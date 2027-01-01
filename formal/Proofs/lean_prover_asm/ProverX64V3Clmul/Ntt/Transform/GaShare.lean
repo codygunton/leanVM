@@ -33,11 +33,12 @@ set_option Elab.async false
 section
 variable [Kraken.Labels]
 
-/-- **The `IN_TASK` byte `it` is none that a dispatch reads**, and **no worker's `SCRATCH` cell is on the call's stack**
-or its return address. -/
+/-- **The `IN_TASK` byte `it` is none that a dispatch reads**, **no worker's `SCRATCH` cell is on the call's stack**
+or its return address, and `it` is no worker's `WORKER_ID` (`IdMem`). -/
 def Call.OffShared (c : Call) (it : BitVec 64) : Prop :=
   (∀ q, PoolReads c.pool c.wp c.T c.cell c.sc.tbs c.sc.off c.m0.dmem q → q ≠ it) ∧
-    ∀ i < c.T, ∀ q, InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q → ¬ scratchRet c.m0 c.S q
+    (∀ i < c.T, ∀ q, InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q → ¬ scratchRet c.m0 c.S q) ∧
+    ∀ q, IdMem c.T c.sc.tbs q → q ≠ it
 
 /-- A slot of the frame, `o` bytes above its base. -/
 def Call.fr (c : Call) (o : Nat) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o
@@ -120,7 +121,21 @@ theorem Pre.reads_off (h : Pre c) (hsh : c.OffShared it) {q : BitVec 64}
   · have hc : InRegions (c.sc.regions c.T) q :=
       ⟨(scratchCell (c.sc.tbs i) c.sc.off, scratchCellBytes),
         List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
-    exact ⟨hsh.2 i hi q hq, ((hPR.1.2.2.2.1 i hi).2.2.2.1 q hq).1, fun hin => hSP q hc ⟨_, msrc, hin⟩⟩
+    exact ⟨hsh.2.1 i hi q hq, ((hPR.1.2.2.2.1 i hi).2.2.2.1 q hq).1, fun hin => hSP q hc ⟨_, msrc, hin⟩⟩
+
+/-- **The workers' `WORKER_ID` words** are not on the stack, none of the runtime's, mapped and not in the source's record. -/
+theorem Pre.ids_off (h : Pre c) {q : BitVec 64} (hq : IdMem c.T c.sc.tbs q) :
+    ¬ scratchRet c.m0 c.S q ∧ ¬ c.σ.own q ∧ (c.m0.dmem.get? q).isSome ∧ ¬ InRange (reg c.m0 .r8) 32 q := by
+  have hPR : PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem := h.pre.2.2.2.1
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, hr8, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, -, -, -, hSA, -⟩ := h.pre
+  have msrc : (reg c.m0 .r8, 32) ∈
+      c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables :=
+    List.mem_append_left _ (by simp [TransformArgs.regions, hr8])
+  obtain ⟨i, -, hi, hq'⟩ := hq
+  obtain ⟨hs, -, -, hr⟩ := hSA.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hq'⟩))
+  have hmo := PoolReady.tlsByte hPR hi (.inr (.inl hq'))
+  exact ⟨hs, hmo.2, hmo.1, fun hin => hr ⟨_, List.mem_append_right _ msrc, hin⟩⟩
 
 /-- **The pool ready in this memory**, at a state of the runtime with the entry's live blocks and threads. -/
 theorem Call.MemAt.poolReady {g : Nat → BitVec 64} {d : MachineData} (h : c.MemAt Sc it g d) (hp : Pre c)
@@ -129,18 +144,24 @@ theorem Call.MemAt.poolReady {g : Nat → BitVec 64} {d : MachineData} (h : c.Me
       (∀ p, σ'.own p → c.σ.own p ∨ Unm c.m0 p) ∧ PoolReady σ' c.T c.pool c.wp c.cell c.sc d.dmem := by
   obtain ⟨σ', hat, hlive, hown, hth, -⟩ := h.rt
   have hPR : PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem := hp.pre.2.2.2.1
-  refine ⟨σ', hat, hth, hlive, hown, PoolReady.of_agree hPR hth hat.2.1 hk (fun q hq hm => h.mem q fun hw => ?_)
-    (fun b hb => by rw [hlive]; exact hb) (fun b hb => by rw [hlive] at hb; exact hb) hown⟩
-  obtain ⟨hs, ho, hr⟩ := hp.reads_off hsh hq
-  rcases hw with (hw | hw | hw) | hw | hw | hw
-  · exact hs (hp.on_stack hSc (.inl hw))
-  · exact hr (Nat.lt_of_lt_of_le hw (by decide))
-  · exact hsh.1 q hq (eq_one hw)
-  · exact ho hw
-  · exact hs (hp.on_stack hSc (.inr hw))
-  · unfold Unm at hw
-    rw [Option.isNone_iff_eq_none.mp hw] at hm
-    cases hm
+  -- A mapped byte off the stack, the runtime's, the source's record and `IN_TASK` is as at the entry.
+  have same : ∀ q, ¬ scratchRet c.m0 c.S q → ¬ c.σ.own q → (c.m0.dmem.get? q).isSome → ¬ InRange (reg c.m0 .r8) 32 q →
+      q ≠ it → d.dmem.get? q = c.m0.dmem.get? q := fun q hs ho hm hr hi => h.mem q fun hw => by
+    rcases hw with (hw | hw | hw) | hw | hw | hw
+    · exact hs (hp.on_stack hSc (.inl hw))
+    · exact hr (Nat.lt_of_lt_of_le hw (by decide))
+    · exact hi (eq_one hw)
+    · exact ho hw
+    · exact hs (hp.on_stack hSc (.inr hw))
+    · unfold Unm at hw
+      rw [Option.isNone_iff_eq_none.mp hw] at hm
+      cases hm
+  refine ⟨σ', hat, hth, hlive, hown, PoolReady.of_agree hPR hth hat.2.1 hk (fun q hq hm => ?_)
+    (fun b hb => by rw [hlive]; exact hb) (fun b hb => by rw [hlive] at hb; exact hb) hown fun q hq => ?_⟩
+  · obtain ⟨hs, ho, hr⟩ := hp.reads_off hsh hq
+    exact same q hs ho hm hr (hsh.1 q hq)
+  · obtain ⟨hs, ho, hm, hr⟩ := hp.ids_off hq
+    exact same q hs ho hm hr (hsh.2.2 q hq)
 
 /-- `Call.MemAt.poolReady` for the passes' facts. -/
 theorem Call.DAt.poolReady {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc it g d) (hp : Pre c)

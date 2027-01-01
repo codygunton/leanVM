@@ -485,16 +485,17 @@ omit [Host] in
 one after the other. -/
 theorem slotEnd_late [Kraken.Labels] {γ : Ghost} {m' : MachineData} (F : FoldsOwn D.T D.job.tasks Inv J eff V P R)
     (h : SlotReal D False False (effSlots V eff D.m.dmem) (ownW V P) (ownQ P eff D.m.dmem) γ m'.dmem)
-    (hregs : ∀ r, calleeSaved r = true → m'.regs.get64 r = D.m.regs.get64 r) (hdf : m'.df = false) :
+    (hregs : ∀ r, calleeSaved r = true → m'.regs.get64 r = D.m.regs.get64 r) (hdf : m'.df = false)
+    (hwp : WordAt D.m.dmem (reg D.m .rdi + BitVec.ofNat 64 poolWorkers) 8 D.wp.toNat) :
     ∃ lines', DrainEnd D.S D.T D.job D.first eff (LateFree D.σ D.wp D.T D.tbs) D.rt D.σ D.tbs D.off D.lines D.m m' γ.rt lines' := by
-  obtain ⟨cs, gs, h1, hsl, ⟨ks, gs', lines', k1, h2, -, hU, h3, h4, h5, h6, -, h7⟩, -⟩ := h
+  obtain ⟨cs, gs, h1, hsl, ⟨ks, gs', lines', k1, h2, -, hU, h3, h4, h5, h6, -, h7⟩, -, hid⟩ := h
   obtain rfl : ks = cs := k1.eq_of_subset h1 fun c hc ↦ (h2 c hc).1.2.1
   have hQ := fun c hc ↦ (h2 c hc).1.1
   have hgs : ks.flatMap gs' = [] := by
     rw [List.flatMap_eq_nil_iff]
     exact fun c hc ↦ (hQ c hc).1
   rw [hgs] at h4
-  refine ⟨lines', ⟨ks, h1, fun q hq ↦ ?_⟩, h3, fun _ h ↦ (nomatch h), h4, h5, ⟨hregs, h6⟩, hdf⟩
+  refine ⟨lines', ⟨ks, h1, fun q hq ↦ ?_⟩, h3, fun _ h ↦ (nomatch h), h4, h5, ⟨hregs, h6⟩, hdf, DrainEnd.ids_of hwp hid⟩
   simp only [not_or, not_and, Classical.not_not] at hq
   obtain ⟨n1, ⟨n2, n3⟩, nl, n4⟩ := hq
   have hrt : ¬ RtMem D.σ D.T D.lines D.m.dmem q := by
@@ -553,10 +554,10 @@ theorem ClaimRunTls.dispatchOwn (hd : DrainSpecMachine rt S cell off)
     exact SlotJob.dispatch E hPl (ClaimRunTls.slotJob (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) E
       (hA.pool stk mem) hPl hrun F (hJ stk mem) hnw h0)
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
-    obtain ⟨-, -, -, -, -, -, hwk⟩ := SlotReal.out hγ
+    obtain ⟨-, -, -, -, -, -, hwk, -⟩ := SlotReal.out hγ
     exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, slotEnd_late (m' := { m with dmem := st.data.dmem })
       (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) F hγ
-      (fun _ _ ↦ rfl) hA.pre.2.2.2.2.2.2.2.2⟩, hwk⟩
+      (fun _ _ ↦ rfl) hA.pre.2.2.2.2.2.2.2.2 hA.there.array.1⟩, hwk⟩
 
 /-- **A dispatch of claims that write their slot alone, from the pool's one contract, from the opening of the dispatch to the end of the site's wait**, with the result
 of `ClaimRunIn.dispatch`: a claim stops, or the site is at `out` in a state of `I`, the wait over, and memory is as `DrainEnd` says of the

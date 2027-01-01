@@ -32,7 +32,7 @@ theorem SiteEnd.dispatchRt (E : SiteEnd C k rt T pool wp cell sc F Sd sc.lines �
       (fun i h0 hi ↦ g4 _ ((hP.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).1 (hthr i h0 hi))
       (fun _ ↦ ⟨E.idle.lock, E.idle.panicLock, E.idle.payload, E.idle.workers, E.idle.len, E.idle.closed⟩)
       (fun q hq ↦ hq.elim (fun hq ↦ E.statics q (.inl hq)) fun hq ↦ hq.elim (fun hq ↦ E.statics q (.inr hq)) fun hq ↦ E.arr0 q hq.2)
-      fun _ ↦ E.woken
+      (fun _ ↦ E.woken) E.ids
   refine ⟨g1, fun b hb hn _ ↦ g4 b hb fun i hi e ↦ hn (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, e.symm⟩), hready,
     fun q hq ↦ PoolMem.back (fun _ ↦ E.woken) (fun _ ↦ E.arr0) hq,
     fun i hi q hq ↦ .inl (g3 i hi q hq), fun b hb hn q hq ↦ .inl (g6 b hb hn q hq), fun q hq ↦ ?_, g7⟩

@@ -736,7 +736,7 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     pool's setup, because the image is read-only to every thread: the GOT after RELRO, the vtables in
     `.data.rel.ro`.
 
-  **Next, in order (superseded by `ThreadStart8`'s list below):** the accesses at the cuts as one-step `StepAt`s on their words (`tls*`, `inc*`/`dec*` on the count
+  **Next, in order (superseded by `ThreadStart8`'s list below, and that by `ThreadStart10`'s):** the accesses at the cuts as one-step `StepAt`s on their words (`tls*`, `inc*`/`dec*` on the count
   with `CountOn`, `cur35`, `id85`, the box, `DTORS` with `StartHyp.dtors`); the calls by `Start/LibCall.lean`; then
   the composition as `drain_safe`'s (`Lift.step_upto`, `RunsAt`, `AtomOn`), carrying the facts of `StartEnd.ready`
   (the TLS words through `blockOf`, the record's words, the count `c + 2` from `CountOn`).
@@ -831,6 +831,41 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     closure's store of the handle, the `xchgl` of COMPLETE `0`, no waiter queued so no wake); the hooks' and the
     shim's accesses; the calls (part 3 instances); the composition `start_safe` (`Atom.step_upto`/`run_upto` with
     `StepA` runs, `rmw_mem` at the count's steps with `CountOn`).
+- **Worker `ThreadStart10`** (each module built alone):
+  - Row keys: `run.py complete --rows C12_09Start` ok (77 keys; `WordAt` is `syscall`'s slot, `WordAt#2` the count,
+    `WordAt#3` `wp`, `eq_hMod` `DTORS`' alignment, as ThreadStart9 guessed). `check --own lane-a4`: no `FAILS`;
+    `recursion` holds everywhere incl. `+ ready` (workers 1 and 3), `keccak` holds for the first worker (the seventh
+    not reached: one worker), `plain` not reached; the row is `partly` for that reason only.
+  - `Start/OnceSegs.lean` (`ec6245060d`): futex `Once::call` on its frame and the `Once` word (`OAcc`, `OAt`,
+    `OSaved`, `ORet`): `oHead_run` (0→14), `oJmp_run` (16→20), `oLoop_run` (20, word `3`: `lock cmpxchgl` to
+    RUNNING `1`, then the closure's call at 76 with RSI the `OnceState` at `fb + 32`, word `0`, `poisoned` `0`),
+    `oAfter_run` (77: `xchgl` of COMPLETE `0`; old value `1`, no waiter bit, so no futex wake; to the return 95).
+    `cWalk_run`: the `call_once_force` closure stores the value slot's word (the `Thread`, i.e. `tp`) in the record's
+    handle word and zeroes the slot and the environment's word 0; the `unwrap_failed` calls not reached. On the start's
+    path the futex wait (62), `__errno_location` (65) and the wake (86) are not reached (no other thread writes the
+    word), so `FutexCalls` is not needed by `start_safe`. `Start/Frame.lean`: `word_sym_at`, `word_val_at`,
+    `word_kept_at` for any region of any walk.
+  - `Start/HkAccess.lean` (`772ddb33e4`): the spawn hooks' accesses: `data9_run`, `vec0_run` (32, 34: the zero
+    words), `data33_run` (the closure's data, read only: `ro_stepAt`), `state15_run`, `tls19_run`, `tls21_run`,
+    `tls92_run` (`SPAWN_HOOKS`: `word_stepAt`). The shim's one access (the closure's 56 bytes) is `shHead_run`'s.
+  - `Start/CallSites.lean` (`150d16d8d6`): the call instruction of every call site as one step: `got_call`
+    (`callq *l@GOTPCREL`: frame and slot read, the return address written), `plt_call`, `reg_call`, from one-step walks
+    ending at a `CallLeaf` (`callLeaf_sites`): ts 14, 29, 49, 53, 56, 66, 93; `lazy_init` 8, 17, 22, 33; loop head 11;
+    hooks 13, 23, 72; `Once::call` 62, 65, 86. `Start/Lift.lean`'s `frameRo_stepAt` lifts `got_call` (the slot in
+    `StartImage`). `Start/SiteCalls.lean`: `got_then`/`plt_then` chain the call instruction and the library's step
+    (given at every `CallEnd` state) into one `Eventually StepAt` run; each site's instance is `got_then … tsSpec29
+    callLeaf_sites.2.1 …` with `hcall` from `stepAt_start`/`stepAt_free`/`stepAt_tls`/`Site.stepAt_mem`.
+  - Promised to `ThreadPool13` (the pool's dispatch rely, `OthersOpen`'s `Woken`): at the assembly, in
+    `Threads/Start/Run.lean`, `Start.once_mem` (per move of worker `i` in its start, over memory: the `Once` word at
+    `0` stays `0` and the handle word stays; a move that makes it `0` leaves the handle word `σ.thr i`) and
+    `Start.once_buf` (while the word is `0`, `i`'s buffer names neither word). Both locked steps drain the buffer;
+    the handle's plain store precedes the `xchgl`. `num = i` and `σ.thr i = tp` are spawn-side premises.
+  - **Left, in order:** (3b) at each site, `hcall` of `got_then`/`plt_then`: the library step by its contract (`stepAt_start` with
+    `startIn_setspecific` at ts 29/93, `startIn_self` 53, `startIn_setname` 56, `startIn_keyCreate`/`keyDelete` at
+    `lazy_init`; `stepAt_free` 66; `Site.stepAt_mem` 49; `stepAt_tls` at ts 14, hooks 13, loop head 11; `register`'s
+    tail call `startIn_atexit`), each composed with its `got_call`/`plt_call` as one `Eventually StepAt` run from the
+    site to the return address, the site's `LibPre` from the segment's leaf; (4) `start_safe`'s assembly as
+    `drain_safe`'s, with `once_mem`/`once_buf`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`, records
   `w/lane-a4`): `StartBox`, `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and
   the seventh worker, and `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight

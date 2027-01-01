@@ -511,19 +511,23 @@ theorem arr (h : PubMem X c m.dmem d) (hS : PoolSite X c ls σ m) (hX : X.Ok) (h
 /-- **From the entry to the published job** nothing was handed out and no worker started. -/
 theorem since (h : PubMem X c m.dmem d) (hS : PoolSite X c ls σ m) (hX : X.Ok) (hp : Pre X c) :
     CallSince c.T c.pool c.wp [] c.σ c.sc.lines c.m0.dmem σ ls d := by
-  refine hS.since.trans (.write h.kept (ProverX64V3Clmul.Runtime.PoolAt.array hS.pool.pool).2 fun q hq =>
-    hq.elim (fun hq => ?_) fun hq => h.arr hS hX hp hq)
-  obtain ⟨j, hj, rfl⟩ : ∃ j < 8, q = c.pool + BitVec.ofNat 64 poolWorkers + BitVec.ofNat 64 j :=
-    ⟨_, hq, (ProverX64V3Clmul.Runtime.addr_of_sub' _ _).symm⟩
-  rw [po_off]
-  exact h.pool _ (by unfold poolWorkers poolBytes; omega)
-    (by unfold ProverX64V3Clmul.Runtime.PubOff poolWorkers; omega)
+  refine hS.since.trans (.write h.kept (ProverX64V3Clmul.Runtime.PoolAt.array hS.pool.pool).2 (fun q hq =>
+    hq.elim (fun hq => ?_) fun hq => h.arr hS hX hp hq) fun q ⟨i, h0, hi, hx⟩ => ?_)
+  · obtain ⟨j, hj, rfl⟩ : ∃ j < 8, q = c.pool + BitVec.ofNat 64 poolWorkers + BitVec.ofNat 64 j :=
+      ⟨_, hq, (ProverX64V3Clmul.Runtime.addr_of_sub' _ _).symm⟩
+    rw [po_off]
+    exact h.pool _ (by unfold poolWorkers poolBytes; omega)
+      (by unfold ProverX64V3Clmul.Runtime.PubOff poolWorkers; omega)
+  · -- a worker's `WORKER_ID`: a byte of the pool's threads, off the stack, and late memory, off the pool
+    rw [(hS.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+    exact h.far hX hp (hp.entry.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hx⟩))).1
+      (hp.entry.ready.2.2.1 hS.two q (Or.inr ⟨i, h0, hi, hx⟩)).1
 
 /-- The words that a worker's start only reads are the entry's. -/
 theorem ro (h : PubMem X c m.dmem d) (hS : PoolSite X c ls σ m) (hX : X.Ok) (hp : Pre X c)
     {q : BitVec 64} (hq : ThreadRo q) : d.get? q = c.m0.dmem.get? q := by
   refine (h.far hX hp ((hS.facts hp).ro q hq).2.1 fun hin => ?_).trans (hS.ro q hq)
-  exact ((hS.ready.2.2.2 hS.two).2.2 q hq).1 ⟨hS.two, .inl hin⟩
+  exact ((hS.ready.2.2.2.1 hS.two).2.2 q hq).1 ⟨hS.two, .inl hin⟩
 
 /-- The `call` slot of the job's vtable is the entry's. -/
 theorem vtSame (h : PubMem X c m.dmem d) (hS : PoolSite X c ls σ m) (hX : X.Ok) (hp : Pre X c)

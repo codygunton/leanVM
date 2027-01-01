@@ -195,6 +195,13 @@ theorem PoolWayNew.of_loop (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) 
     have hm := (h.pool hT).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq
     have hn := offR q hm h'.2.1 h'.2.2.2
     exact keep q (since.kept q hn hm) (notOwn hn) h'.1
+  -- A worker's `WORKER_ID`: of the pool's threads' bytes, as the pool's.
+  have ids : ∀ q, IdMem C.T σL.tls q → d.get? q = m0.dmem.get? q := fun q ⟨i, _, hi, hx⟩ ↦ by
+    rw [since.threads.1, (E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+    have h' := E.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hx⟩))
+    have hm := E.poolBytes_mapped hT (.inr (.inl ⟨i, hi, .inr hx⟩))
+    have hn := offR q hm h'.2.1 h'.2.2.2
+    exact keep q (since.kept q hn hm) (notOwn hn) h'.1
   have inPool : ∀ {o}, o + 8 ≤ poolBytes → ∀ i < 8, PoolMem C.p C.wp C.T m.dmem (C.p + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     fun ho i hi ↦ ⟨hT, .inl (BarFix.sub (inRange_ofLt hi) ho (by decide))⟩
   have lineL : ∀ i < C.T, 0 < (C.lines i).2 → lineBlock (C.lines i) ∈ C.σ.live := fun i hi hp ↦
@@ -204,8 +211,8 @@ theorem PoolWayNew.of_loop (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) 
         (CallSince.of_agree (fun q hn hm ↦ l.kept q (fun ho ↦ hn (.inl (.inl ho))) hm)
           (fun q hq ↦ (l.ownL q hq).elim (fun h1 ↦ .inl (.inl h1)) fun h1 ↦ .inl (.inr (.inl h1)))
           (fun w hw _ h' ↦ .inl (.inr (.inr ⟨w, hw, h'⟩))) l.threads (PoolAt.array (h.pool hT).pool).2
-          fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide)
-            (by decide))) fun hq ↦ .inr (.inl hq)⟩)
+          (fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide)
+            (by decide))) fun hq ↦ .inr (.inl hq)⟩) ids)
       live := fun b0 hb0 hnl hnr ↦ l.liveL b0 (w.live b0 hb0 hnl hnr)
       new := fun b hb hn q hq ↦ by
         by_cases hb' : b ∈ σL.live

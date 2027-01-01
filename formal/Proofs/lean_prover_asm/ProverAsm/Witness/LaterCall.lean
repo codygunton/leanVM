@@ -624,7 +624,8 @@ theorem poolL (hF : HostFacts G C) (hT : ThreadFacts C) : PoolReady σL 2 pE wE 
     WarmProve.local_block hT hi hl h
   have stat : ∀ {l : Label × Nat}, l ∈ WarmProve.dispatchStatics → l ∈ proveImageAll.statics ∧ l ≠ (gPowTablesLabel, 56) := by decide +kernel
   refine PoolReady.of_agree_lines (WarmProve.pool_ready hF hT) ⟨rfl, rfl⟩ (apartL hF) (fun i hi q hq ↦ dL_some (by have := word hi hq; omega)) (fun q hq _ ↦ ?_)
-    (fun _ _ _ hb ↦ live_oldL hb) (fun _ hb _ ↦ live_oldL hb) (fun _ _ ho ↦ .inl (own_sub ho)) fun b hb ↦ ?_
+    (fun _ _ _ hb ↦ live_oldL hb) (fun _ hb _ ↦ live_oldL hb) (fun _ _ ho ↦ .inl (own_sub ho)) (fun b hb ↦ ?_)
+    fun q ⟨i, _, hi, hx⟩ ↦ h30 (word hi (.inl hx))
   · rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
     · have := WarmProve.pool_mem h
       exact dL_high hF (by omega) (by omega)

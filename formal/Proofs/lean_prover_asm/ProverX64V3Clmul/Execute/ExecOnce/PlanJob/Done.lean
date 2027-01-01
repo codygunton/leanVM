@@ -219,7 +219,7 @@ theorem site_done (he : Entry c) (R : RealAt rt c tb off Sh r1 H1 d1.dmem) (A : 
       PoolReady.carry (sc := sc) (lines' := l1) l1' g7 g1.2.1 g1.2.2 g2 (fun b hb ⟨q, hq, hm⟩ ↦ g4 b hb fun i hi e ↦ hlineP i hi q (e ▸ hq) hm)
         (fun i h0 hi ↦ g4 _ (plive.2.2.2 i h0 hi).1 (hthr i h0 hi))
         (fun _ ↦ ⟨X.idle.lock, X.idle.panicLock, X.idle.payload, X.idle.workers, X.idle.len, X.idle.closed⟩)
-        (fun q hq ↦ hq.elim (fun hq ↦ X.statics q (.inl hq)) fun hq ↦ hq.elim (fun hq ↦ X.statics q (.inr hq)) fun hq ↦ X.arr0 q hq.2) fun _ ↦ X.woken,
+        (fun q hq ↦ hq.elim (fun hq ↦ X.statics q (.inl hq)) fun hq ↦ hq.elim (fun hq ↦ X.statics q (.inr hq)) fun hq ↦ X.arr0 q hq.2) (fun _ ↦ X.woken) X.ids,
       fun q hq ↦ PoolMem.back (fun _ ↦ X.woken) (fun _ ↦ X.arr0) hq, fun i hi q hq ↦ .inl (g3 i hi q hq), fun b hb hn q hq ↦ .inl (g6 b hb hn q hq), fun q hq ↦ ?_, g7⟩
     refine (g5 q hq).imp_right fun hx ↦ hx.imp_right fun ⟨i, hi, hx⟩ ↦ ⟨_, ?_, hx⟩
     exact List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
@@ -234,7 +234,8 @@ theorem site_done (he : Entry c) (R : RealAt rt c tb off Sh r1 H1 d1.dmem) (A : 
   have obne : ∀ {o : Obj}, o ∈ setupObjs → o ≠ .cell (inTaskDtpoffLabel, 1) → ∀ q, InRange (o.at tb).1 (o.at tb).2 q → q ≠ tb + addrOf inTaskDtpoffLabel := fun ho hne q hq ↦
     it_obj_ne R.img.link R.img.sub ho hne hq
   have ready2 : PoolReady σ1 T p wp cell { sc with lines := l1 } m.dmem := by
-    refine ProverAsm.Runtime.PoolReady.of_agree D.2.2.1 ⟨rfl, rfl⟩ hrt2.2.1 (fun q _ hq ↦ hkm q hq) (fun q hq _ ↦ hc q ?_) (fun _ ↦ id) (fun _ ↦ id) fun _ ↦ .inl
+    refine ProverAsm.Runtime.PoolReady.of_agree D.2.2.1 ⟨rfl, rfl⟩ hrt2.2.1 (fun q _ hq ↦ hkm q hq) (fun q hq _ ↦ hc q ?_) (fun _ ↦ id) (fun _ ↦ id)
+      (fun _ ↦ .inl) fun q ⟨i, h0, hi, hq⟩ ↦ hc q fun e ↦ (D.2.2.1.2.2.2.1 hT).1 (by rw [hn.1, ← e]; exact .inr ⟨i, h0, hi, hq⟩)
     rcases hq with (hq | hq | hq | hq | hq) | ⟨i, hi, hq⟩
     · exact pm1 q hq
     · exact obne topology_obj nofun q (Nat.lt_of_lt_of_le hq (show topoBytes ≤ 24 by decide))

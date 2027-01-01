@@ -101,7 +101,7 @@ theorem QuietOpen.lower {S T : Nat} {wp : BitVec 64} {σ : RtState} {slot priv :
 omit [Kraken.Labels] in
 theorem Late.withBudget [Kraken.Labels] {T : Nat} {wp : BitVec 64} {tbs : Nat → BitVec 64} {σ σ' : RtState}
     {d d' : DataMem} (h : Late rt T wp tbs σ d σ' d') : Late (rt.withBudget b) T wp tbs σ d σ' d' :=
-  ⟨h.rt, h.live, h.threads, h.own, h.kept, h.same, h.hole, h.woken⟩
+  ⟨h.rt, h.live, h.threads, h.own, h.kept, h.same, h.hole, h.woken, h.ids⟩
 
 end
 

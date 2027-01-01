@@ -22,9 +22,10 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 
 variable [Kraken.Labels]
 
-/-- **The bytes of the pool and of the workers' scratch cells.** -/
+/-- **The bytes of the pool, of the workers' scratch cells and of their `WORKER_ID` words.** -/
 def PoolByte (T : Nat) (p wp cell : BitVec 64) (sc : Scratches) (d : DataMem) (q : BitVec 64) : Prop :=
-  PoolMem p wp T d q ∨ PoolFixed T wp cell q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q
+  PoolMem p wp T d q ∨ PoolFixed T wp cell q ∨ (∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) ∨
+    IdMem T sc.tbs q
 
 /-- **A step without a dispatch.** -/
 structure QuietStep (rt : Runtime) (T : Nat) (p wp cell : BitVec 64) (sc : Scratches) (freed : List (BitVec 64 × Nat))
@@ -68,7 +69,7 @@ theorem QuietStep.scratch {d d' : DataMem} (h : QuietStep rt T p wp cell sc free
     by_cases hl : b ∈ σ.live
     · exact k7 q hq b hl hx
     · exact (h.fresh b hb hl q hx).elim h1 (some_none h2)
-  refine ⟨LocalJob.scratchAt_congr k1 (fun q hq ↦ h.same q (.inr (.inr ⟨w, hw, hq⟩))) fun i hi ↦ ?_,
+  refine ⟨LocalJob.scratchAt_congr k1 (fun q hq ↦ h.same q (.inr (.inr (.inl ⟨w, hw, hq⟩)))) fun i hi ↦ ?_,
     fun hp ↦ h.live _ (k2 hp) (h.freedLine w hw), k3, fun q hq ↦ ⟨no q (k4 q hq).1 (cm q hq) (nf q (.inl hq)), (k4 q hq).2⟩,
     (congrFun h.threads.1 w).trans k5, fun q hq ↦ ⟨h.kept q (fun hx ↦ hx.elim (k6 q hq).2.1 (nf q (.inr hq))) (k6 q hq).1,
       no q (k6 q hq).2.1 (k6 q hq).1 (nf q (.inr hq)), (k6 q hq).2.2⟩, fun q hq ↦ ?_⟩
@@ -86,7 +87,8 @@ theorem QuietStep.ready {d d' : DataMem} (h : QuietStep rt T p wp cell sc freed 
     (fun i h0 hi ↦ h.live _ ((hP.1.2.2.2.2.2.2.1 (by omega)).2.2.2 i h0 hi).1 (h.freedThr i h0 hi))
     (fun hT ↦ (hP.1.2.1 hT).words.keep fun q hq ↦ h.same q (.inl ⟨hT, .inl hq⟩))
     (fun q hq ↦ h.same q (.inr (.inl hq)))
-    fun hT ↦ Woken.of_kept fun q hq ↦ h.same q (.inl ⟨hT, .inr (.inl hq)⟩)
+    (fun hT ↦ Woken.of_kept fun q hq ↦ h.same q (.inl ⟨hT, .inr (.inl hq)⟩))
+    fun hw ↦ hw.of_same (fun hT q hq ↦ h.same q (.inl ⟨hT, .inr (.inl hq)⟩)) fun q hq ↦ h.same q (.inr (.inr (.inr hq)))
 
 /-- **Such a step is one of `DispatchRt`.** -/
 theorem QuietStep.dispatchRt (h : QuietStep rt T p wp cell sc freed σ σ' m.dmem m'.dmem)

@@ -172,7 +172,11 @@ theorem SetUp.reset (su : SetUp I rt S σ σ' tb off line T p wp m m') (hT : 2 �
       · exact ne a4 (by decide +kernel) hq e
       · exact ne a3 (by decide +kernel) hq e
       · exact n2 ⟨_, List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, List.mem_cons_self⟩, e ▸ hq⟩)
-      (fun _ hb ↦ hb) (fun _ hb ↦ hb) fun _ ho ↦ .inl ho
+      (fun _ hb ↦ hb) (fun _ hb ↦ hb) (fun _ ho ↦ .inl ho) fun q ⟨i, h0, hi, hx⟩ ↦ h2 q fun e ↦
+        (su.ready.2.2.2.1 hT).1 (by
+          show LateMem σ' T σ'.tls (σ'.tls 0 + addrOf inTaskDtpoffLabel)
+          rw [su.main, ← e]
+          exact .inr ⟨i, h0, hi, hx⟩)
     places := su.places.of_mem ⟨rfl, rfl⟩ fun q ↦ (hpm q).mp
     src := fun q hq ↦ (su.src q (hq.imp_left (hpm q).mp)).imp_right fun hx ↦ hx.imp_right fun hx ↦
         ⟨hx.1.imp_right (hn1 q), hx.2⟩

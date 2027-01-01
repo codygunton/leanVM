@@ -291,10 +291,16 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
         refine ⟨?_, mid.blkReads _ hpvM _ (hslot _ h)⟩
         rw [e]
         exact mid.rt.1.2.1.1 _ hpvL.1 i hi)
-      fun l hl i hi h => by
+      (fun l hl i hi h => by
         rcases hlim h with ⟨j, -, hj, e⟩ | h
         · exact he.gotPs l hl i hi (by rw [e]; exact inRange_add _ (by unfold psSize; omega))
-        · exact mid.rt.1.2.2.2.1 _ hpvL.1 l hl i hi (hslot _ h)
+        · exact mid.rt.1.2.2.2.1 _ hpvL.1 l hl i hi (hslot _ h))
+      fun q ⟨i, _, hi, hin⟩ h => by
+        -- a worker's `WORKER_ID` is neither the state (`WorkerMem`) nor in a live block (`PoolReady`)
+        rcases hlim h with ⟨j, -, hj, e⟩ | h
+        · exact (he.workers q (.inl ⟨i, hi, .inr hin⟩)).1 ⟨_, List.mem_append_left _ (List.mem_cons_of_mem _
+            (List.mem_append_right _ (List.mem_cons_self ..))), by rw [e]; exact inRange_add _ (by unfold psSize; omega)⟩
+        · exact (mid.rt.2.2.1.1.2.2.2.1 i hi).2.2.2.2.2.2 q (.inr (.inl hin)) _ hpvL.1 (hslot _ h)
   -- What the run wrote.
   have hso : SameOutside c.m0.dmem st'.data.dmem (fun q => DispatchMem c.n c.σ c.p c.wp c.T c.sc c.m0 q ∨
       InRange c.ps psSize q ∨ InRegions c.old q ∨ InRange c.it 1 q) := hsame.mono fun q h => by
@@ -540,7 +546,9 @@ theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
   -- The runtime and the pool: the walk wrote `IN_TASK` only.
   have hrt' : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 st'.data :=
     hrt.keep hk hs (fun q h => by rw [hit1 h]; exact it_rt he hrt)
-      fun l hl i hi h => he.itGot l hl i hi (by rw [hit1 h]; exact hitSelf)
+      (fun l hl i hi h => he.itGot l hl i hi (by rw [hit1 h]; exact hitSelf))
+      -- a worker's `WORKER_ID` is late memory, `IN_TASK` is not (`lateIt`)
+      fun q ⟨i, h0, hi, hin⟩ h => he.lateIt (by omega) (hit1 h ▸ (Or.inr ⟨i, h0, hi, hin⟩ : LateMem c.σ c.T c.sc.tbs q))
   have hlive : ∀ b ∈ c.old, b ∈ σ'.live := fun b hb =>
     hrt.2.1 b (he.ps.2.1.2.1 b hb).1 (old_not_line he hb) (by simp)
   have hrtO : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc c.old lines' c.m0 st'.data :=

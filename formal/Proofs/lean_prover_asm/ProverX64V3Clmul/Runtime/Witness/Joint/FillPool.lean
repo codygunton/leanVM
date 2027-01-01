@@ -249,7 +249,8 @@ theorem readyO (hF : HostFacts G C) : PoolReady σC 1 0 0 (tbP + addrOf workerId
   obtain ⟨-, -, a1, a2, a3, a4, a5, a6, a7⟩ := readyC (B := B) (S := S) hF
   exact ⟨⟨topologyO hF, fun h ↦ absurd h h1, a1.of_agree fun i hi ↦ sameO (ne_of_high hF (by have := workerO hF (ProverAsm.Runtime.inRange_add hi); omega)),
     tlsScratch_congr a2 (fun _ ↦ keptO) fun _ _ q hq ↦ sameO (cell_ne hF hq), a3, a4, fun h ↦ absurd h h1, fun i hi ↦ keptO (a5 i hi),
-    ProverX64V3Clmul.Runtime.NoPanic.of_agree a6 fun i hi ↦ sameO (ne_of_static hF dispatch_statics.2 (by decide +kernel) (ProverAsm.Runtime.inRange_add hi))⟩, a7, fun h ↦ absurd h h1, fun h ↦ absurd h h1⟩
+    ProverX64V3Clmul.Runtime.NoPanic.of_agree a6 fun i hi ↦ sameO (ne_of_static hF dispatch_statics.2 (by decide +kernel) (ProverAsm.Runtime.inRange_add hi))⟩, a7, fun h ↦ absurd h h1, fun h ↦ absurd h h1,
+    fun _ h0 hi _ ↦ absurd hi (by omega)⟩
 
 theorem readC_ne (hF : HostFacts G C) {q : BitVec 64} (h : readC q) : q ≠ addrOf topologyLabel :=
   ne_of_high hF (by unfold readC at h; omega)

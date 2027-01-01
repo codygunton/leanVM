@@ -76,7 +76,7 @@ theorem Fn.Pre.poolByte (h : c.Pre) {q : BitVec 64} (hq : PoolByte c.T c.pool c.
       ¬ InRegions c.rs q := fun hx ↦ by
     obtain ⟨h1, h2, -, -, h5⟩ := h.reads (.inl hx)
     exact ⟨h1, h2, PoolReady.reads_mapped hP (.inl hx), h5⟩
-  rcases hq with hq | hq | ⟨i, hi, hq⟩
+  rcases hq with hq | hq | ⟨i, hi, hq⟩ | ⟨i, -, hi, hq⟩
   · exact rd (.inl hq)
   · rcases hq with hq | hq | ⟨hT, hq⟩
     · rcases hq with hq | hq | hq
@@ -93,6 +93,9 @@ theorem Fn.Pre.poolByte (h : c.Pre) {q : BitVec 64} (hq : PoolByte c.T c.pool c.
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hS, -, -, -, hSO, -⟩ := h
     exact ⟨hSO q hr, (k4 q hq).1, LocalJob.mapped_at k1.2.2.2.2.2.2.2.2.1 hq, hS q hr⟩
+  · -- a worker's `WORKER_ID` (`WorkerMem`)
+    obtain ⟨h1, h2, -, -, h5⟩ := h.reads (.inr (.inl ⟨i, hi, .inr hq⟩))
+    exact ⟨h1, h2, (PoolReady.tlsByte hP hi (.inr (.inl hq))).1, h5⟩
 
 /-- **No byte of the hole is data memory** before the tasks. -/
 theorem AtTasks.holeUnmapped {σ1 : RtState} {ext sv : BitVec 64} {s : MachineData} (h : AtTasks c σ1 ext sv s) (hc : c.Pre) : HoleUnmapped s.dmem :=

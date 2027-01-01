@@ -50,12 +50,19 @@ theorem AtDisp.callSince (h : AtDisp i k rt S σ X lines r m0 σc linesc lo hi R
     CallSince X.T X.p X.wp [] σ lines m0.dmem σc linesc d := by
   have hmid := h.mid
   have hpp := hmid.disp.pool hT
-  refine (hmid.since hT).trans (.write hM.kept (PoolAt.array hpp.pool).2 fun q hq ↦ ?_)
-  rcases hq with hq | hq
-  · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
-    rw [FillDbl.addr_ofNat_add]
-    exact hM.pool _ (by unfold poolWorkers poolBytes; omega) (by unfold PubOff poolWorkers; omega)
-  · exact hM.arr hT hpp (fun q hsc hm ↦ (hmid.stack hpre (Trace.scratchRet_of_scratch hsc)).2.2.1 (.inl (.inl ⟨hT, .inl hm⟩))) hq
+  refine (hmid.since hT).trans (.write hM.kept (PoolAt.array hpp.pool).2 (fun q hq ↦ ?_) fun q hq ↦ ?_)
+  · rcases hq with hq | hq
+    · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+      rw [FillDbl.addr_ofNat_add]
+      exact hM.pool _ (by unfold poolWorkers poolBytes; omega) (by unfold PubOff poolWorkers; omega)
+    · exact hM.arr hT hpp (fun q hsc hm ↦ (hmid.stack hpre (Trace.scratchRet_of_scratch hsc)).2.2.1 (.inl (.inl ⟨hT, .inl hm⟩))) hq
+  · -- a worker's `WORKER_ID`: not `IN_TASK`, off the stack and the pool's memory
+    obtain ⟨hne, hnp⟩ := hmid.disp.id_off hq
+    refine hM.agree q hne fun hb ↦ hb.elim (fun ⟨hsc, _⟩ ↦
+      (hmid.stack hpre (Trace.scratchRet_of_scratch hsc)).2.2.1 (hmid.disp.shared_of_id hq)) fun hpo ↦ ?_
+    rcases hpo.2 with hin | ⟨j, hj, ho, hin⟩
+    · exact hnp ⟨hT, .inl hin⟩
+    · exact hnp ⟨hT, .inr (.inr ⟨j, hj, ho, hin⟩)⟩
 
 /-! ## The job's bytes -/
 

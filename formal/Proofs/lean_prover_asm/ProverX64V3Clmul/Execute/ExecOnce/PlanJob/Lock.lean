@@ -145,7 +145,12 @@ theorem lock_ready (h : HeadS c tb d1 s) (R : RealAt rt c tb off Sh r1 H1 d1.dme
   have hPM : ∀ q, PoolMem p wp T s.dmem q ↔ PoolMem p wp T d1.dmem q := ProverX64V3Clmul.Runtime.poolMem_congr fun q hq ↦ pm q ⟨hT, .inr (.inl hq)⟩
   have ob : ∀ {o : Obj}, o ∈ setupObjs → o ≠ .cell (inTaskDtpoffLabel, 1) → ∀ q, InRange (o.at tb).1 (o.at tb).2 q → s.dmem.get? q = d1.dmem.get? q := fun ho hne q hq ↦
     h.same_img R (Obj.region (setupObj_in R.img.sub ho)) hq (it_obj_ne R.img.link R.img.sub ho hne hq)
-  refine ⟨ProverAsm.Runtime.PoolReady.of_agree hp ⟨rfl, rfl⟩ (h.rtAt R).2.1 (fun q _ hq ↦ h.kept q hq) (fun q hq _ ↦ ?_) (fun _ ↦ id) (fun _ ↦ id) fun _ ↦ .inl, hPM,
+  -- A worker's `WORKER_ID` is a thread's word, of the shared memory, and not `IN_TASK`, which the threads do not write.
+  have hid : ∀ q, IdMem T sc.tbs q → s.dmem.get? q = d1.dmem.get? q := fun q ⟨i, h0, hi, hq⟩ ↦
+    h.same q (offs q (held q (.inr (.inr (.inl ⟨i, hi, .inl hq⟩))))) fun e ↦
+      (hp.2.2.2.1 hT).1 (by rw [htb, ← e]; exact .inr ⟨i, h0, hi, hq⟩)
+  refine ⟨ProverAsm.Runtime.PoolReady.of_agree hp ⟨rfl, rfl⟩ (h.rtAt R).2.1 (fun q _ hq ↦ h.kept q hq) (fun q hq _ ↦ ?_) (fun _ ↦ id) (fun _ ↦ id)
+    (fun _ ↦ .inl) hid, hPM,
     hpl.of_mem ⟨rfl, rfl⟩ fun q ↦ (hPM q).1⟩
   rcases hq with (hq | hq | hq | hq | hq) | ⟨i, hi, hq⟩
   · exact pm q hq
