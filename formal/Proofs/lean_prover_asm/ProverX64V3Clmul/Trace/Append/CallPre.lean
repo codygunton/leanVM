@@ -125,7 +125,7 @@ variable [Kraken.Labels]
 values `C`:
 - the call: RSP `F + 216` (`F` 16-byte aligned, the stack of `S` bytes below the frame and the
   frame in memory, apart from the runtime's GOT slots), `self` `sf`, the parts' array and count in
-  RDI, RSI and RDX, the direction flag clear; the futex wake's and `drain`'s stacks within `S`; the
+  RDI, RSI and RDX, the calling rule; the futex wake's and `drain`'s stacks within `S`; the
   runtime's call precondition, the stack in no live block;
 - `self`: each table's chunks' `Vec`, its length (counting `c0 tb` chunks, no more than its rows
   fill, at most the capacity) and its rows' count; each chunk's pointer; the 192 bytes not

@@ -71,7 +71,7 @@ def SortBcPost (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Ent) (m m' : M
 at RDX of `k` entries (RCX) data memory, `k ≥ len - len / 2` (the lazy runs' and merges' bound) and
 `k ≥ 32` (the eager runs' small sorts); with `eager` the flag (`R8`'s low byte) set; the slice and the
 scratch apart, off the stack, none of the runtime's (`Regions`); the slice ending below `2^64`; the
-direction flag clear. -/
+calling rule. -/
 def DriftPre (rt : Runtime) (S : Nat) (σ : RtState) (eager : Bool) (xs : List Ent)
     (m : MachineData) : Prop :=
   let v := reg m .rdi; let scr := reg m .rdx; let k := (reg m .rcx).toNat
@@ -94,7 +94,7 @@ variable [Kraken.Labels]
 /-- `quicksort(v, len, scratch, k, limit, ancestor)`'s entry: `xs` at RDI, `len ≤ 2^14` (RSI), the
 scratch at RDX of `k ≥ len` entries (RCX) data memory, the limit (`R8D`) at most `L`; the ancestor
 pivot (R9) none or 32 bytes of data memory; the slice, the scratch and the ancestor apart, off the
-stack, none of the runtime's (`Regions`); the slice ending below `2^64`; the direction flag clear. -/
+stack, none of the runtime's (`Regions`); the slice ending below `2^64`; the calling rule. -/
 def QsPre (rt : Runtime) (S : Nat) (σ : RtState) (L : Nat) (xs : List Ent) (m : MachineData) : Prop :=
   let v := reg m .rdi; let scr := reg m .rdx; let k := (reg m .rcx).toNat; let a := reg m .r9
   RtPre rt S σ m ∧ CallRule m ∧ ElemsAt EntAt 32 m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧

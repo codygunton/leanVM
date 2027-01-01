@@ -27,7 +27,7 @@ def krowPushMutSym : Label :=
   "_RNvMsG_NtCsgFX3jaOk65H_5alloc3vecINtB5_3VecIBw_NtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace4KrowEE8push_mutBP_"
 
 /-- `push_mut`'s precondition, for elements of `size` bytes, with the runtime at `σ` and `S` bytes
-of stack: the direction flag clear; RDI a `Vec` with capacity and pointer `h` and length `len`, its
+of stack: the calling rule; RDI a `Vec` with capacity and pointer `h` and length `len`, its
 block live and below `2^63` bytes; RSI the element's bytes `e`; the `Vec`, the element, the stack
 and the block pairwise apart; the `Vec` and the element none of the runtime's memory nor of its GOT
 slots. -/

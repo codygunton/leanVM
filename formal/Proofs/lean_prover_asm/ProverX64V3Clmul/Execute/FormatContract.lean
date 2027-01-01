@@ -209,7 +209,7 @@ theorem FmtArg.exists_textAt_u32 {d : DataMem} {p : Nat} (h : Mapped d (BitVec.o
 /-! ## The contract -/
 
 /-- **`format_inner`'s precondition**, for the template `ps`, the arguments `args` and their texts `ts`, with `S`
-bytes of stack and the runtime at `σ`: the direction flag clear; RSI the template, below `2 ^ 62` bytes (its literals'
+bytes of stack and the runtime at `σ`: the calling rule; RSI the template, below `2 ^ 62` bytes (its literals'
 sum is a capacity), RDX, even, as many arguments as it takes; the program's two constants (`FmtConstsAt`); RDI the 24
 bytes of the returned `String`, data memory
 that does not wrap around, none of the runtime's, apart from its GOT slots and from the call's stack; every byte the

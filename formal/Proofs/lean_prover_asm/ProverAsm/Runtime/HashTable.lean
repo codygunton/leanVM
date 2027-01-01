@@ -245,7 +245,7 @@ def poolRegions [Kraken.Labels] (ps : List (Label × List UInt8)) : List Region 
   ps.map fun p ↦ ((Kraken.label! p.1).toBitVec, p.2.length)
 
 /-- **A table a call may grow**, at RDI, holding `mp` under `hash`, with the runtime at `σ` and `S`
-bytes of stack: the direction flag clear; the runtime's precondition; the table's bytes and its
+bytes of stack: the calling rule; the runtime's precondition; the table's bytes and its
 map; its block live; the constant pools `ps` the copy reads at their labels; the header, the
 stack, what the table reads and the pools pairwise apart; the header and the pools not the
 runtime's, the header apart from its GOT slots; and the copy's own facts `extra`. -/

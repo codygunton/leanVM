@@ -122,8 +122,8 @@ def CaptureAt (d : DataMem) (a : BitVec 64) (c : Capture) : Prop :=
 def reads (a : BitVec 64) (c : Capture) : List (BitVec 64 × Nat) :=
   [(a, 8), (c.cl, 40), (c.pR, 8), (c.pI, 1), (c.pL, 8), (c.pD, 8), (c.pM, 8)]
 
-/-- **The closure's entry**, with `S` bytes of stack for `memcpy`: the stack and the direction flag
-clear; the captures at RDI; the tasks `[lo, hi)` in RSI and RDX, `replicate`'s; the window mapped;
+/-- **The closure's entry**, with `S` bytes of stack for `memcpy`: the stack and the calling rule
+; the captures at RDI; the tasks `[lo, hi)` in RSI and RDX, `replicate`'s; the window mapped;
 the message its first replica or apart from it; `memcpy`'s GOT slot; the window and the stack apart
 from what is read and from each other. -/
 def ReplPre [Kraken.Labels] (S : Nat) (c : Capture) (m : MachineData) : Prop :=

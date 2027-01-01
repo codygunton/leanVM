@@ -47,7 +47,7 @@ def entryS : SState :=
 
 /-- The function's precondition, for the runtime `rt` with a stack budget `S` for
 `__cxa_thread_atexit_impl` and its state `σ`: the runtime's precondition with 56 more bytes of stack, the
-direction flag clear, and the GOT slot of `__cxa_thread_atexit_impl` holding a nonzero address. -/
+calling rule, and the GOT slot of `__cxa_thread_atexit_impl` holding a nonzero address. -/
 def RegisterPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt (S + 56) σ m ∧ CallRule m ∧ GotAt m (S + 56) [] ["__cxa_thread_atexit_impl"] ∧
     (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0

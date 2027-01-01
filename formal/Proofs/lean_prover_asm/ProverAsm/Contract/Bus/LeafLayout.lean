@@ -32,7 +32,7 @@ def KappasAt (d : DataMem) (p : BitVec 64) (bs : List Block) : Prop :=
 /-- `layout`'s entry state, with the runtime at `σ` and `S` bytes of stack: the result's 32 bytes at RDI; the
 blocks' `kappa`s at RSI, their count in RDX; each `kappa` below `64`, their powers of two summing below `2^64`
 (`stack_offsets`' bounds); the result and the blocks apart, off the stack, none the runtime's; `stack_offsets`'
-constant pools; the direction flag clear. -/
+constant pools; the calling rule. -/
 def LeafLayoutPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (bs : List Block) (m : MachineData) : Prop :=
   let a := reg m .rdi; let p := reg m .rsi
   RtPre rt S σ m ∧ Mapped m.dmem a 32 ∧ KappasAt m.dmem p bs ∧ (reg m .rdx).toNat = bs.length ∧

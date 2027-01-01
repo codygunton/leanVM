@@ -180,7 +180,7 @@ def tlmRegions [Kraken.Labels] (c : TCapture) (a : BitVec 64) : List (BitVec 64 
   (c.out, 8 * c.outLen) :: (c.msg, 8 * c.msgLen) :: (tlsIndex, 16) :: c.reads a
 
 /-- **The closure's entry**, with `S` bytes of stack for its callees, the runtime at `σ`, `T` workers'
-scratches at `tbs` holding `lines`, `SCRATCH` at `@DTPOFF` `off`: the direction flag clear; the
+scratches at `tbs` holding `lines`, `SCRATCH` at `@DTPOFF` `off`: the calling rule; the
 runtime's precondition for `tlmStack S` bytes; the scratches (`TlsScratch`), worker `0`'s the
 thread's (`tbs 0`); the `tls_index`; the closure at RDI; the geometry; the tiles `[lo, hi)` in RSI and
 RDX, the job's; the output and the message mapped; the regions not wrapping, the output apart from

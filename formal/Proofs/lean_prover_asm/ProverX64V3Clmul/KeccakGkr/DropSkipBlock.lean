@@ -68,7 +68,7 @@ def VecOk (σ : RtState) (m : MachineData) (S : Nat) (v : VecBuf) (o : Nat) : Pr
       Apart v.buf v.n (rspOf m - BitVec.ofNat 64 (S + 16)) (S + 24))
 
 /-- The drop's precondition, for the runtime `rt` with a stack budget `S` for `free`: the runtime's
-precondition with `16` more bytes of stack, the direction flag clear, the vectors' 72 bytes data
+precondition with `16` more bytes of stack, the calling rule, the vectors' 72 bytes data
 memory the runtime does not own, apart from the stack, and `free`'s GOT slot; the three vectors,
 whose buffers, when their capacities are not zero, are distinct. -/
 def DropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v1 v2 v3 : VecBuf)
