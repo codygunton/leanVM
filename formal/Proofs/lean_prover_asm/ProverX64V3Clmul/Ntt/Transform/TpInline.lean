@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Ntt.Transform.TpSite
 public import ProverX64V3Clmul.Ntt.Transpose.Spec
 public import Elf.X64.Sym.WalkCmd
@@ -184,7 +185,7 @@ theorem Call.InlT.pre (hp : Pre c) (hit : c.ItOk it) (hSc : Sc + 624 ≤ c.S) (h
   -- the `tls_index` is the entry's
   have tls : ∀ q, TlsByte q → e.dmem.get? q = c.m0.dmem.get? q := fun q hq =>
     hD.far_same hp hSc (ht.stack q hq) (ht.own q hq) (ht.src q hq) (ht.inTask q hq) (BarFix.mapped ht.index.1 hq)
-  refine ⟨σ, hth, hlive, hown, hdf, ⟨hst, hat.1, hat.2.1, fun q hq => (hstk q hq).1, hat.2.2, fun l hl i hi hq =>
+  refine ⟨σ, hth, hlive, hown, by call_rule hdf, ⟨hst, hat.1, hat.2.1, fun q hq => (hstk q hq).1, hat.2.2, fun l hl i hi hq =>
     (hstk _ hq).2.1 l hl i hi (BarFix.self _)⟩, hT0, htls, ⟨?_, ?_, ?_, tlsOff_eq ht.dtp⟩, ?_, hJ.geometry, fun _ => ?_,
     fun i hi => hk1 _ (hJ.out i hi), fun i hi => hk1 _ (hJ.msg i hi), ?_, ?_, ?_,
     fun i hi p hq hx => (hstk p hx).2.2 i hi hq, fun p hq => ?_, ht.cxa, hJ.align⟩
