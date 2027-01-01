@@ -76,7 +76,7 @@ theorem pre_parts (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :
       Regions σ m0 S ((reg m0 .rdi, 8 * xs.length) :: (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) ::
         (rsMine sizes sp e c m0 ++ ancRegion (reg m0 .r9))) ∧ m0.df = false :=
   let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, _⟩ := hpre
-  ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
+  ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14.df⟩
 
 /-- **`quicksort`'s precondition as a sort with a scratch**: the ranges it only reads are `sizes`,
 the closure, the captured `sizes`' pointer and length, the stack argument and the ancestor pivot. -/

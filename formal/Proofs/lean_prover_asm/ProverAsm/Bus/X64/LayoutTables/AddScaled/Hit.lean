@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.AddScaled.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FormAddScaled
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `Form::add_scaled`: the key found
@@ -159,14 +160,15 @@ theorem fd_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hSr : 
       obtain ⟨r, hr⟩ := swapLive_spare hW1.2.2.2.2.1
       exact hr.mem_iff.mpr (List.mem_cons_self ..)
     have hx0 : x.1 ≠ 0 := (hW1.1.1.2.1.2.2 x hxl).2.2.1
-    have hPc : FreePre rt Sr σ (8 * m.length) st1.data ∧ st1.data.df = false :=
+    have hPc : FreePre rt Sr σ (8 * m.length) st1.data ∧ ProverAsm.Runtime.CallRule st1.data :=
       ⟨freePre_live (callee_rtPre_rt hC hSr hrsp hk01 hW1.1)
         (by show (reg st1.data .rdi, 8 * m.length) ∈ _; rw [hrdi]; exact hxl) (fun i hi h => by
           rw [show st1.data.regs.get64 .rdi = g' 28 from hrdi] at h
           obtain ⟨hm', hn'⟩ := stack_ok hC (callee_stack hC hSr hrsp h).1
           rcases ((hSp1 x (List.mem_singleton_self x)).2.2 i hi).1 with h | h
           · exact hn' h
-          · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'), hW1.2.1⟩
+          · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'),
+        ProverAsm.Runtime.CallRule.of_sub hpre.2.2.1 hrsp (by decide) hW1.2.1⟩
     have hGx := fun a (ha : InRange x.1 x.2 a) => spare_byte hpre hS hW1 hSp1 (List.mem_singleton_self x) ha
     refine Eventually.mono (At2.call hA hm hpc (hfree σ (8 * m.length)) hPc rfl (B := ff) (σ := [])
       (res := []) (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := [])

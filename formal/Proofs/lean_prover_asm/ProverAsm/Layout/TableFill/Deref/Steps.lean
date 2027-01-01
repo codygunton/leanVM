@@ -83,7 +83,7 @@ omit [Host] he hS hp in
 theorem n_eq : c.n = 15 := by simp [Call.n, hk, ProverAsm.Model.Witness.Tables.TableKind.nCommittedColumns]
 
 omit [Host] he hS hp in
-theorem offsOk : OffsOk O c := ⟨by rw [n_eq hk]; rfl, by decide, by rw [hk]; rfl, by rw [hk]; rfl⟩
+theorem offsOk : OffsOk O c := ⟨by rw [n_eq hk]; rfl, by decide, by rw [hk]; rfl, by rw [hk]; rfl, by decide⟩
 
 omit hp in
 /-- **The trace's ghosts at the head**, from the head's walk's `xH`. -/

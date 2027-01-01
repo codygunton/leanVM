@@ -108,7 +108,7 @@ theorem AbsorbCode.leafHash_spec {S0 : Nat} (hms : MemsetSpec rt S0) (hmc : Memc
 
 /-- `complete`'s contract at the batch width `4`, from `memcpy`'s. -/
 theorem AbsorbCode.complete_runs {S0 S : Nat} (hmc : MemcpySpec rt S0) (hS : Complete.fsz + hashManyStack S0 ≤ S) :
-    Complete.CompleteRuns S 4 := by
+    Complete.CompleteRuns rt S 4 := by
   obtain ⟨_, hp⟩ := h.complete
   exact Complete.complete_runs hp (h.hashMany_spec hmc) hS
 

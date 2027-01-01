@@ -358,7 +358,7 @@ theorem e1835_1836 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hma
     rw [h32]
     rfl
   refine (alloc_stepB h hSr hA hrsA rfl hok hl hstop rfl rfl hrs hpos hborn hbd
-    (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
+    (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ ProverAsm.Runtime.CallRule m)
     (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
     (fun σ => hmal σ) (fun _ h1 h2 => ⟨h1, by rw [hrdi]; decide, h2⟩) (n := 32) (by decide)

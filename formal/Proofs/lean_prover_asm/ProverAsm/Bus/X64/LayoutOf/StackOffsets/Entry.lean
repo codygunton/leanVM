@@ -214,7 +214,7 @@ theorem entry_at (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) :
       obtain ⟨h1, -⟩ := entry_facts hpre hS
       have hr' : (entry.envAt k (g0 m0) m0).regions[r]? = some (b, n) := hr
       rw [entry_regions] at hr'
-      exact (h1 _ (List.mem_of_getElem? hr')).2.2 i hi) (pre_parts hpre).2.2.2.2.2.2.2.2.2
+      exact (h1 _ (List.mem_of_getElem? hr')).2.2 i hi) (ProverAsm.Runtime.CallRule.df (pre_parts hpre).2.2.2.2.2.2.2.2.2)
 
 end
 

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Replicate.Loop
 public import Elf.X64.Got
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `replicate`'s task closure on x86-64

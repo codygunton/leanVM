@@ -334,6 +334,7 @@ The sets have any set `Nd` of the nodes' bytes that holds the nodes of the block
 theorem cXs_to_xaddN {Nd : BitVec 64 → Prop}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
+    (hfix : ∀ p b, rt'.Fixes p b → rt.Fixes p b)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
     (hS : Absorb.fsz ≤ S) {Sl Sc S0 : Nat} (hbl : rt'.budget ≤ Sl)
     (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ S) (hSc : Sc + Absorb.fsz ≤ S)
@@ -384,9 +385,9 @@ theorem cXs_to_xaddN {Nd : BitVec 64 → Prop}
         (Ret s ∧ (rowsOf st.leaves.rowBytes xs).length >>> st.cut = st.numLeaves >>> st.cut) ∨
         AtXadd kq Sc S0 m0 st np up ups first xs Ret s) s := by
     refine (Absorb.cS_to_intoIn_any (rt' := noAlloc rt') (Rd := segRdN S m0 st np up ups first xs Nd)
-      (Wr := segWrN S m0 Nd) hpa h hC hS hbl hleaf hSl hb hHM (by omega) hSc
+      (Wr := segWrN S m0 Nd) hpa hfix h hC hS hbl hleaf hSl hb hHM (by omega) hSc
       (fun q hq ↦ .inr (.inr hq)) (fun q hq ↦ blockWr_segN h hsh hbk hNd hq) hA1).bindR fun s2 hs2 ↦ ?_
-    exact into_to_xaddN (rt' := noAlloc rt') hpq (Absorb.apre_rt h) hSc hb hHM hS0 hNd (fun _ h ↦ h) (fun _ h ↦ h) hs2
+    exact into_to_xaddN (rt' := noAlloc rt') hpq (Absorb.apre_rt h) hSc hb hfix hHM hS0 hNd (fun _ h ↦ h) (fun _ h ↦ h) hs2
   have h2 := eventually_callFrame h3
   refine (h2.of_imp fun _ _ hs ↦ step0In_alloc (ProverAsm.Keccak.X64.step0In_mono hRd hWr hs)).monoR
     fun s' ⟨hs', hso'⟩ ↦ ?_
@@ -473,6 +474,7 @@ The sets have any set `Nd` of the nodes' bytes that holds the nodes of the block
 theorem cXs_to_arriveN {Nd : BitVec 64 → Prop}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
+    (hfix : ∀ p b, rt'.Fixes p b → rt.Fixes p b)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
     (hS : Absorb.fsz ≤ S) {Sl Sc S0 : Nat} (hbl : rt'.budget ≤ Sl)
     (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ S) (hSc : Sc + Absorb.fsz ≤ S)
@@ -505,7 +507,7 @@ theorem cXs_to_arriveN {Nd : BitVec 64 → Prop}
                 s'.data.dmem.get? q = s0.data.dmem.get? q))) s0 := by
   intro Ret n F L r
   obtain ⟨-, ⟨_, hN2, -⟩, -⟩ := Absorb.apre_b h
-  refine Eventually.monoR (cXs_to_xaddN (Nd := blockSet st np first xs) hpa hpq h hC hS hbl hleaf hSl hSc hb hHM hS0
+  refine Eventually.monoR (cXs_to_xaddN (Nd := blockSet st np first xs) hpa hpq hfix h hC hS hbl hleaf hSl hSc hb hHM hS0
     (fun _ hq ↦ hq) (fun q hq ↦ hRd q (Or.imp_left (Or.imp_right (hNd q)) hq))
     (fun q hq ↦ hWr q (Or.imp_right (hNd q) hq)) hrep huptr hA)
     fun s hs ↦ ?_

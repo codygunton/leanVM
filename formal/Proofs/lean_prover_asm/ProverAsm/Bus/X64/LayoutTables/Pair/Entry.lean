@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Pair.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FlushesPair
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `pair`: the entry and `push`'s `grow_one`
@@ -105,7 +106,7 @@ theorem entry_at (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S) :
       ⟨m0, Host.addrOf k⟩ := by
   refine At2.entry2 (entry_wf hpre hS) (fun w hw i hi => ?_)
     (fun r b n hr i hi => (region_mine (k := k) (c := entry) (d := m0) hpre hS fixed_g0 hr
-      (fun q hq => rs_fixed (c := entry) (by decide) hq) hi).2) hpre.2.1
+      (fun q hq => rs_fixed (c := entry) (by decide) hq) hi).2) (ProverAsm.Runtime.CallRule.df hpre.2.1)
   simp only [hdrW, List.mem_map, List.mem_range] at hw
   obtain ⟨j, hj, rfl⟩ := hw
   simp only at hi ⊢
@@ -177,7 +178,7 @@ theorem entry_step (hp : Placed code k)
     refine .done _ (.inr ⟨_, hA.next (B := j1) hm hpc jne_edge (fresh2_none (by decide))
       (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hm.df.trans hdf, ?_, ?_, ?_, ?_, ?_⟩⟩)
+      ⟨hm.df.trans (ProverAsm.Runtime.CallRule.df hdf), ?_, ?_, ?_, ?_, ?_⟩⟩)
     · show ((entry.envAt k (g0 m0) m0).load 1 16 8).toNat = lP
       rw [w16, hn hlP]
     · show lP < ((entry.envAt k (g0 m0) m0).load 1 0 8).toNat
@@ -230,7 +231,7 @@ theorem entry_step (hp : Placed code k)
     have hfit : Wide Stp ∨ 24 * max (2 * (BitVec.ofNat 64 bP.cap).toNat) 4 + 8 ≤ 2 ^ 63 :=
       hsz.imp_right fun h => by rw [hn hcP]; omega
     refine Eventually.mono (At2.callS hA hm hpc (hgrow σ ⟨BitVec.ofNat 64 bP.cap, bP.ptr⟩ hfit)
-      (grow_pre hpre hSg hrsp hk1 (hm.df.trans hdf) hrt (o := 0) (by decide) hrdi hcP' hraw) rfl
+      (grow_pre hpre hSg hrsp hk1 (hm.df.trans (ProverAsm.Runtime.CallRule.df hdf)) hrt (o := 0) (by decide) hrdi hcP' hraw) rfl
       (σ := σJ1c) (res := []) (resM := [(1, 0, 20), (1, 8, 21)]) (p := 4) (lim := [(0, 0, 48)])
       (clim := [(1, 0, 16)]) (cp := [])
       (Rc := fun a => σ.own a ∨ scratch st1.data Sg a ∨ InRegions (bP.block 24) a ∨

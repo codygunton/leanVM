@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.StandardRowsExec
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `standard`'s rows' block
@@ -243,7 +244,7 @@ theorem alloc2_ok {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed c
     rw [← BitVec.ofNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     omega
   refine call_then hpc2 (hmal σ) ⟨rtPre_call ht2 c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp2,
-    hdi8, hm2.df.trans h.df⟩ fun s3 hpc3 hrsp3 ⟨⟨⟨σ', hal⟩, hfull⟩, hdf3⟩ => ?_
+    hdi8, ProverAsm.Runtime.CallRule.of_sub (n := 6640) c.align hrsp2 (by decide) (hm2.df.trans h.df)⟩ fun s3 hpc3 hrsp3 ⟨⟨⟨σ', hal⟩, hfull⟩, hdf3⟩ => ?_
   replace ht2 := ht2.weak hw
   replace c := c.weak hw
   have hpost := hal.1
@@ -520,11 +521,26 @@ theorem copy_ok {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc :
     · rw [hrsp6]
       exact Or.symm (apart_fresh (n := 8 * dim) (by unfold NoWrap; omega) (by unfold NoWrap; omega) (by omega)
         (by decide) (fun i hi => hPfr i (by omega)) fun i hi => c.frame_byte (by omega))
+  have hG' : ∀ p, InRange P (8 * dim) p → ∃ b ∈ σ.live, InRange b.1 b.2 p :=
+    fun p hp => ⟨_, hblkP.live, by
+      obtain ⟨t, ht', rfl⟩ := addr_of_inRange hp
+      exact inRange_add (by omega) (by omega)⟩
   have hdf6 : s6.data.df = false := by
     rw [hm6'.df]; show s5.data.df = false
     rw [hm5.df]; show s2.data.df = false
     rw [hm2.df]; exact h.df
-  refine call_then hpc6 hmc ⟨hpre, hst.1, hdf6⟩
+  -- the runtime owns none of the fresh block nor of the callee's stack
+  have hrule : DataRule rt (CopyMem Sc s6.data) s6.data :=
+    DataRule.of_inv (CallRule.of_sub (n := 6640) c.align hrsp6 (by decide) hdf6) hst.2.1 fun q hq => hq.elim
+      (fun hq => by
+        rw [hdi, hdxn] at hq
+        obtain ⟨b, hb, hin⟩ := (hG' q hq)
+        have e : q = b.1 + BitVec.ofNat 64 (q - b.1).toNat := by
+          rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+        rw [e]
+        exact hst.2.2.1.1 b hb _ hin)
+      fun hq => hst.2.2.2.1 q hq
+  refine call_then hpc6 hmc ⟨hpre, hst.1, hrule⟩
     fun s7 hpc7 hrsp7 ⟨hu, hdf7⟩ => ?_
   have hQ : ∀ d'', MemcpyPost s6.data d'' → SameOutside s6.data.dmem d''.dmem (InRange P (8 * dim)) :=
     fun d'' hq => by have := hq.2.2.1; rwa [hdi, hdxn] at this

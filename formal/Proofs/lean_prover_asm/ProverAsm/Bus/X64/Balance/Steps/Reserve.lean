@@ -287,7 +287,7 @@ theorem grown_stepE (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {sz
     (halB : c.B.aliases = [])
     (hQ : ∀ σ L, Q σ L g st.data → ∀ x ∈ VecHdr.block ⟨g gc, g gp⟩ sz, x ∈ L)
     (hrdi : reg st1.data .rdi = g 17 + BitVec.ofNat 64 o) (hfits : Fits ⟨g gc, g gp⟩ st1.data)
-    (hpre : ∀ σ, st1.data.df = false → RtPre rt Sr σ st1.data →
+    (hpre : ∀ σ, ProverAsm.Runtime.CallRule st1.data → RtPre rt Sr σ st1.data →
       RawVecAt st1.data.dmem (reg st1.data .rdi) ⟨g gc, g gp⟩ → sz * (g gc).toNat < 2 ^ 63 →
       BlocksLive σ st1.data.dmem (VecHdr.block ⟨g gc, g gp⟩ sz) →
       Disjoint ((reg st1.data .rdi, 16) :: stackRegion st1.data Sr :: VecHdr.block ⟨g gc, g gp⟩ sz) →
@@ -387,7 +387,8 @@ theorem grown_stepE (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {sz
       rw [BitVec.add_comm, BitVec.add_sub_cancel, toNat_ofNat_lt (by omega)]
       exact hj)).1
   have hdr : Pre σ ⟨g gc, g gp⟩ st1.data := by
-    refine hpre σ (hm.df.trans hdf) (callee_rtPre h.toBalanceEntry hSr hrsp1 hs1.2.1 hs1.1) ?_ h63 (fun x hx => ?_) ?_
+    refine hpre σ (ProverAsm.Runtime.CallRule.of_sub h.toBalanceEntry.align hrsp1 (by decide) (hm.df.trans hdf))
+      (callee_rtPre h.toBalanceEntry hSr hrsp1 hs1.2.1 hs1.1) ?_ h63 (fun x hx => ?_) ?_
         ?_ ?_
     · rw [hrdi]
       refine ⟨wordAt_of_usizeAt hcapU, ?_⟩
@@ -552,7 +553,7 @@ theorem grown_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {sz
     (halB : c.B.aliases = [])
     (hQ : ∀ σ L, Q σ L g st.data → ∀ x ∈ VecHdr.block ⟨g gc, g gp⟩ sz, x ∈ L)
     (hrdi : reg st1.data .rdi = g 17 + BitVec.ofNat 64 o) (hfits : Fits ⟨g gc, g gp⟩ st1.data)
-    (hpre : ∀ σ, st1.data.df = false → RtPre rt Sr σ st1.data →
+    (hpre : ∀ σ, ProverAsm.Runtime.CallRule st1.data → RtPre rt Sr σ st1.data →
       RawVecAt st1.data.dmem (reg st1.data .rdi) ⟨g gc, g gp⟩ → sz * (g gc).toNat < 2 ^ 63 →
       BlocksLive σ st1.data.dmem (VecHdr.block ⟨g gc, g gp⟩ sz) →
       Disjoint ((reg st1.data .rdi, 16) :: stackRegion st1.data Sr :: VecHdr.block ⟨g gc, g gp⟩ sz) →

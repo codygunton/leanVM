@@ -71,7 +71,7 @@ def SortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (Env : DataM
   let v := reg m .rdi; let e := reg m .rdx
   RtPre rt S σ m ∧ UsizesAt m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧
     (∀ x ∈ xs, x < sizes.length) ∧ Env m.dmem e ∧ UsizesAt m.dmem sp sizes ∧
-    Regions σ m S [(v, 8 * xs.length), (sp, 8 * sizes.length), (e, ne)] ∧ m.df = false
+    Regions σ m S [(v, 8 * xs.length), (sp, 8 * sizes.length), (e, ne)] ∧ CallRule m
 
 /-- The sort's return: memory changes only in the slice (`RtPost`), which the runtime does not take
 and which holds a permutation of `xs` sorted by `KeyLe sizes`; the live blocks as they were; the
@@ -160,7 +160,7 @@ def StackOffsetsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (siz
   RtPre rt S σ m ∧ Mapped m.dmem a 32 ∧ UsizesAt m.dmem sp sizes ∧
     (reg m .rdx).toNat = sizes.length ∧ (∀ s ∈ sizes, s < 64) ∧
     (sizes.map (2 ^ ·)).sum < 2 ^ 64 ∧ 8 * sizes.length < 2 ^ 63 ∧ Regions σ m S [(a, 32), (sp, 8 * sizes.length)] ∧
-    PoolsAt σ S [(a, 32), (sp, 8 * sizes.length)] m ∧ m.df = false
+    PoolsAt σ S [(a, 32), (sp, 8 * sizes.length)] m ∧ CallRule m
 
 /-- `stack_offsets`' return: memory changes only in the result (`RtPost`); the result holds the
 model's offsets in a `Vec<u64>` of capacity `n`, its buffer `p` a block of `8 n` bytes handed out
