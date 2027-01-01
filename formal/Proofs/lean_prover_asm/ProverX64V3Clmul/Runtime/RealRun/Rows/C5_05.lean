@@ -19,9 +19,9 @@ def rowC5_05 : Row :=
   let a := proveAt 3267
   { id := "C5.05", thm := "Deployment.C5.Target.KeepWindowsAndFinish", work := ["C5.05"], stops := [a]
     premises := List.flatten [
-      [placedAt "Placed" a.id ProverX64V3Clmul.Prove.CpuProveExecution.code, codePlaced, placedAt "Placed#2" a.id ProverX64V3Clmul.Commit.MerkleBuilderNew.code,
-        placedAt "Placed#3" a.id ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code, placedAt "Placed#4" a.id ProverX64V3Clmul.Commit.MerkleBuilderFinish.code,
-        placedAt "Placed#5" a.id ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code, placedAt "Placed#6" a.id ProverX64V3Clmul.Commit.MerkleProgressClosure02.code],
+      [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" a.id ProverX64V3Clmul.Prove.CpuProveExecution.code, codePlaced, ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed#2" a.id ProverX64V3Clmul.Commit.MerkleBuilderNew.code,
+        ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed#3" a.id ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code, ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed#4" a.id ProverX64V3Clmul.Commit.MerkleBuilderFinish.code,
+        ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed#5" a.id ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code, ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed#6" a.id ProverX64V3Clmul.Commit.MerkleProgressClosure02.code],
       runtimePremises a.id,
       [.notChecked "eq" "free: rt and its budget, a model choice", .notChecked "BcmpSpecDf" "a contract over all states",
         .notChecked "le" "free: Sw, a stack of the model, chosen at least jobStack S0",

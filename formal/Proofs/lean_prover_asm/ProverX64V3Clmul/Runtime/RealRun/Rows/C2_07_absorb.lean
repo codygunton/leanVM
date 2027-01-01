@@ -68,7 +68,7 @@ def rowC2_07_absorb : Row :=
       .notChecked "CallocSpec" "a contract over all states",
       .notChecked "MemsetSpec" "a contract over all states",
       .notChecked "MemcpySpec" "a contract over all states",
-      rtPreK s_f "pre.AbsorbPre.RtPre",
+      rtPreK s_f "pre.AbsorbPre.RtPre" 0 (absorbStack libStackW2),
       dfK s_f "pre.AbsorbPre.df",
       atStop s_f "pre.AbsorbPre.eq_hMod" (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 8)) fun s ↦ s!"rsp {s.reg .rsp}",
       builderAtK s_f "pre.AbsorbPre.BuilderAt" (·.reg .rdi),
@@ -83,8 +83,11 @@ def rowC2_07_absorb : Row :=
       atStop s_f "pre.AbsorbPre.lt" (fun s ↦ decide (8 * (s.reg .rcx).toNat < 2 ^ 63)) argsText,
       atHost s_f "pre.AbsorbPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s ((absorbStack libStackW2)) absorbTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
       claimOnceK s_f "pre.AbsorbPre.ClaimOnceVtableAt",
-      .notChecked "pre.AbsorbPre.Regions" "open: Regions σ m (absorbStack S0) ((reg m rdx, 8 * xs.length) :: builderReg",
-      onceErrnoK s_f "pre.AbsorbPre.OnceErrnoOk" (·.reg .rdi) 304,
+      regionsK s_f "pre.AbsorbPre.Regions" (absorbStack libStackW2) (fun _ s ↦
+        let v := bviewAt (·.reg .rdi) s
+        (s.reg .rdx, 8 * (ksOf s (s.reg .rdx) (s.reg .rcx).toNat).length) :: builderRegions (s.reg .rdi) v.np v.up v.ups v.fp v.st
+          ++ tableRegions absorbTables ++ [claimOnceSlot]),
+      onceErrnoK s_f "pre.AbsorbPre.OnceErrnoOk" (·.reg .rdi) 304 (absorbStack libStackW2),
       errnoNotOwnedK s_f "pre.AbsorbPre.forall#2",
 { codeAt (symOf (ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code)) s_f with name := "+ the code of placement 1 in memory" },
 { codeAt (symOf (ProverX64V3Clmul.Commit.MerkleProgressClosure0.code)) s_f with name := "+ the code of placement 2 in memory" },

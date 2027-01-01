@@ -133,11 +133,11 @@ def libcApartK (e : String) (ws : Stop → List (BitVec 64 × Nat)) : Premise :=
       else (verdictOf ((ws s).all fun (a, n) ↦ ls.all fun (b, m) ↦ decide (a.toNat + n ≤ b ∨ b + m ≤ a.toNat)) t, "") }
 
 /-- `RtPre rt S σ m` but the runtime's invariant, `S := libStackW2 - extra`, `σ` as `Stop.σ`. -/
-def rtPreK (e k : String) (extra : Nat := 0) : Premise :=
+def rtPreK (e k : String) (extra : Nat := 0) (S : Nat := libStackW2) : Premise :=
   { name := k, stops := [e]
     check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
-      (verdictOf (rtPreB c.rcd s (libStackW2 - extra)) s!"rsp {s.reg .rsp}, live: {s.live.isSome}",
-        s!"S = {libStackW2 - extra}; {s.σText c.rcd}") }
+      (verdictOf (rtPreB c.rcd s (S - extra)) s!"rsp {s.reg .rsp}, live: {s.live.isSome}",
+        s!"S = {S - extra}; {s.σText c.rcd}") }
 
 def noWrapK (e k : String) (a : Stop → BitVec 64) (n : Nat) : Premise :=
   atStop e k (fun s ↦ noWrapB (a s) n) fun s ↦ s!"address {a s}"

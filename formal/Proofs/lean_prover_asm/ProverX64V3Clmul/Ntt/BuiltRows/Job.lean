@@ -377,13 +377,13 @@ variable [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitVec 64} {job : 
   {lines : Nat → BitVec 64 × Nat} {e : MachineData} {x : BrArgs} {k ka kf kr N0 : Nat}
 
 /-- **The claim of all tasks on the caller's thread.** -/
-theorem lone_claim (L : LoneLib rt (tbs 0)) (h : BrAt (loneDisp rt S tbs off job cell σ lines e) x k ka kf kr N0)
+theorem lone_claim {Stp : MachineState → Prop} (L : LoneLib rt (tbs 0)) (h : BrAt (loneDisp rt S tbs off job cell σ lines e Stp) x k ka kf kr N0)
     (hpos : 0 < job.tasks)
     (hpre : ClaimPre S job cell (fun _ => True) (fun _ => False) (fun _ _ => True) ⟨0, job.tasks, 0⟩ e) (h0 : 0 < T)
     (ht : TlsScratch σ T tbs off lines e.dmem)
     (hoff : ∀ w < T, w ≠ 0 → ∀ q, InRange (scratchCell (tbs w) off) scratchCellBytes q →
       ¬ x.W ⟨0, job.tasks, 0⟩ q ∧ ¬ scratchRet e S q) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ LoneEnd (loneDisp rt S tbs off job cell σ lines e) T x.W x.Q
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ LoneEnd (loneDisp rt S tbs off job cell σ lines e Stp) T x.W x.Q
       ⟨0, job.tasks, 0⟩ e st) ⟨e, job.entry⟩ :=
   LocalJob.lone (c := ⟨0, job.tasks, 0⟩) (m0 := e) (localJob h) rfl L h.entryOk (fun _ hs => hs)
     ⟨hpos, Nat.le_refl _, Nat.zero_lt_one⟩ hpre rfl (fun hx => hx.elim) rfl h0 ht hoff
