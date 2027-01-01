@@ -49,8 +49,9 @@ def c910Premises (c e : String) (N : Nat) (code : List Directive) : List Premise
     placedP s!"{c}:PlacedN" code,
     { name := s!"{c}:le", check := fun _ ↦ (verdictOf (decide (frame N + foldSm ≤ foldS)) "", s!"S = {foldS}, Sm = {foldSm}") },
     .notChecked s!"{c}:MemsetSpec" "a contract of the C library over all states: no run decides it",
-    met (foldPremise s!"{c}:pre.FoldGroupPre" e N),
-    met (atStop e s!"{c}:slots" (foldInsideB · N) (fun s ↦ s!"slots {foldSlots s N}, n {(s.reg .rcx).toNat}, start {foldStart s N}, committed {(s.reg .rdx).toNat} words") "the same slots, n, start and cs as FoldGroupPre's")]
+    met (foldPremise s!"{c}:FoldGroupPre" e N),
+    met (atStop e s!"{c}:forall" (foldInsideB · N) (fun s ↦ s!"slots {foldSlots s N}, n {(s.reg .rcx).toNat}, start {foldStart s N}, committed {(s.reg .rdx).toNat} words") "the same slots, n, start and cs as FoldGroupPre's"),
+    .notChecked s!"{c}:DataOk" "free: rt.DataOk, the fixed bytes of the C library that the runtime's invariant names (rt is free)"]
 
 def rowD9_10 : Row where
   id := "C9.10d"

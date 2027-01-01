@@ -113,13 +113,6 @@ def hrkJumpSys (i : Nat) : Label :=
   else if i = 21 then ".LLinuxHashmapRandomKeys_19"
   else ".LLinuxHashmapRandomKeys_10"
 
-/-- The jump table of `n` entries at `t`: entry `i` is an `i32` whose sign extension is the offset of `target i` from
-the table. -/
-def JumpTab [Kraken.Labels] (d : DataMem) (t : Label) (n : Nat) (target : Nat → Label) : Prop :=
-  ∀ i < n, ∃ v : BitVec 32,
-    WordAt d ((Kraken.label! t).toBitVec + BitVec.ofNat 64 (4 * i)) 4 v.toNat ∧
-      (Kraken.label! t).toBitVec + v.signExtend 64 = (Kraken.label! (target i)).toBitVec
-
 /-- The jump table of 38 entries at `t`, one of `hashmap_random_keys`' two. -/
 def JumpAt [Kraken.Labels] (d : DataMem) (t : Label) (target : Nat → Label) : Prop := JumpTab d t 38 target
 

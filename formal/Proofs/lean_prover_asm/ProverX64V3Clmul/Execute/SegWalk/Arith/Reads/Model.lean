@@ -82,9 +82,9 @@ theorem afterOver_fields (s : SegMem T) (c : Nat) :
   dsimp only
   split <;> exact ⟨rfl, hm, hown, hnext, hpar, hs⟩
 
-/-- **A read raises its cell's count by one** and keeps every other slot's cell. -/
-theorem slot_count_read (s : SegMem T) (c k : Nat) :
-    ((s.read c).2.2.slot k).1.count = (s.slot k).1.count + if k = c then 1 else 0 := by
+/-- **A read raises its cell's count by one**, and keeps its word and state and every other slot's cell. -/
+theorem slot_read (s : SegMem T) (c k : Nat) :
+    ((s.read c).2.2.slot k).1 = if k = c then { (s.slot k).1 with count := (s.slot k).1.count + 1 } else (s.slot k).1 := by
   cases hc : s.own c
   · rw [read_not_own hc]
     obtain ⟨hAo, hAm, hAown, hAn, hAp, hAs⟩ := afterOver_fields s c
@@ -110,8 +110,7 @@ theorem slot_count_read (s : SegMem T) (c k : Nat) :
         Option.getD_some]
       rw [over_fst]
       rfl
-    · simp only [hk, ↓reduceIte, Nat.add_zero]
-      congr 1
+    · simp only [hk, ↓reduceIte]
       refine slot_fst_congr hRown hRn hRp hRs ?_ (by rw [hRm]) (by rw [hRm])
       simp only [hRo, setAt, hk, ↓reduceIte, hAo, over_overlay_ne _ hk]
       rfl
@@ -122,10 +121,20 @@ theorem slot_count_read (s : SegMem T) (c k : Nat) :
       have h1 : (readOwn s k).own k = true := hc
       simp only [slot_fst, h1, hc, ↓reduceIte]
       simp [readOwn, ProverAsm.Model.Execute.Mem.setCell]
-    · simp only [hk, ↓reduceIte, Nat.add_zero]
-      congr 1
+    · simp only [hk, ↓reduceIte]
       exact slot_fst_congr rfl rfl rfl rfl rfl rfl
         (by simp [readOwn, ProverAsm.Model.Execute.Mem.setCell, hk])
+
+/-- **A read raises its cell's count by one** and keeps every other slot's. -/
+theorem slot_count_read (s : SegMem T) (c k : Nat) :
+    ((s.read c).2.2.slot k).1.count = (s.slot k).1.count + if k = c then 1 else 0 := by
+  rw [slot_read]
+  split <;> rfl
+
+/-- **A read keeps every slot's word.** -/
+theorem slot_word_read (s : SegMem T) (c k : Nat) : ((s.read c).2.2.slot k).1.word = (s.slot k).1.word := by
+  rw [slot_read]
+  split <;> rfl
 
 /-- A read keeps the counts below the bound with one fewer to go. -/
 theorem fit_read {j : Nat} {s : SegMem GPow} (h : CountsFit (j + 1) s) (c : Nat) :

@@ -16,7 +16,7 @@ import ProverAsm.Runtime.Fragment
 import ProverAsm.Runtime.Ranges
 
 /-!
-# The fields of the trusted `Commit.X64.Theorems` that are proved
+# The contracts of the NTT and the commitment (`Commit.X64`) that are proved
 
 One premise places the code (`CodePlaced commitCode`). The runtime's contracts are the trusted `Contracts`.
 
@@ -30,7 +30,7 @@ One premise places the code (`CodePlaced commitCode`). The runtime's contracts a
   return (`BcmpSpecDf`). `BcmpSpec` in `Contracts` does not say so. `layersMore_of`: `RunLayersPre` gives `LayersMore`;
   `runLayers_spec_field`: so the field holds with `RunLayersPre` alone, with `BcmpSpecDf`.
 
-**The fields `transform`, `rows` and `commit` have no proof here.**
+**`RowsSpec` and `CommitSpec` have no proof here**, nor `transform`'s contract (`TheoremsSw.transform`).
 -/
 
 namespace ProverAsm.Commit.X64

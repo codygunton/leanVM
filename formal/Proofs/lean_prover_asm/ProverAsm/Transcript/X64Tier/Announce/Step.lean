@@ -11,7 +11,7 @@ holds (`St.grown`).
 
 `store_step`: from a site's start `P` (fewer than four scalars wait) to the next site: the store makes the sponge that
 observed the scalar (`fs_stored`); with 24 bytes free the append follows (`push_room`), else
-`do_reserve_and_handle` grows the proof's block (`reserve_pre`, `push_grow_rt`) or the allocation failed (`AllocStop`):
+`do_reserve_and_handle` grows the proof's block (`reserve_pre`, `push_grow_rt`) or the run stops as its contract says (`Stp`):
 the `Vec` is full there and the proof is short, so the capacity does not overflow.
 -/
 
@@ -22,7 +22,7 @@ open ProverAsm.Runtime ProverAsm.Contract.Transcript NativeProver.Transcript
 open ProverAsm.Statement.Commit.X64 (frameAt)
 open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverAsm.Commit.X64 (InRange.exists)
-open ProverAsm.Runtime.X64.ReserveFs (ReserveGrowSpec full_of)
+open ProverAsm.Runtime.X64.ReserveFs (ReserveFull full_of)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
@@ -309,15 +309,15 @@ theorem free_of {cap len : BitVec 64} (hle : len.toNat ≤ cap.toNat)
   have h3 : (cap - len).toNat ≠ 23 := fun h => h2 (BitVec.eq_of_toNat_eq (by rw [h]; rfl))
   omega
 
-/-- **From a site's start to the next site**, or to the stop of a failed allocation. -/
-theorem store_step (hp : Placed code k) (hRS : ReserveGrowSpec rt Sr) (hlen : proof.length + 24 < 2 ^ 62)
+/-- **From a site's start to the next site**, or to a stop of `do_reserve_and_handle`. -/
+theorem store_step {Stp : MachineState → Prop} (hp : Placed code k) (hRS : ReserveFull Stp rt Sr) (hlen : proof.length + 24 < 2 ^ 62)
     (hSr : Sr + 16 ≤ n) (hb : Base rt n σ0 m0)
     (ok : SiteOk s T1 T2 TR TW) (hwf : s.wf = true) (hw : WordsHold m0 v s.words m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + s.i)) (hst : St rt n σ0 m0 σ sponge proof pv st.data)
     (hr : RegsHold m0 v (rspR :: s.regs) st.data) (hg : sponge.ground = none) (hn : sponge.pending.length = s.n) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + s.iN) ∧
       After rt n σ0 m0 v (observed sponge (sizeE (v s.val))) (proof ++ (sizeE (v s.val)).toBytes) s.regsN st'.data) ∨
-      AllocStop st') st := by
+      Stp st') st := by
   obtain ⟨R0, hR⟩ := vregs_exists m0
   obtain ⟨h4, hval, hsP, hsR, hsW, -, hws⟩ := Site.wf_spec hwf
   have hnw := hb.noWrap
@@ -460,11 +460,11 @@ theorem store_step (hp : Placed code k) (hRS : ReserveGrowSpec rt Sr) (hlen : pr
         Bool.or_eq_true] at hc1
       refine full_of (len := BitVec.ofNat 64 proof.length) (by rw [hlenN]; exact hle) hlenN ?_
       exact hc1.imp (fun h => by simpa [BitVec.ult] using h) fun h => by simpa using h
-    refine call_leafS hpc1 (Stp := AllocStopIf True) (P := fun m => ReservePreFor 1 1 false rt Sr σ pv m ∧ (True →
+    refine call_leafS hpc1 (Stp := Stp) (P := fun m => ReservePreFor 1 1 false rt Sr σ pv m ∧ (
       pv.cap.toNat < (reg m .rsi).toNat + (reg m .rdx).toNat ∧ (reg m .rsi).toNat + (reg m .rdx).toNat < 2 ^ 62))
-      (fun m h => hRS True σ pv m h.1 h.2)
-      ⟨hpreR, fun _ => ⟨by rw [hrsi1, hrdx1]; exact hcap, by rw [hrsi1, hrdx1]; exact hlen⟩⟩
-      (fun st2 hpc2 hsp2 hq => ?_) fun st2 hs => .done _ (.inr (hs.2 trivial))
+      (fun m h => hRS σ pv m h.1 h.2.1 h.2.2)
+      ⟨hpreR, ⟨by rw [hrsi1, hrdx1]; exact hcap, by rw [hrsi1, hrdx1]; exact hlen⟩⟩
+      (fun st2 hpc2 hsp2 hq => ?_) fun st2 hs => .done _ (.inr hs)
     obtain ⟨σ1, pv1, hmid⟩ := push_grow_rt (c := callOf rt n σ sponge proof pv R0 st.data) (Sr := Sr) hpre hk1 hs1
       (hrdi.symm ▸ hfs1) hsc hrdi1 hrsi1 hrdx1 (by decide) hq
     obtain ⟨_, _, hpost, -, -, -, -, -, -, -, -, -, -, hh2, hdf2⟩ := hq

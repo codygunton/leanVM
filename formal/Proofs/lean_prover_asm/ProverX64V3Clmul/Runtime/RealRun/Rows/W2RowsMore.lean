@@ -95,7 +95,8 @@ def rowsMoreParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) (g : RowsRegs) 
     ("inTaskIndex", tlsIndexAtB s (addrOf inTaskTlsIndexLabel)), ("scratchIndex", tlsIndexAtB s (addrOf scratchTlsIndexLabel)),
     ("dtpoff", decide (BitVec.ofNat 64 s.scratches.off = addrOf scratchDtpoffLabel)),
     ("cxa", decide ((Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0)),
-    ("size", decide (8 * (g.nPos * n) < 2 ^ 63)), ("dim", decide (0 < N)), ("fits", decide (n * 2 ^ N < 2 ^ 60)),
+    ("size", decide (8 * (g.nPos * n) < 2 ^ 63)), ("few", decide (g.nPos < 2 ^ 51)), ("dim", decide (0 < N)),
+    ("fits", decide (n * 2 ^ N < 2 ^ 60)),
     ("subBlocks", !(wordVal s g.rdx 8 == 1) ||
       (let deep := wordVal s (g.rdx + 32#64) 8; let len := wordVal s (g.rdx + 64#64) 8
        (List.range 65).any fun e ↦ decide (N - deep ≤ e) && decide (len = n * 2 ^ e))) ]
@@ -188,7 +189,8 @@ def rowsMoreKeys (e : String) (S : Nat) : List Premise :=
   [ k "dispatch" (·.startsWith "dispatch"), k "arg" (·.startsWith "arg:"), k "argByte" (·.startsWith "argByte:"),
     k "inTask" (·.startsWith "inTask:"), k "itArg" (· == "itArg"), k "itArgs" (· == "itArgs"), k "itRo" (· == "itRo"),
     k "ro" (·.startsWith "ro ("), k "record" (· == "record"), k "inTaskIndex" (· == "inTaskIndex"), k "scratchIndex" (· == "scratchIndex"),
-    k "dtpoff" (· == "dtpoff"), k "cxa" (· == "cxa"), k "size" (· == "size"), k "dim" (· == "dim"), k "fits" (· == "fits"),
+    k "dtpoff" (· == "dtpoff"), k "cxa" (· == "cxa"), k "size" (· == "size"), k "few" (· == "few"), k "dim" (· == "dim"),
+    k "fits" (· == "fits"),
     k "subBlocks" (· == "subBlocks") ]
 
 /-- `S0 + 3560 ≤ S`, `S0 + 2192 ≤ Sw` on the chosen stacks. -/
@@ -216,6 +218,10 @@ def l0GroupPremises (e pre : String) : List Premise :=
   [ atStop e (pre ++ "Ne") (fun s ↦ !(l0Ps s).isEmpty) text qs,
     atStop e (pre ++ "forall") (fun s ↦ (l0Ps s).all fun q ↦ decide (q < 2 ^ N s)) text qs,
     atStop e (pre ++ "lt#3") (fun s ↦ decide ((l0Ps s).length < 2 ^ 51)) text qs,
+    atStop e (pre ++ "StackOffLive")
+      (fun s ↦ s.liveBV.isSome && (l0Live s).all fun b ↦ apartB b.1 b.2 (s.reg .rsp - 8#64) 16)
+      (fun s ↦ s!"rsp {(s.reg .rsp).toNat}; live blocks meeting rsp - 8 .. rsp + 8: {(l0Live s).filter fun b ↦ !apartB b.1 b.2 (s.reg .rsp - 8#64) 16}")
+      "σ.live: the traced blocks (Stop.σP)",
     atStop e (pre ++ "VecUsizesAt")
       (fun s ↦ let ps := l0Ps s
         vecAtB s (frameW s 336) (l0GroupPtr s) ps.length && mappedAtB s (l0GroupPtr s) (8 * ps.length) && decide (groupsOf (N s) ps = ps))

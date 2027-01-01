@@ -138,7 +138,8 @@ theorem unmask_body {P : MachineState → Prop} {s : MachineState} (h : Eventual
   refine Classical.byContradiction fun hn ↦ hx fun a _ ha hz ⟨j, hj, e⟩ ↦ hn ⟨j, hj, e ▸ hz, ?_⟩
   rw [← ha, e]
 
-private theorem holds_mask {M : Nat → Prop} [DecidablePred M] {lf : Leaf} {st : MachineState} : @Leaf.Holds (H.mask M) env k lf st ↔ lf.Holds env k st := by
+/-- **A leaf says the same at a masked host.** -/
+theorem holds_mask {M : Nat → Prop} [DecidablePred M] {lf : Leaf} {st : MachineState} : @Leaf.Holds (H.mask M) env k lf st ↔ lf.Holds env k st := by
   unfold Leaf.Holds
   rw [mask_inst]
   refine and_congr_right fun _ ↦ and_congr_right fun _ ↦ ?_

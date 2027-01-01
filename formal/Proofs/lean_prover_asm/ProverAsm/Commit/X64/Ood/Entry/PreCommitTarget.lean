@@ -53,7 +53,7 @@ open ProverAsm.Contract.Prove.EntryImage (At2656 gPowTables_same gPowBlocks_buil
 open ProverAsm.Contract.Transcript (sizesOf sizeSlots announced announcedBytes)
 open ProverAsm.Statement.Build.X64 (GPowTablesAt gPowTablesLabel gPowBlocks)
 
-/-- **C5.01, from the build's end to the commitment's start.** The run from 2656 reaches 3267 or a stop entry. At 3267 the message, its sizes and the
+/-- **C5.01, from the build's end to the commitment's start.** The run from 2656 reaches 3267 or a failed allocation (`AllocStop`). At 3267 the message, its sizes and the
 layout are those of 2656, `TABLES` is there, and `CommitPre` and `OodEntry` hold: the commitment's premises and the transcript that has observed the
 sizes.
 
@@ -77,7 +77,7 @@ def PreCommitPacket [Host] : Prop :=
       ProverAsm.Commit.X64.Ood.Entry.Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ' m' →
       (∀ i < 208, m'.dmem.get? (frameAt m (1896 + i)) = m.dmem.get? (frameAt m (1896 + i))) →
       ProverAsm.Contract.Bus.Callees.LayoutAt m'.dmem (frameAt m 1896) L) →
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ st.pc = Host.addrOf (k + 3267) ∧
+    Eventually (step1 Host.exe) (fun st => AllocStop st ∨ st.pc = Host.addrOf (k + 3267) ∧
       ∃ σ' pv, rspOf st.data = rspOf m ∧ proveCommitLoc.msg st.data = proveCommitLoc.msg m ∧
         sizesOf st.data = sizesOf m ∧ CommitSizes msg st.data ∧ GPowTablesAt σ' st.data.dmem ∧
         ProverAsm.Contract.Bus.Callees.LayoutAt st.data.dmem (frameAt st.data 1896) L ∧
@@ -149,7 +149,7 @@ theorem PreCommitPacket_holds [Host] : PreCommitPacket := by
   refine (drop_commit_frame hp hpx hpg hph hmal hrea hdrop hSd hSx hSr b.commit b.start b.trace b.regions b.lend b.late).mono fun st hs => ?_
   rcases hs with ⟨hpc, σ1, m1, σ', pv, hr1, -, hmsg, ⟨hst, -⟩, hq, hc, he, hfr⟩ | hs
   swap
-  · exact .inl hs.atStop
+  · exact .inl hs
   have hr : rspOf st.data = rspOf m := hq.post.rsp.trans hr1
   have hfa : ∀ o, frameAt st.data o = frameAt m o := fun o => by unfold frameAt; rw [hr]
   have hword : ∀ o ∈ sizeSlots ++ [1840, 1992, 2000], frameWord st.data o = frameWord m o := fun o hm => by

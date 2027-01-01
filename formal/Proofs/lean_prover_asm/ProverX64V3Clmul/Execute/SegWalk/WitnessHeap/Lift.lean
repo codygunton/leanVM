@@ -56,34 +56,14 @@ theorem fw_keep {c : Ctx} (hnw : NoWrap (c.R - 8#64) frameRegBytes) (s : LS) (q 
 
 variable [Host] {K : WalkKit GPow} {LK : LoopKit} {E : RunCfg} {rt : Runtime} {S : Nat}
 
-/-- **`WitnessHeap` meets the loop's obligation** (`HintOk`, hint `7`), given `ExecError::new`,
-`heap_base`, `over`, the events' `grow_one`, `spread` and `Stream::pop` (`Pop.pop_spec`'s contract
-within the stack, `PopFailOk`) on the callees' stack below the walk's frame and its return slot. -/
-theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFrame + 8)))
-    (hHB : HeapBaseE E rt (S - (walkFrame + 8))) (hO : OverE E rt (S - (walkFrame + 8)))
-    (hG : GrowOneE E ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
-      rt (S - (walkFrame + 8)))
-    (hSp : SpreadE E rt (S - (walkFrame + 8)))
-    (hpop : PopE E) (hps : Pop.popFrame + 8 ≤ S - (walkFrame + 8))
-    (hfail : PopFailE E rt (S - (walkFrame + 8))) : Loop.HintOk E K LK rt S 7 := by
-  intro k hpl c s i n hp sp h sid m hIs htag P hL hroom
-  obtain ⟨-, -, hrt, hS⟩ := hIs
-  obtain ⟨nm, ptr, lo, len, rfl⟩ : ∃ nm ptr lo len, h = .witnessHeap nm ptr lo len := by
-    cases h with
-    | witnessHeap nm ptr lo len => exact ⟨nm, ptr, lo, len, rfl⟩
-    | _ => simp [hintTag] at htag
-  subst hrt hS
+/-- **From the contract's ends to the loop's `HintPost`.** -/
+theorem post_of_spec (hR : E.Ok) {k : Nat} (hpl : NativeRustcX64.Placed SegmentsSegment.code k) {c : Ctx} {s : LS} {i n : Nat} {hp sp : BitVec 64} {sid : Nat}
+    {m : MachineData} {nm : String} {ptr lo len : Nat} (P : Loop.HintPre c s i n hp sp (.witnessHeap nm ptr lo len) sid m) (hL : LoopIn E c s m)
+    {st : MachineState} (hst : SpecPost E k (c.hctx s (hintAddr hp i) sid m) s.r s.hs.ptr s.ent ptr lo len st) :
+    Eventually E.tr (Loop.HintPost E c k s (.witnessHeap nm ptr lo len) sid m) st := by
   have hnw : NoWrap (c.R - 8#64) frameRegBytes :=
     (P.on.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).2
-  have hh : HintAt m.dmem (hintAddr hp i) ptr lo len :=
-    c.LK.hintAt_witnessHeap _ _ _ _ _ _ P.hint.2
-  have hOn : SegWalk.On E k (c.hctx s (hintAddr hp i) sid m) := ⟨hpl, hR, hF, hL.hctx hroom _ _, hL.at P.hintReads.2⟩
-  have hW : WitnessStack.WOn E k (c.hctx s (hintAddr hp i) sid m) c.K.reads s.hs.ptr := witness_on P hOn hL (P.stream rfl)
-  show Eventually E.tr _ (⟨m, Host.addrOf (k + 582)⟩ : MachineState)
-  have hsp : Spec E k (c.hctx s (hintAddr hp i) sid m) s.r s.hs.ptr s.ent ptr lo len :=
-    spec hW (hroom.mono (Nat.le_trans (by decide : 2 ≤ 6) (Nat.le_add_left 6 _)) (by decide)) hE hL.cache hHB hO hG hSp hpop hps hfail P.toWitness (P.stream rfl) hh
-  refine Eventually.bindR hsp fun st hst ↦
-    hint_post hR hL P (fw := fw (c.hctx s (hintAddr hp i) sid m)) (kept := WitnessStack.kept)
+  refine hint_post hR hL P (fw := fw (c.hctx s (hintAddr hp i) sid m)) (kept := WitnessStack.kept)
       (by simp [WitnessStack.kept]) (fw_keep hnw s (hintAddr hp i) sid m)
       (exits := [9849, 10079, 9580, 9593]) (sc := []) (by decide) (fun e he ↦ by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at he
@@ -143,6 +123,32 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
     exact .inr (.inl ⟨9593, by simp, hpc, .outOfMemory, outOfMemoryTag, s1, hrun,
       hO'.mono fun _ h ↦ h.1, ⟨h192, h200⟩, (heapBase_keeps hhb').1⟩)
   · exact .inr (.inr (.inr hs))
+
+/-- **`WitnessHeap` meets the loop's obligation** (`HintOk`, hint `7`), given `ExecError::new`,
+`heap_base`, `over`, the events' `grow_one`, `spread` and `Stream::pop` (`Pop.pop_spec`'s contract
+within the stack, `PopFailOk`) on the callees' stack below the walk's frame and its return slot. -/
+theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFrame + 8)))
+    (hHB : HeapBaseE E rt (S - (walkFrame + 8))) (hO : OverE E rt (S - (walkFrame + 8)))
+    (hG : GrowOneE E ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
+      rt (S - (walkFrame + 8)))
+    (hSp : SpreadE E rt (S - (walkFrame + 8)))
+    (hpop : PopE E) (hps : Pop.popFrame + 8 ≤ S - (walkFrame + 8))
+    (hfail : PopFailE E rt (S - (walkFrame + 8))) : Loop.HintOk E K LK rt S 7 := by
+  intro k hpl c s i n hp sp h sid m hIs htag P hL hroom
+  obtain ⟨-, -, hrt, hS⟩ := hIs
+  obtain ⟨nm, ptr, lo, len, rfl⟩ : ∃ nm ptr lo len, h = .witnessHeap nm ptr lo len := by
+    cases h with
+    | witnessHeap nm ptr lo len => exact ⟨nm, ptr, lo, len, rfl⟩
+    | _ => simp [hintTag] at htag
+  subst hrt hS
+  have hh : HintAt m.dmem (hintAddr hp i) ptr lo len :=
+    c.LK.hintAt_witnessHeap _ _ _ _ _ _ P.hint.2
+  have hOn : SegWalk.On E k (c.hctx s (hintAddr hp i) sid m) := ⟨hpl, hR, hF, hL.hctx hroom _ _, hL.at P.hintReads.2⟩
+  have hW : WitnessStack.WOn E k (c.hctx s (hintAddr hp i) sid m) c.K.reads s.hs.ptr := witness_on P hOn hL (P.stream rfl)
+  show Eventually E.tr _ (⟨m, Host.addrOf (k + 582)⟩ : MachineState)
+  have hsp : Spec E k (c.hctx s (hintAddr hp i) sid m) s.r s.hs.ptr s.ent ptr lo len :=
+    spec hW (hroom.mono (Nat.le_trans (by decide : 2 ≤ 6) (Nat.le_add_left 6 _)) (by decide)) hE hL.cache hHB hO hG hSp hpop hps hfail P.toWitness (P.stream rfl) hh
+  exact Eventually.bindR hsp fun _ hst ↦ post_of_spec hR hpl P hL hst
 
 end
 

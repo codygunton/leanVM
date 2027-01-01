@@ -136,6 +136,7 @@ formal/Bridge/rustc_prover/pin.sh
 python3 -I formal/Proofs/lean_prover_asm/scripts/image-gen.py
 python3 -I formal/Proofs/lean_prover_asm/scripts/decoder-gen.py
 python3 -I formal/Proofs/lean_prover_asm/scripts/claim-stack-gen.py
+python3 -I formal/Proofs/lean_prover_asm/scripts/rows-gen.py
 formal/Proofs/lean_prover_asm/scripts/place-gen.py
 ```
 

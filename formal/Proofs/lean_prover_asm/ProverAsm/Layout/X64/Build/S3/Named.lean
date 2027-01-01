@@ -30,7 +30,7 @@ set_option Elab.async false
 public section
 
 variable [Host] {rt : Runtime} {S Sr Ss Sd : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
-  {sc : Scratches} {a : BuildArgs} {cd kt kj ka : Nat} {m0 : MachineData}
+  {sc : Scratches} {a : BuildArgs} {cd kt kj ka : Nat} {m0 : MachineData} {calls : List LibSite}
 
 /-- **118 to 1856, every failed allocation named** (`StopOkC`): S1, D1, S2 (`build_1038C`), D2, S3. -/
 theorem build_1856C {G : Stage} {Stp : MachineState → Prop} [StopOkC G Stp a] (hG : MallocsIn G cd)
@@ -53,7 +53,7 @@ theorem build_1856C {G : Stage} {Stp : MachineState → Prop} [StopOkC G Stp a] 
     · exact .done _ (.inr hx)
 
 /-- **118 to 1856 for the build's stage**: a run from the start `s0` comes to 1856, or to a `StageStop` of
-`buildStage cd ka` from `s0` with its cause, or to a state that no run from `s0` reaches. `StopFacts` refutes the
+`buildStage calls cd ka` from `s0` with its cause, or to a state that no run from `s0` reaches. `StopFacts` refutes the
 panics; the reserve's, the sort's and `block_lanes_into`'s contracts are with their own ends. -/
 theorem build_1856_stage (hf : StopFacts a) (hp : Placed code cd)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
@@ -64,16 +64,16 @@ theorem build_1856_stage (hf : StopFacts a) (hp : Placed code cd)
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 48 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
     (hal : RustAllocStageSpec rt Sr ka) (hfree : FreeSpec rt Sr) (hres : ReserveE rt Sr)
     (hsort : SortE rt Ss) (hms : MemsetSpec rt Sr) (hbl : BlockLanesE rt Sr) :
-    Eventually (step1 Host.exe) (At1856 (fun e ↦ StageStop (buildStage cd ka) ⟨m0, Host.addrOf (cd + 118)⟩ e) none rt
+    Eventually (step1 Host.exe) (At1856 (fun e ↦ StageStop (buildStage calls cd ka) ⟨m0, Host.addrOf (cd + 118)⟩ e) none rt
       S σ0 T pool wp cell sc a cd tb m0) ⟨m0, Host.addrOf (cd + 118)⟩ :=
-  haveI := named_stopOkC (G := buildStage cd ka) (a := a) ⟨m0, Host.addrOf (cd + 118)⟩ hf
-  untie (G := buildStage cd ka) (Q := fun st ↦ ∃ g, AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g st)
-    (build_1856C (G := buildStage cd ka) (Stp := fun e ↦ StageStop (buildStage cd ka) ⟨m0, Host.addrOf (cd + 118)⟩ e ∨
+  haveI := named_stopOkC (G := buildStage calls cd ka) (a := a) ⟨m0, Host.addrOf (cd + 118)⟩ hf
+  untie (G := buildStage calls cd ka) (Q := fun st ↦ ∃ g, AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g st)
+    (build_1856C (G := buildStage calls cd ka) (Stp := fun e ↦ StageStop (buildStage calls cd ka) ⟨m0, Host.addrOf (cd + 118)⟩ e ∨
         ¬ ProverX64V3Clmul.DispKit.Runs Host.exe ⟨m0, Host.addrOf (cd + 118)⟩ e)
       (fun _ hd ↦ buildStage_malloc hd) buildStage_rustAlloc hp hpT hpJ h hSr hSs hmal htls hplt hd hbud hSd hal hfree
-      (ReserveS.of_sub (G := buildStage cd ka) (a := a) reserveSub_mem hres)
-      (SortS.of_sub (G := buildStage cd ka) (a := a) sortSub_mem hsort) hms
-      (BlockLanesS.of_sub (G := buildStage cd ka) (a := a) blockLanesSub_mem hbl))
+      (ReserveS.of_sub (G := buildStage calls cd ka) (a := a) reserveSub_mem hres)
+      (SortS.of_sub (G := buildStage calls cd ka) (a := a) sortSub_mem hsort) hms
+      (BlockLanesS.of_sub (G := buildStage calls cd ka) (a := a) blockLanesSub_mem hbl))
 
 end
 

@@ -49,7 +49,7 @@ theorem HCallG.of_reserve_cases {k kr kf Sr : Nat} {c : Call}
     (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf)
     (hmal : MallocSpec c.rt Sr) (hre : ReallocSpec c.rt Sr) (hS : Sr + 80 ≤ c.S) :
     HCallG (ReserveStopAtG c k kr kf) c k := by
-  intro σ1 m hret hrdx hrdi hpre K
+  intro σ1 m hret hrdx hrdi _ _ hpre K
   have hpc : (⟨m, Kraken.label! reserveSym⟩ : MachineState).pc = Host.addrOf kr :=
     hr.label (j := 0) rfl
   exact .done _ (.inr ⟨σ1, hpc, hret, hrdx, hrdi, hpre,

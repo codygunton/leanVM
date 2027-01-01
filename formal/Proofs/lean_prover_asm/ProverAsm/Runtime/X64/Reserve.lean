@@ -687,9 +687,11 @@ theorem fg_in (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : Sf + 48 �
       exact .inr (.inl (hst q (by omega) (by omega)))
     · exact .inr (.inr ⟨r, List.mem_cons_of_mem _ (hold ▸ hr), hq⟩)
 
-/-- **The entry's walk**: `len + additional` overflows (`ovf`), or the call of `finish_grow` for the
-alignment `align` the caller passes, from whose return the function is at `post`. -/
-theorem entry_walkR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
+/-- **The entry's walk, with `finish_grow`'s arguments named**: `len + additional` overflows (`ovf`), or the call
+of `finish_grow` for the alignment `align` the caller passes, from whose return the function is at `post`. The call's
+`out` (RDI) is the frame's word 8, where `post` reads the result's tag (ghost 21), and its new capacity (RCX) is at
+most `newCap`'s. -/
+theorem entry_walkRN (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
     (hin : CallIn C gs σ0 S (resBlocks size h m0) m0)
     (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align)
     (hpre : ReservePreFor size align true rt S σ0 h m0) :
@@ -697,8 +699,10 @@ theorem entry_walkR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
       (2 ^ 64 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ∧
         ∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH ovf (fun _ _ => True) g' st') ∨
       CallAt (callName ρ code 24 FinishGrow.fgSym)
-        (fun m => FgPreQ align rt Sf size σ0 m ∧
-          CallIn C gs σ0 Sf ((reg m .rdi, 24) :: FinishGrow.old size m) m)
+        (fun m => (FgPreQ align rt Sf size σ0 m ∧
+          CallIn C gs σ0 Sf ((reg m .rdi, 24) :: FinishGrow.old size m) m) ∧
+          reg m .rdi = rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 8 ∧
+          (reg m .rcx).toNat ≤ newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size)
         (FgPostQ align rt Sf size σ0)
         (fun st2 => ∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQX align rt σ0 S size h m0) g' st2 (rtRel (RlsR σ0 size h)))
         st')
@@ -867,7 +871,8 @@ theorem entry_walkR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
     rw [inRange_iff (by rw [hlo]; omega), hlo]
     omega
   refine .done _ (.inr ((At2.callAt hA.toRel hm hpc
-    ⟨hFg, fg_in hpre hS hin hrsp hk1 hout hold1⟩ rfl (σ := [(20, ncapS)]) (res := [])
+    ⟨⟨hFg, fg_in hpre hS hin hrsp hk1 hout hold1⟩, hrdi1, by rw [hrcx1]; exact hncap_le⟩ rfl
+    (σ := [(20, ncapS)]) (res := [])
     (resM := [(0, 8, 21), (0, 16, 22)]) (p := 2) (lim := [(0, 0, 48)]) (clim := [(0, 8, 32)])
     (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sf a ∨ InRegions (h.block size) a ∨
@@ -985,6 +990,25 @@ theorem entry_walkR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
         exact (stack_okR hpre (a := h.ptr + BitVec.ofNat 64 i) (by omega) (by omega)).2.2
           ⟨_, hmem, by unfold InRange; rw [add_ofNat_sub]; omega⟩
 
+/-- **The entry's walk**: `len + additional` overflows (`ovf`), or the call of `finish_grow` for the
+alignment `align` the caller passes, from whose return the function is at `post`. -/
+theorem entry_walkR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
+    (hin : CallIn C gs σ0 S (resBlocks size h m0) m0)
+    (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align)
+    (hpre : ReservePreFor size align true rt S σ0 h m0) :
+    Eventually C.tr (fun st' =>
+      (2 ^ 64 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ∧
+        ∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH ovf (fun _ _ => True) g' st') ∨
+      CallAt (callName ρ code 24 FinishGrow.fgSym)
+        (fun m => FgPreQ align rt Sf size σ0 m ∧
+          CallIn C gs σ0 Sf ((reg m .rdi, 24) :: FinishGrow.old size m) m)
+        (FgPostQ align rt Sf size σ0)
+        (fun st2 => ∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQX align rt σ0 S size h m0) g' st2 (rtRel (RlsR σ0 size h)))
+        st')
+      ⟨m0, Host.addrOf k⟩ :=
+  (entry_walkRN hp hin hS hsize h0 hpre).monoR fun _ h =>
+    h.imp_right fun ⟨hpc, hP, hk⟩ => ⟨hpc, hP.1, hk⟩
+
 /-- **The entry to `post`** (`entry_walkR`), under `finish_grow`'s contract. -/
 theorem entry_stepR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
     (hin : CallIn C gs σ0 S (resBlocks size h m0) m0)
@@ -1033,9 +1057,9 @@ theorem grown_mono [Kraken.Labels] {P P' : Nat → Prop} {n keep : Nat} {σ : Rt
   obtain ⟨σ', h', h1, h2, h3, h4⟩ := h
   exact ⟨σ', h', h1, h2, hP _ h3, h4⟩
 
-/-- **After `finish_grow`**: its error stops at `handle_error`; else the `RawVecInner` takes the
-new capacity and block, and the function returns. `Q` is any fact of the new capacity (ghost 20). -/
-theorem post_cap_stepR {Q : Nat → Prop} (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
+/-- **After `finish_grow`**: its error (the tag `1`, ghost 21) stops at `handle_error`; else the `RawVecInner`
+takes the new capacity and block, and the function returns. `Q` is any fact of the new capacity (ghost 20). -/
+theorem post_tag_stepR {Q : Nat → Prop} (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
     (hin : CallIn C gs σ0 S (resBlocks size h m0) m0)
     (hhe : ρ handleErrorSym = handleErrorSym)
     (hpre : ReservePreFor size align true rt S σ0 h m0)
@@ -1045,7 +1069,7 @@ theorem post_cap_stepR {Q : Nat → Prop} (hp : NativeRustcX64.Placed (code.map 
     Eventually C.tr (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrownPost size align rt S σ0 h
         (fun c => (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ c ∧ Q c) (reg m0 .rsi).toNat m0 st'.data) ∨
-      (AtHandleError st' ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0))) st := by
+      (AtHandleError st' ∧ g 21 = 1#64 ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0))) st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp, -⟩ := pre_parts hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hreg : (post.envAt k g st.data).regions = frameR m0 := cut_regionsR (c := post) rfl hA.fixed
@@ -1058,7 +1082,6 @@ theorem post_cap_stepR {Q : Nat → Prop} (hp : NativeRustcX64.Placed (code.map 
   refine ⟨?_, ?_, trivial⟩
   · -- `finish_grow`'s error: `handle_error` with its first word (ghost 22) in RDI
     intro st' ⟨hm, hc, hpc⟩
-    refine .done _ (.inr ⟨atHandleError_of_call hhe hpc.1, fun hB => ?_⟩)
     have h21 : g 21 = 1#64 := by
       rcases htag with h | ⟨h0, -⟩
       · exact h
@@ -1069,6 +1092,7 @@ theorem post_cap_stepR {Q : Nat → Prop} (hp : NativeRustcX64.Placed (code.map 
         simp only [SBool.eval, Sym.eval, hv] at hc1
         revert hc1
         decide
+    refine .done _ (.inr ⟨atHandleError_of_call hhe hpc.1, h21, fun hB => ?_⟩)
     rw [show reg st'.data .rdi = g 22 from hm.regs .rdi (.var 22) rfl]
     exact hX h21 hB
   intro st' ⟨hm, hc, hpc⟩
@@ -1170,6 +1194,21 @@ theorem post_cap_stepR {Q : Nat → Prop} (hp : NativeRustcX64.Placed (code.map 
         · exact hx.2.1 hb'
         · have := hx.1; unfold Unm at hb'; rw [Option.isNone_iff_eq_none.mp hb'] at this; cases this
         · exact hx.2.2 hb'
+
+/-- **After `finish_grow`**: its error stops at `handle_error`; else the `RawVecInner` takes the
+new capacity and block, and the function returns. `Q` is any fact of the new capacity (ghost 20). -/
+theorem post_cap_stepR {Q : Nat → Prop} (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
+    (hin : CallIn C gs σ0 S (resBlocks size h m0) m0)
+    (hhe : ρ handleErrorSym = handleErrorSym)
+    (hpre : ReservePreFor size align true rt S σ0 h m0)
+    (hS48 : 48 ≤ S) (hsize : 0 < size) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQX align rt σ0 S size h m0) g st (rtRel (RlsR σ0 size h)))
+    (hQ : Q (g 20).toNat) :
+    Eventually C.tr (fun st' => (st'.pc = retOf m0 ∧
+      rspOf st'.data = rspOf m0 + 8#64 ∧ GrownPost size align rt S σ0 h
+        (fun c => (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ c ∧ Q c) (reg m0 .rsi).toNat m0 st'.data) ∨
+      (AtHandleError st' ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0))) st :=
+  (post_tag_stepR hp hin hhe hpre hS48 hsize hA hQ).monoR fun _ hs => hs.imp_right fun ⟨he, _, hr⟩ => ⟨he, hr⟩
 
 /-- `post_cap_stepR` without the fact of the new capacity. -/
 theorem post_stepR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)

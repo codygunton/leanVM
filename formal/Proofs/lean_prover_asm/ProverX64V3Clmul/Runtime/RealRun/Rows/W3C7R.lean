@@ -6,10 +6,9 @@ public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import Bridge.ProverAsm.StatementX64.FunctionsMore
 
 /-!
-# Wave 3, C7.02:at339 and C7.03 to C7.07 on a record: the build's segments on main's states
+# C7.02:at339 and C7.03 to C7.07 on a record: the build's segments on main's states
 
-The rows of `drafts/targets/C7.02.lean` (`FirstPowersAt339`) and `C7.03.lean` to `C7.07.lean` with `C7Fill.lean`, as fixed for faults 1 to 3
-(`drafts/targets/FAULTFIX.md`, Wave 3), one definition each, with the premises of their statements by key (`run.py premises CONSTANT`; the drafts
+The rows of the drafts `C7.02.lean` (`FirstPowersAt339`) and `C7.03.lean` to `C7.07.lean` with `C7Fill.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`; the drafts
 compile by `run.py draft`, with `Bundles.lean`).
 
 Each statement has `BuildPre` at the build's start (directive 118 of `prove_execution`, stop `build`), the build's code and library (`BuildCalls`,
@@ -63,11 +62,6 @@ def buildStackK (stop : String) : List Premise := [
   stackK "BuildStack.sort" stop (13696 + 8) "13704",
   stackK "BuildStack.site" stop (max budget (ProverAsm.Statement.Keccak.linearStack - 1328) + 2728 + 768)
     "max rt.budget (linearStack - 1328) + 3496"]
-
-/-- `cell = tb + addrOf workerIdDtpoffLabel`: it holds by the row's choice of the two, `tb := sc.tbs 0` and `cell := Stop.workerIdCell`, which is
-`tbs 0 + addrOf workerIdDtpoffLabel` by its definition (`Pool.lean`). -/
-def eqCellK (key : String) : Premise :=
-  { name := key, stops := [], check := fun _ ↦ (.holds, "holds by the row's choice of cell and tb: tb := sc.tbs 0, cell := Stop.workerIdCell = tbs 0 + addrOf workerIdDtpoffLabel") }
 
 /-- `BuildCalls rt Sw tb cell sc.off` (`Bundles.lean`) under the key `K`, at the stop `stop`: the prover's code placed (`ListPlaced`, `MorePlaced`: `proverFunctions`, `proverFunctionsMain`),
 `bcmp` and the setups clearing the flag (`LibDf`, a contract), the build's read-only data apart (`BuildRunLink`), `cell` the thread's `WORKER_ID`,

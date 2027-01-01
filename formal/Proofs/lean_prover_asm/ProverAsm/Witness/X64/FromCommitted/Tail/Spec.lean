@@ -87,7 +87,7 @@ theorem tail_at (hx : Ok x) {st : MachineState} (h : TailAt k x st) :
         apart_of_ne (by decide) hm fun i hi j hj e ↦ ha j hj (e ▸ (hx.frameByte hi).2.1)
       have ar : ∀ {a a' : BitVec 64} {m : Nat} {l : Label}, 0 < m → Area x a m → a' = gotAddr l → l ∈ runtimeSyms →
           Apart a m a' 8 := fun hm ha e hl ↦ apart_of_ne hm (by decide) fun i hi j hj e' ↦
-        ha.2.2.1 _ hl j hj (e ▸ e' ▸ inRange_add hi)
+        ha.2.2.1 _ hl j hj (e ▸ e' ▸ Tramp.Run.inRange_add hi)
       have s1 := fr (by decide) fun j hj ↦ (hx.resArea.2.2.2 j hj).1
       have s2 := fr (by decide) fun j hj ↦ (hx.itArea.2.2.2 j hj).1
       have s3 := fr (m := 8) (by decide) fun j hj ↦ (hx.gotClean malloc_mem hj).2.2

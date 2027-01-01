@@ -142,6 +142,13 @@ theorem plt_recorded :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
     PltJmp "__tls_get_addr" := ProverAsm.P03.Cert.plt lib_layout
 
+/-- **The stub is one machine step, in this host**: from a state at `__tls_get_addr@PLT` whose GOT slot holds `v`, one step reads only the 8 bytes of the slot, writes nothing, and goes to `v`. -/
+theorem plt_step_recorded :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+    ∀ {m : MachineData} {v : Nat}, ProverAsm.Runtime.WordAt m.dmem (gotAddr "__tls_get_addr") 8 v →
+      NativeRustcX64.Sym.step1Acc (fun q ↦ InRange (gotAddr "__tls_get_addr") 8 q) (fun _ ↦ False) Host.exe ⟨m, Kraken.label! "__tls_get_addr@PLT"⟩
+        fun st ↦ st = ⟨m, Int64.ofBitVec (BitVec.ofNat 64 v)⟩ := fun {_ _} hw ↦ ProverAsm.P03.Cert.plt_one_step lib_layout hw
+
 /-- **P.03's clauses in this host.** `hs` stays the premise that no proof gives. -/
 theorem p03_recorded {bs : ByteArray} (hb : bs = img S.C.t S.C.n) {run : EntryRun} (hs : Shows recording Cert.file run) :
     P03C .prove Cert.file fs ts Xs lib lib_layout run (callsFrozen .prove).pc 160 160 1732008 :=
@@ -258,6 +265,7 @@ theorem shared_abort_refused : aloneB (lib ++ [FlatSec.mk ((entry "abort").getD 
 #guard_axioms topo_entries
 #guard_axioms p08_topo_recorded
 #guard_axioms plt_recorded
+#guard_axioms plt_step_recorded
 #guard_axioms p03_recorded
 #guard_axioms import_bound
 #guard_axioms lib_apart

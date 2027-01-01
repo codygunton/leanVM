@@ -2,9 +2,9 @@ import ProverX64V3Clmul.Execute.Frozen.P06.SeedFixed
 import ProverAsm.Heavy
 
 /-!
-# P.06: the corrected text of `executionSeed`, written out
+# P.06: the statement of `executionSeed`, written out
 
-The `def` has the words of `Frozen.P06.P06SeedFixed`. It is that text by definition (`executionSeed_eq`), so `Frozen.P06.p06_seedFixed` proves it (`executionSeed_holds`).
+The `def` has the words of `Frozen.P06.P06SeedFixed`. It is that statement by definition (`executionSeed_eq`), so `Frozen.P06.p06_seedFixed` proves it (`executionSeed_holds`).
 -/
 
 namespace Deployment.P06.Target
@@ -24,22 +24,23 @@ open ProverX64V3Clmul.Execute
 open ProverX64V3Clmul.Execute.SegRun.Top
 open ProverX64V3Clmul.Shim.StartK (StartPreK startWrites)
 
-/-- **P.06: the start and the seed of the execution.** The text was corrected on 31 December 2026. The old text is `Frozen.P06.executionSeed`.
+/-- **P.06: the start and the seed of the execution.** Two clauses: `start`, and `execute_once` up to the interpreter's call.
 
-**Reason.** The old text lacks facts that the machine code needs, and it asks that the function for random bytes returns, which a real system does not promise. `Frozen.P06.frozen_executionSeed_of` has each missing fact as a named hypothesis.
+**Premises**, each a fact that the machine code needs:
+- the placed bodies; `TABLES` not at the address 0; the stacks; `start`'s data and statics in the form of its proof; a valid input;
+- a call of `execute_once` that a run of `cpu::prove` makes, where the witness's elements own their blocks. That run gives the facts of the call;
+- `DBG_PROF` is not set;
+- `LibDf`: only `bcmp` and the two setups are asked to return with the direction flag clear. That no step of the process sets it (`DfKept`) is not asked: it is false for a C library that copies backwards;
+- for a run that starts with no pool, `SetupConditions`, which no theorem gives for a process.
 
-**Weaker than the old text.**
-- More premises: 28 more bodies in the placed code; `TABLES` not at the address 0; more stack; `start`'s data and statics in the form of its proof; a valid input; a call of `execute_once` that a run of `cpu::prove` makes, where the witness's elements own their
-  blocks; `DBG_PROF` not set (the old text said it of `std::env::var` at the call).
-- More ends of `start`: the system refuses the random bytes, a request is asked again for ever, or a request has no answer.
-- More ends of `execute_once`, only for a run that starts with no pool: a stop inside a setup of the pool, at an end with a name. This takes `SetupConditions`, which no theorem gives for a process.
+**The ends of `start` without random bytes.** That a request for random bytes returns is not asked, since a real system does not promise it; asked is only what each of the five library functions does if it returns. So `start` can also end
+where the system refuses the bytes, where a request is asked again for ever, or where a request has no answer.
 
-**Stronger than the old text.**
-- `LibDf` in the place of `DfKept`: only `bcmp` and the two setups are asked to return with the direction flag clear. `DfKept`, that no step of the process sets it, is false for a C library that copies backwards. Changed on 31 December 2026.
-- It does not ask that the function for random bytes returns, only what each of the five library functions does if it returns.
-- It drops the separate facts of the call of `execute_once`. The run that makes the call gives them.
+**The ends of `execute_once` with no pool**: also a stop inside a setup of the pool, at an end with a name.
 
-So neither text gives the other. `Frozen.P06.seed_at_prove`: at the prover's own calls the premises of both clauses hold, under the premises of that theorem. -/
+`Frozen.P06.seed_at_prove`: at the prover's own calls the premises of both clauses hold, under the premises of that theorem.
+
+`Frozen.P06.executionSeed` is another text, kept as a record. It lacks facts of this list, and neither text gives the other. `Frozen.P06.frozen_executionSeed_of` has each fact that it lacks as a named hypothesis. -/
 def executionSeed [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (startStack libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
   RuntimeContracts rt libcStack workerStack tls cell off →
   -- `DBG_PROF` is not set: an approved limit of the statement.

@@ -1422,7 +1422,7 @@ theorem mapped_jobBytes : Mapped dm 0x61000 8 := by
 theorem mapped_61000 : (dm.get? 0x61000).isSome := by
   simpa using mapped_jobBytes 0 (by decide)
 
-/-- **The window's words are none of the sink's `Fresh`** (`TransformSpec`'s hypothesis, with `transform_pre`'s
+/-- **The window's words are none of the sink's `Fresh`** (`TransformSpecOnce`'s hypothesis, with `transform_pre`'s
 `Fresh` clause): they are mapped, the runtime owns nothing, and the worker's scratch has no line. -/
 theorem sinkJob_window {p : BitVec 64} (hp : InRange aTr.w (8 * (aTr.windowRows * aTr.numNtts)) p) :
     ¬ sinkJob.Fresh p := by

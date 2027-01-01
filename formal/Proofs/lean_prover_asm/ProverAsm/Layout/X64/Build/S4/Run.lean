@@ -69,7 +69,7 @@ theorem prog_ptr (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuil
     (arg_nfr h H.past.sub (r := (proveBuildLoc.program m0, 24)) (List.mem_append_left _ hr) hin)).same
 
 /-- **The tables' pairs written** (2027 to 2060). -/
-theorem f2_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem f2_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 cF2 (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0 fr noS) g st) :
     Eventually (step1 Host.exe) (fun s ↦ ∃ g', AtT cd m0 (cH 0) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0 fr
@@ -107,7 +107,7 @@ theorem next_edge (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBui
       ⟨wins, bP, l, ba, σ, h1, trivial⟩⟩
 
 /-- **After the padding row's `free`** (2125). -/
-theorem free_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem free_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (ht : t < 6) (hA : AtT cd m0 (cRf t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) fr (HeadS m0)) g st) :
     Eventually (step1 Host.exe) (NextS cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr) st := by
@@ -128,7 +128,7 @@ theorem filled_dead [Kraken.Labels] {env : Env} (h : env.vars 226 = env.vars 222
   exact absurd h1 (by decide)
 
 /-- **After a table's fill** (2113): the column count checked, the padding row freed. -/
-theorem done_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem done_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) (ht : t < 6)
     (hA : AtT cd m0 (cFl t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) fr (DoneS σ0 T sc m0 t fr)) g st) :
     Eventually (step1 Host.exe) (NextS cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr) st := by
@@ -151,7 +151,7 @@ theorem done_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool 
 
 /-- **A table**: its column count, its padding row, its fill; or a stop of `padding` (`PaddingS`) or of the fill. The
 build's own code here has no stop but its panics (`PanicOk`). -/
-theorem table_stepP (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem table_stepP (hp : PlacedBut 2656 code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hst : PanicOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
     (hSp : Sp + 8 ≤ S) (hpad : PaddingS Stp rt Sp) (hτ : TausFit a.layout)
     (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) (ht : t < 6)
@@ -164,7 +164,7 @@ theorem table_stepP (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T poo
       fun hx ↦ .done _ (.inr hx)
 
 /-- **A table**: its column count, its padding row, its fill; or a stop of `padding` or of the fill. -/
-theorem table_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem table_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hst : StopOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
     (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (hτ : TausFit a.layout)
     (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) (ht : t < 6)
@@ -173,7 +173,7 @@ theorem table_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool
   table_stepP hp h ⟨hst.panic⟩ hSr hSf hfree hnc hSp (.of_fail hst.fail hpad) hτ hfs ht hA
 
 /-- **The tables from `t` on**, the padding functions' stops in `Stp` (`PaddingS`). -/
-theorem loop_tablesP (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem loop_tablesP (hp : PlacedBut 2656 code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hst : PanicOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
     (hSp : Sp + 8 ≤ S) (hpad : PaddingS Stp rt Sp) (hτ : TausFit a.layout)
     (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) : ∀ k t g st, t + k = 5 →
@@ -199,7 +199,7 @@ theorem loop_tablesP (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T po
     · exact .done _ (.inr hx)
 
 /-- **The tables from `t` on.** -/
-theorem loop_tables (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem loop_tables (hp : PlacedBut 2656 code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hst : StopOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
     (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (hτ : TausFit a.layout)
     (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) : ∀ k t g st, t + k = 5 →
@@ -226,7 +226,7 @@ theorem back_of (hA : AtT cd m0 c2126 (PS4 none Q rt S σ0 T pool wp cell sc a c
 
 /-- **The tables' fills** (2009 to 2126): the back part's facts with the tables' columns, or a stop, the padding
 functions' stops in `Stp` (`PaddingS`). -/
-theorem fills_runP (hp : Placed code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr)
+theorem fills_runP (hp : PlacedBut 2656 code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr)
     (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingS Stp rt Sp)
     (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) :
     FillsRunP Stp rt S cd T pool wp cell tb sc := by
@@ -245,7 +245,7 @@ theorem fills_runP (hp : Placed code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ 
   exact .inr ⟨g, back_of hA⟩
 
 /-- **The tables' fills** (2009 to 2126): the back part's facts with the tables' columns, or a stop. -/
-theorem fills_run (hp : Placed code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr)
+theorem fills_run (hp : PlacedBut 2656 code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr)
     (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp)
     (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) :
     FillsRun Stp rt S cd T pool wp cell tb sc := fun rt₀ Q σ0 a m0 st hκ hτ hst hL h hx ↦
