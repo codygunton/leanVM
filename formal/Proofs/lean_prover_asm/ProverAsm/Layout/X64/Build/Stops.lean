@@ -249,7 +249,7 @@ theorem fail_leaf_raw (hp : Placed code k)
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
     (hrs : A.rs[0]? = some (17, 2896)) {lf : Leaf} (hm : Match (A.envAt k g st.data) lf.S st'.data)
     (hrsp : lf.S.reg .rsp = some (.ptr 0 8)) (hf : failLf lf = true) {d : Nat} (hd : lf.stop = .at d)
-    (hpc : st'.pc = Host.addrOf (k + d)) : Eventually (step1 Host.exe) FailStop st' := by
+    (hpc : st'.pc = Host.addrOf (k + d)) (href : Host.refuses) : Eventually (step1 Host.exe) FailStop st' := by
   have h0 := Fragment.region0 (size := 2888) hA hrs st.data
   have hnw := hA.wf.noWrap 0 _ _ h0
   have hr : rspOf st'.data = Fragment.fragBase m0 + 8#64 := by
@@ -266,7 +266,7 @@ theorem fail_leaf_raw (hp : Placed code k)
   unfold failLf at hf
   rw [hd] at hf
   simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at hf
-  refine fail_site hp hf.1 ?_ hpc h8 hmap
+  refine (fail_site hp hf.1 ?_ hpc h8 hmap).mono fun _ h ↦ ⟨h.1, h.2, href⟩
   rw [show reg st'.data .rdi = _ from hm.regs .rdi _ hf.2]
   show BitVec.ofNat 64 8 ≠ 0
   decide

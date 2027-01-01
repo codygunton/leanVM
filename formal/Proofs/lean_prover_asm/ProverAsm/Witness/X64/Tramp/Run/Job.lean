@@ -71,7 +71,7 @@ def ws : List (BitVec 64 × Nat) :=
     e.pad e.padLen none
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The regions the trampoline reads: the inputs, the padding lanes, the constants. -/
 def rs : List (BitVec 64 × Nat) :=
@@ -94,7 +94,7 @@ def PadIn (d : DataMem) : Prop :=
         ⟨fun _ ↦ 0, fun _ ↦ 0⟩).col (s * 512 + i)).toNat
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The job's invariant**: `SiteInv`, the padding lanes, the constants. -/
 def Inv (d : DataMem) : Prop :=
@@ -110,7 +110,7 @@ def eff : Claim → DataMem → DataMem :=
   blocksEff (bufsRanges e.bufs) (decodeInputs e.inp e.nInputs) (runVal e.shape e.col)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What does not depend on memory**: the stacks, the regions not wrapping and apart, the model's
 shape. -/

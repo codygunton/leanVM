@@ -247,7 +247,7 @@ theorem size_eval [Kraken.Labels] {env : Env} {T : Nat} (h : cntS.eval env = Bit
 
 section Nums
 
-variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p wp : BitVec 64} {off T i : Nat}
+variable [Host] {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p wp : BitVec 64} {off T i : Nat}
   {tbs : Nat → BitVec 64} {m d d' : MachineData}
 
 /-- A byte of the run's own memory: none of the stack's, `c`'s, `P`'s or std's statics. -/

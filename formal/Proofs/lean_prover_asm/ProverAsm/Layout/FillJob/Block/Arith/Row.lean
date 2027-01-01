@@ -39,9 +39,9 @@ def AtOp [Kraken.Labels] (isXor : Bool) (B : Blk) (g : Nat → BitVec 64) (d : M
     rowAddr g = g 23 ∧ g 38 = BitVec.ofNat 64 (row isXor B j).pc ∧ g 54 = g 25 ∧ OpIn isXor B j (g 25)
 
 section
-variable [Kraken.Labels] {isXor : Bool} {B : Blk}
+variable [Host] {isXor : Bool} {B : Blk}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The row at a leaf** from a cut, the row's bytes unchanged. -/
 theorem rowAt_agree {j : Nat} {a : BitVec 64} {d d' : MachineData} (h : RowAt isXor B j a d)
     (hrd : ∀ q, B.a.reads q → d'.dmem.get? q = d.dmem.get? q) : RowAt isXor B j a d' :=

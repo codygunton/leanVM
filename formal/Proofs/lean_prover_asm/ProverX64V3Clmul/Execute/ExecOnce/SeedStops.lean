@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 public section
 
 /-- **Which allocation failures are failed allocations**: all but a capacity overflow, `handle_error` with RDI `0`. -/
-theorem allocFailure_abort [Kraken.Labels] {st : MachineState} (h : AtAllocFailure st)
+theorem allocFailure_abort [Host] {st : MachineState} (h : AtAllocFailure st)
     (h0 : st.pc = Kraken.label! rawVecHandleErrorLabel → reg st.data .rdi ≠ 0) : AllocAbort st := by
   refine ⟨h, ?_⟩
   obtain ⟨l, hl, hpc⟩ := h

@@ -51,7 +51,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {S : Nat}
+variable [Host] [End] {G C : Label → Nat} {S : Nat}
 
 /-! ## `KeepTls` -/
 

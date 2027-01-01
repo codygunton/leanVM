@@ -31,7 +31,7 @@ open ProverAsm.Contract.Commit (length_flatMap_toBytes length_nttTables)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The ghosts from `new` on: the live-ins as at the start, the codeword's log (29), `n_lanes` (32),
 `row_words` (33). -/
@@ -103,13 +103,13 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block handed out along the fragment stays one: live at a later `σ'`, data memory kept. -/
 theorem FreshK.keep {σ σ' : RtState} {b : BitVec 64 × Nat} {d d' : MachineData} (h : FreshK σ0 σ m0 b d)
     (hl : b ∈ σ'.live) (hk : Kept d.dmem d'.dmem) : FreshK σ0 σ' m0 b d' :=
   ⟨hl, h.2.1, fun i hi => hk _ (h.2.2.1 i hi), h.2.2.2.1, h.2.2.2.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `FreshK.keep` across a call that may unmap bytes `R`, none of the block's. -/
 theorem FreshK.keep_off {R : BitVec 64 → Prop} {σ σ' : RtState} {b : BitVec 64 × Nat} {d d' : MachineData}
     (h : FreshK σ0 σ m0 b d) (hl : b ∈ σ'.live) (hk : KeptOff R d.dmem d'.dmem)
@@ -122,7 +122,7 @@ def Writes (S : Nat) (m0 : MachineData) (o n : Nat) (σ : RtState) (d : MachineD
   (Fragment.InFrag m0 2888 a ∧ ¬ InRange (frameAt m0 o) n a) ∨ σ.own a ∨
     InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) a ∨ (d.dmem.get? a).isNone
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Each range of `lim` is region 0's (the frame from `fragBase`, `fsz = 8`) and apart from the slot `o` of `n`
 bytes. -/
 def LimApart (o n : Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
@@ -252,7 +252,7 @@ theorem BuilderKe.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
   · exact .inl ha
   · exact .inr ⟨r, hr, ha⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Words in memory that agrees on their bytes. -/
 theorem ksAt_agree {d d' : DataMem} {a : BitVec 64} {xs : List K} (h : KsAt d a xs)
     (ha : ∀ x, InRange a (8 * xs.length) x → d'.get? x = d.get? x) : KsAt d' a xs :=
@@ -261,7 +261,7 @@ theorem ksAt_agree {d d' : DataMem} {a : BitVec 64} {xs : List K} (h : KsAt d a 
     rw [ha _ (inRange_add a hi')]
     exact h.2 i hi⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The table of `standard(dim)` in memory that agrees on its regions.** -/
 theorem nttAt_agree {d d' : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttAt d p ev tb dim)
     (hnw : NoWrap p nttBytes) (ha : ∀ a, InRegions (nttRegions p ev tb dim) a → d'.get? a = d.get? a) :
@@ -290,7 +290,7 @@ theorem nttAt_agree {d d' : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttA
   · rw [ProverAsm.Commit.X64.Finish.off_off]; exact hp 32 (by decide) v8'
   · rw [ProverAsm.Commit.X64.Finish.off_off]; exact hp 40 (by decide) v16'
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `nttAt_agree` with the capacities. -/
 theorem nttFull_agree {d d' : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttFull d p ev tb dim)
     (hnw : NoWrap p nttBytes) (ha : ∀ a, InRegions (nttRegions p ev tb dim) a → d'.get? a = d.get? a) :

@@ -72,7 +72,7 @@ def blks [Kraken.Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
 abbrev g0 [Kraken.Labels] (m : MachineData) : Nat → BitVec 64 := entryG m 48 [(envLockLabel, 12), (gotLabel "getenv", 8)]
 
 /-- After `getenv`: it returned `0`. -/
-def PostP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PostP [Host] (rt : Runtime) (σ0 : RtState) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 20 = 0 ∧ ∃ σ, RtNow rt σ0 σ m d
 
 end

@@ -56,7 +56,7 @@ def Labs [Kraken.Labels] (g : Nat → BitVec 64) : Prop := g 18 = gotAddr "mallo
 
 /-- What `malloc` did, called from `m1` with RSP the frame's base, returning `buf` in `m2`, and
 memory since at `d` (`W`). -/
-def Mal [Kraken.Labels] (F B : Nat) (rt : Runtime) (Sm N : Nat) (σ : RtState) (m0 : MachineData)
+def Mal [Host] (F B : Nat) (rt : Runtime) (Sm N : Nat) (σ : RtState) (m0 : MachineData)
     (buf : BitVec 64) (d : MachineData) : Prop :=
   0 < B ∧ B < 2 ^ 63 ∧
     ∃ (m1 m2 : MachineData) (σ' : RtState),

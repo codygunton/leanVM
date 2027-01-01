@@ -66,7 +66,7 @@ stored pointer is not null: it is the base of a live block. -/
 def PosixMemalignVia (rt rt' : Runtime) (G Stp : MachineState → Prop) (S align n : Nat) : Prop :=
   ∀ σ, SpecVia Stp (Kraken.label! "posix_memalign")
     (fun m ↦ PosixMemalignPre rt S σ m ∧ (reg m .rsi).toNat = align ∧ (reg m .rdx).toNat = n ∧ CallRule m)
-    fun m m' ↦ (PosixMemalignPost rt' S σ m m' ∧ ((reg m' .rax).setWidth 32 ≠ 0 → G ⟨m', retOf m⟩)) ∧ m'.df = false
+    fun m m' ↦ (PosixMemalignPost rt' S σ m m' Host.refuses ∧ ((reg m' .rax).setWidth 32 ≠ 0 → G ⟨m', retOf m⟩)) ∧ m'.df = false
 
 /-- **`malloc` and `posix_memalign` at one runtime**, for every size: `G l` tells of a failure of the function `l` at its return. -/
 structure AllocsVia (rt : Runtime) (G : Kraken.Label → MachineState → Prop) (Stp : MachineState → Prop) (S : Nat) : Prop where
@@ -100,7 +100,7 @@ theorem reallocTo_of (h : ReallocSpec rt S) {n : Nat} (hn : 0 < n) : ReallocTo r
   fun σ n0 m ⟨h1, h2, h3, h4, h5, h6, h7⟩ ↦ by
     subst h6
     refine (h σ n0 m ⟨h1, h2, h3, h4, h5, hn, h7⟩).mono fun _ ⟨p1, p2, ⟨σ', hal, hk⟩, p3⟩ ↦ ⟨p1, p2, ⟨σ', ?_, hk⟩, p3⟩
-    exact hal.imp_left fun ⟨e, hp, hl⟩ ↦ ⟨e, trivial, hp, hl⟩
+    exact hal.imp_left fun ⟨e, hp, hl, _⟩ ↦ ⟨e, trivial, hp, hl⟩
 
 theorem ReallocTo.via {Stp : MachineState → Prop} {n : Nat} (h : ReallocTo rt rt' Full S n) :
     ReallocVia rt rt' (fun _ ↦ Full) Stp S n := fun σ n0 m hm ↦ (h σ n0 m hm).mono fun _ ↦ .inl

@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The stack of `bounded_dlog` with its frame, for `TABLE`'s closure with `S` bytes below its frame. -/
 abbrev dlogStack (S : Nat) : Nat := Init.initStack S + dlogFrame

@@ -516,7 +516,7 @@ theorem span_of_lim {env : Env} (hwf : env.WFRo) {r lo hi n : Nat} {b q : BitVec
   exact ⟨q.toNat - b.toNat, by omega, by omega, Env.addr_in_ro hwf hb (by omega)⟩
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The words that a leaf wrote. -/
 theorem words_at {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r n : Nat} {b : BitVec 64}

@@ -49,7 +49,7 @@ public section
 
 section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `run.steps + r.steps`: the `Run`'s word `264` (region `4`) plus output `j`'s (region `13`). -/
 @[expose] def stepsSum : Sym := .bin .add .W64 (.load 13 264 8) (.load 4 264 8)

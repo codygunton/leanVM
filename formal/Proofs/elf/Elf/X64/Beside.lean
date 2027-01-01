@@ -129,6 +129,23 @@ theorem _root_.Eventually.one {P : MachineState → Prop} {s : MachineState} (h 
 theorem stepOn_mono {exe : Executable} {P Q : MachineState → Prop} (h : ∀ t, P t → Q t) {s : MachineState} : Host.stepOn exe s P → Host.stepOn exe s Q :=
   Or.imp (fun h' ↦ ⟨h'.1, fun t ht ↦ h t (h'.2 t ht)⟩) fun h' ↦ ⟨h'.1, effects_mono h _ h'.2⟩
 
+/-- Each result of a machine's effects is in each set that they surely reach. -/
+theorem effects_meet {Q : MachineState → Prop} {e : Effects} (h : e.All Q) : e.All fun s ↦ Q s ∧ ∀ R : MachineState → Prop, e.All R → R s := by
+  induction e with
+  | done a => exact ⟨h, fun _ hR ↦ hR⟩
+  | undefined _ ih => exact fun v ↦ effects_mono (fun s hs ↦ ⟨hs.1, fun R hR ↦ hs.2 R (hR v)⟩) _ (ih v (h v))
+  | require_read_access _ _ ih => exact ih () h
+  | require_write_access _ _ ih => exact ih () h
+  | require_exec_access _ _ ih => exact ih () h
+  | _ => exact h.elim
+
+/-- **A step of the host surely reaches the states that it can lead to**: its results among `Q` that are in each set the step surely reaches. -/
+theorem stepOn_meet {exe : Executable} {Q : MachineState → Prop} {s : MachineState} (h : Host.stepOn exe s Q) :
+    Host.stepOn exe s fun t ↦ Q t ∧ (∃ R, Host.stepOn exe s R) ∧ ∀ R : MachineState → Prop, Host.stepOn exe s R → R t :=
+  have e : ∃ R, Host.stepOn exe s R := ⟨Q, h⟩
+  h.imp (fun h ↦ ⟨h.1, fun t ht ↦ ⟨h.2 t ht, e, fun _ hR ↦ (hR.resolve_right fun hx ↦ hx.1 h.1).2 t ht⟩⟩)
+    fun h ↦ ⟨h.1, effects_mono (fun _ ht ↦ ⟨ht.1, e, fun R hR ↦ ht.2 R (hR.resolve_left fun hx ↦ h.1 hx.1).2⟩) _ (effects_meet h.2)⟩
+
 /-- No step of the host changes the FS base. -/
 theorem stepOn_fs {exe : Executable} {P : MachineState → Prop} {s : MachineState} (h : Host.stepOn exe s P) : Host.stepOn exe s fun t ↦ P t ∧ t.data.fsBase = s.data.fsBase :=
   h.imp (fun h ↦ ⟨h.1, fun t ht ↦ ⟨h.2 t ht, Host.library.fs s t ht⟩⟩) fun h ↦ ⟨h.1, step1_fsBase h.2⟩

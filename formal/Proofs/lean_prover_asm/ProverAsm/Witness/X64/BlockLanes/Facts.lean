@@ -102,7 +102,7 @@ def InSlot (p : BitVec 64) : Prop := ∃ b, x.sl = some b ∧ InRange b 2560000 
 end Ctx
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the entry gives**: `BlockLanesPre`'s facts and the budget. -/
 structure Ok (x : Ctx) : Prop where
@@ -136,7 +136,7 @@ end
 /-! ## Addresses -/
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 theorem Ok.lo_toNat (hx : Ok x) : x.lo.toNat = x.rsp0.toNat - x.S := by
   have := hx.stack.1
@@ -154,12 +154,12 @@ theorem Ok.q_pos (hx : Ok x) : 0 < x.q := by
   · rw [h, Nat.mul_zero] at this; omega
   · exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The last round: between the last committed state's and `24`. -/
 theorem last_le (x : Ctx) : x.last ≤ 24 ∧ 24 - x.depth ≤ x.last := by
   unfold Ctx.last; split <;> omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem q_le (x : Ctx) : x.q ≤ 24 := Nat.div_le_self _ _
 
 /-- **The frame's place**: `32`-aligned, `1304` to `1320` bytes below the entry's RSP, with the
@@ -418,7 +418,7 @@ theorem RtNow.malloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
       (MallocAligned (reg m1 .rdi).toNat) Host.refuses) :
     let n := (reg m1 .rdi).toNat; let p := reg m2 .rax
     ∃ σ', RtPost x.rt S σ σ' (fun _ ↦ False) m1 m2 ∧
-      ((p = 0 ∧ RtNow x bs m2.dmem) ∨
+      ((p = 0 ∧ RtNow x bs m2.dmem ∧ Host.refuses) ∨
         (p ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m1 m2 p n ∧ MallocAligned n p ∧
           RtNow x ((p, n) :: bs) m2.dmem)) := by
   intro n p

@@ -43,7 +43,7 @@ public section
 
 section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The count at the frame's word `224` tested against `8` (`cmpq $8, 224(%rsp)`). -/
 theorem ge8_232 {E : Env} {n : Nat} (hl : E.load 0 232 8 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64)

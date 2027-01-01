@@ -54,7 +54,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : Call} {bl0 : List Region} {M0 : DataMem → Prop} {h : StrHdr} {ss : List StrE}
+variable [Host] {c : Call} {bl0 : List Region} {M0 : DataMem → Prop} {h : StrHdr} {ss : List StrE}
   {ps : List Nat} {tm : String → Option Nat} {σ' : RtState} {d1 d2 : MachineData}
 
 /-- **What the table reads besides its header** is one region off the frame, the callee's stack and the pool. -/

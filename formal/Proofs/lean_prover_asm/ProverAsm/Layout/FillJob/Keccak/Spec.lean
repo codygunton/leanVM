@@ -99,7 +99,7 @@ theorem node_nE {n : Nat} (h : nE ≤ n) : node n = cE := by
 abbrev Job := Block.Blk
 
 section
-variable [Kraken.Labels] (J : Job)
+variable [Host] (J : Job)
 
 /-- The block's outer memory. -/
 abbrev Job.Out : BitVec 64 → Prop := Block.Blk.Out shape J
@@ -133,7 +133,7 @@ def EAt (g : Nat → BitVec 64) (m : MachineData) : Prop :=
 end
 
 /-- The block's start: its precondition, its GOT slots, at least 8 bytes of stack. -/
-structure Start [Kraken.Labels] (J : Job) : Prop where
+structure Start [Host] (J : Job) : Prop where
   pre : J.Pre shape
   got : GotAt J.S J.m0
   s8 : 8 ≤ J.S

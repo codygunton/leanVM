@@ -62,7 +62,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem upto_eval {mf nc : Nat} (h30 : E.vars 30 = BitVec.ofNat 64 mf) (h31 : E.vars 31 = BitVec.ofNat 64 nc)
     (hm : mf < 2 ^ 64) (hn : nc + 2 < 2 ^ 64) : (uptoS.eval E).toNat = max (nc + 2) mf := by

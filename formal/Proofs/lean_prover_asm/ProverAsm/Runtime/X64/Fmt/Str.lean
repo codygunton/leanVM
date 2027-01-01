@@ -99,7 +99,7 @@ structure WPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : Lis
 
 /-- **A writer's stop**, for the buffer `b` and a text of `n` bytes at the return: an allocation failure's entry; with a
 capacity below `2 ^ 62` and `n` at most `2 ^ 60`, a failed allocation and not a capacity overflow. -/
-def WStop [Kraken.Labels] (b : SBuf) (n : Nat) (st : MachineState) : Prop :=
+def WStop [Host] (b : SBuf) (n : Nat) (st : MachineState) : Prop :=
   AtAllocFailure st ∧ (b.cap < 2 ^ 62 ∧ n ≤ 2 ^ 60 → AllocStop st)
 
 /-- `fmt::Result` is `Ok`: AL is `0`. -/
@@ -121,10 +121,10 @@ public section
 /-! ## The buffer -/
 
 section
-variable [Kraken.Labels] [View] {rt : Runtime} {S Sf F : Nat} {σ0 σ σ1 σ2 : RtState} {L : List (BitVec 64 × Nat)}
+variable [Host] [View] {rt : Runtime} {S Sf F : Nat} {σ0 σ σ1 σ2 : RtState} {L : List (BitVec 64 × Nat)}
   {a : BitVec 64} {b0 b b1 b2 : SBuf} {m0 m m1 m2 d1 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The capacity's bound along two parts of a function. -/
 theorem CapLe.trans {n n' : Nat} (h : CapLe b0 b n) (h' : CapLe b b1 n') (hn : n' ≤ n) : CapLe b0 b1 n := by
   have h1 : b.cap ≤ max b0.cap (2 * n + 8) := h

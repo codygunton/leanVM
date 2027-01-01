@@ -59,7 +59,7 @@ variable {A : Type} {c : Call A}
 /-! ## The writes since the entry -/
 
 section
-variable [Kraken.Labels] (he : Entry c)
+variable [Host] (he : Entry c)
 include he
 
 /-- **The writes to the frame and the result** of a cut's environment `E`: on the function's

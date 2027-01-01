@@ -162,7 +162,7 @@ theorem Ok.mallocEff (hx : Ok x) (hA : At2 k x.m0 224 x.Out Hn A P g st (rtRel x
         (∀ {B : Cut2} {g' : Nat → BitVec 64} {p : Nat}, CallEff (A.envAt k g st.data) x.Out x.m0 B g' p []
           (Rc x σ (fun _ ↦ False) st1.data) st1.data st2.data (rtRel x.own)) ∧
         SameOutside st1.data.dmem st2.data.dmem (Rc x σ (fun _ ↦ False) st1.data) ∧
-        ((reg st2.data .rax = 0 ∧ RtNow x bs st2.data.dmem) ∨
+        ((reg st2.data .rax = 0 ∧ RtNow x bs st2.data.dmem ∧ Host.refuses) ∨
           (reg st2.data .rax ≠ 0 ∧ MallocAligned (reg st1.data .rdi).toNat (reg st2.data .rax) ∧
             RtNow x ((reg st2.data .rax, (reg st1.data .rdi).toNat) :: bs) st2.data.dmem)) := by
   have hk0 := hA.kept.trans (hm.kept_ro hA.wf)

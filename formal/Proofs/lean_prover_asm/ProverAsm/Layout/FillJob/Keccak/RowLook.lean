@@ -96,7 +96,7 @@ def lkChk (A : Cut2) (K : List (Sym × Val)) (e hi ln : Sym) (N : Nx) (lv : List
     (hi == hiIx e || hi == .bin .shr .W32 e (.lit 16)) && lv.all (lkLeaf A K e hi ln N)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- No more facts of the frame. -/
 abbrev noF : Nat → (Nat → BitVec 64) → MachineData → Prop := fun _ _ _ => True

@@ -193,7 +193,7 @@ public section
 /-! ## What is left of the entry -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {tb : Tbl} {σ σ' : RtState}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {tb : Tbl} {σ σ' : RtState}
   {d0 d : DataMem}
 
 /-- **What is left of the entry after the call of `__tls_get_addr`.** -/

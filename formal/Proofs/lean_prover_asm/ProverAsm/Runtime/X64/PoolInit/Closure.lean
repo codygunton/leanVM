@@ -73,7 +73,7 @@ def threadCap : Nat := 384307168202282326
 /-- **The ends of the closure's own code are in `E`**, with `T` threads and `POOL` at `P`: a failed allocation; the panic on an
 empty slot, which is met only if `P` is the address `0`; the capacity overflow, met only from `threadCap` threads on, with
 `TOPOLOGY` still holding that count. -/
-structure ClosureEnds [Kraken.Labels] (T : Nat) (P : BitVec 64) (E : MachineState → Prop) : Prop where
+structure ClosureEnds [Host] (T : Nat) (P : BitVec 64) (E : MachineState → Prop) : Prop where
   alloc : ∀ st, AllocStop st → E st
   empty : P = 0 → ∀ st : MachineState, st.pc = Kraken.label! unwrapFailedLabel → E st
   cap : threadCap ≤ T → ∀ st : MachineState, st.pc = Kraken.label! capacityOverflowLabel → TopologyAt T st.data.dmem → E st
@@ -129,12 +129,12 @@ public section
 
 section Nums
 
-variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ σa σb : RtState} {c P : BitVec 64} {m d d' : MachineData}
+variable [Host] {rt : Runtime} {Sc : Nat} {σ σa σb : RtState} {c P : BitVec 64} {m d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem saves_off : ∀ x ∈ saves, 688 ≤ x.2 ∧ x.2 ≤ 728 := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slots_off : ∀ x ∈ slots, x + 8 ≤ 736 ∧ x + 8 ≤ 688 := by decide
 
 theorem fb_toNat (h : RtPre rt (Sc + 736) σ m) : (fb m).toNat = (rspOf m).toNat - 736 :=
@@ -239,13 +239,13 @@ theorem Inv.call (h : RtPre rt (Sc + 736) σ m) {G : BitVec 64 → Prop} {n : Na
   · have hb := saves_off x hx
     exact word_call h hi.fr hr hp (by omega) (off _ (by omega) (by omega)) (hi.sv x hx)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Blk.new {n : Nat} {w q : BitVec 64} (h : Blk σ m σa d w n) (hq : InRange w n q) :
     σ.own q ∨ (m.dmem.get? q).isNone := by
   obtain ⟨i, hi, rfl⟩ := exists_of_inRange hq
   exact (h.2.2 i hi).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block the run got holds no byte that was data memory of the entry's and not the runtime's. -/
 theorem Blk.off {n : Nat} {w q : BitVec 64} (h : Blk σ m σa d w n) (hm : (m.dmem.get? q).isSome) (ho : ¬ σ.own q) :
     ¬ InRange w n q := fun hq ↦ (h.new hq).elim ho (not_isNone_of_isSome hm)
@@ -317,7 +317,7 @@ theorem Blk.call (h : RtPre rt (Sc + 736) σ m) {G : BitVec 64 → Prop} {n : Na
   obtain ⟨i, hi, rfl⟩ := exists_of_inRange hq
   exact (hn i hi).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block a call hands out has no byte of one the run had. -/
 theorem Blk.off_handed {n n' : Nat} {w p : BitVec 64} (hb : Blk σ m σa d w n)
     (hh : Handed Sc σa σb (fun _ ↦ False) d d' p n') : ∀ q, InRange p n' q → ¬ InRange w n q := fun q hq hq' ↦ by

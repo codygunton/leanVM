@@ -52,7 +52,7 @@ theorem pairwise_ne {l : List Region} (h : l.Pairwise fun b b' ↦ Apart b.1 b.2
     · exact ih h2 b hb1 b' hb2 hne
 
 section
-variable [Kraken.Labels] {x : Fun} {old cur cs cs' rest : List Region} {W' : BitVec 64 → Prop} {d d' : DataMem} {d1 : MachineData}
+variable [Host] {x : Fun} {old cur cs cs' rest : List Region} {W' : BitVec 64 → Prop} {d d' : DataMem} {d1 : MachineData}
 
 theorem Fun.Held.perm {cur' : List Region} (h : x.Held cur d) (hp : cur.Perm cur') : x.Held cur' d :=
   ⟨h.own.perm hp, fun b hb ↦ h.pos b (hp.mem_iff.mpr hb), (hp.pairwise_iff fun h ↦ h.symm).mp h.apart⟩

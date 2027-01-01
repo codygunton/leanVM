@@ -344,9 +344,9 @@ theorem edgeM (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
   obtain ⟨hlab, hmal⟩ := hA.p
   have hvars : (mC.envAt k g st.data).vars = g := rfl
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl (.inr ⟨hpc.1, by
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ⟨.inr ⟨hpc.1, by
         rw [show reg st'.data .rdi = 8 from hm.regs .rdi (.lit 8) rdi_wM]
-        decide⟩)),
+        decide⟩, href hc⟩),
       fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · exfalso
     have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 3) (.var 3)) (.lit 0)).eval
@@ -654,7 +654,7 @@ the runtime's. -/
 theorem powers_spec (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState) (x : F192) :
     Shim.SpecOrAlloc (Kraken.Labels.label! FieldPowers.entryLabel) (PowersPre rt S σ x)
       (PowersPost rt S σ x) := fun m0 hpre ↦
-  (powers_run hp hmal σ x m0 hpre).mono fun _ h ↦ h.imp_right fun h ↦ h.elim
+  (powers_run hp hmal σ x m0 hpre).mono fun _ h ↦ h.imp_right fun h ↦ h.1.elim
     (fun h ↦ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries, handleAllocErrorLabel], h⟩)
     fun h ↦ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries, rawVecHandleErrorLabel], h.1⟩
 

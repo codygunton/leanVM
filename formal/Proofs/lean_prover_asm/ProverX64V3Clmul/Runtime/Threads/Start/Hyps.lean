@@ -175,7 +175,7 @@ theorem StartKeptB.cases [Kraken.Labels] {L : PoolLayout} {i : Nat} {box tp dp p
 /-- **`StartHyp` while the box is live** (`boxRel`): the rely that also keeps the box meets `StartHyp` with the bytes
 kept while the box is live (`StartKeptB`), for the library's states that own no byte of the box (`BoxNotLib`). The
 box is among the thread's writes (`StartWr`). -/
-theorem StartHyp.box [Kraken.Labels] {G : Type} {Call : LibCalls G} {Lg : G → Prop}
+theorem StartHyp.box [Host] {G : Type} {Call : LibCalls G} {Lg : G → Prop}
     {R : DataMem → DataMem → Prop} {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat}
     {W : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) W) :
     StartHyp Call (fun g ↦ Lg g ∧ ∀ q, InRange box 24 q → ¬ Call.own g q) (boxRel box R) tp

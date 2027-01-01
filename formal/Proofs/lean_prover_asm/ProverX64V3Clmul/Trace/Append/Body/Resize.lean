@@ -30,7 +30,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the resize keeps**, the runtime at `σ`: the runtime's state; the frame and the stack
 below it (`low`) and the chunks' header data memory that the runtime does not own and no live block
@@ -55,7 +55,7 @@ structure RHyp (S : Nat) (F : BitVec 64) (K : BitVec 64 → Prop) (hb : BitVec 6
   keepLow : ∀ q, K q → ¬ low F S q
   keepHdr : ∀ q, K q → ¬ hdr hb q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte that the runtime may own or hand out since the resize's start**: its own there, unmapped there, or the old
 chunks' buffer's. -/
 abbrev _root_.ProverX64V3Clmul.Trace.Append.RCtx.Fresh (X : RCtx) (q : BitVec 64) : Prop :=
@@ -152,7 +152,7 @@ theorem frame_low {S : Nat} {F : BitVec 64} (h : FrameFit S F) {i : Nat} (hi : i
     low F S (F - 8#64 + BitVec.ofNat 64 i) := low_of_frame h (inRange_off0 hi (by decide))
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the resize keeps survives** a change of memory outside the frame and the stack, the
 header and the live blocks that keeps data memory mapped. -/

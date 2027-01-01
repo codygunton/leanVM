@@ -85,7 +85,7 @@ def IdxOk (nc : Nat) (g : Nat → BitVec 64) (d : DataMem) (bl : List Region) : 
   (nc = 0 ∧ g 32 = 4#64 ∧ bl = []) ∨ (nc ≠ 0 ∧ bl = [(g 32, 4 * nc)] ∧ Zeros d (g 32) (4 * nc))
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Every P1 cut's facts; ghost 30 is `main_frame`, ghost 36 the first pages' cells `max(main_frame, 2)`. -/
 structure P1Base (c : Call) (nc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where

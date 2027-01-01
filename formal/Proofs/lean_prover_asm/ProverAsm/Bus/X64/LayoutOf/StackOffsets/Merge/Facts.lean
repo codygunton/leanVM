@@ -106,9 +106,9 @@ theorem dst_ok (hpre : MergePre rt S σ sizes l r sp m0) :
       ∀ i < 8 * (l ++ r).length, ¬σ.own (off (reg m0 .rdx) i) :=
   ((pre_parts hpre).2.2.2.2.2.2.2.2.2.2.2.1.1 _ (List.mem_cons_self ..)).imp_right And.left
 
+omit [Host] in
 /-- A byte of a range apart from the destination is not the destination's. -/
 theorem not_dst {b d : BitVec 64} {n nd i : Nat} (hnw : NoWrap b n) (hnd : NoWrap d nd)
-omit [Host] in
     (hap : Apart d nd b n) (hi : i < n) : ¬InRange d nd (b + BitVec.ofNat 64 i) := by
   unfold NoWrap at hnw hnd
   unfold Apart at hap

@@ -76,7 +76,7 @@ def SCtx.Chg (C : SCtx) (q : BitVec 64) : Prop :=
   C.Born q ∨ InRange C.sv 24 q ∨ wakeSt C.R C.S q
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the loop takes** at its start. -/
 structure SFix (rt : Runtime) (C : SCtx) : Prop where
@@ -208,9 +208,9 @@ theorem outA_succ (base : BitVec 64) (j : Nat) :
 theorem memcpy_sym : ("memcpy" : Label) ∈ runtimeSyms := by simp [runtimeSyms]
 
 section
-variable [Kraken.Labels] {rt : Runtime} {C : SCtx}
+variable [Host] {rt : Runtime} {C : SCtx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte unmapped after a stretch that unmaps only `Born` bytes is one. -/
 theorem SCtx.born_of_unmapped {C : SCtx} {d : DataMem} (hk : KeptOff C.Born C.d0 d) {q : BitVec 64}
     (h : (d.get? q).isNone) : C.Born q := by
@@ -249,7 +249,7 @@ theorem SMem.frame (h : SFix rt C) {len : Nat} {B : List UInt8} {σ : RtState} {
   · rw [add_ofNat_add_ofNat] at hc
     exact not_wakeSt_off hF le_rfl (by omega) hc
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The header's bytes below `16` are not its length word's. -/
 theorem hdr_lo {sv : BitVec 64} (hnw : NoWrap sv 24) {i : Nat} (hi : i < 16) :
     ¬ InRange (sv + 16#64) 8 (sv + BitVec.ofNat 64 i) := by
@@ -258,7 +258,7 @@ theorem hdr_lo {sv : BitVec 64} (hnw : NoWrap sv 24) {i : Nat} (hi : i < 16) :
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e16]; omega), e16, toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem hdr_sub {sv q : BitVec 64} (h : InRange (sv + 16#64) 8 q) : InRange sv 24 q :=
   inRange_sub (m := 16) h (by decide) (by decide)
 
@@ -656,7 +656,7 @@ theorem bytesOf_eq_of_bytesAt {d : DataMem} {a : BitVec 64} {B : List UInt8} (h 
   rfl
 
 section
-variable [Kraken.Labels] {rt : Runtime} {C : SCtx}
+variable [Host] {rt : Runtime} {C : SCtx}
 
 /-- A block live at the start other than `steps`' holds no `Born` byte. -/
 theorem SFix.live_notBorn (h : SFix rt C) {b : BitVec 64 × Nat} (hb : b ∈ C.σ0.live)

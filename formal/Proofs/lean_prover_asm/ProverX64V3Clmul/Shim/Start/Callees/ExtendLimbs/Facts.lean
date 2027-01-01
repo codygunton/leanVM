@@ -297,7 +297,7 @@ theorem mask4_props {n : Nat} (h8 : 8 ≤ n) (hlt : n < 2 ^ 60) :
 /-! ## The invariant -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What every cut keeps**, after `c` elements: DF clear, the runtime at `σ`, the hole left
 alone, the destination's first `24 c` bytes those of `vs`. -/

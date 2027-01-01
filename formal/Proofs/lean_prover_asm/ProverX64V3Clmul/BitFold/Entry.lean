@@ -37,7 +37,7 @@ or a null pointer, the direction flag clear; the block is among the bytes `B` of
 structure Pa1 [Kraken.Labels] (B : BitVec 64 → Prop) (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   rows : Rows c
   g22 : g 22 = BitVec.ofNat 64 c.nc
-  rt : ∃ σ', (g 21 = 0 ∧ RtNow c σ' [] d) ∨ (g 21 ≠ 0 ∧ RtNow c σ' [(g 21, tableBytes * c.nc)] d)
+  rt : ∃ σ', (g 21 = 0 ∧ RtNow c σ' [] d ∧ Host.refuses) ∨ (g 21 ≠ 0 ∧ RtNow c σ' [(g 21, tableBytes * c.nc)] d)
   df : d.df = false
   inB : g 21 ≠ 0 → ∀ q, InRange (g 21) (tableBytes * c.nc) q → B q
 

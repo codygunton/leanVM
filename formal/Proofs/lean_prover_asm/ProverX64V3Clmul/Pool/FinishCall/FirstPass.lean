@@ -28,7 +28,7 @@ namespace FinG
 
 @[expose] public section
 
-variable [Kraken.Labels] (F : FinG)
+variable [Host] (F : FinG)
 
 /-- **What the first pass leaves in the state `m` at `L608`**: RSP, the direction flag clear, and `FixOut` for some state of the runtime, the lines of the
 workers' scratches the same. -/
@@ -39,7 +39,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {d d' : DataMem}
+variable [Host] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {d d' : DataMem}
 
 /-- The runtime's memory and the scratches are off what the pass writes in all. -/
 theorem FixPre.off (hx : F.FixPre sb) (h : F.FinPre rt) {q : BitVec 64} (hq : F.NearW q ∨ F.FixWrites q) :

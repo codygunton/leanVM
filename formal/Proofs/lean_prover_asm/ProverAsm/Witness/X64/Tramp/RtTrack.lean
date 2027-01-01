@@ -283,7 +283,7 @@ theorem RtNow.calloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
     (h : CallocPost rt S σ m1 m2 Host.refuses) :
     let n := (reg m1 .rdi).toNat * (reg m1 .rsi).toNat; let p := reg m2 .rax
     ∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m1 m2 ∧
-      ((p = 0 ∧ RtNow rt T tbs off lines σ0 m0 bs m2.dmem) ∨
+      ((p = 0 ∧ RtNow rt T tbs off lines σ0 m0 bs m2.dmem ∧ Host.refuses) ∨
         (p ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m1 m2 p n ∧ n < 2 ^ 64 ∧
           BytesAt m2.dmem p (List.replicate n 0) ∧
           RtNow rt T tbs off lines σ0 m0 ((p, n) :: bs) m2.dmem)) := by

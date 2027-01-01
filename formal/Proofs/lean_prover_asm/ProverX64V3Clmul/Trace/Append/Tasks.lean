@@ -119,7 +119,7 @@ def low (F : BitVec 64) (S : Nat) : BitVec 64 → Prop := InRange (F - BitVec.of
 /-- `q` is in a live heap block. -/
 def InLive (σ : RtState) (q : BitVec 64) : Prop := ∃ b ∈ σ.live, InRange b.1 b.2 q
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the tasks' loop keeps**, the runtime at `σ`, the tasks' `Vec` `h` (of 32-byte tasks):
 the runtime's state, the block live and below `2^63` bytes; the frame and `grow_one`'s stack data
@@ -1285,7 +1285,7 @@ theorem FrameFit.slot_off {S : Nat} {F : BitVec 64} (h : FrameFit S F) {o i : Na
   · rw [inRange_iff (by omega), e]
     omega
 
-variable [Kraken.Labels] in
+variable [Host] in
 /-- **`grow_one`'s precondition** at the call, RSP at the return slot `F - 8`, RDI the tasks' `Vec`. -/
 theorem grow_pre {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)}
     {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start) {σ : RtState} {h : VecHdr}
@@ -1382,7 +1382,7 @@ theorem not_moved {S : Nat} {σ σ' : RtState} {m m' : MachineData} {h h' : VecH
     · exact isSome_not_isNone hmq h1
     · exact hqb h1
 
-variable [Kraken.Labels] in
+variable [Host] in
 /-- **After `grow_one`**: the runtime at some `σ'`, the tasks' `Vec` `h'` of capacity
 `max (2 cap) 4` holding the old block's bytes, the rest of the frame as it was, what the loop keeps. -/
 theorem grow_post {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)}

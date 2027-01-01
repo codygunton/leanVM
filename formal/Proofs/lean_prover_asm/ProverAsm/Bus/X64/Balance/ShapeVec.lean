@@ -286,7 +286,7 @@ theorem cS1_facts {l : Nat} (hl : l < 2) :
 
 /-- **A block's count from the loops' start**: `oS l` bytes past `stS l` is block `s`'s, `40 j` more block
 `s + j`'s. -/
-theorem st_eval [Kraken.Labels] {m0 : MachineData} {env : Env} {l s : Nat} (hst : Start m0 l s env.vars)
+theorem st_eval [Host] {m0 : MachineData} {env : Env} {l s : Nat} (hst : Start m0 l s env.vars)
     (h4 : env.vars 4 = sideP m0 0) (j : Nat) :
     BitVec.ofNat 64 (oS l) + ((stS l).eval env + BitVec.ofNat 64 (40 * j)) =
       sideP m0 l + BitVec.ofNat 64 (40 * (s + j) + 16) := by
@@ -301,7 +301,7 @@ theorem st_eval [Kraken.Labels] {m0 : MachineData} {env : Env} {l s : Nat} (hst 
     omega
 
 /-- A loop's exit to the next: `oS l` bytes past block `j` from `stS l` (`40 j` from `mul40S`). -/
-theorem exit_eval [Kraken.Labels] {m0 : MachineData} {env : Env} {l s j : Nat} (hst : Start m0 l s env.vars)
+theorem exit_eval [Host] {m0 : MachineData} {env : Env} {l s j : Nat} (hst : Start m0 l s env.vars)
     (h4 : env.vars 4 = sideP m0 0) (h136 : env.vars 136 = BitVec.ofNat 64 j) :
     (addS (.lit (oS l)) (addS (stS l) (mul40S (.var 136)))).eval env =
       sideP m0 l + BitVec.ofNat 64 (40 * (s + j) + 16) := by

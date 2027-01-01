@@ -299,7 +299,7 @@ theorem low32_toNat' (x : BitVec 64) : (low .W32 x).toNat = x.toNat % 2 ^ 32 := 
 
 section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The predicted frame at 32 bits** (`wCmp`'s `fp + stride (b - 2)`): the frame's words `896`
 and `700` (region `0`'s `904`, `708`), `b ≥ 2` the ghost `50`. -/
@@ -500,7 +500,7 @@ theorem runStart_getD (r : Run) {i : Nat} (hi : i < r.streams.size) :
 
 section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Output `j`'s run starts at `start(b)` exactly when `ok`** (memory `d`): every `Run` held at
 the address at the frame's word `176` (output `j`'s, `RunAt`) has `start_of` equal to

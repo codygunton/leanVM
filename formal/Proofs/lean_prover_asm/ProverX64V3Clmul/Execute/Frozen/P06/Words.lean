@@ -50,7 +50,7 @@ def AllocationAbort [Kraken.Labels] (st : MachineState) : Prop :=
   AtAllocFailure st ∧ AbortStop st
 
 /-- **A stop of a claim** (frozen text): a failed allocation that ends the process, or `resume_unwind`. -/
-def ClaimStop [Kraken.Labels] (st : MachineState) : Prop :=
+def ClaimStop [Host] (st : MachineState) : Prop :=
   AllocationAbort st ∨ st.pc = Kraken.label! resumeUnwindLabel
 
 /-- **The stack of a claim** (frozen text): `Sd` holds the worker's and the interpreter's frames and the library, and fits below the dispatch. -/

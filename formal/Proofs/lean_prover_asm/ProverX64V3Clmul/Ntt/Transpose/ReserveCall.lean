@@ -35,7 +35,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **From the entry `m0` to the memory `d`**, with `S` bytes of stack, the runtime from `σ` to `σ'`: the run writes the
 stack, `G`, and `B`, the old block, which the library may take back and unmap. -/
@@ -67,7 +67,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sa : Nat} {σ σ1 σ2 : RtState} {m0 m m' : MachineData}
+variable [Host] {rt : Runtime} {S Sa : Nat} {σ σ1 σ2 : RtState} {m0 m m' : MachineData}
   {G B : BitVec 64 → Prop} {d d' : DataMem} {p : BitVec 64}
 
 theorem Way.start (h : RtPre rt S σ m0) : Way rt S σ m0 G B σ m0.dmem :=

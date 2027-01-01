@@ -41,7 +41,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The block's start: its precondition, at least 8 bytes of stack. -/
-structure Start [Kraken.Labels] (J : Job) : Prop where
+structure Start [Host] (J : Job) : Prop where
   pre : J.Pre shape
   s8 : 8 ≤ J.S
   stops : J.Stops
@@ -92,11 +92,11 @@ abbrev Rd (J : Job) [Kraken.Labels] (p : BitVec 64) : Prop :=
 theorem Rd.fillReads {J : Job} [Kraken.Labels] {p : BitVec 64} (h : Rd J p) : FillReads .jump J.y J.a p :=
   h.elim .inl fun h => .inr (.inl h)
 
-theorem Rd.isSome {J : Job} [Kraken.Labels] (hJ : Start J) {p : BitVec 64} (h : Rd J p) : (J.m0.dmem.get? p).isSome :=
+theorem Rd.isSome {J : Job} [Host] (hJ : Start J) {p : BitVec 64} (h : Rd J p) : (J.m0.dmem.get? p).isSome :=
   FillInv.isSome hJ.pre.2.1 h.fillReads
 
 /-- **The buffer by bytes** is the buffer. -/
-theorem bufIs_iff [Kraken.Labels] {J : Job} (hJ : Start J) {m : MachineData} {buf : Buf 14} :
+theorem bufIs_iff [Host] {J : Job} (hJ : Start J) {m : MachineData} {buf : Buf 14} :
     J.BufIs m buf ↔ BufAt m.dmem (J.bufA shape) buf := by
   have hnw : NoWrap (rspOf J.m0) frameSize := hJ.pre.2.2.2.2.2.2.2.2.1
   refine (bufB_iff ?_).symm

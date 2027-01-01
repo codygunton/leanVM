@@ -400,7 +400,7 @@ theorem move (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hf : 
   have hb : BestOk x.1 := hI.val.imp id fun h ↦ Nat.lt_of_lt_of_le h.1 hI.next
   rw [gfp_some hr]
   refine (seg_run c hp hf (tr := RunStepIn Host.exe D.rt.loose _ (scratchRet r.m0 grindClaimStack))
-    (fun s P h ↦ .inl (step1Acc_iff.mp (h.mono hCR hCW))) hpt W.claim.1 hb (left := n) (hl ▸ W.fact) rfl W.here).monoR fun st1 h ↦ .inr ?_
+    (fun s P h ↦ .single (.inl (step1Acc_iff.mp (h.mono hCR hCW)))) hpt W.claim.1 hb (left := n) (hl ▸ W.fact) rfl W.here).monoR fun st1 h ↦ .inr ?_
   rcases h with ⟨pt', h1, h2, h3, h4⟩ | ⟨h1, h2⟩
   · refine .inl ⟨C.gh, ghost_same v _ h3, fun _ h ↦ h.elim, fun C' hM ↦ ?_⟩
     exact advance J hI hr h1 (c.bestAt h2) ((show SameOutside r.st.data.dmem st1.data.dmem (scratch c.m0 grindClaimStack) from h2).mono

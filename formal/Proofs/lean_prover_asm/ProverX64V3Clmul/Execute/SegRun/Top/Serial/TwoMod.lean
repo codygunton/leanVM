@@ -25,7 +25,7 @@ open ProverAsm.Statement.TranscriptTier (Region)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The steps at iteration 2. -/
 def it2Es (c : Ctx) (s y t : WalkState GPow) (mk : Nat) (es' : List Emit) : List Emit :=
@@ -147,7 +147,7 @@ theorem step_getD (h2 : i < a2.cursors.length) (h1 : i < a1.cursors.length) :
 end
 
 section
-variable [Kraken.Labels] {c : Ctx} {s y t u v : WalkState GPow} {mk n i : Nat} {p : Prediction Arg} {e : BitVec 64 × Nat}
+variable [Host] {c : Ctx} {s y t u v : WalkState GPow} {mk n i : Nat} {p : Prediction Arg} {e : BitVec 64 × Nat}
   {sm : Stream} {es' : List Emit} {g g' : Nat → BitVec 64}
 
 /-! ## The cursors and `frame1` -/
@@ -168,7 +168,7 @@ theorem f1Of_get (h : i < (f1Of c y t).length) : (f1Of c y t)[i] = t.1.cells (t.
 
 /-! ## A pass that dispatches -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frames of a prediction that qualifies bound the stream. -/
 theorem short_of_reach {f k sd nf0 nf dn : Nat} (hs : 0 < sd) (h1 : f + (k - 3 + 1) * sd ≤ nf0) (h2 : nf0 ≤ nf)
     (h3 : nf + (k - 3) * dn < 268435456) : k ≤ 2 ^ 47 := by

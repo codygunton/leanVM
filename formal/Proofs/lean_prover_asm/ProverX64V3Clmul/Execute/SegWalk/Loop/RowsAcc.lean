@@ -31,7 +31,7 @@ def RowsMid (c : Ctx) (a : Start) (s0 s : LS) (d : DataMem) : Prop :=
     RowsHold d s.rs l
 
 /-- **The run since the entry with the rows pushed**, in the pass from `s0`. -/
-structure AccR [Kraken.Labels] (c : Ctx) (a : Start) (s0 s : LS) (m : MachineData) : Prop
+structure AccR [Host] (c : Ctx) (a : Start) (s0 s : LS) (m : MachineData) : Prop
     extends Acc c a s [] m where
   rows : RowsMid c a s0 s m.dmem
   /-- The run's bytecode counts, as many as at the entry (their `Vec`'s length at `ra + 40`). -/

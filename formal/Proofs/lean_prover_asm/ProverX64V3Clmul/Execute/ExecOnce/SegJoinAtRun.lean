@@ -53,7 +53,7 @@ open ProverX64V3Clmul.Shim.StartK (startWrites)
 - `alloc`: one of the entries for a failed allocation, `raw_vec::handle_error` only with RDI not `0`;
 - `overflow`: `raw_vec::handle_error` with RDI `0`, its code for a capacity overflow: an internal failure;
 - `unwind`: `resume_unwind`: an internal failure. -/
-inductive ClaimStop [Kraken.Labels] (st : MachineState) : Prop
+inductive ClaimStop [Host] (st : MachineState) : Prop
   | alloc (stop : AllocAbort st)
   | overflow (pc : st.pc = Kraken.label! rawVecHandleErrorLabel) (rdi : reg st.data .rdi = 0)
   | unwind (pc : st.pc = Kraken.label! resumeUnwindLabel)
@@ -114,7 +114,7 @@ end
 public section
 
 /-- **Each stop of a claim has its name.** -/
-theorem claimStop_of [Kraken.Labels] {st : MachineState} (h : JoinStop st) : ClaimStop st := by
+theorem claimStop_of [Host] {st : MachineState} (h : JoinStop st) : ClaimStop st := by
   rcases h with h | h
   · by_cases h0 : st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 0
     · exact .overflow h0.1 h0.2

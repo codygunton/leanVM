@@ -138,7 +138,7 @@ theorem eq_of_test [Kraken.Labels] {env : Env} {j : Nat}
 theorem null_of_run {bs : List (BitVec 64 × Nat)} {i : Nat} (hi : i ∈ [49, 141, 147]) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     {Q : MachineState → Prop} (h : Eventually (x.code bs) (fun st' ↦ Q st' ∨ reg st.data .rax = 0 ∧ FailStop st') st) :
     Eventually (x.tr bs) (fun st' ↦ Q st' ∨ ClaimNull (fcCalls k) st') st :=
-  toRun ((eventually_reachesAcc h).monoR fun _ ⟨h, hr⟩ ↦ h.imp_right fun ⟨h0, hf⟩ ↦ ⟨_, List.mem_map_of_mem hi, st, hpc, h0, hr, hf⟩)
+  toRun ((eventually_reachesAcc h).monoR fun _ ⟨h, hr⟩ ↦ h.imp_right fun ⟨h0, hf⟩ ↦ ⟨_, List.mem_map_of_mem hi, st, hpc, h0, hr, ⟨hf.1, hf.2.1⟩, hf.2.2⟩)
 
 /-- **To the gather**: from `c49`, a failed allocation is the claim's stop, else the walk
 reaches `c52`. -/
@@ -171,7 +171,7 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
     simp only at hpc hrsp hdi
     subst hpc
     have hnw := hx.frameNoWrap
-    refine (stop_at hp (by decide : 949 ∈ stopSites) (m := d1) (by rw [hdi]; decide) ?_ ?_ (hx.belowIn8 hrsp bs)).monoR fun _ h ↦ .inr ⟨h0, h⟩
+    refine (stop_at (halloc.resolve_right fun h ↦ h.1 (eq_of_test hc.1)).2 hp (by decide : 949 ∈ stopSites) (m := d1) (by rw [hdi]; decide) ?_ ?_ (hx.belowIn8 hrsp bs)).monoR fun _ h ↦ .inr ⟨h0, h⟩
     · rw [hrsp]
       exact fun i hi ↦ hm.kept_ro hA.wf _ (frm i (by omega))
     · rw [hrsp]
@@ -203,7 +203,7 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
       intro h0
       rw [show env.vars 32 = g 32 from rfl, h0] at h
       exact absurd h (by decide)
-    obtain ⟨hne, hmap, hnw, -, hrt, hbs⟩ := halloc.resolve_left h32
+    obtain ⟨hne, hmap, hnw, -, hrt, hbs⟩ := halloc.resolve_left fun h ↦ h32 h.1
     have eg : ∀ i ∈ [20, 21, 22, 23, 24, 25, 26, 28, 29, 32, 17, 5, 18, 19], (gOf σ52 env) i = g i := by
       intro i hi
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hi

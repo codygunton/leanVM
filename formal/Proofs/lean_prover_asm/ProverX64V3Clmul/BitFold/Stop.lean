@@ -49,9 +49,9 @@ public section
 
 variable [Host] {k : Nat}
 
-theorem nullCalls_exits : AllocExits (nullCalls k) := fun s hs st h ↦ by
+theorem nullCalls_exits : AllocExits (nullCalls k) := fun s hs st h hr ↦ by
   simp only [nullCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
-  rcases hs with rfl | rfl <;> exact FailStop.alloc h
+  rcases hs with rfl | rfl <;> exact FailStop.alloc ⟨h.1, h.2, hr⟩
 
 /-- **A panic's cut**: from a state at one of `stopCuts` whose 8 bytes below RSP are data memory, the run is at a stop. -/
 theorem stop_site (hp : Placed code k) {Rd Wr : BitVec 64 → Prop} {d : Nat} (hd : d ∈ stopCuts) {st : MachineState}
@@ -69,7 +69,7 @@ theorem stop_site (hp : Placed code k) {Rd Wr : BitVec 64 → Prop} {d : Nat} (h
       hpc h8 hmap (fun i hi => (hin i hi).1) (fun i hi => (hin i hi).2)
 
 /-- **A failed allocation's cut**, likewise: the run is at `handle_error` with a layout. -/
-theorem fail_site (hp : Placed code k) {Rd Wr : BitVec 64 → Prop} {d : Nat} (hd : d ∈ failCuts) {st : MachineState}
+theorem fail_site (href : Host.refuses) (hp : Placed code k) {Rd Wr : BitVec 64 → Prop} {d : Nat} (hd : d ∈ failCuts) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + d)) (h8 : 8 ≤ (rspOf st.data).toNat)
     (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8)
     (hin : ∀ i < 8, Rd (rspOf st.data - 8#64 + BitVec.ofNat 64 i) ∧ Wr (rspOf st.data - 8#64 + BitVec.ofNat 64 i)) :
@@ -78,10 +78,10 @@ theorem fail_site (hp : Placed code k) {Rd Wr : BitVec 64 → Prop} {d : Nat} (h
   rcases hd with rfl | rfl
   · exact fail_callAcc hp wStop307 (fun lf hlf ↦ by
       simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨rfl, by decide +kernel⟩) (c := 8) (by decide)
-      hpc h8 hmap (fun i hi => (hin i hi).1) (fun i hi => (hin i hi).2)
+      hpc h8 hmap (fun i hi => (hin i hi).1) (fun i hi => (hin i hi).2) href
   · exact fail_callAcc hp wStop311 (fun lf hlf ↦ by
       simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨rfl, by decide +kernel⟩) (c := 1) (by decide)
-      hpc h8 hmap (fun i hi => (hin i hi).1) (fun i hi => (hin i hi).2)
+      hpc h8 hmap (fun i hi => (hin i hi).1) (fun i hi => (hin i hi).2) href
 
 /-- **A leaf at a cut of these**, RSP 8 into the frame (region 0 of `fsz + 8` bytes): the 8 bytes below RSP are the frame's first, and the run
 goes on as `site` says. -/
@@ -108,24 +108,24 @@ theorem leaf_site {K : X64.Conf} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64
     exact hin i hi
 
 /-- **A leaf at a panic's cut**: the run is at a stop, by the steps of any `K` that has the frame's first 8 bytes. -/
-theorem stop_leaf (hp : Placed code k) {K : X64.Conf} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+theorem stop_leaf (href : Host.refuses) (hp : Placed code k) {K : X64.Conf} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel)
     {b : BitVec 64} {n : Nat} (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n)
     (hin : ∀ i < 8, K.Rd (b + BitVec.ofNat 64 i) ∧ K.Wr (b + BitVec.ofNat 64 i))
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8))
     {d : Nat} (hd : d ∈ stopCuts) (hpc : st'.pc = Host.addrOf (k + d)) :
-    Eventually K.tr AtStop st' := (leaf_site hA h0 hn hin hm hrsp (stop_site hp hd hpc)).of_imp K.lift
+    Eventually K.tr AtStop st' := (leaf_site hA h0 hn hin hm hrsp (stop_site hp hd hpc)).of_lift K.lift
 
 /-- **A leaf at a failed allocation's cut**: the run of the code alone is at `handle_error` with a layout. -/
-theorem fail_leaf (hp : Placed code k) {K : X64.Conf} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+theorem fail_leaf (href : Host.refuses) (hp : Placed code k) {K : X64.Conf} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel)
     {b : BitVec 64} {n : Nat} (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n)
     (hin : ∀ i < 8, K.Rd (b + BitVec.ofNat 64 i) ∧ K.Wr (b + BitVec.ofNat 64 i))
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8))
     {d : Nat} (hd : d ∈ failCuts) (hpc : st'.pc = Host.addrOf (k + d)) :
-    Eventually (step1Acc K.Rd K.Wr Host.exe) FailStop st' := leaf_site hA h0 hn hin hm hrsp (fail_site hp hd hpc)
+    Eventually (step1Acc K.Rd K.Wr Host.exe) FailStop st' := leaf_site hA h0 hn hin hm hrsp (fail_site href hp hd hpc)
 
 end
 

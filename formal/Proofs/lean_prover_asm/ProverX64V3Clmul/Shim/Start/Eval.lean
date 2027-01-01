@@ -27,7 +27,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 @[expose] public section
 
 section
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 theorem ev_eq0 (a : Sym) :
     (SBool.cmp .eq .W64 (.bin .and .W64 a a) (.lit 0)).eval env = decide (a.eval env = 0#64) := by

@@ -172,13 +172,13 @@ theorem wB'_saved : ∀ r, calleeSaved r = true → wB'.S0.reg r = some (.reg r)
 
 section Nums
 
-variable [Kraken.Labels] {rt : Runtime} {Sc T off : Nat} {σ : RtState} {tb : BitVec 64} {m0 m m1 m2 : MachineData}
+variable [Host] {rt : Runtime} {Sc T off : Nat} {σ : RtState} {tb : BitVec 64} {m0 m m1 m2 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Once::call`'s budget: its frame and the closure's stack. -/
 theorem onceStack_eq (Sc : Nat) : Sc + 736 + onceFrame = Sc + 848 := by unfold onceFrame; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The closure's stack, entered at most `112` bytes below `Once::call`'s entry, is in the setup's: on numbers, off
 the proofs' contexts. -/
 theorem nums_j {r j S q : Nat} (hj : j ≤ 112) (h : r - 48 - j - (S + 736) ≤ q) : r - (S + 896) ≤ q := by
@@ -186,14 +186,14 @@ theorem nums_j {r j S q : Nat} (hj : j ≤ 112) (h : r - 48 - j - (S + 736) ≤ 
   rw [Nat.sub_le_iff_le_add, Nat.sub_le_iff_le_add] at h
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Once::call`'s stack is in the setup's, on numbers. -/
 theorem nums_o {r S q : Nat} (h : r - 48 - (S + 848) ≤ q) : r - (S + 896) ≤ q := by
   rw [Nat.sub_le_iff_le_add] at h ⊢
   rw [Nat.sub_le_iff_le_add] at h
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lt_sub2 {r j q : Nat} (h : q < r - 48 - j) : q < r :=
   Nat.lt_of_lt_of_le h (Nat.le_trans (Nat.sub_le _ _) (Nat.sub_le _ _))
 
@@ -232,14 +232,14 @@ theorem ib_in0 (h : RtPre rt (initStack Sc) σ m0) {n : Nat} {q : BitVec 64} (hn
   have := r0 h
   exact inRange_num (ib_toNat h) (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `POOL`'s `Once` word is in its 12 bytes. -/
 theorem word_in {P q : BitVec 64} (h : InRange (P + 8#64) 4 q) : InRange P poolStaticBytes q := by
   obtain ⟨i, hi, rfl⟩ := exists_of_inRange h
   rw [show P + 8#64 + BitVec.ofNat 64 i = P + BitVec.ofNat 64 (8 + i) from addr_add _ _ _]
   exact inRange_ofNat (by simp only [poolStaticBytes]; omega) (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `POOL`'s first word is in its 12 bytes, and off its `Once` word. -/
 theorem first_in {P q : BitVec 64} (h : InRange P 8 q) :
     InRange P poolStaticBytes q ∧ ¬ InRange (P + 8#64) 4 q := by
@@ -250,7 +250,7 @@ theorem first_in {P q : BitVec 64} (h : InRange P 8 q) :
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem static_in {P q : BitVec 64} (h : InRange P poolStaticBytes q) : InRange P 16 q :=
   Nat.lt_of_lt_of_le h (by decide)
 
@@ -424,7 +424,7 @@ theorem Untouched.word0 {c P a : BitVec 64} {v : Nat} (hu : Untouched Sc σ c P 
     (h : NoWrap a 8 ∧ ∀ q, InRange a 8 q → OffSetup Sc σ tb m0 q) (hw : WordAt m0.dmem a 8 v) : WordAt m1.dmem a 8 v :=
   hw.of_agree fun _ ht ↦ hu.byte h ht
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem poolConsts_mem : (poolNameTemplateLabel, 12) ∈ poolConsts ∧ (minStackNameLabel, 23) ∈ poolConsts ∧
     (".Lanon.0f363c1c2085502831f1e7e323c26323.194", 200) ∈ poolConsts ∧ (topoStrWriteTable, 32) ∈ poolConsts ∧
     ∀ r ∈ poolConsts, 0 < r.2 := by decide +kernel

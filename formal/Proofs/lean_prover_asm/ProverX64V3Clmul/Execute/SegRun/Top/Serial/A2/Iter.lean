@@ -66,7 +66,7 @@ theorem fe_leaf : σFree chkFx σFe0 = true ∧ edgeOk2 σFe0 (fe.withRet 1471) 
   decide +kernel
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The walk's result is not an error. -/
 theorem aw_ok (h : E.vars 221 = BitVec.ofNat 64 (2 ^ 64 - 1)) :

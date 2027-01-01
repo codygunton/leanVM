@@ -70,7 +70,7 @@ end
 /-! ## The exit's base -/
 
 public section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {me m : MachineData}
+variable [Host] {c : Ctx} {s : LS} {me m : MachineData}
 
 /-- **What the exits need of the loop's state.** -/
 theorem On.base (h : On c s me) : Ends.Base c.rt c.hS frameRegBytes c.R s.σ s.blocks me where
@@ -149,7 +149,7 @@ end
 /-! ## What stays along the exit's run -/
 
 public section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {me m : MachineData} {X : BitVec 64 → Prop}
+variable [Host] {c : Ctx} {s : LS} {me m : MachineData} {X : BitVec 64 → Prop}
   {ds : List Region} {σ' : RtState}
 
 /-- A byte of a block given back is not the segment's machine's. -/
@@ -365,7 +365,7 @@ end
 /-! ## The walk's end -/
 
 public section
-variable [Kraken.Labels] {c : Ctx} {a : Start} {s : LS} {eb : List Region} {me m : MachineData}
+variable [Host] {c : Ctx} {a : Start} {s : LS} {eb : List Region} {me m : MachineData}
   {X : BitVec 64 → Prop} {ds : List Region} {σ' : RtState}
 
 /-- `TABLE`'s new blocks are none of the loop's. -/

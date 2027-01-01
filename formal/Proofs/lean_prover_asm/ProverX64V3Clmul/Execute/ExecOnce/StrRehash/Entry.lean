@@ -63,7 +63,7 @@ private theorem cap_table : ∀ e : Fin 35, e.val ≠ 1 →
   decide +kernel
 
 section
-variable [Kraken.Labels] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVec 64} {t u : Tab} {mp mu : String → Option Nat}
+variable [Host] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVec 64} {t u : Tab} {mp mu : String → Option Nat}
   {m0 m m1 : MachineData} {b : Nat}
 
 /-- **The full table resizes**, for one more entry. -/
@@ -90,7 +90,7 @@ theorem items_zero (he : Ent S N ctrl t mp R W m0) : t.items = 0 ↔ t.mask = 0 
   unfold capOf at h1
   split at h1 <;> omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The new table has no full bucket. -/
 theorem tabAt_new {d : DataMem} (h : ∀ j < b + 16, d.get? (nb + BitVec.ofNat 64 (24 * b + j)) = some ctrlEmpty) : TabAt N d nb b (new b) where
   ctrlB j hj := h j (by omega)

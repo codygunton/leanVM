@@ -34,12 +34,12 @@ open LeanVM.Parameters (K)
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {S : SState} {st : MachineData}
+variable [Host] {env : Env} {S : SState} {st : MachineData}
 
 end
 
 section
-variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
+variable [Host] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
 
 /-- **`v`'s word** through the run. -/
 theorem SInv.v_word (h : SInv c s tmp m) (hP : c.Pre) : WordE m.dmem c.vp c.v := by
@@ -89,7 +89,7 @@ theorem SInv.call_frame (h : SInv c s tmp m) (hP : c.Pre) (hr : rspOf m = c.F) {
   exact h.call_frameAgree hP hF hG (by rw [hr]; omega) (by rw [hr]; exact (BitVec.add_zero _).symm)
     (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pushSlots_get (j : Nat) (hj : j < 6) :
     pushSlots[j]'(by simp [pushSlots]; omega) = (pushed[j]'(by simp [pushed]; omega), 304 + 8 * j) := by
     interval_cases j <;> rfl

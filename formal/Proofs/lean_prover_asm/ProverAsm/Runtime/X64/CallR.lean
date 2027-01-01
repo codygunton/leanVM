@@ -241,7 +241,7 @@ def Conf.fix (rt : Runtime) : Conf where
   Rd _ := True
   Wr q := ∀ b, ¬ rt.Fixes q b
   X σ d q := rtBytes σ d q ∧ ∀ b, ¬ rt.Fixes q b
-  lift _ _ h hd := NativeRustcX64.Eventually.bind (Kraken.Effects.AllAcc.step1 (step1Acc_frame h)) fun _ ⟨h1, h2⟩ ↦
+  lift _ _ h := .single fun hd ↦ NativeRustcX64.Eventually.bind (Kraken.Effects.AllAcc.step1 (step1Acc_frame h)) fun _ ⟨h1, h2⟩ ↦
     .done _ ⟨h1, fun p b hp ↦ ⟨(h2 p fun hw ↦ hw b hp).trans (hd p b hp).1, fun h ↦ h⟩⟩
   back hk ho q h := (Conf.all.back hk ho q h.1).imp_left fun h' ↦ ⟨h', h.2⟩
 
@@ -253,7 +253,7 @@ def Conf.seg (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (X : RtState → DataMe
   Rd := Rd
   Wr := Wr
   X := X
-  lift _ _ h := .inl (.inl (step1Acc_iff.mp h))
+  lift _ _ h := .single (.inl (.inl (step1Acc_iff.mp h)))
   back := back
 
 /-- **A run of `Conf.fix` is one of the machine**, from a memory with the fixed bytes; its end has them too. -/

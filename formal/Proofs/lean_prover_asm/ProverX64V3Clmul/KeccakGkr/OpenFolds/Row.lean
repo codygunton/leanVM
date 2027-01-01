@@ -118,7 +118,7 @@ theorem sizeT_eval [Kraken.Labels] {env : Env} {r : Reg64} {n : Nat} (h : (maxT 
   omega
 
 section
-variable [Kraken.Labels] {K : Nat} {x : Ctx K} {bs bs0 : List (BitVec 64 × Nat)} {d0 : DataMem} {t : Nat} {V : BitVec 64} {cap i : Nat}
+variable [Host] {K : Nat} {x : Ctx K} {bs bs0 : List (BitVec 64 × Nat)} {d0 : DataMem} {t : Nat} {V : BitVec 64} {cap i : Nat}
 
 /-- The vector is off the stack. -/
 theorem Vk.stk {d : DataMem} (h : Vk x bs0 d0 t V cap i d) {u : Nat} (hu : u < 24 * cap) : ¬ scratchRet x.m0 x.S (V + BitVec.ofNat 64 u) := fun hs ↦
@@ -139,19 +139,19 @@ theorem Vk.back (hx : x.Ok) {st st' : MachineState} (h : Vk x bs0 d0 t V cap i s
   exact ⟨h.nw, h.off, fun u hu ↦ hc.mapped _ (hv u hu) (h.map u hu), fun u hu ↦ (hc.mem _ (hv u (by omega)) (low _ (h.stk (by omega))) id).trans (h.bytes u hu),
     fun q hq hn hm ↦ (hc.mem q (hq.more hs) (low q hn) id).trans (h.kp q hq hn hm)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tri8 (n : Nat) : (BitVec.ofNat 64 n + BitVec.ofNat 64 n * BitVec.ofNat 64 2) * BitVec.ofNat 64 8 = BitVec.ofNat 64 (24 * n) := by
   rw [← BitVec.ofNat_mul, ← BitVec.ofNat_add, ← BitVec.ofNat_mul]
   congr 1
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shl6 (n : Nat) : BitVec.ofNat 64 n <<< 6 = BitVec.ofNat 64 (64 * n) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The checks of a slot's chunk pass** for a slot whose 64 weights are among the `n`: `a` the weights' length, `b` the slot. -/
 theorem chunk_ok [Kraken.Labels] {env : Env} {a b : Sym} {n s : Nat} (ha : a.eval env = BitVec.ofNat 64 n) (hb : b.eval env = BitVec.ofNat 64 s)
     (h : 64 * s + 64 ≤ n) (hn : n < 2 ^ 64) : (SBool.cmp .ult .W64 a (.bin .shl .W64 b (.lit 6))).eval env = false ∧
@@ -202,7 +202,7 @@ theorem nxt_inj (hx : x.Ok) (ht : t < x.y.gs.length) {c c' : Nat} (h1 : 1 ≤ c)
   rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat] at this
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem back24 (y V : BitVec 64) : y + V = V + (y + 24#64) + BitVec.ofInt 64 (-24) := by
   rw [show BitVec.ofInt 64 (-24) = -24#64 by decide]
   bv_omega
@@ -249,14 +249,14 @@ theorem Vk.reg {d : DataMem} (h : Vk x bs0 d0 t V cap i d) (hb : (V, 24 * cap) �
   · rw [add_off]; exact .inr (.inr (.inr (.inr ⟨_, hb, inRange_of_lt _ (by have : u < n := hu; show o + u < 24 * cap; omega)⟩)))
   · rw [add_off]; exact h.stk (by have : u < n := hu; omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The row's elements, one by one. -/
 theorem row_el (y : Lay K) {u : Nat} (hu : u < 64 * y.m t) : (y.row t).getD u 0 = y.el t u := by
   have := ProverAsm.Model.KeccakGkr.groupRow_getD (y.wt (y.win t)) (y.sl t) (i := u / 64) (z := u % 64) (by unfold Lay.m at hu; omega) (Nat.mod_lt _ (by decide))
   rw [Nat.div_add_mod] at this
   exact this
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem row_len (y : Lay K) : (y.row t).toList.length = 64 * y.m t := by
   rw [Array.length_toList]
   exact ProverAsm.Model.KeccakGkr.size_groupRow _ _

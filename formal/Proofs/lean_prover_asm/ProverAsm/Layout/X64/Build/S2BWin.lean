@@ -34,7 +34,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The allocations' blocks and the pairs' block (`24` bytes a pair of the capacity, ghosts 166 and 167). -/
 def blksPairs (a : BuildArgs) (g : Nat → BitVec 64) : List (BitVec 64 × Nat) :=
@@ -54,12 +54,12 @@ def X919 (σs : RtState) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 
   X907 σs m0 a g σ d ∧ Blks σs m0 (gbOf g) (blksPairs a g ++ [(g 173, 3360)]) σ d ∧
     (g 26 = 0 ∨ (g 173, 3360) ≠ (g 22, 8 * (g 26).toNat))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block of no byte is apart from every block. -/
 theorem blockApart_zero (x : BitVec 64 × Nat) (b : BitVec 64) : BlockApart x (b, 0) :=
   fun _ _ h => by unfold InRange at h; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The allocations' blocks and the pairs' block** at the join. -/
 theorem X907.blksPL {σs : RtState} {m0 : MachineData} {a : BuildArgs}
     {g : Nat → BitVec 64} {σ : RtState} {d : MachineData} (hx : X907 σs m0 a g σ d) :
@@ -198,9 +198,9 @@ end
 /-! ## The join's facts across a step -/
 
 section
-variable [Kraken.Labels] {σs : RtState} {m0 : MachineData} {a : BuildArgs}
+variable [Host] {σs : RtState} {m0 : MachineData} {a : BuildArgs}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `PairsAt` reads no ghost from 169 on. -/
 theorem PairsAt.congr {ps : List (Nat × Placement)} {g g' : Nat → BitVec 64} {σ : RtState} {d : MachineData}
     (hp : PairsAt σs m0 a ps g σ d) (he : ∀ j < 169, g' j = g j) : PairsAt σs m0 a ps g' σ d := by
@@ -209,14 +209,14 @@ theorem PairsAt.congr {ps : List (Nat × Placement)} {g g' : Nat → BitVec 64} 
     LU_congr_lt fun i hi => he i (by omega), gbOf_lt he (by omega)]
   exact hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `X907` reads no ghost from 172 on. -/
 theorem X907.congr {g g' : Nat → BitVec 64} {σ : RtState} {d : MachineData} (hx : X907 σs m0 a g σ d)
     (he : ∀ j < 172, g' j = g j) : X907 σs m0 a g' σ d :=
   ⟨hx.1.congr fun j hj => he j (by omega), by rw [he 171 (by omega), he 40 (by omega)]; exact hx.2.1,
     hx.2.2.congr fun j hj => he j (by omega)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The join's facts across a step** that keeps the blocks handed out and `TABLES`' buffers, and the pairs. -/
 theorem X907.keep {g : Nat → BitVec 64} {σ σ' : RtState} {d d' : MachineData} (hx : X907 σs m0 a g σ d)
     (hkb : KeepsB σs m0 σ σ' d d') (hl : ∀ y ∈ σ.live, y ∈ σ'.live)

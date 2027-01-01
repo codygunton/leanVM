@@ -393,7 +393,7 @@ theorem closure_front (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtSta
       obtain ⟨h8, hmap⟩ := hstk st hr hk
       have hb : ∀ i < 8, closureWr Sc c lock m (rspOf st.data - 8#64 + BitVec.ofNat 64 i) := fun i hi ↦ by
         rw [hr, BitVec.add_sub_cancel]; exact hfr i (by omega)
-      exact ((stop_callAcc hp hw hl hpc h8 hmap (fun i hi ↦ .inl (hb i hi)) hb).of_imp hlift).monoR
+      exact ((stop_callAcc hp hw hl hpc h8 hmap (fun i hi ↦ .inl (hb i hi)) hb).of_lift hlift).monoR
         fun _ h ↦ .inr ⟨h, hwhy⟩
   have e3 : (Sym.ptr 3 0).eval env = nptr := by show nptr + BitVec.ofInt 64 0 = nptr; simp
   by_cases hz : nptr = 0
@@ -875,7 +875,7 @@ theorem closure_at (hp : Placed code k) {Full : Prop} {rt : Runtime} {Sc : Nat} 
       (fun m ↦ RtPre rt Sc σ m ∧ (reg m .rdi).toNat * (reg m .rsi).toNat = n ∧ ProverAsm.Runtime.CallRule m)
       (fun m m' ↦ CallocPost rt Sc σ m m' Host.refuses ∧ m'.df = false ∧ (reg m' .rax = 0 → Full))) :
     ClosureAt rt Sc σ n fun st ↦ Full ∧ ClaimNull (boxCalls k) st :=
-  fun _ _ _ _ hz hpre ↦ (closure_run hp hpre (fun _ _ h ↦ Kraken.Effects.AllAcc.all h)
+  fun _ _ _ _ hz hpre ↦ (closure_run hp hpre (fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h)
     fun m' ⟨h1, h2, h3, _⟩ ↦ hcal m' ⟨h1, h2, h3⟩).mono fun _ h ↦
       h.imp_right fun ⟨h, hf⟩ ↦ ⟨h, (hf.resolve_left hz).resolve_left (by omega)⟩
 
@@ -888,7 +888,7 @@ theorem closure_at_spec (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hcal : C
 
 /-- **The closure meets its contract, its accesses confined**: `calloc`, called within them, one step. -/
 theorem closure_specIn (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hb : rt.budget ≤ Sc) : ClosureSpecIn rt Sc :=
-  fun σ _ _ _ _ _ hσ hpre ↦ (closure_run (Full := True) hp hpre (fun _ _ h ↦ .inl (step1Acc_iff.mp h))
+  fun σ _ _ _ _ _ hσ hpre ↦ (closure_run (Full := True) hp hpre (fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h)))
     fun _ ⟨h1, h2, h3, h4⟩ ↦ .step _ _ (.inr (.inr
       ⟨Sc, σ, ⟨hb, hσ⟩, rfl, h1, by rw [h2]; exact hpre.2.2.2.2.2.2.1, h3, h4, fun _ h ↦ h⟩))
       fun _ ⟨h5, h6, h7, h8⟩ ↦ .done _ ⟨h5, h6, h7, h8, fun _ ↦ trivial⟩).monoR fun _ h ↦ h.imp_right And.left

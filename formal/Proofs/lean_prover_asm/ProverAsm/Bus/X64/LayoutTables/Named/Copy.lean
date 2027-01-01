@@ -156,8 +156,8 @@ theorem lp_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80 �
   rw [g20] at hR
   rw [hrdi] at hal
   refine ⟨hlen', by rw [g26]; exact List.getElem?_eq_getElem hip, ?_⟩
-  rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
-  · refine .inl ⟨by rw [g25]; exact h0, hdf2, hpos', σ2, names, hn, ?_⟩
+  rcases hal.2 with ⟨h0, hl, hr⟩ | ⟨h0, hH, -, hl⟩
+  · refine .inl ⟨by rw [g25]; exact h0, ⟨hdf2, hpos', σ2, names, hn, ?_⟩, hr⟩
     rw [g20]
     simpa using hB1.call hrt2 hk2 hown2 hal.1.frame hR (ns := []) (by rw [hl]; rfl) (fun b hb => by cases hb)
   · have hnew : NewBlk σ0 m0 σ2 st2.data (reg st2.data .rax) s.utf8ByteSize :=

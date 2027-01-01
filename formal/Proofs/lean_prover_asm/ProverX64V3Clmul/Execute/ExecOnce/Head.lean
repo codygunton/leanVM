@@ -42,18 +42,18 @@ structure EarlyErr [Kraken.Labels] (c : Call) (st : MachineState) : Prop where
 
 /-- **A stop before `Plan::new`'s dispatch**: a failed allocation; or, for a call that has an early error, any allocation failure's entry, for the contracts of
 `format_inner` and of `ExecError::new` say no more. -/
-def HeadStop [Kraken.Labels] (c : Call) (st : MachineState) : Prop :=
+def HeadStop [Host] (c : Call) (st : MachineState) : Prop :=
   AllocAbort st ∨ (c.GivenTwice ∨ ProverAsm.Model.Execute.maxCells ≤ c.mf) ∧ AtAllocFailure st
 
 end
 
 public section
 
-theorem HeadStop.alloc [Kraken.Labels] {c : Call} {st : MachineState} (h : HeadStop c st) : AtAllocFailure st :=
+theorem HeadStop.alloc [Host] {c : Call} {st : MachineState} (h : HeadStop c st) : AtAllocFailure st :=
   h.elim (·.1) (·.2)
 
 /-- **With no early error each stop is a failed allocation.** -/
-theorem HeadStop.abort [Kraken.Labels] {c : Call} {st : MachineState} (h : HeadStop c st) (h1 : ¬ c.GivenTwice)
+theorem HeadStop.abort [Host] {c : Call} {st : MachineState} (h : HeadStop c st) (h1 : ¬ c.GivenTwice)
     (h2 : c.mf < ProverAsm.Model.Execute.maxCells) : AllocAbort st :=
   h.resolve_right fun h ↦ h.1.elim h1 (Nat.not_le.2 h2)
 

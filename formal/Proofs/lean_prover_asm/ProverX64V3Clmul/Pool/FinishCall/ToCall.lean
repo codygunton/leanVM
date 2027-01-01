@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Trace.Append (InLive)
 def SCtx.at (C : SCtx) (d : DataMem) : SCtx := { C with d0 := d }
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `IN_TASK`'s byte at `it`: none of the bytes the loop reads, mapped, no GOT slot's. -/
 structure ItOff (C : SCtx) (it : BitVec 64) : Prop where
@@ -80,9 +80,9 @@ end
 /-! ## `IN_TASK` cleared -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {C : SCtx}
+variable [Host] {rt : Runtime} {C : SCtx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem born_at {d1 : DataMem} {it : BitVec 64} (hk : Kept C.d0 d1)
     (hs : SameOutside C.d0 d1 (InRange it 1)) (hm : (C.d0.get? it).isSome) (q : BitVec 64) :
     (C.at d1).Born q ↔ C.Born q := by
@@ -96,7 +96,7 @@ theorem born_at {d1 : DataMem} {it : BitVec 64} (hk : Kept C.d0 d1)
     (C.σ0.own q ∨ (C.d0.get? q).isNone ∨ InRegions (C.h0.block 200) q)
   rw [e]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word off `IN_TASK` survives its clearing. -/
 theorem word_at {d1 : DataMem} {it : BitVec 64} (hs : SameOutside C.d0 d1 (InRange it 1))
     {a : BitVec 64} {n v : Nat} (hne : ∀ i < n, a + BitVec.ofNat 64 i ≠ it) (hw : WordAt C.d0 a n v) :

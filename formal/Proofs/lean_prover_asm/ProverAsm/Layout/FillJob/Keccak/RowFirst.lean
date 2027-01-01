@@ -26,7 +26,7 @@ public section
 /-! ## The flag word -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A byte, loaded. -/
 theorem load_byte {r o : Nat} {b : UInt8} (h : env.mem0.get? (env.base r + BitVec.ofNat 64 o) = some b) :
@@ -47,7 +47,7 @@ def flagV (b1 b2 b3 b4 b5 : Bool) (p : Option (Fin 8)) : K :=
   K.ofBits (b1.toNat + 2 * b2.toNat + 4 * b3.toNat + 8 * b4.toNat + 16 * b5.toNat +
     (p.map fun c ↦ 2 ^ (5 + c.val)).getD 0)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem flagN_all : ∀ b1 b2 b3 b4 b5 : Bool,
     flagW b2 b3 b4 b5 (UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 (boolByte b1).toNat)) =
       kWord (flagV b1 b2 b3 b4 b5 none) := by decide +kernel
@@ -73,7 +73,7 @@ def placeW (c : Fin 8) : BitVec 64 :=
   BinOp.apply .shr .W32 (UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 (UInt8.ofNat (2 * c.val)).toNat))
     (BitVec.ofNat 64 1)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem flagS_all : ∀ (b1 b2 b3 b4 b5 : Bool) (c : Fin 8),
     flagW b2 b3 b4 b5 (BinOp.apply .or .W64 (UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 (boolByte b1).toNat))
       (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BinOp.apply .merge .W8 (placeW c)

@@ -37,7 +37,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : CC} {t : Nat}
+variable [Host] {c : CC} {t : Nat}
 
 /-- **The first capacity less one**: at least 3. -/
 theorem cap1_eval {E : Env} {a b : Nat} (h52 : E.vars 52 = BitVec.ofNat 64 a) (h53 : E.vars 53 = BitVec.ofNat 64 b) (h : a + b < 2 ^ 33) :

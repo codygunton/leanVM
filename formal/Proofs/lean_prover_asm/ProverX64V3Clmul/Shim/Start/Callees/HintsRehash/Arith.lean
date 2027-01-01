@@ -111,7 +111,7 @@ def capB (b : BitVec 64) : BitVec 64 :=
     (BinOp.apply .shr .W64 b (BitVec.ofNat 64 3))
 
 section
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 theorem rS_eval (x : Sym) : (rS x).eval env = rB (x.eval env) := rfl
 

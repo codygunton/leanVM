@@ -74,12 +74,12 @@ end
 /-! ## Its value -/
 
 @[expose] public section
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- The value of four words. -/
 def evalQ (s : SymQ) : SipState := ⟨s.1.eval env, s.2.1.eval env, s.2.2.1.eval env, s.2.2.2.eval env⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rol_apply (x : BitVec 64) {j : Nat} (hj : j < 64) :
     BinOp.apply .rol .W64 x (BitVec.ofNat 64 j) = x.rotateLeft j := by
   simp only [BinOp.apply, low_W64, ext_W64, shiftCount_lit .W64 j hj]

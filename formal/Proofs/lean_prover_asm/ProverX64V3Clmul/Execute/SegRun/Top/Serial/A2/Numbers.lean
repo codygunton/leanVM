@@ -71,7 +71,7 @@ theorem fits_of_qual [Kraken.Labels] {c : Ctx} {nf0 heap0 : Nat} (hn : nf0 ≤ p
   exact Nat.le_trans h2 hn
 
 /-- **A pass that dispatches `p` qualified it.** -/
-theorem fits_of_ready [Kraken.Labels] {c : Ctx} {t v : WalkState GPow} (h : prep (execDriver (T := GPow) c.plan)
+theorem fits_of_ready [Host] {c : Ctx} {t v : WalkState GPow} (h : prep (execDriver (T := GPow) c.plan)
     c.threads t (.ready p n v)) :
     Fits p n (segmentCount n c.threads) := by
   rcases hm : (execDriver (T := GPow) c.plan).mark ((execDriver (T := GPow) c.plan).pc t) with _ | mk

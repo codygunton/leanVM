@@ -51,7 +51,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' n : Nat} {σ0 σ σ' : RtState} {R W G X : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {S S' n : Nat} {σ0 σ σ' : RtState} {R W G X : BitVec 64 → Prop}
   {cs K bs tk gv L : List Blk} {m0 m m' : MachineData} {p q : BitVec 64}
 
 theorem LonePre.wr (h : LonePre rt S σ0 R W cs K m0) : WrOk σ0 cs m0 (LoneWr S W m0) :=
@@ -253,7 +253,7 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
   have given : ∀ {S' n : Nat} {σ' : RtState} {A : BitVec 64 → Prop} {st' : MachineState}, HeapCall rt S S' m0 st →
       Allocated rt S' σ σ' st.data st'.data (reg st'.data .rax) n A Host.refuses → st'.data.df = false → st'.pc = retOf st.data →
       rspOf st'.data = rspOf st.data + 8#64 → CallBack S S' R W m0 bs (fun _ ↦ False) st st' ∧ ∃ bs',
-        LoneAt rt S σ0 W cs K m0 σ' bs' st'.data ∧ (reg st'.data .rax = 0 ∧ bs' = bs ∨
+        LoneAt rt S σ0 W cs K m0 σ' bs' st'.data ∧ (reg st'.data .rax = 0 ∧ bs' = bs ∧ Host.refuses ∨
           NewBlock S R W m0 bs st'.data.dmem (reg st'.data .rax) n ∧ A (reg st'.data .rax) ∧ bs' = (reg st'.data .rax, n) :: bs) := by
     intro S' n σ' A st' hat ha hd hpc hsp
     have e := Eff.of_allocated ha hd

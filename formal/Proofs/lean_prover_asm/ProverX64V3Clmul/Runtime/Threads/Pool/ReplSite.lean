@@ -133,7 +133,7 @@ theorem fword_not_pool {sp p q : BitVec 64} (ha : Apart (wframe sp) 80 p poolByt
 
 /-- **The loop frame's two words are in the worker's stack**: its start's stack (`StartStackIn`, `startDepth` bytes
 below the start's RSP `sp0`) holds the loop frame at `sp0 − 376`. -/
-theorem fword_stack [Kraken.Labels] {L : PoolLayout} {i : Nat} {rt : Runtime} {sp0 sp q : BitVec 64}
+theorem fword_stack [Host] {L : PoolLayout} {i : Nat} {rt : Runtime} {sp0 sp q : BitVec 64}
     (hS : Start.StartStackIn L i rt sp0) (hsp : sp0 - 376#64 = sp) (hd : 376 ≤ Start.startDepth rt)
     (hd' : Start.startDepth rt + 8 < 2 ^ 64) (hq : FWordByte sp q) : InRange (L.stack i).1 (L.stack i).2 q := by
   refine hS q ?_

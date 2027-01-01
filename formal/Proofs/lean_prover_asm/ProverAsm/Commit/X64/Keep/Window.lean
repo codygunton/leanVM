@@ -69,7 +69,7 @@ theorem mul_nat (a c : Nat) :
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.ofNat_mul]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The window's words for the by-halves flag `b`: `2^(N - b)` rows of `row_words`. -/
 def winWords (m0 : MachineData) (b : Nat) : Nat := 2 ^ (codeLogOf m0 - b) * rwOf m0
@@ -306,7 +306,7 @@ theorem chk_pass {env : Env} {w : Nat} (hw : wordsS.eval env = BitVec.ofNat 64 w
 
 /-! ## The windows -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem zext8_nat {b : Nat} (hb : b < 256) :
     UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 b) = BitVec.ofNat 64 b := by
   apply BitVec.eq_of_toNat_eq
@@ -355,7 +355,7 @@ theorem wins_eval {env : Env} {ρ b : Nat} (h22 : env.vars 22 = BitVec.ofNat 64 
   simp only [Bool.false_eq_true, ↓reduceIte]
   rw [show (0#64 : BitVec 64) = BitVec.ofNat 64 0 from rfl, add_nat, Nat.add_zero, Nat.sub_sub_self hb]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `x >> 32 == 0` on a value below `2^64`: below `2^32`. -/
 theorem shr32_eq_zero {n : Nat} (hn : n < 2 ^ 64) :
     CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 32)) (BitVec.ofNat 64 0) =

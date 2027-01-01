@@ -118,7 +118,7 @@ theorem claimEff_same {be : Nat → DataMem → DataMem} (hb : ∀ i d, be i d =
   | cons i l ih => rw [List.foldl_cons, hb, ih]
 
 /-- **The sink's calls are admissible**: they write nothing, so no two of them race. -/
-theorem ret_admissible [Kraken.Labels] {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink} {j : SinkJob}
+theorem ret_admissible [Host] {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink} {j : SinkJob}
     {first k : Nat} {blk : Nat → List K} {σ : RtState} {T : Nat} {sc : Scratches} {cell : BitVec 64}
     {be : Nat → DataMem → DataMem} {Pre : DataMem → Prop} {Ready : Claim → DataMem → Prop} {Free : BitVec 64 → Prop}
     {rs : List (BitVec 64 × Nat)} {n : Nat} (hb : ∀ i d, be i d = d) (hF : ∀ q, retJ a q → ¬ F q)

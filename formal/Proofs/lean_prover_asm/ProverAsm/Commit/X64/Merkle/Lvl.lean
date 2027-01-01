@@ -242,7 +242,7 @@ theorem apart_new [Kraken.Labels] {σ σ' : RtState} {d1 d2 : MachineData} {G : 
 omit [Host] in
 /-- **`calloc`'s block**: the runtime after the call, its live blocks kept, and the block zero or a
 zero block the run allocated, apart from every block live before the call. -/
-theorem cal_of [Kraken.Labels] {σ σ' : RtState} {d1 d2 : MachineData} {p : BitVec 64} {n : Nat}
+theorem cal_of [Host] {σ σ' : RtState} {d1 d2 : MachineData} {p : BitVec 64} {n : Nat}
     (hf : RtF rt σ0 m0 σ d1.dmem) (hk : KeptOff σ0.own m0.dmem d1.dmem)
     (hal : Allocated rt Srt σ σ' d1 d2 p n (MallocAligned n) Host.refuses)
     (hz : p ≠ 0 → n < 2 ^ 64 ∧ BytesAt d2.dmem p (List.replicate n 0)) (hn : 0 < n) :

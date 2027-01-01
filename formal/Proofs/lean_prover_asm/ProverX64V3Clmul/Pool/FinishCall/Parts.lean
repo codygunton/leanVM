@@ -43,7 +43,7 @@ abbrev SCtx.lenE (C : SCtx) : Nat := C.len0 + lanesLen C.nl C.L
 abbrev SCtx.BE (C : SCtx) : List UInt8 := C.B0 ++ lanesBytes C.d0 C.ln C.nl C.L
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the parts take besides the loop's: the frame's words `L` (at `16`), the outputs' base (at
 `24`) and the pair mask `2^55 - 2` (at `984`, which the loop's head writes; `L & (2^55 - 2)` is `L & -2`
@@ -96,7 +96,7 @@ theorem wordAt_one_of {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 
   simp
 
 section
-variable [Kraken.Labels] {rt : Runtime} {C : SCtx}
+variable [Host] {rt : Runtime} {C : SCtx}
 
 /-- **The runtime's precondition at a call from the frame** (RSP the return slot), from the loop's
 memory, the walk having written only the return slot. -/
@@ -202,9 +202,9 @@ end
 /-! ## Writing the parts -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {C : SCtx}
+variable [Host] {rt : Runtime} {C : SCtx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem parts_in {pp : BitVec 64} {L : Nat} {q : BitVec 64}
     (hq : InRange pp (24 * L) q) : ∃ i < 24 * L, q = pp + BitVec.ofNat 64 i :=
   ⟨(q - pp).toNat, hq, (ProverX64V3Clmul.Runtime.addr_of_sub' pp q).symm⟩
@@ -250,9 +250,9 @@ end
 /-! ## The fill's walks -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Entry `i`'s bytes are outside entries `[j, j + n)` for `i` outside them. -/
 theorem entry_out {pp : BitVec 64} {L i j n t : Nat} (hnw : NoWrap pp (24 * L)) (hjn : j + n ≤ L)
     (hn : 0 < n) (hiL : i < L) (hij : i < j ∨ j + n ≤ i) (ht : t < 24) :

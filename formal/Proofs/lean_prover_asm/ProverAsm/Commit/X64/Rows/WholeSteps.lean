@@ -32,7 +32,7 @@ set_option Elab.async false
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {env : Env} {a b : Sym} {m n : Nat}
+variable [Host] {env : Env} {a b : Sym} {m n : Nat}
 
 /-- A word of a region, from its `usize`. -/
 theorem load_usize {r o v : Nat} {x : BitVec 64} (hb : env.base r = x) (h : UsizeAt env.mem0 (off x o) v) :
@@ -64,7 +64,7 @@ end
 /-! ## The state of the loop -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Where byte `j` of the result is in the codeword: in the row of position `j / (8 n)`, at byte `j % (8 n)`. -/
 def srcOf (ps : List Nat) (n j : Nat) : Nat := 8 * (ps.getD (j / (8 * n)) 0 * n) + j % (8 * n)

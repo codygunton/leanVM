@@ -164,7 +164,7 @@ def valB (c : Ctx) (i : Nat) : Option UInt8 := c.m0.dmem.get? (c.val + BitVec.of
 
 /-- 163: the slot's control byte written, whether it was `EMPTY` (R8), the mirror's position less
 16 (R9); the value's bytes at frame offset 16. -/
-def P163 [Kraken.Labels] (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P163 [Host] (c : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GB c (fun a ↦ FrW c a ∨ a = c.ctrl + g 25) g d ∧ c.t.findInsertSlot c.hs = some (g 25).toNat ∧
     (g 36).toNat = (if c.t.ctrl (g 25).toNat = ctrlEmpty then 1 else 0) ∧
     g 39 = (g 25 + 18446744073709551600#64) &&& g 21 ∧

@@ -76,15 +76,15 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S F S' : Nat} {σ0 σ σ' : RtState} {take ws rs wins L L' R : List Blk}
+variable [Host] {rt : Runtime} {S F S' : Nat} {σ0 σ σ' : RtState} {take ws rs wins L L' R : List Blk}
   {m0 m m1 m2 : MachineData} {vars : Nat → BitVec 64} {ret a p : BitVec 64} {n o v : Nat} {G : BitVec 64 → Prop}
   {lim : List (Nat × Nat × Nat)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem at0 {d : DataMem} (h : WordAt d a n v) : WordAt d (a + BitVec.ofNat 64 0) n v := by
   rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem offBlks_nil : OffBlks [] a n := fun _ _ ↦ not_inBlks_nil
 
 /-! ## The entry -/
@@ -96,7 +96,7 @@ theorem Fn.take_off (h : Fn rt S F σ0 take ws rs m0) : ∀ p, InBlks take p →
 theorem Fn.frm_toNat (h : Fn rt S F σ0 take ws rs m0) : (frm F m0).toNat = (rspOf m0).toNat - F :=
   toNat_sub_of_le (Nat.le_trans h.hF h.pre.1.1)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- RSP at the entry. -/
 theorem frm_top (F : Nat) (m0 : MachineData) : frm F m0 + BitVec.ofNat 64 F = rspOf m0 := BitVec.sub_add_cancel _ _
 
@@ -144,7 +144,7 @@ theorem Fn.rs_byte (h : Fn rt S F σ0 take ws rs m0) {r : Blk} (hr : r ∈ rs) {
   obtain ⟨hc, -, ht⟩ := h.rs r hr
   exact ⟨not_zone hc ht i hi, (hc.2.2 i hi).2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratch_ret {m : MachineData} (h : StackOk m S) (hp : scratch m S p) : scratchRet m S p := by
   have h1 := h.1
   have h2 := h.2.1
@@ -218,10 +218,10 @@ theorem env_wf (h : Fn rt S F σ0 take ws rs m0) (hB : Body rt σ0 take (Wr S ws
         obtain ⟨j, hj, he⟩ := inRange_off hin
         exact (h.rs_byte hr hj).1 (he ▸ hwz w hw' i hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wins_nil : Wins L [] := ⟨fun _ h ↦ (nomatch h), List.Pairwise.nil⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- One window. -/
 theorem wins_one (h1 : NoWrap a n) (h2 : 0 < n) (h3 : ∀ i < n, InBlks L (a + BitVec.ofNat 64 i)) : Wins L [(a, n)] :=
   ⟨fun w hw ↦ by
@@ -283,7 +283,7 @@ theorem lim_cases (h : Fn rt S F σ0 take ws rs m0) (hw : Wins L wins)
     · exact .inr (.inl ⟨_, hm, hin (h.ws _ hm).1.1.2.1⟩)
     · exact .inr (.inr ⟨_, hm, hin (hw.1 _ hm).1⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wins_in (hw : Wins L wins) (hp : InBlks wins p) : InBlks L p := by
   obtain ⟨w, hm, hp⟩ := hp
   obtain ⟨i, hi, rfl⟩ := inRange_off hp
@@ -355,7 +355,7 @@ theorem Fn.zone_keep (h : Fn rt S F σ0 take ws rs m0) (hw : Wins L wins)
   · exact (h.ws_byte h').2.1 hz
   · exact hn h'
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of the caller's memory, or of one of the function's ranges, that a walk does not write. -/
 theorem keep_off (hs : SameOutside m.dmem m1.dmem (InLim (env F ws wins rs m0 vars ret m) lim))
     (ho : ∀ i < n, ¬ InLim (env F ws wins rs m0 vars ret m) lim (a + BitVec.ofNat 64 i))
@@ -445,7 +445,7 @@ theorem stop_vec {tr : Steps} {Q : MachineState → Prop} {st : MachineState}
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S F S' : Nat} {σ0 σ σ' : RtState} {take ws rs L L' R tk gv : List Blk}
+variable [Host] {rt : Runtime} {S F S' : Nat} {σ0 σ σ' : RtState} {take ws rs L L' R tk gv : List Blk}
   {m0 m m1 m2 : MachineData} {a p : BitVec 64} {n o v : Nat} {G : BitVec 64 → Prop} {E : Env}
 
 /-! ## A call: RSP at the frame's base -/
@@ -535,7 +535,7 @@ theorem Fn.ret_word (h : Fn rt S F σ0 take ws rs m0) :
   rw [← addr_add, frm_top] at this
   exact stackOk_mapped h.pre.1 this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- RSP after the function's `ret`. -/
 theorem frm_ret (F : Nat) (m0 : MachineData) : frm F m0 + BitVec.ofNat 64 (F + 8) = rspOf m0 + 8#64 := by
   rw [← addr_add, frm_top]

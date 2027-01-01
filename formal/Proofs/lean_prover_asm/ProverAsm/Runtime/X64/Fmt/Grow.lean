@@ -124,7 +124,7 @@ def MalP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (b : SBuf) (m0 : Machine
   d.df = false ∧ b.cap = 0 ∧ (reg m0 .rcx).toNat < 2 ^ 63 ∧ RtIn rt σ0 m0 b.In σ0 d.dmem ∧ HoleKept m0 d
 
 /-- After the allocator: RAX (ghost 20) null, or the new block. -/
-def PostP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf) (m0 : MachineData)
+def PostP [Host] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (reg m0 .rcx).toNat < 2 ^ 63 ∧ HoleKept m0 d ∧
     (g 20 = 0 ∨ g 20 ≠ 0 ∧ ∃ σ1, Grown rt σ0 L b m0 (g 20) (reg m0 .rcx).toNat σ1 d.dmem)
@@ -141,7 +141,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] [View] {rt : Runtime} {S : Nat} {σ0 : RtState} {L : List (BitVec 64 × Nat)} {b : SBuf}
+variable [Host] [View] {rt : Runtime} {S : Nat} {σ0 : RtState} {L : List (BitVec 64 × Nat)} {b : SBuf}
   {m0 : MachineData}
 
 omit [View] in
@@ -152,7 +152,7 @@ theorem msb_and_self {env : Env} {x : Sym} :
   generalize x.eval env = v
   rw [BitVec.msb_eq_decide]
 
-omit [Kraken.Labels] [View] in
+omit [Host] [View] in
 /-- The first of the live blocks is the buffer, if it has one. -/
 theorem live_cons (h : σ0.live = b.blk ++ L) :
     (b.cap = 0 ∧ L = σ0.live) ∨ (b.cap ≠ 0 ∧ (b.ptr, b.cap) ∈ σ0.live ∧ L = σ0.live.erase (b.ptr, b.cap)) := by
@@ -196,7 +196,7 @@ theorem GrowPre.own_out (h : GrowPre rt S σ0 L b m0) (hF : 48 ≤ S) : OwnV σ0
     rw [Option.isNone_iff_eq_none.mp h'] at h1
     cases h1
 
-omit [Kraken.Labels] [View] in
+omit [Host] [View] in
 /-- What the runtime may own, or the new block lies in, is left to the callees. -/
 theorem old_out {F : Nat} {p : BitVec 64} (h : σ0.own p ∨ Unm m0 p ∨ b.In p) : Out σ0 S F b.In m0 p :=
   h.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inr (.inr h))) fun h ↦ .inr (.inr (.inl h))

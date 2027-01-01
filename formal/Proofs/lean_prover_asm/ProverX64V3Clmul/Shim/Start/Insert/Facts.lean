@@ -34,7 +34,7 @@ theorem eq_add_sub {x y : BitVec 64} (h : y.toNat ≤ x.toNat) :
   rw [toNat_add_ofNat _ _ (by have := x.isLt; omega)]
   omega
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The entry's facts**, `Pre` by name. -/
 structure Facts (c : Ctx) : Prop where

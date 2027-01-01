@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Pool.Fixups (keepsAll reg_of_keepsAll)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The count pass's bytes off the frame: the outputs, the run's state's two words, the counts. -/
 def CntFar (base rs tot : BitVec 64) (seg : Nat → BitVec 64) (L P : Nat) (q : BitVec 64) : Prop :=

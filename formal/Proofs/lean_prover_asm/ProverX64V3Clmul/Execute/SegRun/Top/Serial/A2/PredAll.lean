@@ -30,7 +30,7 @@ public section
 /-! ## The ghosts -/
 
 section
-variable [Kraken.Labels] {E : Env} {b pa pd : BitVec 64} {m lc ld : Nat}
+variable [Host] {E : Env} {b pa pd : BitVec 64} {m lc ld : Nat}
 
 /-- **The count** `min(at2.cursors.len(), dcur.len())`. -/
 theorem min_eval (h1 : E.vars 209 = BitVec.ofNat 64 lc) (h2 : E.vars 213 = BitVec.ofNat 64 ld) (l1 : lc < 2 ^ 64)

@@ -953,8 +953,8 @@ theorem post_done (hpre : FgPreKg rt S size σ0 m0) (hS : 48 ≤ S) {i : Nat} {g
     · exact .inr (.inl h)
     · exact .inr (.inr h)
   rcases hw with ⟨hw, h20, hw8⟩ | ⟨hw0, hq, hw8⟩
-  · rcases hcase with ⟨-, hl⟩ | ⟨h0, -⟩
-    · exact .inl ⟨hw, hl, fun _ h0 => absurd (hw8.symm.trans h0) (by decide), hh'⟩
+  · rcases hcase with ⟨-, hl, hr⟩ | ⟨h0, -⟩
+    · exact .inl ⟨hw, hl, fun _ => ⟨fun h0 => absurd (hw8.symm.trans h0) (by decide), hr⟩, hh'⟩
     · exact absurd h20 h0
   rcases hcase with ⟨h0, -⟩ | ⟨-, hal, hH, hby, hl⟩
   · exact absurd h0 hq

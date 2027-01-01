@@ -34,7 +34,7 @@ abbrev loOf (v : List E) (i : Nat) : E := v.getD (2 * i) 0
 abbrev hiOf (v : List E) (i : Nat) : E := v.getD (2 * i + 1) 0
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The block** at `p`, `24 n` bytes, holding the first `i` outputs: the runtime at some `σ` that handed it out
 during the call and keeps it live with the entry's blocks. -/

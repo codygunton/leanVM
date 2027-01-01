@@ -124,7 +124,7 @@ theorem wordE_of_lanes {d : DataMem} {a : BitVec 64} {v : E}
   rwa [show BitVec.ofNat 64 (8 * 0) = 0#64 from rfl, BitVec.add_zero] at this
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 omit [Host] in
 /-- `cellR`'s value, the cell below `2^32` in RAX. -/

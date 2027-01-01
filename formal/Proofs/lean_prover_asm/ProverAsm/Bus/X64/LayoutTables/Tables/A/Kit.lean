@@ -71,7 +71,7 @@ def AFacts [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r 
 
 /-- After a `malloc` of `n` bytes, its result the ghost `j`: null, or a new block of `n` bytes besides `pad`, 8-aligned
 when `n` is 8 or more. -/
-def AMal [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r : ARecs)
+def AMal [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r : ARecs)
     (pad : List (BitVec 64 × Nat)) (j n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (g j = 0 ∧ AFacts rt σ0 m0 r pad g d ∧ Host.refuses) ∨
     (g j ≠ 0 ∧ (8 ≤ n → (g j).toNat % 8 = 0) ∧ AFacts rt σ0 m0 r (pad ++ [(g j, n)]) g d)

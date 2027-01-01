@@ -238,7 +238,7 @@ theorem PAft.perm [Kraken.Labels] {g0 g : Nat → BitVec 64} {d : MachineData} (
 end
 
 section
-variable [Kraken.Labels] {c : Call} {g0 : Nat → BitVec 64} {x : PCx} {t : Nat} {hsv : List Nat} {B : List Region}
+variable [Host] {c : Call} {g0 : Nat → BitVec 64} {x : PCx} {t : Nat} {hsv : List Nat} {B : List Region}
 
 /-- **The memory before part `t` reads the parts' blocks, `hint_streams` and the rest.** -/
 theorem PartsH.mem_held (h : PartsH c g0 x) (hle : hsv.length ≤ x.K) (hB : ∀ X ∈ RemBlk x.ph x.T t ++ x.E, X ∈ B) :

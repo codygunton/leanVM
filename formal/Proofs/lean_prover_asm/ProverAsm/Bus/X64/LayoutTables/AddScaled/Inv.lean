@@ -163,10 +163,10 @@ def Spare (σ : RtState) (xs : List (BitVec 64 × Nat)) (d : MachineData) : Prop
 
 /-- `kc1`, `kc2`: after `malloc(8 · len)` (39): the key's bytes (38), its length (29) and `8 · len`
 (37); the result null, or (`kc2`: always) a new block, the world's spare one. -/
-def PKc (nonNull : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PKc [Host] (nonNull : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ t h k kb m c, Got m0 g tg t h k kb m c g' ∧ g' 38 = kb.ptr ∧ (g' 29).toNat = m.length ∧
     (g' 37).toNat = 8 * m.length ∧ 0 < m.length ∧
-    ((g' 39 = 0 ∧ nonNull = false) ∨
+    ((g' 39 = 0 ∧ nonNull = false ∧ Host.refuses) ∨
       (g' 39 ≠ 0 ∧ (g' 39).toNat % 8 = 0 ∧ ∃ σ n, World rt σ0 m0 tf σ (fk f g k) n [(g' 39, 8 * m.length)] d ∧
         Spare σ0 m0 σ [(g' 39, 8 * m.length)] d))
 
@@ -187,9 +187,9 @@ def PK0 (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- `er`, `er2`: `self` empty, after `malloc(544)` (39) for its root: null, or (`er2`: always) a new
 block, with the clone the world's spare ones. -/
-def PEr (nonNull : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PEr [Host] (nonNull : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ t h k kb m c xs, Got m0 g tg t h k kb m c g' ∧
-    ((g' 39 = 0 ∧ nonNull = false) ∨
+    ((g' 39 = 0 ∧ nonNull = false ∧ Host.refuses) ∨
       (g' 39 ≠ 0 ∧ (g' 39).toNat % 16 = 0 ∧ ∃ σ, World rt σ0 m0 tf σ (fk f g k) none ((g' 39, 544) :: xs) d ∧
         Clone m xs g' d ∧ Spare σ0 m0 σ ((g' 39, 544) :: xs) d))
 

@@ -90,7 +90,7 @@ theorem MRegs.of_leaf [Kraken.Labels] {c : MCtx} {h : MHalf} {x y : UInt32} {st 
     fun h9 ↦ (O.ks .r9 (by simp [MHalf.ck, MHalf.r9s, h9])).trans (R.r9 h9), O.hm.df.trans R.df⟩
 
 section
-variable [Kraken.Labels] {c : MCtx} {σ1 σ2 : RtState} {h1 h2 : MemHdrs} {x1 x2 : Mem GPow}
+variable [Host] {c : MCtx} {σ1 σ2 : RtState} {h1 h2 : MemHdrs} {x1 x2 : Mem GPow}
   {d : DataMem} {m1 m2 : MachineData}
 
 /-- **A call from the body**: its return address pushed and nothing else written, it is on the

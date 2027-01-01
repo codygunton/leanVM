@@ -178,8 +178,8 @@ theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
         fun _ => rfl
       have h23 : gC σHMal [(.rax, 23)] [] (h343.envAt k g st.data) st2.data 23 = reg st2.data .rax := rfl
       simp only [HFacts, Stage, hB, h23]
-      rcases hal.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
-      · refine .inl ⟨h0, hdf2, ⟨h22, h22a⟩, σ1, s, hrt2, ?_, fun x hx => hold x (by simpa using hx), ht2⟩
+      rcases hal.2 with ⟨h0, hl2, hr⟩ | ⟨h0, hH, hal8, hl2⟩
+      · refine .inl ⟨h0, ⟨hdf2, ⟨h22, h22a⟩, σ1, s, hrt2, ?_, fun x hx => hold x (by simpa using hx), ht2⟩, hr⟩
         rw [hl2]
         exact hperm
       · refine .inr ⟨h0, hal8 3 (by decide) (by decide), hdf2, ⟨h22, h22a⟩, σ1, s, hrt2, ?_, fun x hx => ?_, ht2⟩

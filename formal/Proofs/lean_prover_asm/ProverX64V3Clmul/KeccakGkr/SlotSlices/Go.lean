@@ -239,13 +239,13 @@ theorem seg16 (hx : x.Ok) (hp : Placed code k) (hstop : x.stop < 2 ^ 64) {st : M
 abbrev Ctx.newRs (x : Ctx) : List (BitVec 64 × Nat) := [(x.cl, 24), (x.p1, 8), (x.p2, 8), (x.p3, 8)]
 
 /-- **`malloc` failed**: the claim's stop, which names the call. -/
-theorem fail526 (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : Body x k 526 st) (hrax : reg st.data .rax = 0) : Eventually (x.tr bs) (ClaimNull (sliceCalls k)) st := by
+theorem fail526 (href : Host.refuses) (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : Body x k 526 st) (hrax : reg st.data .rax = 0) : Eventually (x.tr bs) (ClaimNull (sliceCalls k)) st := by
   have hr := h.frame (bs := bs)
   have ne : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval (x.env st.data [] [] 0) = false → False := fun hc ↦ by
     have e : (x.env st.data [] [] 0).regs .rax = 0#64 := hrax
     simp [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply] at hc
     exact hc e
-  refine (ClaimNull.of_run (s := .c "malloc" (Host.addrOf (k + 526)) VecExit) (by simp [sliceCalls]) h.pc hrax
+  refine (ClaimNull.of_run (s := .c "malloc" (Host.addrOf (k + 526)) VecExit) (by simp [sliceCalls]) h.pc hrax href
     (hr.walkR (fun _ _ h ↦ h) hx hp w526F (ret := 0) h.pc h.frMatch ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st1 ⟨h1, _, h3⟩ ↦ ?_, fun st1 ⟨_, c1, _⟩ ↦ (ne c1.2.1).elim,
     fun st1 ⟨_, c1, _⟩ ↦ (ne c1.2.1).elim, trivial⟩)).of_imp fun _ _ h ↦ .inl (step1Acc_iff.mp h)
   have hr1 : Regs x bs st1.data.dmem [] [] := ⟨fun i hi ↦ h1.kept_ro (hr.wf hx) _ (h.mem.fr i hi), fun _ h ↦ absurd h List.not_mem_nil, List.not_mem_nil,
@@ -371,8 +371,8 @@ theorem claim_go (hx : x.Ok) (hp : Placed code k) (hst : ∀ s, ClaimNull (slice
     refine ⟨hMid _ _ (hslot' _ own5), ?_⟩
     have B5 : Body x k 526 st5 := ⟨hc5.pc.trans hret4, by rw [hc5.rsp, hrsp4], hc5.df, m5⟩
     rw [AllocGo]
-    rcases hres with ⟨h0, rfl⟩ | ⟨nb, -, rfl⟩
-    · exact Eventually.monoR (fail526 hx hp B5 h0) fun _ h ↦ .inl (hst _ h)
+    rcases hres with ⟨h0, rfl, hr⟩ | ⟨nb, -, rfl⟩
+    · exact Eventually.monoR (fail526 hr hx hp B5 h0) fun _ h ↦ .inl (hst _ h)
     · rw [elen] at nb ⊢
       have hb : Blk x (reg st5.data .rax) [(reg st5.data .rax, x.len)] := ⟨nb.noWrap, fun i hi ↦ by
         have hin := inRange_ofNat (a := reg st5.data .rax) hi (by omega)

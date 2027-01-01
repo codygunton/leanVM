@@ -51,7 +51,7 @@ inductive SegMode
   | alloc
 
 /-- **The stops `Sg` of `segments::run`, as far as the mode allows them.** -/
-def SegMode.Stops [Kraken.Labels] : SegMode → (MachineState → Prop) → MachineState → Prop
+def SegMode.Stops [Host] : SegMode → (MachineState → Prop) → MachineState → Prop
   | .any, Sg, st => Sg st
   | .limit adv, Sg, st => AllocAbort st ∨ eventsFit adv = false ∧ Sg st
   | .alloc, _, st => AllocAbort st
@@ -81,7 +81,7 @@ theorem limitStop_ok [Host] {adv : LeanVM.Prover.Exec.Advice} : StopsOk (LimitSt
   | true => exact ⟨fun st h ↦ joinStop_ok.1 st h.join, .inl fun _ h ↦ (h.abort hf).2.1⟩
 
 section
-variable [Kraken.Labels] {Sg Sg' : MachineState → Prop} {st : MachineState}
+variable [Host] {Sg Sg' : MachineState → Prop} {st : MachineState}
 
 /-- A failed allocation is allowed in each mode. -/
 theorem SegMode.ofAbort (md : SegMode) (hA : ∀ st, AllocAbort st → Sg st) (h : AllocAbort st) : md.Stops Sg st := by

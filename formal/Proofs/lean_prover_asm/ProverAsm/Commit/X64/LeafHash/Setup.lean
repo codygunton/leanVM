@@ -408,7 +408,7 @@ theorem staged_div {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg 
     simp at this
     omega
   refine Eventually.monoR ((step_divAcc (w := .W32) (r := .rcx) (Or.inl rfl) (div_infix hp (d := 32) rfl)
-    hm (by rw [hrdx]; rfl) hb0 (i := 40) (j := 41) ?_ ?_).of_imp hr.lift) fun st ⟨hpc2, hm2⟩ => ?_
+    hm (by rw [hrdx]; rfl) hb0 (i := 40) (j := 41) ?_ ?_).of_lift hr.lift) fun st ⟨hpc2, hm2⟩ => ?_
   · rw [hrax, hrcx]
     show gE c 40 = _
     rw [gE_quot (by decide)]

@@ -46,13 +46,13 @@ def PB0 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Pr
   BaseG x g ∧ TaskG x g ∧ BlockG x g ∧ ColDone x x.start (g 25).toNat d.dmem ∧ d.df = false
 
 /-- After the first allocation (`c88`), the claim holding `bs`: the state allocated, or the allocation failed. -/
-def P88 [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PB0 x g d ∧ (g 32 = 0 ∨ g 32 ≠ 0 ∧ bs = [(g 32, blockBytes)] ∧ Held x bs d.dmem)
+def P88 [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PB0 x g d ∧ ((g 32 = 0 ∧ Host.refuses) ∨ g 32 ≠ 0 ∧ bs = [(g 32, blockBytes)] ∧ Held x bs d.dmem)
 
 /-- After the second allocation (`c94`): the state allocated; `u` allocated, holding zeros, or the
 allocation failed. -/
-def P94 [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PB0 x g d ∧ g 32 ≠ 0 ∧ (g 38 = 0 ∨ g 38 ≠ 0 ∧ bs = blks g ∧ Held x bs d.dmem ∧
+def P94 [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PB0 x g d ∧ g 32 ≠ 0 ∧ ((g 38 = 0 ∧ Host.refuses) ∨ g 38 ≠ 0 ∧ bs = blks g ∧ Held x bs d.dmem ∧
     BytesAt d.dmem (g 38) (List.replicate blockBytes 0))
 
 /-- At `block`'s first loop's start (`c98`): the state and `u` held, `u` zeros. -/
@@ -207,8 +207,8 @@ theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
   · rw [show gC σ88 [(.rax, 32)] [] env st2.data 32 = reg st2.data .rax from rfl]
     have hres := hq.2
     simp only [hn] at hres
-    rcases hres with ⟨h0, -⟩ | ⟨hnew, -, -, rfl⟩
-    · exact .inl h0
+    rcases hres with ⟨h0, -, hr⟩ | ⟨hnew, -, -, rfl⟩
+    · exact .inl ⟨h0, hr⟩
     · exact .inr ⟨hnew.ne, rfl, held_nil.new hnew⟩
 
 /-- **After the first allocation**: a failed one ends the run, else `calloc` for `u`. -/
@@ -220,7 +220,7 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
   refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts)
       (jt := jumpTable code) w88 ⟨trivial, rfl, trivial⟩ ?_)
-  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (stop_leaf hp hx hA rfl f20 hm chk_88.1 (by decide) hpc).monoR
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (stop_leaf (hrt.resolve_right fun h ↦ h.1 (zero_of_test hc.1)).2 hp hx hA rfl f20 hm chk_88.1 (by decide) hpc).monoR
       fun _ h ↦ .inl ⟨(hA.m.regs .rax (.var 32) rfl).trans (zero_of_test hc.1), h⟩, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c88.envAt k g st.data
   have h32 : g 32 ≠ 0 := by
@@ -259,8 +259,8 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
   rw [show gC [] [(.rax, 38)] [] env st2.data 38 = reg st2.data .rax from rfl]
   have hres := hq.2
   simp only [hn] at hres
-  rcases hres with ⟨h0, -⟩ | ⟨hnew, -, hz, rfl⟩
-  · exact .inl h0
+  rcases hres with ⟨h0, -, hr⟩ | ⟨hnew, -, hz, rfl⟩
+  · exact .inl ⟨h0, hr⟩
   · exact .inr ⟨hnew.ne, rfl, ((hheld.frame (hm.kept_ro hA.wf)).back hq.1).new hnew, hz⟩
 
 /-- **After the second allocation**: a failed one ends the run, else `block`'s first loop's start. -/
@@ -272,7 +272,7 @@ theorem c94_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
   refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts)
       (jt := jumpTable code) w94 ⟨trivial, trivial, trivial⟩ ?_)
-  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (stop_leaf hp hx hA rfl f20 hm chk_94.1 (by decide) hpc).monoR
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (stop_leaf (hrt.resolve_right fun h ↦ h.1 (zero_of_test hc.1)).2 hp hx hA rfl f20 hm chk_94.1 (by decide) hpc).monoR
       fun _ h ↦ .inl ⟨(hA.m.regs .rax (.var 38) rfl).trans (zero_of_test hc.1), h⟩, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h38 : g 38 ≠ 0 := by
     have h := hc.1

@@ -61,7 +61,7 @@ def outB (s : Stop) : List Blk :=
     hdrB s (at' o 24) 4 ++ rowSetB s (at' o 48) ++ hdrB s (at' o 312) 12 ++ ProverAsm.Runtime.HashTable.block 48 (wb s (at' o 408)) (wordVal s (at' o 416) 8) ++ hdrB s (at' o 560) 200
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 def res (e : Stop) : BitVec 64 := e.reg .rdi
 def pl (e : Stop) : BitVec 64 := e.reg .rsi

@@ -156,10 +156,10 @@ structure AtBack (x : Ctx 2) (k : Nat) (t j i : Nat) (V : BitVec 64) (st : Machi
   tmp : ∀ o < 24, st.data.dmem.get? (x.B + BitVec.ofNat 64 (104 + o)) = some (eB (x.y.el t i) o)
 
 /-- **`realloc` failed**: the claim's stop, which names the call. -/
-theorem back_null (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : AtBack x k t j i 0 st) : Eventually (x.w.tr bs) (ClaimNull (foldCalls k kn)) st := by
+theorem back_null (href : Host.refuses) (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : AtBack x k t j i 0 st) : Eventually (x.w.tr bs) (ClaimNull (foldCalls k kn)) st := by
   have W := winsFr (bs := bs) hx h.mem
   have ea : (wenv st.data [(x.B, 216)] [] (Host.addrOf (k + 199)).toBitVec).regs .rax = 0#64 := h.rax
-  refine (ClaimNull.of_run (s := .c "realloc" (Host.addrOf (k + 146)) VecExit) (by simp [foldCalls]) h.pc h.rax
+  refine (ClaimNull.of_run (s := .c "realloc" (Host.addrOf (k + 146)) VecExit) (by simp [foldCalls]) h.pc h.rax href
     (W.walkR (fun _ _ h ↦ h) hp w146 (ret := (Host.addrOf (k + 199)).toBitVec) h.pc (frMatch h.rsp) ⟨trivial, rfl, trivial⟩
       ⟨fun s ⟨_, c1, _⟩ ↦ ?_, fun s ⟨h1, _, h3⟩ ↦ ?_, trivial⟩)).of_imp fun _ _ h ↦ .inl (step1Acc_iff.mp h)
   · exfalso
@@ -284,10 +284,10 @@ theorem grow (hx : x.Ok) (hp : Placed code k) (hst : ∀ s, ClaimNull (foldCalls
       tmp := fun o ho ↦ (frame_back hx hrsp hc (by omega)).trans (hT o ho) }
   refine .realloc (hx.heapCall hrsp (by call_rule hdf) hF.stk) (h3.1.trans (by rw [eG]; exact Int64.ofBitVec_toBitVec _)) hmem hrdi (by rw [hsz]; omega) fun st' bs' hr ↦ ?_
   rw [hsz] at hr
-  rcases hr with ⟨h0, hc, -⟩ | ⟨hc, hB, -, hby, rfl⟩
+  rcases hr with ⟨h0, hc, -, hr⟩ | ⟨hc, hB, -, hby, rfl⟩
   · have hb := bk hc
     rw [show reg st'.data .rax = 0 from h0] at hb
-    exact go_run ((back_null hx hp hb).monoR fun _ h ↦ .inl (hst _ h))
+    exact go_run ((back_null hr hx hp hb).monoR fun _ h ↦ .inl (hst _ h))
   · have her : bs.erase (V, 24 * (64 * 2 ^ j)) = bs0 := by rw [← hbs]; exact List.erase_cons_head _ _
     rw [her] at hc hB ⊢
     refine go_run ((back_step hx hp (bk hc) L.i1 hi (by omega) hjm hB.ne ⟨hB.noWrap, fun u hu ↦ hB.off _ (inRange_of_lt _ hu), hB.mapped, fun u hu ↦ ?_,

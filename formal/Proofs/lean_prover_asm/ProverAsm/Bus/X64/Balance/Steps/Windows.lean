@@ -190,7 +190,7 @@ theorem onto_copy [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat
   cases o <;> decide
 
 section
-variable [Kraken.Labels] {env : Env} {Sy : SState} {dm : MachineData}
+variable [Host] {env : Env} {Sy : SState} {dm : MachineData}
 
 /-- **The clone at region 8**, from `clone1936W`: `group[0]`'s fields, its terms at `tp` (`TermsCopy`, kept). -/
 theorem clone_at (hm : Match env Sy dm) (hws : Sy.mem = clone1936W) {b8 : BitVec 64}

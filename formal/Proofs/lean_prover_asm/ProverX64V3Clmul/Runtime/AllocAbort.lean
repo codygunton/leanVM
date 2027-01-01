@@ -42,7 +42,7 @@ theorem AllocAbort.of_raw [Host] {st : MachineState} (h : st.pc = Kraken.label! 
   ⟨⟨_, by simp [allocFailureEntries, rawVecHandleErrorLabel], h⟩, .inr ⟨h, h0⟩, hr⟩
 
 /-- A failed allocation's entry is a stop entry. -/
-theorem AllocAbort.atStop [Kraken.Labels] {st : MachineState} (h : AllocAbort st) : AtStop st := by
+theorem AllocAbort.atStop [Host] {st : MachineState} (h : AllocAbort st) : AtStop st := by
   obtain ⟨⟨l, hl, h⟩, -⟩ := h
   refine ⟨l, ?_, h⟩
   simp only [allocFailureEntries, List.mem_cons, List.not_mem_nil, or_false] at hl

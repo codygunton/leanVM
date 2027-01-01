@@ -83,7 +83,7 @@ theorem hsBlk_pos {K : Nat} (h : K ≠ 0) (p : BitVec 64) : hsBlk K p = [(p, 4 *
 /-! ## The capacity test -/
 
 section
-variable [Kraken.Labels] {E : Env} {K : Nat}
+variable [Host] {E : Env} {K : Nat}
 
 theorem k4S_eval (h43 : E.vars 43 = BitVec.ofNat 64 K) : k4S.eval E = BitVec.ofNat 64 (4 * K) := by
   simp only [k4S, Sym.eval, BinOp.apply, low_W64, ext_W64]

@@ -116,11 +116,11 @@ end
 public section
 
 section
-variable [Kraken.Labels] {S Ss Ss' : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {S Ss Ss' : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {a : TransformArgs} {j : SinkJob} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {m : MachineData}
   {Bad : BitVec 64 → Prop} {exe : Executable} {rt : Runtime}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of mapped memory. -/
 theorem isSome_of_mapped {d : DataMem} {b q : BitVec 64} {n : Nat} (h : Mapped d b n) (hq : InRange b n q) :
     (d.get? q).isSome := by

@@ -31,7 +31,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `log_n - 6`, the log of the message's rows. -/
 def logRowsOf (m0 : MachineData) : Nat := proveCommitLoc.logN m0 - 6

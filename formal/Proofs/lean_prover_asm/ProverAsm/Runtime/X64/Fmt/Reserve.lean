@@ -84,7 +84,7 @@ structure RsvPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : L
       Run rt σ L a b m σ' b' m'
 
 /-- After `finish_grow`: its error, or the new block of the new capacity. -/
-def PostP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf) (m0 : MachineData)
+def PostP [Host] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat ≤ max (b.text.length + (reg m0 .rdx).toNat) (max (2 * b.cap) 8) ∧
     (g 21 = 1#64 ∧ ((g 20).toNat < 2 ^ 63 → g 22 = 1#64) ∨ g 21 = 0#64 ∧ HoleKept m0 d ∧ g 22 ≠ 0 ∧ (g 20).toNat < 2 ^ 63 ∧ 0 < (g 20).toNat ∧

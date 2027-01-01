@@ -265,7 +265,7 @@ theorem cX_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     Eventually (step1 Host.exe) (fun s => (AtStop s ∧ Claimed st first xs done) ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
         (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 :=
-  .step _ _ (cX_xchg hp h hS hA) fun _ ⟨_, hA', e25⟩ => (cXs_step hp h hS hA').mono fun _ h => h.imp_left fun ⟨hs, hd⟩ =>
+  NativeRustcX64.Eventually.bind (.one (cX_xchg hp h hS hA)) fun _ ⟨_, hA', e25⟩ => (cXs_step hp h hS hA').mono fun _ h => h.imp_left fun ⟨hs, hd⟩ =>
     have ⟨⟨_, hsh, hbl, _⟩, _⟩ := hA.p
     ⟨hs, (g 25).toNat, by rw [← hbl.1]; exact hsh.2.2.2.2.1.symm, by rw [← e25]; exact hd⟩
 

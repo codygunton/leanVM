@@ -119,7 +119,7 @@ theorem segOwn_congr {g g' : ProverAsm.Model.Segments.Segment} (h : g.own = g'.o
 
 /-- **The loop's invariant at its head**: the machine at the loop's state (`On`), the run since
 the entry (`Acc`), the model's part (`ModelOk`). -/
-structure LoopInv [Kraken.Labels] (c : Ctx) (a : Start) (s : LS) (m : MachineData) : Prop where
+structure LoopInv [Host] (c : Ctx) (a : Start) (s : LS) (m : MachineData) : Prop where
   on : On c s m
   acc : AccR c a s s m
   model : ModelOk c a s

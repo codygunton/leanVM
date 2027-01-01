@@ -80,7 +80,7 @@ def HashManyN (rt : Runtime) (c : Call) (Nd : BitVec 64 → Prop) (tr : MachineS
 /-- `step0In` within sets holding `nodeRd c Nd` and `nodeWr c Nd` takes every step within them. -/
 theorem lift_step0InN {rt : Runtime} {Nd Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, nodeRd c Nd q → Rd q)
     (hWr : ∀ q, nodeWr c Nd q → Wr q) : LiftN c Nd (step0In Host.exe rt Rd Wr) :=
-  fun _ _ h ↦ .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h))
+  fun _ _ h ↦ .single (.inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h)))
 
 /-- `hash_many_from_state_uninit`'s confined contract is its contract under `step0In` within such sets, for calls
 whose fixed bytes are those of a runtime `rtD` that fixes each byte the step's runtime `rt` does (`hfix`). -/
@@ -107,7 +107,7 @@ theorem lift_step1 : Lift c (step1 Host.exe) := fun _ _ h ↦ Kraken.Effects.All
 /-- `step0In` within sets holding `complete`'s accesses takes every step within them. -/
 theorem lift_step0In {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, completeRd c q → Rd q)
     (hWr : ∀ q, completeWr c q → Wr q) : Lift c (step0In Host.exe rt Rd Wr) :=
-  fun _ _ h ↦ .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h))
+  fun _ _ h ↦ .single (.inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h)))
 
 /-- `hash_many_from_state_uninit`'s contract is its contract under `step1`. -/
 theorem _root_.ProverAsm.Statement.Keccak.HashManySpec.toR {rt : Runtime} (h : HashManySpec rt c.S0) :

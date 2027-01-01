@@ -171,7 +171,7 @@ theorem cmp_eq_ofNat {u v : Nat} (hu : u < 2 ^ 64) (hv : v < 2 ^ 64) :
     simp [CmpOp.apply, hne, h]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem ev_bin (op : BinOp) (w : Width) (x y : Sym) :
     (Sym.bin op w x y).eval env = op.apply w (x.eval env) (y.eval env) := rfl

@@ -70,7 +70,7 @@ public theorem bind_error {α β : Type} {e : Except Fault α} {f : Fault} (h : 
 /-! ## The leaves' terms -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **`d`'s exponent `e` (region `5`'s `8`) below the size `n`** (RDX), as `seta` leaves it. -/
 public theorem ltC_eval {n e : Nat} (hn : env.regs .rdx = BitVec.ofNat 64 n) (hn64 : n < 2 ^ 64)

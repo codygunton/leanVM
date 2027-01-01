@@ -53,7 +53,7 @@ answer, with its reason `G` at the call's return; or a stop `Stp` of the calls. 
 than at its end. -/
 theorem new_specVia [Host] {k : Nat} (hp : Placed code k) (hent : Kraken.label! newLabel = Host.addrOf k)
     {R : Nat → Runtime} {G : Label → MachineState → Prop} {Stp : MachineState → Prop} {S Srt lanes nl : Nat} (hS : 608 + Sc Srt ≤ S)
-    (hR : RoomsVia R G Stp Srt) (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) (a : Nat) (σ0 : RtState) (rw' dw lw : Nat) :
+    (hR : RoomsVia R G Stp Srt) (hG : ∀ l st, G l st → Host.refuses) (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) (a : Nat) (σ0 : RtState) (rw' dw lw : Nat) :
     SpecVia (NewStopVia k G Stp nl rw' dw lw) (Kraken.label! newLabel) (NewPre (R (newRoom nl + a)) S σ0 nl rw' dw lw)
       (NewPostAligned (R a) S σ0 lanes nl rw' dw lw) := by
   intro m0 hpre
@@ -87,6 +87,8 @@ theorem new_specVia [Host] {k : Nat} (hp : Placed code k) (hent : Kraken.label! 
       ∃ j ∈ nullCuts, ∃ r, r.pc = Host.addrOf (k + (node j).i) ∧ G (allocOf j) r ∧ Reaches r st' ∧ FailStop st' :=
     fun i hi hpc st' hG hf hr => ⟨i, hi, st, hpc, by unfold NullAt at hG; rwa [← hpc] at hG, hr, hf⟩
   have hq := hpre' j g
+  have : Fact (False → Host.refuses) := ⟨False.elim⟩
+  have cause : ∀ i, Fact (NullAt G k i st.data → Host.refuses) := fun i => ⟨fun h => hG _ _ h⟩
   match j, h, hq with
   | 0, h, hq =>
     exact (eventually_reaches (step0 (R := fun q => R (q + a)) (F := False) hp hq hS hR' (at2_same h fun h => h))).mono fun _ => next (hs id)
@@ -111,20 +113,21 @@ theorem new_specAt [Host] {k : Nat} (hp : Placed code k) (hent : Kraken.label! n
     {R : Nat → Runtime} {F : Prop} {S Srt lanes nl : Nat} (hS : 608 + Sc Srt ≤ S) (hR : Rooms R F Srt)
     (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) (a : Nat) :
     NewSpecAt (R (newRoom nl + a)) (R a) F S lanes nl := fun σ0 rw' dw lw m0 hpre =>
-  (new_specVia (Stp := fun _ => False) hp hent hS hR.via hkf a σ0 rw' dw lw m0 hpre).mono fun _ h => h.imp_right fun h =>
-    h.elim (fun h => ⟨h.1, .inr h.2⟩) fun h => h.elim (fun ⟨_, _, _, _, hF, _, hs⟩ => ⟨hs.atStop, .inl ⟨hF, hs⟩⟩) False.elim
+  (new_specVia (Stp := fun _ => False) hp hent hS hR.cause.via (fun _ _ h => h.2) hkf a σ0 rw' dw lw m0 hpre).mono fun _ h => h.imp_right fun h =>
+    h.elim (fun h => ⟨h.1, .inr h.2⟩) fun h => h.elim (fun ⟨_, _, _, _, hF, _, hs⟩ => ⟨hs.atStop, .inl ⟨hF.1, hs⟩⟩) False.elim
 
 /-- **The first call of `keccak_f`**: with a zero block before the data, the run reaches it (`KeccakAt`) or a failed allocation, or stops at an
 assertion that the arguments do not meet, from the allocator's contracts alone. -/
 theorem new_keccak [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Srt nl rw dw lw : Nat} {σ0 : RtState} {m0 : MachineData}
     (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) (hmal : MallocSpec rt Srt) (hcal : CallocSpec rt Srt) (hz : 0 < zbOf dw lw) :
     Eventually (_root_.step1 Host.exe) (fun st => KeccakAt k st ∨ FailStop st ∨ (AtStop st ∧ ¬ NewArgs nl rw dw lw)) ⟨m0, Host.addrOf k⟩ :=
-  (step0_cA (R := fun _ => rt) (F := True) (G := fun _ _ => True) (Stp := fun _ => False) hp hpre hS (Rooms.const hmal hcal).via
+  (step0_cA (R := fun _ => rt) (F := True ∧ Host.refuses) (G := fun _ _ => True ∧ Host.refuses) (Stp := fun _ => False) hp hpre hS (Rooms.const hmal hcal).cause.via
     (entry_at (k := k) hpre hS).toRel).bind fun st' h =>
-    have stop : ∀ {s}, AtStop s ∧ NewStop True nl rw dw lw s → KeccakAt k s ∨ FailStop s ∨ (AtStop s ∧ ¬ NewArgs nl rw dw lw) :=
+    have stop : ∀ {s}, AtStop s ∧ NewStop (True ∧ Host.refuses) nl rw dw lw s → KeccakAt k s ∨ FailStop s ∨ (AtStop s ∧ ¬ NewArgs nl rw dw lw) :=
       fun h => .inr (h.2.imp And.right fun hn => ⟨h.1, hn⟩)
     h.elim (fun h => h.elim (fun h => .done _ (stop h)) fun ⟨_, h⟩ =>
-      (step1_call (R := fun _ => rt) (G := fun _ _ => True) (lanes := 4) hp hpre hS h).mono fun _ h =>
+      have : Fact (True ∧ Host.refuses → Host.refuses) := ⟨And.right⟩
+      (step1_call (R := fun _ => rt) (G := fun _ _ => True ∧ Host.refuses) (lanes := 4) hp hpre hS h).mono fun _ h =>
         h.elim stop fun h => h.elim (fun h => absurd h.1 (by omega)) fun h => .inl h.1) False.elim
 
 /-- **`MerkleBuilder::new` meets its contract.** -/

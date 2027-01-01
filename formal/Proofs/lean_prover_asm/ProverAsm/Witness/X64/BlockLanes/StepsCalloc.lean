@@ -47,7 +47,7 @@ theorem c36_stepR (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
   have h21 := hB.2.2.2.2.2.2
   obtain ⟨S0, S1, hw, chk_36⟩ := walk_36 x.tag
   refine At2.walkReach hp hA (cuts := cuts) (jt := jt) hw ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ hr ↦ (eventually_reaches (stop_leaf hp hA rfl hm chk_36.1 (by decide) hpc)).mono
+    ⟨fun st' ⟨hm, hc, hpc⟩ hr ↦ (eventually_reaches (stop_leaf (hrt.resolve_right fun h ↦ h.1 (eq_of_test rfl hc.1)).2.2 hp hA rfl hm chk_36.1 (by decide) hpc)).mono
       fun _ ⟨h, hr'⟩ ↦ .inl ⟨h, eq_of_test rfl hc.1, hr.trans hr'⟩, fun st' ⟨hm, hc, hpc⟩ _ ↦ ?_, trivial⟩
   have h22 : g 22 ≠ 0 := ne_of_test rfl hc.1
   obtain ⟨h8, hrt0⟩ : (g 22).toNat % 8 = 0 ∧ RtNow x [(g 22, 8 * x.len)] st.data.dmem := by
@@ -92,7 +92,7 @@ theorem calloc_eff (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
           (st1.data.dmem.get? a).isNone) st1.data st2.data (rtRel x.σ0.own) ∧
       SameOutside st1.data.dmem st2.data.dmem (fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨
           (fun _ : BitVec 64 ↦ False) a ∨ (st1.data.dmem.get? a).isNone) ∧
-      ((reg st2.data .rax = 0 ∧ RtNow x bs st2.data.dmem) ∨
+      ((reg st2.data .rax = 0 ∧ RtNow x bs st2.data.dmem ∧ Host.refuses) ∨
         (reg st2.data .rax ≠ 0 ∧ RtNow x ((reg st2.data .rax, stateBytes) :: bs) st2.data.dmem ∧
           BytesAt st2.data.dmem (reg st2.data .rax) (List.replicate stateBytes 0))) := by
   have hk1 : KeptOff x.σ0.own x.m0.dmem st1.data.dmem :=
@@ -167,7 +167,7 @@ theorem c49_stepR (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
   have h21 := hB.2.2.2.2.2.2
   obtain ⟨S0, S1, hw, chk_49⟩ := walk_49 x.tag
   refine At2.walkReach hp hA (cuts := cuts) (jt := jt) hw ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ hr ↦ (eventually_reaches (stop_leaf hp hA rfl hm chk_49.1 (by decide) hpc)).mono
+    ⟨fun st' ⟨hm, hc, hpc⟩ hr ↦ (eventually_reaches (stop_leaf (hrt.resolve_right fun h ↦ h.1 (eq_of_test rfl hc.1)).2.2 hp hA rfl hm chk_49.1 (by decide) hpc)).mono
       fun _ ⟨h, hr'⟩ ↦ .inl ⟨h, eq_of_test rfl hc.1, hr.trans hr'⟩, fun st1 ⟨hm, hc, hpc⟩ hr1 ↦ ?_, trivial⟩
   let env := (c49 x.tag).envAt k g st.data
   have h23 : g 23 ≠ 0 := ne_of_test rfl hc.1
@@ -225,7 +225,7 @@ theorem c56_stepR (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
   have h21 := hB.2.2.2.2.2.2
   obtain ⟨S0, S1, hw, chk_56⟩ := walk_56 x.tag
   refine At2.walkReach hp hA (cuts := cuts) (jt := jt) hw ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ hr ↦ (eventually_reaches (stop_leaf hp hA rfl hm chk_56.1 (by decide) hpc)).mono
+    ⟨fun st' ⟨hm, hc, hpc⟩ hr ↦ (eventually_reaches (stop_leaf (hrt.resolve_right fun h ↦ h.1 (eq_of_test rfl hc.1)).2.2 hp hA rfl hm chk_56.1 (by decide) hpc)).mono
       fun _ ⟨h, hr'⟩ ↦ .inl ⟨h, eq_of_test rfl hc.1, hr.trans hr'⟩, fun st' ⟨hm, hc, hpc⟩ _ ↦ ?_, trivial⟩
   have h24 : g 24 ≠ 0 := ne_of_test rfl hc.1
   obtain ⟨hrt0, hzu⟩ : Live x g st.data.dmem ∧

@@ -44,7 +44,7 @@ public section
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- A value tested against `0`. -/
 theorem cond_nzS {s : Sym} {b : Bool}

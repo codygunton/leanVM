@@ -46,7 +46,7 @@ theorem Trace.base (ht : Trace t) : ∀ i, (t i).data.fsBase = (t 0).data.fsBase
   | i + 1 => by
     refine Eq.trans ?_ (ht.base i)
     rcases ht i with ⟨⟨Q, hQ⟩, h⟩ | h
-    · exact (h _ (step1_fsBase hQ)).2
+    · exact (h _ (stepOn_fs hQ)).2
     · rw [h.2]
 
 private theorem along_raw (h : Eventually (Host.step) P s) (ht : Trace t) (hi : t i = s) : ∃ j, i ≤ j ∧ P (t j) := by
@@ -61,7 +61,7 @@ private theorem along_raw (h : Eventually (Host.step) P s) (ht : Trace t) (hi : 
 /-- **An execution comes to what each run comes to**, from a state with the base of the run's thread. -/
 theorem _root_.NativeRustcX64.Eventually.along_trace (h : Eventually (step1 Host.exe) P s) (ht : Trace t) (hb : (t 0).data.fsBase = Host.tp) (hi : t i = s) :
     ∃ j, i ≤ j ∧ P (t j) :=
-  (along_raw (eventually_of_step1At h ((congrArg (·.data.fsBase) hi).symm.trans (ht.base i |>.trans hb))) ht hi).imp fun _ h ↦ ⟨h.1, h.2.1⟩
+  (along_raw (h.atBase ((congrArg (·.data.fsBase) hi).symm.trans (ht.base i |>.trans hb))) ht hi).imp fun _ h ↦ ⟨h.1, h.2.1⟩
 
 /-- `Later` after a run. -/
 theorem later_of_eventually (ht : Trace t) (hb : (t 0).data.fsBase = Host.tp) (h : Eventually (step1 Host.exe) (Later t p G) s) : Later t p G s := fun i hp hi ↦ by

@@ -338,7 +338,7 @@ theorem goMalloc {S' : Nat} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S)
     (cont : ∀ st1 bs', st1.pc = retOf st.data → (∀ g, calleeSaved g = true → st1.data.regs.get64 g = st.data.regs.get64 g) →
       Frm S F 8 ex pu m0 st1.data →
       (∀ q, AllocRd S R W m0 bs q → ¬ scratchRet m0 S q → st1.data.dmem.get? q = st.data.dmem.get? q) →
-      (reg st1.data .rax = 0 ∧ bs' = bs ∨
+      (reg st1.data .rax = 0 ∧ bs' = bs ∧ Host.refuses ∨
         NewBlock S R W m0 bs st1.data.dmem (reg st1.data .rax) (reg st.data .rdi).toNat ∧
           MallocAligned (reg st.data .rdi).toNat (reg st1.data .rax) ∧ bs' = (reg st1.data .rax, (reg st.data .rdi).toNat) :: bs) →
       AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop End k bs' st1) :

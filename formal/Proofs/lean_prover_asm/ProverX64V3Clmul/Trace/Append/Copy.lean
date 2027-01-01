@@ -130,7 +130,7 @@ theorem copy_words [Kraken.Labels] {env : Env} {S' : SState} {d : MachineData} (
 /-! ## What the copy keeps -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The resize's state survives** a change of memory in bytes `D` of live blocks, none the
 buffer's or, but the old buffer's, a block of the start's. -/
@@ -479,17 +479,17 @@ end
 /-! ## A loop's step -/
 
 public section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A copying walk's environment. -/
 abbrev copyEnv (d : MachineData) (F buf p : BitVec 64) (i n : Nat) : Env :=
   { Env.ofMachine d (copyRegions F buf p i n) with roRegions := [1] }
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem copyEnv_base1 (d : MachineData) (F buf p : BitVec 64) (i n : Nat) :
     (copyEnv d F buf p i n).base 1 = centry buf i + 8#64 := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem copyEnv_base2 (d : MachineData) (F buf p : BitVec 64) (i n : Nat) :
     (copyEnv d F buf p i n).base 2 = p + BitVec.ofNat 64 (8 * i) := rfl
 
@@ -499,14 +499,14 @@ theorem dstA_eval {env : Env} {r : Reg64} {p : BitVec 64} {i : Nat} (hp : env.re
   show BinOp.apply .add .W64 (env.regs .rax) (BinOp.apply .mul .W64 (env.regs r) (BitVec.ofNat 64 8)) = _
   rw [hp, hi, mul_apply, add_apply, add_ofInt_zero, Nat.mul_comm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem centry_add (buf : BitVec 64) (i a b : Nat) (h : a = b + 8) :
     centry buf i + BitVec.ofNat 64 a = centry buf i + 8#64 + BitVec.ofInt 64 b := by
   subst h
   rw [show BitVec.ofInt 64 (b : Int) = BitVec.ofNat 64 b by simp, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl,
     add_ofNat_add_ofNat, Nat.add_comm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem centry_shift (buf : BitVec 64) (i j a : Nat) :
     centry buf i + BitVec.ofNat 64 (24 * j + a) = centry buf (i + j) + BitVec.ofNat 64 a := by
   unfold centry

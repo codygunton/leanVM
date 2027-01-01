@@ -53,7 +53,7 @@ private theorem not_got [Kraken.Labels] {a q : BitVec 64} {n : Nat} (h : GotApar
 namespace ClaimTable
 
 section
-variable [Kraken.Labels] {F : List Region} {S : Nat} {R W Z : BitVec 64 → Prop} {m : MachineData} {d : DataMem}
+variable [Host] {F : List Region} {S : Nat} {R W Z : BitVec 64 → Prop} {m : MachineData} {d : DataMem}
 
 /-- Each byte that the claim's ghost memory shares with the machine's is mapped. -/
 theorem base (h : ClaimTable F S R W Z m d) {q : BitVec 64} (hq : GBase S R W (tableCellZ Z).B m q) : (d.get? q).isSome := by

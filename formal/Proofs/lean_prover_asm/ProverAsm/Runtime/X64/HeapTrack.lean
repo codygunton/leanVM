@@ -45,7 +45,7 @@ theorem exists_off {b : BitVec 64 × Nat} {q : BitVec 64} (h : InRange b.1 b.2 q
     ∃ i < b.2, q = b.1 + BitVec.ofNat 64 i := ⟨(q - b.1).toNat, h, eq_add_off.symm⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σb : RtState} {mb : MachineData} {St : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {σb : RtState} {mb : MachineData} {St : BitVec 64 → Prop}
   {old new : List (BitVec 64 × Nat)} {txt : List (BitVec 64 × List UInt8)} {σ : RtState} {d : MachineData}
 
 /-- **The heap of a run** (the file's header). -/
@@ -233,7 +233,7 @@ theorem Heap.malloc (h : Heap rt σb mb St old new txt σ d) (hS : StOk σb mb o
         · exact h'
       · exact h.fresh b hb
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The live blocks after one is erased. -/
 theorem mem_live_erase {l : RtState} {dm : DataMem} (h : LiveApart l dm) {b x : BitVec 64 × Nat} (hb : b ∈ l.live) :
     x ∈ l.live.erase b ↔ x ∈ l.live ∧ x ≠ b := by

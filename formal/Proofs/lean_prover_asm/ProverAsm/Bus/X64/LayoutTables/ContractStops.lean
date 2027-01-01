@@ -111,16 +111,26 @@ theorem _root_.NativeRustcX64.Sym.Stop.Ok.call_alloc [Host] {Stp : MachineState 
     decide
 
 set_option hygiene false in
+/-- The refusal in the null case of the facts `hq'`, where `hz'` says that the block is null: the case is found behind the facts before it. -/
+syntax "null_dig" : tactic
+
+set_option hygiene false in
+macro_rules
+  | `(tactic| null_dig) => `(tactic| first
+    | exact (Or.resolve_right hq' fun h => h.1 hz').2.2
+    | exact (Or.resolve_right hq' fun h => h.1 hz').2
+    | exact (Or.resolve_right hq'.1 fun h => h.1 hz').2.2
+    | exact (Or.resolve_right hq'.1 fun h => h.1 hz').2
+    | (obtain ⟨_, hq'⟩ := hq'; null_dig))
+
+set_option hygiene false in
 /-- **The cause at a null block's stop**: ghost `$x` is `0` by the walk's test `$hc`, so the cut's facts `$hp` are their null case, which has the refusal. -/
 macro "null_cause " x:term ", " hc:term ", " hp:term : term => `(by
   have hz' : $x = 0 := by
     have hz'' := ($hc).1
     simpa [SBool.eval, Sym.eval, eq64, and64] using hz''
-  first
-  | exact (Or.resolve_right ($hp) fun h => h.1 hz').2.2
-  | exact (Or.resolve_right ($hp) fun h => h.1 hz').2
-  | exact (Or.resolve_right ($hp).1 fun h => h.1 hz').2.2
-  | exact (Or.resolve_right ($hp).1 fun h => h.1 hz').2)
+  have hq' := $hp
+  null_dig)
 
 theorem _root_.NativeRustcX64.Sym.Stop.Ok.call_leaf [Host] {Stp : MachineState → Prop} [TakesAlloc Stp] {env : Env}
     {k i : Nat} {st : MachineState} {l : Label} {S : SState} (hpc : Stop.Ok env k st (.call l i))

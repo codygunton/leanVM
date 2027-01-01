@@ -36,9 +36,9 @@ def AtOp [Kraken.Labels] (B : Blk) (g : Nat → BitVec 64) (d : MachineData) : P
     g 90 = g 23 ∧ g 38 = BitVec.ofNat 64 (row B j).pc ∧ g 54 = g 25 ∧ OpIn B j (g 25)
 
 section
-variable [Kraken.Labels] {B : Blk}
+variable [Host] {B : Blk}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The row at a leaf** from a cut, the row's bytes unchanged. -/
 theorem rowAt_agree {j : Nat} {a : BitVec 64} {d d' : MachineData} (h : RowAt B j a d)
     (hrd : ∀ q, B.a.reads q → d'.dmem.get? q = d.dmem.get? q) : RowAt B j a d' :=

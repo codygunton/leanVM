@@ -116,7 +116,7 @@ def centry (p : BitVec 64) (c : Nat) : BitVec 64 := p + BitVec.ofNat 64 (24 * c)
 /-- The chunks `end` rows fill: `end.div_ceil(2^14)`. -/
 def chunksOf (E : Nat) : Nat := (E + 16383) / 16384
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the resize keeps**, the runtime at `σ`: the runtime's state; the frame and the stack
 below it (`low`) and the chunks' header data memory that the runtime does not own and no live block
@@ -360,7 +360,7 @@ theorem sf_of_hb0 {sf hb : BitVec 64} {H : Nat} (h : hb = sf + BitVec.ofNat 64 H
   rw [BitVec.ofInt_neg, BitVec.ofInt_natCast, ← BitVec.sub_eq_add_neg, BitVec.add_sub_cancel]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The resize's state**, the runtime at `σ`, the chunks' `Vec` `hc`, `j` chunks of pointers `cp`,
 the header's length `len`, in memory `d`: what the resize keeps; the frame from `F` as at the start; the
@@ -473,7 +473,7 @@ theorem frame_of_inRange {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) (h : In
   omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A frame word of the start, in the state. -/
 theorem AState.word {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
@@ -1085,7 +1085,7 @@ theorem chunksOf_lt {E : Nat} (hE : E < 2 ^ 64) : chunksOf E < 2 ^ 64 := by
   unfold chunksOf; omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The resize's start in memory `d`, at `σ0` and `hc0`: what the resize keeps; the chunks' `Vec`'s
 header, the table's `c0` chunks within the capacity, its buffer live, the chunks' pointers `cp0`,
@@ -1391,9 +1391,9 @@ theorem mem_block24 {h : VecHdr} {b : BitVec 64 × Nat} (hb : b ∈ h.block 24) 
   · exact List.mem_singleton.mp hb
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The 16 bytes of the chunks' `RawVecInner` are the header's. -/
 theorem hdr_of_vec {hb q : BitVec 64} (hq : InRange hb 16 q) : hdr hb q := by
   unfold hdr InRange at *
@@ -1560,7 +1560,7 @@ theorem AState.of_reserve {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVe
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The start survives** a change of memory in the frame and the stack (`low`) that keeps data
 memory mapped. -/

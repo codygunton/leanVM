@@ -71,7 +71,7 @@ theorem FrameKept.slotWord {D : PushCode} (hj : D.j < 6) (hnw : NoWrap (c.R - 8#
   wordAt_keep hw fun p hp ↦ hf p (slot_above hnw hle hn hp) (slot_not_tab D hj hnw hle hn hout hp)
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 omit [Host] in
 /-- **`malloc`'s null test**: RAX `0`. -/

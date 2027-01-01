@@ -354,7 +354,7 @@ theorem post_step (hp : Placed code k) (hpre : ConcatFormsPre rt S H σ0 fa fb s
       intro x hx
       rw [List.mem_singleton.mp hx]
       exact hnb.kept hk
-  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (by obtain ⟨-, -, -, -, -, -, hcase⟩ := hA.p; exact null_cause g 22, hc, hcase)))
+  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 22, hc, hA.p)))
 
 end
 

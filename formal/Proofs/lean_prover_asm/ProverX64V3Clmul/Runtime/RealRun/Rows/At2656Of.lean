@@ -56,7 +56,7 @@ theorem sepSelfB_apart {rs : List (BitVec 64 × Nat)} (h : sepSelfB rs = true) (
 /-! ## The trace -/
 
 section
-variable [Kraken.Labels] {R : Rec} {s : Stop}
+variable [Host] {R : Rec} {s : Stop}
 
 /-- **`At2656.trace`**. -/
 theorem at2656Trace_of (hf : fits s.dataRegions = true) (hp : (traceParts s).all (·.2) = true) :
@@ -118,7 +118,7 @@ theorem at2656Lend_of {msg : List K} (hf : fits s.dataRegions = true) (hp : (len
 end
 
 section
-variable [Kraken.Labels] {R : Rec} {s : Stop}
+variable [Host] {R : Rec} {s : Stop}
 
 /-! ## What the code from 2656 to 3267 reads -/
 
@@ -130,7 +130,7 @@ def digestAt (s : Stop) (a : BitVec 64) : Digest256 :=
 def piDigestAt (s : Stop) (w : BitVec 64) : Digest256 :=
   ⟨#[UInt64.ofNat (wordVal s (off w 0) 8), UInt64.ofNat (wordVal s (off w 8) 8), UInt64.ofNat (wordVal s (off w 24) 8), UInt64.ofNat (wordVal s (off w 32) 8)], rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wordsBytes_of {d : DataMem} : ∀ (ws : List UInt64) (a : BitVec 64),
     (∀ j (h : j < ws.length), BytesAt d (a + BitVec.ofNat 64 (8 * j)) (wordBytes ws[j])) → BytesAt d a (ws.flatMap wordBytes)
   | [], _, _ => fun i hi ↦ absurd hi (Nat.not_lt_zero i)

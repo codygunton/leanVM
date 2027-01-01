@@ -346,7 +346,7 @@ theorem full_edge {tr : MachineState → (MachineState → Prop) → Prop} {Rd W
   obtain ⟨d, pc⟩ := st
   have hpc : pc = Host.addrOf (p + Full.fullOff) := hi ▸ hA.pc
   subst hpc
-  exact (((Full.permute_spec hp hwf' hrc hm' hpar).accMono hR hW).of_imp hlift).monoR
+  exact (((Full.permute_spec hp hwf' hrc hm' hpar).accMono hR hW).of_lift hlift).monoR
     fun st' ⟨hw, _, hm, hpc, hL, _, hk, hso, hdf, hkr⟩ => ⟨hw, hm, hpc, hL, hk, hso, hdf, hkr⟩
 
 open ProverAsm.Model.Keccak in
@@ -378,7 +378,7 @@ theorem loop_edge {tr : MachineState → (MachineState → Prop) → Prop} {Rd W
   obtain ⟨d, pc⟩ := st
   have hpc : pc = Host.addrOf (p + loopOff) := hi ▸ hA.pc
   subst hpc
-  exact ((permute_spec hp hwf' hrc hm' hpar).accMono hR hW).of_imp hlift
+  exact ((permute_spec hp hwf' hrc hm' hpar).accMono hR hW).of_lift hlift
 
 end
 

@@ -208,7 +208,7 @@ end Pool
 
 section Cells
 
-variable [Kraken.Labels] {tb : BitVec 64} {off : Nat} {d : DataMem} {q : BitVec 64}
+variable [Host] {tb : BitVec 64} {off : Nat} {d : DataMem} {q : BitVec 64}
 
 /-- The words that a start writes, and `SCRATCH`, are among the thread-locals besides `CURRENT`. -/
 theorem word_cell (h : WordOf tb q ∨ InRange (scratchCell tb off) scratchCellBytes q) :

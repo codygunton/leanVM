@@ -153,7 +153,7 @@ public section
 /-! ## The `Formatter` for a callee -/
 
 section
-variable [Kraken.Labels] [View] {rt : Runtime} {S Sf F : Nat} {σ0 σ : RtState} {L : List (BitVec 64 × Nat)}
+variable [Host] [View] {rt : Runtime} {S Sf F : Nat} {σ0 σ : RtState} {L : List (BitVec 64 × Nat)}
   {a f : BitVec 64} {b0 b : SBuf} {m0 d1 : MachineData}
 
 /-- Words and bytes that the function reads, where they are as at the entry. -/
@@ -196,7 +196,7 @@ theorem rd_own (hw : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) {q : BitVec 64} {n 
     (h : RdN S σ0 a b0 m0 q n) : OwnV σ0 S F (GX a b0) m0 (q, n) :=
   ⟨⟨hn, h.1, fun i hi ↦ ⟨(h.2 i hi).not_out hw.rt.1 hF, (h.2 i hi).2.2.1⟩⟩, fun i hi ↦ (h.2 i hi).2.2.2.2⟩
 
-omit [Kraken.Labels] [View] in
+omit [Host] [View] in
 /-- The entry's RSP, as a callee entered at the same one has it. -/
 theorem rsp0 (h : rspOf d1 = rspOf m0) : rspOf d1 = rspOf m0 - BitVec.ofNat 64 0 := by
   rw [h]

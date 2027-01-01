@@ -26,7 +26,7 @@ open ProverAsm.Commit.X64 (unm_of_kept)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
     {L : List (BitVec 64 × Nat)}
 
 /-- **The state's facts across an allocation**, entered at the frame's base with `Sr` bytes of stack, that hands

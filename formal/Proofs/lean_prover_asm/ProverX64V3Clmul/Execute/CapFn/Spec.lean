@@ -88,7 +88,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {S : Nat} {R W : BitVec 64 → Prop} {m0 m : MachineData} {bs : List (BitVec 64 × Nat)}
+variable [Host] {S : Nat} {R W : BitVec 64 → Prop} {m0 m : MachineData} {bs : List (BitVec 64 × Nat)}
 
 theorem CapPre.offStack (h : CapPre S R W [] m0) {q : BitVec 64} (hq : W q ∨ HeapGot q) : ¬ scratchRet m0 S q := by
   rcases hq with hq | ⟨l, hl, hne, hq⟩
@@ -153,7 +153,7 @@ theorem at64 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AllocAbort st 
     (hbu : rt.budget ≤ Sc) (hS : 64 + Sc ≤ S) (hb : Body S W m0 st.data) (hn : BkOk (reg m0 .rdx).toNat n)
     (h13 : (reg st.data .r13).toNat = n) (h14 : (reg st.data .r14).toNat = n + 16)
     (hbp : reg st.data .rbp = BitVec.ofNat 64 (ctrlOff (reg m0 .rsi).toNat n))
-    (hr : reg st.data .rax = 0 ∧ bs = [] ∨ NewBlock S R W m0 [] st.data.dmem (reg st.data .rax) (nbN (reg m0 .rsi).toNat n) ∧
+    (hr : reg st.data .rax = 0 ∧ bs = [] ∧ Host.refuses ∨ NewBlock S R W m0 [] st.data.dmem (reg st.data .rax) (nbN (reg m0 .rsi).toNat n) ∧
       MallocAligned (nbN (reg m0 .rsi).toNat n) (reg st.data .rax) ∧ bs = [(reg st.data .rax, nbN (reg m0 .rsi).toNat n)])
     (hpc : st.pc = Host.addrOf (k + 64)) : Go rt S tb R W m0 stop 0 bs st := by
   have hS' : 64 ≤ S := by omega

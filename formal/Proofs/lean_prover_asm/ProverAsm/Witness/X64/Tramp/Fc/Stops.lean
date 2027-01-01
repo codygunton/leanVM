@@ -63,7 +63,7 @@ variable [Host] {k : Nat}
 
 /-- **A call after a failed allocation**: at one of `stopSites`, RDI not `0`, with the 8 bytes below RSP data memory that
 does not wrap around, the machine reaches `FailStop`; it writes only the return address there. -/
-public theorem stop_at {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m : MachineData}
+public theorem stop_at (href : Host.refuses) {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m : MachineData}
     (hdi : NativeRustcX64.reg m .rdi ≠ 0) (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8)
     (hin : ∀ i < 8, Rd (rspOf m - 8#64 + BitVec.ofNat 64 i) ∧ Wr (rspOf m - 8#64 + BitVec.ofNat 64 i)) :
     Eventually (step1Acc Rd Wr Host.exe) FailStop ⟨m, Host.addrOf (k + i)⟩ := by
@@ -84,7 +84,7 @@ public theorem stop_at {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) {i : Na
     show rspOf m = rspOf m - 8#64 + BitVec.ofInt 64 8
     exact (BitVec.sub_add_cancel _ _).symm
   refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.rwIn hin, trivial⟩) ⟨rfl, trivial⟩ rfl hm ⟨fun st hl' ↦ ?_, trivial⟩
-  refine .done _ ⟨hl'.2.2.1, ?_⟩
+  refine .done _ ⟨hl'.2.2.1, ?_, href⟩
   rw [show NativeRustcX64.reg st.data .rdi = _ from hl'.1.regs .rdi _ hr]
   exact hdi
 
@@ -92,9 +92,9 @@ public theorem stop_at {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) {i : Na
 @[expose] public def fcCalls (k : Nat) : List LibSite :=
   [49, 141, 147].map fun i ↦ .c "calloc" (Host.addrOf (k + i)) VecExit
 
-public theorem fcCalls_exits : AllocExits (fcCalls k) := fun s hs st h ↦ by
+public theorem fcCalls_exits : AllocExits (fcCalls k) := fun s hs st h hr ↦ by
   obtain ⟨i, -, rfl⟩ := List.mem_map.mp hs
-  exact FailStop.alloc h
+  exact FailStop.alloc ⟨h.1, h.2, hr⟩
 
 end
 

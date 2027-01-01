@@ -80,7 +80,7 @@ namespace C601
 def stop24 (s : Stop) : Blk := (s.reg .r9, 24)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The clauses of the walk's entry that are not `SegRunPre`'s too. -/
 def ownKeys (s : Stop) : Option String → Parts
@@ -103,7 +103,7 @@ def segObjs (s : Stop) : List Blk := [(s.reg .rdi, 104), (s.reg .rdx, 272), (s.r
 def segStk (s : Stop) : Blk := (s.reg .rsp - BitVec.ofNat 64 8192, 8200)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 def segParts (R : Rec) (s : Stop) : String → Parts
   | "df" => [("df", fun _ ↦ dfB s)]

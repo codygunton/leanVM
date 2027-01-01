@@ -67,7 +67,7 @@ theorem gGrow_eq (s : SegMem GPow) (k : Nat) :
 /-! ## Regions -/
 
 section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem}
+variable [Host] {c : Ctx} {s : LS} {d : DataMem}
 
 /-- The bytecode counts' block is apart from the loop's other blocks. -/
 theorem Held.hc_apart (H : Held c s d) {b x : Region} (hb : b ∈ s.hc.block 4)

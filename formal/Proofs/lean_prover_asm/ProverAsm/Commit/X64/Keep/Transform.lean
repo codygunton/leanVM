@@ -35,7 +35,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `commit_keeping`'s sink: its environment at `296(%rsp)` (the builder's address), the closure's vtable and
 its `call` slot's function. -/
@@ -147,7 +147,7 @@ def SinkReady (rt : Runtime) (Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp ce
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A byte the sink may take** besides the builder's slot and the runtime's: of the memory the runtime could
 change at the start (the scratches then holding `lines`), or of a block live at `σ` that was not then, in neither
@@ -203,7 +203,7 @@ end
 /-! ## The bytes at the call: protected or handed out -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `CommitPre`'s regions. -/
 abbrev rsK (m0 : MachineData) (msg : List K) : List (BitVec 64 × Nat) :=
@@ -212,14 +212,14 @@ abbrev rsK (m0 : MachineData) (msg : List K) : List (BitVec 64 × Nat) :=
     ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a block handed out along the fragment was the runtime's or not data memory at the start. -/
 theorem FreshK.byte {σ0 σ : RtState} {m0 d : MachineData} {r : BitVec 64 × Nat} (hf : FreshK σ0 σ m0 r d)
     {p : BitVec 64} (hp : InRange r.1 r.2 p) : σ0.own p ∨ Unm m0 p := by
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hf.2.2.2.1 hp
   exact hf.2.2.2.2 i hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem not_new_of {σ0 : RtState} {m0 : MachineData} {p : BitVec 64} (ho : ¬ σ0.own p)
     (hm : (m0.dmem.get? p).isSome) (hn : σ0.own p ∨ Unm m0 p) : False := by
   rcases hn with h | hu
@@ -228,7 +228,7 @@ theorem not_new_of {σ0 : RtState} {m0 : MachineData} {p : BitVec 64} (ho : ¬ �
     rw [Option.isNone_iff_eq_none.mp hu] at hm
     cases hm
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A protected byte is in no block handed out along the fragment. -/
 theorem Prot.not_fresh {σ0 σ : RtState} {T : Nat} {sc : Scratches} {m0 d : MachineData} {p : BitVec 64}
     (h : Prot σ0 T sc m0 p) {r : BitVec 64 × Nat} (hf : FreshK σ0 σ m0 r d) (hp : InRange r.1 r.2 p) : False :=
@@ -259,7 +259,7 @@ theorem Prot.not_scratch {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp ce
         List.mem_cons_of_mem _ List.mem_cons_self⟩, h1⟩
     · exact absurd hr List.not_mem_nil
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A protected byte is none the runtime could change at the start. -/
 theorem Prot.not_rtMem {σ0 : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {p : BitVec 64}
     (h : Prot σ0 T sc m0 p) : ¬ RtMem σ0 T sc.lines m0.dmem p := by
@@ -268,23 +268,23 @@ theorem Prot.not_rtMem {σ0 : RtState} {T : Nat} {sc : Scratches} {m0 : MachineD
   · exact not_new_of h.1 h.2.1 (.inr hu)
   · exact h.2.2 ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A protected byte is data memory along the fragment. -/
 theorem Prot.mapped {σ0 : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {d : DataMem} {p : BitVec 64}
     (h : Prot σ0 T sc m0 p) (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d) : (d.get? p).isSome :=
   hk p h.not_rtMem h.2.1
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem apart_symm {a b : BitVec 64} {n k : Nat} (h : Apart a n b k) : Apart b k a n := by
   unfold Apart at *
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bytes from a byte list are data memory. -/
 theorem mapped_of_bytes {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) :
     Mapped d a bs.length := fun i hi => by rw [h i hi]; rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Words in memory that agrees on their bytes. -/
 theorem wordOf_agree {d d' : DataMem} {a : BitVec 64} {n : Nat}
     (h : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : wordOf d' a n = wordOf d a n := by
@@ -292,7 +292,7 @@ theorem wordOf_agree {d d' : DataMem} {a : BitVec 64} {n : Nat}
   congr 1
   exact List.map_congr_left fun i hi => by rw [h i (List.mem_range.mp hi)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A sum of numbers each at most `c`. -/
 theorem sum_le_mul {c : Nat} : ∀ {l : List Nat}, (∀ x ∈ l, x ≤ c) → l.sum ≤ l.length * c
   | [], _ => Nat.zero_le _
@@ -302,7 +302,7 @@ theorem sum_le_mul {c : Nat} : ∀ {l : List Nat}, (∀ x ∈ l, x ≤ c) → l.
     have := h x List.mem_cons_self
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The evaluations of `standard(N)`: at most `N` a row. -/
 theorem evals_le (N : Nat) : (nttEvals N).length ≤ N * N := by
   unfold nttEvals
@@ -312,7 +312,7 @@ theorem evals_le (N : Nat) : (nttEvals N).length ≤ N * N := by
     simp [evalRow]
   simpa using this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The evaluations of `standard(N)`, `N ≥ 1`, are some. -/
 theorem evals_pos {N : Nat} (hN : 0 < N) : 0 < (nttEvals N).length := by
   obtain ⟨k, rfl⟩ : ∃ k, N = k + 1 := ⟨N - 1, by omega⟩
@@ -323,7 +323,7 @@ theorem evals_pos {N : Nat} (hN : 0 < N) : 0 < (nttEvals N).length := by
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 /-- A frame byte is protected. -/
@@ -417,7 +417,7 @@ end
 /-! ## The regions of `transform`'s call -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The regions of `transform`'s call at the window over `buf` of `n` bytes, the table's buffers at `ev`, `tb`. -/
 abbrev callRegions (m0 : MachineData) (msg : List K) (buf : BitVec 64) (n : Nat) (ev tb : BitVec 64) :
@@ -454,7 +454,7 @@ theorem apart_FP {σ0 σ : RtState} {T : Nat} {sc : Scratches} {lines : Nat → 
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 /-- The frame list `proveCommitLoc` names, as offsets. -/
@@ -508,7 +508,7 @@ theorem apart_slot_rs (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   exact Fragment.apart_of_disjoint hn hrn (noWrap_slot h hn (by omega)) (h.regionEntry hr).1.1 fun p h1' h2' =>
     hap p (slot_loc h hm h1 h2 h3 hn h1') ⟨r, hr, h2'⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The message and `transform`'s tables are among `CommitPre`'s regions, in order. -/
 theorem start_sub (m0 : MachineData) (msg : List K) [Kraken.Labels] :
     ((proveCommitLoc.msg m0, 8 * msg.length) :: ProverAsm.Statement.tableRegions transformTables).Sublist
@@ -557,7 +557,7 @@ theorem regP_msg (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     rw [hmsg]
     exact Nat.mul_pos (by decide) (Nat.mul_pos h1 (Nat.two_pow_pos _))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The table's two buffers, live at `σ` with `N ≤ 63`, are apart: their sizes differ. -/
 theorem apart_ev_tb {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {N : Nat} {ev tb : BitVec 64}
     (he : (ev, 8 * (nttEvals N).length) ∈ σ.live) (ht : (tb, tableBytes * N) ∈ σ.live) (hN : 0 < N)
@@ -570,7 +570,7 @@ theorem apart_ev_tb {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {N : Nat
     rw [show tableBytes = 6144 from rfl] at h2
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The threads' image depends only on what a worker's start reads. -/
 theorem threadImage_agree [Kraken.Labels] {d d' : DataMem} (hs : ∀ q, ThreadRo q → d'.get? q = d.get? q)
     (h : ThreadImage d) : ThreadImage d' := by

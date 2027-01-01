@@ -62,7 +62,7 @@ theorem handed_unhold (h : Handed S (σ.hold (holeSet σ m)) (σ'.hold (holeSet 
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {m : MachineData} {S : Nat}
+variable [Host] {rt : Runtime} {σ : RtState} {m : MachineData} {S : Nat}
 
 /-- **At each call the hole's unmapped bytes are held.** -/
 theorem holeSet_at (h : RtPre rt S σ m) : HeldAt (holeSet σ m) S σ m := by

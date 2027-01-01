@@ -123,7 +123,7 @@ public section
 /-! ## Arithmetic -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- The call's stack at the entry is the frame and the stack below it (`low`) and the frame up to the return address. -/
 theorem AppendCallPre.scr_split (h : AppendCallPre rt S Sw Sd C m) {q : BitVec 64} (hq : scratchRet m (S + 224) q) :
@@ -151,14 +151,14 @@ theorem AppendCallPre.scr_split (h : AppendCallPre rt S Sw Sd C m) {q : BitVec 6
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- The entry's lines are none of the `RowSet`'s blocks. -/
 theorem linesOff_entry (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {t : Tbl} : LinesOff C C.lines t :=
   fun i hi _ ↦ ⟨fun _ _ hm ↦ h.linesB hT i hi (List.mem_append_left _ (CallG.mem_sfBlks hm)),
     fun hm ↦ h.linesB hT i hi (List.mem_append_right _ hm)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Lines off the tables from `t` on are not the old buffer of such a table. -/
 theorem LinesOff.buf {l : Nat → BitVec 64 × Nat} {t t' : Tbl} (hl : LinesOff C l t) (ht : t.idx ≤ t'.idx) {i : Nat}
     (hi : i < C.T) (hp : 0 < (l i).2) {b : BitVec 64 × Nat} (hb : b ∈ (C.hc0 t').block 24) : lineBlock (l i) ≠ b :=

@@ -57,7 +57,7 @@ def PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineD
 memory changed only there, returned in `m2` with `CallocPost` and a nonzero buffer; `out` holds
 the capacity `15`, the buffer and the length `15`, memory is `m2`'s elsewhere, RAX is `out` and
 the callee-saved registers are the entry's. -/
-def PadPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+def PadPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   let out := reg m .rdi
   ∃ m1 m2 : MachineData, reg m1 .rdi = 120#64 ∧ reg m1 .rsi = 1#64 ∧
     rspOf m1 = rspOf m - 16#64 ∧ SameOutside m.dmem m1.dmem (InRange (rspOf m - 16#64) 16) ∧
@@ -117,9 +117,9 @@ theorem handleError_stop : handleError ∈ stopEntries := by decide
 theorem sub_add_16 (r : BitVec 64) : r - 16#64 + BitVec.ofNat 64 16 = r :=
   BitVec.sub_add_cancel r 16#64
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A write that does not cover byte `o + i` of region `r` leaves the newest write there. -/
 theorem findWrite_skip {r o i : Nat} {w : Write} {ws : List Write}
     (hw : ¬ (w.r = r ∧ w.off ≤ o + i ∧ o + i < w.off + w.n)) {v : Sym}

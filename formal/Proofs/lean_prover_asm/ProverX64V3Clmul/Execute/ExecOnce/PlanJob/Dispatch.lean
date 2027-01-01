@@ -67,7 +67,7 @@ public section
 /-! ## The real runtime at 244 -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {c : Call} {tb : BitVec 64} {off : Nat} {Sh Sh' : Shared} {r σ' σe : RtState} {H Hq : BitVec 64 → Prop} {d : MachineData} {L : List Region}
+variable [Host] {rt : Runtime} {c : Call} {tb : BitVec 64} {off : Nat} {Sh Sh' : Shared} {r σ' σe : RtState} {H Hq : BitVec 64 → Prop} {d : MachineData} {L : List Region}
   {q : BitVec 64}
 
 /-- **The real runtime under the walk's one.** -/

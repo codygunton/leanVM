@@ -152,11 +152,11 @@ theorem CallIn.heap (h : CallIn rt S S' R W m0 bs ws m) {bl : List (BitVec 64 ×
 /-- **`malloc`'s return**, as the runs of `BitFold::new` read it. -/
 theorem CallIn.ret (h : CallIn rt S S' R W m0 bs ws m) {bl bs' : List (BitVec 64 × Nat)} {n : Nat} {st st' : MachineState}
     (hM : MalAt (cl t rt S S' R W m0 bs ws m) (cst S R W m0 bs bl) bl n st) (hc : CallBack S S' R W m0 (bl ++ bs) (fun _ ↦ False) st st')
-    (hr : reg st'.data .rax = 0 ∧ bs' = bl ++ bs ∨ NewBlock S R W m0 (bl ++ bs) st'.data.dmem (reg st'.data .rax) (reg st.data .rdi).toNat ∧
+    (hr : reg st'.data .rax = 0 ∧ bs' = bl ++ bs ∧ Host.refuses ∨ NewBlock S R W m0 (bl ++ bs) st'.data.dmem (reg st'.data .rax) (reg st.data .rdi).toNat ∧
       MallocAligned (reg st.data .rdi).toNat (reg st'.data .rax) ∧ bs' = (reg st'.data .rax, (reg st.data .rdi).toNat) :: (bl ++ bs)) (hpos : ∀ b ∈ bl, 0 < b.2)
     (ht0 : reg st'.data .rax = 0 → t (cst S R W m0 bs bl) bl)
     (ht1 : reg st'.data .rax ≠ 0 → t (cst S R W m0 bs ((reg st'.data .rax, n) :: bl)) ((reg st'.data .rax, n) :: bl)) :
-    ∃ bl', bs' = bl' ++ bs ∧ (reg st'.data .rax = 0 ∧ bl' = bl ∨ NewBlock S R W m0 (bl ++ bs) st'.data.dmem (reg st'.data .rax) n ∧ bl' = (reg st'.data .rax, n) :: bl) ∧
+    ∃ bl', bs' = bl' ++ bs ∧ (reg st'.data .rax = 0 ∧ bl' = bl ∧ Host.refuses ∨ NewBlock S R W m0 (bl ++ bs) st'.data.dmem (reg st'.data .rax) n ∧ bl' = (reg st'.data .rax, n) :: bl) ∧
       MalRet (cl t rt S S' R W m0 bs ws m) (cst S R W m0 bs bl) bl n st st' := by
   have hrd : ∀ q, AllocRd S R W m0 (bl ++ bs) q ↔ ¬ (cst S R W m0 bs bl).own q := fun q ↦ by
     constructor

@@ -46,7 +46,7 @@ theorem oneA_aliases : oneA.aliases =
 /-! ## The leaves' conditions -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- A pointer tested against null (`test %r, %r`). -/
 theorem cond_nz {j : Nat} {b : Bool}

@@ -56,7 +56,7 @@ theorem tab_range (D : PushCode) (hnw : NoWrap (c.R - 8#64) frameBytes) {o n : N
   rw [tab_off]; exact inRange_off_iff hnw h hn
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 omit [Host] in
 /-- **The new chunk's header** (`newHdrA t`): `24 n` past the chunks' pointer `P`, RBX `n`. -/

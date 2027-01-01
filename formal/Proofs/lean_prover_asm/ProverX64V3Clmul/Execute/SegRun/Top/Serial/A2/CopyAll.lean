@@ -29,9 +29,9 @@ public section
 /-! ## The ghosts -/
 
 section
-variable [Kraken.Labels] {E : Env} {b sp : BitVec 64} {N i : Nat}
+variable [Host] {E : Env} {b sp : BitVec 64} {N i : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The end of a loop of `k` at a time. -/
 theorem end_eval {x y : BitVec 64} {n r : Nat} (hx : x = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (hr : r ≤ n)
     (hy : y = BitVec.ofNat 64 r) : BinOp.apply .sub .W64 x y = BitVec.ofNat 64 (n - r) := by

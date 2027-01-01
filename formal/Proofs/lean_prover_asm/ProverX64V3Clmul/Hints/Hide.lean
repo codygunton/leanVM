@@ -73,9 +73,9 @@ private theorem in_at {a : BitVec 64} {n i : Nat} (hi : i < n) : InRange a n (a 
     exact Nat.mod_le _ _
   omega
 
-variable [Kraken.Labels] {rt : Runtime} {F : List (BitVec 64 × Nat)} {d0 : DataMem} {S : Nat}
+variable [Host] {rt : Runtime} {F : List (BitVec 64 × Nat)} {d0 : DataMem} {S : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The live blocks in another order. -/
 theorem LiveApart.perm {σ : RtState} {d : DataMem} {L : List (BitVec 64 × Nat)} (h : LiveApart σ d) (hp : L.Perm σ.live) :
     LiveApart { σ with live := L } d :=
@@ -177,7 +177,7 @@ theorem HideOk.unpost (H : HideOk rt F d0) {σ σ' : RtState} {m m' : MachineDat
     · exact hF q hF'
     · exact hs q fun h ↦ hq (h.imp_left fun h ↦ ⟨h, hF'⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block handed out is off the hidden ones. -/
 theorem HideOk.handed {σ σ' : RtState} {m m' : MachineData} {G : BitVec 64 → Prop} {L : List (BitVec 64 × Nat)} {p : BitVec 64} {n : Nat}
     (h : Handed S (σ.up F) σ' G m m' p n) (hoff : ∀ b ∈ L, ∀ q, InRange b.1 b.2 q → ¬ InWords F q) (hb : (p, n) ∈ L) :

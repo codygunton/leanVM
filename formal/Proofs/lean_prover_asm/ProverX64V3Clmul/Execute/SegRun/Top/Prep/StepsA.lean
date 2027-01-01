@@ -100,7 +100,7 @@ theorem word_pair {d : DataMem} {a : BitVec 64} {u v : Nat} (hu : WordAt d a 4 u
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `8 pages`. -/
 theorem pageSize_eval {n : Nat} (h : E.vars 55 = BitVec.ofNat 64 n) :

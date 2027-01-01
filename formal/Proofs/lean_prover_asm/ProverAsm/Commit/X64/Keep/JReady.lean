@@ -47,7 +47,7 @@ theorem callRegions_eq [Kraken.Labels] (m0 : MachineData) (msg : List K) (b w : 
   List.append_assoc _ _ _
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 /-! ## The bytes a dispatch reads -/
@@ -191,7 +191,7 @@ theorem blk_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     · exact rtMem_not_prot hm ((regP_table h hSr hrt hd hr').2.2 q hin).1
   · exact hsc ⟨r', hr', hin⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a block live at `σ` and off the scratches' lines is none the runtime could change there. -/
 theorem live_not_rtMem {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : DataMem} (hla : LiveApart σ d)
     {r : BitVec 64 × Nat} (hr : r ∈ σ.live) (hoff : OffLines T lines r) {q : BitVec 64} (hq : InRange r.1 r.2 q)

@@ -37,7 +37,7 @@ def LibRet [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (W Rel : M
     SavedOff (fun q ↦ C.own g q ∨ C.own g' q ∨ Rel m q) m m' ∧ HoleKept m m' ∧ m'.df = false ∧ Post g' m m') m st'
 
 section
-variable [Kraken.Labels] {G : Type} {rt : Runtime} {C : LibCalls G} {l : Label}
+variable [Host] {G : Type} {rt : Runtime} {C : LibCalls G} {l : Label}
   {Rl Wl Rel : MachineData → BitVec 64 → Prop} {Pre : MachineData → Prop} {Post : G → MachineData → MachineData → Prop}
 
 /-- `StartCallIn`'s post of the calls that keep: every live block and key, and every byte the library owns. -/

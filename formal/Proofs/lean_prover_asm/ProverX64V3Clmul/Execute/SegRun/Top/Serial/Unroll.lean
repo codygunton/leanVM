@@ -295,9 +295,9 @@ public section
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {E : Env} {b sp : BitVec 64} {N i : Nat}
+variable [Host] {E : Env} {b sp : BitVec 64} {N i : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The end of a loop of some at a time. -/
 theorem sub_val {x y : BitVec 64} {n r : Nat} (hx : x = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (hr : r ≤ n)
     (hy : y = BitVec.ofNat 64 r) : BinOp.apply .sub .W64 x y = BitVec.ofNat 64 (n - r) := by
@@ -379,24 +379,24 @@ theorem Cps.strS_val {K : Cps} (a : Nat) {y : Nat} (hp : E.vars K.src = sp) (he 
     simp only [add_apply]
     ac_rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The block by its name. -/
 theorem Gh.At.to {k : Gh} {g : Nat → BitVec 64} {o : Nat} {a i' b' : BitVec 64} (h : k.At g b' o a i') (e : b' = b) :
     k.At g b o a i' := e ▸ h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The next streams' address. -/
 theorem src_step {x : BitVec 64} {a n m : Nat} (h : x = sp + BitVec.ofNat 64 n) (e : n + a = m) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 a) x = sp + BitVec.ofNat 64 m := by
   rw [h, off_add, e]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The next cursors' index. -/
 theorem idx_step {x : BitVec 64} {a : Nat} (h : x = BitVec.ofNat 64 i) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 a) x = BitVec.ofNat 64 (i + a) := by
   rw [h, add_ofNat_apply, Nat.add_comm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The windows' ghosts from their values. -/
 theorem Gh.At.lp {k : Gh} {g : Nat → BitVec 64} {o z : Nat} {a i' : BitVec 64} (h : k.At g b o a i') (hz : g z = b)
     (ha : a = sp + BitVec.ofNat 64 (40 * i + 32 + o)) (hi : i' = BitVec.ofNat 64 i) :

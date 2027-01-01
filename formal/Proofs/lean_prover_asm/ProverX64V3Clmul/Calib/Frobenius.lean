@@ -129,7 +129,7 @@ theorem frobenius_specR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventu
     fun st1 hm1 hpc1 ↦ ?_
   refine Eventually.bindR ((exec_atAcc (R := fun st => Match env finish.out st.data ∧ PcOk env finish.exit _ st)
     hb16 finish.run hwf.toWFRo (fun _ h ↦ by rw [finish_exit] at h; cases h) hpc1 (Match.withBounds hm1 hlt) hRd hWr
-    fun st2 h1 h2 ↦ .done _ ⟨h1, h2⟩).of_imp hlift) fun st2 ⟨hm2, hpc2⟩ ↦ .done _ ?_
+    fun st2 h1 h2 ↦ .done _ ⟨h1, h2⟩).of_lift hlift) fun st2 ⟨hm2, hpc2⟩ ↦ .done _ ?_
   rw [finish_exit] at hpc2
   obtain ⟨hpc, hsp, hso, hsv⟩ :=
     leaf_done_ro hst hwf hm0 hm2 hpc2 finish_rsp finish_keeps finish_mem

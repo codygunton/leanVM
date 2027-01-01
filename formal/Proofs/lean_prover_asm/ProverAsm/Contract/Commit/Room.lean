@@ -172,6 +172,14 @@ theorem CallocTo.via {rt' : Runtime} {F : Prop} {Stp : MachineState → Prop} {n
 theorem Rooms.via {R : Nat → Runtime} {F : Prop} {Stp : MachineState → Prop} (h : Rooms R F S) : RoomsVia R (fun _ _ ↦ F) Stp S :=
   ⟨h.weak, fun n a hn ↦ (h.malloc n a hn).via, fun n a hn ↦ (h.calloc n a hn).via⟩
 
+/-- **A null answer has the host's cause too**: the contracts say it beside `F`. -/
+theorem Rooms.cause {R : Nat → Runtime} {F : Prop} (h : Rooms R F S) : Rooms R (F ∧ Host.refuses) S :=
+  ⟨h.weak,
+    fun n a hn σ m hm ↦ (h.malloc n a hn σ m hm).mono fun _ ⟨a1, a2, ⟨⟨σ', ha⟩, hf⟩, a3⟩ ↦
+      ⟨a1, a2, ⟨⟨σ', ha⟩, fun h0 ↦ ⟨hf h0, (ha.2.1.resolve_right fun hx ↦ hx.1 h0).2.2⟩⟩, a3⟩,
+    fun n a hn σ m hm ↦ (h.calloc n a hn σ m hm).mono fun _ ⟨a1, a2, ⟨⟨σ', ha, hz⟩, hf⟩, a3⟩ ↦
+      ⟨a1, a2, ⟨⟨σ', ha, hz⟩, fun h0 ↦ ⟨hf h0, (ha.2.1.resolve_right fun hx ↦ hx.1 h0).2.2⟩⟩, a3⟩⟩
+
 /-- **Each runtime with the C library's contracts**, whose allocations can always fail. -/
 theorem Rooms.const (hm : MallocSpec rt S) (hc : CallocSpec rt S) : Rooms (fun _ ↦ rt) True S :=
   ⟨fun _ ↦ Weaker.rfl, fun _ _ hn ↦ mallocTo_of hm hn, fun _ _ hn ↦ callocTo_of hc hn⟩

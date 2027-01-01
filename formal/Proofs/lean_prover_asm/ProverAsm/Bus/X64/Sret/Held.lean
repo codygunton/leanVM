@@ -54,7 +54,7 @@ def Rd (S rsz : Nat) (σ0 : RtState) (m0 : MachineData) (a : BitVec 64) : Prop :
   (m0.dmem.get? a).isSome ∧ ¬ σ0.own a ∧ ¬ scratchRet m0 S a ∧ ¬ InRange (reg m0 .rdi) rsz a
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The entry**: the runtime at `σ0`, a stack that holds the frame, the result's `rsz` bytes at RDI, the read-only
 regions `ro`. -/
@@ -115,7 +115,7 @@ theorem scratchRet_of_scratch {m : MachineData} {n : Nat} {a : BitVec 64} (h : s
   unfold scratchRet InRange
   omega
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc fsz rsz : Nat} {σ0 σ σ2 : RtState} {ro : List Blk}
+variable [Host] {rt : Runtime} {S Sc fsz rsz : Nat} {σ0 σ σ2 : RtState} {ro : List Blk}
   {m0 d d' d2 : MachineData} {bl came : List Blk} {W : BitVec 64 → Prop}
 
 /-! ## The entry's memory -/

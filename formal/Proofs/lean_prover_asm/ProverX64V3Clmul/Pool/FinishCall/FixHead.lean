@@ -49,7 +49,7 @@ theorem chunkW_pos (L T : Nat) : 0 < chunkW L T := by
 
 theorem chunkW_le (L T : Nat) : chunkW L T ≤ max L 1 := Nat.min_le_left _ _
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem eval_qS {L T : Nat} (hL : L < 2 ^ 63) (hT : 0 < T) (hT59 : T < 2 ^ 59)
     (hrax : env.regs .rax = BitVec.ofNat 64 (L / (32 * T)))
@@ -58,7 +58,7 @@ theorem eval_qS {L T : Nat} (hL : L < 2 ^ 63) (hT : 0 < T) (hT59 : T < 2 ^ 59)
   simp only [qS, Sym.eval, SBool.eval, hrax, hrdx]
   exact cnt_apply (by omega) (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem chunkQ_le (L T : Nat) (hT : 0 < T) : chunkQ L T ≤ L := by
   unfold chunkQ
   rcases Nat.eq_zero_or_pos L with h | h
@@ -225,7 +225,7 @@ theorem off_window {lo hi a b : Nat} (hl : (lo = 720 ∧ hi = 808) ∨ (lo = 824
   rcases hl with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   exacts [h.1, h.2.1, h.2.2]
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem renv_ptr {R : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
     {vars : Nat → BitVec 64} {ret : BitVec 64} (o : Nat) :
@@ -295,14 +295,14 @@ theorem head_out {R it : BitVec 64} {st st' : MachineData} {vars : Nat → BitVe
     rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; omega)]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem udiv32_ofNat {n w : Nat} (hn : n < 2 ^ 32) (hw : w < 2 ^ 32) :
     udivW .W32 (BitVec.ofNat 64 n) (BitVec.ofNat 64 w) = BitVec.ofNat 64 (n / w) ∧
       umodW .W32 (BitVec.ofNat 64 n) (BitVec.ofNat 64 w) = BitVec.ofNat 64 (n % w) := by
   simp [udivW, umodW, low, Width.bits, Nat.mod_eq_of_lt (show n < 4294967296 by omega),
     Nat.mod_eq_of_lt (show w < 4294967296 by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low_ne_zero {w : Width} (hw : w = .W32 ∨ w = .W64) {x : Nat} (h0 : 0 < x)
     (hx : x < 2 ^ 32) : low w (BitVec.ofNat 64 x) ≠ 0 := by
   intro h

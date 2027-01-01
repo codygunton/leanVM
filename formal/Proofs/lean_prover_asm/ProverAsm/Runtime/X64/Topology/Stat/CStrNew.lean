@@ -109,7 +109,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {L : List Blk} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {L : List Blk} {m0 m m1 : MachineData}
   {kr : List (Reg64 × BitVec 64)} {ret : BitVec 64}
 
 theorem Entry.fn (he : Entry rt S σ0 m0) (hS : 80 ≤ S) : Fn rt S 80 σ0 [] (wsN m0) rsN m0 where
@@ -196,7 +196,7 @@ theorem Entry.len_lt (he : Entry rt S σ0 m0) (hS : 80 ≤ S) {E : Env}
     rw [toNat_add_of_lt (by omega)]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The count's successor. -/
 theorem len_succ (h : len m0 + 1 < 2 ^ 63) : (reg m0 .rdx + BitVec.ofNat 64 1).toNat = len m0 + 1 := by
   have h1 : (reg m0 .rdx).toNat + 1 < 2 ^ 64 := Nat.lt_trans h (by decide)

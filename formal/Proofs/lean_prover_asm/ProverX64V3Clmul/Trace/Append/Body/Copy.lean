@@ -111,7 +111,7 @@ theorem CopyOk.as [Host] {T : Tab} {cc : CopyCuts} (h : CopyOk T cc) : CopyAs .i
 /-! ## The states -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The copy's state**, `i` pointers copied: the resize done (`C` chunks of pointers `cp`), `dst` a
 live block of `8 C` bytes at `p`, none of them the buffer's, a chunk's or, but the old buffer's, a
@@ -210,7 +210,7 @@ local macro "copy_decide" : tactic =>
 /-! ## What the copy keeps -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The resize's state survives** a change of memory in bytes `D` of live blocks, none the
 buffer's or, but the old buffer's, a block of the start's. -/

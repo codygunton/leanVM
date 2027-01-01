@@ -98,7 +98,7 @@ theorem go_stop : wZm.S0.reg .rdi = some (.lit 8) := by
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {E : Env} {x : Sym} {a b L : Nat}
+variable [Host] {E : Env} {x : Sym} {a b L : Nat}
 
 /-- The frame's growth, as the code computes it. -/
 theorem lowS_val (h61 : (E.vars 61).toNat / 2 ^ 32 = a) (h47 : (E.vars 47).toNat / 2 ^ 32 = b) :

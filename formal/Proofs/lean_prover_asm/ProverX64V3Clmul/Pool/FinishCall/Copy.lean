@@ -199,7 +199,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {R it b base : BitVec 64} {L : Nat} {d0 : DataMem}
+variable [Host] {R it b base : BitVec 64} {L : Nat} {d0 : DataMem}
 
 /-- The copy's walks' facts at a step from output `c`, `Ns` bytes of outputs and `Nd` of buffer. -/
 theorem copy_env (h : CopyCtx R it b base L d0) {m : MachineData} {c : Nat}
@@ -228,7 +228,7 @@ theorem addMul_eval {env : Env} {x y : Reg64} {a : BitVec 64} {c s : Nat} (hx : 
   show BinOp.apply .add .W64 (env.regs x) (BinOp.apply .mul .W64 (env.regs y) (BitVec.ofNat 64 s)) = _
   rw [hx, hy, ProverX64V3Clmul.Trace.mul_apply, ProverX64V3Clmul.Trace.add_apply, Nat.mul_comm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sub_ofNat_lt {c L : Nat} (hc : c < L) (hL : L < 2 ^ 64) :
     BinOp.apply .sub .W64 (BitVec.ofNat 64 c) (BitVec.ofNat 64 L) = BitVec.ofNat 64 (2 ^ 64 - (L - c)) := by
   apply BitVec.eq_of_toNat_eq
@@ -254,7 +254,7 @@ theorem rest_eval {env : Env} {c L : Nat} (hc : c < L) (hL : L < 2 ^ 64)
     · rw [decide_eq_true h5]; rfl
     · rw [decide_eq_false h5, decide_eq_true (by omega)]; rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and3_ofNat (L : Nat) (hL : L < 2 ^ 64) :
     BinOp.apply .and .W64 (BitVec.ofNat 64 L) (BitVec.ofNat 64 3) = BitVec.ofNat 64 (L % 4) := by
   apply BitVec.eq_of_toNat_eq
@@ -263,7 +263,7 @@ theorem and3_ofNat (L : Nat) (hL : L < 2 ^ 64) :
   rw [Nat.mod_eq_of_lt hL, Nat.mod_eq_of_lt (show 3 < 2 ^ 64 by decide), h3,
     Nat.mod_eq_of_lt (show L % 4 < 2 ^ 64 by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `L` with its low `j` bits clear, for `L < 2 ^ K`: the masks `run`'s vector copy uses. -/
 theorem and_maskK {K L j : Nat} (hL : L < 2 ^ K) (hj : j ≤ K) :
     L &&& (2 ^ K - 2 ^ j) = 2 ^ j * (L / 2 ^ j) := by
@@ -282,11 +282,11 @@ theorem and_maskK {K L j : Nat} (hL : L < 2 ^ K) (hj : j ≤ K) :
       simp [hi, this]
   · simp [hi]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and_mask {L j : Nat} (hL : L < 2 ^ 55) (hj : j ≤ 55) :
     L &&& (2 ^ 55 - 2 ^ j) = 2 ^ j * (L / 2 ^ j) := and_maskK hL hj
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bits `2` and `3` of a byte clear: fewer than `4` past a multiple of `16`. -/
 theorem and12 (x : Nat) : x &&& 12 = 4 * (x % 16 / 4) := by
   have h1 : x &&& 12 = (x % 2 ^ 4) &&& (2 ^ 4 - 2 ^ 2) := by
@@ -295,7 +295,7 @@ theorem and12 (x : Nat) : x &&& 12 = 4 * (x % 16 / 4) := by
   rw [h1, and_maskK (Nat.mod_lt _ (by decide)) (by decide)]
   norm_num
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and_mask_apply {L j : Nat} (hL : L < 2 ^ 55) (hj : j ≤ 55) :
     BinOp.apply .and .W64 (BitVec.ofNat 64 L) (BitVec.ofNat 64 (2 ^ 55 - 2 ^ j)) =
       BitVec.ofNat 64 (2 ^ j * (L / 2 ^ j)) := by
@@ -308,7 +308,7 @@ theorem and_mask_apply {L j : Nat} (hL : L < 2 ^ 55) (hj : j ≤ 55) :
     and_mask hL hj,
     Nat.mod_eq_of_lt (show 2 ^ j * (L / 2 ^ j) < 2 ^ 64 by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem outW_off (base : BitVec 64) (c o : Nat) :
     outW base c + BitVec.ofNat 64 o = base + BitVec.ofNat 64 (584 * c + 32 + o) := by
   rw [outW, BitVec.add_assoc, ← BitVec.ofNat_add]

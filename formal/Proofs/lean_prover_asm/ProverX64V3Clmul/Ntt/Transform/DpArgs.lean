@@ -79,7 +79,7 @@ public structure Call.IpByte [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop w
 public section
 
 section
-variable [Kraken.Labels] {StpS : MachineState → Prop} {c : Call} {ev tb : BitVec 64}
+variable [Host] {StpS : MachineState → Prop} {c : Call} {ev tb : BitVec 64}
 
 /-- The window is one of the job's regions. -/
 theorem Call.ip_win : winRegion c.a.w c.a.numNtts c.a.windowRows ∈ (c.ipArgs ev tb).rs := by

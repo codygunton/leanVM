@@ -43,7 +43,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : SCtx} {x : St} {tmp : List Region} {m m' : MachineData}
+variable [Host] {c : SCtx} {x : St} {tmp : List Region} {m m' : MachineData}
   {rt : Runtime} {S : Nat} {σ σ' : RtState}
 
 /-- An `RtPostRel` with an equivalent gift and release. -/
@@ -51,7 +51,7 @@ theorem rtPost_gift {G G' R R' : BitVec 64 → Prop} (h : RtPostRel rt S σ σ' 
     (e' : ∀ q, R q ↔ R' q) : RtPostRel rt S σ σ' G' R' m m' := by
   rwa [show G = G' from funext fun q ↦ propext (e q), show R = R' from funext fun q ↦ propext (e' q)] at h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- One region's bytes. -/
 theorem inRegions_one {r : Region} {q : BitVec 64} : InRegions [r] q ↔ InRange r.1 r.2 q :=
   ⟨fun ⟨b, hb, hq⟩ ↦ by rwa [List.mem_singleton.1 hb] at hq, fun h ↦ ⟨r, List.mem_singleton_self _, h⟩⟩
@@ -92,7 +92,7 @@ theorem SInv.freed (h : SInv c x tmp m) (P : c.Pre) (hr : rspOf m = c.F ∨ rspO
     hhole hdf
   exact ⟨h1, fun q hq ↦ h2 q (hq.imp_left fun h ↦ ⟨h.1, h.2, id⟩)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A frame's byte past the locals is the caller's. -/
 theorem SCtx.F_160 (c : SCtx) (i : Nat) :
     c.F + BitVec.ofNat 64 (160 + i) = c.R + BitVec.ofNat 64 i := by

@@ -92,7 +92,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Host] {env : Env} {S : SState} {m : MachineData}
 
 /-- **A word a block wrote**: the 8 bytes from `off` of region `r` all from one write of `v`. -/
 theorem W_of_findWrite (hm : Match env S m) {r off n : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, n))
@@ -155,7 +155,7 @@ end
 /-! ## The contract's hypotheses and goal -/
 
 @[expose] public section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`standard`'s entry state**: `StandardPre`, and the facts `StandardPre` does not state yet (the statement's
 next round adds them): the direction flag clear and RSP `8` modulo `16` at the entry, as the System V ABI has

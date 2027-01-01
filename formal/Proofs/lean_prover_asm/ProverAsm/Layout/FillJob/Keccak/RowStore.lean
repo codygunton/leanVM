@@ -93,7 +93,7 @@ def LastChk (A : Cut2) : Prop :=
     | _ => false) = true
 
 section
-variable [Kraken.Labels] (J : Job)
+variable [Host] (J : Job)
 
 /-- **The buffer with the first `m` columns of row `j` written**, the rows before it whole. -/
 def BufP (j m : Nat) (d : DataMem) : Prop :=

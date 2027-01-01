@@ -36,7 +36,7 @@ def PC [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Na
     Built rt σ0 m0 σ d (h - 1) c (xs g)
 
 /-- After `malloc(640)`: RAX (29) null, or the node's new block. -/
-def Pim [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node) :
+def Pim [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => (g 29 = 0 ∧ PC rt σ0 m0 h n (fun _ => []) g d ∧ Host.refuses) ∨
     (g 29 ≠ 0 ∧ PC rt σ0 m0 h n (fun g => [(g 29, 640)]) g d)

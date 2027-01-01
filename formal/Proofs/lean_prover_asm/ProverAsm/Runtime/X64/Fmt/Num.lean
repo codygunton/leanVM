@@ -73,23 +73,23 @@ private theorem lit32 {k : Nat} (h : k < 2 ^ 32) : (BitVec.ofNat 64 k).toNat % 2
 /-! ## The operations as numbers -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem sub32 (x y : BitVec 64) : (BinOp.apply .sub .W32 x y).toNat =
     (2 ^ 32 - y.toNat % 2 ^ 32 + x.toNat % 2 ^ 32) % 2 ^ 32 := by
   show ((x.setWidth 32 - y.setWidth 32).setWidth 64).toNat = _
   rw [BitVec.toNat_setWidth, BitVec.toNat_sub, BitVec.toNat_setWidth, BitVec.toNat_setWidth]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem mul32 (x y : BitVec 64) : (BinOp.apply .mul .W32 x y).toNat =
     x.toNat % 2 ^ 32 * (y.toNat % 2 ^ 32) % 2 ^ 32 := by
   show ((x.setWidth 32 * y.setWidth 32).setWidth 64).toNat = _
   rw [BitVec.toNat_setWidth, BitVec.toNat_mul, BitVec.toNat_setWidth, BitVec.toNat_setWidth]
   exact Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mod_lt _ (by decide)) (by decide))
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem shr32 (x : BitVec 64) {k : Nat} (hk : shiftCount .W32 (BitVec.ofNat 64 k) = k) :
     (BinOp.apply .shr .W32 x (BitVec.ofNat 64 k)).toNat = x.toNat % 2 ^ 32 / 2 ^ k := by
   show ((x.setWidth 32 >>> shiftCount .W32 (BitVec.ofNat 64 k)).setWidth 64).toNat = _
@@ -97,48 +97,48 @@ private theorem shr32 (x : BitVec 64) {k : Nat} (hk : shiftCount .W32 (BitVec.of
   exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _)
     (Nat.lt_of_lt_of_le (Nat.mod_lt _ (by decide)) (by decide)))
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem shr64 (x : BitVec 64) {k : Nat} (hk : shiftCount .W64 (BitVec.ofNat 64 k) = k) :
     (BinOp.apply .shr .W64 x (BitVec.ofNat 64 k)).toNat = x.toNat / 2 ^ k := by
   show ((x.setWidth 64 >>> shiftCount .W64 (BitVec.ofNat 64 k)).setWidth 64).toNat = _
   rw [hk, BitVec.setWidth_eq, BitVec.setWidth_eq, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem mul64 (x y : BitVec 64) : (BinOp.apply .mul .W64 x y).toNat = x.toNat * y.toNat % 2 ^ 64 := by
   show ((x.setWidth 64 * y.setWidth 64).setWidth 64).toNat = _
   rw [BitVec.setWidth_eq, BitVec.setWidth_eq, BitVec.setWidth_eq, BitVec.toNat_mul]
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem mulhi64 (x y : BitVec 64) :
     BinOp.apply .mulhi .W64 x y = BitVec.ofNat 64 (x.toNat * y.toNat / 2 ^ 64) := by
   simp [BinOp.apply, low, ext]
   simp only [BitVec.unsigned, Int.shiftRight_eq_div_pow]; norm_cast
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem trunc32 (x : BitVec 64) : (UnOp.apply .trunc .W32 x).toNat = x.toNat % 2 ^ 32 := by
   show ((x.setWidth 32).setWidth 64).toNat = _
   rw [BitVec.toNat_setWidth, BitVec.toNat_setWidth]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem trunc16 (x : BitVec 64) : (UnOp.apply .trunc .W16 x).toNat = x.toNat % 2 ^ 16 := by
   show ((x.setWidth 16).setWidth 64).toNat = _
   rw [BitVec.toNat_setWidth, BitVec.toNat_setWidth]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem trunc8 (x : BitVec 64) : (UnOp.apply .trunc .W8 x).toNat = x.toNat % 2 ^ 8 := by
   show ((x.setWidth 8).setWidth 64).toNat = _
   rw [BitVec.toNat_setWidth, BitVec.toNat_setWidth]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem zext16 (x : BitVec 64) : (UnOp.apply (.zext .W16) .W32 x).toNat = x.toNat % 2 ^ 16 := by
   show (((x.setWidth 16).setWidth 32).setWidth 64).toNat = _
   rw [BitVec.toNat_setWidth, BitVec.toNat_setWidth, BitVec.toNat_setWidth]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem zext8 (x : BitVec 64) : (UnOp.apply (.zext .W8) .W32 x).toNat = x.toNat % 2 ^ 8 := by
   show (((x.setWidth 8).setWidth 32).setWidth 64).toNat = _
   rw [BitVec.toNat_setWidth, BitVec.toNat_setWidth, BitVec.toNat_setWidth]
@@ -286,7 +286,7 @@ end
 /-! ## The edges' values -/
 
 section
-variable [Kraken.Labels] {env : Env} {f : Fn}
+variable [Host] {env : Env} {f : Fn}
 
 private theorem r_eval (hs : f.Sem) (h : (env.vars 21).toNat < f.max) :
     ((rE f).eval env).toNat = (env.vars 21).toNat % 10000 := by
@@ -341,7 +341,7 @@ private theorem pair_eval {x : Sym} {i : Nat} (h : (x.eval env).toNat = i) :
 
 /-! ## The loaded digits -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A number the environment loads.** -/
 theorem load_wordN {r o n v : Nat} (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) n v) :
     env.load r o n = BitVec.ofNat 64 v := by
