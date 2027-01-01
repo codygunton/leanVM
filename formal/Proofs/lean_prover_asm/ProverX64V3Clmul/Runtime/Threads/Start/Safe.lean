@@ -33,7 +33,7 @@ def EndBy (r : Run (arch lib Call Spawn)) (i n : Nat) (F : BitVec 64 → Prop) (
     (x0 num m M : Nat) : Prop :=
   ∃ n', m ≤ n' ∧ n' ≤ M ∧ Lift.Quiet r i F n n' ∧ Lift.AtomOn r i n n n' ∧
     ∃ t', (r.s n').thr i = some t' ∧ t'.mode = .run ∧
-      StartEnd sp tb p wp tp x0 num (view t'.st ((r.s n').view (arch lib Call Spawn) i))
+      StartEnd lib sp tb p wp tp x0 num (view t'.st ((r.s n').view (arch lib Call Spawn) i))
 
 /-- **Stage `j` advances, up to `M`**: from a position of the start at `m ≤ M` (`SPos`, its steps from `n` reading
 `Rd`) at stage `j` on its view (the others holding `o m` of the count's references), thread `i` runs at `M` from a

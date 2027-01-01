@@ -465,6 +465,25 @@ def startW [Kraken.Labels] (e : BitVec 64) (pc : Int64) (m : MachineData) (q : B
 /-- The key argument of a pthread call: EDI, an `unsigned int`. -/
 def keyOf (m : MachineData) : Nat := ((reg m .rdi).setWidth 32).toNat
 
+/-- **The C library ends the process**: the machine is at the entry of `abort`, called from a place in `lib`, the
+library's code. Rust's own abort is not meant: std's `abort_internal` calls `abort` from the program's code. (Lane B's
+text, `ATEXIT-END.diff`, with `lib` the library's places; this copy goes with the one rebuild.) -/
+def FatalStop [Kraken.Labels] (lib : Int64 → Prop) (st : MachineState) : Prop :=
+  st.pc = Kraken.label! "abort" ∧ lib (retOf st.data)
+
+/-- **A call of the C library at `st` that may end the process** (the library's state `g`, its named writes `W`):
+every state at which the library ends the process (`FatalStop lib`), its RSP and return address within the call's
+own stack below the caller's return address, memory changed only on `libWr` and the bytes the library owns before or
+after, the hole still unmapped, is an end of the call, at any library state `g'`. glibc's
+`__cxa_thread_atexit_impl` ends so when it has no memory for the destructor's record (`calloc(1, 32)` refused, then
+`__libc_fatal`: the sequential `DtorNoMemory` names the cause; in the thread model the end is allowed at every such
+call). -/
+def FatalEnd [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (lib : Int64 → Prop)
+    (W : MachineData → BitVec 64 → Prop) (g : G) (st : MachineState) (P : G → MachineState → Prop) : Prop :=
+  ∀ g' st', FatalStop lib st' → (∀ j < 8, scratchRet st.data rt.budget (rspOf st'.data + BitVec.ofNat 64 j)) →
+    SameOutside st.data.dmem st'.data.dmem (fun q ↦ libWr rt W st.data q ∨ C.own g q ∨ C.own g' q) →
+    HoleKept st.data st'.data → P g' st'
+
 /-- **The pthread and `atexit` calls of a worker's start**, each one step of its contract (`LibCallAt`) by the thread
 whose block is at `tb`, its `errno` word at `tb + off`, `B` the live blocks and `K` the live pthread keys of the
 library's state; all keep every live block and key but as said, and hand no byte of the library's to the caller: each
@@ -473,20 +492,21 @@ data, stay its own):
 
 - `__cxa_thread_atexit_impl(dtor, obj, dso)`: RDX the address of `__dso_handle`'s word (`dsoHandleWordLabel`; with
   `0` glibc can follow a null pointer); it may write the `errno` word (`startW`), and nothing more (`RtCallIn`'s
-  clause, `ATEXIT-OWN`);
+  clause, `ATEXIT-OWN`); it returns EAX `0`, or the library ends the process (`FatalEnd`, `lib` its places);
 - `pthread_self()`: any word; `pthread_setname_np(h, name)`: `name` a string of at most 15 bytes and its zero, the
   result not stated; `pthread_setspecific(key, v)`: `key` live, EAX `0` or an error number, the `errno` word written;
   `pthread_key_delete(key)`: `key` live, EAX `0`, and it alone may die; `pthread_key_create(out, dtor)`: on EAX `0`,
   the 4 bytes at `out` hold a live key that was not live before (`PthreadCallIn`). `STD-KEY` (a nonzero `DTORS` is a
   live key) is not here: the library does not read `DTORS`, and a proof that needs it takes it of the others. -/
-def StartCallIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off tb : BitVec 64)
+def StartCallIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (lib : Int64 → Prop) (off tb : BitVec 64)
     (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (g : G) (st : MachineState)
     (P : G → MachineState → Prop) : Prop :=
   let no : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
   let keep : G → MachineData → MachineData → Prop := fun g' _ _ ↦
     LiveKept B K (fun _ ↦ False) g g' ∧ ∀ q, C.own g q → C.own g' q
-  LibCallAt rt C "__cxa_thread_atexit_impl" no (fun _ ↦ InRange (tb + off) 4) no
-    (fun m ↦ reg m .rdx = addrOf dsoHandleWordLabel) keep g st P ∨
+  (LibCallAt rt C "__cxa_thread_atexit_impl" no (fun _ ↦ InRange (tb + off) 4) no
+    (fun m ↦ reg m .rdx = addrOf dsoHandleWordLabel) (fun g' m m' ↦ keep g' m m' ∧ (reg m' .rax).setWidth 32 = 0)
+    g st P ∧ FatalEnd rt C lib (fun _ ↦ InRange (tb + off) 4) g st P) ∨
   LibCallAt rt C "pthread_self" no no no (fun _ ↦ True) keep g st P ∨
   LibCallAt rt C "pthread_setname_np" (fun m ↦ InRange (reg m .rsi) 16) no no
     (fun m ↦ Mapped m.dmem (reg m .rsi) 16 ∧ NoWrap (reg m .rsi) 16 ∧
@@ -504,12 +524,13 @@ def StartCallIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off 
 /-- **The pthread and `atexit` calls of a worker's start in the thread model** (trusted): at each of their entries
 (`StartPc`) a call by any thread is `StartCallIn` on the thread's view and the library's state, reading `libRd` and
 writing `libWr` with the footprints `startR` and `startW` (the thread's `errno` word `off` from its block, as
-`ErrnoCalls`); and a call whose contract's premises hold returns. -/
-def StartCalls [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 64)
+`ErrnoCalls`); and a call whose contract's premises hold returns (`__cxa_thread_atexit_impl` also may end the
+process, `lib` the library's places). -/
+def StartCalls [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (lib : Int64 → Prop) (off : BitVec 64)
     (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) : Prop :=
   ∀ tb g st, StartPc st.pc →
     C.rd tb g st = libRd rt (startR st.pc) st.data ∧ C.wr tb g st = libWr rt (startW (tb + off) st.pc) st.data ∧
-      (∀ P, C.call tb g st P ↔ StartCallIn rt C off tb B K g st P) ∧
+      (∀ P, C.call tb g st P ↔ StartCallIn rt C lib off tb B K g st P) ∧
       (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')
 
 /-- The address `pc` is an entry of the allocator `A`: an allocation or `free`. -/
@@ -641,14 +662,14 @@ is linked with): every clause that names a thread's `errno` word takes it `off` 
 pthread calls and the allocator share the live blocks `B` and keys `K`. The clauses: `memcpy`, `memmove`, `memset` and
 `bcmp` (`MemCalls`), `__tls_get_addr` (`TlsCalls`), `__errno_location` (`ErrnoCalls`), the futex (`FutexCalls`), a
 worker's start's pthread and `atexit` calls (`StartCalls`) and glibc's allocator with the Host's image (`AllocCalls`),
-their entries apart (`LibApart`, `StartApart`). -/
-structure LibContracts [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 64)
+their entries apart (`LibApart`, `StartApart`); `lib` the library's places, where a fatal end is called from. -/
+structure LibContracts [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (lib : Int64 → Prop) (off : BitVec 64)
     (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) : Prop where
   mem : MemCalls rt C
   tls : TlsCalls rt C off
   errno : ErrnoCalls rt C off
   futex : FutexCalls rt C off
-  start : StartCalls rt C off B K
+  start : StartCalls rt C lib off B K
   alloc : AllocCalls rt glibcAlloc C off B K HostImage
   libApart : LibApart
   startApart : StartApart glibcAlloc
@@ -656,8 +677,8 @@ structure LibContracts [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (off : 
 /-- **The library's calls meet their contracts at the `errno` offset `off`** (`LibContracts`, for some live blocks and
 keys of the library's state): the one premise on the library's calls of `DrainEnds` and `StartSafe`, which take it at
 the layout's offset, so that `__errno_location`'s word and the word the other calls may write are one. -/
-def LibModel [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 64) : Prop :=
-  ∃ B K, LibContracts rt C off B K
+def LibModel [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (lib : Int64 → Prop) (off : BitVec 64) : Prop :=
+  ∃ B K, LibContracts rt C lib off B K
 
 /-- **A thread's `__tls_get_addr` returns its own block**: `tb` plus the offset in the `tls_index`. -/
 theorem tls_own [Host] {G : Type} {lib : Int64 → Prop}
@@ -889,10 +910,10 @@ holds of a library that owns none of the threads' own bytes of `L` (`OwnApart`, 
 them, so no use of it can choose fewer; and `L` is tied to the real threads: each thread's block is `L`'s
 (`ThreadsAt`: `Thr.tb`, which its `__tls_get_addr` returns), its stack holds its RSP at the start, and its `errno`
 word is where its `__errno_location` says, the library's calls meeting their contracts at that offset
-(`LibModel rt Call L.errnoOff`, `ErrnoCalls` among them; the runtime's stack budget `rt`). -/
+(`LibModel rt Call lib L.errnoOff`, `ErrnoCalls` among them; the runtime's stack budget `rt`). -/
 def DrainEnds (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
     (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64) : Prop :=
-  ThreadsAt lib Call Spawn L S0 → LibModel rt Call L.errnoOff → OwnApart Call (ThreadsOwn L) →
+  ThreadsAt lib Call Spawn L S0 → LibModel rt Call lib L.errnoOff → OwnApart Call (ThreadsOwn L) →
   (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r ∧ LibOff lib Call Spawn r) ∧
     Ends (arch lib Call Spawn) AbortStop PanicStop S0 (fun l ↦ l.pc = out)
       (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Opens L) (KeepMine lib Call Spawn L H) (fun l ↦ l.pc ∈ A)

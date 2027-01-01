@@ -375,12 +375,12 @@ theorem plt_tls {S' : SState} {off : BitVec 64} (hT : TlsCalls rt Call off)
 (`startIn_atexit`, `startIn_self`, `startIn_setname`, `startIn_setspecific`, `startIn_keyDelete`,
 `startIn_keyCreate`), its named writes `Wl` holding `startW`'s. -/
 theorem start_cut {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
-    (hS : StartCalls rt Call off B K) {l : Label}
+    (hS : StartCalls rt Call lib off B K) {l : Label}
     (hlm : l ∈ startLabels) {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
     {Post : G → G → MachineData → MachineData → Prop}
     (hWs : ∀ g m q, startW (tb + off) (Kraken.label! l) m q → Wl g m q)
     (hin : ∀ g st Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g st Q →
-      StartCallIn rt Call off tb B K g st Q) :
+      StartCallIn rt Call lib off tb B K g st Q) :
     ∀ g (s : MachineState), Lg g → s.pc = Kraken.label! l →
       (∀ q, Call.wr tb g s q → libWr rt (Wl g) s.data q) ∧
       (∀ Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g s Q → Call.call tb g s Q) ∧
@@ -445,7 +445,7 @@ theorem stk_rd {q : BitVec 64} (h : StkOf L i q) : StartRd L i box tp dp p wp np
 
 /-- **What a `StartCalls` entry reads** (`StartCalls`' `rd`): its stack and `startR`'s bytes. -/
 theorem start_rd {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
-    (hS : StartCalls rt Call off B K) {g : G}
+    (hS : StartCalls rt Call lib off B K) {g : G}
     {s : MachineState} (hpc : StartPc s.pc) : ∀ q, Call.rd tb g s q → libRd rt (startR s.pc) s.data q :=
   fun q hq ↦ by rw [(hS tb g s hpc).1] at hq; exact hq
 
@@ -484,7 +484,7 @@ theorem site_atom {Rn Wn : G → MachineData → BitVec 64 → Prop} {W : BitVec
 name, in the thread's frame) kept, `startW` (`pthread_key_create`'s out word, the thread's `errno` word at
 `tb + off`) in `W`. -/
 theorem start_atom {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
-    (hS : StartCalls rt Call off B K)
+    (hS : StartCalls rt Call lib off B K)
     {W : BitVec 64 → Prop} {l : Label} (hlm : l ∈ startLabels)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o (Kraken.label! l) u st) (hl : lib st.pc)

@@ -1713,7 +1713,7 @@ theorem loop_placed_eq {k k' : Nat} (hp : Placed Closure0Closure1Closure12.code 
 
 /-- Thread `i` stands at `n` at an end of its start (`StartEnd`), running. -/
 def StartEndAt (r : Run (arch lib Call Spawn)) (i : Nat) (sp0 tb p wp t : BitVec 64) (x0 num n : Nat) : Prop :=
-  ∃ t', (r.s n).thr i = some t' ∧ t'.mode = .run ∧ Start.StartEnd sp0 tb p wp t x0 num (view t'.st (Vw r i n))
+  ∃ t', (r.s n).thr i = some t' ∧ t'.mode = .run ∧ Start.StartEnd lib sp0 tb p wp t x0 num (view t'.st (Vw r i n))
 
 /-- **Before its start's first end the worker is at no place of the way back.** -/
 def StartPcOff (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (sp0 tb p wp t : BitVec 64) (x0 num n_s : Nat) :
@@ -1757,6 +1757,8 @@ theorem not_back_end {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {F : Bi
   | alloc hal =>
     exact not_back_stop hp hst0 (st := view t'.st (Vw r i n))
       ⟨_, by simp [stopEntries, handleAllocErrorLabel], hal⟩ hbp
+  | fatal hf =>
+    exact not_back_stop hp hst0 (st := view t'.st (Vw r i n)) ⟨_, by simp [stopEntries], hf.1⟩ hbp
   | ready code at_ =>
     have at_ : t'.st.pc = Host.addrOf (k + 51) := by rw [loop_placed_eq hp code] at at_; exact at_
     rw [at_] at hbp
@@ -1846,6 +1848,15 @@ theorem worker_off_start {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp
       · exact absurd hB (hR (m + 1) hn2).2
     | alloc hal =>
       have hstop : AtStop (view t'.st (Vw r i n₁)) := ⟨_, by simp [stopEntries, handleAllocErrorLabel], hal⟩
+      rcases Nat.lt_or_ge m n₁ with h | h
+      · refine ⟨hqb m h, fun hB ↦ ?_⟩
+        obtain ⟨t'', ht'', hbp⟩ := hB
+        rw [show m + 1 = n₁ by omega, ht'] at ht''; cases ht''
+        exact absurd hbp (not_back_stop hp hst0 hstop)
+      · exact absurd ⟨t', ht', hstop⟩ (hst n₁ h)
+    | fatal hf =>
+      -- the C library's `abort`: a stop entry, as `alloc`'s
+      have hstop : AtStop (view t'.st (Vw r i n₁)) := ⟨_, by simp [stopEntries], hf.1⟩
       rcases Nat.lt_or_ge m n₁ with h | h
       · refine ⟨hqb m h, fun hB ↦ ?_⟩
         obtain ⟨t'', ht'', hbp⟩ := hB

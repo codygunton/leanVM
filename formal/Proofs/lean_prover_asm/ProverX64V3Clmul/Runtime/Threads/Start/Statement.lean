@@ -15,6 +15,8 @@ writing no byte of `F` and meeting `Atomic`'s clauses:
   `pthread_setspecific` or `pthread_key_delete`, or the message on keys after a failed `pthread_key_create`);
 - `alloc`: an allocation failed (`handle_alloc_error`; `register`'s list of destructors, which would grow, is the
   fallback for a library without `__cxa_thread_atexit_impl`, not reached: `Start/Callees.lean`);
+- `fatal`: the C library ended the process (`FatalStop`: `abort` called from the library's places `lib`), as
+  `__cxa_thread_atexit_impl` does when it has no memory for the destructor's record;
 - `ready`: the first generation load of the pool's loop (`Closure0Closure1Closure12`, directive 51, asm 233803),
   with RSP `sp - 376`, R14 the pool `p`, R13 `0`, and on the thread's view `WORKER_ID` its number, `IN_TASK` `1`,
   `CURRENT` the handle `t` plus `16`, the worker's entry of the workers' array holding `t` with its `Once` word `0`
@@ -143,11 +145,12 @@ structure StartRecord (d : DataMem) (p wp : BitVec 64) (num : Nat) : Prop where
   once : WordAt d (onceAddr wp num) 4 3
   handle : Mapped d (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8
 
-/-- **How a worker's start ends**, at the state `st` (the thread's state on its view); `sp` its RSP at
-`thread_start`'s entry, `tb` its block of thread-local storage, `p` the pool, `wp` the workers' array, `t` its handle,
-`x0` the handle's strong count at the start, `num` its number. -/
-inductive StartEnd [Host] (sp tb p wp t : BitVec 64) (x0 num : Nat) (st : MachineState) : Prop
+/-- **How a worker's start ends**, at the state `st` (the thread's state on its view); `lib` the C library's places,
+`sp` its RSP at `thread_start`'s entry, `tb` its block of thread-local storage, `p` the pool, `wp` the workers'
+array, `t` its handle, `x0` the handle's strong count at the start, `num` its number. -/
+inductive StartEnd [Host] (lib : Int64 → Prop) (sp tb p wp t : BitVec 64) (x0 num : Nat) (st : MachineState) : Prop
   | refused (at_ : Spawn.StartRefused st)
+  | fatal (at_ : FatalStop lib st)
   | alloc (at_ : st.pc = Kraken.label! handleAllocErrorLabel)
   | ready {k : Nat} (code : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code k)
       (at_ : st.pc = Host.addrOf (k + 51)) (rsp : rspOf st.data = sp - 376#64) (pool : reg st.data .r14 = p)
@@ -338,7 +341,7 @@ def StartSafeAt (r : Run (arch lib Call Spawn)) (i n : Nat) (F : BitVec 64 → P
   (DrainWalk.RunsAt r i n (F := F) M ∧ ∃ t', (r.s M).thr i = some t' ∧ StartPlace lib t'.st.pc) ∨
     ∃ n', n ≤ n' ∧ n' ≤ M ∧ Lift.Quiet r i F n n' ∧ Lift.AtomOn r i n n n' ∧
     ∃ t', (r.s n').thr i = some t' ∧ t'.mode = .run ∧
-      StartEnd sp tb p wp t x0 num (view t'.st ((r.s n').view (arch lib Call Spawn) i))
+      StartEnd lib sp tb p wp t x0 num (view t'.st ((r.s n').view (arch lib Call Spawn) i))
 
 variable (lib Call Spawn) in
 /-- **The start's statement** (`start_safe`'s shape), the pool's threads at `L`, the runtime's stack budget `rt`, the
@@ -356,7 +359,7 @@ allowing the thread's writes `StartWr`, which hold no byte of `F`) and dropping 
 library's state in `Lg` at each moment, is at `StartSafeAt` at `M`. -/
 def StartSafe (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (Lg : G → Prop)
     (R : DataMem → DataMem → Prop) (F : BitVec 64 → Prop) : Prop :=
-  ThreadsAt lib Call Spawn L S0 → LibModel rt Call L.errnoOff → OwnApart Call (ThreadsOwn L) →
+  ThreadsAt lib Call Spawn L S0 → LibModel rt Call lib L.errnoOff → OwnApart Call (ThreadsOwn L) →
   ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → r.Fair → (∀ k, Lg (r.s k).lib) →
   ∀ i n M (t0 : Thr MachineState) (sp box tp dp p wp np : BitVec 64) (x0 num nl : Nat) (o : Nat → Nat), n ≤ M →
     StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num) →
