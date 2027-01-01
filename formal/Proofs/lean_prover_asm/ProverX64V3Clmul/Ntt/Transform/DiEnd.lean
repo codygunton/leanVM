@@ -210,7 +210,8 @@ theorem Call.DeepSet.inline (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hL : ProverX64V3Clmul.Ntt.GatheredRun.RunLayersWide N0) (hlib : LoneLib c.rt (c.sc.tbs 0))
-    (hstp : ∀ st, StpS st → Stp st) (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st) (hnl : c.a.numNtts ≤ 4096)
+    (hstp : ∀ st, StpS st → Stp st)
+    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st) (hnl : c.a.numNtts ≤ 4096)
     (hsink : ProverAsm.Commit.X64.Keep.Sink.SinkSpecTo StpS c.rt Ss c.a.sink c.j c.J c.H) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
     (h1 : Ss + 160 ≤ S) (h2 : c.rt.budget + 288 ≤ S) (h3 : c.rt.budget + N0 + 208 ≤ S) (hS : S + 1384 ≤ c.S)
     {st0 : MachineState} (h : c.DeepSet it ls σ st0.data) (hpc : st0.pc = Host.addrOf (k + 1149)) :

@@ -11,7 +11,8 @@ public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Contract
 # C9.10 draft on a record: `fold_group::<N>` at its entry, for `N` = 8, 16, 32, 64
 
 `ProverFv.Draft.C9.StepGroupLayouts` (draft `C9Kernels.lean`, text only): four statements, one for each instance; each says that if the instance is placed, `frame N + Sm ≤ S` and `memset` meets `MemsetSpec Sm`, then `fold_group::<N>` meets `FoldGroupSpec`. The row has a stop at the entry
-of each instance, the first arrival, and checks what `FoldGroupPre N S ws cs n slots start out m` says of the registers, the stack and the arguments.
+of each instance, the first arrival, and checks what `FoldGroupPre N S ws cs n slots start out m` says of the registers, the stack and the arguments,
+and that each slot's 64 words are inside `committed` (`∀ s ∈ slots, s * n + start + 64 ≤ cs.length`).
 
 The variables, and how each is read from the record:
 
@@ -20,7 +21,7 @@ The variables, and how each is read from the record:
 - `ws : List E`, `cs : List K`: ghosts: the weights of `BitFold::new` and the committed column have no value on a record; the `BitFold`'s header words and `committed`'s length are checked as they stand.
 - `n`, `slots`, `start`, `out`: read from the registers and stack arguments as `FoldArgs` has them.
 
-What the theorem claims besides (not premises; no run decides it): the call returns with `out` the fold of the slots' columns, or stops.
+What the theorem claims besides (not premises; no run decides it): the call returns with `out` the fold of the slots' columns, without a panic.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -32,6 +33,13 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.KeccakGkr.FoldGroup
 /-- The out pointer of the instance `N`: the stack argument at RSP + 8 (`N` = 8, 16, 32) or at RSP + 16 (`N` = 64). -/
 def c910Out (s : Stop) (N : Nat) : BitVec 64 :=
   BitVec.ofNat 64 (wordVal s (reg64 s "rsp" + (if N = 64 then 16 else 8)) 8)
+
+/-- The slots of the instance `N`: R8 for `N` = 8, the `N / 8` words from R8 for the others. -/
+def c910Slots (s : Stop) (N : Nat) : List Nat :=
+  if N = 8 then [regNat s "r8"] else (List.range (N / 8)).map fun i ↦ wordVal s (reg64 s "r8" + BitVec.ofNat 64 (8 * i)) 8
+
+/-- `start` of the instance `N`: R9 for `N` = 8, 16, 32, the stack argument at RSP + 8 for `N` = 64. -/
+def c910Start (s : Stop) (N : Nat) : Nat := if N = 64 then wordVal s (reg64 s "rsp" + 8) 8 else regNat s "r9"
 
 /-- The premises of the instance `N` (`c` its prefix `c1:` …) at the stop `e`; `code` its code. -/
 def c910Premises (c e : String) (N : Nat) (code : List Directive) : List Premise := [
@@ -47,6 +55,8 @@ def c910Premises (c e : String) (N : Nat) (code : List Directive) : List Premise
     mappedAtB s f 56 && noWrapB f 56 && wordVal s (f + 40) 8 == 24 * N && wordVal s (f + 48) 8 == N &&
       noWrapB (BitVec.ofNat 64 (wordVal s (f + 32) 8)) (64 * (24 * N)),
   onStop e s!"+ {c}: committed at rsi: mapped, its length 8 * rdx bytes" ["rsi", "rdx"] fun s ↦ mappedAtB s (reg64 s "rsi") (8 * regNat s "rdx"),
+  onStop e s!"{c}:slots" ["rcx", "rdx"] fun s ↦
+    (c910Slots s N).all fun sl ↦ decide (sl * regNat s "rcx" + c910Start s N + 64 ≤ regNat s "rdx"),
   onStop e s!"+ {c}: out: Mapped out 1536, NoWrap, Apart out 1536 rsp 8; rsp + 24 ≤ 2 ^ 64" ["rsp"] fun s ↦
     let o := c910Out s N
     mappedAtB s o outBytes && noWrapB o outBytes && apartB o outBytes (reg64 s "rsp") 8 && decide (regNat s "rsp" + 24 ≤ 2 ^ 64),

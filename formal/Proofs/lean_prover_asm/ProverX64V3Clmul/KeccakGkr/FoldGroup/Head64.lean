@@ -211,7 +211,7 @@ inside `committed`. -/
 theorem stepL1 {i : Nat} {st : MachineState}
     (hp : Placed C64 k) (hcf : Conf tr Rd Wr 64 S cs.length out m0) (hi : i < 8)
     (h : Inv64 S ws cs n slots start out m0 i st) (hpc : st.pc = Host.addrOf (k + 146)) :
-    Eventually tr (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 155) ∧
+    Eventually tr (fun st' ↦ FoldStop cs n slots start st' ∨ (st'.pc = Host.addrOf (k + 155) ∧
       Inv64 S ws cs n slots start out m0 i st' ∧
       reg st'.data .rax = BitVec.ofNat 64 (idx64 slots n start i) ∧
       idx64 slots n start i + 64 ≤ cs.length)) st := by
@@ -266,14 +266,6 @@ theorem stepL1 {i : Nat} {st : MachineState}
     rcases hlf with rfl | rfl | rfl <;> trivial) hpc hm)
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
-  · exact (stopAt hcf.lift hfi hp wPan16 (by simp [stopEntries]) (by decide) hBN hpc1
-      (hrspK hm1 wL1_stops.1) fun j hj ↦ hm1.kept_ro hwf _ (hfrM j hj)).monoR fun _ h ↦ .inl h
-  · exact (stopAt hcf.lift hfi hp wPan19 (by simp [stopEntries]) (by decide) hBN hpc1
-      (hrspK hm1 wL1_stops.2) fun j hj ↦ hm1.kept_ro hwf _ (hfrM j hj)).monoR fun _ h ↦ .inl h
-  obtain ⟨hmem1, hrax1, hkeep1⟩ := wL1_load
-  have hidxLt : idx64 slots n start i < 2 ^ 64 :=
-    hslot _ (by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hil])
   have hidxE : idxS64.eval env = BitVec.ofNat 64 (idx64 slots n start i) := by
     have hload : env.load 0 0 8 = BitVec.ofNat 64 (slots.getD i 0) := load_of_usizeAt hU
     simp only [idxS64, Sym.eval, BinOp.apply, low_W64, ext_W64]
@@ -283,6 +275,16 @@ theorem stepL1 {i : Nat} {st : MachineState}
   have hcsLt : cs.length < 2 ^ 64 := by rw [← hrdx]; exact (reg m0 .rdx).isLt
   have hrdxE : (Sym.reg .rdx).eval env = BitVec.ofNat 64 cs.length :=
     (h.regs .rdx (by simp [loopRegs])).trans (bv_of_toNat hrdx)
+  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
+  · exact (stopAt hcf.lift hfi hp wPan16 (by simp [stopEntries]) (by decide) hBN hpc1
+      (hrspK hm1 wL1_stops.1) fun j hj ↦ hm1.kept_ro hwf _ (hfrM j hj)).monoR
+      fun _ hs ↦ .inl (foldStop_of (b := idxS64) hil hrdxE hidxE hcsLt hs (.inl hc.1))
+  · exact (stopAt hcf.lift hfi hp wPan19 (by simp [stopEntries]) (by decide) hBN hpc1
+      (hrspK hm1 wL1_stops.2) fun j hj ↦ hm1.kept_ro hwf _ (hfrM j hj)).monoR
+      fun _ hs ↦ .inl (foldStop_of (b := idxS64) hil hrdxE hidxE hcsLt hs (.inr hc.1))
+  obtain ⟨hmem1, hrax1, hkeep1⟩ := wL1_load
+  have hidxLt : idx64 slots n start i < 2 ^ 64 :=
+    hslot _ (by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hil])
   have hsame : ∀ a, st1.data.dmem.get? a = st.data.dmem.get? a := fun a ↦
     hm1.get?_mem0_ro hwf fun ⟨w, hw, _⟩ ↦ by rw [hmem1] at hw; cases hw
   refine .done _ (.inr ⟨hpc1, h.transfer (fun r hr ↦ Match.reg_kept hm1 hkeep1 hr) hsame hdf1,
@@ -461,7 +463,7 @@ theorem loop64
     (hp : Placed C64 k) (hcf : Conf tr Rd Wr 64 S cs.length out m0) :
     ∀ d i (st : MachineState), i + d = 8 → i < 8 → Inv64 S ws cs n slots start out m0 i st →
       st.pc = Host.addrOf (k + 146) →
-      Eventually tr (fun st' ↦ AtStop st' ∨
+      Eventually tr (fun st' ↦ FoldStop cs n slots start st' ∨
         (st'.pc = Host.addrOf (k + 267) ∧ Inv64 S ws cs n slots start out m0 8 st')) st
   | 0, _, _, hd, hi, _, _ => absurd hi (by omega)
   | d + 1, i, st, hd, hi, h, hpc => by

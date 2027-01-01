@@ -211,7 +211,8 @@ theorem job_got {exe : Executable} {Ss : Nat} {Bad : BitVec 64 → Prop}
 end
 
 section
-variable [Host] {Stp StpS : MachineState → Prop} {c : Call} {it ev tb : BitVec 64} {Loc : Type} {D : Disp} {P : SinkParts Loc} {Bad : BitVec 64 → Prop}
+variable [Host] {Stp StpS : MachineState → Prop} {c : Call} {it ev tb : BitVec 64} {Loc : Type} {D : Disp}
+  {P : SinkParts Loc} {Bad : BitVec 64 → Prop}
   {Ss k ka kf kr N0 : Nat}
 
 /-- A region of the frame does not wrap around. -/
@@ -315,7 +316,8 @@ theorem Call.ip_at (hp : Pre c)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hL : ProverX64V3Clmul.Ntt.GatheredRun.RunLayersWide N0) (E : LocalJob.EntryOk D) (B : BarFix D)
     (hnl : c.a.numNtts ≤ 4096)
-    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st) (hrt : D.rt = c.rt) (hT : D.T ≤ c.T) (htb : D.tbs = c.sc.tbs)
+    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st)
+    (hrt : D.rt = c.rt) (hT : D.T ≤ c.T) (htb : D.tbs = c.sc.tbs)
     (hof : D.off = c.sc.off) (hj1 : D.job.entry = vtEntry deepInPlaceVtableLabel)
     (hj2 : D.job.data = c.fr 128) (hj3 : D.job.tasks = c.a.windowRows / 2 ^ c.a.blockLog c.T)
     (hPS : P.S = Ss) (hPs : P.sink = c.a.sink) (hPj : P.j = c.j)

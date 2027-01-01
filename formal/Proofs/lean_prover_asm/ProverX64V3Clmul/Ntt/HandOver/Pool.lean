@@ -318,7 +318,8 @@ theorem HoAt.own (o : HoAt D x k P Bad) (hp : HoPre D x c m0) :
 theorem HoSinkRep.of_code {n : Nat} {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc}
     {Pre : DataMem → Prop} {Same : DataMem → DataMem → Prop}
     {Base : BitVec 64 × Nat → Prop} {H0 : List (BitVec 64 × Nat)}
-    {StpS : MachineState → Prop} (h : SinkCodeStepsOnceTo StpS Bad Base H0 Host.exe D.rt P.S P.sink P.j P.J P.H D.T n P.first P.k P.blk P.L P.W steps
+    {StpS : MachineState → Prop}
+    (h : SinkCodeStepsOnceTo StpS Bad Base H0 Host.exe D.rt P.S P.sink P.j P.J P.H D.T n P.first P.k P.blk P.L P.W steps
       P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At) (hr : HeapReads P.J P.H) : HoSinkRep D P :=
   ⟨h.ghost, hr, fun M γ s hR b hb ↦ (h.heap M D.mem γ s hR b hb).imp_right (·.2)⟩
 

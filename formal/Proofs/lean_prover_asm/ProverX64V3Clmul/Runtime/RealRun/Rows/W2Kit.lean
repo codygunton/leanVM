@@ -35,8 +35,6 @@ A premise's name is its key (`run.py premises CONSTANT`). Each helper takes the 
 - `dfK`, `rspK`, `rtPreK`, `noWrapK`, `mappedK`, `mappedOffK`, `gotApartK`, `notOwnedK`, `rcAtK`: the first conjuncts of a call's
   precondition (`df`, RSP modulo 16, `RtPre` but the runtime's invariant, `NoWrap`, `Mapped` at a register or at RSP + n, `GotApart`,
   `NotOwned`, `RcAt`).
-- `proveFrameK`: `ProveFrame rt S σ m` (`TranscriptAnnounce.lean`), all conjuncts but the three about the runtime's ownership of the frame
-  and of the round constants (`σ.own` has none of them by construction of `Stop.σ`).
 - `ksFrameK`: `KsAt m.dmem p msg` with `p` the frame word at `ptrO` and `msg` its `lenO`-word many scalars.
 - `retIsK`: the return address at RSP is the address of directive `d` of the function placed where `F` is.
 - `frameMappedK`: the frame words at the offsets from RSP are mapped.
@@ -187,15 +185,6 @@ def retIsK (e k : String) (F : List Directive) (d : Nat) : Premise :=
       | some p => wordAtB s (s.reg .rsp) 8 (Host.addrOf (p + d)).toBitVec.toNat
       | none => false)
     (fun _ s ↦ s!"rsp {s.reg .rsp}")
-
-/-- `ProveFrame rt S σ m` (`TranscriptAnnounce.lean`): RSP modulo 16, `RtPre`, the frame's 2888 bytes mapped and not wrapping and
-apart from the GOT slots, the round constants in place. -/
-def proveFrameK (e k : String) : Premise :=
-  { name := k, stops := [e]
-    check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
-      (verdictOf (decide ((s.reg .rsp).toNat % 16 = 0) && rtPreB c.rcd s libStackW2 && noWrapB (s.reg .rsp) 2888 &&
-          mappedAtB s (s.reg .rsp) 2888 && gotApartB (s.reg .rsp) 2888 && rcAtB s) s!"rsp {s.reg .rsp}",
-        s!"S = {libStackW2}; {s.σText c.rcd}") }
 
 end
 

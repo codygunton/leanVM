@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2L0
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2RowsMore
 public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Rows
 
 /-!
@@ -13,7 +13,7 @@ public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Rows
 The variables, and how each is read from the record:
 
 - `rt : Runtime`: the model's runtime: no value; `rt.Inv` is a free predicate
-- `S : ℕ`: the stack of `RtPre`: `libStackW2` (the row has no other value)
+- `S : ℕ`: `c408S = S0 + 3560` for the library's `S0 = libStackW2` (`le`); `Sw = S0 + 2192` (`le#2`)
 - `S0 : ℕ`: a stack size of the model: chosen by the row, not read from the record
 - `Sw : ℕ`: a stack size of the model: chosen by the row, not read from the record
 - `Sl : ℕ`: a stack size of the model: chosen by the row, not read from the record
@@ -51,17 +51,14 @@ def rowC408Body : Row :=
     stops := [{ id := s_r, sym := some c_r }]
     premises := rowsCallsPremises s_r ++ [
       placedPremise "Placed" (ProverX64V3Clmul.Ntt.AdditiveNttF64Rows.code),
-      .notChecked "le" "S is the row's choice: arithmetic on chosen values",
-      .notChecked "RunLayersSpec" "a contract over all states",
-      .notChecked "le#2" "S is the row's choice: arithmetic on chosen values",
-      .notChecked "pre.ProverDataAt.CodewordAt" "open: CodewordAt m.dmem packet (logN - 6 + ρ) ρ (rowWordsOf (w.length / 2 ",
-      .notChecked "pre.ProverDataAt.CutTreeAt" "open: CutTreeAt m.dmem (off packet 120) b.nodes (logN - 6 + ρ) (cutOf (logN ",
+      .notChecked "pre.ProverDataAt.CodewordAt" "free: w, the committed witness: tag 1, its stack was freed before the call; the codeword's rows are those of w's encoding, and no check evaluates the encoder",
+      .notChecked "pre.ProverDataAt.CutTreeAt" "free: w, the committed witness: the tree's digests are those of w's committed word, and no check evaluates the encoder and the Merkle tree",
       atStop s_r "pre.reg" (fun _ ↦ true) fun _ ↦ "packet is chosen as rdx",
       atStop s_r "pre.reg#2" (fun s ↦ decide (s.reg .rsi = s.reg .rdx + 72#64)) fun s ↦ s!"rsi {s.reg .rsi}, rdx {s.reg .rdx}",
       dfK s_r "pre.RowsPre.df",
       rspK s_r "pre.RowsPre.eq_hMod" 8,
-      .notChecked "pre.RowsPre.exists" "open: ∃ ev tb, NttAt m.dmem (reg m rsi) ev tb (logN - 6 + ρ) ∧ CodewordAt m.",
-] ++ bodyPremises s_r ++ [codeAt c_r s_r] }
+      .notChecked "pre.RowsPre.exists" "free: w, the committed witness: the clause is NttAt (checked in pre.ProverDataAt.NttAt) and the CodewordAt of w's lanes, which no check evaluates",
+] ++ c408StackPremises s_r ++ bodyPremises s_r c408S ++ rowsMoreKeys s_r c408S ++ [codeAt c_r s_r] }
 
 end
 

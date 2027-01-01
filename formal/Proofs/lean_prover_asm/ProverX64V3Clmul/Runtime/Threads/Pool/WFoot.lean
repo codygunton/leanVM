@@ -41,7 +41,7 @@ stop entry; or on a path not walked, since `n₀`, not back yet (`WPos.drain`, `
 def WLater (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 : BitVec 64) (Bo : BitVec 64 → Prop)
     (i m : Nat) : Prop :=
   (∃ n t₀, n ≤ m ∧ (r.s n).thr i = some t₀ ∧ AtDrain k sp p (view t₀.st ((r.s n).view (arch lib Call Spawn) i)) ∧
-    ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data n') ∨
+    ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') ∨
   (∃ t, (r.s m).thr i = some t ∧ t.mode = .run ∧ WReg k sp p 205 t.st) ∨
   (∃ n₀, n₀ ≤ m ∧ StopAt r i n₀) ∨
   (∃ n₀, n₀ ≤ m ∧ OffFrom k r p sp cura q56 Bo i n₀ ∧ ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m')
@@ -54,7 +54,7 @@ writes only its loop frame, `Bo` and the entry word, and reads only its loop fra
 stands at a later place (`WLater`: `drain`, the exit, a stop, a path not walked), whose footprints come from
 `drain`'s (`site_dispatch`), `ret_foot` and the paths not walked. -/
 theorem wpos_foot {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hl201 : ¬ lib (Host.addrOf (k + 201)))
+    (hlib : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
     {p sp cura q56 : BitVec 64} (hnw : NoWrap p poolBytes) {T i : Nat} (Wh : WorkerHyp k r p sp cura q56 T i)
     {Bo : BitVec 64 → Prop} {m : Nat}
     (h : WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 Bo i m) :
@@ -92,17 +92,17 @@ theorem ret_foot (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed Cl
     (hl205 : ¬ lib (Host.addrOf (k + 205))) {p sp : BitVec 64} (hnw : NoWrap p poolBytes)
     {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
     {a b i e m : Nat} (hDi : D i) (hBc : ∀ q, B i q → ¬ InRange ctr 8 q) (ha : a ≤ n i) (hne : n i < e)
-    (hem : e ≤ m) (hmb : m < b) (hnE : ∀ n', n i ≤ n' → n' < e → ¬ Ended r i (X i) n')
+    (hem : e ≤ m) (hmb : m < b) (hnE : ∀ n', n i ≤ n' → n' < e → ¬ Ended r i (X i) AtStop n')
     (hF : ∀ j' m', a ≤ m' → m' < m →
-      FootAt r j' m' (WrS r (InD r D n X b) (KpD D n b) n X W S wk B Wo j' m')
-        (RdS r (InD r D n X b) n X job R W S wk Ro j' m'))
+      FootAt r j' m' (WrS r (InD r D n X AtStop b) (KpD D n b) n X W S wk B Wo j' m')
+        (RdS r (InD r D n X AtStop b) n X job R W S wk Ro j' m'))
     (hstill : ∀ m', e ≤ m' → m' < m → ¬ IS r i m') {t : Thr MachineState} (ht : (r.s m).thr i = some t)
     (hr : t.mode = .run) (hw : WReg k sp p 205 t.st)
     (hmX : Mapped ((r.s m).view (arch lib Call Spawn) i) (exitedAt p) 8)
     (hXW : ∀ q, InRange (exitedAt p) 8 q → Wo i m q) :
     FootAt r i m (fun q ↦ Wo i m q ∨ (KpD D n b i m ∧ WrE r i (n i) (X i) W S (wk i) (B i) m q))
       (InRange (exitedAt p) 8) := by
-  have hin : InD r D n X b i (e - 1) := ⟨hDi, by omega, by omega, fun n' g1 g2 ↦ hnE n' g1 (by omega)⟩
+  have hin : InD r D n X AtStop b i (e - 1) := ⟨hDi, by omega, by omega, fun n' g1 g2 ↦ hnE n' g1 (by omega)⟩
   have hfd : FootAt r i (e - 1) (WrD r i (n i) (X i) W S (wk i) (B i) (e - 1)) (fun _ ↦ True) :=
     (hF i (e - 1) (by omega) (by omega)).mono (fun q h ↦ h.elim (fun h ↦ h.2) fun h ↦ absurd hin h.1)
       fun _ _ ↦ trivial

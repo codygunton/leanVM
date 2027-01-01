@@ -69,7 +69,7 @@ theorem cut_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤
     (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 112 (Out σ0 S m0) noH (node j) (fact rt σ0 m0 P c j) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (AtStop st' ∨ ∃ g', At2 k m0 112 (Out σ0 S m0) noH ex (PX rt σ0 m0 P c) g' st' (rtRel σ0.own)) ∨ ∃ j' g',
+      (∃ g', At2 k m0 112 (Out σ0 S m0) noH ex (PX rt σ0 m0 P c) g' st' (rtRel σ0.own)) ∨ ∃ j' g',
         At2 k m0 112 (Out σ0 S m0) noH (node j') (fact rt σ0 m0 P c j') g' st' (rtRel σ0.own) ∧
           μ c j' g' st'.data < μ c j g st.data) st := by
   match j, hA with
@@ -77,8 +77,7 @@ theorem cut_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤
     obtain ⟨-, t, hLp, -⟩ := hA.p
     obtain ⟨e30, htl⟩ := chunk_of hpre hLp
     exact Eventually.mono (oh_step hp hpre hS hA) fun st' h => by
-      rcases h with h | ⟨g', h, h30⟩ | ⟨g', h, h30⟩
-      · exact .inl (.inl h)
+      rcases h with ⟨g', h, h30⟩ | ⟨g', h, h30⟩
       · refine .inr ⟨1, g', h, ?_⟩
         have := rows_le h.p
         simp only [μ, h30]
@@ -104,7 +103,7 @@ theorem cut_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤
       · refine .inr ⟨0, g', h, ?_⟩
         simp only [μ, h30]
         omega
-      · exact .inl (.inr ⟨g', h⟩)
+      · exact .inl ⟨g', h⟩
   | 4, hA =>
     exact Eventually.mono (h15_step hp hpre hS hA) fun st' ⟨g', h, e30, e48⟩ =>
       .inr ⟨5, g', h, by simp only [μ, e30, e48]; omega⟩
@@ -127,14 +126,14 @@ theorem cut_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤
         rw [hμ]
         simp only [μ, h30]
         omega
-      · exact .inl (.inr ⟨g', h⟩)
+      · exact .inl ⟨g', h⟩
 
-/-- **The loops end**: from the chunks' loop head, a stop or the slot written back. -/
+/-- **The loops end**: from the chunks' loop head to the slot written back. -/
 theorem loops_end (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      AtStop st' ∨ ∃ g', At2 k m0 112 (Out σ0 S m0) noH ex (PX rt σ0 m0 P c) g' st' (rtRel σ0.own)) st :=
+      ∃ g', At2 k m0 112 (Out σ0 S m0) noH ex (PX rt σ0 m0 P c) g' st' (rtRel σ0.own)) st :=
   Cfg.spec2 node (fun _ => noH) (fact rt σ0 m0 P c) (μ c)
     (fun j g st hA => cut_step hp hpre hS j g st hA) (j := 0) hA
 
