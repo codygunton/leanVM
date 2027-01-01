@@ -148,7 +148,9 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
     (hQ : ∀ j m, Q j m → ¬ InD r D n X b j m ∧ a ≤ m ∧ m < b)
     (hAq : ∀ j M, (∀ m, m < M → Q j m → ¬ IS r j m →
         Rq j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
-      ∀ m, m < M → Q j m →
+      ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
+        FootAt r j' m' (WrS r (InD r D n X b) (KpD D n b) n X W S wk B Wo j' m')
+          (RdS r (InD r D n X b) n X job R W S wk Ro j' m')) → Q j m →
         FootAt r j m (fun q ↦ Wo j m q ∨ (KpD D n b j m ∧ WrE r j (n j) (X j) W S (wk j) (B j) m q)) (Ro j m))
     (hBq : ∀ i m, Q i m → ¬ IS r i m →
       (r.who m ≠ i → FootAt r (r.who m) m (WrS r (InD r D n X b) (KpD D n b) n X W S wk B Wo (r.who m) m)

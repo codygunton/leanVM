@@ -294,8 +294,9 @@ and `SW i m` not read (`NoRd`); `Q j m`: thread `j` is, out of `drain`, in a pha
 
 - `hA`: a thread in `drain` with that rely up to `M` writes within `WrD` and reads within `RdAt` up to `M` (from
   `drain_safe_rd` and `foot_in_drain`), and of its `lock xadd`s only the last starts past the tasks (`XOn`);
-- `hAq`, `hBq`: a thread in `Q` with its rely `Rq` up to `M` is within its footprint up to `M`, and its rely at a
-  move holds when the mover, if another thread, is within its footprint;
+- `hAq`, `hBq`: a thread in `Q` with its rely `Rq` up to `M`, and every thread within its footprint before the move,
+  is within its footprint up to `M`, and its rely at a move holds when the mover, if another thread, is within its
+  footprint;
 - `hC`, `hCo`, `hCr`: a thread out of `drain` writes within some `Wo` (beside what its buffer may still hold of
   `drain`, `WrE`) apart from every `KC` and reads within some `Ro` apart from every `SW`;
 - `hB0`: what a thread's buffer held at its entry is apart from every other thread's `KC`;
@@ -333,7 +334,8 @@ theorem site_keeps (hl : DispLay X job J R W cell S ctr) {a b T : Nat}
         XOn r j (X j) job (n j) (m + 1))
     (hAq : ∀ j M, (∀ m, m < M → Q j m → ¬ IS r j m →
         Rq j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
-      ∀ m, m < M → Q j m →
+      ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
+        FootAt r j' m' (WrS r In Kp n X W S wk B Wo j' m') (RdS r In n X job R W S wk Ro j' m')) → Q j m →
         FootAt r j m (fun q ↦ Wo j m q ∨ (Kp j m ∧ WrE r j (n j) (X j) W S (wk j) (B j) m q)) (Ro j m))
     (hBq : ∀ i m, Q i m → ¬ IS r i m →
       (r.who m ≠ i → FootAt r (r.who m) m (WrS r In Kp n X W S wk B Wo (r.who m) m)
@@ -406,13 +408,14 @@ theorem site_keeps (hl : DispLay X job J R W cell S ctr) {a b T : Nat}
     exact hFj.2 hin m' m v' b'' v b' (hKp j m' (hInKp j m' hin')).2.1 h2' (Nat.lt_succ_self m) hx' hx
   have hA' : ∀ j M, (∀ m, m < M → (In j m ∨ Q j m) → ¬ IS r j m →
       Rl' j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
-      ∀ m, m < M → (In j m ∨ Q j m) → Ft j m := by
-    intro j M hk m hm hj _ _
+      ∀ m, m < M → (∀ j m', m' < m → Ft j m') → (In j m ∨ Q j m) → Ft j m := by
+    intro j M hk m hm hGm hj _ _
     rcases hj with hj | hq
     · have h := hA j M (fun m' h1 h2 h3 ↦ (hk m' h1 (.inl h2) h3).1 h2) m hm hj
       exact ⟨h.1.mono (fun _ h ↦ .inl ⟨hj, h⟩) fun _ h ↦ .inl ⟨hj, h⟩, fun _ ↦ h.2⟩
-    · have hnq := (hQ j m hq).1
-      exact ⟨(hAq j M (fun m' h1 h2 h3 ↦ (hk m' h1 (.inr h2) h3).2 h2) m hm hq).mono
+    · obtain ⟨hnq, -, hmb⟩ := hQ j m hq
+      exact ⟨(hAq j M (fun m' h1 h2 h3 ↦ (hk m' h1 (.inr h2) h3).2 h2) m hm
+        (fun j' m' h1 h2 ↦ (hGm j' m' h2 h1 (by omega)).1) hq).mono
         (fun _ h ↦ .inr ⟨hnq, h⟩) fun _ h ↦ .inr ⟨hnq, h⟩, fun h ↦ absurd h hnq⟩
   have hC' : ∀ j m, ¬ (In j m ∨ Q j m) → Ft j m := fun j m hj h1 h2 ↦
     ⟨(hC j m h1 h2 (fun h ↦ hj (.inl h)) fun h ↦ hj (.inr h)).mono (fun _ h ↦ .inr ⟨fun h' ↦ hj (.inl h'), h⟩)
