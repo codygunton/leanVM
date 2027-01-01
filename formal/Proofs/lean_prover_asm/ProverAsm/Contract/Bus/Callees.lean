@@ -462,6 +462,9 @@ def LayerBufs.At (d : DataMem) (a : BitVec 64) (b : LayerBufs) : Prop :=
     UsizeAt d (off a 32) b.gp.toNat ∧ UsizeAt d (off a 48) b.scap ∧ UsizeAt d (off a 56) b.sp.toNat ∧
     UsizeAt d (off a 80) b.op.toNat
 
+/-- The bytes of the runs of ones that the state names, if there is a run. With none, the pointer is of no block and nothing is read there. -/
+def LayerBufs.onesRegion (b : LayerBufs) (st : Layer) : List (BitVec 64 × Nat) := [(b.op, 16 * st.ones.length)].filter (0 < ·.2)
+
 /-- The constant `leave_groups` reads: `F192::ONE` (its first 16 bytes, the identity's rows). -/
 def leaveGroupsRodata : List (Label × List UInt8) := [(oneLabel, wordsLE [1, 0, 0])]
 
@@ -477,24 +480,26 @@ def LeaveGroupsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st :
     Mapped m.dmem (reg m .rdi) 104 ∧
     (∀ x ∈ b.blocks, x ∈ σ.live) ∧ 1536 * st.groups.size < 2 ^ 63 ∧ Statement.TablesAt m S leaveGroupsRodata ∧
     Regions σ m S (Statement.tableRegions leaveGroupsRodata ++
-      (reg m .rdi, 104) :: (b.op, 16 * st.ones.length) :: b.blocks) ∧
+      (reg m .rdi, 104) :: (b.onesRegion st ++ b.blocks)) ∧
     ProverAsm.Model.Gkr.Sorted st.ones ∧ ∀ i (h : i < st.groups.size), st.groups[i] = none →
       ProverAsm.Model.Gkr.Vertical.covered st.ones (16 * i) (16 * i + 16) = true
 
 /-- `leave_groups`' return: the state is the model's `leaveGroups`, with the buffers `b'`, its blocks live. With no
-groups the code returns at once and `b' = b`; otherwise it writes the rows in a
-fresh block from `malloc`, frees `b`'s blocks and leaves no `groups` or
-`spare` and the same `ones`. Every live block but `b`'s kept; memory changed only in the state, `b`'s blocks, the
+groups the code returns at once, `b' = b` and the state's bytes are the same; otherwise it writes the rows in a
+fresh block from `malloc`, frees `b`'s blocks and leaves `groups` and
+`spare` as two empty `Vec`s (their pointers dangle at `64`) and the same `ones`. Every live block but `b`'s kept, and no new one but `b'`'s; memory changed only in the state, `b`'s blocks, the
 runtime's memory and the stack; the hole left alone (`HoleKept`); the direction flag clear. The runtime does not own the state's 104 bytes: only its
 old blocks may be freed, and `free` may unmap them. -/
 def LeaveGroupsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer)
     (b : LayerBufs) (m m' : MachineData) : Prop :=
   ∃ σ' b', RtPostRel rt S σ σ' (InRegions ((reg m .rdi, 104) :: b.blocks)) (InRegions b.blocks) m m' ∧ m'.df = false ∧ HoleKept m m' ∧
-    (∀ x ∈ σ.live, x ∉ b.blocks → x ∈ σ'.live) ∧ (∀ x ∈ b'.blocks, x ∈ σ'.live) ∧
+    (∀ x ∈ σ.live, x ∉ b.blocks → x ∈ σ'.live) ∧ (∀ x ∈ σ'.live, x ∈ σ.live ∨ x ∈ b'.blocks) ∧ (∀ x ∈ b'.blocks, x ∈ σ'.live) ∧
     Statement.TranscriptTier.NotOwned σ' [(reg m .rdi, 104)] ∧
     LayerAt m'.dmem (reg m .rdi) b'.vp b'.vcap (ProverAsm.Model.Gkr.LayerState.leaveGroups st) ∧
     b'.At m'.dmem (reg m .rdi) ∧ b'.op = b.op ∧
-    (b' = b ∨ b'.gcap = 0 ∧ b'.scap = 0 ∧ Fresh S σ σ' m m' b'.vp (24 * b'.vcap))
+    (b' = b ∧ (∀ i < 104, m'.dmem.get? (off (reg m .rdi) i) = m.dmem.get? (off (reg m .rdi) i)) ∨
+      b'.gcap = 0 ∧ b'.scap = 0 ∧ b'.gp = 64 ∧ b'.sp = 64 ∧ UsizeAt m'.dmem (off (reg m .rdi) 64) 0 ∧
+        (∀ i < 104, 72 ≤ i → m'.dmem.get? (off (reg m .rdi) i) = m.dmem.get? (off (reg m .rdi) i)) ∧ Fresh S σ σ' m m' b'.vp (24 * b'.vcap))
 
 /-- **`leave_groups`' contract**. It returns, or stops at a refused
 allocation of the rows (`AllocStop`); no check of the Rust fails. -/

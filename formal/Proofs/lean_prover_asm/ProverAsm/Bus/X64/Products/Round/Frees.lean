@@ -5,6 +5,7 @@ import ProverAsm.Bus.X64.Products.Round.FreesWalks
 import all ProverAsm.Bus.X64.Products.Round.FreesWalks
 public import ProverAsm.Bus.X64.Products.Kit.Heap
 import ProverAsm.Bus.X64.Products.Kit.Walk
+import ProverAsm.Bus.X64.Products.Kit.Cmp
 import ProverAsm.Bus.X64.LayoutTables.Pair.Facts
 import ProverAsm.Heavy
 
@@ -30,13 +31,6 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool w
 
 omit [Host] in
 theorem free_sym : "free" ∈ runtimeSyms := by decide +kernel
-
-omit [Host] in
-/-- Whether two words are equal, as the code tests it. -/
-theorem cmp_eq {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) {t : Bool} (h : CmpOp.eq.apply .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = t) : t = decide (a = b) := by
-  rw [← h]
-  show (BitVec.setWidth 64 _ == BitVec.setWidth 64 _) = _
-  rw [BitVec.setWidth_eq, BitVec.setWidth_eq, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
 
 /-- **The free of one buffer of the weights**, if its capacity is not zero. -/
 theorem free_weight (H : Home rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) rw' (g.regions m0) m0) (hr : ∀ b ∈ (reg m0 .rdx, TranscriptTier.psSize) :: psRest g, b ∈ rw')

@@ -32,6 +32,14 @@ def roundOffs : List (Nat × Nat) :=
 def roundClear (L : List (Nat × Nat)) : Bool :=
   (fixedOffs.all fun o ↦ clear L o && Nat.ble (o + 8) 3072) && (endsOffs.all fun o ↦ clear L o && Nat.ble (o + 8) 3072) && roundOffs.all fun p ↦ clear L p.1 p.2 && Nat.ble (p.1 + p.2) 3072
 
+/-- `roundClear` without the places of the three trees. -/
+def roundClearT (L : List (Nat × Nat)) : Bool :=
+  (fixedOffs.all fun o ↦ clear L o && Nat.ble (o + 8) 3072) && (endsOffs.all fun o ↦ clear L o && Nat.ble (o + 8) 3072) &&
+    (roundOffs.filter fun p ↦ p.2 != 104).all fun p ↦ clear L p.1 p.2 && Nat.ble (p.1 + p.2) 3072
+
+/-- The blocks that `InRound` names besides those of the weights and of the trees. -/
+def roundBlocksT (g : ProductsArgs) (B : Bufs) (P R : Buf) : List (BitVec 64 × Nat) := B.blocks g ++ (P.block 24 ++ R.block 24)
+
 /-- The blocks that `InRound` names besides those of the weights. -/
 def roundBlocks (g : ProductsArgs) (B : Bufs) (P R : Buf) (L : Fin 3 → TreeBufs) : List (BitVec 64 × Nat) :=
   B.blocks g ++ (P.block 24 ++ R.block 24 ++ (List.finRange 3).flatMap fun t ↦ (L t).blocks)
@@ -59,20 +67,22 @@ theorem psRest_live (H : Home rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proo
     unfold Apart at this
     omega
 
-/-- **A round's state across a step** that leaves its words, its blocks and the `ProverState` alone. -/
-theorem InRound.step (H : Home rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) rw' (g.regions m0) m0) (hr : ∀ b ∈ (reg m0 .rdx, TranscriptTier.psSize) :: psRest g, b ∈ rw')
-    (hl : ∀ b ∈ psRest g, b ∈ σ.live) {j r n : Nat} {x y : RoundState} {c : E} {sp : Sponge} {bytes : List UInt8} {more more' : List (BitVec 64 × Nat)} {B : Bufs} {P R : Buf} {L : Fin 3 → TreeBufs}
-    {st : Fin 3 → Layer} {ch : List (Nat × Nat)} (h : InRound rt S σ T pool wp tb cell sc g m0 j r n x y c sp bytes more σ' lines B P R L st m)
-    (hk : ProductsKept rt S σ T pool wp tb cell sc g m0 σ'' lines' (B.blocks g ++ (P.block 24 ++ R.block 24 ++ ((List.finRange 3).flatMap fun t ↦ (L t).blocks) ++ more')) m')
-    (hb : reg m' .rbp = reg m .rbp) (hf : FrSame m0 ch m.dmem m'.dmem) (hc : roundClear ch = true) (ho : OwnSame (roundBlocks g B P R L) m.dmem m'.dmem)
-    (hw : ∀ q, InRegions rw' q → m'.dmem.get? q = m.dmem.get? q) : InRound rt S σ T pool wp tb cell sc g m0 j r n x y c sp bytes more' σ'' lines' B P R L st m' := by
-  simp only [roundClear, Bool.and_eq_true] at hc
+/-- **A round's state across a step that changes trees**: the other words and blocks and the `ProverState` are the same, and the trees are given as they are after it, `n'` of them folded. -/
+theorem InRound.stepTrees (H : Home rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) rw' (g.regions m0) m0) (hr : ∀ b ∈ (reg m0 .rdx, TranscriptTier.psSize) :: psRest g, b ∈ rw')
+    (hl : ∀ b ∈ psRest g, b ∈ σ.live) {j r n n' : Nat} {x y : RoundState} {c : E} {sp : Sponge} {bytes : List UInt8} {more more' : List (BitVec 64 × Nat)} {B : Bufs} {P R : Buf} {L L' : Fin 3 → TreeBufs}
+    {st st' : Fin 3 → Layer} {ch : List (Nat × Nat)} (h : InRound rt S σ T pool wp tb cell sc g m0 j r n x y c sp bytes more σ' lines B P R L st m)
+    (hk : ProductsKept rt S σ T pool wp tb cell sc g m0 σ'' lines' (B.blocks g ++ (P.block 24 ++ R.block 24 ++ ((List.finRange 3).flatMap fun t ↦ (L' t).blocks) ++ more')) m')
+    (hb : reg m' .rbp = reg m .rbp) (hf : FrSame m0 ch m.dmem m'.dmem) (hc : roundClearT ch = true) (ho : OwnSame (roundBlocksT g B P R) m.dmem m'.dmem)
+    (hw : ∀ q, InRegions rw' q → m'.dmem.get? q = m.dmem.get? q)
+    (ht : ∀ t : Fin 3, TreeStateAt m'.dmem (gf m0 (1808 + 104 * t.val)) (L' t) (st' t) (ProverAsm.Model.Gkr.tbl (if t.val < n' then y.fold else x.fold) t)
+      (g.D - leftAt g.D j - r - if t.val < n' then 1 else 0)) : InRound rt S σ T pool wp tb cell sc g m0 j r n' x y c sp bytes more' σ'' lines' B P R L' st' m' := by
+  simp only [roundClearT, Bool.and_eq_true] at hc
   obtain ⟨⟨c1, c2⟩, c3⟩ := hc
-  have ag : ∀ {o k : Nat}, (o, k) ∈ roundOffs → Ag m.dmem m'.dmem (gf m0 o) k := fun hm ↦ by
+  have ag : ∀ {o k : Nat}, (o, k) ∈ roundOffs.filter (fun p ↦ p.2 != 104) → Ag m.dmem m'.dmem (gf m0 o) k := fun hm ↦ by
     have := List.all_eq_true.mp c3 _ hm
     simp only [Bool.and_eq_true, Nat.ble_eq] at this
     exact hf.ag this.1 this.2
-  have inB : ∀ x ∈ B.blocks g, x ∈ roundBlocks g B P R L := fun _ hx ↦ List.mem_append_left _ hx
+  have inB : ∀ x ∈ B.blocks g, x ∈ roundBlocksT g B P R := fun _ hx ↦ List.mem_append_left _ hx
   have hk' := (kept_body H).mp hk
   have hlive := psRest_live H (fun b hb ↦ hr b (List.mem_cons_of_mem _ hb)) hl hk'
   have hpv : ∀ b ∈ B.proof.block 1, b ∈ B.blocks g := fun _ hx ↦ List.mem_append_right _ hx
@@ -90,10 +100,10 @@ theorem InRound.step (H : Home rt S σ T pool wp tb cell sc (g.taken ++ g.ps.pro
     combiner := Ag.es h.combiner (ag (o := 2816) (k := 24) (by decide))
     challenge := Ag.es h.challenge (ag (o := 2256) (k := 24) (by decide))
     values := ⟨h.values.1, Ag.es h.values.2 (by rw [h.values.1]; exact ag (by decide))⟩
-    point := ⟨h.point.1, h.point.2.1.keep (ag (by decide)), Ag.es h.point.2.2 (Buf.ag ho (fun _ hx ↦ List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hx))) h.point.2.1.le)⟩
-    rs := ⟨h.rs.1, h.rs.2.1.keep (ag (by decide)), Ag.es h.rs.2.2.1 (Buf.ag ho (fun _ hx ↦ List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ hx)))
+    point := ⟨h.point.1, h.point.2.1.keep (ag (by decide)), Ag.es h.point.2.2 (Buf.ag ho (fun _ hx ↦ List.mem_append_right _ (List.mem_append_left _ hx)) h.point.2.1.le)⟩
+    rs := ⟨h.rs.1, h.rs.2.1.keep (ag (by decide)), Ag.es h.rs.2.2.1 (Buf.ag ho (fun _ hx ↦ List.mem_append_right _ (List.mem_append_right _ hx))
       (by rw [List.length_append, List.length_singleton, h.rs.1]; exact h.rs.2.1.le)), h.rs.2.2.2⟩
-    trees := fun t ↦ (h.trees t).keep (ag ?_) ho fun _ hx ↦ List.mem_append_right _ (List.mem_append_right _ (List.mem_flatMap.mpr ⟨t, List.mem_finRange t, hx⟩)) }
+    trees := ht }
   · revert u; decide
   · obtain ⟨b, hb, hq⟩ := hq
     rcases List.mem_cons.mp hb with rfl | hb
@@ -104,7 +114,24 @@ theorem InRound.step (H : Home rt S σ T pool wp tb cell sc (g.taken ++ g.ps.pro
   · rcases hsplit b hb with hb | hb
     · exact hk.own.live b (List.mem_append_left _ (hpv b hb))
     · exact hlive b hb
-  · revert t; decide
+
+/-- **A round's state across a step** that leaves its words, its blocks and the `ProverState` alone. -/
+theorem InRound.step (H : Home rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) rw' (g.regions m0) m0) (hr : ∀ b ∈ (reg m0 .rdx, TranscriptTier.psSize) :: psRest g, b ∈ rw')
+    (hl : ∀ b ∈ psRest g, b ∈ σ.live) {j r n : Nat} {x y : RoundState} {c : E} {sp : Sponge} {bytes : List UInt8} {more more' : List (BitVec 64 × Nat)} {B : Bufs} {P R : Buf} {L : Fin 3 → TreeBufs}
+    {st : Fin 3 → Layer} {ch : List (Nat × Nat)} (h : InRound rt S σ T pool wp tb cell sc g m0 j r n x y c sp bytes more σ' lines B P R L st m)
+    (hk : ProductsKept rt S σ T pool wp tb cell sc g m0 σ'' lines' (B.blocks g ++ (P.block 24 ++ R.block 24 ++ ((List.finRange 3).flatMap fun t ↦ (L t).blocks) ++ more')) m')
+    (hb : reg m' .rbp = reg m .rbp) (hf : FrSame m0 ch m.dmem m'.dmem) (hc : roundClear ch = true) (ho : OwnSame (roundBlocks g B P R L) m.dmem m'.dmem)
+    (hw : ∀ q, InRegions rw' q → m'.dmem.get? q = m.dmem.get? q) : InRound rt S σ T pool wp tb cell sc g m0 j r n x y c sp bytes more' σ'' lines' B P R L st m' := by
+  simp only [roundClear, Bool.and_eq_true] at hc
+  refine h.stepTrees H hr hl hk hb hf ?_ (ho.sub fun b hb ↦ ?_) hw fun t ↦ (h.trees t).keep ?_ ho fun _ hx ↦
+    List.mem_append_right _ (List.mem_append_right _ (List.mem_flatMap.mpr ⟨t, List.mem_finRange t, hx⟩))
+  · simp only [roundClearT, Bool.and_eq_true]
+    exact ⟨hc.1, List.all_eq_true.mpr fun p hp ↦ List.all_eq_true.mp hc.2 p (List.mem_filter.mp hp).1⟩
+  · exact (List.mem_append.mp hb).elim (List.mem_append_left _) fun hb ↦ List.mem_append_right _ (List.mem_append_left _ hb)
+  · have hm : (1808 + 104 * t.val, 104) ∈ roundOffs := by revert t; decide
+    have := List.all_eq_true.mp hc.2 _ hm
+    simp only [Bool.and_eq_true, Nat.ble_eq] at this
+    exact hf.ag this.1 this.2
 
 end
 
