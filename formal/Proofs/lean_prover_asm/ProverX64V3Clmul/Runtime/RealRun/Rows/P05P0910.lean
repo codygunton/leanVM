@@ -144,6 +144,7 @@ def p0910 : Row where
     .notChecked "HrkCallsOn.read" "a contract over all states: checked call by call on the run by the `+ HrkCallsOn.` premises",
     .notChecked "HrkCallsOn.open64" "a contract over all states: checked call by call on the run by the `+ HrkCallsOn.` premises",
     pathMaskPremise "call" "PathMaskAt",
+    atStop "call" "CallRule" callRuleB fun s ↦ s!"rsp {s.reg .rsp}, df {s.df}",
     placedPremise "Placed#3" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code, codeAt "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute12execute_once" "call",
     placedPremise "Placed#4" ProverX64V3Clmul.Execute.SegmentsRun.code, codeAt "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments3run" "call",
     placedPremise "Placed#5" ProverX64V3Clmul.Execute.ExecuteMem.code, codeAt "_RINvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4walkNtB2_3MemEB6_" "call",
