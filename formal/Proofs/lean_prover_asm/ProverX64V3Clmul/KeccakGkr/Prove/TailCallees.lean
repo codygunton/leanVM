@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Contract
 public import ProverX64V3Clmul.KeccakGkr.Prove.Callees
+public import ProverX64V3Clmul.KeccakGkr.Prove.ImageOff
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 
 /-!
@@ -24,7 +25,8 @@ Past `slot_weights` (directive `267`) `prove` calls, besides the runtime and the
 and, with no contract in the repository yet, stated here:
 
 - `prover::prove_layer` (`ProveLayerSpec`): the model's layer prover `pl` run on the transcript;
-- `open::open` (`OpenKSpec`): the model's `open` run on the transcript, in this lane's terms
+  Its precondition also has the linked file's read-only objects (`LayerImage`), which its code reads, and a valid shape;
+- `open::open` (`OpenKSpec`, with `OpenImage`): the model's `open` run on the transcript, in this lane's terms
   (`ProverStateAt`, `DispAt`; lane A's parked `OpenSpec` states it in `Bus.X64`'s);
 - `drop_glue::<EnteredSpan>` of a disabled span (`SpanDropSpec`): nothing.
 
@@ -218,12 +220,17 @@ def ProveLayerPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp)
 
 end
 
+/-- **The linked file at `prove_layer`'s entry**: `ImageOff` for the regions of `ProveLayerPre`. -/
+def LayerImage [Kraken.Labels] (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat) (N : Nat) (pb wb tb pdb : BitVec 64 × Nat) (h : PsHeap)
+    (m : MachineData) : Prop :=
+  ImageOff σ X lines N (reg m .rsi) ((reg m .rdi, 456) :: (reg m .rcx, 48) :: (reg m .r9, 456) :: scratchBlocks tb pdb ++ claimBlocks pb wb) h m
+
 /-- **`prove_layer`'s contract**, with `N` bytes of stack, for the model's layer prover `pl`. -/
 def ProveLayerSpec [Host] (rt : Runtime) (N : Nat) (X : Disp)
     (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → KeccakClaim → Script KeccakClaim) :
     Prop :=
-  ∀ σ lines Rd w cl pb wb tb pdb sp pf os h, SpecOrStop (Kraken.label! proveLayerSym)
-    (ProveLayerPre rt N σ X lines Rd w cl pb wb tb pdb sp pf os h)
+  ∀ σ lines Rd w cl pb wb tb pdb sp pf os h, w.shape.Valid → SpecOrStop (Kraken.label! proveLayerSym)
+    (fun m ↦ ProveLayerPre rt N σ X lines Rd w cl pb wb tb pdb sp pf os h m ∧ LayerImage σ X lines N pb wb tb pdb h m)
     (ProveLayerPost rt N σ X lines pl w cl tb pdb sp pf os h)
 
 section
@@ -298,10 +305,15 @@ def OpenKPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat �
 
 end
 
+/-- **The linked file at `open`'s entry**: `ImageOff` for the regions of `OpenKPre`. -/
+def OpenImage [Kraken.Labels] (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat) (N : Nat) (pb wb : BitVec 64 × Nat) (a : OpenMoved)
+    (ca ea ia : BitVec 64) (h : PsHeap) (m : MachineData) : Prop :=
+  ImageOff σ X lines N (reg m .rsi) ((reg m .rdi, 48) :: (ca, 456) :: (ea, 24) :: (ia, 72) :: claimBlocks pb wb ++ a.taken) h m
+
 /-- **`open`'s contract**, with `N` bytes of stack. -/
 def OpenKSpec [Host] (rt : Runtime) (N : Nat) (X : Disp) : Prop :=
   ∀ σ lines Rd sh committed cl pb wb a ca ea ia sp pf os h, SpecOrStop (Kraken.label! openSym)
-    (OpenKPre rt N σ X lines Rd sh committed cl pb wb a ca ea ia sp pf os h)
+    (fun m ↦ OpenKPre rt N σ X lines Rd sh committed cl pb wb a ca ea ia sp pf os h m ∧ OpenImage σ X lines N pb wb a ca ea ia h m)
     (OpenKPost rt N σ X lines sh committed cl a sp pf os h)
 
 /-! ## A disabled span's drop -/
