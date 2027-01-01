@@ -206,6 +206,11 @@ public section
 
 theorem df_of {s : Stop} (h : dfB s = true) : s.data.df = false := by simpa [dfB, Stop.df_data] using h
 
+/-- `callRuleB` is the calling rule. -/
+theorem callRule_of {s : Stop} (h : callRuleB s = true) : CallRule s.data := by
+  rw [callRuleB, Bool.and_eq_true, decide_eq_true_eq] at h
+  exact ⟨by rw [Stop.rsp_data]; exact h.1, df_of h.2⟩
+
 theorem mappedAt_of {s : Stop} {a : BitVec 64} {n : Nat} (h : mappedAtB s a n = true) : Mapped s.data.dmem a n := by
   simp only [mappedAtB, Bool.and_eq_true] at h
   exact mapped_of h.1 h.2

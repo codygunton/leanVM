@@ -63,7 +63,7 @@ def foldArgR (s : Stop) (N : Nat) : List (BitVec 64 × Nat) := (s.reg .rsp + 8#6
 /-- **`FoldGroupPre N S`** by its clauses. -/
 def foldParts (N S : Nat) (s : Stop) : Parts :=
   let f := s.reg .rdi; let out := foldOut s N; let data := foldData s N; let args := foldArgR s N; let ws := foldWs s N
-  [("N", fun _ ↦ chunkCounts.contains N), ("StackOk", fun _ ↦ stackB s S), ("df", fun _ ↦ dfB s),
+  [("N", fun _ ↦ chunkCounts.contains N), ("StackOk", fun _ ↦ stackB s S), ("CallRule", fun _ ↦ callRuleB s),
     ("the BitFold's words", fun _ ↦ mappedAtB s f 56 && decide (foldWord s f 40 = 24 * N) && decide (foldWord s f 48 = N) && noWrapB f 56 && noWrapB (foldNib s) (64 * (24 * N))),
     ("the nibble tables are bitFoldNew ws", fun _ ↦ nibblesB s N (foldNib s) ws.toArray), ("KsAt", fun _ ↦ mappedAtB s (s.reg .rsi) (8 * (s.reg .rdx).toNat) && noWrapB (s.reg .rsi) (8 * (s.reg .rdx).toNat)),
     ("FoldArgs", fun _ ↦ decide ((s.reg .rsp).toNat + 24 ≤ 2 ^ 64) && mappedAtB s (s.reg .rsp + 8#64) 16 && (decide (N = 8) || mappedAtB s (s.reg .r8) (8 * (N / 8)) && noWrapB (s.reg .r8) (8 * (N / 8))) &&

@@ -98,7 +98,7 @@ theorem foldGroupPre_of [Kraken.Labels] {S : Nat} (h : (foldParts N S s).all (·
   have outR : ∀ {p}, InRange (foldOut s N) outBytes p → InRegions [(foldOut s N, outBytes)] p := fun h ↦ ⟨_, List.mem_singleton_self _, h⟩
   refine ⟨foldNib s, ?_⟩
   simp only [Stop.reg_data]
-  refine ⟨stack_of a1, df_of a2, by rw [foldWs, List.length_map, List.length_range], ⟨?_, ?_, ?_, noWrap_of a6, noWrap_of a7, fun e he h hh i hi ↦ nibbles_of a8 he hh hi⟩, ksAt_self a9 (noWrap_of b0), hcs.symm, trivial,
+  refine ⟨stack_of a1, callRule_of a2, by rw [foldWs, List.length_map, List.length_range], ⟨?_, ?_, ?_, noWrap_of a6, noWrap_of a7, fun e he h hh i hi ↦ nibbles_of a8 he hh hi⟩, ksAt_self a9 (noWrap_of b0), hcs.symm, trivial,
     foldArgs_of hN (of_decide_eq_true b1) b2 ?_ (of_decide_eq_true b4), fun x hx ↦ of_decide_eq_true (List.all_eq_true.mp b5 x hx), ?_, wordAt_of b7, noWrap_of b8, mappedAt_of b9, noWrap_of c0, by rw [Stop.rsp_data]; exact apart_of c1,
     fun p hp ↦ ?_, fun p hp hd ↦ regionsApart_of c4 p (args hp) (data hd), fun p hp hs ↦ offStack_of c5 p (outR hp) ?_⟩
   · rw [foldNib, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (foldWord_lt hf _ _)]
