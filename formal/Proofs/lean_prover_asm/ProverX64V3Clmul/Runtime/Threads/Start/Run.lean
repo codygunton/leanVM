@@ -48,6 +48,24 @@ omit [Host] in
 theorem at_pc {t : Thr MachineState} {d : DataMem} {s : MachineState} (h : Lift.At R t d s) : t.st.pc = s.pc :=
   congrArg (·.pc) h.1
 
+/-- A place of the C library is a place of the start. -/
+theorem place_lib {pc : Int64} (h : lib pc) : StartPlace lib pc := .inl h
+
+/-- A directive of one of the start's functions is a place of the start. -/
+theorem place_code {c : List Directive} (hc : c ∈ startCodes) {k j : Nat} (hp : Placed c k) (hj : j < c.length)
+    {pc : Int64} (hpc : pc = Host.addrOf (k + j)) : StartPlace lib pc :=
+  .inr (.inl ⟨c, hc, k, j, hp, hj, hpc⟩)
+
+/-- A directive of the pool loop's head before the generation load is a place of the start. -/
+theorem place_head {k j : Nat} (hp : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code k) (hj : HeadPath j)
+    {pc : Int64} (hpc : pc = Host.addrOf (k + j)) : StartPlace lib pc :=
+  .inr (.inr ⟨k, j, hp, hj, hpc⟩)
+
+/-- **A step of the start at a known place** (`StepP` from `StepA`). -/
+theorem stepP_of {W Rd : BitVec 64 → Prop} {Ok : Int64 → Prop} {s : MachineState} {P : MachineState → Prop}
+    (h : StepA lib Call Spawn tb F W Rd R Lg s P) (hok : Ok s.pc) : StepP lib Call Spawn tb F W Rd R Lg Ok s P :=
+  ⟨h, hok⟩
+
 /-- A larger `W`, `Rd` and `Ok`, a smaller `F`. -/
 theorem StepP.mono {F₁ W W' Rd Rd' : BitVec 64 → Prop} {Ok Ok' : Int64 → Prop} {s : MachineState}
     {P : MachineState → Prop} (hF : ∀ q, F₁ q → F q) (hW : ∀ q, W q → W' q) (hRd : ∀ q, Rd q → Rd' q)
@@ -156,6 +174,29 @@ theorem call_upto (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep 
       (m' - m - 1) (by omega) fun j h1 h2 ↦ hno' j h1 (by omega)
     rw [show m + (m' - m - 1) + 1 = m' by omega] at hc
     exact hK _ _ hc q hqK
+
+/-- **The handle's count along the start** (`CountOn`): from `a` to `a + e`, the count on thread `i`'s view is its own
+`v` references plus the others' `o`, as long as thread `i`'s steps keep the count's 8 bytes (`F₂`, none of them the
+library's): the others' moves change it by their change of `o` (`CountOn`), thread `i`'s own steps leave both. The
+count's own steps (`lock incq`/`lock decq`) are taken apart, by `rmw_mem`. -/
+theorem count_keep {tp : BitVec 64} {o : Nat → Nat} {M : Nat} (hc : CountOn r i F tp o n M)
+    {F₂ : BitVec 64 → Prop} (hF₂ : ∀ q, InRange tp 8 q → F₂ q)
+    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) {a : Nat} (hna : n ≤ a) (v : Nat)
+    (h : WordAt ((r.s a).view (arch lib Call Spawn) i) tp 8 (v + o a)) :
+    ∀ e, a + e ≤ M → Lift.Quiet r i F n (a + e) → Lift.Quiet r i F₂ a (a + e) →
+      WordAt ((r.s (a + e)).view (arch lib Call Spawn) i) tp 8 (v + o (a + e)) := by
+  intro e
+  induction e with
+  | zero => exact fun _ _ _ ↦ h
+  | succ e ih =>
+    intro hM hq hq₂
+    have ih' := ih (by omega) (hq.mono (by omega)) (hq₂.mono (by omega))
+    have hk := hc (a + e) (by omega) (by omega) (hq.mono (by omega))
+    by_cases hIS : Lift.IS r i (a + e)
+    · rw [show a + (e + 1) = a + e + 1 by omega, hk.2.1 hIS]
+      exact DrainWalk.wordAt_tr ih' fun x hx ↦ (hq₂ (a + e) (by omega) (by omega) hIS).1 _
+        ⟨hF₂ _ (LibcWitness.inRange_ofNat hx (by decide)), hown _ _ (LibcWitness.inRange_ofNat hx (by decide))⟩
+    · exact hk.2.2 hIS v ih'
 
 end
 
