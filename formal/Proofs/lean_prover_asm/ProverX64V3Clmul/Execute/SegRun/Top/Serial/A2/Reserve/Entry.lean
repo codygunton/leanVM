@@ -124,6 +124,7 @@ theorem res_scratch (hso : Sofar c σ lv tb d) {p : BitVec 64}
 theorem resM_al (hso : Sofar c σ lv tb d) (h : (rspOf c.m0).toNat % 16 = 8) : (rspOf (resM c d u)).toNat % 16 = 8 := by
   obtain ⟨-, h1, h2⟩ := res_stack (u := u) hso
   have hn := hso.toNats
+  have hfe := segRunFrame_eq
   rw [h2]
   omega
 

@@ -161,7 +161,7 @@ theorem virt_post (hso : Sofar X.c X.σ0 (X.bl ++ X.own) X.tb X.d0) (hR : RsvAt 
     (hn0 : 0 < n) (hn : ps.length = n) (ht : x.pages + n = t) :
     MemCallPost X.c.rt (X.c.S + walkFrame + growFrame) X.σ0 X.c.ma hm x X.tb { x with pages := t } (fun _ ↦ False) []
       (fun _ _ ↦ True) (resM X.c X.d0 x.used) { resM X.c X.d0 x.used with dmem := m.dmem } := by
-  have hQ := carry_memPost (resPre0 (u := x.used) hso hR.pre) (resM_al hso hR.pre.align) rfl hR.pos hR.le hlk C hn hn0
+  have hQ := carry_memPost (resPre0 (u := x.used) hso hR.pre) rfl hR.pos hR.le hlk C hn hn0
   rw [hn, ht, resM_rdi] at hQ
   exact hQ
 
