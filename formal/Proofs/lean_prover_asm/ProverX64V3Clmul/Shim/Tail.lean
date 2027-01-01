@@ -51,9 +51,15 @@ structure LF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x
 def Reported (W : ProverAsm.Model.Shim.Written) (outp : BitVec 64) (m : MachineData) : Prop :=
   status m = W.status ∧ OutputWritten m.dmem outp W.length W.faultPc
 
-/-- **The entry's return with the runtime's state there**, nothing left to give back, and with the run's writes reported. -/
+/-- **The entry's return with the runtime's state there**, nothing left to give back, with the run's writes reported, and the bytes that they name in the buffer. -/
 def Ended [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run) (st : MachineState) : Prop :=
-  EntryReturn C c x st ∧ (∃ σ, RtNow c σ st.data.dmem) ∧ Reported (r.W C c x) c.outp st.data
+  EntryReturn C c x st ∧ (∃ σ, RtNow c σ st.data.dmem) ∧ Reported (r.W C c x) c.outp st.data ∧ ∀ bs, (r.W C c x).bytes = some bs → BytesAt st.data.dmem c.buf bs
+
+/-- **The bytes of the output's buffer that `O` does not have are as at the entry**. -/
+def BufKept (O : BitVec 64 → Prop) (c : Ctx) (st : MachineState) : Prop := ∀ a, InRange c.buf c.cap a → ¬ O a → st.data.dmem.get? a = c.m0.dmem.get? a
+
+/-- `Ended`, and the buffer's bytes outside `O` are as at the entry. -/
+def EndedKept [Host] (O : BitVec 64 → Prop) (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run) (st : MachineState) : Prop := Ended C c x r st ∧ BufKept O c st
 
 /-- It is an end of the entry. -/
 theorem Ended.final [Host] {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input} {r : Run} {st : MachineState} (h : Ended C c x r st) : Final C c x st := .inl h.1
@@ -61,13 +67,14 @@ theorem Ended.final [Host] {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x :
 section
 variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input}
   {R : BitVec 64 → Prop} {r : Run}
+variable {O : BitVec 64 → Prop} [Ctx.OutOk c O]
 
 /-- **After the program's drop, the first loop**: the return, status `0`, with the
 runtime's state. -/
 theorem dropped_ended1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) {g : Nat → BitVec 64}
     {st : MachineState} {todo : List HeapBlock}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lDropped L1 false) (LF C c x r false todo) g st (rtRel c.σ₀.own)) :
+    (hA : At2 c.k c.m0 frameSize O NoH (lDropped L1 false) (LF C c x r false todo) g st (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Ended C c x r) st := by
   refine At2.walk hp hA wDropped1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
   have hst : status st'.data = (r.W C c x).status := by
@@ -79,15 +86,49 @@ theorem dropped_ended1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     rfl
   exact ⟨exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt hst fun bs h ↦ (hA.p.bytes bs h).2,
     let ⟨σ, hn, _⟩ := (leaf_rt he rfl hA hm (lim := []) (by heavy_decide) rfl hA.p.rt).1; ⟨σ, hn⟩,
-    hst, (exit_wrote hA rfl (by decide) hm (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt).1⟩
+    ⟨hst, (exit_wrote hA rfl (by decide) hm (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt).1⟩,
+    fun bs h i hi ↦ ((exit_wrote hA rfl (by decide) hm (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt).2 _).trans ((hA.p.bytes bs h).2 i hi)⟩
+
+omit [Ctx.OutOk c O] in
+/-- **The buffer at a `ret` leaf** of a cut `A` past `start`, which writes nothing. -/
+theorem exit_kept (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 c.k c.m0 frameSize O NoH A P g st (rtRel c.σ₀.own)) (hlim : limOk A A.dirty = true) (hsame : ∀ p, st'.data.dmem.get? p = st.data.dmem.get? p) : BufKept O c st' := fun a ha hO ↦ by
+  rw [hsame]
+  refine hA.frame a fun h ↦ ?_
+  rcases h with h | h | h | h
+  · exact (lim_cases he hrs hA.fixed hlim h).elim (buf_apart he ha).1 (buf_apart he ha).2
+  · exact h
+  · exact hO h
+  · obtain ⟨j, hj, rfl⟩ := inRange_exists (he.noWrap (c.buf, c.cap) (by simp [Ctx.objs])) ha
+    have hs := (steady_buf' he hj).1
+    rw [Option.isNone_iff_eq_none.mp h] at hs
+    cases hs
+
+omit [Ctx.OutOk c O] in
+/-- **A cut whose outer memory has the buffer is one whose outer memory has not**, if the buffer is as at the entry. -/
+theorem at_noBuf {A : Cut2} (hb : A.born = []) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st (rtRel c.σ₀.own)) (h0 : ∀ a, InRange c.buf c.cap a → st.data.dmem.get? a = c.m0.dmem.get? a) :
+    At2 c.k c.m0 frameSize c.NoBuf NoH A P g st (rtRel c.σ₀.own) where
+  pc := hA.pc
+  fixed := hA.fixed
+  wf := hA.wf
+  m := hA.m
+  kept := hA.kept
+  frame a h := by
+    by_cases ha : InRange c.buf c.cap a
+    · exact h0 a ha
+    · exact hA.frame a fun hx ↦ h (hx.imp_right (Or.imp_right (Or.imp_left fun hx ↦ hx.elim .inl fun hx ↦ .inr (hx.resolve_right ha))))
+  outer r b n hr hn i hi ho := hA.outer r b n hr hn i hi (Ctx.OutOk.le (c := c) ho)
+  born r hr := by rw [hb] at hr; cases hr
+  p := hA.p
 
 /-- **After the program's drop, the second loop**: the return, the status at `28(%rsp)`, with the
 runtime's state. -/
 theorem dropped_ended2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) {g : Nat → BitVec 64}
     {st : MachineState} {todo : List HeapBlock}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lDropped L2 true) (LF C c x r true todo) g st (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x r) st := by
+    (hA : At2 c.k c.m0 frameSize O NoH (lDropped L2 true) (LF C c x r true todo) g st (rtRel c.σ₀.own)) :
+    Eventually (step1 Host.exe) (EndedKept O C c x r) st := by
   refine At2.walk hp hA wDropped2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
   have hst : status st'.data = (r.W C c x).status := by
     have hs := hA.p.status
@@ -97,15 +138,17 @@ theorem dropped_ended2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     rw [hm.regs .rax (.un .trunc .W32 (.var 29)) (by heavy_decide)]
     show (ext .W32 (low .W32 (g 29))).toNat % 2 ^ 32 = _
     simp [ext, low, BitVec.toNat_setWidth]
-  exact ⟨exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt hst fun bs h ↦ (hA.p.bytes bs h).2,
+  exact ⟨⟨exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt hst fun bs h ↦ (hA.p.bytes bs h).2,
     let ⟨σ, hn, _⟩ := (leaf_rt he rfl hA hm (lim := []) (by heavy_decide) rfl hA.p.rt).1; ⟨σ, hn⟩,
-    hst, (exit_wrote hA rfl (by decide) hm (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt).1⟩
+    ⟨hst, (exit_wrote hA rfl (by decide) hm (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt).1⟩,
+    fun bs h i hi ↦ ((exit_wrote hA rfl (by decide) hm (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt).2 _).trans ((hA.p.bytes bs h).2 i hi)⟩,
+    exit_kept he rfl hA (by rfl) (exit_wrote hA rfl (by decide) hm (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt).2⟩
 
 /-- **The frame's known words**: the bytes at the frame's offset `off + i` of a cut whose words
 are ghosts `g0, g0 + 1, …` from `off`. -/
 theorem frame_words {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out H A P g s (rtRel c.σ₀.own))
+    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize O H A P g s (rtRel c.σ₀.own))
     {off g0 n : Nat} (hw : ∀ w ∈ wordsOf off g0 n, w ∈ A.words) {i : Nat} (hi : i < 8 * n) :
     s.data.dmem.get? (c.base + BitVec.ofNat 64 (off + i)) =
       some (byteOf (g (g0 + i / 8)) (i % 8)) := by
@@ -123,7 +166,7 @@ it there. -/
 theorem prog_at {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {todo : List HeapBlock} {st : Bool}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out H A (LF C c x r st todo) g s (rtRel c.σ₀.own)) (hr : RunOk PR c x r)
+    (hA : At2 c.k c.m0 frameSize O H A (LF C c x r st todo) g s (rtRel c.σ₀.own)) (hr : RunOk PR c x r)
     (hw : ∀ w ∈ progW, w ∈ A.words) {d : DataMem}
     (hd : ∀ i < 216, d.get? (c.base + BitVec.ofNat 64 (424 + i)) =
       s.data.dmem.get? (c.base + BitVec.ofNat 64 (424 + i))) :
@@ -192,7 +235,7 @@ frame's first `8` bytes, are the entry's. -/
 theorem hjt_kept (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s1 : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own))
+    (hA : At2 c.k c.m0 frameSize O NoH A P g s (rtRel c.σ₀.own))
     (hsame : ∀ a, ¬ InLim (A.envAt c.k g s.data) [(0, 0, 8)] a →
       s1.data.dmem.get? a = s.data.dmem.get? a) {i : Nat} (hi : i < 64) :
     s1.data.dmem.get? (c.hjt + BitVec.ofNat 64 i) = c.m0.dmem.get? (c.hjt + BitVec.ofNat 64 i) := by
@@ -222,6 +265,7 @@ theorem hjt_kept (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, f
     rw [hs] at hap
     omega]
   refine hA.frame _ fun h ↦ ?_
+  replace h := h.imp_right (Or.imp_right (Or.imp_left (Ctx.OutOk.le (c := c))))
   rcases h with ⟨q, hq, b', sz, hb', h1, h2⟩ | h | (h | h | h) | h
   · rw [hdirty] at hq
     simp only [dirty0, List.mem_cons, List.mem_nil_iff, or_false] at hq
@@ -266,7 +310,7 @@ theorem hintsJtAt_congr {d d' : DataMem} (h : HintsJtAt d)
 theorem wfreed_call (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hdrop : ProgramDropSpec PR c.rt c.S) {L : LoopIdx} {st : Bool} {g : Nat → BitVec 64}
     {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lWfreed L st) (LF C c x r st r.bl) g s (rtRel c.σ₀.own))
+    (hA : At2 c.k c.m0 frameSize O NoH (lWfreed L st) (LF C c x r st r.bl) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lWfreed L st).envAt c.k g s.data) S s1.data)
     (hpc : Stop.Ok ((lWfreed L st).envAt c.k g s.data) c.k s1 (.call dropProgramLabel L.dropped))
     (hdi : (lDropped L st).i = L.dropped)
@@ -275,7 +319,7 @@ theorem wfreed_call (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hok : callOk2 [] [] [] (lWfreed L st) (lDropped L st) 6 S [(0, 0, 8)] [] [] = true)
     (hcv : ((lWfreed L st).dirty ++ [(0, 0, 8)] ++ []).all
       (covered [] (exOf [] []) (lWfreed L st) (lDropped L st)) = true) :
-    Eventually (step1 Host.exe) (fun s2 ↦ ∃ g', At2 c.k c.m0 frameSize c.Out NoH (lDropped L st)
+    Eventually (step1 Host.exe) (fun s2 ↦ ∃ g', At2 c.k c.m0 frameSize O NoH (lDropped L st)
       (LF C c x r st []) g' s2 (rtRel c.σ₀.own)) s1 := by
   have hA0 : (lWfreed L st).rs[0]? = some (17, frameSize + 8) := rfl
   have hrs : (lWfreed L st).rs.take 6 = baseRs := rfl
@@ -387,7 +431,7 @@ theorem wfreed_call (he : EntryBase c x R) (hr : RunOk PR c x r)
 theorem wfreed_ended1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k)
     (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lWfreed L1 false) (LF C c x r false r.bl) g s (rtRel c.σ₀.own)) :
+    (hA : At2 c.k c.m0 frameSize O NoH (lWfreed L1 false) (LF C c x r false r.bl) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Ended C c x r) s := by
   refine At2.walk hp hA wWfreed1 ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact (wfreed_call he hr hdrop hA hm hpc rfl (by heavy_decide) (by heavy_decide)
@@ -398,8 +442,8 @@ theorem wfreed_ended1 (he : EntryBase c x R) (hr : RunOk PR c x r)
 theorem wfreed_ended2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k)
     (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lWfreed L2 true) (LF C c x r true r.bl) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x r) s := by
+    (hA : At2 c.k c.m0 frameSize O NoH (lWfreed L2 true) (LF C c x r true r.bl) g s (rtRel c.σ₀.own)) :
+    Eventually (step1 Host.exe) (EndedKept O C c x r) s := by
   refine At2.walk hp hA wWfreed2 ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact (wfreed_call he hr hdrop hA hm hpc rfl (by heavy_decide) (by heavy_decide)
     (by heavy_decide) (by heavy_decide) (by heavy_decide)).bind fun _ ⟨_, h⟩ ↦

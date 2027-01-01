@@ -1335,7 +1335,8 @@ theorem rec_entry : RecEntry rt SR σ0 1 0x4000 0x5000 tbW 0x6000 scW ra (Array.
   taken := fun b hb ↦ List.mem_append_left _ (rec_taken ▸ hb)
   arg := arg_off
   sub := fun h ↦ absurd ((ProverAsm.Bus.X64.wordAt_of_usizeAt h).2.symm.trans rec_tag) (by decide)
-  few := by decide
+  few := ⟨by decide, by decide, by unfold FewThreads; decide⟩
+  takenApart := by rw [rec_taken]; decide
 
 /-- The states' stacks are enough for the rows. -/
 theorem rec_entry_stack : recStack rt.budget ≤ SR := by decide

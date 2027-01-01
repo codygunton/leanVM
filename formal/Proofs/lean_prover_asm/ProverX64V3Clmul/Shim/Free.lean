@@ -27,6 +27,7 @@ open ProverAsm.Statement
 
 section
 variable [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop}
+variable {O : BitVec 64 → Prop} [Ctx.OutOk c O]
 
 /-- **A call of `free`** of a block `b` to give back, from a leaf of `A` to the cut `B` after it:
 the ghosts under `sg` (`gC sg [] []`, `gOf sg`), `P'` from the runtime giving back the rest, the
@@ -34,7 +35,7 @@ direction flag and the buffer's bytes. -/
 theorem free_call (he : EntryBase c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     (hrs : A.rs.take 6 = baseRs) (hlab : A.labels = labsIdx)
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {todo : List HeapBlock} {dh : DataMem}
+    (hA : At2 c.k c.m0 frameSize O NoH A P g s (rtRel c.σ₀.own)) {todo : List HeapBlock} {dh : DataMem}
     (hrt : Rt c todo dh s.data.dmem) (hdf : s.data.df = false) {S : SState} {s1 : MachineState}
     (hm : Match (A.envAt c.k g s.data) S s1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt c.k g s.data) c.k s1 (.call "free" i)) (hi : B.i = i)
@@ -54,7 +55,7 @@ theorem free_call (he : EntryBase c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2
       (∀ bs, bs.length ≤ c.cap → BytesAt s.data.dmem c.buf bs → BytesAt s2.data.dmem c.buf bs) →
       P' (gOf sg (A.envAt c.k g s.data)) s2.data) :
     Eventually (step1 Host.exe)
-      (fun s2 ↦ At2 c.k c.m0 frameSize c.Out NoH B P' (gOf sg (A.envAt c.k g s.data)) s2 (rtRel c.σ₀.own)) s1 := by
+      (fun s2 ↦ At2 c.k c.m0 frameSize O NoH B P' (gOf sg (A.envAt c.k g s.data)) s2 (rtRel c.σ₀.own)) s1 := by
   obtain ⟨hrt1, hk1, hsame⟩ := leaf_rt he hrs hA hm hw hlim hrt
   obtain ⟨σ, hn1, ht1⟩ := hrt1
   have hA0 : A.rs[0]? = some (17, frameSize + 8) := by
@@ -129,13 +130,13 @@ theorem eval_eq0 [Kraken.Labels] (env : Env) (j : Nat) :
 from the runtime, the direction flag and the buffer's bytes. -/
 theorem next_edge (he : EntryBase c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {todo : List HeapBlock} {dh : DataMem}
+    (hA : At2 c.k c.m0 frameSize O NoH A P g s (rtRel c.σ₀.own)) {todo : List HeapBlock} {dh : DataMem}
     (hrt : Rt c todo dh s.data.dmem) (hdf : s.data.df = false) {S : SState} {s1 : MachineState}
     (hm : Match (A.envAt c.k g s.data) S s1.data) (hpc : s1.pc = Host.addrOf (c.k + B.i))
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p S lim = true) (hlim : limOk A lim = true)
     (hcv : (A.dirty ++ lim).all (covered σ [] A B) = true)
-    (hfr : Fresh2 c.m0 s1.data c.Out B (gOf σ (A.envAt c.k g s.data)) p)
+    (hfr : Fresh2 c.m0 s1.data O B (gOf σ (A.envAt c.k g s.data)) p)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt c.k (gOf σ (A.envAt c.k g s.data)) s1.data) =
       (B.envAt c.k (gOf σ (A.envAt c.k g s.data)) s1.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds,
@@ -143,7 +144,7 @@ theorem next_edge (he : EntryBase c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseR
     (hP : Rt c todo dh s1.data.dmem → s1.data.df = false →
       (∀ bs, bs.length ≤ c.cap → BytesAt s.data.dmem c.buf bs → BytesAt s1.data.dmem c.buf bs) →
       P' (gOf σ (A.envAt c.k g s.data)) s1.data) :
-    At2 c.k c.m0 frameSize c.Out NoH B P' (gOf σ (A.envAt c.k g s.data)) s1 (rtRel c.σ₀.own) := by
+    At2 c.k c.m0 frameSize O NoH B P' (gOf σ (A.envAt c.k g s.data)) s1 (rtRel c.σ₀.own) := by
   have hw : writesWithin S lim = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
     exact hok.1.1.2
