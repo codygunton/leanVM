@@ -32,14 +32,15 @@ def rowC6_02 : Row :=
     premises := List.flatten [
       ["MergeLib.alloc", "MergeLib.free", "MergeLib.bcmp", "MergeLib.memcpy", "MergeLib.bcmpDf", "MergeLib.args", "MergeLib.grow", "MergeLib.link", "MergeLib.conflict", "MergeLib.spread", "MergeLib.outDrop", "MergeLib.errDrop", "MergeLib.rehash", "MergeLib.reserve"].map fun k ↦ .notChecked k "a contract over all states",
       [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" a.id ProverX64V3Clmul.Execute.SegmentsRun.code,
-        RunE.segcuts ["EntryFacts.layout", "EntryFacts.kit", "LinksBy", "AtRan.ran", "AtRan.rbx", "AtRan.outs", "AtRan.counts", "le", "exists", "AtSite.toPoolSite"],
+        RunE.segcuts ["EntryFacts.layout", "EntryFacts.kit", "LinksBy", "AtRan.ran", "AtRan.rbx", "AtRan.outs", "AtRan.counts", "AtSite.toPoolSite"],
         RunE.layoutAll e.id a.id "+ EntryFacts.layout: all but runOff's kit reads", RunE.heldP e.id a.id "EntryFacts.held"],
       RunE.besides ["AtSite.toPoolSite"] (RunE.atSite e.id a.id false),
       [RunE.runP e.id a.id "forall" "" fun h R s w t ↦ letI : Host := h; RunE.sitePool R s w t],
       ["Fit.sr", "Fit.sm", "Fit.sa", "Fit.sap", "Fit.sw", "Fit.sd"].map fun k ↦ .notChecked k "free: z, the stacks of the model, chosen by the row",
       [RunE.runP e.id a.id "+ AtRan.ran: Base and HeadSlots, but the plan's shared reads and the outputs' events and seeds" "" fun h R s w t ↦ letI : Host := h; RunE.baseParts R s w t false ++ RunE.sofarRest R s w t false ++ RunE.slotsParts s t,
         RunE.runP e.id a.id "+ AtRan.rbx: RBX is the outputs' bytes" "" fun _ _ _ _ t ↦ [("RBX is the outputs' bytes", fun _ ↦ let n := (t.reg .rbx).toNat; decide (n % 584 = 0 ∧ 0 < n ∧ n / 584 ≤ 4096))],
-        RunE.runP e.id a.id "+ le: 2 ≤ segmentCount, as RBX is 584 times it" "" fun _ _ _ _ t ↦ [("at least two segments, by RBX", fun _ ↦ decide (2 * 584 ≤ (t.reg .rbx).toNat))],
+        RunE.runP e.id a.id "le" "that RBX is 584 * segmentCount n c.threads: AtRan.rbx, which the theorem gives, and that the product does not wrap" fun _ _ _ _ t ↦ [("at least two segments, by RBX", fun _ ↦ decide (2 * 584 ≤ (t.reg .rbx).toNat))],
+        RunE.openP "exists" "no theorem gives it: that the model's segments and their merge succeed. The run comes to finish (3625), which suggests it",
         RunE.runP e.id a.id "+ exists: outputs 0 and 1 have steps" "" fun _ _ _ _ t ↦ [0, 1].map fun i ↦ (s!"output {i} has steps", fun _ ↦
           let o := RunE.at' (Append.wb t (Fin.fw t 536)) (584 * i); mappedAtB t o 584 && decide (wordVal t o 8 ≠ 2 ^ 64 - 1 ∧ 0 < wordVal t (RunE.at' o 264) 8))]] }
 

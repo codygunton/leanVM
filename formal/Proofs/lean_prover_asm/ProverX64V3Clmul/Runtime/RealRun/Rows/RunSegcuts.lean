@@ -11,11 +11,14 @@ A record has memory, not the model's run. `prove_to_segcuts` (`Execute/ExecOnce/
 `finish` (3625) with `AtFin`. A setup of the pool in the call keeps these (`GoesOn`). So the clauses on the model, the decoded plan and the reads of the walk's kits are not read from the record: they are
 `by theorem`, and the theorem's premises at Prove's entry are checked on the same record (`callEntry`).
 
-**What this does not cover.**
+**What this does not cover.** The note of each such answer says it too (`segcutsNote`).
 
 - The first dispatch of the first call only. Later dispatches are not checked.
-- The theorem's library contracts stay assumptions: no run shows them.
-- The theorem ends in one of several arms. That the run is in the arm of a dispatch is read from the record, which has the stops 2131 and 3625 in this call; no lemma connects the two.
+- The theorem ends in one of several arms. That the run is in the arm of a dispatch, that its stops 2028 and 2131 are the theorem's launch and join, and that no launch came before, is suggested by the record, which has these stops in this
+  call. It is not proved.
+- At `finish` (3625) the theorem gives `AtFin` only if the model's segments and their merge succeed and the stacks fit (`z.Fit`). The stop at 3625 suggests the first; nothing proves it. So C6.02's premise that they succeed (`exists`) is not
+  given by the theorem: it is open.
+- The premises of the theorem that no run shows are assumed: the contracts of the C library, and `StartEnds`, the contract of our own `start`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows.RunE
@@ -63,17 +66,27 @@ def sofarRest (R : Rec) (e w a : Stop) (fin : Bool) : Parts :=
     ("sofar.table", fun _ ↦ builtOrNotB a), ("sofar.tabReads", fun _ ↦ sepB envR (tableR a)), ("sofar.tabSrc", fun _ ↦ (tableBlks a).all fun b ↦ tb0.contains (keyOf b) || fromFree b)]
 end
 
-/-- The premises of `prove_to_segcuts` that a record shows, at the stop `call`, and that the run comes to `finish` in the same call. -/
-def callEntry : List Premise := ((proveCallPremises "B").filter fun p ↦ p.openReason.isNone && p.name != "LayoutSecs" && p.name != "Ne") ++
+/-- The premises of `prove_to_segcuts` at the stop `call`, by the names of `proveCallPremises`, for one stack `S` of `segments::run`'s callees, the rows' `c.S`. -/
+def callAll : List Premise := ((proveCallPremises "B").filter fun p ↦ p.name != "LayoutSecs" && p.name != "Ne").map fun p ↦
+  if p.name = "B.contracts.Contracts.RuntimeFits" then stackLe p.name (fun _ ↦ callBudget) fun _ ↦ Fin.cS + 5136 + 2896
+  else if p.name = "B.once" then stackLe p.name (fun _ ↦ Fin.cS + 5136 + 2896 + 1696) callStack
+  else if p.name = "le#3" then stackLe p.name (fun _ ↦ callSc + 2096 + drainFrame + 232) fun _ ↦ Fin.cS + 2688
+  else p
+
+/-- Those that a record shows, and that the run comes to the three cuts in this call. `LayoutSecs` and `Ne` of `proveCallPremises` are no premises of this theorem. -/
+def callEntry : List Premise := callAll.filter (·.openReason.isNone) ++
   [placedP "hpl" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code, placedP "hks" ProverX64V3Clmul.Execute.SegmentsRun.code, placedP "hke" ProverX64V3Clmul.Execute.ExecuteMem.code,
-    runP runStop.id finStop.id "the run comes to 2028, 2131 and 3625 in this call" "" fun _ _ _ _ _ ↦ []].map fun p ↦ { p with proved := true }
+    runP runStop.id finStop.id "the run comes to 2028, 2131 and 3625 in this call" "" fun _ _ _ _ _ ↦ []]
+
+/-- What an answer by `prove_to_segcuts` leaves: the premises of the theorem that are assumed, by name, and the link to this run. -/
+def segcutsNote : String := s!"first dispatch only, later ones are not checked; not proved: that this run is in the theorem's arm of a dispatch, and, for the cut at 3625, that the model's segments and their merge succeed and z.Fit; assumed: StartEnds (the contract of our own start), {", ".intercalate ((callAll.filter (·.openReason.isSome)).map (·.name))}"
 
 /-- The checks `ps` beside the keys `ks` that the theorem gives: a check of the machine's part of such a key is a `+` check; the others stay. -/
 def besides (ks : List String) (ps : List Premise) : List Premise := ps.filterMap fun p ↦
   if !ks.contains p.name then some p else if p.openReason.isSome then none else some { p with name := s!"+ {p.name}: the machine's part" }
 
 /-- The keys `ks`, given by `prove_to_segcuts`. -/
-def segcuts (ks : List String) : Premise := .byTheorem (" & ".intercalate ks) "ProverX64V3Clmul.Execute.ExecOnce.prove_to_segcuts" "first dispatch only, later ones are not checked; the library's contracts are assumed" callEntry
+def segcuts (ks : List String) : Premise := .byTheorem (" & ".intercalate ks) "ProverX64V3Clmul.Execute.ExecOnce.prove_to_segcuts" segcutsNote callEntry
 
 end
 
