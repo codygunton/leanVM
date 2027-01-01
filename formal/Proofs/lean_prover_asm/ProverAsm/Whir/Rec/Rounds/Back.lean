@@ -124,14 +124,14 @@ end
 theorem lsb_pre {a : RecArgs} {W : Array E} (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb)
     (h : CallKept rt S σ T pool wp tb cell sc (recFrame + 8) (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines' own m) (hSr : Sr + (recFrame + 16) ≤ S) {xs : List E} {r : E} {o : Nat} {p : BitVec 64}
     (ho : o + 24 ≤ 3136) (hdi : reg m .rdi = fr m0 o) (hsi : reg m .rsi = p) (hdx : (reg m .rdx).toNat = xs.length) (hcx : reg m .rcx = fr m0 3136) (hx : EsAt m.dmem p xs)
-    (hr : BytesAt m.dmem (fr m0 3136) r.toBytes) (hox : (p, 24 * xs.length) ∈ own) : FoldLsbPre rt Sr σ' T pool wp cell { sc with lines := lines' } xs r m := by
+    (hr : BytesAt m.dmem (fr m0 3136) r.toBytes) (h0 : 0 < xs.length) (hox : ∃ n, 24 * xs.length ≤ n ∧ (p, n) ∈ own) : FoldLsbPre rt Sr σ' T pool wp cell { sc with lines := lines' } xs r m := by
   have hfr0 : recFrame = 7816 := rfl
   have H := home_of hE hI htb
   have R0 := ro_of hE hI
   have hS : 48 ≤ S := by omega
   have hSf : Sr + (recFrame + 8) ≤ S := by omega
   have h8 : 8 ≤ recFrame + 8 := by omega
-  obtain ⟨hlent, hpos, hpair⟩ := regions_of hE hI htb h hSr (o := o) (n := 24) (by omega) (by decide) (bs := [(p, 24 * xs.length)]) (by simpa using hox) (List.nodup_singleton _) (xs := [(3136, 24)])
+  obtain ⟨hlent, hpos, hpair⟩ := regions_of hE hI htb h hSr (o := o) (n := 24) (by omega) (by decide) (bs := [(p, 24 * xs.length)]) (fun b hb ↦ List.mem_singleton.mp hb ▸ ⟨by show 0 < 24 * xs.length; omega, hox⟩) (List.nodup_singleton _) (xs := [(3136, 24)])
     (fun x hx ↦ List.mem_singleton.mp hx ▸ ⟨by decide, by decide, .inl ho⟩) (List.pairwise_singleton _ _)
   set rs := (fr m0 o, 24) :: ([(p, 24 * xs.length)] ++ [(3136, 24)].map fun x ↦ (fr m0 x.1, x.2)) with hrs
   set t := tb + addrOf inTaskDtpoffLabel with ht

@@ -65,10 +65,12 @@ theorem fr_lent {o n : Nat} (ho : o + n ≤ recFrame - 48) : NoWrap (fr m0 o) n 
     rw [inRange_iff (by rw [hbase]; omega), hbase] at hx'
     omega
 
-/-- **A held block** may be lent. -/
-theorem buf_lent {r : BitVec 64 × Nat} (hr : r ∈ own) : NoWrap r.1 r.2 ∧ 0 < r.2 ∧ ∀ x, InRange r.1 r.2 x → Mine S ps own m0 x ∧ ¬ scratchRet m Sr x ∧ ¬ scratchRet m0 S x := by
+/-- **A part of a held block** from its start may be lent. -/
+theorem buf_lent {r : BitVec 64 × Nat} (hr : ∃ n, r.2 ≤ n ∧ (r.1, n) ∈ own) : NoWrap r.1 r.2 ∧ ∀ x, InRange r.1 r.2 x → Mine S ps own m0 x ∧ ¬ scratchRet m Sr x ∧ ¬ scratchRet m0 S x := by
+  obtain ⟨n, hn, hr⟩ := hr
   have hl := h.la.2.2 _ (h.own.live _ hr)
-  exact ⟨hl.2.1, hl.2.2.2.2.1, fun x hx ↦ ⟨.inr (.inr ⟨_, hr, hx⟩), fun hx' ↦ h.own_stk H hr hx (stk_ret H (h.callee_ret H (by omega) hSr hx')), h.own_stk H hr hx⟩⟩
+  have hin : ∀ x, InRange r.1 r.2 x → InRange r.1 n x := fun x hx ↦ Nat.lt_of_lt_of_le hx hn
+  refine ⟨by have := hl.2.1; unfold NoWrap at this ⊢; simp only at this; omega, fun x hx ↦ ⟨.inr (.inr ⟨_, hr, hin x hx⟩), fun hx' ↦ h.own_stk H hr (hin x hx) (stk_ret H (h.callee_ret H (by omega) hSr hx')), h.own_stk H hr (hin x hx)⟩⟩
 
 end
 
@@ -160,7 +162,7 @@ variable (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ
 include hE hI htb h hSr
 
 /-- The regions of a call: a range of the frame for the result, held blocks, and maybe one more range of the frame. -/
-theorem regions_of {o n : Nat} (ho : o + n ≤ recFrame - 48) (hn : 0 < n) {bs : List (BitVec 64 × Nat)} (hb : ∀ b ∈ bs, b ∈ own) (hnd : bs.Nodup) {xs : List (Nat × Nat)}
+theorem regions_of {o n : Nat} (ho : o + n ≤ recFrame - 48) (hn : 0 < n) {bs : List (BitVec 64 × Nat)} (hb : ∀ b ∈ bs, 0 < b.2 ∧ ∃ n, b.2 ≤ n ∧ (b.1, n) ∈ own) (hnd : (bs.map (·.1)).Nodup) {xs : List (Nat × Nat)}
     (hx : ∀ x ∈ xs, x.1 + x.2 ≤ recFrame - 48 ∧ 0 < x.2 ∧ (o + n ≤ x.1 ∨ x.1 + x.2 ≤ o)) (hxp : xs.Pairwise fun x y ↦ x.1 + x.2 ≤ y.1 ∨ y.1 + y.2 ≤ x.1) :
     Lent S Sr a.ps own m0 m ((fr m0 o, n) :: (bs ++ xs.map fun x ↦ (fr m0 x.1, x.2))) ∧ (∀ r ∈ (fr m0 o, n) :: (bs ++ xs.map fun x ↦ (fr m0 x.1, x.2)), 0 < r.2) ∧
       ((fr m0 o, n) :: (bs ++ xs.map fun x ↦ (fr m0 x.1, x.2))).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := by
@@ -177,21 +179,21 @@ theorem regions_of {o n : Nat} (ho : o + n ≤ recFrame - 48) (hn : 0 < n) {bs :
     rw [fnat h1, fnat h2]
     omega
   have fb : ∀ {o n : Nat}, o + n ≤ recFrame - 48 → 0 < n → ∀ b ∈ bs, Apart (fr m0 o) n b.1 b.2 := fun {o n} ho hn b hb' ↦ by
-    have hl := buf_lent H h hSf (hb b hb')
-    exact Fragment.apart_of_disjoint hn hl.2.1 (fl ho).1 hl.1 fun q h1 h2 ↦ (hl.2.2 q h2).2.2 ((fl ho).2 q h1).2.2
+    have hl := buf_lent H h hSf (hb b hb').2
+    exact Fragment.apart_of_disjoint hn (hb b hb').1 (fl ho).1 hl.1 fun q h1 h2 ↦ (hl.2 q h2).2.2 ((fl ho).2 q h1).2.2
   refine ⟨fun r hr ↦ ?_, fun r hr ↦ ?_, List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, List.pairwise_append.mpr ⟨?_, ?_, fun b hb' r hr ↦ ?_⟩⟩⟩
   · rcases List.mem_cons.mp hr with rfl | hr
     · exact ⟨(fl ho).1, fun q hq ↦ ⟨((fl ho).2 q hq).1, ((fl ho).2 q hq).2.1⟩⟩
     · rcases List.mem_append.mp hr with hr | hr
-      · have hl := buf_lent H h hSf (hb r hr)
-        exact ⟨hl.1, fun q hq ↦ ⟨(hl.2.2 q hq).1, (hl.2.2 q hq).2.1⟩⟩
+      · have hl := buf_lent H h hSf (hb r hr).2
+        exact ⟨hl.1, fun q hq ↦ ⟨(hl.2 q hq).1, (hl.2 q hq).2.1⟩⟩
       · obtain ⟨x, hx', rfl⟩ := List.mem_map.mp hr
         have := fl (hx x hx').1
         exact ⟨this.1, fun q hq ↦ ⟨(this.2 q hq).1, (this.2 q hq).2.1⟩⟩
   · rcases List.mem_cons.mp hr with rfl | hr
     · exact hn
     · rcases List.mem_append.mp hr with hr | hr
-      · exact (buf_lent H h hSf (hb r hr)).2.1
+      · exact (hb r hr).1
       · obtain ⟨x, hx', rfl⟩ := List.mem_map.mp hr
         exact (hx x hx').2.1
   · rcases List.mem_append.mp hr with hr | hr
@@ -199,7 +201,10 @@ theorem regions_of {o n : Nat} (ho : o + n ≤ recFrame - 48) (hn : 0 < n) {bs :
     · obtain ⟨x, hx', rfl⟩ := List.mem_map.mp hr
       have := hx x hx'
       exact ff (by omega) (by omega) this.2.2
-  · exact List.Pairwise.imp_of_mem (fun {b b'} h1 h2 hne ↦ own_apart h.own (hb b h1) (hb b' h2) hne) hnd
+  · refine List.Pairwise.imp_of_mem (fun {b b'} h1 h2 hne ↦ ?_) (List.pairwise_map.mp hnd)
+    obtain ⟨-, n, k1, k2⟩ := hb b h1
+    obtain ⟨-, n', k3, k4⟩ := hb b' h2
+    exact Apart.sub (own_apart (b := (b.1, n)) (b' := (b'.1, n')) h.own k2 k4 fun he ↦ hne (Prod.mk.inj he).1) k1 k3
   · refine List.pairwise_map.mpr (List.Pairwise.imp_of_mem (fun {x y} h1 h2 hne ↦ ?_) hxp)
     have := hx x h1
     have := hx y h2
@@ -209,10 +214,15 @@ theorem regions_of {o n : Nat} (ho : o + n ≤ recFrame - 48) (hn : 0 < n) {bs :
 
 /-- **The precondition of `round_msg_lsb`.** -/
 theorem round_pre {f b : List E} {pf pb : BitVec 64} (hdi : reg m .rdi = fr m0 1168) (hsi : reg m .rsi = pf) (hdx : (reg m .rdx).toNat = f.length) (hcx : reg m .rcx = pb) (h8 : (reg m .r8).toNat = f.length)
-    (hl : b.length = f.length) (h0 : 0 < f.length) (h2 : f.length % 2 = 0) (hf : EsAt m.dmem pf f) (hb : EsAt m.dmem pb b) (hof : (pf, 24 * f.length) ∈ own) (hob : (pb, 24 * f.length) ∈ own)
-    (hne : (pf, 24 * f.length) ≠ (pb, 24 * f.length)) : RoundPre rt Sr σ' T pool wp cell { sc with lines := lines' } f b m := by
+    (hl : b.length = f.length) (h0 : 0 < f.length) (h2 : f.length % 2 = 0) (hf : EsAt m.dmem pf f) (hb : EsAt m.dmem pb b) (hof : ∃ n, 24 * f.length ≤ n ∧ (pf, n) ∈ own) (hob : ∃ n, 24 * f.length ≤ n ∧ (pb, n) ∈ own)
+    (hne : pf ≠ pb) : RoundPre rt Sr σ' T pool wp cell { sc with lines := lines' } f b m := by
   have H := home_of hE hI htb
-  have hx := regions_of hE hI htb h hSr (o := 1168) (n := 48) (by decide) (by decide) (bs := [(pf, 24 * f.length), (pb, 24 * f.length)]) (by simp [hof, hob]) (by simpa using hne) (xs := []) (by simp) .nil
+  have hx := regions_of hE hI htb h hSr (o := 1168) (n := 48) (by decide) (by decide) (bs := [(pf, 24 * f.length), (pb, 24 * f.length)]) (fun b hb ↦ by
+    have h24 : 0 < 24 * f.length := by omega
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact ⟨h24, hof⟩
+    · obtain rfl := List.mem_singleton.mp hb
+      exact ⟨h24, hob⟩) (by simpa using hne) (xs := []) (by simp) .nil
   refine ⟨?_, ⟨hdx, h8, hl⟩, ⟨h0, h2⟩, hsi ▸ hf, hcx ▸ hb, fun i hi ↦ ?_⟩
   · rw [hdi, hsi, hcx]
     exact env_of hE hI htb h hSr roundTables_ok.1 roundTables_ok.2 roundVt_ok (by decide) hx.1 hx.2.1 hx.2.2
@@ -222,9 +232,15 @@ theorem round_pre {f b : List E} {pf pb : BitVec 64} (hdi : reg m .rdi = fr m0 1
 /-- **The precondition of `fold_and_msg_lsb`.** -/
 theorem fold_pre {f b : List E} {r : E} {pf pb : BitVec 64} (hdi : reg m .rdi = fr m0 3136) (hsi : reg m .rsi = pf) (hdx : (reg m .rdx).toNat = f.length) (hcx : reg m .rcx = pb) (h8 : (reg m .r8).toNat = f.length)
     (h9 : reg m .r9 = fr m0 1504) (hl : b.length = f.length) (h2 : ∃ k, f.length = 2 ^ (k + 1)) (hf : EsAt m.dmem pf f) (hb : EsAt m.dmem pb b) (hr : EsAt m.dmem (fr m0 1504) [r])
-    (hof : (pf, 24 * f.length) ∈ own) (hob : (pb, 24 * f.length) ∈ own) (hne : (pf, 24 * f.length) ≠ (pb, 24 * f.length)) : FoldPre rt Sr σ' T pool wp cell { sc with lines := lines' } f b r m := by
+    (hof : ∃ n, 24 * f.length ≤ n ∧ (pf, n) ∈ own) (hob : ∃ n, 24 * f.length ≤ n ∧ (pb, n) ∈ own) (hne : pf ≠ pb) : FoldPre rt Sr σ' T pool wp cell { sc with lines := lines' } f b r m := by
   have H := home_of hE hI htb
-  have hx := regions_of hE hI htb h hSr (o := 3136) (n := 96) (by decide) (by decide) (bs := [(pf, 24 * f.length), (pb, 24 * f.length)]) (by simp [hof, hob]) (by simpa using hne) (xs := [(1504, 24)])
+  have h0 : 0 < f.length := by obtain ⟨k, h2⟩ := h2; rw [h2]; exact Nat.two_pow_pos _
+  have hx := regions_of hE hI htb h hSr (o := 3136) (n := 96) (by decide) (by decide) (bs := [(pf, 24 * f.length), (pb, 24 * f.length)]) (fun b hb ↦ by
+    have h24 : 0 < 24 * f.length := by omega
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact ⟨h24, hof⟩
+    · obtain rfl := List.mem_singleton.mp hb
+      exact ⟨h24, hob⟩) (by simpa using hne) (xs := [(1504, 24)])
     (fun x hx ↦ List.mem_singleton.mp hx ▸ (by decide)) (List.pairwise_singleton _ _)
   refine ⟨?_, ⟨hdx, h8, hl⟩, h2, hsi ▸ hf, hcx ▸ hb, h9 ▸ hr, fun i hi ↦ ?_⟩
   · rw [hdi, hsi, hcx, h9]

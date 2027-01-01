@@ -51,14 +51,32 @@ variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T 
   (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hA : Args σ T pool wp tb cell sc blocks ps m0 8) (hk : CallKept rt S σ T pool wp tb cell sc (F + 8) blocks ps m0 σ' lines own m)
 include H hA hk
 
+omit hA in
+/-- **The `ProverState` across a call into the runtime** that does not take it. -/
+theorem ps_same_rt (hS : 48 ≤ F) (hn : Sr + (F + 8) ≤ S) {G Gr : BitVec 64 → Prop} (hp : RtPostRel rt Sr σ' σ'' G Gr m m') (hG : ∀ q, InRange ps proverStateBytes q → ¬ G q) :
+    OwnSame [(ps, proverStateBytes)] m.dmem m'.dmem := fun b hb q hq ↦ by
+  obtain rfl := List.mem_singleton.mp hb
+  obtain ⟨-, h2, -⟩ := hk.mine H (by omega) (.inr (.inl hq))
+  refine hp.2.2.2.1 q fun hx ↦ ?_
+  rcases hx with hx | hx | hx | hx
+  · exact h2 (.inl hx)
+  · exact H.stk_blocks (stk_ret H (hk.callee_ret H (by omega) hn (by unfold scratch scratchRet InRange at *; omega))) ⟨_, List.mem_cons_self, hq⟩
+  · exact hG q hq hx
+  · exact h2 (.inr (.inl hx))
+
+omit [Kraken.Labels] H hA hk in
+theorem ownSame_cons {b : BitVec 64 × Nat} {d d' : DataMem} (h : OwnSame [b] d d') (h' : OwnSame own d d') : OwnSame (b :: own) d d' := fun x hx ↦
+  (List.mem_cons.mp hx).elim (fun e ↦ e ▸ h b (List.mem_singleton_self _)) (h' x)
+
 /-- **The cut after an allocation**: refused and the held blocks as they were, or a new one held. -/
 theorem alloc_back (hS : 48 ≤ F) (hn : Sr + (F + 8) ≤ S) {al : BitVec 64 → Prop} (h : Allocated rt Sr σ' σ'' m m' p n al) (hdf : m'.df = false) (hrsp : rspOf m' = rspOf m0 - BitVec.ofNat 64 f') :
-    FrSame m0 F (F + 8 + 8) [] m.dmem m'.dmem ∧ OwnSame own m.dmem m'.dmem ∧ (∀ r, calleeSaved r = true → reg m' r = reg m r) ∧
+    FrSame m0 F (F + 8 + 8) [] m.dmem m'.dmem ∧ OwnSame ((ps, proverStateBytes) :: own) m.dmem m'.dmem ∧ (∀ r, calleeSaved r = true → reg m' r = reg m r) ∧
       ((p = 0 ∧ CallKept rt S σ T pool wp tb cell sc f' blocks ps m0 σ'' lines own m') ∨
         (p ≠ 0 ∧ al p ∧ (p, n) ∉ own ∧ CallKept rt S σ T pool wp tb cell sc f' blocks ps m0 σ'' lines ((p, n) :: own) m')) := by
   obtain ⟨hR, hx, -⟩ := h
   have hlk := hk.la
-  refine ⟨frSame_rt H hA hk hn hR fun _ _ hw ↦ hw.elim, ownSame_rt H hk (by omega) hn hR (fun _ h ↦ h) fun _ _ _ _ hw ↦ hw, hR.1.1, hx.imp (fun ⟨h0, hl⟩ ↦ ⟨h0, ?_⟩) fun ⟨h0, hh, ha, hl⟩ ↦ ?_⟩
+  refine ⟨frSame_rt H hA hk hn hR fun _ _ hw ↦ hw.elim,
+    ownSame_cons (ps_same_rt H hk hS hn hR fun _ _ hw ↦ hw) (ownSame_rt H hk (by omega) hn hR (fun _ h ↦ h) fun _ _ _ _ hw ↦ hw), hR.1.1, hx.imp (fun ⟨h0, hl⟩ ↦ ⟨h0, ?_⟩) fun ⟨h0, hh, ha, hl⟩ ↦ ?_⟩
   · exact hk.rtCall (old := []) (new := []) H (by omega) hn hR hrsp hdf (fun b ↦ by rw [hl]; simp) (fun _ hb ↦ absurd hb List.not_mem_nil) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
       (fun _ hb ↦ absurd hb List.not_mem_nil) (fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩) (own_nodup hk.own hlk)
   · have hsrc : ∀ q, InRange p n q → σ'.own q ∨ (m.dmem.get? q).isNone := fun q hq ↦ by
@@ -81,7 +99,7 @@ theorem free_pre (hS : 48 ≤ F) (h16 : (F + 8) % 16 = 0) (hn : Sr + (F + 8) ≤
 /-- **The cut after a `free`** of a held block: the others stay. -/
 theorem free_back (hS : 48 ≤ F) (hn : Sr + (F + 8) ≤ S) (hb : (p, n) ∈ own) (hdi : reg m .rdi = p) (h : FreePost rt Sr σ' n m m') (hdf : m'.df = false)
     (hrsp : rspOf m' = rspOf m0 - BitVec.ofNat 64 f') {own' : List (BitVec 64 × Nat)} (how : ∀ b ∈ own', b ∈ own ∧ b ≠ (p, n)) (hnd : own'.Nodup) :
-    ∃ σ'', CallKept rt S σ T pool wp tb cell sc f' blocks ps m0 σ'' lines own' m' ∧ FrSame m0 F (F + 8 + 8) [] m.dmem m'.dmem ∧ OwnSame own' m.dmem m'.dmem ∧
+    ∃ σ'', CallKept rt S σ T pool wp tb cell sc f' blocks ps m0 σ'' lines own' m' ∧ FrSame m0 F (F + 8 + 8) [] m.dmem m'.dmem ∧ OwnSame ((ps, proverStateBytes) :: own') m.dmem m'.dmem ∧
       ∀ r, calleeSaved r = true → reg m' r = reg m r := by
   obtain ⟨σ'', hx, -⟩ := h
   rw [hdi] at hx
@@ -93,7 +111,8 @@ theorem free_back (hS : 48 ≤ F) (hn : Sr + (F + 8) ≤ S) (hb : (p, n) ∈ own
   refine ⟨σ'', hk.rtCall (old := [(p, n)]) (new := if (p, n) ∈ σ''.live then [(p, n)] else []) H (by omega) hn hR hrsp hdf (fun b ↦ ?_) (fun b hb' ↦ .inl (List.mem_singleton.mp hb' ▸ hb))
     (fun q hq ↦ .inr (.inr ⟨_, hb, hq⟩)) (fun q hq _ ↦ ⟨_, List.mem_singleton_self _, hq⟩) (fun q hq ↦ ⟨_, List.mem_singleton_self _, hq⟩) (fun b hb' ↦ .inl ?_)
     (fun b hb' ↦ .inl ⟨(how b hb').1, fun hx ↦ (how b hb').2 (List.mem_singleton.mp hx)⟩) hnd, frSame_rt H hA hk hn hR fun o ho hw ↦ ?_,
-    ownSame_rt H hk (by omega) hn hR (fun b hb' ↦ (how b hb').1) fun b hb' q hq hw ↦ (how b hb').2 (live_eq hlk (hk.own.live b (how b hb').1) (hk.own.live _ hb) hq hw), hR.1.1⟩
+    ownSame_cons (ps_same_rt H hk hS hn hR fun q hq hw ↦ hk.own_ps H hb hw hq)
+      (ownSame_rt H hk (by omega) hn hR (fun b hb' ↦ (how b hb').1) fun b hb' q hq hw ↦ (how b hb').2 (live_eq hlk (hk.own.live b (how b hb').1) (hk.own.live _ hb) hq hw)), hR.1.1⟩
   · by_cases he : b = (p, n)
     · subst he
       split <;> rename_i h <;> simp [h]
@@ -105,6 +124,29 @@ theorem free_back (hS : 48 ≤ F) (hn : Sr + (F + 8) ≤ S) (hb : (p, n) ∈ own
     · exact absurd hb' List.not_mem_nil
   · have hst := (slot_cases H hA (F := F) (by omega) ho).1
     exact ((hk.own_src hb hw).elim hst.1 fun ⟨b, hb, h⟩ ↦ hst.2.2 ⟨b, List.mem_cons_of_mem _ hb, h⟩).elim
+
+end
+
+public section
+
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
+  {m0 : MachineData} {lines : Nat → BitVec 64 × Nat} {own own' : List (BitVec 64 × Nat)} {F n : Nat} {p : BitVec 64} {s0 st : MachineState} {R : MachineState → Prop}
+
+/-- **A call of `free`** with a held block: the others stay. -/
+theorem free_step (hfree : FreeSpec rt Sr) (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hA : Args σ T pool wp tb cell sc blocks ps m0 8)
+    (hk : CallKept rt S σ T pool wp tb cell sc (F + 8) blocks ps m0 σ' lines own st.data) (hS : 48 ≤ F) (h16 : (F + 8) % 16 = 0) (hn : Sr + (F + 8) ≤ S) (hb : (p, n) ∈ own) (hdi : reg st.data .rdi = p)
+    (hpc : st.pc = Kraken.label! "free") (hr : Reaches s0 st) (how : ∀ b ∈ own', b ∈ own ∧ b ≠ (p, n)) (hnd : own'.Nodup)
+    (cont : ∀ st' σ'', st'.pc = retOf st.data → CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines own' st'.data → FrSame m0 F (F + 8 + 8) [] st.data.dmem st'.data.dmem →
+      OwnSame ((ps, proverStateBytes) :: own') st.data.dmem st'.data.dmem → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
+  lib_step (hfree σ' n) hpc (free_pre H hA hk hS h16 hn hb hdi) hr fun st' h1 h2 h3 _ h5 ↦ by
+    have hsp : rspOf st'.data = rspOf m0 - BitVec.ofNat 64 F := by
+      rw [h2, hk.rsp, BitVec.ofNat_add]
+      generalize BitVec.ofNat 64 F = x
+      rw [show BitVec.ofNat 64 8 = 8#64 from rfl]
+      bv_omega
+    obtain ⟨σ'', g1, g2, g3, g4⟩ := free_back H hA hk hS hn hb hdi h3.1 h3.2 hsp how hnd
+    exact cont st' σ'' h1 g1 g2 g3 g4 h5
 
 end
 
