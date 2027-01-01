@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # C12.17: a message on `stderr`
 
-`diagnosticReturnFrame` is the corrected text; `eprint_ends` proves it.
+`diagnosticReturnFrame` is the text; `eprint_ends` proves it.
 -/
 
 namespace Deployment.C12.Target
@@ -20,8 +20,6 @@ open ProverX64V3Clmul.Runtime.StdioEprint (code entryLabel)
 **C12.17: `__eprint` in a given execution `r` returns, or it stops because a call of `write` to `stderr` failed, or it stays in such a call.** At its return the callee-saved registers are kept; memory changed only in the runtime's memory, on the stack below, in
 `OS_FUNCTIONS` and, for a thread that had no id, in its id and the counter of the ids; the live blocks and the hole are as before, and `stderr` is free again (`EprintPost`). At the stop the execution has made the failed call: an error other than `EINTR` and `EBADF`, or
 `0` bytes written (`StderrAt`). In the last end a `write` has no return, or `EINTR` comes for ever (`EprintStuck`).
-
-A corrected text. Approved on 31 December 2026 by the project's coordinator, on delegation from Cody Gunton.
 
 **Reason.** The first text places no code, names no stop, and gives one fixed final state for every run. So it can not be proved. The second one took a bound on the `EINTR` results (`Retries`), which a library that gives two in a row does not have
 (`no_retries_of_repeat`), and that each `write` returns.

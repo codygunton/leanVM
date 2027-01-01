@@ -17,7 +17,7 @@ open Frozen (Entry CallSite)
 
 @[expose] public section
 
-/-- P.02. Date: 31 December 2026; approved by the project's coordinator. The row's text was frozen as `Frozen.P02`; this is the text that replaces it.
+/-- P.02. The row's text was frozen as `Frozen.P02`; this is the text that replaces it.
 
 **What it says**, for the bytes `bs` of the linked file, its layout (`fs` the functions, `ts` the tables, `Xs` the other sections) and the two sites `calls` that call the entries: the file passes main's file check
 (`file`: parse, sections, names bound to the file's own symbols, the code and the tables byte for byte, targets and statics, coverage, places apart), and in the host that the layout gives: each pinned function is `Placed` at its address with each instruction's size; the relocated tables and statics are placed, apart and in reach;

@@ -44,7 +44,7 @@ def runModel {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState) (
 permutation in every monad (owner: the model's end theorem, `modelProve_eq_specProve_all`'s second
 conclusion on the model's transcript, with its own hypotheses).
 
-**Replaced on 31 December 2026** by `Deployment.C11.Target.ExecutedModelIsProver` (`ExecutedModelTarget.lean`). The premise is circular, as the
+**Replaced** by `Deployment.C11.Target.ExecutedModelIsProver` (`ExecutedModelTarget.lean`). The premise is circular, as the
 statement's own script meets it, and too wide, as it speaks of valid executions that no advice makes the executor return. It stays because
 `modelCompleteness` and `machineBytes_eq_proof` are proved from it. Let no new proof rest on it. -/
 def ModelComputesProve (S : CompletenessChoice → Script Unit) : Prop :=

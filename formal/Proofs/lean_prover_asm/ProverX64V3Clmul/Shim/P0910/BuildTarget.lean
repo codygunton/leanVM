@@ -2,9 +2,9 @@ import ProverX64V3Clmul.Shim.P0910.Build
 import ProverAsm.Heavy
 
 /-!
-# P.09 and P.10: the corrected text against the landed one
+# P.09 and P.10: the text against the landed one
 
-`Deployment.P09.Target.p09` is the text of both rows (form B of `drafts/w0-land/p0910/DECISION.md`, appendix 2), word for word the statement
+`Deployment.P09.Target.p09` is the text of both rows (form B of the first fixed text, appendix 2), word for word the statement
 `ProverAsm.Wave0.Build.BuildEach` (`Shim/P0910/BuildStatement.lean`) under its file's opens, so `ProverAsm.Wave0.Build.p09` proves it
 (`p09_holds`). `Deployment.P10.Target.p10` is the same text: P.09's part is the window at 1856, P.10's the join at 2009 and the packet at 2656 and
 2658. The texts that were fixed first are `ProverAsm.Wave0.Build.Frozen.P09` and `.P10` (`Shim/P0910/Frozen.lean`).
@@ -27,10 +27,9 @@ open ProverAsm.Runtime.Hrk (HrkCallsOn PathMaskAt Seen)
 
 /-- **P.09: one execution of Prove comes to the build's start, and from there to the window at 1856**, or a stop of the build before the window
 with its claim (`CutOrStop`); or it is at no state at 118 with `BuildStart`, and Prove returned, or it is at a listed state, or `start` got no random
-bytes: they were refused, are asked again for ever, or a request has no answer (`BuildOrStartEnd`). The text was corrected on 31
-December 2026.
+bytes: they were refused, are asked again for ever, or a request has no answer (`BuildOrStartEnd`).
 
-**The reason.** The text that was fixed first (`drafts/wave0/Build.lean:354` for `P09`, `:470` for `P10 := BuildReturn true`,
+**The reason.** The text that was fixed first (`Frozen.P09`, and `Frozen.P10 := BuildReturn true`,
 ported word for word in `Shim/P0910/Frozen.lean`) starts at directive 118 of `prove_execution`, for every state with `Entry`. It can not be
 proved from its premises: the run from 118 needs, at 118, clauses that the fixed text does not give (`P09Gaps`, `P10Gaps`: the placed code of the
 whole run, the stacks of `ColdLibsDf`, the link, bytes and mapping of the whole image `proveImageAll` where `Entry` speaks of `proveImage`, the
@@ -94,7 +93,7 @@ end Deployment.P09.Target
 namespace Deployment.P10.Target
 
 /-- **P.10: from the window, the join at 2009, the packet at 2656 and, after the trace's drop, at 2658**, or a stop of the build after the cuts
-it passed and before the next one with its claim. The text was corrected on 31 December 2026; it is P.09's (`Deployment.P09.Target.p09`), one statement for both rows, with the reason
+it passed and before the next one with its claim.; it is P.09's (`Deployment.P09.Target.p09`), one statement for both rows, with the reason
 and the comparison given there.
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at

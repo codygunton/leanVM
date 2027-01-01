@@ -12,7 +12,7 @@ import LeanVM.Protocol.EndToEnd.Complete.Rpm
 /-!
 # C11.10: the prover's model against the specification, on the executions of the executor
 
-- `ExecutedModelIsProver`: the text in the place of `ProverEnd.ModelComputesProve`. The maintainer approved this replacement on 31 December 2026,
+- `ExecutedModelIsProver`: the text in the place of `ProverEnd.ModelComputesProve`.
   and proofs may rest on the text.
 - `ExecutedModelCompleteness`: `ProverEnd.modelCompleteness` for the same executions.
 
@@ -161,7 +161,7 @@ def haltRun (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : 
 /-- **C11.10, the prover's model is the specification's prover.** For each run that halts with a witness, the fixed model of `cpu::prove` returns a
 script `S`, and the specification's `prove` is the run of `S` from the sponge's seed, over every permutation in every monad.
 
-- **Date and source:** 31 December 2026. The maintainer approved this text in the place of `ProverEnd.ModelComputesProve`, which is circular and too
+- **Source:** The maintainer approved this text in the place of `ProverEnd.ModelComputesProve`, which is circular and too
   wide (see the file's head).
 - **Premises:** `Halts`: a valid input, the program that `start` makes, the end of the serial walk, the execution of `Exec.execute`, its witness and
   a rate from `1` to `4`.
@@ -232,7 +232,7 @@ def CompleteOnExecuted (P : RunProver) : Prop :=
 /-- **C11.10, the prover's model is complete.** An adversary of cost at most `Q` chooses an execution that `Exec.execute` returns for some advice. The
 verifier rejects the proof of the prover's model, or the model makes none, with probability at most `completenessBound Q`.
 
-- **Date and source:** 31 December 2026. It is `ProverEnd.modelCompleteness` for the choices of `ExecutedModelIsProver`: the old theorem asks for
+- **Source:** It is `ProverEnd.modelCompleteness` for the choices of `ExecutedModelIsProver`: the old theorem asks for
   `ModelComputesProve`, so nobody can use it with the new text. The project's coordinator approved it as a consequence of the approved text.
 - **A model that fails counts as rejected.** Which choices count (`Executed`) says nothing of the model, and a model that returns an error makes no
   proof. `ExecutedModelCheck.lean` shows that a prover that does nothing does not meet this text, nor does one with the empty script.

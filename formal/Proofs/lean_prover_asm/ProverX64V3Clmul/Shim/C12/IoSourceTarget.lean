@@ -5,7 +5,7 @@ import ProverAsm.Heavy
 /-!
 # C12.18: why random bytes or a message on `stderr` failed
 
-`ioStopSource` is the corrected text: those of C12.17 for the two calls, together.
+`ioStopSource` is the text: those of C12.17 for the two calls, together.
 -/
 
 namespace Deployment.C12.Target
@@ -22,8 +22,6 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk
 - `__eprint` (`diagnosticReturnFrame`): at the stop, a `write` to the descriptor `2` stands before it that failed, with an error other than `EINTR` and `EBADF`, or that wrote `0` bytes (`StderrAt`).
 
 The other ends are the return, a request that has no return, and requests that are asked again for ever.
-
-A corrected text. Approved on 31 December 2026 by the project's coordinator, on delegation from Cody Gunton.
 
 **Reason.** The first text concludes that the trace of steps has a call of the C library with its return. The library is outside the program, so such a trace stays at the entry of the call (`not_observedGotReturn`). The text would say that no run comes to these stops.
 

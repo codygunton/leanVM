@@ -61,7 +61,7 @@ import ProverX64V3Clmul.Execute.ExecOnce.WholeImageOf
 /-!
 # The frozen P.09 and P.10, word for word, and what form B gives up
 
-The frozen texts (`drafts/wave0/Build.lean` at `30b2d2b98bf2`, `P09` line 354, `P10 := BuildReturn true` line 470; `drafts/w0-land/p0910/FROZEN.md`)
+The frozen texts (the first fixed text at `30b2d2b98bf2`, `P09` line 354, `P10 := BuildReturn true` line 470; the first fixed text)
 are ported here unchanged: the names that main lacks (`windowCode`, `finishCode`, `CodePlaced`, `Calls`, `FinishStacks`, `BuildStop`, `P09`, `BuildReturn`,
 `P10`) as in the drafts, with comments `-- B:` at the clauses where form B (`Shim/P0910/BuildStatement.lean`) is meant to differ. The names that main
 has with the same words (`Entry`, `WindowAt`, `PacketAt`, `SeedAt`, `PoolPlacementAt`, `DispatchAt`, `ImageOff`, `AllocationStop`, `ProgramPowersAt`,

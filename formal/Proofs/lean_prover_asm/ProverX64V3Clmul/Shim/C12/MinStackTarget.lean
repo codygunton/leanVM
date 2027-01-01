@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # C12.05: the lookup of `RUST_MIN_STACK`
 
-`rustMinStackAbsent` is the corrected text: from the C library's `getenv` to std's wrapper of it, and to the first half of a turn of the loop that makes the threads.
+`rustMinStackAbsent` is the text: from the C library's `getenv` to std's wrapper of it, and to the first half of a turn of the loop that makes the threads.
 -/
 
 namespace Deployment.C12.Target
@@ -18,8 +18,6 @@ open ProverX64V3Clmul.Pool.ParallelPoolClosure02 (code)
 
 **C12.05: where `RUST_MIN_STACK` is not set, std's lookup of it gives "no value".** `GetenvUnsetSpec` is the premise on the C library: its `getenv` returns `0` at this name. Then std's placed wrapper of `getenv` answers "no value" with `48` more bytes of
 stack, and the first half of a turn of the thread loop goes on to the call of `pthread_create`'s preparation, whether the word `MIN` is still zero or holds an earlier answer.
-
-A corrected text. Approved on 31 December 2026 by the project's coordinator, on delegation from Cody Gunton.
 
 **Reason.** The first text states what the C library's `getenv` does, with no condition on the library. It is false of a host whose program is empty (`rustMinStackAbsent_not_provable`).
 

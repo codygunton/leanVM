@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 /-!
 # C12.04: the requests of the prover's calls of `__rust_alloc_zeroed`
 
-`zeroedWrapperRequestAt` is the corrected text, for all seven ways into the three calls. The site lemmas of `Runtime/ZeroedSite*.lean` prove it.
+`zeroedWrapperRequestAt` is the text, for all seven ways into the three calls. The site lemmas of `Runtime/ZeroedSite*.lean` prove it.
 -/
 
 namespace Deployment.C12.Target
@@ -25,8 +25,6 @@ abbrev RequestAt [Host] (k i a : Nat) (m : MachineData) (st : MachineState) : Pr
 
 **C12.04: at each call of `__rust_alloc_zeroed` in the pinned prover the request is that of a valid layout.** The size is positive and a multiple of the alignment, the alignment is a power of two, their sum is at most `2 ^ 63`, and an alignment of at most the
 size is at most `16`. There are three calls and seven ways to them; each clause walks the pinned code from a directive before the call.
-
-A corrected text. Approved on 31 December 2026 by the project's coordinator, on delegation from Cody Gunton.
 
 **Reason.** The first text asks the same of every later entry of the wrapper that the machine reaches, also of a later call with another request. So it can not be proved of a real run; `zeroedWrapperRequestAt_of_first` has the premise that it needs.
 

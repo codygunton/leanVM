@@ -19,7 +19,7 @@ open ProverAsm.P02CertSrc.Frozen (CallSite)
 
 @[expose] public section
 
-/-- P.03. Date: 31 December 2026; approved by the project's coordinator.
+/-- P.03.
 
 **What it says.** The file `bs` is the program (`P02Fixed`), and the process `run`, stopped before the first instruction of the entry `e`, has loaded it: the code, the read-only tables and the relocated words are the file's at the load base and can not be written; the statics
 and the calling thread's thread-locals have their first values; each import's slot has the address in the code of a library to which the import is bound; there is one thread; the call came from the site that `P02Fixed` has; nothing is mapped in the hole from `2 ^ 62` to `2 ^ 63`.

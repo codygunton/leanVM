@@ -16,7 +16,7 @@ import ProverAsm.Heavy
 /-!
 # The frozen `P02`, as a definition, and what the certificate gives of it
 
-`Frozen.P02` is the text of `P02` (`docs/ai/prover-fv/drafts/wave0/Host.lean:293-322`, sha `79892900d746`), clause by clause, with the old checker itself: `pinnedSpec`, `checkLinkedElfX64`, `verifyX64Elf`,
+`Frozen.P02` is the text of `P02`, clause by clause, with the old checker itself: `pinnedSpec`, `checkLinkedElfX64`, `verifyX64Elf`,
 `x64ExtEdgesOk`, `x64GotEvidenceOk`, `mkX64HostExt`, `X64ElfSpec`, `X64ElfLayout` and `RelroItem` are the definitions of the held tree `e584b425c5`, copied in `OldElf.lean`, `OldMatch.lean`, `OldChecker.lean`, `OldSpec.lean`.
 `OldSpec.lean` says what of the specification is main's and not the held tree's: ten more functions and one more outside name.
 
@@ -37,28 +37,28 @@ open OldElf (RelroItem LinkedTlsLayout linkedScratchOff)
 
 @[expose] public section
 
-/-- `Wave0.Host.Entry`: `drafts/wave0/Host.lean:32`. -/
+/-- `Wave0.Host.Entry`: the first fixed text. -/
 inductive Entry where
   | prove | execute
 
-/-- `drafts/wave0/Host.lean:35`. -/
+/-- the first fixed text. -/
 def Entry.label : Entry → Label
   | .prove => ProverAsm.Statement.proveLabel
   | .execute => ProverAsm.Statement.executeLabel
 
-/-- `drafts/wave0/Host.lean:28`. -/
+/-- the first fixed text. -/
 abbrev pinnedSpec : OldElf.X64ElfSpec := OldElf.proverX64ElfSpec
 
 /-- The relocated tables and the statics that the frozen `LinkedPlaces` names (`proverRelro`, `proverData` of the held tree). -/
 abbrev proverRelro : List (Label × List RelroItem) := pinnedSpec.relroSecs
 abbrev proverData : List (Label × List RelroItem) := pinnedSpec.dataSecs
 
-/-- `drafts/wave0/Host.lean:46`. -/
+/-- the first fixed text. -/
 def PinnedEntries : Prop :=
   (Entry.prove.label, ProverX64V3Clmul.Prove.LeanvmProverProve.code) ∈ pinnedSpec.codeFns ∧
   (Entry.execute.label, ProverX64V3Clmul.Prove.LeanvmProverExecute.code) ∈ pinnedSpec.codeFns
 
-/-- `drafts/wave0/Host.lean:225`. -/
+/-- the first fixed text. -/
 def CodePlacedAt [_root_.Host] (lay : OldElf.X64ElfLayout) : Prop :=
   ∀ i (hi : i < pinnedSpec.codeFns.length),
     let code := pinnedSpec.codeFns[i].2
@@ -68,19 +68,19 @@ def CodePlacedAt [_root_.Host] (lay : OldElf.X64ElfLayout) : Prop :=
       ∀ j (hj : j < code.length), NativeRustc.ElfWitness.sizedByLayout code[j] = true →
         _root_.Host.layout.size (k + j) = sizes.getD j 0
 
-/-- `drafts/wave0/Host.lean:235`. -/
+/-- the first fixed text. -/
 def NoFileAlias (elf : File) (a n : Nat) : Prop :=
   ∃ o, vaddrToFileOff elf.bytes elf.phdrs a n = some o ∧
     ∀ seg ∈ elf.loadSegments, seg.pFlags &&& PF_W ≠ 0 →
       elf.findLoadSegment a n ≠ some seg →
       o + n ≤ seg.pOffset ∨ seg.pOffset + seg.pFilesz ≤ o
 
-/-- `drafts/wave0/Host.lean:243`. -/
+/-- the first fixed text. -/
 structure CallSite where
   caller : Label
   pc : Nat
 
-/-- `drafts/wave0/Host.lean:249`. -/
+/-- the first fixed text. -/
 def EntryCall (elf : File) (lay : OldElf.X64ElfLayout) (e : Entry) (site : CallSite) : Prop :=
   ∃ v, (e.label, v) ∈ lay.labelTable pinnedSpec ∧
     ∃ s ∈ elf.symtab, s.name = site.caller ∧ s.shndx ≠ SHN_UNDEF ∧
@@ -97,12 +97,12 @@ def tlsPair (ld : Label) : List Directive :=
     .instr (.regular .W64 .W64
       (.call (.rel (.sub (.label "__tls_get_addr@PLT") .after_current_instruction))))]
 
-/-- `drafts/wave0/Host.lean:260`. -/
+/-- the first fixed text. -/
 def PinnedTlsPair [_root_.Host] (k : Nat) (ld : Label) : Prop :=
   ∃ f ∈ pinnedSpec.codeFns, ∃ base j, Placed f.2 base ∧ k = base + j ∧
     (f.2.drop j).take 2 = tlsPair ld
 
-/-- **The relocated tables' and the statics' places**: `docs/ai/prover-fv/drafts/proof-b/LinkedPlaces/LinkedPlaces-1r4.patch`, the structure at the added lines of `StatementX64/Image.lean` (`@@ -106,12 +106,13`). -/
+/-- **The relocated tables' and the statics' places**: the first fixed text, the structure at the added lines of `StatementX64/Image.lean` (`@@ -106,12 +106,13`). -/
 structure LinkedPlaces [Kraken.Labels] : Prop where
   near : ∀ t ∈ proverRelro, ∀ l, ProverAsm.P02CertSrc.PItem.rel32 l ∈ t.2 →
     (((Kraken.label! l).toBitVec - (Kraken.label! t.1).toBitVec).setWidth 32).signExtend 64 =
@@ -115,10 +115,10 @@ structure LinkedPlaces [Kraken.Labels] : Prop where
       (Kraken.label! t'.1).toBitVec (t'.2.map OldElf.RelroItem.size).sum
   statics : ∀ t ∈ proverData, 0 < (Kraken.label! t.1).toBitVec.toNat
 
-/-- `docs/ai/prover-fv/drafts/host-offsets/HO1-statement-on-et13-8.patch:28`. -/
+/-- the first fixed text. -/
 def hostScratchOff [Kraken.Labels] : Nat := (addrOf ProverAsm.Runtime.scratchDtpoffLabel).toNat
 
-/-- **`P02`**, `drafts/wave0/Host.lean:293-322`, word for word but for the namespace of the old checker. -/
+/-- **`P02`**, the first fixed text, word for word but for the namespace of the old checker. -/
 def P02 (bs : ByteArray) (lay : OldElf.X64ElfLayout) (calls : Entry → CallSite)
     (X : List (FlatSec Instr ConstExpr)) (hX : lay.structuralOkExt pinnedSpec X = true) : Prop :=
   PinnedEntries ∧ OldElf.checkLinkedElfX64 pinnedSpec bs [] (foldRodata := true) = .ok lay ∧

@@ -2,9 +2,9 @@ import ProverX64V3Clmul.Shim.C12.JoinedRelease
 import ProverAsm.Heavy
 
 /-!
-# C12.13: the corrected text against the landed one
+# C12.13: the text against the landed one
 
-`Deployment.C12.Target.joinedDispatchRelease` is C12.13's corrected text, `ProverFVDraft.Runtime.joinedDispatchReleaseAt`
+`Deployment.C12.Target.joinedDispatchRelease` is C12.13's text, `ProverFVDraft.Runtime.joinedDispatchReleaseAt`
 by definition (`joinedDispatchRelease_eq`), so `joinedDispatchReleaseAt_holds` proves it.
 -/
 
@@ -14,10 +14,9 @@ open ProverX64V3Clmul.DispKit
 open ProverX64V3Clmul.Runtime (JoinAt)
 open ProverAsm.Statement.Commit.X64
 
-/-- C12.13 · The text was corrected on 31 December 2026. The old fixed text (`drafts/targets/C12.13.lean`,
-`joinedDispatchRelease`) was false: its end, the pool ready again, needs the dispatch's fixed bytes as they were before,
+/-- C12.13 · The first fixed text (`joinedDispatchRelease`) was false: its end, the pool ready again, needs the dispatch's fixed bytes as they were before,
 but the release clears the per-thread flag `IN_TASK`, and no premise kept `IN_TASK` off the statics `TOPOLOGY`, `POOL`
-and `WORKER_ID` that must not change. The corrected text is the old one under the one added premise
+and `WORKER_ID` that must not change. The text is the old one under the one added premise
 `¬ DispatchStatics c.X.cell c.X.it`, which C12.06 proves of the linked file: weaker by that premise only, the same
 conclusion. -/
 def joinedDispatchRelease [Host] {code : List Directive} {K : DispSite}

@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2L0
 /-!
 # Wave 3, C10 on a record: the opening
 
-The rows of `drafts/targets/C10.lean` (`DeploymentTargets.C10`), one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). A block `N` is the label `.LWhirRecursiveProverWithPreparedBasis_N`, its directive the index of the label in the code (`labelIdx`); a call is the `n`-th direct call of the callee (`callIdx`).
+The rows of the first fixed text (`DeploymentTargets.C10`), one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). A block `N` is the label `.LWhirRecursiveProverWithPreparedBasis_N`, its directive the index of the label in the code (`labelIdx`); a call is the `n`-th direct call of the callee (`callIdx`).
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows

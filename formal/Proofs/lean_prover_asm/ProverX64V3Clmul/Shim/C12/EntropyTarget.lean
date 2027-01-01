@@ -2,7 +2,7 @@ import ProverAsm.Runtime.X64.Hrk.EntropyAt
 import ProverAsm.Heavy
 
 /-!
-# C12.17 (entropy): the corrected text against the landed one
+# C12.17 (entropy): the text against the landed one
 
 `Deployment.C12.Target.entropyReturnFrame` is C12.17's corrected entropy text. `ProverAsm.Runtime.Hrk.hashmap_random_keys_on` proves it
 (`entropyReturnFrame_holds`).
@@ -20,7 +20,7 @@ may ask for the same call again. So from its entry the function comes to one of 
 - its requests are asked again for ever (`EntropyEndless`), as with `EINTR` each time;
 - one of its requests has no return (`EntropyBlocked`).
 
-Corrected texts, both of 31 December 2026. The first text (`drafts/targets/C12.17Other.lean`) placed none of the six functions that the run enters, took no contract, and left out the end in which no random bytes
+The first text placed none of the six functions that the run enters, took no contract, and left out the end in which no random bytes
 come. The second one took `HrkLibc`, with a bound on the results that ask again (`Retries`). A library that gives `EINTR` twice in a row has no such bound (`no_retries_of_repeat`), so that premise was false for a
 correct library. In its place there are the last two ends.
 

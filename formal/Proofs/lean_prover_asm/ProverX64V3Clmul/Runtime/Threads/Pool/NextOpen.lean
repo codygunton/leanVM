@@ -4,7 +4,7 @@ import ProverX64V3Clmul.Runtime.Threads.Pool.DispLate
 # The next opening's certificate on thread 0's real view (`repl_next_opening`)
 
 After one dispatch's end (`DrainEnds`) thread 0 runs its sequential code to the next site's opening, and
-`between_jobs` (BetweenJobs' statement, `drafts/live/BETWEEN-STATEMENT.lean`) puts it there in the real run. Thread 0
+`between_jobs` (BetweenJobs' statement, the first fixed text) puts it there in the real run. Thread 0
 stands where the sequential opening `o` stands, and its real view `d₀` agrees with `o`'s memory on its own bytes
 `Mine L H`, holding the blocks `H`. The next site's sequential proof gives `DispatchAt` at `o`. `repl_next_opening`
 gives it at thread 0's real state `view t.st d₀` (`DispatchAt.late_idle`).
@@ -13,7 +13,7 @@ The rest of `d₀` is whatever the idle pool and the library left, and the facts
 `IdleView`'s fields. They are internal premises of the pool line, named each, none of them a row's:
 
 - `rtAt`, `live`, `threads`, `own`, `kept`, `hole`: the runtime's state `σ'` at `d₀` (LibraryView; the ruling of
-  1 Jan: one clause of `LibModel`, `RtViews`, drafted in `drafts/live/RTVIEWS-DRAFT.md`, not yet in Design);
+  one clause of `LibModel`, `RtViews`, drafted in the first fixed text, not yet in Design);
 - `rseq`: thread 0's `rseq` area (`Rseq` at `L.tp 0`, which the kernel writes at any moment) is the runtime's or
   unmapped at `o` (LibraryView: Design's `LibCalls.own` holds each thread's `rseq` area);
 - `idle`: each byte an idle pool touches, or static it writes, is one it may write late (`LateFree`), the runtime's,

@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # C12.05: the stack of a worker for the jobs of a run up to `ood_sample`
 
-`claimedStackBudgetAt` is the corrected text, from `worker_room` and the checks of the frames against the placed code.
+`claimedStackBudgetAt` is the text, from `worker_room` and the checks of the frames against the placed code.
 -/
 
 namespace Deployment.C12.Target
@@ -20,8 +20,6 @@ open ProverAsm.Contract.Prove.EntryImage (ProveLibraryDf)
 - each of the 13 jobs needs at most `Sw` bytes, a call of the C library within it included;
 - a thread whose stack has the nominal size `nominal` has room for `Sw`, `thread_start`'s `80` bytes, the `384` of the start closure, the pool's loop and `drain`, the job's trampoline and the return address, beside the host's guard, thread-local
   storage, descriptor and alignment.
-
-A corrected text. Approved on 31 December 2026 by the project's coordinator, on delegation from Cody Gunton.
 
 **Reason.** In the first text the budget, the four frame sizes and the stack's place are free numbers that no premise ties to the code. It is false (`claimedStackBudgetAt_not_provable`).
 

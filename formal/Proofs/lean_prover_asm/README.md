@@ -278,7 +278,7 @@ formal/Proofs/lean_prover_asm/scripts/place-gen.py --check  # fails when a modul
 the built imports of `cli/P02CertLists.lean`, which prints the statement's lists (`lake env lean --run`). `lake build ProverAsmP02Cert` then checks, for each parsed file that
 the literals stand for (`FileTab`): the layout, the stop entries, both images and the cut tables (`ProverAsm.P02Cert.Closed`), and the code of every function and of the linker's stub by main's
 `matchX64Program` (`ProverAsm.P02Cert.CodeAll`). `ProverAsm/P02CertSrc/` holds the hand-written lemmas of the code clause, among them `CodeMain.lean`, which accepts the linker's 12 bytes at a relaxed
-thread-local pair beside the old text. The certificate says nothing on whether the literals are the file that ships, or on a process.
+thread-local pair beside the first fixed text. The certificate says nothing on whether the literals are the file that ships, or on a process.
 
 The library is `ProverAsm.P02Cert.Library.library` and `library_names` (from the premise `LibAddrs`, the recorded addresses of the 62 imports; the layout, the addresses, the stop entries and the names with it) and the two entry calls are `ProverAsm.P02Cert.Sites.entry_calls`.
 

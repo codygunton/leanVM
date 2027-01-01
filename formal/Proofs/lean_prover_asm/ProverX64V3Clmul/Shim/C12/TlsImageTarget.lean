@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # C12.06: the thread-local storage of a worker, as the loaded image gives it
 
-`tlsLdRuntimeImageAt` is the corrected text; `tlsLdRuntimeImage_of_facts` proves it.
+`tlsLdRuntimeImageAt` is the text; `tlsLdRuntimeImage_of_facts` proves it.
 -/
 
 namespace Deployment.C12.Target
@@ -15,8 +15,6 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage
 
 /-- **C12.06: the image of the thread-local storage that a call of `__tls_get_addr` reads**, for one worker: from the loader's words (`LoaderAt`) and from what the loaded instance supplies (`TlsLdFacts`), each `tls_index` holds the number `moduleId` and the offset
 `0`, the worker has a block, the slots of the runtime's functions and of `__errno_location` are there, the worker's scratch cell has its lines, and the reserved hole is unmapped.
-
-A corrected text. Approved on 31 December 2026 by the project's coordinator, on delegation from Cody Gunton.
 
 **Reason.** The first text has the loader's words as its only premise. They record the offset `0` alone and say nothing of the module's number, so the text is false (`tlsLdRuntimeImageAt_not_provable`).
 

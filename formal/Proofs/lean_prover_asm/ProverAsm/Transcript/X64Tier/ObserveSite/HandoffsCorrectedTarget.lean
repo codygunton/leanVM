@@ -2,11 +2,11 @@ import ProverAsm.Transcript.X64Tier.ObserveSite.HandoffsStatement
 import ProverAsm.Heavy
 
 /-!
-# C3.07: the corrected text against the landed one
+# C3.07: the text against the landed one
 
-`Deployment.C3.Target.C307HandoffProvenanceCorrected` is C3.07's corrected text, word for word the statement `Deployment.C3.C307HandoffProvenance`
+`Deployment.C3.Target.C307HandoffProvenanceCorrected` is C3.07's text, word for word the statement `Deployment.C3.C307HandoffProvenance`
 (`ObserveSite/HandoffsStatement.lean`) under its file's opens, so `Deployment.C3.handoffProvenance` proves it. The text that was fixed first is
-`Deployment.C3.Target.C307HandoffProvenance` (`ObserveSite/HandoffsTarget.lean`, from `drafts/targets/C3Live.lean:138`); the name of this one
+`Deployment.C3.Target.C307HandoffProvenance` (`ObserveSite/HandoffsTarget.lean`, from the first fixed text); the name of this one
 differs from it for that reason.
 -/
 
@@ -20,7 +20,7 @@ open ProverAsm.Contract.GrindSite
 open ProverAsm.Transcript.X64Tier.ObserveSite.Whir
 open ProverAsm.Runtime.X64.ReserveStop
 
-/-- **C3.07: the WHIR prover's two handoffs stop only on the path of a reserve call of their own.** The text was corrected on 31 December 2026.
+/-- **C3.07: the WHIR prover's two handoffs stop only on the path of a reserve call of their own.**
 
 **The reason.** The text that was fixed first can not be proved as it stands (`ObserveSite/HandoffsTarget.lean`, `handoffProvenance_frozen`
 derives it from the landed end with two named hypotheses). It lacks the stacks of the two reserve calls, `Sr + 136 ≤ S` (`send`'s) and

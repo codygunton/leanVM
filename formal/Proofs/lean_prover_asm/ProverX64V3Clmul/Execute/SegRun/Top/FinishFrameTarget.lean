@@ -25,8 +25,6 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 
 **P.07: from the workers' join (2131) to `finish` (3625), or to a refused allocation.** At the join all workers of the pass from `s` have ended (`AtRan`), and in the model the segments `gs` succeed and their merge gives `w`.
 
-A corrected text. Approved on 31 December 2026 by the project's coordinator, on delegation from Cody Gunton; the bound `LinksBy` by Cody Gunton on 30 December 2026.
-
 **Reason.** The first text has no bound on the model's lists of linked cells and could not be proved. By review only, not by a proof, it is false: with a list of `2 ^ 60` links the next link asks the allocator for `2 ^ 63` bytes, and the run stops at the
 capacity overflow, which is no refused allocation. With the two facts named under "weaker" as premises, this text gives the first text's conclusion (`finishFrame_first_of_landed`).
 

@@ -2,7 +2,7 @@ import ProverEnd.P0910OnLoaded
 import ProverAsm.Heavy
 
 /-!
-# P.09 and P.10 in a process that loaded a checked file: the corrected text against the landed one
+# P.09 and P.10 in a process that loaded a checked file: the text against the landed one
 
 `Deployment.P09.Target.p09OnLoaded` is the text of both rows for a loaded file (form B), word for word the statement
 `ProverAsm.Wave0.Build.BuildOnLoaded` (`ProverEnd/P0910OnLoadedStatement.lean`) under its file's opens, so `ProverAsm.Wave0.Build.p09OnLoaded`
@@ -22,11 +22,10 @@ open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Trace)
 open ProverEnd
 
-/-- **P.09 in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window with its claim. The text was corrected on 31 December
-2026. It is `Deployment.P09.Target.p09` with the code, the link and the image from two checks on a layout and a file (`structuralOkExt`,
+/-- **P.09 in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window with its claim. It is `Deployment.P09.Target.p09` with the code, the link and the image from two checks on a layout and a file (`structuralOkExt`,
 `proverFileOk`) and the loader's rule (`BytesLoaded`) in place of the placed code and `LegalCall`'s image.
 
-**The reason.** The text that was fixed first (`drafts/wave0/Build.lean:354`, `Shim/P0910/Frozen.lean`) starts at 118 for every state with `Entry`
+**The reason.** The text that was fixed first starts at 118 for every state with `Entry`
 and can not be proved from its premises (`P09Gaps`: the whole run's code, the stacks, the whole image `proveImageAll`, `BuildRest`; see
 `Deployment.P09.Target.p09`).
 
@@ -84,7 +83,7 @@ end Deployment.P09.Target
 namespace Deployment.P10.Target
 
 /-- **P.10 in a process that loaded a checked file**: from the window, the join at 2009 and the packet at 2656 and 2658, or a stop of the build
-after the cuts it passed and before the next one with its claim. The text was corrected on 31 December 2026; it is P.09's (`Deployment.P09.Target.p09OnLoaded`), with the reason and the
+after the cuts it passed and before the next one with its claim.; it is P.09's (`Deployment.P09.Target.p09OnLoaded`), with the reason and the
 comparison given there.
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at

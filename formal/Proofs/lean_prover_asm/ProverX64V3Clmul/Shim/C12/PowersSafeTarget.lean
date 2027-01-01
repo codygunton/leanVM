@@ -2,9 +2,9 @@ import ProverX64V3Clmul.Shim.C12.PowersSafe
 import ProverAsm.Heavy
 
 /-!
-# C12.12: the corrected text against the landed one
+# C12.12: the text against the landed one
 
-`Deployment.C12.Target.powersClaimsSafe` is C12.12's corrected text, `ProverFVDraft.Runtime.powersClaimsSafeAt` by
+`Deployment.C12.Target.powersClaimsSafe` is C12.12's text, `ProverFVDraft.Runtime.powersClaimsSafeAt` by
 definition (`powersClaimsSafe_eq`), so `powersClaimsSafeAt_holds` proves it.
 -/
 
@@ -12,10 +12,9 @@ namespace Deployment.C12.Target
 open Kraken.X64 NativeRustcX64 ProverAsm.Runtime
 open ProverX64V3Clmul.Pool.GPowers (gWord GPowersR)
 
-/-- C12.12 · The text was corrected on 31 December 2026. The old fixed text (`drafts/targets/C12.12.lean`,
-`powersClaimsSafe`) was false: it allowed the runtime's slot anywhere, also over the job's own counter, so its conclusion
+/-- C12.12 · The first fixed text (`powersClaimsSafe`) was false: it allowed the runtime's slot anywhere, also over the job's own counter, so its conclusion
 `D.SlotsOk` does not follow (`powersClaimsSafe_slots`), and it did not place the trampoline whose code `Safe` runs. The
-corrected text is weaker: it adds premises (the trampoline placed at `k`, a stack of at least 40 bytes, `WORKER_ID`'s word
+text is weaker: it adds premises (the trampoline placed at `k`, a stack of at least 40 bytes, `WORKER_ID`'s word
 apart from the buffer and from what the trampoline reads, and for each stack view `drain`'s entry, the pool's bytes and
 the job's bytes, as the site gives them) and drops the conclusion `D.SlotsOk`, which is the site's; its `Safe` conclusion
 is the old one. -/

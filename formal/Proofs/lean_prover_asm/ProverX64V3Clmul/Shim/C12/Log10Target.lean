@@ -5,19 +5,17 @@ import ProverAsm.Heavy
 /-!
 # C12.17Other: the fixed text against the landed one
 
-`Deployment.C12.Target.<name>` is the fixed text of `drafts/targets/C12.17Other.lean`, word for word, under its file's imports and
+`Deployment.C12.Target.<name>` is the fixed text of the first fixed text, word for word, under its file's imports and
 opens. It is `ProverFVDraft.Runtime.<name>` by definition (`<name>_eq`), so the landed theorem proves it (`<name>_holds`).
 -/
 
 namespace Deployment.C12.Target
 open Kraken.X64 NativeRustcX64 ProverAsm.Runtime
 
-/-- C12.17 · Normal log10 call adapter. Its consumer needs a return, not an XMM0 value.
-
-The text was corrected on 31 December 2026, with `Log10Spec`: the state at the callee's entry also has an argument that is not zero and has a clear sign bit, and the C
+/-- C12.17 · Normal log10 call adapter. Its consumer needs a return, not an XMM0 value. the state at the callee's entry also has an argument that is not zero and has a clear sign bit, and the C
 library's fixed bytes in place. The pinned code calls `log10` with an absolute value that it has compared with zero.
 
-It was corrected again on 1 January 2027, with the library's contracts: that state also meets the calling rule (`CallRule`: RSP is 8 modulo 16 and
+It also has, with the library's contracts: that state also meets the calling rule (`CallRule`: RSP is 8 modulo 16 and
 the direction flag is clear). -/
 def log10GotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
   Log10Spec rt S →

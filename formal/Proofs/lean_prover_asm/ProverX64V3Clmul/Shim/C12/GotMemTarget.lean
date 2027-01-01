@@ -5,10 +5,8 @@ import ProverAsm.Heavy
 /-!
 # C12.01: the fixed text against the landed one
 
-`Deployment.C12.Target.<name>` is the fixed text of `drafts/targets/C12.01.lean`, word for word, under its file's imports and
-opens. It is `ProverFVDraft.Runtime.<name>` by definition (`<name>_eq`), so the landed theorem proves it (`<name>_holds`).
-
-The text was corrected on 31 December 2026, with the library's contracts: the state at the callee's entry meets the calling rule (`CallRule`; for the
+`Deployment.C12.Target.<name>` is the fixed text of the first fixed text, word for word, under its file's imports and
+opens. It is `ProverFVDraft.Runtime.<name>` by definition (`<name>_eq`), so the landed theorem proves it (`<name>_holds`)., with the library's contracts: the state at the callee's entry meets the calling rule (`CallRule`; for the
 three functions that write, `DataRule`), not only
 a clear direction flag.
 -/

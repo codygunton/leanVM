@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # C12.07: `TOPOLOGY`'s setup in a first call
 
-`coldTopologyReturn` is the corrected text; `coldTopology_ends` proves it. `ProverAsm.Witness.StopRun.topology_premises_stops_early` shows its premises together, in a run that stops at its first allocation.
+`coldTopologyReturn` is the text; `coldTopology_ends` proves it. `ProverAsm.Witness.StopRun.topology_premises_stops_early` shows its premises together, in a run that stops at its first allocation.
 -/
 
 namespace Deployment.C12.Target
@@ -15,8 +15,6 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk ProverAsm.Runtime.To
 open ProverAsm.Statement.Commit.X64 ProverX64V3Clmul.DispKit
 
 /-- **C12.07: `TOPOLOGY`'s setup, called while `TOPOLOGY` is not initialized, returns with a thread count `T` below `2 ^ 32`, or it is at a named end.** On its return `TOPOLOGY` holds `T`, and the workers' array for `T` threads has a valid size.
-
-A corrected text. Approved on 31 December 2026 by the project's coordinator, on delegation from Cody Gunton.
 
 **Reason.** The first text places no code, names no contract of the C library, and gives one fixed final state for every run. So it can not be proved.
 

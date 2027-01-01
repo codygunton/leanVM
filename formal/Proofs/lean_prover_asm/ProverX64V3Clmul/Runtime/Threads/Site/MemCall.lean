@@ -271,7 +271,7 @@ end
 /-! ## The step -/
 
 /-- **`RunStepIn` with its instruction case off the library's places** (the internal premise `SeqOffLib`'s form of
-`RunStepIn`, `drafts/live/SEQ-OFF-LIB.diff.md`, until the Bridge's `RunStepIn` says it): a step of the C library's
+`RunStepIn`, the first fixed text, until the Bridge's `RunStepIn` says it): a step of the C library's
 own code is no step of a claim; a claim reaches the library only by a call (`MemCallIn`). -/
 def RunStepOff [Kraken.Labels] (lib : Int64 → Prop) (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=

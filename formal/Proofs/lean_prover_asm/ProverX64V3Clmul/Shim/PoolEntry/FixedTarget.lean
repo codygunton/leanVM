@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # P.05: the approved text against the landed one
 
-`p05` is the text of the row, with the corrections approved on 31 December 2026. It is `Frozen.P05.P05Fixed` by definition (`p05_eq`), so the landed theorem proves it (`p05_holds`). The text that was fixed first is `Frozen.P05.P05`
+`p05` is the text of the row. It is `Frozen.P05.P05Fixed` by definition (`p05_eq`), so the landed theorem proves it (`p05_holds`). The text that was fixed first is `Frozen.P05.P05`
 (`FrozenText.lean`).
 -/
 
@@ -17,7 +17,7 @@ open NativeRustcX64
 open ProverAsm.Statement ProverAsm.Runtime
 open Wave0.Runtime Frozen.P05
 
-/-- **P.05: the pool's setup, its waits, and its state where each part of the prover returns.** This is the corrected text. The project's coordinator approved it on 31 December 2026, by delegation from the maintainer.
+/-- **P.05: the pool's setup, its waits, and its state where each part of the prover returns.** This is the text.
 
 **The reason.** Two clauses of the text that was fixed first can not be proved. The one on the return of a table's fill lets a window hold the caller's `IN_TASK` byte, and then asks for two values of it. The one on the build's progress
 lacks facts on its state, on the stacks and on the placed code that the proof needs. And no clause spoke of a build that starts with no pool.
@@ -32,7 +32,7 @@ lacks facts on its state, on the stacks and on the placed code that the proof ne
 - `P05BuildProgressFixed`: `BuildPreHeld` in place of `BuildPre`, so the buffer of `bytecode_count` can be at a multiple of 4, and the read-only data can share bytes; and the premises that the proof does not use are gone, among them
   `P05TableFillReturn` and the contracts of three jobs that nobody has proved;
 - `Wave0.Runtime.P05Dispatch`, `P05BuildEntryFrozen`, `P05BuildColdSetupFrozen` and `P05FreshPlacementFrozen`: today's `ImageLink`, which lets a linker merge equal constants;
-- `Wave0.Runtime.P05ClaimLib` and `Wave0.Runtime.P05Dispatch`: `LibDf`, or its part on `POOL`'s setup, in the place of `DfKept`. Only `bcmp` and the two setups are asked to return with the direction flag clear. `DfKept`, that no step of the process sets it, is false for a C library that copies backwards. Changed on 31 December 2026;
+- `Wave0.Runtime.P05ClaimLib` and `Wave0.Runtime.P05Dispatch`: `LibDf`, or its part on `POOL`'s setup, in the place of `DfKept`. Only `bcmp` and the two setups are asked to return with the direction flag clear. `DfKept`, that no step of the process sets it, is false for a C library that copies backwards. 2026;
 - `P05BuildNoPool` is new: the build that sets the pool up itself.
 
 Neither text gives the other. The other clauses are those of the first text, word for word.

@@ -8,8 +8,7 @@ public import Bridge.ProverAsm.StatementX64.FunctionsMore
 /-!
 # Wave 3, C7.02:at339 and C7.03 to C7.07 on a record: the build's segments on main's states
 
-The rows of `drafts/targets/C7.02.lean` (`FirstPowersAt339`) and `C7.03.lean` to `C7.07.lean` with `C7Fill.lean`, as fixed for faults 1 to 3
-(`drafts/targets/FAULTFIX.md`, Wave 3), one definition each, with the premises of their statements by key (`run.py premises CONSTANT`; the drafts
+The rows of the first fixed text (`FirstPowersAt339`) and `C7.03.lean` to `C7.07.lean` with `C7Fill.lean`, as fixed for faults 1 to 3, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`; the drafts
 compile by `run.py draft`, with `Bundles.lean`).
 
 Each statement has `BuildPre` at the build's start (directive 118 of `prove_execution`, stop `build`), the build's code and library (`BuildCalls`,

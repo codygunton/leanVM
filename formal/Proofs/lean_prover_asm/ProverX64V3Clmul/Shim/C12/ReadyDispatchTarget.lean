@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 /-!
 # C12.10: the fixed text against the landed one
 
-`Deployment.C12.Target.<name>` is the fixed text of `drafts/targets/C12.10.lean`, word for word, under its file's imports and
+`Deployment.C12.Target.<name>` is the fixed text of the first fixed text, word for word, under its file's imports and
 opens. It is `ProverFVDraft.Runtime.<name>` by definition (`<name>_eq`), so the landed theorem proves it (`<name>_holds`).
 -/
 

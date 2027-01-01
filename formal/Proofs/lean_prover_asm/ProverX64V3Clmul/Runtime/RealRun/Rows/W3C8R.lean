@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3BalKit
 /-!
 # Wave 3, C8.06 and C8.07 on a record: `prove_balance`'s sides loop and the bytecode's share
 
-The rows of `drafts/targets/C8.06.lean` and `C8.07.lean` as re-targeted to main's split entry (`BalanceInputs`, `BalancePool`,
+The rows of the first fixed text and `C8.07.lean` as re-targeted to main's split entry (`BalanceInputs`, `BalancePool`,
 `Contract/Bus/BalanceEntry.lean`) with the ported `Decompose` modules (`PDec`, `cD`, `cJc`, `zSp`) and `C8Dec.lean` (`DecFits`), one definition
 each, with the premises of their statements by key (`run.py premises CONSTANT`; the drafts compile by `run.py draft`, with `Bundles.lean`).
 
