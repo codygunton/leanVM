@@ -218,8 +218,8 @@ theorem Call.HandSet.inlined (hk : NativeRustcX64.Placed AdditiveNttF64Transform
     · exact absurd e (hne i hi)
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
     rcases hy with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-  · obtain ⟨deep, maxG, p1, p2, p3, p4⟩ := h.plan
-    refine ⟨deep, maxG, p1, p2, p3, fun e => absurd e Bool.false_ne_true, fun y hy => word ?_ (p4 y hy),
+  · obtain ⟨p3, p4⟩ := h.plan
+    refine ⟨p3, h.noDefer, fun y hy => word ?_ (p4 y hy),
       fun r hr l hl j hj => ?_⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
       rcases hy with rfl | rfl | rfl | rfl | rfl <;> simp

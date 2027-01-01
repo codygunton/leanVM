@@ -49,8 +49,9 @@ structure Call.OverAt [Kraken.Labels] (c : Call) (it : BitVec 64) (ls : Nat → 
   saved : ∀ y ∈ [(Reg64.rbx, 576), (.r12, 584), (.r13, 592), (.r14, 600), (.r15, 608), (.rbp, 616)],
     WordAt m.dmem (c.fr y.2) 8 (reg c.m0 y.1).toNat
   res : WordAt m.dmem (c.fr 528) 8 (reg c.m0 .rdi).toNat
-  plan : ∃ maxG < 2 ^ 64, ∀ y ∈ [(32, c.a.N), (72, c.a.numNtts), (136, c.a.start),
-    (64, planDeepStart c.T c.a.N c.a.numNtts c.a.start), (168, maxG)], WordAt m.dmem (c.fr y.1) 8 y.2
+  plan : planFit (2 ^ 17) c.a.numNtts < 2 ^ 64 ∧
+    ∀ y ∈ [(32, c.a.N), (72, c.a.numNtts), (136, c.a.start), (64, c.ds), (168, planFit (2 ^ 17) c.a.numNtts)],
+      WordAt m.dmem (c.fr y.1) 8 y.2
 
 end
 
@@ -415,7 +416,7 @@ theorem Call.OverAt.start (hk : NativeRustcX64.Placed AdditiveNttF64Transform.co
       · show _ ≤ _ ∨ _ ≤ _
         have : c.fbase.toNat + 632 ≤ c.a.win.toNat ∨ c.a.win.toNat + 33 ≤ c.fbase.toNat := aFW
         omega
-  obtain ⟨maxG, hG, hplan⟩ := h.plan
+  obtain ⟨hG, hplan⟩ := h.plan
   rw [show c.a.blockLog c.T = handLog c.T c.a.N from hbl] at hch htasks hlen
   have z : ∀ a : BitVec 64, a + BitVec.ofNat 64 0 = a := BitVec.add_zero
   refine (hand_setup (B := c.fbase) (win := c.a.win) (w := c.a.w) (sd := c.a.sink.data) (T := c.T) (N := c.a.N)
@@ -508,7 +509,7 @@ theorem Call.OverAt.start (hk : NativeRustcX64.Placed AdditiveNttF64Transform.co
       -, -, hv, -⟩ := hp.pre
     exact hv
   refine ⟨F.rsp, F.df.trans hdf2, (congrArg BitVec.toNat F.tasks).trans ht14, F.itw, ?_, ⟨⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
-    ?_, ?_, ?_, ?_⟩, fun r hr l hl => ?_, fun q hq => ?_⟩, L3, ?_, fun q hq => ?_, fun y hy => ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_⟩, fun r hr l hl => ?_, fun q hq => ?_⟩, L3, ?_, fun q hq => ?_, fun y hy => ?_, ?_, h.over, ?_⟩
   · rw [F.rbp, sv2 .rbp rfl]
     exact (congrArg (fun x : BitVec 64 => x.toNat % 256) H.rbp).trans h.flag
   · exact new (o := 176) (List.mem_of_getElem? (i := 12) rfl) (by decide) (BitVec.isLt _)
@@ -586,7 +587,7 @@ theorem Call.OverAt.start (hk : NativeRustcX64.Placed AdditiveNttF64Transform.co
     revert y
     decide
   · exact oldW (by decide) h.res
-  · refine ⟨_, maxG, hds, hdN, hG, fun y hy => oldW ?_ (hplan y hy)⟩
+  · refine ⟨hG, fun y hy => oldW ?_ (hplan y hy)⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
     rcases hy with rfl | rfl | rfl | rfl | rfl <;> simp
 

@@ -204,12 +204,15 @@ theorem Call.Parts.deep {Bad : BitVec 64 → Prop} (H : c.Parts Ss k Sc St Sg Sr
     · exact (h2.deepReturns hk E.pre hP E.itOk E.offShared E.pub E.inl E.caller E.callerPool E.sink hC hbx hpc).mono
         fun _ => .inr
 
-/-- **`transform` meets its contract** (`TransformSpecOnce`) for a sink with a split initializer, from the placed code
-and the contracts of its callees (`WholeParts`), for each set `Bad` of bytes in the hole that `transform`'s stack is
-off. The run returns or ends at a stop entry. -/
-theorem transform_once {Bad : BitVec 64 → Prop} {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat}
+/-- **`transform` returns its exact plan**: `transform_once` with the plan and the defer flag in the result
+(`ExactPlanAt`). -/
+theorem transform_exact {Bad : BitVec 64 → Prop} {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat}
     (hBad : ∀ q, Bad q → InHole q) (H : WholeParts rt S Ss cell tb off k Sc St Sg Sr) :
-    TransformSpecOnce Bad rt S Ss cell tb off := by
+    ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J Hp, sc.tbs 0 = tb → sc.off = off → SinkSpec rt Ss a.sink j J Hp →
+      j.Steps → j.Composes J Hp → (∀ p, InRange a.w (8 * (a.windowRows * a.numNtts)) p → ¬ j.Fresh p) →
+      SpecOrStop (Kraken.label! transformLabel) (TransformPreOnce Bad Host.exe rt S Ss σ T pool wp cell sc a j J Hp)
+        fun m m' => TransformPost rt S σ T pool wp cell sc a j Hp m m' ∧ HoleKept m m' ∧
+          ExactPlanAt T a (reg m .rdi) m'.dmem := by
   intro σ T pool wp sc a j J Hp htb hoff hsink hst hC hfr m hP
   subst htb hoff
   obtain ⟨-, -, -, -, -, hD, -, hI, ⟨Ss', hpre⟩, -, hm⟩ := id hP
@@ -226,10 +229,20 @@ theorem transform_once {Bad : BitVec 64 → Prop} {rt : Runtime} {S : Nat} {cell
   rw [show Kraken.label! transformLabel = Host.addrOf (k + 0) from H.code.label (j := 0) rfl]
   exact run.mono fun _ => Or.symm
 
-end
+/-- **`transform` meets its contract** (`TransformSpecOnce`) for a sink with a split initializer, from the placed code
+and the contracts of its callees (`WholeParts`), for each set `Bad` of bytes in the hole that `transform`'s stack is
+off. The run returns or ends at a stop entry. -/
+theorem transform_once {Bad : BitVec 64 → Prop} {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat}
+    (hBad : ∀ q, Bad q → InHole q) (H : WholeParts rt S Ss cell tb off k Sc St Sg Sr) :
+    TransformSpecOnce Bad rt S Ss cell tb off := fun σ T pool wp sc a j J Hp htb hoff hsink hst hC hfr m hP =>
+  (transform_exact hBad H σ T pool wp sc a j J Hp htb hoff hsink hst hC hfr m hP).mono fun _ =>
+    Or.imp_left fun ⟨h1, h2, h3, h4, _⟩ => ⟨h1, h2, h3, h4⟩
 
 end
 
+end
+
+#guard_axioms transform_exact
 #guard_axioms transform_once
 
 end ProverX64V3Clmul.Ntt.Transform

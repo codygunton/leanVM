@@ -95,10 +95,11 @@ structure Call.EndWords [Kraken.Labels] (c : Call) (f : Bool) (d : DataMem) : Pr
   saved : ∀ y ∈ [(Reg64.rbx, 576), (.r12, 584), (.r13, 592), (.r14, 600), (.r15, 608), (.rbp, 616)],
     WordAt d (c.fr y.2) 8 (reg c.m0 y.1).toNat
   res : WordAt d (c.fr 528) 8 (reg c.m0 .rdi).toNat
-  plan : ∃ deep maxG, c.a.start ≤ deep ∧ deep ≤ c.a.N ∧ maxG < 2 ^ 64 ∧ (f = true → 0 < deep ∧ deep < c.a.N) ∧
-    (∀ y ∈ [(32, c.a.N), (72, c.a.numNtts), (136, c.a.start), (64, deep), (168, maxG)], WordAt d (c.fr y.1) 8 y.2) ∧
+  plan : planFit (2 ^ 17) c.a.numNtts < 2 ^ 64 ∧ (f = true ↔ c.ds < c.a.N) ∧
+    (∀ y ∈ [(32, c.a.N), (72, c.a.numNtts), (136, c.a.start), (64, c.ds), (168, planFit (2 ^ 17) c.a.numNtts)],
+      WordAt d (c.fr y.1) 8 y.2) ∧
     ∀ r < c.a.windowRows, ∀ l < c.a.numNtts, BytesAt d (off c.a.w (8 * (r * c.a.numNtts + l)))
-      (if f = true then beforeDeepAt c.a.N c.a.start deep c.a.lane (c.a.firstRow + r) l
+      (if f = true then beforeDeepAt c.a.N c.a.start c.ds c.a.lane (c.a.firstRow + r) l
         else codewordAt c.a.N c.a.start c.a.lane (c.a.firstRow + r) l).toBytes
 
 end
@@ -409,12 +410,12 @@ theorem Call.Handed.endAt {m1 : MachineData} {f : Bool}
     hrel.far q fun hx => hWP q (.inl (.inl ⟨two, .inl hx⟩)) (jOff hq)
   have eH : c.H m1.dmem = c.H st.data.dmem := eH
   obtain ⟨d, e1, e2⟩ := H.rel
-  obtain ⟨deep, maxG, g1, g2, g3, g5, g4, hrows⟩ := hw.plan
+  obtain ⟨g3, g5, g4, hrows⟩ := hw.plan
   have top : c.fbase + BitVec.ofNat 64 624 = rspOf c.m0 := BitVec.sub_add_cancel _ _
   refine ⟨h2, h3, h4, R, fun _ => hPW, by rw [eH]; exact hnew, fun b hb => H.heap b (by rw [← eH]; exact hb),
     fun q ⟨b, hb, hx⟩ => H.grown q ⟨b, by rw [← eH]; exact hb, hx⟩,
     ⟨H.order, (ProverAsm.Contract.Commit.BlockLog.blockLog_of_pre hp.pre).2.1⟩, ⟨d, e1, fun q hq => ?_⟩, hw.half,
-    fun q hq => ?_, fun y hy => word ?_ (hw.saved y hy), word (by decide) hw.res, deep, maxG, g1, g2, g3, g5,
+    fun q hq => ?_, fun y hy => word ?_ (hw.saved y hy), word (by decide) hw.res, g3, g5,
     fun y hy => word ?_ (g4 y hy), fun r hr l hl j hj => ?_⟩
   · by_cases hj : JobByte c.J c.H st.data.dmem q
     · exact (hrel.far q fun hx => hWP q (.inl (.inl ⟨two, .inl hx⟩)) (jOff hj)).trans (e2 q fun hx => hx.2 hj)

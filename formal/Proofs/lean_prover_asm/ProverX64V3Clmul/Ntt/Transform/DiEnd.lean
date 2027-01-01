@@ -179,8 +179,8 @@ theorem Call.DeepSet.aloneEnd (h : c.DeepSet it ls σ s) (hp : Pre c)
       · exact hn ((hl.free hp hr hi).imp_right fun h => h.imp_right .inl)
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
     rcases hy with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-  · obtain ⟨deep, maxG, p1, p2, p3, p4, p5, p6⟩ := h.words.plan
-    refine ⟨deep, maxG, p1, p2, p3, p4, fun y hy => word ?_ (p5 y hy), fun r hr l hl j hj => ?_⟩
+  · obtain ⟨p3, p4, p5, p6⟩ := h.words.plan
+    refine ⟨p3, p4, fun y hy => word ?_ (p5 y hy), fun r hr l hl j hj => ?_⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
       rcases hy with rfl | rfl | rfl | rfl | rfl <;> simp
     · refine Eq.trans ?_ (p6 r hr l hl j hj)
