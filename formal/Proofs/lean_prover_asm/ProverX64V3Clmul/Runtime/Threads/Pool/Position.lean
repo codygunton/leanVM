@@ -651,7 +651,7 @@ theorem poolInv_run_loop (hsys : lib (Kraken.label! "syscall"))
   poolInv_run_workers hsys hsp hp hl201 hl205 r hnw hmapE hmapX hjb h0 hT (fun i h1 h2 ↦ (hW i h1 h2).lw)
     (fun m _ ↦ hsite m)
     (fun m hm hpool hi hs ↦ worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp hW m hpool
-      (fun n₀ hn ↦ hM n₀ (by omega) _ hi (hT m hs)) hi hs) M (Nat.le_refl _)
+      (fun n₀ hn ↦ hM n₀ (by omega) _ hi (hT m hs)) hi hs) (fun m hm j h1 h2 ↦ hM m hm j h1 h2) M (Nat.le_refl _)
 
 end
 
