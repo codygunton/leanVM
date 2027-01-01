@@ -155,6 +155,15 @@ def cC4 : Cut2 := L.cut 461 [] [(66, 384)] (rD ++ [(.r15, .label "memcpy"), (.r1
 def fX : List Write := pushW ++ [⟨0, 24, 8, nS⟩, ⟨0, 40, 8, nS⟩]
 def cX : Cut2 := { L.cut 534 [] [] rD [] fX with ret := 541 }
 
+/-- **After the first `free`, and after the second.** -/
+def cX1 : Cut2 := { L.cut 541 [] [] rD [] fX with ret := 547 }
+def cX2 : Cut2 := L.cut 547 [] [] rD [] pushW
+
+/-- **On the way to `handle_error`**, after a failed allocation. -/
+def cF1 : Cut2 := { L.cut 565 [] [] [(.rsp, .ptr 0 8)] [] pushW with ret := 569 }
+def cF2 : Cut2 := L.cut 569 [] [] [(.rsp, .ptr 0 8)] [] pushW
+def cF3 : Cut2 := { L.cut 105 [] [] [(.rsp, .ptr 0 8), (.rdi, .lit 8)] [] pushW with ret := 106 }
+
 end
 
 end ProverX64V3Clmul.Whir.SumStrips

@@ -74,17 +74,19 @@ theorem entry_eq (f : D.Fit) (hr : rep < 2 ^ D.R) (hj : j < D.k) (hi : i < (bls 
   rw [h2] at this
   exact this
 
+theorem planBytes_length (D : SumData) : (planBytes D).length = 16 * D.steps.flatten.length := by
+  unfold planBytes
+  generalize D.steps.flatten = l
+  induction l with
+  | nil => rfl
+  | cons x l ih => rw [List.flatMap_cons, List.length_append, List.length_append, length_wordBytes, length_kBytes, ih, List.length_cons]; omega
+
 /-- **The two words of an entry.** -/
 theorem plan_words {d : DataMem} {a : BitVec 64} (h : BytesAt d a (planBytes D)) {n : Nat} (hn : n < D.steps.flatten.length) :
     WordAt d (a + BitVec.ofNat 64 (16 * n)) 8 (BitVec.ofNat 64 (D.steps.flatten.getD n (0, 0)).1).toNat ∧
       WordAt d (a + BitVec.ofNat 64 (16 * n + 8)) 8 (D.steps.flatten.getD n (0, 0)).2.lane.toBitVec.toNat := by
   have hf : ∀ bt : Nat × K, (wordBytes bt.1.toUInt64 ++ bt.2.toBytes).length = 16 := fun bt ↦ by rw [List.length_append, length_wordBytes, length_kBytes]
-  have hL : (planBytes D).length = 16 * D.steps.flatten.length := by
-    unfold planBytes
-    generalize D.steps.flatten = l
-    induction l with
-    | nil => rfl
-    | cons x l ih => rw [List.flatMap_cons, List.length_append, hf, ih, List.length_cons]; omega
+  have hL := planBytes_length D
   have hb : ∀ o < 16, d.get? (a + BitVec.ofNat 64 (16 * n + o)) =
       some ((wordBytes (D.steps.flatten.getD n (0, 0)).1.toUInt64 ++ (D.steps.flatten.getD n (0, 0)).2.toBytes).getD o 0) := fun o ho ↦ by
     have hi : 16 * n + o < (planBytes D).length := by rw [hL]; omega

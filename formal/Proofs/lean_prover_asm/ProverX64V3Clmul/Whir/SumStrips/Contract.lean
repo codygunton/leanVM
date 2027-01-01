@@ -171,14 +171,15 @@ def sumLabel : Label := "_RNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul11whir_induce32tr
 
 /-- **To prove: the closure meets the contract**, on `992` bytes of stack and the C library's, with four calls of the allocator:
 `run_replica` calls `memcpy` from `992` bytes below the claim's entry.
-Its only stops are its two refused allocations (`hstop`). Its two functions are placed at `k` and `kr`, and the GOT holds the C library's addresses. -/
+Its only stops are its two refused allocations (`hstop`). Its two functions are placed at `k` and `kr`, and `kept` holds none of the
+runtime's GOT slots. -/
 def SumStripsRun [Host] : Prop :=
   ∀ k kr, Placed TransposeForwardNttSparseExtClosure3.code k → Placed Closure3Closure0.code kr →
     ∀ (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (ids : Prop) (vt cell : BitVec 64) (A : SumAt) (D : SumData) (stop : MachineState → Prop),
       992 + rt.budget ≤ S →
       (∀ st, ClaimNull [.c "malloc" (Host.addrOf (k + 28)) VecExit, .c "malloc" (Host.addrOf (k + 116)) VecExit] st → stop st) →
       ClaimRunAlloc rt S T tbs ids ⟨A.env, vt, 64, Kraken.label! sumLabel⟩ cell
-        (fun d ↦ SumInv A D d ∧ ∀ l ∈ ["malloc", "free", "memcpy"], WordAt d (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat)
+        (fun d ↦ SumInv A D d ∧ GotApart A.kept (24 * D.keep))
         (fun q ↦ sumBytes A D q ∨ HeapGot q) (sumEff A D) (sumW A D) (RdGot fun _ ↦ sumRd A D) (fun _ ↦ 4) stop
 
 end

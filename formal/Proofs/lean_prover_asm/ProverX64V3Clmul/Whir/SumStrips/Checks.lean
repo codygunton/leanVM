@@ -41,8 +41,10 @@ def oneS : SBool := .cmp .ult .W64 nS (.lit 2)
 def fewS : SBool := .cmp .ult .W64 (.bin .add .W64 nS (.lit (2 ^ 64 - 2))) (.lit 7)
 /-- A buffer's first element but the last, and the elements of the loop of eight. -/
 def σ0 (j : Nat) : List (Nat × Sym) := [(51, .var j), (52, .bin .and .W64 (.bin .add .W64 nS (.lit (2 ^ 64 - 1))) (.lit (2 ^ 64 - 8)))]
-def okA (A B : Cut2) (j : Nat) (lf : Leaf) : Bool := match lf.stop with
-  | .at i => lf.conds.contains (nullS j, true) || lf.conds.contains (oneS, true) || lf.conds.contains (fewS, true) || (i == B.i && edge L (σ0 j) A B lf.S)
+/-- After an allocation: `j` its result, `B` the zero loop, `C` the way to `handle_error`. -/
+def okA (A B C : Cut2) (j : Nat) (lf : Leaf) : Bool := match lf.stop with
+  | .at i => (lf.conds.contains (nullS j, true) && i == C.i && edge L [] A C lf.S) ||
+      lf.conds.contains (nullS j, false) && ( lf.conds.contains (oneS, true) || lf.conds.contains (fewS, true) || (i == B.i && edge L (σ0 j) A B lf.S))
   | _ => false
 def more8 : SBool := .not (.cmp .eq .W64 (.bin .add .W64 (.lit (2 ^ 64 - 8)) (.var 52)) (.lit 0))
 def noSeven : SBool := .cmp .eq .W64 (.bin .and .W64 cA8.sevenS cA8.sevenS) (.lit 0)
@@ -152,15 +154,30 @@ def okC4 (lf : Leaf) : Bool := match lf.stop with
       (lf.conds.contains (noRow (.bin .sub .W64 (.var 64) (.var 36)), false) && i == 468 && edge L σR' cC4 cR lf.S)
   | _ => false
 
+/-! ### The end -/
+
+/-- **A call of `free`** for the buffer `j`. -/
+def okFree (A B : Cut2) (j : Nat) (lf : Leaf) : Bool := match lf.stop with
+  | .call l i => l == "free" && i == B.i && callOk L [] A B lf.S && lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some (.var j)
+  | .at _ => lf.conds.contains (.cmp .eq .W64 nS (.lit 0), true)
+  | _ => false
+def okX2 (lf : Leaf) : Bool := match lf.stop with
+  | .ret a => exitOk L.F cX2.toCut lf.S a []
+  | _ => false
+/-- The call of `handle_error`. -/
+def okErr (lf : Leaf) : Bool := match lf.stop with
+  | .call l _ => l == "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" && lf.S.reg .rdi == some (.lit 8)
+  | _ => false
+
 end
 
 theorem wE : walkOf (cE) okE = true := by decide +kernel
-theorem wA : walkOf (cA) (okA cA cA8 40) = true := by decide +kernel
+theorem wA : walkOf (cA) (okA cA cA8 cF1 40) = true := by decide +kernel
 theorem wA8 : walkOf (cA8) (ok8 cA8 cA7) = true := by decide +kernel
 theorem wA7 : walkOf (cA7) (ok7 cA7 cA1) = true := by decide +kernel
 theorem wA1 : walkOf (cA1) (okTo [] cA1 cA2 [(13, 0, 24)]) = true := by decide +kernel
 theorem wA2 : walkOf (cA2) (okA2) = true := by decide +kernel
-theorem wB : walkOf (cB) (okA cB cB8 41) = true := by decide +kernel
+theorem wB : walkOf (cB) (okA cB cB8 cF2 41) = true := by decide +kernel
 theorem wB8 : walkOf (cB8) (ok8 cB8 cB7) = true := by decide +kernel
 theorem wB7 : walkOf (cB7) (ok7 cB7 cB1) = true := by decide +kernel
 theorem wB1 : walkOf (cB1) (okTo [] cB1 cC [(13, 0, 24)]) = true := by decide +kernel
@@ -183,6 +200,12 @@ theorem wN : walkOf (cN) (okN) = true := by decide +kernel
 theorem wM : walkOf (cM) (okTo σM cM cC3 []) = true := by decide +kernel
 theorem wC3 : walkOf (cC3) (okCopy cC3 cC4 (.var 77) (.bin .add .W64 (.var 76) (.var 66)) (.bin .add .W64 (.var 76) (.var 63))) = true := by decide +kernel
 theorem wC4 : walkOf (cC4) (okC4) = true := by decide +kernel
+theorem wX : walkOf cX (okFree cX cX1 41) = true := by decide +kernel
+theorem wX1 : walkOf cX1 (okFree cX1 cX2 40) = true := by decide +kernel
+theorem wX2 : walkOf cX2 okX2 = true := by decide +kernel
+theorem wF1 : walkOf cF1 okErr = true := by decide +kernel
+theorem wF2 : walkOf cF2 (okTo [] cF2 cF3 []) = true := by decide +kernel
+theorem wF3 : walkOf cF3 okErr = true := by decide +kernel
 
 theorem div_rows : ∀ b : Bool, let A := if b then cS32 else cS64; code[A.i]? = some (divDir (if b then .W32 else .W64) .rsi) ∧
     edge L [] A (cT (if b then 425 else 419)) (afterDiv 60 61 A.S) = true ∧ stFree (some 60) A.S = true ∧ stFree (some 61) A.S = true ∧
