@@ -40,6 +40,49 @@ def sampledAtB (s0 s : Stop) (ps : BitVec 64) : Bool :=
   let sp := (ProverAsm.Statement.Commit.X64.sampledN (fsOf s0 ps) 16).2
   decide (sp.pending.length ≤ LeanVM.Protocol.Compile.rateScalars) && bytesB s ps (fsBytes sp (spareOf s ps))
 
+/-- `openRingLoc.frame` (`Contract/Whir/X64.lean`): the frame's slots the ring switch clobbers, from RSP. -/
+def ringFrame (s : Stop) : List (BitVec 64 × Nat) :=
+  [(24, 16), (56, 16), (96, 8), (152, 24), (192, 8), (640, 24), (9888, 384), (10280, 1536)].map fun r ↦ (rspAt s r.1, r.2)
+
+/-- What `RingPost`'s `SameOutside` leaves out, at the ring switch's start `s0`: the runtime's memory, the 2048 bytes of stack, unmapped bytes,
+the sponge, the states' `Vec`, the weights and the frame's clobbered slots. -/
+def ringPostEx [Kraken.Labels] (R : Rec) (s0 : Stop) : Nat → Bool :=
+  let own := ownPF R s0
+  let rs := [(s0.reg .rsp - 2048#64, 2048), (ringPs s0, ProverAsm.Statement.Transcript.stateSize), (rspAt s0 232, 24), (rspAt s0 5248, 4608)] ++
+    ringFrame s0
+  fun p ↦ inRegionsB rs p || unmappedB s0 p || own p
+
+/-- **`RingPost rt 2048 (s0.σP R) openRingLoc sponge point sHat s0.data s.data`** by its parts, but `rt.Inv σ'`: `σ' := s.σP R`, the sponge,
+the point and the slices as `RingPre` reads them at `s0`, `sp` and `pp` the states' and the point's buffers at `s`. -/
+def ringPostParts [Kraken.Labels] (R : Rec) (s0 s : Stop) : List (String × (Unit → Bool)) :=
+  let ps := ringPs s0; let c := vecPtr s0 (ringOpen s0)
+  let point := esOf s0 (vecPtr s0 c) (vLen s0 c); let sHat := esOf s0 (vecPtr s0 (c + 24#64)) (vLen s0 (c + 24#64))
+  let ch := (ProverAsm.Statement.Commit.X64.sampledN (fsOf s0 ps) 16).1
+  let st := rspAt s0 232; let wt := rspAt s0 5248; let sp := vecPtr s st; let pp := vecPtr s sp; let pcap := wAt s sp 0
+  [("rsp", fun _ ↦ s.reg .rsp == s0.reg .rsp), ("df", fun _ ↦ dfB s),
+   ("LiveApart, GotSlots (rtPreB at batch)", fun _ ↦ rtPreB R s 0),
+   ("KeepsLive", fun _ ↦ keepsLiveB s0 s),
+   ("KeptOff", fun _ ↦ keptOffF s0 s (ownPF R s0)),
+   ("SameOutside", fun _ ↦ sameOffB s0 s (ringPostEx R s0)),
+   ("StateAt", fun _ ↦ sampledAtB s0 s ps),
+   ("VecAt states", fun _ ↦ vecAtB s st sp 1),
+   ("Fresh states", fun _ ↦ freshB R s0 s 2048 sp (1560 * wAt s st 0)),
+   ("VecEAt point", fun _ ↦ vecEAtR s sp && esOf s pp (vLen s sp) == point),
+   ("Fresh point", fun _ ↦ pcap == 0 || freshB R s0 s 2048 pp (24 * pcap)),
+   ("EsAt slices", fun _ ↦ esAtB s (off sp 24) sHat),
+   ("EsAt weights", fun _ ↦ esAtB s wt (ProverAsm.Statement.Whir.coordinateWeights ch))]
+
+/-- The premise `RingPost` of C10.04 on the states `ring` (`m0`) and `batch` (`m`), `batch` with the threads' `rseq` blocks as at `ring`
+(`Stop.keepRseq`: the kernel writes them, no code does). -/
+def ringPostPremise : Premise :=
+  { name := "RingPost", stops := ["ring", "batch"], check := fun c ↦ c.at "ring" fun s0 ↦ c.at "batch" fun s1 ↦ c.onHost fun h ↦ letI : Host := h
+      let s := s1.keepRseq s0
+      let R := c.rcd; let bad := ((ringPostParts R s0 s).filter fun p ↦ !p.2 ()).map (·.1)
+      let st := rspAt s0 232
+      (if bad.isEmpty then .holds else
+        .fails s!"{", ".intercalate bad}; states {(vecPtr s st).toNat} cap {wAt s st 0}, rsp {s0.reg .rsp} and {s.reg .rsp}{if bad.contains "SameOutside" then s!"; differ: {sameOffText s0 s (ringPostEx R s0)}" else ""}",
+       "partly: rt.Inv σ' (free) not checked; σ := σP at ring, σ' := σP at batch, S = 2048; sponge, point, slices as RingPre reads them at ring; m := batch.keepRseq ring") }
+
 /-- `open_batch_mixed_whir_stacked`'s arguments at its entry: the claims at R9, their count the stack word `1`, the stack's `Vec` at RDX,
 μ in RSI, the `RingSwitchOpen` the stack word `2`. -/
 def openClaims (e : Stop) : BitVec 64 := e.reg .r9
@@ -93,6 +136,14 @@ def roundsP (stop key : String) : Premise :=
   | "size#2" => at_ fun s ↦ decide (0 < rBlock s) && vLen s (lane 184 s) == rLen s / rBlock s * rTerms s
   | "KsAt.NoWrap & KsAt.BytesAt" => atStop stop key (fun s ↦ let p := vecPtr s (rLanes s); ksAtB s p (ksOf s p (rLen s))) rText
       s!"stackPtr := the buffer of the stack's Vec at loc.lanes; {roundsGhosts}"
+  | "FragmentPre.CalleesPre" => calleesPremise key stop 2048 (fun h ↦ letI : Host := h; ProverAsm.Statement.Whir.X64.openTables)
+      (fun h s ↦ letI : Host := h; roundsRegions s ++ [frameAbove s] ++ s.scratches.regions s.threadCount)
+      s!"rs := loc.regions bufs m ++ loc.frame m ++ sc.regions T, loc.frame (free) within the stack from RSP to its top; {roundsGhosts}"
+  | "LaneRoundsAt.TermsAt" => atStop stop key (fun s ↦ (termsParts s (lane 24 s)).all (·.2))
+      (fun s ↦ s!"{termsText s (lane 24 s)}; fails: {((termsParts s (lane 24 s)).filter (!·.2)).map (·.1)}")
+      s!"terms read at loc.lanes + 24: Pattern.low, BitFold's weights decoded from their tables and packed again; {roundsGhosts}"
+  | "LaneRoundsAt.nTerms" => atStop stop key (fun s ↦ rTerms s == nTermsOf s (lane 24 s)) (fun s ↦ s!"nTerms {rTerms s}; {termsText s (lane 24 s)}")
+      s!"terms read at loc.lanes + 24; {roundsGhosts}"
   | _ => .todo key
 
 /-- `fold_lsb`'s arguments at its entry: the result at RDI, the `xs.length = rdx` scalars at RSI, `r` at RCX. -/
@@ -302,7 +353,8 @@ def openP (key : String) : Premise :=
   | "OpenPre.SharedApart" => sharedPremise key "entry" 2048 (fun _ s ↦ openAll s) (fun _ _ ↦ [])
   | "OpenPre.length#2" | "OpenPre.le#3" | "OpenPre.stackLog" | "OpenPre.stackLanes" => .notChecked key layout
   | "OpenPre.ProverDataAt" => .notChecked key "partly: the + line checks its NttAt and UsizeAt; CodewordAt and CutTreeAt need the stack's codeword and the tree's digests evaluated, which no check does"
-  | "OpenPre.CalleesPre" => .notChecked key "checkable on this state, no check written: CalleesPre (the callees' tables, TLS, GOT slots and the pool for openTables)"
+  | "OpenPre.CalleesPre" => calleesPremise key "entry" 2048 (fun h ↦ letI : Host := h; ProverAsm.Statement.Whir.X64.openTables)
+      (fun h s ↦ letI : Host := h; openAll s ++ s.scratches.regions s.threadCount) s!"rs := a.regions ++ a.owned ++ a.psBufs.blocks ++ sc.regions T; {oGhosts}"
   | _ => .todo key
 
 /-- `+` the parts of `OpenPre.ProverDataAt` that the record decides: `NttAt` and the row words at `160`. -/
@@ -526,7 +578,7 @@ def w3C1003 : Row := Row.gid {
       (fun h R s ↦ letI : Host := h; eachArea (fun r ↦ regionsB R s 2048 [r]) (ringRegions s) ++ [("pairwise apart", regionsB R s 2048 (ringRegions s))]),
     atHost "ring" "RingPre.forall" (fun h s ↦ letI : Host := h; ringRo.all fun r ↦ offStackRangeB s 2048 r.1 r.2 && (ringRegions s).all fun r' ↦ apartB r.1 r.2 r'.1 r'.2)
       (fun _ s ↦ s!"rsp {s.reg .rsp}, regions {ringRegions s}"),
-    .notChecked "RingPre.FragmentFrame" "checkable on this state, no check written: FragmentFrame (the 18008-byte frame mapped and apart from the pool's and the dispatch's reads, the regions and the read-only data)",
+    fragmentFramePremise "RingPre.FragmentFrame" "ring" 2048 18008 (fun h s ↦ letI : Host := h; ringRegions s ++ ringRo) (fun _ _ ↦ []),
     atHost "ring" "RingPre.RegionsApart" (fun h s ↦ letI : Host := h; regionsApartB [(s.reg .rsp, 18008)] (ringArgs s (ringPs s) (ringOpen s) ++ ringRo))
       (fun _ s ↦ s!"rsp {s.reg .rsp}, args {ringArgs s (ringPs s) (ringOpen s)}"),
     atStop "ring" "RingPre.liveIn" (fun s ↦ wAt s (s.reg .rsp) 104 == wAt s (ringOpen s) 8 && (s.reg .rbx).toNat == wAt s (ringOpen s) 16)
@@ -570,7 +622,7 @@ def w3C1004 : Row := Row.gid {
     afterD "batch" openCode 1627 "ring"]
   premises := [
     codeAt (symOf openCode) "batch",
-    .notChecked "RingPost" "a relation of two states (ring, batch), both recorded; no check written: it needs the sixteen samples' sponge, the fresh blocks and SameOutside over all memory",
+    ringPostPremise,
     { name := "StateBuffers", stops := ["ring", "batch"], check := fun c ↦ c.at "ring" fun s0 ↦ c.at "batch" fun s ↦
         (verdictOf (whirPsB c.rcd s (ringPs s) && ringPs s == ringPs s0 && sampledAtB s0 s (ringPs s))
           s!"{psText c.rcd s (ringPs s)}; ps at ring {(ringPs s0).toNat}, sampled sponge's bytes {sampledAtB s0 s (ringPs s)}",
@@ -630,7 +682,7 @@ def w3C1005 : Row := Row.gid {
     poolReadyPremise "FragmentPre.PoolReady" "b122",
     keyed (rspModAt "b122" "" 16 0) "FragmentPre.eq_hMod",
     keyed (dfAt "b122" "") "FragmentPre.df",
-    .notChecked "FragmentPre.CalleesPre" "checkable on this state but for loc.frame (a free ghost), no check written: CalleesPre S σ threads pool wp tb cell openTables (loc.regions bufs m ++ loc.frame m ++ sc.regions threads) m",
+    roundsP "b122" "FragmentPre.CalleesPre",
     roundsP "b122" "FragmentPre.Regions",
     .notChecked "FragmentPre.FramePre" "needs loc.frame, a free ghost (the fragment's frame slots, which the statement does not name): FramePre (loc.frame m) (loc.regions bufs m) m",
     roundsP "b122" "FragmentPre.ScratchPre",
@@ -639,13 +691,13 @@ def w3C1005 : Row := Row.gid {
     roundsP "b122" "toNat",
     .notChecked "eq_rp" "the ghost rp is the address rsp + 2128: chosen",
     roundsP "b122" "LaneRoundsAt.exists",
-    .notChecked "LaneRoundsAt.TermsAt" "checkable on this state, no check written: TermsAt (gamma, the ranges, the 120-byte patterns and rings, the repeats) at loc.lanes + 24",
+    roundsP "b122" "LaneRoundsAt.TermsAt",
     roundsP "b122" "LaneRoundsAt.VecEOf",
     roundsP "b122" "LaneRoundsAt.VecEOf#2",
     roundsP "b122" "LaneRoundsAt.VecEOf#3",
     roundsP "b122" "LaneRoundsAt.UsizeAt",
     roundsP "b122" "LaneRoundsAt.UsizeAt#2",
-    .notChecked "LaneRoundsAt.nTerms" "needs terms as TermsAt reads it (Terms.nTerms of its patterns and rings), no check written",
+    roundsP "b122" "LaneRoundsAt.nTerms",
     roundsP "b122" "LaneRoundsAt.laneBlock",
     atStop "b122" "lt" (fun s ↦ decide (vLen s (off (rLanes s) 208) < 6)) rText roundsGhosts,
     roundsP "b122" "ProverStateAt",
@@ -697,19 +749,19 @@ def w3C1005Six : Row := Row.gid {
     poolReadyPremise "FragmentPre.PoolReady" "b108",
     keyed (rspModAt "b108" "" 16 0) "FragmentPre.eq_hMod",
     keyed (dfAt "b108" "") "FragmentPre.df",
-    .notChecked "FragmentPre.CalleesPre" "checkable on this state but for loc.frame (a free ghost), no check written: CalleesPre S σ threads pool wp tb cell openTables (loc.regions bufs m ++ loc.frame m ++ sc.regions threads) m",
+    roundsP "b108" "FragmentPre.CalleesPre",
     roundsP "b108" "FragmentPre.Regions",
     .notChecked "FragmentPre.FramePre" "needs loc.frame, a free ghost (the fragment's frame slots, which the statement does not name): FramePre (loc.frame m) (loc.regions bufs m) m",
     roundsP "b108" "FragmentPre.ScratchPre",
     roundsP "b108" "FragmentPre.SharedApart",
     roundsP "b108" "LaneRoundsAt.exists",
-    .notChecked "LaneRoundsAt.TermsAt" "checkable on this state, no check written: TermsAt (gamma, the ranges, the 120-byte patterns and rings, the repeats) at loc.lanes + 24",
+    roundsP "b108" "LaneRoundsAt.TermsAt",
     roundsP "b108" "LaneRoundsAt.VecEOf",
     roundsP "b108" "LaneRoundsAt.VecEOf#2",
     roundsP "b108" "LaneRoundsAt.VecEOf#3",
     roundsP "b108" "LaneRoundsAt.UsizeAt",
     roundsP "b108" "LaneRoundsAt.UsizeAt#2",
-    .notChecked "LaneRoundsAt.nTerms" "needs terms as TermsAt reads it (Terms.nTerms of its patterns and rings), no check written",
+    roundsP "b108" "LaneRoundsAt.nTerms",
     roundsP "b108" "LaneRoundsAt.laneBlock",
     roundsP "b108" "rs",
     roundsP "b108" "ProverStateAt",
