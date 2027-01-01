@@ -178,10 +178,12 @@ def StartWr [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp wp : BitVec 64) (
 std's `DTORS` key once it is set (another thread's `lazy_init` sets it only from `0`); it holds after writes of the
 thread to bytes `X` of `W` alone, the same on both sides (as `drain`'s `Rely.wr`, for each step's `X`: a segment's
 frame, a word); and it ignores the bytes that the library owns
-(`Lg`'s states). A premise of `StartSafe`, discharged at the pool's setup where the workers are spawned (`HANDOFF.md`,
-"A thread's start"). -/
+(`Lg`'s states); and it keeps std's `DTORS` key and the handle's count at `tp`, the two words the start reads that it
+does not keep, mapped (`DTORS` is in `.bss`; the count's `ArcInner` is live while this thread holds a reference). A
+premise of `StartSafe`, discharged at the pool's setup where the workers are spawned (`HANDOFF.md`, "A thread's
+start"). -/
 structure StartHyp [Kraken.Labels] {G : Type} (Call : LibCalls G) (Lg : G → Prop) (R : DataMem → DataMem → Prop)
-    (K W : BitVec 64 → Prop) : Prop where
+    (tp : BitVec 64) (K W : BitVec 64 → Prop) : Prop where
   refl : ∀ d, R d d
   trans : ∀ a b c, R a b → R b c → R a c
   keep : ∀ d d', R d d' → ∀ q, K q → d'.get? q = d.get? q
@@ -189,6 +191,8 @@ structure StartHyp [Kraken.Labels] {G : Type} (Call : LibCalls G) (Lg : G → Pr
   wr : ∀ X : BitVec 64 → Prop, (∀ q, X q → W q) → ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ X →
     SameOutside d₂ e₂ X → (∀ q, X q → e₂.get? q = e₁.get? q) → R e₁ e₂
   lib : ∀ g d₁ d₂ d₃, Lg g → R d₁ d₂ → (∀ q, ¬ Call.own g q → d₃.get? q = d₂.get? q) → R d₁ d₃
+  mapped : ∀ d d', R d d' → ∀ q, InRange (addrOf dtorsKeyLabel) 8 q ∨ InRange tp 8 q → (d.get? q).isSome →
+    (d'.get? q).isSome
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
@@ -229,7 +233,7 @@ def StartSafe (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent
   ThreadsAt lib Call Spawn L S0 → ErrnoCalls rt Call L.errnoOff → OwnApart Call (ThreadsOwn L) →
   ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → r.Fair → (∀ k, Lg (r.s k).lib) →
   ∀ i n M (t0 : Thr MachineState) (box tp dp p wp np : BitVec 64) (x0 num nl : Nat) (o : Nat → Nat), n ≤ M →
-    StartHyp Call Lg R (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num) →
+    StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num) →
     (∀ q, StartWr L i box tp wp num q → ¬ F q) → x0 + 3 < 2 ^ 63 →
     (r.s n).thr i = some t0 → t0.mode = .run →
     t0.st.pc = Kraken.label! "_RNvNvMs0_NtNtNtCs8ZKwes1zzDd_3std3sys6thread4unixNtB7_6Thread3new12thread_start" →

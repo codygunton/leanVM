@@ -20,13 +20,13 @@ open ProverAsm.Threads.Lift (StepAt)
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64}
-  {F : BitVec 64 → Prop} {R : DataMem → DataMem → Prop} {Lg : G → Prop}
+  {F : BitVec 64 → Prop} {R : DataMem → DataMem → Prop} {Lg : G → Prop} {tp : BitVec 64}
 
 /-- **A confined run on kept bytes is a run within `R`**: its steps read only `Rd` and write only `Wr`, which `R` keeps
 (`K`), `Wr` written by the thread alone (`W`), none of `F`, listed in `wl`; the C library's places hold none of the
 program's code. -/
 theorem eventually_stepAt_start {K W Rd Wr : BitVec 64 → Prop} {wl : List (BitVec 64)}
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hy : StartHyp Call Lg R K W)
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hy : StartHyp Call Lg R tp K W)
     (hK : ∀ q, Rd q ∨ Wr q → K q) (hW : ∀ q, Wr q → W q) (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q)
     {Q : MachineState → Prop} {s : MachineState} (h : Eventually (Sym.step1Acc Rd Wr Host.exe) Q s) :
     Eventually (StepAt lib Call Spawn tb F R Lg) Q s :=
@@ -39,7 +39,7 @@ thread's stack (`L.stack i`), none of `F`, listed in `wl`. The loop head's segme
 `thread_start`'s (`ThreadStart.TAcc`, 88 bytes) are such runs. -/
 theorem frame_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b : BitVec 64}
     {n : Nat} {wl : List (BitVec 64)} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
-    (hy : StartHyp Call Lg R (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
     (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
     {Q : MachineState → Prop} {s : MachineState}
@@ -50,7 +50,7 @@ theorem frame_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} 
 /-- **A read-only run on kept bytes is a run within `R`**, for any `F`: it reads only bytes of `Rd`, which `R` keeps,
 and writes none (the box's reads, the vtable's). -/
 theorem ro_stepAt {K W Rd : BitVec 64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
-    (hy : StartHyp Call Lg R K W) (hK : ∀ q, Rd q → K q) {Q : MachineState → Prop} {s : MachineState}
+    (hy : StartHyp Call Lg R tp K W) (hK : ∀ q, Rd q → K q) {Q : MachineState → Prop} {s : MachineState}
     (h : Eventually (Sym.step1Acc Rd (fun _ ↦ False) Host.exe) Q s) :
     Eventually (StepAt lib Call Spawn tb F R Lg) Q s :=
   eventually_stepAt_start (wl := []) hlib hy (fun q hq ↦ hq.elim (hK q) False.elim) (fun _ h ↦ h.elim)
@@ -59,13 +59,30 @@ theorem ro_stepAt {K W Rd : BitVec 64 → Prop} (hlib : ∀ pc, lib pc → Host.
 /-- **An access of a word the thread alone writes and `R` keeps is a run within `R`** (a thread-local word): it
 reads and writes only the `n` bytes at `a`, kept (`K`), the thread's to write (`W`), none of `F`. -/
 theorem word_stepAt {K W : BitVec 64 → Prop} {a : BitVec 64} {n : Nat}
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hy : StartHyp Call Lg R K W)
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hy : StartHyp Call Lg R tp K W)
     (hK : ∀ q, InRange a n q → K q) (hW : ∀ q, InRange a n q → W q) (hF : ∀ q, F q → ¬ InRange a n q)
     {Q : MachineState → Prop} {s : MachineState}
     (h : Eventually (Sym.step1Acc (InRange a n) (InRange a n) Host.exe) Q s) :
     Eventually (StepAt lib Call Spawn tb F R Lg) Q s :=
   eventually_stepAt_start (wl := DrainWalk.bytesOf a n) hlib hy (fun q hq ↦ hK q (hq.elim id id)) hW
     (fun _ h ↦ DrainWalk.mem_bytesOf h) hF h
+
+/-- **A step on a word the others may change is a step within `R`** (`DTORS`, the handle's count): from every view
+that its own memory relates to, it reads anything and writes only `Wr`, none of `F`, listed in `wl`, to ends that meet
+`Q`. Its end's memory is the view's after the step, so it keeps the bytes of `K` outside `Wr` as the thread's own
+memory held them (`StartHyp.keep`). -/
+theorem view_stepAt {K W Wr : BitVec 64 → Prop} {wl : List (BitVec 64)} (hy : StartHyp Call Lg R tp K W)
+    (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) {s : MachineState} {Q : MachineState → Prop}
+    (hl : ¬ lib s.pc)
+    (h : ∀ d, R s.data.dmem d → Sym.step1Acc (fun _ ↦ True) Wr Host.exe (view s d) fun st ↦
+      Q st ∧ SameOutside d st.data.dmem Wr) :
+    StepAt lib Call Spawn tb F R Lg s fun st ↦
+      Q st ∧ ∀ q, K q → ¬ Wr q → st.data.dmem.get? q = s.data.dmem.get? q :=
+  .inl ⟨hl, fun d hd ↦ stepS.mono (fun st _ _ ⟨⟨hQ, hso⟩, hsp⟩ ↦
+    ⟨⟨⟨st.data, ⟨hQ, fun q hK hW ↦ (hso q hW).trans (hy.keep _ _ hd q hK)⟩, hy.refl _, rfl⟩,
+      fun q hq ↦ hso q (hF q hq), fun sp hs a ha hFa ↦ hF a hFa (hsp sp hs a (mem_addrs ha).1 (mem_addrs ha).2)⟩,
+      changed_of _ fun a _ hne ↦ hwl a (Classical.byContradiction fun hw ↦ hne (hso a hw).symm)⟩)
+    (stepS_of_step1Acc (h d hd))⟩
 
 end
 

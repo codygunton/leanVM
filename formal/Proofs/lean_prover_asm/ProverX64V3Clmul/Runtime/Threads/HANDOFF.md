@@ -608,18 +608,26 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   `mapped_same`, `wordOf_same` (bytes apart from a step's writes). `lhead_saved` and `hkHead_saved`: the prologues'
   saved words that `LRet` and `HkRet` restore from. `thread_start`'s own saved words need no carrying: the start
   never returns from the shim's call at 68.
+- **The single accesses, part 2** (`ThreadStart8`): `StartHyp` takes `tp` and gains `mapped` (Main's word: `DTORS`'s
+  8 bytes and the count's 8 bytes at `tp` stay mapped under `R`; `DTORS` is `.bss`, the `ArcInner` is live while
+  this thread holds a reference; discharged at the pool's setup; the row lists it `not checked`). The `ArcInner`'s
+  reads are walked again on its 24 kept bytes (`tArcRo`: R15 the region's base less 16; `idRo19`, `nameRo37`,
+  `lenRo40`) and stated as `id19_run`, `name37_run`, `len40_run` (`reg_read` takes the base register's offset).
+  `Start/Lift.lean`'s `view_stepAt`: a step that reads a word the others may change (from every view), writing only
+  `Wr`, is a `StepAt` whose end keeps `K` outside `Wr` as the thread's own memory held it.
 - **Next, in order** (the accesses left, then as before):
-  - `vt69` (a flag test of the vtable's size word: `reg_read` with the flags, the vtable in `StartImage`).
-  - The `ArcInner`'s reads `id19`, `name37`, `len40`: their walks (`tArc`) take the 40 bytes, the count with them,
-    which `R` does not keep. Walk them again on a read-only region of 24 bytes at R15 plus 16 (an alias, as `tTls`),
-    so that `Rd` is kept (`StartKept`'s `tp + 16`), then `reg_read`.
-  - `inc9`, `dec60` (the count: not kept, the others move it): one step from every view as `Drain/Run.lean`'s
-    `ctr_at`, with `CountOn`.
-  - `dtors24`, `dtors86` (`DTORS`, not kept: another thread may set it from `0`): one step from every view, its
+  - `vt69`, `box62` and the code after 68 are not on the start's path (the shim's call does not return before the
+    generation load; `drop_slow` at 63 is not reached): no need to lift them.
+  - `inc9`, `dec60` (the count: not kept, the others move it): `view_stepAt` with `Wr` the count's 8 bytes, the walks
+    `inc9`/`dec60` on `tArc` from every view (mapped by `StartHyp.mapped`), with `CountOn`. `AtomOn` will want them as
+    `StepA` (one piece, as `Drain/Run.lean`'s `ctr_at`).
+  - `dtors24`, `dtors86` (`DTORS`, not kept: another thread may set it from `0`): `view_stepAt` with `Wr` empty, its
     post for any value read, `StartHyp.dtors` once it is not `0`.
   - The loop head's `tls12`, `tls13`, `tls24` (`word_stepAt`), `once31` (kept), `got48`, `got49` (`StartImage`),
     `inc27`, `dec39` (as `inc9`). The hooks' and the shim's accesses.
-  - Then the calls (3), the composition (4), `Runtime.DropBoxFnOnceSlice` from length 0; `Once::call` stays blocked.
+  - Then the calls (3), the composition (4), `Runtime.DropBoxFnOnceSlice` from length 0, and the walks of futex
+    `Once::call` and its closure `Runtime.ThreadCellInitClosure` (lane B landed it, a1176c4778: every function on
+    the start's path is ingested now), which also fix `startFrames`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`, records
   `w/lane-a4`): `StartBox`, `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and
   the seventh worker, and `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight

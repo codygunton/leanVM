@@ -89,22 +89,22 @@ theorem load_envR {b : BitVec 64} {n : Nat} {u : MachineData} (hf : Mapped u.dme
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hf (off + i) (by omega), rfl⟩
 
-/-- The state at a read of the region through `rb`. -/
-theorem match_envR {b : BitVec 64} {n : Nat} {u : MachineData} {rb : Reg64} (h : reg u rb = b) :
-    Match (envR b n u) ({ init [n] [(rb, .ptr 0 0)] with roRegions := [0] }) u :=
-  match_ofMachine_ro ⟨rfl, trivial⟩
-    ⟨by show reg u rb = b + BitVec.ofInt 64 0
-        rw [h, show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero], trivial⟩ trivial trivial trivial
+/-- The state at a read of the region through `rb`, which holds the region's base plus `po`. -/
+theorem match_envR {b : BitVec 64} {n : Nat} {u : MachineData} {rb : Reg64} {po : Int}
+    (h : reg u rb = b + BitVec.ofInt 64 po) :
+    Match (envR b n u) ({ init [n] [(rb, .ptr 0 po)] with roRegions := [0] }) u :=
+  match_ofMachine_ro ⟨rfl, trivial⟩ ⟨h, trivial⟩ trivial trivial trivial
 
-/-- **A read of a word of a read-only region through `rb`** (a one-step walk from `i`): the word at `off` in
-`rd`, every other register and the direction flag kept, no byte changed. -/
+/-- **A read of a word of a read-only region through `rb`** (a one-step walk from `i`, `rb` the region's base plus
+`po`): the word at `off` in `rd`, every other register and the direction flag kept, no byte changed. -/
 theorem reg_read {code : List Directive} {jt : List (Nat × Nat)} {k i : Nat} {n : Nat} {rb rd : Reg64}
-    {S' : SState} {off : Nat} (hp : Placed code k)
-    (hw : run code jt [i + 1] i ({ init [n] [(rb, .ptr 0 0)] with roRegions := [0] }) =
+    {S' : SState} {off : Nat} {po : Int} (hp : Placed code k)
+    (hw : run code jt [i + 1] i ({ init [n] [(rb, .ptr 0 po)] with roRegions := [0] }) =
       some [⟨[], S', .at (i + 1)⟩])
-    (hd : S'.reg rd = some (.load 0 off 8)) (hoff : off + 8 ≤ n) (hb : S'.reg rb = some (.ptr 0 0))
+    (hd : S'.reg rd = some (.load 0 off 8)) (hoff : off + 8 ≤ n) (hb : S'.reg rb = some (.ptr 0 po))
     (hrest : ∀ r, r ≠ rd → r ≠ rb → S'.reg r = some (.reg r)) {u : MachineState} {b : BitVec 64}
-    (hpc : u.pc = Host.addrOf (k + i)) (hrb : reg u.data rb = b) (hf : Mapped u.data.dmem b n) (hnw : NoWrap b n) :
+    (hpc : u.pc = Host.addrOf (k + i)) (hrb : reg u.data rb = b + BitVec.ofInt 64 po) (hf : Mapped u.data.dmem b n)
+    (hnw : NoWrap b n) :
     Eventually (step1Acc (InRange b n) (fun _ ↦ False) Host.exe) (fun st ↦ st.pc = Host.addrOf (k + (i + 1)) ∧
       reg st.data rd = BitVec.ofNat 64 (wordOf u.data.dmem (b + BitVec.ofNat 64 off) 8) ∧
       (∀ r, r ≠ rd → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
@@ -113,10 +113,13 @@ theorem reg_read {code : List Directive} {jt : List (Nat × Nat)} {k i : Nat} {n
     fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc', (hs.regs rd _ hd).trans (load_envR hf hoff), fun r hr ↦ by
       by_cases hrb' : r = rb
       · subst hrb'
-        refine (hs.regs r _ hb).trans ?_
-        show b + BitVec.ofInt 64 0 = _
-        rw [hrb, show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
+        exact (hs.regs r _ hb).trans hrb.symm
       · exact hs.regs r _ (hrest r hr hrb'), hs.df, fun q ↦ hso q id⟩
+
+omit [Host] in
+/-- A register holding the base itself. -/
+theorem base0 {u : MachineData} {r : Reg64} {b : BitVec 64} (h : reg u r = b) : reg u r = b + BitVec.ofInt 64 0 := by
+  rw [h, show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
 
 omit [Host] in
 private theorem wordOf_lt' (d : DataMem) (a : BitVec 64) : ∀ n, wordOf d a n < 256 ^ n
@@ -200,7 +203,7 @@ theorem box8_run {u : MachineState} {box : BitVec 64} (hpc : u.pc = Host.addrOf 
       (∀ r, r ≠ .r15 → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
       ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u :=
   reg_read hp box8 rfl (by decide) rfl (fun r h1 h2 ↦ by cases r <;> first | rfl | exact absurd rfl h1 |
-    exact absurd rfl h2) hpc hrb hf hnw
+    exact absurd rfl h2) hpc (base0 hrb) hf hnw
 
 theorem box36_run {u : MachineState} {box : BitVec 64} (hpc : u.pc = Host.addrOf (k + 36))
     (hrb : reg u.data .rbx = box) (hf : Mapped u.data.dmem box 24) (hnw : NoWrap box 24) :
@@ -209,7 +212,7 @@ theorem box36_run {u : MachineState} {box : BitVec 64} (hpc : u.pc = Host.addrOf
       (∀ r, r ≠ .r15 → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
       ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u :=
   reg_read hp box36 rfl (by decide) rfl (fun r h1 h2 ↦ by cases r <;> first | rfl | exact absurd rfl h1 |
-    exact absurd rfl h2) hpc hrb hf hnw
+    exact absurd rfl h2) hpc (base0 hrb) hf hnw
 
 theorem box58_run {u : MachineState} {box : BitVec 64} (hpc : u.pc = Host.addrOf (k + 58))
     (hrb : reg u.data .rbx = box) (hf : Mapped u.data.dmem box 24) (hnw : NoWrap box 24) :
@@ -218,7 +221,7 @@ theorem box58_run {u : MachineState} {box : BitVec 64} (hpc : u.pc = Host.addrOf
       (∀ r, r ≠ .r14 → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
       ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u :=
   reg_read hp box58 rfl (by decide) rfl (fun r h1 h2 ↦ by cases r <;> first | rfl | exact absurd rfl h1 |
-    exact absurd rfl h2) hpc hrb hf hnw
+    exact absurd rfl h2) hpc (base0 hrb) hf hnw
 
 theorem box59_run {u : MachineState} {box : BitVec 64} (hpc : u.pc = Host.addrOf (k + 59))
     (hrb : reg u.data .rbx = box) (hf : Mapped u.data.dmem box 24) (hnw : NoWrap box 24) :
@@ -227,7 +230,7 @@ theorem box59_run {u : MachineState} {box : BitVec 64} (hpc : u.pc = Host.addrOf
       (∀ r, r ≠ .r12 → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
       ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u :=
   reg_read hp box59 rfl (by decide) rfl (fun r h1 h2 ↦ by cases r <;> first | rfl | exact absurd rfl h1 |
-    exact absurd rfl h2) hpc hrb hf hnw
+    exact absurd rfl h2) hpc (base0 hrb) hf hnw
 
 theorem box62_run {u : MachineState} {box : BitVec 64} (hpc : u.pc = Host.addrOf (k + 62))
     (hrb : reg u.data .rbx = box) (hf : Mapped u.data.dmem box 24) (hnw : NoWrap box 24) :
@@ -236,7 +239,47 @@ theorem box62_run {u : MachineState} {box : BitVec 64} (hpc : u.pc = Host.addrOf
       (∀ r, r ≠ .rdi → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
       ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u :=
   reg_read hp box62 rfl (by decide) rfl (fun r h1 h2 ↦ by cases r <;> first | rfl | exact absurd rfl h1 |
-    exact absurd rfl h2) hpc hrb hf hnw
+    exact absurd rfl h2) hpc (base0 hrb) hf hnw
+
+omit hp [Host] in
+/-- R15 the handle `tp` is the read-only region's base `tp + 16` less 16. -/
+theorem arc_base {u : MachineData} {tp : BitVec 64} (h : reg u .r15 = tp) :
+    reg u .r15 = tp + 16#64 + BitVec.ofInt 64 (-16) := by
+  rw [h, show BitVec.ofInt 64 (-16) = -16#64 by decide]
+  bv_omega
+
+/-- **The handle's words that never change** (`thread_start` 19, 37, 40, R15 the handle `tp`): its id into RCX, its
+name into RSI, the name's length into RAX, each reading only the 24 bytes at `tp + 16` (`StartKept`'s) and changing
+no byte. -/
+theorem id19_run {u : MachineState} {tp : BitVec 64} (hpc : u.pc = Host.addrOf (k + 19))
+    (hrb : reg u.data .r15 = tp) (hf : Mapped u.data.dmem (tp + 16#64) 24) (hnw : NoWrap (tp + 16#64) 24) :
+    Eventually (step1Acc (InRange (tp + 16#64) 24) (fun _ ↦ False) Host.exe) (fun st ↦
+      st.pc = Host.addrOf (k + 20) ∧
+      reg st.data .rcx = BitVec.ofNat 64 (wordOf u.data.dmem (tp + 16#64 + BitVec.ofNat 64 0) 8) ∧
+      (∀ r, r ≠ .rcx → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
+      ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u :=
+  reg_read hp idRo19 rfl (by decide) rfl (fun r h1 h2 ↦ by cases r <;> first | rfl | exact absurd rfl h1 |
+    exact absurd rfl h2) hpc (arc_base hrb) hf hnw
+
+theorem name37_run {u : MachineState} {tp : BitVec 64} (hpc : u.pc = Host.addrOf (k + 37))
+    (hrb : reg u.data .r15 = tp) (hf : Mapped u.data.dmem (tp + 16#64) 24) (hnw : NoWrap (tp + 16#64) 24) :
+    Eventually (step1Acc (InRange (tp + 16#64) 24) (fun _ ↦ False) Host.exe) (fun st ↦
+      st.pc = Host.addrOf (k + 38) ∧
+      reg st.data .rsi = BitVec.ofNat 64 (wordOf u.data.dmem (tp + 16#64 + BitVec.ofNat 64 8) 8) ∧
+      (∀ r, r ≠ .rsi → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
+      ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u :=
+  reg_read hp nameRo37 rfl (by decide) rfl (fun r h1 h2 ↦ by cases r <;> first | rfl | exact absurd rfl h1 |
+    exact absurd rfl h2) hpc (arc_base hrb) hf hnw
+
+theorem len40_run {u : MachineState} {tp : BitVec 64} (hpc : u.pc = Host.addrOf (k + 40))
+    (hrb : reg u.data .r15 = tp) (hf : Mapped u.data.dmem (tp + 16#64) 24) (hnw : NoWrap (tp + 16#64) 24) :
+    Eventually (step1Acc (InRange (tp + 16#64) 24) (fun _ ↦ False) Host.exe) (fun st ↦
+      st.pc = Host.addrOf (k + 41) ∧
+      reg st.data .rax = BitVec.ofNat 64 (wordOf u.data.dmem (tp + 16#64 + BitVec.ofNat 64 16) 8) ∧
+      (∀ r, r ≠ .rax → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
+      ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u :=
+  reg_read hp lenRo40 rfl (by decide) rfl (fun r h1 h2 ↦ by cases r <;> first | rfl | exact absurd rfl h1 |
+    exact absurd rfl h2) hpc (arc_base hrb) hf hnw
 
 /-- **`CURRENT`'s test** (15, `cmpq $0` of the word at RAX plus its `@DTPOFF`): ZF set where it is `0`, every register
 kept, no byte changed. -/

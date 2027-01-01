@@ -211,6 +211,7 @@ def rowC12_09Start : Row where
       .notChecked "StartHyp.dtors" "free: R (the rely), discharged at the pool's setup",
       .notChecked "StartHyp.wr" "free: R (the rely), discharged at the pool's setup",
       .notChecked "StartHyp.lib" "free: R and Lg, discharged at the pool's setup",
+      .notChecked "StartHyp.mapped" "free: R (the rely), discharged at the pool's setup",
       .notChecked "forall#2" "free: F (apart from the start's writes)",
       .notChecked "StartStackIn" "free: L (the layout's stacks), discharged at the pool's setup",
       .notChecked "StartTlsIn" "free: L (the layout's blocks of thread-local storage), discharged at the pool's setup",
