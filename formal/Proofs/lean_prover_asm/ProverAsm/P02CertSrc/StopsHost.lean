@@ -83,14 +83,16 @@ theorem mem_codeLabels : ∀ (ds : Program) (ns : List Nat) (a j : Nat) (l : Lab
       simp only [codeLabels, List.zipWith_cons_cons, List.take_succ_cons, List.sum_cons, ← Nat.add_assoc] at ih ⊢
       exact ih
 
-/-- **The labels `ls` of `L` that the layout has are alone at their addresses in the host**, if `apartOf L imp` holds. -/
-theorem labelsAlone_of_apart {L imp : List Label} (hX : lay.structuralOkExt spec X = true) (hown : ∀ s ∈ lay.rawSectionsExt spec X, ownOk s = true)
-    (h : apartOf L imp spec lay X = true) {ls : List Label} (hls : ∀ l ∈ ls, l ∈ L ∧ (layoutAddr spec lay X l).isSome) :
+/-- **The labels `ls` that the layout has are closed in the host**: each has an address, and each label of the layout at that address is one of `ls`. -/
+theorem labelsAlone_of_closed {ls : List Label} (hX : lay.structuralOkExt spec X = true) (hown : ∀ s ∈ lay.rawSectionsExt spec X, ownOk s = true)
+    (hls : ∀ l ∈ ls, (layoutAddr spec lay X l).isSome)
+    (hc : ∀ l ∈ ls, ∀ a, layoutAddr spec lay X l = some a → ∀ e ∈ labelTab (dataSecs spec lay X) ++ codeTab (lay.rawSectionsExt spec X),
+      e.2 = a → ∃ l' ∈ ls, labelKey l' = e.1) :
     letI : Host := mkX64HostExt spec lay X hX
     LabelsAlone ls := by
   let host : _root_.Host := mkX64HostExt spec lay X hX
   refine ⟨fun l hl k l' hk he ↦ ?_, fun l hl ↦ ?_⟩
-  · obtain ⟨hst, hsome⟩ := hls l hl
+  · have hsome := hls l hl
     obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp hsome
     obtain ⟨s, hs, j, hj, hak, -⟩ := label_at_index hX hk
     have hja := List.getElem?_eq_some_iff.mp hj
@@ -112,14 +114,11 @@ theorem labelsAlone_of_apart {L imp : List Label} (hX : lay.structuralOkExt spec
       show (BitVec.ofNat 64 _).toNat = _
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
     have e2 : (@Host.addrOf host k).toBitVec.toNat = a := by rw [he]; exact hv
-    have hall := List.all_eq_true.mp h l hst
-    rw [ha] at hall
-    have := List.all_eq_true.mp hall _ hmem
     have hb' : s.vaddr + secOffset s j = a := e1.symm.trans e2
-    rw [hb', Nat.beq_refl, Bool.not_true, Bool.false_or] at this
-    obtain rfl := labelKey_inj (Nat.eq_of_beq_eq_true this)
-    exact hl
-  · obtain ⟨-, hsome⟩ := hls l hl
+    obtain ⟨l'', hl'', hk''⟩ := hc l hl a ha _ hmem hb'
+    obtain rfl := labelKey_inj hk''
+    exact hl''
+  · have hsome := hls l hl
     obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp hsome
     obtain ⟨⟨s, hs, j, hj, -⟩, -⟩ := layoutAddr_at ha
     obtain ⟨k0, hP, -⟩ := X64ElfLayout.structuralOkExt_addrOf hX hs
@@ -127,6 +126,24 @@ theorem labelsAlone_of_apart {L imp : List Label} (hX : lay.structuralOkExt spec
     have := List.isInfixAt_iff_getElem?.mp hP.1
     obtain ⟨hjl, hjg⟩ := List.getElem?_eq_some_iff.mp hj
     rw [this j hjl, hjg]
+
+/-- **The labels `ls` of `L` that the layout has are alone at their addresses in the host**, if `apartOf L imp` holds. -/
+theorem labelsAlone_of_apart {L imp : List Label} (hX : lay.structuralOkExt spec X = true) (hown : ∀ s ∈ lay.rawSectionsExt spec X, ownOk s = true)
+    (h : apartOf L imp spec lay X = true) {ls : List Label} (hls : ∀ l ∈ ls, l ∈ L ∧ (layoutAddr spec lay X l).isSome) :
+    letI : Host := mkX64HostExt spec lay X hX
+    LabelsAlone ls :=
+  labelsAlone_of_closed hX hown (fun l hl ↦ (hls l hl).2) fun l hl a ha e he hea ↦ by
+    have hall := List.all_eq_true.mp h l (hls l hl).1
+    rw [ha] at hall
+    have := List.all_eq_true.mp hall _ he
+    rw [hea, Nat.beq_refl, Bool.not_true, Bool.false_or] at this
+    exact ⟨l, hl, (Nat.eq_of_beq_eq_true this).symm⟩
+
+/-- **Two lists of labels that are alone are alone together.** -/
+theorem _root_.NativeRustcX64.LabelsAlone.append [Host] {ls ms : List Label} (h : LabelsAlone ls) (h' : LabelsAlone ms) : LabelsAlone (ls ++ ms) :=
+  ⟨fun l hl k l' hk he ↦ (List.mem_append.mp hl).elim (fun hl ↦ List.mem_append_left _ (h.alone l hl k l' hk he))
+      fun hl ↦ List.mem_append_right _ (h'.alone l hl k l' hk he),
+    fun l hl ↦ (List.mem_append.mp hl).elim (h.here l) (h'.here l)⟩
 
 /-- **The stop entries `ls` that the layout has are alone at their addresses in the host.** -/
 theorem labelsAlone_of_stopsApart (hX : lay.structuralOkExt spec X = true) (hown : ∀ s ∈ lay.rawSectionsExt spec X, ownOk s = true)

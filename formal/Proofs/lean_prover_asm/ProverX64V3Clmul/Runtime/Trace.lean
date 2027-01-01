@@ -1,6 +1,8 @@
 module
 
-public import ProverX64V3Clmul.Runtime.OnRun
+public import Bridge.ProverAsm.Statement.Runtime.Setup
+public import ProverX64V3Clmul.Runtime.Common
+import ProverAsm.Heavy
 
 /-!
 # One given execution, and what stands at which place in it
@@ -22,10 +24,6 @@ open NativeRustcX64
 @[expose] public section
 
 variable [Host]
-
-/-- **One modeled execution.** -/
-def Trace (t : Nat → MachineState) : Prop :=
-  ∀ n, ((∃ Q, step1 Host.exe (t n) Q) ∧ StepTo Host.exe (t n) (t (n + 1))) ∨ ((¬ ∃ Q, step1 Host.exe (t n) Q) ∧ t (n + 1) = t n)
 
 /-- **Each time from `p` on at which the execution is in `st` is followed by a time with `G`.** -/
 def Later (t : Nat → MachineState) (p : Nat) (G : Nat → Prop) (st : MachineState) : Prop := ∀ i, p ≤ i → t i = st → ∃ k, i ≤ k ∧ G k

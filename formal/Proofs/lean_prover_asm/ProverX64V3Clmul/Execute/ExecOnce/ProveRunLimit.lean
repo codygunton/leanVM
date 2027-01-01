@@ -17,7 +17,7 @@ import ProverAsm.Heavy
 
 **`AllocAbort` speaks of addresses of labels.** That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here.
 
-`segment` is not tied to a call of `segments::run`. In `prove_run_limit` and `prove_run_fit` the other kinds of `RunStop` are as in `prove_run`: a stop inside `TOPOLOGY`'s setup and one inside `layout_of` can be any stop entry, and `POOL`'s setup has six named ends (`PoolInitEnd`).
+`segment` is not tied to a call of `segments::run`. In `prove_run_limit` and `prove_run_fit` the other kinds of `RunStop` are as in `prove_run`: the setups end at the named ends of their contracts (`TopologyInitEnd`, any stop entry among them; `PoolInitEnd`), and a stop inside `layout_of` can be any stop entry.
 Not said: that an input for which `eventsFit` is false overflows a list.
 
 **`prove_run_fit` and the two `prove_run_allocOnly` theorems do not replace `prove_run`.** Where `RunOut` says that no stop is on the path, or that a stop is the first one, it means the stops of its mode. With `.alloc` these are the narrow ones,
@@ -69,8 +69,8 @@ theorem prove_run_limit
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut (.limit x.adv) (StopFrom b tb off) AtStop (PoolStops b tb off) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_run_ends (md := .limit x.adv) rfl StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut (.limit x.adv) (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
+  prove_run_ends (md := .limit x.adv) rfl StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- **`prove_run` for an input within the limit** (`hfit`): a stop in `segments::run` is a failed allocation.
 Limit: the contract of `start` (`hstart`) is a premise. It excludes a refused request for random bytes. It is asked at the one call that Prove makes (`StartEnds`). -/
@@ -91,11 +91,11 @@ theorem prove_run_fit
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .alloc (StopFrom b tb off) AtStop (PoolStops b tb off) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_run_ends (md := .alloc) hfit StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .alloc (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
+  prove_run_ends (md := .alloc) hfit StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- **`prove_run` with the entries of a failed allocation as the only stops outside the two setups** (`hfit`). Each possible run from the call comes to a state with a listed path of steps to it, and `RunOut` holds of this path. In its case `stopped` the
-stop is a state of this path, and it is at the entry of a failed allocation (`AllocAbort`), or at a stop entry inside a call of the setup of `TOPOLOGY`
+stop is a state of this path, and it is at the entry of a failed allocation (`AllocAbort`), or at a named end inside a call of the setup of `TOPOLOGY`
 or `POOL`. The second part says this of each state that `RunStop` lists here. `stopped` says that the stop is the first state of the path on this narrow list. It does not say that the path has no state
 at another entry of `AtStop` before it, so the theorem stands beside `prove_run`. `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here.
 `hstart` excludes a refused request for random bytes; coverage of a real process is not established. -/
@@ -116,10 +116,10 @@ theorem prove_run_allocOnly
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .alloc (StopFrom b tb off) AtStop (PoolStops b tb off) ProverAsm.Contract.Prove.EntryImage.AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
-      ∀ q, RunStop .alloc AtStop (PoolStops b tb off) ProverAsm.Contract.Prove.EntryImage.AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → AllocAbort q ∨ SetupStopOf AtStop (PoolStops b tb off) b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ q ∨
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .alloc (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) ProverAsm.Contract.Prove.EntryImage.AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
+      ∀ q, RunStop .alloc (TopologyInitEnd AtStop) (PoolStops b tb off) ProverAsm.Contract.Prove.EntryImage.AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → AllocAbort q ∨ SetupStopOf (TopologyInitEnd AtStop) (PoolStops b tb off) b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ q ∨
         ∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧ ProverAsm.Contract.Prove.EntryImage.PoolStopInOf (PoolStops b tb off) (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ q) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_run_causes (md := .alloc) ProverAsm.Contract.Prove.EntryImage.hasAlloc_alloc hfit StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h⟩ ↦ ⟨l, hl, h, fun _ ↦ RunStop.allocOnly⟩
+  (prove_run_causes (md := .alloc) ProverAsm.Contract.Prove.EntryImage.hasAlloc_alloc hfit StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h⟩ ↦ ⟨l, hl, h, fun _ ↦ RunStop.allocOnly⟩
 
 /-- **`prove_run_allocOnly` with named ends of the two setups**: a stop inside `TOPOLOGY`'s setup is itself in `Et`, one inside `POOL`'s in `Ep`. The contracts `hT` and `hP` are premises beside those of the library (`B`).
 `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here.

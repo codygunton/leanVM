@@ -69,6 +69,7 @@ The stack, `Sc` bytes for each function of the C library:
 namespace ProverAsm.Runtime.Topo
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk ProverX64V3Clmul.Runtime
+open ProverX64V3Clmul.DispKit (Trace)
 
 @[expose] public section
 
@@ -112,16 +113,15 @@ structure SetupCode [Host] : Prop where
   growUsize : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow3.code k
 
 /-- **What the setup takes of the C library and the kernel**, `S` bytes of stack for each function, `errno` at `e` and
-the thread's block at `tb`. `file` is the hypothesis on `/proc/self/mountinfo`. Nothing here proves a field for a real library. -/
-structure SetupLibc [Host] {rt : Runtime} (R : Retries rt) (M : MountInfo rt) (S : Nat) (tb e : BitVec 64) :
-    Prop where
+the thread's block at `tb`. A function that asks the system need not return: its contract is of each execution. Nothing here proves a
+field for a real library. -/
+structure SetupLibc [Host] (rt : Runtime) (S : Nat) (tb e : BitVec 64) : Prop where
   /-- `__errno_location`, `read` and `open64`. -/
-  hrk : IoLibc R S e
+  hrk : IoLibc rt S e
   /-- The functions of `hashmap_random_keys`: `getrandom`, its system call, and `read` and `open64` of `/dev/urandom`. -/
-  keys : ∃ V, HrkLibc R S e V
+  keys : ∃ V, ∀ t, Trace t → HrkCallsOn t rt S e V
   /-- `sched_getaffinity`, `sysconf`, `lseek64`, `close`, `fstat64`, `stat64`, `statx` and its system call. -/
   libc : TopoLibc rt S e
-  file : MountInfoLibc R M S e
   malloc : MallocSpec rt S
   realloc : ReallocSpec rt S
   memalign : PosixMemalignSpec rt S
@@ -146,48 +146,48 @@ theorem oncePost_up {σ : RtState} {G : BitVec 64 → Prop} {m m' : MachineData}
   ⟨⟨σ', RtPost.up hs hle a, b⟩, c⟩
 
 theorem affinity_up (h : SchedGetaffinitySpec rt S) (hle : S ≤ S') : SchedGetaffinitySpec rt S' := fun σ ↦
-  Spec.weaken (h σ) (fun _ ⟨a, b, c⟩ ↦ ⟨callPre_down hle a, callerBytes_down a.1.1 hle b, c⟩)
+  (h σ).weaken (fun _ ⟨a, b, c⟩ ↦ ⟨callPre_down hle a, callerBytes_down a.1.1 hle b, c⟩)
     fun _ _ hm ↦ oncePost_up hm.1.1.1 hle
 
 theorem sysconf_up (h : SysconfSpec rt S) (hle : S ≤ S') : SysconfSpec rt S' := fun σ ↦
-  Spec.weaken (h σ) (fun _ ⟨a, b⟩ ↦ ⟨callPre_down hle a, b⟩)
+  (h σ).weaken (fun _ ⟨a, b⟩ ↦ ⟨callPre_down hle a, b⟩)
     fun _ _ hm ↦ oncePost_up hm.1.1.1 hle
 
 theorem lseek_up (h : Lseek64Spec rt S) (hle : S ≤ S') : Lseek64Spec rt S' := fun σ ↦
-  Spec.weaken (h σ) (fun _ a ↦ callPre_down hle a) fun _ _ hm ↦ oncePost_up hm.1.1 hle
+  (h σ).weaken (fun _ a ↦ callPre_down hle a) fun _ _ hm ↦ oncePost_up hm.1.1 hle
 
 theorem fstat_up (h : Fstat64Spec rt S) (hle : S ≤ S') : Fstat64Spec rt S' := fun σ ↦
-  Spec.weaken (h σ) (fun _ ⟨a, b, c⟩ ↦ ⟨callPre_down hle a, callerBytes_down a.1.1 hle b, c⟩)
+  (h σ).weaken (fun _ ⟨a, b, c⟩ ↦ ⟨callPre_down hle a, callerBytes_down a.1.1 hle b, c⟩)
     fun _ _ hm ↦ oncePost_up hm.1.1.1 hle
 
 theorem stat_up (h : Stat64Spec rt S) (hle : S ≤ S') : Stat64Spec rt S' := fun σ ↦
-  Spec.weaken (h σ) (fun _ ⟨a, ⟨n, b, b0⟩, c, d⟩ ↦
+  (h σ).weaken (fun _ ⟨a, ⟨n, b, b0⟩, c, d⟩ ↦
       ⟨callPre_down hle a, ⟨n, callerBytes_down a.1.1 hle b, b0⟩, callerBytes_down a.1.1 hle c, d⟩)
     fun _ _ hm ↦ oncePost_up hm.1.1.1 hle
 
 end
 
 section
-variable [Host] {rt : Runtime} {R : Retries rt} {M : MountInfo rt} {S Sc : Nat} {tb e : BitVec 64}
+variable [Host] {rt : Runtime} {S Sc : Nat} {tb e : BitVec 64}
 
-theorem SetupLibc.mount (hL : SetupLibc R M Sc tb e) : Mount.MountLibc R M Sc e :=
-  { file := hL.file, errno := hL.hrk.errno, close := hL.libc.close, malloc := hL.malloc, free := hL.free,
+theorem SetupLibc.mount (hL : SetupLibc rt Sc tb e) : Mount.MountLibc rt Sc e :=
+  { file := hL.hrk, close := hL.libc.close, malloc := hL.malloc, realloc := hL.realloc, free := hL.free,
     memcpy := hL.memcpy, bcmp := hL.bcmp }
 
 /-! ## The files -/
 
-theorem reserve_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 144 + Sc ≤ S) : ReserveStdSpec rt S :=
+theorem reserve_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 144 + Sc ≤ S) : ReserveStdSpec rt S :=
   let ⟨_, h1⟩ := hC.mount.reserve
   let ⟨_, h2⟩ := hC.mount.grow
   Reserve.reserve_spec (S0 := 80 + Sc) h1 (FinishGrow.finishGrow_spec h2 hL.malloc hL.realloc (Nat.le_refl _))
     (by omega)
 
-theorem open_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 80 + Sc ≤ S) : OpenCSpec rt S tb :=
+theorem open_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 80 + Sc ≤ S) : OpenCSpec rt S tb :=
   let ⟨_, h1⟩ := hC.mount.openC
   let ⟨_, h2⟩ := hC.mount.intr
   Stat.OpenC.open_c_spec h1 h2 hL.hrk hS
 
-theorem cstr_new_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 192 + Sc ≤ S) : CStrNewSpec rt S := by
+theorem cstr_new_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 192 + Sc ≤ S) : CStrNewSpec rt S := by
   obtain ⟨_, h1⟩ := hC.cstrNew
   obtain ⟨_, h2⟩ := hC.fromVec
   obtain ⟨_, h3⟩ := hC.format.grow
@@ -196,16 +196,16 @@ theorem cstr_new_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 192 + S
     Spawn.CStrFromVec.cstr_from_vec_spec h2 (hL.realloc.up (by omega)) hg (by omega)
   exact Stat.CStrNew.cstr_new_spec h1 (hL.malloc.up (by omega)) (hL.memcpy.up (by omega)) hv (by omega)
 
-theorem cstr_open_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 272 + Sc ≤ S) : CStrOpenSpec rt S tb :=
+theorem cstr_open_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 272 + Sc ≤ S) : CStrOpenSpec rt S tb :=
   let ⟨_, h⟩ := hC.cstrOpen
   Stat.CStrOpen.cstr_open_spec (S0 := 192 + Sc) h (cstr_new_all hC hL (Nat.le_refl _)) (open_all hC hL (by omega))
     (hL.free.up (by omega)) (by omega)
 
-theorem statx_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 304 + Sc ≤ S) : TryStatxOsSpec rt S tb :=
+theorem statx_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 304 + Sc ≤ S) : TryStatxOsSpec rt S tb :=
   let ⟨_, h⟩ := hC.statx
   Stat.TryStatx.try_statx_spec h hL.hrk.errno hL.libc.statx hL.libc.statxSys hS
 
-theorem exists_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 1392 + Sc ≤ S) : FsExistsSpec rt S tb := by
+theorem exists_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 1392 + Sc ≤ S) : FsExistsSpec rt S tb := by
   obtain ⟨_, h1⟩ := hC.cstrStat
   obtain ⟨_, h2⟩ := hC.metadata
   obtain ⟨_, h3⟩ := hC.kind
@@ -217,14 +217,14 @@ theorem exists_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 1392 + Sc
     (errno_up hL.hrk.errno (by omega)) (stat_up hL.libc.stat64 (by omega)) (statx_all hC hL (by omega)) hc (by omega)
   exact Stat.Exists.fs_exists_spec h4 hm (Stat.DecodeKind.decode_kind_spec h3) (by omega)
 
-theorem capacity_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 512 + Sc ≤ S) :
+theorem capacity_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 512 + Sc ≤ S) :
     BufferCapacitySpec rt S tb :=
   let ⟨_, h⟩ := hC.capacity
   Stat.BufferCapacity.buffer_capacity_spec (S0 := 304 + Sc) h (statx_all hC hL (Nat.le_refl _))
     (errno_up hL.hrk.errno (by omega)) (fstat_up hL.libc.fstat64 (by omega)) (lseek_up hL.libc.lseek64 (by omega))
     (by omega)
 
-theorem to_end_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 384 + Sc ≤ S) : Read.ToEndSpec rt S := by
+theorem to_end_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 384 + Sc ≤ S) : Read.ToEndSpec rt S := by
   obtain ⟨_, h1⟩ := hC.toEnd
   obtain ⟨_, h2⟩ := hC.mount.intr
   obtain ⟨_, h3⟩ := hC.probeRef
@@ -234,11 +234,11 @@ theorem to_end_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 384 + Sc 
     (Read.ProbeRef.probe_spec (Sr := 144 + Sc) h3 h2 hL.hrk.read hL.hrk.errno hL.memcpy
       (reserve_all hC hL (Nat.le_refl _)) (by omega) (by omega)) (by omega) (by omega) (by omega)
 
-theorem grow_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 48 + Sc ≤ S) : GrowAllocSpec rt S :=
+theorem grow_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 48 + Sc ≤ S) : GrowAllocSpec rt S :=
   let ⟨_, h⟩ := hC.format.grow
   Inner.Grow.grow_alloc_spec h hL.malloc hL.realloc hS
 
-theorem file_read_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 608 + Sc ≤ S) : FileReadSpec rt S tb :=
+theorem file_read_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 608 + Sc ≤ S) : FileReadSpec rt S tb :=
   let ⟨_, h1⟩ := hC.fileRead
   let ⟨_, h2⟩ := hC.mount.utf8
   ReadStr.fileRead_spec (Sb := 512 + Sc) (Sg := 48 + Sc) (Se := 384 + Sc) (Su := 24) h1
@@ -254,7 +254,7 @@ theorem pop_any (hC : SetupCode) (hS : 376 ≤ S) : PathBack.PopSpec rt S := by
   exact PathBack.Pop.pop_spec (S0 := 200) h4 (PathBack.Next.next_spec (S0 := 8) h3 hp (by decide))
     (PathBack.AsPath.asPath_mem (S0 := 8) h2 hp (by decide)) (by omega)
 
-theorem quota_read_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 1104 + Sc ≤ S) :
+theorem quota_read_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 1104 + Sc ≤ S) :
     QuotaReadSpec rt S tb := by
   obtain ⟨_, h1⟩ := hC.quota
   obtain ⟨_, h2⟩ := hC.mount.trim
@@ -270,7 +270,7 @@ theorem quota_read_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 1104 
       close := ⟨close_up hL.libc.close (by dsimp only; omega), hle⟩
       trim := ⟨Trim.trim_spec h2 (by dsimp only; omega), hle⟩ } (by omega)
 
-theorem read_str_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 864 + Sc ≤ S) : ReadStrSpec rt S tb := by
+theorem read_str_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 864 + Sc ≤ S) : ReadStrSpec rt S tb := by
   obtain ⟨_, h1⟩ := hC.readInner
   obtain ⟨_, h2⟩ := hC.mount.intr
   obtain ⟨_, h3⟩ := hC.mount.grow
@@ -278,7 +278,7 @@ theorem read_str_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 864 + S
   obtain ⟨_, h5⟩ := hC.mount.utf8
   have h0 : 560 + Sc ≤ S := by omega
   have hle : 560 + (304 + Sc) ≤ S := by omega
-  exact Inner.ReadFs.read_str_spec (Rt := R) (e := e)
+  exact Inner.ReadFs.read_str_spec (e := e)
     (s := ⟨Sc, 304 + Sc, 304 + Sc, 304 + Sc, Sc, Sc, Sc, 304 + Sc, 304 + Sc, 304 + Sc, 304 + Sc, Sc, Sc⟩) h1 h2
     { mem := ⟨hL.memcpy, h0⟩
       opn := ⟨open_all hC hL (by dsimp only; omega), hle⟩
@@ -297,7 +297,7 @@ theorem read_str_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 864 + S
 
 /-! ## `perf_cores` and the setup -/
 
-theorem quota_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 1392 + Sc ≤ S) :
+theorem quota_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 1392 + Sc ≤ S) :
     PerfCores.QuotaDeps rt S tb := by
   obtain ⟨_, h1⟩ := hC.mount0
   obtain ⟨_, h2⟩ := hC.mount1
@@ -329,7 +329,7 @@ theorem quota_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 1392 + Sc 
         (h5.label (j := 0) rfl) rt
       memchr := Memchr.memchr_spec h6 }
 
-theorem siblings_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 1392 + Sc ≤ S) :
+theorem siblings_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 1392 + Sc ≤ S) :
     PerfCores.Siblings.Calls rt S tb := by
   obtain ⟨_, h1⟩ := hC.trim
   obtain ⟨_, h2⟩ := hC.alloc
@@ -352,7 +352,7 @@ theorem siblings_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 1392 + 
       free := hL.free.up hle }
 
 /-- **`perf_cores`' callees**, `1392` bytes of stack besides the C library's `Sc`. -/
-theorem core_deps (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 1392 + Sc ≤ S) :
+theorem core_deps (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 1392 + Sc ≤ S) :
     PerfCores.CoreDeps rt S tb e := by
   obtain ⟨_, h1⟩ := hC.keys
   obtain ⟨_, h2⟩ := hC.error
@@ -381,24 +381,24 @@ theorem core_deps (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 1392 + Sc 
       reserve := HashSet.Reserve.reserve_usize_spec (S0 := 32 + Sc) h8
         (HashSet.Grow.grow_usize_spec h9 hL.malloc hL.realloc (Nat.le_refl _)) (by omega) }
 
-/-- **`TOPOLOGY`'s setup ends at its return or at one of six stops** (`topoStops`), with the direction flag clear at the return and
+/-- **`TOPOLOGY`'s setup ends at its return or at a named end** (`TopologyInitEnd TopoStop`), with the direction flag clear at the return and
 `2400` bytes of stack besides the C library's `Sc`. `ht0`: the linker does not place `TOPOLOGY` at address `0`. -/
-theorem topology_init_ends (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 2400 + Sc ≤ S)
-    (ht0 : addrOf topologyLabel ≠ 0) : TopologyInitDfIn TopoStop rt S tb := by
+theorem topology_init_ends (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 2400 + Sc ≤ S)
+    (ht0 : addrOf topologyLabel ≠ 0) : TopologyInitDfIn TopoOut rt S tb := by
   obtain ⟨_, h1⟩ := hC.init
   obtain ⟨_, h2⟩ := hC.closure
   obtain ⟨_, h3⟩ := hC.core
   obtain ⟨_, h4⟩ := hC.once
   obtain ⟨c, rfl⟩ := Nat.exists_eq_add_of_le hS
   rw [show 2400 + Sc + c = 2224 + Sc + c + 176 by omega]
-  exact Init.topologyInit_df h1 h2 (OnceWalk.onceCall_spec h4)
+  exact Init.topologyInit_df h1 h2 (OnceWalk.onceCallOr_of_placed h4)
     (PerfCores.perf_cores_spec (S' := 1392 + Sc) h3 (core_deps hC hL (Nat.le_refl _)) (by omega)
       (by rw [show PerfCores.fsz = 832 from rfl]; omega)) ht0
 
 /-- **`TOPOLOGY`'s setup meets the trusted contract**, under the same premises. -/
-theorem topology_init_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 2400 + Sc ≤ S)
+theorem topology_init_all (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 2400 + Sc ≤ S)
     (ht0 : addrOf topologyLabel ≠ 0) : TopologyInitSpec rt S tb :=
-  (topology_init_ends hC hL hS ht0).init.spec
+  (topology_init_ends hC hL hS ht0).init.spec fun _ h ↦ h.imp TopoStop.stop
 
 end
 

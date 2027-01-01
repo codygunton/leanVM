@@ -220,15 +220,17 @@ entries in two named sets, `Abort` (those that end the process) and `Panic` (the
 - the end: in each fair run thread 0 reaches `Out` for the FIRST time at some `n`, and `Q` holds there, or a thread
   ends the process at `n` (at a place of `Abort`; a panic is no such end); up to `n` thread 0 is never at a place of
   `Avoid` (P.08's cuts of the prover's own code);
-- after the end: `Keep` holds in EVERY state from `n` on, up to the first one in `Open` (the next opening). -/
+- after the end: `Keep r n k` holds at EVERY moment `k` from `n` on, up to the first state in `Open` (the next
+  opening). `Keep` takes the run and the end `n`, not only the state: what it protects may depend on what a thread
+  did since the end (the blocks thread 0 allocated or freed). -/
 def Ends (A : Arch L M B G) (Abort Panic : L → Prop) (S0 : Sys L M B G) (Out : L → Prop)
-    (Q Keep Open : Sys L M B G → Prop) (Avoid : L → Prop) : Prop :=
+    (Q Open : Sys L M B G → Prop) (Keep : Run A → Nat → Nat → Prop) (Avoid : L → Prop) : Prop :=
   (∀ S, ReachPre A (fun l ↦ Abort l ∨ Panic l) S0 S → ∀ i t, S.thr i = some t → t.mode = .run → S.buf i = [] →
     (∃ S', Step A i S S') ∨ Abort t.st ∨ Panic t.st) ∧
   ∀ r : Run A, r.s 0 = S0 → r.Fair → ∃ n,
     (∀ k < n, ∀ t, (r.s k).thr 0 = some t → ¬ Out t.st) ∧ (∀ k ≤ n, ∀ t, (r.s k).thr 0 = some t → ¬ Avoid t.st) ∧
     (((∃ t, (r.s n).thr 0 = some t ∧ Out t.st) ∧ Q (r.s n) ∧
-        ∀ k, n ≤ k → (∀ j, n ≤ j → j ≤ k → ¬ Open (r.s j)) → Keep (r.s k)) ∨
+        ∀ k, n ≤ k → (∀ j, n ≤ j → j ≤ k → ¬ Open (r.s j)) → Keep r n k) ∨
       ∃ i t, (r.s n).thr i = some t ∧ Abort t.st)
 
 end ProverAsm.Threads

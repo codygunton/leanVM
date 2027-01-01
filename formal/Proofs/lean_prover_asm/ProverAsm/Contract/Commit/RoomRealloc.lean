@@ -38,6 +38,21 @@ def ReallocTo (rt rt' : Runtime) (Full : Prop) (S n : Nat) : Prop :=
           MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
           σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false
 
+/-- `realloc`'s end, where a null answer has its reason `G` in the state at the call's return. -/
+def ReallocEnd (rt : Runtime) (G : MachineState → Prop) (S n : Nat) (σ : RtState) (n0 : Nat) (m m' : MachineData) : Prop :=
+  (∃ σ', ((reg m' .rax = 0 ∧ G ⟨m', retOf m⟩ ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+    (reg m' .rax ≠ 0 ∧ RtPostRel rt S σ σ' (InRange (reg m .rdi) n0) (InRange (reg m .rdi) n0) m m' ∧
+      Handed S σ σ' (InRange (reg m .rdi) n0) m m' (reg m' .rax) n ∧ MallocAligned n (reg m' .rax) ∧
+      BytesAt m'.dmem (reg m' .rax) (bytesOf m.dmem (reg m .rdi) (min n0 n)) ∧
+      σ'.live = (reg m' .rax, n) :: σ.live.erase (reg m .rdi, n0))) ∧ HoleKept m m') ∧ m'.df = false
+
+/-- **`realloc` to `n` bytes from `rt` to `rt'`, its failure told of by the return state** (as `MallocVia`). -/
+def ReallocVia (rt rt' : Runtime) (G Stp : MachineState → Prop) (S n : Nat) : Prop :=
+  ∀ σ n0, SpecVia Stp (Kraken.label! "realloc")
+    (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ Mapped m.dmem (reg m .rdi) n0 ∧
+      NoWrap (reg m .rdi) n0 ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
+      (reg m .rsi).toNat = n ∧ CallRule m) (ReallocEnd rt' G S n σ n0)
+
 /-- **`posix_memalign` of `n` bytes at `align` from `rt` to `rt'`**: it reports a failure, or stores a null pointer,
 only if `Full` holds. -/
 def PosixMemalignTo (rt rt' : Runtime) (Full : Prop) (S align n : Nat) : Prop :=
@@ -74,6 +89,9 @@ theorem reallocTo_of (h : ReallocSpec rt S) {n : Nat} (hn : 0 < n) : ReallocTo r
     subst h6
     refine (h σ n0 m ⟨h1, h2, h3, h4, h5, hn, h7⟩).mono fun _ ⟨p1, p2, ⟨σ', hal, hk⟩, p3⟩ ↦ ⟨p1, p2, ⟨σ', ?_, hk⟩, p3⟩
     exact hal.imp_left fun ⟨e, hp, hl⟩ ↦ ⟨e, trivial, hp, hl⟩
+
+theorem ReallocTo.via {Stp : MachineState → Prop} {n : Nat} (h : ReallocTo rt rt' Full S n) :
+    ReallocVia rt rt' (fun _ ↦ Full) Stp S n := fun σ n0 m hm ↦ (h σ n0 m hm).mono fun _ ↦ .inl
 
 theorem posixMemalignTo_of (h : PosixMemalignSpec rt S) (align n : Nat) :
     PosixMemalignTo rt rt True S align n := fun σ m ⟨h1, _, _, h2⟩ ↦

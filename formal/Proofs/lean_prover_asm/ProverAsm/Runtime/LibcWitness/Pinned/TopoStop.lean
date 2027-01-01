@@ -481,7 +481,7 @@ theorem topologyInit_stops {kp kf Sa : Nat} (hp : NativeRustcX64.Placed codeI k)
     have hob : SlotBound m0 "open64" := rnd.2.2.2.2.2.2.2.2.2.1
     refine (init_fresh hp hp' honce (fun m hc ↦ ?_) ⟨pre, map, nw, fun p hp ↦ (off p hp).1, fun p hp ↦ (off p hp).2.1,
       got, err, errOff, df, al, word, vt, vnw, fun p hp ↦ ⟨(voff p hp).1, (voff p hp).2.2⟩, fun r hr ↦ ?_,
-      im.2.2.2.2.2.2.1 _ (by simp [topoMessages, nulL]), im.2.1 _ (by simp [topoLibcSyms]), hob⟩).mono fun _ h ↦ .inr h
+      im.2.2.2.2.2.2.1 _ (by simp [topoMessages, nulL]), im.2.1 _ (by simp [topoLibcSyms]), hob⟩).mono fun _ h ↦ .inr (.stop h)
     · rw [show Kraken.label! ProverX64V3Clmul.Pool.TopologyPerfCores.entryLabel = Host.addrOf (kp + 0) from
         hpp.label (j := 0) rfl]
       exact perfCores_stops hpp hpf hm hf ho ha hc (Nat.le_refl _)

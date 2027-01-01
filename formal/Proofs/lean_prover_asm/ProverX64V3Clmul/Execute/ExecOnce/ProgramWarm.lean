@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 **`program_warm_trace`** is `prove_warm` on each given execution, for a Rust caller that calls `cpu::prove` with a `Program` that it has in memory. `POOL` is set up at `cpu::prove`'s entry (`¬ PoolUninit`), the hints are within the limit, and the statement's executor halts. One modeled execution `e` is given. Its states up to a place `n` have `prove_execution`'s
 entry, 118, 1856, 2656 and a state at 2658 that is ready for the commitment, in this order; or a return of `cpu::prove` with the error that the stack is too large; or a state at the entry of a failed allocation (`AllocAbort`). **No end is listed as a stop inside a setup.** `SetupsSet` gives the premise on the pool (`SetupsSet.pool`); `program_run_ready_trace` is the theorem for it that keeps the other listed stops.
 
-**Random bytes.** `start` does not run, so its request for random bytes is not in this call. By reading, the setup of `TOPOLOGY` (`perf_cores`) makes one itself, if it runs and the thread's `KEYS` are not drawn. Its contract (`TopologyInitSpec`), a premise, asks for a return or a stop entry: it excludes a request that does not return, so coverage of a real process is not established.
+**Random bytes.** `start` does not run, so its request for random bytes is not in this call. By reading, the setup of `TOPOLOGY` (`perf_cores`) makes one itself, if it runs and the thread's `KEYS` are not drawn. Its contract (`TopologyInitSpec`), a premise, has a named end for a request that does not return (`TopologyInitEnd`).
 
 **`AllocAbort` speaks of addresses of labels.** That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here. Nor is it said that the run calls neither setup.
 

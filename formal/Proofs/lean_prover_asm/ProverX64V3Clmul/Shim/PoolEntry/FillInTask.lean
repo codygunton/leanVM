@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.TableFill.OfPre
+public import ProverX64V3Clmul.Runtime.OnRun
 public import ProverX64V3Clmul.Runtime.Trace
 public import ProverX64V3Clmul.Shim.PoolEntry.FillStatement
 import ProverAsm.Commit.X64.Mem

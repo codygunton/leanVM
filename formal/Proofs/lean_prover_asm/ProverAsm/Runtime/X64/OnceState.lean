@@ -30,6 +30,12 @@ def SpecOr [Host] (Stp : MachineState → Prop) (entry : Int64) (P : MachineData
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ Stp st)
     ⟨m, entry⟩
 
+/-- **`Once::call` for a closure whose run may end in `E`**: `OnceCallSpec` at one set, which need not be of stop entries. -/
+def OnceCallOr [Host] (rt : Runtime) (S : Nat) (E : MachineState → Prop) : Prop :=
+  ∀ (σ : RtState) (f : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → MachineData → Prop),
+    (∀ m, P m → SpecOr E f (OnceCallback rt S σ m) (fun m1 m2 ↦ OnceReturn σ m m1 m2 ∧ Q m m1 m2)) →
+    SpecOr E (Kraken.label! onceCallLabel) (fun m ↦ P m ∧ OncePre rt S σ f m) (OncePost rt S σ Q)
+
 /-- The address of the `OnceState` that `Once::call` hands its closure, from its entry `m`. -/
 def onceStateAt (m : MachineData) : BitVec 64 := rspOf m - 72#64
 

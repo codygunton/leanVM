@@ -41,19 +41,19 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {Rt : Retries rt} {M : MountInfo rt} {S S0 k : Nat} {σ0 σ : RtState}
+variable [Host] {rt : Runtime} {Q : MachineState → Prop} {S S0 k : Nat} {σ0 σ : RtState}
   {tb e : BitVec 64} {R : List Blk} {m0 : MachineData} {w : W} {i s2 s3 s4 O N : Nat} {T : List UInt8}
   {st : MachineState}
 
 /-- **From `677`**: what is behind the last comma. -/
-theorem at677 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap) {a : Nat}
-    (hO : O + N = T.length) (ha : a ≤ N) (h : An M S σ0 R m0 8 σ w (exC w (w.p + BitVec.ofNat 64 i) s2 s3 O N a)
+theorem at677 (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap) {a : Nat}
+    (hO : O + N = T.length) (ha : a ≤ N) (h : An rt S σ0 R m0 8 σ w (exC w (w.p + BitVec.ofNat 64 i) s2 s3 O N a)
       (rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T st.data) (hf : Free T 44 (O + a) T.length)
-    (hpc : st.pc = Host.addrOf (k + 677)) (back : BackTo M S k σ0 R m0 σ w i T)
+    (hpc : st.pc = Host.addrOf (k + 677)) (back : BackTo Q rt S k σ0 R m0 σ w i T)
     (cont : ∀ st', st'.pc = Host.addrOf (k + 687) → cpu ∈ splitByte 44 (part T (O + a) T.length) →
-      An M S σ0 R m0 8 σ w (exR w (w.p + BitVec.ofNat 64 i) s2 s3) (rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T
-        st'.data → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+      An rt S σ0 R m0 8 σ w (exR w (w.p + BitVec.ofNat 64 i) s2 s3) (rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T
+        st'.data → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   have hcap := h.cap_lt
   refine Fm.stepS (ex' := exB w (w.p + BitVec.ofNat 64 i) s2 s3 O N ++ core m0 w) (j := 685) c.hp w677 c.he c.hS' h.fm
     (h.fm.rt_slot c.he (by simp [runtimeSyms])) hpc rfl [(0, 0, 8)] (by decide +kernel) rfl
@@ -81,15 +81,15 @@ theorem at677 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length 
       exact List.mem_singleton_self _
 
 /-- **From `619`**: the options from `a` on, behind a comma or the first. -/
-theorem at619 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap)
-    (hO : O + N = T.length) (back : BackTo M S k σ0 R m0 σ w i T)
+theorem at619 (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap)
+    (hO : O + N = T.length) (back : BackTo Q rt S k σ0 R m0 σ w i T)
     (cont : ∀ st', st'.pc = Host.addrOf (k + 687) → cpu ∈ splitByte 44 (part T O T.length) →
-      An M S σ0 R m0 8 σ w (exR w (w.p + BitVec.ofNat 64 i) s2 s3) (rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T
-        st'.data → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') {a : Nat} (ha : a ≤ N)
+      An rt S σ0 R m0 8 σ w (exR w (w.p + BitVec.ofNat 64 i) s2 s3) (rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T
+        st'.data → Eventually (step1 Host.exe) Q st') {a : Nat} (ha : a ≤ N)
     (hin : cpu ∈ splitByte 44 (part T (O + a) T.length) → cpu ∈ splitByte 44 (part T O T.length))
-    (h : An M S σ0 R m0 8 σ w ((496, BitVec.ofNat 64 a) :: exB w (w.p + BitVec.ofNat 64 i) s2 s3 O N)
+    (h : An rt S σ0 R m0 8 σ w ((496, BitVec.ofNat 64 a) :: exB w (w.p + BitVec.ofNat 64 i) s2 s3 O N)
       (rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T st.data) (hpc : st.pc = Host.addrOf (k + 619)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) Q st := by
   induction hd : N - a using Nat.strongRecOn generalizing a st with
   | _ d ih =>
   subst hd
@@ -118,17 +118,17 @@ theorem at619 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length 
       w.p + BitVec.ofNat 64 i + BitVec.ofNat 64 (O + a) := fun ret ↦ ptrv2 (e3 ret) e4
   -- No comma is left.
   have fin : ∀ st2, st2.pc = Host.addrOf (k + 677) →
-      An M S σ0 R m0 8 σ w (exC w (w.p + BitVec.ofNat 64 i) s2 s3 O N a)
+      An rt S σ0 R m0 8 σ w (exC w (w.p + BitVec.ofNat 64 i) s2 s3 O N a)
         ((.r14, BitVec.ofNat 64 a) :: rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T st2.data →
-      Free T 44 (O + a) T.length → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st2 := fun st2 p2 h2 f2 ↦
+      Free T 44 (O + a) T.length → Eventually (step1 Host.exe) Q st2 := fun st2 p2 h2 f2 ↦
     at677 c hw hT hO ha (h2.sub (fun q hq ↦ List.mem_append_left _ hq) fun q hq ↦ List.mem_cons_of_mem _ hq) f2 p2 back
       fun st3 p3 h3 h4 ↦ cont st3 p3 (hin h3) h4
   -- A comma, `r` bytes further.
   have found : ∀ st2 r, st2.pc = Host.addrOf (k + 656) →
-      An M S σ0 R m0 8 σ w (exC w (w.p + BitVec.ofNat 64 i) s2 s3 O N a)
+      An rt S σ0 R m0 8 σ w (exC w (w.p + BitVec.ofNat 64 i) s2 s3 O N a)
         ((.r14, BitVec.ofNat 64 a) :: rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T st2.data →
       reg st2.data .rcx = BitVec.ofNat 64 r → O + a + r < T.length → T[O + a + r]? = some 44 →
-      Free T 44 (O + a) (O + a + r) → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st2 :=
+      Free T 44 (O + a) (O + a + r) → Eventually (step1 Host.exe) Q st2 :=
     fun st2 r p2 h2 r2 h3 h4 h5 ↦ by
       have ht := h2.txt hT
       have hsl := h2.fm.rt_slot c.he (l := "bcmp") (by simp [runtimeSyms])
@@ -208,7 +208,7 @@ theorem at619 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length 
       (x := 44) (a := O + a) (by decide) (l2.hm.regs .rdi _ rfl) ((l2.hm.regs .rsi _ rfl).trans (u _))
       ((l2.hm.regs .rdx _ rfl).trans ((v _).trans (by rw [show N - a = T.length - (O + a) by omega]))) (by omega) rfl
           rfl
-      (fun _ h ↦ .inr h) fun st3 p3 h3 hr ↦ ?_
+      (fun _ h ↦ c.hQ _ (.inr h)) fun st3 p3 h3 hr ↦ ?_
     refine Fm.step0 (j := 0) c.hp w653 c.he c.hS' h3.fm p3 rfl [] (by decide +kernel) rfl (fun _ h ↦ h) rfl
       ⟨fun st4 l4 ↦ ?_, fun st4 l4 ↦ ?_, trivial⟩
     · rcases hr with ⟨-, r1⟩ | ⟨r1, -⟩
@@ -234,15 +234,15 @@ theorem at619 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length 
     exact found st3 r p3 (h2.kp hk rfl rfl rfl) r3 r2 r4 r5
 
 /-- **From `612`**: the type is compared; then the options. -/
-theorem at612 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap)
-    (hO : O + N = T.length) (hs : s2 + 1 ≤ s3) (back : BackTo M S k σ0 R m0 σ w i T)
-    (h : An M S σ0 R m0 8 σ w (exO w (w.p + BitVec.ofNat 64 i) s2 s3 O N) (rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T
+theorem at612 (c : Cx rt Q S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length ≤ w.cap)
+    (hO : O + N = T.length) (hs : s2 + 1 ≤ s3) (back : BackTo Q rt S k σ0 R m0 σ w i T)
+    (h : An rt S σ0 R m0 8 σ w (exO w (w.p + BitVec.ofNat 64 i) s2 s3 O N) (rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T
       st.data) (hpc : st.pc = Host.addrOf (k + 612))
     (cont : ∀ st', (reg st.data .rax).setWidth 32 = 0 → st'.pc = Host.addrOf (k + 687) →
       cpu ∈ splitByte 44 (part T O T.length) →
-      An M S σ0 R m0 8 σ w (exR w (w.p + BitVec.ofNat 64 i) s2 s3) (rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T
-        st'.data → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+      An rt S σ0 R m0 8 σ w (exR w (w.p + BitVec.ofNat 64 i) s2 s3) (rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T
+        st'.data → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   have hcap := h.cap_lt
   refine Fm.step0 (ex' := [(568, BitVec.ofNat 64 N), (560, w.p + BitVec.ofNat 64 i + BitVec.ofNat 64 O),
       (576, BitVec.ofNat 64 w.P)] ++ core m0 w) (j := 0) c.hp w612 c.he c.hS' h.fm hpc rfl

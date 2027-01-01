@@ -36,7 +36,7 @@ theorem bytesZ_eval [Kraken.Labels] {env : Env} (h : bytesZ.eval env = true) : (
   have := congrArg BitVec.toNat h
   simpa using this
 
-variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {G : Label → MachineState → Prop} {Stp : MachineState → Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
   {nl rw dw lw : Nat}
 
 /-- The ghosts of `cA` from the entry: the cut, the nodes' length and bytes. -/
@@ -45,17 +45,17 @@ variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {S Srt lanes : Nat} {
 /-- **From the entry**: a stop entry, or `cA`. -/
 theorem step0 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (left nl 0 g)) S σ0 nl rw dw lw m0)
     (hS : 608 + Sc Srt ≤ S)
-    (hR : Rooms R F Srt) {st : MachineState}
+    (hR : RoomsVia R G Stp Srt) {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) entry (fact (R (left nl 0 g)) F σ0 m0 nl rw dw lw 0)
       g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 0 g st.data) st := by
+    Eventually (step1 Host.exe) (fun s => Next k R F G S Srt lanes σ0 m0 nl rw dw lw 0 g st.data s ∨ Stp s) st := by
   obtain ⟨hnl, -⟩ := NewPre.args hpre
   have hN : (entry.envAt k g st.data).vars 4 = reg m0 .rsi := hA.fixed.regs .rsi
   have hgot := gotG_of hA rfl rfl
   refine At2.walk hp hA wE ⟨trivial, trivial, rfl, trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, trivial⟩
   · rintro st' ⟨hm, hc, hpc⟩
     refine (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS280 (by simp [stopEntries])).mono fun _ h =>
-      .inl (.inr ⟨h, .inr fun ha => ?_⟩)
+      .inl (.inl (.inr ⟨h, .inr fun ha => ?_⟩))
     obtain ⟨kk, hpow, h62⟩ := ha.1
     have h : notPow2.eval (entry.envAt k g st.data) = true := hc.1
     rw [(conds_pow hN h62 (hnl.trans hpow)).2] at h
@@ -86,21 +86,22 @@ theorem step0 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
           decide) hreg (notGot_frame hpre (by omega) hA.fixed (.inl rfl))
     have hdf1 : st1.data.df = false := hm.df.trans hA.p.2
     have hrdi : st1.data.regs.get64 .rdi = bytesS.eval (entry.envAt k g st.data) := hm.regs .rdi bytesS (by decide +kernel)
-    have hspec : Spec (Kraken.Labels.label! "malloc") _ _ :=
+    have hspec :=
       hR.malloc (32 * lenOf nl) (blockRoom (16 * (kOf nl + 1)) + restRoom nl 0) (by omega) σ0
     have hn : (reg st1.data .rdi).toNat = 32 * lenOf nl := by
       rw [show reg st1.data .rdi = _ from hrdi, hbytes]
     have hw : Weaker (R (left nl 0 g)) (R (left nl 1 g)) := hR.weak (Nat.le_add_left _ _)
     have hPc := (⟨rtPre_call hpre hS hrsp hk hrtf1, hn, ProverAsm.Runtime.CallRule.of_sub hpre.2.2.1 hrsp (by decide) hdf1⟩ :
       RtPre (R (left nl 0 g)) Srt σ0 st1.data ∧ (reg st1.data .rdi).toNat = 32 * lenOf nl ∧ CallRule st1.data)
-    have hcall := At2.call (B := cA) (σ := σA) (res := [(.rax, 25)]) (resM := []) (p := 6)
+    have hcall := At2.callS (Stp := Stp) (B := cA) (σ := σA) (res := [(.rax, 25)]) (resM := []) (p := 6)
       (lim := [(0, 0, 608)]) (clim := []) (cp := []) (H' := Hp Srt σ0 m0)
-      (P' := fact (R (left nl 1 g)) F σ0 m0 nl rw dw lw 1)
+      (P' := fun g' d => fact (R (left nl 1 g)) (NullAt G k 1 d) σ0 m0 nl rw dw lw 1 g' d)
       (Rc := fun a => σ0.own a ∨ scratch st1.data Srt a ∨ (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone)
       hA hm hpc hspec hPc rfl (by decide +kernel)
-    refine Eventually.mono (hcall ?_) fun st2 h => .inr ⟨1, gC σA [(.rax, 25)] [] (entry.envAt k g st.data) st2.data,
-      h, ?_⟩
+    refine Eventually.mono (hcall ?_) fun st2 h => h.elim (fun h => .inl (.inr ⟨1, gC σA [(.rax, 25)] [] (entry.envAt k g st.data) st2.data,
+      at2_same h fun h => h, ?_⟩)) .inr
     · rintro st2 ⟨⟨⟨σ', hal⟩, hfull⟩, hdf2⟩
+      rw [hpc.2] at hfull
       replace hrtf1 := hrtf1.weak hw
       replace hpre := hpre.weak hw
       refine And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ ?_)))))
@@ -131,7 +132,7 @@ theorem step0 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
       omega
   · rintro st' ⟨hm, hc, hpc⟩
     refine (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS30 (by simp [stopEntries])).mono fun _ h =>
-      .inl (.inr ⟨h, .inr fun ha => ?_⟩)
+      .inl (.inl (.inr ⟨h, .inr fun ha => ?_⟩))
     obtain ⟨kk, hpow, h62⟩ := ha.1
     have h : capOk.eval (entry.envAt k g st.data) = false := hc.1
     rw [(conds_pow hN h62 (hnl.trans hpow)).1] at h
