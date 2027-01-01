@@ -111,10 +111,12 @@ def nameCopy (nl : Nat) : Nat := min (nl - 1) 15
 
 /-- **The handle's `Thread`** in `d`, which `thread_start` reads: the `ArcInner` at `tp` (its count, weak count, id,
 name and the name's length, 40 bytes) mapped, the name `np` (a `CString`: its length `nl` counts the `NUL`), whose
-first `nameCopy nl` bytes are mapped. The pool names its workers (`parallel-{id}`). -/
+first `nameCopy nl` bytes are mapped, and `tp` is 8-aligned (an `ArcInner`'s alignment: the count's `lock incq` and
+`lock decq` read it in one piece). The pool names its workers (`parallel-{id}`). -/
 structure StartHandle (d : DataMem) (tp np : BitVec 64) (nl : Nat) : Prop where
   arc : Mapped d tp 40
   arcNoWrap : NoWrap tp 40
+  align : tp.toNat % 8 = 0
   name : WordAt d (tp + 24#64) 8 np.toNat
   len : WordAt d (tp + 32#64) 8 nl
   pos : 1 ≤ nl
@@ -222,7 +224,8 @@ library's states from which the thread's calls start `Lg`, the rely `R` of the t
 as `DrainEnds`, it holds of a library that owns none of the threads' own bytes (`OwnApart`, `ThreadsOwn L`), with `L`
 tied to the real threads (`ThreadsAt`, `ErrnoCalls`). In every run, a thread `i` that stands at `thread_start`'s
 entry at `n` (its block `tb`, RSP `sp`, RDI the box `box`), its stack and thread-locals in `L`'s (`StartStackIn`,
-`StartTlsIn`), with the box (`StartBox`), its thread-locals (`FreshTls`), the image's words (`ThreadImage`), its
+`StartTlsIn`), std's `DTORS` key 8-aligned (the image's alignment, `LinkOk.align` at the pool's setup: its loads read it
+in one piece), with the box (`StartBox`), its thread-locals (`FreshTls`), the image's words (`ThreadImage`), its
 stack and thread-locals mapped (`StartStack`, `StartTls`), the handle's name (`StartHandle`) and the worker's record
 (`StartRecord`) on its view, the handle's strong count `x0 + 1` (`x0 + 3 < 2 ^ 63`),
 the others keeping `R` on its view from `n` to `M` (`KeepOn`; `R` as `StartHyp` asks, keeping `StartKept` and
@@ -234,7 +237,7 @@ def StartSafe (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent
   ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → r.Fair → (∀ k, Lg (r.s k).lib) →
   ∀ i n M (t0 : Thr MachineState) (box tp dp p wp np : BitVec 64) (x0 num nl : Nat) (o : Nat → Nat), n ≤ M →
     StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num) →
-    (∀ q, StartWr L i box tp wp num q → ¬ F q) → x0 + 3 < 2 ^ 63 →
+    (∀ q, StartWr L i box tp wp num q → ¬ F q) → x0 + 3 < 2 ^ 63 → (addrOf dtorsKeyLabel).toNat % 8 = 0 →
     (r.s n).thr i = some t0 → t0.mode = .run →
     t0.st.pc = Kraken.label! "_RNvNvMs0_NtNtNtCs8ZKwes1zzDd_3std3sys6thread4unixNtB7_6Thread3new12thread_start" →
     reg t0.st.data .rdi = box →
