@@ -77,13 +77,13 @@ theorem cut_restart (N : NewPool rt rt₀ S σ0 σ1 σ σ' T pool wp cell tb sc 
     exact ⟨(l3 q hq).2, BarFix.mapped (N.past.rt.1.2.1.2.2 y l1).1 hq⟩
 
 /-- **D2 with the pool that its own dispatch set up**: from the instruction after the test (1069) to D2's end (1552). -/
-theorem d2_warm (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kt)
+theorem d2_warm (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kt)
     (N : NewPool rt rt₀ S σ0 σ1 σ σ' T pool wp cell tb sc a k m0 m1 d.data e.data) (hT : threadsOf cold T0 = T)
     (hA : AtT k m0 c1066 (TailOn cold rt S σ0 T0 pool0 wp0 cell0 sc0 a k tb (tb + addrOf inTaskDtpoffLabel) m0 σ 0) g d)
     (h0 : 0 < (g 183).toNat) (hpc : e.pc = Host.addrOf (k + 1069)) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hbud : rt.budget + 48 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) :
     Eventually (step1 Host.exe) (EndAt none rt S σ1 T pool wp cell sc a k tb m1) e := by
-  have hx := pub_at (i := 1069) site2c_ok hp hpT N.pre N.two hd hbud hSd (cut_restart N hT hA) h0
+  have hx := pub_at (i := 1069) site2c_ok site2c_on hp hpT N.pre N.two hd hbud hSd (cut_restart N hT hA) h0
   rwa [show (⟨e.data, Host.addrOf (k + 1069)⟩ : MachineState) = e from by rw [← hpc]] at hx
 
 end

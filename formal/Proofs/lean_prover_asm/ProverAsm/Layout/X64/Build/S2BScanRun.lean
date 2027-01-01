@@ -68,7 +68,7 @@ theorem atB_X {A : Cut2} {X : (Nat → BitVec 64) → RtState → MachineData �
   exact ⟨σ, hx⟩
 
 /-- **The scan after the first stacked placement**, from `cB m`. -/
-theorem scanB_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem scanB_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hres : ReserveS Stp rt Sr) (hW : ScanWalks) :
     ∀ d m, 210 - m = d → 1 ≤ m → ∀ {g : Nat → BitVec 64} {st : MachineState},
@@ -107,7 +107,7 @@ theorem scanB_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     · exact .done _ (.inr (.inr hst))
 
 /-- **The scan before the first stacked placement**, from `cA n`, with the leg `hleg`. -/
-theorem scanA_runL (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem scanA_runL (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hres : ReserveS Stp rt Sr) (hW : ScanWalks)
     (hleg : ALeg Stp cold rt S σs T pool wp cell tb sc m0 a k) :
@@ -132,7 +132,7 @@ theorem scanA_runL (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
     · exact .done _ (.inr (.inr hst))
 
 /-- **The scan** from `c829P`, with the leg `hleg`: to the sort or the join, or a stop. -/
-theorem scan_runL (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem scan_runL (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hres : ReserveS Stp rt Sr) (hW : ScanWalks)
     (hleg : ALeg Stp cold rt S σs T pool wp cell tb sc m0 a k)
@@ -143,7 +143,7 @@ theorem scan_runL (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     hs.elim (fun ⟨_, hA0⟩ => scanA_runL hp h hS8 hSr hres hW hleg _ 0 rfl hA0) fun h => .done _ (.inr (.inr h))
 
 /-- **The scan's leg with `StopOk`**: `malloc` of the first block, its failure a stop. -/
-theorem aleg [StopOk Stp a] (hp : Placed code k)
+theorem aleg [StopOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hW : ScanWalks) :
     ALeg Stp cold rt S σs T pool wp cell tb sc m0 a k := fun n {g} {st} hA => by
@@ -158,7 +158,7 @@ theorem aleg [StopOk Stp a] (hp : Placed code k)
   · exact .done _ (.inr (.inr (.inr hst)))
 
 /-- **The scan before the first stacked placement**, from `cA n`. -/
-theorem scanA_run [StopOk Stp a] (hp : Placed code k)
+theorem scanA_run [StopOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hres : ReserveS Stp rt Sr) (hW : ScanWalks) :
@@ -168,7 +168,7 @@ theorem scanA_run [StopOk Stp a] (hp : Placed code k)
   scanA_runL hp h hS8 hSr hres hW (aleg hp h hS8 hSr hmal hW)
 
 /-- **The scan** from `c829P`: to the sort or the join, or a stop. -/
-theorem scan_run [StopOk Stp a] (hp : Placed code k)
+theorem scan_run [StopOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hres : ReserveS Stp rt Sr) (hW : ScanWalks)

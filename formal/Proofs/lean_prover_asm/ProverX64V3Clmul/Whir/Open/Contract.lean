@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Runtime (SpecOrAbort)
 
 /-! ## The groups of the queries, and their leaves -/
 
-/-- **The entry of `groups` and of `group_positions`**, with `S` bytes of stack: the result's 24 bytes at RDI; `cut` in RSI; the positions `qs`, at least one, at RDX and RCX. -/
+/-- **The entry of `groups` and of `group_positions`**, with `S` bytes of stack: the result's 24 bytes at RDI; `cut` in RSI; the positions `qs`, at least one, at RDX and RCX. Conditions not shown together: no example state meets the whole entry. -/
 def PositionsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cut : Nat) (qs : List Nat) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ CallRule m ∧ cut < 64 ∧ (reg m .rsi).toNat = cut ∧ (reg m .rcx).toNat = qs.length ∧ qs ≠ [] ∧
     UsizesAt m.dmem (reg m .rdx) qs ∧ Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24), (reg m .rdx, 8 * qs.length)]
@@ -61,7 +61,7 @@ def GroupPositionsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **The entry of `add_merkle_opening`**: the `ProverState` at RDI, with the buffers `b`, and at RSI the `Vec<u8>` of `bytes` in the buffer of `cap` bytes at `ptr`, which the call takes. The
 `ProverState` and the opening's `Vec` are off the stack, none of the runtime's and apart; the buffers of a positive capacity are live blocks, off the stack and apart from these two, and the
-openings' buffer is none of the others. The openings are so few that the vector grows with no overflow. -/
+openings' buffer is none of the others. The openings are so few that the vector grows with no overflow. Conditions not shown together: no example state meets the whole entry. -/
 def AddPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8) (openings : List (List UInt8)) (b : PsBufs)
     (ptr : BitVec 64) (cap : Nat) (bytes : List UInt8) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ CallRule m ∧ ProverStateAt m.dmem (reg m .rdi) sponge proof openings b ∧ VecBytesAt m.dmem (reg m .rsi) ptr cap bytes ∧
@@ -136,7 +136,7 @@ structure WitnessAt (a : OpenArgs) (d : DataMem) : Prop where
 - the sizes: a domain of `2` rows or more whose codeword has at most `2 ^ 61` words, and so few queries that no list overflows its layout;
 - the constants: the tables with their bytes, the vtables and the `tls_index`es of the dispatch, `SCRATCH`'s linked offset;
 - what is apart: the regions from each other, the stack, the runtime and its GOT slots, the scratches, the pool and what its threads read; the dispatcher's `IN_TASK` and the read-only data of
-  the dispatch from all that the call may write. -/
+  the dispatch from all that the call may write. Conditions not shown together: no example state meets the whole entry. -/
 structure OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
   rule : CallRule m

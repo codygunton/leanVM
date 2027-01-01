@@ -26,7 +26,7 @@ structure Cx where
   old : List (BitVec 64 × Nat)
 
 /-- **The entry of `finish_grow(out, cap, p, newCap, al, size)`** (RDI, RSI, RDX, RCX, R8, R9): the result's 24 bytes at RDI; a capacity `0` in RSI and no block, or the live block of `n0` bytes at
-RDX. -/
+RDX. Conditions not shown together: no example state meets the whole entry. -/
 structure FinPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : Cx) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
   rule : CallRule m

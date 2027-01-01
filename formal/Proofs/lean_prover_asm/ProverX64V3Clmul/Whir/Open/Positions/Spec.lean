@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Whir.Open.Positions.Loop
+import all ProverX64V3Clmul.Whir.Open.Positions.Checks
 public import ProverX64V3Clmul.Whir.Open.HeapWalk.Enter
 public import ProverX64V3Clmul.Whir.Ends
 import ProverAsm.Heavy

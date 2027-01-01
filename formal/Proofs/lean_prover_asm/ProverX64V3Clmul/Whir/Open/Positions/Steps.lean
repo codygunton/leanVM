@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Whir.Open.Positions.Facts
 public import ProverX64V3Clmul.Whir.Open.Positions.Edges
 public import ProverX64V3Clmul.Ntt.Transpose.Contract
+import all ProverX64V3Clmul.Whir.Open.Positions.Checks
 import ProverAsm.Heavy
 
 /-!

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Whir.Open.GrowVecs.Checks
+import all ProverX64V3Clmul.Whir.Open.GrowVecs.Checks
 public import ProverX64V3Clmul.Whir.Open.HeapWalk.Calls
 import ProverAsm.Heavy
 

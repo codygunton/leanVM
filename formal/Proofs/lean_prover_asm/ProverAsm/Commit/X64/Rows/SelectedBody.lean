@@ -4,7 +4,7 @@ public import ProverAsm.Commit.X64.Rows.L0Handoff
 public import ProverAsm.Contract.Prove.LayoutPlaced
 public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverAsm.Commit.X64.Rows.Whole
-import ProverAsm.Commit.X64.Rows.BrLink
+public import ProverAsm.Commit.X64.Rows.BrLink
 import ProverX64V3Clmul.Hints.ReservePcs
 import ProverX64V3Clmul.Ntt.GatheredRun.Closed
 import ProverAsm.Contract.Prove.RunLibs
@@ -30,13 +30,13 @@ public section
 
 variable [Host] {rt : Runtime} {S S0 Sw : Nat}
 
-private theorem placed_at (h : ListPlaced) (a : Nat) {b : Nat} {dir : List (String × Program)} {l : String} {F : Program}
+theorem placed_at (h : ListPlaced) (a : Nat) {b : Nat} {dir : List (String × Program)} {l : String} {F : Program}
     (ha : proverDirs[a]? = some dir) (hb : dir[b]? = some (l, F)) : ∃ k, NativeRustcX64.Placed F k :=
   h (l, F) (List.mem_flatten.mpr ⟨dir, List.mem_of_getElem? ha, List.mem_of_getElem? hb⟩)
 
 /-- **What the dispatches of `rows` take**, from the placed code and the contracts at `S0`, for the runtime whose budget is
 `S0`. -/
-private theorem rowsEnv_of (hl : ListPlaced) {cell tb : BitVec 64} {off : Nat} (hR : RuntimeContracts rt S0 Sw tb cell off)
+theorem rowsEnv_of (hl : ListPlaced) {cell tb : BitVec 64} {off : Nat} (hR : RuntimeContracts rt S0 Sw tb cell off)
     (hbc : BcmpSpecDf S0) (hS : S0 + 3560 ≤ S) (hSw : S0 + 2192 ≤ Sw) :
     ∃ ka kf kr, RowsEnv (rt.withBudget S0) S cell tb off ka kf kr 1824 (S0 + 2192) S0 := by
   obtain ⟨ka, hka⟩ := placed_at hl 11 (b := 1) (F := ProverX64V3Clmul.Std.AllocGlobal2.code) rfl rfl

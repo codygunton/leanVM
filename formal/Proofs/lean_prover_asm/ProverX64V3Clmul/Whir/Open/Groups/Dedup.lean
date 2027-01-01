@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Whir.Open.Groups.Sort
+import all ProverX64V3Clmul.Whir.Open.Groups.Checks
 import ProverAsm.Heavy
 
 /-!

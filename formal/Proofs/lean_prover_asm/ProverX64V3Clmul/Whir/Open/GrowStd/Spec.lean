@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Whir.Open.GrowStd.Facts
+import all ProverX64V3Clmul.Whir.Open.GrowStd.Checks
 import ProverAsm.Heavy
 
 /-!

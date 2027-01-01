@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Whir.Open.AddOpening.Checks
+import all ProverX64V3Clmul.Whir.Open.AddOpening.Checks
 public import ProverX64V3Clmul.Whir.Open.GrowVecs.Spec
 public import ProverX64V3Clmul.Whir.Open.HeapWalk.Block
 public import ProverX64V3Clmul.Whir.Open.Contract
@@ -34,10 +35,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-def l2 (o : Nat) : Sym := .load 2 o 8
-
-theorem e0a : edgeC 32 [(19, l2 16), (20, l2 0), (21, l2 8)] c0 c11 w0.S0 = true := by decide +kernel
-theorem e0b : callC 32 [(19, l2 16)] [] c0 c11 w0.S1 [] [(2, 0, 16)] [(2, 0, 20), (2, 8, 21)] = true := by decide +kernel
+theorem e0a : edgeC 32 [] c0 c11 w0.S0 = true := by decide +kernel
+theorem e0b : callC 32 [] [] c0 c11 w0.S1 [] [(2, 0, 16)] [(2, 0, 20), (2, 8, 21)] = true := by decide +kernel
 theorem r0a : w0.S1.reg .rsp = some (.ptr 0 0) := by decide +kernel
 theorem r0b : w0.S1.reg .rdi = some (.bin .add .W64 (.var 5) (.lit 264)) := by decide +kernel
 theorem e11 : edgeC 32 [(22, .bin .add .W64 (.var 21) (.bin .mul .W64 (.bin .add .W64 (.var 19) (.bin .mul .W64 (.var 19) (.lit 2))) (.lit 8)))] c11 c13 w11.S0 = true := by decide +kernel
@@ -137,16 +136,15 @@ theorem F13.good (hv : Ok' x v) : Good x k c13 (blk w) (F13 x v w) := fun g d h 
 
 /-- **The entry**: there is room, or the vector grows; or its growth was refused. -/
 theorem s0 (hp : Placed code k) (hv : Ok' x v) {Sg : Nat} (hgr : GrowVecsSpec x.rt Sg) (hS : Sg + 32 ≤ x.S) (g4 : g 4 = v.a) (g5 : g 5 = v.ps) (g18 : g 18 = v.v)
-    (h : HAt x k c0 (v.hd.block 24) (fun _ d ↦ d = x.m0) g st) :
+    (g19 : g 19 = BitVec.ofNat 64 v.n) (g20 : g 20 = BitVec.ofNat 64 v.hd.cap.toNat) (g21 : g 21 = v.hd.ptr) (h : HAt x k c0 (v.hd.block 24) (fun _ d ↦ d = x.m0) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ w g', HAt x k c11 (blk w) (F11 x v w) g' st') ∨ SubEnd Runtime.VecVecU8GrowOne.entryLabel st st') st := by
   have hx := hv.ok
   have hm0 : st.data = x.m0 := h.p
   have hle := hv.le; have hfw := hv.few
   have hcl := v.hd.cap.isLt
   have hb2 : (c0.regions g)[2]? = some (g 18, 24) := rfl
-  have l0 : (l2 0).eval (c0.envAt k g st.data) = BitVec.ofNat 64 v.hd.cap.toNat := (load_reg hb2).trans (by rw [g18, hm0, BitVec.add_zero]; exact num_eq hv.w0.2)
-  have l8 : (l2 8).eval (c0.envAt k g st.data) = v.hd.ptr := (load_reg hb2).trans (by rw [g18, hm0, hv.w1.2, BitVec.ofNat_toNat, BitVec.setWidth_eq])
-  have l16 : (l2 16).eval (c0.envAt k g st.data) = BitVec.ofNat 64 v.n := (load_reg hb2).trans (by rw [g18, hm0]; exact num_eq hv.w2.2)
+  have l0 : (Sym.var 20).eval (c0.envAt k g st.data) = BitVec.ofNat 64 v.hd.cap.toNat := gv g20
+  have l16 : (Sym.var 19).eval (c0.envAt k g st.data) = BitVec.ofNat 64 v.n := gv g19
   have q := nv_not (nv_eq l16 l0 (by omega) (by omega))
   refine At2.walkReach hp h.at2 w0 ⟨trivial, rfl, trivial⟩ ⟨fun st1 hl _ ↦ .done _ (.inl ?_), fun st1 hl hr ↦ ?_, trivial⟩
   · have e := isT q hl.2.1.1
@@ -154,7 +152,7 @@ theorem s0 (hp : Placed code k) (hv : Ok' x v) {Sg : Nat} (hgr : GrowVecsSpec x.
     have hbk : v.hd.block 24 = blk (v.hd.ptr, v.hd.cap.toNat) := ite_eq_right hc0
     rw [hbk] at h
     refine ⟨(v.hd.ptr, v.hd.cap.toNat), _, h.to hx (F11.good hv) hv.F hl e0a fun hp1 hs ↦
-      { g4 := g4, g5 := g5, g18 := g18, g19 := l16, g20 := l0, g21 := l8, lt := by show v.n < v.hd.cap.toNat; omega, al8 := hv.al8, old := fun i hi ↦ ?_ }⟩
+      { g4 := g4, g5 := g5, g18 := g18, g19 := g19, g20 := g20, g21 := g21, lt := by show v.n < v.hd.cap.toNat; omega, al8 := hv.al8, old := fun i hi ↦ ?_ }⟩
     have hz : InRange v.hd.ptr (24 * v.hd.cap.toNat) (v.hd.ptr + BitVec.ofNat 64 i) := inRange_lt (by omega)
     exact (hs.blk (c := (v.hd.ptr, 24 * v.hd.cap.toNat)) (List.mem_singleton_self _) hz noW).trans (by rw [hm0])
   · have e : v.n = v.hd.cap.toNat := Decidable.not_not.mp (isF q hl.2.1.1)
@@ -172,7 +170,7 @@ theorem s0 (hp : Placed code k) (hv : Ok' x v) {Sg : Nat} (hgr : GrowVecsSpec x.
       (by unfold NoWrap at hnw ⊢; omega) (clim := [(2, 0, 16)]) (fun q hq ↦ ?_) (hd := v.hd)
       ⟨by have := hrd 0 _ (by decide) (by rw [BitVec.add_zero]; exact hv.w0); rwa [BitVec.add_zero] at this, hrd 8 _ (by decide) hv.w1⟩ (C := (· = max (2 * v.hd.cap.toNat) 4))
       (fun σ hpre _ ↦ hgr σ v.hd st1.data ⟨hpre, .of_lt (by decide) (by omega)⟩) (Nat.le_refl _) rfl (fun _ h ↦ h) (kp := []) (fun y ↦ by simp)
-      (h.regs.onlyWr fun r b n hr hb ↦ ?_) rfl (σ := [(19, l2 16)]) (res := []) (resM := [(2, 0, 20), (2, 8, 21)]) (lim := []) (hv.F.symm ▸ e0b)
+      (h.regs.onlyWr fun r b n hr hb ↦ ?_) rfl (σ := []) (res := []) (resM := [(2, 0, 20), (2, 8, 21)]) (lim := []) (hv.F.symm ▸ e0b)
       (P' := fun new' g' d ↦ ∃ w, new' = blk w ∧ F11 x v w g' d) fun d2 h' hp2 hrv hC hlt hal _ hby hsm hs0 ↦ ?_)
     · refine H.mono fun st2 h2 ↦ h2.imp (fun ⟨new', h2⟩ ↦ ?_) (.pre hr)
       obtain ⟨w, rfl, f2⟩ := h2.p
@@ -187,14 +185,14 @@ theorem s0 (hp : Placed code k) (hv : Ok' x v) {Sg : Nat} (hgr : GrowVecsSpec x.
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hb2.symm.trans hb))
       rw [g18]; exact hv.rv
     · have hbE : (c0.envAt k g st.data).base 2 = v.v := (Env.base_eq hb2).trans g18
-      have g20 : gC [(19, l2 16)] [] [(2, 0, 20), (2, 8, 21)] (c0.envAt k g st.data) d2 20 = h'.cap := by
+      have e20 : gC [] [] [(2, 0, 20), (2, 8, 21)] (c0.envAt k g st.data) d2 20 = h'.cap := by
         show word d2.dmem ((c0.envAt k g st.data).base 2 + BitVec.ofNat 64 0) = _
         rw [hbE, BitVec.add_zero]; exact word_at hrv.1
-      have g21 : gC [(19, l2 16)] [] [(2, 0, 20), (2, 8, 21)] (c0.envAt k g st.data) d2 21 = h'.ptr := by
+      have e21 : gC [] [] [(2, 0, 20), (2, 8, 21)] (c0.envAt k g st.data) d2 21 = h'.ptr := by
         show word d2.dmem ((c0.envAt k g st.data).base 2 + BitVec.ofNat 64 8) = _
         rw [hbE]; exact word_at hrv.2
-      have hF : F11 x v (h'.ptr, h'.cap.toNat) (gC [(19, l2 16)] [] [(2, 0, 20), (2, 8, 21)] (c0.envAt k g st.data) d2) d2 :=
-        { g4 := g4, g5 := g5, g18 := g18, g19 := l16, g20 := g20.trans (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]), g21 := g21, lt := by show v.n < h'.cap.toNat; omega, al8 := hal
+      have hF : F11 x v (h'.ptr, h'.cap.toNat) (gC [] [] [(2, 0, 20), (2, 8, 21)] (c0.envAt k g st.data) d2) d2 :=
+        { g4 := g4, g5 := g5, g18 := g18, g19 := g19, g20 := e20.trans (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]), g21 := e21, lt := by show v.n < h'.cap.toNat; omega, al8 := hal
           old := fun i hi ↦ by
             have hc0 : v.hd.cap ≠ 0 := fun e' ↦ by rw [e, e'] at hi; exact absurd hi (Nat.not_lt_zero _)
             have hmem : (v.hd.ptr, 24 * v.hd.cap.toNat) ∈ v.hd.block 24 := by rw [show v.hd.block 24 = [_] from ite_eq_right hc0]; exact List.mem_singleton_self _
@@ -351,6 +349,7 @@ theorem ok_of (hpre : AddPre rt S σ sponge proof openings b ptr cap bytes m) (h
       exact apart_not hp2 hoff.1 hnw2 hq hs
 
 theorem enter (hpre : AddPre rt S σ sponge proof openings b ptr cap bytes m) (hS : 32 ≤ S) : ∃ g, g 4 = reg m .rsi ∧ g 5 = reg m .rdi ∧ g 18 = reg m .rdi + BitVec.ofNat 64 264 ∧
+    g 19 = BitVec.ofNat 64 openings.length ∧ g 20 = BitVec.ofNat 64 (hdOf b).cap.toNat ∧ g 21 = (hdOf b).ptr ∧
     HAt (fx rt σ m S (hdOf b)) k c0 ((hdOf b).block 24) (fun _ d ↦ d = (fx rt σ m S (hdOf b)).m0) g ⟨m, Host.addrOf k⟩ := by
   have hv := ok_of hpre hS
   obtain ⟨hrt, hr, ⟨-, -, -, -, -, -, hc63, -⟩, -, -, hbl, -⟩ := hpre
@@ -363,10 +362,25 @@ theorem enter (hpre : AddPre rt S σ sponge proof openings b ptr cap bytes m) (h
       rw [hcp]
       have : b.openings.2 ≠ 0 := fun e ↦ h0 (by show BitVec.ofNat 64 b.openings.2 = 0; rw [e]; rfl)
       exact (hbl (b.openings.1, 24 * b.openings.2) (by simp) (by show 0 < 24 * b.openings.2; omega)).1) hr.2
-  obtain ⟨b1, b2⟩ := good0 (k := k) (g := g0 (fx rt σ m S (hdOf b)) fun _ ↦ reg m .rdi + BitVec.ofNat 64 264) hv rfl rfl rfl hp0
-  refine ⟨_, rfl, rfl, rfl, .enter hv.ok hp0 b1 rfl rfl rfl (fun w hw ↦ ?_) (fun _ h ↦ absurd h List.not_mem_nil) b2 rfl⟩
-  obtain rfl := List.mem_singleton.mp hw
-  exact .inl rfl
+  obtain ⟨b1, b2⟩ := good0 (k := k) (g := g0 (fx rt σ m S (hdOf b)) fun j ↦ if j = 19 then BitVec.ofNat 64 openings.length else if j = 20 then BitVec.ofNat 64 (hdOf b).cap.toNat else if j = 21 then (hdOf b).ptr else
+    reg m .rdi + BitVec.ofNat 64 264) hv rfl rfl rfl hp0
+  have hlt : openings.length < 2 ^ 64 := by have := hv.few; simp only at this; omega
+  have hcl := (hdOf b).cap.isLt
+  refine ⟨_, rfl, rfl, rfl, rfl, rfl, rfl, .enter hv.ok hp0 b1 rfl rfl rfl (fun w hw ↦ ?_) (fun _ h ↦ absurd h List.not_mem_nil) b2 rfl⟩
+  have hw : w = ⟨0, 32, 8, .var 16⟩ ∨ w = ⟨2, 0, 8, .var 20⟩ ∨ w = ⟨2, 8, 8, .var 21⟩ ∨ w = ⟨2, 16, 8, .var 19⟩ := by
+    simp only [c0, Lay.cut, L0, List.mem_cons, List.mem_append, List.not_mem_nil, or_false] at hw
+    tauto
+  rcases hw with rfl | rfl | rfl | rfl
+  · exact .inl rfl
+  · refine .inr fun i hi ↦ ?_
+    have := ChunkWalk.byte_of_word hv.w0 (v := BitVec.ofNat 64 (hdOf b).cap.toNat) (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcl]) hi
+    rw [Nat.zero_add]; exact this
+  · refine .inr fun i hi ↦ ?_
+    have := ChunkWalk.byte_of_word hv.w1 (v := (hdOf b).ptr) rfl hi
+    rw [shift_add] at this; exact this
+  · refine .inr fun i hi ↦ ?_
+    have := ChunkWalk.byte_of_word hv.w2 (v := BitVec.ofNat 64 openings.length) (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]) hi
+    rw [shift_add] at this; exact this
 
 omit [Host] in
 /-- **A `Vec<u8>` whose record moved and whose bytes stay.** -/
@@ -523,8 +537,8 @@ theorem add_named (hp : Placed code k) (hgr : GrowVecsSpec rt Sg) (hS : Sg + 32 
   intro m hpre
   rw [show Kraken.label! entryLabel = Host.addrOf k from hp.label (j := 0) rfl]
   have hv := ok_of hpre (by omega)
-  obtain ⟨g, g4, g5, g18, h0⟩ := enter (k := k) hpre (by omega)
-  refine (s0 (v := ⟨reg m .rdi, reg m .rsi, hdOf b, openings.length⟩) hp hv hgr hS g4 g5 g18 h0).bind fun st1 h1 ↦ ?_
+  obtain ⟨g, g4, g5, g18, g19, g20, g21, h0⟩ := enter (k := k) hpre (by omega)
+  refine (s0 (v := ⟨reg m .rdi, reg m .rsi, hdOf b, openings.length⟩) hp hv hgr hS g4 g5 g18 g19 g20 g21 h0).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨w, g1, h1⟩ | ⟨c, r1, r2, r3, r4⟩
   · exact (s11 hp hv h1).mono fun st2 h2 ↦ .inl ⟨h2.1, h2.2.1, post hpre (by omega) h2⟩
   · exact .done _ (.inr (.sub (d := growSub _) (List.mem_singleton_self _) r1 r2 ⟨r3, r4⟩))

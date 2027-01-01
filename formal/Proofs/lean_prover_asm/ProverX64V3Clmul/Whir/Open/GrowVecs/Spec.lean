@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Whir.Open.GrowVecs.Edges
 public import ProverX64V3Clmul.Whir.Open.GrowStd.Spec
 public import ProverX64V3Clmul.Runtime.GrowOneAbort
+import all ProverX64V3Clmul.Whir.Open.GrowVecs.Checks
 import ProverAsm.Heavy
 
 /-!
@@ -28,7 +29,7 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **The contract of `RawVec<Vec<u8>>::grow_one`**: twice the capacity, at least 4, every old element kept. -/
+/-- **The contract of `RawVec<Vec<u8>>::grow_one`**: twice the capacity, at least 4, every old element kept. Conditions not shown together: no example state meets the whole entry. -/
 def GrowVecsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h, SpecOrAbort (Kraken.label! entryLabel) (fun m ↦ GrowOnePreFor 24 rt S σ h m ∧ GrowFits 24 h) (GrownVec 24 8 rt S σ h (· = max (2 * h.cap.toNat) 4) h.cap.toNat)
 

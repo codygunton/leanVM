@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Whir.Open.HeapWalk.Block
 public import ProverX64V3Clmul.Whir.Open.GrowStd.Checks
+import all ProverX64V3Clmul.Whir.Open.GrowStd.Checks
 public import ProverX64V3Clmul.Whir.Open.GrowStd.Contract
 import ProverAsm.Heavy
 

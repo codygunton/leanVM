@@ -67,21 +67,6 @@ def PackedEqPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Di
       (2 ≤ X.T → CallSince X.T X.p X.wp [] σ lines m.dmem σ' lines' m'.dmem) ∧
       NewLiveIn σ σ' X.T lines lines' [(p, 192 * W)]
 
-/-- **`packed_eq`'s contract** (`PackedEqSpec`): for every runtime state, workers' scratches, bytes
-`D` the dispatch may write, and `r`. -/
-def PackedEqSpec [Host] (rt : Runtime) (Sc : Nat) (X : Disp) : Prop :=
-  ∀ S σ lines D r, SpecOrStop (Kraken.label! Field.MultilinearPackedEq.entryLabel)
-    (PackedEqPre rt S Sc σ X lines D r) (PackedEqPost rt S σ X lines D r)
-
-/-- **`packed_eq`'s contract with its stops told apart**: for fewer than `2 ^ 56` threads a stop is a failed
-allocation. -/
-def PackedEqSpecAlloc [Host] (rt : Runtime) (Sc : Nat) (X : Disp) : Prop :=
-  ∀ S σ lines D r, SpecOrAllocIf (FewThreads X.T) (Kraken.label! Field.MultilinearPackedEq.entryLabel)
-    (PackedEqPre rt S Sc σ X lines D r) (PackedEqPost rt S σ X lines D r)
-
-theorem PackedEqSpecAlloc.spec [Host] {rt : Runtime} {Sc : Nat} {X : Disp}
-    (h : PackedEqSpecAlloc rt Sc X) : PackedEqSpec rt Sc X := fun S σ lines D r ↦ (h S σ lines D r).orStop
-
 end
 
 end ProverX64V3Clmul.Mle.PackedEq

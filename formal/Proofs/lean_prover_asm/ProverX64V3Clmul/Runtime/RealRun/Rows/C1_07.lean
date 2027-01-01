@@ -96,7 +96,7 @@ def commitStates (e x : String) : List Premise :=
 def rowC1_07 : Row :=
   let a := proveAt 3267; let b := proveAt 3673 (some a.id)
   { id := "C1.07", thm := "Deployment.C1.Target.entry_ood_holds", stops := [a, b]
-    premises := oodLibc b.id ++ addRoot b.id "le#5" ++ commitStates a.id b.id }
+    premises := oodLibc b.id ++ addRoot b.id "le#5" "forall" ++ commitStates a.id b.id }
 
 def rowC1_07Entry : Row :=
   let a := proveAt 3267; let b := proveAt 3673 (some a.id)

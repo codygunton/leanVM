@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Whir.Open.Groups.Facts
 public import ProverX64V3Clmul.Whir.Open.Groups.Edges
+import all ProverX64V3Clmul.Whir.Open.Groups.Checks
 import ProverAsm.Commit.X64.RebuildNext.Alloc
 import ProverAsm.Heavy
 

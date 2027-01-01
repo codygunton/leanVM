@@ -102,7 +102,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {Stp : MachineState → Prop} {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
 /-- **`free` of a block the run allocated**, from the frame's base: `Mid` after, the block no longer
@@ -165,7 +165,7 @@ theorem dmem_ext {d d' : DataMem} (h : ∀ q, d'.get? q = d.get? q) : d' = d :=
     rw [← Std.ExtHashMap.get?_eq_getElem?, ← Std.ExtHashMap.get?_eq_getElem?]
     exact h a
 
-variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {Stp : MachineState → Prop} {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
 /-- **The tail**: from `AtFree`, `IN_TASK` cleared, both tables freed, the pops and `ret`:
@@ -174,7 +174,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc)
     (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {lo hi : BitVec 64} {dz : DataMem} {st : MachineState}
     (h : AtFree k rt S σ X lines r m0 σc linesc lo hi dz st) :
-    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
+    Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) st := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)

@@ -76,12 +76,13 @@ theorem he_cap_lt [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop} (he : En
 section
 variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input}
   {R : BitVec 64 → Prop} {r : Run}
+variable {O : BitVec 64 → Prop} [Ctx.OutOk c O]
 
 /-- **The output's capacity word** at a cut past `start`. -/
 theorem out_cap (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) :
+    (hA : At2 c.k c.m0 frameSize O NoH A P g s (rtRel c.σ₀.own)) :
     (Sym.load 2 8 8).eval (A.envAt c.k g s.data) = BitVec.ofNat 64 c.cap := by
   have hb2 : (A.envAt c.k g s.data).base 2 = c.outp := Env.base_eq (base2 hA2 hA.fixed s.data _)
   have hw : WordAt (fun _ ↦ True) c.m0.dmem (at' c.outp 8) c.cap := he.output.2.2.1.2 1 (by simp)
@@ -97,7 +98,7 @@ theorem out_cap (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fr
 theorem out_buf (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) :
+    (hA : At2 c.k c.m0 frameSize O NoH A P g s (rtRel c.σ₀.own)) :
     (Sym.load 2 0 8).eval (A.envAt c.k g s.data) = c.buf := by
   have hb2 : (A.envAt c.k g s.data).base 2 = c.outp := Env.base_eq (base2 hA2 hA.fixed s.data _)
   have hw : WordAt (fun _ ↦ True) c.m0.dmem (at' c.outp 0) c.buf.toNat :=
@@ -133,25 +134,25 @@ theorem g73_eq {dp : DataMem} {rb pend : List HeapBlock} {L F : Nat} {g : Nat �
 /-- **Past the proof's buffer's `free`**, the proof longer than the buffer: the status `3`. -/
 theorem long_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH afterFree105 (QLong C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x r) s := by
+    (hA : At2 c.k c.m0 frameSize O NoH afterFree105 (QLong C c x r dp rb) g s (rtRel c.σ₀.own)) :
+    Eventually (step1 Host.exe) (EndedKept O C c x r) s := by
   obtain ⟨bs, hres, hlt, hp⟩ := hA.p
   have hW := hp.W_ok hres
   simp only [hlt, ↓reduceIte] at hW
   exact At2.walk H.hp hA wAfterFree105 ⟨trivial, trivial⟩
-    ⟨fun _ ⟨hm, _, hpc⟩ ↦ (PF.toL2 H rfl hA hp (by rw [hW]) (by rw [hW]) (by rw [hW]) hm hpc
+    ⟨fun _ ⟨hm, _, hpc⟩ ↦ (PF.toL2_kept H rfl hA hp (by rw [hW]) (by rw [hW]) (by rw [hW]) hm hpc
       (σ := [(29, .lit 3)]) (lim := []) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
       (by heavy_decide) (fun j hj ↦ gOf_notin _ (by simpa using fun h ↦ hj h.symm))
       (by rw [hW]; rfl)), trivial⟩
 
 /-- **The proof's length written**: within the buffer to `fits`; else its buffer given back, the
-status `3`. -/
-theorem okPath_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
-    (KF : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH fits (QFits C c x r dp rb) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Ended C c x r) s)
+status `3`, and the buffer's bytes outside `O` as at the entry. -/
+theorem okPath_kept (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+    (KF : ∀ g s, At2 c.k c.m0 frameSize O NoH fits (QFits C c x r dp rb) g s (rtRel c.σ₀.own) →
+      Eventually (step1 Host.exe) (EndedKept O C c x r) s)
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH okPath (QOk C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x r) s := by
+    (hA : At2 c.k c.m0 frameSize O NoH okPath (QOk C c x r dp rb) g s (rtRel c.σ₀.own)) :
+    Eventually (step1 Host.exe) (EndedKept O C c x r) s := by
   obtain ⟨hp, bs, hres⟩ := hA.p
   obtain ⟨h3, hle1, -, -, hrb⟩ := ok_res hp hres
   have h73 := g73_eq hp hres
@@ -194,7 +195,7 @@ theorem okPath_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       simpa using this
     simp only [hlt, ↓reduceIte] at hW
     have hp' := hp.repend (pend' := []) (by rw [hrb, h1]; rfl)
-    refine (PF.toL2' H rfl hA hp' (by rw [hW]) hm hpc (σ := [(66, .var 73), (29, .lit 3)])
+    refine (PF.toL2_kept' H rfl hA hp' (by rw [hW]) hm hpc (σ := [(66, .var 73), (29, .lit 3)])
       (lim := [(2, 16, 24)]) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
       (by heavy_decide) (hp.gw.mono (fun j hj ↦ gOf_notin _ (by simp; omega))
         (by rw [hW]; exact h73) (by rw [hW]; exact (gOf_notin _ (by simp)).trans hp.gw.fpc)
@@ -221,6 +222,12 @@ theorem okPath_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       fun _ hp2 ↦ ⟨bs, hres, hlt, hp2⟩).bind fun _ h ↦ long_ended H h
     refine (hm.regs .rdi (.var 72) (by heavy_decide)).trans ?_
     simp [resF, eval_var]
+
+/-- `okPath_kept` with the whole buffer in the outer memory: nothing is said of its bytes. -/
+theorem okPath_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+    (KF : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH fits (QFits C c x r dp rb) g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) (Ended C c x r) s)
+    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH okPath (QOk C c x r dp rb) g s (rtRel c.σ₀.own)) : Eventually (step1 Host.exe) (Ended C c x r) s :=
+  (okPath_kept H (fun _ _ h ↦ (KF _ _ h).mono fun _ h ↦ ⟨h, fun _ ha hO ↦ (hO (.inr (.inr ha))).elim⟩) hA).mono fun _ h ↦ h.1
 
 end
 

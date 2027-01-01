@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Whir.Open.Positions.Steps
+import all ProverX64V3Clmul.Whir.Open.Positions.Checks
 import ProverAsm.Heavy
 
 /-!

@@ -38,7 +38,7 @@ def iErr : Nat := 32
 
 def c0 : Cut2 := L0.cut 0 [] [] [(5, 16)] [(.rsp, .ptr 0 64), (.rdi, .var 5), (.rbx, .var 1), (.rbp, .var 7), (.r12, .var 12), (.r13, .var 13), (.r14, .var 14), (.r15, .var 15)] [] (aliases := [(.var 5, 1, 0)]) (ret := iRet)
 
-def cR : Cut2 := L.cut iRet [] [] [(5, 16)] [(.rsp, .ptr 0 8), (.rbp, .ptr 0 56), (.rbx, .ptr 1 0), (.r14, .var 19), (.r12, .var 12), (.r13, .var 13), (.r15, .var 15)]
+def cR : Cut2 := L.cut iRet [] [] [(5, 16)] [(.rsp, .ptr 0 8), (.rbp, .ptr 0 56), (.rbx, .var 5), (.r14, .var 19), (.r12, .var 12), (.r13, .var 13), (.r15, .var 15)]
   [⟨0, 16, 8, .var 20⟩, ⟨0, 24, 8, .var 21⟩] (aliases := [(.var 5, 1, 0)]) (ret := iErr)
 
 def cuts : List Nat := []

@@ -29,7 +29,7 @@ variable [Host] {rt : Runtime} {S Sr Ss Sd : Nat} {σ0 : RtState} {T : Nat} {poo
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **118 to 1856**: S1, D1, S2, D2, S3. -/
-theorem build_1856 (hp : Placed code cd) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+theorem build_1856 (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (hpJ : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj) (h : BuildPreAt .none rt S σ0 T pool wp
     cell tb
     sc proveBuildLoc a m0)

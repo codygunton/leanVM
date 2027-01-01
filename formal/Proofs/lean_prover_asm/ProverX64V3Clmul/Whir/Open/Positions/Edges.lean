@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Whir.Open.Positions.Checks
+import all ProverX64V3Clmul.Whir.Open.Positions.Checks
 public import ProverX64V3Clmul.Whir.Open.HeapWalk.Grow
 public import ProverX64V3Clmul.Ntt.Transpose.Contract
 import ProverAsm.Heavy

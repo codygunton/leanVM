@@ -144,6 +144,7 @@ theorem ofNat_word_0 {d : DataMem} {a : BitVec 64}
 section
 variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input}
   {R : BitVec 64 → Prop} {r : Run}
+variable {O : BitVec 64 → Prop} [Ctx.OutOk c O]
 
 /-- The element's alias of a cut whose region `6` is the element. -/
 theorem alias_elem {B : Cut2} (h6 : B.rs[6]? = some (41, 48)) {g : Nat → BitVec 64} {d : MachineData}
@@ -217,12 +218,12 @@ theorem region_get {A : Cut2} {r j n : Nat} (h : A.rs[r]? = some (j, n)) {k : Na
 theorem fresh2_elem (he : EntryBase c x R) (hr : RunOk PR c x r) {A B : Cut2}
     (hrs : A.rs.take 6 = baseRs) (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out H A P g s (rtRel c.σ₀.own))
+    (hA : At2 c.k c.m0 frameSize O H A P g s (rtRel c.σ₀.own))
     (hb6 : ∀ r < 6, (B.regions g')[r]? = (A.envAt c.k g s.data).regions[r]?)
     (hlen : B.rs.length = 7) (hborn : 6 ∈ B.born) {todo : List HeapBlock} {d : MachineData}
     (hrt : Rt c todo r.dh d.dmem) (hwb : r.wblk ∈ todo) {i : Nat} (hi : i < r.wlen)
     (h6 : (B.regions g')[6]? = some (r.elem i, 48)) {p : Nat} (hp : 6 ≤ p) :
-    Fresh2 c.m0 d c.Out B g' p := by
+    Fresh2 c.m0 d O B g' p := by
   obtain ⟨σ, hn, ht⟩ := hrt
   have := hr.wcap.1
   refine fresh2_blk he hrs hlab hA hb6 (fun r h1 h2 ↦ by rw [show r = 6 by omega]; exact hborn) hn ht
@@ -238,13 +239,13 @@ theorem fresh2_elem (he : EntryBase c x R) (hr : RunOk PR c x r) {A B : Cut2}
 theorem fresh2_col (he : EntryBase c x R) (hr : RunOk PR c x r) {A B : Cut2}
     (hrs : A.rs.take 6 = baseRs) (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out H A P g s (rtRel c.σ₀.own))
+    (hA : At2 c.k c.m0 frameSize O H A P g s (rtRel c.σ₀.own))
     (hb6 : ∀ r < 6, (B.regions g')[r]? = (A.envAt c.k g s.data).regions[r]?)
     (hlen : B.rs.length = 8) (hborn : 6 ∈ B.born ∧ 7 ∈ B.born) {todo : List HeapBlock}
     {d : MachineData} (hrt : Rt c todo r.dh d.dmem) {i j : Nat} (hwb : r.wblk ∈ todo)
     (hcb : r.cblk i ∈ todo) (hne : r.wblk ≠ r.cblk i) (hi : i < r.wlen) (hj : j < r.nc i)
     (h6 : (B.regions g')[6]? = some (r.elem i, 48)) (h7 : (B.regions g')[7]? = some (r.colA i j, 24))
-    {p : Nat} (hp : 6 ≤ p) : Fresh2 c.m0 d c.Out B g' p := by
+    {p : Nat} (hp : 6 ≤ p) : Fresh2 c.m0 d O B g' p := by
   obtain ⟨σ, hn, ht⟩ := hrt
   have := hr.wcap.1
   have hsh := hr.shape i hi
