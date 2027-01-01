@@ -140,7 +140,7 @@ theorem callocTo (h : CallocSpec rt S) {n : Nat} (hn : 8 ≤ n) :
         BytesAt m'.dmem (reg m' .rax) (List.replicate n 0)) := by
   intro σ m ⟨hc, h1, h2⟩
   have hnn : (reg m .rdi).toNat * (reg m .rsi).toNat = n := by rw [h1, h2, Nat.mul_one]
-  refine (h σ m ⟨hc.pre, by rw [hnn]; omega, hc.df⟩).mono fun st ⟨e1, e2, ⟨σ2, ⟨hpost, hres, hhole⟩, hz⟩, hdf⟩ ↦
+  refine (h σ m ⟨hc.pre, by rw [hnn]; omega, .of hc.al hc.df⟩).mono fun st ⟨e1, e2, ⟨σ2, ⟨hpost, hres, hhole⟩, hz⟩, hdf⟩ ↦
     .inl ⟨e1, e2, σ2, mal (reg st.data .rax) n, ?_, rfl, ?_⟩
   · rw [hnn] at hres
     have hE : ∀ came : List Blk, σ2.live.Perm (came ++ σ.live) → (∀ b ∈ came, ∀ a, InRange b.1 b.2 a →
