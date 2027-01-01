@@ -1,6 +1,7 @@
 import ProverAsm.P02CertSrc.P02Fixed
 import ProverAsm.P02CertSrc.StopsHost
 import ProverAsm.P02CertSrc.LibStops
+import ProverAsm.P02CertSrc.ListsOfFile
 import ProverAsm.P02CertSrc.OldGot
 import ProverAsm.Runtime.X64.LinkedAppend
 import ProverAsm.Runtime.X64.ProverLayout
@@ -15,11 +16,9 @@ The program that P.08 speaks of is the linked file **with the C library** at the
 
 For the layout `X ++ lib` of `LibAddrs` the rest is here:
 
-- `proverLayoutOk_append`: the one check on the layout `X` gives it for `X ++ Y` (the library only adds sections of its own);
 - `labelsAlone_stopLabels`: `stopsApart`, the sections' own numbers (`ownOk`) and an address for each of the two imported entries give `LabelsAlone stopLabels` (`labelsAlone_of_stopsApart`);
 - `ends_of_lib`: `endsApart` of the layout with the library gives `LabelsAlone poolEnds` (`labelsAlone_poolEnds`), the same three functions of std as `poolEndLabels`, where `POOL`'s setup can end;
 - `imported_isSome`: each import that is not weak has an address in the layout with the library;
-- `lib_keys_ne`: no label of the library is the label `l` if no import is.
 -/
 
 namespace Frozen.P08
@@ -122,34 +121,7 @@ theorem labelsAlone_stopLabels (hX : lay.structuralOkExt spec X = true) (hown : 
       rw [ha] at h1
       exact absurd (List.contains_iff_mem.mp h1) hm
 
-/-- **The one check on the layout stays when sections are appended** whose data follows the checked ones. -/
-theorem proverLayoutOk_append {Y : List (FlatSec Instr ConstExpr)}
-    (hD : dataSecs spec lay (X ++ Y) = dataSecs spec lay X ++ Y) (h : proverLayoutOk spec lay X = true) :
-    proverLayoutOk spec lay (X ++ Y) = true := by
-  unfold proverLayoutOk at h ⊢
-  obtain ⟨hc, hd⟩ := Bool.and_eq_true_iff.mp h
-  refine Bool.and_eq_true_iff.mpr ⟨?_, ?_⟩
-  · unfold proverCodeOk at hc ⊢
-    obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp hc
-    refine Bool.and_eq_true_iff.mpr ⟨h1, List.all_eq_true.mpr fun f hf ↦ ?_⟩
-    have := List.all_eq_true.mp h2 f hf
-    simp only [Bool.or_eq_true, List.any_append] at this ⊢
-    tauto
-  · rw [hD]
-    exact linkedOk_append hd
-
 end
-
-/-- **`dataSecs` of the checked layout with sections appended.** -/
-theorem dataSecs_gap {fs : List FnAt} {ts : List TabAt} {X Y : List (FlatSec Instr ConstExpr)} :
-    dataSecs (specOf fs ts) (layOf fs ts) (X ++ Y) = dataSecs (specOf fs ts) (layOf fs ts) X ++ Y := by
-  have hr := raw_gap (fs := fs) (ts := ts) (X := X) (Y := Y)
-  have hr0 := raw_secs (fs := fs) (ts := ts) (Xs := X)
-  have hr' : (layOf fs ts).rawSectionsExt (specOf fs ts) (X ++ Y) = (layOf fs ts).rawSectionsExt (specOf fs ts) X ++ Y := by
-    rw [hr, hr0]
-  unfold dataSecs
-  rw [hr']
-  exact List.drop_append_of_le_length (by rw [hr0]; simp [specOf])
 
 section
 variable {imps wk : List Kraken.Label} {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)}
@@ -168,17 +140,6 @@ theorem imported_isSome {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (Flat
     have hc' : codeTab (B ++ lib) = codeTab B ++ codeTab lib := List.flatMap_append
     rw [hr, hc']
     exact List.mem_append_right _ hc
-
-/-- **No label of the library has the number of `l`**, if no import has. -/
-theorem lib_keys_ne (h : LibAddrs imps wk E lib) {l : Label} (hne : ∀ i ∈ imps, labelKey i ≠ labelKey l) :
-    (∀ e ∈ labelTab lib, e.1 ≠ labelKey l) ∧ ∀ e ∈ codeTab lib, e.1 ≠ labelKey l := by
-  have key : ∀ e ∈ codeTab lib, e.1 ≠ labelKey l := fun e he ↦ by
-    obtain ⟨⟨l', hl', hk⟩, -⟩ := codeTab_entry h.own he
-    rw [hk]
-    exact hne l' (h.known l' (List.mem_flatMap.mpr ⟨_, List.mem_flatMap.mp hl' |>.choose_spec.1, (List.mem_flatMap.mp hl' |>.choose_spec.2)⟩))
-  refine ⟨fun e he ↦ ?_, key⟩
-  obtain ⟨s, hs, hv⟩ := List.mem_flatMap.mp he
-  exact key e (List.mem_flatMap.mpr ⟨s, hs, labelsFrom_sub _ _ _ _ hv⟩)
 
 
 /-- **`FileFacts` for the linked file with the library**: from `LibAddrs` and the facts that the certificate shows of the file. `hownB`: the sections of the file's part agree with themselves; `hst`: the two imported stop entries are imports and not weak;

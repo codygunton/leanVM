@@ -149,7 +149,7 @@ theorem hdrFinish {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
     (hfk.slotWord hj hnw (o := 20) (by decide) (by decide) (by omega) hb.pc)
     (hfk.slotWord hj hnw (o := 92) (by decide) (by decide) (by omega) hfpW) he3 hepc hefp hL
     (hC.of_frame (fun hle hw ↦ hfk.slotWord hj hnw (by have : frameBytes = 2696 := rfl; omega)
-      (by decide) (.inl (by omega)) hw) hrK h12x hL)
+      (by decide) (.inl (by omega)) hw) hrK h12x hL) hcsE hbrE hmod
     fun m' hrsp' hdf' hk' hvec hag hnewH hcnt' hfs hchg ↦ ?_
   obtain ⟨-, hNC⟩ := newChunkPushOk c.rt c.S c s' L m m1 D.j n e rfl rfl hon hj htab
     hn hmod hsl1 hce1 hrdi1

@@ -11,9 +11,9 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 
 /-!
-# P.05 and P.09/P.10 (form B) on a record: one call of Prove
+# P.05 and P.09/P.10 on a record: one call of Prove
 
-`pool_at_run_masked` (P.05, `Execute/ExecOnce/RowsMasked.lean`) and `BuildEach` (P.09 and P.10, form B: the statement of
+`pool_at_run_masked` (P.05, `Execute/ExecOnce/RowsMasked.lean`) and `BuildEach` (P.09 and P.10: the statement of
 `prove_build_each`, `Shim/P0910/BuildStatement.lean`) take the same premises at Prove's call; `BuildEach` adds the placements of
 `execute_once`, `segments::run` and `execute`'s memory walk, `md.Ok x.adv`, and the execution `r` itself.
 
@@ -126,7 +126,7 @@ def p05 : Row where
   stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
   premises := (proveCallPremises "B").map (Premise.renameTo callKeys)
 
-/-- **P.09/P.10** (form B), `BuildEach`.
+/-- **P.09/P.10**, `BuildEach`.
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
 1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the

@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # The sites that stop only at a failed allocation, in the form `SpecOrAllocIf` (C12.18)
 
-`rawVecNullFailureSource`, corrected, is the contract's form `SpecOrAllocIf c` (`AllocStop.lean`): the run returns, or it
+The source of a failed growth is said in the contract's form `SpecOrAllocIf c` (`AllocStop.lean`): the run returns, or it
 is at a stop that is an allocation failure (`handle_alloc_error`, or `handle_error` with a layout's alignment in RDI),
 unless the size bound `c` fails, which is the capacity overflow. A contract that stops only at a failed allocation
 (`SpecOrFail`, `FailStop.lean`) has it for every `c`: the padding of the tables, `GPowInit`'s reserve, the driftsort

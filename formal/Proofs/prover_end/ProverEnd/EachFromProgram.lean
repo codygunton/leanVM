@@ -35,7 +35,7 @@ that its binary meets these premises is an assumption of its own.
 
 **Not said**: that a call returns a proof. Nothing is said after 2658. That no earlier state is at the same address. A stop inside a setup, in `layout_of` or inside `segments::run` names its call by a possible run. The six fills on the way to 2658 are not named, and nothing is said of a later call.
 
-**A premise that the release build does not meet today.** `ListPlaced` is false for it: the theorems say nothing of it.
+**A premise that the release does not meet today.** `ListPlaced` is true of the linked test file of P.02 and false of the released library, which is another build (another allocator, compiler and link step). The theorems say nothing of the release.
 -/
 
 namespace ProverEnd

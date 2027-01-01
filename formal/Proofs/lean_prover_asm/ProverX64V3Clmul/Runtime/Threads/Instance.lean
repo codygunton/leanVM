@@ -18,7 +18,7 @@ recorded process's `lib` is `ProverAsm/P03Rec/Library.lean`'s (it needs the reco
 |---|---|---|
 | `hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []` (`NoCodeAt lib`) | any `lib` with a place at a label of a section of the host | **FALSE**: `not_noCodeAt_import` (a library entry, `syscall` among them: `StartLibs.sys`), `not_noCodeAt_sec` / P03's `stub_hlib` (the image's stub `__tls_get_addr@PLT`: `StartLibs.tlsLib`) |
 | `lib` apart from the program's segments (`LibOffSecs`) | `lib := InSecs libSecs`, the library's sections | proved: `libCode_apart`, from the layout's check alone |
-| `lib (label! "__tls_get_addr@PLT")` (`StartLibs.tlsLib`, `TlsCalls`, `SiteLib`) with `LibOffSecs` | the stub is a section of the image (`Code.stubSec ∈ Xs`) | **FALSE** together: `not_lib_of_image`, P03's `stub_not_lib`. Ruled fix: key the TLS call at the library's `__tls_get_addr`, the stub a program step |
+| `lib (label! "__tls_get_addr@PLT")` (`StartLibs.tlsLib`, `TlsCalls`, `SiteLib`) with `LibOffSecs` | the stub is a section of the image (`Code.stubSec ∈ Xs`) | **FALSE** together: `not_lib_of_image`, P03's `stub_not_lib`. The way out: key the TLS call at the library's `__tls_get_addr`, the stub a program step |
 | `LibModel rt Call L.errnoOff` (`LibContracts`) | `libApart`, `startApart`: the recorded host's `lib_apart`, `start_apart` (`P03Rec/Library.lean`) | the two apart clauses proved (recorded host); the contract clauses OPEN: trusted of glibc, no `Call : LibCalls G` defined (no model of the library's state `G`) |
 | `OwnApart Call (ThreadsOwn L)` | — | OPEN: no `Call`, no `L` |
 | `ThreadsAt lib Call Spawn L S0` | — | OPEN: no `S0`, `Spawn` or `L`; the threads' stacks, blocks and `fs` bases are the recorded process's (the real-run kit, branch `realrun-kit`), not the certificate's |
@@ -27,8 +27,8 @@ recorded process's `lib` is `ProverAsm/P03Rec/Library.lean`'s (it needs the reco
 | `hlib` over the program's part only (`LibOffSecs progSecs lib`) WITH the sequential contracts (`MemcpySpec`, `MemsetSpec`, `MemSpecs`, the allocator's, `RuntimeContracts`) on one host | P.02's host with a library part `lib` | the first proved for every `lib` (`libCode_apart`); the contracts hold vacuously at most where `lib` is the recorded placeholders (`spec_data_sec`); with glibc's code as `lib` (which `LibAddrs` allows, its code being free) they are OPEN: no `lib` with the library's code exists (the library's constant bytes: `Runtime.Fixes`, `Runtime/X64/CallRule.lean`), and the contracts are trusted or lane B's |
 
 **The two on one host.** A host without the library's code makes `hlib` true and the contracts false (a step at a
-directive-free place stays put). P.02's host has the library's sections, so `hlib` in its old form is false there
-(`not_noCodeAt_import`) and holds in its new form, over the program's sections (`libCode_apart`). The contracts then
+directive-free place stays put). P.02's host has the library's sections, so `hlib` as `NoCodeAt lib` is false there
+(`not_noCodeAt_import`), and as `LibOffSecs`, over the program's sections, it holds (`libCode_apart`). The contracts then
 rest on what code `lib` carries: with the recorded placeholders they fail (`spec_data_sec`, given a state of the
 precondition that returns elsewhere); with glibc's code they are the open obligation.
 -/

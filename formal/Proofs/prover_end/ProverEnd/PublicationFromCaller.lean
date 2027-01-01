@@ -24,7 +24,7 @@ No instance picks the layout: `shimShape` is no instance in this file.
 
 **Random bytes.** `start` does not run, so its request for random bytes is not in this call. By reading, the setup of `TOPOLOGY` (`perf_cores`) makes one itself, if it runs and the thread's `KEYS` are not drawn. Its contract (`TopologyInitSpec`), a premise, has a named end for a request that does not return (`TopologyInitEnd`).
 
-**A premise that the release build does not meet today.** `ListPlaced` is false for it: the theorems say nothing of it.
+**A premise that the release does not meet today.** `ListPlaced` is true of the linked test file of P.02 and false of the released library, which is another build (another allocator, compiler and link step). The theorems say nothing of the release.
 -/
 
 namespace ProverEnd

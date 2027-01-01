@@ -2,12 +2,12 @@ import ProverX64V3Clmul.Shim.P0910.Build
 import ProverAsm.Heavy
 
 /-!
-# P.09 and P.10: the corrected text against the landed one
+# P.09 and P.10: the statement and the theorem that proves it
 
-`Deployment.P09.Target.p09` is the text of both rows (form B of `drafts/w0-land/p0910/DECISION.md`, appendix 2), word for word the statement
+`Deployment.P09.Target.p09` is the text of both rows, word for word the statement
 `ProverAsm.Wave0.Build.BuildEach` (`Shim/P0910/BuildStatement.lean`) under its file's opens, so `ProverAsm.Wave0.Build.p09` proves it
 (`p09_holds`). `Deployment.P10.Target.p10` is the same text: P.09's part is the window at 1856, P.10's the join at 2009 and the packet at 2656 and
-2658. The texts that were fixed first are `ProverAsm.Wave0.Build.Frozen.P09` and `.P10` (`Shim/P0910/Frozen.lean`).
+2658. `ProverAsm.Wave0.Build.Frozen.P09` and `.P10` (`Shim/P0910/Frozen.lean`) are other texts of the two rows, kept as a record.
 -/
 
 namespace Deployment.P09.Target
@@ -27,28 +27,21 @@ open ProverAsm.Runtime.Hrk (HrkCallsOn PathMaskAt Seen)
 
 /-- **P.09: one execution of Prove comes to the build's start, and from there to the window at 1856**, or a stop of the build before the window
 with its claim (`CutOrStop`); or it is at no state at 118 with `BuildStart`, and Prove returned, or it is at a listed state, or `start` got no random
-bytes: they were refused, are asked again for ever, or a request has no answer (`BuildOrStartEnd`). The text was corrected on 31
-December 2026.
+bytes: they were refused, are asked again for ever, or a request has no answer (`BuildOrStartEnd`).
 
-**The reason.** The text that was fixed first (`drafts/wave0/Build.lean:354` for `P09`, `:470` for `P10 := BuildReturn true`,
-ported word for word in `Shim/P0910/Frozen.lean`) starts at directive 118 of `prove_execution`, for every state with `Entry`. It can not be
-proved from its premises: the run from 118 needs, at 118, clauses that the fixed text does not give (`P09Gaps`, `P10Gaps`: the placed code of the
-whole run, the stacks of `ColdLibsDf`, the link, bytes and mapping of the whole image `proveImageAll` where `Entry` speaks of `proveImage`, the
-clauses of `BuildRest`, `TABLES` built for P.09). `p09_frozen` and `p10_frozen` derive the fixed texts from the landed run with exactly these
-clauses as hypotheses.
+**Why it starts at Prove's entry.** The run from directive 118 of `prove_execution` needs, at 118, facts that `Entry` does not give (`P09Gaps`, `P10Gaps`: the placed code of the whole run, the stacks of `ColdLibsDf`, the
+link, bytes and mapping of the whole image `proveImageAll` where `Entry` speaks of `proveImage`, the clauses of `BuildRest`, `TABLES` built for P.09). From the entry of the C shim `leanvm_prover_prove` they are conclusions
+at 118 (`BuildStart`), and so is `Entry`. So it speaks of one execution `r` from there, and says nothing of a state at 118 that the execution does not reach with `BuildStart`. A text that starts at 118 for every state with
+`Entry` can not be proved from its premises (`Frozen.P09`, `Frozen.P10`; `p09_frozen` and `p10_frozen` derive them with exactly these facts as hypotheses).
 
-**Where it is weaker than the first text.** It starts at the entry of the C shim `leanvm_prover_prove`, for one execution `r` from there, not
-at 118 for every state with `Entry`: it says nothing of a state at 118 that the execution does not reach with `BuildStart`. It has more
-premises: the legal call of the shim (`LegalCall`), the library's contracts and stacks (`ProveLibraryDf`, with `LibDf`, `GetenvDbgProfSpec`,
-`h1`–`h3`), the tables' label at a nonzero address (`hT0`), the contracts of the five functions for random bytes on the execution (`HrkCallsOn`), the
-path's constant at the entry (`PathMaskAt`), the executor's read-only objects (`ExecOnlyAt`), the statement's executor halting with its replay's
-facts, and `md.Ok x.adv`. It has more ends: Prove's return before `cpu::prove`'s call (`EarlyBack`), its return with status 18 (`LateBack`), the
-stops of `RunStop`, and the three ends of `start` without random bytes (`StartRefusedAt`, `StartEndlessAt`, `StartBlockedAt`). Two constants say less than
-at the frozen base `eb503720c489`: `TraceAt` (the bytecode counts' buffer a `Vec32At`, alignment 4) and `LinkOk` (tables of equal bytes may share
-an address).
+**Premises.** The placed code, the link, and the executor's read-only objects (`ExecOnlyAt`); the legal call of the shim (`LegalCall`); the library's contracts and stacks (`ProveLibraryDf`, with `LibDf`,
+`GetenvDbgProfSpec`, `h1`–`h3`); the tables' label at a nonzero address (`hT0`); the contracts of the five functions for random bytes on the execution (`HrkCallsOn`), and the path's constant at the entry (`PathMaskAt`); the
+statement's executor halts, with its replay's facts; and `md.Ok x.adv`.
 
-**Where it is stronger.** The clauses of `P09Gaps` and `P10Gaps` are conclusions at 118 (`BuildStart`), not premises, and `Entry` is a
-conclusion too. `PoolPlaces` says more (`words : WordsOff`), at 118, 2656 and 2658.
+**The other ends.** Prove's return before `cpu::prove`'s call (`EarlyBack`), its return with status 18 (`LateBack`), the stops of `RunStop`, and the three ends of `start` without random bytes (`StartRefusedAt`,
+`StartEndlessAt`, `StartBlockedAt`).
+
+**What is allowed at 118.** The bytecode counts' buffer has alignment 4, not 8 (`TraceAt`), and tables of equal bytes may share an address (`LinkOk`).
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
 1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
@@ -94,8 +87,8 @@ end Deployment.P09.Target
 namespace Deployment.P10.Target
 
 /-- **P.10: from the window, the join at 2009, the packet at 2656 and, after the trace's drop, at 2658**, or a stop of the build after the cuts
-it passed and before the next one with its claim. The text was corrected on 31 December 2026; it is P.09's (`Deployment.P09.Target.p09`), one statement for both rows, with the reason
-and the comparison given there.
+it passed and before the next one with its claim. It is P.09's (`Deployment.P09.Target.p09`), one statement for both rows; its premises and
+its other ends are explained there.
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
 1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
