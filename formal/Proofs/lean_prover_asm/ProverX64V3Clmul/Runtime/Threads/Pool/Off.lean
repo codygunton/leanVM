@@ -1442,6 +1442,28 @@ theorem worker_off_park {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f :
   obtain ⟨t, ht, hr, hat, -⟩ := ppos_back H hpos hB
   rcases hat with h | h <;> exact ⟨t, ht, hr, h.rsp, h.pk.r14⟩
 
+/-- **What the parking path leaves buffered** (`off_foot` for a parking, `OffBuf`'s second case): under `ParkHyp`
+with `F` outside `B` (so the path's writes are all of `B`), its buffer naming only `B` at the parking's entry `n₀`,
+the worker's buffer names only `B` at every `m` before which it met no stop entry and no way back. -/
+theorem park_buf {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
+    {cur wp tb off : BitVec 64} {F B : BitVec 64 → Prop} (H : ParkHyp Call k r i f rt cur wp tb off F)
+    (hFB : ∀ q, ¬ F q → B q) {n₀ : Nat} {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀)
+    (hr₀ : t₀.mode = .run) (htb : t₀.tb = tb) (hpark : ParkAt k f.sp f.p f.cura f.q56 t₀.st (Vw r i n₀))
+    (hw : f.w64 = reg t₀.st.data .r13) (hb0 : BufIn r i n₀ B) :
+    ∀ m, n₀ ≤ m → (∀ m', n₀ < m' → m' < m → ¬ Back k r i m') → (∀ m', n₀ ≤ m' → m' < m → ¬ StopAt r i m') →
+      BufIn r i m B := by
+  intro m
+  induction m with
+  | zero => intro h _ _; rw [show n₀ = 0 by omega] at hb0; exact hb0
+  | succ m ih =>
+    intro hm hbk hst
+    rcases Nat.eq_or_lt_of_le hm with e | hlt
+    · rw [← e]; exact hb0
+    have hq := (park_run H ht₀ hr₀ htb hpark hw m (by omega) (fun m' h1 h2 ↦ hst m' h1 (by omega))
+      (fun m' h1 h2 ↦ hbk m' h1 (by omega))).1
+    exact bufIn_next (ih (by omega) (fun m' h1 h2 ↦ hbk m' h1 (by omega)) (fun m' h1 h2 ↦ hst m' h1 (by omega)))
+      fun hIS e he ↦ ((hq hIS).2 e he).imp id fun h y hy ↦ hFB _ (h y hy)
+
 end
 
 end ProverAsm.Threads.Pool
