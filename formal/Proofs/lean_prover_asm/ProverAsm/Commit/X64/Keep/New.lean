@@ -107,17 +107,24 @@ theorem c0_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   have := hz.1
   omega
 
+omit [Host] in
+/-- The commitment's sizes meet `new`'s assertions. -/
+theorem keep_args [Kraken.Labels] (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+    NewArgs (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 :=
+  new_args h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (start_vals h).2.2.2.2.2.1 (start_vals h).2.2.2.2.2.2
+
 /-- **`new`'s call to `cN`**: from `w0`'s leaf at the call, `new`'s contract (with `Sr + 8 ≤ S` bytes of stack)
-returns at `cN` with `PN`, or the run stops. -/
-theorem new_call {rt' : Runtime} (hw : Weaker rt rt') {F : Prop}
+returns at `cN` with `PN`, or the run is at one of the contract's stops `Stp`. -/
+theorem new_callIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → Prop}
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
-    (hnew : NewSpecAt rt rt' F Sr lanes (2 ^ codeLogOf m0)) {st st1 : MachineState}
+    (hnew : SpecVia Stp (Kraken.label! newLabel) (NewPre rt Sr σ0 (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64)
+      (NewPostAligned rt' Sr σ0 lanes (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64)) {st st1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st (rtRel σ0.own))
     (hm : Match (c0.envAt k (startG m0) st.data) w0.S5 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! newLabel) (hret : retOf st1.data = Host.addrOf (k + 3314)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cN
       (PN rt' σ0 T pool wp cell sc lanes m0) (gC σN [] [] (c0.envAt k (startG m0) st.data) st2.data) st2 (rtRel σ0.own)
-        ∨ KeepStop F m0 st2)
+        ∨ Stp st2)
       st1 := by
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
@@ -199,14 +206,11 @@ theorem new_call {rt' : Runtime} (hw : Weaker rt rt') {F : Prop}
       rfl
     · exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 8 (Nat.min_le_right _ _)) (by decide)
     · exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 8 hnl64) (by decide)
-  have h57 : proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0 ≤ 57 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hargs : NewArgs (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 := new_args h57 hnl1 hnl64
   replace h := h.weak hw
   replace hrt1 := hrt1.weak hw
-  refine (At2.callS (σ := σN) (res := []) (resM := []) (p := 5) (lim := limN) (clim := [(0, 1352, 1680)])
+  refine At2.callS (Stp := Stp) (σ := σN) (res := []) (resM := []) (p := 5) (lim := limN) (clim := [(0, 1352, 1680)])
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
-    hA hm ⟨hpc, hret⟩ (hnew σ0 _ _ _) hpre rfl hok fun st2 hq => ?_).mono fun _ =>
-      Or.imp_right fun ⟨h1, h2⟩ => ⟨h1, h2.imp_right fun hn => absurd hargs hn⟩
+    hA hm ⟨hpc, hret⟩ hnew hpre rfl hok fun st2 hq => ?_
   obtain ⟨σ', np, up, ups, hpost, hng, hkl, hnl, hdf2, hbuild, hfresh, hpw, hhk, hal⟩ := hq
   rw [hrdi] at hbuild hfresh hpw
   refine ⟨CallEff.of_rt_in hpost hk1.rel (fun _ ha => .inl ha) (fun a ha => .inl (outK_own h hS8 ha))
@@ -251,10 +255,26 @@ theorem new_call {rt' : Runtime} (hw : Weaker rt rt') {F : Prop}
   · show lanes1S.eval (c0.envAt k (startG m0) m0) = _
     exact lanes1S_eval h24 h25 hL (by unfold codeLogOf at hN; omega) hnl1
 
-end
+/-- `new_callIn` with the stops of `KeepStop`. -/
+theorem new_call {rt' : Runtime} (hw : Weaker rt rt') {F : Prop}
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+    (hnew : NewSpecAt rt rt' F Sr lanes (2 ^ codeLogOf m0)) {st st1 : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st (rtRel σ0.own))
+    (hm : Match (c0.envAt k (startG m0) st.data) w0.S5 st1.data)
+    (hpc : st1.pc = Kraken.Labels.label! newLabel) (hret : retOf st1.data = Host.addrOf (k + 3314)) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cN
+      (PN rt' σ0 T pool wp cell sc lanes m0) (gC σN [] [] (c0.envAt k (startG m0) st.data) st2.data) st2 (rtRel σ0.own)
+        ∨ KeepStop F m0 st2)
+      st1 := by
+  have hargs := keep_args h
+  exact (new_callIn hw h hSr (hnew σ0 _ _ _) hA hm hpc hret).mono fun _ =>
+    Or.imp_right fun ⟨h1, h2⟩ => ⟨h1, .inl ((h2.resolve_right fun hn => hn hargs).imp_right FailStop.alloc)⟩
 
 end
 
+end
+
+#guard_axioms new_callIn
 #guard_axioms new_call
 
 end ProverAsm.Commit.X64.Keep

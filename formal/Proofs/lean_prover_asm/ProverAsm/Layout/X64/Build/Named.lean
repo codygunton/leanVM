@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Layout.X64.Build.Stops
 public import ProverAsm.Runtime.X64.StageStop
-public import ProverX64V3Clmul.Runtime.SetupStopIn
+public import ProverAsm.Runtime.X64.Reach
 
 /-!
 # The build's stops with their causes: the kit
@@ -48,12 +48,6 @@ end
 public section
 
 variable [Host] {G : Stage} {Stp : MachineState → Prop} {a : ProverAsm.Contract.Layout.BuildArgs}
-
-/-- A run of the proofs is a possible run of the statement. -/
-theorem Runs.reaches {x y : MachineState} (h : Runs Host.exe x y) : Reaches x y := by
-  induction h with
-  | refl a => exact .refl a
-  | step _ h2 h3 _ ih => exact .step h2 h3 ih
 
 /-- **`StopOk` gives `StopOkC`** for a stage whose calls all end at a failed allocation: it asks more of `Stp`. -/
 theorem StopOkC.of_stopOk [h : StopOk Stp a] (hx : ∀ s ∈ G.libs, ∀ st, s.exit st → FailStop st) :

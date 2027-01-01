@@ -400,7 +400,7 @@ theorem fill_of_chain {F : Prop} (c : Env0 rt S σ0 dim m0) {st : MachineState} 
 theorem fill_ok {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineState}
     (h : AM1 k rt F S σ0 dim m0 st σ) :
     Eventually (step1 Host.exe) (fun s => AtB18 k rt S σ0 dim m0 σ (reg st.data .rax) s ∨
-      (AtStop s ∧ F ∧ AllocStop s)) st := by
+      (F ∧ FailStop s)) st := by
   have hl := c.dim_le
   obtain ⟨hc4, hc16, -, -, -, -⟩ := conds dim (by omega)
   have hcore : Core rt S σ0 dim m0 σ st.data := ⟨h.rsp, h.traj, h.hdim, h.pushed, h.df⟩
