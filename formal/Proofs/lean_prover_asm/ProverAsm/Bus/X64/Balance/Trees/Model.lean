@@ -405,6 +405,19 @@ theorem leavesOf_tree (h : HonestBus a.L a.colsA) (l : Fin 3) : LeavesOf (sideLe
     rw [hones] at hr
     exact hap.2 r hr
 
+/-- **Each range ends in the tree**: it lies in a block, and the block in the side's leaves. -/
+theorem ones_le (h : HonestBus a.L a.colsA) (l : Fin 3) : ∀ r ∈ (leavesM a s l).ones, r.2 ≤ 2 ^ busDepth a.L := fun r hr ↦ by
+  have hr : r ∈ (treeM a s l).ones := hr
+  rw [tree_eq] at hr
+  unfold onesOf at hr
+  rw [List.mem_mergeSort] at hr
+  obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hr
+  rw [List.mem_filter, List.mem_filter, decide_eq_true_iff] at hb
+  obtain ⟨⟨hb, hs⟩, -⟩ := hb
+  have h1 := (tiling_leafBlocks (sidesM a s) a.cols.length (sides_offsets a s)).inside b hb
+  have h2 := (lenOf_fit (s := s) h (show b.side < 3 by rw [hs]; exact l.isLt)).1
+  exact Nat.le_trans h1 h2
+
 /-- Every slot after the serial pass is a scalar. -/
 theorem levels2_scal {k : Nat} (hk : k < 3) : ((scal (levelAt (levels2 a s) k l)).map some).toArray = levelAt (levels2 a s) k l := by
   have hg := buildLeaves_target (sidesM a s) a.colsA (publicCols a.L.bytecode.toArray) (sides_offsets a s) l
@@ -422,6 +435,7 @@ end
 
 #guard_axioms leavesOf_tree
 #guard_axioms levels2_scal
+#guard_axioms ones_le
 
 end
 
