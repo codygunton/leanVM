@@ -1421,6 +1421,9 @@ not yet proved, but `repl_lockGen`):
     by `parkWr_gen` from `ParkLayAt`), left only the start's writes off the generation (`hwS`, as `startWr_offFs`'s
     `hw` for the words).
 
+**Merge**: fork main `dfbd8ca8ff` (MemModel's `Step.wake` with the off-queue set) merged into `53a0b80899` without
+conflict; `fix-place-index` changed nothing; every Threads module builds.
+
 **Open in item 2 (`hsite`/`hent0` before `s`):** `OpenWindow` makes the run per window (the entry word closed
 before `a`), so "before `s`" is `[0, a)` (thread 0's code from the previous site's end: POOL's setup) and `[a, s)`.
 With `a` the landing of the counter's `0` (`ctr_window_start`) and `s ≥ a` (take `s := max (m₀ + 1) a`, `open_upto`
