@@ -761,11 +761,11 @@ theorem last_step {logN lf : Nat} {B : List E → E} {i : Nat} {level : Whir.Lev
       Accepts ((VerifierProgram.require c).bind f) T sq cs → c := by
     intro c _ γ f T sq cs h
     by_contra hc
-    rw [VerifierProgram.require, if_neg hc] at h
+    rw [VerifierProgram.require, ite_eq_right hc] at h
     exact h
   have hreq : ∀ {c : Prop} [Decidable c] {γ : Type} {f : Unit → VerifierProgram γ}, c → (VerifierProgram.require c).bind f = f () := by
     intro c _ γ f hc
-    rw [VerifierProgram.require, if_pos hc]; rfl
+    rw [VerifierProgram.require, ite_eq_left hc]; rfl
   rw [hreq (hc1 hacc')] at hrun
   -- the tail
   rw [foldRoundsA, Script.bind_assoc] at hrun
@@ -787,7 +787,7 @@ theorem last_step {logN lf : Nat} {B : List E → E} {i : Nat} {level : Whir.Lev
     split at hne
     · exact hne rfl
     · rename_i hc
-      rw [if_neg hc] at this
+      rw [ite_eq_right hc] at this
       exact this
   rw [hlast] at hrun
   refine .inr ⟨ps3, ?_, hrun⟩
