@@ -8,8 +8,8 @@ import ProverAsm.Heavy
 # `additive_ntt_f64::rows`, tag 2: the cuts of the places (756 to 1815)
 
 The code is that of tag 1's places at other directives and with other registers (`PlacesCuts`): R13 has the places, RBX
-`num_ntts`, R15 the sub-blocks. The ghosts are those of `PlacesCuts`, with 70 the address of the sub-blocks, 71 that of the rows built
-and 55 the number of their words.
+`num_ntts`, R15 the sub-blocks. The ghosts are those of `PlacesCuts`, with 70 the address of the sub-blocks, 71 that of the rows built,
+72 the number of their words and 73 the address of `IN_TASK`'s byte.
 -/
 
 namespace ProverAsm.Commit.X64.Rows.Tag2
@@ -29,9 +29,8 @@ def cutsP : List Nat := [797, 786, 848, 872, 1808, 1815]
 
 /-- The captures on the frame, the vector of the rows built, and the words of the code after them. -/
 def capW : List Write :=
-  [⟨0, 24, 8, .var 60⟩, ⟨0, 32, 8, .var 9⟩, ⟨0, 48, 8, .var 36⟩, ⟨0, 56, 8, .var 70⟩,
-    ⟨0, 72, 8, .var 23⟩, ⟨0, 104, 8, .var 23⟩, ⟨0, 224, 8, .ptr 0 264⟩, ⟨0, 232, 8, .ptr 0 552⟩, ⟨0, 240, 8, .var 22⟩,
-    ⟨0, 264, 8, .var 55⟩, ⟨0, 272, 8, .var 71⟩, ⟨0, 280, 8, .var 55⟩, ⟨0, 312, 8, .bin .mul .W64 (.var 21) (.lit 8)⟩,
+  [⟨0, 24, 8, .var 26⟩, ⟨0, 56, 8, .var 70⟩, ⟨0, 64, 8, .var 73⟩, ⟨0, 104, 8, .var 23⟩, ⟨0, 224, 8, .ptr 0 264⟩, ⟨0, 232, 8, .ptr 0 552⟩, ⟨0, 240, 8, .var 22⟩,
+    ⟨0, 264, 8, .var 72⟩, ⟨0, 272, 8, .var 71⟩, ⟨0, 280, 8, .var 72⟩, ⟨0, 312, 8, .bin .mul .W64 (.var 21) (.lit 8)⟩,
     ⟨0, 320, 8, .lit 9223372036854775800⟩, ⟨0, 336, 8, .var 22⟩, ⟨0, 344, 8, .ptr 1 0⟩, ⟨0, 352, 8, .var 36⟩,
     ⟨0, 360, 8, .var 22⟩, ⟨0, 368, 8, .var 25⟩, ⟨0, 376, 8, .ptr 0 224⟩, ⟨0, 384, 8, .ptr 2 0⟩, ⟨0, 392, 8, .ptr 0 352⟩,
     ⟨0, 400, 8, .ptr 0 360⟩, ⟨0, 408, 8, .ptr 0 368⟩, ⟨0, 552, 8, .var 37⟩]
@@ -41,7 +40,7 @@ def pm : Cut2 where
   i := 786
   rs := rs1
   regs := [(.rsp, .ptr 0 8), (.rbp, .var 21), (.rbx, .var 22), (.r15, .var 70), (.rax, .var 24)]
-  words := pushW ++ capW
+  words := pushW ++ capW ++ [⟨0, 32, 8, .var 9⟩]
   dirty := [(0, 0, 608)]
   labels := labs
   ro := [2, 3, 4, 5, 6]

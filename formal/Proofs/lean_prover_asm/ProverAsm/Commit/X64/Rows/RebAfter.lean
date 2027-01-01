@@ -23,8 +23,10 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The ghosts after the dispatch: ghost 57 is the address of `free`'s GOT slot. -/
-def gF [Kraken.Labels] (g : Nat → BitVec 64) (j : Nat) : BitVec 64 := if j = 57 then gotAddr "free" else g j
+/-- The ghosts after the dispatch: ghost 57 is the address of `free`'s GOT slot, ghost 34 that of `IN_TASK`'s
+byte. -/
+def gF [Kraken.Labels] (it : BitVec 64) (g : Nat → BitVec 64) (j : Nat) : BitVec 64 :=
+  if j = 57 then gotAddr "free" else if j = 34 then it else g j
 
 /-- The frame's offsets that `Rebuild::run`'s dispatch keeps. -/
 def offRun (i : Nat) : Bool :=
@@ -287,16 +289,16 @@ theorem at729 (R : RunEnd (h.site.call (2 ^ (N - deep) / 8)) (rbX N start deep m
     (hF : FreePre rt S (own2 σ2 bl) σ2 { m0 with dmem := st.data.dmem } ps msg.length bl) :
     At2 k { m0 with dmem := st.data.dmem } 608 (Out 608 [] (own2 σ2 bl) S { m0 with dmem := st.data.dmem })
       (Hp (own2 σ2 bl) { m0 with dmem := st.data.dmem }) fA
-      (FreeG rt (own2 σ2 bl) { m0 with dmem := st.data.dmem } (gF g) σ2.live) (gF g) st (rtRel (own2 σ2 bl).own) := by
+      (FreeG rt (own2 σ2 bl) { m0 with dmem := st.data.dmem } (gF (sc.tbs 0 + addrOf inTaskDtpoffLabel) g) σ2.live) (gF (sc.tbs 0 + addrOf inTaskDtpoffLabel) g) st (rtRel (own2 σ2 bl).own) := by
   have hc : Std1 nT = true := by decide +kernel
   have hC := h.site.ctx
   have hres := (h.reb.toArmPre.apart (reg m0 .rdi, 24) List.mem_cons_self).2.2
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 608 := base17 h.cut
   have h5 : g 5 = reg m0 .rdi := h.cut.fixed.regs .rdi
-  have hg : ∀ j ≤ 20, gF g j = g j := fun j hj => by
+  have hg : ∀ j ≤ 20, gF (sc.tbs 0 + addrOf inTaskDtpoffLabel) g j = g j := fun j hj => by
     unfold gF
-    rw [ite_eq_right (by omega)]
-  have hb : ∀ r < 7, (fA.envAt k (gF g) st.data).base r = (nT.envAt k g st1.data).base r := fun r hr =>
+    rw [ite_eq_right (by omega), ite_eq_right (by omega)]
+  have hb : ∀ r < 7, (fA.envAt k (gF (sc.tbs 0 + addrOf inTaskDtpoffLabel) g) st.data).base r = (nT.envAt k g st1.data).base r := fun r hr =>
     base7 rfl rfl hg hr
   have hoff : ∀ i, 8 ≤ i → i < 616 → offRun i = true → st.data.dmem.get? (rspOf m0 - BitVec.ofNat 64 608 +
       BitVec.ofNat 64 i) = st1.data.dmem.get? (rspOf m0 - BitVec.ofNat 64 608 + BitVec.ofNat 64 i) := fun i h1 h2 h3 => by
@@ -315,11 +317,11 @@ theorem at729 (R : RunEnd (h.site.call (2 ^ (N - deep) / 8)) (rbX N start deep m
   have b5 : (nT.envAt k g st1.data).base 5 = gotAddr "memcpy" := Env.base_eq (by
     show (nT.regions g)[5]? = some (_, 8)
     rw [region1_eq h.cut hc (by decide)]; rfl)
-  have b7 : (fA.envAt k (gF g) st.data).base 7 = gotAddr "free" := Env.base_eq (n := 8) rfl
+  have b7 : (fA.envAt k (gF (sc.tbs 0 + addrOf inTaskDtpoffLabel) g) st.data).base 7 = gotAddr "free" := Env.base_eq (n := 8) rfl
   refine again h.cut (by decide) rfl R.pc (by decide) rfl (by decide) hg (fun i hi => ?_)
     (held7 hF.ctx hG fun i hi => region1_eq h.cut hc hi)
     (slot7 hF.ctx hG hres rfl rfl ((hg 17 (by decide)).trans h17) ((hg 5 (by decide)).trans h5) rfl)
-    (Cut2.match_of (fun p hp => ?_) (words_again [57] [⟨0, 320, 8, .lit 9223372036854775800⟩, ⟨7, 0, 8, .label "free"⟩]
+    (Cut2.match_of (fun p hp => ?_) (words_again [57, 34] [⟨0, 64, 8, .var 34⟩, ⟨0, 320, 8, .lit 9223372036854775800⟩, ⟨7, 0, 8, .label "free"⟩]
       h.cut.m rfl (by decide) (by decide) hg (fun j hj => ?_) (by decide +kernel) (fun w hw hw' i hi => ?_)
       fun w hw i hi => ?_) (fun p hp => ?_) (fun p hp => ?_) (fun p hp => by cases hp) (fun p hp => by cases hp))
     ⟨R.df, fun _ _ _ => rfl, σ2, ⟨h2.since.disp.1, fun a ha => .inl (.inl ha), fun _ _ hn => hn, rfl, rfl⟩, rfl⟩
@@ -345,11 +347,11 @@ theorem at729 (R : RunEnd (h.site.call (2 ^ (N - deep) / 8)) (rbX N start deep m
     omega
   · have hr := h.cut.m.regs
     simp only [fA, fc, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hp
-    have e2 : (Sym.ptr 2 0).eval (nT.envAt k g st1.data) = (Sym.ptr 2 0).eval (fA.envAt k (gF g) st.data) := by
-      show (nT.envAt k g st1.data).base 2 + _ = (fA.envAt k (gF g) st.data).base 2 + _
+    have e2 : (Sym.ptr 2 0).eval (nT.envAt k g st1.data) = (Sym.ptr 2 0).eval (fA.envAt k (gF (sc.tbs 0 + addrOf inTaskDtpoffLabel) g) st.data) := by
+      show (nT.envAt k g st1.data).base 2 + _ = (fA.envAt k (gF (sc.tbs 0 + addrOf inTaskDtpoffLabel) g) st.data).base 2 + _
       rw [hb 2 (by decide)]
     rcases hp with rfl | rfl | rfl | rfl | rfl
-    · show rspOf st.data = (fA.envAt k (gF g) st.data).base 0 + BitVec.ofInt 64 8
+    · show rspOf st.data = (fA.envAt k (gF (sc.tbs 0 + addrOf inTaskDtpoffLabel) g) st.data).base 0 + BitVec.ofInt 64 8
       rw [hb 0 (by decide), b0]
       exact R.rsp
     · exact R.rbp.trans (hr .rbp (.var 59) rfl)
@@ -357,7 +359,8 @@ theorem at729 (R : RunEnd (h.site.call (2 ^ (N - deep) / 8)) (rbX N start deep m
     · exact R.rcx.trans (hr .r14 (.var 55) rfl)
     · exact (R.r14.trans (hr .r12 (.ptr 2 0) rfl)).trans e2
   · unfold gF
-    rw [ite_eq_right (by simpa using hj)]
+    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hj
+    rw [ite_eq_right hj.1, ite_eq_right hj.2]
   · have hck : ∀ w ∈ fA.words, w ∈ nT.words → (w.r = 0 ∧ ((List.range w.n).all fun i => decide (8 ≤ w.off + i) &&
         decide (w.off + i < 616) && offRun (w.off + i)) = true) ∨ (w.r = 4 ∧ w.off = 0 ∧ w.n = 8) ∨
         (w.r = 5 ∧ w.off = 0 ∧ w.n = 8) := by decide +kernel
@@ -373,15 +376,19 @@ theorem at729 (R : RunEnd (h.site.call (2 ^ (N - deep) / 8)) (rbX N start deep m
     · rw [e, b5, e1, Nat.zero_add]
       exact got_same hg0 hg2 (by simp [runtimeSyms]) (by omega)
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
-    rcases hw with rfl | rfl
-    · show st.data.dmem.get? ((fA.envAt k (gF g) st.data).base 0 + BitVec.ofNat 64 (320 + i)) = _
+    rcases hw with rfl | rfl | rfl
+    · have hb15 := ProverAsm.Bus.X64.LayoutOf.Body.byte_of_wordAt R.task hi
+      show st.data.dmem.get? ((fA.envAt k _ st.data).base 0 + BitVec.ofNat 64 (64 + i)) = _
+      rw [hb 0 (by decide), b0, ← addr_add]
+      exact hb15
+    · show st.data.dmem.get? ((fA.envAt k (gF (sc.tbs 0 + addrOf inTaskDtpoffLabel) g) st.data).base 0 + BitVec.ofNat 64 (320 + i)) = _
       have hr : reg st1.data .r15 = (Sym.lit 9223372036854775800).eval (nT.envAt k g st1.data) :=
         h.cut.m.regs .r15 _ rfl
       have hb15 := ProverAsm.Bus.X64.LayoutOf.Body.byte_of_wordAt R.r15 hi
       rw [hr] at hb15
       rw [hb 0 (by decide), b0, ← addr_add]
       exact hb15
-    · show st.data.dmem.get? ((fA.envAt k (gF g) st.data).base 7 + BitVec.ofNat 64 (0 + i)) =
+    · show st.data.dmem.get? ((fA.envAt k (gF (sc.tbs 0 + addrOf inTaskDtpoffLabel) g) st.data).base 7 + BitVec.ofNat 64 (0 + i)) =
         some (NativeRustcX64.Sym.byteOf (Kraken.label! "free").toBitVec i)
       rw [b7, Nat.zero_add]
       exact GotSlots.byte h2.since.disp.1.2.2 (by simp [runtimeSyms]) hi
@@ -403,7 +410,8 @@ theorem after (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 ≤ 
         [(g 54, 8 * totOf (subsOf ps (N - deep)).length n (N - deep)), (g 24, 8 * ps.length)] σ4 ls2
         [(g 54, 8 * totOf (subsOf ps (N - deep)).length n (N - deep)), (g 24, 8 * ps.length)] W2 st'.data.dmem ∧
       At2 k { m0 with dmem := st'.data.dmem } 608 (Out 608 [] σ4 S { m0 with dmem := st'.data.dmem })
-        (Hp σ4 { m0 with dmem := st'.data.dmem }) zA (fun g' d => d.df = false ∧ ∀ j < 62, j ≠ 33 → j ≠ 57 → g' j = g j) g' st'
+        (Hp σ4 { m0 with dmem := st'.data.dmem }) zA (fun g' d => d.df = false ∧ g' 34 = sc.tbs 0 + addrOf inTaskDtpoffLabel ∧
+          ∀ j < 62, j ≠ 33 → j ≠ 34 → j ≠ 57 → g' j = g j) g' st'
         (rtRel σ4.own) ∧
       ∀ i < 8 * totOf (subsOf ps (N - deep)).length n (N - deep),
         st'.data.dmem.get? (g 54 + BitVec.ofNat 64 i) = st.data.dmem.get? (g 54 + BitVec.ofNat 64 i)) st := by
@@ -432,7 +440,7 @@ theorem after (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 ≤ 
     mem (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)))
   -- the blocks of the sub-blocks' rows
   have F1 := h2.freePre hW mC n7
-  have hGg : GotG { m0 with dmem := st.data.dmem } (gF g) := ⟨h.got.1, h.got.2.1, h.got.2.2, rfl⟩
+  have hGg : GotG { m0 with dmem := st.data.dmem } (gF (sc.tbs 0 + addrOf inTaskDtpoffLabel) g) := ⟨h.got.1, h.got.2.1, h.got.2.2, rfl⟩
   have A1 := h.at729 R h2 F1
   have hla2 := h2.since.disp.1.2.1
   obtain ⟨r1, r2, r3⟩ := h2.blockMine hW mR mC n5
@@ -487,12 +495,12 @@ theorem after (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 ≤ 
   have F2 := h3.freePre hW mR3 n1'
   have hres := (hW.apart (reg m0 .rdi, 24) List.mem_cons_self).2.2
   have hg2 := A2.p.got hGg
-  have A2' := again_same (B := fE) (Q := FreeG rt (own2 σ3 [(g 41, 48 * cap)]) { m0 with dmem := st2.data.dmem } (gF g) σ3.live)
+  have A2' := again_same (B := fE) (Q := FreeG rt (own2 σ3 [(g 41, 48 * cap)]) { m0 with dmem := st2.data.dmem } (gF (sc.tbs 0 + addrOf inTaskDtpoffLabel) g) σ3.live)
     rfl hGg A2 F1.ctx F2.ctx F2.ground hres (by decide) (.inr ⟨rfl, rfl⟩) rfl rfl rfl rfl
     (fun q hq => List.mem_singleton.mp hq) (fun p hp => ⟨p.2, (by decide +kernel : ∀ p ∈ fE.regs, fE.S.reg p.1 = some p.2 ∧
       symOk [] p.2 = true) p hp |>.1, (by decide +kernel : ∀ p ∈ fE.regs, symOk [] p.2 = true) p hp, rfl⟩) (by decide +kernel) (by decide +kernel) (by decide)
     ⟨A2.p.df, A2.p.same, σ3, ⟨h3.since.disp.1, fun a ha => .inl (.inl ha), fun _ _ hn => hn, rfl, rfl⟩, rfl⟩
-  have hGg3 : GotG { m0 with dmem := st2.data.dmem } (gF g) := ⟨hGg.g18, hGg.g19, hGg.g20, hGg.g57⟩
+  have hGg3 : GotG { m0 with dmem := st2.data.dmem } (gF (sc.tbs 0 + addrOf inTaskDtpoffLabel) g) := ⟨hGg.g18, hGg.g19, hGg.g20, hGg.g57⟩
   have hm3 := h3.since.disp.1.2.1.2.2 _ (h3.live _ List.mem_cons_self)
   refine (recs_run F2 hp hfree hSr hGg3 rfl h.rebT.g42 h.rebT.cap0 (by
     have h1 : 48 * cap < 2 ^ 64 := by have : 48 * cap < 2 ^ 63 := hm3.2.2.2.1; omega
@@ -519,7 +527,8 @@ theorem after (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 ≤ 
         rw [A3.p.same 59 (by decide) (by decide), A3.p.same 21 (by decide) (by decide)]
         exact h.rebT.g59.trans (h.fx (by simp [fixR, fixN])).symm
       · exact ⟨.ptr 2 0, rfl, rfl, rfl⟩) (by decide +kernel) (by decide +kernel) (by decide)
-    ⟨A3.p.df, fun j h1 h2 h3 => (A3.p.same j h1 h2).trans (ite_eq_right h3)⟩, fun i hi => ?_⟩
+    ⟨A3.p.df, A3.p.same 34 (by decide) (by decide), fun j h1 h2 h4 h3 =>
+      (A3.p.same j h1 h2).trans ((ite_eq_right h3).trans (ite_eq_right h4))⟩, fun i hi => ?_⟩
   exact (hk4 _ List.mem_cons_self i hi).trans (hk3 _ (List.mem_cons_of_mem _ List.mem_cons_self) i hi)
 
 end RbSite

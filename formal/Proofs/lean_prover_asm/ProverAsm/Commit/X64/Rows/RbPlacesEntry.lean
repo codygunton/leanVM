@@ -30,7 +30,7 @@ def pm0 : Cut2 := { pm with aliases := [] }
 def fixZ (N deep n : Nat) (X : Old) (cnt : Nat) : List (Nat × BitVec 64) :=
   [(21, BitVec.ofNat 64 cnt), (22, BitVec.ofNat 64 n), (23, BitVec.ofNat 64 (N - deep)),
     (25, BitVec.ofNat 64 deep), (60, BitVec.ofNat 64 (N - deep)), (36, BitVec.ofNat 64 N),
-    (56, BitVec.ofNat 64 (n * 2 ^ (N - deep))), (55, BitVec.ofNat 64 X.tot), (24, X.sub), (54, X.built)]
+    (56, BitVec.ofNat 64 (n * 2 ^ (N - deep))), (55, BitVec.ofNat 64 X.tot), (24, X.sub), (54, X.built), (34, X.it)]
 
 end
 
@@ -75,14 +75,14 @@ theorem z_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 �
         Nat.mul_comm]
     refine Eventually.mono (malloc_call_of_rt (fun _ h => h) (fun _ h => .inl (.inl h)) (fun _ h => .inl h)
       (B := pm0) hC hSr hmal hA hstd (by decide +kernel) (by decide) hm hpc rfl rfl hdi
-      (σs := [(26, .var 60), (37, .var 56), (70, .var 24), (71, .var 54)]) (j := 24) (p := 7) (lim := [(0, 0, 608)])
+      (σs := [(26, .var 60), (37, .var 56), (70, .var 24), (71, .var 54), (72, .var 55), (73, .var 34)]) (j := 24) (p := 7) (lim := [(0, 0, 608)])
       (by decide +kernel)
       (by decide) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) (by decide)
       (fix' := (20, off (rspOf m0) 8) :: fixB N deep n X ps.length) (fun p hp d => ?_) (by omega)
       (ProverAsm.Runtime.CallRule.of hW1.al hW1.df))
       fun st2 h => ⟨_, h⟩
     simp only [fixB, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact h20
     · exact f21
     · exact f (22, _) (by simp [fixZ])
@@ -91,9 +91,10 @@ theorem z_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 �
     · exact f (60, _) (by simp [fixZ])
     · exact f (36, _) (by simp [fixZ])
     · exact f (56, _) (by simp [fixZ])
-    · exact f (55, _) (by simp [fixZ])
     · exact f (24, _) (by simp [fixZ])
     · exact f (54, _) (by simp [fixZ])
+    · exact f (55, _) (by simp [fixZ])
+    · exact f (34, _) (by simp [fixZ])
 
 sym_walk wPm := run code jtP cutsP pm.i pm.S
 
@@ -171,7 +172,7 @@ theorem pm_step (hp : Placed code k) (hW1 : ArmPre rt S σ0 N n ps xs w m0) (hN 
     refine Eventually.mono (run16 hp hW1 hN hS ((ps.length / 16 * 16 - 16) / 16) 0 (by omega) _ _
       (to_turn hW1 hS hA hc hno hm (B := p16) hpc hok (by decide +kernel) (by decide +kernel) (by decide)
         (by decide +kernel) rfl rfl rfl (by decide +kernel) rfl hT hpl1
-        ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT, hmk, ?_, rfl, ?_, ?_⟩))
+        ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT, hmk, ?_, rfl, ?_, ?_⟩))
       fun _ h => .inr h
     · show UnOp.apply .not .W64 ((Sym.bin .shl .W64 (.lit 18446744073709551615) (.var 26)).eval
         (pm.envAt k g st.data)) = _
@@ -197,7 +198,7 @@ theorem pm_step (hp : Placed code k) (hW1 : ArmPre rt S σ0 N n ps xs w m0) (hN 
     refine Eventually.mono (run4 hp hW1 hN hS ((ps.length / 4 * 4 - 4) / 4) 0 (by omega) _ _
       (to_turn hW1 hS hA hc hno hm (B := p4) hpc hok (by decide +kernel) (by decide +kernel) (by decide)
         (by decide +kernel) rfl rfl rfl (by decide +kernel) rfl hT hpl1
-        ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT, hmk, rfl, ?_⟩))
+        ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT, hmk, rfl, ?_⟩))
       fun _ h => .inr h
     show BinOp.apply .and .W64 (BitVec.ofNat 64 1152921504606846972) (g 21) = _
     rw [h21]
@@ -211,7 +212,7 @@ theorem pm_step (hp : Placed code k) (hW1 : ArmPre rt S σ0 N n ps xs w m0) (hN 
     exact Eventually.mono (run1 hp hW1 hN hS (ps.length - 1) 0 (by omega) _ _
       (to_turn hW1 hS hA hc hno hm (B := p1) hpc hok (by decide +kernel) (by decide +kernel) (by decide)
         (by decide +kernel) rfl rfl rfl (by decide +kernel) rfl hT hpl1
-        ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT, hmk, rfl⟩))
+        ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT, hmk, rfl⟩))
       fun _ h => .inr h
 
 /-- **From 756 to the filled places.** -/

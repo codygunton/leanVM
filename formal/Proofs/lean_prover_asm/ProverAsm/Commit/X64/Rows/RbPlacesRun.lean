@@ -26,17 +26,19 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The blocks at 756: the address of the sub-blocks, that of the rows built and the number of their words. -/
+/-- What 756 has and the code keeps: the address of the sub-blocks, that of the rows built, the number of their words, and the
+address of `IN_TASK`'s byte. -/
 structure Old where
   sub : BitVec 64
   built : BitVec 64
   tot : Nat
+  it : BitVec 64
 
 /-- The ghosts that the captures fix. -/
 def fixB (N deep n : Nat) (X : Old) (cnt : Nat) : List (Nat × BitVec 64) :=
   [(21, BitVec.ofNat 64 cnt), (22, BitVec.ofNat 64 n), (23, BitVec.ofNat 64 (N - deep)), (25, BitVec.ofNat 64 deep),
-    (26, BitVec.ofNat 64 (N - deep)), (36, BitVec.ofNat 64 N), (37, BitVec.ofNat 64 (n * 2 ^ (N - deep))), (55, BitVec.ofNat 64 X.tot),
-    (70, X.sub), (71, X.built)]
+    (26, BitVec.ofNat 64 (N - deep)), (36, BitVec.ofNat 64 N), (37, BitVec.ofNat 64 (n * 2 ^ (N - deep))),
+    (70, X.sub), (71, X.built), (72, BitVec.ofNat 64 X.tot), (73, X.it)]
 
 section
 variable [Host]
@@ -81,11 +83,11 @@ abbrev Filled1 (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
 omit [Host] in
 theorem fixB_of {cnt : Nat} {g g' : Nat → BitVec 64} (h : ∀ p ∈ fixB N deep n X cnt, g p.1 = p.2)
     (h1 : g' 21 = g 21) (h2 : g' 22 = g 22) (h3 : g' 23 = g 23) (h4 : g' 25 = g 25) (h5 : g' 26 = g 26)
-    (h6 : g' 36 = g 36) (h7 : g' 37 = g 37) (h8 : g' 55 = g 55)
-    (h9 : g' 70 = g 70) (h10 : g' 71 = g 71) : ∀ p ∈ fixB N deep n X cnt, g' p.1 = p.2 := fun p hp => by
+    (h6 : g' 36 = g 36) (h7 : g' 37 = g 37) (h8 : g' 70 = g 70)
+    (h9 : g' 71 = g 71) (h10 : g' 72 = g 72) (h11 : g' 73 = g 73) : ∀ p ∈ fixB N deep n X cnt, g' p.1 = p.2 := fun p hp => by
   have := h p hp
   simp only [fixB, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact h1.trans this
   · exact h2.trans this
   · exact h3.trans this
@@ -96,6 +98,7 @@ theorem fixB_of {cnt : Nat} {g g' : Nat → BitVec 64} (h : ∀ p ∈ fixB N dee
   · exact h8.trans this
   · exact h9.trans this
   · exact h10.trans this
+  · exact h11.trans this
 
 sym_walk wP1 := run code jtP cutsP p1.i p1.S
 
@@ -144,7 +147,7 @@ theorem run1 (hp : Placed code k) (hW1 : ArmPre rt S σ0 N n ps xs w m0) (hN : N
       | r + 1, hr =>
         refine run1 hp hW1 hN hS r (i + 1) (by omega) _ _ (to_turn hW1 hS hA hc1 (turn_new hc hT hpl) hm (B := p1) hpc hok
           (by decide +kernel) (by decide +kernel) (by decide) hc rfl rfl rfl (by decide +kernel) ?_ hT1 hpl1
-          ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT1, h27, e28⟩)
+          ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT1, h27, e28⟩)
         exact e8
     · have heq : (!(SBool.cmp .eq .W64 (.var 21) (.bin .add .W64 (.var 28) (.lit 1))).eval (p1.envAt k g st.data)) =
           false := ht.1
@@ -213,7 +216,7 @@ theorem run4 (hp : Placed code k) (hW1 : ArmPre rt S σ0 N n ps xs w m0) (hN : N
           turnAt_of (by omega) (by rw [← h9, ← e8]; rfl) (by rw [← e8]; rfl)
         refine run4 hp hW1 hN hS r (i + 4) (by omega) _ _ (to_turn hW1 hS hA hc1 (turn_new hc hT hpl) hm (B := p4) hpc hok
           (by decide +kernel) (by decide +kernel) (by decide) hc rfl rfl rfl (by decide +kernel) ?_ hT1 hpl1
-          ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT1, h27, e28, h30⟩)
+          ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT1, h27, e28, h30⟩)
         exact e8
     · have heq : (!(SBool.cmp .eq .W64 (.var 30) (.bin .add .W64 (.lit 4) (.var 28))).eval (p4.envAt k g st.data)) =
           false := ht.2.1
@@ -232,7 +235,7 @@ theorem run4 (hp : Placed code k) (hW1 : ArmPre rt S σ0 N n ps xs w m0) (hN : N
       refine run1 hp hW1 hN hS (ps.length - ps.length / 4 * 4 - 1) (ps.length / 4 * 4) (by omega) _ _
         (to_turn hW1 hS hA hc1 (turn_new hc hT hpl) hm (B := p1) hpc hok (by decide +kernel) (by decide +kernel)
           (by decide) (by decide +kernel) rfl rfl rfl (by decide +kernel) ?_ hT1 hpl1
-          ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT1, h27, h30⟩)
+          ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT1, h27, h30⟩)
       exact e80
     · have heq : (!(SBool.cmp .eq .W64 (.var 30) (.bin .add .W64 (.lit 4) (.var 28))).eval (p4.envAt k g st.data)) =
           false := ht.2.1
@@ -324,7 +327,7 @@ theorem run16 (hp : Placed code k) (hW1 : ArmPre rt S σ0 N n ps xs w m0) (hN : 
           turnAt_of (by omega) (by rw [← h9, ← e28]; rfl) (by rw [← e28]; rfl)
         refine run16 hp hW1 hN hS r (i + 16) (by omega) _ _ (to_turn hW1 hS hA hc1 (turn_new hc hT hpl) hm (B := p16) hpc
           hok (by decide +kernel) (by decide +kernel) (by decide) hc rfl rfl rfl (by decide +kernel) ?_ hT1 hpl1
-          ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT1, h27, h31, e28, h29, h30⟩)
+          ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT1, h27, h31, e28, h29, h30⟩)
         exact e28
     · have heq := hend ht.2.1
       have he : (SBool.cmp .eq .W64 (.var 21) (.var 30)).eval (p16.envAt k g st.data) = true := ht.1
@@ -349,7 +352,7 @@ theorem run16 (hp : Placed code k) (hW1 : ArmPre rt S σ0 N n ps xs w m0) (hN : 
       refine run1 hp hW1 hN hS (ps.length - ps.length / 16 * 16 - 1) (ps.length / 16 * 16) (by omega) _ _
         (to_turn hW1 hS hA hc1 (turn_new hc hT hpl) hm (B := p1) hpc hok (by decide +kernel) (by decide +kernel)
           (by decide) (by decide +kernel) rfl rfl rfl (by decide +kernel) ?_ hT1 hpl1
-          ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT1, h27, h30⟩)
+          ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT1, h27, h30⟩)
       exact e80
     · have heq := hend ht.2.2.1
       have h12 := test12 (env := p16.envAt k g st.data) h21 ht.1
@@ -367,7 +370,7 @@ theorem run16 (hp : Placed code k) (hW1 : ArmPre rt S σ0 N n ps xs w m0) (hN : 
       refine run4 hp hW1 hN hS ((ps.length / 4 * 4 - ps.length / 16 * 16 - 4) / 4) (ps.length / 16 * 16) (by omega) _ _
         (to_turn hW1 hS hA hc1 (turn_new hc hT hpl) hm (B := p4) hpc hok (by decide +kernel) (by decide +kernel)
           (by decide) (by decide +kernel) rfl rfl rfl (by decide +kernel) ?_ hT1 hpl1
-          ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT1, h27, h30, ?_⟩)
+          ⟨⟨(df_leaf hm).trans hdf, fixB_of f rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, hpl1⟩, hT1, h27, h30, ?_⟩)
       · exact e80
       · show BinOp.apply .and .W64 (BitVec.ofNat 64 1152921504606846972) (g 21) = _
         rw [h21]

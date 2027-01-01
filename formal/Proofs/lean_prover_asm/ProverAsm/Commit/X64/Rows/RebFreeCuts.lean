@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 
 The blocks of the sub-blocks' rows are freed one by one (745 to 750), then the block of the records (755). The cuts have
 the seven regions of the walk and the GOT slot of `free` (ghost 57 at region 7). In the loop region 8 is the record of the
-block that is freed next (ghost 33); ghost 62 is the number of the records from it on,
+block that is freed next (ghost 33); ghost 34 is the address of `IN_TASK`'s byte, 62 the number of the records from it on,
 ghost 63 the address of its word 4, which R12 holds.
 -/
 
@@ -28,7 +28,7 @@ def cutsF : List Nat := [745, 750, 752, 756]
 /-- The frame's words that the code after the dispatch reads and that the dispatch keeps. -/
 def leftW : List Write :=
   [⟨0, 24, 8, .var 60⟩, ⟨0, 32, 8, .var 9⟩, ⟨0, 40, 8, .var 25⟩, ⟨0, 48, 8, .var 36⟩, ⟨0, 56, 8, .var 24⟩,
-    ⟨0, 72, 8, .var 23⟩, ⟨0, 88, 8, .var 54⟩, ⟨0, 312, 8, .bin .mul .W64 (.var 21) (.lit 8)⟩,
+    ⟨0, 64, 8, .var 34⟩, ⟨0, 72, 8, .var 23⟩, ⟨0, 88, 8, .var 54⟩, ⟨0, 312, 8, .bin .mul .W64 (.var 21) (.lit 8)⟩,
     ⟨0, 320, 8, .lit 9223372036854775800⟩, ⟨0, 328, 8, .var 56⟩, ⟨0, 336, 8, .var 22⟩, ⟨0, 344, 8, .ptr 1 0⟩]
 
 /-- The records on the frame: their capacity, their address, their number. -/
