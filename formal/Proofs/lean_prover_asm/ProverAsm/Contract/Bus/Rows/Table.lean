@@ -6,6 +6,7 @@ public import ProverAsm.Model.Table.Prove
 public import Bridge.ProverX64V3Clmul.Code.Bus.Closure6Closure0Closure1
 public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearMleEval
 public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearPackedEq
+public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearFillEqTable
 import ProverAsm.Heavy
 
 /-!
@@ -33,15 +34,17 @@ structure TableCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T :
   threads : FewThreads T
   proof : a.ps.proof.length < 2 ^ 32
 
-/-- **The allocations of the jobs of `table_sumcheck::prove`**: `expand`'s claims, and those of the final values with `mle_eval` and `packed_eq`, which they call. The other jobs allocate nothing. -/
-def tableJobAllocs [Host] (calls : List LibSite) : Prop := ∃ kx km kp, Placed ProverX64V3Clmul.Bus.Closure6Closure0Closure1.code kx ∧ Placed ProverX64V3Clmul.Field.MultilinearMleEval.code km ∧
-  Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp ∧ calls = allocsOf ProverX64V3Clmul.Bus.Closure6Closure0Closure1.code kx 0 ProverX64V3Clmul.Bus.Closure6Closure0Closure1.code.length ++
+/-- **The allocations of the jobs of `table_sumcheck::prove`**: `expand`'s claims, and those of the final values with `mle_eval`, `packed_eq` and `fill_eq_table`, which they call. The other jobs allocate nothing. -/
+def tableJobAllocs [Host] (calls : List LibSite) : Prop := ∃ kx km kp ke, Placed ProverX64V3Clmul.Bus.Closure6Closure0Closure1.code kx ∧ Placed ProverX64V3Clmul.Field.MultilinearMleEval.code km ∧
+  Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp ∧ Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code ke ∧
+  calls = allocsOf ProverX64V3Clmul.Bus.Closure6Closure0Closure1.code kx 0 ProverX64V3Clmul.Bus.Closure6Closure0Closure1.code.length ++
     allocsOf ProverX64V3Clmul.Field.MultilinearMleEval.code km 0 ProverX64V3Clmul.Field.MultilinearMleEval.code.length ++
-    allocsOf ProverX64V3Clmul.Field.MultilinearPackedEq.code kp 0 ProverX64V3Clmul.Field.MultilinearPackedEq.code.length
+    allocsOf ProverX64V3Clmul.Field.MultilinearPackedEq.code kp 0 ProverX64V3Clmul.Field.MultilinearPackedEq.code.length ++
+    allocsOf ProverX64V3Clmul.Field.MultilinearFillEqTable.code ke 0 ProverX64V3Clmul.Field.MultilinearFillEqTable.code.length
 
-/-- These three call each allocation by its name. -/
+/-- These four call each allocation by its name. -/
 theorem tableJobs_namesAllocs : NamesAllocs ProverX64V3Clmul.Bus.Closure6Closure0Closure1.code ∧ NamesAllocs ProverX64V3Clmul.Field.MultilinearMleEval.code ∧
-    NamesAllocs ProverX64V3Clmul.Field.MultilinearPackedEq.code := by decide +kernel
+    NamesAllocs ProverX64V3Clmul.Field.MultilinearPackedEq.code ∧ NamesAllocs ProverX64V3Clmul.Field.MultilinearFillEqTable.code := by decide +kernel
 
 /-- Word `o` of the body's frame, for the call entered at `m0`. -/
 def tf (m0 : MachineData) (o : Nat) : BitVec 64 := areaAt m0 3840 o

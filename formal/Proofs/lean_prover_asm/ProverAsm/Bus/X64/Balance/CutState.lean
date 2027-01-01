@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Bus.Rows.Balance
 public import ProverAsm.Contract.Bus.BalanceCallees
+public import ProverAsm.Contract.Whir.RecCut
 public import ProverAsm.Contract.Bus.Callees
 public import ProverAsm.Contract.Bus.LeafLayout
 public import ProverAsm.Model.Bus.Leaves.BalanceBlocks
@@ -20,7 +21,7 @@ The full state at the places where the proof of `prove_balance` is cut, one stru
 | the nine levels have their buffers | 1584 | `AtLevels` |
 | the groups are built, the first call of the tasks' `next` | 2280 | `AtGroups` |
 | the tasks are collected, the dispatch starts | 2457 | `AtTasks` |
-| the dispatch is over, `IN_TASK` is still set | 2586 | `AtFilled` |
+| the dispatch is over, `IN_TASK` is clear again | 2588 | `AtFilled` |
 | the serial pass is over, every leaf and every product is written | 3089 | `AtLeaves` |
 | the entry of `prove_products_with`, which directive 3466 calls | | `AtProducts` |
 | its return | 3467 | `AtPoint` |
@@ -33,7 +34,7 @@ The full state at the places where the proof of `prove_balance` is cut, one stru
 
 **An offset is the assembly's**: `bf m0 o` is the address that the code writes as `o(%rsp)`.
 
-**The heap blocks of the frame are one explicit list**: the proof's block, then those of the objects that the structure names (`...blocks`). `OwnOk` says of the list that its blocks are live, pairwise apart and off the
+**The heap blocks of the frame are one explicit list**: the `ProverState`'s blocks, then those of the objects that the structure names (`...blocks`). `OwnOk` says of the list that its blocks are live, pairwise apart and off the
 stack, so two objects never share a buffer, and the block that a `free` takes is in the list with the address and the size of its allocation.
 
 **What is dead is not stated.** A word that no field names may have any value: the code writes it before it reads it, or a callee that gets its address writes it, or it is moved and never used, as the fields of an
@@ -47,6 +48,7 @@ open ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Bus.Balance ProverAsm.Contr
 open ProverAsm.Contract.Bus.BalanceCallees (TasksIt TasksItAt)
 open ProverAsm.Contract.Bus.Callees (LeafBlockAt SlotsAt)
 open ProverAsm.Statement.Whir (VecUsizesAt)
+open ProverAsm.Contract.Whir (CallKept)
 open ProverAsm.Bus.X64.Balance.Decompose (push pull count sideBlks sideLay sideBeta forms0 sidesRun)
 open ProverAsm.Model.Bus.Leaves (LeafBlock Levels)
 open ProverAsm.Statement.TranscriptTier (VecHdr)
@@ -71,10 +73,9 @@ structure Call where
   a : BalanceArgs
   m0 : MachineData
 
-/-- **The entry.** `bytecode`: the stacked bytecode is the slice of a `Vec<u64>`, so its address is aligned and not null. `LeafBlock::fill` reads the bytecode's columns as it reads the committed ones, and asks this of each. -/
+/-- **The entry**: the row's premise. -/
 structure AtEntry [Kraken.Labels] (c : Call) : Prop where
   call : BalanceCall c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a c.m0
-  bytecode : BitVec.ofNat 64 (stackArg c.m0 4) ≠ 0 ∧ (BitVec.ofNat 64 (stackArg c.m0 4)).toNat % 8 = 0
 
 /-! ## Memory -/
 
@@ -91,25 +92,14 @@ def VecOf (d : DataMem) (a : BitVec 64) (b : BitVec 64 × Nat) (len : Nat) : Pro
 def Sent (c : Call) (pv : VecHdr) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (m : MachineData) : Prop :=
   sp.ground = none ∧ TranscriptTier.ProverStateAt σ' m.dmem (balancePs c.m0) sp (c.a.ps.proof ++ bytes) c.a.ps.openings { c.a.ps.heap with proof := pv }
 
-/-- **What each cut keeps of the call**, RSP `δ` below the body's, the blocks `own` held, the thread's `IN_TASK` at `busy`.
+/-- The heap blocks of the `ProverState`, with the proof in the buffer `pv`. -/
+def psBlocks (c : Call) (pv : VecHdr) : List (BitVec 64 × Nat) := ({ c.a.ps.heap with proof := pv } : TranscriptTier.PsHeap).blocks
 
-`kept`: data memory of the entry is data memory still, but for the runtime's and the proof's old block, which a `send` may give back. `old`: a held block is new since the entry, or the proof's, or an old line of a
-scratch that was handed out again. `offLines`: it is no scratch's line now. -/
-structure Body [Kraken.Labels] (c : Call) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (δ busy : Nat) (m : MachineData) : Prop where
-  rsp : rspOf m = bf c.m0 0 - BitVec.ofNat 64 δ
-  df : m.df = false
-  saved : Saved [(.rbx, bf c.m0 2408), (.r12, bf c.m0 2416), (.r13, bf c.m0 2424), (.r14, bf c.m0 2432), (.r15, bf c.m0 2440), (.rbp, bf c.m0 2448)] c.m0 m.dmem
-  ret : retOf {m with regs := c.m0.regs} = retOf c.m0
-  run : DispatchRt c.rt c.σ σ' c.pool c.wp c.cell c.T c.sc c.a.ps.proofBlock lines c.m0 m
-  inTask : WordAt m.dmem (c.tb + addrOf inTaskDtpoffLabel) 1 busy
+/-- **What each cut keeps of the call**, RSP `δ` below the body's, the blocks `own` held: what a cut in any such function keeps (`CallKept`; the function may take the `ProverState`'s blocks), and that no byte of the
+hole got mapped. That the inputs are as at the entry follows (`Body.inputs`). -/
+structure Body [Kraken.Labels] (c : Call) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (δ : Nat) (m : MachineData) : Prop where
+  call : CallKept c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc (2456 + δ) c.a.ps.heap.blocks (balancePs c.m0) c.m0 σ' lines own m
   hole : HoleKept c.m0 m
-  mem : SameOutside c.m0.dmem m.dmem fun p ↦ DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p ∨ InRange (c.tb + addrOf inTaskDtpoffLabel) 1 p ∨
-    InRegions ((reg c.m0 .rdi, 120) :: c.a.ps.regions (balancePs c.m0)) p
-  owned : OwnOk c.S c.m0 σ' own
-  inputs : ∀ p, c.a.inputs p → m.dmem.get? p = c.m0.dmem.get? p
-  kept : KeptOff (fun q ↦ RtMem c.σ c.T c.sc.lines c.m0.dmem q ∨ InRegions c.a.ps.proofBlock q) c.m0.dmem m.dmem
-  old : ∀ b ∈ own, b ∈ c.σ.live → b ∈ c.a.ps.proofBlock ∨ b ∈ c.sc.blocks c.T
-  offLines : ∀ b ∈ own, b ∉ ({ c.sc with lines := lines } : Scratches).blocks c.T
 
 /-! ## The weights, the bytecode's columns and the layouts -/
 
@@ -170,7 +160,7 @@ structure SidesOk (c : Call) (F : Fix) (w : List E) (beta : E) (m : MachineData)
 /-- **The challenges are drawn** (directive 776). R12 has the weights, R13 the number of the bytecode's columns, R14 the push side's depth, R15 and RBP the pull side's blocks. The word at `64` is the most elements of 16 bytes
 that an allocation takes. The count side's depth is its own here, and only at most the push side's. -/
 structure AtDrawn [Kraken.Labels] (c : Call) (F : Fix) (s : BusState) (sp : Sponge) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
-  body : Body c σ' lines (c.a.ps.proofBlock ++ F.blocks0 c.a) 0 0 m
+  body : Body c σ' lines (c.a.ps.heap.blocks ++ F.blocks0 c.a) 0 m
   sent : Sent c c.a.ps.heap.proof sp [] σ' m
   drawn : transcriptRun (busAt c.a.L c.a.colsA 0) c.a.ps.sponge = some (s, sp, [])
   r12 : reg m .r12 = F.w
@@ -257,8 +247,8 @@ structure BlocksOk (c : Call) (s : BusState) (B : Blk) (m : MachineData) : Prop 
   nPub : FW c m 1096 16
 
 /-- What the cuts from 1195 to the products' call share: the draws, the sides, the frame's first words. The transcript is as the draws left it. -/
-structure Base [Kraken.Labels] (c : Call) (F : Fix) (s : BusState) (sp : Sponge) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (bl : List (BitVec 64 × Nat)) (busy : Nat) (m : MachineData) : Prop where
-  body : Body c σ' lines (c.a.ps.proofBlock ++ F.blocks c.a ++ bl) 0 busy m
+structure Base [Kraken.Labels] (c : Call) (F : Fix) (s : BusState) (sp : Sponge) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (bl : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
+  body : Body c σ' lines (c.a.ps.heap.blocks ++ F.blocks c.a ++ bl) 0 m
   sent : Sent c c.a.ps.heap.proof sp [] σ' m
   drawn : transcriptRun (busAt c.a.L c.a.colsA 0) c.a.ps.sponge = some (s, sp, [])
   words0 : Words0 c F m
@@ -267,7 +257,7 @@ structure Base [Kraken.Labels] (c : Call) (F : Fix) (s : BusState) (sp : Sponge)
 
 /-- **The sides' blocks are built** (directive 1195). The word at `16` is their number. -/
 structure AtBlocks [Kraken.Labels] (c : Call) (F : Fix) (B : Blk) (s : BusState) (sp : Sponge) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
-  base : Base c F s sp σ' lines (B.blocks c.a s) 0 m
+  base : Base c F s sp σ' lines (B.blocks c.a s) m
   blocks : BlocksOk c s B m
   nBlocks : FW c m 16 (lbsOf c.a s).length
 
@@ -291,7 +281,7 @@ def LevelsOk (c : Call) (V : Lev) (v : Levels) (m : MachineData) : Prop :=
 
 /-- **The levels have their buffers** (directive 1584, the head of the scan for the first shape). R12 is the first `LeafBlock`, R13 the end of their buffer, RAX the bytes between. -/
 structure AtLevels [Kraken.Labels] (c : Call) (F : Fix) (B : Blk) (V : Lev) (s : BusState) (sp : Sponge) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
-  base : Base c F s sp σ' lines (B.blocks c.a s ++ levBlocks V (levels0 c.a s)) 0 m
+  base : Base c F s sp σ' lines (B.blocks c.a s ++ levBlocks V (levels0 c.a s)) m
   blocks : BlocksOk c s B m
   levels : LevelsOk c V (levels0 c.a s) m
   r12 : reg m .r12 = B.buf.1
@@ -318,7 +308,7 @@ structure GroupsOk (c : Call) (G : Grp) (shs : List (Nat × Nat)) (gs : List (Li
 
 /-- **The groups are built** (directive 2280, the first call of the tasks' `next`). RDI is the place of its result, RSI the iterator, which is at its start. -/
 structure AtGroups [Kraken.Labels] (c : Call) (F : Fix) (B : Blk) (V : Lev) (G : Grp) (s : BusState) (sp : Sponge) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
-  base : Base c F s sp σ' lines (B.blocks c.a s ++ levBlocks V (levels0 c.a s) ++ G.blocks (groupsM c.a s)) 0 m
+  base : Base c F s sp σ' lines (B.blocks c.a s ++ levBlocks V (levels0 c.a s) ++ G.blocks (groupsM c.a s)) m
   blocks : BlocksOk c s B m
   levels : LevelsOk c V (levels0 c.a s) m
   groups : GroupsOk c G (shapesM c.a s) (groupsM c.a s) m
@@ -334,7 +324,7 @@ def TasksOk (c : Call) (ts : BitVec 64 × Nat) (xs : List (Nat × Nat × Nat)) (
 /-- **The tasks are collected** (directive 2457, before `__tls_get_addr`). R12 is their number. The job's environment is ready: at `2080` the address of its captures at `272`, which are the addresses of the tasks', of the
 groups' and of the columns' `Vec`s and of the table of the levels' buffers at `1136`. -/
 structure AtTasks [Kraken.Labels] (c : Call) (F : Fix) (B : Blk) (V : Lev) (G : Grp) (ts : BitVec 64 × Nat) (s : BusState) (sp : Sponge) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
-  base : Base c F s sp σ' lines (B.blocks c.a s ++ levBlocks V (levels0 c.a s) ++ G.blocks (groupsM c.a s) ++ vb 24 ts) 0 m
+  base : Base c F s sp σ' lines (B.blocks c.a s ++ levBlocks V (levels0 c.a s) ++ G.blocks (groupsM c.a s) ++ vb 24 ts) m
   blocks : BlocksOk c s B m
   levels : LevelsOk c V (levels0 c.a s) m
   groups : GroupsOk c G (shapesM c.a s) (groupsM c.a s) m
@@ -344,18 +334,17 @@ structure AtTasks [Kraken.Labels] (c : Call) (F : Fix) (B : Blk) (V : Lev) (G : 
   captures : FW c m 272 (bf c.m0 848).toNat ∧ FW c m 280 (bf c.m0 816).toNat ∧ FW c m 288 (bf c.m0 872).toNat ∧ FW c m 296 (bf c.m0 1136).toNat
   table : ∀ k < 3, ∀ l < 3, FW c m (1136 + 24 * k + 8 * l) (V k l).toNat
 
-/-- **The dispatch is over** (directive 2586). `IN_TASK` is still set, and R14 is its address. Every slot that a task writes is written. -/
+/-- **The dispatch is over** (directive 2588), and `IN_TASK` is clear again. Every slot that a task writes is written. -/
 structure AtFilled [Kraken.Labels] (c : Call) (F : Fix) (B : Blk) (V : Lev) (G : Grp) (ts : BitVec 64 × Nat) (s : BusState) (sp : Sponge) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
-  base : Base c F s sp σ' lines (B.blocks c.a s ++ levBlocks V (levels1 c.a s) ++ G.blocks (groupsM c.a s) ++ vb 24 ts) 1 m
+  base : Base c F s sp σ' lines (B.blocks c.a s ++ levBlocks V (levels1 c.a s) ++ G.blocks (groupsM c.a s) ++ vb 24 ts) m
   blocks : BlocksOk c s B m
   levels : LevelsOk c V (levels1 c.a s) m
   groups : GroupsOk c G (shapesM c.a s) (groupsM c.a s) m
   tasks : TasksOk c ts (tasksM c.a s) m
-  r14 : reg m .r14 = c.tb + addrOf inTaskDtpoffLabel
 
 /-- **Every leaf and every product is written** (directive 3089). The words at `32`, `64`, `224` and `232` are the `LeafBlock`s' number, end, bytes and address. -/
 structure AtLeaves [Kraken.Labels] (c : Call) (F : Fix) (B : Blk) (V : Lev) (G : Grp) (ts : BitVec 64 × Nat) (s : BusState) (sp : Sponge) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
-  base : Base c F s sp σ' lines (B.blocks c.a s ++ levBlocks V (levels2 c.a s) ++ G.blocks (groupsM c.a s) ++ vb 24 ts) 0 m
+  base : Base c F s sp σ' lines (B.blocks c.a s ++ levBlocks V (levels2 c.a s) ++ G.blocks (groupsM c.a s) ++ vb 24 ts) m
   blocks : BlocksOk c s B m
   levels : LevelsOk c V (levels2 c.a s) m
   groups : GroupsOk c G (shapesM c.a s) (groupsM c.a s) m
@@ -371,7 +360,7 @@ structure AtLeaves [Kraken.Labels] (c : Call) (F : Fix) (B : Blk) (V : Lev) (G :
 structure AtProducts [Host] (k : Nat) (c : Call) (F : Fix) (g : ProductsArgs) (s : BusState) (sp : Sponge) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (st : MachineState) : Prop where
   pc : st.pc = Kraken.label! proveProductsLabel
   back : retOf st.data = Host.addrOf (k + 3467)
-  body : Body c σ' lines (c.a.ps.proofBlock ++ F.blocks c.a ++ g.taken) 8 0 st.data
+  body : Body c σ' lines (c.a.ps.heap.blocks ++ F.blocks c.a ++ g.taken) 8 st.data
   sent : Sent c c.a.ps.heap.proof sp [] σ' st.data
   drawn : transcriptRun (busAt c.a.L c.a.colsA 0) c.a.ps.sponge = some (s, sp, [])
   words0 : Words0 c F st.data
@@ -391,7 +380,7 @@ def PointOk (c : Call) (z : BitVec 64 × Nat) (zeta : List E) (m : MachineData) 
 
 /-- **The return of `prove_products_with`** (directive 3467): the point is given, and its tree's values too, which no code reads. -/
 structure AtPoint [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
-  body : Body c σ' lines (pv.block 1 ++ F.blocks c.a ++ vb 24 z) 0 0 m
+  body : Body c σ' lines (psBlocks c pv ++ F.blocks c.a ++ vb 24 z) 0 m
   sent : Sent c pv sp bytes σ' m
   walked : transcriptRun (busAt c.a.L c.a.colsA 1) c.a.ps.sponge = some (s, sp, bytes)
   words0 : Words0 c F m
@@ -434,7 +423,7 @@ def ClaimsAt (d : DataMem) (p : BitVec 64) (B : ClaimBufs) (cs : List ColumnClai
 /-- **The forms of the first `n` sides are made, with no term yet** (directive 3871 for `n = 1`, 4367 for `n = 2`): each side's `Vec` at `272 + 24 l`. No claim yet. -/
 structure AtForms [Kraken.Labels] (c : Call) (n : Nat) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState)
     (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
-  body : Body c σ' lines (pv.block 1 ++ F.blocks c.a ++ vb 24 z ++ formBlocks Fs n) 0 0 m
+  body : Body c σ' lines (psBlocks c pv ++ F.blocks c.a ++ vb 24 z ++ formBlocks Fs n) 0 m
   sent : Sent c pv sp bytes σ' m
   walked : transcriptRun (busAt c.a.L c.a.colsA 1) c.a.ps.sponge = some (s, sp, bytes)
   words0 : Words0 c F m
@@ -452,7 +441,7 @@ def sidesAt (a : BalanceArgs) (l : Nat) : Script (BusState × List (Array BusFor
 /-- **`l` sides are decomposed**, with the forms `fs` and the claims `cs`: the forms at `1888 + 24 l`, those of a side to come with no term yet, the claims at `248`. -/
 structure SideBody [Kraken.Labels] (c : Call) (l : Nat) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (fs : List (Array BusForm)) (cs : List ColumnClaim)
     (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
-  body : Body c σ' lines (pv.block 1 ++ F.blocks c.a ++ vb 24 z ++ formBlocks Fs 3 ++ Cs.blocks cs) 0 0 m
+  body : Body c σ' lines (psBlocks c pv ++ F.blocks c.a ++ vb 24 z ++ formBlocks Fs 3 ++ Cs.blocks cs) 0 m
   sent : Sent c pv sp bytes σ' m
   walked : transcriptRun (sidesAt c.a l) c.a.ps.sponge = some ((s, fs, cs), sp, bytes)
   words0 : Words0 c F m
@@ -486,7 +475,7 @@ def shareAt (a : BalanceArgs) (r : Nat) : Script (BusState × Array E × Array E
 /-- What the cuts of the share have: `r` rounds are done; the tables `ws` and `ss` are in the buffers `wb` and `sb`, each as long as its capacity; the point, the claims and the forms are as the result takes them. -/
 structure ShareBody [Kraken.Labels] (c : Call) (r : Nat) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (wb sb : BitVec 64) (pv : VecHdr) (s : BusState) (ws ss : Array E)
     (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
-  body : Body c σ' lines (pv.block 1 ++ F.blocks c.a ++ vb 24 z ++ formBlocks Fs 3 ++ Cs.blocks (busProofOf c.a s).claims ++ [(wb, 24 * ws.size), (sb, 24 * ss.size)]) 0 0 m
+  body : Body c σ' lines (psBlocks c pv ++ F.blocks c.a ++ vb 24 z ++ formBlocks Fs 3 ++ Cs.blocks (busProofOf c.a s).claims ++ [(wb, 24 * ws.size), (sb, 24 * ss.size)]) 0 m
   sent : Sent c pv sp bytes σ' m
   walked : transcriptRun (shareAt c.a r) c.a.ps.sponge = some ((s, ws, ss), sp, bytes)
   size : ws.size = 2 ^ (4 - r) ∧ ss.size = 2 ^ (4 - r)
@@ -524,7 +513,7 @@ structure AtFolded [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (
 
 /-! ## The return -/
 
-/-- **The return**: the bus is done, the result holds the claims, the point and the forms, and the blocks that are held are the proof's and the result's. -/
+/-- **The return**: the bus is done, the result holds the claims, the point and the forms, and the blocks that are held are the proof's and the result's, each once. -/
 structure AtReturn [Kraken.Labels] (c : Call) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (st : MachineState) : Prop where
   back : Back c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.proofBlock ((reg c.m0 .rdi, 120) :: c.a.ps.regions (balancePs c.m0)) c.m0 σ'
     (pv.block 1 ++ vb 24 z ++ formBlocks Fs 3 ++ Cs.blocks (busProofOf c.a s).claims) st
