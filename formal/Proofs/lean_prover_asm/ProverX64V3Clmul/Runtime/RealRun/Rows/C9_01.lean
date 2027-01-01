@@ -7,12 +7,12 @@ public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 /-!
 # C9.01
 
-`ProverFv.Draft.C9.StateCapacity` (a draft, text only): at directive 1038 of `prove_execution`, where the build has carved the stack into the columns' windows, the window of `q_keccak` has room for the states of all KECCAK
+`Deployment.C9.Target.StateCapacity`: at directive 1038 of `prove_execution`, where the build has carved the stack into the columns' windows, the window of `q_keccak` has room for the states of all KECCAK
 rows, and its bytes are mapped and not the runtime's. The row checks `BuildPre` at the build's start (118), and `XEnd` and `RtAt` at the first arrival of its thread at 1038.
 
 The variables, and how each is read from the record:
 
-- `rt : Runtime`: the model's runtime; its invariant is a free predicate. `S : ℕ`: all of the thread's stack below RSP (`buildStack`).
+- `rt : Runtime`: the model's runtime; its invariant is a free predicate, taken at 118 (`BuildPre`) and at 1038 (`RtAt`). `S : ℕ`: all of the thread's stack below RSP (`buildStack`).
 - `σs`, `T`, `pool`, `wp`, `cell`, `tb`, `sc`, `m0`: the runtime's state, the pool and the state at 118, as `Pool.lean` chooses them.
 - `a : BuildArgs`: the arguments in memory at 118 (`buildArgsOf`, `onFoot`), with the layout there.
 - `σ : RtState`, `d : MachineData`: the runtime's state (`Stop.σP`) and the state at 1038.
@@ -34,12 +34,13 @@ def rowC9_01 : Row :=
   let start := s!"{f}@118"; let carved := s!"{f}@1038=<{start}"
   let sizes := fun (s : Stop) ↦ s!"{usizeOf s (off (s.reg .rbx) 16)} blocks, {usizeOf s (off (off s.execPtr 56) 184)} rows"
   { id := "C9.01"
-    thm := "ProverFv.Draft.C9.StateCapacity"
+    thm := "Deployment.C9.Target.StateCapacity"
     work := ["C9.01"]
     stops := [{ id := start, sym := some f, directive := some 118 }, { id := carved, sym := some f, directive := some 1038, after := some start, sameThread := true }]
     premises := [
       { codeAt f start with name := "+ the code of prove_execution in memory" },
       buildPremise "BuildPre" start,
+      .notChecked "+ BuildPre.RtPre: rt.Inv at the start (118)" "free: rt.Inv, a free predicate; the lemma buildPre_of takes it",
       endPremise "XEnd.X829" start carved fun p ↦ p.startsWith "X829" || p == "Blks",
       atHost carved "XEnd.eq_g" (fun h s ↦ letI : Host := h; decide (endGhost s 165 = addrOf ".LCPI325_1")) (fun _ _ ↦ "") "g 165 := the label's address",
       endPremise "XEnd.Blks" start carved (· == "Blks"),
