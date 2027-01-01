@@ -108,7 +108,7 @@ variable (C : Cx k rt S Sf σ h m0 mp)
 include C
 
 /-- A `Bk` after a call of `free`: the callee-saved registers and the locals as before. -/
-theorem Cx.bk_call {st3 : MachineState} (K : Bk m0 h t g B st) 
+theorem Cx.bk_call {st3 : MachineState} (K : Bk m0 h t g B st)
     (hsv : ∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r)
     (hloc : ∀ a, Loc hF m0 a → st3.data.dmem.get? a = st.data.dmem.get? a) : Bk m0 h t g B st3 :=
   K.keep (fun r hr ↦ hsv r (by
