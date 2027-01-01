@@ -82,6 +82,8 @@ structure CommitOk (S' : Nat) (m : MachineData) (F cp gp R D W v8 v16 v24 : BitV
   dGp : Apart D 512 gp 8
   got : GotAt m (S' + 8) [(F, 1248), (D, 512)] ["memcpy"]
   df : m.df = false
+  /-- The frame is 16-byte aligned: `memcpy` is called from 8 bytes below it. -/
+  al : F.toNat % 16 = 0
 
 end
 
@@ -400,10 +402,10 @@ public theorem commit_part1 (hp : Placed code k) {S' : Nat} (hcpy : rt.budget �
   have hfr8 : Mapped m.dmem (F - 8#64) fSize := by
     have := mapped_shift h.frame (k := S') (n := fSize) (by simp only [fSize]; omega)
     rwa [frame8_eq hs] at this
-  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S' ∧ st1.data.df = false := by
+  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S' ∧ CallRule st1.data := by
     refine ⟨⟨⟨by omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
       ⟨by rw [e_rsp, toNat_F8 h8]; omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩,
-      hm1.df.trans h.df⟩
+      .of (by rw [e_rsp, toNat_F8 h8]; have := h.al; omega) (hm1.df.trans h.df)⟩
     · rw [e_rsp, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact hk1 _ (hfr8 i (by simp only [fSize]; omega))
     · simp only [NativeRustcX64.reg, e_rdi, e_rdx, BitVec.toNat_ofNat]
@@ -1026,7 +1028,7 @@ theorem commit_call3 {S' : Nat} {m d d5 : MachineData} {F cp gp R D W v8 v16 v24
 /-- **The second `memcpy`'s precondition.** -/
 theorem commit_pre3 {S' : Nat} {m d d5 : MachineData} {F cp gp R D W v8 v16 v24 : BitVec 64}
     {n s g w : Nat} (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h2 : C2Done S' m d F R D)
-    (hc : C3Call d d5 F D) : MemcpyPre d5 ∧ StackOk d5 S' ∧ d5.df = false := by
+    (hc : C3Call d d5 F D) : MemcpyPre d5 ∧ StackOk d5 S' ∧ CallRule d5 := by
   have hs := h.stack
   have ht := h.top
   have h8 : 8 ≤ F.toNat := by omega
@@ -1049,7 +1051,8 @@ theorem commit_pre3 {S' : Nat} {m d d5 : MachineData} {F cp gp R D W v8 v16 v24 
     rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
   have hk5 := hc.kept
   refine ⟨⟨⟨by omega, by rw [hc.rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
-    ⟨by rw [hc.rsp, toNat_F8 h8]; omega, by rw [hc.rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩, hc.df⟩
+    ⟨by rw [hc.rsp, toNat_F8 h8]; omega, by rw [hc.rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩,
+    .of (by rw [hc.rsp, toNat_F8 h8]; have := h.al; omega) hc.df⟩
   · rw [hc.rsp, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
     exact hk5 _ (h2.kept _ (hfr8 i (by simp only [fSize]; omega)))
   · simp only [NativeRustcX64.reg, hc.rdi, hc.rdx, BitVec.toNat_ofNat]

@@ -57,6 +57,8 @@ structure RcOk (S : Nat) (m : MachineData) (F u base D : BitVec 64) (stride r : 
   dU : Apart D 102400 u 102400
   got : GotAt m (S + 8) [(F, 1408), (D, 102400)] ["memcpy"]
   df : m.df = false
+  /-- The frame is 16-byte aligned: `memcpy` is called from 8 bytes below it. -/
+  al : F.toNat % 16 = 0
 
 /-- **What a stream copy accesses**, from `u` to `D`: the frame at `F`, `memcpy`'s stack below it, the destination; it
 only reads the source
@@ -310,10 +312,10 @@ public theorem rc_part1 (hp : Placed code k) {S : Nat} (hcpy : rt.budget ≤ S) 
     rw [toNat_FS hs, BitVec.toNat_sub, toNat_F8 h8, BitVec.toNat_ofNat]
     have := F.isLt
     omega
-  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S ∧ st1.data.df = false := by
+  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S ∧ ProverAsm.Runtime.CallRule st1.data := by
     refine ⟨⟨⟨by omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
       ⟨by rw [e_rsp, toNat_F8 h8]; omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩,
-      hm1.df.trans h.df⟩
+      .of (by rw [e_rsp, toNat_F8 h8]; have := h.al; omega) (hm1.df.trans h.df)⟩
     · rw [e_rsp, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       have := h.frame (S + i) (by omega)
       rw [hFS, show F - 8#64 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S + i) =
@@ -780,10 +782,10 @@ public theorem rc_part3 (hp : Placed code k) {S : Nat} (hcpy : rt.budget ≤ S) 
       · rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
       · rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
   have ho : o + tl = 102400 := by omega
-  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S ∧ st1.data.df = false := by
+  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S ∧ ProverAsm.Runtime.CallRule st1.data := by
     refine ⟨⟨⟨by omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
       ⟨by rw [e_rsp, toNat_F8 h8]; omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩,
-      hm1.df.trans h2.df⟩
+      .of (by rw [e_rsp, toNat_F8 h8]; have := h.al; omega) (hm1.df.trans h2.df)⟩
     · rw [e_rsp, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       have := h.frame (S + i) (by omega)
       rw [hFS, show F - 8#64 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S + i) =

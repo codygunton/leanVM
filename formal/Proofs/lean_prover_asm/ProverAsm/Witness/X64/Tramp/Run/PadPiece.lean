@@ -201,7 +201,7 @@ theorem padPre (hx : Ok x) {S' : Nat} (hS : S' = x.S') {g : Nat → BitVec 64} {
   refine ⟨hrsi, w48, wpd, wpd8, w40, wcp, wcp8, wcp16, hFr, ?_, ?_, ?_, ?_,
     fun p hp ↦ ?_, hx.colNoWrap, fun i hi ↦ hk _ (hP.padOff _ (inRange_at hi)).2.1 (hP.padMapped i hi),
     hP.padNoWrap, hP.colPad, ?_, ⟨fun l hl ↦ ?_, by simp⟩, ?_,
-    hx.pdNoWrap, hx.cpNoWrap, ?_, ?_, ?_, hP.padNe, hP.padLen_eq.ge, hdf⟩
+    hx.pdNoWrap, hx.cpNoWrap, ?_, ?_, ?_, hP.padNe, hP.padLen_eq.ge, (by have := hfr.1; omega), hdf⟩
   · refine ⟨by rw [hrsp]; unfold padStack; omega, ?_⟩
     rw [hrsp]
     intro i hi

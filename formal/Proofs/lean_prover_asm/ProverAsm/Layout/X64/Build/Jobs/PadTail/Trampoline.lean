@@ -90,6 +90,8 @@ structure Ctx [Kraken.Labels] (S S' : Nat) (m : MachineData) (data e v base : Bi
   inv : PadTailInv data e v base n m.dmem
   so1 : SameOutside m.dmem d1 (InRange (stackBelow m 40) 40)
   k1 : Kept m.dmem d1
+  /-- The claim's entry keeps the calling rule: `memset` is called 48 bytes below it. -/
+  al : (rspOf m).toNat % 16 = 8
 
 /-- **The bytes of the walk on the tasks `[start, stop)` are within `Rd` and `Wr`**: the claim's stack, what the job's
 invariant states, `memset`'s GOT slot, the tasks' words. -/
@@ -546,9 +548,10 @@ theorem task_spec (hp : Placed code k) {S S' : Nat} (hb : rt.budget ≤ S') {m :
       have := (rspOf m).isLt
       omega]
     exact fun i hi ↦ hkc _ (this i hi)
-  have hpre : MemsetPre sc.data ∧ StackOk sc.data S' ∧ sc.data.df = false := by
+  have hpre : MemsetPre sc.data ∧ StackOk sc.data S' ∧ ProverAsm.Runtime.CallRule sc.data := by
     refine ⟨⟨⟨Nat.zero_le _, by rw [hrspc, hslot]; omega, ?_⟩, ?_, ?_, ?_⟩,
-      ⟨by rw [hrspc, hslot]; omega, by rw [hrspc, hslot]; omega, hscM⟩, (hmc.df.trans hdfb).trans hL.df⟩
+      ⟨by rw [hrspc, hslot]; omega, by rw [hrspc, hslot]; omega, hscM⟩,
+      .of (by rw [hrspc, hslot]; have := C.al; have := C.st.1; have := C.hS; omega) ((hmc.df.trans hdfb).trans hL.df)⟩
     · rw [hrspc, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact fun i hi ↦ hkc _ (hslotM i hi)
     · rw [hdst, hlen]; exact hdstM
@@ -763,7 +766,7 @@ theorem trampoline_run (hp : Placed code k) {S S' : Nat} (hb : rt.budget ≤ S')
     (hcn : c.stop ≤ (n + fillChunk - 1) / fillChunk) {m : MachineData} (hS : S' + 48 ≤ S)
     (hrdi : reg m .rdi = data) (hrsi : (reg m .rsi).toNat = c.start) (hrdx : (reg m .rdx).toNat = c.stop)
     (hst : StackOk m S) (hJ : ∀ p, scratchRet m S p → ¬ PadTailJ data e v base n p)
-    (hinv : PadTailInv data e v base n m.dmem) (hdf : m.df = false)
+    (hinv : PadTailInv data e v base n m.dmem) (hdf : m.df = false) (hal : (rspOf m).toNat % 16 = 8)
     (hgot : WordAt m.dmem (gotAddr "memset") 8 memsetBV.toNat) (hgnw : NoWrap (gotAddr "memset") 8)
     (hgs : ∀ q, scratchRet m S q → GotApart q 1) (hI : Within Rd Wr S m data e v base n c.start c.stop) :
     Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
@@ -797,7 +800,7 @@ theorem trampoline_run (hp : Placed code k) {S S' : Nat} (hb : rt.budget ≤ S')
   refine Eventually.bindR (prologue_spec hp hst40 hrdi hinv.1 hdnw hgot hgnw h12 h13 hRf
       (fun i hi ↦ hI.reads _ ⟨(data, 8), hdr, inRange_add_self (by simp) hi⟩) hI.got (by omega)).runIn
     fun st1 ⟨hpc1, hrbx1, hr141, hr151, hr121, hrsp1, hrbp1, hr131, hso1, hk1, hsv1, hdf1⟩ ↦ ?_
-  have C : Ctx S S' m data e v base n st1.data.dmem := ⟨hS, hst, hJ, hinv, hso1, hk1⟩
+  have C : Ctx S S' m data e v base n st1.data.dmem := ⟨hS, hst, hJ, hinv, hso1, hk1, hal⟩
   have hstop : reg m .rdx = BitVec.ofNat 64 c.stop := by rw [← hrdx, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hL0 : LoopAt S m e base n c.start st1.data.dmem c.start st1.data :=
     ⟨by rw [hr141, ← hrsi, BitVec.ofNat_toNat, BitVec.setWidth_eq], hrbx1, hr151, hr121, hrsp1, hrbp1, hr131,
@@ -889,9 +892,9 @@ theorem padTail_run (hp : Placed code k) (rt : ProverAsm.Runtime.Runtime) {S T :
     ClaimRunIn rt S T (padTailJob data vt n) cell (PadTailInv data e v base n) (PadTailJ data e v base n)
       (wordsEff [base] fillChunk n zero) (wordsW [base] fillChunk n) (fun _ q ↦ InRegions (padTailReads data e v) q ∨
           CallGot q) stop := by
-  intro c ⟨hc, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩ ⟨hg, hgs⟩
+  intro c ⟨hc, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, hal, hJ, _, hinv, _, hdf⟩ ⟨hg, hgs⟩
   obtain ⟨hgw, hgnw⟩ := hg "memset" (by decide)
-  refine (trampoline_run hp le_rfl hc hcn hS hrdi hrsi hrdx hst hJ hinv hdf hgw hgnw hgs ⟨fun q hq ↦
+  refine (trampoline_run hp le_rfl hc hcn hS hrdi hrsi hrdx hst hJ hinv hdf hal hgw hgnw hgs ⟨fun q hq ↦
       ⟨.inr (.inr hq), .inr hq⟩,
     fun q hq ↦ .inl (.inl hq), fun i hi ↦ .inl (.inr ⟨"memset", by simp, inRange_add_self (by decide) hi⟩),
         fun q h1 h2 ↦ ?_⟩).monoR fun _ h ↦ .inl h

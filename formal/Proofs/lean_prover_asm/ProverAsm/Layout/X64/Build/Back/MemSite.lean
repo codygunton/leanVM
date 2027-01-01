@@ -358,9 +358,18 @@ theorem inline4 (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Clo
       fun st2 hq ↦ ?_).mono fun _ ⟨g', _, hA'⟩ ↦ ⟨g', hA'⟩
   · -- the closure's contract
     subst hm1
+    -- its columns are of live blocks, which the runtime does not own; its stack neither
+    have hown : ∀ q, InColumns ((List.range 4).map (colOf ba wins)) a.mem.len q → ¬ σ.own q := fun q hq ↦ by
+      obtain ⟨x, -, -, x1, x2, -⟩ := C.byte (col_win C hq)
+      obtain ⟨i, hi, rfl⟩ := inRange_eq x2
+      exact hpre.2.2.1.1 x x1 i hi
+    have hdr : DataRule rt (fun q ↦ InColumns ((List.range 4).map (colOf ba wins)) a.mem.len q ∨
+        scratchRet st1.data Sr q) st1.data :=
+      .of_inv (.of (by rw [hrsp1, hfb]; have := h.2.1; omega) (hm.df.trans hA.p.df)) hpre.2.1
+        fun p hp ↦ hp.elim (hown p) (hpre.2.2.2.1 p)
     refine (MemoryImage.memoryImage_call hpC hSm hcpy (y := env4 a ba wins (rspOf m0) (proveBuildLoc.exec m0) (g0 22))
       (c := ⟨0, a.mem.len / 1024, 0⟩) hq0 (Nat.le_refl _)
-      hcb hpz ?_ ?_ ?_ hpre.1 (fun p hp hj ↦ ?_) hinv1 (hm.df.trans hA.p.df) ⟨(hpre.2.2.2.2.1.1 "memcpy" (by decide)).1,
+      hcb hpz ?_ ?_ ?_ hpre.1 (fun p hp hj ↦ ?_) hinv1 hdr ⟨(hpre.2.2.2.2.1.1 "memcpy" (by decide)).1,
         (hpre.2.2.2.2.1.1 "memcpy" (by decide)).2.1⟩
       fun q hq ↦ ?_).mono fun st2 ⟨e1, e2, e3, e4, e5⟩ ↦ ⟨e1, e2, e3, e4, e5⟩
     · rw [rg rdi]
