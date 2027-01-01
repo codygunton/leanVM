@@ -138,6 +138,7 @@ def p0910 : Row where
   work := ["P.09", "P.10"]
   stops := [{ id := "call", sym := some proveSym, directive := some 0 }] ++ hrkStops
   premises := (proveCallPremises "ProveLibraryDf").filter (·.name != "RandomStateMasked") ++ [
+    atStop "call" "CallRule" callRuleB fun s ↦ s!"rsp {s.reg .rsp}, df {s.df}",
     .notChecked "HrkCallsOn.errno" "a contract over all states",
     .notChecked "HrkCallsOn.getrandom" "a contract over all states: checked call by call on the run by the `+ HrkCallsOn.` premises",
     .notChecked "HrkCallsOn.syscall" "a contract over all states: checked call by call on the run by the `+ HrkCallsOn.` premises",
