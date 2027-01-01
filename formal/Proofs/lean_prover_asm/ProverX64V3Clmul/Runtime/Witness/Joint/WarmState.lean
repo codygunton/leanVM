@@ -18,7 +18,8 @@ import ProverAsm.Heavy
 # A state at directive 118 with a pool of two threads that meets `WarmStart` (x86-64)
 
 **`warm_start_two`**: `WarmStart` holds at a state, with each of its clauses, on each host with the facts `HostFacts` and `ThreadFacts`; `warm_start_met`: on the host
-`host2`, where the prover's code is placed.
+`host2`, where the prover's code is placed. `warm_all_two`: at such a state the other premises of the build's rows on the state hold too: the transcript's seed (`SeedIn`, for
+each seed), the rate, and the blocks that the caller keeps (`Keeps`). `WarmStops.lean` adds the code and the library.
 
 - The pool, the runtime's base and `TABLES` are those of a later call of the prover (`FillTwo.lean`, `Witness/LaterCall.lean`): two threads, worker `1` not started.
 - The run is the one of `Witness/EmptyRun.lean`: one instruction, no step, two cells of memory that are `0`. The layout is the one that `layout_of` has for it.

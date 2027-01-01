@@ -1,8 +1,6 @@
-module
-
-public import ProverX64V3Clmul.Runtime.Witness.Joint.WarmState
-public import ProverX64V3Clmul.Runtime.Witness.Joint.FixedTogether
-public import ProverAsm.Contract.Prove.StopsNamedTarget
+import ProverX64V3Clmul.Runtime.Witness.Joint.WarmState
+import ProverX64V3Clmul.Runtime.Witness.Joint.FixedTogether
+import ProverAsm.Contract.Prove.StopsNamedTarget
 import ProverAsm.Contract.Prove.RunLibs
 import ProverAsm.Contract.Prove.RunCode
 import ProverAsm.Heavy
@@ -29,9 +27,9 @@ open ProverAsm.Witness.EntryLoaded (wProg)
 open ProverAsm.Witness.X64.Tramp.Run (runCalls)
 open ProverAsm.Witness.ColdLib ProverAsm.Witness.CallLabels ProverAsm.Witness.PlaceCells ProverAsm.Witness.SeqHost
 open ProverAsm.Witness.Place ProverAsm.Witness.Place.All
-open ProverX64V3Clmul.Runtime.Witness.Joint (library_together)
+open ProverAsm.Witness.ColdFill (library_together)
 
-public section
+section
 
 attribute [local instance high] host2
 attribute [local instance high] instLabelsOfHost
@@ -49,7 +47,7 @@ theorem stops_premises (s : Seed) : ∃ (rt : Runtime) (S Sr Sd S2 Sm Si : Nat) 
   have K := runCode hl more2 hp
   obtain ⟨kt, kj, kR, kL, kn, kc, km, kr, kf, kb, kl, hc, hcs⟩ := K.build
   obtain ⟨ka, hka⟩ := K.alloc
-  obtain ⟨σ, m, W, W1, W2, W3, W4, W5, W6⟩ := warm_all_two (B := B) (S := B + 124488) s hostFacts2 threads2 (by omega) (by omega)
+  obtain ⟨σ, m, W, W1, W2, W3, W4, W5, W6⟩ := warm_all_two (B := B) (S := B + 124488) s hostFacts2 ColdFill.threads2 (by omega) (by omega)
   exact ⟨wrt B, B + 124488, _, _, _, _, _, σ, _, _, argsS, pE, wE, m, cd, kt, kj, ka, kr, kf, kb, kl, kn, kR, kL, kc, km, 2, _, piA, heldS, Nat.le_refl 2, W, W1, W2,
     ColdLibsDf.of_contracts hrc hdk (Nat.le_refl _) h2, hc, hka, K.fills, hcs, W3, W4, List.cons_ne_nil _ _, W5, W6⟩
 
