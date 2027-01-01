@@ -215,6 +215,7 @@ def l0GroupPremises (e pre : String) : List Premise :=
   let qs := "qs := the group's positions as recorded (the Vec<usize> at rsp + 336)"
   [ atStop e (pre ++ "Ne") (fun s ↦ !(l0Ps s).isEmpty) text qs,
     atStop e (pre ++ "forall") (fun s ↦ (l0Ps s).all fun q ↦ decide (q < 2 ^ N s)) text qs,
+    atStop e (pre ++ "lt#3") (fun s ↦ decide ((l0Ps s).length < 2 ^ 51)) text qs,
     atStop e (pre ++ "VecUsizesAt")
       (fun s ↦ let ps := l0Ps s
         vecAtB s (frameW s 336) (l0GroupPtr s) ps.length && mappedAtB s (l0GroupPtr s) (8 * ps.length) && decide (groupsOf (N s) ps = ps))
