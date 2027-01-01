@@ -26,8 +26,8 @@ structure Eff [Kraken.Labels] (x : Fx) (kp new' : List (BitVec 64 × Nat)) (d d'
   same : ∀ q, x.Fr q ∨ Live x kp q → ¬ W q → d'.dmem.get? q = d.dmem.get? q
 
 /-- **The check of a call**: the walk before it writes the frame and `lim`; the callee writes the ranges `clim` of the cut. -/
-def callC (F : Nat) (σ : List (Nat × Sym)) (res : List (Reg64 × Nat)) (A B : Cut2) (S : SState) (lim clim : List (Nat × Nat × Nat)) : Bool :=
-  callOk2 σ res [] A B B.rs.length S ((0, 0, F) :: lim) clim [] && covered σ (exOf res []) A B (0, 0, F) &&
+def callC (F : Nat) (σ : List (Nat × Sym)) (res : List (Reg64 × Nat)) (A B : Cut2) (S : SState) (lim clim : List (Nat × Nat × Nat)) (resM : List (Nat × Nat × Nat) := []) : Bool :=
+  callOk2 σ res resM A B B.rs.length S ((0, 0, F) :: lim) clim [] && covered σ (exOf res resM) A B (0, 0, F) &&
     (lim.all fun q ↦ A.born.contains q.1 && Nat.ble q.2.2 (sizeAt A.toCut q.1)) &&
     clim.all fun q ↦ (Nat.beq q.1 0 && Nat.ble q.2.2 F) || (A.born.contains q.1 && Nat.ble q.2.2 (sizeAt A.toCut q.1))
 
@@ -38,30 +38,30 @@ public section
 section
 variable [Host] {x : Fx} {k : Nat} {A B : Cut2} {new kp : List (BitVec 64 × Nat)} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
 
-theorem gC_low {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} (h : σ.all (fun q ↦ decide (18 ≤ q.1)) = true)
-    (hr : (exOf res []).all (fun j ↦ decide (18 ≤ j)) = true) (E : Env) (d : MachineData) {j : Nat} (hj : j < 18) : gC σ res [] E d j = E.vars j := by
-  have hn : (exOf res []).contains j = false := by
+theorem gC_low {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} (h : σ.all (fun q ↦ decide (18 ≤ q.1)) = true)
+    (hr : (exOf res resM).all (fun j ↦ decide (18 ≤ j)) = true) (E : Env) (d : MachineData) {j : Nat} (hj : j < 18) : gC σ res resM E d j = E.vars j := by
+  have hn : (exOf res resM).contains j = false := by
     rw [List.contains_eq_mem, decide_eq_false_iff_not]
     intro hm
     have := List.all_eq_true.mp hr j hm
     simp only [decide_eq_true_eq] at this
     omega
-  rw [gC_gok σ res [] E d j hn]
+  rw [gC_gok σ res resM E d j hn]
   exact ChunkWalk.gOf_low (N := 18) (by simpa only [Nat.ble_eq, List.all_eq_true, decide_eq_true_eq] using h) E hj
 
-/-- **A walk's leaf at a call, and the next cut at its return.** The callee's contract is `hspec`; `hB` gives its effect, in which the cut's regions are parts of the blocks `kp` that it keeps, and
+/-- **A walk's leaf at a call, and the next cut at its return**; `resM` are the callee's results in memory. The callee's contract is `hspec`; `hB` gives its effect, in which the cut's regions are parts of the blocks `kp` that it keeps, and
 what it writes of them is in the ranges `clim`. -/
 theorem HAt.call (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data) {l : Label} {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Stp : MachineState → Prop} {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
     (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st) ⟨m, Kraken.Labels.label! l⟩)
-    (hPc : Pc st1.data) (hi : B.i = i) {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {lim clim : List (Nat × Nat × Nat)} (hok : callC x.F σ res A B S lim clim = true)
+    (hPc : Pc st1.data) (hi : B.i = i) {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM lim clim : List (Nat × Nat × Nat)} (hok : callC x.F σ res A B S lim clim resM = true)
     (hkp : ∀ c ∈ kp, c ∈ new) (hRk : Regs x A kp g) {W : BitVec 64 → Prop}
     (hW : ∀ q, W q → InLim (A.envAt k g st.data) clim q ∨ (¬ x.Fr q ∧ ¬ x.Rd q ∧ ∀ r b n, r ≠ 0 → (A.regions g)[r]? = some (b, n) → ¬ InRange b n q))
     {P' : List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
-    (hB : ∀ d2 : MachineData, Qc st1.data d2 → ∃ new', Eff x kp new' st1.data d2 W ∧ Regs x B new' (gC σ res [] (A.envAt k g st.data) d2) ∧
-      (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) d2) d2) = (B.envAt k (gC σ res [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
-      (Same x kp st.data.dmem d2.dmem (fun q ↦ InLim (A.envAt k g st.data) lim q ∨ W q) → P' new' (gC σ res [] (A.envAt k g st.data) d2) d2)) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ new', HAt x k B new' (P' new') (gC σ res [] (A.envAt k g st.data) st2.data) st2) ∨ Stp st2) st1 := by
+    (hB : ∀ d2 : MachineData, Qc st1.data d2 → ∃ new', Eff x kp new' st1.data d2 W ∧ Regs x B new' (gC σ res resM (A.envAt k g st.data) d2) ∧
+      (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) d2) d2) = (B.envAt k (gC σ res resM (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
+      (Same x kp st.data.dmem d2.dmem (fun q ↦ InLim (A.envAt k g st.data) lim q ∨ W q) → P' new' (gC σ res resM (A.envAt k g st.data) d2) d2)) :
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ new', HAt x k B new' (P' new') (gC σ res resM (A.envAt k g st.data) st2.data) st2) ∨ Stp st2) st1 := by
   simp only [callC, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, List.contains_eq_mem, decide_eq_true_eq, Nat.ble_eq, Nat.beq_eq] at hok
   obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hok
   have h1' := h1
@@ -77,7 +77,7 @@ theorem HAt.call (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match
     (Rc := fun q ↦ ¬ (x.Fr q ∨ Live x kp q) ∨ (W q ∧ ¬ x.Fr q ∧ ¬ x.Rd q ∧ ∀ r b n, r ≠ 0 → (A.regions g)[r]? = some (b, n) → ¬ InRange b n q))
     (fun st2 hq ↦ ?_)).mono fun st2 hst ↦ hst.imp_left fun h2 ↦ ?_
   · obtain ⟨new', hE, hR', hal, hP⟩ := hB _ hq
-    have hf : Fixed x.m0 x.F (gC σ res [] (A.envAt k g st.data) st2.data) := h.at2.fixed.of_low fun j hj ↦ gC_low hlow hlow' _ _ hj
+    have hf : Fixed x.m0 x.F (gC σ res resM (A.envAt k g st.data) st2.data) := h.at2.fixed.of_low fun j hj ↦ gC_low hlow hlow' _ _ hj
     refine ⟨⟨fun q hq ↦ ?_, fun q hq ↦ .inl ?_, fun r b n hb i hi hc ↦ ?_, fun q hq hm ↦ ?_, hE.saved⟩, fun _ hc ↦ absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _), hal,
       hR'.bounds hx hf, fun q hq ↦ ?_, new', hE.hp, hR', hP fun q hl hn ↦ ?_⟩
     · have h1 := fun h' ↦ hq (.inl h')
@@ -99,8 +99,8 @@ theorem HAt.call (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match
       rcases hq' with hq' | hq'
       · exact (hE.hp.mapped (hx.st q (.inl (hx.fr hq'))).1).2
       · exact hE.hp.live hx (hq'.imp_right (Or.imp_right fun ⟨c, hc, h⟩ ↦ ⟨c, hE.keep c hc, h⟩))
-    · have hcov : ∀ {q}, InLim (A.envAt k g st.data) [(0, 0, x.F)] q → InLim (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) B.dirty q := fun hq ↦
-        covered_all (gC_gok σ res [] _ st2.data) (by simp [h2]) hq
+    · have hcov : ∀ {q}, InLim (A.envAt k g st.data) [(0, 0, x.F)] q → InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty q := fun hq ↦
+        covered_all (gC_gok σ res resM _ st2.data) (by simp [h2]) hq
       rcases hq with hq | hq
       · rw [h.regs.dirty] at hq
         rcases inLim_append.mp hq with hq | hq
@@ -129,6 +129,15 @@ theorem HAt.rsp (h : HAt x k A new P g st) {S : SState} (hm : Match (A.envAt k g
   show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
   rw [Env.base_eq (show (A.envAt k g st.data).regions[0]? = some (g 17, x.F + 8) from by show (A.regions g)[0]? = _; rw [Cut.regions_get, h.regs.fr]; rfl)]
   exact BitVec.add_zero _
+
+/-- RSP at a cut, the callee's return slot below it. -/
+theorem HAt.rspB (h : HAt x k A new P g st) {o : Nat} (hs : A.S.reg .rsp = some (.ptr 0 o)) : rspOf st.data = rspOf x.m0 - BitVec.ofNat 64 x.F + BitVec.ofNat 64 o := by
+  have h1 := h.at2.m.regs .rsp _ hs
+  rw [← base_eq h.at2.fixed]
+  refine h1.trans ?_
+  show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 o = _
+  rw [Env.base_eq (show (A.envAt k g st.data).regions[0]? = some (g 17, x.F + 8) from by show (A.regions g)[0]? = _; rw [Cut.regions_get, h.regs.fr]; rfl),
+    BitVec.ofInt_natCast]
 
 section
 omit [Host]
@@ -179,6 +188,16 @@ theorem Eff.rt (hx : Ok x) (hr : rspOf d = rspOf x.m0 - BitVec.ofNat 64 x.F) (hS
   · exact hn hb
   · rw [Option.isNone_iff_eq_none.mp hb] at hm; cases hm.1
 
+/-- **The effect of a call that writes `G`**, bytes that the function may write, and hands out no block. -/
+theorem Eff.inplace (hx : Ok x) (hr : rspOf d = rspOf x.m0 - BitVec.ofNat 64 x.F) (hS : Sg + x.F ≤ x.S) {σ σ' : RtState} (hh : Heap x.rt x.σ0 x.m0 x.St x.gv new [] σ d)
+    (hdf : d.df = false) {G : BitVec 64 → Prop} (hpost : RtPost x.rt Sg σ σ' G d d') (hl : σ'.live = σ.live) (hno : ∀ q, G q → ¬ σ'.own q)
+    (hG : ∀ q, G q → x.St q ∨ ∃ c ∈ new, InRange c.1 c.2 q) (hdf' : d'.df = false) : Eff x new new d d' G := by
+  have hh' : Heap x.rt x.σ0 x.m0 x.St x.gv new [] σ' d' :=
+    hh.call hpost (fun _ h ↦ h) (fun q hq ↦ .inl (LibcWitness.scratch_scratchRet ((hx.low hr hS).1 hq).1))
+      (fun q hq ↦ (hG q hq).elim .inr fun ⟨c, hc, h⟩ ↦ .inl (hh.base c hc q h)) (fun _ h ↦ h.elim) (fun q hq ho ↦ absurd ho (hno q hq))
+      (fun b ↦ by rw [hl]; exact hh.live b) hh.base hh.fresh fun _ h ↦ by cases h
+  exact Eff.rt hx hr hS hh hdf hpost hh' hdf' (fun _ h ↦ h) fun _ h ↦ h
+
 /-- **The effect of a call that only writes `W`**, bytes that the function may write, and its stack. -/
 theorem Eff.pure (hx : Ok x) (hr : rspOf d = rspOf x.m0 - BitVec.ofNat 64 x.F) (hS : Sg + x.F ≤ x.S) (hp : Hp x new d) {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem fun q ↦ scratch d Sg q ∨ W q) (hk : Kept d.dmem d'.dmem) (hsv : ∀ r, calleeSaved r = true → d'.regs.get64 r = d.regs.get64 r)
@@ -198,7 +217,7 @@ abbrev AliasOk (k : Nat) (B : Cut2) (g : Nat → BitVec 64) (d : MachineData) : 
   ∀ q ∈ B.aliases, q.1.eval (B.envAt k g d) = (B.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2
 
 /-- **`malloc`'s result**: null and nothing new, or a new block. -/
-def Got (new new' : List (BitVec 64 × Nat)) (p : BitVec 64) (n : Nat) : Prop := (p = 0 ∧ new' = new) ∨ (p ≠ 0 ∧ MallocAligned n p ∧ new' = (p, n) :: new)
+@[expose] def Got (new new' : List (BitVec 64 × Nat)) (p : BitVec 64) (n : Nat) : Prop := (p = 0 ∧ new' = new) ∨ (p ≠ 0 ∧ MallocAligned n p ∧ new' = (p, n) :: new)
 
 omit [Host] in
 theorem Got.sub {new new' : List (BitVec 64 × Nat)} {p : BitVec 64} {n : Nat} (h : Got new new' p n) : ∀ c ∈ new, c ∈ new' := by
