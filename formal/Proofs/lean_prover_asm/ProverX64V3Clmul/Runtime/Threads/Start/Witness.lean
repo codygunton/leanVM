@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Site.Witness
+import ProverAsm.Runtime.LibcWitness.Steps
 
 /-!
 # The library's contracts are no vacuous hypotheses (threads)
@@ -219,12 +220,12 @@ theorem libCallAt_agree {g : WLib Th} {st : MachineState} {P : WLib Th → Machi
 
 theorem fatal_mono {lib : Int64 → Prop} {g : WLib Th} {st : MachineState} {P Q : WLib Th → MachineState → Prop}
     (hPQ : ∀ g' s, P g' s → Q g' s) (h : FatalEnd rt C0 lib W g st P) : FatalEnd rt C0 lib W g st Q :=
-  fun g' st' h1 h2 h3 h4 h5 ↦ hPQ _ _ (h g' st' h1 h2 h3 h4 h5)
+  fun g' st' h0 h1 h2 h3 h4 h5 ↦ hPQ _ _ (h g' st' h0 h1 h2 h3 h4 h5)
 
 /-- **A fatal end unmaps no byte that the library does not own at the end** (`MapsKept`). -/
 theorem fatal_maps {lib : Int64 → Prop} {g : WLib Th} {st : MachineState} {P : WLib Th → MachineState → Prop}
     (h : FatalEnd rt C0 lib W g st P) : FatalEnd rt C0 lib W g st fun g' st' ↦ P g' st' ∧ Maps g' st st' :=
-  fun g' st' h1 h2 h3 h4 h5 ↦ ⟨h g' st' h1 h2 h3 h4 h5, h4⟩
+  fun g' st' h0 h1 h2 h3 h4 h5 ↦ ⟨h g' st' h0 h1 h2 h3 h4 h5, h4⟩
 
 /-- **A call by `LibCallAt` with no byte released (`Rel`) unmaps no byte that the library does not own after it**
 (`MapsKept`). -/
@@ -240,7 +241,7 @@ theorem fatal_frame {lib : Int64 → Prop} {g : WLib Th} {W' : MachineData → B
     {P : WLib Th → MachineState → Prop} (hW : ∀ q, W st.data q → W' st.data q) (h : FatalEnd rt C0 lib W g st P) :
     FatalEnd rt C0 lib W g st fun g' st' ↦ P g' st' ∧
       SameOutside st.data.dmem st'.data.dmem (fun q ↦ libWr rt W' st.data q ∨ g.O q ∨ g'.O q) :=
-  fun g' st' h1 h2 h3 h4 h5 ↦ ⟨h g' st' h1 h2 h3 h4 h5, fun q hq ↦
+  fun g' st' h0 h1 h2 h3 h4 h5 ↦ ⟨h g' st' h0 h1 h2 h3 h4 h5, fun q hq ↦
     h3 q fun hw ↦ hq (hw.imp_left (Or.imp_right (hW q)))⟩
 
 /-- **A fatal end from a memory that agrees on `F`** (`libCallAt_agree`'s): `F` holding the call's stack, every fatal
@@ -251,7 +252,7 @@ theorem fatal_agree {lib : Int64 → Prop} {g : WLib Th} {st : MachineState} {P 
     (h : FatalEnd rt C0 lib W g st P) :
     FatalEnd rt C0 lib W g (view st d) fun g' st' ↦ ∃ s₁, P g' s₁ ∧ st'.pc = s₁.pc ∧
       st'.data = { s₁.data with dmem := st'.data.dmem } ∧ ∀ q, F q → s₁.data.dmem.get? q = st'.data.dmem.get? q := by
-  intro g' st' hfs hrs hso hk hhole
+  intro g' st' hown hfs hrs hso hk hhole
   let H : BitVec 64 → Prop := mergeL F g g' st'.data.dmem
   let s₁ : MachineState := ⟨{ st'.data with dmem := mergeIf st.data.dmem st'.data.dmem H }, st'.pc⟩
   have hin : ∀ q, H q → s₁.data.dmem.get? q = st'.data.dmem.get? q := fun q hq ↦ mergeIf_in hq
@@ -260,8 +261,8 @@ theorem fatal_agree {lib : Int64 → Prop} {g : WLib Th} {st : MachineState} {P 
     hq.elim id fun h ↦ h.elim (absurd · h2) fun h ↦ absurd h.1 h1
   have hret : retOf s₁.data = retOf st'.data :=
     ProverX64V3Clmul.Runtime.retOf_congr rfl fun j hj ↦ hin _ (.inl (hS _ (hrs j hj)))
-  refine ⟨s₁, h g' s₁ ⟨hfs.1, hret ▸ hfs.2⟩ hrs (fun q hq ↦ ?_) (fun q hq hs ↦ ?_) (fun q hh hn ↦ ?_), rfl, rfl,
-    fun q hq ↦ hin q (.inl hq)⟩
+  refine ⟨s₁, h g' s₁ hown ⟨hfs.1, hret ▸ hfs.2⟩ hrs (fun q hq ↦ ?_) (fun q hq hs ↦ ?_) (fun q hh hn ↦ ?_), rfl,
+    rfl, fun q hq ↦ hin q (.inl hq)⟩
   · -- outside `libWr` and the library's bytes the end is the old memory
     have h1 : ¬ g.O q := fun h ↦ hq (.inr (.inl h))
     have h2 : ¬ g'.O q := fun h ↦ hq (.inr (.inr h))
@@ -654,6 +655,70 @@ theorem setErrno_enomem {e : BitVec 64} {d : DataMem} (h : (d.get? e).isSome) : 
   unfold setErrno
   rw [get?_putIf_ne (by bv_omega), get?_putIf_ne (by bv_omega), get?_putIf_ne (by bv_omega), h0,
     get?_putIf_self h]
+
+/-- `d` with the `n` little-endian bytes of `v` from `a` set, where they are data memory. -/
+def putBytes (d : DataMem) (a : BitVec 64) (v : Nat) : Nat → DataMem
+  | 0 => d
+  | n + 1 => putIf (putBytes d a v n) (a + BitVec.ofNat 64 n) (UInt8.ofNat (v / 256 ^ n))
+
+omit [Kraken.Labels] in
+theorem isSome_putBytes (d : DataMem) (a : BitVec 64) (v : Nat) (x : BitVec 64) :
+    ∀ n, ((putBytes d a v n).get? x).isSome = (d.get? x).isSome
+  | 0 => rfl
+  | n + 1 => (isSome_putIf _ _ _ _).trans (isSome_putBytes d a v x n)
+
+omit [Kraken.Labels] in
+theorem putBytes_out {d : DataMem} {a x : BitVec 64} {v : Nat} :
+    ∀ {n}, (∀ j < n, x ≠ a + BitVec.ofNat 64 j) → (putBytes d a v n).get? x = d.get? x
+  | 0, _ => rfl
+  | n + 1, h => (get?_putIf_ne (h n (by omega))).trans (putBytes_out fun j hj ↦ h j (by omega))
+
+omit [Kraken.Labels] in
+theorem putBytes_in {d : DataMem} {a : BitVec 64} {v : Nat} (hm : Mapped d a 8) :
+    ∀ {n}, n ≤ 8 → ∀ j < n, (putBytes d a v n).get? (a + BitVec.ofNat 64 j) = some (UInt8.ofNat (v / 256 ^ j))
+  | 0, _, _, hj => absurd hj (by omega)
+  | n + 1, hn, j, hj => by
+    by_cases e : j = n
+    · subst e
+      exact get?_putIf_self (by rw [isSome_putBytes]; exact hm j (by omega))
+    · show (putIf (putBytes d a v n) (a + BitVec.ofNat 64 n) (UInt8.ofNat (v / 256 ^ n))).get?
+        (a + BitVec.ofNat 64 j) = _
+      rw [get?_putIf_ne (fun h ↦ e (by bv_omega)), putBytes_in hm (by omega) j (by omega)]
+
+/-- **The contract's fatal ends are not empty**: at a call whose 8 bytes below RSP are data memory (the stack budget
+at least 8 bytes), the library's state `g` and a place `a` of `lib` given, the state at `abort` with
+`a` pushed as its return address below RSP, memory changed only there, is a fatal end at `g` itself (which owns every
+byte `g` owns, `FatalEnd`'s premise on `own`): every guarantee `P` of the call's `FatalEnd` holds there. -/
+theorem fatal_exists {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {lib : Int64 → Prop} {a : Int64}
+    (hl : lib a) {g : WLib Th} {st : MachineState} {P : WLib Th → MachineState → Prop} (hb : 8 ≤ rt.budget)
+    (hbn : rt.budget + 8 ≤ 2 ^ 64) (hm : Mapped st.data.dmem (rspOf st.data - 8#64) 8)
+    (h : FatalEnd rt C0 lib W g st P) :
+    ∃ st', FatalStop lib st' ∧ P g st' := by
+  let d := putBytes st.data.dmem (rspOf st.data - 8#64) a.toBitVec.toNat 8
+  let st' : MachineState :=
+    ⟨{ st.data with regs := st.data.regs.set64 .rsp (rspOf st.data - 8#64), dmem := d }, Kraken.label! "abort"⟩
+  have hrsp : rspOf st'.data = rspOf st.data - 8#64 :=
+    NativeRustcX64.Sym.get64_set64_self st.data.regs .rsp (rspOf st.data - 8#64)
+  have hw : WordAt st'.data.dmem (rspOf st'.data) 8 a.toBitVec.toNat := by
+    rw [hrsp]
+    exact wordAt_of_digits (lt_of_lt_of_eq a.toBitVec.isLt (show 2 ^ 64 = 256 ^ 8 by rfl))
+      (putBytes_in hm (Nat.le_refl _))
+  have hret : retOf st'.data = a := (LibcWitness.retOf_word hw).trans rfl
+  have hfs : FatalStop lib st' := ⟨rfl, by rw [hret]; exact hl⟩
+  have hin : ∀ q, ¬ InRange (rspOf st.data - 8#64) 8 q → d.get? q = st.data.dmem.get? q :=
+    fun q hq ↦ putBytes_out fun j hj e ↦ hq (e ▸ inRange_add hj (by decide))
+  have hsome : ∀ q, (d.get? q).isSome = (st.data.dmem.get? q).isSome := fun q ↦ isSome_putBytes _ _ _ q 8
+  refine ⟨st', hfs, h g st' (fun _ h ↦ h) hfs (fun j hj ↦ ?_) (fun q hq ↦ hin q fun hr ↦ hq (.inl (.inl ?_)))
+    (fun q _ hs ↦ (hsome q).trans hs) (fun q _ hn ↦ ?_)⟩
+  · rw [hrsp]
+    unfold scratchRet InRange
+    bv_omega
+  · unfold scratch InRange at *
+    bv_omega
+  · show (d.get? q).isNone
+    have := hsome q
+    revert hn this
+    cases d.get? q <;> cases st.data.dmem.get? q <;> simp
 
 open Classical in
 /-- The witness's allocator's return, the library's state `g`: as `retSt`, but `malloc` returns the block at
