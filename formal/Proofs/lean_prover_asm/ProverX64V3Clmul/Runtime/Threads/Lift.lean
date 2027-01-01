@@ -474,7 +474,7 @@ open Classical in
 empty or the step does not drain, and every step of it, the library's state after it in `Lg`, is an end of the step
 within `R` with its view as memory (the end's memory itself at an instruction; at a library call the view agrees
 with it outside the bytes the library owns after it), the view holding the bytes of `F` as the view before it did;
-its buffer is as it was, empty, or grown by one group whose entries name no byte of `F`. -/
+its buffer is as it was or grown by one group whose entries name no byte of `F`. -/
 theorem can_step_grp (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {S : Sys MachineState DataMem Ent G} {i : Nat}
     {t : Thr MachineState} {s : MachineState} {tb : BitVec 64}
@@ -489,7 +489,7 @@ theorem can_step_grp (hsys : lib (Kraken.label! "syscall"))
         (¬ lib s.pc → S'.view (arch lib Call Spawn) i = l.data.dmem) ∧
         EndIn R' mid ⟨{ l.data with dmem := S'.view (arch lib Call Spawn) i }, l.pc⟩ ∧
         Keeps (fun q ↦ F q ∧ ¬ Call.own S'.lib q) (S.view (arch lib Call Spawn) i) (S'.view (arch lib Call Spawn) i) ∧
-        (S'.buf i = S.buf i ∨ S'.buf i = [] ∨ ∃ es, S'.buf i = S.buf i ++ [es] ∧ ∀ e ∈ es, ∀ y ∈ e.bytes, ¬ F y.1) := by
+        (S'.buf i = S.buf i ∨ ∃ es, S'.buf i = S.buf i ++ [es] ∧ ∀ e ∈ es, ∀ y ∈ e.bytes, ¬ F y.1) := by
   subst htb
   obtain ⟨hv, hag⟩ := hat
   have hpc : t.st.pc = s.pc := congrArg (·.pc) hv
@@ -645,7 +645,7 @@ theorem can_step_grp (hsys : lib (Kraken.label! "syscall"))
       · simp only [Sys.set, ite_true]
         split
         · exact .inl rfl
-        · refine .inr (.inr ⟨_, rfl, fun e he ↦ ?_⟩)
+        · refine .inr ⟨_, rfl, fun e he ↦ ?_⟩
           obtain ⟨he, hn⟩ := List.mem_filter.mp he
           exact h4 e he (by simpa using hn)
     | @execD _ g l es m ht' _ _ _ hb _ hm hvw =>
@@ -658,7 +658,7 @@ theorem can_step_grp (hsys : lib (Kraken.label! "syscall"))
         rw [← hvw, ← h1]
         rfl
       refine ⟨_, by simp [Sys.set], fun _ ↦ hE, by rw [hE]; exact h2.rel hRR, fun q hF ↦ ?_,
-        .inr (.inl (by simp [Sys.set]))⟩
+        .inl (by simp [Sys.set, hb])⟩
       rw [hE, hm']
       exact h3 q ⟨hF.1, fun ho ↦ hF.2 (htk q hF.1 ho), hF.2⟩
     | sleep ht' _ _ hw =>
@@ -699,9 +699,8 @@ theorem can_step_buf2 (hsys : lib (Kraken.label! "syscall"))
   refine ⟨H.1, fun S' h' hLg' ↦ ?_⟩
   obtain ⟨l, hl, hv, hE, hK, hb⟩ := H.2 S' h' hLg'
   refine ⟨l, hl, hv, hE, hK, fun e he ↦ ?_⟩
-  rcases hb with hb | hb | ⟨es, hb, hF⟩ <;> rw [hb] at he
+  rcases hb with hb | ⟨es, hb, hF⟩ <;> rw [hb] at he
   · exact .inl he
-  · simp at he
   · rw [List.flatten_append, List.mem_append] at he
     rcases he with he | he
     · exact .inl he

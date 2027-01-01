@@ -186,7 +186,7 @@ theorem open_wake {rt : Runtime} {S T : Nat} {wp : BitVec 64} {σ : RtState} {sl
     (herr : ∀ t, (r.s m).thr 0 = some t → ∀ q, InRange (t.tb + off) 4 q →
       ¬ OpenKeep S slot priv mc q ∧ ¬ InRange wp (workerBytes * T) q)
     (hR : ¬ IS r 0 m → ORely r S T wp σ slot priv mc m)
-    {Wo Ro : BitVec 64 → Prop} (hBW : ∀ q, OpenW r T wp priv mc a m q → Wo q)
+    {Wo Ro : BitVec 64 → Prop} (hBW : ¬ IS r 0 m → ∀ q, OpenW r T wp priv mc a m q → Wo q)
     (hWo : ∀ t, (r.s m).thr 0 = some t → ∀ q,
       libWr rt (fun _ ↦ InRange (t.tb + off) 4) (view t.st ((r.s m).view (arch lib Call Spawn) 0)).data q → Wo q)
     (hRo : ∀ t, (r.s m).thr 0 = some t → ∀ q,
@@ -200,7 +200,7 @@ theorem open_wake {rt : Runtime} {S T : Nat} {wp : BitVec 64} {σ : RtState} {sl
   swap
   · -- another thread's move: thread 0 stays, its view kept as `OthersOpen` says
     have ht' := (Lift.not_step_keeps r hIS).2 t ht hr
-    exact ⟨⟨fun h ↦ absurd h hIS, fun h ↦ absurd h hIS, hb.mono hBW⟩, t, ht', hr,
+    exact ⟨⟨fun h ↦ absurd h hIS, fun h ↦ absurd h hIS, hb.mono (hBW hIS)⟩, t, ht', hr,
       (hQ.others _ _ hJ (hR hIS)).1,
       bufIn_next (hb.mono fun _ h ↦ h.mono (Nat.le_succ m)) fun h ↦ absurd h hIS⟩
   -- thread 0 stands at the futex wake

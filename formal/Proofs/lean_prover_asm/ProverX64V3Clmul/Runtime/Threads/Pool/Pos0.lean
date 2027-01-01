@@ -34,6 +34,18 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {r : Run (arch lib Call Spawn)}
   (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
 
+/-- **A step of the sequential proofs is a step of the thread model**: at no place of the library, a `step1In`
+step within `Rd` and `Wr` keeps the bytes off `Wr`, the view equal to memory. -/
+theorem own_stepAt {tb : BitVec 64} {st : MachineState} {Rd Wr : BitVec 64 → Prop} {P : MachineState → Prop}
+    (hl : ¬ lib st.pc) (hs : step1In Host.exe Rd Wr st P) :
+    Lift.StepAt lib Call Spawn tb (fun q ↦ ¬ Wr q) (fun d₁ d₂ ↦ d₂ = d₁) (fun _ ↦ True) st P :=
+  Lift.stepAt_any hl fun d hd ↦ by
+    subst hd
+    refine stepS.mono ?_ (stepS_of_step1Acc (step1Acc_frame (NativeRustcX64.Sym.step1Acc_iff.mpr hs)))
+    rintro st _ ws ⟨⟨hP, hso⟩, hsp'⟩
+    exact ⟨⟨hP, rfl, fun q hq ↦ hso q hq, fun sp hs' a ha hF ↦ hF (hsp' sp hs' a (mem_addrs ha).1 (mem_addrs ha).2)⟩,
+      changed_of _ fun a _ _ ↦ Site.mem_allAddrs a⟩
+
 include hsys hsp in
 /-- **A thread's own step from a state of the sequential proofs**: at no place of the library, its own state on its
 view steps within `Rd` and `Wr` (`step1In`) to `P`; its step adds only entries on `Wr` (`QuietAt` off `Wr`), and after
@@ -43,20 +55,26 @@ theorem own_step {i m : Nat} {t : Thr MachineState} {Rd Wr : BitVec 64 → Prop}
     (hs : step1In Host.exe Rd Wr (view t.st ((r.s m).view (arch lib Call Spawn) i)) P) (hIS : IS r i m) :
     Lift.QuietAt r i (fun q ↦ ¬ Wr q) m ∧ ∃ l, (r.s (m + 1)).thr i = some { t with st := l } ∧
       P (view l ((r.s (m + 1)).view (arch lib Call Spawn) i)) := by
-  have hA : Lift.StepAt lib Call Spawn t.tb (fun q ↦ ¬ Wr q) (fun d₁ d₂ ↦ d₂ = d₁) (fun _ ↦ True)
-      (view t.st ((r.s m).view (arch lib Call Spawn) i)) P :=
-    Lift.stepAt_any hl fun d hd ↦ by
-      subst hd
-      refine stepS.mono ?_ (stepS_of_step1Acc (step1Acc_frame (NativeRustcX64.Sym.step1Acc_iff.mpr hs)))
-      rintro st _ ws ⟨⟨hP, hso⟩, hsp'⟩
-      exact ⟨⟨hP, rfl, fun q hq ↦ hso q hq, fun sp hs' a ha hF ↦ hF (hsp' sp hs' a (mem_addrs ha).1 (mem_addrs ha).2)⟩,
-        changed_of _ fun a _ _ ↦ Site.mem_allAddrs a⟩
   have hat : At (fun d₁ d₂ ↦ d₂ = d₁) t ((r.s m).view (arch lib Call Spawn) i)
       (view t.st ((r.s m).view (arch lib Call Spawn) i)) := ⟨rfl, rfl⟩
-  obtain ⟨hq, l, m₁, hl', hP, ⟨hv, he⟩, -⟩ := stepAt_run hsys hsp ht hr hat hA hIS
+  obtain ⟨hq, l, m₁, hl', hP, ⟨hv, he⟩, -⟩ := stepAt_run hsys hsp ht hr hat (own_stepAt hl hs) hIS
   refine ⟨hq, l, hl', ?_⟩
   rw [hv, he]
   exact hP
+
+include hsys hsp in
+/-- **A thread's own step from a state of the sequential proofs adds at most one group to its buffer**, of entries
+on `Wr` only. -/
+theorem own_grp {i m : Nat} {t : Thr MachineState} {Rd Wr : BitVec 64 → Prop} {P : MachineState → Prop}
+    (ht : (r.s m).thr i = some t) (hr : t.mode = .run) (hl : ¬ lib t.st.pc)
+    (hs : step1In Host.exe Rd Wr (view t.st ((r.s m).view (arch lib Call Spawn) i)) P) (hIS : IS r i m) :
+    (r.s (m + 1)).buf i = (r.s m).buf i ∨
+      ∃ es, (r.s (m + 1)).buf i = (r.s m).buf i ++ [es] ∧ ∀ e ∈ es, ∀ y ∈ e.bytes, Wr y.1 := by
+  have hat : At (fun d₁ d₂ ↦ d₂ = d₁) t ((r.s m).view (arch lib Call Spawn) i)
+      (view t.st ((r.s m).view (arch lib Call Spawn) i)) := ⟨rfl, rfl⟩
+  obtain ⟨-, -, -, -, -, hb⟩ := (Lift.can_step_grp hsys hsp ht rfl hr hat (Lg := fun _ ↦ True) trivial
+    (own_stepAt hl hs) (fun _ _ h ↦ h) (Lg₂ := fun _ ↦ True) fun h ↦ absurd h hl).2 _ hIS.2 trivial
+  exact hb.imp id fun ⟨es, h1, h2⟩ ↦ ⟨es, h1, fun e he y hy ↦ Classical.not_not.1 (h2 e he y hy)⟩
 
 /-! ## From the opening to `drain`'s call -/
 
