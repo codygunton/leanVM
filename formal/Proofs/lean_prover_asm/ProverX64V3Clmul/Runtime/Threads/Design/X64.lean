@@ -718,11 +718,21 @@ def ThreadsAt (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) : Prop :=
     ∀ i t, S0.thr i = some t → InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data) ∧
       InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data + 7#64)
 
+omit [Host] in
+/-- **The panic stops**: the stop entries (`AtStop`) that are not a named abort (`AbortStop`). A thread at one is not
+counted as an end: most are panics, which the pool catches while the other threads run on; C `abort`, reached only
+after a panic (std's `abort_internal`), does end the process but is left here on purpose, so that no run ending in
+it meets `Ends`. -/
+def PanicStop [Kraken.Labels] (st : MachineState) : Prop := AtStop st ∧ ¬ AbortStop st
+
 /-- **The theorem that replaces `DrainSpec`, its shape**: from `S0` (thread 0 at the site's opening, each worker not
-started, in its loop or asleep), with the pool at `L`, every run meets `Atomic` and `LibOff`, and `Ends` holds: each
-running thread with an empty buffer can step or has ended the process in a named abort (`AbortStop`): a panic's stop
-entry is NO end, for any thread, so a job whose claims can panic does not meet it; in each fair run thread 0 reaches
-`out` for the FIRST time with `Post` of ITS VIEW (its own stores may still be buffered), `Post` being the job's own;
+started, in its loop or asleep), with the pool at `L`, every run meets `Atomic` and `LibOff`, and `Ends` holds with
+the stop entries split into the named aborts (`AbortStop`) and the panic stops (`PanicStop`): up to the first stop
+entry of any thread, each running thread with an empty buffer can step or stands at a stop entry, and after it
+nothing is said of any thread (an abort ends the process, a panic does not, and that no claim panics is each job's
+own obligation); in each fair run thread 0 reaches `out` for the FIRST time, or a thread ends the process in a
+named abort (a panic's stop entry is NO end, so a job whose claims can panic does not meet it), reaching `out`
+with `Post` of ITS VIEW (its own stores may still be buffered), `Post` being the job's own;
 never at an address of `A` on the way (P.08's cuts); and from then on, up to the next opening (`Opens`), the other
 threads keep off the job (`Keep`). That last clause is what `TCB-runtime.md`'s "Outside a dispatch" trusted. It
 holds of a library that owns none of the threads' own bytes of `L` (`OwnApart`, `ThreadsOwn L`), the shape fixing
@@ -733,7 +743,7 @@ def DrainEnds (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent
     (Post : DataMem → Prop) (A : List Int64) : Prop :=
   ThreadsAt lib Call Spawn L S0 → ErrnoCalls rt Call L.errnoOff → OwnApart Call (ThreadsOwn L) →
   (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r ∧ LibOff lib Call Spawn r) ∧
-    Ends (arch lib Call Spawn) AbortStop AbortStop S0 (fun l ↦ l.pc = out)
+    Ends (arch lib Call Spawn) AbortStop PanicStop S0 (fun l ↦ l.pc = out)
       (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Keep lib Call Spawn L) (Opens L) (fun l ↦ l.pc ∈ A)
 
 /-- **Checked on `arch` itself**: a later plain store to other bytes may land before an older streaming store

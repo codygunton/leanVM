@@ -484,7 +484,7 @@ and if the step is a join, the rank was `1` and is at least `2` after it. -/
 theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205)))
     (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8)
     (hi : 1 ≤ i) (hT : i < T) (hpark : ParkBack k r p T i) {m ph : Nat} (ham : a < m)
-    (hpool : ∀ m' ≤ m, PoolAt r p T m')
+    (hpool : ∀ m' ≤ m, PoolAt r p T m') (hns : ∀ n₀ ≤ m, ¬ StopAt r i n₀)
     (hG : ∀ l, a < l → l ≤ m → BitVec.ofNat 64 (wordsAt (r.s l).mem p).gen = g)
     (h : JPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp g i a m ph) :
     ∃ ph', JPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp g i a (m + 1) ph' ∧ ph ≤ ph' ∧
@@ -559,7 +559,8 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
       rcases hcase with ⟨hz, -, he, -⟩ | ⟨hz, hmem⟩
       · have hb : BufIn r i (m + 1) (InRange (wframe sp) 80) := by intro e he; rw [h0] at he; cases he
         obtain ⟨ph', hJ, hle⟩ := ready_intoJ (d := true) W hl hr hat
-          (wsegW hlib (eventually_weaken _ _ _ _ (fun _ h ↦ ⟨h.1, fun _ ↦ h.2.trans e12⟩) (intoJ202 hp W.nwF hu hz)))
+          (Lift.eventually_rel (fun _ _ h ↦ h.1) (wsegA hlib
+            (eventually_weaken _ _ _ _ (fun _ h ↦ ⟨h.1, fun _ ↦ h.2.trans e12⟩) (intoJ202 hp W.nwF hu hz))))
           hb (joinedH_join hIS he)
         exact ⟨ph', hJ, by simp only [drank] at hle; omega, fun _ ↦ ⟨rfl, by simp only [drank] at hle; omega⟩⟩
       · have hnj : ¬ JoinsAt r p i m := fun ⟨_, hne'⟩ ↦ hne' (by simp only [wordsAt, hmem])
@@ -610,16 +611,11 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
         by cases d <;> decide, fun hj' ↦ absurd he hj'.2⟩
     · exact ⟨_, .ret d t ((Lift.not_step_keeps r hIS).2 t ht hr) hr hw (by rw [joinedH_other hIS]; exact hj) h12,
         Nat.le_refl _, fun hj' ↦ absurd hj'.1 hIS⟩
-  | stop n₀ hle hst =>
-    exact ⟨_, .stop n₀ (by omega) hst, Nat.le_refl _,
-      fun hj ↦ absurd hj (not_joins W fun hIS ↦ W.stop n₀ hst m hle hIS)⟩
+  | stop n₀ hle hst => exact absurd hst (hns n₀ hle)
   | off f n₀ t₀ han hle ht₀ hpc₀ h13 hnb hbl =>
-    have hW := W.off n₀ (.inr ⟨t₀, ht₀, hpc₀⟩) m hle hnb
+    have hW := W.off n₀ (.inr ⟨t₀, ht₀, hpc₀⟩) m hle hnb fun m' _ h2 ↦ hns m' h2
     have hnj : ¬ JoinsAt r p i m := not_joins W hW.1
-    by_cases hst : ∃ m', n₀ ≤ m' ∧ m' ≤ m ∧ StopAt r i m'
-    · obtain ⟨m', h1, h2, hs⟩ := hst
-      exact ⟨_, .stop m' (by omega) hs, by cases f <;> decide, fun h ↦ absurd h hnj⟩
-    have hP := hpark n₀ t₀ ht₀ hpc₀ m hle hpool (fun m' h1 h2 hs ↦ hst ⟨m', h1, h2, hs⟩) hnb
+    have hP := hpark n₀ t₀ ht₀ hpc₀ m hle hpool (fun m' _ h2 ↦ hns m' h2) hnb
     have hb' : BufIn r i (m + 1) (fun q ↦ ¬ GenByte p q) := bufIn_next (hbl m hle (Nat.le_refl _)) hP.1
     by_cases hB : Back k r i (m + 1)
     · obtain ⟨t, ht, hr, hrsp, h14⟩ := hW.2 hB
@@ -648,15 +644,16 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
         · rw [show l = m + 1 by omega]; exact hb'
 
 /-- **Joined after a join, as `WPos` stands**: on the way into `drain`, in it, back at the exit, or stopped. -/
-theorem jpos_of_wpos {m : Nat} (h : WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp i m)
+theorem jpos_of_wpos {Bo : BitVec 64 → Prop} {m : Nat}
+    (h : WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp Bo i m)
     (hj : JoinedH r p i m) : ∃ ph, JPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp g i a m ph := by
   cases h with
-  | free _ _ _ _ _ _ _ _ hn => exact absurd hj hn
-  | load _ _ _ _ _ _ hn => exact absurd hj hn
-  | join _ _ _ _ _ _ hn => exact absurd hj hn
+  | free _ _ _ _ _ _ _ _ _ hn => exact absurd hj hn
+  | load _ _ _ _ _ _ _ hn => exact absurd hj hn
+  | join _ _ _ _ _ _ _ hn => exact absurd hj hn
   | into t s mid ht hr hat hs hrest hb hj' =>
-    exact ⟨_, .into false t s mid ht hr hat hs (fun s' hm ↦ eventually_weaken _ _ _ _
-      (fun _ h ↦ ⟨h, fun h' ↦ absurd h' (by decide)⟩) (hrest s' hm)) hb hj'⟩
+    exact ⟨_, .into false t s mid ht hr hat hs.1 (fun s' hm ↦ eventually_weaken _ _ _ _
+      (fun _ h ↦ ⟨h, fun h' ↦ absurd h' (by decide)⟩) (Lift.eventually_rel (fun _ _ h ↦ h.1) (hrest s' hm))) hb hj'⟩
   | drain n t₀ hnm ht₀ hr₀ hd hjn hbn hq hne =>
     exact ⟨_, .drain false n t₀ hnm ht₀ hr₀ hd (fun h' ↦ absurd h' (by decide)) hjn hbn hq hne⟩
   | ret t ht hr hw hj' => exact ⟨_, .ret false t ht hr hw hj' fun h' ↦ absurd h' (by decide)⟩
@@ -669,15 +666,16 @@ least `2` after any later join. -/
 theorem jpos_run (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205)))
     (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8)
     (hi : 1 ≤ i) (hT : i < T) (hpark : ParkBack k r p T i) {c : Nat} (hpool : ∀ m' ≤ c, PoolAt r p T m')
+    (hns : ∀ n₀ ≤ c, ¬ StopAt r i n₀)
     (hG : ∀ l, a < l → l ≤ c → BitVec.ofNat 64 (wordsAt (r.s l).mem p).gen = g) {ph₀ : Nat}
     (h0 : JPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp g i a (a + 1) ph₀) :
     ∀ e, a + 1 + e ≤ c → ∃ ph, JPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp g i a (a + 1 + e) ph ∧
       ∀ b, a < b → b < a + 1 + e → JoinsAt r p i b → 2 ≤ ph
   | 0, _ => ⟨ph₀, h0, fun _ h1 h2 ↦ absurd h2 (by omega)⟩
   | e + 1, hc => by
-    obtain ⟨ph, hJ, h2⟩ := jpos_run hl201 hl205 hmapE hmapX hi hT hpark hpool hG h0 e (by omega)
+    obtain ⟨ph, hJ, h2⟩ := jpos_run hl201 hl205 hmapE hmapX hi hT hpark hpool hns hG h0 e (by omega)
     obtain ⟨ph', hJ', hle, hj⟩ := jpos_step hsys hsp hp hlib hnw W hl201 hl205 hmapE hmapX hi hT hpark (by omega)
-      (fun m' h ↦ hpool m' (by omega)) (fun l h1 h2 ↦ hG l h1 (by omega)) hJ
+      (fun m' h ↦ hpool m' (by omega)) (fun n₀ h ↦ hns n₀ (by omega)) (fun l h1 h2 ↦ hG l h1 (by omega)) hJ
     refine ⟨ph', hJ', fun b h1 h3 hb ↦ ?_⟩
     rcases Nat.lt_or_ge b (a + 1 + e) with h | h
     · exact (h2 b h1 h hb).trans hle
@@ -696,7 +694,8 @@ theorem gen_moves_between (hsys : lib (Kraken.label! "syscall"))
     {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
     (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T i : Nat} {sp : BitVec 64} (W : WorkerHyp k r p sp T i)
     (hpark : ParkBack k r p T i) (hi : 1 ≤ i) (hT : i < T) {a b c : Nat} (hab : a < b) (hbc : b < c)
-    (ha : JoinsAt r p i a) (hb : JoinsAt r p i b) (hc : JoinsAt r p i c) (hpool : ∀ m' ≤ c, PoolAt r p T m') :
+    (ha : JoinsAt r p i a) (hb : JoinsAt r p i b) (hc : JoinsAt r p i c) (hpool : ∀ m' ≤ c, PoolAt r p T m')
+    (hns : ∀ n₀ ≤ c, ¬ StopAt r i n₀) :
     ∃ s, a < s ∧ s < c ∧ GenMoves r p s := by
   by_contra hno
   have hst : ∀ e, a + 1 + e ≤ c → (wordsAt (r.s (a + 1 + e)).mem p).gen = (wordsAt (r.s (a + 1)).mem p).gen := by
@@ -713,12 +712,13 @@ theorem gen_moves_between (hsys : lib (Kraken.label! "syscall"))
       have := hst (l - (a + 1)) (by omega)
       rw [show a + 1 + (l - (a + 1)) = l by omega] at this
       rw [this]
-  have hw := wpos_upto hsys hsp hp hlib hnw W hl201 hl205 hmapE hmapX hi hT hpool (a + 1) (by omega)
+  have hw := wpos_upto hsys hsp hp hlib hnw W offBuf_all hl201 hl205 hmapE hmapX hi hT hpool (a + 1) (by omega)
   obtain ⟨ph₀, h0⟩ := jpos_of_wpos (g := BitVec.ofNat 64 (wordsAt (r.s (a + 1)).mem p).gen) (a := a) hw (.inl ha)
-  obtain ⟨ph, hJ, h2⟩ := jpos_run hsys hsp hp hlib hnw W hl201 hl205 hmapE hmapX hi hT hpark hpool hG h0
+  obtain ⟨ph, hJ, h2⟩ := jpos_run hsys hsp hp hlib hnw W hl201 hl205 hmapE hmapX hi hT hpark hpool hns hG h0
     (c - (a + 1)) (by omega)
   rw [show a + 1 + (c - (a + 1)) = c by omega] at hJ h2
-  obtain ⟨_, _, _, hj⟩ := jpos_step hsys hsp hp hlib hnw W hl201 hl205 hmapE hmapX hi hT hpark (by omega) hpool hG hJ
+  obtain ⟨_, _, _, hj⟩ :=
+    jpos_step hsys hsp hp hlib hnw W hl201 hl205 hmapE hmapX hi hT hpark (by omega) hpool hns hG hJ
   have := h2 b hab hbc hb
   have := (hj hc).1
   omega
@@ -768,7 +768,8 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW in
 /-- **How the entry word moves**, where the pool's invariant held up to the move: it stays, or closes, or opens to
 `0` (the opening's store landing), or, open, is one more by a worker's join. -/
-theorem entry_moves (hgen : GenSite r p) {m : Nat} (hpool : ∀ m' ≤ m, PoolAt r p T m') :
+theorem entry_moves (hgen : GenSite r p) {m : Nat} (hpool : ∀ m' ≤ m, PoolAt r p T m')
+    (hns : ∀ m' ≤ m, ∀ j, 1 ≤ j → j < T → ¬ StopAt r j m') :
     (wordsAt (r.s (m + 1)).mem p).entry = (wordsAt (r.s m).mem p).entry ∨
       Closed (wordsAt (r.s (m + 1)).mem p).entry ∨
       (Closed (wordsAt (r.s m).mem p).entry ∧ (wordsAt (r.s (m + 1)).mem p).entry = 0) ∨
@@ -782,7 +783,8 @@ theorem entry_moves (hgen : GenSite r p) {m : Nat} (hpool : ∀ m' ≤ m, PoolAt
       · exact .inl hch
       · exact .inr (.inl (hgen.entry0 m h0 (h0 ▸ hs) hch))
     · have hTm := hT m hs
-      rcases worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp hW m hpool h1 hs with
+      rcases worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp hW m hpool
+          (fun n₀ h ↦ hns n₀ h _ h1 hTm) h1 hs with
         hq | ⟨t, ht, hr, hpc, hb, hcx, hax, -⟩ | ⟨t, ht, hr, hpc, hb, hn⟩
       · exact .inl (wordsSame_of_quietAt hs hq ((hW _ h1 hTm).lw (m + 1))).1
       · obtain ⟨-, _, -, -, -, ⟨-, hrax, he, -⟩ | ⟨-, hmem⟩⟩ :=
@@ -810,23 +812,25 @@ include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW in
 /-- **The entry word counts joins since it last opened**: open at `M`, it has been open since some `w`, and is at
 most the number of workers' joins from `w` to `M`. -/
 theorem entry_le_joins (hgen : GenSite r p) :
-    ∀ M, (∀ m' ≤ M, PoolAt r p T m') → ¬ Closed (wordsAt (r.s M).mem p).entry →
+    ∀ M, (∀ m' ≤ M, PoolAt r p T m') → (∀ m' ≤ M, ∀ j, 1 ≤ j → j < T → ¬ StopAt r j m') →
+      ¬ Closed (wordsAt (r.s M).mem p).entry →
       ∃ w ≤ M, (∀ l, w ≤ l → l ≤ M → ¬ Closed (wordsAt (r.s l).mem p).entry) ∧
         (wordsAt (r.s M).mem p).entry ≤
           ((Finset.Ico w M).filter fun s ↦ 1 ≤ r.who s ∧ r.who s < T ∧ JoinsAt r p (r.who s) s).card
-  | 0, _, hopen => ⟨0, Nat.le_refl _, fun l _ h ↦ by rw [show l = 0 by omega]; exact hopen, by
+  | 0, _, _, hopen => ⟨0, Nat.le_refl _, fun l _ h ↦ by rw [show l = 0 by omega]; exact hopen, by
       rw [hgen.start hopen]; exact Nat.zero_le _⟩
-  | M + 1, hpool, hopen => by
+  | M + 1, hpool, hns, hopen => by
     have hpM : ∀ m' ≤ M, PoolAt r p T m' := fun m' h ↦ hpool m' (by omega)
+    have hnM : ∀ m' ≤ M, ∀ j, 1 ≤ j → j < T → ¬ StopAt r j m' := fun m' h ↦ hns m' (by omega)
     have hext : ∀ w, (∀ l, w ≤ l → l ≤ M → ¬ Closed (wordsAt (r.s l).mem p).entry) →
         ∀ l, w ≤ l → l ≤ M + 1 → ¬ Closed (wordsAt (r.s l).mem p).entry := fun w hw l h1 h2 ↦ by
       rcases Nat.lt_or_ge l (M + 1) with h | h
       · exact hw l h1 (by omega)
       · rw [show l = M + 1 by omega]; exact hopen
-    rcases entry_moves hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp hW hgen hpM with
+    rcases entry_moves hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp hW hgen hpM hnM with
       he | hcl | ⟨-, h0⟩ | ⟨ho, he, hw1, hwT, hj⟩
     · have ho : ¬ Closed (wordsAt (r.s M).mem p).entry := by rw [← he]; exact hopen
-      obtain ⟨w, hw, hl, hle⟩ := entry_le_joins hgen M hpM ho
+      obtain ⟨w, hw, hl, hle⟩ := entry_le_joins hgen M hpM hnM ho
       refine ⟨w, by omega, hext w hl, ?_⟩
       rw [he]
       refine hle.trans (Finset.card_le_card fun s hs ↦ ?_)
@@ -835,7 +839,7 @@ theorem entry_le_joins (hgen : GenSite r p) :
     · exact absurd hcl hopen
     · exact ⟨M + 1, Nat.le_refl _, fun l h1 h2 ↦ by rw [show l = M + 1 by omega]; exact hopen, by
         rw [h0]; exact Nat.zero_le _⟩
-    · obtain ⟨w, hw, hl, hle⟩ := entry_le_joins hgen M hpM ho
+    · obtain ⟨w, hw, hl, hle⟩ := entry_le_joins hgen M hpM hnM ho
       refine ⟨w, by omega, hext w hl, ?_⟩
       have hss : ((Finset.Ico w M).filter fun s ↦ 1 ≤ r.who s ∧ r.who s < T ∧ JoinsAt r p (r.who s) s) ⊂
           ((Finset.Ico w (M + 1)).filter fun s ↦ 1 ≤ r.who s ∧ r.who s < T ∧ JoinsAt r p (r.who s) s) := by
@@ -854,7 +858,7 @@ include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hW in
 (`GenSite.once`), and on either side of the move no three joins (`gen_moves_between`). -/
 theorem worker_joins_le (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p T i) (hgen : GenSite r p) {j : Nat}
     (hj1 : 1 ≤ j) (hjT : j < T) {w M : Nat} (hopen : ∀ l, w ≤ l → l ≤ M → ¬ Closed (wordsAt (r.s l).mem p).entry)
-    (hpool : ∀ m' ≤ M, PoolAt r p T m') :
+    (hpool : ∀ m' ≤ M, PoolAt r p T m') (hns : ∀ m' ≤ M, ¬ StopAt r j m') :
     ((Finset.Ico w M).filter fun s ↦ JoinsAt r p j s).card ≤ 4 := by
   have hmem : ∀ x ∈ (Finset.Ico w M).filter (fun s ↦ JoinsAt r p j s), w ≤ x ∧ x < M ∧ JoinsAt r p j x :=
     fun x hx ↦ by simp only [Finset.mem_filter, Finset.mem_Ico] at hx; exact ⟨hx.1.1, hx.1.2, hx.2⟩
@@ -863,7 +867,8 @@ theorem worker_joins_le (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p T i
       ∀ c ∈ (Finset.Ico w M).filter (fun s ↦ JoinsAt r p j s), a < b → b < c →
         ∃ s, a < s ∧ s < c ∧ GenMoves r p s := fun a ha b hb c hc hab hbc ↦
     gen_moves_between hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX (hW j hj1 hjT) (hpark j hj1 hjT) hj1 hjT hab hbc
-      (hmem a ha).2.2 (hmem b hb).2.2 (hmem c hc).2.2 fun m' h ↦ hpool m' (by have := (hmem c hc).2.1; omega)
+      (hmem a ha).2.2 (hmem b hb).2.2 (hmem c hc).2.2 (fun m' h ↦ hpool m' (by have := (hmem c hc).2.1; omega))
+      fun m' h ↦ hns m' (by have := (hmem c hc).2.1; omega)
   have huniq : ∀ s s', w ≤ s → s < M → w ≤ s' → s' < M → GenMoves r p s → GenMoves r p s' → s = s' := by
     intro s s' h1 h2 h3 h4 hs hs'
     by_contra hne
@@ -897,23 +902,38 @@ open Classical in
 include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW in
 /-- **`JoinsBounded`, derived**: with fewer than `2^32` threads, the workers' premises (`WorkerHyp`, and the parking
 path's `ParkBack`) and the sites' premise on the generation (`GenSite`), the entry word, while open where the pool's
-invariant held up to the moment, is at most `4 (T - 1)`, below `2^63 - 1`. -/
+invariant held up to the moment and no worker has stood at a stop entry, is at most `4 (T - 1)`, below
+`2^63 - 1`. -/
 theorem joinsBounded_of (hT32 : T < 2 ^ 32) (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p T i)
     (hgen : GenSite r p) : JoinsBounded r p T := by
-  intro M hpool hopen
-  obtain ⟨w, -, hw, hle⟩ := entry_le_joins hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp hW hgen M hpool hopen
+  intro M hpool hns hopen
+  obtain ⟨w, -, hw, hle⟩ :=
+    entry_le_joins hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp hW hgen M hpool hns hopen
   have hsub : ((Finset.Ico w M).filter fun s ↦ 1 ≤ r.who s ∧ r.who s < T ∧ JoinsAt r p (r.who s) s) ⊆
       (Finset.Ico 1 T).biUnion fun j ↦ (Finset.Ico w M).filter fun s ↦ JoinsAt r p j s := fun s hs ↦ by
     simp only [Finset.mem_filter] at hs
     exact Finset.mem_biUnion.2 ⟨r.who s, Finset.mem_Ico.2 ⟨hs.2.1, hs.2.2.1⟩, Finset.mem_filter.2 ⟨hs.1, hs.2.2.2⟩⟩
   have h1 := (Finset.card_le_card hsub).trans (card_biUnion_le_mul fun j hj ↦
     worker_joins_le hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX sp hW hpark hgen (Finset.mem_Ico.1 hj).1
-      (Finset.mem_Ico.1 hj).2 hw hpool)
+      (Finset.mem_Ico.1 hj).2 hw hpool fun m' h ↦ hns m' h j (Finset.mem_Ico.1 hj).1 (Finset.mem_Ico.1 hj).2)
   rw [Nat.card_Ico] at h1
   have h63 : closedBit = 9223372036854775808 := by unfold closedBit; norm_num
   have h32 : (2 : Nat) ^ 32 = 4294967296 := by norm_num
   rw [h63]; rw [h32] at hT32
   omega
+
+include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW in
+/-- **The pool's invariant along a run, up to the first stop, the joins bounded**: `poolInv_run_loop` with
+`JoinsBounded` from `joinsBounded_of`. What stays: fewer than `2^32` threads, the parking path's `ParkBack` (from
+PoolOff's theorem with `ParkAt` at each parking), the sites' `GenSite` and their keeping of the invariant (`hsite`),
+and the workers' `WorkerHyp`. -/
+theorem poolInv_run_gen (hT32 : T < 2 ^ 32) (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p T i)
+    (hgen : GenSite r p) (h0 : PoolAt r p T 0)
+    (hsite : ∀ m, (∀ m' ≤ m, PoolAt r p T m') → r.who m = 0 →
+      Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r p T (m + 1)) :
+    ∀ M, NoStopBefore r T M → PoolAt r p T M :=
+  poolInv_run_loop hsys hsp hp hlib hl201 hl205 r hnw hmapE hmapX
+    (joinsBounded_of hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp hW hT32 hpark hgen) h0 hT hsite sp hW
 
 end
 end ProverAsm.Threads.Pool

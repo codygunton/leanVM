@@ -58,7 +58,7 @@ class Tracee:
                 nul = os.open('/dev/null', os.O_RDWR); os.dup2(nul, 0); os.dup2(nul, 1); os.kill(os.getpid(), signal.SIGSTOP); os.execve(argv[0], argv, {})
             finally: os._exit(127)
         os.waitpid(s.pid, os.WUNTRACED); ptrace(SEIZE, s.pid, 0, OPTIONS); os.kill(s.pid, signal.SIGCONT)
-        s.stopped, s.queue, s.slots, s.mem = {}, [], [0, 0, 0, 0], None
+        s.stopped, s.queue, s.slots, s.mem = {}, [], [0, 0, 0, 0], None; s.alone = set()   # alone: if not empty, only these threads go on
         while True:
             tid, st = os.waitpid(s.pid, WALL)
             if not os.WIFSTOPPED(st): die('the program did not start')
@@ -85,8 +85,8 @@ class Tracee:
         for t in list(s.stopped): s.debug(t, i, a)
 
     def resume(s):
-        """Every stopped thread goes on, but those with an event that waits in the queue."""
-        held = {t for t, _ in s.queue}
+        """Every stopped thread goes on, but those with an event that waits in the queue, and those that `alone` leaves out."""
+        held = {t for t, _ in s.queue} | (s.known - s.alone if s.alone else set())
         for t in [t for t in s.stopped if t not in held]:
             sig = s.stopped.pop(t)
             try: ptrace(CONT, t, 0, sig)
@@ -190,8 +190,10 @@ class Heap:
             elif h.taken.get(t, (0, 0))[1] != r['rdi']: h.odd.append((name, r['rdi'], ret))   # a stop at the entry gives one arrival twice
         if name != 'free': h.calls[t] = (name, r['rdi'], r['rsi'], r['rdx'], ret, r['rsp'] + 8); h.tr.debug(t, 2, ret)
     def blocks(h):
-        """The live blocks, all threads stopped. A block is live until the first instruction of the call that takes it back has run."""
-        return h.live | {p: n for t, (a, p, n) in h.taken.items() if t in h.tr.stopped and h.tr.regs(t)['rip'] == a}
+        """The live blocks, all threads stopped. A block is live until the first instruction of the call that takes it back has run. A thread may be at the entry of its next
+        such call, not seen yet: then RDI is another block, and what it gave back before is no longer live."""
+        at = {t: h.tr.regs(t) for t in h.taken if t in h.tr.stopped}
+        return {p: n for t, (a, p, n) in h.taken.items() if t in at and (at[t]['rip'], at[t]['rdi']) == (a, p)} | h.live
     def back(h, t):
         """The return of the call of `t`, if it is that."""
         if t not in h.calls: return
