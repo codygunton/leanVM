@@ -59,6 +59,9 @@ def onIndex (key id : String) (l : Label) (f : (_ : Host) → Stop → Bool) : P
 /-- `RtPre rt S σ m` for `Stop.σP`, but its invariant (`rtPreP_of`). -/
 def rtPrePremise (key id : String) (S : Nat) : Premise := onPool key id false (fun h R s ↦ letI : Host := h; rtPreB R s S) fun _ _ s ↦ [(s!"rtPreB, rsp {s.reg .rsp}, S {S}", false)]
 
+/-- `rtPrePremise` under a key that is all of `RtPre`, its invariant with the rest: a `holds` is partly. -/
+def rtPreWholePremise (key id : String) (S : Nat) : Premise := (rtPrePremise key id S).partly "rt.Inv σ m.dmem (free)"
+
 /-- `PoolReady` (`poolReady_of`). -/
 def poolReadyPremise (key id : String) : Premise :=
   onPool key id true (fun h R s ↦ letI : Host := h; poolReadyB R s) fun h R s ↦ letI : Host := h
