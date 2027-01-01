@@ -78,7 +78,7 @@ theorem tile_loop {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : Memcpy
       h.elim (fun h ↦ .done _ h) fun ⟨_, h⟩ ↦ tile_loop hp hx hcpy hset hres hreg hcxa n (t + 1) (by omega) h
 
 /-- **The closure from its entry**, its context's tile `lo`. -/
-theorem tlm_main (hp : Placed code k) (hx : Ok x) (hi : Idx x)
+theorem tlm_main (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hi : Idx x)
     (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) (ht : x.t = (reg x.m0 .rsi).toNat)
     (hc : TlmCallees x.rt x.S (x.tbs 0)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
@@ -97,7 +97,7 @@ theorem tlm_main (hp : Placed code k) (hx : Ok x) (hi : Idx x)
       show (entry.envAt k (g0 x) x.m0).vars 3 = reg x.m0 .rdx from e .rdx (by decide)] at this
     simp only [CmpOp.apply, low_W64, BitVec.ult, decide_eq_true_eq] at this
     exact this
-  refine Eventually.bind (to_c15 hx hi htls hplt rfl hm hpc) fun _ h ↦
+  refine Eventually.bind (to_c15 hx h16 hi htls hplt rfl hm hpc) fun _ h ↦
     Eventually.bind (c15_c16 (C := X64.Conf.all) hp hx hi .all h) fun _ ⟨_, h⟩ ↦
       Eventually.bind (c16_c17 (C := X64.Conf.all) hp hx hi .all h) fun _ ⟨_, h⟩ ↦
         Eventually.bind (c17_head (C := X64.Conf.all) hp hx hlt ht .all h) fun _ ⟨_, h⟩ ↦ ?_
@@ -114,7 +114,7 @@ theorem tlm_spec (hp : Placed code k) {rt : Runtime} {S : Nat} {tb : BitVec 64} 
   let x : Ctx := ⟨m, rt, S, σ, T, tbs, off, lines, c, (reg m .rsi).toNat⟩
   rw [show Kraken.label! tlmLabel = Host.addrOf (k + 0) from hp.label code_0]
   have hc' : TlmCallees rt S (tbs 0) := by rw [htb]; exact hc
-  exact tlm_main (x := x) hp (Ok.of_pre (x := x) hpre) (Idx.of_pre (x := x) hpre)
+  exact tlm_main (x := x) hp (Ok.of_pre (x := x) hpre) hpre.1.align (Idx.of_pre (x := x) hpre)
     hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 rfl hc'
 
 end

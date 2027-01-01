@@ -156,7 +156,7 @@ theorem cpy_step (hE : c.E.Ok) (hbud : c.E.rt.budget ≤ c.S) (he : Entry c) (w 
   refine Eventually.bindR (At2.callR hA hm hpc (hE.memcpyFn hbud).spec
     ⟨⟨⟨hpre, hpre1.1, .of_rt (by call_rule hm.df.trans hP.df) hpre1 fun q hq' => by
           rw [hrdi', hrdx'] at hq'
-          obtain ⟨i, hi, rfl⟩ := hq'.offset
+          obtain ⟨i, hi, rfl⟩ := InRange.offset hq'
           exact hpre1.2.2.1.1 _ (by rw [hrt1.live]; exact List.mem_append_left _ hq) i hi⟩,
         fun q hq' => by
           rw [hrsi', hrdx'] at hq'

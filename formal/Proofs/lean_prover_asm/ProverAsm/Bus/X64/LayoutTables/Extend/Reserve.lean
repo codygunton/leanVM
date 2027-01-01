@@ -1,7 +1,9 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Extend.Entry
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `spec_extend`: `do_reserve_and_handle`
@@ -78,7 +80,7 @@ theorem reserve_pre (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 
   have hV16 : NoWrap (reg m0 .rdi) 16 := by unfold NoWrap; omega
   have hVS : Apart (reg m0 .rdi) 16 (rspOf d1 - BitVec.ofNat 64 Sr) (Sr + 8) :=
     apart_callee hC hSr hrsp (by decide) hV16 (by unfold Apart at hstV' ⊢; omega)
-  refine ⟨⟨hdf, callee_rtPre_rt hC hSr hrsp (Kept.toRel hk) hrt, ?_, by rw [hrsi, hcap]; exact hl, ?_,
+  refine ⟨⟨(by call_rule hdf), callee_rtPre_rt hC hSr hrsp (Kept.toRel hk) hrt, ?_, by rw [hrsi, hcap]; exact hl, ?_,
     ⟨fun h => absurd h Bool.false_ne_true, ?_, ?_, ?_⟩⟩, hrcx⟩
   · rw [hrdi]
     refine ⟨Pair.wordAt_of_usizeAt ?_, Pair.wordAt_of_usizeAt ?_⟩

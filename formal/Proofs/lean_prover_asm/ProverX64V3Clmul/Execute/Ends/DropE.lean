@@ -64,7 +64,7 @@ theorem denv_meetsE (hE : E.Ok) {F : Nat} {R : BitVec 64} (hF : Owns E (InRange 
 
 /-- **A call of `free` on a live block off the callee's stack**, which no other claim shares, under the run `E` (`KeccakGkr.free_call_off`). -/
 theorem free_call_offE (hE : E.Ok) {σ : RtState} {S n : Nat} (hbud : E.rt.budget ≤ S) {st : MachineState} (hstk : E.OnStk S st.data) {R : MachineState → Prop}
-    (hpc : st.pc = Kraken.label! "free") (hpre : RtPre E.rt S σ st.data) (hdf : st.data.df = false) (hlive : (reg st.data .rdi, n) ∈ σ.live)
+    (hpc : st.pc = Kraken.label! "free") (hpre : RtPre E.rt S σ st.data) (hdf : CallRule st.data) (hlive : (reg st.data .rdi, n) ∈ σ.live)
     (hoff : ∀ i < n, ¬ scratchRet st.data S (reg st.data .rdi + BitVec.ofNat 64 i)) (hthaw : ∀ q, InRange (reg st.data .rdi) n q → ¬ E.Frozen st.data.dmem q)
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) → st'.data.df = false →
@@ -73,7 +73,7 @@ theorem free_call_offE (hE : E.Ok) {σ : RtState} {S n : Nat} (hbud : E.rt.budge
   obtain ⟨m, pc⟩ := st
   simp only at hpc
   subst hpc
-  refine Eventually.bindR (hE.free S hbud σ n m ⟨⟨hpre, hlive, hoff, (by call_rule hdf), hthaw⟩, hstk⟩) fun st' ⟨h1, h2, ⟨σ', hp⟩, h4⟩ ↦ ?_
+  refine Eventually.bindR (hE.free S hbud σ n m ⟨⟨hpre, hlive, hoff, hdf, hthaw⟩, hstk⟩) fun st' ⟨h1, h2, ⟨σ', hp⟩, h4⟩ ↦ ?_
   rcases hp with ⟨⟨h0, -⟩ | ⟨-, hpost, hl⟩, hhk⟩
   · exact absurd h0 (hpre.2.2.1.2.2 _ hlive).2.2.1
   · exact cont st' σ' h1 h2 hpost.regs h4 (ProverX64V3Clmul.KeccakGkr.Frame.of_postRel hpost fun _ h ↦ h) hl hhk
@@ -137,7 +137,7 @@ theorem Dropping.free_leafE (hE : E.Ok) (hrt : rt = E.rt) (hbud : E.rt.budget �
     rw [scratchRet_iff (by rw [hrsp1, hR8]; omega) (by rw [hrsp1, hR8]; omega), hrsp1, hR8] at hq
     rw [scratchRet_iff (by rw [B.rsp]; omega) (by rw [B.rsp]; omega), B.rsp]
     omega
-  refine free_call_offE (n := b.2) hE hbud (fun q hq ↦ hstk q (hin8 q hq)) hpcf hpre2 (hm.df.trans D.df) (by rw [hrdi1]; exact hlive)
+  refine free_call_offE (n := b.2) hE hbud (fun q hq ↦ hstk q (hin8 q hq)) hpcf hpre2 (by call_rule hm.df.trans D.df) (by rw [hrdi1]; exact hlive)
     (fun i hi hs ↦ B.block_off hbl (by rw [hrdi1]; exact inRange_off0 hi) (hin8 _ hs)) (by rw [hrdi1]; exact hthaw _ hso)
     fun st' σ'' hpc' hrsp' hsv hdf' hf hl' hhk ↦
       cont st' σ'' (hpc'.trans hpc.2) ⟨?_, hdf', ?_, ?_, D.xw⟩ hsv

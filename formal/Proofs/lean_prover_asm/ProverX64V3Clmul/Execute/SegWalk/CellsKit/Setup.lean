@@ -195,7 +195,7 @@ theorem entry_at (H : HFrame z) (L : HintLocals z.m0.dmem z.R z.sa z.fp z.prog z
     obtain ⟨rfl, rfl⟩ := hr'
     exact out_frame H
   born r hr := by cases hr
-  p := ⟨gE_gh H x, H.on.df.df, fun _ _ ↦ rfl⟩
+  p := ⟨gE_gh H x, H.on.df, fun _ _ ↦ rfl⟩
 
 end
 

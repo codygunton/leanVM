@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.KeccakGkr.Skip.Box
 public import ProverX64V3Clmul.KeccakGkr.Skip.Reduce
 public import ProverX64V3Clmul.Pool.GPowers.Head
 public import ProverX64V3Clmul.Pool.FillEq.Head
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A task's head (x86-64)
@@ -555,7 +557,7 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     rw [scratchRet_iff (by rw [hrsp3]; omega) (by rw [hrsp3]; omega), hrsp3] at h
     rw [scratchRet_iff hS0 h0.1.2.1]
     omega
-  refine memset_call hms hpc3.1 hpre3 (hm3.df.trans hdf2)
+  refine memset_call hms hpc3.1 hpre3 (by call_rule hm3.df.trans hdf2)
     (by rw [hrdi3, hrdx3]; exact fun i hi ↦ hk03 _ (hbO i hi) (hbM i hi))
     (by rw [hrdi3, hrdx3]; exact hbN) (by rw [hrdx3]; decide)
     (by rw [hrdi3, hrdx3]; exact hbS3) (by rw [hrdi3, hrdx3]; exact hbO)

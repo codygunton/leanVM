@@ -5,7 +5,9 @@ public import ProverX64V3Clmul.Mle.PackedEq.Loop
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Mle.RoomSpec
 public import ProverX64V3Clmul.Mle.AllocWalk
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `packed_eq`'s contract (x86-64)
@@ -210,8 +212,8 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
   have hpos1 : (reg m1 .rdi).toNat = 24 * 2 ^ r.length := by
     have : 24 * 2 ^ r.length < 2 ^ 64 := by omega
     rw [hrdi1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt this]
-  have hpre1 : RtPre rt0 Sc σ m1 ∧ (reg m1 .rdi).toNat = 24 * 2 ^ r.length ∧ m1.df = false :=
-    ⟨EqTab.RtPre.of_frame_below hpre.rt F01 hrsp1' (by omega) fun _ h ↦ h.elim, hpos1, hdf1⟩
+  have hpre1 : RtPre rt0 Sc σ m1 ∧ (reg m1 .rdi).toNat = 24 * 2 ^ r.length ∧ CallRule m1 :=
+    ⟨EqTab.RtPre.of_frame_below hpre.rt F01 hrsp1' (by omega) fun _ h ↦ h.elim, hpos1, (by call_rule hdf1)⟩
   refine call_leaf hpc1 (hmal σ) hpre1 fun st2 hpc2 hrsp2 hpost2 ↦ ?_
   obtain ⟨⟨⟨σ1, hal⟩, hfull2⟩, hdf2⟩ := hpost2
   replace hpre := EqTab.EqTabPre.weak h01 hpre
@@ -707,7 +709,7 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
       rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff (by omega) (by omega), hr'] at hs
       have hs0 : scratchRet m0 S (buf + BitVec.ofNat 64 i) := hsr.mpr ⟨by omega, by omega⟩
       exact hbne _ (hsmap' _ hs0) (hsown _ hs0) i hi rfl
-    refine free_call_off (n := N) hfree hpc' hpreF hdf' (by rw [hrdi']; exact hbufx)
+    refine free_call_off (n := N) hfree hpc' hpreF (by call_rule hdf') (by rw [hrdi']; exact hbufx)
       (by rw [hrdi']; exact hbufOff) fun st'' σf hpc'' hrsp'' hsv'' hdf'' Ff hlf hhkf ↦ ?_
     rw [hrdi'] at Ff hlf
     set m'' := st''.data with hm''def
@@ -1043,7 +1045,7 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
     have : 2 ^ r.length < 2 ^ 3 := Nat.pow_lt_pow_right (by omega) (by omega)
     omega
   refine call_leaf hpc5 (hpm hr3 σ2) ⟨⟨hpre5, ⟨6, by omega, by rw [hrsi5]⟩, ?_, ?_, ?_, ?_,
-    by rw [hrdx5]; omega⟩, hrsi5, hrdx5, hm5.df.trans hdf4⟩ fun st6 hpc6 hrsp6 hpost6 ↦ ?_
+    by rw [hrdx5]; omega⟩, hrsi5, hrdx5, (by call_rule hm5.df.trans hdf4)⟩ fun st6 hpc6 hrsp6 hpost6 ↦ ?_
   · rw [hrdi5]
     intro i hi
     rw [addr_ofNat_add]

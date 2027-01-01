@@ -162,9 +162,9 @@ theorem LocalJob.lone_room_from (J : LocalJob D True A R W Q n B) (L : RoomLib D
   induction j with
   | zero =>
     intro i γ st r hi hB h hI hr
-    refine (L.lone.quiet (run_kept (hwalk i γ st (by omega) hB h.ghost (fun q h1 h2 => ?_)
+    refine (L.lone.quiet (run_kept (run_data (hwalk i γ st (by omega) hB h.ghost (fun q h1 h2 => ?_)
       (fun q hq => h.tok hc.2.2 hq)
-      fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)))).bindR fun s ⟨hs, hso, _⟩ => ?_
+      fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) (.of_inv h.ghost.1.1 fun _ => h.unread J E hc hsp)))).bindR fun s ⟨hs, hso, _⟩ => ?_
     · exact ⟨h.since.kept q (fun hx => h2 (src_iff.1 hx)) h1, fun ho => h2 (src_iff.1 (h.since.own q ho)),
         fun hg => h2 (h.gone q hg)⟩
     have hI' : (Rm r).Inv γ.rt s.data.dmem := (Rm r).inv_frame _ _ _ hI fun q ho =>
@@ -177,9 +177,9 @@ theorem LocalJob.lone_room_from (J : LocalJob D True A R W Q n B) (L : RoomLib D
     exact ⟨γ', bs, h1, h2, h3, L.room a _ _ _ hr' h2.ghost.1.1⟩
   | succ j ih =>
     intro i γ st r hi hB h hI hr
-    refine (L.lone.quiet (run_kept (hwalk i γ st (by omega) hB h.ghost (fun q h1 h2 => ?_)
+    refine (L.lone.quiet (run_kept (run_data (hwalk i γ st (by omega) hB h.ghost (fun q h1 h2 => ?_)
       (fun q hq => h.tok hc.2.2 hq)
-      fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)))).bindR fun s ⟨hs, hso, _⟩ => ?_
+      fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) (.of_inv h.ghost.1.1 fun _ => h.unread J E hc hsp)))).bindR fun s ⟨hs, hso, _⟩ => ?_
     · exact ⟨h.since.kept q (fun hx => h2 (src_iff.1 hx)) h1, fun ho => h2 (src_iff.1 (h.since.own q ho)),
         fun hg => h2 (h.gone q hg)⟩
     have hI' : (Rm r).Inv γ.rt s.data.dmem := (Rm r).inv_frame _ _ _ hI fun q ho =>

@@ -10,6 +10,8 @@ public import ProverX64V3Clmul.Hash.Cap.Cuts
 public import ProverX64V3Clmul.Shim.Callees.Frame
 public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverX64V3Clmul.Shim.Spec
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fallible_with_capacity`, x86v3clmul: the cuts' facts

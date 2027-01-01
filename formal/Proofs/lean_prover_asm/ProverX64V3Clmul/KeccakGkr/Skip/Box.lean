@@ -284,7 +284,7 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   have hmsG : GotApart (reg s1.data .rdi) (reg s1.data .rdx).toNat := by
     rw [hrdi1, hrdx1]
     exact hgotW (by decide) (by decide)
-  refine memset_call hms hpc1.1 hpre1 (by call_rule hdf1) hmsM hmsN hmsn hmsA hmsO hmsG
+  refine memset_call hms hpc1.1 hpre1 (.of_push (by omega) hrsp1 hdf1) hmsM hmsN hmsn hmsA hmsO hmsG
     fun s2 hpc2 hrsp2 hcs2 hdf2 hF2 hzero2 ↦ ?_
   rw [hrdi1, hrdx1, show (30016#64 : BitVec 64).toNat = 30016 from rfl] at hF2
   rw [hrdi1, hrdx1, hrsi1, show (30016#64 : BitVec 64).toNat = 30016 from rfl,
@@ -363,7 +363,7 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   have hpmG : GotApart (reg s3.data .rdi) 8 := by
     rw [hrdi3]
     exact hgotW (by decide) (by decide)
-  refine posix_memalign_call hpm hpc3.1 hpre3 (by call_rule hm3.df.trans hdf2)
+  refine posix_memalign_call hpm hpc3.1 hpre3 (.of_push (by omega) hrsp3 (hm3.df.trans hdf2))
     ⟨5, by decide, by rw [hrsi3]; rfl⟩ hpmM hpmN hpmO hpmG (by rw [hrdx3]; decide)
     fun s4 σ1 hpc4 hrsp4 hsv4 hdf4 hF4 hres ↦ ?_
   rw [hpc3.2, Nat.add_assoc, b36_next] at hpc4
@@ -567,7 +567,7 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     rcases hqf i' hi' with h' | h'
     · exact hgs.2.2 i hi (he' ▸ h')
     · exact not_isNone_of_isSome (hgs.1.1 i hi) (he' ▸ h')
-  refine memcpy_call hmc hpc7.1 hpre7 (by call_rule hm7.df.trans (hm6'.df.trans (hm5.df.trans hdf4)))
+  refine memcpy_call hmc hpc7.1 hpre7 (.of_push (by omega) hrsp7 (hm7.df.trans (hm6'.df.trans (hm5.df.trans hdf4))))
     hcpM hcpN hcpn hcpsM hcpsN hcpA hcpS hcpO hcpG fun s8 hpc8 hrsp8 hcs8 hdf8 hF8 hcopy ↦ ?_
   rw [hrdi7, hrdx7, show (30112#64 : BitVec 64).toNat = 30112 from rfl] at hF8
   rw [hrdi7, hrsi7, hrdx7, show (30112#64 : BitVec 64).toNat = 30112 from rfl] at hcopy
@@ -684,7 +684,7 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
     (hj : (F - 8#64).toNat + j = (rspOf m0).toNat) (hS : S' + j ≤ S)
     (hfr : ∀ p, InRange (F - 8#64) 33896 p → scratchRet m0 S p)
     (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hr12 : reg st.data .r12 = slot)
-    (hslN : NoWrap slot 32)
+    (hslN : NoWrap slot 32) (hal : F.toNat % 32 = 0)
     (hsl : ∀ p, InRange slot 32 p → ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p)
     (hslG : GotApart slot 32) (hstop : WordAt st.data.dmem (F + 248#64) 8 stop)
     (hdf : st.data.df = false) :
@@ -779,7 +779,7 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
           hrsp1] at hs
         omega
       · exact h
-  refine calloc_call hca hpc1.1 hpre1 (by rw [hrdi1, hrsi1]; decide) (by call_rule hm1.df.trans hdf) fun s2 σ2 hpc2 hrsp2 hsv2 hdf2 hF2 hres ↦ ?_
+  refine calloc_call hca hpc1.1 hpre1 (by rw [hrdi1, hrsi1]; decide) (.of_push (by omega) hrsp1 (hm1.df.trans hdf)) fun s2 σ2 hpc2 hrsp2 hsv2 hdf2 hF2 hres ↦ ?_
   rw [hpc1.2, Nat.add_assoc, b40_next] at hpc2
   rw [hrsp1, BitVec.sub_add_cancel] at hrsp2
   rw [hrdi1, hrsi1, show (3640#64 : BitVec 64).toNat * (1#64 : BitVec 64).toNat = 3640 from rfl]

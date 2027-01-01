@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Statement16
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Statement32
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Statement64
 public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `step_sums`' sums trampoline: a claim's confined walk
@@ -153,7 +154,7 @@ theorem okOf (hL : L = L1 ∨ L = L2) {y : Layout} (hK : y.K = L.K) {S Sf : Nat}
   have hG : ∀ q, scratchRet m S q → ¬ RdG y q := fun q hq hr ↦ hr.elim (fun hr ↦ hJ q hq (.inl hr)) fun hr ↦
     CallGot.not_apart ⟨"memset", by simp, hr⟩ (hgot.2 q hq)
   exact {
-    hL, K := hK, st := hc0, le := hcn, rdi := hrdi, rsi := hrsi, rdx := hrdx, stk := hst, room := hS, df := hdf, env := hinv.env
+    hL, K := hK, st := hc0, le := hcn, rdi := hrdi, rsi := hrsi, rdx := hrdx, stk := hst, room := hS, df := (by call_rule hdf), env := hinv.env
     rdM := fun q hq ↦ hq.elim (fun hq ↦ hinv.mapped q (.inl hq)) fun hq ↦ by
       obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
       exact (hgot.1 _ hms).1.1 i hi

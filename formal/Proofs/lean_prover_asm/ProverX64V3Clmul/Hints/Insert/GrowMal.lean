@@ -116,7 +116,7 @@ theorem mal_edge (hC : C.OkW) (hac : InsIn C S m0) (hSb : C.rt.budget ≤ S) (hp
   have hs : S + insertFrame ≤ (rspOf m0).toNat := hrt.1.1
   have hIF : insertFrame = 80 := rfl
   have GC0 : GC C.rt S σ hc t m0 (· = σ) (hc.blocks t.slots.size) m0 :=
-    ⟨hpre, hg, hdf, ⟨σ, rfl, Frame.refl hrt, hbl, hno, hmap, HoleKept.refl _⟩, fun _ h ↦ .inr (.inr h), hdisj,
+    ⟨hpre, hg, hdf.df, ⟨σ, rfl, Frame.refl hrt, hbl, hno, hmap, HoleKept.refl _⟩, fun _ h ↦ .inr (.inr h), hdisj,
       fun i hi ↦ hidx.2.2.2.1 i hi⟩
   have hb1 : (entryC.envAt k (g0 m0) m0).base 1 = aOf m0 := g0_a
   obtain ⟨-, l16, -, -, -⟩ := idx_loads hb1 hidx
@@ -156,7 +156,7 @@ theorem mal_edge (hC : C.OkW) (hac : InsIn C S m0) (hSb : C.rt.budget ≤ S) (hp
   have hstkM : ∀ q, scratchRet m0 (S + insertFrame) q → (st1.data.dmem.get? q).isSome := fun q hq ↦
     hk1 _ (mapped_at hrt.1.2.2 hq)
   refine Eventually.monoR (At2.callR hA hm hpc (hC.malloc S hSb σ)
-    ⟨⟨hpre1, by rw [hrdi]; have := two_le_size hwf; omega, (by call_rule hm.df.trans hdf)⟩,
+    ⟨⟨hpre1, by rw [hrdi]; have := two_le_size hwf; omega, (by call_rule hm.df.trans hdf.df)⟩,
       hac.stk.below hr1 (Nat.le_refl _) hs hrt.1.2.1⟩ rfl (σ := σM)
     (res := [(.rax, 29)]) (resM := []) (p := 5) (lim := lim0) (clim := []) (cp := [])
     (H' := HI S σ m0 (hc.blocks t.slots.size)) (P' := PM C.rt S σ hc t m0)

@@ -172,7 +172,7 @@ theorem disjoint4 {a b r e : Region} (ha : NoWrap a.1 a.2) (hb : NoWrap b.1 b.2)
 
 /-- **`reserve_rehash`'s precondition.** -/
 theorem tablePre (h : LH c σ m.dmem ctrl g mp lvh) (G : c.Geo) (hrsp : rspOf m = c.F)
-    (hdf : m.df = false) (hrdi : reg m .rdi = c.hdr) :
+    (hdf : CallRule m) (hrdi : reg m .rdi = c.hdr) :
     TablePre 32 (bytesE enc32) foldHash32 linksPools (fun _ ↦ True) c.rt c.S σ ctrl
       (withVal g (bytesV m.dmem ctrl)) (valMap g (bytesV m.dmem ctrl)) m := by
   obtain ⟨hb1, hb2⟩ := h.tab.bytes
@@ -191,7 +191,7 @@ theorem tablePre (h : LH c σ m.dmem ctrl g mp lvh) (G : c.Geo) (hrsp : rspOf m 
     List.mem_append_left _ hb
   unfold TablePre
   simp only [hrdi]
-  refine ⟨(by call_rule hdf), h.rtPre G hrsp, hb1, hb2, fun b hb ↦ ⟨h.live b (hbl b hb), (h.blk (hbl b hb)).1,
+  refine ⟨hdf, h.rtPre G hrsp, hb1, hb2, fun b hb ↦ ⟨h.live b (hbl b hb), (h.blk (hbl b hb)).1,
     (h.blk (hbl b hb)).2.1⟩, fun p hp ↦ ?_, ?_, ?_, fun l hl i hi hp ↦
       G.gotSelf l hl i hi (inRange_part G.selfNw G.hdrIn hp), trivial⟩
   · rw [linksPools, List.mem_singleton] at hp

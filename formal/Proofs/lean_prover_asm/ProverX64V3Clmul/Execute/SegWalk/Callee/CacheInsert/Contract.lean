@@ -209,7 +209,7 @@ theorem cachePools_bytes {q : Label × List UInt8} (hq : q ∈ cachePools) :
 
 /-- **The cache insert's precondition** (`TablePre`) on the segment's machine, RDI the cache's
 header, `mp` the map the cache's table holds. -/
-theorem SegOn.tablePre (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
+theorem SegOn.tablePre (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) (hr : CallRule m)
     (hrdi : reg m .rdi = sa + 192#64) {mp : UInt64 → Option UInt32}
     (hRep : h.cx.t.Rep foldHash64 mp) :
     HashTable.TablePre 16 (HashTable.bytesE enc64) foldHash64 SegWalk.cachePools (fun _ ↦ True) rt
@@ -265,7 +265,7 @@ theorem SegOn.tablePre (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
   have hnwH : NoWrap (sa + 192#64) 32 := by
     unfold NoWrap segBytes at hnwS; unfold NoWrap
     rw [toNat_add_of_lt (i := 192) (by omega)]; omega
-  refine ⟨O.df, O.rt, hrdi ▸ hRT.toBy, hRep, fun b hb ↦ H.live b (hcb b hb), hpa, ?_, ?_, ?_,
+  refine ⟨hr, O.rt, hrdi ▸ hRT.toBy, hRep, fun b hb ↦ H.live b (hcb b hb), hpa, ?_, ?_, ?_,
     trivial⟩
   · rw [hrdi, hy]
     refine ⟨fun r hr ↦ ?_, ?_⟩
@@ -500,7 +500,7 @@ theorem cacheInsert_seg [Host] {rt : Runtime} {S : Nat} (hI : CacheInsertSpec rt
         (cacheNote s (cacheArgs m).1 (cacheArgs m).2) (fun _ ↦ False) (fun _ _ ↦ True) m m') := by
   intro σ sa h s pg pgt ga n gh tb m ⟨O, hrdi⟩
   obtain ⟨mp, hRep, hmp⟩ := O.held.full.cache.2
-  refine (hI σ h.cx.ctrl h.cx.t mp m (O.tablePre hrdi hRep)).mono fun st hst ↦ ?_
+  refine (hI σ h.cx.ctrl h.cx.t mp m (O.tablePre (.of O.align O.df) hrdi hRep)).mono fun st hst ↦ ?_
   rcases hst with ⟨hpc, hrsp, hpost, hhk⟩ | hstop
   · exact .inl ⟨hpc, hrsp, O.cacheInsert_post hrdi hmp hpost hhk⟩
   · exact .inr hstop

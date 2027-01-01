@@ -241,7 +241,7 @@ theorem entry_at (hpre : BasePre rt S σ hc t m0) :
         omega
   suffices h : At2 k m0 80 (OutI S σ m0 (hc.blocks t.slots.size)) (HI S σ m0 (hc.blocks t.slots.size)) entryC PE (g0 m0)
       ⟨m0, Host.addrOf k⟩ from ⟨h.pc, h.fixed, h.wf, h.m, Kept.toRel fun _ h ↦ h, h.frame, h.outer, h.born, h.p⟩
-  refine At2.entry2 hwf (entryGot_words fun l hl i hi ↦ ?_) (fun r b n h i hi ho ↦ ?_) hdf
+  refine At2.entry2 hwf (entryGot_words fun l hl i hi ↦ ?_) (fun r b n h i hi ho ↦ ?_) hdf.df
   · rw [Hints.get?_of_wordAt (hgs.1 l (syms_rt hl)).1 hi, byteOf, Nat.pow_mul]
   · rcases entry_regions0 (k := k) (d := m0) h with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ |
       ⟨-, -, rfl, l, hl, rfl⟩

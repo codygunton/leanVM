@@ -3,10 +3,12 @@ module
 public import ProverX64V3Clmul.Trace.Append.Body.Copied
 public import ProverX64V3Clmul.Runtime.Publish
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Trace.Append.Body.CopyXor
 public meta import ProverX64V3Clmul.Trace.Append.Body.ResizeSeg
 public meta import ProverX64V3Clmul.Trace.Append.States
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The `XOR` table's job's words and its call of `__tls_get_addr` (x86-64)
@@ -324,7 +326,7 @@ theorem append_tls (hcode : Placed code K0) (htls : TlsGetAddrSpec rt S C.tbk) (
       rwa [hpt (x := 112) 104 rfl] at this
   -- The call, its premises from the state.
   refine Eventually.bind (TlsGetAddrSpec.plt htls hplt σ d1 ⟨hrs1.rtPre hry hrsp1, by rw [hrdi1]; exact hidxM,
-    by rw [hrdi1]; exact hx.noWrap, hdf1⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ', hpost, hlive, hrax2, hhole⟩, hdf2⟩ ↦ ?_
+    by rw [hrdi1]; exact hx.noWrap, (by call_rule hdf1)⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ', hpost, hlive, hrax2, hhole⟩, hdf2⟩ ↦ ?_
   have hsv := hpost.1
   -- A call that hands out nothing is an allocation that failed: what the resize keeps survives it.
   have ha : Allocated rt S σ σ' d1 st2.data 0 0 (fun _ ↦ True) := ⟨hpost, .inl ⟨rfl, hlive⟩, hhole⟩

@@ -114,7 +114,7 @@ theorem SegOn.findPre {T : Nat} (O : SegOn rt (T + findFrame) σ sa h s pg pgt g
   have hmem : ∀ r ∈ (ga, gpowBytes) :: gh.blocks s.mem.g, r ∈ segRegions sa ga pgt n pg h gh s.mem.g :=
     fun r hr ↦ hsub.subset hr
   subst hrdi
-  refine ⟨⟨O.rt, O.df.df, hal, O.consts, H.gpow, H.inv, ⟨H.gLive, H.mapped _ (by simp), ?_,
+  refine ⟨⟨O.rt, O.df, hal, O.consts, H.gpow, H.inv, ⟨H.gLive, H.mapped _ (by simp), ?_,
       fun p ⟨r, hr, hp⟩ ↦ H.notOwned p ⟨r, hmem r (by rw [List.mem_singleton.1 hr]; exact List.mem_cons_self), hp⟩, H.got _ (hmem _ List.mem_cons_self)⟩,
       fun r hr ↦ H.consts r (hmem r hr)⟩, H.table, O.tableOff.1, O.vtable.1, O.vtable.2, O.constsOff,
     fun r hr ↦ H.offTable r (hmem r hr), O.tableOff.2⟩

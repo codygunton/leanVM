@@ -6,7 +6,9 @@ public meta import ProverAsm.Runtime.X64.FinishGrow
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
 public import ProverAsm.Contract.Commit.RoomRealloc
 public import Elf.X64.Sym.Cfg.RtKeep
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `finish_grow` of `fiat_shamir_prover`, by its cuts
@@ -77,7 +79,7 @@ memory, not wrapping, apart from the stack, not the runtime's and apart from its
 block apart from the stack and `out`. The GOT slots of `malloc` and `realloc` are `RtPre`'s. -/
 def FgPreFs [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let out := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ 0 < nbOf size m ∧ BlocksLive σ m.dmem (old size m) ∧
+  CallRule m ∧ RtPre rt S σ m ∧ 0 < nbOf size m ∧ BlocksLive σ m.dmem (old size m) ∧
     Mapped m.dmem out 24 ∧ NoWrap out 24 ∧ Apart out 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
     (∀ i < 24, ¬σ.own (out + BitVec.ofNat 64 i)) ∧
     (∀ r ∈ old size m, Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ Apart r.1 r.2 out 24) ∧
@@ -689,7 +691,7 @@ theorem entry_step (hw : Weaker rt rt') (hp : NativeRustcX64.Placed code k)
       ⟨hPc, by rw [hrdi]; exact hl.1, by rw [hrdi]; exact fun i hi => hk1 _ (hl.2.1 i hi),
         by rw [hrdi]; exact hl.2.2,
         by rw [hrdi]; exact old_not_scratch hpre hS hrsp (r := (reg m0 .rdx, _)) (by rw [hold]; simp),
-        hrsi, hm.df.trans hA.p⟩ rfl (σ := [])
+        hrsi, (by call_rule hm.df.trans hA.p)⟩ rfl (σ := [])
       (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 32)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨
         InRange (reg st1.data .rdi) (1 * (reg m0 .rsi).toNat) a ∨
@@ -766,7 +768,7 @@ theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocTo rt rt' Ful
   have hrdi : (reg st1.data .rdi).toNat = nbOf 1 m0 := by
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi (.var 2) rfl, nb_eq hA.fixed]; rfl
-  refine Eventually.mono (At2.call hA.toRel hm hpc (hmal σ0) ⟨hPc, hrdi, hm.df.trans hdf⟩ rfl (σ := [])
+  refine Eventually.mono (At2.call hA.toRel hm hpc (hmal σ0) ⟨hPc, hrdi, (by call_rule hm.df.trans hdf)⟩ rfl (σ := [])
     (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 32)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩

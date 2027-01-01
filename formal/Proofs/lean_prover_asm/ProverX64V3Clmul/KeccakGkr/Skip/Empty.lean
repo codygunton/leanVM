@@ -122,7 +122,7 @@ theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mal
       (by rw [inRange_win (by omega) (by decide)]; omega)]
   -- `b40` to `b42`: the totals and the slot.
   refine (box_run hp hca h0 (hF12.mono (fun _ h ↦ h) fun _ h ↦ h.elim id id) hpc2
-    hrsp2 hj hS hfr hfrN hr12' hslN hsl hslG hstop2 hdf2).mono fun s3 h3 ↦ ?_
+    hrsp2 hj hS hfr hfrN hr12' hslN hal hsl hslG hstop2 hdf2).mono fun s3 h3 ↦ ?_
   rcases h3 with h3 | ⟨σ3, tot, hpc3, hrsp3, hrdi3, hcs3, hdf3, hF3, hl3, ht0, htN, htM, htf, htz,
     hslw, hfk3⟩
   · exact .inl h3

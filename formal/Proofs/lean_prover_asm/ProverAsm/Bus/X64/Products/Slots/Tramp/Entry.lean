@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Slots.Tramp.Frame
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A slot trampoline's entry and its call of `__tls_get_addr`
@@ -211,7 +213,7 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
   have hdf1 : st1.data.df = false := hm1.df.trans hx.df
   have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ
   refine call_then hpc1 hspec ⟨hpre, by rw [hrdi1']; exact fun i hi ↦ hk1 _ (hx.JS_mapped (htlsJ i hi)),
-    by rw [hrdi1']; exact hx.inv.2.2.2.2.1.2.1, hdf1⟩
+    by rw [hrdi1']; exact hx.inv.2.2.2.2.1.2.1, (by call_rule hdf1)⟩
     fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hkl, hrax, hhole2⟩, hdf2⟩ ↦ ?_
   -- The hole: the entry block writes only its frame, data memory; `__tls_get_addr` leaves it alone.
   have hhole : HoleKept m st2.data :=

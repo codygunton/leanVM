@@ -6,8 +6,10 @@ public import ProverAsm.Whir.X64.Ring.Stops
 public import ProverAsm.Bus.X64.LayoutTables.Leaf
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Commit.X64.Digests
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverAsm.Whir.X64.Ring.Walks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The ring switch's claims phase, step by step
@@ -355,7 +357,7 @@ theorem c0_call (hp : Placed code k)
       ∀ i < n, InRegions (ringOut b point.length m0) (a + BitVec.ofNat 64 i) := fun r a n hr i hi =>
     inRegions_out ⟨(a, n), List.mem_of_getElem? (by rw [c0_env_regions] at hr; exact hr),
       inRange_add (a := a) hi⟩
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; decide, hm.df.trans hdf⟩ rfl (σ := [])
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; decide, (by call_rule hm.df.trans hdf)⟩ rfl (σ := [])
     (res := [(.rax, 26)]) (resM := []) (p := 5) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) hok ?_)
     fun st2 h => ⟨_, h⟩
@@ -621,7 +623,7 @@ theorem cN_call (hp : Placed code k)
     ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ1
   refine Eventually.mono (At2.call hA hm hpc hspec ⟨hPc,
       by rw [hrdi]; exact fun i hi => hk1.getRt (hto i hi) (htm i hi),
-    by rw [hrdi]; exact htnw, hm.df.trans hdf⟩ rfl (σ := []) (res := []) (resM := []) (p := 6) (lim := limT)
+    by rw [hrdi]; exact htnw, (by call_rule hm.df.trans hdf)⟩ rfl (σ := []) (res := []) (resM := []) (p := 6) (lim := limT)
     (clim := []) (cp := []) (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     hok ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ2, hpost, hlive, _⟩, hdf2⟩
@@ -834,7 +836,7 @@ theorem cS_call (hp : Placed code k)
     rw [show reg st1.data .rdi = _ from hm.regs _ _ hrdiS, sz24_eval hg23, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt h24n]
   have hcp1 := slot_walk hF hoff hA rfl hfresh (o := 10280) hlenB (by omega) hm (by decide) hwr hcp
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ1) ⟨hPc, by rw [hrdi]; omega, hm.df.trans hdf⟩ rfl (σ := [])
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ1) ⟨hPc, by rw [hrdi]; omega, (by call_rule hm.df.trans hdf)⟩ rfl (σ := [])
     (res := [(.rax, 27)]) (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) hok ?_)
     fun st2 h => .inl ⟨_, h⟩

@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.OpsVec
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `tables`' phases G and F: dropping forms on the frame
@@ -99,7 +101,7 @@ theorem g_dropForms (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre 
     have hfa : frameAreas m0 [(o, 24 * fs.length)] = [(reg st1.data .rdi, 24 * (fs.map Prod.snd).length)] := by
       simp [frameAreas, hrdi1]
     rw [hfa] at hno hdisj
-    refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp1 hk0 hrt, hdf, by simpa using hrsi, by simpa using hl,
+    refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp1 hk0 hrt, (by call_rule hdf), by simpa using hrsi, by simpa using hl,
       fun i hi hi' => ?_, hlive, hno, hdisj⟩
     have hi0 : i < fs.length := by simpa using hi
     have := hts i hi0 hi'

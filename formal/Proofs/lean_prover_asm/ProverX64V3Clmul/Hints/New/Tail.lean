@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.New.Calls
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `GPow::new`: the table before it grows
@@ -431,7 +433,7 @@ theorem tail_step (hp : Placed code k) (C : NCtx c)
   have hpre : InsertPre c.rt (c.T + 32) σ4 h2 Index.new st7.data := by
     unfold InsertPre
     rw [e, erdi7]
-    refine ⟨cr7.rtPre C ersp7, hdf7.trans hdf6,
+    refine ⟨cr7.rtPre C ersp7, (by call_rule hdf7.trans hdf6),
       by have := C.hT; simp only [insertFrame]; omega, hidx2, hwf0,
       cr7.heapOk C ersp7 (o := 208) (n := 56) (by decide) (by decide) (by decide) ?_, ?_, ?_⟩
     · exact List.sublist_append_right _ _

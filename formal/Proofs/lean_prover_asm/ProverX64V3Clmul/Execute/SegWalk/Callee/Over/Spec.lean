@@ -223,7 +223,7 @@ theorem over_for {E : RunCfg} (hE : E.Ok) {Stp : MachineState → Prop} (hp : Pl
   rw [show Kraken.label! overLabel = Host.addrOf k from by
     have := hp.label (j := 0) (l := overLabel) rfl
     rwa [Nat.add_zero] at this]
-  refine (entry_stage hE hp Φ hrsp rfl O.df.df hxe).bindR fun st1 ⟨hpc1, R1, B1, hA1, hr8, hrdx⟩ ↦ ?_
+  refine (entry_stage hE hp Φ hrsp rfl O.df hxe).bindR fun st1 ⟨hpc1, R1, B1, hA1, hr8, hrdx⟩ ↦ ?_
   refine (probe_stage hE hp Φ hA1 hpc1 hr8 hrdx).bindR fun st2 h2 ↦ ?_
   rcases h2 with ⟨i, hf, hpc2, hs2, hrax2⟩ | ⟨hf, hpc2, hs2⟩
   · -- In the overlay.

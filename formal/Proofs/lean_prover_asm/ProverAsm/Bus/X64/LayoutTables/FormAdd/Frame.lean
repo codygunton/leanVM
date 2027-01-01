@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.FormAdd.Inv
 public import ProverAsm.Bus.X64.LayoutTables.FormAdd.Call
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `add`: the frame's ranges for the loop's callees
@@ -151,7 +153,7 @@ theorem dn_pre (hpre : FormAddPre rt S σ0 f g tf tg m0) (hS : 128 ≤ S) {S' : 
   rw [hrsi, hrdi]
   refine ⟨callee_rtPre_rt hC hSr hrsp hk hrt, frame_mapped hpre hS hk (by decide),
     frame_mapped hpre hS hk (by decide), hit, fun b hb => hM.live (hfb b hb), ⟨fun r hr => ?_, ?_⟩,
-    got_at hpre hS hSr hrt hrsp fun a ha => ?_, hdf⟩
+    got_at hpre hS hSr hrt hrsp fun a ha => ?_, (by call_rule hdf)⟩
   · simp only [List.mem_cons] at hr
     rcases hr with rfl | rfl | hr
     · exact ⟨fi.1, fi.2.1, fi.2.2.1⟩

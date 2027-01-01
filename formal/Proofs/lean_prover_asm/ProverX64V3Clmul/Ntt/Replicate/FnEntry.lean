@@ -8,6 +8,7 @@ public import ProverX64V3Clmul.Pool.GPowers.Fill
 public import ProverX64V3Clmul.Mle.EqTabSer.Proof
 public import ProverAsm.Commit.X64.Absorb.Div
 public import NativeRustcX64.KeccakF.Bytes
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `replicate`'s entry, to `IN_TASK`'s test (x86-64)
@@ -434,7 +435,7 @@ theorem tls_leaf (h : X.Pre rt) {St : Nat} (htls : TlsGetAddrSpec rt St (X.sc.tb
   -- `__tls_get_addr` on `IN_TASK`'s `tls_index`.
   refine Eventually.bind (Spec.apply (TlsGetAddrSpec.plt htls hplt X.σ) hpc
     ⟨hinv.rtPre h hSt hrsp, by rw [hrdi]; exact NativeRustcX64.Mapped.of_kept h.sh.index.1 hk,
-      by rw [hrdi]; exact h.sh.index.2.1, hm.df.trans h.df⟩) ?_
+      by rw [hrdi]; exact h.sh.index.2.1, .of_sub h.rsp16 hrsp (by decide) (hm.df.trans h.df)⟩) ?_
   rintro st2 ⟨hpc2, hrsp2, ⟨σ1, hpost, hlive, hrax, hhole⟩, hdf2⟩
   have hso := hpost.2.2.2.1
   have hkp2 : ∀ a, (st.data.dmem.get? a).isSome → ¬ X.σ.own a → ¬ scratch st.data St a →

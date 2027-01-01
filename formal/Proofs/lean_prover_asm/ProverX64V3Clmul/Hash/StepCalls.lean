@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Hash.StepPrep
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # hashbrown's `reserve_rehash` copies, x86v3clmul: the entry and `memmove`
@@ -23,7 +25,7 @@ open ProverAsm.Runtime.HashTable ProverAsm.Runtime.HashTable.RawTable ProverAsm.
 
 /-- `fallible_with_capacity`'s precondition (`FallibleCapSpec`). -/
 def FalliblePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  m.df = false ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 32 ∧ NoWrap (reg m .rdi) 32 ∧
+  CallRule m ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 32 ∧ NoWrap (reg m .rdi) 32 ∧
     (∀ p, InRange (reg m .rdi) 32 p → ¬ σ.own p ∧ ¬ scratchRet m S p) ∧ GotApart (reg m .rdi) 32 ∧
     1 ≤ (reg m .rdx).toNat
 
@@ -375,7 +377,10 @@ theorem step178 (hmv : MemmoveFn c.E c.S) (hA : AtC k c 14 g st) : Goal k c 14 g
     exact (hlv _ (hdblk q hq)).2
   refine Eventually.monoR (At2.callR (B := node C 15) (H' := heap c 15) (P' := factW c 15) hA hm hpc hmv.spec
     ⟨⟨⟨⟨(he.rtPre_call hI1.rt hrsp hk1).1, by rw [hdst, hlen]; exact hWd.mapped, by rw [hsrc, hlen]; exact hWs.mapped,
-      by rw [hdst, hlen]; exact hWd.noWrap, by rw [hsrc, hlen]; exact hWs.noWrap, ?_⟩, hI1.base.df⟩, hrd1, hwr1⟩, he.onStk hrsp⟩ rfl
+      by rw [hdst, hlen]; exact hWd.noWrap, by rw [hsrc, hlen]; exact hWs.noWrap, ?_⟩, .of_rt (by call_rule hI1.base.df) (he.rtPre_call hI1.rt hrsp hk1) fun q hq => by
+        rw [hdst, hlen] at hq
+        obtain ⟨i, hi, rfl⟩ := inRange_off (hdblk q hq)
+        exact (he.rtPre_call hI1.rt hrsp hk1).2.2.1.1 _ hlivb i hi⟩, hrd1, hwr1⟩, he.onStk hrsp⟩ rfl
     (σ := []) (res := []) (resM := []) (p := 5) (lim := [(0, (0, 8))]) (clim := []) (cp := [])
     (Rc := fun a => InRange (c.ctrl + BitVec.ofNat 64 D) N a ∨ scratch st1.data c.S a) hok.2 ?_)
     fun st2 h2 => .inr ⟨15, _, h2, show 6 * TT < 6 * TT + 1 by omega⟩

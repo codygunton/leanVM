@@ -4,6 +4,8 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.B.MsgKit
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.SCuts
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Pure
 public import ProverAsm.Bus.X64.LayoutTables.VcJt
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `tables`' phase B: the steps of a value slot cell
@@ -346,7 +348,7 @@ theorem f_freeH (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 �
         (by show (reg st1.data .rdi, nf) ∈ _; rw [hrdi1]; exact hlive1)
         (fun i hi h => NewBlk.not_stack hpre hB1 hi (hstk _ (by
           have h' : scratchRet st1.data Sr (reg st1.data .rdi + BitVec.ofNat 64 i) := h
-          rwa [hrdi1] at h'))), hdf⟩ rfl
+          rwa [hrdi1] at h'))), (by call_rule hdf)⟩ rfl
     (σ := []) (res := []) (resM := []) (p := (cutG iA regsA wA bl retA buf labs).rs.length) (lim := lim)
     (clim := []) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone ∨ InRegions [blk] a)

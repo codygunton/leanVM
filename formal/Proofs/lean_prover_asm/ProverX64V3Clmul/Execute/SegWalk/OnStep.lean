@@ -491,7 +491,7 @@ theorem SegOn.of_opStep (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
       rw [hx] at hTB
       exact stk (apart_stack_of_bytes hst hd.2.1 (tableBlocks_pos hTB.2.2.2.2.2.1 b hb)
         fun p hp ↦ (handed_byte hd hp).2.2)
-  refine ⟨hrt, (by call_rule hdf), H', consts,
+  refine ⟨hrt, hdf, H', consts,
     ⟨⟨⟨fun i hi ↦ ?_, ?_⟩, O.vtable.1.2⟩, hca O.vtable.2 rVt⟩, O.constsOff,
     ⟨stk O.tableOff.1, tblk⟩, fun r hr ↦ ?_, fun c hc ↦ stk (O.emptyStack c (hs.empty c hc)),
     ?_, ?_, ?_, fun x hx ↦ ?_⟩

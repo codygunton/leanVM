@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Execute.FormatContract
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Siblings.Format
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The path of a CPU's siblings, from `format!`'s contract
@@ -88,7 +90,7 @@ theorem cpu_format_spec [Host] {rt : Runtime} {S S0 : Nat} (hp : X64.Fmt.FmtPlac
   have ea : BitVec.ofNat 64 a.toNat = a := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hd : BytesAt m.dmem (addrOf fmtDigitsLabel) fmtDigits := h10
   have hpre : FormatInnerPre rt S σ cpuPieces [.usize a.toNat] [(displayUsize i).toUTF8.toList] m := by
-    refine ⟨h1, h2, h5, by decide +kernel, by decide +kernel, rfl, by rw [cpuPieces_template]; exact h6,
+    refine ⟨h1, (by call_rule h2), h5, by decide +kernel, by decide +kernel, rfl, by rw [cpuPieces_template]; exact h6,
       ⟨h7, ⟨cpuDisplayLabel, List.mem_singleton_self _, h8⟩, ⟨i, by rw [ea]; exact h9, rfl⟩, trivial⟩, ⟨hd, h10'⟩,
       ⟨h3.1, h3.2.1, fun p hp ↦ ?_, h4, apart_of_off (by decide) (by omega) h3.2.1 hsn fun j hj ↦ (h3.2.2 j hj).2⟩,
       fun r hr ↦ ?_⟩

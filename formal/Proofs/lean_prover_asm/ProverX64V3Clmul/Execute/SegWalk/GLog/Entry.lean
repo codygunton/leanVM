@@ -175,7 +175,7 @@ theorem index_entry (hpl : Placed code k) (hR : E.Ok) (hI : HIn E z) (H : HFrame
     cases hc'
   have P1 : GI z st1.data :=
     ⟨hm1.dmem_eq_ro hwfE e1mem, (hm1.regs .rsp _ e1rsp).trans genv_rsp,
-      (hm1.regs .rax _ e1ax).trans genv_gpow, hm1.df.trans H.on.df.df⟩
+      (hm1.regs .rax _ e1ax).trans genv_gpow, hm1.df.trans H.on.df⟩
   have k1 : RegsAt E1 env ks st1.data := RegsAt.of_match hm1
   have hmask : (maskAt 2 40).eval env = BitVec.ofNat 64 (co.n - 1) := by
     rw [maskAt_eval (e := co.e) (hn.trans (by rw [← hco.pow]; rfl)), ← hco.pow]

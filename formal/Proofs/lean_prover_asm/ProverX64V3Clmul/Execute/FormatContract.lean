@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.Spec
 public import ProverAsm.Runtime.Mono
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Model.Layout.Verifier.Tables
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -216,7 +217,7 @@ call reads for its caller, and the constants', data memory that does not wrap ar
 runtime's, off the call's stack and its return address and not the result's. -/
 def FormatInnerPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ps : List FmtPiece)
     (args : List FmtArg) (ts : List (List UInt8)) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ m.df = false ∧ (reg m .rdx).toNat % 2 = 0 ∧
+  RtPre rt S σ m ∧ CallRule m ∧ (reg m .rdx).toNat % 2 = 0 ∧
     (∀ p ∈ ps, p.ok = true) ∧ (fmtTemplate ps).length < 2 ^ 62 ∧ fmtArgCount ps = args.length ∧
     BytesAt m.dmem (reg m .rsi) (fmtTemplate ps) ∧ FmtArgsAt m.dmem (reg m .rdx) args ts ∧ FmtConstsAt m.dmem ∧
     (Mapped m.dmem (reg m .rdi) 24 ∧ NoWrap (reg m .rdi) 24 ∧

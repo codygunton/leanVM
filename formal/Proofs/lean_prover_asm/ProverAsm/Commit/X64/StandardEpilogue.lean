@@ -2,7 +2,9 @@ module
 
 public import ProverAsm.Commit.X64.StandardCaps
 public import ProverAsm.Commit.X64.StandardWords
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Commit.X64.StandardWords
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `standard`'s return
@@ -345,7 +347,7 @@ theorem epilogue_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hfree : Fre
       fun i hi hsr => ?_
     rw [show s.data.regs.get64 .rdi = B from hdi'] at hsr
     exact fresh_not_scratchRet c (h.blkB.fresh i hi) (by unfold scratchRet at hsr ⊢; rwa [hrsp] at hsr)
-  refine (Spec.apply (hfree σ (8 * dim)) hpc ⟨hpre, hdf⟩).mono fun st' ⟨hpc', hrsp', ⟨σf, hpost⟩, hdf'⟩ => ?_
+  refine (Spec.apply (hfree σ (8 * dim)) hpc ⟨hpre, (by call_rule hdf)⟩).mono fun st' ⟨hpc', hrsp', ⟨σf, hpost⟩, hdf'⟩ => ?_
   simp only [hdi'] at hpost
   obtain ⟨-, hrp, hlf⟩ := hpost.1.resolve_left fun h' => h.blkB.ne h'.1
   obtain ⟨⟨hsv, hk⟩, hinv, hlive, hsame, hown, hgot⟩ := hrp
