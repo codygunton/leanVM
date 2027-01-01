@@ -287,6 +287,8 @@ sym_walk onWake86 := run ProverX64V3Clmul.Isa.OnceCall.code ProverX64V3Clmul.Isa
   (cGot "syscall" 120 8)
 sym_walk tsFail97 := run ThreadStart.code ThreadStart.jumpTargets (98 :: ThreadStart.tOff) 97 (cPlt 88 8)
 sym_walk tsLazy90 := run ThreadStart.code ThreadStart.jumpTargets (91 :: ThreadStart.tOff) 90 (cPlt 88 8)
+sym_walk shHooks23 := run ProverX64V3Clmul.Pool.Closure0Closure1Shim.code
+  ProverX64V3Clmul.Pool.Closure0Closure1Shim.jumpTargets [24] 23 (cPlt 184 8)
 
 public section
 
@@ -308,6 +310,10 @@ theorem callLeaf_fail97 : CallLeaf tsFail97.S0 8 :=
 
 /-- `thread_start`'s call of `LazyKey::lazy_init` (90) ends at a `CallLeaf`. -/
 theorem callLeaf_lazy90 : CallLeaf tsLazy90.S0 8 :=
+  ⟨rfl, fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr, rfl⟩
+
+/-- The shim's call of the spawn hooks (23, the 8 bytes below its frame and the frame) ends at a `CallLeaf`. -/
+theorem callLeaf_hooks23 : CallLeaf shHooks23.S0 8 :=
   ⟨rfl, fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr, rfl⟩
 
 end

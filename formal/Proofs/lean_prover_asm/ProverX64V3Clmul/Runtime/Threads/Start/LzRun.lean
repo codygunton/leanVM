@@ -93,8 +93,8 @@ structure LzFacts (L : PoolLayout) (i : Nat) (rt : Runtime) (sp box tp dp p wp n
   r15 : reg u .r15 = tp
   df : u.df = false
 
-/-- `DTORS`' 8 bytes are off the box (`StartWordsApart.reads`). -/
-theorem dtors_box (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num) :
+/-- The box is off `DTORS`' 8 bytes (`StartWordsApart.reads`; `Stage13.dtors_box` the other way). -/
+theorem box_dtors (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num) :
     ∀ q, InRange box 24 q → ¬ InRange (addrOf dtorsKeyLabel) 8 q := fun q hq hd ↦
   (hwa.reads [(addrOf dtorsKeyLabel, 8)] (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) _
     List.mem_cons_self q hd).1 hq
@@ -120,7 +120,7 @@ theorem LzFacts.tr (htls : StartTlsIn L i (L.tls i).1)
     mp_tr (h.common.tlsMap w hw).1 (by have := (h.common.tlsMap w hw).2; unfold NoWrap at this; omega)
       fun q hq ↦ hoff q (ko_tls (htls w hw q hq)) (hXt w hw q hq)
   exact ⟨common_trX hX hoff h.common htm hmap hcnt hD,
-    box_trX hX hoff (fun q hq hx ↦ hx.elim (errno_box hwa q hq) (dtors_box hwa q hq)) h.boxW,
+    box_trX hX hoff (fun q hq hx ↦ hx.elim (errno_box hwa q hq) (box_dtors hwa q hq)) h.boxW,
     ⟨wa_tr h.hooks.1 (by decide) fun q hq ↦ hoff q (ko_tls (htls _ hh0 q (in_wide hq (by decide))))
         (hXt _ hh0 q (in_wide hq (by decide))),
       wa_tr h.hooks.2 (by decide) fun q hq ↦

@@ -297,8 +297,8 @@ theorem lcall_upto_k (hsys : lib (Kraken.label! "syscall"))
     (hstack : StartStack s1.data.dmem rt sp) (hdf : s1.data.df = false)
     (hD1 : Mapped s1.data.dmem (addrOf dtorsKeyLabel) 8)
     {s2 : MachineState} {m2 : Nat} (hce : CallEnd k j b nF oF (Kraken.label! l) s1 s2) (hinv2 : Inv s2)
-    (hp2 : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s2 m2) (hm2M : m2 ≤ M)
-    (hc2 : WordAt ((r.s m2).view (arch lib Call Spawn) i) tp 8 (2 + o m2))
+    (hp2 : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s2 m2) (hm2M : m2 ≤ M) {v : Nat}
+    (hc2 : WordAt ((r.s m2).view (arch lib Call Spawn) i) tp 8 (v + o m2))
     {Kx : G → Prop} (hKx : ∀ k', m2 ≤ k' → Kx (r.s k').lib)
     {Wn : BitVec 64 → Prop} (hWn : ∀ q, Wn q → StackReg rt sp q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q)
     {Qp : MachineData → Prop}
@@ -322,7 +322,7 @@ theorem lcall_upto_k (hsys : lib (Kraken.label! "syscall"))
           ((r.s (m3 + 1)).view (arch lib Call Spawn) i).get? q = s1.data.dmem.get? q) ∧
         Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (sp - BitVec.ofNat 64 (startDepth rt))
           (startDepth rt + 8) ∧
-        WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) tp 8 (2 + o (m3 + 1)) ∧
+        WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) tp 8 (v + o (m3 + 1)) ∧
         (¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
           ¬ WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
         Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 ∧
@@ -373,12 +373,12 @@ theorem lcall_upto_k (hsys : lib (Kraken.label! "syscall"))
     have hq := inRange_ofNat (a := sp - BitVec.ofNat 64 (startDepth rt)) hj (by omega)
     rw [hy.keep _ _ hR3 _ (hKi.stk _ (hstk _ hq))]
     exact (hQp _ hback.post).2.2 _ (hstk _ hq) (hstack.mapped j hj)
-  have hc3 : WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) tp 8 (2 + o (m3 + 1)) := by
+  have hc3 : WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) tp 8 (v + o (m3 + 1)) := by
     have h := count_keep r i n hcnt (F₂ := callF F L i rt s1.data Wn)
       (fun q hq ↦ .inr ⟨fun hc ↦ hap q (off_tp (in_wide hq (by decide))) (hcs q hc),
         fun he ↦ (errno_pairs hwa).2.2 q he (in_wide hq (by decide)),
         fun hw ↦ (hWn q hw).elim (hap q (off_tp (in_wide hq (by decide))))
-          fun he ↦ (errno_pairs hwa).2.2 q he (in_wide hq (by decide))⟩) hown hnm2 2 hc2 (m3 + 1 - m2)
+          fun he ↦ (errno_pairs hwa).2.2 q he (in_wide hq (by decide))⟩) hown hnm2 v hc2 (m3 + 1 - m2)
       (by omega)
     rw [show m2 + (m3 + 1 - m2) = m3 + 1 by omega] at h
     exact h hq3n hq3

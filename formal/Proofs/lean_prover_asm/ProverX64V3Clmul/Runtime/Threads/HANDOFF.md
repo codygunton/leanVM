@@ -2367,8 +2367,32 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   - Changed: `cas_upto` also gives `R` from the view at `m` to the view at `m'` (the wait); `call_upto_w`,
     `lcall_upto_w` also give "no step of thread `i` before `m'`"; `lret_run` also gives the frame mapped;
     `Frame.wordOf_lt4`.
-  - **Left**: item 2 (the hooks from `atHooks`, the loop head, `initialize`, `Once::call`, `start_safe`,
-    `#print axioms`, `once_mem`, `once_buf`).
+  - **Pushed**: d48987a74a (`adv_at90`, landed on main feb99ea1e0), a8c4300f6b (`KeptIn.img`; `got_upto_st` takes
+    `hKi`; `lcall_upto_k` = `lcall_upto_w` for any kept set and guard state), 05c7b83a5e (merge of fork main
+    feb99ea1e0; `fix-place-index` changed nothing; gate list built green; `Pool.SiteC` is gone from main, drop it
+    from the gate list). `run.py complete` after the merge printed a missing `RealRun.Rows.W2RowsMore` build:
+    rebuild `realrun` before the next row check.
+  - **The hooks stage** (finished by worker `ThreadStart26`, see below): `StartAt.atHkReg` (stage 19, at
+    `register`'s call 91; `startStages` 20; its `ret` is the `loadInt` form of the shim's 24 at `sp - 256`);
+    `CallSites.shHooks23`/`callLeaf_hooks23`; `HkSegs`: `HkRetKept`, `hkHead_run` also gives DF, the return word and
+    RDI, `hkRead_run`/`hkGetAddr_run`/`hkState_run`'s 91 case DF and the return word; `Hooks.hkState`/`hkTls` and
+    `HkAccess` narrowed to `SPAWN_HOOKS`' 9 bytes (the start's `startTlsWords` region); `lcall_upto_k` takes any
+    count `v`; `LzRun.dtors_box` renamed `box_dtors` (Stage13 has `dtors_box`). New `Start/Stage18.lean`
+    (`adv_atHooks`, `facts_callA`, `FactsOff.or`, `closure_tr`, `ret_tr`, `callEnd_kept`).
+- **Worker `ThreadStart26`** (the gate list = ThreadStart25's plus `Start.Stage18`, `/tmp/ts26-gate.txt` on Lucy;
+  built green before the commit; `realrun` and the row rebuilt; `run.py complete --rows C12_09Start` ok, 37 keys;
+  `all` not run):
+  - Done: `Stage18` green (`adv_atHooks`: stage 18 → 19). `callEnd_kept` no longer takes the frame's no-wrap.
+  - Note: `not_callStk`'s `n` must be given (`(n := …)`) when its range argument comes last; `bv_omega` sees an
+    unassigned `?n` as an atom otherwise.
+  - Coming: agent `LibModel` rewrites `StartLibs`/`lib`'s premises (`HostLib.off`); build nothing new on
+    `LibOffProg`'s present form; after it lands, merge main and adapt. Every premise of `start_safe` must be shown
+    true at P.02's host or at the record before proofs rest on it.
+  - **Left**: `register` (91, `Register.head/tail` walks, then `__cxa_thread_atexit_impl` via
+    `StartCalls`), 92/93 → 19, 19–24 (`tls19/21`, `SpawnHooks::drop` 23 by `HooksDrop.wEntry`), 24 → 72
+    (`hkDropped_run`, `vec0_run`, `data33_run`, `hkVec0_run`), the drop glue at 72, `hkEnd0_run`, the return to the
+    shim's 24, `shLoop_run`, the loop head (TLS at 11), `initialize`, `Once::call`, `start_safe`, `#print axioms`,
+    `once_mem`, `once_buf` (owed to the pool line).
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

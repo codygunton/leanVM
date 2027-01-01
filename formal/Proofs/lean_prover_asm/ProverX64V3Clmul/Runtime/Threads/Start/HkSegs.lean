@@ -118,14 +118,21 @@ theorem leaf_hkat (hnw : fb.toNat + 112 ≤ 2 ^ 64) {u : MachineState} (hf : Map
 variable (hp : Placed Closure0Closure1Closure0.code k) (hnw : fb.toNat + 112 ≤ 2 ^ 64)
 include hp hnw
 
-/-- **The prologue** (0 → 9): the pushes and the frame, RBX the closure's data (RDI). -/
+/-- The return address's 8 bytes at `fb + 104` of `st` are those of `u`. -/
+def HkRetKept (fb : BitVec 64) (u st : MachineData) : Prop :=
+  ∀ q, InRange (fb + BitVec.ofNat 64 104) 8 q → st.dmem.get? q = u.dmem.get? q
+
+/-- **The prologue** (0 → 9): the pushes and the frame, RBX the closure's data (RDI); DF and the return address
+kept. -/
 theorem hkHead_run {u : MachineState} (hu : HkEntry k fb u) :
     Eventually (FAcc fb 112) (fun st ↦ HkAt k fb 9 st ∧ reg st.data .rbx = reg u.data .rdi ∧
       reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13 ∧
-      reg st.data .r14 = reg u.data .r14 ∧ reg st.data .r15 = reg u.data .r15) u :=
+      reg st.data .r14 = reg u.data .r14 ∧ reg st.data .r15 = reg u.data .r15 ∧ st.data.df = u.data.df ∧
+      HkRetKept fb u.data st.data ∧ reg st.data .rdi = reg u.data .rdi) u :=
   fwalk (ret := 0) hp hkHead hnw hu.pc hu.mapped (hkEntry_match hu.rsp 0) ⟨trivial, trivial⟩
     ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_hkat hnw hu.mapped hs rfl hq, hs.regs .rbx _ rfl, hs.regs .r12 _ rfl,
-      hs.regs .r13 _ rfl, hs.regs .r14 _ rfl, hs.regs .r15 _ rfl⟩, trivial⟩
+      hs.regs .r13 _ rfl, hs.regs .r14 _ rfl, hs.regs .r15 _ rfl, hs.df,
+      leaf_bytes_kept hs (by omega) (by decide), hs.regs .rdi _ rfl⟩, trivial⟩
 
 /-- **The prologue's saved words** (0 → 9): RBX, R12 to R15 and RBP at the entry pushed to the frame's words at 56
 to 96, the words `HkRet` restores them from. -/
@@ -143,25 +150,28 @@ theorem hkHead_saved {u : MachineState} (hu : HkEntry k fb u) :
       leaf_word_reg hs (by omega) (by decide), leaf_word_reg hs (by omega) (by decide),
       leaf_word_reg hs (by omega) (by decide)⟩, trivial⟩
 
-/-- **After the closure's hooks** (10): to `__tls_get_addr` (13), RDI `SPAWN_HOOKS`' `tls_index`. -/
+/-- **After the closure's hooks** (10): to `__tls_get_addr` (13), RDI `SPAWN_HOOKS`' `tls_index`; DF and the return
+address kept. -/
 theorem hkRead_run {u : MachineState} (hu : HkAt k fb 10 u) :
     Eventually (FAcc fb 112) (fun st ↦ HkAt k fb 13 st ∧ Saved u.data st.data ∧
-      reg st.data .rdi = (Kraken.label! hooksTlsldLabel).toBitVec) u :=
+      reg st.data .rdi = (Kraken.label! hooksTlsldLabel).toBitVec ∧ st.data.df = u.data.df ∧
+      HkRetKept fb u.data st.data) u :=
   fwalk (ret := 0) hp hkRead hnw hu.pc hu.mapped (hkFr_match hu.rsp 0) ⟨trivial, trivial⟩
     ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_hkat hnw hu.mapped hs rfl hq, leaf_saved hs rfl rfl rfl rfl rfl,
-      hs.regs .rdi _ rfl⟩, trivial⟩
+      hs.regs .rdi _ rfl, hs.df, leaf_bytes_kept hs (by omega) (by decide)⟩, trivial⟩
 
 /-- **After `__tls_get_addr`** (14, the module's block in RAX): to the state byte's load (15), R14 `SPAWN_HOOKS`'
-word. -/
+word; RAX, DF and the return address kept. -/
 theorem hkGetAddr_run {u : MachineState} (hu : HkAt k fb 14 u) :
     Eventually (FAcc fb 112) (fun st ↦ HkAt k fb 15 st ∧ reg st.data .rbx = reg u.data .rbx ∧
       reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13 ∧
       reg st.data .r14 = reg u.data .rax + (Kraken.label! hooksDtpoffLabel).toBitVec ∧
-      reg st.data .r15 = reg u.data .r15) u :=
+      reg st.data .r15 = reg u.data .r15 ∧ reg st.data .rax = reg u.data .rax ∧ st.data.df = u.data.df ∧
+      HkRetKept fb u.data st.data) u :=
   fwalk (ret := 0) hp hkGetAddr hnw hu.pc hu.mapped (hkFr_match hu.rsp 0) ⟨trivial, trivial⟩
     ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_hkat hnw hu.mapped hs rfl hq, hs.regs .rbx _ rfl, hs.regs .r12 _ rfl,
       hs.regs .r13 _ rfl, (hs.regs .r14 _ rfl).trans (by simp [Sym.eval, BinOp.apply]; rfl),
-      hs.regs .r15 _ rfl⟩, trivial⟩
+      hs.regs .r15 _ rfl, hs.regs .rax _ rfl, hs.df, leaf_bytes_kept hs (by omega) (by decide)⟩, trivial⟩
 
 /-- **After the state byte's load** (16, in EAX): `0` (alive) to the word (19); `1` (not registered) to the
 registration (91, RDI the word); any other (destroyed) to `panic_access_error` (96). -/
@@ -169,7 +179,7 @@ theorem hkState_run {u : MachineState} (hu : HkAt k fb 16 u) :
     Eventually (FAcc fb 112) (fun st ↦
       (HkAt k fb 96 st ∧ (reg u.data .rax).setWidth 32 ≠ 1 ∧ (reg u.data .rax).setWidth 32 ≠ 0) ∨
       (HkAt k fb 91 st ∧ (reg u.data .rax).setWidth 32 = 1 ∧ Saved u.data st.data ∧
-        reg st.data .rdi = reg u.data .r14) ∨
+        reg st.data .rdi = reg u.data .r14 ∧ st.data.df = u.data.df ∧ HkRetKept fb u.data st.data) ∨
       (HkAt k fb 19 st ∧ (reg u.data .rax).setWidth 32 = 0 ∧ Saved u.data st.data)) u :=
   fwalk (ret := 0) hp hkState16 hnw hu.pc hu.mapped (hkFr_match hu.rsp 0) ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨leaf_hkat hnw hu.mapped hs rfl hq, by
@@ -177,7 +187,8 @@ theorem hkState_run {u : MachineState} (hu : HkAt k fb 16 u) :
           Bool.beq_eq_decide_eq] using hc.1, by simpa [not_eval, zero32_eval] using hc.2.1⟩),
       fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr (.inl ⟨leaf_hkat hnw hu.mapped hs rfl hq, by
         simpa [not_eval, SBool.eval, Sym.eval, CmpOp.apply, envF, Env.ofMachine, NativeRustcX64.reg, low,
-          Bool.beq_eq_decide_eq] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl, hs.regs .rdi _ rfl⟩)),
+          Bool.beq_eq_decide_eq] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl, hs.regs .rdi _ rfl, hs.df,
+        leaf_bytes_kept hs (by omega) (by decide)⟩)),
       fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr (.inr ⟨leaf_hkat hnw hu.mapped hs rfl hq, by
         simpa [not_eval, zero32_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl⟩)), trivial⟩
 
