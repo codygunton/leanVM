@@ -290,13 +290,14 @@ theorem rmw_stepA {K W Wa : BitVec 64 → Prop} {code : List Directive} {k j : N
     (hmapR : ∀ d, R s.data.dmem d → Mapped d a 8)
     (hone : ∀ d, Mapped d a 8 → stepS Host.exe (X64.view s d) (OneSpan a)) :
     Lift.StepA lib Call Spawn tb F Wa (InRange a 8) R Lg s fun st ↦
-      (st.pc = Host.addrOf (k + j + 1) ∧ (∀ r, reg st.data r = reg s.data r) ∧ st.data.df = s.data.df) ∧
+      (st.pc = Host.addrOf (k + j + 1) ∧ (∀ r, reg st.data r = reg s.data r) ∧ st.data.df = s.data.df ∧
+        Mapped st.data.dmem a 8) ∧
       ∀ q, K q → ¬ InRange a 8 q → st.data.dmem.get? q = s.data.dmem.get? q := by
   refine ⟨view_stepAt (Wr := InRange a 8) (wl := DrainWalk.bytesOf a 8) hy (fun _ h ↦ DrainWalk.mem_bytesOf h) hF hl
     fun d hd ↦ ?_, fun g d _ hd ↦ ?_⟩
   · have h := rmw_step (m := { s.data with dmem := d }) hp hrs hb (hmapR d hd) hnw
     rw [← hpc] at h
-    exact Kraken.Effects.AllAcc.post (fun st ⟨h1, _, h3, h4, h5, _⟩ ↦ ⟨⟨h1, h4, h5⟩, h3⟩) h
+    exact Kraken.Effects.AllAcc.post (fun st ⟨h1, h2, h3, h4, h5, _⟩ ↦ ⟨⟨h1, h4, h5, h2.1⟩, h3⟩) h
   · obtain ⟨h1, h2⟩ := DrainWalk.one_reads (Call := Call) (tb := tb) hl (hone d (hmapR d hd))
     exact ⟨.inl h1, fun h ↦ absurd h hl, fun q hq ↦ h2 g q hq⟩
 

@@ -2405,6 +2405,24 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     walk as `Stage16`'s `frun_upto` + `eventually_stepP_ok`); `tls24`, `inc27` (the count to `2 + c`), `once31`,
     the cold path to `initialize` at 247, `Once::call`, the closure, `dec39`, `got48/49`, the end at 51
     (`StartEnd.ready`)); `start_safe`, `#print axioms`, `once_mem`, `once_buf` (owed to the pool line).
+- **Worker `ThreadStart27`** (the gate list = ThreadStart26's plus `Start.HeadWalks`, `Start.HeadKit`,
+  `Start.HeadSegs`, `Start.HeadCalls`, `Start.Stage23`; merged fork main at MemModel's `Step.wake`). Statement
+  changes (approved by Main): `StartEnd.ready.w56` is `3 * num % 2 ^ 64`; `StartHandle.nz : tp ≠ 0`; `StartRecord`
+  has `poolNoWrap` (16 bytes at `p + 576`) and `noWrap` (12 bytes at the record), each proved from the setup's
+  block `NoWrap` by `StartRecord.poolNoWrap_of` / `noWrap_of`; row keys `tpNonzero`, `poolNoWrap`, `recordNoWrap`.
+  `Count.rmw_stepA`'s post also gives the word mapped. Stage 23 (`atHd12` → `EndBy`/`StartEnd.ready`, no new
+  `StartAt` constructor) is being split into pieces in `Stage23.lean`: `hd_arr` (12 → 24, green: the two TLS
+  stores, the bounds check by `mix_upto`, R13 the record, the frame's 56). Next pieces: `hd_cur` (24 → 31; a draft
+  is in `/tmp/s23b.lean` on pfv-a, unbuilt: `tls24` by `wordO_upto`, `sCur_run'` and `sInc_run'` by `frO_upto`,
+  `inc27` by `rmw_stepA`/`rmw_upto`/`cnt_inc`, the count to `2 + o`); then 31 → 250 (`once31` by `wordO_upto`,
+  `sOnce3_run`, `hInit247_run`); 250 → 251 (`hdInit250` by `plt_callOk`, `initialize`: `iHead3_run`, `iCall16`,
+  `Once::call`: `oGot_run`, `oCall76_run` (slot `sl` generalized), the closure, `oRet95_run`, `iRet_run`,
+  `iRet18_run`); 251 → 51 (`cOnceRet_run`, `cBack0_run`, GOT loads 48/49, `sGot_run'`), then `adv_atHd12` building
+  `StartEnd.ready`. Kit: `HeadKit.LhF` (the loop head's carried facts) with `LhF.off`, `wa_off`, `mix_upto`;
+  lessons: whnf timeouts at a declaration come from `Kraken.label?` evaluated in a defeq of `(l, n).1`-style
+  projections or `addrOf … + c` with metavariables: state helpers with label variables (`tls_in`, `tls_map`,
+  `tls_dtors'`) and generalize addresses (`sl`). Stage 19 and the library-facing parts wait for LibModel's
+  successor commit (HOLD).
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

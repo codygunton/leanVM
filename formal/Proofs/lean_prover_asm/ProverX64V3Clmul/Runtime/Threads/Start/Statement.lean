@@ -174,6 +174,24 @@ structure StartRecord (d : DataMem) (p wp : BitVec 64) (num : Nat) : Prop where
   len : ∃ n, WordAt d (p + BitVec.ofNat 64 poolWorkersLen) 8 n ∧ num < n
   once : WordAt d (onceAddr wp num) 4 3
   handle : Mapped d (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8
+  /-- The pool's two words of the workers' array (at `p + 576`) do not wrap: a part of the `Pool`'s block, which
+  does not wrap at the pool's setup (`NoWrap p poolBytes`, `StartRecord.poolNoWrap_of`). -/
+  poolNoWrap : NoWrap (p + BitVec.ofNat 64 poolWorkers) 16
+  /-- The worker's record's handle and `Once` words (12 bytes) do not wrap: a part of the records' block, which does
+  not wrap at the pool's setup (`NoWrap wp (workerBytes * T)`, `num < T`, `StartRecord.noWrap_of`). -/
+  noWrap : NoWrap (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 12
+
+/-- `StartRecord.poolNoWrap` from the setup's `NoWrap p poolBytes`. -/
+theorem StartRecord.poolNoWrap_of {p : BitVec 64} (h : NoWrap p poolBytes) :
+    NoWrap (p + BitVec.ofNat 64 poolWorkers) 16 := by
+  unfold NoWrap poolBytes poolWorkers at *
+  bv_omega
+
+/-- `StartRecord.noWrap` from the setup's `NoWrap wp (workerBytes * T)`, the worker's number below `T`. -/
+theorem StartRecord.noWrap_of {wp : BitVec 64} {T num : Nat} (h : NoWrap wp (workerBytes * T)) (hn : num < T) :
+    NoWrap (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 12 := by
+  unfold NoWrap workerBytes workerThread at *
+  bv_omega
 
 /-- **How a worker's start ends**, at the state `st` (the thread's state on its view); `lib` the C library's places,
 `sp` its RSP at `thread_start`'s entry, `tb` its block of thread-local storage, `p` the pool, `wp` the workers'

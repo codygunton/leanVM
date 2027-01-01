@@ -242,6 +242,8 @@ theorem record_trX (h : StartRecord d p wp num) : StartRecord d' p wp num where
       hoff q (ko_workers hb) (hX.workers q hb), hn⟩
   once := wa_tr h.once (by decide) fun q hq ↦ hoff q (ko_once hq) (hX.once q hq)
   handle := mp_tr h.handle (by decide) fun q hq ↦ hoff q (ko_rec hq) (hX.handle q hq)
+  poolNoWrap := h.poolNoWrap
+  noWrap := h.noWrap
 
 end
 
