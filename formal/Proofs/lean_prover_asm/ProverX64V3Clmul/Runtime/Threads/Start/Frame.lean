@@ -133,34 +133,62 @@ theorem load_frame {u : MachineData} {ret : BitVec 64} (hf : Mapped u.dmem b n) 
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hf (off + i) (by omega), rfl⟩
 
-/-! Frame words at a leaf: each byte is the last write's over it, or the start's (`Match.mem`). -/
+/-! Words at a leaf: each byte is the last write's over it, or the start's (`Match.mem`). The `_at` forms are for any
+region `r` of any walk; the `leaf_` forms for a frame walk's region. -/
+
+/-- **A word a leaf wrote from one value**: where the leaf's last writes over the 8 bytes at `o` of the region `r` are
+the bytes of `v` (checked on the walk's list of writes), the word there is `v`'s. -/
+theorem word_sym_at {E : Env} {S : SState} {st : MachineData} (hs : Match E S st) {r : Nat} {a : BitVec 64}
+    {n' o : Nat} (hr : E.regions[r]? = some (a, n')) (ho : o + 8 ≤ n') {v : Sym}
+    (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :
+    WordAt st.dmem (a + BitVec.ofNat 64 o) 8 (v.eval E).toNat :=
+  LibcWitness.wordAt_of_byteOf fun i hi ↦ by
+    simp only [List.length_map, List.length_range] at hi
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, hs.mem r a n' hr (o + i) (by omega)]
+    simp only [memByte, hw i hi, List.getElem_map, List.getElem_range]
+
+/-- **A word a leaf wrote, of a known value**: where the leaf's last writes over the `m` bytes at `o` of the region
+`r` are the bytes of `v`, whose value is `c` (below `256 ^ m`), the word there is `c`. -/
+theorem word_val_at {E : Env} {S : SState} {st : MachineData} (hs : Match E S st) {r : Nat} {a : BitVec 64}
+    {n' o m : Nat} (hr : E.regions[r]? = some (a, n')) (ho : o + m ≤ n') {v : Sym} {c : Nat} (hc : c < 256 ^ m)
+    (hc64 : c < 2 ^ 64) (hv : v.eval E = BitVec.ofNat 64 c)
+    (hw : ∀ i < m, findWrite r (o + i) S.mem = some (v, i)) :
+    WordAt st.dmem (a + BitVec.ofNat 64 o) m c :=
+  wordAt_of_digits hc fun i hi ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, hs.mem r a n' hr (o + i) (by omega)]
+    simp only [memByte, hw i hi, hv, LibcWitness.byteOf_eq, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc64]
+
+/-- **A word a leaf did not write**: where no write of the leaf covers the `m` bytes at `o` of the region `r`, the
+word there is the start's. -/
+theorem word_kept_at {u : MachineData} {L : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
+    {S : SState} {st : MachineData} (hs : Match (Env.ofMachine u L vars ret) S st) {r : Nat} {a : BitVec 64}
+    {n' o m : Nat} (hr : L[r]? = some (a, n')) (ho : o + m ≤ n')
+    (hw : ∀ i < m, findWrite r (o + i) S.mem = none) :
+    wordOf st.dmem (a + BitVec.ofNat 64 o) m = wordOf u.dmem (a + BitVec.ofNat 64 o) m := by
+  unfold wordOf
+  congr 1
+  refine List.map_congr_left fun i hi ↦ ?_
+  have hi' := List.mem_range.mp hi
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hs.mem r a n' hr (o + i) (by omega)]
+  simp only [memByte, hw i hi']
+  rfl
 
 /-- **A frame word a leaf wrote from a register**: where the leaf's last writes over the 8 bytes at `o` are the
-register `r`'s at the start (checked on the walk's list of writes), the word there is `r`'s. The pushes of the
-callee-saved registers, the stores of arguments. -/
+register `r`'s at the start, the word there is `r`'s. The pushes of the callee-saved registers, the stores of
+arguments. -/
 theorem leaf_word_reg {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
     (hs : Match (envF b n u ret) S st) {o : Nat} {r : Reg64} (ho : o + 8 ≤ n)
     (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (.reg r, i)) :
     WordAt st.dmem (b + BitVec.ofNat 64 o) 8 (reg u r).toNat :=
-  LibcWitness.wordAt_of_byteOf fun i hi ↦ by
-    simp only [List.length_map, List.length_range] at hi
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add, hs.mem 0 b n rfl (o + i) (by omega)]
-    simp only [memByte, hw i hi, List.getElem_map, List.getElem_range]
-    rfl
+  word_sym_at hs rfl ho hw
 
 /-- **A frame word a leaf did not write**: where no write of the leaf covers the `m` bytes at `o`, the word there is
 the start's. -/
 theorem leaf_word_kept {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
     (hs : Match (envF b n u ret) S st) {o m : Nat} (ho : o + m ≤ n)
     (hw : ∀ i < m, findWrite 0 (o + i) S.mem = none) :
-    wordOf st.dmem (b + BitVec.ofNat 64 o) m = wordOf u.dmem (b + BitVec.ofNat 64 o) m := by
-  unfold wordOf
-  congr 1
-  refine List.map_congr_left fun i hi ↦ ?_
-  have hi' := List.mem_range.mp hi
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hs.mem 0 b n rfl (o + i) (by omega)]
-  simp only [memByte, hw i hi']
-  rfl
+    wordOf st.dmem (b + BitVec.ofNat 64 o) m = wordOf u.dmem (b + BitVec.ofNat 64 o) m :=
+  word_kept_at hs rfl ho hw
 
 omit [Host] in
 /-- **Bytes apart from a step's writes stay mapped.** -/
