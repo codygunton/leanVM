@@ -67,6 +67,7 @@ defaultTargets = [
   "ProverX64V3ClmulTrace",
   "ProverX64V3ClmulMle",
   "ProverX64V3ClmulKeccakGkr",
+  "ProverX64V3ClmulWhir",
   "ProverAsmWitnessX64",
   "ProverX64V3ClmulHints",
   "ProverX64V3ClmulShim",
@@ -802,6 +803,12 @@ globs = ["ProverX64V3Clmul.Mle.+", "ProverX64V3Clmul.Block", "ProverX64V3Clmul.B
 name = "ProverX64V3ClmulKeccakGkr"
 roots = []
 globs = ["ProverX64V3Clmul.KeccakGkr.+"]
+
+# The thread pool's jobs of the WHIR opening (`pcs::{whir, whir_induce, whir_lanes, stack_open}`) on the `x86v3clmul` prover pin.
+[[lean_lib]]
+name = "ProverX64V3ClmulWhir"
+roots = []
+globs = ["ProverX64V3Clmul.Whir.+"]
 
 # The Keccak GKR witness's machine code (`x86v3clmul`): a bit-level normal form of the symbolic
 # executor's values for the witness's bit transposes, and the proofs of its `block` closures and
