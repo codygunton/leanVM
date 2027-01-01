@@ -36,32 +36,34 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
 /-- **What the paths not walked from a parking need** (`OffHyp.park`): at each parking, where `ParkAt` holds, the
-worker runs and `ParkHyp` (at the `T` threads) holds with bytes `Fp` holding the pool's two words, the generation and
-every byte outside the frame and `Bo`. -/
+worker runs and `ParkHyp` (at the `T` threads and the horizon `N`) holds with bytes `Fp` holding the pool's two words,
+the generation and every byte outside the frame and `Bo`. -/
 def OffPark (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 : BitVec 64) (i : Nat) (Bo : BitVec 64 → Prop)
-    (T : Nat) : Prop :=
+    (T N : Nat) : Prop :=
   ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) → t₀.mode = .run ∧
-    ∃ rt cur wp off Fp, ParkHyp Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off Fp n₀ T ∧
+    ∃ rt cur wp off Fp, ParkHyp Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off Fp n₀ T N ∧
       (∀ q, WordByte p q → Fp q) ∧ (∀ q, InRange p 8 q → Fp q) ∧ (∀ q, ¬ Fp q → InRange (wframe sp) 80 q ∨ Bo q)
 
 /-- **On a path not walked from a parking, the worker is within its frame and `Bo`** (`off_quiet`, `off_foot` from
 a parking), before the first stop entry of a worker (`hN`): `park_run` keeps `Fp`, whose outside is the frame and
 `Bo`, and `park_buf` leaves only them buffered. -/
-theorem off_foot_park {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64} {i T : Nat}
-    {Bo : BitVec 64 → Prop} (H : OffPark (Call := Call) k r p sp cura q56 i Bo T) {n₀ m : Nat} (hm : n₀ ≤ m)
+theorem off_foot_park {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64} {i T N : Nat}
+    {Bo : BitVec 64 → Prop} (H : OffPark (Call := Call) k r p sp cura q56 i Bo T N) {n₀ m : Nat} (hm : n₀ ≤ m)
     {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hw : WReg k sp p 69 t₀.st)
     (hR : WRegs sp cura q56 t₀.st (Vw r i n₀)) (h64 : W64 sp t₀.st (Vw r i n₀))
     (hb0 : BufIn r i n₀ (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q))
     (hbk : ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') (hst : ∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m')
-    (hN : NoStopBefore r T (m + 1)) :
+    (hN : NoStopBefore r T (m + 1)) (hmN : m < N) :
     FootAt r i m (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q) (fun _ ↦ True) := by
   have hpark := offFrom_park (r := r) hw hR h64
   obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, -, -, hB⟩ := H n₀ t₀ ht₀ hpark
   refine ⟨fun hIS ↦ ?_, fun _ _ _ _ _ ↦ trivial, ?_⟩
   · exact quietAt_anti (fun q hq ↦ Classical.byContradiction fun h' ↦ hq (hB q h'))
-      ((park_run (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP ht₀ hr₀ rfl hpark rfl m hm hst hbk hN).1 hIS)
+      ((park_run (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP ht₀ hr₀ rfl hpark rfl m hm hst hbk hN hmN).1
+        hIS)
   · exact park_buf (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP hB ht₀ hr₀ rfl hpark rfl hb0 m hm
-      (fun m' h1 h2 ↦ hbk m' h1 (by omega)) (fun m' h1 h2 ↦ hst m' h1 (by omega)) fun m' h ↦ hN m' (by omega)
+      (fun m' h1 h2 ↦ hbk m' h1 (by omega)) (fun m' h1 h2 ↦ hst m' h1 (by omega)) (fun m' h ↦ hN m' (by omega))
+      (by omega)
 
 /-- **A worker in its start at moment 0**, with its loop's RSP `sp` and frame words `cura`, `q56`, keeping `F`, its
 rely at each move `Rs`: its start's data (RSP `sp0 = sp + 376`, thread-local block `tb`, `cura` `CURRENT`'s address
@@ -263,8 +265,9 @@ Before the first stop entry of a worker (`NoStopBefore`):
   the footprints before it): at a walked place within its frame, `Bo` and the entry word (`wpos_foot`, with the
   generation and the entry word mapped: `hmapG`, `hmapE`); in `drain`, a phase with its own rely (`hdr`); at its exit
   within `exited` and `Dw` (`hret`: `ret_foot` in the dispatch's window); on a path not walked within its frame and
-  `Bo` (`off_footAt` from the run's start for a worker not in its start there, `hOff`; `off_foot_park` from a
-  parking, `hPk`);
+  `Bo` (`off_footAt` from the run's start for a worker not in its start there, `hOff`;
+  `off_foot_park` from a parking, `hPk`), their premises asked at the horizon `M + 1` from the footprints below `M`
+  only (the joint induction over time: the parking path's frame and words kept come from the others' footprints);
 - **a worker in its start at moment 0** (`St`, `hS`), until it comes back to its loop (`NoEnd`): within what `F j`
   leaves out (`hFB`), quiet on `F j` given its rely (`start_quiet_to`; its frame its own and mapped: `hframe`,
   `hmapF`; its buffer at moment 0: `hb0`), its rely from the others' footprints apart from its kept bytes, count
@@ -291,8 +294,10 @@ theorem pool_feet {r : Run (arch lib Call Spawn)} {k T : Nat} {p : BitVec 64}
     (hmapG : ∀ j m, 1 ≤ j → j < T → Mapped (Vw r j m) (p + BitVec.ofNat 64 0) 8)
     (hmapE : ∀ j m, 1 ≤ j → j < T → Mapped (Vw r j m) (p + BitVec.ofNat 64 256) 8)
     -- the paths not walked
-    (hOff : ∀ j, 1 ≤ j → j < T → ¬ St j → ∃ F', OffHyp (Call := Call) k r p (sp j) (cura j) (q56 j) j (Bo j) F' T)
-    (hPk : ∀ j, 1 ≤ j → j < T → OffPark (Call := Call) k r p (sp j) (cura j) (q56 j) j (Bo j) T)
+    (hOff : ∀ M, (∀ j' m', m' < M → FootAt r j' m' (PoolWf r T p sp Bo Dw W0 j' m') (fun _ ↦ True)) →
+      ∀ j, 1 ≤ j → j < T → ¬ St j → ∃ F', OffHyp (Call := Call) k r p (sp j) (cura j) (q56 j) j (Bo j) F' T (M + 1))
+    (hPk : ∀ M, (∀ j' m', m' < M → FootAt r j' m' (PoolWf r T p sp Bo Dw W0 j' m') (fun _ ↦ True)) →
+      ∀ j, 1 ≤ j → j < T → OffPark (Call := Call) k r p (sp j) (cura j) (q56 j) j (Bo j) T (M + 1))
     -- the starts
     (hSt : ∀ j, St j → 1 ≤ j ∧ j < T) (hthr : ∀ j, St j → ((r.s 0).thr j).isSome)
     (hS : ∀ j, St j → StartIn k r p (sp j) (cura j) (q56 j) j (F j) fun m ↦ StartRl (K j) (tp j) (Kb j m))
@@ -380,12 +385,13 @@ theorem pool_feet {r : Run (arch lib Call Spawn)} {k T : Nat} {p : BitVec 64}
     rcases hfrom with ⟨rfl, hW0⟩ | ⟨t₀, ht₀, hw, hR, h64, hb⟩
     · by_cases hs : St j
       · exact (hnS ⟨hs, hm, hnb⟩).elim
-      obtain ⟨F', H⟩ := hOff j hj hjT hs
+      obtain ⟨F', H⟩ := hOff m hg j hj hjT hs
       exact hW (Wr := fun q ↦ InRange (wframe (sp j)) 80 q ∨ Bo j q) (fun q hq ↦ hq.elim .inl fun h ↦ .inr (.inl h))
         (off_footAt (Wo := fun q ↦ InRange (wframe (sp j)) 80 q ∨ Bo j q) (Ro := fun _ ↦ True) H (fun _ h ↦ h)
-          (fun ⟨n₀, h1, h2⟩ ↦ hst n₀ h1 h2) hm (fun _ _ _ _ _ ↦ trivial) ⟨0, Nat.zero_le _, .inl ⟨rfl, hW0⟩, hnb⟩)
+          (fun ⟨n₀, h1, h2⟩ ↦ hst n₀ h1 h2) hm (Nat.lt_succ_self m) (fun _ _ _ _ _ ↦ trivial)
+          ⟨0, Nat.zero_le _, .inl ⟨rfl, hW0⟩, hnb⟩)
     · exact hW (Wr := fun q ↦ InRange (wframe (sp j)) 80 q ∨ Bo j q) (fun q hq ↦ hq.elim .inl fun h ↦ .inr (.inl h))
-        (off_foot_park (hPk j hj hjT) hle ht₀ hw hR h64 hb hnb (fun m' _ h ↦ hst m' h) hm)
+        (off_foot_park (hPk m hg j hj hjT) hle ht₀ hw hR h64 hb hnb (fun m' _ h ↦ hst m' h) hm (Nat.lt_succ_self m))
 
 end
 
