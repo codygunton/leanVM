@@ -176,7 +176,7 @@ def segKeys (h : Host) : List (String × (Rec → Stop → Parts) × String) := 
   ("objsMapped", fun _ e ↦ [("objsMapped", fun _ ↦ (objs e).all fun r ↦ mappedAtB e r.1 r.2)], ""),
   ("fpLt", fun _ e ↦ [("fpLt", fun _ ↦ decide (wordVal e (at' (ra e) 276) 4 < 268435456))], ""),
   ("pos", fun _ e ↦ [("pos", fun _ ↦ (bl0 e).all fun b ↦ decide (0 < b.2))], ""),
-  ("consts", fun R e ↦ [("the lookups", fun _ ↦ pools e (ProverX64V3Clmul.Hints.lookupLabels.map (·, Field.Inv.spillBytes))), ("the areas", fun _ ↦ areaB R e WalkMem.constRegs), ("off TABLE", fun _ ↦ sepB WalkMem.constRegs [(addrOf ProverX64V3Clmul.Hints.tableLabel, 664)]),
+  ("consts", fun R e ↦ [("TABLE is linked", fun _ ↦ decide (0 < (addrOf ProverX64V3Clmul.Hints.tableLabel).toNat)), ("the lookups", fun _ ↦ pools e (ProverX64V3Clmul.Hints.lookupLabels.map (·, Field.Inv.spillBytes))), ("the areas", fun _ ↦ areaB R e WalkMem.constRegs), ("off TABLE", fun _ ↦ sepB WalkMem.constRegs [(addrOf ProverX64V3Clmul.Hints.tableLabel, 664)]),
     ("the vtable", fun _ ↦ wordAtB e (at' (addrOf ProverX64V3Clmul.Hints.vtableLabel) 32) 8 (Kraken.label! ProverX64V3Clmul.Hints.tableClosureLabel).toBitVec.toNat)], "FROBENIUS's 6144 bytes are not compared with the table"),
   ("table", fun R e ↦ [("TABLE's place", fun _ ↦ let a := addrOf ProverX64V3Clmul.Hints.tableLabel; areaB R e [(a, 664)] && gotApartB a 664), ("the Once word", fun _ ↦ let w := wordVal e (at' (addrOf ProverX64V3Clmul.Hints.tableLabel) 656) 4; decide (w = 0 ∨ w = 3)),
     ("its blocks", fun _ ↦ let l := setOf (liveL e); let b := (tableR e).drop 1; b.all (fun x ↦ l.contains (keyOf x)) && sepB b (stk0 e :: walkW e))], "the powers in a TABLE that is built are not compared"),

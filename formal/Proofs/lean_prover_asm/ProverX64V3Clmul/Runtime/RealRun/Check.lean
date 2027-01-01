@@ -77,6 +77,8 @@ structure Row where
   thm : String
   stops : List StopReq
   premises : List Premise
+  /-- No module has the theorem yet: `thm` is its name in a draft. A row without the mark that names no theorem of the tree is an error, and so is one with the mark whose theorem has landed. -/
+  draft : Bool := false
   /-- The catalog's work IDs that the row is for; empty: `id`. -/
   work : List String := []
   /-- The traces that the row is judged on; empty: the standard ones. For a theorem on a state that no standard trace has (a second call in one process). -/
@@ -160,9 +162,10 @@ def Premise.openReason (p : Premise) : Option String :=
   | .notChecked why => if why == noHost then none else some why
   | _ => none
 
-/-- What `run.py complete` compares with the theorem: one TSV line per premise: row id, theorem, work IDs, the number of stops, the premise, the reason if no run decides it, and the row's own traces. -/
+/-- What `run.py complete` compares with the theorem: one TSV line per premise: row id, theorem, work IDs, the number of stops, the premise, the reason if no run decides it, the row's own traces, and `draft` for
+a draft's row. -/
 def Row.keys (r : Row) : List String :=
-  r.premises.map fun p ↦ "\t".intercalate ([r.id, r.thm, ",".intercalate (if r.work.isEmpty then [r.id] else r.work), toString r.stops.length, p.name, (p.openReason).getD "", ",".intercalate r.traces].map tsvField)
+  r.premises.map fun p ↦ "\t".intercalate ([r.id, r.thm, ",".intercalate (if r.work.isEmpty then [r.id] else r.work), toString r.stops.length, p.name, (p.openReason).getD "", ",".intercalate r.traces, if r.draft then "draft" else ""].map tsvField)
 
 /-- A stop request as the recorder reads it: one JSON object. -/
 def StopReq.json (q : StopReq) : String :=

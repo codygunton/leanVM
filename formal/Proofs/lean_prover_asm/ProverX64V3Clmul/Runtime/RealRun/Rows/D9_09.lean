@@ -16,7 +16,7 @@ public import ProverX64V3Clmul.BitFold.Spec
 /-!
 # C9.09d on a record: the weight scan, `BitFold::new` and `slot_weights`
 
-`ProverFv.Draft.C9.WeightScanAndBitTables` (draft `C9Kernels.lean`, text only): three statements.
+`Deployment.C9.Target.WeightScanAndBitTables`: three statements.
 
 - `c1`: `Witness::prove` at its entry (`c.m0`, the stop `entry`): the scan's precondition `Entry c`, by `provePremise` (lemma `provePre_of`), the call record `c` read from the memory there (`proveCall`).
   The cut at directive 267 (`At2 … c267`, the stop `cut267`), by `at267Premise` and `p267Premise` (lemma `at267_of`): the ghosts `g` are the words that the cut's own text places in the frame and the registers,
@@ -40,7 +40,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.KeccakGkr ProverX64V3Clmu
 
 def rowD9_09 : Row where
   id := "C9.09d"
-  thm := "ProverFv.Draft.C9.WeightScanAndBitTables"
+  thm := "Deployment.C9.Target.WeightScanAndBitTables"
   work := ["C9.09d"]
   stops := [
     entryStop ProverX64V3Clmul.KeccakGkr.WitnessProve.code,

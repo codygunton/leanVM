@@ -3,6 +3,7 @@
 
 new-row CONSTANT --id ID [--work IDS] [--stop SYM]   writes the file of a row, with a line for each premise, and puts it in the list of rows
 complete [--rows A,B]     each premise of each row's theorem has exactly one check: else ERROR and exit status 1
+gate                      complete for the rows of landed theorems, on the compiled modules alone, without a record: each build before a landing runs it
 record [TRACE ...] [--own NAME | --shared]   runs the program for each trace (without a name: the three standard ones), with all stops that the rows ask for, in one run
 check [TRACE ...] [--own NAME]   evaluates the rows; a line for each premise, tab-separated: row, trace, premise, `holds` | `FAILS` | `not checked` | `not reached` | `not recorded`, reason or
                           values, ghosts, time; then a line for each row. Both go to RECORDS too: results.tsv and rows.tsv. Exit status 1 if a premise fails
@@ -87,7 +88,14 @@ def lean_path():
     """The compiled modules of both packages, and the drafts."""
     return ':'.join(dict.fromkeys(':'.join(subprocess.run([LAKE, 'env', 'printenv', 'LEAN_PATH'], cwd=p, capture_output=True, text=True).stdout.strip() for p in (PKG, os.path.dirname(PKG) + '/prover_end')).split(':'))) + ':' + DRAFTS
 
-def premises(consts):
+def old_modules(mods, strict):
+    """Those of the modules that are not compiled, or from another text than the source has now."""
+    ok = lambda ms: not ms or subprocess.run([LAKE, 'build', '--no-build', *('+' + m for m in ms)], cwd=PKG, capture_output=True).returncode == 0
+    if ok(mods): return set()
+    if strict: die('a module of a theorem is not compiled from the text it has now: build lean_prover_asm first')
+    with concurrent.futures.ThreadPoolExecutor(12) as ex: return {m for m, good in zip(mods, ex.map(lambda m: ok([m]), mods)) if not good}
+
+def premises(consts, strict=False):
     """The answer of `cli/Premises.lean` for each constant; it needs the compiled module."""
     by = {}; o = {}
     for c in dict.fromkeys(consts):
@@ -99,6 +107,9 @@ def premises(consts):
             env=dict(os.environ, LEAN_PATH=path, PATH=os.path.expanduser('~/.elan/bin') + ':' + os.environ['PATH']))
         if p.returncode not in (0, 1) or 'error:' in p.stderr: die(f'cli/Premises.lean: {p.stdout[-1000:]}{p.stderr[-2000:]}')
         return [dict(json.loads(x), package=pkg) for x in p.stdout.splitlines() if x.startswith('{')]
+    old = old_modules(sorted({m for p, l in by.items() if p == PKG for _, ms in l for m in ms[:1] if not os.path.exists(f'{DRAFTS}/{m}.lean')}), strict)
+    for c, m in [(c, ms[0]) for p, l in by.items() if p == PKG for c, ms in l if ms[0] in old]: o[c] = dict(const=c, error=f'its module is not compiled here: build it first (+{m})')
+    by = {p: [x for x in l if x[0] not in o] for p, l in by.items()}
     jobs = []; path = lean_path()
     for pkg, l in by.items():   # a process for each module, for the import takes the time
         mods = {}
@@ -132,6 +143,11 @@ def compare(names, j):
     def down(k): return [y for x in kids.get(k, []) for y in [x, *down(x)]]
     for name, why in names:
         if name.startswith('+ '): continue
+        if name.endswith('*'):   # all premises below one part, not checked for one reason
+            if not why or not any(k.startswith(name[:-1]) for k in ps): err.append(f'no key, or no reason: {name}')
+            for k in ps:
+                if k.startswith(name[:-1]) and not kids.get(k): seen[k] = why
+            odd.append(f'{name}: {why}'); continue
         for k in name.split(' & '):
             if k not in ps: err.append(f'unknown key: {k}'); continue
             if k in seen: err.append(f'double: {k}')
@@ -148,10 +164,10 @@ def compare(names, j):
         if not p['parent'] or any(x in seen for x in down(p['parent'])): err.append(f'missing: {k}: {SHORT(p["text"])}')
     return err, odd
 
-def row_keys(rows):
+def row_keys(rows, out=None):
     o = {}
-    for l in lean('--keys', *rows).splitlines():
-        row, thm, work, stops, name, why, own = l.split('\t'); o.setdefault(row, dict(thm=thm, work=work, stops=int(stops), names=[], traces=own.split(',') if own else []))['names'].append((name, why))
+    for l in (lean('--keys', *rows) if out is None else out).splitlines():
+        row, thm, work, stops, name, why, own, draft = l.split('\t'); o.setdefault(row, dict(thm=thm, work=work, stops=int(stops), names=[], traces=own.split(',') if own else [], draft=bool(draft)))['names'].append((name, why))
     return o
 
 def judge(thm, names, j):
@@ -159,10 +175,28 @@ def judge(thm, names, j):
     err, odd = ([f'{thm}: {j["error"]}'], []) if 'error' in j else compare(names, j); n = sum(not o.split(': ', 1)[1].startswith(('free: ', 'a statement on the model')) for o in odd)
     return f'{len(err)} errors' if err else f'{n} plain ones not checked' if n else 'ok', err, odd
 
+def landed(x):
+    """The error of a row whose theorem and mark do not fit: see `Row.draft`."""
+    global DRAFTS
+    keep, DRAFTS = DRAFTS, '/nonexistent'; last = x['thm'].split('.')[-1]; ps = places(x['thm']); DRAFTS = keep
+    if x['draft']: return [f'{x["thm"]} is marked as a draft, but {ps[0][1]} has a {last}: name that one'] if ps else []
+    return [] if ps else [f'{x["thm"]}: no module of this tree has it, and the row is not marked as a draft']
+
+def gate():
+    """What `complete` finds for the rows of landed theorems, read from the compiled modules alone: for a build before a landing. It writes nothing but the list of the rows."""
+    global DRAFTS
+    index(); DRAFTS = '/nonexistent'; p = subprocess.run([LAKE, 'env', 'lean', '--run', 'cli/RealRun.lean', '--keys'], cwd=PKG, capture_output=True, text=True)
+    if p.returncode: die(f'cli/RealRun.lean: {p.stdout[-1000:]}{p.stderr[-2000:]}')
+    rs = {r: x for r, x in row_keys([], p.stdout).items() if not hidden(r)}; js = premises([x['thm'] for x in rs.values() if not x['draft']], True); bad = 0
+    for r, x in rs.items():
+        err = landed(x) or ([] if x['draft'] else judge(x['thm'], x['names'], js[x['thm']])[1]); bad += bool(err)
+        for e in err: print(f'error: row {r}: {e}')
+    print(f'{len(rs)} rows, {sum(x["draft"] for x in rs.values())} of drafts, {bad} with errors'); return bad > 0
+
 def complete(rows):
     rs = {r: x for r, x in row_keys(rows).items() if not hidden(r)}; js = premises([x['thm'] for x in rs.values()]); bad = 0; state = {}
     for r, x in rs.items():
-        j = js[x['thm']]; s, err, odd = judge(x['thm'], x['names'], j); bad += bool(err)
+        j = js[x['thm']]; s, err, odd = judge(x['thm'], x['names'], j); l = landed(x); err += l; s = f'{len(err)} errors' if l else s; bad += bool(err)
         if not re.search('is not compiled here|no source declares it', j.get('error', '')): state[r] = dict(state=s, **text(x['thm']))
         print(f'{r}: ' + (f'ok, {len(j["premises"])} keys of {x["thm"]}' if s == 'ok' else s))
         for e in err: print(f'  ERROR {e}')
@@ -413,7 +447,7 @@ def test():
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('do', choices='new-row complete record check rows forget premises depends draft modules index test'.split()); ap.add_argument('names', nargs='*')
+    ap.add_argument('do', choices='new-row complete gate record check rows forget premises depends draft modules index test'.split()); ap.add_argument('names', nargs='*')
     for x in ('rows', 'own', 'id', 'work', 'stop'): ap.add_argument('--' + x)
     ap.add_argument('--roots'); ap.add_argument('--shared', action='store_true'); a = ap.parse_args(); rows = ['--rows', a.rows] if a.rows else []
     if a.do in ('record', 'check', 'complete', 'test'): fresh()
@@ -433,4 +467,4 @@ if __name__ == '__main__':
         sys.exit()
     if a.do == 'depends': sys.exit(depends(a.names or die('a constant'), a.roots))
     if a.do == 'modules': print(' '.join(sorted({'+' + places(x['thm'])[0][1] for r, x in row_keys(rows).items() if not hidden(r) and places(x['thm'])}))); sys.exit()
-    sys.exit(dict(complete=lambda: complete(rows), draft=lambda: draft(a.names), index=index, test=test, rows=again, forget=lambda: forget(a.names))[a.do]())
+    sys.exit(dict(complete=lambda: complete(rows), gate=gate, draft=lambda: draft(a.names), index=index, test=test, rows=again, forget=lambda: forget(a.names))[a.do]())
