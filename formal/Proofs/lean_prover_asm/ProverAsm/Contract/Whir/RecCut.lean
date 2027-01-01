@@ -132,10 +132,12 @@ def TablesHeld (own : List (BitVec 64 × Nat)) (m0 : MachineData) (s : LevelStat
   VecHeld own m.dmem (fr m0 496) s.p.toList ∧ VecHeld own m.dmem (fr m0 688) s.rs ∧
     ∃ ptr : BitVec 64, WordAt m.dmem (fr m0 464) 8 ptr.toNat ∧ EsAt m.dmem ptr s.w.toList ∧ Held own ptr (24 * s.w.size)
 
-/-- A codeword and its tree of a level's word, at `p`: the codeword, the NTT's tables and the tree, their buffers `b` held. `poly` is the committed polynomial. -/
+/-- A codeword and its tree of a level's word, at `p`: the codeword, the NTT's tables and the tree, their buffers `b` held, each with all its bytes. `poly` is the committed polynomial. -/
 def CommitmentHeld (own : List (BitVec 64 × Nat)) (p : BitVec 64) (b : DataBufs) (poly : Array E) (cols : Nat) (level : Whir.Level) (m : MachineData) : Prop :=
   ExtBacking m p (off p 72) (off p 120) b poly cols level.fold level.logInvRate ∧ (∀ x ∈ CodewordBuf m.dmem p, ∃ n, x.2 ≤ n ∧ (x.1, n) ∈ own) ∧
-    ∀ q ∈ [b.ev, b.tb, b.nodes], ∃ n, (q, n) ∈ own
+    (∀ q ∈ [b.ev, b.tb, b.nodes], ∃ n, (q, n) ∈ own) ∧
+    let N := cols + level.logInvRate
+    Held own b.ev (8 * (nttEvals N).length) ∧ Held own b.tb (tableBytes * N) ∧ Held own b.nodes (32 * (cutNodes N (cutOf N) (ligeroCommitExt poly cols level.fold level.logInvRate)).length)
 
 /-- The blocks of the stack's commitment that the rounds of level `0` leave: of those that the stack and the `ProverData` hold at `d`, all but the stack's, and that one too where the codeword keeps nothing (tag 2). -/
 def RecArgs.openedBlocks (a : RecArgs) (d : DataMem) : List (BitVec 64 × Nat) := (a.taken d).filter fun b ↦ b.1 ≠ a.stackBuf ∨ wordOf d a.data 8 = 2
