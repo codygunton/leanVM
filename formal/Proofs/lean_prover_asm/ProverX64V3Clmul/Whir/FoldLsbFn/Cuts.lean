@@ -75,8 +75,6 @@ def c180 : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 23), (.r14, .var 5), (.rbp, .var 24)]
   words := ⟨0, 16, 8, .var 20⟩ :: saved
   aliases := [(.var 20, 1, 0), (.var 5, 2, 0)]
-  dirty := []
-  labels := []
 
 /-- Where the walks stop: the cuts, the failed allocation, the nested dispatch, `TOPOLOGY`'s setup, the tasks' end. -/
 def cuts : List Nat := [25, 59, 173, 180, 223, 229]
