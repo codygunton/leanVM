@@ -11,8 +11,8 @@ calls, up to the next opening. The other threads keep off thread 0's bytes (`Kee
 and thread 0 keeps off the idle pool's. `between_jobs` lifts thread 0's whole stretch, a run of `StepMine` steps on its
 view, to the real run, the rely following the blocks thread 0 holds along the run (`Held`).
 
-- `LibIn`: the library's states a step of the stretch is proved from: they own no byte of thread 0's, are in order,
-  and hold the blocks thread 0 holds live (`LiveHeld`, with `B` the live blocks of `LibContracts`);
+- `LibIn`: the library's states a step of the stretch is proved from: they own no byte of thread 0's nor an idle
+  one, are in order, and hold the blocks thread 0 holds live (`LiveHeld`, with `B` the live blocks of `LibContracts`);
 - `StepMine`, `RunsMine`: the obligation of a sequential proof of the stretch: each step reads only thread 0's bytes
   (`Mine`), writes no idle byte, and at a library call holds its post of the call's own end, with the blocks held
   after it (`heldStep`);
@@ -47,11 +47,13 @@ def LiveHeld (B : G → BitVec 64 → Nat → Prop) (H : List (BitVec 64 × Nat)
   ∀ p n, (p, n) ∈ H → B g p n
 
 /-- **The library's states a step of the stretch holding `H` is proved from**: they own no byte of thread 0's
-(`NoOwn`), are in order (`ok`, which every `LibCallAt` contract asks) and hold `H` live (`LiveHeld`). Each clause is
-one that a contract's precondition asks of the library's state and that the sequential side cannot know by itself. -/
+(`NoOwn`) and no idle byte (so a call's end takes none from it: `StepMine`'s clause that the library's bytes among
+`IdleW L` stay its own), are in order (`ok`, which every `LibCallAt` contract asks) and hold `H` live (`LiveHeld`).
+Each clause is one that a contract's precondition, or `StepMine` of the contract's every end, asks of the library's
+state and that the sequential side cannot know by itself. -/
 def LibIn (Call : LibCalls G) (B : G → BitVec 64 → Nat → Prop) (L : PoolLayout) (H : List (BitVec 64 × Nat))
     (g : G) : Prop :=
-  NoOwn Call (Mine L H) g ∧ Call.ok g ∧ LiveHeld B H g
+  NoOwn Call (Mine L H) g ∧ NoOwn Call (IdleW L) g ∧ Call.ok g ∧ LiveHeld B H g
 
 variable (lib Call Spawn B) in
 /-- **Thread 0's step in the stretch, holding the blocks `H`** (the OBLIGATION of each sequential proof that the
@@ -60,8 +62,8 @@ stretch lifts), to the ends `P` with the blocks held after it:
 - a step within the rely "agree on `Mine L H`" (`StepAt`): proved from EVERY view that agrees with its own memory on
   thread 0's bytes, so it READS NOTHING OUTSIDE `Mine L H` but through a library call's contract; it WRITES NO BYTE
   of `IdleW L` (the idle pool's, the statics its threads write) and buffers none; a library call it makes is by the
-  library's contracts, from every state of the library in `LibIn` (no byte of `Mine L H` its own, in order, `H`
-  live);
+  library's contracts, from every state of the library in `LibIn` (no byte of `Mine L H` nor an idle one its own,
+  in order, `H` live);
 - at a library call, its post holds of the CALL'S OWN END, with the blocks held after it (`heldStep`: an
   allocation's block joins, a freed one leaves), so the new block's bytes are as the real run has them. -/
 def StepMine (tb : BitVec 64) (L : PoolLayout) (H : List (BitVec 64 × Nat)) (s : MachineState)
@@ -277,7 +279,8 @@ blocks `H`, the pool at `L`:
 - `closed`: while thread 0 writes no idle byte, the pool does not open (only thread 0's store to `Pool::entry`
   opens it: the pool's invariant, `PoolAt`);
 - `own`: every state of the library in the stretch is in `LibIn` for the blocks thread 0 holds then: it owns no byte
-  of thread 0's (it owns no byte of a live block or of the image, `AllocCalls`, nor of a thread's own, `OwnApart`),
+  of thread 0's and no idle byte (it owns no byte of a live block or of the image, `AllocCalls`, nor of a thread's
+  own, `OwnApart`; the idle bytes are the workers' own, live blocks, and the image's statics),
   it is in order (`ok` at the run's start, kept by each call, `LibCalls.ok_keep`), and the held blocks are live in it
   (`LiveHeld` with `AllocCalls`' live blocks `B`: `malloc` makes its block live, `free` needs it live and removes it,
   and no other thread frees thread 0's blocks). -/
@@ -410,7 +413,7 @@ theorem runs_mine (hsys : lib (Kraken.label! "syscall"))
 The dispatch ended at the moment `n` of the run `r` with thread 0 holding the blocks `H` (the caller's list of the
 job's post), and the stretch's premises hold (`Between`: fairness; up to the next opening the other threads keep
 off thread 0's bytes, `DrainEnds`'s last clause; the pool opens only by thread 0's store; the library owns none of
-thread 0's bytes, is in order, and holds thread 0's blocks live). Thread 0 stands at `n` where its sequential run
+thread 0's bytes nor an idle one, is in order, and holds thread 0's blocks live). Thread 0 stands at `n` where its sequential run
 starts (`hat`: its registers and place are
 `s`'s, its view agrees with `s`'s memory on its bytes), and that run, from `s` holding `H`, reaches `Q` by steps
 that read only thread 0's bytes and write no idle byte (`RunsMine`, the obligation of the sequential proofs).

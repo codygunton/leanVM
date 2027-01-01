@@ -92,15 +92,22 @@ theorem get?_fill (m : DataMem) (a : BitVec 64) (q : BitVec 64) :
         rw [← h']; simp)
       split_ifs <;> first | rfl | omega
 
-/-- The first memory: 256 bytes of thread 0's stack below `R0`, the block at `mallocAt`, worker 1's record. -/
-@[irreducible] def mem0 : DataMem := fill (fill (fill ∅ 0x407f00 256) mallocAt N) rec1 8
+theorem mem0_exists : ∃ d : DataMem, ∀ q, d.get? q =
+    if (q - rec1).toNat < 8 then some 0 else if (q - mallocAt).toNat < N then some 0 else
+      if (q - 0x407f00#64).toNat < 256 then some 0 else none :=
+  ⟨fill (fill (fill ∅ 0x407f00 256) mallocAt N) rec1 8, fun q ↦ by
+    rw [get?_fill _ _ _ _ (by decide), get?_fill _ _ _ _ (by decide), get?_fill _ _ _ _ (by decide)]
+    simp only [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_empty]
+    rfl⟩
+
+/-- The first memory: 256 bytes of thread 0's stack below `R0`, the block at `mallocAt`, worker 1's record. It is
+taken as a memory with these bytes (`mem0_exists`, by `fill`), so that no check unfolds its 65536 bytes. -/
+noncomputable def mem0 : DataMem := Classical.choose mem0_exists
 
 theorem get?_mem0 (q : BitVec 64) : mem0.get? q =
     if (q - rec1).toNat < 8 then some 0 else if (q - mallocAt).toNat < N then some 0 else
-      if (q - 0x407f00#64).toNat < 256 then some 0 else none := by
-  rw [mem0, get?_fill _ _ _ _ (by decide), get?_fill _ _ _ _ (by decide), get?_fill _ _ _ _ (by decide)]
-  simp only [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_empty]
-  rfl
+      if (q - 0x407f00#64).toNat < 256 then some 0 else none :=
+  Classical.choose_spec mem0_exists q
 
 /-- A whole word stored keeps every byte data memory. -/
 theorem isSome_storeInt {d : DataMem} {a q : BitVec 64} {v : Int} (h : (d.get? q).isSome) :
