@@ -148,9 +148,9 @@ theorem first_powers_cold (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
     ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory, hf.ops⟩
   have : StopOk Stp (onFoot a m0) := ⟨fun _ h ↦ .inl (.inl h), .inl hf'⟩
   have : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩ Stp (onFoot a m0) :=
-    StopOkC.of_stopOk fun s hs _ he ↦ by
+    StopOkC.of_stopOk (fun s hs _ he ↦ by
       obtain rfl := List.mem_singleton.1 hs
-      exact he
+      exact he) fun _ hd ↦ absurd hd List.not_mem_nil
   have hup : ProverAsm.Runtime.X64.DispSite.PoolUpAt rt Si tb off (Disp.PlAt tb off) Stp :=
     Disp.poolUpAt_placed fun σ T ↦ callOrStop_tied (hE.from (s0 := s0) σ T) fun _ h ↦ .inr ⟨σ, T, h⟩
   have H := cold_339C (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩) (Stp := Stp)
