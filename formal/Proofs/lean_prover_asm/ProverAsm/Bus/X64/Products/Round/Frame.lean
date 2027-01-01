@@ -19,6 +19,8 @@ A round of a step of two levels goes from `RoundHead j r` (5159) to the next rou
 
 Above 1023 rows the vertical kernels fold the three trees in one dispatch, from 6251 to 8474; below it the groups are left, and the scalar kernel takes one tree after the other. In all these places the
 transcript is the one after the round, and a tree that is not folded yet has the table from before it (`InRound`).
+
+**Conditions not shown together**: no example state meets one of these places yet, with one thread or with more.
 -/
 
 namespace ProverAsm.Bus.X64.Products.Frame
