@@ -303,7 +303,7 @@ def entryPre (e a : String) : List Premise :=
       | "tabOff" => [("tabOff", fun _ ↦ sepB [(addrOf ProverX64V3Clmul.Hints.tableLabel, 664)] (bl0 s))]
       | _ => match (segKeys h).lookup k with | some (f, _) => f R s | none => [("no such clause", fun _ ↦ false)]
 
-def atSite (e a : String) (fin : Bool) : List Premise := ["toPoolSite", "inTask", "clear"].map fun k ↦
+def atSite (e a : String) (fin : Bool) : List Premise := ["toPoolSite", "inTask", "clear"].map fun k ↦ (if k = "toPoolSite" then Premise.onRecords else id) <|
   runP e a ("AtSite." ++ k) (if k = "toPoolSite" && !fin then "the blocks of the outputs and the cursors (own)" else "") fun h R s _ t ↦ letI : Host := h; match (siteKeys fin).lookup k with | some (f, _) => f R s t | none => [("no such clause", fun _ ↦ false)]
 
 end

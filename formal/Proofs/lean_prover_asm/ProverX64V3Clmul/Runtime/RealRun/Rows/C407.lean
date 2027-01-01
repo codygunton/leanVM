@@ -146,7 +146,7 @@ def rowC407 : Row :=
       rtPrePremise "+ RtPre rt Sr σ m at transform's entry (TransformPre's)" s_t tfS,
       { partsPremise "+ keepArgs m0 at transform's entry, m0's RSP = RSP + 8" s_t (fun h _ s ↦ letI : Host := h; ("the source, R8 = RSP + 248", decide (s.reg .r8 = s.reg .rsp + 248#64)) :: keepParts s) "b, w as in le" with
         proved := false },
-      partsPremise "+ TransformPre's state clauses of ∃ ev tb (left out: SinkAdmissible, the sink's entry in its vtable slot, and the clauses on J and H)" s_t (fun h R s ↦ letI : Host := h; tfPreParts R s tfS) s!"Sr = {tfS}",
+      Premise.onRecords <| partsPremise "+ TransformPre's state clauses of ∃ ev tb (left out: SinkAdmissible, the sink's entry in its vtable slot, and the clauses on J and H)" s_t (fun h R s ↦ letI : Host := h; tfPreParts R s tfS) s!"Sr = {tfS}",
       codeAt c_p s_p,
       codeAt c_t s_t] }
 

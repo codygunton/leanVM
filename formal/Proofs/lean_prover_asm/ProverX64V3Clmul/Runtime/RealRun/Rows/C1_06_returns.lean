@@ -5,8 +5,8 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_06
 /-!
 # C1.05:returns and C1.06:returns
 
-`Deployment.C1.Target.mleEval_alloc_libc` and `mleEvalPar_alloc_libc`: the same calls as `C1.05` and `C1.06`, with the premises of their `MleEvalPre` and `MleEvalParPre`, and the condition `FewThreads T ∧ …` under which a stop is a
-failed allocation. Each row is the row of its call (`rowC1_05`, `rowC1_06`) with its premises, and one more check, which is no premise: the condition.
+`Deployment.C1.Target.mleEval_alloc_libc` and `mleEvalPar_alloc_libc`: the same calls as `C1.05` and `C1.06`, with the premises of their `MleEvalPre` and `MleEvalParPre`, and the condition `FewThreads T ∧ …` (for `mle_eval_par` two premises) under which a stop is a
+failed allocation. Each row is the row of its call (`rowC1_05`, `rowC1_06`) with its premises and the condition; `mleEval_alloc_libc` has the condition in its conclusion.
 
 - `FewThreads T`: `T < 2 ^ 56`, `T` the pool's thread count (`Stop.threadCount`).
 - `table.length = 2 ^ point.length` (`mle_eval`), `ParFits table.length point.length` (`mle_eval_par`): the sizes read at the entry.
@@ -30,10 +30,9 @@ def rowC1_06_returns : Row :=
   let e := rowC1_06.stops.getD 0 default |>.id
   { rowC1_06 with
     id := "C1.06:returns", thm := "Deployment.C1.Target.mleEvalPar_alloc_libc", work := ["C1.06:returns"]
-    premises := rowC1_06.premises ++ [
-      atHost e "+ FewThreads T & ParFits table.length point.length" (fun h s ↦ letI : Host := h; decide (s.threadCount < 2 ^ 56) &&
-        decide ((s.reg .rdx).toNat ≤ 2 ^ (s.reg .r8).toNat ∧ 3 ≤ (s.reg .r8).toNat ∧
-          (s.reg .rdx).toNat % 2 ^ min (s.reg .r8).toNat 10 = 0)) (fun h s ↦ letI : Host := h; s!"T {s.threadCount}, rdx {s.reg .rdx}, r8 {s.reg .r8}")] }
+    premises := (rowC1_06.premises.map fun p ↦ { p with name := p.name.replace "pre.MleEvalParPre." "MleEvalParPre." }) ++ [
+      atHost e "FewThreads" (fun h s ↦ letI : Host := h; decide (s.threadCount < 2 ^ 56)) (fun h s ↦ letI : Host := h; s!"T {s.threadCount}"),
+      atStop e "ParFits" (fun s ↦ decide ((s.reg .rdx).toNat ≤ 2 ^ (s.reg .r8).toNat ∧ 3 ≤ (s.reg .r8).toNat ∧ (s.reg .rdx).toNat % 2 ^ min (s.reg .r8).toNat 10 = 0)) fun s ↦ s!"rdx {s.reg .rdx}, r8 {s.reg .r8}"] }
 
 end
 
