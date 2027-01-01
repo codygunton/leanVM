@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Runtime.X64.Topology.Stops
+public import ProverAsm.Runtime.X64.Topology.Out
 public import ProverAsm.Runtime.X64.Topology.Read.IoState
 
 /-!
@@ -47,12 +47,12 @@ def ReadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (fd v p : Bi
 
 /-- **`small_probe_read::<&File>(file, v)`** (RDI the address of the descriptor, RSI). -/
 def ProbeRefSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ p cap len, TopoOrStop (Kraken.label! probeRefLabel) (fun m ↦ ReadPre rt S σ (reg m .rdi) (reg m .rsi) p cap len m)
+  ∀ σ p cap len, TopoOrOut (Kraken.label! probeRefLabel) (fun m ↦ ReadPre rt S σ (reg m .rdi) (reg m .rsi) p cap len m)
     (fun m m' ↦ ProbePost rt S σ (reg m .rsi) p cap len m m')
 
 /-- **`default_read_to_end::<&File>(file, v, hint)`** (RDI, RSI, and the hint, any two words, in RDX and RCX). -/
 def ToEndSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ p cap len, TopoOrStop (Kraken.label! toEndLabel) (fun m ↦ ReadPre rt S σ (reg m .rdi) (reg m .rsi) p cap len m)
+  ∀ σ p cap len, TopoOrOut (Kraken.label! toEndLabel) (fun m ↦ ReadPre rt S σ (reg m .rdi) (reg m .rsi) p cap len m)
     (fun m m' ↦ ToEndPost rt S σ (reg m .rsi) p cap len m m')
 
 end

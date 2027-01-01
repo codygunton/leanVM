@@ -225,7 +225,7 @@ theorem at149 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#6
   have hdx : reg st1.data .rdx = fr 496 m0 + BitVec.ofNat 64 408 :=
     (hf.hm.regs .rdx _ rfl).trans (eval_ptr (sz := 504) rfl 408)
   obtain ⟨hp1, -⟩ := h1.st.fOut e.c hS (o := 16) (n := E.toNat + 1) (by decide) (by omega) (by omega)
-  refine Eventually.bind (stop_apply (D'.opn.1 σ) hf.pc.1 ⟨h1.st.ioOk e.c hS (L' := bl P C L D) (.refl _), ?_, ?_,
+  refine Eventually.bind (TopoOrOut.call (D'.opn.1 σ) hf.pc.1 ⟨h1.st.ioOk e.c hS (L' := bl P C L D) (.refl _), ?_, ?_,
     E.toNat, ?_, ?_, ?_⟩) fun st2 h2 ↦ ?_
   · rw [hdi]; exact (h1.st.fOut e.c hS (o := 432) (n := 16) (by decide) (by decide) (by decide)).1
   · rw [hdi, hdx]; exact h1.st.opts e.c hS (by decide) (by decide) (by simp) (by simp)
@@ -257,7 +257,7 @@ theorem at311 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#6
   have hcx : reg st1.data .rcx = fr 496 m0 + BitVec.ofNat 64 400 :=
     (hf.hm.regs .rcx _ rfl).trans (eval_ptr (sz := 504) rfl 400)
   obtain ⟨hp1, -⟩ := h1.st.fOut e.c hS (o := 400) (n := 8) (by decide) (by decide) (by decide)
-  refine Eventually.bind (stop_apply (D'.cstr.1 σ (fr 496 m0 + BitVec.ofNat 64 408)) hf.pc.1
+  refine Eventually.bind (TopoOrOut.call (D'.cstr.1 σ (fr 496 m0 + BitVec.ofNat 64 408)) hf.pc.1
     ⟨h1.st.ioOk e.c hS (L' := bl P C L D) (.refl _), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩) fun st2 h2 ↦ ?_
   · rw [hdi]; exact (h1.st.fOut e.c hS (o := 432) (n := 16) (by decide) (by decide) (by decide)).1
   · rw [hdx]; exact hE

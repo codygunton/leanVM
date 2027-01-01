@@ -37,9 +37,6 @@ def openAnyCode : List Directive := (.label "open64" :: op3) ++ gv1
 /-- The functions of the kernel that return `0`. -/
 def zeroLabels : List Label := ["sched_getaffinity", "lseek64", "close", "fstat64", "stat64", "statx", "read"]
 
-/-- An open `/proc/self/mountinfo` has nothing left. -/
-def emptyMount (rt : Runtime) : MountInfo rt := ⟨fun _ _ _ bs ↦ bs = [], fun _ _ _ _ _ h _ ↦ h⟩
-
 /-- Nothing is said of what the functions for the random keys do. -/
 def seenAny : Seen := ⟨fun _ _ ↦ True, fun _ _ ↦ True, fun _ _ ↦ True, fun _ _ ↦ True⟩
 
@@ -67,6 +64,10 @@ sym_block e_sc0 := exec sc0 (init [])
 
 section
 variable [Host] {rt : Runtime} {k S : Nat} {σ : RtState} {m m' : MachineData}
+
+/-- A contract by which each call returns, as one for each execution. -/
+theorem onRuns_of {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : Spec (Kraken.label! l) P Q) : CallSpec OnRuns l P Q :=
+  fun m hm _ ht ↦ (h m hm).callThen ht fun _ h ↦ ⟨h.1, h.2.1⟩
 
 /-- **A call of a function that returns `0`.** -/
 theorem zero_run (hdf : DfKept) {l : Label} (hp : NativeRustcX64.Placed (zeroCode l) k) (h : CallPre rt S σ m) :
@@ -97,22 +98,22 @@ theorem topoLibc_of (hdf : DfKept) {N : Names} (hp : KernelPlaced N) (S : Nat) (
   obtain ⟨_, hl⟩ := hp.libc
   have hy : NativeRustcX64.Placed syscallCode _ := ProverX64V3Clmul.Trace.Append.Placed.infix hl (in_libc (i := 16) (b := sysc) rfl) (by simp [syscallCode])
   exact {
-    affinity := fun σ m h ↦ (z (by simp [zeroLabels]) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6⟩
-    sysconf := fun σ m h ↦ (fn_run (b := sc0) hdf hs rfl e_sc0 rfl rfl rfl (by decide) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6⟩
-    lseek64 := fun σ m h ↦ (z (by simp [zeroLabels]) h).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h h3 h4 h6⟩
-    close := fun σ m h ↦ (z (by simp [zeroLabels]) h).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h h3 h4 h6⟩
-    fstat64 := fun σ m h ↦ (z (by simp [zeroLabels]) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6⟩
-    stat64 := fun σ m h ↦ (z (by simp [zeroLabels]) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6⟩
-    statx := fun σ m h ↦ (z (by simp [zeroLabels]) h.2.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.2.1 h3 h4 h6, fun hm ↦ h3 ▸ hm⟩
-    statxSys := fun σ m h ↦ (fn_run (b := sy0) hdf hy rfl e_sy0 rfl rfl rfl (by decide) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6, fun hm ↦ h3 ▸ hm⟩ }
+    affinity := fun σ ↦ onRuns_of fun m h ↦ (z (by simp [zeroLabels]) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6⟩
+    sysconf := fun σ ↦ onRuns_of fun m h ↦ (fn_run (b := sc0) hdf hs rfl e_sc0 rfl rfl rfl (by decide) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6⟩
+    lseek64 := fun σ ↦ onRuns_of fun m h ↦ (z (by simp [zeroLabels]) h).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h h3 h4 h6⟩
+    close := fun σ ↦ onRuns_of fun m h ↦ (z (by simp [zeroLabels]) h).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h h3 h4 h6⟩
+    fstat64 := fun σ ↦ onRuns_of fun m h ↦ (z (by simp [zeroLabels]) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6⟩
+    stat64 := fun σ ↦ onRuns_of fun m h ↦ (z (by simp [zeroLabels]) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6⟩
+    statx := fun σ ↦ onRuns_of fun m h ↦ (z (by simp [zeroLabels]) h.2.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.2.1 h3 h4 h6, fun hm ↦ h3 ▸ hm⟩
+    statxSys := fun σ ↦ onRuns_of fun m h ↦ (fn_run (b := sy0) hdf hy rfl e_sy0 rfl rfl rfl (by decide) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6, fun hm ↦ h3 ▸ hm⟩ }
 
 omit [Host] in
 private theorem zero_ne {x : BitVec 64} (h : x = 0#64) : x ≠ -1#64 := by
   rw [h]
   decide
 
-/-- **The C library and the kernel of `TOPOLOGY`'s setup**, with the kernel's functions of this file. -/
-theorem setupLibc_of (hdf : DfKept) {N : Names} {B S : Nat} {tb : BitVec 64} (hp : KernelPlaced N) (ho : OwnsBump (wrt B)) (C : CContracts (wrt B) S tb) : SetupLibc (againE (wrt B)) (emptyMount (wrt B)) S tb bumpW := by
+/-- **The calls for random bytes**, with the kernel's functions of this file: each returns. -/
+theorem kernelCalls_of (hdf : DfKept) {N : Names} {B : Nat} (hp : KernelPlaced N) (ho : OwnsBump (wrt B)) (S : Nat) : HrkCalls (wrt B) S bumpW seenAny := by
   obtain ⟨_, hr⟩ := hp.zero "read" (by simp [zeroLabels])
   obtain ⟨_, hop⟩ := hp.opens
   obtain ⟨_, hg⟩ := hp.random
@@ -120,24 +121,24 @@ theorem setupLibc_of (hdf : DfKept) {N : Names} {B S : Nat} {tb : BitVec 64} (hp
   obtain ⟨_, hl⟩ := hp.libc
   have hy : NativeRustcX64.Placed syscallCode _ := ProverX64V3Clmul.Trace.Append.Placed.infix hl (in_libc (i := 16) (b := sysc) rfl) (by simp [syscallCode])
   have herr := errno_spec (rt := wrt B) hdf he ho S
+  exact HrkLibc.calls (R := againE (wrt B)) ⟨herr, fun σ m h ↦ (getrandom_spec hdf hg S bumpW σ m h).mono fun _ ⟨h1, h2, h3, h4, _⟩ ↦ ⟨h1, h2, h3, h4, trivial⟩,
+    fun σ m h ↦ (syscall_spec hdf hy S bumpW σ m h).mono fun _ ⟨h1, h2, h3, h4, _⟩ ↦ ⟨h1, h2, h3, h4, trivial⟩,
+    fun σ m h ↦ (zero_run hdf hr h.1).mono fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨h1, h2, io_ok h.1 h3 h4 h6 fun h ↦ zero_ne h5 h.1, .inr (by rw [h5]; exact Nat.zero_le _), trivial⟩,
+    fun σ m h ↦ (openAny_run hdf hop h.1).mono fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨h1, h2, io_ok h.1 h3 h4 h6 fun h ↦ three_ne h5 h.1, trivial⟩⟩
+
+/-- **The C library and the kernel of `TOPOLOGY`'s setup**, with the kernel's functions of this file. -/
+theorem setupLibc_of (hdf : DfKept) {N : Names} {B S : Nat} {tb : BitVec 64} (hp : KernelPlaced N) (ho : OwnsBump (wrt B)) (C : CContracts (wrt B) S tb) : SetupLibc (wrt B) S tb bumpW := by
+  obtain ⟨_, hr⟩ := hp.zero "read" (by simp [zeroLabels])
+  obtain ⟨_, hop⟩ := hp.opens
+  obtain ⟨_, he⟩ := hp.errno
+  have herr := errno_spec (rt := wrt B) hdf he ho S
+  have io : ∀ {σ : RtState} {G : BitVec 64 → Prop} {ag : MachineData → Prop} {m m' : MachineData}, IoPost (againE (wrt B)) S σ G ag m m' → IoPostWith (wrt B) (fun _ _ _ _ ↦ True) S σ G ag m m' := fun h ↦
+    IoPostWith.mono (U := (againE (wrt B)).Lowers) (fun _ _ _ _ _ ↦ trivial) h
   exact {
-    hrk := ⟨herr, fun σ m h ↦ (zero_run hdf hr h.1).mono fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨h1, h2, io_ok h.1 h3 h4 h6 fun h ↦ zero_ne h5 h.1, .inr (by rw [h5]; exact Nat.zero_le _)⟩,
-      fun σ m h ↦ (openAny_run hdf hop h.1).mono fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨h1, h2, io_ok h.1 h3 h4 h6 fun h ↦ three_ne h5 h.1⟩⟩
-    keys := ⟨seenAny, herr, fun σ m h ↦ (getrandom_spec hdf hg S bumpW σ m h).mono fun _ ⟨h1, h2, h3, h4, _⟩ ↦ ⟨h1, h2, h3, h4, trivial⟩,
-      fun σ m h ↦ (syscall_spec hdf hy S bumpW σ m h).mono fun _ ⟨h1, h2, h3, h4, _⟩ ↦ ⟨h1, h2, h3, h4, trivial⟩,
-      fun σ m h ↦ (zero_run hdf hr h.1).mono fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨h1, h2, io_ok h.1 h3 h4 h6 fun h ↦ zero_ne h5 h.1, .inr (by rw [h5]; exact Nat.zero_le _), trivial⟩,
-      fun σ m h ↦ (openAny_run hdf hop h.1).mono fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨h1, h2, io_ok h.1 h3 h4 h6 fun h ↦ three_ne h5 h.1, trivial⟩⟩
+    hrk := ⟨herr, fun σ ↦ onRuns_of fun m h ↦ (zero_run hdf hr h.1).mono fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨h1, h2, io (io_ok h.1 h3 h4 h6 fun h ↦ zero_ne h5 h.1), .inr (by rw [h5]; exact Nat.zero_le _)⟩,
+      fun σ ↦ onRuns_of fun m h ↦ (openAny_run hdf hop h.1).mono fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨h1, h2, io (io_ok h.1 h3 h4 h6 fun h ↦ three_ne h5 h.1)⟩⟩
+    keys := ⟨seenAny, fun _ ht ↦ (kernelCalls_of hdf hp ho S).on ht⟩
     libc := topoLibc_of hdf hp S bumpW
-    file := {
-      open64 := fun σ m h ↦ (openAny_run hdf hop h.1).mono fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨h1, h2, ⟨σ, rtPost_same h.1.1 h4 h3 _, fun _ hp ↦ .inl hp, rfl, holeKept_of_eq h3, fun h ↦ absurd h.1 (three_ne h5),
-        fun _ ↦ ⟨[], fun l hl hne ↦ absurd (by simpa [splitByte] using hl) hne, rfl⟩⟩, h6⟩
-      read := fun σ bs m h ↦ (zero_run hdf hr h.1).mono fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨h1, h2, ⟨σ, rtPost_same h.1.1 h4 h3 _, fun _ hp ↦ .inl hp, rfl, holeKept_of_eq h3, fun h ↦ absurd h.1 (zero_ne h5),
-        .inr (by
-          obtain rfl : bs = [] := h.2.2.2
-          rw [h5]
-          exact ⟨Nat.zero_le _, Nat.le_refl _, fun _ ↦ rfl, fun i hi ↦ absurd hi (Nat.not_lt_zero i), rfl⟩)⟩, h6⟩
-      malloc := fun σ fd bs m h ↦ (C.malloc σ m ⟨h.1, h.2.1, h.2.2.1⟩).mono fun _ ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ ⟨h1, h2, ⟨σ', h3, h.2.2.2⟩, h4⟩
-      realloc := fun σ n0 fd bs m h ↦ (C.realloc σ n0 m ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1⟩).mono fun _ ⟨h1, h2, ⟨σ', h3, h4⟩, h5⟩ ↦ ⟨h1, h2, ⟨σ', h3, h4, h.2.2.2.2.2.2.2⟩, h5⟩ }
     malloc := C.malloc
     realloc := C.realloc
     memalign := C.memalign
@@ -152,6 +153,7 @@ end
 
 end
 
+#guard_axioms kernelCalls_of
 #guard_axioms setupLibc_of
 
 end ProverAsm.Runtime.LibcWitness

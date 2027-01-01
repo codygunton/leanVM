@@ -6,6 +6,7 @@ public import NativeRustcProverX64.Transcript.Proof.SampleInv
 public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Standard
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Standard
 public import ProverAsm.Runtime.X64.CallRule
+public import ProverAsm.Runtime.X64.Reach
 
 /-!
 # `standard`'s entry: the frame, then the basis's `malloc`
@@ -221,17 +222,32 @@ theorem e2_mem_frame : e2.out.mem.all (fun w => w.r == 0 && w.off + w.n ≤ 6640
 /-- The stop at `raw_vec::handle_error` with the alignment `8`. -/
 theorem stop_alloc {F : Prop} (hF : F) {st : MachineState} {env : Env}
     (hpc : st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error")
-    (hdi : st.data.regs.get64 .rdi = (Sym.lit 8).eval env) : AtStop st ∧ F ∧ AllocStop st := by
-  have h : AllocStop st := .inr ⟨hpc, by
+    (hdi : st.data.regs.get64 .rdi = (Sym.lit 8).eval env) : F ∧ FailStop st :=
+  ⟨hF, hpc, by
     rw [show reg st.data .rdi = BitVec.ofNat 64 8 from hdi]
     decide⟩
-  exact ⟨h.atStop, hF, h⟩
 
-/-- **From the entry to `malloc(8 dim)`'s return.** -/
-theorem entry_ok (hp : Placed code k) {rt rt' : Runtime} (hw : Weaker rt rt') {F : Prop} {S : Nat} {σ0 : RtState}
+/-- **A call of `malloc`**: the run goes on from the return, where a null answer has its reason `G`, or from the call's stops `Stp`. -/
+theorem malloc_then {rt rt' : Runtime} {G Stp R : MachineState → Prop} {Sm n : Nat} {σ : RtState} {env : Env} {next : Int64}
+    {st : MachineState} (hpc : PcOk env (.call "malloc") next st) (hmal : MallocVia rt rt' G Stp Sm n)
+    (hP : RtPre rt Sm σ st.data ∧ (reg st.data .rdi).toNat = n ∧ CallRule st.data) (hstp : ∀ s, Stp s → Eventually (step1 Host.exe) R s)
+    (cont : ∀ s : MachineState, s.pc = next → rspOf s.data = rspOf st.data + 8#64 →
+      (((∃ σ', Allocated rt' Sm σ σ' st.data s.data (reg s.data .rax) n (MallocAligned n)) ∧ (reg s.data .rax = 0 → G s)) ∧ s.data.df = false) →
+      Eventually (step1 Host.exe) R s) : Eventually (step1 Host.exe) R st := by
+  obtain ⟨d, pc⟩ := st
+  obtain ⟨hl, hret⟩ := hpc
+  obtain rfl : pc = Kraken.label! "malloc" := hl
+  refine (hmal σ d hP).bind fun s hs => hs.elim (fun ⟨h1, h2, ⟨h3, h4⟩, h5⟩ => ?_) (hstp s)
+  refine cont s (h1.trans hret) h2 ⟨⟨h3, fun h0 => ?_⟩, h5⟩
+  have h := h4 h0
+  rwa [← h1] at h
+
+/-- **From the entry to `malloc(8 dim)`'s return**, where a null answer has its reason `G`, or to the call's stops `Stp`. -/
+theorem entry_ok (hp : Placed code k) {rt rt' : Runtime} (hw : Weaker rt rt') {G Stp : MachineState → Prop} {S : Nat} {σ0 : RtState}
     {dim : Nat} {m0 : MachineData}
-    (c : Env0 rt S σ0 dim m0) {Sm : Nat} (hmal : MallocTo rt rt' F Sm (8 * dim)) (hSm : 6648 + Sm ≤ S)
-    {R : MachineState → Prop} (cont : ∀ st σ, AM1 k rt' F S σ0 dim m0 st σ → Eventually (step1 Host.exe) R st) :
+    (c : Env0 rt S σ0 dim m0) {Sm : Nat} (hmal : MallocVia rt rt' G Stp Sm (8 * dim)) (hSm : 6648 + Sm ≤ S)
+    {R : MachineState → Prop} (hstp : ∀ s, Stp s → Eventually (step1 Host.exe) R s)
+    (cont : ∀ st σ, AM1 k rt' (G st) S σ0 dim m0 st σ → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m0, Kraken.label! standardLabel⟩ := by
   obtain ⟨⟨hrt, hout, -, hreg, hrsi, hd1, hd63⟩, hdf, hal0, hS⟩ := c
   have he : Entry rt S σ0 m0 :=
@@ -320,8 +336,8 @@ theorem entry_ok (hp : Placed code k) {rt rt' : Runtime} (hw : Weaker rt rt') {F
     rw [show reg m0 .rsi = BitVec.ofNat 64 dim from hsi, BitVec.toNat_mul, BitVec.toNat_ofNat,
       BitVec.toNat_ofNat]
     omega
-  refine call_then hpc2 (hmal σ0) ⟨rtPre_call ht2 he (S' := Sm) (c := 6640) (by omega) (by omega) hrsp2,
-    hn, ProverAsm.Runtime.CallRule.of_sub hal0 hrsp2 (by decide) ((hm2.df).trans hdf)⟩ fun s3 hpc3 hrsp3 ⟨⟨⟨σ, hal⟩, hfull⟩, hdf3⟩ => ?_
+  refine malloc_then hpc2 hmal (σ := σ0) ⟨rtPre_call ht2 he (S' := Sm) (c := 6640) (by omega) (by omega) hrsp2,
+    hn, ProverAsm.Runtime.CallRule.of_sub hal0 hrsp2 (by decide) ((hm2.df).trans hdf)⟩ hstp fun s3 hpc3 hrsp3 ⟨⟨⟨σ, hal⟩, hfull⟩, hdf3⟩ => ?_
   replace ht2 := ht2.weak hw
   replace he := he.weak hw
   have hpost := hal.1

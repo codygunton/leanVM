@@ -104,7 +104,7 @@ theorem e1839_run (hp : NativeRustcX64.Placed code k) (hrd : FileReadSpec rt S' 
   have hsi : reg st1.data .rsi = HashSet.fr fsz m0 + BitVec.ofNat 64 72 := h1.hm.rg .rsi _ rfl
   have hpm : (pL C P D Q l.B).Perm (bufBlk Q D.toNat ++ (bufBlk P C.toNat ++ l.B)) := List.perm_append_comm_assoc _ _ _
   have hsb : ∀ p, InBlks (bufBlk Q D.toNat) p → InBlks (pL C P D Q l.B) p := fun p ⟨b, hb, hp⟩ ↦ ⟨b, mem_line b hb, hp⟩
-  refine Eventually.bind (stop_apply (hrd σ Q D.toNat) h1.pc.1 ⟨⟨hC.io he hS hpm,
+  refine Eventually.bind (TopoOrOut.call (hrd σ Q D.toNat) h1.pc.1 ⟨⟨hC.io he hS hpm,
     by rw [hsi]; exact hC.outN he hS (by decide) (by decide), by rw [hsi]; exact hC.offB he hS1 hsb (by decide),
     by rw [hsi]; exact hC.vecAt (fun _ h ↦ List.mem_append_right _ (List.mem_append_left _ h)) hv.le2⟩,
     by rw [hdi]; exact (hC.outOk he hS (by decide) (by decide)).1, ?_,
@@ -140,7 +140,7 @@ theorem e1839_run (hp : NativeRustcX64.Placed code k) (hrd : FileReadSpec rt S' 
     (by decide +kernel) rfl (by decide +kernel) ⟨fun st3 h3 ↦ ?_, trivial⟩
   have hv4 := h3.pv rfl 0 rfl
   obtain ⟨σ4, hC4⟩ := hv4.cr
-  refine Eventually.bind (Spec.apply (hcl σ4) h3.pc.1 (hC4.callPre he hS)) fun st4 ⟨g3, g4, g5⟩ ↦ ?_
+  refine CallSpec.go (hcl σ4) h3.pc.1 (hC4.callPre he hS) (fun _ ↦ .inr) fun st4 ⟨g3, g4, g5⟩ ↦ ?_
   obtain ⟨σ5, ec⟩ := g5.eff
   obtain ⟨hC5, hk5⟩ := hC4.callF he hS ec g4 (.refl _) [] (fun _ h ↦ h.elim) (fun _ h ↦ h)
     (pcOk_in (in24 l.wk) (by decide +kernel))
@@ -219,7 +219,7 @@ theorem e1827_run (hp : NativeRustcX64.Placed code k) (hop : OpenCSpec rt S' tb)
       rw [List.mem_singleton] at hq
       subst hq
       exact .inr (show 8 ≤ 328 + E.toNat by omega)
-  refine Eventually.bind (stop_apply (hop σ) h1.pc.1 ⟨hC.io he hS (tk := []) (.refl _),
+  refine Eventually.bind (TopoOrOut.call (hop σ) h1.pc.1 ⟨hC.io he hS (tk := []) (.refl _),
     by rw [hdi]; exact hC.outN he hS (by decide) (by decide),
     by rw [hdi, hdx]; exact opts_ok he hS hC (by simp) (by simp), E.toNat, by rw [hsi]; exact hOp.1.1,
     by rw [hsi]; exact hOp.2, by rw [hsi]; exact hz1⟩) fun st2 h2 ↦ ?_
@@ -259,7 +259,7 @@ theorem e2202_run (hp : NativeRustcX64.Placed code k) (hcs : CStrOpenSpec rt S' 
   have hc := (hC.bufC (o := 0) (n := E.toNat) he hS mem_path (by omega)).1
   rw [BitVec.add_zero] at hc
   have hOe := hC.outN he hS (o := 320) (n := 8) (by decide) (by decide)
-  refine Eventually.bind (stop_apply (hcs σ (HashSet.fr fsz m0 + BitVec.ofNat 64 280)) h1.pc.1 ⟨hC.io he hS (tk := [])
+  refine Eventually.bind (TopoOrOut.call (hcs σ (HashSet.fr fsz m0 + BitVec.ofNat 64 280)) h1.pc.1 ⟨hC.io he hS (tk := [])
     (.refl _), by rw [hdi]; exact hC.outN he hS (by decide) (by decide), by rw [hdx]; exact hE,
     by rw [hsi, hdx]; exact hc, by rw [hcx]; exact hOe.1.1, ?_, by rw [hcx]; exact hOe.2,
     by rw [hcx]; exact hC.fr.saved (320, _) (List.mem_append_left _ (by simp)),

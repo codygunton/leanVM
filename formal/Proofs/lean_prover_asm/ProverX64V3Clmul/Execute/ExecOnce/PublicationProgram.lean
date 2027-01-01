@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 
 **`publication_own_program`**: the premise on the caller is `ProgramCall`: a `Program` is in memory, and `cpu::prove` is called; `r` is one execution from its entry. It is `publication_own_ends` without the C entry: the place of the call is 0. `CallPublication` is the same predicate.
 
-No premise is on `start`. `TOPOLOGY`'s setup asks for random bytes if the thread's keys are not drawn. Its contract (`TopologyInitSpec`) gives a return or a stop entry, so a request there that never returns is excluded by this premise.
+No premise is on `start`. `TOPOLOGY`'s setup asks for random bytes if the thread's keys are not drawn. Its contract (`TopologyInitSpec`) has a named end for a request that never returns (`TopologyInitEnd`).
 
 **Not said**: the return address of the call. That a real caller's state is a `ProgramCall`. The layout of the program is a parameter (`CallShape`); where a statement names none, it is the one of the C entry's program (`shimShape`).
 -/
