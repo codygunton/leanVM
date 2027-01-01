@@ -72,7 +72,7 @@ structure Copied [Kraken.Labels] (a : PcsOpenArgs) (m0 : MachineData) (g : Nat �
   al : (g 45).toNat % 8 = 0
   done : ps.map (·.2) = (given a).take ps.length
   le : ps.length ≤ a.rest.length
-  ptrs : ∀ p ∈ ps, p.1 ≠ 0 ∧ p.1.toNat % 8 = 0
+  ptrs : ∀ p ∈ ps, p.1 ≠ 0 ∧ p.1.toNat % 8 = 0 ∧ (p.2.lowPoint.length = 0 → p.1 = 8)
 
 /-- The blocks and the content then. -/
 def copyBlocks (a : PcsOpenArgs) (g : Nat → BitVec 64) (c : Nat) (ps : List (BitVec 64 × StackPoint)) : List (BitVec 64 × Nat) := (g 45, 56 * (a.rest.length + 1)) :: (ptBlocks ps ++ ladBlocks g c)

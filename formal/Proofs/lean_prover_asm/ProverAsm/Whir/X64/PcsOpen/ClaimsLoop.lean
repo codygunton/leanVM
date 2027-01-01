@@ -252,7 +252,7 @@ theorem after_store (hE : Entry rt S σ0 a m0) (hS : 336 ≤ S) (hn : a.rest.len
 
 /-- A claim more is copied, at the address `p`. -/
 theorem Copied.add {g : Nat → BitVec 64} {c : Nat} {ps : List (BitVec 64 × StackPoint)} (h : Copied a m0 g c ps) {cl : StackPoint} {ptr p : BitVec 64} (hs : ClaimSrc a m0 ps.length cl ptr) (hi : ps.length < a.rest.length)
-    (hp : p ≠ 0 ∧ p.toNat % 8 = 0) : Copied a m0 g c (ps ++ [(p, cl)]) where
+    (hp : p ≠ 0 ∧ p.toNat % 8 = 0 ∧ (cl.lowPoint.length = 0 → p = 8)) : Copied a m0 g c (ps ++ [(p, cl)]) where
   lad := h.lad
   ood := h.ood
   count := h.count
@@ -356,7 +356,7 @@ theorem slot_step (hp : NativeRustcX64.Placed code k) (hS : 336 ≤ S) (hE : Ent
   have l32 := claim_load (k := k) hE (A := c216) rfl hG.g53 hi hH (o := 32) (by decide) hv0
   have l40 := claim_load (k := k) hE (A := c216) rfl hG.g53 hi hH (o := 40) (by decide) hv1
   have l48 := claim_load (k := k) hE (A := c216) rfl hG.g53 hi hH (o := 48) (by decide) hv2
-  have hC' : Copied a m0 g c (ps ++ [(g 55, cl)]) := hC.add hs hi ⟨hne, hal⟩
+  have hC' : Copied a m0 g c (ps ++ [(g 55, cl)]) := hC.add hs hi ⟨hne, hal, fun h => absurd h (Nat.ne_of_gt hG.pos)⟩
   have hb0 : ptBlocks (ps ++ [(g 55, cl)]) = ptBlocks ps ++ [(g 55, 24 * cl.lowPoint.length)] := by rw [ptBlocks_append, ite_eq_left hG.pos]
   have ht0 : ptText (ps ++ [(g 55, cl)]) = ptText ps ++ [(g 55, ptBytes cl)] := by rw [ptText_append, ite_eq_left hG.pos]
   have hH' : HeapAt rt S σ0 m0 [] (copyBlocks a g c (ps ++ [(g 55, cl)])) (slotText (g 45) ps ++ (ptText (ps ++ [(g 55, cl)]) ++ ladText a g)) st.data := by
@@ -457,7 +457,7 @@ theorem loop_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) 
       have := congrArg BitVec.toNat h
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hs.lenAt.1] at this
       exact this
-    have hC' : Copied a m0 g c (ps ++ [((8 : BitVec 64), cl)]) := hC.add hs hi ⟨by decide, by decide⟩
+    have hC' : Copied a m0 g c (ps ++ [((8 : BitVec 64), cl)]) := hC.add hs hi ⟨by decide, by decide, fun _ => rfl⟩
     have hb0 : ptBlocks (ps ++ [((8 : BitVec 64), cl)]) = ptBlocks ps := by rw [ptBlocks_append, ite_eq_right (by rw [len0]; decide), List.append_nil]
     have ht0 : ptText (ps ++ [((8 : BitVec 64), cl)]) = ptText ps := by rw [ptText_append, ite_eq_right (by rw [len0]; decide), List.append_nil]
     have hH' : HeapAt rt S σ0 m0 [] (copyBlocks a g c (ps ++ [((8 : BitVec 64), cl)])) (slotText (g 45) ps ++ (ptText (ps ++ [((8 : BitVec 64), cl)]) ++ ladText a g)) st.data := by
