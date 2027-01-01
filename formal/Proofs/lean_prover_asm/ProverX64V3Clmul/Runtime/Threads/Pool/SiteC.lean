@@ -83,7 +83,7 @@ theorem workers_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed 
     (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
     {sp cura q56 : Nat → BitVec 64} {Bo : Nat → BitVec 64 → Prop}
     (hWh : ∀ j, 1 ≤ j → j < T → WorkerHyp k r p (sp j) (cura j) (q56 j) T j)
-    (hob : ∀ j, 1 ≤ j → j < T → OffBuf k r p (sp j) (cura j) (q56 j) j (Bo j))
+    (hob : ∀ j, 1 ≤ j → j < T → OffBuf k r p (sp j) (cura j) (q56 j) j (Bo j) T)
     (hb0 : ∀ j, 1 ≤ j → j < T → BufIn r j 0 (fun q ↦ InRange (wframe (sp j)) 80 q ∨ Bo j q))
     {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
     {a b : Nat} (hpool : ∀ m' ≤ b, PoolAt r p T m')
@@ -115,7 +115,9 @@ theorem workers_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed 
   by_cases hjT : j < T
   · exact worker_hC hsys hsp hl hp hlib hl201 hl205 hnw (hWh j hj hjT)
       (wpos_upto hsys hsp hp hlib hnw (hWh j hj hjT) (hob j hj hjT) (hb0 j hj hjT) hl201 hl205 hmapE hmapX hj hjT
-        hpool m (by omega)) hb hn hF (hWw j m hj hjT ha hb) (hRw j m hj hjT ha hb) (hdr j m hj hjT ha hb)
+        (M := m) (fun m' h ↦ hpool m' (by omega))
+        (fun m' hm' j' h1 h2 h ↦ hst j' m h1 h2 ha hb ⟨m', by omega, h⟩) m (Nat.le_refl _))
+      hb hn hF (hWw j m hj hjT ha hb) (hRw j m hj hjT ha hb) (hdr j m hj hjT ha hb)
       (hret j m hj hjT ha hb) (hmX j m hj hjT ha hb) (hXW j m hj hjT ha hb) (hXR j m hj hjT ha hb)
       (hst j m hj hjT ha hb) (hoff j m hj hjT ha hb)
   · obtain ⟨hnis, hbe⟩ := hnone j m (by omega) ha hb

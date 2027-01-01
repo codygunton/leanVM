@@ -74,7 +74,7 @@ def ParkBack (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 : BitVec 6
     WRegs sp cura q56 t₀.st ((r.s n₀).view (arch lib Call Spawn) i) →
     W64 sp t₀.st ((r.s n₀).view (arch lib Call Spawn) i) →
     ∀ m, n₀ ≤ m → (∀ m' ≤ m, PoolAt r p T m') → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') →
-      (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
+      (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') → NoStopBefore r T (m + 1) →
       (IS r i m → ∀ e ∈ ((r.s (m + 1)).buf i).flatten, e ∈ ((r.s m).buf i).flatten ∨ ∀ y ∈ e.bytes, ¬ GenByte p y.1) ∧
       (Back k r i (m + 1) → ∃ t, (r.s (m + 1)).thr i = some t ∧ reg t.st.data .r13 = reg t₀.st.data .r13 ∧
         (t.st.pc = Host.addrOf (k + 195) → reg t.st.data .r12 ≠ reg t.st.data .r13 ∧
@@ -547,7 +547,7 @@ and if the step is a join, the rank was `1` and is at least `2` after it. -/
 theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205)))
     (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8)
     (hi : 1 ≤ i) (hT : i < T) (hpark : ParkBack k r p sp cura q56 T i) {m ph : Nat} (ham : a < m)
-    (hpool : ∀ m' ≤ m, PoolAt r p T m') (hns : ∀ n₀ ≤ m, ¬ StopAt r i n₀)
+    (hpool : ∀ m' ≤ m, PoolAt r p T m') (hns : ∀ n₀ ≤ m, ¬ StopAt r i n₀) (hN : NoStopBefore r T (m + 1))
     (hG : ∀ l, a < l → l ≤ m → BitVec.ofNat 64 (wordsAt (r.s l).mem p).gen = g)
     (h : JPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 g i a m ph) :
     ∃ ph', JPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 g i a (m + 1) ph' ∧ ph ≤ ph' ∧
@@ -698,9 +698,9 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
   | stop n₀ hle hst => exact absurd hst (hns n₀ hle)
   | off f n₀ t₀ han hle ht₀ hw₀ hR₀ h64₀ h13 hnb hbl =>
     have hW := W.off n₀ (.inr ⟨t₀, ht₀, hw₀, hR₀, h64₀, fun _ _ _ _ ↦ .inr trivial⟩) m hle hnb
-      fun m' _ h2 ↦ hns m' h2
+      (fun m' _ h2 ↦ hns m' h2) hN
     have hnj : ¬ JoinsAt r p i m := not_joins W hW.1
-    have hP := hpark n₀ t₀ ht₀ hw₀ hR₀ h64₀ m hle hpool (fun m' _ h2 ↦ hns m' h2) hnb
+    have hP := hpark n₀ t₀ ht₀ hw₀ hR₀ h64₀ m hle hpool (fun m' _ h2 ↦ hns m' h2) hnb hN
     have hb' : BufIn r i (m + 1) (fun q ↦ ¬ GenByte p q) := bufIn_next (hbl m hle (Nat.le_refl _)) hP.1
     by_cases hB : Back k r i (m + 1)
     · obtain ⟨t, ht, hr, hrsp, h14, hR, h66⟩ := hW.2 hB
@@ -755,16 +755,17 @@ theorem jpos_run (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.
     (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8)
     (hi : 1 ≤ i) (hT : i < T) (hpark : ParkBack k r p sp cura q56 T i) {c : Nat}
     (hpool : ∀ m' ≤ c, PoolAt r p T m')
-    (hns : ∀ n₀ ≤ c, ¬ StopAt r i n₀)
+    (hns : ∀ n₀ ≤ c, ¬ StopAt r i n₀) (hN : NoStopBefore r T c)
     (hG : ∀ l, a < l → l ≤ c → BitVec.ofNat 64 (wordsAt (r.s l).mem p).gen = g) {ph₀ : Nat}
     (h0 : JPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 g i a (a + 1) ph₀) :
     ∀ e, a + 1 + e ≤ c → ∃ ph, JPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 g i a
       (a + 1 + e) ph ∧ ∀ b, a < b → b < a + 1 + e → JoinsAt r p i b → 2 ≤ ph
   | 0, _ => ⟨ph₀, h0, fun _ h1 h2 ↦ absurd h2 (by omega)⟩
   | e + 1, hc => by
-    obtain ⟨ph, hJ, h2⟩ := jpos_run hl201 hl205 hmapE hmapX hi hT hpark hpool hns hG h0 e (by omega)
+    obtain ⟨ph, hJ, h2⟩ := jpos_run hl201 hl205 hmapE hmapX hi hT hpark hpool hns hN hG h0 e (by omega)
     obtain ⟨ph', hJ', hle, hj⟩ := jpos_step hsys hsp hp hlib hnw W hl201 hl205 hmapE hmapX hi hT hpark (by omega)
-      (fun m' h ↦ hpool m' (by omega)) (fun n₀ h ↦ hns n₀ (by omega)) (fun l h1 h2 ↦ hG l h1 (by omega)) hJ
+      (fun m' h ↦ hpool m' (by omega)) (fun n₀ h ↦ hns n₀ (by omega)) (fun m' h ↦ hN m' (by omega))
+      (fun l h1 h2 ↦ hG l h1 (by omega)) hJ
     refine ⟨ph', hJ', fun b h1 h3 hb ↦ ?_⟩
     rcases Nat.lt_or_ge b (a + 1 + e) with h | h
     · exact (h2 b h1 h hb).trans hle
@@ -785,7 +786,7 @@ theorem gen_moves_between (hsys : lib (Kraken.label! "syscall"))
     (W : WorkerHyp k r p sp cura q56 T i)
     (hpark : ParkBack k r p sp cura q56 T i) (hi : 1 ≤ i) (hT : i < T) {a b c : Nat} (hab : a < b) (hbc : b < c)
     (ha : JoinsAt r p i a) (hb : JoinsAt r p i b) (hc : JoinsAt r p i c) (hpool : ∀ m' ≤ c, PoolAt r p T m')
-    (hns : ∀ n₀ ≤ c, ¬ StopAt r i n₀) :
+    (hns : ∀ n₀ ≤ c, ¬ StopAt r i n₀) (hN : NoStopBefore r T (c + 1)) :
     ∃ s, a < s ∧ s < c ∧ GenMoves r p s := by
   by_contra hno
   have hst : ∀ e, a + 1 + e ≤ c → (wordsAt (r.s (a + 1 + e)).mem p).gen = (wordsAt (r.s (a + 1)).mem p).gen := by
@@ -803,13 +804,14 @@ theorem gen_moves_between (hsys : lib (Kraken.label! "syscall"))
       rw [show a + 1 + (l - (a + 1)) = l by omega] at this
       rw [this]
   have hw := wpos_upto hsys hsp hp hlib hnw W offBuf_all (fun _ _ _ _ ↦ .inr trivial) hl201 hl205 hmapE hmapX hi hT
-    hpool (a + 1) (by omega)
+    hpool (fun m' h ↦ hN m' (by omega)) (a + 1) (by omega)
   obtain ⟨ph₀, h0⟩ := jpos_of_wpos (g := BitVec.ofNat 64 (wordsAt (r.s (a + 1)).mem p).gen) (a := a) hw (.inl ha)
-  obtain ⟨ph, hJ, h2⟩ := jpos_run hsys hsp hp hlib hnw W hl201 hl205 hmapE hmapX hi hT hpark hpool hns hG h0
+  obtain ⟨ph, hJ, h2⟩ := jpos_run hsys hsp hp hlib hnw W hl201 hl205 hmapE hmapX hi hT hpark hpool hns
+    (fun m' h ↦ hN m' (by omega)) hG h0
     (c - (a + 1)) (by omega)
   rw [show a + 1 + (c - (a + 1)) = c by omega] at hJ h2
   obtain ⟨_, _, _, hj⟩ :=
-    jpos_step hsys hsp hp hlib hnw W hl201 hl205 hmapE hmapX hi hT hpark (by omega) hpool hns hG hJ
+    jpos_step hsys hsp hp hlib hnw W hl201 hl205 hmapE hmapX hi hT hpark (by omega) hpool hns hN hG hJ
   have := h2 b hab hbc hb
   have := (hj hc).1
   omega
@@ -875,7 +877,7 @@ theorem entry_moves (hgen : GenSite r p) {m : Nat} (hpool : ∀ m' ≤ m, PoolAt
       · exact .inr (.inl (hgen.entry0 m h0 (h0 ▸ hs) hch))
     · have hTm := hT m hs
       rcases worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 hW m hpool
-          (fun n₀ h ↦ hns n₀ h _ h1 hTm) h1 hs with
+          (fun n₀ h j h1 h2 ↦ hns n₀ (by omega) j h1 h2) h1 hs with
         hq | ⟨t, ht, hr, hpc, hb, hcx, hax, -⟩ | ⟨t, ht, hr, hpc, hb, hn⟩
       · exact .inl (wordsSame_of_quietAt hs hq ((hW _ h1 hTm).lw (m + 1))).1
       · obtain ⟨-, _, -, -, -, ⟨-, hrax, he, -⟩ | ⟨-, hmem⟩⟩ :=
@@ -950,7 +952,7 @@ include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hW in
 theorem worker_joins_le (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp i) (cura i) (q56 i) T i)
     (hgen : GenSite r p) {j : Nat}
     (hj1 : 1 ≤ j) (hjT : j < T) {w M : Nat} (hopen : ∀ l, w ≤ l → l ≤ M → ¬ Closed (wordsAt (r.s l).mem p).entry)
-    (hpool : ∀ m' ≤ M, PoolAt r p T m') (hns : ∀ m' ≤ M, ¬ StopAt r j m') :
+    (hpool : ∀ m' ≤ M, PoolAt r p T m') (hns : ∀ m' ≤ M, ¬ StopAt r j m') (hN : NoStopBefore r T M) :
     ((Finset.Ico w M).filter fun s ↦ JoinsAt r p j s).card ≤ 4 := by
   have hmem : ∀ x ∈ (Finset.Ico w M).filter (fun s ↦ JoinsAt r p j s), w ≤ x ∧ x < M ∧ JoinsAt r p j x :=
     fun x hx ↦ by simp only [Finset.mem_filter, Finset.mem_Ico] at hx; exact ⟨hx.1.1, hx.1.2, hx.2⟩
@@ -960,7 +962,8 @@ theorem worker_joins_le (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp
         ∃ s, a < s ∧ s < c ∧ GenMoves r p s := fun a ha b hb c hc hab hbc ↦
     gen_moves_between hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX (hW j hj1 hjT) (hpark j hj1 hjT) hj1 hjT hab hbc
       (hmem a ha).2.2 (hmem b hb).2.2 (hmem c hc).2.2 (fun m' h ↦ hpool m' (by have := (hmem c hc).2.1; omega))
-      fun m' h ↦ hns m' (by have := (hmem c hc).2.1; omega)
+      (fun m' h ↦ hns m' (by have := (hmem c hc).2.1; omega))
+      fun m' h ↦ hN m' (by have := (hmem c hc).2.1; omega)
   have huniq : ∀ s s', w ≤ s → s < M → w ≤ s' → s' < M → GenMoves r p s → GenMoves r p s' → s = s' := by
     intro s s' h1 h2 h3 h4 hs hs'
     by_contra hne
@@ -1007,7 +1010,8 @@ theorem joinsBounded_of (hT32 : T < 2 ^ 32) (hpark : ∀ i, 1 ≤ i → i < T �
     exact Finset.mem_biUnion.2 ⟨r.who s, Finset.mem_Ico.2 ⟨hs.2.1, hs.2.2.1⟩, Finset.mem_filter.2 ⟨hs.1, hs.2.2.2⟩⟩
   have h1 := (Finset.card_le_card hsub).trans (card_biUnion_le_mul fun j hj ↦
     worker_joins_le hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX sp cura q56 hW hpark hgen (Finset.mem_Ico.1 hj).1
-      (Finset.mem_Ico.1 hj).2 hw hpool fun m' h ↦ hns m' h j (Finset.mem_Ico.1 hj).1 (Finset.mem_Ico.1 hj).2)
+      (Finset.mem_Ico.1 hj).2 hw hpool (fun m' h ↦ hns m' h j (Finset.mem_Ico.1 hj).1 (Finset.mem_Ico.1 hj).2)
+      fun m' h j' h1 h2 ↦ hns m' (by omega) j' h1 h2)
   rw [Nat.card_Ico] at h1
   have h63 : closedBit = 9223372036854775808 := by unfold closedBit; norm_num
   have h32 : (2 : Nat) ^ 32 = 4294967296 := by norm_num
