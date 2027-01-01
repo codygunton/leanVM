@@ -28,7 +28,7 @@ theorem _root_.ProverAsm.Runtime.BigRange.kept {d d' : DataMem} (h : BigRange d)
   ⟨a, fun i hi ↦ hk _ (h1 i hi), h2⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {take L R : List Blk} {W : BitVec 64 → Prop} {m0 m : MachineData}
+variable [Host] {rt : Runtime} {σ0 σ : RtState} {take L R : List Blk} {W : BitVec 64 → Prop} {m0 m : MachineData}
 
 /-- A live block is data memory. -/
 theorem BigLive.range (hb : BigLive σ) (h : RtAt rt σ m.dmem) : BigRange m.dmem :=
@@ -55,7 +55,7 @@ theorem cap_lt63 {p : BitVec 64} {cap : Nat} {d : DataMem} (h : RtAt rt σ d) (h
   · omega
   · exact (h.2.1.2.2 (p, cap) (hl.mem_iff.mpr (List.mem_append_left _ (by rw [bufBlk, ite_eq_right h0]; exact List.mem_singleton_self _)))).2.2.2.1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A buffer of `2 ^ 61` bytes is a live block. -/
 theorem big_buf {p : BitVec 64} {cap : Nat} (hl : σ.live.Perm (bufBlk p cap ++ R)) (h : 2 ^ 61 ≤ cap) : BigLive σ :=
   ⟨(p, cap), hl.mem_iff.mpr (List.mem_append_left _ (by rw [bufBlk, ite_eq_right (by omega)]; exact List.mem_singleton_self _)), h⟩

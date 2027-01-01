@@ -28,7 +28,7 @@ open ProverAsm.Statement (AtAllocFailure)
 
 /-- **The published value comes** into the ghost memory: `d'` is `d` with the cell's bytes and the bytes of the value's blocks `hs`, and what a call wrote in its
 stack `Y`. The blocks are live from then on. -/
-structure Came [Kraken.Labels] (O : OnceCell) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (Y : BitVec 64 → Prop) (d d' : DataMem)
+structure Came [Host] (O : OnceCell) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (Y : BitVec 64 → Prop) (d d' : DataMem)
     (hs : List (BitVec 64 × Nat)) : Prop where
   built : O.Built hs d'
   same : ∀ q, ¬ InHole q → ¬ O.Val hs q → ¬ Y q → d'.get? q = d.get? q
@@ -37,7 +37,7 @@ structure Came [Kraken.Labels] (O : OnceCell) (S : Nat) (tb : BitVec 64) (R W : 
   live : ∃ σ σ', GInv S tb R W O.B m σ d ∧ LiveApart σ d ∧ GInv S tb R W O.B m σ' d' ∧ LiveApart σ' d' ∧ σ'.live = σ.live ++ hs
 
 /-- **The ghost run is at the entry of `Once::call`**, for the closure `f` with `S'` bytes of stack. -/
-structure GEntry [Kraken.Labels] (O : OnceCell) (rt : Runtime) (S S' : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (f : Int64) (g : MachineState) : Prop where
+structure GEntry [Host] (O : OnceCell) (rt : Runtime) (S S' : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (f : Int64) (g : MachineState) : Prop where
   pc : g.pc = Kraken.label! onceCallLabel
   budget : rt.budget ≤ S'
   stack : StackOk g.data (S' + onceFrame)
@@ -50,7 +50,7 @@ structure GEntry [Kraken.Labels] (O : OnceCell) (rt : Runtime) (S S' : Nat) (R W
   vtOwn : ∀ q, InRange (reg g.data .rdx + 32#64) 8 q → GRd S R W m g.data.dmem q ∧ ¬ scratchRet g.data (S' + onceFrame) q
 
 /-- **The initializer's entry** `g1`, from the entry `g` of `Once::call`. -/
-structure GBegun [Kraken.Labels] (O : OnceCell) (S' : Nat) (f : Int64) (g g1 : MachineState) : Prop where
+structure GBegun [Host] (O : OnceCell) (S' : Nat) (f : Int64) (g g1 : MachineState) : Prop where
   pc : g1.pc = f
   rsp : ∃ j, j ≤ onceFrame ∧ rspOf g1.data = rspOf g.data - BitVec.ofNat 64 j
   align : (rspOf g1.data).toNat % 16 = 8
@@ -61,7 +61,7 @@ structure GBegun [Kraken.Labels] (O : OnceCell) (S' : Nat) (f : Int64) (g g1 : M
   full : ∀ q, (g1.data.dmem.get? q).isSome
 
 /-- **The initializer's return** `g2`: the value built, its blocks `hs` live and none of the shared ones. -/
-structure GRet [Kraken.Labels] (O : OnceCell) (F : List (BitVec 64 × Nat)) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (g g1 g2 : MachineState)
+structure GRet [Host] (O : OnceCell) (F : List (BitVec 64 × Nat)) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (g g1 g2 : MachineState)
     (hs : List (BitVec 64 × Nat)) : Prop where
   pc : g2.pc = retOf g1.data
   rsp : rspOf g2.data = rspOf g1.data + 8#64
@@ -74,7 +74,7 @@ structure GRet [Kraken.Labels] (O : OnceCell) (F : List (BitVec 64 × Nat)) (S :
 
 /-- **`Once::call` has published and returned** to `g3`, from the initializer's return `g2`: the live blocks are the same, and the claim may only read the value's
 from then on. -/
-structure GPub [Kraken.Labels] (O : OnceCell) (S' : Nat) (g g2 g3 : MachineState) (hs : List (BitVec 64 × Nat)) : Prop where
+structure GPub [Host] (O : OnceCell) (S' : Nat) (g g2 g3 : MachineState) (hs : List (BitVec 64 × Nat)) : Prop where
   pc : g3.pc = retOf g.data
   rsp : rspOf g3.data = rspOf g.data + 8#64
   regs : ∀ r, calleeSaved r = true → g3.data.regs.get64 r = g.data.regs.get64 r
@@ -84,7 +84,7 @@ structure GPub [Kraken.Labels] (O : OnceCell) (S' : Nat) (g g2 g3 : MachineState
   full : ∀ q, (g3.data.dmem.get? q).isSome
 
 /-- **`Once::call` has returned** to `g3`, the value published by another claim. -/
-structure GDone [Kraken.Labels] (O : OnceCell) (S S' : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (g g3 : MachineState)
+structure GDone [Host] (O : OnceCell) (S S' : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (g g3 : MachineState)
     (hs : List (BitVec 64 × Nat)) : Prop where
   pc : g3.pc = retOf g.data
   rsp : rspOf g3.data = rspOf g.data + 8#64
@@ -93,7 +93,7 @@ structure GDone [Kraken.Labels] (O : OnceCell) (S S' : Nat) (tb : BitVec 64) (R 
   came : Came O S tb R W m (scratch g.data (S' + onceFrame)) g.data.dmem g3.data.dmem hs
 
 /-- **The ghost memory `d` stands for a machine's memory** of a claim that has no call of `Once::call` open, in the mode `md`. -/
-structure ModeOk [Kraken.Labels] (O : OnceCell) (F : List (BitVec 64 × Nat)) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (md : OnceMode)
+structure ModeOk [Host] (O : OnceCell) (F : List (BitVec 64 × Nat)) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (md : OnceMode)
     (d : DataMem) : Prop where
   open_ : md.open? = none
   mode : O.ModeAt md d
@@ -119,7 +119,7 @@ inductive OnceStep [Host] (O : OnceCell) (F : List (BitVec 64 × Nat)) (rt : Run
       (done : ∀ hs g3, GDone O S S' tb R W m g g3 hs → mid g3)
 
 /-- **The machine's states that a state of `Q` stands for**, with the blocks `bs`: the claim's own bytes and blocks. -/
-def OEnds [Kraken.Labels] (S : Nat) (tb : BitVec 64) (O : OnceCell) (F : List (BitVec 64 × Nat)) (R W : BitVec 64 → Prop) (m : MachineData) (Q : MachineState → Prop)
+def OEnds [Host] (S : Nat) (tb : BitVec 64) (O : OnceCell) (F : List (BitVec 64 × Nat)) (R W : BitVec 64 → Prop) (m : MachineData) (Q : MachineState → Prop)
     (bs : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   ∃ g, Q g ∧ st.data = { g.data with dmem := st.data.dmem } ∧ st.pc = g.pc ∧ (∀ q, AllocRd S (RdF R F) W m bs q → st.data.dmem.get? q = g.data.dmem.get? q) ∧
     ∃ md σ, md.open? = none ∧ O.ModeAt md g.data.dmem ∧ GInv S tb R W O.B m σ g.data.dmem ∧ LiveApart σ g.data.dmem ∧ σ.live.Perm (bs ++ md.blocks F)
@@ -127,15 +127,15 @@ def OEnds [Kraken.Labels] (S : Nat) (tb : BitVec 64) (O : OnceCell) (F : List (B
 end
 
 public section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem subNat {a : BitVec 64} {n : Nat} (h : n ≤ a.toNat) : (a - BitVec.ofNat 64 n).toNat = a.toNat - n := by
   have := a.isLt
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : n < 2 ^ 64)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes that a call may use, from RSP. -/
 private theorem scratchRet_nat {m : MachineData} {n : Nat} (h : StackOk m n) {q : BitVec 64} :
     scratchRet m n q ↔ (rspOf m).toNat - n ≤ q.toNat ∧ q.toNat < (rspOf m).toNat + 8 := by
@@ -145,13 +145,13 @@ private theorem scratchRet_nat {m : MachineData} {n : Nat} (h : StackOk m n) {q 
   rw [inRange_nat (by rw [subNat h1]; omega), subNat h1]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem ret_at {m : MachineData} {n : Nat} (h : StackOk m n) {i : Nat} (hi : i < 8) : scratchRet m n (rspOf m + BitVec.ofNat 64 i) := by
   have h2 := h.2.1
   rw [scratchRet_nat h, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : i < 2 ^ 64), Nat.mod_eq_of_lt (by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The return address is in the stack's bytes. -/
 private theorem retOf_rd {m : MachineData} {n : Nat} (h : StackOk m n) {d : DataMem} (hd : ∀ q, scratchRet m n q → d.get? q = m.dmem.get? q) :
     retOf { m with dmem := d } = retOf m := by
@@ -172,7 +172,7 @@ theorem Sim.full {X : BitVec 64 → Prop} {g st : MachineState} {bs : List (BitV
       rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, show b.1 + (q - b.1) = q by bv_omega] at this
     · exact hi.full q ((hi.own q).mpr ⟨hb, hw⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The memory tells one mode where no call of `Once::call` is open. -/
 theorem OnceCell.mode_eq {md md' : OnceMode} {d : DataMem} (h : O.ModeAt md d) (h' : O.ModeAt md' d) (hc : md.open? = none) (hc' : md'.open? = none) : md = md' := by
   cases md with
@@ -186,14 +186,14 @@ theorem OnceCell.mode_eq {md md' : OnceMode} {d : DataMem} (h : O.ModeAt md d) (
     | run o => exact nomatch hc'
     | seen hs' => rw [← h.2.1, ← h'.2.1]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem OnceCell.closed_of {md : OnceMode} {d : DataMem} (h : O.ModeAt md d) (hc : md.open? = none) (hw : ¬ WordAt d O.a 4 0) : md = .closed :=
   O.mode_eq h (md' := .closed) hw hc rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem OnceCell.rg_run (o : OnceRun) : O.Rg (.run o) R = fun q ↦ R q ∨ O.V q := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem OnceCell.wr_run (o : OnceRun) : O.Wr (.run o) W = fun q ↦ W q ∨ O.V q := by
   funext q
   simp [OnceCell.Wr, OnceMode.open?]

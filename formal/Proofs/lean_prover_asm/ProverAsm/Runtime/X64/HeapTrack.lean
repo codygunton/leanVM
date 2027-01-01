@@ -209,7 +209,7 @@ theorem Heap.malloc (h : Heap rt σb mb St old new txt σ d) (hS : StOk σb mb o
         exact ⟨⟨b, hsub b hbn, hin⟩, .inl ⟨ht, fun i hi =>
           ⟨fun hs => h.st_off hS hbn (hin.byte hi) (hscr _ hs), fun hq => hq⟩⟩⟩
   rcases hc with ⟨hp0, hl⟩ | ⟨hp0, hh, hal, hl⟩
-  · exact .inl ⟨hp0, key (fun _ hb => hb) (fun b => by rw [hl]; exact h.live b) h.base h.fresh⟩
+  · exact .inl ⟨hp0, key (fun _ hb => hb) (fun b => by rw [hl.1]; exact h.live b) h.base h.fresh⟩
   · have hbyte : ∀ q, InRange p n q → HeapBase σb mb old q := fun q hq => by
       obtain ⟨i, hi, rfl⟩ := exists_off (b := (p, n)) hq
       rcases (hh.2.2 i hi).1 with h' | h' | h'

@@ -23,7 +23,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.FieldE LeanVM.Parameters
 noncomputable def chunkE (row : ℕ → Row) (n t : ℕ) : E × E := rowsChunk (rowE row) n (0, 0) t
 
 /-- **What a dispatch site shows of the job's bytes**: off the pool, the runtime and `drain`'s stack; the slots and the rows are no slot of the site. -/
-structure SiteBytes [Kraken.Labels] (E : RsEnv) (src : RowSrc) (lc : Label) (T n : Nat) (D : ProverAsm.Runtime.Disp) : Prop where
+structure SiteBytes [Host] (E : RsEnv) (src : RowSrc) (lc : Label) (T n : Nat) (D : ProverAsm.Runtime.Disp) : Prop where
   off : ∀ q, RsJ E src lc T n q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ D.Barred q ∧ OffRt D.σ D.T D.tbs D.off D.lines q
   fixed : ∀ q, RowsB E n q ∨ SlotsB E T q → ¬ D.Fixed q
 
@@ -187,7 +187,7 @@ theorem slotFull_run {E : RsEnv} {T n : Nat} {row : ℕ → Row} {w : Nat} (hw :
   | c :: k :: ks, d, h, _ => slotFull_run hw (k :: ks) _ (fun c hc ↦ h c (List.mem_cons_of_mem _ hc)) (List.cons_ne_nil _ _)
 
 /-- A claim's own rows' bytes after it. -/
-theorem rsEff_rows [Kraken.Labels] {E : RsEnv} {src : RowSrc} {lc : Label} {T n : Nat} (G : RsGeo E src lc T n) {c : Claim} {d : DataMem}
+theorem rsEff_rows [Host] {E : RsEnv} {src : RowSrc} {lc : Label} {T n : Nat} (G : RsGeo E src lc T n) {c : Claim} {d : DataMem}
     {p : BitVec 64} (hp : rowsOf E n c p) : (rsEff E T src.row n c d).get? p = some (rowsVal E src.row p) := by
   classical
   have h1 : ((chunksOf c).foldl (writeChunk E src.row n) d).get? p = some (rowsVal E src.row p) := by
@@ -207,7 +207,7 @@ variable [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
   {E : RsEnv} {src : RowSrc} {lc : Label} {n : Nat} {vt : BitVec 64} {entry : Int64}
 
 omit [Host] in
-theorem SiteBytes.jobOk [Kraken.Labels] {D : ProverAsm.Runtime.Disp} (h : SiteBytes E src lc T n D)
+theorem SiteBytes.jobOk [Host] {D : ProverAsm.Runtime.Disp} (h : SiteBytes E src lc T n D)
     (hm : ∀ q, RsJ E src lc T n q → (D.m.dmem.get? q).isSome) (hn : 96 * n < 2 ^ 64) :
     JobOk D (RsJ E src lc T n) (fun _ ↦ RsRd E src lc) (ownW (slotV E T) (rowsOf E n)) where
   mapped := hm

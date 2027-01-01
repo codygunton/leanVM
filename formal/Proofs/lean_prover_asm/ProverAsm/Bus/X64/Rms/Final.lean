@@ -40,7 +40,7 @@ theorem msgW_cover {o : Nat} (ho : o < 12) : ∃ q ∈ msgW, q.2 = 8 * o := by
 
 /-- **The message stored**: the walk's leaf `S` wrote each total's ghost to its word of region 1 (at
 `a`, 96 bytes); the totals the message `M` (`QF`). -/
-theorem msgAt_of_store [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {a : BitVec 64}
+theorem msgAt_of_store [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {a : BitVec 64}
     (b1 : env.regions[1]? = some (a, 96)) (hmn : a.toNat + 96 ≤ 2 ^ 64)
     (hst : ∀ q ∈ msgW, ∀ t < 8, findWrite 1 (q.2 + t) S.mem = some (.var q.1, t)) {M : Msg} {d : MachineData}
     (hQ : QF M env.vars d) : MsgAt m.dmem a M := by

@@ -328,7 +328,7 @@ theorem eff_malloc {m1 : MachineData} {sz : Nat}
   obtain ⟨hpost, hres, hhole⟩ := h
   refine ⟨Frame.of_post hpost, hpost.1.1, hdf, hhole, ?_, fun b hb a ha ↦ ?_⟩
   · rcases hres with ⟨h0, hl⟩ | ⟨h0, -, -, hl⟩
-    · rw [ite_eq_left h0, hl]; rfl
+    · rw [ite_eq_left h0, hl.1]; rfl
     · rw [ite_eq_right h0, hl]; rfl
   · rcases hres with ⟨h0, -⟩ | ⟨h0, hh, -⟩
     · rw [ite_eq_left h0] at hb; cases hb

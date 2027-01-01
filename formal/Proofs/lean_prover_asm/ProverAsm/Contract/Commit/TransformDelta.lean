@@ -33,7 +33,7 @@ open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Comm
 @[expose] public section
 
 /-- **The byte `q` is off all that `transform` may write** but the result, if it is data memory at the entry `m`. -/
-abbrev CallerOff [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+abbrev CallerOff [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (a : TransformArgs) (m : MachineData) (q : BitVec 64) : Prop :=
   (m.dmem.get? q).isSome → CallerByte S σ T pool wp cell sc a m q
 
@@ -61,7 +61,7 @@ The dispatcher's `IN_TASK`:
 The memory that the code reads after a call or a dispatch, and the values that it uses:
 
 - `arg`, `argSource`, `argResult`, `ro`, and the fields after them: as in `CallerMem`. -/
-structure TransformMore [Kraken.Labels] (Bad : BitVec 64 → Prop) (S : Nat) (σ : RtState) (T : Nat)
+structure TransformMore [Host] (Bad : BitVec 64 → Prop) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   stack : ∀ q, scratchRet m S q → ¬ Bad q ∧ ¬ j.Fresh q

@@ -24,7 +24,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 /-! ## The ends -/
 
 /-- The exit of a refused allocation: `raw_vec::handle_error` with a layout, or `handle_alloc_error`. -/
-def RefusedExit [Kraken.Labels] (st : MachineState) : Prop := VecExit st ∨ BoxExit st
+def RefusedExit [Host] (st : MachineState) : Prop := VecExit st ∨ BoxExit st
 
 /-- The allocation that a direct or a GOT call names, with the answers that are a refusal: `posix_memalign` a code in EAX that is not `0`, each other one the pointer `0`. -/
 def allocOf : List (Label × Label × (BitVec 64 → Prop)) :=

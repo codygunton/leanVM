@@ -129,6 +129,7 @@ theorem _root_.Eventually.one {P : MachineState → Prop} {s : MachineState} (h 
 theorem stepOn_mono {exe : Executable} {P Q : MachineState → Prop} (h : ∀ t, P t → Q t) {s : MachineState} : Host.stepOn exe s P → Host.stepOn exe s Q :=
   Or.imp (fun h' ↦ ⟨h'.1, fun t ht ↦ h t (h'.2 t ht)⟩) fun h' ↦ ⟨h'.1, effects_mono h _ h'.2⟩
 
+omit [Host] in
 /-- Each result of a machine's effects is in each set that they surely reach. -/
 theorem effects_meet {Q : MachineState → Prop} {e : Effects} (h : e.All Q) : e.All fun s ↦ Q s ∧ ∀ R : MachineState → Prop, e.All R → R s := by
   induction e with

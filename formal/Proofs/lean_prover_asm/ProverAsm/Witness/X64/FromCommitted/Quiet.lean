@@ -20,7 +20,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The bytes of the pool, of the workers' scratch cells and of their `WORKER_ID` words.** -/
 def PoolByte (T : Nat) (p wp cell : BitVec 64) (sc : Scratches) (d : DataMem) (q : BitVec 64) : Prop :=
@@ -46,10 +46,10 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches}
   {freed : List (BitVec 64 × Nat)} {σ σ' : RtState} {m m' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem some_none {d : DataMem} {q : BitVec 64} (h : (d.get? q).isSome) : ¬ (d.get? q).isNone := not_none_of_some h
 
 /-- **The workers' scratches** after such a step. -/

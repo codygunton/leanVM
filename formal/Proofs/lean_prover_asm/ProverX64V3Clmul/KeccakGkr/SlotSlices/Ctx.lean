@@ -414,7 +414,7 @@ theorem Regs.walk (hx : x.Ok) (hp : Placed code k) {cuts : List Nat} {i : Nat} {
     (h : Regs x bs st.data.dmem rs ro) (hpc : st.pc = Host.addrOf (k + i)) (hm : Match (x.env st.data rs ro ret) S st.data)
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (x.env st.data rs ro ret) k) lv) {P : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (x.env st.data rs ro ret) k st' → Eventually (x.tr bs) P st') lv) : Eventually (x.tr bs) P st :=
-  h.walkR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hx hp hw hpc hm hret cont
+  h.walkR (fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))) hx hp hw hpc hm hret cont
 
 omit [Host] in
 /-- A region's written range, as addresses. -/

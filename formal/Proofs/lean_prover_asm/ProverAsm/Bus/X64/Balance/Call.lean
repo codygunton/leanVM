@@ -39,7 +39,7 @@ theorem not_inRange_of_apart {b b' p : BitVec 64} {n n' : Nat} (hap : Apart b n 
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
 /-- The entry's runtime precondition. -/

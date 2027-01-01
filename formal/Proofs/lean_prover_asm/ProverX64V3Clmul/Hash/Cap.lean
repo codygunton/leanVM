@@ -279,7 +279,7 @@ theorem bk_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0
       · have hal2 := hal.2.1
         rw [hrdi] at hal2
         rcases hal2 with ⟨h0, hl⟩ | ⟨h0, hH, hal', hl⟩
-        · exact .inl ⟨h0, hl⟩
+        · exact .inl ⟨h0, hl.1⟩
         · exact .inr ⟨h0, ProverX64V3Clmul.Shim.Callees.handed_up hF (oldOk_nil S objs m0)
             (G := fun _ ↦ False) (G' := fun _ ↦ False) (fun _ hx ↦ hx) (fun _ hx ↦ hx.elim) hk1 hH,
             hal', hl⟩

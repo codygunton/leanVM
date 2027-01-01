@@ -39,7 +39,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The ranges the fragment keeps off its outer memory: the start's regions, the claim's slices (`1536` bytes), its
 point of `n` coordinates, and the read-only data (`ringRodata`: the tables and `duplex`'s round constants). -/
@@ -124,7 +124,7 @@ def PC (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat 
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PJ rt σ0 sc m0 sHat point g d ∧ BytesAt d.dmem (g 26 + BitVec.ofNat 64 24) (sHat.flatMap E.toBytes)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The point's copy is kept by a change of memory that keeps the copy's bytes. -/
 theorem CopyAt.frame {point : List E} {g : Nat → BitVec 64} {dm dm' : DataMem} (h : CopyAt point g dm)
     (hs : point ≠ [] → g 27 ≠ 0 → Apart (g 26) 1560 (g 27) (24 * point.length) → ∀ i < 24 * point.length,

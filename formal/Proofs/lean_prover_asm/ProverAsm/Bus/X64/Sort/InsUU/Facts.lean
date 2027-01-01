@@ -24,7 +24,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- `insertion_sort_shift_left<(usize, usize)>`'s precondition (`InsertionUUSpec`'s). -/
-abbrev Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List (Nat × Nat)) (m : MachineData) : Prop :=
+abbrev Pre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List (Nat × Nat)) (m : MachineData) : Prop :=
   SortPre rt S σ PairAt 16 2 xs m
 
 /-- The outer memory and the heap part. -/
@@ -109,7 +109,7 @@ theorem beq_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     exact h this
 
 section
-variable [Kraken.Labels] {env : Env} {a0 a1 b0 b1 : Sym} {x y : Nat × Nat}
+variable [Host] {env : Env} {a0 a1 b0 b1 : Sym} {x y : Nat × Nat}
 
 /-- **The compare's byte**: `0` when `y ≤ x`, else `1`. -/
 theorem lessF_eval (hx : x.1 < 2 ^ 64 ∧ x.2 < 2 ^ 64) (hy : y.1 < 2 ^ 64 ∧ y.2 < 2 ^ 64)

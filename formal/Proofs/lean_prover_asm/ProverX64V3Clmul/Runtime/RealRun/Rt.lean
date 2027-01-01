@@ -50,7 +50,7 @@ def Stop.σText (R : Rec) (s : Stop) : String :=
     program's file and the stacks, minus the live blocks; σ.tls i: the i-th thread's fs_base"
 
 /-- **`RtPre` at the stop, but the runtime's invariant**, for `S` bytes of stack, the ghost state `Stop.σ`. -/
-def rtPreB [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) : Bool :=
+def rtPreB [Host] (R : Rec) (s : Stop) (S : Nat) : Bool :=
   let L := (s.liveBV).getD []
   let own := s.ownRanges R
   let stk := [(s.reg .rsp - BitVec.ofNat 64 S, S + 8)]
@@ -72,7 +72,7 @@ theorem inRange_add {a : BitVec 64} {n i : Nat} (hn : n < 2 ^ 64) (hi : i < n) :
   exact hi
 
 /-- **`rtPreB` gives `RtPre`**, given the runtime's invariant of the chosen state. -/
-theorem rtPre_of [Kraken.Labels] {R : Rec} {s : Stop} {S : Nat} {rt : Runtime} (h : rtPreB R s S = true)
+theorem rtPre_of [Host] {R : Rec} {s : Stop} {S : Nat} {rt : Runtime} (h : rtPreB R s S = true)
     (hinv : rt.Inv (s.σ R) s.data.dmem) : RtPre rt S (s.σ R) s.data := by
   simp only [rtPreB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨_, hst⟩, hdis⟩, hmap⟩, hso⟩, hslot⟩, hgo⟩, hlg⟩, hpw⟩, hsg⟩ := h

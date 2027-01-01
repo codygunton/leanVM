@@ -28,7 +28,7 @@ def node : Nat → Cut2
   | 0 => pm | 1 => rc | 2 => hd | _ => rq
 
 /-- The cuts' facts. -/
-def fact [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (v : List E) (r : E)
+def fact [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (v : List E) (r : E)
     (ptr rp : BitVec 64) : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 0 => PPm rt σ0 m0 v ptr | 1 => PRc rt σ0 m0 v r ptr rp | 2 => PHd rt σ0 m0 v r ptr
   | _ => PRq rt σ0 m0 v r ptr

@@ -324,7 +324,7 @@ theorem span_off {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {r r' : Rg}
     exact he (Kraken.Directive.label.inj (List.cons.inj hp').1)
   have hap := pairwise_mem (fun h ↦ h.symm) (X64ElfLayout.structuralOkExt_pairwise hX) hs hs' hne
   have e := section_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hs hp
-  have e' := section_addr hX hs' hp'
+  have e' := section_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hs' hp'
   unfold Rg.Off Rg.lo
   rw [e, e']
   omega

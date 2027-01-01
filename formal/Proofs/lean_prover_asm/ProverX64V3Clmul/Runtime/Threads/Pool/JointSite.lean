@@ -27,7 +27,7 @@ open ProverAsm.Threads.Site ProverAsm.Threads.DrainWalk
 open ProverAsm.Threads.Lift (IS)
 
 /-- **The layout of a dispatch's threads at a site.** -/
-structure DispLay [Kraken.Labels] (X : Nat → MachineData) (job : Job) (J R : BitVec 64 → Prop)
+structure DispLay [Host] (X : Nat → MachineData) (job : Job) (J R : BitVec 64 → Prop)
     (W : Claim → BitVec 64 → Prop) (cell : Nat → BitVec 64) (S : Nat) (ctr : BitVec 64) : Prop where
   ctrX : ∀ j, ctrAt (X j) = ctr
   geo : ∀ j, ProverAsm.Runtime.DrainWalk.Geo (X j)

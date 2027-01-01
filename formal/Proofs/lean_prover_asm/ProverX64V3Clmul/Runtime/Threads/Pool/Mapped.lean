@@ -156,7 +156,7 @@ end
 /-! ## The contracts keep data memory -/
 
 /-- **A call by `LibCallAt` keeps every byte of data memory but the library's and `Rel`** (`SavedOff`). -/
-theorem libCallAt_kept [Kraken.Labels] {G : Type} {rt : Runtime} {C : LibCalls G} {l : Label}
+theorem libCallAt_kept [Host] {G : Type} {rt : Runtime} {C : LibCalls G} {l : Label}
     {R W Rel : MachineData → BitVec 64 → Prop} {Pre : MachineData → Prop} {Post : G → MachineData → MachineData → Prop}
     {g : G} {st : MachineState} {P : G → MachineState → Prop} (h : LibCallAt rt C l R W Rel Pre Post g st P) :
     LibCallAt rt C l R W Rel Pre Post g st fun g' st' ↦ P g' st' ∧
@@ -165,13 +165,13 @@ theorem libCallAt_kept [Kraken.Labels] {G : Type} {rt : Runtime} {C : LibCalls G
   exact ⟨h1, h2, h3, h4, h5, h6, h7, fun g' st' hr ↦ ⟨h8 g' st' hr, hr.2.2.2.1.2⟩⟩
 
 /-- **`__tls_get_addr` keeps every byte of data memory but the library's** (`SavedOff`). -/
-theorem tlsCall_kept [Kraken.Labels] {rt : Runtime} {ok : Prop} {own : BitVec 64 → Prop} {off tb : BitVec 64}
+theorem tlsCall_kept [Host] {rt : Runtime} {ok : Prop} {own : BitVec 64 → Prop} {off tb : BitVec 64}
     {st : MachineState} {P : MachineState → Prop} (h : TlsCall rt ok own off tb st P) :
     TlsCall rt ok own off tb st fun st' ↦ P st' ∧ KeptOff own st.data.dmem st'.data.dmem :=
   ⟨h.1, h.2.1, fun st' hr ↦ ⟨h.2.2 st' hr, hr.2.2.2.2.1.2⟩⟩
 
 /-- **`memcpy`, `memmove`, `memset` and `bcmp` keep every byte of data memory** (`UpToScratch`, `BcmpPost`). -/
-theorem memCallIn_kept [Kraken.Labels] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
+theorem memCallIn_kept [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
     {P : MachineState → Prop} (h : MemCallIn rt Rd Wr st P) :
     MemCallIn rt Rd Wr st fun st' ↦ P st' ∧ Kept st.data.dmem st'.data.dmem := by
   rcases h with ⟨S, h1, h2, h3, h4, h5, h6, h7, h8⟩ | ⟨S, h1, h2, h3, h4, h5, h6, h7⟩ |

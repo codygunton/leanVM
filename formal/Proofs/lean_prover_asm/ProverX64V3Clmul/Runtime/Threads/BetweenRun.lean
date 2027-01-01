@@ -72,7 +72,7 @@ theorem keeps_trans {M : BitVec 64 → Prop} {a b c : DataMem} (h₁ : Keeps M a
 
 omit [Host] in
 /-- `heldStep` reads the caller's registers only. -/
-theorem heldStep_congr [Kraken.Labels] {A : AllocEntries} {pc : Int64} {m₁ m₂ m' : MachineData} {d : DataMem}
+theorem heldStep_congr [Host] {A : AllocEntries} {pc : Int64} {m₁ m₂ m' : MachineData} {d : DataMem}
     {H : List (BitVec 64 × Nat)} (h : { m₁ with dmem := d } = { m₂ with dmem := d }) :
     heldStep A pc m₁ m' H = heldStep A pc m₂ m' H := by
   have hr : ∀ x, reg m₁ x = reg m₂ x := fun x ↦ by

@@ -51,7 +51,7 @@ def _root_.ProverX64V3Clmul.Shim.Ctx.callObjs (c : Ctx) : List (BitVec 64 × Nat
 
 /-- **`H` at the entry `b`**, whose input's areas are in `R`: held in the entry's memory, off its objects and the GOT
 slots; the static data that `start` reads are data memory; and `R` has no held byte of the hole. -/
-structure HoldEntry [Kraken.Labels] (b : Ctx) (H : HoldSet) (R : BitVec 64 → Prop) : Prop where
+structure HoldEntry [Host] (b : Ctx) (H : HoldSet) (R : BitVec 64 → Prop) : Prop where
   mem : H.d₀ = b.m0.dmem
   held : Held H b.σ₀ b.m0.dmem
   objs : OffObjs H.F b.callObjs
