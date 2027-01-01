@@ -55,7 +55,7 @@ end
 
 public section
 
-/-- **The actual run has each clause of `ProgressLacks`**: `Entry` and the placed code are facts of `ProgressStart` and of its premises, and `ProveLibrary` gives the stacks. -/
+/-- **The actual run has each clause of `ProgressLacks`**: `Entry` and the placed code are facts of `ProgressStart` and of its premises, and `ProveLibraryDf` gives the stacks. -/
 theorem progressLacks_of_run [Host] {rt : Runtime} {S Sw k : Nat} {σ : RtState} {tb cell : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
     {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
     (h : RuntimeContracts rt rt.budget Sw tb cell tlsOff) (hSw : rt.budget + 51888 ≤ Sw) (F : Handoff.Entry rt S σ tb tlsOff x pi img steps hold a m) :
@@ -128,7 +128,7 @@ theorem p05_buildProgress_lacks : P05BuildProgressWith (ProgressLacks rt S Sw) r
   have hC := contracts_up hrc.1 h1
   have hf : FillsRun AtStop (rt.withBudget S) Sbuild k T p wp cell tb sc :=
     S4.fills_run (Sr := Sr) (Sp := Sp) hpk hs.lib hSf hC.2.2.2.2.2.2.2.2.1 hNC hSp L.paddingKept (fillsSpecOn_withBudget hfs)
-  refine (build_run hc hs (buildLibs_of_contracts hrc hMem hRA hRes hBL htb hoff h1 h2 h3 h4 L.sortHole hf)
+  refine (build_run hc hs (buildLibs_of_contracts hrc hMem hRA (.of_spec hRes) (.of_spec hBL) htb hoff h1 h2 h3 h4 (.of_spec L.sortHole) hf)
     hC.2.2.2.2.2.2.2.2.2.2.2.1 hC.2.2.1 hC.1 hcpyM (buildPreAt_withBudget.2 hpre.held.1) (tausFit_of_buildPre hpre L.tablesPlaced) hpre.held.2).mono fun st hx ↦ ?_
   rcases hx with hx | ⟨hpc, hq⟩
   · exact .inr hx

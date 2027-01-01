@@ -10,7 +10,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.HrkCalls
 public import ProverX64V3Clmul.Runtime.RealRun.Pages
 
 /-!
-# Wave 3, C10: the opening's data layouts read off a record
+# C10: the opening's data layouts read off a record
 
 The ghosts of the C10 statements that are data in memory are read off it: a `Vec`'s buffer and length at its address, a claim's point,
 offset and value, the `RingSwitchOpen`'s claim, point and slices, the `ProverState`'s sponge, proof and openings (`psOf`), a
@@ -334,7 +334,7 @@ def termsText (s : Stop) (a : BitVec 64) : String :=
 def lanesOf (len μ : Nat) : Nat := len / 2 ^ (μ - 6)
 
 /-- A premise whose ghosts the row chooses so that it holds: `text` says how. -/
-def chosen (key text : String) : Premise := ⟨key, [], fun _ ↦ (.holds, text)⟩
+def chosen (key text : String) : Premise := { name := key, stops := [], check := fun _ ↦ (.holds, text) }
 
 /-- `Window μ (ring's offset) (ring's point length)` of the `RingSwitchOpen` at `a`, by its three parts. -/
 def ringWindowK (stop pre : String) (ring : Stop → BitVec 64) (mu : Stop → Nat) : List Premise :=

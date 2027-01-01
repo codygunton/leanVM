@@ -4,11 +4,15 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Kit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C8R
 public import ProverX64V3Clmul.Runtime.RealRun.Transcript
 public import Bridge.ProverAsm.Statement.Bus.X64
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C10Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Commit
+public import ProverX64V3Clmul.Runtime.RealRun.TopoImage
+public import ProverAsm.Contract.Bus.JumpTable
 
 /-!
-# Wave 3, C8 on a record: the bus balance, the products and the table sumcheck
+# C8 on a record: the bus balance, the products and the table sumcheck
 
-The rows of `drafts/targets/C8.01.lean` to `C8.10.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C8.06 and C8.07 are in `W3C8R.lean`.
+The rows of the drafts `C8.01.lean` to `C8.10.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C8.06 and C8.07 are in `W3C8R.lean`.
 
 Each statement but C8.05:root and C8.10:column has the runtime's contracts `BusCalls rt S0 Sw tb cell offS` (`Bundles.lean`), checked at the row's
 stop by `W3C8R.busCallsK`: `tb := sc.tbs 0`, `cell := Stop.workerIdCell`, `offS := sc.off`; `S0`, `Sw` the library's and the workers' stacks, free.
@@ -21,6 +25,112 @@ namespace ProverX64V3Clmul.Runtime.RealRun.Rows
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime.RealRun.Rows.W3
 
 @[expose] public section
+
+section Shared
+
+open ProverAsm.Statement ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
+
+/-- The `ProverState` at `p` as the memory holds it (`psOf`, its heap headers). -/
+def psArgsOf (s : Stop) (p : BitVec 64) : PsArgs :=
+  match psOf s p with
+  | some v => ⟨fsOf s p, v.proof, v.openings, v.heap⟩
+  | none => ⟨fsOf s p, [], [], ⟨⟨0, 0⟩, ⟨0, 0⟩, []⟩⟩
+
+/-! ## `TablePre`'s and `BalancePre`'s regions, on the ghosts that the record holds -/
+
+/-- **A `TableInput` at `p`** as far as its regions go: its buffers as the memory holds them (the coefficients' and
+the products' `Vec`s at `0` and `24`, the columns' slice at `72` with its count at `80`, each column a pointer and a
+length), and its data with only the lengths read (`tau`, the numbers and the constant chosen `0`). -/
+def tableInputOf (s : Stop) (p : BitVec 64) : TableInputBufs × TableInputData :=
+  let sl := BitVec.ofNat 64 (wordVal s (p + 72#64) 8)
+  let col := fun (j : Nat) ↦ sl + BitVec.ofNat 64 (16 * j)
+  let n := wordVal s (p + 80#64) 8
+  (⟨vecPtr s p, vecPtr s (p + 24#64), sl, (List.range n).map fun j ↦ BitVec.ofNat 64 (wordVal s (col j) 8)⟩,
+    ⟨0, (List.range n).map fun j ↦ List.replicate (wordVal s (col j + 8#64) 8) 0,
+      List.replicate (wordVal s (p + 16#64) 8) 0, List.replicate (wordVal s (p + 40#64) 8) (0, 0, 0), 0⟩)
+
+/-- **`table_sumcheck::prove`'s ghost `a`** as far as its regions go: the six `TableInput`s at RSI
+(`tableInputOf`), the point's length from RCX (its scalars chosen `0`), the `ProverState` at R8 (`psArgsOf`). -/
+def tableGhost (s : Stop) : TableArgs where
+  ts := (List.range 6).map fun i ↦ (tableInputOf s (s.reg .rsi + BitVec.ofNat 64 (tableInputBytes * i))).2
+  bufs := (List.range 6).map fun i ↦ (tableInputOf s (s.reg .rsi + BitVec.ofNat 64 (tableInputBytes * i))).1
+  zeta := List.replicate (s.reg .rcx).toNat 0
+  ps := psArgsOf s (s.reg .r8)
+
+/-- `TablePre`'s `rw`: `a.regions m` of the ghost `tableGhost s` (`TableArgs.regions`, with the stop's registers), and
+`IN_TASK`'s byte. -/
+def tableRw : Areas := fun h s ↦ letI : Host := h
+  let a := tableGhost s
+  ((s.reg .rdi, 24) :: a.ps.regions (s.reg .r8)) ++ [(s.reg .rsi, 6 * tableInputBytes), (s.reg .rdx, 24 * a.zeta.length)] ++
+    ((a.bufs.zip a.ts).flatMap fun bt ↦ bt.1.regions bt.2) ++ [inTaskByte h s]
+
+/-- `TablePre`'s `ro`: the two `tls_index`es, the constants, the vtables and the round constants. -/
+def tableRo : Areas := fun h _ ↦ letI : Host := h
+  tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions tableRodata ++
+    vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables)) ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
+
+/-- The number of columns of each of the six `TableInput`s at RSI, as the memory holds it. -/
+def tableColCounts (s : Stop) : List (BitVec 64 × Nat) :=
+  (List.range 6).map fun i ↦ let a := s.reg .rsi + BitVec.ofNat 64 (tableInputBytes * i + 80); (a, wordVal s a 8)
+
+/-- `TablePre`'s clause on the tables' columns: each table has one, and fewer than `2 ^ 52`. -/
+def tableColsPremise : Premise :=
+  atHost "entry" "TablePre.forall#3" (fun _ s ↦ (tableColCounts s).all fun c ↦ mappedAtB s c.1 8 && decide (0 < c.2 ∧ c.2 < 2 ^ 52))
+    fun _ s ↦ s!"the tables' columns: {(tableColCounts s).map (·.2)}"
+
+/-- **The clauses of `TablePre` that keep the pool, the statics and the read-only data off the call's writes**, at
+`table_sumcheck::prove`'s entry, `S = 2048` (as `RtPre`'s check), on the ghost `tableGhost s`; and the columns' count. -/
+def tableShared : List Premise :=
+  [tableColsPremise, rodataPremise "TablePre.RodataSafe" "entry" (fun h _ ↦ letI : Host := h
+      tableRegions tableRodata ++ busShared ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
+        vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables))),
+    regionsRoPremise "TablePre.RegionsRo" "entry" 2048 tableRw tableRo,
+    scratchPremise "TablePre.ScratchPre" "entry" (fun h s ↦ tableRw h s ++ tableRo h s),
+    scratchStackPremise "TablePre.forall#4" "entry" 2048,
+    sharedPremise "TablePre.SharedApart" "entry" 2048 (fun h s ↦ tableRw h s ++ tableRo h s) tableRo,
+    onIndex "TablePre.TlsIndexAt" "entry" inTaskTlsIndexLabel fun h s ↦ letI : Host := h
+      tlsIndexAtB s (addrOf inTaskTlsIndexLabel),
+    onIndex "TablePre.TlsIndexAt#2" "entry" workerIdTlsIndexLabel fun h s ↦ letI : Host := h
+      tlsIndexAtB s (addrOf workerIdTlsIndexLabel),
+    atHost "entry" "TablePre.WordAt" (fun h s ↦ wordAtB s (inTaskByte h s).1 1 0) fun h s ↦ s!"IN_TASK at {(inTaskByte h s).1}"]
+
+/-- `BalancePre`'s `rw`: the stack arguments, the result, the `ProverState` at the eighth stack word with its blocks
+(`a.ps.regions`, read by `psOf`), and `IN_TASK`'s byte. -/
+def balanceRw : Areas := fun h s ↦ letI : Host := h
+  let ps := BitVec.ofNat 64 (wordVal s (s.reg .rsp + 64#64) 8)
+  (s.reg .rsp + 8#64, 64) :: (s.reg .rdi, 120) :: (psArgsOf s ps).regions ps ++ [inTaskByte h s]
+
+/-- `BalancePre`'s `ro`: the two `tls_index`es, the constants, the round constants and the two jump tables. -/
+def balanceRo : Areas := fun h _ ↦ letI : Host := h
+  tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize),
+      ProverAsm.Contract.Bus.jumpTableRegion ProverAsm.Contract.Bus.pushTermsJT ProverAsm.Contract.Bus.pushTermsArms,
+      ProverAsm.Contract.Bus.jumpTableRegion ProverAsm.Contract.Bus.accumulateFormJT
+        ProverAsm.Contract.Bus.accumulateFormArms]
+
+/-- A jump table of the arms `arms` at `jt` (`JumpTab`, `jumpTabB`). -/
+def jumpPremise (key id : String) (jt : Label) (arms : List Label) : Premise :=
+  atHost id key (fun h s ↦ letI : Host := h; jumpTabB s jt arms.length fun i ↦ arms.getD i "")
+    fun h _ ↦ letI : Host := h; s!"{jt} at {addrOf jt}"
+
+/-- **The clauses of `BalancePre` that keep the pool, the statics and the read-only data off the call's writes**, at
+`prove_balance`'s entry, `S = 2048`, the `ProverState` read at the eighth stack word. -/
+def balanceShared : List Premise :=
+  [regionsRoPremise "BalancePre.RegionsRo" "entry" 2048 balanceRw balanceRo,
+    rodataPremise "BalancePre.RodataSafe#2" "entry" balanceRo,
+    scratchPremise "BalancePre.ScratchPre#2" "entry" (fun h s ↦ balanceRw h s ++ balanceRo h s),
+    scratchStackPremise "BalancePre.forall#3" "entry" 2048,
+    sharedPremise "BalancePre.SharedApart" "entry" 2048 (fun h s ↦ balanceRw h s ++ balanceRo h s) balanceRo,
+    onIndex "BalancePre.TlsIndexAt" "entry" inTaskTlsIndexLabel fun h s ↦ letI : Host := h
+      tlsIndexAtB s (addrOf inTaskTlsIndexLabel),
+    onIndex "BalancePre.TlsIndexAt#2" "entry" workerIdTlsIndexLabel fun h s ↦ letI : Host := h
+      tlsIndexAtB s (addrOf workerIdTlsIndexLabel),
+    atHost "entry" "BalancePre.WordAt" (fun h s ↦ wordAtB s (inTaskByte h s).1 1 0) fun h s ↦ s!"IN_TASK at {(inTaskByte h s).1}",
+    jumpPremise "BalancePre.JumpTab" "entry" ProverAsm.Contract.Bus.pushTermsJT ProverAsm.Contract.Bus.pushTermsArms,
+    jumpPremise "BalancePre.JumpTab#2" "entry" ProverAsm.Contract.Bus.accumulateFormJT
+      ProverAsm.Contract.Bus.accumulateFormArms]
+
+end Shared
 
 /-!
 # C8.01
@@ -136,7 +246,7 @@ def w3C802 : Row := Row.gid {
     .notChecked "BalancePre.ScratchPre" "needs scratchPreB: ScratchPre T sc ((reg m rdi, 120) :: a.ps.regions (ofNat 64 (stackArg m 8)))",
     .notChecked "BalancePre.PanicFree" "needs panicFreeB: PanicFree Sb ((reg m rdi, 120) :: a.ps.regions (ofNat 64 (stackArg m 8)) ++ tableRegions balanceRodata ++ […",
     .notChecked "BalancePre.RodataSafe" "needs rodataSafeB: RodataSafe σ pool wp T m.dmem (tableRegions balanceRodata ++ busShared)",
-    .notChecked "BalancePre.forall#3" "needs a check of this clause: ∀ (p : BitVec 64), a.inputs p → ¬InRegions ((reg m rdi, 120) :: a.ps.regions (ofNat 64 (stackArg m 8))) p ∧…",
+    .notChecked "BalancePre.forall#4" "needs a check of this clause: ∀ (p : BitVec 64), a.inputs p → ¬InRegions ((reg m rdi, 120) :: a.ps.regions (ofNat 64 (stackArg m 8))) p ∧…",
     keyed (dfAt "entry" "") "BalanceEntry.df",
     keyed (rspModAt "entry" "" 16 8) "BalanceEntry.align",
     rtPreWholePremise "BalanceEntry.rt" "entry" 2048,
@@ -144,7 +254,7 @@ def w3C802 : Row := Row.gid {
     keyed (rspTopAt "entry" 72) "BalanceEntry.top",
     keyed (frameRangeAt "entry" "" 8 64) "BalanceEntry.args",
     .notChecked "BalanceEntry.ps" "needs proverStateAtB: PsPre σ (ofNat 64 (stackArg m 8)) a.ps m.dmem",
-    .notChecked "BalanceEntry.regions" "needs regionsB: Regions σ m Sb (preRs m a ++ [(rcAddr, rcSize)])"] }
+    .notChecked "BalanceEntry.regions" "needs regionsB: Regions σ m Sb (preRs m a ++ [(rcAddr, rcSize)])"] ++ balanceShared }
 
 /-!
 # C8.04
@@ -281,16 +391,14 @@ def leavesBufsOf (s : Stop) (p : BitVec 64) : LeavesBufs :=
   ⟨v 0, v 24, v 48, v 72⟩
 
 /-- **`prove_products_with`'s ghost `a`** as far as its regions go: the three `Leaves`' buffers at RSI
-(`leavesBufsOf`) and the `ProverState` at RDX (`psOf`, its heap headers). The trees and their depth are no region:
+(`leavesBufsOf`) and the `ProverState` at RDX (`psArgsOf`). The trees and their depth are no region:
 chosen empty. -/
 def productsGhost (s : Stop) : ProductsArgs where
   D := 0
   P := fun _ ↦ #[]
   leaves := fun _ ↦ ⟨[], [], [], []⟩
   bufs := fun t ↦ leavesBufsOf s (s.reg .rsi + BitVec.ofNat 64 (leavesBytes * t.val))
-  ps := match psOf s (s.reg .rdx) with
-    | some v => ⟨fsOf s (s.reg .rdx), v.proof, v.openings, v.heap⟩
-    | none => ⟨fsOf s (s.reg .rdx), [], [], ⟨⟨0, 0⟩, ⟨0, 0⟩, []⟩⟩
+  ps := psArgsOf s (s.reg .rdx)
 
 /-- `ProductsPre`'s regions of `SharedApart`, `rs ++ tableRegions productsRodata`, for the ghost `productsGhost s`. -/
 def productsAreas : Areas := fun h s ↦ letI : Host := h
@@ -316,7 +424,7 @@ theorem productsShared_of [h : Host] {R : Rec} {s : Stop} (hf : fits s.dataRegio
         tableRegions productsRodata) :=
   sharedApart_of hf hc
 
-/-- **The old text's `SharedApart`** (`ro` empty) at products' entry: with two threads or more and one `tls_index` for
+/-- **`SharedApart` with `ro` empty** at products' entry: with two threads or more and one `tls_index` for
 the module (as the linker makes it), it is false, and this test row (`run.py --rows test:C8.05-oldRo check`) shows
 `FAILS` on such a record. -/
 def w3C805OldRo : Row := Row.gid {
@@ -384,7 +492,7 @@ def w3C805 : Row := Row.gid {
 /-!
 # C8.08
 
-`DeploymentDraft.C8_08.TableInputCall`. From the return of the call of `prove_balance` in `prove_execution` (directive 4854 in the pinned code; the draft says 4857: its numbers after 3783 are 3 above the pinned code) to its call of `table_sumcheck::prove`.
+`DeploymentDraft.C8_08.TableInputCall`. From the return of the call of `prove_balance` in `prove_execution` (directive 4854 in the pinned code) to its call of `table_sumcheck::prove`.
 
 The variables, and how each is read from the record:
 
@@ -476,10 +584,7 @@ def w3C809 : Row := Row.gid {
     .notChecked "TablePre.PsPre" "needs proverStateAtB: PsPre σ (reg m r8) a.ps m.dmem",
     .notChecked "TablePre.RodataPre" "needs rodataPreB: RodataPre S tableRodata (a.regions m) m",
     .notChecked "TablePre.VtablesAt" "needs vtablesAtB: VtablesAt m.dmem (tableVtables ++ fillEqVtables)",
-    .notChecked "TablePre.PanicFree" "needs panicFreeB: PanicFree S (a.regions m ++ sc.regions T) m",
-    .notChecked "TablePre.RodataSafe" "needs rodataSafeB: RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++ busShared)",
-    .notChecked "TablePre.Regions" "needs regionsB: Regions σ m S (a.regions m)",
-    .notChecked "TablePre.ScratchPre" "needs scratchPreB: ScratchPre T sc (a.regions m)"] }
+    .notChecked "TablePre.PanicFree" "needs panicFreeB: PanicFree S (a.regions m ++ sc.regions T) m"] ++ tableShared }
 
 /-!
 # C8.10:column
@@ -519,7 +624,7 @@ def w3C810Column : Row := Row.gid {
 /-!
 # C8.10
 
-`DeploymentDraft.C8_10.TableReturnAtCaller`. `table_sumcheck::prove`'s entry `m` (after the call at directive 5289 of `prove_execution` in the pinned code, the draft says 5292, the state `caller`) to the caller's next directive.
+`DeploymentDraft.C8_10.TableReturnAtCaller`. `table_sumcheck::prove`'s entry `m` (after the call at directive 5289 of `prove_execution` in the pinned code, the state `caller`) to the caller's next directive.
 
 The variables, and how each is read from the record:
 
@@ -569,16 +674,13 @@ def w3C810 : Row := Row.gid {
     .notChecked "TablePre.PsPre" "needs proverStateAtB: PsPre σ (reg m r8) a.ps m.dmem",
     .notChecked "TablePre.RodataPre" "needs rodataPreB: RodataPre S tableRodata (a.regions m) m",
     .notChecked "TablePre.VtablesAt" "needs vtablesAtB: VtablesAt m.dmem (tableVtables ++ fillEqVtables)",
-    .notChecked "TablePre.PanicFree" "needs panicFreeB: PanicFree S (a.regions m ++ sc.regions T) m",
-    .notChecked "TablePre.RodataSafe" "needs rodataSafeB: RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++ busShared)",
-    .notChecked "TablePre.Regions" "needs regionsB: Regions σ m S (a.regions m)",
-    .notChecked "TablePre.ScratchPre" "needs scratchPreB: ScratchPre T sc (a.regions m)",
+    .notChecked "TablePre.PanicFree" "needs panicFreeB: PanicFree S (a.regions m ++ sc.regions T) m"] ++ tableShared ++ [
     atHost "entry" "retOf" (fun h s ↦ letI : Host := h
       match @placeOf h proveCode with
       | some k => wordAtB s (s.reg .rsp) 8 (Host.addrOf (k + callIdx proveCode tableProveSym 0 + 1)).toBitVec.toNat
       | none => false) (fun _ s ↦ s!"rsp = {regNat s "rsp"}"),
-    ⟨"eq_hAdd", ["caller", "entry"], fun c ↦ c.at "caller" fun s ↦ c.at "entry" fun e ↦
-      (verdictOf (decide (e.reg .rsp + 8#64 = s.reg .rsp)) s!"entry rsp {regNat e "rsp"}, caller rsp {regNat s "rsp"}", "")⟩,
+    { name := "eq_hAdd", stops := ["caller", "entry"], check := fun c ↦ c.at "caller" fun s ↦ c.at "entry" fun e ↦
+      (verdictOf (decide (e.reg .rsp + 8#64 = s.reg .rsp)) s!"entry rsp {regNat e "rsp"}, caller rsp {regNat s "rsp"}", "") },
     .notChecked "Mapped" "needs mappedAtB (exists: with the ghost address): Mapped m.dmem (frameAt caller 2192) 224",
     .notChecked "KsAt.NoWrap" "needs the ghosts' values (read by their At-checks): NoWrap (stack caller) (8 * stack.length)",
     .notChecked "KsAt.BytesAt" "needs ksAtB: BytesAt m.dmem (stack caller) (flatMap toBytes stack)"] }

@@ -2,11 +2,14 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C10Kit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2L0
+public import ProverX64V3Clmul.Runtime.RealRun.Commit
+public import ProverX64V3Clmul.Runtime.RealRun.TopoImage
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 
 /-!
-# Wave 3, C10 on a record: the opening
+# C10 on a record: the opening
 
-The rows of `drafts/targets/C10.lean` (`DeploymentTargets.C10`), one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). A block `N` is the label `.LWhirRecursiveProverWithPreparedBasis_N`, its directive the index of the label in the code (`labelIdx`); a call is the `n`-th direct call of the callee (`callIdx`).
+The rows of the draft `C10.lean` (`DeploymentTargets.C10`), one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). A block `N` is the label `.LWhirRecursiveProverWithPreparedBasis_N`, its directive the index of the label in the code (`labelIdx`); a call is the `n`-th direct call of the callee (`callIdx`).
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -349,8 +352,29 @@ def openP (key : String) : Premise :=
   | "OpenPre.forall#2" => withRec fun R s ↦ blocksLiveB R s (openTaken s (s.reg .rdx) (s.reg .rcx))
   | "OpenPre.forall#3" => chosen key "a.owned := a.taken m.dmem"
   | "OpenPre.forall#4" => withRec fun R s ↦ blocksLiveB R s (psBlocks s (s.reg .rdi))
-  | "OpenPre.Regions" => onPool key "entry" false (fun h R s ↦ letI : Host := h; regionsB R s 2048 (openAll s))
-      (fun h R s ↦ letI : Host := h; eachArea (fun r ↦ regionsB R s 2048 [r]) (openAll s) ++ [("pairwise apart", false)])
+  | "OpenPre.RegionsRo" => regionsRoPremise key "entry" 2048 (fun _ s ↦ openAll s)
+      (fun h _ ↦ letI : Host := h; ProverAsm.Statement.Whir.X64.openRo)
+  | "OpenPre.TablesAt" => atHost "entry" key (fun h s ↦ letI : Host := h
+      tablesAtB s 2048 ProverAsm.Statement.Whir.X64.openJobTables) fun _ _ ↦ "openJobTables"
+  | "OpenPre.forall#5" => atHost "entry" key (fun h s ↦ letI : Host := h
+      ProverAsm.Statement.Whir.X64.openJumps.all fun j ↦ jumpTabB s j.1 j.2.length fun i ↦ j.2.getD i "")
+      fun _ _ ↦ "openJumps"
+  | "OpenPre.TlsIndexAt" => onIndex key "entry" scratchTlsIndexLabel fun h s ↦ letI : Host := h
+      tlsIndexAtB s (addrOf scratchTlsIndexLabel)
+  | "OpenPre.TlsIndexAt#2" => onIndex key "entry" workerIdTlsIndexLabel fun h s ↦ letI : Host := h
+      tlsIndexAtB s (addrOf workerIdTlsIndexLabel)
+  | "OpenPre.RodataSafe" => rodataPremise key "entry" fun h _ ↦ letI : Host := h; ProverAsm.Statement.Whir.X64.openRo
+  | "OpenPre.ScratchPre#2" => scratchPremise key "entry" fun h _ ↦ letI : Host := h; ProverAsm.Statement.Whir.X64.openRo
+  | "OpenPre.forall#6" => scratchStackPremise key "entry" 2048
+  | "OpenPre.ClaimOnceVtableAt" => atHost "entry" key (fun h s ↦ letI : Host := h; claimOnceVtableAtB s)
+      fun _ _ ↦ "claim vtable"
+  | "OpenPre.OnceErrnoSlot" => atHost "entry" key (fun h s ↦ letI : Host := h; onceErrnoB s 2048)
+      fun _ _ ↦ "__errno_location's GOT slot is not mapped, wraps or is on the stack"
+  | "OpenPre.ScratchDtpoff" => chosen key
+      "sc.off := scratchOff, the record image's SCRATCH@DTPOFF (the host's labels take it from the image's dtpoff list, Record.lean); the contract's off, F.scratchOff, is to be that value, which the end statement fixes from the image"
+  | "OpenPre.CxaThreadAtexitLinked" => atHost "entry" key
+      (fun h _ ↦ letI : Host := h; decide ((Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0))
+      fun _ _ ↦ "__cxa_thread_atexit_impl is at 0"
   | "OpenPre.ScratchPre" => scratchPremise key "entry" fun h s ↦ letI : Host := h
       openAll s ++ ProverAsm.Statement.tableRegions (ProverAsm.Statement.Whir.X64.openTables ++ ProverAsm.Statement.Whir.X64.calleeTables)
   | "OpenPre.SharedApart" => sharedPremise key "entry" 2048 (fun _ s ↦ openAll s) (fun _ _ ↦ [])
@@ -441,7 +465,7 @@ def w3C1001 : Row := Row.gid {
 /-!
 # C10.02
 
-`DeploymentTargets.C10.OpeningEntry`. The call of `pcs::open` in `prove_execution` (directive 6456 in the pinned code; the draft's `proveCallIndex` says 6459). The premises are on the state at the call.
+`DeploymentTargets.C10.OpeningEntry`. The call of `pcs::open` in `prove_execution` (directive 6456 in the pinned code). The premises are on the state at the call.
 
 The variables, and how each is read from the record:
 
@@ -1379,9 +1403,20 @@ def w3C1012 : Row := Row.gid {
     openP "OpenPre.forall#2",
     openP "OpenPre.forall#3",
     openP "OpenPre.forall#4",
-    openP "OpenPre.Regions",
+    openP "OpenPre.RegionsRo",
     openP "OpenPre.ScratchPre",
     openP "OpenPre.SharedApart",
+    openP "OpenPre.TablesAt",
+    openP "OpenPre.forall#5",
+    openP "OpenPre.TlsIndexAt",
+    openP "OpenPre.TlsIndexAt#2",
+    openP "OpenPre.RodataSafe",
+    openP "OpenPre.ScratchPre#2",
+    openP "OpenPre.forall#6",
+    openP "OpenPre.ClaimOnceVtableAt",
+    openP "OpenPre.OnceErrnoSlot",
+    openP "OpenPre.ScratchDtpoff",
+    openP "OpenPre.CxaThreadAtexitLinked",
     openDataPart] }
 
 end

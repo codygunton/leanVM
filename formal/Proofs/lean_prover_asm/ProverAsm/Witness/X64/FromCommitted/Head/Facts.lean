@@ -281,7 +281,7 @@ theorem Ok.freshWin (hy : Ok y) {B : Cut2} {j N : Nat} (hB : B.rs = rs ++ [(j, N
     Fresh2 y.x.m0 d y.x.Out B g 11 := by
   obtain ⟨hm, hw, -⟩ := hrt.blockAt hb
   have at' : ∀ i < N, InRange b.1 b.2 (g j + BitVec.ofNat 64 i) := fun i hi ↦ by
-    rw [hj, BitVec.add_assoc, ← BitVec.ofNat_add]; exact inRange_add (by omega)
+    rw [hj, BitVec.add_assoc, ← BitVec.ofNat_add]; exact Tramp.Run.inRange_add (by omega)
   intro r hr b' n' hb'
   obtain rfl : r = 11 := Nat.le_antisymm (reg_le hB hb') hr
   rw [reg_win hB] at hb'

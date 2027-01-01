@@ -61,7 +61,7 @@ public section
 variable [Host] {I : Image} {c : CtxPin} {σ : RtState} {tb : BitVec 64} {off Si Sd : Nat} {line : BitVec 64 × Nat} {d : DataMem}
 
 /-- **`cold_setup` for a context with a condition on the outputs' array.** The premises and the stop are `cold_setup`'s. -/
-theorem cold_setup_pin {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKept) (hpool : PoolInitSpec c.toCtx.rt Si tb off)
+theorem cold_setup_pin {k : Nat} (hp : NativeRustcX64.Placed code k) (hpool : PoolInitEnds c.toCtx.rt Si tb off)
     (h : ColdSite I c.toCtx σ tb off line d) (hF : FrameFit (c.toCtx.S + WalkMem.walkFrame) c.toCtx.R) (hal : c.toCtx.R.toNat % 16 = 0) (hSi : Si ≤ c.toCtx.S + WalkMem.walkFrame)
     (h16 : 8 ≤ c.toCtx.S + WalkMem.walkFrame)
     (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt d (c.toCtx.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
@@ -74,7 +74,7 @@ theorem cold_setup_pin {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKe
           (∀ q, PoolBytes σ' c.toCtx.threads p wp (tb + addrOf workerIdDtpoffLabel) σ'.tls st'.data.dmem q ∨
             ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.toCtx.threads) q → ColdSrc σ d tb line q) ∧
           SetupStep c.toCtx (fun q ↦ PoolWrites tb c.toCtx.threads q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) σ d σ' st'.data.dmem)) st :=
-  cold_setup hp hdk hpool h hF hal hSi h16 hit hwit hpc hrsp hdf hmem
+  cold_setup hp hpool h hF hal hSi h16 hit hwit hpc hrsp hdf hmem
 
 #guard_axioms cold_setup_pin
 

@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import ProverAsm.Runtime.X64.Hrk.Contract
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12
+public import ProverX64V3Clmul.Runtime.RealRun.TopoImage
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Isa.ErrorError
 public import Bridge.ProverX64V3Clmul.Code.Isa.LinuxHashmapRandomKeys
@@ -19,8 +20,8 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.IsInterrupted
 The variables, and how each is read from the record:
 
 - `rt : Runtime`: the model's runtime: no value; `rt.Inv` is a free predicate
-- `S : ℕ`: the stack of `RtPre`: `libStackW2` (the row has no other value)
-- `S0 : ℕ`: a stack size of the model: chosen by the row, not read from the record
+- `S : ℕ`: the stack of `RtPre`: `libStackW2 + 832` (`832 + S0 ≤ S`, a choice)
+- `S0 : ℕ`: a stack size of the model: chosen by the row: `libStackW2`
 - `e : BitVec 64`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
 - `V : Seen`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
 - `k : ℕ`: the directive where the code is placed on the record's host (`placeOf`)
@@ -44,13 +45,16 @@ open NativeRustcX64 ProverAsm.Runtime
 
 @[expose] public section
 
+/-- `S` of `LeafPre`: `832 + S0 ≤ S` for `S0 = libStackW2`, the stack that the library is given. -/
+def entS : Nat := libStackW2 + 832
+
 def rowC12_17_entropy : Row :=
   let c_f := symOf (ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code)
   let s_f := c_f
   { id := "C12.17:entropy", thm := "Deployment.C12.Target.entropyReturnFrame", work := ["C12.17"]
     stops := [{ id := s_f, sym := some c_f }]
     premises := [
-      .notChecked "le" "free: the stacks of the model (S, S0): chosen, no run fixes them",
+      atStop s_f "le" (fun _ ↦ decide (832 + libStackW2 ≤ entS)) argsText s!"S0 = {libStackW2}, S = {entS}",
       placedPremise "Placed" (ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code),
       placedPremise "Placed#2" (ProverX64V3Clmul.Isa.ErrorError.code),
       placedPremise "Placed#3" (ProverX64V3Clmul.Runtime.DeviceInit.code),
@@ -64,10 +68,12 @@ def rowC12_17_entropy : Row :=
       .notChecked "HrkCallsOn.read" "free: r and V: a contract for each call in the execution",
       .notChecked "HrkCallsOn.open64" "free: r and V: a contract for each call in the execution",
       .notChecked "eq_r" "free: r and p: the stop is the function's entry, so m is a state of the run at this place",
-      rtPreOne s_f "LeafPre.RtPre",
+      rtPreK s_f "LeafPre.RtPre" 0 entS,
       dfK s_f "LeafPre.df",
-      .notChecked "LeafPre.RandomInit" "open: RandomInit S σ m, the statics, slots and constants that the function reads",
-      .notChecked "LeafPre.forall" "open: ∀ r ∈ hrkWrites, Mapped m.dmem r.1 r.2",
+      { name := "LeafPre.RandomInit", stops := [s_f]
+        check := fun c ↦ c.at s_f fun s ↦ c.onHost fun h ↦ letI : Host := h
+          (verdictOf (randomInitB c.rcd s [] entS) "RandomInit fails", s!"S = {entS}") },
+      atHost s_f "LeafPre.forall" (fun h s ↦ letI : Host := h; hrkWrites.all fun r ↦ mappedAtB s r.1 r.2) (fun _ s ↦ s!"rsp {s.reg .rsp}"),
       atHost s_f "PathMaskAt" (fun h s ↦ letI : Host := h; bytesB s (Kraken.label! ".LCPI1124_0").toBitVec ProverAsm.Runtime.Hrk.pathMask) (fun _ _ ↦ "the 16 bytes at .LCPI1124_0"),
 { codeAt (symOf (ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code)) s_f with name := "+ the code of placement 1 in memory" },
 { codeAt (symOf (ProverX64V3Clmul.Isa.ErrorError.code)) s_f with name := "+ the code of placement 2 in memory" },

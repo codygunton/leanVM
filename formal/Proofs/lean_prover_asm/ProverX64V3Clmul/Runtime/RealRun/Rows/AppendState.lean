@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.RealRun.Idle
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.AppendKit
 
 /-!
@@ -235,17 +236,18 @@ end
 
 /-! ## The premises -/
 
-/-- A premise by its parts, on the entry and later stops of its call: the entry with the other threads' stacks as the runtime's, the later ones also without the kernel's writes. -/
+/-- A premise by its parts, on the entry and later stops of its call: each with the other threads' stacks as the runtime's. Where only the kernel's writes or the idle pool's make it false, the answer says so (`offIdle`). -/
 def partsP (ids : List String) (key : String) (f : ∀ [Kraken.Labels], Rec → List Stop → Parts) (ghosts : String := "") : Premise :=
-  { name := key, stops := ids, check := fun c ↦
+  { name := key, stops := ids, proved := false, check := fun c ↦
+      c.onHost fun h ↦ offIdle (fun late ↦
       let rec go : List String → List Stop → Verdict × String
         | [], l => c.onHost fun h ↦ letI : Host := h
           let l := l.reverse
           if !(l.head?.map sane).getD false then (.fails "a count passes the bound", ghosts) else
           let bad := (f c.rcd l).filterMap fun p ↦ if p.2 () then none else some p.1
           (verdictOf bad.isEmpty (", ".intercalate bad), ghosts)
-        | i :: is, l => c.at i fun s ↦ go is ((match l.getLast? with | none => s.quiet | some e => s.quiet.keepRseq e) :: l)
-      go ids [] }
+        | i :: is, l => c.at i fun s ↦ go is ((match l.getLast? with | none => s | some e => late s e).quiet :: l)
+      go ids []) h }
 
 def ghostText : String := "σ: Stop.σP of each stop, the other threads' stacks the runtime's; K, Z, B: the regions of AppendState.lean"
 

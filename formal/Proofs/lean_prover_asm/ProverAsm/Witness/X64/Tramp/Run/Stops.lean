@@ -9,6 +9,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 public import Bridge.ProverAsm.Statement.Runtime.Basic
 public import ProverAsm.Runtime.RegsIn
 public import ProverAsm.Runtime.X64.FailStop
+public import ProverAsm.Runtime.X64.ClaimEnds
 
 /-!
 # `run`'s trampoline's calls after a failed allocation
@@ -16,13 +17,15 @@ public import ProverAsm.Runtime.X64.FailStop
 A failed allocation ends in a direct call of `handle_error`, which never returns. `stop_at`: at such a call
 (`stopSites`), with the 8 bytes below RSP data memory (where the call pushes its return address), the machine reaches
 `FailStop`. The trampoline's other checks do not fail (`head_step`, `Tramp.slot_checks`).
+
+`runCalls`: the trampoline's calls of `calloc`, whose failures are the claims' only stops.
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Run
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0
 open ProverAsm.Witness.X64.Lanes (Tpl)
-open ProverAsm.Runtime (FailStop rawVecHandleErrorLabel)
+open ProverAsm.Runtime (FailStop rawVecHandleErrorLabel LibSite AllocExits VecExit ClaimNull)
 
 @[expose] public section
 
@@ -84,6 +87,20 @@ public theorem stop_at {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) {i : Na
   refine .done _ ⟨hl'.2.2.1, ?_⟩
   rw [show NativeRustcX64.reg st.data .rdi = _ from hl'.1.regs .rdi _ hn]
   exact h0
+
+/-- **The trampoline's calls of `calloc`**, placed at `k`: a block task's two buffers. Their failures end at `handle_error`. -/
+@[expose] public def runCalls (k : Nat) : List LibSite :=
+  [88, 94].map fun i ↦ .c "calloc" (Host.addrOf (k + i)) VecExit
+
+/-- A claim's stop is at `handle_error`. -/
+public theorem runCalls_fail {st : MachineState} (h : ClaimNull (runCalls k) st) : FailStop st := by
+  obtain ⟨s, hs, _, _, _, _, he⟩ := h
+  obtain ⟨i, -, rfl⟩ := List.mem_map.mp hs
+  exact he
+
+public theorem runCalls_exits : AllocExits (runCalls k) := fun s hs st h ↦ by
+  obtain ⟨i, -, rfl⟩ := List.mem_map.mp hs
+  exact FailStop.alloc h
 
 end
 

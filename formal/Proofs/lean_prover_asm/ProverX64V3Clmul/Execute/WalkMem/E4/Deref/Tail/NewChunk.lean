@@ -142,7 +142,8 @@ theorem atHdr {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) (hj 
     (hpcW : WordAt x.dmem (c.slot 20) 4 s0.r.pc) (hfpW : WordAt x.dmem (c.slot 92) 4 s0.r.fp)
     {e : ProverAsm.Model.Trace.Emit} (he3 : RowOf3 e) (hepc : e.pc.toNat = s0.r.pc)
     (hefp : e.fp.toNat = s0.r.fp) (hL : D.Low) {u0 u1 u2 ub : Nat}
-    (hC : D.CountsAt c x u0 u1 u2 ub)
+    (hC : D.CountsAt c x u0 u1 u2 ub) (hcsE : [u0, u1, u2] = ProverAsm.Model.Trace.rowCounts e (ProverAsm.Model.Trace.esCnt s0.es))
+    (hbrE : ub = ProverAsm.Model.Trace.esBc s0.es e.pc.toNat) (hmod : n % chunkRows = 0)
     (fin : ∀ m' : MachineData,
       rspOf m' = c.R → m'.df = false → Kept x.dmem m'.dmem →
       VecHdrAt m'.dmem (tableAddr c D.j) o' ((tableHdr sb.rh D.j).chunks.length + 1) →
@@ -394,7 +395,18 @@ theorem atHdr {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) (hj 
   refine .done _ (.inl ⟨hpc3, fun p hp ↦ (hloc p (.inl hp)).trans (hb.keeps p hp), hfk3,
     hK3.trans ((reg_kept hm6' hK6).trans hrK), sb.withChunk σ' e D.j o' cp, hon',
     Step.trans h0 hon hb.step hst', rfl, hsr, hsks, by simp only [LS.withChunk]; rw [hses], hshk, hrdi,
-    wordAt_keep hb.steps fun p hp ↦ hloc p (.inr (.inl (.inr (.inr (.inr (.inl hp))))))⟩)
+    wordAt_keep hb.steps fun p hp ↦ hloc p (.inr (.inl (.inr (.inr (.inr (.inl hp)))))),
+    fun n' hn' ↦ by
+      obtain rfl : n' = n := wordAt_unique (d := m.dmem) hn' hn.2.1
+      refine ⟨hcnt3, ?_⟩
+      rw [← hcsE, ← hbrE]
+      have hl : D.j < sb.rh.length := by rw [H.rows.1]; exact hj
+      have hra : rowAddr (tableHdr (sb.withChunk σ' e D.j o' cp).rh D.j) (rowBytes.getD D.j 0) n' = cp := by
+        have hq : n' / chunkRows = (tableHdr sb.rh D.j).chunks.length := by rw [hn.2.2.1]; unfold chunkRows at *; omega
+        simp [LS.withChunk, tableHdr, rowAddr, RowsHdr.withChunk, List.getD_eq_getElem?_getD, hl, hmod] at hq ⊢
+        simp [hq]
+      rw [hra]
+      simpa using hfs⟩)
 
 
 end

@@ -61,6 +61,18 @@ def PosixMemalignTo (rt rt' : Runtime) (Full : Prop) (S align n : Nat) : Prop :=
     fun m m' ↦ (PosixMemalignPost rt' S σ m m' ∧
       ((reg m' .rax).setWidth 32 ≠ 0 ∨ WordAt m'.dmem (reg m .rdi) 8 0 → Full)) ∧ m'.df = false
 
+/-- **`posix_memalign` of `n` bytes at `align` from `rt` to `rt'`, its failure told of by the return state** (as `MallocVia`). With the code `0` the
+stored pointer is not null: it is the base of a live block. -/
+def PosixMemalignVia (rt rt' : Runtime) (G Stp : MachineState → Prop) (S align n : Nat) : Prop :=
+  ∀ σ, SpecVia Stp (Kraken.label! "posix_memalign")
+    (fun m ↦ PosixMemalignPre rt S σ m ∧ (reg m .rsi).toNat = align ∧ (reg m .rdx).toNat = n ∧ CallRule m)
+    fun m m' ↦ (PosixMemalignPost rt' S σ m m' ∧ ((reg m' .rax).setWidth 32 ≠ 0 → G ⟨m', retOf m⟩)) ∧ m'.df = false
+
+/-- **`malloc` and `posix_memalign` at one runtime**, for every size: `G l` tells of a failure of the function `l` at its return. -/
+structure AllocsVia (rt : Runtime) (G : Kraken.Label → MachineState → Prop) (Stp : MachineState → Prop) (S : Nat) : Prop where
+  malloc : ∀ n, 0 < n → MallocVia rt rt (G "malloc") Stp S n
+  memalign : ∀ align n, PosixMemalignVia rt rt (G "posix_memalign") Stp S align n
+
 /-- **`Rooms` with `realloc` and `free`.** -/
 structure RoomsR (R : Nat → Runtime) (Full : Prop) (S : Nat) : Prop extends Rooms R Full S where
   realloc : ∀ n a, 0 < n → ReallocTo (R (blockRoom n + a)) (R a) Full S n
@@ -96,6 +108,20 @@ theorem ReallocTo.via {Stp : MachineState → Prop} {n : Nat} (h : ReallocTo rt 
 theorem posixMemalignTo_of (h : PosixMemalignSpec rt S) (align n : Nat) :
     PosixMemalignTo rt rt True S align n := fun σ m ⟨h1, _, _, h2⟩ ↦
   (h σ m ⟨h1, h2⟩).mono fun _ ⟨p1, p2, p3, p4⟩ ↦ ⟨p1, p2, ⟨p3, fun _ ↦ trivial⟩, p4⟩
+
+theorem PosixMemalignTo.via {Stp : MachineState → Prop} {align n : Nat} (h : PosixMemalignTo rt rt' Full S align n) :
+    PosixMemalignVia rt rt' (fun _ ↦ Full) Stp S align n := fun σ m hm ↦
+  (h σ m hm).mono fun _ ⟨p1, p2, ⟨p3, p4⟩, p5⟩ ↦ .inl ⟨p1, p2, ⟨p3, fun h ↦ p4 (.inl h)⟩, p5⟩
+
+theorem AllocsVia.mono {G : Kraken.Label → MachineState → Prop} {Stp Stp' : MachineState → Prop} (h : AllocsVia rt G Stp S)
+    (hs : ∀ st, Stp st → Stp' st) : AllocsVia rt G Stp' S :=
+  ⟨fun n hn σ m hm ↦ (h.malloc n hn σ m hm).mono fun _ ↦ Or.imp_right (hs _),
+    fun align n σ m hm ↦ (h.memalign align n σ m hm).mono fun _ ↦ Or.imp_right (hs _)⟩
+
+/-- The C library's contracts, which tell nothing of a failure. -/
+theorem AllocsVia.any {Stp : MachineState → Prop} (hm : MallocSpec rt S) (hp : PosixMemalignSpec rt S) :
+    AllocsVia rt (fun _ _ ↦ True) Stp S :=
+  ⟨fun _ hn ↦ (mallocTo_of hm hn).via, fun align n ↦ (posixMemalignTo_of hp align n).via⟩
 
 /-- **Each runtime with the C library's contracts**, whose allocations can always fail. -/
 theorem RoomsR.const (hm : MallocSpec rt S) (hc : CallocSpec rt S) (hr : ReallocSpec rt S) (hf : FreeSpec rt S) :

@@ -291,7 +291,7 @@ end
 /-! ## The loop -/
 
 section
-variable {Stp : MachineState → Prop} {Sr Sp : Nat} (hp : Placed code cd)
+variable {Stp : MachineState → Prop} {Sr Sp : Nat} (hp : PlacedBut 2656 code cd)
   (C : ColdIn rt S σ0 tb off prog img steps a n pool wp0 line0 m0) (hst : StopOk Stp (onFoot a m0)) (hSf : Sf + 8 ≤ S)
   (hτ : TausFit a.layout) (hmem : 0 < a.mem.len) {Gs : MachineState → Prop}
   (hcf : TableFill.ColdFillsSpecS rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off Pl Gs)
@@ -342,7 +342,7 @@ theorem ColdIn.fill_step (ht : t < 6)
 end
 
 section
-variable {Stp : MachineState → Prop} {Sr Sp : Nat} (hp : Placed code cd)
+variable {Stp : MachineState → Prop} {Sr Sp : Nat} (hp : PlacedBut 2656 code cd)
   (C : ColdIn rt S σ0 tb off prog img steps a n pool wp0 line0 m0) (hst : StopOk Stp (onFoot a m0)) (hSf : Sf + 8 ≤ S)
   (hτ : TausFit a.layout) (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S)
   (hpad : PaddingKeptSpec rt Sp)

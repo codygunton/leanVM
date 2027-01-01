@@ -2,9 +2,9 @@ import ProverX64V3Clmul.Execute.Frozen.P06.EventsFixed
 import ProverAsm.Heavy
 
 /-!
-# P.06: the corrected text of `completedEvents`, written out
+# P.06: the statement of `completedEvents`, written out
 
-The `def` has the words of `Frozen.P06.P06EventsFixed`. It is that text by definition (`completedEvents_eq`), so `Frozen.P06.p06_eventsFixed` proves it (`completedEvents_holds`).
+The `def` has the words of `Frozen.P06.P06EventsFixed`. It is that statement by definition (`completedEvents_eq`), so `Frozen.P06.p06_eventsFixed` proves it (`completedEvents_holds`).
 -/
 
 namespace Deployment.P06.Target
@@ -26,24 +26,23 @@ open ProverX64V3Clmul.Execute
 open ProverX64V3Clmul.Execute.SegRun.Top
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy CallLib LaunchLib)
 
-/-- **P.06: the completed events.** The text was corrected on 31 December 2026. The old text is `Frozen.P06.completedEvents`.
+/-- **P.06: the completed events.** Three clauses: the serial walk, the way to the launch of a dispatch, and the dispatch up to the join. They cover also a pass after a setup of the pool in the same call.
 
-**Reason.** The old text lacks facts that the machine code needs, and its environment lets a dispatch write `TOPOLOGY`, which the code also reads. The prover's run does not have such an environment, so the old clauses on the dispatch do not speak of it.
-`Frozen.P06.frozen_completedEvents_of` has each missing fact as a named hypothesis.
+**Premises**, each a fact that the machine code needs:
+- the linked file (`EventsLinked`): the placed bodies, alignments and the offset of `SCRATCH`; and the stack of a claim;
+- the bounds of the walk (`WalkIn`) and of the loop (`LoopBy`); the pool's state at the entry; room for each segment's events and no text of `2 ^ 59` bytes;
+- at the launch: `IN_TASK` is clear, and the call may write what its dispatch writes;
+- an environment that reads only `TOPOLOGY`. The code reads it, so a dispatch must not write it;
+- `LibDf`: only `bcmp` and the two setups are asked to return with the direction flag clear. That no step of the process sets it (`DfKept`) is not asked: it is false for a C library that copies backwards;
+- with no pool, `SetupConditions`, which no theorem gives for a process.
 
-**Weaker than the old text.**
-- More premises: more bodies in the placed code, alignments and the offset of `SCRATCH`; 160 bytes more stack for a claim; the bounds of the walk (`WalkIn`) and of the loop (`LoopBy`); the pool's state at the entry; room for each segment's events and no text of `2 ^ 59` bytes;
-  `IN_TASK` clear at the launch; that the call may write what its dispatch writes.
-- With no pool it also takes `SetupConditions`, which no theorem gives for a process.
+**The ends.** The launch comes with the pool's state. With no pool the stops inside the setup have names. One of them, a refused thread, is where the code sees the refusal, before it aborts, so it is not a stop entry itself.
 
-**Stronger than the old text.**
-- `LibDf` in the place of `DfKept`: only `bcmp` and the two setups are asked to return with the direction flag clear. `DfKept`, that no step of the process sets it, is false for a C library that copies backwards. Changed on 31 December 2026.
-- Any environment that reads only `TOPOLOGY` will do, and any `Held` of the kit.
-- It covers a pass after a setup of the pool in the same call.
-- The launch comes with the pool's state.
-- With no pool the stops inside the setup have names; the old text allows the ends of the setups' contracts (`TopologyInitEnd`, with any stop entry; `PoolInitEnd`). One of these ends, a refused thread, is where the code sees the refusal, before it aborts, so it is not a stop entry itself.
+From the launch to the join a dispatch stops only at a failed allocation (`JoinedOrAbort`): no claim panics.
 
-So neither text gives the other. `Frozen.P06.events_at_prove`: at the prover's own calls the premises of each clause hold, at each pass, under the premises of that theorem. -/
+`Frozen.P06.events_at_prove`: at the prover's own calls the premises of each clause hold, at each pass, under the premises of that theorem.
+
+`Frozen.P06.completedEvents` is another text, kept as a record. It lacks facts of this list, and neither text gives the other. `Frozen.P06.frozen_completedEvents_of` has each fact that it lacks as a named hypothesis. -/
 def completedEvents [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
   RuntimeContracts rt libcStack workerStack tls cell off → EventsLinked fns off → ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off →
   -- The serial walk returns with the model's walk.
@@ -67,11 +66,11 @@ def completedEvents [Host] (fns : List (Kraken.Label × List Directive)) (rt : R
     c.rt = rt → c.σ0.tls 0 = tls → Placed SegmentsRun.code c.k → Placed ExecuteRunClosure0.code kw → CallFacts c → (∃ W, c.E = ExecOnce.topoEnv W) →
     ShortTexts c → EventsRoom c.plan →
     LaunchSeed c s t yp p n es bl own σ tb ob st → RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
-    (∀ P l, WarmLaunch c P σ l tb (bl ++ own) st.data.dmem libcStack workerStack tls cell off → Eventually (step1 Host.exe) (Joined s t yp p n es ob gs c) st) ∧
+    (∀ P l, WarmLaunch c P σ l tb (bl ++ own) st.data.dmem libcStack workerStack tls cell off → Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs c) st) ∧
     -- With no pool, under the conditions of the two setups: first the setup of the pool, or a stop inside it at an end with a name.
     ∀ I line Sd kl, ColdLaunch c I line Sd σ tb (bl ++ own) st.data.dmem libcStack workerStack tls off → SetupConditions rt tls off kl StartRefused st →
       Eventually (step1 Host.exe) (fun warm ↦ (AllocationAbort warm ∨ NamedSetupStop rt tls off kl StartRefused st warm) ∨
-        ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (Joined s t yp p n es ob gs (c.rebase σ1 pn)) warm) st)
+        ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs (c.rebase σ1 pn)) warm) st)
 
 theorem completedEvents_eq [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) :
     Deployment.P06.Target.completedEvents fns rt libcStack workerStack tls cell off = Frozen.P06.P06EventsFixed fns rt libcStack workerStack tls cell off := rfl

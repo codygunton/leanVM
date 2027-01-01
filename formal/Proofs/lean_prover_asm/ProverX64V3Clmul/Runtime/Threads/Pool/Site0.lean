@@ -25,7 +25,7 @@ on the site's own state, whatever the other threads write.
   reads only the call's stack and the 8 bytes above its return address and writes only `libWr` with its `errno`
   word (`FutexCalls`), its buffer empty; the library's state stays.
 
-What stays for `hC` at a site (HANDOFF): thread 0's position through the window (`J` on its view kept by the others'
+What stays open for `hC` at a site: thread 0's position through the window (`J` on its view kept by the others'
 moves: `QuietOpen.others` under `OthersOpen`, `QuietWait.others` under `OthersWait`, discharged from the others'
 footprints); its buffer (the
 opening's stores to `exited` and the entry word until the bump drains them; after `drain`, `drain`'s writes until the

@@ -8,6 +8,7 @@ public import ProverX64V3Clmul.Calib.Run
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
 public import NativeRustcX64.KeccakF.Bytes
 public import ProverAsm.Runtime.X64.CallRule
+public import ProverAsm.Runtime.X64.Reach
 
 /-!
 # A padding row by `calloc`
@@ -18,8 +19,8 @@ capacity `n`, the buffer and the length `n` to `out` (RDI) and returns `out` (`b
 `alloc::raw_vec::handle_error`, a stop entry (`b3`).
 
 - `PadCode`: such a function's blocks in the program and their runs, which each instance checks (`Tables.Padding`);
-- `pad_run`: from `PadPre`, the function returns with `PadPost` (the call of `calloc` between `m1` and `m2`, `out`
-  written) or reaches the stop entry;
+- `pad_runN`: from `PadPre`, the function returns with `PadPost` (the call of `calloc` between `m1` and `m2`, `out`
+  written) or reaches the stop entry after its `calloc` answered `0` (`CallocFail`); `pad_run` forgets the cause;
 - `paddingPost_of`: `PadPost` is `Table::padding`'s postcondition, the vector of `n` zeros fresh.
 -/
 
@@ -111,6 +112,21 @@ def PadPost [Kraken.Labels] (rt : Runtime) (Sc j : Nat) (σ : RtState) (n : Nat)
     UsizeAt m'.dmem out n ∧ UsizeAt m'.dmem (out + 8#64) (reg m2 .rax).toNat ∧ UsizeAt m'.dmem (out + 16#64) n ∧
     reg m' .rax = out ∧ m'.df = m2.df ∧ (∀ q ∈ savedRegs, m'.regs.get64 q = m.regs.get64 q) ∧
     ((∀ a, InRange out 24 a → ¬ InRange (reg m2 .rax) (8 * n) a) → BytesAt m'.dmem (reg m2 .rax) row)
+
+/-- **A failed `calloc` stop**, of the run from `s0`: the machine is at `handle_error` with RDI not `0`
+(`FailStop`), after a call of `calloc` on the run from `s0`, returning to some `e`, answered `0`. -/
+def CallocFail [Host] (s0 st : MachineState) : Prop :=
+  FailStop st ∧ ∃ e, AnsweredVia s0 "calloc" e (· = 0) (fun _ _ ↦ True) st
+
+/-- **A contract whose run stops only at a failed `calloc`** of the run (`CallocFail`). -/
+def SpecOrCalloc [Host] (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ CallocFail ⟨m, entry⟩ st) ⟨m, entry⟩
+
+/-- `SpecOrCalloc` without the cause. -/
+theorem SpecOrCalloc.fail [Host] {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+    (h : SpecOrCalloc entry P Q) : SpecOrFail entry P Q :=
+  fun m hm ↦ (h m hm).mono fun _ h ↦ h.imp_right (·.1)
 
 end
 
@@ -214,11 +230,11 @@ theorem findWrite_skip {r o i : Nat} {w : Write} {ws : List Write}
 
 variable [Host] {k k3 n : Nat} {lbl : Label} {b0 b1 b2 b3 : List Directive}
 
-/-- **The padding's run**: from `PadPre` with `S` bytes of stack, `Sc + 16` of them for `calloc`'s contract, the
-function returns with `PadPost` or reaches `handle_error`. -/
-theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc)
+/-- **The padding's run, its failure named**: from `PadPre` with `S` bytes of stack, `Sc + 16` of them for
+`calloc`'s contract, the function returns with `PadPost` or reaches `handle_error` after its `calloc` answered `0`. -/
+theorem pad_runN (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc)
     (hS : Sc + 16 ≤ S) (hn : 0 < n) (σ : RtState) :
-    SpecOrFail (Host.addrOf k) (PadPre rt S σ) (PadPost rt Sc 16 σ n (List.replicate (8 * n) 0)) := by
+    SpecOrCalloc (Host.addrOf k) (PadPre rt S σ) (PadPost rt Sc 16 σ n (List.replicate (8 * n) 0)) := by
   intro m ⟨hrt, hdf, hom, honw, hoap, hgot, hono⟩
   obtain ⟨S0, hx0, hmem0, hrsp1, hrdi1, hrsi1, hrbx1, hkr1⟩ := hc.head
   obtain ⟨S1, hx1, ⟨S2, hx2, hmem2, hrsp4, hrax4, hrbx4, hkr4⟩, S3, hx3, hrdi3⟩ := hc.tst
@@ -243,7 +259,7 @@ theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat
   let env := gotEnv 16 m (Host.addrOf (k + b0.length)).toBitVec
   obtain ⟨hwf, hm⟩ := gotEntry_ok (F := 16) hst (by omega) hom (by unfold NoWrap; omega) hoap hgot
     (Host.addrOf (k + b0.length)).toBitVec
-  refine exec_then (R := _) hc.in0 hx0 hwf (fun _ _ ↦ rfl) hm fun st hm1 hpc ↦ ?_
+  refine exec_thenReach hc.in0 hx0 hwf (fun _ _ ↦ rfl) hm fun st hm1 hpc hr1 ↦ ?_
   have ersp : rspOf st.data = rspOf m - 16#64 := by
     show st.data.regs.get64 .rsp = _
     rw [hm1.regs _ _ hrsp1]; exact BitVec.add_zero _
@@ -277,7 +293,8 @@ theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat
     rw [erdi, ersi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := hc.bound; omega)]
     show 0 < 8 * n * 1
     omega
-  refine call_then hpc (hcal σ) ⟨hpre, hpos, ProverAsm.Runtime.CallRule.sub (n := 16) hdf ersp (by decide) hdf1⟩ fun st' hpc' hrsp' ⟨hcp, hdf2⟩ ↦ ?_
+  refine call_thenReach hpc (hcal σ) ⟨hpre, hpos, ProverAsm.Runtime.CallRule.sub (n := 16) hdf ersp (by decide) hdf1⟩
+    fun st' hpc' hrsp' ⟨hcp, hdf2⟩ hr2 ↦ ?_
   obtain ⟨σ', ⟨⟨hsv, -, -, hso, -⟩, -⟩, -⟩ := id hcp
   have ersp' : rspOf st'.data = rspOf m - 16#64 + 8#64 := by rw [hrsp', ersp]
   -- The frame above `calloc`'s return address is as the entry block left it.
@@ -325,7 +342,7 @@ theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat
   have hm2 : Match env2 backS st'.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨ersp', (erbx'.trans (BitVec.add_zero _).symm), trivial⟩
       trivial trivial trivial
-  refine exec_at hc.in1 hx1 hwf2 (fun _ h ↦ by cases h) hpc' hm2 fun st2 hm3 hpc2 ↦ ?_
+  refine exec_atReach hc.in1 hx1 hwf2 (fun _ h ↦ by cases h) hpc' hm2 fun st2 hm3 hpc2 hr3 ↦ ?_
   simp only [PcOk] at hpc2
   have ht : tstC.eval env2 = (NativeRustcX64.reg st'.data .rax == 0) := tst_eval _ _ _ _
   by_cases hz : reg st'.data .rax = 0
@@ -333,7 +350,8 @@ theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat
     replace hpc2 : st2.pc = Host.addrOf k3 := by
       simp only [ht, hz, beq_self_eq_true, ↓reduceIte] at hpc2
       rw [hpc2, hc.at3]
-    refine exec_at hc.in3 hx3 hwf2 (fun _ _ ↦ rfl) hpc2 hm3 fun st3 hm4 hpc3 ↦ .done _ (.inr ⟨hpc3.1, ?_⟩)
+    refine exec_atReach hc.in3 hx3 hwf2 (fun _ _ ↦ rfl) hpc2 hm3 fun st3 hm4 hpc3 hr4 ↦ .done _
+      (.inr ⟨⟨hpc3.1, ?_⟩, _, st, st', ⟨hr1, hpc.1, hpc.2⟩, hr2, hpc', hrsp', hz, trivial, hr3.trans hr4⟩)
     rw [show reg st3.data .rdi = _ from hm4.regs .rdi _ hrdi3]
     show BitVec.ofNat 64 8 ≠ 0
     decide
@@ -405,6 +423,13 @@ theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat
       simp only [List.length_replicate] at hi
       rw [hso3 _ (fun h ↦ hap _ h (inRange_add (by have := hc.bound; omega) hi))]
       exact (hzero hz).2 i (by rw [List.length_replicate]; exact hi)
+
+
+/-- **The padding's run**: `pad_runN` without the cause. -/
+theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc)
+    (hS : Sc + 16 ≤ S) (hn : 0 < n) (σ : RtState) :
+    SpecOrFail (Host.addrOf k) (PadPre rt S σ) (PadPost rt Sc 16 σ n (List.replicate (8 * n) 0)) :=
+  (pad_runN hc hcal hS hn σ).fail
 
 end
 
@@ -585,20 +610,27 @@ theorem paddingPost_of [Kraken.Labels] {rt : Runtime} {S Sc j : Nat} {σ : RtSta
     · exact .inr (.inr (.inl (isNone_of_kept hk1 (he ▸ h))))
     · exact h.elim
 
-/-- **A padding by `calloc` meets `Table::padding`'s contract** for a table whose padding row is its `n` zeros, with
-`S` bytes of stack, `Sc + 16` of them `calloc`'s. -/
-theorem padding_spec [Host] {k k3 n : Nat} {lbl : Label} {b0 b1 b2 b3 : List Directive}
+/-- **A padding by `calloc` meets `Table::padding`'s contract**, its failure named, for a table whose padding row is
+its `n` zeros, with `S` bytes of stack, `Sc + 16` of them `calloc`'s. -/
+theorem padding_specN [Host] {k k3 n : Nat} {lbl : Label} {b0 b1 b2 b3 : List Directive}
     (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc) (hS : Sc + 16 ≤ S)
     (hn : 0 < n) {kind : TableKind} (hpad : kind.padding = Array.replicate n 0) (σ : RtState) :
-    SpecOrFail (Host.addrOf k) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) := by
+    SpecOrCalloc (Host.addrOf k) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) := by
   intro m hpre
   have hrt := hpre.1
   obtain ⟨⟨hnw, hap⟩, hown, -⟩ := hpre.2.2.2.2.1.1 _ List.mem_cons_self
   obtain ⟨hgot, -⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := ["calloc"]) hrt hpre.2.2.2.2.1 (by decide)
-  refine (pad_run hc hcal hS hn σ m ⟨hrt, ProverAsm.Runtime.CallRule.of hpre.2.1 hpre.2.2.1, hpre.2.2.2.1, hnw, hap, hgot, hown⟩).mono fun st h ↦
+  refine (pad_runN hc hcal hS hn σ m ⟨hrt, ProverAsm.Runtime.CallRule.of hpre.2.1 hpre.2.2.1, hpre.2.2.2.1, hnw, hap, hgot, hown⟩).mono fun st h ↦
     h.imp (fun h ↦ ⟨h.1, h.2.1, paddingPost_of hpre hS (by rw [hpad, Array.size_replicate]; exact hn)
       (by rw [hpad, Array.size_replicate]; exact hc.bound)
       (by rw [hpad, Array.size_replicate, Array.toList_replicate, flatMap_zero]; exact h.2.2)⟩) id
+
+/-- **A padding by `calloc` meets `Table::padding`'s contract**: `padding_specN` without the cause. -/
+theorem padding_spec [Host] {k k3 n : Nat} {lbl : Label} {b0 b1 b2 b3 : List Directive}
+    (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc) (hS : Sc + 16 ≤ S)
+    (hn : 0 < n) {kind : TableKind} (hpad : kind.padding = Array.replicate n 0) (σ : RtState) :
+    SpecOrFail (Host.addrOf k) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) :=
+  (padding_specN hc hcal hS hn hpad σ).fail
 
 end
 

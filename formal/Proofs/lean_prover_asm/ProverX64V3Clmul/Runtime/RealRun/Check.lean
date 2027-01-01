@@ -66,6 +66,10 @@ structure Premise where
   name : String
   stops : List String := []
   check : Ctx → Verdict × String
+  /-- The check has a lemma that its `true` gives the premise. Without one a `true` is `not checked`; a `FAILS` stays. -/
+  proved : Bool := true
+  /-- The state is not recorded at this premise's place: a theorem gives the premise there, and the check is of that theorem's entry premises. Its name, and what is not covered. -/
+  byThm : Option (String × String) := none
 
 /-- **A row**: its id, the theorem, the stops it needs, its premises. -/
 structure Row where
@@ -75,12 +79,24 @@ structure Row where
   premises : List Premise
   /-- The catalog's work IDs that the row is for; empty: `id`. -/
   work : List String := []
+  /-- The traces that the row is judged on; empty: the standard ones. For a theorem on a state that no standard trace has (a second call in one process). -/
+  traces : List String := []
 
 /-- A premise that a run cannot decide (a contract over all states, a fact of no state). -/
-def Premise.notChecked (name reason : String) : Premise := ⟨name, [], fun _ ↦ (.notChecked reason, "")⟩
+def Premise.notChecked (name reason : String) : Premise := { name, check := fun _ ↦ (.notChecked reason, "") }
 
 /-- A premise that nobody has looked at yet: `run.py complete` reports it as an error. -/
 def Premise.todo (name : String) : Premise := .notChecked name "TODO"
+
+/-- A premise that the theorem `thm` gives, where its entry premises `entry` hold on the record; `note` says what that leaves (`first dispatch only`). It never counts as `holds`. -/
+def Premise.byTheorem (name thm note : String) (entry : List Premise) : Premise :=
+  { name, stops := (entry.flatMap (·.stops)).eraseDups, byThm := some (thm, note), check := fun c ↦
+      match (entry.map fun p ↦ (p.name, p.check c)).find? fun r ↦ match r.2.1 with | .holds => false | _ => true with
+      | none => (.holds, "; ".intercalate ((entry.map fun p ↦ (p.check c).2).filter (!·.isEmpty)))
+      | some r => (match r.2.1 with
+        | .fails v => .fails s!"{thm}'s premise {r.1}: {v}"
+        | .notChecked w => .notChecked s!"open: {thm}'s premise {r.1}: {w}"
+        | v => v, r.2.2) }
 
 /-- The host is missing: the reason that `Ctx.onHost` gives. -/
 def noHost : String := "the layout fails structuralOkExt: no host"
@@ -103,26 +119,50 @@ def verdictOf (b : Bool) (values : String) : Verdict := if b then .holds else .f
 /-- One TSV field: no tab, no newline. -/
 def tsvField (s : String) : String := (s.replace "\t" " ").replace "\n" " "
 
+/-- The key is one of `RtPre` as a whole, whose clause `rt.Inv` no check reads: the output has a line of its own for it. -/
+def invIn (key : String) : Bool := !key.contains '&' && ["RtPre", "rt"].contains ((key.splitOn ".").getLastD "")
+
+/-- The recorded stop is what the request asks for: the place, the arrival, the stop before it, and the other threads still if it asks for that. -/
+def StopReq.madeFor (q : StopReq) (s : Stop) : Bool :=
+  (if q.ret then s.ret else !s.ret && s.sym.any (fun n ↦ q.sym.any fun m ↦ n.contains m) && (match q.directive, q.off with
+    | some d, _ => s.directive == some d
+    | none, o => s.off == some (o.getD 0))) &&
+    s.nth == q.nth && s.after == q.after && s.sameThread == q.sameThread && (!q.alone || s.alone)
+
+/-- The stop `id` of the record, and each one that it comes after, is what the row asks for. -/
+def Row.madeFor (r : Row) (c : Ctx) : Nat → String → Bool
+  | 0, _ => false
+  | n + 1, id => match r.stops.find? (·.id == id) with
+    | none => true
+    | some q => (c.stop id).any q.madeFor && q.after.all (r.madeFor c n)
+
+/-- The record as the row may read it. A stop that was recorded for another request with the same id (an older text of the row) is `not recorded`. -/
+def Row.ctx (r : Row) (c : Ctx) : Ctx := { c with stop := fun id ↦ if r.madeFor c (r.stops.length + 1) id then c.stop id else none }
+
 /-- **The output**: one TSV line per premise: row id, trace, premise, verdict, reason or values, the chosen ghosts. -/
 def Row.lines (r : Row) (trace : String) (c : Ctx) : List String :=
-  r.premises.map fun p ↦
+  let c := r.ctx c
+  r.premises.flatMap fun p ↦
     let (v, ghosts) := p.check c
     let (word, why) := match v with
-      | .holds => ("holds", "")
+      | .holds => match p.byThm with
+        | some (t, note) => ("not checked", s!"by theorem {t}" ++ if note.isEmpty then "" else s!"; {note}")
+        | none => if p.proved then ("holds", "") else ("not checked", "the check says true, and no lemma shows yet that this gives the premise")
       | .fails vs => ("FAILS", vs)
       | .notChecked why => ("not checked", why)
       | .notReached ids => (if ids.all c.rcd.missed.contains then "not reached" else "not recorded", ", ".intercalate ids)
-    "\t".intercalate ([r.id, trace, p.name, word, why, ghosts].map tsvField)
+    let line := fun (l : List String) ↦ "\t".intercalate (l.map tsvField)
+    line [r.id, trace, p.name, word, why, ghosts] :: if word == "holds" && invIn p.name && !r.premises.any (·.name == p.name ++ ".Inv") then [line [r.id, trace, s!"+ {p.name}: rt.Inv", "not checked", "free: rt.Inv, a free predicate", ""]] else []
 
 /-- The reason of a premise that no run decides: what its check answers with no record at all. -/
 def Premise.openReason (p : Premise) : Option String :=
-  match (p.check { rcd := default, host := none, stop := fun _ ↦ none }).1 with
+  if let some (t, _) := p.byThm then some s!"by theorem {t}" else match (p.check { rcd := default, host := none, stop := fun _ ↦ none }).1 with
   | .notChecked why => if why == noHost then none else some why
   | _ => none
 
-/-- What `run.py complete` compares with the theorem: one TSV line per premise: row id, theorem, work IDs, the number of stops, the premise, and the reason if no run decides it. -/
+/-- What `run.py complete` compares with the theorem: one TSV line per premise: row id, theorem, work IDs, the number of stops, the premise, the reason if no run decides it, and the row's own traces. -/
 def Row.keys (r : Row) : List String :=
-  r.premises.map fun p ↦ "\t".intercalate ([r.id, r.thm, ",".intercalate (if r.work.isEmpty then [r.id] else r.work), toString r.stops.length, p.name, (p.openReason).getD ""].map tsvField)
+  r.premises.map fun p ↦ "\t".intercalate ([r.id, r.thm, ",".intercalate (if r.work.isEmpty then [r.id] else r.work), toString r.stops.length, p.name, (p.openReason).getD "", ",".intercalate r.traces].map tsvField)
 
 /-- A stop request as the recorder reads it: one JSON object. -/
 def StopReq.json (q : StopReq) : String :=
@@ -185,6 +225,11 @@ end
 public section
 
 theorem df_of {s : Stop} (h : dfB s = true) : s.data.df = false := by simpa [dfB, Stop.df_data] using h
+
+/-- `callRuleB` is the calling rule. -/
+theorem callRule_of {s : Stop} (h : callRuleB s = true) : ProverAsm.Runtime.CallRule s.data := by
+  rw [callRuleB, Bool.and_eq_true, decide_eq_true_eq] at h
+  exact ⟨by rw [Stop.rsp_data]; exact h.1, df_of h.2⟩
 
 theorem mappedAt_of {s : Stop} {a : BitVec 64} {n : Nat} (h : mappedAtB s a n = true) : Mapped s.data.dmem a n := by
   simp only [mappedAtB, Bool.and_eq_true] at h

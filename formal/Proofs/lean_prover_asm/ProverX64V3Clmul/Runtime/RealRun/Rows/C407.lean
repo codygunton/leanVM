@@ -59,7 +59,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims; look for a premise that hides in it (an existence, a disjunction):
 
-- claim Eventually (step1 exe) (fun st => AtStop st ∨ st.pc = addrOf (k + 3568) ∧ rspOf st.data = rspOf m + 8#64 ∧ TransformPost rt Sr σ T pool wp cell { tbs := sc.tbs, off := sc.off, lines := lines } (keepArgs m0 msg b w buf) (readJobP cx σ0 T sc lanes m0 msg pin a) …
+- claim Eventually (step1 exe) (fun st => AllocAbort st ∨ st.pc = addrOf (k + 3568) ∧ rspOf st.data = rspOf m + 8#64 ∧ TransformPost rt Sr σ T pool wp cell { tbs := sc.tbs, off := sc.off, lines := lines } (keepArgs m0 msg b w buf) (readJobP cx σ0 T sc lanes m0 msg pin a) …
 
 `retOf`: the return address at `transform`'s RSP is the address after the call at 3567 (directive 3568).
 -/
@@ -78,7 +78,7 @@ def rowC407 : Row :=
   let c_p := symOf (ProverX64V3Clmul.Prove.CpuProveExecution.code)
   let s_p := s!"{c_p}@3567"
   let c_t := symOf (ProverX64V3Clmul.Ntt.AdditiveNttF64Transform.code)
-  let s_t := c_t
+  let s_t := c_t ++ "="
   { id := "C4.07", thm := "ProverFV.Draft.C4.KeepWindowReturn", work := ["C4.07"]
     stops := [{ id := s_p, sym := some c_p, directive := some 3567 }, { id := s_t, sym := some c_t, after := some s_p, sameThread := true }]
     premises := [
@@ -118,18 +118,18 @@ def rowC407 : Row :=
       .notChecked "DispatchRt.forall#5" "open: no check written: needs m0 and σ0, the state and the runtime at commit_keeping's start (the pins' start), a stop this row does not ask for",
       .notChecked "DispatchRt.SameThreads" "open: no check written: needs m0 and σ0, the state and the runtime at commit_keeping's start (the pins' start), a stop this row does not ask for",
       .notChecked "exists" "open: no check written: needs m0 and σ0, the state and the runtime at commit_keeping's start (the pins' start), a stop this row does not ask for",
-      .notChecked "TransformPreOnce.forall" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
-      .notChecked "TransformPreOnce.forall#2" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
-      .notChecked "TransformPreOnce.forall#3" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
-      .notChecked "TransformPreOnce.forall#4" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
-      .notChecked "TransformPreOnce.forall#5" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
-      partsPremise "TransformPreOnce.DispatchOff" s_t (fun h R s ↦ letI : Host := h; dispatchOffParts R s tfS) s!"Sr = {tfS}",
-      .notChecked "TransformPreOnce.JobOff" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
-      .notChecked "TransformPreOnce.InTaskOff" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
-      .notChecked "TransformPreOnce.exists" "a contract over all states",
-      .notChecked "TransformPreOnce.SinkAdmissibleOnce" "a contract over all states",
-      partsPremise "TransformPreOnce.CallerMem" s_t (fun h R s ↦ letI : Host := h; callerMemParts R s tfS) s!"Sr = {tfS}; the arguments as the entry holds them (TransformPre ties keepArgs to them)",
-      .notChecked "SinkSpec" "a contract over all states",
+      .notChecked "TransformPreOnceTo.forall" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
+      .notChecked "TransformPreOnceTo.forall#2" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
+      .notChecked "TransformPreOnceTo.forall#3" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
+      .notChecked "TransformPreOnceTo.forall#4" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
+      .notChecked "TransformPreOnceTo.forall#5" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
+      partsPremise "TransformPreOnceTo.DispatchOff" s_t (fun h R s ↦ letI : Host := h; dispatchOffParts R s tfS) s!"Sr = {tfS}",
+      .notChecked "TransformPreOnceTo.JobOff" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
+      .notChecked "TransformPreOnceTo.InTaskOff" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
+      .notChecked "TransformPreOnceTo.exists" "a contract over all states",
+      .notChecked "TransformPreOnceTo.SinkAdmissibleOnceTo" "a contract over all states (the sink's code between the threads, its stops AllocAbort)",
+      partsPremise "TransformPreOnceTo.CallerMem" s_t (fun h R s ↦ letI : Host := h; callerMemParts R s tfS) s!"Sr = {tfS}; the arguments as the entry holds them (TransformPre ties keepArgs to them)",
+      .notChecked "SinkSpecTo" "a contract over all states (the sink's call alone, its stops AllocAbort)",
       .notChecked "Steps" "free: the job readJobP cx σ0 T sc lanes m0 msg pin a, its bytes readJ and heap readHeap: of the ghosts cx, pin, a, msg, which the row does not choose (and of m0)",
       .notChecked "Composes.refl" "free: c.j, a law over all memories (the job is free)",
       .notChecked "Composes.symm" "free: c.j, a law over all memories (the job is free)",

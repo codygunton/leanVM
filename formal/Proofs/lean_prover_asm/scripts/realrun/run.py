@@ -13,11 +13,12 @@ depends CONSTANT ... [--roots FILE]   the statements that rest on these constant
                           reaches. The statements are the names in FILE, one in a line; without it the constants of all rows. Needs the compiled modules; about two minutes
 draft FILE ...            compiles a draft of a statement outside the repository, so that `new-row` and `complete` find its constants
 modules                   the modules that `complete` needs, as arguments of the build
-index                     writes RealRun/Rows.lean from the files in Rows/ (after a merge conflict in it: `git checkout --theirs` it, then `index`)
+index                     writes RealRun/Rows.lean, the list of the rows, from the files in Rows/ (`scripts/rows-gen.py`; git ignores it); each build and the commands that read rows do it too
 test                      the tool's own test: known false premises must fail, and the true ones hold
 
 --rows A,B: these rows alone (a row `test:...` is shown only if it is named). --own NAME: the records of RECORDS/w/NAME, of one worker, in the place of the shared ones, which only
-`--shared` writes. RECORDS is $REALRUN_RECORDS, or ~/.cache/leanvm-realrun; it has guests/ (guests/guests.sh) and elf/ (the linked test programs)."""
+`--shared` writes. A row whose statement is read from a file that has changed since `complete` is `stale text`.
+RECORDS is $REALRUN_RECORDS, or ~/.cache/leanvm-realrun; it has guests/ (guests/guests.sh) and elf/ (the linked test programs)."""
 import argparse, concurrent.futures, datetime, fcntl, glob, hashlib, json, os, re, subprocess, sys, tempfile, textwrap
 H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H]; sys.dont_write_bytecode = True
 import change
@@ -35,6 +36,12 @@ def lean(*a, ok=(0,)):
     if p.returncode not in ok: die(f'realrun {" ".join(a)}: exit {p.returncode}\n{p.stdout[-2000:]}{p.stderr[-2000:]}')
     return p.stdout
 
+def fresh():
+    """Writes the list of the rows, and refuses a program that is older than its sources: a build of the modules alone does not link it again."""
+    index()
+    p = subprocess.run([LAKE, 'build', '--no-build', 'realrun'], cwd=PKG, capture_output=True, text=True)
+    if p.returncode: die(f'{EXE} is not of these sources (lake build realrun)\n{p.stdout[-600:]}{p.stderr[-600:]}')
+
 # the premises of a constant
 
 def places(const):
@@ -50,7 +57,30 @@ def places(const):
         if f.startswith(DRAFTS): o.append((full, PKG, os.path.relpath(f, DRAFTS)[:-5]))
         elif f.startswith(FORMAL + '/Bridge/'): o.append((full, PKG, 'Bridge.' + os.path.relpath(f, FORMAL + '/Bridge')[:-5].replace('/', '.')))
         else: p = '/'.join(f.split('/')[:len(FORMAL.split('/')) + 2]); o.append((full, p if p.endswith('prover_end') else PKG, os.path.relpath(f, p)[:-5].replace('/', '.')))
-    return [(p, m) for full, p, m in o if full or not any(x[0] for x in o)]
+    o = [x for x in o if x[0] or not any(y[0] for y in o)]; landed = [x for x in o if not os.path.exists(f'{DRAFTS}/{x[2]}.lean')]   # a landed statement goes before its draft
+    return [(p, m) for _, p, m in landed or o]
+
+sha = lambda f: hashlib.sha256(open(f, 'rb').read()).hexdigest()
+plain = lambda f: os.path.basename(f)[:-5].replace('.', '_').replace('-', '_')   # a draft's module
+def text(const):
+    """The file that the statement was read from, and its hash: what `stale` compares."""
+    ps = places(const)
+    if not ps: return {}
+    p, m = ps[0]
+    if os.path.exists(f'{DRAFTS}/{m}.lean'): return dict(file=f'draft:{m}', text=sha(f'{DRAFTS}/{m}.lean'))
+    f = f'{FORMAL}/{m.replace(".", "/")}.lean' if m.startswith('Bridge.') else f'{p}/{m.replace(".", "/")}.lean'
+    return dict(file=os.path.relpath(f, FORMAL), text=sha(f))
+
+def stale(k):
+    """Why the keys `k` (of keys.json) are not about the current statement: another draft in RECORDS/drafts, another file here, or a newer one on the main branch."""
+    if 'text' not in k: return 'not compared with the current text: run.py complete'
+    f = k['file']
+    if f.startswith('draft:'):
+        cur = [g for g in glob.glob(f'{R}/drafts/*.lean') if plain(g) == f[6:]]
+        return '' if cur and sha(cur[0]) == k['text'] else f'stale text: the draft {f[6:]} is another one now: run.py draft, then complete'
+    if not os.path.exists(f'{FORMAL}/{f}') or sha(f'{FORMAL}/{f}') != k['text']: return f'stale text: {f} is another one here: run.py complete'
+    git = lambda *a: subprocess.run(['git', '-C', FORMAL, *a], capture_output=True, text=True); main = 'fork/prover-fv/main'; base = git('merge-base', 'HEAD', main).stdout.strip()
+    return f'stale text: main has a newer {f}: merge it, then run.py complete' if base and git('diff', '--quiet', base, main, '--', f'./{f}').returncode == 1 else ''
 
 SHORT = lambda t: re.sub(r'(?:[A-Za-z_]\w*\.)+(?=[A-Za-z_]\w*)', lambda m: '' if m[0][0].isupper() else m[0], t)
 def lean_path():
@@ -107,6 +137,8 @@ def compare(names, j):
             if k in seen: err.append(f'double: {k}')
             seen[k] = why
             if why == 'TODO': err.append(f'to do: {k}')
+            elif why.startswith('by theorem '):
+                if not places(why[11:]): err.append(f'{k}: no source declares {why[11:]}')
             elif why and any(ps[x]['kind'] == 'plain' for x in down(k)): err.append(f'not checked as a whole, but it has parts that a run can show: {k} ({", ".join(down(k))})')
             elif why and ps[k]['kind'] == 'plain': odd.append(f'{k}: {why}')
     for k, p in ps.items():
@@ -119,7 +151,7 @@ def compare(names, j):
 def row_keys(rows):
     o = {}
     for l in lean('--keys', *rows).splitlines():
-        row, thm, work, stops, name, why = l.split('\t'); o.setdefault(row, dict(thm=thm, work=work, stops=int(stops), names=[]))['names'].append((name, why))
+        row, thm, work, stops, name, why, own = l.split('\t'); o.setdefault(row, dict(thm=thm, work=work, stops=int(stops), names=[], traces=own.split(',') if own else []))['names'].append((name, why))
     return o
 
 def judge(thm, names, j):
@@ -131,7 +163,7 @@ def complete(rows):
     rs = {r: x for r, x in row_keys(rows).items() if not hidden(r)}; js = premises([x['thm'] for x in rs.values()]); bad = 0; state = {}
     for r, x in rs.items():
         j = js[x['thm']]; s, err, odd = judge(x['thm'], x['names'], j); bad += bool(err)
-        if 'is not compiled here' not in j.get('error', ''): state[r] = s
+        if not re.search('is not compiled here|no source declares it', j.get('error', '')): state[r] = dict(state=s, **text(x['thm']))
         print(f'{r}: ' + (f'ok, {len(j["premises"])} keys of {x["thm"]}' if s == 'ok' else s))
         for e in err: print(f'  ERROR {e}')
         for e in odd: print(('  look: ' if re.search(': (free: |a statement on the model)', e) else '  OPEN ') + e)
@@ -141,23 +173,30 @@ def complete(rows):
 def save_keys(state):
     with locked('keys.json') as p:
         old = json.load(open(p)) if os.path.exists(p) else {}
-        old.update({r: dict(state=s, time=now()) for r, s in state.items()}); json.dump(old, open(p, 'w'), indent=0)
+        old.update({r: dict(s, time=now()) for r, s in state.items()}); json.dump(old, open(p, 'w'), indent=0)
 
 def table(name): return [l.rstrip('\n').split('\t') for l in open(f'{R}/{name}')] if os.path.exists(f'{R}/{name}') else []
 
-def line(row, work, thm, ls, state, t):
-    """The line of rows.tsv."""
-    res = result(ls)
-    if state != 'ok': res[0] = dict([('passed', 'partly'), ('nothing to run', 'not yet run')]).get(res[0], res[0])   # a missing or an open premise is no pass
-    return [row, work, thm, *res, str(len({l[2] for l in ls if l[3] == 'not checked'})), t, state]
+FREE = ('free: ', 'a statement on the model', 'a contract ')
+OPEN = ('by theorem ', 'the check says true', 'the rest holds', 'holds of the masked state', 'holds of the view', 'open: ')   # the answers of a check that saw the record
+
+def line(row, work, thm, ls, state, t, names=(), traces=()):   # the last field: check_hash
+    """The line of rows.tsv. `names`: the row's premises, with the reason of each that no run decides; any other `not checked` was decided on the record, and its row is no pass. `traces`: the row's own."""
+    if traces: ls = [l for l in ls if l[1] in traces]
+    res = result(ls, traces); never = {n for n, why in names if why and not why.startswith('by theorem ') and not (n.startswith('+ ') and not why.startswith(FREE))}; late = [l for l in ls if l[3] == 'not checked' and not l[4].startswith('free: ') and (l[2] not in never if names else l[4].startswith(OPEN))]
+    if state != 'ok' or late: res[0] = dict([('passed', 'partly'), ('nothing to run', 'not yet run')]).get(res[0], res[0])   # a missing or an open premise is no pass
+    if state.startswith('stale text'): res[0] = 'stale text'
+    return [row, work, thm, *res, str(len({l[2] for l in ls if l[3] == 'not checked'})), t, state, ','.join(sorted({l[4][11:].split('; ')[0] for l in ls if l[4].startswith('by theorem ')})), *next((l[7:10] for l in ls if len(l) > 9), [''] * 3)]
+
+def own_traces(score): return [n for n in score.partition(' on ')[2].split(',') if n]   # of a row that this checkout does not have
 
 def again():
     """All rows of results.tsv, of all checkouts, judged anew by this version."""
-    ls = table('results.tsv'); rs = [r for r in table('rows.tsv') if any(l[0] == r[0] for l in ls)]; js = premises([r[2] for r in rs]); out = []; state = {}
+    ls = table('results.tsv'); rs = [r for r in table('rows.tsv') if any(l[0] == r[0] for l in ls)]; js = premises([r[2] for r in rs]); out = []; state = {}; here = row_keys([])
     for r in rs:
-        mine = [l for l in ls if l[0] == r[0]]; names = list(dict.fromkeys((l[2], l[4] if l[3] == 'not checked' else '') for l in mine if l[1] == mine[0][1])); s = judge(r[2], names, js[r[2]])[0]
+        mine = [l for l in ls if l[0] == r[0]]; names = list(dict.fromkeys((l[2], re.sub(r'^(by theorem [^;]*).*', r'\1', l[4]) if l[3] == 'not checked' else '') for l in mine if l[1] == mine[0][1])); s = judge(r[2], names, js[r[2]])[0]
         if 'is not compiled here' in js[r[2]].get('error', ''): s = 'not compiled here'
-        state[r[0]] = s; out.append(line(r[0], r[1], r[2], mine, s, r[8])); print(f'{r[0]}: {r[3]} -> {out[-1][3]}; keys: {s}')
+        k = dict(state=s, **text(r[2])); state[r[0]] = k; s = stale(k) or s; out.append(line(r[0], r[1], r[2], mine, s, r[8], here.get(r[0], {}).get('names', ()), here[r[0]]['traces'] if r[0] in here else own_traces(r[4]))); print(f'{r[0]}: {r[3]} -> {out[-1][3]}; keys: {s}')
     save_keys(state); merge('rows.tsv', out, 1)
 
 def forget(ids):
@@ -230,34 +269,8 @@ end ProverX64V3Clmul.Runtime.RealRun.Rows
     open(path, 'w').write(text); index(); print(f'{path}: {len(o)} lines to fill, {len(j["premises"])} keys')
 
 def index():
-    l = []
-    for f in sorted(glob.glob(RR + '/Rows/*.lean')):
-        l += [(os.path.basename(f)[:-5], d if not many else '*' + d) for d, many in re.findall(r'^def ([^\s:]+) : (List )?Row\b', open(f).read(), re.M)]
-    l.sort(key=lambda x: x[0] != 'Host'); mods = dict.fromkeys(m for m, _ in l); nl = chr(10)
-    open(RR + '/Rows.lean', 'w').write(f"""module
-
-public import ProverX64V3Clmul.Runtime.RealRun.Load
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.Kit
-{nl.join('public import ProverX64V3Clmul.Runtime.RealRun.Rows.' + (m if re.fullmatch('[A-Za-z_][A-Za-z0-9_]*', m) else f'«{m}»') for m in mods)}
-
-/-!
-# The rows of the real-run check
-
-Written by `scripts/realrun/run.py index` from the files in `Rows/`: each `def NAME : Row` or `List Row`. A row with the local stop names of `Kit.lean` (`entry`, `site`, `callee`) gets the record's.
--/
-
-namespace ProverX64V3Clmul.Runtime.RealRun
-
-@[expose] public section
-
-/-- **The rows.** -/
-def rows : List Row := ([
-{(',' + nl).join('  Rows.' + d for _, d in l if d[0] != '*')}]{''.join(' ++' + nl + '  Rows.' + d[1:] for _, d in l if d[0] == '*')}).map Rows.Row.named
-
-end
-
-end ProverX64V3Clmul.Runtime.RealRun
-""")
+    """Writes the list of the rows (`scripts/rows-gen.py`)."""
+    subprocess.run([sys.executable, '-I', PKG + '/scripts/rows-gen.py'], check=True, stdout=subprocess.DEVNULL)
 
 def draft(files):
     """`lean -o` for each file, in the order given and then what they need; nothing goes into the repository."""
@@ -308,21 +321,72 @@ def record(names, rows, folder):
             subprocess.run(['rm', '-rf', out], check=True); os.rename(out + '.new', out)
             if folder == R: subprocess.run(['chmod', '-R', 'a-w', out], check=True)   # the shared ones
 
-def lines(where, rows): return [l.split('\t') for l in lean('--check', where, *rows, ok=(0, 1)).splitlines()]
+PARALLEL = 8   # a record of `recursion` takes about 3 GB in each process
+def lines(where, rows, only=None):
+    """The answers of the rows (`only`: of these), each row in a process of its own: one row can take minutes."""
+    all_ = [d for l in lean('--defs').splitlines() for d in l.split('\t')[1].split(',')]
+    if rows and (gone := [r for r in rows[1].split(',') if r not in all_]): die(f'no such row: {", ".join(gone)} (after a merge: run.py index, then build)')
+    ids = [d for d in all_ if (not rows or d in rows[1].split(',')) and (only is None or d in only)]
+    with concurrent.futures.ThreadPoolExecutor(PARALLEL) as ex: return [l.split('\t') for o in ex.map(lambda i: lean('--check', where, '--rows', i, ok=(0, 1)), ids) for l in o.splitlines()]
 
-def result(ls):
-    """What rows.tsv says of a row, from its lines on the standard traces."""
-    by = {n: {l[3] for l in ls if l[1] == n} for n in STANDARD}; bad = [n for n in STANDARD if 'FAILS' in by[n]]; late = [n for n in STANDARD if by[n] & {'not reached', 'not recorded'}]
-    good = [n for n in STANDARD if 'holds' in by[n] and n not in bad + late]; every = set().union(*by.values())
-    word = 'failed' if bad else 'not yet run' if any(l[4] == 'TODO' for l in ls) else 'nothing to run' if every == {'not checked'} else 'passed' if len(good) == len(STANDARD) else 'partly' if good else 'not yet run'
-    return [word, f'{len(good)}/{len(STANDARD)}', ','.join(bad), ','.join(late)]
+class current:
+    """The record in `folder` with the image for this checkout's function lists: the image is made from the program alone, so a list that got a function since the run makes no record old. For another program it is."""
+    def __init__(s, folder, n):
+        from record import image
+        s.dir = None; s.folder = folder; elf = os.path.realpath(f'{R}/elf/{T[n]["elf"]}'); sha = hashlib.sha256(open(elf, 'rb').read()).hexdigest()
+        if not os.path.exists(folder + '/record.json'): die(f'{folder}: no record')
+        if f'"binary_sha256": "{sha}"' not in open(folder + '/record.json').read(): die(f'{folder}: stale record, of another program than {elf}: record again')
+        s.image = image(elf)
+    def __enter__(s):
+        if open(s.image).read() == open(s.folder + '/image.json').read(): return s.folder
+        s.dir = tempfile.TemporaryDirectory(dir=R)
+        for f in os.listdir(s.folder): os.symlink(s.image if f == 'image.json' else f'{s.folder}/{f}', f'{s.dir.name}/{f}')
+        return s.dir.name
+    def __exit__(s, *_): s.dir and s.dir.cleanup()
+
+def checked(folder, n, rows, only=None):
+    with current(f'{folder}/{n}', n) as d: return lines(d, rows, only)
+
+def plan(names, info):
+    """The traces to check, each with its rows (`None`: all). Without names, a row with traces of its own is checked on these, and the others on the standard ones."""
+    if names: return [(n, None) for n in names]
+    own = {r: x['traces'] for r, x in info.items() if x['traces']}; rest = [r for r in info if r not in own]
+    return ([(n, rest if own else None) for n in STANDARD] if rest else []) + [(n, [r for r in own if n in own[r]]) for n in dict.fromkeys(n for ns in own.values() for n in ns)]
+
+def absent(n, only, info): return [[r, n, p, 'not recorded', f'no record of {n}', ''] for r in only for p in dict.fromkeys(p for p, _ in info[r]['names'])]
+
+def result(ls, traces=()):
+    """What rows.tsv says of a row, from its lines on the standard traces, or on its own: then the score names them (`1/1 on twice`)."""
+    names = traces or STANDARD
+    by = {n: {l[3] for l in ls if l[1] == n} for n in names}; bad = [n for n in names if 'FAILS' in by[n]]; late = [n for n in names if by[n] & {'not reached', 'not recorded'}]
+    good = [n for n in names if 'holds' in by[n] and n not in bad + late]; every = set().union(*by.values())
+    word = 'failed' if bad else 'not yet run' if any(l[4] == 'TODO' for l in ls) else 'nothing to run' if every == {'not checked'} else 'passed' if len(good) == len(names) else 'partly' if good else 'not yet run'
+    return [word, f'{len(good)}/{len(names)}' + (f' on {",".join(traces)}' if traces else ''), ','.join(bad), ','.join(late)]
+
+def hashes():
+    """check_hash of each row (`cli/CheckHash.lean`), once for each build of the program."""
+    store = PKG + '/.lake/build/check_hash.json'; mark = str(os.stat(EXE).st_mtime_ns)
+    if os.path.exists(store) and (o := json.load(open(store)))['mark'] == mark: return o['rows']
+    defs = [l.split('\t') for l in lean('--defs').splitlines()]; lib = PKG + '/.lake/build/lib/lean/ProverX64V3Clmul/Runtime/RealRun'
+    with tempfile.NamedTemporaryFile('w') as f:
+        f.write('\n'.join(sorted(glob.glob(lib + '/**/*.olean', recursive=True))) + '\n'); f.flush()
+        p = subprocess.run([os.path.expanduser('~/.elan/bin/lean'), '--run', PKG + '/cli/CheckHash.lean', f.name, *(d for d, _ in defs)], cwd=PKG, capture_output=True, text=True)
+    if p.returncode: die(f'cli/CheckHash.lean: {p.stdout[-1000:]}{p.stderr[-2000:]}')
+    by = dict(l.split('\t') for l in p.stdout.splitlines()); o = {i: by[d] for d, ids in defs for i in ids.split(',')}; json.dump(dict(mark=mark, rows=o), open(store, 'w')); return o
+
+def origin():
+    """The commit of this checkout, `+` after it if the check's code has changes that are not committed; and the file of each row."""
+    git = lambda *a: subprocess.run(['git', '-C', PKG, *a], capture_output=True, text=True).stdout.strip(); at = {}
+    for f in glob.glob(RR + '/Rows/*.lean'): at.update((d, os.path.relpath(f, PKG)) for d in re.findall(r'^def ([^\s:]+) : (?:List )?Row\b', open(f).read(), re.M))
+    return git('rev-parse', 'HEAD') + ('+' if git('status', '--porcelain', '--', 'ProverX64V3Clmul/Runtime/RealRun') else ''), {i: at.get(l.split('\t')[0].split('.')[-1], '') for l in lean('--defs').splitlines() for i in l.split('\t')[1].split(',')}
 
 def check(names, rows, folder):
-    t = now(); all_ = [l + [t] for n in names for l in lines(f'{folder}/{n}', rows) if rows or not l[0].startswith('test:')]; info = row_keys(rows)
+    t = now(); H_ = hashes(); commit, at = origin(); info = row_keys(rows); got = lambda n, only: absent(n, only, info) if only and n not in STANDARD and not os.path.exists(f'{folder}/{n}/record.json') else checked(folder, n, rows, only)
+    all_ = [l + [t, H_.get(l[0], ''), commit, at.get(l[0], '')] for n, only in plan(names, info) for l in got(n, only) if rows or not l[0].startswith('test:')]
     for l in all_: print('\t'.join(l[:6]))
     show = [l for l in all_ if not hidden(l[0])]; merge('results.tsv', show, 2)
     old = table('results.tsv'); keys = json.load(open(R + '/keys.json')) if os.path.exists(R + '/keys.json') else {}
-    out = [line(row, info[row]['work'], info[row]['thm'], [l for l in old if l[0] == row], keys.get(row, {}).get('state', 'not compared: run.py complete'), t) for row in dict.fromkeys(l[0] for l in show)]
+    out = [line(row, info[row]['work'], info[row]['thm'], [l for l in old if l[0] == row], (stale(keys[row]) or keys[row]['state']) if row in keys else 'not compared: run.py complete', t, info[row]['names'], info[row]['traces']) for row in dict.fromkeys(l[0] for l in show)]
     merge('rows.tsv', out, 1); print()
     for o in out: print(f'{o[0]}: {o[3]} {o[4]}' + (f', FAILS in {o[5]}' if o[5] else '') + (f', not reached or not recorded in {o[6]}' if o[6] else '') + f'; not checkable by a run: {o[7]}; keys: {o[9]}')
     return any(l[3] == 'FAILS' and not l[0].startswith('test:') for l in all_)
@@ -340,6 +404,11 @@ def test():
                 b, a = before.get((row, p)), after.get(p)
                 ok = b is not None and a is not None and a[3] == 'FAILS' and b[3] == {True: 'holds', False: 'FAILS', None: 'not checked'}[held]; bad += not ok
                 print(f'{"ok " if ok else "BAD"} {what}: {row}, {p}: {b and b[3]} before, {a and a[3]} after ({a and a[4]})')
+    line_ = lambda n, v: ['R', n, 'h', v, '', '']
+    for what, ls, own, want in [('a row on its own trace', [line_('twice', 'holds')], ['twice'], ['passed', '1/1 on twice']), ('its record is missing', [], ['twice'], ['not yet run', '0/1 on twice']),
+            ('its stop is not recorded', [line_('twice', 'holds'), line_('twice', 'not recorded')], ['twice'], ['not yet run', '0/1 on twice']), ('another trace does not count for it', [line_(n, 'holds') for n in STANDARD], ['twice'], ['not yet run', '0/1 on twice']),
+            ('a row without traces', [line_(n, 'holds') for n in STANDARD], [], ['passed', f'{len(STANDARD)}/{len(STANDARD)}'])]:
+        r = line('R', 'R', 't', ls, 'ok', '', (), own)[3:5]; bad += r != want; print(f'{"ok " if r == want else "BAD"} the score, {what}: {" ".join(r)}')
     print('the tool refuses each false premise' if not bad else f'{bad} cases are wrong'); return bad > 0
 
 if __name__ == '__main__':
@@ -347,12 +416,13 @@ if __name__ == '__main__':
     ap.add_argument('do', choices='new-row complete record check rows forget premises depends draft modules index test'.split()); ap.add_argument('names', nargs='*')
     for x in ('rows', 'own', 'id', 'work', 'stop'): ap.add_argument('--' + x)
     ap.add_argument('--roots'); ap.add_argument('--shared', action='store_true'); a = ap.parse_args(); rows = ['--rows', a.rows] if a.rows else []
+    if a.do in ('record', 'check', 'complete', 'test'): fresh()
     if a.do in ('record', 'check'):
         names = a.names or STANDARD; folder = f'{R}/w/{a.own}' if a.own else R
         if any(n not in T for n in names): die(f'the traces are {", ".join(T)}')
         if a.do == 'record' and bool(a.own) == a.shared: die('record --own NAME (or --shared, for the owner of the shared records)')
         if a.shared and rows: die('the shared records have the stops of all rows')
-        sys.exit(record(names, rows, folder) if a.do == 'record' else check(names, rows, folder))
+        sys.exit(record(names, rows, folder) if a.do == 'record' else check(a.names, rows, folder))
     if a.do == 'new-row': sys.exit(new_row(a.names[0], a.id or die('--id'), (a.work or a.id).split(','), a.stop) if len(a.names) == 1 else die('one constant'))
     if a.do == 'premises':
         for j in premises(a.names).values():

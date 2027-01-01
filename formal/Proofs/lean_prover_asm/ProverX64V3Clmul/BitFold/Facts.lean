@@ -182,9 +182,6 @@ def Ret (c : Call) (st : MachineState) : Prop :=
     UsizeAt st.data.dmem (off c.out 24) (24 * c.nc) ∧ UsizeAt st.data.dmem (off c.out 32) N.toNat ∧ UsizeAt st.data.dmem (off c.out 40) (24 * c.nc) ∧
     UsizeAt st.data.dmem (off c.out 48) c.nc ∧ TabsAt c T c.nc st.data.dmem ∧ NibsAt c N (24 * c.nc) st.data.dmem
 
-/-- The return, or a stop. -/
-def Q (c : Call) (st : MachineState) : Prop := Ret c st ∨ AtStop st
-
 /-! ## The calls of `malloc` -/
 
 /-- **At a call of `malloc`** for `n` bytes, the runtime at `σ'` and the function's blocks `bl`. -/

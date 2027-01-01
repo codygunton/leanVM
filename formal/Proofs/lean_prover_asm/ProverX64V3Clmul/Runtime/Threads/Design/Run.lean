@@ -1,8 +1,7 @@
 /-!
 # The threads of the prover's process: the run relation, with store buffers (DESIGN DRAFT)
 
-Not trusted, not used: no proof rests on this file until the coordinator and Cody have read
-`docs/ai/prover-fv/drafts/live/THREADS.md`. It states how a process of several threads steps, for any machine
+Not trusted: no proof of a row of the plan may rest on this file yet. It states how a process of several threads steps, for any machine
 whose one-thread step is given (`Arch`); `X64.lean` gives the x86-64 instance. The store buffers are IN the model:
 everything is proved over it, and nothing rests on a reduction to sequential consistency.
 
@@ -221,7 +220,9 @@ entries in two named sets, `Abort` (those that end the process) and `Panic` (the
   ends the process at `n` (at a place of `Abort`; a panic is no such end); up to `n` thread 0 is never at a place of
   `Avoid` (P.08's cuts of the prover's own code);
 - after the end: `Keep r n k` holds at EVERY moment `k` from `n` on, up to the first state in `Open` (the next
-  opening). `Keep` takes the run and the end `n`, not only the state: what it protects may depend on what a thread
+  opening) and up to the first state in which a thread stands at a stop entry (`Abort` or `Panic`, the safety
+  clause's set; that state included, as in `ReachPre`): after a stop nothing is said of any thread, thread 0
+  included. `Keep` takes the run and the end `n`, not only the state: what it protects may depend on what a thread
   did since the end (the blocks thread 0 allocated or freed). -/
 def Ends (A : Arch L M B G) (Abort Panic : L → Prop) (S0 : Sys L M B G) (Out : L → Prop)
     (Q Open : Sys L M B G → Prop) (Keep : Run A → Nat → Nat → Prop) (Avoid : L → Prop) : Prop :=
@@ -230,7 +231,8 @@ def Ends (A : Arch L M B G) (Abort Panic : L → Prop) (S0 : Sys L M B G) (Out :
   ∀ r : Run A, r.s 0 = S0 → r.Fair → ∃ n,
     (∀ k < n, ∀ t, (r.s k).thr 0 = some t → ¬ Out t.st) ∧ (∀ k ≤ n, ∀ t, (r.s k).thr 0 = some t → ¬ Avoid t.st) ∧
     (((∃ t, (r.s n).thr 0 = some t ∧ Out t.st) ∧ Q (r.s n) ∧
-        ∀ k, n ≤ k → (∀ j, n ≤ j → j ≤ k → ¬ Open (r.s j)) → Keep r n k) ∨
+        ∀ k, n ≤ k → (∀ j, n ≤ j → j ≤ k → ¬ Open (r.s j)) →
+          (∀ j, n ≤ j → j < k → NoStop (fun l ↦ Abort l ∨ Panic l) (r.s j)) → Keep r n k) ∨
       ∃ i t, (r.s n).thr i = some t ∧ Abort t.st)
 
 end ProverAsm.Threads

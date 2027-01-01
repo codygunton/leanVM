@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.Disp.SitesOn
 public import ProverAsm.Layout.X64.Build.Back.BcInline
 public import ProverAsm.Layout.X64.Build.Back.JobBytes
 public import ProverAsm.Layout.X64.Build.Jobs.Counters.Local
@@ -342,7 +343,7 @@ theorem job5 (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.cod
       loc := fun hend hag q h1 h2 ↦ (Counters.counters_end (hinvm hag) hend).2 q h1 h2 }
 
 /-- **The publication, the dispatch and the release**, to 2581 with all slots written. -/
-theorem pub5_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
+theorem pub5_step (hp : PlacedBut 2656 code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hSd48 : 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0
@@ -362,7 +363,7 @@ theorem pub5_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.C
   have hinv := inv5 h hS8 C hA G hn0 hp0
   have hrsp := D2.rsp_cut hA rfl rfl
   have f1 : ∀ b ∈ freed1 a, b ∈ a.taken := C.past.sub
-  refine (site_run site5_ok hp h hT (tr := countersTrampoline) (by decide +kernel) I.past hA.pc hrsp I.df hSd hbud
+  refine (site_runB site5_ok site5_on hp h hT (tr := countersTrampoline) (by decide +kernel) I.past hA.pc hrsp I.df hSd hbud
     ProverX64V3Clmul.Trace.Append.Body.stopsOk_false rfl hJ).mono fun e he ↦ ?_
   rcases he with hx | ⟨σ1, l1, E⟩
   · exact hx.elim
@@ -418,7 +419,7 @@ theorem pub5_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.C
       exact .inr ⟨(hbB (List.mem_append_left (ba.blocks (memF a (winsB a wins) b)) hx) hin).1, C.off hx hin⟩
 
 /-- **From the memory's fill (2382) to the end's start (2581)**, for every thread count. -/
-theorem d5_run (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
+theorem d5_run (hp : PlacedBut 2656 code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hSd48 : 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) {P : (Nat → BitVec 64) → MachineData → Prop}

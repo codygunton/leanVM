@@ -41,12 +41,17 @@ theorem old_mem (P : LanesPre c la hk ks) {i : Nat} (hi : i < lanesBytes * ks.si
     inRange_off0 hi'
   exact ⟨(hk.ptr, lanesBytes * hk.cap.toNat), hmem, hinR⟩
 
-/-- **`InputSpec`** (5683 to 5769, or the error exit 10485): the lanes of `keccakInputOf` pushed on
-`keccak_steps` at the rounds, its `none` at the exit, or a stop. -/
-theorem input_spec (hpl : KOn ρ k c la) (hIn : KeccakInputE ρ c.rt c.S)
-    (hlanes : AnyStop ρ ∨ ks.size ≤ ProverAsm.Model.Execute.maxSteps) (hF20 : KeccakFaultE ρ c.rt c.S) (hGrow : GrowOneE ρ lanesGrowOneSym 200 8 c.rt c.S) :
-    InputSpec ρ k c la hk ks := by
-  intro mo tail b8 cap out x flags reads cs s m Pr _ M hrm
+/-- **The input through its call** (5683 over 5696 to 5769, or the error exit 10485): at the call of `keccak_input` the memory is that of the reads' end and RSI holds the flags; then
+`InputSpec`'s end. -/
+theorem input_via (hpl : KOn ρ k c la) (hIn : KeccakInputE ρ c.rt c.S)
+    (hlanes : AnyStop ρ ∨ ks.size ≤ ProverAsm.Model.Execute.maxSteps) (hF20 : KeccakFaultE ρ c.rt c.S) (hGrow : GrowOneE ρ lanesGrowOneSym 200 8 c.rt c.S)
+    {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : LeanVM.Semantics.KeccakFlags} {reads : List (LeanVM.Parameters.K × LeanVM.Parameters.K)} {cs : List Nat}
+    {s : SegMem GPow} {m : MachineData} (Pr : Pre c mo tail b8 cap out x flags la hk ks) (M : ReadsDone c la hk out reads cs s m) (hrm : Room ρ s 1 1) :
+    Runtime.Via ρ.tr ρ.Stp (AtIn k flags m.dmem) (fun st ↦
+        (st.pc = Host.addrOf (k + 5769) ∧ ∃ lanes, ProverAsm.Model.Execute.keccakInputOf flags reads = some lanes ∧
+          Rounds c la hk ks lanes out (cs, (keccakFill flags reads).lane) s lanes st.data) ∨
+        (ProverAsm.Model.Execute.keccakInputOf flags reads = none ∧ ErrAtExit k c la hk ks [10485] .keccakInput st) ∨
+        ρ.Stp st) ⟨m, Host.addrOf (k + 5683)⟩ := by
   have H : OpPre c := Pr.toOpPre
   have P : LanesPre c la hk ks := Pr.lanes
   obtain ⟨σ1, h1, tb1, hSt⟩ := M.step
@@ -95,6 +100,13 @@ theorem input_spec (hpl : KOn ρ k c la) (hIn : KeccakInputE ρ c.rt c.S)
         hole := A.hole }
   · -- Full: `grow_one`, then the push.
     exact (input_grow hpl H P M.toMid hS hrm hlanes Pr.frameW.laW hGrow hpc A hrbx heq hw hfill).bindR fin
+
+/-- **`InputSpec`** (5683 to 5769, or the error exit 10485): the lanes of `keccakInputOf` pushed on
+`keccak_steps` at the rounds, its `none` at the exit, or a stop. -/
+theorem input_spec (hpl : KOn ρ k c la) (hIn : KeccakInputE ρ c.rt c.S)
+    (hlanes : AnyStop ρ ∨ ks.size ≤ ProverAsm.Model.Execute.maxSteps) (hF20 : KeccakFaultE ρ c.rt c.S) (hGrow : GrowOneE ρ lanesGrowOneSym 200 8 c.rt c.S) :
+    InputSpec ρ k c la hk ks :=
+  fun _ _ _ _ _ _ _ _ _ _ _ Pr _ M hrm ↦ (input_via hpl hIn hlanes hF20 hGrow Pr M hrm).run fun _ h ↦ .inr (.inr h)
 
 end
 

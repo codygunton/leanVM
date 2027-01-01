@@ -6,6 +6,7 @@ public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup16
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup32
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup64
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Contract
+public import ProverX64V3Clmul.Runtime.RealRun.FoldGroupAt
 
 /-!
 # C9.10 draft on a record: `fold_group::<N>` at its entry, for `N` = 8, 16, 32, 64
@@ -17,9 +18,15 @@ and that each slot's 64 words are inside `committed` (`∀ s ∈ slots, s * n + 
 The variables, and how each is read from the record:
 
 - `k8`, `k16`, `k32`, `k64 : ℕ`: where the instance is placed on the record's host (`placeOf`).
-- `S`, `Sm : ℕ`: the model's stacks: chosen, `Sm = 0` and `S = frame N`.
-- `ws : List E`, `cs : List K`: ghosts: the weights of `BitFold::new` and the committed column have no value on a record; the `BitFold`'s header words and `committed`'s length are checked as they stand.
-- `n`, `slots`, `start`, `out`: read from the registers and stack arguments as `FoldArgs` has them.
+- `S`, `Sm : ℕ`: the model's stacks, one pair for the four instances: `Sm = 2048` for `memset`, `S = frame 64 + Sm` (so `frame N + Sm ≤ S` for each `N`), checked to be mapped.
+- `ws`, `cs`, `n`, `slots`, `start`, `out`: by `foldPremise` (lemma `foldGroupPre_of`): the weights from the `BitFold`'s nibble tables, whose bytes are then all compared with the model's `bitFoldNew ws`, the column at RSI,
+  the others from the registers and stack words that `FoldArgs` names.
+
+**An honest run does not meet `fold_group::<32>` (`c3`).** `step_sums` takes a table's weighted slots eight at a time and the rest in powers of two. Its tables have 25 slots (the committed outputs), 9 (the caller's claim) and 50
+(the inputs) at `KECCAK_DEPTH` 12: 8 + 8 + 8 + 1, 8 + 1 and 6 times 8 + 2. A group of four needs slots whose 64 weights are all zero, so a challenge that is exactly 0 or 1: a chance of about 2^-187. This is read from the Rust,
+not proved. So the row stays `partly`; the instance's premises hold together in the built state of `fold32_joint` (`Runtime/Witness/Joint/FoldGroup.lean`), for any weights and any committed words.
+
+Each slot's 64 words inside `cs` is `foldInsideB` (lemma `foldInside_of`).
 
 What the theorem claims besides (not premises; no run decides it): the call returns with `out` the fold of the slots' columns, without a panic.
 -/
@@ -30,40 +37,21 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.KeccakGkr.FoldGroup
 
 @[expose] public section
 
-/-- The out pointer of the instance `N`: the stack argument at RSP + 8 (`N` = 8, 16, 32) or at RSP + 16 (`N` = 64). -/
-def c910Out (s : Stop) (N : Nat) : BitVec 64 :=
-  BitVec.ofNat 64 (wordVal s (reg64 s "rsp" + (if N = 64 then 16 else 8)) 8)
+/-- `p`, but where the run missed the stop `e` the answer is the reason `why`, and the row is `partly`. -/
+def orMissed (e why : String) (p : Premise) : Premise := { p with check := fun cx ↦ if cx.rcd.missed.contains e then (.notChecked why, "") else p.check cx }
 
-/-- The slots of the instance `N`: R8 for `N` = 8, the `N / 8` words from R8 for the others. -/
-def c910Slots (s : Stop) (N : Nat) : List Nat :=
-  if N = 8 then [regNat s "r8"] else (List.range (N / 8)).map fun i ↦ wordVal s (reg64 s "r8" + BitVec.ofNat 64 (8 * i)) 8
-
-/-- `start` of the instance `N`: R9 for `N` = 8, 16, 32, the stack argument at RSP + 8 for `N` = 64. -/
-def c910Start (s : Stop) (N : Nat) : Nat := if N = 64 then wordVal s (reg64 s "rsp" + 8) 8 else regNat s "r9"
+def rare32 : String := "an honest run does not meet this instance: it needs a challenge that is exactly 0 or 1 (about 2^-187); a built state meets the premises, fold32_joint"
 
 /-- The premises of the instance `N` (`c` its prefix `c1:` …) at the stop `e`; `code` its code. -/
-def c910Premises (c e : String) (N : Nat) (code : List Directive) : List Premise := [
-  onStop e s!"{c}:mem" [] fun _ ↦ decide (N ∈ chunkCounts),
-  placedP s!"{c}:PlacedN" code,
-  .notChecked s!"{c}:le" "free: S, Sm: the model's stacks (chosen: Sm = 0, S = frame N)",
-  .notChecked s!"{c}:MemsetSpec" "a contract of the C library over all states: no run decides it",
-  .notChecked s!"{c}:pre.FoldGroupPre" "free: ws, cs: the weights of `BitFold::new` and the committed column have no value on a record (the checks of its register and stack conjuncts are the `+` lines)",
-  onStop e s!"+ {c}: StackOk m (frame N) (S := frame N, Sm := 0)" ["rsp"] fun s ↦ stackB s (frame N),
-  onStop e s!"+ {c}: m.df = false" [] dfB,
-  onStop e s!"+ {c}: the BitFold at rdi: words 32, 40, 48 are nib, 24 N, N; NoWrap rdi 56" ["rdi"] fun s ↦
-    let f := reg64 s "rdi"
-    mappedAtB s f 56 && noWrapB f 56 && wordVal s (f + 40) 8 == 24 * N && wordVal s (f + 48) 8 == N &&
-      noWrapB (BitVec.ofNat 64 (wordVal s (f + 32) 8)) (64 * (24 * N)),
-  onStop e s!"+ {c}: committed at rsi: mapped, its length 8 * rdx bytes" ["rsi", "rdx"] fun s ↦ mappedAtB s (reg64 s "rsi") (8 * regNat s "rdx"),
-  onStop e s!"{c}:slots" ["rcx", "rdx"] fun s ↦
-    (c910Slots s N).all fun sl ↦ decide (sl * regNat s "rcx" + c910Start s N + 64 ≤ regNat s "rdx"),
-  onStop e s!"+ {c}: out: Mapped out 1536, NoWrap, Apart out 1536 rsp 8; rsp + 24 ≤ 2 ^ 64" ["rsp"] fun s ↦
-    let o := c910Out s N
-    mappedAtB s o outBytes && noWrapB o outBytes && apartB o outBytes (reg64 s "rsp") 8 && decide (regNat s "rsp" + 24 ≤ 2 ^ 64),
-  { name := s!"+ {c}: the mask byte 15, memset's GOT slot and its word", stops := [e]
-    check := fun cx ↦ cx.at e fun s ↦ cx.onHost fun h ↦ letI : Host := h
-      (verdictOf (bytesB s (Kraken.label! (maskLabel N)).toBitVec [15] && wordAtB s (gotAddr "memset") 8 (Kraken.label! "memset").toBitVec.toNat && noWrapB (gotAddr "memset") 8)
-        s!"mask at {(Kraken.label! (maskLabel N)).toBitVec.toNat}", "") }]
+def c910Premises (c e : String) (N : Nat) (code : List Directive) : List Premise :=
+  let met := if N = 32 then orMissed e rare32 else id
+  [{ name := s!"{c}:mem", check := fun _ ↦ (verdictOf (decide (N ∈ chunkCounts)) "", "") },
+    placedP s!"{c}:PlacedN" code,
+    { name := s!"{c}:le", check := fun _ ↦ (verdictOf (decide (frame N + foldSm ≤ foldS)) "", s!"S = {foldS}, Sm = {foldSm}") },
+    .notChecked s!"{c}:MemsetSpec" "a contract of the C library over all states: no run decides it",
+    met (foldPremise s!"{c}:FoldGroupPre" e N),
+    met (atStop e s!"{c}:forall" (foldInsideB · N) (fun s ↦ s!"slots {foldSlots s N}, n {(s.reg .rcx).toNat}, start {foldStart s N}, committed {(s.reg .rdx).toNat} words") "the same slots, n, start and cs as FoldGroupPre's"),
+    .notChecked s!"{c}:DataOk" "free: rt.DataOk, the fixed bytes of the C library that the runtime's invariant names (rt is free)"]
 
 def rowD9_10 : Row where
   id := "C9.10d"

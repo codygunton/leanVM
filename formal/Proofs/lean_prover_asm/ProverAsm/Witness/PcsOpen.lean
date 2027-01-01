@@ -216,26 +216,6 @@ theorem takenP_eq : pa.taken dm = owned0 := (taken_congr rfl rfl rfl rfl dm).tra
 
 /-! ## The other read-only data -/
 
-theorem vtW_addr : ∀ i < vtW.length, addrOf (vtW.getD i default).1 = BitVec.ofNat 64 (0xE0000 + 0x40 * i) := by
-  decide +kernel
-
-/-- Each vtable's 48 bytes are data memory. -/
-theorem mapped_vtW {v : Label × Label} (hv : v ∈ vtW) : Mapped dm (addrOf v.1) (vtableCall + 8) := by
-  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
-  have hg : vtW.getD i default = vtW[i] := by simp [List.getD_eq_getElem?_getD, hi]
-  have ha := vtW_addr i hi
-  rw [hg] at ha
-  rw [ha]
-  have hh : HoldsAt dm (BitVec.ofNat 64 (0xE0000 + 0x40 * i)) (z vtableCall) :=
-    hold_mem 21 (by decide) _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩)
-  have hs := hold_mem 16 (by decide) _ (List.mem_append_right _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩))
-  intro j hj
-  by_cases h : j < vtableCall
-  · exact mapped_of hh vtableCall (by simp [z]) j h
-  · have := mapped_of hs 8 (NativeRustc.length_wordBytes _).ge (j - vtableCall) (by omega)
-    rwa [BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add, show vtableCall + (j - vtableCall) = j by omega]
-      at this
-
 theorem mapped_ro : ∀ r ∈ pcsOpenRo, Mapped dm r.1 r.2 := by
   intro r hr
   unfold pcsOpenRo at hr

@@ -93,6 +93,9 @@ def keccakT : DT where
   flds := krowFlds
   stg := [(528, 2080, 152)]
 
+/-- **The row is pushed** (8256): its words and the table's length are written, the pc is not yet advanced. -/
+def rowIn : Cut2 := mkCut keccakT.dirty 8256 [] [] []
+
 /-- The directives the jumps of the piece's paths go to. -/
 def jt : List (Nat × Nat) :=
   [(8157, 8192), (8163, 8182), (8181, 8192), (8187, 8165), (8191, 8165), (8206, 8219),

@@ -48,7 +48,7 @@ theorem add_scalar_stop {k kr kf Sr : Nat} (hp : Placed code k)
     Eventually (step1 Host.exe) (fun st => Ret c st ∨ ReserveStopAt c k kr kf st)
       ⟨c.m0, Host.addrOf k⟩ := by
   refine entry_spec hp he hD (W := ReserveStopAt c k kr kf) ?_
-  intro m hret hrdx hrdi hpre K
+  intro m hret hrdx hrdi _ _ hpre K
   have hpc : (⟨m, Kraken.label! reserveSym⟩ : MachineState).pc = Host.addrOf kr :=
     hr.label (j := 0) rfl
   exact .done _ (.inr ⟨hpc, hret, hrdx, hrdi, hpre,

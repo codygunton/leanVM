@@ -76,19 +76,19 @@ theorem row_has (hR : E.Ok) (hI : HIn E r.ctx) {b : PB} {σc : RtState} {y : Row
   rw [hc]
   exact slot_le _ hmod
 
-/-- **The row's push from the last chunk's header**: to the row's end. -/
-theorem hdr_run {T : DT} (hR : E.Ok) (hI : HIn E r.ctx) (P : r.Loc) (hp : Placed code k) (hTr : r.T = T) (W : DWR T)
+/-- **The row's push from the last chunk's header**: to a cut after it. -/
+theorem hdr_run {T : DT} {B : Cut2} (hR : E.Ok) (hI : HIn E r.ctx) (P : r.Loc) (hp : Placed code k) (hTr : r.T = T) (W : DWR T) (Z : RowTo T B)
     (hrl : r.nR < 2 ^ 32) {g : Nat → BitVec 64} {st : MachineState}
     (hH : r.At k (hdrCut T) r.qHdr g st) :
     Eventually E.tr
-      (fun st' ↦ (∃ g', r.At k (endCut T) r.qEnd g' st') ∨ E.Stp st') st := by
+      (fun st' ↦ (∃ g', r.At k B r.qEnd g' st') ∨ E.Stp st') st := by
   obtain ⟨hg, -, b, σc, y, ⟨hb, HP, pre, -⟩, h29⟩ := hH.p
   refine At2.walkE hR hp hH (RC.cut hR hI (more := [(29, 24)]) rfl ro2_mkCut hg fun q hq ↦ by
     rw [List.mem_singleton.1 hq]; exact hdr_has hR hI P hb HP pre h29) W.wHdr ⟨trivial, rfl, trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
   · obtain ⟨hm, -, hpc⟩ := hl
     have hRw := hdr_row P hTr W hH hm hpc
     obtain ⟨hg, -, b, σc, y, ⟨hb, HP, pre, -⟩, h29, -, h35⟩ := hRw.p
-    refine At2.walkE hR hp hRw (RC.cut hR hI (more := [(29, 24), (35, T.rb)]) rfl ro2_mkCut hg fun q hq ↦ ?_) W.wRow ⟨trivial, trivial⟩ ⟨fun st2 hl ↦ ?_, trivial⟩
+    refine At2.walkE hR hp hRw (RC.cut hR hI (more := [(29, 24), (35, T.rb)]) rfl ro2_mkCut hg fun q hq ↦ ?_) Z.wRow ⟨trivial, trivial⟩ ⟨fun st2 hl ↦ ?_, trivial⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl
       · exact hdr_has hR hI P hb HP pre h29
@@ -97,7 +97,7 @@ theorem hdr_run {T : DT} (hR : E.Ok) (hI : HIn E r.ctx) (P : r.Loc) (hp : Placed
         rw [r.Tok.hrb]
         exact row_has hR hI P hb HP pre h35
     obtain ⟨hm, -, hpc⟩ := hl
-    exact .done _ (.inl ⟨_, row_end P hTr W hrl hRw hm hpc⟩)
+    exact .done _ (.inl ⟨_, row_end P hTr Z hrl hRw hm hpc⟩)
   · obtain ⟨-, hc, -⟩ := hl
     exact (hdr_full hH hc).elim
 
@@ -110,7 +110,7 @@ theorem push_run {T : DT} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P : r.Lo
       (fun st' ↦ (∃ g', r.At k (endCut T) r.qEnd g' st') ∨ E.Stp st') st := by
   have hdr : ∀ g st, r.At k (hdrCut T) r.qHdr g st → Eventually E.tr
       (fun st' ↦ (∃ g', r.At k (endCut T) r.qEnd g' st') ∨ E.Stp st') st :=
-    fun _ _ hH ↦ hdr_run hR hI P hp hTr W.toR hrl hH
+    fun _ _ hH ↦ hdr_run hR hI P hp hTr W.toR W.toR.toRow hrl hH
   have hdrS : ∀ g st, r.At k (hdrStore T) r.qHdrS g st → Eventually E.tr
       (fun st' ↦ (∃ g', r.At k (endCut T) r.qEnd g' st') ∨ E.Stp st') st := by
     intro g st hS
@@ -162,19 +162,19 @@ theorem row_run {T : DT} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (hsD : r.s
   · exact .done _ (.inr h1)
 
 /-- **The row, its new chunk another way**: the drain (`DWD`), from the drain's end to the last
-chunk's header or a stop entry by the table's own way (`mid`), then the row's push (`DWR`). -/
-theorem row_runG {T : DT} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (hsD : r.sD = r.s) (P : r.Loc) (hp : Placed code k) (hTr : r.T = T) (D : DWD T)
-    (R : DWR T) (hG : GrowOneE E fixupGrowOneSym 12 4 r.c.rt r.c.S) (hrl : r.nR < 2 ^ 32)
+chunk's header or a stop entry by the table's own way (`mid`), then the row's push (`DWR`) to a cut after it (`RowTo`). -/
+theorem row_runG {T : DT} {B : Cut2} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (hsD : r.sD = r.s) (P : r.Loc) (hp : Placed code k) (hTr : r.T = T) (D : DWD T)
+    (R : DWR T) (Z : RowTo T B) (hG : GrowOneE E fixupGrowOneSym 12 4 r.c.rt r.c.S) (hrl : r.nR < 2 ^ 32)
     (mid : ∀ g st, r.At k (drainedCut T) r.qDrained g st → Eventually E.tr
       (fun st' ↦ (∃ g', r.At k (hdrCut T) r.qHdr g' st') ∨ E.Stp st') st)
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k (tagCut T) (r.qTag k) g st) :
     Eventually E.tr
-      (fun st' ↦ (∃ g', r.At k (endCut T) r.qEnd g' st') ∨ E.Stp st') st := by
+      (fun st' ↦ (∃ g', r.At k B r.qEnd g' st') ∨ E.Stp st') st := by
   refine (drain_run hR hF hI hsD P hTr hrl D hp hG hA).bindR fun st1 h1 ↦ ?_
   rcases h1 with ⟨g1, h1⟩ | h1
   · refine (mid _ _ h1).bindR fun st2 h2 ↦ ?_
     rcases h2 with ⟨g2, h2⟩ | h2
-    · exact hdr_run hR hI P hp hTr R hrl h2
+    · exact hdr_run hR hI P hp hTr R Z hrl h2
     · exact .done _ (.inr h2)
   · exact .done _ (.inr h1)
 
@@ -197,8 +197,8 @@ theorem end_facts {T : DT} (P : r.Pre) {g : Nat → BitVec 64} {st : MachineStat
 replaced by the pushed one, the `OpStep` from the piece's entry (`Push.finishL`), and the new rows'
 blocks apart from `TABLE`'s blocks there (`Push.tableApart`); one row pushed, its fields `fs` from the
 piece's entry (`Src`). -/
-theorem end_factsL {T : DT} (P : r.Loc) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : r.At k (endCut T) r.qEnd g st) :
+theorem end_factsL {B : Cut2} (P : r.Loc) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : r.At k B r.qEnd g st) :
     ∃ b σc x, r.BaseOk b ∧ RowsAt σc st.data.dmem r.c.R r.sR.seg (Function.update r.c.rs r.t x) ∧
       OpStep r.c.rt (r.c.S + 8) r.σ r.c.sa r.h r.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh r.tb
         (fun p ↦ scratchRet r.m (r.c.S + 8) p ∨ InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p)

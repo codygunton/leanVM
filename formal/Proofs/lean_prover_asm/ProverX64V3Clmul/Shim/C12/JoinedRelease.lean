@@ -75,7 +75,7 @@ private theorem wordAt_zero_snoc {d : DataMem} {a : BitVec 64} {k : Nat} (h : Wo
     · obtain rfl : i = k := by omega
       exact h1
 
-/-- **C12.13, recommended form: a published dispatch's wait, then the release of its locks.** -/
+/-- **C12.13: a published dispatch's wait, then the release of its locks.** -/
 theorem joinedDispatchReleaseAt_holds [Host] {code : List Directive} {K : DispSite}
     (D : DispCode code K) (k n S : Nat) (c : DispCtx) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (before : DataMem) (m : MachineData) (o : MachineState)

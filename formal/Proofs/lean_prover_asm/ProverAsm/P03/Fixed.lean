@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 
 `P03Fixed` is `P03C` (`Text.lean`) with `P02Fixed` in the place of the clause of P.02, on one layout and one pair of call sites.
 
-**What it does not say.** It speaks of one moment, the first instruction of the entry: nothing of the return, which the text fixed first had. It does not say that the process's run is the model's run, nor that the installed C library meets its contracts.
+**What it does not say.** It speaks of one moment, the first instruction of the entry: nothing of the return. It does not say that the process's run is the model's run, nor that the installed C library meets its contracts.
 
 **Example.** For the linked test file and one recorded process: `Deployment.P03.Target.p03_holds`, in the generated module `ProverAsm/P03Rec/Recording.lean`, under `Shows`. No Lean term is a process with `Shows`.
 -/

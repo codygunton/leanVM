@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import ProverX64V3Clmul.Runtime.RealRun.State
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C206Run
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.Closure1Closure1
@@ -88,12 +89,38 @@ def linRunSym : String := "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCNvNtCsgcXrHL
 def linBuild : String := s!"{linProveSym}@118"
 def linJob : String := s!"{linRunSym}@0=<{linBuild}"
 
+/-- The state `s` of the text: `prove_execution`'s state after the head of the dispatch, before the job is run: at directive 1892 (the test of `POOL`, two threads or more) or at 2003 (the inline call), the first arrival after the build's entry on the same thread. -/
+def linTest : String := "lin_test1892"
+def linTest2 : String := "lin_test2003"
+
+/-- `HoleUnmapped s.dmem` at the state after the head, whichever of the two places the run reaches (`head_run`: "1892 or 2003"): it fails if it fails at one that the run reached, holds if it holds at one, is `not reached` if the run reached none. -/
+def linHoleK (name : String) : Premise :=
+  { name, stops := [linTest, linTest2], check := fun c ↦
+    let ids := [linTest, linTest2]
+    let rs := ids.map fun id ↦ c.at id fun s ↦ (verdictOf (fits s.dataRegions && holeB s) "a data region in the hole", "")
+    match rs.find? fun r ↦ match r.1 with | .fails _ => true | _ => false with
+    | some r => r
+    | none =>
+      let held := (ids.zip rs).filterMap fun (id, r) ↦ if r.1 == .holds then some id else none
+      if held.isEmpty then (.notReached ids, "")
+      else (.holds, s!"s: prove_execution's state after the head; holds at {held}; the other of {ids} is not reached") }
+
+/-- A premise on the job's environment `e` and the state `s` after the head: the theorem `at3_head` gives `HeadEnd` and `RunOk` (with `e := env3 (rspOf m0) inp col pad nInputs nLog padLen`, read from the build's frame and registers: `At3.*`) from the entry of C2.06:run.
+`only`: the entry's premises that the key needs (`toNat`: `HeadEnd.rbx` and `At3.rbx`; `forall`: `At3.colB`); none: all but the two contracts. It never counts as `holds`: the steps of the head are the theorem's. -/
+def linByHead (key : String) (only : List String := []) : Premise :=
+  .byTheorem key "ProverAsm.Layout.X64.Build.D3.at3_head" "the head's steps (1856 to 1892 or 2003) are the theorem's, not the record's"
+    (c206Run.premises.filter fun p ↦ if only.isEmpty then not (["DrainSpecMachine", "LoneLib"].contains p.name) else only.contains p.name)
+
 def rowC2_06_linearRunJob : Row where
   id := "C2.06:linearRunJob"
   thm := "Deployment.C2.Target.runJobClaims"
   work := ["C2.06:linearRunJob"]
   stops := [{ id := linBuild, sym := some linProveSym, directive := some 118 },
-    { id := linJob, sym := some linRunSym, directive := some 0, after := some linBuild }]
+    { id := linJob, sym := some linRunSym, directive := some 0, after := some linBuild },
+    { id := "pe_build", sym := some proveExecutionSym, directive := some 118 },
+    { id := "pe_cut", sym := some proveExecutionSym, directive := some 1856, after := some "pe_build", sameThread := true },
+    { id := linTest, sym := some linProveSym, directive := some 1892, after := some linBuild, sameThread := true },
+    { id := linTest2, sym := some linProveSym, directive := some 2003, after := some linBuild, sameThread := true }]
   premises := [
       -- `Placed` [plain]: Placed code k
         -- `Placed.IsInfixAt` [plain]: IsInfixAt prog k
@@ -112,24 +139,22 @@ def rowC2_06_linearRunJob : Row where
         -- `RunOk.inv` [plain]: e.Inv s.dmem
         -- `RunOk.cellOff` [plain]: ∀ i < 8, ¬InRange e.col (8 * (e.slots * e.n)) (cell + ofNat 64 i) ∧ ¬e.Rd (cell + ofNat 64 i)
         -- `RunOk.byte` [plain]: ∀ (q : BitVec 64), e.J q → JobByte S σ0 T pool wp cell sc m0 l σ s q ∧ ¬FrW site3 (rspOf m0) q
-      .notChecked "RunOk.ok" "open: needs e : RunEnv read from the build's frame at +928 (its layout is decoded by no check), JobByte, e.Inv: no check yet",
-      .notChecked "RunOk.inv" "open: needs e : RunEnv read from the build's frame at +928 (its layout is decoded by no check), JobByte, e.Inv: no check yet",
-      .notChecked "RunOk.cellOff" "open: needs e : RunEnv read from the build's frame at +928 (its layout is decoded by no check), JobByte, e.Inv: no check yet",
-      .notChecked "RunOk.byte" "open: needs e : RunEnv read from the build's frame at +928 (its layout is decoded by no check), JobByte, e.Inv: no check yet",
+      linByHead "RunOk.ok", linByHead "RunOk.inv", linByHead "RunOk.cellOff", linByHead "RunOk.byte",
       -- `data` [plain]: e.data = rspOf m0 + 928#64
-      .notChecked "data" "open: needs e : RunEnv read from the build's frame at +928: no check yet",
+      linByHead "data",
       -- `slots` [plain]: e.slots = 50
-      .notChecked "slots" "open: needs e : RunEnv read from the build's frame at +928: no check yet",
+      linByHead "slots",
       -- `toNat` [plain]: (reg s rbx).toNat = e.nBlocks
-      .notChecked "toNat" "open: needs e.nBlocks read from the build's frame: no check yet",
+      linByHead "toNat" ["At3.rbx"],
       -- `forall` [plain]: ∀ (q : BitVec 64), InRange e.col (8 * (e.slots * e.n)) q → LooseF σ0 T sc fr m0 q
-      .notChecked "forall" "open: needs LooseF (the column is loose in the pool's model): no check yet",
+      linByHead "forall" ["At3.colB"],
+      .notChecked "+ RunOk, data, slots, toNat, forall: rt.Inv" "free: rt.Inv, a free predicate (BuildPreAt and At3 take it)",
       -- `le` [plain]: rt.budget ≤ S''
-      .notChecked "le" "free: S'' (the model's stack, chosen)",
+      atStop linBuild "le" (fun _ ↦ decide (2048 ≤ runStack)) (fun _ ↦ "") s!"rt.budget = 2048, S'' = {runStack}",
       -- `DrainSpecMachine` [contract]: DrainSpecMachine rt Sd cell sc.off
       .notChecked "DrainSpecMachine" "a contract over all states",
       -- `HoleUnmapped` [plain]: HoleUnmapped s.dmem
-      atStop linJob "HoleUnmapped" (fun s ↦ fits s.dataRegions && holeB s) (fun _ ↦ "no data region below the hole's end"),
+      linHoleK "HoleUnmapped",
       -- `byte:J` [plain]: e.J q
       .notChecked "byte:J" "free: q (bound by the claim's own ∀)",
       -- `reads:ClaimOf` [plain]: ClaimOf T (forEachJob runTrampoline e.data (addrOf runVtableLabel) e.nBlocks).tasks c

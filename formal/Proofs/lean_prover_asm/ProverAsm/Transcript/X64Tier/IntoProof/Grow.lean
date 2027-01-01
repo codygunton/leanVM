@@ -5,6 +5,7 @@ public meta import ProverAsm.Transcript.X64Tier.IntoProof.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateIntoProof
 public import ProverAsm.Runtime.X64.CallRule
+public import ProverAsm.Runtime.X64.ReserveFs
 
 /-!
 # `into_proof`: a byte appended
@@ -125,6 +126,33 @@ theorem one_le_ite [Kraken.Labels] (env : Env) (e : Sym) :
     rcases Nat.eq_zero_or_pos (e.eval env).toNat with h1 | h1
     · exact absurd (BitVec.eq_of_toNat_eq (by simpa using h1)) hne
     · exact h1
+
+/-- `x`, or `-1` where `x` is `0`: it is `x` if that is not `0`. -/
+theorem ite_of_ne [Kraken.Labels] (env : Env) (e : Sym) (h : e.eval env ≠ 0) :
+    (Sym.ite (.cmp .eq .W64 e (.lit 0)) (.lit 18446744073709551615) e).eval env = e.eval env := by
+  simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64]
+  split
+  · rename_i h0
+    exact absurd (by simpa using h0) h
+  · rfl
+
+/-- The bytes left of an opening of `L` bytes at `s` from byte `j` on, as the code computes them from the end and the next byte's address. -/
+theorem left_toNat (s : BitVec 64) {j L : Nat} (hj : j < L) (hL : L < 2 ^ 64) :
+    (s + BitVec.ofNat 64 L - (s + BitVec.ofNat 64 (j + 1)) + 1#64).toNat = L - j := by
+  have := s.isLt
+  simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
+  omega
+
+/-- The proof with the bytes moved so far, and the rest of opening `c`, are not longer than the result. -/
+theorem moved_le {proof : List UInt8} {O : List (List UInt8)} {c j : Nat} (hc : c < O.length) (hj : j < lenAt O c) :
+    (proof ++ (pushed O (c + 1) ++ (O.getD c []).take j)).length + (lenAt O c - j) ≤ (proof ++ O.reverse.flatten).length := by
+  have h1 : O.reverse.flatten = pushed O c ++ (O.take c).reverse.flatten := by
+    unfold pushed
+    rw [← List.flatten_append, ← List.reverse_append, List.take_append_drop]
+  rw [h1, pushed_succ hc]
+  unfold lenAt at hj ⊢
+  simp only [List.length_append, List.length_take]
+  omega
 
 theorem inRange_widen {a p : BitVec 64} {n m : Nat} (h : InRange a n p) (hnm : n ≤ m) :
     InRange a m p := by
@@ -324,29 +352,31 @@ theorem Ctx.fresh_pbyte {B : Cut2} (hrs : B.rs = rs0 ++ [(26, 1)]) (hborn : 4 �
 end
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
+variable [Host] {q : Prop} {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
   {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
   (hc : Ctx rt S σ0 sponge proof O h m0)
 
 include hc
 
-/-- Where `c6`, `cr` and `c8` may go: a stop entry, or `cr` or `c8` at a smaller measure. -/
-def To8 (rt : Runtime) (S : Nat) (σ0 : RtState) (proof : List UInt8) (O : List (List UInt8))
+/-- Where `c6`, `cr` and `c8` may go: a stop (`AllocStopIf q`), or `cr` or `c8` at a smaller measure. -/
+def To8 (q : Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (proof : List UInt8) (O : List (List UInt8))
     (h : PsHeap) (m0 : MachineData) (k : Nat) (n : Nat) (st' : MachineState) : Prop :=
-  AtStop st' ∨ ∃ g',
+  AllocStopIf q st' ∨ ∃ g',
     (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) cr (Fr rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
       μ O h 4 g' st'.data < n) ∨
     (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c8 (F8 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
       μ O h 5 g' st'.data < n)
 
-/-- **The call of `do_reserve_and_handle`** from `c6`: it stops, or grows the proof's block and
-returns to `cr`. -/
-theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 64}
+/-- **The call of `do_reserve_and_handle`** from `c6`, where the proof's block is full (`hfl`): it stops, or grows the block and
+returns to `cr`. `hq`: where `q` holds, the result is short. -/
+theorem Ctx.reserve_leaf (hR : ProverAsm.Runtime.X64.ReserveFs.ReserveStop q rt S) (hq : q → (proof ++ O.reverse.flatten).length < 2 ^ 61)
+    {k : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h)))
     {st1 : MachineState} (hm : Match (c6.envAt k g st.data) w6.S1 st1.data)
+    (hfl : (c6.envAt k g st.data).load 1 256 8 = (c6.envAt k g st.data).load 1 240 8)
     (hpc : Stop.Ok (c6.envAt k g st.data) k st1 (.call reserveSym 56)) :
-    Eventually (step1 Host.exe) (To8 rt S σ0 proof O h m0 k (μ O h 3 g st.data)) st1 := by
+    Eventually (step1 Host.exe) (To8 q rt S σ0 proof O h m0 k (μ O h 3 g st.data)) st1 := by
   obtain ⟨hbase, hrd, c, j, hcN, hj, h21, h22, h23, σ', hpv, hH⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
   obtain ⟨f1, f2, f3⟩ := hc.frame_toNat
@@ -357,7 +387,7 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
     omega
   have hb1E : (c6.envAt k g st.data).base 1 = reg m0 .rsi := (base1 (c := c6.toCut) rfl).trans h4
   have hE1 : (c6.envAt k g st.data).regions[1]? = some (reg m0 .rsi, 288) := by rw [← h4]; rfl
-  obtain ⟨-, -, l256⟩ := hH.loads hb1E rfl
+  obtain ⟨l240, -, l256⟩ := hH.loads hb1E rfl
   have hb4 : (c6.envAt k g st.data).base 4 = g 22 := base4 rfl
   have e25 : byteOf ((c6.envAt k g st.data).load 4 0 1) 0 = (O.getD c []).getD j 0 :=
     byteOf_load1 (by rw [hb4, h22]; exact hc.byte_at hrd hcN hj)
@@ -396,6 +426,26 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
   have rdx1 : 1 ≤ (reg st1.data .rdx).toNat := by
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ r6_rdx]
     exact one_le_ite _ _
+  -- where `q` holds, the call asks for less than `2 ^ 62` bytes, and more than the block has
+  have hbound : q → hpv.cap.toNat < (reg st1.data .rsi).toNat + (reg st1.data .rdx).toNat ∧
+      (reg st1.data .rsi).toNat + (reg st1.data .rdx).toNat < 2 ^ 62 := fun hq0 => by
+    have h6 : rdx6.eval (c6.envAt k g st.data) =
+        slotPtr h c + BitVec.ofNat 64 (lenAt O c) - (slotPtr h c + BitVec.ofNat 64 (j + 1)) + 1#64 := by
+      show BinOp.apply .add .W64 (BinOp.apply .sub .W64 (g 23) ((Sym.ptr 4 1).eval (c6.envAt k g st.data))) _ = _
+      rw [e22, h23]
+      simp only [BinOp.apply, low_W64, ext_W64]
+      rfl
+    have h7 : (rdx6.eval (c6.envAt k g st.data)).toNat = lenAt O c - j := by rw [h6]; exact left_toNat _ hj hlen
+    have h8 : (reg st1.data .rdx).toNat = lenAt O c - j := by
+      rw [show reg st1.data .rdx = _ from hm.regs .rdx _ r6_rdx, ite_of_ne _ _ fun h0 => by rw [h0] at h7; simp at h7; omega]
+      exact h7
+    have h9 : hpv.cap.toNat = (proof ++ (pushed O (c + 1) ++ (O.getD c []).take j)).length := by
+      rw [← l240.symm.trans (hfl.symm.trans l256) |>.symm]
+      exact (ofNat_toNat_of_le (hH.vec.1.2.2.2.trans (le_refl _)))
+    have := moved_le (proof := proof) hcN hj
+    have := hq hq0
+    rw [h9, rsi1, h8]
+    omega
   -- `do_reserve_and_handle`'s precondition
   have hpre : ReservePreFor 1 1 false rt S σ' hpv st1.data := by
     refine ⟨ProverAsm.Runtime.CallRule.of_sub hc.al rsp1 (by decide) (hm.df.trans hbase.2.2), ⟨?_, hH1.inv, hH1.apart, fun p hp' ho => ?_, hH1.got,
@@ -444,9 +494,11 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
     · exact hH1.not_block h1 h4
     · rw [Option.isNone_iff_eq_none.mp h4] at h3
       cases h3
-  refine (At2.callS (Stp := AtStop) (σ := σ6r) (res := []) (resM := []) (p := 4) (lim := limR)
+  refine (At2.callS (Stp := AllocStopIf q) (σ := σ6r) (res := []) (resM := []) (p := 4) (lim := limR)
     (clim := climR) (cp := []) (Rc := Rc) (B := cr) (H' := Hp S σ0 h m0)
-    (P' := Fr rt σ0 proof O h m0) hA hm hpc (hR σ' hpv) hpre rfl chk6_r
+    (P' := Fr rt σ0 proof O h m0) (Pc := fun m => ReservePreFor 1 1 false rt S σ' hpv m ∧
+      (q → hpv.cap.toNat < (reg m .rsi).toNat + (reg m .rdx).toNat ∧ (reg m .rsi).toNat + (reg m .rdx).toNat < 2 ^ 62))
+    hA hm hpc (fun m hm => hR σ' hpv m hm.1 hm.2) ⟨hpre, hbound⟩ rfl chk6_r
     fun st2 hq => ?_).mono fun st2 h2 => ?_
   · obtain ⟨σ'', hv', hRt, hraw, hroom, -, -, hbl, hby, hlive, hmv, hno, -, -, hdf2⟩ := hq
     rw [rdi1] at hRt hraw hno
@@ -568,10 +620,11 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
 
 /-- **From `c6`**: to `c8` when the proof has room for the byte, else through the call of
 `do_reserve_and_handle` to `cr`, or a stop. -/
-theorem Ctx.from6 (hR : ReserveSpec rt S) {k : Nat} (hp : Placed code k)
+theorem Ctx.from6 (hR : ProverAsm.Runtime.X64.ReserveFs.ReserveStop q rt S) (hq : q → (proof ++ O.reverse.flatten).length < 2 ^ 61)
+    {k : Nat} (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
-    Eventually (step1 Host.exe) (To8 rt S σ0 proof O h m0 k (μ O h 3 g st.data)) st := by
+    Eventually (step1 Host.exe) (To8 q rt S σ0 proof O h m0 k (μ O h 3 g st.data)) st := by
   obtain ⟨hbase, hrd, c, j, hcN, hj, h21, h22, h23, σ', hpv, hH⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
   obtain ⟨b, -, hb1, -, hnw, hle, hnz⟩ := hc.slot_byte hcN hj
@@ -591,7 +644,10 @@ theorem Ctx.from6 (hR : ReserveSpec rt S) {k : Nat} (hp : Placed code k)
     rw [hb4, h22, BitVec.add_assoc, show BitVec.ofInt 64 1 = BitVec.ofNat 64 1 by decide,
       ← BitVec.ofNat_add]
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w6 ⟨trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, hcnd, hpc⟩ => ?_, fun st1 ⟨hm, _, hpc⟩ => hc.reserve_leaf hR hA hm hpc,
+  refine ⟨fun st' ⟨hm, hcnd, hpc⟩ => ?_, fun st1 ⟨hm, hcnd, hpc⟩ => hc.reserve_leaf hR hq hA hm (by
+      have := hcnd.1
+      simp only [SBool.eval, CmpOp.apply, Sym.eval] at this
+      simpa using this) hpc,
     trivial⟩
   -- room: the byte goes in the block
   have hne : ¬(c6.envAt k g st.data).load 1 256 8 = (c6.envAt k g st.data).load 1 240 8 := by
@@ -644,7 +700,7 @@ theorem Ctx.from6 (hR : ReserveSpec rt S) {k : Nat} (hp : Placed code k)
 /-- **From `cr`**: after the growth, to `c8`, the byte's address in the new block. -/
 theorem Ctx.fromR {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) cr (Fr rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
-    Eventually (step1 Host.exe) (To8 rt S σ0 proof O h m0 k (μ O h 4 g st.data)) st := by
+    Eventually (step1 Host.exe) (To8 q rt S σ0 proof O h m0 k (μ O h 4 g st.data)) st := by
   obtain ⟨hbase, hrd, c, j, hcN, hj, h21, h22, h23, h25, σ', hpv, hH, hroom, h24, -⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
   obtain ⟨b, -, hb1, -, hnw, hle, hnz⟩ := hc.slot_byte hcN hj

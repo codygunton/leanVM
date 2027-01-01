@@ -4,7 +4,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C10Kit
 public import ProverAsm.Contract.Bus.Balance
 
 /-!
-# Wave 3, C8: `prove_balance`'s arguments read off a record
+# C8: `prove_balance`'s arguments read off a record
 
 The ghosts of `BalanceInputs` that are data in memory at `prove_balance`'s entry are read off it: the layout `a.L`, the columns `a.cols`
 and their words' addresses `a.colBufs`, the bytes `a.inputs`. Each check then asks what the statement asks of these values at the stop.

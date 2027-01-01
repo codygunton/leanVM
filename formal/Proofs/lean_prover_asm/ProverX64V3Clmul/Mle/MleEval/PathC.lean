@@ -27,12 +27,13 @@ open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt DispParts mleDisp Born Gf)
 open ProverX64V3Clmul.Mle.EqEval (EAt)
 open ProverX64V3Clmul.Mle.FoldLadder (FoldLadderSpec pushedAt)
-open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpecAlloc)
+open ProverX64V3Clmul.Mle.PackedEq (PackedEqIn)
+open ProverAsm.Contract.Commit.Room (MallocVia)
 open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {Stp : MachineState → Prop} {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {table : List K} {point : List E} {m0 : MachineData}
   {Lc : Nat → BitVec 64 × Nat} {p : BitVec 64}
 
@@ -42,7 +43,7 @@ theorem tail_c (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : evalStack Sc 
     {st : MachineState}
     (H : AtC261 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines table point m0 σc Lc p st)
     (hn3 : 3 ≤ (reg m0 .r8).toNat) :
-    Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell sc table point m0) st := by
+    Eventually (step1 Host.exe) (Goal Stp rt S σ T pool wp cell sc table point m0) st := by
   have hP := hpre.parts
   have hd0 := hP.dispAt
   have hpre0 := hpre
@@ -295,15 +296,16 @@ theorem tail_c (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : evalStack Sc 
 
 /-- **Three or more coordinates**: from `L11`, `packed_eq`, the rows, `fold_ladder`, `free`, `ret`;
 or a stop. -/
-theorem pathC (hp : Placed code k) (hPE : PackedEqSpecAlloc rt Sc (mleDisp T pool wp cell sc σ.thr))
-    (hmal : MallocSpec rt Sc) (hfold : FoldLadderSpec rt Sc) (hfree : FreeSpec rt Sc)
+theorem pathC (hp : Placed code k) (hPE : ∀ r, PackedEqIn Stp rt rt Sc (mleDisp T pool wp cell sc σ.thr) r)
+    {G : Label → MachineState → Prop} (hmal : ∀ n, 0 < n → MallocVia rt rt (G "malloc") Stp Sc n)
+    (hNam : FailNames G Stp (mleCalls k)) (hfold : FoldLadderSpec rt Sc) (hfree : FreeSpec rt Sc)
     (hS : evalStack Sc ≤ S) (hSc : 160 ≤ Sc) (hpos : LivePos σ)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     {st : MachineState} (H : AtHead k m0 25 st)
     (hn3 : 3 ≤ (reg m0 .r8).toNat) :
-    Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell sc table point m0) st :=
-  packed_call hp hPE hS hSc hpre H hn3 (fun _ h ↦ .inr (h.weaken And.left)) fun _ _ _ _ H1 ↦
-    rows_c hp hmal hS hpre H1 hn3 (fun _ h ↦ .inr h.to_if) fun _ _ _ H2 ↦
+    Eventually (step1 Host.exe) (Goal Stp rt S σ T pool wp cell sc table point m0) st :=
+  packed_call hp hPE hS hSc hpre H hn3 (fun _ h ↦ .inr h) fun _ _ _ _ H1 ↦
+    rows_c hp hmal hNam hS hpre H1 hn3 (fun _ h ↦ .inr h) fun _ _ _ H2 ↦
       fold_c hp hfold hS hpre H2 hn3 fun _ _ H3 ↦
         tail_c hp hfree hS hpos hpre H3 hn3
 

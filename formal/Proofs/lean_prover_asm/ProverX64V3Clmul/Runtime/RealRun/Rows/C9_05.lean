@@ -7,7 +7,7 @@ public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessLayer
 /-!
 # C9.05
 
-`Deployment.C9.Target.layer_spec`: `Witness::layer`, placed anywhere, meets `Skip.LayerSpec` for every witness `V`, stack `S ≥ 16` and `bound`. The row checks the precondition inside the conclusion at the first arrival at
+`Deployment.C9.Target.layer_spec`: `Witness::layer`, placed anywhere, meets `Skip.LayerSpec`, with its stops named, for every witness `V`, stack `S ≥ 16` and `bound`. The row checks the precondition inside the conclusion at the first arrival at
 the function's entry.
 
 The variables:
@@ -17,7 +17,7 @@ The variables:
 - `w : BitVec 64`: `rdi`.
 - `V : WitV`: read from the memory at `w` (`witOf`): the extents' headers at `w + 8` (their count at `w + 16`), the padding at `w + 24` (none when its capacity word is `-1`), `written` at `w + 80`; each extent's data
   is its words in memory.
-- `bound : ℕ`: free, chosen `rdx + 1` (the theorem lets it exceed `V.written`: a padded block has `g ≥ written`). Only `pre.lt` names `bound`: `Skip.LayerSpec`'s precondition has `rdx < bound` and its conclusion does not use it.
+- `bound : ℕ`: free, chosen `rdx + 1` (the theorem lets it exceed `V.written`: a padded block has `g ≥ written`). Only `pre.lt` names `bound`: `Skip.LayerPre` has `rdx < bound` and its conclusion does not use it.
 
 What the theorem claims: the contract alone.
 -/
@@ -208,14 +208,14 @@ def rowC9_05 : Row :=
     premises := [
       placedPremise "Placed" ProverX64V3Clmul.KeccakGkr.WitnessLayer.code,
       codeAt e e,
-      ⟨"le", [], fun _ ↦ (.holds, "S = 16")⟩,
-      atStop e "pre.StackOk" (fun s ↦ stackB s S) regs "S = 16",
-      ⟨"pre.reg", [e], fun c ↦ c.at e fun _ ↦ (.holds, "w = rdi")⟩,
-      atStop e "pre.lt" (fun s ↦ decide ((s.reg .rdx).toNat < (s.reg .rdx).toNat + 1)) regs
+      { name := "le", stops := [], check := fun _ ↦ (.holds, "S = 16") },
+      atStop e "LayerPre.StackOk" (fun s ↦ stackB s S) regs "S = 16",
+      { name := "LayerPre.reg", stops := [e], check := fun c ↦ c.at e fun _ ↦ (.holds, "w = rdi") },
+      atStop e "LayerPre.lt" (fun s ↦ decide ((s.reg .rdx).toNat < (s.reg .rdx).toNat + 1)) regs
         "bound = rdx + 1: the text lets bound exceed V.written (padded blocks have g ≥ written)",
-      atStop e "pre.WitAt" (fun s ↦ witAtB s (s.reg .rdi)) regs "V = the witness read at rdi",
-      atStop e "pre.forall" (fun s ↦ witApartStackB s S (s.reg .rdi)) regs "S = 16",
-      atStop e "pre.df" dfB regs] }
+      atStop e "LayerPre.WitAt" (fun s ↦ witAtB s (s.reg .rdi)) regs "V = the witness read at rdi",
+      atStop e "LayerPre.forall" (fun s ↦ witApartStackB s S (s.reg .rdi)) regs "S = 16",
+      atStop e "LayerPre.df" dfB regs] }
 
 end
 

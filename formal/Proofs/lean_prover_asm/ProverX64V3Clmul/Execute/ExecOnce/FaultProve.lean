@@ -235,7 +235,7 @@ private theorem fault_from_call {st : MachineState} {G : MachineState → Prop} 
     (hcpu : Eventually (step1 Host.exe) (fun st' ↦ CpuFaultReturn Block (publishVocab tb off σ st.data st.data.dmem) b.rt b.S σ (sharedMem tb (withTables M st.data.dmem) t) x program e st.data st' ∨ G st') st) :
     Eventually (step1 Host.exe) (fun st' ↦ (LateReturn (faultCallees (Block := Block) e) b tb M t x st' ∧
       (ProverAsm.Statement.status st'.data = e.fault.code ∧ ProverAsm.Statement.OutputWritten st'.data.dmem b.outp 0 e.pc) ∧ ∃ σe M' t', LateKept b tb off M t σe M' t' st'.data) ∨ G st') st :=
-  (return_from_call I hxo hpath hp hfree hfree' hdrop hmc (fun _ h ↦ by rw [fault_bytes e _ _ _ _ hρ] at h; cases h) Z hM hup hnew hfr A
+  (return_from_call I hxo hpath hp hfree hfree' hdrop hmc Z hM hup hnew hfr A
     ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ hl hcb hcpu).mono fun _ h ↦ h.imp_left fun ⟨e1, ⟨hrate, hbuf, _, _, hw⟩, e2⟩ ↦ ⟨e1, fault_status hρ hrate hbuf hw, e2⟩
 
 /-- **What is known at `cpu::prove`'s call** at `st`, in a call of Prove from `b`: the runtime is at `σ`, and `start` made `program`, in the blocks `bl`. The parts are those that `return_from_call` takes. -/

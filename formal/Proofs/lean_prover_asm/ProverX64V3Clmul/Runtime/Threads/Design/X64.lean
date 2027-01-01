@@ -1,4 +1,5 @@
 import Bridge.ProverAsm.Statement.Runtime.Machine
+import Bridge.ProverAsm.Statement.Runtime.SetupEnds
 import ProverX64V3Clmul.Runtime.Threads.Design.Fence
 import ProverX64V3Clmul.Runtime.Threads.Design.Run
 import ProverX64V3Clmul.Runtime.Threads.LibApart
@@ -315,17 +316,19 @@ data memory but the library's still data memory, the hole still unmapped and the
 `LibCallAt`'s return, and the System V ABI's that `TlsGetAddrSpec` follows). -/
 def TlsCall [Kraken.Labels] (rt : Runtime) (ok : Prop) (own : BitVec 64 → Prop) (off tb : BitVec 64)
     (st : MachineState) (P : MachineState → Prop) : Prop :=
-  st.pc = Kraken.label! "__tls_get_addr@PLT" ∧ TlsPre rt ok own st.data ∧
+  st.pc = Kraken.label! "__tls_get_addr" ∧ TlsPre rt ok own st.data ∧
     ∀ st', RetOf (fun m m' ↦ reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧
       SameOutside m.dmem m'.dmem (fun q ↦ libWr rt (fun _ ↦ InRange (tb + off) 4) m q ∨ own q) ∧
       SavedOff own m m' ∧ HoleKept m m' ∧ m'.df = false) st.data st' →
       P st'
 
-/-- **`__tls_get_addr` in the thread model** (trusted): at its entry a call by any thread is `TlsCall` on the thread's
+/-- **`__tls_get_addr` in the thread model** (trusted): at glibc's entry `__tls_get_addr` (a place of the library; the
+program's `callq __tls_get_addr@PLT` reaches it through the stub `__tls_get_addr@PLT`, an instruction of the program
+that jumps through the function's GOT slot), a call by any thread is `TlsCall` on the thread's
 view, the library's state unchanged, reading `libRd` with the `tls_index` (the 16 bytes at RDI) as its named read, and
 writing `libWr` with the thread's `errno` word (`off` from its block, as `ErrnoCalls`). -/
 def TlsCalls [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 64) : Prop :=
-  ∀ tb g st, st.pc = Kraken.label! "__tls_get_addr@PLT" →
+  ∀ tb g st, st.pc = Kraken.label! "__tls_get_addr" →
     C.rd tb g st = libRd rt (fun m ↦ InRange (reg m .rdi) 16) st.data ∧
       C.wr tb g st = libWr rt (fun _ ↦ InRange (tb + off) 4) st.data ∧
       ∀ P, (C.call tb g st P ↔ TlsCall rt (C.ok g) (C.own g) off tb st (P g))
@@ -691,7 +694,7 @@ theorem tls_own [Host] {G : Type} {lib : Int64 → Prop}
     {Sp : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
     {tb : BitVec 64} {rt : Runtime} {C : LibCalls G} {off : BitVec 64} (hC : TlsCalls rt C off) {g g' : G}
     {s : MachineState × DataMem} {s' : MachineState × List Ent} (hl : lib s.1.pc)
-    (hpc : s.1.pc = Kraken.label! "__tls_get_addr@PLT") (h : Moves (arch lib C Sp) tb g s g' s') :
+    (hpc : s.1.pc = Kraken.label! "__tls_get_addr") (h : Moves (arch lib C Sp) tb g s g' s') :
     reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8) := by
   have hiff := (hC tb g (view s.1 s.2) hpc).2.2
   obtain ⟨-, hc⟩ | ⟨hn, -⟩ := h.1
@@ -703,7 +706,7 @@ theorem tls_own [Host] {G : Type} {lib : Int64 → Prop}
 theorem tls_two [Host] {G : Type} {lib : Int64 → Prop}
     {Sp : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
     {tb tb' : BitVec 64} {g g' g'' : G} {s : MachineState × DataMem} {s' s'' : MachineState × List Ent}
-    (hl : lib s.1.pc) (hpc : s.1.pc = Kraken.label! "__tls_get_addr@PLT")
+    (hl : lib s.1.pc) (hpc : s.1.pc = Kraken.label! "__tls_get_addr")
     (ht : tb ≠ tb') {rt : Runtime} {C : LibCalls G} {off : BitVec 64} (hC : TlsCalls rt C off)
     (h : Moves (arch lib C Sp) tb g s g' s')
     (h' : Moves (arch lib C Sp) tb' g s g'' s'') :
@@ -902,22 +905,40 @@ asm 402869, the pin's only reference to `abort`: `scripts/abort-scan.sh`); it co
 def ProcAbort [Kraken.Labels] (st : MachineState) : Prop := AbortStop st ∨ FatalStop lib st
 
 omit [Host] in
-/-- **The panic stops**: the stop entries (`AtStop`) that are not an end of the process (`ProcAbort`). A thread at one
+/-- **The stops at which a thread ends the process, the one stop set of `DrainEnds`**: an end of the process
+(`ProcAbort lib`), or a thread's thread-local key refused (`Spawn.StartRefused`: the system refused a thread its key,
+at `pthread_key_create` or `pthread_setspecific`, a failure of the environment as in `PoolInitEnd.start`; any thread's
+first use of a thread-local with a destructor can reach it, a worker's start and thread 0's NTT scratch among them;
+it reads the place and RSI only). `DrainEnds`, `PanicStop` and the pool line's `StopBefore` all use it. -/
+def EndStop [Kraken.Labels] (st : MachineState) : Prop := ProcAbort lib st ∨ ProverAsm.Runtime.Spawn.StartRefused st
+
+omit [Host] in
+/-- **The panic stops**: the stop entries (`AtStop`) that are not an end of the process (`EndStop`). A thread at one
 is not counted as an end: most are panics, which the pool catches while the other threads run on; C `abort` called
 from the program (std's `abort_internal`, reached only after a panic) does end the process but is left here on
 purpose, so that no run ending in it meets `Ends`. -/
-def PanicStop [Kraken.Labels] (st : MachineState) : Prop := AtStop st ∧ ¬ ProcAbort lib st
+def PanicStop [Kraken.Labels] (st : MachineState) : Prop := AtStop st ∧ ¬ EndStop lib st
 
 /-- **The theorem that replaces `DrainSpec`, its shape**: from `S0` (thread 0 at the site's opening, each worker not
 started, in its loop or asleep), with the pool at `L`, every run meets `Atomic` and `LibOff`, and `Ends` holds with
-the stop entries split into the ends of the process (`ProcAbort`: the named aborts and the C library's fatal end) and
-the panic stops (`PanicStop`): up to the first stop
+the stop entries split into the ends of the process (`EndStop`: the named aborts, the C library's fatal end and a
+thread's thread-local key refused; any other `abort_internal` stays a panic stop) and the panic stops (`PanicStop`):
+up to the first stop
 entry of any thread, each running thread with an empty buffer can step or stands at a stop entry, and after it
 nothing is said of any thread (an abort ends the process, a panic does not, and that no claim panics is each job's
 own obligation); in each fair run thread 0 reaches `out` for the FIRST time, or a thread ends the process in a
-named abort (a panic's stop entry is NO end, so a job whose claims can panic does not meet it), reaching `out`
-with `Post` of ITS VIEW (its own stores may still be buffered), `Post` being the job's own;
-never at an address of `A` on the way (P.08's cuts); and from then on, up to the next opening (`Opens`), the other
+named abort or at a thread-local key refused. A panic is no end: a job whose claims can panic does not meet this.
+Thread 0 reaches `out`
+in a state of the site's invariant `I` (its registers, its direction flag and its place, with its view as memory),
+the wait over (`Waited`: `Pool::entry` closed after some `j` joins and `Pool::exited` at `j`, on its view), and
+`Post` of ITS VIEW (its own stores may still be buffered), `Post` being the job's own. `I` is the site's `QuietWait`
+invariant, the `I` of `QuietWait Host.exe (reg m .rdi) slot m J out I` in the site's sequential proof, in which
+`DrainSpecMachine` ends too. A later form may take that `QuietWait` as a premise, once the statement gains `J`,
+`slot` and `m`. `L.p` is the pool's address, `DrainSpecMachine`'s `reg m .rdi` at the site's call of `drain` (the
+site passes `POOL` in RDI), so `Waited L.p j` is `DrainSpecMachine`'s `Waited (reg m .rdi) j`;
+never at an address of `A` on the way (P.08's cuts); and from then on, up to the next opening (`Opens`) and up to the
+first state in which a thread stands at a stop entry or an end of the process (the safety clause's set, that state
+included: after it nothing is said of any thread), the other
 threads keep off thread 0's bytes (`KeepMine`), thread 0 holding at the end the blocks `H`, the caller's list that
 the job's `Post` gives (the runtime's live blocks of the sequential view: `TCB-runtime.md`, LibraryView, "a block is
 live in the view exactly if the caller holds it"). That last clause is what "Outside a dispatch" trusted. It
@@ -927,11 +948,13 @@ them, so no use of it can choose fewer; and `L` is tied to the real threads: eac
 word is where its `__errno_location` says, the library's calls meeting their contracts at that offset
 (`LibModel rt Call lib L.errnoOff`, `ErrnoCalls` among them; the runtime's stack budget `rt`). -/
 def DrainEnds (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
-    (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64) : Prop :=
+    (I : MachineState → Prop) (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64) : Prop :=
   ThreadsAt lib Call Spawn L S0 → LibModel rt Call lib L.errnoOff → OwnApart Call (ThreadsOwn L) →
   (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r ∧ LibOff lib Call Spawn r) ∧
-    Ends (arch lib Call Spawn) (ProcAbort lib) (PanicStop lib) S0 (fun l ↦ l.pc = out)
-      (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Opens L) (KeepMine lib Call Spawn L H) (fun l ↦ l.pc ∈ A)
+    Ends (arch lib Call Spawn) (EndStop lib) (PanicStop lib) S0 (fun l ↦ l.pc = out)
+      (fun S ↦ ∃ t, S.thr 0 = some t ∧ I (view t.st (S.view (arch lib Call Spawn) 0)) ∧
+        (∃ j < entryClosed, Waited L.p j (S.view (arch lib Call Spawn) 0)) ∧ Post (S.view (arch lib Call Spawn) 0))
+      (Opens L) (KeepMine lib Call Spawn L H) (fun l ↦ l.pc ∈ A)
 
 /-- **Checked on `arch` itself**: a later plain store to other bytes may land before an older streaming store
 (M1)... -/

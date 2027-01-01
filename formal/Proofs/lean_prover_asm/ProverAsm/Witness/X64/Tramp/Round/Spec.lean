@@ -152,9 +152,20 @@ theorem one_region {regions : List (BitVec 64 × Nat)} (hl : regions.length = 1)
   have h2 := (List.getElem?_eq_some_iff.mp hb').1
   omega
 
-/-- **A round** (item 3): `linear`'s contract gives the round's. -/
-public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpecIn) : RoundSpec rt k := by
-  intro Rd Wr m hin hpre
+/-- **The call of `linear` in a round** entered at `m`: no byte has changed, the arguments are the state and `u` of the frame, and one step enters
+`linear`. -/
+@[expose] public def AtLinear (k : Nat) (m : MachineData) (s : MachineState) : Prop :=
+  s.pc = Host.addrOf (k + 591) ∧ rspOf s.data = rspOf m ∧ (∀ a, s.data.dmem.get? a = m.dmem.get? a) ∧
+    reg s.data .rdi = BitVec.ofNat 64 (frameWord m 0) ∧ reg s.data .rsi = BitVec.ofNat 64 (frameWord m 8) ∧
+    step1 Host.exe s (fun e ↦ e.pc = Kraken.label! linearSym ∧ rspOf e.data = rspOf s.data - 8#64 ∧
+      retOf e.data = Host.addrOf (k + 592))
+
+/-- **A round, with its call of `linear`**: the run is at the call, and from there `linear`'s contract gives the round's. -/
+public theorem round_visits (hp : Placed runCode k) (hlin : LinearSpecIn) {Rd Wr : BitVec 64 → Prop} {m : MachineData}
+    (hin : RoundIn Rd Wr m) (hpre : RoundPre m) :
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s ↦ AtLinear k m s ∧
+      Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + 718) ∧ RoundPost m st.data) s)
+      ⟨m, Host.addrOf (k + 586)⟩ := by
   simp only [RoundPre, stateBytes] at hpre
   generalize hst : BitVec.ofNat 64 (frameWord m 0) = st at hpre
   generalize hu : BitVec.ofNat 64 (frameWord m 8) = u at hpre
@@ -245,7 +256,21 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpecIn) : RoundSp
       · exact (hfw 0 (by decide)).trans (by rw [hst]; rfl)
       · exact (hfw 8 (by decide)).trans (by rw [hu]; rfl)
   obtain ⟨hAsp, hAdi, hAsi, hA13, hAkeep, hAw⟩ := wA_facts
-  refine walk_thenRun hp wA hwfA (.of ⟨ProverAsm.Runtime.rwIn hiF, trivial⟩) ⟨rfl, trivial⟩ rfl hmA ⟨fun s ⟨hm, _,
+  refine walk_thenRun hp wC hwfA (.of ⟨ProverAsm.Runtime.rwIn hiF, trivial⟩) ⟨trivial, trivial⟩ rfl hmA ⟨fun s0 ⟨hm0, _,
+      hpc0⟩ ↦ .done _ ⟨?_, ?_⟩, trivial⟩
+  · obtain ⟨hCsp, hCdi, hCsi, hCw, hCs⟩ := wC_facts
+    have hspC : rspOf s0.data = rspOf m := by
+      refine (hm0.regs .rsp _ hCsp).trans ?_
+      show rspOf m - BitVec.ofNat 64 8 + BitVec.ofInt 64 8 = _
+      rw [show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl, BitVec.sub_add_cancel]
+    refine ⟨hpc0, hspC, fun a ↦ hm0.sameOutside_within hwfA hCw a fun ⟨q, hq, _⟩ ↦ (by cases hq),
+      (hm0.regs .rdi _ hCdi).trans hst.symm, (hm0.regs .rsi _ hCsi).trans hu.symm, ?_⟩
+    refine step1_mono (step1_at hp hwfA hm0 hpc0 hCs fun _ _ ↦ rfl) fun e ⟨he, h1, h2⟩ ↦ ⟨h1, ?_, h2⟩
+    rw [hspC]
+    refine (he.regs .rsp _ hAsp).trans ?_
+    show rspOf m - BitVec.ofNat 64 8 + BitVec.ofInt 64 0 = _
+    rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  refine walk_thenRun hp wA hwfA (.of ⟨ProverAsm.Runtime.rwIn hiF, trivial⟩) ⟨rfl, trivial⟩ hpc0 hm0 ⟨fun s ⟨hm, _,
       hpc⟩ ↦ ?_, trivial⟩
   have hsA : SameOutside m.dmem s.data.dmem (InRange (rspOf m - BitVec.ofNat 64 8) 8) :=
     (hm.sameOutside_within hwfA hAw).mono fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ by
@@ -500,6 +525,10 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpecIn) : RoundSp
     rw [hf7.1 _ hn, hmem6, hf35.1 _ hn, hsame3]
   · rw [← iotaPart_64]
     exact hio7.words j hj
+
+/-- **A round** (item 3): `linear`'s contract gives the round's. -/
+public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpecIn) : RoundSpec rt k := fun _ _ _ hin hpre ↦
+  (round_visits hp hlin hin hpre).bindR fun _ h ↦ h.2
 
 end
 

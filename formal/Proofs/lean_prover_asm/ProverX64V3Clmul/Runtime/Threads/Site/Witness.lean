@@ -86,7 +86,7 @@ theorem stack_in {m : MachineData} {S : Nat} (h : StackOk m S) {i : Nat} (hi : i
     scratchRet m S (rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 i) :=
   inRange_add hi (stack_n h)
 
-theorem scratch_ret {m : MachineData} {S : Nat} {q : BitVec 64} (h : scratch m S q) : scratchRet m S q := by
+theorem scratch_ret_w {m : MachineData} {S : Nat} {q : BitVec 64} (h : scratch m S q) : scratchRet m S q := by
   unfold scratch scratchRet InRange at *; omega
 
 /-! ## A call from a memory that agrees on its footprint -/
@@ -158,7 +158,7 @@ theorem copy_end {S : Nat} {m : MachineData} {d : DataMem} {st' : MachineState} 
     · rw [hout p fun h' ↦ h'.elim h hp, hdd, ite_eq_right h]
   · by_cases h : InRange (reg m .rdi) (reg m .rdx).toNat p ∨ scratch m S p
     · rw [hin p h]
-      exact hk p (by show (d.get? p).isSome; rw [← hagW p (h.imp id scratch_ret)]; exact hp)
+      exact hk p (by show (d.get? p).isSome; rw [← hagW p (h.imp id scratch_ret_w)]; exact hp)
     · rw [hout p h]; exact hp
   · have h1 : ¬ InRange (reg m .rdi) (reg m .rdx).toNat q := fun h' ↦ h (.inl h')
     have h2 : ¬ scratch m S q := fun h' ↦ h (.inr h')
@@ -263,7 +263,7 @@ theorem memCallIn_agree {rt : Runtime} {st : MachineState} {P : MachineState →
       rw [bytesOf_tr hsa, bytesOf_tr hsb] at hiff'
       exact hiff'
     · by_cases h : scratch st.data S p
-      · rw [hin p h]; exact hk p (by show (d.get? p).isSome; rw [← hagS p (scratch_ret h)]; exact hp)
+      · rw [hin p h]; exact hk p (by show (d.get? p).isSome; rw [← hagS p (scratch_ret_w h)]; exact hp)
       · rw [hout p h]; exact hp
     · by_cases hc : scratch st.data S q
       · exact hin q hc
@@ -420,7 +420,7 @@ of a thread's `errno` word from its block, some `LibCalls G` is `MemCallIn` at t
 `TlsCall` at `__tls_get_addr` (`TlsCalls`). -/
 theorem libCalls_exist (hA : LibApart) (rt : Runtime) (off : BitVec 64) (G : Type) :
     ∃ C : LibCalls G, MemCalls rt.loose C ∧ TlsCalls rt C off := by
-  have htls : ∀ (st : MachineState), st.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ MemPc st.pc :=
+  have htls : ∀ (st : MachineState), st.pc = Kraken.label! "__tls_get_addr" → ¬ MemPc st.pc :=
     fun st h hm ↦ hA.ne.2.2.2.2.2.2 _ hm h
   refine ⟨⟨fun tb g st P ↦ wCall rt off (fun _ ↦ False) tb st (P g), fun _ _ ↦ wRd rt,
     fun tb _ ↦ wWr rt off tb, fun _ _ ↦ False, fun _ ↦ True,

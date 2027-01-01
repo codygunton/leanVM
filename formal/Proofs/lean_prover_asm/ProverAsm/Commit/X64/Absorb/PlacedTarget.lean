@@ -17,7 +17,11 @@ Width-4 absorb composed with its placed callees. The branch's strict check does 
 runtime.
 
 The statement covers it: with its callees placed and the runtime's `Once`, `calloc`, `memset` and `memcpy` contracts,
-`AbsorbSpec` for four lanes; it says nothing of the Keep caller. -/
+`AbsorbSpecTo` for four lanes; it says nothing of the Keep caller.
+
+The contract names its stops. A run stops at the null answer of the `calloc` of the flags' closure
+(`ClaimNull (boxCalls kc)`), or on a block that `absorb` does not take: one that is not `Whole`, or one that was absorbed
+before (`Claimed`), both by the state at the call. `AbsorbSpec`, which allows any stop, follows (`AbsorbSpecTo.spec`). -/
 def absorb_spec_stack [Host] : Prop :=
   ∀ (rt : Runtime) k ki kc kl kh kf km S0,
     Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k →
@@ -28,7 +32,8 @@ def absorb_spec_stack [Host] : Prop :=
     Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf →
     Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code km →
     OnceCallSpec rt (S0 + ProverAsm.Commit.X64.Once.closureFrame) → CallocSpec rt S0 → MemsetSpec rt S0 →
-    MemcpySpec rt S0 → AbsorbSpec rt (ProverAsm.Commit.X64.Absorb.absorbStack S0) 4
+    MemcpySpec rt S0 → ProverAsm.Commit.X64.Absorb.AbsorbSpecTo rt (ProverAsm.Commit.X64.Absorb.absorbStack S0) 4
+      (ClaimNull (ProverAsm.Commit.X64.Once.boxCalls kc))
 
 /-- C2.07:absorb, by the landed `absorb_spec_stack`. -/
 theorem absorb_spec_stack_holds [Host] : Deployment.C2.Target.absorb_spec_stack :=

@@ -62,7 +62,7 @@ theorem getenvDbgProfSpec_of_absent [Host] {rt : Runtime} {S : Nat}
     exact hn
   exact ⟨a, b, ⟨σ, hpost, rfl, hhole⟩, hdf', hax⟩
 
-/-- `GetenvDbgProfSpec`, written out, with the key as a string: the external premise of the frozen target (`dbgProfAbsentGetenv`). -/
+/-- `GetenvDbgProfSpec`, written out, with the key as a string: the external premise `dbgProfAbsentGetenv` of C12.16. -/
 theorem getenvDbgProfSpec_iff [Host] {rt : Runtime} {S : Nat} : GetenvDbgProfSpec rt S ↔ ∀ σ, Spec (Kraken.label! "getenv")
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
       BytesAt m.dmem (reg m .rdi) ("DBG_PROF".toUTF8.toList ++ [0]) ∧ NoWrap (reg m .rdi) 9 ∧

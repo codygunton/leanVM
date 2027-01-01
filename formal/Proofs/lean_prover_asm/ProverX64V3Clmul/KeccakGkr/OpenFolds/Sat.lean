@@ -67,7 +67,7 @@ def objsA : List (Nat × Nat × (Nat → UInt8)) :=
 def memA : DataMem := put (objsA wt)
 
 /-- The job: one group, of the slot 0. -/
-def layA : Lay where
+def layA : Lay 1 where
   e := 0x2000000#64
   clo := 0x2010000#64
   bp := 0x2020000#64
@@ -75,11 +75,11 @@ def layA : Lay where
   gv := 0x2040000#64
   gp := 0x2060000#64
   wa := 0x2050000#64
-  wp := 0x2100000#64
+  wp _ := 0x2100000#64
   buf := 0x3000000#64
   gs := [(0, [0])]
   sps := [0x2070000#64]
-  wt := Array.ofFn wt
+  wt _ := Array.ofFn wt
 
 end
 
@@ -142,7 +142,7 @@ theorem out_offA {q : BitVec 64} (h : InRange (0x3000000#64) 56 q) : ¬ readA q 
   omega
 
 /-- The objects of the job's memory that a claim reads. -/
-theorem objs_inA : ∀ r ∈ ([(0x2000000#64, 8), (0x2010000#64, 16), (0x2020000#64, 8), (0x2030000#64, 16), (0x2040000#64, 24), (0x2050000#64, 16)] : List (BitVec 64 × Nat)),
+theorem objs_inA : ∀ r ∈ ([(0x2000000#64, 8), (0x2010000#64, 16), (0x2020000#64, 8), (0x2030000#64, 16), (0x2040000#64, 24)] : List (BitVec 64 × Nat)),
     NoWrap r.1 r.2 ∧ ∀ i < r.2, readA (r.1 + BitVec.ofNat 64 i) := objs_okA (by decide +kernel)
 
 theorem ent_inA : NoWrap (0x2060000#64) 24 ∧ ∀ i < 24, readA (0x2060000#64 + BitVec.ofNat 64 i) :=
@@ -151,14 +151,17 @@ theorem ent_inA : NoWrap (0x2060000#64) 24 ∧ ∀ i < 24, readA (0x2060000#64 +
 theorem slot_inA : NoWrap (0x2070000#64) 8 ∧ ∀ i < 8, readA (0x2070000#64 + BitVec.ofNat 64 i) :=
   objs_okA (l := [(0x2070000#64, 8)]) (by decide +kernel) _ List.mem_cons_self
 
+theorem sl_inA : NoWrap (0x2050000#64) 16 ∧ ∀ i < 16, readA (0x2050000#64 + BitVec.ofNat 64 i) :=
+  objs_okA (l := [(0x2050000#64, 16)]) (by decide +kernel) _ List.mem_cons_self
+
 theorem wt_inA : NoWrap (0x2100000#64) 1536 ∧ ∀ i < 1536, readA (0x2100000#64 + BitVec.ofNat 64 i) :=
   objs_okA (l := [(0x2100000#64, 1536)]) (by decide +kernel) _ List.mem_cons_self
 
 theorem ws_inA : ∀ p ∈ (layA wt).ws, WordAt (memA wt) (p.1 + BitVec.ofNat 64 p.2.1) 8 p.2.2 := fun p hp ↦ by
   refine words_okA wt (l := [(0x2000000#64, 0, 0x2010000), (0x2010000#64, 0, 0x2020000), (0x2010000#64, 8, 0x2030000), (0x2020000#64, 0, 0x3000000),
-      (0x2030000#64, 0, 0x2040000), (0x2030000#64, 8, 0x2050000), (0x2040000#64, 8, 0x2060000), (0x2040000#64, 16, 1), (0x2050000#64, 0, 0x2100000), (0x2050000#64, 8, 64)])
+      (0x2030000#64, 0, 0x2040000), (0x2030000#64, 8, 0x2050000), (0x2040000#64, 8, 0x2060000), (0x2040000#64, 16, 1)])
       (by decide +kernel) p ?_
-  simp only [Lay.ws, layA, Array.size_ofFn, List.length_singleton, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod] at hp
+  simp only [Lay.ws, layA, List.length_singleton, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod] at hp
   exact hp
 
 /-- The words of the group's entry, and its slot. -/
@@ -178,7 +181,21 @@ theorem wt_getA {i o : Nat} (hi : i < 64) (ho : o < 24) :
 
 theorem ent0A : (layA wt).ent 0 = 0x2060000#64 := by show 0x2060000#64 + BitVec.ofNat 64 (24 * 0) = _; decide
 
-theorem sizeA : (layA wt).wt.size = 64 := Array.size_ofFn
+theorem sizeA {k : Nat} : ((layA wt).wt k).size = 64 := Array.size_ofFn
+
+/-- The window's slice. -/
+theorem slices_inA : NoWrap (layA wt).wa (16 * 1) ∧ ∀ k < 1, (WordAt (memA wt) ((layA wt).wa + BitVec.ofNat 64 (16 * k) + BitVec.ofNat 64 0) 8 ((layA wt).wp k).toNat ∧
+    WordAt (memA wt) ((layA wt).wa + BitVec.ofNat 64 (16 * k) + BitVec.ofNat 64 8) 8 ((layA wt).wt k).size) ∧
+      ∀ i < 16, readA ((layA wt).wa + BitVec.ofNat 64 (16 * k) + BitVec.ofNat 64 i) := by
+  refine ⟨sl_inA.1, fun k hk ↦ ?_⟩
+  obtain rfl : k = 0 := Nat.lt_one_iff.1 hk
+  have Q : ∀ (o v : Nat), (∃ p ∈ wordsA, ∃ j < p.2.length, (0x2050000#64) = BitVec.ofNat 64 p.1 ∧ o = 8 * j ∧ v = p.2.getD j 0 ∧ v < 2 ^ 64) →
+      WordAt (memA wt) (0x2050000#64 + BitVec.ofNat 64 o) 8 v := fun o v h ↦
+    words_okA wt (l := [(0x2050000#64, o, v)]) (fun t ht ↦ by rw [List.mem_singleton.1 ht]; exact h) (0x2050000#64, o, v) (List.mem_singleton.2 rfl)
+  have e : (layA wt).wa + BitVec.ofNat 64 (16 * 0) = 0x2050000#64 := by show 0x2050000#64 + BitVec.ofNat 64 (16 * 0) = _; decide
+  have e2 : ((layA wt).wp 0).toNat = 0x2100000 := by show (0x2100000#64).toNat = _; decide
+  rw [e, e2, sizeA]
+  exact ⟨⟨Q _ _ (by decide +kernel), Q _ _ (by decide +kernel)⟩, sl_inA.2⟩
 
 /-- **The job's memory.** -/
 theorem lay_in : (layA wt).In readA (memA wt) where
@@ -193,9 +210,13 @@ theorem lay_in : (layA wt).In readA (memA wt) where
     obtain rfl : t = 0 := Nat.lt_one_iff.1 ht
     rw [ent0A]
     exact read_mappedA wt (ent_inA.2 i hi)
-  ne t ht := by
+  count t ht := by
     obtain rfl : t = 0 := Nat.lt_one_iff.1 ht
-    exact Nat.one_pos
+    exact List.mem_cons_self
+  win t ht := by
+    obtain rfl : t = 0 := Nat.lt_one_iff.1 ht
+    exact Nat.zero_lt_one
+  slices := slices_inA wt
   slots t ht := by
     obtain rfl : t = 0 := Nat.lt_one_iff.1 ht
     refine ⟨slot_inA.1, fun c hc ↦ ?_⟩
@@ -206,7 +227,7 @@ theorem lay_in : (layA wt).In readA (memA wt) where
     obtain rfl : c = 0 := Nat.lt_one_iff.1 hc
     rw [sizeA]
     exact Nat.le_refl 64
-  wt := by
+  wt k hk := by
     rw [sizeA]
     exact ⟨wt_inA.1, fun i hi o ho ↦ ⟨wt_getA wt hi ho, wt_inA.2 _ (by omega)⟩⟩
 
@@ -214,7 +235,7 @@ section
 attribute [local instance] hostA
 
 theorem job_inA (rt : Runtime) (k : Nat) {job : Job} (hd : job.data = 0x2000000#64) (he : job.entry = Host.addrOf (k + 0)) (ht : job.tasks = 1) :
-    JobIn k (layA wt) rt (216 + newStack rt.budget) rt.budget readA AtStop job (fun q ↦ readA q ∨ InRange (0x3000000#64) 56 q) (memA wt) := by
+    JobIn k (layA wt) rt (216 + newStack rt.budget) rt.budget readA job (fun q ↦ readA q ∨ InRange (0x3000000#64) 56 q) (memA wt) := by
   have t0 : ∀ {t : Nat}, t < (layA wt).gs.length → t = 0 := fun h ↦ Nat.lt_one_iff.1 h
   have e0 : (layA wt).outA 0 = 0x3000000#64 := by show 0x3000000#64 + BitVec.ofNat 64 (56 * 0) = _; decide
   exact {
@@ -234,13 +255,12 @@ theorem job_inA (rt : Runtime) (k : Nat) {job : Job} (hd : job.data = 0x2000000#
       have h4 := (Sym.inRange_iff (by decide)).1 hs
       rw [e'] at h3
       have e0 : (0x3000000#64).toNat = 0x3000000 := rfl
-      omega
-    stops := fun _ h ↦ h }
+      omega }
 
 /-- **The premises of `folds_dispatch` on the job hold together**, for every runtime and all weights of one slot, on a host that has the code. -/
-theorem folds_premises_sat (rt : Runtime) : ∃ (h : Host) (k kn : Nat) (y : Lay) (S S' : Nat) (R : BitVec 64 → Prop) (job : Job) (J : BitVec 64 → Prop) (e : DataMem),
-    @NativeRustcX64.Placed h OpenStepSumsClosure0.code k ∧ @NativeRustcX64.Placed h Field.BitFoldNew.code kn ∧ @JobIn h k y rt S S' R (@AtStop (@instLabelsOfHost h)) job J e ∧
-      y.wt = Array.ofFn wt ∧ job.tasks = 1 := by
+theorem folds_premises_sat (rt : Runtime) : ∃ (h : Host) (k kn : Nat) (y : Lay 1) (S S' : Nat) (R : BitVec 64 → Prop) (job : Job) (J : BitVec 64 → Prop) (e : DataMem),
+    @NativeRustcX64.Placed h OpenStepSumsClosure0.code k ∧ @NativeRustcX64.Placed h Field.BitFoldNew.code kn ∧ @JobIn 1 h k y rt S S' R job J e ∧
+      y.wt 0 = Array.ofFn wt ∧ job.tasks = 1 := by
   obtain ⟨k, hk⟩ := place_placed bytesA countA ownA apartA (f := fnA) List.mem_cons_self
   obtain ⟨kn, hkn⟩ := place_placed bytesA countA ownA apartA (f := fnB) (List.mem_cons_of_mem _ List.mem_cons_self)
   exact ⟨hostA, k, kn, layA wt, _, rt.budget, _, { data := 0x2000000#64, vtable := 0, entry := Host.addrOf (k + 0), tasks := 1 }, _, memA wt, hk, hkn,

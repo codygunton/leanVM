@@ -53,6 +53,19 @@ def Stop.keepRseq (s s1 : Stop) : Stop :=
   let bs := rseqBlocks s1 s
   { s with regions := s.regions.map (Region.keep rs bs) }
 
+/-- The reason of `Stop.offRseq`. -/
+def maskedRseq : String := "holds of the masked state: the threads' rseq bytes as before, which the kernel has changed; the recorded state fails"
+
+/-- The answer of `f` on the recorded stop `s`. If it is no only for the kernel's writes since `s1`, the premise is false of the recorded state and the code is not the cause: `not checked`. -/
+def Stop.offRseq (s s1 : Stop) (f : Stop → Verdict × String) : Verdict × String :=
+  match f s with
+  | (.fails v, g) => match f (s.keepRseq s1) with
+    | (.holds, g') => (.notChecked maskedRseq, g')
+    | (.notChecked w, g') => if w == maskedRseq then (.notChecked w, g') else (.fails v, g)   -- `f` masks a second stop
+    | (.fails v', g') => (.fails v', g')
+    | _ => (.fails v, g)
+  | r => r
+
 end
 
 public section

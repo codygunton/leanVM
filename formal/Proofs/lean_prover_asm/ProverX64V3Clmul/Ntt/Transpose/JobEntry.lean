@@ -152,7 +152,8 @@ theorem entry_seg (hp : NativeRustcX64.Placed code k) (h : Site D t) (w : Here D
       rw [Env.base_eq (b := g0 (jctx D t c m0 γ.rt line c.start st.data.dmem) 17) (n := 184) rfl, g0_17,
         show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
       rfl)
-    have hdi : reg s.data .rdi = tlsIndex := hm.regs .rdi _ wEntry_1_regs.2
+    have hdi : reg s.data .rdi = tlsIndex :=
+      (hm.regs .rdi _ wEntry_1_regs.2).trans tlsIndex_operand
     have hdf : s.data.df = false := hm.df.trans hx.1
     have hq : QuietCall D m0 γ st.data.dmem D.rt.budget s.data :=
       QuietCall.of h.ok w.claim b.stk h0 w.ghost w.solid hk hs hdf (j := 176) hsp (by omega)

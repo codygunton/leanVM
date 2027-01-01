@@ -174,8 +174,8 @@ omit [Host] in
 theorem zeroed_labels : zeroed.labels = gotLs := rfl
 
 /-- **After `memset`**: the loop's entry `v = 1`. -/
-theorem zeroed_step {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) (he : Entry c) (hI : InK K B c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) NoH zeroed (Pz B c) g st (rtRel c.σ.own)) : Goal K B k AtStop c 2 g st := by
+theorem zeroed_step {K : X64.Conf} {F : MachineState → Prop} {B : BitVec 64 → Prop} (hp : Placed code k) (he : Entry c) (hI : InK K B c) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize (Out c) NoH zeroed (Pz B c) g st (rtRel c.σ.own)) : Goal K B k F c 2 g st := by
   obtain ⟨hokE, hcv, hmem0⟩ := ok_zeroed
   have hP := hA.p
   obtain ⟨h17, h5, h18, h19, h20⟩ := base_ghosts (more := []) rfl zeroed_labels hA
@@ -267,8 +267,8 @@ theorem tab_dirty {B : BitVec 64 → Prop} {g : Nat → BitVec 64} {st : Machine
     exact hblk _ (by simp only [tabsLen, tableBytes] at *; omega)
 
 /-- **A step of the subset-sum loop**: entry `v + 1`, or `memcpy` of table `j` into the block. -/
-theorem tab_step {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) (he : Entry c) (hI : InK K B c) (hcpy : X64.MemcpyR K c.S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) NoH tab (Pt B c) g st (rtRel c.σ.own)) : Goal K B k AtStop c 3 g st := by
+theorem tab_step {K : X64.Conf} {F : MachineState → Prop} {B : BitVec 64 → Prop} (hp : Placed code k) (he : Entry c) (hI : InK K B c) (hcpy : X64.MemcpyR K c.S) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) NoH tab (Pt B c) g st (rtRel c.σ.own)) : Goal K B k F c 3 g st := by
   obtain ⟨hokE, hcvE, hW0, hsl0, hsl1, hokC, hcvC, hW1, hrsp1, hrdi1, hrsi1, hrdx1⟩ :=
     ok_tab
   have hP := hA.p

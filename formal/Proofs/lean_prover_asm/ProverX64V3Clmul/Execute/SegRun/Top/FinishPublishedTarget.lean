@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # C6.09: `finish`, from its first block to the end of the drops
 
-`FinishPublished`: from `finish`'s entry (directive 3625 of `segments::run`) every run comes to the tail's start (4690) with the dispatch merged and published, for the same steps, or to a stop.
+`FinishPublished`: from `finish`'s entry (directive 3625 of `segments::run`) every run comes to the tail's start (4690) with the dispatch merged and published, for the same steps, or to a failed allocation.
 
 **No example of a state at `finish`'s entry is shown.** `Runtime.Witness.Joint.c609_host_joint` shows the premises on the host together.
 -/
@@ -28,10 +28,12 @@ restating: `ProverX64V3Clmul.Execute.SegRun.Top.AtFin.finish_to_drops`
 the ordered lane bytes after the drops. This caller target identifies the prefix and
 new lanes from the same actual runtime outputs, and exports the represented model
 finish state for continuation (not the lookup span, which belongs to C6.20).
+**Not said: first arrival.** A run may come to the named address before, in another state, and may fail an allocation after that.
 The caller owes the initial `AtFin`, placed code, and its runtime suppliers; and what `finish_drops` takes of the
 call's environment: `EntryPre`, `Layout`, the pool's bytes (`PoolHeld`, `FinInput`) and the links' static group. The two growths are given by their
 code, and by `malloc` and `realloc` on the stack of `drain`: their contracts do not say that they leave the hole alone, as the end does.
-`c` is as in `RealFinishEntry`, so `SegRunPre` is no premise here either; `EntryPre` and `Layout` hold of both kinds. -/
+`c` is as in `RealFinishEntry`, so `SegRunPre` is no premise here either; `EntryPre` and `Layout` hold of both kinds.
+The only other end is a failed allocation; if the pass starts with more Keccak states than steps, also a capacity overflow (`FailStop`). -/
 def FinishPublished [Host] (c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (es : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
     (tb : Option GPowHdr) (st : MachineState) (P : PoolPlace) (l : Nat → BitVec 64 × Nat)
@@ -48,7 +50,7 @@ def FinishPublished [Host] (c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx) (s t yp
   P.Sd + 128 ≤ z.Sr → MemcpySpec c.rt z.Sm → RustAllocSpec c.rt z.Sa → MallocSpec c.rt P.Sd → ReallocSpec c.rt P.Sd →
   TlsGetAddrSpec c.rt z.Sap (P.tbs 0) →
   PltJmp "__tls_get_addr" → FreeSpec c.rt z.Sap → FreeSpec c.rt Sf → Sf + 80 ≤ z.Sap →
-  Eventually (step1 Host.exe) (fun out ↦ AtStop out ∨
+  Eventually (step1 Host.exe) (fun out ↦ ProverX64V3Clmul.Runtime.FailStop (¬ yp.2.2.size ≤ yp.2.1.steps) out ∨
     ∃ bl' own' σ' tb', Leave.DropsDone c s t yp p n es bl' own' σ' tb' out) st
 
 theorem FinishPublished_holds [Host] (c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es : List ProverAsm.Model.Trace.Emit) (bl own : List Region)
@@ -56,7 +58,7 @@ theorem FinishPublished_holds [Host] (c : ProverX64V3Clmul.Execute.SegRun.Top.Ct
     FinishPublished c s t yp p n es bl own σ tb st P l z kt kc ka kd ks kk ko kr kg kE kR kF Sf := by
   intro hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hpE hpR hpF h S hz hpre hLy S0 I hls hd h208 hbud hSr hcpy halloc hmal hre htls hplt hfree hfreeO hSf
   refine (h.finish_drops_steps hpre hLy S S0 I hls hz hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hpE hpR hpF hd h208 hbud hSr hcpy halloc hmal hre htls hplt hfree hfreeO hSf).mono fun out h ↦ ?_
-  exact h.imp (fun h ↦ h.atStop) fun ⟨⟨bl', own', σ', tb', D, _⟩, _⟩ ↦ ⟨bl', own', σ', tb', D⟩
+  exact h.imp_right fun ⟨⟨bl', own', σ', tb', D, _⟩, _⟩ ↦ ⟨bl', own', σ', tb', D⟩
 
 #guard_axioms FinishPublished_holds
 
