@@ -10,8 +10,14 @@ import ProverAsm.Heavy
 /-!
 # `DeepPass::with_message`'s closure on the pool: the site, and where a claim is
 
-`with_message` builds each task's rows in its worker's scratch from a message held apart, and hands them to the sink from there. In the prover it has no output buffer (`Words.out`): the extension encode calls it
-so, and every other encode of a row-major message has a gathered pass, which leaves no message to this pass. So a claim writes no shared byte: only its stack, its worker's `SCRATCH` cell, and the blocks in its
+`with_message` builds each task's rows in its worker's scratch from a message held apart, and hands them to the sink from there. There is no output buffer (`Words.out` is `None`), for two reasons: in the prover the
+domain has more rows than the message (`log_inv_rate` is at least 1), so the pass gets a message only where it has every layer of the encode; and on x86-64 (`REBUILD_OVER_STORE`) the rows of a deferred pass are
+built for the sink only and not stored. An encode with a pass before this one gives it rows in place and no message.
+
+A task has whole replicas of the message (`Shape.reps`). With one replica (`lm = lt`) the code gives the message to `run_layers` as its source and copies nothing. With more (`lm < lt`) it copies them into the
+scratch, and `run_layers` has no source. The theorem covers both.
+
+So a claim writes no shared byte: only its stack, its worker's `SCRATCH` cell, and the blocks in its
 worker's hands. The scratch is borrowed once for a claim, not once for a task. Before its first task a claim has five segments of its own, before each later task one, and one after the last:
 
 | segment | from | to |
@@ -356,8 +362,6 @@ structure MsgAt [Host] {Loc : Type} (D : Disp) (x : MsgArgs) (k ka kf kr N0 : Na
   room : ∀ w < D.T, D.S ≤ (D.stk w).toNat ∧ (D.stk w).toNat + 8 ≤ 2 ^ 64
   bad : ∀ q, D.Stacks q → ¬ Bad q
   got : ∀ q, P.J q → GotApart q 1
-  /-- The job's regions hold no byte of the runtime's GOT slots: the code reads `memcpy`'s slot and the message. -/
-  rsGot : ∀ q, InRegions x.rs q → GotApart q 1
 
 /-- **The contract of the job**: with the site's facts (`MsgAt`), the places of the sink's bytes and the sink's contract, the closure's own code is a caller of the sink (`TrampOk`). The dispatch then has the sink's
 end (`sink_dispatch`), each task's rows handed over once. Its claims stop where the sink stops, or at a refused allocation of the scratch. -/
