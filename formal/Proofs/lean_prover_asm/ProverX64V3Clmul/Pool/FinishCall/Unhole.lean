@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Trace.Append.Body (Idle Foreign TabFin outBlk)
 public section
 
 section
-variable {σ σ' : RtState} {T : Nat} {lines lines' : Nat → BitVec 64 × Nat} {rs : List (BitVec 64 × Nat)} {d d' d0 : DataMem} {p wp q : BitVec 64}
+variable [Kraken.Labels] {σ σ' : RtState} {T : Nat} {lines lines' : Nat → BitVec 64 × Nat} {rs : List (BitVec 64 × Nat)} {d d' d0 : DataMem} {p wp q : BitVec 64}
 
 /-- The runtime's memory with the hole owned is the runtime's memory: a byte of the hole is unmapped. -/
 private theorem rtMem_unhole (hn : ∀ q, HoleFree d0 q → (d.get? q).isNone) (h : RtMem (withHole σ d0) T lines d q) : RtMem σ T lines d q :=

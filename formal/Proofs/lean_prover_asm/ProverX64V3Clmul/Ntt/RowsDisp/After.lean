@@ -218,9 +218,11 @@ theorem PoolSite.run {st : MachineState} (h : PoolSite X c ls σ st.data) (L : c
       · exact hx.elim (fun hx => hi.stack (hp.fr_stk (hX.inWr hx))) fun hx =>
           hi.pool (.inl (.inl ⟨h.two, .inl hx⟩))
     record := fun d hrel => ⟨_, _, {
-      toCore := Cs.write hrel.kept (W := InRange c.pool poolBytes) hrel.far fun q hq => by
+      toCore := Cs.write hrel.kept (W := InRange c.pool poolBytes) hrel.far (fun q hq => by
         obtain ⟨p1, p2, p3, p4⟩ := hp.pool_quiet h.two hq
-        exact ⟨p1, p2, p3, fun _ => p4, .inr (.inr (.inr (.inr (.inr ⟨h.two, .inl hq⟩))))⟩
+        exact ⟨p1, p2, p3, fun _ => p4, .inr (.inr (.inr (.inr (.inr ⟨h.two, .inl hq⟩))))⟩)
+        -- a worker's `WORKER_ID` is late memory, off the pool
+        fun q hq ⟨i, h0, hi, hx⟩ => (hp.entry.ready.2.2.1 h.two q (Or.inr ⟨i, h0, hi, hx⟩)).1 hq
       words := fun _ => hWS.words E h hX hp hS hOP ⟨j, hw⟩ hrel }⟩ }
 
 end

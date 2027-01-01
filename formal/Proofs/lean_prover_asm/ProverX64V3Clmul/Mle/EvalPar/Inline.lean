@@ -270,9 +270,9 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
   have hpool : 2 ≤ X.T → PoolPre X.p X.wp X.T X.it X.cell σc st2.data.dmem := fun hT ↦
     (hdisp.pool hT).of_agree hT (d' := st2.data.dmem) (σ' := σc) (hpag hT) (hdisp.pool hT).own
   have hsi : 2 ≤ X.T → CallSince X.T X.p X.wp [] σc linesc dz σc linesc st2.data.dmem := fun hT ↦
-    .write_off (fun q hn hq ↦ hsv2.2 q (fun h ↦ hn (.inl (h.imp_right (·.imp_left (KeccakGkr.isNone_of_kept hkd1))))) (hkd1 q hq)) (PoolAt.array (hdisp.pool hT).pool).2 fun q hq ↦ hpag hT q (.inl
+    .write_off (fun q hn hq ↦ hsv2.2 q (fun h ↦ hn (.inl (h.imp_right (·.imp_left (KeccakGkr.isNone_of_kept hkd1))))) (hkd1 q hq)) (PoolAt.array (hdisp.pool hT).pool).2 (fun q hq ↦ hpag hT q (.inl
       (hq.elim (fun h ↦ ⟨hT, .inl (BarFix.sub h (show poolWorkers + 8 ≤ poolBytes by decide)
-        (show poolBytes ≤ 2 ^ 32 by decide))⟩) fun h ↦ ⟨hT, .inr (.inl h)⟩)) hid
+        (show poolBytes ≤ 2 ^ 32 by decide))⟩) fun h ↦ ⟨hT, .inr (.inl h)⟩))) hid
   have hB : ∀ q, InRange (fb m0) 8 q → (scratch m0 S q ∧ q.toNat < (fb m0).toNat + 64) ∨
       X.PoolW dz q := fun q hq ↦ by
     refine .inl ⟨hb0.fb_scratch' (by unfold InRange at hq ⊢; omega), ?_⟩

@@ -356,7 +356,8 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
   have hidB : ∀ q, IdMem T sc.tbs q → PoolBytes σ0 T pool wp cell sc.tbs mE.dmem q ∧ ¬ InRange pool poolBytes q :=
     fun q hx ↦ (lateB q (Or.inl (Or.inr hx))).imp_right And.left
   have hids : WorkerIdsSet T wp sc.tbs s.dmem → WorkerIdsSet T wp sc.tbs st6.data.dmem := fun h ↦
-    have ho : WorkerIdsSet T wp sc.tbs o.data.dmem := h.of_same (fun _ q hx ↦ hoa q hx) fun q hx ↦
+    have ho : WorkerIdsSet T wp sc.tbs o.data.dmem := h.of_same (fun _ q hx ↦
+        O.keep q (fun hin ↦ hap q hin hx) fun hy ↦ (hpb q (hal hx)).1 (hfrs (frW_frame hC hy))) fun q hx ↦
       O.keep q (hidB q hx).2 fun hy ↦ (hpb q (hidB q hx).1).1 (hfrs (frW_frame hC hy))
     have hm : WorkerIdsSet T wp sc.tbs m.dmem := ho.of_same
       (fun _ q hx ↦ hkeep q (fun hin ↦ hap q hin hx) fun hy ↦ (hpb q (hal hx)).1 (P.stk q (by omega) (by omega)))

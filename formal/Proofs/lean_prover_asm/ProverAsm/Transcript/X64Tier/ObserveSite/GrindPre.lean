@@ -194,8 +194,9 @@ theorem grindPre_step_held (htb : sc.tbs 0 = tb) (hpre : GrindPre rt S tb cell �
         rcases hq with hq | ⟨i, hi, hq⟩
         · exact (keep q (kD (.inl hq))).2.2.1
         · exact (keep q (kB hi hq)).2.2.1))
-      fun b hb => ((hs.live b).mp hb).imp (·.1) fun hb i hi q hq hin =>
-        (keep q (kB hi hq)).2.2.2 ⟨b, List.mem_append_left _ (List.mem_append_left _ hb), hin⟩
+      (fun b hb => ((hs.live b).mp hb).imp (·.1) fun hb i hi q hq hin =>
+        (keep q (kB hi hq)).2.2.2 ⟨b, List.mem_append_left _ (List.mem_append_left _ hb), hin⟩)
+      fun q ⟨i, _, hi, hin⟩ => (keep q (kTW hi (.inl hin))).1
   have hD : DispatchRt rt σ σ' p wp cell T sc (h.proof.block 1) sc.lines mc d := by
     refine ⟨⟨hs.inv, hs.liveApart, hs.got⟩, fun b hb _ hn => (hs.live b).mpr (.inl ⟨hb, hn⟩), hP', fun q hq => ?_,
       fun i hi q hq => .inl (.inr (.inr ⟨i, hi, hq⟩)), fun b hb hnb q hq => ?_, fun q hq => ?_, hs.threads⟩

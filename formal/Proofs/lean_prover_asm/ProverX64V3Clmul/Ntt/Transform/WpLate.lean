@@ -158,9 +158,9 @@ theorem Call.PassShared.ro_far (h : c.PassShared it) (hp : Pre c) (hs : c.PubSha
 theorem Call.LateP.write (h : c.LateP it σ ls d) (hp : Pre c) (hit : c.ItOk it) (hin : c.InlShared it)
     (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) (hk : Kept d d')
     (hw : SameOutside d d' (c.WD it)) : c.LateP it σ ls d' :=
-  ⟨h.core.write hk hw fun _ hq =>
+  ⟨h.core.write hk hw (fun _ hq =>
     have hQ := (hp.wd_quiet hit hin hs hc hcp hq).1
-    ⟨hQ.gone, hQ.got, hQ.scr, hQ.array, hQ.late⟩,
+    ⟨hQ.gone, hQ.got, hQ.scr, hQ.array, hQ.late⟩) fun _ hq => (hp.wd_quiet hit hin hs hc hcp hq).1.ids,
     fun hT => (h.words hT).keep fun q hq => hw q fun hx =>
       (hp.wd_quiet hit hin hs hc hcp hx).2 (.inl (.inl ⟨hT, .inl hq⟩)), h.new⟩
 
