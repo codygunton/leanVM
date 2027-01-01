@@ -1,0 +1,194 @@
+module
+
+public import ProverAsm.Contract.Prove.WarmBuild
+public import ProverAsm.Contract.Prove.WarmEnd
+public import ProverAsm.Contract.Prove.ColdEnv
+public import ProverAsm.Layout.X64.Build.NamedRun
+public import ProverAsm.Layout.X64.Build.S4.Fills
+import ProverAsm.Heavy
+
+/-!
+# C7.08:stopsAfter1856, part 1: the build from 118 to 2656 with its stops named
+
+`WarmStart.stage` ends at 2656 or at a failed allocation (`FailStop`), with no cause. `stopsAfter1856_of` ends at 2656
+or at a named stop of the build's stage (`buildStage`, `StageStop`) from the start:
+
+- the build's own failed allocations (118 to 1038, `build_1038C`): a `malloc` or `__rust_alloc` of the stage answered
+  `0`, and the run is at its `handle_error`;
+- a callee's stops, as its own ends (`StageStop.sub`). After 1856 the build's own code makes no allocation that may
+  fail and its `resume_unwind`s are refuted by the drain contract, so every stop there is a callee's.
+
+**What it waits on.** A callee's ends are its row's. Each is `False` now (`SubSite.none`), so the callees' contracts
+are hypotheses in the form with their own ends, and hold only once their rows give the ends:
+
+- `ReserveE`: `do_reserve_and_handle` of `split_stack`'s pairs (`reserveSub`; its failed allocations are in
+  `finish_grow`);
+- `SortE`: `ipnsort` (`sortSub`);
+- `BlockLanesE`: `block_lanes_into` (`blockLanesSub`);
+- `PaddingE`: the tables' `padding` functions (`paddingSubs`);
+- `SiteNamed`: D3's site, `witness::run`'s dispatch, whose claims allocate (`claimsSub`, a thread-model end of lane
+  B's claims rows).
+
+The statement `StopsAfter1856` (the draft) is this theorem once those are given: it is not proved until then.
+-/
+
+namespace ProverAsm.Contract.Prove.EntryImage
+
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Contract.Layout
+open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
+open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.Back ProverAsm.Layout.X64.Build.T
+  ProverAsm.Layout.X64.Build.S3
+open ProverAsm.Runtime.X64.RustAlloc (RustAllocStageSpec rust_alloc_stage)
+open ProverAsm.Model.Witness.Columns ProverAsm.Contract.Bus.LayoutDrop
+open ProverX64V3Clmul.Runtime
+open ProverX64V3Clmul.DispKit (Runs)
+open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
+
+@[expose] public section
+
+/-- The tables' `padding` functions' contract with their own ends (`paddingSubs`). -/
+def PaddingE [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ v kind, (v, kind) ∈ tableKinds → ∀ σ,
+    SpecE (SubSite.none v.padding) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind)
+
+end
+
+public section
+
+variable [Host] {rt : Runtime} {S Sr Ss Sd Sf Sm : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
+  {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {a : BuildArgs} {T : Nat}
+  {pool wp : BitVec 64} {sc : Scratches} {m : MachineData} {cd kt kj ka kc km : Nat}
+  {G : Stage} {Stp : MachineState → Prop}
+
+/-- The padding functions' contract with their ends gives it with the stops `Stp` of a stage that lists them. -/
+theorem PaddingS.of_sub [StopOkC G Stp a]
+    (hd : ∀ p ∈ tableKinds, SubSite.none p.1.padding ∈ G.subs) (h : PaddingE rt S) : S4.PaddingS Stp rt S :=
+  fun v kind hv σ m hm ↦ StopOkC.spec (G := G) (a := a) (hd _ hv) (h v kind hv σ) m hm
+
+/-- **118 to 2656 from the start, with the cuts at 1856, 2009 and 2624, every stop in `Stp` named** (`StopOkC G`):
+the build's failed allocations, D3's site's stops (`SiteNamed`), the fills' (`FillsRunP`), the callees' (`ReserveS`,
+`SortS`, `BlockLanesS`). The libraries' contracts of 118 to 1856 are at `Sr`, of 2009 to 2656 at `Sf`. -/
+theorem build_nestedC [StopOkC G Stp a] {cell : BitVec 64}
+    (h : BuildPreAt none rt S σ T pool wp cell tb sc proveBuildLoc a m) (hL : a.LanesHeld) (hf : StopFacts a)
+    (hP : PoolPlaced σ T pool wp cell sc m.dmem) (hpl : 2 ≤ T → PoolPlaces σ T pool wp cell sc m.dmem)
+    (hG : MallocsIn G cd) (hGr : RustAllocIn G cd ka)
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+    (hpJ : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj)
+    (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
+    (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
+    (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S) (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hplt : PltJmp "__tls_get_addr") (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 480 ≤ Sd)
+    (hSd : Sd + drainFrame + 8 ≤ S) (hal : RustAllocStageSpec rt Sr ka) (hfree : FreeSpec rt Sr)
+    (hms : MemsetSpec rt Sr) (hres : ReserveS Stp rt Sr) (hsort : SortS Stp rt Ss) (hbl : BlockLanesS Stp rt Sr)
+    (hSf : Sf + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfreeF : FreeSpec rt Sf) (hcpy : MemcpySpec rt Sf)
+    (hcpyM : MemcpySpec rt Sm) (hτ : TausFit a.layout) (hsite : SiteNamed Stp rt S σ T pool wp cell sc a cd tb m)
+    (hfills : FillsRunP Stp rt S cd T pool wp cell tb sc) :
+    Eventually (step1 Host.exe) (fun cut ↦ Stp cut ∨ (cut.pc = Host.addrOf (cd + 1856) ∧
+      (∃ σw, StateWindow rt S σ σw T pool wp cell tb sc a m cut.data) ∧
+      Eventually (step1 Host.exe) (fun joined ↦ Stp joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
+        KsAt joined.data.dmem (windowBase cut.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList ∧
+        Eventually (step1 Host.exe) (fun mid ↦ Stp mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧
+          Exec2624 rt S a (stackQ cut.data) mid.data ∧
+          Eventually (step1 Host.exe) (fun stop ↦ stop.pc = Host.addrOf (cd + 2656) ∧
+            BuildPostRtTabs rt S σ T pool wp cell tb sc proveBuildLoc a m stop.data ∧
+            StackAt (stackQ cut.data) stop.data) mid)) joined)) cut))
+      ⟨m, Host.addrOf (cd + 118)⟩ := by
+  refine (build_1856C (Stp := Stp) hG hGr hp hpT hpJ h hSr hSs hmal htls hplt hd (by omega) hSd hal hfree hres hsort
+    hms hbl).mono fun st hx ↦ ?_
+  rcases hx with ⟨g, hA⟩ | hx
+  · obtain ⟨σw, W⟩ := state_window h hL (by omega) hP hpl hA
+    obtain ⟨k, hk⟩ := hf.memLen
+    exact .inr ⟨hA.pc, ⟨σw, W⟩, nested_runC hp hpC hpM h hL hd hbud hSd hSf hSm hfreeF hcpy hcpyM hk hτ hsite
+      hfills hA W⟩
+  · exact .inl hx
+
+/-- **C7.08:stopsAfter1856, part 1, proved as far as the callees' ends allow.** `WarmStart.stage` with its stops
+named: from 118 with a ready pool the build comes to 2656 as there, or to a named stop of its stage (`buildStage`)
+from the start, in the place of any failed allocation. The callees' contracts are with their own ends, at the runtime
+that owns the hole's unmapped bytes (`holeRt`): `ReserveE`, `BlockLanesE` at `Sc`, `SortE` at `Ss`, `PaddingE` at
+`Sp`, and D3's site with the stage's stops (`SiteNamed`). Each end is `False` until its row gives it. The libraries'
+contracts of 118 to 1856 are taken at `Sc`, above `ColdLibsDf`'s `Sr`. -/
+theorem stopsAfter1856_of {Sr Sd S2 Sm Si Sc Ss Sp kR kL kn : Nat}
+    (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60)
+    (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff) (hcode : BuildCode cd kt kj kR kL kn kc km)
+    (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode)
+    {iv pi : LeanVM.Protocol.Digest256} {w : BitVec 64} {hold : List (BitVec 64 × Nat)}
+    (hs : SeedIn S σ T pool wp tb sc iv pi w m)
+    (hrate : 1 ≤ (reg m .r13).toNat ∧ (reg m .r13).toNat ≤ 4) (hh : Keeps σ T pool wp sc a hold m)
+    (hlt : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m),
+      b ∉ traceBlocks m.dmem (Statement.Commit.off (proveBuildLoc.exec m) 56))
+    (hSc : Sr + 16 ≤ Sc) (hSc8 : Sc + 8 ≤ S) (hSs : Ss + 8 ≤ S) (hSp : Sp + 8 ≤ S)
+    (hres : ReserveE (holeRt rt m.dmem) Sc) (hsort : SortE (holeRt rt m.dmem) Ss)
+    (hbl : BlockLanesE (holeRt rt m.dmem) Sc) (hpad : PaddingE (holeRt rt m.dmem) Sp)
+    (hsite : SiteNamed (fun e ↦ StageStop (buildStage cd ka) ⟨m, Host.addrOf (cd + 118)⟩ e ∨
+        ¬ Runs Host.exe ⟨m, Host.addrOf (cd + 118)⟩ e) (holeRt rt m.dmem) S (withHole σ m.dmem) T pool wp
+      (tb + addrOf workerIdDtpoffLabel) sc ((onFoot a m).mappedIn m.dmem) cd tb m) :
+    Eventually (step1 Host.exe) (fun st ↦ StageStop (buildStage cd ka) ⟨m, Host.addrOf (cd + 118)⟩ st ∨
+      (st.pc = Host.addrOf (cd + 2656) ∧ ∃ Q σ' lines W,
+        EndAt rt S σ σ' T pool wp tb tlsOff { sc with lines := lines } a W Q iv pi w hold
+          (traceBlocks st.data.dmem (frameAt st.data 536)) m st.data ∧
+        TraceEnd S σ' T pool wp (tb + addrOf workerIdDtpoffLabel) { sc with lines := lines } a W.q.toList
+          (traceBlocks st.data.dmem (frameAt st.data 536)) m st.data ∧
+        HoleKept m st.data)) ⟨m, Host.addrOf (cd + 118)⟩ := by
+  have hf := stopFacts_of_run F.rows F.layout F.admitted hspan
+  have hf' : StopFacts ((onFoot a m).mappedIn m.dmem) :=
+    ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory, hf.ops⟩
+  have hP := F.placed
+  have hτ : TausFit a.layout := by
+    have h := F.admitted
+    rw [F.layout] at h ⊢
+    exact tausFit_of_layoutOf h
+  have hdr : DrainSpecMachine (holeRt rt m.dmem) Sd (tb + addrOf workerIdDtpoffLabel) sc.off := by
+    rw [F.offEq]; exact drainSpec_hole C.drain
+  have := named_stopOkC (G := buildStage cd ka) (a := (onFoot a m).mappedIn m.dmem) ⟨m, Host.addrOf (cd + 118)⟩ hf'
+  obtain ⟨b1, b2, b3, b4, b5, b6, b7⟩ := fill_claims (B := (holeRt rt m.dmem).budget) (Sd := Sd) C.fillB C.fillS
+  have hfills := S4.fills_run_ofP hcode.main hfc (fun e ↦ StageStop (buildStage cd ka) ⟨m, Host.addrOf (cd + 118)⟩ e ∨
+      ¬ Runs Host.exe ⟨m, Host.addrOf (cd + 118)⟩ e) (rt := holeRt rt m.dmem) (Sr := Sr) (Sp := Sp) (Sd := Sd)
+    (Sf := S - 8) (T := T) (pool := pool) (wp := wp) (cell := tb + addrOf workerIdDtpoffLabel) (tb := tb) (sc := sc)
+    (by have := C.fillL; omega) hSp (by have := C.fillD; omega) (by have := C.fillL; omega) b1 b2 b3 b4 b5 b6 b7
+    (free_hole C.free) C.memcpy (tls_get_addr_hole C.tls) C.plt
+    (C.mem.of_inv fun _ d ⟨σ0, e, h1, _⟩ ↦ ⟨σ0, d, h1, fun q hq ↦ ⟨by rw [e]; exact .inl hq, rfl⟩⟩) hdr
+    (PaddingS.of_sub (G := buildStage cd ka) (a := (onFoot a m).mappedIn m.dmem) (fun _ hp ↦ buildStage_padding hp)
+      hpad) (cd := cd)
+  have E := build_nestedC (G := buildStage cd ka) (rt := holeRt rt m.dmem) (σ := withHole σ m.dmem)
+    (a := (onFoot a m).mappedIn m.dmem) (buildPre_hole F.eight F.buildPre) hL hf'
+    ⟨hP.scratch, hP.starts, hP.tables, hP.buffers⟩
+    (fun hT ↦ ⟨(F.places hT).start, (F.places hT).lines, (F.places hT).cells, (F.places hT).words⟩)
+    (fun _ hd ↦ buildStage_malloc hd) buildStage_rustAlloc hcode.main hcode.gPowers hcode.padTail hcode.counters
+    hcode.memory hSc8 hSs (malloc_hole (C.malloc.up (by omega))) (tls_get_addr_hole (C.tls.up (by omega))) C.plt hdr
+    (by have := C.fillB; omega) (by have := C.fillD; omega)
+    (rust_alloc_stage hpA (malloc_hole (C.malloc.up (by omega))) (posix_memalign_hole C.aligned) hSc)
+    (free_hole (C.free.up (by omega))) (C.memset.up (by omega))
+    (ReserveS.of_sub (G := buildStage cd ka) (a := (onFoot a m).mappedIn m.dmem) reserveSub_mem hres)
+    (SortS.of_sub (G := buildStage cd ka) (a := (onFoot a m).mappedIn m.dmem) sortSub_mem hsort)
+    (BlockLanesS.of_sub (G := buildStage cd ka) (a := (onFoot a m).mappedIn m.dmem) blockLanesSub_mem hbl)
+    (by have := C.fillL; omega) C.copyM (free_hole C.free) C.memcpy C.memcpyM hτ hsite hfills
+  refine (ProverAsm.Layout.X64.Build.untie (G := buildStage cd ka)
+      (Q := fun st ↦ st.pc = Host.addrOf (cd + 2656) ∧ ∃ Q σ' lines W,
+        EndAt rt S σ σ' T pool wp tb tlsOff { sc with lines := lines } a W Q iv pi w hold
+          (traceBlocks st.data.dmem (frameAt st.data 536)) m st.data ∧
+        TraceEnd S σ' T pool wp (tb + addrOf workerIdDtpoffLabel) { sc with lines := lines } a W.q.toList
+          (traceBlocks st.data.dmem (frameAt st.data 536)) m st.data ∧
+        HoleKept m st.data) ?_).mono fun _ hx ↦ hx.symm
+  refine E.bind fun cut hcut ↦ ?_
+  rcases hcut with hcut | ⟨-, -, hcut⟩
+  · exact .done _ (.inr hcut)
+  refine hcut.bind fun st hst ↦ ?_
+  rcases hst with hst | ⟨-, -, hst⟩
+  · exact .done _ (.inr hst)
+  refine hst.bind fun mid hmid ↦ ?_
+  rcases hmid with hmid | ⟨-, -, hmid⟩
+  · exact .done _ (.inr hmid)
+  refine hmid.mono fun e ⟨hpc, hE, hQ⟩ ↦ .inl ⟨hpc, ?_⟩
+  have hE' := buildPost_unhole hE
+  obtain ⟨σ', lines, W, E, D⟩ := F.endAt_of_post hE' hQ hs hrate hh hlt
+  exact ⟨_, σ', lines, W, E, D, hE'.2⟩
+
+end
+
+#guard_axioms PaddingS.of_sub
+#guard_axioms build_nestedC
+#guard_axioms stopsAfter1856_of
+
+end ProverAsm.Contract.Prove.EntryImage
