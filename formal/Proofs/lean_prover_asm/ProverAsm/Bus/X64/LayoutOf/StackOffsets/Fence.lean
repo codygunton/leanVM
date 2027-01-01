@@ -42,7 +42,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S n : Nat} {σ σ' τ : RtState} {H G Rel : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {S n : Nat} {σ σ' τ : RtState} {H G Rel : BitVec 64 → Prop}
   {m m' : MachineData} {p : BitVec 64} {al : BitVec 64 → Prop}
 
 /-- The live blocks and the GOT slots at a guarded state. -/

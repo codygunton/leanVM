@@ -24,7 +24,7 @@ open NativeRustcX64
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `CallSince` for a longer list of blocks that the function may give back. -/
 theorem CallSince.mono_rs {T : Nat} {pool wp : BitVec 64} {rs rs' : List (BitVec 64 × Nat)} {σ σ1 : RtState} {l l1 : Nat → BitVec 64 × Nat}
@@ -33,7 +33,7 @@ theorem CallSince.mono_rs {T : Nat} {pool wp : BitVec 64} {rs rs' : List (BitVec
   ⟨fun q hn hm ↦ h.kept q (fun hq ↦ hn (hl q hq)) hm, fun q hq ↦ hl q (h.own q hq), fun w hw q hq ↦ hl q (h.lines w hw q hq),
     h.threads, h.workers, h.started, h.ids⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- With no block given back, what is loose is what the runtime may change. -/
 theorem Loose.rtMem {T : Nat} {σ : RtState} {l : Nat → BitVec 64 × Nat} {d : DataMem} {q : BitVec 64} (h : Loose σ T l [] d q) :
     RtMem σ T l d q :=
@@ -91,7 +91,7 @@ end
 
 public section
 
-theorem Disp.Started.of_since [Kraken.Labels] {X : Disp} {rs : List (BitVec 64 × Nat)} {σ σ' : RtState} {l l' : Nat → BitVec 64 × Nat} {d d' : DataMem}
+theorem Disp.Started.of_since [Host] {X : Disp} {rs : List (BitVec 64 × Nat)} {σ σ' : RtState} {l l' : Nat → BitVec 64 × Nat} {d d' : DataMem}
     (L : CallSince X.T X.p X.wp rs σ l d σ' l' d') (ht : σ.thr = X.thr) : X.Started d d' := fun i hi hs ↦
   (L.started i hi hs).imp_right fun ⟨h0, h⟩ ↦ ⟨h0, h.trans (congrFun ht i)⟩
 
@@ -100,16 +100,16 @@ theorem Disp.Started.of_eq {X : Disp} {d d' : DataMem}
   .inl ⟨once_congr hi (fun q hq ↦ (h q hq).symm) hs, threadOf_congr hi h⟩
 
 /-- What the threads write late is among their own bytes. -/
-theorem Disp.late_work [Kraken.Labels] {X : Disp} {d : DataMem} {q : BitVec 64} (hT : 2 ≤ X.T) (h : X.Late q) : X.Work d q :=
+theorem Disp.late_work [Host] {X : Disp} {d : DataMem} {q : BitVec 64} (hT : 2 ≤ X.T) (h : X.Late q) : X.Work d q :=
   h.elim (fun h ↦ .inr ⟨hT, h⟩) fun ⟨i, _, hi, h⟩ ↦ .inl ⟨i, hi, .inr h⟩
 
 /-- `Late` for a runtime state with the records `X.thr`. -/
-theorem Disp.late_iff [Kraken.Labels] {X : Disp} {σ : RtState} (h : σ.thr = X.thr) {q : BitVec 64} : X.Late q ↔ LateMem σ X.T X.tbs q := by
+theorem Disp.late_iff [Host] {X : Disp} {σ : RtState} (h : σ.thr = X.thr) {q : BitVec 64} : X.Late q ↔ LateMem σ X.T X.tbs q := by
   unfold Disp.Late LateMem StartMem
   rw [h]
 
 /-- The pool's memory later: a worker that has started since has its parker word in its record. -/
-theorem Disp.poolMem_started [Kraken.Labels] {X : Disp} {d d' : DataMem} (hT : 2 ≤ X.T) (h : X.Started d d') {q : BitVec 64}
+theorem Disp.poolMem_started [Host] {X : Disp} {d d' : DataMem} (hT : 2 ≤ X.T) (h : X.Started d d') {q : BitVec 64}
     (hq : PoolMem X.p X.wp X.T d' q) :
     PoolMem X.p X.wp X.T d q ∨ StartMem ⟨fun _ ↦ False, [], X.tbs, X.thr, fun _ ↦ 0⟩ X.T X.tbs q := by
   obtain ⟨-, hq | hq | ⟨i, hi, ho, hq⟩⟩ := hq
@@ -123,15 +123,15 @@ theorem Disp.poolMem_started [Kraken.Labels] {X : Disp} {d d' : DataMem} (hT : 2
       exact .inr (.inl ⟨i, h1, hi, .inl
         (BarFix.sub hq (show threadParker + 4 ≤ threadBytes by decide) (show threadBytes ≤ 2 ^ 32 by decide))⟩)
 
-theorem Disp.poolW_since [Kraken.Labels] {X : Disp} {d d' : DataMem} (h : 2 ≤ X.T → X.Started d d') {q : BitVec 64} (hq : X.PoolW d' q) :
+theorem Disp.poolW_since [Host] {X : Disp} {d d' : DataMem} (h : 2 ≤ X.T → X.Started d d') {q : BitVec 64} (hq : X.PoolW d' q) :
     X.PoolW d q :=
   ⟨hq.1, hq.2.elim (fun hp ↦ (Disp.poolMem_started hq.1 (h hq.1) hp).imp_right .inl) .inr⟩
 
-theorem Disp.W_since [Kraken.Labels] {X : Disp} {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} (h : 2 ≤ X.T → X.Started d d')
+theorem Disp.W_since [Host] {X : Disp} {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} (h : 2 ≤ X.T → X.Started d d')
     {q : BitVec 64} (hq : X.W lines d' q) : X.W lines d q :=
   hq.imp_left (Disp.poolW_since h)
 
-theorem Disp.work_since [Kraken.Labels] {X : Disp} {d d' : DataMem} (h : 2 ≤ X.T → X.Started d d') {q : BitVec 64}
+theorem Disp.work_since [Host] {X : Disp} {d d' : DataMem} (h : 2 ≤ X.T → X.Started d d') {q : BitVec 64}
     (hq : X.Work d' q) : X.Work d q := by
   rcases hq with ⟨i, hi, ⟨hT, h0, ho, hin⟩ | hin⟩ | hq
   · rcases h hT i hi ho with ⟨h1, h2⟩ | ⟨h1, h2⟩
@@ -142,7 +142,7 @@ theorem Disp.work_since [Kraken.Labels] {X : Disp} {d d' : DataMem} (h : 2 ≤ X
   · exact .inl ⟨i, hi, .inr hin⟩
   · exact .inr hq
 
-theorem Disp.bar_since [Kraken.Labels] {X : Disp} {d d' : DataMem} (h : 2 ≤ X.T → X.Started d d') {q : BitVec 64}
+theorem Disp.bar_since [Host] {X : Disp} {d d' : DataMem} (h : 2 ≤ X.T → X.Started d d') {q : BitVec 64}
     (hq : X.Bar d' q) : X.Bar d q := by
   rcases hq with hq | ⟨i, hi, hT, h0, ho, hin⟩ | hq
   · exact (Disp.poolMem_started hq.1 (h hq.1) hq).imp_right fun h' ↦ .inr ⟨hq.1, h'⟩
@@ -154,10 +154,10 @@ theorem Disp.bar_since [Kraken.Labels] {X : Disp} {d d' : DataMem} (h : 2 ≤ X.
   · exact .inr (.inr hq)
 
 /-- What the pool's threads write is among the fixed bytes. -/
-theorem Disp.fixed_of_poolW [Kraken.Labels] {X : Disp} {d : DataMem} {q : BitVec 64} (hq : X.PoolW d q) : X.Fixed d q :=
+theorem Disp.fixed_of_poolW [Host] {X : Disp} {d : DataMem} {q : BitVec 64} (hq : X.PoolW d q) : X.Fixed d q :=
   hq.2.elim (fun h ↦ .inl ⟨hq.1, h⟩) fun h ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl (Disp.late_work hq.1 h))))))))
 
-theorem Disp.fixed_since [Kraken.Labels] {X : Disp} {d d' : DataMem} (h : 2 ≤ X.T → X.Started d d') {q : BitVec 64}
+theorem Disp.fixed_since [Host] {X : Disp} {d d' : DataMem} (h : 2 ≤ X.T → X.Started d d') {q : BitVec 64}
     (hq : X.Fixed d' q) : X.Fixed d q := by
   rcases hq with ⟨hT, hq⟩ | hq | hq | hq | hq | hq | hq | hq
   · exact Disp.fixed_of_poolW (Disp.poolW_since h ⟨hT, .inl hq⟩)
@@ -170,7 +170,7 @@ theorem Disp.fixed_since [Kraken.Labels] {X : Disp} {d d' : DataMem} (h : 2 ≤ 
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (hq.imp_left (Disp.work_since h))))))))
 
 /-- **A byte that is shared later was shared**, for the same lines. -/
-theorem Disp.shared_since [Kraken.Labels] {X : Disp} {lines : Nat → BitVec 64 × Nat} {d d' : DataMem}
+theorem Disp.shared_since [Host] {X : Disp} {lines : Nat → BitVec 64 × Nat} {d d' : DataMem}
     (h : 2 ≤ X.T → X.Started d d') {q : BitVec 64} (hq : X.Shared lines d' q) : X.Shared lines d q := by
   rcases hq with hq | hq | hq | hq | hq | hq | hq
   · exact .inl (Disp.W_since h hq)
@@ -182,7 +182,7 @@ theorem Disp.shared_since [Kraken.Labels] {X : Disp} {lines : Nat → BitVec 64 
   · exact .inr (.inr (.inr (.inr (.inr (.inr (hq.imp_left (Disp.work_since h)))))))
 
 /-- `Work` reads only the workers' array. -/
-theorem Disp.work_of [Kraken.Labels] {X : Disp} {d d' : DataMem}
+theorem Disp.work_of [Host] {X : Disp} {d d' : DataMem}
     (h : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q)
     {q : BitVec 64} (hq : X.Work d' q) : X.Work d q := by
   rcases hq with ⟨i, hi, ⟨hT, h0, ho, hin⟩ | hin⟩ | hq
@@ -191,13 +191,13 @@ theorem Disp.work_of [Kraken.Labels] {X : Disp} {d d' : DataMem}
   · exact .inl ⟨i, hi, .inr hin⟩
   · exact .inr hq
 
-theorem Disp.work_congr [Kraken.Labels] {X : Disp} {d d' : DataMem}
+theorem Disp.work_congr [Host] {X : Disp} {d d' : DataMem}
     (h : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q) (q : BitVec 64) :
     X.Work d' q ↔ X.Work d q :=
   ⟨Disp.work_of h, Disp.work_of fun hT q hq ↦ (h hT q hq).symm⟩
 
 /-- `Bar` reads only the workers' array. -/
-theorem Disp.bar_of [Kraken.Labels] {X : Disp} {d d' : DataMem}
+theorem Disp.bar_of [Host] {X : Disp} {d d' : DataMem}
     (h : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q)
     {q : BitVec 64} (hq : X.Bar d' q) : X.Bar d q := by
   rcases hq with hq | ⟨i, hi, hT, h0, ho, hin⟩ | hq
@@ -222,7 +222,7 @@ theorem scratchAt_of_agree {d d' : DataMem} {cell : BitVec 64} {line : BitVec 64
     ⟨len, h24.of_agree (off 24 8 (by decide)), hlen⟩, ⟨s, h32.of_agree (off 32 1 (by decide)), hs32⟩,
     hal, hnw, hl, fun i hi ↦ by rw [hc i hi]; exact hcm i hi, hcnw⟩
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The blocks an allocation adds to the live ones come from the runtime**: its own bytes or
 unmapped ones. -/
@@ -483,7 +483,7 @@ theorem gotApart_byte {a : BitVec 64} {n j : Nat} (h : GotApart a n) (hnw : NoWr
     (hj : j < n) : GotApart (a + BitVec.ofNat 64 j) 1 := fun l hl i hi hin ↦
   h l hl i hi (by rw [eq_of_inRange_one hin]; exact EqTabSer.inRange_add hnw hj)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_self (x : BitVec 64) : InRange x 1 x := by
   unfold InRange
   simp

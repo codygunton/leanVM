@@ -47,7 +47,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {r : List E} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {r : List E} {m0 : MachineData}
 
 theorem TabPre.geo (h : TabPre rt S σ r m0) :
     S + 64 ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 ∧

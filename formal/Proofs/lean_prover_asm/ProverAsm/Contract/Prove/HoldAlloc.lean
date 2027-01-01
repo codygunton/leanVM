@@ -19,7 +19,7 @@ open NativeRustcX64
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {H : HoldSet} {S : Nat} {σ σ' : RtState}
+variable [Host] {rt : Runtime} {H : HoldSet} {S : Nat} {σ σ' : RtState}
   {m m' : MachineData} {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat}
 
 /-- A block that a call hands out holds no byte of `H.F`. -/

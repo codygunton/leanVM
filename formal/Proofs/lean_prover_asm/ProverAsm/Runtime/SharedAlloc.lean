@@ -19,7 +19,7 @@ open NativeRustcX64
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S n : Nat} {r r' : RtState} {H : BitVec 64 → Prop} {m m' : MachineData}
+variable [Host] {rt : Runtime} {S n : Nat} {r r' : RtState} {H : BitVec 64 → Prop} {m m' : MachineData}
   {p : BitVec 64} {Sh : Shared}
 
 /-- The runtime `sharedRt` with an empty `K` and each byte in `P`. -/

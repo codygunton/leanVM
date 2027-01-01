@@ -89,9 +89,8 @@ section
 variable [Host] {rt : Runtime} {S S' N : Nat} {σ : RtState} {sizes xs : List Nat}
   {v c sp : BitVec 64} {m0 : MachineData} {k : Nat}
 
-omit [Host] in
 /-- **A word of `xs`**: its 8 bytes the function's own, not wrapping. -/
-theorem elem_mine [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {p : BitVec 64}
+theorem elem_mine (hpre : Median3Pre rt S σ sizes xs v c sp m0) {p : BitVec 64}
     (h : Elem v xs.length p) : NoWrap p 8 ∧ ∀ j < 8, Mine σ S m0 (p + BitVec.ofNat 64 j) := by
   obtain ⟨i, hi, rfl⟩ := h
   have hnw : (v.toNat + 8 * xs.length ≤ 2 ^ 64) := (pre_parts hpre).2.1.1
@@ -100,10 +99,9 @@ theorem elem_mine [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0)
   · rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact mine_pre hpre (x := (v, 8 * xs.length)) (by simp [rsPre]) (by omega)
 
-omit [Host] in
 /-- **New regions of the function's own bytes**: from `p` on, read only, not wrapping; the one region
 that is not read only the frame; none born. -/
-theorem fresh_mine [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {B : Cut2}
+theorem fresh_mine (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {B : Cut2}
     {g' : Nat → BitVec 64} {p : Nat} {d : MachineData} (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hborn : B.born = [])
     (hel : ∀ r, p ≤ r → ∀ bb n, (B.regions g')[r]? = some (bb, n) →
@@ -126,9 +124,8 @@ theorem fresh_mine [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0
   rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h3 h4
   exact (hmine i hi).2.2 (frame_ok hpre hS h3 (by omega)).1
 
-omit [Host] in
 /-- The word at R8's address, the captured `sizes`' address, read from a region at R8. -/
-theorem load_clos [Kraken.Labels] {env : Env} {r : Nat}
+theorem load_clos {env : Env} {r : Nat}
     (hpre : Median3Pre rt S σ sizes xs v c sp m0)
     (hr : env.regions[r]? = some (reg m0 .r8, 8)) (hk : Keeps σ S m0 env.mem0) :
     env.load r 0 8 = c := by

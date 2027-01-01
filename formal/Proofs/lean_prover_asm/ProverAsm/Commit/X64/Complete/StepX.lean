@@ -190,9 +190,8 @@ theorem PreC.frame_leafX (hp : PreC c) {P : (Nat → BitVec 64) → MachineData 
     simp only at h1 h2
     omega
 
-omit [Host] in
 /-- A call's precondition does not read its pin. -/
-theorem PreC.repin [Kraken.Labels] (hp : PreC c) (q : Builder → Prop) : PreC { c with pin := q } :=
+theorem PreC.repin (hp : PreC c) (q : Builder → Prop) : PreC { c with pin := q } :=
   ⟨hp.stackOk, hp.data, hp.b, hp.pmap, hp.nodesBound, hp.offRs, hp.pw, hp.tables, hp.apartTables, hp.got,
     hp.stack⟩
 

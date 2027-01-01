@@ -57,7 +57,7 @@ def max2S (q : Sym) : Sym := .ite (.not (.cmp .ult .W64 q (.lit 3))) q (.lit 2)
 def fitS (q fb : Sym) : Sym := .ite (.cmp .eq .W64 (max2S q) (.lit 0)) fb (.un .bsr .W64 (max2S q))
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **`planFit`**, from the quotient `x` (`budget / num_ntts`). -/
 theorem fit_eval {q fb : Sym} {x : Nat} (hq : q.eval env = BitVec.ofNat 64 x) (hx : x < 2 ^ 64) :
@@ -128,7 +128,7 @@ theorem low32_of_lt {x : BitVec 64} (h0 : x ≠ 0#64) (h : x.toNat < 2 ^ 32) : l
   rfl
 
 /-- `x ≤ y`, as the code compares. -/
-theorem le_eval [Kraken.Labels] (env : Env) (x y : Sym) :
+theorem le_eval [Host] (env : Env) (x y : Sym) :
     SBool.eval env (.or (.cmp .ult .W64 x y) (.cmp .eq .W64 x y)) =
       decide ((x.eval env).toNat ≤ (y.eval env).toNat) := by
   simp only [SBool.eval, cmp_ult, cmp_eq]
@@ -141,7 +141,7 @@ theorem le_eval [Kraken.Labels] (env : Env) (x y : Sym) :
       omega
 
 /-- `y < x`, as the code compares. -/
-theorem gt_eval [Kraken.Labels] (env : Env) (x y : Sym) :
+theorem gt_eval [Host] (env : Env) (x y : Sym) :
     SBool.eval env (.and (.not (.cmp .ult .W64 x y)) (.not (.cmp .eq .W64 x y))) =
       decide ((y.eval env).toNat < (x.eval env).toNat) := by
   simp only [SBool.eval, cmp_ult, cmp_eq]
@@ -155,7 +155,7 @@ theorem gt_eval [Kraken.Labels] (env : Env) (x y : Sym) :
       omega
 
 /-- `log_d - start`, from their ghosts. -/
-theorem sub21_eval [Kraken.Labels] {env : Env} {N s : Nat} (h21 : (env.vars 21).toNat = N)
+theorem sub21_eval [Host] {env : Env} {N s : Nat} (h21 : (env.vars 21).toNat = N)
     (h2 : (env.vars 2).toNat = s) (hs : s ≤ N) :
     ((Sym.bin .sub .W64 (.var 21) (.var 2)).eval env).toNat = N - s := by
   show (BinOp.apply .sub .W64 (env.vars 21) (env.vars 2)).toNat = _
@@ -176,11 +176,11 @@ theorem num_low32 {x : BitVec 64} (h0 : 0 < x.toNat) (h : x.toNat ≤ 262144) : 
 /-! ## The facts at `c106` -/
 
 /-- **At `.L…_22`** (`c106`): the facts at `c66`, and the deep pass's layers (ghost `22`) `planDeep`. -/
-def Call.P106 [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Call.P106 [Host] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   c.P66 g d ∧ (g 22).toNat = planDeep c.a.N c.a.numNtts c.a.start
 
 /-- `num_ntts` is nonzero: a row has at least the message's lanes. -/
-theorem Pre.num_pos [Kraken.Labels] {c : Call} (h : Pre c) : 0 < c.a.numNtts := by
+theorem Pre.num_pos [Host] {c : Call} (h : Pre c) : 0 < c.a.numNtts := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hnl0, hnlN, -⟩ := h.pre
   exact Nat.lt_of_lt_of_le hnl0 hnlN
 

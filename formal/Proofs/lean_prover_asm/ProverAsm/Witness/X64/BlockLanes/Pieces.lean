@@ -53,7 +53,7 @@ def sliceTables : List (Label × List UInt8) :=
   ProverAsm.Statement.Build.X64.blockLanesTables.take 5
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## `BlSliceSpec`: the zero inputs sliced (`62 → 372`) -/
 

@@ -16,9 +16,9 @@ open NativeRustcX64 LocalJob
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {T : Nat} {wp : BitVec 64} {tbs : Nat → BitVec 64} {σ σ' σ'' : RtState} {d d' d'' : DataMem}
+variable [Host] {rt : Runtime} {T : Nat} {wp : BitVec 64} {tbs : Nat → BitVec 64} {σ σ' σ'' : RtState} {d d' d'' : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem isNone_of {α : Type} {o : Option α} (h : ¬ o.isSome = true) : o.isNone = true := by cases o <;> simp_all
 
 theorem Late.mapped (h : Late rt T wp tbs σ d σ' d') {q : BitVec 64} (hm : (d.get? q).isSome) (ho : ¬ σ.own q) :
@@ -66,7 +66,7 @@ theorem Late.trans (h : Late rt T wp tbs σ d σ' d') (h' : Late rt T wp tbs σ'
 end
 
 /-- The pool's facts at a dispatch, for the lemmas below. -/
-structure LateCtx [Kraken.Labels] (rt : Runtime) (T : Nat) (p wp cell it : BitVec 64) (tbs : Nat → BitVec 64) (σ σ' : RtState) (d d' : DataMem) : Prop where
+structure LateCtx [Host] (rt : Runtime) (T : Nat) (p wp cell it : BitVec 64) (tbs : Nat → BitVec 64) (σ σ' : RtState) (d d' : DataMem) : Prop where
   hT : 2 ≤ T
   hr : RtAt rt σ d
   P : PoolPre p wp T it cell σ d
@@ -77,7 +77,7 @@ structure LateCtx [Kraken.Labels] (rt : Runtime) (T : Nat) (p wp cell it : BitVe
   hl : Late rt T wp tbs σ d σ' d'
 
 section
-variable [Kraken.Labels] {rt : Runtime} {T : Nat} {p wp cell it : BitVec 64} {tbs : Nat → BitVec 64} {σ σ' : RtState} {d d' : DataMem}
+variable [Host] {rt : Runtime} {T : Nat} {p wp cell it : BitVec 64} {tbs : Nat → BitVec 64} {σ σ' : RtState} {d d' : DataMem}
 
 theorem LateCtx.arrIn (C : LateCtx rt T p wp cell it tbs σ σ' d d') {i : Nat} {q : BitVec 64} (hi : i < T)
     (h : InRange (wp + BitVec.ofNat 64 (workerBytes * i)) workerBytes q) : InRange wp (workerBytes * T) q := by
@@ -165,7 +165,7 @@ end
 
 open ProverAsm.Statement.Commit.X64 in
 /-- **The pool is ready for the next dispatch after a late start**: `off` is `SharedApart`'s clause on what a dispatch reads. -/
-theorem PoolReady.late [Kraken.Labels] {rt : Runtime} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {σ σ' : RtState} {d d' : DataMem}
+theorem PoolReady.late [Host] {rt : Runtime} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {σ σ' : RtState} {d d' : DataMem}
     (hT : 2 ≤ T) (hr : RtAt rt σ d) (h : PoolReady σ T p wp cell sc d) (off : ∀ q, DispatchReads p wp T cell d q → ¬ σ.own q)
     (cells : ∀ q, LateFree σ wp T sc.tbs q → ∀ i < T, ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q)
     (hl : Late rt T wp sc.tbs σ d σ' d') : PoolReady σ' T p wp cell sc d' := by

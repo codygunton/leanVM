@@ -241,7 +241,7 @@ or to a stop of `Stp` (`FillStop`), with a frame of `frameSize` bytes from RSP, 
 `keep`, the registers `regs`
 live across `tl` and the frame's layout `FrameAt`, on every job and task; each step reads what a claim reads and the
 piece's stack, and writes only its stack. -/
-def FillBlockIn [Host] (rt : Runtime) (S : Nat) (kind : TableKind) (k hd tl frameSize bufOff : Nat)
+def FillBlockIn (rt : Runtime) (S : Nat) (kind : TableKind) (k hd tl frameSize bufOff : Nat)
     (keep : List (Nat × Nat)) (regs : List Reg64) (FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop) :
     Prop :=
   ∀ y a tb t m Stp, FillStop a.trace a.prog Stp → FillBlockPre S frameSize bufOff kind FrameAt y a tb t m →

@@ -116,7 +116,7 @@ sym_walk wC3 := run code (jumpTable code) [] c3.i c3.S
 
 /-- **The function's outer memory**: `OutFrame.Out` (the runtime's memory at the entry, the stack
 below the frame) and the regions `KEYS` and `hashmap_random_keys`' statics (`keysRegions`). -/
-def KOut [Kraken.Labels] (σ0 : RtState) (S : Nat) (tb : BitVec 64) (m0 : MachineData)
+def KOut [Host] (σ0 : RtState) (S : Nat) (tb : BitVec 64) (m0 : MachineData)
     (a : BitVec 64) : Prop :=
   ProverAsm.Runtime.X64.OutFrame.Out σ0 S 16 m0 a ∨ InRegions (keysRegions tb) a
 
@@ -200,7 +200,7 @@ def Post [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 
 
 /-- **What the return has beside `RandomStateSpec`'s postcondition**: the thread's keys are drawn, after a first call too, and
 `OS_FUNCTIONS` is as it was or holds the address of std's table. -/
-def KeysSet [Kraken.Labels] (tb : BitVec 64) (d d' : DataMem) : Prop :=
+def KeysSet [Host] (tb : BitVec 64) (d d' : DataMem) : Prop :=
   KeysDrawn tb d' ∧ ProverAsm.Runtime.Hrk.OsStep d d'
 
 /-- The function's return, its contract's. -/

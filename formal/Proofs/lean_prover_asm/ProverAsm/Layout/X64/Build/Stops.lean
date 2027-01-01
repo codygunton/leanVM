@@ -73,24 +73,24 @@ structure StopFacts (a : ProverAsm.Contract.Layout.BuildArgs) : Prop where
 
 /-- **What the stops `Stp` of a run of the build hold**: a failed allocation, and every stop entry, unless the arguments
 refute the panics. -/
-class StopOk [Kraken.Labels] (Stp : MachineState → Prop) (a : ProverAsm.Contract.Layout.BuildArgs) : Prop where
+class StopOk [Host] (Stp : MachineState → Prop) (a : ProverAsm.Contract.Layout.BuildArgs) : Prop where
   fail : ∀ st, FailStop st → Stp st
   panic : StopFacts a ∨ ∀ st, AtStop st → Stp st
 
 /-- **What the stops `Stp` hold of the panics** alone: every stop entry, unless the arguments refute the panics.
 `StopOk`'s second field; a run with no failed allocation asks only this. -/
-class PanicOk [Kraken.Labels] (Stp : MachineState → Prop) (a : ProverAsm.Contract.Layout.BuildArgs) : Prop where
+class PanicOk [Host] (Stp : MachineState → Prop) (a : ProverAsm.Contract.Layout.BuildArgs) : Prop where
   panic : StopFacts a ∨ ∀ st, AtStop st → Stp st
 
-instance StopOk.panicOk [Kraken.Labels] {Stp : MachineState → Prop} {a : ProverAsm.Contract.Layout.BuildArgs}
+instance StopOk.panicOk [Host] {Stp : MachineState → Prop} {a : ProverAsm.Contract.Layout.BuildArgs}
     [h : StopOk Stp a] : PanicOk Stp a := ⟨h.panic⟩
 
 /-- Every stop entry is a stop. -/
-instance StopOk.atStop [Kraken.Labels] (a : ProverAsm.Contract.Layout.BuildArgs) : StopOk AtStop a :=
+instance StopOk.atStop [Host] (a : ProverAsm.Contract.Layout.BuildArgs) : StopOk AtStop a :=
   ⟨fun _ h => h.atStop, .inr fun _ h => h⟩
 
 /-- With the arguments' facts, only a failed allocation is a stop. -/
-theorem StopOk.failStop [Kraken.Labels] {a : ProverAsm.Contract.Layout.BuildArgs} (h : StopFacts a) :
+theorem StopOk.failStop [Host] {a : ProverAsm.Contract.Layout.BuildArgs} (h : StopFacts a) :
     StopOk FailStop a := ⟨fun _ h => h, .inl h⟩
 
 /-- The calls of `raw_vec::handle_error`. -/

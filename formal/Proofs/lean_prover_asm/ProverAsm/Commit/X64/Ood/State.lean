@@ -51,7 +51,7 @@ theorem mem_heap0_blocks (buf : BitVec 64) {cap0 : Nat} (hc : cap0 < 2 ^ 63) (p 
     exact List.mem_singleton.mp hb
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`OodPre`'s stack is not empty at `prove_execution`'s site**: the stack is `commit_keeping`'s message, of
 `nLanes · 2^(logN - 6)` words with `1 ≤ nLanes` (`CommitPre`); a power of two is at least `1`, whatever

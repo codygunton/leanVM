@@ -296,7 +296,7 @@ flag clear; the runtime at `σ`; the result's 24 bytes at RDI; `depth` in RSI, d
 `Option<Slot>` at RDX, 24 bytes mapped (the entry reads all three words, `.LBB207_5`), `None` (its tag word `0`); its constants, `linear`'s and the round constants at their
 labels (`TablesAt`: off the stack and not wrapping, as `ι` reads `RC[r - 1]` across the rounds while the stack is
 written), none of the runtime's. -/
-def BlockLanesIntoPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat) (m : MachineData) :
+def BlockLanesIntoPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat) (m : MachineData) :
     Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧ (reg m .rsi).toNat = depth ∧ 0 < depth ∧
     depth ∣ 24 ∧ UsizeAt m.dmem (reg m .rdx) 0 ∧ Mapped m.dmem (reg m .rdx) 24 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
@@ -316,7 +316,7 @@ the result (`malloc`, line 43480) and two 102400-byte buffers (`calloc`, lines 4
 before it returns (`free`, lines 44091 and 44093); its callees, the `block` closure and `linear`, call no allocator);
 the runtime given nothing (`NoGift`: the result's 24 bytes are the caller's); the hole left alone (`HoleKept`: the
 function writes only mapped bytes, and `malloc`, `calloc` and `free` leave it alone, user decision 11). -/
-def BlockLanesIntoPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat) (m m' : MachineData) :
+def BlockLanesIntoPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat) (m m' : MachineData) :
     Prop :=
   let col := (ProverAsm.Model.KeccakGkr.Witness.blockLanesInto depth #[] none ⟨fun _ ↦ 0, fun _ ↦ 0⟩).col
   ∃ σ' ptr cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧ HoleKept m m' ∧
@@ -475,7 +475,7 @@ def OffScratchAt (d : DataMem) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (
 
 /-- The read-only data a fill's claims read: the fills' tables (`tableFillTables`, `Cell::UNWRITTEN`, the round
 constants' `keccakFTables`), the round constants, `TABLES`' initializer's vtable's `call_mut` slot. -/
-def fillRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def fillRodata [Host] : List (BitVec 64 × Nat) :=
   tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
       (addrOf gPowInitVtableLabel, 40)]
@@ -483,7 +483,7 @@ def fillRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
 /-- **The fills' read-only data as the image places it**: the fill tables, `KECCAK`'s round constants' tables, the
 round constants and `TABLES`' initializer's vtable do not wrap around and are apart from `TABLES`' 56 bytes. A fact of
 the placed image alone (the prover's placement proves it for the concrete image). -/
-def FillRodataPlaced [Kraken.Labels] : Prop :=
+def FillRodataPlaced [Host] : Prop :=
   ∀ r ∈ tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
         (addrOf gPowInitVtableLabel, 40)],
@@ -493,7 +493,7 @@ def FillRodataPlaced [Kraken.Labels] : Prop :=
     pool at `pool`, its workers'
 array at `wp`, `T` workers, in `d`) and, with two threads or more,
     what the threads write at a late start or while they wait (`LateMem`). -/
-def PoolLate [Kraken.Labels] (σ : RtState) (pool wp : BitVec 64) (T : Nat) (tbs : Nat → BitVec 64) (d : DataMem)
+def PoolLate [Host] (σ : RtState) (pool wp : BitVec 64) (T : Nat) (tbs : Nat → BitVec 64) (d : DataMem)
     (q : BitVec 64) : Prop :=
   PoolMem pool wp T d q ∨ 2 ≤ T ∧ LateMem σ T tbs q
 
@@ -501,13 +501,13 @@ def PoolLate [Kraken.Labels] (σ : RtState) (pool wp : BitVec 64) (T : Nat) (tbs
     discharges it for live blocks
 none of the pool's (the `Pool`, the workers' array, the threads' records,
     which `PoolReady`'s `PoolLive` makes live) from `LiveApart`. -/
-def BlocksOffPool [Kraken.Labels] (σ : RtState) (pool wp : BitVec 64) (T : Nat) (tbs : Nat → BitVec 64)
+def BlocksOffPool [Host] (σ : RtState) (pool wp : BitVec 64) (T : Nat) (tbs : Nat → BitVec 64)
     (d : DataMem) (bl : List (BitVec 64 × Nat)) : Prop :=
   ∀ b ∈ bl, ∀ q, InRange b.1 b.2 q → ¬ PoolLate σ pool wp T tbs d q
 
 /-- **`g_pow`'s `TABLES` is built** in memory `d`: its `Once` word is `0` (`COMPLETE` of the pinned standard library's
 futex `Once`; the static starts at `3`, `INCOMPLETE`), so that `OnceLock::get_or_init` only reads it. -/
-def TablesBuilt [Kraken.Labels] (d : DataMem) : Prop := wordOf d (addrOf gPowTablesLabel + 48#64) 4 = 0
+def TablesBuilt [Host] (d : DataMem) : Prop := wordOf d (addrOf gPowTablesLabel + 48#64) 4 = 0
 
 /-- **The layout's heap bytes are off what the fragment frees and off the frame**: the layout holds at each address `w`
 with its 208 bytes, in each memory that agrees with `m` on the arguments' bytes that are data memory, but those of the
@@ -582,7 +582,7 @@ placements' buffer (the block of its `Vec` at `72`), which `split_stack` reads a
 frame, is data memory that does not wrap around and holds inputs off the frame; and the layout's heap bytes are off the
 blocks that the fragment frees (`LayoutOff`), so that the `Witness` holds the layout after them;
 and no byte of the hole is data memory (`HoleUnmapped`). -/
-def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def BuildPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
   let ts := buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++
@@ -648,7 +648,7 @@ def witnessBlocks (d : DataMem) (w : BitVec 64) : List (BitVec 64 × Nat) :=
 /-- **Where the buffers of `TABLES` are**, at the state `m` with the workers' array at `wp` and the blocks `bs` that the
 code is about to free: each is not the workers' array, not a worker's line, not in `bs`, and off the stack. The sizes
 exclude the pool's other blocks. -/
-structure TablesApart [Kraken.Labels] (S T : Nat) (wp : BitVec 64) (sc : Scratches) (bs : List (BitVec 64 × Nat))
+structure TablesApart [Host] (S T : Nat) (wp : BitVec 64) (sc : Scratches) (bs : List (BitVec 64 × Nat))
     (m : MachineData) : Prop where
   array : ∀ b ∈ gPowBlocks m.dmem, b ≠ (wp, workerBytes * T)
   line : ∀ b ∈ gPowBlocks m.dmem, ∀ i < T, b ≠ lineBlock (sc.lines i)
@@ -675,7 +675,7 @@ those of the execution's trace at the start (the fragment moves the 224 bytes an
         so its placements' `Vec` has the same block); the trace's blocks
 live, and the trace's 224 bytes and its blocks pairwise apart, off the stack, none of the runtime's (`Regions`),
 for `drop_glue::<Trace>` (`DropTraceSpec`) to free. -/
-def BuildPostRt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+def BuildPostRt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
   ∃ σ' chunk, 0 < chunk ∧ rspOf m' = rspOf m ∧ m'.df = false ∧ RegsAt loc.regs m m' ∧ SlotsAt (loc.slots m) m'.dmem ∧
     (∃ lines', DispatchRt rt σ σ' pool wp cell T sc a.taken lines' m m' ∧
@@ -701,13 +701,13 @@ def BuildPostRt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     and the hole left alone (`HoleKept`: the fragment writes only mapped bytes, its
 runtime calls and its dispatches map none of the hole). `Layout.X64.Build.Hole` gives the second part from the first
 one at the runtime that owns the hole. -/
-def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+def BuildPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
   BuildPostRt rt S σ T pool wp cell tb sc loc a m m' ∧ HoleKept m m'
 
 /-- **`BuildPostRt` with `TABLES` as at the start**: the clause on the memory that changes does not list the 56 bytes of
 `TABLES`, which is built at the start. `BuildPostRtTabs.toPost` gives `BuildPostRt`. -/
-def BuildPostRtTabs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+def BuildPostRtTabs [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
   ∃ σ' chunk, 0 < chunk ∧ rspOf m' = rspOf m ∧ m'.df = false ∧ RegsAt loc.regs m m' ∧ SlotsAt (loc.slots m) m'.dmem ∧
     (∃ lines', DispatchRt rt σ σ' pool wp cell T sc a.taken lines' m m' ∧
@@ -730,12 +730,12 @@ def BuildPostRtTabs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T :
         a.trace.keccak.size
 
 /-- `BuildPostRtTabs`, and the hole left alone (`HoleKept`). -/
-def BuildPostTabs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+def BuildPostTabs [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
   BuildPostRtTabs rt S σ T pool wp cell tb sc loc a m m' ∧ HoleKept m m'
 
 /-- The build's result from the form that says that `TABLES` does not change. -/
-theorem BuildPostRtTabs.toPost [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
+theorem BuildPostRtTabs.toPost [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {loc : BuildLoc} {a : BuildArgs} {m m' : MachineData}
     (h : BuildPostRtTabs rt S σ T pool wp cell tb sc loc a m m') :
         BuildPostRt rt S σ T pool wp cell tb sc loc a m m' := by
@@ -743,7 +743,7 @@ theorem BuildPostRtTabs.toPost [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : Rt
   exact ⟨σ', c, h1, h2, h3, h4, h5, h6, h7, h8, h9, fun q hq ↦ h10 q fun hx ↦
     hq (hx.imp_right fun hx ↦ hx.imp_right fun hx ↦ hx.imp_right .inl), h11⟩
 
-theorem BuildPostTabs.toPost [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
+theorem BuildPostTabs.toPost [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {loc : BuildLoc} {a : BuildArgs} {m m' : MachineData}
     (h : BuildPostTabs rt S σ T pool wp cell tb sc loc a m m') : BuildPost rt S σ T pool wp cell tb sc loc a m m' :=
   ⟨h.1.toPost, h.2⟩
@@ -756,7 +756,7 @@ def dropTraceLabel : Label :=
 there (`TraceAt`: each `Rows`' chunks within their buffer); its 224 bytes mapped; they and its heap blocks
 (`traceBlocks`) pairwise apart (so no block twice, and none holds the trace), off the stack, none of the runtime's
 (`Regions`); each block live, mapped and not wrapping; the calling rule. -/
-def DropTracePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+def DropTracePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let bs := traceBlocks m.dmem (reg m .rdi)
   RtPre rt S σ m ∧ CallRule m ∧ (∃ tr bc n, TraceAt m.dmem (reg m .rdi) tr bc n) ∧
     Mapped m.dmem (reg m .rdi) 224 ∧ Regions σ m S ((reg m .rdi, 224) :: bs) ∧
@@ -765,15 +765,15 @@ def DropTracePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : Ma
 /-- `drop_glue::<Trace>`'s return: the runtime takes the trace's blocks back (each erased from the live list),
 memory changed only in them, the runtime's memory and the stack, a freed block may be gone from memory; the
 direction flag clear. -/
-def DropTracePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+def DropTracePost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   let bs := traceBlocks m.dmem (reg m .rdi)
   ∃ σ', RtPostRel rt S σ σ' (InRegions bs) (InRegions bs) m m' ∧ σ'.live = bs.foldl List.erase σ.live ∧ m'.df = false
 
 /-- **`DropTracePost`, and the hole left alone** (`HoleKept`), as `free` does. -/
-def DropTracePostHole [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+def DropTracePostHole [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   DropTracePost rt S σ m m' ∧ HoleKept m m'
 
-theorem DropTracePostHole.post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+theorem DropTracePostHole.post [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
     (h : DropTracePostHole rt S σ m m') : DropTracePost rt S σ m m' := h.1
 
 /-- **`drop_glue::<Trace>`'s contract**: the call that ends the build fragment (`proveBuildLoc`'s `stop`, RDI

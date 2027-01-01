@@ -34,7 +34,7 @@ theorem ofNat_ne_lit {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
   · rintro rfl; rfl
 
 /-- The lane's words of the state from `base`. -/
-theorem lane_base [Kraken.Labels] (hp : Pre m0) {l w : Nat} (hl : l < 25) (hw : w < 8) :
+theorem lane_base [Host] (hp : Pre m0) {l w : Nat} (hl : l < 25) (hw : w < 8) :
     let base := reg m0 .r13 + BitVec.ofNat 64 (4096 * l + 8 * w)
     base.toNat = (reg m0 .r13).toNat + (4096 * l + 8 * w) := by
   have := hp.stateNoWrap

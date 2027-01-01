@@ -125,7 +125,7 @@ end
 /-! ## The regions every cut has -/
 
 /-- The bases of the regions every cut has, by the ghosts. -/
-def Bases [Kraken.Labels] (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
+def Bases [Host] (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
   g 17 = rspOf m0 - BitVec.ofNat 64 80 ∧ g 5 = reg m0 .rdi ∧ g 18 = gotAddr "malloc" ∧ g 19 = gotAddr "memcpy"
 
 section
@@ -224,7 +224,7 @@ end
 
 /-- **The copies so far**: the runtime at `σ`; the buffer's first slots the strings `names`, holding the first
 names; the call's new live blocks (newest first) the spare blocks `xs`, the buffer's and the names'. -/
-def Made [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (cs : List String) (σ : RtState)
+def Made [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (cs : List String) (σ : RtState)
     (d : MachineData) (buf : BitVec 64) (names : List Buf) (xs : List (BitVec 64 × Nat)) : Prop :=
   RtOk rt σ0 m0 σ d ∧ names.length ≤ cs.length ∧
     (∀ j (h : j < names.length) (h' : j < cs.length), StringAt d.dmem (off buf (24 * j)) names[j] cs[j]) ∧
@@ -236,7 +236,7 @@ def kept (buf : BitVec 64) (names : List Buf) : List (BitVec 64 × Nat) :=
   (buf, 24 * names.length) :: names.flatMap (·.block 1)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData} {cs : List String}
+variable [Host] {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData} {cs : List String}
   {buf : BitVec 64} {names : List Buf} {xs : List (BitVec 64 × Nat)}
 
 /-- A block of the copies' or a spare one is live and new. -/
@@ -277,7 +277,7 @@ theorem made_pairwise (hB : Made rt σ0 m0 cs σ d buf names xs) :
   exact (hperm.pairwise_iff fun {x y} (h : Apart x.1 x.2 y.1 y.2) => by
     unfold Apart at h ⊢; omega).1 (List.pairwise_append.mp hd).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes `Made` keeps are among its blocks': a filled slot's in the buffer. -/
 theorem kept_sub (hn : names.length ≤ cs.length) {p : BitVec 64} (hp : InRegions (kept buf names) p) :
     InRegions (xs ++ (buf, 24 * cs.length) :: names.flatMap (·.block 1)) p := by
@@ -289,7 +289,7 @@ theorem kept_sub (hn : names.length ≤ cs.length) {p : BitVec 64} (hp : InRegio
     omega
   · exact inRegions_right ⟨b, List.mem_cons_of_mem _ hb, hr⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The filled slots across memory that changed off the bytes `Made` keeps.** -/
 theorem slots_move
     (hstr : ∀ j (h : j < names.length) (h' : j < cs.length), StringAt d.dmem (off buf (24 * j)) names[j] cs[j])
@@ -367,7 +367,7 @@ end
 /-! ## The cuts' invariants -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (cs : List String)
+variable [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (cs : List String)
   (ps : List (BitVec 64))
 
 /-- After `malloc(24 · n)`: the runtime at some `σ1`, and RAX (ghost 20) null with the live blocks as they were,

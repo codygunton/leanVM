@@ -40,12 +40,12 @@ open ProverX64V3Clmul.KeccakGkr (Frame)
 @[expose] public section
 
 /-- **`packed_eq`'s precondition**: `eq_table`'s. -/
-abbrev PackedEqPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp)
+abbrev PackedEqPre [Host] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (r : List E) (m : MachineData) : Prop :=
   EqTab.EqTabPre rt S Sc σ X lines D r m
 
 /-- **`packed_eq`'s postcondition.** -/
-def PackedEqPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+def PackedEqPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (r : List E) (m m' : MachineData) :
     Prop :=
   let W := 2 ^ r.length / 8; let out := reg m .rdi

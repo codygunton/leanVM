@@ -35,7 +35,7 @@ structure CallIn (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (rest : 
 
 /-- **What a callee leaves** from memory `d0` to `d` while it holds the blocks `cs`: the caller's own bytes and those of `rest`, but for
 `W'` and the callee's stack; `cs` lies off all of them. -/
-structure Framed [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (rest : List (BitVec 64 × Nat))
+structure Framed [Host] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (rest : List (BitVec 64 × Nat))
     (S' : Nat) (W' : BitVec 64 → Prop) (m' : MachineData) (d0 : DataMem) (cs : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
   same : ∀ q, AllocRd S R W m rest q → ¬ W' q → ¬ scratchRet m' S' q → d.get? q = d0.get? q
   mapped : ∀ q, AllocRd S R W m rest q → (d0.get? q).isSome → (d.get? q).isSome
@@ -66,7 +66,7 @@ theorem InWords.right {bs bs' : List (BitVec 64 × Nat)} {q : BitVec 64} (h : In
   h.imp fun _ h ↦ ⟨List.mem_append_right _ h.1, h.2⟩
 
 section
-variable [Kraken.Labels] {S S' : Nat} {R W R' W' : BitVec 64 → Prop} {m m' : MachineData} {rest cs cs' : List (BitVec 64 × Nat)}
+variable [Host] {S S' : Nat} {R W R' W' : BitVec 64 → Prop} {m m' : MachineData} {rest cs cs' : List (BitVec 64 × Nat)}
   {d0 d d' : DataMem}
 
 /-- The bytes that a claim reads with fewer blocks. -/
@@ -77,7 +77,7 @@ theorem AllocRd.right {bs : List (BitVec 64 × Nat)} {q : BitVec 64} (h : AllocR
 theorem AllocWr.rd {bs : List (BitVec 64 × Nat)} {q : BitVec 64} (h : AllocWr S W m bs q) : AllocRd S R W m bs q :=
   .inr (h.imp_right (Or.imp_right .inr))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the callee writes, the caller may write. -/
 theorem CallIn.wr_in (h : CallIn S R W m rest S' R' W' m') {q : BitVec 64} (hq : AllocWr S' W' m' cs q) :
     AllocWr S W m (cs ++ rest) q := by

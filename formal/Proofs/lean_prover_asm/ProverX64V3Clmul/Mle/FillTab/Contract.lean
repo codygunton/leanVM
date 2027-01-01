@@ -60,7 +60,7 @@ def stackFor (n Sc : Nat) : Nat := levelBytes * (n / 10 + 1) + Sc
 
 /-- The `call` slot of the job's vtable, the one word of it the dispatch reads (`drain`'s
 `movq 40(%r13), %r13`). -/
-def vtSlot [Kraken.Labels] : BitVec 64 := addrOf vtLabel + BitVec.ofNat 64 vtableCall
+def vtSlot [Host] : BitVec 64 := addrOf vtLabel + BitVec.ofNat 64 vtableCall
 
 /-- **The dispatch's parameters**, the same at every level: `T` threads, the pool at `p` with its
 workers at `wp`, the threads' records `thr` (`RtState.thr`), the dispatching thread's block of thread-local storage `tb`, the `tls_index`'s offset word
@@ -80,7 +80,7 @@ structure Disp where
 
 namespace Disp
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `IN_TASK`'s address: `__tls_get_addr`'s result on the `tls_index` (the thread's block plus the
 index's offset word `dtp`), plus `IN_TASK`'s `@DTPOFF`. -/
@@ -139,7 +139,7 @@ end Disp
 `lines`: the thread's (`PubPre`), with two threads the pool's (`PoolPre`), the workers' scratches,
 `IN_TASK`'s `tls_index`, the vtable's `call` slot and the trampoline's constant, all of it data
 memory, none of it the runtime's, and none of it but the workers' `SCRATCH` cells a GOT slot's. -/
-structure DispAt [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
+structure DispAt [Host] (X : Disp) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
     (d : DataMem) : Prop where
   pub : PubPre X.T X.it X.cell X.w0 σ d
   pool : 2 ≤ X.T → PoolPre X.p X.wp X.T X.it X.cell σ d
@@ -182,7 +182,7 @@ structure DispAt [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → BitV
 
 /-- **What a dispatch needs of the pool besides `DispAt`**: the pool ready (`PoolReady`), what a worker's start writes and reads in its place
 (`StartReady`), and the words that only the threads' code reads off `IN_TASK` and the `SCRATCH` cells. -/
-structure Disp.There [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : DataMem) : Prop where
+structure Disp.There [Host] (X : Disp) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : DataMem) : Prop where
   itE : X.it = X.tbs 0 + addrOf inTaskDtpoffLabel
   ready : ProverAsm.Statement.Commit.X64.PoolReady σ X.T X.p X.wp X.cell ⟨X.tbs, X.off, lines⟩ d
   start : StartReady σ X.T X.tbs d
@@ -192,13 +192,13 @@ structure Disp.There [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → 
   constRo : ∀ q, InRange (addrOf fillConst) 32 q → ¬ Statics q ∧ ¬ InRange X.cell 8 q
 
 /-- **A byte the dispatch writes is none of the runtime's or a GOT slot's.** -/
-theorem DispAt.own_W [Kraken.Labels] {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
+theorem DispAt.own_W [Host] {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
     {d : DataMem} (h : DispAt X σ lines d) {q : BitVec 64} (hq : X.W lines d q) :
     ¬ σ.own q ∧ GotApart q 1 :=
   ⟨(h.own q (.inl hq)).1, (h.own q (.inl hq)).2 (h.apart q hq).2.2.2.1⟩
 
 /-- **A byte of the trampoline's constant is none of the runtime's or a GOT slot's.** -/
-theorem DispAt.own_const [Kraken.Labels] {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
+theorem DispAt.own_const [Host] {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
     {d : DataMem} (h : DispAt X σ lines d) {j : Nat} (hj : j < 32) :
     ¬ σ.own (addrOf fillConst + BitVec.ofNat 64 j) ∧ GotApart (addrOf fillConst + BitVec.ofNat 64 j) 1 :=
   have hs : X.Shared lines d (addrOf fillConst + BitVec.ofNat 64 j) :=
@@ -208,7 +208,7 @@ theorem DispAt.own_const [Kraken.Labels] {X : Disp} {σ : RtState} {lines : Nat 
 /-- `n` bytes at `a` the function reads or writes, from `m`'s call with `S` bytes of stack: data
 memory, not wrapping, none of the stack's or the return address's, apart from the runtime's memory,
 its GOT, and the dispatch's shared bytes. Bytewise, so `0` bytes at any address are an area. -/
-def Area [Kraken.Labels] (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
+def Area [Host] (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
     (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
   Mapped m.dmem a n ∧ NoWrap a n ∧ (∀ i < n, ¬ scratchRet m S (a + BitVec.ofNat 64 i)) ∧
     GotApart a n ∧ ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i) ∧ ¬ X.Shared lines m.dmem (a + BitVec.ofNat 64 i)
@@ -218,18 +218,18 @@ writes (`X.W`), not from the rest of its shared bytes. The linker merges equal c
 longer one that holds its bytes: `.LCPI758_0` (`spill32`) and `.LCPI759_0` (`fillConst`, the trampoline's constant,
 a shared byte) are one object in the linked prover, and a 16-byte table may sit inside a 32-byte one. The function and
 the dispatch only read both, so a read-only constant needs only to be apart from the dispatch's writes. -/
-def AreaRo [Kraken.Labels] (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
+def AreaRo [Host] (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
     (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
   Mapped m.dmem a n ∧ NoWrap a n ∧ (∀ i < n, ¬ scratchRet m S (a + BitVec.ofNat 64 i)) ∧
     GotApart a n ∧ ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i) ∧ ¬ X.W lines m.dmem (a + BitVec.ofNat 64 i)
 
 /-- An area is a read-only area. -/
-theorem Area.ro [Kraken.Labels] {S : Nat} {σ : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat}
+theorem Area.ro [Host] {S : Nat} {σ : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat}
     {m : MachineData} {a : BitVec 64} {n : Nat} (h : Area S σ X lines m a n) : AreaRo S σ X lines m a n :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, fun i hi ↦ ⟨(h.2.2.2.2 i hi).1, fun hw ↦ (h.2.2.2.2 i hi).2 (.inl hw)⟩⟩
 
 /-- **`fill_eq_table`'s precondition.** -/
-structure FillTabPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp)
+structure FillTabPre [Host] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (r : List E) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
   df : m.df = false
@@ -260,7 +260,7 @@ structure FillTabPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) 
   there : 2 ≤ X.T → X.There σ lines m.dmem
 
 /-- **`fill_eq_table`'s postcondition.** -/
-def FillTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+def FillTabPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (r : List E) (m m' : MachineData) : Prop :=
   let out := reg m .rdx
   SavedOff (RtMem σ X.T lines m.dmem) m m' ∧ m'.df = false ∧ HoleKept m m' ∧

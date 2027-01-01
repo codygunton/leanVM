@@ -26,7 +26,7 @@ def RunsLocal (eff : Claim → DataMem → DataMem) (W : Claim → BitVec 64 →
 
 /-- The bytes that a dispatch leaves unstated beside `drain`'s and the runtime's, for claims that use their workers'
 scratches: the `SCRATCH` cells, and what the pool's threads write. -/
-def CellsLate [Kraken.Labels] (σ : RtState) (wp : BitVec 64) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (q : BitVec
+def CellsLate [Host] (σ : RtState) (wp : BitVec 64) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (q : BitVec
 64) : Prop := (∃ w < T, InRange (scratchCell (tbs w) off) scratchCellBytes q) ∨ LateFree σ wp T tbs q
 
 end
@@ -34,7 +34,7 @@ end
 public section
 
 /-- **What a dispatch leaves**, for a job whose claims keep no block and whose effect runs locally from its memory. -/
-theorem drainEnd_of_runs [Kraken.Labels] {D : Disp} {U : Prop} {W : Claim → BitVec 64 → Prop}
+theorem drainEnd_of_runs [Host] {D : Disp} {U : Prop} {W : Claim → BitVec 64 → Prop}
     {eff : Claim → DataMem → DataMem} {γ : Ghost} {m' : MachineData}
     (hr : RunsLocal eff W D.T D.job.tasks D.m.dmem)
     (h : LocalReal D U W (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c D.m.dmem).get? q) γ m'.dmem)

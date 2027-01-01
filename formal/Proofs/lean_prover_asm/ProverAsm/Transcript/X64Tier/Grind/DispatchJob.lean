@@ -154,9 +154,9 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Byte `i` of `n` bytes from `a`, for `n` up to `2^64`. -/
 theorem inRange_add' {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n ≤ 2 ^ 64) :
     InRange a n (a + BitVec.ofNat 64 i) := by

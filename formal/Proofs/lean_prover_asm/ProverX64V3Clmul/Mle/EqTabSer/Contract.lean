@@ -56,7 +56,7 @@ def Area (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) : 
     ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
 
 /-- `eq_table_serial`'s precondition. -/
-structure TabPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E)
+structure TabPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E)
     (m : MachineData) : Prop where
   rt : RtPre rt (S + frameSize) σ m
   df : CallRule m
@@ -76,7 +76,7 @@ structure TabPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (r : Li
   s16A : Area S σ m (addrOf spill16) 16
 
 /-- `eq_table_serial`'s postcondition. -/
-def TabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E)
+def TabPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E)
     (m m' : MachineData) : Prop :=
   let N := 2 ^ r.length; let out := reg m .rdi
   SavedOff σ.own m m' ∧ ∃ buf : BitVec 64,

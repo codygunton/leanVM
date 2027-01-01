@@ -32,7 +32,7 @@ variable {cx : Ctx} {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut
 /-- **The published job's calls on the window are admissible** (`SinkAdmissible`, its linearizable branch):
 `merkle_sinkAdmissible` with `MerklePreP` and the steps `pSteps`. The footprints, the renaming's exceptions and the
 scratch cells are the same. -/
-theorem merkleP_sinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64)
+theorem merkleP_sinkAdmissible [Host] (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64)
     (aT : TransformArgs) (k first0 wt : Nat) (blk blkR : Nat → List K) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (rs : List (BitVec 64 × Nat))
     (hL : Layout p base uptr N cut Arena Free) (hF : ∀ q, InBuilder base uptr N cut q → ¬ Free q)

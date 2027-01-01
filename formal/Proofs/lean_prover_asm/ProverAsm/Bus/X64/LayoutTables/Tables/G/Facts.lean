@@ -153,13 +153,13 @@ def PadOk (pad : List (BitVec 64 × Nat)) : Prop := ∀ x ∈ pad, x.1 ≠ 0 ∧
 
 /-- **G's facts** in `d`: `Stage` at the records `r` and the result's buffer once it is there, with the first `n`
 columns in their ghosts, the blocks `pad` new besides (`PadOk`). -/
-def GFacts [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Nat) (r : GRecs)
+def GFacts [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Nat) (r : GRecs)
     (pad : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Stage rt σ0 m0 (GP r.buf r.cl n) (fun g s => r.rb g ++ s.blocks r) (GAt r) pad g d ∧ PadOk pad
 
 /-- After a `malloc` of `n` bytes, its result the ghost `j`: null, or a new block of `n` bytes, 8-aligned, besides
 `pad`. -/
-def GMal [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (c : Nat) (r : GRecs)
+def GMal [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (c : Nat) (r : GRecs)
     (pad : List (BitVec 64 × Nat)) (j n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (g j = 0 ∧ GFacts rt σ0 m0 c r pad g d ∧ Host.refuses) ∨
     (g j ≠ 0 ∧ (g j).toNat % 8 = 0 ∧ GFacts rt σ0 m0 c r (pad ++ [(g j, n)]) g d)
@@ -168,7 +168,7 @@ def GMal [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (c : 
 
 /-- **A table of `&str`s at the label `l`**, its pairs `RefTableAt`'s and its names' bytes a table list's: the
 `&str`s `xs` at their labels' addresses. -/
-theorem strsAt_ref [Kraken.Labels] {σ : RtState} {S : Nat} {l : Label} {names rod : List (Label × List UInt8)}
+theorem strsAt_ref [Host] {σ : RtState} {S : Nat} {l : Label} {names rod : List (Label × List UInt8)}
     {xs : List String} {m : MachineData} (hr : RefTableAt σ S l (strRefs names) m)
     (hT : Statement.TablesAt m S rod) (hsub : ∀ t ∈ names, t ∈ rod)
     (hb : names.map (·.2) = xs.map (·.toUTF8.toList)) (hn : names.map (·.2.length) = xs.map (·.utf8ByteSize)) :

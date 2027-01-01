@@ -41,34 +41,30 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sizes xs : List Nat}
   {v c sp : BitVec 64} {m0 : MachineData} {k : Nat}
 
-omit [Host] in
 /-- A word of `xs`, read from a region at it. -/
-theorem load_elem [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {env : Env}
+theorem load_elem (hpre : Median3Pre rt S σ sizes xs v c sp m0) {env : Env}
     {r : Nat} {p : BitVec 64} (hp : Elem v xs.length p) (hr : env.regions[r]? = some (p, 8))
     (hk : Keeps σ S m0 env.mem0) :
     ∃ i < xs.length, env.load r 0 8 = BitVec.ofNat 64 (xs.getD i 0) := by
   obtain ⟨i, hi, rfl⟩ := hp
   exact ⟨i, by omega, Sort4.load_elem hr (src_of hpre hk) (by omega)⟩
 
-omit [Host] in
 /-- `sizes`' length, the closure's second word, read from a region at the closure. -/
-theorem load_len [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {env : Env}
+theorem load_len (hpre : Median3Pre rt S σ sizes xs v c sp m0) {env : Env}
     {r : Nat} (hr : env.regions[r]? = some (c, 16)) (hk : Keeps σ S m0 env.mem0) :
     env.load r 8 8 = BitVec.ofNat 64 sizes.length :=
   Coarsen.load_usize hr (clos_of hpre hk).2.2.1
 
-omit [Host] in
 /-- `sizes`' address, the closure's first word, read from a region at the closure. -/
-theorem load_sp [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {env : Env}
+theorem load_sp (hpre : Median3Pre rt S σ sizes xs v c sp m0) {env : Env}
     {r : Nat} (hr : env.regions[r]? = some (c, 16)) (hk : Keeps σ S m0 env.mem0) :
     env.load r 0 8 = sp := by
   have hu := (clos_of hpre hk).2.1
   rw [show c = c + BitVec.ofNat 64 0 by simp] at hu
   rw [Coarsen.load_usize hr hu, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-omit [Host] in
 /-- A word of `xs` is an index of `sizes`. -/
-theorem elem_lt [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {i : Nat} (hi : i < xs.length) :
+theorem elem_lt (hpre : Median3Pre rt S σ sizes xs v c sp m0) {i : Nat} (hi : i < xs.length) :
     (BitVec.ofNat 64 (xs.getD i 0)).toNat < (BitVec.ofNat 64 sizes.length).toNat := by
   obtain ⟨-, hv, hxs, -⟩ := pre_parts hpre
   have hx : xs.getD i 0 < sizes.length := hxs _ (by
@@ -79,9 +75,8 @@ theorem elem_lt [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {
   rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt hlen]
   exact hx
 
-omit [Host] in
 /-- **The size of a word of `xs`**: its 8 bytes in `sizes` the function's own, not wrapping. -/
-theorem size_mine [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {i : Nat} (hi : i < xs.length) :
+theorem size_mine (hpre : Median3Pre rt S σ sizes xs v c sp m0) {i : Nat} (hi : i < xs.length) :
     NoWrap (sp + BitVec.ofNat 64 (xs.getD i 0) * BitVec.ofNat 64 8) 8 ∧
       ∀ j < 8, Mine σ S m0 (sp + BitVec.ofNat 64 (xs.getD i 0) * BitVec.ofNat 64 8 +
         BitVec.ofNat 64 j) := by

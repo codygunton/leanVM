@@ -297,7 +297,7 @@ the callees publish and of the sink the recursive prover hands to `transform` (`
 `tls_index` at `inTaskTlsIndexLabel` with offset `0` (local-dynamic), the thread's `IN_TASK` at
 `tb + addrOf inTaskDtpoffLabel` clear; the memory `grind` reads besides its state (`GrindShared`, with the
 `WORKER_ID` at `cell`) apart from the stack, the read-only data and `rs`, and not the runtime's. -/
-def CalleesPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64)
+def CalleesPre [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64)
     (ts : List (Label × List UInt8)) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   PanicFree S rs m ∧ TranscriptTier.RcAt m.dmem ∧ TablesAt m S (ts ++ calleeTables) ∧
     (∀ r ∈ rs, ApartTables r.1 r.2 (ts ++ calleeTables)) ∧
@@ -394,7 +394,7 @@ regions and those blocks are apart, off the stack, none of the runtime's; the sc
 them and none of the read-only data; the pool's memory and the statics a dispatch reads are apart from
 the stack, the scratches, the regions and the blocks (`SharedApart`, which the return's `DispatchRt`
 needs). -/
-def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def OpenPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
     (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
@@ -431,7 +431,7 @@ scratches some lines, the pool ready for the next dispatch), the taken blocks an
 old buffers the ones it may hand back; `IN_TASK` is clear; memory changes only in the `ProverState`,
 those blocks, `IN_TASK` and where code that dispatches may write (`DispatchMem`, the scratches with
 what they regrow into among it). -/
-def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+def OpenPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (a : OpenArgs) (m m' : MachineData) : Prop :=
   ∃ σ' sponge' proof' openings' bufs',
     (∃ lines', DispatchRt rt σ σ' pool wp cell T sc (a.owned ++ a.psBufs.blocks) lines' m m') ∧

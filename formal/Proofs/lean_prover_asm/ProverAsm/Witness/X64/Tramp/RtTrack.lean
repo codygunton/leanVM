@@ -27,7 +27,7 @@ open NativeRustcX64 NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The runtime now**: at some `σ` in memory, the workers' scratches in place, the live blocks the
 entry's and `bs` (the trampoline's allocations), the runtime owning only what it owned at the
@@ -44,7 +44,7 @@ def RtNow (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
 variable {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
   {lines : Nat → BitVec 64 × Nat} {σ0 : RtState} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_one {a p : BitVec 64} : InRange a 1 p ↔ p = a := by
   unfold InRange
   constructor
@@ -57,7 +57,7 @@ theorem inRange_one {a p : BitVec 64} : InRange a 1 p ↔ p = a := by
   · rintro rfl
     simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte in a range is the range's base plus its offset. -/
 theorem eq_add_of_inRange {a p : BitVec 64} {n : Nat} (h : InRange a n p) :
     ∃ j < n, p = a + BitVec.ofNat 64 j :=
@@ -179,7 +179,7 @@ theorem RtNow.frameBs {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
     · rw [hs q hw]
       exact hhole q hq hu
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte unmapped now was the runtime's at the entry, or unmapped then. -/
 theorem own_or_unm {d : DataMem} (hk0 : KeptOff σ0.own m0.dmem d) {p : BitVec 64} (h : (d.get? p).isNone) :
     σ0.own p ∨ Unm m0 p := by

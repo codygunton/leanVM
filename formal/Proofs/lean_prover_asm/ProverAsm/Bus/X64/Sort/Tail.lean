@@ -27,7 +27,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {α : Type} {rt : Runtime} {S sz n0 : Nat} {σ : RtState}
+variable [Host] {α : Type} {rt : Runtime} {S sz n0 : Nat} {σ : RtState}
   {At : DataMem → BitVec 64 → α → Prop} {xs : List α} {m0 d1 : MachineData}
 
 /-- The bytes a sort's run may have changed before its tail call: its stack, the slice of `len` elements of `sz`
@@ -47,7 +47,7 @@ theorem got_kept (hpre : SortPre rt S σ At sz n0 xs m0) (hso : SameOutside m0.d
     revert h this
     cases m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i) <;> simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A tail call keeps RSP's alignment**: a `jmp`, not a `call`, enters the callee with the caller's RSP, so 8 past a
 multiple of 16 as at the caller's entry. -/
 theorem tail_align (hal : (rspOf m0).toNat % 16 = 8) (hrsp : rspOf d1 = rspOf m0) : (rspOf d1).toNat % 16 = 8 := by
@@ -77,7 +77,7 @@ theorem tail_pre (hpre : SortPre rt S σ At sz n0 xs m0) (hrsp : rspOf d1 = rspO
   obtain ⟨⟨hnw, hap⟩, hown, hga⟩ := hall r hr
   exact ⟨⟨hnw, by unfold OffStack at *; rw [hrsp]; exact hap⟩, hown, hga⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A slice's bytes, `v` to `v + sz n`, lie in the slice of `N ≥ n` elements at `v0` when `v` is `sz j` past `v0` and
 `j + n ≤ N`. -/
 theorem inRange_sub {v0 : BitVec 64} {sz N j n : Nat} (hend : v0.toNat + sz * N < 2 ^ 64) (hj : j + n ≤ N) {p : BitVec 64}

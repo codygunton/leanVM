@@ -67,7 +67,7 @@ def Area (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) : 
     ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
 
 /-- `powers`' precondition: `out` (RDI), `&x` (RSI), `n` (RDX). -/
-structure PowersPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192)
+structure PowersPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192)
     (m : MachineData) : Prop where
   rt : RtPre rt (S + powersFrame) σ m
   df : m.df = false
@@ -88,7 +88,7 @@ structure PowersPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x :
   outSpill : Apart (reg m .rdi) 24 (addrOf spillLabel) 16
 
 /-- `powers`' postcondition. -/
-def PowersPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192)
+def PowersPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192)
     (m m' : MachineData) : Prop :=
   let n := (reg m .rdx).toNat; let out := reg m .rdi
   let frame := InRange (rspOf m - BitVec.ofNat 64 powersFrame) powersFrame

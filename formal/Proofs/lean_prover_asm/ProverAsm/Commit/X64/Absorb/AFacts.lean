@@ -59,7 +59,7 @@ theorem FlagsAt.weak {d : DataMem} {st : Builder} {fp : Option (BitVec 64 × Nat
 
 /-- **`AbsorbPre` but the counters' `Stage`** (`FlagsAtW` for `FlagsAt`): what `absorb`'s run to its call of
 `complete` needs, which holds also while other claims are mid-block. -/
-def AbsorbPreW [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+def AbsorbPreW [Host] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m : MachineData) : Prop :=
   let rs := (reg m .rdx, 8 * xs.length) :: builderRegions (reg m .rdi) np up ups fp st
@@ -74,7 +74,7 @@ def AbsorbPreW [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st
     Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot]) ∧
     OnceErrnoOk S m (off (reg m .rdi) 304) ∧ ∀ i < 8, ¬ σ.own (off (gotAddr "__errno_location") i)
 
-theorem AbsorbPre.weak [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ : RtState} {st : Builder}
+theorem AbsorbPre.weak [Host] {rt : Runtime} {S lanes : Nat} {σ : RtState} {st : Builder}
     {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
     {first : Nat} {xs : List K} {m : MachineData} (h : AbsorbPre rt S lanes σ st np up ups fp done first xs m) :
     AbsorbPreW rt S lanes σ st np up ups fp done first xs m :=
@@ -91,7 +91,7 @@ variable {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : 
   {m0 : MachineData}
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem apre_rt (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) : RtPre rt S σ0 m0 := h.1
 theorem apre_df (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) : m0.df = false := h.2.1
@@ -214,7 +214,7 @@ theorem mem_aRs_of_tail {r : BitVec 64 × Nat} (hr : r ∈ (builderRegions (reg 
   List.mem_cons_of_mem _ (List.mem_of_mem_tail hr)
 
 /-- Bytes `o` to `o + m` of a region apart from the GOT slots are apart from them. -/
-theorem gotApart_off [Kraken.Labels] {a : BitVec 64} {n o m : Nat} (h : GotApart a n) (hom : o + m ≤ n)
+theorem gotApart_off [Host] {a : BitVec 64} {n o m : Nat} (h : GotApart a n) (hom : o + m ≤ n)
     (hn : n ≤ 2 ^ 64) : GotApart (off a o) m := fun l hl i hi hin => h l hl i hi (by
   unfold InRange at hin ⊢
   have e : gotAddr l + BitVec.ofNat 64 i - a =
@@ -230,7 +230,7 @@ theorem mem_aRsP {r : BitVec 64 × Nat} (hr : r ∈ aRs m0 st np up ups fp xs) (
   List.mem_filter.mpr ⟨hr, decide_eq_true hpos⟩
 
 /-- A byte of a region off the stack is not the stack's. -/
-theorem off_not_scratch [Kraken.Labels] (hrt : RtPre rt S σ0 m0) {b : BitVec 64} {n : Nat} (hoff : OffStack m0 S b n)
+theorem off_not_scratch [Host] (hrt : RtPre rt S σ0 m0) {b : BitVec 64} {n : Nat} (hoff : OffStack m0 S b n)
     {a : BitVec 64} (ha : InRange b n a) : ¬scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   obtain ⟨hnw, hap⟩ := hoff
@@ -244,7 +244,7 @@ theorem off_not_scratch [Kraken.Labels] (hrt : RtPre rt S σ0 m0) {b : BitVec 64
   omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `aRs_off` before the load of the `Once` word. -/
 theorem lead_off (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) {r : BitVec 64 × Nat}

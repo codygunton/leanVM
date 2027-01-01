@@ -57,7 +57,7 @@ theorem Pow.done {n : Nat} {b acc : E} (h : Pow n b 0 acc) : acc = gpowRs n := b
 /-! ## The tests -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `testb $1, %r15b` with `je`: the branch is taken when the counter is even. -/
 theorem bit_test {env : Env} (j : Nat) {b : Bool}
@@ -70,7 +70,7 @@ theorem bit_test {env : Env} (j : Nat) {b : Bool}
     BitVec.toNat_and, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod, Nat.and_one_is_mod]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The counter shifted right by one. -/
 theorem shr_toNat (x : BitVec 64) : (BinOp.apply .shr .W64 x (BitVec.ofNat 64 1)).toNat = x.toNat / 2 := by
   simp only [BinOp.apply, low, ext, shiftCount, shiftMask, Width.bits, BitVec.setWidth_eq,
@@ -119,7 +119,7 @@ def KeyOk (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
     (g 31).toNat = max (reg m0 .rsi).toNat (reg m0 .rdx).toNat
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- After the first `malloc`: the runtime at some `σ1`, and RAX (ghost 21) null with the live blocks as
 they were, or the new live block of 16 bytes. -/

@@ -25,7 +25,7 @@ set_option Elab.async false
 
 /-- The pool's memory, worker 0's number, the threads' records and the workers' numbers: `PoolBytes` without the
 statics. -/
-def PoolNet [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (tbs : Nat → BitVec 64) (d : DataMem)
+def PoolNet [Host] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (tbs : Nat → BitVec 64) (d : DataMem)
     (q : BitVec 64) : Prop :=
   PoolMem pool wp T d q ∨ InRange cell 8 q ∨ WorkerMem σ wp T tbs d q
 
@@ -34,7 +34,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S S' T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
   {rs : List (BitVec 64 × Nat)} {m md : MachineData} {job : Job} {lines : Nat → BitVec 64 × Nat} {c0 : Nat}
       {stk : Nat → BitVec 64}
   {mem : DataMem} {slot priv : BitVec 64 → Prop} {stop : MachineState → Prop} {q : BitVec 64} {d : DataMem}

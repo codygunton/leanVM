@@ -1547,6 +1547,7 @@ sizes, and labels. -/
     rw [addrOf_map_stripSized, addrOf_map_stripSized] at haddr
     rw [sizeBefore_map_stripSized, sizeBefore_map_stripSized]
     exact h.addr_determines_offset j k haddr
+  refuses := h.refuses
 
 /-- Strip every AVX/`cld`/`std` instruction from a Kraken `Host` (`stripHost zmmsDfKeep`). -/
 @[expose, reducible] def stripZmmsDfHost (h : Host) : Host := stripHost zmmsDfKeep h

@@ -62,7 +62,7 @@ def rsp0 : BitVec 64 := rspOf x.m0
 def fr : BitVec 64 := x.rsp0 - 480#64
 
 /-- The job's bytes. -/
-def J [Kraken.Labels] : BitVec 64 → Prop := MemoryImageJ x.y x.mem x.gpow x.cells
+def J [Host] : BitVec 64 → Prop := MemoryImageJ x.y x.mem x.gpow x.cells
 
 /-- The claim's stack below the frame's region: the stack `memcpy` takes. -/
 def Below (p : BitVec 64) : Prop := InRange (x.rsp0 - BitVec.ofNat 64 x.S) (x.S - 480) p
@@ -89,7 +89,7 @@ def ColsAt (hi : Nat → Nat) (d : DataMem) : Prop :=
 end Ctx
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the entry gives**: the claim's precondition, the job's invariant, `memcpy`'s GOT slot and the
 counts' bound, as the cut proof uses them. -/
@@ -161,7 +161,7 @@ theorem mapped32 {d : DataMem} {a : BitVec 64} {v0 v1 v2 v3 : Nat} (h0 : WordAt 
   · rw [e 24 (by omega)]; exact h3.1 _ (by omega)
 
 /-- A byte `i < N` of a region `(a, N)` the closure reads is one of the job's bytes. -/
-theorem j_of_read [Kraken.Labels] {y : MemoryImageEnv} {mem : Memory} {gpow : Array LeanVM.Parameters.K}
+theorem j_of_read [Host] {y : MemoryImageEnv} {mem : Memory} {gpow : Array LeanVM.Parameters.K}
     {cells : Nat} {a : BitVec 64} {N : Nat} (ha : (a, N) ∈ memoryImageReads y mem gpow) {i : Nat}
     (hi : i < N) : MemoryImageJ y mem gpow cells (a + BitVec.ofNat 64 i) :=
   ⟨(a, N), List.mem_append_right _ ha, by
@@ -169,7 +169,7 @@ theorem j_of_read [Kraken.Labels] {y : MemoryImageEnv} {mem : Memory} {gpow : Ar
     rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]; omega⟩
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 theorem Ok.rsp (hx : Ok x) : x.S ≤ x.rsp0.toNat ∧ x.rsp0.toNat + 8 ≤ 2 ^ 64 :=
   ⟨hx.stack.1, hx.stack.2.1⟩

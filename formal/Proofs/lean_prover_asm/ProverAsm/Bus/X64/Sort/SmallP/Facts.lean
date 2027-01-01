@@ -33,7 +33,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The precondition: `0` to `32` elements. -/
-abbrev Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) : Prop :=
+abbrev Pre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) : Prop :=
   SortPre rt S σ TripleAt 24 0 xs m0 ∧ xs.length ≤ 32
 
 /-- A cut of the function: the frame 40 bytes, the outer memory the stack below it, the heap part the slice. -/
@@ -96,7 +96,7 @@ theorem sort4M_s4 (lt : Nat → Nat → Bool) (o : Nat) :
 def grp (xs : List T) (o : Nat) : List T := (sort4M (ltI xs) o (o + 1) (o + 2) (o + 3)).map (xs.getD · default)
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineData)
+variable [Host] (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineData)
 
 /-- What every cut keeps: the direction flag clear, the runtime's invariant. -/
 def Base (d : MachineData) : Prop := d.df = false ∧ rt.Inv σ d.dmem

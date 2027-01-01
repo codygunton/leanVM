@@ -32,13 +32,13 @@ abbrev Frame (m0 : MachineData) : BitVec 64 → Prop :=
   InRange (rspOf m0 - BitVec.ofNat 64 powersFrame) powersFrame
 
 /-- The label regions' bases. -/
-structure Labs [Kraken.Labels] (g : Nat → BitVec 64) : Prop where
+structure Labs [Host] (g : Nat → BitVec 64) : Prop where
   got : g 18 = gotAddr "malloc"
   one : g 19 = addrOf oneLabel
   spill : g 20 = addrOf spillLabel
 
 /-- What `malloc` did, the buffer `buf`, and memory since its return at `d`. -/
-def Mal [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (buf : BitVec 64)
+def Mal [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (buf : BitVec 64)
     (d : MachineData) : Prop :=
   0 < nOf m0 ∧ nOf m0 < 384307168202282326 ∧
     ∃ (m1 m2 : MachineData) (σ' : RtState),
@@ -86,7 +86,7 @@ theorem apart_of_ne {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n') (
     omega
 
 /-- **A byte mapped at `malloc`'s call and not the runtime's is no byte of the block.** -/
-theorem handed_ne [Kraken.Labels] {S : Nat} {σ σ' : RtState} {m1 m2 : MachineData}
+theorem handed_ne [Host] {S : Nat} {σ σ' : RtState} {m1 m2 : MachineData}
     {buf : BitVec 64} {n : Nat} (hh : Handed S σ σ' (fun _ ↦ False) m1 m2 buf n) {q : BitVec 64}
     (hmap : (m1.dmem.get? q).isSome) (hown : ¬ σ.own q) {i : Nat} (hi : i < n) :
     buf + BitVec.ofNat 64 i ≠ q := by
@@ -102,15 +102,15 @@ theorem handed_ne [Kraken.Labels] {S : Nat} {σ σ' : RtState} {m1 m2 : MachineD
 abbrev stackBase (S : Nat) (m0 : MachineData) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 (S + powersFrame)
 
 /-- What a range the precondition gives is: mapped at the entry, not the runtime's. -/
-@[expose] def Solid [Kraken.Labels] (σ : RtState) (m0 : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
+@[expose] def Solid [Host] (σ : RtState) (m0 : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
   0 < n ∧ NoWrap a n ∧ ∀ i < n, (m0.dmem.get? (a + BitVec.ofNat 64 i)).isSome ∧
     ¬ σ.own (a + BitVec.ofNat 64 i)
 
-theorem Area.solid [Kraken.Labels] {S : Nat} {σ : RtState} {m : MachineData} {a : BitVec 64} {n : Nat}
+theorem Area.solid [Host] {S : Nat} {σ : RtState} {m : MachineData} {a : BitVec 64} {n : Nat}
     (h : Area S σ m a n) (hn : 0 < n) : Solid σ m a n :=
   ⟨hn, h.2.1, fun i hi ↦ ⟨h.1 i hi, h.2.2.2 i hi⟩⟩
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {x : F192} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {x : F192} {m0 : MachineData}
 
 /-- The entry's stack is solid. -/
 theorem stack_solid (hpre : PowersPre rt S σ x m0) :

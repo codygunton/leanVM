@@ -23,7 +23,7 @@ open ProverAsm.Statement.Commit.X64
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S S1 T : Nat} {σ0 σ : RtState} {pool wp cell vt vt1 : BitVec 64} {sc :
+variable [Host] {rt : Runtime} {S S1 T : Nat} {σ0 σ : RtState} {pool wp cell vt vt1 : BitVec 64} {sc :
     Scratches}
   {rs rs1 : List (BitVec 64 × Nat)} {m m1 : MachineData} {lines : Nat → BitVec 64 × Nat}
 

@@ -36,7 +36,7 @@ sym_walk wDirect := run code (jumpTable code) [] afterDirect.i afterDirect.S
 public section
 
 section
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- The hasher's words, as the entry's environment loads them. -/
 theorem Pre.loads (hp : Pre c) {E : Env} (hd : E.mem0 = c.m0.dmem) (hb : E.base 1 = c.h) :
@@ -58,7 +58,7 @@ theorem Pre.loads (hp : Pre c) {E : Env} (hd : E.mem0 = c.m0.dmem) (hb : E.base 
     exact hm _ (by omega)
   · rw [hd, hb]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The hasher, by its tag**: any reading of it has the tag's arm, its `row_bytes` the word at
 8 and, for `Staged`, its `image` the word at 16. -/
 theorem hasher_read {staged : Bool} {rowBytes image : Nat}
@@ -86,17 +86,17 @@ theorem Pre.staged (hp : Pre c) (ht : c.tag = 1) :
     rw [hr, hi rfl]
     exact ⟨hrows, h3, h1, h2, h4⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `Direct` digests: `hash_many` on the rows. -/
 theorem leafDigests_false {rb img : Nat} {st} {rows : List UInt8} {n : Nat} :
     leafDigests false rb img st rows n = hashMany rows rb st n := by
   simp only [leafDigests, hashMany, leafImage, Bool.false_eq_true, ite_false]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem leafStateAddr_false {p : BitVec 64} : leafStateAddr p false = p + 16#64 := by
   simp only [leafStateAddr, Bool.false_eq_true, ite_false]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The tag is a word of 4 bytes. -/
 theorem tag_lt (c : Call) : c.tag < 2 ^ 32 := by
   have := sum_bytes_lt (fun i => (c.m0.dmem.get? (c.h + BitVec.ofNat 64 i)).getD 0) 4
@@ -140,9 +140,8 @@ theorem direct_exit {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : Run
     exact hout i hi
   · exact absurd htag ht
 
-omit [Host] in
 /-- A buffer's part. -/
-theorem Pre.bufAt_sub [Kraken.Labels] (_hp : Pre c) {a : BitVec 64} {len : Nat}
+theorem Pre.bufAt_sub (_hp : Pre c) {a : BitVec 64} {len : Nat}
     (h : BufAt c.m0 c.n a len) {o len' : Nat} (hle : o + len' ≤ len) (hpos : 0 < len') :
     BufAt c.m0 c.n (a + BitVec.ofNat 64 o) len' := by
   obtain ⟨hm, hnw, hap⟩ := h

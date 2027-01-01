@@ -42,7 +42,7 @@ def NewArgs (nl rw dw lw : Nat) : Prop :=
   (∃ kk, nl = 2 ^ kk ∧ kk ≤ 61) ∧ (1 ≤ dw ∧ dw ≤ rw ∧ rw ≤ lw) ∧ 8 * lw - 136 * ((8 * lw - 8 * dw) / 136) ≤ 16384
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Why `new` stops**: a failed allocation, or arguments that do not meet its assertions. -/
 def NewStop (Full : Prop) (nl rw dw lw : Nat) (st : MachineState) : Prop :=
@@ -127,11 +127,11 @@ theorem _root_.ProverAsm.Runtime.MemcpySpec.weak [Host] {rt rt' : Runtime} (hw :
 theorem _root_.ProverAsm.Runtime.MemsetSpec.weak [Host] {rt rt' : Runtime} (hw : Weaker rt rt') {S : Nat} (h : MemsetSpec rt' S) : MemsetSpec rt S :=
   Spec.weaken h (fun _ ⟨a, b, c⟩ ↦ ⟨a, b, c.weaken fun _ _ ↦ hw.fixes⟩) fun _ _ _ h ↦ h
 
-theorem _root_.ProverAsm.Runtime.RtPre.weak [Kraken.Labels] {rt rt' : Runtime} (hw : Weaker rt rt') {S : Nat}
+theorem _root_.ProverAsm.Runtime.RtPre.weak [Host] {rt rt' : Runtime} (hw : Weaker rt rt') {S : Nat}
     {σ : RtState} {m : MachineData}
     (h : RtPre rt S σ m) : RtPre rt' S σ m := ⟨h.1, hw _ _ h.2.1, h.2.2⟩
 
-theorem _root_.ProverAsm.Contract.Commit.Merkle.NewPre.weak [Kraken.Labels] {rt rt' : Runtime} (hw : Weaker rt rt')
+theorem _root_.ProverAsm.Contract.Commit.Merkle.NewPre.weak [Host] {rt rt' : Runtime} (hw : Weaker rt rt')
     {S : Nat} {σ : RtState}
     {nl rw dw lw : Nat} {m : MachineData} (h : NewPre rt S σ nl rw dw lw m) : NewPre rt' S σ nl rw dw lw m :=
   ⟨RtPre.weak hw h.1, h.2⟩
