@@ -124,7 +124,8 @@ def p05 : Row where
   thm := "ProverX64V3Clmul.Execute.ExecOnce.pool_at_run_masked"
   work := ["P.05"]
   stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
-  premises := (proveCallPremises "B").map (Premise.renameTo callKeys)
+  premises := (proveCallPremises "B").map (Premise.renameTo callKeys) ++ [
+    .notChecked "c1:*" "free: S', σ, m: the conclusion's own states (`PoolParts` at any state of the pool's setup), bound by its ∀"]
 
 /-- **P.09/P.10**, `BuildEach`.
 

@@ -52,7 +52,7 @@ open NativeRustcX64 ProverAsm.Runtime
 @[expose] public section
 
 def rowC307Stops : Row :=
-  { id := "C3.07:stops", thm := "Deployment.C3.C307CalleeStops", work := ["C3.07"]
+  { id := "C3.07:stops", thm := "Deployment.C3.C307CalleeStops", draft := true, work := ["C3.07"]
     stops := []
     premises := [
       .notChecked "c1:pre.SendPre.PsCallPre" "open: PsCallPre rt Ssend σ (reg m rdi) sp bytes openings h [(reg m rsi, 24)]",

@@ -47,7 +47,7 @@ open NativeRustcX64 ProverAsm.Runtime
 def rowC408Body : Row :=
   let c_r := symOf (ProverX64V3Clmul.Ntt.AdditiveNttF64Rows.code)
   let s_r := c_r
-  { id := "C4.08:body", thm := "ProverFV.Draft.C4.SelectedRowsBody", work := ["C4.08"]
+  { id := "C4.08:body", thm := "ProverFV.Draft.C4.SelectedRowsBody", draft := true, work := ["C4.08"]
     stops := [{ id := s_r, sym := some c_r }]
     premises := rowsCallsPremises s_r ++ [
       placedPremise "Placed" (ProverX64V3Clmul.Ntt.AdditiveNttF64Rows.code),

@@ -23,7 +23,7 @@ public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Twiddle
 /-!
 # C4.06: 
 
-`ProverFV.Draft.C4.DeepAndHandOver`. `transform`'s deep pass and hand-over: the call `c` at `transform`'s entry (the stop `entry`, `c.m0`) and its state at directive 842 (`mid`).
+`Deployment.C4.Target.DeepAndHandOver`. `transform`'s deep pass and hand-over: the call `c` at `transform`'s entry (the stop `entry`, `c.m0`) and its state at directive 842 (`mid`).
 
 The variables, and how each is read from the record:
 
@@ -62,7 +62,7 @@ def rowC406 : Row :=
   let s_t := c_t
   let c_m := symOf (ProverX64V3Clmul.Ntt.AdditiveNttF64Transform.code)
   let s_m := s!"{c_m}@842"
-  { id := "C4.06", thm := "ProverFV.Draft.C4.DeepAndHandOver", work := ["C4.06"]
+  { id := "C4.06", thm := "Deployment.C4.Target.DeepAndHandOver", work := ["C4.06"]
     stops := [{ id := s_t, sym := some c_t }, { id := s_m, sym := some c_m, directive := some 842, after := some s_t, sameThread := true }]
     premises := [
       atStop s_t "exe" (fun _ ↦ true) (fun _ ↦ "") "chosen: c.exe := the host's executable",

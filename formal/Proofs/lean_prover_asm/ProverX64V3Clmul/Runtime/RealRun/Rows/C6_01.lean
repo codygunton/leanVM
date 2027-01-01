@@ -60,7 +60,7 @@ public import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow
 /-!
 # C6.01: the walk's row emission
 
-`Deployment.Executor.RowEmission`. Two stops: the first entry of `walk::<Mem>`, on the main thread, and the first entry of `walk::<Segment>`, on the thread of a claim. The run with one thread has no segments and does not reach the second.
+`Deployment.C6.Target.RowEmission`. Two stops: the first entry of `walk::<Mem>`, on the main thread, and the first entry of `walk::<Segment>`, on the thread of a claim. The run with one thread has no segments and does not reach the second.
 
 - First part: `σ`, `bl`, `tb` as in `RunEntry.lean`, which has the clauses (the two functions take the same objects in the same registers); `S + walkFrame` is its `S0`. `stop` is what the 24 bytes at R9 say. The plan, the program, the state `x` and the steps `es` are not decoded, nor is what `K` reads.
 - Second part: the placements; of the claim's state, what the registers and the constants say. The claim's own `F`, `R`, `W`, `Z`, its decoded objects and the plan are not read.
@@ -134,7 +134,7 @@ end C601
 def rowC6_01 : Row :=
   let e : StopReq := { id := "walk_mem@0", sym := some (symOf ProverX64V3Clmul.Execute.ExecuteMem.code), directive := some 0 }
   let s : StopReq := { id := "walk_segment@0", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsSegment.code), directive := some 0 }
-  { id := "C6.01", thm := "Deployment.Executor.RowEmission", work := ["C6.01"], stops := [e, s]
+  { id := "C6.01", thm := "Deployment.C6.Target.RowEmission", work := ["C6.01"], stops := [e, s]
     premises := List.flatten [
       [placedP "c1:Placed" ProverX64V3Clmul.Execute.ExecuteMem.code, .notChecked "c1:forall" "a contract over all states", .notChecked "c1:Held" "free: K, whose Held is RowsHeld by choice", RunE.openP "c1:forall#2" "a statement on the model: the steps before the walk are of the program", RunE.openP "c1:WalkIn.stopIn" "a statement on the model: a Stop::At names one of the run's streams", RunE.openP "c1:WalkIn.sizes" "a statement on the model: the run's lists are within its steps"],
       [C601.walkP e.id "rt" "",

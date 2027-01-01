@@ -16,7 +16,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.FinState
 /-!
 # C6.03: `segments::finish`, the first pass (the fixups)
 
-`Deployment.Executor.FinishMemoryFixup`. One stop: directive 3625 of `segments::run`, the first arrival (`.LSegmentsRun_567`, `merge`'s join). `F : FinG` is read from the memory there (`FinState.lean`): the frame's words, the outputs, their fixups and overlay tables.
+`Deployment.C6.Target.FinishMemoryFixup`. One stop: directive 3625 of `segments::run`, the first arrival (`.LSegmentsRun_567`, `merge`'s join). `F : FinG` is read from the memory there (`FinState.lean`): the frame's words, the outputs, their fixups and overlay tables.
 The stacks of the model (`Sd`, the budget) are free: chosen by the row. The run with one thread has no segments and does not reach the stop.
 -/
 
@@ -27,7 +27,7 @@ open NativeRustcX64 ProverAsm.Runtime
 @[expose] public section
 
 def rowC6_03 : Row :=
-  { id := "C6.03", thm := "Deployment.Executor.FinishMemoryFixup", work := ["C6.03"], stops := [{ id := "segments_run@3625#1", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 3625 }]
+  { id := "C6.03", thm := "Deployment.C6.Target.FinishMemoryFixup", work := ["C6.03"], stops := [{ id := "segments_run@3625#1", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 3625 }]
     premises := List.flatten [
       [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" "segments_run@3625#1" ProverX64V3Clmul.Execute.SegmentsRun.code],
       [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed#2" "segments_run@3625#1" ProverX64V3Clmul.Execute.ExecuteRunClosure02.code],

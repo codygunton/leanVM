@@ -24,7 +24,7 @@ public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Twiddle
 /-!
 # C4.07: 
 
-`ProverFV.Draft.C4.KeepWindowReturn`. `commit_keeping`'s call of `transform` at `prove_execution` directive 3567 (the stop `site`) and `transform`'s entry after it (`entry`).
+`Deployment.C4.Target.KeepWindowReturn`. `commit_keeping`'s call of `transform` at `prove_execution` directive 3567 (the stop `site`) and `transform`'s entry after it (`entry`).
 
 The variables, and how each is read from the record:
 
@@ -79,7 +79,7 @@ def rowC407 : Row :=
   let s_p := s!"{c_p}@3567"
   let c_t := symOf (ProverX64V3Clmul.Ntt.AdditiveNttF64Transform.code)
   let s_t := c_t ++ "="
-  { id := "C4.07", thm := "ProverFV.Draft.C4.KeepWindowReturn", work := ["C4.07"]
+  { id := "C4.07", thm := "Deployment.C4.Target.KeepWindowReturn", work := ["C4.07"]
     stops := [{ id := s_p, sym := some c_p, directive := some 3567 }, { id := s_t, sym := some c_t, after := some s_p, sameThread := true }]
     premises := [
       placedPremise "Placed" (ProverX64V3Clmul.Prove.CpuProveExecution.code),
