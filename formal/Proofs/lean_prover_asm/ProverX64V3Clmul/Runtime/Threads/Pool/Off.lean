@@ -63,6 +63,68 @@ def StartOff (r : Run (arch lib Call Spawn)) (p : BitVec 64) (i : Nat) (sp0 tb w
     (n_s : Nat) : Prop :=
   (∀ m < n_s, ¬ Lift.IS r i m) ∧ ∀ M, n_s ≤ M → Start.StartSafeAt r i n_s (WordByte p) sp0 tb p wp t x0 num M
 
+/-! ## Steps of the parking path in the thread model -/
+
+/-- **No step at the `ud2`** (283, the count's overflow): its semantics is undefined. -/
+theorem no_step_283 {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) {s : MachineState}
+    (hpc : s.pc = Host.addrOf (k + 283))
+    {P : MachineState → List (Std.Rco Kraken.AddressBound) → List (Std.Rco Kraken.AddressBound) → Prop} :
+    ¬ stepS Host.exe s P := by
+  obtain ⟨m, pc⟩ := s
+  simp only at hpc
+  subst hpc
+  intro h
+  have hk := Sym.Cfg.placed_infix hp (i := 283) (by decide +kernel : Closure0Closure1Closure12.code[283]? =
+    some (.instr (.regular .W64 .W64 .ud2)))
+  have hz : 0 < Host.layout.size (k + 283) := by
+    unfold Kraken.Layout.size
+    rw [hk.cons.1]
+    exact Host.layout.instrSize_pos _
+  unfold stepS Executable.step at h
+  rw [show Host.exe = Host.prog.toExecutable from rfl,
+    Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog)
+      (Host.directivesAtAddress_addrOf hk.cons.1 hz)] at h
+  simp only [Directives.interp, Directive.interp] at h
+  exact h
+
+/-- **A confined step is a step within equality on the view.** -/
+theorem stepAt_eq {tb : BitVec 64} {Lg : G → Prop} {Rd Wr F : BitVec 64 → Prop} {wl : List (BitVec 64)}
+    (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) {s : MachineState} {P : MachineState → Prop}
+    (hl : ¬ lib s.pc) (h : Sym.step1Acc Rd Wr Host.exe s P) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg s P :=
+  Lift.stepAt_of_acc (fun d₁ d₂ h ↦ by subst h; exact fun _ _ ↦ rfl) (fun d₁ d₂ e₁ e₂ hd h₁ h₂ hag ↦ by
+      subst hd
+      exact Std.ExtHashMap.ext_getElem? fun q ↦ by
+        rw [← Std.ExtHashMap.get?_eq_getElem?, ← Std.ExtHashMap.get?_eq_getElem?]
+        by_cases hq : Wr q
+        · exact (hag q (.inr hq)).symm
+        · rw [h₂ q hq, h₁ q hq]) hwl hF hl h
+
+/-- **A run of the loop's frame is a run within `RW`**, for any library states `Lg`. -/
+theorem wsegL (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {tb sp : BitVec 64} {Lg : G → Prop}
+    {F : BitVec 64 → Prop} (hF : ∀ q, F q → ¬ InRange (wframe sp) 80 q) {Q : MachineState → Prop}
+    {s : MachineState} (h : Eventually (WAcc sp) Q s) :
+    Eventually (Lift.StepAt lib Call Spawn tb F (RW sp) Lg) Q s :=
+  Lift.eventually_stepAt hlib (fun _ _ h ↦ h) (fun _ _ _ _ h h₁ h₂ hag ↦ Lift.ag_resp h h₁ h₂ hag)
+    (fun _ h ↦ DrainWalk.mem_bytesOf h) hF h
+
+/-- **A worker's step within a rely, in the run**, the library's state in `Lg`: quiet on `F`, its state after it an
+end of the step. -/
+theorem stepAt_runL (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {r : Run (arch lib Call Spawn)} {i : Nat}
+    {R : DataMem → DataMem → Prop} {Lg : G → Prop} {F : BitVec 64 → Prop} {m : Nat} {t : Thr MachineState}
+    {s : MachineState} {mid : MachineState → Prop} (ht : (r.s m).thr i = some t) (hr : t.mode = .run)
+    (hat : Lift.At R t ((r.s m).view (arch lib Call Spawn) i) s) (hs : Lift.StepAt lib Call Spawn t.tb F R Lg s mid)
+    (hIS : Lift.IS r i m) (hg : Lg (r.s (m + 1)).lib) (hg0 : Lg (r.s m).lib) :
+    Lift.QuietAt r i F m ∧ ∃ l m₁, (r.s (m + 1)).thr i = some { t with st := l } ∧
+      mid ⟨m₁, l.pc⟩ ∧ Lift.At R { t with st := l } ((r.s (m + 1)).view (arch lib Call Spawn) i) ⟨m₁, l.pc⟩ ∧
+      l.data.regs = m₁.regs := by
+  obtain ⟨l, hl, -, ⟨m₁, hm₁, hR₁, heq₁⟩, hk, hbuf⟩ :=
+    (Lift.can_step_buf hsys hsp ht rfl hr hat hg0 hs).2 _ hIS.2 hg
+  have hrg := congrArg MachineData.regs heq₁
+  exact ⟨⟨hk, hbuf⟩, l, m₁, hl, hm₁, Lift.at_end hR₁ heq₁, hrg⟩
+
+
 /-! ## The futex wait -/
 
 /-- **Another thread's step leaves thread `i` as it is**, in any mode, but that a wake may wake it; and its buffer. -/
