@@ -38,9 +38,9 @@ theorem others_buf_some {S S' : Sys L M B G} {i j : Nat} (hs : Step A j S S') (h
     (ht : (S.thr i).isSome) : (S'.thr i).isSome ∧ S'.buf i = S.buf i := by
   have hij : i ≠ j := fun h ↦ hji h.symm
   cases hs with
-  | wake W =>
+  | wake W R =>
     refine ⟨?_, rfl⟩
-    by_cases hw : W i <;> simp [hij, hw, ht]
+    by_cases hw : W i <;> by_cases hrr : R i <;> simp [hij, hw, hrr, ht]
   | spawn jj _ _ _ hj _ =>
     have hi : i ≠ jj := by intro e; subst e; rw [hj] at ht; cases ht
     simp [hij, hi, ht]
