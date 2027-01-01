@@ -129,7 +129,7 @@ def Sort4Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs :
   let v := reg m .rdi; let dst := reg m .rsi; let sp := reg m .rdx
   RtPre rt S σ m ∧ xs.length = 4 ∧ UsizesAt m.dmem v xs ∧ Mapped m.dmem dst 32 ∧
     UsizesAt m.dmem sp sizes ∧ (reg m .rcx).toNat = sizes.length ∧ (∀ x ∈ xs, x < sizes.length) ∧
-    Regions σ m S [(dst, 32), (v, 32), (sp, 8 * sizes.length)] ∧ m.df = false
+    Regions σ m S [(dst, 32), (v, 32), (sp, 8 * sizes.length)] ∧ CallRule m
 
 /-- `sort4_stable`'s return: memory changes only in the 32 bytes at RSI, which hold `keySort sizes
 xs`. -/
@@ -155,7 +155,7 @@ def MergePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes l r 
     2 ≤ n ∧ l.Pairwise (KeyLe sizes) ∧ r.Pairwise (KeyLe sizes) ∧ (l ++ r).Nodup ∧
     (∀ x ∈ l ++ r, x < sizes.length) ∧
     Mapped m.dmem dst (8 * n) ∧ SizesRefAt m.dmem c sp sizes ∧
-    Regions σ m S [(dst, 8 * n), (v, 8 * n), (sp, 8 * sizes.length), (c, 16)] ∧ m.df = false
+    Regions σ m S [(dst, 8 * n), (v, 8 * n), (sp, 8 * sizes.length), (c, 16)] ∧ CallRule m
 
 /-- `bidirectional_merge`'s return: memory changes only in the `8 len` bytes at RDX, which hold the
 merge of `l` and `r`. -/
@@ -181,7 +181,7 @@ def Median3Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs
   RtPre rt S σ m ∧ UsizesAt m.dmem v xs ∧ (∀ x ∈ xs, x < sizes.length) ∧ 1 ≤ n ∧
     (∀ p ∈ [reg m .rdi, reg m .rsi, reg m .rdx], ∃ i, i + n ≤ xs.length ∧ p = off v (8 * i)) ∧
     ClosAt m.dmem e c sp sizes ∧ UsizesAt m.dmem sp sizes ∧
-    Regions σ m S [(v, 8 * xs.length), (sp, 8 * sizes.length), (e, 8), (c, 16)] ∧ m.df = false
+    Regions σ m S [(v, 8 * xs.length), (sp, 8 * sizes.length), (e, 8), (c, 16)] ∧ CallRule m
 
 /-- `median3_rec`'s return: memory as it was but for the stack, RAX the address of a word of `xs`. -/
 def Median3Post [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (v : BitVec 64)
@@ -211,7 +211,7 @@ def QuicksortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : Na
   RtPre rt S σ m ∧ UsizesAt m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧
     (∀ x ∈ xs, x < sizes.length) ∧ xs.Nodup ∧ Mapped m.dmem scr (8 * k) ∧ xs.length ≤ k ∧ 48 ≤ k ∧
     (reg m .r8).toNat % 2 ^ 32 ≤ L ∧ UsizeAt m.dmem (rspOf m + 8#64) e.toNat ∧
-    ClosAt m.dmem e c sp sizes ∧ AncAt m.dmem a sizes xs ∧ Regions σ m S rs ∧ m.df = false ∧
+    ClosAt m.dmem e c sp sizes ∧ AncAt m.dmem a sizes xs ∧ Regions σ m S rs ∧ CallRule m ∧
     v.toNat + 8 * xs.length < 2 ^ 64
 
 /-- `quicksort`'s return: memory changes only in `xs` and the scratch, `xs` sorted in place. -/
@@ -239,7 +239,7 @@ def DriftSortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (eager 
     (∀ x ∈ xs, x < sizes.length) ∧ xs.Nodup ∧ Mapped m.dmem scr (8 * k) ∧
     xs.length - xs.length / 2 ≤ k ∧ 48 ≤ k ∧ (eager → (reg m .r8).toNat % 256 ≠ 0) ∧
     ClosAt m.dmem e c sp sizes ∧
-    Regions σ m S rs ∧ m.df = false ∧ v.toNat + 8 * xs.length < 2 ^ 64
+    Regions σ m S rs ∧ CallRule m ∧ v.toNat + 8 * xs.length < 2 ^ 64
 
 /-- `drift::sort`'s return: memory changes only in `xs` and the scratch, `xs` sorted in place. -/
 def DriftSortPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m' : MachineData) :
@@ -285,7 +285,7 @@ def DriftSortPreP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (eager
     (∀ x ∈ xs, x < sizes.length) ∧ xs.Nodup ∧ Mapped m.dmem scr (8 * k) ∧
     xs.length - xs.length / 2 ≤ k ∧ 48 ≤ k ∧ (eager → (reg m .r8).toNat % 256 ≠ 0) ∧
     ClosAt m.dmem e c sp sizes ∧
-    Regions σ m S rs ∧ m.df = false ∧ v.toNat + 8 * xs.length < 2 ^ 64 ∧ 0 < xs.length
+    Regions σ m S rs ∧ CallRule m ∧ v.toNat + 8 * xs.length < 2 ^ 64 ∧ 0 < xs.length
 
 theorem DriftSortPreP.pre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {sizes xs : List Nat}
     {c sp : BitVec 64} {m : MachineData} (h : DriftSortPreP rt S σ eager sizes xs c sp m) :

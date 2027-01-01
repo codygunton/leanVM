@@ -201,7 +201,7 @@ theorem e_sort (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     have hmem : (g 1084, 16 * cap) ∈ L := hL ▸ List.mem_cons_self
     have hend := block_end hs1 hmem
     dsimp only at hend
-    refine ⟨chunk ks, hpre, ?_, ?_, by omega, ?_, by omega, ?_, hdf, ?_⟩
+    refine ⟨chunk ks, hpre, ?_, ?_, by omega, ?_, by omega, ?_, hdf.df, ?_⟩
     · rw [hrdi, h33]; exact hpr.elems
     · rw [hrsi]; exact hn
     · rw [hrdi, h33]; omega

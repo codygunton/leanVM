@@ -56,7 +56,7 @@ theorem pre_parts (hpre : StackOffsetsPre rt S σ0 sizes m0) :
       (reg m0 .rdx).toNat = sizes.length ∧ (∀ s ∈ sizes, s < 64) ∧
       (sizes.map (2 ^ ·)).sum < 2 ^ 64 ∧ 8 * sizes.length < 2 ^ 63 ∧
       Regions σ0 m0 S [(reg m0 .rdi, 32), (reg m0 .rsi, 8 * sizes.length)] ∧
-      PoolsAt σ0 S [(reg m0 .rdi, 32), (reg m0 .rsi, 8 * sizes.length)] m0 ∧ m0.df = false := by
+      PoolsAt σ0 S [(reg m0 .rdi, 32), (reg m0 .rsi, 8 * sizes.length)] m0 ∧ CallRule m0 := by
   unfold StackOffsetsPre at hpre; exact hpre
 
 /-- The entry state's runtime precondition. -/

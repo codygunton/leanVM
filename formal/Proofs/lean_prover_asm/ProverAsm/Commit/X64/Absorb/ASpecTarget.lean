@@ -28,7 +28,7 @@ def C503 [Host] : Prop :=
     ProverAsm.Commit.X64.OnceInit.initStack So + ProverAsm.Commit.X64.Absorb.fsz ≤ S → LeafHashSpec rt Sl →
     leafHashStack Sl + ProverAsm.Commit.X64.Absorb.fsz ≤ S → HashManySpec rt Sh →
     hashManyStack Sh + ProverAsm.Commit.X64.Absorb.fsz ≤ S →
-    MemcpySpec rt Sm → Sm + ProverAsm.Commit.X64.Absorb.fsz ≤ S → CompleteSpec Sc lanes →
+    MemcpySpec rt Sm → Sm + ProverAsm.Commit.X64.Absorb.fsz ≤ S → CompleteSpec rt Sc lanes →
     Sc + ProverAsm.Commit.X64.Absorb.fsz ≤ S → AbsorbSpec rt S lanes
 
 /-- **`absorb`'s contract**, in the row's target. -/

@@ -91,7 +91,7 @@ theorem a_mal (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (h : FlushesArith
   have hC := ctx h (by omega)
   have hstd := (std_cut h hC hA hAs).regsOk
   have hF := Held.leaf hC hA hA.p hstd (hbl _ fun _ h => h) hm (callOk2_within hok) hwo hun hrec
-  exact held_malloc hmal hC hSr hBl hBal hA hstd hm hpc hF
+  exact held_malloc (hcr := ProverAsm.Runtime.CallRule.of h.1.2.2.1 h.1.2.1) hmal hC hSr hBl hBal hA hstd hm hpc hF
     (fun s _ => hbl _ fun x hx => List.mem_append_left _ hx) hok hcv hrsp
     (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; exact Nat.mod_eq_of_lt hsz) h8 hrec
     (fun d2 q hq => by rw [hBb] at hq; cases hq) hj hpad fun d2 => hP d2 hF.2.1

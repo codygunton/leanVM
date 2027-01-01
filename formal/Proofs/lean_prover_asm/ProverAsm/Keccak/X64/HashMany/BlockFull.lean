@@ -244,7 +244,7 @@ theorem block_atoms (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g 
     | (rw [h58, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega)
 
 /-- **From a whole block's head to the 4-way Keccak-f's head.** -/
-theorem block_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem block_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>

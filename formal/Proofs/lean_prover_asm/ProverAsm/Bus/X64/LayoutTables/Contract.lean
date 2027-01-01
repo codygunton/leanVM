@@ -509,7 +509,7 @@ pairwise apart, the first three not the runtime's and the `Flushes` apart from t
 `RawVec::grow_one` reads. -/
 def PairPre (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (m : MachineData) : Prop :=
   let a := reg m .rdi
-  RtPre rt S σ m ∧ m.df = false ∧ VecHdrAt m.dmem a bP lP ∧ VecHdrAt m.dmem (off a 24) bL lL ∧
+  RtPre rt S σ m ∧ CallRule m ∧ VecHdrAt m.dmem a bP lP ∧ VecHdrAt m.dmem (off a 24) bL lL ∧
     24 * bP.cap < 2 ^ 63 ∧ 24 * bL.cap < 2 ^ 63 ∧ BlocksLive σ m.dmem (bP.block 24 ++ bL.block 24) ∧
     Mapped m.dmem (reg m .rsi) 24 ∧ Mapped m.dmem (reg m .rdx) 24 ∧
     Statement.TranscriptTier.Disjoint ((a, 48) :: (reg m .rsi, 24) :: (reg m .rdx, 24) :: stackRegion m S ::
@@ -566,7 +566,7 @@ blocks live; the slice, the stack and those blocks pairwise apart, the slice non
 def DropFormsPre (rt : Runtime) (S : Nat) (σ : RtState) (fs : List FormRs) (ns : List (Option Node))
     (m : MachineData) : Prop :=
   let rs := [(reg m .rdi, 24 * fs.length)]
-  RtPre rt S σ m ∧ m.df = false ∧ (reg m .rsi).toNat = fs.length ∧ ns.length = fs.length ∧
+  RtPre rt S σ m ∧ CallRule m ∧ (reg m .rsi).toNat = fs.length ∧ ns.length = fs.length ∧
     (∀ i (h : i < fs.length) (h' : i < ns.length), FormAt m.dmem (off (reg m .rdi) (24 * i)) fs[i] ns[i]) ∧
     BlocksLive σ m.dmem (ns.flatMap formBlocks) ∧ NotOwned σ rs ∧
     Statement.TranscriptTier.Disjoint (rs ++ stackRegion m S :: ns.flatMap formBlocks)
@@ -650,7 +650,7 @@ are off the stack and not the runtime's either. -/
 def FormatPre (rt : Runtime) (S : Nat) (σ : RtState) (s : String) (n : Nat) (m : MachineData) : Prop :=
   let a := reg m .rdx
   ∃ ps q pn : BitVec 64,
-    RtPre rt S σ m ∧ m.df = false ∧ BytesAt m.dmem (reg m .rsi) fmtPairTemplate ∧
+    RtPre rt S σ m ∧ CallRule m ∧ BytesAt m.dmem (reg m .rsi) fmtPairTemplate ∧
     UsizeAt m.dmem a ps.toNat ∧ UsizeAt m.dmem (off a 8) (Kraken.label! strDisplayLabel).toBitVec.toNat ∧
     UsizeAt m.dmem (off a 16) pn.toNat ∧ UsizeAt m.dmem (off a 24) (Kraken.label! usizeDisplayLabel).toBitVec.toNat ∧
     UsizeAt m.dmem ps q.toNat ∧ UsizeAt m.dmem (off ps 8) s.utf8ByteSize ∧ BytesAt m.dmem q s.toUTF8.toList ∧
@@ -676,7 +676,7 @@ arguments, `ProverX64V3Clmul/Execute/FormatContract.lean`); the two constants of
 apart from the GOT slots and from every byte the call reads, the constants' among them, which are off the stack and
 not the runtime's either. -/
 def FormatPreI (rt : Runtime) (S : Nat) (σ : RtState) (sh : FmtShape) (n : Nat) (m : MachineData) : Prop :=
-  ∃ reads, sh.Ok ∧ RtPre rt S σ m ∧ m.df = false ∧ BytesAt m.dmem (reg m .rsi) sh.template ∧
+  ∃ reads, sh.Ok ∧ RtPre rt S σ m ∧ CallRule m ∧ BytesAt m.dmem (reg m .rsi) sh.template ∧
     sh.ArgsAt m.dmem (reg m .rdx) n reads ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧
     (∀ r ∈ (reg m .rsi, sh.template.length) :: reads,

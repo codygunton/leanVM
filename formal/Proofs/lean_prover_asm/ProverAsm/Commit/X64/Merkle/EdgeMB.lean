@@ -63,8 +63,8 @@ theorem stepM (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
     rw [show reg st1.data .rdi = _ from hrdi]
     exact hmf.2.2
   have hw : Weaker (R (left nl 3 g)) (R (left nl 4 g)) := hR.weak (Nat.le_add_left _ _)
-  have hPc := (⟨rtPre_call hpre hS hrsp hk hrtf1, hn, hdf1⟩ :
-    RtPre (R (left nl 3 g)) Srt σr st1.data ∧ (reg st1.data .rdi).toNat = 16 * (kOf nl + 1) ∧ st1.data.df = false)
+  have hPc := (⟨rtPre_call hpre hS hrsp hk hrtf1, hn, ProverAsm.Runtime.CallRule.of_sub hpre.2.2.1 hrsp (by decide) hdf1⟩ :
+    RtPre (R (left nl 3 g)) Srt σr st1.data ∧ (reg st1.data .rdi).toNat = 16 * (kOf nl + 1) ∧ CallRule st1.data)
   have hcall := At2.call (B := cB) (σ := []) (res := [(.rax, 30)]) (resM := []) (p := 6)
     (lim := [(0, 0, 608)]) (clim := []) (cp := []) (H' := Hp Srt σ0 m0)
     (P' := fact (R (left nl 4 g)) F σ0 m0 nl rw dw lw 4)

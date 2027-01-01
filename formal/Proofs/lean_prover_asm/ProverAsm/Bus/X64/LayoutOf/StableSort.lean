@@ -52,7 +52,7 @@ def StableSortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (w : N
   let v := reg m .rdi
   RtPre rt S σ m ∧ ElemsAt m.dmem v w xs ∧ (reg m .rsi).toNat = xs.length ∧ Env m.dmem (reg m .rdx) ∧
     Regions σ m S ((v, 8 * w * xs.length) :: areas) ∧
-    SlotsOwn σ S ((v, 8 * w * xs.length) :: areas) got m ∧ m.df = false
+    SlotsOwn σ S ((v, 8 * w * xs.length) :: areas) got m ∧ CallRule m
 
 /-- `le` is a total preorder: of two elements one is before the other, and it is transitive. -/
 structure SortOrder (le : List Nat → List Nat → Bool) : Prop where

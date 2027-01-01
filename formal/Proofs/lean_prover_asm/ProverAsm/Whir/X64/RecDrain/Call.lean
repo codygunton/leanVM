@@ -8,6 +8,7 @@ import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Whir.X64.RecDrain.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Whir.RecursiveProverWithPreparedBasisClosure2Closure1
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The trampoline: `__tls_get_addr`
@@ -118,7 +119,7 @@ theorem TlsGetAddrSpec.plt {Sr : Nat} {tb : BitVec 64} (htls : TlsGetAddrSpec rt
     (hplt : PltJmp "__tls_get_addr") (σ : RtState) :
     Spec (Kraken.label! "__tls_get_addr@PLT")
       (fun m ↦ (RtPre rt Sr σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
-        m.df = false) ∧
+        ProverAsm.Runtime.CallRule m) ∧
         WordAt m.dmem (gotAddr "__tls_get_addr") 8 (Kraken.label! "__tls_get_addr").toBitVec.toNat)
       (fun m m' ↦ (∃ σ', RtPost rt Sr σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
         reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m m') ∧
@@ -188,7 +189,8 @@ theorem pre_step (hp : Placed code k)
     WordAt.of_agree hgot.1 fun j hj => hkm1 _
       ⟨hgot.1.1 j hj, (hgot.2 j hj).1, (hgot.2 j hj).2⟩
   refine Eventually.mono (At2.call hA hm hpc (TlsGetAddrSpec.plt htls hplt σ0)
-      ⟨⟨hPc, by rw [hrdi]; exact htM1, by rw [hrdi]; exact htNW, (df_leaf hm).trans hdf⟩,
+      ⟨⟨hPc, by rw [hrdi]; exact htM1, by rw [hrdi]; exact htNW,
+        ProverAsm.Runtime.CallRule.sub hpre.2.2.2.2.2.2.2.1 hrsp (by decide) ((df_leaf hm).trans hdf)⟩,
         hgw⟩ rfl
       (σ := []) (res := [(.rax, 27)]) (resM := []) (p := 10) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)

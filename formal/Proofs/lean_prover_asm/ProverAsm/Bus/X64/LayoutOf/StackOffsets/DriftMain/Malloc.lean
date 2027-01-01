@@ -152,7 +152,7 @@ theorem ma_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 4160 
     rtAt_leaf hpre hS hA rfl hm (lim := [(0, 0, 4160)]) (by decide +kernel) (by decide) hrt
   have hv1 := v_leaf hpre hS hA rfl hm (lim := [(0, 0, 4160)]) (by decide +kernel) (by decide) rfl hv
   refine Eventually.mono (At2.call hA hm hpc (hmal σ0)
-    ⟨callee_rtPre hpre hSr hrsp hk0 hrt1, by rw [hrdi]; omega, (Coarsen.df_leaf hm).trans hdf⟩ rfl
+    ⟨callee_rtPre hpre hSr hrsp hk0 hrt1, by rw [hrdi]; omega, ProverAsm.Runtime.CallRule.sub hpre.1.2.2.2.2.2.2.2 hrsp (by decide) ((Coarsen.df_leaf hm).trans hdf)⟩ rfl
     (σ := []) (res := [(.rax, 23)]) (resM := []) (p := 3) (lim := [(0, 0, 4160)]) (clim := [])
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩

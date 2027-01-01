@@ -493,7 +493,7 @@ theorem dh_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0
     have hXf : ∀ a, InRange (ups.getD j 0) (8 * cnt j) a → Xd ups cnt fp n a := fun a h => lvl_x hj h
     refine Eventually.mono (At2.call hA hm hpc (hfree σ (8 * cnt j))
       ⟨⟨hPc, .inr ⟨hrdi ▸ hlive, hrdi ▸ (show Mapped st1.data.dmem (lvl ups cnt j).1 (lvl ups cnt j).2 from (hσ1.2.1.2.2 _ hlive).1),
-        by rw [hrdi]; exact ⟨hnw, fun i hi h => hX _ (hXf _ (inRange_lt hi)) (callee_stack hrt hSr hrsp h).1⟩⟩⟩, (df_leaf hm).trans hdf⟩ rfl
+        by rw [hrdi]; exact ⟨hnw, fun i hi h => hX _ (hXf _ (inRange_lt hi)) (callee_stack hrt hSr hrsp h).1⟩⟩⟩, ProverAsm.Runtime.CallRule.sub hpre.2.1 hrsp (by decide) ((df_leaf hm).trans hdf)⟩ rfl
       (σ := []) (res := []) (resM := []) (p := 4) (lim := [(0, 0, 48)]) (clim := []) (cp := [])
       (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRange (ups.getD j 0) (8 * cnt j) a ∨
         (st1.data.dmem.get? a).isNone)

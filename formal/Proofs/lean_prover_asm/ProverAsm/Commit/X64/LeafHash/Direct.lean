@@ -6,6 +6,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.LeafHash.Basic
 public import Bridge.ProverX64V3Clmul.Code.Commit.LeafHasherHash
 public meta import Bridge.ProverX64V3Clmul.Code.Commit.LeafHasherHash
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `LeafHasher::hash`: the entry's walk and the `Direct` arm
@@ -202,13 +203,16 @@ theorem direct_call {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : Run
   have hsame : ∀ p, ¬c.frame p → st1.data.dmem.get? p = c.m0.dmem.get? p :=
     fun p hp => hsameL p fun h => hp (hframe p h)
   have hk : Kept c.m0.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hdf : st1.data.df = false := hm.df.trans hpre.df
+  have hdf : st1.data.df = false := hm.df.trans hpre.df.df
   -- The rows, the state, the digests, for the callee.
   have hbufS := hpre.bufAt_sub hpre.bufH (o := 16) (len' := 200) (by omega) (by omega)
   have hS16 : c.h + BitVec.ofNat 64 16 = c.h + 16#64 := rfl
   rw [hS16] at hbufS
+  have hWr1 : ∀ q, ProverAsm.Keccak.X64.hashManyWr c.S st1.data q → c.Wr q := fun q h =>
+    h.elim (hpre.callee_wr hrsp hpre.callee_le) fun h => by rw [hr8, hr9] at h; exact out_wr h
   have hpre1 : HashManyPre rt c.S st1.data := by
-    refine ⟨hdf, callee_stackOk hpre.stack hpre.callee_le hrsp hk,
+    refine ⟨hr.rule_at (ProverAsm.Runtime.CallRule.sub hpre.df hrsp (by decide) hdf)
+        (fun p hp => hsame p fun h => hp (hpre.wr_of_inFrame h)) hWr1, callee_stackOk hpre.stack hpre.callee_le hrsp hk,
       hpre.tablesAt_callee hk (fun p hp _ => hsame p hp) hrsp, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · show (reg st1.data .r9).toNat % 32 = 0
       rw [hr9]; omega
@@ -245,8 +249,6 @@ theorem direct_call {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : Run
   -- The callee's accesses: its stack, the digests, the rows, the state, the tables, its GOT slot.
   have hh16 : (reg st1.data .rcx).toNat = c.h.toNat + 16 := by
     rw [hrcx]; exact toNat_add_ofNat _ 16 (by have := hpre.bufH.2.1; unfold NoWrap at this; omega)
-  have hWr1 : ∀ q, ProverAsm.Keccak.X64.hashManyWr c.S st1.data q → c.Wr q := fun q h =>
-    h.elim (hpre.callee_wr hrsp hpre.callee_le) fun h => by rw [hr8, hr9] at h; exact out_wr h
   have hRd1 : ∀ q, ProverAsm.Keccak.X64.hashManyRd c.S st1.data q → c.Rd q := fun q h => by
     rcases h with h | h | h | h | h
     · exact .inl (hWr1 q h)

@@ -15,6 +15,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Rt
 public import Bridge.ProverX64V3Clmul.Code.Commit.MerkleProgressClosure02
 public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleProgressClosure02
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The closure that allocates the Merkle builder's flags (x86-64)
@@ -63,7 +64,7 @@ and `lock` (the `OnceLock`'s 16-byte value slot, data memory). The data word, `c
 are apart, off the stack, none of the runtime's and apart from its GOT slots. -/
 def ClosurePre [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c nptr lock : BitVec 64) (n : Nat)
     (m : MachineData) : Prop :=
-  RtPre rt (Sc + closureFrame) σ m ∧ m.df = false ∧
+  RtPre rt (Sc + closureFrame) σ m ∧ CallRule m ∧
     UsizeAt m.dmem (reg m .rdi) c.toNat ∧ UsizeAt m.dmem c nptr.toNat ∧ UsizeAt m.dmem (off c 8) lock.toNat ∧
     UsizeAt m.dmem nptr n ∧ 0 < n ∧ Mapped m.dmem lock 16 ∧
     Regions σ m (Sc + closureFrame) [(reg m .rdi, 8), (c, 16), (nptr, 8), (lock, 16)]
@@ -495,7 +496,7 @@ theorem lock_nums {rt : Runtime} {Sc : Nat} {σ : RtState} {c nptr lock : BitVec
 /-- **`calloc`'s precondition at the call**, with the runtime at the closure's `σ`: its stack is in the closure's. -/
 theorem AtCalloc.pre {rt : Runtime} {Sc : Nat} {σ : RtState} {c nptr lock : BitVec 64} {n : Nat} {m : MachineData}
     {s : MachineState} (h : AtCalloc k c lock n m s) (hpre : ClosurePre rt Sc σ c nptr lock n m) :
-    RtPre rt Sc σ s.data ∧ (reg s.data .rdi).toNat * (reg s.data .rsi).toNat = n ∧ s.data.df = false ∧
+    RtPre rt Sc σ s.data ∧ (reg s.data .rdi).toNat * (reg s.data .rsi).toNat = n ∧ ProverAsm.Runtime.CallRule s.data ∧
       ∀ q, scratchRet s.data Sc q → scratchRet m (Sc + closureFrame) q := by
   obtain ⟨hrt, hdf, -, -, -, hwn, -, -, hrs, -⟩ := hpre
   have hcf : closureFrame = 32 := rfl
@@ -507,7 +508,7 @@ theorem AtCalloc.pre {rt : Runtime} {Sc : Nat} {σ : RtState} {c nptr lock : Bit
       show q = a + BitVec.ofNat 64 (q - a).toNat
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
   refine ⟨RtPre.of_pushW (j := 32) hrt (by rw [h.rsp]; rfl) h.kept h.same (fun q hq ↦ ?_) fun l hl i hi hq ↦ ?_, ?_,
-    h.df.trans hdf, fun q hq ↦ ?_⟩
+    ProverAsm.Runtime.CallRule.sub (n := 32) hdf (by rw [h.rsp]; rfl) (by decide) (h.df.trans hdf.df), fun q hq ↦ ?_⟩
   · obtain ⟨i, hi, rfl⟩ := hInR hq; exact (hrs (c, 16) (by simp)).2.1 i (by omega)
   · exact (hrs (c, 16) (by simp)).2.2 l hl i hi (show InRange c 16 _ by unfold InRange at hq ⊢; omega)
   · rw [h.rdi, h.rsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hwn.1]; exact Nat.mul_one n
@@ -687,7 +688,7 @@ theorem closure_run (hp : Placed code k) {Full : Prop} {rt : Runtime} {Sc : Nat}
     {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : ∀ s P, step1Acc (closureRd Sc c nptr lock m) (closureWr Sc c lock m) Host.exe s P → tr s P)
     (hcal : SpecR tr (Kraken.label! "calloc")
-      (fun m' ↦ RtPre rt Sc σ m' ∧ (reg m' .rdi).toNat * (reg m' .rsi).toNat = n ∧ m'.df = false ∧
+      (fun m' ↦ RtPre rt Sc σ m' ∧ (reg m' .rdi).toNat * (reg m' .rsi).toNat = n ∧ ProverAsm.Runtime.CallRule m' ∧
         ∀ q, scratchRet m' Sc q →
           closureRd Sc c nptr lock m q ∧ closureWr Sc c lock m q)
       (fun m m' ↦ CallocPost rt Sc σ m m' ∧ m'.df = false ∧ (reg m' .rax = 0 → Full))) :
@@ -857,7 +858,7 @@ theorem closure_spec (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hcal : Call
 /-- `ClosureAt` from a `calloc` of `n` bytes that fails only if `Full` holds. -/
 theorem closure_at (hp : Placed code k) {Full : Prop} {rt : Runtime} {Sc : Nat} {σ : RtState} {n : Nat}
     (hn : n < 2 ^ 63) (hcal : Spec (Kraken.label! "calloc")
-      (fun m ↦ RtPre rt Sc σ m ∧ (reg m .rdi).toNat * (reg m .rsi).toNat = n ∧ m.df = false)
+      (fun m ↦ RtPre rt Sc σ m ∧ (reg m .rdi).toNat * (reg m .rsi).toNat = n ∧ ProverAsm.Runtime.CallRule m)
       (fun m m' ↦ CallocPost rt Sc σ m m' ∧ m'.df = false ∧ (reg m' .rax = 0 → Full))) : ClosureAt rt Sc σ n Full :=
   fun _ _ _ _ hz hpre ↦ (closure_run hp hpre (fun _ _ h ↦ Kraken.Effects.AllAcc.all h)
     fun m' ⟨h1, h2, h3, _⟩ ↦ hcal m' ⟨h1, h2, h3⟩).mono fun _ h ↦

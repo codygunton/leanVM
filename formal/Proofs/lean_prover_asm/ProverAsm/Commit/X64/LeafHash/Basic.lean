@@ -6,6 +6,7 @@ public import Elf.X64.Got
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 public import ProverAsm.Commit.X64.Mem
 public import ProverAsm.Keccak.X64.HashManyIn
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `LeafHasher::hash` of the x86v3clmul tier: the frame, the entry and the facts
@@ -356,28 +357,30 @@ abbrev Call.Rd [Kraken.Labels] (c : Call) : BitVec 64 → Prop := leafHashRd c.S
 abbrev Call.Wr (c : Call) : BitVec 64 → Prop := leafHashWr c.S c.m0
 
 /-- **A step relation the run goes under**: each instruction within `c.Rd` and `c.Wr` is a step of
-`tr` (`lift`), and the callees, called within them, meet their contracts under `tr`. -/
+`tr` (`lift`), and the callees, called within them, meet their contracts under `tr`; the entry has
+the calling rule for the library's data with what the call writes (`rule`). -/
 structure Run [Host] (rt : Runtime) (c : Call) (tr : MachineState → (MachineState → Prop) → Prop) : Prop where
   lift : ∀ s P, step1Acc c.Rd c.Wr Host.exe s P → tr s P
   hm : SpecR tr (Kraken.label! hashManySym)
     (fun m ↦ HashManyPre rt c.S m ∧ (∀ q, ProverAsm.Keccak.X64.hashManyRd c.S m q → c.Rd q) ∧
       ∀ q, ProverAsm.Keccak.X64.hashManyWr c.S m q → c.Wr q) (HashManyPost c.S)
   mc : SpecR tr (Kraken.label! "memcpy")
-    (fun m ↦ MemcpyPre m ∧ StackOk m c.S ∧ m.df = false ∧
+    (fun m ↦ MemcpyPre m ∧ StackOk m c.S ∧ DataRule rt (CopyMem c.S m) m ∧
       (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m c.S q → c.Rd q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m c.S q → c.Wr q)
     (fun m m' ↦ UpToScratch c.S MemcpyPost m m' ∧ m'.df = false)
   ms : SpecR tr (Kraken.label! "memset")
-    (fun m ↦ MemsetPre m ∧ StackOk m c.S ∧ m.df = false ∧ (∀ q, scratchRet m c.S q → c.Rd q) ∧
+    (fun m ↦ MemsetPre m ∧ StackOk m c.S ∧ DataRule rt (CopyMem c.S m) m ∧ (∀ q, scratchRet m c.S q → c.Rd q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m c.S q → c.Wr q)
     (fun m m' ↦ UpToScratch c.S MemsetPost m m' ∧ m'.df = false)
+  rule : DataRule rt c.Wr c.m0
 
 /-- No heap part of the frame: the digests are outer memory. -/
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
 /-- **The precondition's facts**, by name. -/
 structure Pre [Kraken.Labels] (c : Call) : Prop where
-  df : c.m0.df = false
+  df : ProverAsm.Runtime.CallRule c.m0
   stack : StackOk c.m0 c.n
   tables : TablesAt c.m0 c.n hashManyTables
   hasher : ∃ staged rowBytes image, LeafHasherAt c.m0.dmem c.h staged rowBytes image ∧
@@ -400,7 +403,7 @@ public section
 theorem Pre.of [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData} (h : LeafHashPre rt S m0) :
     Pre ⟨S, m0⟩ :=
   let ⟨df, stack, tables, hasher, rowsLt, outLt, bufH, bufRows, bufOut, apOH, apOR, apOT, got⟩ := h
-  ⟨df, stack, tables, hasher, rowsLt, outLt, bufH, bufRows, bufOut, apOH, apOR, apOT, got⟩
+  ⟨ProverAsm.Runtime.DataRule.call df, stack, tables, hasher, rowsLt, outLt, bufH, bufRows, bufOut, apOH, apOR, apOT, got⟩
 
 /-! ## Words -/
 

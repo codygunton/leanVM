@@ -91,8 +91,8 @@ theorem step0 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
     have hn : (reg st1.data .rdi).toNat = 32 * lenOf nl := by
       rw [show reg st1.data .rdi = _ from hrdi, hbytes]
     have hw : Weaker (R (left nl 0 g)) (R (left nl 1 g)) := hR.weak (Nat.le_add_left _ _)
-    have hPc := (⟨rtPre_call hpre hS hrsp hk hrtf1, hn, hdf1⟩ :
-      RtPre (R (left nl 0 g)) Srt σ0 st1.data ∧ (reg st1.data .rdi).toNat = 32 * lenOf nl ∧ st1.data.df = false)
+    have hPc := (⟨rtPre_call hpre hS hrsp hk hrtf1, hn, ProverAsm.Runtime.CallRule.of_sub hpre.2.2.1 hrsp (by decide) hdf1⟩ :
+      RtPre (R (left nl 0 g)) Srt σ0 st1.data ∧ (reg st1.data .rdi).toNat = 32 * lenOf nl ∧ CallRule st1.data)
     have hcall := At2.call (B := cA) (σ := σA) (res := [(.rax, 25)]) (resM := []) (p := 6)
       (lim := [(0, 0, 608)]) (clim := []) (cp := []) (H' := Hp Srt σ0 m0)
       (P' := fact (R (left nl 1 g)) F σ0 m0 nl rw dw lw 1)

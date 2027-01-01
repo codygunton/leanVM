@@ -217,17 +217,20 @@ variable [Kraken.Labels]
 
 /-- **`PreC` from `CompletePre`** at a machine `d` with the same RSP, builder, memory and direction flag as `m`. The
 arguments' registers can differ: `PreC` does not read them. -/
-theorem preC_of_pre {S S0 : Nat} {st : Builder} {np up : BitVec 64} {ups : List (BitVec 64)}
+theorem preC_of_pre {rt : Runtime} {S S0 : Nat} {st : Builder} {np up : BitVec 64} {ups : List (BitVec 64)}
     {fp : Option (BitVec 64 × Nat)} {level first n : Nat} {d m : MachineData}
-    (h : CompletePre S 4 st np up ups fp level first n d) (hr : rspOf m = rspOf d) (hp : reg m .rdi = reg d .rdi)
+    (h : CompletePre rt S 4 st np up ups fp level first n d) (hr : rspOf m = rspOf d) (hp : reg m .rdi = reg d .rdi)
     (hd : m.dmem = d.dmem) (hf : m.df = d.df) (hs : Complete.fsz + hashManyStack S0 ≤ S) (l f k : Nat)
     (P : Builder → Prop) :
-    Complete.PreC (Complete.Call.mk S S0 m st np up ups fp l f k P) := by
+    Complete.PreC (Complete.Call.mk S S0 rt m st np up ups fp l f k P) := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, -, -, -, -, -, -, -, -, h16, h17, h18⟩ := h
-  refine ⟨?_, hf.trans h2, ?_, ?_, h5, ?_, ?_, ?_, ?_, ?_, hs⟩
+  refine ⟨?_, ?_, ?_, ?_, h5, ?_, ?_, ?_, ?_, ?_, hs⟩
   · show StackOk m S
     unfold StackOk at h1 ⊢
     rw [hr, hd]; exact h1
+  · show DataRule rt (fun a ↦ scratchRet m S a ∨ InRegions (builderRegions (reg m .rdi) np up ups none st).tail a) m
+    exact h2.sub (ProverAsm.Runtime.CallRule.same h2.call hr (hf.trans h2.call.df)) (fun q _ ↦ by rw [hd])
+      fun q hq ↦ by simpa only [scratchRet, hr, hp] using hq
   · show BuilderAt m.dmem (reg m .rdi) 4 st np up ups fp
     rw [hd, hp]; exact h3
   · show Mapped m.dmem (reg m .rdi) builderBytes
@@ -264,9 +267,10 @@ end
 /-! ## The call entered in the memory now -/
 
 /-- **The call `C` of `complete` entered again** in the memory `M`, which holds the builder `B` and the flags `fl`, for
-the group of `n` nodes of level `L` from `F`. Its registers and its stack are those of `C`. -/
-def nowCall (C : Complete.Call) (M : DataMem) (B : Builder) (fl : BitVec 64 × Nat) (L F n : Nat) : Complete.Call :=
-  Complete.Call.mk C.S C.S0 { C.m0 with dmem := M } B C.np C.up C.ups (some fl) L F n (· = B)
+the group of `n` nodes of level `L` from `F`, its calls of `hash_many_from_state_uninit` at the runtime `rt`. Its registers
+and its stack are those of `C`. -/
+def nowCall (rt : Runtime) (C : Complete.Call) (M : DataMem) (B : Builder) (fl : BitVec 64 × Nat) (L F n : Nat) : Complete.Call :=
+  Complete.Call.mk C.S C.S0 rt { C.m0 with dmem := M } B C.np C.up C.ups (some fl) L F n (· = B)
 
 /-- **The machine is right after a `lock xadd` that filled the unit, in the call `C`** entered with the memory of `st`.
 The call's group is the unit's.
@@ -314,7 +318,7 @@ theorem callIn_node {rt : Runtime} {Ss kq Sc S0 : Nat} {σ : RtState} {m0 m m1 :
     (h1 : AbsorbPreW rt Ss 4 σ B pin.np pin.up pin.ups (some fl) dn first xs { m1 with dmem := st.data.dmem })
     (hpos : 0 < fl.2) (hSc : Sc + Absorb.fsz ≤ Ss) (hBN : B.numLeaves = 2 ^ cx.sh.h) (hBc : B.cut = cx.sh.c)
     (hG : GroupOk keccakF1600 B.numLeaves B.cut fuel B L F n) (hfl : fuel ≤ 64) :
-    AtNode kq (nowCall C st.data.dmem B fl L F n) st := by
+    AtNode kq (nowCall rt C st.data.dmem B fl L F n) st := by
   obtain ⟨g, hA, fuel0, hpc⟩ := hX
   obtain ⟨hdf, h42, -, hL1, -, h32, -, h41, hlt, stc, hps, hun, -⟩ := hA.p
   obtain rfl : stc = B0 := hps
@@ -331,7 +335,7 @@ theorem callIn_node {rt : Runtime} {Ss kq Sc S0 : Nat} {σ : RtState} {m0 m m1 :
   have hr1 : rspOf C.m0 = rspOf m1 - BitVec.ofNat 64 Absorb.fsz := hxC.rsp_eq.trans (by rw [hrsp])
   have hL2 : (g 24).toNat ≤ Nat.log2 B.numLeaves := by rw [hBN']; exact hL1
   obtain ⟨hok, hfu, hcL, hpow, hal, hin, hmore⟩ := hG
-  have hpre : Complete.PreC (nowCall C st.data.dmem B fl (g 24).toNat ((g 33).toNat - (g 41).toNat) (g 31).toNat) := by
+  have hpre : Complete.PreC (nowCall rt C st.data.dmem B fl (g 24).toNat ((g 33).toNat - (g 41).toNat) (g 31).toNat) := by
     -- a machine with the group in the arguments' registers
     let R : Reg64s := ((C.m0.regs.set64 .rsi (BitVec.ofNat 64 (g 24).toNat)).set64 .rdx
       (BitVec.ofNat 64 ((g 33).toNat - (g 41).toNat))).set64 .rcx (BitVec.ofNat 64 (g 31).toNat)
@@ -358,6 +362,7 @@ theorem callIn_node {rt : Runtime} {Ss kq Sc S0 : Nat} {σ : RtState} {m0 m m1 :
       (fun _ _ _ ↦ rfl) (st1 := B) rfl rfl (Absorb.apre_b h1) (σ := σ) (d := m1) (fun h ↦ by cases h)
       (fun f hf ↦ Option.some.inj hf) hpos (level := (g 24).toNat) (f := (g 33).toNat - (g 41).toNat)
       (n := (g 31).toNat) (hdi.trans hp1) ha1 ha2 ha3 hcL hpow hal hin (hmore 64 hfl).2
+      (Absorb.apre_rt h1).2.1 fun _ h ↦ .inl h
     exact preC_of_pre hcp (m := { C.m0 with dmem := st.data.dmem }) hsp.symm hdi.symm rfl rfl hxC.pre.stack _ _ _ _
   refine ⟨hpre, rfl, fun hne ↦ ⟨fuel, (hmore 64 hfl).1.symm, hok, hfu, hcL, hpow, hal, hin, hne, rfl⟩, fun hw ↦ ?_,
     ⟨g, ?_, h42.trans (congrArg (BitVec.ofNat 64) hBN'.symm), hL2, h32, by rw [h41]; exact Nat.mod_le _ _, hlt,
@@ -489,7 +494,7 @@ theorem sinkClimb_node {ka kq : Nat} (h : CommitPre rt S σ0 T pool wp cell sc p
         (keepArena σ0 T sc 4 m0 pin) (keepFree T sc) 0 (st.data.dmem, canonLs x.2) x ∧
       x.2 (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = .node fuel L F n ∧
       GroupOk keccakF1600 x.1.numLeaves x.1.cut fuel x.1 L F n ∧ fuel ≤ 64 ∧
-      (C.st = x.1 ∧ C.pin = (· = x.1) ∧ C.level = L ∧ C.first = F ∧ C.n = n) ∧
+      (C.st = x.1 ∧ C.pin = (· = x.1) ∧ C.level = L ∧ C.first = F ∧ C.n = n ∧ C.rt = rt) ∧
       CallIn Sc S0 m0 pin cx m C ∧ AtNode kq C st ∧
       ∃ (d : DataMem) (σ₀ : RtState) (b : Builder) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool)
         (m1 : MachineData), (b.leaves = cx.lh ∧ b.cut = cx.sh.c ∧ b.numLeaves = 2 ^ cx.sh.h) ∧
@@ -550,7 +555,7 @@ theorem sinkClimb_node {ka kq : Nat} (h : CommitPre rt S σ0 T pool wp cell sc p
     have h2 := hag _ (hsc (Complete.fsz + j) (by omega))
     rw [frame_ret] at h2
     exact h2
-  refine ⟨d0, x, _, hR, hxn, hG, hfl, ⟨rfl, rfl, rfl, rfl, rfl⟩, ?_, hnode, d, σ₀, b, fp, done, m1, hsh, hT, h5, hA1,
+  refine ⟨d0, x, _, hR, hxn, hG, hfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, ?_, hnode, d, σ₀, b, fp, done, m1, hsh, hT, h5, hA1,
     hRet.move ?_ rfl (fun _ _ ↦ rfl) fun q hq ↦ ⟨hq, ?_⟩⟩
   · exact
       { stack_eq := hxC.stack_eq

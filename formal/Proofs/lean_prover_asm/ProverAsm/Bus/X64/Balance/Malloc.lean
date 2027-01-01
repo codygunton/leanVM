@@ -201,7 +201,7 @@ theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
       · cases hrA
       · simp only [c432, rsS, rsF_eq, List.length_append, List.length_cons, List.length_nil]; omega
   refine Eventually.mono (At2.call (B := c437) (H' := Hp σ0 m0) (P' := P437 rt σ0 m0 a Q n) hA hm hpc (hmal σ)
-    ⟨hPc, by rw [hrdi]; decide, hm.df.trans hL.1⟩ rfl (σ := []) (res := [(.rax, 79)]) (resM := []) (p := 8) (lim :=
+    ⟨hPc, by rw [hrdi]; decide, ProverAsm.Runtime.CallRule.of_sub h.toBalanceEntry.align hrsp (by decide) (hm.df.trans hL.1)⟩ rfl (σ := []) (res := [(.rax, 79)]) (resM := []) (p := 8) (lim :=
       limE) (clim := [])
     (cp := []) (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone) e432.1 ?_)
     fun st2 h2 => ⟨_, h2⟩
