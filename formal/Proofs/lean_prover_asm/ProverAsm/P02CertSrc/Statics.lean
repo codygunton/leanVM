@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 /-!
 # The writable statics, for the kernel
 
-`staticsOk` (held `P02M`, the first fixed text, the old checker's part on the statics: `x64DataAlignCheck`, `x64StaticExtCheck`, the first bytes of each static):
+`staticsOk` (held `P02M`, the old checker's part on the statics: `x64DataAlignCheck`, `x64StaticExtCheck`, the first bytes of each static):
 
 - each static of `proveImageAll` is off the address 0, in a writable, not executable segment that is off `PT_GNU_RELRO` and the dynamic section;
 - `staticBytes`: the first bytes of each listed static, the file's, then zeros, no relocation on them, the loader writes none of them;

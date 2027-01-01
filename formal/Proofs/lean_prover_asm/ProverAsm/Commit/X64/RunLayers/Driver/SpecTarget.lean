@@ -2,11 +2,10 @@ import ProverAsm.Commit.X64.RunLayers.Driver.Spec
 import ProverAsm.Heavy
 
 /-!
-# C4.03: the text against the landed one
+# C4.03: the statement and the theorem that proves it
 
-`Deployment.C4.Target.C403` is C4.03's text: the statement of
-`ProverAsm.Commit.X64.RunLayers.Driver.run_layers_spec_memSpecs` under its file's opens, so that theorem proves it (`c403`). The text
-that was fixed first is `RunLayersSpec` with the precondition of `Statement/Commit/X64.lean` at `eb503720c4`. Its port, word for word, and its derivation from the landed end are at commit 01e853b145.
+`Deployment.C4.Target.C403` is the statement of
+`ProverAsm.Commit.X64.RunLayers.Driver.run_layers_spec_memSpecs` under its file's opens, so that theorem proves it (`c403`).
 -/
 
 namespace Deployment.C4.Target
@@ -38,7 +37,7 @@ def C403 [Host] : Prop :=
     Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Twiddle.code kT → ∀ {Sm : Nat}, MemSpecs rt Sm →
     Sm + 1824 ≤ S → RunLayersSpec rt S
 
-/-- **`run_layers`' contract**, in the row's text. -/
+/-- **`run_layers`' contract**, in the row's statement. -/
 theorem c403 [Host] : Deployment.C4.Target.C403 :=
   fun hp hpO hpQ hpL hpT _ hM hS ↦ ProverAsm.Commit.X64.RunLayers.Driver.run_layers_spec_memSpecs hp hpO hpQ hpL hpT hM hS
 

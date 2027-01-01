@@ -2,7 +2,7 @@ import ProverX64V3Clmul.Shim.P08.PublicationFixed
 import ProverAsm.Heavy
 
 /-!
-# P.08: the text of the publication, written out
+# P.08: the corrected text of the publication, written out
 
 The `def` has the words of `Frozen.P08.P08Fixed`. It is that text by definition (`p08ExecutionPublication_eq`), so `Frozen.P08.p08_fixed` proves it (`p08ExecutionPublication_holds`).
 -/
@@ -20,23 +20,23 @@ open ProverAsm.Model.Trace (Emit)
 open ProverAsm.Contract.Prove (withPages)
 open ProverAsm.Contract.Layout (LayoutOfFragErr proveLayoutOfLoc)
 
-/-- **P.08b: the publication of the run, and the inputs of the build.**
+/-- **P.08b: the publication of the run, and the inputs of the build.** The text was corrected on 31 December 2026. The old text is `Frozen.P08.P08ExecutionPublication`.
 
-**Reason.** The first fixed text lacks facts that the machine code needs. It asks at the entry that all constants are apart, which a linker that merges equal ones can make false. It also asks for the serial run's page count, and a run in segments can have one page more. `Frozen.P08.frozen_p08_of` has each missing fact as a
+**Reason.** The old text lacks facts that the machine code needs. It asks at the entry that all constants are apart, which a linker that merges equal ones can make false. It also asks for the serial run's page count, and a run in segments can have one page more. `Frozen.P08.frozen_p08_of` has each missing fact as a
 named hypothesis.
 
-**Weaker than the first fixed text.**
-- An assumption on the C library and two open obligations on our own code. `LibraryPassesNoExit`: while the C library runs, it passes none of the exits. `ThreadsPassNoExit`: the same for the pool's dispatch and the start of a new thread. The first fixed text asks "for the first time" too, and has no premise for it.
-- `EnvironmentUnset`: the variables `DBG_PROF` and `RUST_MIN_STACK` are not set.
+**Weaker than the old text.**
+- An assumption on the C library and two open obligations on our own code. `LibraryPassesNoExit`: while the C library runs, it passes none of the exits. `ThreadsPassNoExit`: the same for the pool's dispatch and the start of a new thread. The old text asks "for the first time" too, and has no premise for it.
+- `EnvironmentUnset`: the variables `DBG_PROF` and `RUST_MIN_STACK` are not set. The first limit was approved on 25 December 2026. The second is not approved yet.
 - More facts of the call (`FirstPremises`): the return address is in none of the functions, more bodies in the placed code, more stack, no hint looks at more than `2 ^ 30 - 8` cells, and with no pool the conditions `SetupSystem` on the system.
 - One page more is allowed, if the cells of the serial run fill its last page. No cell of it is written.
 - The buffer of the instructions' counts is at a multiple of 4, not of 8.
 
-**Stronger than the first fixed text.**
+**Stronger than the old text.**
 - `DfKept`, that no step of the process sets the direction flag, is gone. It is false for a C library that copies backwards. Of the library only `bcmp` is asked to return with the flag clear (in `LibraryPassesNoExit`).
 - The state at the call is `ProgramCall`, which does not ask that all constants are apart. Prove's own call has it (`Frozen.P08.prove_call`).
 - The two contracts of `layout_of` are no premises, nor are those of our other functions but the ones above.
-- The stops have names: a stop inside a setup is at a `TopoEnd` or a `PoolSetupEnd`, and a stop in `layout_of` is a failed allocation. The first fixed text allows any stop entry at both, but for `POOL`'s setup, whose ends are those of its contract (`PoolInitEnd`). In both texts `TOPOLOGY`'s setup has ends that are no stops too (`TopologyInitEnd`): a request to the system that gets no answer, or for ever one that asks for the same request again; a search of the mounts that reads for ever; or a cgroup mount whose path has no name.
+- The stops have names: a stop inside a setup is at a `TopoEnd` or a `PoolSetupEnd`, and a stop in `layout_of` is a failed allocation. The old text allows any stop entry at both, but for `POOL`'s setup, whose ends are those of its contract (`PoolInitEnd`). In both texts `TOPOLOGY`'s setup has ends that are no stops too (`TopologyInitEnd`): a request to the system that gets no answer, or for ever one that asks for the same request again; a search of the mounts that reads for ever; or a cgroup mount whose path has no name.
 
 So neither text gives the other.
 

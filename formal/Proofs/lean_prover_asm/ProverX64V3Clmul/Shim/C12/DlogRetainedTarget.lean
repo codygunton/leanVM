@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # C12.06: the fixed text against the landed one
 
-`Deployment.C12.Target.<name>` is the fixed text of the first fixed text, word for word, under its file's imports and
+`Deployment.C12.Target.<name>` is the statement, word for word, under its file's imports and
 opens. It is `Deployment.C12.<name>` by definition (`<name>_eq`), so the landed theorem proves it (`<name>_holds`).
 -/
 

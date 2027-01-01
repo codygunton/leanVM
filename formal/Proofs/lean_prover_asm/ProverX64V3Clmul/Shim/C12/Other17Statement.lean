@@ -15,8 +15,9 @@ named RandomInit sites. C12.06 supplies image/TLS and targets; C12.05 supplies s
 C12.18 owes entropy stop provenance.
 -/
 
-/-- C12.17 · Normal log10 call adapter. Its consumer needs a return, not an XMM0 value. the state at the callee's entry also has an argument that is not zero and has a clear sign bit, and the C
-library's fixed bytes in place. The pinned code calls `log10` with an absolute value that it has compared with zero. -/
+/-- C12.17 · Normal log10 call adapter. Its consumer needs a return, not an XMM0 value.
+
+With `Log10Spec`, the state at the callee's entry has an argument that is not zero and has a clear sign bit, and the C library's fixed bytes in place: the pinned code calls `log10` with an absolute value that it has compared with zero. -/
 def log10GotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
   Log10Spec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64

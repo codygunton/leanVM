@@ -2,7 +2,7 @@ import ProverX64V3Clmul.Execute.Frozen.P06.SeedFixed
 import ProverAsm.Heavy
 
 /-!
-# P.06: the text of `executionSeed`, written out
+# P.06: the corrected text of `executionSeed`, written out
 
 The `def` has the words of `Frozen.P06.P06SeedFixed`. It is that text by definition (`executionSeed_eq`), so `Frozen.P06.p06_seedFixed` proves it (`executionSeed_holds`).
 -/
@@ -24,18 +24,18 @@ open ProverX64V3Clmul.Execute
 open ProverX64V3Clmul.Execute.SegRun.Top
 open ProverX64V3Clmul.Shim.StartK (StartPreK startWrites)
 
-/-- **P.06: the start and the seed of the execution.**
+/-- **P.06: the start and the seed of the execution.** The text was corrected on 31 December 2026. The old text is `Frozen.P06.executionSeed`.
 
-**Reason.** The first fixed text lacks facts that the machine code needs, and it asks that the function for random bytes returns, which a real system does not promise. `Frozen.P06.frozen_executionSeed_of` has each missing fact as a named hypothesis.
+**Reason.** The old text lacks facts that the machine code needs, and it asks that the function for random bytes returns, which a real system does not promise. `Frozen.P06.frozen_executionSeed_of` has each missing fact as a named hypothesis.
 
-**Weaker than the first fixed text.**
+**Weaker than the old text.**
 - More premises: 28 more bodies in the placed code; `TABLES` not at the address 0; more stack; `start`'s data and statics in the form of its proof; a valid input; a call of `execute_once` that a run of `cpu::prove` makes, where the witness's elements own their
-  blocks; `DBG_PROF` not set (the first fixed text said it of `std::env::var` at the call).
+  blocks; `DBG_PROF` not set (the old text said it of `std::env::var` at the call).
 - More ends of `start`: the system refuses the random bytes, a request is asked again for ever, or a request has no answer.
 - More ends of `execute_once`, only for a run that starts with no pool: a stop inside a setup of the pool, at an end with a name. This takes `SetupConditions`, which no theorem gives for a process.
 
-**Stronger than the first fixed text.**
-- `LibDf` in the place of `DfKept`: only `bcmp` and the two setups are asked to return with the direction flag clear. `DfKept`, that no step of the process sets it, is false for a C library that copies backwards. 2026.
+**Stronger than the old text.**
+- `LibDf` in the place of `DfKept`: only `bcmp` and the two setups are asked to return with the direction flag clear. `DfKept`, that no step of the process sets it, is false for a C library that copies backwards. Changed on 31 December 2026.
 - It does not ask that the function for random bytes returns, only what each of the five library functions does if it returns.
 - It drops the separate facts of the call of `execute_once`. The run that makes the call gives them.
 

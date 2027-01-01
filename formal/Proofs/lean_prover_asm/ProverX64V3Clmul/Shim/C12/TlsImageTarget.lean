@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # C12.06: the thread-local storage of a worker, as the loaded image gives it
 
-`tlsLdRuntimeImageAt` is the text; `tlsLdRuntimeImage_of_facts` proves it.
+`tlsLdRuntimeImageAt` is the statement that `tlsLdRuntimeImage_of_facts` proves.
 -/
 
 namespace Deployment.C12.Target

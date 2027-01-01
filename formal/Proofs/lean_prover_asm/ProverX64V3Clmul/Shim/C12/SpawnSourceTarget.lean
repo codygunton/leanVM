@@ -5,7 +5,7 @@ import ProverAsm.Heavy
 /-!
 # C12.18: why a thread was not made
 
-`spawnBranchSource` is the text; `spawnTurn_ends` proves it.
+`spawnBranchSource` is the statement that `spawnTurn_ends` proves.
 -/
 
 namespace Deployment.C12.Target

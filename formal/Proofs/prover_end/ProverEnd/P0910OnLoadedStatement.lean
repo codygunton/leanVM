@@ -7,9 +7,8 @@ public import ProverEnd.PathMaskOnFile
 /-!
 # P.09 and P.10 in a process that loaded a checked file, the statements (form B)
 
-`P09OnLoaded` and `P10OnLoaded` are option B of the first fixed text (appendix 2) for a loaded file, held for decision
-(`DECIDE.md`, question 4): the statement of `prove_build_on_loaded`. The code, the link and the image come from two checks on a layout and a
-file and from the loader's rule. **They are not the frozen `P09` and `P10`**, which start at 118 of
+`P09OnLoaded` and `P10OnLoaded` are the statement of `prove_build_on_loaded`. The code, the link and the image come from two checks on a layout and a
+file and from the loader's rule. **They are not `Frozen.P09` and `Frozen.P10`**, which start at 118 of
 `prove_execution` for every state with `Entry`. One text gives both rows: P.09's part is the window at 1856 (the first place of `BuildPlaces`),
 P.10's the join at 2009, the packet at 2656 and, after the trace's drop, at 2658 (`PacketPlaces`), each or a stop of the build after the cuts
 that it passed (`StopAt`), with no place from the last cut up to the stop at the next cut with its claim (`CutOrStop`).

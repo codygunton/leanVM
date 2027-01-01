@@ -6,10 +6,9 @@ public import ProverX64V3Clmul.Shim.StartK.RandomStateMasked
 /-!
 # P.09 and P.10: the build in one execution of Prove, the statements (form B)
 
-`P09` and `P10` are option B of the first fixed text (appendix 2), held for decision (`DECIDE.md`, question 4): the statement of
+`P09` and `P10` are the statement of
 `prove_build_each` with the random keys for memory with the path's constant (`BuildEach`: `prove_build_each`, with `start`'s contract at
-Prove's one call from `startEnds_of_keys`), on each modeled execution `r` from the entry of the C shim `leanvm_prover_prove`, placed at `b.k`. **They are
-not the frozen `P09` and `P10`**, which start at 118 of `prove_execution` for every state with `Entry`.
+Prove's one call from `startEnds_of_keys`), on each modeled execution `r` from the entry of the C shim `leanvm_prover_prove`, placed at `b.k`. **They are not `Frozen.P09` and `Frozen.P10`**, which start at 118 of `prove_execution` for every state with `Entry`.
 One text gives both rows. P.09's part is the first place of `BuildPlaces`: 1856, with `WindowAt`. P.10's part is the rest: the join at 2009 with
 the state's words, the packet at 2656 and, after the trace's drop, at 2658 (`PacketPlaces`), for one state of the pool and one witness. Each place
 is that or a stop of the build (`StopAt`) after the cuts that it passed, with no place from the last cut up to the stop at the next cut with its

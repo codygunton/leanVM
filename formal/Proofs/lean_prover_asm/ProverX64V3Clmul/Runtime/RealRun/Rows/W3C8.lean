@@ -8,7 +8,7 @@ public import Bridge.ProverAsm.Statement.Bus.X64
 /-!
 # Wave 3, C8 on a record: the bus balance, the products and the table sumcheck
 
-The rows of the first fixed text to `C8.10.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C8.06 and C8.07 are in `W3C8R.lean`.
+The rows of `drafts/targets/C8.01.lean` to `C8.10.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C8.06 and C8.07 are in `W3C8R.lean`.
 
 Each statement but C8.05:root and C8.10:column has the runtime's contracts `BusCalls rt S0 Sw tb cell offS` (`Bundles.lean`), checked at the row's
 stop by `W3C8R.busCallsK`: `tb := sc.tbs 0`, `cell := Stop.workerIdCell`, `offS := sc.off`; `S0`, `Sw` the library's and the workers' stacks, free.
@@ -316,7 +316,7 @@ theorem productsShared_of [h : Host] {R : Rec} {s : Stop} (hf : fits s.dataRegio
         tableRegions productsRodata) :=
   sharedApart_of hf hc
 
-/-- **The first fixed text's `SharedApart`** (`ro` empty) at products' entry: with two threads or more and one `tls_index` for
+/-- **The old text's `SharedApart`** (`ro` empty) at products' entry: with two threads or more and one `tls_index` for
 the module (as the linker makes it), it is false, and this test row (`run.py --rows test:C8.05-oldRo check`) shows
 `FAILS` on such a record. -/
 def w3C805OldRo : Row := Row.gid {

@@ -5,7 +5,7 @@ import ProverAsm.Heavy
 /-!
 # C12.17Other: the fixed text against the landed one
 
-`Deployment.C12.Target.<name>` is the fixed text of the first fixed text, word for word, under its file's imports and
+`Deployment.C12.Target.<name>` is the statement, word for word, under its file's imports and
 opens. It is `ProverFVDraft.Runtime.<name>` by definition (`<name>_eq`), so the landed theorem proves it (`<name>_holds`).
 -/
 
@@ -14,11 +14,10 @@ open Kraken.X64 NativeRustcX64 ProverAsm.Runtime
 
 /-- C12.17 · Linked destructor arm. The conditional external is CxaThreadAtexitSpec.
 Open: the weak-symbol guard walk and actual destructor, live TLS object and DSO arguments
-at first-use callers. The new premise is that RDX, the handle, is the address of the image's word for it, as `register` passes it. The first fixed text
-took any handle, but with `0` there glibc can follow a null pointer.
+at first-use callers.
 
-It also has, with the library's contracts: the entry also meets the calling rule (`CallRule`: RSP is 8 modulo 16 and
-the direction flag is clear), not only a clear direction flag. -/
+The handle in RDX is the address of the image's word for it, as `register` passes it: with `0` there glibc can follow a null pointer. The entry also meets the calling rule (`CallRule`: RSP is 8 modulo 16 and
+the direction flag is clear).  -/
 def destructorTailReturn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (m : MachineData) : Prop :=
   CxaThreadAtexitSpec rt S → CxaThreadAtexitLinked →
   Host.prog[k]? = some (.instr (.regular .W64 .W64

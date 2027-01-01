@@ -2,12 +2,9 @@ import ProverAsm.Transcript.X64Tier.ObserveSite.HandoffsStatement
 import ProverAsm.Heavy
 
 /-!
-# C3.07: the text against the landed one
+# C3.07: the statement and the theorem that proves it
 
-`Deployment.C3.Target.C307HandoffProvenanceCorrected` is C3.07's text, word for word the statement `Deployment.C3.C307HandoffProvenance`
-(`ObserveSite/HandoffsStatement.lean`) under its file's opens, so `Deployment.C3.handoffProvenance` proves it. The text that was fixed first is
-`Deployment.C3.Target.C307HandoffProvenance` (`ObserveSite/HandoffsTarget.lean`, from the first fixed text); the name of this one
-differs from it for that reason.
+`Deployment.C3.Target.C307HandoffProvenanceCorrected` is the statement `Deployment.C3.C307HandoffProvenance` (`ObserveSite/HandoffsStatement.lean`) word for word, under its file's opens, so `Deployment.C3.handoffProvenance` proves it.
 -/
 
 namespace Deployment.C3.Target

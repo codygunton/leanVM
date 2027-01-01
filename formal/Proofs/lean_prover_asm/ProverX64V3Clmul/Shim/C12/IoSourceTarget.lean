@@ -5,7 +5,7 @@ import ProverAsm.Heavy
 /-!
 # C12.18: why random bytes or a message on `stderr` failed
 
-`ioStopSource` is the text: those of C12.17 for the two calls, together.
+`ioStopSource` is the statement of C12.17's two calls, together.
 -/
 
 namespace Deployment.C12.Target

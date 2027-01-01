@@ -659,7 +659,7 @@ end
 
 end ProverX64V3Clmul.Trace.Drow
 
-/-! ## DrowPro: confined walks (from the first fixed text) -/
+/-! ## DrowPro: confined walks -/
 
 namespace ProverX64V3Clmul.Trace.Drow
 
@@ -784,7 +784,7 @@ end ProverX64V3Clmul.Trace.Drow
 
 #guard_axioms ProverX64V3Clmul.Trace.Drow.pro_in
 
-/-! ## DrowHead: confined walks (from the first fixed text) -/
+/-! ## DrowHead: confined walks -/
 
 namespace ProverX64V3Clmul.Trace.Drow
 
@@ -977,7 +977,7 @@ end ProverX64V3Clmul.Trace.Drow
 
 #guard_axioms ProverX64V3Clmul.Trace.Drow.head_in
 
-/-! ## DrowLoop: confined walks (from the first fixed text) -/
+/-! ## DrowLoop: confined walks -/
 
 namespace ProverX64V3Clmul.Trace.Drow
 
@@ -1324,7 +1324,7 @@ end ProverX64V3Clmul.Trace.Drow
 #guard_axioms ProverX64V3Clmul.Trace.Drow.row_in
 #guard_axioms ProverX64V3Clmul.Trace.Drow.epi_in
 
-/-! ## DrowClaim: confined walks (from the first fixed text) -/
+/-! ## DrowClaim: confined walks -/
 
 namespace ProverX64V3Clmul.Trace.Drow
 

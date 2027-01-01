@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # C12.05: the stack of a worker for the jobs of a run up to `ood_sample`
 
-`claimedStackBudgetAt` is the text, from `worker_room` and the checks of the frames against the placed code.
+`claimedStackBudgetAt` is the statement, from `worker_room` and the checks of the frames against the placed code.
 -/
 
 namespace Deployment.C12.Target

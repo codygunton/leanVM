@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Execute.ExecOnce.EnvLookupOf
 /-!
 # C12.16: the lookup of `DBG_PROF` by `std::env::var::inner`
 
-The first text of `dbgProfLookup` was too weak to prove:
+A statement of `dbgProfLookup` without the premises below is too weak to prove:
 
 - it placed only `EnvVarInner.code` (at `k`); the walk also runs the `getenv` closure's body (`Getenv0.code`), whose
   place that text did not give, so the run of that call was unconstrained;
@@ -16,7 +16,7 @@ The first text of `dbgProfLookup` was too weak to prove:
   apartness from the result;
 - its postcondition was of another shape (`SameOutside` against `scratch`, `InRange out 16`) than the one the walk proves.
 
-`dbgProfLookup` here is the text: the closure's place `k'` is a premise, and the contract is
+`dbgProfLookup` here has the closure's place `k'` as a premise, and the contract is
 `EnvVarDbgProfSpec` (`ProverAsm.Runtime.X64.EnvLookup.Inner.envVar_dbg`), with the external premise
 `dbgProfAbsentGetenv`, which is `GetenvDbgProfSpec` written out.
 -/
@@ -29,9 +29,9 @@ open Kraken.X64 NativeRustcX64 ProverAsm.Runtime
 
 /-- C12.16 · Approved external premise: the literal NUL-terminated DBG_PROF key is
 absent throughout the admitted environment view. The callee is the resolved getenv, with its ABI frame.
-No assertion about DBG_PROF_DUMP or any other key. The first fixed text asked of the entry only the stack, the flag and the key, at every memory. But `getenv` reads `environ` and the strings that it
-names, which are the C library's data, so the first fixed text is false for the real function. The new text asks for the runtime at the entry (`RtPre`) and for the key off the
-runtime's memory and the call's stack, and it lets the call change the runtime's memory. -/
+No assertion about DBG_PROF_DUMP or any other key.
+
+`getenv` reads `environ` and the strings that it names, which are the C library's data, so the entry has the runtime (`RtPre`) and the key off the runtime's memory and the call's stack, and the call may change the runtime's memory. -/
 def dbgProfAbsentGetenv [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "getenv")
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧

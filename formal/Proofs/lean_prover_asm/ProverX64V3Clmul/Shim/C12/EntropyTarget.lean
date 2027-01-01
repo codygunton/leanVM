@@ -2,7 +2,7 @@ import ProverAsm.Runtime.X64.Hrk.EntropyAt
 import ProverAsm.Heavy
 
 /-!
-# C12.17 (entropy): the text against the landed one
+# C12.17 (entropy): the statement and the theorem that proves it
 
 `Deployment.C12.Target.entropyReturnFrame` is C12.17's corrected entropy text. `ProverAsm.Runtime.Hrk.hashmap_random_keys_on` proves it
 (`entropyReturnFrame_holds`).
@@ -20,9 +20,7 @@ may ask for the same call again. So from its entry the function comes to one of 
 - its requests are asked again for ever (`EntropyEndless`), as with `EINTR` each time;
 - one of its requests has no return (`EntropyBlocked`).
 
-The first text placed none of the six functions that the run enters, took no contract, and left out the end in which no random bytes
-come. The second one took `HrkLibc`, with a bound on the results that ask again (`Retries`). A library that gives `EINTR` twice in a row has no such bound (`no_retries_of_repeat`), so that premise was false for a
-correct library. In its place there are the last two ends.
+The six functions that the run enters are placed, their contract is taken, and the end in which no random bytes come is included. No bound on the results that ask again (`Retries`) is assumed: a library that gives `EINTR` twice in a row has no such bound (`no_retries_of_repeat`), so that premise would be false for a correct library. The last two ends cover it.
 
 **Weaker** than the second text: the two ends; and the 16 bytes of the path's constant are a premise (`PathMaskAt`). **Stronger**: no bound and no return of a request is asked, and a stop has its failed request. Nothing
 is said of the two result words. -/

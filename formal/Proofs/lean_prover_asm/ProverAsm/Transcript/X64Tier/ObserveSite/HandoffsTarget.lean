@@ -16,7 +16,7 @@ import ProverAsm.Heavy
 
 `Deployment.C3.Target.C307HandoffProvenance` is the first fixed text, word for word, with
 the names it uses that main lacks (`bytesRequested`, `newProofCap`, `rawVecStopAt`, `refusedGrow`, `reserveStopFrom`,
-`C307ReserveProvenance`, `atWhirReserve`), each as in the drafts, under the file's opens. The held end
+`C307ReserveProvenance`, `atWhirReserve`), each as in that text, under the file's opens. The held end
 (`Deployment.C3.handoffProvenance`, by `ObserveSite.whir_handoffs`) differs from it in two places, and
 `handoffProvenance_frozen` derives the frozen text from it with one named hypothesis for each:
 

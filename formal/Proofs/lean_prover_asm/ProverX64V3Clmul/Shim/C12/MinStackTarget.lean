@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # C12.05: the lookup of `RUST_MIN_STACK`
 
-`rustMinStackAbsent` is the text: from the C library's `getenv` to std's wrapper of it, and to the first half of a turn of the loop that makes the threads.
+`rustMinStackAbsent` is the statement of the run from the C library's `getenv` to std's wrapper of it, and to the first half of a turn of the loop that makes the threads.
 -/
 
 namespace Deployment.C12.Target

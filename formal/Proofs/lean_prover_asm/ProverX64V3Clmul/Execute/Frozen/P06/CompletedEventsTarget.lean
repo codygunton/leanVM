@@ -2,7 +2,7 @@ import ProverX64V3Clmul.Execute.Frozen.P06.EventsFixed
 import ProverAsm.Heavy
 
 /-!
-# P.06: the text of `completedEvents`, written out
+# P.06: the corrected text of `completedEvents`, written out
 
 The `def` has the words of `Frozen.P06.P06EventsFixed`. It is that text by definition (`completedEvents_eq`), so `Frozen.P06.p06_eventsFixed` proves it (`completedEvents_holds`).
 -/
@@ -26,22 +26,22 @@ open ProverX64V3Clmul.Execute
 open ProverX64V3Clmul.Execute.SegRun.Top
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy CallLib LaunchLib)
 
-/-- **P.06: the completed events.**
+/-- **P.06: the completed events.** The text was corrected on 31 December 2026. The old text is `Frozen.P06.completedEvents`.
 
-**Reason.** The first fixed text lacks facts that the machine code needs, and its environment lets a dispatch write `TOPOLOGY`, which the code also reads. The prover's run does not have such an environment, so the old clauses on the dispatch do not speak of it.
+**Reason.** The old text lacks facts that the machine code needs, and its environment lets a dispatch write `TOPOLOGY`, which the code also reads. The prover's run does not have such an environment, so the old clauses on the dispatch do not speak of it.
 `Frozen.P06.frozen_completedEvents_of` has each missing fact as a named hypothesis.
 
-**Weaker than the first fixed text.**
+**Weaker than the old text.**
 - More premises: more bodies in the placed code, alignments and the offset of `SCRATCH`; 160 bytes more stack for a claim; the bounds of the walk (`WalkIn`) and of the loop (`LoopBy`); the pool's state at the entry; room for each segment's events and no text of `2 ^ 59` bytes;
   `IN_TASK` clear at the launch; that the call may write what its dispatch writes.
 - With no pool it also takes `SetupConditions`, which no theorem gives for a process.
 
-**Stronger than the first fixed text.**
-- `LibDf` in the place of `DfKept`: only `bcmp` and the two setups are asked to return with the direction flag clear. `DfKept`, that no step of the process sets it, is false for a C library that copies backwards. 2026.
+**Stronger than the old text.**
+- `LibDf` in the place of `DfKept`: only `bcmp` and the two setups are asked to return with the direction flag clear. `DfKept`, that no step of the process sets it, is false for a C library that copies backwards. Changed on 31 December 2026.
 - Any environment that reads only `TOPOLOGY` will do, and any `Held` of the kit.
 - It covers a pass after a setup of the pool in the same call.
 - The launch comes with the pool's state.
-- With no pool the stops inside the setup have names; the first fixed text allows the ends of the setups' contracts (`TopologyInitEnd`, with any stop entry; `PoolInitEnd`). One of these ends, a refused thread, is where the code sees the refusal, before it aborts, so it is not a stop entry itself.
+- With no pool the stops inside the setup have names; the old text allows the ends of the setups' contracts (`TopologyInitEnd`, with any stop entry; `PoolInitEnd`). One of these ends, a refused thread, is where the code sees the refusal, before it aborts, so it is not a stop entry itself.
 
 So neither text gives the other. `Frozen.P06.events_at_prove`: at the prover's own calls the premises of each clause hold, at each pass, under the premises of that theorem. -/
 def completedEvents [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=

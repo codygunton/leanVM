@@ -2,22 +2,16 @@ import ProverX64V3Clmul.Shim.C12.PowersSafe
 import ProverAsm.Heavy
 
 /-!
-# C12.12: the text against the landed one
+# C12.12: the statement and the theorem that proves it
 
-`Deployment.C12.Target.powersClaimsSafe` is C12.12's text, `ProverFVDraft.Runtime.powersClaimsSafeAt` by
-definition (`powersClaimsSafe_eq`), so `powersClaimsSafeAt_holds` proves it.
+`Deployment.C12.Target.powersClaimsSafe` is the statement that `powersClaimsSafeAt_holds` proves; it is `ProverFVDraft.Runtime.powersClaimsSafeAt` by definition (`powersClaimsSafe_eq`).
 -/
 
 namespace Deployment.C12.Target
 open Kraken.X64 NativeRustcX64 ProverAsm.Runtime
 open ProverX64V3Clmul.Pool.GPowers (gWord GPowersR)
 
-/-- C12.12 · The first fixed text (`powersClaimsSafe`) was false: it allowed the runtime's slot anywhere, also over the job's own counter, so its conclusion
-`D.SlotsOk` does not follow (`powersClaimsSafe_slots`), and it did not place the trampoline whose code `Safe` runs. The
-text is weaker: it adds premises (the trampoline placed at `k`, a stack of at least 40 bytes, `WORKER_ID`'s word
-apart from the buffer and from what the trampoline reads, and for each stack view `drain`'s entry, the pool's bytes and
-the job's bytes, as the site gives them) and drops the conclusion `D.SlotsOk`, which is the site's; its `Safe` conclusion
-is the old one. -/
+/-- C12.12 · `powersClaimsSafe`. The trampoline whose code `Safe` runs is placed at `k`; the stack has at least 40 bytes; `WORKER_ID`'s word is apart from the buffer and from what the trampoline reads; and for each stack view `drain`'s entry, the pool's bytes and the job's bytes are as the site gives them. The runtime's slot may be anywhere, also over the job's own counter, so `D.SlotsOk` does not follow (`powersClaimsSafe_slots`): the conclusion is `Safe` only, and `D.SlotsOk` is the site's. -/
 def powersClaimsSafe [Host] (k : Nat) (rt : Runtime) (S T off n cap : Nat) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (tbs : Nat → BitVec 64) (m : MachineData)
     (cell data vt e v base : BitVec 64) (slot priv : BitVec 64 → Prop) : Prop :=

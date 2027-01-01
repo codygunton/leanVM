@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # C12.18: why the growth of a vector failed
 
-`rawVecNullFailureSource` is the text, from `finish_grow`'s contract (`fg_specAl_relabel`). It has the text of `StopCut.FgFailureSource`, whose clause on the runtime's state is empty (it asks for some state with the same blocks); here that state is the
+`rawVecNullFailureSource` is the statement, from `finish_grow`'s contract (`fg_specAl_relabel`). It has the text of `StopCut.FgFailureSource`, whose clause on the runtime's state is empty (it asks for some state with the same blocks); here that state is the
 one after the call.
 -/
 

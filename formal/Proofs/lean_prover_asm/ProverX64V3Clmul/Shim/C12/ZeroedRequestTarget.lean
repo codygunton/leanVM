@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 /-!
 # C12.04: the requests of the prover's calls of `__rust_alloc_zeroed`
 
-`zeroedWrapperRequestAt` is the text, for all seven ways into the three calls. The site lemmas of `Runtime/ZeroedSite*.lean` prove it.
+`zeroedWrapperRequestAt` is the statement, for all seven ways into the three calls. The site lemmas of `Runtime/ZeroedSite*.lean` prove it.
 -/
 
 namespace Deployment.C12.Target

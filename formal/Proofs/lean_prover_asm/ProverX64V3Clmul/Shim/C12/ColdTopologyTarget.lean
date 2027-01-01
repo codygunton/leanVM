@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # C12.07: `TOPOLOGY`'s setup in a first call
 
-`coldTopologyReturn` is the text; `coldTopology_ends` proves it. `ProverAsm.Witness.StopRun.topology_premises_stops_early` shows its premises together, in a run that stops at its first allocation.
+`coldTopologyReturn` is the statement that `coldTopology_ends` proves. `ProverAsm.Witness.StopRun.topology_premises_stops_early` shows its premises together, in a run that stops at its first allocation.
 -/
 
 namespace Deployment.C12.Target

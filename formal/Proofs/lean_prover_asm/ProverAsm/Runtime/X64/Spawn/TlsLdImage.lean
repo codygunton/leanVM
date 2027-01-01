@@ -6,9 +6,8 @@ import ProverAsm.Heavy
 /-!
 # C12.06: the TLSLD call route, from the facts that the loaded instance supplies
 
-The first fixed text `tlsLdRuntimeImageAt` took the TLS module number, the worker's block, the GOT and PLT slots, the errno slot
-and the scratch line as bare parameters, and `LoaderAt` gives none of them (`TlsLdCounter`). `TlsLdFacts` names exactly what
-the loaded instance (P.03) must supply for one worker; `tlsLdRuntimeImage_of_facts` derives the old conclusion from
+`LoaderAt` gives none of the TLS module number, the worker's block, the GOT and PLT slots, the errno slot and the scratch line (`TlsLdCounter`), so `tlsLdRuntimeImageAt` cannot take them as bare parameters. `TlsLdFacts` names exactly what
+the loaded instance (P.03) must supply for one worker; `tlsLdRuntimeImage_of_facts` derives the conclusion from
 `LoaderAt` and them. Nothing here proves the facts.
 
 **`moduleId` need not be the loader's module number.** The structure asks only for a positive number that is the first word at

@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # C12.17: a message on `stderr`
 
-`diagnosticReturnFrame` is the text; `eprint_ends` proves it.
+`diagnosticReturnFrame` is the statement that `eprint_ends` proves.
 -/
 
 namespace Deployment.C12.Target

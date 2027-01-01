@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # C12.08: `POOL`'s setup in a first call
 
-`coldPoolReturn` is the text; `coldPool_ends` proves it. `ProverAsm.Witness.StopRun.pool_conditions_stops_early` shows its premises together, in a run that stops at its first allocation.
+`coldPoolReturn` is the statement that `coldPool_ends` proves. `ProverAsm.Witness.StopRun.pool_conditions_stops_early` shows its premises together, in a run that stops at its first allocation.
 -/
 
 namespace Deployment.C12.Target

@@ -61,12 +61,11 @@ import ProverX64V3Clmul.Execute.ExecOnce.WholeImageOf
 /-!
 # The frozen P.09 and P.10, word for word, and what form B gives up
 
-The frozen texts (the first fixed text at `30b2d2b98bf2`, `P09` line 354, `P10 := BuildReturn true` line 470; the first fixed text)
-are ported here unchanged: the names that main lacks (`windowCode`, `finishCode`, `CodePlaced`, `Calls`, `FinishStacks`, `BuildStop`, `P09`, `BuildReturn`,
-`P10`) as in the drafts, with comments `-- B:` at the clauses where form B (`Shim/P0910/BuildStatement.lean`) is meant to differ. The names that main
+The first fixed texts, `P09` and `P10 := BuildReturn true`, kept as a record, are ported here unchanged: the names that main lacks (`windowCode`, `finishCode`, `CodePlaced`, `Calls`, `FinishStacks`, `BuildStop`, `P09`, `BuildReturn`,
+`P10`) as in that text, with comments `-- B:` at the clauses where form B (`Shim/P0910/BuildStatement.lean`) is meant to differ. The names that main
 has with the same words (`Entry`, `WindowAt`, `PacketAt`, `SeedAt`, `PoolPlacementAt`, `DispatchAt`, `ImageOff`, `AllocationStop`, `ProgramPowersAt`,
 `PowersKept`, `shape`, `stateBase`, `stackBase`) are main's (`Contract/Prove/Handoff/Defs.lean`). Three definitions below them have another meaning than at
-the frozen base `eb503720c489`: `TraceAt` and `LinkOk` say less, `PoolPlaces` says more (DECISION.md, Appendix 3).
+the frozen base `eb503720c489`: `TraceAt` and `LinkOk` say less, `PoolPlaces` says more .
 
 **The derivation.** Form B's end (`prove_build_each`) speaks of the states that one execution from Prove's call reaches; the frozen texts speak of every
 state at 118 with `Entry`. So they follow from form B's own run after 118, the one that `prove_build_each` uses once its execution is at 118
@@ -222,7 +221,7 @@ def P09 [Host] : Prop :=
     -- B: form B has no premise at 118. It starts at Prove's call (the shim's entry), and `Entry` at 118 is one of its conclusions
     -- (`BuildStart`), with `BuildRest` and `ProgramPowersAt` beside it. So form B says nothing of a state at 118 that no run from
     -- Prove's call reaches, which this text covers. `Entry` is main's `Handoff.Entry`, the same words as the frozen one; below it
-    -- `LinkOk` (`ImageLink`) and `TraceAt` say less and `PoolPlaces` says more than at `eb503720c489` (DECISION.md, Appendix 3).
+    -- `LinkOk` (`ImageLink`) and `TraceAt` say less and `PoolPlaces` says more than at `eb503720c489` .
     Entry rt S σ tb tlsOff x pi img steps hold a m → Calls rt S Sr Ss Sd Si tb tlsOff →
     Eventually (step1 Host.exe) (fun st ↦
       -- B: the same window and stops, on the places of one execution (`BuildPlaces`); form B also has the case that the execution
@@ -255,11 +254,11 @@ def BuildReturn [Host] (prepared : Bool) : Prop :=
               (stop.pc = Host.addrOf (k + 2656) ∧ ∃ σb T pool wp sc chunk w,
                 0 < chunk ∧
                 ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w ∧
-                -- B: main's `TraceAt` asks the counts' buffer aligned to 4, not 8 (DECISION.md, Appendix 3): it says less here.
+                -- B: main's `TraceAt` asks the counts' buffer aligned to 4, not 8 : it says less here.
                 TraceAt stop.data.dmem (proveBuildLoc.trace m) a.trace a.bytecodeCount a.counts ∧
                 let freed := traceBlocks stop.data.dmem (proveBuildLoc.trace m)
                 freed = traceBlocks m.dmem (ProverAsm.Statement.Commit.off (proveBuildLoc.exec m) 56) ∧
-                -- B: main's `PoolPlaces`, inside `PacketAt`, has `WordsOff` more (DECISION.md, Appendix 3): it says more here.
+                -- B: main's `PoolPlaces`, inside `PacketAt`, has `WordsOff` more : it says more here.
                 PacketAt rt S σb tb tlsOff x pi a hold freed m cut.data T pool wp sc w stop.data ∧
                 (prepared = true → ProgramPowersAt σb stop.data.dmem ∧ TablesBuilt stop.data.dmem) ∧
                 LendOff σb S T pool wp (tb + addrOf workerIdDtpoffLabel) sc w.q.toList freed stop.data ∧
