@@ -10,6 +10,7 @@ import ProverAsm.Heavy
 
 - `own_live`, `own_eq`, `own_nodup`: the held blocks. `BodyKept.sub`: some of them, or another order.
 - `own_seen`, `got_seen`: a held block and a GOT slot as regions of a template. `got_label`: what the slot holds.
+- `callee_step`: a call from the body, for any callee that does not dispatch. `rt_step`: for the runtime's functions; `pure_step`: for a function that does not use the runtime.
 - `malloc_step`, `free_step`, `realloc_step`, `memalign_step`: a call of the allocator from the body. The other held blocks, the frame and the written regions keep their bytes. `After` is what all of them give;
   a refused allocation has its cause (`After.answered`).
 -/
@@ -20,14 +21,16 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 
 @[expose] public section
 
-/-- **After a call `l` from the body** at `st`: the return, the run, the registers that a callee saves, the frame outside the ranges `L`, the bytes of the held blocks `own` and of the regions `rw`. -/
-structure After [Host] (m0 : MachineData) (rw : List (BitVec 64 × Nat)) (s0 st : MachineState) (l : Label) (L : List (Nat × Nat)) (own : List (BitVec 64 × Nat)) (st' : MachineState) : Prop where
+/-- **After a call `l` from the body** at `st`: the return, the run, the registers that a callee saves, the frame outside the ranges `L`, the bytes of the held blocks `own`, and those of the regions `rw`
+but `V`. -/
+structure After [Host] (m0 : MachineData) (rw : List (BitVec 64 × Nat)) (s0 st : MachineState) (l : Label) (L : List (Nat × Nat)) (own : List (BitVec 64 × Nat)) (st' : MachineState)
+    (V : BitVec 64 → Prop := fun _ ↦ False) : Prop where
   pc : st'.pc = retOf st.data
   reach : Reaches s0 st'
   regs : ∀ r, calleeSaved r = true → reg st'.data r = reg st.data r
   frame : FrSame m0 L st.data.dmem st'.data.dmem
   blocks : OwnSame own st.data.dmem st'.data.dmem
-  written : ∀ q, InRegions rw q → st'.data.dmem.get? q = st.data.dmem.get? q
+  written : ∀ q, InRegions rw q → ¬ V q → st'.data.dmem.get? q = st.data.dmem.get? q
   answered : ∀ C : BitVec 64 → Prop, C (reg st'.data .rax) → ∀ st'', Reaches st' st'' → AnsweredVia s0 l (retOf st.data) C (fun _ _ ↦ True) st''
 
 end
@@ -116,6 +119,70 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool w
   (H : Home rt S σ T pool wp tb cell sc blocks rw W m0)
 include H
 
+/-- **A call from the body** of a function that returns or ends in `E`: the callee takes the runtime from `σ'` to `σ''`, takes back the held blocks `old` and hands out `new`. It writes `G`: bytes of `old`, the ranges
+`L` of the frame, the bytes `V` of the regions `rw`, and held blocks that are not in `kp`. -/
+theorem callee_step {Q : MachineData → Prop} {E : MachineState → Prop} (hSr : Sr + 3184 ≤ S)
+    (h : KeptAt rt S σ T pool wp tb cell sc (depth m0 + 8) blocks W m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! l)
+    (hrun : RtPre rt Sr σ' st.data → CallRule st.data → Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧ Q st'.data) ∨ E st') st) (hr : Reaches s0 st)
+    (stop : ∀ st', Reaches st st' → E st' → Eventually (step1 Host.exe) R st')
+    (hQ : ∀ m', Q m' → ∃ (σ'' : RtState) (G Gr V : BitVec 64 → Prop) (old new own' kp : List (BitVec 64 × Nat)) (L : List (Nat × Nat)), RtPostRel rt Sr σ' σ'' G Gr st.data m' ∧ HoleKept st.data m' ∧ m'.df = false ∧
+      (∀ b, b ∈ σ''.live ↔ (b ∈ σ'.live ∧ b ∉ old) ∨ b ∈ new) ∧ (∀ b ∈ old, b ∈ own) ∧ (∀ b ∈ kp, b ∈ own ∧ b ∉ old) ∧
+      (∀ q, G q → InRegions old q ∨ (∃ o < 3072, q = gf m0 o ∧ ∃ r ∈ L, r.1 ≤ o ∧ o < r.2) ∨ (InRegions rw q ∧ V q) ∨ ∃ b ∈ own, b ∉ kp ∧ InRange b.1 b.2 q) ∧
+      (∀ q, G q → σ''.own q → InRegions old q) ∧ (∀ q, Gr q → InRegions old q) ∧ (∀ b ∈ new, ∀ q, InRange b.1 b.2 q → σ'.own q ∨ (st.data.dmem.get? q).isNone ∨ InRegions old q) ∧
+      (∀ b ∈ own', b ∈ own ∧ b ∉ old ∨ b ∈ new) ∧ own'.Nodup ∧
+      ∀ st' : MachineState, st'.data = m' → KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' own' m' → After m0 rw s0 st l L kp st' V →
+        (∀ b ∈ own, ∀ q, InRange b.1 b.2 q → ¬ G q → m'.dmem.get? q = st.data.dmem.get? q) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  have h1 := H.rsp
+  have h2 := H.room
+  have h3 := H.depth
+  refine (eventually_reaches (hrun (h.rtPre H (by omega) (by omega)) (h.rule H (by omega) (by omega)))).bind fun st' ⟨hst, hre⟩ ↦ ?_
+  rcases hst with ⟨hpc', hsp, hq⟩ | hst
+  swap
+  · exact stop st' hre hst
+  obtain ⟨σ'', G, Gr, V, old, new, own', kp, L, hp, hh, hdf, hlive, hold, hkp, hG, hGo, hGr, hnew, how, hn, cont⟩ := hQ st'.data hq
+  have hsp' : rspOf st'.data = rspOf m0 - BitVec.ofNat 64 (depth m0) := by
+    rw [hsp, h.rsp, BitVec.ofNat_add, ← BitVec.sub_sub]
+    exact BitVec.sub_add_cancel _ _
+  have frm : ∀ o < 3072, Mine S rw own m0 (gf m0 o) := fun o ho ↦ by
+    have h4 := H.gf_nat (o := o) (by omega)
+    exact .inl ⟨H.stk.mpr (by omega), fun hx ↦ by have := (H.pushes (by omega)).mp hx; omega⟩
+  have hk := h.rtCall H (by omega) (by omega) hp hsp' hdf hh (old := old) (new := new) (own' := own') hlive (fun b hb ↦ .inl (hold b hb))
+    (fun q hq ↦ by
+      rcases hG q hq with ⟨b, hb, hin⟩ | ⟨o, ho, e, -⟩ | ⟨hx, -⟩ | ⟨b, hb, -, hin⟩
+      · exact .inr (.inr ⟨b, hold b hb, hin⟩)
+      · exact e ▸ frm o ho
+      · exact .inr (.inl hx)
+      · exact .inr (.inr ⟨b, hb, hin⟩)) hGo hGr (fun b hb ↦ .inr (hnew b hb)) how hn
+  have offRt : ∀ q, InRegions rw q → ¬ RtMem σ' T lines' st.data.dmem q := fun q hq hx ↦ (h.back hx).elim (H.rw_rt hq).2 (H.rw_blocks hq)
+  refine cont st' rfl hk ⟨hpc', hr.trans hre, hp.1.1, frSame_rt H h hSr hp fun o ho hg ↦ ?_, ownSame_rt H h (by omega) (by omega) hp (fun b hb ↦ (hkp b hb).1) fun b hb q hq hg ↦ ?_,
+    fun q hq hv ↦ hp.2.2.2.1 q fun hx ↦ ?_, fun C hC st'' hr' ↦ ?_⟩ fun b hb q hq hg ↦ h.own_keep_rt H (by omega) (by omega) hp hb hq hg
+  · rcases hG _ hg with ⟨b, hb, hin⟩ | ⟨o', ho', e, hL⟩ | ⟨hx, -⟩ | ⟨b, hb, -, hin⟩
+    · exact absurd (H.slot_stk (by omega)) (h.own_stk H (hold b hb) hin)
+    · have e1 := H.gf_nat (o := o) (by omega)
+      have e2 := H.gf_nat (o := o') (by omega)
+      rw [e] at e1
+      obtain rfl : o = o' := by omega
+      exact hL
+    · exact absurd (inl_reg hx) (H.stk_blocks (H.slot_stk (by omega)))
+    · exact absurd (H.slot_stk (by omega)) (h.own_stk H hb hin)
+  · obtain ⟨h4, h5⟩ := hkp b hb
+    rcases hG q hg with ⟨b', hb', hin⟩ | ⟨o, ho', e, _⟩ | ⟨hx, -⟩ | ⟨b', hb', hn', hin⟩
+    · exact h5 (own_eq h h4 (hold b' hb') hq hin ▸ hb')
+    · exact h.own_stk H h4 hq (e ▸ H.slot_stk (by omega))
+    · exact h.own_rw H h4 hq hx
+    · exact hn' (own_eq h h4 hb' hq hin ▸ hb)
+  · rcases hx with hx | hx | hx | hx
+    · exact offRt q hq (.inl hx)
+    · exact H.stk_blocks (H.stkR.mpr (by have := (h.callee_stk H (by omega)).mp hx; omega)) (inl_reg hq)
+    · rcases hG q hx with ⟨b, hb, hin⟩ | ⟨o, ho, e, _⟩ | ⟨-, hx⟩ | ⟨b, hb, -, hin⟩
+      · exact h.own_rw H (hold b hb) hin hq
+      · exact H.stk_blocks (e ▸ H.slot_stk (o := o) (by omega)) (inl_reg hq)
+      · exact hv hx
+      · exact h.own_rw H hb hin hq
+    · exact offRt q hq (.inr (.inl hx))
+  · exact ⟨st, st', ⟨hr, hpc, rfl⟩, hre, hpc', hsp, hC, trivial, hr'⟩
+
 /-- **A call of a function of the runtime from the body**: it takes back the held blocks `old` and hands out `new`. It gets to write `G`: bytes of `old`, and the ranges `L` of the frame. -/
 theorem rt_step {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (hspec : Spec (Kraken.label! l) P Q) (hSr : Sr + 3184 ≤ S)
     (h : KeptAt rt S σ T pool wp tb cell sc (depth m0 + 8) blocks W m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! l) (hP : RtPre rt Sr σ' st.data → CallRule st.data → P st.data)
@@ -126,47 +193,46 @@ theorem rt_step {P : MachineData → Prop} {Q : MachineData → MachineData → 
       (∀ b ∈ own', b ∈ own ∧ b ∉ old ∨ b ∈ new) ∧ own'.Nodup ∧
       ∀ st' : MachineState, st'.data = m' → KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' own' m' → After m0 rw s0 st l L (own.filter (· ∉ old)) st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
+  refine callee_step H (E := fun _ ↦ False) (Q := Q st.data) hSr h hpc (fun h1 h2 ↦ ?_) hr (fun _ _ hx ↦ hx.elim) fun m' hq ↦ ?_
+  · have := hspec st.data (hP h1 h2)
+    rw [← hpc] at this
+    exact this.mono fun _ h ↦ .inl h
+  · obtain ⟨σ'', G, Gr, old, new, own', L, hp, hh, hdf, hlive, hold, hG, hGo, hGr, hnew, how, hn, cont⟩ := hQ m' hq
+    exact ⟨σ'', G, Gr, fun _ ↦ False, old, new, own', own.filter (· ∉ old), L, hp, hh, hdf, hlive, hold, fun b hb ↦ by simpa using hb, fun q hq ↦ (hG q hq).imp_right .inl, hGo, hGr, hnew, how, hn,
+      fun st' e hk ha _ ↦ cont st' e hk ha⟩
+
+/-- **A call of a function that does not use the runtime**: it writes `X`, bytes of the ranges `L` of the frame, the bytes `V` of the regions `rw`, and held blocks that are not in `kp`. -/
+theorem pure_step {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (hspec : Spec (Kraken.label! l) P Q) (hSr : Sr + 3184 ≤ S)
+    (h : KeptAt rt S σ T pool wp tb cell sc (depth m0 + 8) blocks W m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! l) (hP : RtPre rt Sr σ' st.data → CallRule st.data → P st.data)
+    (hr : Reaches s0 st) {X V : BitVec 64 → Prop} {kp : List (BitVec 64 × Nat)} (hkp : ∀ b ∈ kp, b ∈ own)
+    (hQ : ∀ m', Q st.data m' → Saved st.data m' ∧ SameOutside st.data.dmem m'.dmem (fun q ↦ scratch st.data Sr q ∨ X q) ∧ m'.df = false)
+    (hX : ∀ q, X q → (∃ o < 3072, q = gf m0 o ∧ ∃ r ∈ L, r.1 ≤ o ∧ o < r.2) ∨ (InRegions rw q ∧ V q) ∨ ∃ b ∈ own, b ∉ kp ∧ InRange b.1 b.2 q)
+    (cont : ∀ st' : MachineState, Q st.data st'.data → KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ' lines' own st'.data → After m0 rw s0 st l L kp st' V →
+      (∀ b ∈ own, ∀ q, InRange b.1 b.2 q → ¬ X q → st'.data.dmem.get? q = st.data.dmem.get? q) → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have h1 := H.rsp
   have h2 := H.room
   have h3 := H.depth
-  have hrun := Spec.reaches hspec st.data (hP (h.rtPre H (by omega) (by omega)) (h.rule H (by omega) (by omega)))
-  rw [← hpc] at hrun
-  refine hrun.bind fun st' ⟨hpc', _, hq, hsp, hre⟩ ↦ ?_
-  obtain ⟨σ'', G, Gr, old, new, own', L, hp, hh, hdf, hlive, hold, hG, hGo, hGr, hnew, how, hn, cont⟩ := hQ st'.data hq
-  have hst' : (⟨st'.data, retOf st.data⟩ : MachineState) = st' := by rw [← hpc']
-  rw [hst'] at hre
-  have hsp' : rspOf st'.data = rspOf m0 - BitVec.ofNat 64 (depth m0) := by
-    rw [hsp, h.rsp, BitVec.ofNat_add, ← BitVec.sub_sub]
-    exact BitVec.sub_add_cancel _ _
-  have frm : ∀ o < 3072, Mine S rw own m0 (gf m0 o) := fun o ho ↦ by
-    have h4 := H.gf_nat (o := o) (by omega)
-    exact .inl ⟨H.stk.mpr (by omega), fun hx ↦ by have := (H.pushes (by omega)).mp hx; omega⟩
-  have hk := h.rtCall H (by omega) (by omega) hp hsp' hdf hh (old := old) (new := new) (own' := own') hlive (fun b hb ↦ .inl (hold b hb))
-    (fun q hq ↦ (hG q hq).elim (fun ⟨b, hb, hin⟩ ↦ .inr (.inr ⟨b, hold b hb, hin⟩)) fun ⟨o, ho, e, _⟩ ↦ e ▸ frm o ho) hGo hGr (fun b hb ↦ .inr (hnew b hb)) how hn
-  have offOwn : ∀ b ∈ own, b ∉ old → ∀ q, InRange b.1 b.2 q → ¬ G q := fun b hb ho q hq hg ↦ by
-    rcases hG q hg with ⟨b', hb', hin⟩ | ⟨o, ho', e, _⟩
-    · exact ho (own_eq h hb (hold b' hb') hq hin ▸ hb')
-    · exact h.own_stk H hb hq (e ▸ H.slot_stk (by omega))
-  have offRt : ∀ q, InRegions rw q → ¬ RtMem σ' T lines' st.data.dmem q := fun q hq hx ↦ (h.back hx).elim (H.rw_rt hq).2 (H.rw_blocks hq)
-  refine cont st' rfl hk ⟨hpc', hr.trans hre, hp.1.1, frSame_rt H h hSr hp fun o ho hg ↦ ?_, ownSame_rt H h (by omega) (by omega) hp (fun b hb ↦ (List.mem_filter.mp hb).1) fun b hb q hq ↦ ?_,
-    fun q hq ↦ hp.2.2.2.1 q fun hx ↦ ?_, fun C hC st'' hr' ↦ ?_⟩
-  · rcases hG _ hg with ⟨b, hb, hin⟩ | ⟨o', ho', e, hL⟩
-    · exact absurd (H.slot_stk (by omega)) (h.own_stk H (hold b hb) hin)
-    · have e1 := H.gf_nat (o := o) (by omega)
-      have e2 := H.gf_nat (o := o') (by omega)
-      rw [e] at e1
-      obtain rfl : o = o' := by omega
-      exact hL
-  · obtain ⟨h4, h5⟩ := List.mem_filter.mp hb
-    exact offOwn b h4 (by simpa using h5) q hq
-  · rcases hx with hx | hx | hx | hx
-    · exact offRt q hq (.inl hx)
-    · exact H.stk_blocks (H.stkR.mpr (by have := (h.callee_stk H (by omega)).mp hx; omega)) (inl_reg hq)
-    · rcases hG q hx with ⟨b, hb, hin⟩ | ⟨o, ho, e, _⟩
-      · exact h.own_rw H (hold b hb) hin hq
-      · exact H.stk_blocks (e ▸ H.slot_stk (o := o) (by omega)) (inl_reg hq)
-    · exact offRt q hq (.inr (.inl hx))
-  · exact ⟨st, st', ⟨hr, hpc, rfl⟩, hre, hpc', hsp, hC, trivial, hr'⟩
+  refine callee_step H (E := fun _ ↦ False) (Q := Q st.data) hSr h hpc (fun h1 h2 ↦ ?_) hr (fun _ _ hx ↦ hx.elim) fun m' hq ↦ ?_
+  · have := hspec st.data (hP h1 h2)
+    rw [← hpc] at this
+    exact this.mono fun _ h ↦ .inl h
+  · obtain ⟨hsv, hs, hdf⟩ := hQ m' hq
+    have hM : ∀ q, scratch st.data Sr q ∨ X q → Mine S rw own m0 q := fun q hq ↦ by
+      rcases hq with hq | hq
+      · exact h.callee_mine H (by omega) (by omega) hq
+      rcases hX q hq with ⟨o, ho, rfl, -⟩ | ⟨hq, -⟩ | ⟨b, hb, -, hq⟩
+      · have h4 := H.gf_nat (o := o) (by omega)
+        exact .inl ⟨H.stk.mpr (by omega), fun hx ↦ by have := (H.pushes (by omega)).mp hx; omega⟩
+      · exact .inr (.inl hq)
+      · exact .inr (.inr ⟨b, hb, hq⟩)
+    have hm := fun q hq ↦ h.mine H (by omega) (hM q hq)
+    have hrt : ProverAsm.Runtime.RtAt rt σ' m'.dmem := ProverX64V3Clmul.Runtime.RtAt.of_same h.run.1 hsv.2 hs (fun q hq hx ↦ (hm q hq).2.1 (.inl hx)) fun l hl i hi hq ↦ (hm _ hq).2.2.1 l hl i hi rfl
+    refine ⟨σ', X, fun _ ↦ False, V, [], [], own, kp, L, ⟨⟨hsv.1, fun q _ hx ↦ hsv.2 q hx⟩, hrt.1, hrt.2.1, fun q hq ↦ hs q fun hx ↦ hq ?_, fun q hq ↦ .inl hq, hrt.2.2, rfl, rfl⟩,
+      HoleKept.of_sameOutside hs fun q hq ↦ h.mine_map H (hM q hq), hdf, fun b ↦ by simp, fun _ hb ↦ absurd hb List.not_mem_nil, fun b hb ↦ ⟨hkp b hb, List.not_mem_nil⟩, fun q hq ↦ .inr (hX q hq),
+      fun q hq hx ↦ absurd (.inl hx) (hm q (.inr hq)).2.1, fun _ hx ↦ hx.elim, fun _ hb ↦ absurd hb List.not_mem_nil, fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩, own_nodup h, fun st' e hk ha hb ↦ ?_⟩
+    · exact hx.elim (fun hx ↦ .inr (.inl hx)) fun hx ↦ .inr (.inr (.inl hx))
+    · subst e
+      exact cont st' hq hk ha hb
 
 omit [Host] H in
 theorem cons_nodup {b : BitVec 64 × Nat} {σ'' : RtState} {d : DataMem} {l : List (BitVec 64 × Nat)}
@@ -328,7 +394,8 @@ theorem memalign_step (hpm : PosixMemalignSpec rt Sr) (hSr : Sr + 3184 ≤ S) (h
 
 end
 
-#guard_axioms rt_step
+#guard_axioms callee_step
+#guard_axioms pure_step
 #guard_axioms malloc_step
 #guard_axioms free_step
 #guard_axioms realloc_step

@@ -20,13 +20,17 @@ set_option linter.unusedSectionVars false
 
 @[expose] public section
 
-/-- **Read-only regions at the entry**: data memory off all that the call may write, and off what the pool and its threads read or write. -/
+/-- **Read-only regions at the entry**: data memory off all that the call, the pool and its threads may write. They may have bytes in common with what a worker's start only reads (`ThreadRo`). -/
 structure RoAt [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (rw : List (BitVec 64 × Nat)) (m0 : MachineData)
     (ts : List (BitVec 64 × Nat)) : Prop where
   map : ∀ r ∈ ts, Mapped m0.dmem r.1 r.2
-  off : ∀ r ∈ ts, OffStack m0 S r.1 r.2 ∧ GotApart r.1 r.2
+  off : ∀ r ∈ ts, OffStack m0 S r.1 r.2
   free : ∀ q, InRegions ts q → ¬ σ.own q ∧ ¬ InRegions (sc.regions T ++ (rw ++ blocks)) q ∧
-    ¬ (DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ wp T sc.tbs m0.dmem q) ∧ q ≠ tb + addrOf inTaskDtpoffLabel
+    (¬ PoolMem pool wp T m0.dmem q ∧ (2 ≤ T → ¬ LateMem σ T sc.tbs q)) ∧ q ≠ tb + addrOf inTaskDtpoffLabel
+
+/-- The read-only regions are also off the statics that a dispatch reads and off each `WORKER_ID` word. -/
+def OffPool [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData) (ts : List (BitVec 64 × Nat)) : Prop :=
+  ∀ q, InRegions ts q → ¬ (DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ wp T sc.tbs m0.dmem q)
 
 /-- **What the body hands to a callee** with `Sr` bytes of stack: regions of its own memory, above the callee's stack and return address. -/
 def Lent (S Sr : Nat) (rw : List (BitVec 64 × Nat)) (own : List (BitVec 64 × Nat)) (m0 m : MachineData) (rs : List (BitVec 64 × Nat)) : Prop :=
@@ -83,6 +87,10 @@ theorem _root_.ProverAsm.Bus.X64.Products.RowText.BodyKept.startReady (H : Home'
 
 theorem RoAt.sub {ts' : List (BitVec 64 × Nat)} (R : Ro' ts) (h : ∀ r ∈ ts', r ∈ ts) : Ro' ts' :=
   ⟨fun r hr ↦ R.map r (h r hr), fun r hr ↦ R.off r (h r hr), fun q ⟨r, hr, hq⟩ ↦ R.free q ⟨r, h r hr, hq⟩⟩
+
+theorem RoAt.append {ts' : List (BitVec 64 × Nat)} (R : Ro' ts) (R' : Ro' ts') : Ro' (ts ++ ts') :=
+  ⟨fun r hr ↦ (List.mem_append.mp hr).elim (R.map r) (R'.map r), fun r hr ↦ (List.mem_append.mp hr).elim (R.off r) (R'.off r),
+    fun q ⟨r, hr, hq⟩ ↦ (List.mem_append.mp hr).elim (fun hr ↦ R.free q ⟨r, hr, hq⟩) fun hr ↦ R'.free q ⟨r, hr, hq⟩⟩
 
 /-- What the pool and its threads read or write now, they did at the entry. -/
 theorem _root_.ProverAsm.Bus.X64.Products.RowText.BodyKept.shared_back (h : Kept' f blocks W m0 σ' lines' own m) (hq : DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ' wp T sc.tbs m.dmem q) :
@@ -158,7 +166,7 @@ include H h
 
 /-- **A read-only byte now**: the entry's, and off all that a callee may write. -/
 theorem RoAt.now (R : Ro' ts) (hq : InRegions ts q) : m.dmem.get? q = m0.dmem.get? q ∧ (m.dmem.get? q).isSome ∧ ¬ σ'.own q ∧ ¬ InRegions (Scratches.regions { sc with lines := lines' } T) q ∧
-    ¬ (DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ' wp T sc.tbs m.dmem q) ∧ ¬ scratchRet m0 S q := by
+    ¬ PoolMem pool wp T m.dmem q ∧ ¬ scratchRet m0 S q := by
   obtain ⟨h1, h2, h3, h4⟩ := R.free q hq
   obtain ⟨r, hr, hin⟩ := hq
   have hm := mapped_in (R.map r hr) hin
@@ -168,14 +176,13 @@ theorem RoAt.now (R : Ro' ts) (hq : InRegions ts q) : m.dmem.get? q = m0.dmem.ge
       have := H.rsp
       rw [H.sub le_rfl]
       omega
-    exact not_both_of_apart (R.off r hr).1.2 (R.off r hr).1.1 hw hin hx
+    exact not_both_of_apart (R.off r hr).2 (R.off r hr).1 hw hin hx
   have hsc : ¬ InRegions (sc.regions T) q := fun ⟨r, hr, hin⟩ ↦ h2 ⟨r, List.mem_append_left _ hr, hin⟩
   have hb : ¬ InRegions (rw ++ blocks) q := fun ⟨r, hr, hin⟩ ↦ h2 ⟨r, List.mem_append_right _ hr, hin⟩
-  have he : m.dmem.get? q = m0.dmem.get? q := h.quiet H hm h1 hs hsc (fun hp ↦ h3 (.inl (.inl hp)))
-    (fun h2' hl ↦ h3 (.inr (hl.elim (fun hl ↦ .inr ⟨h2', hl⟩) fun ⟨i, _, hi, hin⟩ ↦ .inl ⟨i, hi, .inr hin⟩))) h4 hb
+  have he : m.dmem.get? q = m0.dmem.get? q := h.quiet H hm h1 hs hsc h3.1 h3.2 h4 hb
   have hrt : ¬ RtMem σ' T lines' m.dmem q := fun hx ↦ (h.back hx).elim
     (fun hx ↦ hx.elim h1 fun hx ↦ hx.elim (not_none_of_some hm) fun ⟨i, hi, hl⟩ ↦ hsc (line_region hi hl)) fun ⟨r, hr, hin⟩ ↦ hb ⟨r, List.mem_append_right _ hr, hin⟩
-  exact ⟨he, he ▸ hm, fun hx ↦ hrt (.inl hx), fun hx ↦ (scr_now hx).elim (fun ⟨i, hi, hc⟩ ↦ hsc (cell_region hi hc)) hrt, fun hx ↦ h3 (h.shared_back hx), hs⟩
+  exact ⟨he, he ▸ hm, fun hx ↦ hrt (.inl hx), fun hx ↦ (scr_now hx).elim (fun ⟨i, hi, hc⟩ ↦ hsc (cell_region hi hc)) hrt, fun hx ↦ (h.run.2.2.2.1 q hx).elim h3.1 fun ⟨i, h0, hi, hin⟩ ↦ h3.2 (by omega) (.inl (.inl ⟨i, h0, hi, .inl hin⟩)), hs⟩
 
 /-- **A lent byte now** is off the runtime, the scratches, the pool and what is only read. -/
 theorem Lent.now (hS : 48 ≤ S) (hL : Lent S Sr rw own m0 m rs) (hq : InRegions rs q) : ¬ σ'.own q ∧ ¬ InRegions (Scratches.regions { sc with lines := lines' } T) q ∧
@@ -214,10 +221,10 @@ theorem offStack_of (hf : 8 ≤ f) (hSr : Sr + f ≤ S) {a : BitVec 64} {n : Nat
 /-- **The read-only data is safe.** -/
 theorem RoAt.rodataSafe (R : Ro' ts) : RodataSafe σ' pool wp T m.dmem ts := fun r hr ↦ by
   have key : ∀ i < r.2, InRegions ts (r.1 + BitVec.ofNat 64 i) := fun i hi ↦ ⟨r, hr, inRange_lt' hi⟩
-  exact ⟨fun i hi ↦ (R.now H h (key i hi)).2.1, fun i hi ↦ ⟨(R.now H h (key i hi)).2.2.1, fun hp ↦ (R.now H h (key i hi)).2.2.2.2.1 (.inl (.inl hp))⟩⟩
+  exact ⟨fun i hi ↦ (R.now H h (key i hi)).2.1, fun i hi ↦ ⟨(R.now H h (key i hi)).2.2.1, fun hp ↦ (R.now H h (key i hi)).2.2.2.2.1 hp⟩⟩
 
 theorem RoAt.offStack (R : Ro' ts) (hf : 8 ≤ f) (hSr : Sr + f ≤ S) {r : BitVec 64 × Nat} (hr : r ∈ ts) : OffStack m Sr r.1 r.2 := by
-  obtain ⟨⟨hw, ha⟩, -⟩ := R.off r hr
+  obtain ⟨hw, ha⟩ := R.off r hr
   refine ⟨hw, ?_⟩
   have h1 := H.rsp
   have h2 : (rspOf m).toNat = (rspOf m0).toNat - f := by rw [h.rsp, H.sub (by omega)]
@@ -233,17 +240,17 @@ theorem Lent.regions (hS : 48 ≤ S) (hf : 8 ≤ f) (hSr : Sr + f ≤ S) (hL : L
   exact (hL.now H h hS ⟨r, hr, hin⟩).2.2.2.2.2 l hl i hi rfl
 
 theorem Lent.regionsRo (hS : 48 ≤ S) (hf : 8 ≤ f) (hSr : Sr + f ≤ S) (hL : Lent S Sr rw own m0 m rs) (h0 : ∀ r ∈ rs, r.2 = 0 → Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 Sr) (Sr + 8))
-    (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (R : Ro' ts) (ht : ∀ t ∈ ts, 0 < t.2) (ht0 : ∀ r ∈ rs, r.2 = 0 → ∀ t ∈ ts, Apart t.1 t.2 r.1 r.2) : RegionsRo σ' m Sr rs ts := by
-  refine ⟨hL.regions H h hS hf hSr h0 hp, fun t hr ↦ ⟨R.offStack H h hf hSr hr, fun i hi ↦ (R.now H h ⟨t, hr, inRange_lt' hi⟩).2.2.1, (R.off t hr).2⟩, fun t hr r hr' ↦ ?_⟩
+    (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (R : Ro' ts) (hg : ∀ t ∈ ts, GotApart t.1 t.2) (ht : ∀ t ∈ ts, 0 < t.2) (ht0 : ∀ r ∈ rs, r.2 = 0 → ∀ t ∈ ts, Apart t.1 t.2 r.1 r.2) : RegionsRo σ' m Sr rs ts := by
+  refine ⟨hL.regions H h hS hf hSr h0 hp, fun t hr ↦ ⟨R.offStack H h hf hSr hr, fun i hi ↦ (R.now H h ⟨t, hr, inRange_lt' hi⟩).2.2.1, hg t hr⟩, fun t hr r hr' ↦ ?_⟩
   by_cases hn : r.2 = 0
   · exact ht0 r hr' hn t hr
-  · exact Fragment.apart_of_disjoint (ht t hr) (by omega) (R.off t hr).1.1 (hL r hr').1 fun _ hq hq' ↦ hL.ro H h R ⟨r, hr', hq'⟩ ⟨t, hr, hq⟩
+  · exact Fragment.apart_of_disjoint (ht t hr) (by omega) (R.off t hr).1 (hL r hr').1 fun _ hq hq' ↦ hL.ro H h R ⟨r, hr', hq'⟩ ⟨t, hr, hq⟩
 
 theorem Lent.scratchPre (hS : 48 ≤ S) (hL : Lent S Sr rw own m0 m rs) (R : Ro' ts) : ScratchPre T { sc with lines := lines' } (rs ++ ts) := fun _ hq ⟨r, hr, hin⟩ ↦
   (List.mem_append.mp hr).elim (fun hr ↦ (hL.now H h hS ⟨r, hr, hin⟩).2.1 hq) fun hr ↦ (R.now H h ⟨r, hr, hin⟩).2.2.2.1 hq
 
 /-- **The panic counter** is apart from what a callee writes. -/
-theorem Lent.panicFree (hS : 48 ≤ S) (hf : 8 ≤ f) (hSr : Sr + f ≤ S) (hw : NoWrap TranscriptTier.panicCountAddr 8) (hL : Lent S Sr rw own m0 m rs) (R : Ro' ts) :
+theorem Lent.panicFree (hS : 48 ≤ S) (hf : 8 ≤ f) (hSr : Sr + f ≤ S) (hw : NoWrap TranscriptTier.panicCountAddr 8) (hL : Lent S Sr rw own m0 m rs) (hO : OffPool σ T pool wp cell sc m0 ts) :
     PanicFree Sr (rs ++ ts ++ Scratches.regions { sc with lines := lines' } T) m := by
   have hp : ∀ q, InRange TranscriptTier.panicCountAddr 8 q → DispatchReads pool wp T cell m.dmem q := fun q hq ↦ .inr (.inr (.inr (.inr hq)))
   refine ⟨offStack_of H h hf hSr hw (fun q hq hx ↦ ?_) (by omega), fun q ⟨r, hr, hq⟩ ⟨r', hr', hin⟩ ↦ ?_⟩
@@ -252,7 +259,7 @@ theorem Lent.panicFree (hS : 48 ≤ S) (hf : 8 ≤ f) (hSr : Sr + f ≤ S) (hw :
     rcases List.mem_append.mp hr' with hr' | hr'
     · rcases List.mem_append.mp hr' with hr' | hr'
       · exact (hL.now H h hS ⟨r', hr', hin⟩).2.2.1 (.inl (hp q hq))
-      · exact (R.now H h ⟨r', hr', hin⟩).2.2.2.2.1 (.inl (hp q hq))
+      · exact hO q ⟨r', hr', hin⟩ (h.shared_back (.inl (hp q hq)))
     · have hb := h.shared_back (.inl (hp q hq))
       rcases scr_now (σ' := σ') (m := m) ⟨r', hr', hin⟩ with ⟨i, hi, hc⟩ | hx
       · obtain ⟨r, hr, hin⟩ := cell_region hi hc
@@ -261,7 +268,7 @@ theorem Lent.panicFree (hS : 48 ≤ S) (hf : 8 ≤ f) (hSr : Sr + f ≤ S) (hw :
         exact (h.back hx).elim hP.2.1 fun ⟨r, hr, hin⟩ ↦ hP.2.2 ⟨r, List.mem_append_right _ hr, hin⟩
 
 /-- **The pool and what its threads use** are apart from what a callee writes. -/
-theorem Lent.sharedApart (hS : 48 ≤ S) (hf : 8 ≤ f) (hSr : Sr + f ≤ S) (hL : Lent S Sr rw own m0 m rs) (R : Ro' ts) :
+theorem Lent.sharedApart (hS : 48 ≤ S) (hf : 8 ≤ f) (hSr : Sr + f ≤ S) (hL : Lent S Sr rw own m0 m rs) (hO : OffPool σ T pool wp cell sc m0 ts) :
     SharedApart σ' Sr pool wp T cell { sc with lines := lines' } (rs ++ ts) m ts := by
   have stk : ∀ q, ¬ scratchRet m0 S q → ¬ scratchRet m Sr q := fun q hn hx ↦ hn (stk_ret H (h.callee_ret H hf hSr hx))
   have hrt : ∀ q, ¬ σ.own q → (m0.dmem.get? q).isSome → ¬ InRegions (sc.regions T ++ (rw ++ blocks)) q → ¬ RtMem σ' T lines' m.dmem q := fun q h1 hm h2 hx ↦ by
@@ -286,7 +293,7 @@ theorem Lent.sharedApart (hS : 48 ≤ S) (hf : 8 ≤ f) (hSr : Sr + f ≤ S) (hL
       · exact hrt' hx
     · rcases List.mem_append.mp hr with hr | hr
       · exact (hL.now H h hS ⟨r, hr, hin⟩).2.2.1 hq
-      · exact (R.now H h ⟨r, hr, hin⟩).2.2.2.2.1 hq
+      · exact hO q ⟨r, hr, hin⟩ hb
   · obtain ⟨h1, h3, h4, h5⟩ := H.threadRo h2 q hq
     have hm := (H.start h2).1 q (.inr hq)
     have hrt' := hrt q h3 hm h5
