@@ -148,11 +148,12 @@ theorem ring_base (hp : RtPostRel rt Sr σ σ' (Wrote a m0) (fun _ ↦ False) m 
 
 omit hAr in
 /-- **The transcript**: the sponge drew the sixteen challenges, the proof and the openings are as before. -/
-theorem ring_transcript (hp : RtPostRel rt Sr σ σ' (Wrote a m0) (fun _ ↦ False) m { m' with regs := m.regs }) (hst : Statement.Transcript.X64.StateAt m'.dmem a.ps (ringDraw a).2)
-    {own : List (BitVec 64 × Nat)} (hown : ∀ b ∈ taken, b ∈ own) : TranscriptAt own a.ps (transcriptState (ringDraw a).2 a.proof a.openings) m' := by
+theorem ring_transcript (hp : RtPostRel rt Sr σ σ' (Wrote a m0) (fun _ ↦ False) m { m' with regs := m.regs }) (hst : Statement.Transcript.X64.StateAt m'.dmem a.ps (ringDraw a).2) :
+    ProverStateAt m'.dmem a.ps (ringDraw a).2 a.proof a.openings a.psBufs := by
   have hF : openFrame = 18056 := rfl
   have hk := h.base.kept
-  obtain ⟨sp, bufs, -, hps, hb⟩ := h.transcript
+  have hps := h.state
+  have hb : ∀ b ∈ a.psBufs.blocks, b ∈ taken := fun b hb ↦ List.mem_append_right _ hb
   have hos : OwnSame taken m.dmem m'.dmem := ownSame_rt H hk (by omega) hSr hp (fun _ hb ↦ hb) fun b hb q hq hx ↦ by
     rcases hx with hx | ⟨r, hr, hx⟩
     · exact hk.own_ps H hb hq (Nat.lt_of_lt_of_le hx (by decide))
@@ -182,19 +183,22 @@ theorem ring_transcript (hp : RtPostRel rt Sr σ σ' (Wrote a m0) (fun _ ↦ Fal
         exact stk (H.stkR.mpr (by omega))
     · exact hm (.inr (.inl hx))
   obtain ⟨-, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := hps
-  have held : ∀ {q : BitVec 64} {cap n : Nat}, (q, cap) ∈ bufs.proof :: (bufs.openings.1, 24 * bufs.openings.2) :: bufs.each → n ≤ cap → Held taken q n := fun {q cap n} hm hn ↦ by
+  have held : ∀ {q : BitVec 64} {cap n : Nat}, (q, cap) ∈ a.psBufs.proof :: (a.psBufs.openings.1, 24 * a.psBufs.openings.2) :: a.psBufs.each → n ≤ cap → Held taken q n := fun {q cap n} hm hn ↦ by
     by_cases h0 : n = 0
     · exact .inl h0
     · exact .inr ⟨(q, cap), hb _ (List.mem_filter.mpr ⟨hm, decide_eq_true (by show 0 < cap; omega)⟩), rfl, hn⟩
   have hv := Eqs.ofOwn hos (held (n := 24 * a.openings.length) (List.mem_cons_of_mem _ List.mem_cons_self) (Nat.mul_le_mul_left 24 h5))
-  have hbound : (ringDraw a).2.pending.length ≤ LeanVM.Protocol.Compile.rateScalars := let ⟨_, hS, _⟩ := hst; hS.1
-  refine ⟨(ringDraw a).2, bufs, ⟨rfl, rfl, hbound, rfl⟩, ⟨hst, (tail (by decide) (by decide)).vecBytes (Eqs.ofOwn hos (held List.mem_cons_self h1.2.2.2.1)) h1, (tail (by decide) (by decide)).usize h2,
-    (tail (by decide) (by decide)).usize h3, (tail (by decide) (by decide)).usize h4, h5, h6, h7, h8, h9, h10, fun i hi hi' ↦ ?_⟩, fun b hb' ↦ hown b (hb b hb')⟩
+  refine ⟨hst, (tail (by decide) (by decide)).vecBytes (Eqs.ofOwn hos (held List.mem_cons_self h1.2.2.2.1)) h1, (tail (by decide) (by decide)).usize h2,
+    (tail (by decide) (by decide)).usize h3, (tail (by decide) (by decide)).usize h4, h5, h6, h7, h8, h9, h10, fun i hi hi' ↦ ?_⟩
   have hx := h11 i hi hi'
   exact (hv.sub (by show 24 * i + 24 ≤ 24 * a.openings.length; have : i < a.openings.length := hi; omega)).vecBytes (Eqs.ofOwn hos (held (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hx.2.2.2.1)) hx
 
+omit [Kraken.Labels] H hAr hS hSr h in
+theorem mem_batch {sb pt b : BitVec 64 × Nat} {ct : Nat} (hb : b ∈ a.owned) : b ∈ batchOwn a sb pt ct :=
+  List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hb))
+
 /-- **Directive 1627**, from what the ring switch leaves. -/
-theorem ring_post (hg : Grown σ m σ') (ho : ∀ q, σ'.own q → σ.own q ∨ Unm m q) (hp : RingPostAt rt Sr σ σ' openRingLoc a.sponge a.point a.slices m m') : ∃ own, AtBatch rt S σ T pool wp tb cell sc a m0 σ' own m' := by
+theorem ring_post (hg : Grown σ m σ') (ho : ∀ q, σ'.own q → σ.own q ∨ Unm m q) (hp : RingPostAt rt Sr σ σ' openRingLoc a.sponge a.point a.slices m m') : ∃ sb pt cb ct, AtBatch rt S σ T pool wp tb cell sc a m0 σ' m' sb pt cb ct := by
   have hk := h.base.kept
   obtain ⟨e1, -, e2, e3⟩ := ring_locs h
   obtain ⟨sp, pp, cap, pcap, hap, hsp, -, hdf, hinv, hla, hgot, hkl, hko, hso, hst, hv, hcap, hfr, hve, hpc, hpf, hes, hew⟩ := hp
@@ -210,8 +214,8 @@ theorem ring_post (hg : Grown σ m σ') (ho : ∀ q, σ'.own q → σ.own q ∨ 
     rwa [← usize_word hpc, usize_word u]
   by_cases h0 : pcap = 0
   · have hk' := ring_kept H hS hSr h hg ho hkl hrt hsp hdf (new := [(sp, proveStateBytes * cap)]) (fun b hb ↦ List.mem_singleton.mp hb ▸ hfr.2) (List.nodup_singleton _)
-    refine ⟨_, ring_base H hAr hS hSr h hrt hk' fun b hb ↦ List.mem_append_right _ (List.mem_append_left _ hb), ring_transcript H hS hSr h hrt hst fun b hb ↦ List.mem_append_right _ hb, hew,
-      sp, pp, hv, hve, hes, .inr ⟨_, List.mem_append_left _ List.mem_cons_self, rfl, Nat.le_mul_of_pos_right _ h1c⟩, .inl (by omega)⟩
+    have hk2 : CallKept rt S σ T pool wp tb cell sc openFrame taken a.ps m0 σ' sc.lines (batchOwn a (sp, proveStateBytes * cap) (pp, 0) pcap) m' := by rw [h0]; exact hk'
+    exact ⟨(sp, proveStateBytes * cap), (pp, 0), cap, pcap, ring_base H hAr hS hSr h hrt hk2 fun b hb ↦ mem_batch hb, ring_transcript H hS hSr h hrt hst, hew, ⟨hv, hcap, rfl⟩, ⟨hve, hpc, fun hx ↦ absurd h0 hx⟩, hes⟩
   · have hpf := hpf (Nat.pos_of_ne_zero h0)
     have hap := hap (Nat.pos_of_ne_zero h0)
     have hk' := ring_kept H hS hSr h hg ho hkl hrt hsp hdf (new := [(sp, proveStateBytes * cap), (pp, 24 * pcap)])
@@ -226,9 +230,10 @@ theorem ring_post (hg : Grown σ m σ') (ho : ∀ q, σ'.own q → σ.own q ∨ 
         rw [e1] at hap
         unfold Apart at hap
         omega, List.nodup_singleton _⟩)
-    refine ⟨_, ring_base H hAr hS hSr h hrt hk' fun b hb ↦ List.mem_append_right _ (List.mem_append_left _ hb), ring_transcript H hS hSr h hrt hst fun b hb ↦ List.mem_append_right _ hb, hew,
-      sp, pp, hv, hve, hes, .inr ⟨_, List.mem_append_left _ List.mem_cons_self, rfl, Nat.le_mul_of_pos_right _ h1c⟩,
-      .inr ⟨_, List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), rfl, Nat.mul_le_mul_left 24 hpl⟩⟩
+    have hk2 : CallKept rt S σ T pool wp tb cell sc openFrame taken a.ps m0 σ' sc.lines (batchOwn a (sp, proveStateBytes * cap) (pp, 24 * pcap) pcap) m' := by
+      rw [batchOwn, ite_neg h0]
+      exact hk'
+    exact ⟨(sp, proveStateBytes * cap), (pp, 24 * pcap), cap, pcap, ring_base H hAr hS hSr h hrt hk2 fun b hb ↦ mem_batch hb, ring_transcript H hS hSr h hrt hst, hew, ⟨hv, hcap, rfl⟩, ⟨hve, hpc, fun _ ↦ rfl⟩, hes⟩
 
 end
 

@@ -7,7 +7,7 @@ import ProverAsm.Runtime.X64.CallRuleTac
 # `build_leaves`' trampoline: a block's `fill`
 
 `block_step`: from a block's head, `fill` of the stage's first `len` slots (`FillSpec`), then the
-cut after it (`filled`, `Pf`), or a stop entry.
+cut after it (`filled`, `Pf`), or a refused allocation.
 
 The frame's ranges at a call from RSP the frame's base (`Ok.frameIn`, `Ok.offStackF`,
 `Ok.gotApartF`), and a call's writes as a step's (`Ok.rtW`, `stepW_call`).
@@ -151,11 +151,62 @@ theorem block_blkAt {d : DataMem} (hr : x.y.ReadsAt d) {g : Nat → BitVec 64} {
   rw [e, f31]
   exact (R.group hr hgrp).2.2.2 j _
 
-/-- **A block's head**: `fill`, then `filled`, or a stop entry. -/
+omit [Host] in
+/-- A block of a task's group, in the job's list. -/
+theorem blk_mem {g : Nat → BitVec 64} {ci j : Nat} (hC : BlockCtx x g ci j) :
+    ∃ (hg : (task x.y (tk g)).1 < x.y.groups.length) (hj : j < x.y.groups[(task x.y (tk g)).1].length),
+      blkOf x.y (tk g) j = x.y.groups[(task x.y (tk g)).1][j] := by
+  obtain ⟨-, -, -, -, ⟨hgrp, -, -, -⟩, ⟨hj, -, -, -⟩⟩ := hC
+  have hgl := grpOf_eq hgrp
+  exact ⟨hgrp, by rw [← hgl]; exact hj, by rw [blkOf_eq hj]; exact List.getElem_of_eq hgl _⟩
+
+/-- **A block's side** is one of the three. -/
+theorem Ok.side_lt (hx : Ok x) {g : Nat → BitVec 64} {ci j : Nat} (hC : BlockCtx x g ci j) : (blkOf x.y (tk g) j).side < 3 := by
+  obtain ⟨hg, hj, e⟩ := blk_mem hC
+  rw [e]
+  exact (hx.room.2.1 _ (List.getElem_mem hg) _ (List.getElem_mem hj)).1
+
+/-- A chunk's first row is far below `2 ^ 64`: its slots are in a side's leaves. -/
+theorem Ok.z0_small (hx : Ok x) {g : Nat → BitVec 64} {ci j : Nat} (hC : BlockCtx x g ci j) : z0Of x.y (tk g) ci + 3 < 2 ^ 64 := by
+  have hs := hx.side_lt hC
+  obtain ⟨hg, hj, e⟩ := blk_mem hC
+  have ht : (tk g) < x.stop := hC.2.1.2.1
+  have hci : ci < nchOf x.y (tk g) := hC.2.2.1.2.2.2.2.2.2.2.2.2
+  have htl : (tk g) < x.y.tasks.length := by have := hx.stopLe; omega
+  have hfit := hx.inv.2.2.2.2.2.2.2.1 (tk g) htl (blkOf x.y (tk g) j) (by
+    rw [e, ← task_eq htl, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hg]; exact List.getElem_mem hj) (z0Of x.y (tk g) ci) (by
+    rw [List.mem_range', ← task_eq htl]; exact ⟨ci, hci, rfl⟩)
+  have hnw := (hx.inv.2.2.2.2.2.2.2.2.2 0 (by decide) _ hs).2.1
+  unfold NoWrap at hnw
+  simp only [LeavesJob.levelLen, pow_zero, Nat.div_one] at hnw
+  omega
+
+/-- **`fill`'s inputs are in the job's** (`FillRoom`). -/
+theorem Ok.fillRoom (hx : Ok x) {g : Nat → BitVec 64} {ci j : Nat} (hC : BlockCtx x g ci j) {m : MachineData}
+    (hdi : reg m .rdi = g 31) (h8 : reg m .r8 = x.y.cp) :
+    FillRoom (blkOf x.y (tk g) j) (x.y.tps (task x.y (tk g)).1 j) (z0Of x.y (tk g) ci) (lenOf x.y (tk g)) x.y.cols x.y.cs x.y.inputs m := by
+  have hz := hx.z0_small hC
+  have hlen := lenOf_le x.y (tk g)
+  obtain ⟨hg, hj, e⟩ := blk_mem hC
+  have f31 : g 31 = off (x.y.bps (task x.y (tk g)).1) (88 * j) := hC.2.2.2.2.2.2.1
+  obtain ⟨-, hr2, hr3, hr4, hr5⟩ := hx.room
+  obtain ⟨-, hfew, hcov⟩ := hr2 _ (List.getElem_mem hg) _ (List.getElem_mem hj)
+  obtain ⟨hb, ht⟩ := hr3 _ hg
+  obtain ⟨ht1, ht2⟩ := ht j hj
+  have hnw := (R.group hx.reads0 hg).2.2.1
+  unfold NoWrap at hnw
+  unfold FillRoom
+  rw [e, hdi, h8, f31]
+  refine ⟨?_, fun i hi ↦ by rw [off_off]; exact hb _ (by omega), ht1, ht2, hr4, hr5, hfew, hz, by omega, fun t ht i hi z hzl ↦ hcov t ht i hi _ (by omega)⟩
+  unfold NoWrap
+  rw [toNat_off (by omega)]
+  omega
+
+/-- **A block's head**: `fill`, then `filled`, or a refused allocation. -/
 theorem block_step (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH block (Pb x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH filled (Pf x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH filled (Pf x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AllocStop st') st := by
   obtain ⟨ci, j, hC, hrt, hst, hdf⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA
@@ -204,11 +255,11 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S') {
   have hfr : 15552 + 24 * (s1B x t ci j).size < fsz + 8 := by rw [hout]; omega
   have hpre : FillPre x.rt x.S' σ (blkOf x.y t j) (x.y.tps (task x.y t).1 j) (z0Of x.y t ci)
       (s1B x t ci j) x.y.cols x.y.cs x.y.inputs st1.data := by
-    refine ⟨hx.rtPreF hrs hk1 hrtσ hown, hinp _ hr1, fun d hd ↦ hinp d (hx.reads fun p hp ↦
-      (hd p hp).trans (hin1 p hp)), by rw [e_rsi, f29, toNat_ofNat_lt hz],
+    refine ⟨hx.rtPreF hrs hk1 hrtσ hown, hinp _ hr1, by rw [e_rsi, f29, toNat_ofNat_lt hz],
       by rw [e_rcx, f33, toNat_ofNat_lt (by omega), hout],
       by rw [e_rdx]; exact hst1.2.1, by rw [e_r9, toNat_ofNat_lt hclL],
-      ⟨fun r hr' ↦ ?_, List.pairwise_singleton _ _⟩, fun p hp ↦ ?_, by call_rule (hm.df.trans hdf), fun c hc ↦ ?_⟩
+      ⟨fun r hr' ↦ ?_, List.pairwise_singleton _ _⟩, fun p hp ↦ ?_, by call_rule (hm.df.trans hdf), fun c hc ↦ ?_,
+      by rw [hout]; exact hx.fillRoom hC' e_rdi e_r8⟩
     · simp only [List.mem_singleton] at hr'
       subst hr'
       rw [e_rdx]
@@ -216,7 +267,7 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S') {
         (by rw [stage, off_off]; exact (hx.frameByte (by omega)).2),
         hx.gotApartF hfr⟩
     · obtain ⟨hmp, hsr, ho, -⟩ := hx.inputOff hp
-      refine ⟨fun h ↦ ?_, fun h ↦ hsr (hx.calleeRet' hrs (scratch_ret h)),
+      refine ⟨by rw [hin1 p hp]; exact hmp, fun h ↦ ?_, fun h ↦ hsr (hx.calleeRet' hrs h),
         fun h ↦ hsr (by rw [e_rdx] at h; exact (hx.frameIn hfr h).1)⟩
       rcases hown p h with h | h
       · exact ho.1 h
@@ -225,7 +276,7 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S') {
       exact ⟨R.rodata hr1 c (List.mem_append_right _ hc), h.1, h.2.1, h.2.2⟩
   refine (frameCall hA rfl rfl rfl (hx.blockMap hA rfl rfl hC') hm hpc
       (Qc := FillPost x.rt x.S' σ (blkOf x.y t j) (z0Of x.y t ci) (s1B x t ci j) x.y.cols)
-      (fun m hPm ↦ hfs σ _ _ _ _ _ _ _ m hPm) hpre rfl
+      (fun m hPm ↦ (hfs σ _ _ _ _ _ _ _ m hPm).mono fun _ h ↦ h.imp_right (·.2)) hpre rfl
       (σ := []) (res := [(.rax, 40), (.rdx, 41)]) (p := 12) (clim := [(0, 15552, 64704)])
       e_block_filled (by decide) rfl rfl fun st2 hpost ↦ ?_).mono
     fun st2 h ↦ h.imp (fun h ↦ ⟨_, h, keep_gC (by simp) (by simp)⟩) id

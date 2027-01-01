@@ -34,7 +34,6 @@ structure CalD [Host] (Stp : MachineState → Prop) (rt : Runtime) (Sc : Nat) : 
   ext : ExtTo Stp rt Sc
   cc : CountColumnsSpec
   res : ResCapTo Stp rt Sc 40
-  mal : MallocSpec rt Sc
   offs : OffTo Stp rt Sc 0
   dropP : DropPairsTo Stp rt Sc
   free : FreeSpec rt Sc
@@ -90,7 +89,7 @@ theorem table_step (e : TailEnv Stp rt S Sc σ0 m0 k) (C : CalD Stp rt Sc) (hrow
   · exact .done _ (.inr h5)
   refine Eventually.bind (step515 e ht h5) fun st6 ⟨h, c, b, g6, h6⟩ ↦ ?_
   have hn := (nT_bd ht).1
-  exact (cols_run e hrows C.mal C.offs htau ht (nT t - 1) 0 h g6 st6 (by omega) h6).mono fun st7 h7 ↦
+  exact (cols_run e hrows C.offs htau ht (nT t - 1) 0 h g6 st6 (by omega) h6).mono fun st7 h7 ↦
     h7.imp_left fun ⟨hC2, g7, h8⟩ ↦ ⟨_, _, hC2, _, g7, h8⟩
 
 /-- The next table's head without the slice of the last one. -/

@@ -63,6 +63,34 @@ theorem push_size {env : Env} {n : Nat} (h71 : env.vars 71 = BitVec.ofNat 64 n) 
     rw [grpSize_ge8 hb]
     exact ⟨rfl, hsub 8 (by omega)⟩
 
+/-- **The split of a group passes its bounds check**: with slots left, neither the largest power of two up to their number nor the cap `8` under it
+is more than that number. -/
+theorem split_eval {env : Env} {n : Nat} (h71 : env.vars 71 = BitVec.ofNat 64 n) (hn : 0 < n) (hn64 : n < 2 ^ 64) :
+    (SBool.cmp .ult .W64 (.var 71) sizeS).eval env = false ∧
+      ((SBool.cmp .ult .W64 sizeS (.lit 8)).eval env = false → (SBool.cmp .ult .W64 (.var 71) (.lit 8)).eval env = false) := by
+  have hxn : (BitVec.ofNat 64 n).toNat = n := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
+  have hx : BitVec.ofNat 64 n ≠ 0 := fun h ↦ by
+    have h0 : n = 0 := by rw [← hxn, h]; rfl
+    omega
+  have hs := gsize_eval h71 hx
+  rw [hxn] at hs
+  have hle : 2 ^ Nat.log2 n ≤ n := Nat.log2_self_le (by omega)
+  have hsn : (BitVec.ofNat 64 (2 ^ Nat.log2 n)).toNat = 2 ^ Nat.log2 n := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have h8 : (BitVec.ofNat 64 8).toNat = 8 := rfl
+  have e1 : (SBool.cmp .ult .W64 (.var 71) sizeS).eval env = decide (n < 2 ^ Nat.log2 n) := by
+    show BitVec.ult (low .W64 (env.vars 71)) (low .W64 (sizeS.eval env)) = _
+    rw [low_W64, low_W64, hs, h71, BitVec.ult, hxn, hsn]
+  have e2 : (SBool.cmp .ult .W64 sizeS (.lit 8)).eval env = decide (2 ^ Nat.log2 n < 8) := by
+    show BitVec.ult (low .W64 (sizeS.eval env)) (low .W64 (BitVec.ofNat 64 8)) = _
+    rw [low_W64, low_W64, hs, BitVec.ult, hsn, h8]
+  have e3 : (SBool.cmp .ult .W64 (.var 71) (.lit 8)).eval env = decide (n < 8) := by
+    show BitVec.ult (low .W64 (env.vars 71)) (low .W64 (BitVec.ofNat 64 8)) = _
+    rw [low_W64, low_W64, h71, BitVec.ult, hxn, h8]
+  refine ⟨by rw [e1]; exact decide_eq_false (by omega), fun h ↦ ?_⟩
+  rw [e2] at h
+  have := of_decide_eq_false h
+  rw [e3]; exact decide_eq_false (by omega)
+
 omit [Kraken.Labels] in
 /-- A group's push's ghosts: the slots left, the size, the entry. -/
 theorem σgrp_ghosts (S : SState) (r : Reg64) :

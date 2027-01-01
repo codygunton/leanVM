@@ -578,8 +578,8 @@ theorem ring_leaf (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenIma
   refine ⟨⟨hk, fun q hq ↦ hsame q fun hx ↦ hq (.inr (.inl hx)), fun w hw' ↦ ?_, fun b hb ↦ List.mem_append_left _ hb⟩, ?_, rg .rbx (.lit 1) (by decide +kernel) rfl, ?_, ?_, ?_, word (o := 104) (.var 22) (x := a.ringBufs.claims) (by decide +kernel) rfl rfl⟩
   · exact ring_words hE hrs hl hn' w hw'
   · obtain ⟨⟨bs, hbs, hbs'⟩, hrest⟩ := hps
-    refine ⟨a.sponge, a.psBufs, ⟨rfl, rfl, hbs.1, rfl⟩, Eqs.proverState (own := taken) (fun i hi ↦ same' _ (hpsoff i hi)) (fun b hb q hq ↦ same' q fun hx ↦
-      H.stk_blocks hx ⟨b, List.mem_cons_of_mem _ hb, hq⟩) (fun x hx ↦ List.mem_append_right _ hx) ⟨⟨bs, hbs, hbs'⟩, hrest⟩, fun b hb ↦ List.mem_append_right _ hb⟩
+    exact Eqs.proverState (own := taken) (fun i hi ↦ same' _ (hpsoff i hi)) (fun b hb q hq ↦ same' q fun hx ↦
+      H.stk_blocks hx ⟨b, List.mem_cons_of_mem _ hb, hq⟩) (fun x hx ↦ List.mem_append_right _ hx) ⟨⟨bs, hbs, hbs'⟩, hrest⟩
   · have := rg .r14 (.ite (.cmp .ult .W64 (.var 26) (.var 21)) (.var 26) (.var 21)) (by decide +kernel) rfl
     rw [this]
     show (if CmpOp.ult.apply .W64 (BitVec.ofNat 64 a.stack.length) (BitVec.ofNat 64 (ringBlock a.μ a.layout)) then BitVec.ofNat 64 a.stack.length else BitVec.ofNat 64 (ringBlock a.μ a.layout)).toNat = _

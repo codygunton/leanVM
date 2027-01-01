@@ -36,7 +36,7 @@ variable [Host] {k kt : Nat} {rt : Runtime} {S Sr Ss Si off n : Nat} {σ0 : RtSt
 
 /-- **The build from its start (118) to `c1038` with no pool, with the setup's call and return named**, `n` threads detected: from the same start and no call of the setup is named, or from a moved start with the pool of the call `r`, or a stop. -/
 theorem cold_1038_call {Gs : MachineState → Prop} [∀ m, StopOk Stp (onFoot a m)]
-    (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+    (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line) m0)
     (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0)) (hl : ImageLink proveImage tb)
     (hc : ColdAt proveImage rt σ0 tb off line m0) (hup : PoolUpAt rt Si tb off (Disp.PlAt tb off) Gs) (hlt : n < 2 ^ 64)
@@ -63,7 +63,7 @@ theorem cold_1038_call {Gs : MachineState → Prop} [∀ m, StopOk Stp (onFoot a
 /-- **The build from its start (118) to `c1038` with no pool**, `n` threads detected: from the same start, or from a
 moved start with a pool, or a stop. -/
 theorem cold_1038 {Gs : MachineState → Prop} [∀ m, StopOk Stp (onFoot a m)] (hstop : ∀ e, Gs e → Stp e)
-    (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+    (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line) m0)
     (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0)) (hl : ImageLink proveImage tb)
     (hc : ColdAt proveImage rt σ0 tb off line m0) (hup : PoolUpAt rt Si tb off (Disp.PlAt tb off) Gs) (hlt : n < 2 ^ 64)

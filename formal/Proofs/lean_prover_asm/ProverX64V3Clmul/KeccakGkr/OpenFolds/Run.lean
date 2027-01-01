@@ -35,7 +35,7 @@ variable [Host] {k kn : Nat} {x : Ctx 1} {n : Nat} {bs : List (BitVec 64 × Nat)
 theorem epilogue (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : At x k 176 [] st) (hf : FoldsAt x.y x.start (x.stop - x.start) bs st.data.dmem) :
     Eventually (x.w.tr bs) (Done x bs) st := by
   have W := winsFr (bs := bs) hx h.mem
-  refine W.walk hp w176 (ret := 0) h.pc (frMatch h.rsp) ⟨trivial, trivial⟩ ⟨fun s ⟨h1, _, h3⟩ ↦ .done _ ⟨?_, ?_, fun g hg ↦ ?_, h1.df.trans h.df, ?_⟩, trivial⟩
+  refine W.walk hp w176 (ret := 0) h.pc (frMatch h.rsp) ⟨trivial, trivial⟩ ⟨fun s ⟨h1, _, h3⟩ ↦ .done _ ⟨?_, ?_, fun g hg ↦ ?_, h1.df.trans h.df, ?_, fun i hi ↦ ?_⟩, trivial⟩
   · refine h3.trans ?_
     have eB : x.B + BitVec.ofNat 64 208 = rspOf x.m0 := BitVec.sub_add_cancel _ _
     have hm0 : Mapped x.m0.dmem (rspOf x.m0) 8 := fun i hi ↦ by
@@ -65,6 +65,8 @@ theorem epilogue (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : At x 
     exact key p h1
   · have same := fun q ↦ Wins.byte (q := q) W h1 (lim := []) (by decide +kernel) fun _ h ↦ absurd h List.not_mem_nil
     exact hf.agree (fun _ _ _ _ ↦ same _) fun _ _ _ _ ↦ same _
+  · rw [show rspOf x.m0 = x.B + BitVec.ofNat 64 208 from (BitVec.sub_add_cancel _ _).symm, add_off]
+    exact (Wins.byte W h1 (lim := []) (by decide +kernel) fun _ h ↦ absurd h List.not_mem_nil).trans (h.mem.ret i hi)
 
 /-- **The prologue.** -/
 theorem entry_go (hx : x.Ok) (hp : Placed code k) : Eventually (x.w.tr []) (fun s ↦ AtHead x k x.start s ∧ ∀ q, x.W q → s.data.dmem.get? q = x.m0.dmem.get? q)

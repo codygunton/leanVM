@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Mle.FillTab.Contract
+public import ProverAsm.Contract.Commit.Room
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearEqTable
 
@@ -91,6 +92,11 @@ def EqTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
       (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p → ¬ InRange buf (24 * N) p) ∧
       (2 ≤ X.T → CallSince X.T X.p X.wp [] σ lines m.dmem σ' lines' m'.dmem) ∧
       NewLiveIn σ σ' X.T lines lines' [(buf, 24 * N)]
+
+/-- **`eq_table`'s contract with the stops `Stp`.** -/
+def EqTableIn [Host] (Stp : MachineState → Prop) (rt : Runtime) (Sc : Nat) (X : Disp) : Prop :=
+  ∀ S σ lines D r, ProverAsm.Contract.Commit.Room.SpecVia Stp (Kraken.label! Field.MultilinearEqTable.entryLabel)
+    (EqTabPre rt S Sc σ X lines D r) (EqTabPost rt S σ X lines D r)
 
 /-- **`eq_table`'s contract** (`EqTableSpec`): for every runtime state, workers' scratches, bytes
 `D` the dispatch may write, and `r`. -/

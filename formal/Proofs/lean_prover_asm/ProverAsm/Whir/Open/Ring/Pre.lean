@@ -214,11 +214,7 @@ theorem ring_now : RingOpenAt m.dmem a.ring a.ringBufs (ringBlock a.μ a.layout)
 
 omit H hE hI in
 /-- The `ProverState` holds the call's sponge. -/
-theorem state_now : Statement.Transcript.X64.StateAt m.dmem a.ps a.sponge := by
-  obtain ⟨sp, bufs, hh, ⟨⟨bytes, ⟨hb, spare, hs, he⟩, hb'⟩, -⟩, -⟩ := h.transcript
-  refine ⟨bytes, ⟨Nat.le_trans (Nat.le_of_eq hh.nPending) hb, spare, hs, ?_⟩, hb'⟩
-  rw [he, ← hh.state, ← hh.nPending, ← hh.ground]
-  rfl
+theorem state_now : Statement.Transcript.X64.StateAt m.dmem a.ps a.sponge := h.state.1
 
 
 omit hE hI
