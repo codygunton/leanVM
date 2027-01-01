@@ -441,6 +441,47 @@ blocks and `ok` (its contract does not say).
 5. The row's obligations (Main): the pool block is never freed (`block_run`'s `hnf`); library calls keep live blocks
    (`hnh`; true by C's contract, may become a clause like own-monotone); `Spawn` keeps live blocks and `ok`.
 
+## Step 2, thirteenth part (worker `ThreadPool12`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done:**
+- **The joint rely in the window** (`6e33a0fa9d`, then `155c9f1b02`, `cf1314b64f`): `site_keeps`/`site_dispatch`/
+  `repl_worker_drain_disp` ask `hC`, `hCo`-side `hCc` only at the moves of `[a, b)` (before `a` thread 0 stores the
+  counter); a thread out of `drain` may name `WrE` (what its `drain` left in its buffer) beside `Wo` once it entered
+  `drain` in the window (`WrS`, `RdS` the footprints; `hB0` over `KpD`, both threads); a phase `Q` (the dispatcher
+  at its site's code) joins the induction with a rely `Rq` of its own (`hAq`, `hBq`); `feet_upto` passes the
+  footprints before a move to `hA` and `hC`, so `hAq`/`hC` get every thread's footprint before `m`.
+- **Thread 0 through the window** (`a043e129d9` `Pool/Pos0.lean`, `155c9f1b02` `Pool/Site0Run.lean`): `own_step`;
+  `OpenPos`/`open_next`/`open_start`/`open_upto` (in `QuietOpen`'s `J` on its view, its buffer the opening's stores
+  to `exited`/entry word and `OpenW`, under `OthersOpen`); `WaitPos`/`wait_next`/`wait_upto` (in `QuietWait`'s `I`,
+  under `OthersWait`); `wrE_after`; `site0_q` = `site_dispatch`'s `hAq` for thread 0: `Q 0` is `[s, n 0) ∪ [e₀, b)`,
+  `Rq 0` gives `OthersOpen`/`OthersWait` of its views, its buffer in the wait what its `drain` left (`WrE`). Premises
+  left in `site0_q`: `hwake` (the futex wake's footprint and `OpenPos` after it: `foot_wake` gives the footprint;
+  after the call `QuietOpen.quiet`'s fourth case gives `J` from `RetOf`, to be lifted as `own_step` with
+  `FutexCalls`' post), `hI` (at `e₀` thread 0 in `I`: `QuietWait.enter` from `EndedT` and `drain`'s end facts),
+  `hnd`/`hout` (no early `drain` entry / `out`: from `J`/`I` and the window's ends).
+  `site0_apart` (`31dd2bac8c`): `hCo`/`hCr`/`hCc` for thread 0 from where its writes (`Z`) and reads (`Zr`) lie.
+- **Workers** (`cf1314b64f`, `31dd2bac8c`, `Pool/WFoot.lean`): `ret_foot` (`WPos.ret`: at the exit, back from `drain`
+  and no step since, reads/writes only `exited`, buffer `WrE`), `bufIn_still`, `wpos_foot` (the walked places,
+  else `WLater`: `drain`, exit, stop, off).
+
+**Left, in order:**
+1. `hBq` for thread 0: `OthersOpen`/`OthersWait` of its view from the others' footprints (`WrS`): their writes off
+   `OpenKeep`/its slots, the pool's bytes staying mapped, `Woken` (Start line: the workers' start code writes the
+   array entries), entry word only by joins while open, `Waited` kept (`exited` only by exits).
+2. The `hC` assembly at a site: workers by `wpos_foot`/`ret_foot`/`foot_exit`, a worker in `drain` out of the
+   dispatch window (`WLater.drain` before `n i` is another dispatch's `drain`: needs the window covering it), the
+   paths not walked (`OffBuf` and footprints from PoolOff's `off_foot`, Off.lean not on main).
+3. `ParkAt` at 69 (PoolOff2's `Off.lean` a-pooloff `02618c7861`, final): `rspOf = sp`, R14 `p`, RBX `syscall`, RBP
+   `__errno_location`, DF clear, words at `sp+16` (cura), `sp+56` (q56), `sp+64` = R13. From the loop's asm
+   (233734-): between 55 and 210 the loop writes no RBX, RBP, no frame word at 16/56; `movq %r13, 64(%rsp)` at the
+   spin's head (55) is the only write of 64; R13 changes only at `movq %r12, %r13` (after 191/207), before 55. So a
+   `WRegs` (RBX, RBP, DF, words 16/56 on the view; at 56-69 `word(sp+64) = R13`) carried by `WPos`'s places: the
+   walks' leaves (`Match.regs` with `.reg .rbx` etc., `Match.mem` for the words, `Match.df`), `drain` (`EndedT`,
+   callee-saved; DF from `EndsAt`'s fourth clause, dropped by `Ended`: keep it; the frame words: `drain` writes below
+   `sp - 8`, needs its footprint in `WPos.drain`), the others by `W.frame`. PoolOff2's back clause gives all of them
+   at 66/195 (never 55). From the start: `StartOff`.
+4. The rest of the twelfth part's items 4 and 5 stand.
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):
