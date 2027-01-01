@@ -430,7 +430,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => (st.pc = label! openLabel ∧ reg st.data rdi = ps ∧ ∃ σ' ptrs rb, StateBuffers σ' st.data ps sp proof openings ∧ stackArg st.data 1 = (finishClaims l bus tables rPi pi ++ [ood]).length ∧ StackClaim
+- Eventually (_root_.step1 exe) (fun st => (st.pc = label! openLabel ∧ reg st.data rdi = ps ∧ ∃ σ' ptrs rb, StateBuffers σ' st.data ps sp proof openings ∧ stackArg st.data 1 = (finishClaims l bus tables rPi pi ++ [ood]).length ∧ StackClaim
 -/
 
 def w3C1001 : Row := Row.gid {
@@ -490,7 +490,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => (st.pc = label! openLabel ∧ ∃ σ' args, OpenPre rt S σ' threads pool wp tb cell sc args st.data ∧ args.ps = a.ps ∧ args.sponge = a.sponge ∧ args.proof = a.proof ∧ args.openings = a.openings ∧ args.
+- Eventually (_root_.step1 exe) (fun st => (st.pc = label! openLabel ∧ ∃ σ' args, OpenPre rt S σ' threads pool wp tb cell sc args st.data ∧ args.ps = a.ps ∧ args.sponge = a.sponge ∧ args.proof = a.proof ∧ args.openings = a.openings ∧ args.
 -/
 
 def w3C1002 : Row := Row.gid {
@@ -576,7 +576,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => st.pc = addrOf (cuts.openBase + 1627) ∧ (fun m m' => RingPost rt S σ openRingLoc a.sponge a.point a.slices m m' ∧ ProverStateAt m'.dmem a.ps (sampledN a.sponge 16).2 a.proof a.openings a.psBufs) m
+- Eventually (_root_.step1 exe) (fun st => st.pc = addrOf (cuts.openBase + 1627) ∧ (fun m m' => RingPost rt S σ openRingLoc a.sponge a.point a.slices m m' ∧ ProverStateAt m'.dmem a.ps (sampledN a.sponge 16).2 a.proof a.openings a.psBufs) m
 -/
 
 def w3C1003 : Row := Row.gid {
@@ -639,7 +639,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => (st.pc = label! recursiveLabel ∧ ∃ σ' args, RecPre rt S σ' threads pool wp tb cell sc args st.data ∧ args.B = initialBasis a.stack.toArray a.μ (a.μ - 6) (map (fun d => have c := pointOf a.μ d; { o
+- Eventually (_root_.step1 exe) (fun st => (st.pc = label! recursiveLabel ∧ ∃ σ' args, RecPre rt S σ' threads pool wp tb cell sc args st.data ∧ args.B = initialBasis a.stack.toArray a.μ (a.μ - 6) (map (fun d => have c := pointOf a.μ d; { o
 -/
 
 def w3C1004 : Row := Row.gid {
@@ -697,7 +697,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => st.pc = label! ".LWhirRecursiveProverWithPreparedBasis_132" ∧ (fun m m' => ∃ σ', have oldVecs := [off (loc.lanes m) 160, off (loc.lanes m) 184, off (loc.lanes m) 208]; have blocks := filter (fun b
+- Eventually (_root_.step1 exe) (fun st => st.pc = label! ".LWhirRecursiveProverWithPreparedBasis_132" ∧ (fun m m' => ∃ σ', have oldVecs := [off (loc.lanes m) 160, off (loc.lanes m) 184, off (loc.lanes m) 208]; have blocks := filter (fun b
 -/
 
 def w3C1005 : Row := Row.gid {
@@ -764,7 +764,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => st.pc = label! ".LWhirRecursiveProverWithPreparedBasis_343" ∧ (fun m m' => ∃ lr' claim rs sp' proof' σ', driveSS (level0Loop (laneDriver terms) 6 lr target []) sp proof = some ((lr', claim, rs), s
+- Eventually (_root_.step1 exe) (fun st => st.pc = label! ".LWhirRecursiveProverWithPreparedBasis_343" ∧ (fun m m' => ∃ lr' claim rs sp' proof' σ', driveSS (level0Loop (laneDriver terms) 6 lr target []) sp proof = some ((lr', claim, rs), s
 -/
 
 def w3C1005Six : Row := Row.gid {
@@ -839,7 +839,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- c2:Eventually (step1 exe) (fun st => (st.pc = cuts.nonterminalGrind.pc ∧ reg st.data rdi = ps ∧ ∃ p' w' rs claim' sp' proof' σ' spOut, driveSS (if level = 0 then ret (p, w, [], claim) else foldRounds p w claim current.fold) sp pro
+- c2:Eventually (_root_.step1 exe) (fun st => (st.pc = cuts.nonterminalGrind.pc ∧ reg st.data rdi = ps ∧ ∃ p' w' rs claim' sp' proof' σ' spOut, driveSS (if level = 0 then ret (p, w, [], claim) else foldRounds p w claim current.fold) sp pro
 -/
 
 def w3C1006 : Row := Row.gid {
@@ -913,7 +913,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- c2:Eventually (step1 exe) (fun st => (st.pc = cuts.nonterminalGrind.pc ∧ reg st.data rdi = ps ∧ ∃ p' w' rs claim' sp' proof' σ' spOut, driveSS (if level = 0 then ret (p, w, [], claim) else foldRounds p w claim current.fold) sp pro
+- c2:Eventually (_root_.step1 exe) (fun st => (st.pc = cuts.nonterminalGrind.pc ∧ reg st.data rdi = ps ∧ ∃ p' w' rs claim' sp' proof' σ' spOut, driveSS (if level = 0 then ret (p, w, [], claim) else foldRounds p w claim current.fold) sp pro
 -/
 
 def w3C1006Later : Row := Row.gid {
@@ -976,7 +976,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => match grind keccakF1600 (transcriptState sp proof openings) queryGrindingBits with | none => (st.pc = if terminal = true then label! ".LWhirRecursiveProverWithPreparedBasis_1380" else label! ".LWh
+- Eventually (_root_.step1 exe) (fun st => match grind keccakF1600 (transcriptState sp proof openings) queryGrindingBits with | none => (st.pc = if terminal = true then label! ".LWhirRecursiveProverWithPreparedBasis_1380" else label! ".LWh
 -/
 
 def w3C1007 : Row := Row.gid {
@@ -1020,7 +1020,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => match grind keccakF1600 (transcriptState sp proof openings) queryGrindingBits with | none => (st.pc = if terminal = true then label! ".LWhirRecursiveProverWithPreparedBasis_1380" else label! ".LWh
+- Eventually (_root_.step1 exe) (fun st => match grind keccakF1600 (transcriptState sp proof openings) queryGrindingBits with | none => (st.pc = if terminal = true then label! ".LWhirRecursiveProverWithPreparedBasis_1380" else label! ".LWh
 -/
 
 def w3C1007Terminal : Row := Row.gid {
@@ -1060,7 +1060,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun fetched => fetched.pc = cuts.l0Rows.next ∧ (∃ ptr, VecKAt fetched.data.dmem (off (rspOf m) 256) ptr (flatMap (stackTree a.μ a.ρ a.stack).word (fetchedPositions (cutOf (stackTree a.μ a.ρ a.stack) …
+- Eventually (_root_.step1 exe) (fun fetched => fetched.pc = cuts.l0Rows.next ∧ (∃ ptr, VecKAt fetched.data.dmem (off (rspOf m) 256) ptr (flatMap (stackTree a.μ a.ρ a.stack).word (fetchedPositions (cutOf (stackTree a.μ a.ρ a.stack) …
 -/
 
 def w3C1008 : Row := Row.gid {
@@ -1113,7 +1113,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun entered => entered.pc = addrOf cuts.ligeroBase ∧ (retOf entered.data = if terminal = true then cuts.terminalOpen.next else cuts.nonterminalOpen.next) ∧ Eventually (step1 exe) (fun fetched => fetched.pc 
+- Eventually (_root_.step1 exe) (fun entered => entered.pc = addrOf cuts.ligeroBase ∧ (retOf entered.data = if terminal = true then cuts.terminalOpen.next else cuts.nonterminalOpen.next) ∧ Eventually (_root_.step1 exe) (fun fetched => fetched.pc 
 -/
 
 def w3C1009 : Row := Row.gid {
@@ -1171,7 +1171,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun entered => entered.pc = addrOf cuts.ligeroBase ∧ (retOf entered.data = if terminal = true then cuts.terminalOpen.next else cuts.nonterminalOpen.next) ∧ Eventually (step1 exe) (fun fetched => fetched.pc 
+- Eventually (_root_.step1 exe) (fun entered => entered.pc = addrOf cuts.ligeroBase ∧ (retOf entered.data = if terminal = true then cuts.terminalOpen.next else cuts.nonterminalOpen.next) ∧ Eventually (_root_.step1 exe) (fun fetched => fetched.pc 
 -/
 
 def w3C1009Terminal : Row := Row.gid {
@@ -1234,7 +1234,7 @@ The variables, and how each is read from the record:
 What the theorem claims besides (not premises; the states are not checked):
 
 - c1:glue w claim [(eq, ood), (queryTableA p.size.log2 qs (powers lam qs.length), foldl (fun s x => match x with | (i, wt) => s + wt * foldRow (rows.extract (i * 2 ^ level.fold) ((i + 1) * 2 ^ level.fold)).toList rs) 0 ((range qs.le
-- c2:Eventually (step1 exe) (fun st => st.pc = label! ".LWhirRecursiveProverWithPreparedBasis_339" ∧ (fun m m' => VecEOf m'.dmem (off (rspOf m) 496) p.toList ∧ EsAt m'.dmem (ofNat 64 (wordOf m'.dmem (off (rspOf m) 464) 8)) (zipWit …
+- c2:Eventually (_root_.step1 exe) (fun st => st.pc = label! ".LWhirRecursiveProverWithPreparedBasis_339" ∧ (fun m m' => VecEOf m'.dmem (off (rspOf m) 496) p.toList ∧ EsAt m'.dmem (ofNat 64 (wordOf m'.dmem (off (rspOf m) 464) 8)) (zipWit …
 -/
 
 def w3C1010 : Row := Row.gid {
@@ -1302,7 +1302,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => (st.pc = cuts.recursiveCall.next ∧ rspOf st.data = rspOf m + 7824#64 ∧ match grind keccakF1600 (addScalars keccakF1600 (transcriptState sp proof openings) p.toList) queryGrin …
+- Eventually (_root_.step1 exe) (fun st => (st.pc = cuts.recursiveCall.next ∧ rspOf st.data = rspOf m + 7824#64 ∧ match grind keccakF1600 (addScalars keccakF1600 (transcriptState sp proof openings) p.toList) queryGrin …
 -/
 
 def w3C1011 : Row := Row.gid {
@@ -1359,7 +1359,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ OpenPost rt S σ threads pool wp cell tb sc a m st.data ∧ (Accepts a.program (some a.script) a.sponge a.trees → match proveFrom keccakF1600 a.prog
+- Eventually (_root_.step1 exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ OpenPost rt S σ threads pool wp cell tb sc a m st.data ∧ (Accepts a.program (some a.script) a.sponge a.trees → match proveFrom keccakF1600 a.prog
 -/
 
 def w3C1012 : Row := Row.gid {

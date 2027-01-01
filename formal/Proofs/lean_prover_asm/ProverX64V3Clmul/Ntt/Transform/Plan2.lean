@@ -165,7 +165,7 @@ end
 /-! ## The walks' checks -/
 
 /-- `num_ntts` at `64(%rsp)`, four bytes: the divisor at 156. -/
-abbrev div156 : RegOrMem .W32 := .mem ⟨some (.reg .rsp), none, .int64 64⟩
+abbrev div156 : RegOrMem .W32 := .mem ⟨some (.reg .rsp), none, .int64 64, none⟩
 
 /-- `w140`'s state at 156: the L2 budget (RAX), `0` (RDX) and the divisor, `num_ntts`'s four low bytes. -/
 theorem w140_regs : w140.S1.reg .rax = some (.lit 131072) ∧ w140.S1.reg .rdx = some (.lit 0) ∧

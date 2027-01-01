@@ -89,7 +89,7 @@ theorem cX_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
       (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    step1 Host.exe s0 (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
+    _root_.step1 Host.exe s0 (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
       (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own) ∧
       g' 25 = g 25) := by
   have hrt := apre_rt h

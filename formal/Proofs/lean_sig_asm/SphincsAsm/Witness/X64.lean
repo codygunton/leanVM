@@ -190,12 +190,12 @@ private def d8 : DataMem := storeBytes d7 (0x99e7e0 : BitVec 64) (Int.toBytes 8 
 private def dm : DataMem := storeBytes d8 (0x99c078 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "sphincs_verify").toBitVec.toInt)
 
 /-- Entry state of `sphincs_verify` and `sphincs_verify_bool`. -/
-private def sv : MachineData := { regs := { rsp := rsp, rdi := pk, rsi := msg, rdx := sig }, dmem := dm }
+private def sv : MachineData := { fsBase := 0, regs := { rsp := rsp, rdi := pk, rsi := msg, rdx := sig }, dmem := dm }
 /-- Entry state of `sphincs_verify_checked` with rejected arguments (every argument register zero). -/
-private def si : MachineData := { regs := { rsp := rsp }, dmem := dm }
+private def si : MachineData := { fsBase := 0, regs := { rsp := rsp }, dmem := dm }
 /-- Entry state of `sphincs_verify_checked` with valid arguments. -/
 private def sc : MachineData :=
-  { regs := { rsp := rsp, rdi := pk, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 6772 }, dmem := dm }
+  { fsBase := 0, regs := { rsp := rsp, rdi := pk, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 6772 }, dmem := dm }
 
 private theorem rcLen : roundConstsBytes.length = 192 := by decide +kernel
 

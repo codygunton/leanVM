@@ -106,6 +106,7 @@ theorem slot_rg {l : Label} (hl : l ∈ slotSyms) : NoWrap (gotAddr l) 8 ∧ ∀
 
 /-- The setup's entry: RSP at `0x40000008`. The callee-saved registers hold what the dispatch site after it uses (`siteCode`). -/
 def mS : MachineData where
+  fsBase := 0
   regs := { rsp := 0x40000008, rbx := 0x10000080, r12 := 0x8000000000000000, r13 := 0x9000, r14 := 0x9100, r15 := 2 }
   dmem := mem
 
@@ -373,8 +374,8 @@ theorem setup_returns : PoolInitPre (wrt 64) 64 (BitVec.ofNat 64 tlsBase) σ0 2 
   rwa [host_counter]
 
 /-- One step of a program that does not fail has a next state. -/
-theorem step_state {e : Executable} {st : MachineState} {Q : MachineState → Prop} (h : step1 e st Q) : ∃ st', Q st' := by
-  unfold step1 at h
+theorem step_state {e : Executable} {st : MachineState} {Q : MachineState → Prop} (h : _root_.step1 e st Q) : ∃ st', Q st' := by
+  unfold _root_.step1 at h
   generalize Executable.step e st .done = E at h
   induction E with
   | done a => exact ⟨a, h⟩
@@ -384,19 +385,21 @@ theorem step_state {e : Executable} {st : MachineState} {Q : MachineState → Pr
   | require_exec_access _ _ ih => exact ih () h
   | _ => exact h.elim
 
-/-- A run that must reach `Q` reaches a state of it. -/
-theorem reached {e : Executable} {st : MachineState} {Q : MachineState → Prop} (h : Eventually (step1 e) Q st) : ∃ st', Q st' := by
-  induction h with
-  | done s hs => exact ⟨s, hs⟩
-  | step s Q' hs _ ih =>
-    obtain ⟨s', hs'⟩ := step_state hs
-    exact ih s' hs'
+/-- A run that must reach `Q` reaches a state of it, if it starts with the thread's base. -/
+theorem reached {e : Executable} {st : MachineState} {Q : MachineState → Prop} (hb : st.data.fsBase = Host.tp) (h : Eventually (step1 e) Q st) : ∃ st', Q st' := by
+  have key : ∀ {s P}, Eventually (_root_.step1 e) P s → ∃ s', P s' := fun h ↦ by
+    induction h with
+    | done s hs => exact ⟨s, hs⟩
+    | step s Q' hs _ ih =>
+      obtain ⟨s', hs'⟩ := step_state hs
+      exact ih s' hs'
+  exact (key (eventually_of_step1At h hb)).imp fun _ h ↦ h.1
 
 /-- **The contract's post for two threads holds of a real end**: some memory `m'` that the setup leaves from `mS` meets it, with `COUNTER`
 at `2`. -/
 theorem setup_end : ∃ (m' : MachineData) (σ' : RtState) (p wp : BitVec 64), WordAt m'.dmem (addrOf threadCounterLabel) 8 2 ∧
     p.toNat % 128 = 0 ∧ PoolPost (wrt 64) 64 0 σ0 2 mS m' σ' p wp ∧ ∀ q, WorkerMem σ' wp 2 σ'.tls m'.dmem q → ¬ σ'.own q := by
-  obtain ⟨st, -, -, h1, σ', p, wp, ⟨h0, -⟩, h2, -, -, -, -, h3⟩ := reached setup_returns.2.2
+  obtain ⟨st, -, -, h1, σ', p, wp, ⟨h0, -⟩, h2, -, -, -, -, h3⟩ := reached host_tp.symm setup_returns.2.2
   exact ⟨st.data, σ', p, wp, h1, h0, h2, h3⟩
 
 #guard_axioms setup_returns

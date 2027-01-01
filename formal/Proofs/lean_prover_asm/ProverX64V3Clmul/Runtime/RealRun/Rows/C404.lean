@@ -37,7 +37,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims; look for a premise that hides in it (an existence, a disjunction):
 
-- claim Eventually (step1 exe) (fun st => AtStop st ∨ (ReadsLanes c.T c.a.N c.a.numNtts c.a.start ∧ ∃ g, c.AtTls k g st) ∨ ¬ReadsLanes c.T c.a.N c.a.numNtts c.a.start ∧ c.a.windowRows = 2 ^ c.a.N ∧ c.TpEnd k c.inTask st ∧ ∀ r < 2 ^ (c.a.N - c.a.start), ∀ l < c.a.numNtts, BytesAt st.data.dmem (Stat …
+- claim Eventually (_root_.step1 exe) (fun st => AtStop st ∨ (ReadsLanes c.T c.a.N c.a.numNtts c.a.start ∧ ∃ g, c.AtTls k g st) ∨ ¬ReadsLanes c.T c.a.N c.a.numNtts c.a.start ∧ c.a.windowRows = 2 ^ c.a.N ∧ c.TpEnd k c.inTask st ∧ ∀ r < 2 ^ (c.a.N - c.a.start), ∀ l < c.a.numNtts, BytesAt st.data.dmem (Stat …
 
 `Call.Parts` and `Call.Entry` are predicates of the call `c`, read off the state at `transform`'s entry (`W2Ntt.lean`): the placements, the stacks the row chooses (`tfS`), `CallerMem` and `DispatchOff` for the keys of `Call.Entry` that follow from them, and the state clauses of `TransformPre`.
 -/

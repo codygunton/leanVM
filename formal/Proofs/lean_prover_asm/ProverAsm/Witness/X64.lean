@@ -114,13 +114,13 @@ private def d9 : DataMem := storeBytes d8 (0x80000 : BitVec 64) (Int.toBytes 8 (
 private def dm : DataMem := storeBytes d9 (0x80008 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "memcpy").toBitVec.toInt)
 
 /-- Entry state of `transcript_new`. -/
-private def sn : MachineData := { regs := { rsp := rsp, rdi := fs, rsi := ivA, rdx := inputA }, dmem := dm }
+private def sn : MachineData := { fsBase := 0, regs := { rsp := rsp, rdi := fs, rsi := ivA, rdx := inputA }, dmem := dm }
 /-- Entry state of `transcript_observe`. -/
-private def so : MachineData := { regs := { rsp := rsp, rdi := fs, rsi := scalarA }, dmem := dm }
+private def so : MachineData := { fsBase := 0, regs := { rsp := rsp, rdi := fs, rsi := scalarA }, dmem := dm }
 /-- Entry state of `transcript_sample`. -/
-private def ss : MachineData := { regs := { rsp := rsp, rdi := fs, rsi := outA }, dmem := dm }
+private def ss : MachineData := { fsBase := 0, regs := { rsp := rsp, rdi := fs, rsi := outA }, dmem := dm }
 /-- Entry state of `transcript_absorb_nonce`. -/
-private def sa : MachineData := { regs := { rsp := rsp, rdi := fs, rsi := nonceV }, dmem := dm }
+private def sa : MachineData := { fsBase := 0, regs := { rsp := rsp, rdi := fs, rsi := nonceV }, dmem := dm }
 
 private theorem rcLen : roundConstsBytes.length = 192 := Transcript.roundConstsSize_eq
 

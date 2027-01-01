@@ -140,7 +140,7 @@ structure SinkCodeStepsOnceTo [Kraken.Labels] (StpS : MachineState → Prop) (Ba
     Eventually (RunStepIn exe rt.loose (Rd c i m0 b s) (Wr c i m0 b s))
       (fun st₁ ↦ StpS st₁ ∨
         (b + 1 < (segs c i).length ∧ ∃ x ∈ L st.data.dmem, AtomicAt exe [x] st₁ ∧
-          step1 exe st₁ fun st' ↦ At c i m0 (b + 1) γ on st' s' ∧ GhostStep c.worker γ γ st.data.dmem st'.data.dmem ∧
+          _root_.step1 exe st₁ fun st' ↦ At c i m0 (b + 1) γ on st' s' ∧ GhostStep c.worker γ γ st.data.dmem st'.data.dmem ∧
             SameOutside st.data.dmem st'.data.dmem fun q ↦ Wr c i m0 b s q ∨ InRange x.1 x.2 q) ∨
         SegEnd exe (rt.at γ.rt) tb on (Rd c i m0 b s) (Wr c i m0 b s) oR oW held Sh st₁ fun fr on' st' ↦
           (∀ q, ¬ fr q) ∧ ∃ γ', At c i m0 (b + 1) γ' on' st' s' ∧

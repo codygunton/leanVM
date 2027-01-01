@@ -15,10 +15,10 @@ open NativeRustcX64 ProverAsm.Runtime
 
 /-- The instruction `i`, spanning `p`, accesses the `w` bytes at `a` by a LOCKED access: a `lock`-prefixed
 read-modify-write or an `xchg` with memory (atomic without a prefix). These also drain the store buffer. -/
-def Locked [Kraken.Labels] (i : Instr) (regs : Reg64s) (p : Std.Rco Int64) (a : BitVec 64) (w : Nat) : Prop :=
+def Locked [Kraken.Labels] (i : Instr) (regs : Reg64s) (fs : UInt64) (p : Std.Rco Int64) (a : BitVec 64) (w : Nat) : Prop :=
   match i with
-  | .regular as ow (.lock _ e) => ow.bytes = w ∧ operandAddr as e regs p = a
-  | .regular as ow (.xchg (.mem e) _) => ow.bytes = w ∧ operandAddr as e regs p = a
+  | .regular as ow (.lock _ e) => ow.bytes = w ∧ operandAddr as e regs fs p = a
+  | .regular as ow (.xchg (.mem e) _) => ow.bytes = w ∧ operandAddr as e regs fs p = a
   | _ => False
 
 /-- An `mfence`. -/
@@ -46,7 +46,7 @@ def InstrAt (exe : Executable) (st : MachineState) (P : Instr → Std.Rco Int64 
 
 /-- The instruction at `st` drains the store buffer: a locked access or an `mfence`. -/
 def FlushAt [Kraken.Labels] (exe : Executable) (st : MachineState) : Prop :=
-  InstrAt exe st fun i p ↦ (∃ a w, Locked i st.data.regs p a w) ∨ MFence i
+  InstrAt exe st fun i p ↦ (∃ a w, Locked i st.data.regs st.data.fsBase p a w) ∨ MFence i
 
 /-- **The instruction at `st` orders the streaming stores before it ahead of every later store**: an `sfence`
 (Intel SDM vol. 3A, 11.10; AMD64 APM vol. 2, 7.4.2), or one that drains the store buffer (`FlushAt`: an `mfence` or a

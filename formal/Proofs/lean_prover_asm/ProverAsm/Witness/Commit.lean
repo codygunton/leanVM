@@ -987,7 +987,7 @@ theorem mapped_panicRc :
 /-! ## `twiddle` -/
 
 def sTw : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspTw, rdi := UInt64.ofBitVec nttP, rsi := 0, rdx := 0 }, dmem := dm }
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspTw, rdi := UInt64.ofBitVec nttP, rsi := 0, rdx := 0 }, dmem := dm }
 
 /-- **`twiddle(0, 0)` of `standard(1)`'s preconditions hold.** -/
 theorem twiddle_pre : TwiddlePre 1 0 0 sTw := by
@@ -1001,7 +1001,7 @@ theorem twiddle_pre : TwiddlePre 1 0 0 sTw := by
 /-! ## `run_layers` -/
 
 def sRl : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspRl, rdi := UInt64.ofBitVec nttP, rsi := 0x20000, rdx := 2,
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspRl, rdi := UInt64.ofBitVec nttP, rsi := 0x20000, rdx := 2,
               rcx := 0, r8 := 0, r9 := 1 },
     dmem := dm }
 
@@ -1346,7 +1346,7 @@ theorem inlineDispatchPre (m : MachineData) (hd : m.dmem = dm) (vs : List (Label
   exact ⟨rodataSafe _ hb (mapped_regions_append hm mapped_tls), hsc, tlsIndex_m.1, tlsIndex_m.2, inTask_m⟩
 
 def sTr : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspTr, rdi := 0x36000, rsi := UInt64.ofBitVec nttP, rdx := 0x30000,
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspTr, rdi := 0x36000, rsi := UInt64.ofBitVec nttP, rdx := 0x30000,
               rcx := 1, r8 := 0x32000, r9 := 0x34000 },
     dmem := dm }
 
@@ -1579,7 +1579,7 @@ theorem sinkJob_clauses {S : Nat} {job : Job} {cell : BitVec 64} {Inv : DataMem 
 /-! ## `rows` -/
 
 def sRo : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspRo, rdi := 0x40000, rsi := UInt64.ofBitVec nttP, rdx := 0x41000,
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspRo, rdi := 0x40000, rsi := UInt64.ofBitVec nttP, rdx := 0x41000,
               rcx := 0x42000, r8 := 1, r9 := 0x43000 },
     dmem := dm }
 
@@ -1666,7 +1666,7 @@ theorem fragmentFrame8 (rs : List (BitVec 64 × Nat)) {ix : List (BitVec 64 × N
 /-- A state whose RSP is at `0x81000`, the start of `FROBENIUS`'s 6144 bytes: a mapped region of more than `2888`
 bytes, `0` modulo `16`, apart from the GOT, `TOPOLOGY`, the pool and the scratch (`FragmentFrame` asks the frame
 only mapped). -/
-def sF : MachineData := { regs := { rsp := 0x81000 }, dmem := dm }
+def sF : MachineData := { fsBase := 0, regs := { rsp := 0x81000 }, dmem := dm }
 
 /-- **The enclosing frame at the deployed values** (`proveCommitLoc`'s): `prove_execution`'s `2888` bytes, the
 runtime's GOT slots (at `8 j` for the `j`-th of `runtimeSyms`) apart from it. -/
@@ -1679,7 +1679,7 @@ theorem fragmentFrame_prove :
     (stackOk0 sF 100 (by decide) rfl rfl (show 8 ≤ frobW.length by rw [length_frobW]; decide) (by decide))
     (by unfold OffStack NoWrap Apart; decide) (stackOffLive_of (by decide))
 
-def sC : MachineData := { regs := { rsp := UInt64.ofBitVec rspC }, dmem := dm }
+def sC : MachineData := { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspC }, dmem := dm }
 
 /-! Each of `CommitPre`'s checks on the long region list `rsC` is its own declaration, so that each
 declaration's elaboration stays within the default heartbeats. -/
@@ -1726,7 +1726,7 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
 /-- `ood_sample`'s start at `prove_execution`'s frame (`frameO`, at `rspO`): RBP and R13 the live-ins' values, R14
 the stack's length `1`. -/
 def sO : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspO, rbp := UInt64.ofNat rbpO, r13 := UInt64.ofNat r13O, r14 := 1 },
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspO, rbp := UInt64.ofNat rbpO, r13 := UInt64.ofNat r13O, r14 := 1 },
     dmem := dm }
 
 /-- The frame holds its bytes. -/
@@ -1811,7 +1811,7 @@ theorem ood_pre :
 
 open ProverAsm.Contract.Commit.MleEvalPar in
 def sM : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspM, rdi := 0x64000, rsi := 0x65000, rdx := 2, rcx := 0x66000, r8 := 1 },
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspM, rdi := 0x64000, rsi := 0x65000, rdx := 2, rcx := 0x66000, r8 := 1 },
     dmem := dm }
 
 open ProverAsm.Contract.Commit.MleEvalPar in
@@ -1865,7 +1865,7 @@ theorem mleEval_pre : MleEvalPre rt 0 σ 1 0x4000 0x5000 0x6000 scr (zs 2) [0] s
 
 /-! ## `standard` -/
 
-def sSt : MachineData := { regs := { rsp := UInt64.ofBitVec rspSt, rdi := 0x56000, rsi := 1 }, dmem := dm }
+def sSt : MachineData := { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspSt, rdi := 0x56000, rsi := 1 }, dmem := dm }
 
 /-- **`standard(1)`'s preconditions hold**: the result at `0x56000`, the tables in place. -/
 theorem standard_pre : StandardPre rt 0 σ 1 sSt :=

@@ -225,7 +225,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => st.pc = label! proveBalanceLabel ∧ (fun x m' => ∃ b, b.L = L ∧ ViewsAt a w q virtOut virtIn b m'.dmem ∧ b.InputsAt m' m'.dmem) m st.data ∨ AtStop st) { data := m, pc := addrOf (k + 3748) }
+- Eventually (_root_.step1 exe) (fun st => st.pc = label! proveBalanceLabel ∧ (fun x m' => ∃ b, b.L = L ∧ ViewsAt a w q virtOut virtIn b m'.dmem ∧ b.InputsAt m' m'.dmem) m st.data ∨ AtStop st) { data := m, pc := addrOf (k + 3748) }
 -/
 
 def w3C709 : Row := Row.gid {

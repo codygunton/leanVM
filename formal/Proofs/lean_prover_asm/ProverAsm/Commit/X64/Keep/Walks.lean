@@ -157,7 +157,7 @@ theorem plan_free : stFree (some 40) cQ.S = true ∧ stFree (some 41) cQ.S = tru
   decide +kernel
 
 /-- `row_words` at `192(%rsp)`, four bytes: the divisor at 3370. -/
-abbrev divMem : RegOrMem .W32 := .mem ⟨some (.reg .rsp), none, .int64 192⟩
+abbrev divMem : RegOrMem .W32 := .mem ⟨some (.reg .rsp), none, .int64 192, none⟩
 
 /-- The divisions at 3361 and 3422 (`divl %edi`) and at 3370 (`divl 192(%rsp)`). -/
 theorem code_divP : code[3361]? = some (divDir .W32 .rdi) ∧ code[3422]? = some (divDir .W32 .rdi) ∧

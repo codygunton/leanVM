@@ -19,7 +19,7 @@ open Kraken.X64 (Operation)
 
 /-- The displacement is a number. -/
 def numA : AddrExpr → Bool
-  | ⟨_, _, d⟩ => numK d
+  | ⟨_, _, d, _⟩ => numK d
 
 def numRm {w : Width} : RegOrMem w → Bool
   | .reg _ => true

@@ -44,8 +44,11 @@ def maskProg [Host] (M : Nat → Prop) [DecidablePred M] : Program := Host.prog.
 /-- The code at the address `a` is all masked, or there is none. -/
 def ExitAt [Host] (M : Nat → Prop) (a : Int64) : Prop := ∀ k, k < Host.prog.length → Host.addrOf k = a → 0 < Host.layout.size k → M k
 
-/-- **Steps that do not leave an address of `ExitAt`.** -/
-def stepOff [Host] (M : Nat → Prop) (st : MachineState) (next : MachineState → Prop) : Prop := ¬ ExitAt M st.pc ∧ step1 Host.exe st next
+/-- Kraken's steps that do not leave an address of `ExitAt`. -/
+def rawOff [Host] (M : Nat → Prop) (st : MachineState) (next : MachineState → Prop) : Prop := ¬ ExitAt M st.pc ∧ _root_.step1 Host.exe st next
+
+/-- **Steps of the run's thread that do not leave an address of `ExitAt`.** -/
+def stepOff [Host] (M : Nat → Prop) (st : MachineState) (next : MachineState → Prop) : Prop := st.data.fsBase = Host.tp → rawOff M st next
 
 end
 
@@ -100,10 +103,24 @@ end
 
 @[expose] public section
 
-/-- **The masked host.** -/
+/-- **The masked host**, beside the same library: an entry of the library has no code before or after. -/
 @[instance_reducible] def _root_.Host.mask (H : Host) (M : Nat → Prop) [DecidablePred M] : Host where
   prog := maskProg M
   layout := maskLayout M
+  tp := H.tp
+  refuses := H.refuses
+  library :=
+    { entry := H.library.entry
+      ans := H.library.ans
+      off := fun k d hd hz he ↦ by
+        rw [maskProg_getElem?] at hd
+        obtain ⟨d', hd', rfl⟩ := Option.map_eq_some_iff.1 hd
+        rw [mask_size] at hz
+        rw [mask_addr] at he
+        unfold maskAt
+        split
+        · trivial
+        · exact H.library.off k d' hd' hz he }
   addr_determines_offset j k h := by
     rw [mask_sizeBefore, mask_sizeBefore]
     rw [mask_addr, mask_addr] at h
@@ -154,16 +171,16 @@ variable [Host]
 
 /-- **A step at a directive of positive size.** -/
 theorem step_at {k : Nat} {d : Directive} (hd : Host.prog[k]? = some d) (hz : 0 < Host.layout.size k) {m : MachineData} {Q : MachineState → Prop} :
-    step1 Host.exe ⟨m, Host.addrOf k⟩ Q ↔
+    _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ Q ↔
       (@Directives.interp (Kraken.Executable.labels Host.exe) [{directive := d, size := Host.layout.size k}] m (Host.addrOf k) fun pc s ↦ .done ⟨s, pc⟩).All Q := by
-  unfold step1 _root_.Executable.step
+  unfold _root_.step1 _root_.Executable.step
   dsimp only
   rw [show Host.exe = Host.prog.toExecutable from rfl, Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog)
     (Host.directivesAtAddress_addrOf hd hz)]
 
 /-- **A step at an address with no code** changes nothing. -/
 theorem step_none {a : Int64} (h : ∀ k, k < Host.prog.length → Host.addrOf k = a → Host.layout.size k = 0) {m : MachineData} {Q : MachineState → Prop} :
-    step1 Host.exe ⟨m, a⟩ Q ↔ Q ⟨m, a⟩ := by
+    _root_.step1 Host.exe ⟨m, a⟩ Q ↔ Q ⟨m, a⟩ := by
   have hz : ZeroSizePrefix (Host.exe.directivesAtAddress a) [] := ⟨_, (List.append_nil _).symm, fun c hc ↦ by
     unfold Kraken.Executable.directivesAtAddress at hc
     obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hc
@@ -177,7 +194,7 @@ theorem step_none {a : Int64} (h : ∀ k, k < Host.prog.length → Host.addrOf k
       rw [hd] at hk
       obtain rfl := Option.some.inj hk
       exact h k (List.getElem?_eq_some_iff.1 hd).1 ha⟩
-  unfold step1 _root_.Executable.step
+  unfold _root_.step1 _root_.Executable.step
   dsimp only
   rw [show Host.exe = Host.prog.toExecutable from rfl, Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog) hz]
   exact Iff.rfl
@@ -189,7 +206,7 @@ variable [H : Host] {M : Nat → Prop} [DecidablePred M]
 
 /-- **No step from masked code**: `step1` holds there for no postcondition. -/
 theorem mask_stuck {k : Nat} (hl : k < Host.prog.length) (hz : 0 < Host.layout.size k) (hM : M k) {m : MachineData} {Q : MachineState → Prop} :
-    ¬ step1 (@Host.exe (H.mask M)) ⟨m, Host.addrOf k⟩ Q := fun h ↦ by
+    ¬ _root_.step1 (@Host.exe (H.mask M)) ⟨m, Host.addrOf k⟩ Q := fun h ↦ by
   have hd' : (H.mask M).prog[k]? = some (dataOf (Host.layout.size k)) := by
     rw [show (H.mask M).prog[k]? = _ from maskProg_getElem? k, List.getElem?_eq_getElem hl, Option.map_some, maskAt, ite_eq_left ⟨hM, hz⟩]
   rw [← mask_addrOf (M := M) k] at h
@@ -201,8 +218,8 @@ theorem mask_stuck {k : Nat} (hl : k < Host.prog.length) (hz : 0 < Host.layout.s
   exact h'
 
 /-- **A step of the masked host** is a step of the first one, not at masked code, or the address has no code and the state stays. -/
-theorem step_mask {st : MachineState} {Q : MachineState → Prop} (h : step1 (@Host.exe (H.mask M)) st Q) :
-    (ExitAt M st.pc ∧ Q st ∧ ∀ Q' : MachineState → Prop, Q' st → step1 (@Host.exe (H.mask M)) st Q') ∨ stepOff M st Q := by
+theorem step_mask_raw {st : MachineState} {Q : MachineState → Prop} (h : _root_.step1 (@Host.exe (H.mask M)) st Q) :
+    (ExitAt M st.pc ∧ Q st ∧ ∀ Q' : MachineState → Prop, Q' st → _root_.step1 (@Host.exe (H.mask M)) st Q') ∨ rawOff M st Q := by
   obtain ⟨m, a⟩ := st
   by_cases hk : ∃ k, k < Host.prog.length ∧ Host.addrOf k = a ∧ 0 < Host.layout.size k
   · obtain ⟨k, hl, rfl, hz⟩ := hk
@@ -220,13 +237,22 @@ theorem step_mask {st : MachineState} {Q : MachineState → Prop} (h : step1 (@H
       exact .inr ⟨fun hx ↦ hM (hx k hl rfl hz), (step_at hd hz).2 h'⟩
   · have h0 : ∀ k, k < Host.prog.length → Host.addrOf k = a → Host.layout.size k = 0 := fun k hl ha ↦ Nat.eq_zero_of_not_pos fun hz ↦ hk ⟨k, hl, ha, hz⟩
     refine .inl ⟨fun k hl ha hz ↦ absurd hz (by rw [h0 k hl ha]; exact Nat.lt_irrefl 0), ?_⟩
-    have e : ∀ Q' : MachineState → Prop, step1 (@Host.exe (H.mask M)) ⟨m, a⟩ Q' ↔ Q' ⟨m, a⟩ := fun Q' ↦ @step_none (H.mask M) a (fun k hl ha ↦ by
+    have e : ∀ Q' : MachineState → Prop, _root_.step1 (@Host.exe (H.mask M)) ⟨m, a⟩ Q' ↔ Q' ⟨m, a⟩ := fun Q' ↦ @step_none (H.mask M) a (fun k hl ha ↦ by
       rw [show (H.mask M).layout.size k = _ from mask_size k]
       exact h0 k (lt_of_lt_of_eq hl maskProg_length) ((mask_addrOf k).symm.trans ha)) m Q'
     exact ⟨(e Q).1 h, fun Q' ↦ (e Q').2⟩
 
+/-- `step_mask_raw` for the run's thread. -/
+theorem step_mask {st : MachineState} {Q : MachineState → Prop} (h : @NativeRustcX64.step1 (H.mask M) (@Host.exe (H.mask M)) st Q) :
+    (ExitAt M st.pc ∧ Q st ∧ ∀ Q' : MachineState → Prop, Q' st → @NativeRustcX64.step1 (H.mask M) (@Host.exe (H.mask M)) st Q') ∨ stepOff M st Q := by
+  by_cases hb : st.data.fsBase = H.tp
+  · rcases step_mask_raw (h (hb : st.data.fsBase = (H.mask M).tp)) with ⟨h1, h2, h3⟩ | h
+    · exact .inl ⟨h1, h2, fun Q' hq _ ↦ h3 Q' hq⟩
+    · exact .inr fun _ ↦ h
+  · exact .inr fun h ↦ absurd h hb
+
 /-- **A run of the masked host** is a run of the first one that does not step past `M`. -/
-theorem eventually_unmask {P : MachineState → Prop} {st : MachineState} (h : Eventually (step1 (@Host.exe (H.mask M))) P st) : Eventually (stepOff M) P st := by
+theorem eventually_unmask {P : MachineState → Prop} {st : MachineState} (h : Eventually (@NativeRustcX64.step1 (H.mask M) (@Host.exe (H.mask M))) P st) : Eventually (stepOff M) P st := by
   induction h with
   | done s hp => exact .done _ hp
   | step s mid hs _ ih =>
@@ -235,7 +261,7 @@ theorem eventually_unmask {P : MachineState → Prop} {st : MachineState} (h : E
     · exact .step _ mid hs ih
 
 /-- **A step that is not at masked code** is a step of the masked host. -/
-theorem stepOff.mask {st : MachineState} {Q : MachineState → Prop} (h : stepOff M st Q) : step1 (@Host.exe (H.mask M)) st Q := by
+theorem rawOff.mask {st : MachineState} {Q : MachineState → Prop} (h : rawOff M st Q) : _root_.step1 (@Host.exe (H.mask M)) st Q := by
   obtain ⟨m, a⟩ := st
   obtain ⟨hx, h⟩ := h
   obtain ⟨k, hl, ha, hz, hM⟩ : ∃ k, k < Host.prog.length ∧ Host.addrOf k = a ∧ 0 < Host.layout.size k ∧ ¬ M k :=
@@ -250,28 +276,39 @@ theorem stepOff.mask {st : MachineState} {Q : MachineState → Prop} (h : stepOf
   rw [mask_labels, show (H.mask M).layout.size k = _ from mask_size k, mask_addrOf]
   exact h'
 
+/-- `rawOff.mask` for the run's thread. -/
+theorem stepOff.mask {st : MachineState} {Q : MachineState → Prop} (h : stepOff M st Q) : @NativeRustcX64.step1 (H.mask M) (@Host.exe (H.mask M)) st Q := fun hb ↦ (h (hb : st.data.fsBase = H.tp)).mask
+
 /-- **The two runs are the same**: a run of the masked host is a run of the first one that does not step from `M`, and the other way round. So a fact on the
 masked host is a fact on the first host's own steps. -/
-theorem eventually_mask {P : MachineState → Prop} {st : MachineState} : Eventually (step1 (@Host.exe (H.mask M))) P st ↔ Eventually (stepOff M) P st := by
+theorem eventually_mask {P : MachineState → Prop} {st : MachineState} : Eventually (@NativeRustcX64.step1 (H.mask M) (@Host.exe (H.mask M))) P st ↔ Eventually (stepOff M) P st := by
   refine ⟨eventually_unmask, fun h ↦ ?_⟩
   induction h with
   | done s hp => exact .done _ hp
   | step s mid hs _ ih => exact .step _ mid hs.mask ih
 
 /-- **A run that does not step from a state of `Bad`**, if each address of such a state is masked. -/
-theorem eventually_guarded {Bad P : MachineState → Prop} (hB : ∀ st, Bad st → ExitAt M st.pc) {st : MachineState} (h : Eventually (step1 (@Host.exe (H.mask M))) P st) :
-    Eventually (fun st next ↦ ¬ Bad st ∧ step1 Host.exe st next) P st := by
+theorem eventually_guarded {Bad P : MachineState → Prop} (hB : ∀ st, Bad st → ExitAt M st.pc) {st : MachineState} (h : Eventually (@NativeRustcX64.step1 (H.mask M) (@Host.exe (H.mask M))) P st) :
+    Eventually (fun st next ↦ st.data.fsBase = Host.tp → ¬ Bad st ∧ _root_.step1 Host.exe st next) P st := by
   have h1 := eventually_unmask h
   clear h
   induction h1 with
   | done s hp => exact .done _ hp
-  | step s mid hs _ ih => exact .step _ mid ⟨fun hb ↦ hs.1 (hB s hb), hs.2⟩ ih
+  | step s mid hs _ ih => exact .step _ mid (fun ht ↦ ⟨fun hb ↦ (hs ht).1 (hB s hb), (hs ht).2⟩) ih
+
+/-- A run of the thread, from a state with its base, needs no guard: no step changes the base. -/
+theorem eventually_unguard {I P : MachineState → Prop} {s : MachineState} (hb : s.data.fsBase = Host.tp)
+    (h : Eventually (fun st next ↦ st.data.fsBase = Host.tp → I st ∧ _root_.step1 Host.exe st next) P s) :
+    Eventually (fun st next ↦ I st ∧ _root_.step1 Host.exe st next) P s := by
+  induction h with
+  | done s h => exact .done s h
+  | step s mid hs _ ih => exact .step s _ ⟨(hs hb).1, step1_fsBase (hs hb).2⟩ fun t ht ↦ ih t ht.1 (ht.2.trans hb)
 
 /-- The direction flag's premise goes to the masked host. -/
 theorem DfKept.mask (h : DfKept) : @DfKept (H.mask M) := fun s Q hs ↦ by
   rcases step_mask hs with ⟨-, hq, hs⟩ | hs
   · exact hs _ ⟨hq, rfl⟩
-  · exact stepOff.mask ⟨hs.1, h s Q hs.2⟩
+  · exact stepOff.mask fun hb ↦ ⟨(hs hb).1, h s Q (fun _ ↦ (hs hb).2) hb⟩
 
 /-- **A function with no masked directive is placed where it was.** A directive without size is never replaced. -/
 theorem Placed.mask {F : List Directive} {k : Nat} (h : Placed F k) (hM : ∀ i < F.length, 0 < Host.layout.size (k + i) → ¬ M (k + i)) :

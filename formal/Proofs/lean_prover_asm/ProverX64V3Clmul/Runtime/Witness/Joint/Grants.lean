@@ -75,7 +75,7 @@ theorem granted [Kraken.Labels] : ∀ (ns : List Nat) (r : RtState) (d : DataMem
       have e : (BitVec.ofNat 64 (h + 8) + BitVec.ofNat 64 i).toNat = h + 8 + i := by rw [BitVec.toNat_add, hh, BitVec.toNat_ofNat]; omega
       rw [BitVec.toNat_sub, e, hb]
       omega
-    have A := HeapInv.alloc (σ := r) (m := { regs := {}, dmem := d }) (d := d1) hi hl hg (h0 n (List.mem_cons_self ..)) (by omega) w1 w2 (fun p h1 h2 ↦ by
+    have A := HeapInv.alloc (σ := r) (m := { fsBase := 0, regs := {}, dmem := d }) (d := d1) hi hl hg (h0 n (List.mem_cons_self ..)) (by omega) w1 w2 (fun p h1 h2 ↦ by
       show d1.get? p = d.get? p
       have := p.isLt
       rw [get?_writeBytes _ _ _ _ _ (by decide), ite_eq_right (by rw [BitVec.toNat_sub, hb]; omega), get?_writeBytes _ _ _ _ _ (by decide),

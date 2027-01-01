@@ -77,7 +77,7 @@ theorem onceFirst_run {Rd Wr : BitVec 64 → Prop} {st : MachineState} {post : M
     | done s h => exact .done _ h
     | step s mid hs _ ih =>
       rcases hs with hs | hs | ⟨S1, σ1, hb, e1, e2, e3, e4, -, e5⟩
-      · exact .step _ mid (LibcWitness.allIn_all hs) ih
+      · exact .step _ mid (fun _ ↦ LibcWitness.allIn_all hs) ih
       · exact (memCall_step1 hM hs).bind fun s h ↦ ih s h.1
       · obtain ⟨d, pc⟩ := s
         obtain rfl : pc = _ := e1

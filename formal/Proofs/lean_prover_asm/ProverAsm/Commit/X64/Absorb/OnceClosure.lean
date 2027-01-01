@@ -859,7 +859,7 @@ theorem closure_run (hp : Placed code k) {Full : Prop} {rt : Runtime} {Sc : Nat}
 /-- **The closure meets its contract**, using `calloc`'s. -/
 theorem closure_spec (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hcal : CallocSpec rt Sc) :
     ClosureSpec rt Sc :=
-  fun σ _ _ _ _ _ hpre ↦ (closure_run (Full := True) hp hpre (fun _ _ h ↦ Kraken.Effects.AllAcc.all h)
+  fun σ _ _ _ _ _ hpre ↦ (closure_run (Full := True) hp hpre (fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h)
     fun m' ⟨h1, h2, h3, _⟩ ↦ (hcal σ m' ⟨h1, by rw [h2]; exact hpre.2.2.2.2.2.2.1, h3⟩).mono
       fun _ ⟨h4, h5, h6, h7⟩ ↦ ⟨h4, h5, h6, h7, fun _ ↦ trivial⟩).mono fun _ h ↦ h.imp_right And.left
 

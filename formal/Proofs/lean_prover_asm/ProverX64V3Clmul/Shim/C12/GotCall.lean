@@ -35,7 +35,7 @@ theorem rsp_callData (m : MachineData) (ra : BitVec 64) : rspOf (callData m ra) 
 /-- One instruction, run from its address: the step's postcondition holds exactly when the effects' does. -/
 theorem step1_iff_of_interp {k : Nat} {i : Instr} {p : Program}
     (hdp : (.instr i :: p).IsInfixAt Host.prog k) {post : MachineState → Prop} {s : MachineData} :
-    step1 Host.exe ⟨s, Host.addrOf k⟩ post ↔
+    _root_.step1 Host.exe ⟨s, Host.addrOf k⟩ post ↔
       (Directive.interp (.instr i) s ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
         (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All post := by
   refine ⟨fun hh => ?_, fun h => step1_of_interp hdp h⟩
@@ -43,7 +43,7 @@ theorem step1_iff_of_interp {k : Nat} {i : Instr} {p : Program}
   have hsucc := Host.addrOf_succ hd
   obtain ⟨n, hsize⟩ : ∃ n, Host.layout.size k = n + 1 :=
     ⟨_, (Nat.succ_pred_eq_of_pos (instr_size_pos hd)).symm⟩
-  unfold step1 Executable.step at hh
+  unfold _root_.step1 Executable.step at hh
   dsimp only at hh
   rw [show Host.exe = Host.prog.toExecutable from rfl,
     Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog)
@@ -54,21 +54,21 @@ theorem step1_iff_of_interp {k : Nat} {i : Instr} {p : Program}
 
 theorem got_enter {k : Nat} {l : Label} {m : MachineData}
     (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction⟩)))))
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))))
     (hslot : SlotBound m l) (hs : StackOk m 8) (post : MachineState → Prop) :
-    step1 Host.exe ⟨m, Host.addrOf k⟩ post ↔
+    _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ post ↔
       post ⟨callData m (Host.addrOf (k + 1)).toBitVec, Kraken.label! l⟩ := by
   obtain ⟨i, hi, hv⟩ := ProverAsm.Runtime.LibcWitness.loadInt_word hslot
   obtain ⟨j, hj⟩ := ProverAsm.Bus.X64.Flush.loadInt_some (slot_mapped (S := 0) hs)
   have hdp : [Kraken.Directive.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction⟩)))].IsInfixAt
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))].IsInfixAt
       Host.prog k :=
     List.isInfixAt_iff_getElem?.mpr fun j hj => by
       obtain rfl : j = 0 := by simpa using hj
       simpa using hd
   rw [step1_iff_of_interp (p := []) hdp]
   simp only [Directive.interp, Instr.interp, Operation.interp, RelRegOrMem.interp, MachineData.load,
-    MachineData.store, AddrExpr.interp, ConstExpr.interp!, Kraken.Effects.All,
+    MachineData.store, MachineData.linear, MachineData.linearAt, AddrExpr.interp, ConstExpr.interp!, Kraken.Effects.All,
     Kraken.Effects.All_require_read_access, ProverAsm.FieldLanes64.SeqEBase.addr_rip]
   simp only [BitVec.setWidth_eq, Width.bytes, Width.bits, gotAddr, rspOf, callData] at hi hj ⊢
   simp only [hi, hj, Kraken.Effects.All, Kraken.Effects.All_require_write_access]
@@ -80,11 +80,11 @@ theorem got_call {k : Nat} {l : Label} {m : MachineData}
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (hspec : Spec (Kraken.label! l) P Q)
     (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction⟩)))))
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))))
     (hslot : SlotBound m l) (hs : StackOk m 8) :
-    step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! l ∧
+    _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! l ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
-    ∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) → P a →
+    ∀ a, _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) → P a →
       Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ Q a st.data)
         ⟨m, Host.addrOf k⟩ := by
@@ -97,7 +97,7 @@ theorem got_call {k : Nat} {l : Label} {m : MachineData}
   have hae : a = callData m (Host.addrOf (k + 1)).toBitVec := ((got_enter hd hslot hs _).1 ha).symm
   subst hae
   refine .step _ (fun st ↦ st = ⟨callData m (Host.addrOf (k + 1)).toBitVec, Kraken.label! l⟩)
-    ((got_enter hd hslot hs _).2 rfl) fun st hst => ?_
+    (fun _ ↦ (got_enter hd hslot hs _).2 rfl) fun st hst => ?_
   subst hst
   refine (hspec.apply (s := ⟨callData m (Host.addrOf (k + 1)).toBitVec, Kraken.label! l⟩) rfl hP).mono
     fun st ⟨h1, h2, h3⟩ => ⟨?_, ?_, h3⟩

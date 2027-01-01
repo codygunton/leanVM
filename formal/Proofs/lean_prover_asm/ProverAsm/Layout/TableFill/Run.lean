@@ -104,7 +104,7 @@ theorem quiet_run [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hM : MemSp
   | done s h => exact .done _ h
   | step s mid h _ ih =>
     rcases h with h | h
-    · exact .step _ _ (Kraken.Effects.AllAcc.all (NativeRustcX64.Sym.step1Acc_iff.mpr (step1In_writes h))) fun s1 hm => ih s1 hm.1
+    · exact .step _ _ (Kraken.Effects.AllAcc.step1 (NativeRustcX64.Sym.step1Acc_iff.mpr (step1In_writes h))) fun s1 hm => ih s1 hm.1
     · exact Eventually.bind (memCall_step1 hM h) fun s1 hm => ih s1 hm.1
 
 section

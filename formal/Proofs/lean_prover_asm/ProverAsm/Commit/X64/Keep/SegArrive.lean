@@ -208,7 +208,7 @@ theorem xadd_arrive [Host] {kq : Nat}
     (hups : ∀ j < c.ups.length, c.ups.getD j 0 = uptr j) (hr : RepMem base uptr c.N c.cut d0 c.m0.dmem B) :
     AtomicAt Host.exe [(unitAddr uptr (L + Builder.climbHeight 4 n) ((F >>> Builder.climbHeight 4 n) /
         min unitNodes (c.N >>> (L + Builder.climbHeight 4 n))), 8)] s ∧
-      step1 Host.exe s fun s' ↦
+      _root_.step1 Host.exe s fun s' ↦
         XAt kq c (runAbsorb keccakF1600 2 (.node (fuel + 1) L F n) B).1
             (runAbsorb keccakF1600 2 (.node (fuel + 1) L F n) B).2 s' ∧
           RepMem base uptr c.N c.cut d0 s'.data.dmem (runAbsorb keccakF1600 2 (.node (fuel + 1) L F n) B).1 ∧
@@ -286,7 +286,7 @@ theorem XaddCall.arrive [Host] {kq Sc S0 : Nat} {m0 : MachineData} {st : Builder
     let r := runAbsorb keccakF1600 2 (.node 64 st.cut F n) (Absorb.hashedSt st first xs)
     AtomicAt Host.exe
         [(unitAddr uptr L ((F >>> Builder.climbHeight 4 n) / min unitNodes (N >>> L)), 8)] s ∧
-      step1 Host.exe s fun s' ↦ XAt kq c r.1 r.2 s' ∧ RepMem np uptr N cut d0 s'.data.dmem r.1 ∧
+      _root_.step1 Host.exe s fun s' ↦ XAt kq c r.1 r.2 s' ∧ RepMem np uptr N cut d0 s'.data.dmem r.1 ∧
         ∀ a, ¬ scratch c.m0 c.S a → ¬ InBuilder np uptr N cut a →
           s'.data.dmem.get? a = c.m0.dmem.get? a ∧ s.data.dmem.get? a = c.m0.dmem.get? a := by
   intro n F L r
@@ -503,7 +503,7 @@ theorem cXs_to_arriveN {Nd : BitVec 64 → Prop}
           ∃ c : Complete.Call, XaddCall kq Sc S0 m0 st np up ups first xs Ret c s ∧
             AtomicAt Host.exe
               [(unitAddr uptr L ((F >>> Builder.climbHeight 4 n) / min unitNodes (N >>> L)), 8)] s ∧
-            step1 Host.exe s fun s' ↦ XAt kq c r.1 r.2 s' ∧ RepMem np uptr N cut d0 s'.data.dmem r.1 ∧
+            _root_.step1 Host.exe s fun s' ↦ XAt kq c r.1 r.2 s' ∧ RepMem np uptr N cut d0 s'.data.dmem r.1 ∧
               ∀ q, ¬ scratchRet m0 S q → ¬ InBuilder np uptr N cut q →
                 s'.data.dmem.get? q = s0.data.dmem.get? q))) s0 := by
   intro Ret n F L r

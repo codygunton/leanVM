@@ -59,7 +59,7 @@ theorem at1216_built (he : Entry c) (hlb : EoLabRo c) (hro : LoopRo c) (hh : Hin
   have hfc := he.ok.frame_clean
   have hnw : c.fr.base.toNat + 2904 ≤ 2 ^ 64 := hfc.1
   let cells := pubCells v0 v1
-  let e : MachineData := { regs := { rsp := ⟨c.fr.base + 8#64⟩, r13 := 1, r14 := ⟨c.vec⟩, rbp := ⟨BitVec.ofNat 64 seg.toNat⟩ }, dmem := putAll d' (puts seg c cells) }
+  let e : MachineData := { fsBase := 0, regs := { rsp := ⟨c.fr.base + 8#64⟩, r13 := 1, r14 := ⟨c.vec⟩, rbp := ⟨BitVec.ofNat 64 seg.toNat⟩ }, dmem := putAll d' (puts seg c cells) }
   let st : MachineState := ⟨e, Host.addrOf (k + 1216)⟩
   -- the regions
   have asc : (puts seg c cells).Pairwise fun a b ↦ a.1.toNat + a.2.1 ≤ b.1.toNat := by

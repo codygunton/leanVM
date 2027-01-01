@@ -47,14 +47,14 @@ def tbl : List K := (nttTables 1).take 8
 /-- `packed_eq`'s call from `sW`: RSP the frame's base, `160` below, the `Vec` at its offset `72`, the
 point's three scalars at `0x53000`. -/
 def sP : MachineData :=
-  { regs := { rsp := 0x82758, rdi := 0x827A0, rsi := 0x53000, rdx := 3 }, dmem := dm }
+  { fsBase := 0, regs := { rsp := 0x82758, rdi := 0x827A0, rsi := 0x53000, rdx := 3 }, dmem := dm }
 
 /-- The runtime's state with `fold_ladder`'s buffer of one element, `24` bytes at `0x12000`, live. -/
 def σF : RtState := ⟨fun _ ↦ False, [(0x12000, 24)], ProverAsm.Runtime.Witness.oneTls 0x37000, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- `fold_ladder`'s entry on that buffer: the result at `0x64000`, the header at `0x10018`, no coordinate. -/
 def sF : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspW, rdi := 0x64000, rsi := 0x10018, rdx := 0x53000, rcx := 0 }, dmem := dm }
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspW, rdi := 0x64000, rsi := 0x10018, rdx := 0x53000, rcx := 0 }, dmem := dm }
 
 /-- The buffer's element: its three words. -/
 def cF : ProverAsm.Mle.Buf E := fun _ ↦
@@ -63,7 +63,7 @@ def cF : ProverAsm.Mle.Buf E := fun _ ↦
 
 /-- `mle_eval`'s entry: the result at `0x64000`, the table at `0x12000`, the point at `0x53000`. -/
 def sW : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspW, rdi := 0x64000, rsi := 0x12000, rdx := 8, rcx := 0x53000, r8 := 3 },
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspW, rdi := 0x64000, rsi := 0x12000, rdx := 8, rcx := 0x53000, r8 := 3 },
     dmem := dm }
 
 end

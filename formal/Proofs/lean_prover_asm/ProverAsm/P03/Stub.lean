@@ -52,7 +52,7 @@ public theorem pltJmp_of_placed [Host] {k : Nat} (h : Placed stubCode k) : PltJm
   refine s1.bind fun st hst ↦ ?_
   subst hst
   apply Host.eventually_of_interp hi.cons.2
-  simp only [Directive.interp, Instr.interp, Kraken.X64.Operation.interp, RelRegOrMem.interp, AddrExpr.interp, ConstExpr.interp!, Kraken.Effects.All]
+  simp only [Directive.interp, Instr.interp, Kraken.X64.Operation.interp, RelRegOrMem.interp, MachineData.linear, MachineData.linearAt, AddrExpr.interp, ConstExpr.interp!, Kraken.Effects.All]
   unfold MachineData.load
   rw [Kraken.Effects.All_require_read_access]
   have ha := rip_label (Host.addrOf (k + 1 + 1)) (Kraken.label! "__tls_get_addr@GOTPCREL")

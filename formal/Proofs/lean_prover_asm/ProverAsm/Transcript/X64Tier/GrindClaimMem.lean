@@ -254,7 +254,7 @@ theorem load1 [Kraken.Labels] {env : Env} {r v : Nat} (h : WordAt env.mem0 (env.
 /-- A word of 8 bytes is below `2^64`. -/
 theorem wordAt_lt [Kraken.Labels] {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) :
     v < 2 ^ 64 := by
-  let env : Env := Env.ofMachine ({ dmem := d } : MachineData) [(a, 8)]
+  let env : Env := Env.ofMachine ({ fsBase := 0, dmem := d } : MachineData) [(a, 8)]
   have := load_toNat_wordOf env 0 0
   rw [show env.base 0 = a from rfl, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
   rw [← h.2, show wordOf d a 8 = wordOf env.mem0 a 8 from rfl, ← this]
@@ -264,7 +264,7 @@ theorem wordAt_lt [Kraken.Labels] {d : DataMem} {a : BitVec 64} {v : Nat} (h : W
 theorem wordAt_of_bytes [Kraken.Labels] {d : DataMem} {a w : BitVec 64}
     (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf w i)) : WordAt d a 8 w.toNat := by
   refine ⟨fun i hi => by rw [h i hi]; rfl, ?_⟩
-  let env : Env := Env.ofMachine ({ dmem := d } : MachineData) [(a, 8)]
+  let env : Env := Env.ofMachine ({ fsBase := 0, dmem := d } : MachineData) [(a, 8)]
   have hb : env.base 0 = a := rfl
   have := load_toNat_wordOf env 0 0
   rw [hb, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this

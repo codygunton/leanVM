@@ -235,7 +235,7 @@ def ThreadSegEnd [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr oR oW 
     (st : MachineState) (G : (BitVec 64 → Prop) → MachineState → Prop) : Prop :=
   G (fun _ ↦ False) st ∨
   (∃ a, AlignedWords [a] ∧ (∀ q, InRange a.1 a.2 q → Sh q ∧ ¬ oW q) ∧ AtomicAt exe [a] st ∧
-    (((∀ q, InRange a.1 a.2 q → ¬ oR q) ∧ step1 exe st (G fun _ ↦ False)) ∨
+    (((∀ q, InRange a.1 a.2 q → ¬ oR q) ∧ _root_.step1 exe st (G fun _ ↦ False)) ∨
       step1In exe (fun q ↦ Rd q ∨ InRange a.1 a.2 q) Wr st (G fun _ ↦ False))) ∨
   (∃ X : BitVec 64 → Prop, (∀ q, X q → Sh q ∧ ¬ oW q) ∧
     (∀ q, X q → ¬ oR q) ∧

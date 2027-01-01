@@ -811,7 +811,7 @@ def argsB : BuildArgs where
 
 /-- The fragment's entry state: the program in R12, the steps in RBX. -/
 def sB : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rsp, r12 := UInt64.ofBitVec pg, rbx := UInt64.ofBitVec bk }, dmem := dmB }
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rsp, r12 := UInt64.ofBitVec pg, rbx := UInt64.ofBitVec bk }, dmem := dmB }
 
 theorem rsp8 : (rspOf sB - BitVec.ofNat 64 8).toNat = 0xFFFF8 := by decide
 
@@ -1324,7 +1324,7 @@ theorem stack_fits : ProverAsm.Statement.Keccak.linearStack + 1400 + 8 ≤ stack
 
 /-- `block_lanes_into`'s entry state: depth `12`, the result at `resBL`, the slot `None` at `slotBL`. -/
 def sBL : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspBL, rdi := UInt64.ofBitVec resBL, rsi := 12,
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspBL, rdi := UInt64.ofBitVec resBL, rsi := 12,
               rdx := UInt64.ofBitVec slotBL },
     dmem := dmB }
 

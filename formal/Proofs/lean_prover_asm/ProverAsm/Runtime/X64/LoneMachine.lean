@@ -154,9 +154,9 @@ theorem LoneLib.segEnd_run (L : LoneLib rt tb) {k : Nat} (hp : NativeRustcX64.Pl
   rcases h with h | ⟨a, -, haS, hat, ⟨hcl, h⟩ | h⟩ | h | h | h | ⟨-, hwd, -, h⟩ | ⟨o, e, hwd, -, -, h⟩ | ⟨-, h⟩ |
     ⟨-, h, -⟩
   · exact .done _ ⟨_, _, h, wr _ fun _ _ ↦ rfl⟩
-  · exact .step _ _ (atomicAt_writes hat h) fun st' ⟨h1, h2⟩ ↦ .done _ ⟨_, _, h1, stay _ _ h2
+  · exact .step _ _ (fun _ ↦ atomicAt_writes hat h) fun st' ⟨h1, h2⟩ ↦ .done _ ⟨_, _, h1, stay _ _ h2
       (fun q hq ↦ .inr (haS q hq).1) fun o e q hq hq' ↦ (hcl q hq').2.2 o e hq⟩
-  · exact .step _ _ (Kraken.Effects.AllAcc.all (step1Acc_iff.mpr (step1In_writes h))) fun st' ⟨h1, h2⟩ ↦
+  · exact .step _ _ (Kraken.Effects.AllAcc.step1 (step1Acc_iff.mpr (step1In_writes h))) fun st' ⟨h1, h2⟩ ↦
       .done _ ⟨_, _, h1, wr _ h2⟩
   · exact lib (G' := fun fr ↦ G fr on) (.inl h) fun _ _ h ↦ h
   · exact lib (G' := fun fr ↦ G fr on) (.inr (.inl h)) fun _ _ h ↦ h

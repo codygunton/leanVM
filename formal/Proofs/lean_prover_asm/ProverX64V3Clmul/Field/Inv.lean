@@ -528,7 +528,7 @@ theorem inv_specR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
 theorem inv_spec (hp : Placed code k) (hpF : Placed Gf264Frobenius.code kf) :
     Spec (Kraken.Labels.label! entryLabel) InvPre InvPost := fun m hm =>
   inv_specR (Rd := fun _ => True) (Wr := fun _ => True) (tr := step1 Host.exe)
-    (fun _ _ h => Kraken.Effects.AllAcc.all h) hp hpF m
+    (fun _ _ h => Kraken.Effects.AllAcc.step1 h) hp hpF m
     ⟨hm, fun _ _ => ⟨trivial, trivial⟩, fun _ _ => trivial, fun _ _ => trivial⟩
 
 end

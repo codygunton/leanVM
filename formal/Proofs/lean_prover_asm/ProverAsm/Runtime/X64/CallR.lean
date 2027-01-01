@@ -209,7 +209,7 @@ def Conf.all : Conf where
   Rd _ := True
   Wr _ := True
   X := rtBytes
-  lift _ _ h := Kraken.Effects.AllAcc.all h
+  lift _ _ h := Kraken.Effects.AllAcc.step1 h
   back {σ _ d _ B} hk ho q h := by
     rcases h with h | h
     · exact (ho q h).elim (fun h ↦ .inl (.inl h)) fun h ↦ h.imp_left .inr

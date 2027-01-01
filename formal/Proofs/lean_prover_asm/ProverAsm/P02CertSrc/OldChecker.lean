@@ -1415,7 +1415,10 @@ together (`structuralOkExt`). -/
 def mkX64HostExt (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Instr ConstExpr))
     (hst : lay.structuralOkExt spec X = true) : Host where
   prog := lay.flatProgExt spec X
+  tp := 0
   layout := (lay.flatLayoutExt spec X).toLayout _
+  library := .none _ _
+  refuses := True
   addr_determines_offset := by
     rw [Sizes.toLayout_apply]
     by_cases hne : lay.sortedSectionsExt spec X = []

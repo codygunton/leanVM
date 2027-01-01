@@ -38,7 +38,7 @@ variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr 
 
 omit [Host] in
 /-- The plain step takes every confined one. -/
-theorem Lift.plain [Host] : Lift (step1 Host.exe) Rd Wr := fun _ _ h ↦ h.all
+theorem Lift.plain [Host] : Lift (step1 Host.exe) Rd Wr := fun _ _ h ↦ h.step1
 
 /-- The machine's steps that keep the library's fixed bytes take every confined step that writes none of them. -/
 theorem Lift.fix {rt : Runtime} (hw : ∀ q, Wr q → ∀ b, ¬ rt.Fixes q b) : Lift (ProverAsm.Runtime.X64.Conf.fix rt).tr Rd Wr := fun s P h ↦

@@ -102,7 +102,7 @@ def HashManyR (rt : Runtime) (c : Call) (tr : MachineState → (MachineState →
     (HashManyPost c.S0)
 
 /-- `step1` takes every step within `complete`'s accesses. -/
-theorem lift_step1 : Lift c (step1 Host.exe) := fun _ _ h ↦ Kraken.Effects.AllAcc.all h
+theorem lift_step1 : Lift c (step1 Host.exe) := fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h
 
 /-- `step0In` within sets holding `complete`'s accesses takes every step within them. -/
 theorem lift_step0In {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, completeRd c q → Rd q)

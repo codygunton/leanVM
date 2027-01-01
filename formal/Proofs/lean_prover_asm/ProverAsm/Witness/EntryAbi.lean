@@ -20,6 +20,7 @@ open NativeRustcX64 ProverAsm.Statement
 
 /-- An entry state: RSP at `0x6000008`, the direction flag at Kraken's default. -/
 def abiState : MachineData where
+  fsBase := 0
   regs := { rsp := 0x6000008 }
 
 theorem abiState_abi : (rspOf abiState).toNat % 16 = 8 ∧ abiState.df = false := by decide +kernel

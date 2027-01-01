@@ -77,7 +77,7 @@ theorem exit_step (h : x.Ok) (hp : Placed code k) {mf : DataMem} (hpush : x.Push
     hfr
   have hj : ∀ j, rspOf x.m0 + BitVec.ofNat 64 j = x.F + BitVec.ofNat 64 (32 + j) := fun j ↦ by
     rw [CCtx.Ok.F_add32]; exact Sym.addr_add x.F 32 j
-  refine (exit_walk (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.all h) hp
+  refine (exit_walk (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h) hp
     CCtx.Ok.F_add32 hFn (fun i hi ↦ acc.kept _ (hl.frSafe i hi).not_rtMem (hl.frSafe i hi).2.2.1) hpc ersp hsv
     (hpush.of_agree fun i h1 h2 ↦ hfr i h1 (by omega))
     (fun j h8 ↦ by rw [hj, hfr (32 + j) (by omega) (by omega), ← hj]; exact hret j h8)
@@ -97,7 +97,7 @@ theorem entry_step (h : x.Ok) (hsink : SinkSpecR Stp x.rt x.Ss x.s x.j x.J x.H)
   have hlt := h.claim.1
   have hF := (h.loop x.m0.dmem).frNw
   have hmem : (x.env, 8) ∈ x.rs := List.mem_cons_self
-  refine (entry_walk (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.all h) hp
+  refine (entry_walk (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h) hp
     (env := x.env) (e := x.e) CCtx.Ok.F_add32 hF (fun i hi ↦ (h.stack_safe (h.frame_stack hi)).2.2.1)
     ((h.loop x.m0.dmem).rs_mapped_at (fun _ _ hp ↦ hp) hmem) (h.nw _ hmem)
     (fun i hi hin ↦ h.stackJ _ (h.frame_stack hi) (.inl ⟨(x.env, 8), hmem, hin⟩)) h.pre.1 h.inv.1.1 (by omega)

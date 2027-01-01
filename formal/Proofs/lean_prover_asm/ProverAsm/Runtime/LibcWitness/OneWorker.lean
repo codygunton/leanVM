@@ -169,7 +169,7 @@ theorem LibOk.step0 (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (h
     (h : RunStepIn Host.exe rt Rd Wr st post) (t : Tr rt Q K d0 st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ post st' ∧ Tr rt Q K d0 st'.data.dmem) st := by
   rcases h with h | h
-  · refine .step _ _ (step1In_fr h) fun st' ⟨h1, h2⟩ =>
+  · refine .step _ _ (fun _ ↦ step1In_fr h) fun st' ⟨h1, h2⟩ =>
       .done _ ⟨h1, t.fr hW ⟨fun p hp => h2.1 p fun hw => hp (hWr p hw), h2.2⟩⟩
   · exact L.mem hW hWr h t
 
@@ -228,9 +228,9 @@ theorem LibOk.segEnd (L : LibOk rt tb Op) (hW : ∀ q, Wr q → Q q ∧ ¬ K q) 
       ∀ q, K q → st'.data.dmem.get? q = d0.get? q) st := by
   rcases h with h | ⟨a, -, haS, hat, ⟨-, h⟩ | h⟩ | h | h | h | ⟨-, hwd, -, h⟩ | ⟨o, ho, hwd, -, hal, h⟩ | ⟨-, h⟩ | ⟨-, h, -⟩
   · exact .done _ ⟨_, _, h, hop, t.keep⟩
-  · refine .step _ _ (atomicAt_writes hat h) fun st' ⟨h1, h2⟩ => .done _ ⟨_, _, h1, hop, fun q hq => ?_⟩
+  · refine .step _ _ (fun _ ↦ atomicAt_writes hat h) fun st' ⟨h1, h2⟩ => .done _ ⟨_, _, h1, hop, fun q hq => ?_⟩
     exact (h2 q fun hr => (hSh q (haS q hr).1).2 hq).trans (t.keep q hq)
-  · exact .step _ _ (step1In_fr h) fun st' ⟨h1, h2⟩ => .done _ ⟨_, _, h1, hop, (t.fr hW h2).keep⟩
+  · exact .step _ _ (fun _ ↦ step1In_fr h) fun st' ⟨h1, h2⟩ => .done _ ⟨_, _, h1, hop, (t.fr hW h2).keep⟩
   · obtain ⟨S, σ, n, -, hpc, hpre, hdf, hrw, hpost⟩ := h
     have hs : ∀ q, scratch st.data S q → Wr q := fun q hq => (hrw q (.inl (scratch_scratchRet hq))).2
     refine (Spec.apply (L.free S σ n) hpc ⟨hpre, hdf⟩).mono fun st' h => ⟨_, _, hpost st' h, hop, fun q hq => ?_⟩

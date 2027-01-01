@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.DfHost
 public import ProverAsm.Runtime.LibcWitness.Realloc
 public import ProverAsm.Runtime.LibcWitness.Pool
 public import ProverAsm.Heavy
@@ -30,41 +31,26 @@ namespace ProverAsm.Runtime.LibcWitness
 
 open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Runtime
 
-/-- A host whose program writes neither the vector registers nor the direction flag keeps the
+/-- A host with no library beside its program, which writes neither the vector registers nor the direction flag, keeps the
 direction flag. -/
-theorem dfKept_of_all [h : Host] (hall : h.prog.all noZmmsDf = true) : DfKept := by
-  have e : stripZmmsDfHost h = h := by
-    obtain ⟨prog, layout, had⟩ := h
-    change prog.all noZmmsDf = true at hall
-    have hp : stripProg zmmsDfKeep ⟨prog, layout, had⟩ = prog := by
-      apply List.ext_getElem?
-      intro i
-      rw [stripProg, List.getElem?_map, @Host.exe_getElem? ⟨prog, layout, had⟩ i]
-      cases hd : prog[i]? with
-      | none => rfl
-      | some d =>
-        have hno : noZmmsDf d = true := List.all_eq_true.mp hall d (List.mem_of_getElem? hd)
-        simp [stripWith, zmmsDfKeep, hno]
-    have hl : ∀ q (_ : q = prog), HEq (stripLayout ⟨prog, layout, had⟩ q) layout := by
-      intro q hq
-      subst hq
-      cases layout
-      rfl
-    have mk : ∀ {p p' : Program} {l : Kraken.Layout p} {l' : Kraken.Layout p'} {a a'},
-        p = p' → HEq l l' → (Host.mk p l a : Host) = Host.mk p' l' a' := by
-      intro p p' l l' a a' hpp hll
-      subst hpp
-      cases hll
-      rfl
-    exact mk hp (hl _ hp)
-  exact e ▸ dfKept_stripZmmsDf h
+theorem dfKept_of_all [h : Host] (hl : ∀ a, ¬ Host.library.entry a) (hall : h.prog.all noZmmsDf = true) : DfKept :=
+  dfKept_of_noDf h hl (List.all_eq_true.mpr fun d hd ↦ by
+    have := List.all_eq_true.mp hall d hd
+    revert this
+    cases d with
+    | instr i =>
+      cases i with
+      | avx _ _ _ => intro h; cases h
+      | regular _ _ op => cases op <;> first | exact fun _ ↦ rfl | (intro h; cases h)
+    | _ => exact fun _ ↦ rfl)
+
 
 /-- `lea d(b), r`, `mov r, d(b)`, `mov d(b), r`, `mov $i, r` and `call l`, 64 bits wide. -/
-@[expose] def leaI (r b : Reg64) (d : Int64) : Instr := .regular .W64 .W64 (.lea (.low r .W64) ⟨some (.reg b), none, .int64 d⟩)
+@[expose] def leaI (r b : Reg64) (d : Int64) : Instr := .regular .W64 .W64 (.lea (.low r .W64) ⟨some (.reg b), none, .int64 d, none⟩)
 @[expose] def stI (b : Reg64) (d : Int64) (r : Reg64) : Instr :=
-  .regular .W64 .W64 (.mov (.mem ⟨some (.reg b), none, .int64 d⟩) (.regOrMem (.reg (.low r .W64))))
+  .regular .W64 .W64 (.mov (.mem ⟨some (.reg b), none, .int64 d, none⟩) (.regOrMem (.reg (.low r .W64))))
 @[expose] def ldI (r b : Reg64) (d : Int64) : Instr :=
-  .regular .W64 .W64 (.mov (.reg (.low r .W64)) (.regOrMem (.mem ⟨some (.reg b), none, .int64 d⟩)))
+  .regular .W64 .W64 (.mov (.reg (.low r .W64)) (.regOrMem (.mem ⟨some (.reg b), none, .int64 d, none⟩)))
 @[expose] def immI (r : Reg64) (i : Int64) : Instr := .regular .W64 .W64 (.mov (.reg (.low r .W64)) (.imm (.int64 i)))
 @[expose] def callI (l : Label) : Instr := .regular .W64 .W64 (.call (.rel (.sub (.label l) .after_current_instruction)))
 @[expose] def retI : Instr := .regular .W64 .W64 .ret
@@ -73,7 +59,7 @@ theorem dfKept_of_all [h : Host] (hall : h.prog.all noZmmsDf = true) : DfKept :=
 claim keeps the address of its task's word (RDI + 8 RSI) and the job's data in its frame, calls `malloc(64)` and stores the
 pointer in that word; then it calls `Once::call` on the job's `Once` word (data + 16), with the closure `initCode`. -/
 @[expose] def pairCode : List Instr := [
-  .regular .W64 .W64 (.lea (.low .rax .W64) ⟨some (.reg .rdi), some ⟨.rsi, .W64⟩, .int64 0⟩),
+  .regular .W64 .W64 (.lea (.low .rax .W64) ⟨some (.reg .rdi), some ⟨.rsi, .W64⟩, .int64 0, none⟩),
   leaI .rsp .rsp (-24), stI .rsp 0 .rax, stI .rsp 8 .rdi, immI .rdi 64, callI "malloc",
   ldI .rcx .rsp 0, stI .rcx 0 .rax, ldI .rsi .rsp 8, leaI .rdi .rsi 16, leaI .rdx .rsi 32,
   callI "_RNvMs0_NtNtNtNtCs8ZKwes1zzDd_3std3sys4sync4once5futexNtB5_4Once4call",
@@ -95,9 +81,9 @@ R13, R14 and R15 the job's data, vtable and number of tasks. It resets the count
 @[expose] def siteCode : List Directive := [
   .instr (immI .rcx 0), .instr (stI .rbx 128 .rcx), .instr (stI .rbx 384 .rcx), .instr (stI .rbx 512 .r13), .instr (stI .rbx 520 .r14),
   .instr (stI .rbx 528 .r15), .instr (leaI .rdi .rbx 0), .instr (stI .rbx 256 .rcx), .instr (callI drainLabel), .instr (leaI .rax .r12 0),
-  .instr (.regular .W64 .W64 (.lock (.xadd (.low .rax .W64)) ⟨some (.reg .rbx), none, .int64 256⟩)), .label "libcw_site_wait",
+  .instr (.regular .W64 .W64 (.lock (.xadd (.low .rax .W64)) ⟨some (.reg .rbx), none, .int64 256, none⟩)), .label "libcw_site_wait",
   .instr (ldI .rcx .rbx 384), .instr (.regular .W64 .W64 (.cmp (.reg (.low .rax .W64)) (.regOrMem (.reg (.low .rcx .W64))))),
-  .instr (.regular .W64 .W64 (.jcc .nz "libcw_site_wait")), .instr retI]
+  .instr (.regular .W64 .W64 (.jcc .nz "libcw_site_wait")), .instr (.regular .W64 .W64 .ud2)]
 
 def siteFn : List Directive := .label "libcw_site" :: siteCode
 
@@ -140,11 +126,15 @@ theorem lay_structuralOk : lay.structuralOk spec = true := by
 /-- **The witness host.** -/
 @[instance_reducible, local instance] def host : Host := mkX64Host spec lay lay_structuralOk 0
 
+theorem host_tp : Host.tp = 0 := by
+  unfold host mkX64Host
+  rfl
+
 theorem host_all : host.prog.all noZmmsDf = true :=
   mkX64Host_prog_all spec lay lay_structuralOk 0 noZmmsDf (by decide +kernel) (fun _ ↦ rfl)
     (fun _ ↦ rfl) (fun _ _ ↦ rfl)
 
-theorem host_dfKept : DfKept := dfKept_of_all host_all
+theorem host_dfKept : DfKept := dfKept_of_all (fun _ h ↦ h) host_all
 
 theorem host_libc : ∃ k, NativeRustcX64.Placed libc k :=
   (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 0 (by decide)

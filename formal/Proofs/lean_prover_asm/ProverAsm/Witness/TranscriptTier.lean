@@ -414,15 +414,15 @@ theorem blocks_nil {σ : RtState} (h : VecHdr) (hc : h.cap = 0) (size : Nat) (d 
 theorem fsAt {e : UInt64} : FsAt (dmT e) (BitVec.ofNat 64 psA) sponge0 := ⟨stateV, stateV_stateBytes, holdsIdx 13 rfl⟩
 
 /-- `duplex`'s entry: the state at RSI, 24 bytes at RDI. -/
-def mD : MachineData := { regs := { rsp := 0x6FFFFFF8, rdi := 0x10001000, rsi := 0x10000000 }, dmem := dm }
+def mD : MachineData := { fsBase := 0, regs := { rsp := 0x6FFFFFF8, rdi := 0x10001000, rsi := 0x10000000 }, dmem := dm }
 /-- `observe`'s and `add_scalar`'s entry: the state at RDI, the scalar at RSI. -/
-def mO : MachineData := { regs := { rsp := 0x6FFFFFF8, rdi := 0x10000000, rsi := 0x10002000 }, dmem := dm }
+def mO : MachineData := { fsBase := 0, regs := { rsp := 0x6FFFFFF8, rdi := 0x10000000, rsi := 0x10002000 }, dmem := dm }
 /-- `add_root`'s entry: the state at RDI, the root at RSI. -/
-def mR : MachineData := { regs := { rsp := 0x6FFFFFF8, rdi := 0x10000000, rsi := 0x10002100 }, dmem := dm }
+def mR : MachineData := { fsBase := 0, regs := { rsp := 0x6FFFFFF8, rdi := 0x10000000, rsi := 0x10002100 }, dmem := dm }
 /-- `into_proof`'s entry: the result at RDI, the state at RSI. -/
-def mI : MachineData := { regs := { rsp := 0x6FFFFFF8, rdi := 0x10001000, rsi := 0x10000000 }, dmem := dm }
+def mI : MachineData := { fsBase := 0, regs := { rsp := 0x6FFFFFF8, rdi := 0x10001000, rsi := 0x10000000 }, dmem := dm }
 /-- The grind closure's entry: its environment at RDI, the tasks `0 .. 1`. -/
-def mC : MachineData := { regs := { rsp := 0x6FFFFFF8, rdi := 0x10006000, rsi := 0, rdx := 1 }, dmem := dm }
+def mC : MachineData := { fsBase := 0, regs := { rsp := 0x6FFFFFF8, rdi := 0x10006000, rsi := 0, rdx := 1 }, dmem := dm }
 
 theorem mD_rsp : rspOf mD = 0x6FFFFFF8#64 := rfl
 theorem mO_rsp : rspOf mO = 0x6FFFFFF8#64 := rfl
@@ -440,7 +440,7 @@ theorem mI_rsi : reg mI .rsi = 0x10000000#64 := rfl
 theorem rcAddr_eq : rcAddr = 0x1000#64 := by decide +kernel
 
 /-- `grind`'s entry, on the memory with `e` efficiency workers: the state at RDI. -/
-def mG (e : UInt64) : MachineData := { regs := { rsp := 0x6FFFFFF8, rdi := 0x10000000 }, dmem := dmT e }
+def mG (e : UInt64) : MachineData := { fsBase := 0, regs := { rsp := 0x6FFFFFF8, rdi := 0x10000000 }, dmem := dmT e }
 
 theorem mG_rsp {e : UInt64} : rspOf (mG e) = 0x6FFFFFF8#64 := rfl
 theorem mG_rdi {e : UInt64} : reg (mG e) .rdi = 0x10000000#64 := rfl

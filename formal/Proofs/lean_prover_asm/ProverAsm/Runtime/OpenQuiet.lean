@@ -41,7 +41,7 @@ theorem req_okw {R W : BitVec 64 → Prop} {P : MachineState → Prop} {A : BitV
 theorem call_acc [Kraken.Labels] {t : RelRegOrMem} {d : MachineData} {p : Std.Rco Int64} {R R' W : BitVec 64 → Prop} {P : MachineState → Prop}
     (h : (Directive.interp (.instr (.regular .W64 .W64 (.call t))) d p (fun s' ↦ .done ⟨s', p.upper⟩) (fun a s' ↦ .done ⟨s', a⟩)).AllAcc R W P)
     (hw : ∀ j < 8, W (d.regs.get64 .rsp - 8#64 + BitVec.ofNat 64 j))
-    (hr : ∀ a, t = .mem a → ∀ j < 8, R' (operandAddr .W64 a d.regs p + BitVec.ofNat 64 j)) :
+    (hr : ∀ a, t = .mem a → ∀ j < 8, R' (operandAddr .W64 a d.regs d.fsBase p + BitVec.ofNat 64 j)) :
     (Directive.interp (.instr (.regular .W64 .W64 (.call t))) d p (fun s' ↦ .done ⟨s', p.upper⟩) (fun a s' ↦ .done ⟨s', a⟩)).AllAcc R' W P := by
   have st : ∀ (a : BitVec 64) (d1 : MachineData) (A : BitVec 64), A = d.regs.get64 .rsp - 8#64 →
       (d1.store A (w := .W64) p.upper.toBitVec (fun s' ↦ .done ⟨s', .ofBitVec a⟩)).AllAcc R W P →
@@ -315,7 +315,7 @@ theorem sys_ok (hK : K.Ok) {c : RelRegOrMem} {outs : List (Nat × St)} (h : call
       exact inRange_at hj (by decide)
     · subst ha
       have h0 := of_decide_eq_true h0
-      have : operandAddr .W64 a d.regs ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ = gotAddr "syscall" :=
+      have : operandAddr .W64 a d.regs d.fsBase ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ = gotAddr "syscall" :=
         Eq.trans (hm.addr h0 _) (by simp only [Sym.eval]; rfl)
       rw [this]
       exact inRange_at hj (by decide)
@@ -684,10 +684,10 @@ omit [Host] in
 /-- A store of a literal reads nothing. -/
 theorem mov_acc [Kraken.Labels] {e : AddrExpr} {c : ConstExpr} {d : MachineData} {p : Std.Rco Int64} {R W : BitVec 64 → Prop} {P : MachineState → Prop}
     (h : (Directive.interp (.instr (.regular .W64 .W64 (.mov (.mem e) (.imm c)))) d p (fun s' ↦ .done ⟨s', p.upper⟩) (fun a s' ↦ .done ⟨s', a⟩)).AllAcc R W P)
-    (hw : ∀ j < 8, W (operandAddr .W64 e d.regs p + BitVec.ofNat 64 j)) :
+    (hw : ∀ j < 8, W (operandAddr .W64 e d.regs d.fsBase p + BitVec.ofNat 64 j)) :
     (Directive.interp (.instr (.regular .W64 .W64 (.mov (.mem e) (.imm c)))) d p (fun s' ↦ .done ⟨s', p.upper⟩) (fun a s' ↦ .done ⟨s', a⟩)).AllAcc
       (fun _ ↦ False) W P := by
-  have st : ∀ (A : BitVec 64) (v : BitVec 64), A = operandAddr .W64 e d.regs p → (d.store A (w := .W64) v (fun s' ↦ .done ⟨s', p.upper⟩)).AllAcc R W P →
+  have st : ∀ (A : BitVec 64) (v : BitVec 64), A = operandAddr .W64 e d.regs d.fsBase p → (d.store A (w := .W64) v (fun s' ↦ .done ⟨s', p.upper⟩)).AllAcc R W P →
       (d.store A (w := .W64) v (fun s' ↦ .done ⟨s', p.upper⟩)).AllAcc (fun _ ↦ False) W P := by
     intro A v hA h
     unfold MachineData.store at h ⊢
@@ -752,7 +752,7 @@ theorem opening_ok (hf : Frag f k) (hK : K.Ok) {s1 : St} (h : opening f i s = so
     obtain ⟨-, rfl, rfl⟩ := one_region hr
     exact inRange_at hj (by decide)
   have hm0 : Match (K.env t w d [] [] 0#64) (mk s [] [] [] [] []) d := match_mk hs.regs trivial trivial trivial nofun
-  have haddr : operandAddr .W64 e d.regs ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ = K.p + BitVec.ofNat 64 256 := Eq.trans (hm0.addr ha _) (hae _ rfl)
+  have haddr : operandAddr .W64 e d.regs d.fsBase ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ = K.p + BitVec.ofNat 64 256 := Eq.trans (hm0.addr ha _) (hae _ rfl)
   have hr' := mov_acc hr fun j hj ↦ by rw [haddr]; exact inRange_at hj (by decide)
   have hend : ∀ st, (Match (K.env t w d [(K.p + BitVec.ofNat 64 256, 8)] [] 0#64) S st.data ∧
       PcOk (K.env t w d [(K.p + BitVec.ofNat 64 256, 8)] [] 0#64) .fall (Host.addrOf (k + i + 1)) st) →

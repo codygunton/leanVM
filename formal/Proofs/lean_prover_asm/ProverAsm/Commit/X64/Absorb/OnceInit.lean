@@ -969,7 +969,7 @@ theorem once_init_spec (hp : Placed code k) (honce : OnceCallSpec rt (Sc + closu
     (hcl : ClosureSpec rt Sc) : OnceInitSpec rt (Sc + closureFrame + onceFrame + 48) := by
   intro σ n fp m0 h
   change OnceInitPre rt (initStack Sc) σ n fp m0 at h
-  refine once_init_run hp h (fun _ _ h ↦ Kraken.Effects.AllAcc.all h) fun hfp st2 a hpc ↦ ?_
+  refine once_init_run hp h (fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h) fun hfp st2 a hpc ↦ ?_
   subst hfp
   refine eventually_at hpc ((honce AtStop σ (Kraken.label! claimOnceClosureLabel) (fun m ↦ m = st2.data)
     (fun _ m1 m2 ↦ ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2) ?_ st2.data

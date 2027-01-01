@@ -74,7 +74,7 @@ variable [Host] {rt : Runtime} {tr : Steps} {P : MachineData → Prop} {Q : Mach
 
 /-- One machine step takes them. -/
 instance takes_step1 : Takes rt (step1 Host.exe) where
-  lift := fun _ _ _ _ _ h ↦ Kraken.Effects.AllAcc.all h
+  lift := fun _ _ _ _ _ h ↦ Kraken.Effects.AllAcc.step1 h
   lib := fun _ _ _ _ h ↦ h
 
 /-- A library function's contract, as a callee that may stop. -/

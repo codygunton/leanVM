@@ -69,7 +69,10 @@ theorem seq_total (p : Program) : (seqSizes.apply p).sizeBefore (seqSizes.apply 
 @[instance_reducible]
 def seqHost (p : Program) (hb : bytes p < 2 ^ 64) : Host where
   prog := p
+  tp := 0
   layout := seqSizes.toLayout p
+  library := .none _ _
+  refuses := True
   addr_determines_offset := by
     rw [Sizes.toLayout_apply]
     intro j k h

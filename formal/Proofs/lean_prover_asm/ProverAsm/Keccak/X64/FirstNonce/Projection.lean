@@ -19,7 +19,7 @@ public section
 /-- **From the rounds' end to the test**, on the machine: `C202NonceProjection`. -/
 theorem nonceProjection [Host] : C202NonceProjection := by
   intro k m0 g st hp hst hA
-  refine (post_step_first (fun _ _ h => h.all) hp hst hA).monoR fun _ ⟨g', hA', hf, _⟩ => ⟨g', hA', hf, fun lane => ?_⟩
+  refine (post_step_first (fun _ _ h => h.step1) hp hst hA).monoR fun _ ⟨g', hA', hf, _⟩ => ⟨g', hA', hf, fun lane => ?_⟩
   rw [← hf]
   exact (hA'.p.2.2 (by omega)).2.2.1 lane.val lane.isLt
 

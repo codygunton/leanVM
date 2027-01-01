@@ -83,7 +83,7 @@ the wrapper's entry takes no step). -/
 def zeroedWrapperRequestFirstAt [Host] (site : MachineState) (bytes align : Nat) : Prop :=
   ∀ callee : MachineState,
     Eventually (fun (s : MachineState) (P : MachineState → Prop) ↦
-      s.pc ≠ Kraken.label! rustAllocZeroedLabel ∧ step1 Host.exe s P) (· = callee) site →
+      s.pc ≠ Kraken.label! rustAllocZeroedLabel ∧ _root_.step1 Host.exe s P) (· = callee) site →
     callee.pc = Kraken.label! rustAllocZeroedLabel → ZeroedRequest callee bytes align
 
 /-- No state at the wrapper's entry that `site` reaches differs from `site`: the run does not

@@ -97,7 +97,7 @@ theorem LoneLib.quiet (L : LoneLib rt tb) {P : MachineState → Prop}
   | done s h => exact .done _ h
   | step s mid h _ ih =>
     rcases h with h | h
-    · exact .step _ _ (Kraken.Effects.AllAcc.all (step1Acc_iff.mpr (step1In_writes h))) fun s1 hm => ih s1 hm.1
+    · exact .step _ _ (Kraken.Effects.AllAcc.step1 (step1Acc_iff.mpr (step1In_writes h))) fun s1 hm => ih s1 hm.1
     · exact (memCall_step1 L.mem h).bindR fun s1 hm => ih s1 hm.1
 
 /-- **The call that ends a segment** is a run of the library's code. -/

@@ -200,7 +200,7 @@ private theorem own23_off {kp ke : Nat} {r : Int64} (hs : LabelsAlone stopLabels
     exact off_stops hs n0 l23 hp hb l hl e.symm
 
 /-- A run that steps from no address of `A` is a run of the masked host. -/
-private theorem mask_of_run {A : List Int64} {P : MachineState → Prop} {s : MachineState} (h : Eventually (fun st next ↦ st.pc ∉ A ∧ step1 Host.exe st next) P s) : Eventually (step1 (@Host.exe (exitHost A))) P s := by
+private theorem mask_of_run {A : List Int64} {P : MachineState → Prop} {s : MachineState} (h : Eventually (fun st next ↦ st.pc ∉ A ∧ step1 Host.exe st next) P s) : Eventually (@NativeRustcX64.step1 (exitHost A) (@Host.exe (exitHost A))) P s := by
   induction h with
   | done s hp => exact .done _ hp
   | step s mid hs _ ih =>

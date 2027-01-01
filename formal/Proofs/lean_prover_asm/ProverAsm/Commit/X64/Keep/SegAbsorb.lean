@@ -37,7 +37,7 @@ theorem xchg_atomic {ka : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuild
     ∃ k' sz e r, Host.exe.program[k']? =
         some { directive := .instr (.regular .W64 .W8 (.xchg (.mem e) r)), size := sz } ∧ 0 < sz ∧
       Host.exe.addrOf k' = s.pc ∧
-      (e.interp (address_size := ⟨.W64⟩) s.data.regs ⟨Host.exe.addrOf k', Host.exe.addrOf (k' + 1)⟩).zeroExtend 64 =
+      @MachineData.linear _ ⟨.W64⟩ s.data e ⟨Host.exe.addrOf k', Host.exe.addrOf (k' + 1)⟩ =
         g 29 := by
   obtain ⟨e, r, hi, hx⟩ : ∃ e r, ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code[Absorb.cX.i]? =
       some (.instr (.regular .W64 .W8 (.xchg (.mem e) r))) ∧
@@ -56,7 +56,7 @@ theorem xadd_atomic {kq : Nat} (hpq : Placed ProverX64V3Clmul.Commit.MerkleBuild
     ∃ k' sz o e, Host.exe.program[k']? =
         some { directive := .instr (.regular .W64 .W64 (.lock o e)), size := sz } ∧ 0 < sz ∧
       Host.exe.addrOf k' = s.pc ∧
-      (e.interp (address_size := ⟨.W64⟩) s.data.regs ⟨Host.exe.addrOf k', Host.exe.addrOf (k' + 1)⟩).zeroExtend 64 =
+      @MachineData.linear _ ⟨.W64⟩ s.data e ⟨Host.exe.addrOf k', Host.exe.addrOf (k' + 1)⟩ =
         g 39 := by
   obtain ⟨o, e, hi, hx⟩ : ∃ o e, ProverX64V3Clmul.Commit.MerkleBuilderComplete.code[Complete.cX.i]? =
       some (.instr (.regular .W64 .W64 (.lock o e))) ∧

@@ -27,27 +27,31 @@ def RustMinStackAbsent [Host] (S : Nat) : Prop :=
 /-- A host with no code. -/
 @[reducible] def emptyHost : Host where
   prog := []
+  tp := 0
   layout := { start := 0, instrSize := fun _ ↦ 1, instrSize_pos := fun _ ↦ by decide, alignSize := fun _ ↦ 0 }
+  library := .none _ _
+  refuses := True
   addr_determines_offset := by
     intro j k _
     simp [Kraken.Executable.sizeBefore, Kraken.Layout.apply]
 
 theorem step_empty (s : MachineState) (p : MachineState → Prop)
-    (h : step1 (@Host.exe emptyHost) s p) : p s := by
+    (hb : s.data.fsBase = (@Host.tp emptyHost)) (h : @NativeRustcX64.step1 emptyHost (@Host.exe emptyHost) s p) : p s := by
+  replace h := h hb
   have hw : ∀ a, Kraken.Executable.withAddresses (⟨a, []⟩ : Executable) = [] := by
     intro a; simp [Kraken.Executable.withAddresses]
   have hd : (@Host.exe emptyHost).directivesAtAddress s.pc = [] := by
     have he : (@Host.exe emptyHost) = ⟨emptyHost.layout.start, []⟩ := rfl
     rw [he, Kraken.Executable.directivesAtAddress, hw]
     rfl
-  simp only [step1, Executable.step, hd, Directives.interp] at h
+  simp only [_root_.step1, Executable.step, hd, Directives.interp] at h
   exact h
 
-theorem ev_empty {Q : MachineState → Prop} (st : MachineState)
-    (h : Eventually (step1 (@Host.exe emptyHost)) Q st) : Q st := by
+theorem ev_empty {Q : MachineState → Prop} (st : MachineState) (hb : st.data.fsBase = (@Host.tp emptyHost))
+    (h : Eventually (@NativeRustcX64.step1 emptyHost (@Host.exe emptyHost)) Q st) : Q st := by
   induction h with
   | done _ hq => exact hq
-  | step _ mid hs _ ih => exact ih _ (step_empty _ _ hs)
+  | step s mid hs _ ih => exact ih s (step_empty _ _ hb hs) hb
 
 def key : List UInt8 := "RUST_MIN_STACK".toUTF8.toList ++ [0]
 
@@ -58,7 +62,7 @@ def cells : List (BitVec 64 × UInt8) :=
 
 /-- A state with the stack and the key mapped. -/
 def m0 : MachineData :=
-  { regs := { rsp := 8, rdi := 64 }, dmem := Std.ExtHashMap.ofList cells }
+  { fsBase := 0, regs := { rsp := 8, rdi := 64 }, dmem := Std.ExtHashMap.ofList cells }
 
 theorem m0_get {k : BitVec 64} {v : UInt8} (h : (k, v) ∈ cells) : m0.dmem.get? k = some v := by
   have hp : List.Pairwise (fun a b ↦ (a.fst == b.fst) = false) cells := by decide +kernel
@@ -89,7 +93,7 @@ theorem m0_pre : StackOk m0 0 ∧ (rspOf m0).toNat % 16 = 8 ∧ m0.df = false �
 theorem rustMinStackAbsent_not_provable : ¬ ∀ (h : Host) (S : Nat), @RustMinStackAbsent h S := by
   intro H
   have h := H emptyHost 0 m0 m0_pre
-  have := ev_empty _ h
+  have := ev_empty _ rfl h
   exact absurd this.2.1 (by decide +kernel)
 
 end

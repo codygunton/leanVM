@@ -52,11 +52,11 @@ theorem spec_mask_iff {M : Nat → Prop} [DecidablePred M] {e : Int64} {P : Mach
   forall_congr' fun _ ↦ forall_congr' fun _ ↦ eventually_mask
 
 /-- **A run of the host with the addresses of `Bad` masked** makes no step from one of them. -/
-theorem eventually_shut {Bad : Int64 → Prop} {P : MachineState → Prop} {s : MachineState} (h : Eventually (step1 (@Host.exe (H.mask (AtBad Bad)))) P s) :
-    Eventually (fun st next ↦ ¬ Bad st.pc ∧ step1 Host.exe st next) P s :=
-  eventually_guarded (Bad := fun st ↦ Bad st.pc) (fun st hb k _ e _ ↦ by
+theorem eventually_shut {Bad : Int64 → Prop} {P : MachineState → Prop} {s : MachineState} (hb : s.data.fsBase = Host.tp) (h : Eventually (@NativeRustcX64.step1 (H.mask (AtBad Bad)) (@Host.exe (H.mask (AtBad Bad)))) P s) :
+    Eventually (fun st next ↦ ¬ Bad st.pc ∧ _root_.step1 Host.exe st next) P s :=
+  eventually_unguard hb (eventually_guarded (Bad := fun st ↦ Bad st.pc) (fun st hb k _ e _ ↦ by
     unfold AtBad
-    rwa [e]) h
+    rwa [e]) h)
 
 /-- A directive of positive size is alone at its address, up to directives of size zero before it. -/
 private theorem addr_lt {a b : Nat} (hz : 0 < Host.layout.size a) (h : a < b) : Host.addrOf a ≠ Host.addrOf b := fun e ↦ by

@@ -35,11 +35,11 @@ attribute [local instance high] instLabelsOfHost
 
 /-- A call through `l`'s GOT slot. -/
 def gotCall (l : Label) : Directive :=
-  .instr (.regular .W64 .W64 (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction⟩)))
+  .instr (.regular .W64 .W64 (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))
 
 /-- A jump through `l`'s GOT slot. -/
 def gotJmp (l : Label) : Directive :=
-  .instr (.regular .W64 .W64 (.jmp (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction⟩)))
+  .instr (.regular .W64 .W64 (.jmp (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))
 
 /-- The index of the first directive `d` in `F`. -/
 def siteIn (F : List Directive) (d : Directive) : Nat := (F.findIdx? (· = d)).getD 0

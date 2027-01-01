@@ -59,7 +59,7 @@ def pa : PcsOpenArgs where
 
 /-- The entry state. -/
 def mP : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspP, rdi := UInt64.ofBitVec aPs, rsi := UInt64.ofBitVec aData,
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspP, rdi := UInt64.ofBitVec aPs, rsi := UInt64.ofBitVec aData,
               rdx := UInt64.ofBitVec aStackVec, rcx := UInt64.ofBitVec aClaims, r8 := 0,
               r9 := UInt64.ofBitVec aRing },
     dmem := dm }

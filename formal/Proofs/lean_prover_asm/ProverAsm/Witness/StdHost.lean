@@ -92,7 +92,7 @@ theorem Extends.directives (e : Extends h h') (pc : Int64) :
 
 /-- **A run of `h` is a run of `h'`.** Where `h` has no directive its step stays, so the run needs no step there. -/
 theorem Extends.lift (e : Extends h h') {Q : MachineState → Prop} {s : MachineState}
-    (hr : Eventually (step1 (@Host.exe h)) Q s) : Eventually (step1 (@Host.exe h')) Q s := by
+    (hr : Eventually (@NativeRustcX64.step1 h (@Host.exe h)) Q s) : Eventually (@NativeRustcX64.step1 h' (@Host.exe h')) Q s := by
   have hL := e.labels
   simp only [instLabelsOfHost] at hL
   induction hr with
@@ -150,7 +150,10 @@ def bytesWith (h : Host) (p : Program) : Nat :=
 /-- **`h`'s program, then `q`**, at `h`'s sizes. -/
 @[instance_reducible] def thenHost (h : Host) (q : Program) (hb : bytesWith h (h.prog ++ q) < 2 ^ 64) : Host where
   prog := h.prog ++ q
+  tp := h.tp
   layout := stripLayout h (h.prog ++ q)
+  library := .none _ _
+  refuses := h.refuses
   addr_determines_offset _ _ e := offset_of_addr hb e
 
 section
