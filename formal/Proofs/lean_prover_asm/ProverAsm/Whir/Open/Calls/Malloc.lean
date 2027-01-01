@@ -59,15 +59,18 @@ theorem malloc_step (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : 
           CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines' ((reg st'.data .rax, N) :: own) st'.data) → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have h1 := H.rsp
   have hrun := hmal σ' st.data ⟨h.rtPre H (Sr := Sr) (by omega) hSr, hdi ▸ h0, h.rule H h16 (by omega)⟩
-  rw [← hpc, hdi] at hrun
-  refine (eventually_reaches hrun).bind fun st' ⟨⟨hpc', hsp, ⟨σ'', hR, hx, -⟩, hdf⟩, hr'⟩ ↦ ?_
+  rw [← hpc] at hrun
+  refine (eventually_reaches hrun).bind fun st' ⟨⟨hpc', hsp, ⟨σ'', hR, hx, _⟩, hdf⟩, hr'⟩ ↦ ?_
+  simp only [hdi] at hx
   have hla := h.la
   have hsp' : rspOf st'.data = rspOf m0 - BitVec.ofNat 64 F := by
     rw [hsp, h.rsp, BitVec.ofNat_add, ← BitVec.sub_sub]
     exact BitVec.sub_add_cancel _ _
-  generalize reg st'.data .rax = p at hx cont
-  refine cont st' σ'' hpc' hsp ⟨hR.1.1, frSame_rt H hAr h hSr hR fun _ _ hw ↦ hw.elim, ownSame_rt H h (by omega) hSr hR (fun _ h ↦ h) fun _ _ _ _ hw ↦ hw, ps_rt_same H h hSr hR fun _ _ hw ↦ hw⟩ hr' (hr.trans hr')
-    (hx.imp (fun ⟨h0, hl⟩ ↦ ⟨h0, ?_⟩) fun ⟨h0, hh, ha, hl⟩ ↦ ?_)
+  obtain ⟨p, hpe⟩ : ∃ p, reg st'.data .rax = p := ⟨_, rfl⟩
+  rw [hpe] at hx
+  refine cont st' σ'' hpc' hsp ⟨hR.1.1, frSame_rt H hAr h hSr hR fun _ _ hw ↦ hw.elim, ownSame_rt H h (by omega) hSr hR (fun _ h ↦ h) fun _ _ _ _ hw ↦ hw, ps_rt_same H h hSr hR fun _ _ hw ↦ hw⟩ hr' (hr.trans hr') ?_
+  rw [hpe]
+  refine hx.imp (fun ⟨h0, hl⟩ ↦ ⟨h0, ?_⟩) fun ⟨h0, hh, ha, hl⟩ ↦ ?_
   · exact h.rtCall (old := []) (new := []) H (by omega) hSr hR hsp' hdf (fun b ↦ by rw [hl]; simp) (fun _ hb ↦ absurd hb List.not_mem_nil) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
       (fun _ hb ↦ absurd hb List.not_mem_nil) (fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩) (own_nodup h)
   · have hsrc : ∀ q, InRange p N q → σ'.own q ∨ (st.data.dmem.get? q).isNone := fun q hq ↦ by
