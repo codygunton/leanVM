@@ -16,12 +16,15 @@ it lies in memory at Prove's entry, and compare it with the memory at the cut.
 
 - `expect`: the input's execution, its witness, and the state where the bus starts (`opened`), with the whole commitment.
 - From there `transcriptRun` gives each later state: the sponge, the bytes that the proof got, and the values.
+- `fitsNot`: a control. The state of the next round must not fit.
 - `sameTranscript`: the `ProverState` at an address has this sponge (its lanes and its number of waiting scalars, with no challenge of a grind) and a proof of these bytes.
 
 They are computed for a stack of at most `2 ^ stackBound` words. Nothing here checks the premises of the rows, what a cut keeps (the runtime, the pool, the saved registers), nor who owns a block.
 -/
 
-namespace ProverX64V3Clmul.Runtime.RealRun.Rows.C8State
+namespace ProverX64V3Clmul.Runtime.RealRun.Rows
+
+namespace C8State
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Contract.Bus.Balance
 open ProverAsm.Model.Bus.Stages ProverAsm.Bus.X64.Stages ProverAsm.Model.Bus.Balance ProverX64V3Clmul.Runtime.RealRun.Rows.W3
@@ -115,7 +118,7 @@ def bF (b : Stop) (o : Nat) : BitVec 64 := b.reg .rsp - 2456#64 + BitVec.ofNat 6
 
 /-- A check at `x` of the specification's state, from the input at Prove's entry and the stop at the entry of `prove_balance`. -/
 def onState (key x : String) (f : Expect → (call b x : Stop) → List (String × Bool)) (more : List String := []) : Premise :=
-  { name := s!"+ {key}", stops := ["call", "b", x] ++ more, check := fun c ↦ c.at "call" fun call ↦ c.at "b" fun b ↦ c.at x fun s ↦
+  { name := s!"+ {key}", stops := ["call", "b", x] ++ more, proved := false, check := fun c ↦ c.at "call" fun call ↦ c.at "b" fun b ↦ c.at x fun s ↦
       let n := word b (xF b 1840)
       if n > 2 ^ stackBound then (.notChecked s!"free: the stack has {n} words, more than 2^{stackBound}", "") else
       match expect call with
@@ -124,6 +127,9 @@ def onState (key x : String) (f : Expect → (call b x : Stop) → List (String 
         let r := f e call b s
         let bad := r.filterMap fun p ↦ if p.2 then none else some p.1
         (verdictOf bad.isEmpty (", ".intercalate bad), s!"{r.length} facts; depth {busDepth e.W.layout}, {n} words in the stack") }
+
+/-- The control: of the facts about another state, those at the places `at'` are all false here. -/
+def fitsNot (what : String) (at' : List Nat) (facts : List (String × Bool)) : String × Bool := (s!"control: {what} does not fit", at'.all fun i ↦ (facts[i]?).any fun f ↦ !f.2)
 
 /-- A run of a script from the bus's start, on the memory's sponge there. -/
 def run {α : Type} (e : Expect) (p : Script α) (k : α → Sponge → List UInt8 → List (String × Bool)) : List (String × Bool) :=
@@ -160,7 +166,7 @@ def leavesAt : Premise := onState "the leaves at the products' call" "p" fun e _
 def roundNo (D n : Nat) : Option (Nat × Nat) := ((List.range (D + 1)).flatMap fun j ↦ if 2 ≤ leftAt D j ∧ leftAt D j % 2 = 0 then (List.range (D - leftAt D j)).map fun r ↦ (j, r) else [])[n - 1]?
 
 /-- **C8.04 at the `n`-th arrival at the loop's head**: the step and the round that the count gives, the transcript, the challenges, and the three folded layers. -/
-def roundAt (x : String) (n : Nat) : Premise := onState s!"the state at arrival {n} at the rounds' loop" x (more := ["p"]) fun e _ b s ↦
+def roundFacts (e : Expect) (b s : Stop) (n : Nat) : List (String × Bool) :=
   let L := e.W.layout; let D := busDepth L
   match roundNo D n with
   | none => [("the number of the arrival", false)]
@@ -170,13 +176,17 @@ def roundAt (x : String) (n : Nat) : Premise := onState s!"the state at arrival 
     sameTranscript s (xF b 960) sp proof ++ [(s!"RBX is the round {r}", s.reg .rbx == BitVec.ofNat 64 r), ("the challenges", sameEs s (g 2184) st.rs),
       (s!"the push layer (step {j})", storesB (layerOf s (g 1808)) st.fold.t₀), ("the pull layer", storesB (layerOf s (g 1912)) st.fold.t₁), ("the count layer", storesB (layerOf s (g 2016)) st.fold.t₂)]
 
+/-- The state at the arrival `n`, and as a control that at the next arrival: its lanes, its proof and its three layers are other ones. `groups`: whether the last fold left the layers in groups. -/
+def roundAt (x : String) (n : Nat) (groups : Bool := false) : Premise := onState s!"the state at arrival {n} at the rounds' loop" x (more := ["p"]) fun e _ b s ↦
+  (if groups then "the layers are in groups" else "the layers are in rows", (List.range 3).all fun t ↦ (word s (s.reg .rsp + BitVec.ofNat 64 (1848 + 104 * t)) != 0) == groups) :: roundFacts e b s n ++ [fitsNot "the state at the next arrival" [0, 3, 6, 7, 8] (roundFacts e b s (n + 1))]
+
 /-- **C8.05 at the return**: the transcript, the point and the three values. -/
 def productsReturn : Premise := onState "the state at the products' return" "p=ret" (more := ["p"]) fun e _ b s ↦ run e (busAt e.W.layout e.W.cols 1) fun st sp proof ↦
   sameTranscript s (xF b 960) sp proof ++ [("the three values", st.values.length == 3)]
 
 /-- The result of `prove_products_with`, whose address the call has in RDI. -/
 def productsResult : Premise :=
-  { name := "+ the products' result", stops := ["call", "b", "p", "p=ret"], check := fun c ↦ c.at "p" fun p ↦
+  { name := "+ the products' result", stops := ["call", "b", "p", "p=ret"], proved := false, check := fun c ↦ c.at "p" fun p ↦
       (onState "" "p=ret" fun e _ _ s ↦ run e (busAt e.W.layout e.W.cols 1) fun st _ _ ↦ [("the point", sameEs s (p.reg .rdi) st.point), ("the values", decide ((esFrom s (p.reg .rdi + 24#64) 3).toList = st.values))]).check c }
 
 /-- **C8.06 at the end of the loop over the sides**: the transcript, the draws, the point, the five claims, the three sides' forms. -/
@@ -213,12 +223,17 @@ def tableRun (e : Expect) (r : Nat) : Script (List E × Nat) := (tableStart e.W.
   (roundsAt ⟨ts, [], y.1.point, ⟨⟨Vector.replicate 25 0, [], none⟩, [], [], ⟨⟨0, 0⟩, ⟨0, 0⟩, []⟩⟩⟩ r).bind fun x ↦ .ret (x.1, (ts.map (·.tau)).foldl max 0)
 
 /-- **C8.09 after `r` rounds**, at the loop's head, or (`last`) at the place after the last round: the transcript and the point's buffer; the six inputs as they were. -/
-def tableRoundAt (x : String) (r : Nat) (last : Bool) : Premise := onState (if last then "the state after the table sumcheck's rounds" else s!"the state after {r} rounds of the table sumcheck") x (more := ["t"]) fun e _ b s ↦
-  let n := (e.W.layout.tableLogHeights).foldl max 0; let r := if last then n else r
+def tableFacts (e : Expect) (b s : Stop) (r : Nat) (last : Bool) : List (String × Bool) :=
   run e (tableRun e r) fun (rs, n) sp proof ↦
     let f := fun o ↦ s.reg .rsp + BitVec.ofNat 64 o
-    sameTranscript s (xF b 960) sp proof ++ [("the point's buffer", decide ((esFrom s (BitVec.ofNat 64 (word s (f 312))) n).toList = chiOf n rs)), ("the round", last || s.reg .rdx == BitVec.ofNat 64 r)] ++
-    if last then [] else [("the weights of the next round", run e ((tableStart e.W.layout e.W.cols)) (fun y _ _ ↦ [("", decide (vecEs s (f 1280) = LeanVM.Prover.eqTable (y.1.point.take (n - 1 - r))))]) |>.all (·.2))]
+    sameTranscript s (xF b 960) sp proof ++ [("the point's buffer", decide ((esFrom s (BitVec.ofNat 64 (word s (f 312))) n).toList = chiOf n rs))] ++
+    if last then [] else [("the round", s.reg .rdx == BitVec.ofNat 64 r),
+      ("the weights of the next round", run e ((tableStart e.W.layout e.W.cols)) (fun y _ _ ↦ [("", decide (vecEs s (f 1280) = LeanVM.Prover.eqTable (y.1.point.take (n - 1 - r))))]) |>.all (·.2))]
+
+/-- The state after `r` rounds, and as a control that after one round more or less: its lanes, its proof and its point are other ones. -/
+def tableRoundAt (x : String) (r : Nat) (last : Bool) : Premise := onState (if last then "the state after the table sumcheck's rounds" else s!"the state after {r} rounds of the table sumcheck") x (more := ["t"]) fun e _ b s ↦
+  let n := (e.W.layout.tableLogHeights).foldl max 0; let r := if last then n else r
+  tableFacts e b s r last ++ [fitsNot "the state of another round" [0, 3, 4] (tableFacts e b s (if last then r - 1 else r + 1) last)]
 
 /-- **C8.10 at the return, in `prove_execution`**: the transcript, the six tables' claims, and the bus's claims still there. -/
 def tableReturn : Premise := onState "the state at the table sumcheck's return" "t=ret" (more := ["t"]) fun e _ b s ↦
@@ -231,15 +246,24 @@ def atCall : StopReq := { id := "call", sym := some "leanvm_prover_prove", direc
 def atBalance : StopReq := atD "b" leafCode 0
 def retOf (id : String) : StopReq := { id := s!"{id}=ret", after := some id, sameThread := true, ret := true }
 
-def rowC8States : Row := Row.gid {
+end
+
+end C8State
+
+@[expose] public section
+
+open C8State W3
+
+/-- The states of C8 at the cuts, on the records whose stack is small. The theorem named is one of the model alone: the rows themselves are not in the repository yet. -/
+def rowC8States : Row := W3.Row.gid {
   id := "C8.01:states"
-  thm := "ProverFVDraft.C8.BusCallInputs"
+  thm := "ProverAsm.Bus.X64.Stages.sidesRun_eq"
   work := ["C8.01", "C8.02", "C8.04", "C8.05", "C8.06", "C8.07", "C8.08", "C8.09", "C8.10"]
-  stops := [atCall, atBalance, atD "p" productsCode 0, afterDn "r1" productsCode 5159 "p" 1, afterDn "r2" productsCode 5159 "p" 2, afterDn "r9" productsCode 5159 "p" 9, afterDn "r30" productsCode 5159 "p" 30, retOf "p",
+  stops := [atCall, atBalance, atD "p" productsCode 0, afterDn "r1" productsCode 5159 "p" 1, afterDn "r2" productsCode 5159 "p" 2, afterDn "r9" productsCode 5159 "p" 9, afterDn "r28" productsCode 5159 "p" 28, afterDn "r40" productsCode 5159 "p" 40, retOf "p",
     atD "d" leafCode 5321, retOf "b", atD "t" tableCode 0, afterDn "t0" tableCode 1303 "t" 1, afterDn "t5" tableCode 1303 "t" 6, atD "t9" tableCode 5066, retOf "t"]
-  premises := [busStart, leavesAt, roundAt "r1" 1, roundAt "r2" 2, roundAt "r9" 9, roundAt "r30" 30, productsReturn, productsResult, sidesEnd, balanceReturn, tableCallAt, tableRoundAt "t0" 0 false, tableRoundAt "t5" 5 false,
+  premises := [busStart, leavesAt, roundAt "r1" 1, roundAt "r2" 2, roundAt "r9" 9, roundAt "r28" 28 true, roundAt "r40" 40 true, productsReturn, productsResult, sidesEnd, balanceReturn, tableCallAt, tableRoundAt "t0" 0 false, tableRoundAt "t5" 5 false,
     tableRoundAt "t9" 0 true, tableReturn] }
 
 end
 
-end ProverX64V3Clmul.Runtime.RealRun.Rows.C8State
+end ProverX64V3Clmul.Runtime.RealRun.Rows
