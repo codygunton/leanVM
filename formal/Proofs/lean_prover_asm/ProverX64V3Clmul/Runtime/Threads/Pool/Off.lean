@@ -342,6 +342,26 @@ theorem futex_step {rt : Runtime} {off : BitVec 64} (hsys : lib (Kraken.label! "
     exact absurd (by rw [← hpc]; rfl) (hns _ _ _ _ _ _ hsp.1)
 
 
+/-- **Back from the futex wait** (174): the return of `FutexWaitIn` from the call's place, the frame none of the
+library's and apart from the `errno` word: the place 174, the callee-saved registers kept. -/
+theorem fut_ret_pat {k : Nat} {f : PF} {rt : Runtime} {off tb : BitVec 64} {g : G} {s l : MachineState}
+    (hc : PCall k f.sp (Kraken.label! "syscall") 174 s) (hpk : PK f s)
+    (hret : FutRet (Call := Call) rt off tb g s.data l) (hown : ∀ q, InRange (wframe f.sp) 80 q → ¬ Call.own g q)
+    (herr : ∀ q, InRange (tb + off) 4 q → ¬ InRange (wframe f.sp) 80 q) (hnb : rt.budget ≤ (wframe f.sp).toNat)
+    (hnf : (wframe f.sp).toNat + 80 ≤ 2 ^ 64) :
+    PAt k f 174 l ∧ ∀ r, calleeSaved r = true → reg l.data r = reg s.data r := by
+  obtain ⟨hpc, hr8, hso, hsv, -, hdf, -⟩ := hret
+  refine ⟨ret_pat hc hpk hpc hr8 (fun r hr ↦ hsv.1 r hr) hdf hso fun q hq hf ↦ ?_, fun r hr ↦ hsv.1 r hr⟩
+  rcases hq with (hq | hq) | hq | hq
+  · have h1 : InRange (rspOf s.data - BitVec.ofNat 64 rt.budget) rt.budget q := hq
+    have h2 : rspOf s.data = f.sp - 8#64 := hc.2.2.1
+    rw [h2] at h1
+    simp only [wframe] at hnb hnf hf
+    unfold InRange at h1 hf; bv_omega
+  · exact herr q hq hf
+  · exact hown q hf hq
+  · exact hown q hf hq
+
 end
 
 end ProverAsm.Threads.Pool
