@@ -48,7 +48,7 @@ end
 section
 variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop}
 
 omit [Host] in
 theorem cSort_rs : cSort.rs = rsB [] := rfl
@@ -93,8 +93,7 @@ theorem cB_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
   obtain ⟨hf, hfR⟩ := Bool.and_eq_true _ _ |>.mp hf
   unfold fB at hf
   simp only [Bool.or_eq_true] at hf
-  rcases hf with ((((hs | hN) | hP) | hR) | hSo) | hJ
-  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr (.inr (.inr (.inr (.inr h))))
+  rcases hf with ((((hN | hP) | hR) | hSo) | hJ)
   · -- placement `n` `None`
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hN
     obtain ⟨⟨hn, hE⟩, hC⟩ := hN

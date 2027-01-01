@@ -328,7 +328,7 @@ theorem w_frame (rt : Runtime) (own : BitVec 64 → Prop) (tb : BitVec 64) (st :
     exact memCallIn_mono (fun _ hs ↦ ⟨hs.1, fun q hq ↦ hs.2 q fun hw ↦ hq (.inl hw)⟩) (memCallIn_frame h)
   · simp only [wCall, wWr, hm, ite_false] at h ⊢
     exact ⟨h.1, fun st' hr ↦ ⟨h.2 st' hr, fun q hq ↦
-      hr.2.2.2 q fun hs ↦ hq (hs.elim (fun h ↦ .inl (.inl h)) .inr)⟩⟩
+      hr.2.2.2.1 q fun hs ↦ hq (hs.elim (fun h ↦ .inl (.inl h)) .inr)⟩⟩
 
 omit [Kraken.Labels] in
 /-- The return address's bytes are of the call's stack, at any budget. -/
@@ -359,17 +359,46 @@ theorem w_agree (rt : Runtime) (own : BitVec 64 → Prop) (tb : BitVec 64) (st :
           rw [BitVec.add_assoc, show (8#64 : BitVec 64) + BitVec.ofNat 64 j = BitVec.ofNat 64 (8 + j) by
             apply BitVec.eq_of_toNat_eq; simp]
           exact inRange_add (by omega) (by decide))))
-    let X : BitVec 64 → Prop := fun q ↦ scratch st.data rt.budget q ∨ own q
+    -- the library's bytes come from the call's end, but those unmapped in the hole, which stay so
+    let X : BitVec 64 → Prop := fun q ↦ scratch st.data rt.budget q ∨
+      (own q ∧ ¬ (InHole q ∧ (st.data.dmem.get? q).isNone))
     refine ⟨h.1, fun st' hr ↦ ⟨⟨{ st'.data with dmem := mergeIf st.data.dmem st'.data.dmem X }, st'.pc⟩,
-      h.2 _ ⟨?_, hr.2.1, ⟨?_, fun q hq ↦ ?_⟩⟩, rfl, rfl, fun q hq ↦ ?_⟩⟩
+      h.2 _ ⟨?_, hr.2.1, ?_, fun q hq ↦ ?_, ⟨hr.2.2.2.2.1.1, fun q hq hs ↦ ?_⟩, fun q hq hn ↦ ?_,
+        hr.2.2.2.2.2.2⟩, rfl, rfl, fun q hq ↦ ?_⟩⟩
     · exact hr.1.trans (ProverX64V3Clmul.Runtime.retOf_congr rfl fun j hj ↦ (hslot j hj).symm)
     · show reg st'.data .rax = _
       rw [hr.2.2.1, wordOf_congr (d' := st.data.dmem) fun i hi ↦ (hidx i hi).symm]
-    · exact mergeIf_out hq
+    · exact mergeIf_out fun hx ↦ hq (hx.imp id (·.1))
+    · by_cases hx : X q
+      · show ((mergeIf _ _ X).get? q).isSome
+        rw [mergeIf_in hx]
+        rcases hx with hs' | ⟨ho, -⟩
+        · exact hr.2.2.2.2.1.2 q hq (by rw [← hag q (.inr (.inl hs'))]; exact hs)
+        · exact absurd ho hq
+      · show ((mergeIf _ _ X).get? q).isSome
+        rw [mergeIf_out hx]
+        exact hs
+    · show ((mergeIf _ _ X).get? q).isNone
+      by_cases hx : X q
+      · rw [mergeIf_in hx]
+        rcases hx with hs' | ⟨-, hnh⟩
+        · exact hr.2.2.2.2.2.1 q hq (by rw [← hag q (.inr (.inl hs'))]; exact hn)
+        · exact absurd ⟨hq, hn⟩ hnh
+      · rw [mergeIf_out hx]
+        exact hn
     · by_cases hx : X q
       · exact mergeIf_in hx
       · rw [mergeIf_out hx, hag q hq]
-        exact (hr.2.2.2 q hx).symm
+        by_cases hY : scratch st.data rt.budget q ∨ own q
+        · rcases hY with hs' | ho
+          · exact absurd (.inl hs') hx
+          · have hh : InHole q ∧ (st.data.dmem.get? q).isNone :=
+              Classical.byContradiction fun hh ↦ hx (.inr ⟨ho, hh⟩)
+            have hd : (d.get? q).isNone := by rw [← hag q hq]; exact hh.2
+            have h' := hr.2.2.2.2.2.1 q hh.1 hd
+            rw [Option.isNone_iff_eq_none] at h' hd
+            rw [hd, h']
+        · exact (hr.2.2.2.1 q hY).symm
 
 theorem w_mono (rt : Runtime) (own : BitVec 64 → Prop) (tb : BitVec 64) (st : MachineState) {P Q : MachineState → Prop}
     (hPQ : ∀ s, P s → Q s) (h : wCall rt own tb st P) : wCall rt own tb st Q := by

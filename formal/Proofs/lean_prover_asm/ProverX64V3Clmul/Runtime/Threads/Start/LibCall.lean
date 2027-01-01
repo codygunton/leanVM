@@ -231,8 +231,11 @@ theorem stepAt_free {rt : Runtime} {A : AllocEntries} {B : G → BitVec 64 → N
     hpre (fun g _ hg _ q hq ↦ hW0 g hg q (hq.imp id fun h ↦ .inl ⟨.inr hpc, h⟩)) hwl hF hM
     (fun _ _ _ _ _ _ h ↦ h.2.1) hP hrefl hRo
 
+/-- `Site.retWith` with the direction flag clear: a return of `TlsCall`. -/
+def retWithF (m : MachineData) (rax : BitVec 64) : MachineState := Site.retWith { m with df := false } rax m.dmem
+
 /-- **A call of `__tls_get_addr`** by `TlsCalls`, the library's state unchanged: it writes its stack alone, returns
-RAX the thread's block plus the `tls_index`'s offset (`Site.retWith` is a return), and each return meets `P`. -/
+RAX the thread's block plus the `tls_index`'s offset (`retWithF` is a return), and each return meets `P`. -/
 theorem stepAt_tls {rt : Runtime} {Wr : BitVec 64 → Prop} {wl : List (BitVec 64)} {s : MachineState}
     {P : MachineState → Prop} (hT : TlsCalls rt Call)
     (hl : lib s.pc) (hsys : s.pc ≠ Kraken.label! "syscall") (hpc : s.pc = Kraken.label! "__tls_get_addr@PLT")
@@ -241,7 +244,8 @@ theorem stepAt_tls {rt : Runtime} {Wr : BitVec 64 → Prop} {wl : List (BitVec 6
     (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) (hM : ∀ g, Lg g → ∀ q, Wr q → ¬ Call.own g q)
     (hP : ∀ g d st', Lg g → R s.data.dmem d → RetOf (fun m m' ↦
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧
-      SameOutside m.dmem m'.dmem fun q ↦ scratch m rt.budget q ∨ Call.own g q) (view s d).data st' → P st')
+      SameOutside m.dmem m'.dmem (fun q ↦ scratch m rt.budget q ∨ Call.own g q) ∧ SavedOff (Call.own g) m m' ∧
+      HoleKept m m' ∧ m'.df = false) (view s d).data st' → P st')
     (hrefl : ∀ d, R d d)
     (hRo : ∀ g' d₁ d₂ d₃, Lg g' → R d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) → R d₁ d₃) :
     StepAt lib Call Spawn tb F R Lg s P := by
@@ -251,11 +255,12 @@ theorem stepAt_tls {rt : Runtime} {Wr : BitVec 64 → Prop} {wl : List (BitVec 6
     rw [hw] at hq
     exact hW0 q (hq.elim id False.elim)
   refine ⟨fun g' st' o ↦ hsp g d g' st' o hg hd, fun q hq hFq ↦ hF q hFq (hwv q hq),
-    fun q hq ↦ hM g hg q (hwv q hq), ⟨g, Site.retWith (view s d).data
-      (tb + BitVec.ofNat 64 (wordOf d (reg s.data .rdi + 8#64) 8)) d, fun _ h ↦ h, fun Q hQ ↦
-        ((hiff Q).1 hQ).2 _ ⟨rfl, Site.retWith_rsp _ _ _, Site.retWith_rax _ _ _, fun _ _ ↦ rfl⟩⟩,
+    fun q hq ↦ hM g hg q (hwv q hq), ⟨g, retWithF (view s d).data
+      (tb + BitVec.ofNat 64 (wordOf d (reg s.data .rdi + 8#64) 8)), fun _ h ↦ h, fun Q hQ ↦
+        ((hiff Q).1 hQ).2 _ ⟨rfl, Site.retWith_rsp _ _ _, Site.retWith_rax _ _ _, fun _ _ ↦ rfl,
+          ⟨(Site.retWith_saved _ _ (dm := d) fun _ h ↦ h).1, fun _ _ h ↦ h⟩, fun _ _ h ↦ h, rfl⟩⟩,
     ⟨wl, fun q hq ↦ hwl q (hwv q hq)⟩, hRo, fun Q hQ ↦ (hiff Q).2 ⟨hpc, fun st' hr ↦ ?_⟩⟩
-  refine hQ g st' (fun q _ h ↦ h) ⟨st'.data, hP g d st' hg hd hr, hrefl _, rfl⟩ fun q hq ↦ hr.2.2.2 q ?_
+  refine hQ g st' (fun q _ h ↦ h) ⟨st'.data, hP g d st' hg hd hr, hrefl _, rfl⟩ fun q hq ↦ hr.2.2.2.1 q ?_
   rintro (hs | ho)
   · exact hF q hq.1 (hW0 q hs)
   · exact hq.2.1 ho
