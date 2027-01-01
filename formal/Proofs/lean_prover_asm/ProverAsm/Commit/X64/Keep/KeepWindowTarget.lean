@@ -2,20 +2,19 @@ module
 
 public import ProverAsm.Commit.X64.Keep.PubStart
 public import ProverX64V3Clmul.Ntt.Transform.Whole
-public import ProverAsm.Witness.CommitHost
+public import ProverX64V3Clmul.Runtime.AllocAbort
+import ProverX64V3Clmul.Runtime.ReservePcsSeg
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
-import ProverAsm.Commit.X64.Keep.TransformCode
-import ProverAsm.Runtime.LibcWitness.SetupRun
 import ProverAsm.Heavy
 
 /-!
 # C4.07: the commitment's call of `transform`
 
 `KeepWindowReturn` is the run from the entry of `transform`, called at 3567, to its return at 3568, for a window and the
-Merkle sink of `commit_keeping`. `KeepWindowReturn_holds` proves it from `transform_exact`.
+Merkle sink of `commit_keeping`. `KeepWindowReturn_holds` proves it from `transform_exactTo`.
 
-`KeepWindowPremises` has all premises of the row on one state, and `keep_window_premises_two` shows a state that has them:
-it is on the run of the commitment's example state `mC` (`Witness/CommitHost.lean`), with two threads.
+`KeepWindowPremises` has all premises of the row on one state, and `keep_window_premises_two`
+(`Witness/CommitRows.lean`) shows a state that has them.
 -/
 
 namespace Deployment.C4.Target
@@ -33,9 +32,10 @@ same window/sink instance and returns its updated builder, scratch and backing t
 (`ExactPlanAt`) and no write to the hole (`HoleKept`).
 `TransformPost` does not identify which threads ran the blocks.
 
-Open: the ends of the claims. `AtStop` is the place where a run can end, not the cause. It has the failed allocations,
-which are ends of the program, and also each panic of a claim: a layout or capacity overflow, an index or a borrow check,
-a division by zero, and the `resume_unwind` of a dispatch. This row does not prove that those panics do not occur. -/
+The only other end is a failed allocation (`AllocAbort`): the growth of a thread's scratch, or one of the sink's. The
+sink's premise (`SinkSpecTo AllocAbort`) is that it has no other end; `keepSink_named` gives it for the real sink. A claim
+on a worker also registers a thread-local's destructor. The C library's own end there (no memory for the record) joins
+this end with the rebuild of the runtime's contracts. -/
 def KeepWindowReturn [Host] : Prop :=
   ∀ (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
       (sc : Scratches) (msg : List K) (m0 m : MachineData) (k kt Sc St Sg Sm : Nat),
@@ -48,12 +48,12 @@ def KeepWindowReturn [Host] : Prop :=
       (∃ σp mp, PinStart rt σ0 T pool wp cell lanes sc m0 pin σp mp) →
       let args := keepArgs m0 msg b w buf
       let j := readJobP cx σ0 T sc lanes m0 msg pin a
-      ProverAsm.Contract.Commit.TransformPreOnce InHole Host.exe rt Sr Ss σ T pool wp cell
+      ProverAsm.Contract.Commit.TransformPreOnceTo ProverX64V3Clmul.Runtime.AllocAbort InHole Host.exe rt Sr Ss σ T pool wp cell
         { sc with lines := lines } args j (readJ m0 lanes pin) (readHeap lanes m0 pin) m →
-      SinkSpec rt Ss (keepSink m0) j (readJ m0 lanes pin) (readHeap lanes m0 pin) → j.Steps →
+      Sink.SinkSpecTo ProverX64V3Clmul.Runtime.AllocAbort rt Ss (keepSink m0) j (readJ m0 lanes pin) (readHeap lanes m0 pin) → j.Steps →
       j.Composes (readJ m0 lanes pin) (readHeap lanes m0 pin) →
       (∀ q, InRange buf (8 * winWords m0 b) q → ¬ j.Fresh q) →
-      Eventually (step1 Host.exe) (fun st => AtStop st ∨
+      Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.AllocAbort st ∨
         st.pc = Host.addrOf (k + 3568) ∧ rspOf st.data = rspOf m + 8#64 ∧
         TransformPost rt Sr σ T pool wp cell { sc with lines := lines } args j (readHeap lanes m0 pin) m st.data ∧
         HoleKept m st.data ∧ ExactPlanAt T args (reg m .rdi) st.data.dmem) ⟨m, Kraken.label! transformLabel⟩
@@ -63,58 +63,29 @@ def KeepWindowPremises [Host] (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState)
     (sc : Scratches) (msg : List K) (m0 m : MachineData) : Prop :=
   ∃ k kt Sc St Sg Sm, NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧ sc.tbs 0 = tb ∧
     WholeParts rt Sr Ss cell tb sc.off kt Sc St Sg Sm ∧ retOf m = Host.addrOf (k + 3568) ∧
-    TransformCall rt Sr Ss lanes σ0 T pool wp cell sc msg m0 m
+    TransformCallTo ProverX64V3Clmul.Runtime.AllocAbort rt Sr Ss lanes σ0 T pool wp cell sc msg m0 m
 
 end
 
 public section
+
+/-- **The stops of `transform` are failed allocations**, for a sink with no other stop. -/
+theorem allocStops [Host] (h : ∃ kf, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) :
+    TransformStops ProverX64V3Clmul.Runtime.AllocAbort ProverX64V3Clmul.Runtime.AllocAbort where
+  ok := ⟨fun _ h => h.atStop, .inl fun _ h => h.2⟩
+  grow := h.imp fun _ h => ⟨h, fun _ h => (h.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim
+    .of_alloc fun h => .of_raw h.1 h.2⟩
+  sink _ h := h
 
 theorem KeepWindowReturn_holds [Host] : KeepWindowReturn := by
   intro rt Sr Ss lanes σ0 T pool wp cell tb sc msg m0 m k kt Sc St Sg Sm _ htb H hret b w buf σ lines cx pin a _ _ _ _ _
     args j hP hsink hst hC hfr
-  refine (transform_exact (Bad := InHole) (fun _ h => h) H σ T pool wp { sc with lines := lines } args j _ _ htb rfl hsink
+  refine (transform_exactTo (Bad := InHole) (allocStops H.finish) (fun _ h => h) H σ T pool wp { sc with lines := lines } args j _ _ htb rfl hsink
     hst hC hfr m hP).mono fun st h => h.symm.imp_right fun ⟨h1, h2, h3⟩ => ⟨h1.trans hret, h2, h3⟩
-
-end
-
-public section
-
-open ProverAsm.Runtime.LibcWitness (wrt wrtR CContracts)
-open ProverAsm.Runtime.LibcWitness.Two (End tbE pE wE)
-open ProverAsm.Contract.Prove.EntryImage ProverAsm.Witness.ImageWindows ProverAsm.Witness.EntryProve
-open ProverAsm.Witness.WarmProve ProverAsm.Witness.TwoState
-open ProverAsm.Witness.Commit (zs)
-open ProverAsm.Commit.X64.Absorb (CodePlaced)
-open ProverAsm.Contract.Commit.Room (Rooms)
-
--- The labels are the host's, not those of the model states that this file imports.
-attribute [local instance high] instLabelsOfHost
-
-/-- The runtime's contracts hold those of the C library. -/
-theorem libc_of [Host] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} (h : Contracts rt S tb cell off) :
-    CContracts rt S tb := by
-  obtain ⟨-, -, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, -⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
-
-/-- **All premises of the row hold together in a state**, with two threads and the real Merkle sink: the state at the
-commitment's first call of `transform`, on the run from the example state `mC`. The premises here are the host's: the
-pinned code, the contracts of the C library and the runtime, and room in the heap of its `malloc`. -/
-theorem keep_window_premises_two [Host] [End] {G C : Label → Nat} (hF : HostFacts G C) (hT : ThreadFacts C)
-    (hP : CodePlaced commitCode) (hR : RuntimeContracts (wrt 64) 64 (jobStack 64) tbP cellW (C scratchDtpoffLabel))
-    (hbc : BcmpSpecDf 64) (hroom : Rooms (wrtR 64) False 64 ∧ ∀ r, FreeSpec (wrtR 64 r) 64) :
-    ∃ m, KeepWindowPremises (wrt 64) (transformStack 64) (sinkStack 64) 4 sT 2 pE wE cellW tbP (scW C) (zs 1024)
-      (mC G C) m := by
-  have hC := CommitCode.of_placed hP
-  obtain ⟨kt, hkt⟩ := hC.transform
-  obtain ⟨k, hp, hrun⟩ := commit_call_two hF hT hP hR.1.1 (libc_of hR.1) hroom
-  obtain ⟨st, -, hret, hcall, -⟩ := ProverAsm.Runtime.LibcWitness.SetupRun.reached hrun
-  exact ⟨st.data, k, kt, _, _, _, _, hp, tb_eq.symm,
-    transform_parts hC hkt hR rfl hbc (Nat.le_refl _), hret, hcall⟩
 
 end
 
 #guard_axioms KeepWindowReturn
 #guard_axioms KeepWindowReturn_holds
-#guard_axioms keep_window_premises_two
 
 end Deployment.C4.Target

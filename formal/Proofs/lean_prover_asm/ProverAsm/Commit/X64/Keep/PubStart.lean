@@ -217,10 +217,13 @@ def TransformCallAtTo (StpS : MachineState → Prop) (rt : Runtime) (Sr Ss lanes
 /-- `TransformCallAtTo` with each stop entry as a stop. -/
 abbrev TransformCallAt := TransformCallAtTo AtStop
 
-/-- `TransformCallAt` for some window, runtime and blocks. -/
-def TransformCall (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+/-- `TransformCallAtTo` for some window, runtime and blocks. -/
+def TransformCallTo (StpS : MachineState → Prop) (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (m0 d : MachineData) : Prop :=
-  ∃ b w buf σ lines cx pin a, TransformCallAt rt Sr Ss lanes σ0 T pool wp cell sc msg m0 b w buf σ lines cx pin a d
+  ∃ b w buf σ lines cx pin a, TransformCallAtTo StpS rt Sr Ss lanes σ0 T pool wp cell sc msg m0 b w buf σ lines cx pin a d
+
+/-- `TransformCallTo` with each stop entry as a stop. -/
+abbrev TransformCall := TransformCallTo AtStop
 
 /-- **`transform`'s run from the calls of the commitment**, from the runtime `rtC` to `rt'`: from each state at a call
 with all premises at `rt` (`TransformCallAt`) where the invariant of `rtC` holds, `transform` returns with
@@ -243,15 +246,15 @@ at the entry of `transform` has all premises of the contract `TransformSpecOnce`
 (`TransformCall`), or the run stops (`KeepStop`). The callees on the path are `new`, `standard` and `malloc`, from the
 runtime `rt1` at the start to `rt2` at the call (`KeepCallees`), whose invariant holds there too. Neither `transform`'s
 contract nor `drain`'s is a premise. -/
-theorem transform_premises_at_commit (hp : NativeRustcX64.Placed code k) {cell : BitVec 64} {lanes Sr Ss : Nat}
+theorem transform_premises_at_commit {StpS : MachineState → Prop} (hp : NativeRustcX64.Placed code k) {cell : BitVec 64} {lanes Sr Ss : Nat}
     {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
     {rt1 rt2 : Runtime} {F : Prop} (hw : Weaker rt2 rt) (hc : KeepCallees rt1 rt2 F S lanes m0) (hSr : Sr + 8 ≤ S)
       (hl0 : 0 < lanes)
     (hl : lanes ≤ 512) (h : CommitPre rt1 S σ0 T pool wp cell sc proveCommitLoc msg m0)
       (ho : KeepTls S σ0 T pool wp cell sc msg m0)
-    (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
+    (hopen : KeepOpenTo StpS rt S Ss lanes σ0 T pool wp cell sc msg m0) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Kraken.label! transformLabel ∧
-      retOf s.data = Host.addrOf (k + 3568) ∧ TransformCall rt Sr Ss lanes σ0 T pool wp cell sc msg m0 s.data ∧
+      retOf s.data = Host.addrOf (k + 3568) ∧ TransformCallTo StpS rt Sr Ss lanes σ0 T pool wp cell sc msg m0 s.data ∧
         ∃ σ, rt2.Inv σ s.data.dmem) ∨ KeepStop F m0 s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hS : 8 ≤ S := by omega
   have h1 := h
