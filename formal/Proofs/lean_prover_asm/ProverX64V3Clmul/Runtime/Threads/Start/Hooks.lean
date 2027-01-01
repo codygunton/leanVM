@@ -20,11 +20,19 @@ modulo 16). It copies the closure's 56 bytes at RDI into the frame (9 to 21), ru
 
 The spawn hooks (`Closure0Closure1Closure0.code`, frame 104 bytes below the return address): it reads the closure's
 hooks (`24(%rdi)`, 9), sets the thread-local `SPAWN_HOOKS` (its state byte at `@DTPOFF+8`, 15, registered at 91 and
-92 on the first use; its word at 19, 21), drops the old hooks (23, 27, 30), reads the hooks' vector (32 to 34) and
-runs each hook (the loop at 49 and 55, after an `align` directive at 48: its box at `-16(%rbp)` and vtable at
-`-8(%rbp)`, 56 and 57; the call through the vtable, 59; its size word, 60; `free`, 63), drops the vector (72) and
-frees its buffer (76), and returns (85; the `#APP`/`#NO_APP` markers are no directives). The stops:
-`panic_access_error` (96, a destroyed `SPAWN_HOOKS`) and `ud2` (97).
+92 on the first use; its word at 19, 21), drops the old hooks (23: `SpawnHooks::drop` takes them, so the word it
+leaves at `8(%rsp)` is `0`, and the count's `lock decq` at 27 and `drop_slow` at 30 are not reached), reads the vector
+of hooks to run (its capacity, buffer and length at `0`, `8` and `16` of the closure's data, 32 to 34), drops it (72)
+and returns (85; the `#APP`/`#NO_APP` markers are no directives). The stops: `panic_access_error` (96, a destroyed
+`SPAWN_HOOKS`) and `ud2` (97).
+
+**The vector is empty.** The program installs no spawn hook: the pinned file has no `add_spawn_hook`, and the
+dispatcher's `SPAWN_HOOKS` is `0` at the pool's setup (`StdUsable`), so the setup's `run_spawn_hooks` collects no hook
+and hands each worker `Vec::new()`: capacity `0`, length `0`. The loads of the capacity (32) and the length (34) read
+those zeroes (`hkVecData`), so the loop that runs each hook (49 to 64: its box and vtable at 56 and 57, the call
+through the vtable at 59, its size word at 60, `free` at 63) and the buffer's `free` (76) are not reached: from 35 the
+code goes straight to the vector's drop (`hkVec0`), and from 73 to the return (`hkEnd0`). That the closure's data
+holds the zeroes is the start's premise, given at the spawn.
 
 The walks run the code between the accesses off the frame and the calls; each of those accesses is stepped alone.
 -/
@@ -70,21 +78,22 @@ def hkState : SState :=
 /-- At an access of `SPAWN_HOOKS` through R14: its 16 bytes. -/
 def hkTls : SState := init [16] [(.r14, .ptr 0 0)]
 
-/-- At `lock decq (%rax)`: the old hooks' count alone. -/
-def hkDec : SState := init [8] [(.rax, .ptr 0 0)]
+/-- At the loads of the vector's words through RBX: the closure's first 32 bytes, read only, its capacity (at `0`) and
+its length (at `16`) `0`. -/
+def hkVecData : SState := ((hkData .rbx).withKnownBytes 0 0 8 (.lit 0)).withKnownBytes 0 16 8 (.lit 0)
 
-/-- At the GOT load of `free`: its slot alone, read only, holding `free`'s address. -/
-def hkGot : SState :=
-  ({ init [8] [] [] [] [(.label "free@GOTPCREL", 0, 0)] with roRegions := [0] }).withKnownBytes 0 0 8 (.label "free")
+/-- After the old hooks' drop (24): the word that `SpawnHooks::drop` took, at `8(%rsp)`, `0`. -/
+def hkTaken : SState := hkFr.withKnownBytes 0 8 8 (.lit 0)
 
-/-- At a hook's box and vtable words (`-16(%rbp)`, `-8(%rbp)`): the 16 bytes, read only. -/
-def hkElem : SState := { init [16] [(.rbp, .ptr 0 16)] with roRegions := [0] }
+/-- The cuts: the accesses off the frame, the calls, the return and the stops. The loop over the hooks and the
+buffer's `free` are not reached (`hkVec0`, `hkEnd0`), nor the old hooks' count (`hkDropped`). -/
+def hkCuts : List Nat := [9, 13, 15, 19, 21, 23, 32, 33, 34, 72, 85, 91, 92, 96, 97]
 
-/-- At a hook's vtable's size word (`8(%r13)`): the vtable's first 32 bytes, read only. -/
-def hkVt : SState := { init [32] [(.r13, .ptr 0 0)] with roRegions := [0] }
+/-- After the vector's words are loaded (35): its capacity (R12) and length (RAX) `0`. -/
+def hkEmpty : SState := init [112] [(.rsp, .ptr 0 0), (.rax, .lit 0), (.r12, .lit 0)]
 
-/-- The cuts: the accesses off the frame, the calls, the return and the stops. -/
-def hkCuts : List Nat := [9, 13, 15, 19, 21, 23, 27, 30, 32, 33, 34, 46, 56, 57, 59, 60, 63, 72, 76, 85, 91, 92, 96, 97]
+/-- After the vector's drop (73): its capacity (R12) `0`. -/
+def hkNoCap : SState := init [112] [(.rsp, .ptr 0 0), (.r12, .lit 0)]
 
 end
 
@@ -99,17 +108,10 @@ sym_walk hkGetAddr := run Closure0Closure1Closure0.code Closure0Closure1Closure0
 sym_walk hkState16 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 16 hkFr
 sym_walk hkTake := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 20 hkFr
 sym_walk hkSet := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 22 hkFr
-sym_walk hkDropped := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 24 hkFr
-sym_walk hkDecd := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 28 hkFr
-sym_walk hkSlow := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 31 hkFr
-sym_walk hkVec := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 35 hkFr
-sym_walk hkGo := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 47 hkFr
-sym_walk hkCall := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 58 hkFr
-sym_walk hkSize := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 61 hkFr
-sym_walk hkFreed := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 64 hkFr
-sym_walk hkDropVec := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 73 hkFr
-sym_walk hkEnd := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 77 hkFr
+sym_walk hkDropped := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 24 hkTaken
 sym_walk hkReg := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 93 hkFr
+sym_walk hkVec0 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 35 hkEmpty
+sym_walk hkEnd0 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 73 hkNoCap
 
 /-! The accesses at the cuts, each one instruction. -/
 
@@ -117,14 +119,15 @@ sym_walk data9 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jum
 sym_walk state15 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [16] 15 hkState
 sym_walk tls19 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [20] 19 hkTls
 sym_walk tls21 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [22] 21 hkTls
-sym_walk dec27 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [28] 27 hkDec
-sym_walk data32 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [33] 32 (hkData .rbx)
-sym_walk data33 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [34] 33 (hkData .rbx)
-sym_walk data34 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [35] 34 (hkData .rbx)
-sym_walk got46 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [47] 46 hkGot
-sym_walk elem56 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [57] 56 hkElem
-sym_walk elem57 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [58] 57 hkElem
-sym_walk vt60 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [61] 60 hkVt
+sym_walk data32 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [33] 32 hkVecData
+sym_walk data33 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [34] 33 hkVecData
+sym_walk data34 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [35] 34 hkVecData
 sym_walk tls92 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [93] 92 hkTls
+
+/-- The capacity's load leaves R12 `0`, as `hkEmpty` and `hkNoCap` have it. -/
+theorem data32_r12 : data32.S0.reg .r12 = some (.lit 0) := rfl
+
+/-- The length's load leaves RAX `0`, as `hkEmpty` has it. -/
+theorem data34_rax : data34.S0.reg .rax = some (.lit 0) := rfl
 
 end ProverAsm.Threads.Start.Hooks

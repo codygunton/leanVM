@@ -249,12 +249,18 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
 - `Start/Hooks.lean`: the `call_once` shim (240702: the closure's 56 bytes copied, then the hooks (23) and the pool's
   loop (26), `ud2` after) and the spawn hooks `Closure0Closure1Closure0` (an `align` directive at 48, the `#APP`
   markers no directives: the directive numbers are the dump's, not the asm's). Walks between `hkCuts`; the closure's
-  words, `SPAWN_HOOKS` (its state byte at `@DTPOFF+8` by an alias, its word through R14), the old hooks' count,
-  `free`'s GOT slot, a hook's box and vtable words stepped alone.
+  words and `SPAWN_HOOKS` (its state byte at `@DTPOFF+8` by an alias, its word through R14) stepped alone.
+- **The hooks' indirect calls (59, 63) are not reached** (worker `ThreadStart5`): the program installs no spawn hook
+  (no `add_spawn_hook` in the pinned file; the dispatcher's `SPAWN_HOOKS` is `0` at the setup, `StdUsable`), so each
+  worker's vector of hooks to run is `Vec::new()`. The loads of its capacity and length (32, 34) read `0`
+  (`hkVecData`; `data32_r12`, `data34_rax`), and the walks from 35 (`hkVec0`) and 73 (`hkEnd0`) skip the loop (49 to
+  64) and the buffer's `free` (76). `SpawnHooks::drop` takes the old hooks (it stores `0` through RDI), so from 24
+  (`hkDropped`, `hkTaken`) the old count's `lock decq` (27) and `drop_slow` (30) are not reached either. The closure's
+  data holding the zeroes is the start's premise, given at the spawn.
 
 **Next:**
-- The hooks' indirect calls (59, 63; the prover sets no spawn hook: the vector is empty). `thread_start`'s call through
-  the vtable is `call68`, its slot taken to hold the shim (`withKnownBytes`): a proof takes it from the image.
+- `thread_start`'s call through the vtable is `call68`, its slot taken to hold the shim (`withKnownBytes`): a proof
+  takes it from the image.
 - The calls at the cuts, by `TlsCalls`, `StartCalls`, `MemCalls` and `AllocCalls glibcAlloc`.
 - `start_safe`: a `StepAt` variant whose library steps depend on `g` (keys live, through `Lg`). It fixes its own
   bytes as `DrainEnds` does (`ThreadsAt`, `ErrnoCalls`, `OwnApart`).
