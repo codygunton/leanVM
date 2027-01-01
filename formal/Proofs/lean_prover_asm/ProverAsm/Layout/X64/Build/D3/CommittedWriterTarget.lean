@@ -163,10 +163,10 @@ theorem CommittedWriterReturn_holds [Host] : CommittedWriterReturn := by
   refine (D3.run_visits hp hpR hpL hpLin h hbud hS hSd hlin hd Lo h.hole h3).mono fun v hv ↦ ?_
   rcases hv with ⟨⟨s1, hx, I⟩, hr⟩ | ⟨s1, O, hbx, K, hr⟩ | hv
   · exact .inl ⟨I.pc, by rw [I.rdi, I.rsp], I.rsi, by rw [I.rdx, hx]; rfl,
-      hr.mono fun _ h ↦ h.elim .inl fun ⟨_, _, h⟩ ↦ hfin h⟩
+      hr.mono fun _ h ↦ h.elim (fun h ↦ .inl (ProverAsm.Witness.X64.Tramp.Run.runCalls_fail h)) fun ⟨_, _, h⟩ ↦ hfin h⟩
   · refine .inr ⟨O.pub.pc, (ProverX64V3Clmul.DispKit.eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) hr).mono fun w ⟨hw, hruns⟩ ↦ ?_⟩
     rcases hw with hw | ⟨⟨m, W, hgen⟩, hr⟩
-    · exact .inl hw
+    · exact .inl (ProverAsm.Witness.X64.Tramp.Run.runCalls_fail hw)
     refine .inr ⟨?_, hr.mono fun _ ⟨_, _, h⟩ ↦ hfin h⟩
     have hrsp : rspOf v.data = rspOf m0 := O.pub.rsp
     obtain ⟨σ1, l1, E⟩ := W.ends
