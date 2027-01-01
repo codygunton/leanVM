@@ -11,8 +11,8 @@ public meta import ProverX64V3Clmul.Shim.Heap
 /-!
 # `leanvm_prover_prove`: the proof's bytes copied
 
-`fits_final`: at `.LBB32_28`, `memcpy(buffer, proof, length)` (`MemcpySpec`), its footprint the
-callees' stack and the buffer; then (`copied_final`) the proof's buffer given back and the first
+`fits_ended`: at `.LBB32_28`, `memcpy(buffer, proof, length)` (`MemcpySpec`), its footprint the
+callees' stack and the buffer; then (`copied_ended`) the proof's buffer given back and the first
 drop loop, the status `0` and the buffer the proof's bytes.
 -/
 
@@ -117,12 +117,12 @@ theorem buf_calm (he : EntryBase c x R) {a : BitVec 64} (h : InRange c.buf c.cap
 
 /-- **The proof's bytes copied**: at `fits`, `memcpy(buffer, proof, length)` to `afterMemcpy`, the
 buffer then holding the proof's bytes. -/
-theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+theorem fits_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     (KC : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH afterMemcpy (QCopied C c x r dp rb) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Final C c x) s)
+      Eventually (step1 Host.exe) (Ended C c x r) s)
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH fits (QFits C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   have he := H.he
   obtain ⟨bs, hres, hle, hp⟩ := hA.p
   obtain ⟨h3, hle1, -, hbytes, hrb⟩ := ok_res hp hres
@@ -244,10 +244,10 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
 
 /-- **Past `memcpy`**: the proof's buffer given back (or none), the first drop loop, the status
 `0`. -/
-theorem copied_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+theorem copied_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH afterMemcpy (QCopied C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   obtain ⟨bs, hres, hle, hp, hbuf⟩ := hA.p
   obtain ⟨h3, hle1, -, -, hrb⟩ := ok_res hp hres
   have hW := hp.W_ok hres
@@ -269,7 +269,7 @@ theorem copied_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       (by heavy_decide) (by rw [gOf_nil]; exact hgw) (by simpa using hst)
       (fun bs' h ↦ by rw [hW] at h; cases h; exact ⟨hle, hbuf⟩)
     rw [gOf_nil] at h
-    exact entry1 H.he H.hr H.hp H.hfree H.hdrop h
+    exact entry1_ended H.he H.hr H.hp H.hfree H.hdrop h
   · -- The proof's buffer's `free`.
     have h1 : resF g 1 ≠ 0 := by
       have := hc.1
@@ -285,7 +285,7 @@ theorem copied_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       List.mem_cons_self ?_ (sg := []) (by heavy_decide) (by heavy_decide)
       (fun r' bb n h6 hr' ↦ absurd (regions_lt hr') (by simp [afterMemcpy, mk, baseRs]; omega))
       (by decide) (fun _ _ hq ↦ (List.not_mem_nil hq).elim) (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
-      fun s2 hrt2 hdf hb ↦ ?_).bind fun _ h ↦ entry1 H.he H.hr H.hp H.hfree H.hdrop
+      fun s2 hrt2 hdf hb ↦ ?_).bind fun _ h ↦ entry1_ended H.he H.hr H.hp H.hfree H.hdrop
         (by rwa [gOf_nil] at h)
     · refine (hm.regs .rdi (.var 72) (by heavy_decide)).trans ?_
       simp [resF, eval_var]
@@ -297,13 +297,20 @@ theorem copied_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
           cases h
           exact ⟨hle, hb bs hle hbuf⟩⟩
 
+/-- **Past `cpu::prove`, to the entry's return, with the runtime's state there**, for a proof and for an error. -/
+theorem post_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
+    {g : Nat → BitVec 64} {s : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own)) :
+    Eventually (step1 Host.exe) (Ended C c x r) s :=
+  afterProve_final (fun _ h ↦ h) H (fun _ _ h ↦ okPath_ended H (fun _ _ h ↦ fits_ended H
+    (fun _ _ h ↦ copied_ended H h) h) h) hA
+
 /-- **Past `cpu::prove`, to the entry's end.** -/
 theorem post_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s :=
-  afterProve_final (fun _ h ↦ h.final) H (fun _ _ h ↦ okPath_final H (fun _ _ h ↦ fits_final H
-    (fun _ _ h ↦ copied_final H h) h) h) hA
+  (post_ended H hA).mono fun _ h ↦ h.final
 
 end
 

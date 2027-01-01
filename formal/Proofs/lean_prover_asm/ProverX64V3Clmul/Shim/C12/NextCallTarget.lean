@@ -10,8 +10,9 @@ The state between two calls is `KeptState` (`Execute/ExecOnce/LaterCall.lean`): 
 - `nextWarmEntryAfterLate`: after steps of the caller and of the pool's threads, in any order, the next call is legal (`KeptState.laterCalls_between`);
 - `joinedAndPending`: a state with three threads that has the premises, one worker started and one not. **Open.**
 
-**Open**: `KeptState` at Prove's return with a proof. `RetainedFromOf.kept` (`ExecOnce/KeptAt.lean`) has it up to directive 2658 of `prove_execution`. Prove's returns with an error have it
-(`LateKept`, `ExecOnce/AnyCall.lean`).
+**Where a return has the state.** `prove_return_kept` (`ExecOnce/PublicationEnds.lean`): from any return of `cpu::prove`, with a proof or with an error, Prove returns with it (`LateKept`). **Open**: that
+`cpu::prove` itself returns with a proof and with its part (`CpuSharedRet`). `RetainedFromOf.kept` (`ExecOnce/KeptAt.lean`) has the state up to directive 2658 of `prove_execution`; what follows is the commitment
+and the proof.
 
 **Not covered**: a call from another thread, and a call of Execute before or after.
 -/

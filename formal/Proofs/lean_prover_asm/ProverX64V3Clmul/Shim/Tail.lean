@@ -12,7 +12,7 @@ public meta import ProverX64V3Clmul.Shim.Contracts
 `LF`: the facts at the cuts of the two drop loops (the first after the proof's bytes are copied,
 `st = false`; the second with a status, `st = true`), with the blocks `todo` still to give back.
 
-- `dropped_final1`, `dropped_ended2`: after the program's drop, the return (`Final`), the second loop's with the runtime's state there (`Ended`);
+- `dropped_ended1`, `dropped_ended2`: after the program's drop, the return with the runtime's state there (`Ended`);
 - `wfreed_step`: the program's drop (`ProgramDropSpec`);
 - `done_step`: `free` of the witness's buffer.
 -/
@@ -61,21 +61,24 @@ section
 variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input}
   {R : BitVec 64 → Prop} {r : Run}
 
-/-- **After the program's drop, the first loop**: the return, status `0`. -/
-theorem dropped_final1 (he : EntryBase c x R) (hr : RunOk PR c x r)
+/-- **After the program's drop, the first loop**: the return, status `0`, with the
+runtime's state. -/
+theorem dropped_ended1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) {g : Nat → BitVec 64}
     {st : MachineState} {todo : List HeapBlock}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lDropped L1 false) (LF C c x r false todo) g st (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) st := by
-  refine At2.walk hp hA wDropped1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl ?_), trivial⟩
-  refine exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by heavy_decide) hA.p.len
-    hA.p.fpc hA.p.lt ?_ fun bs h ↦ (hA.p.bytes bs h).2
-  have hs := hA.p.status
-  simp only [Bool.false_eq_true, ite_false] at hs
-  rw [hs]
-  show (st'.data.regs.get64 .rax).toNat % 2 ^ 32 = 0
-  rw [hm.regs .rax (.lit 0) (by heavy_decide)]
-  rfl
+    Eventually (step1 Host.exe) (Ended C c x r) st := by
+  refine At2.walk hp hA wDropped1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
+  have hst : status st'.data = (r.W C c x).status := by
+    have hs := hA.p.status
+    simp only [Bool.false_eq_true, ite_false] at hs
+    rw [hs]
+    show (st'.data.regs.get64 .rax).toNat % 2 ^ 32 = 0
+    rw [hm.regs .rax (.lit 0) (by heavy_decide)]
+    rfl
+  exact ⟨exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt hst fun bs h ↦ (hA.p.bytes bs h).2,
+    let ⟨σ, hn, _⟩ := (leaf_rt he rfl hA hm (lim := []) (by heavy_decide) rfl hA.p.rt).1; ⟨σ, hn⟩,
+    hst, (exit_wrote hA rfl (by decide) hm (by heavy_decide) hA.p.len hA.p.fpc hA.p.lt).1⟩
 
 /-- **After the program's drop, the second loop**: the return, the status at `28(%rsp)`, with the
 runtime's state. -/
@@ -380,15 +383,15 @@ theorem wfreed_call (he : EntryBase c x R) (hr : RunOk PR c x r)
   exact (steady_buf' he hi).calm.1 (hfreshG _ hG)
 
 /-- **The first loop's program drop**, then the return. -/
-theorem wfreed_final1 (he : EntryBase c x R) (hr : RunOk PR c x r)
+theorem wfreed_ended1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k)
     (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lWfreed L1 false) (LF C c x r false r.bl) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   refine At2.walk hp hA wWfreed1 ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact (wfreed_call he hr hdrop hA hm hpc rfl (by heavy_decide) (by heavy_decide)
     (by heavy_decide) (by heavy_decide) (by heavy_decide)).bind fun _ ⟨_, h⟩ ↦
-      dropped_final1 he hr hp h
+      dropped_ended1 he hr hp h
 
 /-- **The second loop's program drop**, then the return. -/
 theorem wfreed_ended2 (he : EntryBase c x R) (hr : RunOk PR c x r)

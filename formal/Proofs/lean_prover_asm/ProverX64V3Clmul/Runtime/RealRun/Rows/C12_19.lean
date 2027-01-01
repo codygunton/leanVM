@@ -36,7 +36,7 @@ def falseParts (ps : Parts) : String := ", ".intercalate ((ps.filter fun p ↦ !
 def atRet (key : String) (ps : (_ : Host) → List (BitVec 64) → Rec → Stop → Parts) : Premise :=
   ⟨key, ["ret1", "call2"], fun c ↦ c.at "ret1" fun s0 ↦ c.at "call2" fun s1 ↦ c.onHost fun h ↦ letI : Host := h
     let rs := recordsOf s0 s1; let sp := spawnBlocks rs s0; let s := s0.without sp; let bad := falseParts (ps h rs c.rcd s); let pend := fun (s : Stop) ↦ (othersOf s).filter fun i ↦ !s.started i
-    (if bad.isEmpty then .holds else .fails bad, s!"{s.poolText c.rcd}; not started at ret1: {pend s}, at call2: {pend s1}; TABLE built: {!tableColdB s}; M: {(heldRanges rs s).length} regions; the spawns' blocks: {sp.map (·.2)}")⟩
+    (if bad.isEmpty then .holds else .fails bad, s!"{s.poolText c.rcd}; not started at ret1: {pend s}, at call2: {pend s1}; TABLE built: {!tableColdB s}; M: {(heldRanges rs s).length} regions; the spawns' blocks: {sp.map (·.2)}; the recorder held the workers still during the FIRST call only (a schedule, chosen)")⟩
 
 /-- A check by parts at `ret1` and `call2`. -/
 def atBoth (key : String) (ps : (_ : Host) → List (BitVec 64) → Rec → Stop → Stop → Parts) : Premise :=

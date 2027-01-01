@@ -312,7 +312,7 @@ theorem rate_of_known_pool {So : Nat} (hl : ListPlaced) (hm : MorePlaced) (hp : 
   obtain rfl : pc = _ := hpc
   refine (return_from_call_fact (Q := fun d ↦ ¬ PoolUninit b.m0.dmem → ¬ PoolUninit d) (G := fun _ ↦ False) (C := C₀) I hxo hpath hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
     (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1
-    (fun _ h ↦ by rw [ProverX64V3Clmul.Shim.CpuProve.proveBytes_rate hρ] at h; cases h) Z hM hup hnew hfr A ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ hld a9
+    Z hM hup hnew hfr A ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ hld a9
     (fun h ↦ ⟨h, fun hu ↦ pool_kept h (pool_at_call A hu)⟩) (publish_rate hcp A hρ (by omega))).mono fun st h ↦ ?_
   obtain ⟨⟨r1, r2, r3, r4, -, r6⟩, ⟨hrate, hbuf, r, -, hw⟩, ⟨σe, M', t', hk⟩, hk'⟩ := h.resolve_right id
   unfold Reported ProverX64V3Clmul.Shim.Run.W ProverAsm.Model.End.entryWrites at hw
