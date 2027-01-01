@@ -20,7 +20,7 @@ open ProverAsm.Model.Bus.Leaves hiding off
 
 /-- **What `next` gives**: the result at `r` and the iterator at `a`. -/
 def Gives (shapes : List (Nat × Nat)) (groups : List (List LeafBlock)) (it : TasksIt) (d : DataMem) (r a : BitVec 64) : Prop :=
-  ∃ it', TasksItAt d a shapes groups it' ∧
+  ∃ it', (it'.sp = it.sp ∧ it'.gp = it.gp) ∧ TasksItAt d a shapes groups it' ∧
     match it.rest shapes groups with
     | [] => UsizeAt d r 0 ∧ it'.rest shapes groups = []
     | (g, z, z') :: rest => UsizeAt d r 1 ∧ UsizeAt d (off r 8) g ∧ UsizeAt d (off r 16) z ∧ UsizeAt d (off r 24) z' ∧ it'.rest shapes groups = rest

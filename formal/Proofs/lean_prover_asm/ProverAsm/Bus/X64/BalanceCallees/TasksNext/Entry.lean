@@ -243,14 +243,14 @@ theorem to_none (hS : 112 ≤ S) (hpre : TasksNextPre rt S σ shapes groups it m
     (it' : TasksIt) (hm : Match (envE k m0) Sy st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (envE k m0)))
     (hok : exitOk 112 entry.toCut Sy (.var 16) limR = true) (w0 : wrote Sy 1 0 (.lit 0) = true)
-    (hit : TasksItAt st'.data.dmem (reg m0 .rsi) shapes groups it') (hr : it.rest shapes groups = [])
+    (hb : it'.sp = it.sp ∧ it'.gp = it.gp) (hit : TasksItAt st'.data.dmem (reg m0 .rsi) shapes groups it') (hr : it.rest shapes groups = [])
     (hr' : it'.rest shapes groups = []) :
     Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ (AtStop s ∧ Bad shapes groups)) st' := by
   obtain ⟨h1, h2, hdf', -, hpost, -⟩ := exit_rt_rt (fpre_of hpre) (oldOk_nil _ _ _) hS (atEntry hpre hS)
     (entry_regions 112 objs 0 [] m0) hm hpc hok limE_ok.1 limE_ok.2 (ProverAsm.Runtime.CallRule.df hpre.2.1) (rt_entry hpre)
   have hw0 := usize_leaf hm envE_r1 (off := 0) (by decide) (wrote_spec w0)
   rw [BitVec.add_zero] at hw0
-  refine .done _ (.inl ⟨h1, h2, hpost.mono_rt fun _ h => wr_post h, hdf', it', hit, ?_⟩)
+  refine .done _ (.inl ⟨h1, h2, hpost.mono_rt fun _ h => wr_post h, hdf', it', hb, hit, ?_⟩)
   rw [hr]
   exact ⟨hw0, hr'⟩
 
@@ -274,7 +274,7 @@ theorem none_spent (hS : 112 ≤ S) (hpre : TasksNextPre rt S σ shapes groups i
     ⟨by simpa only [off, BitVec.add_zero] using ku (w := 0) (by omega) h0', ku (by omega) h16, ku (by omega) h32,
       ku (by omega) h40, ku (by omega) h48, hidx, byte_wrote hm envE_r2 f96 (by decide) (by decide),
       bytes_untouched hm envE_r2 ub (by omega) (by simp) (by omega) h144, hsp, hlen, hnws, hnwg, bufs.1, bufs.2⟩
-  exact to_none hS hpre _ hm hpc hok w0 hit
+  exact to_none hS hpre ⟨it.sp, it.gp, it.idx, none⟩ hm hpc hok w0 ⟨rfl, rfl⟩ hit
     (by simp only [TasksIt.rest, hfr, List.range_zero, List.map_nil, List.nil_append, tasks_end hlen hge])
     (by simp only [TasksIt.rest, List.nil_append, tasks_end hlen hge])
 
@@ -448,7 +448,7 @@ theorem tasksNext_ends (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code 
     have hnone : it.front = none := (c_tag hpre hc.2.2.1).mp rfl
     have hr : it.rest shapes groups = [] := by
       simp only [TasksIt.rest, hnone, List.nil_append, tasks_end hlen ((c_idx hpre hc.2.1).mp rfl)]
-    exact to_none hS hpre it hm hpc exE.1 wE_none.1
+    exact to_none hS hpre it hm hpc exE.1 wE_none.1 ⟨rfl, rfl⟩
       (it_keep hpre hS hm wE_none.2.1 (by decide) (hm.sameOutside_within hA.wf (exitOk_within exE.1))) hr hr
   · -- no front iterator, a group left: `B`
     have hnone : it.front = none := (c_tag hpre hc.2.1).mp rfl
