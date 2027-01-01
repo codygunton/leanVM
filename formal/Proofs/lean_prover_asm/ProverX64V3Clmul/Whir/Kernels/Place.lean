@@ -6,7 +6,8 @@ public import ProverX64V3Clmul.Whir.ChunkWalk.Words
 /-!
 # Elements and tables at their places
 
-What a cut of a fold's code asks of the places that it names: an aligned region (`align_ok`), the words of the product's table (`tab_word`), a range of elements that
+A contract with fewer reads gives the one with more (`narrow`). And what a cut of a fold's code asks of the places that it names: an aligned region
+(`align_ok`), the words of the product's table (`tab_word`), a range of elements that
 a claim reads (`es_reg`) or writes (`out_reg`), and the bytes of new elements from their limbs (`elem_bytes`).
 -/
 
@@ -17,6 +18,16 @@ open ProverAsm.Statement.Whir (EsAt)
 open ProverAsm.Field.Lanes (tab0 tab1)
 
 public section
+
+/-- **A job that reads less**: the contract for the reads `Rd'` gives that for more reads. -/
+theorem narrow [Host] {J : ChunkJob} {Rd' : BitVec 64 → Prop} (hR : ∀ q, Rd' q → J.Rd q) {rt : Runtime} {S T : Nat} {vt cell : BitVec 64} {entry : Int64}
+    {Stp : MachineState → Prop} (h : ({ J with Rd := Rd' } : ChunkJob).ChunksRun rt S T vt cell entry Stp) : J.ChunksRun rt S T vt cell entry Stp := by
+  intro c hc m ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ hg
+  have hr : ∀ q, ({ J with Rd := Rd' } : ChunkJob).Reads q → J.Reads q := fun q hq ↦ hq.imp id (hR q)
+  exact Eventually.thenR (fun s P hs ↦ runStepIn_mono (fun q hq ↦ hq.imp (hr q) id) (fun _ hq ↦ hq) hs)
+    (h c hc m ⟨h1, h2, h3, h4, h5, fun p hp hj ↦ h6 p hp (hj.imp (hr p) id), h7,
+      ⟨h8.data, h8.cl, h8.view, h8.base, h8.widthAt, h8.len, h8.width, h8.noWrap, h8.mapped, h8.fits, fun p hp hq ↦ h8.apart p hp (hr p hq), h8.src⟩, h9, h10⟩ hg)
+    fun _ hst ↦ .done _ hst
 
 /-- **An aligned region meets its bound.** -/
 theorem align_ok [Kraken.Labels] {env : Env} {r k : Nat} (hk : k < 64) (h : (env.base r).toNat % 2 ^ k = 0) :
@@ -32,6 +43,26 @@ theorem frame_align {F : Nat} {x : Ctx} (h : Ok F x) {g : Nat → BitVec 64} (hf
   have h1 := h.fb hf
   have h2 := h.rule.align
   omega
+
+/-- A region read whole. -/
+theorem whole {x : Ctx} {a : BitVec 64} {k : Nat} (hw : NoWrap a k) (hk : 0 < k) (hR : ∀ p, InRange a k p → x.J.Reads p) : RdReg x a k :=
+  ⟨hw, hk, fun i hi ↦ hR _ (by unfold NoWrap at hw; rw [InRange, toNat_add_ofNat_sub a (by omega)]; exact hi)⟩
+
+/-- An aligned table does not wrap around. -/
+theorem tab_noWrap {a : BitVec 64} {k : Nat} (h : a.toNat % k = 0) (hk : k = 32 ∨ k = 16) : NoWrap a k := by
+  have := a.isLt
+  unfold NoWrap
+  rcases hk with rfl | rfl <;> omega
+
+/-- The ghosts that an edge sets are none of the job's words. -/
+theorem edgeB_all {L : Lay} {σ : List (Nat × Sym)} {A B : Cut2} {S : SState} (h : edgeB L σ A B S = true) : σ.all (fun q ↦ Nat.ble L.N q.1) = true := by
+  simp only [edgeB, Bool.and_eq_true] at h
+  exact h.1.2
+
+theorem edgeW_all {L : Lay} {σ : List (Nat × Sym)} {A B : Cut2} {S : SState} {r n : Nat} (h : edgeW L σ A B S r n = true) :
+    σ.all (fun q ↦ Nat.ble L.N q.1) = true := by
+  simp only [edgeW, Bool.and_eq_true] at h
+  exact h.1.2
 
 /-- **The words of the product's table**, of `16` bytes or twice that. -/
 theorem tab_word {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) {o v : Nat}

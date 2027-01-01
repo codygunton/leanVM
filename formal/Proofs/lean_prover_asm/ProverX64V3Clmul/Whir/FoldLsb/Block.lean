@@ -39,17 +39,6 @@ public section
 variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {k : Nat} {A : FoldLsbAt} {xs : List E} {r : E} {n : Nat} {c : Claim} {m : MachineData}
   {S t b e a : Nat} {dT : DataMem} {B : Cut2} {Q : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
-omit [Host] in
-theorem edgeB_all {L : Lay} {σ : List (Nat × Sym)} {A B : Cut2} {S : SState} (h : edgeB L σ A B S = true) : σ.all (fun q ↦ Nat.ble L.N q.1) = true := by
-  simp only [edgeB, Bool.and_eq_true] at h
-  exact h.1.2
-
-omit [Host] in
-theorem edgeW_all {L : Lay} {σ : List (Nat × Sym)} {A B : Cut2} {S : SState} {r n : Nat} (h : edgeW L σ A B S r n = true) :
-    σ.all (fun q ↦ Nat.ble L.N q.1) = true := by
-  simp only [edgeW, Bool.and_eq_true] at h
-  exact h.1.2
-
 /-- **The alignments after an edge.** -/
 theorem bdsN (R : Rn tr k A xs r n c m S) (hA : At k A xs r n c m S B dT a b Q g st) {σ : List (Nat × Sym)} (hσ : σ.all (fun q ↦ Nat.ble L.N q.1) = true)
     {env : Env} (e0 : env.base 0 = gOf σ (B.envAt k g st.data) 17) (e7 : env.base 7 = gOf σ (B.envAt k g st.data) 18)
@@ -198,7 +187,8 @@ theorem o_next (R : Rn tr k A xs r n c m S) (hst : c.start ≤ t) (ht : t < c.st
     omega
   have hnew : ∀ {st' : MachineState}, Match (cO.envAt k g st.data) wO.S0 st'.data → ∀ i < 192, st'.data.dmem.get? (g 57 + BitVec.ofNat 64 i) =
       some ((foldLsbJob A xs r n).new st.data.dmem (2048 * t + 8 * b + i / 24) (i % 24)) := fun hm i hi ↦
-    elem_bytes (k := 8) (v := fun j ↦ g (200 + 3 * (j / 3) + j % 3)) (y := fun e ↦ out xs r (2048 * t + 8 * b + e)) (fun i hi ↦ stored_get hm storeO (N := 192) rfl (Nat.le_refl _) hi) (fun e he l hl ↦ by
+    elem_bytes (k := 8) (v := fun j ↦ g (200 + 3 * (j / 3) + j % 3)) (y := fun e ↦ out xs r (2048 * t + 8 * b + e))
+      (fun i hi ↦ stored_get hm storeO (N := 192) rfl (Nat.le_refl _) hi) (fun e he l hl ↦ by
       show g (200 + 3 * ((3 * e + l) / 3) + (3 * e + l) % 3) = _
       rw [show (3 * e + l) / 3 = e by omega, show (3 * e + l) % 3 = l by omega]
       exact ho e he l hl) hi

@@ -119,18 +119,6 @@ theorem mapped (d : DataMem) (h : (foldLsbJob A xs r n).ChunkInv d) (q : BitVec 
   · exact mapped_bytes t1.1 hq
   · exact mapped_bytes t2.1 hq
 
-omit [Kraken.Labels] in
-/-- A region read whole. -/
-theorem whole {x : Ctx} {a : BitVec 64} {k : Nat} (hw : NoWrap a k) (hk : 0 < k) (hR : ∀ p, InRange a k p → x.J.Reads p) : RdReg x a k :=
-  ⟨hw, hk, fun i hi ↦ hR _ (by unfold NoWrap at hw; rw [InRange, toNat_add_ofNat_sub a (by omega)]; exact hi)⟩
-
-omit [Kraken.Labels] in
-/-- An aligned table does not wrap around. -/
-theorem tab_noWrap {a : BitVec 64} {k : Nat} (h : a.toNat % k = 0) (hk : k = 32 ∨ k = 16) : NoWrap a k := by
-  have := a.isLt
-  unfold NoWrap
-  rcases hk with rfl | rfl <;> omega
-
 /-- **The regions of every cut are bytes that the claim reads.** -/
 theorem con_ok (h : Ok L.F (Xc A xs r n c m S)) : ConOk (Xc A xs r n c m S) L (G A xs r n) := by
   obtain ⟨-, -, -, -, -, -, -, n1, n2, n3, t1, t2⟩ := h.inv.src

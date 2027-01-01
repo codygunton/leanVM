@@ -1,7 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Whir.ChunkWalk.Kit
-public import ProverX64V3Clmul.Whir.ChunkWalk.Words
+public import ProverX64V3Clmul.Whir.Kernels.Fold
+public import ProverX64V3Clmul.Whir.Kernels.Num
 
 /-!
 # `fold_lsb`'s job: the trampoline's cuts
@@ -21,7 +22,7 @@ the pair's offset; from `100` on the limbs that a block computes.
 
 namespace ProverX64V3Clmul.Whir.FoldLsb
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverX64V3Clmul.Whir.ChunkWalk
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverX64V3Clmul.Whir.ChunkWalk ProverX64V3Clmul.Whir.Kernels
 open ProverAsm.Field.Lanes (tab0 tab1 tabV tabV4)
 
 @[expose] public section
@@ -46,8 +47,6 @@ def pushW : List Write :=
 def cE : Cut2 := L.entry [(.var 5, 1, 0)] tabB
 
 def loopW : List Write := pushW ++ [⟨0, 8, 8, .var 3⟩]
-
-def add (a b : Sym) : Sym := .bin .add .W64 a b
 
 /-- The registers of the loop over the chunks. -/
 def loopR : List (Reg64 × Sym) :=
@@ -80,8 +79,6 @@ def splatW (o : Nat) (v : Sym) : List Write := (List.range 4).map fun j ↦ ⟨0
 
 /-- `r` in the frame. -/
 def rW : List Write := loopW ++ [⟨0, 16, 8, .var 33⟩, ⟨0, 24, 8, .lit 0⟩, ⟨0, 128, 8, .var 31⟩, ⟨0, 136, 8, .var 32⟩, ⟨0, 144, 8, .lit 0⟩, ⟨0, 152, 8, .lit 0⟩]
-
-def xo (a b : Sym) : Sym := .bin .xor .W64 a b
 
 /-- `r`'s limbs and their sums, each in four lanes. -/
 def splats : List Write :=

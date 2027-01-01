@@ -66,20 +66,6 @@ theorem low_eval [Kraken.Labels] {env : Env} {v : Sym} {b : Nat} (hb : 9 ≤ b) 
   rw [shr64 _ (by decide), h, nshr 3 (by omega), show cnt n t / 2 ^ 3 = cnt n t / 8 from rfl]
   exact nbzhi _ (by omega) hb'
 
-omit [Host] in
-theorem x3_eval [Kraken.Labels] {env : Env} {s : Sym} {v : Nat} (h : s.eval env = BitVec.ofNat 64 v) : (x3 s).eval env = BitVec.ofNat 64 (3 * v) := by
-  show BinOp.apply .add .W64 (s.eval env) (BinOp.apply .mul .W64 (s.eval env) (BitVec.ofNat 64 2)) = _
-  rw [h, add64, mul64, nmul, nadd]; congr 1; omega
-
-omit [Host] in
-theorem shl_eval [Kraken.Labels] {env : Env} {s : Sym} {v k : Nat} (hk : k < 64) (h : s.eval env = BitVec.ofNat 64 v) :
-    (shl s k).eval env = BitVec.ofNat 64 (v * 2 ^ k) := by
-  show BinOp.apply .shl .W64 (s.eval env) (BitVec.ofNat 64 k) = _
-  rw [h, shl64 _ hk, nshl]
-
-omit [Host] in
-theorem and7 {a : Nat} (h : a < 2 ^ 64) : BitVec.ofNat 64 a &&& BitVec.ofNat 64 7 = BitVec.ofNat 64 (a % 8) := nand 3 (by decide) h
-
 /-- **After the blocks**: the chunk is done, or the first of its last pairs. -/
 theorem t_next (R : Rn tr k A xs r n c m S) (hst : c.start ≤ t) (ht : t < c.stop)
     (hA : At k A xs r n c m S cT dT a (tl n t) (Qk A n t) g st) :

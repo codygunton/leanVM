@@ -6,12 +6,23 @@ public import Elf.X64.Sym.ReplaceLow
 /-!
 # Numbers in words
 
-The code's offsets and counts as numbers: `ofNat` of a sum, a product, a shift, a difference, a quotient, a remainder.
+The code's offsets and counts as numbers: `ofNat` of a sum, a product, a shift, a difference, a quotient, a remainder; and the symbolic forms that compute
+them (`add`, `mul`, `shl`, `x3`).
 -/
 
 namespace ProverX64V3Clmul.Whir.Kernels
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Whir.ChunkWalk
+
+@[expose] public section
+
+def add (a b : Sym) : Sym := .bin .add .W64 a b
+def mul (a : Sym) (n : Nat) : Sym := .bin .mul .W64 a (.lit n)
+def shl (a : Sym) (n : Nat) : Sym := .bin .shl .W64 a (.lit n)
+/-- `3 a`, by `lea`. -/
+def x3 (a : Sym) : Sym := add a (mul a 2)
+
+end
 
 public section
 
@@ -46,6 +57,26 @@ theorem nbzhi {a b : Nat} (v : BitVec 64) (ha : a < 2 ^ b) (hb : b < 64) :
   apply BitVec.eq_of_toNat_eq
   simp only [Width.bits, BitVec.toNat_setWidth, toNat_ofNat_of (show a < 2 ^ 64 by omega), Nat.mod_eq_of_lt ha]
   omega
+
+/-- The last three bits. -/
+theorem and7 {a : Nat} (h : a < 2 ^ 64) : BitVec.ofNat 64 a &&& BitVec.ofNat 64 7 = BitVec.ofNat 64 (a % 8) := nand 3 (by decide) h
+
+section
+variable [Kraken.Labels] {env : Env} {s : Sym} {v k : Nat}
+
+theorem mul_eval (h : s.eval env = BitVec.ofNat 64 v) : (mul s k).eval env = BitVec.ofNat 64 (v * k) := by
+  show BinOp.apply .mul .W64 (s.eval env) (BitVec.ofNat 64 k) = _
+  rw [h, mul64, nmul]
+
+theorem x3_eval (h : s.eval env = BitVec.ofNat 64 v) : (x3 s).eval env = BitVec.ofNat 64 (3 * v) := by
+  show BinOp.apply .add .W64 (s.eval env) ((mul s 2).eval env) = _
+  rw [mul_eval h, h, add64, nadd]; congr 1; omega
+
+theorem shl_eval (hk : k < 64) (h : s.eval env = BitVec.ofNat 64 v) : (shl s k).eval env = BitVec.ofNat 64 (v * 2 ^ k) := by
+  show BinOp.apply .shl .W64 (s.eval env) (BitVec.ofNat 64 k) = _
+  rw [h, shl64 _ hk, nshl]
+
+end
 
 end
 

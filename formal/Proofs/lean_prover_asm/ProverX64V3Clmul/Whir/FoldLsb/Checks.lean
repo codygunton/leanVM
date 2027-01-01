@@ -37,11 +37,6 @@ sym_walk_shared wM := run code (jumpTable code) cuts cM.i cM.S
 
 /-! ## The ghosts that the edges set -/
 
-def mul (a : Sym) (n : Nat) : Sym := .bin .mul .W64 a (.lit n)
-def shl (a : Sym) (n : Nat) : Sym := .bin .shl .W64 a (.lit n)
-/-- `3 a`, by `lea`. -/
-def x3 (a : Sym) : Sym := add a (mul a 2)
-
 def σE : List (Nat × Sym) := [(50, .var 4), (51, x3 (shl (.var 4) 15))]
 
 /-- The elements before the chunk, and those from its start. -/

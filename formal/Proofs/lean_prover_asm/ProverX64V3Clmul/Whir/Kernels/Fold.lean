@@ -11,9 +11,9 @@ each kernel serves every copy of the code:
 
 - `acEq`, `acEq_eval`: equal up to the order of XORs, also below the other operations.
 - `net`, `net_red`: the coefficients of `r · d`, before the reduction, and that their reduction is the product.
-- `outV`, `outG`, with `outV_eval`, `outG_eval`: the reduction plus another word, as the vector code and as the scalar code compute it.
+- `outV`, `outG`, `outA`, with their `_eval`: the reduction plus another word, as the vector code and as the scalar code compute it.
 - `sh4`: the table's lookup by the nibbles of four words.
-- `unj`: the dword moves (`vpshufd`, `vpblendd`) that move whole words. `stored`, `stored_get`: the bytes that a walk wrote are those of given words.
+- `unj`, `unjD`: the dword moves (`vpshufd`, `vpblendd`) that move whole words. `stored`, `stored_get`: the bytes that a walk wrote are those of given words.
 - `interp_limb`: a fold's limbs.
 -/
 
@@ -70,9 +70,12 @@ def net (l : Nat) (f : Sym → Sym → Sym) (r d : Nat → Sym) : Sym :=
 /-- **A reduction plus the word `x`**, as the vector code computes it: `sh` is the table's lookup. -/
 def outV (sh lo h x : Sym) : Sym := xo x (xo (xo lo sh) (xo (.bin .shl .W64 (zS h) (.lit 3)) (zS h)))
 
-/-- **The same in the scalar registers.** -/
-def outG (sh lo h x : Sym) : Sym :=
-  xo x (xo (xo lo sh) (xo (.bin .mul .W64 (xo (.bin .mul .W64 h (.lit 2)) h) (.lit 8)) (xo (.bin .mul .W64 h (.lit 2)) h)))
+/-- **The same in the scalar registers**, `h2` twice `h`. -/
+def outH (h2 sh lo h x : Sym) : Sym := xo x (xo (xo lo sh) (xo (.bin .mul .W64 (xo h2 h) (.lit 8)) (xo h2 h)))
+
+/-- The scalar code that doubles by a scaled index, and the one that adds. -/
+def outG (sh lo h x : Sym) : Sym := outH (.bin .mul .W64 h (.lit 2)) sh lo h x
+def outA (sh lo h x : Sym) : Sym := outH (.bin .add .W64 h h) sh lo h x
 
 /-- The lookup by the nibbles of `hs`, in a 256-bit register. -/
 def sh4 (hs : List Sym) (j : Nat) : Sym := shufLaneSym tabV4 (hs.map shr60) j
@@ -83,6 +86,12 @@ def sh4 (hs : List Sym) (j : Nat) : Sym := shufLaneSym tabV4 (hs.map shr60) j
 def unj : Sym → Sym
   | .bin .or .W64 (.un .trunc .W32 a) (.bin .shl .W64 (.bin .shr .W64 b (.lit 32)) (.lit 32)) =>
     if unj a == unj b then unj a else .bin .or .W64 (.un .trunc .W32 a) (.bin .shl .W64 (.bin .shr .W64 b (.lit 32)) (.lit 32))
+  | s => s
+
+/-- The same below the other operations. -/
+def unjD : Sym → Sym
+  | .bin op w a b => unj (.bin op w (unjD a) (unjD b))
+  | .un op w a => .un op w (unjD a)
   | s => s
 
 /-- **The first `n` bytes of region `r` are written**, word `j` with `f j`. -/
@@ -198,11 +207,18 @@ theorem outV_eval {sh lo h x : Sym} (hs : sh.eval env = spill (h.eval env >>> 60
 omit [Kraken.Labels] in
 theorem mul2 (x : BitVec 64) : x * BitVec.ofNat 64 2 = x + x := by bv_omega
 
-theorem outG_eval {sh lo h x : Sym} (hs : sh.eval env = spill (h.eval env >>> 60)) :
-    (outG sh lo h x).eval env = x.eval env ^^^ red (lo.eval env) (h.eval env) := by
-  simp only [outG, xo, Sym.eval, xor64, mul8, hs]
-  rw [mul64, mul2, red_asm]
+theorem outH_eval {h2 sh lo h x : Sym} (h2e : h2.eval env = h.eval env + h.eval env) (hs : sh.eval env = spill (h.eval env >>> 60)) :
+    (outH h2 sh lo h x).eval env = x.eval env ^^^ red (lo.eval env) (h.eval env) := by
+  simp only [outH, xo, Sym.eval, xor64, mul8, hs, h2e]
+  rw [red_asm]
   ac_rfl
+
+theorem outG_eval {sh lo h x : Sym} (hs : sh.eval env = spill (h.eval env >>> 60)) :
+    (outG sh lo h x).eval env = x.eval env ^^^ red (lo.eval env) (h.eval env) :=
+  outH_eval ((mul64 _ _).trans (mul2 _)) hs
+
+theorem outA_eval {sh lo h x : Sym} (hs : sh.eval env = spill (h.eval env >>> 60)) :
+    (outA sh lo h x).eval env = x.eval env ^^^ red (lo.eval env) (h.eval env) := outH_eval (add64 _ _) hs
 
 theorem sh4_eval {h0 h1 h2 h3 : Sym} {j : Nat} (hj : j < 4) :
     (sh4 [h0, h1, h2, h3] j).eval env = spill (([h0, h1, h2, h3].getD j (.lit 0)).eval env >>> 60) := by
@@ -225,6 +241,12 @@ theorem unj_eval (s : Sym) : (unj s).eval env = s.eval env := by
     · simp [h, hi]
     · simp [h, hi, show 32 + (i - 32) = i by omega]
   | case2 => rfl
+  | case3 => rfl
+
+theorem unjD_eval (s : Sym) : (unjD s).eval env = s.eval env := by
+  fun_induction unjD s with
+  | case1 op w a b iha ihb => rw [unj_eval]; simp only [Sym.eval, iha, ihb]
+  | case2 op w a iha => simp only [Sym.eval, iha]
   | case3 => rfl
 
 /-- **The bytes of a region that a walk wrote.** -/
