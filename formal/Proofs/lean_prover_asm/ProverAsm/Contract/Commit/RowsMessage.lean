@@ -153,7 +153,7 @@ def regions (ntt ev tb : BitVec 64) : List (BitVec 64 × Nat) := [(a.self, 80), 
 
 /-- The record of the pass: the plan, whose first deep layer is `start`, the geometry of a task of `2^k` rows, and the sink. -/
 def SelfAt (k : Nat) (d : DataMem) : Prop :=
-  ∀ w ∈ [(0, a.N), (8, a.numNtts), (16, a.start), (24, a.start), (40, a.numNtts * 2 ^ k), (48, a.N - k), (56, k), (64, a.sink.data.toNat), (72, a.sink.vtable.toNat)], UsizeAt d (off a.self w.1) w.2
+  ∀ w ∈ [(0, a.N), (8, a.numNtts), (16, a.start), (24, a.start), (40, k), (48, a.numNtts * 2 ^ k), (56, a.N - k), (64, a.sink.data.toNat), (72, a.sink.vtable.toNat)], UsizeAt d (off a.self w.1) w.2
 
 end WithMessageArgs
 
