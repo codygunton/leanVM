@@ -15,6 +15,7 @@ public import ProverAsm.Runtime.Sites.WitnessBuild
 public import ProverAsm.Layout.X64.Build.D2.Run
 public import ProverAsm.Layout.X64.Build.Disp.Cut
 public import ProverAsm.Layout.X64.Build.Disp.Sites
+public import ProverAsm.Layout.X64.Build.Disp.SitesOn
 public import ProverAsm.Layout.X64.Build.Jobs.PadTail.Local
 public import ProverAsm.Runtime.X64.DispSite.End
 
@@ -218,7 +219,7 @@ theorem padJob {i : Nat} (hok : SiteB (site2At i)) (hpT : Placed
 
 /-- **The publication, the dispatch and the release**, to D2's end, from the test of `POOL` or, with the pool there,
 from the instruction after it: the code goes on at `i`, with the test's state `st`. -/
-theorem pub_at {i : Nat} (hok : SiteB (site2At i)) (hp : Placed code k)
+theorem pub_at {i : Nat} (hok : SiteB (site2At i)) (hX : ∀ d, ((site2At i).on (List.set code 1856 d)).Ok) (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kt)
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T) (hd : DrainSpecMachine rt Sd
     cell
@@ -235,7 +236,7 @@ theorem pub_at {i : Nat} (hok : SiteB (site2At i)) (hp : Placed code k)
   have hrsp := rsp_cut hA rfl rfl
   have hdf : st.data.df = false := hA.p.base.base.1
   have nil : ∀ {q}, ¬ InRegions ([] : List (BitVec 64 × Nat)) q := fun ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil
-  refine (site_run hok hp h hT (tr := padTailTrampoline)
+  refine (site_runB hok hX hp h hT (tr := padTailTrampoline)
     (show (splitStackVtableLabel, padTailTrampoline) ∈ buildJobVtables from by decide +kernel) (s := ⟨st.data,
         Host.addrOf (k + i)⟩) P rfl hrsp hdf hSd (by omega)
     ProverX64V3Clmul.Trace.Append.Body.stopsOk_false rfl hJ).mono fun e he ↦ ?_
@@ -293,18 +294,18 @@ theorem pub_at {i : Nat} (hok : SiteB (site2At i)) (hp : Placed code k)
     · exact .inr ⟨(hkb hx hin).1, (hkb hx hin).2.1⟩
 
 /-- `pub_at` from the test. -/
-theorem pub_step (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kt)
+theorem pub_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kt)
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T) (hd : DrainSpecMachine rt Sd
     cell sc.off) (hbud : rt.budget + 48 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
     (hA : AtT k m0 c1066 (TailT none rt S σ0 T pool wp cell sc a k tb m0 0) g st) (h0 : 0 < (g 183).toNat) :
     Eventually (step1 Host.exe) (EndAt none rt S σ0 T pool wp cell sc a k tb m0) st := by
-  have hx := pub_at (i := 1066) site2_ok hp hpT h hT hd hbud hSd hA h0
+  have hx := pub_at (i := 1066) site2_ok site2_on hp hpT h hT hd hbud hSd hA h0
   rwa [show (⟨st.data, Host.addrOf (k + 1066)⟩ : MachineState) = st from by
     rw [← show st.pc = Host.addrOf (k + 1066) from hA.pc]] at hx
 
 /-- **D2: from S2's end (1038) to S3's start (1552)**, for every thread count and every length of the rest: the inline
 path and the dispatch. -/
-theorem d2_run (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kt)
+theorem d2_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kt)
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hms : MemsetSpec rt Sr)
     (hd : DrainSpecMachine rt Sd cell sc.off)
     (hbud : rt.budget + 48 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)

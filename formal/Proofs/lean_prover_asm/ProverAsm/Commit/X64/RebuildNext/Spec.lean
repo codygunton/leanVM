@@ -32,7 +32,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : NextA
 
 /-- The return with `next`'s postcondition, or a stop. -/
 def DoneN (rt : Runtime) (S : Nat) (σ0 : RtState) (a : NextArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NextPost rt S σ0 a m0 st.data) ∨ AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NextPost rt S σ0 a m0 st.data) ∨ ProverX64V3Clmul.Runtime.AllocAbort st
 
 omit [Host] in
 /-- The ghosts after a pass: the elements done and the two regions `8 w` bytes on. -/

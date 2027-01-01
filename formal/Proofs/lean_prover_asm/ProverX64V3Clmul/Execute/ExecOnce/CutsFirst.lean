@@ -48,6 +48,8 @@ private theorem lab_of {o : Option Directive} (h : isLab o = true) : ∃ l, o = 
   · exact ⟨_, rfl⟩
   · cases h
 
+private theorem code_1856 : ∃ i, CpuProveExecution.code[1856]? = some (.instr i) := ins_of (by decide +kernel)
+
 private theorem code_2009 : ∃ l, CpuProveExecution.code[2009]? = some (.label l) := lab_of (by decide +kernel)
 
 private theorem code_2010 : ∃ i, CpuProveExecution.code[2009 + 1]? = some (.instr i) := ins_of (by decide +kernel)
@@ -102,6 +104,15 @@ theorem placedBut_label (hp : Placed F k) {l : Label} (hl : F[c]? = some (.label
   simp [Kraken.Layout.size, hk]
 
 end
+
+/-- **`prove_execution` at the host with data at the end of each of its stretches**: 1856, 2009 and 2656. -/
+theorem execution_cuts {H H' : Host} {cd : Nat} (hp : @Placed H CpuProveExecution.code cd) : (H' = cutHost H (cd + 1856) → PlacedBut 1856 CpuProveExecution.code cd) ∧
+    (H' = cutHost H (cd + 2009) → PlacedBut 2010 CpuProveExecution.code cd) ∧ (H' = cutHost H (cd + 2656) → PlacedBut 2656 CpuProveExecution.code cd) := by
+  obtain ⟨_, h18⟩ := code_1856
+  obtain ⟨_, h9⟩ := code_2009
+  obtain ⟨_, h10⟩ := code_2010
+  obtain ⟨_, h56⟩ := code_2656
+  exact ⟨fun hH ↦ hH ▸ @placedBut_mask H _ _ _ hp _ h18 _ rfl, fun hH ↦ hH ▸ @placedBut_label H _ _ _ hp _ h9 _ h10, fun hH ↦ hH ▸ @placedBut_mask H _ _ _ hp _ h56 _ rfl⟩
 
 section
 variable {H H' : Host} {rt₀ rt : Runtime} {S Sr Sd S2 Sm : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {cd kR kL kLin kc km κ : Nat} {m0 : MachineData} {g : Nat → BitVec 64}

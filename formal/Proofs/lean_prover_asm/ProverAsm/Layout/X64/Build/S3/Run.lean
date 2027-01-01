@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.FencesTail
 public import ProverAsm.Layout.X64.Build.S3.Lanes
 
 /-!
@@ -47,19 +48,19 @@ theorem tgtE_cases {i : Nat} {t : Tgt} (h : tgtE i = some t) :
   · cases h
 
 /-- **From `block_lanes_into`'s return** to D3's start. -/
-theorem padr_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem padr_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1829 (PL cold rt S σ0 T pool wp cell sc a cd tb m0) g st) :
     Eventually (step1 Host.exe) (At1856 Stp cold rt S σ0 T pool wp cell sc a cd tb m0) st := by
   obtain ⟨L, hR, h215, hpast, hV⟩ := hA.p
-  refine AtT.walk hp hA padr_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA padr_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   unfold chkQ at hc
   simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hc
   obtain ⟨ho, hc⟩ := hc
   rcases hlf with ⟨i, hs, hi, -, hr⟩ | ⟨t, hs, ht, hok⟩ | ⟨t, l, hs, -⟩
   · have hpc := hl.2.2
     rw [hs] at hpc
-    refine (panic_leaf (a := a) hp hA rfl hl.1 hr hi hpc fun _ ↦ ?_).mono fun _ hx ↦ .inr hx
+    refine (panic_leafB (a := a) hp hA rfl hl.1 hr hi hpc fun _ ↦ ?_).mono fun _ hx ↦ .inr hx
     rcases hc with ⟨-, hc⟩ | ⟨⟨⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩
     · obtain ⟨hB, b, wins, -, -, -, -, σ, ba, -, -, hx⟩ := id hV
       refine panicQ_dead hR.nine hR.small hR.le ?_ hR.n hR.rows h215 hx.len hl.2.1 hc
@@ -121,20 +122,20 @@ theorem padr_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool 
       rcases hs with hs | hs <;> cases hs
 
 /-- **From the windows' end** to D3's start. -/
-theorem end_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem end_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hbl : BlockLanesS Stp rt Sr)
     (hA : AtT cd m0 c1790 (PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) :
     Eventually (step1 Host.exe) (At1856 Stp cold rt S σ0 T pool wp cell sc a cd tb m0) st := by
   have hS8 : 8 ≤ S := by omega
-  refine AtT.walk hp hA pad_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA pad_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   unfold chkP at hc
   simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hc
   obtain ⟨ho, hc⟩ := hc
   rcases hlf with ⟨i, hs, hi, -, hr⟩ | ⟨t, hs, ht, hok⟩ | ⟨t, l, hs, hret, ht, hcall, hok⟩
   · have hpc := hl.2.2
     rw [hs] at hpc
-    refine (panic_leaf (a := a) hp hA rfl hl.1 hr hi hpc fun hf ↦ ?_).mono fun _ hx ↦ .inr hx
+    refine (panic_leafB (a := a) hp hA rfl hl.1 hr hi hpc fun hf ↦ ?_).mono fun _ hx ↦ .inr hx
     rcases hc with ⟨-, hc⟩ | ⟨-, ⟨⟨⟨⟨⟨⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ | ⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩⟩
     · obtain ⟨hB, -, -, -, -, -, -, σ, ba, hP, -, -⟩ := id hA.p
       obtain ⟨hn, hs⟩ := blocks_len h hB.base
@@ -192,7 +193,7 @@ theorem end_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool w
 
 /-- **S3: from D2's end (1552) to D3's start (1856)**, or a stop: `build`'s windows, the rows' numbers, the padding
 block's lanes. -/
-theorem s3_run (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem s3_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hbl : BlockLanesS Stp rt Sr)
     (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :

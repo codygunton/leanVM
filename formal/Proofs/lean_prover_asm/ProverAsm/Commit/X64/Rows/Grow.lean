@@ -7,8 +7,8 @@ public import Bridge.ProverAsm.Statement.RawVec
 /-!
 # `rows`: the growth of the newest heap block
 
-`grow_held`: a call of `do_reserve_and_handle` for a full `Vec` whose block is the newest of the call's live blocks, and
-whose capacity and pointer are at offset `o` of the frame. The new block has the elements of the old one, and the other
+`grow_mid`: a call of `do_reserve_and_handle` for a full `Vec` whose block is one of the call's live blocks, the newest in
+`grow_held`, and whose capacity and pointer are at offset `o` of the frame. The new block has the elements of the old one, and the other
 blocks keep their bytes. If the allocation fails, the run is at a stop entry.
 -/
 
@@ -27,7 +27,7 @@ set_option Elab.async false
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState}
   {m0 : MachineData} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-  {st : MachineState} {bs : List (BitVec 64 × Nat)}
+  {st : MachineState} {pre bs : List (BitVec 64 × Nat)}
 
 /-- A byte of the frame is not a byte of a block. -/
 theorem Blks.not_frame (hC : Ctx 608 S [] σ0 m0) {d : MachineData} (h : Blks rt σ0 m0 bs d) {b : BitVec 64 × Nat}
@@ -41,13 +41,13 @@ theorem Blks.not_frame (hC : Ctx 608 S [] σ0 m0) {d : MachineData} (h : Blks rt
     rw [Option.isNone_iff_eq_none.mp h] at h1
     cases h1
 
-/-- **The growth of the newest block**, from a leaf of a cut that writes no block. -/
-theorem grow_held (hC : Ctx 608 S [] σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8) (hSr : Sr + 608 ≤ S) {l : Label} {size : Nat} (hz : 0 < size)
+/-- **The growth of a block**, with `pre` before it and `bs` after it in the list, from a leaf of a cut that writes no block. -/
+theorem grow_mid (hC : Ctx 608 S [] σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8) (hSr : Sr + 608 ≤ S) {l : Label} {size : Nat} (hz : 0 < size)
     (hres : ReserveStopFor AllocAbort l size 8 rt Sr)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std1 c = true) {M : Nat}
     (hstd : StdCut 608 M [1] [] σ0 S m0 c g) (hno : ∀ r, M ≤ r → (c.regions g)[r]? = none)
     (hdf : st.data.df = false) {p : BitVec 64} {cap : Nat} (hcap : 0 < cap)
-    (hb : Blks rt σ0 m0 ((p, size * cap) :: bs) st.data) {Sy : SState} {st1 : MachineState}
+    (hb : Blks rt σ0 m0 (pre ++ (p, size * cap) :: bs) st.data) {Sy : SState} {st1 : MachineState}
     (hm : Match (c.envAt k g st.data) Sy st1.data) {i : Nat}
     (hpc : Stop.Ok (c.envAt k g st.data) k st1 (.call l i)) {B : Cut2} (hi : B.i = i)
     (hsp : Sy.reg .rsp = some (.ptr 0 0)) {o : Nat} (h8 : 8 ≤ o) (ho : o + 16 ≤ 608)
@@ -67,22 +67,33 @@ theorem grow_held (hC : Ctx 608 S [] σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8) (
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP : ∀ (d2 : MachineData) (g' : Nat → BitVec 64),
       g' = gC σs [] [(0, o, a), (0, o + 8, b)] (c.envAt k g st.data) d2 → d2.df = false →
-      SameBlks bs st.data.dmem d2.dmem → ∀ cap', cap < cap' → g' a = BitVec.ofNat 64 cap' →
+      SameBlks (pre ++ bs) st.data.dmem d2.dmem → ∀ cap', cap < cap' → g' a = BitVec.ofNat 64 cap' →
       (∀ j < size * cap, d2.dmem.get? (g' b + BitVec.ofNat 64 j) = st.data.dmem.get? (p + BitVec.ofNat 64 j)) →
-      Blks rt σ0 m0 ((g' b, size * cap') :: bs) d2 → P' g' d2) :
+      Blks rt σ0 m0 ((g' b, size * cap') :: (pre ++ bs)) d2 → P' g' d2) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) B P' g' st2
       (rtRel σ0.own)) ∨ AllocAbort st2) st1 := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hw := callOk2_within hok
-  have hmem : (p, size * cap) ∈ (p, size * cap) :: bs := List.mem_cons_self
+  have hmem : (p, size * cap) ∈ pre ++ (p, size * cap) :: bs := List.mem_append_right _ List.mem_cons_self
+  have hsub : ∀ b ∈ pre ++ bs, b ∈ pre ++ (p, size * cap) :: bs := fun b hb => by
+    rcases List.mem_append.mp hb with h | h
+    · exact List.mem_append_left _ h
+    · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
   have hsame1 := hb.keep hC hA hstd hm hw hl hno
   have hb1 := hb.leaf hC hA hstd hm hw hl fun r hr b z h => by rw [hno r hr] at h; cases h
   have hnew := fun {b} hb {j} hj => hb1.new (b := b) hb (j := j) hj
   have hfr := fun {b} hb {j} hj {o} ho => hb1.not_frame hC (b := b) hb (j := j) hj (o := o) ho
   have hap := hb1.apart
-  rw [List.pairwise_cons] at hap
+  rw [List.pairwise_append, List.pairwise_cons] at hap
+  have hapb : ∀ b ∈ pre ++ bs, Apart p (size * cap) b.1 b.2 := fun b hb => by
+    rcases List.mem_append.mp hb with h | h
+    · have := hap.2.2 b h _ List.mem_cons_self
+      unfold Apart at this ⊢
+      dsimp only at this ⊢
+      omega
+    · exact hap.2.1.1 b h
   obtain ⟨σ1, hrt1, hl1, hnb1⟩ := hb1
-  have hpl : (p, size * cap) ∈ σ1.live := by rw [hl1]; exact List.mem_cons_self
+  have hpl : (p, size * cap) ∈ σ1.live := by rw [hl1]; exact List.mem_append_left _ hmem
   have hlt63 := (hrt1.1.2.1.2.2 _ hpl).2.2.2.1
   dsimp only at hlt63
   have hcz : cap ≤ size * cap := Nat.le_mul_of_pos_left _ hz
@@ -202,11 +213,16 @@ theorem grow_held (hC : Ctx 608 S [] σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8) (
     rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add] at h2
     rw [hb', word_of_usizeAt (ProverAsm.Bus.X64.usizeAt_of_wordAt h2 h'.ptr.isLt), BitVec.ofNat_toNat,
       BitVec.setWidth_eq]
-  have hlive' : σ2.live = (h'.ptr, size * h'.cap.toNat) :: bs ++ σ0.live := by
+  have hlive' : σ2.live = (h'.ptr, size * h'.cap.toNat) :: (pre ++ bs) ++ σ0.live := by
     rw [hlive, hl1]
-    show (h'.ptr, size * h'.cap.toNat) :: List.erase ((p, size * cap) :: (bs ++ σ0.live)) (p, size * cap) =
-      (h'.ptr, size * h'.cap.toNat) :: (bs ++ σ0.live)
-    rw [List.erase_cons_head]
+    have hnp : (p, size * cap) ∉ pre := fun h => by
+      have := hapb _ (List.mem_append_left _ h)
+      have := Nat.mul_pos hz hcap
+      unfold Apart at *
+      dsimp only at *
+      omega
+    show (h'.ptr, size * h'.cap.toNat) :: List.erase (pre ++ (p, size * cap) :: bs ++ σ0.live) (p, size * cap) = _
+    rw [List.append_assoc, List.cons_append, List.erase_append_right _ hnp, List.erase_cons_head, List.cons_append, List.append_assoc]
   have hrt2 : RtOk rt σ0 m0 σ2 st2.data := by
     refine ⟨⟨hpost.inv, hpost.apart, hpost.got⟩, fun a h => ?_, hrt1.hole.trans hhk,
       hpost.threads.1.trans hrt1.threads.1, hpost.threads.2.trans hrt1.threads.2⟩
@@ -216,7 +232,7 @@ theorem grow_held (hC : Ctx 608 S [] σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8) (
     · exact absurd h (hnoO a ⟨_, List.mem_singleton_self _, h'⟩)
     · exact holdN (hold h')
   have hla := hpost.apart
-  have hof : ∀ b ∈ (h'.ptr, size * h'.cap.toNat) :: bs, b ∈ σ2.live := fun b hb => by
+  have hof : ∀ b ∈ (h'.ptr, size * h'.cap.toNat) :: (pre ++ bs), b ∈ σ2.live := fun b hb => by
     rw [hlive']; exact List.mem_append_left _ hb
   have hmem' := hla.2.2 _ (hof _ List.mem_cons_self)
   have hH : ∀ j < size * h'.cap.toNat, σ0.own (h'.ptr + BitVec.ofNat 64 j) ∨ Unm m0 (h'.ptr + BitVec.ofNat 64 j) := by
@@ -229,16 +245,16 @@ theorem grow_held (hC : Ctx 608 S [] σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8) (
       · exact hrt1.own _ h
       · exact hk0.isNoneRt h
       · exact holdN (hold h)
-  have hblks2 : Blks rt σ0 m0 ((h'.ptr, size * h'.cap.toNat) :: bs) st2.data := by
+  have hblks2 : Blks rt σ0 m0 ((h'.ptr, size * h'.cap.toNat) :: (pre ++ bs)) st2.data := by
     refine ⟨σ2, hrt2, hlive', fun b hb => ?_⟩
     have hm2 := hla.2.2 _ (hof b hb)
     have hn2 := hla.1 _ (hof b hb)
     rcases List.mem_cons.mp hb with rfl | hb
     · exact ⟨hm2.2.2.1, hp8', hm2.1, hm2.2.1, fun j hj => ⟨hH j hj, hn2 j hj⟩⟩
-    · exact ⟨hm2.2.2.1, (hnb1 b (List.mem_cons_of_mem _ hb)).2.1, hm2.1, hm2.2.1, fun j hj =>
-        ⟨hnew (List.mem_cons_of_mem _ hb) hj, hn2 j hj⟩⟩
-  have hsame2 : SameBlks bs st.data.dmem st2.data.dmem := fun b hb u hu => by
-    have hb' := List.mem_cons_of_mem (p, size * cap) hb
+    · exact ⟨hm2.2.2.1, (hnb1 b (hsub b hb)).2.1, hm2.1, hm2.2.1, fun j hj =>
+        ⟨hnew (hsub b hb) hj, hn2 j hj⟩⟩
+  have hsame2 : SameBlks (pre ++ bs) st.data.dmem st2.data.dmem := fun b hb u hu => by
+    have hb' := hsub b hb
     refine (hpost.frame _ fun h => ?_).trans (hsame1 b hb' u hu)
     have hN := (hnb1 b hb').2.2
     rcases h with h | h | (h | h) | h
@@ -247,7 +263,7 @@ theorem grow_held (hC : Ctx 608 S [] σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8) (
     · obtain ⟨j, hj, he⟩ := InRange.exists h
       rw [addr_add] at he
       exact hfr hb' hu (o := o + j) (by omega) he
-    · exact not_apart_of (hold h) (inRange_lt hu) hnwB hN.2.1 (hap.1 b hb)
+    · exact not_apart_of (hold h) (inRange_lt hu) hnwB hN.2.1 (hapb b hb)
     · have := hN.1 u hu
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
@@ -291,6 +307,40 @@ theorem grow_held (hC : Ctx 608 S [] σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8) (
     dsimp only at hx
     rw [hx]
     rfl
+
+/-- **The growth of the newest block**, from a leaf of a cut that writes no block. -/
+theorem grow_held (hC : Ctx 608 S [] σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8) (hSr : Sr + 608 ≤ S) {l : Label} {size : Nat} (hz : 0 < size)
+    (hres : ReserveStopFor AllocAbort l size 8 rt Sr)
+    (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std1 c = true) {M : Nat}
+    (hstd : StdCut 608 M [1] [] σ0 S m0 c g) (hno : ∀ r, M ≤ r → (c.regions g)[r]? = none)
+    (hdf : st.data.df = false) {p : BitVec 64} {cap : Nat} (hcap : 0 < cap)
+    (hb : Blks rt σ0 m0 ((p, size * cap) :: bs) st.data) {Sy : SState} {st1 : MachineState}
+    (hm : Match (c.envAt k g st.data) Sy st1.data) {i : Nat}
+    (hpc : Stop.Ok (c.envAt k g st.data) k st1 (.call l i)) {B : Cut2} (hi : B.i = i)
+    (hsp : Sy.reg .rsp = some (.ptr 0 0)) {o : Nat} (h8 : 8 ≤ o) (ho : o + 16 ≤ 608)
+    (hdi : reg st1.data .rdi = rspOf m0 - BitVec.ofNat 64 608 + BitVec.ofNat 64 o)
+    (hsi : reg st1.data .rsi = BitVec.ofNat 64 cap) (hdx : 1 ≤ (reg st1.data .rdx).toNat)
+    (hfew : cap + (reg st1.data .rdx).toNat < 2 ^ 52)
+    (hcx : reg st1.data .rcx = BitVec.ofNat 64 8) (hr8 : reg st1.data .r8 = BitVec.ofNat 64 size)
+    (hwc : UsizeAt st1.data.dmem (rspOf m0 - BitVec.ofNat 64 608 + BitVec.ofNat 64 o) cap)
+    (hwp : UsizeAt st1.data.dmem (rspOf m0 - BitVec.ofNat 64 608 + BitVec.ofNat 64 (o + 8)) p.toNat)
+    {σs : List (Nat × Sym)} {a b : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σs [] [(0, o, a), (0, o + 8, b)] c B 7 Sy lim [(0, o, o + 16)] [] = true) (hp : B.rs.length ≤ 7)
+    (hl : WriteOk M [1] c lim = true) (ht : LimB c (lim ++ [(0, o, o + 16)]) = true) (hB : Std1 B = true)
+    (hd : B.dirty = [(0, 0, 608)]) (hbd : B.bounds = []) (hal : B.aliases = [(.ptr 0 616, 6, 0)])
+    (hgk : ∀ E d, ∀ j ∈ keep7, gC σs [] [(0, o, a), (0, o + 8, b)] E d j = E.vars j)
+    (hga : ∀ E d, gC σs [] [(0, o, a), (0, o + 8, b)] E d a = word d.dmem (E.base 0 + BitVec.ofNat 64 o))
+    (hgb : ∀ E d, gC σs [] [(0, o, a), (0, o + 8, b)] E d b = word d.dmem (E.base 0 + BitVec.ofNat 64 (o + 8)))
+    {P' : (Nat → BitVec 64) → MachineData → Prop}
+    (hP : ∀ (d2 : MachineData) (g' : Nat → BitVec 64),
+      g' = gC σs [] [(0, o, a), (0, o + 8, b)] (c.envAt k g st.data) d2 → d2.df = false →
+      SameBlks bs st.data.dmem d2.dmem → ∀ cap', cap < cap' → g' a = BitVec.ofNat 64 cap' →
+      (∀ j < size * cap, d2.dmem.get? (g' b + BitVec.ofNat 64 j) = st.data.dmem.get? (p + BitVec.ofNat 64 j)) →
+      Blks rt σ0 m0 ((g' b, size * cap') :: bs) d2 → P' g' d2) :
+    Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) B P' g' st2
+      (rtRel σ0.own)) ∨ AllocAbort st2) st1 :=
+  grow_mid hC h16 hSr hz hres hA hc hstd hno hdf hcap (pre := []) hb hm hpc hi hsp h8 ho hdi hsi hdx hfew hcx hr8 hwc hwp hok hp
+    hl ht hB hd hbd hal hgk hga hgb hP
 
 end
 
