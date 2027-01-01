@@ -131,6 +131,8 @@ set_option Elab.async false
 
 sym_walk wStage := run code jt [6575, 6596] 6557 sNone
 sym_walk wRow := run code jt [5720] 6606 s6606
+-- The row is there, before the jump to the back edge.
+sym_walk wRowIn := run code jt [6631] 6606 s6606
 sym_walk wK0 := run code jt [6601] 6596 E4.Deref.sNone
 sym_walk wK1 := run code jt [6606] 6601 (s5335 .r14 .r12)
 sym_walk wKM := run code jt [6580] 6575 s5309
@@ -143,10 +145,16 @@ public theorem stage_ok : ∃ lv, run code jt [6575, 6596] 6557 sNone = some lv 
     lv.all stagedOk = true :=
   ⟨_, wStage, by decide +kernel⟩
 
-/-- **The row's walk**: one leaf, at the back edge, its stores `rowOk`. -/
-public theorem row_ok : ∃ S, run code jt [5720] 6606 s6606 = some [⟨[], S, .at 5720⟩] ∧
-    rowOk S = true :=
+/-- **The row's walk to the directive `i`**: one leaf, its stores `rowOk`. -/
+@[expose] public def RowEnd (i : Nat) : Prop := ∃ S, run code jt [i] 6606 s6606 = some [⟨[], S, .at i⟩] ∧ rowOk S = true
+
+/-- **The row's walk** to the back edge. -/
+public theorem row_ok : RowEnd 5720 :=
   ⟨_, wRow, by decide +kernel⟩
+
+/-- **The row's walk to the jump** to the back edge (6631): the row is there. -/
+public theorem row_in : RowEnd 6631 :=
+  ⟨_, wRowIn, by decide +kernel⟩
 
 /-- **The last chunk's header** (`6596`): RBX it (`lastHdr`, RBX `n` chunks), R12 `3 n`; nothing
 written; R14 and R13 kept. -/
