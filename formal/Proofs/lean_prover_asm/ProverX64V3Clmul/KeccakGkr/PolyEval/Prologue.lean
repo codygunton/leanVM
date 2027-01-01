@@ -3,6 +3,7 @@ module
 import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Run
 public import ProverX64V3Clmul.Shim.Spec
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public meta import ProverX64V3Clmul.KeccakGkr.PolyEval.Run
 
 /-!
@@ -22,7 +23,6 @@ namespace ProverX64V3Clmul.KeccakGkr.PolyEval
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Field.Powers ProverAsm.FieldE ProverX64V3Clmul.KeccakGkr.PolyEvalNew
-open ProverAsm.Statement (AtAllocFailure)
 
 set_option Elab.async false
 
@@ -30,7 +30,7 @@ set_option Elab.async false
 
 /-- **`powers`' contract**, for the runtime `rt` with `S` bytes of stack for `malloc`. -/
 def PowersSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ x, Shim.SpecOrAlloc (Kraken.Labels.label! powersSym) (PowersPre rt S σ x)
+  ∀ σ x, SpecOrAbort (Kraken.Labels.label! powersSym) (PowersPre rt S σ x)
     (PowersPost rt S σ x)
 
 /-- The live blocks after `powers`: its buffer of `192 n` bytes for `n > 0`. -/
@@ -205,7 +205,7 @@ theorem after_powers (P : PolyEvalPre rt S σ s m0) {d1 : MachineData}
 
 /-- **The prologue**: `b0`, then `powers`; at `b1` the machine is `In`, RBX `out`. -/
 theorem prologue (hp : Placed code k) (hpow : PowersSpec rt S)
-    (P : PolyEvalPre rt S σ s m0) {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
+    (P : PolyEvalPre rt S σ s m0) {R : MachineState → Prop} (hstop : ∀ st, AllocAbort st → R st)
     (cont : ∀ st σc pbuf, st.pc = Host.addrOf (k + b1Offset) → In rt S σ s m0 pbuf σc st.data →
       LiveP σ m0 pbuf σc → reg st.data .rbx = reg m0 .rdi → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m0, Kraken.Labels.label! entryLabel⟩ := by

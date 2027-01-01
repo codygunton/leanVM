@@ -113,6 +113,7 @@ theorem p1_regs : p1.out.reg .rsp = some (.ptr 0 8) ∧ p1.out.reg .rbx = some (
   decide +kernel
 
 theorem p3_exit : p3.exit = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" := by decide +kernel
+theorem p3_rdi : p3.out.reg .rdi = some (.reg .rdi) := by decide +kernel
 
 theorem p5_exit : p5.exit = .cond (.cmp .eq .W64 (.bin .and .W64 (.reg .rsi) (.reg .rsi)) (.lit 0))
     label_6 := by decide +kernel

@@ -159,7 +159,7 @@ abbrev bK : Nat := 0x21000000
 
 /-- The words of the data: the frame's, the round, the witness's, its extent's header, the slots' capacity words. -/
 def wordsK : List (Nat × Nat) :=
-  [(bK + 360, wK), (bK + 1024, 1), (bK + 1112, rK), (bK + 1120, 1), (bK + 1128, qK), (bK + 1152, bK + 11472), (bK + 1160, bK + 3024), (bK + 1264, wK),
+  [(bK + 360, wK), (bK + 656, 2 ^ 63 - 128), (bK + 1024, 1), (bK + 1112, rK), (bK + 1120, 1), (bK + 1128, qK), (bK + 1152, bK + 11472), (bK + 1160, bK + 3024), (bK + 1264, wK),
     (bK + 1272, 1600), (bK + 1800, 1), (bK + 2456, gK), (bK + 2464, 2), (bK + 3024, bK + 1264), (bK + 3040, bK + 49872), (bK + 11472, pK),
     (bK + 11480, 1), (bK + 11488, 2), (bK + 49872, bK + 1800), (bK + 49880, bK + 1024), (bK + 49888, bK + 1104), (bK + 49896, bK + 2448),
     (rK, 24), (qK + 8, hK), (qK + 16, 1), (qK + 24, 2 ^ 64 - 1), (qK + 64, 9), (qK + 80, 1), (hK + 8, dK), (hK + 16, 320000), (hK + 24, 0),
@@ -589,7 +589,9 @@ theorem skipStartK : SkipStart ctxK plainK modK (WitAt QK witK) (WitFp QK witK) 
       r13 := by rw [ws_size]; rfl
       r14 := rfl
       topo := ⟨readyK.1.1, by decide⟩
-      topoX := ⟨fun p h ↦ shared_plain (.inr (.inl (.inl h))), topo_nw⟩ }
+      topoX := ⟨fun p h ↦ shared_plain (.inr (.inl (.inl h))), topo_nw⟩
+      few := by decide
+      capW := wordO (A := bK) (v := 2 ^ 63 - 128) (by decide +kernel) }
   roundsW := wordO (A := bK) (v := rK) (by decide +kernel)
   groupsW := ⟨wordO (A := bK) (v := gK) (by decide +kernel), wordO (A := bK) (v := 2) (by decide +kernel)⟩
   jobX p hp := skipX_off hp
