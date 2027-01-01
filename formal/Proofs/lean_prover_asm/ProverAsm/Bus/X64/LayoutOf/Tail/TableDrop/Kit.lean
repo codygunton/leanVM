@@ -35,12 +35,12 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 /-- The check of a tail call: RSP at the return address, the callee-saved registers the caller's, no open range, and the
-return address still there. -/
+return address still there; the frame is a multiple of 16 bytes. -/
 def tailCk (F nb : Nat) (wr : List Nat) (A : Cut2) (Sy : SState) (lim : List (Nat × Nat × Nat)) : Bool :=
   decide (Sy.reg .rsp = some (.ptr 0 (F : Int))) &&
     [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15].all (fun q ↦ decide (Sy.reg q = some (.var q.idx))) &&
     writesWithin Sy lim && rsOk F nb A && (A.dirty ++ lim).all (limOk F nb wr A) && decide (A.rs.length = nb) &&
-    wordOk [] [] A.toCut A.toCut Sy ⟨0, F, 8, .var 16⟩
+    wordOk [] [] A.toCut A.toCut Sy ⟨0, F, 8, .var 16⟩ && decide (F % 16 = 0)
 
 end
 
@@ -160,11 +160,11 @@ has the blocks `rest` left. -/
 theorem AtO.tailFree (C : z.Ok) (hA : AtO z k nb wr A bl P g st) (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.out "free")) (hfree : FreeSpec z.rt Sr)
     (hck : tailCk z.F nb wr A Sy lim = true) (hSr : Sr ≤ z.S) {b : Blk} {rest : List Blk}
-    (hbl : (bl g).Perm (b :: rest)) (hrdi : reg st1.data .rdi = b.1)
-    (hF16 : z.F % 16 = 0 := by rfl) : Eventually (step1 Host.exe) (fun st2 ↦ st2.pc = retOf z.m0 ∧ rspOf st2.data = rspOf z.m0 + 8#64 ∧ ∃ σ2,
+    (hbl : (bl g).Perm (b :: rest)) (hrdi : reg st1.data .rdi = b.1) :
+    Eventually (step1 Host.exe) (fun st2 ↦ st2.pc = retOf z.m0 ∧ rspOf st2.data = rspOf z.m0 + 8#64 ∧ ∃ σ2,
       Eff z.rt z.S z.σ0 σ2 (InRegions z.wl) z.gv rest z.m0 st2.data) st1 := by
   simp only [tailCk, Bool.and_eq_true, decide_eq_true_eq] at hck
-  obtain ⟨⟨⟨⟨⟨⟨hsp, hcs⟩, hw⟩, hr⟩, hl⟩, hnb⟩, hwd⟩ := hck
+  obtain ⟨⟨⟨⟨⟨⟨⟨hsp, hcs⟩, hw⟩, hr⟩, hl⟩, hnb⟩, hwd⟩, hF16⟩ := hck
   obtain ⟨-, hll⟩ := ProverAsm.Bus.X64.LayoutOf.Body.all_append_iff.mp hl
   obtain ⟨-, σ, H0⟩ := hA.p
   have H := hA.leaf C hr hll hw hm H0

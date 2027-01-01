@@ -328,7 +328,7 @@ theorem grow504 (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ResCapTo Stp rt Sc 40
       (a := off (lz rt S σ0 m0).base 336) hnum.1 (fun x hx ↦ ⟨hmine x hx, (e.ok.slot_off hsp e.hS (o := 336) (n := 16)
         (by decide) (by show 336 + 16 ≤ 912; decide) (by decide)).2 x hx |>.2⟩) hw1 hw2 fun b hb ↦
         hbl.mem_iff.mpr (List.mem_append_left _ hb)
-    refine ⟨⟨⟨H.df, hrt, by rw [hrdi]; exact p1, by rw [hrsi, hcap]; exact hh1, p2, fun _ ↦ ⟨hrcx, hr8⟩, ?_, ?_, ?_⟩,
+    refine ⟨⟨⟨.of (by rw [hsp]; exact e.ok.al) H.df, hrt, by rw [hrdi]; exact p1, by rw [hrsi, hcap]; exact hh1, p2, fun _ ↦ ⟨hrcx, hr8⟩, ?_, ?_, ?_⟩,
       ?_, ?_⟩, hrsi, hrdx⟩
     · rw [hrdi]
       exact p3

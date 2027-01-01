@@ -69,7 +69,7 @@ theorem pm_ok (h : BlockPre rt S σ lb cnt m) (hS : 64 ≤ S) : (pm rt S σ m).O
         hnw hw hoff hx' hs
   have a1 := hb (hr _ List.mem_cons_self) hm1
   have a2 := hb (hr _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))) hm2
-  refine ⟨⟨hrt, hS, hdf.df, base_align hrt.1 hS hdf.align (by decide), .rfl, fun a ha ↦ a1.2 a (inRegions_one.mp ha), fun a h ↦ (inRegions_nil h).elim⟩,
+  refine ⟨⟨hrt, hS, hdf.df, base_align hrt.1 hS hdf.align (by show 64 % 16 = 0; decide), .rfl, fun a ha ↦ a1.2 a (inRegions_one.mp ha), fun a h ↦ (inRegions_nil h).elim⟩,
     ⟨fun b hb' ↦ ?_, hap, fun r hr' ↦ ?_⟩⟩
   · simp only [objAt, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hb'
     rcases hb' with rfl | rfl
@@ -253,7 +253,7 @@ theorem step26 (hp : Placed code k) (h : BlockPre rt S σ lb cnt m) (hres : ResT
       omega
     obtain ⟨p1, p2, p3, p4, p5⟩ := H.rawPre C hsp hS (Nat.le_add_left 8 56) (c := 3) (n := 32) hnw
       (fun x hx ↦ ⟨hmine x hx, hoff x hx⟩) hw3 hwq fun b hb ↦ hb
-    refine ⟨⟨⟨H.df, hrt, by rw [hrdi]; exact p1, by rw [hrsi]; exact Nat.le_refl 3, p2, fun _ ↦ ⟨hrcx, hr8⟩, ?_, ?_,
+    refine ⟨⟨⟨.of (by rw [hsp]; exact C.al) H.df, hrt, by rw [hrdi]; exact p1, by rw [hrsi]; exact Nat.le_refl 3, p2, fun _ ↦ ⟨hrcx, hr8⟩, ?_, ?_,
         ?_⟩,
       ?_, ?_⟩, hrsi, hrdx⟩
     · rw [hrdi]
