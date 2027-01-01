@@ -27,12 +27,13 @@ public section
 
 sym_walk k1Open := run code jt (sCuts [790]) 761 (lockS 2016)
 
-/-- **The lock's walk to the opening** (directive `790`): the job's words written, `Pool::entry` unwritten. -/
+/-- **The lock's walk to the opening** (directive `790`): the job's words written, `Pool::entry` unwritten, the groups' count still
+in R14. -/
 theorem open1 [Kraken.Labels] : run code jt (sCuts [790]) kitH1.pool (lockS 2016) = some (lvOf (run code jt (sCuts [790]) 761 (lockS 2016))) :=
   k1Open.trans (by rw [k1Open]; rfl)
 
 theorem open1_ok : ProverX64V3Clmul.DispKit.leavesOk (fun lf ↦ ProverX64V3Clmul.DispKit.lockCore kitK1.kit kitRs1 .r15 790 lf &&
-    ProverX64V3Clmul.DispKit.openRest lf) ProverX64V3Clmul.DispKit.lockBad (lvOf (run code jt (sCuts [790]) 761 (lockS 2016))) = true := by
+    (ProverX64V3Clmul.DispKit.openRest lf && [Reg64.r14].all fun r ↦ decide (lf.S.reg r = some (.reg r)))) ProverX64V3Clmul.DispKit.lockBad (lvOf (run code jt (sCuts [790]) 761 (lockS 2016))) = true := by
   rw [k1Open]; heavy_decide
 
 /-- The site's window and wait. The wake loop reads a worker's flag at `939` and steps R13 by 24. -/
@@ -42,6 +43,7 @@ theorem open1_ok : ProverX64V3Clmul.DispKit.leavesOk (fun lf ↦ ProverX64V3Clmu
   opn := 790
   fuel := 60
   pR := .r15
+  keep := [.r14]
   len := 20
   over := 19
 
@@ -51,6 +53,7 @@ theorem siteC1_ok : siteC1.Ok code where
   fixed := by decide +kernel
   pool := by decide +kernel
   callee := by simp [siteC1, Open.callee]
+  kept := by decide +kernel
   wait := by decide +kernel
   regs := by decide +kernel
   last := by decide +kernel

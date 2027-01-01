@@ -12,7 +12,8 @@ The pool's contract takes a dispatch from the store that opens it (`DispatchAt`)
 
 - `SiteCert`: the numbers of a site whose frame has no slot that the window or the wait reads; `SiteCert.Ok`: its checks;
 - `SiteCert.view`: the sequential view of `drain`'s call; `SiteCert.facts`: `OpenFacts` there, from the lock's walk to the opening (`AtCore`);
-- `SiteCert.dispatchAt`: **the site is a dispatch** for the pool's contract, for any job of the site; `SiteCert.out`: the registers when its wait is over.
+- `SiteCert.dispatchAt`: **the site is a dispatch** for the pool's contract, for any job of the site; `SiteCert.out`: the registers when its wait is over;
+- `SiteCert.open_stepK`: the lock's walk to the opening, with the registers that it leaves alone.
 -/
 
 namespace ProverX64V3Clmul.DispKit
@@ -23,12 +24,13 @@ open NativeRustcX64.Sym ProverAsm.Runtime
 @[expose] public section
 
 /-- **A site's window and wait**: `cert` the window's certificate, `opn` the store that opens the dispatch, `fuel` for the checker's runs, `pR` the
-register that holds the pool, `len` the wait's directives from `drain`'s return on and `over` the one among them where the wait is over. -/
+register that holds the pool, `keep` the callee-saved registers that the site reads after the wait, `len` the wait's directives from `drain`'s return on and `over` the one among them where the wait is over. -/
 structure SiteCert where
   cert : Open.Cert
   opn : Nat
   fuel : Nat
   pR : Reg64
+  keep : List Reg64
   len : Nat
   over : Nat
 
@@ -49,7 +51,7 @@ def waitCode : List Directive := (code.drop C.ret).take C.len
 def table : List (Nat × Quiet.AS) := Quiet.table C.pR [] (C.waitCode code) C.over (Quiet.start [])
 
 /-- What the code after the wait uses, as at the call. -/
-def waitRegs : List (Reg64 × Quiet.AV) := [(.rsp, .ini .rsp 0), (C.pR, .ini C.pR 0)]
+def waitRegs : List (Reg64 × Quiet.AV) := (.rsp, .ini .rsp 0) :: (C.pR :: C.keep).map fun r ↦ (r, .ini r 0)
 
 /-- **The checks.** -/
 structure Ok : Prop where
@@ -57,7 +59,8 @@ structure Ok : Prop where
   check : Open.check C.cert (C.fin code) code (C.head code) C.fuel C.opn (Open.openSt C.pR [] C.cert) = true
   fixed : (C.fin code).fixed C.cert = true
   pool : (C.fin code).regs.lookup C.pR = some (.var 1)
-  callee : C.pR ∈ Open.callee
+  callee : ∀ r ∈ C.pR :: C.keep, r ∈ Open.callee
+  kept : (C.keep.all fun r ↦ decide ((C.fin code).regs.lookup r = some (.var (20 + r.idx)))) = true
   wait : Quiet.check C.pR [] (C.waitCode code) C.over (Quiet.start []) = true
   regs : (C.table code).all (fun x ↦ decide (x.1 ≤ C.over) && (decide (x.1 ≠ C.over) || (decide (x.2.ph = .waited) &&
     C.waitRegs.all fun y ↦ decide (Quiet.getR x.2.regs y.1 = some y.2)))) = true
@@ -100,8 +103,8 @@ public section
 namespace SiteCert
 variable {C : SiteCert} {code : List Directive}
 
-theorem Ok.pR_ne (hC : C.Ok code) : C.pR ≠ .rsp := fun e ↦ by
-  have := hC.callee
+theorem Ok.ne (hC : C.Ok code) {r : Reg64} (hr : r ∈ C.pR :: C.keep) : r ≠ .rsp := fun e ↦ by
+  have := hC.callee r hr
   rw [e] at this
   simp [Open.callee] at this
 
@@ -119,10 +122,10 @@ theorem quiet (hC : C.Ok code) (hp : Placed code k) {J : MachineState → Prop}
   refine Quiet.quietWait_of (K := C.wait p m) (o := C.over) (kn := []) (Quiet.Frag.of_placed hp C.ret C.len) hK hJ (fun r n h ↦ ?_) hret hC.wait
   cases h
 
-/-- **When the wait is over**, RSP and the pool's register are as the call left them. -/
+/-- **When the wait is over**, RSP, the pool's register and the kept ones are as the call left them. -/
 theorem out (hC : C.Ok code) (hp : Placed code k) {st : MachineState} (h : Quiet.Inv (C.wait p m) (k + C.ret) (C.table code) st)
     (hpc : st.pc = Host.addrOf (k + C.ret + C.over)) :
-    rspOf st.data = rspOf m + 8#64 ∧ st.data.regs.get64 C.pR = m.regs.get64 C.pR ∧ st.data.df = false := by
+    rspOf st.data = rspOf m + 8#64 ∧ (∀ r ∈ C.pR :: C.keep, st.data.regs.get64 r = m.regs.get64 r) ∧ st.data.df = false := by
   have hall := List.all_eq_true.mp hC.regs
   obtain ⟨x, hx, hxo, t, hs⟩ := Quiet.Inv.out (o := C.over) (Quiet.Frag.of_placed hp C.ret C.len) h hpc
     (fun x hx ↦ of_decide_eq_true (Bool.and_eq_true_iff.mp (hall x hx)).1) hC.last.2
@@ -130,16 +133,52 @@ theorem out (hC : C.Ok code) (hp : Placed code k) {st : MachineState} (h : Quiet
   · exact absurd hxo (of_decide_eq_true h)
   have hreg := fun y hy ↦ hs.regs y (Quiet.getR_mem (of_decide_eq_true (List.all_eq_true.mp (Bool.and_eq_true_iff.mp h).2 y hy)))
   have h1 : st.data.regs.get64 .rsp = Quiet.Ctx.ini (C.wait p m) .rsp + BitVec.ofNat 64 0 := hreg (.rsp, .ini .rsp 0) List.mem_cons_self
-  have h2 : st.data.regs.get64 C.pR = Quiet.Ctx.ini (C.wait p m) C.pR + BitVec.ofNat 64 0 :=
-    hreg (C.pR, .ini C.pR 0) (List.mem_cons_of_mem _ List.mem_cons_self)
   rw [BitVec.add_zero, Quiet.Ctx.ini, ite_eq_left rfl] at h1
-  rw [BitVec.add_zero, Quiet.Ctx.ini, ite_eq_right hC.pR_ne] at h2
-  exact ⟨h1, h2, hs.df⟩
+  refine ⟨h1, fun r hr ↦ ?_, hs.df⟩
+  have h2 : st.data.regs.get64 r = Quiet.Ctx.ini (C.wait p m) r + BitVec.ofNat 64 0 :=
+    hreg (r, .ini r 0) (List.mem_cons_of_mem _ (List.mem_map_of_mem (f := fun r ↦ (r, Quiet.AV.ini r 0)) hr))
+  rwa [BitVec.add_zero, Quiet.Ctx.ini, ite_eq_right (hC.ne hr)] at h2
 
 end
 
 section
 variable [Host] {k : Nat} {c : DispCtx} {K : DispSite} {lines : Nat → BitVec 64 × Nat} {σc : RtState} {d0 : MachineData} {n Sd : Nat} {o : MachineState}
+
+/-- **The registers at `drain`'s call**: its argument and the site's own register the pool, the kept ones as at the opening. -/
+theorem view_regs (hC : C.Ok code) (thr : Nat → BitVec 64) : reg (C.view code k c Sd thr o.data) .rdi = c.X.p ∧
+    rspOf (C.view code k c Sd thr o.data) = c.base + 16#64 - 8#64 ∧ reg (C.view code k c Sd thr o.data) C.pR = c.X.p ∧
+    ∀ r ∈ C.keep, reg (C.view code k c Sd thr o.data) r = reg o.data r := by
+  have hvr := Open.viewRegs_get (K := C.ctx c Sd thr o.data) (fin := C.fin code) o.data.regs
+  refine ⟨hvr.1, hvr.2.1, ?_, fun r hr ↦ ?_⟩
+  · refine (hvr.2.2 C.pR (hC.callee _ List.mem_cons_self)).trans ?_
+    unfold Open.Ctx.regV
+    rw [hC.pool]
+    rfl
+  · refine (hvr.2.2 r (hC.callee _ (List.mem_cons_of_mem _ hr))).trans ?_
+    unfold Open.Ctx.regV
+    rw [of_decide_eq_true (List.all_eq_true.mp hC.kept r hr)]
+    cases r <;> rfl
+
+/-- **The lock, to the store that opens the dispatch**, with the registers `kr` that its walk leaves alone (`open_step` with registers). -/
+theorem open_stepK {rs : List (Reg64 × Sym)} {H : HeadCode code K rs} (hp : Placed code k) {sh : MachineState} (hh : AtHeadK K k c σc lines n sh)
+    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} {pR : Reg64} {op : Nat} {kr : List Reg64}
+    (hw : run code jt cuts H.pool (lockS K.fsz) = some lv)
+    (hok : leavesOk (fun lf ↦ lockCore K rs pR op lf && (openRest lf && kr.all fun r ↦ decide (lf.S.reg r = some (.reg r)))) lockBad lv = true)
+    (hn : nOk K rs = true) (hsl : slotsOk K = true) {st : MachineState} (h : AtPool H k c n sh.data st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtCore K k c pR op n sh.data st' ∧
+      (∃ v, entryClosed ≤ v ∧ WordAt st'.data.dmem (c.X.p + BitVec.ofNat 64 poolEntry) 8 v) ∧ ∀ r ∈ kr, reg st'.data r = reg st.data r) st := by
+  refine (lock_core (ex := fun lf ↦ openRest lf && kr.all fun r ↦ decide (lf.S.reg r = some (.reg r))) hp hh hw hok hn hsl h).2.2.mono
+    fun st' ⟨hc, lf, hex, hm'⟩ ↦ ⟨hc, ?_, fun r hr ↦ ?_⟩
+  · obtain ⟨v, hv, hw⟩ := (hh.inv.pool h.T2).closed
+    have hex := (Bool.and_eq_true_iff.mp hex).1
+    refine ⟨v, hv, hw.of_agree fun i hi ↦ ?_⟩
+    have hun := Option.isNone_iff_eq_none.mp (List.all_eq_true.mp hex i (List.mem_range.mpr hi))
+    have hb := hm'.mem 3 c.X.p 640 rfl (256 + i) (by omega)
+    unfold memByte at hb
+    rw [hun] at hb
+    rw [add_add_ofNat]
+    exact hb.trans (h.pool _ h.T2 ⟨h.T2, .inl (ProverX64V3Clmul.Runtime.inRange_add (by decide) (by unfold poolBytes; omega))⟩)
+  · exact hm'.regs r _ (of_decide_eq_true (List.all_eq_true.mp (Bool.and_eq_true_iff.mp hex).2 r hr))
 
 /-- **The pool's facts at the opening**, with the site's own view of `drain`'s call. -/
 theorem facts (hI : HeadInv K c σc lines d0) (H : OpenPre K c σc lines d0) (hr0 : rspOf d0 = c.base + 16#64) (hT : 2 ≤ c.X.T) (hC : C.Ok code)
@@ -191,11 +230,7 @@ theorem dispatchAt {Stp : MachineState → Prop} (hStp : StopsOk Stp) (hI : Head
   have hdi : reg (C.view code k c Sd σc.thr o.data) .rdi = c.X.p := hvr.1
   have hsp : rspOf (C.view code k c Sd σc.thr o.data) = c.base + 16#64 - 8#64 := hvr.2.1
   have hret : retOf (C.view code k c Sd σc.thr o.data) = Host.addrOf (k + C.ret) := Open.view_ret
-  have hpR : reg (C.view code k c Sd σc.thr o.data) C.pR = c.X.p := by
-    refine (hvr.2.2 C.pR hC.callee).trans ?_
-    unfold Open.Ctx.regV
-    rw [hC.pool]
-    rfl
+  have hpR := (view_regs (k := k) (c := c) (Sd := Sd) (o := o) hC σc.thr).2.2.1
   have hal : c.X.p.toNat % 128 = 0 := by rw [← hdi]; exact OF.there.align
   have hro : ∀ q, ¬ KO.In .own q := fun q ⟨_, ho, _⟩ ↦ by
     have ho : _ ∈ C.cert.rd ++ C.cert.wr := ho
@@ -225,7 +260,7 @@ theorem dispatchAt {Stp : MachineState → Prop} (hStp : StopsOk Stp) (hI : Head
     hC.check hC.fixed hcore.pc hSat rfl rfl hbud hal hF16
     (fun q ⟨_, ho, _⟩ ↦ absurd (show _ ∈ C.cert.rd from ho) (by rw [hC.own.1]; exact List.not_mem_nil))
     (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ absurd (show _ ∈ C.cert.wr from ho) (by rw [hC.own.2]; exact List.not_mem_nil)⟩) hshut
-  have hKok : (C.wait c.X.p (C.view code k c Sd σc.thr o.data)).Ok := ⟨hpR, hC.pR_ne, by
+  have hKok : (C.wait c.X.p (C.view code k c Sd σc.thr o.data)).Ok := ⟨hpR, hC.ne List.mem_cons_self, by
     show c.X.p.toNat + (poolExited + 8) ≤ 2 ^ 64
     unfold NoWrap poolBytes at hpn
     unfold poolExited
@@ -258,6 +293,7 @@ end SiteCert
 #guard_axioms SiteCert.facts
 #guard_axioms SiteCert.dispatchAt
 #guard_axioms SiteCert.out
+#guard_axioms SiteCert.open_stepK
 
 end
 
