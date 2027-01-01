@@ -10,7 +10,8 @@ public meta import ProverAsm.Witness.X64.Tramp.Fc.Walks
 # `from_committed`'s trampoline: from the inputs' allocation to the gather
 
 - `Ok.wordsAt`: the environment's words at a cut;
-- `c49_step`: a failed allocation of the inputs reaches `handle_error`, else the walk reaches the gather's start (`c52`).
+- `null_of_run`: the claim's stop after a failed `calloc` (`ClaimNull`), from a run of the code from the call's return;
+- `c49_step`: a failed allocation of the inputs is such a stop, else the walk reaches the gather's start (`c52`).
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Fc
@@ -126,35 +127,51 @@ theorem Ok.belowIn8 (hx : Ok x) {m : MachineData} (hrsp : rspOf m = x.fr) (bs : 
     rw [hrsp]
     exact ⟨.inr (.inr (.inl h)), .inr (.inl h)⟩
 
-/-- **To the gather**: from `c49`, a failed allocation reaches `handle_error`, else the walk
+omit [Host] in
+/-- A test of an allocation's result: the ghost `j` is `0`. -/
+theorem eq_of_test [Kraken.Labels] {env : Env} {j : Nat}
+    (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = true) : env.vars j = 0 := by
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, Width.bits, BitVec.setWidth_eq, BitVec.and_self] at h
+  exact eq_of_beq h
+
+/-- **The claim's stop after one of its `calloc`s failed**: from a run of the code alone that starts at the call's return, with RAX `0`. -/
+theorem null_of_run {bs : List (BitVec 64 × Nat)} {i : Nat} (hi : i ∈ [49, 141, 147]) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
+    {Q : MachineState → Prop} (h : Eventually (x.code bs) (fun st' ↦ Q st' ∨ reg st.data .rax = 0 ∧ FailStop st') st) :
+    Eventually (x.tr bs) (fun st' ↦ Q st' ∨ ClaimNull (fcCalls k) st') st :=
+  toRun ((eventually_reachesAcc h).monoR fun _ ⟨h, hr⟩ ↦ h.imp_right fun ⟨h0, hf⟩ ↦ ⟨_, List.mem_map_of_mem hi, st, hpc, h0, hr, hf⟩)
+
+/-- **To the gather**: from `c49`, a failed allocation is the claim's stop, else the walk
 reaches `c52`. -/
 theorem c49_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c49 (P49 x bs) g st (rtRel x.Oth)) :
     Eventually (x.tr bs)
       (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c52 (P52 x) g' st' (rtRel x.Oth) ∧ g' 25 = g 25 ∧ bs = [(g' 32, 102400)]) ∨
-        AtStop st') st := by
+        ClaimNull (fcCalls k) st') st := by
   obtain ⟨hb, ht, hext, hdf, halloc⟩ := hA.p
   have f20 := hb.1.1
   have hwr : (g 25).toNat ≤ x.stop := Nat.le_of_lt ht.2.1
   have htw : (g 25).toNat < x.written := by have := ht.2.1; have := hx.inside; omega
   have hws := hx.wordsAt hA rfl rfl f20 fun a h ↦ hx.exts_in h
   have hk0 := hA.kept.off
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code) w49 ⟨trivial, trivial, trivial⟩ ?_
+  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code) w49
+    ⟨trivial, trivial, trivial⟩ ?_)
   let env := c49.envAt k g st.data
   have frm : ∀ i < 1416, (st.data.dmem.get? (x.fr - 8#64 + BitVec.ofNat 64 i)).isSome := fun i hi ↦
     hk0 _ (hx.stackOff (hx.frameByte hi).2.1).1 (hx.stackMapped (hx.frameByte hi).2.1)
-  refine ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `handle_error`
+    have h0 : reg st.data .rax = 0 := (hA.m.regs .rax (.var 32) rfl).trans (eq_of_test hc.1)
+    have hdi : reg st1.data .rdi = 8#64 := hm.regs .rdi _ w49_rdi
     have hrsp : rspOf st1.data = x.fr := by
       rw [show rspOf st1.data = _ from hm.regs .rsp _ w49_rsp]
       show env.base 4 + BitVec.ofInt 64 8 = _
       rw [Env.base_eq (env := env) (b := g 20) (n := 1416) rfl, f20,
         show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
     obtain ⟨d1, pc1⟩ := st1
-    simp only at hpc hrsp
+    simp only at hpc hrsp hdi
     subst hpc
     have hnw := hx.frameNoWrap
-    refine (toRun (stop_at hp (by decide : 949 ∈ stopSites) (m := d1) ?_ ?_ (hx.belowIn8 hrsp bs))).monoR fun _ h ↦ .inr h
+    refine (stop_at hp (by decide : 949 ∈ stopSites) (m := d1) (by rw [hdi]; decide) ?_ ?_ (hx.belowIn8 hrsp bs)).monoR fun _ h ↦ .inr ⟨h0, h⟩
     · rw [hrsp]
       exact fun i hi ↦ hm.kept_ro hA.wf _ (frm i (by omega))
     · rw [hrsp]
