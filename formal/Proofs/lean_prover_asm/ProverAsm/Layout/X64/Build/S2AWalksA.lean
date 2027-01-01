@@ -29,16 +29,25 @@ def σId (σ : List (Nat × Sym)) : Bool := σ.all fun q => q.2 == .var q.1
 /-- No condition of a panic. -/
 def noPanic : List (SBool × Bool) → Bool := fun _ => false
 
-/-- **A leaf of the allocations**: a failed allocation's call, a panic's call with the conditions `rf`, or the one way
-on (`stop`) to `B`, its ghosts (but `ex`), its conditions and state passing `chk`. -/
-def leafP (rf : List (SBool × Bool) → Bool) (stop : Stop) (B : Cut2) (ex : List Nat)
+/-- **The null check of ghost `j` taken** (`some j`), the condition of a failed allocation's leaf; `none`: a walk with
+no failed allocation. -/
+def nullIs : Option Nat → List (SBool × Bool) → Bool
+  | some j, cs => cs.contains (nullC j, true)
+  | none, _ => false
+
+/-- **A leaf of the allocations**: a failed allocation's call after the null check of the last `malloc`'s block (`nul`),
+a panic's call with the conditions `rf`, or the one way on (`stop`) to `B`, its ghosts (but `ex`), its conditions and
+state passing `chk`. -/
+def leafP (nul : Option Nat) (rf : List (SBool × Bool) → Bool) (stop : Stop) (B : Cut2) (ex : List Nat)
     (chk : List (Nat × Sym) → List (SBool × Bool) → SState → Bool) (lf : Leaf) : Bool :=
-  failLf lf || (match lf.stop with | .at i => stopSites.contains i && rf lf.conds | _ => false) ||
+  (failLf lf && nullIs nul lf.conds) ||
+    (match lf.stop with | .at i => stopSites.contains i && rf lf.conds | _ => false) ||
     (lf.stop == stop && chk (σOfX ex B lf.S) lf.conds lf.S)
 
 /-- `leafP` with no panic. -/
-abbrev leafA : Stop → Cut2 → List Nat → (List (Nat × Sym) → List (SBool × Bool) → SState → Bool) → Leaf → Bool :=
-  leafP noPanic
+abbrev leafA (nul : Option Nat) :
+    Stop → Cut2 → List Nat → (List (Nat × Sym) → List (SBool × Bool) → SState → Bool) → Leaf → Bool :=
+  leafP nul noPanic
 
 /-- `malloc`'s call of `n` bytes (RDI), RSP the callees' return slot. -/
 def mallocA (rdi : Sym) (S : SState) : Bool := S.reg .rdi == some rdi && S.reg .rsp == some (.ptr 0 0)
@@ -77,41 +86,44 @@ def rf625 (c : List (SBool × Bool)) : Bool := c.contains (cond625, false)
 
 /-- `cL k`'s leaf: `malloc` of a block's `8 · 2^steps` bytes (ghost 97), returning at `cR k`. -/
 def fL (k : Nat) : Leaf → Bool :=
-  leafA (.call "malloc" 610) (cR k) [101 + k] fun σ _ S => σ.isEmpty && mallocA (.var 97) S
+  leafA none (.call "malloc" 610) (cR k) [101 + k] fun σ _ S => σ.isEmpty && mallocA (.var 97) S
 
 /-- `cR k`'s leaf below the last block: block `k` not null, back to the loop's head at `cL (k + 1)`. -/
 def fR (k : Nat) : Leaf → Bool :=
-  leafA (.at 607) (cL (k + 1)) [] fun σ c _ => σId σ && c.contains (nullC (101 + k), false)
+  leafA (some (101 + k)) (.at 607) (cL (k + 1)) [] fun σ c _ => σId σ && c.contains (nullC (101 + k), false)
 
 /-- `cR 35`'s leaf: the last block not null, `malloc` of the input words' 648 bytes, returning at `c622`. -/
 def fR35 : Leaf → Bool :=
-  leafA (.call "malloc" 622) c622 [99] fun σ c S => σ.isEmpty && c.contains (nullC 136, false) && mallocA (.lit 648) S
+  leafA (some 136) (.call "malloc" 622) c622 [99] fun σ c S =>
+    σ.isEmpty && c.contains (nullC 136, false) && mallocA (.lit 648) S
 
 /-- `cU j`'s leaf below the last block: input block `j` not null, `malloc` of the next, returning at `cU (j + 1)`. -/
 def fU (j : Nat) : Leaf → Bool :=
-  leafA (.call "malloc" (retsU.getD (j + 1) 0)) (cU (j + 1)) [138 + j] fun σ c S =>
+  leafA (some (137 + j)) (.call "malloc" (retsU.getD (j + 1) 0)) (cU (j + 1)) [138 + j] fun σ c S =>
     σ.isEmpty && c.contains (nullC (137 + j), false) && mallocA (.var 97) S
 
 /-- `cU 26`'s leaf: the last input block not null, to the allocations' end `c829`. -/
-def fU26 : Leaf → Bool := leafA (.at 829) c829 [] fun σ c _ => σId σ && c.contains (nullC 163, false)
+def fU26 : Leaf → Bool := leafA (some 163) (.at 829) c829 [] fun σ c _ => σId σ && c.contains (nullC 163, false)
 
 /-! ## The leaves' checks -/
 
-theorem gx574 : walkA c574 (leafA (.call "malloc" 578) c578 [98] fun σ _ S => σ.isEmpty && mallocA (.lit 864) S) =
+theorem gx574 : walkA c574 (leafA none (.call "malloc" 578) c578 [98] fun σ _ S => σ.isEmpty && mallocA (.lit 864) S) =
     true := by
   decide +kernel
 
-theorem gx578 : walkA c578 (leafA (.at 580) c580 [] fun σ c _ => σId σ && c.contains (nullC 98, false)) = true := by
-  decide +kernel
-
-theorem gx580 : walkA c580 (leafP rf580 (.at 607) (cL 0) [] fun σ c _ => σ == σ580 && c.contains (cond580, true)) =
+theorem gx578 : walkA c578 (leafA (some 98) (.at 580) c580 [] fun σ c _ => σId σ && c.contains (nullC 98, false)) =
     true := by
   decide +kernel
 
-theorem gx622 : walkA c622 (leafA (.at 625) c625 [] fun σ c _ => σId σ && c.contains (nullC 99, false)) = true := by
+theorem gx580 : walkA c580 (leafP none rf580 (.at 607) (cL 0) [] fun σ c _ =>
+    σ == σ580 && c.contains (cond580, true)) = true := by
   decide +kernel
 
-theorem gx625 : walkA c625 (leafP rf625 (.call "malloc" 640) (cU 0) [137] fun σ _ S =>
+theorem gx622 : walkA c622 (leafA (some 99) (.at 625) c625 [] fun σ c _ => σId σ && c.contains (nullC 99, false)) =
+    true := by
+  decide +kernel
+
+theorem gx625 : walkA c625 (leafP none rf625 (.call "malloc" 640) (cU 0) [137] fun σ _ S =>
     σ.isEmpty && mallocA (.var 97) S) = true := by
   decide +kernel
 
