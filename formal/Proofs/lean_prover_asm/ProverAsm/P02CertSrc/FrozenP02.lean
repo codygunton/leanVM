@@ -94,7 +94,7 @@ def PinnedTlsPair [_root_.Host] (k : Nat) (ld : Label) : Prop :=
   ∃ f ∈ pinnedSpec.codeFns, ∃ base j, Placed f.2 base ∧ k = base + j ∧
     (f.2.drop j).take 2 = tlsPair ld
 
-/-- **The relocated tables' and the statics' places**: the structure at the added lines of `StatementX64/Image.lean` (`@@ -106,12 +106,13`). -/
+/-- **The relocated tables' and the statics' places.** -/
 structure LinkedPlaces [Kraken.Labels] : Prop where
   near : ∀ t ∈ proverRelro, ∀ l, ProverAsm.P02CertSrc.PItem.rel32 l ∈ t.2 →
     (((Kraken.label! l).toBitVec - (Kraken.label! t.1).toBitVec).setWidth 32).signExtend 64 =

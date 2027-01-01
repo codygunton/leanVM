@@ -3,10 +3,10 @@ import ProverX64V3Clmul.Shim.C12.Log10
 import ProverAsm.Heavy
 
 /-!
-# C12.17Other: the fixed text against the landed one
+# C12.17, the call of `log10`: the statement and the theorem that proves it
 
-`Deployment.C12.Target.<name>` is the statement, word for word, under its file's imports and
-opens. It is `ProverFVDraft.Runtime.<name>` by definition (`<name>_eq`), so the landed theorem proves it (`<name>_holds`).
+`Deployment.C12.Target.<name>` is the statement `ProverFVDraft.Runtime.<name>`, written out. It is that statement by definition
+(`<name>_eq`), so its theorem proves it (`<name>_holds`).
 -/
 
 namespace Deployment.C12.Target
@@ -14,10 +14,8 @@ open Kraken.X64 NativeRustcX64 ProverAsm.Runtime
 
 /-- C12.17 · Normal log10 call adapter. Its consumer needs a return, not an XMM0 value.
 
-With `Log10Spec`, the state at the callee's entry has an argument that is not zero and has a clear sign bit, and the C library's fixed bytes in place: the pinned code calls `log10` with an absolute value that it has compared with zero.
-
-That state also meets the calling rule (`CallRule`: RSP is 8 modulo 16 and
-the direction flag is clear). -/
+As `Log10Spec` asks, the state at the callee's entry has to meet the calling rule (`CallRule`: RSP is 8 modulo 16 and the direction flag is clear), with the C library's fixed bytes in place and an argument that is not zero and has a clear sign bit.
+The pinned code calls `log10` with an absolute value that it has compared with zero. -/
 def log10GotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
   Log10Spec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64

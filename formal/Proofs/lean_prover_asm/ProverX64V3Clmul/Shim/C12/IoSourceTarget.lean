@@ -5,7 +5,7 @@ import ProverAsm.Heavy
 /-!
 # C12.18: why random bytes or a message on `stderr` failed
 
-`ioStopSource` is the statement of C12.17's two calls, together.
+`ioStopSource` joins the statements of C12.17 on the two calls.
 -/
 
 namespace Deployment.C12.Target
@@ -23,12 +23,9 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk
 
 The other ends are the return, a request that has no return, and requests that are asked again for ever.
 
-**Reason.** The first text concludes that the trace of steps has a call of the C library with its return. The library is outside the program, so such a trace stays at the entry of the call (`not_observedGotReturn`). The text would say that no run comes to these stops.
+**The failed request is a place of this execution.** A trace of the program's own steps can not show it: the C library is outside the program, so such a trace stays at the entry of the call and never has its return (`not_observedGotReturn`).
 
-**Weaker**: the placed code and the contracts of the C library and the kernel are premises, those of C12.17. The entry of the first call has the bytes of the path's constant (`PathMaskAt`). A `write` of `0` bytes is a second cause, which the
-first text did not have; std does stop after it.
-
-**Stronger**: each execution from the entry has one of the named ends, and the failed request is on this execution. -/
+**Premises**: the placed code and the contracts of the C library and the kernel, those of C12.17. The entry of the first call has the bytes of the path's constant (`PathMaskAt`). A `write` of `0` bytes is a cause of its own: std stops after it. -/
 def ioStopSource : Prop :=
   (∀ [Host] (rt : Runtime) (S S0 : Nat) (e : BitVec 64) (V : Seen) (k kn kd ko ki kc : Nat), entropyReturnFrame rt S S0 e V k kn kd ko ki kc) ∧ diagnosticReturnFrame
 

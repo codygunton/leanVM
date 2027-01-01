@@ -27,10 +27,9 @@ public import ProverAsm.Runtime.X64.DispSite.Site
 /-!
 # C12.11: the opening of each real pooled dispatch site
 
-A statement `publishedDispatchOpening` that quantifies over an arbitrary dispatch site,
-and over an `openCut` that no field of `DispSite`, `DispCode` or `AtHeadK` constrains. It cannot be proved: the run
-reaches the state `o` at `k + openCut` is no information when `openCut` is not the site's checked window (the head
-itself is such a state), and `JobAt`, `QuietOpen` need the window's check, `quietOpen_of`'s `check ... = true`.
+The opening can not be proved for an arbitrary dispatch site: no field of `DispSite`, `DispCode` or `AtHeadK` constrains its
+`openCut`. That the run reaches the state `o` at `k + openCut` is no information when `openCut` is not the site's checked
+window (the head itself is such a state), and `JobAt`, `QuietOpen` need the window's check, `quietOpen_of`'s `check ... = true`.
 
 `publishedDispatchOpeningSites` has one clause for each real site that proves its opening, each the statement of the
 site's own theorem (`type_of%`, so the text is the theorem's), proved by that theorem:

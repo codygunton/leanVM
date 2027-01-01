@@ -7,18 +7,14 @@ public import ProverX64V3Clmul.Execute.ExecOnce.EnvLookupOf
 /-!
 # C12.16: the lookup of `DBG_PROF` by `std::env::var::inner`
 
-A statement of `dbgProfLookup` without the premises below is too weak to prove:
+`dbgProfLookup` has the premises that the walk needs:
 
-- it placed only `EnvVarInner.code` (at `k`); the walk also runs the `getenv` closure's body (`Getenv0.code`), whose
-  place that text did not give, so the run of that call was unconstrained;
-- its precondition left out facts the walk uses and `EnvVarPre` states: the key's `NoWrap` and off-stack bytes, the
-  lock's `Mapped`/`NoWrap`/`GotApart` and its apartness from the runtime and the stack, the GOT slots' `NoWrap` and
-  apartness from the result;
-- its postcondition was of another shape (`SameOutside` against `scratch`, `InRange out 16`) than the one the walk proves.
+- the place `k'` of the `getenv` closure's body (`Getenv0.code`), which the walk also runs, beside `EnvVarInner.code` at `k`;
+- `memcpy`'s contract, and the external premise `dbgProfAbsentGetenv`, which is `GetenvDbgProfSpec` written out.
 
-`dbgProfLookup` here has the closure's place `k'` as a premise, and the contract is
-`EnvVarDbgProfSpec` (`ProverAsm.Runtime.X64.EnvLookup.Inner.envVar_dbg`), with the external premise
-`dbgProfAbsentGetenv`, which is `GetenvDbgProfSpec` written out.
+It concludes `EnvVarDbgProfSpec` (`ProverAsm.Runtime.X64.EnvLookup.Inner.envVar_dbg`). The precondition there, `EnvVarPre`, has the
+facts that the walk uses: the key's `NoWrap` and off-stack bytes, the lock's `Mapped`/`NoWrap`/`GotApart` and its apartness from the
+runtime and the stack, the GOT slots' `NoWrap` and apartness from the result.
 -/
 
 namespace Deployment.C12
@@ -27,11 +23,12 @@ open Kraken.X64 NativeRustcX64 ProverAsm.Runtime
 
 @[expose] public section
 
-/-- C12.16 · Approved external premise: the literal NUL-terminated DBG_PROF key is
+/-- C12.16 · External premise: the literal NUL-terminated DBG_PROF key is
 absent throughout the admitted environment view. The callee is the resolved getenv, with its ABI frame.
 No assertion about DBG_PROF_DUMP or any other key.
 
-`getenv` reads `environ` and the strings that it names, which are the C library's data, so the entry has the runtime (`RtPre`) and the key off the runtime's memory and the call's stack, and the call may change the runtime's memory. -/
+`getenv` reads `environ` and the strings that it names, which are the C library's data. So the precondition asks for the runtime at the entry (`RtPre`) and for the key off the
+runtime's memory and the call's stack, and the call may change the runtime's memory. -/
 def dbgProfAbsentGetenv [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "getenv")
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧

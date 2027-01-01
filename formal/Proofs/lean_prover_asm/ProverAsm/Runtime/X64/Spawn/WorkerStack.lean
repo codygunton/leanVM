@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 /-!
 # C12.05: the frames of a worker's start, read from the placed code
 
-`claimedStackBudgetAt` does not take a frame as a free number: `frameOf` reads a function's frame from its code:
+The frames that `claimedStackBudgetAt` counts are no free numbers. `frameOf` reads a function's frame from its code:
 the pushes and the `sub rsp` of its prologue, and the return address. The kernel reads it for the pinned functions that a
 worker thread runs between the library's `thread_start` and a job: the start closure (`call_once` vtable shim), the pool's
 loop (`__rust_begin_short_backtrace` of the pool's closure) and `drain`.

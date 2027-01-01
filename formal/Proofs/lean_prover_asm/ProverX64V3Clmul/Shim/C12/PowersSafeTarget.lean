@@ -11,7 +11,12 @@ namespace Deployment.C12.Target
 open Kraken.X64 NativeRustcX64 ProverAsm.Runtime
 open ProverX64V3Clmul.Pool.GPowers (gWord GPowersR)
 
-/-- C12.12 · `powersClaimsSafe`. The trampoline whose code `Safe` runs is placed at `k`; the stack has at least 40 bytes; `WORKER_ID`'s word is apart from the buffer and from what the trampoline reads; and for each stack view `drain`'s entry, the pool's bytes and the job's bytes are as the site gives them. The runtime's slot may be anywhere, also over the job's own counter, so `D.SlotsOk` does not follow (`powersClaimsSafe_slots`): the conclusion is `Safe` only, and `D.SlotsOk` is the site's. -/
+/-- C12.12 · The claims of a `g_powers` dispatch are safe on each schedule, and at their end each word `j < n` of the buffer is `gWord j`.
+
+**Premises.** The trampoline is placed at `k`, as `Safe` runs its code; the stack has at least its frame, 40 bytes; `WORKER_ID`'s word is apart from the buffer and from what the trampoline reads. For each stack view the site gives
+`drain`'s entry (`EntryAt`), the pool's bytes (`BarFix`) and the job's bytes (`JobOk`).
+
+**Not said:** `D.SlotsOk`. Nothing here constrains `slot`, and for `WORKER_ID`'s word as a slot it fails (`powersClaimsSafe_slots`). The site has to give it. -/
 def powersClaimsSafe [Host] (k : Nat) (rt : Runtime) (S T off n cap : Nat) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (tbs : Nat → BitVec 64) (m : MachineData)
     (cell data vt e v base : BitVec 64) (slot priv : BitVec 64 → Prop) : Prop :=

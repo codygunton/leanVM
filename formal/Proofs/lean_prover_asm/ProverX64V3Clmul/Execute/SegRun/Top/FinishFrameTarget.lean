@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # P.07: the statement of `finishFrame`, written out
 
-`finishFrame` is the landed `FinishFrame` with its text here. It is that statement by definition (`finishFrame_eq`), so the landed theorem proves it (`finishFrame_holds`).
+`finishFrame` is `FinishFrame`, written out. It is that statement by definition (`finishFrame_eq`), so its theorem proves it (`finishFrame_holds`).
 -/
 
 namespace Deployment.P07.Target
@@ -25,14 +25,12 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 
 **P.07: from the workers' join (2131) to `finish` (3625), or to a refused allocation.** At the join all workers of the pass from `s` have ended (`AtRan`), and in the model the segments `gs` succeed and their merge gives `w`.
 
-**Reason.** The first text has no bound on the model's lists of linked cells and could not be proved. By review only, not by a proof, it is false: with a list of `2 ^ 60` links the next link asks the allocator for `2 ^ 63` bytes, and the run stops at the
-capacity overflow, which is no refused allocation. With the two facts named under "weaker" as premises, this text gives the first text's conclusion (`finishFrame_first_of_landed`).
+**Why `LinksBy s` is a premise.** It bounds the model's lists of linked cells at the head of the pass; `finish_at_join` has it at each dispatch of the run. By review only, not by a proof, the statement is false without it: with a list of `2 ^ 60` links the
+next link asks the allocator for `2 ^ 63` bytes, and the run stops at the capacity overflow, which is no refused allocation.
 
-**Weaker than the first text**: `LinksBy s` is a premise (`finish_at_join` has it at each dispatch of the run); and that the pool holds its place is there only where the call's writes stay off its reads (`ReadsOff`).
+**The pool's place** (`PoolHeld`) is asked only where the call's writes stay off its reads (`ReadsOff`). `finishFrame_first_of_landed` has the same conclusion from `AtSite` alone, with these two facts as premises.
 
-**Changed**: `LibDf` asks only that `bcmp` and the two setups return with the direction flag clear. It is in the place of `DfKept`, that no step of the process sets the flag, which is false for a C library that copies backwards.
-
-**Stronger**: three premises on the start and on the joined workers are gone: the source of what the call may write, the segments' results at `ob`, and the joined slots. -/
+**The direction flag.** `LibDf` asks only that `bcmp` and the two setups return with the flag clear. That no step of the process sets it (`DfKept`) is not asked: it is false for a C library that copies backwards. -/
 def finishFrame [Host] (fns : List (Kraken.Label × List Directive)) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (c : SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState)
     (ob : BitVec 64) (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (z : StackParts),

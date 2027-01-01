@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 /-!
 # C12.04: the requests of the prover's calls of `__rust_alloc_zeroed`
 
-`zeroedWrapperRequestAt` is the statement, for all seven ways into the three calls. The site lemmas of `Runtime/ZeroedSite*.lean` prove it.
+`zeroedWrapperRequestAt` speaks of all seven ways into the three calls. The site lemmas of `Runtime/ZeroedSite*.lean` prove it.
 -/
 
 namespace Deployment.C12.Target
@@ -26,12 +26,8 @@ abbrev RequestAt [Host] (k i a : Nat) (m : MachineData) (st : MachineState) : Pr
 **C12.04: at each call of `__rust_alloc_zeroed` in the pinned prover the request is that of a valid layout.** The size is positive and a multiple of the alignment, the alignment is a power of two, their sum is at most `2 ^ 63`, and an alignment of at most the
 size is at most `16`. There are three calls and seven ways to them; each clause walks the pinned code from a directive before the call.
 
-**Reason.** The first text asks the same of every later entry of the wrapper that the machine reaches, also of a later call with another request. So it can not be proved of a real run; `zeroedWrapperRequestAt_of_first` has the premise that it needs.
-
-**Weaker**: only the first entry is spoken of. The clause for directive `4636` starts at the entry of the WHIR function, in a given execution, and takes that the function's own steps write none of the runtime's memory and that its calls return by their contracts
-(`WhirRun`), that R10 is at least 2 at `4636`, and `standard`'s contract. The proof of the WHIR function has to give these.
-
-**Stronger**: the sites, their code and their sizes are named. The first text left the site, the size and the alignment to the reader. -/
+**Limits.** Only the first entry of the wrapper is spoken of: a later call can have another request, and `zeroedWrapperRequestAt_of_first` has the premise that a statement on each later entry needs. The clause for directive `4636` starts at the entry of the WHIR function, in a given execution, and takes that the function's own steps write none of the runtime's memory and that its calls return by their contracts
+(`WhirRun`), that R10 is at least 2 at `4636`, and `standard`'s contract. The proof of the WHIR function has to give these. -/
 def zeroedWrapperRequestAt : Prop :=
   ∀ [Host] {k : Nat},
     -- `Witness::prove`: the pads

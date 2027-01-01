@@ -16,13 +16,10 @@ open ProverAsm.Statement.Commit.X64 ProverX64V3Clmul.DispKit
 
 /-- **C12.07: `TOPOLOGY`'s setup, called while `TOPOLOGY` is not initialized, returns with a thread count `T` below `2 ^ 32`, or it is at a named end.** On its return `TOPOLOGY` holds `T`, and the workers' array for `T` threads has a valid size.
 
-**Reason.** The first text places no code, names no contract of the C library, and gives one fixed final state for every run. So it can not be proved.
+**Premises.** The placed code (`SetupCode`), the C library and the kernel (`SetupLibc`), and a place of `TOPOLOGY` other than the address `0`. That no run of this call makes a topology of `2 ^ 32` threads or more is a premise too (`FewTopology`): the code can take the count
+from `sysconf`, which may return any number.
 
-**Weaker**: that no run of this call makes a topology of `2 ^ 32` threads or more is a premise (`FewTopology`), where the first text concludes the bound; the code can take the count from `sysconf`, which may return any number. The placed code (`SetupCode`), the C library
-and the kernel (`SetupLibc`), and a place of `TOPOLOGY` other than the address `0` are premises. It may also be at a named end (`TopologyInitEnd TopoStop`): a stop; a request to the
-system that gets no answer, or for ever an answer that asks for the same request again; a search of the mounts that reads for ever; or a cgroup mount whose path has no name.
-
-**Stronger**: from the entry each run comes to the return or to an end, and the ends have names; the first text spoke only of a run that returns. -/
+**The named ends** (`TopologyInitEnd TopoStop`): a stop; a request to the system that gets no answer, or for ever an answer that asks for the same request again; a search of the mounts that reads for ever; or a cgroup mount whose path has no name. -/
 def coldTopologyReturn : Prop :=
   ∀ [Host] {rt : Runtime} {tb e : BitVec 64} {σ : RtState} {m : MachineData} {S Sc : Nat},
     SetupCode → SetupLibc rt Sc tb e → 2400 + Sc ≤ S → addrOf topologyLabel ≠ 0 →

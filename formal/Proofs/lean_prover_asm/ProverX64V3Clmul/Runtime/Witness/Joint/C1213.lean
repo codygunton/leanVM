@@ -5,8 +5,8 @@ import ProverX64V3Clmul.Shim.C12.JoinedReleaseTarget
 /-!
 # The outer premises of C12.12 and C12.13 together on the joint host
 
-The coordinator's line for rows whose starting state is large: the outer premises (placed code, the library's contracts,
-the stacks) together on the joint host `Place.Stand.hostS`, and the missing state named.
+The starting states of these rows are large. So this shows the outer premises (placed code, the library's contracts,
+the stacks) together on the joint host `Place.Stand.hostS`, and names the missing state.
 
 - **C12.12** (`Deployment.C12.Target.powersClaimsSafe`, `PowersSafeTarget.lean`): `powers_outer` has the trampoline
   `Pool.Closure0Closure0` placed, a stack of `64 ≥ 40` bytes, two threads, one word in a buffer of `8` bytes. **Missing

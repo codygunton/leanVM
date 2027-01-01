@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Execute.ExecOnce.ProveBuildEach
 public import ProverEnd.PathMaskOnFile
 
 /-!
-# P.09 and P.10 in a process that loaded a checked file, the statements (form B)
+# P.09 and P.10 in a process that loaded a checked file, the statements
 
 `P09OnLoaded` and `P10OnLoaded` are the statement of `prove_build_on_loaded`. The code, the link and the image come from two checks on a layout and a
 file and from the loader's rule. **They are not `Frozen.P09` and `Frozen.P10`**, which start at 118 of
@@ -24,16 +24,15 @@ that it passed (`StopAt`), with no place from the last cut up to the stop at the
   a valid input with rate 1 to 4, the statement's executor halts on it, and `md.Ok x.adv` (nothing for `md = .any`; `eventsFit` for
   `md = .alloc`).
 
-**Ends that the frozen text has not.** In the case that the execution is at no state at 118 with `BuildStart` (`BuildOrStartEnd`): `start` got
+**Ends beside the window and the packet.** In the case that the execution is at no state at 118 with `BuildStart` (`BuildOrStartEnd`): `start` got
 no random bytes (`StartRefusedAt`, `StartEndlessAt`, `StartBlockedAt`); Prove's return before
 `cpu::prove`'s call (`EarlyBack`; status 4 where the callees have no run), its return with status 18 (`LateBack`), and the stops that `RunStop`
 lists (`start`, `execute_once`, `segments::run`, `layout_of`, `TOPOLOGY`'s setup). That case does not exclude a state at 118 with `Entry` alone.
 
-**Three constants whose meaning changed** since the frozen base `eb503720c489`; the frozen words have today's meaning here, and `Entry` is a
-conclusion (in `BuildStart`):
-- `TraceAt`: the bytecode counts' buffer is a `Vec32At`, alignment 4, not 8. It says less, at 118 and at 2656.
-- `LinkOk` (`groups` is `GroupApart`): tables of equal bytes may share an address. It says less, at 118.
-- `PoolPlaces`: one clause more, `words : WordsOff`. It says more, at 118 (a warm pool), 2656 and 2658.
+**What three constants say here.** `Entry` is a conclusion (in `BuildStart`).
+- `TraceAt`, at 118 and at 2656: the bytecode counts' buffer is a `Vec32At`, so its alignment is 4, not 8.
+- `LinkOk`, at 118: tables of equal bytes may share an address (`groups` is `GroupApart`).
+- `PoolPlaces`, at 118 (a warm pool), 2656 and 2658: it has the clause `words : WordsOff`.
 -/
 
 namespace ProverAsm.Wave0.Build
@@ -80,11 +79,11 @@ def BuildOnLoaded : Prop :=
       -- The five functions for random bytes: what holds if a call returns. Not that it returns, nor that it succeeds.
       {V : ProverAsm.Runtime.Hrk.Seen} {e : BitVec 64} (_hL : ProverAsm.Runtime.Hrk.HrkCallsOn r b.rt b.rt.budget e V), BuildOrStartEnd md C₀ b tb off cd M t x (replayFactsOf hex) V e r
 
-/-- **P.09, form B, in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window (`BuildOnLoaded`).
+/-- **P.09 in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window (`BuildOnLoaded`).
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 def P09OnLoaded : Prop := BuildOnLoaded
 
-/-- **P.10, form B, in a process that loaded a checked file**: from the window, the join at 2009 and the packet at 2656 and 2658, or a stop of
+/-- **P.10 in a process that loaded a checked file**: from the window, the join at 2009 and the packet at 2656 and 2658, or a stop of
 the build after the cuts that it passed and before the next (`BuildOnLoaded`).
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 def P10OnLoaded : Prop := BuildOnLoaded

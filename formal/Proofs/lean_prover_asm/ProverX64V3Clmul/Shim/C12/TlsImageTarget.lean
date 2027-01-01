@@ -16,11 +16,10 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage
 /-- **C12.06: the image of the thread-local storage that a call of `__tls_get_addr` reads**, for one worker: from the loader's words (`LoaderAt`) and from what the loaded instance supplies (`TlsLdFacts`), each `tls_index` holds the number `moduleId` and the offset
 `0`, the worker has a block, the slots of the runtime's functions and of `__errno_location` are there, the worker's scratch cell has its lines, and the reserved hole is unmapped.
 
-**Reason.** The first text has the loader's words as its only premise. They record the offset `0` alone and say nothing of the module's number, so the text is false (`tlsLdRuntimeImageAt_not_provable`).
+**Why `TlsLdFacts` is a premise.** The loader's words record the offset `0` alone and say nothing of the module's number. From them alone the conclusion is false (`tlsLdRuntimeImageAt_not_provable`).
 
-**Weaker**: each part of the conclusion but the offsets is taken from the loaded instance, by name. So the theorem joins these facts and proves none of them; the contract P.03 has to supply them.
-
-**Stronger**: nothing. In particular `moduleId` need not be a number that a loader gave: where the linker removed a `tls_index`, that word is another word of the file. -/
+**Limits.** Each part of the conclusion but the offsets is taken from the loaded instance, by name. So the theorem joins these facts and proves none of them; the contract P.03 has to supply them. And `moduleId` need not be a number that a loader gave: where the
+linker removed a `tls_index`, that word is another word of the file. -/
 def tlsLdRuntimeImageAt [Host] (I : Image) (σ : RtState) (worker off moduleId S : Nat) (m : MachineData) : Prop :=
   LoaderAt I off m → TlsLdFacts I σ worker off moduleId S m →
   0 < moduleId ∧ σ.tls worker ≠ 0 ∧

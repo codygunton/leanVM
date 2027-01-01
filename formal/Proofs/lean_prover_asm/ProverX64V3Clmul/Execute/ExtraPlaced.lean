@@ -37,7 +37,7 @@ import ProverAsm.Heavy
 /-!
 # The placed bodies that the frozen lists do not name (x86-64)
 
-`ExtraPlaced` gives for each body its caller, the lists and the theorem that needs it. `ExtraPlaced.of_inventory`: a list of placed
+`ExtraPlaced` says that each of these bodies is in the program. `ExtraPlaced.of_inventory`: a list of placed
 functions that has them all gives it. The list of the linked file's checker does (`Wave0/ExtraInventory.lean`).
 -/
 

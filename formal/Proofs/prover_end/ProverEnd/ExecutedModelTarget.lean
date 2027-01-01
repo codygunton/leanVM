@@ -12,10 +12,10 @@ import LeanVM.Protocol.EndToEnd.Complete.Rpm
 /-!
 # C11.10: the prover's model against the specification, on the executions of the executor
 
-- `ExecutedModelIsProver`: it replaces `ProverEnd.ModelComputesProve`; proofs may rest on it.
+- `ExecutedModelIsProver`: the premise for proofs to rest on, in the place of `ProverEnd.ModelComputesProve`.
 - `ExecutedModelCompleteness`: `ProverEnd.modelCompleteness` for the same executions.
 
-**The first text has no proof yet**, and the second is proved from it (`executedModelCompleteness_of`). `ModelComputesProve` has two defects. It is circular: it speaks of any script `S`, and the specification's own
+**`ExecutedModelIsProver` has no proof yet**, and `ExecutedModelCompleteness` is proved from it (`executedModelCompleteness_of`). `ModelComputesProve` has two defects. It is circular: it speaks of any script `S`, and the specification's own
 script meets it. It is too wide: it speaks of every valid execution, also of one that no advice makes the executor return, and there the prover's
 model has nothing to say. Here the script is the one that a fixed model of the prover returns, and the execution is the one that `Exec.execute`
 returns.
@@ -280,7 +280,7 @@ theorem ProverOnExecuted.complete {P : RunProver} (hP : ProverOnExecuted P) : Co
   rw [e]
   exact (Rpm.Pr_mono _ fun _ h ↦ ⟨h.1.valid, h.2⟩).trans (completeness_of_vcv completeness_holds_vcv adversary Q hQ)
 
-/-- **The model's completeness follows from the approved text.** -/
+/-- **The model's completeness follows from `ExecutedModelIsProver`.** -/
 theorem executedModelCompleteness_of (h : ExecutedModelIsProver) : ExecutedModelCompleteness :=
   fun v ↦ (executedModelIsProver_iff.1 h v).complete
 

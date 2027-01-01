@@ -9,7 +9,9 @@ import ProverAsm.Heavy
 
 namespace Deployment.C12.Target
 
-/-- C12.11 · The opening of each real pooled dispatch site: one clause for each, the statement of that site's own opening theorem, at the site's checked window (and, for the pooled tables, the wait and the job's words as well). It speaks of the listed real sites only, not of every `DispCode`: no field of `DispSite`, `DispCode` or `AtHeadK` constrains an `openCut`, and one that is not the site's checked window gives no `JobAt` or `QuietOpen`. -/
+/-- C12.11 · The opening of each real pooled dispatch site: one clause for each, the statement of that site's own opening theorem, at the site's checked window (and, for the pooled tables, the wait and the job's words as well).
+
+**It speaks of the listed real sites only**, not of every `DispCode`: no field of `DispSite`, `DispCode` or `AtHeadK` constrains the `openCut`, the place of the code where the opening is checked, and one that is not the site's checked window gives no `JobAt` or `QuietOpen`. -/
 def publishedDispatchOpening : Prop :=
   (type_of% @ProverX64V3Clmul.Ntt.RowsDisp.Opened.drainEntry) ∧
   (type_of% @ProverX64V3Clmul.Ntt.Transform.Opened.drainEntry) ∧

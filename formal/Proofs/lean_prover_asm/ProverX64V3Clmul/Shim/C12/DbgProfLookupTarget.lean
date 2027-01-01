@@ -10,11 +10,12 @@ import ProverAsm.Heavy
 namespace Deployment.C12.Target
 open Kraken.X64 NativeRustcX64 ProverAsm.Runtime
 
-/-- C12.16 · Approved external premise: the literal NUL-terminated DBG_PROF key is
+/-- C12.16 · External premise: the literal NUL-terminated DBG_PROF key is
 absent throughout the admitted environment view. The callee is the resolved getenv, with its ABI frame.
 No assertion about DBG_PROF_DUMP or any other key.
 
-`getenv` reads `environ` and the strings that it names, which are the C library's data, so the entry has the runtime (`RtPre`) and the key off the runtime's memory and the call's stack, and the call may change the runtime's memory. -/
+`getenv` reads `environ` and the strings that it names, which are the C library's data. So the precondition asks for the runtime at the entry (`RtPre`) and for the key off the
+runtime's memory and the call's stack, and the call may change the runtime's memory. -/
 def dbgProfAbsentGetenv [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "getenv")
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
@@ -23,7 +24,11 @@ def dbgProfAbsentGetenv [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ HoleKept m m') ∧
       m'.df = false ∧ reg m' .rax = 0#64)
 
-/-- C12.16 · The lookup of `DBG_PROF`. It places `EnvVarInner.code` at `k` and the code of `getenv`'s wrapper (`Getenv0.code`) at `k'`, which the run also enters. Its precondition gives the facts on mapped and separate memory that the walk needs (the key's `NoWrap` and off-stack bytes, the lock's `Mapped`, `NoWrap`, `GotApart` and apartness, the GOT slots'), with `S0 + 512 ≤ S`. It concludes `EnvVarDbgProfSpec rt S`, whose postcondition is the walk's own (the result words `1` and `2^64 − 1`, the runtime's end). The external premise `dbgProfAbsentGetenv` is stated above. -/
+/-- C12.16 · The lookup of `DBG_PROF` by `std::env::var::inner`, placed at `k`, at every runtime state. The run also enters the code of `getenv`'s wrapper (`Getenv0.code`), so its place `k'` is a premise. The other
+premises are `dbgProfAbsentGetenv` and `memcpy`'s contract with `S0` bytes of stack, and `S0 + 512 ≤ S`.
+
+The conclusion is the contract `EnvVarDbgProfSpec rt S`. Its precondition has the facts on mapped and separate memory that the walk needs: the key's `NoWrap` and off-stack bytes, the lock's `Mapped`, `NoWrap`, `GotApart`
+and apartness, and those of the GOT slots. Its postcondition has the result words `1` and `2^64 − 1`, and the runtime's end. -/
 def dbgProfLookup [Host] (rt : Runtime) (S0 S k k' : Nat) : Prop :=
   NativeRustcX64.Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k →
   NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Getenv0.code k' →

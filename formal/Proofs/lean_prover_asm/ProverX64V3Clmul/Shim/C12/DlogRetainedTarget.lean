@@ -5,10 +5,10 @@ import ProverX64V3Clmul.Shim.C12.DlogRetained
 import ProverAsm.Heavy
 
 /-!
-# C12.06: the fixed text against the landed one
+# C12.06, the retained table: the statement and the theorem that proves it
 
-`Deployment.C12.Target.<name>` is the statement, word for word, under its file's imports and
-opens. It is `Deployment.C12.<name>` by definition (`<name>_eq`), so the landed theorem proves it (`<name>_holds`).
+`Deployment.C12.Target.<name>` is the statement `Deployment.C12.<name>`, written out. It is that statement by definition
+(`<name>_eq`), so its theorem proves it (`<name>_holds`).
 -/
 
 namespace Deployment.C12.Target

@@ -13,21 +13,12 @@ open NativeRustcX64 LeanVM.Parameters
 open ProverAsm.Runtime hiding Buf
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 
-/-- **C4.03: `run_layers` meets its contract**, its code, its closures' and `twiddle`'s placed, given the contracts of the C library's memory
-functions with `Sm` bytes of stack and `Sm + 1824 ≤ S`.
+/-- **C4.03: `run_layers` meets its contract.**
 
-**The reason.** The text that was fixed first, `RunLayersSpec S` under the frozen `RunLayersPre`, can not be proved: its precondition does not
-say that `memcpy`'s GOT slot is off the buffer and the source, that the stack arguments do not wrap around from the return address on, or
-that they are apart from the buffer, or that the C library's fixed bytes are in place, and the pinned code calls `memcpy` through that slot
-and reads those arguments while it writes the buffer. At commit 01e853b145, where the contracts did not yet ask for the fixed bytes, a
-theorem derives the fixed text from the landed end with exactly the first three as hypotheses. It also named no placed code and no
-contract of the C library.
+**Premises.** The code of `run_layers`, of its three closures and of `twiddle` is placed; the contracts of the C library's memory functions with `Sm` bytes of stack (`MemSpecs rt Sm`); and `Sm + 1824 ≤ S`.
 
-**Where it is weaker than the first text.** Its precondition (today's `RunLayersPre`) asks the four clauses more: `memcpy`'s slot (`GotAt`),
-the stack arguments not wrapping, the stack arguments apart from the buffer, and the fixed bytes of `rt` (`DataRule`). It has the placed code of `run_layers`, its three closures
-and `twiddle`, `MemSpecs rt Sm` and `Sm + 1824 ≤ S` as premises.
-
-**Where it is stronger.** Nothing: the post (`RunLayersPost`) and the contract's form (`SpecOrStop`) are the first text's. -/
+**Why the precondition (`RunLayersPre`) speaks of `memcpy`'s slot and of the stack arguments.** The pinned code calls `memcpy` through its GOT slot, and reads its stack arguments while it writes the buffer. So the slot is off the buffer
+and the source (`GotAt`), the stack arguments do not wrap around and are apart from the buffer, and the fixed bytes of `rt`, which the C library reads, are in place (`DataRule`). -/
 def C403 [Host] : Prop :=
   ∀ {rt : Runtime} {k kO kQ kL kT S : Nat},
     Placed ProverX64V3Clmul.Ntt.AdditiveNttF64RunLayers.code k →
