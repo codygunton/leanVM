@@ -33,6 +33,9 @@ def LCall.l (c : LCall) : BitVec 64 := lf c.m0 0 - 16#64
 def LCall.dc [Kraken.Labels] (c : LCall) : DispCtx :=
   ⟨c.rt, ⟨c.X.T, c.X.p, c.X.wp, c.X.it, c.X.cell, c.X.w0, c.X.tbs, c.X.off⟩, c.l, c.lo, c.l.toNat - c.lo.toNat + 8⟩
 
+/-- **The call's stack has `n` bytes for a callee**, below the frame, the pushed registers and the alignment. -/
+def Fits (c : LCall) (n : Nat) : Prop := n + 74552 ≤ c.N
+
 /-- **The bytes that a stretch keeps**: data memory, but the stack's and the runtime's. -/
 def Keep [Kraken.Labels] (c : LCall) (σ : RtState) (d : DataMem) (q : BitVec 64) : Prop := (d.get? q).isSome ∧ ¬σ.own q ∧ ¬skipK.Stk c.dc q
 
@@ -88,6 +91,14 @@ theorem LEntry.frameOk (he : LEntry c) : FrameOk skipK c.dc ∧ 32768 ≤ c.dc.S
   have hlo : c.dc.lo.toNat = c.lo.toNat := rfl
   have hK : skipK.fsz = 74480 := rfl
   exact ⟨⟨by omega, by omega, by omega, by rw [hK]; decide, by omega⟩, by omega⟩
+
+/-- A callee's stack fits below the frame. -/
+theorem LEntry.fits (he : LEntry c) {Si : Nat} (h : Fits c Si) : Si + 8 ≤ c.dc.S := by
+  obtain ⟨h1, h2, h3, h4, hN⟩ := he.rsp_toNat
+  obtain ⟨-, -, l3, l4⟩ := he.l_ok
+  have hS : c.dc.S = c.l.toNat - c.lo.toNat + 8 := rfl
+  unfold Fits at h
+  omega
 
 /-- The kit's stack is the call's, below the pushed registers. -/
 theorem LEntry.stk_iff (he : LEntry c) {q : BitVec 64} : skipK.Stk c.dc q ↔ c.lo.toNat ≤ q.toNat ∧ q.toNat < c.l.toNat + 74480 := by
