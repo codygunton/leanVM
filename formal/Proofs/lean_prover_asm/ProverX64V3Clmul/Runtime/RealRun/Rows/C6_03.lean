@@ -12,6 +12,7 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.TraceRowsClosure02
 public import Bridge.ProverX64V3Clmul.Code.Execute.TraceRowsClosure03
 public import Bridge.ProverX64V3Clmul.Code.Execute.RowSetAppend
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.FinState
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.FinStackOf
 
 /-!
 # C6.03: `segments::finish`, the first pass (the fixups)
