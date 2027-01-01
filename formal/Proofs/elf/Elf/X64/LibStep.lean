@@ -217,15 +217,18 @@ theorem one_answer {H : Host} {s : MachineState} (h0 : ∀ u, Back s u → Dead 
 /-- **The library that other hosts run**, beside the program of `K`, at the entries `E`: for a call entered at `s` the host `H s`, whose run ends at the call's return. An answer is a
 state that is in each set that holds every return of that host's run. -/
 @[expose, implicit_reducible] def ofHost (K : Host) (H : MachineState → Host) (E : Int64 → Prop)
-    (off : ∀ k d, (@Host.prog K)[k]? = some d → 0 < @Kraken.Layout.size _ _ (@Host.prog K) (@Host.layout K) k → E (@Host.addrOf K k) → IsData d)
-    (away : ∀ s, E s.pc → ¬ E (retOf s.data) → ∀ u, Back s u → Dead (H s) u) : @Lib K :=
+    (off : ∀ k d, (@Host.prog K)[k]? = some d → 0 < @Kraken.Layout.size _ _ (@Host.prog K) (@Host.layout K) k → E (@Host.addrOf K k) → IsData d) : @Lib K :=
   @HostLib.mk (@Host.prog K) (@Host.layout K) E (fun s t ↦ ∀ Q : MachineState → Prop, Eventually (step1 (@Host.exe (H s))) (fun u ↦ Back s u ∧ Q u) s → Q t)
-    (fun s h h' ↦ one_answer (away s h h')) off
+    off
+
+/-- Each call has an answer, where the host's run ends at the call's return. -/
+theorem ofHost_live {K : Host} {H : MachineState → Host} {E : Int64 → Prop} {off} (away : ∀ s, E s.pc → ¬ E (retOf s.data) → ∀ u, Back s u → Dead (H s) u) : (ofHost K H E off).Live :=
+  fun s h h' ↦ one_answer (away s h h')
 
 /-- **Each contract that the hosts meet at an entry holds beside the program of `K`**, in one step. So contracts that one host meets together hold together beside `K`, and one answer
 meets them all. -/
-theorem spec_ofHost {K : Host} {H : MachineState → Host} {E : Int64 → Prop} {off away} {entry : Int64} (hE : E entry) {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (h : ∀ s, @NativeRustcX64.Spec (H s) entry P Q) : @HostLib.Spec K (ofHost K H E off away) entry P Q := fun m hm ↦
+theorem spec_ofHost {K : Host} {H : MachineState → Host} {E : Int64 → Prop} {off} {entry : Int64} (hE : E entry) {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+    (h : ∀ s, @NativeRustcX64.Spec (H s) entry P Q) : @HostLib.Spec K (ofHost K H E off) entry P Q := fun m hm ↦
   .step _ (fun t ↦ t.pc = retOf m ∧ rspOf t.data = rspOf m + 8#64 ∧ Q m t.data)
     (.inl ⟨hE, fun _ ht ↦ ht _ (eventually_weaken _ _ _ _ (fun _ h ↦ ⟨⟨h.1, h.2.1⟩, h⟩) (h ⟨m, entry⟩ m hm))⟩) fun _ ht ↦ .done _ ht
 
@@ -238,6 +241,16 @@ theorem _root_.HostLib.spec_apply {entry : Int64} {P : MachineData → Prop} {Q 
   obtain ⟨m, pc⟩ := s
   subst hpc
   exact h m hP
+
+/-- **The wrong example**: a library that never answers meets each contract, also one that no library can meet. This is why an end theorem has the premise `HostLib.Live`. -/
+theorem mute_spec {entry : Int64} (hE : L.entry entry) (hm : ∀ s t, ¬ L.ans s t) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : L.Spec entry P Q :=
+  fun _ _ ↦ .step _ (fun _ ↦ False) (.inl ⟨hE, fun t h ↦ hm _ t h⟩) fun _ h ↦ h.elim
+
+/-- **A library with fewer answers makes each run that the first one makes.** So each contract goes over to it. -/
+theorem fewer {L' : Lib} (hE : ∀ a, L'.entry a ↔ L.entry a) (hA : ∀ s t, L'.ans s t → L.ans s t) {P : MachineState → Prop} {s : MachineState} (h : Eventually L.step P s) : Eventually L'.step P s := by
+  induction h with
+  | done s h => exact .done _ h
+  | step s mid h _ ih => exact .step _ mid (h.imp (fun h ↦ ⟨(hE _).2 h.1, fun t ht ↦ h.2 t (hA _ _ ht)⟩) fun h ↦ ⟨fun h' ↦ h.1 ((hE _).1 h'), h.2⟩) ih
 
 theorem step_library : (Host.library : Lib).step = Host.step := rfl
 

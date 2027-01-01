@@ -62,16 +62,18 @@ public structure HostLib (p : Program) (l : Kraken.Layout p) where
   entry : Int64 → Prop
   /-- The call entered at the first state can come back, or end, in the second one. -/
   ans : MachineState → MachineState → Prop
-  /-- A call has an answer, if it does not return to an entry of the library: without this, a contract that no call can meet would be true. -/
-  live : ∀ s, entry s.pc → ¬ entry (NativeRustcX64.retOf s.data) → ∃ t, ans s t
   /-- The program has no code at an entry: what has bytes there is data, which the machine does not run. An import's label stands before the bytes of the library's section. -/
   off : ∀ k d, p[k]? = some d → 0 < l.size k → entry ((l.apply p).addrOf k) → IsData d
+
+/-- **Each call of the library has an answer**, if it does not return to an entry of the library. This is no law of `HostLib`: it is a premise of each end theorem, for the real library. Without it such a theorem would
+say nothing of a library that never answers (`mute_spec`), for which each contract is true. No proof of a contract uses it, so a proof may also speak of a library with fewer answers than the real one. -/
+@[expose] public def HostLib.Live {p : Program} {l : Kraken.Layout p} (L : HostLib p l) : Prop :=
+  ∀ s, L.entry s.pc → ¬ L.entry (NativeRustcX64.retOf s.data) → ∃ t, L.ans s t
 
 /-- No library: the program is all there is. -/
 @[expose] public def HostLib.none (p : Program) (l : Kraken.Layout p) : HostLib p l where
   entry _ := False
   ans _ _ := False
-  live _ h := h.elim
   off _ _ _ _ h := h.elim
 
 /-- A program and its layout, in which two directives at the same address are at the same offset, and the C library beside it. -/

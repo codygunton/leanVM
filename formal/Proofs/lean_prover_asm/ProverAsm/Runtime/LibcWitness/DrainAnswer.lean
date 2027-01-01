@@ -218,8 +218,8 @@ theorem answer_exists [K : Host] {Hm : Int64 → Host} {ls : List Label} {Out : 
 /-- **The contract of the abstract `drain` can be met** beside each program `K` with no code at `drain`'s entry. -/
 theorem lib_exists [K : Host] {ls : List Label} {Out : Int64 → Int64} {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hoff : ∀ k d, Host.prog[k]? = some d → 0 < Host.layout.size k → Host.addrOf k = Kraken.label! drainLabel → IsData d)
-    (h : ∀ st, ∃ t, DrainAns ls Out rt S cell off st t) : ∃ L : Lib, DrainOutAt L ls Out rt S cell off :=
-  ⟨{ entry := fun a ↦ a = Kraken.label! drainLabel, ans := DrainAns ls Out rt S cell off, live := fun s _ _ ↦ h s, off := hoff },
+    (h : ∀ st, ∃ t, DrainAns ls Out rt S cell off st t) : ∃ L : Lib, L.Live ∧ DrainOutAt L ls Out rt S cell off :=
+  ⟨{ entry := fun a ↦ a = Kraken.label! drainLabel, ans := DrainAns ls Out rt S cell off, off := hoff }, fun s _ _ ↦ h s,
     fun T job c σ tbs lines Post slot out priv J I stop μ wp o m hp he _ ho hop ↦ ⟨hop.pc, fun _ ht ↦ ht T job c σ tbs lines Post slot out priv J I stop μ wp o m hp he ho hop⟩⟩
 
 end
@@ -271,7 +271,7 @@ theorem site_library (hp : NativeRustcX64.Placed (libcOf { topology := lt, once 
     by_cases hs : s.pc = Kraken.label! drainLabel
     · exact (hA s).imp fun t ht ↦ by unfold ans; rw [ite_eq_left hs]; exact ht
     · exact (one_answer (MallocStep.back_dead s (h.resolve_left hs))).imp fun t ht ↦ by unfold ans; rw [ite_eq_right hs]; exact ht
-  refine ⟨@HostLib.mk _ _ (MallocStep.Entry M kl n) ans (fun s h h' ↦ hans s h (.inr h')) MallocStep.off_body, ?_, fun S' ↦ ?_, hans⟩
+  refine ⟨@HostLib.mk _ _ (MallocStep.Entry M kl n) ans MallocStep.off_body, ?_, fun S' ↦ ?_, hans⟩
   · intro T job c σ tbs lines Post slot out' priv J I stop μ wp o m hpr he st ho hop
     have hpc : st.pc = Kraken.label! drainLabel := by
       have := @Opens.pc (M.mask (MallocStep.Body kl n)) _ _ _ _ _ _ _ _ hop

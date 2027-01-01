@@ -52,7 +52,7 @@ theorem dfKept_of_all [h : Host] (hall : h.prog.all noZmmsDf = true) : DfKept :=
       rfl
     have mk : ∀ {p p' : Program} {l : Kraken.Layout p} {l' : Kraken.Layout p'} {a a'} {x : HostLib p l} {x' : HostLib p' l'},
         p = p' → HEq l l' → x.entry = x'.entry → x.ans = x'.ans → Host.mk p l a x = Host.mk p' l' a' x' := by
-      rintro p p' l l' a a' ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ hpp hll h1 h2
+      rintro p p' l l' a a' ⟨_, _, _⟩ ⟨_, _, _⟩ hpp hll h1 h2
       subst hpp
       cases hll
       cases h1

@@ -25,7 +25,7 @@ theorem stripHost_eq (K : Keep) (h : Host) (hno : (@Host.prog h).all K.ok = true
     | some d => exact congrArg some (stripWith_of_ok (List.all_eq_true.1 hno d (List.mem_of_getElem? hd)))
   have key : ∀ (p : Program) (_ : p = @Host.prog h) (pf) (lb : HostLib p (stripLayout h p)), lb.entry = h.library.entry → lb.ans = h.library.ans →
       Host.mk p (stripLayout h p) pf lb = h := by
-    rintro _ rfl _ ⟨e, st, _, _⟩ he hs
+    rintro _ rfl _ ⟨e, st, _⟩ he hs
     subst he hs
     rfl
   exact key _ hp _ _ rfl rfl
