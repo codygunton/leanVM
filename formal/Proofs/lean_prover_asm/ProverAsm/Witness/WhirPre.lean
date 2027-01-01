@@ -1042,13 +1042,13 @@ theorem tlsIndexW (l : Label) (hl : addrOf l = tlsW) : ProverAsm.Statement.TlsIn
       (ProverAsm.Witness.Commit.wordOf_at ht 8 8 (by decide)).trans (by decide)⟩⟩
 
 /-- The jobs' constants at `0x6800`, merged. -/
-theorem jobTablesAt (m : MachineData) (hd : m.dmem = dm) (hs : 0x6810 ≤ (stackOf m S0).toNat) :
-    TablesAt m S0 openJobTables := by
+theorem jobTablesAt {S : Nat} (m : MachineData) (hd : m.dmem = dm) (hs : 0x6810 ≤ (stackOf m S).toNat) :
+    TablesAt m S openJobTables := by
   have h : HoldsAt dm 0x6800 ProverAsm.Statement.Commit.X64.reduceShuffleBytes := hold 17 (by decide) 6 (by decide)
   have hl : ProverAsm.Statement.Commit.X64.reduceShuffleBytes.length = 16 := rfl
   have h1 : (0x6800 : BitVec 64).toNat = 26624 := rfl
   have hs' : (0x6800 : BitVec 64).toNat + ProverAsm.Statement.Commit.X64.reduceShuffleBytes.length ≤
-      (stackOf m S0).toNat := by rw [h1, hl]; exact hs
+      (stackOf m S).toNat := by rw [h1, hl]; exact hs
   intro t ht
   simp only [openJobTables, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl <;> exact tableAt_of hd h (by decide) (by decide) hs' (by decide)
