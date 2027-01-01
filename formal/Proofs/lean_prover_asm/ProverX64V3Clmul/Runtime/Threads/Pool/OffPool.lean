@@ -115,7 +115,7 @@ stack budget below the frame mapped. What is left of `ParkPool` is the layout (`
 parking's moment `n₀` on, as `ParkHyp`: before its own start a worker has none. The count as `ParkHyp`: its base at
 the parking (`cnt0`, K7), kept by the others (`kc`, K3), owned by no library state (`cown`, K4). The frame its own,
 the array word and the count kept before the first stop entry of a worker of the `T` threads, as `ParkHyp`; nothing
-after it. -/
+after it; so are the mappings (K2, `Pool/Mapped.lean`). -/
 structure ParkRun (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (rt : Runtime)
     (cur wp tb off : BitVec 64) (n₀ T : Nat) : Prop where
   hp : Placed Closure0Closure1Closure12.code k
@@ -129,23 +129,23 @@ structure ParkRun (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (
   FC : FutexCalls rt Call off
   EC : ErrnoCalls rt Call off
   stops : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels
-  mapF : ∀ m, Mapped (Vw r i m) (wframe f.sp) 80
+  mapF : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (wframe f.sp) 80
   frame : ∀ m, NoStopBefore r T (m + 1) → ¬ Lift.IS r i m → RW f.sp (Vw r i m) (Vw r i (m + 1))
   lg : ∀ m, ParkLg Call f rt tb off (r.s m).lib
-  len : ∀ m, Mapped (Vw r i m) (f.p + BitVec.ofNat 64 584) 8
-  gen : ∀ m, Mapped (Vw r i m) (f.p + BitVec.ofNat 64 0) 8
+  len : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (f.p + BitVec.ofNat 64 584) 8
+  gen : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (f.p + BitVec.ofNat 64 0) 8
   arr : ∀ m, NoStopBefore r T (m + 1) → WordAt (Vw r i m) (f.p + BitVec.ofNat 64 576) 8 wp.toNat
   cura : ∀ m, n₀ ≤ m → WordAt (Vw r i m) f.cura 8 (cur + 16#64).toNat
   cnt0 : ∃ x, WordAt (Vw r i n₀) cur 8 x ∧ 2 ≤ x ∧ x + 2 < 2 ^ 63
   kc : ∀ m, n₀ ≤ m → NoStopBefore r T (m + 1) → ¬ Lift.IS r i m →
     Lift.Keeps (InRange cur 8) (Vw r i m) (Vw r i (m + 1))
   cown : ∀ m q, InRange cur 8 q → ¬ Call.own (r.s m).lib q
-  mFlag : ∀ m, Mapped (Vw r i m) (wp + f.q56 * 8#64 + 16#64) 1
-  mCura : ∀ m, Mapped (Vw r i m) f.cura 8
-  mCount : ∀ m, Mapped (Vw r i m) cur 8
-  mPark : ∀ m, Mapped (Vw r i m) (cur + 40#64) 4
-  mErrno : ∀ m, Mapped (Vw r i m) (tb + off) 4
-  stk : ∀ m, Mapped (Vw r i m) (wframe f.sp - BitVec.ofNat 64 rt.budget) rt.budget
+  mFlag : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (wp + f.q56 * 8#64 + 16#64) 1
+  mCura : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) f.cura 8
+  mCount : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) cur 8
+  mPark : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (cur + 40#64) 4
+  mErrno : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (tb + off) 4
+  stk : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (wframe f.sp - BitVec.ofNat 64 rt.budget) rt.budget
 
 variable (Call) in
 /-- **The parking path's premises the pool gives** (`ParkHyp` without its conditions on `F`): `ParkRun`, and in place
@@ -284,11 +284,11 @@ theorem parkHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} 
   kc := P.kc
   cown := P.cown
   capart := P.capart
-  aFlag m := accOk_of (P.mFlag m) P.lFlag fun q h ↦ hBo q (.inl (.inl h))
-  aCura m := accOk_of (P.mCura m) P.lCura fun q h ↦ hBo q (.inr h)
-  aCount m := accOk_of (P.mCount m) P.lCount fun q h ↦ hBo q (.inl (.inr (.inl h)))
-  aPark m := accOk_of (P.mPark m) P.lPark fun q h ↦ hBo q (.inl (.inr (.inr (.inl h))))
-  aErrno m := accOk_of (P.mErrno m) P.lErrno fun q h ↦ hBo q (.inl (.inr (.inr (.inr (.inl h)))))
+  aFlag m hN := accOk_of (P.mFlag m hN) P.lFlag fun q h ↦ hBo q (.inl (.inl h))
+  aCura m hN := accOk_of (P.mCura m hN) P.lCura fun q h ↦ hBo q (.inr h)
+  aCount m hN := accOk_of (P.mCount m hN) P.lCount fun q h ↦ hBo q (.inl (.inr (.inl h)))
+  aPark m hN := accOk_of (P.mPark m hN) P.lPark fun q h ↦ hBo q (.inl (.inr (.inr (.inl h))))
+  aErrno m hN := accOk_of (P.mErrno m hN) P.lErrno fun q h ↦ hBo q (.inl (.inr (.inr (.inr (.inl h)))))
   palign := P.palign
   stk := P.stk
   al := P.al

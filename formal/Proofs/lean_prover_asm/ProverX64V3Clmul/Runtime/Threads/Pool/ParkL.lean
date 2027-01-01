@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.StartFeet
+import ProverX64V3Clmul.Runtime.Threads.Pool.Mapped
 
 /-!
 # The parking path's premises at the pool's layout `L` (threads, step 2: POOL-INV items (b) and (c))
@@ -21,8 +22,9 @@ import ProverX64V3Clmul.Runtime.Threads.Pool.StartFeet
   - the count's base at the parking (`cnt0`, K7: the array's handle and `CURRENT`'s reference) and no library state
     owning the count (K4). Along the parking path the count is then that base plus the clone the path holds, by the
     path's own steps (`Pool/Off.lean`'s `PPos`, `cut_step`: its `lock incq` at 83 and `lock decq` at 89);
-  - a named clause of the whole pool's invariant (`ParkInv`): the parking path's bytes stay mapped (K2), and from
-    the parking on `CURRENT` is the `Thread` plus 16 (only the worker writes its `CURRENT`, in its start).
+  - a named clause of the whole pool's invariant (`ParkInv`): the parking path's bytes mapped before the first stop
+    (K2, `parkInv_of` from `Pool/Mapped.lean`'s `mapInv_run`), and from the parking on `CURRENT` is the `Thread` plus
+    16 (only the worker writes its `CURRENT`, in its start).
 -/
 
 namespace ProverAsm.Threads.Pool
@@ -98,40 +100,38 @@ theorem keeps_run {i M : Nat} {X : BitVec 64 → Prop}
 
 variable (Call) in
 /-- **The whole pool's invariant on worker `i`'s parking bytes** (POOL-INV, named clauses): the parking path's bytes
-mapped on its view at every moment (K2: the loop frame and the stack budget below it, the pool's length and
-generation, the parked flag, `CURRENT`, the `Thread`'s count and parker, the `errno` word: no thread unmaps a stack,
-a block of thread-local storage, the pool or a `Thread`, which is never freed), and from the parking `n₀` on
-`CURRENT` the `Thread` plus 16 (only the worker writes its `CURRENT`, in its start). The count is not here: the
-parking path's positions carry it (`Pool/Off.lean`'s `Cnt`). -/
+mapped on its view at every moment before the first stop entry of a worker of the `T` threads (K2: the loop frame
+and the stack budget below it, the pool's length and generation, the parked flag, `CURRENT`, the `Thread`'s count
+and parker, the `errno` word; nothing is said after the first stop, where a thread may call the library outside
+its contracts), and from the parking `n₀` on `CURRENT` the `Thread` plus 16 (only the worker writes its `CURRENT`,
+in its start). The count is not here: the parking path's positions carry it (`Pool/Off.lean`'s `Cnt`). -/
 structure ParkInv (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (rt : Runtime) (cur wp tb off : BitVec 64)
-    (n₀ : Nat) : Prop where
-  mapF : ∀ m, Mapped (Vw r i m) (wframe f.sp) 80
-  len : ∀ m, Mapped (Vw r i m) (f.p + BitVec.ofNat 64 584) 8
-  gen : ∀ m, Mapped (Vw r i m) (f.p + BitVec.ofNat 64 0) 8
+    (n₀ T : Nat) : Prop where
+  mapF : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (wframe f.sp) 80
+  len : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (f.p + BitVec.ofNat 64 584) 8
+  gen : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (f.p + BitVec.ofNat 64 0) 8
   cura : ∀ m, n₀ ≤ m → WordAt (Vw r i m) f.cura 8 (cur + 16#64).toNat
-  mFlag : ∀ m, Mapped (Vw r i m) (wp + f.q56 * 8#64 + 16#64) 1
-  mCura : ∀ m, Mapped (Vw r i m) f.cura 8
-  mCount : ∀ m, Mapped (Vw r i m) cur 8
-  mPark : ∀ m, Mapped (Vw r i m) (cur + 40#64) 4
-  mErrno : ∀ m, Mapped (Vw r i m) (tb + off) 4
-  stk : ∀ m, Mapped (Vw r i m) (wframe f.sp - BitVec.ofNat 64 rt.budget) rt.budget
+  mFlag : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (wp + f.q56 * 8#64 + 16#64) 1
+  mCura : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) f.cura 8
+  mCount : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) cur 8
+  mPark : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (cur + 40#64) 4
+  mErrno : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (tb + off) 4
+  stk : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (wframe f.sp - BitVec.ofNat 64 rt.budget) rt.budget
 
 /-! ## `ParkInv` from the pool's clauses: K2 (mappings) and `CURRENT` from the parking on -/
 
-/-- **K2 on worker `i`'s view: a mapped byte of `X` stays mapped at every move.** Its sources: the library owns none
-of the parking path's bytes in any state (the stack and the thread-local block by `OwnApart (ThreadsOwn L)`; the
-pool, the array and the `Thread` are live blocks, never freed, so not the allocator's by `AllocCalls`: `free` drops
-only a block its caller holds, `Live.lean`'s `block_run`), and no thread unmaps the image or a stack (no `munmap` in
-the program; the library unmaps only bytes it owns). -/
-def StaysMapped (r : Run (arch lib Call Spawn)) (i : Nat) (X : BitVec 64 → Prop) : Prop :=
-  ∀ m q, X q → ((Vw r i m).get? q).isSome → ((Vw r i (m + 1)).get? q).isSome
-
-/-- Bytes mapped at the run's start that stay mapped are mapped at every moment. -/
-theorem mapped_run {i : Nat} {X : BitVec 64 → Prop} (h : StaysMapped r i X) {a : BitVec 64} {n : Nat}
-    (hn : n ≤ 2 ^ 64) (hX : ∀ q, InRange a n q → X q) (h0 : Mapped (Vw r i 0) a n) :
-    ∀ m, Mapped (Vw r i m) a n
-  | 0 => h0
-  | m + 1 => fun j hj ↦ h m _ (hX _ (LibcWitness.inRange_ofNat hj hn)) (mapped_run h hn hX h0 m j hj)
+/-- **K2 on worker `i`'s view, before the first stop**: the `n` bytes at `a`, all of `X`, are mapped at `m`, when `X`
+is mapped in memory at the run's start with no buffered entry unmapping it (`MapInv`), the library owns none of it
+in any state (the stack and the thread-local block by `OwnApart (ThreadsOwn L)`; the pool, the array and the
+`Thread` are live blocks, never freed, so not the allocator's by `AllocCalls`), and each library step before the
+first stop keeps it mapped (`LibKeepsAt`: each thread calls the library only under its contracts, which keep data
+memory, `Pool/Mapped.lean`). -/
+theorem mapped_upto {X : BitVec 64 → Prop} {T : Nat} (h0 : MapInv X (r.s 0))
+    (hown : ∀ m q, X q → ¬ Call.own (r.s m).lib q)
+    (hL : ∀ m, NoStopBefore r T (m + 1) → LibKeepsAt lib Call Spawn r X m) {i m : Nat} (hN : NoStopBefore r T m)
+    {a : BitVec 64} {n : Nat} (hn : n ≤ 2 ^ 64) (hX : ∀ q, InRange a n q → X q) : Mapped (Vw r i m) a n :=
+  fun j hj ↦ (mapInv_run h0 (fun m' _ ↦ hown (m' + 1)) (fun m' hm' ↦ hL m' fun x hx ↦ hN x (by omega)) m
+    (Nat.le_refl _)).view i (hX _ (LibcWitness.inRange_ofNat hj hn))
 
 /-- **The parking path's bytes that `ParkInv` asks mapped**: the loop frame, the pool's length and generation, the
 parked flag, `CURRENT`, the `Thread`'s count and parker, the `errno` word and the stack budget below the frame. -/
@@ -150,29 +150,29 @@ theorem wordAt_from {i n₀ : Nat} {a : BitVec 64} {v : Nat} (h0 : WordAt (Vw r 
   | succ m hm ih => exact ih.of_agree fun j hj ↦ hk m hm _ (LibcWitness.inRange_ofNat hj (by decide))
 
 variable (Call) in
-/-- **`ParkInv` from the pool's clauses**: the mappings (K2) from the parking bytes mapped at the run's start and
-staying mapped (`StaysMapped`); `CURRENT` from its value at the parking and kept from there on (only the worker
-writes its `CURRENT`, in its start: `hkc`, from the footprints from `n₀` on, `keeps_move_feet`). -/
-theorem parkInv_of {i n₀ : Nat} {f : PF} {rt : Runtime} {cur wp tb off : BitVec 64}
-    (hSM : StaysMapped r i (ParkMapB f rt cur wp tb off)) (hb : rt.budget ≤ 2 ^ 64)
-    (mF : Mapped (Vw r i 0) (wframe f.sp) 80) (mL : Mapped (Vw r i 0) (f.p + BitVec.ofNat 64 584) 8)
-    (mG : Mapped (Vw r i 0) (f.p + BitVec.ofNat 64 0) 8) (mFl : Mapped (Vw r i 0) (wp + f.q56 * 8#64 + 16#64) 1)
-    (mC : Mapped (Vw r i 0) f.cura 8) (mN : Mapped (Vw r i 0) cur 8) (mP : Mapped (Vw r i 0) (cur + 40#64) 4)
-    (mE : Mapped (Vw r i 0) (tb + off) 4)
-    (mS : Mapped (Vw r i 0) (wframe f.sp - BitVec.ofNat 64 rt.budget) rt.budget)
-    (hc0 : WordAt (Vw r i n₀) f.cura 8 (cur + 16#64).toNat)
+/-- **`ParkInv` from the pool's clauses**: the mappings (K2, `mapped_upto`) from the parking bytes mapped in memory
+at the run's start with no buffered entry unmapping them (`h0`), none of them the library's (`hown`), each library
+step before the first stop keeping them mapped (`hL`); `CURRENT` from its value at the parking and kept from there
+on (only the worker writes its `CURRENT`, in its start: `hkc`, from the footprints from `n₀` on,
+`keeps_move_feet`). -/
+theorem parkInv_of {i n₀ T : Nat} {f : PF} {rt : Runtime} {cur wp tb off : BitVec 64}
+    (h0 : MapInv (ParkMapB f rt cur wp tb off) (r.s 0))
+    (hown : ∀ m q, ParkMapB f rt cur wp tb off q → ¬ Call.own (r.s m).lib q)
+    (hL : ∀ m, NoStopBefore r T (m + 1) → LibKeepsAt lib Call Spawn r (ParkMapB f rt cur wp tb off) m)
+    (hb : rt.budget ≤ 2 ^ 64) (hc0 : WordAt (Vw r i n₀) f.cura 8 (cur + 16#64).toNat)
     (hkc : ∀ m, n₀ ≤ m → Lift.Keeps (InRange f.cura 8) (Vw r i m) (Vw r i (m + 1))) :
-    ParkInv Call r i f rt cur wp tb off n₀ where
-  mapF := mapped_run hSM (by decide) (fun _ h ↦ .inl h) mF
-  len := mapped_run hSM (by decide) (fun _ h ↦ .inr (.inl h)) mL
-  gen := mapped_run hSM (by decide) (fun _ h ↦ .inr (.inr (.inl h))) mG
+    ParkInv Call r i f rt cur wp tb off n₀ T where
+  mapF _ hN := mapped_upto h0 hown hL hN (by decide) fun _ h ↦ .inl h
+  len _ hN := mapped_upto h0 hown hL hN (by decide) fun _ h ↦ .inr (.inl h)
+  gen _ hN := mapped_upto h0 hown hL hN (by decide) fun _ h ↦ .inr (.inr (.inl h))
   cura := wordAt_from hc0 hkc
-  mFlag := mapped_run hSM (by decide) (fun _ h ↦ .inr (.inr (.inr (.inl h)))) mFl
-  mCura := mapped_run hSM (by decide) (fun _ h ↦ .inr (.inr (.inr (.inr (.inl h))))) mC
-  mCount := mapped_run hSM (by decide) (fun _ h ↦ .inr (.inr (.inr (.inr (.inr (.inl h)))))) mN
-  mPark := mapped_run hSM (by decide) (fun _ h ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))) mP
-  mErrno := mapped_run hSM (by decide) (fun _ h ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))) mE
-  stk := mapped_run hSM hb (fun _ h ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h)))))))) mS
+  mFlag _ hN := mapped_upto h0 hown hL hN (by decide) fun _ h ↦ .inr (.inr (.inr (.inl h)))
+  mCura _ hN := mapped_upto h0 hown hL hN (by decide) fun _ h ↦ .inr (.inr (.inr (.inr (.inl h))))
+  mCount _ hN := mapped_upto h0 hown hL hN (by decide) fun _ h ↦ .inr (.inr (.inr (.inr (.inr (.inl h)))))
+  mPark _ hN := mapped_upto h0 hown hL hN (by decide) fun _ h ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))
+  mErrno _ hN := mapped_upto h0 hown hL hN (by decide) fun _ h ↦
+    .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))
+  stk _ hN := mapped_upto h0 hown hL hN hb fun _ h ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h)))))))
 
 /-- **`ParkRun` at the pool's layout `L`** (POOL-INV (b)): the library's contracts from `LibModel` (`FutexCalls`,
 `ErrnoCalls` at `L.errnoOff`); `ParkLg` from `OwnApart (ThreadsOwn L)`, the stack at a parking being in `L.stack i`
@@ -202,7 +202,7 @@ theorem parkRun_of {k : Nat} {L : PoolLayout} {rt : Runtime} {i n₀ : Nat} {f :
     (hapC : ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i → ∀ q, InRange cur 8 q → ¬ Wf j m q)
     (hcown : ∀ m q, InRange cur 8 q → ¬ Call.own (r.s m).lib q)
     (hcnt0 : ∃ x, WordAt (Vw r i n₀) cur 8 x ∧ 2 ≤ x ∧ x + 2 < 2 ^ 63)
-    (I : ParkInv Call r i f rt cur L.wp (L.tls i).1 L.errnoOff n₀) :
+    (I : ParkInv Call r i f rt cur L.wp (L.tls i).1 L.errnoOff n₀ L.T) :
     ParkRun Call k r i f rt cur L.wp (L.tls i).1 L.errnoOff n₀ L.T := by
   obtain ⟨_, _, hC⟩ := hLM
   have hnf : (wframe f.sp).toNat + 80 ≤ 2 ^ 64 := by

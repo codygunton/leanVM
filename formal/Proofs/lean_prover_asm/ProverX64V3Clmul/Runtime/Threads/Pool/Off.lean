@@ -1088,7 +1088,8 @@ holds its clone (`Cnt`, `PPos`).
 a worker may start inside the run. The frame kept by the others (`frame`), the array word (`arr`) and the count kept
 by the others (`kc`) are asked only at moves before the first stop entry of a worker of the `T` threads
 (`NoStopBefore`): they come from the other threads' footprints, which the pool's invariant gives only before the
-first stop; nothing is said after it. The rest holds at every moment. -/
+first stop; nothing is said after it. So are the mappings and the accesses' conditions (`mapF`, `len`, `gen`, `a*`,
+`stk`, at moments before the first stop: K2, `Pool/Mapped.lean`). The rest holds at every moment. -/
 structure ParkHyp (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (rt : Runtime)
     (cur wp tb off : BitVec 64) (F : BitVec 64 → Prop) (n₀ T : Nat) : Prop where
   hp : Placed Closure0Closure1Closure12.code k
@@ -1104,12 +1105,12 @@ structure ParkHyp (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (
   stops : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels
   nwP : NoWrap f.p poolBytes
   nwF : (wframe f.sp).toNat + 80 ≤ 2 ^ 64
-  mapF : ∀ m, Mapped (Vw r i m) (wframe f.sp) 80
+  mapF : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (wframe f.sp) 80
   frame : ∀ m, NoStopBefore r T (m + 1) → ¬ Lift.IS r i m → RW f.sp (Vw r i m) (Vw r i (m + 1))
   lg : ∀ m, ParkLg Call f rt tb off (r.s m).lib
   fF : ∀ q, F q → ¬ StackR f rt q
-  len : ∀ m, Mapped (Vw r i m) (f.p + BitVec.ofNat 64 584) 8
-  gen : ∀ m, Mapped (Vw r i m) (f.p + BitVec.ofNat 64 0) 8
+  len : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (f.p + BitVec.ofNat 64 584) 8
+  gen : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (f.p + BitVec.ofNat 64 0) 8
   arr : ∀ m, NoStopBefore r T (m + 1) → WordAt (Vw r i m) (f.p + BitVec.ofNat 64 576) 8 wp.toNat
   cura : ∀ m, n₀ ≤ m → WordAt (Vw r i m) f.cura 8 (cur + 16#64).toNat
   cur2 : 2 < (cur + 16#64).toNat
@@ -1119,13 +1120,13 @@ structure ParkHyp (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (f : PF) (
   cown : ∀ m q, InRange cur 8 q → ¬ Call.own (r.s m).lib q
   capart : ∀ q, InRange cur 8 q → ¬ InRange (wp + f.q56 * 8#64 + 16#64) 1 q ∧ ¬ InRange f.cura 8 q ∧
     ¬ InRange (cur + 40#64) 4 q ∧ ¬ InRange (tb + off) 4 q ∧ ¬ StackR f rt q
-  aFlag : ∀ m, AccOk f F (Vw r i m) (wp + f.q56 * 8#64 + 16#64) 1
-  aCura : ∀ m, AccOk f F (Vw r i m) f.cura 8
-  aCount : ∀ m, AccOk f F (Vw r i m) cur 8
-  aPark : ∀ m, AccOk f F (Vw r i m) (cur + 40#64) 4
-  aErrno : ∀ m, AccOk f F (Vw r i m) (tb + off) 4
+  aFlag : ∀ m, NoStopBefore r T m → AccOk f F (Vw r i m) (wp + f.q56 * 8#64 + 16#64) 1
+  aCura : ∀ m, NoStopBefore r T m → AccOk f F (Vw r i m) f.cura 8
+  aCount : ∀ m, NoStopBefore r T m → AccOk f F (Vw r i m) cur 8
+  aPark : ∀ m, NoStopBefore r T m → AccOk f F (Vw r i m) (cur + 40#64) 4
+  aErrno : ∀ m, NoStopBefore r T m → AccOk f F (Vw r i m) (tb + off) 4
   palign : (cur + 40#64).toNat % 4 = 0
-  stk : ∀ m, Mapped (Vw r i m) (wframe f.sp - BitVec.ofNat 64 rt.budget) rt.budget
+  stk : ∀ m, NoStopBefore r T m → Mapped (Vw r i m) (wframe f.sp - BitVec.ofNat 64 rt.budget) rt.budget
   al : f.sp.toNat % 16 = 0
   nb : rt.budget ≤ (wframe f.sp).toNat
 
@@ -1284,26 +1285,27 @@ theorem cut_step {h : Bool} {m : Nat} (hm : n₀ ≤ m) (hN : NoStopBefore r T (
     Lift.QuietAt r i F m ∧ PPos k r i f rt cur wp tb off F x n₀ (m + 1) := by
   have hp := H.hp
   have hnf := H.nwF
+  have hN' : NoStopBefore r T m := fun x hx ↦ hN x (by omega)
   subst hj
   rcases cutRegs_mem h2 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact after_keep H hc (after_eq (F' := FC F cur) H ht hr htb hIS
-      (stepLen hp H.hlib H.nwP (.inl rfl) h1 (H.len m)) fun u ⟨hu, h13⟩ ↦ chain70 hp hnf hu (h13.trans h2.2))
+      (stepLen hp H.hlib H.nwP (.inl rfl) h1 (H.len m hN')) fun u ⟨hu, h13⟩ ↦ chain70 hp hnf hu (h13.trans h2.2))
   · exact after_keep H hc (after_eq (F' := FC F cur) H ht hr htb hIS (step72 hp H.hlib H.nwP h1 (H.arr m hN))
       fun u ⟨hu, h13, hax⟩ ↦ chain73 hp hnf hu (h13.trans h2.2) hax)
   · exact after_keep H hc (after_eq H ht hr htb hIS
-      (step75 hp H.hlib hnf h1 h2 (accOk_fc (H.aFlag m) fun q hq ↦ (H.capart q hq).1))
+      (step75 hp H.hlib hnf h1 h2 (accOk_fc (H.aFlag m hN') fun q hq ↦ (H.capart q hq).1))
       fun u ⟨hu, h13⟩ ↦ .done _ (.cut 76 hu ⟨by decide, h13⟩ rfl))
-  · exact after_keep H hc (after_eq (F' := FC F cur) H ht hr htb hIS (step76 hp H.hlib H.nwP h1 (H.gen m))
+  · exact after_keep H hc (after_eq (F' := FC F cur) H ht hr htb hIS (step76 hp H.hlib H.nwP h1 (H.gen m hN'))
       fun u ⟨hu, h13⟩ ↦ chain77 hp hnf hu (h13.trans h2.2))
   · exact after_keep H hc (after_eq H ht hr htb hIS
-      (step80 hp H.hlib hnf h1 h2 (accOk_fc (H.aCura m) fun q hq ↦ (H.capart q hq).2.1) (H.cura m hm))
+      (step80 hp H.hlib hnf h1 h2 (accOk_fc (H.aCura m hN') fun q hq ↦ (H.capart q hq).2.1) (H.cura m hm))
       fun u ⟨hu, h13, h12⟩ ↦ chain81 hp hnf hu h13 h12 H.cur2)
   · -- 83: the count's `lock incq`, the clone taken
-    obtain ⟨hq, hP⟩ := after_eq (F' := F) H ht hr htb hIS (step83 hp H.hlib hnf h1 h2 (H.aCount m))
+    obtain ⟨hq, hP⟩ := after_eq (F' := F) H ht hr htb hIS (step83 hp H.hlib hnf h1 h2 (H.aCount m hN'))
       fun u ⟨hu, h13, h12⟩ ↦ chain84 hp hnf hu h13 h12
     refine ⟨hq, hP ?_⟩
     obtain ⟨hb0, hb1, l, -, -, -, hfl, hw, -⟩ := Start.rmw_mem H.hsys H.hsp H.hlib hp code83 incStep83.1 hIS.2 ht hr
-      h1.pc (by rw [show BitVec.ofInt 64 16 = 16#64 by decide]; exact h2.2) (H.aCount m).1 (H.aCount m).2.1
+      h1.pc (by rw [show BitVec.ofInt 64 16 = 16#64 by decide]; exact h2.2) (H.aCount m hN').1 (H.aCount m hN').2.1
     have hx0 : WordAt (r.s m).mem cur 8 x := by
       rw [← view_nil (lib := lib) (Call := Call) (Spawn := Spawn) hb0]; exact hc
     obtain ⟨hv, -, -⟩ := Start.cnt_inc (m := { t.st.data with dmem := (r.s m).mem }) hx0 (by omega)
@@ -1312,16 +1314,16 @@ theorem cut_step {h : Bool} {m : Nat} (hm : n₀ ≤ m) (hN : NoStopBefore r T (
     rw [show Vw r i (m + 1) = (r.s (m + 1)).mem from view_nil hb1, ← hv]
     exact hw
   · exact after_keep H hc (after_eq H ht hr htb hIS
-      (step86 hp H.hlib hnf h1 h2 (accOk_fc (H.aPark m) fun q hq ↦ (H.capart q hq).2.2.1))
+      (step86 hp H.hlib hnf h1 h2 (accOk_fc (H.aPark m hN') fun q hq ↦ (H.capart q hq).2.2.1))
       fun u ⟨hu, h12⟩ ↦ chain87 hp hnf hu h12)
   · -- 89: the count's `lock decq`, the clone dropped
     obtain ⟨hq, hP⟩ := after_eq (F' := F) H ht hr htb hIS
-      (step89 hp H.hlib hnf h1 h2 (H.aCount m) hc (by show 2 ≤ x + 1; omega))
+      (step89 hp H.hlib hnf h1 h2 (H.aCount m hN') hc (by show 2 ≤ x + 1; omega))
       fun u ⟨hu, hz⟩ ↦ chain90 hp hnf hu hz
     refine ⟨hq, hP ?_⟩
     obtain ⟨hb0, hb1, l, -, -, -, hfl, hw, -⟩ := Start.rmw_mem H.hsys H.hsp H.hlib hp code89 decStep89.1 hIS.2 ht hr
-      h1.pc (by rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]; exact h2) (H.aCount m).1
-      (H.aCount m).2.1
+      h1.pc (by rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]; exact h2) (H.aCount m hN').1
+      (H.aCount m hN').2.1
     have hx0 : WordAt (r.s m).mem cur 8 (x + 1) := by
       rw [← view_nil (lib := lib) (Call := Call) (Spawn := Spawn) hb0]; exact hc
     obtain ⟨hv, -⟩ := Start.cnt_dec (m := { t.st.data with dmem := (r.s m).mem }) hx0 (by omega) decStep89.2 hfl
@@ -1330,26 +1332,27 @@ theorem cut_step {h : Bool} {m : Nat} (hm : n₀ ≤ m) (hN : NoStopBefore r T (
     rw [show Vw r i (m + 1) = (r.s (m + 1)).mem from view_nil hb1, ← hv]
     exact hw
   · exact after_keep H hc (after_eq (F' := FC F cur) H ht hr htb hIS
-      (stepLen hp H.hlib H.nwP (.inr rfl) h1 (H.len m)) fun u ⟨hu, h13⟩ ↦ chain96 hp hnf hu (h13.trans h2.2))
+      (stepLen hp H.hlib H.nwP (.inr rfl) h1 (H.len m hN')) fun u ⟨hu, h13⟩ ↦ chain96 hp hnf hu (h13.trans h2.2))
   · exact after_keep H hc (after_eq (F' := FC F cur) H ht hr htb hIS (step98 hp H.hlib H.nwP h1 (H.arr m hN))
       fun u ⟨hu, h13, hcx⟩ ↦ chain99 hp hnf hu (h13.trans h2.2) hcx)
   · exact after_keep H hc (after_eq H ht hr htb hIS
-      (step102 hp H.hlib hnf h1 h2 (accOk_fc (H.aFlag m) fun q hq ↦ (H.capart q hq).1))
+      (step102 hp H.hlib hnf h1 h2 (accOk_fc (H.aFlag m hN') fun q hq ↦ (H.capart q hq).1))
       fun u ⟨hu, h13⟩ ↦ .done _ (.cut 103 hu ⟨by decide, h13⟩ rfl))
-  · exact after_keep H hc (after_eq (F' := FC F cur) H ht hr htb hIS (step103 hp H.hlib H.nwP h1 (H.gen m))
+  · exact after_keep H hc (after_eq (F' := FC F cur) H ht hr htb hIS (step103 hp H.hlib H.nwP h1 (H.gen m hN'))
       fun u ⟨hu, h13, h12⟩ ↦ chain104 hp hnf hu (h13.trans h2.2) ⟨hm, Nat.lt_succ_self _⟩ h12)
   · exact after_keep H hc (after_eq H ht hr htb hIS
-      (step154 hp H.hlib hnf h1 h2 (accOk_fc (H.aPark m) fun q hq ↦ (H.capart q hq).2.2.1))
+      (step154 hp H.hlib hnf h1 h2 (accOk_fc (H.aPark m hN') fun q hq ↦ (H.capart q hq).2.2.1))
       fun u ⟨hu, h12, h13⟩ ↦ chain155 hp hnf hu h12 h13)
   · exact after_keep H hc (after_eq H ht hr htb hIS
-      (step160 hp H.hlib hnf h1 h2 (accOk_fc (H.aPark m) fun q hq ↦ (H.capart q hq).2.2.1))
+      (step160 hp H.hlib hnf h1 h2 (accOk_fc (H.aPark m hN') fun q hq ↦ (H.capart q hq).2.2.1))
       fun u ⟨hu, h12, h13, hz⟩ ↦ chain161 hp hnf hu h12 h13 hz H.palign)
   · exact after_keep H hc (after_eq H ht hr htb hIS
-      (step177 hp H.hlib hnf h1 h2 (accOk_fc (H.aErrno m) fun q hq ↦ (H.capart q hq).2.2.2.1))
+      (step177 hp H.hlib hnf h1 h2 (accOk_fc (H.aErrno m hN') fun q hq ↦ (H.capart q hq).2.2.2.1))
       fun u ⟨hu, h12, h13, hz⟩ ↦ chain178 hp hnf hu h12 h13 hz)
 
 /-- **The call of `__errno_location`**, the clone held: the count kept. -/
-theorem ecall_step {m : Nat} {t : Thr MachineState} (ht : (r.s m).thr i = some t) (hr : t.mode = .run)
+theorem ecall_step {m : Nat} (hN : NoStopBefore r T m) {t : Thr MachineState} (ht : (r.s m).thr i = some t)
+    (hr : t.mode = .run)
     (htb : t.tb = tb) (hIS : Lift.IS r i m)
     (h1 : PCall k f.sp (Kraken.label! "__errno_location") 177 (view t.st (Vw r i m)))
     (h2 : PK f (view t.st (Vw r i m))) (h3 : reg t.st.data .r12 = cur) (h4 : reg t.st.data .r13 = cur + 40#64)
@@ -1358,7 +1361,7 @@ theorem ecall_step {m : Nat} {t : Thr MachineState} (ht : (r.s m).thr i = some t
   subst htb
   have hs := errno_stepAt (Lg := ParkLg Call f rt t.tb off) (F := FC F cur) (tb := t.tb) H.EC H.herr H.hne h1 h2
     (fun _ _ _ _ _ _ _ hS ↦ (H.hns _ _ _ _ _ _ hS).2 h1.1) (fun g h ↦ ⟨h.1, fun q hq ↦ h.2 q (.inl hq)⟩)
-    (H.stk m) H.al H.nb H.nwF (fun q hF hq ↦ fc_stack H hF (stackR_of H.nwF (.inl hq)))
+    (H.stk m hN) H.al H.nb H.nwF (fun q hF hq ↦ fc_stack H hF (stackR_of H.nwF (.inl hq)))
   obtain ⟨hq, l, m₁, hl, ⟨hpa, hax, hcs, hfr⟩, hat, -⟩ :=
     stepAt_runL (s := view t.st (Vw r i m)) H.hsys H.hsp ht hr ⟨rfl, fun _ _ ↦ rfl⟩ hs hIS (H.lg _) (H.lg _)
   refine ⟨quiet_fc hq, .here true _ hl hr rfl ?_ (cnt_keep hc (keeps_of_quiet H hq))⟩
@@ -1378,7 +1381,7 @@ theorem apart_acc (hnf : (wframe f.sp).toNat + 80 ≤ 2 ^ 64) {a : BitVec 64} {n
   rcases hap with h | h <;> bv_omega
 
 /-- **A step at the futex wait**, the clone held: it sleeps, wakes for no reason, or returns to 174; the count kept. -/
-theorem fut_step {m : Nat} {t : Thr MachineState} (ht : (r.s m).thr i = some t)
+theorem fut_step {m : Nat} (hN : NoStopBefore r T m) {t : Thr MachineState} (ht : (r.s m).thr i = some t)
     (hba : (∃ a, t.mode = .asleep a) → (r.s m).buf i = [])
     (htb : t.tb = tb) (hIS : Lift.IS r i m) (hfa : FutAt k f cur (view t.st (Vw r i m))) (hc : Cnt r i cur x true m) :
     Lift.QuietAt r i F m ∧ PPos k r i f rt cur wp tb off F x n₀ (m + 1) := by
@@ -1415,7 +1418,7 @@ theorem fut_step {m : Nat} {t : Thr MachineState} (ht : (r.s m).thr i = some t)
     have hz' : Z24 f (r.s m).mem := hm ▸ hz
     obtain ⟨hpa, hcs, hfr⟩ := fut_ret_pat hc' hpk' hret
       (fun q hq ↦ (H.lg m).2 q (.inl (stackR_of H.nwF (.inr hq))))
-      (fun q hq ↦ apart_acc H.nwF (htb ▸ H.aErrno m) hq) H.nb H.nwF
+      (fun q hq ↦ apart_acc H.nwF (htb ▸ H.aErrno m hN) hq) H.nb H.nwF
     have hso := hret.2.2.1
     have hQ : Lift.QuietAt r i (FC F cur) m := by
       refine ⟨fun q ⟨hF, hown⟩ ↦ ?_, fun e he ↦ by rw [hS] at he; simp [Sys.set] at he⟩
@@ -1426,7 +1429,7 @@ theorem fut_step {m : Nat} {t : Thr MachineState} (ht : (r.s m).thr i = some t)
       · have h1 : InRange (rspOf (view t.st (r.s m).mem).data - BitVec.ofNat 64 rt.budget) rt.budget q := hq
         rw [hc'.2.2.1] at h1
         exact fc_stack H hF (stackR_of H.nwF (.inl h1))
-      · exact hF.elim (fun hF ↦ (H.aErrno m).2.2.2 q hF (htb ▸ hq))
+      · exact hF.elim (fun hF ↦ (H.aErrno m hN).2.2.2 q hF (htb ▸ hq))
           fun hF ↦ (H.capart q hF).2.2.2.1 (htb ▸ hq)
       · exact hown (by rw [hS]; exact hq)
       · exact hown (by rw [hS]; exact hq)
@@ -1489,11 +1492,12 @@ theorem ppos_step {m : Nat} (hm : n₀ ≤ m) (hst : ¬ StopAt r i m) (hbk : ¬ 
         exact ⟨fun _ ↦ h.1, h.2⟩
       | ecall h1 h2 h3 h4 h5 hb =>
         subst hb
-        have h := ecall_step (n₀ := n₀) H ht hr htb hIS h1 h2 h3 h4 h5 hc
+        have h := ecall_step (n₀ := n₀) H (fun x hx ↦ hN x (by omega)) ht hr htb hIS h1 h2 h3 h4 h5 hc
         exact ⟨fun _ ↦ h.1, h.2⟩
       | fut h1 h2 h3 h4 h5 h6 hb =>
         subst hb
-        have h := fut_step (n₀ := n₀) H ht (fun ⟨_, ha⟩ ↦ by rw [hr] at ha; cases ha) htb hIS
+        have h := fut_step (n₀ := n₀) H (fun x hx ↦ hN x (by omega)) ht (fun ⟨_, ha⟩ ↦ by rw [hr] at ha; cases ha)
+          htb hIS
           ⟨h1, h2, h3, h4, h5, h6⟩ hc
         exact ⟨fun _ ↦ h.1, h.2⟩
       | stop h => exact absurd ⟨t, ht, h⟩ hst
@@ -1506,7 +1510,7 @@ theorem ppos_step {m : Nat} (hm : n₀ ≤ m) (hst : ¬ StopAt r i m) (hbk : ¬ 
         (cnt_keep hc (H.kc m hm hN hIS))⟩
   | wait t ht hmode htb hb hfa hc =>
     by_cases hIS : Lift.IS r i m
-    · have h := fut_step (n₀ := n₀) H ht (fun _ ↦ hb) htb hIS hfa hc
+    · have h := fut_step (n₀ := n₀) H (fun x hx ↦ hN x (by omega)) ht (fun _ ↦ hb) htb hIS hfa hc
       exact ⟨fun _ ↦ h.1, h.2⟩
     · obtain ⟨hk, hbk'⟩ := idle_keeps hIS ht
       have hfr := frame_of_rw (H.frame m hN hIS)
@@ -1603,7 +1607,8 @@ theorem park_run {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {r
   obtain ⟨x, hx0, hx, hx63⟩ := H.cnt0
   have h0 : PPos k r i f rt cur wp tb off F x n₀ n₀ :=
     .here false t₀ ht₀ hr₀ htb
-      (.cut 69 ⟨hpc, hrsp, ⟨h14, hbx, hbp, hdf, H.mapF n₀, h16, h56, hw ▸ h64⟩⟩ ⟨by decide, hw.symm⟩ rfl) hx0
+      (.cut 69 ⟨hpc, hrsp, ⟨h14, hbx, hbp, hdf, H.mapF n₀ (fun x hx ↦ hN x (by omega)), h16, h56, hw ▸ h64⟩⟩
+        ⟨by decide, hw.symm⟩ rfl) hx0
   have hb0 : ¬ Back k r i n₀ := fun ⟨t', ht', hb⟩ ↦ by
     rw [ht₀] at ht'; cases ht'
     rw [hpc] at hb
