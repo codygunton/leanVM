@@ -561,7 +561,12 @@ blocks and `ok` (its contract does not say).
 **Left, in order:**
 1. `WorkerHyp.off` and `OffBuf` from PoolOff's `worker_off_park`/`worker_off_start`/`off_foot` (`Pool/Off.lean`):
    the Back clause now also asks `WRegs` (from a parking `wregs_back`; from the start `StartOff` and the walk
-   51 → 55/195). Then `hoff` of `worker_hC`/`workers_hC`.
+   51 → 55/195). Then `hoff` of `worker_hC`/`workers_hC`. PoolOff3's notes (on main): the parking's Back clause is
+   `park_back_r13` then `wregs_back`; `worker_off_park` gives the quiet part and RSP/R14; the two take `ParkHyp` with
+   different `F` (`InRange p 8`, `WordByte p`): ask it twice or with an `F` covering both. `off_foot`'s parking case
+   is `park_buf` with `B := frame ∨ Bo`, `F := ¬ B`, so `Bo` must contain `ParkWr` and `CURRENT`'s 8 bytes (the
+   `AccOk` fields and `fF`). The start's case: `worker_off_start` takes `StartPcOff`, `RefusedOff` and `hk`; what the
+   start leaves buffered is open (`POOLOFF-HANDOFF.md`).
 2. `hwk` (`Woken`) from `Start.once_mem`/`Start.once_buf` (ThreadStart11, not on main yet).
 3. `site0_rely`'s remaining per-move premises, site and setup obligations: `hKo`, `hLo`, `hKw`, `hLw` (the mover's
    writes and the library's bytes apart from `OpenKeep` and the slots: the footprints `WrS`/`Wo` and the layout),
