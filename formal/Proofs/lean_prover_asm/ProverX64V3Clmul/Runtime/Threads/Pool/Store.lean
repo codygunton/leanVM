@@ -149,6 +149,7 @@ theorem store_stepS {j : Nat} {r : Reg64} {d : Int64} (hj : Host.prog[j]? = some
   simp only [storeZero, Directive.interp, Instr.interp, AllS, Kraken.X64.Operation.interp, Operand.interp,
     MachineData.set, MachineData.store, Kraken.require_access]
   unfold operandAddr at ha
+  dsimp only at ha
   rw [ha]
   have h8 : (a.toFin.castSucc : Nat) + (UInt64.ofNat Width.W64.bytes).toNat ≤ UInt64.size := by
     simpa [Width.bytes, UInt64.size] using hnw

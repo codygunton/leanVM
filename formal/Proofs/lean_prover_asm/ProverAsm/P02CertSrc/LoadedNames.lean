@@ -45,9 +45,13 @@ def exprLabels : ConstExpr → List Label
   | .int64 _ | .after_current_instruction => []
   | .add a b | .sub a b => exprLabels a ++ exprLabels b
 
+/-- By pattern, so that Lean refuses this definition if `AddrExpr` gets a field. -/
+def addrLabels : AddrExpr → List Label
+  | ⟨_, _, d⟩ => exprLabels d
+
 def rmLabels {w : Width} : RegOrMem w → List Label
   | .reg _ => []
-  | .mem a => exprLabels a.disp
+  | .mem a => addrLabels a
 
 def opdLabels {w : Width} : Operand w → List Label
   | .regOrMem a => rmLabels a
@@ -60,7 +64,7 @@ def cntLabels : ShiftCountExpr → List Label
 def relLabels : RelRegOrMem → List Label
   | .rel e => exprLabels e
   | .reg _ => []
-  | .mem a => exprLabels a.disp
+  | .mem a => addrLabels a
 
 /-- The labels in the operands, for each form. -/
 def operationLabels {w : Width} : Operation w → List Label
@@ -72,7 +76,7 @@ def operationLabels {w : Width} : Operation w → List Label
   | .cmovcc _ _ s | .adcx _ s | .adox _ s | .mulx _ _ s | .tzcnt _ s | .lzcnt _ s | .bsf _ s | .bsr _ s | .popcnt _ s
   | .shlx _ s _ | .shrx _ s _ | .sarx _ s _ | .bzhi _ s _ | .andn _ _ s | .pdep _ _ s | .pext _ _ s
   | .blsr _ s => rmLabels s
-  | .lea _ a | .lock _ a | .prefetch _ a => exprLabels a.disp
+  | .lea _ a | .lock _ a | .prefetch _ a => addrLabels a
   | .imul d s t => (match d with
       | some d => rmLabels d
       | none => []) ++ rmLabels s ++ opdLabels t
@@ -87,8 +91,7 @@ def operationLabels {w : Width} : Operation w → List Label
 /-- **The labels in the operands of an instruction.** -/
 def instrLabels : Instr → List Label
   | .regular _ _ o => operationLabels o
-  | .avx _ _ o => ((avxMapMem (m := StateM (List AddrExpr)) (fun a ↦ do modify (a :: ·); pure a) o).run []).2.flatMap
-      fun a ↦ exprLabels a.disp
+  | .avx _ _ o => ((avxMapMem (m := StateM (List AddrExpr)) (fun a ↦ do modify (a :: ·); pure a) o).run []).2.flatMap addrLabels
 
 /-- The labels that the sections define. -/
 def secLabels (secs : List (FlatSec Instr ConstExpr)) : List Label := secs.flatMap fun s ↦ progLabels s.prog
