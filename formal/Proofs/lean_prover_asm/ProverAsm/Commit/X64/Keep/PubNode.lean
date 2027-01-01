@@ -358,7 +358,7 @@ theorem callIn_node {rt : Runtime} {Ss kq Sc S0 : Nat} {σ : RtState} {m0 m m1 :
       show ((((C.m0.regs.set64 .rsi _).set64 .rdx _).set64 .rcx _).get64 .rcx).toNat = _
       rw [get64_set64_self, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (g 31).isLt]
     have hcp := Absorb.completePre h1 (Sc := C.S) (by rw [hxC.stack_eq]; exact hSc)
-      (d1 := { C.m0 with dmem := st.data.dmem, regs := R }) hxC.pre.df (fun _ _ h ↦ h) (hsp.trans hr1)
+      (d1 := { C.m0 with dmem := st.data.dmem, regs := R }) hxC.pre.df.df (fun _ _ h ↦ h) (hsp.trans hr1)
       (fun _ _ _ ↦ rfl) (st1 := B) rfl rfl (Absorb.apre_b h1) (σ := σ) (d := m1) (fun h ↦ by cases h)
       (fun f hf ↦ Option.some.inj hf) hpos (level := (g 24).toNat) (f := (g 33).toNat - (g 41).toNat)
       (n := (g 31).toNat) (hdi.trans hp1) ha1 ha2 ha3 hcL hpow hal hin (hmore 64 hfl).2
