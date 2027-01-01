@@ -135,7 +135,7 @@ end
 
 public section
 
-variable [Host] {k kt : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {Stp : MachineState → Prop} {k kt : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
 /-- **`drain`'s precondition**, at its call from the frame's base with RDI the `Pool`: the job
@@ -241,7 +241,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
     (hSd : Sd + drainFrame ≤ Sc) (h24 : 24 ≤ Sd) (hbud : rt.budget ≤ Sd) (hpre : FillTabPre rt S Sc σ X lines r m0)
     {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {lo hi : BitVec 64} {R : Nat} {dz : DataMem} {st : MachineState} (hT : 2 ≤ X.T)
     (h : AtDisp 159 k rt S σ X lines r m0 σc linesc lo hi R dz st) :
-    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
+    Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) st := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)

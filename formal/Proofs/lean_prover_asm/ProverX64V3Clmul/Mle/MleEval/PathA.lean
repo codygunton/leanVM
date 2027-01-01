@@ -27,12 +27,12 @@ open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
 @[expose] public section
 
-/-- The end of a run of `mle_eval` from `m0`: back with `MleEvalParPost`, or at a stop. -/
-def Goal [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+/-- The end of a run of `mle_eval` from `m0`: back with `MleEvalParPost`, or at a stop of `Stp`. -/
+def Goal [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (table : List K) (point : List E) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     MleEvalParPost rt S σ T pool wp cell sc table point m0 st.data) ∨
-    AllocStopIf (FewThreads T ∧ table.length = 2 ^ point.length) st
+    Stp st
 
 /-- The table zero-padded to `2^|point|` words. -/
 def padA (table : List K) (n : Nat) : Array K := Array.ofFn (n := 2 ^ n) fun i ↦ table.getD i.val 0
@@ -62,14 +62,14 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {Stp : MachineState → Prop} {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {table : List K} {point : List E} {m0 : MachineData}
 
 /-- **No coordinate**: from `L43`, the value `table[0]` at the result and `ret`. -/
 theorem pathA (hp : Placed code k) (hS : 160 ≤ S)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     {st : MachineState} (H : AtHead k m0 56 st) (hn0 : (reg m0 .r8).toNat = 0) :
-    Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell sc table point m0) st := by
+    Eventually (step1 Host.exe) (Goal Stp rt S σ T pool wp cell sc table point m0) st := by
   have hpre' := hpre
   obtain ⟨hdf0, -, hrt, -, htab, hlen, -, hpl, -, hmo, -, -, -, hrg, -, -, -, -, -, -, -⟩ := hpre'
   have hst : StackOk m0 S := hrt.1

@@ -51,7 +51,7 @@ theorem ood_entry_first (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.co
   refine ood_entry_genW hW hSx h e hq hdf fun σ1 m2 pre hQ ↦ ?_
   have hr := hAR σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 (by rw [mask_inst]; exact pre)
   rw [mask_inst] at hr
-  exact (firstAt_iff.2 hr).mono fun s hs ↦ hs.imp_left (hQ s)
+  exact (firstAt_iff.2 hr).mono fun s hs ↦ hs.imp_left fun h ↦ (hQ s h).1
 
 end
 

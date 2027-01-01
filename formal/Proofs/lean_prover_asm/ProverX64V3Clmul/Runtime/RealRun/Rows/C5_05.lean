@@ -23,7 +23,7 @@ def rowC5_05 : Row :=
         ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed#3" a.id ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code, ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed#4" a.id ProverX64V3Clmul.Commit.MerkleBuilderFinish.code,
         ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed#5" a.id ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code, ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed#6" a.id ProverX64V3Clmul.Commit.MerkleProgressClosure02.code],
       runtimePremises a.id,
-      [.notChecked "eq" "free: rt and its budget, a model choice", .notChecked "BcmpSpecDf" "a contract over all states",
+      [.notChecked "budget" "free: rt and its budget, a model choice", .notChecked "BcmpSpecDf" "a contract over all states",
         .notChecked "le" "free: Sw, a stack of the model, chosen at least jobStack S0",
         atStop a.id "le#2" (fun _ ↦ decide (ProverAsm.Commit.X64.Keep.commitStack 2048 ≤ oodStack)) (fun _ ↦ "") "S0 = 2048, S = 40000"],
       commitStartPremises a.id,
