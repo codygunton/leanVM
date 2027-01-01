@@ -169,6 +169,7 @@ theorem common_trX {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp 
     have hw := in_wide hq (by decide)
     hoff q (ko_workers hw) (hX.workers q hw)
   dtors := hD
+  gotNoWrap := h.gotNoWrap
 
 theorem box_trX (h : StartBox d box tp dp p num) : StartBox d' box tp dp p num where
   handle := wa_tr h.handle (by decide) fun q hq ↦

@@ -177,7 +177,8 @@ def startEntryB [Host] (s : Stop) : List (String × Bool) :=
     ("StartHandle", startHandleB s), ("StartRecord", startRecordB s),
     ("count", mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8)),
     ("workers", mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8),
-    ("DTORS", mappedAtB s (addrOf dtorsKeyLabel) 8), ("df", dfB s)]
+    ("DTORS", mappedAtB s (addrOf dtorsKeyLabel) 8),
+    ("gotNoWrap", threadSyms.all fun l ↦ decide ((gotAddr l).toNat + 8 ≤ 2 ^ 64)), ("df", dfB s)]
 
 /-- **`StartStackApart`'s regions** that the record fixes (the box, the closure's data, the workers' array, the
 record's words, the handle's `ArcInner`, the name's copied bytes, `DTORS`, the thread-local words), each apart from

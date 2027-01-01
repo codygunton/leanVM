@@ -111,17 +111,19 @@ theorem envG_wf {u : MachineData} {l : Label} (hf : Mapped u.dmem b n) (hnw : No
     | 1, _, _, _ => exact absurd (List.mem_singleton_self 1) hro
     | _ + 2, _, hb, _ => simp at hb
 
-/-- **A call through `l`'s GOT slot** (`callq *l@GOTPCREL(%rip)` at directive `i`, the walk from `cGot l n o` a single
-`CallLeaf`): one step that reads the frame and the slot and writes only the frame, to `l`'s label with the return
-address `i + 1` (`retOf`), RSP 8 lower, every other register and the direction flag kept, and no byte changed but the
-return address's 8. -/
-theorem got_call {l : Label} {S' : SState} (hp : Placed code k)
+/-- **A call through `l`'s GOT slot, its step at a place `Ok`** (`callq *l@GOTPCREL(%rip)` at directive `i`, the walk
+from `cGot l n o` a single `CallLeaf`; every directive of the code but `i + 1` a place of `Ok`): one step that reads
+the frame and the slot and writes only the frame, to `l`'s label with the return address `i + 1` (`retOf`), RSP 8
+lower, every other register and the direction flag kept, and no byte changed but the return address's 8. -/
+theorem got_callOk {Ok : Int64 → Prop} {l : Label} {S' : SState} (hp : Placed code k)
     (hw : run code jt [i + 1] i (cGot l n o) = some [⟨[], S', .call l (i + 1)⟩]) (hc : CallLeaf S' o) (ho : 8 ≤ o)
     {u : MachineState} (hpc : u.pc = Host.addrOf (k + i)) (hsp : rspOf u.data = b + BitVec.ofNat 64 o)
     (hf : Mapped u.data.dmem b n) (hnw : NoWrap b n)
     (hslot : WordAt u.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat)
-    (hg : Mapped u.data.dmem (gotAddr l) 8) (hgn : NoWrap (gotAddr l) 8) (hap : Apart b n (gotAddr l) 8) :
-    Eventually (step1AccP (fun q ↦ InRange b n q ∨ InRange (gotAddr l) 8 q) (InRange b n)) (fun st ↦
+    (hg : Mapped u.data.dmem (gotAddr l) 8) (hgn : NoWrap (gotAddr l) 8) (hap : Apart b n (gotAddr l) 8)
+    (hok : ∀ j, j ∉ [i + 1] → j < code.length → Ok (Host.addrOf (k + j))) :
+    Eventually (fun s P ↦ step1Acc (fun q ↦ InRange b n q ∨ InRange (gotAddr l) 8 q) (InRange b n) Host.exe s P ∧
+      Ok s.pc) (fun st ↦
       st.pc = Kraken.label! l ∧ retOf st.data = Host.addrOf (k + (i + 1)) ∧
       rspOf st.data = rspOf u.data - 8#64 ∧ (∀ r, r ≠ .rsp → reg st.data r = reg u.data r) ∧
       st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange b n) ∧
@@ -140,9 +142,10 @@ theorem got_call {l : Label} {S' : SState} (hp : Placed code k)
       (show WordAt u.data.dmem (gotAddr l + 0#64) 8 _ by rw [BitVec.add_zero]; exact hslot) (by decide)
       (by simp [Sym.eval]))
   have hn : n ≤ 2 ^ 64 := by unfold NoWrap at hnw; omega
-  refine (eventually_keepOk (walk_thenP (R := fun st ↦ (st.pc = Kraken.label! l ∧ retOf st.data = Host.addrOf (k + (i + 1))) ∧
-      Match (envG k i b n l u.data) S' st.data) hp hw hwf ⟨rfl, trivial⟩ (fun r b' n' hb j hj ↦ ?_)
-    (fun r b' n' hb hro j hj ↦ ?_) hpc hm ⟨fun st ⟨hs, _, hq⟩ ↦ .done st ⟨hq, hs⟩, trivial⟩)).monoR
+  refine (eventually_keepOk (walkOk (C := (· ∉ [i + 1])) (Q := fun st ↦
+      (st.pc = Kraken.label! l ∧ retOf st.data = Host.addrOf (k + (i + 1))) ∧ Match (envG k i b n l u.data) S' st.data)
+    hp hw hwf (fun r b' n' hb j hj ↦ ?_) (fun r b' n' hb hro j hj ↦ ?_) hpc hm ⟨rfl, trivial⟩
+    ⟨fun st ⟨hs, _, hq⟩ ↦ .done st ⟨hq, hs⟩, trivial⟩ (fun _ h ↦ h) hok (by simp))).monoR
     fun st ⟨⟨⟨hq1, hq2⟩, hs⟩, hso⟩ ↦ ⟨hq1, hq2, ?_⟩
   · match r, hb with
     | 0, hb => cases hb; exact .inl (LibcWitness.inRange_ofNat hj hn)
@@ -155,6 +158,21 @@ theorem got_call {l : Label} {S' : SState} (hp : Placed code k)
   · obtain ⟨h1, h2, h3, h4⟩ := callLeaf_end (E := envG k i b n l u.data) rfl rfl hc ho (fun _ ↦ rfl) rfl
       (fun _ _ ↦ rfl) hsp hs
     exact ⟨h1, h2, h3, hso, h4, fun j hj ↦ hs.kept_ro hwf _ (hf j hj)⟩
+
+/-- **A call through `l`'s GOT slot** (`got_callOk` at the program's places). -/
+theorem got_call {l : Label} {S' : SState} (hp : Placed code k)
+    (hw : run code jt [i + 1] i (cGot l n o) = some [⟨[], S', .call l (i + 1)⟩]) (hc : CallLeaf S' o) (ho : 8 ≤ o)
+    {u : MachineState} (hpc : u.pc = Host.addrOf (k + i)) (hsp : rspOf u.data = b + BitVec.ofNat 64 o)
+    (hf : Mapped u.data.dmem b n) (hnw : NoWrap b n)
+    (hslot : WordAt u.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat)
+    (hg : Mapped u.data.dmem (gotAddr l) 8) (hgn : NoWrap (gotAddr l) 8) (hap : Apart b n (gotAddr l) 8) :
+    Eventually (step1AccP (fun q ↦ InRange b n q ∨ InRange (gotAddr l) 8 q) (InRange b n)) (fun st ↦
+      st.pc = Kraken.label! l ∧ retOf st.data = Host.addrOf (k + (i + 1)) ∧
+      rspOf st.data = rspOf u.data - 8#64 ∧ (∀ r, r ≠ .rsp → reg st.data r = reg u.data r) ∧
+      st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange b n) ∧
+      (∀ j < n, (j < o - 8 ∨ o ≤ j) → st.data.dmem.get? (b + BitVec.ofNat 64 j) =
+        u.data.dmem.get? (b + BitVec.ofNat 64 j)) ∧ Mapped st.data.dmem b n) u :=
+  got_callOk hp hw hc ho hpc hsp hf hnw hslot hg hgn hap fun _ _ hj ↦ progPc_of hp hj
 
 /-- **A direct call** (`callq l@PLT` at directive `i`, the walk from `cPlt n o` a single `CallLeaf`): one step on the
 frame alone, to `l`'s label with the return address `i + 1`, RSP 8 lower, every other register and the direction flag

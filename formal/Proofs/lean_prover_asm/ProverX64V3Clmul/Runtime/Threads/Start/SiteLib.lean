@@ -181,9 +181,9 @@ theorem SiteOk.view_isSome
 /-- **A call of the C library by its `LibCallAt` contract, at the state a call instruction reached** (`got_then`'s
 and `plt_then`'s `hcall`): `stepAt_lib` with the contract's premises from the site (`SiteOk`) and the library in
 order (`hok`). The call's stack is in the thread's stack, which no state of the library owns (`hown`, from
-`OwnApart (ThreadsOwn L)`); its named bytes `Rl`, `Wl` are none of the library's either (`hRWo`), the named writes
-within `Wn` as the site gives them, none of `F` and none of the library's. The contract's `Pre` holds on every view
-(`hPre`). Its return is `LibBack`: the callee-saved registers kept,
+`OwnApart (ThreadsOwn L)`), and none of `F` (`hF`); its named bytes `Rl`, `Wl` are none of the library's either
+(`hRWo`), the named writes within `Wn` as the site gives them, none of `F` and none of the library's. The contract's
+`Pre` holds on every view (`hPre`). Its return is `LibBack`: the callee-saved registers kept,
 the direction flag clear, and the guarantee `Post` from some library state of `Lg`, on data whose registers are the
 site's but RSP. -/
 theorem lib_at {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
@@ -196,7 +196,8 @@ theorem lib_at {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G �
       (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', ∀ Q, Call.call tb g s Q → Q g' st'))
     (hspw : ∀ g (s : MachineState) g' st' o, s.pc = Kraken.label! l → ¬ Spawn tb g s g' st' o)
     (hok : ∀ g, Lg g → Call.ok g) (hown : ∀ g q, StkOf L i q → ¬ Call.own g q) (hRel : ∀ g m q, ¬ Rel g m q)
-    (hkeep : ∀ g g' m m', Post g g' m m' → ∀ q, Call.own g q → Call.own g' q) (hF : ∀ q, F q → ¬ StkOf L i q)
+    (hkeep : ∀ g g' m m', Post g g' m m' → ∀ q, Call.own g q → Call.own g' q)
+    (hF : ∀ q, F q → ¬ callStk u.data rt.budget q)
     (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o (Kraken.label! l) u st)
     (hRWo : ∀ g d, Lg g → R st.data.dmem d → ∀ q, Rl g (view st d).data q ∨ Wl g (view st d).data q →
       ¬ Call.own g q)
@@ -209,19 +210,21 @@ theorem lib_at {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G �
       ∃ g g' m, Lg g ∧ (∀ r, r ≠ .rsp → reg m r = reg u.data r) ∧ Post g g' m m') := by
   have hpc : st.pc = Kraken.label! l := hce.1
   -- its writes: the call's stack and the named writes
-  have hwr : ∀ g d, Lg g → R st.data.dmem d → ∀ q, libWr rt (Wl g) (view st d).data q → StkOf L i q ∨ Wn q :=
+  have hwr : ∀ g d, Lg g → R st.data.dmem d → ∀ q, libWr rt (Wl g) (view st d).data q →
+      callStk u.data rt.budget q ∨ Wn q :=
     fun g d hg hd q hq ↦ by
       rcases hq with hq | hq
-      · exact .inl ((hs.view_stack hy hce hd).2.2 q (by unfold scratch at hq; unfold scratchRet InRange at *; omega))
+      · exact .inl (scratch_callStk (m := (view st d).data) hce.2.2.1 hq)
       · exact .inr (hWn g d hg hd q hq)
   refine stepAt_lib (Rl := Rl) (Wl := Wl) (Rel := Rel) (Pre := Pre) (Post := Post)
-    (Wr := fun q ↦ StkOf L i q ∨ Wn q)
+    (Wr := fun q ↦ callStk u.data rt.budget q ∨ Wn q)
     (wl := (List.range (2 ^ 64)).map (BitVec.ofNat 64)) (hpc ▸ hl) (hpc ▸ hsys) hpc
     (fun g d g' st' o _ _ ↦ hspw g _ g' st' o hpc)
     (fun g d hg hd ↦ have h := hcall g (view st d) hg hpc
       ⟨fun q hq ↦ hwr g d hg hd q (h.1 q hq), h.2.1, h.2.2⟩) (fun g d hg hd ↦ ?_)
     hwr (fun q _ ↦ Site.mem_allAddrs q) (fun q hq h ↦ h.elim (hF q hq) (hWnF q hq))
-    (fun g hg q hq ↦ hq.elim (hown g q) (hWnO g hg q)) (fun g d g' m' _ _ h ↦ hkeep g g' _ m' h)
+    (fun g hg q hq ↦ hq.elim (fun h ↦ hown g q (hs.stk q h)) (hWnO g hg q))
+    (fun g d g' m' _ _ h ↦ hkeep g g' _ m' h)
     (fun g d g' st' hg hd hr ↦ ?_) hy.refl hy.lib
   · -- the contract's premises
     obtain ⟨hsk, hal, hsc⟩ := hs.view_stack hy hce hd
@@ -335,9 +338,10 @@ theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G 
       (∀ r, calleeSaved r = true → reg m' r = reg u.data r) ∧ m'.df = false ∧
       (∀ q, StkOf L i q → (u.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧
       ∃ g g' m, Lg g ∧ (∀ r, r ≠ .rsp → reg m r = reg u.data r) ∧ Post g g' m m') u :=
-  got_then hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hslot hg hgn hap hs.frame hK
+    got_then hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hslot hg hgn hap hs.frame hK
     (wl := allAddrs) (fun q _ ↦ Site.mem_allAddrs q) (fun q hq h ↦ hF q hq (hs.frame q h)) fun st h ↦
-    lib_at hy hl hsys hcall hspw hok hown hRel hkeep hF hs h (hRWo st h) (hWn st h) hWnF hWnO (hPre st h)
+    lib_at hy hl hsys hcall hspw hok hown hRel hkeep (fun q hq h ↦ hF q hq (hs.stk q h)) hs h (hRWo st h)
+      (hWn st h) hWnF hWnO (hPre st h)
 
 /-- **A direct call of `__tls_get_addr`, from the site to its return** (`plt_then` with `tls_at`): RAX the thread's
 block plus the offset in the `tls_index` at the site's RDI (kept, apart from the frame); the thread's `errno` word

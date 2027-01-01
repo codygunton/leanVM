@@ -171,18 +171,18 @@ theorem key_run {u : MachineState} (hu : TAt k fb 25 u) :
 /-- **After `pthread_setspecific`** (30, its result in EAX): a failure to 97, success to `CURRENT`'s store (35) with
 RAX `CURRENT`'s word in the block (R14) and R15 the handle's `Thread` (16 past its `ArcInner`). -/
 theorem spec_run {u : MachineState} (hu : TAt k fb 30 u) :
-    Eventually (TAcc fb) (fun st ↦ (TAt k fb 97 st ∧ (reg u.data .rax).setWidth 32 ≠ 0) ∨
+    Eventually (TAcc fb) (fun st ↦ (TAt k fb 97 st ∧ (reg u.data .rax).setWidth 32 ≠ 0 ∧ st.data.df = u.data.df) ∨
       (TAt k fb 35 st ∧ (reg u.data .rax).setWidth 32 = 0 ∧ reg st.data .rbx = reg u.data .rbx ∧
         reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13 ∧
         reg st.data .r14 = reg u.data .r14 ∧ reg st.data .r15 = 16#64 + reg u.data .r15 ∧
-        reg st.data .rax = reg u.data .r14 + addrOf currentDtpoffLabel)) u :=
+        reg st.data .rax = reg u.data .r14 + addrOf currentDtpoffLabel ∧ st.data.df = u.data.df)) u :=
   fwalk (ret := 0) hp wSpec hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
-        simpa [not_eval, zero32_eval] using hc.1⟩),
+        simpa [not_eval, zero32_eval] using hc.1, hs.df⟩),
       fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
         simpa [not_eval, zero32_eval] using hc.1, hs.regs .rbx _ rfl, hs.regs .r12 _ rfl, hs.regs .r13 _ rfl,
         hs.regs .r14 _ rfl, (hs.regs .r15 _ rfl).trans (by simp [Sym.eval, BinOp.apply]),
-        (hs.regs .rax _ rfl).trans (by simp [Sym.eval, BinOp.apply]; rfl)⟩), trivial⟩
+        (hs.regs .rax _ rfl).trans (by simp [Sym.eval, BinOp.apply]; rfl), hs.df⟩), trivial⟩
 
 /-- **After the name's pointer** (38, in RSI): no name to 58, else to its length's load (40). -/
 theorem name_run {u : MachineState} (hu : TAt k fb 38 u) :
@@ -262,14 +262,14 @@ theorem clos_run {u : MachineState} (hu : TAt k fb 67 u) :
 theorem key2_run {u : MachineState} (hu : TAt k fb 87 u) :
     Eventually (TAcc fb) (fun st ↦
       (TAt k fb 29 st ∧ reg u.data .rdi ≠ 0 ∧ Saved u.data st.data ∧ reg st.data .rdi = reg u.data .rdi ∧
-        reg st.data .rsi = 1#64) ∨
-      (TAt k fb 90 st ∧ reg u.data .rdi = 0 ∧ Saved u.data st.data)) u :=
+        reg st.data .rsi = 1#64 ∧ st.data.df = u.data.df) ∨
+      (TAt k fb 90 st ∧ reg u.data .rdi = 0 ∧ Saved u.data st.data ∧ st.data.df = u.data.df)) u :=
   fwalk (ret := 0) hp wKey2 hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
         simpa [not_eval, zero64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl, hs.regs .rdi _ rfl,
-        hs.regs .rsi _ rfl⟩),
+        hs.regs .rsi _ rfl, hs.df⟩),
       fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
-        simpa [not_eval, zero64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl⟩), trivial⟩
+        simpa [not_eval, zero64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl, hs.df⟩), trivial⟩
 
 /-- **After `lazy_init`** (91, the key in RAX): to `pthread_setspecific` (93, RDI the key, RSI `1`). -/
 theorem lazy_run {u : MachineState} (hu : TAt k fb 91 u) :

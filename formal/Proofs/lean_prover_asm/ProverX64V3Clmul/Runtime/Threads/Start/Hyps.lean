@@ -101,6 +101,35 @@ theorem StartHyp.not_own [Kraken.Labels] {G : Type} {Call : LibCalls G} {Lg : G 
   have := hy.keep _ _ h q hq
   simp at this
 
+/-- **No state of `Lg` owns a byte of `DTORS` or of the count**: `R` ignores the library's bytes (`StartHyp.lib`) and
+keeps those bytes mapped (`StartHyp.mapped`), so a byte of both could be unmapped and kept mapped at once. -/
+theorem StartHyp.not_own_mapped [Kraken.Labels] {G : Type} {Call : LibCalls G} {Lg : G → Prop}
+    {R : DataMem → DataMem → Prop} {tp : BitVec 64} {K W : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp K W)
+    {g : G} (hg : Lg g) {q : BitVec 64} (hq : InRange (addrOf dtorsKeyLabel) 8 q ∨ InRange tp 8 q) :
+    ¬ Call.own g q := fun ho ↦ by
+  have h := hy.lib g ((∅ : DataMem).insert q 0) ((∅ : DataMem).insert q 0) ∅ hg (hy.refl _) fun q' hq' ↦ by
+    have hne : q ≠ q' := fun e ↦ hq' (e ▸ ho)
+    simp [Std.ExtHashMap.get?_eq_getElem?, hne]
+  have := hy.mapped _ _ h q hq (by simp [Std.ExtHashMap.get?_eq_getElem?])
+  simp at this
+
+/-- **`StartHyp` for fewer library states** (a call that asks more of the library's state, as a live key). -/
+theorem StartHyp.mono_lg [Kraken.Labels] {G : Type} {Call : LibCalls G} {Lg Lg' : G → Prop}
+    {R : DataMem → DataMem → Prop} {tp : BitVec 64} {K W : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp K W)
+    (h : ∀ g, Lg' g → Lg g) : StartHyp Call Lg' R tp K W :=
+  { hy with lib := fun g d₁ d₂ d₃ hg ↦ hy.lib g d₁ d₂ d₃ (h g hg) }
+
+/-- `pthread_setspecific`'s entry is neither `pthread_key_create`'s nor `pthread_setname_np`'s
+(`StartApart`: the start's entries are pairwise apart). -/
+theorem StartLibs.spec_ne [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+    {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop} {rt : Runtime}
+    {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Lg : G → Prop}
+    (h : StartLibs lib Call Spawn rt off B K Lg) :
+    Kraken.label! "pthread_setspecific" ≠ Kraken.label! "pthread_key_create" ∧
+      Kraken.label! "pthread_setspecific" ≠ Kraken.label! "pthread_setname_np" := by
+  have hnd := h.startApart.1
+  refine ⟨fun e ↦ ?_, fun e ↦ ?_⟩ <;> simp [startHeapAddrs, e] at hnd
+
 /-- The thread's stack is none of the library's, from `OwnApart (ThreadsOwn L)` and `i < L.T` (`ThreadsAt`). -/
 theorem stk_not_own {G : Type} {Call : LibCalls G} {L : PoolLayout} {i : Nat}
     (hO : OwnApart Call (ThreadsOwn L)) (hi : i < L.T) : ∀ g q, StkOf L i q → ¬ Call.own g q :=
