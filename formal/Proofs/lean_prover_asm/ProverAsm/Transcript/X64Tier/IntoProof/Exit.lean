@@ -141,7 +141,7 @@ end
 /-! ## The postcondition -/
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
+variable [Host] {q : Prop} {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
   {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
   (hc : Ctx rt S σ0 sponge proof O h m0)
 
@@ -474,7 +474,7 @@ theorem Ctx.end_free (hF : FreeSpec rt S) {st' : MachineState}
     (hrdi : reg st'.data .rdi = h.openings.ptr) (hcap : h.openings.cap ≠ 0)
     (hdf : st'.data.df = false) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      IntoProofPost rt S σ0 proof O h m0 st.data) ∨ AtStop st) st' := by
+      IntoProofPost rt S σ0 proof O h m0 st.data) ∨ AllocStopIf q st) st' := by
   let blk : Region := (h.openings.ptr, vecSize * h.openings.cap.toNat)
   have hblk : blk ∈ h.openings.block vecSize := by
     rw [block_eq hcap]

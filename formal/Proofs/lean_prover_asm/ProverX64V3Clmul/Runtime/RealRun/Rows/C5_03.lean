@@ -78,7 +78,7 @@ def rowC5_03 : Row :=
       atStop s_f "le#4" (fun _ ↦ decide (hashManyStack c503Sm + ProverAsm.Commit.X64.Absorb.fsz ≤ c503S)) argsText s!"Sh = {c503Sm}, S = {c503S}",
       .notChecked "MemcpySpec" "a contract over all states",
       atStop s_f "le#5" (fun _ ↦ decide (c503Sm + ProverAsm.Commit.X64.Absorb.fsz ≤ c503S)) argsText s!"Sm = {c503Sm}, S = {c503S}",
-      .notChecked "CompleteSpec" "a contract over all states",
+      .notChecked "CompleteRuns" "a contract over all states",
       atStop s_f "le#6" (fun _ ↦ decide (c503Sc + ProverAsm.Commit.X64.Absorb.fsz ≤ c503S)) argsText s!"Sc = {c503Sc}, S = {c503S}",
       rtPreK s_f "pre.AbsorbPre.RtPre" 0 c503S,
       dfK s_f "pre.AbsorbPre.df",

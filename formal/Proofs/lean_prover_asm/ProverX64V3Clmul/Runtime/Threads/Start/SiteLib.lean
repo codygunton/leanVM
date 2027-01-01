@@ -118,7 +118,7 @@ theorem SiteOk.ret_stk (hs : SiteOk L i rt b n o u) {q : BitVec 64} (hq : InRang
 
 /-- At the callee's entry the call's stack is mapped, on any view that `R` relates to. -/
 theorem SiteOk.view_stack
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o pc' u st) {d : DataMem} (hd : R st.data.dmem d) :
     StackOk (view st d).data rt.budget ∧ (rspOf (view st d).data).toNat % 16 = 8 ∧
       ∀ q, scratchRet (view st d).data rt.budget q → StkOf L i q := by
@@ -145,7 +145,7 @@ theorem SiteOk.view_stack
 
 /-- The return address's 8 bytes on a view `R` relates to hold the return address. -/
 theorem SiteOk.view_ret
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o pc' u st) {d : DataMem} (hd : R st.data.dmem d) :
     retOf (view st d).data = Host.addrOf (k + (j + 1)) := by
   refine (ProverX64V3Clmul.Runtime.retOf_congr (m' := (view st d).data) (m := st.data) rfl fun x hx ↦ ?_).trans hce.2.1
@@ -157,14 +157,14 @@ theorem SiteOk.view_ret
 
 /-- **A byte of the thread's stack outside the call's stack is, on the view, as at the site.** -/
 theorem SiteOk.view_get
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o pc' u st) {d : DataMem} (hd : R st.data.dmem d)
     {q : BitVec 64} (hq : StkOf L i q) (hc : ¬ callStk u.data rt.budget q) : d.get? q = u.data.dmem.get? q := by
   rw [hy.keep _ _ hd _ (.inl hq)]
   exact callEnd_get hce hs.o8 hs.rsp fun h ↦ hc (hs.ret_stk h)
 
 theorem SiteOk.view_isSome
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o pc' u st) {d : DataMem} (hd : R st.data.dmem d)
     {q : BitVec 64} (hq : StkOf L i q) (hu : (u.data.dmem.get? q).isSome) : (d.get? q).isSome := by
   by_cases hc : callStk u.data rt.budget q
@@ -181,14 +181,14 @@ theorem SiteOk.view_isSome
 /-- **A call of the C library by its `LibCallAt` contract, at the state a call instruction reached** (`got_then`'s
 and `plt_then`'s `hcall`): `stepAt_lib` with the contract's premises from the site (`SiteOk`) and the library in
 order (`hok`). The call's stack is in the thread's stack, which no state of the library owns (`hown`, from
-`OwnApart (ThreadsOwn L)`); its named bytes `Rl`, `Wl` are none of the library's either (`hRWo`), the named writes
-within `Wn` as the site gives them, none of `F` and none of the library's. The contract's `Pre` holds on every view
-(`hPre`). Its return is `LibBack`: the callee-saved registers kept,
+`OwnApart (ThreadsOwn L)`), and none of `F` (`hF`); its named bytes `Rl`, `Wl` are none of the library's either
+(`hRWo`), the named writes within `Wn` as the site gives them, none of `F` and none of the library's. The contract's
+`Pre` holds on every view (`hPre`). Its return is `LibBack`: the callee-saved registers kept,
 the direction flag clear, and the guarantee `Post` from some library state of `Lg`, on data whose registers are the
 site's but RSP. -/
 theorem lib_at {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
     {Post : G → G → MachineData → MachineData → Prop} {l : Label} {Wn : BitVec 64 → Prop}
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hl : lib (Kraken.label! l)) (hsys : Kraken.label! l ≠ Kraken.label! "syscall")
     (hcall : ∀ g (s : MachineState), Lg g → s.pc = Kraken.label! l →
       (∀ q, Call.wr tb g s q → libWr rt (Wl g) s.data q) ∧
@@ -196,7 +196,8 @@ theorem lib_at {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G �
       (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', ∀ Q, Call.call tb g s Q → Q g' st'))
     (hspw : ∀ g (s : MachineState) g' st' o, s.pc = Kraken.label! l → ¬ Spawn tb g s g' st' o)
     (hok : ∀ g, Lg g → Call.ok g) (hown : ∀ g q, StkOf L i q → ¬ Call.own g q) (hRel : ∀ g m q, ¬ Rel g m q)
-    (hkeep : ∀ g g' m m', Post g g' m m' → ∀ q, Call.own g q → Call.own g' q) (hF : ∀ q, F q → ¬ StkOf L i q)
+    (hkeep : ∀ g g' m m', Post g g' m m' → ∀ q, Call.own g q → Call.own g' q)
+    (hF : ∀ q, F q → ¬ callStk u.data rt.budget q)
     (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o (Kraken.label! l) u st)
     (hRWo : ∀ g d, Lg g → R st.data.dmem d → ∀ q, Rl g (view st d).data q ∨ Wl g (view st d).data q →
       ¬ Call.own g q)
@@ -209,19 +210,21 @@ theorem lib_at {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G �
       ∃ g g' m, Lg g ∧ (∀ r, r ≠ .rsp → reg m r = reg u.data r) ∧ Post g g' m m') := by
   have hpc : st.pc = Kraken.label! l := hce.1
   -- its writes: the call's stack and the named writes
-  have hwr : ∀ g d, Lg g → R st.data.dmem d → ∀ q, libWr rt (Wl g) (view st d).data q → StkOf L i q ∨ Wn q :=
+  have hwr : ∀ g d, Lg g → R st.data.dmem d → ∀ q, libWr rt (Wl g) (view st d).data q →
+      callStk u.data rt.budget q ∨ Wn q :=
     fun g d hg hd q hq ↦ by
       rcases hq with hq | hq
-      · exact .inl ((hs.view_stack hy hce hd).2.2 q (by unfold scratch at hq; unfold scratchRet InRange at *; omega))
+      · exact .inl (scratch_callStk (m := (view st d).data) hce.2.2.1 hq)
       · exact .inr (hWn g d hg hd q hq)
   refine stepAt_lib (Rl := Rl) (Wl := Wl) (Rel := Rel) (Pre := Pre) (Post := Post)
-    (Wr := fun q ↦ StkOf L i q ∨ Wn q)
+    (Wr := fun q ↦ callStk u.data rt.budget q ∨ Wn q)
     (wl := (List.range (2 ^ 64)).map (BitVec.ofNat 64)) (hpc ▸ hl) (hpc ▸ hsys) hpc
     (fun g d g' st' o _ _ ↦ hspw g _ g' st' o hpc)
     (fun g d hg hd ↦ have h := hcall g (view st d) hg hpc
       ⟨fun q hq ↦ hwr g d hg hd q (h.1 q hq), h.2.1, h.2.2⟩) (fun g d hg hd ↦ ?_)
     hwr (fun q _ ↦ Site.mem_allAddrs q) (fun q hq h ↦ h.elim (hF q hq) (hWnF q hq))
-    (fun g hg q hq ↦ hq.elim (hown g q) (hWnO g hg q)) (fun g d g' m' _ _ h ↦ hkeep g g' _ m' h)
+    (fun g hg q hq ↦ hq.elim (fun h ↦ hown g q (hs.stk q h)) (hWnO g hg q))
+    (fun g d g' m' _ _ h ↦ hkeep g g' _ m' h)
     (fun g d g' st' hg hd hr ↦ ?_) hy.refl hy.lib
   · -- the contract's premises
     obtain ⟨hsk, hal, hsc⟩ := hs.view_stack hy hce hd
@@ -253,7 +256,7 @@ bytes at the site's RDI) data memory on every view (`hidx`). Its writes are the 
 word (`tb + off`), which is none of the library's (`hEo`) and none of `F` (`hEF`). It returns to `LibBack`, RAX the
 thread's block `tb` plus the `tls_index`'s offset on the view. -/
 theorem tls_at {off : BitVec 64} (hT : TlsCalls rt Call off)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hl : lib (Kraken.label! "__tls_get_addr@PLT"))
     (hsys : Kraken.label! "__tls_get_addr@PLT" ≠ Kraken.label! "syscall")
     (hspw : ∀ g (s : MachineState) g' st' o, s.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ Spawn tb g s g' st' o)
@@ -302,7 +305,7 @@ theorem tls_at {off : BitVec 64} (hT : TlsCalls rt Call off)
 /-- Every address, listed. -/
 abbrev allAddrs : List (BitVec 64) := (List.range (2 ^ 64)).map (BitVec.ofNat 64)
 
-variable {code : List Directive} {jt : List (Nat × Nat)}
+variable {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat}
 
 /-- **A call through the GOT by its `LibCallAt` contract, from the site to its return** (`got_then` with `lib_at`):
 the walk `hw` of the call instruction at directive `j` (frame `n` bytes at `b`, RSP 8 above its base), the GOT slot
@@ -310,12 +313,13 @@ holding the function's address and kept (`StartImage`). -/
 theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
     {Post : G → G → MachineData → MachineData → Prop} {l : Label} {Wn : BitVec 64 → Prop} {S' : SState}
     (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hp : Placed code k) (hw : run code jt [j + 1] j (cGot l n 8) = some [⟨[], S', .call l (j + 1)⟩])
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hp : Placed code k) (hw : run code jt cuts j (cGot l n 8) = some [⟨[], S', .call l (j + 1)⟩])
+    (hi : j ∉ cuts)
     (hc : CallLeaf S' 8) (hpc : u.pc = Host.addrOf (k + j)) (hs : SiteOk L i rt b n 8 u)
     (hf : Mapped u.data.dmem b n) (hslot : WordAt u.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat)
     (hg : Mapped u.data.dmem (gotAddr l) 8) (hgn : NoWrap (gotAddr l) 8) (hap : Apart b n (gotAddr l) 8)
-    (hK : ∀ q, InRange (gotAddr l) 8 q → StartKept L i box tp dp p wp np nl num q)
+    (hK : ∀ q, InRange (gotAddr l) 8 q → StartKeptB L i box tp dp p wp np nl num q)
     (hl : lib (Kraken.label! l)) (hsys : Kraken.label! l ≠ Kraken.label! "syscall")
     (hcall : ∀ g (s : MachineState), Lg g → s.pc = Kraken.label! l →
       (∀ q, Call.wr tb g s q → libWr rt (Wl g) s.data q) ∧
@@ -336,18 +340,21 @@ theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G 
       (∀ r, calleeSaved r = true → reg m' r = reg u.data r) ∧ m'.df = false ∧
       (∀ q, StkOf L i q → (u.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧
       ∃ g g' m, Lg g ∧ (∀ r, r ≠ .rsp → reg m r = reg u.data r) ∧ Post g g' m m') u :=
-  got_then hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hslot hg hgn hap hs.frame (fun q h ↦ hDs q (hs.frame q h)) hK
+    got_then (hi := hi) hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hslot hg hgn hap hs.frame
+      (fun q h ↦ hDs q (hs.frame q h)) hK
     (wl := allAddrs) (fun q _ ↦ Site.mem_allAddrs q) (fun q hq h ↦ hF q hq (hs.frame q h)) fun st h ↦
-    lib_at hy hl hsys hcall hspw hok hown hRel hkeep hF hs h (hRWo st h) (hWn st h) hWnF hWnO (hPre st h)
+    lib_at hy hl hsys hcall hspw hok hown hRel hkeep (fun q hq h ↦ hF q hq (hs.stk q h)) hs h (hRWo st h)
+      (hWn st h) hWnF hWnO (hPre st h)
 
 /-- **A direct call of `__tls_get_addr`, from the site to its return** (`plt_then` with `tls_at`): RAX the thread's
 block plus the offset in the `tls_index` at the site's RDI (kept, apart from the frame); the thread's `errno` word
 may be written. -/
 theorem plt_tls {S' : SState} {off : BitVec 64} (hT : TlsCalls rt Call off)
     (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hp : Placed code k)
-    (hw : run code jt [j + 1] j (cPlt n 8) = some [⟨[], S', .call "__tls_get_addr@PLT" (j + 1)⟩])
+    (hw : run code jt cuts j (cPlt n 8) = some [⟨[], S', .call "__tls_get_addr@PLT" (j + 1)⟩])
+    (hi : j ∉ cuts)
     (hc : CallLeaf S' 8) (hpc : u.pc = Host.addrOf (k + j)) (hs : SiteOk L i rt b n 8 u)
     (hf : Mapped u.data.dmem b n) (hl : lib (Kraken.label! "__tls_get_addr@PLT"))
     (hsys : Kraken.label! "__tls_get_addr@PLT" ≠ Kraken.label! "syscall")
@@ -357,13 +364,14 @@ theorem plt_tls {S' : SState} {off : BitVec 64} (hT : TlsCalls rt Call off)
     (hEo : ∀ g q, InRange (tb + off) 4 q → ¬ Call.own g q) (hEF : ∀ q, F q → ¬ InRange (tb + off) 4 q)
     (hidx : ∀ st, CallEnd k j b n 8 (Kraken.label! "__tls_get_addr@PLT") u st → ∀ g d, Lg g → R st.data.dmem d →
       Mapped d (reg u.data .rdi) 16 ∧ NoWrap (reg u.data .rdi) 16)
-    (hiK : ∀ x < 8, StartKept L i box tp dp p wp np nl num (reg u.data .rdi + 8#64 + BitVec.ofNat 64 x))
+    (hiK : ∀ x < 8, StartKeptB L i box tp dp p wp np nl num (reg u.data .rdi + 8#64 + BitVec.ofNat 64 x))
     (hiF : ∀ x < 8, ¬ InRange b n (reg u.data .rdi + 8#64 + BitVec.ofNat 64 x)) :
     Eventually (StepAt lib Call Spawn tb F R Lg) (LibBack k j rt.budget u.data (StkOf L i) (InRange (tb + off) 4)
       fun m' ↦ (∀ r, calleeSaved r = true → reg m' r = reg u.data r) ∧ m'.df = false ∧
         (∀ q, StkOf L i q → (u.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧
         reg m' .rax = tb + BitVec.ofNat 64 (wordOf u.data.dmem (reg u.data .rdi + 8#64) 8)) u :=
-  plt_then hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hs.frame (fun q h ↦ hDs q (hs.frame q h)) (wl := allAddrs)
+  plt_then (hi := hi) hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hs.frame (fun q h ↦ hDs q (hs.frame q h))
+    (wl := allAddrs)
     (fun q _ ↦ Site.mem_allAddrs q) (fun q hq h ↦ hF q hq (hs.frame q h)) fun st h ↦
     DrainWalk.stepAt_mono (fun st' ⟨h1, h2, h3, h4, h5, h6, h7, d, hd, hrax⟩ ↦ ⟨h1, h2, h3, h4, h5, h6, h7,
       hrax.trans (by
@@ -469,11 +477,11 @@ theorem tls_rd {off : BitVec 64} (hT : TlsCalls rt Call off) {g : G} {s : Machin
 call's stack, in the thread's stack) and named bytes `Rn` that the others keep, and writes, outside the library's
 bytes, its stack and named bytes `Wn`, all in `W`. -/
 theorem site_atom {Rn Wn : G → MachineData → BitVec 64 → Prop} {W : BitVec 64 → Prop} {pc' : Int64}
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o pc' u st) (hl : lib st.pc)
     (hrd : ∀ g d, Lg g → R st.data.dmem d → ∀ q, Call.rd tb g (view st d) q → libRd rt (Rn g) (view st d).data q)
     (hwr : ∀ g d, Lg g → R st.data.dmem d → ∀ q, Call.wr tb g (view st d) q → libWr rt (Wn g) (view st d).data q)
-    (hRn : ∀ g d, Lg g → R st.data.dmem d → ∀ q, Rn g (view st d).data q → StartKept L i box tp dp p wp np nl num q)
+    (hRn : ∀ g d, Lg g → R st.data.dmem d → ∀ q, Rn g (view st d).data q → StartKeptB L i box tp dp p wp np nl num q)
     (hWn : ∀ g d, Lg g → R st.data.dmem d → ∀ q, Wn g (view st d).data q → W q) (hW : ∀ q, StkOf L i q → W q) :
     Lift.AtomAt lib Call tb W (StartRd L i box tp dp p wp np nl num) R Lg st :=
   Lift.AtomAt.mono (fun _ h ↦ h) (fun _ h ↦ .inl h) (atomAt_kept hy hl
@@ -488,10 +496,10 @@ name, in the thread's frame) kept, `startW` (`pthread_key_create`'s out word, th
 theorem start_atom {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
     (hS : StartCalls rt Call lib off B K)
     {W : BitVec 64 → Prop} {l : Label} (hlm : l ∈ startLabels)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o (Kraken.label! l) u st) (hl : lib st.pc)
     (hRn : ∀ d, R st.data.dmem d → ∀ q, startR (Kraken.label! l) (view st d).data q →
-      StartKept L i box tp dp p wp np nl num q)
+      StartKeptB L i box tp dp p wp np nl num q)
     (hWn : ∀ d, R st.data.dmem d → ∀ q, startW (tb + off) (Kraken.label! l) (view st d).data q → W q)
     (hW : ∀ q, StkOf L i q → W q) :
     Lift.AtomAt lib Call tb W (StartRd L i box tp dp p wp np nl num) R Lg st := by
@@ -510,10 +518,10 @@ theorem start_atom {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K :
 theorem free_atom {A : AllocEntries} {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
     {Img : BitVec 64 → Prop} (hAl : AllocCalls rt A Call off B K Img)
     (hne : ¬ AllocPc A (Kraken.label! A.free)) {W : BitVec 64 → Prop}
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o (Kraken.label! A.free) u st) (hl : lib st.pc)
     (hblk : ∀ g d, Lg g → R st.data.dmem d → ∀ q, oldBlk B g (view st d).data q →
-      StartKept L i box tp dp p wp np nl num q ∧ W q)
+      StartKeptB L i box tp dp p wp np nl num q ∧ W q)
     (hW : ∀ q, StkOf L i q → W q) :
     Lift.AtomAt lib Call tb W (StartRd L i box tp dp p wp np nl num) R Lg st :=
   site_atom (Rn := oldBlk B) (Wn := oldBlk B) hy hs hce hl
@@ -524,9 +532,9 @@ theorem free_atom {A : AllocEntries} {off : BitVec 64} {B : G → BitVec 64 → 
 /-- **`__tls_get_addr` at a call site reads atomically, within `StartRd`**: the `tls_index` at RDI kept (the image's,
 `StartImage`). It writes, of the caller's, its stack and the thread's `errno` word at `tb + off` (in `W`). -/
 theorem tls_atom {off : BitVec 64} (hT : TlsCalls rt Call off) {W : BitVec 64 → Prop}
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o (Kraken.label! "__tls_get_addr@PLT") u st)
-    (hl : lib st.pc) (hidx : ∀ q, InRange (reg u.data .rdi) 16 q → StartKept L i box tp dp p wp np nl num q)
+    (hl : lib st.pc) (hidx : ∀ q, InRange (reg u.data .rdi) 16 q → StartKeptB L i box tp dp p wp np nl num q)
     (hE : ∀ q, InRange (tb + off) 4 q → W q) (hW : ∀ q, StkOf L i q → W q) :
     Lift.AtomAt lib Call tb W (StartRd L i box tp dp p wp np nl num) R Lg st :=
   site_atom (Rn := fun _ m ↦ InRange (reg m .rdi) 16) (Wn := fun _ _ ↦ InRange (tb + off) 4) hy hs hce hl

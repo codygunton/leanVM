@@ -1224,6 +1224,13 @@ def PoolReads [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (cell : BitVec 64) (t
     (d : DataMem) (q : BitVec 64) : Prop :=
   DispatchReads p wp T cell d q ∨ ∃ i < T, InRange (scratchCell (tbs i) off) scratchCellBytes q
 
+/-- The jump table of `n` entries at `t`: entry `i` is an `i32` whose sign extension is the offset of `target i` from
+the table. -/
+def JumpTab [Kraken.Labels] (d : DataMem) (t : Label) (n : Nat) (target : Nat → Label) : Prop :=
+  ∀ i < n, ∃ v : BitVec 32,
+    WordAt d ((Kraken.label! t).toBitVec + BitVec.ofNat 64 (4 * i)) 4 v.toNat ∧
+      (Kraken.label! t).toBitVec + v.signExtend 64 = (Kraken.label! (target i)).toBitVec
+
 end
 
 end ProverAsm.Runtime
