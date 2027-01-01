@@ -124,7 +124,8 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 206
       rfl
     have hPc : MemsetPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data := by
       refine ⟨⟨rtPre_callee_stackOk_rt (Sr := 0) (pre_rt hpre) (by omega) hrsp hk0, ?_, ?_, ?_⟩,
-        rtPre_callee_stackOk_rt (pre_rt hpre) hSr hrsp hk0, .of_rt (.of_sub (n := 2064) hpre.2.1 hrsp (by decide) (hm.df.trans hdf))
+        rtPre_callee_stackOk_rt (pre_rt hpre) hSr hrsp hk0, .of_rt
+          (.of_sub (n := 2064) hpre.2.1 hrsp (by decide) (hm.df.trans hdf))
           (rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt1) fun q hq ho => by
             rw [hrdi, hrdx] at hq
             obtain ⟨i, hi, rfl⟩ := InRange.offset hq

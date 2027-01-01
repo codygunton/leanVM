@@ -90,8 +90,10 @@ theorem world_byte (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (d.dmem.get? a).isSome ∧ ¬σ.own a ∧ ¬scratchRet m0 S a :=
   worldM_byte hpre hS hk0 (world_m hW) ha
 
-/-- **The calling rule at a copy into a block of the world**: since the state `d` memory changed only on the stack and in the world's blocks, none of them the runtime's, so the library's fixed bytes are in place. -/
-theorem world_rule (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {Sr : Nat} (hSr : Sr + 368 ≤ S) {d1 : MachineData}
+/-- **The calling rule at a copy into a block of the world**: since the state `d` memory changed only on the stack and
+in the world's blocks, none of them the runtime's, so the library's fixed bytes are in place. -/
+theorem world_rule (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {Sr : Nat} (hSr : Sr + 368 ≤ S)
+    {d1 : MachineData}
     {bl : List (BitVec 64 × Nat)} (hW : WorldM rt σ0 m0 tf σ bl d) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
     {a : BitVec 64} {N : Nat} (hb : (a, N) ∈ bl) (hN : N ≤ 2 ^ 64) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 368)
     (hdf : d1.df = false) {o n : Nat} (ho : o + n ≤ N) (hrdi : reg d1 .rdi = off a o) (hrdx : (reg d1 .rdx).toNat = n)

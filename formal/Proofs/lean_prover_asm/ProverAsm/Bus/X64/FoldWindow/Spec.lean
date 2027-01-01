@@ -81,7 +81,8 @@ variable [Host] {k S Sm n : Nat} {identity : List (Nat × Nat)} {values : Array 
   {m0 : MachineData}
 
 /-- **Each cut's step.** -/
-theorem cut_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hcpy : MemcpySpec rt Sm) (hdr : DataRule rt (Wt S n m0) m0)
+theorem cut_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hcpy : MemcpySpec rt Sm)
+    (hdr : DataRule rt (Wt S n m0) m0)
     (hSm : Sm + 448 ≤ S) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 440 (Out S n m0) ((fun _ => NoH) j) (node j) (fact S n identity values r base m0 j) g st) :
     Eventually (step1 Host.exe) (fun st' => Ret S n identity values r base m0 st' ∨ ∃ j' g',
@@ -181,7 +182,8 @@ theorem cut_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
 
 /-- **`fold_scalar`'s window meets `FoldWindowSpec`**, with `memcpy`'s contract for `Sm` bytes of
 stack and `Sm + 448` bytes for the window. -/
-theorem foldWindowSpec {rt : Runtime} (hp : Placed code k) (hcpy : MemcpySpec rt Sm) (hSm : Sm + 448 ≤ S) : FoldWindowSpec rt S := by
+theorem foldWindowSpec {rt : Runtime} (hp : Placed code k) (hcpy : MemcpySpec rt Sm) (hSm : Sm + 448 ≤ S) :
+    FoldWindowSpec rt S := by
   intro identity values r base n inputs m0 hpre
   have hI := pre_inp hpre
   have hdr : DataRule rt (Wt S n m0) m0 := hpre.2.2.2.2.2.2.2

@@ -483,7 +483,8 @@ theorem c2_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 304 �
   have hstd := regsC h hS hA (by decide)
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wC2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := c2_regs
-  exact own_free (N := 7) (q := 7) (A := c2) (B := c3) (Xr := XO m0 ops so sh) hfree (ctxC h hS) hSr ⟨h.1.2.2.1, by decide⟩ (by decide) rfl
+  exact own_free (N := 7) (q := 7) (A := c2) (B := c3) (Xr := XO m0 ops so sh) hfree (ctxC h hS) hSr
+    ⟨h.1.2.2.1, by decide⟩ (by decide) rfl
     (by decide) rfl rfl hA hstd hm hpc c2_call (by decide +kernel) hr1 (.refl _)
     ((hm.regs .rdi _ hr2).trans hA.p.2.1.1)
     (fun hX hag => hX.move h (hag.mono fun x hx => List.mem_append_right _ hx) (leaf136 hA hstd hm c2_writes))
@@ -504,7 +505,8 @@ theorem c3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 3
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wC3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3⟩ := c3_regs
   refine own_drop (N := 7) (q := 7) (A := c3) (B := c4) (fs := ops) (ns := so.forms) (Xr := XS m0 ops sh) hdrop
-    (ctxC h hS) hSr ⟨h.1.2.2.1, by decide⟩ (by decide) rfl (by decide) rfl rfl hA hstd hm hpc c3_call (by decide +kernel) hr1 ?_
+    (ctxC h hS) hSr ⟨h.1.2.2.1, by decide⟩ (by decide) rfl (by decide) rfl rfl hA hstd hm hpc c3_call
+      (by decide +kernel) hr1 ?_
     (List.length_pos_iff.mpr h.2.2.2.1) (.inr ⟨(so.buf.ptr, 24 * so.buf.cap), by simp, rfl, hle⟩)
     ((hm.regs .rdi _ hr2).trans h32) ?_ (fun hX hag => ?_)
     fun d2 hX hag hfr => hX.move hag (fun x hx => List.mem_append_right _ hx) (same136 hfr)
@@ -541,7 +543,8 @@ theorem c4_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 304 �
     exact this
   · obtain ⟨hr1, hr2⟩ := c4_regs
     exact own_free (N := 7) (q := 7) (A := c4) (B := d0) (x := (so.buf.ptr, 24 * so.buf.cap)) (Xr := XS m0 ops sh) hfree
-      (ctxC h hS) hSr ⟨h.1.2.2.1, by decide⟩ (by decide) rfl (by decide) rfl rfl hA hstd hm hpc c4_call (by decide +kernel) hr1 (.refl _)
+      (ctxC h hS) hSr ⟨h.1.2.2.1, by decide⟩ (by decide) rfl (by decide) rfl rfl hA hstd hm hpc c4_call
+        (by decide +kernel) hr1 (.refl _)
       ((hm.regs .rdi _ hr2).trans h32)
       (fun hX hag => hX.move hag (fun x hx => List.mem_append_right _ hx) (leaf136 hA hstd hm c4_writes))
       fun d2 hX hag hfr => hX.move hag (fun x hx => hx) (same136 hfr)

@@ -105,7 +105,8 @@ theorem p1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 912 �
   have hS : 912 ≤ S := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wP1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := p1_regs
-  exact mv_mal (hz := hzI) (padF := fun _ => []) (A := p1) (B := p2) (N := 6) (p := 6) hmal (ctxI h hS) hSr ⟨h.1.2.2.1, by decide⟩
+  exact mv_mal (hz := hzI) (padF := fun _ => []) (A := p1) (B := p2) (N := 6) (p := 6) hmal (ctxI h hS) hSr
+    ⟨h.1.2.2.1, by decide⟩
     (by decide) rfl rfl (fs := fsP m0 fl i f) (List.mem_cons_self ..) hA (regsI h hS hA (by decide))
     (fun _ _ => blkIn_none (by decide) rfl) hm hpc p1_call (by decide) (by decide) hr1 hr2 (by decide) (by decide)
     (by simpa using p1_moved) (by simp) (fun _ => rfl) (fun _ => rfl) fun _ hg => hg
@@ -143,7 +144,8 @@ theorem n2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 912 �
   have h30 : ((Sym.var 30).eval (n2.envAt k g st.data)).toNat = f := by
     show (g 30).toNat = _
     rw [hA.p.1.2.1.2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hf]
-  exact mv_mal (hz := hzI) (padF := fun g => [(g 52, 16)]) (A := n2) (B := p3) (N := 6) (p := 7) hmal (ctxI h hS) hSr ⟨h.1.2.2.1, by decide⟩
+  exact mv_mal (hz := hzI) (padF := fun g => [(g 52, 16)]) (A := n2) (B := p3) (N := 6) (p := 7) hmal (ctxI h hS) hSr
+    ⟨h.1.2.2.1, by decide⟩
     (by decide) rfl rfl (fs := fsP m0 fl i f) (List.mem_cons_self ..) hA (regsI h hS hA (by decide))
     (fun _ hL => mk_blkIn (rs0 := rs0) (bl := [(52, 16)]) rfl rfl (by decide) (by decide) hL) hm hpc n2_call
     (by decide) (by decide) hr1 hr2 (by decide) (by decide) (by simpa using n2_moved) (by simp) (fun _ => rfl)

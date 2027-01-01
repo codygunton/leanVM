@@ -111,7 +111,8 @@ rows; the address's copy, whose words the cut knows, follows the constant. The m
 trees. -/
 theorem mem_pair (hpair : PairTo Stp rt Sr) (hfew : Few Stp R.lP R.lL)
     (h : MemArgs S H σ0 pA pV fA tA vs tv m0) (hO : R.Ok σ0 S m0)
-    (hgone : R.gone = formBlocks tA) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) {A B : Cut2} (hAc : FrameCut F A)
+    (hgone : R.gone = formBlocks tA) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+      (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) {A B : Cut2} (hAc : FrameCut F A)
     (hBc : FrameCut F B) {p : Nat} (hBp : B.rs.length ≤ p) (hd : DirtyOk F A = true)
     {hz : List Nat} {oP oL op : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
@@ -199,7 +200,8 @@ theorem mem_pair (hpair : PairTo Stp rt Sr) (hfew : Few Stp R.lP R.lL)
   exact h
 
 /-- **The drop of a slice of forms on the frame**, the method's last blocks. -/
-theorem slice_drop (hdrop : DropFormsSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0)
+theorem slice_drop (hdrop : DropFormsSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+    (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0)
     {A B : Cut2} (hAc : FrameCut F A) (hBc : FrameCut F B) {p : Nat} (hBp : B.rs.length ≤ p)
     {op : Nat} {fs : List FormRs} {ns : List (Option Node)}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtTail k F S σ0 m0 R A (TailP rt σ0 m0 R (ns.flatMap formBlocks)
@@ -214,7 +216,8 @@ theorem slice_drop (hdrop : DropFormsSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx 
     Eventually (step1 Host.exe)
       (fun st2 => ∃ g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R [] fun _ => True) g' st2) st1 := by
   have hstd : StdCut F 2 [] R.xs (R.X σ0) S m0 A g := hAc.std hA hO.slot
-  refine tail_drop hdrop hO hC hSr h16 hAc hBc hBp hA hm hpc hok hcv hrsp (Bl' := []) (by simp) hn (.inl ⟨op, h8, hop, rfl⟩)
+  refine tail_drop hdrop hO hC hSr h16 hAc hBc hBp hA hm hpc hok hcv hrsp (Bl' := []) (by simp) hn
+    (.inl ⟨op, h8, hop, rfl⟩)
     ((hm.regs .rdi _ hrdi).trans (hstd.ptr op)) hrsi (Xr := fun _ => True) (fun hf hag => ⟨⟨hf.1, fun i hi hi' => ?_⟩,
       trivial⟩) fun _ _ _ _ => trivial
   refine (hf.2 i hi hi').move (fun j hj => ?_) (hag.mono fun x hx =>

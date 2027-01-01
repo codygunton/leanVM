@@ -205,7 +205,8 @@ theorem copy1 (hp : Placed code k) (hmc : MemcpySpec rt Sm)
       unfold Wc
       rcases ho with rfl | rfl <;> simp only at h1 h2 <;> omega
   refine copy_call hmc hx ht (c := 0) (n := hof y t) (by omega) hpc1 hk1 hsp1 hdi1 hsi1 hdx1
-    (hm1.df.trans hr.df) (fun q h1 h2 ↦ (s01 q fun hw ↦ h1 (hx.wc_scratch hw)).trans (hd5 q h1 h2)) fun st2 hpc2 hrsp2 c12 s12 k12 sv12 hdf2 ↦ .done _ (.inr ⟨hpc2, ?_⟩)
+    (hm1.df.trans hr.df) (fun q h1 h2 ↦ (s01 q fun hw ↦ h1 (hx.wc_scratch hw)).trans (hd5 q h1 h2)) fun st2 hpc2 hrsp2
+      c12 s12 k12 sv12 hdf2 ↦ .done _ (.inr ⟨hpc2, ?_⟩)
   simp only [BitVec.add_zero] at c12 s12
   have r2 : ∀ {r : Reg64} {e : Sym}, calleeSaved r = true → wP.S1.reg r = some e →
       reg st2.data r = e.eval env := fun hc he ↦ (sv12 _ hc).trans (r1 he)

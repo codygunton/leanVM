@@ -157,7 +157,8 @@ theorem call_pre (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows ide
   rw [hrdx]
   refine ⟨⟨hdf, hst4, ?_, ⟨hTables, hRA⟩, hgot, ?_, ?_, List.pairwise_singleton _ _, ?_⟩, ?_, ?_, ?_,
     hx.vsz, hx.sorted, ?_,
-    .of_inv (.of (by rw [hrsp, h32]; have := hx.al; omega) hdf) hrtpre.2.1 fun q hq ho ↦ hq.elim (fun h ↦ hrtpre.2.2.2.1 q h ho)
+    .of_inv (.of (by rw [hrsp, h32]; have := hx.al; omega) hdf) hrtpre.2.1 fun q hq ho ↦ hq.elim
+      (fun h ↦ hrtpre.2.2.2.1 q h ho)
       fun h ↦ (hoff q (.inl (.inl (.inl (hchJ q h))))).1 ho⟩
   · rw [hrsp, h32]
     have := hx.al

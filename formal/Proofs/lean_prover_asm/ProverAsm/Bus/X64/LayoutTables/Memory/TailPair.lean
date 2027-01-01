@@ -149,7 +149,8 @@ theorem pair_pre {gA : List (BitVec 64 × Nat)} (hP : R.Pre σ0 σA gA) (hO : R.
     (hdf : d1.df = false) {oP oL : Nat} (hw : ∀ w ∈ [(oP, 24), (oL, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ F + 8 ∧ 0 < w.2)
     (hwp : [(oP, 24), (oL, 24)].Pairwise fun w w' : Nat × Nat => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
     (hrdi : reg d1 .rdi = R.a) (hrsi : reg d1 .rsi = frB F m0 + BitVec.ofNat 64 oP)
-    (hrdx : reg d1 .rdx = frB F m0 + BitVec.ofNat 64 oL) (h16 : (rspOf m0).toNat % 16 = 8) (hF16 : F % 16 = 0) : PairPre rt Sr σ1 R.bP R.bL R.lP R.lL d1 := by
+    (hrdx : reg d1 .rdx = frB F m0 + BitVec.ofNat 64 oL) (h16 : (rspOf m0).toNat % 16 = 8) (hF16 : F % 16 = 0) :
+      PairPre rt Sr σ1 R.bP R.bL R.lP R.lL d1 := by
   have hCA := hP.ctx hO hC
   have hF : Same m0.dmem d1.dmem R.a R.a 48 := fun i hi =>
     hkm _ (hP.mine hO hC ⟨_, List.mem_cons_self, inRange_add hi⟩)
@@ -376,7 +377,8 @@ omit [TakesAlloc Stp] in
 `oP` and `oL`, become the `Flushes`' last ones. The method then owns `Br`, the other blocks it allocated, and `gA`. -/
 theorem tail_pair (hpair : PairTo Stp rt Sr) (hfew : Few Stp R.lP R.lL)
     {gA : List (BitVec 64 × Nat)} (hP : R.Pre σ0 σA gA) (hO : R.Ok σ0 S m0)
-    (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) {A B : Cut2} (hAc : FrameCut F A) (hBc : FrameCut F B) {p : Nat}
+    (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) {A B : Cut2}
+      (hAc : FrameCut F A) (hBc : FrameCut F B) {p : Nat}
     (hBp : B.rs.length ≤ p)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out F [] σA S m0) (Hp σA m0) A P0 g st (rtRel σA.own)) {Sy : SState} {st1 : MachineState}

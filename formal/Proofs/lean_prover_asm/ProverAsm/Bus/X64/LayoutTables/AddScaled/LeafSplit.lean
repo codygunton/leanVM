@@ -307,7 +307,8 @@ theorem ls0_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
   have hrsp := rsp_leaf hA hc hm (by decide +kernel)
   have hrdi : reg st1.data .rdi = BitVec.ofNat 64 544 := hm.regs .rdi (.lit 544) (by decide +kernel)
   have hPc := callee_rtPre_rt hC hSr hrsp hk01 hW1.1
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by rw [hrdi]; decide, .of_sub hpre.2.2.1 hrsp (by decide) hW1.2.1⟩ rfl (B := ls1) (σ := [])
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by rw [hrdi]; decide, .of_sub hpre.2.2.1 hrsp (by decide)
+    hW1.2.1⟩ rfl (B := ls1) (σ := [])
     (res := [(.rax, 65)]) (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (H' := Hp σ0 m0) (P' := PLs1 rt σ0 m0 f g tf tg false)
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
@@ -797,7 +798,8 @@ theorem ls3_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr 
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data := by
     obtain ⟨h1, h2⟩ := memcpy_pre hpre hS hSr hk01 hrsp hnwa hnwb hab hwa1 hwb1 (by omega) (by omega)
       (by omega) (by omega) hrdi hrsi hrdx
-    exact ⟨h1, h2, world_rule hpre hS hSr (world_m hW1) hk01 hnew (by decide) hrsp hW1.2.1 (by omega) hrdi hrdx (fun _ _ => rfl)
+    exact ⟨h1, h2, world_rule hpre hS hSr (world_m hW1) hk01 hnew (by decide) hrsp hW1.2.1 (by omega) hrdi hrdx
+      (fun _ _ => rfl)
         (W := fun _ => False) (fun _ h => h.elim)⟩
   -- the cut's regions from 6 on: the new leaf and the leaf, the world's
   have hrest : ∀ r, 6 ≤ r → ∀ b sz, (ls3.envAt k g' st.data).regions[r]? = some (b, sz) → ∀ i < sz,
@@ -936,7 +938,8 @@ theorem ls4_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr 
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data := by
     obtain ⟨h1, h2⟩ := memcpy_pre hpre hS hSr hk01 hrsp hnwa hnwb hab hwa1 hwb1 (by omega) (by omega)
       (by omega) (by omega) hrdi hrsi hrdx
-    exact ⟨h1, h2, world_rule hpre hS hSr (world_m hW1) hk01 hnew (by decide) hrsp hW1.2.1 (by omega) hrdi hrdx (fun _ _ => rfl)
+    exact ⟨h1, h2, world_rule hpre hS hSr (world_m hW1) hk01 hnew (by decide) hrsp hW1.2.1 (by omega) hrdi hrdx
+      (fun _ _ => rfl)
         (W := fun _ => False) (fun _ h => h.elim)⟩
   have hrest : ∀ r, 6 ≤ r → ∀ b sz, (ls4.envAt k g' st.data).regions[r]? = some (b, sz) → ∀ i < sz,
       ¬σ.own (b + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i) ∧ ¬False :=

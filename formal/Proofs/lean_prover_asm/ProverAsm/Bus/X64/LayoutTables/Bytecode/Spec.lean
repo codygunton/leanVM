@@ -151,7 +151,8 @@ theorem g2_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 3
   have hw := g2_writes
   rw [Bool.and_eq_true] at hw
   refine tail_drop (A := g2) (B := g3) (q := 2) (fs := preB m0) (ns := [t0, t1]) (Xr := XS m0 ops sh) hdrop hO
-    (ctxB h (by omega)) hSr ⟨h.1.2.2.1, by decide⟩ hAc (cutT rfl rfl rfl rfl rfl) (by decide) hA hm hpc g2_call (by decide +kernel) hr1
+    (ctxB h (by omega)) hSr ⟨h.1.2.2.1, by decide⟩ hAc (cutT rfl rfl rfl rfl rfl) (by decide) hA hm hpc g2_call
+      (by decide +kernel) hr1
     (.refl _)
     (by simp) (.inl ⟨40, by decide, by simp, rfl⟩) ((hm.regs .rdi _ hr2).trans (hstd.ptr 40))
     (by rw [show reg st1.data .rsi = _ from hm.regs .rsi _ hr3]; rfl) (fun hX hag => ⟨⟨rfl, fun i hi hi' => ?_⟩, ?_⟩)
@@ -184,7 +185,8 @@ theorem g3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 3
   obtain ⟨hr1, hr2, hr3⟩ := g3_regs
   refine tail_drop (A := g3) (B := g4) (q := 2) (fs := sufB m0 ops) (ns := sh.forms)
     (Xr := fun d => VecHdrAt d.dmem (frB 304 m0 + BitVec.ofNat 64 136) sh.buf (sufB m0 ops).length) hdrop hO
-    (ctxB h (by omega)) hSr ⟨h.1.2.2.1, by decide⟩ hAc (cutT rfl rfl rfl rfl rfl) (by decide) hA hm hpc g3_call (by decide +kernel) hr1 ?_
+    (ctxB h (by omega)) hSr ⟨h.1.2.2.1, by decide⟩ hAc (cutT rfl rfl rfl rfl rfl) (by decide) hA hm hpc g3_call
+      (by decide +kernel) hr1 ?_
     (Nat.succ_pos _) (.inr ⟨(sh.buf.ptr, 24 * sh.buf.cap), List.mem_singleton_self _, rfl, hle⟩)
     ((hm.regs .rdi _ hr2).trans h40) ((congrArg BitVec.toNat (hm.regs .rsi _ hr3)).trans h41)
     (fun hX hag => ⟨?_, ?_⟩) fun d2 hX _ hfr => VecHdrAt.move hX (same136 hfr)
@@ -219,7 +221,8 @@ theorem g4_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 304 �
     rfl
   · obtain ⟨hr1, hr2⟩ := g4_regs
     exact tail_free (A := g4) (B := g5) (q := 2) (x := (sh.buf.ptr, 24 * sh.buf.cap)) (Xr := fun _ => True) hfree hO
-      (ctxB h (by omega)) hSr ⟨h.1.2.2.1, by decide⟩ hAc (cutT rfl rfl rfl rfl rfl) (by decide) hA hm hpc g4_call (by decide +kernel) hr1
+      (ctxB h (by omega)) hSr ⟨h.1.2.2.1, by decide⟩ hAc (cutT rfl rfl rfl rfl rfl) (by decide) hA hm hpc g4_call
+        (by decide +kernel) hr1
       (.refl _) ((hm.regs .rdi _ hr2).trans h40) (fun _ _ => trivial) fun _ _ _ _ => trivial
 
 /-- **The return**, from `g5`. -/

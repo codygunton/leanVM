@@ -81,7 +81,8 @@ theorem kc2_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr 
       m0.dmem.get? (kb.ptr + BitVec.ofNat 64 j) := fun j hj =>
     mine_leaf hC hA (std0_dirty hc) hm (lim := [(0, 0, 8)]) (by decide +kernel) (by decide +kernel) (hsb j hj)
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data := by
-    refine ⟨?_, callee_stackOk_rt hC hSr hrsp hk01, .of_rt (.of_sub hpre.2.2.1 hrsp (by decide) hW1.2.1) (callee_rtPre_rt hC hSr hrsp hk01 hW1.1) fun q hq ho => by
+    refine ⟨?_, callee_stackOk_rt hC hSr hrsp hk01, .of_rt (.of_sub hpre.2.2.1 hrsp (by decide) hW1.2.1)
+      (callee_rtPre_rt hC hSr hrsp hk01 hW1.1) fun q hq ho => by
       rw [hrdi, hrdx] at hq
       obtain ⟨i, hi, rfl⟩ := InRange.offset hq
       exact (hnb.2.2 i hi).2 ho⟩

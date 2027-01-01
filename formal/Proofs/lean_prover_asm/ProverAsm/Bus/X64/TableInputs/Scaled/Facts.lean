@@ -142,7 +142,8 @@ theorem mapped_append {d : DataMem} {a : BitVec 64} {n o : Nat} (h : Mapped d a 
 
 omit [Host] in
 /-- RSP at the calls: the frame has a multiple of 16 bytes. -/
-theorem base_align (h : StackOk m0 S) (hS : fsz ≤ S) (ha : (rspOf m0).toNat % 16 = 8) : (base fsz m0).toNat % 16 = 8 := by
+theorem base_align (h : StackOk m0 S) (hS : fsz ≤ S) (ha : (rspOf m0).toNat % 16 = 8) : (base fsz m0).toNat % 16 = 8 :=
+    by
   have h1 := h.1
   have h2 : fsz % 16 = 0 := by decide
   unfold base

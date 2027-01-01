@@ -140,7 +140,8 @@ theorem p_mal (hmal : MallocSpec rt Sr) (hSr : Sr + 384 ≤ S) (h : KeccakPlaced
   have hstd := (std_cut h hC hA hAs).regsOk
   obtain ⟨hF0, hX0⟩ := hA.p
   obtain ⟨hF, hX⟩ := leafX0 hC hA hF0 hr0 hX0 hstd (hbl _ fun _ h => h) hm (callOk2_within hok) hwo hun hfr
-  exact held_mallocX hmal hC hSr ⟨h.1.2.2.1, by decide⟩ hBl hBal hA hstd hm hpc hF (fun s _ => hbl _ fun x hx => List.mem_append_left _ hx)
+  exact held_mallocX hmal hC hSr ⟨h.1.2.2.1, by decide⟩ hBl hBal hA hstd hm hpc hF
+    (fun s _ => hbl _ fun x hx => List.mem_append_left _ hx)
     hok hcv hrsp (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; exact Nat.mod_eq_of_lt hsz) h8
     (recsIn_rP hfr) (fun d2 q hq => by rw [hBb] at hq; cases hq) hj hpad (fun d2 => hP d2 hF.2.1)
     (X := XR m0 True o) (fun s d2 hat hrs hag => xr_keep hat hrs hag hr0 hX)
