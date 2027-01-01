@@ -48,16 +48,18 @@ theorem walkA_and {A : Cut2} {tgt : Nat → Option Cut2} {res : Nat} (h1 : walkO
     exact fun lf hl => ⟨h1 lf hl, h2 lf hl⟩
   · cases h1
 
-/-- **A leaf `leafP` accepts** is a failed allocation's call, a panic's call, or the way on. -/
-theorem leafA_cases {rf : List (SBool × Bool) → Bool} {stop : Stop} {B : Cut2} {ex : List Nat}
+/-- **A leaf `leafP` accepts** is a failed allocation's call after the null check `nul`, a panic's call, or the way
+on. -/
+theorem leafA_cases {nul : Option Nat} {rf : List (SBool × Bool) → Bool} {stop : Stop} {B : Cut2} {ex : List Nat}
     {chk : List (Nat × Sym) → List (SBool × Bool) → SState → Bool} {lf : Leaf}
-    (h : leafP rf stop B ex chk lf = true) :
-    (failLf lf = true ∨ (∃ i, lf.stop = .at i ∧ stopSites.contains i = true) ∧ rf lf.conds = true) ∨
+    (h : leafP nul rf stop B ex chk lf = true) :
+    ((failLf lf = true ∧ nullIs nul lf.conds = true) ∨
+      (∃ i, lf.stop = .at i ∧ stopSites.contains i = true) ∧ rf lf.conds = true) ∨
       (lf.stop = stop ∧ chk (σOfX ex B lf.S) lf.conds lf.S = true) := by
   unfold leafP at h
   rw [Bool.or_eq_true, Bool.or_eq_true] at h
   rcases h with (h | h) | h
-  · exact .inl (.inl h)
+  · exact .inl (.inl (Bool.and_eq_true _ _ |>.mp h))
   · split at h
     · rename_i i hs
       rw [Bool.and_eq_true] at h
@@ -82,6 +84,23 @@ theorem null_ne {cs : List (SBool × Bool)} (hc : CondsOk env cs) {j : Nat}
     (h : cs.contains (nullC j, false) = true) : env.vars j ≠ 0 := by
   have := allOf_mem hc (List.contains_iff_mem.mp h)
   exact ne_zero_of (show (!(nullC j).eval env) = true by rw [this]; rfl)
+
+/-- **The block of the null check `nul`** (`NullG`): ghost `j`'s block null, for `some j`; none for `none`. -/
+def NullG (nul : Option Nat) (g : Nat → BitVec 64) : Prop :=
+  match nul with
+  | some j => g j = 0
+  | none => False
+
+/-- **A taken null check** (`nullIs`): the block is null. -/
+theorem nullIs_g {cs : List (SBool × Bool)} (hc : CondsOk env cs) {nul : Option Nat} (h : nullIs nul cs = true) :
+    NullG nul env.vars := by
+  cases nul with
+  | none => cases h
+  | some j =>
+    have h1 : (nullC j).eval env = true := allOf_mem hc (List.contains_iff_mem.mp h)
+    simp only [nullC, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
+      beq_iff_eq] at h1
+    exact h1
 
 /-- **Ghosts kept**: `σ`'s entries the ghosts themselves. -/
 theorem gOf_id {σ : List (Nat × Sym)} (h : σId σ = true) (j : Nat) : gOf σ env j = env.vars j := by
@@ -348,19 +367,22 @@ theorem walkS2 (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → Bit
   At2.walkOk hp hA (walkA_and h1 h2) (fun _ hl => leafOkS_ret (Bool.and_eq_true _ _ |>.mp hl).1)
     fun lf hl => cont lf (Bool.and_eq_true _ _ |>.mp hl).1 (Bool.and_eq_true _ _ |>.mp hl).2
 
-/-- **A leaf at a stop's call** in a walk of the allocations: the run is in `Stp`, a panic's conditions `rf` refuted
-by the arguments' facts. -/
-theorem stop_leafA (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+omit [StopOk Stp a] in
+/-- **A leaf at a stop's call** in a walk of the allocations: a failed allocation (`FailStop`, with what the leaf
+gives of it, `F`), or the run is in `Stp`, a panic's conditions `rf` refuted by the arguments' facts. -/
+theorem stop_leafAC [PanicOk Stp a] (hp : Placed code k) {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2896))
     {tgt : Nat → Option Cut2} {res : Nat} {lim : List (Nat × Nat × Nat)} {lf : Leaf}
         (hl : leafOkS A tgt res lim lf = true)
-    {rf : List (SBool × Bool) → Bool}
-    (hs : failLf lf = true ∨ (∃ i, lf.stop = .at i ∧ stopSites.contains i = true) ∧ rf lf.conds = true)
+    {rf : List (SBool × Bool) → Bool} {F : Prop}
+    (hs : (failLf lf = true ∧ F) ∨ (∃ i, lf.stop = .at i ∧ stopSites.contains i = true) ∧ rf lf.conds = true)
     (hrf : ∀ cs, rf cs = true → CondsOk (A.envAt k g st.data) cs → StopFacts a → False)
-    (hh : lf.Holds (A.envAt k g st.data) k st1) : Eventually (step1 Host.exe) Stp st1 := by
+    (hh : lf.Holds (A.envAt k g st.data) k st1) :
+    Eventually (step1 Host.exe) (fun s => Stp s ∨ (FailStop s ∧ F)) st1 := by
   obtain ⟨hm, hc, hpc⟩ := hh
-  obtain ⟨d, hd, hi⟩ : ∃ i, lf.stop = .at i ∧ stopSites.contains i = true := hs.elim failLf_at (·.1)
+  obtain ⟨d, hd, hi⟩ : ∃ i, lf.stop = .at i ∧ stopSites.contains i = true := hs.elim (failLf_at ·.1) (·.1)
   have hrsp : lf.S.reg .rsp = some (.ptr 0 8) := by
     rcases leafOkS_cases hl with ⟨i, hs', -, hrsp⟩ | ⟨i, B, hs', hi', -⟩ | ⟨B, hs', -⟩
     · exact hrsp
@@ -371,53 +393,29 @@ theorem stop_leafA (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat →
     · rw [hd] at hs'
       cases hs'
   rw [hd] at hpc
-  rcases hs with hs | ⟨-, hs⟩
-  · exact fail_leaf a hp hA hrs hm hrsp hs hd hpc
-  · exact panic_leaf hp hA hrs hm hrsp (List.contains_iff_mem.mp hi) hpc (hrf _ hs hc)
+  rcases hs with ⟨hs, hF⟩ | ⟨-, hs⟩
+  · exact (fail_leaf_raw hp hA hrs hm hrsp hs hd hpc).mono fun _ h => .inr ⟨h, hF⟩
+  · exact (panic_leaf hp hA hrs hm hrsp (List.contains_iff_mem.mp hi) hpc (hrf _ hs hc)).mono fun _ h => .inl h
+
+/-- **A leaf at a stop's call** in a walk of the allocations: the run is in `Stp`, a panic's conditions `rf` refuted
+by the arguments' facts. -/
+theorem stop_leafA (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2896))
+    {tgt : Nat → Option Cut2} {res : Nat} {lim : List (Nat × Nat × Nat)} {lf : Leaf}
+        (hl : leafOkS A tgt res lim lf = true)
+    {rf : List (SBool × Bool) → Bool}
+    (hs : failLf lf = true ∨ (∃ i, lf.stop = .at i ∧ stopSites.contains i = true) ∧ rf lf.conds = true)
+    (hrf : ∀ cs, rf cs = true → CondsOk (A.envAt k g st.data) cs → StopFacts a → False)
+    (hh : lf.Holds (A.envAt k g st.data) k st1) : Eventually (step1 Host.exe) Stp st1 :=
+  (stop_leafAC (Stp := Stp) (a := a) hp hA hrs hl (hs.imp_left (⟨·, trivial⟩)) hrf hh).mono fun s h =>
+    h.elim id fun h => StopOk.fail (a := a) s h.1
 
 /-- The register a `malloc` leaf names, its value. -/
 theorem mallocA_regs {env : Env} {S' : SState} {d : MachineData} (hm : Match env S' d) {rdi : Sym}
     (h : mallocA rdi S' = true) : reg d .rdi = rdi.eval env ∧ S'.reg .rsp = some (.ptr 0 0) := by
   simp only [mallocA, Bool.and_eq_true, beq_iff_eq] at h
   exact ⟨hm.regs _ _ h.1, h.2⟩
-
-/-- **From `q` allocated** (`c574`): `malloc` of the output words' `Vec` buffer's 864 bytes, to `c578`. -/
-theorem c574_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
-    (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64}
-    {st : MachineState}
-    (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (X574 σs m0) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c578 (X578 σs m0) g st2) ∨ Stp st2) st := by
-  refine walkS2 hp hA w574_ok gx574 fun lf hl hf st1 hh => ?_
-  rcases leafA_cases hf with hst | ⟨hstop, hchk⟩
-  · exact (stop_leafA (a := a) hp hA rfl hl hst (fun _ h => Bool.noConfusion h) hh).mono fun _ h => .inr h
-  obtain ⟨hm, hc, hpc⟩ := hh
-  rcases leafOkS_cases hl with ⟨i, hs, -⟩ | ⟨i, B, hs, -⟩ | ⟨B, hs, hB, hok, hcov⟩
-  · rw [hstop] at hs
-    cases hs
-  · rw [hstop] at hs
-    cases hs
-  · cases hB
-    simp only [Bool.and_eq_true, List.isEmpty_iff] at hchk
-    obtain ⟨hσ, hma⟩ := hchk
-    obtain ⟨hrdi, hrsp⟩ := mallocA_regs hm hma
-    rw [hs] at hpc
-    refine (mallocS2 h hSr hmal (A := c574) (B := c578) (o := false) (i := false) (o' := false) (i' := false)
-      rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (res := 98) (by decide) hA
-      (fun _ _ => ⟨fun h => absurd h (by decide), fun h => absurd h (by decide)⟩) hm hpc hrsp (n := 864)
-          (by rw [hrdi]; rfl) (by decide)
-      hok hcov fun σ σ' st2 ⟨hq, hb⟩ hR' hkb hla hkl hnew => ?_).mono fun _ h => .inl h
-    rw [hσ]
-    have he : ∀ j < 96, gC [] [(.rax, 98)] [] (c574.envAt k g st.data) st2.data j = g j := fun j hj => by
-      rw [gC_nil, ite_eq_right_of_eq_false _ _ (eq_false (by omega))]
-      rfl
-    have e98 : gC [] [(.rax, 98)] [] (c574.envAt k g st.data) st2.data 98 = reg st2.data .rax := by
-      rw [gC_nil, ite_eq_left_of_eq_true _ _ (eq_true rfl)]
-    refine ⟨hq.congr he, ?_, ?_, hla⟩
-    · rw [qB_congr he, gbOf_lt he (by omega)]
-      exact hb.keep hkb hkl
-    · rw [qB_congr he, e98, gbOf_lt he (by omega)]
-      exact NewB.of_malloc hb hnew
 
 end
 

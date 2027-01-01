@@ -82,16 +82,16 @@ theorem foot_in_drain {j n M : Nat} {x : MachineData} {job : Job} {Wc Rdc : Nat 
 /-- **The joint induction over time.** `Ft j m`: thread `j` is within its footprint at the move `m`. A fact `Gm M` of
 the moves before `M` (the counter not falling up to `M`) follows from every thread's footprint at every move before
 `M` (`hG`). `In j m`: thread `j` is, at `m`, in a phase (`drain`) whose footprint holds at every move before `M` of
-the phase given its rely `Rl j m` on the moves before `M` that are not its steps (`hA`); out of such phases a thread
-is within its footprint (`hC`); and a thread's rely at a move not its step holds when `G` holds there and the mover,
-if another thread, is within its footprint (`hB`, which covers a flush of its own). Then every thread is within its
-footprint at every move. -/
+the phase given its rely `Rl j m` on the moves before `M` that are not its steps and the fact `Gm m` (`hA`); out of
+such phases a thread is within its footprint given `Gm m` (`hC`); and a thread's rely at a move not its step holds
+when `G` holds there and the mover, if another thread, is within its footprint (`hB`, which covers a flush of its
+own). Then every thread is within its footprint at every move. -/
 theorem feet_upto {In Ft : Nat → Nat → Prop} {Rl : Nat → Nat → DataMem → DataMem → Prop} {Gm : Nat → Prop}
     (hG : ∀ M, (∀ j m, m < M → Ft j m) → Gm M)
     (hA : ∀ j M, (∀ m, m < M → In j m → ¬ IS r j m →
         Rl j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
-      ∀ m, m < M → In j m → Ft j m)
-    (hC : ∀ j m, ¬ In j m → Ft j m)
+      ∀ m, m < M → Gm m → In j m → Ft j m)
+    (hC : ∀ j m, Gm m → ¬ In j m → Ft j m)
     (hB : ∀ i m, Gm m → In i m → ¬ IS r i m → (r.who m ≠ i → Ft (r.who m) m) →
       Rl i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) :
     ∀ M j m, m < M → Ft j m := by
@@ -109,20 +109,21 @@ theorem feet_upto {In Ft : Nat → Nat → Prop} {Rl : Nat → Nat → DataMem �
       · exact ih _ m h
       obtain rfl : m = M := by omega
       by_cases hj : In (r.who m) m
-      · refine hA (r.who m) (m + 1) (fun m' hm' hin' hn' ↦ ?_) m (Nat.lt_succ_self _) hj
+      · refine hA (r.who m) (m + 1) (fun m' hm' hin' hn' ↦ ?_) m (Nat.lt_succ_self _) (hGm m hm) hj
         refine hB _ m' (hGm m' (by omega)) hin' hn' fun hw ↦ ?_
         rcases Nat.lt_or_ge m' m with h' | h'
         · exact ih _ m' h'
         · obtain rfl : m' = m := by omega
           exact absurd rfl hw
-      · exact hC _ _ hj
+      · exact hC _ _ (hGm m hm) hj
     intro j m hm
     rcases Nat.lt_or_ge m M with h | h
     · exact ih j m h
     obtain rfl : m = M := by omega
     by_cases hj : In j m
-    · exact hA j (m + 1) (fun m' hm' hin hn ↦ hR j m' (by omega) hin hn) m (Nat.lt_succ_self _) hj
-    · exact hC j m hj
+    · exact hA j (m + 1) (fun m' hm' hin hn ↦ hR j m' (by omega) hin hn) m (Nat.lt_succ_self _)
+        (hGm m (Nat.le_refl _)) hj
+    · exact hC j m (hGm m (Nat.le_refl _)) hj
 
 end
 
