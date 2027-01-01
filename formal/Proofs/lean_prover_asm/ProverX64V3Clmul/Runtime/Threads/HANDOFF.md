@@ -1040,10 +1040,48 @@ The open question of the design is where the count's address lives: `OffFrom`/`W
 word's address) but not the `Thread` `L.record i`; either a parameter (ripples through `WPos`, `JPos`, `OffFrom`) or
 `XAt` phrased as "the count at the `CURRENT` word's value minus 16".
 
+**Left:** done in the twenty-seventh part (above), except item 2, which carries over.
+
+## Step 2, twenty-seventh part (worker `ThreadPool26`, branch `a-threads3`; every Threads module built, not `all`)
+
+**Done:**
+- **Merges**: fork main `ca141f0270` (`45bad11862`) and `821827f405` (`e41a590c11`), a-thstart `0722030a01` (the TLS
+  contract at glibc's entry, `20afe2fa19`); `fix-place-index` changed nothing. Main landed `6bb443030e` (this line and
+  a-thstart together).
+- **`CURRENT` and the count along the worker's places** (`14ae3ed27d`; Main's ruling: option C, a parameter `cv`, the
+  value `CURRENT` holds, the `Thread` plus 16).
+  - `XAt r i cura cv m` (Position): `CURRENT` holds `cv`, the count at `cv - 16` is `x` with `2 ≤ x`,
+    `x + 2 < 2 ^ 63`. `XB` its bytes; `XAt.keep`, `XAt.quiet`, `XAt.run`; `keeps_locked` (a locked step keeps every
+    byte off its word).
+  - `OffFrom`'s parking case, every walked constructor of `WPos` and `JPos`, `ParkBack`, `OffPark`, `OffHyp.park` carry
+    or take `XAt`; `WorkerHyp.off`'s way back gives it. `wpos_step` carries it, so `wpos_upto` is one induction over time
+    of place and words (`wpos_zero`/`wpos_upto` take `hx0`: the words at a walked place at moment 0).
+  - `WorkerHyp` gains `xF` (layout: the words off the frame and the pool's two words), `xown`, `kx` (the others keep
+    them below the horizon) and **`drainX`: `drain` keeps `CURRENT` and the count, the site's obligation, named** (as
+    `drainW` for the frame words).
+  - `OffHyp` gains `x0w`, `xF`, `xown`, `kx`; its start branch asks the start's `Thread` `t` with `t + 16 = cv` and
+    **`x0 + 4 < 2 ^ 63` (the pool line's own premise; `StartSafe` unchanged)**; its parking-path branch `cur + 16 = cv`.
+  - Off: `ppos_back_words`, `xat_of`, `cv_of_park`, `start_words` (from `StartEnd.ready`: `CURRENT` = `t + 16`, count
+    `c + 2`, `c ≤ x0`, then `SPos` at the bytes off the frame). `worker_off` gives the words back on all three paths.
+  - At `L` (ParkL): `cv := L.record i + 16` (`XAtL`); `XAtL.park` gives `ParkFeet.pool`'s count and `CURRENT`, so
+    **`offPark_at`'s `hpk` is now only "running with its block"**; `ParkFeet.kx`, `ParkFeet.xown` from `hapC`, `hapCur`,
+    `hcown`, `OwnApart`. `offHyp_at` asks `x0w`, `xF`; its start premise is named `OffStartL` (`6bb443030e`).
+  - Build cost (cpu s before/after): Position 6.3/4.8, Off 19.2/19.9, OffPool 5.3/4.4, Joins 8.6/5.9, Table 3.2/2.7,
+    ParkL 4.5/4.3.
+- **`pool_feet` driven at `L`** (`5d99e3dc15`, new `Pool/FeetL.lean`): `pool_feet_at`, `hPk` by `offPark_at`, `hOff` by
+  `offHyp_at` (`OffStartL … (M + 1)`), `hpos` by `wpos_at` (`OffHyp … M M` for every worker). Asked per move, from
+  the footprints below it: `hPF` (`ParkFeet … M`), `hS0`/`hS1` (`OffStartL` up to `M`, and up to `M + 1` for a
+  worker not in its start at moment 0), `hW` (`WorkerHyp … M`, from `workerHyp_of` with the site's `drain`, `drainW`,
+  `drainX`).
+
 **Left, in Main's order:**
-1. `hpk` by the design above (the words at each parking), then `hOff`/`hPk`/`hpos` assembled per move into
-   `pool_feet` (the joint induction's driver: `hpos` at `M = 0` is `wpos_zero`).
-2. `hret`, `hA`/`hB`, `h0F` at replicate's site; replicate's items 7–12 (`DRAIN-ENDS.md` §1); POOL's setup.
+1. `pool_feet_at`'s per-move premises: `hS0` for a worker in its start at moment 0 (`StartIn` gives `StartOffTo … 0
+   (m + 1)` given its rely up to `m`; the rely below `M` is `feet_starts`' from the footprints below `M`, so lift
+   that out of `pool_feet` or give `OffStartL` from `StartIn` there); `hPF` (a `ParkFeet` constructor: `hf` is the
+   footprints below `M`, the rest static); `hW`'s `drain`/`drainW`/`drainX` at replicate (`drainX` as `drainW`:
+   `drainW_of_window` with `K` the words' bytes; layout: `XB` off `drain`'s writes).
+2. `hret`, `hA`/`hB`, `h0F` at replicate's site (`ret_foot` in the window; `site_keeps`; `Site0`/`JointSite`,
+   `Thread0Off`), then replicate's items 7–12 (`DRAIN-ENDS.md` §1), then POOL's setup in the thread model.
 
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
