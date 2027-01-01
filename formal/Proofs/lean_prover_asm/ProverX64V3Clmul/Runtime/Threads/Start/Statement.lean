@@ -274,6 +274,15 @@ def StartCountApart [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp n
     Prop :=
   ∀ q, InRange tp 8 q → ¬ StartKeptB L i box tp dp p wp np nl num q
 
+/-- **The box is apart from the kept objects that `StartWordsApart.reads` does not cover**: its 24 bytes are none of
+the closure's 56 at `dp`, the pool's workers' array and its length, the name's copied bytes and the image's words
+(`StartImage`). The start frees the box at 66 and carries these objects past the free. The box's apartness from the
+stored words is `StartWordsApart.reads`, from the stack `StartStackApart`. Discharged at the pool's setup: the box is
+its own heap block. -/
+def StartBoxApart [Kraken.Labels] (box dp p np : BitVec 64) (nl : Nat) : Prop :=
+  ∀ q, InRange box 24 q → ¬ InRange dp 56 q ∧ ¬ InRange (p + BitVec.ofNat 64 poolWorkers) 16 q ∧
+    ¬ InRange np (nameCopy nl) q ∧ ¬ StartImage q
+
 /-- The thread-local words of a worker's start that are cells of the image's thread-locals (`setupImage.locals`,
 `ImageLink.cellsApart`): `SPAWN_HOOKS` (16 bytes there; the start touches its first 9), `WORKER_ID` and `IN_TASK`. -/
 def startTlsCells : List (Label × Nat) :=
@@ -653,7 +662,8 @@ tied to the real threads (`ThreadsAt`) and the library's calls meeting their con
 (`LibModel`). In every run, a thread `i` that stands at `n` at a place of its start (`StartMid`, on its view: its
 entry, RSP `sp` and RDI the box `box` there, is one), its stack and thread-locals in `L`'s (`StartStackIn`,
 `StartTlsIn`), its bytes off the stack apart from the stack's region (`StartStackApart`), the handle's count apart from
-the kept bytes (`StartCountApart`), the words it stores apart from the other bytes it uses (`StartWordsApart`),
+the kept bytes (`StartCountApart`), the box apart from the other objects it keeps (`StartBoxApart`), the words it
+stores apart from the other bytes it uses (`StartWordsApart`),
 std's `DTORS` key 8-aligned
 (the image's alignment, `LinkOk.align` at the pool's setup: its loads read it in one piece), the others holding
 `o n ≤ x0` of the handle's references (`x0 + 3 < 2 ^ 63`),
@@ -670,7 +680,8 @@ def StartSafe (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent
     (∀ q, StartWr L i box tp wp num q → ¬ F q) → x0 + 3 < 2 ^ 63 → (addrOf dtorsKeyLabel).toNat % 8 = 0 →
     (r.s n).thr i = some t0 → t0.mode = .run →
     StartStackIn L i rt sp → StartTlsIn L i t0.tb → StartStackApart L i rt sp box tp dp p wp np nl num →
-    StartCountApart L i box tp dp p wp np nl num → StartWordsApart L i t0.tb box tp dp p wp np nl num →
+    StartCountApart L i box tp dp p wp np nl num → StartBoxApart box dp p np nl →
+    StartWordsApart L i t0.tb box tp dp p wp np nl num →
     StartMid rt sp t0.tb box tp dp p wp np num nl (o n) (view t0.st ((r.s n).view (arch lib Call Spawn) i))
       ((r.s n).view (arch lib Call Spawn) i) →
     Lift.KeepOn r i F R n n M → o n ≤ x0 → CountOn r i F tp o n M → BoxOn r i F sp box n M →

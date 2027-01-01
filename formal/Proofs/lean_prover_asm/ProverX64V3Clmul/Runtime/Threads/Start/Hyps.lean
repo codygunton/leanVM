@@ -74,6 +74,20 @@ def DtorsLive [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
     WordAt ((r.s k).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 v →
     ∀ k', k ≤ k' → k' ≤ M → K (r.s k').lib (v % 2 ^ 32)
 
+/-- **The box is a live block of the library's, of 24 bytes, while it is live** (thread `i`'s start, from `n` up to
+`M`, `B` the live blocks of `LibContracts`): at each moment thread `i` stands where its box is live (`BoxLive`), the
+box's 24 bytes at `box` are a block of `B` in the library's state, in the form of `between_jobs`' `LiveHeld` for the
+one block `(box, 24)`. What `free`'s contract asks of the block it takes (the box, at 66). An internal premise of
+`start_safe`, discharged at the pool's setup from `AllocCalls`: the `Box<ThreadInit>` is allocated by the spawning
+thread (thread 0, in std's `spawn_unchecked_`, and handed to `pthread_create`), and stays live in `B` until
+`thread_start`'s `free` at 66. -/
+def BoxBlock [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+    {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+    (r : Run (arch lib Call Spawn)) (i : Nat) (sp box : BitVec 64) (B : G → BitVec 64 → Nat → Prop) (n M : Nat) :
+    Prop :=
+  ∀ k, n ≤ k → k ≤ M → (∃ t, (r.s k).thr i = some t ∧ BoxLive sp t.st) →
+    ∀ p m, (p, m) ∈ [(box, 24)] → B (r.s k).lib p m
+
 /-- **No other thread reads the thread's stack, the box or its `errno` word while it starts** (from `n` up to `M`,
 while thread `i`'s steps kept `F`): what `Atomic`'s clause (b) asks of the start's library calls, whose writes are the
 call's stack (in `L.stack i`), for `free` the box's block, and for the TLS call, `pthread_setspecific` and
