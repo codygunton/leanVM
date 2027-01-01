@@ -62,6 +62,8 @@ structure Done [Kraken.Labels] {K : Nat} (x : Ctx K) (bs : List (BitVec 64 × Na
   regs : ∀ g, calleeSaved g = true → st.data.regs.get64 g = x.m0.regs.get64 g
   df : st.data.df = false
   folds : FoldsAt x.y x.start (x.stop - x.start) bs st.data.dmem
+  /-- The return address is as the caller left it. -/
+  ret : ∀ i < 8, st.data.dmem.get? (rspOf x.m0 + BitVec.ofNat 64 i) = x.m0.dmem.get? (rspOf x.m0 + BitVec.ofNat 64 i)
 
 end
 
