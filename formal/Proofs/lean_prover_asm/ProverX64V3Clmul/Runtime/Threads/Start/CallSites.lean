@@ -28,7 +28,8 @@ register kept. `plt_call` is the same for a direct `callq l@PLT` (or any direct 
 `reg_call` for `callq *%r` (to the register's address). The sites are checked by one walk each (`cGot`, `cPlt`):
 
 - `thread_start` (frame `TAt`'s 88 bytes at `fb`, RSP `fb + 8`): `__tls_get_addr@PLT` 14, `pthread_setspecific` 29
-  and 93, `memcpy` 49, `pthread_self` 53, `pthread_setname_np` 56, `free` 66;
+  and 93, `memcpy` 49, `pthread_self` 53, `pthread_setname_np` 56, `free` 66, and the direct calls of
+  `key::unix::fail` 97 and `LazyKey::lazy_init` 90;
 - `lazy_init` (RSP `fb`: the 56 bytes at `fb - 8`, RSP 8 above their base): `pthread_key_create` 8 and 17,
   `pthread_key_delete` 22 and 33;
 - the pool loop's head (RSP `fsp`: the 136 bytes at `fsp - 8`): `__tls_get_addr@PLT` 11;
@@ -285,6 +286,7 @@ sym_walk onErrno65 := run ProverX64V3Clmul.Isa.OnceCall.code ProverX64V3Clmul.Is
 sym_walk onWake86 := run ProverX64V3Clmul.Isa.OnceCall.code ProverX64V3Clmul.Isa.OnceCall.jumpTargets [87] 86
   (cGot "syscall" 120 8)
 sym_walk tsFail97 := run ThreadStart.code ThreadStart.jumpTargets (98 :: ThreadStart.tOff) 97 (cPlt 88 8)
+sym_walk tsLazy90 := run ThreadStart.code ThreadStart.jumpTargets (91 :: ThreadStart.tOff) 90 (cPlt 88 8)
 
 public section
 
@@ -302,6 +304,10 @@ theorem callLeaf_sites :
 
 /-- `thread_start`'s call of `key::unix::fail` (97) ends at a `CallLeaf`. -/
 theorem callLeaf_fail97 : CallLeaf tsFail97.S0 8 :=
+  ⟨rfl, fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr, rfl⟩
+
+/-- `thread_start`'s call of `LazyKey::lazy_init` (90) ends at a `CallLeaf`. -/
+theorem callLeaf_lazy90 : CallLeaf tsLazy90.S0 8 :=
   ⟨rfl, fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr, rfl⟩
 
 end

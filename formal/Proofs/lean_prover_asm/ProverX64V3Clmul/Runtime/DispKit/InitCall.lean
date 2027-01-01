@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.DispKit.Spec
+public import ProverAsm.Runtime.X64.PlacedBut
 
 /-!
 # Inline pool dispatches: `POOL`'s setup at `POOL`'s test (x86-64)
@@ -97,8 +98,8 @@ variable [Host] {code : List Directive} {k : Nat}
 /-- **`POOL`'s setup**: from `POOL`'s test (`s`) with `POOL` not initialized, under the setup's
 contract (`P`, `Q`, stopping in `Stp`, keeping the frame mapped), to a stop in `Stp` or the lock's directive `s'` after the
 jump back from `back`, memory and the registers `kr` the call's return's. -/
-theorem init_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : List Nat}
-    {s back s' fsz : Nat} {l : Label} {kr : List Reg64} {lv lv' : List Leaf}
+theorem init_stepOf {jt : List (Nat × Nat)} {cuts cuts' : List Nat}
+    {s back s' fsz : Nat} (hp : WalkFrom code k jt cuts s) (hp' : WalkFrom code k jt cuts' back) {l : Label} {kr : List Reg64} {lv lv' : List Leaf}
     (hw : run code jt cuts s (onceS fsz) = some lv) (hok : initOk l kr back lv = true)
     (hw' : run code jt cuts' back (callS fsz) = some lv') (hok' : jmpOk s' kr lv' = true)
     {Stp : MachineState → Prop} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
@@ -149,7 +150,7 @@ theorem init_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : Li
     rcases h1.1 with h | h
     · exact retOk_of_stopIsAt h
     · rw [h]; rfl
-  refine walk_cases hp hw hwf hret hpc hm0 fun lf hlf st1 h1 ↦ ?_
+  refine hp hw hwf hret hpc hm0 fun lf hlf st1 h1 ↦ ?_
   obtain ⟨hm1, hcs, hpc1⟩ := h1
   have hg := (Bool.and_eq_true _ _).mp (List.all_eq_true.mp hok lf hlf)
   simp only [Bool.or_eq_true, decide_eq_true_eq] at hg
@@ -210,7 +211,7 @@ theorem init_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : Li
     | _ :: _ :: _, h' => simp [jmpOk] at h'
   simp only [jmpOk, Bool.and_eq_true, decide_eq_true_eq] at hok'
   obtain ⟨⟨⟨⟨-, hstop'⟩, hrsp'⟩, hwi'⟩, hkeep'⟩ := hok'
-  refine walk_cases hp hw' hwf' (fun lf hlf ↦ by
+  refine hp' hw' hwf' (fun lf hlf ↦ by
       rw [List.mem_singleton] at hlf; subst hlf; rw [hstop']; trivial)
     (hpc2.trans hA.retA) hm2 fun lf hlf st3 h3 ↦ ?_
   rw [List.mem_singleton] at hlf
@@ -223,6 +224,26 @@ theorem init_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : Li
       rfl)
   · exact get?_of_unwritten hm3 hwf' hwi' fun r hr ↦ by cases hr
   · exact reg_of_keepsAll (fun r v h ↦ hm3.regs r v h) hkeep' hr
+
+/-- `init_stepOf` where the function is placed. -/
+theorem init_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : List Nat}
+    {s back s' fsz : Nat} {l : Label} {kr : List Reg64} {lv lv' : List Leaf}
+    (hw : run code jt cuts s (onceS fsz) = some lv) (hok : initOk l kr back lv = true)
+    (hw' : run code jt cuts' back (callS fsz) = some lv') (hok' : jmpOk s' kr lv' = true)
+    {Stp : MachineState → Prop} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+    (hspec : CallOrStop Stp (Kraken.label! l) P Q) {base : BitVec 64}
+    (hQk : ∀ m m', Q m m' → ∀ q, InRange base fsz q → (m.dmem.get? q).isSome → (m'.dmem.get? q).isSome)
+    (h16 : 16 ≤ fsz) (hnw : NoWrap base fsz) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + s)) (hrsp : rspOf st.data = base + 16#64)
+    (hmap : Mapped st.data.dmem base fsz) (hPnw : NoWrap (addrOf poolLabel) 12)
+    (hPmap : Mapped st.data.dmem (addrOf poolLabel) 12) (hap : Apart base fsz (addrOf poolLabel) 12)
+    (hun : PoolUninit st.data.dmem)
+    (hpre : ∀ m, AtSetupCall k back base kr st.data m → P m) :
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ m m', AtSetupCall k back base kr st.data m ∧
+      Q m m' ∧ st'.pc = Host.addrOf (k + s') ∧ rspOf st'.data = base + 16#64 ∧
+      (∀ q, st'.data.dmem.get? q = m'.dmem.get? q) ∧ (∀ r ∈ kr, reg st'.data r = reg m' r) ∧
+      st'.data.df = m'.df) st :=
+  init_stepOf (hp.walkFrom s) (hp.walkFrom back) hw hok hw' hok' hspec hQk h16 hnw hpc hrsp hmap hPnw hPmap hap hun hpre
 
 end
 

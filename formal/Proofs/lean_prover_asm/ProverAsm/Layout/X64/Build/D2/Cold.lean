@@ -83,7 +83,7 @@ theorem Cold2By.cold2 {m : MachineData} {r : SetupRun} {e : MachineState} (h : C
   let ⟨h1, h2, g, d, h3, h4, h5⟩ := h; ⟨h1, h2, g, d, _, m, _, _, _, h3, h4, h5⟩
 
 /-- **D2 with no pool, with the setup's call and return named**: from S2's end (1038) to D2's end (1552) and no call of the setup is named, or past the test of `POOL` (1069) with the pool of the call `r` (`Cold2By`). -/
-theorem d2_cold_call {Gs : MachineState → Prop} (hp : Placed code k) (hup : PoolUpAt rt Si tb off (PlAt tb off) Gs)
+theorem d2_cold_call {Gs : MachineState → Prop} (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hup : PoolUpAt rt Si tb off (PlAt tb off) Gs)
     (hl : ImageLink proveImage tb)
     (hi : ImageOffFrame S tb m0)
     (hc : ColdAt proveImage rt σ0 tb off line m0)
@@ -106,7 +106,7 @@ theorem d2_cold_call {Gs : MachineState → Prop} (hp : Placed code k) (hup : Po
 /-- **D2 with no pool**: from S2's end (1038) to D2's end (1552) with no pool; or to a stop inside the setup, or past
 the test of `POOL`
 (1069) with a pool. -/
-theorem d2_cold {Gs : MachineState → Prop} (hp : Placed code k) (hup : PoolUpAt rt Si tb off (PlAt tb off) Gs)
+theorem d2_cold {Gs : MachineState → Prop} (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hup : PoolUpAt rt Si tb off (PlAt tb off) Gs)
     (hl : ImageLink proveImage tb)
     (hi : ImageOffFrame S tb m0)
     (hc : ColdAt proveImage rt σ0 tb off line m0)

@@ -3,7 +3,8 @@ import ProverX64V3Clmul.Runtime.Threads.Start.Stage6
 /-!
 # The start's ninth stage: `pthread_setspecific`'s result (threads, a thread's start)
 
-`adv_at30`: back from `pthread_setspecific` (30, `StartAt.at30`, stage `8`, its result in EAX), `spec_run` goes to the
+`adv_at30`: back from `pthread_setspecific` (30, `StartAt.at30`, or 94 after `lazy_init`, `StartAt.at94`, stage `8`,
+its result in EAX), `spec_run` goes to the
 call of `key::unix::fail` (97) when the call failed, and the call instruction (`plt_callOk`, `tsFail97`) brings the
 thread to `key::unix::fail`'s entry: the start ended, refused (`StartEnd.refused`, `Spawn.StartRefused`). When the call
 succeeded, `spec_run` goes to `CURRENT`'s store (35, `StartAt.at35`, stage `9`). Or the start runs at `M`. Both pieces
@@ -20,8 +21,9 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {R : DataMem → DataMem → Prop} {Lg : G → Prop} {F : BitVec 64 → Prop}
 
-/-- **Stage `8` advances**: from `pthread_setspecific`'s return (30), a failure to `key::unix::fail` (the start
-ended, refused), a success to `CURRENT`'s store (35, stage `9`), or the start runs at `M`. -/
+/-- **Stage `8` advances**: from `pthread_setspecific`'s return (30, or 94 after `lazy_init`), a failure to
+`key::unix::fail` (the start ended, refused), a success to `CURRENT`'s store (35, stage `9`), or the start runs at
+`M`. -/
 theorem adv_at30 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlib : LibOffProg lib)
@@ -36,17 +38,28 @@ theorem adv_at30 (hsys : lib (Kraken.label! "syscall"))
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 8 := by
   intro s m hmM hp hs
-  cases hs with
-  | @at30 _ _ k hpl common pc rsp rbp rbx r14 r15 df boxW hooks record count dtors =>
+  obtain ⟨k, j, hj, hpl, common, pc, rsp, rbp, rbx, r14, r15, df, boxW, hooks, record, count, dtors⟩ :
+      ∃ k j, (j = 30 ∨ j = 94) ∧ Placed ProverX64V3Clmul.Runtime.ThreadStart.code k ∧
+        StartCommon rt sp tb tp p wp np nl s.data.dmem ∧ s.pc = Host.addrOf (k + j) ∧
+        rspOf s.data = sp - 80#64 + 8#64 ∧ reg s.data .rbp = sp - 80#64 + 72#64 ∧ reg s.data .rbx = box ∧
+        reg s.data .r14 = tb ∧ reg s.data .r15 = tp ∧ s.data.df = false ∧ StartBox s.data.dmem box tp dp p num ∧
+        HooksTls s.data.dmem tb ∧ StartRecord s.data.dmem p wp num ∧
+        WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (2 + o m) ∧
+        ¬ WordAt ((r.s m).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 := by
+    cases hs with
+    | @at30 _ _ k hpl common pc rsp rbp rbx r14 r15 df boxW hooks record count dtors =>
+      exact ⟨k, 30, .inl rfl, hpl, common, pc, rsp, rbp, rbx, r14, r15, df, boxW, hooks, record, count, dtors⟩
+    | @at94 _ _ k hpl common pc rsp rbp rbx r14 r15 df boxW hooks record count dtors =>
+      exact ⟨k, 94, .inr rfl, hpl, common, pc, rsp, rbp, rbx, r14, r15, df, boxW, hooks, record, count, dtors⟩
   obtain ⟨hfr, hmf, hnwf⟩ := tFrame common.stack
   have hoffF : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange (sp - 80#64) 88 q := fun q hq hf ↦
     hap q hq.2 (hfr q hf)
   have hh0 : (spawnHooksDtpoffLabel, 9) ∈ startTlsWords :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  -- 30: to 97 on a failure, to 35 on success
-  have hu : ThreadStart.TAt k (sp - 80#64) 30 s := ⟨pc, rsp, rbp, hmf⟩
+  -- 30 (or 94): to 97 on a failure, to 35 on success
+  have hu : ThreadStart.TAt k (sp - 80#64) j s := ⟨pc, rsp, rbp, hmf⟩
   rcases fr_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfr (fun _ h ↦ h.code) hI.code
-      (eventually_keepOk (ThreadStart.spec_run hpl hnwf hu)) hp hmM count with
+      (eventually_keepOk (ThreadStart.spec_run hpl hnwf hj hu)) hp hmM count with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨hend1, hout1⟩, hp1, hc1, hd1⟩
   · exact .inl hrun
   rcases hend1 with ⟨hT97, -, -⟩ | ⟨hT35, -, hrbx1, -, -, hr141, hr151, hrax1, hdf1⟩
