@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 /-!
 # A level's next commitment: what a state on the way keeps
 
-`Mid`: a state between the cut at directive 2453, memory `m1`, and the call of `grind`. The blocks `own1` held at the cut are still held, with their bytes; the frame is the same outside the ranges `L`.
+`Mid`: a state between the cut at directive 2456, memory `m1`, and the call of `grind`. The blocks `own1` held at the cut are still held, with their bytes; the frame is the same outside the ranges `L`.
 
 - `Mid.leaf`: a walk. `Mid.quiet`: a call that only used its stack. `Mid.call`: a call into the runtime that frees none of `own1`.
 -/

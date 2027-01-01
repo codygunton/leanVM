@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 /-!
 # A level's next commitment: the sizes and the encode's tables
 
-From block `_343` (directive 2453) to the return of `standard` (2500).
+From block `_370` (directive 2456) to the return of `standard` (2500).
 -/
 
 namespace ProverAsm.Whir.Rec.Commit
@@ -33,7 +33,7 @@ structure SizesOk (s : LevelState) (next : Whir.Level) : Prop where
   mu : s.mu ≤ 30
   rate : 1 ≤ next.logInvRate ∧ next.logInvRate ≤ 24
 
-/-- The ghosts at directive 2453. -/
+/-- The ghosts at directive 2456. -/
 def gC (a : RecArgs) (next : Whir.Level) (m0 m : MachineData) (i : Nat) : Nat → BitVec 64
   | 17 => rspOf m0 - BitVec.ofNat 64 (recFrame + 8)
   | 18 => reg m .r15
@@ -79,7 +79,7 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool w
 local notation "Home'" => Home rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0
 local notation "Args'" => Args σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 8
 
-/-- The template's regions at directive 2453. -/
+/-- The template's regions at directive 2456. -/
 theorem readsC (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (H : Home') {lines' : Nat → BitVec 64 × Nat} {f : Nat} (h : CallKept rt S σ T pool wp tb cell sc f (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines' own st.data)
     (hn : a.levels[i + 1]? = some next) :
     Reads atC recFrame 8 S m0 st.data.dmem (gC a next m0 st.data i) [(off a.configBufs.folds (8 * (i + 1)), 8), (off a.configBufs.rates (8 * (i + 1)), 8)] := by
@@ -90,9 +90,9 @@ theorem readsC (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (H : Home') {
   · obtain rfl := List.mem_singleton.mp hr
     exact h2
 
-/-- **The code from block `_343` reaches `standard`.** -/
+/-- **The code from block `_370` reaches `standard`.** -/
 theorem sizes_walk (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (H : Home') (hAr : Args') (hS : recFrame + 8 ≤ S) (hp : Placed recCode k)
-    (hC : AtCommit rt S σ T pool wp tb cell sc a m0 σ' own i level before s st.data) (hpc : st.pc = Host.addrOf (k + 2453)) (hn : a.levels[i + 1]? = some next) (hO : SizesOk s next)
+    (hC : AtCommit rt S σ T pool wp tb cell sc a m0 σ' own i level before s st.data) (hpc : st.pc = Host.addrOf (k + 2456)) (hn : a.levels[i + 1]? = some next) (hO : SizesOk s next)
     (hd : i = 0 → s.mu + level.logInvRate = (a.levels.map (·.logInvRate)).headD 0 + a.μ - (a.levels.map (·.fold)).headD 0) (hr : Reaches s0 st) {R : MachineState → Prop}
     (cont : ∀ st' lines', Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 st.data.dmem own (recFrame + 8) σ' lines' own (frOf limC) st'.data →
       st'.pc = Kraken.label! standardLabel → retOf st'.data = Host.addrOf (k + 2500) → Reaches s0 st' →
@@ -132,10 +132,18 @@ theorem sizes_walk (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (H : Home
   refine ro_walk H hAr hA hk hS hp wC hpc ?_ ?_ ?_ ?_ ?_ rfl rfl ?_ hr ?_
   · intro p hp'
     simp only [atC, List.mem_cons, List.not_mem_nil, or_false] at hp'
-    rcases hp' with rfl | rfl | rfl | rfl | rfl
+    rcases hp' with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · rw [show (Sym.ptr 0 8) = Sym.ptr 0 ((0 + 8 : Nat) : Int) from rfl, hA.eval_ptr (k := k) 0]
       exact hk.rsp.trans (by unfold slot; simp)
-    all_goals rfl
+    · rfl
+    · rfl
+    · rfl
+    · rfl
+    · show reg st.data .r12 = reg st.data .rcx
+      have h1 : wordOf st.data.dmem (fr m0 728) 8 = a.levels.length - 1 := (hfw (o := 728) (v := a.levels.length - 1) (by simp [recFixed])).2
+      rw [e23]
+      exact BitVec.eq_of_toNat_eq (by rw [← hC.r12.2, h1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])
+    · exact hC.one
   · intro w hw h0
     simp only [atC, List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl

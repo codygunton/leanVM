@@ -17,8 +17,8 @@ import ProverAsm.Heavy
 namespace ProverAsm.Whir.Rec.Commit
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir.X64
-open ProverAsm.Contract.Whir ProverAsm.Whir.Rec.Kit
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt DispParts mleDisp mleDisp_it vtLabel fillConst line_mem statics_reads)
+open ProverAsm.Contract.Whir ProverAsm.Whir.Rec.Kit ProverX64V3Clmul.Runtime
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt DispParts mleDisp mleDisp_it vtLabel line_mem)
 open ProverX64V3Clmul.Mle.FillDbl (oneConst spill32 spill16 spill32Word)
 open ProverX64V3Clmul.Mle.EqEval (spillWord)
 open ProverX64V3Clmul.Mle.FillTab (AreaRo)
@@ -164,7 +164,8 @@ theorem eqDisp_parts (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : R
     · rcases List.mem_append.mp hr with hr | hr
       · exact h5 r (List.mem_append_left _ hr) hin
       · obtain rfl := List.mem_singleton.mp hr
-        exact absurd (hit1 q hin ▸ hq) hI.inTaskRo
+        rw [hit1 q hin] at hq
+        exact absurd hq hI.inTaskRo
     · exact hr
 
 /-- **The constants of `fill_eq_doubling`.** -/
@@ -186,7 +187,7 @@ theorem eqTabs_consts {ts ro : List (BitVec 64 × Nat)} (h : DispParts rt Sr σ 
   have r2 : ((addrOf spill32, 32) : BitVec 64 × Nat) ∈ ts := hts _ (List.mem_map.mpr ⟨_, m2, by simp only [l2]; rfl⟩)
   have r3 : ((addrOf spill16, 16) : BitVec 64 × Nat) ∈ ts := hts _ (List.mem_map.mpr ⟨_, m3, by simp only [l3]; rfl⟩)
   have a1 : Mapped m.dmem (addrOf oneConst) 24 := l1 ▸ (ht _ m1).2.1
-  refine ⟨wordAt_of_digits (by decide) fun i hi ↦ ?_, h.areaRo r1 (by decide) fun i hi ↦ a1 i (by omega), w2.1, w2.2.1, h.areaRo r2 le_rfl (l2 ▸ (ht _ m2).2.1), w3.1, w3.2.1, h.areaRo r3 le_rfl (l3 ▸ (ht _ m3).2.1)⟩
+  refine ⟨wordAt_of_digits (by decide) fun i hi ↦ ?_, h.areaRo r1 (show 16 ≤ 24 by decide) fun i hi ↦ a1 i (by omega), w2.1, w2.2.1, h.areaRo r2 le_rfl (l2 ▸ (ht _ m2).2.1), w3.1, w3.2.1, h.areaRo r3 le_rfl (l3 ▸ (ht _ m3).2.1)⟩
   have hb : ∀ i (h : i < 16), ([1, 0, 0].flatMap LeanVM.Protocol.KeccakHash.wordBytes)[i]'(Nat.lt_trans h (by decide)) = UInt8.ofNat (1 / 256 ^ i) := by clear * -; decide
   rw [show addrOf oneConst = (Kraken.label! ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51").toBitVec from rfl, (ht _ m1).1.1 i (by rw [l1]; omega), hb i hi]
 
@@ -203,7 +204,7 @@ theorem dispatchRt_new {ts ro extra : List (BitVec 64 × Nat)} (h : DispParts rt
   obtain ⟨-, hinv, hla, hso, hown, hgot, hthr⟩ := hf
   have hD0 := h.dispAt
   have hkeep : ∀ q, Statics q → m'.dmem.get? q = m.dmem.get? q := fun q hs ↦ hso q fun hc ↦ by
-    have hq := statics_reads (pool := pool) (wp := wp) (cell := cell) (T := T) (d := m.dmem) hs
+    have hq := DispParts.statics_reads (pool := pool) (wp := wp) (cell := cell) (T := T) (d := m.dmem) hs
     have hr := h.reads hq
     rcases hc with hc | hc | hc | hc
     · exact hr.2.1 hc
