@@ -487,18 +487,25 @@ def Hrk.Asks (e : BitVec 64) (l : Label) (m : MachineData) : Prop :=
 /-- **The functions of the C library by which `TOPOLOGY`'s setup asks the system.** -/
 def topoRequests : List Label := topoLibcSyms ++ ["read", "open64", "getrandom", "syscall", "statx"]
 
+/-- **What an instance that speaks of a linked file owes for its library.** That the program has no code at an entry, `HostLib.off` says; that each call has an answer is `HostLib.Live`. -/
+structure TextOk [Host] : Prop where
+  /-- Each function of the C library that the statements name is an entry of it: no contract asks the program to have its code. -/
+  entries : ∀ l ∈ "abort" :: (runtimeSyms ++ threadSyms ++ poolLibcSyms ++ topoRequests), Host.library.entry (Kraken.label! l)
+  /-- `abort` does not come back: its one answer is the state at its entry. -/
+  aborts : ∀ s t, s.pc = Kraken.label! "abort" → Host.library.ans s t → t = s
+
 /-- **`__errno_location`, called from the state `m`, returns `e`**: if the machine enters it with the registers, the stack and the memory of `m`, each run comes back to `m`'s return address with RAX `e`.
 The first return is not asked for: where the code after the return address comes to it again on every run, a later RAX could be named too. -/
 def ErrnoFrom [Host] (m : MachineData) (e : BitVec 64) : Prop :=
   Eventually (step1 Host.exe) (fun st ↦ BackFrom m st ∧ reg st.data .rax = e) ⟨m, Kraken.label! "__errno_location"⟩
 
-/-- **A request without an answer.** At `st` the machine enters one of `topoRequests`, and there is an execution from here in which
+/-- **A request without an answer.** At `st` the machine enters one of `topoRequests`, `syscall` only with the number of `getrandom` (318) or `statx` (332) in RDI, so that a wait on a futex is not meant, and there is an execution from here in which
 
 - no later place is a return of this call; or
 - after each place there is one more return to this address, at this RSP, with a result that asks for the same call again (`EINTR`, or `getrandom` with a count of `0`). So std makes the
   request again for ever. `errno` is read at the address that `__errno_location` returns if it is called in the place of this request. -/
 def Unanswered [Host] (st : MachineState) : Prop :=
-  ∃ l ∈ topoRequests, st.pc = Kraken.label! l ∧ ∃ t : Nat → MachineState, Trace t ∧ t 0 = st ∧
+  ∃ l ∈ topoRequests, st.pc = Kraken.label! l ∧ (l = "syscall" → reg st.data .rdi = 318#64 ∨ reg st.data .rdi = 332#64) ∧ ∃ t : Nat → MachineState, Trace t ∧ t 0 = st ∧
     ((∀ j, 0 < j → ¬ BackFrom st.data (t j)) ∨
       ∃ e, ErrnoFrom st.data e ∧ ∀ N, ∃ j, N ≤ j ∧ BackFrom st.data (t j) ∧ Hrk.Asks e l (t j).data)
 
@@ -576,8 +583,8 @@ the C library copies `.tdata` into a thread's block when it creates the thread),
 index in its `WORKER_ID` (`WorkerIdsSet`). The blocks it adds to the live ones
 come from the runtime (`NewFromRt`), so none holds a byte of the dispatcher's thread-local storage.
 
-Or it comes to one of six named ends (`PoolInitEnd`), for the setup entered at this call: a failed allocation; no thread was made; an error for a thread's
-attributes; no thread id left; a new thread that could not make or set its key; or too many threads in `TOPOLOGY`. The end is the point where the code has seen it.
+Or it comes to one of seven named ends (`PoolInitEnd`), for the setup entered at this call: a failed allocation; no thread was made; an error for a thread's
+attributes; no thread id left; a new thread that could not make or set its key; no memory to record a destructor; or too many threads in `TOPOLOGY`. The end is the point where the code has seen it.
 What follows is not stated here; by reading, none of them returns to the caller. The postcondition asks for `POOL`'s bytes, and since `TOPOLOGY` and `POOL` are the program's, not the runtime's
 memory, nothing keeps `POOL` from being reset. For the same reason the facts about
 `POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return

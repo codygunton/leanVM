@@ -19,8 +19,9 @@ the code and the data at those addresses. The one premise is `structuralOkExt`, 
 - `structuralOkExt_pairwise`: no two sections share a byte.
 - `structuralOkExt_nil`, `mkX64HostExt_nil_prog`: with no further section, the check and the program are those of
   `mkX64Host`.
+- `mkX64HostLib`: **the host of a linked program**, with the C library beside it as abstract steps at the library's addresses.
 
-Nothing here reads the bytes of an ELF file, for the checked sections or for `X`. No end theorem uses these definitions.
+Nothing here reads the bytes of an ELF file, for the checked sections or for `X`.
 -/
 
 namespace NativeRustcX64.BinaryBridge
@@ -68,11 +69,13 @@ def X64ElfLayout.structuralOkExt (spec : X64ElfSpec) (lay : X64ElfLayout) (X : L
   flatSecsOk (lay.flatLayoutExt spec X) secs 0 &&
   allDistinct ((progLabels (lay.flatProgExt spec X)).map labelKey)
 
-/-- The `Host` of the checked sections and the further sections `X`. -/
+/-- The `Host` of the checked sections and the further sections `X`, beside the C library `library`, in the thread whose FS base is `tp`. `refuses` is what a refused request for memory proves. What the file says
+(the places, the addresses) is so for each library, each `refuses` and each `tp`. -/
 @[instance_reducible]
 def mkX64HostExt (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Instr ConstExpr))
-    (hX : lay.structuralOkExt spec X = true) : Host where
+    (hX : lay.structuralOkExt spec X = true) (library : HostLib (lay.flatProgExt spec X) ((lay.flatLayoutExt spec X).toLayout _)) (refuses : Prop) (tp : UInt64) : Host where
   prog := lay.flatProgExt spec X
+  tp := tp
   layout := (lay.flatLayoutExt spec X).toLayout _
   addr_determines_offset := by
     rw [Sizes.toLayout_apply]
@@ -82,6 +85,8 @@ def mkX64HostExt (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Ins
     · simp only [X64ElfLayout.structuralOkExt, Bool.and_eq_true] at hX
       exact flatSecsOk_addr_determines_offset (Const := ConstExpr) (lay.flatLayoutExt spec X)
         (.int64 0) (lay.sortedSectionsExt spec X) hne rfl hX.1.2
+  library := library
+  refuses := refuses
 
 /-- The bytes of the first `j` directives of a section. -/
 def secOffset (s : FlatSec Instr ConstExpr) (j : Nat) : Nat :=
@@ -107,7 +112,7 @@ theorem X64ElfLayout.structuralOkExt_nil (spec : X64ElfSpec) (lay : X64ElfLayout
 
 /-- With no further section, the program is the one of `mkX64Host`. -/
 theorem mkX64HostExt_nil_prog (spec : X64ElfSpec) (lay : X64ElfLayout) (hX : lay.structuralOkExt spec [] = true)
-    (hst : lay.structuralOk spec = true) : (mkX64HostExt spec lay [] hX).prog = (mkX64Host spec lay hst).prog := by
+    (hst : lay.structuralOk spec = true) (L R tp tp') : (mkX64HostExt spec lay [] hX L R tp).prog = (mkX64Host spec lay hst tp').prog := by
   rw [mkX64Host_prog]
   change flattenProg _ (sortByVaddr (lay.rawSections spec ++ [])) = _
   rw [List.append_nil]
@@ -116,6 +121,7 @@ theorem mkX64HostExt_nil_prog (spec : X64ElfSpec) (lay : X64ElfLayout) (hX : lay
 /-! ## The sections of the check -/
 
 variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
+  {L : HostLib (lay.flatProgExt spec X) ((lay.flatLayoutExt spec X).toLayout _)} {R : Prop} {tp : UInt64}
 
 /-- The parts of `structuralOkExt`. -/
 private theorem parts (hX : lay.structuralOkExt spec X = true) :
@@ -149,9 +155,9 @@ private theorem flatLayoutExt_size (hb : (flattenDirSizes (lay.sortedSectionsExt
 functions, tables and GOT slots, and the sections of `X`. -/
 theorem X64ElfLayout.structuralOkExt_addrOf (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr}
     (hs : s ∈ lay.rawSectionsExt spec X) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX L R tp
     ∃ k, Placed s.prog k ∧ ∀ j ≤ s.prog.length, Host.addrOf (k + j) = Int64.ofNat (s.vaddr + secOffset s j) := by
-  letI host : Host := mkX64HostExt spec lay X hX
+  letI host : Host := mkX64HostExt spec lay X hX L R tp
   obtain ⟨-, -, -, -, hb, hflat, hnodup⟩ := parts hX
   have hmem : s ∈ lay.sortedSectionsExt spec X := (mem_sortByVaddr _ _).mpr hs
   obtain ⟨m, hm, hsec⟩ := List.mem_iff_getElem.mp hmem
@@ -200,8 +206,8 @@ theorem X64ElfLayout.structuralOkExt_addrOf (hX : lay.structuralOkExt spec X = t
 /-- **A section that begins with a label has the label at its address**: a checked one, or one of `X`. -/
 theorem X64ElfLayout.structuralOkExt_label (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr}
     (hs : s ∈ lay.rawSectionsExt spec X) {l : _root_.Label} {rest : _root_.Program} (hp : s.prog = .label l :: rest) :
-    @Kraken.Labels.label! (@instLabelsOfHost (mkX64HostExt spec lay X hX)) l = Int64.ofNat s.vaddr := by
-  letI : Host := mkX64HostExt spec lay X hX
+    @Kraken.Labels.label! (@instLabelsOfHost (mkX64HostExt spec lay X hX L R tp)) l = Int64.ofNat s.vaddr := by
+  letI : Host := mkX64HostExt spec lay X hX L R tp
   obtain ⟨k, hP, ha⟩ := X64ElfLayout.structuralOkExt_addrOf hX hs
   have h := hP.label (j := 0) (l := l) (by rw [hp]; rfl)
   rw [ha 0 (Nat.zero_le _)] at h
@@ -210,7 +216,7 @@ theorem X64ElfLayout.structuralOkExt_label (hX : lay.structuralOkExt spec X = tr
 /-- **The checked functions, tables and GOT slots beside `X`**: function `i` is placed, with the address of each
 directive; the label of each read-only table and of each GOT slot is at its address in the layout. -/
 theorem X64ElfLayout.structuralOkExt_layout (hX : lay.structuralOkExt spec X = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX L R tp
     (∀ i (hi : i < spec.codeFns.length), ∃ k, Placed spec.codeFns[i].2 k ∧ ∀ j ≤ spec.codeFns[i].2.length,
       Host.addrOf (k + j) =
         Int64.ofNat (lay.codeAddrs.getD i 0 + codeOffset spec.codeFns[i].2 (lay.instrSizes.getD i []) j)) ∧
@@ -277,6 +283,120 @@ theorem X64ElfLayout.structuralOkExt_pairwise (hX : lay.structuralOkExt spec X =
     (lay.rawSectionsExt spec X).Pairwise
       (fun s t => s.vaddr + s.byteLen ≤ t.vaddr ∨ t.vaddr + t.byteLen ≤ s.vaddr) :=
   ((flatSecsOk_pairwise _ _ _ (parts hX).2.2.2.2.2.1).imp Or.inl).perm (sortByVaddr_perm _) Or.symm
+
+end
+
+end NativeRustcX64.BinaryBridge
+
+/-! ## The linked program beside its C library -/
+
+namespace NativeRustcX64.BinaryBridge
+
+open NativeRustc.ElfWitness
+
+@[expose] public section
+
+/-- The entries of a library whose sections are `lib`: the address of each. -/
+def LibEntry (lib : List (FlatSec Instr ConstExpr)) (a : Int64) : Prop := ∃ s ∈ lib, a = Int64.ofNat s.vaddr
+
+/-- A section of the library beside the program: labels and data, with at least one byte. It has no instruction, as the library is no code of the machine, and its bytes are at addresses that no section of the program
+has (`structuralOkExt`). -/
+def libSecOk (s : FlatSec Instr ConstExpr) : Bool :=
+  s.prog.all (fun | .label _ | .byteArray _ | .word _ _ => true | _ => false) && decide (0 < secOffset s s.prog.length)
+
+end
+
+public section
+
+variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
+
+/-- **The program has no code at an entry of `lib`.** -/
+theorem libEntry_off {lib : List (FlatSec Instr ConstExpr)} (hX : lay.structuralOkExt spec (X ++ lib) = true) (hlib : lib.all libSecOk = true) :
+    ∀ k d, (lay.flatProgExt spec (X ++ lib))[k]? = some d → 0 < ((lay.flatLayoutExt spec (X ++ lib)).toLayout (lay.flatProgExt spec (X ++ lib))).size k →
+      LibEntry lib ((((lay.flatLayoutExt spec (X ++ lib)).toLayout (lay.flatProgExt spec (X ++ lib))).apply (lay.flatProgExt spec (X ++ lib))).addrOf k) → IsData d := by
+  intro k d hd hk ⟨s, hs, ha⟩
+  letI host : Host := mkX64HostExt spec lay (X ++ lib) hX (.none _ _) True 0
+  change Host.prog[k]? = some d at hd
+  change 0 < Host.layout.size k at hk
+  change Host.addrOf k = _ at ha
+  obtain ⟨hdata, hpos⟩ := Bool.and_eq_true_iff.mp (List.all_eq_true.mp hlib s hs)
+  have hpos := of_decide_eq_true hpos
+  obtain ⟨k0, hP, hA⟩ := X64ElfLayout.structuralOkExt_addrOf (L := .none _ _) (R := True) (tp := 0) hX
+    (show s ∈ lay.rawSectionsExt spec (X ++ lib) from List.mem_append_right _ (List.mem_append_right _ hs))
+  -- The first directive of the section that has bytes.
+  have key : ∀ n, n ≤ s.prog.length → 0 < secOffset s n → ∃ j < n, secOffset s j = 0 ∧ 0 < secOffset s (j + 1) := by
+    intro n
+    induction n with
+    | zero => intro _ h; simp [secOffset] at h
+    | succ n ih =>
+      intro hn h
+      by_cases h0 : secOffset s n = 0
+      · exact ⟨n, n.lt_succ_self, h0, h⟩
+      · obtain ⟨j, hj, h1, h2⟩ := ih (by omega) (Nat.pos_of_ne_zero h0)
+        exact ⟨j, by omega, h1, h2⟩
+  obtain ⟨j, hj, h0, h1⟩ := key _ (Nat.le_refl _) hpos
+  have hg := List.isInfixAt_iff_getElem?.mp hP.1 j hj
+  have a0 := hA j (Nat.le_of_lt hj)
+  rw [h0, Nat.add_zero] at a0
+  have hsz : 0 < Host.layout.size (k0 + j) := by
+    refine Nat.pos_of_ne_zero fun hz ↦ ?_
+    have a1 := hA (j + 1) hj
+    rw [← Nat.add_assoc, Host.addrOf_succ hg, hz, a0] at a1
+    have hl : s.dirSizes.length = s.prog.length := dirSizes_ext hX s ((mem_sortByVaddr _ _).mpr (List.mem_append_right _ (List.mem_append_right _ hs)))
+    have hs1 : secOffset s (j + 1) = secOffset s j + directiveBytes s.prog[j] (s.dirSizes[j]'(by omega)) := by
+      unfold secOffset
+      rw [List.take_add_one, List.sum_append, List.getElem?_zipWith, List.getElem?_eq_getElem hj, List.getElem?_eq_getElem (by omega)]
+      simp
+    have hb : Host.layout.size (k0 + j) = directiveBytes s.prog[j] (s.dirSizes[j]'(by omega)) := by
+      change ((lay.flatLayoutExt spec (X ++ lib)).toLayout (lay.flatProgExt spec (X ++ lib))).size _ = _
+      have hd' := List.all_eq_true.mp hdata _ (List.getElem_mem hj)
+      rw [Sizes.toLayout_size _ _ hg]
+      revert hd'
+      generalize s.prog[j] = e
+      cases e <;> first | exact fun _ ↦ rfl | (intro h; cases h)
+    omega
+  -- Two directives with bytes at one address are one.
+  have he : Host.exe.sizeBefore k = Host.exe.sizeBefore (k0 + j) := Host.sizeBefore_eq_of_addrOf_eq (ha.trans a0.symm)
+  have hne : ∀ {a b : Nat} {c}, Host.prog[a]? = some c → 0 < Host.layout.size a → Host.exe.sizeBefore a = Host.exe.sizeBefore b → ¬ a < b := by
+    intro a b c hc hp e hlt
+    have h2 := Host.exe.sizeBefore_mono (show a + 1 ≤ b from hlt)
+    have h3 : Host.exe.sizeBefore (a + 1) = Host.exe.sizeBefore a + Host.layout.size a :=
+      Kraken.Executable.sizeBefore_succ _ (c := {directive := c, size := Host.layout.size a}) (by rw [Host.exe_getElem?, hc]; rfl)
+    omega
+  have hkj : k = k0 + j := Nat.le_antisymm (Nat.le_of_not_lt (hne hg hsz he.symm)) (Nat.le_of_not_lt (hne hd hk he))
+  subst hkj
+  have hdj : d = s.prog[j] := Option.some.inj (hd.symm.trans hg)
+  have hd' := List.all_eq_true.mp hdata _ (List.getElem_mem hj)
+  rw [← hdj] at hd'
+  cases d with
+  | label l => simp [Kraken.Layout.size, hd] at hk
+  | byteArray _ | word _ _ => trivial
+  | _ => cases hd'
+
+end
+
+@[expose] public section
+
+/-- **The host of a linked program with its C library beside it**: the program is the checked sections and the further ones `X`, and the library's sections `lib` hold data at the library's addresses. A call entered
+at the address of a section of `lib` is one step, to any state that `ans` allows. The constructor refuses a library that meets the program's text: `hX` has no two sections that share a byte, and `hlib` no
+instruction in `lib`. It is the host for theorems that speak of the real file: `ans` is then what the real library does, `refuses` what its refusal of memory proves, `tp` the FS base of the thread, and the
+statement owes that each function the contracts name is an entry (`ProverAsm.Runtime.TextOk`) and that each call has an answer (`HostLib.Live`). -/
+@[instance_reducible]
+def mkX64HostLib (spec : X64ElfSpec) (lay : X64ElfLayout) (X lib : List (FlatSec Instr ConstExpr)) (hX : lay.structuralOkExt spec (X ++ lib) = true) (hlib : lib.all libSecOk = true)
+    (ans : MachineState → MachineState → Prop) (fs : ∀ s t, ans s t → t.data.fsBase = s.data.fsBase) (refuses : Prop) (tp : UInt64) : Host :=
+  mkX64HostExt spec lay (X ++ lib) hX ⟨LibEntry lib, ans, libEntry_off hX hlib, fs⟩ refuses tp
+
+end
+
+public section
+
+/-- The label at the head of a section of the library is an entry. -/
+theorem mkX64HostLib_entry {spec : X64ElfSpec} {lay : X64ElfLayout} {X lib : List (FlatSec Instr ConstExpr)} {hX : lay.structuralOkExt spec (X ++ lib) = true}
+    {hlib : lib.all libSecOk = true} {ans fs} {R : Prop} {tp : UInt64}
+    {s : FlatSec Instr ConstExpr} (hs : s ∈ lib) {l : Label} {rest : Program} (hp : s.prog = .label l :: rest) :
+    letI : Host := mkX64HostLib spec lay X lib hX hlib ans fs R tp
+    Host.library.entry (Kraken.label! l) :=
+  ⟨s, hs, X64ElfLayout.structuralOkExt_label hX (List.mem_append_right _ (List.mem_append_right _ hs)) hp⟩
 
 end
 

@@ -20,6 +20,9 @@ Statement-only module defining `VerifyCorrect`, `VerifyConfined` and `Theorems` 
 `leanvm_verify` assembly over Kraken's `Host`. Imports no proof or `Sym` module. `VmAsm.X64`
 proves `VmAsm.X64.theorems_hold : Theorems` under Lean's three standard axioms.
 
+The step `step1` is `NativeRustcX64.step1` (`Elf/X64/Host.lean`): the machine's own step, with what library the host has beside the program as abstract steps (the host of a linked file,
+`mkX64Host`, has none), and only from states whose FS base is `Host.tp`. So each theorem here is for each host, its `tp` among the rest.
+
 `leanvm_verify(ctx)` reads ten context words at `ctx` (RDI; `NativeVm.Entry.ContextAt`): the
 proof's address and byte count, the prepared program's address and word count, the public input's
 four words, the working area's address and word count. The caller's contract is

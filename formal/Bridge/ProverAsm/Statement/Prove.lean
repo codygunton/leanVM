@@ -216,7 +216,8 @@ return address popped, in a state `m` with `post m`, the callee-saved registers 
 memory kept, the direction flag clear (at every return, whatever its status, as the System V ABI
 asks at a return), and memory changed only in the output's written words and buffer, the stack,
 the runtime's memory and memory unmapped at entry (the heap it allocates); or it stops at an
-allocation failure. -/
+allocation failure. The step is `NativeRustcX64.step1`: the C library is `Host.library`'s abstract steps, and the run is that of the thread whose FS base is
+`Host.tp`. -/
 def Returns [Host] (entry : Label) (stackSize unit : Nat) (own : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64)
     (post : MachineData → Prop) : Prop :=

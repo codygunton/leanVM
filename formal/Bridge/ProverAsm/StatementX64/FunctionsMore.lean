@@ -21,12 +21,13 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.VecVecU8GrowOne
 public import Bridge.ProverX64V3Clmul.Code.Runtime.SpanDrop
 public import Bridge.ProverX64V3Clmul.Code.Runtime.EnteredSpanDrop
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ThreadCellInitClosure
+public import Bridge.ProverX64V3Clmul.Code.Runtime.AbortInternal
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ThreadStart
 
 /-!
 # More functions of the x86-64 prover pin
 
-Written by `rustc_prover/ingest/inventory.py`. `proverFunctionsMore`: 21 ingested functions of the pinned prover that
+Written by `rustc_prover/ingest/inventory.py`. `proverFunctionsMore`: 22 ingested functions of the pinned prover that
 `proverFunctions` (`Functions.lean`) does not have, each as its entry label and its ingested code. They are the standard
 library's code. `layout_of` reaches the drop of a `BTreeMap<usize, u64>`, and the stable sort of the map's pairs with what
 it calls, compiled for the crate `verifier` (`VERIFIER_LIBRARY` in `rustc_prover/ingest/gaps.py`). `execute_once` calls
@@ -69,7 +70,8 @@ def proverFunctionsMain : List (String × Program) := [
     (ProverX64V3Clmul.Runtime.VecVecU8GrowOne.entryLabel, ProverX64V3Clmul.Runtime.VecVecU8GrowOne.code),
     (ProverX64V3Clmul.Runtime.SpanDrop.entryLabel, ProverX64V3Clmul.Runtime.SpanDrop.code),
     (ProverX64V3Clmul.Runtime.EnteredSpanDrop.entryLabel, ProverX64V3Clmul.Runtime.EnteredSpanDrop.code),
-    (ProverX64V3Clmul.Runtime.ThreadCellInitClosure.entryLabel, ProverX64V3Clmul.Runtime.ThreadCellInitClosure.code) ]
+    (ProverX64V3Clmul.Runtime.ThreadCellInitClosure.entryLabel, ProverX64V3Clmul.Runtime.ThreadCellInitClosure.code),
+    (ProverX64V3Clmul.Runtime.AbortInternal.entryLabel, ProverX64V3Clmul.Runtime.AbortInternal.code) ]
 
 /-- The functions of `proverFunctionsMore` that the hosts of the examples do not have. -/
 def proverFunctionsAside : List (String × Program) := [

@@ -62,11 +62,11 @@ def MallocAligned (n : Nat) (p : BitVec 64) : Prop :=
 `σ'`: either it failed (`p` is `0`, the caller gives nothing, the live blocks are unchanged), or `p`
 is a handed-out block of `n` bytes aligned to `align` that is now live, so `0 < n < 2 ^ 63` and the
 block ends strictly below `2 ^ 64` (`RtPost`'s `LiveMapped`: glibc fails on a size above
-`PTRDIFF_MAX`). Either way the hole is left alone (`HoleKept`). -/
+`PTRDIFF_MAX`). `why`: what holds if it failed. Either way the hole is left alone (`HoleKept`). -/
 def Allocated [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (m m' : MachineData)
-    (p : BitVec 64) (n : Nat) (align : BitVec 64 → Prop) : Prop :=
+    (p : BitVec 64) (n : Nat) (align : BitVec 64 → Prop) (why : Prop := True) : Prop :=
   RtPost rt S σ σ' (fun _ ↦ False) m m' ∧
-    ((p = 0 ∧ σ'.live = σ.live) ∨
+    ((p = 0 ∧ σ'.live = σ.live ∧ why) ∨
       (p ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m m' p n ∧ align p ∧ σ'.live = (p, n) :: σ.live)) ∧
     HoleKept m m'
 
@@ -75,20 +75,20 @@ def MallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "malloc")
     (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m)
     (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+      (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false)
 
 /-- `calloc(k, n)`'s postcondition (RDI, RSI): as `malloc(k * n)`, and a block handed out holds
 zeros. If `k * n` overflows, the call fails. -/
-def CallocPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+def CallocPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) (why : Prop := True) : Prop :=
   let n := (reg m .rdi).toNat * (reg m .rsi).toNat; let p := reg m' .rax
-  ∃ σ', Allocated rt S σ σ' m m' p n (MallocAligned n) ∧
+  ∃ σ', Allocated rt S σ σ' m m' p n (MallocAligned n) why ∧
     (p ≠ 0 → n < 2 ^ 64 ∧ BytesAt m'.dmem p (List.replicate n 0))
 
 /-- `calloc(k, n)` (RDI, RSI) of `k * n > 0` bytes. -/
 def CallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "calloc")
     (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m)
-    (fun m m' ↦ CallocPost rt S σ m m' ∧ m'.df = false)
+    (fun m m' ↦ CallocPost rt S σ m m' Host.refuses ∧ m'.df = false)
 
 /-- `realloc(p, n)` (RDI, RSI) of the live block of `n0` bytes at `p`, data memory that does not
 wrap around (the caller's: the runtime does not own a live block) and apart from the scratch stack
@@ -102,7 +102,7 @@ def ReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       NoWrap (reg m .rdi) n0 ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
       0 < (reg m .rsi).toNat ∧ CallRule m)
     (fun m m' ↦ let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
-      (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+      (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
         (q ≠ 0 ∧ RtPostRel rt S σ σ' (InRange p n0) (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
           MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
           σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false)
@@ -119,19 +119,19 @@ def PosixMemalignPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m 
     (∀ i < 8, ¬ σ.own (out + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (out + BitVec.ofNat 64 i)) ∧
     GotApart out 8 ∧ 0 < (reg m .rdx).toNat
 
-def PosixMemalignPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+def PosixMemalignPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) (why : Prop := True) : Prop :=
   let out := reg m .rdi; let a := (reg m .rsi).toNat; let n := (reg m .rdx).toNat
   ∃ σ', (((reg m' .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64,
       RtPost rt S σ σ' (InRange out 8) m m' ∧ NoGift σ σ' m ∧ WordAt m'.dmem out 8 q.toNat ∧
       Handed S σ σ' (fun _ ↦ False) m m' q n ∧ q.toNat % a = 0 ∧
       σ'.live = (q, n) :: σ.live) ∨
     ((reg m' .rax).setWidth 32 ≠ 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧
-      σ'.live = σ.live)) ∧ HoleKept m m'
+      σ'.live = σ.live ∧ why)) ∧ HoleKept m m'
 
 def PosixMemalignSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "posix_memalign")
     (fun m ↦ PosixMemalignPre rt S σ m ∧ CallRule m)
-    (fun m m' ↦ PosixMemalignPost rt S σ m m' ∧ m'.df = false)
+    (fun m m' ↦ PosixMemalignPost rt S σ m m' Host.refuses ∧ m'.df = false)
 
 /-- `free(p)`'s precondition (RDI): a null pointer, or the live block of `n` bytes at `p`, data
 memory that does not wrap around, off the callee's stack and the return address (`free` writes its bookkeeping into
@@ -175,7 +175,7 @@ def RustAllocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! rustAllocLabel)
     (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ CallRule m)
     (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)
+      (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) Host.refuses) ∧ m'.df = false)
 
 /-- `__rust_alloc_zeroed(size, align)` (RDI, RSI): as `__rust_alloc`, and the block holds zeros.
 An alignment of at most the size is at most `16`: the pinned code of `__rust_alloc_zeroed`
@@ -188,7 +188,7 @@ def RustAllocZeroedSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧
       ((reg m .rsi).toNat ≤ (reg m .rdi).toNat → (reg m .rsi).toNat ≤ 16) ∧ CallRule m)
     (fun m m' ↦ let n := (reg m .rdi).toNat; let p := reg m' .rax
-      (∃ σ', Allocated rt S σ σ' m m' p n (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) ∧
+      (∃ σ', Allocated rt S σ σ' m m' p n (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) Host.refuses ∧
         (p ≠ 0 → BytesAt m'.dmem p (List.replicate n 0))) ∧ m'.df = false)
 
 /-- `__rust_realloc(p, old, align, n)` (RDI, RSI, RDX, RCX), `GlobalAlloc::realloc` of the live
@@ -203,7 +203,7 @@ def RustReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       0 < (reg m .rcx).toNat ∧ PowTwo (reg m .rdx).toNat ∧ CallRule m)
     (fun m m' ↦ let p := reg m .rdi; let n0 := (reg m .rsi).toNat; let n := (reg m .rcx).toNat
       let q := reg m' .rax
-      (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+      (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
         (q ≠ 0 ∧ RtPostRel rt S σ σ' (InRange p n0) (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
           q.toNat % (reg m .rdx).toNat = 0 ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
           σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false)
