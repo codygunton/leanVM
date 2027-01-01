@@ -109,9 +109,14 @@ theorem fin_of (hx : Ok x) {j w : Nat} (hA : At k x none sh (ShQ x j w) g st) (h
     (hm.regs .rdx _ hd).trans (g2_eq hA), ?_⟩
   · rcases hq with hq | hq | hq | hq
     · refine .inl ?_
-      rcases inLim_append.mp hq with hq | hq
-      · exact lim0 hA (by decide) (Nat.le_refl _) hq
-      · exact lim0 hA (by decide) (Nat.le_refl _) hq
+      obtain ⟨q', hq', b, n, hr, h1, h2⟩ := hq
+      have e : q' = (0, 0, 320) := by
+        rcases List.mem_append.mp hq' with h | h <;> exact List.mem_singleton.mp h
+      subst e
+      have hr0 : (sh.envAt k g st.data).regions[0]? = some (x.fb, 328) := by rw [env_reg (A := sh) (r := 0) (j := 17) (n := 328) rfl, hA.g17]
+      rw [hr0] at hr
+      cases hr
+      exact ⟨by simpa using h1, by simpa using h2⟩
     · exact hq.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
     · exact .inr (.inr (.inr (.inl hq)))
     · exact .inr (.inr (.inr (.inr hq)))

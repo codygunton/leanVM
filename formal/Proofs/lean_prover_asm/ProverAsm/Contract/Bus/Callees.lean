@@ -7,6 +7,7 @@ public import ProverAsm.Contract.Bus.LayoutDrop
 public import ProverAsm.Contract.Bus.JumpTable
 public import ProverAsm.Model.Bus.Leaves.Fill
 public import ProverAsm.Model.Table.Kernel
+public import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # The machine-code contracts of `layout_of` and the bus's small callees, on the models
@@ -336,20 +337,33 @@ def srcCols : ProverAsm.Model.Bus.Leaves.Source → List Nat
   | .prod i j => [i, j]
   | .index => []
 
+/-- Where `fill`'s inputs are, and how large: the block's 88 bytes, its terms, the columns' slice and words are among `inputs`, the block and
+the terms not wrapping around; every row that a term reads is in its columns (else a bounds check of the Rust fails); few enough terms for
+the coefficients' buffer (`capacity_overflow`); the output below 4096 slots, as the code takes the lanes' rows by the mask `4092`; `z0 + 3`
+a `usize`. -/
+def FillRoom (lb : ProverAsm.Model.Bus.Leaves.LeafBlock) (tp : BitVec 64) (z0 n : Nat) (cols : List (List K)) (cs : List (BitVec 64))
+    (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
+  NoWrap (reg m .rdi) 88 ∧ (∀ i < 88, inputs (off (reg m .rdi) i)) ∧
+    NoWrap tp (48 * lb.terms.size) ∧ (∀ i < 48 * lb.terms.size, inputs (off tp i)) ∧
+    (∀ i < 16 * cols.length, inputs (off (reg m .r8) i)) ∧
+    (∀ i (h : i < cols.length), ∀ t < 8 * cols[i].length, inputs (off (cs.getD i 0) t)) ∧
+    lb.terms.size < 96076792050570582 ∧ z0 + 3 < 2 ^ 64 ∧ n < 4096 ∧
+    ∀ t ∈ lb.terms, ∀ i ∈ srcCols t.1, ∀ z < min (lb.rows - z0) n, z0 + z < (cols.getD i []).length
+
 /-- `fill`'s entry state: the runtime at `σ`; the block `lb` at RDI, its terms at `tp`; `z0` in RSI; the output's
 slots `out` at RDX, RCX; the columns at R8, R9, their words at `cs`. The block, its terms and the columns are in the
-bytes `inputs`, apart from the output. The constants `leafFillRodata` are in memory, aligned, and among `inputs` too, so off the stack, the output and the runtime. The caller follows the calling convention (`CallRule`). -/
+bytes `inputs` (`FillRoom`), which are data memory, none of the runtime's, off the stack and apart from the output. The constants
+`leafFillRodata` are in memory, aligned, and among `inputs` too. The caller follows the calling convention (`CallRule`). -/
 def FillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock)
     (tp : BitVec 64)
     (z0 : Nat) (out : Array (Option E)) (cols : List (List K)) (cs : List (BitVec 64))
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
-  let inp := fun d ↦ LeafBlockAt d (reg m .rdi) tp lb ∧ ColsAt d (reg m .r8) cs cols
-  RtPre rt S σ m ∧ inp m.dmem ∧ (∀ d, (∀ p, inputs p → d.get? p = m.dmem.get? p) → inp d) ∧
+  RtPre rt S σ m ∧ (LeafBlockAt m.dmem (reg m .rdi) tp lb ∧ ColsAt m.dmem (reg m .r8) cs cols) ∧
     (reg m .rsi).toNat = z0 ∧ (reg m .rcx).toNat = out.size ∧ SlotsAt m.dmem (reg m .rdx) out ∧
     (reg m .r9).toNat = cols.length ∧ Regions σ m S [(reg m .rdx, 24 * out.size)] ∧
-    (∀ p, inputs p → ¬ σ.own p ∧ ¬ scratch m S p ∧ ¬ InRange (reg m .rdx) (24 * out.size) p) ∧ CallRule m ∧
-    ∀ t ∈ leafFillRodata, BytesAt m.dmem (addrOf t.1) t.2 ∧ NoWrap (addrOf t.1) t.2.length ∧ (addrOf t.1).toNat % Statement.tableAlign t.1 = 0 ∧
-      ∀ i < t.2.length, inputs (addrOf t.1 + BitVec.ofNat 64 i)
+    (∀ p, inputs p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange (reg m .rdx) (24 * out.size) p) ∧ CallRule m ∧
+    (∀ t ∈ leafFillRodata, BytesAt m.dmem (addrOf t.1) t.2 ∧ NoWrap (addrOf t.1) t.2.length ∧ (addrOf t.1).toNat % Statement.tableAlign t.1 = 0 ∧
+      ∀ i < t.2.length, inputs (addrOf t.1 + BitVec.ofNat 64 i)) ∧ FillRoom lb tp z0 out.size cols cs inputs m
 
 /-- `fill`'s return: the output slice in RAX, RDX (`out.assume_init_mut()`), its slots the model's `fill`; memory
 changed only in the output, the runtime's memory and the stack; the live blocks as they were (`fill_lanes` frees the
@@ -362,9 +376,9 @@ def FillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : Prove
     SlotsAt m'.dmem (reg m .rdx)
       (ProverAsm.Model.Bus.Leaves.LeafBlock.fill lb z0 out (cols.map List.toArray).toArray) ∧ HoleKept m m' ∧ m'.df = false
 
-/-- **`fill`'s contract.** -/
+/-- **`fill`'s contract**: it returns as `FillPost`, or stops at a refused allocation of the coefficients' buffer. -/
 def FillSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ lb tp z0 out cols cs inputs, SpecOrStop (Kraken.label! fillLabel)
+  ∀ σ lb tp z0 out cols cs inputs, SpecOrStopIn AllocStop (Kraken.label! fillLabel)
     (FillPre rt S σ lb tp z0 out cols cs inputs) (FillPost rt S σ lb z0 out cols)
 
 /-! ## `table_sumcheck::message_small` -/

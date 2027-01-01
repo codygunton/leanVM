@@ -25,7 +25,7 @@ set_option Elab.async false
 /-- **The return**: what the whole run leaves, the output the model's. -/
 def Fin [Kraken.Labels] (x : Ctx) (st : MachineState) : Prop :=
   st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧ SavedRel (rtRel x.σ0.own) x.m0 st.data ∧
-    SameOutside x.m0.dmem st.data.dmem (fun q ↦ KB x .frm q ∨ x.OutB q ∨ x.HeapB q ∨ Oo x q ∨ Unm x.m0 q) ∧
+    SameOutside x.m0.dmem st.data.dmem (fun q ↦ (x.fb.toNat ≤ q.toNat ∧ q.toNat < x.fb.toNat + 320) ∨ x.OutB q ∨ x.HeapB q ∨ Oo x q ∨ Unm x.m0 q) ∧
     (∃ σ, Now x σ st.data ∧ BfAt x none σ st.data) ∧ reg st.data .rax = x.op ∧ reg st.data .rdx = reg x.m0 .rcx ∧
     SlotsAt st.data.dmem x.op (x.lb.fill x.z0 x.out x.colsA)
 
