@@ -517,6 +517,13 @@ theorem mappedTableVtE : ∀ r ∈ vtableRegions (dispatchVtables (tableVtables 
   obtain ⟨v, hv, rfl⟩ := hr
   exact mappedVtE v (by simp only [vtE, List.mem_append] at hv ⊢; tauto)
 
+/-- The regions of `prove_products_with`'s and `fill_eq_table`'s vtables are data memory. -/
+theorem mappedProductsVtE : ∀ r ∈ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables)), Mapped dmE r.1 r.2 := by
+  intro r hr
+  simp only [vtableRegions, dispatchVtables, List.map_map, List.mem_map] at hr
+  obtain ⟨v, hv, rfl⟩ := hr
+  exact mappedVtE v (by simp only [vtE, List.mem_append] at hv ⊢; tauto)
+
 /-- `IN_TASK`'s byte, at `0x39000`, is clear. -/
 theorem inTaskClearE : WordAt dmE (scr.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 := by
   have hi := holdM' (0x39000, 1, [0]) (by decide +kernel)
@@ -788,7 +795,11 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := 
     sharedApartE 0 sP rfl _ (by decide) (by decide), by rw [hta]; exact mapped_of htl 16 (by decide),
     by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
     by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide]
-       exact ⟨mapped_of hi 1 (by decide), (wordOf_base hi 1 (by decide)).trans (by decide)⟩⟩
+       exact ⟨mapped_of hi 1 (by decide), (wordOf_base hi 1 (by decide)).trans (by decide)⟩, tlsIndexE _ (by decide),
+    rodataSafeE _ (by decide +kernel) (mapped_regions_append (fun r hr ↦ tlsMappedE r (by
+      simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
+      exact .inr hr)) mappedProductsVtE),
+    regionsRoE _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel), scratchPreE _ (by decide +kernel)⟩
 
 /-! ## `table_sumcheck::prove` -/
 
