@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Balance.Forms.Edges
 public import ProverAsm.Bus.X64.Balance.Forms.State
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `prove_balance`'s forms: a step from a cut
@@ -117,7 +118,7 @@ theorem alloc_step (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     {l : Label} {i : Nat} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i))
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
     (hspec : Spec (Kraken.Labels.label! l) Pc Qc)
-    (hPc : RtPre rt Sr σ st1.data → st1.data.df = false → Pc st1.data)
+    (hPc : RtPre rt Sr σ st1.data → ProverAsm.Runtime.CallRule st1.data → Pc st1.data)
     {n : Nat} (hn : 0 < n) {al : BitVec 64 → Prop}
     (hQ : ∀ d2, Qc st1.data d2 →
       (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al) ∧ d2.df = false)
@@ -150,7 +151,8 @@ theorem alloc_step (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
   have hs1 := StateOk.leaf h hS hA hreg hs hm hw hl (g' := g) fun _ _ => rfl
   have hrsp1 := call_rsp hA h0 hm hrsp
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  refine At2.call hA hm hpc hspec (hPc (callee_rtPre h.toBalanceEntry hSr hrsp1 hs1.2.1 hs1.1) (hm.df.trans hdf)) hi
+  refine At2.call hA hm hpc hspec (hPc (callee_rtPre h.toBalanceEntry hSr hrsp1 hs1.2.1 hs1.1)
+      (ProverAsm.Runtime.CallRule.of_sub h.toBalanceEntry.align hrsp1 (by decide) (hm.df.trans hdf))) hi
     (σ := σv) (res := [(.rax, j)]) (resM := []) (p := p) (lim := lim) (clim := []) (cp := [])
     (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone) hc ?_
   intro st2 hq
