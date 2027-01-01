@@ -289,27 +289,41 @@ theorem countOn_of_keeps {i : Nat} {F : BitVec 64 → Prop} {tp : BitVec 64} {M 
   fun k _ hk _ ↦ ⟨Nat.le_refl _, fun _ ↦ rfl, fun hn _ hw ↦ hw.of_agree fun j hj ↦
     h k hk hn _ (LibcWitness.inRange_ofNat hj (by decide))⟩
 
+/-- **The start's rely at one move** on its view: `StartR` at the kept bytes `K` and the count `tp`, and the kept
+bytes, the count and the bytes `Kb` kept at that move (the box while it is live, ThreadStart18's `BoxOn`) kept. -/
+def StartRl (K : BitVec 64 → Prop) (tp : BitVec 64) (Kb : BitVec 64 → Prop) (d d' : DataMem) : Prop :=
+  StartR K tp d d' ∧ Lift.Keeps (fun q ↦ StartK K tp q ∨ Kb q) d d'
+
+/-- `StartR` at more kept bytes is `StartR` at fewer. -/
+theorem startR_mono {K K' : BitVec 64 → Prop} {tp : BitVec 64} {d d' : DataMem} (h : StartR K' tp d d')
+    (hK : ∀ q, K q → K' q) : StartR K tp d d' :=
+  ⟨fun q hq ↦ h.1 q (hK q hq), h.2⟩
+
 /-- **The joint induction with the workers' starts** (POOL-INV): every thread `j` is within its footprint
 `Wf j m` at every move (`FootAt`, reads not tracked). Phases:
 
 - a start (`St j`, not ended up to `m`, `NoEnd` shrinking with `m`): its footprint is what `F j` leaves out
-  (`hWs`), from `StartSafe` (`hSafe`: the rely `StartR (K j) (tp j)` and the count up to `m + 1` give its steps'
-  `Quiet` up to `m + 1`; `quiet_of_startSafeAt`), its buffer at the run's start naming no byte of `F j`; its rely
-  from the others' footprints apart from its kept bytes and count (`hap`), the library owning none of them nor
-  `DTORS` (`hlib`, K4), `DTORS` changing only from `0` (`hD`, K1) and mapped (`hmap`, K2);
+  (`hWs`), from its statement (`hSafe`: its rely `StartRl` at each move up to `m` gives its steps' `Quiet` up to
+  `m + 1`; from `StartSafe`: `Pool/Table.lean`'s `startIn_of_safe`), its buffer at the run's start naming no
+  byte of `F j`; its rely from the others' footprints apart from its kept bytes, its count and `Kb j m` (`hap`),
+  the library owning none of them nor `DTORS` (`hlib`, K4), `DTORS` changing only from `0` (`hD`, K1) and mapped
+  (`hmap`, K2);
 - another phase with its own rely (`In'`, `Rl'`: `drain`), as `feet_upto`'s `hA`, `hB`;
 - out of both, within the footprint given `Gm` (`hC`: a walked place, a path not walked, thread 0). -/
 theorem feet_starts {St : Nat → Prop} {NoEnd : Nat → Nat → Prop} {K F : Nat → BitVec 64 → Prop}
-    {tp : Nat → BitVec 64} {x : Nat → Nat} {Wf : Nat → Nat → BitVec 64 → Prop}
+    {Kb : Nat → Nat → BitVec 64 → Prop}
+    {tp : Nat → BitVec 64} {Wf : Nat → Nat → BitVec 64 → Prop}
     {In' : Nat → Nat → Prop} {Rl' : Nat → Nat → DataMem → DataMem → Prop} {Gm : Nat → Prop}
     (h0 : BufsOk (r.s 0)) (hthr : ∀ j, St j → ((r.s 0).thr j).isSome)
     (hne : ∀ j m k, NoEnd j m → k ≤ m → NoEnd j k)
-    (hSafe : ∀ j m, St j → NoEnd j m → Lift.KeepOn r j (F j) (StartR (K j) (tp j)) 0 0 (m + 1) →
-      CountOn r j (F j) (tp j) (fun _ ↦ x j) 0 (m + 1) → Lift.Quiet r j (F j) 0 (m + 1))
+    (hSafe : ∀ j m, St j → NoEnd j m → (∀ k, k ≤ m → ¬ IS r j k → StartRl (K j) (tp j) (Kb j k)
+        ((r.s k).view (arch lib Call Spawn) j) ((r.s (k + 1)).view (arch lib Call Spawn) j)) →
+      Lift.Quiet r j (F j) 0 (m + 1))
     (hb0 : ∀ j, St j → BufIn r j 0 fun q ↦ ¬ F j q)
     (hWs : ∀ j m, St j → NoEnd j m → ∀ q, ¬ F j q → Wf j m q)
-    (hap : ∀ i j m, St i → NoEnd i m → j ≠ i → ∀ q, StartK (K i) (tp i) q → ¬ Wf j m q)
-    (hlib : ∀ i m, St i → NoEnd i m → ∀ q, StartK (K i) (tp i) q ∨ DtorsB q → ¬ Call.own (r.s (m + 1)).lib q)
+    (hap : ∀ i j m, St i → NoEnd i m → j ≠ i → ∀ q, StartK (K i) (tp i) q ∨ Kb i m q → ¬ Wf j m q)
+    (hlib : ∀ i m, St i → NoEnd i m → ∀ q, (StartK (K i) (tp i) q ∨ Kb i m q) ∨ DtorsB q →
+      ¬ Call.own (r.s (m + 1)).lib q)
     (hD : ∀ i m, St i → DtorsOnce r i m) (hmap : ∀ i m, St i → DtorsMapped r i m)
     (hG : ∀ M, (∀ j m, m < M → FootAt r j m (Wf j m) (fun _ ↦ True)) → Gm M)
     (hA : ∀ j M, (∀ m, m < M → In' j m → ¬ IS r j m →
@@ -321,25 +335,29 @@ theorem feet_starts {St : Nat → Prop} {NoEnd : Nat → Nat → Prop} {K F : Na
     ∀ M j m, m < M → FootAt r j m (Wf j m) (fun _ ↦ True) := by
   refine feet_upto (r := r) (Ft := fun j m ↦ FootAt r j m (Wf j m) (fun _ ↦ True))
     (In := fun j m ↦ (St j ∧ NoEnd j m) ∨ In' j m)
-    (Rl := fun j m d d' ↦ ((St j ∧ NoEnd j m) → StartR (K j) (tp j) d d' ∧ Lift.Keeps (StartK (K j) (tp j)) d d') ∧
+    (Rl := fun j m d d' ↦ ((St j ∧ NoEnd j m) → StartRl (K j) (tp j) (Kb j m) d d') ∧
       (In' j m → Rl' j m d d')) hG ?_ (fun j m hg hn ↦ hC j m hg (fun h ↦ hn (.inl h)) fun h ↦ hn (.inr h)) ?_
   · intro j M hrely m hm hg hin
     by_cases hs : St j ∧ NoEnd j m
-    · have hR : ∀ k, k ≤ m → ¬ IS r j k → StartR (K j) (tp j) ((r.s k).view (arch lib Call Spawn) j)
-          ((r.s (k + 1)).view (arch lib Call Spawn) j) ∧ Lift.Keeps (StartK (K j) (tp j))
-          ((r.s k).view (arch lib Call Spawn) j) ((r.s (k + 1)).view (arch lib Call Spawn) j) := fun k hk hn ↦
+    · have hq := hSafe j m hs.1 hs.2 fun k hk hn ↦
         have hsk : St j ∧ NoEnd j k := ⟨hs.1, hne j m k hs.2 hk⟩
         (hrely k (by omega) (.inl hsk) hn).1 hsk
-      have hq := hSafe j m hs.1 hs.2 (fun k _ hk hn _ ↦ (hR k (by omega) hn).1)
-        (countOn_of_keeps fun k hk hn q hq ↦ (hR k (by omega) hn).2 q (.inr hq))
       exact (start_foot hq (hb0 j hs.1)).mono (hWs j m hs.1 hs.2) fun _ h ↦ h
     · exact hA j M (fun m' hm' hin' hn ↦ (hrely m' hm' (.inr hin') hn).2 hin') m hm hg (hin.resolve_left hs)
   · intro i m hg hin hn hmv
     refine ⟨fun hs ↦ ?_, fun h' ↦ hB i m hg h' hn hmv⟩
-    have hM : StartMove r i (K i) (tp i) m :=
-      startMove_of_feet hmv (fun j hw ↦ hap i j m hs.1 hs.2 hw) (hlib i m hs.1 hs.2)
+    -- the start's kept bytes at this move: `K i` and `Kb i m`
+    have e1 : ∀ q, StartK (fun q ↦ K i q ∨ Kb i m q) (tp i) q → StartK (K i) (tp i) q ∨ Kb i m q :=
+      fun q h ↦ h.elim (fun h ↦ h.elim (fun h ↦ .inl (.inl h)) .inr) fun h ↦ .inl (.inr h)
+    have e2 : ∀ q, StartK (K i) (tp i) q ∨ Kb i m q → StartK (fun q ↦ K i q ∨ Kb i m q) (tp i) q :=
+      fun q h ↦ h.elim (fun h ↦ h.elim (fun h ↦ .inl (.inl h)) .inr) fun h ↦ .inl (.inr h)
+    have hM : StartMove r i (fun q ↦ K i q ∨ Kb i m q) (tp i) m :=
+      startMove_of_feet hmv (fun j hw q hq ↦ hap i j m hs.1 hs.2 hw q (e1 q hq))
+        fun q hq ↦ hlib i m hs.1 hs.2 q (hq.imp (e1 q) id)
     have hthr' := thr_some_run r (hthr i hs.1) m
-    exact ⟨startR_move h0 hthr' hn hM (hD i m hs.1) (hmap i (m + 1) hs.1), startKeeps_move h0 hthr' hn hM⟩
+    have hk := startKeeps_move h0 hthr' hn hM
+    exact ⟨startR_mono (startR_move h0 hthr' hn hM (hD i m hs.1) (hmap i (m + 1) hs.1)) fun _ h ↦ .inl h,
+      fun q hq ↦ hk q (e2 q hq)⟩
 
 end
 

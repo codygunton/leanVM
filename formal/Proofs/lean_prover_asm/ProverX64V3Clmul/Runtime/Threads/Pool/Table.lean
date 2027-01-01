@@ -1,0 +1,272 @@
+import ProverX64V3Clmul.Runtime.Threads.Pool.StartFeet
+
+/-!
+# The footprint table over the run (threads, step 2: POOL-INV's table as one theorem)
+
+`drafts/live/POOL-INV.md`'s table gives each thread a footprint at each move, chosen by where it stands. Here it is
+one theorem over the run, `pool_feet`: every thread is within its footprint `PoolWf` at every move, up to the first
+stop entry `Ms` (after it the footprint is every byte: the invariant is claimed only before the first stop, S1 (a)).
+
+- thread 0: `W0 m` (inside a dispatch `Site0`/`JointSite`'s, outside `Thread0Off`'s: premise `h0F`, or its phases
+  with their own rely, `In'`);
+- a worker `1 ≤ j < T`: `WorkerFoot`, the union of its places' footprints: its loop frame and `Bo j` (a walked place,
+  `wpos_foot`; a path not walked, `off_footAt` and `off_foot_park`; its start, `worker_off_start_to`), the entry word
+  (the join), `exited` and `Dw j m` (`drain`'s writes and what its buffer holds of them after: `ret_foot`, `drain`'s
+  phase `In'`);
+- a thread from `T` on takes no step and holds no buffer.
+
+A worker in its start at moment 0 (`St j`, `StartIn`) keeps its start's footprint until it first comes back to its
+loop (`NoEnd`): its steps are quiet on `F j` given its rely (`StartRl`) up to the move (`start_quiet_to`, the start's
+statement up to the move: `StartOffTo`), and its rely comes from the others' footprints (`feet_starts`).
+
+- `OffPark`, `off_foot_park`: the footprint on a path not walked from a parking, which needs only `OffHyp.park`;
+- `StartIn`, `start_quiet_to`, `startIn_of_safe`: a worker in its start at moment 0, quiet up to each move;
+- `WorkerFoot`, `PoolWf`, `pool_feet`: the table.
+-/
+
+namespace ProverAsm.Threads.Pool
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 ProverX64V3Clmul.Pool
+open ProverAsm.Threads.DrainWalk ProverAsm.Threads.Start
+open ProverAsm.Threads.Lift (IS)
+
+section
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+
+/-- **What the paths not walked from a parking need** (`OffHyp.park`): at each parking, where `ParkAt` holds, the
+worker runs and `ParkHyp` holds with bytes `Fp` holding the pool's two words, the generation and every byte outside the
+frame and `Bo`. -/
+def OffPark (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 : BitVec 64) (i : Nat) (Bo : BitVec 64 → Prop) :
+    Prop :=
+  ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) → t₀.mode = .run ∧
+    ∃ rt cur wp off Fp, ParkHyp Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off Fp n₀ ∧
+      (∀ q, WordByte p q → Fp q) ∧ (∀ q, InRange p 8 q → Fp q) ∧ (∀ q, ¬ Fp q → InRange (wframe sp) 80 q ∨ Bo q)
+
+/-- **On a path not walked from a parking, the worker is within its frame and `Bo`** (`off_quiet`, `off_foot` from
+a parking): `park_run` keeps `Fp`, whose outside is the frame and `Bo`, and `park_buf` leaves only them buffered. -/
+theorem off_foot_park {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64} {i : Nat}
+    {Bo : BitVec 64 → Prop} (H : OffPark (Call := Call) k r p sp cura q56 i Bo) {n₀ m : Nat} (hm : n₀ ≤ m)
+    {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hw : WReg k sp p 69 t₀.st)
+    (hR : WRegs sp cura q56 t₀.st (Vw r i n₀)) (h64 : W64 sp t₀.st (Vw r i n₀))
+    (hb0 : BufIn r i n₀ (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q))
+    (hbk : ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') (hst : ∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') :
+    FootAt r i m (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q) (fun _ ↦ True) := by
+  have hpark := offFrom_park (r := r) hw hR h64
+  obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, -, -, hB⟩ := H n₀ t₀ ht₀ hpark
+  refine ⟨fun hIS ↦ ?_, fun _ _ _ _ _ ↦ trivial, ?_⟩
+  · exact quietAt_anti (fun q hq ↦ Classical.byContradiction fun h' ↦ hq (hB q h'))
+      ((park_run (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP ht₀ hr₀ rfl hpark rfl m hm hst hbk).1 hIS)
+  · exact park_buf (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP hB ht₀ hr₀ rfl hpark rfl hb0 m hm
+      (fun m' h1 h2 ↦ hbk m' h1 (by omega)) fun m' h1 h2 ↦ hst m' h1 (by omega)
+
+/-- **A worker in its start at moment 0**, with its loop's RSP `sp` and frame words `cura`, `q56`, keeping `F`, its
+rely at each move `Rs`: its start's data (RSP `sp0 = sp + 376`, thread-local block `tb`, `cura` `CURRENT`'s address
+there, `q56` three times its number), a refused start `RefusedOff`, and, given its rely at each move up to `m`, its
+start's statement up to `m + 1` (`StartOffTo`; from `StartSafe`: `startIn_of_safe`). -/
+def StartIn (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 : BitVec 64) (i : Nat) (F : BitVec 64 → Prop)
+    (Rs : Nat → DataMem → DataMem → Prop) : Prop :=
+  ∃ sp0 tb wp t : BitVec 64, ∃ x0 num : Nat, sp0 - 376#64 = sp ∧
+    cura = Start.blockOf tb (addrOf currentDtpoffLabel) ∧ q56.toNat = 3 * num ∧ RefusedOff k r i F ∧
+    ∀ m, (∀ k', k' ≤ m → ¬ IS r i k' → Rs k' (Vw r i k') (Vw r i (k' + 1))) →
+      StartOffTo r F p i sp0 tb wp t x0 num 0 (m + 1)
+
+/-- **A worker in its start at moment 0 is quiet on `F` up to `m + 1`**, given its rely up to `m`, while it has not
+come back to its loop and met no stop entry up to `m` (`worker_off_start_to`). -/
+theorem start_quiet_to {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {p sp cura q56 : BitVec 64}
+    (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
+    (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (hnw : NoWrap p poolBytes) (hnf : (wframe sp).toNat + 80 ≤ 2 ^ 64) {F : BitVec 64 → Prop}
+    (hFf : ∀ q, F q → ¬ InRange (wframe sp) 80 q) (hframe : ∀ m, ¬ IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
+    (hmapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80) (hmapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
+    (hst0 : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels) {Rs : Nat → DataMem → DataMem → Prop}
+    (hS : StartIn k r p sp cura q56 i F Rs) {m : Nat}
+    (hR : ∀ k', k' ≤ m → ¬ IS r i k' → Rs k' (Vw r i k') (Vw r i (k' + 1)))
+    (hbk : ∀ m', 0 < m' → m' ≤ m → ¬ Back k r i m') (hst : ∀ m', m' ≤ m → ¬ StopAt r i m') :
+    Lift.Quiet r i F 0 (m + 1) := by
+  obtain ⟨sp0, tb, wp, t, x0, num, hsp0, hcura, hq56, href, hto⟩ := hS
+  intro k' _ hk' hIS
+  exact (worker_off_start_to hp hlib hsys hsp hnw hnf hFf hframe hmapF hmapG hst0 (hto m hR) (Nat.zero_le _) hsp0
+    href hcura hq56 k' (by omega) (fun m' h1 h2 ↦ hbk m' h1 (by omega)) fun m' h ↦ hst m' (by omega)).1 hIS
+
+/-- **`StartIn` from the start's statement `StartSafe`** (as `start_quiet`), at the rely `StartRl` of its kept bytes
+`StartKept`, its count and any `Kb`: the rely up to `m` gives `KeepOn … 0 0 M` and `CountOn … 0 M` (a constant count
+`x0`, K3) for every `M ≤ m + 1`. -/
+theorem startIn_of_safe {r : Run (arch lib Call Spawn)} {rt : Runtime} {L : PoolLayout}
+    {S0 : Sys MachineState DataMem Ent G} {Lg : G → Prop} {F : BitVec 64 → Prop} {i : Nat}
+    {box tp dp p wp np : BitVec 64} {num nl : Nat} {Kb : Nat → BitVec 64 → Prop}
+    (hS : Start.StartSafe lib Call Spawn rt L S0 Lg (StartR (StartKept L i box tp dp p wp np nl num) tp) F)
+    (hTA : ThreadsAt lib Call Spawn L S0) (hLM : LibModel rt Call lib L.errnoOff) (hOA : OwnApart Call (ThreadsOwn L))
+    (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
+    (hown : ∀ g, Lg g → ∀ q, StartKept L i box tp dp p wp np nl num q ∨ DtorsB q ∨ InRange tp 8 q → ¬ Call.own g q)
+    {t0 : Thr MachineState} {sp : BitVec 64} {x0 : Nat}
+    (hF : ∀ q, Start.StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 3 < 2 ^ 63)
+    (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (ht0 : (r.s 0).thr i = some t0) (hrun : t0.mode = .run)
+    (hstk : Start.StartStackIn L i rt sp) (htls : Start.StartTlsIn L i t0.tb)
+    (hsa : Start.StartStackApart L i rt sp box tp dp p wp np nl num)
+    (hca : Start.StartCountApart L i box tp dp p wp np nl num) (hwa : Start.StartWordsApart L i t0.tb box tp dp p wp np nl num)
+    (hmid : Start.StartMid rt sp t0.tb box tp dp p wp np num nl x0 (view t0.st (Vw r i 0)) (Vw r i 0))
+    {k : Nat} {cura q56 : BitVec 64} (hcura : cura = Start.blockOf t0.tb (addrOf currentDtpoffLabel))
+    (hq56 : q56.toNat = 3 * num) (href : RefusedOff k r i F) :
+    StartIn k r p (sp - 376#64) cura q56 i F fun m ↦ StartRl (StartKept L i box tp dp p wp np nl num) tp (Kb m) :=
+  ⟨sp, t0.tb, wp, tp, x0, num, rfl, hcura, hq56, href, fun m hR ↦
+    ⟨fun _ h ↦ absurd h (Nat.not_lt_zero _), fun M _ hM ↦
+      hS hTA hLM hOA r hr0 hlg i 0 M t0 sp box tp dp p wp np x0 num nl (fun _ ↦ x0) (Nat.zero_le _)
+        (startR_hyp hown) hF hx0 hal ht0 hrun hstk htls hsa hca hwa hmid
+        (fun k' _ hk hn _ ↦ (hR k' (by omega) hn).1) (Nat.le_refl _)
+        (countOn_of_keeps fun k' hk hn q hq ↦ (hR k' (by omega) hn).2 q (.inl (.inr hq)))⟩⟩
+
+/-- **A worker's footprint, over all its places**: its loop frame, `Bo` (its start's writes and its parking path's
+accesses, `PoolBo`), the entry word (the join), `exited` (the exit) and `Dw` (what `drain` writes at this move and
+what its buffer holds of `drain`'s writes). -/
+def WorkerFoot (p sp : BitVec 64) (Bo Dw : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
+  InRange (wframe sp) 80 q ∨ Bo q ∨ InRange (entryAt p) 8 q ∨ InRange (exitedAt p) 8 q ∨ Dw q
+
+/-- **The table** (POOL-INV): at a move `m` before the first stop `Ms`, thread 0 within `W0 m`, a worker `1 ≤ j < T`
+within `WorkerFoot`, a thread from `T` on within nothing; from `Ms` on, every byte. -/
+def PoolWf (T Ms : Nat) (p : BitVec 64) (sp : Nat → BitVec 64) (Bo : Nat → BitVec 64 → Prop)
+    (Dw : Nat → Nat → BitVec 64 → Prop) (W0 : Nat → BitVec 64 → Prop) (j m : Nat) (q : BitVec 64) : Prop :=
+  Ms ≤ m ∨ (j = 0 ∧ W0 m q) ∨ (1 ≤ j ∧ j < T ∧ WorkerFoot p (sp j) (Bo j) (Dw j m) q)
+
+omit [Host] in
+/-- A worker within `WorkerFoot` is within the table. -/
+theorem poolWf_worker {T Ms : Nat} {p : BitVec 64} {sp : Nat → BitVec 64} {Bo : Nat → BitVec 64 → Prop}
+    {Dw : Nat → Nat → BitVec 64 → Prop} {W0 : Nat → BitVec 64 → Prop} {j m : Nat} (h1 : 1 ≤ j) (h2 : j < T)
+    {q : BitVec 64} (h : WorkerFoot p (sp j) (Bo j) (Dw j m) q) : PoolWf T Ms p sp Bo Dw W0 j m q :=
+  .inr (.inr ⟨h1, h2, h⟩)
+
+/-- **The footprint table as one theorem over the run** (POOL-INV): every thread is within `PoolWf` at every move.
+Before the first stop entry `Ms` (`hns`):
+
+- **thread 0** out of its phases with their own rely (`In' 0`) within `W0` (`h0F`: `Site0`/`JointSite` in a
+  dispatch, `Thread0Off` outside);
+- **a worker** stands at a place of its loop (`hpos`: `wpos_upto` with the pool's invariant up to the move, from
+  the footprints before it): at a walked place within its frame, `Bo` and the entry word (`wpos_foot`, with the
+  generation and the entry word mapped: `hmapG`, `hmapE`); in `drain`, a phase with its own rely (`hdr`); at its exit
+  within `exited` and `Dw` (`hret`: `ret_foot` in the dispatch's window); on a path not walked within its frame and
+  `Bo` (`off_footAt` from the run's start for a worker not in its start there, `hOff`; `off_foot_park` from a
+  parking, `hPk`);
+- **a worker in its start at moment 0** (`St`, `hS`), until it comes back to its loop (`NoEnd`): within what `F j`
+  leaves out (`hFB`), quiet on `F j` given its rely (`start_quiet_to`; its frame its own and mapped: `hframe`,
+  `hmapF`; its buffer at moment 0: `hb0`), its rely from the others' footprints apart from its kept bytes, count
+  and `Kb` (the layout, `hap0` for thread 0 and `hapW` for the workers), the library owning none of them (`hlib`,
+  K4), `DTORS` changing only from `0` (`hD`, K1) and mapped (`hmap`, K2);
+- **the phases with their own rely** (`In'`, `Rl'`: `drain`, thread 0 at its site's code) by `hA`, `hB`
+  (`site_keeps`' parts);
+- **a thread from `T` on** takes no step and holds no buffer (`hnone`).
+
+At each move each buffer is within its place's footprint; at moment 0 that is `hb0` for a start, `WPos`'s for the
+others (buffers at moment 0 need not be empty: a later dispatch's opening). -/
+theorem pool_feet {r : Run (arch lib Call Spawn)} {k T Ms : Nat} {p : BitVec 64}
+    (hp : Placed Closure0Closure1Closure12.code k) (hlibP : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
+    (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (hst0 : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels) (hnw : NoWrap p poolBytes)
+    {sp cura q56 : Nat → BitVec 64} {Bo F K : Nat → BitVec 64 → Prop} {Kb : Nat → Nat → BitVec 64 → Prop}
+    {tp : Nat → BitVec 64} {Dw : Nat → Nat → BitVec 64 → Prop} {W0 : Nat → BitVec 64 → Prop}
+    {St : Nat → Prop} {In' : Nat → Nat → Prop} {Rl' : Nat → Nat → DataMem → DataMem → Prop}
+    (h0 : BufsOk (r.s 0))
+    (hnone : ∀ j m, T ≤ j → ¬ IS r j m ∧ (r.s m).buf j = [])
+    (hns : ∀ j m, 1 ≤ j → j < T → m < Ms → ¬ StopAt r j m)
+    (hpos : ∀ M, (∀ j m, m < M → FootAt r j m (PoolWf T Ms p sp Bo Dw W0 j m) (fun _ ↦ True)) → M < Ms →
+      ∀ j, 1 ≤ j → j < T → WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p (sp j) (cura j) (q56 j) (Bo j) j M)
+    (hmapG : ∀ j m, 1 ≤ j → j < T → Mapped (Vw r j m) (p + BitVec.ofNat 64 0) 8)
+    (hmapE : ∀ j m, 1 ≤ j → j < T → Mapped (Vw r j m) (p + BitVec.ofNat 64 256) 8)
+    -- the paths not walked
+    (hOff : ∀ j, 1 ≤ j → j < T → ¬ St j → ∃ F', OffHyp (Call := Call) k r p (sp j) (cura j) (q56 j) j (Bo j) F')
+    (hPk : ∀ j, 1 ≤ j → j < T → OffPark (Call := Call) k r p (sp j) (cura j) (q56 j) j (Bo j))
+    -- the starts
+    (hSt : ∀ j, St j → 1 ≤ j ∧ j < T) (hthr : ∀ j, St j → ((r.s 0).thr j).isSome)
+    (hS : ∀ j, St j → StartIn k r p (sp j) (cura j) (q56 j) j (F j) fun m ↦ StartRl (K j) (tp j) (Kb j m))
+    (hnf : ∀ j, St j → (wframe (sp j)).toNat + 80 ≤ 2 ^ 64)
+    (hframe : ∀ j, St j → ∀ m, ¬ IS r j m → RW (sp j) (Vw r j m) (Vw r j (m + 1)))
+    (hmapF : ∀ j, St j → ∀ m, Mapped (Vw r j m) (wframe (sp j)) 80)
+    (hFf : ∀ j, St j → ∀ q, F j q → ¬ InRange (wframe (sp j)) 80 q)
+    (hFB : ∀ j, St j → ∀ q, ¬ F j q → InRange (wframe (sp j)) 80 q ∨ Bo j q)
+    (hb0 : ∀ j, St j → BufIn r j 0 fun q ↦ ¬ F j q)
+    (hap0 : ∀ i m, St i → m < Ms → i ≠ 0 → ∀ q, StartK (K i) (tp i) q ∨ Kb i m q → ¬ W0 m q)
+    (hapW : ∀ i j m, St i → m < Ms → j ≠ i → 1 ≤ j → j < T → ∀ q, StartK (K i) (tp i) q ∨ Kb i m q →
+      ¬ WorkerFoot p (sp j) (Bo j) (Dw j m) q)
+    (hlib : ∀ i m, St i → m < Ms → ∀ q, (StartK (K i) (tp i) q ∨ Kb i m q) ∨ DtorsB q →
+      ¬ Call.own (r.s (m + 1)).lib q)
+    (hD : ∀ i m, St i → DtorsOnce r i m) (hmap : ∀ i m, St i → DtorsMapped r i m)
+    -- `drain`, the exit, thread 0
+    (hdr : ∀ j m, 1 ≤ j → j < T → m < Ms → (∃ n t₀, n ≤ m ∧ (r.s n).thr j = some t₀ ∧
+      AtDrain k (sp j) p (view t₀.st ((r.s n).view (arch lib Call Spawn) j)) ∧
+      ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r j (view t₀.st ((r.s n).view (arch lib Call Spawn) j)).data AtStop n') →
+      In' j m)
+    (hret : ∀ j m, 1 ≤ j → j < T → m < Ms →
+      (∀ j' m', m' < m → FootAt r j' m' (PoolWf T Ms p sp Bo Dw W0 j' m') (fun _ ↦ True)) →
+      (∃ t, (r.s m).thr j = some t ∧ t.mode = .run ∧ WReg k (sp j) p 205 t.st) →
+      FootAt r j m (fun q ↦ InRange (exitedAt p) 8 q ∨ Dw j m q) (fun _ ↦ True))
+    (h0F : ∀ m, m < Ms → (∀ j' m', m' < m → FootAt r j' m' (PoolWf T Ms p sp Bo Dw W0 j' m') (fun _ ↦ True)) →
+      ¬ In' 0 m → FootAt r 0 m (W0 m) (fun _ ↦ True))
+    (hA : ∀ j M, (∀ m, m < M → In' j m → ¬ IS r j m →
+        Rl' j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
+      ∀ m, m < M → (∀ j' m', m' < m → FootAt r j' m' (PoolWf T Ms p sp Bo Dw W0 j' m') (fun _ ↦ True)) →
+        In' j m → FootAt r j m (PoolWf T Ms p sp Bo Dw W0 j m) (fun _ ↦ True))
+    (hB : ∀ i m, (∀ j' m', m' < m → FootAt r j' m' (PoolWf T Ms p sp Bo Dw W0 j' m') (fun _ ↦ True)) →
+      In' i m → ¬ IS r i m →
+      (r.who m ≠ i → FootAt r (r.who m) m (PoolWf T Ms p sp Bo Dw W0 (r.who m) m) (fun _ ↦ True)) →
+      Rl' i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) :
+    ∀ j m, FootAt r j m (PoolWf T Ms p sp Bo Dw W0 j m) (fun _ ↦ True) := by
+  -- a worker in its start keeps its start's footprint until it first comes back to its loop, before the first stop
+  have hall := feet_starts (r := r) (St := St)
+    (NoEnd := fun j m ↦ m < Ms ∧ ∀ m', 0 < m' → m' ≤ m → ¬ Back k r j m') (K := K) (F := F) (Kb := Kb) (tp := tp)
+    (Wf := PoolWf T Ms p sp Bo Dw W0) (In' := In') (Rl' := Rl')
+    (Gm := fun M ↦ ∀ j m, m < M → FootAt r j m (PoolWf T Ms p sp Bo Dw W0 j m) (fun _ ↦ True)) h0 hthr
+    (fun j m k' h hk ↦ ⟨by omega, fun m' h1 h2 ↦ h.2 m' h1 (by omega)⟩)
+    (fun j m hs hne hR ↦ start_quiet_to hp hlibP hsys hsp hnw (hnf j hs) (hFf j hs) (hframe j hs) (hmapF j hs)
+      (fun m' ↦ hmapG j m' (hSt j hs).1 (hSt j hs).2) hst0 (hS j hs) hR hne.2
+      fun m' h ↦ hns j m' (hSt j hs).1 (hSt j hs).2 (by omega))
+    hb0
+    (fun j m hs hne q hq ↦ poolWf_worker (hSt j hs).1 (hSt j hs).2
+      ((hFB j hs q hq).elim .inl fun h ↦ .inr (.inl h)))
+    (fun i j m hs hne hji q hq hw ↦ by
+      rcases hw with hM | ⟨rfl, hw⟩ | ⟨h1, h2, hw⟩
+      · exact absurd hne.1 (by omega)
+      · exact hap0 i m hs hne.1 (Ne.symm hji) q hq hw
+      · exact hapW i j m hs hne.1 hji h1 h2 q hq hw)
+    (fun i m hs hne ↦ hlib i m hs hne.1) hD hmap (fun _ h ↦ h) hA ?_ (fun i m hg ↦ hB i m fun j' m' ↦ hg j' m')
+  · exact fun j m ↦ hall (m + 1) j m (Nat.lt_succ_self m)
+  -- `hC`: a thread out of its start and of the phases with their own rely
+  intro j m hg hnS hnIn
+  by_cases hMs : Ms ≤ m
+  · -- after the first stop the footprint is every byte
+    exact ⟨fun _ ↦ ⟨fun q hq ↦ (hq.1 (.inl hMs)).elim, fun _ _ ↦ .inr fun _ _ h ↦ h (.inl hMs)⟩,
+      fun _ _ _ _ _ ↦ trivial, fun _ _ _ _ ↦ .inl hMs⟩
+  have hm : m < Ms := by omega
+  rcases Nat.eq_zero_or_pos j with rfl | hj
+  · exact (h0F m hm hg hnIn).mono (fun q h ↦ .inr (.inl ⟨rfl, h⟩)) fun _ h ↦ h
+  by_cases hjT : j < T
+  swap
+  · obtain ⟨hnis, hbe⟩ := hnone j m (by omega)
+    exact ⟨fun h ↦ absurd h hnis, fun h ↦ absurd h hnis, fun e he ↦ by simp [hbe] at he⟩
+  have hW : ∀ {Wr : BitVec 64 → Prop}, (∀ q, Wr q → WorkerFoot p (sp j) (Bo j) (Dw j m) q) →
+      FootAt r j m Wr (fun _ ↦ True) → FootAt r j m (PoolWf T Ms p sp Bo Dw W0 j m) (fun _ ↦ True) :=
+    fun hWr h ↦ h.mono (fun q hq ↦ poolWf_worker hj hjT (hWr q hq)) fun _ h ↦ h
+  have hst : ∀ n₀, n₀ ≤ m → ¬ StopAt r j n₀ := fun n₀ hn ↦ hns j n₀ hj hjT (by omega)
+  rcases wpos_foot hsys hsp hp hlibP hl201 hnw (hmapG j m hj hjT) (hmapE j m hj hjT)
+      (hpos m hg hm j hj hjT) with h | h | h | ⟨n₀, hle, hs⟩ | ⟨n₀, hle, hfrom, hnb⟩
+  · -- a walked place
+    exact hW (Wr := fun q ↦ InRange (wframe (sp j)) 80 q ∨ Bo j q ∨ InRange (entryAt p) 8 q)
+      (fun q hq ↦ hq.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h)))
+      (h.mono (fun _ h ↦ h) fun _ _ ↦ trivial)
+  · exact absurd (hdr j m hj hjT hm h) hnIn
+  · exact hW (Wr := fun q ↦ InRange (exitedAt p) 8 q ∨ Dw j m q)
+      (fun q hq ↦ hq.elim (fun h ↦ .inr (.inr (.inr (.inl h)))) fun h ↦ .inr (.inr (.inr (.inr h))))
+      (hret j m hj hjT hm hg h)
+  · exact absurd hs (hst n₀ hle)
+  · -- a path not walked
+    rcases hfrom with ⟨rfl, hW0⟩ | ⟨t₀, ht₀, hw, hR, h64, hb⟩
+    · by_cases hs : St j
+      · exact (hnS ⟨hs, hm, hnb⟩).elim
+      obtain ⟨F', H⟩ := hOff j hj hjT hs
+      exact hW (Wr := fun q ↦ InRange (wframe (sp j)) 80 q ∨ Bo j q) (fun q hq ↦ hq.elim .inl fun h ↦ .inr (.inl h))
+        (off_footAt (Wo := fun q ↦ InRange (wframe (sp j)) 80 q ∨ Bo j q) (Ro := fun _ ↦ True) H (fun _ h ↦ h)
+          (fun ⟨n₀, h1, h2⟩ ↦ hst n₀ h1 h2) (fun _ _ _ _ _ ↦ trivial) ⟨0, Nat.zero_le _, .inl ⟨rfl, hW0⟩, hnb⟩)
+    · exact hW (Wr := fun q ↦ InRange (wframe (sp j)) 80 q ∨ Bo j q) (fun q hq ↦ hq.elim .inl fun h ↦ .inr (.inl h))
+        (off_foot_park (hPk j hj hjT) hle ht₀ hw hR h64 hb hnb fun m' _ h ↦ hst m' h)
+
+end
+
+end ProverAsm.Threads.Pool

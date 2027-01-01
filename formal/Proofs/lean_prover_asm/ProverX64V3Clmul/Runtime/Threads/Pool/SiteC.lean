@@ -62,7 +62,7 @@ theorem worker_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed C
     (hoff : (∃ n₀, n₀ ≤ m ∧ OffFrom k r p sp cura q56 Bo i n₀ ∧ ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
       FootAt r i m (Wo i m) (Ro i m)) :
     FootAt r i m (fun q ↦ Wo i m q ∨ (KpD D n b i m ∧ WrE r i (n i) (X i) W S (wk i) (B i) m q)) (Ro i m) := by
-  rcases wpos_foot hsys hsp hp hlib hl201 hnw Wh hpos with h | h | h | h | h
+  rcases wpos_foot hsys hsp hp hlib hl201 hnw (Wh.mapG m) (Wh.mapE m) hpos with h | h | h | h | h
   · exact h.mono (fun q h ↦ .inl (hWw q h)) hRw
   · exact absurd (hdr h) hnin
   · obtain ⟨t, ht, hr, hw⟩ := h

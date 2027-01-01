@@ -78,6 +78,19 @@ def StartOff (r : Run (arch lib Call Spawn)) (F : BitVec 64 → Prop) (p : BitVe
   (∀ m < n_s, ¬ Lift.IS r i m ∧ ∀ t', (r.s m).thr i = some t' → t'.mode = .run) ∧
     ∀ M, n_s ≤ M → Start.StartSafeAt r i n_s F sp0 tb p wp t x0 num M
 
+/-- **`StartOff` up to `N`**: `StartSafeAt` asked only at the moments up to `N`. Inside the whole pool's induction
+(`Pool/Table.lean`) the start's rely is known only up to the induction's moment, so only this much of `StartOff`. -/
+def StartOffTo (r : Run (arch lib Call Spawn)) (F : BitVec 64 → Prop) (p : BitVec 64) (i : Nat) (sp0 tb wp t : BitVec 64)
+    (x0 num n_s N : Nat) : Prop :=
+  (∀ m < n_s, ¬ Lift.IS r i m ∧ ∀ t', (r.s m).thr i = some t' → t'.mode = .run) ∧
+    ∀ M, n_s ≤ M → M ≤ N → Start.StartSafeAt r i n_s F sp0 tb p wp t x0 num M
+
+/-- `StartOff` gives `StartOffTo` at every `N`. -/
+theorem StartOff.to {r : Run (arch lib Call Spawn)} {F : BitVec 64 → Prop} {p : BitVec 64} {i : Nat}
+    {sp0 tb wp t : BitVec 64} {x0 num n_s : Nat} (h : StartOff r F p i sp0 tb wp t x0 num n_s) (N : Nat) :
+    StartOffTo r F p i sp0 tb wp t x0 num n_s N :=
+  ⟨h.1, fun M h1 _ ↦ h.2 M h1⟩
+
 /-! ## Steps of the parking path in the thread model -/
 
 /-- **No step at the `ud2`** (283, the count's overflow): its semantics is undefined. -/
@@ -1888,12 +1901,12 @@ theorem not_back_end {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {F : Bi
 /-- **`StartPcOff` from the start's statement**: before `n_s` the worker is as at `n_s` (it takes no step and runs);
 from `n_s` on, before its start's first end, it stands at a place of the start (`StartPlace`), and at `n_s` itself it
 may stand at an end. -/
-theorem startPcOff_of {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {F : BitVec 64 → Prop} {p : BitVec 64}
+theorem startPcOff_to {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {F : BitVec 64 → Prop} {p : BitVec 64}
     (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
-    (hst0 : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels) {sp0 tb wp t : BitVec 64} {x0 num n_s : Nat}
-    (hso : StartOff r F p i sp0 tb wp t x0 num n_s) (href : RefusedOff k r i F) :
-    StartPcOff k r i sp0 tb p wp t x0 num n_s := by
-  intro M hno hB
+    (hst0 : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels) {sp0 tb wp t : BitVec 64} {x0 num n_s N : Nat}
+    (hso : StartOffTo r F p i sp0 tb wp t x0 num n_s N) (hN : n_s ≤ N) (href : RefusedOff k r i F) :
+    ∀ M, M ≤ N → (∀ n', n_s ≤ n' → n' ≤ M → ¬ StartEndAt r i sp0 tb p wp t x0 num n') → ¬ Back k r i M := by
+  intro M hMN hno hB
   rcases Nat.lt_or_ge M n_s with hlt | hge
   · -- before the start: the same thread at `n_s`
     obtain ⟨t₁, ht₁, hb₁⟩ := hB
@@ -1908,43 +1921,51 @@ theorem startPcOff_of {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {F : B
     have htn : (r.s n_s).thr i = some t₁ := by
       have := hkeep (n_s - M) (by omega)
       rwa [show M + (n_s - M) = n_s by omega] at this
-    rcases hso.2 n_s (Nat.le_refl _) with ⟨-, t', ht', hpl⟩ | ⟨n', h1, h2, -, -, t', ht', hr', hend⟩
+    rcases hso.2 n_s (Nat.le_refl _) hN with ⟨-, t', ht', hpl⟩ | ⟨n', h1, h2, -, -, t', ht', hr', hend⟩
     · rw [htn] at ht'; cases ht'
       exact not_back_place hp hlib hpl hb₁
     · have e : n' = n_s := by omega
       subst e
       exact not_back_end hp hst0 href ⟨t', ht', hr', hend⟩ ⟨t₁, htn, hb₁⟩
-  · rcases hso.2 M hge with ⟨-, t', ht', hpl⟩ | ⟨n', h1, h2, -, -, t', ht', hr', hend⟩
+  · rcases hso.2 M hge hMN with ⟨-, t', ht', hpl⟩ | ⟨n', h1, h2, -, -, t', ht', hr', hend⟩
     · obtain ⟨t₁, ht₁, hb₁⟩ := hB
       rw [ht'] at ht₁; cases ht₁
       exact not_back_place hp hlib hpl hb₁
     · exact hno n' h1 h2 ⟨t', ht', hr', hend⟩
 
-/-- **`WorkerHyp.off` from the worker's start** (`OffFrom`'s first case, `n₀ = 0`): by `StartOff`, its loop RSP
-`sp0 − 376` = `sp`; the start's end at the generation load (51) goes back to 55 or 195 (`SPos`) with `WRegs` (the
+theorem startPcOff_of {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {F : BitVec 64 → Prop} {p : BitVec 64}
+    (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
+    (hst0 : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels) {sp0 tb wp t : BitVec 64} {x0 num n_s : Nat}
+    (hso : StartOff r F p i sp0 tb wp t x0 num n_s) (href : RefusedOff k r i F) :
+    StartPcOff k r i sp0 tb p wp t x0 num n_s := fun M ↦
+  startPcOff_to hp hlib hst0 (hso.to (max M n_s)) (Nat.le_max_right _ _) href M (Nat.le_max_left _ _)
+
+/-- **`WorkerHyp.off` from the worker's start, up to `N`** (`OffFrom`'s first case, `n₀ = 0`): by
+`StartOffTo … N`, its loop RSP `sp0 − 376` = `sp`; the start's end at the generation load (51) goes back to 55 or 195
+(`SPos`) with `WRegs` (the
 ready end's, with `cura` `CURRENT`'s address and `q56` three times the worker's number), an allocation's failure is a
 stop entry, a refused start is `RefusedOff`; before its first end it is not at the way back (`startPcOff_of`). The
 loop is placed once (`loop_placed_eq`), and no label is at a stop entry (`LabelsAlone`). -/
-theorem worker_off_start {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp p cura q56 : BitVec 64}
+theorem worker_off_start_to {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp p cura q56 : BitVec 64}
     (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
     (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hnw : NoWrap p poolBytes) (hnf : (wframe sp).toNat + 80 ≤ 2 ^ 64) {F : BitVec 64 → Prop}
     (hFf : ∀ q, F q → ¬ InRange (wframe sp) 80 q) (hframe : ∀ m, ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
     (hmapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80) (hmapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
     (hst0 : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels)
-    {sp0 tb wp t : BitVec 64} {x0 num n_s : Nat} (hso : StartOff r F p i sp0 tb wp t x0 num n_s)
-    (hsp0 : sp0 - 376#64 = sp) (href : RefusedOff k r i F)
+    {sp0 tb wp t : BitVec 64} {x0 num n_s N : Nat} (hso : StartOffTo r F p i sp0 tb wp t x0 num n_s N)
+    (hN : n_s ≤ N) (hsp0 : sp0 - 376#64 = sp) (href : RefusedOff k r i F)
     (hcura : cura = Start.blockOf tb (addrOf currentDtpoffLabel)) (hq56 : q56.toNat = 3 * num) :
-    ∀ m, (∀ m', 0 < m' → m' ≤ m → ¬ Back k r i m') → (∀ m', m' ≤ m → ¬ StopAt r i m') →
+    ∀ m, m + 1 ≤ N → (∀ m', 0 < m' → m' ≤ m → ¬ Back k r i m') → (∀ m', m' ≤ m → ¬ StopAt r i m') →
       (Lift.IS r i m → Lift.QuietAt r i F m) ∧
       (Back k r i (m + 1) → ∃ t, (r.s (m + 1)).thr i = some t ∧ t.mode = .run ∧ rspOf t.st.data = sp ∧
         reg t.st.data .r14 = p ∧ WRegs sp cura q56 t.st (Vw r i (m + 1)) ∧
         (t.st.pc = Host.addrOf (k + 66) → W64 sp t.st (Vw r i (m + 1)))) := by
   classical
-  intro m hbk hst
+  intro m hmN hbk hst
   -- before `n_s` the worker takes no step
   have hpre : ∀ m', m' < n_s → ¬ Lift.IS r i m' := fun m' h ↦ (hso.1 m' h).1
-  have hpc := startPcOff_of hp hlib hst0 hso href
+  have hpc := startPcOff_to hp hlib hst0 hso hN href
   by_cases hE : ∃ n', n_s ≤ n' ∧ n' ≤ m + 1 ∧ StartEndAt r i sp0 tb p wp t x0 num n'
   · -- the first end `n₁`, the start quiet up to it
     let n₁ := Nat.find hE
@@ -1952,7 +1973,7 @@ theorem worker_off_start {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp
     have hmin : ∀ n', n_s ≤ n' → n' < n₁ → ¬ StartEndAt r i sp0 tb p wp t x0 num n' := fun n' h1 h2 h ↦
       Nat.find_min hE h2 ⟨h1, by omega, h⟩
     have hq1 : Lift.Quiet r i F n_s n₁ := by
-      rcases hso.2 n₁ hn1 with ⟨⟨hq, -⟩, -⟩ | ⟨n'', h1, h2, hq, -, t'', ht'', hr'', he''⟩
+      rcases hso.2 n₁ hn1 (by omega) with ⟨⟨hq, -⟩, -⟩ | ⟨n'', h1, h2, hq, -, t'', ht'', hr'', he''⟩
       · exact hq
       · rcases Nat.eq_or_lt_of_le h2 with e | e
         · rw [← e]; exact hq
@@ -2009,12 +2030,31 @@ theorem worker_off_start {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp
         rw [h66]
         exact fun h ↦ h.elim (back66_ne55 hp) (back66_ne hp)
   · -- not ended by `m + 1`: still in the start
-    have hnb : ¬ Back k r i (m + 1) := hpc (m + 1) fun n' h1 h2 h ↦ hE ⟨n', h1, h2, h⟩
+    have hnb : ¬ Back k r i (m + 1) := hpc (m + 1) hmN fun n' h1 h2 h ↦ hE ⟨n', h1, h2, h⟩
     refine ⟨fun hIS ↦ ?_, fun hB ↦ absurd hB hnb⟩
     have hm : n_s ≤ m := Nat.le_of_not_lt fun h ↦ hpre m h hIS
-    rcases hso.2 (m + 1) (by omega) with ⟨⟨hq, -⟩, -⟩ | ⟨n'', h1, h2, -, -, t'', ht'', hr'', he''⟩
+    rcases hso.2 (m + 1) (by omega) hmN with ⟨⟨hq, -⟩, -⟩ | ⟨n'', h1, h2, -, -, t'', ht'', hr'', he''⟩
     · exact hq m hm (by omega) hIS
     · exact absurd ⟨n'', h1, h2, t'', ht'', hr'', he''⟩ hE
+
+/-- **`WorkerHyp.off` from the worker's start** (`worker_off_start_to` at every `N`). -/
+theorem worker_off_start {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp p cura q56 : BitVec 64}
+    (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
+    (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (hnw : NoWrap p poolBytes) (hnf : (wframe sp).toNat + 80 ≤ 2 ^ 64) {F : BitVec 64 → Prop}
+    (hFf : ∀ q, F q → ¬ InRange (wframe sp) 80 q) (hframe : ∀ m, ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
+    (hmapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80) (hmapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
+    (hst0 : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels)
+    {sp0 tb wp t : BitVec 64} {x0 num n_s : Nat} (hso : StartOff r F p i sp0 tb wp t x0 num n_s)
+    (hsp0 : sp0 - 376#64 = sp) (href : RefusedOff k r i F)
+    (hcura : cura = Start.blockOf tb (addrOf currentDtpoffLabel)) (hq56 : q56.toNat = 3 * num) :
+    ∀ m, (∀ m', 0 < m' → m' ≤ m → ¬ Back k r i m') → (∀ m', m' ≤ m → ¬ StopAt r i m') →
+      (Lift.IS r i m → Lift.QuietAt r i F m) ∧
+      (Back k r i (m + 1) → ∃ t, (r.s (m + 1)).thr i = some t ∧ t.mode = .run ∧ rspOf t.st.data = sp ∧
+        reg t.st.data .r14 = p ∧ WRegs sp cura q56 t.st (Vw r i (m + 1)) ∧
+        (t.st.pc = Host.addrOf (k + 66) → W64 sp t.st (Vw r i (m + 1)))) := fun m ↦
+  worker_off_start_to hp hlib hsys hsp hnw hnf hFf hframe hmapF hmapG hst0 (hso.to (max (m + 1) n_s))
+    (Nat.le_max_right _ _) hsp0 href hcura hq56 m (Nat.le_max_left _ _)
 
 /-- **What the worker's start leaves buffered** (`off_foot` from the start, `OffBuf`'s first case): with the start
 keeping `F` (`StartOff`), `F` outside `B`, and its buffer naming only `B` at the run's start, the worker's buffer names
