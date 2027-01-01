@@ -513,31 +513,48 @@ theorem in_of_lt {a : BitVec 64} {n j : Nat} (hj : j < n) (hn : n ≤ 2 ^ 64) : 
 omit [Kraken.Labels] in
 theorem futexRd_tr {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {st : MachineState} {d : DataMem}
     (hag : ∀ q, futexF rt W st q → st.data.dmem.get? q = d.get? q) :
-    (∀ j < 4, st.data.dmem.get? (reg st.data .rsi + BitVec.ofNat 64 j) =
-        d.get? (reg st.data .rsi + BitVec.ofNat 64 j)) ∧
-      ∀ j < 8, st.data.dmem.get? (rspOf st.data + 8#64 + BitVec.ofNat 64 j) =
-        d.get? (rspOf st.data + 8#64 + BitVec.ofNat 64 j) :=
-  ⟨fun j hj ↦ hag _ (.inl (.inr (.inl (in_of_lt hj (by decide))))),
-    fun j hj ↦ hag _ (.inl (.inr (.inr (in_of_lt hj (by decide)))))⟩
+    ∀ j < 8, st.data.dmem.get? (rspOf st.data + 8#64 + BitVec.ofNat 64 j) =
+      d.get? (rspOf st.data + 8#64 + BitVec.ofNat 64 j) :=
+  fun j hj ↦ hag _ (.inl (.inr (in_of_lt hj (by decide))))
 
 omit [Kraken.Labels] in
-theorem wakePre_tr {rt : Runtime} {st : MachineState} {d : DataMem}
-    (hag : ∀ q, futexF rt (fun _ _ ↦ False) st q → st.data.dmem.get? q = d.get? q)
-    (h : FutexWakePre rt.budget st.data) : FutexWakePre rt.budget { st.data with dmem := d } := by
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
-  obtain ⟨e1, e2⟩ := futexRd_tr hag
-  exact ⟨stack_tr h1 fun q hq ↦ hag q (.inl (.inl hq)), h2, h3, mapped_tr h4 e1, h5, mapped_tr h6 e2⟩
+theorem wakePre_tr {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {st : MachineState} {d : DataMem}
+    (hag : ∀ q, futexF rt W st q → st.data.dmem.get? q = d.get? q)
+    (h : FutexWakeArgs st.data) : FutexWakeArgs { st.data with dmem := d } :=
+  ⟨h.1, h.2.1, h.2.2.1, mapped_tr h.2.2.2 (futexRd_tr hag)⟩
 
 omit [Kraken.Labels] in
 theorem waitPre_tr {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {st : MachineState} {d : DataMem}
     (hag : ∀ q, futexF rt W st q → st.data.dmem.get? q = d.get? q)
     (h : FutexWaitPre st.data) : FutexWaitPre { st.data with dmem := d } := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
-  obtain ⟨e1, e2⟩ := futexRd_tr hag
-  exact ⟨h1, h2, h3, mapped_tr h4 e1, h5, mapped_tr h6 e2, fun j hj ↦ (e2 j (by omega)).symm.trans (h7 j hj)⟩
+  obtain ⟨h1, h2, h3, h4, h6, h7⟩ := h
+  have e2 := futexRd_tr hag
+  exact ⟨h1, h2, h3, h4, mapped_tr h6 e2, fun j hj ↦ (e2 j (by omega)).symm.trans (h7 j hj)⟩
 
-theorem wake_mono {rt : Runtime} {g : WLib Th} {st : MachineState} {P Q : WLib Th → MachineState → Prop}
-    (hPQ : ∀ g' s, P g' s → Q g' s) (h : FutexWakeIn rt C0 g st P) : FutexWakeIn rt C0 g st Q := by
+/-- The caller's footprint of a futex call: the thread's `errno` word. -/
+abbrev errW (off tb : BitVec 64) : MachineData → BitVec 64 → Prop := fun _ ↦ InRange (tb + off) 4
+
+omit [Kraken.Labels] in
+/-- The `errno` word's facts survive the merge of the return's footprint bytes into the old memory. -/
+theorem errno_merge {rt : Runtime} {off tb : BitVec 64} {g g' : WLib Th} {st : MachineState} {d : DataMem}
+    {m' : MachineData} (hag : ∀ q, futexF rt (errW off tb) st q → st.data.dmem.get? q = d.get? q) :
+    let m'' : MachineData :=
+      { m' with dmem := mergeIf st.data.dmem m'.dmem fun q ↦ futexF rt (errW off tb) st q ∨ g.O q ∨ g'.O q }
+    (ErrnoKept (tb + off) { st.data with dmem := d } m' → ErrnoKept (tb + off) st.data m'') ∧
+      (FutexFailed (tb + off) m' → FutexFailed (tb + off) m'') ∧ reg m'' .rax = reg m' .rax := by
+  intro m''
+  have hin : ∀ q, InRange (tb + off) 4 q → m''.dmem.get? q = m'.dmem.get? q :=
+    fun q hq ↦ mergeIf_in (.inl (.inr (.inr hq)))
+  refine ⟨fun he q hq ↦ ?_, fun ⟨h1, hm, hz⟩ ↦ ⟨h1, fun j hj ↦ ?_, fun hz' ↦ hz fun j hj ↦ ?_⟩, rfl⟩
+  · rw [hin q hq, he q hq]
+    exact (hag q (.inr (.inr hq))).symm
+  · show ((mergeIf _ _ _).get? _).isSome
+    rw [hin _ (in_of_lt hj (by decide))]; exact hm j hj
+  · rw [← hin _ (in_of_lt hj (by decide))]; exact hz' j hj
+
+theorem wake_mono {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
+    {P Q : WLib Th → MachineState → Prop} (hPQ : ∀ g' s, P g' s → Q g' s) (h : FutexWakeIn rt C0 off tb g st P) :
+    FutexWakeIn rt C0 off tb g st Q := by
   dsimp only [FutexWakeIn] at h ⊢
   exact libCallAt_mono hPQ h
 
@@ -547,57 +564,50 @@ theorem wait_mono {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : Machin
   dsimp only [FutexWaitIn] at h ⊢
   exact libCallAt_mono hPQ h
 
-theorem wake_frame {rt : Runtime} {g : WLib Th} {st : MachineState} {P : WLib Th → MachineState → Prop}
-    (h : FutexWakeIn rt C0 g st P) :
-    FutexWakeIn rt C0 g st fun g' st' ↦ P g' st' ∧
-      SameOutside st.data.dmem st'.data.dmem (fun q ↦ libWr rt (fun _ _ ↦ False) st.data q ∨ g.O q ∨ g'.O q) := by
+theorem wake_frame {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
+    {P : WLib Th → MachineState → Prop} (h : FutexWakeIn rt C0 off tb g st P) :
+    FutexWakeIn rt C0 off tb g st fun g' st' ↦ P g' st' ∧
+      SameOutside st.data.dmem st'.data.dmem (fun q ↦ libWr rt (errW off tb) st.data q ∨ g.O q ∨ g'.O q) := by
   dsimp only [FutexWakeIn] at h ⊢
   exact libCallAt_frame (fun _ _ h ↦ h) h
 
 theorem wait_frame {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
     {P : WLib Th → MachineState → Prop} (h : FutexWaitIn rt C0 off tb g st P) :
     FutexWaitIn rt C0 off tb g st fun g' st' ↦ P g' st' ∧
-      SameOutside st.data.dmem st'.data.dmem
-        (fun q ↦ libWr rt (fun _ ↦ InRange (tb + off) 4) st.data q ∨ g.O q ∨ g'.O q) := by
+      SameOutside st.data.dmem st'.data.dmem (fun q ↦ libWr rt (errW off tb) st.data q ∨ g.O q ∨ g'.O q) := by
   dsimp only [FutexWaitIn] at h ⊢
   exact libCallAt_frame (fun _ _ h ↦ h) h
 
-theorem wake_agree {rt : Runtime} {g : WLib Th} {st : MachineState} {P : WLib Th → MachineState → Prop}
-    {d : DataMem} (h : FutexWakeIn rt C0 g st P) (hag : ∀ q, futexF rt (fun _ _ ↦ False) st q → st.data.dmem.get? q = d.get? q) :
-    FutexWakeIn rt C0 g (view st d) fun g' st' ↦ ∃ s₁, P g' s₁ ∧ st'.pc = s₁.pc ∧
+theorem wake_agree {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
+    {P : WLib Th → MachineState → Prop} {d : DataMem} (h : FutexWakeIn rt C0 off tb g st P)
+    (hag : ∀ q, futexF rt (errW off tb) st q → st.data.dmem.get? q = d.get? q) :
+    FutexWakeIn rt C0 off tb g (view st d) fun g' st' ↦ ∃ s₁, P g' s₁ ∧ st'.pc = s₁.pc ∧
       st'.data = { s₁.data with dmem := st'.data.dmem } ∧
-      ∀ q, futexF rt (fun _ _ ↦ False) st q → s₁.data.dmem.get? q = st'.data.dmem.get? q := by
+      ∀ q, futexF rt (errW off tb) st q → s₁.data.dmem.get? q = st'.data.dmem.get? q := by
   dsimp only [FutexWakeIn] at h ⊢
   exact libCallAt_agree (fun _ ↦ Iff.rfl) (fun _ ↦ Iff.rfl) (fun _ ↦ Iff.rfl) (fun _ _ hq ↦ hq) hag
-    (fun _ hp ↦ wakePre_tr hag hp) (fun _ _ _ _ hp ↦ hp) h
+    (fun _ hp ↦ wakePre_tr hag hp) (fun _ _ g' m' ⟨hg, hp⟩ ↦ ⟨hg, by
+      have hm := errno_merge (g := g) (g' := g') (m' := m') hag
+      exact hp.imp hm.1 hm.2.1⟩) h
 
 theorem wait_agree {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
     {P : WLib Th → MachineState → Prop} {d : DataMem} (h : FutexWaitIn rt C0 off tb g st P)
-    (hag : ∀ q, futexF rt (fun _ ↦ InRange (tb + off) 4) st q → st.data.dmem.get? q = d.get? q) :
+    (hag : ∀ q, futexF rt (errW off tb) st q → st.data.dmem.get? q = d.get? q) :
     FutexWaitIn rt C0 off tb g (view st d) fun g' st' ↦ ∃ s₁, P g' s₁ ∧ st'.pc = s₁.pc ∧
       st'.data = { s₁.data with dmem := st'.data.dmem } ∧
-      ∀ q, futexF rt (fun _ ↦ InRange (tb + off) 4) st q → s₁.data.dmem.get? q = st'.data.dmem.get? q := by
+      ∀ q, futexF rt (errW off tb) st q → s₁.data.dmem.get? q = st'.data.dmem.get? q := by
   dsimp only [FutexWaitIn] at h ⊢
-  refine libCallAt_agree (fun _ ↦ Iff.rfl) (fun _ ↦ Iff.rfl) (fun _ ↦ Iff.rfl) (fun _ _ hq ↦ hq) hag
-    (fun _ hp ↦ waitPre_tr hag hp) (fun _ _ g' m' ⟨hg, hp⟩ ↦ ⟨hg, ?_⟩) h
-  -- the `errno` word is in the footprint: the merged memory holds the return's bytes there
-  have hin : ∀ q, InRange (tb + off) 4 q →
-      (mergeIf st.data.dmem m'.dmem fun q ↦ futexF rt (fun _ ↦ InRange (tb + off) 4) st q ∨ g.O q ∨ g'.O q).get? q =
-        m'.dmem.get? q := fun q hq ↦ mergeIf_in (.inl (.inr (.inr hq)))
-  rcases hp with ⟨h0, he⟩ | ⟨h1, hm, hz⟩
-  · refine .inl ⟨h0, fun q hq ↦ ?_⟩
-    rw [hin q hq, he q hq]
-    exact (hag q (.inr (.inr hq))).symm
-  · refine .inr ⟨h1, fun j hj ↦ ?_, fun hz' ↦ hz fun j hj ↦ ?_⟩
-    · show ((mergeIf _ _ _).get? _).isSome
-      rw [hin _ (in_of_lt hj (by decide))]; exact hm j hj
-    · rw [← hin _ (in_of_lt hj (by decide))]; exact hz' j hj
+  exact libCallAt_agree (fun _ ↦ Iff.rfl) (fun _ ↦ Iff.rfl) (fun _ ↦ Iff.rfl) (fun _ _ hq ↦ hq) hag
+    (fun _ hp ↦ waitPre_tr hag hp) (fun _ _ g' m' ⟨hg, hp⟩ ↦ ⟨hg, by
+      have hm := errno_merge (g := g) (g' := g') (m' := m') hag
+      exact hp.imp (fun ⟨h0, he⟩ ↦ ⟨hm.2.2.trans h0, hm.1 he⟩) hm.2.1⟩) h
 
 /-- The witness's futex wake returns, the library's state and memory as they were. -/
-theorem wake_ret {rt : Runtime} {g : WLib Th} {st : MachineState} {P : WLib Th → MachineState → Prop}
-    (h : FutexWakeIn rt C0 g st P) : P g (retWith st.data 0#64 st.data.dmem) := by
+theorem wake_ret {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
+    {P : WLib Th → MachineState → Prop} (h : FutexWakeIn rt C0 off tb g st P) :
+    P g (retWith st.data 0#64 st.data.dmem) := by
   dsimp only [FutexWakeIn] at h
-  exact libCallAt_ret h rfl
+  exact libCallAt_ret h ⟨rfl, .inl fun _ _ ↦ rfl⟩
 
 /-- The witness's futex wait returns RAX `0`, the library's state and memory as they were. -/
 theorem wait_ret {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
@@ -620,12 +630,7 @@ open Classical in
 /-- The witness's futex call: a wake by `FutexWakeIn`, else a wait by `FutexWaitIn`. -/
 noncomputable def fCall (rt : Runtime) (off tb : BitVec 64) (g : WLib Th) (st : MachineState)
     (P : WLib Th → MachineState → Prop) : Prop :=
-  if WakeAt st then FutexWakeIn rt C0 g st P else FutexWaitIn rt C0 off tb g st P
-
-open Classical in
-/-- Its writes. -/
-noncomputable def fW (off tb : BitVec 64) (st : MachineState) : MachineData → BitVec 64 → Prop :=
-  if WakeAt st then fun _ _ ↦ False else fun _ ↦ InRange (tb + off) 4
+  if WakeAt st then FutexWakeIn rt C0 off tb g st P else FutexWaitIn rt C0 off tb g st P
 
 theorem f_mono {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
     {P Q : WLib Th → MachineState → Prop} (hPQ : ∀ g' s, P g' s → Q g' s) (h : fCall rt off tb g st P) :
@@ -637,21 +642,21 @@ theorem f_mono {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineSt
 theorem f_frame {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
     {P : WLib Th → MachineState → Prop} (h : fCall rt off tb g st P) :
     fCall rt off tb g st fun g' st' ↦ P g' st' ∧
-      SameOutside st.data.dmem st'.data.dmem (fun q ↦ libWr rt (fW off tb st) st.data q ∨ g.O q ∨ g'.O q) := by
+      SameOutside st.data.dmem st'.data.dmem (fun q ↦ libWr rt (errW off tb) st.data q ∨ g.O q ∨ g'.O q) := by
   by_cases hw : WakeAt st
-  · simp only [fCall, fW, hw, ite_true] at h ⊢; exact wake_frame h
-  · simp only [fCall, fW, hw, ite_false] at h ⊢; exact wait_frame h
+  · simp only [fCall, hw, ite_true] at h ⊢; exact wake_frame h
+  · simp only [fCall, hw, ite_false] at h ⊢; exact wait_frame h
 
 theorem f_agree {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
     {P : WLib Th → MachineState → Prop} {d : DataMem} (h : fCall rt off tb g st P)
-    (hag : ∀ q, futexF rt (fW off tb st) st q → st.data.dmem.get? q = d.get? q) :
+    (hag : ∀ q, futexF rt (errW off tb) st q → st.data.dmem.get? q = d.get? q) :
     fCall rt off tb g ⟨{ st.data with dmem := d }, st.pc⟩ fun g' st' ↦ ∃ s₁, P g' s₁ ∧ st'.pc = s₁.pc ∧
       st'.data = { s₁.data with dmem := st'.data.dmem } ∧
-      ∀ q, futexF rt (fW off tb st) st q → s₁.data.dmem.get? q = st'.data.dmem.get? q := by
+      ∀ q, futexF rt (errW off tb) st q → s₁.data.dmem.get? q = st'.data.dmem.get? q := by
   have hv : WakeAt (⟨{ st.data with dmem := d }, st.pc⟩ : MachineState) ↔ WakeAt st := Iff.rfl
   by_cases hw : WakeAt st
-  · simp only [fCall, fW, hw, hv, ite_true] at h hag ⊢; exact wake_agree h hag
-  · simp only [fCall, fW, hw, hv, ite_false] at h hag ⊢; exact wait_agree h hag
+  · simp only [fCall, hw, hv, ite_true] at h ⊢; exact wake_agree h hag
+  · simp only [fCall, hw, hv, ite_false] at h ⊢; exact wait_agree h hag
 
 theorem f_ret {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
     {P : WLib Th → MachineState → Prop} (h : fCall rt off tb g st P) : P g (retWith st.data 0#64 st.data.dmem) := by
@@ -688,7 +693,7 @@ noncomputable def sWr (A : AllocEntries) (rt : Runtime) (off tb : BitVec 64) (g 
   if StartPc st.pc ∧ ¬ MemPc st.pc then libWr rt (startW st.pc) st.data q
   else if HeapPc A st.pc ∧ ¬ MemPc st.pc then libWr rt (heapW A WLib.B g st.pc) st.data q
   else if st.pc = Kraken.label! "__errno_location" ∧ ¬ MemPc st.pc then libWr rt (fun _ _ ↦ False) st.data q
-  else if WakeAt st ∨ WaitAt st then libWr rt (fW off tb st) st.data q
+  else if WakeAt st ∨ WaitAt st then libWr rt (errW off tb) st.data q
   else wWr rt st q
 
 theorem s_mono (A : AllocEntries) (rt : Runtime) (off tb : BitVec 64) (g : WLib Th) (st : MachineState)
@@ -738,7 +743,7 @@ theorem s_frame (A : AllocEntries) (rt : Runtime) (off tb : BitVec 64) (g : WLib
       ite_eq_left_of_eq_true _ _ (eq_true he)] at h ⊢
     exact errno_frame h
   by_cases hf : WakeAt st ∨ WaitAt st
-  · have hw : sWr A rt off tb g st = libWr rt (fW off tb st) st.data :=
+  · have hw : sWr A rt off tb g st = libWr rt (errW off tb) st.data :=
       funext fun q ↦ by
         simp only [sWr, ite_eq_right_of_eq_false _ _ (eq_false hs), ite_eq_right_of_eq_false _ _ (eq_false hh),
           ite_eq_right_of_eq_false _ _ (eq_false he), ite_eq_left_of_eq_true _ _ (eq_true hf)]
@@ -855,21 +860,21 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart A) (rt : Runtime) (o
     have hsr : (WakeAt st ∨ WaitAt st) → sRd A rt g st = libRd rt futexRd st.data := fun hf ↦ funext fun q ↦ by
       simp only [sRd, ite_eq_right_of_eq_false _ _ (eq_false hn1), ite_eq_right_of_eq_false _ _ (eq_false hn2),
         ite_eq_right_of_eq_false _ _ (eq_false hn3), ite_eq_left_of_eq_true _ _ (eq_true hf)]
-    have hsw : (WakeAt st ∨ WaitAt st) → sWr A rt off tb g st = libWr rt (fW off tb st) st.data := fun hf ↦
+    have hsw : (WakeAt st ∨ WaitAt st) → sWr A rt off tb g st = libWr rt (errW off tb) st.data := fun hf ↦
       funext fun q ↦ by
         simp only [sWr, ite_eq_right_of_eq_false _ _ (eq_false hn1), ite_eq_right_of_eq_false _ _ (eq_false hn2),
           ite_eq_right_of_eq_false _ _ (eq_false hn3), ite_eq_left_of_eq_true _ _ (eq_true hf)]
     have hret : ∀ P, (WakeAt st ∨ WaitAt st) → sCall A rt off tb g st P → P g (retWith st.data 0#64 st.data.dmem) :=
       fun P hf hP ↦ f_ret (cast (hsc P hf) hP)
     refine ⟨fun hw ↦ ?_, fun hw ↦ ?_⟩
-    · have hk : WakeAt st := ⟨hy, hnm, hw.2.1, hw.2.2.1⟩
+    · have hk : WakeAt st := ⟨hy, hnm, hw.1, hw.2.1⟩
       have hf : WakeAt st ∨ WaitAt st := .inl hk
-      exact ⟨hsr hf, (hsw hf).trans (by simp only [fW, hk, ite_true]),
+      exact ⟨hsr hf, hsw hf,
         fun P ↦ Iff.of_eq ((hsc P hf).trans (ite_eq_left hk)), fun _ ↦ ⟨g, _, fun P hP ↦ hret P hf hP⟩⟩
     · have hk : WaitAt st := ⟨hy, hnm, hw.1, hw.2.1⟩
       have hnk : ¬ WakeAt st := fun h' ↦ by have := h'.2.2.2; rw [hw.2.1] at this; cases this
       have hf : WakeAt st ∨ WaitAt st := .inr hk
-      exact ⟨hsr hf, (hsw hf).trans (by simp only [fW, hnk, ite_false]),
+      exact ⟨hsr hf, hsw hf,
         fun P ↦ Iff.of_eq ((hsc P hf).trans (ite_eq_right hnk)), fun _ ↦ ⟨g, _, fun P hP ↦ hret P hf hP⟩⟩
   · -- a worker's start
     have hs' : StartPc st.pc ∧ ¬ MemPc st.pc := ⟨hs, not_mem_of hS (start_mem hs)⟩
