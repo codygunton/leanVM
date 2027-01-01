@@ -300,7 +300,7 @@ P.02's certificate is to prove it from the checked layout (`LibAddrs`). Every th
   - The scratch stack of a library call lies inside the caller's `Wr` (`memIn`), which is the thread's own stack at the site (`Own`).
 
 
-## A thread's start (lane A, C12.09; worktree `a-thstart`, workers `ThreadStart` to `ThreadStart4`)
+## A thread's start (lane A, C12.09; worktree `a-thstart`, workers `ThreadStart` to `ThreadStart5`)
 
 **The statement (approved in shape):** `start_safe` in `Threads/Start/*`, the safety form of `drain_safe`. Thread `i`
 starts at `thread_start`'s entry, and the others keep `workerHand`/`StartRely` on the run. Conclusion: still in its
@@ -402,10 +402,19 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   count `c + 2`, `c ≤ x0`, `DTORS ≠ 0`). TLS through `blockOf tb o` only.
 
 **Next:**
-- The calls at the cuts, by `TlsCalls`, `StartCalls`, `MemCalls` and `AllocCalls glibcAlloc`: `StepAt`'s library
-  clause drops its `own`-iff first (approved by Main; ThreadPool8 on a-threads3). `TlsCalls` now names its reads and
-  writes (3a28ab25ec, held trusted, lands after a-threads2). `drop_glue<[Box<dyn FnOnce()+Send>]>` (hooks 72) is to
-  be ingested by lane B.
+- The calls at the cuts, by `TlsCalls`, `StartCalls`, `MemCalls` and `AllocCalls glibcAlloc` (part 3, open). Done
+  for it: `TlsCalls` names its reads and writes (3a28ab25ec), `StartCallIn` and `free` keep the library's bytes
+  (`∀ q, own g q → own g' q`, 5528066427), `StepAt` lets a call take bytes (563676d7ce). **Waiting** on ThreadPool9's
+  `Lift` change (decided by Main): the library clause's `Keeps` on `F` alone (a call may rewrite the library's bytes;
+  `view_split`/`atom_step` use `R`'s library-ignoring conjunct), with the allocation step (malloc may return 0, so a
+  thread at an allocation is always `Enabled`). Then: one lemma in `Start/` as `stepAt_mem`, for a call whose
+  contract at its place is `LibCallAt … Pre Post` (premises from `Lg` and the view, `R` reflexive and ignoring library
+  bytes, `F` apart from `libWr`, `Spawn` never at the place, `wl` all addresses as `eventually_runStepIn`), and its
+  instances at `thread_start` 14 (TLS), 29 and 93 (`pthread_setspecific`), 49 (`memcpy`: `stepAt_mem`), 53, 56
+  (`pthread_self`, `pthread_setname_np`), 66 (`free` of the box); `lazy_init`'s key calls; the hooks' 13 (TLS);
+  `register`'s TLS, `pthread_setspecific` and allocations; the loop head's 11 (TLS).
+  `drop_glue<[Box<dyn FnOnce()+Send>]>` (hooks 72) is to be ingested by lane B; `register`, `SpawnHooks::drop` (with
+  its first word `0`) and `OnceLock::initialize` (loop head 247) still need walks.
 - `start_safe`: a `StepAt` variant whose library steps depend on `g` (keys live, through `Lg`). It fixes its own
   bytes as `DrainEnds` does (`ThreadsAt`, `ErrnoCalls`, `OwnApart`).
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`, records
