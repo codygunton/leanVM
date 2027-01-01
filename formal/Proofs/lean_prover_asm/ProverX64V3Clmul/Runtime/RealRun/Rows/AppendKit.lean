@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Pages
 public import ProverX64V3Clmul.Runtime.RealRun.Rseq
 public import ProverX64V3Clmul.Runtime.RealRun.Transcript
 public import ProverX64V3Clmul.Trace.Append.CallPre
-public import ProverX64V3Clmul.Runtime.RealRun.CutState
+public import ProverX64V3Clmul.Runtime.RealRun.Blocks
 
 /-!
 # `RowSet::append`'s call, read from a record (C6.05 to C6.08)
@@ -77,14 +77,14 @@ def inBlockB (b : Blk) (a : BitVec 64) (n : Nat) : Bool := decide (b.1.toNat ≤
 
 def liveL (s : Stop) : List Blk := (s.liveBV).getD []
 
-/-- A live block holds the `n` bytes from `a`. -/
-def heldB (s : Stop) (r : Blk) : Bool := (liveL s).any (inBlockB · r.1 r.2)
-
 def sfBlk (s : Stop) (tb : Tbl) : List Blk :=
   (if (hc0 s tb).cap = 0 then [] else [((hc0 s tb).ptr, 24 * (hc0 s tb).cap.toNat)]) ++
     (List.range (c0 s tb)).map fun c ↦ (cp0 s tb c, tb.cb)
 
 def sfBlks (s : Stop) : List Blk := Tbl.all.flatMap (sfBlk s)
+
+def eachChunk (s : Stop) (f : Tbl → Nat → Nat → Blk) : List Blk :=
+  Tbl.all.flatMap fun tb ↦ (List.range (nP s)).flatMap fun p ↦ (List.range (ncP s tb p)).map (f tb p)
 
 /-- The regions that the parts' bytes are in `Bp` for. -/
 def needed (s : Stop) : List Blk :=
@@ -94,12 +94,8 @@ def needed (s : Stop) : List Blk :=
         (List.range (ncP s tb p)).flatMap fun c ↦ [(vecP s tb p c + 8#64, 16), (srcP s tb p c, tb.kind.size * clP s tb p c)]) ++
       (if Tbl.all.any (fun tb ↦ 0 < ncP s tb p) then [(opP s p, 4 * olP s p)] else [])
 
-def dedup : List Blk → List Blk
-  | [] => []
-  | b :: t => if t.contains b then dedup t else b :: dedup t
-
 /-- `Bp`. -/
-def Bp (s : Stop) : List Blk := dedup ((needed s).filterMap fun r ↦ (liveL s).find? (inBlockB · r.1 r.2))
+def Bp (s : Stop) : List Blk := let a := s.liveArr; nubB ((needed s).filterMap (holderOf a))
 
 def S' : Nat := libStackW2
 
@@ -222,16 +218,16 @@ def appCallPre (e : String) : List Premise :=
     appP e (k "rowsLt") (fun _ s ↦ tbAll fun tb ↦ decide (st0 s tb + rowsAll s tb < 2 ^ 62)),
     appP e (k "srcW") (fun _ s ↦ tbAll fun tb ↦ chunksAllB s tb fun p c ↦ wordAtB s (vecP s tb p c + 8#64) 8 (srcP s tb p c).toNat),
     appP e (k "rows") (fun _ s ↦ rowsOk s) "bytes := the row's bytes as rowVal reads them",
-    appP e (k "live") (fun _ s ↦ (sfBlks s ++ Bp s).all fun b ↦ (liveL s).contains b && decide (0 < b.2)),
+    appP e (k "live") (fun _ s ↦ let l := setOf (liveL s); (sfBlks s ++ Bp s).all fun b ↦ l.contains (keyOf b) && decide (0 < b.2)),
     appP e (k "sfApart") (fun _ s ↦ tbAll fun tb ↦ tbAll fun t ↦ decide (tb = t) || (sfBlk s tb).all fun b ↦ !((sfBlk s t).contains b)),
     appP e (k "chunkNe") (fun _ s ↦ tbAll fun tb ↦ (List.range (c0 s tb)).all fun c ↦
       decide ((cp0 s tb c, tb.cb) ≠ ((hc0 s tb).ptr, 24 * (hc0 s tb).cap.toNat))),
     appP e (k "bpOther") (fun _ s ↦ (Bp s).all fun b ↦ !((sfBlks s).contains b)),
-    appP e (k "entB") (fun _ s ↦ decide (nP s = 0) || heldB s (pp s, 24 * nP s)),
-    appP e (k "rsB") (fun _ s ↦ tbAll fun tb ↦ partsAll s fun p ↦ heldB s (rsP s p + BitVec.ofNat 64 (tb.H + 8), 16)),
-    appP e (k "vecB") (fun _ s ↦ tbAll fun tb ↦ chunksAllB s tb fun p c ↦ heldB s (vecP s tb p c + 8#64, 16)),
-    appP e (k "srcB") (fun _ s ↦ tbAll fun tb ↦ chunksAllB s tb fun p c ↦ heldB s (srcP s tb p c, tb.kind.size * clP s tb p c)),
-    appP e (k "offsB") (fun _ s ↦ tbAll fun tb ↦ chunksAllB s tb fun p _ ↦ heldB s (opP s p, 4 * olP s p)),
+    appP e (k "entB") (fun _ s ↦ decide (nP s = 0) || heldAllB s [(pp s, 24 * nP s)]),
+    appP e (k "rsB") (fun _ s ↦ heldAllB s ((List.range (nP s)).flatMap fun p ↦ Tbl.all.map fun tb ↦ (rsP s p + BitVec.ofNat 64 (tb.H + 8), 16))),
+    appP e (k "vecB") (fun _ s ↦ heldAllB s (eachChunk s fun tb p c ↦ (vecP s tb p c + 8#64, 16))),
+    appP e (k "srcB") (fun _ s ↦ heldAllB s (eachChunk s fun tb p c ↦ (srcP s tb p c, tb.kind.size * clP s tb p c))),
+    appP e (k "offsB") (fun _ s ↦ heldAllB s (eachChunk s fun _ p _ ↦ (opP s p, 4 * olP s p))),
     appP e (k "fixed") (fun R s ↦ fixedOk R s),
     appP e (k "hdrApart") (fun R s ↦ hdrApartB R s),
     appP e (k "scrApart") (fun _ s ↦ regionsApartB (scrR s) (fixedR s)),

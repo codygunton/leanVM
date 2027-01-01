@@ -1,7 +1,6 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.AppendKit
-public import ProverX64V3Clmul.Runtime.RealRun.CutState
 
 /-!
 # The states between the tables of `RowSet::append`, with their ghosts read from the record (C6.05 to C6.08)
@@ -69,7 +68,7 @@ def bdR (s : Stop) (tb : Tbl) : List Blk := (fromT tb.idx).flatMap (sfBlk s) ++ 
 
 /-- The regions are not the runtime's at the later stop `t`, in no live block, and data memory. -/
 def idleAt (R : Rec) (t : Stop) (rs : List Blk) : Bool :=
-  rs.all (fun r ↦ mappedAtB t r.1 r.2 && offOwnB R t r) && regionsApartB rs (liveL t)
+  rs.all (fun r ↦ mappedAtB t r.1 r.2 && offOwnB R t r) && sepB rs (liveL t)
 
 def sameAll (s t : Stop) (rs : List Blk) : Bool := rs.all fun r ↦ sameBytesB s t r.1 r.2
 
@@ -77,7 +76,7 @@ def sameAll (s t : Stop) (rs : List Blk) : Bool := rs.all fun r ↦ sameBytesB s
 def ownB (R : Rec) (s0 t : Stop) : Bool := (t.ownRanges R).all (runtimeOrFreshB R s0) && s0.tlsRanges.all t.tlsRanges.contains
 
 /-- The blocks that are new since `s0` are of the runtime's or unmapped bytes. -/
-def newsB (R : Rec) (s0 t : Stop) : Bool := let l := goneOf (liveL t) (liveL s0); l.all (runtimeOrFreshB R s0) && regionsApartB l s0.tlsRanges
+def newsB (R : Rec) (s0 t : Stop) : Bool := let l := goneOf (liveL t) (liveL s0); l.all (runtimeOrFreshB R s0) && sepB l s0.tlsRanges
 
 /-- What is mapped at `s0` outside the runtime's regions is mapped at `t`. -/
 def keptB' (R : Rec) (s0 t : Stop) : Bool :=
@@ -86,9 +85,9 @@ def keptB' (R : Rec) (s0 t : Stop) : Bool :=
 
 /-- Outside the runtime's regions at `s0`, in the blocks live there but `but`, and in the threads' variables, `t` has the bytes of `a`, but in the regions `free`. -/
 def sameB (R : Rec) (s0 a t : Stop) (free but : List Blk) : Bool :=
-  let own := s0.ownRanges R
+  let own := s0.ownRanges R; let but := setOf but
   (s0.dataRegions.all fun g ↦ let r := (BitVec.ofNat 64 g.base, g.size); own.contains r || sameOffB a t free r.1 r.2) &&
-    (liveL s0).all (fun b ↦ but.contains b || sameOffB a t free b.1 b.2) && s0.tlsRanges.all fun r ↦ sameOffB a t free r.1 r.2
+    (liveL s0).all (fun b ↦ but.contains (keyOf b) || sameOffB a t free b.1 b.2) && s0.tlsRanges.all fun r ↦ sameOffB a t free r.1 r.2
 
 def threadsB (s0 t : Stop) : Bool :=
   t.threads.map (·.fsBase) == s0.threads.map (·.fsBase) && decide (t.threadCount = s0.threadCount ∧ t.pool = s0.pool ∧ t.workers = s0.workers) &&
@@ -98,8 +97,8 @@ def threadsB (s0 t : Stop) : Bool :=
 def loopParts (R : Rec) (s m0 a t : Stop) (K Z B : List Blk) : Parts :=
   let h := tasksHdr s t; let blk := h.block 32
   [("rt", fun _ ↦ rtPreB R t 8), ("live", fun _ ↦ subB blk (liveL t)), ("cap", fun _ ↦ decide (32 * h.cap.toNat < 2 ^ 63)), ("lowOk, lowLive", fun _ ↦ idleAt R t [lowR s]),
-    ("keep: the same bytes", fun _ ↦ sameAll m0 t K), ("keep: not the runtime's", fun _ ↦ K.all (offOwnB R t)), ("keep: off the tasks", fun _ ↦ regionsApartB K blk), ("kept", fun _ ↦ keptB' R m0 t),
-    ("zLive", fun _ ↦ regionsApartB Z (liveL t)), ("bLive", fun _ ↦ subB B (liveL t)), ("laL", fun _ ↦ rtPreB R m0 8), ("liveL", fun _ ↦ (goneB m0 t).isEmpty), ("ownL", fun _ ↦ ownB R m0 t), ("growL", fun _ ↦ newsB R m0 t),
+    ("keep: the same bytes", fun _ ↦ sameAll m0 t K), ("keep: not the runtime's", fun _ ↦ K.all (offOwnB R t)), ("keep: off the tasks", fun _ ↦ sepB K blk), ("kept", fun _ ↦ keptB' R m0 t),
+    ("zLive", fun _ ↦ sepB Z (liveL t)), ("bLive", fun _ ↦ subB B (liveL t)), ("laL", fun _ ↦ rtPreB R m0 8), ("liveL", fun _ ↦ (goneB m0 t).isEmpty), ("ownL", fun _ ↦ ownB R m0 t), ("growL", fun _ ↦ newsB R m0 t),
     ("freshT", fun _ ↦ !blk.any (liveL m0).contains), ("threads", fun _ ↦ threadsB m0 t), ("same", fun _ ↦ sameB R m0 a t [lowR s] [])]
 
 /-! ## `AtStart` (C6.05) -/
@@ -130,11 +129,11 @@ def copiedParts (R : Rec) (s a b t : Stop) : Parts :=
     ("rsz.live, chunks", fun _ ↦ subB (buf ++ cp.map fun p ↦ (p, tb.cb)) (liveL t)), ("rsz.old", fun _ ↦ (List.range (c0 s tb)).all fun c ↦ decide (cp[c]? = some (cp0 s tb c))),
     ("rsz.fresh", fun _ ↦ (List.range n).all fun c ↦ decide (c < c0 s tb) || (wordAtB t (centry hc.ptr c) 8 16384 && wordAtB t (centry hc.ptr c + 16#64) 8 0)),
     ("rsz.blk", fun _ ↦ (goneB b t).all old.contains), ("rsz.fixed: the buffer is no other old block", fun _ ↦ buf.all fun x ↦ old.contains x || !(liveL b).contains x),
-    ("rsz.new", fun _ ↦ (cp.drop (c0 s tb)).all fun p ↦ !(liveL b).contains (p, tb.cb)), ("rsz.ownR", fun _ ↦ ownB R b t), ("rsz.growR", fun _ ↦ newsB R b t),
+    ("rsz.new", fun _ ↦ let l := setOf (liveL b); (cp.drop (c0 s tb)).all fun p ↦ !l.contains (keyOf (p, tb.cb))), ("rsz.ownR", fun _ ↦ ownB R b t), ("rsz.growR", fun _ ↦ newsB R b t),
     ("rsz.fixed, same", fun _ ↦ sameB R b b t [lowR s, hb] old), ("rsz.sep", fun _ ↦ disjointB (buf ++ cp.map fun p ↦ (p, tb.cb))), ("rsz.ents", fun _ ↦ entsB b s t tb fun _ ↦ true), ("rsz.kept", fun _ ↦ keptB' R b t),
     ("rsz.threads", fun _ ↦ threadsB b t), ("rsz.bufAl", fun _ ↦ decide (hc.cap = (hc0 s tb).cap ∧ hc.ptr = (hc0 s tb).ptr ∨ hc.ptr ≠ 0 ∧ hc.ptr.toNat % 8 = 0)),
     ("rsz.newAl", fun _ ↦ (cp.drop (c0 s tb)).all fun p ↦ decide (p ≠ 0 ∧ p.toNat % 16 = 0)), ("dst.live", fun _ ↦ subB dst (liveL t)),
-    ("dst.off, noChunk, fresh", fun _ ↦ dst.all (fun x ↦ !buf.contains x && !(liveL b).contains x) && regionsApartB dst (cp.map fun p ↦ (p, tb.cb))),
+    ("dst.off, noChunk, fresh", fun _ ↦ dst.all (fun x ↦ !buf.contains x && !(liveL b).contains x) && sepB dst (cp.map fun p ↦ (p, tb.cb))),
     ("dst.copied", fun _ ↦ (List.range n).all fun c ↦ wordAtB t (t.reg .rax + BitVec.ofNat 64 (8 * c)) 8 ((cp[c]?).getD 0).toNat),
     ("frame, tasks, saved, rax, r13", fun _ ↦ copiedB s t), ("tlive", fun _ ↦ subB (hv.block 32) (liveL t))]
 
@@ -168,28 +167,28 @@ def newRows (s : Stop) (tb : Tbl) (c : Nat) (p : BitVec 64) : List Blk :=
 
 /-- **`TabFinSep tb n`** at `t`. -/
 def tabParts (R : Rec) (s t : Stop) (n : Nat) (tb : Tbl) : Parts :=
-  let E := rowsE s tb; let m := chunksOf E; let hc := hdrAt s t tb; let cpA := cpAt s t tb; let cp := cpA.toList; let blks := hc.block 24 ++ cp.map fun p ↦ (p, tb.cb); let live0 := liveL s
+  let E := rowsE s tb; let m := chunksOf E; let hc := hdrAt s t tb; let cpA := cpAt s t tb; let cp := cpA.toList; let blks := hc.block 24 ++ cp.map fun p ↦ (p, tb.cb); let live0 := setOf (liveL s)
   let lines := (lineRanges s).filter fun b ↦ decide (0 < b.2); let sf := sfBlks s
   [("cnt, len, cap", fun _ ↦ wordAtB t (hA s tb + 16#64) 8 m && wordAtB t (hA s tb + 24#64) 8 E && decide (m ≤ hc.cap.toNat ∧ 24 * hc.cap.toNat < 2 ^ 63 ∧ c0 s tb ≤ m)),
     ("old", fun _ ↦ (List.range (c0 s tb)).all fun c ↦ decide (cp[c]? = some (cp0 s tb c))),
     ("lens", fun _ ↦ (List.range m).all fun c ↦ decide (c < st0 s tb / 16384) || wordAtB t (centry hc.ptr c + 16#64) 8 (min 16384 (E - 16384 * c))),
     ("caps", fun _ ↦ (List.range m).all fun c ↦ decide (c < c0 s tb) || wordAtB t (centry hc.ptr c) 8 16384), ("ents", fun _ ↦ entsB s s t tb fun c ↦ decide (c < st0 s tb / 16384)),
     ("rows", fun _ ↦ rowsB s t tb cpA), ("kept", fun _ ↦ (cp.take (c0 s tb)).zipIdx.all fun x ↦ sameOffB s t (newRows s tb x.2 x.1) x.1 tb.cb),
-    ("wrap, sep, bufSep", fun _ ↦ disjointB blks), ("bufAl, newAl", fun _ ↦ decide (hc.cap = (hc0 s tb).cap ∧ hc.ptr = (hc0 s tb).ptr ∨ hc.ptr ≠ 0 ∧ hc.ptr.toNat % 8 = 0) && (cp.drop (c0 s tb)).all fun p ↦ decide (p ≠ 0 ∧ p.toNat % 8 = 0)),
-    ("hdr", fun _ ↦ idleAt R t [(hA s tb, 32)]), ("live", fun _ ↦ subB blks (liveL t)), ("other: not Foreign", fun _ ↦ blks.all fun b ↦ !live0.contains b || sf.contains b || (decide (2 ≤ s.threadCount) && lines.contains b)),
-    ("other: none of a later table", fun _ ↦ let l := (fromT n).flatMap (sfBlk s); blks.all fun b ↦ !l.contains b), ("loose", fun _ ↦ blks.all fun b ↦ !live0.contains b || sf.contains b || lines.contains b),
+    ("wrap, sep, bufSep", fun _ ↦ sepSelfB blks), ("bufAl, newAl", fun _ ↦ decide (hc.cap = (hc0 s tb).cap ∧ hc.ptr = (hc0 s tb).ptr ∨ hc.ptr ≠ 0 ∧ hc.ptr.toNat % 8 = 0) && (cp.drop (c0 s tb)).all fun p ↦ decide (p ≠ 0 ∧ p.toNat % 8 = 0)),
+    ("hdr", fun _ ↦ idleAt R t [(hA s tb, 32)]), ("live", fun _ ↦ subB blks (liveL t)), ("other: not Foreign", fun _ ↦ blks.all fun b ↦ !live0.contains (keyOf b) || sf.contains b || (decide (2 ≤ s.threadCount) && lines.contains b)),
+    ("other: none of a later table", fun _ ↦ let l := (fromT n).flatMap (sfBlk s); blks.all fun b ↦ !l.contains b), ("loose", fun _ ↦ blks.all fun b ↦ !live0.contains (keyOf b) || sf.contains b || lines.contains b),
     ("lines", fun _ ↦ decide (s.threadCount < 2) || (lineRanges t).all fun l ↦ decide (l.2 = 0) || !blks.contains l)]
 
 /-- **`OutAtOff n S C m σ d`** at `t`. -/
 def outParts (R : Rec) (s t : Stop) (n : Nat) : Parts :=
   let lines := (lineRanges s).filter fun b ↦ decide (0 < b.2); let sf := sfBlks s; let mine := sf ++ if 2 ≤ s.threadCount then lines else []; let late := if 2 ≤ s.threadCount then lateRanges R s else []
-  let hdrs := Tbl.all.map fun tb ↦ (hA s tb, 32); let outs := (liveL s).filter fun b ↦ !mine.contains b
+  let hdrs := Tbl.all.map fun tb ↦ (hA s tb, 32); let mineS := setOf mine; let outs := (liveL s).filter fun b ↦ !mineS.contains (keyOf b)
   [("saved", fun _ ↦ pSavedB s t && idleAt R t [(slotA s 168, 56)]), ("idle: the same bytes", fun _ ↦ sameB R s s t (stk s :: (itA s, 1) :: hdrs ++ late) (liveL s)), ("idle: not the runtime's", fun _ ↦ ownB R s t),
     ("idle: in no live block", fun _ ↦ newsB R s t), ("outside: live", fun _ ↦ (goneB s t).all mine.contains),
     ("outside: the same bytes", fun _ ↦ let free := poolRanges s ++ late; outs.all fun b ↦ sameOffB s t free b.1 b.2), ("outside: lines", fun _ ↦ decide (s.threadCount < 2) || (lineRanges t).all fun l ↦ decide (l.2 = 0) || !outs.contains l),
     ("threads", fun _ ↦ threadsB s t)] ++
   (upTo n).flatMap (fun tb ↦ (tabParts R s t n tb).map fun p ↦ (s!"table {tb.idx}, {p.1}", p.2)) ++
-  [("fin: no block in two tables", fun _ ↦ disjointB ((upTo n).flatMap fun tb ↦ (hdrAt s t tb).block 24 ++ (cpAt s t tb).toList.map fun p ↦ (p, tb.cb)))]
+  [("fin: no block in two tables", fun _ ↦ sepSelfB ((upTo n).flatMap fun tb ↦ (hdrAt s t tb).block 24 ++ (cpAt s t tb).toList.map fun p ↦ (p, tb.cb)))]
 
 /-- **`PoolWayNew rt C m σ l d ∧ LinesOff C l tb`** at `t`, `l` its lines. -/
 def wayParts (R : Rec) (s t : Stop) (tb : Tbl) : Parts :=
@@ -212,13 +211,13 @@ def hypParts (s m0 : Stop) (tb : Tbl) : Parts :=
   let F := Fr s; let K := partsR s tb
   [("frame", fun _ ↦ decide (libStackW2 - 224 + 8 ≤ F.toNat ∧ F.toNat + 176 ≤ 2 ^ 64)), ("got", fun _ ↦ gotApartB (lowR s).1 (libStackW2 - 224 + 176)), ("parts", fun _ ↦ sameAll s m0 K),
     ("fit", fun _ ↦ noWrapB (pp s) (24 * nP s + 8) && partsAll s (fun p ↦ noWrapB (rsP s p + BitVec.ofNat 64 (tb.H + 8)) 16 && noWrapB (cpP s tb p) (24 * ncP s tb p + 8)) && decide (32 * chunksAll s tb < 2 ^ 62 ∧ rowsE s tb < 2 ^ 64)),
-    ("keepLow", fun _ ↦ regionsApartB K [lowR s])]
+    ("keepLow", fun _ ↦ sepB K [lowR s])]
 
 /-- **`TabGap tb S C m m0 σL K`**, `K` the bytes `Krd tb` but `IN_TASK`; `d` the stop of `m0` and `σL`. -/
 def gapParts (R : Rec) (s d : Stop) (tb : Tbl) : Parts :=
   let K := krR s tb; let buf := (hc0 s tb).block 24; let chunks := (List.range (c0 s tb)).map fun c ↦ (cp0 s tb c, tb.cb); let later := (fromT (tb.idx + 1)).flatMap (sfBlk s)
   [("hdrOff", fun _ ↦ idleAt R d [(hA s tb, 32)]), ("buf, bufLive, chunks", fun _ ↦ subB (buf ++ chunks) (liveL d)), ("buf, chunksM", fun _ ↦ sameAll s d (buf ++ chunks)), ("keep", fun _ ↦ sameAll s d K && idleAt R d K),
-    ("keepLow, keepHdr", fun _ ↦ regionsApartB K [lowR s, (hA s tb, 24)]), ("parts", fun _ ↦ subB (Bp s) (liveL d) && sameAll s d (Bp s)), ("itOff", fun _ ↦ regionsApartB [(itA s, 1)] (liveL d)),
+    ("keepLow, keepHdr", fun _ ↦ sepB K [lowR s, (hA s tb, 24)]), ("parts", fun _ ↦ subB (Bp s) (liveL d) && sameAll s d (Bp s)), ("itOff", fun _ ↦ sepB [(itA s, 1)] (liveL d)),
     ("later", fun _ ↦ subB later (liveL d) && sameAll s d later)] ++ (outParts R s d tb.idx).map fun p ↦ ("saved, " ++ p.1, p.2)
 
 /-! ## `NextAt` (C6.08) -/
