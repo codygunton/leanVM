@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.Pre
 /-!
 # C6.05: `Rows::append` from its entry to the `XOR` table's first part
 
-`Deployment.Executor.AppendResizeTasks`. Two stops of one call: the entry of `RowSet::append`, where `AppendCallPre` is read
+`Deployment.C6.Target.AppendResizeTasks`. Two stops of one call: the entry of `RowSet::append`, where `AppendCallPre` is read
 (`Rows/AppendKit.lean` says how each value of `C` is read), and the cut, the first arrival after it, on the same thread, at part `0` of
 the `XOR` table's loop (`b0Offset + Tbl.iOut .xor`), where `AtStart` is.
 
@@ -29,7 +29,7 @@ open NativeRustcX64 ProverAsm.Runtime
 def rowC6_05 : Row :=
   let code := ProverX64V3Clmul.Execute.RowSetAppend.code
   let sym := symOf code
-  { id := "C6.05", thm := "Deployment.Executor.AppendResizeTasks", work := ["C6.05"]
+  { id := "C6.05", thm := "Deployment.C6.Target.AppendResizeTasks", work := ["C6.05"]
     stops := appendStops [xorStart]
     premises := [
       placedPremise "Placed" code,

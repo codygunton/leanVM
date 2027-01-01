@@ -8,9 +8,9 @@ public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup64
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Contract
 
 /-!
-# C9.10 draft on a record: `fold_group::<N>` at its entry, for `N` = 8, 16, 32, 64
+# C9.10 on a record: `fold_group::<N>` at its entry, for `N` = 8, 16, 32, 64
 
-`ProverFv.Draft.C9.StepGroupLayouts` (draft `C9Kernels.lean`, text only): four statements, one for each instance; each says that if the instance is placed, `frame N + Sm ≤ S` and `memset` meets `MemsetSpec Sm`, then `fold_group::<N>` meets `FoldGroupSpec`. The row has a stop at the entry
+`Deployment.C9.Target.StepGroupLayouts`: four statements, one for each instance; each says that if the instance is placed, `frame N + Sm ≤ S` and `memset` meets `MemsetSpec Sm`, then `fold_group::<N>` meets `FoldGroupSpec`. The row has a stop at the entry
 of each instance, the first arrival, and checks what `FoldGroupPre N S ws cs n slots start out m` says of the registers, the stack and the arguments.
 
 The variables, and how each is read from the record:
@@ -38,6 +38,7 @@ def c910Premises (c e : String) (N : Nat) (code : List Directive) : List Premise
   onStop e s!"{c}:mem" [] fun _ ↦ decide (N ∈ chunkCounts),
   placedP s!"{c}:PlacedN" code,
   .notChecked s!"{c}:le" "free: S, Sm: the model's stacks (chosen: Sm = 0, S = frame N)",
+  .notChecked s!"{c}:pre.DataOk" "free: rt.DataOk, a predicate of the model's runtime",
   .notChecked s!"{c}:MemsetSpec" "a contract of the C library over all states: no run decides it",
   .notChecked s!"{c}:pre.FoldGroupPre" "free: ws, cs: the weights of `BitFold::new` and the committed column have no value on a record (the checks of its register and stack conjuncts are the `+` lines)",
   onStop e s!"+ {c}: StackOk m (frame N) (S := frame N, Sm := 0)" ["rsp"] fun s ↦ stackB s (frame N),
@@ -56,9 +57,9 @@ def c910Premises (c e : String) (N : Nat) (code : List Directive) : List Premise
         s!"mask at {(Kraken.label! (maskLabel N)).toBitVec.toNat}", "") }]
 
 def rowD9_10 : Row where
-  id := "C9.10d"
-  thm := "ProverFv.Draft.C9.StepGroupLayouts"
-  work := ["C9.10d"]
+  id := "C9.10"
+  thm := "Deployment.C9.Target.StepGroupLayouts"
+  work := ["C9.10"]
   stops := [
     { id := "e8", sym := some (symOf ProverX64V3Clmul.KeccakGkr.FoldGroup8.code), directive := some 0 },
     { id := "e16", sym := some (symOf ProverX64V3Clmul.KeccakGkr.FoldGroup16.code), directive := some 0 },
