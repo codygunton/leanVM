@@ -15,6 +15,7 @@ namespace ProverX64V3Clmul.Whir.RunReplica
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Whir.FnWalk
 open ProverX64V3Clmul.Whir.ChunkWalk (leafAt)
+open ProverAsm.Field.Lanes (tabV4)
 
 public section
 
@@ -167,10 +168,16 @@ def badM (cs : List (SBool × Bool)) : Bool := cs.contains (.cmp .eq .W64 (.var 
 def moreM : SBool := .not (.cmp .eq .W64 (.var 69) (.bin .add .W64 (.lit 4) (.var 76)))
 def tailM : SBool := .cmp .eq .W64 (.var 70) (.lit 0)
 def sM (l : Nat) : Sym := .bin .xor .W64 (.load 16 (8 * l) 8) (.load 15 (8 * l) 8)
+/-- The two halves of a word's product with the twiddle, the reduction's shuffle, and the lower half's new word. -/
+def loM (l : Nat) : Sym := .bin .clmul .W64 (sM l) (.var 78)
+def hiM (l : Nat) : Sym := .bin .clmulhi .W64 (sM l) (.var 78)
+def shM (l : Nat) : Sym := shufLaneSym tabV4 ((List.range 4).map fun l ↦ ChunkWalk.shr60 (hiM l)) l
+def pM (l : Nat) : Sym := .bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (loM l) (shM l)) (.bin .shl .W64 (ChunkWalk.zS (hiM l)) (.lit 3)))
+  (.bin .xor .W64 (.load 16 (8 * l) 8) (ChunkWalk.zS (hiM l)))
 def σM' : List (Nat × Sym) := [(76, .bin .add .W64 (.var 76) (.lit 4)), (77, .bin .add .W64 (.var 77) (.lit 1)), (57, .bin .add .W64 (.var 57) (.lit 32)),
   (59, .bin .add .W64 (.var 59) (.lit 32))]
-def okM (f : Nat → Sym) (p : Nat) (lf : Leaf) : Bool := match lf.stop with
-  | .at i => badM lf.conds || (lf.conds.contains (moreM, false) && lf.conds.contains (tailM, false)) || (storesAt 15 0 4 sM lf.S && storesAt 16 0 4 f lf.S &&
+def okM (p : Nat) (lf : Leaf) : Bool := (lf.conds.contains (moreM, false) && lf.conds.contains (tailM, false)) || match lf.stop with
+  | .at i => badM lf.conds || (storesAt 15 0 4 sM lf.S && storesAt 16 0 4 pM lf.S &&
       ((lf.conds.contains (moreM, true) && i == 224 && edge (L p) σM' (cM p) (cM p) lf.S [(15, 0, 32), (16, 0, 32)]) ||
         (lf.conds.contains (moreM, false) && i == 195 && edge (L p) [] (cM p) (cT p) lf.S [(15, 0, 32), (16, 0, 32)])))
   | _ => false
@@ -207,6 +214,7 @@ theorem wS : ∀ b : Bool, leafAt (run code (jumpTable code) cuts (cS (pd b)).i 
 theorem wT : ∀ b : Bool, leafAt (run code (jumpTable code) cuts (cT (pd b)).i (cT (pd b)).S) (okT (pd b)) = true := by decide +kernel
 theorem wB : ∀ b : Bool, leafAt (run code (jumpTable code) cuts (cB (pd b)).i (cB (pd b)).S) (okB (pd b)) = true := by decide +kernel
 theorem wO : ∀ b : Bool, leafAt (run code (jumpTable code) cuts (cO (pd b)).i (cO (pd b)).S) (okO (pd b)) = true := by decide +kernel
+theorem wM : ∀ b : Bool, leafAt (run code (jumpTable code) cuts (cM (pd b)).i (cM (pd b)).S) (okM (pd b)) = true := by decide +kernel
 theorem wX : ∀ b : Bool, leafAt (run code (jumpTable code) cuts (cX (pd b)).i (cX (pd b)).S) (okX (pd b)) = true := by decide +kernel
 theorem wV : ∀ b : Bool, leafAt (run code (jumpTable code) cuts (cV (pd b)).i (cV (pd b)).S) (okV (pd b)) = true := by decide +kernel
 theorem wR : ∀ b : Bool, leafAt (run code (jumpTable code) cuts (cR (pd b)).i (cR (pd b)).S) (okR (pd b)) = true := by decide +kernel
