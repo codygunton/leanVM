@@ -8,6 +8,8 @@ import ProverAsm.Commit.X64.LeafHash.Digest
 import NativeRustcProverX64.Transcript.Proof.SampleInv
 import NativeProver.Transcript.Bytes
 import ProverAsm.Runtime.Bytes
+import ProverAsm.Runtime.Fragment
+import ProverAsm.Bus.X64.Products.Keep
 import ProverAsm.Heavy
 
 /-!
@@ -199,7 +201,7 @@ theorem site_leaf {A : Cut2} {g : Nat → BitVec 64} {rl own kp : List (BitVec 6
     (hrs : A.regions g = siteRs m0 ps rl) (hrl : ∀ r ∈ rl, Seen S m0 st.data.dmem r ∧ Apart ps psSize r.1 r.2) (hpw : rl.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) {lf : Leaf} {st' : MachineState}
     (hl : lf.Holds (A.envAt k g st.data) k st') {L : List (Nat × Nat)} {o f' : Nat} (hsp : lf.S.reg .rsp = some (.ptr 0 (o : Int))) (ho : o + f' = depth m0 + 8) {lim : List (Nat × Nat × Nat)} (hw : writesWithin lf.S lim = true)
     (hlim : ∀ r ∈ lim, r.1 = 0 ∧ (r.2.2 = 8 ∨ 8 ≤ r.2.1 ∧ (r.2.1 - 8, r.2.2 - 8) ∈ L) ∨ r.1 = 1 ∧ r.2.2 ≤ psSize ∨ r.1 = 2 ∧ ∀ b ∈ rl, r.2.2 ≤ b.2 ∧ ∀ q, InRange b.1 b.2 q → InRegions own q ∧ ¬ InRegions kp q)
-    (h1 : rl.length ≤ 1) (hL : ∀ r ∈ L, r.2 ≤ 3072) (hkp : ∀ b ∈ kp, b ∈ own) :
+    (hL : ∀ r ∈ L, r.2 ≤ 3072) (hkp : ∀ b ∈ kp, b ∈ own) :
     KeptAt rt S σ T pool wp tb cell sc f' blocks W m0 σ' lines' own st'.data ∧ Since m0 rw ps L kp st.data.dmem st'.data.dmem ∧
       (∀ a n, a + n ≤ psSize → (∀ r ∈ lim, r.1 = 1 → a + n ≤ r.2.1 ∨ r.2.2 ≤ a) → ∀ q, InRange (ps + BitVec.ofNat 64 a) n q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       ∀ q, InRegions own q → ¬ InRegions rl q → st'.data.dmem.get? q = st.data.dmem.get? q := by
@@ -316,7 +318,7 @@ theorem tag_word {d : DataMem} (hT : TranscriptIn σ' d ps t sp bytes pv) : Word
     rw [hat i (by omega), List.getElem_take]
   rw [NativeProver.Transcript.take_tag hB hT.1] at h8
   exact wordAt_of_digits (by decide) fun i hi ↦ by
-    have := h8 i (by simpa using hi)
+    have := h8 i (Nat.lt_of_lt_of_eq hi (by decide))
     rw [this]
     interval_cases i <;> rfl
 
@@ -447,25 +449,27 @@ theorem head_step (hok : p.headOk = true) (hx : LimbsOf p v x) (h : KeptAt rt S 
   · rw [List.mem_singleton.mp hl, hst] at e; exact absurd e (by simp)
   · rw [List.mem_singleton.mp hl, hst] at e; exact absurd e (by simp)
   have hwL : ∀ r ∈ p.wrH, r ∈ p.dirty := fun r hr ↦ List.mem_cons_of_mem _ (List.mem_append_right _ hr)
-  obtain ⟨hk', hs', hlow, hrest⟩ := site_leaf H hps hsh (kp := l1 ++ l2) (L := p.wrH) h hrs hrl (List.pairwise_singleton _ _) hl (of_argOk hargs (r := (.rsp, .ptr 0 8)) (by simp)) (Nat.add_comm 8 _) hwr (fun r hm ↦ ?_)
-    (by simp) (fun r hr ↦ hsh.small r (hwL r hr)) hown
-  · simp only [List.mem_cons, Place.lims, List.mem_map] at hm
+  have hlimH : ∀ r ∈ (1, 256, 264) :: (2, 0, 24) :: Place.lims p.wrH, r.1 = 0 ∧ (r.2.2 = 8 ∨ 8 ≤ r.2.1 ∧ (r.2.1 - 8, r.2.2 - 8) ∈ p.wrH) ∨ r.1 = 1 ∧ r.2.2 ≤ psSize ∨
+      r.1 = 2 ∧ ∀ b ∈ [(pv.ptr + BitVec.ofNat 64 ln, 24)], r.2.2 ≤ b.2 ∧ ∀ q, InRange b.1 b.2 q → InRegions (l1 ++ pv.block 1 ++ l2) q ∧ ¬ InRegions (l1 ++ l2) q := fun r hm ↦ by
+    simp only [List.mem_cons, Place.lims, List.mem_map] at hm
     rcases hm with rfl | rfl | ⟨r', hr', rfl⟩
     · exact .inr (.inl ⟨rfl, by decide⟩)
     · refine .inr (.inr ⟨rfl, fun b hb ↦ ?_⟩)
       rw [List.mem_singleton.mp hb]
       exact ⟨le_rfl, fun q hq ↦ ⟨⟨_, hmem, hsub q hq⟩, hoff q (hsub q hq)⟩⟩
     · exact .inl ⟨rfl, .inr ⟨by simp only; omega, by simpa using hr'⟩⟩
+  obtain ⟨hk', hs', hlow, hrest⟩ := site_leaf H hps hsh (kp := l1 ++ l2) (L := p.wrH) h hrs hrl (List.pairwise_singleton _ _) hl (of_argOk hargs (r := (.rsp, .ptr 0 8)) (by simp)) (Nat.add_comm 8 _) hwr hlimH
+    (fun r hr ↦ hsh.small r (hwL r hr)) hown
   have hlw : ∀ a n, a + n ≤ psSize → (a + n ≤ 256 ∨ 264 ≤ a) → ∀ q, InRange (ps + BitVec.ofNat 64 a) n q → st'.data.dmem.get? q = st.data.dmem.get? q := fun a n h1 h2 ↦ hlow a n h1 fun r hm h0 ↦ by
     simp only [List.mem_cons, Place.lims, List.mem_map] at hm
     rcases hm with rfl | rfl | ⟨r', -, rfl⟩
     · exact h2
     · exact absurd h0 (by decide)
-    · exact absurd h0 (by decide)
+    · exact absurd h0 Nat.zero_ne_one
   have hpc' : st'.pc = Host.addrOf (k + p.next) := by have := hl.2.2; rw [hst] at this; exact this
   have hxl : x.toBytes.length = 24 := NativeProver.Transcript.length_toBytes x
   refine cont st' ⟨hpc', hre, hk', transcript_pushed hT (by rw [hln, hxl]; exact hroom) ?_ ?_ hlw (fun b hb q hq ↦ hs'.written q ⟨b, hps.opens b hb, hq⟩ ?_) (fun i hi ↦ ?_) (fun b hb ↦ ?_),
-    regs_leaf rfl hl hargs fun r hr ↦ ⟨by simp [hr], (hsh.keep r hr).1⟩, ?_, hw.keep hsh hs'.frame fun r hr ↦ .inr (hwL r hr), hvec.keep hs'.frame hsh.c592 (by decide), hs.trans (hs'.sub (fun r hr ↦ .inr (hwL r hr)) fun _ h ↦ h)⟩
+    regs_leaf rfl hl hargs fun r hr ↦ ⟨by simp [hr], (hsh.keep r hr).1⟩, ?_, hw.keep hsh hs'.frame fun r hr ↦ .inr (hwL r hr), ByteWord.keep hvec hs'.frame hsh.c592 (by decide), hs.trans (hs'.sub (fun r hr ↦ .inr (hwL r hr)) fun _ h ↦ h)⟩
   · -- the length
     have e : (Sym.bin .add .W64 (.lit 24) (.var 31)).eval (p.atHead.envAt k (ghost m0 ps v pv.ptr (BitVec.ofNat 64 ln)) st.data) = BitVec.ofNat 64 (ln + 24) := by
       show BinOp.apply .add .W64 (BitVec.ofNat 64 24) (BitVec.ofNat 64 ln) = _
@@ -479,13 +483,15 @@ theorem head_step (hok : p.headOk = true) (hx : LimbsOf p v x) (h : KeptAt rt S 
     rw [hln, hxl, ← hn]
     have hr1 : (p.atHead.regions (ghost m0 ps v pv.ptr (BitVec.ofNat 64 ln)))[1]? = some (ps, psSize) := by rw [hrs]; rfl
     rcases hlen with hlen | hlen
-    · have := leaf_word hl.1 hlen hr1; rwa [e] at this
-    · have := leaf_word hl.1 hlen hr1; rwa [e'] at this
+    · have : WordAt st'.data.dmem (ps + BitVec.ofNat 64 256) 8 ((Sym.bin .add .W64 (.lit 24) (.var 31)).eval (p.atHead.envAt k (ghost m0 ps v pv.ptr (BitVec.ofNat 64 ln)) st.data)).toNat := leaf_word hl.1 hlen hr1
+      rwa [e] at this
+    · have : WordAt st'.data.dmem (ps + BitVec.ofNat 64 256) 8 ((Sym.bin .add .W64 (.var 31) (.lit 24)).eval (p.atHead.envAt k (ghost m0 ps v pv.ptr (BitVec.ofNat 64 ln)) st.data)).toNat := leaf_word hl.1 hlen hr1
+      rwa [e'] at this
   · -- the 24 bytes
     rw [hln]
     intro i hi
     have hi3 : i / 8 < 3 := by omega
-    have h1 := leaf_word hl.1 (hlimb (i / 8) hi3) (show (p.atHead.regions (ghost m0 ps v pv.ptr (BitVec.ofNat 64 ln)))[2]? = some (pv.ptr + BitVec.ofNat 64 ln, 24) by rw [hrs]; rfl)
+    have h1 : WordAt st'.data.dmem (pv.ptr + BitVec.ofNat 64 ln + BitVec.ofNat 64 (8 * (i / 8))) 8 ((p.limb.getD (i / 8) (.lit 0)).eval (p.atHead.envAt k (ghost m0 ps v pv.ptr (BitVec.ofNat 64 ln)) st.data)).toNat := leaf_word hl.1 (hlimb (i / 8) hi3) (show (p.atHead.regions (ghost m0 ps v pv.ptr (BitVec.ofNat 64 ln)))[2]? = some (pv.ptr + BitVec.ofNat 64 ln, 24) by rw [hrs]; rfl)
     have h2 := ByteWord.of h1 rfl (i % 8) (Nat.mod_lt _ (by decide))
     rw [ghost_val (E := p.atHead.envAt k (ghost m0 ps v pv.ptr (BitVec.ofNat 64 ln)) st.data) rfl (hsh.limb _ hi3), hx _ hi3 _ (Nat.mod_lt _ (by decide)), BitVec.add_assoc, ← BitVec.ofNat_add, Nat.div_add_mod, List.getD_eq_getElem?_getD,
       List.getElem?_eq_getElem hi] at h2
@@ -507,6 +513,317 @@ theorem head_step (hok : p.headOk = true) (hx : LimbsOf p v x) (h : KeptAt rt S 
     rw [hb1, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
 end
+
+/-! ### The stages before -/
+
+section
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)} {m0 : MachineData}
+  {lines' : Nat → BitVec 64 × Nat} {l1 l2 : List (BitVec 64 × Nat)} {s0 st : MachineState} {R : MachineState → Prop} {ps : BitVec 64} {t : PsArgs} {sp : Sponge} {bytes : List UInt8}
+  {pv : VecHdr} {k : Nat} {p : Place} {v : Nat → BitVec 64} {x : E} {d0 : DataMem}
+
+theorem open_ps {σ : RtState} {d : DataMem} (hT : TranscriptIn σ d ps t sp bytes pv) {b : BitVec 64 × Nat} (hb : b ∈ openBlocks t.heap) (h1 : NoWrap ps psSize) (h2 : NoWrap b.1 b.2) {q : BitVec 64} (hq : InRange b.1 b.2 q) :
+    ¬ InRange ps psSize q := fun hx ↦ by
+  have hd := (List.pairwise_cons.mp hT.2.2.2.2.2.2.2.2).1 b (by unfold PsHeap.blocks; rw [List.append_assoc]; exact List.mem_append_right _ hb)
+  exact not_both_of_apart hd h1 h2 hx hq
+
+theorem mem_drop_mid {b : BitVec 64 × Nat} {l : List (BitVec 64 × Nat)} (hb : b ∈ l1 ++ l2) : b ∈ l1 ++ l ++ l2 :=
+  (List.mem_append.mp hb).elim (fun hb ↦ List.mem_append_left _ (List.mem_append_left _ hb)) (List.mem_append_right _)
+
+variable (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hps : PsIn rw ps t) (hsh : Shape p) (hpl : Placed code k)
+include H hps hsh
+
+/-- **A leaf of a walk that writes the frame and the sponge.** -/
+theorem leaf0 {A : Cut2} {g : Nat → BitVec 64} (h : KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ' lines' (l1 ++ pv.block 1 ++ l2) st.data) (hT : TranscriptIn σ' st.data.dmem ps t sp bytes pv)
+    (hrs : A.regions g = siteRs m0 ps []) {lf : Leaf} {st' : MachineState} (hl : lf.Holds (A.envAt k g st.data) k st') {o f' : Nat} (hsp : lf.S.reg .rsp = some (.ptr 0 (o : Int))) (ho : o + f' = depth m0 + 8)
+    {lim : List (Nat × Nat × Nat)} (hw : writesWithin lf.S lim = true) (hlim : ∀ r ∈ lim, r.1 = 0 ∧ (r.2.2 = 8 ∨ 8 ≤ r.2.1 ∧ (r.2.1 - 8, r.2.2 - 8) ∈ p.dirty) ∨ r.1 = 1 ∧ r.2.2 ≤ 240) :
+    KeptAt rt S σ T pool wp tb cell sc f' blocks W m0 σ' lines' (l1 ++ pv.block 1 ++ l2) st'.data ∧ Since m0 rw ps p.dirty (l1 ++ l2) st.data.dmem st'.data.dmem ∧
+      (∀ q, InRange (ps + BitVec.ofNat 64 240) 48 q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
+      (∀ b ∈ ({ t.heap with proof := pv } : PsHeap).blocks, ∀ q, InRange b.1 b.2 q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
+      ((∀ r ∈ lim, r.1 = 0) → TranscriptIn σ' st'.data.dmem ps t sp bytes pv) := by
+  obtain ⟨g1, g2, g3, g4⟩ := site_leaf H hps hsh (kp := l1 ++ l2) (L := p.dirty) (rl := []) h hrs (fun _ h ↦ by cases h) .nil hl hsp ho hw
+    (fun r hr ↦ (hlim r hr).imp_right fun h ↦ .inl ⟨h.1, h.2.trans (by decide)⟩) hsh.small fun _ ↦ mem_drop_mid
+  have hb : ∀ b ∈ ({ t.heap with proof := pv } : PsHeap).blocks, ∀ q, InRange b.1 b.2 q → st'.data.dmem.get? q = st.data.dmem.get? q := fun b hb q hq ↦ by
+    unfold PsHeap.blocks at hb
+    rw [List.append_assoc] at hb
+    rcases List.mem_append.mp hb with hb | hb
+    · exact g4 q ⟨b, List.mem_append_left _ (List.mem_append_right _ hb), hq⟩ fun ⟨_, h, _⟩ ↦ by cases h
+    · exact g2.written q ⟨b, hps.opens b hb, hq⟩ (open_ps hT hb (rw_wrap H hps.state) (rw_wrap H (hps.opens b hb)) hq)
+  refine ⟨g1, g2, g3 240 48 (by decide) fun r hr h1 ↦ .inr ?_, hb, fun h0 ↦ ?_⟩
+  · rcases hlim r hr with h | h
+    · omega
+    · exact h.2
+  · have hlive := ProverAsm.Transcript.X64Tier.ProverStateAt.live hT.2
+    refine ProverAsm.Bus.X64.Products.Frame.TranscriptIn.keep hT (fun q ⟨r, hr, hq⟩ ↦ ?_) hlive
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact g3 0 psSize (by decide) (fun r hr h1 ↦ absurd (h0 r hr) (by omega)) q (by rw [BitVec.add_zero]; exact hq)
+    · exact hb r hr q hq
+
+include hpl
+
+/-- **From the return of `do_reserve_and_handle`**, with room for 24 bytes. -/
+theorem res_step (hok : p.resOk = true) (hhd : p.headOk = true) (hx : LimbsOf p v x) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ' lines' (l1 ++ pv.block 1 ++ l2) st.data)
+    (hpc : st.pc = Host.addrOf (k + p.resRet)) (hr : Reaches s0 st) (hT : TranscriptIn σ' st.data.dmem ps t sp bytes pv) (hroom : (t.proof ++ bytes).length + 24 ≤ pv.cap.toNat) (hw : Words p v m0 ps st.data.dmem)
+    (hk : RegsOk v p.keep st.data) (hvec : ByteWord st.data.dmem (gf m0 592) 8 (ps + 240#64)) (hs : Since m0 rw ps p.dirty (l1 ++ l2) d0 st.data.dmem)
+    (cont : ∀ st', Sent rt S σ T pool wp tb cell sc blocks rw W m0 lines' l1 l2 s0 ps t k p v d0 sp (bytes ++ x.toBytes) st' σ' pv → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+  unfold Place.resOk at hok
+  split at hok
+  case h_2 => exact absurd hok (by decide)
+  rename_i lf hrun
+  simp only [Bool.and_eq_true, beq_iff_eq] at hok
+  obtain ⟨⟨hst, hwr⟩, hargs⟩ := hok
+  have hrs : p.atRes.regions (ghost m0 ps v 0 0) = siteRs m0 ps [] := rfl
+  refine site_walk H hps hsh (pt := 0) (ln := 0) (rl := []) rfl h hpc hr hrs (fun _ h ↦ by cases h) .nil hw (fun _ h ↦ h) hk (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) hrun
+    (fun l hl l' j e ↦ ?_) (fun l hl t' j e ↦ ?_) ⟨fun st' hl hre ↦ ?_, trivial⟩ hpl
+  · rw [List.mem_singleton.mp hl, hst] at e; exact absurd e (by simp)
+  · rw [List.mem_singleton.mp hl, hst] at e; exact absurd e (by simp)
+  have hb1 : (p.atRes.envAt k (ghost m0 ps v 0 0) st.data).base 1 = ps := base_at (i := 0) (r := (ps, psSize)) hrs rfl
+  obtain ⟨g1, g2, -, -, g5⟩ := leaf0 H hps hsh h hT hrs hl (of_argOk hargs (r := (.rsp, .ptr 0 8)) (by simp)) (o := 8) (f' := depth m0) (Nat.add_comm 8 _) hwr (fun _ h ↦ by cases h)
+  have hpc' : st'.pc = Host.addrOf (k + p.head) := by have := hl.2.2; rw [hst] at this; exact this
+  have h592 : ∀ i < 8, st'.data.dmem.get? (gf m0 592 + BitVec.ofNat 64 i) = st.data.dmem.get? (gf m0 592 + BitVec.ofNat 64 i) := by
+    have hf := (tmpl_leaf H h hrs (fun r hr ↦ by rw [List.mem_singleton.mp hr]; exact rw_seen H h hps.state (Nat.succ_pos _)) (List.pairwise_singleton _ _) hl (of_argOk hargs (r := (.rsp, .ptr 0 8)) (by simp)) (o := 8)
+      (f' := depth m0) (Nat.add_comm 8 _) hwr (fun _ h ↦ by cases h)).2.1
+    exact fun i hi ↦ hf.byte rfl (by decide) hi
+  refine head_step H hps hsh hpl hhd hx g1 hpc' hre (g5 fun _ h ↦ by cases h) hroom (hw.keep hsh g2.frame fun _ h ↦ .inr h) (regs_leaf rfl hl hargs fun r hr ↦ ⟨by simp [hr], (hsh.keep r hr).1⟩) ?_
+    (fun i hi ↦ (h592 i hi).trans (hvec i hi)) (hs.trans g2) cont
+  exact (tmpl_reg hl (of_argOk hargs (r := (.rsi, .load 1 256 8)) (by simp))).trans (vec_loads (E := p.atRes.envAt k (ghost m0 ps v 0 0) st.data) hT hb1).2.2
+
+/-- Whether the proof's `Vec` has no room for 24 bytes, as the code tests it. -/
+theorem room_iff {E : Env} (hT : TranscriptIn σ' E.mem0 ps t sp bytes pv) (hb : E.base 1 = ps) {b : Bool} (h : roomCond.eval E = b) : b = decide (pv.cap.toNat < (t.proof ++ bytes).length + 24) := by
+  obtain ⟨h1, -, h3⟩ := vec_loads hT hb
+  have hle : (t.proof ++ bytes).length ≤ pv.cap.toNat := hT.2.2.1.1.2.2.2
+  have hc := pv.cap.isLt
+  rw [← h]
+  have e : freeSym.eval E = BitVec.ofNat 64 (pv.cap.toNat - (t.proof ++ bytes).length) := by
+    show BinOp.apply .sub .W64 (E.load 1 240 8) (E.load 1 256 8) = _
+    rw [h1, h3]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    show (2 ^ 64 - (t.proof ++ bytes).length % 2 ^ 64 + pv.cap.toNat) % 2 ^ 64 = (pv.cap.toNat - (t.proof ++ bytes).length) % 2 ^ 64
+    omega
+  show (CmpOp.apply .ult .W64 (freeSym.eval E) (BitVec.ofNat 64 23) || CmpOp.apply .eq .W64 (freeSym.eval E) (BitVec.ofNat 64 23)) = _
+  rw [e]
+  simp only [CmpOp.apply, low_W64]
+  rw [Bool.eq_iff_iff, Bool.or_eq_true, beq_iff_eq, BitVec.ult_eq_decide, decide_eq_true_eq, decide_eq_true_eq, ← BitVec.toNat_inj, BitVec.toNat_ofNat, BitVec.toNat_ofNat, show Width.W64.bits = 64 from rfl]
+  omega
+
+/-- **From the lanes' store**, with fewer than four scalars waiting. -/
+theorem lane_step (hres : ReserveFull AllocAbort rt Sr) (hSr : Sr + 3184 ≤ S) (hok : p.ok = true) (hx : LimbsOf p v x) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ' lines' (l1 ++ pv.block 1 ++ l2) st.data)
+    (hpc : st.pc = Host.addrOf (k + p.lane)) (hr : Reaches s0 st) (hT : TranscriptIn σ' st.data.dmem ps t sp bytes pv) (hc : sp.pending.length < 4) (hg : (observed sp x).ground = none)
+    (hlen : (t.proof ++ bytes).length < 2 ^ 61) (hw : Words p v m0 ps st.data.dmem) (hk : RegsOk v p.keep st.data) (hdi : reg st.data .rdi = BitVec.ofNat 64 sp.pending.length)
+    (hvec : p.has = true → ByteWord st.data.dmem (gf m0 592) 8 (ps + 240#64)) (hs : Since m0 rw ps p.dirty (l1 ++ l2) d0 st.data.dmem) (stop : ∀ c st', Reaches s0 c → c.pc = Kraken.label! reserveSym → Reaches c st' → AllocAbort st' → R st')
+    (cont : ∀ st' σ'' pv', Sent rt S σ T pool wp tb cell sc blocks rw W m0 lines' l1 l2 s0 ps t k p v d0 (observed sp x) (bytes ++ x.toBytes) st' σ'' pv' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  simp only [Place.ok, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hok
+  obtain ⟨⟨⟨-, hok⟩, hrs'⟩, hhd⟩ := hok
+  have hok := hok _ hc
+  unfold Place.laneOk at hok
+  split at hok
+  case h_2 => exact absurd hok (by decide)
+  rename_i la lb hrun
+  simp only [Bool.and_eq_true, beq_iff_eq] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨a1, a2⟩, a3⟩, a4⟩, a5⟩, a6⟩, b1⟩, b2⟩, b3⟩, b4⟩, b5⟩, b6⟩ := hok
+  generalize hcc : sp.pending.length = c at hrun a3 a4 a5 a6 b3 b4 b5 b6 hc hdi
+  have hrs : (p.atLane c).regions (ghost m0 ps v 0 0) = siteRs m0 ps [] := rfl
+  have hb1 : ((p.atLane c).envAt k (ghost m0 ps v 0 0) st.data).base 1 = ps := base_at (i := 0) (r := (ps, psSize)) hrs rfl
+  have hlims : ∀ r ∈ (0, 0, 8) :: (1, 0, 240) :: Place.lims p.wrL, r.1 = 0 ∧ (r.2.2 = 8 ∨ 8 ≤ r.2.1 ∧ (r.2.1 - 8, r.2.2 - 8) ∈ p.dirty) ∨ r.1 = 1 ∧ r.2.2 ≤ 240 := fun r hm ↦ by
+    simp only [List.mem_cons, Place.lims, List.mem_map] at hm
+    rcases hm with rfl | rfl | ⟨r', hr', rfl⟩
+    · exact .inl ⟨rfl, .inl rfl⟩
+    · exact .inr ⟨rfl, le_rfl⟩
+    · exact .inl ⟨rfl, .inr ⟨by simp only; omega, by
+        simp only [Nat.add_sub_cancel]
+        exact List.mem_cons_of_mem _ (List.mem_append_left _ hr')⟩⟩
+  -- what both leaves leave
+  have both : ∀ {lf : Leaf} {o f' : Nat} {st' : MachineState}, lf.Holds ((p.atLane c).envAt k (ghost m0 ps v 0 0) st.data) k st' → lf.S.reg .rsp = some (.ptr 0 (o : Int)) → o + f' = depth m0 + 8 →
+      writesWithin lf.S ((0, 0, 8) :: (1, 0, 240) :: Place.lims p.wrL) = true → storedOk lf.S p.limb c = true → hasWord (p.atLane c) lf.S 0 600 (.ptr 1 240) = true →
+      KeptAt rt S σ T pool wp tb cell sc f' blocks W m0 σ' lines' (l1 ++ pv.block 1 ++ l2) st'.data ∧ Since m0 rw ps p.dirty (l1 ++ l2) d0 st'.data.dmem ∧ Words p v m0 ps st'.data.dmem ∧
+        TranscriptIn σ' st'.data.dmem ps t (observed sp x) bytes pv ∧ ByteWord st'.data.dmem (gf m0 592) 8 (ps + 240#64) := fun {lf o f' st'} hl hsp ho hwr hst hwd ↦ by
+    obtain ⟨g1, g2, g3, g4, -⟩ := leaf0 H hps hsh h hT hrs hl hsp ho hwr hlims
+    have hwf : ((p.atLane c).envAt k (ghost m0 ps v 0 0) st.data).WFRo := tmpl_wf H h hrs (fun r hr ↦ by rw [List.mem_singleton.mp hr]; exact rw_seen H h hps.state (Nat.succ_pos _)) (List.pairwise_singleton _ _)
+    have hv : ∀ i < 3, ∀ t < 8, Sym.byteOf ((p.limb.getD i (.lit 0)).eval ((p.atLane c).envAt k (ghost m0 ps v 0 0) st.data)) t = x.toBytes.getD (8 * i + t) 0 := fun i hi t ht ↦ by
+      rw [ghost_val (m0 := m0) (ps := ps) (pt := 0) (ln := 0) (v := v) rfl (hsh.limb i hi)]
+      exact hx i hi t ht
+    have hrg : ((p.atLane c).envAt k (ghost m0 ps v 0 0) st.data).regions[1]? = some (ps, psSize) := by
+      show ((p.atLane c).regions (ghost m0 ps v 0 0))[1]? = _
+      rw [hrs]
+      rfl
+    have hfs : FsAt st'.data.dmem (ps + BitVec.ofNat 64 0) (observed sp x) := fsAt_stored_at hl.1 hwf (r := 1) (o := 0) hrg (by decide) (by rw [BitVec.add_zero]; exact hT.2.1) hcc hc
+      (fun j hj ↦ by rw [Nat.zero_add]; exact beq_iff_eq.mp (List.all_eq_true.mp hst j (List.mem_range.mpr hj))) (fun t ht ↦ by have := hv 0 (by decide) t ht; rwa [Nat.mul_zero, Nat.zero_add] at this) (hv 1 (by decide)) (hv 2 (by decide))
+    rw [BitVec.add_zero] at hfs
+    refine ⟨g1, hs.trans g2, hw.keep hsh g2.frame fun _ h ↦ .inr h, transcript_observed hT hg hfs g3 g4 (rw_wrap H hps.state), ?_⟩
+    have := ByteWord.of (tmpl_word H hrs hl (o := 592) hwd) rfl
+    rwa [show Sym.eval ((p.atLane c).envAt k (ghost m0 ps v 0 0) st.data) (.ptr 1 240) = ps + 240#64 by show Env.base _ 1 + BitVec.ofInt 64 240 = _; rw [hb1]; rfl] at this
+  refine site_walk H hps hsh (pt := 0) (ln := 0) (rl := []) rfl h hpc hr hrs (fun _ h ↦ by cases h) .nil hw (fun _ h ↦ h) hk (fun r hm ↦ ?_) (fun w hm ↦ ?_) (fun _ h ↦ by cases h) hrun
+    (fun l hl l' j e ↦ ?_) (fun l hl t' j e ↦ ?_) ⟨fun st' hl hre ↦ ?_, fun st' hl hre ↦ ?_, trivial⟩ hpl
+  · rw [List.mem_singleton.mp hm]; exact hdi
+  · unfold Place.word592 at hm
+    split at hm
+    · rename_i hh
+      rw [List.mem_singleton.mp hm]
+      refine frame_in H hrs ?_
+      show ByteWord _ _ 8 (Env.base _ 1 + BitVec.ofInt 64 240)
+      rw [hb1]
+      exact hvec hh
+    · cases hm
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
+    rcases hl with rfl | rfl
+    · rw [a1] at e; injection e with _ e; exact e.symm
+    · rw [b1] at e; exact absurd e (by simp)
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
+    rcases hl with rfl | rfl
+    · rw [a1] at e; exact absurd e (by simp)
+    · rw [b1] at e; exact absurd e (by simp)
+  · obtain ⟨g1, g2, g3, g4, g5⟩ := both hl (of_argOk a6 (r := (.rsp, .ptr 0 0)) (by simp)) (o := 0) (f' := depth m0 + 8) (by omega) a3 a4 a5
+    have hst := hl.2.2
+    rw [a1] at hst
+    have hcd := hl.2.1
+    rw [a2] at hcd
+    have hfull : pv.cap.toNat < (t.proof ++ bytes).length + 24 := of_decide_eq_true (room_iff H hps hsh hpl (E := (p.atLane c).envAt k (ghost m0 ps v 0 0) st.data) hT hb1 hcd.1).symm
+    have hl256 := (vec_loads (E := (p.atLane c).envAt k (ghost m0 ps v 0 0) st.data) hT hb1).2.2
+    have hkr : RegsOk v p.keep st'.data := regs_leaf rfl hl a6 fun r hr ↦ ⟨by simp [hr], (hsh.keep r hr).1⟩
+    refine reserve_step H hres hSr hps g1 hst.1 ((tmpl_reg hl (of_argOk a6 (r := (.rdi, .ptr 1 240)) (by simp))).trans (by show Env.base _ 1 + BitVec.ofInt 64 240 = _; rw [hb1]; rfl))
+      (by rw [tmpl_reg hl (of_argOk a6 (r := (.rsi, .load 1 256 8)) (by simp))]; show (Env.load _ 1 256 8).toNat = _; rw [hl256, BitVec.toNat_ofNat]; omega)
+      (n := 24) (by rw [tmpl_reg hl (of_argOk a6 (r := (.rdx, .lit 24)) (by simp))]; rfl) hfull (by omega) g4 hre (fun st2 hr2 ha ↦ stop st' st2 hre hst.1 hr2 ha) fun st2 σ2 pv2 k2 ha hroom _ hT2 ↦ ?_
+    have hsn : Since m0 rw ps p.dirty (l1 ++ l2) st'.data.dmem st2.data.dmem := ⟨frSame_sub ha.frame (fun _ h ↦ by cases h), ha.blocks, fun q hq hn ↦ ha.written q hq fun hx ↦ hn
+      (ps_off (a := 240) (n := 16) (v := 0) (k := 0) (rw_wrap H hps.state) (by decide) (by decide) (by decide) (.inr (by decide)) hx).1⟩
+    exact res_step H hps hsh hpl hrs' hhd hx k2 (ha.pc.trans hst.2) ha.reach hT2 hroom (g3.keep hsh ha.frame fun _ h ↦ by cases h) (fun r hr ↦ (ha.regs r.1 (hsh.keep r hr).2).trans (hkr r hr))
+      (ByteWord.keep g5 ha.frame rfl (by decide)) (g2.trans hsn) fun st3 h3 ↦ cont st3 σ2 pv2 h3
+  · obtain ⟨g1, g2, g3, g4, g5⟩ := both hl (of_argOk b6 (r := (.rsp, .ptr 0 8)) (by simp)) (o := 8) (f' := depth m0) (by omega) b3 b4 b5
+    have hst := hl.2.2
+    rw [b1] at hst
+    have hcd := hl.2.1
+    rw [b2] at hcd
+    have hroom := of_decide_eq_false (room_iff H hps hsh hpl (E := (p.atLane c).envAt k (ghost m0 ps v 0 0) st.data) hT hb1 hcd.1).symm
+    exact head_step H hps hsh hpl hhd hx g1 hst hre g4 (by omega) g3 (regs_leaf rfl hl b6 fun r hr ↦ ⟨by simp [hr], (hsh.keep r hr).1⟩)
+      ((tmpl_reg hl (of_argOk b6 (r := (.rsi, .load 1 256 8)) (by simp))).trans (vec_loads (E := (p.atLane c).envAt k (ghost m0 ps v 0 0) st.data) hT hb1).2.2) g5 g2 fun st3 h3 ↦ cont st3 σ' pv h3
+
+end
+
+/-! ### The whole copy -/
+
+section
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)} {m0 : MachineData}
+  {lines' : Nat → BitVec 64 × Nat} {l1 l2 : List (BitVec 64 × Nat)} {s0 st : MachineState} {R : MachineState → Prop} {ps : BitVec 64} {t : PsArgs} {sp : Sponge} {bytes : List UInt8}
+  {pv : VecHdr} {k : Nat} {p : Place} {v : Nat → BitVec 64} {x : E}
+
+theorem observed_ground (sp : Sponge) (x : E) (h : sp.ground = none) : (observed sp x).ground = none := by
+  simp only [observed, absorb, duplex]
+  split <;> simpa using h
+
+theorem duplexed_pending (sp : Sponge) : (duplexed sp).pending = [] := rfl
+
+/-- **An inlined `ps.add_scalar(x)`**, from the count's load: the sponge observes `x` and the proof has its 24 bytes, or an allocation in `do_reserve_and_handle` was refused. -/
+theorem site_step (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hps : PsIn rw ps t) (hpl : Placed code k) (hD : DuplexSpec) (hDS : duplexStack + 3184 ≤ S)
+    (Rc : RoAt S σ T pool wp tb cell sc blocks rw m0 [(ProverAsm.Statement.TranscriptTier.rcAddr, rcSize)]) (hrc : RcAt m0.dmem) (hres : ReserveFull AllocAbort rt Sr) (hSr : Sr + 3184 ≤ S) (hok : p.ok = true) (hx : LimbsOf p v x)
+    (h : KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ' lines' (l1 ++ pv.block 1 ++ l2) st.data) (hpc : st.pc = Host.addrOf (k + p.cnt)) (hr : Reaches s0 st)
+    (hT : TranscriptIn σ' st.data.dmem ps t sp bytes pv) (hlen : (t.proof ++ bytes).length < 2 ^ 61) (hw : Words p v m0 ps st.data.dmem) (hk : RegsOk v p.keep st.data) (hsrc : reg st.data p.src = ps)
+    (hvec : p.has = true → ByteWord st.data.dmem (gf m0 592) 8 (ps + 240#64)) (stop : ∀ c st', Reaches s0 c → c.pc = Kraken.label! reserveSym → Reaches c st' → AllocAbort st' → R st')
+    (cont : ∀ st' σ'' pv', Sent rt S σ T pool wp tb cell sc blocks rw W m0 lines' l1 l2 s0 ps t k p v st.data.dmem (observed sp x) (bytes ++ x.toBytes) st' σ'' pv' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  have hok0 := hok
+  simp only [Place.ok, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hok
+  obtain ⟨⟨⟨⟨⟨hshp, hcnt⟩, hdup⟩, -⟩, -⟩, -⟩ := hok
+  have hsh := shape_of hshp
+  unfold Place.cntOk at hcnt
+  split at hcnt
+  case h_2 => exact absurd hcnt (by decide)
+  rename_i la lb hrun
+  simp only [Bool.and_eq_true, beq_iff_eq] at hcnt
+  obtain ⟨⟨⟨⟨⟨⟨⟨a1, a2⟩, a3⟩, a4⟩, b1⟩, b2⟩, b3⟩, b4⟩ := hcnt
+  have hrs : p.atCnt.regions (ghost m0 ps v 0 0) = siteRs m0 ps [] := rfl
+  have hb1 : (p.atCnt.envAt k (ghost m0 ps v 0 0) st.data).base 1 = ps := base_at (i := 0) (r := (ps, psSize)) hrs rfl
+  have hfs := hT.2.1
+  have hcl : (p.atCnt.envAt k (ghost m0 ps v 0 0) st.data).load 1 232 8 = BitVec.ofNat 64 sp.pending.length := load_count (by rw [hb1]; exact hfs)
+  have h4 := ProverAsm.Transcript.X64Tier.FsAt.count_le hfs
+  have full : ∀ b, fullCond.eval (p.atCnt.envAt k (ghost m0 ps v 0 0) st.data) = b → b = decide (sp.pending.length ≠ 4) := fun b hb ↦ by
+    have hb : (!CmpOp.apply .eq .W64 ((p.atCnt.envAt k (ghost m0 ps v 0 0) st.data).load 1 232 8) (BitVec.ofNat 64 4)) = b := hb
+    rw [← hb, hcl]
+    simp only [CmpOp.apply, low_W64]
+    rw [Bool.eq_iff_iff, Bool.not_eq_true', beq_eq_false_iff_ne, decide_eq_true_eq, ne_eq, ← BitVec.toNat_inj, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    omega
+  refine site_walk H hps hsh (pt := 0) (ln := 0) (rl := []) rfl h hpc hr hrs (fun _ h ↦ by cases h) .nil hw (fun _ h ↦ h) hk (fun r hm ↦ ?_) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) hrun
+    (fun l hl l' j e ↦ ?_) (fun l hl t' j e ↦ ?_) ⟨fun st' hl hre ↦ ?_, fun st' hl hre ↦ ?_, trivial⟩ hpl
+  · rw [List.mem_singleton.mp hm]
+    refine hsrc.trans ?_
+    show ps = Env.base _ 1 + BitVec.ofInt 64 0
+    rw [hb1, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
+    rcases hl with rfl | rfl
+    · rw [a1] at e; exact absurd e (by simp)
+    · rw [b1] at e; injection e with _ e; exact e.symm
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
+    rcases hl with rfl | rfl
+    · rw [a1] at e; exact absurd e (by simp)
+    · rw [b1] at e; exact absurd e (by simp)
+  · -- fewer than four scalars wait
+    obtain ⟨g1, g2, -, -, g5⟩ := leaf0 H hps hsh h hT hrs hl (of_argOk a4 (r := (.rsp, .ptr 0 8)) (by simp)) (o := 8) (f' := depth m0) (Nat.add_comm 8 _) a3 (fun _ h ↦ by cases h)
+    have hst := hl.2.2
+    rw [a1] at hst
+    have hcd := hl.2.1
+    rw [a2] at hcd
+    have hne := of_decide_eq_true (full _ hcd.1).symm
+    refine lane_step H hps hsh hpl hres hSr hok0 hx g1 hst hre (g5 fun _ h ↦ by cases h) (by omega) (observed_ground sp x hT.1) hlen (hw.keep hsh g2.frame fun _ h ↦ .inr h)
+      (regs_leaf rfl hl a4 fun r hr ↦ ⟨by simp [hr], (hsh.keep r hr).1⟩) ((tmpl_reg hl (of_argOk a4 (r := (.rdi, .load 1 232 8)) (by simp))).trans hcl) (fun hh ↦ ?_) g2 stop cont
+    have hf := (tmpl_leaf H h hrs (fun r hr ↦ by rw [List.mem_singleton.mp hr]; exact rw_seen H h hps.state (Nat.succ_pos _)) (List.pairwise_singleton _ _) hl (of_argOk a4 (r := (.rsp, .ptr 0 8)) (by simp)) (o := 8)
+      (f' := depth m0) (Nat.add_comm 8 _) a3 (fun _ h ↦ by cases h)).2.1
+    exact ByteWord.keep (hvec hh) hf rfl (by decide)
+  · -- four wait: `duplex`
+    obtain ⟨g1, g2, -, -, g5⟩ := leaf0 H hps hsh h hT hrs hl (of_argOk b4 (r := (.rsp, .ptr 0 0)) (by simp)) (o := 0) (f' := depth m0 + 8) (by omega) b3 (fun r hm ↦ by
+      rw [List.mem_singleton.mp hm]; exact .inl ⟨rfl, .inl rfl⟩)
+    have hst := hl.2.2
+    rw [b1] at hst
+    have hcd := hl.2.1
+    rw [b2] at hcd
+    have h4' : sp.pending.length = 4 := by
+      have := of_decide_eq_false (full _ hcd.1).symm
+      omega
+    have hp1 : (Sym.ptr 1 0).eval (p.atCnt.envAt k (ghost m0 ps v 0 0) st.data) = ps := by
+      show Env.base _ 1 + BitVec.ofInt 64 0 = ps
+      rw [hb1, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+    have hkd : RegsOk v p.keepDup st'.data := regs_leaf rfl hl b4 fun r hr ↦ ⟨by simp [hr], (hsh.keep r (List.mem_of_mem_filter hr)).1⟩
+    have hdp := (tmpl_reg hl (of_argOk b4 (r := (p.dup, .ptr 1 0)) (by simp))).trans hp1
+    have hf := (tmpl_leaf H h hrs (fun r hr ↦ by rw [List.mem_singleton.mp hr]; exact rw_seen H h hps.state (Nat.succ_pos _)) (List.pairwise_singleton _ _) hl (of_argOk b4 (r := (.rsp, .ptr 0 0)) (by simp)) (o := 0)
+      (f' := depth m0 + 8) (by omega) b3 (fun r hm ↦ by rw [List.mem_singleton.mp hm]; exact .inl ⟨rfl, by decide⟩)).2.1
+    refine duplex_step H hD hDS Rc hrc hps g1 hst.1 (o := 672) ((tmpl_reg hl (of_argOk b4 (r := (.rdi, .ptr 0 680)) (by simp))).trans (frame_ptr H hrs 672)) (by decide)
+      ((tmpl_reg hl (of_argOk b4 (r := (.rsi, .ptr 1 0)) (by simp))).trans hp1) (g5 fun r hm ↦ by rw [List.mem_singleton.mp hm]) hre fun st2 k2 ha _ hT2 ↦ ?_
+    have hsn : Since m0 rw ps p.dirty (l1 ++ l2) st.data.dmem st2.data.dmem := g2.trans ⟨frSame_sub ha.frame fun r hr ↦ .inr (by rw [List.mem_singleton.mp hr]; exact List.mem_cons_self), ha.blocks.sub fun _ ↦ mem_drop_mid,
+      fun q hq hn ↦ ha.written q hq fun hx ↦ hn (Nat.lt_of_lt_of_le hx (by decide))⟩
+    have hw2 := hw.keep hsh hsn.frame fun _ h ↦ .inr h
+    have hvec2 : p.has = true → ByteWord st2.data.dmem (gf m0 592) 8 (ps + 240#64) := fun hh ↦ ByteWord.keep (ByteWord.keep (hvec hh) hf rfl (by decide)) ha.frame rfl (by decide)
+    -- its return
+    unfold Place.dupOk at hdup
+    split at hdup
+    case h_2 => exact absurd hdup (by decide)
+    rename_i lc hrun2
+    simp only [Bool.and_eq_true, beq_iff_eq] at hdup
+    obtain ⟨⟨c1, c2⟩, c3⟩ := hdup
+    have hrs2 : p.atDup.regions (ghost m0 ps v 0 0) = siteRs m0 ps [] := rfl
+    have hb2 : (p.atDup.envAt k (ghost m0 ps v 0 0) st2.data).base 1 = ps := base_at (i := 0) (r := (ps, psSize)) hrs2 rfl
+    refine site_walk H hps hsh (pt := 0) (ln := 0) (rl := []) rfl k2 (ha.pc.trans hst.2) ha.reach hrs2 (fun _ h ↦ by cases h) .nil hw2 (fun r hr ↦ List.mem_of_mem_filter hr)
+      (fun r hr ↦ (ha.regs r.1 (hsh.keep r (List.mem_of_mem_filter hr)).2).trans (hkd r hr)) (fun r hm ↦ ?_) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) hrun2
+      (fun l hl l' j e ↦ ?_) (fun l hl t' j e ↦ ?_) ⟨fun st3 hl3 hr3 ↦ ?_, trivial⟩ hpl
+    · rw [List.mem_singleton.mp hm]
+      refine ((ha.regs _ hsh.dup).trans hdp).trans ?_
+      show ps = Env.base _ 1 + BitVec.ofInt 64 0
+      rw [hb2, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+    · rw [List.mem_singleton.mp hl, c1] at e; exact absurd e (by simp)
+    · rw [List.mem_singleton.mp hl, c1] at e; exact absurd e (by simp)
+    obtain ⟨g1, g2, -, -, g5⟩ := leaf0 H hps hsh k2 hT2 hrs2 hl3 (of_argOk c3 (r := (.rsp, .ptr 0 8)) (by simp)) (o := 8) (f' := depth m0) (Nat.add_comm 8 _) c2 (fun _ h ↦ by cases h)
+    have hst3 := hl3.2.2
+    rw [c1] at hst3
+    have hf3 := (tmpl_leaf H k2 hrs2 (fun r hr ↦ by rw [List.mem_singleton.mp hr]; exact rw_seen H k2 hps.state (Nat.succ_pos _)) (List.pairwise_singleton _ _) hl3 (of_argOk c3 (r := (.rsp, .ptr 0 8)) (by simp)) (o := 8)
+      (f' := depth m0) (Nat.add_comm 8 _) c2 (fun _ h ↦ by cases h)).2.1
+    have hp0 : (duplexed sp).pending.length = 0 := by rw [duplexed_pending]; rfl
+    refine lane_step H hps hsh hpl hres hSr hok0 hx g1 hst3 hr3 (g5 fun _ h ↦ by cases h) (by omega) (observed_ground _ x hT2.1) hlen (hw2.keep hsh g2.frame fun _ h ↦ .inr h)
+      (regs_leaf rfl hl3 c3 fun r hr ↦ ⟨by simp [hr], (hsh.keep r hr).1⟩) ((tmpl_reg hl3 (of_argOk c3 (r := (.rdi, .load 1 232 8)) (by simp))).trans (load_count (by rw [hb2]; exact hT2.2.1)))
+      (fun hh ↦ ByteWord.keep (hvec2 hh) hf3 rfl (by decide)) (hsn.trans g2) stop ?_
+    rw [observed_duplexed h4']
+    exact cont
+
+end
+
+#guard_axioms site_step
 
 end
 
