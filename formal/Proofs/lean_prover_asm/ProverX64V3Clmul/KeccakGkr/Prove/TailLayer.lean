@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLayerPre
+public import ProverX64V3Clmul.KeccakGkr.Prove.TailImage
 
 /-!
 # `Witness::prove`'s layer loop: `prove_layer`'s call (x86-64)
@@ -38,7 +39,7 @@ theorem perm_swap3 (A B C : List Region) : (A ++ (B ++ C)).Perm (B ++ (A ++ C)) 
 
 /-- **`prove_layer`'s call**: from the loop's head, its return at `c2002` with the new claim at
 code offset `576`, the old claim's blocks to free, or a stop. -/
-theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
+theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c) (hI : EntryImage c)
     (hpl : ProveLayerSpec c.rt c.S c.X pl) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -187,8 +188,16 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
       exact claimAt_move hcl (fun p hp ↦ ⟨trivial, hp.elim (hkF 1048 456 (by norm_num)
         (by norm_num) p) fun ⟨b, hb, hin⟩ ↦ hkB p ⟨b, List.mem_append_left _ hb, hin⟩⟩)
         fun i hi ↦ hkF 1048 456 (by norm_num) (by norm_num) _ (inRange_of_lt _ (by omega))
+  have hIm : LayerImage σc c.X lines c.S (lastPb g) (lastWb g) (tbOf g) (pdOf g) (hT c pv) st1.data := by
+    unfold LayerImage
+    rw [hrdi1, hrcx1, hr91, hrsi1]
+    refine hrun1.imageOff hI hcs fun p ⟨r, hr, hin⟩ ↦ ?_
+    rcases hrsP.2 r hr with rfl | hf | hb
+    · exact .inl hin
+    · exact .inr (.inl (he.framePiece_bytes hf hin).1)
+    · exact .inr (.inr ((hrun1.blocks r hb).2 p hin))
   refine (At2.callS (Stp := AtStop) hA hm hpc (hpl σc lines Rd' c.w cl (lastPb g) (lastWb g)
-    (tbOf g) (pdOf g) sp pf c.os (hT c pv)) hPc rfl
+    (tbOf g) (pdOf g) sp pf c.os (hT c pv) he.shape) (And.intro hPc hIm) rfl
     (σ := []) (res := []) (resM := []) (p := 8) (lim := lim0) (clim := climPL) (cp := [])
     (Rc := RcOfT c env) e2002 fun st2 hq ↦ ?_).mono fun _ h ↦ h
   obtain ⟨cl', sp', pf', σ2, pb', wb', hdr, hcl', hpw', htc⟩ := hq

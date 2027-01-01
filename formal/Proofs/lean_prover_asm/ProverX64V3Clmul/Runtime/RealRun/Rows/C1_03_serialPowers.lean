@@ -72,8 +72,8 @@ def rowC1_03_serialPowers : Row :=
       placedPremise "Placed" ProverX64V3Clmul.Field.FieldPowers.code,
       codeAt e e,
       .notChecked "MallocSpec" "a contract of the C library over all states",
-      ⟨"pre.PowersPre.rt", [e], fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
-        (verdictOf (rtPreB c.rcd s (S + powersFrame)) (regs s ++ s!", live: {s.live.isSome}"), g c.rcd s)⟩,
+      { name := "pre.PowersPre.rt", stops := [e], check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
+        (verdictOf (rtPreB c.rcd s (S + powersFrame)) (regs s ++ s!", live: {s.live.isSome}"), g c.rcd s) },
       atStop e "pre.PowersPre.df" dfB regs,
       atStop e "pre.PowersPre.rsp16" (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 8)) regs,
       atStop e "pre.PowersPre.nLt" (fun s ↦ decide ((s.reg .rdx).toNat < 2 ^ 58)) regs,

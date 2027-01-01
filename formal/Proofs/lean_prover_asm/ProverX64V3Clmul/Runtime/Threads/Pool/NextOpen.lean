@@ -60,6 +60,17 @@ structure IdleView [Host] (rt : Runtime) (S T : Nat) (wp : BitVec 64) (tbs : Nat
   gen : ∀ q, InRange (reg m .rdi) 8 q → d₀.get? q = o.data.dmem.get? q
   entry : ∀ q, InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q → d₀.get? q = o.data.dmem.get? q
 
+/-- **Some thread stands at a stop between `n` and `k`** (at `j` with `n ≤ j < k`): a stop entry or an end of the
+process of `DrainEnds` (`EndStop lib`, the one stop set, or `PanicStop lib`: the safety clause's set). Where `Ends`'
+keep window after the end at `n` stops (`Design/Run.lean`), so `between_jobs` ends at the next opening or here. The end
+theorem splits it: its `EndStop` part is an end of the process, as in `Ends`; its `PanicStop` part is excluded by the
+no-panic obligations of the jobs and of the plain code between two dispatches. -/
+def StopBefore [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+    {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+    (r : Run (arch lib Call Spawn)) (n k : Nat) : Prop :=
+  ∃ j, n ≤ j ∧ j < k ∧
+    ¬ NoStop (fun st ↦ EndStop lib st ∨ PanicStop lib st) (r.s j)
+
 end ProverAsm.Threads.Pool
 
 namespace ProverAsm.Runtime.DispatchAt
@@ -93,5 +104,24 @@ theorem repl_next_opening [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVe
     · exact (V.keep q (.inr hq)).elim (hag q) (V.gen q)
   rw [hat]
   exact h.late_idle V.rtAt V.live V.threads V.own V.kept V.hole hsame V.idle V.woken V.ids hK
+
+/-- **The next site's certificate, or a stop before it**: `between_jobs` ends with thread 0 at the next opening, its
+view agreeing on `Mine L H` and `IdleView` holding, or with some thread standing at a stop since the end at `n`
+(`StopBefore`: the keep window of `Ends` stops there, and after it nothing is said of any thread). So does this: no
+run with a late stop, a refused thread-local key among them, is lost. -/
+theorem repl_next_opening_or [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+    {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+    {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job : Job}
+    {cell : BitVec 64} {σ σ' : RtState} {lines : Nat → BitVec 64 × Nat} {wp : BitVec 64} {o : MachineState}
+    {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J I stop : MachineState → Prop}
+    (h : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J I stop)
+    {L : PoolLayout} {H : List (BitVec 64 × Nat)} {t : Thr MachineState} {d₀ : DataMem}
+    {r : Run (arch lib Call Spawn)} {n k : Nat}
+    (hor : StopBefore r n k ∨ (view t.st d₀ = view o d₀ ∧ (∀ q, X64.Mine L H q → d₀.get? q = o.data.dmem.get? q) ∧
+      IdleView rt S T wp tbs slot priv L H σ σ' o m d₀)) :
+    StopBefore r n k ∨ (σ'.live = σ.live ∧ Late rt T wp tbs σ m.dmem σ' (lateView S T wp priv o m d₀) ∧
+      DispatchAt rt S T tbs off job cell σ' lines wp (view t.st d₀)
+        { m with dmem := lateView S T wp priv o m d₀ } slot priv out J I stop) :=
+  hor.imp id fun ⟨hat, hag, V⟩ ↦ repl_next_opening h hat hag V
 
 end ProverAsm.Runtime.DispatchAt

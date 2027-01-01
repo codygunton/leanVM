@@ -24,7 +24,7 @@ The row says: "Witness::layer's placed body on an initialized extent. It does no
 
 The statement covers this: the result is the block `blocksOf V` in the extents or in the padding, or the run ends at a stop entry.
 `Extent::round` is inlined in `Witness::layer`, and `offOf` is its index. The contract C9.05 asks more, which is not here: that the block's words
-are the input or the slice before χ, and the gather and the transpose. -/
+are the input or the slice before χ (`LayerReturnsStates`, in `WordsTarget.lean`), and the gather and the transpose. -/
 def layer_spec : Prop :=
   ∀ [Host] {k : Nat}, Placed code k → ∀ {S : Nat}, 16 ≤ S → ∀ (w : BitVec 64) (V : WitV) (bound : Nat),
     Skip.LayerSpec S w (WitAt w V) (WitFp w V) bound (blocksOf V)

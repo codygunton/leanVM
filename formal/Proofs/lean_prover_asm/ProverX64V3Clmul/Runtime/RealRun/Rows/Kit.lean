@@ -98,7 +98,7 @@ def showRegs (s : Stop) (rs : List String) : String := ", ".intercalate (rs.map 
 
 /-- **A premise decided at the stop `stop`** by `f`; on failure it prints the registers `regs`. -/
 def onStop (stop name : String) (regs : List String) (f : Stop → Bool) : Premise :=
-  ⟨name, [stop], fun c ↦ c.at stop fun s ↦ (verdictOf (f s) (showRegs s regs), "")⟩
+  { name := name, stops := [stop], check := fun c ↦ c.at stop fun s ↦ (verdictOf (f s) (showRegs s regs), "") }
 
 /-- The direction flag is clear. -/
 def dfAt (stop pre : String) : Premise := onStop stop s!"{pre}: df = false" [] dfB
