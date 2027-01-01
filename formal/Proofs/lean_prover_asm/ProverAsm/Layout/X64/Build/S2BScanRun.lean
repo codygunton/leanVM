@@ -10,7 +10,9 @@ pairs or more, `XSort`) or at the join (`c907b`, `X907`), the pairs the placed c
 Each walk's check is a hypothesis here (`ScanWalks`), the families' modules' `wX_ok`.
 
 - `ScanWalks`: the scan's walk checks;
-- `scanB_run`, `scanA_run`, `scan_run`.
+- `ALeg`: from `cA n` to the next placement, the first pair written (`cM1b n`, past the first block's `malloc`) or
+  the join: `aleg` with `StopOk`, a failed `malloc` a stop; the named leg with `StopOkC` is `S2Named`'s;
+- `scanB_run`, `scanA_runL` and `scan_runL` from a leg, `scanA_run`, `scan_run`.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -39,7 +41,7 @@ structure ScanWalks : Prop where
 section
 variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop}
 
 /-- The scan's end: the sort or the join. -/
 abbrev ScanEnd (Stp : MachineState → Prop) (cold : Option Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat)
@@ -47,6 +49,17 @@ abbrev ScanEnd (Stp : MachineState → Prop) (cold : Option Nat) (rt : Runtime) 
     (a : BuildArgs) (st : MachineState) : Prop :=
   (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st) ∨
     (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st) ∨ Stp st
+
+/-- **The scan's leg from `cA n`**: to `cA (n + 1)`, to the first pair written (`cM1b n`, past the first block's
+`malloc` and its null check), to the join, or a stop. -/
+abbrev ALeg (Stp : MachineState → Prop) (cold : Option Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat)
+    (pool wp cell tb : BitVec 64) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (k : Nat) : Prop :=
+  ∀ n {g : Nat → BitVec 64} {st : MachineState},
+    AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA n) (XA σs m0 a n) g st →
+    Eventually (step1 Host.exe) (fun s =>
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA (n + 1)) (XA σs m0 a (n + 1)) g s) ∨
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1b n) (XM1b σs m0 a n) g s) ∨
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g s) ∨ Stp s) st
 
 /-- A cut's facts' bound on its index. -/
 theorem atB_X {A : Cut2} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64}
@@ -93,10 +106,11 @@ theorem scanB_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     · exact .done _ (.inr (.inl hJ))
     · exact .done _ (.inr (.inr hst))
 
-/-- **The scan before the first stacked placement**, from `cA n`. -/
-theorem scanA_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+/-- **The scan before the first stacked placement**, from `cA n`, with the leg `hleg`. -/
+theorem scanA_runL (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hres : ReserveS Stp rt Sr) (hW : ScanWalks) :
+    (hSr : Sr + 8 ≤ S) (hres : ReserveS Stp rt Sr) (hW : ScanWalks)
+    (hleg : ALeg Stp cold rt S σs T pool wp cell tb sc m0 a k) :
     ∀ d n, 210 - n = d → ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA n) (XA σs m0 a n) g st →
       Eventually (step1 Host.exe) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st := by
@@ -104,33 +118,64 @@ theorem scanA_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
   induction d using Nat.strong_induction_on with
   | _ d ih =>
     intro n hd g st hA
-    obtain ⟨σ, hx⟩ := atB_X hA
-    have hn := hx.2.2.1
-    refine (cA_step (Stp := Stp) hp h hS8 hSr hmal (hW.wA n hn) hA).bind fun st2 hs => ?_
-    rcases hs with ⟨_, hA'⟩ | ⟨_, hM⟩ | ⟨_, hJ⟩ | hst
+    refine (hleg n hA).bind fun st2 hs => ?_
+    rcases hs with ⟨_, hA'⟩ | ⟨_, hM'⟩ | ⟨_, hJ⟩ | hst
     · obtain ⟨σ', hx'⟩ := atB_X hA'
       exact ih (210 - (n + 1)) (by have := hx'.2.2.1; omega) (n + 1) rfl hA'
-    · obtain ⟨σ', hx'⟩ := atB_X hM
+    · obtain ⟨σ', hx'⟩ := atB_X hM'
       have hn' := hx'.2.2.1
-      refine (cM1_step (Stp := Stp) hp h hS8 (hW.wM1 n hn') hM).bind fun st3 hs3 => ?_
-      rcases hs3 with ⟨_, hM'⟩ | hst
-      · refine (cM1b_step (Stp := Stp) hp h hS8 (hW.wM1b n hn') hM').bind fun st4 hs4 => ?_
-        rcases hs4 with ⟨_, hB⟩ | hst
-        · exact scanB_run hp h hS8 hSr hres hW _ (n + 1) rfl (by omega) hB
-        · exact .done _ (.inr (.inr hst))
+      refine (cM1b_step (Stp := Stp) hp h hS8 (hW.wM1b n hn') hM').bind fun st4 hs4 => ?_
+      rcases hs4 with ⟨_, hB⟩ | hst
+      · exact scanB_run hp h hS8 hSr hres hW _ (n + 1) rfl (by omega) hB
       · exact .done _ (.inr (.inr hst))
     · exact .done _ (.inr (.inl ⟨_, hJ⟩))
     · exact .done _ (.inr (.inr hst))
 
+/-- **The scan** from `c829P`, with the leg `hleg`: to the sort or the join, or a stop. -/
+theorem scan_runL (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
+    (hSr : Sr + 8 ≤ S) (hres : ReserveS Stp rt Sr) (hW : ScanWalks)
+    (hleg : ALeg Stp cold rt S σs T pool wp cell tb sc m0 a k)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c829P (X829 σs m0 a) g st) :
+    Eventually (step1 Host.exe) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st :=
+  (c829P_step (Stp := Stp) hp h hS8 hW.w829 hA).bind fun _ hs =>
+    hs.elim (fun ⟨_, hA0⟩ => scanA_runL hp h hS8 hSr hres hW hleg _ 0 rfl hA0) fun h => .done _ (.inr (.inr h))
+
+/-- **The scan's leg with `StopOk`**: `malloc` of the first block, its failure a stop. -/
+theorem aleg [StopOk Stp a] (hp : Placed code k)
+    (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hW : ScanWalks) :
+    ALeg Stp cold rt S σs T pool wp cell tb sc m0 a k := fun n {g} {st} hA => by
+  obtain ⟨σ, hx⟩ := atB_X hA
+  refine (cA_step (Stp := Stp) hp h hS8 hSr hmal (hW.wA n hx.2.2.1) hA).bind fun st2 hs => ?_
+  rcases hs with hA' | ⟨_, hM⟩ | hJ | hst
+  · exact .done _ (.inl hA')
+  · obtain ⟨σ', hx'⟩ := atB_X hM
+    exact (cM1_step (Stp := Stp) hp h hS8 (hW.wM1 n hx'.2.2.1) hM).mono fun _ h =>
+      h.elim (fun h => .inr (.inl h)) fun h => .inr (.inr (.inr h))
+  · exact .done _ (.inr (.inr (.inl hJ)))
+  · exact .done _ (.inr (.inr (.inr hst)))
+
+/-- **The scan before the first stacked placement**, from `cA n`. -/
+theorem scanA_run [StopOk Stp a] (hp : Placed code k)
+    (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
+    (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hres : ReserveS Stp rt Sr) (hW : ScanWalks) :
+    ∀ d n, 210 - n = d → ∀ {g : Nat → BitVec 64} {st : MachineState},
+      AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA n) (XA σs m0 a n) g st →
+      Eventually (step1 Host.exe) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st :=
+  scanA_runL hp h hS8 hSr hres hW (aleg hp h hS8 hSr hmal hW)
+
 /-- **The scan** from `c829P`: to the sort or the join, or a stop. -/
-theorem scan_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem scan_run [StopOk Stp a] (hp : Placed code k)
+    (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hres : ReserveS Stp rt Sr) (hW : ScanWalks)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c829P (X829 σs m0 a) g st) :
     Eventually (step1 Host.exe) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st :=
-  (c829P_step (Stp := Stp) hp h hS8 hW.w829 hA).bind fun _ hs =>
-    hs.elim (fun ⟨_, hA0⟩ => scanA_run hp h hS8 hSr hmal hres hW _ 0 rfl hA0) fun h => .done _ (.inr (.inr h))
+  scan_runL hp h hS8 hSr hres hW (aleg hp h hS8 hSr hmal hW) hA
 
 end
 
