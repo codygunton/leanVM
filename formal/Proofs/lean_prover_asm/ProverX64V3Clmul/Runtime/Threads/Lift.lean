@@ -744,7 +744,7 @@ theorem step_lib_nolib (hsys : lib (Kraken.label! "syscall"))
   | @exec _ g l es ht' _ _ _ _ _ hm _ => rw [ht] at ht'; cases ht'; exact hmv hm
   | @execD _ g l es m ht' _ _ _ _ _ hm _ => rw [ht] at ht'; cases ht'; exact hmv hm
   | sleep => rfl
-  | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; rw [hwk] at hk; cases hk
+  | wake _ _ ht' _ _ hk => rw [ht] at ht'; cases ht'; rw [hwk] at hk; cases hk
   | spurious => rfl
   | @resume _ g l es m ht' _ _ hm _ => rw [ht] at ht'; cases ht'; exact hmv hm
   | spawn _ ht' _ _ _ hsp' => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hsp'.1) hl
@@ -794,7 +794,7 @@ theorem step_lib_post {S S' : Sys MachineState DataMem Ent G} {i : Nat} {t : Thr
       rfl
     exact ⟨l, by simp [Sys.set], hQ, fun q _ ↦ by rw [hE]⟩
   | sleep ht' _ _ hw => rw [ht] at ht'; cases ht'; rw [hwt] at hw; cases hw
-  | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; rw [hwk] at hk; cases hk
+  | wake _ _ ht' _ _ hk => rw [ht] at ht'; cases ht'; rw [hwk] at hk; cases hk
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | spawn _ ht' _ hb _ hsp' =>
