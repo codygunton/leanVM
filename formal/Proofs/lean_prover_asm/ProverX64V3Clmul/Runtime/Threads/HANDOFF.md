@@ -172,3 +172,49 @@ P.02's certificate is to prove it from the checked layout (`LibAddrs`). Every th
   - `Drain/Counter.lean`'s `ctr_wr`: the counter's accesses write only its word.
   - The scratch stack of a library call lies inside the caller's `Wr` (`memIn`), which is the thread's own stack at the site (`Own`).
 
+
+## A thread's start (lane A, C12.09; worktree `a-thstart`, workers `ThreadStart`, `ThreadStart2`, `ThreadStart3`)
+
+**The statement (approved in shape):** `start_safe` in `Threads/Start/*`, the safety form of `drain_safe`. Thread `i`
+starts at `thread_start`'s entry, and the others keep `workerHand`/`StartRely` on the run. Conclusion: still in its
+start, or at a NAMED stop (each with its cause, as `PoolInitEnd`), or at the first generation load. That load is
+`Closure0Closure1Closure12` directive 51 (asm 233803; directive = asm line − 233752 in that function). There: RSP
+`sp - 376`, R14 the pool, R13 `0`, and on its view `WORKER_ID = num`, `IN_TASK = 1`, `CURRENT = t + 16`, the entry's
+handle `t` with `Once` word `0`, the count `c + 2` (`c ≤ x0`), `DTORS ≠ 0`. TLS goes through ONE accessor
+(`blockOf tb o`).
+
+**The library model (held trusted text; lands on Cody's word).** The approved design (plan owner, after
+`ThreadsBreaker`'s eleventh read, `docs/ai/prover-fv/drafts/live/THREADS-review.md`); the diff against main is
+`docs/ai/prover-fv/drafts/live/LIBSTATE-DESIGN.diff`.
+- `Design/Run.lean`: `Sys … G` has `lib : G`, one per process; `Arch.step tb g s P` passes `P g' s'`;
+  `Moves A tb g s g' s'`; `now l g' e` (an entry lands at once when its bytes are the library's after the call);
+  `gives g g' e` (the guard over the bytes that leave the library).
+- `Design/X64.lean`, `LibCalls G`: `call/rd/wr` on `g`; `own g` (meaningless bytes); `ok`, `ok_keep`, `mono`; `frame`
+  outside `wr ∪ own g ∪ own g'`; `agree`; `fenced` (main's fenced-streaming clause, kept). `MemCalls`, `TlsCalls`
+  (state unchanged), `OthersFenced`; `StartCalls` (atexit, five pthread calls); `AllocCalls` apart (free, malloc,
+  calloc, realloc, posix_memalign). `free`'s block is in `heapR`/`heapW` (it reads and writes it; without it its
+  contract cannot meet `agree`, the witness found it). `LibOff`; `Reads`/`Atomic`/`Keep` on `own`.
+- `LibApart.lean`: `StartApart` = `startHeapAddrs` (the start's and the allocator's entries) `Nodup` and apart from the
+  memory functions, `__tls_get_addr`, `syscall` (without pairwise apartness `StartCalls`' `returns` has no witness).
+- `Lift.lean`: `StepAt … tb F R Lg s P`, `AtomAt … W R Lg`, `StepA … R Lg`: `Lg` is the library states a step may
+  start from (a rely on `Sys.lib`, given to `run_step`/`run_lift` as `hg : ∀ k ≥ n₀, Lg (r.s k).lib`). A library step
+  keeps `own` (same after it) and the view keeps its bytes; its entries that land at once change nothing the thread
+  sees (`view_split`). `can_step_buf` takes `hg : Lg S.lib`.
+- `Site/MemCall.lean`: `stepAt_mem`/`eventually_runStepIn` take `hM : ∀ g, Lg g → ∀ q, Wr q → ¬ own g q` and
+  `hsp` on the new `Spawn`; `memCallIn_frame` moved here from `Site/Witness.lean`. `libCalls_exist` is for any `G`.
+- `Start/Witness.lean`: `libCalls_all_exist` — ONE `LibCalls WLib` with `MemCalls ∧ TlsCalls ∧ StartCalls ∧
+  AllocCalls ∧ OthersFenced`. `WLib`: blocks (one size, none in the hole), keys, owned bytes (none in the hole);
+  `free` frees; the pthread calls and allocations return an error or nothing (`retSt`, `retG`).
+- BUILD: `Design/*`, `Lift`, `Site/MemCall`, `Site/Witness`, `Start/Witness`. NOT repaired (pool line,
+  `ThreadPool7`, told the new shape): `Atom`, `Drain/*`, `Pool/*`, `Site/Generic`, `Site/Replicate`, `Site/StepSums`.
+
+**Next:** one clean read by `ThreadsBreaker`, then Main; then the start's walks: the loop head
+`Closure0Closure1Closure12` 0..51. Directives: 11 `__tls_get_addr`; 12, 13 WORKER_ID and IN_TASK stores; 14, 21 the
+array's words `584`/`576(%r14)`; 16 `jae` to 252 (bounds panic); 24 CURRENT load; 26 `jbe` to 240 (`init_current`,
+243-246 rejoin); 27 `lock incq -16(%rax)`; 28 `jle` to 282 (`ud2`); 31 Once word `8(%r13)`; 33 `jne` to 247
+(`OnceLock::initialize`, `jmp` 34); 39 `lock decq (%rdi)`; 40 `jne`; 41 `drop_slow`; 48, 49 GOT loads; 51 the end.
+`sym_walk` (as `Pool/Walks.lean`) with cuts `[11, 27, 39, 41, 51, 240, 247, 252, 282]`, a 128-byte frame with RSP at
+120. `thread_start` (`ProverX64V3Clmul.Runtime.ThreadStart`) and `LazyKey::lazy_init`
+(`ProverX64V3Clmul.Runtime.LazyKeyLazyInit`) are on main (8d7d7e23a5), merged here; the call_once shim (240702) and
+the hooks closure (`Closure0Closure1Closure0`). Then `start_safe` (a `StepAt` variant whose library steps depend on
+`g`: keys live, through `Lg`), then the real-run check (recursion: 8 threads).
