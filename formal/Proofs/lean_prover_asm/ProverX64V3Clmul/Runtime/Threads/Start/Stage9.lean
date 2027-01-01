@@ -69,17 +69,9 @@ theorem frun_upto (hsys : lib (Kraken.label! "syscall"))
       (fun _ h ↦ .inl h) hy.keep (fun g hg q hq ↦ hy.not_own hg hq) hrun hp1 hm1M Lift.noReadOn_none with
     hrun | ⟨m2, s2, hm2, hm2M, hQ, hp2, hq2, -, hst2⟩
   · exact .inl hrun
-  refine .inr ⟨m2, s2, hm2, hm2M, hQ, hp2, ?_, ?_⟩
-  · have h := count_keep r i n hcnt (F₂ := fun q ↦ F q ∨ ¬ InRange b len q)
-      (fun q hq ↦ .inr fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf)) hown hp1.1.1.1 v hc1 (m2 - m1)
-      (by omega)
-    rw [show m1 + (m2 - m1) = m2 by omega] at h
-    exact h hp2.1.1.2.1 hq2
-  · intro hd1
-    have h := dtors_keep r i n hy hG (F₂ := fun q ↦ F q ∨ ¬ InRange b len q)
-      (fun q hq ↦ .inr fun hf ↦ hap q (off_dtors hq) (hfr q hf)) hp1.1.1.1 hd1 (m2 - m1) (by omega)
-    rw [show m1 + (m2 - m1) = m2 by omega] at h
-    exact h hp2.1.1.2.1 hq2 hst2
+  exact .inr ⟨m2, s2, hm2, hm2M, hQ, hp2, carry_upto hy hG hcnt hown
+    (fun q hq ↦ .inr fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf))
+    (fun q hq ↦ .inr fun hf ↦ hap q (off_dtors hq) (hfr q hf)) hp1 hm2 hm2M hp2 hq2 hst2 hc1⟩
 
 /-- **A call instruction through the GOT at `thread_start`'s frame, up to `M`** (`got_callOk` by `frun_upto`): at `j`,
 the call of `l` (one of `threadSyms` or `startRtSyms`), from the state `s1` at a position at `m1`: the start runs at

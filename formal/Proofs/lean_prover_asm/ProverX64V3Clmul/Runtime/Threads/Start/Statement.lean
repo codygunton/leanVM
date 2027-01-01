@@ -488,7 +488,10 @@ stage has `StartCommon`; the stages so far:
   (`StartClosure`), RSP and RBP as at `at58`, R12, R14 and R15 as at `atFree`, the rest as at `atFree`;
 - `atShim` (stage `17`): called through the closure's vtable at 68, at the entry of the worker closure's `call_once`
   shim (placed at `ks`), RSP `sp - 80` (the return address 69 pushed), RDI the closure's data `dp`, the rest as at
-  `at67` but the registers. -/
+  `at67` but the registers;
+- `atHooks` (stage `18`): at the shim's call of the spawn hooks (its directive 23), its frame the 176 bytes at
+  `sp - 248` (RSP its base), the closure's 56 bytes copied into the frame at `sp - 248 + 64` (`StartClosure` of the
+  copy, which the hooks and the pool's loop read), RDI the copy, the rest as at `atShim` but the closure's data. -/
 inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) :
     Nat → MachineState → DataMem → Prop
   | entry {st : MachineState} {d : DataMem} (common : StartCommon rt sp tb tp p wp np nl st.data.dmem)
@@ -645,6 +648,15 @@ inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (n
       (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (1 + c))
       (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
       StartAt rt sp tb box tp dp p wp np num nl c 17 st d
+  | atHooks {st : MachineState} {d : DataMem} {ks : Nat}
+      (code : Placed ProverX64V3Clmul.Pool.Closure0Closure1Shim.code ks)
+      (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (ks + 23))
+      (rsp : rspOf st.data = sp - 248#64) (rdi : reg st.data .rdi = sp - 248#64 + 64#64) (df : st.data.df = false)
+      (clos : StartClosure st.data.dmem (sp - 248#64 + 64#64) p num) (hooks : HooksTls st.data.dmem tb)
+      (current : WordAt st.data.dmem (blockOf tb (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat)
+      (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (1 + c))
+      (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
+      StartAt rt sp tb box tp dp p wp np num nl c 18 st d
 
 /-- **A worker in its start, at one of its places** (`StartAt` of some stage). -/
 def StartMid [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) (st : MachineState)
