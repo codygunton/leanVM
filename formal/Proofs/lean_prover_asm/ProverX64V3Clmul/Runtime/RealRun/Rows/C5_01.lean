@@ -1,16 +1,15 @@
 module
 
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.StartState
 
 /-!
 # C5.01: the build's return and the drop, `prove_execution` 2656 to 3267
 
-`ProverFV.Draft.C5.PreCommitPacket`. One stop: directive 2656 of `prove_execution`, the first arrival (the state `m` of `At2656`, after `layout::build`). The variables are those of `C5.04`:
+`Deployment.C5.Target.PreCommitPacket`. One stop: directive 2656 of `prove_execution`, the first arrival (the state `m` of `At2656`, after `layout::build`). The variables are those of `C5.04`:
 `S = 40000`; `σ`, `T`, `pool`, `wp`, `cell`, `sc` are of `Pool.lean`; `msg` is read off the frame (`Commit.lean`); `rt` is free; `Sd`, `Sr`, `Sw` are stacks of the model, chosen by the row.
 The claim (`Eventually … CommitPre … OodEntry …` at 3267) is the conclusion.
 
-What is checked: the placements, `msg ≠ 0`, `CommitSizes`. **No check is written** for `At2656.commit` (`CommitPre` at `startLoc`: its live registers and slots are those of 2656, not of 3267),
-`At2656.start`, `trace`, `regions`, `lend`, `late`, `GPowTablesAt`, `TablesApart`, `LayoutAt`; the last premise (`Still …`) is over all states.
+`StartState.lean` reads the state: `bs` is the trace's blocks, `p`, `len`, `w` words of the frame. The last premise (`Still …`) is over all later states: what gives it is checked, the place of the layout's blocks.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -21,7 +20,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 
 def rowC5_01 : Row :=
   let a := proveAt 2656
-  { id := "C5.01", thm := "ProverFV.Draft.C5.PreCommitPacket", work := ["C5.01"], stops := [a]
+  { id := "C5.01", thm := "Deployment.C5.Target.PreCommitPacket", work := ["C5.01"], stops := [a]
     premises := List.flatten [
       [placedAt "Placed" a.id ProverX64V3Clmul.Prove.CpuProveExecution.code],
       [codePlaced],
@@ -51,11 +50,10 @@ def rowC5_01 : Row :=
       [.notChecked "le" "free: Sd, a stack of the model, chosen by the row"],
       [atStop a.id "le#2" (fun _ ↦ decide (ProverAsm.Statement.TranscriptTier.duplexStack + 16 ≤ oodStack)) (fun _ ↦ "") "S = 40000"],
       [.notChecked "le#3" "free: Sr, a stack of the model, chosen by the row"],
-      [atStop a.id "At2656.msgNe" (fun s ↦ decide ((commitMsg s).1 ≠ 0#64)) frameText, allOf "At2656.sizes" (commitSizesPremises a.id)] ++ ["At2656.commit","At2656.start","At2656.trace","At2656.regions","At2656.lend","At2656.late"].map fun k ↦ Premise.notChecked k "check not written",
-      [.notChecked "GPowTablesAt.forall" "check not written", .notChecked "GPowTablesAt.GPowTablesMem" "check not written"],
-      [.notChecked "TablesApart.array" "check not written", .notChecked "TablesApart.line" "check not written", .notChecked "TablesApart.freed" "check not written", .notChecked "TablesApart.stack" "check not written"],
-      [.notChecked "LayoutAt.LBlocksVecAt" "check not written", .notChecked "LayoutAt.LBlocksVecAt#2" "check not written", .notChecked "LayoutAt.LBlocksVecAt#3" "check not written", .notChecked "LayoutAt.exists" "check not written", .notChecked "LayoutAt.UsizeAt" "check not written", .notChecked "LayoutAt.UsizeAt#2" "check not written", .notChecked "LayoutAt.Words6At" "check not written", .notChecked "LayoutAt.Words6At#2" "check not written"],
-      [.notChecked "forall" "a statement over all states (every runtime state and memory that agrees with the start outside what the drop may change)"] ] }
+      [atStop a.id "At2656.msgNe" (fun s ↦ decide ((commitMsg s).1 ≠ 0#64)) frameText, allOf "At2656.sizes" (commitSizesPremises a.id)],
+      Start.at2656Premises a.id, Start.tablesPlace a.id,
+      Start.layoutKeys a.id ["LBlocksVecAt", "LBlocksVecAt#2", "LBlocksVecAt#3", "exists", "UsizeAt", "UsizeAt#2", "Words6At", "Words6At#2"],
+      [Start.layoutStill a.id] ] }
 
 end
 
