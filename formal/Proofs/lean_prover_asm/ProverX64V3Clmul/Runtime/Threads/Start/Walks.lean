@@ -5,6 +5,8 @@ public import Elf.X64.Sym
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure1Closure12
 public meta import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure1Closure12
+public import Bridge.ProverAsm.Statement.Runtime
+public meta import Bridge.ProverAsm.Statement.Runtime
 
 /-!
 # The walks of a worker's loop head, from its entry to the first generation load (threads, a thread's start)
@@ -31,6 +33,18 @@ The leaves:
 - `sDec`: after the `lock decq`, to `drop_slow` (41) or the GOT load (48);
 - `sDrop`: after `drop_slow` returns, to the GOT load (48);
 - `sGot`: after the GOT loads, to the generation load (51).
+
+Each access at a cut is stepped alone, its bytes the only region:
+- `tls12`, `tls13`, `tls24`: the thread-local `WORKER_ID` store, `IN_TASK` store and `CURRENT` load, at RAX (the
+  thread's block, `__tls_get_addr`'s result) plus the variable's `@DTPOFF` (an alias of the region's base);
+- `inc27`: `lock incq` of the current `Thread`'s strong count (RAX 16 past it); `dec39`: `lock decq` of it (RDI);
+- `once31`: the load of the record's `Once` word (R13 8 below it);
+- `got48`, `got49`: the GOT slots of `syscall` and `__errno_location` (read only, each holding its function).
+
+The cold paths: `cInit` (240) to the call of `init_current`, `cInitRet` after it to the `Once` word's load, `once244`
+that load, `cInitOnce` after it to `OnceLock::initialize`'s call or back to 34; `cOnceRet` after that call, back to
+34; `cBack` from 34 (`.LBB576_4`) on, to the `lock decq` (39) or the GOT load (48); `cBounds` (252) to the call of
+`panic_bounds_check`. 282 is `ud2` (the refcount overflow), a stop.
 -/
 
 namespace ProverAsm.Threads.Start
@@ -51,6 +65,26 @@ def hPool : SState := { init [128, 592] [(.rsp, .ptr 0 0), (.r14, .ptr 1 0)] wit
 /-- The cuts. -/
 def hCuts : List Nat := [11, 12, 13, 24, 27, 31, 39, 41, 48, 49, 51, 240, 247, 252, 282]
 
+/-- At a thread-local access: the `n` bytes at RAX plus the `@DTPOFF` operand `l` alone. -/
+def hTls (l : Label) (n : Nat) : SState := init [n] [] [] [] [(.bin .add .W64 (.reg .rax) (.label l), 0, 0)]
+
+/-- At `lock incq -16(%rax)`: the strong count alone, RAX 16 past it. -/
+def hInc : SState := init [8] [(.rax, .ptr 0 16)]
+
+/-- At `lock decq (%rdi)`: the strong count alone. -/
+def hDec : SState := init [8] [(.rdi, .ptr 0 0)]
+
+/-- At `movl 8(%r13), %eax`: the record's `Once` word alone, R13 8 below it. -/
+def hOnceW : SState := init [4] [(.r13, .ptr 0 (-8))]
+
+/-- At the GOT load of `l`: its slot alone, read only, holding `l`'s address. -/
+def hGot (l : Label) : SState :=
+  ({ init [8] [] [] [] [(.label (l ++ "@GOTPCREL"), 0, 0)] with roRegions := [0] }).withKnownBytes 0 0 8 (.label l)
+
+/-- The cold paths' cuts: the calls of `init_current`, `OnceLock::initialize` and `panic_bounds_check`, the `Once`
+word's load, and the way back (34, `.LBB576_4`). -/
+def cCuts : List Nat := [34, 242, 244, 250, 255]
+
 end
 
 set_option Elab.async false
@@ -63,5 +97,30 @@ sym_walk sOnce := run Closure0Closure1Closure12.code Closure0Closure1Closure12.j
 sym_walk sDec := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets hCuts 40 hFrame
 sym_walk sDrop := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets hCuts 42 hFrame
 sym_walk sGot := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets hCuts 50 hFrame
+
+/-! The accesses at the cuts, each one instruction. -/
+
+sym_walk tls12 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [13] 12
+  (hTls ProverAsm.Runtime.workerIdDtpoffLabel 8)
+sym_walk tls13 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [14] 13
+  (hTls ProverAsm.Runtime.inTaskDtpoffLabel 1)
+sym_walk tls24 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [25] 24
+  (hTls ProverAsm.Runtime.currentDtpoffLabel 8)
+sym_walk inc27 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [28] 27 hInc
+sym_walk once31 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [32] 31 hOnceW
+sym_walk dec39 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [40] 39 hDec
+sym_walk got48 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [49] 48 (hGot "syscall")
+sym_walk got49 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [50] 49
+  (hGot "__errno_location")
+
+/-! The cold paths. -/
+
+sym_walk cInit := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets cCuts 240 hFrame
+sym_walk cInitRet := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets cCuts 243 hFrame
+sym_walk once244 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [245] 244 hOnceW
+sym_walk cInitOnce := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets cCuts 245 hFrame
+sym_walk cOnceRet := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets cCuts 251 hFrame
+sym_walk cBounds := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets cCuts 252 hFrame
+sym_walk cBack := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets hCuts 34 hFrame
 
 end ProverAsm.Threads.Start
