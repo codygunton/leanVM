@@ -286,6 +286,37 @@ theorem nv_over (x y : Sym) {c c' : SBool} (hc : c.eval E = false) (hc' : c'.eva
   rw [setWidth_replaceLow, setWidth_replaceLow]
   decide
 
+/-- `seta`'s condition. -/
+@[expose] def over (a b : Sym) : SBool := .and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))
+
+theorem over_f (ha : a.eval E = BitVec.ofNat 64 m) (hb : b.eval E = BitVec.ofNat 64 n) (hm : m ≤ n) (hn : n < 2 ^ 64) : (over a b).eval E = false := by
+  have h1 := KeccakGkr.RowsSums.nv_not (KeccakGkr.RowsSums.nv_lt ha hb (by omega) hn)
+  have h2 := KeccakGkr.RowsSums.nv_not (KeccakGkr.RowsSums.nv_eq ha hb (by omega) hn)
+  show ((SBool.not _).eval E && (SBool.not _).eval E) = false
+  rw [h1, h2, ← Bool.decide_and, decide_eq_false_iff_not]
+  omega
+
+/-- A product. -/
+theorem nv_mulv (ha : a.eval E = BitVec.ofNat 64 m) (hb : b.eval E = BitVec.ofNat 64 n) : (Sym.bin .mul .W64 a b).eval E = BitVec.ofNat 64 (m * n) := by
+  show BinOp.apply .mul .W64 (a.eval E) (b.eval E) = _
+  rw [ha, hb]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BinOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_mul, BitVec.toNat_ofNat]
+  simp [Nat.mul_mod]
+
+/-- A product that does not overflow. -/
+theorem nv_mulC (ha : a.eval E = BitVec.ofNat 64 m) (hb : b.eval E = BitVec.ofNat 64 n) (hm : m < 2 ^ 64) (hn : n < 2 ^ 64) (h : m * n < 2 ^ 64) : (SBool.cmp .mulC .W64 a b).eval E = false := by
+  show CmpOp.apply .mulC .W64 (a.eval E) (b.eval E) = false
+  rw [ha, hb]
+  have e : ∀ z : BitVec 64, BitVec.unsigned (BitVec.setWidth 64 z) = (z.toNat : Int) := fun z ↦ by rw [BitVec.setWidth_eq]; rfl
+  have e2 : (BitVec.setWidth 64 (BitVec.ofNat 64 m) * BitVec.setWidth 64 (BitVec.ofNat 64 n) : BitVec 64) = BitVec.ofNat 64 (m * n) := by rw [BitVec.setWidth_eq, BitVec.setWidth_eq, BitVec.ofNat_mul]
+  simp only [CmpOp.apply, low, Width.bits]
+  rw [bne_eq_false_iff_eq]
+  refine (show BitVec.unsigned (_ * _ : BitVec 64) = BitVec.unsigned (BitVec.ofNat 64 (m * n)) from congrArg _ e2).trans ?_
+  rw [e, e]
+  show ((BitVec.ofNat 64 (m * n)).toNat : Int) = _
+  rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h, Nat.mod_eq_of_lt hm, Nat.mod_eq_of_lt hn, Int.natCast_mul]
+
 /-- A difference of 32 bits. -/
 theorem nv_sub32 (ha : a.eval E = BitVec.ofNat 64 m) (hb : b.eval E = BitVec.ofNat 64 n) :
     (Sym.bin .sub .W32 a b).eval E = BitVec.ofNat 64 ((m % 2 ^ 32 + 2 ^ 32 - n % 2 ^ 32) % 2 ^ 32) := by

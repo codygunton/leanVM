@@ -85,17 +85,6 @@ theorem s12 (hp : Placed code k) (hv : Ok' x v) (h : HAt x k c12 [v.gb] (F12 v) 
 
 /-! ## The list's block -/
 
-/-- `seta`'s condition. -/
-def over (a : Sym) (n : Nat) : SBool := .and (.not (.cmp .ult .W64 a (.lit n))) (.not (.cmp .eq .W64 a (.lit n)))
-
-omit [Host] in
-theorem over_f [Kraken.Labels] {E : Env} {a : Sym} {m n : Nat} (ha : a.eval E = BitVec.ofNat 64 m) (hm : m ≤ n) (hn : n < 2 ^ 64) : (over a n).eval E = false := by
-  have h1 := nv_not (nv_lt ha (nv_lit n) (by omega) hn)
-  have h2 := nv_not (nv_eq ha (nv_lit n) (by omega) hn)
-  show ((SBool.not _).eval E && (SBool.not _).eval E) = false
-  rw [h1, h2, ← Bool.decide_and, decide_eq_false_iff_not]
-  omega
-
 theorem s61 (hp : Placed code k) (hv : Ok' x v) {S0 : Nat} (hlib : MallocSpec x.rt S0) (hS : S0 + 128 ≤ x.S) (h : HAt x k c61 [v.gb] (F61 v) g st) :
     Eventually (step1 Host.exe) (fun st2 ↦ (∃ new' g', HAt x k c89 new' (F89 v new') g' st2) ∧ CallAnswered "malloc" st st2 (reg st2.data .rax)) st := by
   have f := h.p
@@ -115,7 +104,7 @@ theorem s61 (hp : Placed code k) (hv : Ok' x v) {S0 : Nat} (hlib : MallocSpec x.
   have hc0 : 3 ≤ cap0 v ∧ cap0 v < 2 ^ 51 := by unfold cap0; omega
   have z1 : zS.eval (c61.envAt k g st.data) = BitVec.ofNat 64 (8 * (cap0 v + 1)) := (nv_add (nv_mul m1 8) (nv_lit 8)).trans (num_eq (by omega))
   have qz := nv_eq ((nv_and2 z1 z1).trans (num_eq (Nat.and_self _))) (nv_lit 0) (by omega) (by decide)
-  have qo := nv_over (.lit 9223372036854775800) dS (over_f z1 (n := 9223372036854775800) (by omega) (by decide)) (over_f d1 (n := 2305843009213693950) (by omega) (by decide))
+  have qo := nv_over (.lit 9223372036854775800) dS (over_f z1 (nv_lit 9223372036854775800) (by omega) (by decide)) (over_f d1 (nv_lit 2305843009213693950) (by omega) (by decide))
   refine At2.walkReach hp h.at2 w61 ⟨trivial, rfl, trivial, trivial⟩ ⟨fun st1 hl _ ↦ ?_, fun st1 hl hr ↦ ?_, fun st1 hl _ ↦ ?_, trivial⟩
   · have := isT qz hl.2.1.1; omega
   · have hrdi : (reg st1.data .rdi).toNat = 8 * (cap0 v + 1) := by
