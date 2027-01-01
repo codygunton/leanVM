@@ -17,8 +17,8 @@ import ProverAsm.Heavy
   failed allocation as its end and no call named. Part 2 stops at 339.
 - After 2656: the stages of the proof are the rows of C5, C8, C9 and C10.
 - First arrival: a run may come to an end's directive before, in another state.
-The premises on the state at 118 are for real runs to check (the rows `C7.08:stopsAfter1856` and `C7.08:coldStops`); no example of
-a state at 118 is proved here.
+The premises on the state at 118 are checked on real runs: part 1's by the row `C7.08:stopsAfter1856`, part 2's by the row `C7.02`, whose
+cold route has the same premises. No example of a state at 118 is proved here.
 -/
 
 namespace Deployment.C7.Target
