@@ -55,8 +55,8 @@ def l0K (e k : String) (f : PacketG → Bool) : Premise :=
   atStop e k (fun s ↦ f (l0Pk s)) (fun s ↦ (l0Pk s).text) "logN, ρ, msg.length: the packet's words and the frame's"
 
 /-- The premises of `Bundles.RowsCalls rt S0 Sw (sc.tbs 0) cell sc.off` at the stop `e`: `ProverCode` (the functions of both lists
-placed), the runtime's contracts (over all states), `RuntimeFits rt S0` (the model's stacks), `cell` the thread's `WORKER_ID`, and
-`__cxa_thread_atexit_impl` linked (`CxaThreadAtexitLinked`). -/
+placed), the runtime's contracts (over all states), `RuntimeFits rt S0` (the model's stacks), `cell` the thread's `WORKER_ID`, `__cxa_thread_atexit_impl`
+linked (`CxaThreadAtexitLinked`), and `bcmp`'s contract. -/
 def rowsCallsPremises (e : String) : List Premise :=
   let B := "RowsCalls.toCodeAndRuntime"
   contractsOf s!"{B}.contracts" ++ [
@@ -68,7 +68,8 @@ def rowsCallsPremises (e : String) : List Premise :=
         s!"not placed: {((proverFunctions ++ proverFunctionsMore).filter fun F ↦ !placedB F.2).map (·.1)}")
       s!"{proverFunctions.length} + {proverFunctionsMore.length} functions",
     atHost e "RowsCalls.cxa" (fun h _ ↦ letI : Host := h; decide ((Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0))
-      fun _ _ ↦ "__cxa_thread_atexit_impl is at 0" ]
+      (fun _ _ ↦ "__cxa_thread_atexit_impl is at 0"),
+    .notChecked "RowsCalls.bcmp" "a contract over all states" ]
 
 /-- A premise on the committed witness `w`, with the verdict of `v` on the packet's ghosts at the stop `e`. -/
 def witnessK (e k : String) (pk : Stop → PacketG) (v : PacketG → Verdict) : Premise :=
