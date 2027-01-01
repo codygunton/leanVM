@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Commit.TransformJobs
+public import ProverAsm.Commit.X64.Keep.SinkSteps
 public import ProverX64V3Clmul.Runtime.Common
 
 /-!
@@ -56,9 +57,9 @@ structure SinkPost [Kraken.Labels] (rt : Runtime) (H : DataMem → List (BitVec 
 or unmapped memory and in the heap, the heap's blocks old or new) and its writes (memory changed only
 on the sink's bytes, the heap's blocks before and after it and its frame) and the hole left alone
 (`HoleKept`) besides its own. -/
-def SinkSpecR [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
+def SinkSpecR [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
-  ∀ σ k first xs, SpecOrStop sink.entry
+  ∀ σ k first xs, ProverAsm.Contract.Commit.Room.SpecVia Stp sink.entry
     (fun m ↦ RtPre rt S σ m ∧ reg m .rdi = sink.data ∧ (reg m .rsi).toNat = first ∧
       (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧ j.Inv m.dmem ∧ j.Pre first xs m.dmem ∧
       ¬ j.Done m.dmem first ∧ j.Fits k first xs.length m.dmem ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
@@ -75,9 +76,9 @@ def SinkSpecR [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : B
 
 /-- `SinkSpec` states `SinkPost`'s facts: each new live block's bytes are `RtMem` with no scratch lines,
 the runtime's or unmapped memory. -/
-theorem sinkSpecR_of_sinkSpec [Host] {rt : Runtime} {S : Nat} {sink : Sink} {j : SinkJob}
-    {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} (h : SinkSpec rt S sink j J H) :
-    SinkSpecR rt S sink j J H := fun σ k first xs m hm ↦
+theorem sinkSpecR_of_sinkSpec [Host] {Stp : MachineState → Prop} {rt : Runtime} {S : Nat} {sink : Sink} {j : SinkJob}
+    {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} (h : ProverAsm.Commit.X64.Keep.Sink.SinkSpecTo Stp rt S sink j J H) :
+    SinkSpecR Stp rt S sink j J H := fun σ k first xs m hm ↦
   (h σ k first xs m hm).mono fun _ h' ↦ h'.imp_left fun ⟨hpc, hrsp, ⟨σ', hrel, hrt, hkeep, hlive, hown, hnew,
       hold, hmono, hnh, hfr, hth⟩, hsv, hdf, hh⟩ ↦
     ⟨hpc, hrsp, ⟨σ', hrel, ⟨hrt, hkeep, hown, hlive, fun b hb hn p hp ↦ (hnew b hb hn p hp).elim .inl

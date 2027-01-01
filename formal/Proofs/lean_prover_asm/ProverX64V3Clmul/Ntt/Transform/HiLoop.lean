@@ -40,7 +40,7 @@ end
 public section
 
 section
-variable [Host] {k Ss : Nat} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
+variable [Host] {Stp StpS : MachineState → Prop} {k Ss : Nat} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
   {Bad : BitVec 64 → Prop} {m : MachineData} {q : BitVec 64}
 
 /-! ## The bytes -/
@@ -67,7 +67,7 @@ theorem Call.LateRt.gone_at {W : BitVec 64 → Prop} (L : c.LateRt W σ ls m.dme
 
 /-- **The job's bytes** are not released, in no GOT slot and in no worker's scratch cell. -/
 theorem Pre.job_quiet (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hC : c.j.Composes c.J c.H) (hq : JobByte c.J c.H c.m0.dmem q) :
     ¬ c.RtGone q ∧ GotApart q 1 ∧
       ∀ i < c.T, ¬ InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q := by
@@ -87,7 +87,7 @@ theorem Pre.job_quiet (hp : Pre c)
 /-- **The bytes that the loop only reads** are not released, in no GOT slot, in no scratch cell, data memory, and none
 of them is the job's. -/
 theorem Pre.rs_quiet (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hs : c.PubShared it) (hin : c.InlShared it) (hv : c.SinkOff it) (hq : InRegions (c.hoArgs Ss).rs q) :
     ¬ c.RtGone q ∧ GotApart q 1 ∧ (∀ i < c.T, ¬ InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q) ∧
       (c.m0.dmem.get? q).isSome ∧ ¬ JobByte c.J c.H c.m0.dmem q := by
@@ -154,7 +154,7 @@ theorem Call.HandWin.rows_eq (h : c.HandWin Ss m.dmem) (hp : Pre c) {i : Nat}
 
 /-- **The call's stack** is what the loop keeps or writes: no byte of the job, of the runtime or of the scratches. -/
 theorem Call.HandSet.stk_safe (h : c.HandSet Ss it ls σ m) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hs : c.PubShared it) (hq : scratchRet c.m0 c.S q) :
     ProverX64V3Clmul.Ntt.HandOver.Safe σ c.T ls m c.J c.H q := by
   have S0 : SinkStart (siteParts Unit Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T) c.blk)
@@ -170,9 +170,9 @@ theorem Call.HandSet.stk_safe (h : c.HandSet Ss it ls σ m) (hp : Pre c)
 
 /-- **The inline loop's hypotheses.** -/
 theorem Call.HandSet.inlOk (h : c.HandSet Ss it ls σ m) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hs : c.PubShared it) (hin : c.InlShared it) (hv : c.SinkOff it) (hSs : Ss + 624 ≤ c.S)
-    (hk : SinkSpec c.rt Ss c.a.sink c.j c.J c.H) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
+    (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) :
     (c.inlCtx Ss σ ls m).Ok := by
   have S0 : SinkStart (siteParts Unit Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T) c.blk)
@@ -211,7 +211,6 @@ theorem Call.HandSet.inlOk (h : c.HandSet Ss it ls σ m) (hp : Pre c)
     fh := hn.fh
     nw := hand_nw hp
     rsJ := fun q hq hj => (rs q hq).2.2.2.2 (.inl hj)
-    sink := ProverX64V3Clmul.Ntt.HandOver.sinkSpecR_of_sinkSpec hk
     steps := hst
     seq := SinkSeq.of_composes hC S0.reads (fun q hq hj => (rs q (win q hq)).2.2.2.2 (.inl hj)) hfr
     heapReads := S0.reads
@@ -288,14 +287,14 @@ theorem Call.HandSet.inlOk (h : c.HandSet Ss it ls σ m) (hp : Pre c)
 
 /-- **`hand_over`'s inline loop**, from directive 1356 to 1414. The sink runs on this thread, once for each block. -/
 theorem Call.HandSet.inline (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hs : c.PubShared it) (hin : c.InlShared it) (hv : c.SinkOff it) (hSs : Ss + 624 ≤ c.S)
-    (hsink : SinkSpec c.rt Ss c.a.sink c.j c.J c.H) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
+    (hsink : ProverAsm.Commit.X64.Keep.Sink.SinkSpecTo StpS c.rt Ss c.a.sink c.j c.J c.H) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) {s : MachineState}
     (h : c.HandSet Ss it ls σ s.data) (hpc : s.pc = Host.addrOf (k + 1356)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ st.pc = Host.addrOf (k + 1414) ∧
+    Eventually (step1 Host.exe) (fun st => StpS st ∨ st.pc = Host.addrOf (k + 1414) ∧
       ProverX64V3Clmul.Ntt.HandOver.Exit (c.inlCtx Ss σ ls s.data) st.data) s := by
-  have O := h.inlOk hp hP hs hin hv hSs hsink hst hC hfr
+  have O := h.inlOk hp hP hs hin hv hSs hst hC hfr
   have hdv : 2 ^ c.a.blockLog c.T ∣ c.a.windowRows := (hp.handNum (Ss := Ss)).dvd
   have hn : 0 < c.a.windowRows / 2 ^ c.a.blockLog c.T := by
     refine Nat.div_pos (Nat.le_of_dvd ?_ hdv) (Nat.two_pow_pos _)
@@ -308,7 +307,8 @@ theorem Call.HandSet.inline (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
   · have hq := hp.fr_stk (ProverX64V3Clmul.Runtime.inRange_add (a := c.fbase) (n := 632) (by decide) hi)
     exact h.late.core.kept _ (hp.stk_gone hs hq) (hp.stk_some hq)
   have hE : (c.inlCtx Ss σ ls s.data).E 0 = s.data.dmem := by simp [HandOver.Ctx.E, Call.inlCtx]
-  refine ProverX64V3Clmul.Ntt.HandOver.loop O inlCode hk _ 0 (fun _ => False) σ s1 (Nat.le_refl _)
+  refine ProverX64V3Clmul.Ntt.HandOver.loop O (ProverX64V3Clmul.Ntt.HandOver.sinkSpecR_of_sinkSpec hsink)
+    (fun h0 => absurd h0 (Nat.ne_of_gt (Nat.mul_pos hp.num_pos (Nat.two_pow_pos _)))) inlCode hk _ 0 (fun _ => False) σ s1 (Nat.le_refl _)
     ⟨Nat.le_refl _, hn, p6, ?_, p5, p3, fun r hr => p7 r ?_, fun i _ _ => by rw [p2]; rfl, fun q _ => by rw [p2]; rfl,
       fun q _ => by rw [p2]; rfl, ?_, p4.trans h.df⟩ p1 O.readyE_start
   · refine (p7 .r14 (by simp)).trans ?_

@@ -20,7 +20,7 @@ open ProverX64V3Clmul.DispKit hiding wBytes
 open ProverAsm.Model.KeccakGkr ProverAsm.Model.KeccakGkr.Clmul ProverAsm.Model.KeccakGkr.Callees
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.Skip
-open ProverX64V3Clmul.KeccakGkr.WitLayer (WitV WitAt WitFp blocksOf witFrame)
+open ProverX64V3Clmul.KeccakGkr.WitLayer (WitV WitAt WitFp blocksOf HasBlock witFrame)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -92,7 +92,7 @@ theorem skip_phase_placed (hp : Placed ProverProveLayer.code k) (hp1 : Placed Sk
     (hS : closure1Frame + S' + 8 ≤ c.S) (hSd : Sd + drainFrame + 8 ≤ c.S) (hSp : Sp + 6760 ≤ c.S)
     (hC : Contracts c.rt S' (c.X.tbs 0) c.X.cell c.X.off) (hC' : Contracts c.rt Sp (c.X.tbs 0) c.X.cell c.X.off)
     {V : WitV} (hV : M.blocks = blocksOf V)
-    (hhas : ∀ s < (M.W.rounds M.step).length, ∀ g < M.W.written, V.Has ((M.W.rounds M.step).getD s 0) g) {claim : KeccakClaim} {tb : ℕ → ℕ → Limbs} {binary : Array E}
+    (hhas : ∀ s < (M.W.rounds M.step).length, ∀ g < M.W.written, HasBlock V ((M.W.rounds M.step).getD s 0) g) {claim : KeccakClaim} {tb : ℕ → ℕ → Limbs} {binary : Array E}
     (C : SkipClaim M s bin claim tb binary) {st : MachineState}
     (H : SkipPhase c M (WitAt q V) (WitFp q V) W R q G lg gcap s bin σ lines st.data) (hpc : st.pc = Host.addrOf (k + 2425)) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨

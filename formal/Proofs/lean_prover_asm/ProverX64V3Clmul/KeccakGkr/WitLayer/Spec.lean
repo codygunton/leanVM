@@ -11,8 +11,7 @@ public import ProverX64V3Clmul.Pool.GPowers.Fill
 
 **`layer_spec`**: on a witness laid out as `WitAt` says, `Witness::layer` meets `Skip.LayerSpec`
 with the witness's invariant `WitAt`, its bytes `WitFp` and its blocks `blocksOf`, for any bound on
-`g`. **`layer_has`**: it does not stop on a block that the witness has (`WitV.Has`), as a full witness has each of its written blocks
-(`WitV.Full.has`).
+`g`. **`layer_has`**: it does not stop on a block that exists (`HasBlock`), as each written block of a full witness does (`WitV.Full.has`).
 
 The witness (`WitV`): its extents, each a run of `count` blocks from block `first` whose data holds
 `dat` (`Ext`), in a buffer of 40-byte headers; the padding extent, if any; `written`. `layer(round,
@@ -73,10 +72,9 @@ def blocksOf (V : WitV) (r g i : Nat) : BitVec 64 :=
     | some e => e.dat ((padOff e r).toNat + i)
     | none => 0
 
-/-- **The witness has block `g` of round `round`**: the extent that holds `g`, or the padding when `g` is not a written block, has the block's words. -/
-def WitV.Has (V : WitV) (round g : Nat) : Prop :=
-  (g < V.written → ∃ e, V.extOf g = some e ∧ (offOf e round g).toNat + Skip.blockWords ≤ e.len) ∧
-    (¬ g < V.written → ∃ e, V.pad = some e ∧ (padOff e round).toNat + Skip.blockWords ≤ e.len)
+/-- **The block `layer(round, g)` asks for exists**: the first extent that ends after `g`, or the padding for `g ≥ written`, has the block's `12800` words. -/
+def HasBlock (V : WitV) (r g : Nat) : Prop :=
+  ∃ (e : Ext) (off : BitVec 64), (if g < V.written then V.extOf g = some e ∧ off = offOf e r g else V.pad = some e ∧ off = padOff e r) ∧ off.toNat + Skip.blockWords ≤ e.len
 
 /-- **A witness whose written blocks are all there**: each extent holds `rounds` rounds of its blocks; the extents are in the blocks' order, and
 each written block is in one. -/
@@ -281,14 +279,14 @@ end Frame
 
 variable [Host] {k : Nat}
 
-/-- The goal of a run from `m0`: back at the caller with `layer`'s postcondition, or at a stop, which a block of the witness does not reach. -/
+/-- The goal of a run from `m0`: back at the caller with `layer`'s postcondition, or at a stop, which a run reaches only if the block does not exist. -/
 abbrev Goal (S : Nat) (w : BitVec 64) (V : WitV) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     (∀ i < Skip.blockWords, WordAt st.data.dmem (reg st.data .rax + BitVec.ofNat 64 (8 * i)) 8
       (blocksOf V (reg m0 .rsi).toNat (reg m0 .rdx).toNat i).toNat) ∧
     NoWrap (reg st.data .rax) (8 * Skip.blockWords) ∧
     (∀ i < 8 * Skip.blockWords, WitFp w V (reg st.data .rax + BitVec.ofNat 64 i)) ∧
-    NoEffectPost S m0 st.data ∧ st.data.df = false) ∨ (AtStop st ∧ ¬ V.Has (reg m0 .rsi).toNat (reg m0 .rdx).toNat)
+    NoEffectPost S m0 st.data ∧ st.data.df = false) ∨ (AtStop st ∧ ¬ HasBlock V (reg m0 .rsi).toNat (reg m0 .rdx).toNat)
 
 /-- **After the entry's push**, memory `d1`: RSP 8 below the entry's, the direction flag clear, RSI,
 RDX and the callee-saved registers the entry's. -/
@@ -313,7 +311,7 @@ structure Call (S : Nat) (w : BitVec 64) (V : WitV) (m0 : MachineData) (d1 : Dat
 theorem stop_at (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV} {m0 : MachineData}
     {d1 : DataMem} (C : Call S w V m0 d1) {st : MachineState} (hrsp : rspOf st.data = stackBelow m0 8)
     (hmem : st.data.dmem = d1) {d : Nat} (hd : d = 49 ∨ d = 54 ∨ d = 59 ∨ d = 64)
-    (hpc : st.pc = Host.addrOf (k + d)) (hno : ¬ V.Has (reg m0 .rsi).toNat (reg m0 .rdx).toNat) :
+    (hpc : st.pc = Host.addrOf (k + d)) (hno : ¬ HasBlock V (reg m0 .rsi).toNat (reg m0 .rdx).toNat) :
     Eventually (step1 Host.exe) (Goal S w V m0) st := by
   have hst := C.stack
   have hS := C.hS
@@ -457,6 +455,22 @@ theorem bounds_ok {len off : BitVec 64} (h1 : ¬ len < off)
   omega
 
 omit [Host] in
+/-- A block inside the data passes both checks. -/
+theorem conds_of_bounds {len off : BitVec 64} (h : off.toNat + Skip.blockWords ≤ len.toNat) :
+    ((len - off).ult (BitVec.ofNat 64 12799) || (len - off == BitVec.ofNat 64 12799)) = false ∧ len.ult off = false := by
+  unfold Skip.blockWords at h
+  have h3 : (len - off).toNat = len.toNat - off.toNat := by
+    rw [BitVec.toNat_sub]; have := off.isLt; omega
+  refine ⟨Bool.or_eq_false_iff.mpr ⟨?_, ?_⟩, ?_⟩
+  · rw [BitVec.ult, h3, BitVec.toNat_ofNat]; simp; omega
+  · rw [beq_eq_false_iff_ne]
+    intro e
+    have := congrArg BitVec.toNat e
+    rw [h3, BitVec.toNat_ofNat] at this
+    omega
+  · rw [BitVec.ult]; simp; omega
+
+omit [Host] in
 /-- The bounds checks as the walks' conditions have them. -/
 theorem bounds_of_conds {len off : BitVec 64}
     (h : ((len - off).ult (BitVec.ofNat 64 12799) || (len - off == BitVec.ofNat 64 12799)) = false ∧
@@ -469,21 +483,6 @@ theorem bounds_of_conds {len off : BitVec 64}
   · rcases h with h | h
     · rw [← BitVec.ult_iff_lt] at h; rw [h] at h1; cases h1.1
     · exact h1.2 h
-
-omit [Host] in
-/-- A block in the data passes both bounds checks. -/
-theorem conds_of_bounds {len off : BitVec 64} (h : off.toNat + Skip.blockWords ≤ len.toNat) :
-    ((len - off).ult (BitVec.ofNat 64 12799) || (len - off == BitVec.ofNat 64 12799)) = false ∧ len.ult off = false := by
-  unfold Skip.blockWords at h
-  have h3 : (len - off).toNat = len.toNat - off.toNat := by rw [BitVec.toNat_sub]; have := off.isLt; omega
-  refine ⟨?_, ?_⟩
-  · rw [Bool.or_eq_false_iff, beq_eq_false_iff_ne]
-    refine ⟨?_, fun e ↦ ?_⟩
-    · rw [BitVec.ult, h3, decide_eq_false_iff_not, BitVec.toNat_ofNat]; omega
-    · have := congrArg BitVec.toNat e
-      rw [h3, BitVec.toNat_ofNat] at this
-      omega
-  · rw [BitVec.ult, decide_eq_false_iff_not]; omega
 
 omit [Host] in
 /-- A region of the witness's bytes in the walks' environment. -/
@@ -521,37 +520,40 @@ theorem found_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
   refine Eventually.bind (walk_keeps_df hp wFound hwf.toWFRo (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl | rfl <;> trivial) hpc hm) fun st' ⟨lf, hlf, hh, hdf⟩ ↦ ?_
+  obtain ⟨hrsp0, hmem0, hrsp1, hmem1, hrsp2, hmem2, hrax, hsv⟩ := found_ok
   let e := V.exts[i]
   have hlen : env.load 1 16 8 = BitVec.ofNat 64 e.len :=
     KeccakF.load_of_wordAt (by show KeccakF.WordAt st.data.dmem _ _; rw [U.mem]; exact e16)
+  have hptr : env.load 1 8 8 = e.ptr :=
+    KeccakF.load_of_wordAt (by show KeccakF.WordAt st.data.dmem _ _; rw [U.mem]; exact e8)
   have hoffE : offS.eval env = offOf e (reg m0 .rsi).toNat (reg m0 .rdx).toNat := by
     simp only [offS, Sym.eval, BinOp.apply, low_W64, ext_W64]
     show (reg st.data .rdx + reg st.data .r8 * reg st.data .rsi - reg st.data .rdi) * _ = _
     rw [U.rdx, U.rsi, hr8, hrdi, offOf, BitVec.ofNat_toNat, BitVec.ofNat_toNat,
       BitVec.setWidth_eq, BitVec.setWidth_eq]
-  have hl64 : (BitVec.ofNat 64 e.len).toNat = e.len := by
-    have hl : e.len < 2 ^ 61 := hok.2.1
-    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  -- A block of the witness passes both checks.
-  have hpass : V.Has (reg m0 .rsi).toNat (reg m0 .rdx).toNat →
-      ((env.load 1 16 8 - offS.eval env).ult (BitVec.ofNat 64 12799) || (env.load 1 16 8 - offS.eval env == BitVec.ofNat 64 12799)) = false ∧
-        (env.load 1 16 8).ult (offS.eval env) = false := fun hb ↦ by
-    obtain ⟨e', he', hb'⟩ := hb.1 hg
-    obtain rfl : e = e' := Option.some.inj (hext.symm.trans he')
-    rw [hlen, hoffE]
-    exact conds_of_bounds (by rw [hl64]; exact hb')
-  obtain ⟨hrsp0, hmem0, hrsp1, hmem1, hrsp2, hmem2, hrax, hsv⟩ := found_ok
+  have hl : e.len < 2 ^ 61 := hok.2.1
+  have hyes : HasBlock V (reg m0 .rsi).toNat (reg m0 .rdx).toNat → (shortS (.load 1 16 8) offS).eval env = false ∧ (SBool.cmp .ult .W64 (.load 1 16 8) offS).eval env = false := by
+    rintro ⟨e', off, h, hfit⟩
+    rw [ite_eq_left hg, hext] at h
+    obtain ⟨he, rfl⟩ := h
+    obtain rfl := Option.some.inj he
+    have := conds_of_bounds (len := BitVec.ofNat 64 e.len) (off := offOf e (reg m0 .rsi).toNat (reg m0 .rdx).toNat) (by
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hfit)
+    rw [← hoffE, ← hlen] at this
+    unfold shortS
+    simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, BinOp.apply, ext_W64]
+    exact this
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm', hc, hpc'⟩ := hh
-  · exact stop_at hp C (rsp_ptr0 hm' hrsp0) ((mem_nil hm' hwf hmem0).trans U.mem) (by simp) hpc' fun hb ↦ by
-      simp only [CondsOk, AllOf, SBool.eval, CmpOp.apply, low_W64, and_true] at hc
-      exact absurd (hc.symm.trans (hpass hb).2) (by decide)
-  · exact stop_at hp C (rsp_ptr0 hm' hrsp1) ((mem_nil hm' hwf hmem1).trans U.mem) (by simp) hpc' fun hb ↦ by
-      simp only [CondsOk, AllOf, SBool.eval, CmpOp.apply, low_W64, and_true] at hc
-      exact absurd (hc.1.symm.trans (hpass hb).1) (by decide)
+  · refine stop_at hp C (rsp_ptr0 hm' hrsp0) ((mem_nil hm' hwf hmem0).trans U.mem) (by simp) hpc' fun h ↦ ?_
+    have hy := hyes h
+    simp only [CondsOk, AllOf, and_true] at hc
+    exact Bool.noConfusion (hy.2.symm.trans hc)
+  · refine stop_at hp C (rsp_ptr0 hm' hrsp1) ((mem_nil hm' hwf hmem1).trans U.mem) (by simp) hpc' fun h ↦ ?_
+    have hy := hyes h
+    simp only [CondsOk, AllOf, and_true] at hc
+    exact Bool.noConfusion (hy.1.symm.trans hc.1)
   · -- The return of the block's address.
-    have hptr : env.load 1 8 8 = e.ptr :=
-      KeccakF.load_of_wordAt (by show KeccakF.WordAt st.data.dmem _ _; rw [U.mem]; exact e8)
     have hbnd : (offOf e (reg m0 .rsi).toNat (reg m0 .rdx).toNat).toNat + Skip.blockWords ≤ e.len := by
       have := bounds_of_conds (len := BitVec.ofNat 64 e.len)
         (off := offOf e (reg m0 .rsi).toNat (reg m0 .rdx).toNat) (by
@@ -589,44 +591,48 @@ theorem pad_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
       rw [U.rsp, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     · show reg st.data .rdi = w + BitVec.ofInt 64 0
       rw [hrdi, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  -- The padding of the witness passes the checks.
-  have hpass : V.Has (reg m0 .rsi).toNat (reg m0 .rdx).toNat →
-      ((env.load 1 40 8 - padOffS.eval env).ult (BitVec.ofNat 64 12799) || (env.load 1 40 8 - padOffS.eval env == BitVec.ofNat 64 12799)) = false ∧
-        (env.load 1 40 8).ult (padOffS.eval env) = false ∧ (env.load 1 24 8 == noneCap) = false := fun hb ↦ by
-    obtain ⟨e, he, hb'⟩ := hb.2 hg
-    have hpad' := C.wit.2.2.2.2.2.2.2.2.2.2
-    rw [he] at hpad'
-    obtain ⟨⟨c, hc, hcw⟩, ⟨-, e16, -, e32⟩, hok⟩ := hpad'
+  refine Eventually.bind (walk_keeps_df hp wPad hwf.toWFRo (fun lf hlf ↦ by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
+    rcases hlf with rfl | rfl | rfl | rfl <;> trivial) hpc hm) fun st' ⟨lf, hlf, hh, hdf⟩ ↦ ?_
+  obtain ⟨hrsp0, hmem0, hrsp1, hmem1, hrsp2, hmem2, hrsp3, hmem3, hrax, hsv⟩ := pad_ok
+  have hyes : HasBlock V (reg m0 .rsi).toNat (reg m0 .rdx).toNat → (shortS (.load 1 40 8) padOffS).eval env = false ∧ (SBool.cmp .ult .W64 (.load 1 40 8) padOffS).eval env = false ∧
+      (SBool.cmp .eq .W64 (.load 1 24 8) (.lit 18446744073709551615)).eval env = false := by
+    rintro ⟨e, off, h, hfit⟩
+    rw [ite_eq_right hg] at h
+    obtain ⟨he, rfl⟩ := h
+    rw [he] at hpad
+    obtain ⟨⟨c, hcn, hcw⟩, ⟨-, e16, -, e32⟩, hok⟩ := hpad
     have hw : ∀ o v, KeccakF.WordAt d1 (w + BitVec.ofNat 64 24 + BitVec.ofNat 64 o) v → env.load 1 (24 + o) 8 = v := fun o v h ↦
       KeccakF.load_of_wordAt (by
         show KeccakF.WordAt st.data.dmem (w + BitVec.ofNat 64 (24 + o)) v
         rw [U.mem, ← addr_add]
         exact h)
-    have hlen : env.load 1 40 8 = BitVec.ofNat 64 e.len := hw 16 _ e16
     have hcap : env.load 1 24 8 = c := KeccakF.load_of_wordAt (by show KeccakF.WordAt st.data.dmem _ _; rw [U.mem]; exact hcw)
+    have hl : e.len < 2 ^ 61 := hok.2.1
     have hoffE : padOffS.eval env = padOff e (reg m0 .rsi).toNat := by
       simp only [padOffS, Sym.eval, BinOp.apply, low_W64, ext_W64]
       show reg st.data .rsi * env.load 1 56 8 * _ = _
       rw [U.rsi, hw 32 _ e32, padOff, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    have hl : e.len < 2 ^ 61 := hok.2.1
-    obtain ⟨p1, p2⟩ := conds_of_bounds (len := BitVec.ofNat 64 e.len) (off := padOff e (reg m0 .rsi).toNat) (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hb')
-    rw [hlen, hoffE, hcap]
-    exact ⟨p1, p2, by simpa using hc⟩
-  refine Eventually.bind (walk_keeps_df hp wPad hwf.toWFRo (fun lf hlf ↦ by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-    rcases hlf with rfl | rfl | rfl | rfl <;> trivial) hpc hm) fun st' ⟨lf, hlf, hh, hdf⟩ ↦ ?_
-  obtain ⟨hrsp0, hmem0, hrsp1, hmem1, hrsp2, hmem2, hrsp3, hmem3, hrax, hsv⟩ := pad_ok
+    have := conds_of_bounds (len := BitVec.ofNat 64 e.len) (off := padOff e (reg m0 .rsi).toNat) (by
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hfit)
+    rw [← hoffE, ← hw 16 _ e16] at this
+    unfold shortS
+    simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, BinOp.apply, ext_W64]
+    exact ⟨this.1, this.2, by rw [hcap]; exact beq_eq_false_iff_ne.mpr hcn⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl | rfl <;> obtain ⟨hm', hc, hpc'⟩ := hh
-  · exact stop_at hp C (rsp_ptr0 hm' hrsp0) ((mem_nil hm' hwf hmem0).trans U.mem) (by simp) hpc' fun hb ↦ by
-      simp only [CondsOk, AllOf, SBool.eval, CmpOp.apply, low_W64, and_true] at hc
-      exact absurd (hc.symm.trans (hpass hb).2.2) (by decide)
-  · exact stop_at hp C (rsp_ptr0 hm' hrsp1) ((mem_nil hm' hwf hmem1).trans U.mem) (by simp) hpc' fun hb ↦ by
-      simp only [CondsOk, AllOf, SBool.eval, CmpOp.apply, low_W64, and_true] at hc
-      exact absurd (hc.1.symm.trans (hpass hb).2.1) (by decide)
-  · exact stop_at hp C (rsp_ptr0 hm' hrsp2) ((mem_nil hm' hwf hmem2).trans U.mem) (by simp) hpc' fun hb ↦ by
-      simp only [CondsOk, AllOf, SBool.eval, CmpOp.apply, low_W64, and_true] at hc
-      exact absurd (hc.1.symm.trans (hpass hb).1) (by decide)
+  · refine stop_at hp C (rsp_ptr0 hm' hrsp0) ((mem_nil hm' hwf hmem0).trans U.mem) (by simp) hpc' fun h ↦ ?_
+    have hy := hyes h
+    simp only [CondsOk, AllOf, and_true] at hc
+    exact Bool.noConfusion (hy.2.2.symm.trans hc)
+  · refine stop_at hp C (rsp_ptr0 hm' hrsp1) ((mem_nil hm' hwf hmem1).trans U.mem) (by simp) hpc' fun h ↦ ?_
+    have hy := hyes h
+    simp only [CondsOk, AllOf, and_true] at hc
+    exact Bool.noConfusion (hy.2.1.symm.trans hc.1)
+  · refine stop_at hp C (rsp_ptr0 hm' hrsp2) ((mem_nil hm' hwf hmem2).trans U.mem) (by simp) hpc' fun h ↦ ?_
+    have hy := hyes h
+    simp only [CondsOk, AllOf, and_true] at hc
+    exact Bool.noConfusion (hy.1.symm.trans hc.1)
   · -- The return of the padding's block.
     have hcap : (Sym.load 1 24 8).eval env ≠ noneCap := by
       simp only [CondsOk, AllOf, SBool.eval, CmpOp.apply, low_W64, and_true] at hc
@@ -727,17 +733,17 @@ theorem test_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
     have hk : ∀ r ∈ (Reg64.rax :: .rcx :: .rsi :: .rdx :: savedRegs), reg st'.data r = reg st.data r :=
       fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkeep hr
     have hmem' := (mem_nil hm' hwf hmem).trans T.mem
-  · refine stop_at hp C (rsp_ptr0 hm' hrsp) hmem' (by simp) hpc' fun hb ↦ ?_
-    -- No extent is left, so none holds `g`.
-    have hi : i = V.exts.length := by
-      simp only [CondsOk, AllOf, SBool.eval, CmpOp.apply, low_W64, and_true, Sym.eval, BinOp.apply, ext_W64, BitVec.and_self] at hc
-      have h0 : (reg st.data .rax == 0#64) = true := hc
-      rw [hrax0] at h0
-      simpa using h0
-    obtain ⟨e, he, -⟩ := hb.1 hg
-    have hp := List.find?_some he
-    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem (List.mem_of_find?_eq_some he)
-    exact T.before j (by omega) (by simpa using hp)
+  · refine stop_at hp C (rsp_ptr0 hm' hrsp) hmem' (by simp) hpc' ?_
+    simp only [CondsOk, AllOf, SBool.eval, CmpOp.apply, low_W64, and_true, Sym.eval, BinOp.apply,
+      ext_W64, BitVec.and_self] at hc
+    have h0 : (reg st.data .rax == 0#64) = true := hc
+    rw [hrax0, decide_eq_true_eq] at h0
+    rintro ⟨e, off, h, -⟩
+    rw [ite_eq_left hg] at h
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem (List.mem_of_find?_eq_some h.1)
+    have h1 : V.exts.find? (fun e ↦ decide ((reg m0 .rdx).toNat < e.first + e.count)) = some V.exts[j] := h.1
+    have h2 := List.find?_some h1
+    exact T.before j (by omega) (of_decide_eq_true h2)
   · simp only [CondsOk, AllOf, SBool.eval, CmpOp.apply, low_W64, and_true, Sym.eval, BinOp.apply,
       ext_W64, BitVec.and_self] at hc
     have hi : i < V.exts.length := by
@@ -854,9 +860,9 @@ theorem search_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
         rw [hm'.regs .r8 _ hr8]
         exact hcount
 
-/-- **`Witness::layer`'s run**, with `16` bytes of stack: the return with the block, or a stop on a block that the witness has not. -/
-theorem layer_run (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) (w : BitVec 64) (V : WitV) {m0 : MachineData} (hst : StackOk m0 S)
-    (hrdi : reg m0 .rdi = w) (hW : WitAt w V m0.dmem) (hap : ∀ p, scratchRet m0 S p → ¬ WitFp w V p) (hdf : m0.df = false) :
+/-- **A call of `Witness::layer`** returns the block, or stops, and it stops only if the block does not exist. -/
+theorem layer_run (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) {w : BitVec 64} {V : WitV} {m0 : MachineData} (hst : StackOk m0 S) (hrdi : reg m0 .rdi = w)
+    (hW : WitAt w V m0.dmem) (hap : ∀ p, scratchRet m0 S p → ¬ WitFp w V p) (hdf : m0.df = false) :
     Eventually (step1 Host.exe) (Goal S w V m0) ⟨m0, Kraken.label! Skip.layerLabel⟩ := by
   rw [show Skip.layerLabel = entryLabel from rfl, hp.label entry_at,
     show entryOffset = 0 from rfl, Nat.add_zero]
@@ -954,25 +960,24 @@ theorem layer_run (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) (w : BitVec 64)
 theorem layer_spec (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) (w : BitVec 64)
     (V : WitV) (bound : Nat) :
     Skip.LayerSpec S w (WitAt w V) (WitFp w V) bound (blocksOf V) :=
-  fun _ ⟨hst, hrdi, _, hW, hap, hdf⟩ ↦ (layer_run hp hS w V hst hrdi hW hap hdf).mono fun _ h ↦ h.imp_right And.left
+  fun _ ⟨hst, hrdi, _, hW, hap, hdf⟩ ↦ (layer_run hp hS hst hrdi hW hap hdf).mono fun _ h ↦ h.imp_right And.left
 
-/-- **`Witness::layer` returns each block that the witness has** (`WitV.Has`), with `16` bytes of stack. -/
+/-- **`Witness::layer` returns each block that the witness has** (`HasBlock`), with `16` bytes of stack. -/
 theorem layer_has (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) (w : BitVec 64) (V : WitV) :
-    Skip.LayerHas S w (WitAt w V) (WitFp w V) V.Has (blocksOf V) :=
-  fun _ ⟨hst, hrdi, hhas, hW, hap, hdf⟩ ↦ (layer_run hp hS w V hst hrdi hW hap hdf).mono fun _ h ↦ h.resolve_right fun h ↦ h.2 hhas
+    Skip.LayerHas S w (WitAt w V) (WitFp w V) (HasBlock V) (blocksOf V) :=
+  fun _ ⟨hst, hrdi, hhas, hW, hap, hdf⟩ ↦ (layer_run hp hS hst hrdi hW hap hdf).mono fun _ h ↦ h.resolve_right fun h ↦ h.2 hhas
 
 omit [Host] in
 /-- **A full witness has each written block of each of its rounds.** -/
 theorem WitV.Full.has {V : WitV} {rounds : Nat} (h : V.Full rounds) {round g : Nat} (hr : round < rounds) (hg : g < V.written) :
-    V.Has round g := by
-  refine ⟨fun _ ↦ ?_, fun hn ↦ absurd hg hn⟩
+    HasBlock V round g := by
   obtain ⟨e, he, h1, h2⟩ := h.cover g hg
   have hf : V.extOf g = some e := by
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem he
     exact extOf_eq hi h2 fun j hj ↦ by
       have := List.pairwise_iff_getElem.mp h.sorted j i (by omega) hi hj
       omega
-  refine ⟨e, hf, ?_⟩
+  refine ⟨e, offOf e round g, by rw [ite_eq_left hg]; exact ⟨hf, rfl⟩, ?_⟩
   obtain ⟨hl, hl61⟩ := h.len e he
   -- The block's index in the extent.
   have hidx : g + e.count * round - e.first + 1 ≤ rounds * e.count := by

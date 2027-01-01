@@ -26,9 +26,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- `deep_start`. -/
-abbrev Call.ds (c : Call) : Nat := planDeepStart c.T c.a.N c.a.numNtts c.a.start
-
 /-- **No deep pass** (at 1160): every layer is done, the defer flag is `0`. -/
 structure Call.NoDeep (c : Call) (g : Nat → BitVec 64) : Prop where
   full : c.a.N ≤ c.ds
@@ -61,12 +58,6 @@ public section
 
 section
 variable [Host] {k : Nat} {c : Call} {it : BitVec 64}
-
-/-- `start ≤ deep_start`, and `start` is at least `1`. -/
-theorem Pre.ds_pos (hp : Pre c) : 0 < c.ds ∧ c.ds ≤ c.a.N := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, h1, h2, -⟩ := hp.pre
-  have hle : c.a.start ≤ c.ds := by unfold Call.ds planDeepStart; exact Nat.le_max_right _ _
-  exact ⟨by omega, planDeepStart_le h2⟩
 
 /-- **From 842**: to 1160 with every layer done, or to the deep pass's setup at 892. No stop is on the way. -/
 theorem Call.s842 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)

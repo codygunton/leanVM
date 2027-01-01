@@ -301,10 +301,10 @@ theorem copy_run (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFi
   exact F.mid.move hp.1.1 hdf' fun o h1 h2 =>
     base_call h hco S.stk h0 hroom hc hp hr hG2 (by omega) (by omega) (by omega)
 
-/-- **Segment 3**: `LocalJob.walk` from the return of `posix_memalign`. -/
+/-- **Segment 3**: `LocalJob.walk` from the return of `posix_memalign`. It stops only if that call gave no block. -/
 theorem seg3 (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (h : Site D y) (hG : GrowOk D y)
-    (hstop : ∀ st, AtStop st → D.stop st) {A : Prop} (hA : ¬ A)
+    (hstop : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st) {A : Prop} (hA : ¬ A)
     {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat} (hn : 4 ≠ n c)
     {B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop}
     (hB : ∀ tk st, Rest4 k ka kf D y c m0 tk st → B c m0 4 tk st) {st : MachineState}
@@ -341,14 +341,12 @@ theorem seg3 (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code
       (fun q hq => ⟨(hff q (.inr (.inl hq))).2.1, (hff q (.inr (.inl hq))).2.2.2⟩) hbare.2.2.2.1 hbare.2.2.2.2
       fun q hq hq' => hO.cell_loc hco.2.2 hq (LocalJob.scratch_local S.stk hco hq')
     have hAc := acc_of (k := k) (line := line) (sv := sv) (γ := γ) (c := c) (y := y) h0 (by omega) S.pre.2.2.2.2.1
-    have stop : ∀ s : MachineState, X64.Reserve.AtHandleError s → D.stop s := fun s hs =>
-      hstop s ⟨_, by simp [stopEntries, X64.Reserve.handleErrorSym], hs⟩
     rcases h' with ⟨-, hax⟩ | ⟨q, ht, hax, htmp, hal⟩
     · -- no block
       rcases Z.place with ⟨-, hpc, hM⟩ | ⟨-, hpc, hM, hcap⟩
-      · exact Eventually.monoR (ReservePcsSeg.fail_new hka hkf hpc Z.rsp hM hax hR hAc) fun s hs => .inl (stop s hs)
-      · exact Eventually.monoR (ReservePcsSeg.fail_old hka hkf hpc Z.rsp hM hcap hax hR hAc) fun s hs =>
-          .inl (stop s hs)
+      · exact Eventually.monoR (ReservePcsSeg.null_new hka hkf hpc Z.rsp hM hax hR hAc) fun s hs => .inl (hstop s hs)
+      · exact Eventually.monoR (ReservePcsSeg.null_old hka hkf hpc Z.rsp hM hcap hax hR hAc) fun s hs =>
+          .inl (hstop s hs)
     · rcases Z.place with ⟨hz, hpc, hM⟩ | ⟨hz, hpc, hM, hcap⟩
       · -- a block, no old lines
         have ht1 : γ.tok c.worker = [(q, 64 * nc.toNat)] := by rw [ht, lineTok_zero hz]

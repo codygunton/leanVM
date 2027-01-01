@@ -18,7 +18,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Skip
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Model.KeccakGkr ProverAsm.Model.KeccakGkr.Clmul
-open ProverX64V3Clmul.KeccakGkr.WitLayer (WitV WitAt WitFp blocksOf layer_has witFrame)
+open ProverX64V3Clmul.KeccakGkr.WitLayer (WitV WitAt WitFp blocksOf HasBlock layer_has witFrame)
 
 public section
 
@@ -34,11 +34,11 @@ theorem closure1_run_placed (hp : Placed SkipClmulSkipBlockClosure1.code k)
     (hl : Placed WitnessLayer.code kl) (hS : closure1Frame + S' ≤ S)
     (hC : Contracts rt S' (tbs 0) E.cell off) (h16 : 16 ≤ S')
     (htls : E.tlsIndex = addrOf workerIdTlsIndexLabel) (V : WitV) (hb : M.blocks = blocksOf V)
-    (hhas : ∀ s < (M.W.rounds M.step).length, ∀ g < M.W.written, V.Has ((M.W.rounds M.step).getD s 0) g)
+    (hhas : ∀ s < (M.W.rounds M.step).length, ∀ g < M.W.written, HasBlock V ((M.W.rounds M.step).getD s 0) g)
     (Keep : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) :
     Closure1Run (SkipStop k) rt S tbs off E M vt (WitAt E.wit V) (WitFp E.wit V) Keep Ready := by
   obtain ⟨-, hcell, hmc, -, hms, -, hmal, hca, -, hpm, -, -, htg, hplt, -⟩ := hC
-  refine closure1_run hp hS hmal hca hpm hms hmc htg hplt ?_ ?_ (Has := V.Has) ?_ hhas (witFrame E.wit V)
+  refine closure1_run hp hS hmal hca hpm hms hmc htg hplt ?_ ?_ (Has := HasBlock V) ?_ hhas (witFrame E.wit V)
     (Stage.stageSpec hp) Ready
   · rw [workerId_dtpoff]; exact hcell
   · rw [workerId_tlsld]; exact htls
@@ -50,7 +50,7 @@ theorem closure1_placed (hp : Placed SkipClmulSkipBlockClosure1.code k)
     (hl : Placed WitnessLayer.code kl) (hS : closure1Frame + S' ≤ S)
     (hC : Contracts rt S' (tbs 0) E.cell off) (h16 : 16 ≤ S')
     (htls : E.tlsIndex = addrOf workerIdTlsIndexLabel) (V : WitV) (hb : M.blocks = blocksOf V)
-    (hhas : ∀ s < (M.W.rounds M.step).length, ∀ g < M.W.written, V.Has ((M.W.rounds M.step).getD s 0) g)
+    (hhas : ∀ s < (M.W.rounds M.step).length, ∀ g < M.W.written, HasBlock V ((M.W.rounds M.step).getD s 0) g)
     (Keep : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) :
     Closure1To (SkipStop k) rt S tbs off E M vt (WitAt E.wit V) (WitFp E.wit V) Keep Ready :=
   closure1_effect (closure1_run_placed hp hl hS hC h16 htls V hb hhas Keep Ready)

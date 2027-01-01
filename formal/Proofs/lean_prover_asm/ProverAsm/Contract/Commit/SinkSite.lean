@@ -57,8 +57,8 @@ variable [Kraken.Labels] {Loc : Type} {P : SinkParts Loc} {rt : Runtime} {S : Na
   {pool wp cell : BitVec 64} {sc : Scratches} {m : MachineData}
 
 /-- **`transform`'s precondition says it.** -/
-theorem SinkStart.of_pre {Bad : BitVec 64 → Prop} {exe : Executable} {Ss : Nat} {a : TransformArgs}
-    (h : TransformPreOnce Bad exe rt S Ss σ0 T pool wp cell sc a P.j P.J P.H m) :
+theorem SinkStart.of_pre {StpS : MachineState → Prop} {Bad : BitVec 64 → Prop} {exe : Executable} {Ss : Nat} {a : TransformArgs}
+    (h : TransformPreOnceTo StpS Bad exe rt S Ss σ0 T pool wp cell sc a P.j P.J P.H m) :
     SinkStart P S σ0 T pool wp cell sc m := by
   obtain ⟨h1, h2, h3, h4, h5, -, -, -, ⟨_, -, -, -, -, hR, hsJ, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hdJ, hA, hr, hH, -, hf⟩, -⟩ := h

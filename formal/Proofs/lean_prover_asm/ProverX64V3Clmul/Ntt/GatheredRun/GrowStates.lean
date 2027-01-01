@@ -41,7 +41,7 @@ structure GrowOk [Kraken.Labels] (D : Disp) {κ : SrcKind} (y : GJob κ) : Prop 
   room : D.rt.budget + 640 ≤ D.S
   cells : CellsGot D.T D.tbs D.off
   small : y.gp.g ≤ 18
-  fits : y.need ≤ 2 ^ 61
+  fits : y.need ≤ 2 ^ 58
 
 /-- The RSP at the entries of the allocator's functions. -/
 def gbase (m0 : MachineData) : BitVec 64 := fr m0 0 - 128#64
