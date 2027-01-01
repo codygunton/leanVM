@@ -4,6 +4,8 @@ public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverX64V3Clmul.Execute.ExecOnce.Glue0
 public import ProverAsm.Model.Shim.Basic
 public import ProverX64V3Clmul.Hints.Words
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `execute_once` (x86-64): part P0's steps
@@ -781,7 +783,7 @@ theorem bcmp_leaf (he : Entry c) (hbcmp : BcmpSpecDf c.S) {g : Nat → BitVec 64
     fun {p s} ha hb => by
       rw [bytesOf_congr (d' := c.m0.dmem) fun t ht => area_leaf he hrs rfl hA hm hW (ha.2 (by omega)) ht,
         ← utf8_len, bytesOf_of_bytesAt hb]
-  refine (At2.call (B := cmp) (P' := PC c) (H' := heap c) hA hm hpc hbcmp.keeps ⟨hPc, hm.df.trans hJ.df⟩ rfl
+  refine (At2.call (B := cmp) (P' := PC c) (H' := heap c) hA hm hpc hbcmp.keeps ⟨hPc, .of_sub he.align (n := frameSize) (hrsp1.trans rfl) (by decide) (hm.df.trans hJ.df)⟩ rfl
     (σ := []) (res := [(.rax, 29)]) (resM := []) (p := 12) (lim := lim0) (clim := []) (cp := [])
     (Rc := scratch st1.data c.S) hok fun st2 ⟨⟨hiff, hso, hsaved⟩, hdf2⟩ => ?_).mono
     fun st2 h => ⟨_, h, rfl, rfl⟩

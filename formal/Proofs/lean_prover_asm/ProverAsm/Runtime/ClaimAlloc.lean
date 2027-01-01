@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.ClaimTls
 public import ProverX64V3Clmul.Runtime.SegAlloc
 public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A dispatch whose claims allocate and free blocks
@@ -49,7 +50,7 @@ structure HeapCall (rt : Runtime) (S S' : Nat) (m : MachineData) (st : MachineSt
   budget : rt.budget ≤ S'
   stack : StackOk st.data S'
   sub : ∀ q, scratchRet st.data S' q → scratchRet m S q
-  df : st.data.df = false
+  df : CallRule st.data
 
 /-- **What the claim knows when the call at `st` has returned** to `st'`: its own bytes, with the blocks `bs`, are as they were, off the
 callee's stack and the bytes `X` that the callee writes for it. -/
@@ -96,6 +97,7 @@ inductive AllocCall [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R
       (back : ∀ st', CallBack S S' R W m bs (fun _ ↦ False) st st' →
         reg st'.data .rax = tb + BitVec.ofNat 64 (wordOf st.data.dmem (reg st.data .rdi + 8#64) 8) → G bs st')
   | cxa {S' : Nat} (h : HeapCall rt S S' m st) (pc : st.pc = Kraken.label! "__cxa_thread_atexit_impl")
+      (dso : reg st.data .rdx = addrOf dsoHandleWordLabel)
       (back : ∀ st', CallBack S S' R W m bs (fun _ ↦ False) st st' → G bs st')
   | malloc {S' : Nat} (h : HeapCall rt S S' m st) (pc : st.pc = Kraken.label! "malloc") (pos : 0 < (reg st.data .rdi).toNat)
       (back : ∀ st' bs', CallBack S S' R W m bs (fun _ ↦ False) st st' →
@@ -265,7 +267,7 @@ theorem AllocCall.mono [Kraken.Labels] {rt : Runtime} {S : Nat} {tb : BitVec 64}
   cases h with
   | pause h => exact .pause fun d' hd ↦ hG _ _ (h d' hd)
   | tls h pc idx nw k => exact .tls h pc idx nw fun st' h1 h2 ↦ hG _ _ (k st' h1 h2)
-  | cxa h pc k => exact .cxa h pc fun st' h1 ↦ hG _ _ (k st' h1)
+  | cxa h pc dso k => exact .cxa h pc dso fun st' h1 ↦ hG _ _ (k st' h1)
   | malloc h pc pos k => exact .malloc h pc pos fun st' bs' h1 h2 ↦ hG _ _ (k st' bs' h1 h2)
   | calloc h pc pos k => exact .calloc h pc pos fun st' bs' h1 ↦ hG _ _ (k st' bs' h1)
   | memalign h pc al pos nw out k => exact .memalign h pc al pos nw out fun st' bs' h1 h2 ↦ hG _ _ (k st' bs' h1 h2)
@@ -604,9 +606,9 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
         fun q hq ↦ hRd q (hq.elim (fun h ↦ wr_rd q (hs q h)) fun h ↦ .inl (idx q h)), fun q hq ↦ hWr q (hs q hq), fun st' hret ↦ ?_⟩)))
       obtain ⟨hpc', hsp', ⟨σ', hpost, hlive, hax, hhole⟩, hdf'⟩ := hret
       exact quiet hat hpost hlive hhole hpc' hsp' hdf' fun d' hb ↦ hn _ hb hax
-    | @cxa S' hat hpc hn =>
+    | @cxa S' hat hpc hdso hn =>
       obtain ⟨hp, hs⟩ := hpre hat
-      refine .inr (.inr (.inr (.inr (.inl ⟨S', γ.rt, ⟨hat.budget, rfl⟩, hpc, hp, hat.df,
+      refine .inr (.inr (.inr (.inr (.inl ⟨S', γ.rt, ⟨hat.budget, rfl⟩, hpc, hp, hat.df, hdso,
         fun q hq ↦ ⟨hRd q (wr_rd q (hs q hq)), hWr q (hs q hq)⟩, fun st' hret ↦ ?_⟩))))
       obtain ⟨hpc', hsp', ⟨σ', hpost, hlive, hhole⟩, hdf'⟩ := hret
       exact quiet hat hpost hlive hhole hpc' hsp' hdf' fun d' hb ↦ hn _ hb

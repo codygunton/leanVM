@@ -2,7 +2,6 @@ module
 
 public import ProverX64V3Clmul.Ntt.Replicate.Loop
 public import Elf.X64.Got
-public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `replicate`'s task closure on x86-64
@@ -136,7 +135,7 @@ theorem epilogue {C : X64.Conf} (hC : R.In C) {st : MachineState} (hfin : R.Fin 
     subst hvq
     exact (hm2.regs q.2 _ hv).trans (KeccakF.load_of_wordAt (hfin.pushed q hq))
   obtain ⟨hrbx, hr12, hr13, hr14, hr15, hrbp⟩ := epi_regs
-  refine ⟨?_, ?_, ⟨fun t h1 h2 hns ↦ ?_, ?_, ⟨fun r hr ↦ ?_, ?_⟩, hm2.df.trans (hfin.df.trans h.2.1.symm)⟩⟩
+  refine ⟨?_, ?_, ⟨fun t h1 h2 hns ↦ ?_, ?_, ⟨fun r hr ↦ ?_, ?_⟩, hm2.df.trans (hfin.df.trans h.2.1.df.symm)⟩⟩
   · exact hpc2.trans (load_ret h64 fun j hj ↦ ret_same h hfin.mem hj)
   · exact (hm2.regs .rsp _ epi_rsp).trans (frame_rsp replFrame 8)
   · rw [hd2]; exact hfin.mem.copies t h1 h2 hns
@@ -228,7 +227,7 @@ theorem head_lo (hlt : R.lo < R.hi) {d : MachineData} (hm : Match R.entEnv ent.o
     simp
   refine ⟨le_refl _, hlt, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun q hq ↦ ?_, ⟨fun t h1 h2 ↦ absurd h2 (by omega),
     fun a ha ↦ Match.get?_mem0_ro hm hwf fun ⟨w, hw', b, sz, hb', h1, h2⟩ ↦ ha (.inr ?_), Match.kept_ro hm hwf⟩,
-    hm.df.trans (ProverAsm.Runtime.CallRule.df h.2.1)⟩
+    hm.df.trans h.2.1.df⟩
   · exact (hm.regs .r14 _ hr14).trans (BitVec.ofNat_toNat _ _ ▸ (BitVec.setWidth_eq _).symm)
   · exact (hm.regs .rbx _ hrbx).trans (BitVec.ofNat_toNat _ _ ▸ (BitVec.setWidth_eq _).symm)
   · exact (hm.regs .r15 _ hr15).trans (hw (r := 1) rfl hc.1)
@@ -307,13 +306,21 @@ public section
 variable [Host] {k : Nat}
 
 /-- **`replicate`'s task closure meets its contract**, given `memcpy`'s. -/
-theorem repl_spec {rt : Runtime} (hp : Placed code k) {S : Nat} (hmc : MemcpySpec rt S) : ReplSpec S := by
+theorem repl_spec {rt : Runtime} (hp : Placed code k) {S : Nat} (hmc : MemcpySpec rt S) : ReplSpec rt S := by
   intro c m hpre
   let R : Run := ⟨S, c, m⟩
-  have h : R.Pre := hpre
+  have h : R.Pre := hpre.1
   rw [show Kraken.label! replLabel = Host.addrOf (k + 0) from hp.label entry_at]
-  exact Run.repl_main (C := X64.Conf.all) h hp ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ _ ↦ trivial, fun _ _ ↦ trivial,
-    fun _ _ _ _ _ _ ↦ trivial, fun _ _ _ _ _ _ ↦ trivial⟩ hmc.toCallR
+  refine (X64.Conf.fix_run (Run.repl_main (C := X64.Conf.fix rt) h hp ⟨fun q hq ↦ ⟨trivial, fun b hb ↦ (hpre.2 q b hb).2 (.inl hq)⟩,
+    fun _ _ _ _ ↦ trivial, fun _ _ ↦ trivial, fun _ _ _ _ _ _ ↦ trivial, fun t h1 h2 hns q hq b hb ↦ (hpre.2 q b hb).2 (.inr ?_)⟩ hmc.toCallR)
+    fun p b hp ↦ ⟨(hpre.2 p b hp).1, fun h ↦ h⟩).monoR fun _ h ↦ h.1
+  -- A task's output is in the window.
+  have ht := Run.tasks_lt h h2 (Nat.lt_of_le_of_lt h1 h2)
+  have hs := Run.src_ok h ht hns
+  have hdt := Run.copyDst_toNat h ht
+  have hw := Run.win_noWrap h
+  have hq' := (ProverX64V3Clmul.Runtime.inRange_iff (by omega)).mp hq
+  exact (ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap at hw; omega)).mpr (by omega)
 
 end
 

@@ -7,9 +7,11 @@ public import ProverAsm.Runtime.X64.Topology.HashSet.Kit
 public import ProverAsm.Runtime.X64.Topology.HashSet.Values
 public import ProverAsm.Runtime.X64.Topology.Read.FinishGrowWalks
 public import ProverAsm.Runtime.X64.Topology.Str.Kit
+public import ProverAsm.Runtime.X64.CallRule
 import all Kraken.X64.Semantics
 -- The walks' states, whose registers and writes the proofs read.
 import all ProverAsm.Runtime.X64.Topology.Read.FinishGrowWalks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `RawVecInner::finish_grow` of `std` meets its contract, for bytes
@@ -324,7 +326,7 @@ theorem callR (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt S0) (he 
   have hrsi : reg st1.data .rsi = reg m0 .rcx := (regV hm .rsi (.reg .r14)).trans hM.r14
   have hL : (reg m0 .rdx, (reg m0 .rsi).toNat) ∈ Take m0 := by rw [ht]; exact List.mem_singleton_self _
   have hb := hB.blk he.pre he.ok.2.2 (hF.rsp.trans (BitVec.add_zero _)) hS hL
-  refine Eventually.bind (Spec.apply (hre σ0 (reg m0 .rsi).toNat) hpc1.1 ⟨hpre, ?_, ?_, ?_, ?_, ?_, hF.df⟩)
+  refine Eventually.bind (Spec.apply (hre σ0 (reg m0 .rsi).toNat) hpc1.1 ⟨hpre, ?_, ?_, ?_, ?_, ?_, (by call_rule hF.df)⟩)
     fun st2 ⟨g1, g2, ⟨σ1, g3, g4⟩, g5⟩ ↦ ?_
   · rw [hrdi]; exact hB.mem_live hL
   · rw [hrdi]; exact hb.1
@@ -375,7 +377,7 @@ theorem callM (hp : NativeRustcX64.Placed code k) (hma : MallocSpec rt S0) (he :
     hm.sameOutside_within (env_wf he hS' hM.body.kept) (by decide +kernel)
   obtain ⟨hB, hF, hpre⟩ := at_call he hS hM hm hk hs (by decide +kernel) (by decide +kernel)
   have hrdi : reg st1.data .rdi = reg m0 .rcx := (regV hm .rdi (.reg .r14)).trans hM.r14
-  refine Eventually.bind (Spec.apply (hma σ0) hpc1.1 ⟨hpre, by rw [hrdi]; exact he.pos, hF.df⟩)
+  refine Eventually.bind (Spec.apply (hma σ0) hpc1.1 ⟨hpre, by rw [hrdi]; exact he.pos, (by call_rule hF.df)⟩)
     fun st2 ⟨g1, g2, ⟨σ1, g3⟩, g5⟩ ↦ ?_
   rw [hrdi] at g3
   have e : Eff rt S0 σ0 σ1 NoG (Take m0) (if reg st2.data .rax = 0 then [] else

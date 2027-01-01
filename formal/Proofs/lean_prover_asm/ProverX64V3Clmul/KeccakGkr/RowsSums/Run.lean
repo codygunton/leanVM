@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.RowsSums.SlotKit
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Acc
 public import ProverAsm.Runtime.ClaimTls
 public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `rows_and_sums`' claim closures: from their two walks to their contract
@@ -42,6 +43,7 @@ structure Prol.Ok (D : Prol) : Prop where
   regV : ∀ p ∈ D.rg, ∀ x d, p.2 (Cx.withMem x d) = p.2 x
   wordV : ∀ w ∈ D.fw, ∀ x d, w.2 (Cx.withMem x d) = w.2 x
   pos : 16 ≤ D.fsz
+  al : D.fsz % 16 = 0
 
 /-- A claim on the row closure `src`, `n` rows, the constant at `lc`. -/
 structure Fits [Kraken.Labels] (D : Prol) (src : RowSrc) (lc : Label) (n : Nat) (x : Cx) : Prop extends Good x where
@@ -168,7 +170,7 @@ theorem rows_run_of (hD : D.Ok) {rt : Runtime} {S T n : Nat} {tbs : Nat → BitV
   have hrdi1 : reg st1.data .rdi = addrOf (workerId ++ "@TLSLD") := hat.rdi
   refine ⟨⟨fun q hq ↦ hsame q fun hs ↦ hq (.inr (LibcWitness.scratch_scratchRet hs)), hkept⟩, S - D.fsz,
     ⟨by omega, hat.pc, hstk1, hscr1, fun q hq ↦ hidx q (by rw [hrdi1] at hq; exact hq), by rw [hrdi1]; exact fun i hi ↦ hkept _ (hinv.tls.1 i hi),
-      by rw [hrdi1]; exact hn8, hat.df⟩, fun st' d' hback hag hJd ↦ ?_⟩
+      by rw [hrdi1]; exact hn8, (by call_rule hat.df)⟩, fun st' d' hback hag hJd ↦ ?_⟩
   -- the claim's bytes after the call
   have hmine : ∀ q, Mine S (tbs c.worker) (RsRd E src lc) (ownW (slotV E T) (rowsOf E n) c) m q → ¬ scratch st1.data (S - D.fsz) q →
       d'.get? q = st1.data.dmem.get? q := fun q hq hns ↦ (hag q hq).trans (hback.mem q hq hns)

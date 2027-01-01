@@ -31,7 +31,7 @@ one, or the row's directive), `callee` the callee's entry one step later. The pr
 - C12.03: `freeGotReturn`, `reallocGotReturn` (`rt S k n σ m`).
 
 **A contract's row** (C2.05): C12.12 `powersClaimsSafe` (the `g_powers` job trampoline's entry, `rdi` = the job), C12.16 `dbgProfLookup`
-(`std::env::var::inner`'s entry), C12.17:entropy (`hashmap_random_keys`' entry; the theorem has no state premise).
+(`std::env::var::inner`'s entry), C12.17:entropy (`hashmap_random_keys`' entry, in `C12_17_entropy.lean`).
 
 **C12.17:destructor** (`destructorTailReturn rt S k σ m`): a tail `jmp` through the GOT slot of `__cxa_thread_atexit_impl`: `site` and
 `callee` as a call's row.
@@ -166,7 +166,10 @@ def c1217destructor : Row :=
         check := fun c ↦ c.at site fun s ↦ c.onHost fun h ↦ letI : Host := h
           (verdictOf (slotBoundB s l) s!"the slot holds {wordVal s (gotAddr l) 8}", "") }] ++
       rtPreJ site "RtPre" ++ [
-      dfK site "df"] }
+      dfK site "df",
+      { name := "reg", stops := [site]
+        check := fun c ↦ c.at site fun s ↦ c.onHost fun h ↦ letI : Host := h
+          (verdictOf (s.reg .rdx == ProverAsm.Runtime.addrOf ProverAsm.Runtime.dsoHandleWordLabel) s!"rdx = {(s.reg .rdx).toNat}", "the image's word for the handle") }] }
 
 end
 

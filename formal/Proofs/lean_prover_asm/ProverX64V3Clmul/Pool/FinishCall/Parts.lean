@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Pool.FinishCall.Steps
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `finish`'s parts in `segments::run` (x86-64)
@@ -711,7 +713,7 @@ theorem parts_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed co
     omega
   have hsi : (reg st1.data .rsi).toNat = 8 := (congrArg BitVec.toNat (hm1.regs .rsi _ hsi0)).trans rfl
   refine call_leaf (env := env) hpc1 (halloc σ) ⟨hs.callPre h hrsp1 hk01 hso1 pf.sa, by rw [hdi]; omega,
-    ⟨3, by rw [hsi]⟩, hm1.df.trans hdf⟩ ?_
+    ⟨3, by rw [hsi]⟩, .of (by rw [hrsp1, show (C.R - 8#64).toNat = C.R.toNat - 8 by have := h.frame.lo; rw [BitVec.toNat_sub]; simp only [BitVec.toNat_ofNat]; omega]; have := h.al; have := h.frame.lo; omega) (hm1.df.trans hdf)⟩ ?_
   rintro st2 hpc2 hrsp2 ⟨⟨σ', hres⟩, hdf2⟩
   rw [hdi] at hres
   have hrsp2' : reg st2.data .rsp = C.R := by

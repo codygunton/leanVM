@@ -4,7 +4,9 @@ public import ProverAsm.Runtime.X64.AllocStop
 public import ProverAsm.Runtime.X64.Fmt.Kit
 public import ProverAsm.Runtime.X64.PoolInit.Walks
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.X64.StopSite
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `POOL`'s closure with one thread (x86-64)
@@ -64,9 +66,6 @@ structure ClosurePre [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c
 
 /-- `core::option::unwrap_failed`, which the closure calls if its slot is empty. -/
 def unwrapFailedLabel : Label := "_RNvNtCskADBYZwJmSU_4core6option13unwrap_failed"
-
-/-- `alloc::raw_vec::capacity_overflow`. -/
-def capacityOverflowLabel : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec17capacity_overflow"
 
 /-- The least number of threads whose array of `24` bytes a thread exceeds `2 ^ 63 - 1` bytes. -/
 def threadCap : Nat := 384307168202282326
@@ -863,7 +862,7 @@ theorem finish (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st �
       omega
 
 /-- **`malloc(N)`** for the workers' array, called by a run with `n` threads: the block, or `raw_vec::handle_error`. -/
-theorem malloc_step (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st → E st) (hmal : MallocSpec rt Sc) (h : RtPre rt (Sc + 736) σ m) {n N : Nat}
+theorem malloc_step (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st → E st) (hmal : MallocSpec rt Sc) (h : RtPre rt (Sc + 736) σ m) (h16 : (rspOf m).toNat % 16 = 8) {n N : Nat}
     (h0 : 0 < N) (hN : N < 2 ^ 64) {st : MachineState} (hpc : st.pc = Kraken.label! "malloc")
     (hret : retOf st.data = Host.addrOf (k + 35)) (hi : Inv rt Sc σ c P n m σ st.data) (hr : rspOf st.data = fb m)
     (hdi : reg st.data .rdi = BitVec.ofNat 64 N) :
@@ -873,7 +872,7 @@ theorem malloc_step (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop 
         ∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r)) st := by
   have hdn : (reg st.data .rdi).toNat = N := by rw [hdi]; exact toNat_ofNat_lt hN
   refine Eventually.bind (Spec.apply (hmal σ) hpc ⟨rtPre_below h hi.fr hr (Nat.le_refl _),
-    by rw [hdn]; exact h0, hi.df⟩) fun st2 ⟨hpc2, hr2, ⟨σ1, hpost, halt, hh⟩, hdf2⟩ ↦ ?_
+    by rw [hdn]; exact h0, (by call_rule hi.df)⟩) fun st2 ⟨hpc2, hr2, ⟨σ1, hpost, halt, hh⟩, hdf2⟩ ↦ ?_
   rw [hret] at hpc2
   rw [hr] at hr2
   have hng : NoGift σ σ1 st.data := fun q hq ↦ (hpost.2.2.2.2.1 q hq).imp_right fun h ↦ h.elim id False.elim
@@ -885,7 +884,7 @@ theorem malloc_step (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop 
 
 /-- **`posix_memalign(out, 128, 640)`** for the `Pool`, `out` the frame's slot at `248`, called by a run with `n`
 threads: the block at `p`, or `handle_alloc_error`. -/
-theorem posix_step (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st → E st) (hpos : PosixMemalignSpec rt Sc) (h : RtPre rt (Sc + 736) σ m) {n : Nat}
+theorem posix_step (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st → E st) (hpos : PosixMemalignSpec rt Sc) (h : RtPre rt (Sc + 736) σ m) (h16 : (rspOf m).toNat % 16 = 8) {n : Nat}
     {st : MachineState} (hpc : st.pc = Kraken.label! "posix_memalign") (hret : retOf st.data = Host.addrOf (k + 94))
     (hi : Inv rt Sc σ c P n m σ1 st.data) (hr : rspOf st.data = fb m)
     (hdi : reg st.data .rdi = fb m + BitVec.ofNat 64 248) (hsi : reg st.data .rsi = 128#64)
@@ -900,7 +899,7 @@ theorem posix_step (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop s
   have hslot : ∀ i < 8, scratchRet m (Sc + 736) (fb m + BitVec.ofNat 64 248 + BitVec.ofNat 64 i) := fun i hi ↦
     fb_sr h (n := 8) (by decide) (by decide) (inRange_ofNat hi (by omega))
   refine Eventually.bind (Spec.apply (hpos σ1) hpc ⟨⟨rtPre_below h hi.fr hr (Nat.le_refl _), ⟨7, by decide,
-    (congrArg BitVec.toNat hsi).trans (by decide)⟩, ?_, ?_, ?_, ?_, by rw [hdx]; decide⟩, hi.df⟩)
+    (congrArg BitVec.toNat hsi).trans (by decide)⟩, ?_, ?_, ?_, ?_, by rw [hdx]; decide⟩, (by call_rule hi.df)⟩)
     fun st4 ⟨hpc4, hr4, ⟨σ2, halt, hh4⟩, hdf4⟩ ↦ ?_
   · rw [hdi]; exact fun i hi' ↦ hi.fr.off _ (stack_mine h (hslot i hi')).2 (stack_mine h (hslot i hi')).1
   · rw [hdi]; unfold NoWrap; rw [toNat_add_of_lt (by rw [fb_toNat h]; omega), fb_toNat h]; omega
@@ -935,7 +934,7 @@ theorem closure_one_or (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt
   refine Eventually.bind (to_malloc hp hE h) fun st1 hst1 ↦ ?_
   rcases hst1 with hs | ⟨hpc1, hret1, hi1, hr1, hdi1, h141, h151⟩
   · exact .done _ (.inr hs)
-  refine Eventually.bind (malloc_step hp hE.alloc hmal h.rtp (N := 24) (by decide) (by decide) hpc1 hret1 hi1 hr1 hdi1)
+  refine Eventually.bind (malloc_step hp hE.alloc hmal h.rtp h.al (N := 24) (by decide) (by decide) hpc1 hret1 hi1 hr1 hdi1)
     fun st2 hst2 ↦ ?_
   rcases hst2 with hs | ⟨hpc2, hr2, σ1, hi2, hbw, hl1, hsv⟩
   · exact .done _ (.inr hs)
@@ -943,7 +942,7 @@ theorem closure_one_or (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt
     ((hsv .r15 rfl).trans h151)) fun st3 hst3 ↦ ?_
   rcases hst3 with hs | ⟨hpc3, hret3, a⟩
   · exact .done _ (.inr hs)
-  refine Eventually.bind (posix_step hp hE.alloc hpos h.rtp hpc3 hret3 a.inv a.rsp a.rdi a.rsi a.rdx) fun st4 hst4 ↦ ?_
+  refine Eventually.bind (posix_step hp hE.alloc hpos h.rtp h.al hpc3 hret3 a.inv a.rsp a.rdi a.rsi a.rdx) fun st4 hst4 ↦ ?_
   rcases hst4 with hs | ⟨hpc4, hr4, σ2, p, hi4, hpost2, hng2, hhd2, hl2, hout, hal⟩
   · exact .done _ (.inr hs)
   generalize hw : reg st2.data .rax = w at hbw a hl1

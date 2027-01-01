@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.Tramp.Run.Exit
 public import Elf.X64.Sym.Cfg.Call2
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `run`'s trampoline: its calls
@@ -144,7 +145,7 @@ theorem Ok.calleeOk (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64)
 
 /-- **The claim at a call into the allocator**, RSP the frame less `8`. -/
 theorem Ok.heapCall (hx : Ok x) {st : MachineState} (hr : rspOf st.data = x.fr - 8#64)
-    (hk : KeptOff x.Oth x.m0.dmem st.data.dmem) (hdf : st.data.df = false) : HeapCall x.rt x.S x.S' x.m0 st := by
+    (hk : KeptOff x.Oth x.m0.dmem st.data.dmem) (hdf : CallRule st.data) : HeapCall x.rt x.S x.S' x.m0 st := by
   refine ⟨by have := hx.budget; omega, hx.calleeOk hr hk, fun q hq ↦ hx.calleeRet hr hq, hdf⟩
 
 /-- **The finished blocks stay through a call of the allocator.** -/

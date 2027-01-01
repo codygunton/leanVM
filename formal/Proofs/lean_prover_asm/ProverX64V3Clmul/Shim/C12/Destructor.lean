@@ -17,11 +17,11 @@ open Kraken.X64 NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime.Got
 public section
 
 theorem destructorTailReturn_holds [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (m : MachineData) :
-    destructorTailReturn rt S k σ m := fun h _ hd hsl hP hdf =>
+    destructorTailReturn rt S k σ m := fun h _ hd hsl hP hdf hdso =>
   Eventually.step _ (fun st ↦ st = ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩)
     ((got_jmp hd hsl _).2 rfl) fun st hst => by
     subst hst
-    exact ((h σ).apply (s := ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩) rfl ⟨hP, hdf⟩).mono
+    exact ((h σ).apply (s := ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩) rfl ⟨hP, hdf, hdso⟩).mono
       fun _ ⟨h1, h2, ⟨h3, h4⟩, h5⟩ => ⟨h1, h2, h5, h3, h4⟩
 
 end

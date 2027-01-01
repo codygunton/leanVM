@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.EndState
 public import ProverAsm.Runtime.LocalJob
 public import ProverAsm.Runtime.Mono
 public import ProverAsm.Runtime.SegQuiet
+public import ProverAsm.Runtime.SlotJob
 import ProverAsm.Heavy
 
 /-!
@@ -106,7 +107,7 @@ theorem LoneLib.segEnd (L : LoneLib rt tb) {σ₀ : RtState} {G : (BitVec 64 →
     Eventually (step1 Host.exe) (fun st' => ∃ fr, G fr st') st := by
   rcases h with ⟨S, σ, n, hb, hpc, hpre, hdf, -, hpost⟩ |
     ⟨S, σ, n0, hb, hpc, hpre, hl, hmp, hnw, hns, hpos, hdf, -, hpost⟩ |
-    ⟨S, σ, hb, hpc, hpre, hmap, hnw, hdf, -, -, hpost⟩ | ⟨S, σ, hb, hpc, hpre, hdf, -, hpost⟩ |
+    ⟨S, σ, hb, hpc, hpre, hmap, hnw, hdf, -, -, hpost⟩ | ⟨S, σ, hb, hpc, hpre, hdf, hdso, -, hpost⟩ |
     ⟨S, σ, hb, hpc, hpre, hdf, -, -, hpost⟩ | ⟨S, σ, hb, hpc, hpre, hpos, hdf, -, hpost⟩ |
     ⟨S, σ, hb, hpc, hpre, hpos, hdf, -, hpost⟩
   · have F : FreeSpec (rt.at σ₀) S := L.free.up hb.1
@@ -121,7 +122,7 @@ theorem LoneLib.segEnd (L : LoneLib rt tb) {σ₀ : RtState} {G : (BitVec 64 →
     subst e
     exact (F σ m ⟨hpre, hmap, hnw, hdf⟩).monoR fun st' h => ⟨_, hpost st' h⟩
   · have F : CxaThreadAtexitSpec (rt.at σ₀) S := L.cxa.up hb.1
-    exact (call_at (F σ) hpc ⟨hpre, hdf⟩).monoR fun st' h => ⟨_, hpost st' h⟩
+    exact (call_at (F σ) hpc ⟨hpre, hdf, hdso⟩).monoR fun st' h => ⟨_, hpost st' h⟩
   · have F : PosixMemalignSpec (rt.at σ₀) S := L.memalign.up hb.1
     exact (call_at (F σ) hpc ⟨hpre, hdf⟩).monoR fun st' h => ⟨_, hpost st' h⟩
   · have F : MallocSpec (rt.at σ₀) S := L.malloc.up hb.1
@@ -169,9 +170,30 @@ theorem Lone.step (h : Lone D W c m0 [] γ d) (hw : c.worker < D.T) {i : Nat} {s
       rw [← Option.not_isSome, this] at hy
       cases hy
 
+/-- What the claim may write is none of the runtime's memory. -/
+theorem Lone.unown (h : Lone D W c m0 K γ d) (J : LocalJob D True A R W Q n B) (E : LocalJob.EntryOk D)
+    (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) {q : BitVec 64}
+    (hq : jWr D True W c m0 γ q) : ¬ γ.rt.own q := fun ho => by
+  have hs := h.since.own q ho
+  rcases LocalJob.jWr_cases hq with hq | hq | ⟨-, hq⟩ | ⟨b, hb, hq⟩
+  · exact (J.bytes c q hc (.inr hq)).2.2.1 (src_iff.1 hs)
+  · exact E.loc_src (LocalJob.scratch_local hsp hc hq) hs
+  · exact E.cell_src hc.2.2 hq hs
+  · exact (SlotJob.live_plain h.ghost (h.ghost.2.1 _ hc.2.2 b hb) hq).2.1 ho
+
+/-- The claim's footprint is none of the runtime's memory. -/
+theorem Lone.unread (h : Lone D W c m0 K γ d) (J : LocalJob D True A R W Q n B) (E : LocalJob.EntryOk D)
+    (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) {q : BitVec 64}
+    (hq : jRd D True R W c m0 γ q ∨ jWr D True W c m0 γ q) : ¬ γ.rt.own q := by
+  rcases hq with (hq | hq | hq) | hq
+  · exact fun ho => (J.bytes c q hc (.inl hq)).2.2.1 (src_iff.1 (h.since.own q ho))
+  · exact fun ho => E.loc_src (.inr (.inl (.inr ⟨hq.1, c.worker, hc.2.2, hq.2⟩))) (h.since.own q ho)
+  · exact h.unown J E hc hsp hq
+  · exact h.unown J E hc hsp hq
+
 /-- The run from boundary `i`, by the segments left. -/
 theorem LocalJob.lone_from {Stp : MachineState → Prop} (J : LocalJob D True A R W Q n B)
-    (L : LoneLib D.rt (D.tbs c.worker))
+    (L : LoneLib D.rt (D.tbs c.worker)) (E : LocalJob.EntryOk D)
     (hstop : ∀ st, D.stop st → Stp st) (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) :
     ∀ (j i : Nat) (γ : Ghost) (st : MachineState), i + j + 1 = n c → B c m0 i (γ.tok c.worker) st →
       Lone D W c m0 [] γ st.data.dmem → Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ γ' bs,
@@ -188,10 +210,10 @@ theorem LocalJob.lone_from {Stp : MachineState → Prop} (J : LocalJob D True A 
       rw [ite_eq_left hi] at h3
       rw [hi] at h1
       exact .done _ (.inr ⟨γ', bs, h1, h2, h3⟩)
-    refine (L.quiet (J.walk c m0 i γ st hc (by omega) hB h.ghost hsp (fun q h1 h2 => ?_)
+    refine (L.quiet (run_data (J.walk c m0 i γ st hc (by omega) hB h.ghost hsp (fun q h1 h2 => ?_)
       (fun q hq => h.tok hc.2.2 hq)
       (fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) h.since.tls (fun hn => absurd trivial hn)
-      h.since.hole)).bindR
+      h.since.hole) (.of_inv h.ghost.1.1 fun _ => h.unread J E hc hsp))).bindR
         fun s hs => ?_
     · exact ⟨h.since.kept q (fun hx => h2 (src_iff.1 hx)) h1, fun ho => h2 (src_iff.1 (h.since.own q ho)),
         fun hg => h2 (h.gone q hg)⟩
@@ -208,10 +230,10 @@ theorem LocalJob.lone_from {Stp : MachineState → Prop} (J : LocalJob D True A 
       rw [ite_eq_right (by omega)] at h3
       subst h3
       exact ih (i + 1) γ' s (by omega) h1 h2
-    refine (L.quiet (J.walk c m0 i γ st hc (by omega) hB h.ghost hsp (fun q h1 h2 => ?_)
+    refine (L.quiet (run_data (J.walk c m0 i γ st hc (by omega) hB h.ghost hsp (fun q h1 h2 => ?_)
       (fun q hq => h.tok hc.2.2 hq)
       (fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) h.since.tls (fun hn => absurd trivial hn)
-      h.since.hole)).bindR
+      h.since.hole) (.of_inv h.ghost.1.1 fun _ => h.unread J E hc hsp))).bindR
         fun s hs => ?_
     · exact ⟨h.since.kept q (fun hx => h2 (src_iff.1 hx)) h1, fun ho => h2 (src_iff.1 (h.since.own q ho)),
         fun hg => h2 (h.gone q hg)⟩
@@ -324,8 +346,7 @@ theorem Lone.up (h : Lone D W c m0 K γ d) (hT : D.T = 1) (hw : c.worker = 0) {T
 /-- **A claim of a `LocalJob` alone**, for a dispatch of one worker: from the trampoline's entry at `m0`, whose memory
 is the dispatch's, to a stop or to the claim's return. The caller has `T` workers. -/
 theorem LocalJob.lone {Stp : MachineState → Prop} (J : LocalJob D True A R W Q n B) (hT : D.T = 1)
-    (L : LoneLib D.rt (D.tbs c.worker))
-    (E : LocalJob.EntryOk D) (hstop : ∀ st, D.stop st → Stp st) (hc : ClaimOf D.T D.job.tasks c)
+    (L : LoneLib D.rt (D.tbs c.worker)) (E : LocalJob.EntryOk D) (hstop : ∀ st, D.stop st → Stp st) (hc : ClaimOf D.T D.job.tasks c)
     (hpre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0)
     (hsp : rspOf m0 = D.stk c.worker) (hid : D.idsOk → WordAt m0.dmem (D.idAt c.worker) 8 c.worker)
     (hm : m0.dmem = D.mem) {T : Nat} (h0 : 0 < T) (ht : TlsScratch D.σ T D.tbs D.off D.lines D.mem)
@@ -342,7 +363,7 @@ theorem LocalJob.lone {Stp : MachineState → Prop} (J : LocalJob D True A R W Q
   have hB := J.start c m0 (lineTok (D.lines c.worker)) hc hpre hsp hid (fun _ _ => by rw [hm])
     (fun _ _ hq => by rw [hm]; exact hq) ⟨D.lines c.worker, by rw [hm]; exact (E.tls _ hc.2.2).1, rfl⟩
   have hn := J.pos c
-  refine (J.lone_from L hstop hc hsp (n c - 1) 0 (loneGhost D) ⟨m0, D.job.entry⟩ (by omega) hB ⟨by
+  refine (J.lone_from L E hstop hc hsp (n c - 1) 0 (loneGhost D) ⟨m0, D.job.entry⟩ (by omega) hB ⟨by
     show GhostOk D.rt D.T (loneGhost D) m0.dmem
     rw [hm]
     exact g0, by

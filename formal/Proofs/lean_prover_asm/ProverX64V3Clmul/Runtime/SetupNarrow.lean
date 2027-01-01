@@ -47,6 +47,12 @@ theorem PoolInitIn.hole (h : PoolInitIn E rt S tb off) (d : DataMem) : PoolInitI
   exact (h σ0 T m h0).mono fun _ h ↦ h.imp_left fun ⟨hpc, hsp, ⟨σ1, p, wp, h⟩, hdf⟩ ↦
     ⟨hpc, hsp, ⟨_, p, wp, ProverX64V3Clmul.Runtime.poolInitPost_hole hn h⟩, hdf⟩
 
+/-- The same for the named ends of the trusted contract. -/
+theorem PoolInitEnds.hole (h : PoolInitEnds rt S tb off) (d : DataMem) : PoolInitEnds (ProverX64V3Clmul.Runtime.holeRt rt d) S tb off := fun σ T m hm ↦ by
+  obtain ⟨σ0, rfl, h0, hn⟩ := ProverX64V3Clmul.Runtime.poolInitPre_unhole hm
+  exact (h σ0 T m h0).mono fun _ h ↦ h.imp_left fun ⟨hpc, hsp, ⟨σ1, p, wp, h⟩, hdf⟩ ↦
+    ⟨hpc, hsp, ⟨_, p, wp, ProverX64V3Clmul.Runtime.poolInitPost_hole hn h⟩, hdf⟩
+
 /-- **`POOL`'s setup at the build's dispatch**, where the runtime owns the hole too, ends in `Ep` only. -/
 theorem SetupsEnd.hole (hN : SetupsEnd Et Ep rt tb off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off) (hS : rt.budget ≤ S) (h : PoolInitSpec rt S tb off) (d : DataMem) :
     PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) S tb off := (hN.pool hS h (hdk.up hS).pool).hole d

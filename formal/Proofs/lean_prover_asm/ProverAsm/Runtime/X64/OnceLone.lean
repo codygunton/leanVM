@@ -102,7 +102,7 @@ theorem AllocCall.entry (hr : rspOf m' = rspOf m) (h : AllocCall rt S tb R W m b
   cases h with
   | pause h => exact .pause fun d' hd ↦ h d' (by rw [← er]; exact hd)
   | tls h pc idx nw k => exact .tls (hc h) pc idx nw fun st' h1 h2 ↦ k st' (cb h1) h2
-  | cxa h pc k => exact .cxa (hc h) pc fun st' h1 ↦ k st' (cb h1)
+  | cxa h pc dso k => exact .cxa (hc h) pc dso fun st' h1 ↦ k st' (cb h1)
   | malloc h pc pos k => exact .malloc (hc h) pc pos fun st' bs' h1 h2 ↦ k st' bs' (cb h1) (h2.imp_right (.imp_left nb))
   | calloc h pc pos k => exact .calloc (hc h) pc pos fun st' bs' h1 ↦ k st' bs' ⟨cb h1.1, h1.2.imp_right (.imp_left nb)⟩
   | memalign h pc al pos nw out k =>
@@ -427,12 +427,12 @@ theorem OnceGo.lone {End : List Blk → MachineState → Prop} (L : LoneLib rt t
         CellOk O k rt S σ0 R W m0 pub' md' st'.data ∧ md'.open? = none ∧ End bs' st') st
   | 0, bs, pub, md, σ, st, h, hc, hg => by
     rw [OnceGo] at hg
-    refine (L.quiet hg).monoR fun st1 h1 ↦ h1.imp_right fun ⟨hr, ho, he⟩ ↦ ?_
+    refine (L.quiet (run_data hg (.of_inv (h.here h0 hc).start.body.at_.1 fun q hq ↦ ((h.here h0 hc).start.rd (h.here h0 hc) (hq.elim id (fun h ↦ h.elim (fun h ↦ .inr (.inl h)) fun h ↦ h.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inr (.inr (.inr h)))))).2))).monoR fun st1 h1 ↦ h1.imp_right fun ⟨hr, ho, he⟩ ↦ ?_
     obtain ⟨h', hc'⟩ := h.next h0 hc ((h.here h0 hc).start.ran (h.here h0 hc) hr)
     exact ⟨σ, bs, pub, md, h', hc', ho, he⟩
   | n + 1, bs, pub, md, σ, st, h, hc, hg => by
     rw [OnceGo] at hg
-    refine (L.quiet hg).bindR fun st1 h1 ↦ ?_
+    refine (L.quiet (run_data hg (.of_inv (h.here h0 hc).start.body.at_.1 fun q hq ↦ ((h.here h0 hc).start.rd (h.here h0 hc) (hq.elim id (fun h ↦ h.elim (fun h ↦ .inr (.inl h)) fun h ↦ h.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inr (.inr (.inr h)))))).2))).bindR fun st1 h1 ↦ ?_
     rcases h1 with h1 | ⟨hr, hcall⟩
     · exact .done _ (.inl h1)
     have H := h.here h0 hc

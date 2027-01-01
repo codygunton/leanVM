@@ -768,6 +768,7 @@ def RtCallIn [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m m') ∧
       m'.df = false) m st' → post st') ∨
   (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "__cxa_thread_atexit_impl" ∧ RtPre rt S σ m ∧ CallRule m ∧
+    reg m .rdx = addrOf dsoHandleWordLabel ∧
     (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       HoleKept m m') ∧ m'.df = false) m st' → post st') ∨

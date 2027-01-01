@@ -56,7 +56,7 @@ structure TlsAt [Kraken.Labels] (rt : Runtime) (S S' : Nat) (R : BitVec 64 → P
   idx : ∀ q, InRange (reg st.data .rdi) 16 q → R q
   mapped : Mapped st.data.dmem (reg st.data .rdi) 16
   noWrap : NoWrap (reg st.data .rdi) 16
-  df : st.data.df = false
+  df : CallRule st.data
 
 /-- **What the claim knows when the call at `st` has returned** to `st'`: RAX is the address of the thread's variable, and
 its own bytes are as they were, off the callee's stack. -/

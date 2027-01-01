@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.X64.FinishGrow
 public import ProverAsm.Runtime.X64.RtCall
 public import ProverAsm.Runtime.RtTail
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A function with an `out` at RDI that calls the runtime through its GOT slots
@@ -39,7 +40,7 @@ runtime's precondition; `out`'s 24 bytes data memory, not wrapping, apart from t
 runtime's and apart from its GOT slots. -/
 def OutPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let out := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
+  CallRule m ∧ RtPre rt S σ m ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
     Apart out 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
     (∀ i < 24, ¬σ.own (out + BitVec.ofNat 64 i)) ∧ GotApart out 24
 
@@ -283,7 +284,7 @@ theorem entry_at (ret : Nat) (hs : syms.Sublist runtimeSyms) (hpre : OutPre rt S
     (ro := gotRo 1 syms.length) hwf
     (entryGot_words (rest := [(5, 24)]) (ret := ret) (k := k)
       (fun _ hl _ hi => (got hs hpre).1.byte hl hi))
-    (fun _ _ _ hr i hi => (regions_ent hs hpre hS (entry_regions ret m0) hr).2 i hi |>.2) hpre.1
+    (fun _ _ _ hr i hi => (regions_ent hs hpre hS (entry_regions ret m0) hr).2 i hi |>.2) hpre.1.df
 
 /-! ## The runtime across the cuts -/
 

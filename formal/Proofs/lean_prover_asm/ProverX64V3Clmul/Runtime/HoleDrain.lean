@@ -46,7 +46,7 @@ variable [Host] {rt : Runtime} {σ : RtState} {d0 : DataMem} {tb : BitVec 64} {o
 
 theorem rtCallIn_unhole {P : MachineState → Prop} (hi : rt.Inv σ st.data.dmem) (h : RtCallIn ((holeRt rt d0).at (withHole σ d0)) tb Rd Wr st P) :
     RtCallIn (rt.at σ) tb Rd Wr st P := by
-  rcases h with ⟨S, σ1, ⟨hb, h1⟩, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ1, ⟨hb, h1⟩, h2, h3, h4, h5, h⟩ | ⟨S, σ1, ⟨hb, h1⟩, h2, h3, h4, h5, h6, h⟩ |
+  rcases h with ⟨S, σ1, ⟨hb, h1⟩, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ1, ⟨hb, h1⟩, h2, h3, h4, hd, h5, h⟩ | ⟨S, σ1, ⟨hb, h1⟩, h2, h3, h4, h5, h6, h⟩ |
     ⟨S, σ1, ⟨hb, h1⟩, h2, h3, h4, h5, h6, h⟩ | ⟨S, σ1, ⟨hb, h1⟩, h2, h3, h4, h5, h6, h⟩
   · obtain rfl : σ1 = withHole σ d0 := h1
     obtain ⟨hp, hn⟩ := rtPre_unhole hi h3
@@ -54,7 +54,7 @@ theorem rtCallIn_unhole {P : MachineState → Prop} (hi : rt.Inv σ st.data.dmem
       h st' ⟨a, b, ⟨withHole σ2 d0, rtPost_hole (rt := rt) c hn g, e, f, g⟩, i⟩⟩
   · obtain rfl : σ1 = withHole σ d0 := h1
     obtain ⟨hp, hn⟩ := rtPre_unhole hi h3
-    exact .inr (.inl ⟨S, σ, ⟨hb, rfl⟩, h2, hp, h4, h5, fun st' ⟨a, b, ⟨σ2, c, e, g⟩, i⟩ ↦
+    exact .inr (.inl ⟨S, σ, ⟨hb, rfl⟩, h2, hp, h4, hd, h5, fun st' ⟨a, b, ⟨σ2, c, e, g⟩, i⟩ ↦
       h st' ⟨a, b, ⟨withHole σ2 d0, rtPost_hole (rt := rt) c hn g, e, g⟩, i⟩⟩)
   · obtain rfl : σ1 = withHole σ d0 := h1
     obtain ⟨h3, k1, k2, k3, k4, k5⟩ := h3
@@ -234,7 +234,8 @@ theorem safe_unhole (hi : D.rt.Inv D.σ D.mem) (hl : ∀ q, D.Local q → (D.mem
     intro x C w r k h hr hk
     obtain ⟨hw, hrv⟩ := h.run w r hr
     have g := (S.good x _ h.inv).2 w r hr
-    refine (run_kept (rt := D.rt) (S.move x _ w r k h.inv hr hk)).monoR fun st ⟨hs, hso, hkp⟩ ↦ hs.imp_right fun hs ↦ ?_
+    refine (run_kept (rt := D.rt) (run_data (run_loose (S.move x _ w r k h.inv hr hk) (Nat.le_refl _))
+      (.of_inv (D.rt.inv_frame _ _ _ h.rtInv fun q ho ↦ (hrv q).1 fun hq ↦ (h.loc q hq).2.1 ho) fun q hq ho ↦ (g.1 q hq).2.1 (.inl ho)))).monoR fun st ⟨hs, hso, hkp⟩ ↦ hs.imp_right fun hs ↦ ?_
     have hI : D.rt.Inv C.gh.rt st.data.dmem := D.rt.inv_frame _ _ _ h.rtInv fun q ho ↦
       (hso q fun hq ↦ (g.1 q (.inr hq)).2.1 (.inl ho)).trans ((hrv q).1 fun hq ↦ (h.loc q hq).2.1 ho)
     refine SegEnd.mono (fun _ _ h ↦ h) (fun _ _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) ?_

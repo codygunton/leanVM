@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopFree
 public import ProverX64V3Clmul.KeccakGkr.Prove.WalksLoop
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Witness::prove`'s layer loop: the result moved into the claim (x86-64)
@@ -63,7 +65,7 @@ theorem fa_mapped (he : Entry c) {d : DataMem} (hk : KeptRel (rtRel (RelC c)) c.
 /-- **The result moved into the claim**: from a loop cut `A` with no old block left, its leaf
 calling `memcpy(claim, result, 456)` with the step counted, writing only the return address, to
 `c1990`. -/
-theorem loop_copy {rt : Runtime} (he : Entry c) (hmc : MemcpySpec rt c.S) {A : Cut2} (hAc : DropCut A)
+theorem loop_copy (he : Entry c) (hmc : MemcpySpec c.rt c.S) {A : Cut2} (hAc : DropCut A)
     {ob : (Nat → BitVec 64) → List Region} {g : Nat → BitVec 64} {st : MachineState}
     (hob : ob g = []) (hA : At2 k c.m0 2008 (OutT c) NoH A (LoopB c pl ob) g st (rtRel (RelC c)))
     {S : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
@@ -108,9 +110,13 @@ theorem loop_copy {rt : Runtime} (he : Entry c) (hmc : MemcpySpec rt c.S) {A : C
   have hrsp8 : rspOf st1.data = fa c 8 := by
     show st1.data.regs.get64 .rsp = _
     rw [hm.regs .rsp _ hrsp]; exact eval_ptr hb0' 8
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data c.S ∧ st1.data.df = false := by
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data c.S ∧ DataRule c.rt (CopyMem c.S st1.data) st1.data := by
     refine ⟨⟨⟨Nat.zero_le _, by rw [hrsp8, toNat_add_ofNat _ _ (by omega)]; omega, ?_⟩, ?_, ?_,
-      ?_, ?_, ?_, ?_⟩, hpre.1, hdf1⟩
+      ?_, ?_, ?_, ?_⟩, hpre.1, .of_rt (by call_rule hdf1) hpre fun q hq ho ↦ (he.born_off (hrun1.frame.2.2.2.2.1 q ho)).1 (by
+        rw [hdst, hn456] at hq
+        obtain ⟨i, hi, rfl⟩ : ∃ i < 456, q = fa c 1048 + BitVec.ofNat 64 i := ⟨_, hq, by
+          rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
+        rw [add_add_ofNat]; exact he.frame_stack (by omega))⟩
     · rw [hrsp8, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact fa_mapped he hk01 (by norm_num)
     · rw [hdst, hn456]; exact fa_mapped he hk01 (by norm_num)

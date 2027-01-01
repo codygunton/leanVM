@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 /-!
 # The conditions of the two setups in a process with no pool, and their named ends (x86-64)
 
-A first call of the prover sets up `TOPOLOGY` and `POOL`. The trusted contracts let each setup stop at any stop entry. `SetupConditions` lists what the named ends take, in two groups:
+A first call of the prover sets up `TOPOLOGY` and `POOL`. The trusted contract lets the setup of `TOPOLOGY` stop at any stop entry, and gives `POOL`'s six named ends (`PoolInitEnd`). `SetupConditions` lists what the named ends take, in two groups:
 
 - `SetupSystem`, **the system**, on the possible runs from each entry of a setup that a run from `s0` comes to. For `TOPOLOGY`'s entry: no range of `2 ^ 61` bytes of memory, no range of `2 ^ 56` CPUs in the kernel's list. For `POOL`'s entry: fewer than
   `2 ^ 56` processors, thread ids left, a thread's attributes taken. Nothing is asked of the states before a setup, nor of a run that calls none (`SetupSystem.of_runs`: the same conditions on all runs from `s0` give it);

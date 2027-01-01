@@ -138,10 +138,10 @@ theorem vtable_prot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
   have hin' : InRange (addrOf v.1) (vtableCall + 8) q := by
     rw [e, add_ofNat_add]
     exact ProverAsm.Runtime.inRange_add (by omega)
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, hsp, -⟩ := id h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsp, -⟩ := id h
   refine ⟨⟨?_, hm, fun hs ↦ hsp _ hs ⟨_, List.mem_append_left _ hr, hin'⟩⟩, _, hr, hin'⟩
-  obtain ⟨i, hi, e'⟩ := Fragment.off_of_inRange (hreg _ hr).1.1 hin'
-  have ho : ¬ σ0.own (addrOf v.1 + BitVec.ofNat 64 i) := (hreg _ hr).2.1 i hi
+  obtain ⟨i, hi, e'⟩ := Fragment.off_of_inRange (h.regionEntry hr).1.1 hin'
+  have ho : ¬ σ0.own (addrOf v.1 + BitVec.ofNat 64 i) := (h.regionEntry hr).2.1 i hi
   have e' : q = addrOf v.1 + BitVec.ofNat 64 i := e'
   rwa [← e'] at ho
 
@@ -158,9 +158,8 @@ theorem vtable_start (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
       (by decide) hf) hrs
   have hstk : StackOk m0 S := h.2.2.2.1.1
   obtain ⟨r, hr, hin'⟩ := hrs
-  obtain ⟨-, -, hF, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -⟩ := h
-  exact ⟨Fragment.not_scratchRet_of_offStack hstk (hreg _ hr).1 hin', hP, fun hx ↦
-    (hF.sharedApart.2.2.2.1 q hx).2.2.2
+  exact ⟨Fragment.not_scratchRet_of_offStack hstk (h.regionEntry hr).1 hin', hP, fun hx ↦
+    (h.2.2.1.sharedApart.2.2.2.1 q hx).2.2.2
       ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ hr)), hin'⟩, hfr⟩
 
 /-- **A byte of the frame's slot, or one that the runtime could change, is off the read-only bytes of a dispatch.** -/
@@ -322,7 +321,7 @@ theorem job_place (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     exact prot_off_job h hS hps hJ hj (prot_frame h hS hfr)
       (apart hq (by omega) h0 (.inr hn) (by decide) (by decide))
       fun hx ↦ apart hq (by omega) h0 (by omega) (by decide) (by decide) (read_frame h hR hfr hrs hx)
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, hap, -⟩ := id h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hap, -⟩ := id h
   refine ⟨fun _ hi _ hq hf ↦ cell_not_rtMem h hi hq (hj _ hf).1, fun q hq ↦ ?_, fun q hq ↦ ⟨win hv hq, fun hx ↦ ?_⟩,
     fun v hv q hq ↦ win (List.mem_append_right _ hv) hq, fun q hq ↦ ?_, fun q hq ↦ ?_, hin,
     fun l hl q hq hf ↦ ?_⟩
@@ -331,7 +330,7 @@ theorem job_place (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     refine ⟨fun hx ↦ h1 (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd hx), h2.not_own hrt, ?_, h2.not_scratch hrt,
       fun hx ↦ h3 (used_start hrt hx), fun hx ↦ rtMem_not_prot (keep_heap_src hps hJ hx) h2,
       fun hx ↦ rtMem_not_prot (hj _ hx).1 h2⟩
-    exact fun l hl k hk hx ↦ (hreg _ hr).2.2 l hl k hk (by rw [BarFix.one hx]; exact hin)
+    exact fun l hl k hk hx ↦ (h.regionEntry hr).2.2 l hl k hk (by rw [BarFix.one hx]; exact hin)
   · rw [h8] at hx
     exact (vtable_start h hv hq).2.2.2 (Nat.lt_of_lt_of_le hx (by decide))
   · rw [hdi] at hq

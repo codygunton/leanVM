@@ -76,7 +76,7 @@ theorem Pre.handTasks_le [Kraken.Labels] {c : Call} (hp : Pre c) :
     c.a.windowRows / 2 ^ c.a.blockLog c.T ≤ 2 ^ 62 := by
   obtain ⟨ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hR, -⟩ := hp.args
   have hnw : NoWrap c.a.w (8 * (c.a.windowRows * c.a.numNtts)) :=
-    (hR.1 (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) (by simp [TransformArgs.regions])).1.1
+    (hR.entry (r := (c.a.w, 8 * (c.a.windowRows * c.a.numNtts))) (by simp [TransformArgs.regions])).1.1
   have h1 : c.a.windowRows ≤ c.a.windowRows * c.a.numNtts := Nat.le_mul_of_pos_right _ hp.num_pos
   refine Nat.le_trans (Nat.div_le_self _ _) (Nat.le_trans h1 ?_)
   unfold NoWrap at hnw

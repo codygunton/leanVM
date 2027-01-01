@@ -94,8 +94,12 @@ def commitFrame (s : Stop) : List (BitVec 64 × Nat) :=
   [(0, 8), (80, 8), (96, 8), (104, 8), (112, 8), (120, 8), (144, 8), (160, 8), (192, 8), (240, 40), (296, 8), (320, 72), (480, 328),
     (1264, 40), (1344, 328), (1712, 48)].map fun r ↦ (s.frameAt r.1, r.2)
 
-/-- `CommitPre`'s read-only regions but the round constants. -/
+/-- `CommitPre`'s read-only regions but the round constants: the tables and the vtables. -/
 def commitRo [Kraken.Labels] : List (BitVec 64 × Nat) := tableRegions commitTables ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables))
+
+/-- `CommitPre`'s `ro`, the regions that no code writes. -/
+def commitRoAreas : Areas := fun h _ ↦ letI : Host := h
+  commitRo ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
 
 /-- `CommitPre`'s `rs`. -/
 def commitAreas : Areas := fun h s ↦ letI : Host := h
@@ -106,7 +110,7 @@ def commitPrePremises (pre e : String) (S : Nat) : List Premise :=
   let frame : Areas := fun _ s ↦ commitFrame s; let all : Areas := fun h s ↦ commitAreas h s ++ commitFrame s
   [ atStop e (pre ++ "df") dfB fun _ ↦ "df is set",
     atStop e (pre ++ "eq_hMod") (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 0)) frameText,
-    fragmentFramePremise (pre ++ "FragmentFrame") e S 2888 all fun _ _ ↦ [],
+    fragmentFramePremise (pre ++ "FragmentFrame") e S 2888 all commitRoAreas,
     rtPrePremise (pre ++ "RtPre") e S,
     poolReadyPremise (pre ++ "PoolReady") e,
     atStop e (pre ++ "liveIn") (fun s ↦ fits s.dataRegions && decide (s.reg .rbp = BitVec.ofNat 64 (2 ^ 61 - 1) ∧ s.frameWord 920 = 2 ^ 63 - 8 ∧
@@ -123,7 +127,7 @@ def commitPrePremises (pre e : String) (S : Nat) : List Premise :=
     { name := pre ++ "exists", stops := [e], check := fun c ↦ c.at e fun s ↦
         let n := s.frameWord 1840; let q := 2 ^ (s.frameWord 1992 - 6)
         (verdictOf (decide (s.frameWord 1992 ≤ 64) && decide (n = n / q * q ∧ 1 ≤ n / q ∧ n / q ≤ 64)) (frameText s), s!"nLanes = {n / q}; {frameText s}") },
-    regionsPremise (pre ++ "Regions") e S commitAreas,
+    regionsRoPremise (pre ++ "RegionsRo") e S (fun _ s ↦ commitMsg s :: commitResults s) commitRoAreas,
     mappedPremise (pre ++ "forall") e fun _ s ↦ commitResults s,
     mappedPremise (pre ++ "forall#2") e frame,
     apartPremise (pre ++ "RegionsApart") e frame commitAreas,

@@ -17,8 +17,8 @@ that it passed (`StopAt`), with no place from the last cut up to the stop at the
 **Premises left.**
 - *Linked file:* the two checks `structuralOkExt` and `proverFileOk` (that the real file passes them is not shown) and the loader's rule
   (`BytesLoaded`).
-- *Runtime:* the process at the call (`ProcessAt`), the library's contracts (`RuntimeContracts`), `DfKept` (a process with glibc 2.44 does not
-  meet it), `getenv` of `DBG_PROF` (`GetenvDbgProfSpec`), the stacks `max (budget + 128448) (2 * budget + 9936) ≤ b.S` and
+- *Runtime:* the process at the call (`ProcessAt`), the library's contracts (`RuntimeContracts`), `LibDf` (only `bcmp` and the two setups
+  return with the direction flag clear), `getenv` of `DBG_PROF` (`GetenvDbgProfSpec`), the stacks `max (budget + 128448) (2 * budget + 9936) ≤ b.S` and
   `budget + 51888 ≤ Sw`, and the random keys for memory with the 16 bytes of the path's constant at `.LCPI1124_0` (`RandomStateMasked`, open: a
   contract of the library that no proof discharges), which have no end for a refused request for random bytes. `RandomStateSpec`, which asks
   the keys also from memory without those bytes, is not a premise: there the pinned code panics (`RandomStateFalse.not_randomStateSpec`).
@@ -71,7 +71,7 @@ def BuildOnLoaded : Prop :=
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
       -- The library's contracts and the stacks.
-      (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
+      (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
       -- The random keys, for memory with the path's constant. There is no end for a refused request for random bytes.
       (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)

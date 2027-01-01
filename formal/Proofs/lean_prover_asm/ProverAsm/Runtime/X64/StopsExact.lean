@@ -136,7 +136,19 @@ private def apartSecs : List (FlatSec Instr ConstExpr) := stopEntries.zipIdx.map
 /-- The same, but `raw_vec::capacity_overflow` (entry 7) is at the address of `raw_vec::handle_error` (entry 8). -/
 private def aliasSecs : List (FlatSec Instr ConstExpr) := stopEntries.zipIdx.map fun e ↦ bareSec e.1 (4096 + 16 * if e.2 = 7 then 8 else e.2)
 
+/-- Each pool end at an address of its own. -/
+private def endApartSecs : List (FlatSec Instr ConstExpr) := poolEnds.zipIdx.map fun e ↦ bareSec e.1 (4096 + 16 * e.2)
+
+/-- The same, and another label, `pause`, at the address of the first pool end. -/
+private def endAliasSecs : List (FlatSec Instr ConstExpr) := endApartSecs ++ [bareSec "pause" 4096]
+
 public section
+
+/-- **`endsApart` refuses a second label at the address of one of the three pool ends, and `structuralOkExt` does not.** `X` has each of `poolEnds` at an address of its own, and passes both; `Y` has `pause` too, at the address of the first, and
+passes `structuralOkExt` only. -/
+theorem ends_alias_refused : ∃ (spec : X64ElfSpec) (lay : X64ElfLayout) (X Y : List (FlatSec Instr ConstExpr)),
+    (lay.structuralOkExt spec X = true ∧ endsApart spec lay X = true) ∧ (lay.structuralOkExt spec Y = true ∧ endsApart spec lay Y = false) :=
+  ⟨⟨[], [], [], [], fun _ ↦ false⟩, ⟨[], [], [], []⟩, endApartSecs, endAliasSecs, by decide +kernel, by decide +kernel⟩
 
 /-- **`stopsApart` refuses two stop entries at one address, and `structuralOkExt` does not.** `X` has each stop entry at an address of its own, and passes both. `Y` has all of them too, each at `X`'s address but one entry `s`, which is at the address of
 another entry `l`: it passes `structuralOkExt`, and `stopsApart` refuses it. This says nothing of `proverFileOk`. -/
@@ -156,3 +168,4 @@ end ProverAsm.Runtime.X64
 #guard_axioms ProverAsm.Runtime.X64.exact_on_path
 #guard_axioms ProverAsm.Runtime.X64.real_ne
 #guard_axioms ProverAsm.Runtime.X64.alias_refused
+#guard_axioms ProverAsm.Runtime.X64.ends_alias_refused

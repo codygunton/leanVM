@@ -2,9 +2,11 @@ module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Iv.StepB
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Iv.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Program::new`'s IV phase: `keccak_hash`
@@ -108,7 +110,7 @@ theorem mc_kh (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hkh : Kecc
     unfold NoWrap; rw [hx464]; omega
   have hrt1 := rtPre_call hpre hS hB1.1 hk0 hrsp
   have hPc : KeccakHashPre rt Sc σ1 (ivIn r.prog) st1.data := by
-    refine ⟨hrt1, hm.df.trans hdf0, hrdx, by rw [hrsi]; exact hbs1, fun q hq => ?_, ?_, ?_, ?_⟩
+    refine ⟨hrt1, (by call_rule hm.df.trans hdf0), hrdx, by rw [hrsi]; exact hbs1, fun q hq => ?_, ?_, ?_, ?_⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl <;> dsimp only
       · rw [hout]

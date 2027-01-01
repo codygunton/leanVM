@@ -2,7 +2,9 @@ module
 
 public import ProverAsm.Runtime.X64.FinishGrowAlloc
 public import ProverAsm.Runtime.X64.GrowOne
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `RawVec<T>::grow_one` in a claim, every copy
@@ -151,7 +153,7 @@ theorem call_go {al j : Nat} {PF : (BitVec 64 → Prop) → (BitVec 64 → Prop)
     rw [hnb, hncap]
     exact Nat.le_trans (by decide) (Nat.mul_le_mul hsz (Nat.le_max_right (2 * h.cap.toNat) 4))
   have hbase : FgBase size Sf (fun _ ↦ False) (InRange (reg st1.data .rdi) 24) cs st1.data := by
-    refine ⟨hm.df.trans I.df, callee_stackOk hst hS hsp fun q hq ↦ hk1 q (stack_mapped hst hq), ?_, fun i hi ↦
+    refine ⟨(by call_rule hm.df.trans I.df), callee_stackOk hst hS hsp fun q hq ↦ hk1 q (stack_mapped hst hq), ?_, fun i hi ↦
       hk1 _ (stack_mapped hst (outS _ (inRange_base_add hi))), hnw, fun q hq ↦ ⟨hq, fun hs ↦ ?_, fun l hl hs ↦
         (I.got l hl).2.2 q hs (outS q hq)⟩, ?_, fun q hq hr ↦ I.off q hq (hin.rd_in (cs := []) hr)⟩
     · intro l hl

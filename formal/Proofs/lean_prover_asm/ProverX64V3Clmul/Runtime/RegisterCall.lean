@@ -22,8 +22,8 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **At `__cxa_thread_atexit_impl`'s entry**, reached by `register`'s tail call from its entry `m`: the runtime's
-precondition for `S` bytes of stack, the entry's RSP, return address and callee-saved registers, and memory changed only
-in the 56 bytes below RSP. -/
+precondition for `S` bytes of stack, the entry's RSP, return address and callee-saved registers, the image's word for the
+handle in RDX, and memory changed only in the 56 bytes below RSP. -/
 structure CxaCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) (st : MachineState) :
     Prop where
   pc : st.pc = Kraken.label! "__cxa_thread_atexit_impl"
@@ -33,6 +33,7 @@ structure CxaCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : M
   saved : Saved m st.data
   same : SameOutside m.dmem st.data.dmem (InRange (rspOf m - 56#64) 56)
   df : st.data.df = false
+  dso : reg st.data .rdx = addrOf dsoHandleWordLabel
 
 end
 
@@ -117,7 +118,7 @@ theorem register_call (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S : Na
     (fun _ h ↦ by rw [tail_exit] at h; cases h) hm1 (fun r b n hb i hi ↦ (hRd r b n hb i hi).1)
     fun r b n hb hr i hi ↦ (hRd r b n hb i hi).2 hr) fun st2 ⟨hm2, hpc2⟩ ↦ ?_
   rw [tail_exit] at hpc2
-  obtain ⟨hrsp, hrdi, hrsi⟩ := tail_regs
+  obtain ⟨hrsp, -, -, hrdx⟩ := tail_regs
   -- What the pushes wrote: the 56 bytes below RSP.
   have hso : SameOutside m.dmem st2.data.dmem (InRange (rspOf m - 56#64) 56) := by
     intro q hq
@@ -136,7 +137,7 @@ theorem register_call (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S : Na
   have hret : retOf st2.data = retOf m := retOf_congr hrsp2 fun j hj ↦ hso _ fun h ↦ by
     unfold InRange at h
     bv_omega
-  exact .done _ ⟨hpc2, hpre, hrsp2, hret, hsv, hso, hm2.df.trans hdf⟩
+  exact .done _ ⟨hpc2, hpre, hrsp2, hret, hsv, hso, hm2.df.trans hdf.df, hm2.regs .rdx _ hrdx⟩
 
 end
 

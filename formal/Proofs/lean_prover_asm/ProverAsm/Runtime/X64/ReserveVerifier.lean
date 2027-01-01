@@ -4,9 +4,11 @@ public import ProverAsm.Runtime.X64.Reserve
 public meta import ProverAsm.Runtime.X64.Reserve
 public import ProverAsm.Runtime.X64.AllocStop
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveVerifier
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
 import ProverAsm.Heavy
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveVerifier
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `do_reserve_and_handle` of the verifier, by its cuts
@@ -280,7 +282,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k)
   have hFg : FinishGrow.FgPre rt Sf size σ0 st1.data := by
     have hrsf : (rspOf st1.data - BitVec.ofNat 64 Sf).toNat = (rspOf m0).toNat - 48 - Sf := by
       rw [hrsp, rsp_sub (by rw [h48]; omega), h48]
-    refine ⟨hm.df.trans hA.p, hPc, by rw [hr8]; decide, hr9, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨(by call_rule hm.df.trans hA.p), hPc, by rw [hr8]; decide, hr9, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hold1]
       exact fun b hb => ⟨(hpre.2.2.2.2.1 b hb).1, fun i hi => hk1 _ ((hpre.2.2.2.2.1 b hb).2.1 i hi),
         (hpre.2.2.2.2.1 b hb).2.2⟩

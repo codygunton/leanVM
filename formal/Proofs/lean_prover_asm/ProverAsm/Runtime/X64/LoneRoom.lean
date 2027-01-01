@@ -93,7 +93,7 @@ theorem RoomLib.segEnd (L : RoomLib rt R tb) {σ₀ : RtState} {C a r : Nat}
     refine ⟨_, σ', hpost st' ⟨h1, h2, ⟨σ', hc.imp (fun ⟨x, y, z⟩ => ⟨x, RtPostRel.weak (hw r) y, z⟩)
       fun ⟨x, y, z⟩ => ⟨x, RtPostRel.weak (hw r) y, z⟩, hh⟩, h4⟩, L.mono ha _ _ ?_⟩
     exact hc.elim (fun h => h.2.1.2.1) fun h => h.2.1.2.1
-  · rcases h with ⟨S, σ, ⟨hb, e⟩, hpc, hpre, hmap, hnw, hdf, -, -, hpost⟩ | ⟨S, σ, ⟨hb, e⟩, hpc, hpre, hdf, -, hpost⟩
+  · rcases h with ⟨S, σ, ⟨hb, e⟩, hpc, hpre, hmap, hnw, hdf, -, -, hpost⟩ | ⟨S, σ, ⟨hb, e⟩, hpc, hpre, hdf, hdso, -, hpost⟩
     · obtain rfl : σ = σ₀ := e
       have F : TlsGetAddrSpec (R r) S tb := (L.tls r).up hb
       obtain ⟨m, pc⟩ := st
@@ -106,7 +106,7 @@ theorem RoomLib.segEnd (L : RoomLib rt R tb) {σ₀ : RtState} {C a r : Nat}
       exact ⟨_, σ', hpost st' ⟨h1, h2, ⟨σ', RtPostRel.weak (hw r) hp, h3⟩, h4⟩, L.mono ha _ _ hp.2.1⟩
     · obtain rfl : σ = σ₀ := e
       have F : CxaThreadAtexitSpec (R r) S := (L.cxa r).up hb
-      refine (call_at (F σ) hpc ⟨RtPre.inv hpre hI, hdf⟩).monoR fun st' h => ?_
+      refine (call_at (F σ) hpc ⟨RtPre.inv hpre hI, hdf, hdso⟩).monoR fun st' h => ?_
       obtain ⟨h1, h2, ⟨σ', hp, h3⟩, h4⟩ := h
       exact ⟨_, σ', hpost st' ⟨h1, h2, ⟨σ', RtPostRel.weak (hw r) hp, h3⟩, h4⟩, L.mono ha _ _ hp.2.1⟩
   · obtain rfl : σ = σ₀ := e
@@ -149,17 +149,6 @@ theorem segPost_imp {U : Prop} {i : Nat}
     (h : SegPost D U A W Q n B c m0 i γ st fr st') : SegPost D U A W Q n B' c m0 i γ st fr st' :=
   let ⟨γ', bs, h1, h2⟩ := h
   ⟨γ', bs, hB _ h1, h2⟩
-
-/-- The claim's footprint is none of the runtime's memory. -/
-theorem Lone.unown (h : Lone D W c m0 K γ d) (J : LocalJob D True A R W Q n B) (E : LocalJob.EntryOk D)
-    (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) {q : BitVec 64}
-    (hq : jWr D True W c m0 γ q) : ¬ γ.rt.own q := fun ho => by
-  have hs := h.since.own q ho
-  rcases LocalJob.jWr_cases hq with hq | hq | ⟨-, hq⟩ | ⟨b, hb, hq⟩
-  · exact (J.bytes c q hc (.inr hq)).2.2.1 (src_iff.1 hs)
-  · exact E.loc_src (LocalJob.scratch_local hsp hc hq) hs
-  · exact E.cell_src hc.2.2 hq hs
-  · exact (SlotJob.live_plain h.ghost (h.ghost.2.1 _ hc.2.2 b hb) hq).2.1 ho
 
 /-- The run from boundary `i`, by the segments left. -/
 theorem LocalJob.lone_room_from (J : LocalJob D True A R W Q n B) (L : RoomLib D.rt Rm (D.tbs c.worker))

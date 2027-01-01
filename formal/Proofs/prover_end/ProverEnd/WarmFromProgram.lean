@@ -110,7 +110,7 @@ theorem set_execution_from_program_on (shape : CallShape)
     (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    ∃ n, Met e (@ProgramRunEnd shape _ true (fun _ ↦ False) AtStop Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n := by
+    ∃ n, Met e (@ProgramRunEnd shape _ true (fun _ ↦ False) (ProverX64V3Clmul.Execute.ExecOnce.PoolStops (progCtx k rt T σ m) tb off) Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n := by
   let := shape
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC (.of_contracts hdk hRC) hT hSw
   exact program_run_set_trace htopo hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv hρ ht h0 hex (replayFactsOf hex) (replayParts_of_execute hex _)
@@ -132,7 +132,7 @@ theorem set_execution_from_caller
     (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    ∃ n, Met e (@ProgramRunEnd callerShape _ true (fun _ ↦ False) AtStop Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n :=
+    ∃ n, Met e (@ProgramRunEnd callerShape _ true (fun _ ↦ False) (ProverX64V3Clmul.Execute.ExecOnce.PoolStops (progCtx k rt T σ m) tb off) Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n :=
   set_execution_from_program_on callerShape htopo hl hm hk hcd L E hRC hdk hge hT hSw I hP hsp hv hρ ht h0 hex
 
 end

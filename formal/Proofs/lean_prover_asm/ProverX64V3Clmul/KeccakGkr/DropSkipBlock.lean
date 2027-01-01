@@ -6,7 +6,9 @@ public import NativeRustcX64.KeccakF.Bytes
 public import ProverX64V3Clmul.Calib.Run
 public meta import ProverX64V3Clmul.Calib.Run
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockSkipBlock
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockSkipBlock
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The drop of a `SkipBlock` (x86-64)
@@ -71,7 +73,7 @@ memory the runtime does not own, apart from the stack, and `free`'s GOT slot; th
 whose buffers, when their capacities are not zero, are distinct. -/
 def DropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v1 v2 v3 : VecBuf)
     (m : MachineData) : Prop :=
-  RtPre rt (S + 16) σ m ∧ m.df = false ∧ Mapped m.dmem (hdrOf m) 72 ∧ NoWrap (hdrOf m) 72 ∧
+  RtPre rt (S + 16) σ m ∧ CallRule m ∧ Mapped m.dmem (hdrOf m) 72 ∧ NoWrap (hdrOf m) 72 ∧
     Apart (hdrOf m) 72 (rspOf m - BitVec.ofNat 64 (S + 16)) (S + 24) ∧
     (∀ i < 72, ¬ σ.own (hdrOf m + BitVec.ofNat 64 i)) ∧ GotAt m (S + 16) [(hdrOf m, 72)] ["free"] ∧
     VecOk σ m S v1 0 ∧ VecOk σ m S v2 24 ∧ VecOk σ m S v3 48 ∧
@@ -295,6 +297,7 @@ theorem stackBelow_add_8 : stackBelow m0 16 + BitVec.ofNat 64 8 = rspOf m0 - 8#6
 /-- What the steps need of the entry, besides `Pushed`. -/
 structure Ctx (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
   pre : RtPre rt (S + 16) σ0 m0
+  rule : CallRule m0
   hm : Mapped m0.dmem (hdrOf m0) 72
   hnw : NoWrap (hdrOf m0) 72
   hap : Apart (hdrOf m0) 72 (rspOf m0 - BitVec.ofNat 64 (S + 16)) (S + 24)
@@ -668,7 +671,7 @@ theorem call_step (C : Ctx rt S σ0 m0) (P : Pushed rt S σ0 m0 mp)
     have e1 := toNat_sub_of_le (r := rspOf m0) (S := 8) (by omega)
     have e2 := toNat_sub_of_le (r := rspOf m0 - 8#64) (S := 8) (by rw [e1]; omega)
     omega
-  refine free_call_off (n := v.n) hfree hpc2.1 hpre2 hdf2' hl2' hoff
+  refine free_call_off (n := v.n) hfree hpc2.1 hpre2 (C.rule.sub (n := 16) (by rw [hrsp2, M.rsp, BitVec.sub_sub]; rfl) (by decide) hdf2') hl2' hoff
     fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 _ ↦ .done _ ⟨?_, ?_, ?_, hdf3, fun r hr hne ↦ ?_, ?_⟩
   · rw [hpc3, hpc2.2]
   · rw [hrsp3, hrsp2, M.rsp]
@@ -778,7 +781,7 @@ theorem tail_free (C : Ctx rt S σ0 m0) (hfree : FreeSpec rt S) {G : BitVec 64 �
     rw [scratchRet_iff hpre.1.1 hpre.1.2.1, ersp] at h
     rw [scratchRet_iff C.pre.1.1 C.pre.1.2.1]
     omega
-  refine free_call_off hfree hpc hpre hdf hl hoff'
+  refine free_call_off hfree hpc hpre (C.rule.same ersp hdf) hl hoff'
     fun st6 σ'' hpc6 hrsp6 hsv6 hdf6 hf6 hl6 _ ↦ .done _ ⟨by rw [hpc6, hret], by rw [hrsp6, ersp], σ'',
       RtPostFree.of_frame (fun r hr ↦ (hsv6 r hr).trans (hsv r hr))
         ((hf.trans hf6).mono (fun q hq ↦ ?_) fun _ h ↦ h) fun _ h ↦ h, hl6, hdf6⟩
@@ -976,7 +979,7 @@ theorem match_entry (C : Ctx rt S σ0 m0) : Match (midEnv m0 m0 0) entryS m0 := 
 theorem drop_spec (hp : Placed code k) (hfree : FreeSpec rt S) (σ : RtState) :
     Spec (Kraken.label! entryLabel) (DropPre rt S σ v1 v2 v3) (DropPost rt S σ v1 v2 v3) := by
   intro m0 ⟨hpre, hdf, hm, hnw, hap, hown, hgot, hv1, hv2, hv3, h12, h13, h23⟩
-  have C : Ctx rt S σ m0 := ⟨hpre, hm, hnw, hap, hown, hgot⟩
+  have C : Ctx rt S σ m0 := ⟨hpre, hdf, hm, hnw, hap, hown, hgot⟩
   have hG : ∀ a, Gall v1 v2 v3 a → Off m0 S a := fun a h ↦
     h.elim (vec_off C hv1) fun h ↦ h.elim (vec_off C hv2) (vec_off C hv3)
   have hl2 : v2.cap ≠ 0 → (v2.buf, v2.n) ∈ v1.freed σ.live := fun hc ↦
@@ -993,7 +996,7 @@ theorem drop_spec (hp : Placed code k) (hfree : FreeSpec rt S) (σ : RtState) :
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   rw [p0_exit] at hpc1
   obtain ⟨hrsp0, hrbx0, hkr0⟩ := p0_regs
-  obtain ⟨P, M⟩ := pushed_of (G := Gall v1 v2 v3) C hwf hm1 p0_mem hrsp0 hrbx0 hkr0 (hdf1.trans hdf)
+  obtain ⟨P, M⟩ := pushed_of (G := Gall v1 v2 v3) C hwf hm1 p0_mem hrsp0 hrbx0 hkr0 (hdf1.trans hdf.df)
   have hcap : (capZero 0).eval (midEnv m0 m0 0) = (v1.cap == 0) := by
     simp only [capZero, SBool.eval, Sym.eval, CmpOp.apply, low_W64,
       KeccakF.load_of_wordAt (env := midEnv m0 m0 0) (r := 1) (off := 0) hv1.1]

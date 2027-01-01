@@ -2,11 +2,13 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.SlotSlices.Rows
 public import Elf.X64.Sym.Div
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SlotSlicesClosure0Closure1
 public meta import ProverX64V3Clmul.KeccakGkr.SlotSlices.Bits
 public meta import ProverX64V3Clmul.KeccakGkr.SlotSlices.Run
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `slot_slices`' task: its environment, and the way to its loops
@@ -243,7 +245,7 @@ theorem copy_call (hx : x.Ok) {o o' n i' : Nat} {st st1 : MachineState} (hmem : 
     obtain ⟨u, hu, rfl⟩ := addr_of_range ((Sym.inRange_iff (nw o ho)).1 hq).1 ((Sym.inRange_iff (nw o ho)).1 hq).2
     rw [add_off]; exact (hx.fr_at (by omega)).2
   have hstk : ∀ q, scratchRet x.m0 x.S q → (st1.data.dmem.get? q).isSome := fun q hq ↦ hs.kept _ (hmem.stk q hq)
-  have H := hx.heapCall hrsp (hs.df.trans hdf) hstk
+  have H := hx.heapCall hrsp (by call_rule (hs.df.trans hdf) hstk)
   have hst : StackOk st1.data 0 := by
     obtain ⟨-, h1, h2⟩ := H.stack
     refine ⟨Nat.zero_le _, h1, fun i hi ↦ ?_⟩

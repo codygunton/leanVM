@@ -53,6 +53,13 @@ that no run fixes (`free: rt.budget`); these are `look:` lines, for the reviewer
 
 **After a merge** with a conflict in `RealRun/Rows.lean`: take either side and run `./run.py index`, which writes the list from the files.
 
+## The kernel's own writes
+
+Between two stops the kernel writes 28 bytes at `fs_base - 352` of a thread: its `rseq` block, with the number of the processor that it runs on (glibc registers the block; `__rseq_offset`, `__rseq_size`). If
+the thread moves to another processor, some of these bytes change, and no code of the process wrote them. This is so for the arriving thread and for each other thread, whose block is near the top of its stack.
+A premise that no other byte changed since the stop `s1` is about what code writes. Its check reads `s.keepRseq s1` (`RealRun/Rseq.lean`) in place of `s`: the same stop with the blocks' bytes as at `s1`. Use this one mask in every
+row, and do not leave out a whole stack for these bytes.
+
 ## What a record makes true by construction
 
 - The `Host` of a record has the pinned code at the addresses and with the sizes of the linked file. That the process's memory has this code is a premise of its own, checked on the bytes.

@@ -7,6 +7,8 @@ public import ProverAsm.Runtime.X64.Topology.External
 public import ProverAsm.Runtime.X64.Topology.HashSet.Kit
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Contract
 public import ProverAsm.Runtime.X64.Topology.PerfCores.WriteKit
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `perf_cores`: the state between two walks
@@ -727,7 +729,7 @@ theorem Cr.free (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hf : FreeSpec rt S'
   have hl := h.body.at_.2.1.2.2 _ (h.body.mem_live hm)
   refine (Spec.apply (hf σ n) hpc.1 ⟨⟨(h.callPre he hS).1, .inr ⟨by rw [hdi]; exact h.body.mem_live hm,
     by rw [hdi]; exact hl.1,
-    by rw [hdi]; exact ⟨hl.2.1, fun i hi ↦ ((h.body.blk he.pre no_blk h.fr.rsp0 hS hm).2.2 i hi).2⟩⟩⟩, h.fr.df⟩).mono fun st' ⟨h1, h2, h3, h4⟩ ↦ ?_
+    by rw [hdi]; exact ⟨hl.2.1, fun i hi ↦ ((h.body.blk he.pre no_blk h.fr.rsp0 hS hm).2.2 i hi).2⟩⟩⟩, (by call_rule h.fr.df)⟩).mono fun st' ⟨h1, h2, h3, h4⟩ ↦ ?_
   obtain ⟨σ', e⟩ := Eff.of_free h3 (by rw [hdi]; exact hl.2.2.1) h4
   rw [hdi] at e
   exact ⟨⟨h1.trans hpc.2, σ', h.call he hS e h2 hL (fun _ h ↦ h.elim) (fun _ h ↦ h) hks fun _ _ _ _ h ↦ h⟩, e.post.1.1,

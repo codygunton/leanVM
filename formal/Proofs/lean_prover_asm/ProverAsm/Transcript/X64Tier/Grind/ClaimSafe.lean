@@ -512,7 +512,12 @@ theorem grind_safe (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) 
         · exact .inl h
         · exact .inr (.inr ⟨u, r0, fun hu ↦ (by rw [hu, hc0] at h6; cases h6), h6, h7⟩)
       · exact .inr (.inl ⟨_, rfl, by simp only [Pend]; omega⟩)
-  case move => exact fun x C v r n hI hr hl ↦ move J hI hp hf hr hl
+  case move =>
+    intro x C v r n hI hr hl
+    have W := hI.wk v r hr
+    have hg := good J hI
+    have hloc : ∀ q, C.gh.rt.own q → ¬ D.Local q := fun q ho hq ↦ J.ent.loc_src hq (src_iff.2 (.inl (by rw [hI.gh] at ho; exact ho)))
+    exact run_data (move J hI hp hf hr hl) (.of_inv (D.rt.inv_frame _ _ _ hg.1.1.1 fun q ho ↦ W.shared q (hloc q ho)) fun q hq ↦ ((hg.2 v r hr).1 q hq).2.1)
   case ret =>
     intro x C v r hI hr hl
     have W := hI.wk v r hr

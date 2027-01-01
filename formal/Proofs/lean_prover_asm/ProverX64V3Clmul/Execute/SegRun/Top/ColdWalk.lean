@@ -330,7 +330,7 @@ theorem cold_setup_src {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustc
     h.imp_right fun ⟨a1, a2, a3, a4, a5, σ', p, wp, b1, b2, b3, b4, b5, _, _, H⟩ ↦ ⟨a1, a2, a3, a4, a5, σ', p, wp, b1, b2, b3, b4, b5, H⟩
 
 /-- **The segments' dispatch sets the pool up**: `cold_setup_src` without the source of the scratches' bytes. `hpool`: the setup of `POOL` returns with the direction flag clear. -/
-theorem cold_setup_df {k : Nat} (hp : NativeRustcX64.Placed code k) (hpool : PoolInitIn AtStop c.rt Si tb off)
+theorem cold_setup_df {k : Nat} (hp : NativeRustcX64.Placed code k) (hpool : PoolInitEnds c.rt Si tb off)
     (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + WalkMem.walkFrame) c.R) (hal : c.R.toNat % 16 = 0) (hSi : Si ≤ c.S + WalkMem.walkFrame)
     (h16 : 8 ≤ c.S + WalkMem.walkFrame)
     (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
@@ -343,7 +343,7 @@ theorem cold_setup_df {k : Nat} (hp : NativeRustcX64.Placed code k) (hpool : Poo
           (∀ q, PoolBytes σ' c.threads p wp (tb + addrOf workerIdDtpoffLabel) σ'.tls st'.data.dmem q ∨
             ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ColdSrc σ d tb line q) ∧
           SetupStep c (fun q ↦ PoolWrites tb c.threads q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) σ d σ' st'.data.dmem)) st :=
-  (cold_setup_src (Sd := Sd) hp (poolInit_cold_df hpool) h hF hal hSi h16 hit hwit hpc hrsp hdf hmem).mono fun _ h' ↦ h'.imp_right
+  (cold_setup_src (Sd := Sd) hp hpool.cold h hF hal hSi h16 hit hwit hpc hrsp hdf hmem).mono fun _ h' ↦ h'.imp_right
     fun ⟨a1, a2, a3, a4, a5, σ', p, wp, b1, b2, b3, b4, _, b6⟩ ↦ ⟨a1, a2, a3, a4, a5, σ', p, wp, b1, b2, b3, b4, b6⟩
 /-- **The segments' dispatch sets the pool up**: `cold_setup_df`, on a host where each step keeps the direction flag. -/
 theorem cold_setup {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKept) (hpool : PoolInitSpec c.rt Si tb off)

@@ -32,7 +32,7 @@ and can not be proved from its premises (`P09Gaps`: the whole run's code, the st
 `Deployment.P09.Target.p09`).
 
 **Where it is weaker than the first text.** One execution from the shim's entry, not every state at 118; more premises: the two checks and the
-loader's rule (that the real file passes them is not shown), `ProcessAt`, `CallRest`, `RuntimeContracts`, `DfKept`, `GetenvDbgProfSpec`, the stacks
+loader's rule (that the real file passes them is not shown), `ProcessAt`, `CallRest`, `RuntimeContracts`, `LibDf`, `GetenvDbgProfSpec`, the stacks
 `max (budget + 128448) (2 * budget + 9936) ≤ b.S` and `budget + 51888 ≤ Sw`, `RandomStateMasked`, a valid input with rate 1 to 4 on which the
 statement's executor halts; more ends (`EarlyBack`, `LateBack`, `RunStop`); `TraceAt` and `LinkOk` say less.
 
@@ -41,7 +41,12 @@ conclusions at 118; `PoolPlaces` says more.
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
 1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
-library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
+library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say.
+
+**Limit:** `LibDf`'s field `topology` is `TOPOLOGY`'s setup contract with the stop entries as its only ends other than the return. It is
+false where a request to the system gets no answer (it never returns, or gives `EINTR` for ever), where `/proc/self/mountinfo` has no end, or
+where a cgroup v1 `cpu` hierarchy is mounted at `/` (std then takes the parent of `/` for ever), until that contract gets named ends for these
+(`TRUST-2.md`, point 4). -/
 def p09OnLoaded : Prop :=
   ∀ {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
@@ -60,7 +65,7 @@ def p09OnLoaded : Prop :=
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
       -- The library's contracts and the stacks.
-      (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
+      (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
       -- The random keys, for memory with the path's constant. There is no end for a refused request for random bytes.
       (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
@@ -86,7 +91,12 @@ comparison given there.
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
 1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
-library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
+library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say.
+
+**Limit:** `LibDf`'s field `topology` is `TOPOLOGY`'s setup contract with the stop entries as its only ends other than the return. It is
+false where a request to the system gets no answer (it never returns, or gives `EINTR` for ever), where `/proc/self/mountinfo` has no end, or
+where a cgroup v1 `cpu` hierarchy is mounted at `/` (std then takes the parent of `/` for ever), until that contract gets named ends for these
+(`TRUST-2.md`, point 4). -/
 def p10OnLoaded : Prop := Deployment.P09.Target.p09OnLoaded
 
 theorem p10OnLoaded_eq : Deployment.P10.Target.p10OnLoaded = ProverAsm.Wave0.Build.P10OnLoaded := rfl

@@ -189,6 +189,24 @@ theorem Log10Spec.of_inv {rt' : Runtime} (hi : ∀ σ d, rt'.Inv σ d → ∃ σ
     let ⟨σ0, h2, h3⟩ := hi σ d hσ
     ⟨h3 p (hp σ0 d h2).1, (hp σ0 d h2).2⟩⟩) fun _ _ _ h => h
 
+section
+variable {rt' : Runtime} (hi : ∀ σ d, rt'.Inv σ d → ∃ r d1, rt.Inv r d1 ∧ ∀ q, r.own q → σ.own q ∧ d.get? q = d1.get? q)
+include hi
+
+/-- `memcpy`'s contract for a runtime that has the fixed bytes of `rt`. -/
+theorem MemcpySpec.of_inv (h : MemcpySpec rt S) : MemcpySpec rt' S :=
+  Spec.weaken h (fun _ ⟨a, b, c⟩ => ⟨a, b, c.weaken fun _ _ => .of_inv hi⟩) fun _ _ _ h => h
+
+/-- `memmove`'s. -/
+theorem MemmoveSpec.of_inv (h : MemmoveSpec rt S) : MemmoveSpec rt' S :=
+  Spec.weaken h (fun _ ⟨a, c⟩ => ⟨a, c.weaken fun _ _ => .of_inv hi⟩) fun _ _ _ h => h
+
+/-- `memset`'s. -/
+theorem MemsetSpec.of_inv (h : MemsetSpec rt S) : MemsetSpec rt' S :=
+  Spec.weaken h (fun _ ⟨a, b, c⟩ => ⟨a, b, c.weaken fun _ _ => .of_inv hi⟩) fun _ _ _ h => h
+
+end
+
 theorem TlsGetAddrSpec.up {tb : BitVec 64} (h : TlsGetAddrSpec rt S tb) (hle : S ≤ S') :
     TlsGetAddrSpec rt S' tb := fun σ =>
   Spec.weaken (h σ) (fun _ ⟨a, r⟩ => ⟨RtPre.down hle a, r⟩)
@@ -302,22 +320,21 @@ theorem TopologyInitSpec.up {tb : BitVec 64} (h : TopologyInitSpec rt S tb) (hle
     fun _ _ hm ⟨σ', T, a, b⟩ => ⟨σ', T, RtPost.up hm.1.1 hle a, b⟩
 
 theorem PoolInitSpec.up {tb : BitVec 64} {off : Nat} (h : PoolInitSpec rt S tb off) (hle : S ≤ S') :
-    PoolInitSpec rt S' tb off := fun σ T =>
-  SpecOrStop.weaken (h σ T)
-    (fun _ ⟨a, tl, ti, wi, t, lt, u, np, sp, ov, mp, nw, ns, ga, st, er, r⟩ =>
-      ⟨RtPre.down hle a, tl, ti, wi, t, lt, u, np, PoolInitSep.down a.1 hle sp, OnceVtable.down a.1 hle ov, mp, nw,
-        fun p hp => ⟨fun hs => (ns p hp).1 (scratch_mono a.1 hle hs), (ns p hp).2⟩, ga,
-        fun hT => let ⟨x, y, z, sr, si, sl, im, wi⟩ := st hT
-          ⟨x, y, z, StaticsReady.down a.1 hle sr, SpawnHooksIndex.down a.1 hle si, PoolSlots.down a.1 hle sl, PoolImage.down a.1 hle im,
-            WorkerImage.down a.1 hle wi⟩, OnceErrnoSlot.down a.1 hle er, r⟩)
-    fun _ _ hm ⟨σ', p, wp, a, tl, b, c, d, al, cl, su, e, f, g, r⟩ =>
-      ⟨σ', p, wp, RtPost.up hm.1.1 hle a, tl, b, c, d, al, cl, su,
-        fun q hq => let ⟨x, y, _⟩ := e q hq; ⟨x, y, not_scratchRet_of_fresh hm.1 x⟩, f,
-        fun i h1 h2 => let ⟨sa, hc, hw, hl⟩ := g i h1 h2
-          ⟨sa, fun q hr => let ⟨x, y, _, z, w⟩ := hc q hr
-            ⟨x, y, not_scratchRet_of_fresh hm.1 x, z, w⟩,
-            fun q hr => let ⟨x, mp, y, _, z, w⟩ := hw q hr
-            ⟨x, mp, y, not_scratchRet_of_fresh hm.1 x, z, w⟩, hl⟩, r⟩
+    PoolInitSpec rt S' tb off := fun σ T m hm => by
+  refine (h σ T m ?_).mono fun _ h' => h'.imp_left fun ⟨h1, h2, σ', p, wp, a, tl, b, c, d, al, cl, su, e, f, g, r⟩ =>
+    ⟨h1, h2, σ', p, wp, RtPost.up hm.1.1 hle a, tl, b, c, d, al, cl, su,
+      fun q hq => let ⟨x, y, _⟩ := e q hq; ⟨x, y, not_scratchRet_of_fresh hm.1 x⟩, f,
+      fun i h1 h2 => let ⟨sa, hc, hw, hl⟩ := g i h1 h2
+        ⟨sa, fun q hr => let ⟨x, y, _, z, w⟩ := hc q hr
+          ⟨x, y, not_scratchRet_of_fresh hm.1 x, z, w⟩,
+          fun q hr => let ⟨x, mp, y, _, z, w⟩ := hw q hr
+          ⟨x, mp, y, not_scratchRet_of_fresh hm.1 x, z, w⟩, hl⟩, r⟩
+  obtain ⟨a, tl, ti, wi, t, lt, u, np, sp, ov, mp, nw, ns, ga, st, er, r⟩ := hm
+  exact ⟨RtPre.down hle a, tl, ti, wi, t, lt, u, np, PoolInitSep.down a.1 hle sp, OnceVtable.down a.1 hle ov, mp, nw,
+    fun p hp => ⟨fun hs => (ns p hp).1 (scratch_mono a.1 hle hs), (ns p hp).2⟩, ga,
+    fun hT => let ⟨x, y, z, sr, si, sl, im, wi⟩ := st hT
+      ⟨x, y, z, StaticsReady.down a.1 hle sr, SpawnHooksIndex.down a.1 hle si, PoolSlots.down a.1 hle sl, PoolImage.down a.1 hle im,
+        WorkerImage.down a.1 hle wi⟩, OnceErrnoSlot.down a.1 hle er, r⟩
 
 /-- **The covariant contracts at a larger budget**: every contract of `Contracts` but `drain`'s and
 `Once::call`'s holds at each budget above `S` from its instance at `S`. -/

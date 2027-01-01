@@ -525,7 +525,7 @@ theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
   have hopen : QuietOpen Host.exe rt F.Sd F.T F.wp F.σ K.Slot (fun _ ↦ False) st m JO
       (Open.bound (KO.seen W.fin (Host.addrOf (k + W.cert.call + 1)) st.data) W.fin code k (headOf W.cert W.opn) 60) := by
     rw [hm]
-    exact Open.quietOpen_view (K := KO) hfrag hKOk W.check W.fixed hpc hSat rfl rfl (by omega) hpp.align (fun q ⟨_, ho, _⟩ ↦ nr ho)
+    exact Open.quietOpen_view (K := KO) hfrag hKOk W.check W.fixed hpc hSat rfl rfl (by omega) hpp.align h.stack.align (fun q ⟨_, ho, _⟩ ↦ nr ho)
       (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ nw ho⟩) hshut
   have hKok : K.Ok := ⟨hrbpm, show Reg64.rbp ≠ .rsp from nofun, by
     show F.p.toNat + (poolExited + 8) ≤ 2 ^ 64

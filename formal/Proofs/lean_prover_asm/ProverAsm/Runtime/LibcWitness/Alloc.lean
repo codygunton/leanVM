@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.LibcWitness.Core
 public import ProverAsm.Runtime.LibcWitness.SizeTest
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `malloc` and `free` meet their contracts
@@ -400,12 +401,12 @@ theorem malloc_room (hp : Placed (libcOf N) k) (hdf : DfKept) (σ : RtState) : S
 
 /-- **`malloc` meets its contract**, for the witness's runtime. -/
 theorem malloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : MallocSpec (wrt B) S := fun σ m h =>
-  (malloc_room hp hdf σ m h).mono fun _ ⟨h1, h2, ⟨⟨σ', h3, _⟩, _⟩, h4⟩ => ⟨h1, h2, ⟨σ', h3⟩, h4⟩
+  (malloc_room hp hdf σ m ⟨h.1, h.2.1, h.2.2.df⟩).mono fun _ ⟨h1, h2, ⟨⟨σ', h3, _⟩, _⟩, h4⟩ => ⟨h1, h2, ⟨σ', h3⟩, h4⟩
 
 /-- **`free` meets its contract**, for the witness's runtime: the block leaves the live blocks. -/
 theorem free_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : FreeSpec (wrt B) S := by
   intro σ n
-  refine spec_df hdf fun m hpre _ => ?_
+  refine spec_df' hdf (fun _ h => CallRule.df h.2) fun m ⟨hpre, _⟩ => ?_
   rw [lbl hp (i := 47) rfl]
   refine Eventually.mono (ret0 hp rfl (by simp [fr]) e_fr rfl rfl rfl (by decide) (st := ⟨m, _⟩) rfl
     (stackOk_zero hpre.1.1) rfl rfl) fun st ⟨h1, h2, h3, _, h5⟩ => ⟨h1, h2, ?_⟩
@@ -422,7 +423,7 @@ theorem free_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : FreeSpec (wrt B) S
 nothing, and the runtime's state is unchanged. -/
 theorem cxaThreadAtexit_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : CxaThreadAtexitSpec (wrt B) S := by
   intro σ
-  refine spec_df hdf fun m hpre _ => ?_
+  refine spec_df' hdf (fun _ h => CallRule.df h.2.1) fun m ⟨hpre, _⟩ => ?_
   rw [lbl hp (i := 56) rfl]
   exact Eventually.mono (ret0 hp rfl (by simp [cxa]) e_cxa rfl rfl rfl (by decide)
     (st := ⟨m, _⟩) rfl (stackOk_zero hpre.1) rfl rfl) fun _ ⟨h1, h2, h3, _, h5⟩ =>
@@ -599,7 +600,7 @@ theorem calloc_fits (hp : Placed (libcOf N) k) (hdf : DfKept)
 /-- **`calloc` meets its contract**, for the witness's runtime. -/
 theorem calloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
     (hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost) : CallocSpec (wrt B) S := fun σ m h =>
-  (calloc_fits hp hdf hmemset σ m h).mono fun _ ⟨h1, h2, ⟨h3, _⟩, h4⟩ => ⟨h1, h2, h3, h4⟩
+  (calloc_fits hp hdf hmemset σ m ⟨h.1, h.2.1, h.2.2.df⟩).mono fun _ ⟨h1, h2, ⟨h3, _⟩, h4⟩ => ⟨h1, h2, h3, h4⟩
 
 end
 

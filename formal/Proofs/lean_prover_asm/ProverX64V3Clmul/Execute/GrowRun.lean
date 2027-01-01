@@ -495,7 +495,7 @@ theorem entry_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0) :
   · rintro st ⟨hm, ⟨hc, -⟩, hpc⟩
     have hc : decide (len0 ≤ (reg m0 .rsi).toNat / 65536) = true := hcond ▸ hc
     obtain ⟨hrsp, hr14, hr12, hr13, hrbx, hrbp, -⟩ := ent_regs
-    refine .done _ (.inr ⟨hpc, ?_, ?_, ?_, ?_, ?_, hm.regs .rbp _ hrbp, hm.df.trans h.df, rfl,
+    refine .done _ (.inr ⟨hpc, ?_, ?_, ?_, ?_, ?_, hm.regs .rbp _ hrbp, hm.df.trans h.df.df, rfl,
       by simpa using hc, carry_entry h hm rfl⟩)
     · exact (hm.regs .rsp _ hrsp).trans
         (congrArg (stackBelow m0 growFrame + ·) (by decide : BitVec.ofInt 64 8 = 8#64))
@@ -515,7 +515,7 @@ theorem entry_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0) :
       hm ent_regs.2.2.2.2.2.2 hpc
     have hsv := (saved_ro hm0 hm hwf rfl ent_keeps).1
     refine .done _ (.inl ⟨hret, hrsp, post_of_carry h (carry_entry h hm ent_mem.2) rfl ?_ hsv
-      (hm.df.trans h.df)⟩)
+      (hm.df.trans h.df.df)⟩)
     simp only [decide_eq_false_iff_not] at hc
     simp only [pagesTo, hc, ↓reduceIte, Nat.add_zero]
 

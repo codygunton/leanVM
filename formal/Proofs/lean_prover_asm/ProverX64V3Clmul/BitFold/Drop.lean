@@ -5,7 +5,9 @@ public import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public import ProverX64V3Clmul.Calib.Run
 public meta import ProverX64V3Clmul.Calib.Run
 public import Bridge.ProverX64V3Clmul.Code.Field.BitFoldBitFoldBitFold
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Field.BitFoldBitFoldBitFold
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The drop of a `BitFold` (x86-64)
@@ -59,7 +61,7 @@ memory the runtime does not own, apart from the stack, and `free`'s GOT slot; th
 whose buffers, when their capacities are not zero, are distinct. -/
 def DropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v1 v2 : VecBuf)
     (m : MachineData) : Prop :=
-  RtPre rt (S + 16) σ m ∧ m.df = false ∧ Mapped m.dmem (hdrOf m) 48 ∧ NoWrap (hdrOf m) 48 ∧
+  RtPre rt (S + 16) σ m ∧ CallRule m ∧ Mapped m.dmem (hdrOf m) 48 ∧ NoWrap (hdrOf m) 48 ∧
     Apart (hdrOf m) 48 (rspOf m - BitVec.ofNat 64 (S + 16)) (S + 24) ∧
     (∀ i < 48, ¬ σ.own (hdrOf m + BitVec.ofNat 64 i)) ∧ GotAt m (S + 16) [(hdrOf m, 48)] ["free"] ∧
     VecOk σ m S v1 0 ∧ VecOk σ m S v2 24 ∧ (v1.cap ≠ 0 → v2.cap ≠ 0 → v1.buf ≠ v2.buf)
@@ -176,6 +178,7 @@ variable [Kraken.Labels] {m0 mp : MachineData} {S : Nat}
 /-- What the steps need of the entry, besides `Pushed`. -/
 structure Ctx (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
   pre : RtPre rt (S + 16) σ0 m0
+  rule : CallRule m0
   hm : Mapped m0.dmem (hdrOf m0) 48
   hnw : NoWrap (hdrOf m0) 48
   hap : Apart (hdrOf m0) 48 (rspOf m0 - BitVec.ofNat 64 (S + 16)) (S + 24)
@@ -533,7 +536,7 @@ theorem call_step (C : Ctx rt S σ0 m0) (P : Pushed rt S σ0 m0 mp)
     rw [hrdi2, scratchRet_iff hpre2.1.1 hpre2.1.2.1, e2] at h
     rw [scratchRet_iff C.T C.top]
     omega
-  refine free_call_off (n := v.n) hfree hpc2.1 hpre2 hdf2' (by rw [hrdi2, hlive]; exact hl) hoff
+  refine free_call_off (n := v.n) hfree hpc2.1 hpre2 (C.rule.sub (n := 16) (by rw [hrsp2, M.rsp, BitVec.sub_sub]; rfl) (by decide) hdf2') (by rw [hrdi2, hlive]; exact hl) hoff
     fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 _ ↦ .done _ ⟨?_, ?_, ?_, hdf3, fun r hr hne ↦ ?_, ?_⟩
   · rw [hpc3, hpc2.2]
   · rw [hrsp3, hrsp2, M.rsp]
@@ -622,7 +625,7 @@ theorem tail_free (C : Ctx rt S σ0 m0) (hfree : FreeSpec rt S) {G : BitVec 64 �
         σ''.live = σ'.live.erase (reg st5.data .rdi, n) ∧ st.data.df = false) st5 := by
   have hT := C.T
   have hpre : RtPre rt S σ' st5.data := RtPre.of_frame C.pre hf ersp (by omega) hG
-  refine free_call_off hfree hpc hpre hdf hl (fun i hi h ↦ hoff i hi (by
+  refine free_call_off hfree hpc hpre (by call_rule hdf) hl (fun i hi h ↦ hoff i hi (by
       rw [scratchRet_iff hpre.1.1 hpre.1.2.1, ersp] at h
       rw [scratchRet_iff C.T C.top]
       omega))
@@ -793,7 +796,7 @@ theorem match_entry (C : Ctx rt S σ0 m0) : Match (midEnv m0 m0 0) entryS m0 := 
 theorem drop_spec (hp : Placed code k) (hfree : FreeSpec rt S) (σ : RtState) :
     Spec (Kraken.label! entryLabel) (DropPre rt S σ v1 v2) (DropPost rt S σ v1 v2) := by
   intro m0 ⟨hpre, hdf, hm, hnw, hap, hown, hgot, hv1, hv2, h12⟩
-  have C : Ctx rt S σ m0 := ⟨hpre, hm, hnw, hap, hown, hgot⟩
+  have C : Ctx rt S σ m0 := ⟨hpre, hdf, hm, hnw, hap, hown, hgot⟩
   have hG : ∀ a, Gall v1 v2 a → Off m0 S a := fun a h ↦ h.elim (vec_off C hv1) (vec_off C hv2)
   have hl2 : v2.cap ≠ 0 → (v2.buf, v2.n) ∈ v1.freed σ.live := fun hc ↦
     mem_freed (hv2.2.2 hc).1 fun hc1 ↦ pair_ne (h12 hc1 hc).symm
@@ -806,7 +809,7 @@ theorem drop_spec (hp : Placed code k) (hfree : FreeSpec rt S) (σ : RtState) :
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   rw [p0_exit] at hpc1
   obtain ⟨hrsp0, hrbx0, hkr0⟩ := p0_regs
-  obtain ⟨P, M⟩ := pushed_of (G := Gall v1 v2) C hwf hm1 p0_mem hrsp0 hrbx0 hkr0 (hdf1.trans hdf)
+  obtain ⟨P, M⟩ := pushed_of (G := Gall v1 v2) C hwf hm1 p0_mem hrsp0 hrbx0 hkr0 (hdf1.trans hdf.df)
   have hcap : (capZero 0).eval (midEnv m0 m0 0) = (v1.cap == 0) := by
     simp only [capZero, SBool.eval, Sym.eval, CmpOp.apply, low_W64,
       KeccakF.load_of_wordAt (env := midEnv m0 m0 0) (r := 1) (off := 0) hv1.1]

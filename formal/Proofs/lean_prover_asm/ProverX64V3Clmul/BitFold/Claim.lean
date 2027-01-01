@@ -147,7 +147,7 @@ theorem CallIn.inK (h : CallIn rt S S' R W m0 bs ws m) (bl : List (BitVec 64 × 
 /-- **The claim at a call of `malloc`** of `BitFold::new`. -/
 theorem CallIn.heap (h : CallIn rt S S' R W m0 bs ws m) {bl : List (BitVec 64 × Nat)} {n : Nat} {st : MachineState}
     (hM : MalAt (cl t rt S S' R W m0 bs ws m) (cst S R W m0 bs bl) bl n st) : HeapCall rt S S' m0 st :=
-  ⟨h.budget, h.entry.stack_call hM.rsp hM.kept, fun q hq ↦ h.sub q (h.entry.scratch_sub hM.rsp hq), hM.df⟩
+  ⟨h.budget, h.entry.stack_call hM.rsp hM.kept, fun q hq ↦ h.sub q (h.entry.scratch_sub hM.rsp hq), h.entry.rule hM.rsp hM.df⟩
 
 /-- **`malloc`'s return**, as the runs of `BitFold::new` read it. -/
 theorem CallIn.ret (h : CallIn rt S S' R W m0 bs ws m) {bl bs' : List (BitVec 64 × Nat)} {n : Nat} {st st' : MachineState}

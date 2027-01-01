@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.X64.Topology.Stops
 public import ProverAsm.Runtime.X64.Topology.PathBack.Contract
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The contracts of the forward path functions
@@ -113,7 +114,7 @@ structure ItemAt (S : Nat) (m : MachineData) (a : BitVec 64) (t : Nat) (q : BitV
 /-- **The entry of `eq(a, b)`** (RDI, RSI), with the GOT slot of `bcmp`. -/
 structure EqPre [Kraken.Labels] (S t t' : Nat) (q q' : BitVec 64) (l l' : Nat) (m : MachineData) : Prop where
   stk : StackOk m S
-  df : m.df = false
+  df : CallRule m
   a : ItemAt S m (reg m .rdi) t q l
   b : ItemAt S m (reg m .rsi) t' q' l'
   slot : Off S m (gotAddr "bcmp") 8

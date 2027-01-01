@@ -205,7 +205,7 @@ theorem Pre.ip_nw (hp : Pre c) (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N
     hsl, -, hR, -⟩ := hp.pre
   obtain ⟨rfl, rfl⟩ := ntt_unique hN hN'
   have reg : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables, NoWrap r.1 r.2 :=
-    fun r hr => (hR.1 r hr).1.1
+    fun _ hr => (hR.entry hr).1.1
   have hs : NoWrap (c.a.sink.vtable + BitVec.ofNat 64 vtableCall) 8 := by
     have h := hsl.2
     unfold NoWrap vtableCall at *
@@ -262,11 +262,9 @@ theorem Call.LateM.ip_in {σ : RtState} {ls : Nat → BitVec 64 × Nat} {d : Dat
             (c.a.msgPtr, 8 * c.a.msg.length)] ++ (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++
               tableRegions transformTables) := by
         simp only [TransformArgs.regions, List.append_assoc]
-      have hpw := hR.2
-      rw [hl] at hpw
-      have hap := (List.pairwise_append.mp hpw).2.2 (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) (by simp) r hr
+      have hap := (window_split hR).2 r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))
       have nw : ∀ r' ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables,
-          NoWrap r'.1 r'.2 := fun r' h => (hR.1 r' h).1.1
+          NoWrap r'.1 r'.2 := fun _ h => (hR.entry h).1.1
       rw [hl] at nw
       exact Fragment.not_apart (nw (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) (by simp))
         (nw r (List.mem_append_right _ hr)) hw hx hap
