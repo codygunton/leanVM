@@ -29,6 +29,12 @@ def contractsOf (key : String) : List Premise :=
     "CxaThreadAtexitSpec", "TopologyInitSpec", "PoolInitSpec", "DrainSpec", "OnceCallSpec"].map ("Contracts." ++ ·) ++ ["forall", "forall#2"]).map fun k ↦
     .notChecked s!"{key}.{k}" "a contract over all states"
 
+/-- The premise `p`, which checks all of its statement's premise but `what`: when it holds, its ghosts say `partly: what not checked`. -/
+def Premise.partly (what : String) (p : Premise) : Premise :=
+  { p with check := fun c ↦ match p.check c with
+      | (.holds, g) => (.holds, s!"partly: {what} not checked; {g}")
+      | r => r }
+
 /-- A premise on the state at one stop: its check, and the values to print when it fails. -/
 def atStop (id name : String) (f : Stop → Bool) (values : Stop → String) (ghosts : String := "") : Premise :=
   { name, stops := [id], check := fun c ↦ c.at id fun s ↦ (verdictOf (f s) (values s), ghosts) }

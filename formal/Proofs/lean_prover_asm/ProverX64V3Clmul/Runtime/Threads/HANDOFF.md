@@ -561,7 +561,12 @@ blocks and `ok` (its contract does not say).
 **Left, in order:**
 1. `WorkerHyp.off` and `OffBuf` from PoolOff's `worker_off_park`/`worker_off_start`/`off_foot` (`Pool/Off.lean`):
    the Back clause now also asks `WRegs` (from a parking `wregs_back`; from the start `StartOff` and the walk
-   51 → 55/195). Then `hoff` of `worker_hC`/`workers_hC`.
+   51 → 55/195). Then `hoff` of `worker_hC`/`workers_hC`. PoolOff3's notes (on main): the parking's Back clause is
+   `park_back_r13` then `wregs_back`; `worker_off_park` gives the quiet part and RSP/R14; the two take `ParkHyp` with
+   different `F` (`InRange p 8`, `WordByte p`): ask it twice or with an `F` covering both. `off_foot`'s parking case
+   is `park_buf` with `B := frame ∨ Bo`, `F := ¬ B`, so `Bo` must contain `ParkWr` and `CURRENT`'s 8 bytes (the
+   `AccOk` fields and `fF`). The start's case: `worker_off_start` takes `StartPcOff`, `RefusedOff` and `hk`; what the
+   start leaves buffered is open (`POOLOFF-HANDOFF.md`).
 2. `hwk` (`Woken`) from `Start.once_mem`/`Start.once_buf` (ThreadStart11, not on main yet).
 3. `site0_rely`'s remaining per-move premises, site and setup obligations: `hKo`, `hLo`, `hKw`, `hLw` (the mover's
    writes and the library's bytes apart from `OpenKeep` and the slots: the footprints `WrS`/`Wo` and the layout),
@@ -572,6 +577,35 @@ blocks and `ok` (its contract does not say).
    counter and its claims' bytes).
 5. `workers_hC`'s per-worker window premises (`hWw`, `hRw`, `hdr`, `hret`, `hmX`, `hXW`, `hXR`, `hst`, `hnone`).
 6. The twelfth part's items 4 and 5 stand.
+
+## Step 2, sixteenth part (worker `ThreadPool15`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done** (`d411977a0e` and the next commit; merged with fork main `234c58a64c`, LibFix's bundle on it):
+- **The library bundle**: `libModel_mem`/`_tls`/`_errno`/`_futex`/`_apart` (`Pool/ReplSite.lean`): the clauses the pool
+  lemmas take at a free `off` come from `LibModel rt Call L.errnoOff`, `DrainEnds`' premise; the lemmas keep their
+  free `off`, their callers take it at `L.errnoOff`.
+- **`hrun0` is gone**: `open_upto`/`wait_upto'` take the rely at a move with `OpenPos`/`WaitPos` there; `site0_rely`
+  concludes under "thread 0 runs at `m`"; `site0_q`'s `hRq` takes that condition. So `Rq 0 m` is the implication.
+- **`hIl` at `replicate`** (`repl_wait_notLib`): each directive of `waitTable` is an instruction, or directives of no
+  bytes before one (`not_lib_chain`: a directive of positive size holds its address, `not_lib_pos`; two of the
+  table's places are an `.align`-like directive then a label). `repl_noSlot`: the site has no slot, so `hKw`, `hLw`.
+- **`n 0` and `b`**: `first_pc` (the first arrival at a pc from a moment on) gives `hnd`/`hnout`; that an arrival
+  exists is the fair run's (liveness), not the safety clause's.
+- **`drainW`**: `drainW_of_window`, `not_wrAt_of` (`Pool/Dispatch.lean`): `SafeRd`'s `FootOn` keeps every byte off
+  `drain`'s frame, the counter and the claims' bytes, the library owning none. `repl_worker_drain_disp` now also
+  concludes it for a set `K` (`hKf`, `hKc`, `hKw`, `hKl`); for `K := FWordByte sp`, `fword_apart` gives `hKf` (RSP
+  `sp - 8` at the entry) and `fword_not_pool` gives `hKc`.
+- `hroom` is `JoinsBounded` at `m` (with `PoolAt` up to `m` and no stop before), no lemma needed.
+
+**Left** (all internal; the full list with owners is the row draft `docs/ai/prover-fv/drafts/live/C12-POOL-ROW-DRAFT.lean`
+on Lucy):
+1. `hent_of_pool`'s `hw0` (thread 0's buffer off the pool's words in the wait): `WaitPos` allows the entry word; make
+   `wait_next`'s AtomicAt branch add no entry (a `lock`/`xchg` drains: `direct_empty`; a `mov` load has no write span),
+   then `WaitPos`'s buffer is `E` alone and `hw0` is `E` (`WrE`) apart from the words (layout).
+2. `hKo`, `hLo`, `hSo`, `hSw`, `hJs` (layout and a model fact on `none` entries); `drainW`'s `hKw`, `hKl`.
+3. `hwk` when `Start.once_mem`/`once_buf` land; `hoff`, `OffBuf`, `WorkerHyp.off` when PoolOff4's `off_foot`,
+   `worker_off_park`, `worker_off_start` land.
+4. The row: `ReplOpen`, `ReplPost` to define; the assembly (groups A-E of the draft).
 
 ## Next, in the coordinator's order
 
