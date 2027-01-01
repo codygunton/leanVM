@@ -1294,7 +1294,19 @@ list (7: `site0_rely`'s `hKo`/`hLo`/`hSo`/`hSw`/`hwk`, `h0o`; 8; 9; 10–11; 12)
 later, the entry word is closed before `a` and after thread 0's close until `b`: item 9, `GenSite`'s neighbours) and
 `ha0`; with `D := Drains`, `th := drTh L.T`, `n := drN L.T n0`, `X := drX r L.T n0 X0` the rest is `drains_*`.
 
-**Next:** item 7 (`site0_rely`'s `hKo`/`hLo`/`hSo`/`hSw`/`hwk`, `h0o`), 8, 9 (with `hjw`), 10–12, POOL's setup.
+- **Item 7, pieces** (`c836e037f1` and the next commit): `others_apart` (`Site0Run`: `hKo`/`hKw` from the layout,
+  bytes `Z` apart from a worker's own footprint, the entry buffers, the other drains' stacks, the claims' bytes, the
+  counter); `notOwn_of` (`Run.lean`: `hLo`/`hLw` from live blocks, the image, `OwnApart`; `site_feet`'s `hlo` uses
+  it); `foot_still` (`WFoot`: `h0o` before thread 0's first step, from its buffer at `S0`; `S0` has thread 0 at the
+  opening `o`, whose step is the store, so `h0o` is only `[0, s)` — `Q` covers `[s, n 0)` and `[e₀, b)`, `InD`
+  `[n 0, e₀)`).
+- **K2, `hSo`/`hSw`/`hJs` (`SomeOn`)**: blocked on a trusted clause. `drafts/live/MAPSWR.diff` (Main approved the
+  form, 29th read pending): `LibContracts.mapsKept`, a call unmaps no byte it does not own after. Examples built:
+  `Pool/MapsKept.lean` (`unmapLib_maps`, `wrongLib_fails`). Open for the plan owner: the same of `Spawn`. Once it
+  lands: `LibKeepsAt` at every move from it and `LibCalls.frame`, then `mapInv_run` gives `SomeOn`.
+
+**Next:** item 7's `hwk` (`Woken`: the start line's `once_mem`/`once_buf`) and `hSo`/`hSw` after MAPSWR; item 9
+(`OpenWindow`, `GenSite`, `hsite`, `WordsOff`, `hc0`/`hm0`, `DispLay`); 8; 10–12; POOL's setup.
 
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 

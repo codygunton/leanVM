@@ -397,11 +397,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   -- the site's pieces: none of the dispatch's bytes the library's
   have hroom' : job.tasks + 4096 ≤ 2 ^ 64 :=
     Nat.le_trans (Nat.add_le_add_left (Nat.le_mul_of_pos_right _ (Nat.succ_pos _)) _) hroom
-  have hlo : ∀ k q, DispB D X job J R W cell S ctr q → ¬ Call.own (r.s k).lib q := fun k q hq ↦ by
-    rcases hlive k q hq with h | h | h
-    · exact ownOff_of hAC (hok k) (.inl h)
-    · exact ownOff_of hAC (hok k) (.inr h)
-    · exact hTh _ q h
+  have hlo : ∀ k q, DispB D X job J R W cell S ctr q → ¬ Call.own (r.s k).lib q := notOwn_of hAC hok hTh hlive
   have hLg : ∀ u, D u → ∀ k, siteLg Call (X u) job J R (cell u) S (r.s k).lib := fun u hD k q hq ↦
     hlo k q (hq.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inr (.inr ⟨u, hD, h⟩)))
       fun h ↦ .inr (.inr (.inl (hl.ctrX u ▸ h))))

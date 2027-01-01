@@ -36,6 +36,13 @@ theorem bufIn_still {j e : Nat} {B : BitVec 64 → Prop} (h : BufIn r j e B) :
     intro hs
     exact bufIn_next (ih fun m' h1 h2 ↦ hs m' h1 (by omega)) fun hIS ↦ absurd hIS (hs m hem (by omega))
 
+/-- **A thread that takes no step from `e` is within any footprint holding its buffer at `e`**: `site_feet`'s `h0o`
+for thread 0 before the opening's store, from its buffer at the run's start (the opening's `S0`). -/
+theorem foot_still {j e : Nat} {Wr Rd : BitVec 64 → Prop} (h : BufIn r j e Wr) {m : Nat} (hem : e ≤ m)
+    (hs : ∀ m', e ≤ m' → m' ≤ m → ¬ IS r j m') : FootAt r j m Wr Rd :=
+  ⟨fun hIS ↦ absurd hIS (hs m hem le_rfl), fun hIS ↦ absurd hIS (hs m hem le_rfl),
+    bufIn_still h m hem fun m' h1 h2 ↦ hs m' h1 h2.le⟩
+
 /-- **A worker not at a walked place of its loop**: in `drain` since an entry at `n`, not ended; at its exit; past a
 stop entry; or on a path not walked, since `n₀`, not back yet (`WPos.drain`, `.ret`, `.stop`, `.off`). -/
 def WLater (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv : BitVec 64) (Bo : BitVec 64 → Prop)
