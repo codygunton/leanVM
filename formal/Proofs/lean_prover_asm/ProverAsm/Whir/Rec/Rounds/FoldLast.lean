@@ -247,4 +247,6 @@ theorem fold_last (hp : Placed recCode k) (hlsb : ProverX64V3Clmul.Whir.FoldLsbF
 
 end
 
+#guard_axioms fold_last
+
 end ProverAsm.Whir.Rec.Rounds

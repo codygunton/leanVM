@@ -126,4 +126,6 @@ theorem rounds_finish (hp : Placed recCode k) (hfree : FreeSpec rt Sr) (hSr : Sr
 
 end
 
+#guard_axioms rounds_finish
+
 end ProverAsm.Whir.Rec.Rounds

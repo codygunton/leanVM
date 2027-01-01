@@ -272,4 +272,6 @@ end
 
 end
 
+#guard_axioms fold_mid
+
 end ProverAsm.Whir.Rec.Rounds

@@ -159,4 +159,6 @@ theorem round_push (hp : Placed recCode k) (hS8 : recFrame + 8 ≤ S) (hE : RecE
 
 end
 
+#guard_axioms round_push
+
 end ProverAsm.Whir.Rec.Rounds
