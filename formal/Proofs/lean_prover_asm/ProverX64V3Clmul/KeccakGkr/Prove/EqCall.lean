@@ -11,7 +11,7 @@ dispatch (`EqTab.EqTableSpec`). `EqTabPre` at the call from the run; after it, t
 dispatch (`PV.dispatch`) with `eq`'s buffer a new block of the run holding `eqM`, its `Vec` in
 ghosts `51` to `53`.
 
-- `rdArea`, `frameArea`: read bytes and frame bytes as `FillTab.Area`s at a call from the frame;
+- `roArea`, `rdArea`, `frameArea`: bytes that no code writes as a `FillTab.AreaRo`, read bytes and frame bytes as `FillTab.Area`s at a call from the frame;
 - `w_out`: a byte the dispatch may write is outer memory or was unmapped at the entry;
 - `blockByte_dispatch`, `frameByte_dispatch`: the run's blocks and the frame above a callee's stack
   keep their bytes across a dispatch;
@@ -66,14 +66,39 @@ theorem scratchRet_call (he : Entry c) (hr1 : rspOf d = rspOf c.m0 - BitVec.ofNa
   rw [he.stack_iff]
   omega
 
-/-- A byte the runtime owns now was the runtime's, unmapped or an old line's at the entry, so no
-read byte. -/
-theorem RunAt.rd_notOwn (he : Entry c) (h : RunAt c lines bl sp σc d) {p : BitVec 64}
-    (hp : c.Rd p) (hm : (c.m0.dmem.get? p).isSome) : ¬σc.own p := fun ho ↦ by
+/-- A byte the runtime owns now was the runtime's, unmapped or an old line's at the entry, so none that no code writes. -/
+theorem RunAt.ro_notOwn (h : RunAt c lines bl sp σc d) {p : BitVec 64} (hp : Ro c p)
+    (hm : (c.m0.dmem.get? p).isSome) : ¬σc.own p := fun ho ↦ by
   rcases h.frame.2.2.2.2.1 p ho with h' | h' | h'
-  · exact (he.rd p hp).1 h'
+  · exact hp.1 h'
   · exact not_unm_of_isSome hm h'
-  · exact (he.oldLine_off h').2.2.1 hp
+  · exact hp.2.2.2.2.2.1 (.inr (.inr h'))
+
+/-- A byte that no code writes is none that the dispatch may write along the run. -/
+theorem RunAt.ro_notW (h : RunAt c lines bl sp σc d) {p : BitVec 64} (hp : Ro c p)
+    (hm : (c.m0.dmem.get? p).isSome) : ¬c.X.W lines d.dmem p := fun hs ↦ by
+  have hw := hp.2.2.2.2.2.1
+  rcases hs with hs | hs | ⟨i, hi, hin⟩
+  · exact hw (.inl (Disp.poolW_since h.started hs))
+  · exact hw (.inr (.inl hs))
+  · rcases h.linesFrom i hi p hin with h' | h' | h'
+    · exact hp.1 h'
+    · exact not_unm_of_isSome hm h'
+    · exact hw (.inr (.inr h'))
+
+/-- **Bytes that no code writes as a `FillTab.AreaRo`** at a call from the frame. -/
+theorem roArea (he : Entry c) (h : RunAt c lines bl sp σc d)
+    (hr1 : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) {a : BitVec 64} {n : Nat}
+    (hnw : NoWrap a n)
+    (hrd : ∀ i < n, Ro c (a + BitVec.ofNat 64 i) ∧ (c.m0.dmem.get? (a + BitVec.ofNat 64 i)).isSome) :
+    Mle.FillTab.AreaRo c.S σc c.X lines d a n := by
+  refine ⟨fun i hi ↦ (h.roByte (hrd i hi).1 (hrd i hi).2).1, hnw,
+    fun i hi hs ↦ (hrd i hi).1.2.1 (scratchRet_call he hr1 hs), fun l hl i hi hin ↦ ?_,
+    fun i hi ↦ ⟨h.ro_notOwn (hrd i hi).1 (hrd i hi).2, h.ro_notW (hrd i hi).1 (hrd i hi).2⟩⟩
+  obtain ⟨j, hj, he'⟩ := eq_add_of_inRange hin
+  have := (hrd j hj).1.2.2.2.2.2.2 l hl i hi
+  rw [← he'] at this
+  exact this (Mle.FillTab.inRange_self _)
 
 /-- A read byte is none of the dispatch's shared bytes along the run. -/
 theorem RunAt.rd_notShared (he : Entry c) (h : RunAt c lines bl sp σc d) {p : BitVec 64}
@@ -91,13 +116,8 @@ theorem rdArea (he : Entry c) (h : RunAt c lines bl sp σc d)
     (hnw : NoWrap a n)
     (hrd : ∀ i < n, c.Rd (a + BitVec.ofNat 64 i) ∧ (c.m0.dmem.get? (a + BitVec.ofNat 64 i)).isSome) :
     Mle.FillTab.Area c.S σc c.X lines d a n := by
-  refine ⟨fun i hi ↦ (h.rdByte he (hrd i hi).1 (hrd i hi).2).1, hnw,
-    fun i hi hs ↦ (he.rd _ (hrd i hi).1).2.1 (scratchRet_call he hr1 hs), fun l hl i hi hin ↦ ?_,
-    fun i hi ↦ ⟨h.rd_notOwn he (hrd i hi).1 (hrd i hi).2, h.rd_notShared he (hrd i hi).1 (hrd i hi).2⟩⟩
-  · obtain ⟨j, hj, he'⟩ := eq_add_of_inRange hin
-    have := (he.rdX _ (hrd j hj).1).2 l hl i hi
-    rw [← he'] at this
-    exact this (Mle.FillTab.inRange_self _)
+  obtain ⟨a1, a2, a3, a4, a5⟩ := roArea he h hr1 hnw fun i hi ↦ ⟨he.ro (hrd i hi).1, (hrd i hi).2⟩
+  exact ⟨a1, a2, a3, a4, fun i hi ↦ ⟨(a5 i hi).1, h.rd_notShared he (hrd i hi).1 (hrd i hi).2⟩⟩
 
 /-- **Frame bytes as a `FillTab.Area`** at a call from the frame: region `0`'s bytes from `o`. -/
 theorem frameArea (he : Entry c) (h : RunAt c lines bl sp σc d)
@@ -309,8 +329,8 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
     have hrt := hrun1.rtPre he hr1
     refine ⟨hrt, hV1.pk.df, ?_, ?_, he.hSc, by rw [hil]; exact h59, hrdx, ?_, ?_, ?_, ?_,
       constAt_run he hrun1 he.one, (rdArea he hrun1 hr1 he.one.2.1
-        (constAt_rd he.one)).ro, constAt_run he hrun1 he.s32.1, he.s32.2,
-      (rdArea he hrun1 hr1 he.s32.1.2.1 (constAt_rd he.s32.1)).ro,
+        (constAt_rd he.one)).ro, constAt_ro hrun1 he.s32.1, he.s32.2,
+      roArea he hrun1 hr1 he.s32.1.2.1 (constAt_rd he.s32.1),
       constAt_run he hrun1 he.s16.1, he.s16.2,
       (rdArea he hrun1 hr1 he.s16.1.2.1 (constAt_rd he.s16.1)).ro, hrun1.disp,
       fun q hq ↦ hrun1.stackX q (.inl (scratchRet_call he hr1 hq)), fun hT ↦ hrun1.there he hT, fun q hq ↦ hq⟩

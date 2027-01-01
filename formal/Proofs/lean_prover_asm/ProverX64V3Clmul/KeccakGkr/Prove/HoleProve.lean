@@ -66,6 +66,8 @@ theorem ProvePre.holed (hp : ProvePre rt S σ X Sc lines Rd w committed output s
     outOwn := fun p hq ↦ not_own_withHole hn (hq.elim (mapped_byte hp.outMap) fun hq ↦ hq.elim (mapped_byte (rc_mapped hp.rc))
       (mapped_byte hp.psMap)) (hp.outOwn p hq)
     rd := fun p hq ↦ ⟨not_own_withHole hn (hp.rdMap p hq) (hp.rd p hq).1, (hp.rd p hq).2⟩
+    s32 := ⟨⟨hp.s32.1.1, hp.s32.1.2.1, fun i hi ↦
+      ⟨not_own_withHole hn (hp.s32.1.1.1 i hi) (hp.s32.1.2.2 i hi).1, (hp.s32.1.2.2 i hi).2⟩⟩, hp.s32.2⟩
     disp := hp.disp.holed hn
     there := fun hT ↦ (hp.there hT).holed hn }
 

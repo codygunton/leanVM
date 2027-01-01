@@ -133,6 +133,51 @@ theorem load_frame {u : MachineData} {ret : BitVec 64} (hf : Mapped u.dmem b n) 
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hf (off + i) (by omega), rfl⟩
 
+/-! Frame words at a leaf: each byte is the last write's over it, or the start's (`Match.mem`). -/
+
+/-- **A frame word a leaf wrote from a register**: where the leaf's last writes over the 8 bytes at `o` are the
+register `r`'s at the start (checked on the walk's list of writes), the word there is `r`'s. The pushes of the
+callee-saved registers, the stores of arguments. -/
+theorem leaf_word_reg {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
+    (hs : Match (envF b n u ret) S st) {o : Nat} {r : Reg64} (ho : o + 8 ≤ n)
+    (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (.reg r, i)) :
+    WordAt st.dmem (b + BitVec.ofNat 64 o) 8 (reg u r).toNat :=
+  LibcWitness.wordAt_of_byteOf fun i hi ↦ by
+    simp only [List.length_map, List.length_range] at hi
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, hs.mem 0 b n rfl (o + i) (by omega)]
+    simp only [memByte, hw i hi, List.getElem_map, List.getElem_range]
+    rfl
+
+/-- **A frame word a leaf did not write**: where no write of the leaf covers the `m` bytes at `o`, the word there is
+the start's. -/
+theorem leaf_word_kept {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
+    (hs : Match (envF b n u ret) S st) {o m : Nat} (ho : o + m ≤ n)
+    (hw : ∀ i < m, findWrite 0 (o + i) S.mem = none) :
+    wordOf st.dmem (b + BitVec.ofNat 64 o) m = wordOf u.dmem (b + BitVec.ofNat 64 o) m := by
+  unfold wordOf
+  congr 1
+  refine List.map_congr_left fun i hi ↦ ?_
+  have hi' := List.mem_range.mp hi
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hs.mem 0 b n rfl (o + i) (by omega)]
+  simp only [memByte, hw i hi']
+  rfl
+
+omit [Host] in
+/-- **Bytes apart from a step's writes stay mapped.** -/
+theorem mapped_same {d d' : DataMem} {W : BitVec 64 → Prop} (hso : SameOutside d d' W) {a : BitVec 64} {m : Nat}
+    (hm : m ≤ 2 ^ 64) (hW : ∀ q, InRange a m q → ¬ W q) (hf : Mapped d a m) : Mapped d' a m := fun i hi ↦ by
+  rw [hso _ (hW _ (inRange_ofNat hi hm))]
+  exact hf i hi
+
+omit [Host] in
+/-- **A word apart from a step's writes stays.** -/
+theorem wordOf_same {d d' : DataMem} {W : BitVec 64 → Prop} (hso : SameOutside d d' W) {a : BitVec 64} {m : Nat}
+    (hm : m ≤ 2 ^ 64) (hW : ∀ q, InRange a m q → ¬ W q) : wordOf d' a m = wordOf d a m := by
+  unfold wordOf
+  congr 1
+  refine List.map_congr_left fun i hi ↦ ?_
+  rw [hso _ (hW _ (inRange_ofNat (List.mem_range.mp hi) hm))]
+
 /-- A register that a state gives as the register `r'` at the start holds its value there. -/
 theorem leaf_reg {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
     (hs : Match (envF b n u ret) S st) {r r' : Reg64} (h : S.reg r = some (.reg r')) : reg st r = reg u r' :=
