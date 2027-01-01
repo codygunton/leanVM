@@ -3,7 +3,7 @@ import ProverX64V3Clmul.Runtime.Threads.Pool.Foot
 /-!
 # Thread 0's footprint at a dispatch site, out of `drain` (threads, step 2)
 
-`site_dispatch`'s `hC` asks a footprint `FootAt` of every thread out of `drain` at each move of the window, thread 0
+The footprint table at a site (`site_feet`) asks a footprint `FootAt` of every thread out of `drain` at each move of the window, thread 0
 (the dispatcher) included: between its bump of the generation and its call of `drain` (the wake loop over the
 workers' array, the parker `xchgl`, the futex wake), and after `drain` returns (the close of the entry word, the spin
 on `exited`). Every site's sequential proof already walks that code, as the contract's `QuietOpen` (from the opening to
@@ -12,7 +12,7 @@ on `exited`). Every site's sequential proof already walks that code, as the cont
 on the site's own state, whatever the other threads write.
 
 - `land_zero`, `ctr_window_start`: the window starts at the moment after the opening's `0` to the counter lands, where
-  the counter is `0` and mapped (`site_dispatch`'s `hc0`, `hm0`);
+  the counter is `0` and mapped (`site_feet`'s `hc0`, `hm0`);
 - `foot_in` (`Pool/Foot.lean`) is the tool: a thread whose own state on its view steps within `Rd` and `Wr`
   (`step1In`, no place of the library) is within its footprint;
 - `foot_open`: thread 0 in a state of `QuietOpen`'s `J` on its view, neither at `drain`'s entry nor at the futex wake:
@@ -41,7 +41,7 @@ open ProverAsm.Threads.Lift (At IS)
 
 /-- **Where the opening's `0` lands on a word, the word is `0` and mapped**: the entry names each of its 8 bytes with
 `0` (`IsZ`, a store of an aligned word is one such entry). At the moment after the landing of thread 0's
-`movq $0, 128(%r14)` this is `site_dispatch`'s `hc0` and `hm0` for the counter. -/
+`movq $0, 128(%r14)` this is `site_feet`'s `hc0` and `hm0` for the counter. -/
 theorem land_zero {a : BitVec 64} {e : Ent} (hz : IsZ a e) (m : DataMem) :
     wordOf (Ent.apply m e) a 8 = 0 ∧ Mapped (Ent.apply m e) a 8 := by
   have hg : ∀ i < 8, (Ent.apply m e).get? (a + BitVec.ofNat 64 i) = some 0 := fun i hi ↦ by

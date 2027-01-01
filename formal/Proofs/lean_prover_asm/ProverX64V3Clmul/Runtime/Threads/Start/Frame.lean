@@ -276,6 +276,10 @@ omit [Host] in
 /-- A word of 8 bytes fits in 64 bits. -/
 theorem wordOf_lt8 (d : DataMem) (a : BitVec 64) : wordOf d a 8 < 2 ^ 64 := wordOf_lt' d a 8
 
+omit [Host] in
+/-- A word of 4 bytes fits in 32 bits. -/
+theorem wordOf_lt4 (d : DataMem) (a : BitVec 64) : wordOf d a 4 < 2 ^ 32 := wordOf_lt' d a 4
+
 /-- **A frame byte a leaf wrote as zero**: where the leaf's last write over the byte at `o` is of the value `0`, the
 byte there is `0`. -/
 theorem leaf_byte_zero {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
@@ -306,6 +310,17 @@ theorem leaf_byte_kept {u : MachineData} {ret : BitVec 64} {S : SState} {st : Ma
   rw [hs.mem 0 b n rfl o ho]
   simp only [memByte, hw]
   rfl
+
+/-- **Frame bytes a leaf did not write** are the start's: the `m` bytes at `o`, none covered by a write of the
+leaf. -/
+theorem leaf_bytes_kept {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
+    (hs : Match (envF b n u ret) S st) {o m : Nat} (ho : o + m ≤ n)
+    (hw : ∀ i < m, findWrite 0 (o + i) S.mem = none) :
+    ∀ q, InRange (b + BitVec.ofNat 64 o) m q → st.dmem.get? q = u.dmem.get? q := by
+  intro q hq
+  obtain ⟨he, hlt⟩ := ProverAsm.Runtime.LibcWitness.eq_add_of_inRange hq
+  rw [he, BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact leaf_byte_kept hs (by omega) (hw _ hlt)
 
 omit [Host] in
 /-- **Bytes apart from a step's writes stay mapped.** -/
