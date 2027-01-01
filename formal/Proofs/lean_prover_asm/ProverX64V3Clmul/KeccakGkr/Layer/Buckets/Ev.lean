@@ -131,6 +131,32 @@ theorem Ev.ite (ha : Ev env a n) (hb : Ev env b m) {c : SBool} {x : Bool} (hc : 
   · exact hb
   · exact ha
 
+/-- A shift by a number that a walk does not know. -/
+theorem Ev.shlV (ha : Ev env a n) (hb : Ev env b m) (hm : m < 64) : Ev env (.bin .shl .W64 a b) (n * 2 ^ m) := by
+  have := ha.shl hm
+  show ext .W64 (low .W64 (a.eval env) <<< shiftCount .W64 (b.eval env)) = _
+  rw [show b.eval env = _ from hb]
+  exact this
+
+theorem Ev.shr (ha : Ev env a n) (hn : n < 2 ^ 64) {m : Nat} (hm : m < 64) : Ev env (.bin .shr .W64 a (.lit m)) (n / 2 ^ m) := by
+  have hsc : ∀ n < 64, shiftCount .W64 (BitVec.ofNat 64 n) = n := by decide
+  show ext .W64 (low .W64 (a.eval env) >>> shiftCount .W64 (BitVec.ofNat 64 m)) = _
+  rw [low_W64, ext_W64, hsc m hm, show a.eval env = _ from ha]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt hn,
+    Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hn)]
+
+theorem Ev.or (ha : Ev env a n) (hb : Ev env b m) : Ev env (.bin .or .W64 a b) (n ||| m) := by
+  show ext .W64 (low .W64 (a.eval env) ||| low .W64 (b.eval env)) = _
+  rw [low_W64, low_W64, ext_W64, show a.eval env = _ from ha, show b.eval env = _ from hb, BitVec.ofNat_or]
+
+theorem Ev.zx8 (ha : Ev env a n) (h : n < 2 ^ 8) : Ev env (.un (.zext .W8) .W32 a) n := by
+  show ext .W32 ((low .W8 (a.eval env)).setWidth _) = _
+  rw [show a.eval env = _ from ha]
+  refine ext_eq ?_
+  rw [BitVec.toNat_setWidth, low_ofNat (w := .W8) h]
+  exact Nat.mod_eq_of_lt (Nat.lt_trans h (by decide))
+
 theorem Ev.and_self (ha : Ev env a n) : Ev env (.bin .and .W64 a a) n := by
   show ext .W64 (low .W64 (a.eval env) &&& low .W64 (a.eval env)) = _
   rw [BitVec.and_self, low_W64, ext_W64]

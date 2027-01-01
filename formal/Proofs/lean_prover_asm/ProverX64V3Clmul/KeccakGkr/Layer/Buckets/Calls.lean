@@ -38,6 +38,9 @@ structure Body [Host] (L : Lay) (S' : Nat) (C : Conf) (k : Nat) (d0 : DataMem) :
 def gotS (g f : Label) : SState :=
   (initRo [1] [8, 8] [(.rsp, .ptr 0 8)] [] [] [(.label g, 1, 0)]).withKnownBytes 1 0 8 (.label f)
 
+/-- At a direct call: the word that takes the return address. -/
+def callS : SState := initRo [] [8] [(.rsp, .ptr 0 8)] [] [] []
+
 /-- **The body at directive `i`**: RSP the frame's base, the direction flag clear. -/
 structure At [Host] (L : Lay) (S' k : Nat) (d0 : DataMem) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + i)
@@ -102,6 +105,58 @@ theorem Geo.fw (hg : Geo L S' C) {l : List (Nat × BitVec 64)} {d d' : DataMem} 
     exact ⟨h3, h4, fun e ↦ by omega⟩
 
 include B
+
+/-- **A direct call** of `f`, up to its entry. -/
+theorem Body.callD {f : Label} {j : Nat} {S : SState} (hw : run ProverPartClosure1.code jumps [] j callS = some [⟨[], S, .call f (j + 1)⟩]) (hS : callOk S = true)
+    {st : MachineState} (h : At L S' k d0 j st) {P : MachineState → Prop}
+    (cont : ∀ st1, st1.pc = Kraken.label! f → retOf st1.data = Host.addrOf (k + (j + 1)) → rspOf st1.data = L.F - 8#64 → (∀ r, r ≠ .rsp → reg st1.data r = reg st.data r) →
+      st1.data.df = false → Live L S' d0 st1.data.dmem → Chg L S' [] st.data.dmem st1.data.dmem → Eventually C.tr P st1) : Eventually C.tr P st := by
+  have hg := B.geo
+  have hlo := hg.lo
+  have htop := hg.top
+  have e8 : (L.F - 8#64).toNat = L.F.toNat - 8 := by
+    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; show 8 ≤ _; omega)]
+    rfl
+  let env : Env := { Env.ofMachine st.data [(L.F - 8#64, 8)] (fun _ ↦ 0) (Host.addrOf (k + (j + 1))).toBitVec with roRegions := [] }
+  have hlow : ∀ i < 8, L.Low S' (L.F - 8#64 + BitVec.ofNat 64 i) := fun i hi ↦ by
+    unfold Lay.Low
+    rw [w_toNat (n := 8) (by omega) hi, e8]
+    omega
+  have hregs : ∀ {r : Nat} {b : BitVec 64} {n : Nat}, env.regions[r]? = some (b, n) → r = 0 ∧ b = L.F - 8#64 ∧ n = 8 := by
+    intro r b n hb
+    rcases r with _ | r
+    · cases hb; exact ⟨rfl, rfl, rfl⟩
+    · cases hb
+  have hwf : env.WFRo := by
+    refine ⟨fun r b n hb ↦ ?_, fun r b n hb ↦ ?_, fun r r' b b' n n' hro hne hb hb' ↦ ?_⟩
+    · obtain ⟨-, rfl, rfl⟩ := hregs hb
+      show _ + 8 ≤ _; omega
+    · obtain ⟨-, rfl, rfl⟩ := hregs hb
+      exact fun i hi ↦ h.live.map _ (.inl (hlow i hi))
+    · exact absurd ((hregs hb).1.trans (hregs hb').1.symm) hne
+  have hin : EnvIn C.Rd C.Wr env := fun r b n hb i hi ↦ by
+    obtain ⟨-, rfl, rfl⟩ := hregs hb
+    exact ⟨(hg.acc _ (.inl (hlow i hi))).1, fun _ ↦ (hg.acc _ (.inl (hlow i hi))).2⟩
+  have hm : Match env callS st.data := match_ofMachine_ro (m := st.data) (regions := [(L.F - 8#64, 8)]) (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + (j + 1))).toBitVec)
+      (ro := []) (sregions := [8]) (known := [(.rsp, .ptr 0 8)]) (labels := []) (bounds := []) (aliases := []) ⟨rfl, trivial⟩
+      ⟨by show rspOf st.data = L.F - 8#64 + 8#64; rw [h.rsp, BitVec.sub_add_cancel], trivial⟩ trivial trivial trivial
+  simp only [callOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Bool.or_eq_true] at hS
+  obtain ⟨⟨hS1, hS2⟩, hS3⟩ := hS
+  refine eventually_trans _ _ _ _ (walk_dfR B.code C.lift hw hwf hin (fun lf hlf ↦ ?_) h.pc hm) fun st1 ⟨lf, hlf, ⟨hm1, _, hs1⟩, hd1⟩ ↦ ?_
+  · obtain rfl := List.mem_singleton.1 hlf
+    rfl
+  obtain rfl := List.mem_singleton.1 hlf
+  have hchg : Chg L S' [] st.data.dmem st1.data.dmem := fun q hq _ ↦ hm1.sameOutside_within hwf hS2 q fun ⟨p, hp, b, n, hb, h1, h2⟩ ↦ hq (by
+    obtain rfl := List.mem_singleton.1 hp
+    obtain ⟨-, rfl, -⟩ := hregs hb
+    unfold Lay.Low
+    dsimp only at h1 h2
+    omega)
+  refine cont st1 hs1.1 hs1.2 ?_ (fun r hr' ↦ ?_) (hd1.trans h.df) (h.live.step (hm1.kept_ro hwf) hchg fun _ h ↦ by cases h) hchg
+  · refine (hm1.regs .rsp _ hS1).trans ?_
+    show L.F - 8#64 + 0#64 = _
+    rw [BitVec.add_zero]
+  · exact hm1.regs r _ ((hS3 r (mem_allRegs r)).resolve_left fun e ↦ hr' (Reg64.eq_of_beq e))
 
 /-- **A call through the GOT**, up to the function's entry. -/
 theorem Body.call {f : Label} (hf : f ∈ ["memset", "memcpy"]) {g : Label} (hgl : (Kraken.Labels.label! g).toBitVec = gotAddr f) {j : Nat} {S : SState}
