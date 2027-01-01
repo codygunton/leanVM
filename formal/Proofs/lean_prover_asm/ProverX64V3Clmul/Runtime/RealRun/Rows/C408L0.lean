@@ -30,7 +30,8 @@ The variables, and how each is read from the record:
 - `logN : ℕ`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
 - `ρ : ℕ`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
 - `b : DataBufs`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
-- `msg : List K`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
+- `w : List K`: the committed witness, a ghost: for tag 2 the message; else freed before the call, no value (`L0.lean`)
+- `msg : List K`: the `rows` call's message: the stack `Vec` at the frame's 664 (pointer) and 560 (length)
 - `qs : List ℕ`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
 - `stackPtr : BitVec 64`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
 - `groupPtr : BitVec 64`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
@@ -40,7 +41,8 @@ What the theorem claims; look for a premise that hides in it (an existence, a di
 
 - claim Eventually (step1 exe) (fun entry => entry.pc = label! rowsLabel ∧ reg entry.data rdi = frameAt m 256 ∧ Eventually (step1 exe) (fun st => AtStop st ∨ st.pc = addrOf (k + 3293) ∧ rspOf st.data = rspOf m ∧ RowsPost rt  …
 
-`RtPre rt (S + 8) σ m`: the row takes `S + 8 = libStackW2`. `UsizeAt`/`UsizeAt#2`: the frame words at 664 and 560 are the pointer and the length of the stack; the check is that they are mapped, and `KsAt` that the scalars at the pointer are mapped.
+`RtPre rt (S + 8) σ m`: the row takes `S + 8 = libStackW2`. `UsizeAt`/`UsizeAt#2`: the frame words at 664 and 560 are the pointer and the length of the stack, the message; the check is that they are mapped. `L0RowsMsg`: the message is empty unless the tag is 2; `forall#2`: for tag 2 the message's
+scalars are mapped and its block live.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -54,33 +56,11 @@ def rowC408L0 : Row :=
   let s_h := s!"{c_h}@3283"
   { id := "C4.08:l0", thm := "ProverFV.Draft.C4.SelectedRowsAtL0", work := ["C4.08"]
     stops := [{ id := s_h, sym := some c_h, directive := some 3283 }]
-    premises := [
+    premises := rowsCallsPremises s_h ++ [
       .notChecked "RowsPreAtL0" "a contract over all states",
       .notChecked "SelectedRowsBody" "a contract over all states",
       placedPremise "Placed" (ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code),
       placedPremise "Placed#2" (ProverX64V3Clmul.Ntt.AdditiveNttF64Rows.code),
-      .notChecked "RuntimeContracts.Contracts.RuntimeFits" "open: RuntimeFits rt S0",
-      .notChecked "RuntimeContracts.Contracts.eq_cell" "open: cell = sc.tbs 0 + addrOf workerIdDtpoffLabel",
-      .notChecked "RuntimeContracts.Contracts.MemcpySpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.MemmoveSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.MemsetSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.BcmpSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.MallocSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.CallocSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.ReallocSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.PosixMemalignSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.FreeSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.FutexWakeSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.TlsGetAddrSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.PltJmp" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.Log10Spec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.CxaThreadAtexitSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.TopologyInitSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.PoolInitSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.DrainSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.OnceCallSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.forall" "a contract over all states",
-      .notChecked "RuntimeContracts.forall#2" "a contract over all states",
       .notChecked "le" "S is the row's choice: arithmetic on chosen values",
       .notChecked "RunLayersSpec" "a contract over all states",
       .notChecked "le#2" "S is the row's choice: arithmetic on chosen values",
@@ -89,11 +69,10 @@ def rowC408L0 : Row :=
       noWrapK s_h "L0RowsHandoff.NoWrap" (fun s ↦ s.reg .rsp) 7768,
       .notChecked "L0RowsHandoff.Ne" "open: qs ≠ []",
       .notChecked "L0RowsHandoff.forall" "open: ∀ q ∈ qs, q < 2 ^ (logN - 6 + ρ)",
-      .notChecked "L0RowsHandoff.ProverDataAt" "open: ProverDataAt m.dmem (frameAt m 1504) b logN ρ msg",
+      .notChecked "L0RowsHandoff.ProverDataAt" "open: ProverDataAt m.dmem (frameAt m 1504) b logN ρ w",
       mappedOffK s_h "L0RowsHandoff.UsizeAt" 664 8,
       mappedOffK s_h "L0RowsHandoff.UsizeAt#2" 560 8,
-      ksFrameK s_h "L0RowsHandoff.KsAt" 664 560,
-      .notChecked "L0RowsHandoff.VecUsizesAt" "open: VecUsizesAt m.dmem (frameAt m 336) groupPtr (l0Positions logN ρ msg qs",
+      .notChecked "L0RowsHandoff.VecUsizesAt" "open: VecUsizesAt m.dmem (frameAt m 336) groupPtr (l0Positions logN ρ w qs",
       mappedOffK s_h "L0RowsHandoff.Mapped" 256 24,
       atHost s_h "L0RowsHandoff.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s ((libStackW2 + 8)) runLayersTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
       .notChecked "L0RowsHandoff.VtablesAt" "open: VtablesAt m.dmem rowsVtables",
