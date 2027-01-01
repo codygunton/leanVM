@@ -369,6 +369,8 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
         BufIn r 0 m (fun q ↦ ¬ GenByte L.p q))
     (hsite : ∀ m, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex (m + 1) → m < b →
       ¬ Q 0 m → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) → (∀ m' ≤ m, PoolAt r L.p L.T m') →
+      (∀ m', m' < m → 1 ≤ r.who m' → Step (arch lib Call Spawn) (r.who m') (r.s m') (r.s (m' + 1)) →
+        WStep k r L.p (r.who m') m') →
       r.who m = 0 → Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r L.p L.T (m + 1))
     -- thread 0's steps in the window out of `Q` and of `drain` (the opening's stores before `s`) leave memory
     (hmem0 : ∀ m, a ≤ m → m < b → ¬ Q 0 m → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) →
@@ -824,13 +826,13 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hnone := hnone) (hmapG := hmapG) (hmapE := hmapE) (hmapEm := hmapEm) (hmapXm := hmapXm) (hT := hT)
     (hT32 := hT32) (hgen := hgen) (h0P := h0P) (hPF0 := hPF0) (hPS0 := hPS0)
     (hlw := fun _ _ _ m q h ↦ hlF m q (.inl h))
-    (hsite := fun m hg (hmb : m < b) hpool hw hs ↦ by
+    (hsite := fun m hg (hmb : m < b) hpool hwk hw hs ↦ by
       by_cases hq : Q 0 m
       · exact (hk0Q m hg hq ⟨hw, hs⟩).1 (hpool m (Nat.le_refl m))
       by_cases hd : ∃ u, th u = 0 ∧ InD r D th n X AtStop b u m
       · obtain ⟨u, hu, hin⟩ := hd
         exact (hk0D m u hg hu hin ⟨hw, hs⟩).1 (hpool m (Nat.le_refl m))
-      · exact hsite m hg hmb hq (fun u hu h ↦ hd ⟨u, hu, h⟩) hpool hw hs)
+      · exact hsite m hg hmb hq (fun u hu h ↦ hd ⟨u, hu, h⟩) hpool hwk hw hs)
     (mapF := mapF) (refused := refused) (hb0e := hb0e) (hpk := hpk) (hBo := hBo) (x0w := x0w) (xF := xF)
     (hSt := hSt) (hthr := hthr) (hS := hS) (hfK := hfK)
     (hRs := fun j m hs hm hIS t ht q h ↦ by subst eRt; exact .inr (hRs j m hs hm hIS t ht q h))

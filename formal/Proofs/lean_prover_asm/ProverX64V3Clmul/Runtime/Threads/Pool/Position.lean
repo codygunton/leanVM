@@ -1090,7 +1090,9 @@ theorem poolInv_run_loop (hsys : lib (Kraken.label! "syscall"))
     {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
     (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T N : Nat} (hjb : JoinsBounded r p T N) (h0 : PoolAt r p T 0)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
-    (hsite : ∀ m, m < N → (∀ m' ≤ m, PoolAt r p T m') → r.who m = 0 →
+    (hsite : ∀ m, m < N → (∀ m' ≤ m, PoolAt r p T m') →
+      (∀ m', m' < m → 1 ≤ r.who m' → Step (arch lib Call Spawn) (r.who m') (r.s m') (r.s (m' + 1)) →
+        WStep k r p (r.who m') m') → r.who m = 0 →
       Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r p T (m + 1))
     (sp cura q56 cv : Nat → BitVec 64)
     (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) (cura i) (q56 i) (cv i) T i N)

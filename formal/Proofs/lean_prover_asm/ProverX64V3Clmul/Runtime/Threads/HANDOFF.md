@@ -1477,7 +1477,7 @@ removed, 5 added), no trusted change:
 | `hlive` (pool clause), `hDP`, `hctr`, `hz0`, `hmem0`, `hwin`, `ha0` | setup/site layout and the site's choice of `a`, routes above and in part 34 |
 | `hone` | site: `repl_lockGen` and the walk's shape |
 | `hb0g` | proved by `site0_gen` (asks `hWg`: site layout) |
-| `hsite` | open, item 2: `[0, a)` setup; `[a, s)` by `opening_exited`/`opening_entry_of_win`, needs `CW`/`Win` carried (`WStep` inside `pool_feet_at`) |
+| `hsite` | open, item 2 (below); it now receives each worker's earlier step as a `WStep` |
 | `hW0g`, `hsiteQ`, `hAq`, `hBq`, `h0o`, `hCo` `hCr` `hCc` (thread 0's) | `Site0Run` (`site0_keep`, `site0_q`, `site0_rely`, `site_apart`); item 7's `hwk` waits on ThreadStart27 (`Woken`/`once_buf`) |
 | `hJs` | waits on LibModel2 (`SomeOn`, with `hSo`/`hSw`) |
 | `hp` `hlibP` `hl201` `hl205` `hsys` `hsp` `hst0` `hC0` `hLA` `hlibM` `hspM` `hpD` `hst` `htn` | code placement and the library model: the record (P.02), `LibApart`, LibModel2 |
@@ -1485,9 +1485,22 @@ removed, 5 added), no trusted change:
 | `hPF0` `hPS0` `refused` `hpk` `hBo` `x0w` `xF` `hSt` `hS` `hfK` `hRs` `hRw` `hrd` `hXR` `hap0` `hPA` `hKb` `hDw` `h0S` `h0A` `h0C` `h0U` `hDS` `hDC` `hDU` `hlib` `hD` `hmap` | the workers' and the starts' (`pool_feet_at`'s): ThreadStart27's start line, `ParkLayAt`, `PoolApart` (setup layout) |
 | `hl` (`DispLay`), `hDT` `hDs` `hnD` `E` `hbuf` `hrunK` `hQ` `hB0` `hBc` `hent` `hFw` `hXsp` `hS200` `hOwnS` `hcw` `hWw` `hAC` `hok` `hTh` | the site's dispatch (items 8, 10–12; `drains_hent` for `hent`) |
 
-**Next:** item 2's `hsite` on `[a, s)` (expose each worker move's `WStep` from `pool_feet_at` so `cw_next`/`win_next`
-carry `CW`/`Win`); `OpenWindow` (`hwin`); `DispLay`; item 7's `hwk` after ThreadStart27; `hJs` after LibModel2; 8;
-10–12; POOL's setup (`PoolSetup`, `hlive`, `hDP`, `hz0`).
+**Item 2, `hsite`: the `WStep`s exposed** (second commit). `hsite` of `poolInv_run_workers`, `poolInv_run_loop`,
+`poolInv_run_gen`, `wpos_at`, `pool_feet_at`, `site_feet` and `repl_site_feet` now also receives, at move `m`, that
+each worker's step before `m` is a `WStep` (from `hwork`, the invariant having held up to it). That is what
+`cw_next`/`win_next` ask of the others' moves. **Finding on the split:** the opening's tail is the stores of `0` to
+the counter (128), `exited` (384) and the entry word (256), then the `lock incq` (`opening_prog`). `a` is one past
+the flush of the counter's store, so that store, and possibly the other two, are thread 0's steps *before* `a`. So
+"`[a, s)` only the two stores" is not the right cut. The carry runs from the previous site's close: `CW` at the
+end of its wait (`cw_of_wait`), kept by the others (`cw_next`), by thread 0's steps off the words (`cw_quiet0`: its
+code between the sites, the `BetweenJobs` line) and its counter store (`cw_counter`); then `win_of_exited`,
+`win_next` and `opening_entry_of_win`. So `hsite` is to be discharged as: `CW` at a moment `c` (the previous wait's
+close, a `PoolSetup` field at the first window) and, from `c` to `s`, the shape of thread 0's steps (off the
+words, or the opening's three stores in order), which is `BetweenJobs`' and the opening's (`opening_prog`).
+
+**Next:** `hsite` as above (the shape premise from `BetweenJobs`/`opening_prog`, `CW` into `PoolSetup`);
+`OpenWindow` (`hwin`); `DispLay`; item 7's `hwk` after ThreadStart27; `hJs` after LibModel2; 8; 10–12; POOL's setup
+(`PoolSetup`, `hlive`, `hDP`, `hctr`, `hz0`).
 
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 

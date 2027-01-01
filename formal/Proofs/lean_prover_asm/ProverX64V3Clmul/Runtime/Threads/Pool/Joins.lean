@@ -1048,7 +1048,9 @@ both below the horizon `N`, and the workers' `WorkerHyp`. -/
 theorem poolInv_run_gen (hT32 : T < 2 ^ 32)
     (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp i) (cura i) (q56 i) (cv i) T i N)
     (hgen : GenSite r p N) (h0 : PoolAt r p T 0)
-    (hsite : ∀ m, m < N → (∀ m' ≤ m, PoolAt r p T m') → r.who m = 0 →
+    (hsite : ∀ m, m < N → (∀ m' ≤ m, PoolAt r p T m') →
+      (∀ m', m' < m → 1 ≤ r.who m' → Step (arch lib Call Spawn) (r.who m') (r.s m') (r.s (m' + 1)) →
+        WStep k r p (r.who m') m') → r.who m = 0 →
       Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r p T (m + 1)) :
     ∀ M, NoStopBefore r T M → M ≤ N → PoolAt r p T M :=
   poolInv_run_loop hsys hsp hp hlib hl201 hl205 r hnw hmapE hmapX

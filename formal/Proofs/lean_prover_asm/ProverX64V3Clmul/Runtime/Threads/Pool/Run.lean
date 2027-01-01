@@ -564,7 +564,8 @@ theorem worker_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g'
 
 /-- **The pool's invariant along a run up to `M`, the workers discharged**: it holds at every moment up to `M` when
 it holds at the start, every step is by a thread below `T`, thread 0's steps before `M` keep it (the sites'
-obligation), each worker's step before `M` is a `WStep` once the invariant has held up to it, and no worker stands
+obligation, given each worker's earlier step a `WStep`, so a site can carry `CW`/`Win` by `cw_next`/`win_next`), each
+worker's step before `M` is a `WStep` once the invariant has held up to it, and no worker stands
 at a stop entry before `M`. -/
 theorem poolInv_run_workers (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
@@ -574,7 +575,9 @@ theorem poolInv_run_workers (hsys : lib (Kraken.label! "syscall"))
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
     (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i)
     {M : Nat} (hMN : M ≤ N)
-    (hsite : ∀ m, m < M → (∀ m' ≤ m, PoolAt r p T m') → r.who m = 0 →
+    (hsite : ∀ m, m < M → (∀ m' ≤ m, PoolAt r p T m') →
+      (∀ m', m' < m → 1 ≤ r.who m' → Step (arch lib Call Spawn) (r.who m') (r.s m') (r.s (m' + 1)) →
+        WStep k r p (r.who m') m') → r.who m = 0 →
       Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r p T (m + 1))
     (hwork : ∀ m, m < M → (∀ m' ≤ m, PoolAt r p T m') → 1 ≤ r.who m →
       Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m)
@@ -582,7 +585,8 @@ theorem poolInv_run_workers (hsys : lib (Kraken.label! "syscall"))
     ∀ m ≤ M, PoolAt r p T m :=
   poolInv_upto r h0 fun m hm ih hs ↦ by
     rcases Nat.eq_zero_or_pos (r.who m) with h | h
-    · exact hsite m hm ih h (h ▸ hs)
+    · exact hsite m hm ih (fun m' hm' hi hs' ↦ hwork m' (by omega) (fun m'' h'' ↦ ih m'' (by omega)) hi hs') h
+        (h ▸ hs)
     · exact worker_step hsys hsp hp hl201 hl205 hnw hmapE hmapX hjb (by omega) h (hT m hs) rfl hs (hlw _ h (hT m hs))
         (hwork m hm ih h hs) ih fun m' h' ↦ hns m' (by omega)
 

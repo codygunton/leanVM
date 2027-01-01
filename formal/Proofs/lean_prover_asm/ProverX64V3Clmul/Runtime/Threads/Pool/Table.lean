@@ -304,7 +304,9 @@ theorem wpos_at (hsys : lib (Kraken.label! "syscall"))
     (H : ∀ j, 1 ≤ j → j < T → OffHyp (Call := Call) k r p (sp j) (cura j) (q56 j) (cv j) j (Bo j) (F j) T M M)
     (hW : ∀ j, 1 ≤ j → j < T → WorkerHyp k r p (sp j) (cura j) (q56 j) (cv j) T j M)
     (hT32 : T < 2 ^ 32) (hgen : GenSite r p M) (h0 : PoolAt r p T 0)
-    (hsite : ∀ m, m < M → (∀ m' ≤ m, PoolAt r p T m') → r.who m = 0 →
+    (hsite : ∀ m, m < M → (∀ m' ≤ m, PoolAt r p T m') →
+      (∀ m', m' < m → 1 ≤ r.who m' → Step (arch lib Call Spawn) (r.who m') (r.s m') (r.s (m' + 1)) →
+        WStep k r p (r.who m') m') → r.who m = 0 →
       Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r p T (m + 1))
     (hN : NoStopBefore r T M) :
     ∀ j, 1 ≤ j → j < T →
