@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.Resize
 public import ProverX64V3Clmul.Trace.Append.Body.Ren
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.X64.CallRuleTac
+import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # The copy of a table's chunks' pointers (x86-64)
@@ -885,7 +886,8 @@ theorem dst_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k3 : Nat} (hC 
   have hsv := ha.1.1
   obtain ⟨hs2, hnew⟩ := hs1.malloc hy hrsp1 ha
   rw [hrdi] at hnew
-  rw [← hC.abi.view_reg st2.data (r := .rax) rfl] at hnew
+  have hcau : reg st2.data .rax = 0 → Host.refuses := fun h0 ↦ ProverAsm.Runtime.cause_of_null ha.2.1 h0
+  rw [← hC.abi.view_reg st2.data (r := .rax) rfl] at hnew hcau
   set p := reg (ρ.view st2.data) .rax with hpdef
   have hrsp2' : reg (ρ.view st2.data) .rsp = X.F := by
     rw [ρ.view_rsp]
@@ -944,7 +946,7 @@ theorem dst_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k3 : Nat} (hC 
     rw [hA] at hc1
     have h0 : p = 0 := by simpa using hc1
     exact Eventually.mono (fail_stop2 (Stp := Stp) hC hp3 hpc3 ((ρ.view_rsp _).symm.trans ((hm3.regs .rsp _ rfl).trans (fb_add8 X.F)))
-      (fun t ht ↦ hm3.kept hwf2 _ (hwf2.mapped 0 _ _ rfl t ht)) hF.noWrap (ProverAsm.Runtime.cause_of_null ha.2.1 h0)) fun st h ↦ ⟨p, .inr (.inr (.inr h))⟩
+      (fun t ht ↦ hm3.kept hwf2 _ (hwf2.mapped 0 _ _ rfl t ht)) hF.noWrap (hcau h0)) fun st h ↦ ⟨p, .inr (.inr (.inr h))⟩
   · rintro ⟨d, pc⟩ ⟨hm3, ⟨-, hc0, -⟩, hpc3⟩
     simp only [Stop.Ok] at hpc3
     subst hpc3

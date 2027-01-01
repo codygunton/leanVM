@@ -314,6 +314,7 @@ theorem kr_mo (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof bu
     · exact (hro r (List.mem_append_right _ hr)).1 i hi
 
 
+omit [Host] in
 /-- **A byte the fragment has not written**: data memory at the start, none code that dispatches may write, of the
 frame's slots the fragment writes (`SlotW`) or of the proof's block, holds its start value at a cut whose writes lie
 in `SlotW`. -/

@@ -55,7 +55,7 @@ def PQW [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A c
       (8 * slot q cur.length (cur.take (i + j - 1)) (cur.getD (i + j - 1) 0))
 
 /-- At the unrolled loop's store `j` (`q1` to `q4`) of the first partition. -/
-abbrev PQ [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+abbrev PQ [Host] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PQW (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t j g d
 

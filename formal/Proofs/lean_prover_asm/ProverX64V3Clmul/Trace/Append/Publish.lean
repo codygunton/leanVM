@@ -244,7 +244,7 @@ def P25 (k : Nat) (F it : BitVec 64) (n C : Nat) (dp : BitVec 64) (T : Nat) (d0 
 
 /-- The job's words in the `Pool` at `p`: the environment `data`, the vtable, `n` tasks, the counter
 `0`. -/
-def PJob [Host] (p data : BitVec 64) (n : Nat) (d : DataMem) : Prop :=
+def PJob (p data : BitVec 64) (n : Nat) (d : DataMem) : Prop :=
   WordAt d (p + BitVec.ofNat 64 poolJob) 8 data.toNat ∧
     WordAt d (p + BitVec.ofNat 64 (poolJob + 8)) 8 setVt.toNat ∧
     WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 n ∧ WordAt d (p + BitVec.ofNat 64 poolCounter) 8 0

@@ -72,7 +72,6 @@ theorem Mid.start (hb0 : Base rt S Sc σ X lines m0) {st : MachineState} (h : At
   rw [Runtime.inRange_iff (by rw [h5]; omega), h5, toNat_add (by omega)] at hin
   omega
 
-variable [Kraken.Labels] in
 /-- A byte the dispatch writes at `m` is one `Mid` allows to write, off the saved words. -/
 theorem Mid.W_wf {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
     (h : Mid rt S σ X lines m0 σc linesc m) {q : BitVec 64} (hq : X.W linesc m.dmem q) :

@@ -72,7 +72,7 @@ def PRn (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- `rp2`: after `malloc(640)` (176): null, or the new root. -/
 def PRp2 (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g' 176 = 0 ∨ PRn rt S σ0 m0 f g tf tg g' d
+  (g' 176 = 0 ∧ Host.refuses) ∨ PRn rt S σ0 m0 f g tf tg g' d
 
 /-- `rp4`: the new root's parent `0` and first edge, the old root; the height plus one (178) not zero. -/
 def PRp4 (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -229,7 +229,7 @@ theorem rp1_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
   rw [hrdi, show (BitVec.ofNat 64 640).toNat = 640 from rfl] at hal
   rcases hmalU hal hdf2 (g'' := g'') (fun j hj => hg j (by unfold UpG at hj; omega)
     (by unfold UpG at hj; omega)) with h0 | ⟨hp0, -, hU2⟩
-  · exact .inl (by rw [g176]; exact h0)
+  · exact .inl ⟨by rw [g176]; exact h0.1, h0.2⟩
   refine .inr ⟨by rw [g176]; exact hp0, g177.trans (hg 170 (by decide) (by decide)).symm, l, kup, r,
     by rw [hg 170 (by decide) (by decide), g176]; exact hU2, ?_, (hg 175 (by decide) (by decide)).trans h175⟩
   obtain ⟨k1, k2, k3, k4, k5⟩ := hK

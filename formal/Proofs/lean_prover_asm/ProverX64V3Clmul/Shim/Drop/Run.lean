@@ -70,7 +70,7 @@ def Loc [Kraken.Labels] (F : Fr) (m0 : MachineData) (a : BitVec 64) : Prop :=
 runtime's precondition with `P + 8` more bytes of stack, the calling rule; each object data
 memory not wrapping around, no byte of it the runtime's or on the stack, apart from the GOT slots and
 from each other; the blocks `all` live and distinct, no byte of them on the stack or in an object. -/
-structure Pre [Host] (F : Fr) (rt : Runtime) (S : Nat) (σ : RtState) (objs all : List Blk)
+structure Pre [Kraken.Labels] (F : Fr) (rt : Runtime) (S : Nat) (σ : RtState) (objs all : List Blk)
     (m : MachineData) : Prop where
   ok : F.Ok
   pre : RtPre rt (S + F.P + 8) σ m

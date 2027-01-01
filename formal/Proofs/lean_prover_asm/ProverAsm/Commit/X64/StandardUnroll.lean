@@ -175,6 +175,7 @@ theorem unroll_match (c : Env0 rt S σ0 dim m0) {q : Nat} (hq : q < 3) {d : Mach
       rfl (hT 0 (by decide)) (hkw 0 (by decide))) rfl (hT 1 (by decide)) (hkw 1 (by decide)))
     rfl (hT 2 (by decide)) (hkw 2 (by decide))) rfl (hT 3 (by decide)) (hkw 3 (by decide))
 
+omit [Host] in
 /-- **`b8 + q`'s stores**: `FillSt` kept, the words `16 q` to `16 q + 15` written. -/
 theorem unroll_mem (c : Env0 rt S σ0 dim m0) {q : Nat} (hdq : 16 * (q + 1) ≤ dim) {d d' : MachineData}
     {S' : SState} (hF : FillSt rt S σ0 dim m0 σ B d) (hfill : Filled d.dmem B (16 * q))
@@ -426,11 +427,11 @@ theorem fill_ok {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st :
       (frame_wf c hc3.traj (Host.addrOf (k + b139Offset + b139.length)).toBitVec) (fun _ _ => rfl)
       (hpc3.trans (hp.label label_109_at)) (frame_match hc3.rsp _) fun s' hm' hpc' => ?_
     rw [stop1_exit] at hpc'
-    have hF : F := by
-      rcases h.res with ⟨-, h', -⟩ | ⟨h', -⟩
-      · exact h'
+    have hF : F ∧ Host.refuses := by
+      rcases h.res with ⟨-, h', hr⟩ | ⟨h', -⟩
+      · exact ⟨h', hr⟩
       · exact absurd hB h'
-    exact .done _ (.inr (stop_alloc hF hpc'.1 (hm'.regs .rdi _ stop1_rdi)))
+    exact .done _ (.inr (stop_alloc hF.1 hpc'.1 (hm'.regs .rdi _ stop1_rdi) hF.2))
   simp only [hB, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc3
   obtain ⟨hne, hnw, hfr, hal8, hlive⟩ : reg st.data .rax ≠ 0 ∧ NoWrap (reg st.data .rax) (8 * dim) ∧
       (∀ i < 8 * dim, σ0.own (reg st.data .rax + BitVec.ofNat 64 i) ∨

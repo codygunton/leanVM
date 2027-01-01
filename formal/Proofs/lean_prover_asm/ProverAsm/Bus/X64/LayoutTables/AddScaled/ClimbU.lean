@@ -51,7 +51,7 @@ def PUn (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- `us1`: after `malloc(640)` (130) for the full parent's right half: null, or the new block. -/
 def PUs1 (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g' 130 = 0 ∨ PUn rt S σ0 m0 f g tf tg g' d
+  (g' 130 = 0 ∧ Host.refuses) ∨ PUn rt S σ0 m0 f g tf tg g' d
 
 end
 
@@ -179,7 +179,7 @@ theorem u_malloc {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S)
   rw [hrdi, show (BitVec.ofNat 64 640).toNat = 640 from rfl] at hal
   rcases hmalU hal hdf2 (g'' := g'') (fun j hj => hg j (by unfold UpG at hj; simp; omega)) with
     h0 | ⟨hp0, -, hU2⟩
-  · exact .inl (by rw [g130]; exact h0)
+  · exact .inl ⟨by rw [g130]; exact h0.1, h0.2⟩
   obtain ⟨h111, hSp⟩ := hSI g'' hgs
   obtain ⟨k1, k2, k3, k4⟩ := hK
   refine .inr ⟨by rw [g130]; exact hp0, p, i, cx, l, kup, r, by rw [hg 103 (by decide), g130]; exact hU2,

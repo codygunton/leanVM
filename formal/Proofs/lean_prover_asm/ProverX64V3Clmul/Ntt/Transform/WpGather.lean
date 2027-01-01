@@ -97,7 +97,7 @@ theorem Call.wwindow (hp : Pre c) (hin : c.InlShared it) (ht : c.ScratchTls it) 
       exact BarFix.self q
 
 /-- The dispatch in the machine's terms, from `drain`'s entry `m`, the workers' lines `ls`. -/
-abbrev Call.wdisp [Host] (c : Call) (s S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (m : MachineData)
+abbrev Call.wdisp (c : Call) (s S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (m : MachineData)
     (slot : BitVec 64 → Prop) (stop : MachineState → Prop) (stk : Nat → BitVec 64) (mem : DataMem) : Disp :=
   dispOf c.rt S c.T c.sc.tbs c.sc.off (c.winJob s) c.cell σ ls 0 m slot (fun _ => False) stop stk mem
 
