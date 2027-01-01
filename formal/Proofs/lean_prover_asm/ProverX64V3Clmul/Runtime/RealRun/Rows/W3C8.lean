@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C8R
 public import ProverX64V3Clmul.Runtime.RealRun.Transcript
 public import Bridge.ProverAsm.Statement.Bus.X64
 
@@ -8,6 +9,11 @@ public import Bridge.ProverAsm.Statement.Bus.X64
 # Wave 3, C8 on a record: the bus balance, the products and the table sumcheck
 
 The rows of `drafts/targets/C8.01.lean` to `C8.10.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C8.06 and C8.07 are in `W3C8R.lean`.
+
+Each statement but C8.05:root and C8.10:column has the runtime's contracts `BusCalls rt S0 Sw tb cell offS` (`Bundles.lean`), checked at the row's
+stop by `W3C8R.busCallsK`: `tb := sc.tbs 0`, `cell := Stop.workerIdCell`, `offS := sc.off`; `S0`, `Sw` the library's and the workers' stacks, free.
+Where a statement has `RtPre rt S σ m` of its own (C8.01, C8.04:fold, C8.08), `S` is all of the thread's stack below RSP (`buildStack`) and
+`W3C7R.rtPreK` checks its parts but `rt.Inv`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -53,7 +59,10 @@ def w3C801 : Row := Row.gid {
   stops := [atD "site" proveCode 3748]
   premises := [
     placedPremise "Placed" proveCode,
-    codeAt (symOf proveCode) "site",
+    codeAt (symOf proveCode) "site"] ++ W3C8R.busCallsK "site" ++ W3C7R.rtPreK "site" ++ [
+    keyed (dfAt "site" "") "df"] ++
+    W3C7R.imageReadK "ImageRead" "site" ProverAsm.Contract.Prove.EntryImage.layoutImage buildStack (fun s ↦ [(s.reg .rsp, 2888)]) "areas := the frame (rspOf m, 2888)" ++
+    W3C7R.imageReadK "ImageRead#2" "site" formatObjs buildStack (fun s ↦ [(s.reg .rsp, 2888)]) "formatImage = formatObjs; areas := the frame (rspOf m, 2888)" ++ [
     .notChecked "buildLayout" "needs the ghosts' values (read by their At-checks): buildLayout bytecode logMemory rows.toList = some L",
     .notChecked "KsAt.NoWrap" "needs ksAtB: NoWrap (stack m) (8 * stack.length)",
     .notChecked "KsAt.BytesAt" "needs ksAtB: BytesAt m.dmem (stack m) (flatMap toBytes stack)",
@@ -108,10 +117,10 @@ def w3C802 : Row := Row.gid {
   stops := [entryStop leafCode]
   premises := [
     placedPremise "Placed" leafCode,
-    codeAt (symOf leafCode) "entry",
+    codeAt (symOf leafCode) "entry"] ++ W3C8R.busCallsK "entry" ++ [
     keyed (dfAt "entry" "") "BalancePre.df",
     keyed (rspModAt "entry" "" 16 8) "BalancePre.eq_hMod",
-    rtPrePremise "BalancePre.RtPre" "entry" 2048,
+    rtPreWholePremise "BalancePre.RtPre" "entry" 2048,
     poolReadyPremise "BalancePre.PoolReady" "entry",
     keyed (mappedAt "entry" "" "rdi" 120) "BalancePre.Mapped",
     keyed (frameRangeAt "entry" "" 8 64) "BalancePre.Mapped#2",
@@ -130,7 +139,7 @@ def w3C802 : Row := Row.gid {
     .notChecked "BalancePre.forall#3" "needs a check of this clause: ∀ (p : BitVec 64), a.inputs p → ¬InRegions ((reg m rdi, 120) :: a.ps.regions (ofNat 64 (stackArg m 8))) p ∧…",
     keyed (dfAt "entry" "") "BalanceEntry.df",
     keyed (rspModAt "entry" "" 16 8) "BalanceEntry.align",
-    rtPrePremise "BalanceEntry.rt" "entry" 2048,
+    rtPreWholePremise "BalanceEntry.rt" "entry" 2048,
     keyed (mappedAt "entry" "" "rdi" 120) "BalanceEntry.result",
     keyed (rspTopAt "entry" 72) "BalanceEntry.top",
     keyed (frameRangeAt "entry" "" 8 64) "BalanceEntry.args",
@@ -169,8 +178,8 @@ def w3C804 : Row := Row.gid {
   stops := [entryStop leaveGroupsCode]
   premises := [
     placedPremise "Placed" leaveGroupsCode,
-    codeAt (symOf leaveGroupsCode) "entry",
-    rtPrePremise "pre.LeaveGroupsPre.RtPre" "entry" 2048,
+    codeAt (symOf leaveGroupsCode) "entry"] ++ W3C8R.busCallsK "entry" ++ [
+    rtPreWholePremise "pre.LeaveGroupsPre.RtPre" "entry" 2048,
     .notChecked "pre.LeaveGroupsPre.LayerAt" "needs layerAtB: LayerAt m.dmem (reg m rdi) vp vc st",
     .notChecked "pre.LeaveGroupsPre.Or" "needs the ghosts' values (read by their At-checks): vc = 0 ∨ (vp, 24 * vc) ∈ σ.live",
     .notChecked "pre.LeaveGroupsPre.Regions" "needs regionsB: Regions σ m S [(reg m rdi, 104)]",
@@ -227,11 +236,9 @@ def w3C804Fold : Row := Row.gid {
   stops := [atD "fold" productsCode 8350]
   premises := [
     placedPremise "Placed" productsCode,
-    codeAt (symOf productsCode) "fold",
+    codeAt (symOf productsCode) "fold"] ++ W3C8R.busCallsK "fold" ++ W3C7R.rtPreK "fold" ++ [
+    keyed (dfAt "fold" "") "df",
     .notChecked "le" "needs the ghosts' values (read by their At-checks): verticalRows ≤ (trees 0).logicalRows",
-    .notChecked "RtAt.Inv" "a free predicate",
-    .notChecked "RtAt.LiveApart" "needs rtPreB parts: LiveApart σ m.dmem",
-    .notChecked "RtAt.GotSlots" "needs rtPreB parts: GotSlots σ m.dmem",
     .notChecked "forall" "needs vecAtB: ∀ (t : Fin 3), LayerAt m.dmem ((fun m t => frameAt m (1808 + 104 * ↑t)) m t) (vp t) (vc t) (trees t) ∧ VecA…"] }
 
 /-!
@@ -350,12 +357,12 @@ def w3C805 : Row := Row.gid {
   stops := [entryStop productsCode]
   premises := [
     placedPremise "Placed" productsCode,
-    codeAt (symOf productsCode) "entry",
+    codeAt (symOf productsCode) "entry"] ++ W3C8R.busCallsK "entry" ++ [
     .notChecked "lt" "needs the ghosts' values (read by their At-checks): 0 < a.D",
     .notChecked "Perm" "needs the ghosts' values (read by their At-checks): (a.P 0).toList.Perm (a.P 1).toList",
     keyed (dfAt "entry" "") "pre.ProductsPre.df",
     keyed (rspModAt "entry" "" 16 8) "pre.ProductsPre.eq_hMod",
-    rtPrePremise "pre.ProductsPre.RtPre" "entry" 2048,
+    rtPreWholePremise "pre.ProductsPre.RtPre" "entry" 2048,
     poolReadyPremise "pre.ProductsPre.PoolReady" "entry",
     .notChecked "pre.ProductsPre.Mapped" "needs mappedAtB (exists: with the ghost address): Mapped m.dmem (reg m rdi) productsBytes",
     .notChecked "pre.ProductsPre.forall" "needs leavesAtB: ∀ (t : Fin 3), LeavesAt m.dmem (off (reg m rsi) (leavesBytes * ↑t)) (a.bufs t) (a.leaves t) ∧ LeavesOf (a.P…",
@@ -409,7 +416,8 @@ def w3C808 : Row := Row.gid {
   stops := [atD "site" proveCode (callIdx proveCode balanceSym 0 + 1)]
   premises := [
     placedPremise "Placed" proveCode,
-    codeAt (symOf proveCode) "site",
+    codeAt (symOf proveCode) "site"] ++ W3C8R.busCallsK "site" ++ W3C7R.rtPreK "site" ++ [
+    keyed (dfAt "site" "") "df",
     .notChecked "BusProofAt.exists" "needs vecAtB: ∃ p_1, VecAt m.dmem p p_1 b.claims.length ∧ ∀ (i : ℕ) (h : i < b.claims.length), ColumnClaimAt m.dmem (off …",
     .notChecked "BusProofAt.exists#2" "needs esAtB: ∃ p_1, VecEAt m.dmem (off p 24) p_1 b.point",
     .notChecked "BusProofAt.length" "needs the ghosts' values (read by their At-checks): b.forms.length = 3",
@@ -452,10 +460,10 @@ def w3C809 : Row := Row.gid {
   stops := [entryStop tableCode]
   premises := [
     placedPremise "Placed" tableCode,
-    codeAt (symOf tableCode) "entry",
+    codeAt (symOf tableCode) "entry"] ++ W3C8R.busCallsK "entry" ++ [
     keyed (dfAt "entry" "") "TablePre.df",
     keyed (rspModAt "entry" "" 16 8) "TablePre.eq_hMod",
-    rtPrePremise "TablePre.RtPre" "entry" 2048,
+    rtPreWholePremise "TablePre.RtPre" "entry" 2048,
     poolReadyPremise "TablePre.PoolReady" "entry",
     keyed (mappedAt "entry" "" "rdi" 24) "TablePre.Mapped",
     .notChecked "TablePre.length" "needs the ghosts' values (read by their At-checks): a.ts.length = 6",
@@ -545,10 +553,10 @@ def w3C810 : Row := Row.gid {
     placedPremise "Placed" proveCode,
     codeAt (symOf proveCode) "caller",
     placedPremise "Placed#2" tableCode,
-    codeAt (symOf tableCode) "entry",
+    codeAt (symOf tableCode) "entry"] ++ W3C8R.busCallsK "entry" ++ [
     keyed (dfAt "entry" "") "TablePre.df",
     keyed (rspModAt "entry" "" 16 8) "TablePre.eq_hMod",
-    rtPrePremise "TablePre.RtPre" "entry" 2048,
+    rtPreWholePremise "TablePre.RtPre" "entry" 2048,
     poolReadyPremise "TablePre.PoolReady" "entry",
     keyed (mappedAt "entry" "" "rdi" 24) "TablePre.Mapped",
     .notChecked "TablePre.length" "needs the ghosts' values (read by their At-checks): a.ts.length = 6",

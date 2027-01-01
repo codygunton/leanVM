@@ -175,36 +175,38 @@ end
 
 section
 variable [Host] {env : Env} {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
+  {C : Nat → Prop}
 
-/-- The directive `a` is `k + j` for a `j` of `code` that is not a cut. -/
-def NotCut (code : List Directive) (k : Nat) (cuts : List Nat) (a : Nat) : Prop :=
-  ∃ j, a = k + j ∧ j ∉ cuts ∧ j < code.length
+/-- The directive `a` is `k + j` for a `j` of `code` of `C` (for a walk: every directive that is not a cut, and
+its start). -/
+def NotCut (code : List Directive) (k : Nat) (C : Nat → Prop) (a : Nat) : Prop :=
+  ∃ j, a = k + j ∧ C j ∧ j < code.length
 
-/-- What a sound continuation `rec` gives from a directive that is not a cut, each step from a directive that is
-not one. -/
-abbrev RecOkPc (env : Env) (code : List Directive) (k : Nat) (cuts : List Nat)
+/-- What a sound continuation `rec` gives from a directive of `C`, each step from a directive of `C`. -/
+abbrev RecOkPc (env : Env) (code : List Directive) (k : Nat) (C : Nat → Prop)
     (rec : List (SBool × Bool) → Nat → List Directive → SState → Option (List Leaf)) : Prop :=
-  ∀ cs j ds S lv, rec cs j ds S = some lv → code.drop j = ds → j ∉ cuts →
+  ∀ cs j ds S lv, rec cs j ds S = some lv → code.drop j = ds → C j →
     (∀ lf ∈ lv, lf.stop.RetOk env k) → CondsOk env cs → ∀ m, Match env S m →
-      ReachesR (step1Pc env (NotCut code k cuts)) env k lv j m
+      ReachesR (step1Pc env (NotCut code k C)) env k lv j m
 
-theorem goOn_okPc {rec} (hrec : RecOkPc env code k cuts rec) {cs j ds S lv}
+theorem goOn_okPc (hC : ∀ j, j ∉ cuts → C j) {rec} (hrec : RecOkPc env code k C rec) {cs j ds S lv}
     (h : goOn cuts rec cs j ds S = some lv) (hds : code.drop j = ds)
     (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) (hcs : CondsOk env cs) {m : MachineData}
-    (hm : Match env S m) : ReachesR (step1Pc env (NotCut code k cuts)) env k lv j m := by
+    (hm : Match env S m) : ReachesR (step1Pc env (NotCut code k C)) env k lv j m := by
   unfold goOn at h
   split at h
   · cases h
     exact .done _ ⟨_, List.mem_singleton_self _, hm, hcs, rfl⟩
   · rename_i hc
-    exact hrec cs j ds S lv h hds (fun hj => hc (List.contains_iff_mem.2 hj)) hret hcs m hm
+    exact hrec cs j ds S lv h hds (hC j fun hj => hc (List.contains_iff_mem.2 hj)) hret hcs m hm
 
-theorem goTo_okPc (hp : Placed code k) {rec} (hrec : RecOkPc env code k cuts rec) {cs i ds l S lv}
+theorem goTo_okPc (hp : Placed code k) (hC : ∀ j, j ∉ cuts → C j) {rec} (hrec : RecOkPc env code k C rec)
+    {cs i ds l S lv}
     (hds : code.drop (i + 1) = ds)
     (h : goTo code jt cuts rec cs i ds l S = some lv) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k)
     (hcs : CondsOk env cs) {st : MachineState} (hm : Match env S st.data)
     (hpc : st.pc = Kraken.Labels.label! l) :
-    Eventually (step1Pc env (NotCut code k cuts)) (fun st => ∃ lf ∈ lv, lf.Holds env k st) st := by
+    Eventually (step1Pc env (NotCut code k C)) (fun st => ∃ lf ∈ lv, lf.Holds env k st) st := by
   unfold goTo at h
   split at h
   · cases h
@@ -228,14 +230,15 @@ theorem goTo_okPc (hp : Placed code k) {rec} (hrec : RecOkPc env code k cuts rec
       simp only at hpc
       rw [hp.label hl] at hpc
       subst hpc
-      exact goOn_okPc hrec h hdj hret hcs hm
+      exact goOn_okPc hC hrec h hdj hret hcs hm
     · cases h
 
-theorem jmpFork_okPc (hp : Placed code k) {rec} (hrec : RecOkPc env code k cuts rec) {t : Sym} {S : SState} :
+theorem jmpFork_okPc (hp : Placed code k) (hC : ∀ j, j ∉ cuts → C j) {rec} (hrec : RecOkPc env code k C rec)
+    {t : Sym} {S : SState} :
     ∀ (ls : List Label) {cs lv}, jmpFork code cuts rec t S cs ls = some lv →
       (∀ lf ∈ lv, lf.stop.RetOk env k) → CondsOk env cs → ∀ {st : MachineState},
       Match env S st.data → st.pc = Int64.ofBitVec (t.eval env) →
-      Eventually (step1Pc env (NotCut code k cuts)) (fun st => ∃ lf ∈ lv, lf.Holds env k st) st := by
+      Eventually (step1Pc env (NotCut code k C)) (fun st => ∃ lf ∈ lv, lf.Holds env k st) st := by
   intro ls
   induction ls with
   | nil =>
@@ -271,15 +274,15 @@ theorem jmpFork_okPc (hp : Placed code k) {rec} (hrec : RecOkPc env code k cuts 
               obtain ⟨d, pc⟩ := st
               simp only at hpc'
               subst hpc'
-              exact Eventually.monoR (goOn_okPc hrec ha rfl
+              exact Eventually.monoR (goOn_okPc hC hrec ha rfl
                 (fun lf h => hret lf (List.mem_append_left _ h)) ⟨hc, hcs⟩ hm)
                 fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_left _ hlf, h⟩
       · exact ih h hret hcs hm hpc
     · exact ih h hret hcs hm hpc
 
-/-- **`walk_okE`, each step from a directive that is not a cut.** -/
-theorem walk_okPc (hp : Placed code k) (hwf : env.WFRo) :
-    ∀ fuel, RecOkPc env code k cuts (walk code jt cuts fuel) := by
+/-- **`walk_okE`, each step from a directive of `C`**, which holds every directive that is not a cut. -/
+theorem walk_okPc (hp : Placed code k) (hC : ∀ j, j ∉ cuts → C j) (hwf : env.WFRo) :
+    ∀ fuel, RecOkPc env code k C (walk code jt cuts fuel) := by
   intro fuel
   induction fuel with
   | zero => intro cs j ds S lv h; simp [walk] at h
@@ -288,7 +291,7 @@ theorem walk_okPc (hp : Placed code k) (hwf : env.WFRo) :
     cases ds with
     | nil => simp [walk] at h
     | cons d ds =>
-      have hok : NotCut code k cuts (k + i) := ⟨i, rfl, hi, by
+      have hok : NotCut code k C (k + i) := ⟨i, rfl, hi, by
         have h1 := congrArg List.length hds
         simp only [List.length_drop, List.length_cons] at h1
         omega⟩
@@ -305,19 +308,19 @@ theorem walk_okPc (hp : Placed code k) (hwf : env.WFRo) :
         obtain ⟨m1, pc⟩ := st
         simp only [PcOk] at hpc
         subst hpc
-        exact goOn_okPc ih h hds' hret hcs hm1
+        exact goOn_okPc hC ih h hds' hret hcs hm1
       · rename_i S' l hd
         exact eventually_trans _ _ _ _ (stepD_okPc hk hok hwf hm hd nofun) fun st ⟨hm1, hpc⟩ =>
-          goTo_okPc hp ih hds' h hret hcs hm1 hpc
+          goTo_okPc hp hC ih hds' h hret hcs hm1 hpc
       · rename_i S' l hd
         exact eventually_trans _ _ _ _ (stepD_okPc hk hok hwf hm hd nofun) fun st ⟨hm1, hpc⟩ =>
-          goTo_okPc hp ih hds' h hret hcs hm1 (by simpa only [PcOk, SBool.eval, ↓reduceIte] using hpc)
+          goTo_okPc hp hC ih hds' h hret hcs hm1 (by simpa only [PcOk, SBool.eval, ↓reduceIte] using hpc)
       · rename_i S' l hd
         refine eventually_trans _ _ _ _ (stepD_okPc hk hok hwf hm hd nofun) fun st ⟨hm1, hpc⟩ => ?_
         obtain ⟨m1, pc⟩ := st
         simp only [PcOk, SBool.eval, Bool.false_eq_true, ↓reduceIte] at hpc
         subst hpc
-        exact goOn_okPc ih h hds' hret hcs hm1
+        exact goOn_okPc hC ih h hds' hret hcs hm1
       · rename_i S' c l hc1 hc2 hd
         cases ha : goTo code jt cuts (walk code jt cuts fuel) ((c, true) :: cs) i ds l S' with
         | none => simp [ha] at h
@@ -334,11 +337,11 @@ theorem walk_okPc (hp : Placed code k) (hwf : env.WFRo) :
               obtain ⟨m1, pc⟩ := st
               simp only at hpc
               subst hpc
-              exact Eventually.monoR (goOn_okPc ih hb hds'
+              exact Eventually.monoR (goOn_okPc hC ih hb hds'
                 (fun lf h => hret lf (List.mem_append_right _ h)) ⟨hc, hcs⟩ hm1)
                 fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_right _ hlf, h⟩
             · simp only [hc, ↓reduceIte] at hpc
-              exact Eventually.monoR (goTo_okPc hp ih hds' ha
+              exact Eventually.monoR (goTo_okPc hp hC ih hds' ha
                 (fun lf h => hret lf (List.mem_append_left _ h)) ⟨hc, hcs⟩ hm1 hpc)
                 fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_left _ hlf, h⟩
       · rename_i S' l hd
@@ -367,10 +370,10 @@ theorem walk_okPc (hp : Placed code k) (hwf : env.WFRo) :
               simp only at hpc
               subst hpc
               rcases hmm with ⟨hm1, hc⟩ | ⟨hm1, hc⟩
-              · exact Eventually.monoR (goOn_okPc ih ha hds'
+              · exact Eventually.monoR (goOn_okPc hC ih ha hds'
                   (fun lf h => hret lf (List.mem_append_left _ h)) ⟨hc, hcs⟩ hm1)
                   fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_left _ hlf, h⟩
-              · exact Eventually.monoR (goOn_okPc ih hb hds'
+              · exact Eventually.monoR (goOn_okPc hC ih hb hds'
                   (fun lf h => hret lf (List.mem_append_right _ h)) ⟨hc, hcs⟩ hm1)
                   fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_right _ hlf, h⟩
         | none =>
@@ -388,7 +391,7 @@ theorem walk_okPc (hp : Placed code k) (hwf : env.WFRo) :
           | some t =>
             simp only [hc, hj] at h
             exact eventually_trans _ _ _ _ (stepJmpVal_okPc hk hok hwf hm hj) fun st ⟨hm1, hpc⟩ =>
-              jmpFork_okPc hp ih (jtCands S t) h hret hcs hm1 hpc
+              jmpFork_okPc hp hC ih (jtCands S t) h hret hcs hm1 hpc
           | none =>
             simp only [hc, hj] at h
             cases h
@@ -409,7 +412,8 @@ theorem walk_thenPc {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) {i : Nat} 
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
-  have h := walk_okPc (jt := jt) hp hwf _ [] i _ S lv hw (dropN_eq i code).symm hi
+  have h := walk_okPc (jt := jt) (C := (· ∉ cuts)) hp (fun _ h => h) hwf _ [] i _ S lv hw (dropN_eq i code).symm
+    hi
     (fun _ h => mem_of_allOf hret h) trivial d hm
   refine eventually_trans _ _ _ _ (Eventually.of_imp (fun _ _ ⟨h1, a, h2, h3, j, h4, h5, h6⟩ =>
       ⟨Kraken.Effects.AllAcc.mono (Env.rd_sub hRd) (Env.wr_sub hWr) h1, j, h4 ▸ h2, h4 ▸ h3, h5, h6⟩) h)
