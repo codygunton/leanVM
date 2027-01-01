@@ -7,7 +7,7 @@ public import ProverAsm.Layout.X64.Build.D1Inline
 
 The steps of `Build.D1Inline` chained: the seed's loop (`c436`, `c444`) by the exponent, the remainder loop (`c479`)
 by `4 - j`, the unrolled loop (`c501`) by `4096 - j`, and the tasks' loop (`c377`) by `2^64 - t`. From the tasks'
-loop's head at task `0` the inline path reaches `split_stack`'s start (`c339`) with every word of the buffer written
+loop's head at task `0` the inline path reaches `split_stack`'s start (`c339F`) with every word of the buffer written
 (`inline_run`).
 -/
 
@@ -35,7 +35,7 @@ abbrev AtI (cold : Option Nat) (k : Nat) (rt : Runtime) (S : Nat) (σs : RtState
 abbrev NextI (cold : Option Nat) (k : Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (sc : Scratches)
     (a : BuildArgs) (tb : BitVec 64) (m0 : MachineData)
     (t : Nat) (st : MachineState) : Prop :=
-  AtI cold k rt S σs T sc a tb m0 c377 (TaskAt (t + 1)) st ∨ AtI cold k rt S σs T sc a tb m0 c339 (fun g d =>
+  AtI cold k rt S σs T sc a tb m0 c377 (TaskAt (t + 1)) st ∨ AtI cold k rt S σs T sc a tb m0 c339F (fun g d =>
       Done g d (nOf g)) st
 
 /-- **The seed's loop** (`c436`, `c444`) ends at the fill's start, by the exponent. -/
@@ -116,7 +116,7 @@ theorem tasks_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hS8 : 8 ≤ S) :
     ∀ n t st, 2 ^ 64 - t < n → AtI cold k rt S σs T sc a tb m0 c377 (TaskAt t) st →
       Eventually (step1 Host.exe)
-        (AtI cold k rt S σs T sc a tb m0 c339 (fun g d => Done g d (nOf g))) st := by
+        (AtI cold k rt S σs T sc a tb m0 c339F (fun g d => Done g d (nOf g))) st := by
   intro n
   induction n with
   | zero => intro t st ht; omega
@@ -145,7 +145,7 @@ theorem inline_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377 (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d
     ∧ g 93 = 0) g st) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F
       (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Done g d (nOf g)) g st2) st :=
   tasks_run hp h hS8 _ 0 st (Nat.lt_succ_self _) ⟨g, { hA with p := ⟨hA.p.1, taskAt_zero hA.p.2⟩ }⟩
 

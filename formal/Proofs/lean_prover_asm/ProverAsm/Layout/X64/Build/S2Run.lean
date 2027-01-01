@@ -323,7 +323,7 @@ theorem open_1038 [StopOk Stp a] (hp : Placed code k)
             Stp e) ⟨m0, Host.addrOf (k + 118)⟩ :=
   (front_open (Stp := Stp) hp h hSr hmal htls hplt).bind fun s hs => by
     rcases hs with (⟨_, hA⟩ | hs) | hs
-    · exact (s2_run hp h hSr hSs hmal hal hfree hres hsort hA).mono fun _ hx => hx.imp_left .inl
+    · exact (s2_run hp h hSr hSs hmal hal hfree hres hsort hA.wide339).mono fun _ hx => hx.imp_left .inl
     · exact .done _ (.inl (.inr hs))
     · exact .done _ (.inr hs)
 
