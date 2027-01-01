@@ -13,7 +13,7 @@ For one or two coordinates, `mle_eval` folds the table by the first coordinate `
 (`ProverAsm.Mle.foldLowK`). From `L37` (192) with `i` entries written (`AtL37`), `wKPre` loads the
 two words and their sum, the inlined `mul_base` (`kProg`, directives 199 to 223, `k_spec`)
 multiplies the coordinate by the sum, and `wKPost` adds the low word and stores the entry
-(`low_step`); `low_run` runs the loop to its end at 268. The loop's bounds check (to `L38`) never
+(`low_step`); `low_in` (`low_end`, `low_run` on the machine) runs the loop to its end at 268. The loop's bounds check (to `L38`) never
 fails: `2i` is below the table's even length.
 
 Every state keeps `LowBase`: the registers the loop does not write, the coordinate and the
@@ -92,12 +92,13 @@ end
 public section
 
 variable [Host] {k : Nat} {buf F tp : BitVec 64} {n : Nat} {p : E} {m1 : MachineData}
+  {Rd Wr : BitVec 64 → Prop}
 
-/-- **The loop**: from `L37` after `i < n` entries, the rest, to 268 with every entry written,
+/-- **The loop, within the buffer, the table and the frame**: from `L37` after `i < n` entries, the rest, to 268 with every entry written,
 RCX the word at `F + 16` (the point, which `L41` passes on). The table's `2n` words `tab` at
 `tp` (R12) and the frame's `168` bytes at `F` (RSP `F + 8`) are data memory apart from the
 buffer. -/
-theorem low_run (hp : Placed code k) {tab : Nat → K} {ptv : Nat}
+theorem low_in (hp : Placed code k) {tab : Nat → K} {ptv : Nat}
     (hn : 0 < n) (hn63 : 2 * n < 2 ^ 63)
     (hbm : Mapped m1.dmem buf (24 * n)) (hbnw : NoWrap buf (24 * n))
     (htp : reg m1 .r12 = tp) (htm : ∀ j < 2 * n, WordAt m1.dmem (tp + BitVec.ofNat 64 (8 * j)) 8 (tab j).lane.toNat)
@@ -105,6 +106,9 @@ theorem low_run (hp : Placed code k) {tab : Nat → K} {ptv : Nat}
     (hrsp : reg m1 .rsp = F + 8#64) (hFm : Mapped m1.dmem F 168) (hFnw : NoWrap F 168)
     (hFap : Apart F 168 buf (24 * n)) (hpt : WordAt m1.dmem (F + 16#64) 8 ptv)
     (hrcx : reg m1 .rcx = BitVec.ofNat 64 (2 * n)) (hrsi : reg m1 .rsi = BitVec.ofNat 64 (2 * n))
+    (hRb : ∀ i < 24 * n, Rd (buf + BitVec.ofNat 64 i) ∧ Wr (buf + BitVec.ofNat 64 i))
+    (hRt : ∀ i < 16 * n, Rd (tp + BitVec.ofNat 64 i))
+    (hRF : ∀ i < 168, Rd (F + BitVec.ofNat 64 i) ∧ Wr (F + BitVec.ofNat 64 i))
     {R : MachineState → Prop}
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 268) →
       (∀ r ∈ [Reg64.rbx, .rsi, .rsp, .rdi, .rbp, .r12, .r14, .r15], reg st.data r = reg m1 r) →
@@ -112,11 +116,11 @@ theorem low_run (hp : Placed code k) {tab : Nat → K} {ptv : Nat}
       SameOutside m1.dmem st.data.dmem (InRange buf (24 * n)) →
       (∀ x < n, EAt st.data.dmem (buf + BitVec.ofNat 64 (24 * x))
         (ProverAsm.Mle.interpK (tab (2 * x)) (tab (2 * x + 1)) p)) →
-      Eventually (step1 Host.exe) R st) :
+      Eventually (step1Acc Rd Wr Host.exe) R st) :
     ∀ e i (st : MachineState), n - i = e →
       AtL37 k buf n (ProverAsm.Mle.F192.ofE p)
         (fun x ↦ ProverAsm.Mle.interpK (tab (2 * x)) (tab (2 * x + 1)) p) m1 i st →
-      Eventually (step1 Host.exe) R st := by
+      Eventually (step1Acc Rd Wr Host.exe) R st := by
   intro e
   induction e with
   | zero => intro i st h L; have := L.hi; omega
@@ -161,7 +165,8 @@ theorem low_run (hp : Placed code k) {tab : Nat → K} {ptv : Nat}
       rw [hreg .r12 (by simp), htp, hax, ← BitVec.ofNat_mul, show BitVec.ofInt 64 0 = 0#64 from rfl,
         BitVec.add_zero, show 2 * i * 8 = 16 * i by ring]
   have hrcxN : reg d .rcx = BitVec.ofNat 64 (2 * n) := (hreg .rcx (by simp)).trans hrcx
-  refine walk_then hp wKPre hwf ⟨trivial, trivial, trivial⟩ hpc hm
+  refine walk_thenIn hp wKPre hwf
+    (.of ⟨roIn (by simp [env]) fun t ht ↦ by rw [hA, addr_ofNat_add]; exact hRt _ (by omega), trivial⟩) ⟨trivial, trivial, trivial⟩ hpc hm
     ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · -- `2i = 2n`: never.
     have hc := cmp_eq_regs h.2.1.1
@@ -195,8 +200,8 @@ theorem low_run (hp : Placed code k) {tab : Nat → K} {ptv : Nat}
     have := hp.1.slice' 199 25 (by have := code_len; omega)
     rwa [k_eq] at this
   have hlK : kProg.length = 25 := by decide
-  refine eventually_trans _ _ _ _ (eventually_of_directives hkK
-    (Q := Eventually (step1 Host.exe) R) ?_) fun _ h ↦ h
+  refine Eventually.bindR (eventuallyAcc_of_directives hkK k_noMem
+    (Q := Eventually (step1Acc Rd Wr Host.exe) R) ?_) fun _ h ↦ h
   rw [hlK, sizesFrom_eq_ofFn]
   refine k_spec _ d1 _ _ _ a (lo.lane.toBitVec ^^^ hiK.lane.toBitVec) ?_ ?_ ?_ ?_
     fun regs z sf hregs2 hz2 hval ↦ ?_
@@ -357,7 +362,8 @@ theorem low_run (hp : Placed code k) {tab : Nat → K} {ptv : Nat}
   have hrsiE : reg d2 .rsi = BitVec.ofNat 64 (2 * n) :=
     (hr2 .rsi (by simp)).trans ((hreg .rsi (by simp)).trans hrsi)
   have hraxE : reg d2 .rax = BitVec.ofNat 64 (2 * i) := (hr2 .rax (by simp)).trans hax
-  refine walk_then hp wKPost hwf'.toWFRo ⟨trivial, trivial, trivial⟩
+  refine walk_thenIn hp wKPost hwf'.toWFRo
+    (.of ⟨rwIn fun t ht ↦ by rw [hBp, addr_ofNat_add]; exact hRb _ (by omega), rwIn hRF, trivial⟩) ⟨trivial, trivial, trivial⟩
     (by show _ = Host.addrOf (k + 224); rw [show k + 199 + 25 = k + 224 by omega]) hm'
     ⟨fun st3 h ↦ ?_, fun st3 h ↦ ?_, trivial⟩
   · -- `i + 1 < n`: the next entry.
@@ -433,6 +439,50 @@ theorem low_run (hp : Placed code k) {tab : Nat → K} {ptv : Nat}
       show d2.dmem.get? _ = _
       rw [hd2', show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, addr_ofNat_add]
       exact hagF _ (by omega)
+
+/-- **The loop's end** at 268: every entry written, RCX the point's address. -/
+@[expose] def LowEnd (k : Nat) (buf : BitVec 64) (n : Nat) (p : E) (tab : Nat → K) (ptv : Nat) (m1 : MachineData) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 268) ∧
+      (∀ r ∈ [Reg64.rbx, .rsi, .rsp, .rdi, .rbp, .r12, .r14, .r15], reg st.data r = reg m1 r) ∧
+      reg st.data .rcx = BitVec.ofNat 64 ptv ∧ st.data.df = false ∧ Kept m1.dmem st.data.dmem ∧
+      SameOutside m1.dmem st.data.dmem (InRange buf (24 * n)) ∧
+      ∀ x < n, EAt st.data.dmem (buf + BitVec.ofNat 64 (24 * x))
+        (ProverAsm.Mle.interpK (tab (2 * x)) (tab (2 * x + 1)) p)
+
+/-- **The loop to its end**, within the buffer, the table and the frame. -/
+theorem low_end (hp : Placed code k) {tab : Nat → K} {ptv : Nat}
+    (hn : 0 < n) (hn63 : 2 * n < 2 ^ 63)
+    (hbm : Mapped m1.dmem buf (24 * n)) (hbnw : NoWrap buf (24 * n))
+    (htp : reg m1 .r12 = tp) (htm : ∀ j < 2 * n, WordAt m1.dmem (tp + BitVec.ofNat 64 (8 * j)) 8 (tab j).lane.toNat)
+    (htnw : NoWrap tp (16 * n)) (htap : Apart tp (16 * n) buf (24 * n))
+    (hrsp : reg m1 .rsp = F + 8#64) (hFm : Mapped m1.dmem F 168) (hFnw : NoWrap F 168)
+    (hFap : Apart F 168 buf (24 * n)) (hpt : WordAt m1.dmem (F + 16#64) 8 ptv)
+    (hrcx : reg m1 .rcx = BitVec.ofNat 64 (2 * n)) (hrsi : reg m1 .rsi = BitVec.ofNat 64 (2 * n))
+    (hRb : ∀ i < 24 * n, Rd (buf + BitVec.ofNat 64 i) ∧ Wr (buf + BitVec.ofNat 64 i))
+    (hRt : ∀ i < 16 * n, Rd (tp + BitVec.ofNat 64 i))
+    (hRF : ∀ i < 168, Rd (F + BitVec.ofNat 64 i) ∧ Wr (F + BitVec.ofNat 64 i))
+    (i : Nat) (st : MachineState)
+    (L : AtL37 k buf n (ProverAsm.Mle.F192.ofE p)
+      (fun x ↦ ProverAsm.Mle.interpK (tab (2 * x)) (tab (2 * x + 1)) p) m1 i st) :
+    Eventually (step1Acc Rd Wr Host.exe) (LowEnd k buf n p tab ptv m1) st :=
+  low_in hp hn hn63 hbm hbnw htp htm htnw htap hrsp hFm hFnw hFap hpt hrcx hrsi hRb hRt hRF
+    (fun _ h1 h2 h3 h4 h5 h6 h7 ↦ .done _ ⟨h1, h2, h3, h4, h5, h6, h7⟩) _ i st rfl L
+
+/-- **The loop, on the machine.** -/
+theorem low_run (hp : Placed code k) {tab : Nat → K} {ptv : Nat}
+    (hn : 0 < n) (hn63 : 2 * n < 2 ^ 63)
+    (hbm : Mapped m1.dmem buf (24 * n)) (hbnw : NoWrap buf (24 * n))
+    (htp : reg m1 .r12 = tp) (htm : ∀ j < 2 * n, WordAt m1.dmem (tp + BitVec.ofNat 64 (8 * j)) 8 (tab j).lane.toNat)
+    (htnw : NoWrap tp (16 * n)) (htap : Apart tp (16 * n) buf (24 * n))
+    (hrsp : reg m1 .rsp = F + 8#64) (hFm : Mapped m1.dmem F 168) (hFnw : NoWrap F 168)
+    (hFap : Apart F 168 buf (24 * n)) (hpt : WordAt m1.dmem (F + 16#64) 8 ptv)
+    (hrcx : reg m1 .rcx = BitVec.ofNat 64 (2 * n)) (hrsi : reg m1 .rsi = BitVec.ofNat 64 (2 * n))
+    (i : Nat) (st : MachineState)
+    (L : AtL37 k buf n (ProverAsm.Mle.F192.ofE p)
+      (fun x ↦ ProverAsm.Mle.interpK (tab (2 * x)) (tab (2 * x + 1)) p) m1 i st) :
+    Eventually (step1 Host.exe) (LowEnd k buf n p tab ptv m1) st :=
+  (low_end (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hp hn hn63 hbm hbnw htp htm htnw htap hrsp hFm hFnw hFap hpt hrcx hrsi
+    (fun _ _ ↦ ⟨trivial, trivial⟩) (fun _ _ ↦ trivial) (fun _ _ ↦ ⟨trivial, trivial⟩) i st L).step1
 
 end
 
