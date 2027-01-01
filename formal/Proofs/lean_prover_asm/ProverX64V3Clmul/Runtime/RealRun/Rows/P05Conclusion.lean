@@ -12,7 +12,9 @@ Once call), drain (`wait`, `holeWait`), the C library (`claimLib`), the dispatch
 append's return. Their hypotheses are premises of those contracts, not of the theorem. A run can check one where the run makes
 that call: the row then checks it at the call's first arrival, with the checks of the row that owns that contract (CPool's
 C12.08 for POOL's setup, COnce's C12.14 for the Once call), at that row's stack; `S'` is any stack in range, so each call's stack
-stands for it. The GOT slot of `__tls_get_addr` is checked at Prove's call; drain's entry checks are those of C12.13.
+stands for it. The GOT slot of `__tls_get_addr` is checked at Prove's call. Drain's entry is that of `execute_once`'s call of
+drain (directive 299, the pooled route, on the dispatching thread), as in C12.13: the first arrival at drain of any thread can be
+a worker's nested dispatch, whose `WORKER_ID` is not the `cell` of `DrainPre`.
 
 `p05ConclusionKeys` is the checks, then each other key of `c1` with the reason that no run decides it here (`p05Open`, from
 `run.py premises`).
@@ -814,7 +816,9 @@ def p05ConclusionChecks : List Premise :=
 
 /-- The stops that the checks of `c1` need, besides `call`. -/
 def p05ConclusionStops : List StopReq :=
-  rowC1208.stops ++ rowC1214.stops ++ [{ id := "p05_drain", sym := some p05DrainSym, directive := some 0 }]
+  rowC1208.stops ++ rowC1214.stops ++ [
+    { id := "p05_call", sym := some "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute12execute_once", directive := some 299 },
+    { id := "p05_drain", sym := some p05DrainSym, directive := some 0, after := some "p05_call", sameThread := true }]
 
 /-- All keys of `c1`: the checks, and each other key with its reason. -/
 def p05ConclusionKeys : List Premise :=

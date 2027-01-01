@@ -21,12 +21,15 @@ with their own `K`, `D` and symbol.
 
 **C12.13** (`Deployment.C12.Target.joinedDispatchRelease`): at the wait's entry `m` (`drain`'s entry, `retOf m = k + K.back`),
 `before` the memory at the head, `o` the state from which the run is asked.
-- **Four stops** of one thread: `head` (as above, `before`), `drain` (`drain`'s entry, first arrival after `head`, same thread:
-  `m`), `back` (directive 300, `K.back`, first arrival after `drain`: the theorem's `Eventually` starts at `o`, the state at `drain`),
-  `release` (directive 320, `D.un`, the wait's end, first arrival after `head`: the memory that `post` speaks of).
-- **`post`'s workers' numbers**: `WorkerIdsSet` at `head` and at `release`, the two ends of `post`'s
-  `WorkerIdsSet T wp tbs before → WorkerIdsSet T wp tbs d`. No real caller supplies `post` yet: the `Safe` premise is
-  missing state (`Witness/Joint/C1213.lean`), so these checks are the only test of that clause.
+- **Four stops** of one thread: `call` (directive 299, `execute_once`'s call of `drain`, the first arrival: a dispatch that
+  took the pooled route, so `2 ≤ n` and `2 ≤ T`; the first arrival at the head may be an inline dispatch with `n = 1`), `drain`
+  (`drain`'s entry, first arrival after `call`, same thread: `m`), `back` (directive 300, `K.back`, first arrival after `call`:
+  the theorem's `Eventually` starts at `o`, the state at `drain`), `release` (directive 320, `D.un`, the wait's end, first
+  arrival after `call`: the memory that `post` speaks of). A stop cannot look back, so the head of this dispatch is not recorded:
+  `n` is RBX at `call` (`eoD.kr = [rbx]` keeps it from the head), and the premises of the head's frame and memory are not checked.
+- **`post`'s workers' numbers**: `WorkerIdsSet` at `call` (the head's memory `before` is not recorded) and at `release`, the
+  two ends of `post`'s `WorkerIdsSet T wp tbs before → WorkerIdsSet T wp tbs d`. No real caller supplies `post` yet: the `Safe`
+  premise is missing state (`Witness/Joint/C1213.lean`), so these checks are the only test of that clause.
 - **Ghosts**: `c`, `σ`, `lines` as C12.10; `J`, `μ`, `priv`, `offs`, `kn`, `out`, `expected`: the row's choices (the quiet window's
   invariant and measure are the kit's, `offs` and `kn` the site's table, `out`/`expected` the result's bytes at `back`).
 -/
@@ -76,26 +79,25 @@ def c1213 : Row where
   id := "C12.13"
   thm := "Deployment.C12.Target.joinedDispatchRelease"
   stops := [
-    { id := "eo_head", sym := some executeOnceSym, directive := some 244 },
-    { id := "eo_drain", sym := some drainSym, directive := some 0, after := some "eo_head", sameThread := true },
-    { id := "eo_back", sym := some executeOnceSym, directive := some 300, after := some "eo_head", sameThread := true },
-    { id := "eo_release", sym := some executeOnceSym, directive := some 320, after := some "eo_head", sameThread := true }]
-  premises := placedAt "Placed" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code executeOnceSym "eo_head" ++ [
+    { id := "eo_call", sym := some executeOnceSym, directive := some 299 },
+    { id := "eo_drain", sym := some drainSym, directive := some 0, after := some "eo_call", sameThread := true },
+    { id := "eo_back", sym := some executeOnceSym, directive := some 300, after := some "eo_call", sameThread := true },
+    { id := "eo_release", sym := some executeOnceSym, directive := some 320, after := some "eo_call", sameThread := true }]
+  premises := placedAt "Placed" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code executeOnceSym "eo_call" ++ [
     needs "not_DispatchStatics" "¬ DispatchStatics c.X.cell c.X.it: dtpoff labels and the statics' labels of the host",
     model "lt" "a statement on the model: the site's constants, K.back = 300 < D.un = 320 (eoK, eoD)",
     model "lt#2" "a statement on the model: the site's constants, D.un = 320 < K.done = 381 (eoK, eoD)",
-    atStop "eo_head" "le" (fun s ↦ decide (2 ≤ (s.reg .rbx).toNat)) (fun s ↦ s!"rbx {s.reg .rbx}") "n := RBX at the head",
+    atStop "eo_call" "le" (fun s ↦ decide (2 ≤ (s.reg .rbx).toNat)) (fun s ↦ s!"rbx {s.reg .rbx}") "n := RBX at the drain call, kept from the head (eoD.kr)",
     model "le#2" "free: S, c.S, the stacks of the model: chosen",
     model "FrameOk.S8" "free: c.S, the stack of the model: chosen",
     model "FrameOk.lo" "free: c.lo, c.S: the model's stack below the frame, chosen",
-    atStop "eo_head" "FrameOk.top" (fun s ↦ noWrapB (s.reg .rsp - 16#64) 2912) (fun s ↦ s!"rsp {s.reg .rsp}") "c.base := RSP − 16, fsz = eoK.fsz = 2912",
+    needs "FrameOk.top" "c.base := RSP − 16 at this dispatch's head, which is not recorded (a stop cannot look back from the call)",
     model "FrameOk.f24" "a statement on the model: the site's constant eoK.fsz = 2912",
-    atStop "eo_head" "FrameOk.al" (fun s ↦ decide ((s.reg .rsp - 16#64).toNat % 16 = 0)) (fun s ↦ s!"rsp {s.reg .rsp}") "c.base := RSP − 16",
+    needs "FrameOk.al" "c.base := RSP − 16 at this dispatch's head, which is not recorded (a stop cannot look back from the call)",
     byChoice "it" "c.X.it := tbs 0 + addrOf inTaskDtpoffLabel",
     contract "DrainSpecMachine"] ++
-    needsParts "PoolReady" ["PoolReadyCore", "CellsGot", "LateOff", "forall"] "poolReadyB's parts at the head, σ from stop.live" ++ [
-    atHost "eo_head" "PoolReady.WorkerIdsSet" (fun h s ↦ letI : Host := h; workerIdsSetB s) (fun h s ↦ letI : Host := h; s.workerIdsText)
-      "T, wp, tbs: Stop.threadCount, Stop.workers, Stop.tbs (workerIdsSet_of)",
+    needsParts "PoolReady" ["PoolReadyCore", "CellsGot", "LateOff", "forall", "WorkerIdsSet"]
+      "the memory before, at this dispatch's head, which is not recorded (a stop cannot look back from the call)" ++ [
     needs "DrainPre.StackOk" "StackOk m (S + drainFrame) at drain: the mapped stack below RSP against the model's S",
     atStop "eo_drain" "DrainPre.eq_hMod" (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 8)) fun s ↦ s!"rsp {s.reg .rsp}",
     needs "DrainPre.TopologyAt" "topologyAtB at drain",
@@ -154,7 +156,7 @@ def c1213 : Row where
     needs "isInstr" "the directive before un − back is an instruction: decide on the code",
     needs "forall#8" "each state satisfying the table's assertion at un − back has RSP at the frame: decide on the code",
     contract "forall#9",
-    atHost "eo_head" "+ post's WorkerIdsSet T wp tbs before (at head)"
+    atHost "eo_call" "+ post's WorkerIdsSet T wp tbs (at the drain call, after the head)"
       (fun h s ↦ letI : Host := h; workerIdsSetB s) (fun h s ↦ letI : Host := h; s.workerIdsText)
       "T, wp, tbs: Stop.threadCount, Stop.workers, Stop.tbs (workerIdsSet_of)",
     atHost "eo_release" "+ post's WorkerIdsSet T wp tbs d (at the release, D.un)"
