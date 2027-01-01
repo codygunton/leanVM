@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Shim.ProgramNew.Coll.CKit
 public import ProverX64V3Clmul.Shim.ProgramNew.Iv.Inv
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Rt
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `Program::new`'s collect: a call of `free` on a block the function holds
@@ -71,10 +72,10 @@ theorem free_call (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt 
   have hrdi : reg st1.data .rdi = x.1 := by
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdiS]
     exact h89
-  have hPc : FreePre rt Sc σ1 x.2 st1.data ∧ st1.data.df = false :=
+  have hPc : FreePre rt Sc σ1 x.2 st1.data ∧ CallRule st1.data :=
     ⟨freePre_live (rtPre_call hpre hSc hrtA hk0 hrsp)
       (by rw [show st1.data.regs.get64 .rdi = x.1 from hrdi]; exact hxl) fun j hj h =>
-        live_off_stack hpre hnf hxl hj (scratch_call hpre hSc hrsp (by rw [← hrdi]; exact h)), hdf1⟩
+        live_off_stack hpre hnf hxl hj (scratch_call hpre hSc hrsp (by rw [← hrdi]; exact h)), .of_sub hpre.2.2.1 hrsp (by decide) hdf1⟩
   -- a byte of the cut's regions is not in `free`'s footprint
   have hfx : ∀ j < x.2, Iv.Fresh r.σ0 r.m0 (x.1 + BitVec.ofNat 64 j) := fun j hj =>
     (how x hx).2.2 j hj
@@ -191,8 +192,8 @@ theorem alloc_call (hra : RustAllocSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok
     rw [hj, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
   have hrsi : reg st1.data .rsi = BitVec.ofNat 64 8 := hm.regs .rsi _ hrsiS
   have hPc : RtPre rt Sc σ1 st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧
-      PowTwo (reg st1.data .rsi).toNat ∧ st1.data.df = false :=
-    ⟨rtPre_call hpre hSc hrtA hk0 hrsp, by rw [hrdi]; exact hn, ⟨3, by rw [hrsi]; rfl⟩, hdf1⟩
+      PowTwo (reg st1.data .rsi).toNat ∧ CallRule st1.data :=
+    ⟨rtPre_call hpre hSc hrtA hk0 hrsp, by rw [hrdi]; exact hn, ⟨3, by rw [hrsi]; rfl⟩, .of_sub hpre.2.2.1 hrsp (by decide) hdf1⟩
   refine Eventually.mono (At2.call (B := B) (P' := P') (H' := Hp r.σ0 r.m0) hA hm hpc (hra σ1) hPc hi
     (σ := []) (res := [(.rax, 73)]) (resM := []) (p := 11) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sc a ∨ False ∨ (st1.data.dmem.get? a).isNone) hok ?_)

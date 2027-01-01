@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Shim.Callees.Frame
 public import ProverAsm.Runtime.HashTable
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A table's header as a function's object

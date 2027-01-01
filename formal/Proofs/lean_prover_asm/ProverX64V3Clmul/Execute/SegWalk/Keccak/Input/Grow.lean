@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Input.Round
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Input.Err
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.PushCall
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.PreRow
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), the input: `grow_one` on a full `keccak_steps`
@@ -128,7 +130,7 @@ theorem input_grow (hpl : KOn ρ k c la) (H : OpPre c) (P : LanesPre c la hk ks)
   have hPre : GrowOnePreFor 200 c.rt c.S σ1 hk st4.data := by
     unfold GrowOnePreFor
     rw [hrdi4]
-    refine ⟨hdf4, hCP.rt, ⟨hhdr4.1, hhdr4.2.1⟩, P.cap, fun y hy ↦ ⟨(hbl y hy).1,
+    refine ⟨(by call_rule hdf4), hCP.rt, ⟨hhdr4.1, hhdr4.2.1⟩, P.cap, fun y hy ↦ ⟨(hbl y hy).1,
       fun i hi ↦ hk4 _ ((hbl y hy).2.1 i hi), (hbl y hy).2.2⟩, ⟨fun x hx ↦ ?_, ?_⟩,
       fun p ⟨q, hq, hin⟩ ↦ ?_, fun l hl i hi h ↦ P.got l hl i hi (la16 h)⟩
     · simp only [List.mem_cons] at hx

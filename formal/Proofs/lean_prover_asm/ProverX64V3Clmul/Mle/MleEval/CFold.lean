@@ -2,6 +2,8 @@ module
 
 import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.MleEval.CRows
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `mle_eval` with three or more coordinates: `fold_ladder` (x86-64)
@@ -257,7 +259,7 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
       show (L + L * 2) * 8 = 24 * L by ring]
   have hfpre : FoldPre rt (S - 160) Sc σc (rowsFn table point) (point.drop L) buf (rOf n) (rOf n) m1 := {
     rt := hrt1
-    df := hm1.df.trans H.df
+    df := (by call_rule hm1.df.trans H.df)
     hS := by unfold FoldLadder.frameSize; omega
     hSc := by omega
     capW := by

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.Chunks.FoldScalar.Step
 public import ProverAsm.Bus.X64.FoldWindow.Spec
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `fold_scalar`'s trampoline meets its job's contract (x86-64)
@@ -10,7 +11,7 @@ public import ProverAsm.Bus.X64.FoldWindow.Spec
 - `claim_run`: a claim's run, the prologue, the task loop from the claim's first task and the
   epilogue: back at the return address with the claim's tasks done (`ChunksView.Done`) but on the
   trampoline's stack, the callee-saved registers and mapped memory kept, or a stop entry.
-- `foldScalarJob_spec`: with the window placed (`foldWindowSpec`: `FoldWindowSpec S'` from
+- `foldScalarJob_spec`: with the window placed (`foldWindowSpec`: `FoldWindowSpec rt S'` from
   `memcpy`'s contract on `Sm`, `Sm + 448 ≤ S'`) and `S' + 32 ≤ S`, the trampoline placed at `k`
   meets `FoldScalarJobSpec`; the claim's end is `JobSpec`'s postcondition by `ChunksView.Done.post`.
 -/
@@ -64,7 +65,7 @@ variable [Host] {k : Nat} {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat →
 
 /-- **The task loop**: from task `t`'s head, `j` tasks before the claim's end, the epilogue or a
 stop entry. -/
-theorem loop (hp : Placed code k) (hfw : FoldWindowSpec S')
+theorem loop (hp : Placed code k) (hfw : FoldWindowSpec rt S')
     (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m) :
     ∀ j t (st : MachineState), t + j = cl.stop →
       LoopAt k S y (vals values r identity R fullRows) cl m t st →
@@ -80,7 +81,7 @@ theorem loop (hp : Placed code k) (hfw : FoldWindowSpec S')
 /-- **A claim's run**: the prologue, the task loop, the epilogue: back at the return address, the
 claim's tasks done but on the trampoline's stack, the callee-saved registers and mapped memory
 kept, the direction flag clear; or a stop entry. -/
-theorem claim_run (hp : Placed code k) (hfw : FoldWindowSpec S')
+theorem claim_run (hp : Placed code k) (hfw : FoldWindowSpec rt S')
     (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       y.Done (vals values r identity R fullRows) m.dmem cl (scratch m S) cl.stop st.data.dmem ∧
@@ -141,8 +142,8 @@ at `kw` (`foldWindowSpec`, on a stack of `S'` bytes, `memcpy`'s contract on `Sm`
 theorem foldScalarJob_spec {kw Sm : Nat} (hp : Placed code k)
     (hpw : Placed ProverX64V3Clmul.Bus.FoldScalarClosure2.code kw) (hcpy : MemcpySpec rt Sm)
     (hSm : Sm + 448 ≤ S') (hS : S' + 32 ≤ S)
-    (rt : Runtime) (dtp : Nat) (cell : BitVec 64) : FoldScalarJobSpec rt S dtp cell := by
-  have hfw : FoldWindowSpec S' := ProverAsm.Bus.X64.FoldWindow.foldWindowSpec hpw hcpy hSm
+    (dtp : Nat) (cell : BitVec 64) : FoldScalarJobSpec rt S dtp cell := by
+  have hfw : FoldWindowSpec rt S' := ProverAsm.Bus.X64.FoldWindow.foldWindowSpec hpw hcpy hSm
   intro y vt a b p c e R fullRows identity values r inputs hch hnwb hw hl hd8 hsrt hR hvr hvs
     T tbs _ cl hcl σ lines m hpre
   obtain ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, -, ⟨hinv, hro, hreads, hap⟩, -, hdf⟩, -, hrt, hts, hoff⟩ :=

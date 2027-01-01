@@ -2,8 +2,10 @@ module
 
 public import ProverAsm.Runtime.X64.Reserve
 public import Elf.X64.Sym.Cfg.RtKeep
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverAsm.Runtime.X64.Reserve
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `RawVec<T>::grow_one`, every copy (x86-64)
@@ -142,7 +144,7 @@ its layout registers (R8, R9), with RCX the new capacity. -/
 def FgCore [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (h : VecHdr)
     (m : MachineData) : Prop :=
   let out := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ (reg m .rcx).toNat = max (2 * h.cap.toNat) 4 ∧
+  CallRule m ∧ RtPre rt S σ m ∧ (reg m .rcx).toNat = max (2 * h.cap.toNat) 4 ∧
     8 ≤ nbOf size m ∧ BlocksLive σ m.dmem (old size m) ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
     Apart out 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
     (∀ i < 24, ¬σ.own (out + BitVec.ofNat 64 i)) ∧
@@ -320,7 +322,7 @@ theorem entry_atG (hpre : GrowOnePreFor size rt S σ0 h m0) (hS : 48 ≤ S) {ret
     (wfro_of (by rw [he]; exact fun x hx => (h1 x hx).1)
       (by rw [he]; exact fun x hx i hi => ((h1 x hx).2 i hi).1) (by rw [he]; exact h2))
     (fun w hw => by cases hw)
-    (fun _ _ _ hr i hi => (regions_entG hpre hS hreg hr).2 i hi |>.2) hpre.1
+    (fun _ _ _ hr i hi => (regions_entG hpre hS hreg hr).2 i hi |>.2) hpre.1.df
 
 /-- A byte of the stack, the return address included, is no byte of the runtime's GOT slots. -/
 theorem not_got_stackG (hpre : GrowOnePreFor size rt S σ0 h m0) {a : BitVec 64}
@@ -481,7 +483,7 @@ theorem entry_call {al : Nat} {tr : MachineState → (MachineState → Prop) →
       omega)) hr8 hr9
     have hrsf : (rspOf st1.data - BitVec.ofNat 64 Sf).toNat = (rspOf m0).toNat - 48 - Sf := by
       rw [hrsp, rsp_sub (by rw [h48]; omega), h48]
-    refine ⟨hm.df.trans hA.p, hPc, by rw [hrcx1]; exact hncap, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨(by call_rule hm.df.trans hA.p), hPc, by rw [hrcx1]; exact hncap, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hold1]
       exact fun b hb => ⟨(hpre.2.2.2.2.1 b hb).1, fun i hi => hk1 _ ((hpre.2.2.2.2.1 b hb).2.1 i hi),
         (hpre.2.2.2.2.1 b hb).2.2⟩

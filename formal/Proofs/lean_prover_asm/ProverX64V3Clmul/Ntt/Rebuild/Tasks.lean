@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Rebuild.Coset
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -140,7 +141,7 @@ theorem coset_next (hpc : st.pc = Host.addrOf (k + 168)) (hi : i < x.cnt)
 /-- **A coset**, from 173 to the next one, or to the end of the 8 lanes. -/
 theorem coset_run (R : CosAt D x k ka kf kr kl N0 c m0 γ line len d0 t o i st) (hi : i < x.cnt) (hlo : c.start ≤ t)
     (hhi : t < c.stop)
-    (ho : o < x.n / 8) : Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s => D.stop s ∨
+    (ho : o < x.n / 8) : Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s => D.stop s ∨
       (i + 1 < x.cnt ∧ CosAt D x k ka kf kr kl N0 c m0 γ line len d0 t o (i + 1) s) ∨
           (i + 1 = x.cnt ∧ s.pc = Host.addrOf (k + 140) ∧
         Loop D x k ka kf kr kl N0 c m0 γ line len d0 (octL x m0 (cellOf D c) line.1 t o) t o (x.start x.cnt) 0 s.data))
@@ -156,7 +157,7 @@ theorem coset_run (R : CosAt D x k ka kf kr kl N0 c m0 γ line len d0 t o i st) 
 /-- **The loop over the cosets**, from coset `i`. -/
 theorem cosets_run (hlo : c.start ≤ t) (hhi : t < c.stop) (ho : o < x.n / 8) :
     ∀ (n i : Nat) (st : MachineState), i + n + 1 = x.cnt → CosAt D x k ka kf kr kl N0 c m0 γ line len d0 t o i st →
-      Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+      Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
           (fun s => D.stop s ∨ (s.pc = Host.addrOf (k + 140) ∧
         Loop D x k ka kf kr kl N0 c m0 γ line len d0 (octL x m0 (cellOf D c) line.1 t o) t o (x.start x.cnt) 0 s.data))
             st := by
@@ -196,7 +197,7 @@ theorem stageAt_congr {a : BitVec 64} {s : ProverX64V3Clmul.Ntt.Fill.Stage} {d d
 
 /-- **From 8 lanes to `Stage::fill`, and to its return** (153): the stage is there. -/
 theorem fill_call (R : OctAt D x k ka kf kr kl N0 c m0 γ line len d0 t o st) (hhi : t < c.stop) (ho : o < x.n / 8) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s => s.pc = Host.addrOf (k + 153) ∧
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s => s.pc = Host.addrOf (k + 153) ∧
       Loop D x k ka kf kr kl N0 c m0 γ line len d0 (filW x m0 (cellOf D c) line.1 t o) t o 0 0 s.data ∧
           Staged x line.1 t o s.data.dmem) st := by
   have H := R.loop
@@ -591,7 +592,7 @@ theorem oct_next (hpc : st.pc = Host.addrOf (k + 140)) (ho : o < x.n / 8)
 /-- **8 lanes**, from 145 to the next 8, or to the end of the batch. -/
 theorem oct_run (R : OctAt D x k ka kf kr kl N0 c m0 γ line len d0 t o st) (hlo : c.start ≤ t) (hhi : t < c.stop)
     (ho : o < x.n / 8) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s => D.stop s ∨
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s => D.stop s ∨
       (o + 1 < x.n / 8 ∧ OctAt D x k ka kf kr kl N0 c m0 γ line len d0 t (o + 1) s) ∨
           (o + 1 = x.n / 8 ∧ s.pc = Host.addrOf (k + 568) ∧
         Loop D x k ka kf kr kl N0 c m0 γ line len d0 (bodyW x m0 (cellOf D c) line.1 t) t (o + 1) 0 0 s.data)) st := by
@@ -605,7 +606,7 @@ theorem oct_run (R : OctAt D x k ka kf kr kl N0 c m0 γ line len d0 t o st) (hlo
 /-- **The loop over the lanes**, from lanes `8 o` on. -/
 theorem octs_run (hlo : c.start ≤ t) (hhi : t < c.stop) :
     ∀ (n o : Nat) (st : MachineState), o + n + 1 = x.n / 8 → OctAt D x k ka kf kr kl N0 c m0 γ line len d0 t o st →
-      Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+      Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
           (fun s => D.stop s ∨ (s.pc = Host.addrOf (k + 568) ∧
         Loop D x k ka kf kr kl N0 c m0 γ line len d0 (bodyW x m0 (cellOf D c) line.1 t) t (x.n / 8) 0 0 s.data))
             st := by
@@ -773,7 +774,7 @@ theorem bat_next (hpc : st.pc = Host.addrOf (k + 568)) (hhi : t < c.stop)
 /-- **The loop over the claim's batches**, from batch `t`. -/
 theorem tasks_run : ∀ (n t : Nat) (st : MachineState), t + n + 1 = c.stop → c.start ≤ t →
     BatAt D x k ka kf kr kl N0 c m0 γ line len d0 t st →
-      Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+      Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
           (fun s => D.stop s ∨ (s.pc = Host.addrOf (k + 575) ∧ reg s.data .r14 = cellOf D c ∧
         Loop D x k ka kf kr kl N0 c m0 γ line len d0 (bodyW x m0 (cellOf D c) line.1 c.stop) c.stop 0 0 0 s.data))
             st := by

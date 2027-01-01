@@ -470,7 +470,7 @@ theorem jn_cl (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hK : xs.length ≤ Kn
   have e18 := hC.got hA
   obtain ⟨hreg, hba⟩ := win_regs hb hD.rs hD.ro hD.born (g := gOf σCl (C.envAt k g st.data))
     e17 e18 (fun w hw => by cases hw) List.Pairwise.nil
-  refine Eventually.mono (Kit.memcpy_at (Stp := fun _ => False) hb hS hcpy hA hC.frame hD.frame
+  refine Eventually.mono (Kit.memcpy_at (Stp := fun _ => False) hb hS (by decide) hcpy hA hC.frame hD.frame
     (by rw [hD.dirty]; exact List.mem_singleton_self _) hD.bounds hm c0 hpc hj hok
     (fun r b n hr hbn => by rw [hC.born] at hbn; cases hbn) (fun a ⟨q, hq, _⟩ => by cases hq) hs
     (v_win hb (by omega)) hst ((hm.regs .rdi _ c1).trans h.loop.adr) ((hm.regs .rsi _ c2).trans e3)

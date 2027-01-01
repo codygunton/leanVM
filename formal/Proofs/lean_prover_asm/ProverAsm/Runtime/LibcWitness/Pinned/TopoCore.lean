@@ -9,7 +9,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Pool.TopologyPerfCores
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FileOpenC
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FileOpenC
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `perf_cores` stops on a host whose files cannot be opened
@@ -410,7 +412,7 @@ theorem zero_stops (hp : NativeRustcX64.Placed codeP k) (hf : FreeSpec rt Sc) (h
     have hmem : (p, 128) ∈ [(p, 128)] := List.mem_singleton_self _
     have hbl := s1.body.blk (S' := Sc) hc.pre.1 no_blk s1.fr.rsp0 (by omega) hmem
     refine Eventually.bind (Spec.apply (hf σ 128) hpc1.1 ⟨⟨s1.body.rtPre hc.pre.1 no_blk s1.fr.rsp0 (by omega),
-      .inr ?_⟩, s1.fr.df⟩) fun st2 ⟨hpc2, hrs2, hfp, hdf2⟩ ↦ ?_
+      .inr ?_⟩, (by call_rule s1.fr.df)⟩) fun st2 ⟨hpc2, hrs2, hfp, hdf2⟩ ↦ ?_
     · rw [edi]
       exact ⟨s1.body.mem_live hmem, hbl.1, hbl.2.1, fun i hi ↦ (hbl.2.2 i hi).2⟩
     obtain ⟨σ2, e2⟩ := Eff.of_free hfp (by rw [edi]; exact hne) hdf2
@@ -472,7 +474,7 @@ theorem perfCores_stops (hp : NativeRustcX64.Placed codeP k) (hp' : NativeRustcX
   have h0 := hc.pre.1.1
   refine Eventually.bind (to_malloc hp hc hS1) fun st1 ⟨hpc1, hret1, hdi, hB1, hF1⟩ ↦ ?_
   refine Eventually.bind (Spec.apply (hm σ0) hpc1 ⟨hB1.rtPre hc.pre.1 no_blk hF1.rsp0 (by omega), by rw [hdi]; decide,
-    hF1.df⟩) fun st2 ⟨hpc2, hrs2, ⟨σ1, hal⟩, hdf2⟩ ↦ ?_
+    (by call_rule hF1.df)⟩) fun st2 ⟨hpc2, hrs2, ⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   rw [hdi] at hal
   have e1 := Eff.of_allocated hal hdf2
   have hn1 := eff_next (S' := Sc) (b := 8) (L' := []) hB1 hF1 hc.pre.1 no_blk (by omega) (fun _ hp ↦ hp) (by decide)

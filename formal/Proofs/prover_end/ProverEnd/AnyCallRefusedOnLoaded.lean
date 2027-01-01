@@ -38,8 +38,9 @@ section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {V : Seen} {Q : Retries b.rt} {eno : BitVec 64}
 
-/-- **`prove_any_call_refused` for a call on a file.** -/
-theorem prove_any_call_refused_of_call (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R tb cell off M t) (hmask : PathMaskAt b.m0.dmem)
+/-- **`prove_any_call_refused` for a call on a file.**
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
+theorem prove_any_call_refused_of_call (W : RunPlaces b.k cd k ks ke) (hrule : CallRule b.m0) (F : CallOnFile b x R tb cell off M t) (hmask : PathMaskAt b.m0.dmem)
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : DfKept) (hge : GetenvDbgProfSpec b.rt b.rt.budget) (hL : HrkLibc Q b.rt.budget eno V)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
     (hv : ProverAsm.Statement.ValidInput x) (hrate : x.rho < 2 ^ 32) :
@@ -47,10 +48,11 @@ theorem prove_any_call_refused_of_call (W : RunPlaces b.k cd k ks ke) (F : CallO
       (CallEnd Unit b tb off cd (b.rt.budget + 5896) k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ ∃ q, StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) q)) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
   exact prove_any_call_refused (hl := F.list) (hm := F.more) (hp := W.prove) (hcd := W.execution) (hpl := W.once) (hks := W.segments) (hke := W.walk) (L := F.link) (E := E) (hlk := F.exec) (hxo := F.objects) (hT0 := F.tables)
-    (hmask := hmask) (hRC := hRC) (hdk := hdk) (hge := hge) (hL := hL) (hS := hS) (hSw := hSw) (I := F.legal) (hMx := F.apart) (hv := hv) (hrate := hrate)
+    (hmask := hmask) (hRC := hRC) (hdk := hdk) (hge := hge) (hL := hL) (hS := hS) (hSw := hSw) (_hrule := hrule) (I := F.legal) (hMx := F.apart) (hv := hv) (hrate := hrate)
 
-/-- **`prove_any_call_closed_refused` for a call on a file.** -/
-theorem prove_any_call_closed_refused_of_call (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R tb cell off M t) (hmask : PathMaskAt b.m0.dmem)
+/-- **`prove_any_call_closed_refused` for a call on a file.**
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
+theorem prove_any_call_closed_refused_of_call (W : RunPlaces b.k cd k ks ke) (hrule : CallRule b.m0) (F : CallOnFile b x R tb cell off M t) (hmask : PathMaskAt b.m0.dmem)
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : DfKept) (hge : GetenvDbgProfSpec b.rt b.rt.budget) (hL : HrkLibc Q b.rt.budget eno V)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
     (hv : ProverAsm.Statement.ValidInput x) (hrate : x.rho < 2 ^ 32) :
@@ -58,11 +60,12 @@ theorem prove_any_call_closed_refused_of_call (W : RunPlaces b.k cd k ks ke) (F 
       (CallEndClosed Unit b tb off cd (b.rt.budget + 5896) k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ ∃ q, StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) q)) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
   exact prove_any_call_closed_refused (hl := F.list) (hm := F.more) (hp := W.prove) (hcd := W.execution) (hpl := W.once) (hks := W.segments) (hke := W.walk) (L := F.link) (E := E) (hlk := F.exec) (hxo := F.objects) (hT0 := F.tables)
-    (hmask := hmask) (hRC := hRC) (hdk := hdk) (hge := hge) (hL := hL) (hS := hS) (hSw := hSw) (I := F.legal) (hMx := F.apart) (hv := hv) (hrate := hrate)
+    (hmask := hmask) (hRC := hRC) (hdk := hdk) (hge := hge) (hL := hL) (hS := hS) (hSw := hSw) (_hrule := hrule) (I := F.legal) (hMx := F.apart) (hv := hv) (hrate := hrate)
 
 end
 
-/-- **One call of Prove with any valid input, in a process that loaded a checked file**, first or later: an end of `CallEnd`, or a refusal of random bytes at a state of the run. -/
+/-- **One call of Prove with any valid input, in a process that loaded a checked file**, first or later: an end of `CallEnd`, or a refusal of random bytes at a state of the run.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_any_call_refused_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file. `hmask`: the value of the path's constant.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) (hmask : pathMaskFileOk spec lay X bs = true) :
@@ -74,6 +77,7 @@ theorem prove_any_call_refused_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout
       (_hk : b.k = kp)
       -- The loader's rule.
       (_hld : BytesLoaded bs b.m0.dmem)
+      (_hrule : CallRule b.m0)
       -- The process and the call. `hMx`: the memory of an earlier call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
@@ -87,10 +91,11 @@ theorem prove_any_call_refused_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb cell off Sw M t V Q eno hk hld P C hMx hRC hdk hge hL hS hSw hv hrate
-  exact prove_any_call_refused_of_call (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hv hrate
+  intro b x R tb cell off Sw M t V Q eno hk hld hrule P C hMx hRC hdk hge hL hS hSw hv hrate
+  exact prove_any_call_refused_of_call (hk ▸ hW) hrule (callOnFile_of_loaded hX hok hld P C hMx) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hv hrate
 
-/-- **The first call of Prove in a process that loaded a checked file, with any valid input.** -/
+/-- **The first call of Prove in a process that loaded a checked file, with any valid input.**
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_any_call_refused_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file. `hmask`: the value of the path's constant.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) (hmask : pathMaskFileOk spec lay X bs = true) :
@@ -103,6 +108,7 @@ theorem prove_any_call_refused_on_loaded_first {spec : X64ElfSpec} {lay : X64Elf
       (_hld : BytesLoaded bs b.m0.dmem)
       -- The process at its first call, and the call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_hF : FirstState proveImageAll tb b.m0.dmem)
+      (_hrule : CallRule b.m0)
       (_hP : ProcessStart b.σ₀ tb off b.m0.dmem) (_I : ProveInput b x R)
       -- The library's contracts and the stacks. `hL`: the five functions that ask for random bytes. They may refuse.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget) (_hL : HrkLibc Q b.rt.budget eno V)
@@ -114,10 +120,11 @@ theorem prove_any_call_refused_on_loaded_first {spec : X64ElfSpec} {lay : X64Elf
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb off Sw V Q eno hk hld P hF hP I hRC hdk hge hL hS hSw hv hrate
-  exact prove_any_call_refused_of_call (hk ▸ hW) (callOnFile_first hX hok (hk ▸ hW.prove) hld P hF hP I) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hv hrate
+  intro b x R tb off Sw V Q eno hk hld P hF hrule hP I hRC hdk hge hL hS hSw hv hrate
+  exact prove_any_call_refused_of_call (hk ▸ hW) hrule (callOnFile_first hX hok (hk ▸ hW.prove) hld P hF hP I) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hv hrate
 
-/-- **`prove_any_call_refused_on_loaded` with no open end** (`CallEndClosed`). -/
+/-- **`prove_any_call_refused_on_loaded` with no open end** (`CallEndClosed`).
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_any_call_closed_refused_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file. `hmask`: the value of the path's constant.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) (hmask : pathMaskFileOk spec lay X bs = true) :
@@ -129,6 +136,7 @@ theorem prove_any_call_closed_refused_on_loaded {spec : X64ElfSpec} {lay : X64El
       (_hk : b.k = kp)
       -- The loader's rule.
       (_hld : BytesLoaded bs b.m0.dmem)
+      (_hrule : CallRule b.m0)
       -- The process and the call. `hMx`: the memory of an earlier call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
@@ -142,10 +150,11 @@ theorem prove_any_call_closed_refused_on_loaded {spec : X64ElfSpec} {lay : X64El
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb cell off Sw M t V Q eno hk hld P C hMx hRC hdk hge hL hS hSw hv hrate
-  exact prove_any_call_closed_refused_of_call (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hv hrate
+  intro b x R tb cell off Sw M t V Q eno hk hld hrule P C hMx hRC hdk hge hL hS hSw hv hrate
+  exact prove_any_call_closed_refused_of_call (hk ▸ hW) hrule (callOnFile_of_loaded hX hok hld P C hMx) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hv hrate
 
-/-- **`prove_any_call_refused_on_loaded_first` with no open end** (`CallEndClosed`). -/
+/-- **`prove_any_call_refused_on_loaded_first` with no open end** (`CallEndClosed`).
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_any_call_closed_refused_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file. `hmask`: the value of the path's constant.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) (hmask : pathMaskFileOk spec lay X bs = true) :
@@ -158,6 +167,7 @@ theorem prove_any_call_closed_refused_on_loaded_first {spec : X64ElfSpec} {lay :
       (_hld : BytesLoaded bs b.m0.dmem)
       -- The process at its first call, and the call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_hF : FirstState proveImageAll tb b.m0.dmem)
+      (_hrule : CallRule b.m0)
       (_hP : ProcessStart b.σ₀ tb off b.m0.dmem) (_I : ProveInput b x R)
       -- The library's contracts and the stacks. `hL`: the five functions that ask for random bytes. They may refuse.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget) (_hL : HrkLibc Q b.rt.budget eno V)
@@ -169,8 +179,8 @@ theorem prove_any_call_closed_refused_on_loaded_first {spec : X64ElfSpec} {lay :
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb off Sw V Q eno hk hld P hF hP I hRC hdk hge hL hS hSw hv hrate
-  exact prove_any_call_closed_refused_of_call (hk ▸ hW) (callOnFile_first hX hok (hk ▸ hW.prove) hld P hF hP I) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hv hrate
+  intro b x R tb off Sw V Q eno hk hld P hF hrule hP I hRC hdk hge hL hS hSw hv hrate
+  exact prove_any_call_closed_refused_of_call (hk ▸ hW) hrule (callOnFile_first hX hok (hk ▸ hW.prove) hld P hF hP I) (pathMask_of_file hX hmask hld) hRC hdk hge hL hS hSw hv hrate
 
 end
 

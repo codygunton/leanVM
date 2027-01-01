@@ -201,7 +201,7 @@ theorem args_grow_pre (hpre : EntryPre c) (hL : Layout c) (hM : PredM c X) (h : 
     unfold Apart
     rw [KeccakGkr.toNat_sub_of_le hn, hR, ← hrsp1]
     omega
-  refine ⟨hrdi, ⟨hdf1, hso.rtPre_callee hrsp1, ?_, ?_, fun b hb ↦ ?_, ⟨fun b hb ↦ ?_, ?_⟩, ?_, ?_⟩, ?_⟩
+  refine ⟨hrdi, ⟨hso.callRule hL hrsp1 hdf1, hso.rtPre_callee hrsp1, ?_, ?_, fun b hb ↦ ?_, ⟨fun b hb ↦ ?_, ?_⟩, ?_, ?_⟩, ?_⟩
   · rw [hrdi]
     exact ⟨w1, by rw [BitVec.add_assoc]; exact w2⟩
   · show 48 * (g 150).toNat < 2 ^ 63

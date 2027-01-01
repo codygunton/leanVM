@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Claim
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Witness::prove`'s first claim: `mu` copied (x86-64)
@@ -336,7 +338,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **From `c207`**: `mu[1..]` copied into the frame at code offset `576`, `mu[0]`'s limbs in
 ghosts, at `c218`. -/
-theorem c207_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
+theorem c207_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -551,7 +553,7 @@ theorem c218_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Free
   refine At2.call hA hm hpc (hfree σc 384) ⟨⟨hpre, .inr ⟨hlive, hbm, hbw, by
       show ∀ i < _, ¬scratchRet st1.data c.S (st1.data.regs.get64 .rdi + BitVec.ofNat 64 i)
       rw [show st1.data.regs.get64 .rdi = _ from hrd]
-      exact free_off he hr1 (b := (g 47, 384)) fun p hp ↦ he.block_not_stack hrun1 hmb hp⟩⟩, hV1.pk.df⟩ rfl
+      exact free_off he hr1 (b := (g 47, 384)) fun p hp ↦ he.block_not_stack hrun1 hmb hp⟩⟩, (by call_rule hV1.pk.df)⟩ rfl
     (σ := []) (res := []) (resM := []) (p := 8) (lim := lim0) (clim := [cstk])
     (cp := []) (Rc := RcOf c env) e220 fun st2 hq ↦ ?_
   obtain ⟨⟨σ2, hcase⟩, hdf2⟩ := hq
@@ -594,7 +596,7 @@ theorem c218_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Free
       · exact not_isNone_of_isSome (frameByte he hrun1 hr1 (t := t) (by omega) (by omega)).2.1 hx
 
 /-- **From `c220`**: `mu[1..]` copied into the first claim, from code offset `1584`, at `c227`. -/
-theorem c220_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
+theorem c220_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c220 (P220 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c227 (P227 c) g st' (rtRel (RelC c))) st := by

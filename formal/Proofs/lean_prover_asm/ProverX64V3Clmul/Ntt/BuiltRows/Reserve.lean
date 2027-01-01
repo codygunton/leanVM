@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.BuiltRows.Grow
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -34,7 +35,7 @@ variable [Host] {D : Disp} {x : BrArgs} {k ka kf kr N0 : Nat} {c : Claim} {m0 : 
 /-- **From the call of `do_reserve_and_handle` to `posix_memalign`**, or to `handle_error` if the lines do not fit. -/
 theorem reserve_run (C : Cx D x k ka kf kr N0 c m0 γ s.data.dmem)
     (A : AtReserve k x m0 i (cellOf D c) line len s) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s1 => X64.Reserve.AtHandleError s1 ∨ ∃ nc, Nums x i line len (reg s.data) nc ∧ 4 ≤ nc.toNat ∧
         ((line.2 = 0 ∧ ReservePcsSeg.AtMemalign (resOf k x m0 (cellOf D c) line (reg s.data)) ka kf 98 nc
             (reg s.data .r12) s.data.dmem s1) ∨
@@ -168,7 +169,8 @@ theorem asked_call (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.s
     · rw [← gbase_fr]
       exact hfr _ (by omega) (by omega) (by omega)
   have hrdx : (reg s.data .rdx).toNat = 64 * nc.toNat := hM.rdx
-  refine hc.posix trivial (fun h => h) (Nat.succ_ne_zero e) (Nat.le_refl _) hM.pc ⟨6, by decide, ?_⟩ (by omega) ?_
+  refine hc.posix trivial (fun h => h) (Nat.succ_ne_zero e) (Nat.le_refl _)
+    (.of_sub C.pre.align (hr.trans (gbase_sub m0)) (by decide) hM.mid.df) hM.pc ⟨6, by decide, ?_⟩ (by omega) ?_
     (fun q hq => ?_) (fun q hq => ?_) (fun σ' q st' hp _ hax hw _ hal hpc hsp hdf => ?_)
     fun σ' st' hp _ hax hpc hsp hdf => ?_
   · rw [hM.rsi]
@@ -232,7 +234,7 @@ theorem borrow_run (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hdf : st.dat
 /-- **The borrow**: from boundary `2 + 4 t` to `3 + 4 t`. -/
 theorem borrow_seg (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.stop)
     (hdf : st.data.df = false) (h : At2 k D x c m0 i (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => D.stop s ∨ Post0 D (Loc D x i (At3 k ka kf D x)) c m0 e γ st (fun _ => False) s ∨
         RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
           (Post0 D (Loc D x i (At3 k ka kf D x)) c m0 e γ st fun _ => False)) st := by

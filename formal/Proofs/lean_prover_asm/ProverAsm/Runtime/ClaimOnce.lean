@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.ClaimAlloc
 public import ProverAsm.Runtime.OnceJob
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A dispatch whose claims allocate, keep blocks, and share a `Once` cell
@@ -129,9 +130,9 @@ inductive OnceCall [Host] (O : OnceCell) (rt : Runtime) (S : Nat) (tb : BitVec 6
 to `End` with the blocks that it then keeps, no call of `Once::call` open. -/
 def OnceGo [Host] (O : OnceCell) (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (stop : MachineState → Prop)
     (End : List (BitVec 64 × Nat) → MachineState → Prop) : Nat → List (BitVec 64 × Nat) → OnceMode → MachineState → Prop
-  | 0, bs, md, st => Eventually (RunStepIn Host.exe rt (AllocRd S (O.Rd md R) (O.Wr md W) m bs) (AllocWr S (O.Wr md W) m bs))
+  | 0, bs, md, st => Eventually (RunStepIn Host.exe rt.loose (AllocRd S (O.Rd md R) (O.Wr md W) m bs) (AllocWr S (O.Wr md W) m bs))
       (fun st1 ↦ stop st1 ∨ Ran S (O.Wr md W) m bs st.data.dmem st1.data.dmem ∧ md.open? = none ∧ End bs st1) st
-  | k + 1, bs, md, st => Eventually (RunStepIn Host.exe rt (AllocRd S (O.Rd md R) (O.Wr md W) m bs) (AllocWr S (O.Wr md W) m bs))
+  | k + 1, bs, md, st => Eventually (RunStepIn Host.exe rt.loose (AllocRd S (O.Rd md R) (O.Wr md W) m bs) (AllocWr S (O.Wr md W) m bs))
       (fun st1 ↦ stop st1 ∨ Ran S (O.Wr md W) m bs st.data.dmem st1.data.dmem ∧ OnceCall O rt S tb R W m bs md st1 fun bs' md' st' ↦
         OnceGo O rt S tb R W m stop End k bs' md' st') st
 
@@ -216,7 +217,7 @@ theorem OnceGo.mono (hE : ∀ bs st, End bs st → End' bs st) : ∀ (k : Nat) (
 
 /-- **A run inside a segment, then the rest of the walk.** -/
 theorem OnceGo.run {k : Nat} {bs : List (BitVec 64 × Nat)} {md : OnceMode} {st : MachineState}
-    (h : Eventually (RunStepIn Host.exe rt (AllocRd S (O.Rd md R) (O.Wr md W) m bs) (AllocWr S (O.Wr md W) m bs))
+    (h : Eventually (RunStepIn Host.exe rt.loose (AllocRd S (O.Rd md R) (O.Wr md W) m bs) (AllocWr S (O.Wr md W) m bs))
       (fun st1 ↦ stop st1 ∨ Ran S (O.Wr md W) m bs st.data.dmem st1.data.dmem ∧ OnceGo O rt S tb R W m stop End k bs md st1) st) :
     OnceGo O rt S tb R W m stop End k bs md st := by
   cases k <;> rw [OnceGo] at * <;> refine eventually_trans _ _ _ _ h fun st1 h1 ↦ ?_ <;> rcases h1 with h1 | ⟨hr, h1⟩

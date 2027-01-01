@@ -66,7 +66,7 @@ example : ∃ k, Placed ProverX64V3Clmul.Ntt.RunClosure0.code k ∧ LoopCalls k 
       Still D y c m0 st.data.dmem → y.need ≤ 8 * len → AtOctet k y m0 (cellOf D c) line len 0 st →
       γ.tok c.worker = lineTok line → GhostOk D.rt D.T γ st.data.dmem → Solid D γ st.data.dmem →
       (∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) →
-      Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+      Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
         (fun s => D.stop s ∨ AtDone k D y c m0 γ line st.data.dmem s) st := by
   obtain ⟨k, hk⟩ := placedS_Ntt_RunClosure0
   obtain ⟨_, hf⟩ := placedS_Ntt_StageFill

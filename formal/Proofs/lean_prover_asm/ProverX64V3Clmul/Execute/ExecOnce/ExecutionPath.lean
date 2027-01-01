@@ -101,7 +101,7 @@ theorem prove_execution_path_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} 
   swap
   · -- no call of `cpu::prove` with a rate that is taken
     have none : ∀ i c σ program bl m, CallPlace r b tb off R M t x i c σ program bl m → ¬ x.RateOk := fun i c σ program bl m Q hρ ↦ hcall ⟨i, c, σ, program, bl, m, Q, hρ⟩
-    refine (publication_ends (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ hN) hrep).imp (fun h ↦ ?_) fun h ↦ ⟨none, h⟩
+    refine (publication_ends (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ hN) hrep).imp (fun h ↦ ?_) fun h ↦ ⟨none, h⟩
     cases h with
     | early order started back status => exact .early none order started back status
     | startup stop first before => exact .startup none stop first before
@@ -140,7 +140,8 @@ theorem prove_execution_path_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} 
     · obtain ⟨g1, rfl⟩ := hex hU
       exact .fault hρ hx g1 hs.1 hs.2
 
-/-- **One given execution of a call of Prove from its C entry, on one path**; or, where no call of `cpu::prove` with a rate that is taken is on it, the random bytes were refused, asked for again for ever, or a request did not return. -/
+/-- **One given execution of a call of Prove from its C entry, on one path**; or, where no call of `cpu::prove` with a rate that is taken is on it, the random bytes were refused, asked for again for ever, or a request did not return.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_execution_path {cell : BitVec 64} {R M : BitVec 64 → Prop} {t : Option GPowHdr} {V : Hrk.Seen} {eno : BitVec 64}
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
@@ -151,6 +152,7 @@ theorem prove_execution_path {cell : BitVec 64} {R M : BitVec 64 → Prop} {t : 
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (_hrule : CallRule b.m0)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- `r` is one execution from Prove's entry.

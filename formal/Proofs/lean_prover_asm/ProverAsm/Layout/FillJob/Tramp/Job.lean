@@ -58,7 +58,7 @@ theorem tramp_run {code : List Directive} (hp : Placed code k) (hw : WalksOk O c
   let x : Ctx := ⟨m, rt, S, Sb, Sm, cl, kind, y, a, tb, Stp⟩
   have hx : Ok O x :=
     { rdi := hrdi, rsi := hrsi, rdx := hrdx, claim := hcl.1, stopLe := hcl.2.1, stack := hst, align := hal,
-      big := hS, fsz56 := ho.fsz48, stackJ := hnoJ, inv := hinv, got := hgot, df := hdf, nCols := hn, colsPos :=
+      big := hS, fsz56 := ho.fsz48, fsz16 := ho.fsz16, stackJ := hnoJ, inv := hinv, got := hgot, df := hdf, nCols := hn, colsPos :=
           hpos, stops := hstp }
   have he : (fillJob kind y.data vt a.height).entry = Host.addrOf (k + 0) := hp.label hentry
   rw [he]

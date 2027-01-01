@@ -7,6 +7,7 @@ public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverAsm.Statement.Runtime.Once
 public import ProverX64V3Clmul.Field.Inv.Contract
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `cpu::hints`' contracts on x86-64
@@ -315,7 +316,7 @@ abbrev closureFrame : Nat := 1376
 
 /-- `Index::new(out)` (RDI): `out`'s 56 bytes. -/
 def IndexNewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  RtPre rt (S + indexNewFrame) σ m ∧ m.df = false ∧
+  RtPre rt (S + indexNewFrame) σ m ∧ CallRule m ∧
     HeapOk σ m (S + indexNewFrame) (reg m .rdi, indexBytes) []
 
 /-- `Index::new`'s postcondition: `out` holds `Index.new` in two blocks the allocator handed out. -/
@@ -336,7 +337,7 @@ def IndexNewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 def InsertPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : IndexHdr) (t : Index)
     (m : MachineData) : Prop :=
   let a := reg m .rdi; let x : K := ⟨UInt64.ofBitVec (reg m .rsi)⟩
-  RtPre rt (S + insertFrame) σ m ∧ m.df = false ∧ insertFrame ≤ S ∧
+  RtPre rt (S + insertFrame) σ m ∧ CallRule m ∧ insertFrame ≤ S ∧
     IndexAt m.dmem a h t ∧ t.WF ∧ HeapOk σ m (S + insertFrame) (a, indexBytes) (h.blocks t.slots.size) ∧
     x ≠ 0 ∧ ∀ j, ¬ t.Mem x j
 

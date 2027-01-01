@@ -60,7 +60,7 @@ theorem cacheInsert_segE [Host] {E : RunCfg} {rt : Runtime} {S : Nat} (hI : Cach
         (cacheNote s (cacheArgs m).1 (cacheArgs m).2) (fun _ ↦ False) (fun _ _ ↦ True) m m') := by
   intro σ sa h s pg pgt ga n gh tb m ⟨⟨O, hrdi⟩, hin, hcs⟩
   obtain ⟨mp, hRep, hmp⟩ := O.held.full.cache.2
-  refine (hI σ h.cx.ctrl h.cx.t mp m ⟨O.tablePre hrdi hRep, hin, hcs.inj hmp⟩).monoR fun st hst ↦ ?_
+  refine (hI σ h.cx.ctrl h.cx.t mp m ⟨O.tablePre (.of O.align O.df) hrdi hRep, hin, hcs.inj hmp⟩).monoR fun st hst ↦ ?_
   rcases hst with ⟨hpc, hrsp, hpost, hhk⟩ | hstop
   · exact .inl ⟨hpc, hrsp, O.cacheInsert_post hrdi hmp hpost hhk⟩
   · exact .inr hstop

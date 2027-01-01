@@ -3,7 +3,9 @@ module
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Head
 public meta import ProverX64V3Clmul.KeccakGkr.PolyEval.Head
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.ChunkRun
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.KeccakGkr.PolyEval.ChunkRun
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `PolyEval::new`'s chunks
@@ -365,7 +367,11 @@ theorem memset_step (hp : Placed code k) (hset : MemsetSpec rt S)
     · exact fun i hi ↦ by rw [fw_add]; exact fw_mapped P hfr1.1 (by omega)
     · unfold NoWrap; rw [fw_toNat P (by omega)]; have := P.top; omega
     · unfold Apart; rw [fw_toNat P (by omega), hrc, hsb]; omega
-  refine call_then hpc1 hset ⟨hmpre, StackOk.mono hpre.1 (by omega), hdf1⟩
+  refine call_then hpc1 hset ⟨hmpre, StackOk.mono hpre.1 (by omega), .of_rt (by call_rule hdf1) hpre fun q hq ↦ by
+      rw [hrdi, hrdx] at hq
+      obtain ⟨i, hi, rfl⟩ : ∃ i < 6144, q = fw m0 400 + BitVec.ofNat 64 i := ⟨_, hq, inRange_eq hq⟩
+      rw [fw_add]
+      exact Fr.not_own P hfr1 (fw_scratchRet P (by omega))⟩
     fun st2 hpc2 hrsp2 ⟨hup, hdf2⟩ ↦ ?_
   have hfm : Frame rt σc σc (fun p ↦ InRange (fw m0 400) 6144 p ∨ scratch c1.data S p)
       (fun _ ↦ False) c1.data st2.data := by
@@ -581,7 +587,10 @@ theorem memmove_step (hp : Placed code k) (hmove : MemmoveSpec rt S)
     · refine apart_of_notIn (by decide) (by decide) hdnw fun i hi h ↦ ?_
       rw [hrc, show stkBase m0 + BitVec.ofNat 64 i = fw m0 i from rfl] at h
       exact not_fresh_stack P (fw_scratchRet P (by omega)) (hdfr h).1
-  refine call_then hpc4 hmove ⟨hmpre, hdf4⟩ fun st5 hpc5 hrsp5 ⟨hup, hdf5⟩ ↦ ?_
+  refine call_then hpc4 hmove ⟨hmpre, .of_rt (by call_rule hdf4) hpre fun q hq ↦ by
+      rw [hrdi, hrdx] at hq
+      obtain ⟨i, hi, rfl⟩ := hdst hq
+      exact I.fr.2.2.1.1 _ hlive (6144 * c + i) (by simp only; omega)⟩ fun st5 hpc5 hrsp5 ⟨hup, hdf5⟩ ↦ ?_
   have hfm : Frame rt σc σc (fun p ↦ InRange (buf + BitVec.ofNat 64 (6144 * c)) 6144 p ∨
       scratch c4.data S p) (fun _ ↦ False) c4.data st5.data := by
     refine upTo_frame P hfr4 hrc hup (fun m' hq ↦ by

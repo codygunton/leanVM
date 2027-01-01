@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Next
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), the placed write's cells: `malloc` and `free`
@@ -69,7 +71,7 @@ theorem malloc_call (hp : KOn ρ k q.r.c q.la) (hR : ReadsOff q.r.c.toHCtx ((q.l
   have hFn := hp.ok.malloc q.r.c.S (hE ▸ hb) σ1
   rw [← hE] at hFn
   refine callRtM P hrs hA hm hpc hi hck (specOrStop_rsp (RowKit.specOrStop_of hFn))
-    ⟨⟨SC.rt, by rw [hrdi]; exact hsz, SC.df⟩, hp.hin.onStk hr1⟩ (fun m2 hq ↦ ?_) fun st2 hq ↦ ?_
+    ⟨⟨SC.rt, by rw [hrdi]; exact hsz, (by call_rule SC.df)⟩, hp.hin.onStk hr1⟩ (fun m2 hq ↦ ?_) fun st2 hq ↦ ?_
   · obtain ⟨⟨⟨σ2, hal2⟩, hdf2⟩, -⟩ := hq
     exact ⟨hdf2, ⟨hal2.1.1.1, hU.hin.kept hU.full SC.rt hal2.1⟩, chg_rt M hown hA.kept hk1 hr1 hal2.1 hreg hmore' (fun _ h ↦ h.elim)⟩
   refine ⟨fresh2_none le_rfl, (fun x hx ↦ by rw [hal] at hx; cases hx), hQ' st2 ?_⟩
@@ -160,7 +162,7 @@ theorem free_call (hp : KOn ρ k q.r.c q.la) (hR : ReadsOff q.r.c.toHCtx ((q.la,
   rw [← hE] at hFn
   obtain ⟨-, hstk, hnF, hkr⟩ := M.free_in hp hR hrm SC.toSegOn hr1 hmemT
   refine callRtM P hrs hA hm hpc hi hck (specOrStop_rsp (RowKit.specOrStop_of hFn))
-    ⟨⟨SC.rt, by rw [hrdi]; exact hlive, by rw [hrdi]; exact hstk, SC.df, by rw [hrdi]; exact hnF⟩, hp.hin.onStk hr1⟩ (fun m2 hq ↦ ?_) fun st2 hq ↦ ?_
+    ⟨⟨SC.rt, by rw [hrdi]; exact hlive, by rw [hrdi]; exact hstk, (by call_rule SC.df), by rw [hrdi]; exact hnF⟩, hp.hin.onStk hr1⟩ (fun m2 hq ↦ ?_) fun st2 hq ↦ ?_
   · obtain ⟨⟨⟨σ2, hcase⟩, hdf2⟩, -⟩ := hq
     rw [hrdi] at hcase
     rcases hcase with ⟨h0, -⟩ | ⟨-, hrt, -⟩

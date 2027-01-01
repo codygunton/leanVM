@@ -83,7 +83,7 @@ theorem randomStateFrom_arms {d0 : DataMem} (hr : RandomPlaced) (hL : HrkLibc Q 
     (hSh : Sh + 848 ≤ S) (hSt : St + 16 ≤ S) (hmask : PathMaskAt d0) : RandomStateFrom (fun st ↦ EntropyArmIn s0 V e st ∨ ¬ Runs Host.exe s0 st) rt S SM tb d0 := by
   obtain ⟨⟨_, h1⟩, ⟨_, h2⟩, ⟨_, h3⟩, ⟨_, h4⟩, ⟨_, h5⟩, ⟨_, h6⟩, ⟨_, h7⟩⟩ := hr
   intro σ m ⟨hm, hag⟩
-  exact (randomState_specTo (Pm := True) (Sh := 832 + Sh) h1 htls hplt (fun σ m hm ↦ entropy_arms_in (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL σ m ⟨hm.1, hm.2 trivial⟩) hSt (by omega) σ m
+  exact (randomState_specTo (Pm := True) (Sh := 832 + Sh) h1 htls hplt (fun σ m hm ↦ entropy_arms_in (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL σ m ⟨⟨hm.1.1, hm.1.2.1.df, hm.1.2.2⟩, hm.2 trivial⟩) hSt (by omega) σ m
     ⟨hm, fun _ ↦ hmask.of_agree hag⟩).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
 
 end

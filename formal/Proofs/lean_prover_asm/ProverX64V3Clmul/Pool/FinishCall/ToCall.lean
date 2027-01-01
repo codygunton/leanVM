@@ -123,7 +123,7 @@ theorem SFix.at {it : BitVec 64} (hf : SFix rt C) (h : ItOff C it) {d1 : DataMem
       WordAt d1 (C.sv + BitVec.ofNat 64 o) 8 v := fun ho hw ↦
     word_at hs (fun i hi ↦ h.itNe _ (.inr (.inr (.inr (.inl (by
       rw [add_ofNat_add_ofNat]; exact inRange_add (by decide) (by omega))))))) hw
-  refine ⟨hF, hf.sr, hf.sm, fun q hq hb' ↦ hf.lowOk q hq ((hb q).mp hb'), hf.got,
+  refine ⟨hF, hf.al, hf.sr, hf.sm, fun q hq hb' ↦ hf.lowOk q hq ((hb q).mp hb'), hf.got,
     hstkW (o := 272) (by decide) (by decide) hf.wSv, hstkW (o := 104) (by decide) (by decide) hf.wEnd,
     hf.o64, hf.outNw, fun q hq ↦ ⟨fun hc' ↦ (hf.outOff q hq).1 ((hc q).mp hc'), (hf.outOff q hq).2⟩,
     fun j hj ↦ hout (o := 568) hj (by decide) (hf.outLn j hj),

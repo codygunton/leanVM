@@ -7,8 +7,10 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Runtime.X64.Spawn.Kit
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.X64.Fmt.Grow
 import all Kraken.X64.Semantics
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `alloc`'s `finish_grow` for bytes meets its contract
@@ -268,7 +270,7 @@ theorem back24 [Takes rt tr] (hp : NativeRustcX64.Placed code k) (hmal : MallocS
     · exact Nat.ble_eq_true_of_le (Nat.le_trans (by decide) h1)
     · rfl
   have hok := hf.callOk hB hrsp hS (by decide) hd (tk := []) (L' := bufBlk p 0) (List.Perm.refl _)
-  refine Eventually.bindR (lib_apply rt (hmal σ0) hpc'.1 ⟨hok.1.1, by rw [hrdi]; exact h0, hd⟩)
+  refine Eventually.bindR (lib_apply rt (hmal σ0) hpc'.1 ⟨hok.1.1, by rw [hrdi]; exact h0, (by call_rule hd)⟩)
     fun st2 ⟨h1, h2, ⟨σ1, ha⟩, h4⟩ ↦ ?_
   rw [hrdi] at ha
   have hM2 := hM'.back hf hrsp hS (Eff.of_allocated ha h4) (L' := bufBlk p 0) (List.Perm.refl _)
@@ -376,7 +378,7 @@ theorem grow_bytes_spec [Takes rt tr] (hp : NativeRustcX64.Placed code k) (hmal 
     have hok := hf.callOk hB hrsp hS (by decide) hM.df (tk := bufBlk p cap) (L' := []) (.of_eq (List.append_nil _).symm)
     have hcb := hB.blk hf.pre hf.take_off hrsp hS hL
     refine Eventually.bindR (lib_apply rt (hre σ0 cap) hpc'.1 (by
-      refine ⟨hok.1.1, ?_, ?_, ?_, ?_, by rw [hrsi]; exact h5, hM.df⟩ <;> rw [hrdi]
+      refine ⟨hok.1.1, ?_, ?_, ?_, ?_, by rw [hrsi]; exact h5, (by call_rule hM.df)⟩ <;> rw [hrdi]
       · exact hl
       · exact hcb.1
       · exact hnw

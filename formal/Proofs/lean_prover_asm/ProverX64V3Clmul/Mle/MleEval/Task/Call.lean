@@ -2,6 +2,8 @@ module
 
 import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.MleEval.Task.Kit
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `mle_eval` with three or more coordinates, on any thread: the call of `packed_eq` (x86-64)
@@ -199,7 +201,7 @@ theorem call_task (hp : Placed code k) (hPE : PackSerSpec rt Sc) (hS : taskStack
     omega
   have hPP : PackSerPre rt (S - 160) Sc σ (point.take lv) mc := {
     rt := hrtc
-    df := hm1.df.trans (H.df.trans hdf0)
+    df := (by call_rule hm1.df.trans (H.df.trans hdf0))
     hS := by omega
     hSc := by omega
     len3 := by rw [hlen]; exact hlv3

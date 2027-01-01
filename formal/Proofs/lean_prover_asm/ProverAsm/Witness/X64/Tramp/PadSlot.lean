@@ -4,6 +4,7 @@ public import ProverAsm.Witness.X64.Tramp.PadLoop
 public import ProverX64V3Clmul.Pool.Basic
 public import ProverAsm.Runtime.Bytes
 public import Mathlib.Data.BitVec
+public import ProverAsm.Runtime.X64.CallRule
 import Mathlib.Tactic.Ring
 
 /-!
@@ -103,6 +104,8 @@ public structure PadOk (x : PadCtx) : Prop where
   tLt : x.t < 2 ^ 64
   /-- The padding has a block for every slot. -/
   lanes : 512 * x.slots ≤ x.padLen
+  /-- The slot loop's frame is 16-byte aligned: `memcpy` is called from it. -/
+  al : x.f.toNat % 16 = 0
 
 /-- **The slot loop's head** for slot `s`: RSP `f`; RAX `s`, R14 `D s + 63`, RCX `P s - D s`; the
 frame's words the task's start set; the frame, the stack below it, the column, the padding and
@@ -524,7 +527,7 @@ theorem slot_ne [Kraken.Labels] (hx : PadOk x) {s v : Nat} (hs : s < x.slots) (h
 state unchanged but RDI `512·s`. -/
 theorem slot_checks (hp : Placed code k) (hx : PadOk x) (hin : SlotsIn Rd Wr x) {s : Nat} {d : MachineData}
     (h : SlotHead x s d) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + 792) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + 792) ∧
       SlotHead x s st.data ∧ reg st.data .rdi = BitVec.ofNat 64 (512 * s) ∧
       reg st.data .rbp = reg d .rbp ∧ 512 * (s + 1) ≤ x.padLen ∧ st.data.dmem = d.dmem)
       ⟨d, Host.addrOf (k + slotAt)⟩ := by
@@ -955,7 +958,7 @@ variable [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {k : Nat} {x : PadCt
 theorem slot_copy1 (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) (hin : SlotsIn Rd Wr x) {s : Nat}
     {d : MachineData} (h : SlotHead x s d) (hrdi : reg d .rdi = BitVec.ofNat 64 (512 * s))
     (hpad : 512 * (s + 1) ≤ x.padLen) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + padLoopOut) ∧ Mid x s d st.data)
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + padLoopOut) ∧ Mid x s d st.data)
       ⟨d, Host.addrOf (k + 792)⟩ := by
   have N := slotNums hx h.slot hpad
   have hwf := rGot_wf (t := h2T) (vars := h2Vars x s) (ret := (Host.addrOf (k + 815)).toBitVec) hx
@@ -1059,7 +1062,8 @@ theorem slot_copy1 (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x)
     refine ⟨by rw [hrsp1]; omega, by rw [hrsp1]; omega, ?_⟩
     rw [hrsp1, scratch_eq]
     exact fun i hi ↦ hk1 _ (h.stk i (by omega))
-  refine memcpy_leaf hmc hpc ⟨hpre, hstk1, hm.df.trans h.df⟩
+  refine memcpy_leaf hmc hpc ⟨hpre, hstk1, ProverAsm.Runtime.CallRule.of
+    (by rw [hrsp1, F_toNat hx]; have := hx.al; have := hx.fS; omega) (hm.df.trans h.df)⟩
     (fun q hq ↦ by
       rw [hrsi1, hlen] at hq
       exact hin.src hx N (o := 0) (n' := x.h s) (by omega) (by rw [BitVec.add_zero]; exact hq))
@@ -1167,7 +1171,7 @@ theorem slot_copy1 (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x)
 `s + 1`, or the task's end after the last slot. -/
 theorem slot_tail (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) (hin : SlotsIn Rd Wr x) {s : Nat}
     {d d4 : MachineData} (h : SlotHead x s d) (hpad : 512 * (s + 1) ≤ x.padLen) (M : Mid x s d d4) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ SlotStep x s d st.data ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ SlotStep x s d st.data ∧
       ((s + 1 < x.slots ∧ st.pc = Host.addrOf (k + slotAt) ∧ SlotHead x (s + 1) st.data) ∨
         (s + 1 = x.slots ∧ st.pc = Host.addrOf (k + taskEnd))))
       ⟨d4, Host.addrOf (k + padLoopOut)⟩ := by
@@ -1260,7 +1264,8 @@ theorem slot_tail (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) 
       Apart (reg st5.data .rdi) (reg st5.data .rdx).toNat (rspOf st5.data) 8
     rw [hrdi5, hrsi5, hrdx5, hrsp5]
     exact ⟨st0, dstMap, srcMap, nwD', nwP', apDP', apDF⟩
-  refine memcpy_leaf hmc hpc5 ⟨hpre, stS, hm5.df.trans M.df⟩
+  refine memcpy_leaf hmc hpc5 ⟨hpre, stS, ProverAsm.Runtime.CallRule.of
+    (by rw [hrsp5, F_toNat hx]; have := hx.al; have := hx.fS; omega) (hm5.df.trans M.df)⟩
     (fun q hq ↦ by rw [hrsi5, hrdx5] at hq; exact hin.src hx N (by omega) hq)
     (fun q hq ↦ by rw [hrdi5, hrdx5] at hq; exact (hin.dst h.slot (by omega) hq).2)
     (fun q hq ↦ hin.callee hrsp5 hq) fun st6 hpc6 hrsp6 ⟨hut, hdf6⟩ ↦ ?_
@@ -1369,7 +1374,7 @@ theorem slot_tail (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) 
 `s + 1` or the task's end. -/
 public theorem slot_step (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) (hin : SlotsIn Rd Wr x) {s : Nat}
     {d : MachineData} (h : SlotHead x s d) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ SlotStep x s d st.data ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ SlotStep x s d st.data ∧
       ((s + 1 < x.slots ∧ st.pc = Host.addrOf (k + slotAt) ∧ SlotHead x (s + 1) st.data) ∨
         (s + 1 = x.slots ∧ st.pc = Host.addrOf (k + taskEnd))))
       ⟨d, Host.addrOf (k + slotAt)⟩ := by

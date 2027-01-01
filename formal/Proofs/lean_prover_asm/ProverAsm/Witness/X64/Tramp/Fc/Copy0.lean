@@ -232,7 +232,7 @@ theorem Ok.z0Ok (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
       (hx.blockOff (hU j hj)).2.2.2 (e ▸ hx.belowFr hi),
     apart_of_ne (by decide) (by decide) fun i hi j hj e ↦
       (hx.blockOff (hU j hj)).2.2.1 (e ▸ hDin i hi),
-    ⟨fun l hl ↦ ?_, by simp⟩, hdf⟩
+    ⟨fun l hl ↦ ?_, by simp⟩, hdf, by have := hx.fr_toNat; omega⟩
   · simp only [List.mem_singleton] at hl
     subst hl
     refine ⟨bytesAt_of_word hgot, (hx.got.1 "memcpy" (by decide)).2, ?_, fun a ha ↦ ?_⟩

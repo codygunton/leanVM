@@ -7,6 +7,8 @@ public import ProverX64V3Clmul.Trace.Append.Body.Ren
 public import ProverX64V3Clmul.Trace.Append.States
 public import ProverX64V3Clmul.Trace.Append.Resize
 public import ProverX64V3Clmul.Trace.Append.Leaves
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A chunk's allocation in a table's resize, in the body's form, once for every table (x86-64)
@@ -176,7 +178,7 @@ theorem mal_stepR {Stp : MachineState → Prop} [AllocEnds Stp] {ρ : RegRen} (h
     have e : reg d1 .rdi = BitVec.ofNat 64 T.cb :=
       (hρ.view_reg d1 (r := .rdi) rfl).symm.trans (hm1.regs .rdi (.lit T.cb) hLrdi)
     rw [e, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcb64, hx.cbT]
-  refine Eventually.bind (hmal σ d1 ⟨hs1.rs.rtPre hy hrsp1, by rw [hrdi, hx.cbT]; exact hcbPos, hdf1⟩)
+  refine Eventually.bind (hmal σ d1 ⟨hs1.rs.rtPre hy hrsp1, by rw [hrdi, hx.cbT]; exact hcbPos, (.of_push hy.frame.al hrsp1 hdf1)⟩)
     fun st2 ⟨hpc2, hrsp2, ⟨σ', ha⟩, hdf2⟩ ↦ ?_
   have hsv := ha.1.1
   obtain ⟨hs2, hnew⟩ := hs1.malloc hy hrsp1 ha

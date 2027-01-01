@@ -6,10 +6,12 @@ public import ProverAsm.Bus.X64.BalanceCallees.FoldHalves.Values
 public import ProverAsm.Model.KeccakGkr.Open.StepSums
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Merge.Spec
 public import ProverX64V3Clmul.KeccakGkr.SlotSlices.Fill
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsClosure0
 public meta import ProverX64V3Clmul.KeccakGkr.OpenFolds.Walks
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `step_sums`' folds: from a complete row to the group's `BitFold` in the output
@@ -245,7 +247,7 @@ theorem free_go (hx : x.Ok) (hp : Placed code k) {cap : Nat} {st : MachineState}
       have e1 := hx.fr_at hu'
       rw [e, hx.fr_at (by omega)] at e1
       omega
-  refine .free (hx.heapCall hrsp (h1.df.trans h.df) hF.stk) (h3.1.trans (by rw [eG]; exact Int64.ofBitVec_toBitVec _)) hmem
+  refine .free (hx.heapCall hrsp (by call_rule h1.df.trans h.df) hF.stk) (h3.1.trans (by rw [eG]; exact Int64.ofBitVec_toBitVec _)) hmem
     ((h1.regs .rdi (.reg .r13) (by decide +kernel)).trans hr13) fun st' hc ↦ ?_
   rw [her] at hc ⊢
   have low : ∀ q, ¬ scratchRet x.m0 x.S q → ¬ scratch s.data x.S' q := fun q hq hs ↦

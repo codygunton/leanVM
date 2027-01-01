@@ -40,6 +40,8 @@ named hypothesis.
 
 So neither text gives the other.
 
+**The caller** follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`CallRule m`). `FirstPremises` has the same two facts; the premise is stated here so that a reader sees it.
+
 **Not said**: that the page more leaves the bytes of the proof as they are. -/
 def p08ExecutionPublication [Host] : Prop :=
   ∀ (kp ke kl S Sl Sb Sc Sw : Nat) (rt : Runtime) (σ : RtState) (At : Attrs) (Ks : PthreadKeys) (tb : BitVec 64) (off : Nat) (W : MachineState → Prop) (H : BitVec 64 → Prop) (x : Input) (program : Frozen.P08.Program) (bl : List HeapBlock) (y : WalkState GPow) (es : List Emit) (m : MachineData),
@@ -49,6 +51,8 @@ def p08ExecutionPublication [Host] : Prop :=
     EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb →
     -- Nor do the pool's dispatch and the start of a new thread. Two open obligations, to be proved.
     ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw Ks tb off W →
+    -- The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear.
+    CallRule m →
     -- The linked file, the stacks, the system, the state at the call, and the input.
     FirstPremises kp ke kl S Sl Sw rt σ tb off H x program bl y es m →
     let e₀ := Wave0.publishedRun program y es

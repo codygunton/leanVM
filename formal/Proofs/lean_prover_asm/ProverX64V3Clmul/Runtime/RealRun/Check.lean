@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Record
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The checks of a record's state premises, and the rows
@@ -138,6 +139,9 @@ def StopReq.json (q : StopReq) : String :=
 
 /-- The direction flag is clear. -/
 def dfB (s : Stop) : Bool := !s.df
+
+/-- `CallRule` at the stop: RSP is `8` modulo `16`, and the direction flag is clear. -/
+def callRuleB (s : Stop) : Bool := decide ((s.reg .rsp).toNat % 16 = 8) && dfB s
 
 /-- `StackOk` at the stop, for `n` bytes below RSP. -/
 def stackB (s : Stop) (n : Nat) : Bool :=

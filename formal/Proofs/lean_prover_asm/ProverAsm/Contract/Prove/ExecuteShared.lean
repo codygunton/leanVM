@@ -455,6 +455,13 @@ theorem ProveExecutionShared.seg
 
 /-! ## `cpu::prove` -/
 
+/-- **`memcpy`'s contract at the runtime of a run that shares the pool's state**: its fixed bytes are the runtime's own. -/
+theorem memcpyBy_run {tc : MachineState → (MachineState → Prop) → Prop} (h : CpuProve.MemcpyBy rt tc Sc) (Sh : Shared)
+    (K P Z' : BitVec 64 → Prop) (σ : RtState) (m : MachineData) : CpuProve.MemcpyBy (segRt (sharedRt rt Sh K P) Z' σ m) tc Sc :=
+  h.of_inv fun _ _ hi ↦ let ⟨⟨s, e, hi', _⟩, _⟩ := hi
+    let ⟨r, _, d1, e', h1, _, _, h2⟩ := hi'
+    ⟨r, d1, h1, fun q hq ↦ have h' : s.own q := e' ▸ .inl hq; ⟨e ▸ .inl h', h2 q h'⟩⟩
+
 /-- **A call of `cpu::prove` with the shared memory `H0` at its entry**, from the callees' contracts as the code meets
 them. `prove_execution` is called with `RunSeg` from `cpu::prove`'s entry (in `ProveExecutionShared`), and the return
 has it too. `Z` holds the call's stack and its three objects. The result's blocks `bl'` come from what the runtime
@@ -499,7 +506,7 @@ theorem cpu_prove_shared_or {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuPro
   refine (cpu_prove_seg hp hpre' hu hZ hO (fun d d' he ⟨T, ht⟩ ↦ ⟨T, ProverX64V3Clmul.Runtime.TopologyAt.of_agree ht
     fun i hi ↦ he _ (.inl (.inl (.inr (.inl (.inl (V.topology hsh.1 _ (inRange_add
       (Nat.lt_of_lt_of_le hi (by decide)))))))))⟩) ((hex.seg fun _ hc ↦ call_not_src h1 hS hc hl).spec hu hg) (hpe hg)
-        hmc (hfree.shared V.Sh _ _) hS).mono fun _
+        (hmc.shared V.Sh _ _) (hfree.shared V.Sh _ _) hS).mono fun _
       ht ↦
     ht.imp_left fun ⟨a, b, σ', ⟨hr, e1, e2, e3⟩, hs⟩ ↦ ?_
   obtain ⟨r', H', rfl, hc, hs', hx'⟩ := rtPostRel_unview hr.1

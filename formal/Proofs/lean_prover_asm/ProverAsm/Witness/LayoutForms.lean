@@ -149,7 +149,7 @@ def mD : MachineData :=
 
 /-- **`drop_glue::<Form>`'s precondition holds**, with 64 bytes of stack. -/
 theorem dropForm_pre : DropFormPre rt 64 σ (constant sepStateRs) (some leaf) mD := by
-  refine ⟨rtPre mD rfl rfl, rfl, formAt', ?_, ?_, fun _ _ h ↦ h⟩
+  refine ⟨rtPre mD rfl rfl, ⟨by decide, rfl⟩, formAt', ?_, ?_, fun _ _ h ↦ h⟩
   · show BlocksLive σ dm leaf.blocks
     rw [leaf_blocks']
     intro b hb

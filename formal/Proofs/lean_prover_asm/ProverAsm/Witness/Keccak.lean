@@ -3,6 +3,7 @@ module
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 public import XmssAsm.Witness.Mem
 public import ProverAsm.Runtime.Witness
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # Non-vacuity witness for the contracts of the prover's Keccak entry points
@@ -64,8 +65,8 @@ theorem len_got (l : Label) : (Int.toBytes 8 (Kraken.label! l).toBitVec.toInt).l
 /-! ## The memory -/
 
 /-- The stack's lowest byte: 64 KiB below `rsp`. -/
-abbrev rsp : BitVec 64 := 0x70000000#64
-abbrev stackLo : BitVec 64 := 0x70000000#64 - 0x10000#64
+abbrev rsp : BitVec 64 := 0x70000008#64
+abbrev stackLo : BitVec 64 := 0x70000008#64 - 0x10000#64
 
 def z1 : DataMem := store ∅ 0#64 0 0x300000
 def z2 : DataMem := store z1 stackLo 0 0x10008
@@ -210,7 +211,7 @@ theorem got_memcpy : gotAddr "memcpy" = 0x1500#64 := rfl
 
 /-- An entry state: the memory, RSP at `rsp`, and the argument registers. -/
 def entry (rdi rsi rdx rcx r8 r9 : UInt64) : MachineData where
-  regs := { rsp := 0x70000000, rdi := rdi, rsi := rsi, rdx := rdx, rcx := rcx, r8 := r8, r9 := r9 }
+  regs := { rsp := 0x70000008, rdi := rdi, rsi := rsi, rdx := rdx, rcx := rcx, r8 := r8, r9 := r9 }
   dmem := mem
 
 theorem rdi_entry (rdi rsi rdx rcx r8 r9 : UInt64) : reg (entry rdi rsi rdx rcx r8 r9) .rdi = rdi.toBitVec := rfl
@@ -220,7 +221,7 @@ theorem rsp_entry (rdi rsi rdx rcx r8 r9 : UInt64) : rspOf (entry rdi rsi rdx rc
 
 theorem stackOk_entry (rdi rsi rdx rcx r8 r9 : UInt64) {n : Nat} (hn : n ≤ 0x10000) :
     StackOk (entry rdi rsi rdx rcx r8 r9) n := by
-  refine ⟨by rw [rsp_entry]; change n ≤ 0x70000000; omega, by rw [rsp_entry]; decide,
+  refine ⟨by rw [rsp_entry]; change n ≤ 0x70000008; omega, by rw [rsp_entry]; decide,
     fun i hi ↦ mem_isSome (.inr ?_)⟩
   rw [rsp_entry]; bv_omega
 
@@ -296,8 +297,8 @@ theorem apartTables {out : BitVec 64} {len : Nat} (h : 0x2000 ≤ out.toNat) :
 
 /-- **`hash_many_from_state_uninit`'s precondition holds**, on four inputs of 8 bytes at `0x3000`,
 the state at `0x2010` and four digests at `0x4000`. -/
-theorem hashManyPre {rt : Runtime} : HashManyPre rt 16 (entry 0x3000 32 8 0x2010 0x4000 128) := by
-  refine ⟨rfl, stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_, by decide, by decide, by decide,
+theorem hashManyPre {rt : Runtime} : HashManyPre rt.loose 16 (entry 0x3000 32 8 0x2010 0x4000 128) := by
+  refine ⟨.loose (.of (by decide) rfl), stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_, by decide, by decide, by decide,
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), bufAt_entry _ _ _ _ _ _ (by decide) (by decide),
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), by unfold Apart; decide,
     by unfold Apart; decide, apartTables (by decide),
@@ -327,8 +328,8 @@ theorem leafHasherAt : LeafHasherAt mem 0x2000#64 false 8 0 := by
 
 /-- **`LeafHasher::hash`'s precondition holds**, on that hasher, four rows of 8 bytes at `0x3000`
 and four digests at `0x4000`. -/
-theorem leafHashPre {rt : Runtime} : LeafHashPre rt 16 (entry 0x2000 0x3000 32 0x4000 4 0) := by
-  refine ⟨rfl, stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_,
+theorem leafHashPre {rt : Runtime} : LeafHashPre rt.loose 16 (entry 0x2000 0x3000 32 0x4000 4 0) := by
+  refine ⟨.loose (.of (by decide) rfl), stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_,
     ⟨false, 8, 0, leafHasherAt, (fun h ↦ nomatch h), by decide⟩, by decide, by decide,
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), bufAt_entry _ _ _ _ _ _ (by decide) (by decide),
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), by unfold Apart; decide,
@@ -352,8 +353,8 @@ theorem leafHasherAt_staged : LeafHasherAt mem 0x2100#64 true 8 16 := by
 /-- **`LeafHasher::hash`'s precondition holds on a `Staged` hasher**, the one at `0x2100`, four rows
 of 8 bytes at `0x3000` and four digests at `0x4000`: its bound on `STAGE_TILE_BYTES * row_bytes`
 holds with the others. -/
-theorem leafHashPre_staged {rt : Runtime} : LeafHashPre rt 16 (entry 0x2100 0x3000 32 0x4000 4 0) := by
-  refine ⟨rfl, stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_,
+theorem leafHashPre_staged {rt : Runtime} : LeafHashPre rt.loose 16 (entry 0x2100 0x3000 32 0x4000 4 0) := by
+  refine ⟨.loose (.of (by decide) rfl), stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_,
     ⟨true, 8, 16, leafHasherAt_staged, fun _ ↦ by decide, by decide⟩, by decide, by decide,
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), bufAt_entry _ _ _ _ _ _ (by decide) (by decide),
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), by unfold Apart; decide,

@@ -234,7 +234,7 @@ theorem to_second_once_back {tp : Bool} {ι : Type} {R : OnceRel Trace Block} (h
           (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (Stp' i ebl kbl) st) st := by
     rintro st ⟨d1, d2, d3⟩
     obtain ⟨i, ebl, kbl, e1, e2, e3⟩ := hw.rest_back (Ex := fun bl m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) hp hρ hpre' hC hX hLn (rt' := segRt (sharedRt rt V.topoed.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0)
-      (fun hI ⟨_, _, _, _, hE⟩ ↦ inv_topoed hI hE.topo) hmc hS d1 d2 (hback st hC d3.base)
+      (fun hI ⟨_, _, _, _, hE⟩ ↦ inv_topoed hI hE.topo) (memcpyBy_run (tc := step1 Host.exe) hmc _ _ _ _ _ _) hS d1 d2 (hback st hC d3.base)
     clear hback hI hI'
     refine ⟨i, ebl, kbl, e1, e2, e3.bind fun q ⟨σ, m, hq, ⟨hm, hk, hc⟩, hafter⟩ ↦ ?_⟩
     subst hq

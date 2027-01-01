@@ -35,7 +35,7 @@ theorem block_call_free_reg (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState}
     (hw : ∀ a, Written env S' a → InRange (rspOf st.data - 8#64) 8 a)
     (hrdi : S'.reg .rdi = some d) (hdv : d.eval env = buf)
     (hpc : st.pc = Host.addrOf kc) (hpre : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false)
-    (hl : (buf, n) ∈ σ.live)
+    (h16 : (rspOf st.data).toNat % 16 = 0) (hl : (buf, n) ∈ σ.live)
     (hoff : ∀ i < n, ¬ scratchRet st.data (S + 8) (buf + BitVec.ofNat 64 i))
     (cont : ∀ st3 σ', st3.pc = Host.addrOf (kc + bc.length) → rspOf st3.data = rspOf st.data →
       (∀ q, calleeSaved q = true → ∀ v, S'.reg q = some v → st3.data.regs.get64 q = v.eval env) →
@@ -72,7 +72,7 @@ theorem block_call_free_reg (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState}
       omega)
   have e2 : (rspOf st2.data).toNat = (rspOf st.data).toNat - 8 := by
     rw [hrsp2, KeccakGkr.toNat_sub_of_le (by omega)]
-  refine free_call_off (n := n) hfree hpc2.1 hpre2 (hdf2.trans hdf) (by rw [hrdi2]; exact hl)
+  refine free_call_off (n := n) hfree hpc2.1 hpre2 (.of_push h16 hrsp2 (hdf2.trans hdf)) (by rw [hrdi2]; exact hl)
     (fun i hi h ↦ hoff i hi (by
       rw [hrdi2, scratchRet_iff (by omega) (by omega), e2] at h
       rw [scratchRet_iff h1 h2]
@@ -112,7 +112,7 @@ theorem Tail.callReg (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp
       st3.pc = Host.addrOf (kc + bc.length) →
       (∀ q, calleeSaved q = true → ∀ v, S'.reg q = some v → st3.data.regs.get64 q = v.eval env) →
       (∀ a, Loc F m0 a → st3.data.dmem.get? a = st.data.dmem.get? a) →
-      Eventually (step1 Host.exe) R st3) :
+      Eventually (step1 Host.exe) R st3) (hal : F.P % 16 = 8 := by decide) :
     Eventually (step1 Host.exe) R st := by
   have hb : b ∈ all := hp.subset (List.mem_append_right _ List.mem_cons_self)
   have hl : b ∈ eraseAll d σ.live := mem_eraseAll (V.live b hb) (not_mem_of_prefix hp V.nodup)
@@ -135,7 +135,7 @@ theorem Tail.callReg (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp
   have hrmp : (rspOf mp).toNat = (rspOf m0).toNat - F.P := by
     rw [P.rsp]; exact KeccakGkr.toNat_sub_of_le (by omega)
   refine block_call_free_reg (n := b.2) hfree hk hx hwf hret hm hd hrsp ?_ ?_ hrdi hdv hpc hpre
-    B.df (by rw [hlv]; exact hl)
+    B.df (by have := V.df.align; rw [B.rsp, KeccakGkr.toNat_sub_of_le (by omega)]; omega) (by rw [hlv]; exact hl)
     (fun i hi h ↦ (V.blocks b hb i hi).1 (by
       rw [scratchRet_iff (by rw [B.rsp, KeccakGkr.toNat_sub_of_le (by omega)]; omega)
         (by rw [B.rsp, KeccakGkr.toNat_sub_of_le (by omega)]; omega), B.rsp, KeccakGkr.toNat_sub_of_le (by omega)] at h

@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Swap
 public import ProverX64V3Clmul.Execute.GrowOneCore
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Mem::grow` as a call on the `Mem` (x86-64)
@@ -160,7 +162,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {hm : MemHdrs} 
   {tb : Option GPowHdr} {m : MachineData}
 
 /-- **`Mem::grow`'s precondition from a call on the `Mem`** at RDI, RSI a cell. -/
-theorem growPre (P : MemCallPre0 rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb m)
+theorem growPre (P : MemCallPre0 rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb m) (h16 : (rspOf m).toNat % 16 = 8)
     (hidx : (reg m .rsi).toNat < 2 ^ 32) : Grow.GrowPre rt S σ hm.pt x.pages m := by
   have hnwM := P.noWrap
   have hle : Grow.memBytes ≤ memBytes := by decide
@@ -173,7 +175,7 @@ theorem growPre (P : MemCallPre0 rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb
       (S + Grow.growFrame + 8) := P.stack _ List.mem_cons_self
   exact {
     rt := P.rt
-    df := P.df
+    df := .of h16 P.df
     mem := fun i hi ↦ P.mapped i (lt_of_lt_of_le hi hle)
     memNoWrap := hnw
     memStack := by
@@ -265,17 +267,17 @@ variable [Host] {rt : Runtime} {S : Nat}
 `Mem` in memory: from `MemCallPre0`, each link at most `idx` (RSI). -/
 theorem memGrow_run (hg : Grow.GrowSpec rt S) (σ : RtState) (hm : MemHdrs) (x : Mem GPow)
     (tb : Option GPowHdr) : SpecOrAbort (Kraken.label! memGrowLabel)
-    (fun m ↦ MemCallPre0 rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb m ∧
+    (fun m ↦ MemCallPre0 rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb m ∧ (rspOf m).toNat % 16 = 8 ∧
       (reg m .rsi).toNat < 2 ^ 32 ∧ ∀ c, ∀ p ∈ x.links c, p ≤ (reg m .rsi).toNat)
     (fun m m' ↦ ∃ σ' hm' old new keep, SwapRun rt (S + Grow.growFrame) σ σ' (reg m .rdi) hm x
         (growW (reg m .rdi)) old new keep m m' ∧
       MemFullAt m'.dmem (reg m .rdi) hm' (x.grow (reg m .rsi).toNat) ∧
       (hm'.blocks (x.grow (reg m .rsi).toNat)).Perm (new ++ keep) ∧ hm'.ctrl = hm.ctrl ∧
       hm'.t.mask = hm.t.mask) := by
-  intro m ⟨P, hidx, hlk⟩
+  intro m ⟨P, h16, hidx, hlk⟩
   have e : Kraken.label! memGrowLabel = Kraken.label! MemGrow.entryLabel := rfl
   rw [e]
-  refine (hg σ hm.pt x.pages m (growPre P hidx)).mono fun st hs ↦
+  refine (hg σ hm.pt x.pages m (growPre P h16 hidx)).mono fun st hs ↦
     hs.imp_left fun ⟨h1, h2, hQ⟩ ↦ ⟨h1, h2, ?_⟩
   obtain ⟨σ', h', ps, hrt, hused, hhdr, hlen, hlecap, hcap, -, hps, hold, hnew, hiff, -, hno, -, hdf,
     hnd, hne, hsrc, hal⟩ := hQ
@@ -324,7 +326,7 @@ theorem memGrow_run (hg : Grow.GrowSpec rt S) (σ : RtState) (hm : MemHdrs) (x :
 link at most `idx` (RSI). -/
 theorem memGrow_spec0 (hg : Grow.GrowSpec rt S) (σ : RtState) (hm : MemHdrs) (x : Mem GPow)
     (tb : Option GPowHdr) : SpecOrAbort (Kraken.label! memGrowLabel)
-    (fun m ↦ MemCallPre0 rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb m ∧
+    (fun m ↦ MemCallPre0 rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb m ∧ (rspOf m).toNat % 16 = 8 ∧
       (reg m .rsi).toNat < 2 ^ 32 ∧ ∀ c, ∀ p ∈ x.links c, p ≤ (reg m .rsi).toNat)
     (fun m m' ↦ MemCallPost rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb
       (x.grow (reg m .rsi).toNat) (fun _ ↦ False) [] (fun _ _ ↦ True) m m') :=
@@ -335,7 +337,7 @@ theorem memGrow_spec0 (hg : Grow.GrowSpec rt S) (σ : RtState) (hm : MemHdrs) (x
 /-- **`Mem::grow` as a call on the `Mem`**: `MemGrowSpec`, from its contract on its page table. -/
 theorem memGrow_spec (hg : Grow.GrowSpec rt S) : MemGrowSpec rt (S + Grow.growFrame) :=
   fun σ hm x tb m ⟨P, hidx, hle⟩ ↦ memGrow_spec0 hg σ hm x tb m
-    ⟨P.pre0, hidx, fun c p hp ↦ le_trans (Nat.le_of_lt (P.held.full.linksLt c p hp)) hle⟩
+    ⟨P.pre0, P.align, hidx, fun c p hp ↦ le_trans (Nat.le_of_lt (P.held.full.linksLt c p hp)) hle⟩
 
 #guard_axioms memGrow_spec0
 #guard_axioms memGrow_spec

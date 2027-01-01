@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Place.Run
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `walk::<Mem>`'s `KECCAK` handler (x86-64): freeing a held block
@@ -106,7 +108,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.free_leaf (hfree : FreeSpec c
     unfold scratchRet at hs
     rwa [hce.1, show c.R - 8#64 - BitVec.ofNat 64 c.S = c.R - BitVec.ofNat 64 (c.S + 8) from by
       rw [Nat.add_comm, BitVec.ofNat_add]; exact BitVec.sub_sub _ _ _] at hs
-  refine call_leaf hpc (hfree s.σ b.2) ⟨⟨P1.rt, .inr ⟨hlive, hmap, hnw1, hoff⟩⟩, hce.2⟩
+  refine call_leaf hpc (hfree s.σ b.2) ⟨⟨P1.rt, .inr ⟨hlive, hmap, hnw1, hoff⟩⟩, (by call_rule hce.2)⟩
     fun st2 hpc2 hrsp2 ⟨⟨σ', hpost⟩, hdf2⟩ ↦ ?_
   rcases hpost with ⟨h0', -⟩ | ⟨-, hpost, hl⟩
   · exact absurd h0' hb0.1

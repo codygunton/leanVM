@@ -6,6 +6,7 @@ public import Bridge.ProverX64V3Clmul.Code.Prove.IsaOp
 public import Bridge.ProverX64V3Clmul.Code.Prove.IsaRHint
 public import Bridge.ProverX64V3Clmul.Code.Prove.VecVec
 public import Bridge.ProverX64V3Clmul.Code.Prove.VecWithU32
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverX64V3Clmul.Shim.Callees.Frame
 public meta import ProverAsm.Runtime.X64.GrowOneCopies
@@ -13,6 +14,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.IsaOp
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.IsaRHint
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.VecVec
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.VecWithU32
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `vec_with::<T>`, every copy
@@ -372,7 +374,7 @@ theorem entry_step (hp : Placed code k)
       rw [show reg st1.data .r8 = _ from hm.regs .r8 (.lit al) rfl]
       exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt hal8 (by decide))
     have hFg : FgPreAl rt Sf size σ0 st1.data := by
-      refine ⟨hm.df.trans hA.p, hPc, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨(by call_rule hm.df.trans hA.p), hPc, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · rw [hr8]; exact ⟨hal ▸ Nat.two_pow_pos j, hal8⟩
       · rw [show reg st1.data .r9 = _ from hm.regs .r9 (.lit size) rfl]
         exact Nat.mod_eq_of_lt hsz

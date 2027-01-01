@@ -6,7 +6,9 @@ public import ProverX64V3Clmul.Execute.SegWalk.Put.Held
 public import ProverX64V3Clmul.Execute.SegWalk.Glue
 public import ProverX64V3Clmul.Execute.SegWalk.RunCallees
 public import Bridge.ProverAsm.Statement.RawVec
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `walk::<Segment>`'s inlined `bump` (x86-64): the machine after each write
@@ -778,7 +780,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64
 
 /-- **`grow_one`'s precondition on the segment's machine**, RDI the `Vec` `v`'s `RawVecInner`
 (its header, at `v.off` of the segment). -/
-theorem SegOn.growOnePre (v : SegVec) (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
+theorem SegOn.growOnePre (v : SegVec) (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) (hr : CallRule m)
     (hrdi : reg m .rdi = sa + BitVec.ofNat 64 v.off) :
     GrowOnePreFor v.size rt S σ (v.hdr h.x) m := by
   have H := O.held
@@ -800,7 +802,7 @@ theorem SegOn.growOnePre (v : SegVec) (O : SegOn rt S σ sa h s pg pgt ga n gh t
     apart_of_bytes (x := (reg m .rdi, 16)) hnwA hy (Nat.succ_pos 15) hpos fun p h1 h2 ↦
       not_inRange_of_apart' hnwS hy hap (hin p h1) h2
   have hv := (SegVec.of_full v H.full).1
-  refine ⟨O.df, O.rt, by rw [hrdi]; exact ⟨hv.1, hv.2.1⟩, SegVec.caps v H.caps,
+  refine ⟨hr, O.rt, by rw [hrdi]; exact ⟨hv.1, hv.2.1⟩, SegVec.caps v H.caps,
     fun b hb ↦ H.live b (hbl b hb), ⟨fun r hr ↦ ?_, ?_⟩, fun p ⟨r, hr, hp⟩ ↦ ?_,
     fun l hl i hi hp ↦ H.got _ List.mem_cons_self l hl i hi (hin _ hp)⟩
   · simp only [List.mem_cons] at hr
@@ -1082,7 +1084,7 @@ theorem growVec_seg [Host] {E : RunCfg} {rt : Runtime} {S : Nat} {sym : Label} (
       (fun m m' ↦ SegCallPost rt S σ sa h s pg pgt ga n gh tb s (fun _ ↦ False)
         (fun h' _ ↦ GrownVec v h s.seg h') m m') := by
   intro σ sa h s pg pgt ga n gh tb m ⟨⟨O, hrdi⟩, hin⟩
-  refine (hgrow σ (v.hdr h.x) m ⟨O.growOnePre v hrdi, hin⟩).monoR fun st hst ↦ ?_
+  refine (hgrow σ (v.hdr h.x) m ⟨O.growOnePre v (.of O.align O.df) hrdi, hin⟩).monoR fun st hst ↦ ?_
   rcases hst with ⟨hpc, hrsp, hpost⟩ | hstop
   · exact .inl ⟨hpc, hrsp, O.growOne_post v hrdi hpost⟩
   · exact .inr hstop

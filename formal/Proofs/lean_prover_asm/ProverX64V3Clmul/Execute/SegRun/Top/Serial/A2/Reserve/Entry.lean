@@ -120,6 +120,14 @@ theorem res_scratch (hso : Sofar c σ lv tb d) {p : BitVec 64}
   unfold InRange at h ⊢
   omega
 
+/-- RSP at the virtual entry is `8` modulo `16`. -/
+theorem resM_al (hso : Sofar c σ lv tb d) (h : (rspOf c.m0).toNat % 16 = 8) : (rspOf (resM c d u)).toNat % 16 = 8 := by
+  obtain ⟨-, h1, h2⟩ := res_stack (u := u) hso
+  have hn := hso.toNats
+  have hfe := segRunFrame_eq
+  rw [h2]
+  omega
+
 /-- **A call's precondition on the `Mem`** at the virtual entry, from the one at the body's stack. -/
 theorem resPre0 (hso : Sofar c σ lv tb d) (P : MemCallPre c.rt (c.S + segRunFrame) σ c.ma hm x tb (c.virt d)) :
     MemCallPre0 c.rt (c.S + walkFrame + growFrame) σ (reg (resM c d u) .rdi) hm x tb (resM c d u) := by
@@ -161,13 +169,13 @@ theorem resPre0 (hso : Sofar c σ lv tb d) (P : MemCallPre c.rt (c.S + segRunFra
 
 /-- **`Mem::grow`'s precondition** at the virtual entry. -/
 theorem resPre (P : MemCallPre0 c.rt (c.S + walkFrame + growFrame) σ (reg (resM c d u) .rdi) hm x tb (resM c d u))
-    (hu : u ≤ 2 ^ 62) : GrowPre c.rt (c.S + walkFrame) σ hm.pt x.pages (resM c d u) := by
+    (h16 : (rspOf (resM c d u)).toNat % 16 = 8) (hu : u ≤ 2 ^ 62) : GrowPre c.rt (c.S + walkFrame) σ hm.pt x.pages (resM c d u) := by
   -- all but RSI's bound as at an entry with `used` `1`
   have P1 : MemCallPre0 c.rt (c.S + walkFrame + growFrame) σ (reg (resM c d 1) .rdi) hm x tb (resM c d 1) :=
     ⟨P.full, P.rt, P.df, P.consts, P.vtable, P.tableOff, P.stack, P.emptyStack, P.mapped, P.live, P.table, P.disj,
         P.notOwned,
       P.got, P.offTable, P.constsOff, P.vtableOff, P.pos, P.liveOff, P.empty⟩
-  have h := Swap.growPre P1 (by
+  have h := Swap.growPre P1 h16 (by
     rw [resM_rsi]
     decide)
   exact ⟨h.rt, h.df, h.mem, h.memNoWrap, h.memStack, h.memOwn, h.memGot, h.memLive, h.hdr, h.lenW, h.le, h.cap, h.live,
@@ -187,9 +195,9 @@ theorem res_saves (hso : Sofar c σ lv tb d) : ∀ y ∈ saved,
 /-- **What the run keeps, at its start.** -/
 theorem resCarry (hso : Sofar c σ lv tb d)
     (P : MemCallPre0 c.rt (c.S + walkFrame + growFrame) σ (reg (resM c d u) .rdi) hm x tb (resM c d u))
-    (hx : x.used = u) (h0 : 0 < u) (hu : u ≤ 2 ^ 62) :
+    (h16 : (rspOf (resM c d u)).toNat % 16 = 8) (hx : x.used = u) (h0 : 0 < u) (hu : u ≤ 2 ^ 62) :
     Carry c.rt (c.S + walkFrame) σ hm.pt x.pages (resM c d u) 0 σ hm.pt [] (resM c d u) := by
-  have h := resPre P hu
+  have h := resPre P h16 hu
   refine
     { fr := KeccakGkr.Frame.refl h.rt
       saves := res_saves hso
@@ -299,7 +307,7 @@ theorem carry_frame (hso : Sofar c σ lv tb d)
     (P : MemCallPre c.rt (c.S + segRunFrame) σ c.ma hm x tb (c.virt d)) (hu : u ≤ 2 ^ 62)
     (C : Carry c.rt (c.S + walkFrame) σ hm.pt x.pages (resM c d u) n σ' hv ps d') {p : BitVec 64} (hp : InRange c.R 2448 p) :
     d'.dmem.get? p = d.get? p := by
-  have h := resPre (resPre0 (u := u) hso P) hu
+  have h := resPre (resPre0 (u := u) hso P) (resM_al hso P.align) hu
   have hoff : ∀ {r : Region}, r ∈ memRegions c.ma hm x → ∀ q, InRange r.1 r.2 q → ¬ scratchRet c.m0 (c.S + segRunFrame) q :=
     fun hr q hq ↦ (P.pre0.region_ok hr hq).2.1
   have hs := hso.frame_stack (hso.frame_hi hp)

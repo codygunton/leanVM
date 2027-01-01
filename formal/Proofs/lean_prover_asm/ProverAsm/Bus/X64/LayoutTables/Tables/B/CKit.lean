@@ -3,6 +3,8 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.OVec
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Memory
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.DropF
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `tables`' phase B: the calls of the cell loops, over B's label regions
@@ -234,7 +236,7 @@ theorem g_dropFormsL (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre
     have hfa : frameAreas m0 [(o, 24 * fs.length)] = [(reg st1.data .rdi, 24 * (fs.map Prod.snd).length)] := by
       simp [frameAreas, hrdi1]
     rw [hfa] at hno hdisj
-    refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp1 hk0 hrt, hdf, by simpa using hrsi, by simpa using hl,
+    refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp1 hk0 hrt, (by call_rule hdf), by simpa using hrsi, by simpa using hl,
       fun i hi hi' => ?_, hlive, hno, hdisj⟩
     have hi0 : i < fs.length := by simpa using hi
     have := hts i hi0 hi'

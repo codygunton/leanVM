@@ -9,6 +9,7 @@ public import ProverAsm.Model.Shim.StackLen
 public import Bridge.ProverAsm.Statement.Build.X64
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 public import Bridge.ProverAsm.Statement.Bus.Layout
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `isa::Program::new`'s contract, and its callees'
@@ -284,14 +285,14 @@ section
 variable [Kraken.Labels]
 
 /-- `keccak_hash(out, data, len)`'s precondition (RDI, RSI, RDX), the input's bytes `bs`: the
-runtime's, the direction flag clear; `bs` at RSI, `len = bs.length`; the 32 bytes at RDI; both data
+runtime's, the calling rule; `bs` at RSI, `len = bs.length`; the 32 bytes at RDI; both data
 memory, apart from the runtime's memory, the call's stack and each other; the 32 bytes apart from the
 runtime's GOT slots (`GotApart`: the return's `RtPost` states that the slots still hold their
 functions); the round constants. -/
 def KeccakHashPre (rt : Runtime) (S : Nat) (σ : RtState) (bs : List UInt8) (m : MachineData) :
     Prop :=
   let out := reg m .rdi; let src := reg m .rsi
-  RtPre rt S σ m ∧ m.df = false ∧ (reg m .rdx).toNat = bs.length ∧ BytesAt m.dmem src bs ∧
+  RtPre rt S σ m ∧ CallRule m ∧ (reg m .rdx).toNat = bs.length ∧ BytesAt m.dmem src bs ∧
     CallerObjs σ m S [(out, 32), (src, bs.length)] ∧ Apart out 32 src bs.length ∧ GotApart out 32 ∧
     ConstsOk σ m S [(out, 32), (src, bs.length)]
 
@@ -318,14 +319,14 @@ section
 variable [Kraken.Labels]
 
 /-- `driftsort_main(v, len)`'s precondition (RDI, RSI) on the 32-byte elements `es` (each element's
-bytes): the runtime's, the direction flag clear; between `1` and `2^14` elements (`drift::sort`
+bytes): the runtime's, the calling rule; between `1` and `2^14` elements (`drift::sort`
 divides by the length; a block of `Bytecode::new` has at most `2^14` positions, which bounds the
 recursion and so the stack); the slice's bytes data memory, ending strictly below `2^64`, none of the runtime's nor
 the call's stack, apart from the runtime's GOT slots (`GotApart`). -/
 def DriftsortBcPre (rt : Runtime) (S : Nat) (σ : RtState) (es : List (List UInt8))
     (m : MachineData) : Prop :=
   let v := reg m .rdi
-  RtPre rt S σ m ∧ m.df = false ∧ (reg m .rsi).toNat = es.length ∧ 0 < es.length ∧
+  RtPre rt S σ m ∧ CallRule m ∧ (reg m .rsi).toNat = es.length ∧ 0 < es.length ∧
     es.length ≤ 2 ^ 14 ∧ (∀ e ∈ es, e.length = 32) ∧ BytesAt m.dmem v es.flatten ∧
     CallerObjs σ m S [(v, 32 * es.length)] ∧ GotApart v (32 * es.length) ∧ v.toNat + 32 * es.length < 2 ^ 64
 
@@ -365,7 +366,7 @@ its jump table (`DropJtOk`), apart from them all; the hint map's table well form
 def CompiledDropPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (prog : List Op)
     (hints : List (Nat × List RHint)) (cbl : List HeapBlock) (m : MachineData) : Prop :=
   let cp := reg m .rdi
-  RtPre rt S σ m ∧ m.df = false ∧ cbs.length = 128 ∧ BytesAt m.dmem cp cbs ∧
+  RtPre rt S σ m ∧ CallRule m ∧ cbs.length = 128 ∧ BytesAt m.dmem cp cbs ∧
     cbl = compiledBlocks cbs (restrict m.dmem cbl) ∧ CompiledAt (restrict m.dmem cbl) cbs prog hints ∧
     cbl.Nodup ∧ (∀ b ∈ cbl, b ∈ σ.live) ∧ CallerObjs σ m S ((cp, 128) :: cbl) ∧
     TranscriptTier.Disjoint ((cp, 128) :: cbl) ∧ GotApart cp 128 ∧ DropJtOk σ m S ((cp, 128) :: cbl) ∧

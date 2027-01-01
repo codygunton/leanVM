@@ -391,7 +391,7 @@ theorem f192x4_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed Gf264x3F192Grow
   grow_one_gen (Pre := fun σ => FgPreK rt Sf 96 σ) hp rfl
     (f192x4WE.trans (rfl : _ = some [callLeaf kgkrFgSym 96 none 15]))
     (f192x4WP.trans rfl) hfg
-    (fun _ _ m hc h8 _ => ⟨hc.1, hc.2.1, by rw [h8]; rfl, hc.2.2.2⟩) hS (by decide) (by decide)
+    (fun _ _ m hc h8 _ => ⟨hc.1.df, hc.2.1, by rw [h8]; rfl, hc.2.2.2⟩) hS (by decide) (by decide)
 
 end
 

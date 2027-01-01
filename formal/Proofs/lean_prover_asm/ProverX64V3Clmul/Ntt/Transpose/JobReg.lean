@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.Transpose.JobBd
 public import ProverX64V3Clmul.Runtime.RegisterCall
 public import ProverX64V3Clmul.Runtime.ReservePcsSeg
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -132,7 +133,7 @@ theorem head_seg {kr : Nat} (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtim
     have hq1 : QuietCall D m0 γ st.data.dmem (D.rt.budget + 56) s.data :=
       QuietCall.of h.ok w.claim b.stk h0 w.ghost w.solid hk2 hs2 hdf2 (j := 176) hsp (by omega)
     have hpre : ProverX64V3Clmul.Runtime.Register.RegisterPre D.rt D.rt.budget γ.rt s.data :=
-      ⟨hq1.pre, hdf2, (RtPre.gotAt hq1.pre (List.singleton_sublist.mpr cxa_mem) (areas := [])
+      ⟨hq1.pre, .of_sub b.pre.2.2.2.2.1 hsp (by decide) hdf2, (RtPre.gotAt hq1.pre (List.singleton_sublist.mpr cxa_mem) (areas := [])
         fun _ h => absurd h List.not_mem_nil).1, h.cxa⟩
     have hrun := ProverX64V3Clmul.Runtime.Register.register_call hkr hpre (Rd := (jConf D t c m0 γ).Rd)
       (Wr := (jConf D t c m0 γ).Wr)
@@ -152,7 +153,8 @@ theorem head_seg {kr : Nat} (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtim
     have hq2 : QuietCall D m0 γ st.data.dmem D.rt.budget s2.data :=
       QuietCall.of h.ok w.claim b.stk h0 w.ghost w.solid (fun q hq => hC.saved.2 q (hk2 q hq)) hs3 hC.df (j := 176)
         hsp2 (by omega)
-    refine hq2.cxaIn trivial hA0 hn (Nat.le_refl _) hC.pc hC.dso fun σ' s3 hpost hlive e1 e2 e3 => ?_
+    refine hq2.cxaIn trivial hA0 hn (Nat.le_refl _)
+      (.of_sub b.pre.2.2.2.2.1 hsp2 (by decide) hC.df) hC.pc hC.dso fun σ' s3 hpost hlive e1 e2 e3 => ?_
     have hown : ∀ q, Own D t c m0 q → s3.data.dmem.get? q = s.data.dmem.get? q := fun q hq => by
       refine (quiet_own h b.pre b.stk w.claim w.solid hq2 (by omega) hsp2 hpost q hq).trans (hC.same q fun h' => ?_)
       rcases hq with ⟨i, hi, rfl⟩ | hq | hq

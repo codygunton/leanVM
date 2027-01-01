@@ -1,9 +1,11 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.LoopNew
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.DispatchRt
 import ProverAsm.Runtime.Word
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `execute_once` (x86-64): the names' map grown (612 to 625 or 687)
@@ -140,7 +142,7 @@ theorem rehash_pre (he : Entry c) (hS : StrA c bl0 M0 h ss ps tm) (hR : RhOk c M
   have pst := hR.area.2.2.1
   rw [show rspOf c.fr.m0 - BitVec.ofNat 64 (c.fr.S + c.fr.F) = c.fr.base - BitVec.ofNat 64 c.S from
     he.ok.base_sub.symm] at pst
-  refine ⟨hdf, he.ok.rtPre_call hrt hd hk, ⟨?_, ?_, ?_, ?_, hS.ok.al, hM.2.tab.bytes, fun i hi hf ↦ ?_⟩, hS.ok.rep,
+  refine ⟨(by call_rule hdf), he.ok.rtPre_call hrt hd hk, ⟨?_, ?_, ?_, ?_, hS.ok.al, hM.2.tab.bytes, fun i hi hf ↦ ?_⟩, hS.ok.rep,
     fun b hb ↦ ?_, fun q hq ↦ ?_, ?_, fun a ha ↦ ?_, fun l hl i hi hin ↦ ?_, fun a ha ↦ ?_, h0, hS.ok.noDel, items_lt hS.ok,
     hR.hole.of_kept hrt.hole⟩
   · rw [hdi]; exact hw.ptr

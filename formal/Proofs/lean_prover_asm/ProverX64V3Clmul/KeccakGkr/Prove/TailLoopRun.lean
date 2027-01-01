@@ -33,7 +33,7 @@ abbrev At1990 (c : Call)
   ∃ g', (g' 76).toNat = (g 76).toNat + 1 ∧ At2 k c.m0 2008 (OutT c) NoH c1990 (LoopA c pl) g' st (rtRel (RelC c))
 
 /-- `c1984` to `c1990`: the result moved. -/
-theorem s1984 {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
+theorem s1984 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c1984 (LoopB c pl fun _ ↦ []) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (At1990 c pl k g) st :=
@@ -42,7 +42,7 @@ theorem s1984 {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (h
       r1984.2.2.1 r1984.2.2.2.1 r1984.2.2.2.2 ww1984 e1990 e1990_cov, trivial⟩
 
 /-- `c2011` to `c1984`. -/
-theorem s2011 {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
+theorem s2011 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c2011 (LoopB c pl fun _ ↦ []) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (At1990 c pl k g) st :=

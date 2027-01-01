@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Runtime.Machine
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -136,7 +137,7 @@ structure SinkCodeStepsOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (Base : B
     (∀ q, J q → oR q → ∃ c' i' m0' b' on' st', Concurrent c c' ∧ At c' i' m0' b' γ on' st' s ∧ Rd c' i' m0' b' s q) →
     (∀ q, J q → oW q → ∃ c' i' m0' b' on' st', Concurrent c c' ∧ At c' i' m0' b' γ on' st' s ∧ Wr c' i' m0' b' s q) →
     let s' := runSteps (((segs c i).getD b []).map (liftStep c)) s
-    Eventually (RunStepIn exe rt (Rd c i m0 b s) (Wr c i m0 b s))
+    Eventually (RunStepIn exe rt.loose (Rd c i m0 b s) (Wr c i m0 b s))
       (fun st₁ ↦ AtStop st₁ ∨
         (b + 1 < (segs c i).length ∧ ∃ x ∈ L st.data.dmem, AtomicAt exe [x] st₁ ∧
           step1 exe st₁ fun st' ↦ At c i m0 (b + 1) γ on st' s' ∧ GhostStep c.worker γ γ st.data.dmem st'.data.dmem ∧
