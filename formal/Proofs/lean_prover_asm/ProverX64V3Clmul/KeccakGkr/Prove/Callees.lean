@@ -12,8 +12,8 @@ public import ProverAsm.Runtime.X64.ReserveKg
 # The contracts `Witness::prove` takes of its callees
 
 Hypotheses of `prove`'s proof for its callees that no contract of the repository states yet.
-`ProverState::sample_vec`'s contract is the statement's
-(`ProverAsm.Statement.TranscriptTier.SampleVecSpec`).
+`ProverState::sample_vec`'s contract is the one its proof gives at a call site
+(`ProverAsm.Transcript.X64Tier.SampleVec.CallSpec`).
 
 - `keccak_gkr`'s `RawVec<(usize, &[usize])>::grow_one` and `do_reserve_and_handle`, for elements
   of 24 bytes aligned to 8 (`KgRawVecSpecs`); `RawVec.kg_rawVec_specs` proves them from the

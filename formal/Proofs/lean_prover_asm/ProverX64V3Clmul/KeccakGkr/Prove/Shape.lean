@@ -15,8 +15,8 @@ public import ProverAsm.Heavy
 From the entry through the shape's checks and the two divisions `24 / depth` to the segment's
 `sample_vec` call:
 
-- `entry_step`: from the entry, a stop entry (a failed `assert_eq`) or the first division (`c32`);
-  the walk's leaves where `depth` is more than `24` contradict `Shape.Valid`;
+- `entry_step`: from the entry, the first division (`c32`); the walk's leaves at the failed asserts
+  (the instance's length, `depth` zero) and those where `depth` is more than `24` contradict `ProvePre`;
 - `c32_step`, `c54_step`: a division (`step_divb`), to `c33` and `c55`: the edge into it gave its
   quotient a ghost (`quotS`), which is RAX after it.
 
@@ -267,46 +267,65 @@ theorem keep_leaf (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop
   rw [inRange_iff (by rw [hsub]; omega), hsub]
   omega
 
-/-- The entry's loads of the witness's shape. -/
+/-- The entry's loads of the witness's shape, and of the instance's length. -/
 theorem entry_loads (he : Entry c) :
     (Sym.load 2 72 8).eval (entryC.envAt k (gE c) c.m0) = BitVec.ofNat 64 c.w.shape.depth ∧
-    (Sym.load 2 64 8).eval (entryC.envAt k (gE c) c.m0) = BitVec.ofNat 64 c.w.shape.nLog := by
+    (Sym.load 2 64 8).eval (entryC.envAt k (gE c) c.m0) = BitVec.ofNat 64 c.w.shape.nLog ∧
+    (Sym.load 4 16 8).eval (entryC.envAt k (gE c) c.m0) = BitVec.ofNat 64 c.w.shape.nLog := by
   have hb : (entryC.envAt k (gE c) c.m0).base 2 = reg c.m0 .rsi := rfl
+  have hb4 : (entryC.envAt k (gE c) c.m0).base 4 = reg c.m0 .r9 := rfl
+  obtain ⟨_, _, _, _, hlen, -⟩ := he.output.1
+  rw [he.inst] at hlen
   exact ⟨load_of_wordAt (by rw [hb]) (wordAt_of_natAt he.witness.2.2.2.1),
-    load_of_wordAt (by rw [hb]) (wordAt_of_natAt he.witness.2.2.1)⟩
+    load_of_wordAt (by rw [hb]) (wordAt_of_natAt he.witness.2.2.1), load_of_wordAt (by rw [hb4]) (wordAt_of_natAt hlen)⟩
 
-/-- **The entry's step**: a stop entry, or the first division. -/
+/-- **The entry's step**: the first division. -/
 theorem entry_step (hp : Placed code k) (he : Entry c) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨
+    Eventually (step1 Host.exe) (fun st ↦
       ∃ g, At2 k c.m0 2008 (Out c) NoH c32 (P32 c) g st (rtRel (RelC c))) ⟨c.m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) he
-  obtain ⟨hdep, hnl⟩ := entry_loads (k := k) he
+  obtain ⟨hdep, hnl, hin⟩ := entry_loads (k := k) he
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
-  obtain ⟨r0, r1, r3, hW, hz⟩ := wEntry_ok
+  obtain ⟨-, -, -, hW, hz⟩ := wEntry_ok
   have hle : ∀ {n : Nat}, n < 2 ^ 64 →
       (SBool.or (.cmp .ult .W64 (.load 2 72 8) (.lit n))
         (.cmp .eq .W64 (.load 2 72 8) (.lit n))).eval (entryC.envAt k (gE c) c.m0) =
         decide (c.w.shape.depth ≤ n) :=
     fun hn ↦ le_cond hdep (by omega) hn
   refine At2.walk hp hA wEntry ⟨trivial, trivial, trivial, trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st' ⟨hm, _, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r3 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_,
       fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_, trivial⟩
+  · -- the instance's length is not `n_log`
+    have h : (!((Sym.load 4 16 8).eval (entryC.envAt k (gE c) c.m0) == (Sym.load 2 64 8).eval (entryC.envAt k (gE c) c.m0))) = true := hc.1
+    rw [hin, hnl] at h
+    simp at h
+  · -- `depth` is zero
+    have h : (BinOp.apply .and .W64 ((Sym.load 2 72 8).eval (entryC.envAt k (gE c) c.m0)) ((Sym.load 2 72 8).eval (entryC.envAt k (gE c) c.m0)) == 0#64) = true := hc.1
+    rw [hdep] at h
+    exfalso
+    revert h
+    generalize c.w.shape.depth = d at hd0 hd24
+    interval_cases d <;> decide
   · let env := entryC.envAt k (gE c) c.m0
     have hb0 : (c32.envAt k (gOf σ32 env) st'.data).regions[0]? = some (c.base, 2016) := by
       show (c32.regions (gOf σ32 env))[0]? = _
       rw [Cut.regions_get]
       rfl
-    refine .done _ (.inr ⟨_, At2.nextF (B := c32) (P' := P32 c) (H' := NoH) hA hm hpc e32
+    refine .done _ ⟨_, At2.nextF (B := c32) (P' := P32 c) (H' := NoH) hA hm hpc e32
       (fresh2_none (Nat.le_refl _)) (fun q hq ↦ by cases hq) (fun q hq ↦ ?_)
-      (covered_cov (fun _ _ ↦ rfl) e32_cov fun a h ↦ h) ?_⟩)
+      (covered_cov (fun _ _ ↦ rfl) e32_cov fun a h ↦ h) ?_⟩
     · simp only [c32, base, List.mem_singleton] at hq
       subst hq
       exact align0 he hb0
     · refine ⟨⟨hm.df.trans he.df, hdep, hnl, ?_⟩, quotS_eval hdep hdvd hd0, isZ24_eval hz⟩
       exact keep_leaf he hA rfl hm hW fun _ _ ↦ rfl
+  · -- not `depth ≤ 24`
+    have h2 : (SBool.or (.cmp .ult .W64 (.load 2 72 8) (.lit 24))
+      (.cmp .eq .W64 (.load 2 72 8) (.lit 24))).eval (entryC.envAt k (gE c) c.m0) = false :=
+      hc.2.1
+    rw [hle (by decide)] at h2
+    simp only [decide_eq_false_iff_not] at h2
+    omega
   · -- `depth ≤ 12` and not `depth ≤ 24`
     have h1 : (SBool.or (.cmp .ult .W64 (.load 2 72 8) (.lit 12))
       (.cmp .eq .W64 (.load 2 72 8) (.lit 12))).eval (entryC.envAt k (gE c) c.m0) = true := hc.1
