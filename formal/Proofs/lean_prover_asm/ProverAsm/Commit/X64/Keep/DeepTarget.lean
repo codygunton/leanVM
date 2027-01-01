@@ -115,7 +115,7 @@ theorem deep_premises_two [Host] [End] {G C : Label → Nat} (hF : HostFacts G C
     .of_clauses ⟨hpre, Nat.le_trans (Nat.le_add_left _ _) H.tlsStack, hm.argSource, hm.argResult⟩ hD hI hm
   exact ⟨c, sinkStack 64, kt, Sc, St, Sg, Sm, sT, scW C, mC G C, zs 1024, b, w, buf, pin,
     ⟨rfl, rfl, ⟨cx, a, rfl⟩, rfl, rfl, H, E, hP, hsink, hst, hC, hfr⟩,
-    (H.start E rfl).bind fun _ h => H.mid842 E rfl h⟩
+    (H.start E rfl).bind fun _ h => H.mid842 (.atStop H.finish) E rfl h⟩
 
 end
 
