@@ -20,9 +20,10 @@ the linked test programs (`wave0.elf`, and `twice.elf` of `guests/twice.c`). `FO
 `record.py --stop PLACE` makes a single record.
 
 **Several workers at once.** `RECORDS/TRACE` is shared: all stops of all rows on the main branch, and only its owner writes it (`record --shared`). For a new stop, `record --own NAME --rows A,B` writes
-`RECORDS/w/NAME/TRACE` with the stops of these rows, and `check --own NAME --rows A,B` reads it. A row whose stops the shared record has needs no record of its own. The answers of all go to one pair of files,
+`RECORDS/w/NAME/TRACE` with the stops of these rows, and `check --own NAME --rows A,B` reads it. A row whose stops the shared record has needs no record of its own. `check` reads each record with the image for the checkout's own function lists, so a list that changed since the run makes no record old; a record of another program is refused. The answers of all go to one pair of files,
 `RECORDS/results.tsv` (a line for each premise, with the time) and `RECORDS/rows.tsv` (row, work IDs, theorem, `passed` | `partly` | `failed` | `nothing to run` | `not yet run`, score, traces that fail, traces not
-reached, number of premises not checkable, time, keys). A row whose keys are not `ok` has not `passed`.
+reached, number of premises not checked, time, keys, theorems of `by theorem`, check_hash, the commit whose check ran, with a `+` if its code had changes, and the row's file). The last three are in each line of `results.tsv` too. `check_hash` is over the definitions that the row's checks reach and the statements of their lemmas (`cli/CheckHash.lean`): a review of the checks holds as long as it stays.
+`complete` notes the hash of the file with the theorem's statement. If the draft in `RECORDS/drafts`, the file here or the one on the main branch is another one later, the row is `stale text` until `complete` has compared it again. A row has not `passed` if its keys are not `ok`, or if a check that saw the record answered `not checked`.
 
 ## A new row
 
@@ -35,7 +36,8 @@ reached, number of premises not checkable, time, keys). A row whose keys are not
    of `Kinds.lean`, `State.lean`, `Rt.lean` and `Check.lean`. `PoolKit.lean` has the premises on the runtime, the pool,
    the workers' scratches and read-only data (`RtPre`, `PoolReady`, `RodataSafe`, `RegionsRo`, `ScratchPre`, `PanicFree`, `SharedApart`). Examples: `Rows/KeccakF.lean` (one stop), `Rows/GotMem.lean` (two stops of
    one call), `Rows/C1_05.lean` (a pool). **Take the call that the theorem is for**: the first arrival at a function can be on a worker, where a dispatcher's contract is false and another one is meant.
-   **Each check needs a lemma that its `true` gives the premise.** State the value of each ghost in the second field.
+   **Each check needs a lemma that its `true` gives the premise**, of the theorem's own text and with the same ghosts. A check without one sets `proved := false`: its `true` is `not checked`, its `FAILS` stays. This is so above all
+   for a check that changes the state it reads (another stack, other threads or blocks, the `rseq` bytes). State the value of each ghost in the second field.
    Read labels by the host's instance (`letI : Host := h`) and the code by `codeAt`: their tables are made once (`Cache.lean`). A table of your own is bound with `let` and is no argument in `[…]`, or the
    compiler makes it again at each use.
 4. What no run can decide is `.notChecked KEY reason`; the reason says why. A premise with a ghost for which the record has no value is `not checked`, never `FAILS`.
@@ -45,6 +47,9 @@ reached, number of premises not checkable, time, keys). A row whose keys are not
 one check of `A`, or by a check for each part; `.notChecked "A"` is refused if a part of `A` could be checked. A check that is no premise has the name `"+ text"`. The list of `claims` in the
 file's head is what the program did not read: a premise can hide there. **A premise of the kind `plain` that is not checked is `OPEN`, and the row has not passed**, unless its reason begins with `free: ` and names the variable
 that no run fixes (`free: rt.budget`); these are `look:` lines, for the reviewer. "No check yet" is an open premise, and `.todo` says it better.
+
+**A premise that a theorem gives.** Where no stop shows the state (the second dispatch of a loop, a worker's claim), `Premise.byTheorem KEY THEOREM NOTE ENTRY` checks the entry premises `ENTRY` of `THEOREM`, which is on the main branch, on the
+same record. The answer is `not checked`, reason `by theorem THEOREM; NOTE`; the note says what is left (`first dispatch only`). It never counts as `holds`, and the row is `partly`. `rows.tsv` names these theorems in its last column.
 
 **A statement on the model alone** (no state of a run in it): no stops, each key `.notChecked KEY "a statement on the model"`; the result is `nothing to run`.
 
@@ -60,8 +65,9 @@ the thread moves to another processor, some of these bytes change, and no code o
 A premise that no other byte changed since the stop `s1` is about what code writes. Its check reads `s.keepRseq s1` (`RealRun/Rseq.lean`) in place of `s`: the same stop with the blocks' bytes as at `s1`. Use this one mask in every
 row, and do not leave out a whole stack for these bytes.
 
-**The other threads' writes** are not the kernel's: between two stops another worker may run and write its own memory. A premise about one thread's steps does not allow that. Give the later stop `alone := true`: the other threads
-then stand still from `after` to it (FORMAT.md), so the record is of a run in which this thread alone made the steps.
+**The other threads' writes** are not the kernel's: an idle pool may still write a few words after a dispatch's end. The texts on one thread's steps are about a view in which these writes happen at the next dispatch. `Idle.lean` has the one set that
+a check may leave out for it, the thread model's `IdleBytes`, and `offIdle` does it: the recorded state is checked first, then the one without the kernel's writes (`holds of the masked state`), then the view (`holds of the view`). These two are
+`not checked`, never `holds`. A difference outside the set is `FAILS`. `alone := true` holds the other threads still from `after` to the stop (FORMAT.md); use it only where another worker works on a job of its own, and say so in the ghosts.
 
 ## What a record makes true by construction
 

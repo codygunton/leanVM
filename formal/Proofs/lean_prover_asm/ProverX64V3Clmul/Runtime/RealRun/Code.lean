@@ -143,7 +143,7 @@ def firstFive (es : List String) : String :=
 /-- The premise of the code check, at the record's first stop: `FAILS` for a function whose bytes are not its code;
 at the thread-local pairs that the linker relaxed the bytes are the linker's. -/
 def codePremise : Premise :=
-  ⟨"code of the pinned functions", [], fun c ↦
+  { name := "code of the pinned functions", check := fun c ↦
     match c.rcd.stops[0]? with
     | none => (.notChecked "the record has no stop", "")
     | some s =>
@@ -153,7 +153,7 @@ def codePremise : Premise :=
       let n := c.rcd.fns.length
       if !bad.isEmpty then (.fails (firstFive bad), s!"{n} functions")
       else if !pr.isEmpty then (.holds, s!"{n} functions; {pr.length} of them: {pairsText (pr.map (·.2)).sum}")
-      else (.holds, s!"{n} functions")⟩
+      else (.holds, s!"{n} functions") }
 
 end
 

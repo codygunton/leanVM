@@ -11,7 +11,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.StdioEprint
 
 Two stops, each the first arrival: the entry of `hashmap_random_keys` (c1: `LeafPre rt S σ m`, `PathMaskAt m.dmem`) and the entry of `__eprint` (c2: `EprintPre rt S σ tb M m`).
 
-**Variables**: `rt` free; `σ = Stop.σ`; `S = hrkS = libStack + 832` for c1 (`832 + S0 ≤ S`, `S0 = libStack`); `S = eprintS` for c2 (`112 + S0 ≤ Sa`, `112 + Sa ≤ S`, `Sa = libStack + 112`, `S1 = libStack`); `tb` = the arriving thread's FS base; `T`, `A`, `ps`, `xs`:
+**Variables**: `rt` free; `σ = Stop.σ`; `S = hrkS = libStack + 832` for c1 (`832 + S0 ≤ S`, `S0 = libStack`); `S = eprintS` for c2 (`112 + S0 ≤ S`, `112 + Sa ≤ S0`, `112 + S1 ≤ Sa`: `S1 = libStack`, `Sa = S1 + 112`, `S0 = Sa + 112`, `S = S0 + 112`); `tb` = the arriving thread's FS base; `T`, `A`, `ps`, `xs`:
 the message's template, the argument block and its pieces, chosen as `T = rdi`, `A = rsi` (`EprintPre.rdi` and `.rsi` hold by the choice); `V`, `R`, `e`, `Comes`, `Lowers`: the contracts' ghosts; `r`: the execution, `p` the
 place of the stop in it (`eq_r`: `r p` is the state at the stop, by choice, and its `pc` is the function's entry, which is checked).
 
@@ -27,7 +27,8 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.X6
 
 def hrkS : Nat := libStack + 832
 def eprintSa : Nat := libStack + 112
-def eprintS : Nat := eprintSa + 112
+/-- `S0 + 112` for `S0 = eprintSa + 112`. -/
+def eprintS : Nat := eprintSa + 2 * 112
 
 def eprintSym : String := symOf ProverX64V3Clmul.Runtime.StdioEprint.code
 def hrkSym : String := symOf ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code
@@ -63,7 +64,7 @@ def rowC1218Io : Row where
           (verdictOf (f c.rcd s) why, g2 s) } : Premise)
     let pl := fun (name stop : String) (code : List Directive) ↦
       ({ name, stops := [stop], check := fun c ↦ c.at stop fun _ ↦ (placedP name code).check c } : Premise)
-    [.notChecked "c1:le" "free: S, S0: the stacks of the model (chosen: S = libStack + 832)",
+    [at1 "c1:le" (fun _ _ ↦ decide (832 + libStack ≤ hrkS)) "832 + S0 > S",
      pl "c1:Placed" "hrk" ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code,
      pl "c1:Placed#2" "hrk" ProverX64V3Clmul.Isa.ErrorError.code,
      pl "c1:Placed#3" "hrk" ProverX64V3Clmul.Runtime.DeviceInit.code,
@@ -82,9 +83,9 @@ def rowC1218Io : Row where
      at1 "c1:LeafPre.RandomInit" (fun R s ↦ randomInitB R s [] hrkS) "RandomInit fails",
      at1 "c1:LeafPre.forall" (fun _ s ↦ hrkWrites.all fun r ↦ mappedAtB s r.1 r.2) "a static that the code writes is not data memory",
      at1 "c1:PathMaskAt" (fun _ s ↦ bytesB s (addrOf ".LCPI1124_0") pathMaskBytes) "the path's constant differs",
-     .notChecked "c2:le" "free: S, S0: the stacks of the model (chosen: S0 = libStack, Sa = S0 + 112, S = Sa + 112)",
-     .notChecked "c2:le#2" "free: S, S0: the stacks of the model",
-     .notChecked "c2:le#3" "free: S1, Sa: the stacks of the model",
+     at2 "c2:le" (fun _ _ ↦ decide (112 + (eprintSa + 112) ≤ eprintS)) "112 + S0 > S",
+     at2 "c2:le#2" (fun _ _ ↦ decide (112 + eprintSa ≤ eprintSa + 112)) "112 + Sa > S0",
+     at2 "c2:le#3" (fun _ _ ↦ decide (112 + libStack ≤ eprintSa)) "112 + S1 > Sa",
      pl "c2:Placed" "eprint" ProverX64V3Clmul.Runtime.StdioEprint.code,
      .notChecked "c2:WriterCode.image" "OPEN: needs WriterImage's check (the writer's vtable words and slots)",
      pl "c2:WriterCode.fmt" "eprint" ProverX64V3Clmul.Runtime.FmtWrite.code,
@@ -105,8 +106,8 @@ def rowC1218Io : Row where
      at2 "c2:EprintPre.call" (fun R s ↦ rtPreB R s eprintS && dfB s && decide ((s.reg .rsp).toNat % 16 = 8)) "CallPre fails",
      { name := "c2:EprintPre.rdi", stops := ["eprint"], check := fun c ↦ c.at "eprint" fun s ↦ (.holds, g2 s) },
      { name := "c2:EprintPre.rsi", stops := ["eprint"], check := fun c ↦ c.at "eprint" fun s ↦ (.holds, g2 s) },
-     at2 "c2:EprintPre.free" (fun _ s ↦ stderrFreeB s) "stderr is held",
-     at2 "c2:EprintPre.ids" (fun _ s ↦ eprintIdsB s) "the counter of ids is full",
+     { at2 "c2:EprintPre.free" (fun _ s ↦ stderrFreeB s) "stderr is held" with proved := false },
+     { at2 "c2:EprintPre.ids" (fun _ s ↦ eprintIdsB s) "the counter of ids is full" with proved := false },
      .notChecked "c2:EprintPre.statics" "OPEN: needs Writable on eprintStatics (CallerBytes, apart, GotApart)",
      .notChecked "c2:EprintPre.index" "OPEN: needs CallerBytes of the ID's tls_index and its word 0",
      .notChecked "c2:EprintPre.msg" "OPEN: needs MessageAt (the writer's words and the message's footprint)"]

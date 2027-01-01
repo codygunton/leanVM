@@ -128,7 +128,7 @@ end
 
 /-- `m` at the entry as `AppendCallPre` reads it: one conjunct's check, false when the counts pass `bound`. -/
 def appP (e key : String) (f : ∀ [Kraken.Labels], Rec → Stop → Bool) (ghosts : String := "") : Premise :=
-  { name := key, stops := [e]
+  { name := key, stops := [e], proved := false
     check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
       (verdictOf (sane s && f c.rcd s.quiet) s!"P = {nP s}, T = {s.threadCount}, a count passes the bound: {!sane s}",
         s!"S = {libStackW2 - 224}; σ = Stop.σP, the other threads' stacks the runtime's (Stop.quiet); {ghosts}") }
@@ -189,7 +189,7 @@ def appCallPre (e : String) : List Premise :=
     appP e (k "rdi") (fun _ s ↦ decide (s.reg .rdi = sf s)) "sf := rdi",
     appP e (k "rsi") (fun _ s ↦ decide (s.reg .rsi = pp s)) "pp := rsi",
     appP e (k "rdx") (fun _ s ↦ decide (s.reg .rdx = BitVec.ofNat 64 (nP s))) "P := rdx",
-    appP e (k "df") (fun _ s ↦ dfB s),
+    appP e (k "df") (fun _ s ↦ callRuleB s),
     appP e (k "P64") (fun _ s ↦ decide (nP s < 2 ^ 64)),
     appP e (k "frameLo") (fun _ s ↦ decide (appS + 8 ≤ (Fr s).toNat)),
     appP e (k "frameHi") (fun _ s ↦ decide ((Fr s).toNat + 224 ≤ 2 ^ 64)),
@@ -251,7 +251,7 @@ def appCallPre (e : String) : List Premise :=
 /-- What `AppendCallSite` adds to `AppendCallPre`, under its keys; `toAppendCallPre` is all of the conjuncts at once. -/
 def appCallSite (e : String) : List Premise :=
   let k := fun (x : String) ↦ "AppendCallSite." ++ x
-  [ { name := k "toAppendCallPre", stops := [e], check := fun c ↦
+  [ { name := k "toAppendCallPre", stops := [e], proved := false, check := fun c ↦
         let rs := (appCallPre e).map fun p ↦ (p.name, p.check c)
         match rs.find? fun r ↦ match r.2.1 with | .holds | .notChecked _ => false | _ => true with
         | some r => (r.2.1, s!"{r.1}: {r.2.2}")
@@ -318,7 +318,7 @@ def dumpAt (s t : Stop) : String :=
 
 /-- A premise on the entry `e` and a later stop `a` of the same call. -/
 def twoP (e a key : String) (f : ∀ [Kraken.Labels], Rec → Stop → Stop → Bool) (ghosts : String := "") (why : Stop → Stop → String := fun _ _ ↦ "") : Premise :=
-  { name := key, stops := [e, a]
+  { name := key, stops := [e, a], proved := false
     check := fun c ↦ c.at e fun s ↦ c.at a fun t ↦ c.onHost fun h ↦ letI : Host := h
       (verdictOf (sane s && f c.rcd s t) s!"P = {nP s}, rsp at the entry {s.reg .rsp}, at the cut {t.reg .rsp}; {why s t}; {dumpAt s t}", ghosts) }
 
