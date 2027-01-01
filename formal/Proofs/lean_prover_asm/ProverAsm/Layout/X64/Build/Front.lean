@@ -517,7 +517,7 @@ theorem front_runC {G : Stage} [StopOkC G Stp a]
     (hplt : PltJmp "__tls_get_addr") {Sd : Nat} (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd)
         (hSd : Sd + drainFrame + 8 ≤ S)
     (hbud : rt.budget ≤ Sd + drainFrame) :
-    Eventually (step1 Host.exe) (fun e ↦ (∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
+    Eventually (step1 Host.exe) (fun e ↦ (∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F
       (PF rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
           Stp e) ⟨m0, Host.addrOf (k + 118)⟩ := by
   have hS8 : 8 ≤ S := by omega

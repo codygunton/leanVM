@@ -121,7 +121,7 @@ theorem open_1038C [StopOkC G Stp a] {ka : Nat} (hG : MallocsIn G k) (hGr : Rust
             Stp e) ⟨m0, Host.addrOf (k + 118)⟩ :=
   (front_openC (Stp := Stp) (hG 186 (by decide)) hp h hSr hmal htls hplt).bind fun _ hs => by
     rcases hs with (⟨_, hA⟩ | hs) | hs
-    · exact (s2_named hG hGr hp h hSr hSs hmal hal hfree hres hsort hA).mono fun _ hx => hx.imp_left .inl
+    · exact (s2_named hG hGr hp h hSr hSs hmal hal hfree hres hsort hA.wide339).mono fun _ hx => hx.imp_left .inl
     · exact .done _ (.inl (.inr hs))
     · exact .done _ (.inr hs)
 
@@ -138,7 +138,7 @@ theorem build_1038C [StopOkC G Stp a] {ka kt : Nat} (hG : MallocsIn G k) (hGr : 
       (PE rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ Stp e)
       ⟨m0, Host.addrOf (k + 118)⟩ :=
   ev_then (front_runC (Stp := Stp) (hG 186 (by decide)) hp hpT h hSr hmal htls hplt hd h40 hSd hbud) fun _ ⟨_, hA⟩ =>
-    s2_named hG hGr hp h hSr hSs hmal hal hfree hres hsort hA
+    s2_named hG hGr hp h hSr hSs hmal hal hfree hres hsort hA.wide339
 
 /-- **`split_stack` from `c339` to `c1038`, every stop named for the build's stage**: a run from `c339` comes to
 `c1038`, or to a `StageStop` of `buildStage k ka` from `s0` with its cause (a failed `malloc` or `__rust_alloc` of the

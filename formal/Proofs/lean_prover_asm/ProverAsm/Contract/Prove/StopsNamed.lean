@@ -149,8 +149,8 @@ theorem stopsAfter1856_of {Sr Sd S2 Sm Si Sc Ss Sp kR kL kn : Nat}
     (by have := C.fillL; omega) hSp (by have := C.fillD; omega) (by have := C.fillL; omega) b1 b2 b3 b4 b5 b6 b7
     (free_hole C.free) C.memcpy (tls_get_addr_hole C.tls) C.plt
     (C.mem.of_inv fun _ d ⟨σ0, e, h1, _⟩ ↦ ⟨σ0, d, h1, fun q hq ↦ ⟨by rw [e]; exact .inl hq, rfl⟩⟩) hdr
-    (PaddingS.of_sub (G := buildStage cd ka) (a := (onFoot a m).mappedIn m.dmem) (fun _ hp ↦ buildStage_padding hp)
-      hpad) (cd := cd)
+    (PaddingS.of_sub (G := buildStage cd ka) (a := (onFoot a m).mappedIn m.dmem)
+      (fun _ hp ↦ buildStage_padding (List.of_mem_zip (show _ ∈ ProverAsm.Statement.Build.X64.tableVtables.zip _ from hp)).1) hpad) (cd := cd)
   have E := build_nestedC (G := buildStage cd ka) (rt := holeRt rt m.dmem) (σ := withHole σ m.dmem)
     (a := (onFoot a m).mappedIn m.dmem) (buildPre_hole F.eight F.buildPre) hL hf'
     ⟨hP.scratch, hP.starts, hP.tables, hP.buffers⟩

@@ -5,7 +5,7 @@ public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import ProverAsm.Contract.Sort.Specs
-public import ProverAsm.Contract.Layout.BuildCallees
+public import Bridge.ProverAsm.Statement.Build.X64
 
 /-!
 # The build's stage: its calls that may fail and its callees
@@ -72,7 +72,7 @@ def serialBuildSub : SubSite :=
 /-- **The tables' `padding` functions** (the indirect call at 2075, one entry for each table's vtable): their failed
 allocations are inside them. No row gives their ends yet. -/
 def paddingSubs : List SubSite :=
-  ProverAsm.Contract.Layout.tableKinds.map fun p ↦ SubSite.none p.1.padding
+  ProverAsm.Statement.Build.X64.tableVtables.map fun v ↦ SubSite.none v.padding
 
 /-- **The build's callees with their ends.** The tables' other `dyn` calls (`n_committed_columns` at 2067, the fills
 at 2112) have no stop of their own; they join the list when their rows give them ends. -/
@@ -93,9 +93,9 @@ theorem buildStage_malloc [Host] {cd ka d : Nat} (hd : d ∈ buildMallocs) :
   List.mem_append_left _ (List.mem_map_of_mem hd)
 
 /-- A table's `padding` function is a callee of the build's stage. -/
-theorem buildStage_padding [Host] {cd ka : Nat} {p} (hp : p ∈ ProverAsm.Contract.Layout.tableKinds) :
-    SubSite.none p.1.padding ∈ (buildStage cd ka).subs :=
-  List.mem_append_right _ (List.mem_map.2 ⟨p, hp, rfl⟩)
+theorem buildStage_padding [Host] {cd ka : Nat} {v} (hv : v ∈ ProverAsm.Statement.Build.X64.tableVtables) :
+    SubSite.none v.padding ∈ (buildStage cd ka).subs :=
+  List.mem_append_right _ (List.mem_map.2 ⟨v, hv, rfl⟩)
 
 /-- `__rust_alloc` of the windows is a call of the build's stage. -/
 theorem buildStage_rustAlloc [Host] {cd ka : Nat} :
