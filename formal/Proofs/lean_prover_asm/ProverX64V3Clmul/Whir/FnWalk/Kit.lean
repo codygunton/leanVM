@@ -313,6 +313,17 @@ theorem step (h : Ok L.F x) (hC : ConOk x L G) (hA : At2 k x.m0 L.F (x.Out L.F) 
     · exact .inr (.inr (.inl (.inl (hown q hq))))
   · exact hq.elim
 
+/-- **The same state at a cut that writes its registers in another way**: `regs` and `aliases` are what they are in the cut's environment. -/
+theorem reAt (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G P) g st) {regs : List (Reg64 × Sym)} {al : List (Sym × Nat × Int)} (hv : A.vregs = [])
+    (hb : A.bounds = []) (hl : ∀ p ∈ A.labels, (A.envAt k g st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
+    (hr : ∀ p ∈ regs, st.data.regs.get64 p.1 = p.2.eval (A.envAt k g st.data))
+    (ha : ∀ p ∈ al, p.1.eval (A.envAt k g st.data) = (A.envAt k g st.data).base p.2.1 + BitVec.ofInt 64 p.2.2) :
+    At2 k x.m0 L.F (x.Out L.F) noH { A with regs := regs, aliases := al } (PB x L.N G P) g st :=
+  { hA with
+    m := Cut2.match_of (c := { A with regs := regs, aliases := al }) hr (fun w hw i hi ↦ hA.m.known w hw i hi) hl ha
+      (fun p hp ↦ by rw [show ({ A with regs := regs, aliases := al } : Cut2).vregs = [] from hv] at hp; cases hp)
+      fun p hp ↦ by rw [show ({ A with regs := regs, aliases := al } : Cut2).bounds = [] from hb] at hp; cases hp }
+
 /-- **A walk from a cut, each leaf by its check.** -/
 theorem walkAt {tr : MachineState → (MachineState → Prop) → Prop} (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) {code : List Directive}
     (hp : Placed code k) (h : Ok L.F x) (hC : ConOk x L G) (hsA : Shape L rxA ownA A) (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G P) g st)

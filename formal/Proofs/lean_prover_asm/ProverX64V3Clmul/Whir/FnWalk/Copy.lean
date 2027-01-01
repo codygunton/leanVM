@@ -6,7 +6,7 @@ public import Elf.X64.Sym.Cfg.Call2
 /-!
 # A function's walk: a call of `memcpy`
 
-`memcpyL`: a cut whose walk calls `memcpy`, RSP at the frame's base, to write the bytes of an own region. The callee's stack is the function's, below the frame.
+`memcpyL`: a cut whose walk calls `memcpy`, RSP at the frame's base (`r1`), to write the bytes of an own region. The callee's stack is the function's, below the frame.
 What the cut after it says of memory follows from the copied bytes and from all others, which are as they were at the call.
 -/
 
@@ -19,8 +19,7 @@ open ProverX64V3Clmul.Whir.ChunkWalk (toNat_sub toNat_off noH toNat_ofNat_of)
 
 /-- **The check of the call**, from the walk's state `S` at the call to the cut `B` after it; own region `i` of `n` bytes is written. -/
 def copyOk (L : Lay) (rx : List (Nat × Nat)) (i n : Nat) (A B : Cut2) (S : SState) : Bool :=
-  callOk2 [] [] [] A B A.rs.length S [(0, 0, L.F)] [((L.ro ++ rx).length + 1 + i, 0, n)] [] && covered [] [] A B (0, 0, L.F) &&
-    S.reg .rsp == some (.ptr 0 0)
+  callOk2 [] [] [] A B A.rs.length S [(0, 0, L.F)] [((L.ro ++ rx).length + 1 + i, 0, n)] [] && covered [] [] A B (0, 0, L.F)
 
 end
 
@@ -33,7 +32,7 @@ theorem memcpyL (h : Ok L.F x) (hC : ConOk x L G) (hmc : ∀ s P, MemCallIn rt.l
     (h16 : (g 17).toNat % 16 = 8) (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G P) g st) (hsA : Shape L rx own A) (hsB : Shape L rx own B)
     (hx : ∀ p ∈ rx, Reg x.Fix (g p.1) p.2) (ho : OwnOk x own g) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" i)) (hi : B.i = i) {r : Nat} {p : Nat × Nat} (hp : own[r]? = some p)
-    (hok : copyOk L rx r p.2 A B S = true) {n : Nat} {dst src : BitVec 64} (e1 : reg st1.data .rdi = dst) (e2 : reg st1.data .rsi = src)
+    (hok : copyOk L rx r p.2 A B S = true) (r1 : rspOf st1.data = g 17) {n : Nat} {dst src : BitVec 64} (e1 : reg st1.data .rdi = dst) (e2 : reg st1.data .rsi = src)
     (e3 : (reg st1.data .rdx).toNat = n) (hd : ∀ i < n, InRange (g p.1) p.2 (dst + BitVec.ofNat 64 i)) (hdw : NoWrap dst n) (hsw : NoWrap src n)
     (hsR : ∀ i < n, x.Fix (src + BitVec.ofNat 64 i) ∨ x.Own (src + BitVec.ofNat 64 i)) (hap : Apart dst n src n)
     (h0 : n = 0 → dst.toNat ≤ (g 17).toNat ∨ (g 17).toNat + 8 ≤ dst.toNat)
@@ -42,8 +41,8 @@ theorem memcpyL (h : Ok L.F x) (hC : ConOk x L G) (hmc : ∀ s P, MemCallIn rt.l
     (hM : ∀ d, (∀ i < n, d.get? (dst + BitVec.ofNat 64 i) = st.data.dmem.get? (src + BitVec.ofNat 64 i)) →
       (∀ q, ¬ scratch x.m0 x.S q → ¬ InRange dst n q → d.get? q = st.data.dmem.get? q) → M g d) :
     Eventually tr (fun st2 ↦ At2 k x.m0 L.F (x.Out L.F) noH B (PB x L.N G M) g st2) st1 := by
-  simp only [copyOk, Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨hok, hcv⟩, rsp⟩ := hok
+  simp only [copyOk, Bool.and_eq_true] at hok
+  obtain ⟨hok, hcv⟩ := hok
   have hrsp := h.rsp
   have hfb := h.fb hA.fixed
   have hP := hA.p
@@ -53,9 +52,6 @@ theorem memcpyL (h : Ok L.F x) (hC : ConOk x L G) (hmc : ∀ s P, MemCallIn rt.l
     simp only [Bool.and_eq_true] at this
     exact this.1.1.1.1.2
   have hrs : A.rs.length = (L.ro ++ rx).length + 1 + own.length := by rw [hsA.rs]; simp; omega
-  have b0 : (A.envAt k g st.data).base 0 = g 17 := Env.base_eq (env := A.envAt k g st.data) (n := L.F + 8) (by
-    show (A.regions g)[0]? = _; rw [Cut.regions_get, hsA.rs]; rfl)
-  have r1 : rspOf st1.data = g 17 := ((hm.regs _ _ rsp).trans (BitVec.add_zero _)).trans b0
   have hsame : ∀ q, ¬ scratch x.m0 x.S q → st1.data.dmem.get? q = st.data.dmem.get? q := fun q hq ↦
     hm.sameOutside_within hA.wf hlim q fun hl ↦ hq (h.limF hsA hA.fixed hl)
   have hk0 := hm.kept_ro hA.wf

@@ -175,7 +175,7 @@ def SumStripsRun [Host] : Prop :=
   ∀ k kr, Placed TransposeForwardNttSparseExtClosure3.code k → Placed Closure3Closure0.code kr →
     ∀ (rt : Runtime) (S S' T : Nat) (tbs : Nat → BitVec 64) (ids : Prop) (vt cell : BitVec 64) (A : SumAt) (D : SumData) (stop : MachineState → Prop),
       1000 ≤ S → rt.budget ≤ S' → 368 + S' ≤ S →
-      (∀ st, ClaimNull [.c "malloc" (Host.addrOf (k + 28)) VecExit, .c "malloc" (Host.addrOf (k + 118)) VecExit] st → stop st) →
+      (∀ st, ClaimNull [.c "malloc" (Host.addrOf (k + 28)) VecExit, .c "malloc" (Host.addrOf (k + 116)) VecExit] st → stop st) →
       ClaimRunAlloc rt S T tbs ids ⟨A.env, vt, 64, Kraken.label! sumLabel⟩ cell
         (fun d ↦ SumInv A D d ∧ ∀ l ∈ ["malloc", "free", "memcpy"], WordAt d (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat)
         (fun q ↦ sumBytes A D q ∨ HeapGot q) (sumEff A D) (sumW A D) (RdGot fun _ ↦ sumRd A D) (fun _ ↦ 4) stop
