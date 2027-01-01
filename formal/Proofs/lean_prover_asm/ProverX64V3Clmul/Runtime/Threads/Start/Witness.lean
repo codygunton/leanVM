@@ -26,7 +26,8 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 Pr
 /-! ## The witness's library -/
 
 /-- **The witness's state of the library**, the threads' own bytes being `Th`: live blocks `B`, one size for each
-address, live keys `K`, and owned bytes `O`; no live block and no owned byte is in the hole or in `Th`. -/
+address, apart from each other, live keys `K`, and owned bytes `O`, none in a live block; no live block and no owned
+byte is in the hole or in `Th`. -/
 structure WLib (Th : BitVec 64 → Prop) where
   B : BitVec 64 → Nat → Prop
   K : Nat → Prop
@@ -34,6 +35,8 @@ structure WLib (Th : BitVec 64 → Prop) where
   uniq : ∀ p n n', B p n → B p n' → n = n'
   bhole : ∀ p n, B p n → ∀ i < n, ¬ InHole (p + BitVec.ofNat 64 i) ∧ ¬ Th (p + BitVec.ofNat 64 i)
   ohole : ∀ q, O q → ¬ InHole q ∧ ¬ Th q
+  disj : ∀ a n b m, B a n → B b m → a ≠ b → ∀ i < n, ∀ j < m, a + BitVec.ofNat 64 i ≠ b + BitVec.ofNat 64 j
+  bo : ∀ p n, B p n → ∀ i < n, ¬ O (p + BitVec.ofNat 64 i)
 
 variable {Th : BitVec 64 → Prop}
 
@@ -45,6 +48,8 @@ def WLib.free (g : WLib Th) (p : BitVec 64) : WLib Th where
   uniq a n n' h h' := g.uniq a n n' h.1 h'.1
   bhole a n h := g.bhole a n h.1
   ohole q h := h.elim (g.ohole q) fun ⟨n, hB, i, hi, e⟩ ↦ e ▸ g.bhole p n hB i hi
+  disj a n b m ha hb hab := g.disj a n b m ha.1 hb.1 hab
+  bo a n h i hi ho := ho.elim (g.bo a n h.1 i hi) fun ⟨n', hB, j, hj, e⟩ ↦ g.disj a n p n' h.1 hB h.2 i hi j hj e
 
 /-- The library that the contracts read `ok` and `own` of: its bytes `O`, always in order. Its calls are not used. -/
 def C0 : LibCalls (WLib Th) where
@@ -591,21 +596,23 @@ theorem s_agree (A : AllocEntries) (rt : Runtime) (off tb : BitVec 64) (g : WLib
 /-- **The library's contracts exist together**: under `LibApart` and `StartApart A`, for every distance `off` of a
 thread's `errno` word from its block, one `LibCalls` is `MemCallIn` at the memory functions (`MemCalls`), `TlsCall`
 at `__tls_get_addr` (`TlsCalls`), `ErrnoCallIn` at `__errno_location` (`ErrnoCalls`), `StartCallIn` at the entries
-of a worker's start (`StartCalls`) and `AllocCallIn` at the allocator `A`'s (`AllocCalls`), each call whose
-contract's premises hold returning, leaves no streaming store unfenced (`OthersFenced`) and owns none of `Th`
-(`OwnApart`). -/
+of a worker's start (`StartCalls`) and `AllocCallIn` at the allocator `A`'s (`AllocCalls`, owning no byte of a live
+block or of the image `Img`), each call whose contract's premises hold returning, leaves no streaming store unfenced
+(`OthersFenced`) and owns none of `Th` (`OwnApart`). -/
 theorem libCalls_all_exist (hA : LibApart) (hS : StartApart A) (rt : Runtime) (off : BitVec 64)
-    (Th : BitVec 64 → Prop) :
-    ∃ C : LibCalls (WLib Th), MemCalls rt C ∧ TlsCalls rt C ∧ ErrnoCalls rt C off ∧ StartCalls rt C WLib.B WLib.K ∧
-      AllocCalls rt A C WLib.B WLib.K ∧ (∀ lib, OthersFenced lib C) ∧ OwnApart C Th := by
+    (Th Img : BitVec 64 → Prop) :
+    ∃ C : LibCalls (WLib fun q ↦ Th q ∨ Img q), MemCalls rt C ∧ TlsCalls rt C ∧ ErrnoCalls rt C off ∧
+      StartCalls rt C WLib.B WLib.K ∧ AllocCalls rt A C WLib.B WLib.K Img ∧ (∀ lib, OthersFenced lib C) ∧
+      OwnApart C Th := by
   have htls : ∀ (st : MachineState), st.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ MemPc st.pc :=
     fun st h hm ↦ hA.ne.2.2.2.2.2.2 _ hm h
   refine ⟨⟨sCall A rt off, fun _ ↦ sRd A rt, fun _ ↦ sWr A rt, WLib.O, fun _ ↦ True,
     fun tb g st _ h ↦ s_mono A rt off tb g st (fun _ _ hs ↦ ⟨hs, fun _ ↦ trivial⟩) h,
     fun tb g st _ _ hPQ h ↦ s_mono A rt off tb g st hPQ h, s_frame A rt off, s_agree A rt off, fun _ _ _ ↦ true⟩,
     fun tb g st hm ↦ ⟨?_, ?_, fun P ↦ ?_, rfl⟩, fun tb g st h ↦ ?_, fun tb g st he ↦ ?_, fun tb g st hs ↦ ?_,
-    ⟨fun g p n n' ↦ g.uniq p n n', fun tb g st hs ↦ ?_⟩, fun _ _ _ _ _ _ ↦ rfl,
-    fun g q hq ho ↦ (g.ohole q ho).2 hq⟩
+    ⟨fun g p n n' ↦ g.uniq p n n', fun g _ ↦ ⟨fun p n hB i hi ↦ g.bo p n hB i hi,
+      fun q hq ho ↦ (g.ohole q ho).2 (.inr hq)⟩, fun tb g st hs ↦ ?_⟩, fun _ _ _ _ _ _ ↦ rfl,
+    fun g q hq ho ↦ (g.ohole q ho).2 (.inl hq)⟩
   · funext q; simp only [sRd, hm, not_true_eq_false, and_false, ite_false, wRd, ite_true]
   · funext q; simp only [sWr, hm, not_true_eq_false, and_false, ite_false, wWr, ite_true]
   · simp only [sCall, hm, not_true_eq_false, and_false, ite_false, wCall, ite_true]

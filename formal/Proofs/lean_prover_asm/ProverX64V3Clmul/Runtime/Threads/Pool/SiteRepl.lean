@@ -129,8 +129,12 @@ theorem repl_worker_drain_disp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt
     (hDT : ∀ j, D j → j < T)
     (E : ∀ j, D j → SiteEntry r j (n j) (Xs j) (replJob env c) (ReplInv env c B) (replJ env c) (replR env c)
       (cells j) (replStack Smc) (wks j) T (F j))
-    (hlo : ∀ k q, DispB D Xs (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cells
-      (replStack Smc) ctr q → ¬ Call.own (r.s k).lib q)
+    {Bl : G → BitVec 64 → Nat → Prop} {Img Th : BitVec 64 → Prop}
+    (hAC : ∀ g, Call.ok g → (∀ p n, Bl g p n → ∀ i < n, ¬ Call.own g (p + BitVec.ofNat 64 i)) ∧
+      ∀ q, Img q → ¬ Call.own g q)
+    (hok : ∀ k, Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
+    (hlive : ∀ k q, DispB D Xs (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cells
+      (replStack Smc) ctr q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
     (hbuf : ∀ j, D j → BufIn r j (n j) (Bf j)) (ha : ∀ j, D j → a ≤ n j)
     (hrunK : ∀ j m, KpD D n b j m → ∃ t, (r.s m).thr j = some t ∧ t.mode = .run)
     (hC : ∀ j m, ¬ InD r D n Xs b j m → FootAt r j m (Wo j m) (Ro j m))
@@ -150,7 +154,8 @@ theorem repl_worker_drain_disp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt
       ∃ J, DrainWalk.SafeAt r i (n i) (F := F i) (Xs i) J M :=
   have hd := site_dispatch hC0 hA hlibM hsp hp hlib hT0 hT4 hroom htn hst hsys hspL hl hc0 hm0 hJs hDT
     (fun j hD ↦ repl_shape (repl_cell (E j hD).hs))
-    (fun j hD ↦ repl_run hpr rt hbud env c B (cells j) (repl_cell (E j hD).hs) stop) E hlo hbuf ha hrunK hC hCo hCr
+    (fun j hD ↦ repl_run hpr rt hbud env c B (cells j) (repl_cell (E j hD).hs) stop) E hAC hok hTh hlive hbuf ha
+    hrunK hC hCo hCr
     hB0 hBc hCc h0
   fun M h1 h2 ↦ ⟨_, drain_of_window (fun M' h1' h2' ↦ hd.2.1 i M' hDi h1' h2') hend M h1 h2⟩
 
