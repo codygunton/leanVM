@@ -330,7 +330,7 @@ theorem point_arg (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (
         have v1 := W8.fw (o := 56) (by simp [toMu]) (ev_load0 u1)
         exact ⟨by rw [lf_eq c]; exact v0, by rw [show lf c.m0 32 + 8#64 = lf c.m0 40 from lf_add c.m0 32 8, lf_eq c]; exact v1⟩ }
 
-/-- **The point** (1239 to 1282), or a refused allocation of `mu_at`. -/
+/-- **The point** (1239 to 1282), or a refused allocation of `mu_at`. Conditions not shown together: no example state yet. -/
 theorem point_run (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (hdup : DuplexSpec) (hsq : ESquareSpec Sq) (hSq : Sq ≤ 32760) (hmul : EMulSpec Sm) (hSm : Sm ≤ 32760) (hmu : MuAtAt rt Sw)
     (hSw : Sw + muFrame + powersFrame ≤ 32760) (hg0 : a.sponge.ground = none) (hpc : st.pc = Host.addrOf (k + 1239)) (H : ProductCut rt S a d m0 lines P sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 1282) ∧ ∃ x sp' σ', PointCut rt S a d m0 lines P x sp' pf pv σ' st'.data) ∨ Row.LayerRefused k st st') st := by
