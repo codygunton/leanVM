@@ -222,6 +222,23 @@ theorem parkStart0_of_start {b : Nat} (P : ParkFeet Call k r L rt i num b sp0 Wf
   let ⟨hb0, w64, _, hx, hx63, h0, hcnt, hc0⟩ := h
   parkStart0_after hN hi P.hiT (Nat.zero_le b) hbk hb0 hx hx63 (parkHyp_of (P.pool w64 hcnt hc0)) h0
 
+/-- **No worker at a stop entry before `n` on the run re-based at `w`**, from no thread at a stop since `w` up to
+`w + n` (`StopBefore`: its set holds every stop entry, an end of the process or else a panic, `PanicStop`). With
+`WinEnd`'s stop branch up to `b + 1` this is `winStart_out`'s `hN1`. -/
+theorem noStopBefore_of_not {w n T : Nat} (h : ¬ StopBefore r w (w + n)) : NoStopBefore (r.after w) T n :=
+  fun m hm i _ _ ⟨t, ht, hst⟩ ↦ h ⟨w + m, by omega, by omega, fun hns ↦ hns i t ht
+    (by by_cases he : EndStop lib t.st; exacts [.inl he, .inr ⟨hst, he⟩])⟩
+
+/-- **The pool's words are none of the library's** (`winStart_out`'s `hlw`), on the run re-based at any `w`, as
+inside `site_feet`: the pool a live block, image or the threads' own in every state (`WinSetup.poolLive`), the
+library in order (`WinSetup.hok`), its contracts (`WinLib.hAC`, `hTh`). -/
+theorem wordsOff_of_win {sp0 : Nat → BitVec 64} {num : Nat → Nat} {Bo K : Nat → BitVec 64 → Prop}
+    {Kb : Nat → Nat → BitVec 64 → Prop} {box : Nat → BitVec 64} {Bl : G → BitVec 64 → Nat → Prop}
+    {Img Th : BitVec 64 → Prop} (Lb : WinLib lib Call Spawn rt Bl Img Th)
+    (U : WinSetup lib Call Spawn r L rt k sp0 num Bo K Kb box Bl Img Th) (w j : Nat) : WordsOff (r.after w) L.p j :=
+  fun m q hq ↦ notOwn_of Lb.hAC U.hok Lb.hTh (Z := fun q ↦ InRange L.p poolBytes q) U.poolLive (w + m) q
+    (fg_pool U.hnw (.inl hq))
+
 /-- **A worker still in its start at `b`**: in its start at the window's start (`St`, not at a walked place with its
 words there) and not back at its loop since (`Back`). -/
 def StOut (k : Nat) (r : Run (arch lib Call Spawn)) (L : PoolLayout) (sp0 : Nat → BitVec 64) (num : Nat → Nat)
@@ -231,21 +248,22 @@ def StOut (k : Nat) (r : Run (arch lib Call Spawn)) (L : PoolLayout) (sp0 : Nat 
 
 /-- **The next window's start at a wait's end `b`** (`WinStart` on `r.after b`, the workers still in their start
 `StOut`): from the pool's invariant and `CW` at `b` (`poolAt_after`, `cw_after`, `gs_after`, `h0_after`), no stop
-entry before `b` and none at `b`, each worker's place at `b` (`WPos`), its parking premises at the horizon `b`
+entry up to `b` included (`hN1`: `noStopBefore_of_not` in `WinEnd`'s other branch), the pool's words off the library
+(`hlw`: `wordsOff_of_win`), each worker's place at `b` (`WPos`), its parking premises at the horizon `b`
 (`ParkFeet`), what its paths not walked leave buffered up to `b` (`OffBuf`), its `Bo` off the pool's words; and from
 the window's start its `hPS0` and its starts' facts (`St`). By `wpos_out` each worker at `b`
 - stands at a walked place with its words (`Walked0`, `XAtL` re-based);
 - or is on its parking path since a parking or since the window's start, and there re-based (`parkStart0_of_park`,
   `parkStart0_of_start`);
-- or is still in its start since the window's start (`StOut`): its start's statement re-based (`hS'`) and the
-  library owning none of its kept bytes (`hlib'`) are the start line's re-basing; its thread, its frame kept and
-  `DTORS` are the window's start's, shifted.
+- or is still in its start since the window's start (`StOut`): its start's statement re-based (`hS'`) is the start
+  line's re-basing (`Start.startSafeAt_after`); the library owning none of its kept bytes, its thread, its frame
+  kept and `DTORS` are the window's start's, shifted (`Kb` is indexed by the run's moment: `Kb j (b + m)`).
 Its buffer at `b` names only its frame and `Bo` (`wpos_out`, or `OffBuf` on a path not walked). -/
 theorem winStart_out {sp0 : Nat → BitVec 64} {num : Nat → Nat} {Bo K : Nat → BitVec 64 → Prop}
     {Kb : Nat → Nat → BitVec 64 → Prop} {St : Nat → Prop} {Wf : Nat → Nat → BitVec 64 → Prop} {b : Nat}
     (h0 : BufsOk (r.s 0)) (hnone : ∀ j m, L.T ≤ j → ¬ IS r j m)
-    (hP : PoolAt r L.p L.T b) (hcw : CW r L.p L.T b) (hN : NoStopBefore r L.T b)
-    (hNb : ∀ j, 1 ≤ j → j < L.T → ¬ StopAt r j b) (hlw : ∀ j, 1 ≤ j → j < L.T → WordsOff r L.p j)
+    (hP : PoolAt r L.p L.T b) (hcw : CW r L.p L.T b) (hN1 : NoStopBefore r L.T (b + 1))
+    (hlw : ∀ j, 1 ≤ j → j < L.T → WordsOff r L.p j)
     (hPF : ∀ j, 1 ≤ j → j < L.T → ParkFeet Call k r L rt j (num j) b (sp0 j) Wf)
     (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, (r.s n₀).thr j = some t₀ →
       ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
@@ -265,18 +283,17 @@ theorem winStart_out {sp0 : Nat → BitVec 64} {num : Nat → Nat} {Bo K : Nat �
     (hSt : ∀ j, St j → 1 ≤ j ∧ j < L.T) (hthr : ∀ j, St j → ((r.s 0).thr j).isSome)
     (hfK : ∀ j, St j → ∀ q, InRange (wframe (sp0 j - 376#64)) 80 q → K j q)
     (hD : ∀ i m, St i → DtorsOnce r i m) (hmap : ∀ i m, St i → DtorsMapped r i m)
+    (hlib : ∀ i m, St i → ∀ q, (StartK (K i) (L.record i) q ∨ Kb i m q) ∨ DtorsB q →
+      ¬ Call.own (r.s (m + 1)).lib q)
     (hS' : ∀ j, StOut k r L sp0 num St b j →
       StartIn k (r.after b) L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) (L.record j) j (OffFs L.p (sp0 j - 376#64) (Bo j))
-        fun m ↦ StartRl (K j) (L.record j) (Kb j m))
-    (hlib' : ∀ i m, StOut k r L sp0 num St b i → ∀ q, (StartK (K i) (L.record i) q ∨ Kb i m q) ∨ DtorsB q →
-      ¬ Call.own ((r.after b).s (m + 1)).lib q) :
+        fun m ↦ StartRl (K j) (L.record j) (Kb j (b + m))) :
     WinStart lib Call Spawn r L rt k sp0 num Bo K Kb (StOut k r L sp0 num St b) b := by
+  have hN : NoStopBefore r L.T b := fun m hm ↦ hN1 m (Nat.lt_succ_of_lt hm)
   -- each worker at `b`: at a walked place with its words and buffer, or on a path not walked since `n₀ ≤ b`
-  have hpos := fun j (hj : 1 ≤ j) (hjT : j < L.T) ↦ wpos_out (hlw j hj hjT) hj hjT hcw (fun n hn hs ↦ by
-    rcases Nat.eq_or_lt_of_le hn with e | e
-    · subst e; exact hNb j hj hjT hs
-    · exact hN n e j hj hjT hs) (hW j hj hjT)
+  have hpos := fun j (hj : 1 ≤ j) (hjT : j < L.T) ↦
+    wpos_out (hlw j hj hjT) hj hjT hcw (fun n hn ↦ hN1 n (Nat.lt_succ_of_le hn) j hj hjT) (hW j hj hjT)
   have hbuf : ∀ j (hj : 1 ≤ j) (hjT : j < L.T),
       BufIn (r.after b) j 0 (fun q ↦ InRange (wframe (sp0 j - 376#64)) 80 q ∨ Bo j q) := by
     intro j hj hjT
@@ -314,7 +331,7 @@ theorem winStart_out {sp0 : Nat → BitVec 64} {num : Nat → Nat} {Bo K : Nat �
     hthr := fun j h ↦ thr_some_run r (hthr j h.1) b
     hS := hS'
     hfK := fun j h ↦ hfK j h.1
-    hlib := hlib'
+    hlib := fun i m h ↦ hlib i (b + m) h.1
     hD := fun i m h ↦ hD i (b + m) h.1
     hmap := fun i m h ↦ hmap i (b + m) h.1 }
 

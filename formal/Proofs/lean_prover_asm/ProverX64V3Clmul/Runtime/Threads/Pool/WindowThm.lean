@@ -122,7 +122,8 @@ structure WinSetup (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtim
 run re-based at `w`: buffers well formed, the entry word closed (`gs`, `CW`), the pool's invariant, each worker's
 buffer naming only its frame and `Bo`, each worker's parking premises at horizon `0` (where no footprint is asked:
 `ParkFeet.up`), each worker at a walked place with its words, on the parking path, or starting (`St`). Given by the
-previous window's `WinEnd`, and at the first site by POOL's setup. -/
+previous window's `WinEnd`, and at the first site by POOL's setup. A start's box bytes `Kb i n` are indexed by the
+run's own moment `n` (at the re-based moment `m`, `Kb i (w + m)`), so one `Kb` serves every window. -/
 structure WinStart (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtime) (k : Nat) (sp0 : Nat → BitVec 64)
     (num : Nat → Nat) (Bo K : Nat → BitVec 64 → Prop) (Kb : Nat → Nat → BitVec 64 → Prop) (St : Nat → Prop)
     (w : Nat) : Prop where
@@ -139,9 +140,9 @@ structure WinStart (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtim
   hthr : ∀ j, St j → (((r.after w).s 0).thr j).isSome
   hS : ∀ j, St j → StartIn k (r.after w) L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
     (BitVec.ofNat 64 (3 * num j)) (L.record j) j (OffFs L.p (sp0 j - 376#64) (Bo j))
-    fun m ↦ StartRl (K j) (L.record j) (Kb j m)
+    fun m ↦ StartRl (K j) (L.record j) (Kb j (w + m))
   hfK : ∀ j, St j → ∀ q, InRange (wframe (sp0 j - 376#64)) 80 q → K j q
-  hlib : ∀ i m, St i → ∀ q, (StartK (K i) (L.record i) q ∨ Kb i m q) ∨ DtorsB q →
+  hlib : ∀ i m, St i → ∀ q, (StartK (K i) (L.record i) q ∨ Kb i (w + m) q) ∨ DtorsB q →
     ¬ Call.own ((r.after w).s (m + 1)).lib q
   hD : ∀ i m, St i → DtorsOnce (r.after w) i m
   hmap : ∀ i m, St i → DtorsMapped (r.after w) i m
@@ -238,10 +239,15 @@ def ClaimsPost (T : Nat) (job : Job) (J : BitVec 64 → Prop) (eff : Claim → D
 
 /-- **What a window gives**, from its start `w` and thread 0's arrival at the opening at `s₀`: each move from `s₀` up
 to thread 0's first arrival at `out` and before any stop is atomic and off the library; at that arrival `b`, unless a
-thread stood at a stop since `w`, thread 0 is in `I` with the wait over and `Post` of its view (`DrainEnds`' end
-clause), the next window starts at `b` (`WinStart`), and the other threads keep off thread 0's bytes up to the next
-opening (`KeepMine`). From `w` to `s₀` thread 0 runs its code between the sites (`between_jobs`', the others kept off
-its bytes by the previous window's `KeepMine`): no atomicity is claimed there. -/
+thread stood at a stop since `w` up to `b` included, thread 0 is in `I` with the wait over and `Post` of its view
+(`DrainEnds`' end clause), the next window starts at `b` (`WinStart`), and the other threads keep off thread 0's bytes
+up to the next opening (`KeepMine`). From `w` to `s₀` thread 0 runs its code between the sites (`between_jobs`', the
+others kept off its bytes by the previous window's `KeepMine`): no atomicity is claimed there.
+
+A stop at `b` itself (a worker may reach a stop entry at that very move) is in the stop branch: `Ends` (in
+`DrainEnds`) counts an end of the process at the moment thread 0 first reaches `out` as an end (its second case at
+that `n`, thread 0 not at `out` before it), and a panic there is excluded as any other, by the jobs' no-panic
+obligations. -/
 def WinEnd (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtime) (k : Nat) (sp0 : Nat → BitVec 64)
     (num : Nat → Nat) (Bo K : Nat → BitVec 64 → Prop) (Kb : Nat → Nat → BitVec 64 → Prop)
     (H : List (BitVec 64 × Nat)) (w s₀ : Nat) (out : Int64) (I : MachineState → Prop) (Post : DataMem → Prop) :
@@ -249,7 +255,7 @@ def WinEnd (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtime) (k : 
   (∀ i j, s₀ ≤ j → NotOut lib Call Spawn r out s₀ (j + 1) → ¬ StopBefore r s₀ (j + 1) →
       AtomicAt lib Call Spawn r i j ∧ LibOffAt lib Call Spawn r i j) ∧
     ∀ b, s₀ ≤ b → NotOut lib Call Spawn r out s₀ b → (∃ t, (r.s b).thr 0 = some t ∧ t.st.pc = out) →
-      StopBefore r w b ∨
+      StopBefore r w (b + 1) ∨
         ((∃ t, (r.s b).thr 0 = some t ∧ I (view t.st ((r.s b).view (arch lib Call Spawn) 0)) ∧
             (∃ j < entryClosed, Waited L.p j ((r.s b).view (arch lib Call Spawn) 0)) ∧
             Post ((r.s b).view (arch lib Call Spawn) 0)) ∧

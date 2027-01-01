@@ -1552,6 +1552,28 @@ words, or the opening's three stores in order), which is `BetweenJobs`' and the 
 - `DispLay`;
 - item 7's `hwk` after ThreadStart27, and `hJs` after LibModel2.
 
+## Step 2, forty-second part (worker `ThreadPool41`, branch `a-threads3`; a stop at `out`, `Kb` absolute, thread 0's phase)
+
+Every Threads module of `/tmp/tp41-mods` (`tp39-mods` with `Pool.Phase0`) built; not `all`. No trusted change, no
+`sorry`.
+
+- **A stop at `out` is a stop end** (Main's decision on `hNb`): `WinEnd`'s stop branch is `StopBefore r w (b + 1)`.
+  `Ends` (in `DrainEnds`) counts an end of the process at the moment `n` thread 0 first reaches `out` (its second
+  case at that `n`); a panic there is excluded as any other, by the jobs' no-panic obligations. `winStart_out` takes
+  `hN1 : NoStopBefore r L.T (b + 1)` in place of `hN` and `hNb`; `noStopBefore_of_not` gives it from
+  `¬ StopBefore r w (w + n)` (every stop entry is `EndStop` or `PanicStop`).
+- **`hlw`**: `wordsOff_of_win` from `WinLib.hAC`, `hTh`, `WinSetup.hok`, `poolLive`, `hnw` (as inside `site_feet`).
+- **`Kb` indexed by the run's moment**: `WinStart.hS`/`hlib` read `Kb j (w + m)`, so one `Kb` serves every window
+  (the start line's re-basing gives the rely at `Kb j (b + m)`). `winStart_out`'s `hlib'` is gone: it is the window
+  start's `hlib` at `b + m`. Left in `winStart_out`: `hS'` only (`Start.startSafeAt_after`, ThreadStart30's
+  `Start.After` on a-thstart `23aa1c0ea5`, not on fork main yet; at the merge delete `Run.after` from
+  `Pool/Carry.lean` and import `Start.After`).
+- **`Pool/Phase0.lean`**: thread 0's phase `Phase0 s (n 0) e₀ b` (`site_feet`'s `Q`; `site0_q`'s `hQj`, `hQ0` by
+  `Phase0.th`, `phase0_zero`); `phase0_q` (`site_feet`'s `hQ`), `phase0_in` (`h0Q`), `phase0_out` (out of the phase
+  and of `drain`, before `b`, thread 0 is before `s`: `hmem0`, `h0o` asked of the opening's tail and before only).
+- **Stopped by Cody's order**: examples first (`drafts/live/EXAMPLES-TWO-THREADS.tsv`): `WindowThm`'s premises at both
+  instances, `site_feet`'s, `DrainEnds`' together at `T = 2`; no proof of `WindowThm` goes on before.
+
 ## Step 2, forty-first part (worker `ThreadPool40`, branch `a-threads3`; the workers' part of `WinStart` at `out`)
 
 Every Threads module of `/tmp/tp39-mods` built; not `all`. No trusted change, no `sorry`.
