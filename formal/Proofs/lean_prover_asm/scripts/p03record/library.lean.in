@@ -146,8 +146,8 @@ theorem plt_recorded :
 theorem plt_step_recorded :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
     ∀ {m : MachineData} {v : Nat}, ProverAsm.Runtime.WordAt m.dmem (gotAddr "__tls_get_addr") 8 v →
-      step1Acc (fun q ↦ InRange (gotAddr "__tls_get_addr") 8 q) (fun _ ↦ False) Host.exe ⟨m, Kraken.label! "__tls_get_addr@PLT"⟩
-        fun st ↦ st = ⟨m, Int64.ofBitVec (BitVec.ofNat 64 v)⟩ := fun hw ↦ ProverAsm.P03.Cert.plt_one_step lib_layout hw
+      NativeRustcX64.Sym.step1Acc (fun q ↦ InRange (gotAddr "__tls_get_addr") 8 q) (fun _ ↦ False) Host.exe ⟨m, Kraken.label! "__tls_get_addr@PLT"⟩
+        fun st ↦ st = ⟨m, Int64.ofBitVec (BitVec.ofNat 64 v)⟩ := fun {_ _} hw ↦ ProverAsm.P03.Cert.plt_one_step lib_layout hw
 
 /-- **P.03's clauses in this host.** `hs` stays the premise that no proof gives. -/
 theorem p03_recorded {bs : ByteArray} (hb : bs = img S.C.t S.C.n) {run : EntryRun} (hs : Shows recording Cert.file run) :
