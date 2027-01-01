@@ -8,7 +8,7 @@ proof.
 
 - `realrun --stops [--rows a,b]`: the stops the rows need, one JSON object a line, each id once.
 - `realrun --defs`: each definition of rows, and the ids of its rows.
-- `realrun --keys [--rows a,b]`: the premises that the rows name (`Row.keys`).
+- `realrun --keys [--rows a,b]`: the premises that the rows name, and the traces of each row (`Row.keys`).
 - `realrun --check DIR [--rows a,b]`: one TSV line per premise (row id, trace, premise, verdict, reason or values, the
   chosen ghosts). Exit status 1 if a line `FAILS`, 2 if the record cannot be read.
 - `realrun --tls DIR`: the thread-local pairs that the linker relaxed, at the record's first stop: one TSV line each (the

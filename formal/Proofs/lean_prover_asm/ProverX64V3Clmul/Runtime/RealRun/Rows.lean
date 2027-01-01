@@ -291,6 +291,8 @@ def rowDefs : List (String × List Row) := [
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC12_12", [Rows.rowC12_12]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC12_17_entropy", [Rows.rowC12_17_entropy]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC1218Io", [Rows.rowC1218Io]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.c1219Late", [Rows.c1219Late]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.c1219Next", [Rows.c1219Next]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC1_01", [Rows.rowC1_01]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC1_01_delayedSum", [Rows.rowC1_01_delayedSum]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC1_03", [Rows.rowC1_03]),
