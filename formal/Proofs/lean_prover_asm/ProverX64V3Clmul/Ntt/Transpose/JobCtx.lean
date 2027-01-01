@@ -448,12 +448,13 @@ theorem body_in (h : Site D t) (r : reg m0 .rdi = D.job.data) {σ : RtState} :
   wr q hq := hq.elim (jConf_stack h) fun hq => jConf_wr (.inr (.inr (.inl ⟨trivial, hq⟩)))
 
 /-- **The bytes of a line in the worker's hands are the claim's.** -/
-theorem line_in (h : Site D t) (r : reg m0 .rdi = D.job.data) {σ : RtState} {l : BitVec 64 × Nat}
+theorem line_in (h : Site D t) (r : reg m0 .rdi = D.job.data) (h16 : (rspOf m0).toNat % 16 = 8) {σ : RtState} {l : BitVec 64 × Nat}
     (hl : γ.tok c.worker = lineTok l) : LineIn (jConf D t c m0 γ) (jctx D t c m0 σ line u d) l :=
   { body_in h r with
     ln := fun q hq =>
       have hw : (jConf D t c m0 γ).Wr q := jConf_tok (by rw [hl]; exact inWords_line hq)
-      ⟨jConf_rd hw, hw⟩ }
+      ⟨jConf_rd hw, hw⟩
+    al := h16 }
 
 /-- **What the lane loop writes**, with its buffer in a line in the worker's hands that has room for the tile. -/
 theorem lane_wr {σ : RtState} {l : BitVec 64 × Nat} (hl : γ.tok c.worker = lineTok l) (hc : t.chunk ≤ 8 * l.2)
@@ -481,13 +482,13 @@ theorem lane_rd (h : Site D t) (r : reg m0 .rdi = D.job.data) {σ : RtState} {l 
   · exact jConf_rd (lane_wr hl hc hq)
 
 /-- **The copy out's bytes are the claim's**, for one of its tiles. -/
-theorem copy_in (h : Site D t) (r : reg m0 .rdi = D.job.data) {σ : RtState} {l : BitVec 64 × Nat}
+theorem copy_in (h : Site D t) (r : reg m0 .rdi = D.job.data) (h16 : (rspOf m0).toNat % 16 = 8) {σ : RtState} {l : BitVec 64 × Nat}
     (hx : Ok (jctx D t c m0 σ line u d)) (hl : γ.tok c.worker = lineTok l) (hc : t.chunk ≤ 8 * l.2)
     (h1 : c.start ≤ u) (h2 : u < c.stop) :
     CopyIn (jConf D t c m0 γ) (jctx D t c m0 σ line u d) l.1 := by
   have wr : ∀ q, CopyWr (jctx D t c m0 σ line u d) q → (jConf D t c m0 γ).Wr q := fun q hq =>
     hq.elim (jConf_stack h) fun hq => jConf_wr (.inl ⟨u, h1, h2, hq⟩)
-  exact ⟨fun q hq => hq.elim (lane_rd h r hx hl hc) fun hq => jConf_rd (wr q hq), wr⟩
+  exact ⟨fun q hq => hq.elim (lane_rd h r hx hl hc) fun hq => jConf_rd (wr q hq), wr, h16⟩
 
 end
 

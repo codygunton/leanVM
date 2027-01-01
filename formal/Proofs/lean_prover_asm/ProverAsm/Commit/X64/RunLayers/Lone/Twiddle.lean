@@ -6,7 +6,7 @@ public import ProverAsm.Commit.X64.RunLayers.Lone.Entry
 # The lone-layer closure: the call to `twiddle`
 
 From `c11` the closure calls `twiddle(self, layer, sub · num_blocks + b)` with the frame below RSP;
-`twiddle`'s contract (`TwiddleSpecT`, 24 bytes of stack) returns the block's twiddle in RAX
+`twiddle`'s contract (`TwR`, 24 bytes of stack) returns the block's twiddle in RAX
 (ghost `29` at `c22`). Its preconditions: the stack, `twiddle`'s tables and the table of
 `standard(N)` hold as at the entry, being off the stack and apart from the block (`agree_of`); RSP
 is the frame's base, at most 375 bytes below the entry RSP, so `twiddle`'s 24 bytes are the

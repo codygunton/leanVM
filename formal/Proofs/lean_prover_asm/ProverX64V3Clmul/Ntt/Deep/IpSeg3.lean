@@ -223,7 +223,8 @@ theorem copy_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : c.
     · exact woff _ (wq _ h') (C.fr_stk ho)
   have hcellk : ∀ a, InRange (cellOf D c) scratchCellBytes a → s.data.dmem.get? a = st.data.dmem.get? a := fun a ha =>
     hsame a fun h' => h'.elim (fun h' => C.cell_stk ha (hlow _ _ (by omega) h')) fun h' => C.tok_cell (wq a h') ha
-  refine hc.free C.at_.entryOk C.foot C.co C.pre.stk trivial (fun h => h) (Nat.succ_ne_zero 3) (Nat.le_refl _) F.pc
+  refine hc.free C.at_.entryOk C.foot C.co C.pre.stk trivial (fun h => h) (Nat.succ_ne_zero 3) (Nat.le_refl _)
+    (.of_sub C.pre.align (F.rsp.trans (gbase_sub m0)) (by decide) F.mid.df) F.pc
     (N := 64 * line.2) (by rw [hdi]; exact hbl) fun σ' st' hp _ hpc' hsp' hdf' => ?_
   rw [hdi] at hp ⊢
   obtain ⟨hfr, hcell⟩ := alloc_keep C hc hp hr fun a ha => .inr (hhand a (wl a ha))

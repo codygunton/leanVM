@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.Transpose.JobReg
 public import ProverX64V3Clmul.Ntt.Transpose.Spec
 public import ProverAsm.Runtime.OnceOwner
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Ntt.Transpose.Walks
 import ProverAsm.Heavy
 
@@ -163,7 +164,8 @@ theorem entry_seg (hp : NativeRustcX64.Placed code k) (h : Site D t) (w : Here D
         D.mem.get? (tlsIndex + BitVec.ofNat 64 j) := fun j hj => by
       have hin := hR _ (inRange_self hj)
       exact (hs _ fun h' => (h.bytes _ (.inl hin)).1 (loc h')).trans (b.mem _ hin)
-    refine hq.tlsIn trivial hA0 hn (Nat.le_refl _) hpc.1 ?_ ?_ (fun q hq => ?_)
+    refine hq.tlsIn trivial hA0 hn (Nat.le_refl _)
+      (.of_sub b.pre.2.2.2.2.1 hsp (by decide) hdf) hpc.1 ?_ ?_ (fun q hq => ?_)
       fun σ' s3 hpost hlive e1 e2 e3 hrax => ?_
     · rw [hdi]
       exact fun j hj => by rw [htl j hj]; exact h.tls.1 j hj
@@ -245,7 +247,7 @@ theorem pro_head (hp : NativeRustcX64.Placed code k) (h : Site D t)
     show (reg m0 .rsi).toNat < (reg m0 .rdx).toNat
     rw [r.pre.2.1, r.pre.2.2.1]
     exact r.claim.1
-  have run17 := run_writes (rt := D.rt) ((c15_c16 (C := C) hp hx hi hb' h15).bindR fun _ ⟨_, h16⟩ =>
+  have run17 := run_writes (rt := D.rt.loose) ((c15_c16 (C := C) hp hx hi hb' h15).bindR fun _ ⟨_, h16⟩ =>
     c16_c17 (C := C) hp hx hi hb' h16)
   have run : Eventually C.tr (fun s =>
       (∃ g, At2 k (jctx D t c m0 γ.rt line c.start st.data.dmem).m0 176

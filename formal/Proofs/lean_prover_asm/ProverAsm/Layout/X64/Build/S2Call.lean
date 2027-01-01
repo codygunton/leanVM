@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.S2Kit
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `split_stack` (S2): an allocator's call and `free` from a cut (x86-64)
@@ -195,10 +196,10 @@ theorem freeP (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLo
   have hla1 : LiveApart σ st1.data.dmem := P1.rt.1.2.1
   have he : ∀ {d2 : MachineData}, ∀ j < 93, gC σl [] [] (A.envAt k g st.data) d2 j = g j :=
     fun {d2} j hj => (gC_gok _ _ _ _ d2 j (by simp [exOf])).trans (gOf_low hσ _ hj)
-  have hPc : FreePre rt Sr σ y.2 st1.data ∧ st1.data.df = false :=
+  have hPc : FreePre rt Sr σ y.2 st1.data ∧ CallRule st1.data :=
     ⟨⟨hpre1, .inr (hrdi ▸ ⟨hy1.1.1.1, hy1.1.1.2.2.1, hy1.1.1.2.2.2.1,
       fun i hi hs => (fresh_byte h hS8 hy1.1.1 (inR _ hi)).1 (Fragment.callee_scratchRet h.rtPre.1 hSr hrsp1 hs)⟩)⟩,
-          hm.df.trans hB.1⟩
+          .of (by rw [hrsp1, Fragment.fragBase_toNat h.2.2.1.1]; have : (rspOf m0).toNat % 16 = 0 := h.2.1; have := h.2.2.1.1; omega) (hm.df.trans hB.1)⟩
   refine (At2.call (B := B) (σ := σl) (res := []) (resM := []) (p := p) (lim := limS2 A) (clim := []) (cp := [])
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRange y.1 y.2 q ∨ (st1.data.dmem.get? q).isNone)
       (H' := fun _ q => Out q ∨ Unm m0 q)

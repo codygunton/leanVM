@@ -71,7 +71,7 @@ theorem lane_out (hp : NativeRustcX64.Placed code k) (h : Site D t) (r : Rest D 
   refine (Eventually.of_imp (fun s P hs => (jConf D t c m0 γ).lift s P hs) run).bindR fun _ ⟨g1, h306, e1⟩ => ?_
   have hcp : CopyIn (jConf D t c m0 γ) (jctx D t c m0 γ.rt line u d) (g1 54) := by
     rw [e1, h54]
-    exact copy_in h rdi hx tok hc h1 h2
+    exact copy_in h rdi r.pre.2.2.2.2.1 hx tok hc h1 h2
   exact (copy_outR hp hx (memcpyR_claim h.budget) h306 hcp).bindR fun _ ⟨_, h30, _⟩ => c30_stepL hp hx hb h30
 
 /-- **From the growth within the capacity to the tile's end.** -/
@@ -86,7 +86,7 @@ theorem grown_out (hp : NativeRustcX64.Placed code k) (h : Site D t) (r : Rest D
   have hpos : 0 < t.chunk := hx.chunk_pos
   have hneed : (t.chunk + 7) / 8 ≤ l.2 := hneed
   have tok : γ.tok c.worker = lineTok l := line_pin r hIn (by omega)
-  exact (c117_lane hp hx (memsetR_claim h.budget) (line_in h r.pre.1 tok) hA).bindR fun _ ⟨_, h192, _⟩ =>
+  exact (c117_lane hp hx (memsetR_claim h.budget) (line_in h r.pre.1 r.pre.2.2.2.2.1 tok) hA).bindR fun _ ⟨_, h192, _⟩ =>
     lane_out hp h r h1 h2 rfl h192
 
 /-- **From the return of `do_reserve_and_handle` to the tile's end.** -/

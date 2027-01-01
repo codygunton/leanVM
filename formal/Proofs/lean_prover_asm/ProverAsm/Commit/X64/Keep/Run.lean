@@ -103,7 +103,7 @@ stop of `transform` (`Stp`). `R i` is the runtime with `i` windows left, and `tr
 `R i`, its premises at `rt`. Each invariant is weaker with fewer windows left. -/
 theorem windows_runIn {Stp : MachineState → Prop} {R : Nat → Runtime} (hw : ∀ i, Weaker (R i) rt)
     (hR : ∀ i, Weaker (R (i + 1)) (R i)) (hp : Placed code k) {Sr Sm Ss : Nat} (hSr : Sr + 8 ≤ S) (hSm : Sm + 8 ≤ S)
-    (hmc : MemcpySpec rt Sm)
+    (hmc : ∀ i, MemcpySpec (R i) Sm)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel} (hJF : JFrame σ0 T sc m0 J)
     (hJR : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
     (hJT : SinkFoot σ0 T sc m0 msg j J) (hJS : ∀ i, SinkStep (R i) Sr σ0 T pool wp cell sc m0 msg j H J) (n : Nat)
@@ -130,7 +130,7 @@ theorem windows_runIn {Stp : MachineState → Prop} {R : Nat → Runtime} (hw : 
       | succ n hn => exact (hR n).trans hn
     refine (cL_stepIn (hw _) (hR n) hp h hSr (htr n (Nat.lt_succ_self n)) hJF hJR hJT (hJS n) hA).bind fun s hs => ?_
     rcases hs with ⟨g', hT, hg'⟩ | hs
-    · refine (cT_step hp (h.weak (hR n)) hSm (hmc.weak (hw n)) hJF hT).bind fun s' hs' => ?_
+    · refine (cT_step hp (h.weak (hR n)) hSm (hmc n) hJF hT).bind fun s' hs' => ?_
       rcases hs' with ⟨g'', hL, he⟩ | ⟨g'', hr⟩ | ⟨g'', hr⟩
       · exact ih (fun i hi => htr i (Nat.lt_succ_of_lt hi)) (h.weak (hR n)) (by rw [he]; omega) hL
       · exact .done _ (.inl (.inl ⟨_, At2.weaken hr fun hp => PE.weak (h0 n) hp⟩))
@@ -153,7 +153,7 @@ theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell 
           (relK σ0 T sc m0)) ∨
         ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC
           (PC rt σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0)) ∨ AtStop s) st :=
-  windows_runIn (R := fun _ => rt) (fun _ => .rfl) (fun _ => .rfl) hp hSr hSm hmc hJF hJR hJT (fun _ => hJS) n
+  windows_runIn (R := fun _ => rt) (fun _ => .rfl) (fun _ => .rfl) hp hSr hSm (fun _ => hmc) hJF hJR hJT (fun _ => hJS) n
     (fun _ _ => htr.toIn) h
 
 /-- **The callees from the start to the windows**, from the runtime `rt1` to `rt`: `new`, `standard` and the window's

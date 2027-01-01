@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Rows.TailCuts
 public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Rows
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Rows
 
 /-!
@@ -39,7 +40,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σv σ : RtState} {m : Ma
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- **A `free` of the live block `(p, n)`**, whose bytes `σv` owns, from a leaf of a cut to the cut `B`. -/
-theorem free_held (hC : Ctx 608 S [] σv m) (hSr : Sr + 608 ≤ S) (hfree : FreeSpec rt Sr)
+theorem free_held (hC : Ctx 608 S [] σv m) (h16 : (rspOf m).toNat % 16 = 8) (hSr : Sr + 608 ≤ S) (hfree : FreeSpec rt Sr)
     (hA : At2 k m 608 (Out 608 [] σv S m) (Hp σv m) c P g st (rtRel σv.own)) {M : Nat}
     (hstd : StdCut 608 M [1] [] σv S m c g) (hno : ∀ r, M ≤ r → (c.regions g)[r]? = none)
     (hdf : st.data.df = false) (hrt : RtOk rt σv m σ st.data) {p : BitVec 64} {n : Nat} (hlv : (p, n) ∈ σ.live)
@@ -65,11 +66,11 @@ theorem free_held (hC : Ctx 608 S [] σv m) (hSr : Sr + 608 ≤ S) (hfree : Free
   have hin : ∀ a, InRange p n a → σv.own a := fun a ha => by
     obtain ⟨j, hj, rfl⟩ := InRange.exists ha
     exact hown j hj
-  have hPc : FreePre rt Sr σ n st1.data ∧ st1.data.df = false :=
+  have hPc : FreePre rt Sr σ n st1.data ∧ CallRule st1.data :=
     ⟨freePre_live (callee_rtPre_rt hC hSr hrsp hk0 hrt1) (by rw [show st1.data.regs.get64 .rdi = p from hdi]; exact hlv)
       fun j hj h => by
         rw [show st1.data.regs.get64 .rdi = p from hdi] at h
-        exact hC.own _ (callee_stack hC hSr hrsp h).1 (hown j hj), (df_leaf hm).trans hdf⟩
+        exact hC.own _ (callee_stack hC hSr hrsp h).1 (hown j hj), .of_sub h16 hrsp (by decide) ((df_leaf hm).trans hdf)⟩
   have hlt : ∀ {r : Nat} {b : BitVec 64} {y : Nat}, (c.regions g)[r]? = some (b, y) → r < M := fun {r b y} h => by
     rcases Nat.lt_or_ge r M with h' | h'
     · exact h'
@@ -356,7 +357,7 @@ theorem ta_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 �
       hc1.1
     rw [flag_test (env := ta.envAt k g st.data) (by show low .W8 (g 54) = 0; rw [h54]; exact h.flag)] at hc1
     cases hc1
-  · exact free_held h.ctx hSr hfree hA hstd (no_reg (by decide)) hdf hrt (p := pt.1) (n := pt.2)
+  · exact free_held h.ctx h.al hSr hfree hA hstd (no_reg (by decide)) hdf hrt (p := pt.1) (n := pt.2)
       (by rw [hl]; exact h.ptLive) h.ptOwn hm hpc (B := tb) rfl rfl
       ((hm.regs .rdi (.var 41) rfl).trans h41) (σs := []) (lim := [(0, 0, 608)]) (by decide +kernel) (by decide)
       (by decide +kernel) (by decide +kernel) rfl rfl fun d2 σ' hdf2 hrt2 hl2 =>
@@ -374,7 +375,7 @@ theorem tb_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 �
   refine At2.walk hp hA (cuts := cutsT) (jt := jtT) wTb ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · exact absurd ((zero_test (.var 55) hc1.1).mp rfl) h55
-  · exact free_held h.ctx hSr hfree hA hstd (no_reg (by decide)) hdf hrt (p := pl.1) (n := pl.2)
+  · exact free_held h.ctx h.al hSr hfree hA hstd (no_reg (by decide)) hdf hrt (p := pl.1) (n := pl.2)
       (by rw [hl]; exact (List.mem_erase_of_ne h.ne).mpr h.plLive) h.plOwn hm hpc (B := tc) rfl rfl
       ((hm.regs .rdi (.var 24) rfl).trans h24) (σs := []) (lim := [(0, 0, 608), (1, 0, 24)]) (by decide +kernel)
       (by decide) (by decide +kernel) (by decide +kernel) rfl rfl fun d2 σ' hdf2 hrt2 hl2 =>

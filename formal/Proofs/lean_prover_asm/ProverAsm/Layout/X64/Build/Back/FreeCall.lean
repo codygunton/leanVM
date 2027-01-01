@@ -4,6 +4,7 @@ public import ProverAsm.Layout.X64.Build.Back.EndCuts
 public import ProverAsm.Layout.X64.Build.T.Past
 public import ProverAsm.Layout.X64.Build.PastStep
 public import ProverAsm.Layout.X64.Build.Disp.Cut
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A `free` between two cuts of the back part (x86-64)
@@ -109,10 +110,10 @@ theorem free_call (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBui
     have := (Fragment.callee_scratch h.rtPre.1 hSr hrsp1 hq).1
     unfold scratch
     exact Nat.lt_of_lt_of_le this (Nat.sub_le _ _)
-  have hPc : FreePre rt Sr σ y.2 st1.data ∧ st1.data.df = false :=
+  have hPc : FreePre rt Sr σ y.2 st1.data ∧ CallRule st1.data :=
     ⟨⟨P1.pre h hSr hrsp1, .inr (hrdi ▸ ⟨hy, hyn.1, hyn.2.1, fun i hi hs ↦
       (loose_off h hS8 hsub (hyl _ (inR _ hi))).2.2 (Fragment.callee_scratchRet h.rtPre.1 hSr hrsp1 hs)⟩)⟩,
-          hm.df.trans hdf⟩
+          .of (by rw [hrsp1, Fragment.fragBase_toNat h.2.2.1.1]; have : (rspOf m0).toNat % 16 = 0 := h.2.1; have := h.2.2.1.1; omega) (hm.df.trans hdf)⟩
   refine (hA.call (P' := P') hm hok hpc' rfl (hfree σ y.2) hPc fun st2 hq ↦ ?_).mono fun _ ⟨g', _, hA'⟩ ↦ ⟨g', hA'⟩
   obtain ⟨⟨σ2, hpost, hh⟩, hdf2⟩ := hq
   rcases hpost with ⟨hz, -⟩ | ⟨-, hpost, hlive⟩

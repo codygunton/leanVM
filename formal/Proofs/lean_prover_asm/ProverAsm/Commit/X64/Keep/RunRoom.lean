@@ -70,7 +70,7 @@ theorem keep_run_room (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProv
       (readHeap lanes m0 pin) (JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin) := fun i =>
     hstep _ (hR' (Nat.min_le_right _ _))
   have hmin : ∀ i, Weaker (R (min (i + 1) W)) (R (min i W)) := fun i => hR' (by omega)
-  refine (windows_runIn (R := fun i => R (min i W)) (Stp := Stp) (fun _ => hw _) hmin hp hSr hSm hmc hJF.hole
+  refine (windows_runIn (R := fun i => R (min i W)) (Stp := Stp) (fun _ => hw _) hmin hp hSr hSm (fun _ => hmc.weak (hR' (Nat.zero_le _))) hJF.hole
     hready.hole hfoot.hole (fun i => (hall i).hole) (g 48).toNat (fun i hi => ?_)
     (by rw [Nat.min_eq_left hn]; exact h1.weak (hR' hn)) rfl
     (by rw [Nat.min_eq_left hn]; exact At2.weaken hL fun hp => hp.weak (hR' hn))).bind fun s hs => ?_
