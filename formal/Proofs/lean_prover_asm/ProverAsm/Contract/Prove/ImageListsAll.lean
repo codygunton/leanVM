@@ -168,7 +168,7 @@ theorem proveOnly_sub_all : proveOnly.Sub proveOnlyAll where
     · simp only [proveTables_all t h, true_or, or_true]
     · simp only [h, true_or, or_true]
   parts := List.subset_append_left _ _
-  reads := append_sub (List.Subset.refl _) ((List.subset_append_left _ _).trans (List.subset_append_left _ _))
+  reads := append_sub (List.Subset.refl _) fun _ h ↦ List.mem_append_left _ (List.mem_append_left _ h)
   aligns := fun _ h ↦ List.mem_append_left _ (append_sub proveAligns_all (List.Subset.refl _) h)
   slots s hs := by
     unfold proveOnly at hs
