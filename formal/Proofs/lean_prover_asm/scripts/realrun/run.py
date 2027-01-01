@@ -172,7 +172,7 @@ def save_keys(state):
 def table(name): return [l.rstrip('\n').split('\t') for l in open(f'{R}/{name}')] if os.path.exists(f'{R}/{name}') else []
 
 FREE = ('free: ', 'a statement on the model', 'a contract ')
-OPEN = ('by theorem ', 'the check says true', 'the rest holds', 'holds of the masked state', 'open: ')   # the answers of a check that saw the record
+OPEN = ('by theorem ', 'the check says true', 'the rest holds', 'holds of the masked state', 'holds of the view', 'open: ')   # the answers of a check that saw the record
 
 def line(row, work, thm, ls, state, t, names=()):   # the last field: check_hash
     """The line of rows.tsv. `names`: the row's premises, with the reason of each that no run decides; any other `not checked` was decided on the record, and its row is no pass."""

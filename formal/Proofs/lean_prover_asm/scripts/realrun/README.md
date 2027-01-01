@@ -65,8 +65,9 @@ the thread moves to another processor, some of these bytes change, and no code o
 A premise that no other byte changed since the stop `s1` is about what code writes. Its check reads `s.keepRseq s1` (`RealRun/Rseq.lean`) in place of `s`: the same stop with the blocks' bytes as at `s1`. Use this one mask in every
 row, and do not leave out a whole stack for these bytes.
 
-**The other threads' writes** are not the kernel's: between two stops another worker may run and write its own memory. A premise about one thread's steps does not allow that. Give the later stop `alone := true`: the other threads
-then stand still from `after` to it (FORMAT.md), so the record is of a run in which this thread alone made the steps.
+**The other threads' writes** are not the kernel's: an idle pool may still write a few words after a dispatch's end. The texts on one thread's steps are about a view in which these writes happen at the next dispatch. `Idle.lean` has the one set that
+a check may leave out for it, the thread model's `IdleBytes`, and `offIdle` does it: the recorded state is checked first, then the one without the kernel's writes (`holds of the masked state`), then the view (`holds of the view`). These two are
+`not checked`, never `holds`. A difference outside the set is `FAILS`. `alone := true` holds the other threads still from `after` to the stop (FORMAT.md); use it only where another worker works on a job of its own, and say so in the ghosts.
 
 ## What a record makes true by construction
 
