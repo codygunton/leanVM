@@ -51,14 +51,6 @@ theorem spec_mask_iff {M : Nat → Prop} [DecidablePred M] {e : Int64} {P : Mach
     @Spec (H.mask M) e P Q ↔ ∀ m, P m → Eventually (stepOff M) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ⟨m, e⟩ :=
   forall_congr' fun _ ↦ forall_congr' fun _ ↦ eventually_mask
 
-/-- A run of the thread, from a state with its base, needs no guard: no step changes the base. -/
-theorem eventually_unguard {I P : MachineState → Prop} {s : MachineState} (hb : s.data.fsBase = Host.tp)
-    (h : Eventually (fun st next ↦ st.data.fsBase = Host.tp → I st ∧ _root_.step1 Host.exe st next) P s) :
-    Eventually (fun st next ↦ I st ∧ _root_.step1 Host.exe st next) P s := by
-  induction h with
-  | done s h => exact .done s h
-  | step s mid hs _ ih => exact .step s _ ⟨(hs hb).1, step1_fsBase (hs hb).2⟩ fun t ht ↦ ih t ht.1 (ht.2.trans hb)
-
 /-- **A run of the host with the addresses of `Bad` masked** makes no step from one of them. -/
 theorem eventually_shut {Bad : Int64 → Prop} {P : MachineState → Prop} {s : MachineState} (hb : s.data.fsBase = Host.tp) (h : Eventually (@Host.step (H.mask (AtBad Bad))) P s) :
     Eventually (fun st next ↦ ¬ Bad st.pc ∧ _root_.step1 Host.exe st next) P s :=

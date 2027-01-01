@@ -179,7 +179,7 @@ theorem complete_step {rt : Runtime} (hk : Placed code k) (hp : PreC c) (hHM : H
   by_cases h5 : j = 5
   · subst h5
     have hlt := hp.rnd_xadd hA.p
-    refine .step _ _ (cX_xadd hk hp hA) fun s ⟨gx, hX, hgx⟩ => ?_
+    refine .step _ _ (fun _ ↦ cX_xadd hk hp hA) fun s ⟨gx, hX, hgx⟩ => ?_
     refine Eventually.mono (cXa_step (c := { c with pin := c.arrivePin g }) hk (hp.repin _) hX) fun s h => ?_
     rcases h with ⟨h, -⟩ | ⟨g', h, h21, -, h20, hu, -⟩ | ⟨g', h, -⟩
     · exact .inl ⟨by decide, h⟩

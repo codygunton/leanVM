@@ -43,7 +43,7 @@ variable [Host] {P : MachineState → Prop} {s st : MachineState}
 
 private theorem within_inv {Rd Wr : BitVec 64 → Prop} {d0 : DataMem} (h : Eventually (step1Acc Rd Wr Host.exe) P s) :
     SameOutside d0 s.data.dmem Wr →
-      Eventually (fun s Q ↦ SameOutside d0 s.data.dmem Wr ∧ step1 Host.exe s Q) (fun st ↦ P st ∧ SameOutside d0 st.data.dmem Wr) s := by
+      Eventually (fun s Q ↦ SameOutside d0 s.data.dmem Wr ∧ _root_.step1 Host.exe s Q) (fun st ↦ P st ∧ SameOutside d0 st.data.dmem Wr) s := by
   induction h with
   | done s hp => exact fun h0 ↦ .done _ ⟨hp, h0⟩
   | step s mid hs _ ih =>
@@ -55,7 +55,7 @@ theorem runs_past {Rd Wr : BitVec 64 → Prop} (h : Eventually (step1Acc Rd Wr H
   each_state (within_inv (d0 := s.data.dmem) h fun _ _ ↦ rfl) hr
 
 /-- **Each state of a run that writes only `Wr`** has the other bytes of the start, where the run ends in a state that it does not leave. -/
-theorem runs_within {Rd Wr : BitVec 64 → Prop} (h : Eventually (step1Acc Rd Wr Host.exe) P s) (hP : ∀ p, P p → step1 Host.exe p (· = p)) (hr : Runs Host.exe s st) :
+theorem runs_within {Rd Wr : BitVec 64 → Prop} (h : Eventually (step1Acc Rd Wr Host.exe) P s) (hP : ∀ p, P p → _root_.step1 Host.exe p (· = p)) (hr : Runs Host.exe s st) :
     SameOutside s.data.dmem st.data.dmem Wr := by
   rcases runs_past h hr with h | ⟨p, ⟨hp, h⟩, hr⟩
   · exact h
@@ -63,8 +63,8 @@ theorem runs_within {Rd Wr : BitVec 64 → Prop} (h : Eventually (step1Acc Rd Wr
     exact h
 
 /-- **Each state of a run that does not start a step at `ExitAt M`** is not there, or it is the last state. -/
-theorem runs_off {M : Nat → Prop} (h : Eventually (stepOff M) P s) (hP : ∀ p, P p → step1 Host.exe p (· = p)) (hr : Runs Host.exe s st) : ¬ ExitAt M st.pc ∨ P st := by
-  rcases each_state (I := fun s ↦ ¬ ExitAt M s.pc) h hr with h | ⟨p, hp, hr⟩
+theorem runs_off {M : Nat → Prop} (hb : s.data.fsBase = Host.tp) (h : Eventually (stepOff M) P s) (hP : ∀ p, P p → _root_.step1 Host.exe p (· = p)) (hr : Runs Host.exe s st) : ¬ ExitAt M st.pc ∨ P st := by
+  rcases each_state (I := fun s ↦ ¬ ExitAt M s.pc) (eventually_unguard hb h) hr with h | ⟨p, hp, hr⟩
   · exact .inl h
   · rw [runs_fixed hr (hP p hp)]
     exact .inr hp

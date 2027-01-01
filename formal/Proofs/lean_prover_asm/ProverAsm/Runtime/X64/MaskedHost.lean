@@ -283,6 +283,14 @@ theorem eventually_guarded {Bad P : MachineState → Prop} (hB : ∀ st, Bad st 
   | done s hp => exact .done _ hp
   | step s mid hs _ ih => exact .step _ mid (fun ht ↦ ⟨fun hb ↦ (hs ht).1 (hB s hb), (hs ht).2⟩) ih
 
+/-- A run of the thread, from a state with its base, needs no guard: no step changes the base. -/
+theorem eventually_unguard {I P : MachineState → Prop} {s : MachineState} (hb : s.data.fsBase = Host.tp)
+    (h : Eventually (fun st next ↦ st.data.fsBase = Host.tp → I st ∧ _root_.step1 Host.exe st next) P s) :
+    Eventually (fun st next ↦ I st ∧ _root_.step1 Host.exe st next) P s := by
+  induction h with
+  | done s h => exact .done s h
+  | step s mid hs _ ih => exact .step s _ ⟨(hs hb).1, step1_fsBase (hs hb).2⟩ fun t ht ↦ ih t ht.1 (ht.2.trans hb)
+
 /-- The direction flag's premise goes to the masked host. -/
 theorem DfKept.mask (h : DfKept) : @DfKept (H.mask M) := fun s Q hs ↦ by
   rcases step_mask hs with ⟨-, hq, hs⟩ | hs
