@@ -631,6 +631,12 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {σ' :
       simp only [Scratches.blocks, List.mem_map, List.mem_range] at hbs
       obtain ⟨i, hi, he⟩ := hbs
       exact hne i hi he.symm).live
+  -- The workers' numbers, kept since the entry (`CallSince.ids`); with fewer than two threads there are none.
+  have hids : WorkerIdsSet T wp sc.tbs m'.dmem := by
+    by_cases hT : 2 ≤ T
+    · have e : ∀ i < T, σ.tls i = sc.tbs i := fun i hi ↦ (h.ready.1.2.2.2.1 i hi).2.2.2.2.1
+      exact ((hsi hT).ids (h.ready.2.2.2.2.congr_tbs fun i hi ↦ (e i hi).symm)).congr_tbs e
+    · exact fun i h0 hi ↦ absurd hi (by omega)
   refine ⟨lines', ⟨⟨hinv, hla, hgot⟩, fun b hb hs _ ↦ hlive b hb hs,
       ⟨⟨hD.pub.topo, fun hT ↦ by have hp := hD.pool hT; rw [hX] at hp; exact hp,
         hD.pub.cellW, hD.tls,
@@ -644,7 +650,7 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {σ' :
           fun i h0 hi ↦ by rw [hthr.1]; exact (h.ready.2.2.2.1 hT).2.1 i h0 hi,
           fun q hr ↦ have H := (h.ready.2.2.2.1 hT).2.2 q hr
             ⟨fun hq ↦ (poolMem_since hT (hsi hT) hq).elim H.1 fun hs ↦ H.2 (.inl hs),
-              fun hq ↦ H.2 (ProverAsm.Runtime.lateMem_threads hthr hq)⟩⟩⟩,
+              fun hq ↦ H.2 (ProverAsm.Runtime.lateMem_threads hthr hq)⟩⟩, hids⟩,
       fun q hq ↦ poolMem_thr hq.1 (hsi hq.1) hq,
       fun i hi q hq ↦ .inl (hlines i hi q hq), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_, hthr⟩, hsv, hdf,
     fun p hp ↦ hso p fun hc ↦ hp ?_⟩

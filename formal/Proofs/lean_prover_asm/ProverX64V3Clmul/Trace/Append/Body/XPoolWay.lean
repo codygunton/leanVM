@@ -77,7 +77,11 @@ theorem PoolWayNew.of_release (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.
     unfold InRange poolWorkers at *
     bv_omega
   refine
-    { since := w.since.trans (CallSince.write hk anw fun q hq ↦ hs q (hq.elim wkOff arrOff))
+    { since := w.since.trans (CallSince.write hk anw (fun q hq ↦ hs q (hq.elim wkOff arrOff)) fun q ⟨i, h0, hi, hx⟩ ↦
+        -- a worker's `WORKER_ID` is late memory, off the pool
+        hs q fun hw ↦ by
+          rw [w.since.threads.1, (E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+          exact (E.ready.2.2.1 hT q (Or.inr ⟨i, h0, hi, hx⟩)).1 (inP hw))
       live := w.live
       new := w.new
       workers := w.workers.of_agree fun i hi ↦

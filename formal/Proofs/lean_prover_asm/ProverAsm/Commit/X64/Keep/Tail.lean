@@ -404,9 +404,11 @@ theorem memcpy_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     (fun q hw => ⟨Prot.not_own hrt1 (hprot q hw), not_poolReads_of h hS8 hrt1.2.2.2.1
       (hw.elim (fun h1 => .inr (.inr (slotW_frame (o := 480) (n := 328) (by decide) h1)))
         fun h1 => .inr (.inl (hbel q h1)))⟩)
-    fun l hl i hi hw => hw.elim
+    (fun l hl i hi hw => hw.elim
       (fun h1 => hF.gotApart l hl i hi (hF.inFrag_slot (show 480 + 328 ≤ 2888 by decide) h1))
-      fun h1 => (got_off h hl (inRange_add _ hi)).2.2 (hbel _ h1)
+      fun h1 => (got_off h hl (inRange_add _ hi)).2.2 (hbel _ h1))
+    fun q ⟨i, _, hi, hin⟩ hw => not_used h hS8 (.inr (.inl ⟨i, hi, .inr hin⟩))
+      (hw.elim (fun h1 => .inr (.inr (slotW_frame (o := 480) (n := 328) (by decide) h1))) fun h1 => .inr (.inl (hbel q h1)))
   have hcopy : CopyAt m0 st2.data.dmem := fun i hi => by
     have hd : InRange (frameAt m0 480) 328 (frameAt m0 480 + BitVec.ofNat 64 i) := inRange_add _ hi
     have hs : InRange (frameAt m0 1344) 328 (frameAt m0 1344 + BitVec.ofNat 64 i) := inRange_add _ hi

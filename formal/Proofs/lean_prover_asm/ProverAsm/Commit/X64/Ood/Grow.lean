@@ -453,7 +453,7 @@ theorem res_call {rt' : Runtime} {Stp : MachineState → Prop} {B : Nat → Prop
       st1.data st2.data := by
     refine DispatchRt.of_rtPostRel hpost (fun _ h0 => h0) hD.2.2.1 (fun q hq _ hw' => ?_) (fun b hb hsb => ?_)
       (fun q hq ⟨r, hr, hin⟩ => ?_) (fun i h0' hi hb => ?_) (fun b hb hn => (hswap b).mpr (.inl ⟨hb, hn⟩))
-      (fun b hb hnb q hq => ?_) (fun q hq => ?_)
+      (fun b hb hnb q hq => ?_) (fun q hq => ?_) fun q hq hw' => ?_
     · have hq0 := poolReads_back hD hq
       have ho := reads_late_off h hq0
       rcases hw' with hw' | hw' | hw' | ⟨r, hr, hin⟩
@@ -519,6 +519,16 @@ theorem res_call {rt' : Runtime} {Stp : MachineState → Prop} {B : Nat → Prop
       · exact .inr (.inl h1)
       · exact absurd hq (hvno q ⟨_, List.mem_singleton_self _, h1⟩)
       · exact .inr (.inr h1)
+    · -- a worker's `WORKER_ID` is off the fragment's memory (`Fragment.idMem_off`)
+      have ho := Fragment.idMem_off hF hq
+      rcases hw' with hw' | hw' | ⟨r, hr, hin⟩
+      · exact ho.2.1 (Fragment.callee_scratchRet hstk hSr hrsp
+          (ProverAsm.Transcript.X64Tier.InRange.mono hw' (Nat.le_add_right _ _)))
+      · rw [hrdi] at hw'
+        exact ho.2.2 ⟨_, List.mem_append_left _ hpsM,
+          ProverAsm.Transcript.X64Tier.InRange.of_off (m := 288) hw' (by decide) hnwPs⟩
+      · rw [hob r hr] at hin
+        exact ho.2.2 ⟨_, List.mem_append_left _ hbufM, hin⟩
   have hDall : DispatchRt rt' σ0 σ' pool wp cell T sc [(buf, cap)] lines m0 st2.data :=
     (hD.trans_live hD2 (hk.off.mono fun _ h0 => .inl (rtMem_of_rtL h0)) fun b hb hns hnf => (hswap b).mpr
       (.inl ⟨hD.2.1 b hb hns List.not_mem_nil,

@@ -279,13 +279,18 @@ theorem at_open (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T p
         (BarFix.self _)
     tls := ProverX64V3Clmul.Mle.FillTab.TlsScratch.of_sameOutside W.tls R.kept hW fun i hi q hq hin ↦
         (hoff q hin).2.2 i hi (.inl hq)
-    since := W.since.trans (CallSince.write R.kept hanw fun q hq ↦ by
+    since := W.since.trans (CallSince.write R.kept hanw (fun q hq ↦ by
       rcases hq with hq | hq
       · obtain ⟨i, hi, rfl⟩ := inRange_split hq
         rw [add_ofNat_add]
         exact R.words _ (by unfold poolWorkers; omega) (by unfold poolWorkers; omega)
       · exact keep q (fun hx ↦ not_apart hpnw hanw hx hq PP.workers) fun hx ↦ (hpb q (.inl (.inl ⟨hT, .inr
             (.inl hq)⟩))).1 (hWf hx))
+      fun q ⟨i, h0, hi, hx⟩ ↦ by
+        -- a worker's `WORKER_ID`: late memory, off the pool, and a byte of the pool's threads, off the stack
+        rw [(W.tls i hi).2.2.2.2.1] at hx
+        exact keep q (E.ready.2.2.1 hT q (Or.inr ⟨i, h0, hi, hx⟩)).1 fun hy ↦
+          (hpb q (.inr (.inl ⟨i, hi, .inr hx⟩))).1 (hWf hy))
     fixed := fun q hq ↦ (keep q (np hq) fun hx ↦ (st hq).2.2 (hWf hx)).trans (fx hq)
     workers := wP (by decide) (by unfold poolWorkers; omega) hidle.workers
     len := wP (by decide) (by unfold poolWorkersLen; omega) hidle.len
