@@ -271,6 +271,9 @@ theorem Opened.drainEntry {m0 : MachineData} {o : MachineState} (hO : Opened X c
   · have hr : k + X.ret = k + (c.poCtx X S σ.thr o.data).C.call + 1 := (Nat.add_assoc k X.cert.call 1).symm
     have hq := Open.quietOpen_view (K := c.poCtx X S σ.thr o.data) (S := S) (slot := slot) (priv := fun _ => False)
       hfrag hOk hX.check hX.fixed hpc hSat rfl rfl (Nat.le_trans hbud (Nat.le_add_right _ _)) hal
+      (by
+        show (rspOf c.m0 - BitVec.ofNat 64 608 + 8#64).toNat % 16 = 0
+        rw [BitVec.toNat_add, BitVec.toNat_sub]; have := hp.align; simp only [BitVec.toNat_ofNat]; omega)
       (fun q ⟨o, ho, _⟩ => absurd ho (hX.rd_off o))
       (fun q => ⟨False.elim, fun ⟨o, ho, _⟩ => absurd ho (hX.wr_off o)⟩) hO.shut
     rw [← hr] at hq

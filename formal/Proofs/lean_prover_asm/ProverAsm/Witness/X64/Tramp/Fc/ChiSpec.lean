@@ -129,7 +129,7 @@ theorem fcChi_spec (hp : Placed fcCode k) : FcChiSpec rt k := by
     · exact hm1.regs .r10 _ p10
   have hkeep1 : ∀ r ∈ [Reg64.rbx, .rbp, .r14], reg s1.data r = reg m r := fun r hr ↦
     hm1.regs r _ (pkeep r hr)
-  have hdf1 : s1.data.df = false := hm1.df.trans hdf.2
+  have hdf1 : s1.data.df = false := hm1.df.trans hdf
   have hptr : ∀ o : Int, (Sym.ptr 0 o).eval pEnv = f + BitVec.ofInt 64 o := fun o ↦ by
     show pEnv.base 0 + _ = _
     rw [Env.base_eq (env := pEnv) (b := f) (n := fcFrameBytes) rfl]

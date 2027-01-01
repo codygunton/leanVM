@@ -167,7 +167,7 @@ theorem rtPre : RtPre rt (tlmStack 0) σ0 mW := by
   · intro l hl i hi hs
     have := runtimeSyms_idxOf_lt l hl
     have hg := toNat_gotAddr gotAddr_dW (by decide) hl
-    have hr : (rspOf mW).toNat = 131072 := by decide
+    have hr : (rspOf mW).toNat = 131080 := by decide
     simp only [scratchRet, InRange, BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat, hg, hr,
       tlmStack, tlmFrame] at hs
     omega
@@ -197,7 +197,7 @@ theorem tlm_pre : TlmPre rt 0 σ0 1 (fun _ ↦ 0x7000) 0x100 (fun _ ↦ (0x40, 0
     have hpr := toNat_of_inRange hp hb.1
     refine ⟨fun hs ↦ ?_, fun h ↦ h, gotApart_at gotAddr_dW (a := p) (n := 1) (by have := p.isLt; omega)
       (by decide) (Or.inl (by omega)), fun i hi hs ↦ ?_⟩
-    · have hr : (rspOf mW).toNat = 131072 := by decide
+    · have hr : (rspOf mW).toNat = 131080 := by decide
       simp only [scratchRet, InRange, BitVec.toNat_sub, BitVec.toNat_ofNat, hr, tlmStack, tlmFrame] at hs
       omega
     · obtain rfl : i = 0 := by omega
@@ -213,7 +213,7 @@ theorem tlm_pre : TlmPre rt 0 σ0 1 (fun _ ↦ 0x7000) 0x100 (fun _ ↦ (0x40, 0
       have := toNat_of_inRange hs (by decide)
       simp only [scratchCellBytes, show (0x7100 : BitVec 64).toNat = 0x7100 from rfl] at this
       intro hr
-      have hr' : (rspOf mW).toNat = 131072 := by decide
+      have hr' : (rspOf mW).toNat = 131080 := by decide
       simp only [scratchRet, InRange, BitVec.toNat_sub, BitVec.toNat_ofNat, hr', tlmStack, tlmFrame] at hr
       omega
     · simp [InRange, lineBlock] at hs
