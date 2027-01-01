@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.CallImage
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.HrkCalls
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.P05Conclusion
 public import ProverAsm.Model.Segments.EventsFit
 public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
@@ -117,13 +118,14 @@ def proveCallPremises (B : String) : List Premise := contractsOf s!"{B}.contract
   onInput "execute" fun _ D ↦ (LeanVM.Prover.Exec.execute D.x.prog D.x.input D.x.adv).isOk,
   .notChecked "ReplayParts" "a statement on the model: of the statement's executor alone; ProverEnd.replay_of_execute proves it, with Rp, of each of its runs"]
 
-/-- **P.05**, `pool_at_run_masked`: its premises on the state at the call. The states that its conclusion speaks of (the keys `c1:…`) are not checked here. -/
+/-- **P.05**, `pool_at_run_masked`: its premises on the state at the call, and the hypotheses of its conclusion `c1` (`P05Conclusion.lean`):
+checked at the calls that the run makes to POOL's setup, the Once call and drain, else not checked with the reason. -/
 def p05 : Row where
   id := "P.05:pool_at_run_masked"
   thm := "ProverX64V3Clmul.Execute.ExecOnce.pool_at_run_masked"
   work := ["P.05"]
-  stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
-  premises := (proveCallPremises "B").map (Premise.renameTo callKeys)
+  stops := { id := "call", sym := some proveSym, directive := some 0 } :: p05ConclusionStops
+  premises := (proveCallPremises "B").map (Premise.renameTo callKeys) ++ p05ConclusionKeys
 
 /-- **P.09/P.10** (form B), `BuildEach`.
 
