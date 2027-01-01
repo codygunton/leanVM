@@ -43,7 +43,7 @@ end
 
 public section
 
-variable [Host] {k kg kr ka kf N : Nat} {c : Call} {Sc S : Nat} {it : BitVec 64}
+variable [Host] {Stp : MachineState → Prop} {k kg kr ka kf N : Nat} {c : Call} {Sc S : Nat} {it : BitVec 64}
 
 /-- **The message as the closure reads it**, for a pass that reads the lanes. -/
 theorem Pre.laneOk (hp : Pre c) (hrl : ReadsLanes c.T c.a.N c.a.numNtts c.a.start) (hmsg : c.a.msgPtr ≠ 0#64)
@@ -67,20 +67,21 @@ theorem Call.PoolAt.gathered (hk : NativeRustcX64.Placed AdditiveNttF64Transform
     (hkg : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code kg)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hp : Pre c) (hit : c.ItOk it)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hok : StopsOk Stp)
+    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st) (hp : Pre c) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
     (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (ht : c.ScratchTls it)
     (hS : S + drainFrame + 624 ≤ c.S) (hroom : c.rt.budget + 640 ≤ S) (hN : c.rt.budget + N ≤ S)
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hT : LoopCalls kg N)
     (hmsg : c.a.msgPtr ≠ 0#64) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.PoolAt Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ ev tb stream σ m,
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ ∃ ev tb stream σ m,
       NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧ c.runInv ev tb stream s.data.dmem ∧
         c.Gathered it k S ev tb stream σ s.data.dmem m st) s := by
   obtain ⟨σ, -, h⟩ := Call.PoolAt.site hp hSc hsh hs hA
   obtain ⟨ev, tb, stream, hNt, hI, hal, htl⟩ := Call.PoolAt.inv hp hit harg hSc hin ht hA
   refine (h.to_drain hk passSite_ok hp hs hs.vt hS (by omega) hA.pc).bind fun o ⟨_, E⟩ => ?_
-  have hDA := E.dispatchAt hk passSite_ok hp hs hs.vt hS h
+  have hDA := E.dispatchStop hok hk passSite_ok hp hs hs.vt hS h
   have hout : Host.addrOf (k + passSite.ret + passSite.out) = Host.addrOf (k + 678) :=
     congrArg (fun i => Host.addrOf i) (Nat.add_assoc k 660 18)
   -- the window at `drain`'s entry
@@ -93,7 +94,7 @@ theorem Call.PoolAt.gathered (hk : NativeRustcX64.Placed AdditiveNttF64Transform
     (Nat.le_of_lt_succ (ProverAsm.Commit.X64.Keep.planFit_lt (by decide)))
   refine (dispatch_tasks (y := c.gjob ev tb stream) hd hDA hkg hkr hka hkf hT
     (hp.laneOk hA.p.1.1.plan.2.2.2.2.2.2.2.2.2 hmsg ev tb hal) rfl hp.passGp_ok hg hroom hN hnw
-    (fun i hi => (hwin _ (ProverAsm.Runtime.inRange_ofLt hi)).mapped) (fun _ h => h) fun stk mem P => ?_).mono
+    (fun i hi => (hwin _ (ProverAsm.Runtime.inRange_ofLt hi)).mapped) hnull fun stk mem P => ?_).mono
     fun st h' => h'.imp_right fun ⟨h1, h2, h3, h4, h5⟩ =>
       ⟨ev, tb, stream, σ, _, hNt, hI, h1.trans hout, h2, h3, ⟨o, E⟩, h4, h5⟩
   exact E.gsite h hp hs hin ht htl hS (by omega) hNt hI (fun q ⟨_, ho, _⟩ => absurd ho List.not_mem_nil) rfl

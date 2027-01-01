@@ -70,6 +70,40 @@ theorem WholeParts.tlsStack {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64} {o
   have := H.replTls
   omega
 
+/-- **The stops of a run of `transform`** are in `Stp`: those of a refused `posix_memalign` in the claims, and those
+of the sink's calls, `StpS`. -/
+structure TransformStops (Stp StpS : MachineState → Prop) : Prop where
+  ok : StopsOk Stp
+  grow : ∃ kf, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf ∧
+    ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st
+  sink : ∀ st, StpS st → Stp st
+
+/-- Each stop entry may be a stop. -/
+theorem TransformStops.atStop (h : ∃ kf, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) :
+    TransformStops AtStop AtStop where
+  ok := stopsOk_atStop
+  grow := h.imp fun _ h => ⟨h, fun _ h => (h.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).atStop⟩
+  sink _ h := h
+
+/-- **The named stops**: a refused `posix_memalign` of `finish_grow`, placed at `kf`, and the sink's refused calls. -/
+theorem TransformStops.named {kf : Nat} {calls : List LibSite}
+    (h : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hc : AllocExits calls) :
+    TransformStops (ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf ++ calls)) (ClaimNull calls) where
+  ok := claimNull_ok fun s hs => (List.mem_append.mp hs).elim
+    (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits s) (hc s)
+  grow := ⟨kf, h, fun _ h => h.mono fun _ hs => List.mem_append_left _ hs⟩
+  sink _ h := h.mono fun _ hs => List.mem_append_right _ hs
+
+/-- **`TransformSpecOnce` with the stops `Stp`**, for a sink with the stops `StpS`. -/
+def TransformSpecOnceTo (Stp StpS : MachineState → Prop) (Bad : BitVec 64 → Prop) (rt : Runtime) (S Ss : Nat)
+    (cell tb : BitVec 64) (off : Nat) : Prop :=
+  ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J H, sc.tbs 0 = tb → sc.off = off →
+    ProverAsm.Commit.X64.Keep.Sink.SinkSpecTo StpS rt Ss a.sink j J H → j.Steps → j.Composes J H →
+    (∀ p, InRange a.w (8 * (a.windowRows * a.numNtts)) p → ¬ j.Fresh p) →
+    ProverAsm.Contract.Commit.Room.SpecVia Stp (Kraken.label! transformLabel)
+      (ProverAsm.Contract.Commit.TransformPreOnceTo StpS Bad Host.exe rt S Ss σ T pool wp cell sc a j J H)
+      fun m m' => TransformPost rt S σ T pool wp cell sc a j H m m' ∧ HoleKept m m'
+
 /-- `WholeParts` for the call `c`. -/
 abbrev Call.Parts (c : Call) (Ss k Sc St Sg Sr : Nat) : Prop :=
   WholeParts c.rt c.S Ss c.cell (c.sc.tbs 0) c.sc.off k Sc St Sg Sr
@@ -82,9 +116,9 @@ def Call.Returned (c : Call) (st : MachineState) : Prop :=
 
 /-- **The deep pass inline** (`Call.Parts.deepOpen` proves it): the call of the task closure on
 the caller's thread (1149) ends at 1156, after the sink's last call, or at a stop. -/
-structure Call.DeepOpen (c : Call) (k : Nat) (it : BitVec 64) : Prop where
+structure Call.DeepOpen (c : Call) (Stp : MachineState → Prop) (k : Nat) (it : BitVec 64) : Prop where
   inline : ∀ ls σ (s : MachineState), c.DeepSet it ls σ s.data → s.pc = Host.addrOf (k + 1149) →
-    (c.a.windowRows / 2 ^ c.a.blockLog c.T < 2 ∨ c.T = 1) → Eventually (step1 Host.exe) (fun st => AtStop st ∨
+    (c.a.windowRows / 2 ^ c.a.blockLog c.T < 2 ∨ c.T = 1) → Eventually (step1 Host.exe) (fun st => Stp st ∨
       st.pc = Host.addrOf (k + 1156) ∧ reg st.data .rbx = it ∧ ∃ bs ls' σ', c.EndAt it true bs ls' σ' st.data) s
 
 end

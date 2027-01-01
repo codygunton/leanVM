@@ -27,12 +27,12 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The dispatch of one worker** for the pass's claim entered at `e`, `S` bytes of stack for it. -/
-abbrev Call.gldisp [Kraken.Labels] (c : Call) (S : Nat) (σ : RtState) (e : MachineData) : Disp :=
-  loneDisp c.rt S c.sc.tbs c.sc.off c.passJob c.cell σ c.sc.lines e
+abbrev Call.gldisp [Kraken.Labels] (c : Call) (Stp : MachineState → Prop) (S : Nat) (σ : RtState) (e : MachineData) : Disp :=
+  loneDisp c.rt S c.sc.tbs c.sc.off c.passJob c.cell σ c.sc.lines e Stp
 
 /-- **After the closure's return** (729), `s` the state at 728 and `e` the closure's entry: what the call keeps, the
 record at the entry, and the claim's end. -/
-structure Call.LaneRet [Host] (c : Call) (it : BitVec 64) (k S : Nat) (ev tb : BitVec 64) (stream : Bool) (σ : RtState)
+structure Call.LaneRet [Host] (c : Call) (Stp : MachineState → Prop) (it : BitVec 64) (k S : Nat) (ev tb : BitVec 64) (stream : Bool) (σ : RtState)
     (r12 : BitVec 64) (s : DataMem) (e : MachineData) (st : MachineState) : Prop where
   late : c.LateP it σ c.sc.lines e.dmem
   ret : retOf e = Host.addrOf (k + 729)
@@ -40,7 +40,7 @@ structure Call.LaneRet [Host] (c : Call) (it : BitVec 64) (k S : Nat) (ev tb : B
   layers : reg e .r12 = r12
   kept : Kept s e.dmem
   same : SameOutside s e.dmem (InRange c.fbase 8)
-  fin : LoneEnd (c.gldisp S σ e) c.T (c.gjob ev tb stream).W ((c.gjob ev tb stream).Q e.dmem) ⟨0, c.passStep / 8, 0⟩ e
+  fin : LoneEnd (c.gldisp Stp S σ e) c.T (c.gjob ev tb stream).W ((c.gjob ev tb stream).Q e.dmem) ⟨0, c.passStep / 8, 0⟩ e
     st
 
 end
@@ -48,13 +48,13 @@ end
 public section
 
 section
-variable [Host] {k ka kf kg kr ks kl k0 k1 k2 kt S Sc : Nat} {c : Call} {it ev tb : BitVec 64} {stream : Bool}
+variable [Host] {Stp : MachineState → Prop} {k ka kf kg kr ks kl k0 k1 k2 kt S Sc : Nat} {c : Call} {it ev tb : BitVec 64} {stream : Bool}
   {σ : RtState} {e : MachineData} {g : Nat → BitVec 64}
 
 /-- **The closure's site at its entry**, for the claim of all tasks. -/
-theorem Call.lane_site (H : c.PassEnv it k S) (L : c.LateP it σ c.sc.lines e.dmem)
+theorem Call.lane_site (H : c.PassEnv Stp it k S) (L : c.LateP it σ c.sc.lines e.dmem)
     (hsp : rspOf e = c.fbase) (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N)
-    (hI : (c.gjob ev tb stream).Inv e.dmem) : Site (c.gldisp S σ e) (c.gjob ev tb stream) := by
+    (hI : (c.gjob ev tb stream).Inv e.dmem) : Site (c.gldisp Stp S σ e) (c.gjob ev tb stream) := by
   have hp := H.pre
   have hS := H.stack
   have hin := H.inl
@@ -75,7 +75,7 @@ theorem Call.lane_site (H : c.PassEnv it k S) (L : c.LateP it σ c.sc.lines e.dm
   obtain ⟨ev', tb', hN', -, -, hIn⟩ := hp.inputs hin
   obtain ⟨rfl, rfl⟩ := ntt_unique hN hN'
   have inp := fun {q : BitVec 64} (hq : InRegions (c.inRs ev tb) q) =>
-    L.core.lone_byte (job := c.passJob) hp hs hS hsp (.inl (hstk q (hIn q hq).1)) (hp.input_pool hN hq).1
+    L.core.lone_byte (Stp := Stp) (job := c.passJob) hp hs hS hsp (.inl (hstk q (hIn q hq).1)) (hp.input_pool hN hq).1
       (hIn q hq).2.2.1 (not_gone (hIn q hq).2.1 (hIn q hq).2.2.2.2.2.2 (hIn q hq).2.2.2.1) (hIn q hq).2.2.2.1
       (hIn q hq).2.2.2.2.2.2
   have tls : ∀ q, TlsByte q → e.dmem.get? q = c.m0.dmem.get? q := fun q hq => L.same hp (ht.far hq)
@@ -86,12 +86,12 @@ theorem Call.lane_site (H : c.PassEnv it k S) (L : c.LateP it σ c.sc.lines e.dm
   · rcases hq with (hq | ⟨l, hl', hq⟩) | hq
     · rcases greads_cases hp hq with ⟨hq, h88⟩ | hq | hq
       · have hst := hp.fr_stk hq
-        exact L.core.lone_byte (job := c.passJob) hp hs hS hsp (.inr (by rw [hsp]; omega))
+        exact L.core.lone_byte (Stp := Stp) (job := c.passJob) hp hs hS hsp (.inr (by rw [hsp]; omega))
           (fun hx => (hp.pool_off hx).1 hst) (hp.stk_got hst) (hp.stk_gone hs hst) (fun hx => hs.scr q hx hst)
           (hp.stk_some hst)
       · exact inp hq
       · have hF := ht.far hq
-        exact L.core.lone_byte (job := c.passJob) hp hs hS hsp (.inl (hstk q hF.stack)) (ht.pool q hq) (ht.got q hq)
+        exact L.core.lone_byte (Stp := Stp) (job := c.passJob) hp hs hS hsp (.inl (hstk q hF.stack)) (ht.pool q hq) (ht.got q hq)
           (not_gone hF.own hF.some hF.scr) hF.scr hF.some
     · have hsym : l ∈ runtimeSyms ∧ l ≠ "__tls_get_addr" := by
         simp only [GJob.gotSyms, List.mem_cons, List.not_mem_nil, or_false] at hl'
@@ -107,15 +107,16 @@ theorem Call.lane_site (H : c.PassEnv it k S) (L : c.LateP it σ c.sc.lines e.dm
     exact R0.unfixed (hstk q h1) (fun hx => hP (.inl (fixed_reads (c := c) (hx.imp_right .inl)))) h3
 
 /-- **The inline call, from 728 to the closure's return.** -/
-theorem Call.InlAt.lone (H : c.PassEnv it k S) (P : NumPlaced ks kl k0 k1 k2 kt)
+theorem Call.InlAt.lone (H : c.PassEnv Stp it k S) (P : NumPlaced ks kl k0 k1 k2 kt)
     (hkg : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code kg)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hSc : Sc + 624 ≤ c.S)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
+    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st) (hSc : Sc + 624 ≤ c.S)
     {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c728 (c.InlAt Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ ev tb stream σ e,
-      c.LaneRet it k S ev tb stream σ (g 83) s.data.dmem e st) s := by
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ ∃ ev tb stream σ e,
+      c.LaneRet Stp it k S ev tb stream σ (g 83) s.data.dmem e st) s := by
   have hp := H.pre
   have hs := H.pub
   obtain ⟨-, stream, hal, henv⟩ := Call.InlAt.env hp H.itOk H.arg hSc hA
@@ -149,7 +150,7 @@ theorem Call.InlAt.lone (H : c.PassEnv it k S) (P : NumPlaced ks kl k0 k1 k2 kt)
       ⟨0, c.passJob.tasks, 0⟩ e :=
     ⟨hdi, by rw [hsi]; rfl, by rw [hdx]; exact hN.2.2.2.2.1, hst, hal8, fun _ _ h => h, hPR.1.2.2.1, trivial, trivial,
       hdf.trans hN.1.df⟩
-  refine (lone_lanes (y := c.gjob ev tb stream) P H.lib hkg hkr hka hkf (hp.laneOk hrl (H.msg hrl) ev tb hal) rfl
+  refine (lone_lanes (y := c.gjob ev tb stream) P H.lib hkg hkr hka hkf hnull (hp.laneOk hrl (H.msg hrl) ev tb hal) rfl
     (Call.lane_site H L hsp hntt hInv) ⟨by show c.rt.budget + 640 ≤ S; omega, (L.core.loneRoom hp hs hS hsp).got, hg,
       GJob.need_fits hg⟩ hroom (by show 0 < c.passStep / 8; omega) hpre h0 L.core.scratch fun w hw _ q hq =>
         ⟨fun hx => ?_, fun hx => hs.scr q (cell_region hw hq) (hp.callee_stk (by omega) hsp hx).1⟩).mono fun st h =>
@@ -158,8 +159,8 @@ theorem Call.InlAt.lone (H : c.PassEnv it k S) (P : NumPlaced ks kl k0 k1 k2 kt)
     List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), hx⟩).2.2.2.1 (cell_region hw hq)
 
 /-- **From the closure's return to the end of the pass**, `s` the state at 728. -/
-theorem Call.LaneRet.tail {s st : MachineState} (h : c.LaneRet it k S ev tb stream σ (g 83) s.data.dmem e st)
-    (H : c.PassEnv it k S)
+theorem Call.LaneRet.tail {s st : MachineState} (h : c.LaneRet Stp it k S ev tb stream σ (g 83) s.data.dmem e st)
+    (H : c.PassEnv Stp it k S)
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c728 (c.InlAt Sc it) g s (rtRel c.σ.own)) :
     Eventually (step1 Host.exe) (c.Tail k it c.a.start 3) st := by
   have hp := H.pre
@@ -203,34 +204,34 @@ theorem Call.LaneRet.tail {s st : MachineState} (h : c.LaneRet it k S ev tb stre
     exact (hm q).trans ((L.lone_regs H h.rsp F rfl hW hq h8).trans (h.same q h8))
 
 /-- **The first pass on the inline path, from 728 to its end** (452), for a lane-major message. -/
-theorem Call.InlAt.tail (H : c.PassEnv it k S) (hSc : Sc + 624 ≤ c.S) {s : MachineState}
+theorem Call.InlAt.tail (H : c.PassEnv Stp it k S) (hSc : Sc + 624 ≤ c.S) {s : MachineState}
     (hA : c.Lands k c728 (c.InlAt Sc it) s) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ c.Tail k it c.a.start 3 st) s := by
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ c.Tail k it c.a.start 3 st) s := by
   obtain ⟨g, hA⟩ := hA
   obtain ⟨kg, hkg⟩ := H.run
   obtain ⟨kr, hkr⟩ := H.register
   obtain ⟨ka, hka⟩ := H.alloc
-  obtain ⟨kf, hkf⟩ := H.finish
+  obtain ⟨kf, hkf, hnull⟩ := H.finish
   obtain ⟨_, _, _, _, _, _, P⟩ := H.num
-  refine (Call.InlAt.lone H P hkg hkr hka hkf hSc hA).bind fun st h => ?_
+  refine (Call.InlAt.lone H P hkg hkr hka hkf hnull hSc hA).bind fun st h => ?_
   rcases h with h | ⟨ev, tb, stream, σ, e, h⟩
   · exact .done _ (.inl h)
   · exact (h.tail H hA).mono fun _ h => .inr h
 
 /-- **The first pass, for a lane-major message**, from the return of `__tls_get_addr` (439) to its end (452). -/
-theorem Call.lanes_pass (H : c.PassEnv it k S) (hSc : Sc + 624 ≤ c.S) {tb : BitVec 64}
+theorem Call.lanes_pass (H : c.PassEnv Stp it k S) (hSc : Sc + 624 ≤ c.S) {tb : BitVec 64}
     (he : it = tb + addrOf inTaskDtpoffLabel) {s0 s : MachineState}
     (hA : c.AfterTls k Sc tb s0 s) (hb : WordAt s.data.dmem it 1 0) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ c.Tail k it c.a.start 3 st) s := by
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ c.Tail k it c.a.start 3 st) s := by
   refine (Call.to_dispatch H.pre H.code H.itOk H.arg hSc he hA hb).bind fun s1 h1 => ?_
   rcases h1 with h1 | ⟨g, h1⟩
   · exact Call.InlAt.tail H hSc h1
   · obtain ⟨kg, hkg⟩ := H.run
     obtain ⟨kr, hkr⟩ := H.register
     obtain ⟨ka, hka⟩ := H.alloc
-    obtain ⟨kf, hkf⟩ := H.finish
+    obtain ⟨kf, hkf, hnull⟩ := H.finish
     obtain ⟨_, _, _, _, _, _, P⟩ := H.num
-    exact Call.PoolAt.tail P H.code hkg hkr hka hkf H.pre H.itOk H.arg hSc H.offShared H.pub H.inl H.tls H.caller
+    exact Call.PoolAt.tail P H.code hkg hkr hka hkf H.ok hnull H.pre H.itOk H.arg hSc H.offShared H.pub H.inl H.tls H.caller
       H.callerPool H.pool H.room H.drain (H.msg h1.p.1.1.plan.2.2.2.2.2.2.2.2.2) h1
 
 end

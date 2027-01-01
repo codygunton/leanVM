@@ -81,12 +81,12 @@ end
 public section
 
 section
-variable [Host] {k S Ss : Nat} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
+variable [Host] {Stp StpS : MachineState → Prop} {k S Ss : Nat} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
   {Bad : BitVec 64 → Prop} {bs : List Nat} {f : Bool}
 
 /-- **The job's bytes and `Fresh`** are none of the pool's bytes, and not on the call's stack. -/
 theorem Pre.job_off (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hT : 2 ≤ c.T) {q : BitVec 64}
     (hq : PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q ∨ scratchRet c.m0 c.S q) :
     ¬ (JobByte c.J c.H c.m0.dmem q ∨ c.j.Fresh q) := by
@@ -183,7 +183,7 @@ theorem Pre.res_off (hp : Pre c) {q : BitVec 64} (hq : InRange (reg c.m0 .rdi) 4
 
 /-- `HandW` is off the bytes that a ready pool fixes. -/
 theorem Pre.fixed_offH (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hsh : c.OffShared it) (hin : c.InlShared it) {q : BitVec 64} (hq : PoolFixed c.T c.wp c.cell q) :
     ¬ c.HandW it q := fun hx => by
   have hr : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := fixed_reads hq
@@ -197,7 +197,7 @@ theorem Pre.fixed_offH (hp : Pre c)
 
 /-- **From 1418 to the return**, after the sink's last call: `IN_TASK` is clear, and RDX is `deep_start`. -/
 theorem Call.EndAt.toReturn (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hit : c.ItOk it) (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (hc : c.CallerOff it)
     (hso : c.SinkOff it) (hC : c.j.Composes c.J c.H) {s : MachineState} (h : c.EndAt it f bs ls σ s.data)
     (h0 : s.data.dmem.get? it = some 0) (hdx : WordAt s.data.dmem (c.fr 64) 8 (reg s.data .rdx).toNat)
@@ -358,7 +358,7 @@ theorem Call.EndAt.toReturn (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
 
 /-- **The same state after a write of `IN_TASK`'s byte alone.** -/
 theorem Call.EndAt.clear (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hit : c.ItOk it) (hs : c.PubShared it) (hin : c.InlShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it)
     (hso : c.SinkOff it) {s s1 : MachineData} (h : c.EndAt it f bs ls σ s) (p2 : rspOf s1 = c.fbase + 8#64)
     (p3 : s1.df = s.df) (p4 : reg s1 .rbp = reg s .rbp) (p6 : Kept s.dmem s1.dmem)
@@ -448,7 +448,7 @@ theorem Call.EndAt.clearEnv {s : MachineData} (h : c.EndAt it f bs ls σ s) (hp 
 
 /-- **From 1414 to the return**, after the sink's last call. -/
 theorem Call.EndAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hit : c.ItOk it) (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (hc : c.CallerOff it)
     (hcp : c.CallerPool it) (hso : c.SinkOff it) (hC : c.j.Composes c.J c.H) {s : MachineState}
     (h : c.EndAt it f bs ls σ s.data) (hitw : WordAt s.data.dmem (c.fbase + BitVec.ofNat 64 8) 8 it.toNat)

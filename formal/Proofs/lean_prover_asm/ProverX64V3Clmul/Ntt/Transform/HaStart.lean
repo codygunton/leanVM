@@ -58,7 +58,7 @@ end
 public section
 
 section
-variable [Host] {k : Nat} {c : Call} {it : BitVec 64} {σ : RtState} {ls : Nat → BitVec 64 × Nat} {d : DataMem}
+variable [Host] {Stp StpS : MachineState → Prop} {k : Nat} {c : Call} {it : BitVec 64} {σ : RtState} {ls : Nat → BitVec 64 × Nat} {d : DataMem}
   {m : MachineData} {Bad : BitVec 64 → Prop} {Sc Ss : Nat}
 
 /-! ## The record -/
@@ -276,7 +276,7 @@ theorem Call.LateM.poolSite {X : PubSite} (h : c.LateM it σ ls m.dmem) (hX : X.
 
 /-- **The job's bytes are the entry's** in the record's memory. -/
 theorem Call.LateM.job_byte (h : c.LateM it σ ls d) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hso : c.SinkOff it) (hC : c.j.Composes c.J c.H) {q : BitVec 64} (hq : JobByte c.J c.H c.m0.dmem q) :
     d.get? q = c.m0.dmem.get? q := by
   have hjo := hP.2.2.2.2.2.2.1
@@ -309,7 +309,7 @@ theorem Call.LateM.job_byte (h : c.LateM it σ ls d) (hp : Pre c)
 
 /-- **At 1246 with two threads or more** the setup is a site of the dispatch. -/
 theorem Call.HandSet.at1246 (h : c.HandSet Ss it ls σ m) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hsh : c.OffShared it) (hin : c.InlShared it) (hs : c.PubShared it) (hv : c.VtOff it handOverVtableLabel)
     (hT : 2 ≤ c.T) : c.HandAt Ss it ls σ m :=
   ⟨h, h.late.poolSite handSite_ok hp hsh hin hs hv
@@ -332,7 +332,7 @@ theorem Call.OverAt.log (h : c.OverAt it ls σ m) : c.a.blockLog c.T = handLog c
 
 /-- **From directive 1160 to the dispatch or the inline loop**, `Sc` bytes of stack for `__tls_get_addr`. -/
 theorem Call.OverAt.start (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hit : c.ItOk it) (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (hc : c.CallerOff it)
     (hcp : c.CallerPool it) (hti : c.InTaskTls it) (hso : c.SinkOff it) (hC : c.j.Composes c.J c.H)
     (hSc : Sc + 624 ≤ c.S) {tb : BitVec 64} (htls : TlsGetAddrSpec c.rt Sc tb) (hplt : PltJmp "__tls_get_addr")

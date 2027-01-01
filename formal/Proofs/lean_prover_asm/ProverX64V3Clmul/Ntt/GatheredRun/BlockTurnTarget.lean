@@ -36,8 +36,8 @@ def C405 [Host] : Prop :=
 
 /-- **The loops of a claim**, in the row's target. -/
 theorem c405 [Host] : Deployment.C4.Target.C405 := by
-  intro k N hk hC D y c m0 γ line len st h hG hL htk hN hstop hco S hen O ht hg hpl hh
-  refine run_data (loop_run hk hC h hG hL htk hN hstop hco S hen O ht hg hpl hh) (.of_inv hg.1.1 fun q hq ↦ ?_)
+  intro k N hk hC D y c m0 γ line len st h hG hL htk hN _ hco S hen O ht hg hpl hh
+  refine run_data (loop_run hk hC h hG hL htk hN hco S hen O ht hg hpl hh) (.of_inv hg.1.1 fun q hq ↦ ?_)
   have hw : jWr D True y.W c m0 γ q → ¬ γ.rt.own q := fun hq ↦ (foot_facts h.ok (h.footOk hG hh) hco S.stk hg hpl hq).2.2.1
   rcases hq with (hq | hq | hq) | hq
   · -- what every claim reads

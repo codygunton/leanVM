@@ -32,14 +32,17 @@ section
 variable [Host]
 
 /-- **What the code from 438 to 820 needs**: the placed code of `transform`, of the closure and of the closure's
-callees, the entry's facts, the caller's memory, `S` bytes of stack for a claim, the C library's contracts on the
+callees, the stops `Stp` of a refused `posix_memalign`, the entry's facts, the caller's memory, `S` bytes of stack for a claim, the C library's contracts on the
 thread's block, and the pool's contract. -/
-structure Call.PassEnv (c : Call) (it : BitVec 64) (k S : Nat) : Prop where
+structure Call.PassEnv (c : Call) (Stp : MachineState → Prop) (it : BitVec 64) (k S : Nat) : Prop where
   code : NativeRustcX64.Placed AdditiveNttF64Transform.code k
   run : ∃ kg, NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code kg
   register : ∃ kr, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr
   alloc : ∃ ka, NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka
-  finish : ∃ kf, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf
+  finish : ∃ kf, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf ∧
+    ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st
+  ok : StopsOk Stp
+  lanes : c.a.numNtts ≤ 4096
   num : ∃ ks kl k0 k1 k2 kt, NumPlaced ks kl k0 k1 k2 kt
   lib : LoneLib c.rt (c.sc.tbs 0)
   pre : Pre c
@@ -81,9 +84,9 @@ def Call.Past (c : Call) (k : Nat) (it : BitVec 64) (st : MachineState) : Prop :
 
 /-- **The inline call of a pass's task closure** (728), for every pass whose source is in the window: a stop, or the end
 of the pass. -/
-def Call.InlRuns (c : Call) (k : Nat) (it : BitVec 64) : Prop :=
+def Call.InlRuns (c : Call) (Stp : MachineState → Prop) (k : Nat) (it : BitVec 64) : Prop :=
   ∀ s inP σ ls st, c.LayerOk s → c.LandsM k c.RtGone (c.Before it s inP σ ls) c728 (c.WInl it s inP) st →
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Tail k it s (winSrc inP).tag st') st
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ c.Tail k it s (winSrc inP).tag st') st
 
 end
 
@@ -92,45 +95,45 @@ end
 public section
 
 section
-variable [Host] {k S : Nat} {c : Call} {it : BitVec 64} {s : Nat} {inP : Bool} {σ : RtState}
+variable [Host] {Stp : MachineState → Prop} {k S : Nat} {c : Call} {it : BitVec 64} {s : Nat} {inP : Bool} {σ : RtState}
   {ls : Nat → BitVec 64 × Nat} {st : MachineState}
 
 /-- The stack of a dispatch. -/
-theorem Call.PassEnv.pool (H : c.PassEnv it k S) : S + drainFrame + 624 ≤ c.S := by
+theorem Call.PassEnv.pool (H : c.PassEnv Stp it k S) : S + drainFrame + 624 ≤ c.S := by
   have := H.stack
   have : drainFrame = 128 := rfl
   omega
 
 /-- **The code's own writes keep the window's words.** -/
-theorem Call.PassEnv.window (H : c.PassEnv it k S) {d d' : DataMem} (hw : SameOutside d d' (c.WD it)) :
+theorem Call.PassEnv.window (H : c.PassEnv Stp it k S) {d d' : DataMem} (hw : SameOutside d d' (c.WD it)) :
     ∀ b < 8 * (c.a.windowRows * c.a.numNtts), d'.get? (c.a.w + BitVec.ofNat 64 b) =
       d.get? (c.a.w + BitVec.ofNat 64 b) :=
   fun _ hb => hw _ fun hx => (H.pre.wd_quiet H.itOk H.inl H.pub H.caller H.callerPool hx).1.window
     (ProverAsm.Runtime.inRange_ofLt hb)
 
 /-- The code's own writes keep the memory before a pass. -/
-theorem Call.PassEnv.before (H : c.PassEnv it k S) : c.Stable it (c.Before it s inP σ ls) :=
+theorem Call.PassEnv.before (H : c.PassEnv Stp it k S) : c.Stable it (c.Before it s inP σ ls) :=
   fun _ _ ⟨h1, h2⟩ hk hw => ⟨h1.write H.pre H.itOk H.inl H.pub H.caller H.callerPool hk hw,
     h2.keep H.pre (H.window hw)⟩
 
 /-- The code's own writes keep the memory between two passes. -/
-theorem Call.PassEnv.done (H : c.PassEnv it k S) : c.Stable it (c.Done it s) :=
+theorem Call.PassEnv.done (H : c.PassEnv Stp it k S) : c.Stable it (c.Done it s) :=
   fun _ _ ⟨σ, ls, h1, h2⟩ hk hw => ⟨σ, ls, h1.write H.pre H.itOk H.inl H.pub H.caller H.callerPool hk hw,
     h2.keep (H.window hw)⟩
 
 /-- **A pass on the pool**, from directive 619 to its end. -/
-theorem Call.PassEnv.pool_pass (H : c.PassEnv it k S) (hl : c.LayerOk s)
+theorem Call.PassEnv.pool_pass (H : c.PassEnv Stp it k S) (hl : c.LayerOk s)
     (h : c.LandsM k c.RtGone (c.Before it s inP σ ls) c619 (c.WPool it s inP) st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Tail k it s (winSrc inP).tag st') st := by
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ c.Tail k it s (winSrc inP).tag st') st := by
   obtain ⟨⟨g, hA⟩, hL, hR⟩ := h
   obtain ⟨kg, hkg⟩ := H.run
   obtain ⟨kr, hkr⟩ := H.register
   obtain ⟨ka, hka⟩ := H.alloc
-  obtain ⟨kf, hkf⟩ := H.finish
+  obtain ⟨kf, hkf, hnull⟩ := H.finish
   obtain ⟨_, _, _, _, _, _, P⟩ := H.num
   have hroom := H.room
-  refine (Call.wPool_gathered H.code hkg hkr hka hkf (P.wide (Nat.le_refl 1824)) H.pre hl H.offShared H.pub H.inl H.tls
-    H.pass H.pool (by omega) (by omega) H.drain hA hL).bind fun st1 h1 => ?_
+  refine (Call.wPool_gathered H.code hkg hkr hka hkf H.ok hnull (P.wide (Nat.le_refl 1824)) H.pre hl H.offShared H.pub H.inl H.tls
+    H.pass H.pool (by omega) (by omega) H.lanes H.drain hA hL).bind fun st1 h1 => ?_
   rcases h1 with h1 | ⟨ev, tb, stream, m, -, -, hS0, hG⟩
   · exact .done _ (.inl h1)
   refine (hG.at452 hS0 hL H.code H.pre hl H.itOk H.arg H.pub H.inl H.caller H.callerPool H.pool (fun _ hq => hq)
@@ -138,9 +141,9 @@ theorem Call.PassEnv.pool_pass (H : c.PassEnv it k S) (hl : c.LayerOk s)
   exact hG.rows hS0 hL H.pre hl H.inl H.pool h4 hR
 
 /-- **A pass**, from its head to its end. -/
-theorem Call.PassEnv.one_pass (H : c.PassEnv it k S) (hI : c.InlRuns k it) (hl : c.LayerOk s)
+theorem Call.PassEnv.one_pass (H : c.PassEnv Stp it k S) (hI : c.InlRuns Stp k it) (hl : c.LayerOk s)
     (h : c.Head k it s inP st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Tail k it s (winSrc inP).tag st') st := by
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ c.Tail k it s (winSrc inP).tag st') st := by
   obtain ⟨σ, ls, h⟩ := h
   refine (Call.wDispatch H.pre H.code hl H.before h).bind fun st1 h1 => ?_
   rcases h1 with h1 | h1
@@ -156,9 +159,9 @@ theorem Call.LayerOk.pos (hl : c.LayerOk s) : 0 < c.gAt s := by
   omega
 
 /-- **From the end of a pass past all the passes.** -/
-theorem Call.PassEnv.passes (H : c.PassEnv it k S) (hI : c.InlRuns k it) : ∀ (n s t : Nat) (st : MachineState),
+theorem Call.PassEnv.passes (H : c.PassEnv Stp it k S) (hI : c.InlRuns Stp k it) : ∀ (n s t : Nat) (st : MachineState),
     planDeepStart c.T c.a.N c.a.numNtts c.a.start - s ≤ n → c.LayerOk s → c.Tail k it s t st →
-      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Past k it st') st
+      Eventually (step1 Host.exe) (fun st' => Stp st' ∨ c.Past k it st') st
   | 0, s, _, _, hn, hl, _ => by
     have := hl.2
     omega
@@ -176,14 +179,14 @@ theorem Call.PassEnv.passes (H : c.PassEnv it k S) (hI : c.InlRuns k it) : ∀ (
       exact .done _ (.inr ⟨s, t, h1⟩)
 
 /-- **All the gathered passes after a transpose**, from the first pass's head. -/
-theorem Call.PassEnv.all (H : c.PassEnv it k S) (hI : c.InlRuns k it) (hl : c.LayerOk s) (h : c.Head k it s inP st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Past k it st') st :=
+theorem Call.PassEnv.all (H : c.PassEnv Stp it k S) (hI : c.InlRuns Stp k it) (hl : c.LayerOk s) (h : c.Head k it s inP st) :
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ c.Past k it st') st :=
   (H.one_pass hI hl h).bind fun st1 h1 => h1.elim (fun h1 => .done _ (.inl h1)) fun h1 =>
     H.passes hI _ s _ st1 (Nat.le_refl _) hl h1
 
 /-- **After the transpose**, from directive 439 to the first pass's head: the record and the transpose's tiles give the
 memory before the pass. -/
-theorem Call.PassEnv.head (H : c.PassEnv it k S) {g : Nat → BitVec 64}
+theorem Call.PassEnv.head (H : c.PassEnv Stp it k S) {g : Nat → BitVec 64}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c439t (fun g d => c.TiledAt it g d ∧ g 47 = g 30) g st
       (rtRel c.RtGone)) (hL : c.Late it σ ls st.data.dmem) :
     Eventually (step1 Host.exe) (c.Head k it c.a.start true) st :=

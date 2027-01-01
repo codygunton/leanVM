@@ -50,7 +50,7 @@ end
 public section
 
 section
-variable [Host] {k : Nat} {c : Call} {it : BitVec 64} {Bad : BitVec 64 → Prop} {Sc Ss : Nat}
+variable [Host] {Stp StpS : MachineState → Prop} {k : Nat} {c : Call} {it : BitVec 64} {Bad : BitVec 64 → Prop} {Sc Ss : Nat}
 
 omit [Host] in
 /-- **The job stays in the frame** in memory that keeps the frame from offset `40` on, but the four bytes at
@@ -190,7 +190,7 @@ theorem Call.AtM.overAt (hp : Pre c) {s : MachineState} (h : c.AtM k it c1160m c
 
 /-- **From directive 1021 to the dispatch or the inline call**, `Sc` bytes of stack for `__tls_get_addr`. -/
 theorem Call.AtM.deepSet (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hit : c.ItOk it) (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (hc : c.CallerOff it)
     (hcp : c.CallerPool it) (hti : c.InTaskTls it) (hso : c.SinkOff it) (hC : c.j.Composes c.J c.H)
     (hSc : Sc + 624 ≤ c.S) {tb : BitVec 64} (htls : TlsGetAddrSpec c.rt Sc tb) (hplt : PltJmp "__tls_get_addr")
