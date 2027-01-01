@@ -1,6 +1,8 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.Position
 import ProverX64V3Clmul.Runtime.Threads.Pool.Park
 import ProverX64V3Clmul.Runtime.Threads.Start.Statement
+import ProverX64V3Clmul.Runtime.Threads.Start.LibCall
+import ProverX64V3Clmul.Runtime.Threads.Pool.Joins
 
 /-!
 # A worker off its loop: its start and its parking (threads, step 2, POOL-SPLIT part 6)
@@ -60,6 +62,99 @@ safe up to every later moment, keeping the pool's two words. -/
 def StartOff (r : Run (arch lib Call Spawn)) (p : BitVec 64) (i : Nat) (sp0 tb wp t : BitVec 64) (x0 num : Nat)
     (n_s : Nat) : Prop :=
   (∀ m < n_s, ¬ Lift.IS r i m) ∧ ∀ M, n_s ≤ M → Start.StartSafeAt r i n_s (WordByte p) sp0 tb p wp t x0 num M
+
+/-! ## The futex wait -/
+
+/-- **Another thread's step leaves thread `i` as it is**, in any mode, but that a wake may wake it; and its buffer. -/
+theorem others_keep_any {S S' : Sys MachineState DataMem Ent G} {i j : Nat} {t : Thr MachineState}
+    (hs : Step (arch lib Call Spawn) j S S') (hji : j ≠ i) (ht : S.thr i = some t) :
+    (S'.thr i = some t ∨ ((∃ a, t.mode = .asleep a) ∧ S'.thr i = some { t with mode := .woken })) ∧
+      S'.buf i = S.buf i := by
+  have hij : i ≠ j := fun h => hji h.symm
+  cases hs with
+  | exec => simp [Sys.set, hij, ht]
+  | execD => simp [Sys.set, hij, ht]
+  | sleep => simp [Sys.set, hij, ht]
+  | spurious => simp [Sys.set, hij, ht]
+  | resume => simp [Sys.set, hij, ht]
+  | wake W _ _ _ _ _ _ hW _ =>
+    by_cases hw : W i
+    · obtain ⟨t', ht', hm⟩ := hW i hw
+      rw [ht] at ht'; cases ht'
+      exact ⟨.inr ⟨⟨_, hm⟩, by simp [hij, hw, ht]⟩, rfl⟩
+    · simp [hij, hw, ht]
+  | spawn jj _ _ _ hj _ =>
+    have hi : i ≠ jj := by intro e; subst e; rw [ht] at hj; cases hj
+    simp [hij, hi, ht]
+
+/-- The return of the pinned futex wait from `m`, the library's state `g` (`FutexWaitIn`'s). -/
+def FutRet (rt : Runtime) (off tb : BitVec 64) (g : G) (m : MachineData) (l : MachineState) : Prop :=
+  Start.LibRet rt Call (fun _ ↦ InRange (tb + off) 4) (fun _ _ ↦ False)
+    (fun g' m m' ↦ g' = g ∧ ((reg m' .rax = 0#64 ∧ ErrnoKept (tb + off) m m') ∨ FutexFailed (tb + off) m')) g g m l
+
+variable (lib Call Spawn) in
+/-- **A move of the pinned futex wait** returns by `FutexWaitIn`, the library's state kept, its entries turning
+memory into the return's. -/
+theorem futex_moves {rt : Runtime} {off : BitVec 64} (hsys : lib (Kraken.label! "syscall"))
+    (hFC : FutexCalls rt Call off) {tb : BitVec 64} {g g' : G} {st : MachineState} {d : DataMem}
+    {l : MachineState} {es : List Ent} (hpc : st.pc = Kraken.label! "syscall") (hpre : FutexWaitPre (view st d).data)
+    (h : Moves (arch lib Call Spawn) tb g (st, d) g' (l, es)) :
+    g' = g ∧ FutRet (Call := Call) rt off tb g (view st d).data l ∧ es.foldl Ent.apply d = l.data.dmem := by
+  obtain ⟨h1, h2⟩ := h
+  have hc0 : Call.call tb g (view st d) _ := h1.elim (fun h ↦ h.2) fun h ↦ absurd (hpc ▸ hsys) h.1
+  obtain ⟨-, -, hiff, -⟩ := (hFC tb g (view st d) hpc).2 hpre
+  have hw := (hiff _).1 hc0
+  exact h2 (fun g'' (le : MachineState × List Ent) ↦ g'' = g ∧
+      FutRet (Call := Call) rt off tb g (view st d).data le.1 ∧ le.2.foldl Ent.apply d = le.1.data.dmem)
+    (.inl ⟨hpc ▸ hsys, (hiff _).2 ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.1, hw.2.2.2.2.2.1,
+      hw.2.2.2.2.2.2.1, fun g'' st' hr es' hes ↦ by
+        obtain rfl := hr.2.2.2.2.2.2.1
+        exact ⟨rfl, hr, hes.1⟩⟩⟩)
+
+/-- **A step of thread `i` at the pinned futex wait** (`syscall` with RDI `202`, RDX `137`, R8 `0`; no
+`pthread_create` there): it sleeps (running, its buffer empty), wakes for no reason (asleep), or returns by
+`FutexWaitIn` (running or woken, its buffer empty), the library's state kept, memory the return's. -/
+theorem futex_step {rt : Runtime} {off : BitVec 64} (hsys : lib (Kraken.label! "syscall"))
+    (hFC : FutexCalls rt Call off)
+    (hns : ∀ tb g st g' st' o, Spawn tb g st g' st' o → st.pc ≠ Kraken.label! "syscall")
+    {S S' : Sys MachineState DataMem Ent G} {i : Nat} {t : Thr MachineState} (ht : S.thr i = some t)
+    (hpc : t.st.pc = Kraken.label! "syscall") (hdi : reg t.st.data .rdi = 202#64) (hdx : reg t.st.data .rdx = 137#64)
+    (h8 : reg t.st.data .r8 = 0#64) (hpre : S.buf i = [] → FutexWaitPre (view t.st S.mem).data)
+    (hs : Step (arch lib Call Spawn) i S S') :
+    (∃ a, t.mode = .run ∧ S.buf i = [] ∧ S' = S.set i { t with mode := .asleep a } S.mem [] S.lib) ∨
+    (∃ a, t.mode = .asleep a ∧ S' = S.set i { t with mode := .woken } S.mem (S.buf i) S.lib) ∨
+    ((t.mode = .run ∨ t.mode = .woken) ∧ S.buf i = [] ∧ ∃ l,
+      S' = S.set i { t with st := l, mode := .run } l.data.dmem [] S.lib ∧
+      FutRet (Call := Call) rt off t.tb S.lib (view t.st S.mem).data l) := by
+  have hwait : (arch lib Call Spawn).wait t.st ≠ none := by
+    simp [arch, hpc, hdi, hdx, h8]
+  have hwake : (arch lib Call Spawn).wake t.st = none := by
+    simp [arch, hpc, hdi, hdx]
+  cases hs with
+  | exec ht' _ _ hw =>
+    rw [ht] at ht'; cases ht'; exact absurd hw hwait
+  | execD ht' hr _ _ hb _ hm hv =>
+    rw [ht] at ht'; cases ht'
+    obtain ⟨rfl, hret, hes⟩ := futex_moves lib Call Spawn hsys hFC hpc (hpre hb) hm
+    refine .inr (.inr ⟨.inl hr, hb, _, ?_, hret⟩)
+    rw [← hv, ← hes, ← hr]; rfl
+  | sleep ht' hr hb _ _ =>
+    rw [ht] at ht'; cases ht'
+    exact .inl ⟨_, hr, hb, rfl⟩
+  | wake W ht' _ _ hw =>
+    rw [ht] at ht'; cases ht'; rw [hwake] at hw; cases hw
+  | spurious ht' hm =>
+    rw [ht] at ht'; cases ht'
+    exact .inr (.inl ⟨_, hm, rfl⟩)
+  | resume ht' hm hb hmv hv =>
+    rw [ht] at ht'; cases ht'
+    obtain ⟨rfl, hret, hes⟩ := futex_moves lib Call Spawn hsys hFC hpc (hpre hb) hmv
+    refine .inr (.inr ⟨.inr hm, hb, _, ?_, hret⟩)
+    rw [← hv, ← hes]; rfl
+  | spawn _ ht' _ _ _ hsp =>
+    rw [ht] at ht'; cases ht'
+    exact absurd (by rw [← hpc]; rfl) (hns _ _ _ _ _ _ hsp.1)
+
 
 end
 
