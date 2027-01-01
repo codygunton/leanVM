@@ -105,6 +105,41 @@ theorem s2_named [StopOkC G Stp a] {ka : Nat} (hG : MallocsIn G k) (hGr : RustAl
   s2_runL hp h hSr hSs hfree hres hsort (aleg_named hG hp h hS8 hSr hmal scan_walks)
     (wleg_named hGr hp h hS8 hSr hal) (s2a_named hG hp h hSr hmal { hA with p := PA.of_front hA.p })
 
+/-- **The build from its start (118) to `c1038`, or to `g_powers`' publication (230)**, or a stop of `Stp`, for a pool
+that is ready or not set up, every failed allocation named (`front_openC`, `s2_named`). The publication is reached only
+with two threads or more and more than `4096` words. -/
+theorem open_1038C [StopOkC G Stp a] {ka : Nat} (hG : MallocsIn G k) (hGr : RustAllocIn G k ka) (hp : Placed code k)
+    (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S)
+    (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
+    (hal : RustAllocStageSpec rt Sr ka) (hfree : FreeSpec rt Sr) (hres : ReserveS Stp rt Sr)
+    (hsort : SortS Stp rt Ss) :
+    Eventually (step1 Host.exe) (fun e => ((∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038
+      (PEAt cold rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
+      2 ≤ threadsOf cold T ∧ ∃ g, 4096 < a.run.span ∧ AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP
+        (PD rt S σs (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
+            Stp e) ⟨m0, Host.addrOf (k + 118)⟩ :=
+  (front_openC (Stp := Stp) (hG 186 (by decide)) hp h hSr hmal htls hplt).bind fun _ hs => by
+    rcases hs with (⟨_, hA⟩ | hs) | hs
+    · exact (s2_named hG hGr hp h hSr hSs hmal hal hfree hres hsort hA.wide339).mono fun _ hx => hx.imp_left .inl
+    · exact .done _ (.inl (.inr hs))
+    · exact .done _ (.inr hs)
+
+/-- **The build from its start (directive 118) to `c1038`**, or a stop of `Stp`, every failed allocation named:
+`g_powers`' buffer (`front_runC`), `split_stack`'s (`s2_named`). -/
+theorem build_1038C [StopOkC G Stp a] {ka kt : Nat} (hG : MallocsIn G k) (hGr : RustAllocIn G k ka)
+    (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+    (h : BuildPreAt .none rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S)
+    (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") {Sd : Nat}
+    (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
+    (hbud : rt.budget ≤ Sd + drainFrame) (hal : RustAllocStageSpec rt Sr ka) (hfree : FreeSpec rt Sr)
+    (hres : ReserveS Stp rt Sr) (hsort : SortS Stp rt Ss) :
+    Eventually (step1 Host.exe) (fun e => (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038
+      (PE rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ Stp e)
+      ⟨m0, Host.addrOf (k + 118)⟩ :=
+  ev_then (front_runC (Stp := Stp) (hG 186 (by decide)) hp hpT h hSr hmal htls hplt hd h40 hSd hbud) fun _ ⟨_, hA⟩ =>
+    s2_named hG hGr hp h hSr hSs hmal hal hfree hres hsort hA.wide339
+
 /-- **`split_stack` from `c339` to `c1038`, every stop named for the build's stage**: a run from `c339` comes to
 `c1038`, or to a `StageStop` of `buildStage k ka` from `s0` with its cause (a failed `malloc` or `__rust_alloc` of the
 build, or an end of a callee of the build's), or to a state that no run from `s0` reaches. `StopFacts` refutes the
@@ -134,3 +169,5 @@ end ProverAsm.Layout.X64.Build
 
 #guard_axioms ProverAsm.Layout.X64.Build.s2_named
 #guard_axioms ProverAsm.Layout.X64.Build.s2_stage
+#guard_axioms ProverAsm.Layout.X64.Build.open_1038C
+#guard_axioms ProverAsm.Layout.X64.Build.build_1038C

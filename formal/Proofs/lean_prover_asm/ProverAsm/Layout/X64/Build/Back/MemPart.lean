@@ -131,7 +131,7 @@ theorem page_edge (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBu
 
 /-- **From the tables' fills' end** (2126): the windows are as long as the memory; to a small memory's path or to the
 fill by blocks. -/
-theorem len_step {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
+theorem len_step {Stp : MachineState → Prop} [PanicOk Stp a] (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
     wp cell
     tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hκ : a.mem.len = 2 ^ κ)

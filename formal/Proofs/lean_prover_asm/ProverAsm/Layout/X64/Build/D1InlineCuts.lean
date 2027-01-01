@@ -54,7 +54,7 @@ def c377 : Cut2 where
   words := wI
   bounds := boundsD
   aliases := aliasD
-  dirty := dirtyD
+  dirty := dirtyFD
   labels := labs1
   ro := roD
 
@@ -122,12 +122,12 @@ def cutsI : List Nat := [339, 377, 436, 444, 466, 479, 501] ++ stopSites
 
 /-- The inline path's cut at directive `i`. -/
 def cutI : Nat → Option Cut2
-  | 339 => some c339 | 377 => some c377 | 436 => some c436 | 444 => some c444 | 466 => some c466
+  | 339 => some c339F | 377 => some c377 | 436 => some c436 | 444 => some c444 | 466 => some c466
   | 479 => some c479 | 501 => some c501 | _ => none
 
 /-- A walk's writes from `A`: D1's dirty ranges, and the turn's words where `A` has them (region `rD`). -/
 def limI (A : Cut2) : List (Nat × Nat × Nat) :=
-  dirtyD ++ if rD < A.rs.length then [(rD, 0, sizeAt A.toCut rD)] else []
+  dirtyFD ++ if rD < A.rs.length then [(rD, 0, sizeAt A.toCut rD)] else []
 
 /-- **A leaf of a walk from `A` is an edge** to the inline path's cut at its directive, its ghosts `σOf`, the
 regions from `rD` on new; `A`'s dirty ranges and the walk's writes but the turn's words (heap bytes, `g_powers`'
@@ -136,7 +136,7 @@ def leafOkI (A : Cut2) (lf : Leaf) : Bool :=
   match lf.stop with
   | .at i => match cutI i with
     | some B => edgeOk2 (σOf B lf.S) A B rD lf.S (limI A) &&
-        (A.dirty ++ dirtyD).all (covered (σOf B lf.S) [] A B)
+        (A.dirty ++ dirtyFD).all (covered (σOf B lf.S) [] A B)
     | none => false
   | _ => false
 

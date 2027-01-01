@@ -204,9 +204,20 @@ theorem count_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool
     (H1.past.own_write h hS8 (fun _ h ↦ h) (fun _ h ↦ h.elim) hsv.2 hso fun q hq ↦ (he0 q hq).elim) fun x hx h0 ↦
     ⟨(H1.byte hx (q := x.1) (by simp [InRange, h0])).1, fun q _ ↦ hso q (he0 q)⟩
 
-/-- **`padding`** (2068 to 2076). -/
-theorem pad_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
-    (hfl : ∀ st, FailStop st → Stp st) (hSr : Sr + 8 ≤ S) (hpad : PaddingKeptSpec rt Sr) (ht : t < 6)
+/-- **The tables' `padding` functions with their stops in `Stp`**: `PaddingKeptSpec`'s contract, a run from the entry
+of `v.padding` to its return or to a stop of `Stp`. -/
+@[expose] def PaddingS (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ v kind, (v, kind) ∈ tableKinds → ∀ σ m, PaddingPre rt S σ kind m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PaddingKeptPost rt S σ kind m st.data) ∨ Stp st)
+      ⟨m, Kraken.label! v.padding⟩
+
+/-- `PaddingKeptSpec` gives `PaddingS` for stops that hold every failed allocation. -/
+theorem PaddingS.of_fail (hfl : ∀ st, FailStop st → Stp st) (hpad : PaddingKeptSpec rt S) : PaddingS Stp rt S :=
+  fun v kind hv σ m hm ↦ (hpad v kind hv σ m hm).mono fun _ hx ↦ hx.imp_right (hfl _)
+
+/-- **`padding`** (2068 to 2076), its stops in `Stp` (`PaddingS`). -/
+theorem pad_stepS (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hSr : Sr + 8 ≤ S) (hpad : PaddingS Stp rt Sr) (ht : t < 6)
     (hA : AtT cd m0 (cN t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (CountS m0 t)) g st) :
     Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cPd t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr
         (RowS σ0 T sc m0 t fr)) g' s) ∨
@@ -260,10 +271,10 @@ theorem pad_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool w
       · exact .inl (.inl (.inr (by unfold tableFillTables; exact List.mem_append_right _ hx)))
   have hsp := hpad v (kindOf t) hv σ
   rw [← hf (·.padding)] at hsp
-  refine (hA.callS (Stp := FailStop) (P' := PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (RowS σ0 T sc m0 t fr))
+  refine (hA.callS (Stp := Stp) (P' := PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (RowS σ0 T sc m0 t fr))
     (t := { e := { B := cPd t, call := some (methodOf t (·.padding)), resM := resPd, clim := [(0, 328, 352)] } }) C.hl.1
     C.ok C.pc rfl hsp hpre
-    fun st2 hq ↦ ?_).mono fun _ hx ↦ hx.imp (fun ⟨g', _, hA'⟩ ↦ ⟨g', hA'⟩) (hfl _)
+    fun st2 hq ↦ ?_).mono fun _ hx ↦ hx.imp_left fun ⟨g', _, hA'⟩ ↦ ⟨g', hA'⟩
   obtain ⟨σ', ptr, hpost, hng, hhole, hlive, hdf2, hvec, hcap, hfresh, hrow⟩ := hq
   have hpos := padding_pos ht
   have hrb : rowBytes t = 8 * (kindOf t).padding.size := rfl
@@ -351,11 +362,21 @@ theorem pad_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool w
     · rw [blocks_ghosts (fun j hj ↦ he j (by omega))] at hx
       exact hfresh.2.2 (H1.byte hx hptr0).1
 
+/-- **`padding`** (2068 to 2076). -/
+theorem pad_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hfl : ∀ st, FailStop st → Stp st) (hSr : Sr + 8 ≤ S) (hpad : PaddingKeptSpec rt Sr) (ht : t < 6)
+    (hA : AtT cd m0 (cN t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (CountS m0 t)) g st) :
+    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cPd t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr
+        (RowS σ0 T sc m0 t fr)) g' s) ∨
+      Stp s) st :=
+  pad_stepS hp h hSr (.of_fail hfl hpad) ht hA
+
 end
 
 end
 
 #guard_axioms count_step
+#guard_axioms pad_stepS
 #guard_axioms pad_step
 
 end ProverAsm.Layout.X64.Build.S4

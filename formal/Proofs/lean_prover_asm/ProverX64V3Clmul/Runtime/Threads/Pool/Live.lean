@@ -98,7 +98,8 @@ private theorem libCallAt_post {rt : Runtime} {C : LibCalls G} {l : Label} {R W 
 /-- **A call of the allocator keeps a live block** that it is not asked to free or to reallocate (`AllocCalls`:
 every call keeps every live block but its argument's at `free` and `realloc`). -/
 theorem alloc_keeps {rt : Runtime} {A : AllocEntries} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
-    {Img : BitVec 64 → Prop} (hAC : AllocCalls rt A Call B K Img) {tb : BitVec 64} {g : G} {st : MachineState}
+    {Img : BitVec 64 → Prop} {off : BitVec 64} (hAC : AllocCalls rt A Call off B K Img) {tb : BitVec 64} {g : G}
+    {st : MachineState}
     (hpc : HeapPc A st.pc) (hc : Call.call tb g st (fun _ _ ↦ True)) {pb : BitVec 64} {n : Nat} (hB : B g pb n)
     (hnf : reg st.data .rdi = pb → st.pc ≠ Kraken.label! A.free ∧ st.pc ≠ Kraken.label! A.realloc) :
     Call.call tb g st (fun g' _ ↦ B g' pb n) := by
@@ -120,7 +121,8 @@ theorem alloc_keeps {rt : Runtime} {A : AllocEntries} {B : G → BitVec 64 → N
 /-- **A block live at the start stays live along a run** in which no thread calls `free` or `realloc` with it
 (`hnf`), the library's calls off the allocator keep live blocks (`hnh`), and so does every spawn (`hsp`). -/
 theorem block_run {rt : Runtime} {A : AllocEntries} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
-    {Img : BitVec 64 → Prop} (hAC : AllocCalls rt A Call B K Img) (r : Run (arch lib Call Spawn))
+    {Img : BitVec 64 → Prop} {off : BitVec 64} (hAC : AllocCalls rt A Call off B K Img)
+    (r : Run (arch lib Call Spawn))
     {pb : BitVec 64} {n : Nat} (h0 : B (r.s 0).lib pb n)
     (hnh : ∀ tb g st, lib st.pc → ¬ HeapPc A st.pc → B g pb n → Call.call tb g st (fun _ _ ↦ True) →
       Call.call tb g st (fun g' _ ↦ B g' pb n))
@@ -136,7 +138,8 @@ theorem block_run {rt : Runtime} {A : AllocEntries} {B : G → BitVec 64 → Nat
 /-- **`WordsOff` from the pool's block**: the pool's words inside a block live in every state of a run where the
 library is in order. `WorkerHyp.lw`, from `ok_run` and `block_run`. -/
 theorem wordsOff_of_block {rt : Runtime} {A : AllocEntries} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
-    {Img : BitVec 64 → Prop} (hAC : AllocCalls rt A Call B K Img) {r : Run (arch lib Call Spawn)}
+    {Img : BitVec 64 → Prop} {off : BitVec 64} (hAC : AllocCalls rt A Call off B K Img)
+    {r : Run (arch lib Call Spawn)}
     (hok : ∀ m, Call.ok (r.s m).lib) {pb : BitVec 64} {n : Nat} (hB : ∀ m, B (r.s m).lib pb n) {p : BitVec 64}
     (hin : ∀ q, WordByte p q → InRange pb n q) (i : Nat) : WordsOff r p i :=
   wordsOff_of_live (Img := Img) hAC.2.1 hok fun m q hq ↦ .inl ⟨pb, n, hB m, hin q hq⟩

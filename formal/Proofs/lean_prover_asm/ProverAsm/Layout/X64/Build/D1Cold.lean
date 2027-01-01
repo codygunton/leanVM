@@ -219,7 +219,7 @@ theorem d1_cold_call {Gs : MachineState → Prop} (hp : Placed code k)
     (hA : AtB k σ0 1 (coldScratch tb off line) (onFoot a m0) (tb + addrOf inTaskDtpoffLabel) m0 cP
       (PD rt S σ0 n k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     SetupNamed rt Si tb off n (PlAt tb off) Gs (fun o e ↦ ∃ c b r, o = some (c, b, r) ∧ MovedAt S σ0 [lineBlock line] tb off prog img steps a n line m0 fun σ1 p wp sc m1 ↦ p = r.p ∧ wp = r.wp ∧
-        ∃ g, AtB k σ1 n sc (onFoot a m1) (tb + addrOf inTaskDtpoffLabel) m1 c339
+        ∃ g, AtB k σ1 n sc (onFoot a m1) (tb + addrOf inTaskDtpoffLabel) m1 c339F
           (PF rt S σ1 n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a m1) k tb (tb + addrOf inTaskDtpoffLabel) m1) g e) st := by
   obtain ⟨⟨⟨hB, σ, hr, hbuf⟩, -⟩, -, -⟩ := id hA.p
   have h := F.buildPre
@@ -267,7 +267,7 @@ theorem d1_cold {Gs : MachineState → Prop} (hp : Placed code k)
       (PD rt S σ0 n k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun e ↦ Gs e ∨
       MovedAt S σ0 [lineBlock line] tb off prog img steps a n line m0 fun σ1 p wp sc m1 ↦
-          ∃ g, AtB k σ1 n sc (onFoot a m1) (tb + addrOf inTaskDtpoffLabel) m1 c339
+          ∃ g, AtB k σ1 n sc (onFoot a m1) (tb + addrOf inTaskDtpoffLabel) m1 c339F
         (PF rt S σ1 n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a m1) k tb (tb + addrOf inTaskDtpoffLabel) m1) g
             e) st :=
   (d1_cold_call hp hpT F hreads hl hc hup h2 hlt h8 hSi hd h40 hSd hbud hA).eventually (fun _ ⟨_, _, _, h, _⟩ ↦ nomatch h) (fun _ ↦ .inl)
