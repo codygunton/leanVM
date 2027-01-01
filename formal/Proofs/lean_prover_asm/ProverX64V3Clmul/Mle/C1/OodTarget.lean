@@ -27,18 +27,22 @@ open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.KeccakHash LeanVM.Protocol.
 
 The row says: "Derives OodPre from the commitment return and the assumed AddRootSpec. The code and inputs are premises."
 
-The statement covers this. The run can also end at a stop entry (`AtStop`). -/
+The statement covers this. The run can also end where `add_root` stops. `q` is any condition. If `add_root` stops under `q` only at a failed allocation (C3.05 proves this for a proof
+shorter than `2^61` bytes), so does this run (`AllocStopIf`). At `q = False` the premise is part of `AddRootSpec` and the end is any stop entry. -/
 def ood_entry : Prop :=
   ∀ [Host] {rt : Runtime} {S Sx : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {sponge : Sponge}
-    {proof : List UInt8} {pv : VecHdr} {p : BitVec 64} {m0 m1 : MachineData} {k : Nat}, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k →
-    AddRootSpec rt Sx → addRootStack Sx + 8 ≤ S → CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
+    {proof : List UInt8} {pv : VecHdr} {p : BitVec 64} {m0 m1 : MachineData} {k : Nat} {q : Prop}, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k →
+    (∀ σ, SpecOrAllocIf q (Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym)
+      (AddRootPre rt Sx σ sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg))
+      (AddRootPost rt Sx σ sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg))) →
+    addRootStack Sx + 8 ≤ S → CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
     OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0 → CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1 → m1.df = false →
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
-      AtOod rt S T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m1, Host.addrOf (k + 3673)⟩
+      AtOod rt S T pool wp cell sc msg sponge proof m0 s.data) ∨ AllocStopIf q s) ⟨m1, Host.addrOf (k + 3673)⟩
 
-theorem ood_entry_eq : Deployment.C1.Target.ood_entry = type_of% @ProverAsm.Commit.X64.Ood.Entry.ood_entry := rfl
+theorem ood_entry_eq : Deployment.C1.Target.ood_entry = type_of% @ProverAsm.Commit.X64.Ood.Entry.ood_entry_allocIf := rfl
 
-theorem ood_entry_holds : Deployment.C1.Target.ood_entry := @ProverAsm.Commit.X64.Ood.Entry.ood_entry
+theorem ood_entry_holds : Deployment.C1.Target.ood_entry := @ProverAsm.Commit.X64.Ood.Entry.ood_entry_allocIf
 
 end
 

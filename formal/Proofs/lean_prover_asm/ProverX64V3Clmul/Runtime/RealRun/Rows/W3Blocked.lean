@@ -15,7 +15,7 @@ open NativeRustcX64 ProverX64V3Clmul.Runtime.RealRun.Rows.W3
 
 @[expose] public section
 
-/-- **C7.01:stackLog** (`StackSizeAgrees`, `drafts/targets/C11.beyond.lean`): a statement of the model alone. -/
+/-- **C7.01:stackLog** (`StackSizeAgrees`, in the draft `C11.beyond.lean`): a statement of the model alone. -/
 def w3C701StackLog : Row := Row.gid {
   id := "C7.01:stackLog"
   thm := "ProverFv.Drafts.C11Beyond.StackSizeAgrees"

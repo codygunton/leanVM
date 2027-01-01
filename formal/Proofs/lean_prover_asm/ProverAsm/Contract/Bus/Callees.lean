@@ -31,7 +31,7 @@ The out-of-line functions of `cpu::layout`, `lean_vm_core::leaf`, `gkr` and `tab
 `gkr::prove_products_with`); their contracts are their callers'.
 
 The layouts are the pinned toolchain's: `-Zprint-type-sizes` on `lean_vm_core_x86v3clmul` and `verifier` with the
-tier's flags, which lists each type's fields by offset (2026-12-22):
+tier's flags, which lists each type's fields by offset:
 
 | type | bytes | fields |
 | --- | --- | --- |

@@ -13,7 +13,7 @@ it reads and writes only the entry word and `exited` (`join_in`, `exit_in`): `fo
 the general form: a thread whose own state on its view steps within `Rd` and `Wr` (`step1In`, no place of the
 library) is within its footprint.
 
-Still open for `hC` (HANDOFF, twelfth part): `WPos.ret` (its buffer still holds `drain`'s writes); thread 0's
+Still open for `hC`: `WPos.ret` (its buffer still holds `drain`'s writes); thread 0's
 position through the window (`Pool/Site0.lean` has its footprint at each state of the site's walks); the paths not
 walked (PoolOff's `off_foot`).
 -/

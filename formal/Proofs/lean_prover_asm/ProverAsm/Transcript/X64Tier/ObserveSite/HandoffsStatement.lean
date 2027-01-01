@@ -20,7 +20,6 @@ open ProverAsm.Runtime.X64.ReserveStop
 
 @[expose] public section
 
--- This replaces the frozen text of `C307HandoffProvenance` (targets/C3Live.lean) pending Cody's decision.
 /-- **C3.07, the WHIR prover's two handoffs stop only on the path of a reserve call of their own.** -/
 def C307HandoffProvenance [Host] : Prop :=
   ∀ k kr kf ks ka kg ko kd kn kc rt S Sg Sa Sr Sw tb cell off σ T p wp (sc : Scratches)

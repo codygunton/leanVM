@@ -2,12 +2,9 @@ import ProverAsm.Transcript.X64Tier.ObserveSite.HandoffsStatement
 import ProverAsm.Heavy
 
 /-!
-# C3.07: the corrected text against the landed one
+# C3.07: the statement and the theorem that proves it
 
-`Deployment.C3.Target.C307HandoffProvenanceCorrected` is C3.07's corrected text, word for word the statement `Deployment.C3.C307HandoffProvenance`
-(`ObserveSite/HandoffsStatement.lean`) under its file's opens, so `Deployment.C3.handoffProvenance` proves it. The text that was fixed first is
-`Deployment.C3.Target.C307HandoffProvenance` (`ObserveSite/HandoffsTarget.lean`, from `drafts/targets/C3Live.lean:138`); the name of this one
-differs from it for that reason.
+`Deployment.C3.Target.C307HandoffProvenanceCorrected` is the statement `Deployment.C3.C307HandoffProvenance` (`ObserveSite/HandoffsStatement.lean`) word for word, under its file's opens, so `Deployment.C3.handoffProvenance` proves it.
 -/
 
 namespace Deployment.C3.Target
@@ -20,21 +17,17 @@ open ProverAsm.Contract.GrindSite
 open ProverAsm.Transcript.X64Tier.ObserveSite.Whir
 open ProverAsm.Runtime.X64.ReserveStop
 
-/-- **C3.07: the WHIR prover's two handoffs stop only on the path of a reserve call of their own.** The text was corrected on 31 December 2026.
+/-- **C3.07: the WHIR prover's two handoffs stop only on the path of a reserve call of their own.**
 
-**The reason.** The text that was fixed first can not be proved as it stands (`ObserveSite/HandoffsTarget.lean`, `handoffProvenance_frozen`
-derives it from the landed end with two named hypotheses). It lacks the stacks of the two reserve calls, `Sr + 136 ≤ S` (`send`'s) and
-`Sr + 80 ≤ Sa` (`add_scalar`'s), which its arithmetic premises do not imply (`hRoom`). And it asks the run to stop at the reserve entry it names,
-with RAX `0` at the return on the refusal arm (`reserveStopFrom`), where a run whose allocator returns a block goes on to the next reserve call;
-that it stops there is not given by the pinned code (`hDecided`).
+**The end.** Each run ends at 3210 or 7698 with the site's post (`GrindBack`, `PolyPost`), or at one of at most 2 or `xs.length + 1` reserve calls. At
+a reserve entry the end (`HandoffN` with `AtWhirReserve`) has the arms of `reserve_stop`: where the allocator returns a block, the run goes on to the
+next reserve call. So it is not said that the run stops at the first reserve entry; the pinned code does not give that.
 
-**Where it is weaker than the first text.** It has the two stacks as premises, with `RuntimeContracts`, the ten placed functions, the grind's
-stacks, `StaticsGot` and `IN_TASK` off `ThreadRo`. At a reserve entry its end (`HandoffN` with `AtWhirReserve`) is the arms of `reserve_stop`,
-the block arm going on to the next reserve call, not a stop at the reserve entry with the refusal's null.
+**Premises.** `RuntimeContracts`, the ten placed functions, the grind's stacks, `StaticsGot` and `IN_TASK` off `ThreadRo`. The stacks of the two
+reserve calls, `Sr + 136 ≤ S` (`send`'s) and `Sr + 80 ≤ Sa` (`add_scalar`'s), are premises of their own, since the other bounds do not imply them. No
+contract of a transcript function is a premise: they follow from `RuntimeContracts` and the placed code.
 
-**Where it is stronger.** It asks less of the callees: the first text's premises `C307ReserveProvenance`, `ObserveSpec`, `SendSpec`,
-`AddScalarSpec` and `GrindSpec` are not premises; the landed end derives the callees from `RuntimeContracts` and the placed code. Each run ends at
-3210 or 7698 with the site's post (`GrindBack`, `PolyPost`), or at one of at most 2 or `xs.length + 1` reserve calls. -/
+`ObserveSite/HandoffsTarget.lean` has another form of this row, which lacks the two stacks and asks the run to stop at the reserve entry. -/
 def C307HandoffProvenanceCorrected [Host] : Prop :=
   ∀ k kr kf ks ka kg ko kd kn kc rt S Sg Sa Sr Sw tb cell off σ T p wp (sc : Scratches)
     sponge bytes openings heap ps (m : MachineData),

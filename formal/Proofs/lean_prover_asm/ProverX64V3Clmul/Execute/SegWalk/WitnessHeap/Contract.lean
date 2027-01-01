@@ -51,32 +51,35 @@ def HintAt (d : DataMem) (q : BitVec 64) (ptr lo len : Nat) : Prop :=
 def fw (c : HCtx) (p : BitVec 64) : Prop :=
   WitnessStack.fw c p ∨ InRange (c.R + 2384#64) 72 p ∨ InRange (c.R + 2672#64) 72 p
 
-/-- **`WitnessHeap`'s contract**, its code placed at `k`, the run `r`'s streams at `sp`. -/
+/-- **`WitnessHeap`'s ends**, its code placed at `k`, the run `r`'s streams at `sp`: the next hint, the error exit 9849 of a failed pop,
+the error exits of a cell past `MAX_CELLS` (10079), of `heap_base`'s fault (9580) and of a run past `MAX_CELLS` (9593), or a stop. -/
+abbrev SpecPost [Host] (ρ : RunCfg) (k : Nat) (c : HCtx) (r : Run) (sp : BitVec 64) (es : Nat → BitVec 64 × Nat)
+    (ptr lo len : Nat) (m : MachineState) : Prop :=
+  (m.pc = Host.addrOf (k + 250) ∧ c.fp + ptr < maxCells ∧
+    ∃ hb s1, heapBaseS (M := SegMem GPow) (c.fp + ptr) c.s = .ok (hb, s1) ∧
+      hb + lo + len ≤ maxCells ∧
+      ∃ vs st, popStream r.streams c.sid len = .ok (vs, st) ∧
+        WitnessNext c (fw c) WitnessStack.kept (putRunSeg s1 (hb + lo) vs) sp st es m.data) ∨
+  (m.pc = Host.addrOf (k + 9849) ∧ c.fp + ptr < maxCells ∧
+    ∃ hb s1, heapBaseS (M := SegMem GPow) (c.fp + ptr) c.s = .ok (hb, s1) ∧
+      hb + lo + len ≤ maxCells ∧ ∃ f, popStream r.streams c.sid len = .error f ∧
+        ErrOut c (fw c) WitnessStack.kept s1 (ErrStored c (faultTag f)) m.data) ∨
+  (m.pc = Host.addrOf (k + 10079) ∧ maxCells ≤ c.fp + ptr ∧
+    ErrOut c (fw c) WitnessStack.kept c.s (CellAddress.ErrIn c .rax .rdx outOfMemoryTag) m.data) ∨
+  (m.pc = Host.addrOf (k + 9580) ∧ c.fp + ptr < maxCells ∧
+    (∃ e, heapBaseS (M := SegMem GPow) (c.fp + ptr) c.s = .error e) ∧
+    ∃ s' tag, s'.seg.rows = c.s.seg.rows ∧ (tag = 2 ∨ tag = 3) ∧
+      ErrOut c (fw c) WitnessStack.kept s' (ErrStored c tag) m.data) ∨
+  (m.pc = Host.addrOf (k + 9593) ∧ c.fp + ptr < maxCells ∧
+    ∃ hb s1, heapBaseS (M := SegMem GPow) (c.fp + ptr) c.s = .ok (hb, s1) ∧
+      maxCells < hb + lo + len ∧
+      ErrOut c (fw c) WitnessStack.kept s1 (CellAddress.ErrIn c .rax .rbx outOfMemoryTag) m.data) ∨
+  ρ.Stp m
+
+/-- **`WitnessHeap`'s contract**: from its entry, one of its ends. -/
 def Spec [Host] (ρ : RunCfg) (k : Nat) (c : HCtx) (r : Run) (sp : BitVec 64) (es : Nat → BitVec 64 × Nat)
     (ptr lo len : Nat) : Prop :=
-  Eventually ρ.tr
-    (fun m ↦
-      (m.pc = Host.addrOf (k + 250) ∧ c.fp + ptr < maxCells ∧
-        ∃ hb s1, heapBaseS (M := SegMem GPow) (c.fp + ptr) c.s = .ok (hb, s1) ∧
-          hb + lo + len ≤ maxCells ∧
-          ∃ vs st, popStream r.streams c.sid len = .ok (vs, st) ∧
-            WitnessNext c (fw c) WitnessStack.kept (putRunSeg s1 (hb + lo) vs) sp st es m.data) ∨
-      (m.pc = Host.addrOf (k + 9849) ∧ c.fp + ptr < maxCells ∧
-        ∃ hb s1, heapBaseS (M := SegMem GPow) (c.fp + ptr) c.s = .ok (hb, s1) ∧
-          hb + lo + len ≤ maxCells ∧ ∃ f, popStream r.streams c.sid len = .error f ∧
-            ErrOut c (fw c) WitnessStack.kept s1 (ErrStored c (faultTag f)) m.data) ∨
-      (m.pc = Host.addrOf (k + 10079) ∧ maxCells ≤ c.fp + ptr ∧
-        ErrOut c (fw c) WitnessStack.kept c.s (CellAddress.ErrIn c .rax .rdx outOfMemoryTag) m.data) ∨
-      (m.pc = Host.addrOf (k + 9580) ∧ c.fp + ptr < maxCells ∧
-        (∃ e, heapBaseS (M := SegMem GPow) (c.fp + ptr) c.s = .error e) ∧
-        ∃ s' tag, s'.seg.rows = c.s.seg.rows ∧ (tag = 2 ∨ tag = 3) ∧
-          ErrOut c (fw c) WitnessStack.kept s' (ErrStored c tag) m.data) ∨
-      (m.pc = Host.addrOf (k + 9593) ∧ c.fp + ptr < maxCells ∧
-        ∃ hb s1, heapBaseS (M := SegMem GPow) (c.fp + ptr) c.s = .ok (hb, s1) ∧
-          maxCells < hb + lo + len ∧
-          ErrOut c (fw c) WitnessStack.kept s1 (CellAddress.ErrIn c .rax .rbx outOfMemoryTag) m.data) ∨
-      ρ.Stp m)
-    ⟨c.m0, Host.addrOf (k + 582)⟩
+  Eventually ρ.tr (SpecPost ρ k c r sp es ptr lo len) ⟨c.m0, Host.addrOf (k + 582)⟩
 
 end
 
