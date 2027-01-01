@@ -129,28 +129,28 @@ def LinearOf (k h : Nat) (s : MachineState) : Prop :=
     reg s.data .rsi = BitVec.ofNat 64 (wordOf s.data.dmem (rspOf s.data + 8#64) 8) ∧
     step1 Host.exe s (fun e ↦ e.pc = Kraken.label! linearSym ∧ rspOf e.data = rspOf s.data - 8#64 ∧ retOf e.data = Host.addrOf (k + 592))
 
-/-- The claim returns with `RunPost`, or stops. -/
-def Returns (x : Ctx) (s : MachineState) : Prop :=
-  Eventually (step1 Host.exe) (fun e ↦ AtStop e ∨ e.pc = retOf x.m0 ∧ rspOf e.data = rspOf x.m0 + 8#64 ∧ RunPost x e.data) s
+/-- The claim returns with `RunPost`, or stops after one of its two `calloc`s failed (`ClaimNull (runCalls k)`), as in the definitions below. -/
+def Returns (k : Nat) (x : Ctx) (s : MachineState) : Prop :=
+  Eventually (step1 Host.exe) (fun e ↦ ClaimNull (runCalls k) e ∨ e.pc = retOf x.m0 ∧ rspOf e.data = rspOf x.m0 + 8#64 ∧ RunPost x e.data) s
 
 /-- The claim passes the fence of task `h` and returns, or stops. -/
 def Fences (k : Nat) (x : Ctx) (h : Nat) (s : MachineState) : Prop :=
-  Eventually (step1 Host.exe) (fun e ↦ AtStop e ∨ FenceOf k h e ∧ Returns x e) s
+  Eventually (step1 Host.exe) (fun e ↦ ClaimNull (runCalls k) e ∨ FenceOf k h e ∧ Returns k x e) s
 
 /-- The claim calls `linear` in task `h`, passes the task's fence and returns, or stops. -/
 def CallsLinear (k : Nat) (x : Ctx) (h : Nat) (s : MachineState) : Prop :=
-  Eventually (step1 Host.exe) (fun e ↦ AtStop e ∨ LinearOf k h e ∧ Fences k x h e) s
+  Eventually (step1 Host.exe) (fun e ↦ ClaimNull (runCalls k) e ∨ LinearOf k h e ∧ Fences k x h e) s
 
 /-- **What the claim does from the head of task `t`.** -/
 def Visits (k : Nat) (x : Ctx) (t : Nat) (s : MachineState) : Prop :=
-  Returns x s ∧ ∀ h, t ≤ h → h < x.stop → Fences k x h s ∧ (h < x.written → x.depth < 24 → CallsLinear k x h s)
+  Returns k x s ∧ ∀ h, t ≤ h → h < x.stop → Fences k x h s ∧ (h < x.written → x.depth < 24 → CallsLinear k x h s)
 
-theorem stop_bind {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (step1 Host.exe) (fun e ↦ AtStop e ∨ Eventually (step1 Host.exe) (fun e ↦ AtStop e ∨ Q e) e) s) :
-    Eventually (step1 Host.exe) (fun e ↦ AtStop e ∨ Q e) s :=
+theorem stop_bind {Stp Q : MachineState → Prop} {s : MachineState}
+    (h : Eventually (step1 Host.exe) (fun e ↦ Stp e ∨ Eventually (step1 Host.exe) (fun e ↦ Stp e ∨ Q e) e) s) :
+    Eventually (step1 Host.exe) (fun e ↦ Stp e ∨ Q e) s :=
   h.bindR fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) id
 
-theorem Visits.bind {t : Nat} {s : MachineState} (h : Eventually (step1 Host.exe) (fun e ↦ AtStop e ∨ Visits k x t e) s) : Visits k x t s :=
+theorem Visits.bind {t : Nat} {s : MachineState} (h : Eventually (step1 Host.exe) (fun e ↦ ClaimNull (runCalls k) e ∨ Visits k x t e) s) : Visits k x t s :=
   ⟨stop_bind (h.monoR fun _ h ↦ h.imp_right (·.1)), fun j h1 h2 ↦
     ⟨stop_bind (h.monoR fun _ h ↦ h.imp_right fun h ↦ (h.2 j h1 h2).1), fun h3 h4 ↦
       stop_bind (h.monoR fun _ h ↦ h.imp_right fun h ↦ (h.2 j h1 h2).2 h3 h4)⟩⟩
@@ -164,9 +164,9 @@ abbrev Lone (x : Ctx) (σ0 : RtState) (K : List (BitVec 64 × Nat)) (bs : List (
 /-- A run inside a segment, as a run of the program. -/
 theorem Lone.run (L : LoneLib x.rt tb) (h0 : LonePre x.rt x.S σ0 x.R x.W [] K x.m0) {bs : List (BitVec 64 × Nat)} {s : MachineState}
     (hl : Lone x σ0 K bs s) {Q : MachineState → Prop} (h : Eventually (x.tr bs) (fun s' ↦ x.Ran bs s s' ∧ Q s') s) :
-    Eventually (step1 Host.exe) (fun s' ↦ AtStop s' ∨ Lone x σ0 K bs s' ∧ Q s') s := by
+    Eventually (step1 Host.exe) (fun s' ↦ ClaimNull (runCalls k) s' ∨ Lone x σ0 K bs s' ∧ Q s') s := by
   obtain ⟨σ, hl⟩ := hl
-  have hg : GoTo x tb AtStop (fun bs' s' ↦ bs' = bs ∧ Q s') 0 bs s := by
+  have hg : GoTo x tb (ClaimNull (runCalls k)) (fun bs' s' ↦ bs' = bs ∧ Q s') 0 bs s := by
     rw [GoTo, AllocGo]
     exact h.monoR fun _ h ↦ .inr ⟨h.1, rfl, h.2⟩
   refine (AllocGo.lone L h0 _ _ σ s hl hg).monoR fun s' h ↦ h.imp_right ?_
@@ -180,16 +180,16 @@ theorem end_visits (L : LoneLib x.rt tb) (h0 : LonePre x.rt x.S σ0 x.R x.W [] K
   obtain ⟨-, g, hA, rfl⟩ := hs
   have h20 := hA.p.1.1.1
   have hw := taskWord hA rfl h20 (by simp [c34, base])
-  have key : Eventually (step1 Host.exe) (fun s1 ↦ AtStop s1 ∨ FenceOf k (g 25).toNat s1 ∧ Visits k x ((g 25).toNat + 1) s1) s := by
-    refine (hl.run L h0 ((c34_visits hp hx hA).monoR fun s1 h ↦ ⟨same_ran h.1.2.2.1, h⟩)).monoR fun s1 h ↦
+  have key : Eventually (step1 Host.exe) (fun s1 ↦ ClaimNull (runCalls k) s1 ∨ FenceOf k (g 25).toNat s1 ∧ Visits k x ((g 25).toNat + 1) s1) s := by
+    refine (hl.run (k := k) L h0 ((c34_visits hp hx hA).monoR fun s1 h ↦ ⟨same_ran h.1.2.2.1, h⟩)).monoR fun s1 h ↦
       h.imp_right fun ⟨hl1, ⟨hpc, hsp, hsame, hstep⟩, h⟩ ↦ ⟨⟨hpc, ?_, hstep⟩, ?_⟩
     · rw [hsp]
       exact hw.of_agree fun i _ ↦ hsame _
-    · refine .bind ((hl1.run L h0 (h.monoR fun s2 h ↦ ⟨ran_of_same hsame h.1, h.2⟩)).bindR fun s2 h ↦ ?_)
+    · refine .bind ((hl1.run (k := k) L h0 (h.monoR fun s2 h ↦ ⟨ran_of_same hsame h.1, h.2⟩)).bindR fun s2 h ↦ ?_)
       rcases h with h | ⟨hl2, ⟨g2, hA2, e2⟩ | ⟨g2, hA2, e2⟩⟩
       · exact .done _ (.inl h)
       · exact .done _ (.inr (IH g2 s2 hl2 hA2 e2))
-      · refine .done _ (.inr ⟨(hl2.run L h0 (c846_exit hp hx hA2)).monoR fun _ h ↦ h.imp_right (·.2), fun j h1 h2 ↦ ?_⟩)
+      · refine .done _ (.inr ⟨(hl2.run (k := k) L h0 (c846_exit hp hx hA2)).monoR fun _ h ↦ h.imp_right (·.2), fun j h1 h2 ↦ ?_⟩)
         omega
   exact ⟨key.monoR fun _ h ↦ h.imp_right fun h ↦ ⟨h.1, h.2.1⟩, .bind (key.monoR fun _ h ↦ h.imp_right (·.2))⟩
 
@@ -210,11 +210,11 @@ theorem claim_visits (L : LoneLib x.rt tb) (h0 : LonePre x.rt x.S σ0 x.R x.W []
       obtain rfl := h2.1
       exact end_visits L h0 hp hx IH ⟨σ', h1⟩ h2
     have atEnd : ∀ {g' : Nat → BitVec 64} {s' : MachineState}, At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g' s' (rtRel x.Oth) → g' 25 = g 25 →
-        GoTo x tb AtStop (AtEnd k x (g 25).toNat) 0 [] s' := fun {g' s'} h e ↦ by
+        GoTo x tb (ClaimNull (runCalls k)) (AtEnd k x (g 25).toNat) 0 [] s' := fun {g' s'} h e ↦ by
       rw [GoTo, AllocGo]
       exact .done _ (.inr ⟨⟨fun _ _ ↦ rfl, fun _ h ↦ h⟩, rfl, g', h, by rw [e]⟩)
     obtain ⟨σ, hσ⟩ := hl
-    have all := (AllocGo.lone L h0 _ _ σ s hσ (task_go (tb := tb) (fun _ h ↦ (runCalls_fail h).atStop) hp hx hls hlin hA fun _ _ ↦ atEnd)).monoR
+    have all := (AllocGo.lone L h0 _ _ σ s hσ (task_go (tb := tb) (fun _ h ↦ h) hp hx hls hlin hA fun _ _ ↦ atEnd)).monoR
       fun s' h ↦ h.imp_right (fin s')
     have later := Visits.bind (all.monoR fun _ h ↦ h.imp_right (·.2))
     refine ⟨later.1, fun h h1 h2 ↦ ?_⟩
@@ -223,7 +223,7 @@ theorem claim_visits (L : LoneLib x.rt tb) (h0 : LonePre x.rt x.S σ0 x.R x.W []
     · exact later.2 h h1 h2
     refine ⟨stop_bind (all.monoR fun _ h ↦ h.imp_right (·.1)), fun h3 h4 ↦ ?_⟩
     -- the first call of `linear`
-    refine (AllocGo.lone L h0 _ _ σ s hσ (to_linear (fun _ h ↦ (runCalls_fail h).atStop) hp hx hls h4 hA h3)).bindR fun s1 h ↦ ?_
+    refine (AllocGo.lone L h0 _ _ σ s hσ (to_linear (fun _ h ↦ h) hp hx hls h4 hA h3)).bindR fun s1 h ↦ ?_
     rcases h with h | ⟨σ1, _, hl1, g1, rfl, hA1, e1⟩
     · exact .done _ (.inl h)
     obtain ⟨hin, hpre, after⟩ := c586_site hx hA1
@@ -233,7 +233,7 @@ theorem claim_visits (L : LoneLib x.rt tb) (h0 : LonePre x.rt x.S σ0 x.R x.W []
     have hv := Round.round_visits (rt := x.rt) hp hlin hin hpre
     rw [show (⟨s1.data, Host.addrOf (k + 586)⟩ : MachineState) = s1 from by
       obtain ⟨d, pc⟩ := s1; exact congrArg (fun q ↦ (⟨d, q⟩ : MachineState)) hA1.pc.symm] at hv
-    refine (Lone.run L h0 ⟨σ1, hl1⟩ (hv.monoR fun s2 h ↦ ⟨same_ran h.1.2.2.1, h⟩)).monoR fun s2 h ↦ h.imp_right ?_
+    refine (Lone.run (k := k) L h0 ⟨σ1, hl1⟩ (hv.monoR fun s2 h ↦ ⟨same_ran h.1.2.2.1, h⟩)).monoR fun s2 h ↦ h.imp_right ?_
     rintro ⟨⟨σ2, hl2⟩, ⟨hpc, hsp2, hsame, hdi, hsi, hstep⟩, hrest⟩
     have words : ∀ o, wordOf s2.data.dmem (rspOf s2.data + o) 8 = wordOf s1.data.dmem (rspOf s1.data + o) 8 := fun o ↦ by
       simp only [wordOf, hsame, hsp2]
@@ -245,7 +245,7 @@ theorem claim_visits (L : LoneLib x.rt tb) (h0 : LonePre x.rt x.S σ0 x.R x.W []
       rw [this, hdi, Tramp.frameWord, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
     · rw [words, hsi]
       rfl
-    · refine stop_bind ((AllocGo.lone L h0 _ _ σ2 s2 hl2 (rest_go (E := AtEnd k x (g 25).toNat) (stop := AtStop) (n := 0) hp hx hls
+    · refine stop_bind ((AllocGo.lone L h0 _ _ σ2 s2 hl2 (rest_go (E := AtEnd k x (g 25).toNat) (stop := ClaimNull (runCalls k)) (n := 0) hp hx hls
         hlin (after s2 hrest) hsame fun g' s' h e ↦ ?_)).monoR fun s' h ↦ h.imp_right fun h ↦ (fin s' h).1)
       exact atEnd h (BitVec.eq_of_toNat_eq (by rw [e, e1]))
 
@@ -256,11 +256,11 @@ theorem lonePre_nil [Kraken.Labels] (h : LonePre x.rt x.S σ0 x.R x.W cs K x.m0)
     (hz.imp_right (Or.imp_right fun ⟨_, hb, _⟩ ↦ (nomatch hb)))⟩, h.got, h.hole⟩
 
 /-- **The writer's claim alone on its thread**, from its entry: it returns with `RunPost`, and passes the fence of each of its tasks and, where
-there is a round, a call of `linear` for each task below `written`. -/
+there is a round, a call of `linear` for each task below `written`; or it stops after one of its two `calloc`s failed. -/
 theorem run_visits (L : LoneLib x.rt tb) (h0 : LonePre x.rt x.S σ0 x.R x.W cs K x.m0) (hp : Placed code k) (hx : Ok x)
     (hls : LanesSpec x.rt x.S') (hlin : LinearSpecIn) : Visits k x x.start ⟨x.m0, Host.addrOf k⟩ := by
   have h0 := lonePre_nil h0
-  refine .bind ((Lone.run (Q := fun s ↦ ∃ g, At2 k x.m0 48 x.Out (Hh x) head (Ph x) g s (rtRel x.Oth) ∧ (g 25).toNat = x.start) L h0
+  refine .bind ((Lone.run (k := k) (Q := fun s ↦ ∃ g, At2 k x.m0 48 x.Out (Hh x) head (Ph x) g s (rtRel x.Oth) ∧ (g 25).toNat = x.start) L h0
     ⟨σ0, h0.start⟩ ((to_c10 hp hx).bindR fun _ ⟨_, hA1, r1⟩ ↦ (c10_step hp hx hA1).monoR fun st2 ⟨g2, hA2, e2, r2⟩ ↦
       ⟨r1.trans r2, g2, hA2, e2⟩)).monoR fun s h ↦ h.imp_right fun ⟨hl, g, hA, e⟩ ↦ ?_)
   exact e ▸ claim_visits L h0 hp hx hls hlin _ g s hl hA le_rfl
