@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Ntt.RowsDisp.Head
 import ProverAsm.Heavy
 
@@ -87,7 +88,7 @@ theorem Call.Rec.inTaskCall {d1 : MachineData} (L1 : c.Rec O σ ls d1.dmem) (hp 
     rwa [← po_off] at this
   refine (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ d1 ⟨hpre, by
     rw [hrdi]
-    exact fun i hi => by rw [idx i hi]; exact hh.idx i hi, by rw [hrdi]; exact hh.idxNw, hdf⟩).bind
+    exact fun i hi => by rw [idx i hi]; exact hh.idx i hi, by rw [hrdi]; exact hh.idxNw, by call_rule hdf⟩).bind
     fun s2 ⟨p1, p2, ⟨σ2, hpost, hlive, hrax, hhk⟩, hdf2⟩ => ?_
   have L2 : c.Rec O σ2 ls s2.data.dmem := L1.rtCall hp hi hO hSc hrsp hpost hlive hhk
   have hax : reg s2.data .rax = tb := by

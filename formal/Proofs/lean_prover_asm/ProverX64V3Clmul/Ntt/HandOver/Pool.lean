@@ -5,6 +5,7 @@ public import ProverAsm.Runtime.BarFix
 public import ProverX64V3Clmul.Ntt.HandOver.Call
 public import ProverX64V3Clmul.Ntt.HandOver.Ends
 public import Elf.X64.Sym.WalkIn
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -338,7 +339,7 @@ theorem ho_call (o : HoAt D x k P Bad) (r : HoSinkRep D P) (hcl : ClaimOf D.T D.
     (hsp : reg d.data .rsp = hoF m0 + 8#64) (hrg : HoRegs x c m0 i d.data) (hdf : d.data.df = false)
     (hpush : PushedAt (hoF m0) (reg m0) d.data.dmem) (hret : HoRet m0 d.data.dmem)
     (hsame : SameOutside st.data.dmem d.data.dmem (scratchRet m0 D.S)) (hkept : Kept st.data.dmem d.data.dmem) :
-    Eventually (RunStepIn Host.exe D.rt (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S))
+    Eventually (RunStepIn Host.exe D.rt.loose (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S))
       (fun st₁ ↦ D.stop st₁ ∨ OwnNext D P (hoTramp D x k P) Bad c m0 i e γ st s (fun _ ↦ False) none st₁) d := by
   have hS : 32 ≤ D.S := Nat.le_trans (Nat.le_add_left _ _) o.stack
   have h1 := hp.room.1; have h2 := hp.room.2; have h3 := hp.toNat_F hS
@@ -358,7 +359,7 @@ theorem ho_call (o : HoAt D x k P Bad) (r : HoSinkRep D P) (hcl : ClaimOf D.T D.
   have hwf : ((hoCtx D x c m0).headEnv k d.data).WFRo := (hoCtx D x c m0).headEnv_wfRo (by decide : 0 < 40) hfm hF hrm
     o.nw fun j hj h ↦ (o.rs _ (inRegions_of_tail h)).1 (hloc _ (hp.frame hS hj))
   have hlift : ∀ s P, step1Acc (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S) Host.exe s P →
-      RunStepIn Host.exe D.rt (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S) s P :=
+      RunStepIn Host.exe D.rt.loose (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S) s P :=
     fun _ _ h ↦ .inl (step1Acc_iff.mp h)
   refine (to_sink (x := hoCtx D x c m0) (t := i) hlift hoCode o.code (o.own hp) o.num hF hfm hw hwf ht hrg.lo hsp hrg.re
     hpc).monoR fun d' h' ↦ ?_
@@ -480,7 +481,7 @@ theorem ho_call (o : HoAt D x k P Bad) (r : HoSinkRep D P) (hcl : ClaimOf D.T D.
 theorem ho_walk (o : HoAt D x k P Bad) (r : HoSinkRep D P) (hcl : ClaimOf D.T D.job.tasks c)
     (hrsp : rspOf m0 = D.stk c.worker) (hlo : c.start ≤ i) (hhi : i ≤ c.stop)
     (hR : poolRep D P (hoTramp D x k P) Q st.data.dmem γ s) (hO : HoOwn D x k c m0 i st) :
-    Eventually (RunStepIn Host.exe D.rt (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S))
+    Eventually (RunStepIn Host.exe D.rt.loose (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S))
       (fun st₁ ↦ D.stop st₁ ∨ OwnNext D P (hoTramp D x k P) Bad c m0 i e γ st s (fun _ ↦ False) none st₁) st := by
   have hS : 32 ≤ D.S := Nat.le_trans (Nat.le_add_left _ _) o.stack
   obtain ⟨hp, hret, hdf, hO⟩ := hO
@@ -492,7 +493,7 @@ theorem ho_walk (o : HoAt D x k P Bad) (r : HoSinkRep D P) (hcl : ClaimOf D.T D.
   have hfm : Mapped st.data.dmem (hoF m0) 40 := fun j hj ↦ g.loc _ (hloc _ (hp.frame hS hj))
   have hw : x.Words st.data.dmem := o.words.of_agree g.words
   have hlift : ∀ s P, step1Acc (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S) Host.exe s P →
-      RunStepIn Host.exe D.rt (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S) s P :=
+      RunStepIn Host.exe D.rt.loose (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S) s P :=
     fun _ _ h ↦ .inl (step1Acc_iff.mp h)
   rcases hO with ⟨rfl, hpc, hregs⟩ | ⟨hgt, hpc, hsp, hrg, hpush⟩
   · -- the closure's entry

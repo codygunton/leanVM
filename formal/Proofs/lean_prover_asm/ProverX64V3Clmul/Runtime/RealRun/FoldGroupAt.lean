@@ -15,7 +15,7 @@ All ghosts are read from the record at the stop:
 - `cs`: the RDX words at RSI. `n`: RCX. `slots`, `start`, `out`: the registers and stack words that `FoldArgs N` names.
 - `S` and `Sm`: the statement has one pair for the four instances: `Sm` = 2048 bytes for `memset`, `S = frame 64 + Sm`.
 
-`foldParts`: `FoldGroupPre` by its clauses; the lemma is `foldGroupPre_of` (`FoldGroupAtOf.lean`).
+`foldParts`: `FoldGroupPre` by its clauses; the lemma is `foldGroupPre_of` (`FoldGroupAtOf.lean`). `foldSlotsB`: each slot's 64 words inside `cs` (`foldSlots_of`).
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun
@@ -63,7 +63,7 @@ def foldArgR (s : Stop) (N : Nat) : List (BitVec 64 × Nat) := (s.reg .rsp + 8#6
 /-- **`FoldGroupPre N S`** by its clauses. -/
 def foldParts (N S : Nat) (s : Stop) : Parts :=
   let f := s.reg .rdi; let out := foldOut s N; let data := foldData s N; let args := foldArgR s N; let ws := foldWs s N
-  [("N", fun _ ↦ chunkCounts.contains N), ("StackOk", fun _ ↦ stackB s S), ("df", fun _ ↦ dfB s),
+  [("N", fun _ ↦ chunkCounts.contains N), ("StackOk", fun _ ↦ stackB s S), ("CallRule", fun _ ↦ callRuleB s),
     ("the BitFold's words", fun _ ↦ mappedAtB s f 56 && decide (foldWord s f 40 = 24 * N) && decide (foldWord s f 48 = N) && noWrapB f 56 && noWrapB (foldNib s) (64 * (24 * N))),
     ("the nibble tables are bitFoldNew ws", fun _ ↦ nibblesB s N (foldNib s) ws.toArray), ("KsAt", fun _ ↦ mappedAtB s (s.reg .rsi) (8 * (s.reg .rdx).toNat) && noWrapB (s.reg .rsi) (8 * (s.reg .rdx).toNat)),
     ("FoldArgs", fun _ ↦ decide ((s.reg .rsp).toNat + 24 ≤ 2 ^ 64) && mappedAtB s (s.reg .rsp + 8#64) 16 && (decide (N = 8) || mappedAtB s (s.reg .r8) (8 * (N / 8)) && noWrapB (s.reg .r8) (8 * (N / 8))) &&
@@ -74,6 +74,12 @@ def foldParts (N S : Nat) (s : Stop) : Parts :=
     ("the arguments off the data", fun _ ↦ regionsApartB args data), ("out off the stack", fun _ ↦ offStackB s S [(out, outBytes)])]
 
 end
+
+/-- Each slot's 64 words from `start` are inside `committed`. -/
+def foldSlotsB (s : Stop) (N : Nat) : Bool := (foldSlots s N).all fun x ↦ decide (x * (s.reg .rcx).toNat + foldStart s N + 64 ≤ (s.reg .rdx).toNat)
+
+def foldSlotsPremise (key id : String) (N : Nat) : Premise :=
+  atStop id key (foldSlotsB · N) (fun s ↦ s!"slots {foldSlots s N}, n {(s.reg .rcx).toNat}, start {foldStart s N}, words {(s.reg .rdx).toNat}") "slots, n, start, cs as in FoldGroupPre"
 
 /-- `FoldGroupPre N foldS` at the stop `id`. -/
 def foldPremise (key id : String) (N : Nat) : Premise :=

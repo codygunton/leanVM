@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.PlaceValue.Facts
 public import ProverAsm.Runtime.Hole
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `place_value` (x86-64): the steps past the entry
@@ -152,7 +154,10 @@ theorem cpy_step (hE : c.E.Ok) (hbud : c.E.rt.budget ≤ c.S) (he : Entry c) (w 
     ((callW_frame he hrs hA hrt0 (fun _ h => nomatch h) (by simp [cpy, mk, dirtyAll])).trans (hm.sameOutside_within hA.wf hW)).mono fun a h =>
       h.elim id (callW_dirty he hrs hA hrt0 (fun _ h => nomatch h) (by simp [lim0, dirtyAll]))
   refine Eventually.bindR (At2.callR hA hm hpc (hE.memcpyFn hbud).spec
-    ⟨⟨⟨hpre, hpre1.1, hm.df.trans hP.df⟩,
+    ⟨⟨⟨hpre, hpre1.1, .of_rt (by call_rule hm.df.trans hP.df) hpre1 fun q hq' => by
+          rw [hrdi', hrdx'] at hq'
+          obtain ⟨i, hi, rfl⟩ := InRange.offset hq'
+          exact hpre1.2.2.1.1 _ (by rw [hrt1.live]; exact List.mem_append_left _ hq) i hi⟩,
         fun q hq' => by
           rw [hrsi', hrdx'] at hq'
           exact he.pin.prior σ' _ hrt1.at'.1 hrt1.at'.2.1 (fun b hb => by rw [hrt1.live]; exact List.mem_append_right _ hb) q
@@ -361,7 +366,7 @@ theorem bytes_step (hE : c.E.Ok) (hbud : c.E.rt.budget ≤ c.S) (he : Entry c) (
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   refine Eventually.bindR (At2.callR hA hm hpc (hE.mallocFn hbud σ').spec
     ⟨⟨he.rtPre_call hrt1 hb hk1, by rw [hrdi']; simp only [Call.blk, Call.n]; omega,
-      hm.df.trans hP.df⟩, fun q hq => he.pin.stk q (he.scratch_sub hb hq)⟩ rfl
+      (by call_rule hm.df.trans hP.df)⟩, fun q hq => he.pin.stk q (he.scratch_sub hb hq)⟩ rfl
     (σ := fillσ c.cc.val) (res := [(.rax, 31)]) (resM := []) (p := 13) (lim := limB c.cc.val)
     (clim := []) (cp := []) (H' := noH) (P' := Pb c)
     (Rc := rtFoot c σ' st1.data (fun _ ↦ False)) hok

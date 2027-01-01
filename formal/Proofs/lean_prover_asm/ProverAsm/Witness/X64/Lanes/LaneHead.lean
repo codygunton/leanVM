@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.X64.Lanes.Prologue
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The `lanes` closure's lane loop head on the machine
@@ -161,7 +162,7 @@ variable [Host] {c : Call} {rt : Runtime}
 head for lane `l` and word `0`. -/
 theorem lane_spec {k : Nat} (hp : Placed code k) (h : c.Ok) {l : Nat} {d : MachineData}
     (hl : c.LaneInv l d) :
-    Eventually (RunStepIn Host.exe rt c.Rd c.Wr) (fun st ↦ st.pc = Host.addrOf (k + gatherAt) ∧ c.WordInv l 0 st.data)
+    Eventually (RunStepIn Host.exe rt.loose c.Rd c.Wr) (fun st ↦ st.pc = Host.addrOf (k + gatherAt) ∧ c.WordInv l 0 st.data)
       ⟨d, Host.addrOf (k + laneAt)⟩ :=
   have hF := h.F_facts; have hS := h.rsp0_ge; have hSd : c.S = c.S' + 1328 := rfl
   walk_thenRun hp wLH (h.lEnv_wf hl.base) (.of ⟨ProverAsm.Runtime.rwIn (h.stack_in (a := c.F) (n := 1248) (by omega)

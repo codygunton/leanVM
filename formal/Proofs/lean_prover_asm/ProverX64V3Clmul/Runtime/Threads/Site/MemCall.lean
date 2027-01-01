@@ -68,11 +68,11 @@ theorem memIn (hA : LibApart) {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : 
     MemPc st.pc ∧ (∀ q, memRd rt st q → Rd q) ∧ (∀ q, memWr rt st q → Wr q) ∧
       MemCallIn rt (memRd rt st) (memWr rt st) st P := by
   obtain ⟨n13, n14, n23, n24, n34, -, -⟩ := hA.ne
-  rcases h with ⟨S, hb, hpc, hpre, hst, hdf, hrd, hwr, hpost⟩ | ⟨S, hb, hpc, hpre, hdf, hrd, hwr, hpost⟩ |
-    ⟨S, hb, hpc, hpre, hst, hdf, hrd, hwr, hpost⟩ | ⟨S, hb, hpc, hpre, hdf, hrd, hwr, hpost⟩
+  rcases h with ⟨S, hb, hpc, hpre, hst, hdat, hrd, hwr, hpost⟩ | ⟨S, hb, hpc, hpre, hdf, hrd, hwr, hpost⟩ |
+    ⟨S, hb, hpc, hpre, hst, hdat, hrd, hwr, hpost⟩ | ⟨S, hb, hpc, hpre, hdf, hrd, hwr, hpost⟩
   · have hsc := stackOk_scr hst hb
     refine ⟨.inl hpc, ?_, ?_, .inl ⟨rt.budget, Nat.le_refl _, hpc, hpre,
-      ProverX64V3Clmul.Runtime.StackOk.mono hst hb, hdf, fun q hq ↦ hq.elim (fun h ↦ .inr (.inl ⟨.inl hpc, h⟩)) .inl,
+      ProverX64V3Clmul.Runtime.StackOk.mono hst hb, hdat.mono fun q hq ↦ hq.imp_right (hsc.2 q), fun q hq ↦ hq.elim (fun h ↦ .inr (.inl ⟨.inl hpc, h⟩)) .inl,
       fun q hq ↦ hq.elim (fun h ↦ .inr ⟨.inl hpc, h⟩) .inl,
       fun st' hr ↦ hpost st' ⟨hr.1, hr.2.1, upTo_mono hst hb hr.2.2.1, hr.2.2.2⟩⟩⟩
     · rintro q (hq | ⟨-, hq⟩ | ⟨hc, -⟩)
@@ -85,7 +85,7 @@ theorem memIn (hA : LibApart) {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : 
   · have hst := hpre.1
     have hsc := stackOk_scr hst hb
     refine ⟨.inr (.inl hpc), ?_, ?_, .inr (.inl ⟨rt.budget, Nat.le_refl _, hpc,
-      ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst hb, hpre.2⟩, hdf,
+      ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst hb, hpre.2⟩, hdf.mono fun q hq ↦ hq.imp_right (hsc.2 q),
       fun q hq ↦ hq.elim (fun h ↦ .inr (.inl ⟨.inr (.inl hpc), h⟩)) .inl,
       fun q hq ↦ hq.elim (fun h ↦ .inr ⟨.inr (.inl hpc), h⟩) .inl,
       fun st' hr ↦ hpost st' ⟨hr.1, hr.2.1, upTo_mono hst hb hr.2.2.1, hr.2.2.2⟩⟩)⟩
@@ -98,7 +98,7 @@ theorem memIn (hA : LibApart) {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : 
       · exact hwr q (.inl hq)
   · have hsc := stackOk_scr hst hb
     refine ⟨.inr (.inr (.inl hpc)), ?_, ?_, .inr (.inr (.inl ⟨rt.budget, Nat.le_refl _, hpc, hpre,
-      ProverX64V3Clmul.Runtime.StackOk.mono hst hb, hdf, fun q hq ↦ .inl hq,
+      ProverX64V3Clmul.Runtime.StackOk.mono hst hb, hdat.mono fun q hq ↦ hq.imp_right (hsc.2 q), fun q hq ↦ .inl hq,
       fun q hq ↦ hq.elim (fun h ↦ .inr ⟨.inr (.inr hpc), h⟩) .inl,
       fun st' hr ↦ hpost st' ⟨hr.1, hr.2.1, upTo_mono hst hb hr.2.2.1, hr.2.2.2⟩⟩))⟩
     · rintro q (hq | ⟨hc, -⟩ | ⟨hc, -⟩)
@@ -243,32 +243,39 @@ theorem memRet (hA : LibApart) {rt : Runtime} {st : MachineState} {Q₀ : Machin
     ⟨S, -, hpc, hpre, -, hdf, -⟩ | ⟨S, -, hpc, hpre, hdf, -⟩
   · refine ⟨retWith st.data (reg st.data .rdi) (copied st.data), fun Q hQ ↦ ?_⟩
     rcases hQ with ⟨S', -, -, -, -, -, -, -, hp⟩ | ⟨S', -, -, -, -, -, -, hp⟩ | ⟨_, -, h', -⟩ | ⟨_, -, h', -⟩
-    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf⟩
-    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf⟩
+    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf.call.df⟩
+    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf.call.df⟩
     · exact absurd (hpc.symm.trans h') n13
     · exact absurd (hpc.symm.trans h') n14
   · refine ⟨retWith st.data (reg st.data .rdi) (copied st.data), fun Q hQ ↦ ?_⟩
     rcases hQ with ⟨S', -, -, -, -, -, -, -, hp⟩ | ⟨S', -, -, -, -, -, -, hp⟩ | ⟨_, -, h', -⟩ | ⟨_, -, h', -⟩
-    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf⟩
-    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf⟩
+    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf.call.df⟩
+    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf.call.df⟩
     · exact absurd (hpc.symm.trans h') n23
     · exact absurd (hpc.symm.trans h') n24
   · refine ⟨retWith st.data (reg st.data .rdi) (filled st.data), fun Q hQ ↦ ?_⟩
     rcases hQ with ⟨_, -, h', -⟩ | ⟨_, -, h', -⟩ | ⟨S', -, -, -, -, -, -, -, hp⟩ | ⟨_, -, h', -⟩
     · exact absurd (h'.symm.trans hpc) n13
     · exact absurd (h'.symm.trans hpc) n23
-    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (filled_post hpre.2.2.1) (kept_writeBytes _ _ _ _), hdf⟩
+    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (filled_post hpre.2.2.1) (kept_writeBytes _ _ _ _), hdf.call.df⟩
     · exact absurd (hpc.symm.trans h') n34
   · refine ⟨retWith st.data (cmpRax st.data) st.data.dmem, fun Q hQ ↦ ?_⟩
     rcases hQ with ⟨_, -, h', -⟩ | ⟨_, -, h', -⟩ | ⟨_, -, h', -⟩ | ⟨S', -, -, -, -, -, -, hp⟩
     · exact absurd (h'.symm.trans hpc) n14
     · exact absurd (h'.symm.trans hpc) n24
     · exact absurd (h'.symm.trans hpc) n34
-    · exact hp _ ⟨rfl, retWith_rsp _ _ _, cmp_post S' _, hdf⟩
+    · exact hp _ ⟨rfl, retWith_rsp _ _ _, cmp_post S' _, hdf.df⟩
 
 end
 
 /-! ## The step -/
+
+/-- **`RunStepIn` with its instruction case off the library's places** (the internal premise `SeqOffLib`'s form of
+`RunStepIn`, `drafts/live/SEQ-OFF-LIB.diff.md`, until the Bridge's `RunStepIn` says it): a step of the C library's
+own code is no step of a claim; a claim reaches the library only by a call (`MemCallIn`). -/
+def RunStepOff [Kraken.Labels] (lib : Int64 → Prop) (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
+    (st : MachineState) (post : MachineState → Prop) : Prop :=
+  (¬ lib st.pc ∧ step1In exe Rd Wr st post) ∨ MemCallIn rt Rd Wr st post
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
@@ -348,22 +355,18 @@ bytes is in `F` and none of which a state of the library in `Lg` owns; it reads 
 calls write only bytes of `Wr`. The library's places hold none of the program's code. `LibApart` is an OPEN premise,
 for P.02's certificate. -/
 theorem eventually_runStepIn {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart)
-    (hlibM : ∀ pc, MemPc pc → lib pc) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc) {Rd Wr : BitVec 64 → Prop}
     (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂) (hM : ∀ g, Lg g → ∀ q, Wr q → ¬ Call.own g q)
     (hRo : ∀ g' d₁ d₂ d₃, Lg g' → R d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) → R d₁ d₃)
     (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
     (hF : ∀ q, F q → ¬ Wr q) {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (RunStepIn Host.exe rt Rd Wr) Q s) : Eventually (StepA lib Call Spawn tb F Wr Rd R Lg) Q s := by
+    (h : Eventually (RunStepOff lib Host.exe rt Rd Wr) Q s) : Eventually (StepA lib Call Spawn tb F Wr Rd R Lg) Q s := by
   induction h with
   | done s hq => exact .done s hq
   | step s mid hs _ ih =>
-    rcases hs with hs | hs
-    · by_cases hl : lib s.pc
-      · unfold step1In Executable.step at hs
-        rw [hlib _ hl] at hs
-        exact ih s hs
-      · exact .step s mid (Lift.stepA_of_acc hAg hW (fun q _ ↦ mem_allAddrs q) hF hl (step1Acc_iff.mpr hs)) ih
+    rcases hs with ⟨hl, hs⟩ | hs
+    · exact .step s mid (Lift.stepA_of_acc hAg hW (fun q _ ↦ mem_allAddrs q) hF hl (step1Acc_iff.mpr hs)) ih
     · exact .step s mid ⟨stepAt_mem hC hA hlibM hsp hAg hM hRo hW (fun q _ ↦ mem_allAddrs q) hF hs,
         atomAt_mem hC hA hlibM hAg hs⟩ ih
 

@@ -148,7 +148,7 @@ theorem pool_at_prove {Refused : Nat → Prop}
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     PoolAtCall b.rt Sw tb cell off (PublicationEnds r Block PagesOf Et Ep (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolStartAt r b ke tb off x) x ∨ ∃ k, Refused k) :=
-  poolAtCall_of hl B (publication_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 hstart hN hrep)
+  poolAtCall_of hl B (publication_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr h0 hstart hN hrep)
 
 end
 

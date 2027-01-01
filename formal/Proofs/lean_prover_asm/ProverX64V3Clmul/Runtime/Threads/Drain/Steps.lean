@@ -4,6 +4,9 @@ public import ProverX64V3Clmul.Runtime.Threads.Drain.Walks
 public import ProverAsm.Runtime.X64.Drain.Steps
 public import Elf.X64.Sym.WalkAcc
 public import Elf.X64.Sym.Div
+public import ProverX64V3Clmul.Runtime.Threads.WalkLib
+import all Kraken.X64.Semantics
+import all Kraken.X64.OmniSemantics
 import all ProverX64V3Clmul.Runtime.Threads.Drain.Walks
 
 /-!
@@ -55,9 +58,9 @@ def Kd [Kraken.Labels] (x : MachineData) (job : Job) (q : BitVec 64) : Prop :=
   InRange (frame x) 88 q ∨ InRange (jobAt x) 24 q ∨ InRange (addrOf topologyLabel) topoBytes q ∨
     InRange (slotAt job) 8 q
 
-/-- A step of `drain`'s code within `Kd`, writing only its frame. -/
+/-- A step of `drain`'s code within `Kd`, writing only its frame, from a place of the program. -/
 abbrev Acc [Host] (x : MachineData) (job : Job) : MachineState → (MachineState → Prop) → Prop :=
-  step1Acc (Kd x job) (InRange (frame x) 88) Host.exe
+  step1AccP (Kd x job) (InRange (frame x) 88)
 
 /-- **At 20**, before the counter's first load: `TOPOLOGY`'s two counts in RAX and R12, the job in R13 to R15. -/
 structure Hd (x : MachineData) (job : Job) (T : Nat) (u : MachineData) : Prop where
@@ -165,12 +168,49 @@ theorem frame_walk (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x)
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envL x u.data ret) k st → Eventually (Acc x job) Q st) lv) :
     Eventually (Acc x job) Q u :=
-  walk_thenAcc hp hw (envL_wf g hf ret).toWFRo hret envL_rd envL_wr hpc (envL_match hsp ret) cont
+  walk_thenP hp hw (envL_wf g hf ret).toWFRo hret envL_rd envL_wr hpc (envL_match hsp ret) cont
 
 /-- The registers a walk on the frame alone leaves as they were. -/
 theorem keep_reg {u m : MachineData} {ret : BitVec 64} {S : SState} (hs : Match (envL x u ret) S m) {r : Reg64}
     (h : S.reg r = some (.reg r)) : reg m r = reg u r :=
   hs.regs r _ h
+
+/-- **`div r`** (`step_divAcc`) from a place of the program. -/
+theorem step_divP {Rd Wr : BitVec 64 → Prop} {env : Env} {S : SState} {m : MachineData} {w : Width}
+    (hw : w = .W32 ∨ w = .W64) {r : Reg64} {k : Nat} (hk : [divDir w r].IsInfixAt Host.prog k)
+    (hpc : ProgPc (Host.addrOf k)) (hm : Match env S m)
+    (hrdx : low w (m.regs.get64 .rdx) = 0) (hb : low w (m.regs.get64 r) ≠ 0) {i j : Nat}
+    (hq : env.vars i = udivW w (m.regs.get64 .rax) (m.regs.get64 r))
+    (hrm : env.vars j = umodW w (m.regs.get64 .rax) (m.regs.get64 r)) :
+    Eventually (step1AccP Rd Wr)
+      (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data) ⟨m, Host.addrOf k⟩ := by
+  refine Eventually.of_imp (R₁ := Start.step1Pc { env with regions := [] } (fun a ↦ a = k))
+    (fun s _ ⟨h1, a, h2, _, h4⟩ ↦ ⟨Kraken.Effects.AllAcc.mono
+    (fun _ ⟨_, _, _, h, _⟩ => by simp at h) (fun _ ⟨_, _, _, h, _⟩ => by simp at h) h1,
+      by rw [h2, h4]; exact hpc⟩) ?_
+  apply Start.eventually_of_interpPc (env := { env with regions := [] }) (ok := fun a ↦ a = k) hk rfl
+  have key : ∀ (q rm : BitVec 64) (st : StatusFlags),
+      q = udivW w (m.regs.get64 .rax) (m.regs.get64 r) →
+      rm = umodW w (m.regs.get64 .rax) (m.regs.get64 r) →
+      Match env (afterDiv i j S) { m with regs := (m.regs.set64 .rax q).set64 .rdx rm, status := st } := by
+    intro q rm st hq' hrm'
+    exact ((hm.set64 .rax (x := q) fun u hu ↦ by cases hu; rw [Sym.eval, hq, hq']).set64 .rdx
+      (x := rm) fun u hu ↦ by cases hu; rw [Sym.eval, hrm, hrm']).setFlags _ (flagsOk_unknown st)
+  have hn : (low w (m.regs.get64 .rax)).toNat / (low w (m.regs.get64 r)).toNat < 2 ^ w.bits :=
+    Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (low w (m.regs.get64 .rax)).isLt
+  have hA := (low w (m.regs.get64 .rax)).isLt
+  have hmod := Nat.lt_of_le_of_lt (Nat.mod_le _ (low w (m.regs.get64 r)).toNat) hA
+  rcases hw with rfl | rfl <;>
+    simp only [Directive.interp, Instr.interp, Kraken.X64.Operation.interp, RegOrMem.interp,
+      Kraken.Effects.AllAcc, get_low, hrdx]
+  all_goals
+    rw [ite_eq_right (by simp; exact ⟨hb, by simpa [Width.bits] using hn⟩)]
+    intro st
+    refine ⟨rfl, key _ _ st ?_ ?_⟩
+  all_goals
+    apply BitVec.eq_of_toNat_eq
+    simp [udivW, umodW, Width.bits] at hn hA hmod ⊢
+  all_goals first | rw [Nat.mod_eq_of_lt hn] | rw [Nat.mod_eq_of_lt hmod]
 
 /-- **A division by R12** of `4 T`, the dividend the rest RCX: the quotient is not `0` if the rest is at least `4 T`,
 and no register but RAX and RDX changes. -/
@@ -179,7 +219,7 @@ theorem div_quot (hp : NativeRustcX64.Placed ParallelDrain.code k) {Rd Wr : BitV
     (hpc : st.pc = Host.addrOf (k + j)) (hdx : reg st.data .rdx = 0) (h12 : (reg st.data .r12).toNat = 4 * T)
     (hT : 0 < 4 * T) (hax : (low w (reg st.data .rax)).toNat = (reg st.data .rcx).toNat)
     (h32 : w = .W32 → 4 * T < 2 ^ 32) :
-    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + (j + 1)) ∧
+    Eventually (step1AccP Rd Wr) (fun st' ↦ st'.pc = Host.addrOf (k + (j + 1)) ∧
       st'.data.dmem = st.data.dmem ∧ st'.data.df = st.data.df ∧
       (∀ g, g ≠ .rax → g ≠ .rdx → reg st'.data g = reg st.data g) ∧ Quot T st'.data) st := by
   obtain ⟨m, pc⟩ := st
@@ -198,7 +238,8 @@ theorem div_quot (hp : NativeRustcX64.Placed ParallelDrain.code k) {Rd Wr : BitV
   have hb : low w (m.regs.get64 .r12) ≠ 0 := fun e ↦ by
     have : (low w (reg m .r12)).toNat = 0 := by rw [show reg m .r12 = m.regs.get64 .r12 from rfl, e]; rfl
     omega
-  refine (step_divAcc (Rd := Rd) (Wr := Wr) hw (Cfg.placed_infix hp hj) hm hd hb (i := 0) (j := 1) rfl rfl).monoR
+  refine (step_divP (Rd := Rd) (Wr := Wr) hw (Cfg.placed_infix hp hj)
+    (progPc_of hp (List.getElem?_eq_some_iff.mp hj).1) hm hd hb (i := 0) (j := 1) rfl rfl).monoR
     fun st' ⟨h1, h2⟩ ↦ ⟨h1, h2.dmem_eq (Env.wf_of trivial List.Pairwise.nil) rfl, h2.df, fun g h3 h4 ↦ ?_, fun h ↦ ?_⟩
   · exact h2.regs g (.reg g) (by cases g <;> first | rfl | exact absurd rfl h3 | exact absurd rfl h4)
   · have ercx : reg st'.data .rcx = reg m .rcx := h2.regs .rcx (.reg .rcx) rfl
@@ -378,7 +419,7 @@ theorem head_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (
   have hpc0 : (⟨x, Kraken.label! drainLabel⟩ : MachineState).pc = Host.addrOf (k + 0) := by
     show Kraken.label! drainLabel = _
     rw [show drainLabel = ParallelDrain.entryLabel from rfl, hp.label ParallelDrain.entry_at, entry_zero]
-  refine walk_thenAcc hp headT hwf ⟨trivial, trivial, trivial, trivial⟩ hRd hWr hpc0 hm
+  refine walk_thenP hp headT hwf ⟨trivial, trivial, trivial, trivial⟩ hRd hWr hpc0 hm
     ⟨fun st ⟨_, hc, _⟩ ↦ ?_, fun st ⟨_, hc, _⟩ ↦ ?_, fun st ⟨hs, _, hq⟩ ↦ ?_, trivial⟩
   · have h1 := hc.1
     simp only [SBool.eval, Sym.eval, eq64, and64, ld, BitVec.and_self, decide_eq_true_eq] at h1
@@ -627,7 +668,7 @@ theorem claim_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) 
     simp only [SBool.eval, Sym.eval, ult64, Bool.not_eq_true', decide_eq_false_iff_not, Nat.not_lt]
     rw [show (env.regs .r15).toNat = job.tasks from h.r15]
     rfl
-  refine walk_thenAcc hp claimT hwf ⟨trivial, rfl, trivial⟩ hRd hWr hpc hm
+  refine walk_thenP hp claimT hwf ⟨trivial, rfl, trivial⟩ hRd hWr hpc hm
     ⟨fun st ⟨hs, hc, hq⟩ ↦ .done _ ?_, fun st ⟨hs, hc, hq⟩ ↦ .done _ ?_, trivial⟩
   · have hd : st.data.dmem = u.data.dmem := hs.dmem_eq_ro hwf rfl
     refine .inl ⟨hq, (hlt _ hc.1).mp rfl, hd, (hs.regs .rsp _ rfl).trans ((sp_at u.data h.rsp).symm.trans h.rsp),

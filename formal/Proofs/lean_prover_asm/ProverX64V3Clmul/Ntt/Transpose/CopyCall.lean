@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transpose.CopyConf
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `transpose_lane_major`'s task closure: a `memcpy` of the tile to the output
@@ -229,9 +230,9 @@ theorem copy_call (hx : Ok x) {C : X64.Conf} (hcpy : MemcpyR C x.S) {A B : Cut2}
   have hrsp8 : ∀ j < 8, scratchRet x.m0 x.n (rspOf st1.data + BitVec.ofNat 64 j) := fun j hj ↦ by
     rw [hrsp]; exact (hx.frameByte (i := j) (by omega)).2.1
   have ht : (g 30).toNat = x.t := hHG.2.2.2.2.2.2
-  have hPc0 : MemcpyPre st1.data ∧ StackOk st1.data x.S ∧ st1.data.df = false := by
+  have hPc0 : MemcpyPre st1.data ∧ StackOk st1.data x.S ∧ CallRule st1.data := by
     refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hpre.1 (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩,
-      hpre.1, hdf⟩
+      hpre.1, .of_sub hin.al hrsp (by decide) hdf⟩
     · show Mapped st1.data.dmem (reg st1.data .rdi) (reg st1.data .rdx).toNat
       rw [hrdi, hrdx]
       exact fun i hi ↦ hk.getRt (fun h ↦ (outByte_off hx (hdstO i hi)).2.2.2.2.1 (.inr h))
@@ -278,9 +279,9 @@ theorem copy_call (hx : Ok x) {C : X64.Conf} (hcpy : MemcpyR C x.S) {A B : Cut2}
       rw [e1]
       omega
   -- The call's bytes are the copy's.
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data x.S ∧ st1.data.df = false ∧
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data x.S ∧ CallRule st1.data ∧
       (∀ q, InRange (reg st1.data .rsi) (reg st1.data .rdx).toNat q ∨ scratchRet st1.data x.S q → C.Rd q) ∧
-      ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratch st1.data x.S q → C.Wr q := by
+      ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratchRet st1.data x.S q → C.Wr q := by
     refine ⟨hPc0.1, hPc0.2.1, hPc0.2.2, fun q h ↦ hin.rd q ?_, fun q h ↦ hin.wr q ?_⟩
     · rcases h with h | h
       · rw [hrsi, hrdx] at h
@@ -294,7 +295,7 @@ theorem copy_call (hx : Ok x) {C : X64.Conf} (hcpy : MemcpyR C x.S) {A B : Cut2}
         have hq := hdstT i hi
         rw [ht] at hq
         exact .inr hq
-      · exact .inl (hx.calleeS hrsp h).2
+      · exact .inl (hx.calleeSR hrsp h)
   have hPC2 : ∀ d2 : MachineData, ∀ {dm : DataMem}, SameOutside st1.data.dmem d2.dmem
       (fun a ↦ InRange dst n a ∨ scratch st1.data x.S a) → Kept st1.data.dmem d2.dmem →
       d2.df = false → SameOutside dm d2.dmem (scratch st1.data x.S) →

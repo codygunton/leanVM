@@ -5,7 +5,9 @@ public import ProverX64V3Clmul.Execute.ExecOnce.Walks4
 import all ProverX64V3Clmul.Execute.ExecOnce.Walks4
 public import Elf.X64.Sym.ReplaceLow
 public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `execute_once` (x86-64): `hint_streams`' buffer (381 to 451)
@@ -203,7 +205,7 @@ theorem al4_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : Mal
         Nat.mod_eq_of_lt (by omega)]
     have hmem1 : M st1.data.dmem := hM _ _ (fun _ ha ↦ held_leaf he hrs hA hm hW hrt ha) hP.mem
     refine (At2.call (B := hsRet) (P' := PHsRet c g0 bl M K) (H' := fun g a ↦ heap c g a ∨ D a) hA hm hpc
-      (hmal σ') ⟨hpre, by rw [hdi]; omega, hdf1⟩ rfl (σ := []) (res := [(.rax, 53)]) (resM := [])
+      (hmal σ') ⟨hpre, by rw [hdi]; omega, (by call_rule hdf1)⟩ rfl (σ := []) (res := [(.rax, 53)]) (resM := [])
       (p := 12) (lim := lim0) (clim := []) (cp := []) (Rc := c.fr.rtFoot σ' st1.data fun _ ↦ False)
       hk1 fun st2 hq ↦ ?_).mono fun _ h ↦ .inr ⟨_, h⟩
     obtain ⟨⟨σ'', hpost, hcase, hh⟩, hdf2⟩ := hq

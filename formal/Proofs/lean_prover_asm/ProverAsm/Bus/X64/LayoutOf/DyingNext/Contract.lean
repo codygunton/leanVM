@@ -212,7 +212,7 @@ def dyingNextLabel : Label :=
 
 /-- `dying_next`'s entry, with the runtime at `σ` and `S` bytes of stack: the result's 24 bytes at
 RDI, the iterator's 72 at RSI in the state `fr`; the tree's live nodes live blocks; the three apart,
-off the stack, none the runtime's; `free`'s GOT slot; the direction flag clear. -/
+off the stack, none the runtime's; `free`'s GOT slot; the calling rule. -/
 def DyingNextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (fr : Front)
     (m : MachineData) : Prop :=
   let out := reg m .rdi; let it := reg m .rsi

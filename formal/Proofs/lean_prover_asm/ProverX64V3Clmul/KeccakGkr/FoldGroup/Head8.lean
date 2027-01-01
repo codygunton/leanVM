@@ -137,7 +137,7 @@ variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr 
 theorem stepA {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData}
     (hp : Placed C8 k) (hcf : Conf tr Rd Wr 8 S cs.length out m0) (hS : frame 8 + S' ≤ S)
     (hpre : FoldGroupPre 8 S ws cs n slots start out m0) :
-    Eventually tr (fun st ↦ AtStop st ∨ AtA k S ws cs n slots start out m0 st)
+    Eventually tr (fun st ↦ FoldStop cs n slots start st ∨ AtA k S ws cs n slots start out m0 st)
       ⟨m0, Kraken.label! (label 8)⟩ := by
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
     houtN, houtAp, hrd, hargD, houtS⟩ := hpre
@@ -221,9 +221,11 @@ theorem stepA {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : 
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
   · exact Eventually.monoR (stop_at hcf.lift hfi hp wP13 (by simp [stopEntries]) hBN hpc1
-      ((rsp_ptr8 hm1 wA_stops).trans (by rw [hb0])) fun i hi ↦ hkept hm1 _ (hfrM i hi)) fun _ h ↦ .inl h
+      ((rsp_ptr8 hm1 wA_stops).trans (by rw [hb0])) fun i hi ↦ hkept hm1 _ (hfrM i hi))
+      fun _ h ↦ .inl (foldStop_of (i := 0) (by rw [hlen]; decide) hrdxE hidx hcsLt h (.inl hc.1))
   · exact Eventually.monoR (stop_at hcf.lift hfi hp wP2 (by simp [stopEntries]) hBN hpc1
-      ((rsp_ptr8 hm1 wA_at13.2.2.1).trans (by rw [hb0])) fun i hi ↦ hkept hm1 _ (hfrM i hi)) fun _ h ↦ .inl h
+      ((rsp_ptr8 hm1 wA_at13.2.2.1).trans (by rw [hb0])) fun i hi ↦ hkept hm1 _ (hfrM i hi))
+      fun _ h ↦ .inl (foldStop_of (i := 0) (by rw [hlen]; decide) hrdxE hidx hcsLt h (.inr hc.1))
   · obtain ⟨hpush, hwr, hrsp1, hrcx1, hkeep1, hrdi1⟩ := wA_at13
     have hsubE : (Sym.bin .sub .W64 (.reg .rdx)
         (.bin .add .W64 (.reg .r9) (.bin .mul .W64 (.reg .rcx) (.reg .r8)))).eval env =
@@ -277,7 +279,7 @@ theorem stepA {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : 
       ⟨hlen, htop24, hr8, hr9, hout⟩, hslot, hmask, hgot, hgotN, houtM, houtN, houtAp, hrd, hargD, houtS⟩,
       hpc1, (rsp_ptr8 hm1 hrsp1).trans (by rw [hb0]), ?_, hfits, hregs, ?_,
       fun a ha ↦ (hm1.get?_mem0_ro hwf fun hw ↦ ha (hwrIn a hw)), hkept hm1,
-      by rw [hdf1]; exact hdf⟩)
+      by rw [hdf1]; exact hdf.df⟩)
     · have := hm1.regs .rcx _ hrcx1
       exact this.trans hidx
     · intro q hq

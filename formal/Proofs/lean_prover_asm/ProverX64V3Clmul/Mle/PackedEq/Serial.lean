@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Mle.FoldLadder.Contract
 public import ProverX64V3Clmul.Mle.PackedEq.Proof
 public import ProverX64V3Clmul.Mle.SerialRun
 public import ProverX64V3Clmul.Shim.Spec
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `packed_eq` on a point of three to fifteen coordinates, on any thread (x86-64)
@@ -56,7 +58,7 @@ open ProverX64V3Clmul.Field.Powers (apart_of_ne)
 structure PackSerPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (r : List E)
     (m : MachineData) : Prop where
   rt : RtPre rt S σ m
-  df : m.df = false
+  df : CallRule m
   hS : 304 ≤ S
   hSc : 64 + Sc ≤ S
   len3 : 3 ≤ r.length
@@ -343,7 +345,7 @@ theorem ser_alloc (hp : Placed code k) (hmal : MallocSpec rt Sc) (hpre : PackSer
     rw [toNat_add (by omega)] at this
     omega
   refine call_leaf hpc1 (hmal σ) ⟨Run.rtPre C1 hrt (d := 64) hrsp1 (by omega), by rw [hrdi1]; omega,
-    hm1.df.trans hpre.df⟩ fun st2 hpc2 hrsp2 hpost2 ↦ ?_
+    (by call_rule hm1.df.trans hpre.df.df)⟩ fun st2 hpc2 hrsp2 hpost2 ↦ ?_
   obtain ⟨⟨σ1, hal⟩, hdf2⟩ := hpost2
   set m2 := st2.data with hm2def
   have F12 : Frame rt σ σ1 (scratch m1 Sc) (fun _ ↦ False) m1 m2 := Frame.of_post hal.1
@@ -634,7 +636,7 @@ theorem ser_memalign (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc) (hpre 
   have hslotNW : NoWrap slot 8 := by unfold NoWrap; omega
   refine call_leaf hpc5 (hpm σ1) ⟨⟨Run.rtPre C5 hrt (d := 64) hrsp5 (by omega),
     ⟨6, by omega, by rw [hrsi5]⟩, ?_, by rw [hrdi5]; exact hslotNW, ?_, ?_,
-    by rw [hrdx5]; omega⟩, hm5.df.trans H.df⟩ fun st6 hpc6 hrsp6 hpost6 ↦ ?_
+    by rw [hrdx5]; omega⟩, (by call_rule hm5.df.trans H.df)⟩ fun st6 hpc6 hrsp6 hpost6 ↦ ?_
   · rw [hrdi5]
     exact fun i hi ↦ Run.stack_kept C5 hrt _ (hslotS _ (inRange_add hslotNW hi))
   · rw [hrdi5]
@@ -936,7 +938,7 @@ theorem ser_exit (hp : Placed code k) (hfree : FreeSpec rt Sc) (hpre : PackSerPr
     rw [KeccakGkr.scratchRet_iff (by rw [hrsp']; omega) (by rw [hrsp']; exact g.hR), hrsp'] at hs
     exact stack_not_born hrt (g.sr.mpr ⟨by omega, hs.2⟩) (hborn i hi)
   refine free_call_off (n := 24 * 2 ^ r.length) hfree hpc' (Run.rtPre C' hrt (d := 0) (by
-      rw [hrsp', show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]) (by omega)) hdf'
+      rw [hrsp', show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]) (by omega)) (by call_rule hdf')
     (by rw [hrdi']; exact hbL) (by rw [hrdi']; exact hbufOff) fun st'' σf hpc'' hrsp'' hsv'' hdf'' Ff hlf _ ↦ ?_
   rw [hrdi'] at Ff hlf
   set m'' := st''.data with hm''def

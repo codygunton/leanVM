@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Head8
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fold_group::<8>`'s head: the columns and `memset` (x86-64)
@@ -21,6 +23,25 @@ public section
 theorem load_of_wordAt [Kraken.Labels] {env : Env} {r o : Nat} {x : BitVec 64}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 8 x.toNat) : env.load r o 8 = x := by
   rw [ProverX64V3Clmul.Pool.load_eq_wordOf, h.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+/-- **`fold_group`'s two asserts hold**: the `BitFold`'s words are `N` and `24 N`. -/
+theorem foldAsserts [Kraken.Labels] {env : Env} {r N : Nat} {d : DataMem} {f nib : BitVec 64} {ws : List E} (hb : env.base r = f + 32#64)
+    (hag : ∀ i < 24, env.mem0.get? (f + 32#64 + BitVec.ofNat 64 i) = d.get? (f + 32#64 + BitVec.ofNat 64 i)) (h : FoldBitFoldAt d N f nib ws) :
+    (SBool.cmp .eq .W64 (.load r 16 8) (.lit N)).not.eval env = false ∧
+      (SBool.cmp .eq .W64 (.load r 8 8) (.lit (24 * N))).not.eval env = false := by
+  have hw : ∀ o v, o + 8 ≤ 24 → UsizeAt d (off f (32 + o)) v → env.load r o 8 = BitVec.ofNat 64 v := by
+    intro o v ho hu
+    have e : off f (32 + o) = f + 32#64 + BitVec.ofNat 64 o := by
+      rw [off, BitVec.ofNat_add, ← BitVec.add_assoc]
+    have hw := UsizeAt.wordAt hu
+    rw [e] at hw
+    apply load_of_wordAt
+    rw [hb, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hu.1]
+    refine hw.of_agree fun i hi ↦ ?_
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hag _ (by omega)
+  obtain ⟨-, h40, h48, -⟩ := h
+  simp only [SBool.eval, CmpOp.apply, Sym.eval, hw 16 _ (by decide) h48, hw 8 _ (by decide) h40, beq_self_eq_true, Bool.not_true, and_self]
 
 /-- The bytes of a word at an environment's region `r`, offset `o`. -/
 theorem get?_of_wordAt [Kraken.Labels] {env : Env} {r o : Nat} {x : BitVec 64}
@@ -70,11 +91,11 @@ variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr 
 theorem stepB {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData} {st : MachineState}
     (hp : Placed C8 k) (hcf : Conf tr Rd Wr 8 S cs.length out m0) (hS : frame 8 + S' ≤ S) (hset : MemsetR tr Rd Wr S') (h : AtA k S ws cs n slots start out m0 st) :
     Eventually tr
-      (fun st' ↦ AtStop st' ∨ ∃ nib, AtM k S ws cs n slots start out nib m0 st') st := by
+      (fun st' ↦ FoldStop cs n slots start st' ∨ ∃ nib, AtM k S ws cs n slots start out nib m0 st') st := by
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
     houtN, houtAp, hrd, hargD, houtS⟩ := h.pre
   obtain ⟨hlen, htop24, hr8, hr9, hout⟩ := hargs
-  obtain ⟨h32, h40, h48, hfN, hnibN, hnib⟩ := hbf
+  obtain ⟨h32, h40, h48, hfN, hnibN, hnib⟩ := id hbf
   have hS8 : 2240 + S' ≤ S := by have := hS; simp only [frame] at this; omega
   have hrspS : S ≤ (rspOf m0).toNat := hst.1
   have htop : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hst.2.1
@@ -208,11 +229,10 @@ theorem stepB {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : 
     · exact (rfl : (Host.addrOf (k + 138)).toBitVec = _)) h.pc hm)
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, -, hpc1⟩ := hh
-  · exact Eventually.monoR (stop_at hcf.lift hfi hp wP15 (by simp [stopEntries]) hBN hpc1
-      (rsp_ptr8 hm1 wB_stops.1) fun i hi ↦ hkept hm1 _ (hfrM i (by omega))) fun _ h ↦ .inl h
-  · exact Eventually.monoR (stop_at hcf.lift hfi hp wP16 (by simp [stopEntries]) hBN hpc1
-      (rsp_ptr8 hm1 wB_stops.2) fun i hi ↦ hkept hm1 _ (hfrM i (by omega))) fun _ h ↦ .inl h
+  obtain ⟨hN, h24⟩ := foldAsserts (env := env) (r := 1) rfl (fun i hi ↦ hdat _ (hd1 i hi)) hbf
+  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
+  · exact absurd (hN.symm.trans hc.1) Bool.noConfusion
+  · exact absurd (h24.symm.trans hc.1) Bool.noConfusion
   obtain ⟨hcols, hwr, -, hrsp2, hrdi2, hrdx2, hrsi2, hrbx2, hr14, hr12, hr15, hkeep2⟩ := wB_memset
   -- the call of `memset`
   have hb0 : env.base 0 = base8 m0 := rfl
@@ -231,10 +251,10 @@ theorem stepB {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : 
       apply BitVec.eq_of_toNat_eq
       rw [KeccakGkr.toNat_sub_of_le (by omega), KeccakGkr.toNat_sub_of_le (by omega)]
       omega] at this
-  have hPc : MemsetPre st1.data ∧ StackOk st1.data S' ∧ st1.data.df = false := by
+  have hPc : MemsetPre st1.data ∧ StackOk st1.data S' ∧ CallRule st1.data := by
     refine ⟨⟨⟨Nat.zero_le _, by rw [hrspB]; omega, fun i hi ↦ ?_⟩, ?_, ?_, ?_⟩,
       ⟨by rw [hrspB]; omega, by rw [hrspB]; omega, by rw [hrspB]; exact fun i hi ↦ hkept hm1 _ (hS'M i hi)⟩,
-      hdf1.trans h.df⟩
+      (by call_rule hdf1.trans h.df)⟩
     · rw [hrspB, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact hfr1 i (by omega)
     · rw [hdst, hlen1]

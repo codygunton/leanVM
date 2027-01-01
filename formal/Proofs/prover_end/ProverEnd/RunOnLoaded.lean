@@ -44,8 +44,9 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
 
 /-- **`prove_run` for a call on a file.**
-`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process. -/
-theorem prove_run_of_call_libDf (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R tb cell off M t)
+`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
+theorem prove_run_of_call_libDf (W : RunPlaces b.k cd k ks ke) (_hrule : CallRule b.m0) (F : CallOnFile b x R tb cell off M t)
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : LibDf b.rt b.rt.budget tb off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
     (hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
@@ -58,20 +59,22 @@ theorem prove_run_of_call_libDf (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b
     W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ (startEnds_of_keys_or F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex)
     (replayParts_of_execute hex _)).mono fun _ ⟨l, hs, h⟩ ↦ ⟨l, hs, h.resolve_right fun ⟨_, _, h⟩ ↦ h⟩
 
-/-- `prove_run_of_call_libDf`, on a host where every step keeps the direction flag. -/
-theorem prove_run_of_call (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R tb cell off M t)
+/-- `prove_run_of_call_libDf`, on a host where every step keeps the direction flag.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
+theorem prove_run_of_call (W : RunPlaces b.k cd k ks ke) (hrule : CallRule b.m0) (F : CallOnFile b x R tb cell off M t)
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : DfKept) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
     (hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       RunOut .any (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_run_of_call_libDf W F hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
+  prove_run_of_call_libDf W hrule F hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
 
 end
 
 /-- **One call of Prove in a process that loaded a checked file**: `prove_run`'s conclusion, for each call, first or later.
-`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process. -/
+`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_run_on_loaded_libDf {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
@@ -83,6 +86,7 @@ theorem prove_run_on_loaded_libDf {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
       (_hk : b.k = kp)
       -- The loader's rule.
       (_hld : BytesLoaded bs b.m0.dmem)
+      (_hrule : CallRule b.m0)
       -- The process and the call. `hMx`: the memory of an earlier call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
@@ -98,10 +102,11 @@ theorem prove_run_on_loaded_libDf {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb cell off Sw M t Block C₀ ex hk hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex
-  exact prove_run_of_call_libDf (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) hRC hdk hge hS hSw hrk hv hρ hex
+  intro b x R tb cell off Sw M t Block C₀ ex hk hld hrule P C hMx hRC hdk hge hS hSw hrk hv hρ hex
+  exact prove_run_of_call_libDf (hk ▸ hW) hrule (callOnFile_of_loaded hX hok hld P C hMx) hRC hdk hge hS hSw hrk hv hρ hex
 
-/-- `prove_run_on_loaded_libDf`, on a host where every step keeps the direction flag. -/
+/-- `prove_run_on_loaded_libDf`, on a host where every step keeps the direction flag.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_run_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
@@ -113,6 +118,7 @@ theorem prove_run_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (
       (_hk : b.k = kp)
       -- The loader's rule.
       (_hld : BytesLoaded bs b.m0.dmem)
+      (_hrule : CallRule b.m0)
       -- The process and the call. `hMx`: the memory of an earlier call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
@@ -128,11 +134,12 @@ theorem prove_run_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_run_on_loaded_libDf hX hok
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb cell off Sw M t Block C₀ ex hk hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex
-  exact H hk hld P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
+  intro b x R tb cell off Sw M t Block C₀ ex hk hld hrule P C hMx hRC hdk hge hS hSw hrk hv hρ hex
+  exact H hk hld hrule P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
 
 /-- **The first call of Prove in a process that loaded a checked file.**
-`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process. -/
+`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_run_on_loaded_first_libDf {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
@@ -145,6 +152,7 @@ theorem prove_run_on_loaded_first_libDf {spec : X64ElfSpec} {lay : X64ElfLayout}
       (_hld : BytesLoaded bs b.m0.dmem)
       -- The process at its first call, and the call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_hF : FirstState proveImageAll tb b.m0.dmem)
+      (_hrule : CallRule b.m0)
       (_hP : ProcessStart b.σ₀ tb off b.m0.dmem) (_I : ProveInput b x R)
       -- The library's contracts and the stacks.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (_hdk : LibDf b.rt b.rt.budget tb off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
@@ -158,10 +166,11 @@ theorem prove_run_on_loaded_first_libDf {spec : X64ElfSpec} {lay : X64ElfLayout}
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb off Sw Block C₀ ex hk hld P hF hP I hRC hdk hge hS hSw hrk hv hρ hex
-  exact prove_run_of_call_libDf (hk ▸ hW) (callOnFile_first hX hok (hk ▸ hW.prove) hld P hF hP I) hRC hdk hge hS hSw hrk hv hρ hex
+  intro b x R tb off Sw Block C₀ ex hk hld P hF hrule hP I hRC hdk hge hS hSw hrk hv hρ hex
+  exact prove_run_of_call_libDf (hk ▸ hW) hrule (callOnFile_first hX hok (hk ▸ hW.prove) hld P hF hP I) hRC hdk hge hS hSw hrk hv hρ hex
 
-/-- `prove_run_on_loaded_first_libDf`, on a host where every step keeps the direction flag. -/
+/-- `prove_run_on_loaded_first_libDf`, on a host where every step keeps the direction flag.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_run_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
@@ -174,6 +183,7 @@ theorem prove_run_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
       (_hld : BytesLoaded bs b.m0.dmem)
       -- The process at its first call, and the call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_hF : FirstState proveImageAll tb b.m0.dmem)
+      (_hrule : CallRule b.m0)
       (_hP : ProcessStart b.σ₀ tb off b.m0.dmem) (_I : ProveInput b x R)
       -- The library's contracts and the stacks.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
@@ -187,8 +197,8 @@ theorem prove_run_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_run_on_loaded_first_libDf hX hok
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb off Sw Block C₀ ex hk hld P hF hP I hRC hdk hge hS hSw hrk hv hρ hex
-  exact H hk hld P hF hP I hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
+  intro b x R tb off Sw Block C₀ ex hk hld P hF hrule hP I hRC hdk hge hS hSw hrk hv hρ hex
+  exact H hk hld P hF hrule hP I hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
 
 end
 

@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Shim.ProgramNew.Iv.Inv
 public import ProverX64V3Clmul.Shim.ProgramNew.StopFail
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Iv.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
@@ -77,10 +78,10 @@ theorem iv_a1 (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hra : Rust
   have hN : (reg st1.data .rdi).toNat = 9 + 128 * r.prog.length := by
     rw [hrdi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hPc : RtPre rt Sc σ1 st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧
-      PowTwo (reg st1.data .rsi).toNat ∧ st1.data.df = false :=
+      PowTwo (reg st1.data .rsi).toNat ∧ CallRule st1.data :=
     ⟨rtPre_call hpre hS hB1.1 hk0 hrsp, by omega,
       ⟨0, by rw [show reg st1.data .rsi = BitVec.ofNat 64 1 from hm.regs .rsi (.lit 1) rfl]; rfl⟩,
-      hm.df.trans hdf0⟩
+      .of_sub hpre.2.2.1 hrsp (by decide) (hm.df.trans hdf0)⟩
   refine Eventually.mono (At2.call (B := a1) (P' := PA1 rt r) (H' := Hp r.σ0 r.m0) hA hm hpc
     (hra σ1) hPc rfl (σ := σA1) (res := [(.rax, 73)]) (resM := []) (p := 11) (lim := [(0, 0, 8)])
     (clim := []) (cp := [])

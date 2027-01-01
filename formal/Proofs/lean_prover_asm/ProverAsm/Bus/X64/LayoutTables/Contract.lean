@@ -502,7 +502,7 @@ section
 variable [Kraken.Labels]
 
 /-- `Flushes::pair(&mut self, push, pull)`'s precondition, with `S` bytes of stack and the runtime at `σ`: the
-direction flag clear; RDI a `Flushes` whose `push` (offset 0) has buffer `bP` and `lP` elements and whose `pull`
+calling rule; RDI a `Flushes` whose `push` (offset 0) has buffer `bP` and `lP` elements and whose `pull`
 (offset 24) has buffer `bL` and `lL`, each buffer's block (`24 · cap` bytes) below `2^63` bytes and live; RSI and
 RDX the 24 bytes of the `Vec<Form>`s moved in; the `Flushes`, the two moved `Vec`s, the stack and the two blocks
 pairwise apart, the first three not the runtime's and the `Flushes` apart from the runtime's GOT slots, which
@@ -642,7 +642,7 @@ def FmtShape.ArgsAt (d : DataMem) (a : BitVec 64) (n : Nat) : FmtShape → List 
       UsizeAt d a pn.toNat ∧ UsizeAt d (off a 8) (Kraken.label! usizeDisplayLabel).toBitVec.toNat ∧ UsizeAt d pn n
 
 /-- `format_inner(out, template, args)`'s precondition for `format!("{}_{}", s, n)`, with `S` bytes of stack and the
-runtime at `σ`: the direction flag clear; RSI the template `fmtPairTemplate`; RDX two arguments of 16 bytes each, a
+runtime at `σ`: the calling rule; RSI the template `fmtPairTemplate`; RDX two arguments of 16 bytes each, a
 value's address and its formatter's: the first's value a `&str` (its pointer and length) holding `s`, formatted by
 `strDisplayLabel`, the second's a `usize` `n`, formatted by `usizeDisplayLabel`; RDI the 24 bytes of the returned
 `String`, neither the runtime's nor on the stack, apart from the GOT slots and from every byte the call reads, which
@@ -669,7 +669,7 @@ def FormatPost (rt : Runtime) (S : Nat) (σ : RtState) (s : String) (n : Nat) (m
     NewBlocks S σ σ' m m' (b.block 1) ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
 
 /-- `format_inner(out, template, args)`'s precondition for the shape `sh` (`FmtShape.Ok`) and the `usize` `n`,
-with `S` bytes of stack and the runtime at `σ`: the direction flag clear; RSI the template `sh.template`; RDX the
+with `S` bytes of stack and the runtime at `σ`: the calling rule; RSI the template `sh.template`; RDX the
 arguments (`FmtShape.ArgsAt`), at an even address (an odd RDX is `format_inner`'s mark of a template without
 arguments, `ProverX64V3Clmul/Execute/FormatContract.lean`); the two constants of the program that `format_inner` reads
 (`FmtConstsAt`), data memory; RDI the 24 bytes of the returned `String`, neither the runtime's nor on the stack,

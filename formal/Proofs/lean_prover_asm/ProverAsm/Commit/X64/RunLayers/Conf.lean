@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.RunLayers.Kit
 public import Elf.X64.Sym.Cfg.Acc
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # What the closures of `run_layers` share: the bytes that a closure uses
@@ -10,8 +11,6 @@ The closures' proofs hold for each step relation `tr` that has the steps within 
 bytes these are: the closure may read and write its block and the stack, and read its read-only regions and the source's
 block. `TwR` and `McR` are the contracts of the two functions that a closure calls, for `tr`, from a state whose
 arguments and stack are bytes of the closure.
-
-`step1` is such a relation (`Conf.all`, `twR_all`, `mcR_all`).
 -/
 
 namespace ProverAsm.Commit.X64.RunLayers
@@ -60,31 +59,10 @@ def TwR (tr : MachineState → (MachineState → Prop) → Prop) (S : Nat) (m0 :
 /-- **`memcpy`'s contract for `tr`**, from a state whose arguments and `S` bytes of stack are in `Rd` and `Wr`. -/
 def McR (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (S : Nat) : Prop :=
   SpecR tr (Kraken.Labels.label! "memcpy")
-    (fun m ↦ (MemcpyPre m ∧ StackOk m S ∧ m.df = false) ∧
+    (fun m ↦ (MemcpyPre m ∧ StackOk m S ∧ CallRule m) ∧
       (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m S q → Rd q) ∧
-      ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → Wr q)
+      ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratchRet m S q → Wr q)
     (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false)
-
-/-- A step that uses any bytes is a step. -/
-theorem lift_all : ∀ s P, step1Acc (fun _ => True) (fun _ => True) Host.exe s P → step1 Host.exe s P :=
-  fun _ _ h => Kraken.Effects.AllAcc.all h
-
-/-- Under `step1` a closure may use all bytes. -/
-theorem Conf.all {S : Nat} {m0 : MachineData} {blk : BitVec 64} {n : Nat} {os : List (BitVec 64 × Nat)}
-    {Sr : BitVec 64 → Prop} : Conf (step1 Host.exe) (fun _ => True) (fun _ => True) S m0 blk n os Sr where
-  lift := lift_all
-  stack _ _ := ⟨trivial, trivial⟩
-  block _ _ := ⟨trivial, trivial⟩
-  ro _ _ _ _ := trivial
-  src _ _ := trivial
-
-theorem twR_all (htw : TwiddleSpecT) {S : Nat} {m0 : MachineData} {blk : BitVec 64} {n : Nat} {self : BitVec 64}
-    {N : Nat} : TwR (step1 Host.exe) S m0 blk n self N :=
-  fun Lr b m h => htw N Lr b m h.1
-
-theorem mcR_all {S : Nat} (hmc : MemcpySpecDf S) :
-    McR (step1 Host.exe) (fun _ => True) (fun _ => True) S :=
-  fun m h => hmc m h.1
 
 end
 

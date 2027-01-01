@@ -2,8 +2,10 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Closure.Hint1
 public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverAsm.Runtime.X64.CallRule
 -- The walk's state at the stop, whose RDI the proof reads.
 import all ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Closure.Walks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Plan::new::{closure#0}` (x86-64): the ids' first block
@@ -131,7 +133,7 @@ theorem go_hint1 (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) 
         rfl
       rw [h2]
       exact gOf_lt (m := 40) (by decide) (by omega) _, rfl, hK⟩
-  refine go_call (.malloc (hA.heap (CC.ok he) (show 0 < frameSize by decide) hbud hk1 hsp hC1.df) hpc.1 (by omega) fun st2 bs' hb hres ↦ ?_)
+  refine go_call (.malloc (hA.heap (CC.ok he) (show 0 < frameSize by decide) hbud hk1 hsp (by call_rule hC1.df)) hpc.1 (by omega) fun st2 bs' hb hres ↦ ?_)
   obtain ⟨g1, g2, g3⟩ := hgg st2.data
   have fin : ∀ cs', bs' = cs' ++ cur → (∀ q, InWords cs' q → ¬ AllocRd (c.S + frameSize) c.R c.W c.m0 cur q) → BlocksIn st2.data.dmem cs' →
       (cs'.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) → cs' = (if reg st2.data .rax = 0#64 then [] else idsBlk (reg st2.data .rax) (K + 1)) →

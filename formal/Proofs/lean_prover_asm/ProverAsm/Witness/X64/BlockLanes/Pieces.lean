@@ -58,12 +58,12 @@ variable [Kraken.Labels]
 /-! ## `BlSliceSpec`: the zero inputs sliced (`62 → 372`) -/
 
 /-- **Before the slice** (directive `62`): the frame; RBX the state (102400 bytes), zero, apart
-from the frame; the constants, apart from the state and the frame; the direction flag clear. -/
+from the frame; the constants, apart from the state and the frame; the calling rule. -/
 def BlSlicePre (st : BitVec 64) (m : MachineData) : Prop :=
   BlFrameOk m ∧ reg m .rbx = st ∧ Mapped m.dmem st stateBytes ∧ NoWrap st stateBytes ∧
     Apart st stateBytes (rspOf m) blFrameBytes ∧ BufIs m.dmem st 12800 (fun _ ↦ 0) ∧
     (∀ t ∈ sliceTables, TableOff m.dmem t
-      (fun p ↦ InRange st stateBytes p ∨ InRange (rspOf m) blFrameBytes p)) ∧ CallRule m
+      (fun p ↦ InRange st stateBytes p ∨ InRange (rspOf m) blFrameBytes p)) ∧ m.df = false
 
 /-- **After the slice** (directive `372`): the state still zero; memory changed only in the state
 and in the frame's bytes from `128`; RSP and RBP kept, the direction flag clear. -/
@@ -83,7 +83,7 @@ def blRoundStack : Nat := linearStack + 8
 frame, its word `8` the state, `16` `u`, `64` the slot's tag `0` and `120` the state plus `32`; R13
 the state, R15 `u + 32`; the state and `u` (102400 bytes each) apart from each other, the frame and
 `linear`'s stack below it; `linear`'s tables and the round constants apart from what is written;
-the direction flag clear. -/
+the calling rule. -/
 def BlRoundPre (m : MachineData) : Prop :=
   let st := blPtr m 8; let u := blPtr m 16
   let r := (reg m .r12).toNat
@@ -97,7 +97,7 @@ def BlRoundPre (m : MachineData) : Prop :=
     Mapped m.dmem u stateBytes ∧ NoWrap u stateBytes ∧ Apart st stateBytes u stateBytes ∧
     (∀ p, BlFrameAndBelow m blRoundStack p → ¬ InRange st stateBytes p ∧ ¬ InRange u stateBytes p) ∧
     (∀ t ∈ linearTables, TableOff m.dmem t W) ∧ TableOff m.dmem (rcLabel, rcBytes) W ∧
-    CallRule m
+    m.df = false
 
 /-- **At the round's end** (directive `590`, `.LBB207_63`): `u` is `linearB` of the state and `u`
 at the start, the state `iota r` of χ of the two; memory changed only in the state, `u` and

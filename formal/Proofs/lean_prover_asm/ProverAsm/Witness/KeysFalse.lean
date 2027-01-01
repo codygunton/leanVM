@@ -167,7 +167,7 @@ theorem prove3 : ∃ k, Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code k :
   placed3 (f := Place.Prove2.fLeanvmProverProve) (by unfold functions; simp [Place.Prove2.fns])
 
 /-- **The state meets the precondition of `RandomState::new`'s contract**, for each stack size up to the call's. -/
-theorem state_pre {B S : Nat} (hS : S ≤ 130160) : mK.df = false ∧ RtPre (wrt B) S σ0 mK ∧ KeysPre (InRegions (startWrites tbP)) tbP σ0 mK S ∧ ¬ KeysDrawn tbP mK.dmem ∧ BadCall mK.dmem := by
+theorem state_pre {B S : Nat} (hS : S ≤ 130160) : CallRule mK ∧ RtPre (wrt B) S σ0 mK ∧ KeysPre (InRegions (startWrites tbP)) tbP σ0 mK S ∧ ¬ KeysDrawn tbP mK.dmem ∧ BadCall mK.dmem := by
   obtain ⟨k, hk⟩ := prove3
   have hX : LaterCall.InWindows := fun l hl ↦ windows3 l hl
   obtain ⟨L, -, -⟩ := premisesF (B := B) hostFacts3 hX hk
@@ -268,7 +268,7 @@ theorem state_pre {B S : Nat} (hS : S ≤ 130160) : mK.df = false ∧ RtPre (wrt
     have hx : InRange (addrOf maskL) 16 (addrOf maskL + BitVec.ofNat 64 i) := ProverAsm.Runtime.inRange_add hi
     rw [mK_dmem]
     exact (badMem_mask (hret _ rmask _ hx) hx).trans (by rw [List.getElem_replicate])
-  refine ⟨mK_df.trans hI.df, rtPre_changed hrt (by omega) mK_rsp hsome (fun p hp ↦ same fun hc ↦ ?_) fun l hl ↦ hgot l (List.mem_append_right _ hl), keysPre_changed hk0 hst0 mK_rsp hsome (fun r hr ↦ ?_)
+  refine ⟨⟨by rw [mK_rsp]; exact ha, mK_df.trans hI.df⟩, rtPre_changed hrt (by omega) mK_rsp hsome (fun p hp ↦ same fun hc ↦ ?_) fun l hl ↦ hgot l (List.mem_append_right _ hl), keysPre_changed hk0 hst0 mK_rsp hsome (fun r hr ↦ ?_)
     ⟨⟨0, by decide, w0⟩, ⟨0, by decide, w1⟩, .inl w3⟩, fun hd ↦ ?_, w0, w3, hbad⟩
   · rcases hc with hc | hc | hc
     · exact ((off _ rdev).2 p (Nat.lt_of_lt_of_le hc (by decide))).1 hp

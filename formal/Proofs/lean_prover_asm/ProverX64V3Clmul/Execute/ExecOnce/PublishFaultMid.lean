@@ -84,7 +84,7 @@ theorem publish_fault_mid [ProverAsm.Model.End.Repr.CallShape] [Host] {tp : Bool
       FaultAt23 Block k Vr rt S σ0 H0 x program e m0 st := fun {st} ⟨d1, d2, d3⟩ q ↦ by
     obtain ⟨s, p1, p2, p3, p4, ebl, kbl, -, p5⟩ := hback st d3.base
     obtain ⟨k1, k2⟩ := hw.rest_err (e := e) (Ex := fun _ _ d _ _ ↦ Q d.dmem) (rt' := segRt (sharedRt rt Vr.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) (callMine S m0) (view σ0 H0 (outKept σ0 m0 H0)) m0)
-      hp hrate hpre' rfl (fun hI hE ↦ inv_fact hQ hV hI hE) hmc (freeSpec_seg (hfree.shared Vr.Sh _ _)) hS d1 d2 ⟨s, p1, p2, p3, p4, ebl, kbl, q, p5⟩
+      hp hrate hpre' rfl (fun hI hE ↦ inv_fact hQ hV hI hE) (memcpyBy_run (tc := step1 Host.exe) hmc _ _ _ _ _ _) (freeSpec_seg (hfree.shared Vr.Sh _ _)) hS d1 d2 ⟨s, p1, p2, p3, p4, ebl, kbl, q, p5⟩
     refine ⟨k1, k2.mono fun f ⟨a, b, s1, hr, d1, d2, bl', d3, d4⟩ ↦ ?_⟩
     obtain ⟨r1, rfl, hr, hs⟩ := rtPostW_unseg_at hv hsh.hole hZ hr
     have d4 := owned_unseg hsh.hole d4 hs

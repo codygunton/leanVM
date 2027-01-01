@@ -373,7 +373,9 @@ theorem pool_init_hole (h : PoolInitSpec rt S tb off) : PoolInitSpec (holeRt rt 
 theorem contracts_hole {cell : BitVec 64} (h : Contracts rt S tb cell off) (hd : DrainSpec (holeRt rt d0) S cell off) :
     Contracts (holeRt rt d0) S tb cell off := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, -, h20⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, malloc_hole h7, calloc_hole h8, realloc_hole h9, posix_memalign_hole h10,
+  have hi : ∀ σ d, (holeRt rt d0).Inv σ d → ∃ r d1, rt.Inv r d1 ∧ ∀ q, r.own q → σ.own q ∧ d.get? q = d1.get? q :=
+    fun _ _ ⟨σ0, e, hi, _⟩ ↦ ⟨σ0, _, hi, fun _ hq ↦ ⟨e ▸ .inl hq, rfl⟩⟩
+  exact ⟨h1, h2, h3.of_inv hi, h4.of_inv hi, h5.of_inv hi, h6, malloc_hole h7, calloc_hole h8, realloc_hole h9, posix_memalign_hole h10,
       free_hole h11,
     h12, tls_get_addr_hole h13, h14, h15.of_inv fun _ _ ⟨σ0, e, hi, _⟩ ↦ ⟨σ0, hi, fun _ hq ↦ e ▸ .inl hq⟩, cxa_thread_atexit_hole h16, topology_init_hole h17, pool_init_hole h18, hd,
     once_call_hole h20⟩

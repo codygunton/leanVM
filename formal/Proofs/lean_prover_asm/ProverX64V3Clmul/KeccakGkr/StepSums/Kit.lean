@@ -8,6 +8,7 @@ public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.Cfg.Acc
 public import Elf.X64.Sym.Cfg.Got
 public import ProverAsm.Runtime.ClaimIn
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `step_sums`' sums trampoline: what every step of its proof uses
@@ -73,7 +74,7 @@ structure Ok (L : Lay) (x : Ctx) : Prop where
   rdx : (reg x.m0 .rdx).toNat = x.c.stop
   stk : StackOk x.m0 x.S
   room : fsz L + x.Sf ≤ x.S
-  df : x.m0.df = false
+  df : CallRule x.m0
   env : JobEnv x.y x.m0.dmem
   rdM : ∀ q, RdG x.y q → (x.m0.dmem.get? q).isSome
   bufM : Mapped x.m0.dmem x.y.buf (24 * x.y.N)
@@ -134,6 +135,13 @@ theorem Ok.fb (h : Ok L x) {g : Nat → BitVec 64} (hf : Fixed x.m0 (fsz L) g) :
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hd] at hb
   have := (g 17).isLt
   omega
+
+/-- The rule at a call from the frame's base. -/
+theorem Ok.rule (h : Ok L x) {g : Nat → BitVec 64} (hf : Fixed x.m0 (fsz L) g) {m : MachineData} (hr : rspOf m = g 17) (hd : m.df = false) : CallRule m := by
+  have h1 := h.fb hf
+  have h2 := h.df.align
+  have h3 : fsz L % 16 = 0 := by rcases h.hL with rfl | rfl <;> rfl
+  exact .of (by rw [hr]; omega) hd
 
 theorem Base.read {g : Nat → BitVec 64} {d : MachineData} (h : Ok L x) (hB : Base x g d) {q : BitVec 64} (hq : RdG x.y q) :
     d.dmem.get? q = x.m0.dmem.get? q :=

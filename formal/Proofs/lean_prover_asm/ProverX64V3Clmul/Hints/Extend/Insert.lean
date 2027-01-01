@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Hints.Extend.Grow
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `GPow::extend`: `Index::insert` on `coarse`
@@ -133,7 +135,7 @@ theorem insertPre (C : Ctx c) (cr : Carry c σ h t d) (hr : rspOf d = stackBelow
     rw [coarse_suffix]; simp [hb]
   unfold InsertPre
   rw [hrdi, e]
-  refine ⟨cr.rtPre C hr, hdf, C.hSi, cr.gp.2.2.2.2.1, cr.inv.coarse_wf, ⟨fun b hb ↦ cr.live b (hcb b hb),
+  refine ⟨cr.rtPre C hr, (by call_rule hdf), C.hSi, cr.gp.2.2.2.2.1, cr.inv.coarse_wf, ⟨fun b hb ↦ cr.live b (hcb b hb),
     fun i hi ↦ ?_, ?_, fun q ⟨r, hr', hq⟩ ↦ cr.own q ⟨_, List.mem_singleton_self _, ?_⟩,
     fun l hl i hi hq ↦ C.heap.2.2.2.2 l hl i hi (hsub _ hq)⟩, hx, hnew⟩
   · rw [add_off]

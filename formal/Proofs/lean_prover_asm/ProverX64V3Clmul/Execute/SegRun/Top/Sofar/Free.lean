@@ -131,7 +131,7 @@ theorem free_not_own {σ' : RtState} {d d' : DataMem}
 /-- **The cut as an exit's base** (`Ends.Base`): RSP `R`, calls with `S + walkFrame` bytes of
 stack from `R - 8`, the frame `2456` bytes from `R - 8`, the blocks `bl` (some of `lv`, without
 repeats) to free. -/
-theorem Sofar.toBase (h : Sofar c σ lv tb d) {m : MachineData} (hd : m.dmem = d)
+theorem Sofar.toBase (h : Sofar c σ lv tb d) (h16 : (rspOf c.m0).toNat % 16 = 8) {m : MachineData} (hd : m.dmem = d)
     (hrsp : rspOf m = c.R) (hdf : m.df = false) {bl : List Region} (hbl : ∀ x ∈ bl, x ∈ lv)
     (hnd : bl.Nodup) : Ends.Base c.rt (c.S + WalkMem.walkFrame) 2456 c.R σ bl m := by
   subst hd
@@ -147,6 +147,7 @@ theorem Sofar.toBase (h : Sofar c σ lv tb d) {m : MachineData} (hd : m.dmem = d
     exact h.rtPre
   refine
     { rsp := hrsp
+      al := by omega
       df := hdf
       rt := RtPre.of_push hpre' (by rw [hrsp]; rfl) (fun _ h ↦ h) fun _ _ ↦ rfl
       frameLe := by decide

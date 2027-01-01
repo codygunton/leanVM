@@ -26,7 +26,7 @@ and unchanged with the state byte `1` where that byte was `1` at the call (`Keys
 the read-only data `start` reads (`StartStatics`) kept. -/
 def RandomStateSpec [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) : Prop :=
   ∀ σ, Spec (Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel)
-    (fun m ↦ m.df = false ∧ RtPre rt S σ m ∧ KeysPre SM tb σ m S)
+    (fun m ↦ CallRule m ∧ RtPre rt S σ m ∧ KeysPre SM tb σ m S)
     (fun m m' ↦ m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (fun a ↦ SM a ∧ InRegions (keysRegions tb) a) m m' ∧
       NoGift σ σ' m ∧
       σ'.live = σ.live ∧ HoleKept m m' ∧ RandomStatics m'.dmem ∧

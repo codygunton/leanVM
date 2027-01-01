@@ -6,6 +6,7 @@ public import ProverAsm.Runtime.Hole
 public import ProverAsm.Mle.Eval
 public import ProverAsm.Runtime.Sites.MleEvalParSite
 public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearFoldLadder
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `fold_ladder`'s contract (x86-64)
@@ -65,7 +66,7 @@ def Area [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 
 structure FoldPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (c : ProverAsm.Mle.Buf E)
     (point : List E) (buf : BitVec 64) (cap len : Nat) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
-  df : m.df = false
+  df : CallRule m
   hS : frameSize ≤ S
   hSc : Sc ≤ S
   capW : WordAt m.dmem (reg m .rsi) 8 cap

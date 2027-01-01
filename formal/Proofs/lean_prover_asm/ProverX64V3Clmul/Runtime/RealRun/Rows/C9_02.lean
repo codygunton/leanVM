@@ -187,7 +187,7 @@ def rowC9_02 : Row :=
       atStop zeros "c2:BlSlicePre.Apart" (fun s ↦ apartB (s.reg .rbx) stateBytes (s.reg .rsp) blFrameBytes) zext,
       atStop zeros "c2:BlSlicePre.BufIs" (fun s ↦ zeroStateB s (s.reg .rbx)) zext,
       atHost zeros "c2:BlSlicePre.forall" (fun h s ↦ letI : Host := h; tablesOffB s sliceTables [(s.reg .rbx, stateBytes), (s.reg .rsp, blFrameBytes)]) fun _ ↦ zext,
-      atStop zeros "c2:BlSlicePre.CallRule" dfB zext] }
+      atStop zeros "c2:BlSlicePre.df" dfB zext] }
 
 end
 

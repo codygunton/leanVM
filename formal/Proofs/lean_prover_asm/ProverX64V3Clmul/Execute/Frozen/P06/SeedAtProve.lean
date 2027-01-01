@@ -120,8 +120,9 @@ theorem seedLinked_of (hl : ListPlaced) (hm : MorePlaced) (hT0 : addrOf gPowTabl
 
 variable {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R M : BitVec 64 → Prop} {t : Option GPowHdr} {tb eno : BitVec 64} {V : Seen} {S Sc cd k ks ke : Nat} {ex : Execution x.prog} {r : Nat → MachineState}
 
-/-- **One execution of the prover from its entry comes to the call of `start` with the premises of the first clause.** -/
-theorem start_at_prove (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (L : BuildRunLink) (I : LegalCall b x R tb cell off M t) (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+/-- **One execution of the prover from its entry comes to the call of `start` with the premises of the first clause.**
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
+theorem start_at_prove (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (L : BuildRunLink) (_hrule : CallRule b.m0) (I : LegalCall b x R tb cell off M t) (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     (hL : HrkCallsOn r b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) : ∃ i, StartMeets b.rt b.S b.rt.budget tb x V eno r i := by
   obtain ⟨i, -, m, hi, hat, hpre, -⟩ := (to_start (PR := shimRepr) I.hyp I.image hp L.path I.hole I.ready.random I.live fun q hq hx ↦
     I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))).along_trace hr h0
@@ -130,9 +131,11 @@ theorem start_at_prove (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.Lea
   refine ⟨i, ⟨ks, hks, by rw [hi]; exact hks.label (j := 0) rfl⟩, hr, hL, ⟨b.σ₀, R, b.buf, b.cap, I.ready.toReadyState.poolSt.elim fun _ h ↦ h.1.tls, by rw [hi]; exact startPre_fixed hpre⟩, by
     rw [hi]; exact ProverX64V3Clmul.Shim.StartK.pathMask_start I.image (ProverX64V3Clmul.Shim.StartK.pathMaskImage_iff.2 hmask) hat⟩
 
-/-- **One execution of the prover from its entry comes to a call of `execute_once`** (`OwnOnce`); or in the place of it to a `BeforeOnce`. -/
+/-- **One execution of the prover from its entry comes to a call of `execute_once`** (`OwnOnce`); or in the place of it to a `BeforeOnce`.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem own_at_prove (Block : Type) {So : Nat} (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+    (_hrule : CallRule b.m0)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     (hL : HrkCallsOn r b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf gPowTablesLabel ≠ 0) :
     ∃ n, AtOwnOnce b tb off So (callMem tb M t) x (r n) ∨ BeforeOnce Block b tb off M x V eno r n := by
@@ -162,7 +165,8 @@ theorem own_at_prove (Block : Type) {So : Nat} (hl : ListPlaced) (hm : MorePlace
   obtain rfl : pc = _ := h1
   exact ⟨C.1.made, C.1.shared, hruns0, hs, C.2.2.1, htab, h3, h4, hr3⟩
 
-/-- **Both clauses of `P06SeedFixed` apply in each execution of the prover from its entry**: at the call of `start`, and at the call of `execute_once`, or in the place of the second one stands a `BeforeOnce`. The premises: see the module's docstring. -/
+/-- **Both clauses of `P06SeedFixed` apply in each execution of the prover from its entry**: at the call of `start`, and at the call of `execute_once`, or in the place of the second one stands a `BeforeOnce`. The premises: see the module's docstring.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem seed_at_prove (Block : Type)
     -- The linked file and its image.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd) (hpl : Placed ExecuteExecuteOnce.code k)
@@ -171,6 +175,7 @@ theorem seed_at_prove (Block : Type)
     -- The library and the stacks. `hge`: an approved limit.
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (hrule : CallRule b.m0)
     -- The call.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     -- One execution from the entry, and its calls that ask for random bytes.
@@ -181,8 +186,8 @@ theorem seed_at_prove (Block : Type)
       (∃ i, StartMeets b.rt b.S b.rt.budget tb x V eno r i) ∧
       ∃ n, (∃ p c seg w, OnceMeets b.rt b.rt.budget tb (tb + addrOf workerIdDtpoffLabel) off kl x p c seg w (r n)) ∨ BeforeOnce Block b tb off M x V eno r n := by
   obtain ⟨hst, hroom⟩ := seedStacks_of_library B h1 h2 h3
-  refine ⟨⟨B.contracts, hge, seedLinked_of hl hm hT0, B.df, hst⟩, start_at_prove hl hp L I hr h0 hL hmask, ?_⟩
-  obtain ⟨n, ⟨hpc, p, bl0, σ0, m0, bl, seg, A⟩ | h⟩ := own_at_prove Block hl hm hp hcd L hlk hxo B I hMx hρ hr h0 hL hmask hT0
+  refine ⟨⟨B.contracts, hge, seedLinked_of hl hm hT0, B.df, hst⟩, start_at_prove hl hp L hrule I hr h0 hL hmask, ?_⟩
+  obtain ⟨n, ⟨hpc, p, bl0, σ0, m0, bl, seg, A⟩ | h⟩ := own_at_prove Block hl hm hp hcd L hlk hxo B hrule I hMx hρ hr h0 hL hmask hT0
   swap
   · exact ⟨n, .inr h⟩
   obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv A.made hex
@@ -191,7 +196,8 @@ theorem seed_at_prove (Block : Type)
   exact ⟨n, .inl ⟨p, ⟨b.rt, S + segRunFrame, σ0, p.decoded.witness.map Prod.fst, p.decoded.mainFrame, (r n).data⟩, seg, _, rfl, rfl, rfl, hroom _ rfl, ⟨k, ke, ks, hpc.trans (hpl.label (j := 0) rfl), hpl, hke, hks⟩, a1, a2, ⟨rfl, a3⟩, rfl,
     ⟨pool, a5⟩, a4, fun hu ↦ setupConditions_later (hC (a6 hu)) (h0 ▸ hr.runs (Nat.zero_le n))⟩⟩
 
-/-- **Each clause of `P06EventsFixed` applies in each execution of the prover from its entry**, from a call of `execute_once` with segments on, at each pass; or in the place of this call stands a `BeforeOnce`. A call without segments has one walk only: there the first clause applies. -/
+/-- **Each clause of `P06EventsFixed` applies in each execution of the prover from its entry**, from a call of `execute_once` with segments on, at each pass; or in the place of this call stands a `BeforeOnce`. A call without segments has one walk only: there the first clause applies.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem events_at_prove (Block : Type)
     -- An approved limit: each segment has room for its events.
     (hf : eventsFit x.adv = true)
@@ -202,6 +208,7 @@ theorem events_at_prove (Block : Type)
     -- The library and the stacks. `hge`: an approved limit.
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (hrule : CallRule b.m0)
     -- The call.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     -- One execution from the entry, and its calls that ask for random bytes.
@@ -210,7 +217,7 @@ theorem events_at_prove (Block : Type)
     (hC : PoolUninit b.m0.dmem → SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩) :
     ∃ n, EventsAtRun (NamedStop b tb off kl) b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off kl r n ∨ BeforeOnce Block b tb off M x V eno r n ∨
       ∃ p j, n ≤ j ∧ (NamedStop b tb off kl (r j) ∨ ∃ c, WalkMeets b.rt b.rt.budget c (firstState x p) .never (r j)) := by
-  obtain ⟨n, ⟨hpc, p, bl0, σ0, m0, bl, seg, A⟩ | h⟩ := own_at_prove Block hl hm hp hcd L hlk hxo B I hMx hρ hr h0 hL hmask hT0
+  obtain ⟨n, ⟨hpc, p, bl0, σ0, m0, bl, seg, A⟩ | h⟩ := own_at_prove Block hl hm hp hcd L hlk hxo B hrule I hMx hρ hr h0 hL hmask hT0
   · cases seg with
     | true => exact ⟨n, .inl (events_at_own hf hl hm hpl hks hke L B hge h1 h2 h3 hv hex hC A hr h0 (by rw [← hpc]))⟩
     | false => exact ⟨n, .inr (.inr ⟨p, serial_at_own hl hm hpl hks hke L B hge h1 h2 h3 hv hex hC A hr h0 (by rw [← hpc])⟩)⟩

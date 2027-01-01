@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Execute.WalkMem.Callee.Swap
 public import ProverX64V3Clmul.Hints.LogMiss.Insert
 public import ProverX64V3Clmul.Hints.Closure.Model
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Index::insert` on the g-power table's index, as a call on the `Mem` (x86-64)
@@ -77,7 +79,7 @@ theorem notePre (P : MemCallPre rt (S + insertFrame) σ ma hm x tb m) (hS : inse
   have hto : (ma + 48#64 + BitVec.ofNat 64 indexOff).toNat = (ma + 48#64).toNat + indexOff :=
     E3.sub_toNat (n := indexBytes) hnwG (by decide) (by decide)
   rw [InsertPre, hdi, index_addr]
-  refine ⟨P.rt, P.df, hS, P.held.full.gpow.2.2.2.1, P.held.full.inv.index_wf,
+  refine ⟨P.rt, (by call_rule P.df), hS, P.held.full.gpow.2.2.2.1, P.held.full.inv.index_wf,
     ⟨fun b hb ↦ hbl b (hsubl.subset hb), E3.sub_mapped (N := gpowBytes) (o := indexOff)
         (n := indexBytes) hmap (by decide),
       LogMissProof.Disjoint.restrict hdisj hsubl

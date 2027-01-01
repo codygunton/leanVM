@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.LocalJob
 public import ProverAsm.Runtime.Reduce
+public import ProverAsm.Runtime.X64.CallRule
 
 /-! # Jobs whose claims share their worker's slot
 
@@ -112,7 +113,7 @@ structure SlotJob [Host] (D : Disp) (U A : Prop) (K : Slots) (R W : Claim → Bi
     (¬ U → ∀ b ∈ lineTok (D.lines c.worker), b ∈ γ.tok c.worker) →
     (∀ b ∈ K.H c.worker m0.dmem, b ∈ γ.rt.live ∧ b ∉ γ.tok c.worker) →
     (∀ p, InHole p → (D.mem.get? p).isNone → (st.data.dmem.get? p).isNone) →
-    Eventually (RunStepIn Host.exe D.rt (jRd D U R (K.Wr W m0) c m0 γ) (jWr D U (K.Wr W m0) c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D U R (K.Wr W m0) c m0 γ) (jWr D U (K.Wr W m0) c m0 γ))
       (fun st₁ ↦ D.stop st₁ ∨ SegPost D U A (K.Wr W m0) (K.Done Q m0) n B c m0 i γ st (fun _ ↦ False) st₁ ∨
         FreeIn (D.rt.at γ.rt) (jRd D U R (K.Wr W m0) c m0 γ) (jWr D U (K.Wr W m0) c m0 γ) st₁
           (SegPost D U A (K.Wr W m0) (K.Done Q m0) n B c m0 i γ st) ∨

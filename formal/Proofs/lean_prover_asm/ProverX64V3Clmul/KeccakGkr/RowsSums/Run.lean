@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.KeccakGkr.RowsSums.SlotKit
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Acc
 public import ProverAsm.Runtime.ClaimTls
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `rows_and_sums`' claim closures: from their two walks to their contract
@@ -41,6 +43,7 @@ structure Prol.Ok (D : Prol) : Prop where
   regV : ∀ p ∈ D.rg, ∀ x d, p.2 (Cx.withMem x d) = p.2 x
   wordV : ∀ w ∈ D.fw, ∀ x d, w.2 (Cx.withMem x d) = w.2 x
   pos : 16 ≤ D.fsz
+  al : D.fsz % 16 = 0
 
 /-- A claim on the row closure `src`, `n` rows, the constant at `lc`. -/
 structure Fits [Kraken.Labels] (D : Prol) (src : RowSrc) (lc : Label) (n : Nat) (x : Cx) : Prop extends Good x where
@@ -114,13 +117,14 @@ theorem BackAt.frame {x : Cx} {st : MachineState} (hb : BackAt D k x st) (h : Go
     rw [h1]
     exact hb.words (p.1, fun x ↦ fixedG x.m0 x.fsz p.2) (by rw [hl]; exact List.mem_map_of_mem hp) i hi
 
-/-- **`RowsRun` from the two walks**, with the runtime's budget of stack below the frame. -/
-theorem rows_run_of (hD : D.Ok) {rt : Runtime} {S T n : Nat} {tbs : Nat → BitVec 64} {E : RsEnv} {vt cell : BitVec 64} (hS : rt.budget + D.fsz ≤ S)
+/-- **`RowsRun` from the two walks**, which do not stop (`Stp` is any set), with the runtime's budget of stack below the frame. -/
+theorem rows_run_of (hD : D.Ok) {rt : Runtime} {S T n : Nat} {tbs : Nat → BitVec 64} {E : RsEnv} {vt cell : BitVec 64} {Stp : MachineState → Prop}
+    (hS : rt.budget + D.fsz ≤ S)
     (hloc : src.Local) (hrow : 0 < E.rowsP.toNat)
     (hcall : ∀ {x : Cx} {tr : MachineState → (MachineState → Prop) → Prop}, Fits D src lc n x → Lift tr x.Rd x.Wr →
       Eventually tr (CallAt D k x) ⟨x.m0, Host.addrOf k⟩)
     (hrest : ∀ {x : Cx} {tr : MachineState → (MachineState → Prop) → Prop} {st : MachineState}, Fits D src lc n x → Lift tr x.Rd x.Wr →
-      BackAt D k x st → Eventually tr (Done x) st) : RowsRun rt S T tbs (Host.addrOf k) lc E src n vt cell := by
+      BackAt D k x st → Eventually tr (Done x) st) : RowsRun rt S T tbs (Host.addrOf k) lc E src n vt cell Stp := by
   intro c hc m hm _ hn
   obtain ⟨hrdi, hrsi, hrdx, hst, hal, hJ, -, hinv, -, hdf⟩ := hm
   obtain ⟨hc1, hc2, hc3⟩ := hc
@@ -129,7 +133,7 @@ theorem rows_run_of (hD : D.Ok) {rt : Runtime} {S T n : Nat} {tbs : Nat → BitV
   have h : Fits D src lc n x :=
     { st := hc1, le := hc2, w := hc3, rdi := hrdi, rsi := hrsi, rdx := hrdx, stk := hst, al := hal, room := by show D.fsz ≤ S; omega, df := hdf
       geo := hinv.geo hrow, loc := hloc, inv := hinv, off := hJ, num := hn, hsrc := rfl, hlc := rfl, hn := rfl, hfsz := rfl }
-  have hl : Lift (RunStepIn Host.exe rt (Mine S (tbs c.worker) (RsRd E src lc) (ownW (slotV E T) (rowsOf E n) c) m)
+  have hl : Lift (RunStepIn Host.exe rt.loose (Mine S (tbs c.worker) (RsRd E src lc) (ownW (slotV E T) (rowsOf E n) c) m)
       fun q ↦ ownW (slotV E T) (rowsOf E n) c q ∨ scratchRet m S q) x.Rd x.Wr := fun _ _ h ↦ .inl (step1Acc_iff.mp h)
   have hf : Fixed x.m0 x.fsz (fixedG x.m0 x.fsz) := fixedG_ok _ _
   have hfb : (D.fb x).toNat + D.fsz = (rspOf m).toNat := h.toGood.fb hf
@@ -167,7 +171,7 @@ theorem rows_run_of (hD : D.Ok) {rt : Runtime} {S T n : Nat} {tbs : Nat → BitV
   have hrdi1 : reg st1.data .rdi = addrOf (workerId ++ "@TLSLD") := hat.rdi
   refine ⟨⟨fun q hq ↦ hsame q fun hs ↦ hq (.inr (LibcWitness.scratch_scratchRet hs)), hkept⟩, S - D.fsz,
     ⟨by omega, hat.pc, hstk1, hscr1, fun q hq ↦ hidx q (by rw [hrdi1] at hq; exact hq), by rw [hrdi1]; exact fun i hi ↦ hkept _ (hinv.tls.1 i hi),
-      by rw [hrdi1]; exact hn8, hat.df⟩, fun st' d' hback hag hJd ↦ ?_⟩
+      by rw [hrdi1]; exact hn8, (by call_rule hat.df)⟩, fun st' d' hback hag hJd ↦ ?_⟩
   -- the claim's bytes after the call
   have hmine : ∀ q, Mine S (tbs c.worker) (RsRd E src lc) (ownW (slotV E T) (rowsOf E n) c) m q → ¬ scratch st1.data (S - D.fsz) q →
       d'.get? q = st1.data.dmem.get? q := fun q hq hns ↦ (hag q hq).trans (hback.mem q hq hns)
@@ -226,7 +230,7 @@ theorem rows_run_of (hD : D.Ok) {rt : Runtime} {S T n : Nat} {tbs : Nat → BitV
         rw [hv]
         exact (hF _ (by omega)).trans (hat.words w hw i hi)⟩
   rw [TlsGo]
-  have hl2 : Lift (RunStepIn Host.exe rt (Mine S (tbs c.worker) (RsRd E src lc) (ownW (slotV E T) (rowsOf E n) c) m)
+  have hl2 : Lift (RunStepIn Host.exe rt.loose (Mine S (tbs c.worker) (RsRd E src lc) (ownW (slotV E T) (rowsOf E n) c) m)
       fun q ↦ ownW (slotV E T) (rowsOf E n) c q ∨ scratchRet m S q) x2.Rd x2.Wr := fun _ _ h ↦ .inl (step1Acc_iff.mp h)
   refine (hrest h2 hl2 hB).monoR fun st3 ⟨e1, e2, e3, e4, e5⟩ ↦ .inr ⟨⟨fun q hq ↦ ?_, e3.2⟩, e1.trans ?_, e2, e3.1, e4.1, fun q hq ↦ ?_⟩
   · exact e4.2 q fun hs ↦ hs.elim (fun hs ↦ hq (.inr (LibcWitness.scratch_scratchRet hs))) fun hs ↦ hq (.inl hs)

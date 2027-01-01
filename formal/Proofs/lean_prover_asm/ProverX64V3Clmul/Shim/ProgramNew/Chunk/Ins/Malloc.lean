@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Push
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Rt
 public import ProverX64V3Clmul.Shim.ProgramNew.Err.Facts
@@ -99,7 +100,7 @@ theorem malloc_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz
     rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
     omega
   refine At2.call hA hm hpc (hmal σ) ⟨rtPre_call hpre hSc hrtσ hk1 hrsp1, by rw [hrdin]; exact hn,
-    hdfσ⟩ rfl (σ := σc) (res := [(.rax, j)]) (resM := []) (p := p) (lim := [(0, 0, fsz)])
+    by call_rule hdfσ⟩ rfl (σ := σc) (res := [(.rax, j)]) (resM := []) (p := p) (lim := [(0, 0, fsz)])
     (clim := []) (cp := []) (Rc := Rc) hok ?_
   rintro st2 ⟨⟨σ', hal'⟩, hdf2⟩
   rw [hrdin] at hal'

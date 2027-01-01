@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Head64
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fold_group::<64>`'s head: the checks, `memset` and the mask (x86-64)
@@ -89,11 +91,11 @@ theorem stepM64 {st : MachineState}
     (hp : Placed C64 k) (hcf : Conf tr Rd Wr 64 S cs.length out m0) (hS : frame 64 + S' ≤ S) (hset : MemsetR tr Rd Wr S') (h : Inv64 S ws cs n slots start out m0 8 st)
     (hpc : st.pc = Host.addrOf (k + 267)) :
     Eventually tr
-      (fun st' ↦ AtStop st' ∨ ∃ nib, AtM64 k S ws cs n slots start out nib m0 st') st := by
+      (fun st' ↦ FoldStop cs n slots start st' ∨ ∃ nib, AtM64 k S ws cs n slots start out nib m0 st') st := by
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
     houtN, houtAp, hrd, hargD, houtS⟩ := id h.pre
   obtain ⟨hlen, htop24, hr9, hnw, hsl, hstart, hout⟩ := hargs
-  obtain ⟨h32, h40, h48, hfN, hnibN, hnib⟩ := hbf
+  obtain ⟨h32, h40, h48, hfN, hnibN, hnib⟩ := id hbf
   have hS8 := frame64_le hS
   have hS58 := h.frameLe
   have hrspS : S ≤ (rspOf m0).toNat := hst.1
@@ -162,13 +164,10 @@ theorem stepM64 {st : MachineState}
     · exact (rfl : (Host.addrOf (k + 283)).toBitVec = _)) hpc hm)
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, -, hpc1⟩ := hh
-  · exact Eventually.monoR (stopAt hcf.lift hfi hp wPan17 (by simp [stopEntries]) (by decide) hBN hpc1
-      (rsp_ptr8 hm1 wM64_stops.1) fun i hi ↦ hm1.kept_ro hwf _ (h.mapped _ (hfrM i hi)))
-      fun _ h ↦ .inl h
-  · exact Eventually.monoR (stopAt hcf.lift hfi hp wPan18 (by simp [stopEntries]) (by decide) hBN hpc1
-      (rsp_ptr8 hm1 wM64_stops.2) fun i hi ↦ hm1.kept_ro hwf _ (h.mapped _ (hfrM i hi)))
-      fun _ h ↦ .inl h
+  obtain ⟨hN, h24⟩ := foldAsserts (env := env) (r := 1) rfl (fun i hi ↦ hdat _ (hd1 i hi)) hbf
+  rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
+  · exact absurd (hN.symm.trans hc.1) Bool.noConfusion
+  · exact absurd (h24.symm.trans hc.1) Bool.noConfusion
   obtain ⟨hwr, hrsp2, hrdi2, hrdx2, hrsi2, hrbx2, hr14, hr12, hr15, hkeep2⟩ := wM64_memset
   have hb0 : env.base 0 = base64 m0 := rfl
   have hrspB : rspOf st1.data = base64 m0 := by
@@ -198,7 +197,7 @@ theorem stepM64 {st : MachineState}
   have hbB : ∀ x, x < 5848 → (base64 m0 + BitVec.ofNat 64 x).toNat = (base64 m0).toNat + x :=
     fun x hx ↦ addN (by omega)
   refine memset_leaf hset hpc1 hrspB hdst hlen1 hsi (by decide) (by omega) (by omega)
-    (fun i hi ↦ hm1.kept_ro hwf _ (h.mapped _ (hS'M i hi))) (hdf1.trans h.df)
+    (fun i hi ↦ hm1.kept_ro hwf _ (h.mapped _ (hS'M i hi))) (by call_rule hdf1.trans h.df)
     (fun q h1 h2 ↦ hcf.stk q (by omega) (by omega)) fun st3 hpc3 hrsp3 hzero hso hsv hkept3 hdf3 ↦ .done _ (.inr ⟨nib, ?_⟩)
   have hrbp3 : reg st3.data .rbp = reg m0 .rbp := (hsv .rbp rfl).trans
     ((Match.reg_kept hm1 hkeep2 List.mem_cons_self).trans (h.regs .rbp (by simp [loopRegs])))

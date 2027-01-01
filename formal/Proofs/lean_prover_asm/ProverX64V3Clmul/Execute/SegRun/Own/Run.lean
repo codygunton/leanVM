@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Own.Glue
 public import ProverX64V3Clmul.Execute.SegWalk.RunIn
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `Prediction::own` (x86-64) under a run: the bytes that it takes
@@ -128,14 +129,14 @@ variable [Host] {ρ : RunCfg}
 /-! ## The callees -/
 
 theorem malloc (hρ : On ρ c) (σ : RtState) : SpecR ρ.tr (Kraken.label! "malloc")
-    (fun m ↦ (RtPre c.rt c.S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false) ∧ ρ.OnStk c.S m)
+    (fun m ↦ (RtPre c.rt c.S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ ρ.OnStk c.S m)
     (fun m m' ↦ (∃ σ', Allocated c.rt c.S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) := by
   have hb := hρ.budget
   rw [hρ.rt] at hb ⊢
   exact hρ.ok.malloc _ hb σ
 
 theorem free (hρ : On ρ c) (σ : RtState) (n : Nat) : SpecR ρ.tr (Kraken.label! "free")
-    (fun m ↦ (RtPre c.rt c.S σ m ∧ (reg m .rdi, n) ∈ σ.live ∧ (∀ i < n, ¬ scratchRet m c.S (reg m .rdi + BitVec.ofNat 64 i)) ∧ m.df = false ∧
+    (fun m ↦ (RtPre c.rt c.S σ m ∧ (reg m .rdi, n) ∈ σ.live ∧ (∀ i < n, ¬ scratchRet m c.S (reg m .rdi + BitVec.ofNat 64 i)) ∧ CallRule m ∧
       ∀ q, InRange (reg m .rdi) n q → ¬ ρ.Frozen m.dmem q) ∧ ρ.OnStk c.S m) (fun m m' ↦ FreePost c.rt c.S σ n m m' ∧ m'.df = false) := by
   have hb := hρ.budget
   rw [hρ.rt] at hb ⊢

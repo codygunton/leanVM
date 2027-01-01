@@ -166,7 +166,8 @@ theorem own_call {l : Label} (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) {A B 
 
 /-- **`drop_glue::<[Form]>(p, n)`** on a slice in a block that the method owns: the forms `fs`, their trees `ns`; the
 method then owns `Bl'`. -/
-theorem own_drop (hdrop : DropFormsSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) {A B : Cut2}
+theorem own_drop (hdrop : DropFormsSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+    (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) {A B : Cut2}
     (hAl : A.rs.length ≤ N) (hAb : A.born = []) {q : Nat} (hBp : B.rs.length ≤ q) (hBal : B.aliases = [])
     (hBb : B.bounds = []) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k F S σ0 m0 A (Own rt σ0 m0 P Bl X) g st) (hstd : RegsOk F N σ0 S m0 A g)
@@ -186,13 +187,14 @@ theorem own_drop (hdrop : DropFormsSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : S
     (X1 := fun d => FormSliceAt d.dmem p fs ns ∧ Xr d) hX1
     (fun σ hl hpw hrt _ hk0 hrsp1 hdf hX m hm' => by
       subst hm'
-      exact hdrop σ fs ns _ (drop_pre hC hSr hrsp1 hk0 hrt hdf (Bl := Bl')
+      exact hdrop σ fs ns _ (drop_pre hC hSr h16 hrsp1 hk0 hrt hdf (Bl := Bl')
         (fun x hx => hl x (hBl.mem_iff.mpr hx)) ((hBl.pairwise_iff fun {_ _} h => Tables.apart_symm h).mp hpw) hX.1 hn
         hp hrdi hrsi))
     (fun d2 hX => hX' d2 hX.2) hg
 
 /-- **`free(p)`**, `p` the block `x` that the method owns; it then owns `Bl'`. -/
-theorem own_free (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) {A B : Cut2}
+theorem own_free (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+    (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) {A B : Cut2}
     (hAl : A.rs.length ≤ N) (hAb : A.born = []) {q : Nat} (hBp : B.rs.length ≤ q) (hBal : B.aliases = [])
     (hBb : B.bounds = []) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k F S σ0 m0 A (Own rt σ0 m0 P Bl X) g st) (hstd : RegsOk F N σ0 S m0 A g)
@@ -213,7 +215,7 @@ theorem own_free (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F
   obtain ⟨hlx, hnb⟩ := hl x (hBl.mem_iff.mpr (List.mem_append_left _ (List.mem_singleton_self _)))
   have hr : (reg st1.data .rdi, x.2) = x := by rw [hrdi]
   refine Eventually.mono (hfree σ x.2 _ ⟨freePre_live hR (by show (reg st1.data .rdi, x.2) ∈ _; rw [hr]; exact hlx)
-    fun i hi h => ?_, hdf⟩) fun st2 ⟨h1, h2, ⟨σ', hpost⟩, hdf2⟩ => ⟨h1, h2, ?_⟩
+    fun i hi h => ?_, .of_sub h16.1 hrsp1 h16.2 hdf⟩) fun st2 ⟨h1, h2, ⟨σ', hpost⟩, hdf2⟩ => ⟨h1, h2, ?_⟩
   · have h' : scratchRet st1.data Sr (x.1 + BitVec.ofNat 64 i) := by rw [← hrdi]; exact h
     exact newBlk_not_stack hC hnb hi (callee_stack hC hSr hrsp1 h').1
   · obtain ⟨hpost, hhk⟩ := hpost

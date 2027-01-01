@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Commit.X64.RunLayers.LiveWalks
 public import ProverAsm.Commit.X64.RunLayers.WideRun
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Ntt.GatheredRun.BlockWalks
 import all ProverAsm.Commit.X64.RunLayers.WideWalks
 import all ProverAsm.Commit.X64.RunLayers.LiveWalks
@@ -26,7 +27,7 @@ namespace ProverAsm.Commit.X64.RunLayers.Wide
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Model.Ntt
 open ProverAsm.Runtime hiding Buf
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverX64V3Clmul.Ntt.GatheredRun (apart_of regsOk leaf_reg toRun add_ev sub_ev lt_ev eq_ev getD_at octL quadL
+open ProverX64V3Clmul.Ntt.GatheredRun (apart_of regsOk leaf_reg add_ev sub_ev lt_ev eq_ev getD_at octL quadL
   loneL OctIn QuadIn LoneIn)
 open ProverX64V3Clmul.Ntt.AdditiveNttF64RunLayers (code)
 
@@ -277,7 +278,7 @@ theorem Ok.walkH (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {i : Nat} {S :
     (hret : AllOf (fun lf => lf.stop.RetOk (envW X.m0 st.data ret) k) lv) (hpc : st.pc = Host.addrOf (k + i))
     (hm : Match (envW X.m0 st.data ret) S st.data) {P : MachineState → Prop}
     (cont : AllOf (fun lf => ∀ st', lf.Holds (envW X.m0 st.data ret) k st' → P st') lv) : X.Run P st :=
-  toRun (walk_thenAcc hk hw (C.wf Q.kept) hret C.rdW C.wrW hpc hm (allOf_done cont))
+  toRunW (walk_thenAcc hk hw (C.wf Q.kept) hret C.rdW C.wrW hpc hm (allOf_done cont))
 
 /-- **A walk that reads the row at `x`**, then a continuation for each of its leaves. -/
 theorem Ok.walkR (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {i : Nat} {S : SState} {lv : List Leaf}
@@ -286,7 +287,7 @@ theorem Ok.walkR (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {i : Nat} {S :
     (hw : run code jtL cutsL i S = some lv) (hret : AllOf (fun lf => lf.stop.RetOk (envL X.m0 st.data 0 x) k) lv)
     (hpc : st.pc = Host.addrOf (k + i)) (hm : Match (envL X.m0 st.data 0 x) S st.data) {P : MachineState → Prop}
     (cont : AllOf (fun lf => ∀ st', lf.Holds (envL X.m0 st.data 0 x) k st' → P st') lv) : X.Run P st := by
-  refine toRun (walk_thenAcc hk hw hwf hret (fun r y n hb i hi => ?_) (fun r y n hb hro i hi => ?_) hpc hm
+  refine toRunW (walk_thenAcc hk hw hwf hret (fun r y n hb i hi => ?_) (fun r y n hb hro i hi => ?_) hpc hm
     (allOf_done cont))
   · rcases r with _ | _ | _ | r
     · cases hb
@@ -693,9 +694,13 @@ end
 end WCx
 
 /-- **`run_layers` for each value of `live`**, with a table of its own dimension, from the placed code and the contracts
-of its three leaves, with 224 bytes of stack more than a leaf needs. -/
-theorem run_layers_live [Host] {k NL N0 : Nat} (hk : NativeRustcX64.Placed code k) (h3 : OctIn NL) (h2 : QuadIn NL)
-    (h1 : LoneIn NL) (hN : NL + 224 ≤ N0) : RunLayersLive N0 := fun D ev tb a rt Rd Wr m hP hR hW => by
+of its three leaves, with 224 bytes of stack more than a leaf needs. It writes each return address that a call of the C library finds. -/
+theorem run_layers_liveW [Host] {k NL N0 : Nat} (hk : NativeRustcX64.Placed code k) (h3 : OctIn NL) (h2 : QuadIn NL)
+    (h1 : LoneIn NL) (hN : NL + 224 ≤ N0) {D : Nat} {ev tb : BitVec 64} {a : RunLayersArgs} {rt : Runtime} {Rd Wr : BitVec 64 → Prop}
+    {m : MachineData} (hP : RunLayersLivePre (rt.budget + N0) D ev tb a m) (hR : ∀ q, LiveRd (rt.budget + N0) D ev tb a m q → Rd q)
+    (hW : ∀ q, InRange a.bufPtr (8 * a.buf.length) q ∨ scratch m (rt.budget + N0) q → Wr q) :
+    Eventually (RunStepW Host.exe rt.loose Rd Wr) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      RunLayersLivePost (rt.budget + N0) D a m st.data) ⟨m, Kraken.label! runLayersLabel⟩ := by
   let X : WCx := ⟨rt.budget + N0, D, ev, tb, a, m, rt, Rd, Wr⟩
   have C : X.Ok N0 := ⟨hP, fun q hq => hR q (.inl hq), fun s hs q hq => hR q (.inr ⟨s, hs, hq⟩), hW, Nat.le_refl _,
     by omega⟩
@@ -703,6 +708,11 @@ theorem run_layers_live [Host] {k NL N0 : Nat} (hk : NativeRustcX64.Placed code 
   cases hl : a.live with
   | none => exact WCx.call_run C hk (WCx.sweep_all C hl hk hB)
   | some s => exact WCx.call_run C hk (WCx.sweep_live C (C.rowsOf (p := s.1) (rs := s.2) hl) hk hB)
+
+/-- `run_layers_liveW` as a run of a claim's segment. -/
+theorem run_layers_live [Host] {k NL N0 : Nat} (hk : NativeRustcX64.Placed code k) (h3 : OctIn NL) (h2 : QuadIn NL)
+    (h1 : LoneIn NL) (hN : NL + 224 ≤ N0) : RunLayersLive N0 := fun _ _ _ _ _ _ _ _ hP hR hW =>
+  runW_in (run_layers_liveW hk h3 h2 h1 hN hP hR hW)
 
 #guard_axioms run_layers_live
 

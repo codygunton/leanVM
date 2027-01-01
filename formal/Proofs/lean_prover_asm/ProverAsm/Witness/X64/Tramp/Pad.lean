@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.X64.Tramp.PadSlot
+public import ProverAsm.Runtime.X64.CallRule
 import Mathlib.Tactic.Ring
 public import ProverAsm.Runtime.X64.CallRule
 
@@ -226,7 +227,8 @@ theorem padOk_of {m : MachineData} {S pad col padLen n slots : Nat}
       ¬ InRange (BitVec.ofNat 64 pad) (8 * padLen) p)
     (hgot : GotAt m (padStack S) [(BitVec.ofNat 64 col, 8 * (slots * n)),
       (BitVec.ofNat 64 pad, 8 * padLen), (rspOf m, frameBytes)] ["memcpy"])
-    (hlen : padLen < 2 ^ 64) (hn : n < 2 ^ 64) (hsl : slots < 2 ^ 64) (hla : 512 * slots ≤ padLen) :
+    (hlen : padLen < 2 ^ 64) (hn : n < 2 ^ 64) (hsl : slots < 2 ^ 64) (hla : 512 * slots ≤ padLen)
+    (hal : (rspOf m).toNat % 16 = 0) :
     PadOk ⟨rspOf m, BitVec.ofNat 64 pad, BitVec.ofNat 64 col, padLen, n, slots, frameWord m 112, S⟩ := by
   obtain ⟨hb, hgn, hgs, hga⟩ := hgot.1 "memcpy" (List.mem_singleton_self _)
   have hgc := hga (BitVec.ofNat 64 col, 8 * (slots * n)) (by simp)
@@ -244,7 +246,7 @@ theorem padOk_of {m : MachineData} {S pad col padLen n slots : Nat}
       fun p hp ↦ (hfab' p hp).1,
     fun hl ↦ apart_of_disjoint hpadN hst (Nat.mul_pos (by decide) hl) (Nat.succ_pos _)
       fun p hp ↦ (hfab' p hp).2,
-    hgn, ?_, hgc, hgp, hlen, hn, hsl, wordOf_lt8 _ _, hla⟩
+    hgn, ?_, hgc, hgp, hlen, hn, hsl, wordOf_lt8 _ _, hla, hal⟩
   show Apart (gotAddr "memcpy") 8 (rspOf m - BitVec.ofNat 64 (S + 8)) (S + 8 + 1312)
   unfold Apart at hgs hgf ⊢
   unfold padStack at hgs
@@ -463,7 +465,7 @@ variable [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {k : Nat} {x : PadCt
 the task's end with every slot done. -/
 public theorem slots_loop (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) (hin : SlotsIn Rd Wr x)
     {m : MachineData} : ∀ (j s : Nat) {d : MachineData}, x.slots - s = j + 1 → SlotHead x s d →
-      Done x m s d → Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦
+      Done x m s d → Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦
         st.pc = Host.addrOf (k + taskEnd) ∧ Done x m x.slots st.data)
         ⟨d, Host.addrOf (k + slotAt)⟩ := by
   intro j
@@ -490,10 +492,10 @@ public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : rt.budget ≤ S) :
   intro Rd Wr m hin hpre
   obtain ⟨c, pd, pad, padLen, cp, col, n, slots, hrsi, wpd, wpad, wlen, wcp, wcol, wn, wslots, hfr,
     hbelow, h88, h96, htn, hcolB, hcolN, hpadM, hpadN, hcp, hfab, hgot, nw1, nw2, nw3, ap1, ap2, ap3,
-    hne, hla, hdf⟩ := hpre
+    hne, hla, hal, hdf⟩ := hpre
   set x := ctx m S pad col padLen n slots with hxd
   have hx : PadOk x := padOk_of hfr hbelow htn hcolN hpadN hcp hfab hgot (wordAt_lt wlen) (wordAt_lt wn)
-      (wordAt_lt wslots) hla
+      (wordAt_lt wslots) hla hal
   have hcolM : ∀ s < slots, Mapped m.dmem (BitVec.ofNat 64 col + BitVec.ofNat 64 (8 *
       (s * n + 512 * frameWord m 112))) 4096 :=
     fun s hs i hi ↦ hcolB _ ⟨s, hs, ProverAsm.Runtime.inRange_ofNat hi (by decide)⟩
@@ -582,7 +584,7 @@ public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : rt.budget ≤ S) :
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64] at hc1
     rw [lsl, hsl] at hc1
     have h0 : slots = 0 := by simpa using hc1
-    have D0 := done0 (x := x) hwf hm S1c S1a S1b (ProverAsm.Runtime.CallRule.df hdf)
+    have D0 := done0 (x := x) hwf hm S1c S1a S1b hdf
     exact .done _ ⟨hpc, hpost (h0 ▸ D0)⟩
   · -- The slot loop.
     obtain ⟨hm, hc, hpc⟩ := hl
@@ -591,7 +593,7 @@ public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : rt.budget ≤ S) :
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64] at hc1
     rw [lsl, hsl] at hc1
     have h0 : 0 < slots := Nat.pos_of_ne_zero (by simpa using hc1)
-    have D0 := done0 (x := x) hwf hm Q6 Q1 Q2 (ProverAsm.Runtime.CallRule.df hdf)
+    have D0 := done0 (x := x) hwf hm Q6 Q1 Q2 hdf
     have hk := hm.kept_ro hwf
     have hso := (hm.sameOutside_within hwf Q6)
     have wr : ∀ {o : Nat} {v : Sym} {w : BitVec 64}, o + 8 ≤ 1320 →
@@ -613,7 +615,7 @@ public theorem pad_spec (hp : Placed code k) {S : Nat} (hmc : rt.budget ≤ S) :
       omega
     have h0' : SlotHead x 0 st.data := by
       refine ⟨(hm.regs _ _ Q1).trans (show x.F + BitVec.ofInt 64 8 = x.f from F_add_8),
-        hm.df.trans (ProverAsm.Runtime.CallRule.df hdf), hm.regs _ _ Q3, ?_, ?_, ?_, h0, Nat.zero_le _,
+        hm.df.trans hdf, hm.regs _ _ Q3, ?_, ?_, ?_, h0, Nat.zero_le _,
         fun i hi ↦ hk _ (hstk i hi), fun s' hs' i hi ↦ hk _ (hcolM s' hs' i hi), fun i hi ↦ hk _ (hpadM i hi), hgot'⟩
       · refine (hm.regs _ _ Q5).trans ?_
         show BinOp.apply .add .W64 (env.load 0 96 8) (env.load 3 0 8) = _

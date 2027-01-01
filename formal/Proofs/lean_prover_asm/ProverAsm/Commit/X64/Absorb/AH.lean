@@ -135,7 +135,8 @@ theorem cL_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   have hBT : ∀ t ∈ hashManyTables, t ∈ absorbTables := fun t ht => by
     unfold absorbTables; exact List.mem_cons_of_mem _ ht
   have hlenS : 96 + 32 * c ≤ fsz + 8 := by show 96 + 32 * c ≤ 16528 + 8; omega
-  have hPc : LeafHashPre rt Sl s1.data :=
+  have hPc : ∀ {σ' : RtState}, rt.Inv σ' s1.data.dmem → (∀ a, σ'.own a → σ0.own a ∨ Unm m0 a) →
+      LeafHashPre rt Sl s1.data := fun hinv hown =>
     leafPre h hSl ((df_leaf hm).trans hdf) hk0 hrsp hmine (o := kc * (st.leaves.rowBytes * c))
       (len := st.leaves.rowBytes * c) (cnt := c) (out := frameAt m0 96) hrdi hrsi hrdx
       (by rw [Nat.succ_mul] at hR; omega) (Nat.mul_comm _ _) hrcx hr8 hc0' (by omega)
@@ -146,6 +147,7 @@ theorem cL_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
       (fun l hl => by
         obtain ⟨-, hnw, hap, -⟩ := (apre_got h).1.1 l hl
         exact apart_symm (frame_apart hrt hS hlenS (by omega) ⟨hnw, hap⟩))
+      hinv hown fun a ha => stack_ok hrt (frame_scratch hrt hS hlenS (by omega) ha)
   -- the runtime at the call
   have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
   have hregOk : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (cH.envAt k g s0.data).regions[r]? = some (b, n) →
@@ -157,7 +159,8 @@ theorem cL_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     rtIn_leaf hrt hS hX hA hregOk hm eL_ww (by decide) (got_not_frame hrt hS hA rfl (by decide))
       ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
   have hfr0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := toNat_sub_ofNat (by omega)
-  have hPc' : Pc s1.data := hargs s1.data ⟨hrsp, hrdi, hrsi, hrdx, hrcx, hr8⟩ hR hc256 hPc
+  have hPc' : Pc s1.data := hargs s1.data ⟨hrsp, hrdi, hrsi, hrdx, hrcx, hr8⟩ hR hc256
+    (hPc hσ1.1 fun a ho => (hσ.2.2.2 a ho).imp_right fun h => h.elim id False.elim)
   refine Eventually.monoR (At2.callR hA hm hpc hspec hPc' rfl (B := cL) (σ := []) (res := []) (resM := []) (p := 3)
     (lim := limF) (clim := climS) (cp := []) (H' := fun _ _ => False)
     (P' := PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc)

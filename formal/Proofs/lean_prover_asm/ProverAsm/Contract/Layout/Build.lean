@@ -755,7 +755,7 @@ def dropTraceLabel : Label :=
 /-- `drop_glue::<Trace>`'s entry state (RDI the trace), with `S` bytes of stack: the runtime at `σ`; a `Trace`
 there (`TraceAt`: each `Rows`' chunks within their buffer); its 224 bytes mapped; they and its heap blocks
 (`traceBlocks`) pairwise apart (so no block twice, and none holds the trace), off the stack, none of the runtime's
-(`Regions`); each block live, mapped and not wrapping; the direction flag clear. -/
+(`Regions`); each block live, mapped and not wrapping; the calling rule. -/
 def DropTracePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let bs := traceBlocks m.dmem (reg m .rdi)
   RtPre rt S σ m ∧ CallRule m ∧ (∃ tr bc n, TraceAt m.dmem (reg m .rdi) tr bc n) ∧

@@ -220,13 +220,10 @@ theorem flush_lock_at [Host] {code : List Directive} {k j : Nat} (hp : Placed co
   exact Host.layout.instrSize_pos _
 
 /-- No place of the C library holds an instruction of placed code. -/
-theorem not_lib_at [Host] {lib : Int64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+theorem not_lib_at [Host] {lib : Int64 → Prop} (hlib : LibOffProg lib)
     {code : List Directive} {k j : Nat} (hp : Placed code k) {i : Instr} (hj : code[j]? = some (.instr i)) :
-    ¬ lib (Host.addrOf (k + j)) := fun hl ↦ by
-  have hk := Cfg.placed_infix hp hj
-  obtain ⟨pre, h1, -⟩ := Host.directivesAtAddress_addrOf hk.cons.1 (DrainWalk.size_pos hk ⟨_, rfl⟩)
-  have h2 := h1.symm.trans (hlib _ hl)
-  simp at h2
+    ¬ lib (Host.addrOf (k + j)) :=
+  hlib code k j hp (List.getElem?_eq_some_iff.mp hj).1
 
 /-- The state after the instruction of `code` at `j` from `S`, as `stepD` gives it (what `oneStep` checks). -/
 def nextOf (code : List Directive) (j : Nat) (S : SState) : SState :=
@@ -276,14 +273,37 @@ theorem rmw_step [Host] {code : List Directive} {k j : Nat} {rb : Reg64} {po : I
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
-  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64}
+  {F : BitVec 64 → Prop} {R : DataMem → DataMem → Prop} {Lg : G → Prop} {tp : BitVec 64}
+
+/-- **A read-modify-write of one word is a step within `R` that reads in one piece** (`RmwStep`, the word at `a`,
+`rb` less `po`, which `R` keeps mapped, `hmapR`, and which the step reads as one aligned span from every view,
+`hone`): it reads only the word, writes only the word (none of `F`), and stands at the next directive with the
+registers and the direction flag kept, the bytes of `K` outside the word as the thread's own memory held them. The
+word's value is the run's business (`rmw_mem`). -/
+theorem rmw_stepA {K W Wa : BitVec 64 → Prop} {code : List Directive} {k j : Nat} {rb : Reg64} {po : Int} {v : Sym}
+    (hp : Placed code k) (hrs : RmwStep code j rb po v) (hy : StartHyp Call Lg R tp K W) {a : BitVec 64}
+    (hF : ∀ q, F q → ¬ InRange a 8 q) {s : MachineState} (hpc : s.pc = Host.addrOf (k + j)) (hl : ¬ lib s.pc)
+    (hb : reg s.data rb = a + BitVec.ofInt 64 po) (hnw : NoWrap a 8)
+    (hmapR : ∀ d, R s.data.dmem d → Mapped d a 8)
+    (hone : ∀ d, Mapped d a 8 → stepS Host.exe (X64.view s d) (OneSpan a)) :
+    Lift.StepA lib Call Spawn tb F Wa (InRange a 8) R Lg s fun st ↦
+      (st.pc = Host.addrOf (k + j + 1) ∧ (∀ r, reg st.data r = reg s.data r) ∧ st.data.df = s.data.df) ∧
+      ∀ q, K q → ¬ InRange a 8 q → st.data.dmem.get? q = s.data.dmem.get? q := by
+  refine ⟨view_stepAt (Wr := InRange a 8) (wl := DrainWalk.bytesOf a 8) hy (fun _ h ↦ DrainWalk.mem_bytesOf h) hF hl
+    fun d hd ↦ ?_, fun g d _ hd ↦ ?_⟩
+  · have h := rmw_step (m := { s.data with dmem := d }) hp hrs hb (hmapR d hd) hnw
+    rw [← hpc] at h
+    exact Kraken.Effects.AllAcc.post (fun st ⟨h1, _, h3, h4, h5, _⟩ ↦ ⟨⟨h1, h4, h5⟩, h3⟩) h
+  · obtain ⟨h1, h2⟩ := DrainWalk.one_reads (Call := Call) (tb := tb) hl (hone d (hmapR d hd))
+    exact ⟨.inl h1, fun h ↦ absurd h hl, fun q hq ↦ h2 g q hq⟩
 
 /-- **A `lock`-prefixed read-modify-write of one word in the run** (`RmwStep`; the word at `a`, `rb` less `po`):
 thread `i`'s step finds its buffer empty and leaves it so, so its view is memory before and after; the word goes to
 `v`'s value on memory, no other byte of memory changes, the thread's registers stay, its flags are the step's, and
 it stands at the next directive. -/
 theorem rmw_mem (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {code : List Directive} {k j : Nat} {rb : Reg64}
+    (hlib : LibOffProg lib) {code : List Directive} {k j : Nat} {rb : Reg64}
     {po : Int} {v : Sym} (hp : Placed code k) {as ow op e}
     (hc : code[j]? = some (.instr (.regular as ow (.lock op e)))) (hrs : RmwStep code j rb po v)
     {a : BitVec 64} {i : Nat} {S S' : Sys MachineState DataMem Ent G} {t : Thr MachineState}
@@ -357,6 +377,26 @@ theorem incStep27 : IncStep Closure0Closure1Closure12.code 27 .rax 16 :=
   ⟨⟨rfl, rfl, rfl, fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr⟩, rfl, rfl, rfl⟩
 theorem decStep39 : DecStep Closure0Closure1Closure12.code 39 .rdi 0 :=
   ⟨⟨rfl, rfl, rfl, fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr⟩, rfl⟩
+
+/-- **The loop head's `lock incq` reads one aligned span of 8 bytes** (27), the count's at RAX less 16 (RAX is
+`CURRENT`'s word, the handle plus 16). -/
+theorem one_inc27 [Host] {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) {m : MachineData}
+    {a : BitVec 64} (ha : reg m .rax = a + BitVec.ofInt 64 16) (hn : a.toNat + 8 ≤ 2 ^ 64) (hal : a.toNat % 8 = 0)
+    (hmap : Mapped m.dmem a 8) :
+    stepS Host.exe ⟨m, Host.addrOf (k + 27)⟩ (OneSpan a) := by
+  obtain ⟨v, hv⟩ := LibcWitness.loadInt_mapped hmap
+  have hk := Cfg.placed_infix hp code27
+  refine stepS_of_interp hk (size_pos hk ⟨_, rfl⟩) ?_
+  simp only [Directive.interp, Instr.interp, Operation.interp, AddrExpr.interp, ConstExpr.interp!, Reg64s.get64,
+    BitVec.toAddressSize, BitVec.signed, DrainWalk.take_64_self, DrainWalk.addr_disp, MachineData.rmw,
+    Kraken.Effects.rmw]
+  have hae : m.regs.rax.toBitVec + (-16 : Int64).toBitVec = a := by
+    rw [show m.regs.rax.toBitVec = reg m .rax from rfl, ha, BitVec.add_assoc,
+      show BitVec.ofInt 64 16 + (-16 : Int64).toBitVec = 0#64 by decide, BitVec.add_zero]
+  rw [hae]
+  refine allS_exec (allS_read hn (by decide) fun sp h1 h2 ↦ allS_write hn (by decide) fun _ ↦ ?_)
+  simp only [show Width.W64.bytes = 8 from rfl, hv]
+  exact one_whole h1 h2 hal hn
 
 end
 

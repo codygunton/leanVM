@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym.Cfg.Frame
 public import ProverAsm.Runtime.OpenKit
 public import ProverAsm.Runtime.Word
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A dispatch site's window: calls, the other threads, and `QuietOpen`
@@ -850,11 +851,11 @@ theorem bound_pos {st : MachineState} (h : ∃ r, Pos K fin f k hd M r st) : Pos
 
 /-- **`QuietOpen` from the check of the site's code.** `K` is the site at the opening `o`, `m` the view of the call. The site's `slot`s are at least those that the window only reads; its `priv` are those that the
 window writes. `shut`, `same`, `mapped`, `woken` are the contract's clauses on `o` and `m`, which speak of no code;
-`hal` is `PoolThere.align`. -/
+`hal` is `PoolThere.align`, and `hrule` the calling rule at the call of `drain`. -/
 theorem quietOpen_of (hf : Frag f k) (hK : K.Ok) {rt : Runtime} {S i : Nat} {s : St} {σ : RtState} {slot priv : BitVec 64 → Prop} {o : MachineState} {m : MachineData}
     (hc : check K.C fin f hd M i s = true) (hpc : o.pc = Host.addrOf (k + i)) (hs : Sat K 0 1#64 s o.data)
     (hm : K.m = m) (hp : reg m .rdi = K.p) (hsp : rspOf m = K.F - 8#64) (hthr : K.thr = σ.thr) (hN : K.N = S + drainFrame) (hbud : rt.budget ≤ S + drainFrame)
-    (hV : View K fin (Host.addrOf (k + K.C.call + 1))) (hal : (reg m .rdi).toNat % 128 = 0)
+    (hV : View K fin (Host.addrOf (k + K.C.call + 1))) (hrule : CallRule m) (hal : (reg m .rdi).toNat % 128 = 0)
     (hslot : ∀ q, (∃ o ∈ K.C.rd, InRange (K.F + BitVec.ofNat 64 o) 8 q) → slot q) (hpriv : ∀ q, priv q ↔ ∃ o ∈ K.C.wr, InRange (K.F + BitVec.ofNat 64 o) 8 q)
     (shut : ∃ v, entryClosed ≤ v ∧ WordAt o.data.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 v)
     (same : ∀ q, ¬ priv q → ¬ scratchRet m (S + drainFrame) q → ¬ InRange (reg m .rdi) 8 q →
@@ -965,7 +966,7 @@ theorem quietOpen_of (hf : Frag f k) (hK : K.Ok) {rt : Runtime} {S i : Nat} {s :
         refine .inr (.inl (pl _ h0 (fun q hq ↦ (hown q ⟨n, hxo n rfl, hq⟩).elim .inl fun h ↦ .inr (.inl h)) fun q hr hq ↦ (hpriv q).2 ⟨n, ?_, hq⟩))
         exact List.contains_iff_mem.1 hr
     · -- The futex wake.
-      refine .inr (.inr (.inr ⟨S + drainFrame, hbud, Nat.le_refl _, h.rsp.trans hsp.symm, h.pc, ⟨⟨?_, ?_, fun j hj ↦ ?_⟩, ?_, ?_, fun j hj ↦ ?_, ?_, fun j hj ↦ ?_⟩, h.df, fun st' hr' ↦ small (hr st' (hN ▸ hr'))⟩))
+      refine .inr (.inr (.inr ⟨S + drainFrame, hbud, Nat.le_refl _, h.rsp.trans hsp.symm, h.pc, ⟨⟨?_, ?_, fun j hj ↦ ?_⟩, ?_, ?_, fun j hj ↦ ?_, ?_, fun j hj ↦ ?_⟩, .same hrule (h.rsp.trans hsp.symm) h.df, fun st' hr' ↦ small (hr st' (hN ▸ hr'))⟩))
       · rw [h.rsp, ← hN]
         have := hK.stk
         have := K.F.isLt

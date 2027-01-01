@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.Start.Callees.HintsRehash.Facts
 public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
@@ -62,7 +63,7 @@ theorem entry_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp 
       ∃ g, At2 k m0 112 (Out σ0 S 112 m0 []) NoH b10 (Pb rt σ0 m0) g st (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) h hS
   have he : (entry.envAt k (g0 m0) m0).regions = rsAll m0 := entry_regions m0
-  have hP0 : Pov rt σ0 m0 (g0 m0) m0 := ⟨h.1, h.2.1.2.1, h.2.1.2.2.2.2.1, fun _ _ hu ↦ hu⟩
+  have hP0 : Pov rt σ0 m0 (g0 m0) m0 := ⟨h.1.df, h.2.1.2.1, h.2.1.2.2.2.2.1, fun _ _ hu ↦ hu⟩
   have hadd : 1 ≤ (reg m0 .rsi).toNat := h.2.2.2.2.2.2.2.2.2.2.1
   have hx4 : (entry.envAt k (g0 m0) m0).vars 4 = reg m0 .rsi := hA.fixed.regs .rsi
   have hxS : xS.eval (entry.envAt k (g0 m0) m0) = reg m0 .rsi := by
@@ -189,7 +190,7 @@ theorem b10_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (
     have hrdi : (reg st1.data .rdi).toNat = nbN (g 20) := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi nb rfl]
       exact nb_b h58
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; unfold nbN; omega, hp1.1⟩
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; unfold nbN; omega, by call_rule hp1.1⟩
       rfl (σ := []) (res := [(.rax, 21)]) (resM := []) (p := 4) (lim := [(0, 0, 112)]) (clim := [])
       (cp := []) (Rc := fun a ↦ σ0.own a ∨ scratch st1.data Sc a ∨ False ∨ (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 h2 ↦ .inr ⟨_, h2⟩
@@ -310,7 +311,11 @@ theorem pm_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (h
         refine hrc_ne (q := ctrlOf g + BitVec.ofNat 64 j) ?_ (frame_ent h hS' ?_)
         · unfold InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]; exact hj
         · rw [hrsp] at hx; unfold InRange at hx ⊢; omega
-    refine Eventually.mono (At2.call hA hm hpc hms ⟨hpre, hstS, hm.df.trans hdf⟩ rfl (σ := [(22, capS)])
+    refine Eventually.mono (At2.call hA hm hpc hms ⟨hpre, hstS, .of_rt (by call_rule hm.df.trans hdf)
+        (ProverX64V3Clmul.Shim.Callees.rtpre_off hF (by omega : Sc + 112 ≤ S) (by decide) hrsp hk1 hrt1) fun q hq ho ↦ by
+          rw [hrdi, hrdx] at hq
+          obtain ⟨i, hi, rfl⟩ := hin hq
+          exact hrt1.2.1.1 _ (by rw [hlv]; exact List.mem_cons_self) i hi ho⟩ rfl (σ := [(22, capS)])
       (res := []) (resM := []) (p := 4) (lim := [(0, 0, 112)]) (clim := []) (cp := [])
       (Rc := fun a ↦ InRange (ctrlOf g) ((g 20).toNat + 16) a ∨ scratch st1.data Sc a)
       (by decide +kernel) ?_) fun st2 h2 ↦ .inr ⟨_, h2⟩

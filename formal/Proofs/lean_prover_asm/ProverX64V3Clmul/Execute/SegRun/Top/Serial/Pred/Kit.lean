@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopAWin
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.SeedsWin
 public import Elf.X64.Sym.Cfg.Div
 public import ProverAsm.Runtime.LibcWitness.Pool
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `segments::run`'s serial part (x86-64): `predict`'s steps between templates
@@ -353,12 +354,12 @@ theorem PHeld.free (hpre : EntryPre c) (hL : Layout c) (hfree : FreeSpec c.rt (c
   have hb : (x, n) ∈ bl ++ (L1 ++ ([(x, n)] ++ L2)) := by simp
   have hbσ := hso1.live_of_lv hb
   have hx0 : x ≠ 0 := (hso1.apart.2.2 _ hbσ).2.2.1
-  have hPc : FreePre c.rt (c.S + walkFrame) σ n st1.data ∧ st1.data.df = false :=
+  have hPc : FreePre c.rt (c.S + walkFrame) σ n st1.data ∧ CallRule st1.data :=
     ⟨freePre_live (hso1.rtPre_callee hrsp1) (by
       rw [show st1.data.regs.get64 .rdi = _ from hrdi]; exact hbσ) (by
       rw [show st1.data.regs.get64 .rdi = _ from hrdi]
       exact fun i hi hs ↦ (hso1.live_safe hbσ (inRange_off0 hi)).2
-        (scratchRet_of_scratch (c.call_scratch (c.callStk_of_scratchRet hrsp1 hs)))), hdf1⟩
+        (scratchRet_of_scratch (c.call_scratch (c.callStk_of_scratchRet hrsp1 hs)))), hso1.callRule hL hrsp1 hdf1⟩
   have hin : ∀ p, InRange x n p → InRegions [(x, n)] p := fun p hp ↦ ⟨_, List.mem_singleton_self _, hp⟩
   have hin' : ∀ p, InRegions [(x, n)] p → InRange x n p := fun p ⟨r, hr, hp⟩ ↦ by
     rw [List.mem_singleton] at hr; subst hr; exact hp

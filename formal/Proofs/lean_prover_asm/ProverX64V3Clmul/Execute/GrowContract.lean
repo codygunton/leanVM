@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Shim.Spec
 public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverX64V3Clmul.Code.Execute.MemGrow
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `Mem::grow`'s contract (x86-64)
@@ -44,13 +45,13 @@ abbrev memBytes : Nat := 744
 
 /-- **`Mem::grow`'s precondition**, the runtime at `σ`, the page table's `RawVecInner` `h` and
 length `len`: the runtime's precondition with `S` bytes of stack for the callees below the frame;
-the direction flag clear; the `Mem`'s first 744 bytes data memory, apart from the stack, the
+the calling rule; the `Mem`'s first 744 bytes data memory, apart from the stack, the
 runtime's memory, its GOT slots and the nonempty live blocks; the page table (`RawVecAt`, its length at most
 its capacity, its block live and apart from the stack); `idx` below `2^63`. -/
 structure GrowPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (len : Nat)
     (m : MachineData) : Prop where
   rt : RtPre rt (S + growFrame) σ m
-  df : m.df = false
+  df : CallRule m
   mem : Mapped m.dmem (reg m .rdi) memBytes
   memNoWrap : NoWrap (reg m .rdi) memBytes
   memStack : Apart (reg m .rdi) memBytes (rspOf m - BitVec.ofNat 64 (S + growFrame))

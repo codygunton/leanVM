@@ -150,7 +150,7 @@ theorem grow_pre (G : Lib c) (h : Sta c p (dc.withRet 625) j cp pp σ g st) (hG 
     unfold Apart
     rw [KeccakGkr.toNat_sub_of_le hn, hR, ← hrsp1]
     omega
-  refine ⟨hrdi, hrsi, by rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hdx]; rfl, hdf1, hso.rtPre_callee hrsp1, ?_, ?_,
+  refine ⟨hrdi, hrsi, by rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hdx]; rfl, hso.callRule hL hrsp1 hdf1, hso.rtPre_callee hrsp1, ?_, ?_,
     fun b hb ↦ ?_, fun _ ↦ ⟨by rw [show reg st1.data .rcx = _ from hm.regs .rcx _ hcx]; rfl,
       by rw [show reg st1.data .r8 = _ from hm.regs .r8 _ hr8]; rfl⟩, ⟨fun b hb ↦ ?_, ?_⟩, ?_, ?_⟩
   · rw [hrdi]

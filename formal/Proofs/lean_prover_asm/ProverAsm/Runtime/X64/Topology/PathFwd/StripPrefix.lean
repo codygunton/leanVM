@@ -248,7 +248,7 @@ theorem rounds (hH : Hyp S S' A) (hp : NativeRustcX64.Placed code k) (F : Fn S 5
       fwd (by decide) (by decide +kernel) (by decide) cp1.root⟩, cq3, pp1, pq3, tag3⟩
   have T4 := T3.leaf hE hm (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   have hr4 : Rg 528 m0 st4.data ((.rsp, 0) :: (.rdi, 280) :: (.rsi, 336) :: sv) := .leaf hE hm (by decide +kernel)
-  refine eq_call hH.eq F hI4 nk hH.stk (base ⟨hr4.1, trivial⟩) hr4.2.1 hr4.2.2.1 (by decide) (by decide) h.p h.q h.slot
+  refine eq_call hH.eq F hI4 nk hH.stk h.df (by decide) (base ⟨hr4.1, trivial⟩) hr4.2.1 hr4.2.2.1 (by decide) (by decide) h.p h.q h.slot
     h.got (i1'.copy hE hm (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel))
     (i2.copy hE hm (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel)) hpc4.1
     fun st5 hpc5 hsp5 hI5 hs5 keep5 _ ↦ ?_

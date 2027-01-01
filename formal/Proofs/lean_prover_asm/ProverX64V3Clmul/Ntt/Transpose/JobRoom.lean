@@ -108,6 +108,7 @@ theorem tlm_lone (hp : NativeRustcX64.Placed code k)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (h : Site D t)
+    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st)
     (hd : t.SameMsg d0 D.mem) (hneed : t.need < 2 ^ 55) (hc : ClaimOf D.T D.job.tasks c) (hT : D.T = 1)
     {Rm : Nat → Runtime} (L : RoomLib D.rt Rm (D.tbs c.worker)) (E : LocalJob.EntryOk D)
     (hpre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0)
@@ -118,7 +119,7 @@ theorem tlm_lone (hp : NativeRustcX64.Placed code k)
     (hroom : (Rm (segs c * alignedRoom (scratchMost t) + a)).Inv D.σ D.mem) :
     Eventually (step1 Host.exe) (fun st => LoneEnd D T t.ClaimW (t.ClaimQ d0) c m0 st ∧
       ∃ σ', (Rm a).Inv σ' st.data.dmem) ⟨m0, D.job.entry⟩ :=
-  (tlm_local hp hkr hka hkf h hd).lone_room hT L E (tlm_room_walk hp hkr hka hkf h hd hneed hc)
+  (tlm_local hp hkr hka hkf h hnull hd).lone_room hT L E (tlm_room_walk hp hkr hka hkf h hd hneed hc)
     (fun _ _ _ h => h.1) (fun _ _ h => ⟨h, fun j e => by omega⟩) hc hpre hsp hid hm h0 ht hoff hroom
 
 end

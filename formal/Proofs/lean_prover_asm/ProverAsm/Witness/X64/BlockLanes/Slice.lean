@@ -667,7 +667,7 @@ public theorem bl_slice_spec (hp : Placed code k) : BlSliceSpec k := by
       zero := fun i hi ↦ by rw [hsame0]; exact hzero i hi
       same := fun p _ ↦ hsame0 p
       kept := fun p hp ↦ by rw [hsame0]; exact hp
-      df := hm1.df.trans (ProverAsm.Runtime.CallRule.df hdf) }
+      df := hm1.df.trans hdf }
 
 end
 

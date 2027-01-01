@@ -3,8 +3,10 @@ module
 public import ProverX64V3Clmul.Execute.ExecOnce.LoopHead
 public import ProverX64V3Clmul.Execute.ExecOnce.Walks5
 public import ProverX64V3Clmul.Execute.ExecOnce.LoopKit
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.DispatchRt
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `execute_once` (x86-64): `free` in the parts' loop
@@ -126,7 +128,7 @@ theorem free_ret (he : Entry c) (hl : EoLabs c) (hfree : FreeSpec c.rt c.S) {A B
   have hmem1 : M st1.data.dmem := hM _ _ (fun _ hh ↦ held_leaf he hrs hA hm hW hrt hh) hP.mem
   refine (At2.call (B := B) (P' := PAft c g0 bl M') (H' := fun g a ↦ heap c g a ∨ D a) hA hm hpc
     (hfree σ' X.2) ⟨⟨hpre, .inr (by rw [hdi]; exact ⟨hXl, x1, x2, fun i hi h ↦ he.ok.not_scratchRet_of_heapish
-      (hrt1.heapish hXm i hi) (he.ok.scratch_sub hrsp1 h)⟩)⟩, hdf1⟩ rfl (σ := σ) (res := []) (resM := [])
+      (hrt1.heapish hXm i hi) (he.ok.scratch_sub hrsp1 h)⟩)⟩, (by call_rule hdf1)⟩ rfl (σ := σ) (res := []) (resM := [])
     (p := 12) (lim := lim) (clim := []) (cp := []) (Rc := c.fr.rtFoot σ' st1.data (InRange X.1 X.2))
     hok fun st2 hq2 ↦ ?_).mono fun _ h ↦ ⟨_, fun j ↦ gC_gok σ [] [] (A.envAt k g st.data) _ j rfl, h⟩
   obtain ⟨⟨σ'', hcase, hh⟩, hdf2⟩ := hq2

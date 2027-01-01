@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentHalf
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentNewQuad
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.AddScaled.InsCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FormAddScaled
@@ -618,9 +619,14 @@ theorem un6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
         (by decide +kernel)]
       show (gq 155).toNat = _
       rw [h155, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-    have hPc : MemmovePre Sr st1.data ∧ st1.data.df = false :=
+    have hPc : MemmovePre Sr st1.data ∧ DataRule rt (CopyMem Sr st1.data) st1.data :=
       ⟨memmove_pre hpre hS hSr hk01 hrsp hnwH hwb (by omega) (by omega) (by omega) (by omega) hrdi hrsi hrdx,
-        (df_leaf hm).trans hdf⟩
+        world_rule hpre hS hSr hWM hk0 hHb (by decide) hrsp ((df_leaf hm).trans hdf) (by omega) hrdi hrdx hs
+        (fun q h => h.imp id fun ⟨w, hw, hr⟩ => ⟨_, hcb, by
+          have h5 : InRange (g' 166) 544 q := Clone.inRange_sub hr (by
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+            rcases hw with rfl | rfl <;> decide) (by decide)
+          unfold InRange at h5 ⊢; dsimp only; omega⟩)⟩
     have hdst : ∀ q, InRange (off H.addr (32 + 24 * j)) (24 * (L - j)) q → InRange H.addr 640 q := fun q h =>
       Clone.inRange_sub h (by omega) (by decide)
     have hsplit : ∀ qq ∈ un6.dirty ++ (limU60 ++ limU6) ++ [], (qq.1 = 8 ∧ qq.2.2 ≤ 544) ∨

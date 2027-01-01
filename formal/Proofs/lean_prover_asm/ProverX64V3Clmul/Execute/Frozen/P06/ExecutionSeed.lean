@@ -359,7 +359,7 @@ theorem start_of (hRC : RuntimeContracts rt libcStack workerStack tls cell off) 
   obtain ⟨_, hr⟩ := P ProverX64V3Clmul.Isa.RandomRandomState.code (by scode)
   obtain ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, htls, hplt, _⟩, _⟩ := id hRC
   have hks : RandomStateSpecOr (fun _ ↦ False) rt S (StartWrites tls) tls := fun σ m hm ↦
-    (RandomNew.randomState_specTo (Stp := fun _ ↦ False) (Pm := False) hr htls hplt (fun σ m h ↦ (hE σ m h.1).mono fun _ h ↦ .inl h) (by omega) (by omega) σ m
+    (RandomNew.randomState_specTo (Stp := fun _ ↦ False) (Pm := False) hr htls hplt (fun σ m h ↦ (hE σ m ⟨h.1.1, h.1.2.1.df, h.1.2.2⟩).mono fun _ h ↦ .inl h) (by omega) (by omega) σ m
       ⟨hm, False.elim⟩).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
   have h := startSpecOr_of_contracts hk hl (startPlaced_of P) hRC hT0 (by omega) hks σ x R buf cap m ⟨hpre, hdata.1, hdata.2, hst⟩
   rw [hl] at h

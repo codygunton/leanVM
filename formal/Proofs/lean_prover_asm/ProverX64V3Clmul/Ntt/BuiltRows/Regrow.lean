@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.BuiltRows.Reserve
 public import ProverX64V3Clmul.Ntt.Deep.IpSeg3
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -84,7 +85,7 @@ theorem done_ready (C : Cx D x k ka kf kr N0 c m0 γ d) (hG : Frame (bodyW x m0 
 /-- **From boundary `4 + 4 t` the lines are ready**, after the rest of `do_reserve_and_handle`. -/
 theorem ready_run (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem)
     (r : At4 k ka kf D x c m0 i (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (Wr0 D c m0 γ) ∧
         ∃ line len, γ.tok c.worker = lineTok line ∧ Ready k x m0 i (cellOf D c) line len s) st := by
   rcases r with ⟨line, len, ht, R⟩ | ⟨line, len, sv, nc, q, ht, F, hG⟩
@@ -110,7 +111,7 @@ theorem copy_run (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.sto
     (hcap : ReservePcsSeg.W8 st.data.dmem (gbase m0 + 24#64) (BitVec.ofNat 64 line.2))
     (ht : γ.tok c.worker = (q, 64 * nc.toNat) :: lineTok line) (hax : (reg st.data .rax).setWidth 32 = 0#32)
     (htmp : ReservePcsSeg.W8 st.data.dmem (gbase m0 + 16#64) q) (hal : q.toNat % 64 = 0) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => FreeIn (D.rt.at γ.rt) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
 
           (Post0 D (Loc D x i (At4 k ka kf D x)) c m0 e γ st)) st := by
@@ -207,7 +208,8 @@ theorem copy_run (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.sto
     · exact woff _ (wq _ h') (C.fr_stk ho)
   have hcellk : ∀ a, InRange (cellOf D c) scratchCellBytes a → s.data.dmem.get? a = st.data.dmem.get? a := fun a ha =>
     hsame a fun h' => h'.elim (fun h' => C.cell_stk ha (hlow _ _ (by omega) h')) fun h' => C.tok_cell (wq a h') ha
-  refine hc.free C.at_.entryOk C.foot C.co C.pre.stk trivial (fun h => h) (Nat.succ_ne_zero e) (Nat.le_refl _) F.pc
+  refine hc.free C.at_.entryOk C.foot C.co C.pre.stk trivial (fun h => h) (Nat.succ_ne_zero e) (Nat.le_refl _)
+    (.of_sub C.pre.align (F.rsp.trans (gbase_sub m0)) (by decide) F.mid.df) F.pc
     (N := 64 * line.2) (by rw [hdi]; exact hbl) fun σ' st' hp _ hpc' hsp' hdf' => ?_
   rw [hdi] at hp ⊢
   obtain ⟨hfr, hcell⟩ := alloc_keep C hc hp hr fun a ha => .inr (hhand a (wl a ha))
@@ -223,7 +225,7 @@ theorem copy_run (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.sto
 /-- **The growth**: from boundary `3 + 4 t` to `4 + 4 t`. -/
 theorem grow_seg (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.stop)
     (h : At3 k ka kf D x c m0 i (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => D.stop s ∨ Post0 D (Loc D x i (At4 k ka kf D x)) c m0 e γ st (fun _ => False) s ∨
         FreeIn (D.rt.at γ.rt) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
           (Post0 D (Loc D x i (At4 k ka kf D x)) c m0 e γ st)) st := by

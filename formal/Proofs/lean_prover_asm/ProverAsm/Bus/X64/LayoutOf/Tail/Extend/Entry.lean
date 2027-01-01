@@ -290,7 +290,7 @@ theorem run_step (hp : Placed code k) (X : Ctx S σ m gv t ka ro y) (C : (pm rt 
     obtain ⟨p1, p2, p3, p4, p5⟩ := H.rawPre C hsp hSr (by show 8 ≤ 208; decide) (c := x.c) (n := 40) (a := reg m .rdi)
       (by unfold NoWrap; omega) (fun q hq ↦ ⟨hmine q hq, hoff' q hq⟩) hw3 hwq fun b hb ↦
         hbl.mem_iff.mpr (List.mem_append_left _ hb)
-    refine ⟨⟨⟨H.df, hrt, by rw [hrdi]; exact p1, by rw [hrsi, hcap]; exact hlc, p2, fun _ ↦ ⟨hrcx, hr8⟩, ?_, ?_, ?_⟩,
+    refine ⟨⟨⟨.of (by rw [hsp]; exact C.al) H.df, hrt, by rw [hrdi]; exact p1, by rw [hrsi, hcap]; exact hlc, p2, fun _ ↦ ⟨hrcx, hr8⟩, ?_, ?_, ?_⟩,
       ?_, ?_⟩, hrsi, hrdx⟩
     · rw [hrdi]
       exact p3

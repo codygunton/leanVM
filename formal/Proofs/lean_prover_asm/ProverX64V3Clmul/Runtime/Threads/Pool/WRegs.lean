@@ -39,7 +39,7 @@ theorem offFrom_parkAt [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls
     (hn : n₀ ≠ 0) :
     ∃ t, (r.s n₀).thr i = some t ∧ ParkAt k sp p cura q56 t.st ((r.s n₀).view (arch lib Call Spawn) i) := by
   rcases h with h | ⟨t, ht, hw, hr, h64, -⟩
-  · exact absurd h hn
+  · exact absurd h.1 hn
   · exact ⟨t, ht, parkAt_of hw hr h64⟩
 
 /-- **`drain` keeps the fixed registers**: entered in a state whose registers are `x`'s, with `WRegs`, at its return
@@ -47,7 +47,7 @@ theorem offFrom_parkAt [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls
 what the view holds there (`h16`, `h56`: `drain` writes below the loop's frame, the others not in it). -/
 theorem wregs_drain [Host] {sp cura q56 : BitVec 64} {st₀ : MachineState} {d₀ : DataMem} {x : MachineData}
     (hw : WRegs sp cura q56 st₀ d₀) (hx : st₀.data.regs = x.regs) {J : DataMem → Prop} {t : Thr MachineState}
-    {d : DataMem} (hend : DrainWalk.EndsAt x J t d) (hns : ¬ AtStop t.st)
+    {d : DataMem} (hend : DrainWalk.EndsAt x J AtStop t d) (hns : ¬ AtStop t.st)
     (h16 : WordAt d (sp + 16#64) 8 cura.toNat) (h56 : WordAt d (sp + 56#64) 8 q56.toNat) :
     WRegs sp cura q56 t.st d := by
   rcases hend with ⟨-, -, h3, h4, -⟩ | hs
@@ -72,18 +72,19 @@ theorem wregs_back {k : Nat} {r : Run (arch lib Call Spawn)} {f : PF} {i n₀ m 
   obtain ⟨t, ht, hr, hsp, h14, hbx, hbp, hdf, h13, h16, h56, h64, -⟩ := h.2 hb
   exact ⟨t, ht, hr, hsp, h14, ⟨hbx, hbp, hdf, h16, h56⟩, h13, h13 ▸ h64⟩
 
-/-- **PoolJoins' `ParkBack` from PoolOff's `park_back_r13`**: at each parking (69) where `ParkAt`'s facts hold
-(`WReg`, `WRegs`, `W64`: `OffFrom`'s second case), the worker runs and the parking path's premises hold (`ParkHyp`
-with the generation's bytes, the parking's data the loop's RSP, the pool, `cura`, `q56` and R13 there). -/
+/-- **PoolJoins' `ParkBack` from PoolOff's `park_back`**: at each parking (69) where `ParkAt` holds (`OffFrom`'s
+second case: `WReg`, `WRegs`, `W64`), the worker runs and the parking path's premises hold (`ParkHyp` with bytes `Fp`
+holding the generation, the parking's data the loop's RSP, the pool, `cura`, `q56` and R13 there): `OffHyp.park`'s
+shape, so one premise serves `WorkerHyp.off` and this (`parkBack_of_off`). -/
 theorem parkBack_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64} {T i : Nat}
-    (hH : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → WReg k sp p 69 t₀.st →
-      WRegs sp cura q56 t₀.st ((r.s n₀).view (arch lib Call Spawn) i) →
-      W64 sp t₀.st ((r.s n₀).view (arch lib Call Spawn) i) → t₀.mode = .run ∧
-      ∃ rt cur wp off, ParkHyp Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off (InRange p 8)) :
+    (hH : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ →
+      ParkAt k sp p cura q56 t₀.st ((r.s n₀).view (arch lib Call Spawn) i) → t₀.mode = .run ∧
+      ∃ rt cur wp off Fp, ParkHyp Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off Fp ∧
+        ∀ q, InRange p 8 q → Fp q) :
     ParkBack k r p sp cura q56 T i := by
   intro n₀ t₀ ht hw hR h64 m hm _ hst hbk
-  obtain ⟨hr, rt, cur, wp, off, H⟩ := hH n₀ t₀ ht hw hR h64
-  have hb := park_back_r13 H ht hr rfl (parkAt_of hw hR h64) rfl m hm hst hbk
+  obtain ⟨hr, rt, cur, wp, off, Fp, H, hG⟩ := hH n₀ t₀ ht (parkAt_of hw hR h64)
+  have hb := park_back H hG ht hr rfl (parkAt_of hw hR h64) rfl m hm hst hbk
   refine ⟨hb.1, fun hB ↦ ?_⟩
   obtain ⟨t, ht', -, -, -, -, -, -, h13, -, -, -, h195⟩ := hb.2 hB
   exact ⟨t, ht', h13, h195⟩

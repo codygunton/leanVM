@@ -2,7 +2,9 @@ module
 
 public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverX64V3Clmul.Execute.ExecOnce.LoopClr
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `execute_once` (x86-64): two names compared (`bcmp`, 543 to 551)
@@ -104,7 +106,7 @@ theorem bcmp_ret (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpecDf c.S) {A B : 
     rw [List.find?_cons_of_neg (by simpa using Ne.symm hj)]
     rfl
   refine (At2.call (B := B) (P' := fun g' d ↦ PAft c g0 bl M g' d ∧ ((g' z).setWidth 32 = 0 ↔ s1 = s2))
-    (H' := fun g a ↦ heap c g a ∨ D a) hA hm hpc hbcmp.keeps ⟨hPc, hL.df⟩ rfl
+    (H' := fun g a ↦ heap c g a ∨ D a) hA hm hpc hbcmp.keeps ⟨hPc, (by call_rule hL.df)⟩ rfl
     (σ := []) (res := [(.rax, z)]) (resM := []) (p := q) (lim := lim0) (clim := []) (cp := [])
     (Rc := scratch st1.data c.S) hok fun st2 ⟨⟨hiff, hso, hsaved⟩, hdf2⟩ ↦ ?_).mono fun st2 h ↦
       ⟨_, hgo st2.data, h.p.2, { h with p := h.p.1 }⟩

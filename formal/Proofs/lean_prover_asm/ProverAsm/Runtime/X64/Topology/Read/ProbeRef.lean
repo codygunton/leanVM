@@ -10,9 +10,11 @@ public import ProverAsm.Runtime.X64.Topology.Read.Interrupted
 public import ProverAsm.Runtime.X64.Topology.Read.ProbeRefWalks
 public import ProverAsm.Runtime.X64.Topology.Read.ReadSpecs
 public import ProverAsm.Runtime.X64.Topology.Read.Reserve
+public import ProverAsm.Runtime.X64.CallRule
 import all Kraken.X64.Semantics
 -- The walks' states, whose registers and writes the proofs read.
 import all ProverAsm.Runtime.X64.Topology.Read.ProbeRefWalks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `small_probe_read::<&std::fs::File>` meets its contract
@@ -227,7 +229,10 @@ theorem from52 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt Sl) (he
   have hz : ∀ q, InBlks (bufBlk p1 cap1) q → ¬ scratchRet m0 S q := fun q hq hs ↦
     zone_off_stack he.pre he.ok.2.2 hs (h1.body.zone q hq)
   have hpre := h1.callPre he hS rfl
-  refine Eventually.bind (Spec.apply hcpy f.pc.1 ⟨?_, hpre.1.1, hpre.2.1⟩) fun st2 ⟨g1, g2, g3, g4⟩ ↦ ?_
+  refine Eventually.bind (Spec.apply hcpy f.pc.1 ⟨?_, hpre.1.1, .of_rt (by call_rule hpre.2.1) hpre.1 fun q hq ↦ by
+    rw [hdi, hdx] at hq
+    obtain ⟨i, hi, rfl⟩ := inRange_off hq
+    exact (hd.2.2 i hi).1⟩) fun st2 ⟨g1, g2, g3, g4⟩ ↦ ?_
   · unfold MemcpyPre
     simp only [hdi, hsi, hdx]
     refine ⟨StackOk.mono hpre.1.1 (Nat.zero_le _), hd.1, hsr.1, hd.2.1, hsr.2.1, ?_, ?_⟩

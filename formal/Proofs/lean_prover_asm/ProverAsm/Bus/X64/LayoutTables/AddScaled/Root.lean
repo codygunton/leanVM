@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Clone
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Keys
 public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.AddScaled.Clone
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FormAddScaled

@@ -387,9 +387,14 @@ theorem room_of {d : DataMem} {σ : RtState} {N : Nat} (hgot : GotSlots σ d) (h
     exact BarFix.self _
 
 /-- **A claim's steps have the growth's own bytes.** -/
-theorem acc_of (h0 : StackOk m0 D.S) (hN : 640 ≤ D.S) :
+theorem acc_of (h0 : StackOk m0 D.S) (hN : 640 ≤ D.S) (h16 : (rspOf m0).toNat % 16 = 8) :
     ReservePcsSeg.Acc (X64.Conf.claim D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (resOf k m0 (cellOf D c) line sv) where
+  al := by
+    show (gbase m0).toNat % 16 = 8
+    rw [gbase_toNat h0 hN]
+    have := h0.1
+    omega
   frame i hi := by
     have h : jWr D True y.W c m0 γ (gbase m0 + BitVec.ofNat 64 i) := .inr (.inl (gbase_stk h0 hN (by omega)))
     exact ⟨.inr (.inr h), h⟩

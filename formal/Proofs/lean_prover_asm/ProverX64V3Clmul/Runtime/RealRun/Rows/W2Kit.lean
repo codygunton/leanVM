@@ -112,6 +112,9 @@ def libStackW2 : Nat := 2048
 
 def dfK (e k : String) : Premise := atStop e k dfB fun _ ↦ "df is set"
 
+/-- `CallRule m`. -/
+def callRuleK (e k : String) : Premise := atStop e k callRuleB fun s ↦ s!"rsp {s.reg .rsp}, df {s.df}"
+
 def rspK (e k : String) (r : Nat) : Premise :=
   atStop e k (fun s ↦ decide ((s.reg .rsp).toNat % 16 = r)) fun s ↦ s!"rsp {s.reg .rsp}"
 

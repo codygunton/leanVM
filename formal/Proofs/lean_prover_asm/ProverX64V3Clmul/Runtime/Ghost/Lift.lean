@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.Ghost.Run
 public import ProverX64V3Clmul.Runtime.Ghost.Call
 public import Elf.X64.Sym.Cfg.Acc
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -34,7 +35,7 @@ open NativeRustcX64.Sym.Cfg (SpecR)
 /-- **One step of a claim's ghost run** (see the module's docstring). It writes and frees no byte of the shared blocks `H`. -/
 def ClaimStep [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (H : List (BitVec 64 × Nat)) (m : MachineData) (g : MachineState)
     (mid : MachineState → Prop) : Prop :=
-  RunStepIn Host.exe (ghostRt rt S tb R W X m) (GRd S R W m g.data.dmem) (GWr S W H m g.data.dmem) g mid ∨ GAlloc rt S tb R W X H m g mid
+  RunStepIn Host.exe (ghostRt rt S tb R W X m).loose (GRd S R W m g.data.dmem) (GWr S W H m g.data.dmem) g mid ∨ GAlloc rt S tb R W X H m g mid
 
 /-- The machine's states that a state of `Q` stands for: the claim holds the blocks `bs` and reads the blocks `H`. -/
 def Stands [Kraken.Labels] (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (H : List (BitVec 64 × Nat)) (m : MachineData) (Q : MachineState → Prop)
@@ -202,7 +203,7 @@ theorem ghost_lift {s : MachineState} {P : MachineState → Prop} (h : Sym.step1
 
 /-- **`malloc`'s contract in the ghost run**, with stack of the claim's. -/
 theorem ghost_malloc {S' : Nat} (hb : rt.budget ≤ S') (σ : RtState) : SpecR (ClaimStep rt S tb R W X H m) (Kraken.label! "malloc")
-    (fun m₁ ↦ (RtPre (ghostRt rt S tb R W X m) S' σ m₁ ∧ 0 < (reg m₁ .rdi).toNat ∧ m₁.df = false) ∧
+    (fun m₁ ↦ (RtPre (ghostRt rt S tb R W X m) S' σ m₁ ∧ 0 < (reg m₁ .rdi).toNat ∧ CallRule m₁) ∧
       ∀ q, scratchRet m₁ S' q → scratchRet m S q)
     (fun m₁ m' ↦ (∃ σ', Allocated (ghostRt rt S tb R W X m) S' σ σ' m₁ m' (reg m' .rax) (reg m₁ .rdi).toNat
       (MallocAligned (reg m₁ .rdi).toNat)) ∧ m'.df = false) :=
@@ -210,14 +211,14 @@ theorem ghost_malloc {S' : Nat} (hb : rt.budget ≤ S') (σ : RtState) : SpecR (
 
 /-- **`calloc`'s.** -/
 theorem ghost_calloc {S' : Nat} (hb : rt.budget ≤ S') (σ : RtState) : SpecR (ClaimStep rt S tb R W X H m) (Kraken.label! "calloc")
-    (fun m₁ ↦ (RtPre (ghostRt rt S tb R W X m) S' σ m₁ ∧ 0 < (reg m₁ .rdi).toNat * (reg m₁ .rsi).toNat ∧ m₁.df = false) ∧
+    (fun m₁ ↦ (RtPre (ghostRt rt S tb R W X m) S' σ m₁ ∧ 0 < (reg m₁ .rdi).toNat * (reg m₁ .rsi).toNat ∧ CallRule m₁) ∧
       ∀ q, scratchRet m₁ S' q → scratchRet m S q)
     (fun m₁ m' ↦ CallocPost (ghostRt rt S tb R W X m) S' σ m₁ m' ∧ m'.df = false) :=
   fun _ h ↦ .step _ _ (.inr (.calloc hb h.2 rfl h.1 fun _ h ↦ h)) fun _ h ↦ .done _ h
 
 /-- **`realloc`'s**, of a live block. -/
 theorem ghost_realloc {S' : Nat} (hb : rt.budget ≤ S') (σ : RtState) (n0 : Nat) : SpecR (ClaimStep rt S tb R W X H m) (Kraken.label! "realloc")
-    (fun m₁ ↦ (RtPre (ghostRt rt S tb R W X m) S' σ m₁ ∧ (reg m₁ .rdi, n0) ∈ σ.live ∧ 0 < (reg m₁ .rsi).toNat ∧ m₁.df = false) ∧
+    (fun m₁ ↦ (RtPre (ghostRt rt S tb R W X m) S' σ m₁ ∧ (reg m₁ .rdi, n0) ∈ σ.live ∧ 0 < (reg m₁ .rsi).toNat ∧ CallRule m₁) ∧
       (∀ q, scratchRet m₁ S' q → scratchRet m S q) ∧ (reg m₁ .rdi, n0) ∉ H)
     (fun m₁ m' ↦ let p := reg m₁ .rdi; let n := (reg m₁ .rsi).toNat; let q := reg m' .rax
       (∃ σ', ((q = 0 ∧ RtPost (ghostRt rt S tb R W X m) S' σ σ' (fun _ ↦ False) m₁ m' ∧ σ'.live = σ.live) ∨
@@ -228,7 +229,7 @@ theorem ghost_realloc {S' : Nat} (hb : rt.budget ≤ S') (σ : RtState) (n0 : Na
 
 /-- **`free`'s**, of a live block. -/
 theorem ghost_free {S' : Nat} (hb : rt.budget ≤ S') (σ : RtState) (n : Nat) : SpecR (ClaimStep rt S tb R W X H m) (Kraken.label! "free")
-    (fun m₁ ↦ (RtPre (ghostRt rt S tb R W X m) S' σ m₁ ∧ (reg m₁ .rdi, n) ∈ σ.live ∧ m₁.df = false) ∧
+    (fun m₁ ↦ (RtPre (ghostRt rt S tb R W X m) S' σ m₁ ∧ (reg m₁ .rdi, n) ∈ σ.live ∧ CallRule m₁) ∧
       (∀ q, scratchRet m₁ S' q → scratchRet m S q) ∧ (reg m₁ .rdi, n) ∉ H)
     (fun m₁ m' ↦ FreePost (ghostRt rt S tb R W X m) S' σ n m₁ m' ∧ m'.df = false) :=
   fun _ h ↦ .step _ _ (.inr (.free hb h.2.1 rfl h.1 h.2.2 fun _ h ↦ h)) fun _ h ↦ .done _ h

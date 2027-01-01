@@ -168,7 +168,7 @@ theorem inv_step (hp : Placed code k) (C : CCtx c) (hinv : InvAcc) {st : Machine
       omega
     · exact cr.blk_not_stk C hq (by rw [C.stk_iff]; omega)
   have er141 : reg st1.data .r14 = c.tab := (hm1.regs _ _ (hk1 .r14 (by simp))).trans L.r14
-  refine memcpy_call C cr1 ersp1 (hdf1.trans hdf) (dst := c.cpy) (src := c.loc) (n := 648)
+  refine memcpy_call C cr1 (hno := fun i hi ↦ cr1.stk_not_own C (by rw [add_off]; exact hfrm _ (by omega))) ersp1 (hdf1.trans hdf) (dst := c.cpy) (src := c.loc) (n := 648)
     ((hm1.regs _ _ hrdi1).trans (ptr_eval (rs := [(gotAddr "memcpy", 8)]) 680))
     ((hm1.regs _ _ hrsi1).trans (ptr_eval (rs := [(gotAddr "memcpy", 8)]) 32))
     (by rw [show reg st1.data .rdx = _ from hm1.regs _ _ hrdx1]; rfl)

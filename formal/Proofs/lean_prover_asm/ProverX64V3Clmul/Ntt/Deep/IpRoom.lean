@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.RunData
 public import ProverX64V3Clmul.Ntt.Deep.IpAlone
 public import ProverAsm.Runtime.X64.LoneRoom
 import ProverAsm.Heavy
@@ -64,8 +65,9 @@ theorem turns_room (h : IpRun D x k ka kf kr N0 P Bad c m0) (L : RoomLib D.rt Rm
       · obtain rfl : e = 0 := by omega
         omega
     have t := h.ok
-    refine (h.lib.quiet (run_kept (ip_own_ends (JobPlace.alone h.place) (alone_rep h.reads) h.site.alone h.co hi A.rep
-      hO))).bindR fun s ⟨hs, hso, _⟩ => ?_
+    refine (h.lib.quiet (run_kept (run_data (ip_own_ends (JobPlace.alone h.place) (alone_rep h.reads) h.site.alone h.co hi A.rep hO)
+      (.of_inv A.rep.1.1.1.1 fun q hq =>
+      (h.ok.ownFoot c m0 i e γ st (aloneS D) q h.co h.rsp A.rep hO hq).2.1)))).bindR fun s ⟨hs, hso, _⟩ => ?_
     have hI' : (Rm r).Inv γ.rt s.data.dmem := (Rm r).inv_frame _ _ _ hI fun q ho => hso q fun hq =>
       (t.ownFoot c m0 i e γ st (aloneS D) q h.co h.rsp A.rep hO (.inr hq)).2.1 ho
     rcases hs with ⟨-, ⟨-, hs⟩ | ⟨he, hs⟩⟩ | hs

@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Ntt.GatheredRun.GrowStates
 public import ProverAsm.Runtime.X64.LoneClaim
 public import ProverAsm.Runtime.X64.LoneDisp
 public import ProverAsm.Runtime.ClaimIn
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -149,15 +150,15 @@ theorem post_mono {B B' : Claim → MachineData → Nat → List (BitVec 64 × N
 
 /-- Steps within more bytes. -/
 theorem run_lift {P : MachineState → Prop}
-    (h : Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) P st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) P st :=
+    (h : Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) P st) :
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) P st :=
   Eventually.of_imp (fun _ _ h => runStepIn_mono (fun _ => rd_lift) (fun _ => wr_lift) h) h
 
 /-- **The last segment of a task**: from the lines ready to the next boundary: the head for the next task, or the
 claim's return. -/
 theorem task_seg (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hlo : c.start ≤ i) (hi : i < c.stop)
     (h : At4 k ka kf D x c m0 i (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s => D.stop s ∨
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s => D.stop s ∨
       (Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (fun q =>
           Wr0 D c m0 γ q ∨ InRange (x.part i).dst (x.outLen i) q) ∧ x.Good i s.data.dmem ∧ s.data.df = false ∧
         ((i + 1 < c.stop ∧ At1 k D x c m0 (i + 1) (γ.tok c.worker) s) ∨
@@ -226,7 +227,7 @@ theorem own_at {n : Nat} {A : Claim → MachineData → Nat → List (BitVec 64 
 /-- **The walk of the job's segments.** -/
 theorem walk_seg (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hn : e < segs c)
     (hB : BrBd k ka kf D x c m0 e (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
       (fun s => D.stop s ∨ SegPost D True False x.W x.Q segs (BrBd k ka kf D x) c m0 e γ st (fun _ => False) s ∨
         FreeIn (D.rt.at γ.rt) (Rd1 D x c m0 γ) (Wr1 D x c m0 γ) s
           (SegPost D True False x.W x.Q segs (BrBd k ka kf D x) c m0 e γ st) ∨

@@ -2,7 +2,9 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Tree
 public import ProverAsm.Runtime.Hole
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `drop_glue::<[Form]>`: a call of `free`
@@ -195,9 +197,9 @@ theorem free_step (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S) (hpre : DropFor
     (List.perm_middle.trans ((hLx.append_right F).symm)).trans hp
   have hnd' := hp'.nodup_iff.mpr hnd
   -- `free`'s precondition
-  have hPc : FreePre rt Sr σ x.2 st1.data ∧ st1.data.df = false := by
+  have hPc : FreePre rt Sr σ x.2 st1.data ∧ CallRule st1.data := by
     refine ⟨freePre_live (callee_pre hpre hSr hrsp hk0 hp hrt)
-      (by show (reg st1.data .rdi, x.2) ∈ σ.live; rw [hrdi]; exact hxσ) fun j hj h => ?_, hdf1⟩
+      (by show (reg st1.data .rdi, x.2) ∈ σ.live; rw [hrdi]; exact hxσ) fun j hj h => ?_, (by call_rule hdf1)⟩
     rw [show st1.data.regs.get64 .rdi = x.1 from hrdi] at h
     exact (hC.xs _ (tree_byte hpre hxT hj)).2.2 (rtPre_callee_stack hC.pre hSr hrsp h).1
   -- a byte of the cut's regions is not in `free`'s footprint

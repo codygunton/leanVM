@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Hints.DlogUp
 public import ProverX64V3Clmul.Hints.Find.Spec
 public import ProverX64V3Clmul.Hints.LogMiss.Spec
 public import ProverX64V3Clmul.Hints.Placed
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -56,8 +57,8 @@ variable [Host] {rt : Runtime} {S0 So S : Nat}
 
 theorem HeapCalls.holed (h : HeapCalls rt S0 So) {H : BitVec 64 → Prop} (hI : ∀ p, H p → InHole p) :
     HeapCalls (rt.holed H) S0 So :=
-  ⟨h.budget, h.malloc.holed hI, h.calloc.holed hI, h.realloc.holed hI, h.free.holed hI, h.memcpy,
-    h.memmove, h.memset, h.room, h.once.holed⟩
+  ⟨h.budget, h.malloc.holed hI, h.calloc.holed hI, h.realloc.holed hI, h.free.holed hI, h.memcpy.holed,
+    h.memmove.holed, h.memset.holed, h.room, h.once.holed⟩
 
 theorem HeapCalls.of_contracts {Sw off : Nat} {tb cell : BitVec 64} (h : RuntimeContracts rt S0 Sw tb cell off)
     (hb : rt.budget = S0) :

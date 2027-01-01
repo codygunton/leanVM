@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.Execute.SegWalk.Keccak.RowW
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Frees.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Next
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Iface
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), the placed write's frees
@@ -318,7 +320,7 @@ theorem free_step (hp : KOn ρ k c la)
     rw [← hE] at hFn
     obtain ⟨-, hstk, hnF, hkr⟩ := M.free_in hp hR hrm SC.toSegOn hr1 hb
     refine NativeRustcX64.Sym.Cfg.call_leafSR (env := E) (Stp := ρ.Stp) (l := "free") ⟨hpc.1.trans ht, hpc.2⟩ (RowKit.specOrStop_of hFn)
-      ⟨⟨SC.rt, by rw [hrdiv]; exact hlive, by rw [hrdiv]; exact hstk, hdf1, by rw [hrdiv]; exact hnF⟩, hp.hin.onStk hr1⟩
+      ⟨⟨SC.rt, by rw [hrdiv]; exact hlive, by rw [hrdiv]; exact hstk, (by call_rule hdf1), by rw [hrdiv]; exact hnF⟩, hp.hin.onStk hr1⟩
       (fun st2 hpc2 hrsp2 hq ↦ .done _ (.inl ⟨hpc2.trans rfl, ?_⟩)) fun st h ↦ .done _ (.inr h)
     obtain ⟨⟨σ2, hcase, hhkF⟩, hdf2⟩ := hq
     rw [hrdiv] at hcase

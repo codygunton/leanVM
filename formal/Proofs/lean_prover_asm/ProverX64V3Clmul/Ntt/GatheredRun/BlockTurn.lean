@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.BlockLoop
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Ntt.GatheredRun.BlockWalks
 import ProverAsm.Heavy
 
@@ -541,7 +542,7 @@ theorem loop_run [Host] {k N : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul
     (O : AtOctet k y m0 (cellOf D c) line len 0 st) (ht : γ.tok c.worker = lineTok line)
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem)
     (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => D.stop s ∨ AtDone k D y c m0 γ line st.data.dmem s) st := by
   have T : LoopCx.Turn ⟨D, y, c, m0, γ, line, len, st.data.dmem⟩ N := ⟨h, hG, hL, htk, hN, hstop, hco⟩
   have H : LoopCx.In ⟨D, y, c, m0, γ, line, len, st.data.dmem⟩ st.data.dmem :=

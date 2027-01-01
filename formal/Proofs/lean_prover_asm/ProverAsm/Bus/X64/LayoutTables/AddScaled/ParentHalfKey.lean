@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentHalfIn
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.AddScaled.InsCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FormAddScaled
@@ -578,9 +579,10 @@ theorem ui0_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
     rw [h155, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hwb1 : ∀ x < 640, (st1.data.dmem.get? (a + BitVec.ofNat 64 x)).isSome ∧
       ¬scratchRet m0 S (a + BitVec.ofNat 64 x) := fun x hx => ⟨hk1 _ (hwb x hx).1, (hwb x hx).2⟩
-  have hPc : MemmovePre Sr st1.data ∧ st1.data.df = false :=
+  have hPc : MemmovePre Sr st1.data ∧ DataRule rt (CopyMem Sr st1.data) st1.data :=
     ⟨memmove_pre hpre hS hSr hk01 hrsp hnwH hwb1 (by omega) (by omega) (by omega) (by omega) hrdi hrsi hrdx,
-      (df_leaf hm).trans hdf⟩
+      world_rule hpre hS hSr hWM hk0 hHb (by decide) hrsp ((df_leaf hm).trans hdf) (by omega) hrdi hrdx hs1
+        (fun _ h => h.imp id fun ⟨_, hy, _, he⟩ => ⟨_, hHb, he ▸ Clone.inRange_add hy⟩)⟩
   have hsplit : ∀ qq ∈ ui0.dirty ++ limU0 ++ [], (qq.1 = 6 ∧ qq.2.2 ≤ 288) ∨
       qq ∈ (ui0.dirty ++ limU0 ++ []).filter (fun qq : Nat × Nat × Nat => qq.1 != 6) := by decide +kernel
   refine Eventually.mono (At2.call hA hm hpc hmm hPc rfl (B := ui1) (σ := σUi1) (res := []) (resM := []) (p := 6)
@@ -775,9 +777,10 @@ theorem ui1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
     rw [h156, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hwb1 : ∀ x < 640, (st1.data.dmem.get? (a + BitVec.ofNat 64 x)).isSome ∧
       ¬scratchRet m0 S (a + BitVec.ofNat 64 x) := fun x hx => ⟨hk1 _ (hwb x hx).1, (hwb x hx).2⟩
-  have hPc : MemmovePre Sr st1.data ∧ st1.data.df = false :=
+  have hPc : MemmovePre Sr st1.data ∧ DataRule rt (CopyMem Sr st1.data) st1.data :=
     ⟨memmove_pre hpre hS hSr hk01 hrsp hnwH hwb1 (by omega) (by omega) (by omega) (by omega) hrdi hrsi hrdx,
-      (df_leaf hm).trans hdf⟩
+      world_rule hpre hS hSr hWM hk0 hHb (by decide) hrsp ((df_leaf hm).trans hdf) (by omega) hrdi hrdx hs1
+        (fun _ h => h.imp id fun ⟨_, hy, _, he⟩ => ⟨_, hHb, he ▸ Clone.inRange_add hy⟩)⟩
   have hsplit : ∀ qq ∈ ui1.dirty ++ limU1 ++ [], (qq.1 = 6 ∧ qq.2.2 ≤ 288) ∨
       qq ∈ (ui1.dirty ++ limU1 ++ []).filter (fun qq : Nat × Nat × Nat => qq.1 != 6) := by decide +kernel
   refine Eventually.mono (At2.call hA hm hpc hmm hPc rfl (B := ui2) (σ := []) (res := []) (resM := []) (p := 6)

@@ -111,6 +111,7 @@ theorem vecL_ok {W c : Nat} (hW : 0 < W) : (vecL W c).Ok where
   bufAt := by simp [vecL]
   cap := by simp [vecL]
   pos := hW
+  al := by simp [vecL]
 
 end
 

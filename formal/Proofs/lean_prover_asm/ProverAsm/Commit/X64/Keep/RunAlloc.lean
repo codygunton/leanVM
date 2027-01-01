@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.RunOnce
 public import ProverAsm.Commit.X64.Absorb.ClosureSplit
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -34,7 +35,7 @@ def allocGhost (γ : Ghost) (σ' : RtState) : Ghost :=
   ⟨σ', γ.tok, fun q ↦ γ.gone q ∧ ¬InWords σ'.live q⟩
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss Sc : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim}
   {i : Nat} {m : MachineData} {M M' : DataMem} {γ γ' : Ghost} {s s' : DataMem × (Claim → RLoc)}
 
@@ -323,8 +324,8 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
       ClaimMove c.worker γ γ' st.data.dmem s'.data.dmem (scratchRet m Ss) → γ'.tok = γ.tok →
         (∀ q, γ'.gone q → γ.gone q) →
         (∀ x, FlagsHeld T γ' x → FlagsHeld T γ x ∨ x = (reg s'.data .rax, cx.G0)) → G (fun _ ↦ False) on s') :
-    Eventually (RunStepIn Host.exe rt Rd Wr)
-      (fun st₁ ↦ AtStop st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh st₁ G) st := by
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr)
+      (fun st₁ ↦ Stp st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh st₁ G) st := by
   rcases h3 with hP | ⟨o, hon, hJ, hop, hoc, hst, hstk⟩
   · exact .done _ (.inr (.inl (hG γ st (.inl hP) claimMove_refl rfl
       (fun _ h ↦ h) fun _ h ↦ .inl h)))
@@ -375,11 +376,22 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
       · exact hRd q (.inl (kd q hq))
       · exact hRd q (.inl (kn q hq))
       · exact hRd q (.inr (.inr hq))) fun q hq ↦ hWr q (hW1 q hq)
-  have hrun : Eventually (RunStepIn Host.exe rt Rd Wr) _ _ := hrun
+  have hrun : Eventually (RunStepIn Host.exe rt.loose Rd Wr) _ _ := hrun
   refine hrun.monoR fun z hz ↦ ?_
   rcases hz with ⟨hc, hcall⟩ | hz
   swap
-  · exact .inl hz
+  · -- neither panic: the captures are in the frame, and there are at most `2 ^ 57` flags
+    have hG : cx.G0 ≤ 2 ^ 57 := by
+      have h1 := G0_mul cx
+      rw [hs.ctx.hh] at h1
+      have h2 : cx.G0 ≤ cx.G0 * 2 ^ cx.sh.b := Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _)
+      exact Nat.le_trans (h1 ▸ h2) (Nat.pow_le_pow_right (by decide) (plan_vals hs.pre).2.1)
+    have eB : (frameBase m).toNat = (rspOf m).toNat - Absorb.fsz := sub_toNat_of_le (by omega)
+    rcases hz with hz | hz
+    · have h1 : (frameBase m + BitVec.ofNat 64 24).toNat = 0 := by rw [hz]; rfl
+      rw [BitVec.toNat_add, BitVec.toNat_ofNat, eB] at h1
+      omega
+    · omega
   refine .inr (.inr (.inr (.inr (.inr (.inl (hcall.mono fun s' ⟨hbk, hbx, hdf, hpost⟩ ↦ ?_))))))
   -- from the entry to `calloc`
   obtain ⟨hprez, hnz, -, hscz⟩ := hc.pre hcl

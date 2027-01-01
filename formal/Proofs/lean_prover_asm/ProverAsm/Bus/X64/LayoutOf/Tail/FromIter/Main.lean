@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Row
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Keep
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
@@ -255,7 +256,7 @@ theorem fromTo {rt : Runtime} {S : Nat} (hp : Placed code k)
   have hT : Blks T := fun b hb ↦ by
     obtain ⟨-, -, h1, -, -, h2⟩ := hc.pre.2.2.1.2.2 b (hlv b ((hTm b).mp hb))
     exact ⟨h1, h2⟩
-  have hc' : CallOk rt S σ (objAt m [(.rdi, 24)]) T m := ⟨hc.pre, hc.df, ⟨r1, hl1⟩, hc.rgs, hc.apart,
+  have hc' : CallOk rt S σ (objAt m [(.rdi, 24)]) T m := ⟨hc.pre, hc.df, hc.al, ⟨r1, hl1⟩, hc.rgs, hc.apart,
       fun a ⟨b, hb, h⟩ ↦ by
     obtain ⟨h1, h2⟩ := hoff a ⟨b, (hTm b).mp hb, h⟩
     refine ⟨h1, fun ⟨b', hb', h'⟩ ↦ h2 ?_⟩

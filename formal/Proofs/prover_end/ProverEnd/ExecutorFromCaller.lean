@@ -60,7 +60,8 @@ private theorem places [Host] (h : ListPlaced) : (∃ k, Placed ProverX64V3Clmul
 variable [Host] {rt : Runtime} {T kp : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl Lw : List HeapBlock} {tb : BitVec 64} {off Sw : Nat}
   {H : BitVec 64 → Prop} {m : MachineData} {Block : Type} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {r : Nat → MachineState} {ex : Execution x.prog}
 
-/-- **The executor in one given execution of a Rust caller's call**, for the layout `shape` and any ends `Et`, `Ep` of the two setups. `T`: the stack below the call. -/
+/-- **The executor in one given execution of a Rust caller's call**, for the layout `shape` and any ends `Et`, `Ep` of the two setups. `T`: the stack below the call.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem executor_at_program_on (shape : CallShape) {Et Ep : MachineState → Prop}
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
@@ -71,6 +72,7 @@ theorem executor_at_program_on (shape : CallShape) {Et Ep : MachineState → Pro
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (_hrule : CallRule m)
     -- The state at the call, and the program is the input's. `Lw`: the blocks that the witness's vectors own.
     (I : @ProgramCall shape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hpre : CpuProvePreGot (@owned shape Lw) rt T σ x program bl x.rho m)
     (hin : InputsOff (@owned shape Lw) H (fun _ ↦ False) T σ program bl m) (hLw : ∀ c ∈ Lw, c ∈ σ.live) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
@@ -86,7 +88,8 @@ theorem executor_at_program_on (shape : CallShape) {Et Ep : MachineState → Pro
   obtain ⟨⟨cd, hcd⟩, ⟨kw, hkw⟩, ⟨k, hpl⟩, ⟨ks, hks⟩, ⟨ke, hke⟩⟩ := places hl
   exact ⟨cd, kw, k, ks, ke, hcd, hkw, hpl, hks, hke, executor_at_program hfit hl hm hkp hcd hkw hpl hks hke L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hpre hin hLw hv hρ hr h0 hN hex _ (replayParts_of_execute hex _)⟩
 
-/-- **The executor in one given execution of a Rust caller's call, for a program with function ranges and source lines.** A stop inside a setup is in a call of it that `r` makes. -/
+/-- **The executor in one given execution of a Rust caller's call, for a program with function ranges and source lines.** A stop inside a setup is in a call of it that `r` makes.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem executor_at_caller
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
@@ -97,6 +100,7 @@ theorem executor_at_caller
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (hrule : CallRule m)
     -- The state at the call, and the program is the input's. `Lw`: the blocks that the witness's vectors own.
     (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hpre : CpuProvePreGot (@owned callerShape Lw) rt T σ x program bl x.rho m)
     (hin : InputsOff (@owned callerShape Lw) H (fun _ ↦ False) T σ program bl m) (hLw : ∀ c ∈ Lw, c ∈ σ.live) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
@@ -106,9 +110,10 @@ theorem executor_at_caller
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     @ExecutorPlaced callerShape _ (TopoOwn r rt tb) (PoolOwn r rt tb off) Block r (progCtx kp rt T σ m) tb off (rt.budget + 5896) kp H x ex hex program bl := by
   obtain ⟨_, B, -⟩ := proveLibraryDf_of_stacks hRC (.of_contracts hdk hRC) hT hSw
-  exact executor_at_program_on callerShape hfit hl hm hkp L E hRC hdk hge hT hSw I hP hsp hpre hin hLw hv hρ hr h0 (fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) hr B) hex
+  exact executor_at_program_on callerShape hfit hl hm hkp L E hRC hdk hge hT hSw hrule I hP hsp hpre hin hLw hv hρ hr h0 (fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) hr B) hex
 
-/-- **The same with the pool set up at the call**: a failed allocation is the only stop. -/
+/-- **The same with the pool set up at the call**: a failed allocation is the only stop.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem executor_at_caller_warm
     -- The pool was set up before this call.
     (hpool : ¬ PoolUninit m.dmem)
@@ -121,6 +126,7 @@ theorem executor_at_caller_warm
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (hrule : CallRule m)
     -- The state at the call, and the program is the input's. `Lw`: the blocks that the witness's vectors own.
     (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hpre : CpuProvePreGot (@owned callerShape Lw) rt T σ x program bl x.rho m)
     (hin : InputsOff (@owned callerShape Lw) H (fun _ ↦ False) T σ program bl m) (hLw : ∀ c ∈ Lw, c ∈ σ.live) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
@@ -129,9 +135,10 @@ theorem executor_at_caller_warm
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     @ExecutorPlaced callerShape _ (fun _ ↦ False) (fun _ ↦ False) Block r (progCtx kp rt T σ m) tb off (rt.budget + 5896) kp H x ex hex program bl :=
-  executor_at_program_on callerShape hfit hl hm hkp L E hRC hdk hge hT hSw I hP hsp hpre hin hLw hv hρ hr h0 (fun hu ↦ absurd hu hpool) hex
+  executor_at_program_on callerShape hfit hl hm hkp L E hRC hdk hge hT hSw hrule I hP hsp hpre hin hLw hv hρ hr h0 (fun hu ↦ absurd hu hpool) hex
 
-/-- **The same with `TOPOLOGY` and `POOL` set up at the call**, in the form that a caller may know. -/
+/-- **The same with `TOPOLOGY` and `POOL` set up at the call**, in the form that a caller may know.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem executor_at_caller_set
     -- `TOPOLOGY` and `POOL` were set up before this call.
     (hset : SetupsSet m.dmem)
@@ -144,6 +151,7 @@ theorem executor_at_caller_set
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (hrule : CallRule m)
     -- The state at the call, and the program is the input's. `Lw`: the blocks that the witness's vectors own.
     (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hpre : CpuProvePreGot (@owned callerShape Lw) rt T σ x program bl x.rho m)
     (hin : InputsOff (@owned callerShape Lw) H (fun _ ↦ False) T σ program bl m) (hLw : ∀ c ∈ Lw, c ∈ σ.live) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
@@ -152,7 +160,7 @@ theorem executor_at_caller_set
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     @ExecutorPlaced callerShape _ (fun _ ↦ False) (fun _ ↦ False) Block r (progCtx kp rt T σ m) tb off (rt.budget + 5896) kp H x ex hex program bl :=
-  executor_at_caller_warm hset.pool hfit hl hm hkp L E hRC hdk hge hT hSw I hP hsp hpre hin hLw hv hρ hr h0 hex
+  executor_at_caller_warm hset.pool hfit hl hm hkp L E hRC hdk hge hT hSw hrule I hP hsp hpre hin hLw hv hρ hr h0 hex
 
 end
 
