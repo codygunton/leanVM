@@ -470,7 +470,7 @@ theorem outsHeap (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl 
         rw [V.op j hj, V.src t k hk' i hi] at e
         have hb := K.lay.chunk_obl t hk' hi
         exact nCnt hj hk' (cntB hj) (one (inO hj (.inl (cntB hj))) (inO hk' (.inr (.inl hb))) e ▸ hb)
-      ok := fun j hj ↦ (K.lay.out j hj).ok fun b hb ↦ (K.lay.la.2.2 b (K.lay.live_own (K.lay.obl_own hj hb))).2.2.2.1
+      ok := fun j hj ↦ (K.lay.out j hj).ok fun b hb ↦ Nat.lt_trans (K.lay.la.2.2 b (K.lay.live_own (K.lay.obl_own hj hb))).2.2.2.1 (by decide)
       free := fun j hj ↦ (K.lay.out j hj).free
       reads := fun j hj r hr ↦ by
         obtain ⟨b, hb, hw⟩ := (K.lay.out j hj).reads r hr

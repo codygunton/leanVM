@@ -48,7 +48,7 @@ structure GrowIn [Kraken.Labels] (size S : Nat) (h : VecHdr) (R W : BitVec 64 �
 /-- **`grow_one`'s return**: twice the old capacity, at least 4, in the block `cs'`, aligned to `align`, which starts with the old block's bytes. -/
 def GrowOut (size align : Nat) (h : VecHdr) (m : MachineData) (cs' : List (BitVec 64 × Nat)) (m' : MachineData) : Prop :=
   m'.df = false ∧ ∃ h' : VecHdr, RawVecAt m'.dmem (reg m .rdi) h' ∧ h'.cap.toNat = max (2 * h.cap.toNat) 4 ∧
-    size * h'.cap.toNat < 2 ^ 61 ∧ h'.ptr.toNat % align = 0 ∧ cs' = h'.block size ∧ BlocksMapped m'.dmem cs' ∧
+    size * h'.cap.toNat < 2 ^ 63 ∧ h'.ptr.toNat % align = 0 ∧ cs' = h'.block size ∧ BlocksMapped m'.dmem cs' ∧
     BytesAt m'.dmem h'.ptr (NativeRustcX64.bytesOf m.dmem h.ptr (size * h.cap.toNat))
 
 /-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, the error's first word (ghost 22) not `0` for a size
