@@ -1078,8 +1078,10 @@ word's address) but not the `Thread` `L.record i`; either a parameter (ripples t
 1. `pool_feet_at`'s per-move premises: `hS0` for a worker in its start at moment 0 (`StartIn` gives `StartOffTo … 0
    (m + 1)` given its rely up to `m`; the rely below `M` is `feet_starts`' from the footprints below `M`, so lift
    that out of `pool_feet` or give `OffStartL` from `StartIn` there); `hPF` (a `ParkFeet` constructor: `hf` is the
-   footprints below `M`, the rest static); `hW`'s `drain`/`drainW`/`drainX` at replicate (`drainX` as `drainW`:
-   `drainW_of_window` with `K` the words' bytes; layout: `XB` off `drain`'s writes).
+   footprints below `M`, the rest static); `hW`'s `drain`/`drainW`/`drainX` at replicate: `repl_worker_drain_disp`
+   (`SiteRepl`) is generic in `K`, so `drainX` is its second half at `K := XB cura cv` as `drainW` is at
+   `K := FWordByte sp`; left are its layout premises for `XB` (`hKf`, `hKc`, `hKw`: the words off `drain`'s frame and
+   stack, the counter and the claims' regions) and `hKl` (`ParkFeet.xown`).
 2. `hret`, `hA`/`hB`, `h0F` at replicate's site (`ret_foot` in the window; `site_keeps`; `Site0`/`JointSite`,
    `Thread0Off`), then replicate's items 7–12 (`DRAIN-ENDS.md` §1), then POOL's setup in the thread model.
 
