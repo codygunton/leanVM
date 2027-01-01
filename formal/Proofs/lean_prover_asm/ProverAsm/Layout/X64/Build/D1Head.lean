@@ -492,7 +492,7 @@ theorem cD_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
       edgeOk2 σ cD B rD S' lim = true → writesWithin S' lim = true := fun hok => by
     simp only [edgeOk2, Bool.and_eq_true] at hok
     exact hok.1.1.2
-  have go : ∀ {S' : SState} {st1 : MachineState} {g'}, Match (cD.envAt k g st.data) S' st1.data → writesWithin S' dirtyB = true →
+  have go : ∀ {S' : SState} {st1 : MachineState} {g'}, Match (cD.envAt k g st.data) S' st1.data → writesWithin S' dirtyF = true →
       (∀ j < 88, g' j = g j) → PD rt S σs (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0 g' st1.data :=
           fun hm hw hg =>
     hA.p.move hg hm.df (hr.walk h hS8 hA hrs hm (by decide) hw)
@@ -505,7 +505,7 @@ theorem cD_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
     obtain ⟨hok, hcov⟩ := wD_i_ok
     have hg : ∀ j < 88, gOf σDI (cD.envAt k g st.data) j = g j := fun j hj => gOf_low (n := 93) (by decide) _ (by omega)
     have h87' := (hg 87 (by decide)).trans h87
-    exact ⟨_, At2.next (B := c377) (σ := σDI) (p := rD) (lim := dirtyB) (H' := fun _ _ => False)
+    exact ⟨_, At2.next (B := c377) (σ := σDI) (p := rD) (lim := dirtyF) (H' := fun _ _ => False)
       (P' := fun g d => PD rt S σs (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 93 = 0) hA hm hpc
           hok (fresh2_none (by decide))
       (fun q hq => aliasD_at hA (rest := []) rfl rfl (B := c377) (rest' := []) rfl hg h87' _ q hq)
@@ -517,7 +517,7 @@ theorem cD_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
   obtain ⟨hm, ⟨hc, hn, -⟩, hpc⟩ := hl
   obtain ⟨hok, hcov⟩ := wD_p_ok
   have hg : ∀ j < 88, gOf [] (cD.envAt k g st.data) j = g j := fun _ _ => rfl
-  refine .done _ (.inr ⟨?_, _, ?_, At2.next (B := cP) (σ := []) (p := rD) (lim := dirtyB) (H' := fun _ _ => False)
+  refine .done _ (.inr ⟨?_, _, ?_, At2.next (B := cP) (σ := []) (p := rD) (lim := dirtyF) (H' := fun _ _ => False)
     (P' := PD rt S σs (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0) hA hm hpc hok
     (fresh2_none (by decide))
     (fun q hq => aliasD_at hA (rest := []) rfl rfl (B := cP) (rest' := []) rfl hg h87 _ q hq)

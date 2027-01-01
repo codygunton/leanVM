@@ -143,6 +143,11 @@ def frameAligned : List (Sym × Nat) := [alignFactAt 0 168 16, alignFactAt 0 696
 `frame`, all of it but `472(%rsp)` (each `+ 8`). -/
 def dirtyB : List (Nat × Nat × Nat) := [(0, 0, 480), (0, 488, 2896)]
 
+/-- The frame's ranges that the fragment may change from its start to `split_stack`'s (118 to 339): `dirtyB` but the
+`Layout`'s 208 bytes at `2432(%rsp)` (`+ 8`), which the fragment copies to `480(%rsp)` at 118 and does not write
+before 339. -/
+def dirtyF : List (Nat × Nat × Nat) := [(0, 0, 480), (0, 488, 2440), (0, 2648, 2896)]
+
 /-! ## S1 -/
 
 /-- The read-only data at their labels that the fragment reads past S1, regions 9 to 17 of every cut, each
@@ -262,7 +267,7 @@ def cM : Cut2 where
   regs := saved1 ++ [(.rax, .var 22), (.rbx, .bin .mul .W64 (.var 26) (.lit 8))]
   words := inW ++ w1
   bounds := frameAligned
-  dirty := dirtyB
+  dirty := dirtyF
   labels := labs1
   ro := ro1
 
@@ -273,7 +278,7 @@ def cZ : Cut2 where
   regs := saved1 ++ [(.r13, .var 22)]
   words := inW ++ w1
   bounds := frameAligned
-  dirty := dirtyB
+  dirty := dirtyF
   labels := labs1
   ro := ro1
   ret := 209
@@ -294,7 +299,7 @@ def cT : Cut2 where
   words := inW ++ w1 ++ wJ
   bounds := frameAligned
   aliases := [(.bin .add .W64 (.var 23) (.label ProverAsm.Runtime.inTaskDtpoffLabel), 4, 0)]
-  dirty := dirtyB
+  dirty := dirtyF
   labels := labs1
   ro := ro1
 
