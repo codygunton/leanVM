@@ -257,10 +257,14 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   64) and the buffer's `free` (76). `SpawnHooks::drop` takes the old hooks (it stores `0` through RDI), so from 24
   (`hkDropped`, `hkTaken`) the old count's `lock decq` (27) and `drop_slow` (30) are not reached either. The closure's
   data holding the zeroes is the start's premise, given at the spawn.
+- **`thread_start`'s call through the vtable from the image** (`Start/Call68.lean`, worker `ThreadStart5`):
+  `call68_run`: at 68, R12 `startVtableLabel` and its slot at `24` holding `startCallLabel` (the shim's entry,
+  `shim_label`), the call is one step to the shim, return address 69, RSP 8 lower, other registers kept, reading the
+  vtable and the frame, writing the frame. `call68_image` takes the slot from `ThreadImage` (the image's words that the
+  threads' code reads, carried by `StartReady` and `WorkerImage`). That R12 is `startVtableLabel` is the box's
+  (the start's premise, given at the spawn).
 
 **Next:**
-- `thread_start`'s call through the vtable is `call68`, its slot taken to hold the shim (`withKnownBytes`): a proof
-  takes it from the image.
 - The calls at the cuts, by `TlsCalls`, `StartCalls`, `MemCalls` and `AllocCalls glibcAlloc`.
 - `start_safe`: a `StepAt` variant whose library steps depend on `g` (keys live, through `Lg`). It fixes its own
   bytes as `DrainEnds` does (`ThreadsAt`, `ErrnoCalls`, `OwnApart`).

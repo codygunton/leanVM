@@ -27,7 +27,8 @@ another id (104, `write_all` then `abort`), `pthread_setspecific`'s failure (97,
 The walks run the code between the accesses that are not the frame (the box, the handle's words, the thread-local
 words, `DTORS`, the vtable) and the calls; each of those accesses is stepped alone, its bytes the only region. No walk
 is stuck, so no other instruction reaches memory outside the frame. The call through the vtable is stepped alone too
-(`call68`): its `call_once` slot is taken to hold the shim (`Closure0Closure1Shim`), which a proof takes from the image.
+(`call68`): its `call_once` slot is taken to hold the shim (`Closure0Closure1Shim`), which `Start/Call68.lean` takes
+from the image (`ThreadImage`).
 -/
 
 namespace ProverAsm.Threads.Start.ThreadStart
@@ -72,10 +73,11 @@ def tDtors : SState := { init [8] [] [(dtorsLabel, 0)] with roRegions := [0] }
 def tVt : SState := { init [32] [(.r12, .ptr 0 0)] with roRegions := [0] }
 
 /-- At the call through the vtable (`callq *24(%r12)`): the vtable's first 32 bytes, read only, its `call_once` slot
-holding the worker closure's shim; region 1 the frame, where the call pushes its return address. -/
+holding the worker closure's shim (`startCallLabel`, the shim's entry: `shim_label`); region 1 the frame, where the
+call pushes its return address. `Start/Call68.lean` takes the slot from the image. -/
 def tVtCall : SState :=
   ({ init [32, 88] [(.r12, .ptr 0 0), (.rsp, .ptr 1 8)] with roRegions := [0] }).withKnownBytes 0 24 8
-    (.label ProverX64V3Clmul.Pool.Closure0Closure1Shim.entryLabel)
+    (.label ProverAsm.Runtime.startCallLabel)
 
 /-- The cuts: the accesses off the frame, the calls, the return and the stops. -/
 def tCuts : List Nat :=

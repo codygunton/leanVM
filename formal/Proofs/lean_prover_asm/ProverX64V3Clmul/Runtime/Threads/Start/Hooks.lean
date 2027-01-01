@@ -124,10 +124,14 @@ sym_walk data33 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.ju
 sym_walk data34 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [35] 34 hkVecData
 sym_walk tls92 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [93] 92 hkTls
 
+public section
+
 /-- The capacity's load leaves R12 `0`, as `hkEmpty` and `hkNoCap` have it. -/
-theorem data32_r12 : data32.S0.reg .r12 = some (.lit 0) := rfl
+theorem data32_r12 : data32.S0.reg .r12 = some (.lit 0) := by decide +kernel
 
 /-- The length's load leaves RAX `0`, as `hkEmpty` has it. -/
-theorem data34_rax : data34.S0.reg .rax = some (.lit 0) := rfl
+theorem data34_rax : data34.S0.reg .rax = some (.lit 0) := by decide +kernel
+
+end
 
 end ProverAsm.Threads.Start.Hooks
