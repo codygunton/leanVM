@@ -82,7 +82,7 @@ theorem copy_run (hp : Placed code k) {c o q : Nat} (hc : c < 3) (ho0 : 0 < o) (
     (hrax : reg st.data .rax = buf) (hrbx : reg st.data .rbx = W)
     (hWM : Mapped st.data.dmem W 38400) (hWN : NoWrap W 38400)
     (hbuf : buf ≠ 0 → Mapped st.data.dmem buf 12800 ∧ NoWrap buf 12800 ∧ Apart W 38400 buf 12800) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (buf ≠ 0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (buf = 0 ∧ VecExit st') ∨ (buf ≠ 0 ∧
       st'.pc = Host.addrOf kE ∧
       (∀ r, r ≠ .rcx → r ≠ .rdx → r ≠ .rsi → reg st'.data r = reg st.data r) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange buf 12800) ∧
@@ -113,7 +113,7 @@ theorem copy_run (hp : Placed code k) {c o q : Nat} (hc : c < 3) (ho0 : 0 < o) (
       rw [show (Env.ofMachine st.data []).regs .rax = buf from hrax, hc1]
       simp [hb0]
     exact (alloc_fail hp hc hpc1 ((hreg1 .rsp).trans hrsp) (by rw [hd1]; exact hfrM) hfrN).mono
-      fun _ h ↦ .inl h
+      fun _ h ↦ .inl ⟨hb0, h⟩
   obtain ⟨hbM, hbN, hap⟩ := hbuf hb0
   have hbn := hbN
   unfold NoWrap at hbn
@@ -258,7 +258,7 @@ theorem label_34_eq (hp : Placed code k) :
   hp.label (j := b34Offset) (by decide +kernel)
 
 /-- The statement of `copy_run` for copy `c` from `b{kT}`: after `malloc(12800)`, RAX the block
-`buf` and RBX the weights `W`, a stop, or the block holds word `c` of the entries, at `kE`. -/
+`buf` and RBX the weights `W`, the exit of a failed `Vec` allocation if `buf` is null, or the block holds word `c` of the entries, at `kE`. -/
 abbrev CopyGoal (c kT kE : Nat) : Prop :=
   ∀ {F W buf : BitVec 64} {st : MachineState},
     st.pc = Host.addrOf kT → rspOf st.data = F →
@@ -266,7 +266,7 @@ abbrev CopyGoal (c kT kE : Nat) : Prop :=
     reg st.data .rax = buf → reg st.data .rbx = W →
     Mapped st.data.dmem W 38400 → NoWrap W 38400 →
     (buf ≠ 0 → Mapped st.data.dmem buf 12800 ∧ NoWrap buf 12800 ∧ Apart W 38400 buf 12800) →
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (buf ≠ 0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (buf = 0 ∧ VecExit st') ∨ (buf ≠ 0 ∧
       st'.pc = Host.addrOf kE ∧
       (∀ r, r ≠ .rcx → r ≠ .rdx → r ≠ .rsi → reg st'.data r = reg st.data r) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange buf 12800) ∧

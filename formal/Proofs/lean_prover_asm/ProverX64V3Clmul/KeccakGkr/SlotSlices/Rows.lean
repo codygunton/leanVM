@@ -10,8 +10,8 @@ import ProverAsm.Heavy
 # `slot_slices`' task: the sums as `F192`s, and their products with the high weight
 
 - `rows_loop`: 16 passes that interleave the three limbs of the word buffer into 64 sums of 24 bytes (`sumB`).
-- `mul_loop`: 64 passes, each adding to one unreduced sum of the slot the product of the high weight and a sum (`prodW`), or a stop if the high
-  table has no such entry.
+- `mul_loop`: 64 passes, each adding to one unreduced sum of the slot the product of the high weight and a sum (`prodW`); the high table has the
+  entry, so the bounds check passes.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotSlices

@@ -97,7 +97,7 @@ weights' `38400` bytes data memory off it and not the runtime's in `m0`. A stop,
 vector `buf` (`NewVec`), live; the run's effect a `Frame` from the call and from `m0`; the frame
 unchanged; `buf`'s bytes the runtime's or unmapped at the call. -/
 theorem alloc_step {rt : Runtime} {S S' j : Nat} (hmal : MallocSpec rt S') {c kT kE : Nat}
-    (hc : c < 3) (hcopy : CopyGoal c kT kE) {σ0 σ : RtState} {m0 : MachineData}
+    (hc : c < 3) (hs : LibSite.c "malloc" (Host.addrOf kT) VecExit ∈ skipCalls k) (hcopy : CopyGoal c kT kE) {σ0 σ : RtState} {m0 : MachineData}
     {V : BitVec 64 → Prop} (h0 : RtPre rt S σ0 m0) {F W : BitVec 64} {st : MachineState}
     (hf : Frame rt σ0 σ V (fun _ ↦ False) m0 st.data)
     (hV : ∀ p, V p → scratchRet m0 S p ∨ σ0.own p ∨ (m0.dmem.get? p).isNone)
@@ -108,7 +108,7 @@ theorem alloc_step {rt : Runtime} {S S' j : Nat} (hmal : MallocSpec rt S') {c kT
     (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hWN : NoWrap W 38400)
     (hW : ∀ p, InRange W 38400 p →
       ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ σ' buf,
+    Eventually (step1 Host.exe) (fun st' ↦ SkipStop k st' ∨ ∃ σ' buf,
       st'.pc = Host.addrOf kE ∧ rspOf st'.data = F ∧ reg st'.data .rax = buf ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ st'.data.df = false ∧
       Frame rt σ0 σ' (fun p ↦ V p ∨ scratchRet m0 S p ∨ InRange buf 12800 p) (fun _ ↦ False)
@@ -145,7 +145,7 @@ theorem alloc_step {rt : Runtime} {S S' j : Nat} (hmal : MallocSpec rt S') {c kT
         · exact h3 h
         · exact h1 h
         · exact not_isNone_of_isSome h2 h
-  refine (alloc_copy hmal hc hcopy hpc hret hrsp hrdi hrbx hpre hdf hfrM hfrN (fun p hp ↦ hown p (hfr p hp)) hWN fun p hp ↦
+  refine (alloc_copy (k := k) hmal hc hs hcopy hpc hret hrsp hrdi hrbx hpre hdf hfrM hfrN (fun p hp ↦ hown p (hfr p hp)) hWN fun p hp ↦
       ⟨(hWst p hp).1, by rw [(hWst p hp).2]; exact (hW p hp).2.1,
         fun h ↦ (hW p hp).2.2 (hsc p h)⟩).mono
     fun st' h ↦ h.imp id
@@ -191,7 +191,7 @@ theorem alloc_step {rt : Runtime} {S S' j : Nat} (hmal : MallocSpec rt S') {c kT
 `run` whose word `0` is the closure `initS` holding the weights `W` and their count `n`; after a
 run from `m0` as in `alloc_step`, the frame's `33896` bytes from `F - 8` on `m0`'s stack, `j`
 bytes below `m0`'s RSP, the weights' bytes data memory off it and not the runtime's in `m0`. A
-stop, or at `b35` with `1600 ≤ n`: three new vectors `wb c` (`NewVec`), pairwise apart and live;
+stop, or at `b35`: three new vectors `wb c` (`NewVec`), pairwise apart and live;
 RAX the last, RBX the weights; the first two vectors' headers at `F - 8 + 544` and
 `F - 8 + 568`; the rest of the frame unchanged but for the return address at `F - 8`; the run's
 effect a `Frame` from `m0`. -/
@@ -207,14 +207,14 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
     (hrunM : Mapped st.data.dmem run 24) (hrunN : NoWrap run 24)
     (hiM : Mapped st.data.dmem initS 16) (hiN : NoWrap initS 16)
     (hrun : WordAt st.data.dmem run 8 initS.toNat) (hWa : WordAt st.data.dmem initS 8 W.toNat)
-    (hn : WordAt st.data.dmem (initS + 8#64) 8 n)
+    (hn : WordAt st.data.dmem (initS + 8#64) 8 n) (hn16 : 1600 ≤ n)
     (hapR : Apart (F - 8#64) 33896 run 24) (hapI : Apart (F - 8#64) 33896 initS 16)
     (hWN : NoWrap W (24 * n))
     (hW : ∀ p, InRange W (24 * n) p →
       ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p)
     (hdf : st.data.df = false) (hal : F.toNat % 16 = 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      1600 ≤ n ∧ ∃ (σ' : RtState) (wb : ℕ → BitVec 64),
+    Eventually (step1 Host.exe) (fun st' ↦ SkipStop k st' ∨
+      ∃ (σ' : RtState) (wb : ℕ → BitVec 64),
       st'.pc = Host.addrOf (k + b35Offset) ∧ rspOf st'.data = F ∧ reg st'.data .rax = wb 2 ∧
       reg st'.data .rbx = W ∧
       (∀ r, calleeSaved r = true → r ≠ .rbx → reg st'.data r = reg st.data r) ∧
@@ -271,10 +271,8 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
       obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange h
       exact hv.fresh i hi
   -- `b7`, `b8`: the length check and the first `malloc`.
-  refine (weights_call hp hpc hrsp (hfrM (hf.stk h0)) hfrN hrcx hrunM hrunN hiM hiN hrun hWa hn hapR hapI
-    (hf.2.2.2.2.2.1.1 _ hmalS).1 hgotN hapG).bind fun st1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨hn16, hpc1, hret1, hrsp1, hrdi1, hrbx1, hreg1, hk1, hs1, hdf1⟩
-  · exact .done _ (.inl h1)
+  refine (weights_call hp hpc hrsp (hfrM (hf.stk h0)) hfrN hrcx hrunM hrunN hiM hiN hrun hWa hn hn16 hapR hapI
+    (hf.2.2.2.2.2.1.1 _ hmalS).1 hgotN hapG).bind fun st1 ⟨hpc1, hret1, hrsp1, hrdi1, hrbx1, hreg1, hk1, hs1, hdf1⟩ ↦ ?_
   have hl1 : Frame rt σ σ (InRange (F - 8#64) 8) (fun _ ↦ False) st.data st1.data :=
     Frame.stack_writes h0 hf hk1 hs1 (fun p h ↦ hfr p (hhdr (o := 0) (by decide) (.inl h)))
       fun _ h ↦ h.elim
@@ -286,7 +284,7 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
       ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p :=
     fun p hp ↦ hW p (by unfold InRange at hp ⊢; omega)
   -- `b9` to `b16`: the first vector.
-  refine (alloc_step hmal (c := 0) (by decide) (copy0_goal hp) h0 hf1
+  refine (alloc_step (k := k) hmal (c := 0) (by decide) (by simp [skipCalls]) (copy0_goal hp) h0 hf1
     (fun p h ↦ h.elim (hV p) .inl) hpc1 hret1 hrsp1 hj hS hrdi1 hrbx1 (.of (by rw [hrsp1, BitVec.toNat_sub]; simp only [BitVec.toNat_ofNat]; omega) (hdf1.trans hdf)) hfr hfrN
     hWN' hW').bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨σ1, b0, hpc2, hrsp2, hrax2, hcs2, hdf2, hf2, hl2, hfp2, hlive2, hv0, -⟩
@@ -308,7 +306,7 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
   have hv0' := hv0.of_frame hl3
     (fun i hi h ↦ hv0.not_scratchRet h0 i hi (hfr _ (hhdr (by decide) h))) fun _ _ h ↦ h
   -- `b18` to `b25`: the second vector.
-  refine (alloc_step hmal (c := 1) (by decide) (copy1_run hp) h0 hf3
+  refine (alloc_step (k := k) hmal (c := 1) (by decide) (by simp [skipCalls]) (copy1_run hp) h0 hf3
     (fun p h ↦ by
       rcases h with h | h | h
       exacts [hV p h, .inl h, .inr (hfresh hv0 p h)])
@@ -339,7 +337,7 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
   have hv1' := hv1.of_frame hl5
     (fun i hi h ↦ hv1.not_scratchRet h0 i hi (hfr _ (hhdr (by decide) h))) fun _ _ h ↦ h
   -- `b27` to `b34`: the third vector.
-  refine (alloc_step hmal (c := 2) (by decide) (copy2_run hp) h0 hf5
+  refine (alloc_step (k := k) hmal (c := 2) (by decide) (by simp [skipCalls]) (copy2_run hp) h0 hf5
     (fun p h ↦ by
       rcases h with h | h | h | h
       exacts [hV p h, .inl h, .inr (hfresh hv0 p h), .inr (hfresh hv1 p h)])
@@ -363,7 +361,7 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
   -- The frame: the headers in place, the rest unchanged.
   have hcs : ∀ r, calleeSaved r = true → r ≠ .rdi ∧ r ≠ .rsp := fun r hr ↦
     ⟨by rintro rfl; exact absurd hr (by decide), by rintro rfl; exact absurd hr (by decide)⟩
-  refine .inr ⟨hn16, σ3, fun c ↦ [b0, b1, b2].getD c 0, hpc6, hrsp6, hrax6,
+  refine .inr ⟨σ3, fun c ↦ [b0, b1, b2].getD c 0, hpc6, hrsp6, hrax6,
     (hcs6 .rbx rfl).trans ((hreg5 .rbx (by decide) (by decide)).trans ((hcs4 .rbx rfl).trans
       ((hreg3 .rbx (by decide) (by decide)).trans ((hcs2 .rbx rfl).trans hrbx1)))),
     fun r hr hrb ↦ ?_, hdf6, ?_, ?_, ?_, ?_, ?_, ?_, fun p hp hp0 hp1 ↦ ?_⟩

@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 /-!
 # `slot_slices`' task: the whole body
 
-`task_ok`: with the environment `v` (`TaskEnv.Ok`), task `t` adds `v.delta t` to its worker's vector (`TaskOk`), or the run stops. Its steps:
+`task_ok`: with the environment `v` (`TaskEnv.Ok`), task `t` adds `v.delta t` to its worker's vector (`TaskOk`), and the run does not stop. Its steps:
 `task_div` (48 to 72), `task_slice` (72 to 105), `task_cols` (105 to 169), `task_zero` (169 to 190), `task_fold` (190 to 437), `task_acc`
 (437 to 454) and the products (`mul_loop`).
 -/

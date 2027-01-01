@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 /-!
 # `slot_slices`' task: from the columns to the vector
 
-`task_ok`: with the environment `v` (`TaskEnv.Ok`), task `t` adds `v.delta t` to its worker's vector (`TaskOk`), or the run stops.
+`task_ok`: with the environment `v` (`TaskEnv.Ok`), task `t` adds `v.delta t` to its worker's vector (`TaskOk`), and the run does not stop.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotSlices
