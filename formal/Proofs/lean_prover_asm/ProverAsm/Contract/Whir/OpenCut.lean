@@ -13,6 +13,8 @@ public import ProverAsm.Contract.Whir.PcsEntry
 | the checks are done, the ring switch starts | 86 | `AtRing` |
 | the ring switch is done, the batching challenge comes | 1627 | `AtBatch` |
 | the call of the recursive prover | 3574 | `AtRecCall` |
+| the recursive prover returned | 3575 | `AtRecBack` |
+| the opening returned | | `OpenReturned` |
 
 `RingSpec` (`Contract/Whir/X64.lean`) is the stretch from the first to the second. What the return needs of the third is in the frame and in two blocks that the recursive prover does not get.
 -/
@@ -26,6 +28,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64
 open ProverAsm.Contract.Prove.Cut
 open ProverAsm.Model.Whir.StackOpen
+open ProverAsm.Model.Transcript (ProverState)
 
 /-- The sixteen challenges of the ring switch with the sponge after them, and the batching challenge with the sponge after it. -/
 def ringDraw (a : OpenArgs) : List E × Sponge := sampledN a.sponge 16
@@ -83,20 +86,52 @@ structure AtBatch : Prop where
   weights : EsAt m.dmem (ofr m0 5248) (coordinateWeights (ringDraw a).1)
   states : ∃ sp pp : BitVec 64, VecAt m.dmem (ofr m0 232) sp 1 ∧ VecEAt m.dmem sp pp a.point ∧ EsAt m.dmem (off sp 24) a.slices ∧ Held own sp proveStateBytes ∧ Held own pp (24 * a.point.length)
 
-/-- **A buffer that the return frees**: its capacity is at `c` and its address at `p`; where the capacity is not 0, it is a held block. -/
-def FreedAt (c p : BitVec 64) : Prop := ∃ n q : Nat, WordAt m.dmem c 8 n ∧ WordAt m.dmem p 8 q ∧ (n ≠ 0 → ∃ k, (BitVec.ofNat 64 q, k) ∈ own)
+/-- **The blocks that the return frees**: the block `e` of the deferred claims; the buffer `pt` of the one claim's point, where its capacity `ct` is not 0; the buffer `pw` of the powers of the batching
+challenge, where its capacity `cw` is not 0. -/
+def openFreed (e pt pw : BitVec 64 × Nat) (ct cw : Nat) : List (BitVec 64 × Nat) := e :: ((if ct = 0 then [] else [pt]) ++ if cw = 0 then [] else [pw])
 
-/-- **Directive 3574, the call of the recursive prover, as the opening's return needs it.** `lines` are the scratches' lines after the dispatch on the way.
+/-- **What the return needs of the frame.**
 
-- `claims`: the one deferred ring claim, at `e`, in a block that frame words 40 and 136 name; its first two words are its point's buffer. Words 208 and 104 differ, as there is a claim to free, and word 216 counts it.
-- `powers`: the powers of the batching challenge, at 344.
+- `claims`, `cap`, `size`: the block of the deferred claims is at word 40, its capacity at 136.
+- `count`, `one`: word 216 counts the one claim, and words 208 and 104 differ, as there is a claim to free.
+- `point`: the claim's first two words are the capacity and the address of its point's buffer.
+- `powers`: the capacity and the address of the powers' buffer.
+- `held`, `distinct`: the buffers to free are held blocks, no two of them one. -/
+structure OpenFrees (e pt pw : BitVec 64 × Nat) (ct cw : Nat) : Prop where
+  claims : OfrWord m0 40 e.1.toNat m
+  cap : ∃ n, n ≠ 0 ∧ OfrWord m0 136 n m
+  size : 16 ≤ e.2
+  count : OfrWord m0 216 1 m
+  one : ∃ x y, x ≠ y ∧ OfrWord m0 208 x m ∧ OfrWord m0 104 y m
+  point : WordAt m.dmem e.1 8 ct ∧ WordAt m.dmem (off e.1 8) 8 pt.1.toNat
+  powers : OfrWord m0 344 cw m ∧ OfrWord m0 352 pw.1.toNat m
+  held : ∀ b ∈ openFreed e pt pw ct cw, b ∈ own
+  distinct : (openFreed e pt pw ct cw).Nodup
 
-What the recursive prover gets is `RecEntry`, for the same state with the return address pushed. -/
-structure AtRecCall (lines : Nat → BitVec 64 × Nat) : Prop where
+/-- **Directive 3574, the call of the recursive prover, as the opening's return needs it.** `lines` are the scratches' lines after the dispatch on the way. What the recursive prover gets is `RecEntry`, for
+the same state with the return address pushed. -/
+structure AtRecCall (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat) (ct cw : Nat) : Prop where
   kept : CallKept rt S σ T pool wp tb cell sc openFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines own m
-  claims : ∃ e : BitVec 64, OfrWord m0 40 e.toNat m ∧ (∃ k, (e, k) ∈ own) ∧ (∃ n, n ≠ 0 ∧ OfrWord m0 136 n m) ∧ FreedAt own m e (off e 8)
-  count : OfrWord m0 216 1 m ∧ ∃ x y, x ≠ y ∧ OfrWord m0 208 x m ∧ OfrWord m0 104 y m
-  powers : FreedAt own m (ofr m0 344) (ofr m0 352)
+  frees : OpenFrees m0 own m e pt pw ct cw
+
+/-- **Directive 3575: the recursive prover returned** with `al` in AL and the transcript `ps`, whose buffers are none of those to free. -/
+structure AtRecBack (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (ps : ProverState) (al : Nat) : Prop where
+  kept : CallKept rt S σ T pool wp tb cell sc openFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines own m
+  frees : OpenFrees m0 own m e pt pw ct cw
+  al : (reg m .rax).toNat % 256 = al
+  transcript : TranscriptAt (own.filter fun b ↦ b ∉ openFreed e pt pw ct cw) a.ps ps m
+
+/-- **The opening returned** with `al` in AL and the transcript `ps`: the registers it keeps; the runtime and the pool, which lost no block but the call's own; what may have changed, and what stays data
+memory; the transcript in the caller's `ProverState`, its buffers live. -/
+structure OpenReturned (ps : ProverState) (al : Nat) (st : MachineState) : Prop where
+  pc : st.pc = retOf m0
+  rsp : rspOf st.data = rspOf m0 + 8#64
+  al : (reg st.data .rax).toNat % 256 = al
+  saved : SavedOff (fun p ↦ RtMem σ T sc.lines m0.dmem p ∨ InRegions (a.owned ++ a.psBufs.blocks) p) m0 st.data
+  df : st.data.df = false
+  inTask : WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
+  mem : SameOutside m0.dmem st.data.dmem fun p ↦ DispatchMem S σ pool wp T sc m0 p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRegions ((a.ps, proverStateBytes) :: (a.owned ++ a.psBufs.blocks)) p
+  run : ∃ σ' lines' own, DispatchRt rt σ σ' pool wp cell T sc (a.owned ++ a.psBufs.blocks) lines' m0 st.data ∧ TranscriptAt own a.ps ps st.data ∧ ∀ b ∈ own, b ∈ σ'.live
 
 end
 end
