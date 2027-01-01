@@ -26,7 +26,7 @@ has it returns as it should, or comes to an end with a name, and a return has it
 - `memory`: a wrong size. If the prover asks for far too much and the C library rightly gives nothing, this is an end. The text has no bound on the sizes;
 - `taskMemory`: the same, and more: inside a dispatch a jump to the handler with no request at all is an end, as the request of another thread is not shown;
 - `processors`: a wrong size, or a wrongly formed request of the counting code to the system that gets no answer. A wait for another thread is no end: a `syscall` counts only with the numbers of `getrandom` and `statx`, so not a futex wait;
-- `threads`: a wrong number of threads. If the prover asks for more threads than it should and the system refuses one, this is an end. What becomes of the threads made before is not said. That a thread is never joined is no fault here: the pool's threads live as long as the process;
+- `threads`: a wrong number of threads. If the prover asks for more threads than it should and the system refuses one, this is an end. What becomes of the threads made before is not said. The failed call stands on a possible run from the setup's entry to this very state, which need not be `r` (`Answered`); for a new thread that can not set its thread-local key (`start`) no cause is shown at all. That a thread is never joined is no fault here: the pool's threads live as long as the process;
 - `refused`, `silent`: a needless request. The request is std's own, in `hashmap_random_keys`, and the failure is the one of that request;
 - `again`: the same. Each answer to this request asks for the same request again, so a loop that had its bytes and asks once more is no end.
 
