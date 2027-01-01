@@ -25,7 +25,7 @@ public section
 
 /-- **P.08, a nonempty `finish`**: `P08AppendCountFixup`. -/
 theorem p08AppendCountFixup [Host] : P08AppendCountFixup := by
-  intro c s t yp p n es' bl own σ tb st P l0 z kt kc ka kd ks kk ko kr kg Sf h h0 hS hz hp hpT hpC hpA hpD hpS hpK hpO hpR hpG _ hd h208 hbud
+  intro c s t yp p n es' bl own σ tb st P l0 z kt kc ka kd ks kk ko kr kg Sf h h0 hS hz hp hpT hpC hpA hpD hpS hpK hpO hpR hpG hd h208 hbud
     hres hcpy halloc hgrow hmal hres24 htls hplt hfree hfreeO hSf
   obtain ⟨obl, fx, sb, hF, hx, hc, hpcs, e, o, f, -⟩ := h.finIn (entryHeld_of_pre h0) hS hz
   refine ⟨obl, fx, _, rfl, f, ?_⟩
