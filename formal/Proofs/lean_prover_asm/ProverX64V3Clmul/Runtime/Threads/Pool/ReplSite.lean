@@ -31,7 +31,7 @@ open ProverAsm.Threads.DrainWalk ProverAsm.Threads.Site
 section
 variable [Host] {G : Type} {rt : Runtime} {C : LibCalls G} {off : BitVec 64}
 
-theorem libModel_mem (h : LibModel rt C off) : MemCalls rt C := let ⟨_, _, h⟩ := h; h.mem
+theorem libModel_mem (h : LibModel rt C off) : MemCalls rt.loose C := let ⟨_, _, h⟩ := h; h.mem
 
 theorem libModel_tls (h : LibModel rt C off) : TlsCalls rt C off := let ⟨_, _, h⟩ := h; h.tls
 
@@ -145,5 +145,34 @@ theorem fword_not_pool {sp p q : BitVec 64} (ha : Apart (wframe sp) 80 p poolByt
     ¬ InRange (p + BitVec.ofNat 64 o) 8 q := by
   simp only [FWordByte, InRange, Apart, NoWrap, wframe, poolBytes] at *
   bv_omega
+
+/-- **The loop frame's two words are in the worker's stack**: its start's stack (`StartStackIn`, `startDepth` bytes
+below the start's RSP `sp0`) holds the loop frame at `sp0 − 376`. -/
+theorem fword_stack [Kraken.Labels] {L : PoolLayout} {i : Nat} {rt : Runtime} {sp0 sp q : BitVec 64}
+    (hS : Start.StartStackIn L i rt sp0) (hsp : sp0 - 376#64 = sp) (hd : 376 ≤ Start.startDepth rt)
+    (hd' : Start.startDepth rt + 8 < 2 ^ 64) (hq : FWordByte sp q) : InRange (L.stack i).1 (L.stack i).2 q := by
+  refine hS q ?_
+  have hD : (BitVec.ofNat 64 (Start.startDepth rt)).toNat = Start.startDepth rt := by
+    rw [BitVec.toNat_ofNat]; omega
+  subst hsp
+  generalize BitVec.ofNat 64 (Start.startDepth rt) = c at *
+  generalize Start.startDepth rt = D at *
+  simp only [FWordByte, InRange] at *
+  bv_omega
+
+/-- **`repl_worker_drain_disp`'s `hKl` at the loop frame's words** (`OwnApart`): they are the worker's stack's. -/
+theorem fword_hKl {G : Type} {Call : LibCalls G} {L : PoolLayout} {i : Nat} {sp : BitVec 64}
+    (hown : OwnApart Call (ThreadsOwn L)) (hi : i < L.T)
+    (hfr : ∀ q, FWordByte sp q → InRange (L.stack i).1 (L.stack i).2 q) :
+    ∀ (g : G) q, FWordByte sp q → ¬ Call.own g q :=
+  fun g q hq ↦ hown g q ⟨i, hi, .inl (hfr q hq)⟩
+
+/-- **`repl_worker_drain_disp`'s `hKw` at the loop frame's words**: the claims write no byte of the threads' own
+(`hWT`, the job's layout), and the words are the worker's stack's. -/
+theorem fword_hKw {L : PoolLayout} {i : Nat} {sp : BitVec 64} {W : Claim → BitVec 64 → Prop}
+    (hWT : ∀ cl q, W cl q → ¬ ThreadsOwn L q) (hi : i < L.T)
+    (hfr : ∀ q, FWordByte sp q → InRange (L.stack i).1 (L.stack i).2 q) :
+    ∀ cl q, FWordByte sp q → ¬ W cl q :=
+  fun cl q hq hw ↦ hWT cl q hw ⟨i, hi, .inl (hfr q hq)⟩
 
 end ProverAsm.Threads.Pool

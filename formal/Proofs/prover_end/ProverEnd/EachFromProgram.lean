@@ -58,7 +58,8 @@ public section
 variable [Host] {rt : Runtime} {T k : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {tb : BitVec 64} {off Sw cd : Nat}
   {H : BitVec 64 → Prop} {m : MachineData} {Block : Type} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {e : Nat → MachineState}
 
-/-- **Where each execution of a call of `cpu::prove` comes to**, for a caller that has the program in memory with the layout `shape`, any valid input and any rate. `T`: the stack below the call. -/
+/-- **Where each execution of a call of `cpu::prove` comes to**, for a caller that has the program in memory with the layout `shape`, any valid input and any rate. `T`: the stack below the call.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem each_execution_from_program_on (shape : CallShape)
     -- The placed code: `cpu::prove` at `k`, `prove_execution` at `cd`.
     (hl : ListPlaced) (hm : MorePlaced) (hk : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -67,6 +68,7 @@ theorem each_execution_from_program_on (shape : CallShape)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (_hrule : CallRule m)
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall shape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x)
     -- `e` is one execution from `cpu::prove`'s entry.
@@ -76,7 +78,8 @@ theorem each_execution_from_program_on (shape : CallShape)
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC (.of_contracts hdk hRC) hT hSw
   exact program_call_trace hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv ht h0 fun hx ↦ ⟨replayFactsOf hx, replayParts_of_execute hx _⟩
 
-/-- **The same for a program with function ranges and source lines.** -/
+/-- **The same for a program with function ranges and source lines.**
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem each_execution_from_caller
     -- The placed code: `cpu::prove` at `k`, `prove_execution` at `cd`.
     (hl : ListPlaced) (hm : MorePlaced) (hk : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -85,14 +88,16 @@ theorem each_execution_from_caller
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (hrule : CallRule m)
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x)
     -- `e` is one execution from `cpu::prove`'s entry.
     (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩) :
     ∃ n, Met e (@ProgramCallEnd callerShape _ Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n :=
-  each_execution_from_program_on callerShape hl hm hk hcd L E hRC hdk hge hT hSw I hP hsp hv ht h0
+  each_execution_from_program_on callerShape hl hm hk hcd L E hRC hdk hge hT hSw hrule I hP hsp hv ht h0
 
-/-- **The same for the program that the C entry makes.** -/
+/-- **The same for the program that the C entry makes.**
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem each_execution_from_program
     -- The placed code: `cpu::prove` at `k`, `prove_execution` at `cd`.
     (hl : ListPlaced) (hm : MorePlaced) (hk : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -101,12 +106,13 @@ theorem each_execution_from_program
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (hrule : CallRule m)
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall shimShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x)
     -- `e` is one execution from `cpu::prove`'s entry.
     (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩) :
     ∃ n, Met e (@ProgramCallEnd shimShape _ Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n :=
-  each_execution_from_program_on shimShape hl hm hk hcd L E hRC hdk hge hT hSw I hP hsp hv ht h0
+  each_execution_from_program_on shimShape hl hm hk hcd L E hRC hdk hge hT hSw hrule I hP hsp hv ht h0
 
 end
 
