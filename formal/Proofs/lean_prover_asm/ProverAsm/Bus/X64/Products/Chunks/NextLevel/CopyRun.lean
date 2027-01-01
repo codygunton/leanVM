@@ -125,15 +125,15 @@ theorem copy_call (hmc : MemcpySpec rt Sm)
   omega
 
 /-- **The assertion and the first `memcpy`**: from `products_into`'s return, the `h` bytes up to
-the chunk's next 64-byte boundary copied (`Stage` at `h`, directive `113`), or the assertion's
-panic. -/
+the chunk's next 64-byte boundary copied (`Stage` at `h`, directive `113`). The assertion
+holds: `products_into` returned the chunk's length. -/
 theorem copy1 (hp : Placed code k) (hmc : MemcpySpec rt Sm)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} (ht : t < cl.stop)
     {d0 : DataMem} {st5 : MachineState} (hr : PiRet k S m y cur t d0 st5)
     (hk5 : Kept m.dmem st5.data.dmem)
     (hd5 : ∀ q, ¬ scratch m S q → ¬ y.Dst q → st5.data.dmem.get? q = m.dmem.get? q) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨
-      (st.pc = Host.addrOf (k + 113) ∧ Stage m S y t (hof y t) st5.data.dmem st.data)) st5 := by
+    Eventually (step1 Host.exe) (fun st ↦
+      st.pc = Host.addrOf (k + 113) ∧ Stage m S y t (hof y t) st5.data.dmem st.data) st5 := by
   have N := hx.copyNums ht
   have := N.fN; have := N.rN; have := N.rS; have := N.hS; have := N.cf; have := N.L1; have := N.dN
   have hLn : Lof y t = 24 * nOf y t := rfl
@@ -169,12 +169,10 @@ theorem copy1 (hp : Placed code k) (hmc : MemcpySpec rt Sm)
       exact got_known hgot hi
   refine walk_then hp wP_leaves hwf ⟨trivial, rfl, trivial⟩ hr.pc hm
     ⟨fun st' hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
-  · -- the assertion's panic
-    obtain ⟨hm1, -, hpc1⟩ := hl
-    have h14 : label_14Offset = 153 := by decide
-    have hpc14 : st'.pc = Host.addrOf (k + label_14Offset) := by rw [h14]; exact hpc1
-    exact (to_stop hp wS14 stops.2 hpc14 ((hm1.regs .rsp _ wP_S0).trans (ptr0_eval 8))
-      ((hx.fb_mapped.of_kept hk5).of_kept (hm1.kept_ro hwf)) hx.fb_nw).mono fun _ h ↦ .inl h
+  · -- the assertion's panic: both lengths are `n`
+    have c : (!CmpOp.apply .eq .W64 (env.vars 40) (env.vars 43)) = true := hl.2.1.1
+    rw [v40, show env.vars 43 = BitVec.ofNat 64 (nOf y t) from rfl] at c
+    simp [CmpOp.apply] at c
   obtain ⟨hm1, -, hpc1⟩ := hl
   obtain ⟨L1di, L1si, L1dx, L1r15, L1r12, L1r13, L1rbp, L1rsp, L1rbx, L1r14, L1w⟩ := wP_S1
   have r1 : ∀ {r : Reg64} {e : Sym}, wP.S1.reg r = some e → reg st1.data r = e.eval env :=
@@ -206,7 +204,7 @@ theorem copy1 (hp : Placed code k) (hmc : MemcpySpec rt Sm)
       rcases ho with rfl | rfl <;> simp only at h1 h2 <;> omega
   refine copy_call hmc hx ht (c := 0) (n := hof y t) (by omega) hpc1 hk1 hsp1 hdi1 hsi1 hdx1
     (hm1.df.trans hr.df) (fun q h1 h2 ↦ (s01 q fun hw ↦ h1 (hx.wc_scratch hw)).trans (hd5 q h1 h2)) fun st2 hpc2 hrsp2
-      c12 s12 k12 sv12 hdf2 ↦ .done _ (.inr ⟨hpc2, ?_⟩)
+      c12 s12 k12 sv12 hdf2 ↦ .done _ ⟨hpc2, ?_⟩
   simp only [BitVec.add_zero] at c12 s12
   have r2 : ∀ {r : Reg64} {e : Sym}, calleeSaved r = true → wP.S1.reg r = some e →
       reg st2.data r = e.eval env := fun hc he ↦ (sv12 _ hc).trans (r1 he)
