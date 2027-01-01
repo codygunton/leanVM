@@ -464,7 +464,7 @@ theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   obtain ⟨g, hg, he⟩ := List.mem_flatten.mp he
   simp only [groups, List.mem_cons, List.not_mem_nil, or_false] at hg
   rcases hg with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      | rfl | rfl | rfl | rfl | rfl | rfl
+      | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   case inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inl =>
     obtain ⟨_, -, rfl⟩ := List.mem_map.mp he
     rfl
