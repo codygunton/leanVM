@@ -249,7 +249,11 @@ theorem shl4_eval [Kraken.Labels] {env : Env} {o len : Nat}
   simp [BinOp.apply, shiftCount, shiftMask, low, ext, Width.bits, Nat.shiftLeft_eq]
   omega
 
-/-- **`place_value`** (6391 to the put loop's head 6411): from `PriorAt n` (RDX `n`), the output's
+/-- **At the call of `place_value`** (6395): the memory `d` of the prior words' end, RSI their block. -/
+def PvAt (k : Nat) (pw : BitVec 64) (d : DataMem) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 6395) ∧ st.data.dmem = d ∧ reg st.data .rsi = pw
+
+/-- **`place_value`** (6391, over its call at 6395, to the put loop's head 6411): from `PriorAt n` (RDX `n`), the output's
 lanes `ys` at `752(%rsp)` at 5750 (`md`), the placed byte `pb = 2 x`, the counts' bound at 5750's
 `Mem`: `PutAt 0` with the words `placeValue` gives and its fills, or a stop. -/
 theorem pv_run (hpl : Placed ExecuteMem.code k) (hpv : PlaceValueSpec c.rt c.S) {s0 : LS}
@@ -268,7 +272,7 @@ theorem pv_run (hpl : Placed ExecuteMem.code k) (hpv : PlaceValueSpec c.rt c.S) 
         (placeFillsOf (E5.priorWords sP.mem base n) (2 * x.val)) 0 cb pw pv cap s' st'.data →
       Eventually (step1 Host.exe) R st')
     (hstop : ∀ st', FailStop F st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    Eventually (step1 Host.exe) (fun b ↦ PvAt k pw st.data.dmem b ∧ Eventually (step1 Host.exe) R b) st := by
   have hr := P.run
   have hon := hr.on
   have hnw := hon.frame_noWrap
@@ -292,9 +296,14 @@ theorem pv_run (hpl : Placed ExecuteMem.code k) (hpv : PlaceValueSpec c.rt c.S) 
     (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
     (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
     (fun _ h ↦ absurd h List.not_mem_nil)
-  obtain ⟨lv, hw, hok⟩ := walkOk_spec pvCall_ok
+  obtain ⟨Sc, hwc, hmc, hsic, hokc⟩ := pv_cut
+  obtain ⟨lv, hw, hok⟩ := walkOk_spec hokc
   have hokL : ∀ lf ∈ lv, pvCallOk lf = true := fun lf hlf ↦ List.all_eq_true.mp hok lf hlf
-  refine walk_cases hpl hw hwf (fun lf hlf ↦ ?_) hpc hm fun lf hlf st1 ⟨hm1, _, hpc1⟩ ↦ ?_
+  refine walk_then hpl hwc hwf ⟨trivial, trivial⟩ hpc hm ⟨fun b ⟨hmb, _, hpcb⟩ ↦ .done _ ⟨⟨hpcb, hmb.dmem_eq_ro hwf hmc, ?_⟩, ?_⟩, trivial⟩
+  · refine (hmb.regs .rsi _ hsic).trans ?_
+    rw [show (Sym.load 0 456 8).eval env = _ from slot_load (o := 448) P.w448,
+      BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  refine walk_cases hpl hw hwf (fun lf hlf ↦ ?_) hpcb hmb fun lf hlf st1 ⟨hm1, _, hpc1⟩ ↦ ?_
   · have h := hokL lf hlf
     simp only [pvCallOk, Bool.and_eq_true, isStop, decide_eq_true_eq] at h
     rw [h.1.1.1.1.1.1.1.1.1]; rfl

@@ -273,9 +273,12 @@ public theorem priorZ_ok : ∀ j < 4, 2 ≤ j → ∀ i < j, walkOk [6362, 6391]
     (priorZOk j i) = true := by
   decide +kernel
 
-/-- `place_value`'s call. -/
-public theorem pvCall_ok : walkOk [6396] 6391 E5.Pre.sNone pvCallOk = true := by
-  decide +kernel
+sym_walk wPvC := run code jt [6395] 6391 E5.Pre.sNone
+
+/-- **`place_value`'s call, cut at the call** (6395): nothing written, RSI the prior words' block. -/
+public theorem pv_cut : ∃ S, run code jt [6395] 6391 E5.Pre.sNone = some [⟨[], S, .at 6395⟩] ∧ S.mem = [] ∧ S.reg .rsi = some (.load 0 456 8) ∧
+    walkOk [6396] 6395 S pvCallOk = true :=
+  ⟨_, wPvC, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 /-- `place_value`'s return. -/
 public theorem pvRet_ok : ∀ j < 4, 2 ≤ j → walkOk [6411] 6396 (sPV j) (pvRetOk j) = true := by

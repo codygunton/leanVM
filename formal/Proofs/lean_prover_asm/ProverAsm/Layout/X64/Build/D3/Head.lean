@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.X64.DispSite.Cfg
 public import ProverAsm.Runtime.BlocksSite
 public import ProverAsm.Layout.X64.Build.Kit
+public import ProverAsm.Layout.X64.Build.Fences
 
 /-!
 # The dispatch D3 of the build: its head and the inline call (x86-64)
@@ -146,7 +147,7 @@ public section
 variable [Host] {k : Nat} {F it : BitVec 64}
 
 /-- **The head**, with `IN_TASK` clear and `TOPOLOGY` built. -/
-theorem head_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 1856)) (hrsp : rspOf st.data =
+theorem head_run (hp : PlacedBut 2010 code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 1856)) (hrsp : rspOf st.data =
     F)
     (hrax : reg st.data .rax = F + 304#64) (hfm : Mapped st.data.dmem F 2888) (hfn : NoWrap F 2888)
     (htn : NoWrap (addrOf topologyLabel) 20) (h01 : ¬ InRange F 2888 it) (h02 : Apart F 2888 (addrOf topologyLabel) 20)
@@ -220,7 +221,7 @@ theorem head_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.ad
   rename_i lv hrun
   have hall := List.all_eq_true.mp hok
   have hisAt : ∀ lf ∈ lv, isAt lf.stop = true := fun lf hlf ↦ (Bool.and_eq_true_iff.mp (hall lf hlf)).1
-  refine walk_cases hp hrun hwf (fun lf hlf ↦ retOk_of_isAt (hisAt lf hlf)) hpc hm fun lf hlf st6 h6 ↦ ?_
+  refine hp.walkFrom (by decide +kernel) hrun hwf (fun lf hlf ↦ retOk_of_isAt (hisAt lf hlf)) hpc hm fun lf hlf st6 h6 ↦ ?_
   obtain ⟨hm6, hcs6, hpc6⟩ := h6
   have hx := (Bool.and_eq_true_iff.mp (hall lf hlf)).2
   rcases Bool.or_eq_true_iff.mp hx with hx | hx
@@ -307,7 +308,7 @@ theorem head_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.ad
     exact this
 
 /-- **The inline call**, to the trampoline's entry, by the call. -/
-theorem inl_visits (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2003)) (hrsp : rspOf st.data =
+theorem inl_visits (hp : PlacedBut 2010 code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2003)) (hrsp : rspOf st.data =
     F)
     (hfm : Mapped st.data.dmem (F - 8#64) 2896) (hfn : NoWrap (F - 8#64) 2896) :
     Eventually (step1 Host.exe) (fun v ↦ InlAt k F st.data v ∧ Eventually (step1 Host.exe) (InlEnd k F st.data) v) st := by
@@ -340,7 +341,7 @@ theorem inl_visits (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.
   have h936 : F - 8#64 + BitVec.ofInt 64 ((936 : Nat) : Int) = F + 928#64 := by
     rw [BitVec.ofInt_natCast]
     bv_omega
-  refine walk_cases hp hrun1 hwf (fun lf hlf ↦ by rw [List.mem_singleton.1 hlf, m1]; trivial) hpc hm fun lf hlf st5 h5 ↦ ?_
+  refine hp.walkFrom (by decide +kernel) hrun1 hwf (fun lf hlf ↦ by rw [List.mem_singleton.1 hlf, m1]; trivial) hpc hm fun lf hlf st5 h5 ↦ ?_
   obtain rfl := List.mem_singleton.1 hlf
   obtain ⟨hm5, -, hpc5⟩ := h5
   rw [m1] at hpc5
@@ -349,7 +350,7 @@ theorem inl_visits (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.
     show F - 8#64 + BitVec.ofInt 64 ((8 : Nat) : Int) = _
     rw [BitVec.ofInt_natCast, h88]
   refine .done _ ⟨⟨hpc5, hsp5, (hm5.regs _ _ m3).trans h936, hm5.regs _ _ m4, hm5.regs _ _ m5⟩, ?_⟩
-  refine walk_cases hp hrun hwf (fun lf hlf ↦ by rw [hstop lf hlf]; exact rfl) hpc5 hm5 fun lf hlf st6 h6 ↦ ?_
+  refine hp.walkFrom (by decide +kernel) hrun hwf (fun lf hlf ↦ by rw [hstop lf hlf]; exact rfl) hpc5 hm5 fun lf hlf st6 h6 ↦ ?_
   obtain ⟨hm6, -, hpc6⟩ := h6
   rw [hstop lf hlf] at hpc6
   have hx := hall lf hlf

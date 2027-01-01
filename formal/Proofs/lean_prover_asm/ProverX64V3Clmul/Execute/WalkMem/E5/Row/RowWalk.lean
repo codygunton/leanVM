@@ -42,13 +42,13 @@ end
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {m y : MachineData}
 
-/-- **The row's walks** (`6596` to `5720`) at a machine `y` of the frame. The last chunk's header
+/-- **The row's walks** (`6596` to `5720`, or to the jump at `6631`) at a machine `y` of the frame. The last chunk's header
 `hdr = P + 24 kk` (R14 `P`, RBX `kk + 1`): capacity `CHUNK`, pointer `Q`, length `r < CHUNK`; the
 row at `Q + 176 r`; the row count `n` at `1672(%rsp)`; `hdr` and the row mapped, apart from each
-other and from the fixed regions; the staged words `g k` at `464(%rsp) + 8 k`. At `5720`: memory
+other and from the fixed regions; the staged words `g k` at `464(%rsp) + 8 k`. At the end: memory
 changed only in the row count, the chunk's length and the row; they hold `n + 1`, `r + 1`, and
 the staged words, the fill, the pc and `fp`; EDI the pc; RSP `R`; R13 kept. -/
-theorem krowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt c s L y)
+theorem krowWalk {iE : Nat} (hE : RowEnd iE) (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt c s L y)
     (hdf : y.df = false) {P Q : BitVec 64} {kk r n : Nat} (hk64 : kk + 1 < 2 ^ 64)
     (hn1 : n + 1 < 2 ^ 64) (hr : r < chunkRows)
     (hnwH : NoWrap (P + BitVec.ofNat 64 (24 * kk)) 24)
@@ -67,7 +67,7 @@ theorem krowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt
     (hbc : WordAt y.dmem (c.slot 1264) 8 ub) (hub : ub < 2 ^ 32)
     {g : Nat → Nat} (hst : ∀ i < 19, WordAt y.dmem (c.slot (464 + 8 * i)) 8 (g i))
     (h14 : reg y .r14 = P) (hbx : reg y .rbx = BitVec.ofNat 64 (kk + 1)) {R : MachineState → Prop}
-    (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 5720) → rspOf st.data = c.R →
+    (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + iE) → rspOf st.data = c.R →
       st.data.df = false → Kept y.dmem st.data.dmem →
       (∀ p, ¬ InRange (c.slot 1672) 8 p → ¬ InRange (P + BitVec.ofNat 64 (24 * kk) + 16#64) 8 p →
         ¬ InRange (Q + BitVec.ofNat 64 (176 * r)) 176 p → st.data.dmem.get? p = y.dmem.get? p) →
@@ -84,7 +84,7 @@ theorem krowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt
     Eventually (step1 Host.exe) R ⟨y, Host.addrOf (k + 6596)⟩ := by
   obtain ⟨S0, w0, hmem1, hrsp1, hbx1, hbp1, h14a, hK1⟩ := k0_ok
   obtain ⟨S1, S1', l, w1, hmem2, hrsp2, h15b, hbxb, h14b, hbpb, hK2⟩ := k1_ok
-  obtain ⟨S2, w2, hrow⟩ := row_ok
+  obtain ⟨S2, w2, hrow⟩ := hE
   simp only [rowOk, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at hrow
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hw8, hw152⟩, hw160⟩, hw164⟩, hwc⟩, hwl⟩, hw3⟩, hrsp3⟩, hrdi3⟩, hK3⟩, hw168⟩ := hrow
   have spec8 : ∀ {r o : Nat} {v : Sym}, wordAtR S2 r o v = true →

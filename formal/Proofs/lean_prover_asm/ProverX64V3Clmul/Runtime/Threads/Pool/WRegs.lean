@@ -34,11 +34,11 @@ theorem parkAt_of [Host] {k : Nat} {sp p cura q56 : BitVec 64} {st : MachineStat
 /-- **Every parking a path not walked starts from is where `ParkAt` holds** (`OffFrom`, not the run's start). -/
 theorem offFrom_parkAt [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
     {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop} {k : Nat}
-    {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64} {Bo : BitVec 64 → Prop} {i n₀ : Nat}
-    (h : OffFrom k r p sp cura q56 Bo i n₀)
+    {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : BitVec 64} {Bo : BitVec 64 → Prop} {i n₀ : Nat}
+    (h : OffFrom k r p sp cura q56 cv Bo i n₀)
     (hn : n₀ ≠ 0) :
     ∃ t, (r.s n₀).thr i = some t ∧ ParkAt k sp p cura q56 t.st ((r.s n₀).view (arch lib Call Spawn) i) := by
-  rcases h with h | ⟨t, ht, hw, hr, h64, -⟩
+  rcases h with h | ⟨t, ht, hw, hr, h64, -, -⟩
   · exact absurd h.1 hn
   · exact ⟨t, ht, parkAt_of hw hr h64⟩
 
@@ -76,14 +76,14 @@ theorem wregs_back {k : Nat} {r : Run (arch lib Call Spawn)} {f : PF} {i n₀ m 
 second case: `WReg`, `WRegs`, `W64`), the worker runs and the parking path's premises hold (`ParkHyp` with bytes `Fp`
 holding the generation, the parking's data the loop's RSP, the pool, `cura`, `q56` and R13 there): `OffHyp.park`'s
 shape, so one premise serves `WorkerHyp.off` and this (`parkBack_of_off`). -/
-theorem parkBack_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64} {T i N : Nat}
+theorem parkBack_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : BitVec 64} {T i N : Nat}
     (hH : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ →
-      ParkAt k sp p cura q56 t₀.st ((r.s n₀).view (arch lib Call Spawn) i) → t₀.mode = .run ∧
+      ParkAt k sp p cura q56 t₀.st ((r.s n₀).view (arch lib Call Spawn) i) → XAt r i cura cv n₀ → t₀.mode = .run ∧
       ∃ rt cur wp off Fp, ParkHyp Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off Fp n₀ T N ∧
         ∀ q, InRange p 8 q → Fp q) :
-    ParkBack k r p sp cura q56 T i N := by
-  intro n₀ t₀ ht hw hR h64 m hm _ hst hbk hN hmN
-  obtain ⟨hr, rt, cur, wp, off, Fp, H, hG⟩ := hH n₀ t₀ ht (parkAt_of hw hR h64)
+    ParkBack k r p sp cura q56 cv T i N := by
+  intro n₀ t₀ ht hw hR h64 hX m hm _ hst hbk hN hmN
+  obtain ⟨hr, rt, cur, wp, off, Fp, H, hG⟩ := hH n₀ t₀ ht (parkAt_of hw hR h64) hX
   have hb := park_back H hG ht hr rfl (parkAt_of hw hR h64) rfl m hm hst hbk hN hmN
   refine ⟨hb.1, fun hB ↦ ?_⟩
   obtain ⟨t, ht', -, -, -, -, -, -, h13, -, -, -, h195⟩ := hb.2 hB

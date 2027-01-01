@@ -166,24 +166,6 @@ omit [Host] in
 theorem base0 {u : MachineData} {r : Reg64} {b : BitVec 64} (h : reg u r = b) : reg u r = b + BitVec.ofInt 64 0 := by
   rw [h, show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
 
-omit [Host] in
-private theorem wordOf_lt' (d : DataMem) (a : BitVec 64) : ∀ n, wordOf d a n < 256 ^ n
-  | 0 => by simp [wordOf]
-  | n + 1 => by
-    have ih := wordOf_lt' d a n
-    have hb : ((d.get? (a + BitVec.ofNat 64 n)).getD 0).toNat ≤ 255 :=
-      Nat.lt_succ_iff.mp (((d.get? (a + BitVec.ofNat 64 n)).getD 0).toNat_lt : _ < 256)
-    have e : wordOf d a (n + 1) = wordOf d a n + ((d.get? (a + BitVec.ofNat 64 n)).getD 0).toNat * 256 ^ n := by
-      simp only [wordOf, List.range_succ, List.map_append, List.sum_append, List.map_cons, List.map_nil,
-        List.sum_cons, List.sum_nil, Nat.add_zero]
-    rw [e, Nat.pow_succ]
-    have := Nat.mul_le_mul_right (256 ^ n) hb
-    omega
-
-omit [Host] in
-/-- A word of 8 bytes fits in 64 bits. -/
-theorem wordOf_lt8 (d : DataMem) (a : BitVec 64) : wordOf d a 8 < 2 ^ 64 := wordOf_lt' d a 8
-
 /-- **A one-step walk on one writable region**, the `n` bytes at `a` (`envF a n`), its steps at places `Ok`
 (`acc_oneOk`): a run to its leaf's state, reading and writing only the region. -/
 theorem w_oneOk {Ok : Int64 → Prop} {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k i : Nat}
