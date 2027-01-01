@@ -94,6 +94,7 @@ def SavesE (x : Cx) (d : MachineData) : Prop := (∀ q ∈ savedE, rdF x d (.mem
 structure GrSt [Host] (x : Cx) (k : Nat) (y : EntG) (i g : Nat) (st : MachineState) : Prop where
   at' : AtE x k i st
   df : st.data.df = false
+  rbp : reg st.data .rbp = reg x.m0 .rbp
   rcx : reg st.data .rcx = y.out
   rsi : reg st.data .rsi = y.vals
   rdx : reg st.data .rdx = BitVec.ofNat 64 y.n
@@ -107,6 +108,7 @@ structure GrSt [Host] (x : Cx) (k : Nat) (y : EntG) (i g : Nat) (st : MachineSta
   saves : SavesE x st.data
   reads : ∀ a, x.R a → st.data.dmem.get? a = x.m0.dmem.get? a
   outs : ∀ j < 1 + 2 * g, VecW st.data.dmem (off y.out (192 * j)) (y.entF j)
+  same : SameOutside x.m0.dmem st.data.dmem fun a ↦ InRange y.out (192 * y.s.width) a ∨ scratch x.m0 x.S a
 
 end
 
