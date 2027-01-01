@@ -128,7 +128,7 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
   have hlm : "pthread_setspecific" ∈ startLabels := by simp [startLabels]
   have hls : "pthread_setspecific" ∈ threadSyms := by simp [threadSyms]
   have hslot := hcommon1.image.1 _ hls
-  have hgn := hcommon1.gotNoWrap _ hls
+  have hgn := hcommon1.gotNoWrap _ (List.mem_append_left _ hls)
   have hgK : ∀ q, InRange (gotAddr "pthread_setspecific") 8 q → KO L i box tp dp p wp np nl num q := fun q hq ↦
     ko_img (.inl ⟨_, hls, hq⟩)
   have hapG : Apart (sp - 80#64) 88 (gotAddr "pthread_setspecific") 8 :=

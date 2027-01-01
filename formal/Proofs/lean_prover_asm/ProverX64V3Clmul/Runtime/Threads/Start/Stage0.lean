@@ -147,7 +147,8 @@ theorem common_trX {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp 
     fun l hl ↦ wa_tr (h.image.2.2.2 l hl) (by decide) fun q hq ↦
       have hi : StartImage q := .inr (.inr (.inr (.inr ⟨l, hl, in_sub (o := 8) hq (by decide) (by decide)⟩)))
       hoff q (ko_img hi) (hX.image q hi)⟩
-  sys := wa_tr h.sys (by decide) fun q hq ↦ hoff q (ko_img (.inr (.inl hq))) (hX.image q (.inr (.inl hq)))
+  rtGot := fun l hl ↦ wa_tr (h.rtGot l hl) (by decide) fun q hq ↦
+    hoff q (ko_img (.inr (.inl ⟨l, hl, hq⟩))) (hX.image q (.inr (.inl ⟨l, hl, hq⟩)))
   stack := ⟨hmap, h.stack.noWrap, h.stack.align⟩
   tlsMap := fun w hw ↦ ⟨htm w hw, (h.tlsMap w hw).2⟩
   handle :=
