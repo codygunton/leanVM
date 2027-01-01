@@ -76,17 +76,17 @@ theorem Go.run {n : Nat} {bs : List (BitVec 64 × Nat)} {st : MachineState}
   AllocGo.run ((ran h).monoR fun _ ⟨h1, hr⟩ ↦ h1.imp_right fun h2 ↦ ⟨hr, h2⟩)
 
 /-- **A task's calls** after the inputs' allocation: five more. -/
-theorem task_go (hstop : ∀ st, AtStop st → stop st) (hp : Placed code k) (hx : Ok x) (hlanes : FcLanesSpec x.rt x.S')
+theorem task_go (hstop : ∀ st, ClaimNull (fcCalls k) st → stop st) (hp : Placed code k) (hx : Ok x) (hlanes : FcLanesSpec x.rt x.S')
     (hslice : FcSliceSpec x.rt k) (hlin : FcLinearSpec x.rt k) (hchi : FcChiSpec x.rt k) {n : Nat} {bs : List (BitVec 64 × Nat)}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c49 (P49 x bs) g st (rtRel x.Oth))
     (cont : ∀ g' st', At2 k x.m0 48 x.Out (Hb x) c39 (PF x fun _ ↦ []) g' st' (rtRel x.Oth) → g' 25 = g 25 → Go x tb stop n [] st') :
     Go x tb stop (n + 5) bs st := by
-  have stp : ∀ {s : MachineState} {m : Nat} {bs : List (BitVec 64 × Nat)}, AtStop s →
+  have stp : ∀ {s : MachineState} {m : Nat} {bs : List (BitVec 64 × Nat)}, ClaimNull (fcCalls k) s →
       Eventually (x.tr bs) (fun st' ↦ stop st' ∨ Go x tb stop m bs st') s := fun h ↦ .done _ (.inl (hstop _ h))
   refine Go.run ((c49_step hp hx hA).bindR fun s1 h ↦ h.elim (fun ⟨g1, h1, e1, hbs⟩ ↦ ?_) stp)
   subst hbs
-  refine (c52_step hp hx h1).monoR fun s2 h2 ↦ h2.symm.imp (hstop _) fun h2 ↦ ?_
-  refine Go.call ((c120_step (tb := tb) hp hx h2).monoR fun _ h ↦ h.symm.imp_left (hstop _)) fun bs3 s3 ⟨g3, h3, e3⟩ ↦ ?_
+  refine (c52_step hp hx h1).monoR fun s2 h2 ↦ .inr ?_
+  refine Go.call ((c120_step (tb := tb) hp hx h2).monoR fun _ h ↦ .inr h) fun bs3 s3 ⟨g3, h3, e3⟩ ↦ ?_
   refine Go.call ((c141_step (tb := tb) hp hx h3).monoR fun _ h ↦ h.symm.imp_left (hstop _)) fun bs4 s4 ⟨g4, h4, e4⟩ ↦ ?_
   refine Go.run ((c147_step hp hx h4).bindR fun s5 h ↦ h.elim (fun ⟨g5, h5, e5, hbs⟩ ↦ ?_) stp)
   subst hbs
@@ -101,7 +101,7 @@ theorem task_go (hstop : ∀ st, AtStop st → stop st) (hp : Placed code k) (hx
   exact cont g9 s9 h9 (by rw [e9, e8, e7, e6.1, e5, e4, e3, e1])
 
 /-- **The claim's tasks**, from the loop's head to the return: six calls for each. -/
-theorem tasks_go (hstop : ∀ st, AtStop st → stop st) (hp : Placed code k) (hx : Ok x) (hlanes : FcLanesSpec x.rt x.S')
+theorem tasks_go (hstop : ∀ st, ClaimNull (fcCalls k) st → stop st) (hp : Placed code k) (hx : Ok x) (hlanes : FcLanesSpec x.rt x.S')
     (hslice : FcSliceSpec x.rt k) (hlin : FcLinearSpec x.rt k) (hchi : FcChiSpec x.rt k) : ∀ n (g : Nat → BitVec 64) (st : MachineState),
       At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st (rtRel x.Oth) → x.stop - (g 25).toNat = n + 1 →
       Go x tb stop (6 * (n + 1)) [] st
@@ -119,8 +119,9 @@ theorem tasks_go (hstop : ∀ st, AtStop st → stop st) (hp : Placed code k) (h
       rw [AllocGo]
       exact (ran (c880_exit hp hx h3)).monoR fun _ ⟨h, r⟩ ↦ .inr ⟨r, rfl, h⟩
 
-/-- **`from_committed`'s trampoline on a claim**, from its entry: the return with `FcPost`, no block held, or a stop entry. -/
-theorem fc_go (hstop : ∀ st, AtStop st → stop st) (hp : Placed code k) (hx : Ok x) (hlanes : FcLanesSpec x.rt x.S')
+/-- **`from_committed`'s trampoline on a claim**, from its entry: the return with `FcPost`, no block held, or a stop after one of its
+`calloc`s failed. -/
+theorem fc_go (hstop : ∀ st, ClaimNull (fcCalls k) st → stop st) (hp : Placed code k) (hx : Ok x) (hlanes : FcLanesSpec x.rt x.S')
     (hslice : FcSliceSpec x.rt k) (hlin : FcLinearSpec x.rt k) (hchi : FcChiSpec x.rt k) :
     Go x tb stop (6 * (x.stop - x.start)) [] ⟨x.m0, Host.addrOf k⟩ :=
   Go.run ((to_c10 hp hx).bindR fun _ ⟨_, h1, _⟩ ↦ (c10_step hp hx h1).monoR fun st2 ⟨g2, h2, e2, _⟩ ↦ .inr (by
@@ -228,12 +229,12 @@ theorem extBlock_bytes {d : DataMem} {ext : BitVec 64} {w t : Nat} {f : Nat → 
     show (8 * ((a * w + t) * 12800 + k / 8) + k % 8) % 8 = k % 8 by omega, ProverAsm.Runtime.byteOf,
     UInt64.toNat_toBitVec]
 
-/-- **`from_committed`'s claims run confined and leave no block**: the extent's blocks of the claim's tasks hold the model's values. The
-closure `lanes` is placed at `kL`, `positions::linear` at `kLin`. -/
+/-- **`from_committed`'s claims run confined and leave no block**: the extent's blocks of the claim's tasks hold the model's values. They
+stop only where one of their `calloc`s failed. The closure `lanes` is placed at `kL`, `positions::linear` at `kLin`. -/
 theorem fc_claim (hp : Placed code k) {kL kLin : Nat} (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure12.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (he : e.Ok S S') {rt : Runtime} (hbud : rt.budget ≤ S')
     (hgot : ∀ p, e.J p → GotApart p 1) {T : Nat} {tbs : Nat → BitVec 64} {vt cell : BitVec 64}
-    {stop : MachineState → Prop} (hstop : ∀ st, AtStop st → stop st) : e.Claims rt S T tbs vt cell stop := by
+    {stop : MachineState → Prop} (hstop : ∀ st, ClaimNull (fcCalls k) st → stop st) : e.Claims rt S T tbs vt cell stop := by
   intro cl hcl m hpre hgs _
   have hx := FcEnv.ok (tb := tbs cl.worker) (ids := False) he hbud hgot hcl hpre hgs
   have hentry : (forEachJob fromCommittedTrampoline e.data vt e.written).entry = Host.addrOf (k + 0) := hp.label (j := 0) rfl

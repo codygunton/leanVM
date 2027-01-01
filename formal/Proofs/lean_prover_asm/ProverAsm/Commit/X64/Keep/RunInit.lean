@@ -117,7 +117,7 @@ structure InitAt [Host] (m0 m : MachineData) (ka : Nat) (d : MachineData) : Prop
   ret : retOf d = Host.addrOf (ka + 295)
 
 section
-variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim}
   {i : Nat} {m : MachineData} {M M' : DataMem} {γ γ' : Ghost} {s s' : DataMem × (Claim → RLoc)}
 
@@ -412,7 +412,7 @@ theorem run_seg1 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
     (hG : ∀ s', RunAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ on s' s →
       ClaimMove c.worker γ γ st.data.dmem s'.data.dmem (scratchRet m Ss) → G (fun _ ↦ False) on s') :
     Eventually (RunStepIn Host.exe rt' Rd (scratchRet m Ss))
-      (fun st₁ ↦ AtStop st₁ ∨ SegEnd Host.exe rt₁ tb on Rd (scratchRet m Ss) oR oW held Sh st₁ G) st := by
+      (fun st₁ ↦ Stp st₁ ∨ SegEnd Host.exe rt₁ tb on Rd (scratchRet m Ss) oR oW held Sh st₁ G) st := by
   obtain ⟨v, hv, hv0, hL⟩ := h1.load
   obtain ⟨d, pc⟩ := st
   have hpc : pc = Host.addrOf (ka + 81) := hL.pc

@@ -12,12 +12,10 @@ public import Bridge.ProverAsm.StatementX64.FunctionsMore
 The ghosts are read off the packet (`L0.lean`): at the group return (`l0Pk`) the packet is the frame at `rsp + 1504`, the message's length the frame word at
 `560`, its pointer the word at `664`, the group's `Vec<usize>` at `336` (capacity at `336`, pointer at `344`, length at `352`); at `rows`' entry (`bodyPk`)
 the packet is RDX and the length R8. That length is the `rows` call's message, `w` for a `Nothing` codeword (tag `2`) and else empty (`L0RowsMsg`);
-the committed witness `w` is a ghost, with a value only for tag `2` (`L0.lean`). The ghost `qs` (the queries) and the `group` positions
-`l0Positions logN ρ w qs` come from the Merkle tree's
-group function, which no row evaluates: their premises (`qs ≠ []`, `q < 2 ^ N`, `VecUsizesAt`) stay `not checked`, and so does `ProverDataAt` (its
-`CutTreeAt` needs the tree's digests of the committed word, and its `CodewordAt` of tag `0` or `1` the codeword's rows).
+the committed witness `w` is a ghost, with a value only for tag `2` (`L0.lean`). The queries `qs`, the group's `Vec<usize>` and the parts of
+`ProverDataAt` are checked in `W2RowsMore.lean` (`l0GroupPremises`); `CodewordAt` and `CutTreeAt` need `w` and stay `not checked`.
 
-`S` is `libStackW2`, so the handoff's `S + 8` is `libStackW2 + 8`; `RtPre`, `PoolReady`, `RodataSafe`, `ScratchPre`, `PanicFree`, `SharedApart` and
+`S` is `c408S` (`W2RowsMore.lean`), so the handoff's `S + 8` is `c408S + 8`; `RtPre`, `PoolReady`, `RodataSafe`, `ScratchPre`, `PanicFree`, `SharedApart` and
 `RegionsRo` are the pool checks of `PoolKit.lean` on `Stop.σP`; a failing `RegionsRo` names the overlapping areas (the linker merges
 three of `run_layers`' tables into one 32-byte constant, which `Regions` over the tables would refuse). `rowsCallsPremises` keys `RowsCalls`.
 -/
@@ -43,10 +41,10 @@ def l0GroupPtr (s : Stop) : BitVec 64 := BitVec.ofNat 64 (wordVal s (frameW s 34
 /-- The heap buffers `b` of the packet's `ProverData`: the table's evaluations and tables, the tree's nodes. -/
 def l0Bufs (s : Stop) : DataBufs := ⟨vecPtr s (frameW s 1576), vecPtr s (frameW s 1600), vecPtr s (frameW s 1624)⟩
 
-/-- The regions `rs` of `L0RowsHandoff`, without the tables: the message's only for tag `2`. -/
+/-- The regions `rs` of `L0RowsHandoff`, without the tables: the message's for every tag. -/
 def l0Rs (s : Stop) : List (BitVec 64 × Nat) :=
   let k := l0Pk s; let b := l0Bufs s; let p := frameW s 1504
-  [(frameW s 256, 24), (p, codewordBytes)] ++ (if wordVal s p 8 = 2 then [(l0StackPtr s, 8 * k.len)] else []) ++
+  [(frameW s 256, 24), (p, codewordBytes), (l0StackPtr s, 8 * k.len)] ++
     [(l0GroupPtr s, 8 * wordVal s (frameW s 352) 8)] ++
     (codewordBufOf s p).toList ++ nttRegions (frameW s 1576) b.ev b.tb (k.logN - 6 + k.ρ)
 
@@ -77,10 +75,10 @@ def witnessK (e k : String) (pk : Stop → PacketG) (v : PacketG → Verdict) : 
   { name := k, stops := [e], check := fun c ↦ c.at e fun s ↦ (v (pk s), s!"w: {(pk s).text}") }
 
 /-- The premises of `L0RowsHandoff` that the record decides, at the stop `e`; `pre` is the key's prefix. -/
-def l0Premises (e pre : String) : List Premise :=
+def l0Premises (e pre : String) (S8 : Nat) : List Premise :=
   let ts : Areas := fun h _ ↦ letI : Host := h; tableRegions runLayersTables
   let rs : Areas := fun h s ↦ letI : Host := h; l0Rs s ++ tableRegions runLayersTables
-  let S := libStackW2 + 8
+  let S := S8
   [ rtPrePremise (pre ++ "RtPre") e S,
     poolReadyPremise (pre ++ "PoolReady") e,
     l0K e (pre ++ "le") fun k ↦ decide (6 ≤ k.logN),
@@ -125,8 +123,8 @@ def bodyK (e k : String) (f : PacketG → Bool) : Premise :=
 
 /-- The premises of `rows`' entry (`pre.ProverDataAt`, `pre.L0RowsBacking`, the lengths, `pre.L0RowsMsg`, `PoolReady`, `RtPre`) that the
 record decides. -/
-def bodyPremises (e : String) : List Premise :=
-  [ rtPrePremise "pre.RowsPre.RtPre" e libStackW2,
+def bodyPremises (e : String) (S : Nat) : List Premise :=
+  [ rtPrePremise "pre.RowsPre.RtPre" e S,
     poolReadyPremise "pre.RowsPre.PoolReady" e,
     atStop e "pre.ProverDataAt.NttAt"
       (fun s ↦ let k := bodyPk s; nttAtB s (ProverAsm.Statement.Commit.off (s.reg .rdx) 72) (k.logN - 6 + k.ρ)) (fun s ↦ (bodyPk s).text)

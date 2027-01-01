@@ -213,12 +213,12 @@ theorem Ok.limIn (hx : Ok x) (hrs : c.rs.take 9 = rs9) (h20 : g 20 = x.fr - 8#64
   cases hb
   exact hx.frameIn (b := g 20) h20 hhi h1 h2
 
-/-- **A walk's leaf at a call of a stop entry**, RSP the frame: the machine reaches the stop entry. -/
+/-- **A walk's leaf after a failed allocation**, RSP the frame: the machine reaches `FailStop`. -/
 theorem stopLeaf (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0.code k) (hx : Ok x)
     (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.Oth)) (hrs : c.rs.take 9 = rs9) (h20 : g 20 = x.fr - 8#64)
     {S : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) S st1.data)
-    (hr : S.reg .rsp = some (.ptr 4 8)) {i : Nat} (hi : i ∈ stopSites)
-    (hpc : st1.pc = Host.addrOf (k + i)) {bs : List (BitVec 64 × Nat)} : Eventually (x.tr bs) AtStop st1 := by
+    (hr : S.reg .rsp = some (.ptr 4 8)) (hd : S.reg .rdi = some (.lit 8)) {i : Nat} (hi : i ∈ stopSites)
+    (hpc : st1.pc = Host.addrOf (k + i)) {bs : List (BitVec 64 × Nat)} : Eventually (x.code bs) FailStop st1 := by
   have hb4 : (c.envAt k g st.data).regions[4]? = some (g 20, 1416) := by
     show (c.regions g)[4]? = _
     rw [Cut.regions_get, ← List.getElem?_take_of_lt (j := 9) (by decide), hrs]; rfl
@@ -227,11 +227,12 @@ theorem stopLeaf (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0.
     show (c.envAt k g st.data).base 4 + BitVec.ofInt 64 8 = _
     rw [Env.base_eq hb4, h20, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
   have hk := hm.kept_ro hA.wf
+  have hdi : reg st1.data .rdi = 8#64 := hm.regs .rdi _ hd
   obtain ⟨d1, pc1⟩ := st1
-  simp only at hpc hrsp hk
+  simp only at hpc hrsp hk hdi
   subst hpc
   have hnw := hx.frameNoWrap
-  refine toRun (stop_at hp hi (m := d1) ?_ ?_ (hx.belowIn8 hrsp bs))
+  refine stop_at hp hi (m := d1) (by rw [hdi]; decide) ?_ ?_ (hx.belowIn8 hrsp bs)
   · rw [hrsp]
     exact fun j hj ↦ hk _ (hx.stackAt hA (hx.frameByte (i := j) (by omega)).2.1)
   · rw [hrsp]

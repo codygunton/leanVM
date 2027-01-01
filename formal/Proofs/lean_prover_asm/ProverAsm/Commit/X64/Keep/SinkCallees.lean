@@ -39,7 +39,7 @@ namespace ProverAsm.Commit.X64.Keep
 open NativeRustcX64 LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Runtime.MerkleInst ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Keccak
-open ProverAsm.Contract.Commit (SinkStepsRealizedOnce dispatchRo)
+open ProverAsm.Contract.Commit (SinkStepsRealizedOnceTo dispatchRo)
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
 
 @[expose] public section
@@ -78,10 +78,11 @@ theorem SinkSite.run (h : SinkSite rt S σ0 T pool wp cell sc msg m0 pin cx a) (
   exact ⟨h.pre, h.stack, hF, h.image, ⟨σp, dp, hps⟩, h.ctx, flags_of_pin hps hg⟩
 
 /-- **The sink's code realizes the published claims' steps on the window `w`, its callees placed.** The calls run at the
-same time on the pool's `T` threads. -/
-theorem sinkRealized_callees (hk : Absorb.AbsorbCode) (hb : rt.budget ≤ S0)
+same time on the pool's `T` threads. The only stop is that of `calloc`'s call in the closure at `kf`. -/
+theorem sinkRealized_callees (hk : Absorb.AbsorbCode) {kf : Nat}
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf) (hb : rt.budget ≤ S0)
     (hSs : Absorb.absorbStack S0 ≤ Ss) (h : SinkSite rt S σ0 T pool wp cell sc msg m0 pin cx a) :
-    SinkStepsRealizedOnce InHole (dispatchRo T) Host.exe rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a)
+    SinkStepsRealizedOnceTo (ClaimNull (Once.boxCalls kf)) InHole (dispatchRo T) Host.exe rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a)
       (readJ m0 4 pin) (readHeap 4 m0 pin) T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
       (keepArgs m0 msg pin.b w pin.buf).firstRow cx.sh.b
       (blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) cx.sh.b (keepArgs m0 msg pin.b w pin.buf).lane)
@@ -92,45 +93,55 @@ theorem sinkRealized_callees (hk : Absorb.AbsorbCode) (hb : rt.budget ≤ S0)
   obtain ⟨_, hpc⟩ := hk.sink
   obtain ⟨_, hpa⟩ := hk.absorb
   obtain ⟨_, hpi⟩ := hk.onceInit
-  obtain ⟨_, hpf⟩ := hk.onceClosure
   obtain ⟨_, hpm⟩ := hk.complete
   exact sinkStepsRealizedOnce_read (h.run (Nat.le_trans (Nat.le_add_left _ _) h3)) h.hole
-    ⟨hpc, hpa, hpi, hpf, hb, h1⟩ hpm h2 hb (hk.leafHashIn S0) h3 hb (hk.hashManyIn S0) (Nat.le_refl _)
+    ⟨hpc, hpa, hpi, hpf, hb, h1⟩ hpm h2 hb (hk.leafHashIn S0) h3 hb (hk.hashManyIn S0) (Nat.le_refl _) fun _ h ↦ h
 
-/-- **`sinkRealized_callees` in the form that `transform`'s call takes** (`WinRealizedOnce`). -/
-theorem winRealized_callees (hk : Absorb.AbsorbCode) (hb : rt.budget ≤ S0)
+/-- **`sinkRealized_callees` in the form that `transform`'s call takes** (`WinRealizedOnceTo`). -/
+theorem winRealized_callees (hk : Absorb.AbsorbCode) {kf : Nat}
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf) (hb : rt.budget ≤ S0)
     (hSs : Absorb.absorbStack S0 ≤ Ss) (h : SinkSite rt S σ0 T pool wp cell sc msg m0 pin cx a) :
-    WinRealizedOnce InHole rt Ss σ0 T sc 4 m0 msg cx pin a w := by
+    WinRealizedOnceTo (ClaimNull (Once.boxCalls kf)) InHole rt Ss σ0 T sc 4 m0 msg cx pin a w := by
   obtain ⟨σp, dp, hps, -⟩ := h.flags
-  exact ⟨sinkL m0 (ctrWords m0 pin), (· = lockWord m0), sinkL_ctr_aligned hps, sinkRealized_callees hk hb hSs h⟩
+  exact ⟨sinkL m0 (ctrWords m0 pin), (· = lockWord m0), sinkL_ctr_aligned hps, sinkRealized_callees hk hpf hb hSs h⟩
 
-/-- **The sink's contract, its callees placed**, from the contracts of `calloc`, `memset` and `memcpy`. -/
-theorem sinkSpec_callees (hk : Absorb.AbsorbCode) (hcal : CallocSpec rt S0) (hms : MemsetSpec rt S0)
+/-- **The sink's contract, its callees placed**, from the contracts of `calloc`, `memset` and `memcpy`. The only stop is
+that of `calloc`'s call in the closure at `kf`. -/
+theorem sinkSpec_callees (hk : Absorb.AbsorbCode) {kf : Nat}
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf) (hcal : CallocSpec rt S0) (hms : MemsetSpec rt S0)
     (hmc : MemcpySpec rt S0) (hSs : Absorb.absorbStack S0 ≤ Ss)
     (h : SinkSite rt S σ0 T pool wp cell sc msg m0 pin cx a) :
-    SinkSpec rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin) := by
+    Sink.SinkSpecTo (ClaimNull (Once.boxCalls kf)) rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin)
+      (readHeap 4 m0 pin) := by
   obtain ⟨h1, h2, h3⟩ := absorbStack_fits hSs
   obtain ⟨σp, dp, hps, hg⟩ := h.flags
   obtain ⟨_, hpc⟩ := hk.sink
   obtain ⟨_, hpa⟩ := hk.absorb
   obtain ⟨_, hpi⟩ := hk.onceInit
-  obtain ⟨_, hpf⟩ := hk.onceClosure
   have h4 : S0 ≤ leafHashStack S0 := by unfold leafHashStack; omega
   exact sinkSpec_call hpc hpa hpi hpf (hk.onceCall_spec _) hcal (hk.complete_runs hmc (Nat.le_refl _))
     (hk.leafHash_spec hms hmc) (hk.hashMany_spec hmc) hmc h.pre h.stack h.image hps h.ctx (flags_of_pin hps hg) h1 h3
     (by omega) (by omega) h2
 
-/-- **The sink's code, its callees placed** (`KeepSink`), from the contracts of `calloc`, `memset` and `memcpy`, for
+/-- **The sink's code, its callees placed** (`KeepSinkTo`), from the contracts of `calloc`, `memset` and `memcpy`, for
 each pin, context, place of the model's flags and window. The start `m0` has `CommitPre` and the sink's
-tables and slots in its memory (`ReadImage`). -/
+tables and slots in its memory (`ReadImage`). The only stop is that of `calloc`'s call in the closure at `kf`. -/
+theorem keepSink_named {kf : Nat} (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf) (hk : Absorb.CodePlaced Absorb.absorbCode)
+    (hcal : CallocSpec rt S0) (hms : MemsetSpec rt S0) (hmc : MemcpySpec rt S0) (hb : rt.budget ≤ S0)
+    (hSs : Absorb.absorbStack S0 ≤ Ss) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    (hRI : ReadImage m0) : KeepSinkTo (ClaimNull (Once.boxCalls kf)) rt Ss 4 σ0 T pool wp cell sc msg m0 :=
+  fun _ σ d hps _ hcx _ hg hah ↦
+    have hc := Absorb.AbsorbCode.of_placed hk
+    have hs := ⟨h, hS, hRI, ⟨σ, d, hps, hg⟩, hcx, hah⟩
+    ⟨sinkSpec_callees hc hpf hcal hms hmc hSs hs, fun _ _ _ ↦ winRealized_callees hc hpf hb hSs hs⟩
+
+/-- **The sink's code, its callees placed** (`KeepSink`): `keepSink_named` with each stop entry as a stop. -/
 theorem keepSink_placed (hk : Absorb.CodePlaced Absorb.absorbCode)
     (hcal : CallocSpec rt S0) (hms : MemsetSpec rt S0) (hmc : MemcpySpec rt S0) (hb : rt.budget ≤ S0)
     (hSs : Absorb.absorbStack S0 ≤ Ss) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     (hRI : ReadImage m0) : KeepSink rt Ss 4 σ0 T pool wp cell sc msg m0 :=
-  fun _ σ d hps _ hcx _ hg hah ↦
-    have hc := Absorb.AbsorbCode.of_placed hk
-    have hs := ⟨h, hS, hRI, ⟨σ, d, hps, hg⟩, hcx, hah⟩
-    ⟨sinkSpec_callees hc hcal hms hmc hSs hs, fun _ _ _ ↦ winRealized_callees hc hb hSs hs⟩
+  have ⟨_, hpf⟩ := (Absorb.AbsorbCode.of_placed hk).onceClosure
+  (keepSink_named hpf hk hcal hms hmc hb hSs h hS hRI).mono fun _ h ↦ (h.alloc Once.boxCalls_exits).atStop
 
 end
 
@@ -139,6 +150,7 @@ end
 #guard_axioms sinkRealized_callees
 #guard_axioms winRealized_callees
 #guard_axioms sinkSpec_callees
+#guard_axioms keepSink_named
 #guard_axioms keepSink_placed
 
 end ProverAsm.Commit.X64.Keep
