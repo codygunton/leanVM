@@ -342,6 +342,7 @@ def rowDefs : List (String × List Row) := [
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_03_complete", [Rows.rowC5_03_complete]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_04", [Rows.rowC5_04]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_04L", [Rows.rowC5_04L]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_05", [Rows.rowC5_05]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_05_finish", [Rows.rowC5_05_finish]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_06", [Rows.rowC5_06]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_07", [Rows.rowC5_07]),
