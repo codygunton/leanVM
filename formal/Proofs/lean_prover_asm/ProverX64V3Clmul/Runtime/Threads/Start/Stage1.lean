@@ -53,15 +53,17 @@ the call of `__tls_get_addr` (14, stage `2`), or the start runs at `M`. -/
 theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlib : LibOffProg lib)
-    {r : Run (arch lib Call Spawn)} {i n : Nat} (hg : ∀ k, Lg (r.s k).lib) {L : PoolLayout} {rt : Runtime}
+    {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hca : StartCountApart L i box tp dp p wp np nl num)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num)
-    (hkeep : Lift.KeepOn r i F R n n M) (hcnt : CountOn r i F tp o n M)
+    {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
+    (hcnt : CountOn r i F tp o n M)
     (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) (hox : o n ≤ x0) (hx0 : x0 + 3 < 2 ^ 63) :
-    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) R rt sp box tp dp p wp np x0 num nl o M 1 := by
+    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
+      M 1 := by
   intro s m hmM hp hs
   cases hs with
   | @at8 _ _ k hpl common pc rsp rbp rdi df boxW tls record count =>
@@ -83,14 +85,15 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
   have hstkK : ∀ q, InRange (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) q →
       StartKeptB L i box tp dp p wp np nl num q := fun q hq ↦ .inl (hstk q hq)
   have hnT : ∀ q, StartKeptB L i box tp dp p wp np nl num q → ¬ InRange tp 8 q := fun q hk ht ↦ hca q ht hk
-  have hok : ∀ pc, CodePc pc → StartPlace lib pc := fun _ h ↦ .inr (.inl h)
+  have hok : ∀ pc, TsBox pc → StartPlace lib pc := fun _ h ↦ .inr (.inl h.code)
   -- 8: the handle into R15
   have hb8 := ThreadStart.box8_run hpl pc rdi boxW.mapped boxW.noWrap
-  rcases spos_keep hsys hsp r i n hg hy.trans hkeep (F₂ := fun _ ↦ True) (fun _ _ ↦ trivial) hy.keep
+  rcases spos_keep hsys hsp r i n hy.trans hG (F₂ := fun _ ↦ True) (fun _ _ ↦ trivial) hy.keep
       (fun g hg q hq ↦ hy.not_own hg hq) (W := fun _ ↦ False)
       (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h)
           (fun q h ↦ .inl (.inr (.inr (.inl h)))) (fun _ h ↦ h))
-        (ro_stepP (W' := fun _ ↦ False) hlib (fun _ h ↦ CodePc.prog h) hy (fun q h ↦ .inr (.inr (.inl h))) hok hb8))
+        (ro_stepP (W' := fun _ ↦ False) hlib (fun _ h ↦ CodePc.prog h.code) hy (fun q h ↦ .inr (.inr (.inl h))) hok
+          hI.code hb8))
       hp hmM Lift.noReadOn_none with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hr15, hregs1, hdf1, hmem1⟩, hp1, hq1, -⟩
   · exact .inl hrun
@@ -109,11 +112,11 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
     (.inl ⟨rfl, rfl⟩) hy
     (fun q hF hq ↦ hFW q (.inr (.inr (.inr (.inl hq)))) hF) hpc1 hl9 h15 hf1 hnw8 common.handle.align
   have hsp9 : StepP lib Call Spawn tb F (fun _ ↦ False) (StartRd L i box tp dp p wp np nl num) R Lg
-      (StartPlace lib) s1 _ :=
+      (StartPlace lib) Inv s1 _ :=
     ⟨⟨hst9.1, Lift.AtomAt.mono (fun _ h ↦ h) (fun q h ↦ .inr (.inr (.inr (.inr (.inl h))))) hst9.2⟩,
       place_code (c := ProverX64V3Clmul.Runtime.ThreadStart.code) (by simp [startCodes]) hpl (by decide +kernel)
-        hpc1⟩
-  rcases rmw_upto hsys hsp r i n hg hlib hy.trans hkeep hpl ThreadStart.code9 incStep9.1 hsp9 hpc1 (base0 h15) hnw8
+        hpc1, hI.code _ (by rw [hpc1]; exact ThreadStart.tsBox_of hpl (by decide) (by decide +kernel))⟩
+  rcases rmw_upto hsys hsp r i n hlib hy.trans hG hpl ThreadStart.code9 incStep9.1 hsp9 hpc1 (base0 h15) hnw8
       (fun d hd j hj ↦ hy.mapped _ _ hd _ (.inr (inRange_ofNat hj (by decide))) (hf1 j hj)) hp1 hm1M
       Lift.noReadOn_none hcnt hown hc1 with
     hrun | ⟨m2', s2, hm2, hm2M, ⟨⟨hpc2, hregs2, hdf2, d2', hR2, hw2', -, hso2⟩, hkept2⟩, hp2, hoeq, d, hxd, hw2, hfl2,
@@ -146,10 +149,10 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
       by show reg s2.data .rsp = _; rw [hreg2 .rsp (by decide)]; exact rsp,
       by rw [hreg2 .rbp (by decide)]; exact rbp, hmf⟩
   have hw := eventually_keepOk (ThreadStart.inc_run hpl hnwf hu)
-  rcases frame_keep hsys hsp r i n hg hlib hy hkeep (b := sp - 80#64) (len := 88)
+  rcases frame_keep hsys hsp r i n hlib hy hG (b := sp - 80#64) (len := 88)
       (fun q hq ↦ hstk q (hfr q hq)) (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF)
       (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq))
-      (Ok := StartPlace lib) (fun _ h ↦ CodePc.prog h) hok hw hp2 hm2M with
+      (Ok := StartPlace lib) (fun _ h ↦ CodePc.prog h.code) hok hI.code hw hp2 hm2M with
     hrun | ⟨m3, s3, hm3, hm3M, ⟨hend, hso⟩, hp3, hq3, -⟩
   · exact .inl hrun
   rcases hend with ⟨-, hbad⟩ | ⟨hT, -, hrbx, -, -, -, hr15', hrdi3, hdf3⟩

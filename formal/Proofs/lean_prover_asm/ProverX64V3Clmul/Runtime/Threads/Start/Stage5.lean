@@ -64,16 +64,16 @@ theorem dtors_mem (hsys : lib (Kraken.label! "syscall"))
 
 variable {R : DataMem → DataMem → Prop} {Lg : G → Prop} {tb : BitVec 64} {F : BitVec 64 → Prop}
 
-/-- **`DTORS`' load in the run, up to `M`** (`thread_start` 24 or 86; `step_upto` with `dtors_mem`): thread `i`,
+/-- **`DTORS`' load in the run, up to `M`** (`thread_start` 24 or 86; `step_upto_g` with `dtors_mem`): thread `i`,
 standing at the load at the fresh moment `m`, the count on its view its own `x` references plus the others' `o m`,
 runs at `M` from a place of `Ok`, or took the load at some `m' < M`. Then it stands at the load's end (`mid`) at
 `m' + 1`, RDI the word its view holds in `DTORS` then, and the count on its view still its `x` plus the others'. -/
 theorem dtors_upto (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (r : Run (arch lib Call Spawn)) (i n : Nat)
-    (hg : ∀ k, Lg (r.s k).lib) (hlib : LibOffProg lib) (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat}
-    (hkeep : Lift.KeepOn r i F R n n M) {k j : Nat} (hp : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
+    (hlib : LibOffProg lib) (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} {Inv : MachineState → Prop}
+    (hG : Guard r i F R Lg Inv n n M) {k j : Nat} (hp : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
     (hj : j = 24 ∨ j = 86) {W Rd : BitVec 64 → Prop} {Ok : Int64 → Prop} {s : MachineState}
-    {mid : MachineState → Prop} (hs : StepP lib Call Spawn tb F W Rd R Lg Ok s mid)
+    {mid : MachineState → Prop} (hs : StepP lib Call Spawn tb F W Rd R Lg Ok Inv s mid)
     (hpc : s.pc = Host.addrOf (k + j)) (hmapR : ∀ d, R s.data.dmem d → Mapped d (addrOf dtorsKeyLabel) 8)
     (hnw : NoWrap (addrOf dtorsKeyLabel) 8) {m : Nat} (hps : SPos r i n tb F Rd R s m) (hmM : m ≤ M)
     (hnr : Lift.NoReadOn r i F W n m M) {tp : BitVec 64} {o : Nat → Nat} (hcnt : CountOn r i F tp o n M)
@@ -85,15 +85,15 @@ theorem dtors_upto (hsys : lib (Kraken.label! "syscall"))
       Mapped ((r.s (m' + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 ∧
       WordAt ((r.s (m' + 1)).view (arch lib Call Spawn) i) tp 8 (x + o (m' + 1)) := by
   obtain ⟨⟨⟨hn, hq, t, ht, htb, hr, hat⟩, hfr, ha⟩, hrd⟩ := hps
-  have hk' : Lift.KeepOn r i F R n m (m + (M - m)) := by
-    rw [show m + (M - m) = M by omega]; exact hkeep.mono hn (Nat.le_refl _)
+  have hG' : Guard r i F R Lg Inv n m (m + (M - m)) := by
+    rw [show m + (M - m) = M by omega]; exact hG.mono hn (Nat.le_refl _)
   have hnr' : Lift.NoReadOn r i F W n m (m + (M - m)) := by rw [show m + (M - m) = M by omega]; exact hnr
-  rcases Lift.step_upto hsys hsp r i htr n n (fun k _ ↦ hg k) hs.1 (M - m) m t hn hfr hq ht htb hr hat hk' hnr' with
+  rcases step_upto_g hsys hsp r i htr n n hs.1 hs.2.2 (M - m) m t hn hfr hq ht htb hr hat hG' hnr' with
     ⟨hte, hate, hqM, haM, hrM, -⟩ |
       ⟨m', hm', hm'M, hIS, hno', hq1, ha1, hr1, htm, hatm, l, m₁, hl, -, hm₁, hag₁, heq₁⟩
   · rw [show m + (M - m) = M by omega] at hte hate hqM haM hrM
-    exact .inl ⟨DrainWalk.runs_of hsys hsp r i n hg hqM (ha.trans haM) hte htb hr hate hs.1, hrd.trans hrM, t, hte,
-      by rw [at_pc hate]; exact hs.2⟩
+    exact .inl (runsOk_of hsys hsp r i n hG (by omega) hqM (ha.trans haM) (hrd.trans hrM) hte htb hr hate hs.2.1
+      hs.2.2 hs.1)
   -- the count before the step: the others' moves only, over the wait
   have hxm : WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (x + o m') := by
     have h := count_keep r i n hcnt (F₂ := InRange tp 8) (fun _ h ↦ h) hown hn x hx (m' - m) (by omega)
@@ -115,14 +115,16 @@ theorem dtors_upto (hsys : lib (Kraken.label! "syscall"))
 theorem adv_at86 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlib : LibOffProg lib)
-    {r : Run (arch lib Call Spawn)} {i n : Nat} (hg : ∀ k, Lg (r.s k).lib) {L : PoolLayout} {rt : Runtime}
+    {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
-    (hkeep : Lift.KeepOn r i F R n n M) (hcnt : CountOn r i F tp o n M)
+    {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
+    (hcnt : CountOn r i F tp o n M)
     (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) :
-    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) R rt sp box tp dp p wp np x0 num nl o M 5 := by
+    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
+      M 5 := by
   intro s m hmM hp hs
   cases hs with
   | @at86 _ _ k hpl common pc rsp rbp rbx r14 r15 df boxW hooks record count =>
@@ -132,11 +134,12 @@ theorem adv_at86 (hsys : lib (Kraken.label! "syscall"))
   have hst := dtors_stepA (lib := lib) (Call := Call) (Spawn := Spawn) (F := F) (Wa := fun _ ↦ False) (tb := tb)
     hpl (.inr rfl) hy pc hl common.dtors hnwD hal
   have hsp86 : StepP lib Call Spawn tb F (fun _ ↦ False) (StartRd L i box tp dp p wp np nl num) R Lg
-      (StartPlace lib) s _ :=
+      (StartPlace lib) Inv s _ :=
     ⟨⟨hst.1, Lift.AtomAt.mono (fun _ h ↦ h) (fun q h ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))))
         hst.2⟩,
-      place_code (c := ProverX64V3Clmul.Runtime.ThreadStart.code) (by simp [startCodes]) hpl (by decide +kernel) pc⟩
-  rcases dtors_upto hsys hsp r i n hg hlib hy.trans hkeep hpl (.inr rfl) hsp86 pc
+      place_code (c := ProverX64V3Clmul.Runtime.ThreadStart.code) (by simp [startCodes]) hpl (by decide +kernel) pc,
+      hI.code _ (by rw [pc]; exact ThreadStart.tsBox_of hpl (by decide) (by decide +kernel))⟩
+  rcases dtors_upto hsys hsp r i n hlib hy.trans hG hpl (.inr rfl) hsp86 pc
       (fun d hd j hj ↦ hy.mapped _ _ hd _ (.inl (inRange_ofNat hj (by decide))) (common.dtors j hj)) hnwD hp hmM
       Lift.noReadOn_none hcnt hown count with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨⟨hpc1, -, hregs1, hdf1, hD1, d1, hR1, hmem1⟩, hkept1⟩, hp1, hrdi1, hmapV, hc1⟩

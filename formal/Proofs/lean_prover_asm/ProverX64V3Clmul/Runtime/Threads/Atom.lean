@@ -208,8 +208,8 @@ So a caller can give them from what holds while the thread stands at `s`. -/
 theorem step_upto2 {R' : DataMem → DataMem → Prop} {Lg' : G → Prop} (hRR : ∀ d d', R d d' → R' d d')
     {s : MachineState} {mid : MachineState → Prop} (hS : StepAt lib Call Spawn tb F R' Lg' s mid)
     (hA : AtomAt lib Call tb W Rd R Lg s) :
-    ∀ e m t, (∀ k, n₀ ≤ k → k ≤ m + e → (∀ j, m ≤ j → j + 1 < k → ¬ IS r i j) → Lg' (r.s k).lib) →
-      (∀ k, n₀ ≤ k → k < m + e → (∀ j, m ≤ j → j < k → ¬ IS r i j) → Lg (r.s k).lib) →
+    ∀ e m t, (∀ k, m ≤ k → k ≤ m + e → (∀ j, m ≤ j → j + 1 < k → ¬ IS r i j) → Lg' (r.s k).lib) →
+      (∀ k, m ≤ k → k < m + e → (∀ j, m ≤ j → j < k → ¬ IS r i j) → Lg (r.s k).lib) →
       n₀ ≤ m → Fresh r i n m → Quiet r i F n₀ m → (r.s m).thr i = some t → t.tb = tb → t.mode = .run →
       At R t ((r.s m).view (arch lib Call Spawn) i) s →
       (∀ k, m ≤ k → k < m + e → (∀ j, m ≤ j → j < k → ¬ IS r i j) → ¬ IS r i k → Quiet r i F n₀ k →
@@ -282,7 +282,7 @@ theorem step_upto_le {s : MachineState} {mid : MachineState → Prop}
           { l.data with dmem := (r.s (m' + 1)).view (arch lib Call Spawn) i } =
             { m₁ with dmem := (r.s (m' + 1)).view (arch lib Call Spawn) i } :=
   fun e m t hg hn hfr hq ht htb hr hat hk ↦ step_upto2 hsys hsp r i htr n₀ n (fun _ _ h ↦ h) hs.1 hs.2 e m t
-    (fun k h1 h2 _ ↦ hg k h1 h2) (fun k h1 h2 _ ↦ hg k h1 (by omega)) hn hfr hq ht htb hr hat
+    (fun k h1 h2 _ ↦ hg k (by omega) h2) (fun k h1 h2 _ ↦ hg k (by omega) (by omega)) hn hfr hq ht htb hr hat
     fun k h1 h2 _ ↦ hk k h1 h2
 
 include hsys hsp htr in
