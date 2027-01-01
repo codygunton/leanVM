@@ -294,11 +294,11 @@ theorem ctr_mapped {ctr : BitVec 64} {a M : Nat} (h0 : Mapped (r.s a).mem ctr 8)
 /-- **The counter does not fall or wrap from `a` up to `M`, and stays mapped there**, when each mover in `[a, M)` is
 within a footprint `Wr` naming the counter only at a `lock xadd` in a drain of the mover (`In`, `hwc`), and of the
 `lock xadd`s of a thread in a drain `u` only the last from `n u` on starts past the tasks (`hxo`, `XOn`); the drains
-in `drain` lie in the finite set `U`, with room for `|U| + 2` batches past the tasks. -/
+in `drain` at the moves before `M` lie in the finite set `U`, with room for `|U| + 2` batches past the tasks. -/
 theorem ctrUp_feet (hl : DispLay th X job J R W cell S ctr) {a M : Nat} {U : Finset Nat}
     (hc0 : wordOf (r.s a).mem ctr 8 ≤ job.tasks) (hm0 : Mapped (r.s a).mem ctr 8)
     (hroom : job.tasks + 4096 * (U.card + 2) ≤ 2 ^ 64) {In : Nat → Nat → Prop} {n : Nat → Nat}
-    {Wr Rd : Nat → Nat → BitVec 64 → Prop} (hIn : ∀ u m, In u m → u ∈ U ∧ n u ≤ m)
+    {Wr Rd : Nat → Nat → BitVec 64 → Prop} (hIn : ∀ u m, m < M → In u m → u ∈ U ∧ n u ≤ m)
     (hF : ∀ m, a ≤ m → m < M → FootAt r (r.who m) m (Wr (r.who m) m) (Rd (r.who m) m))
     (hwc : ∀ m q, a ≤ m → m < M → InRange ctr 8 q → Wr (r.who m) m q →
       ∃ u, th u = r.who m ∧ In u m ∧ ∃ v b, XaddAt r (r.who m) m ctr v b)
@@ -319,7 +319,7 @@ theorem ctrUp_feet (hl : DispLay th X job J R W cell S ctr) {a M : Nat} {U : Fin
     exact ⟨u, hu, hin⟩
   refine ⟨ctrUp_of (U := U) (th := th) (s := n) hc0 hroom hmv fun j m v b' h1 h2 hx ↦ ?_, fun m h1 h2 ↦ ?_⟩
   · obtain ⟨hj, u, hu, hin⟩ := hxin j m v b' h1 h2 hx
-    refine ⟨u, (hIn u m hin).1, hu, (hIn u m hin).2, fun m' v' b'' h1' hs h2' hx' ↦ ?_⟩
+    refine ⟨u, (hIn u m h2 hin).1, hu, (hIn u m h2 hin).2, fun m' v' b'' h1' hs h2' hx' ↦ ?_⟩
     have hxo' := hxo m u h1 h2 (hu.trans hj.symm) hin
     rw [hu] at hxo'
     rw [← hl.ctrX u] at hx hx'
@@ -416,7 +416,6 @@ theorem site_rely_at (hl : DispLay th X job J R W cell S ctr) {a b : Nat} {U : F
     (hbuf : ∀ u m, Kp u m → BufIn r (th u) (n u) (B u))
     (hInKp : ∀ u m, In u m → Kp u m)
     (hKp : ∀ u m, Kp u m → a ≤ n u ∧ n u ≤ m ∧ m < b)
-    (hInU : ∀ u m, In u m → u ∈ U)
     (hrun : ∀ u m, Kp u m → ∃ t, (r.s m).thr (th u) = some t ∧ t.mode = .run)
     (hCo : ∀ i j m, Kp i m → (∀ u, th u = j → ¬ In u m) → j ≠ th i →
       ∀ q, KC r (th i) (n i) (X i) job R W (cell i) S (wk i) m q → ¬ Wo j m q)
@@ -429,7 +428,7 @@ theorem site_rely_at (hl : DispLay th X job J R W cell S ctr) {a b : Nat} {U : F
     (hlib : ∀ i m, Kp i m → r.who m ≠ th i → ∀ q, KC r (th i) (n i) (X i) job R W (cell i) S (wk i) m q →
       ¬ Call.own (r.s (m + 1)).lib q)
     (hlc : ∀ m q, InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q)
-    (h0 : BufsOk (r.s 0)) {i m : Nat}
+    (h0 : BufsOk (r.s 0)) {i m : Nat} (hInU : ∀ u m', m' ≤ m → In u m' → u ∈ U)
     (hGm : ∀ j m', a ≤ m' → m' < m →
       FootAt r j m' (WrS r In Kp th n X W S wk B Wo j m') (RdS r In th n X job R W S wk Ro j m') ∧
         (∀ u, th u = j → In u m' → XOn r j (X u) job (n u) (m' + 1)))
@@ -446,16 +445,17 @@ theorem site_rely_at (hl : DispLay th X job J R W cell S ctr) {a b : Nat} {U : F
   obtain ⟨hai, hnm, hmb⟩ := hKp i m hi
   have ham : a ≤ m := Nat.le_trans hai hnm
   -- the counter up to `M ≤ m + 1` from the movers' footprints below `M`
-  have hG : ∀ M, M ≤ b → (∀ m', a ≤ m' → m' < M →
+  have hG : ∀ M, M ≤ b → M ≤ m + 1 → (∀ m', a ≤ m' → m' < M →
       FootAt r (r.who m') m' (WrS r In Kp th n X W S wk B Wo (r.who m') m')
         (RdS r In th n X job R W S wk Ro (r.who m') m') ∧
       (∀ u, th u = r.who m' → In u m' → XOn r (r.who m') (X u) job (n u) (m' + 1))) →
-      CtrUp r ctr a M ∧ ∀ m', a ≤ m' → m' ≤ M → Mapped (r.s m').mem ctr 8 := fun M hMb hF ↦
-    ctrUp_feet hl hc0 hm0 hroom (In := In) (n := n) (fun u m h ↦ ⟨hInU u m h, (hKp u m (hInKp u m h)).2.1⟩)
+      CtrUp r ctr a M ∧ ∀ m', a ≤ m' → m' ≤ M → Mapped (r.s m').mem ctr 8 := fun M hMb hMm hF ↦
+    ctrUp_feet hl hc0 hm0 hroom (In := In) (n := n)
+      (fun u m' hm' h ↦ ⟨hInU u m' (by omega) h, (hKp u m' (hInKp u m' h)).2.1⟩)
       (fun m h1 h2 ↦ (hF m h1 h2).1) (fun m q h1 h2 hq hw ↦ wrS_ctr hl hBc hCc h1 (by omega) hq hw)
       (fun m u h1 h2 hu hin ↦ by rw [hu]; exact (hF m h1 h2).2 u hu hin) hlc
-  have hc := hG m hmb.le fun m' h1 h2 ↦ hGm _ m' h1 h2
-  have hc1 : r.who m ≠ th i → CtrUp r ctr a (m + 1) := fun hw ↦ (hG (m + 1) (by omega) fun m' h1 h2 ↦ by
+  have hc := hG m hmb.le (by omega) fun m' h1 h2 ↦ hGm _ m' h1 h2
+  have hc1 : r.who m ≠ th i → CtrUp r ctr a (m + 1) := fun hw ↦ (hG (m + 1) (by omega) le_rfl fun m' h1 h2 ↦ by
     rcases Nat.lt_or_ge m' m with h' | h'
     · exact hGm _ m' h1 h'
     · obtain rfl : m' = m := by omega

@@ -41,8 +41,9 @@ stop entry; or on a path not walked, since `n₀`, not back yet (`WPos.drain`, `
 def WLater (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv : BitVec 64) (Bo : BitVec 64 → Prop)
     (i m : Nat) : Prop :=
   (∃ n t₀, n ≤ m ∧ (r.s n).thr i = some t₀ ∧ AtDrain k sp p (view t₀.st ((r.s n).view (arch lib Call Spawn) i)) ∧
-    Arr r i n ∧ ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') ∨
-  (∃ t, (r.s m).thr i = some t ∧ t.mode = .run ∧ WReg k sp p 205 t.st ∧ RetFrom k r p sp i m) ∨
+    FirstArr k r p sp cura q56 i n ∧
+    ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') ∨
+  (∃ t, (r.s m).thr i = some t ∧ t.mode = .run ∧ WReg k sp p 205 t.st ∧ RetFrom k r p sp cura q56 i m) ∨
   (∃ n₀, n₀ ≤ m ∧ StopAt r i n₀) ∨
   (∃ n₀, n₀ ≤ m ∧ OffFrom k r p sp cura q56 cv Bo i n₀ ∧ ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m')
 
@@ -75,7 +76,7 @@ theorem wpos_foot {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     exact .inl ((foot_join hsys hsp hp hl201 hnw ht hr hw hmE hb
       (fun q h ↦ h.elim .inl fun h ↦ .inr (.inl h)) fun q h ↦ .inr (.inr h)).mono (fun _ h ↦ h)
       fun _ h ↦ .inr (.inr h))
-  | into t s mid ht hr hat hs _ hb _ _ =>
+  | into t s mid _ ht hr hat hs _ hb _ _ _ _ _ =>
     exact .inl ((foot_seg hsys hsp ht hr hat hs hb (fun q h ↦ .inl h) fun q h ↦ .inl h).mono (fun _ h ↦ h)
       fun _ h ↦ .inl h)
   | drain n t₀ hnm ht₀ _ hd har _ _ _ hne _ _ _ => exact .inr (.inl ⟨n, t₀, hnm, ht₀, hd, har, hne⟩)
