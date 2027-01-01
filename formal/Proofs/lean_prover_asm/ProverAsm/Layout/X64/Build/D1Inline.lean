@@ -12,7 +12,7 @@ public import ProverX64V3Clmul.Pool.GPowers.Seed
 From the tasks' loop's head (`c377`) at task `t` (ghost 93), the words `[0, min (4096 t) n)` of `g_powers`' buffer
 (ghost 22, `n` words, ghost 26) hold `gWord` (`Done`). A task computes its seed `g^(4096 t)` by square-and-multiply
 (`c436`, `c444`) and writes its chunk's words (`c466`, `c479`, `c501`); the last task ends at `split_stack`'s start
-(`c339`) with every word written.
+(`c339F`) with every word written.
 
 With `n = 0` the task count RBX is `0` and the loop runs `2^64` turns, each with an empty chunk (`ChunkAt`'s second
 case), so the facts carry `t < 2^64` and either `t < ⌈n / 4096⌉` or `n = 0`.
@@ -227,10 +227,10 @@ theorem inline_next (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveB
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 A
       (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Q g d) g st)
     (hAr : A.rs = rsD ++ rA) (hAa : A.aliases = aliasD) (hBr : B.rs = rsD ++ rB) (hBa : B.aliases = aliasD)
-    (hBb : B.bounds = boundsD ++ xb) (hAd : A.dirty = dirtyD) (hBd : B.dirty = dirtyD)
+    (hBb : B.bounds = boundsD ++ xb) (hAd : A.dirty = dirtyFD) (hBd : B.dirty = dirtyFD)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hpc : st1.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} (hσ : ∀ q ∈ σ, 93 ≤ q.1)
-    (hok : edgeOk2 σ A B rD S' (limI A) = true) (hcv : (A.dirty ++ dirtyD).all (covered σ [] A B) = true)
+    (hok : edgeOk2 σ A B rD S' (limI A) = true) (hcv : (A.dirty ++ dirtyFD).all (covered σ [] A B) = true)
     (hw : writesWithin S' [(rD, 0, sizeAt A.toCut rD)] = true)
     (hbuf : ∀ q, InLim (A.envAt k g st.data) [(rD, 0, sizeAt A.toCut rD)] q →
       InRange (g 22) (8 * (g 26).toNat) q)
@@ -551,7 +551,7 @@ theorem c479_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
         (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Unr t (j + 1) g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377
         (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ TaskAt (t + 1) g d) g st2) ∨
-      (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
+      (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F
         (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Done g d (nOf g)) g st2)) st := by
   obtain ⟨hP, ht64, h93, htN, h100, h101, hjr, h103, h96, h104, h105, hD⟩ := hA.p
   obtain ⟨⟨⟨hB, σr, -, hbf⟩, -⟩, -, h87⟩ := id hP
@@ -657,7 +657,7 @@ theorem c479_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     simp only [decide_eq_true_eq, Bool.not_eq_false'] at hc1' hc2 hc3'
     have hlast : t + 1 = nTasks (nOf g) := by rw [Nat.mod_eq_of_lt (by omega)] at hc1'; exact hc1'
     have hjL : j + 1 = lenOf (nOf g) t := by omega
-    refine .done _ (.inr (.inr (.inr ⟨_, inline_next (A := c479) (B := c339) (rA := [(103, 8)]) (rB := [])
+    refine .done _ (.inr (.inr (.inr ⟨_, inline_next (A := c479) (B := c339F) (rA := [(103, 8)]) (rB := [])
       (xb := []) (S' := w479.S1) (σ := []) h hS8 hA rfl rfl (List.append_nil _).symm rfl
       (List.append_nil _).symm rfl rfl hm hpc (by decide) k1.1 k1.2 hw hbuf (fresh2_none (by decide))
       (fun _ h => by cases h) fun _ => ?_⟩)))
@@ -763,7 +763,7 @@ theorem c501_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
         (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Unr t (j + 4) g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377
         (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ TaskAt (t + 1) g d) g st2) ∨
-      (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
+      (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F
         (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Done g d (nOf g)) g st2)) st := by
   obtain ⟨hP, ht64, h93, htN, h100, h101, hjL, hjm, h103, h96, h106, hD⟩ := hA.p
   obtain ⟨⟨⟨hB, σr, -, hbf⟩, -⟩, -, h87⟩ := id hP
@@ -870,7 +870,7 @@ theorem c501_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     rw [not_eval, hend] at hc'
     simp only [decide_eq_true_eq, Bool.not_eq_false'] at hc1' hc'
     have hlast : t + 1 = nTasks (nOf g) := by rw [Nat.mod_eq_of_lt (by omega)] at hc1'; exact hc1'
-    refine .done _ (.inr (.inr ⟨_, inline_next (A := c501) (B := c339) (rA := [(103, 32)]) (rB := []) (xb := [])
+    refine .done _ (.inr (.inr ⟨_, inline_next (A := c501) (B := c339F) (rA := [(103, 32)]) (rB := []) (xb := [])
       (S' := w501.S1) (σ := []) h hS8 hA rfl rfl (List.append_nil _).symm rfl
       (List.append_nil _).symm rfl rfl hm hpc (by decide) k1.1 k1.2 hw hbuf (fresh2_none (by decide))
       (fun _ h => by cases h) fun _ => ?_⟩))
@@ -914,7 +914,7 @@ theorem c466_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
         (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Unr t 0 g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377
         (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ TaskAt (t + 1) g d) g st2) ∨
-      (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
+      (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F
         (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Done g d (nOf g)) g st2)) st := by
   obtain ⟨hP, ht64, h93, hcase, hD⟩ := hA.p
   obtain ⟨⟨⟨hB, σr, -, hbf⟩, -⟩, -, h87⟩ := id hP
@@ -995,7 +995,7 @@ theorem c466_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
   · -- an empty chunk, the last task
     obtain ⟨hm, ⟨-, hc, -⟩, hpc⟩ := hl
     have hn0 := noTask hc
-    exact .done _ (.inr (.inr (.inr ⟨_, inline_next (A := c466) (B := c339) (rA := []) (rB := []) (xb := [])
+    exact .done _ (.inr (.inr (.inr ⟨_, inline_next (A := c466) (B := c339F) (rA := []) (rB := []) (xb := [])
       (S' := w466.S0) (σ := []) h hS8 hA (List.append_nil _).symm rfl (List.append_nil _).symm rfl
       (List.append_nil _).symm rfl rfl hm hpc (by decide) k0.1 k0.2 (hw0 m0') hbuf (fresh2_none (by decide))
       (fun _ h => by cases h) fun _ => done0 rfl hn0 (Nat.le_refl _)⟩)))
@@ -1531,7 +1531,7 @@ theorem c377_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
   have to436 : ∀ {σ : List (Nat × Sym)} {S' : SState} {st' : MachineState},
       (σ = σNo436 ∧ ¬ t < nTasks (nOf g) ∨ σ = σT436 ∧ t < nTasks (nOf g)) → Match env S' st'.data →
       st'.pc = Host.addrOf (k + c436.i) → S'.mem = [] → edgeOk2 σ c377 c436 rD S' (limI c377) = true →
-      (c377.dirty ++ dirtyD).all (covered σ [] c377 c436) = true → (4096 * t) % 2 ^ 64 ≠ 0 →
+      (c377.dirty ++ dirtyFD).all (covered σ [] c377 c436) = true → (4096 * t) % 2 ^ 64 ≠ 0 →
       Eventually (step1 Host.exe) (fun st2 =>
         (∃ e g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c436
           (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Sd t e g d) g st2) ∨
@@ -1560,7 +1560,7 @@ theorem c377_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
   have to466 : ∀ {σ : List (Nat × Sym)} {S' : SState} {st' : MachineState},
       (σ = σNo466 ∧ ¬ t < nTasks (nOf g) ∨ σ = σT466 ∧ t < nTasks (nOf g)) → Match env S' st'.data →
       st'.pc = Host.addrOf (k + c466.i) → S'.mem = [] → edgeOk2 σ c377 c466 rD S' (limI c377) = true →
-      (c377.dirty ++ dirtyD).all (covered σ [] c377 c466) = true → (4096 * t) % 2 ^ 64 = 0 →
+      (c377.dirty ++ dirtyFD).all (covered σ [] c377 c466) = true → (4096 * t) % 2 ^ 64 = 0 →
       Eventually (step1 Host.exe) (fun st2 =>
         (∃ e g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c436
           (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Sd t e g d) g st2) ∨

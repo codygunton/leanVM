@@ -152,7 +152,7 @@ What the theorem claims besides (not premises; the states are not checked):
 
 - Eventually (step1 exe) (fun st => st.pc = addrOf (k + 339) ∧ At339 I rt T pool wp cell tb sc line σ a n (fun m m' => a.At proveBuildLoc m m'.dmem) m st.data ∨ FailStop st ∨ ColdAt I rt σ tb sc.off line m ∧ ColdEndStop rt Si tb sc.off …
 
-Open in the proof (drafts/targets/FAULTFIX.md, C7.02 on the cold route): the proved form is `FirstPowersHeap` on the cold route (main's `first_powers_cold`, the draft's `firstPowersHeap_cold`), with `a.HeapAt` in the place of `a.At` at 339. The frame part of `a.At`, `LayoutAt m'.dmem (frameAt m 2432) a.layout`, is open: true by the pinned assembly (no store to 2432..2639 of the frame before 339), but main's cuts from 118 to 339 mark the whole frame dirty (`dirtyB`), and narrowing it for every cut on both routes is a separate walk job. The ready route and the start with `TOPOLOGY` not set are not proved either.
+Proved (the draft's `firstPowers`): the ready route from main's `first_powers_ready`, the cold route with `TOPOLOGY` set from main's `first_powers_cold_at`; the frame part of `a.At`, `LayoutAt m'.dmem (frameAt m 2432) a.layout`, from D1's cuts, which keep the layout's 208 bytes (`dirtyF`, `c339F`, `layout339`). Open: the start with `TOPOLOGY` not set (lane B's `TopologyInitEnd`).
 -/
 
 def w3C702 : Row := Row.gid {
