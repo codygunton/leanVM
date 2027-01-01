@@ -410,7 +410,7 @@ end
 /-- **There is such a state**: on the host `hostS` (`Place/Stand.lean`) the facts that `products_pre_two` takes hold. -/
 theorem products_two : ∃ (_ : Kraken.Labels) (_ : End) (G C : Label → Nat), ∀ S ≤ 65536,
     ProductsPre rtProd S sProd 2 pE wE cellW (scW C) argsP (mProd G C) := by
-  letI : Kraken.Labels := @instLabelsOfHost ProverAsm.Witness.Place.Stand.hostS
+  let : Kraken.Labels := @instLabelsOfHost ProverAsm.Witness.Place.Stand.hostS
   obtain ⟨_⟩ := end_exists
   exact ⟨inferInstance, inferInstance, _, _, fun _ hS => products_pre_two ProverAsm.Witness.Place.Stand.factsS
     ProverAsm.Witness.Place.Stand.threadsS hS⟩
