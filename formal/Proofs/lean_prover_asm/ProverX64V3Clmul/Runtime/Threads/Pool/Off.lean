@@ -1600,6 +1600,31 @@ end StartTail
 
 /-! ## `WorkerHyp.off` from the worker's start -/
 
+/-- **A function with a label is placed once**: its label at `j` is the first of its name in the program, at
+`k + j` for every placement `k`. -/
+theorem placed_eq_of_label {F : List Directive} {j : Nat}
+    (hj : (F[j]?.any fun | .label _ => true | _ => false) = true) {k k' : Nat}
+    (hp : Placed F k) (hp' : Placed F k') : k' = k := by
+  cases hd : F[j]? with
+  | none => simp [hd] at hj
+  | some d =>
+    obtain ⟨hjl, hjF⟩ := List.getElem?_eq_some_iff.mp hd
+    have h := hp.2 j hjl
+    have h' := hp'.2 j hjl
+    rw [hjF] at h h'
+    cases d with
+    | label l =>
+      simp only [labelFirst] at h h'
+      rw [h] at h'
+      have := Option.some.inj h'
+      omega
+    | _ => simp [hd] at hj
+
+/-- **The loop is placed once** (its code opens with its function's label). -/
+theorem loop_placed_eq {k k' : Nat} (hp : Placed Closure0Closure1Closure12.code k)
+    (hp' : Placed Closure0Closure1Closure12.code k') : k' = k :=
+  placed_eq_of_label (j := 0) (by decide +kernel) hp hp'
+
 /-- Thread `i` stands at `n` at an end of its start (`StartEnd`), running. -/
 def StartEndAt (r : Run (arch lib Call Spawn)) (i : Nat) (sp0 tb p wp t : BitVec 64) (x0 num n : Nat) : Prop :=
   ∃ t', (r.s n).thr i = some t' ∧ t'.mode = .run ∧ Start.StartEnd sp0 tb p wp t x0 num (view t'.st (Vw r i n))
@@ -1618,15 +1643,14 @@ def RefusedOff (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (p : BitVec 6
 
 /-- **`WorkerHyp.off` from the worker's start** (`OffFrom`'s first case, `n₀ = 0`): by `StartOff`, its loop RSP
 `sp0 − 376` = `sp`; the start's end at the generation load (51) goes back to 55 or 195 (`SPos`), an allocation's
-failure is a stop entry, a refused start is `RefusedOff`. The loop is placed once (`hk`), and no label is at a stop
-entry (`LabelsAlone`). -/
+failure is a stop entry, a refused start is `RefusedOff`. The loop is placed once (`loop_placed_eq`), and no label is
+at a stop entry (`LabelsAlone`). -/
 theorem worker_off_start {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp p : BitVec 64}
     (hp : Placed Closure0Closure1Closure12.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hnw : NoWrap p poolBytes) (hnf : (wframe sp).toNat + 80 ≤ 2 ^ 64) (hap : Apart (wframe sp) 80 p poolBytes)
     (hframe : ∀ m, ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
     (hmapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80) (hmapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
-    (hk : ∀ k', Placed Closure0Closure1Closure12.code k' → k' = k)
     (hst0 : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels)
     {sp0 tb wp t : BitVec 64} {x0 num n_s : Nat} (hso : StartOff r p i sp0 tb wp t x0 num n_s)
     (hsp0 : sp0 - 376#64 = sp) (hpc : StartPcOff k r i sp0 tb p wp t x0 num n_s) (href : RefusedOff k r i p) :
@@ -1669,7 +1693,7 @@ theorem worker_off_start {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp
         exact absurd hbp (not_back_stop hp hst0 hstop)
       · exact absurd ⟨t', ht', hstop⟩ (hst n₁ h)
     | ready code at_ rsp pool =>
-      rw [hk _ code] at at_
+      rw [loop_placed_eq hp code] at at_
       have h0 : SPos k r i sp p n₁ := .l51 t' ht' hr' ⟨at_, rsp.trans hsp0, pool⟩
       have hb1 : ¬ Back k r i n₁ := fun ⟨t'', ht'', hbp⟩ ↦ by
         rw [ht'] at ht''; cases ht''
