@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Last
+import ProverAsm.Bus.X64.Balance.Length
 public import ProverAsm.Bus.X64.Balance.Drops
 public import ProverAsm.Bus.X64.Balance.BackWalks
 import all ProverAsm.Bus.X64.Balance.BackWalks
@@ -621,14 +622,14 @@ theorem check_step (hS : 2464 ≤ c.S) (hp : Placed balanceCode k) (hE : AtEntry
       (rg (r := .r13) (x := .var 20) (by decide +kernel)).trans h.r13, by rw [rg (r := .r14) (x := .var 21) (by decide +kernel)]; exact h.r14, by rw [rg (r := .rbp) (x := .var 19) (by decide +kernel)]; exact h.rbp,
       eqs.wordAt h.weightsCap, eqs.wordAt h.slots⟩⟩
 
-/-- **From the end of the share's loop to the function's return** (directives 5907 to 5980), or a refused allocation. `s0` is the entry of `prove_balance`, `k` its code's place. `hl`: the proof so far is not so long. -/
+/-- **From the end of the share's loop to the function's return** (directives 5907 to 5980), or a refused allocation. `s0` is the entry of `prove_balance`, `k` its code's place. -/
 theorem folded_step {S0 Sw : Nat} {offS : Nat} {s0 : MachineState} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed balanceCode k) (hS : busStack S0 ≤ c.S) (hE : AtEntry c) {σ' : RtState} {wb sb : BitVec 64} {ws ss : Array E}
-    (h : AtFolded c F z Fs Cs wb sb pv s ws ss sp bytes σ' lines st.data) (hl : (c.a.ps.proof ++ bytes).length < 2 ^ 61) (hpc : st.pc = Host.addrOf (k + 5907)) (hr : Reaches s0 st) :
+    (h : AtFolded c F z Fs Cs wb sb pv s ws ss sp bytes σ' lines st.data) (hpc : st.pc = Host.addrOf (k + 5907)) (hr : Reaches s0 st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ pv' sp' bytes' σ'', AtReturn c z Fs Cs pv' s sp' bytes' σ'' st') ∨ BalanceRefused k s0 st') st := by
   have hS1 : S0 + 73728 ≤ c.S := hS
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hfree, -⟩ := hB.contracts.1
   refine (eventually_reaches (check_step (by omega) hp hE h hpc)).bind fun st1 ⟨⟨hpc1, h1⟩, hr1⟩ ↦ ?_
-  refine (last_send hB hp hS hE h1 hl hpc1 (hr.trans hr1)).bind fun st2 h2 ↦ ?_
+  refine (last_send hB hp hS hE h1 (hE.short_share (r := 4) le_rfl h.share.walked) hpc1 (hr.trans hr1)).bind fun st2 h2 ↦ ?_
   rcases h2 with ⟨hpc2, pv', sp', bytes', σ'', h2⟩ | h2
   · exact (return_step hfree (by omega) hp hE h2 hpc2).mono fun st' ⟨σ3, h3⟩ ↦ .inl ⟨pv', sp', bytes', σ3, h3⟩
   · exact .done _ (.inr h2)
