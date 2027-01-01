@@ -14,7 +14,7 @@ The fields and what checks them:
 - `shim`, `body`, `code` (`Placed` of `leanvm_prover_prove` and of `prove_execution`, `CodePlaced commitCode`): the placements.
 - `abi` (`EntryPre S0 Sw n 1 x R σ0.own buf cap init ra`): RSP modulo 16, DF, the input (`InputAt`, decoded from RDI), `ValidInput`.
 - `image` (`CallImage`), `runtime` (`RuntimeAt`), `stack`, `space`, `bcmp` (`BcmpSpecDf`), `witness` (the executor's run of `x`): no check written, or a model choice or a contract.
-- the arm `admitted` (`HoleUnmapped init.dmem`, `WarmPre`): the hole is checked; `WarmPre` has no check written.
+- `hole` (`HoleUnmapped init.dmem`): checked. The arm `admitted` (`WarmPre`): no check written.
 
 The text's claims (`jointRun`, `JointRoutes`) are conclusions: the record's three calls are not stops of this row.
 -/
@@ -32,11 +32,11 @@ def rowC5_08 : Row :=
       [ ProverX64V3Clmul.Runtime.RealRun.placedAt "+ JointCall.shim: Placed LeanvmProverProve.code ke" "call" ProverX64V3Clmul.Prove.LeanvmProverProve.code,
         ProverX64V3Clmul.Runtime.RealRun.placedAt "+ JointCall.body: Placed CpuProveExecution.code k" "call" ProverX64V3Clmul.Prove.CpuProveExecution.code,
         { codePlaced with name := "+ JointCall.code: CodePlaced commitCode" },
-        ⟨"+ JointCall.abi: RSP ≡ 8 mod 16", ["call"], fun c ↦ c.at "call" fun s ↦ (verdictOf ((s.reg .rsp).toNat % 16 == 8) s!"rsp = {(s.reg .rsp).toNat}", "")⟩,
-        ⟨"+ JointCall.abi: DF clear", ["call"], fun c ↦ c.at "call" fun s ↦ (verdictOf (dfB s) "DF set", "")⟩,
+        { name := "+ JointCall.abi: RSP ≡ 8 mod 16", stops := ["call"], check := fun c ↦ c.at "call" fun s ↦ (verdictOf ((s.reg .rsp).toNat % 16 == 8) s!"rsp = {(s.reg .rsp).toNat}", "") },
+        { name := "+ JointCall.abi: DF clear", stops := ["call"], check := fun c ↦ c.at "call" fun s ↦ (verdictOf (dfB s) "DF set", "") },
         onInput "+ JointCall.abi: InputAt R m0 rdi x (inputAtB)" fun s D ↦ inputAtB s (s.reg .rdi) D,
         onInput "+ JointCall.valid: ValidInput x, 1 ≤ x.rho ≤ 4 (validInputB)" fun _ D ↦ validInputB D.x && decide (1 ≤ D.x.rho) && decide (D.x.rho ≤ 4),
-        ⟨"+ JointCall.admitted: HoleUnmapped init.dmem", ["call"], fun c ↦ c.at "call" fun s ↦ (verdictOf (fits s.dataRegions && holeB s) "a data region meets the hole", "")⟩,
+        { name := "+ JointCall.hole: HoleUnmapped init.dmem", stops := ["call"], check := fun c ↦ c.at "call" fun s ↦ (verdictOf (fits s.dataRegions && holeB s) "a data region meets the hole", "") },
         .notChecked "+ JointCall.image: CallImage proveImage σ0 tb o n 1 R buf cap init" "check not written (LinkOk, FileAt, LoaderAt, HeldApart)",
         .notChecked "+ JointCall.runtime: RuntimeAt rt σ0 tb cell o S0 Sw init σ0.own" "check not written",
         .notChecked "+ JointCall.admitted: WarmPre proveImage …" "check not written (the warm entry: M, P and the pool's state)",

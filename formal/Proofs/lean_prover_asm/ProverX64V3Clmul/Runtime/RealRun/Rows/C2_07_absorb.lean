@@ -68,7 +68,7 @@ def rowC2_07_absorb : Row :=
       .notChecked "CallocSpec" "a contract over all states",
       .notChecked "MemsetSpec" "a contract over all states",
       .notChecked "MemcpySpec" "a contract over all states",
-      rtPreK s_f "pre.AbsorbPre.RtPre",
+      rtPreK s_f "pre.AbsorbPre.RtPre" 0 (absorbStack libStackW2),
       dfK s_f "pre.AbsorbPre.df",
       atStop s_f "pre.AbsorbPre.eq_hMod" (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 8)) fun s ↦ s!"rsp {s.reg .rsp}",
       builderAtK s_f "pre.AbsorbPre.BuilderAt" (·.reg .rdi),

@@ -66,13 +66,12 @@ def rowC1_01_delayedSum : Row :=
       pre "c2:RowPre",
       { name := "c2:AtFold", stops := [m1, fold, next]
         check := fun c ↦ c.at m1 fun s1 ↦ c.at fold fun s ↦ c.at next fun s' ↦ c.onHost fun h ↦ letI : Host := h
-          let ss := (if 2 ≤ (rowCtxOf s1).R then [s, s'] else [s]).map fun s ↦ s.keepRseq s1
-          match placeOf code with
-          | some k =>
-            match ss.find? fun s ↦ !(fits s1.dataRegions && atFoldB s1 s k) with
-            | some s => (.fails (rowWhy s1 s k false), "")
-            | none => (.holds, s!"the rows {ss.map fun s ↦ (s.reg .rcx).toNat} of {(rowCtxOf s1).R}")
-          | none => (.fails "not placed", "") }] }
+          let answer := fun (ss : List Stop) ↦ match placeOf code with
+            | some k => match ss.find? fun s ↦ !(fits s1.dataRegions && atFoldB s1 s k) with
+              | some s => ((.fails (rowWhy s1 s k false), "") : Verdict × String)
+              | none => (.holds, s!"the rows {ss.map fun s ↦ (s.reg .rcx).toNat} of {(rowCtxOf s1).R}")
+            | none => (.fails "not placed", "")
+          s.offRseq s1 fun s ↦ if 2 ≤ (rowCtxOf s1).R then s'.offRseq s1 fun s' ↦ answer [s, s'] else answer [s] }] }
 
 end
 
