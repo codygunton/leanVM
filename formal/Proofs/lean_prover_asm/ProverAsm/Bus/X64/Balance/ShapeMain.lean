@@ -29,11 +29,28 @@ theorem add_sub_add (x a b : BitVec 64) : x + a - (x + b) = a - b := by
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {n : Nat}
 
-/-- **From the layouts** (`cL 2`): the shapes' panics, `c432` with no blocks, `c107` or `c93`. -/
+/-- **The layouts' shapes**: the two tests whose panics the code has at 1288 and 1305. -/
+theorem shapes_ok [Kraken.Labels] {A : Cut2} {d : MachineData} {g : Nat → BitVec 64} (h : PLy rt σ0 m0 a n 3 g d) (hb : LayoutBounded a.L) :
+    (SBool.not (.cmp .eq .W64 (.var 45) (.var 49))).eval (A.envAt k g d) = false ∧
+      (SBool.and (.not (.cmp .ult .W64 (.var 53) (.var 45))) (.not (.cmp .eq .W64 (.var 53) (.var 45)))).eval (A.envAt k g d) = false := by
+  obtain ⟨σ, ⟨-, -, -, -, -, -, -, -, -, -, hl⟩, -⟩ := h
+  have e0 : (g 45).toNat = _ := (hl 0 (by decide)).2.2.1
+  have e1 : (g 49).toNat = _ := (hl 1 (by decide)).2.2.1
+  have e2 : (g 53).toNat = _ := (hl 2 (by decide)).2.2.1
+  obtain ⟨-, -, -, -, -, -, h1, h2, -⟩ := hb
+  have h45 : g 45 = g 49 := BitVec.eq_of_toNat_eq (e0.trans (h1.symm.trans e1.symm))
+  have h53 : (g 53).toNat ≤ (g 45).toNat := by rw [e2, e0]; exact h2
+  simp only [SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq, Sym.eval]
+  show (!g 45 == g 49) = false ∧ (!(g 53).ult (g 45) && !g 53 == g 45) = false
+  refine ⟨by simp [h45], ?_⟩
+  rcases Nat.lt_or_eq_of_le h53 with h | h
+  · simp [BitVec.ult, h]
+  · simp [BitVec.eq_of_toNat_eq h]
+/-- **From the layouts** (`cL 2`): `c432` with no blocks, `c107` or `c93`. The shapes' panics are not reached. -/
 theorem stepL2 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cL 2) (PLy rt σ0 m0 a n 3) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c432 (P432 rt σ0 m0 a (ShQ a) n) g' st' (rtRel σ0.own)) ∨
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c107 (PSh rt σ0 m0 a n (E107 a)) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c93 (PSh rt σ0 m0 a n (E93 a)) g' st' (rtRel σ0.own)) st := by
@@ -50,19 +67,17 @@ theorem stepL2 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
   have hN0 := fits h (l := 0) (by decide)
   have hN1 := fits h (l := 1) (by decide)
   refine At2.walk hp hA (cuts := cutsSh) (jt := jumpTargets) wL2 ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, fun st' hl => ?_, fun st' hl => ?_, fun st' hl => ?_,
+    ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_, fun st' hl => ?_, fun st' hl => ?_, fun st' hl => ?_,
       trivial⟩
-  · obtain ⟨⟨d, hd, hs⟩, hrsp⟩ := stop_of_leafOk s0
-    exact (stop_leaf hp hA rfl hm hrsp hd (by rw [hs] at hpc; exact hpc)).mono fun _ h => .inl h
-  · obtain ⟨⟨d, hd, hs⟩, hrsp⟩ := stop_of_leafOk s1
-    exact (stop_leaf hp hA rfl hm hrsp hd (by rw [hs] at hpc; exact hpc)).mono fun _ h => .inl h
+  · exact absurd ((shapes_ok (k := k) (A := cL 2) hA.p h.bounded).1.symm.trans hc.1) (by decide)
+  · exact absurd ((shapes_ok (k := k) (A := cL 2) hA.p h.bounded).2.symm.trans hc.1) (by decide)
   · have hA' : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cL 2) (PSh rt σ0 m0 a n fun _ => True) g st (rtRel σ0.own) :=
       { hA with p := ⟨hA.p, shapeQ_of hl.2.1.2.2.2.1 hl.2.1.2.2.1, trivial⟩ }
     have z8 : g 8 = 0#64 := by simpa using zero_cond hl.2.1.1
     have z3 : g 3 = 0#64 := by simpa using zero_cond hl.2.1.2.1
     have n0 : (sideBs a 0).length = 0 := ofNat_inj (hN0 _ (le_refl _)) (by decide) (g3.symm.trans z3)
     have n1 : (sideBs a 1).length = 0 := hend.mp (by rw [z8]; simp)
-    refine .done _ (.inr (.inl (to432 h hS hA' (rest := []) (by simp [cL]) rfl e2 hl fun l hl b hb => ?_)))
+    refine .done _ (.inl (to432 h hS hA' (rest := []) (by simp [cL]) rfl e2 hl fun l hl b hb => ?_))
     rcases (show l = 0 ∨ l = 1 by omega) with rfl | rfl
     · rw [List.length_eq_zero_iff.mp n0] at hb; cases hb
     · rw [List.length_eq_zero_iff.mp n1] at hb; cases hb
@@ -80,9 +95,9 @@ theorem stepL2 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
     obtain ⟨hrsB, halB, -, -, hbB, hroB, hbornB, -, -, htB⟩ := c107_facts
     have g2' : gOf (sigmaOf (cL 2) c107 _) ((cL 2).envAt k g st.data) 2 = sideP m0 1 + BitVec.ofNat 64 0 :=
       (gOf_78 (edgeSh_78 e3) _ (by decide)).trans (by show g 2 = _; rw [g2]; exact (BitVec.add_zero _).symm)
-    exact .done _ (.inr (.inr (.inl ⟨_, sh_edge h hS hA' (fun h => absurd h (by decide)) e3 hl (by decide) htB hrsB
+    exact .done _ (.inr (.inl ⟨_, sh_edge h hS hA' (fun h => absurd h (by decide)) e3 hl (by decide) htB hrsB
       halB hbB hroB hbornB (.inr ⟨2, 40, 1, 0, rfl, by decide, by decide, g2', by omega,
-        fun q hq => .inr (List.mem_singleton.mp hq)⟩) ⟨n0, n1⟩⟩)))
+        fun q hq => .inr (List.mem_singleton.mp hq)⟩) ⟨n0, n1⟩⟩))
   · have hA' : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cL 2) (PSh rt σ0 m0 a n fun _ => True) g st (rtRel σ0.own) :=
       { hA with p := ⟨hA.p, shapeQ_of hl.2.1.2.2.1 hl.2.1.2.1, trivial⟩ }
     have z3 : g 3 ≠ 0#64 := by simpa using zero_cond hl.2.1.1
@@ -98,9 +113,9 @@ theorem stepL2 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
         ← BitVec.ofNat_add]
       congr 1
       omega
-    exact .done _ (.inr (.inr (.inr ⟨_, sh_edge h hS hA' (fun h => absurd h (by decide)) e4 hl (by decide) htB hrsB
+    exact .done _ (.inr (.inr ⟨_, sh_edge h hS hA' (fun h => absurd h (by decide)) e4 hl (by decide) htB hrsB
       halB hbB hroB hbornB (.inr ⟨4, 40, 0, 0, rfl, by decide, by decide, g4', by omega,
-        fun q hq => .inr (List.mem_singleton.mp hq)⟩) ⟨n0, g78⟩⟩)))
+        fun q hq => .inr (List.mem_singleton.mp hq)⟩) ⟨n0, g78⟩⟩))
 
 omit [Host] in
 /-- `R9 - 40`, the push side's blocks after its first: `40 (n - 1)`. -/
@@ -146,6 +161,7 @@ theorem step93 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
       Wide a (jOf B.i) 1 0 (gOf σ env) := fun hok hB =>
     wide_take h hS (l := 0) (by decide) hA (rest := [(131, 8), (132, 16), (4, 40)]) (by rw [hrs]; rfl) hlab hd
       (b9 := 0) (w := 40) h9 (i0 := 0) (c := 1) (by omega) (fun m hm => ⟨16, List.mem_singleton_self _, by omega⟩)
+      (fun o ho => by obtain rfl := List.mem_singleton.mp ho; exact ⟨0, by omega, by omega⟩)
       hok hB (fun h => by rw [hflA] at h; cases h) (by simp only [doneP, ite_true]; exact wide_nil)
   have h40 := len40 h (l := 0) (by decide)
   have hks : (kS 0).eval env = BitVec.ofNat 64 (N - 1) := div40S_eval (r9m40_eval h78 hpos) (by omega)
@@ -220,6 +236,7 @@ theorem step107 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
       Wide a (jOf B.i) 0 1 (gOf σ env) := fun hok hB => by
     have := wide_take h hS (l := 1) (by decide) hA (rest := [(131, 8), (132, 16), (2, 40)]) (by rw [hrs]; rfl) hlab
       hd (b9 := 0) (w := 40) h9 (i0 := 0) (c := 1) (by omega) (fun m hm => ⟨16, List.mem_singleton_self _, by omega⟩)
+      (fun o ho => by obtain rfl := List.mem_singleton.mp ho; exact ⟨0, by omega, by omega⟩)
       hok hB (fun h => by rw [hflA] at h; cases h)
           (by simp only [doneP, Nat.one_ne_zero, ite_false, n0]; exact wide_nil)
     simpa only [doneP, Nat.one_ne_zero, ite_false, n0] using this
@@ -282,7 +299,7 @@ theorem step271 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
   have W : ∀ {B : Cut2} {σ : List (Nat × Sym)}, maxOk c271 B σ [] = true → (jOf B.i).isEmpty = false →
       Wide a (jOf B.i) (doneP a 1 j0).1 (doneP a 1 j0).2 (gOf σ env) := fun hok hB =>
     wide_step hok hB (fun h => by rw [hflA] at h; cases h) (by rw [hjA]; exact hW)
-      fun l i hi => .inl (by simpa only [doneP, Nat.one_ne_zero, ite_false] using hi)
+      (fun l i hi => .inl (by simpa only [doneP, Nat.one_ne_zero, ite_false] using hi)) fun _ ho => absurd ho List.not_mem_nil
   have hst : Start m0 1 j0 g := .inr ⟨rfl, h139⟩
   have hk : ∀ {gs : List (Nat × Sym)}, 1 = 1 → (139, Sym.var 139) ∈ gs ++ k139 := fun _ =>
     List.mem_append_right _ List.mem_cons_self
@@ -307,7 +324,7 @@ theorem step271 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
 /-- The check (429) to `c432`, or a panic. -/
 abbrev To432 (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (a : BalanceArgs) (m0 : MachineData)
     (n : Nat) (st' : MachineState) : Prop :=
-  AtStop st' ∨ ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c432 (P432 rt σ0 m0 a (ShQ a) n) g' st' (rtRel σ0.own)
+  ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c432 (P432 rt σ0 m0 a (ShQ a) n) g' st' (rtRel σ0.own)
 
 /-- **From the pull side's loops** (`c271`) to `c432`. -/
 theorem from271 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
@@ -338,9 +355,8 @@ theorem shape_run (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : f
       | .inl ⟨_, h2⟩ => h429 _ _ h2
       | .inr ⟨_, h2⟩ => from271 hp h hS h2
   refine Eventually.bind (stepL2 hp h hS hA) fun st1 h1 => ?_
-  rcases h1 with h1 | h1 | ⟨g1, h1⟩ | ⟨g1, h1⟩
-  · exact .done _ (.inl h1)
-  · exact .done _ (.inr h1)
+  rcases h1 with h1 | ⟨g1, h1⟩ | ⟨g1, h1⟩
+  · exact .done _ h1
   · refine Eventually.bind (step107 hp h hS h1) fun st2 h2 => ?_
     rcases h2 with ⟨_, h2⟩ | ⟨_, h2⟩
     · exact h429 _ _ h2

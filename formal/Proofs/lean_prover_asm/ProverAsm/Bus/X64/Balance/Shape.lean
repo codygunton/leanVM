@@ -64,7 +64,7 @@ def shCut (i : Nat) (win : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (vreg
   regs := keepR ++ regs
   vregs := vregs
   words := shW
-  dirty := dirtyF
+  dirty := dirtyE
   bounds := [alignFact 8 16]
   aliases := aliL ++ al
   labels := labsF
@@ -123,7 +123,7 @@ def c429 : Cut2 where
   rs := rsF
   regs := keepR ++ [(.rsi, .var 138)]
   words := shW
-  dirty := dirtyF
+  dirty := dirtyE
   labels := labsF
   ro := roF
 
@@ -242,13 +242,22 @@ def jOf (i : Nat) : List Nat :=
 /-- The cuts of the vector loops, where ghosts 156 to 159 hold the sign flips. -/
 def flOf (i : Nat) : Bool := i == 136 || i == 225 || i == 301 || i == 390
 
+/-- A leaf of a maximum after an edge from `A`: one of `A`'s maxima, a count at an offset of `os` of region 9, or a number
+of at most 16. -/
+def leafLe (A : Cut2) (os : List Nat) : Sym → Bool
+  | .var j => (jOf A.i).contains j
+  | .load 9 o 8 => os.contains o
+  | .lit n => Nat.ble n 16
+  | _ => false
+
 /-- The widest crosses an edge from `A` to `B` under `σ`: each of `A`'s maxima, and the count at `o` of region 9 for
-each `o` of `os`, is a leaf of one of `B`'s (through blends when `A`'s a vector loop's); at a vector loop's cut, each
-sign flip is `A`'s (a vector loop's) or `.LCPI332_0`'s word. -/
+each `o` of `os`, is a leaf of one of `B`'s (through blends when `A`'s a vector loop's), and `B`'s have no other leaves
+but numbers of at most 16; at a vector loop's cut, each sign flip is `A`'s (a vector loop's) or `.LCPI332_0`'s word. -/
 def maxOk (A B : Cut2) (σ : List (Nat × Sym)) (os : List Nat) : Bool :=
   ((jOf B.i).isEmpty ||
     (jOf A.i).all (fun j => (jOf B.i).any fun j' => (maxLeaves (flOf A.i) 16 (sv σ j')).contains (.var j)) &&
-      os.all fun o => (jOf B.i).any fun j' => (maxLeaves (flOf A.i) 16 (sv σ j')).contains (.load 9 o 8)) &&
+      (os.all fun o => (jOf B.i).any fun j' => (maxLeaves (flOf A.i) 16 (sv σ j')).contains (.load 9 o 8)) &&
+      (jOf B.i).all fun j' => (maxLeaves (flOf A.i) 16 (sv σ j')).all (leafLe A os)) &&
     (!flOf B.i || flips.all fun c => sv σ c == .var c && flOf A.i || sv σ c == .load 7 0 8)
 
 /-- The cuts that carry the constants `.LCPI332_0` and `.LCPI332_1` (regions 7 and 8). -/
