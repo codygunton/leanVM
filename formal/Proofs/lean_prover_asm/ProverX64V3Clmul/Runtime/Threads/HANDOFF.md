@@ -1014,10 +1014,25 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     kept bytes to `StepP` from the code's places). Next for the places: `fwalkPc` (as `Start/Frame.lean`'s `fwalk`, by
     `walk_thenPc`) and the segment lemmas on it; the loop head's `HeadPath` as said above.
   - `Pool/Off.lean` adapted to the new `StartSafeAt` (its two `rcases hso.2` take `⟨⟨hq, -⟩, -⟩`).
-  - **Condition C1 (reviewer's 19th read, through Main):** `StartLibs` extends `LibContracts` (LibFix's change, not on
-    this branch yet) but keeps its own `off`, `B`, `K`. `start_safe` must UNPACK the `LibModel` premise at
+  - **Condition C1 (reviewer's 19th read, through Main):** `StartLibs` extends `LibContracts` (LibFix's change, merged at e30607aca2; not on
+    this branch before) but keeps its own `off`, `B`, `K`. `start_safe` must UNPACK the `LibModel` premise at
     `L.errnoOff` (`StartSafe`'s) to get its contracts, never take a second `StartLibs` at a free `off`, or the errno
     gap reopens. Plan the assembly so.
+  - **The places of the frame walks** (261b196e5e): `Start/Places.lean` (`startCodes`, `HeadPath`, `CodePc`);
+    `FAcc b n` now carries `CodePc s.pc`, and `fwalk` proves it by `walk_okPc` (autoParams: `code ∈ startCodes` by
+    `simp [startCodes]`, the start not a cut by `decide`), so every segment of `thread_start`, `lazy_init`, the hooks
+    and the shim's loop has its places. The loop head keeps `FAccR`/`fwalkAcc` (no places): `HeadPath` is open. Still
+    without places: `ShSegs`' `shHead_run` (`walk_thenAcc` directly), `OnceSegs` (`OAcc`, `CAcc`).
+  - **LibFix merged** (e30607aca2): `StartLibs … off B K … extends LibContracts`; the read lemmas take `off`;
+    `tls_atom` takes `hE` (the `errno` word `tb + off` in `W`), `start_atom`'s `startW (tb + off)`, `free_atom`'s
+    `hne : ¬ AllocPc A (label! A.free)`. **Open consequence:** the `errno` word `(L.tls i).1 + L.errnoOff` is written by
+    the TLS call and `StartCalls`' `pthread_setspecific`/`__cxa_thread_atexit_impl`; it is in `ThreadsOwn` but not in
+    `StartWr`/`StartKept` (unless inside `L.tls i`) nor in `StartNoRead`'s `W`. Add it to those (statement:
+    `StartWr` is in `StartSafe`, Main's word) before the calls are lifted.
+  - **`StartEnd.ready` gives the loop's way-back registers** (c793c71dd3, `PoolOff4`'s request for `WRegs`): `rbx`
+    (`syscall`), `rbp` (`__errno_location`), `df`, `w16` (`CURRENT`'s address at `sp - 376 + 16`), `w56` (`3 * num`
+    at `sp - 376 + 56`); the row checks them (`readyB`). The row's `ErrnoCalls` key is renamed `LibModel`; `run.py
+    complete` still reports the old key (its key reader was not rebuilt here).
   - **Left, in order:** the places of the walks (above); the composition `start_safe` from `spos_upto`, `call_upto`
     (each `StartCalls` call and `free`), `count_keep` and the single steps, as `drain_safe_rd`; `Start.once_mem`,
     `Start.once_buf` from it (promised to `ThreadPool13`/`ThreadPool14`, who hold them as a premise, `hwk` of
