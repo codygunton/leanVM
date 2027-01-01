@@ -296,15 +296,25 @@ The branch is `prover-fv/worker/a/a-threads2` (from a-thstart, with a-threads me
    (`DispLay`, the loop frames apart for `hB0`/`hBc`), and thread 0's entry buffer (its site code after the bump).
 3. `hC`/`hCo`/`hCr`/`hCc`: thread 0's site code between bump and close (not walked); the workers out of `drain`:
    extend `WPos`'s `BufIn` (loop frame) to `free`/`load`/`join`/`ret` and read the footprint off each place (loop
-   frame, the pool's words at the loads, the join, the exit); `off`/`stop` need item 5.
+   frame, the pool's words at the loads, the join, the exit); `off`/`stop` need item 5. Also owed to PoolOff's
+   `worker_off`: its premise `hpark` (`ParkAt`, `Pool/Park.lean`) at 69: RSP, R14, RBX (`syscall`), RBP
+   (`__errno_location`), R13 = the word at `64(%rsp)`, the frame words `16`/`48`/`56(%rsp)`, carried through `WPos`
+   (walks keep them; `drain` keeps the callee-saved by `EndedT`, the loop frame by `W.frame` and its footprint).
+   The same fact is owed to PoolJoins' `joinsBounded_of` (a-pooljoins `956ced7839`, `Pool/Joins.lean`): `∀ n₀` at
+   69, `(∀ m' ≤ n₀, PoolAt r p T m') → ParkAt … n₀`; its other premises are `T < 2^32`, `GenSite r p` (the sites'),
+   and `ParkBack` (PoolOff's `park_back_r13` with `ParkAt`).
 4. `JoinsBounded`: as in the eighth part; needs R12/R13 across `drain` (callee-saved, `EndedT`) and the parking path.
    The loop's shape (asm 233734-234067): R13 `0` before the first load (`xorl %r13d, %r13d`); every load of the
    generation is `movq (%r14), %r12; cmpq %r13, %r12`, and only `jne` reaches the entry word's load and the join
    (`.LBB576_40`); after the exit (`lock incq 384`) and after a closed entry word (`js .LBB576_8`) comes
    `movq %r12, %r13`, so a worker joins again only on a generation value it has not joined on; the spin stores R13
    to `64(%rsp)` before the parking path. Each window's joins per worker: at most one per generation value read.
-   SPLIT OFF to worker `PoolJoins` (worktree `a-pooljoins`, `Pool/Joins.lean`): `JoinsBounded r p T` now asks the
-   bound only where `PoolAt` has held up to the moment (`worker_step` takes the history).
+   DONE by worker `PoolJoins` (a-pooljoins `956ced7839`, `Pool/Joins.lean`, to land): `joinsBounded_of` proves
+   `JoinsBounded r p T` (at most four joins per worker per opening, `4 (T - 1)`; `gen_moves_between`) from
+   `T < 2^32`, `poolInv_run_loop`'s context, `GenSite r p` (OPEN, the sites': between two moves of the generation the
+   entry word was closed; thread 0 changes the entry word only to a closed value; an entry word open at the start is
+   `0`) and `∀ i, ParkBack k r p T i` (OPEN: PoolOff's theorem given `ParkAt`, which is owed here, item 3). Left:
+   wire it into `poolInv_run_loop`'s `hjb` in a module importing `Pool/Joins.lean` (Joins imports Position).
 5. SPLIT OFF to worker `PoolOff` (worktree `a-pooloff`, `Pool/Park.lean`, `Pool/Off.lean`): `worker_off` from the
    start's `StartSafeAt` and the parking path. `worker_stop` (`WorkerHyp.stop`) stays OPEN here: after a caught panic
    the worker runs std's panic and unwind code back through `drain`'s landing pads, not walked (or weaken
@@ -312,6 +322,69 @@ The branch is `prover-fv/worker/a/a-threads2` (from a-thstart, with a-threads me
    and 69-188 (the parking path: `Arc` refcounts at asm listing lines 102/105/108, `drop_slow` 113, `ThreadId` 142,
    `Thread::new` 150, `pthread_setspecific` 157/208, the parker's `cmpxchgl` 176, the futex `syscall` 195/198,
    `lazy_init` 204) for `WorkerHyp.off`.
+
+## Step 2, eleventh part (worker `ThreadPool10`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done:**
+- **Up to the first stop** (`31195fb0a4`, Main's decision: std's unwind code is not walked): `WorkerHyp.stop` is
+  gone; `poolInv_run_loop` concludes `PoolAt r p T M` for every `M` with `NoStopBefore r T M` (no worker at a stop
+  entry before `M`); `WorkerHyp.off` asks both its clauses only while the worker has not stood at a stop entry since
+  `n₀` (agreed with PoolOff); `inv_upto`, `poolInv_upto`, `poolInv_run_workers` take a bound.
+  END SHAPES: `DrainEnds` is `Ends … AbortStop AbortStop …`: a panic's stop entry is NO end (its doc: a job whose
+  claims can panic does not meet it), an abort is. So the weakening does not weaken `DrainEnds`, but its proof now
+  needs (a) that no worker reaches a non-abort stop entry (from the claims: `StopsOk` with every stop an
+  `AbortStop`; `drain` itself), and (b) `Ends`' safety clause in the states AFTER a worker's abort stop, where the
+  pool's invariant is no longer claimed: the other threads' `drain` relies use `PoolAt`. (b) is open: walk the abort
+  paths (`handle_alloc_error` → `__rust_alloc_error_handler` → `abort`, no pool pointer), or restrict `Ends`' safety
+  to states before the first stop (a trusted change, Main's call). No row states the pool line yet.
+- **`hend`** (`96fcc4193f`): `not_joined_of_wait` (where a site's wait has ended, `exited` = the entry word's joins,
+  no worker is joined), `ended_before` (a worker's `drain` entered joined, `SafeRd` up to `b` with `F` the words, not
+  joined at `b`: it ended before `b`); `repl_worker_drain_disp` takes `F i = WordByte p`, `JoinedH` at the entry,
+  `WordsOff`, and the wait's end at `b` (`PoolAt` and `exited = joins entry`) instead of `hend`. So the window's end
+  `b` is the moment thread 0's spin (site asm 124-128) reads `exited` equal to the joins.
+- **The library's state along a run** (`b9ba764695`, `Pool/Live.lean`): `lib_run` (a fact of `Sys.lib` holds along a
+  run when every library call and every spawn keep it: instructions, flushes, sleeps leave the state),
+  `ok_run` (`ok_keep`; a spawn's `ok` a premise: `Spawn`'s contract says nothing of it), `alloc_keeps` (an allocator
+  call keeps every live block but the one `free`/`realloc` takes), `block_run`, `wordsOff_of_block` (gives
+  `WorkerHyp.lw`).
+
+**What part (4) of the tenth part now rests on** (internal premises, none in an end statement): the pool block live
+at the run's start (`Box::leak` before the first opening); `block_run`'s `hnf`: no `free`/`realloc` with the pool's
+block as RDI in the run — NOT provable from walked code: any thread's code may call `free`, so it needs a whole-program
+fact (the pointer is held only by `POOL` and the workers' closures; the program frees only blocks it owns as `Box`,
+`Vec`, `Arc`); `hnh`: library calls off the allocator keep live blocks (`MemCalls`/`TlsCalls`/`ErrnoCalls` leave
+`g`; `StartCalls`' contracts and `OthersFenced` do not say: a trusted clause or a premise); `hsp`: `Spawn` keeps live
+blocks and `ok` (its contract does not say).
+
+**Left, in order** (all internal premises):
+1. `hC`/`hCo`/`hCr`/`hCc` (in part):
+   - thread 0 between its bump and its close, `replicate`'s site (asm from 249732, `SourceReplicate.code`, opening at
+     directive 93, base R14): after `lock incq (%r14)` (98): `movabsq` R12, the wake loop over the workers' array
+     (`584(%r14)` the count, `576(%r14)` the records of 24 bytes: flag at 40, state at 32, handle at 24; the parker
+     `xchgl %eax, 40(%rsi)`, locked; `FUTEX_WAKE_PRIVATE` by `syscall` (202, 129, 1) through the GOT), then
+     `callq drain` (110: its return address on thread 0's stack), `movq 256(%r14)`, the close loop (113-117), `bzhi`,
+     the spin on `exited` (120-128). Writes: thread 0's stack (the call), the parker words (locked, so never
+     buffered), the close (entry word, locked). Reads: the pool's words 0/256/384/576/584, the records, the parker
+     words, the GOT. The array has a variable length: a loop walk (as `drain`'s claim loop), not a fixed region.
+     The `syscall` wake is `Arch.wake` (no futex contract needed for a wake: `Step.wake`).
+   - the workers out of `drain` (DONE in part, `690119a896` and the next commit, `Pool/Foot.lean`): `WPos` takes
+     `Bo` (what the off paths leave buffered; premise `OffBuf`, trivial for every byte: `offBuf_all`, which
+     `poolInv_run_loop` uses) and carries `BufIn r i m (wframe ∪ Bo)` at `free`/`load`/`join` (the join and the
+     exit drain); `free`/`into` stand at `WA` steps (`StepA` within `RW`, reads and writes the loop frame; `wsegA`).
+     `foot_seg` (segments) and `foot_load` (loads: `word_rd`, `reads_load`) give `FootAt`. LEFT: the join and the
+     exit (locked: read set of `join201`/`exit205`, writes the entry word / `exited`), `WPos.ret` (between `drain`'s
+     end and the exit the buffer still holds `drain`'s `WrD`: count the thread as in `drain` until its exit, or give
+     `ret` `WrD` as `Wo`), a `wpos_foot` over all places, `OffBuf` from PoolOff's `off_foot`, and the `hC` assembly
+     (with thread 0's part). None of a worker's loop bytes (frame, pool words) is in any `KC`/`SW` (layout).
+   - `hpark` (owed to PoolOff's `worker_off`): RSP, R14, RBX, RBP, R13 = `64(%rsp)`, frame words 16/48/56 at 69,
+     carried through `WPos` (walk leaves give them symbolically; `drain` keeps the callee-saved by `EndedT`).
+2. The window's premises at `replicate`'s site: `hm0` (the counter mapped at `a`: as `hmapE`/`hmapX`, a premise on
+   the pool's bytes); `hc0`: NOT at the bump: between the entry word's `0` landing and the bump a worker may join
+   and `lock xadd` the counter, so take `a` = the moment thread 0's `0` to the counter (128) lands (`Pool/Store.lean`
+   tracks the stores to `exited`/entry the same way), where the counter is `0`; `hJs` (no entry unmaps a job byte);
+   `DispLay` and the loop frames apart (`hB0`/`hBc`): the replicate layout; thread 0's buffer at its `drain` entry:
+   empty after the bump (locked), then only the call's return address (the wake loop's stores are locked).
+3. `JoinsBounded` (PoolJoins), `WorkerHyp.off` (PoolOff).
 
 ## Next, in the coordinator's order
 
