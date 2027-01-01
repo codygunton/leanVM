@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.At2But
 public import ProverAsm.Layout.X64.Build.Along
 public import ProverAsm.Layout.X64.Build.Walks1
 public import ProverAsm.Layout.X64.Build.Stops
@@ -262,7 +263,7 @@ theorem nS_span (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc
 omit [StopOk Stp a] in
 /-- **From the start**: `w0` reaches a stop, `cZ` (`n = 0`) or `malloc`'s call; `malloc`'s contract (with
 `Sr + 8 ≤ S` bytes of stack) returns at `cM`, with the call (`PMC`). Only the panics are asked of `Stp`. -/
-theorem c0_stepC [PanicOk Stp a] (hp : Placed code k)
+theorem c0_stepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c0 (P0 m0)
@@ -281,12 +282,12 @@ theorem c0_stepC [PanicOk Stp a] (hp : Placed code k)
   have hstk := hRt.1
   have hrs : c0.rs[0]? = some (17, 2888 + 8) := rfl
   have h0 := Fragment.region0 hA hrs m0
-  refine At2.walk (cuts := cuts1) (jt := jt) hp hA w0 ⟨trivial, trivial, rfl, trivial, trivial⟩ ?_
+  refine At2.walkB (cuts := cuts1) (jt := jt) hp hA w0 ⟨trivial, trivial, rfl, trivial, trivial⟩ ?_
   obtain ⟨r0, r3, r1⟩ := stops1_rsp
-  refine ⟨fun s hl => (panic_leaf (a := a) hp hA hrs hl.1 r0 (by decide) hl.2.2 fun hf => ?_).mono fun _ h => .inr
+  refine ⟨fun s hl => (panic_leafB (a := a) hp hA hrs hl.1 r0 (by decide) hl.2.2 fun hf => ?_).mono fun _ h => .inr
       (.inr h),
     fun st1 hl => ?_, fun st1 hl => ?_,
-    fun s hl => (panic_leaf (a := a) hp hA hrs hl.1 r3 (by decide) hl.2.2 fun hf => ?_).mono fun _ h => .inr (.inr h),
+    fun s hl => (panic_leafB (a := a) hp hA hrs hl.1 r3 (by decide) hl.2.2 fun hf => ?_).mono fun _ h => .inr (.inr h),
     trivial⟩
   · -- the memory's length is a power of two
     obtain ⟨-, ⟨hx, -⟩, -⟩ := hl
@@ -395,7 +396,7 @@ theorem c0_stepC [PanicOk Stp a] (hp : Placed code k)
 
 /-- **From the start**: `w0` reaches a stop, `cZ` (`n = 0`) or `malloc`'s call; `malloc`'s contract (with
 `Sr + 8 ≤ S` bytes of stack) returns at `cM`. -/
-theorem c0_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c0_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c0 (P0 m0)
       (startG (tb + addrOf inTaskDtpoffLabel) m0) st) :
@@ -409,7 +410,7 @@ theorem c0_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
 omit [StopOk Stp a] in
 /-- **From `malloc`'s return** (`cM`): a null block (ghost 22 `0`) comes to a failed allocation (`handle_error`, 7571),
 else `wM` reaches `cZ`. -/
-theorem cM_stepC (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cM_stepC (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cM
@@ -419,7 +420,7 @@ theorem cM_stepC (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp ce
         (PZ rt S σs k (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ (FailStop st2 ∧ g 22 = 0)) st := by
   have hrs : cM.rs[0]? = some (17, 2888 + 8) := rfl
   obtain ⟨hB, σ, hrb, hbuf⟩ := hA.p
-  refine At2.walk (cuts := cuts1) (jt := jt) hp hA wM ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkB (cuts := cuts1) (jt := jt) hp hA wM ⟨trivial, trivial, trivial⟩ ?_
   obtain ⟨-, -, r1⟩ := stops1_rsp
   refine ⟨fun s hl => ?_, fun st1 hl => ?_, trivial⟩
   · obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
@@ -428,7 +429,7 @@ theorem cM_stepC (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp ce
       simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
       show (g 22 == BitVec.ofNat 64 0) = true → _
       simp
-    exact (fail_leaf_raw (lf := ⟨[], wM.S0, _⟩) hp hA hrs hm r1 wM_fail rfl hpc).mono fun _ h => .inr ⟨h, h0⟩
+    exact (fail_leaf_rawB (lf := ⟨[], wM.S0, _⟩) hp hA hrs hm r1 wM_fail rfl hpc).mono fun _ h => .inr ⟨h, h0⟩
   obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
   obtain ⟨hok, hcov⟩ := wM_z_ok
   have hw : writesWithin wM.S1 [] = true := by
@@ -456,7 +457,7 @@ theorem cM_stepC (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp ce
     · exact freshK_step hf hf.1 fun i hi => hm.kept_ro hA.wf _ (hf.2.2.1 i hi)
 
 /-- **From `malloc`'s return** (`cM`): a null block stops (`handle_error`, 7571), else `wM` reaches `cZ`. -/
-theorem cM_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cM_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cM
@@ -470,7 +471,7 @@ omit [StopOk Stp a] in
 /-- **S1 to `cZ` with its failed allocation named**: from the start the run comes to `cZ`, or to a stop of `Stp`,
 which for a null block of `malloc` (186) gets the call (`StopOkC`), for the stage `G` that lists it. -/
 theorem s1_named {G : Stage} [StopOkC G Stp a]
-    (hG : LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit ∈ G.libs) (hp : Placed code k)
+    (hG : LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit ∈ G.libs) (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c0 (P0 m0)
@@ -500,7 +501,7 @@ theorem s1_named {G : Stage} [StopOkC G Stp a]
 /-- **`__tls_get_addr`'s call to `cT`**: from `cZ`, `wZ` calls it through its procedure linkage table entry with
 `IN_TASK`'s `tls_index` (`addrOf inTaskTlsIndexLabel`, whose module offset at `addrOf inTaskTlsIndexLabel + 8` is `0`), so it returns the thread's block
 `tb` (ghost 23), `IN_TASK` at `@DTPOFF` (`dtpoff`) above it. -/
-theorem cZ_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cZ_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cZ
@@ -509,7 +510,7 @@ theorem cZ_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
   have hS8 : 8 ≤ S := by omega
   have hrs : cZ.rs[0]? = some (17, 2888 + 8) := rfl
   obtain ⟨hB, σ, hrb, hbuf⟩ := hA.p
-  refine At2.walk (cuts := cuts1) (jt := jt) hp hA wZ ⟨rfl, trivial⟩ ⟨fun st1 hl => ?_, trivial⟩
+  refine At2.walkB (cuts := cuts1) (jt := jt) hp hA wZ ⟨rfl, trivial⟩ ⟨fun st1 hl => ?_, trivial⟩
   obtain ⟨hm, -, hpc, hret⟩ := hl
   obtain ⟨rdi, rsp⟩ := wZ_tls_regs
   obtain ⟨hok, hcov⟩ := wZ_tls_ok
