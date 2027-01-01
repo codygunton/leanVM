@@ -34,10 +34,15 @@ open ProverX64V3Clmul.DispKit (BackFrom Trace exists_trace)
 /-- **The functions inside which an end can stand**, but for one at a refused request for memory. -/
 def endCalls : List Label := [drainLabel, topologyInitLabel, poolInitLabel, hashmapRandomKeysLabel]
 
+/-- These, and the one function that can refuse memory without a null pointer. -/
+private def offCalls : List Label := "posix_memalign" :: endCalls
+
+private theorem off_end {P : Label → Prop} (h : ∀ f ∈ offCalls, P f) : ∀ f ∈ endCalls, P f := fun f hf ↦ h f (List.mem_cons_of_mem _ hf)
+
 section
 variable [Host] {p : Thread} {σ : RtState} {m0 m : MachineData} {a : Args} {entry : Int64} {r : Nat → MachineState} {e : BitVec 64} {j : Nat}
 
-/-- **No end is at the place `j`** of an execution that has entered none of `endCalls` and has got no null pointer for a request for memory. -/
+/-- **No end is at the place `j`** of an execution that has entered none of `endCalls` and has been refused no request for memory. -/
 theorem no_end (off : ∀ i ≤ j, ∀ f ∈ endCalls, (r i).pc ≠ Kraken.label! f) (mem : ¬ NoMemory r 0 j) : ¬ End e r j := fun h ↦ by
   have D : ∀ i ≤ j, (r i).pc ≠ Kraken.label! hashmapRandomKeysLabel := fun i hi ↦ off i hi _ (by simp [endCalls])
   cases h with
@@ -56,7 +61,7 @@ private theorem must_come (h : CallsCorrect p entry) (hS : Started p σ m0) (hB 
   obtain ⟨j, hn, hj⟩ := h3 σ _ m a (h2 _ _ _ _ _ (h1 σ m0 hS) hB) hP r e hr h0 hH
   exact ⟨j, fun l hl ↦ by have h := hn l hl; rwa [h0] at h, hj.imp_right fun ⟨K', σ', h, _⟩ ↦ ⟨K', σ', h⟩⟩
 
-/-- **An execution that never comes to the return address is refused**, on each host, unless it enters one of `endCalls` or gets a null pointer for a request for memory. -/
+/-- **An execution that never comes to the return address is refused**, on each host, unless it enters one of `endCalls` or is refused a request for memory. -/
 theorem waits_refused (hS : Started p σ m0) (hB : Between p p.file σ m0 σ m) (hP : Proper p p.file σ a m) (hr : Trace r) (h0 : r 0 = ⟨m, entry⟩) (hH : KeepsOff p (retOf m) r e)
     (never : ∀ b, (r b).pc ≠ retOf m) (off : ∀ i, ∀ f ∈ endCalls, (r i).pc ≠ Kraken.label! f) (mem : ∀ j, ¬ NoMemory r 0 j) : ¬ CallsCorrect p entry := fun h ↦ by
   obtain ⟨j, -, hE | ⟨_, _, hR⟩⟩ := must_come h hS hB hP hr h0 hH
@@ -65,11 +70,12 @@ theorem waits_refused (hS : Started p σ m0) (hB : Between p p.file σ m0 σ m) 
 
 /-- **If the execution comes to the return address at `J`, first there, it has to return properly there.** -/
 private theorem must_return {J : Nat} (h : CallsCorrect p entry) (hS : Started p σ m0) (hB : Between p p.file σ m0 σ m) (hP : Proper p p.file σ a m) (hr : Trace r) (h0 : r 0 = ⟨m, entry⟩) (hH : KeepsOff p (retOf m) r e)
-    (at_ : (r J).pc = retOf m) (first : ∀ i < J, (r i).pc ≠ retOf m) (off : ∀ i ≤ J, ∀ f ∈ endCalls, (r i).pc ≠ Kraken.label! f) (rax : ∀ i ≤ J, reg (r i).data .rax ≠ 0#64) : ∃ K' σ', Closed.Returned p p.file σ a m K' σ' r J := by
+    (at_ : (r J).pc = retOf m) (first : ∀ i < J, (r i).pc ≠ retOf m) (off : ∀ i ≤ J, ∀ f ∈ offCalls, (r i).pc ≠ Kraken.label! f) (rax : ∀ i ≤ J, reg (r i).data .rax ≠ 0#64) : ∃ K' σ', Closed.Returned p p.file σ a m K' σ' r J := by
   obtain ⟨j, hn, hj⟩ := must_come h hS hB hP hr h0 hH
   have hle : j ≤ J := Nat.le_of_not_lt fun hlt ↦ hn J hlt at_
   rcases hj with hE | ⟨K', σ', hR⟩
-  · exact absurd hE (no_end (fun i hi ↦ off i (Nat.le_trans hi hle)) fun ⟨_, b, _, _, hb, _, _, h⟩ ↦ rax b (Nat.le_trans hb hle) h)
+  · exact absurd hE (no_end (fun i hi ↦ off_end (off i (Nat.le_trans hi hle))) fun ⟨a, b, _, hab, hb, _, _, h⟩ ↦
+      h.elim (fun h ↦ rax b (Nat.le_trans hb hle) h.2) fun h ↦ off a (by omega) _ List.mem_cons_self h.1)
   · rcases Nat.lt_or_eq_of_le hle with hlt | rfl
     · exact absurd hR.back.1 (first j hlt)
     · exact ⟨K', σ', hR⟩
@@ -159,29 +165,31 @@ private theorem placed_get {F : List Directive} {k j : Nat} {d : Directive} (h :
   obtain ⟨hl, e⟩ := List.getElem?_eq_some_iff.1 hj
   exact (List.isInfixAt_iff_getElem?.1 h.1 j hl).trans (congrArg some e)
 
-/-- Each of the four functions is in the program, and begins with its label and an instruction. -/
-private theorem calls_in : ∀ f ∈ endCalls, ∃ k i, Host.prog[k]? = some (.label f) ∧ Host.prog[k + 1]? = some (.instr i) ∧ Kraken.label! f = Host.addrOf k := fun f hf ↦ by
+/-- Each of these functions is in the program, and begins with its label and an instruction. -/
+private theorem calls_in : ∀ f ∈ offCalls, ∃ k i, Host.prog[k]? = some (.label f) ∧ Host.prog[k + 1]? = some (.instr i) ∧ Kraken.label! f = Host.addrOf k := fun f hf ↦ by
   have key : ∀ {F : List Directive} {i : Instr}, F[0]? = some (.label f) → F[1]? = some (.instr i) → (∃ k, Placed F k) → ∃ k i, Host.prog[k]? = some (.label f) ∧ Host.prog[k + 1]? = some (.instr i) ∧ Kraken.label! f = Host.addrOf k :=
     fun h0 h1 ⟨k, hk⟩ ↦ ⟨k, _, placed_get hk h0, placed_get hk h1, hk.label h0⟩
-  simp only [endCalls, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with rfl | rfl | rfl | rfl
+  simp only [offCalls, endCalls, List.mem_cons, List.not_mem_nil, or_false] at hf
+  rcases hf with rfl | rfl | rfl | rfl | rfl
+  · obtain ⟨_, hc⟩ := libc_in
+    exact key rfl rfl ⟨_, ProverX64V3Clmul.Trace.Append.Placed.infix hc (in_libc (i := 41) (b := pm0) rfl) (by simp [pm0])⟩
   · exact key rfl rfl drain_in
   · exact key rfl rfl topoEntry_in
   · exact key rfl rfl poolEntry_in
   · exact key rfl rfl (placed2 (f := Place.Isa1.fLinuxHashmapRandomKeys) (in_Isa1 (List.mem_of_getElem? (i := 25) rfl)))
 
-private theorem noCode_off : ∀ f ∈ endCalls, noCode ≠ Kraken.label! f := fun f hf ↦ by
+private theorem noCode_off : ∀ f ∈ offCalls, noCode ≠ Kraken.label! f := fun f hf ↦ by
   obtain ⟨k, _, -, -, e⟩ := calls_in f hf
   exact e ▸ noCode_ne k
 
-/-- An instruction that does not follow the label of one of the four functions is not at the entry of one. -/
-private theorem instr_off {q : Nat} {i : Instr} {d : Directive} (h : Host.prog[q + 1]? = some (.instr i)) (hp : Host.prog[q]? = some d) (hd : ∀ f ∈ endCalls, d ≠ .label f) : ∀ f ∈ endCalls, Host.addrOf (q + 1) ≠ Kraken.label! f := fun f hf he ↦ by
+/-- An instruction that does not follow the label of one of these functions is not at the entry of one. -/
+private theorem instr_off {q : Nat} {i : Instr} {d : Directive} (h : Host.prog[q + 1]? = some (.instr i)) (hp : Host.prog[q]? = some d) (hd : ∀ f ∈ offCalls, d ≠ .label f) : ∀ f ∈ offCalls, Host.addrOf (q + 1) ≠ Kraken.label! f := fun f hf he ↦ by
   obtain ⟨k, _, h0, h1, e⟩ := calls_in f hf
   rw [e, addr_label h0] at he
   obtain rfl := Nat.add_right_cancel (addr_inj h h1 he)
   exact hd f hf (Option.some.inj (hp.symm.trans h0))
 
-private theorem instr_ne {i : Instr} : ∀ f ∈ endCalls, (Kraken.Directive.instr i : Directive) ≠ .label f := fun _ _ h ↦ by cases h
+private theorem instr_ne {i : Instr} : ∀ f ∈ offCalls, (Kraken.Directive.instr i : Directive) ≠ .label f := fun _ _ h ↦ by cases h
 
 /-! ## The steps -/
 
@@ -234,7 +242,7 @@ theorem wrong_status_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (
     obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
     exacts [h0, h1]
   have R : ∃ K' σ', Closed.Returned p p.file σ a m K' σ' r 1 := by
-    refine must_return h c4 c5 c6 hr h0 he (J := 1) back.1 (fun i hi ↦ ?_) (cases1 (P := fun i ↦ ∀ f ∈ endCalls, (r i).pc ≠ Kraken.label! f) (by rw [h0]; exact instr_off d8 d7 instr_ne) (by rw [h1]; exact noCode_off))
+    refine must_return h c4 c5 c6 hr h0 he (J := 1) back.1 (fun i hi ↦ ?_) (cases1 (P := fun i ↦ ∀ f ∈ offCalls, (r i).pc ≠ Kraken.label! f) (by rw [h0]; exact instr_off d8 d7 instr_ne) (by rw [h1]; exact noCode_off))
       (cases1 (P := fun i ↦ reg (r i).data .rax ≠ 0#64) (by rw [h0, hm]; exact (by decide : (1#64 : BitVec 64) ≠ 0#64)) (by rw [h1, hm]; exact (by decide : (1#64 : BitVec 64) ≠ 0#64)))
     obtain rfl : i = 0 := by omega
     rw [h0, hret]
@@ -358,7 +366,7 @@ theorem wrong_write_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m
   have hax : reg m .rax ≠ 0#64 := by rw [hm]; exact (by decide : (3#64 : BitVec 64) ≠ 0#64)
   have R : ∃ K' σ', Closed.Returned p p.file σ a m K' σ' r 2 := by
     refine must_return h c4 c5 c6 hr h0 he (J := 2) back.1 (fun i hi ↦ ?_)
-      (cases2 (P := fun i ↦ ∀ f ∈ endCalls, (r i).pc ≠ Kraken.label! f) (by rw [h0]; exact instr_off d7 d6 instr_ne) (by rw [h1]; exact instr_off d8 d7 instr_ne) (by rw [h2]; exact noCode_off))
+      (cases2 (P := fun i ↦ ∀ f ∈ offCalls, (r i).pc ≠ Kraken.label! f) (by rw [h0]; exact instr_off d7 d6 instr_ne) (by rw [h1]; exact instr_off d8 d7 instr_ne) (by rw [h2]; exact noCode_off))
       (cases2 (P := fun i ↦ reg (r i).data .rax ≠ 0#64) (by rw [h0]; exact hax) (by rw [h1]; exact hax) (by rw [h2]; exact hax))
     rw [hret]
     obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
@@ -457,15 +465,15 @@ theorem wrong_wait_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0
     rw [hret]
     exact all (by rw [h0]; exact (noCode_ne _).symm) (by rw [h1]; exact (noCode_ne _).symm) (by rw [h2]; exact (noCode_ne _).symm) (by rw [h3]; exact (noCode_ne _).symm) (by rw [h4]; exact (noCode_ne _).symm)
       (by rw [h5]; exact (noCode_ne _).symm) fun b hb ↦ by rw [tail b hb]; exact (noCode_ne _).symm
-  have lab : ∀ {l : Label}, l ∉ endCalls → ∀ f ∈ endCalls, (Kraken.Directive.label l : Directive) ≠ .label f := fun h f hf e ↦ h ((Kraken.Directive.label.inj e) ▸ hf)
-  refine ⟨p, _, σ, m0, m, a, r, e, c1, c2, c3, c4, c5, c6, hr, h0, he, by rw [h5, hl], fun b hb hx ↦ ?_, never, waits_refused c4 c5 c6 hr h0 he never ?_ fun j ⟨_, b, _, _, _, _, _, h⟩ ↦ ?_⟩
-  · have h := hx.2
-    rw [tail b hb, h5] at h
-    exact absurd (show (0x40001000#64 : BitVec 64) = 0x40001000#64 + 8#64 from h) (by decide)
-  · exact all (by rw [h0]; exact instr_off d1 d0 (lab (by decide +kernel))) (by rw [h1]; exact instr_off d2 d1 instr_ne) (by rw [h2]; exact instr_off d3 d2 instr_ne) (by rw [h3]; exact instr_off d4 d3 instr_ne)
+  have lab : ∀ {l : Label}, l ∉ offCalls → ∀ f ∈ offCalls, (Kraken.Directive.label l : Directive) ≠ .label f := fun h f hf e ↦ h ((Kraken.Directive.label.inj e) ▸ hf)
+  have offs : ∀ b, ∀ f ∈ offCalls, (r b).pc ≠ Kraken.label! f := all (by rw [h0]; exact instr_off d1 d0 (lab (by decide +kernel))) (by rw [h1]; exact instr_off d2 d1 instr_ne) (by rw [h2]; exact instr_off d3 d2 instr_ne) (by rw [h3]; exact instr_off d4 d3 instr_ne)
       (by rw [h4]; exact instr_off d5 d4 instr_ne) (by rw [h5']; exact instr_off t1 t0 (lab (by decide +kernel))) fun b hb ↦ by rw [tail b hb]; exact instr_off t2 t1 instr_ne
-  · exact absurd h (all (P := fun b ↦ reg (r b).data .rax ≠ 0#64) (by rw [h0]; show reg m .rax ≠ _; rw [rax]; decide) (by rw [h1]; show reg m .rax ≠ _; rw [rax]; decide) (by rw [h2]; show reg m .rax ≠ _; rw [rax]; decide)
-      (by rw [h3]; show reg m .rax ≠ _; rw [rax]; decide) (by rw [h4]; show reg m .rax ≠ _; rw [rax]; decide) (by rw [h5]; show reg m .rax ≠ _; rw [rax]; decide) (fun b hb ↦ by rw [tail b hb]; show reg m .rdx ≠ _; rw [rdx]; decide) b)
+  have raxs : ∀ b, reg (r b).data .rax ≠ 0#64 := all (P := fun b ↦ reg (r b).data .rax ≠ 0#64) (by rw [h0]; show reg m .rax ≠ _; rw [rax]; decide) (by rw [h1]; show reg m .rax ≠ _; rw [rax]; decide) (by rw [h2]; show reg m .rax ≠ _; rw [rax]; decide)
+      (by rw [h3]; show reg m .rax ≠ _; rw [rax]; decide) (by rw [h4]; show reg m .rax ≠ _; rw [rax]; decide) (by rw [h5]; show reg m .rax ≠ _; rw [rax]; decide) (fun b hb ↦ by rw [tail b hb]; show reg m .rdx ≠ _; rw [rdx]; decide)
+  refine ⟨p, _, σ, m0, m, a, r, e, c1, c2, c3, c4, c5, c6, hr, h0, he, by rw [h5, hl], fun b hb hx ↦ ?_, never, waits_refused c4 c5 c6 hr h0 he never (fun b ↦ off_end (offs b)) fun j ⟨a, b, _, _, _, _, _, h⟩ ↦ h.elim (fun h ↦ raxs b h.2) fun h ↦ offs a _ List.mem_cons_self h.1⟩
+  have h := hx.2
+  rw [tail b hb, h5] at h
+  exact absurd (show (0x40001000#64 : BitVec 64) = 0x40001000#64 + 8#64 from h) (by decide)
 
 /-! ## A wrong RSP -/
 
@@ -508,7 +516,7 @@ theorem wrong_rsp_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0 
     exacts [h0, h1, h2]
   have R : ∃ K' σ', Closed.Returned p p.file σ a m K' σ' r 2 := by
     refine must_return h c4 c5 c6 hr h0 he (J := 2) at_ (fun i hi ↦ ?_)
-      (cases2 (P := fun i ↦ ∀ f ∈ endCalls, (r i).pc ≠ Kraken.label! f) (by rw [h0]; exact instr_off d4 d3 instr_ne) (by rw [h1]; exact instr_off d5 d4 instr_ne) (by rw [h2]; exact noCode_off))
+      (cases2 (P := fun i ↦ ∀ f ∈ offCalls, (r i).pc ≠ Kraken.label! f) (by rw [h0]; exact instr_off d4 d3 instr_ne) (by rw [h1]; exact instr_off d5 d4 instr_ne) (by rw [h2]; exact noCode_off))
       (cases2 (P := fun i ↦ reg (r i).data .rax ≠ 0#64) (by rw [h0]; exact hax) (by rw [h1]; exact hax) (by rw [h2]; exact hax))
     rw [hret]
     obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
