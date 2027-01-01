@@ -84,6 +84,7 @@ structure Ok (x : Ctx) : Prop where
   apart : ∀ p, scratchRet x.m0 x.S p → ¬ LeavesJ x.y p
   inv : LeavesInv x.y x.m0.dmem
   filled : LeavesFilled x.y
+  room : LeavesRoom x.y
   df : x.m0.df = false
   rtAt : RtAt x.rt x.σ0 x.m0.dmem
   tls : TlsScratch x.σ0 x.T x.tbs x.off x.lines x.m0.dmem

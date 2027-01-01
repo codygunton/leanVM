@@ -27,30 +27,6 @@ public section
 
 /-! ## 32-bit arithmetic -/
 
-theorem shiftCount32_lit {k : Nat} (hk : k < 32) : shiftCount .W32 (BitVec.ofNat 64 k) = k := by
-  unfold shiftCount shiftMask
-  rw [toNat_low]
-  show (BitVec.ofNat 64 k).toNat % 2 ^ 8 &&& 0x1f = k
-  rw [BitVec.toNat_ofNat, show (0x1f : Nat) = 2 ^ 5 - 1 by rfl, Nat.and_two_pow_sub_one_eq_mod]
-  omega
-
-theorem shr32_ofNat {a k : Nat} (ha : a < 2 ^ 32) (hk : k < 32) :
-    BinOp.apply .shr .W32 (BitVec.ofNat 64 a) (BitVec.ofNat 64 k) = BitVec.ofNat 64 (a / 2 ^ k) := by
-  apply BitVec.eq_of_toNat_eq
-  have hd : a / 2 ^ k ≤ a := Nat.div_le_self _ _
-  have hl : (low .W32 (BitVec.ofNat 64 a)).toNat = a := by
-    rw [toNat_low, BitVec.toNat_ofNat, show Width.W32.bits = 32 from rfl, Nat.mod_eq_of_lt (a := a) (by omega),
-      Nat.mod_eq_of_lt ha]
-  simp only [BinOp.apply, toNat_ext, shiftCount32_lit hk, BitVec.toNat_ofNat]
-  rw [show ((low .W32 (BitVec.ofNat 64 a)).ushiftRight k).toNat = (low .W32 (BitVec.ofNat 64 a)).toNat >>> k
-    from BitVec.toNat_ushiftRight _ _, hl, Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt (a := a / 2 ^ k) (by omega)]
-
-theorem trunc32_ofNat {a : Nat} (ha : a < 2 ^ 32) :
-    UnOp.apply .trunc .W32 (BitVec.ofNat 64 a) = BitVec.ofNat 64 a := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [UnOp.apply, toNat_ext, toNat_low, BitVec.toNat_ofNat]
-  rw [show Width.W32.bits = 32 from rfl, Nat.mod_eq_of_lt (a := a) (by omega), Nat.mod_eq_of_lt ha]
-
 theorem and32_m8 {a : Nat} (ha : a < 2 ^ 32) :
     BinOp.apply .and .W32 (BitVec.ofNat 64 a) (BitVec.ofNat 64 18446744073709551608) =
       BitVec.ofNat 64 (a / 8 * 8) := by
@@ -105,7 +81,6 @@ theorem eq4_eval [Kraken.Labels] {env : Env} {L V : Nat} (h33 : env.vars 33 = Bi
     (BinOp.apply .shr .W64 (env.vars 44) (BitVec.ofNat 64 2)) = _
   rw [h33, h44, trunc32_ofNat (by omega), shr32_ofNat (by omega) (by decide), shr_ofNat (by omega) (by decide),
     eq_ofNat' (by omega) (by omega)]
-  rfl
 
 /-- `len / 16 = live / 16` as the code tests it. -/
 theorem eq16_eval [Kraken.Labels] {env : Env} {L V : Nat} (h33 : env.vars 33 = BitVec.ofNat 64 L)
@@ -116,7 +91,6 @@ theorem eq16_eval [Kraken.Labels] {env : Env} {L V : Nat} (h33 : env.vars 33 = B
     (BinOp.apply .shr .W64 (env.vars 44) (BitVec.ofNat 64 4)) = _
   rw [h33, h44, trunc32_ofNat (by omega), shr32_ofNat (by omega) (by decide), shr_ofNat (by omega) (by decide),
     eq_ofNat' (by omega) (by omega)]
-  rfl
 
 /-- **`live` as the paddings recompute it.** -/
 theorem live2_eval [Kraken.Labels] {env : Env} {rows z R : Nat} (h46 : env.vars 46 = BitVec.ofNat 64 rows)
