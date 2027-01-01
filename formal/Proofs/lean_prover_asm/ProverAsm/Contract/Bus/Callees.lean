@@ -31,7 +31,7 @@ The out-of-line functions of `cpu::layout`, `lean_vm_core::leaf`, `gkr` and `tab
 `gkr::prove_products_with`); their contracts are their callers'.
 
 The layouts are the pinned toolchain's: `-Zprint-type-sizes` on `lean_vm_core_x86v3clmul` and `verifier` with the
-tier's flags, which lists each type's fields by offset (2026-12-22):
+tier's flags, which lists each type's fields by offset:
 
 | type | bytes | fields |
 | --- | --- | --- |
@@ -326,9 +326,13 @@ def SlotsAt (d : DataMem) (a : BitVec 64) (xs : Array (Option E)) : Prop :=
   NoWrap a (24 * xs.size) ∧ Mapped d a (24 * xs.size) ∧
     ∀ i (h : i < xs.size), ∀ v, xs[i] = some v → BytesAt d (off a (24 * i)) v.toBytes
 
+/-- **The constants that `fill` and its lanes read**: its three pools (`.LCPI382_*`) and `F192::ONE`. -/
+def leafFillRodata : List (Label × List UInt8) :=
+  [(".LCPI382_0", reduceNibbles64), (".LCPI382_1", reduceNibbles ++ reduceNibbles), (".LCPI382_2", reduceNibbles), (oneLabel, wordsLE [1, 0, 0])]
+
 /-- `fill`'s entry state: the runtime at `σ`; the block `lb` at RDI, its terms at `tp`; `z0` in RSI; the output's
 slots `out` at RDX, RCX; the columns at R8, R9, their words at `cs`. The block, its terms and the columns are in the
-bytes `inputs`, apart from the output. -/
+bytes `inputs`, apart from the output. The constants `leafFillRodata` are in memory, aligned, and among `inputs` too, so off the stack, the output and the runtime. The caller follows the calling convention (`CallRule`). -/
 def FillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock)
     (tp : BitVec 64)
     (z0 : Nat) (out : Array (Option E)) (cols : List (List K)) (cs : List (BitVec 64))
@@ -337,18 +341,20 @@ def FillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : Prover
   RtPre rt S σ m ∧ inp m.dmem ∧ (∀ d, (∀ p, inputs p → d.get? p = m.dmem.get? p) → inp d) ∧
     (reg m .rsi).toNat = z0 ∧ (reg m .rcx).toNat = out.size ∧ SlotsAt m.dmem (reg m .rdx) out ∧
     (reg m .r9).toNat = cols.length ∧ Regions σ m S [(reg m .rdx, 24 * out.size)] ∧
-    ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratch m S p ∧ ¬ InRange (reg m .rdx) (24 * out.size) p
+    (∀ p, inputs p → ¬ σ.own p ∧ ¬ scratch m S p ∧ ¬ InRange (reg m .rdx) (24 * out.size) p) ∧ CallRule m ∧
+    ∀ t ∈ leafFillRodata, BytesAt m.dmem (addrOf t.1) t.2 ∧ NoWrap (addrOf t.1) t.2.length ∧ (addrOf t.1).toNat % Statement.tableAlign t.1 = 0 ∧
+      ∀ i < t.2.length, inputs (addrOf t.1 + BitVec.ofNat 64 i)
 
 /-- `fill`'s return: the output slice in RAX, RDX (`out.assume_init_mut()`), its slots the model's `fill`; memory
 changed only in the output, the runtime's memory and the stack; the live blocks as they were (`fill_lanes` frees the
-coefficients' `Vec` it allocates); the runtime given nothing (`NoGift`); the hole left alone (`HoleKept`). -/
+coefficients' `Vec` it allocates); the runtime given nothing (`NoGift`); the hole left alone (`HoleKept`); the direction flag clear. -/
 def FillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock)
     (z0 : Nat)
     (out : Array (Option E)) (cols : List (List K)) (m m' : MachineData) : Prop :=
   ∃ σ', RtPost rt S σ σ' (InRange (reg m .rdx) (24 * out.size)) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧
     reg m' .rax = reg m .rdx ∧ (reg m' .rdx).toNat = out.size ∧
     SlotsAt m'.dmem (reg m .rdx)
-      (ProverAsm.Model.Bus.Leaves.LeafBlock.fill lb z0 out (cols.map List.toArray).toArray) ∧ HoleKept m m'
+      (ProverAsm.Model.Bus.Leaves.LeafBlock.fill lb z0 out (cols.map List.toArray).toArray) ∧ HoleKept m m' ∧ m'.df = false
 
 /-- **`fill`'s contract.** -/
 def FillSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

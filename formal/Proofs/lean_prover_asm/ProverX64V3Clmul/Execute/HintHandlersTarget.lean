@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 
 `HintDispatchAndStreams` (tags 0 to 7, and `Stream::pop`) and `NumericHints` (tags 8 to 14): each handler makes the model's step in both walks.
 
-**Open**: the pop before the destination's offset inside the handlers (`C6.12:WitnessPopCuts`).
+The pop before the destination's writes, inside the handlers, is `WitnessPopCuts` (`WitnessPopTarget.lean`). **Open**: that a late serial conflict is reported with the cursor moved (`C6.12:ConflictAfterPop`).
 
 `Runtime.Witness.Joint.walkRows_joint` shows the premises on one host together, with a claim's table in a state at the entry of `segments::run`; no state at a handler is shown.
 -/
@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Execute
 open ProverX64V3Clmul.Execute.SegRun.Top
 
 /-- C6.12 (`execute.rs::walk`, `Stream::pop`, `runHint`, `runHintS`). The hints on memory and streams (tags 0 to 7) in both walks; `Stream::pop` itself, its success and its
-failure, which writes nothing of the stream. The pop's order inside the handlers is a row of its own (`WitnessPopCuts`, open).
+failure, which writes nothing of the stream. The pop's order inside the handlers is a row of its own (`WitnessPopCuts`).
 **Not said: first arrival.** A run may come to the named address before, in another state, and may fail an allocation after that. -/
 def HintDispatchAndStreams [Host] (K : WalkMem.MemWalkKit) (rt : Runtime) (S T : Nat) : Prop :=
   BothWalks K rt S T ∧ HintHandlers K rt S T [0, 1, 2, 3, 4, 5, 6, 7] ∧

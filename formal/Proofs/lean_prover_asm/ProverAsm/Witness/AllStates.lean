@@ -51,7 +51,7 @@ structure LibraryPremises [Host] (rt : Runtime) (Sw : Nat) (tb : BitVec 64) (off
   tables : addrOf gPowTablesLabel ≠ 0
   contracts : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off
   worker : rt.budget + 51888 ≤ Sw
-  df : DfKept
+  df : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off
   getenv : GetenvDbgProfSpec rt rt.budget
   random : HrkCalls rt rt.budget e V
   parts : SetupParts rt tb off kl StartRefused
@@ -80,15 +80,16 @@ theorem contractsS {B Sw kl : Nat} (hl : LoopPlaced kl) (h1 : 2400 ≤ B) (hw : 
 theorem library_premises : ∃ kl, ∀ off, ∃ V, LibraryPremises (wrt 2400) 54288 tbP off kl bumpW V := by
   obtain ⟨kl, hl⟩ := StopLib.loopS
   obtain ⟨_, hge⟩ := StopLib.getenv_in
+  have hR := fun off ↦ contractsS (B := 2400) (Sw := 54288) hl (by decide) (by decide) ⟨by decide, by unfold threadStack; decide⟩ off
   exact ⟨kl, fun off ↦ ⟨_, {
     list := PlacedLists.list_of fun _ h ↦ StopLib.placedS h
     more := PlacedLists.more_of fun _ h ↦ StopLib.placedS h
     link := CallHost.build_run_link StopLib.hostFactsS StopLib.windowsS
     exec := CallHost.exec_link StopLib.windowsS
     tables := CallHost.tables_pos StopLib.windowsS
-    contracts := contractsS hl (by decide) (by decide) ⟨by decide, by unfold threadStack; decide⟩ off
+    contracts := hR off
     worker := by decide
-    df := StopLib.dfKeptS
+    df := .of_contracts StopLib.dfKeptS (hR off)
     getenv := getenv_anyHost hge _ _
     random := kernelCalls_of StopLib.dfKeptS StopLib.kernelS (ColdCall.ownsBump 2400) 2400
     parts := parts_budget hl (by decide) (by decide) off }⟩⟩

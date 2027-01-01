@@ -180,16 +180,21 @@ theorem p10_buf {g : Nat → BitVec 64} {d : MachineData} (h : c.P10 g d) :
 
 end PreC
 
-/-- **A level of the climb**: from the loop head `t` levels up, `hash_many_from_state_uninit` climbs level
-`level + t`, to `c10r`. The nodes' bytes are
-any set `Nd`. -/
-theorem c10_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+/-- **At a call of `hash_many_from_state_uninit`** that returns to directive `r`: its precondition, and its output is in the nodes' buffer. -/
+def Call.At (c : Call) (k r : Nat) (s : MachineState) : Prop :=
+  s.pc = Kraken.label! hashManySym ∧ retOf s.data = Host.addrOf (k + r) ∧ HashManyPre c.rt c.S0 s.data ∧
+    ∀ q, InRange (reg s.data .r8) (reg s.data .r9).toNat q → c.buf q
+
+/-- **The call at `c10`**, under any step relation that takes the steps within `complete`'s accesses: `hash_many_from_state_uninit` at its entry (`Call.At`);
+from there, with its contract, the climb one level further, at `c10r`. -/
+theorem c10_step_callN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : LiftN c Nd tr) (hk : Placed code k)
-    (hp : PreC c) (hHM : HashManyN c.rt c Nd tr) {g : Nat → BitVec 64}
+    (hp : PreC c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st)
     (hNd : ∀ q, c.groupNd (g 21).toNat (g 22).toNat (g 20).toNat (climbHeight 4 (g 20).toNat) q → Nd q) :
-    Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
-      g' 29 = g 29) st := by
+    Eventually tr (fun a => c.At k c10r.i a ∧ (HashManyN c.rt c Nd tr →
+      Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
+      g' 29 = g 29) a)) st := by
   obtain ⟨t, ⟨hdf, h42, fuel, stc, hG, h23, h24, htH, hM, hF⟩, ⟨h43, h25, h30, h26, h28⟩, h27, h29, h29p⟩ := hA.p
   obtain ⟨h, hN, hh, hcut, -⟩ := hp.shape
   have hlog : Nat.log2 c.N = h := by rw [hN, Nat.log2_two_pow]
@@ -280,6 +285,9 @@ theorem c10_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState
   have hOin : ∀ a, InRange (c.nodeAddr (L + t + 1) ((F >>> t) / 2)) (32 * ((n >>> t) / 2)) a →
       InRange c.np (32 * c.len) a := fun a ha =>
     hp.slots_in hN (by omega) (by omega) (by omega) (by omega) ha
+  refine .done _ ⟨⟨hpc.1, hpc.2, hpre, fun q hq => ?_⟩, fun hHM => ?_⟩
+  · rw [hr8, hr9] at hq
+    exact hOin q hq
   refine Eventually.monoR (At2.callR (B := c10r) (H' := c.Hx) (P' := c.P10r) hA hm hpc hHM ⟨hpre, hacc⟩ rfl
     (σ := σ10) (res := []) (resM := []) (p := 2) (lim := limF) (clim := []) (cp := [])
     (Rc := fun a => InRange (c.nodeAddr (L + t + 1) ((F >>> t) / 2)) (32 * ((n >>> t) / 2)) a ∨
@@ -390,6 +398,18 @@ theorem c10_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState
       by rw [e21, e22, e20]; exact hMn, by rw [e21, e22, e20]; exact hFn'⟩,
       ⟨by rw [e43]; exact h43, by rw [e25]; exact h25, by rw [e30]; exact h30, by rw [e26, e21],
         by rw [e28, e20]⟩, by rw [e27, e22], by rw [e29, e23]; exact h29, by rw [e29]; exact h29p⟩
+
+/-- **A level of the climb**: from the loop head `t` levels up, `hash_many_from_state_uninit` climbs level
+`level + t`, to `c10r`. The nodes' bytes are
+any set `Nd`. -/
+theorem c10_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k)
+    (hp : PreC c) (hHM : HashManyN c.rt c Nd tr) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st)
+    (hNd : ∀ q, c.groupNd (g 21).toNat (g 22).toNat (g 20).toNat (climbHeight 4 (g 20).toNat) q → Nd q) :
+    Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
+      g' 29 = g 29) st :=
+  (c10_step_callN hlift hk hp hA hNd).bindR fun _ h => h.2 hHM
 
 /-- `c10_stepN` for the whole nodes' buffer. -/
 theorem c10_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)

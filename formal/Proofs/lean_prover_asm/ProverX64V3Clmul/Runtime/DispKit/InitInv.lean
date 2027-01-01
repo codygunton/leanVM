@@ -23,8 +23,8 @@ thread's statics and its own scratch `line`, the vtable, and `POOL` not initiali
   `PoolInitSpec` is a trusted contract (a conjunct of `Contracts`) whose post, unlike the C library's
   and `drain`'s, does not state the flag, and no other clause of `Contracts` does for it; `drain`'s
   precondition, after it, asks the flag clear. `PoolInitIn` is a local hypothesis of its users.
-  Producer: `PoolInitEnds.of_spec`, from `PoolInitSpec` in a host whose every step keeps the flag
-  (`DfKept`, already a hypothesis of `execute_once`'s steps and of the drops, itself open).
+  The end theorems take it in `LibDf`; `PoolInitEnds.of_spec` gives it from `PoolInitSpec` on a model host
+  whose every step keeps the flag (`DfKept`).
 -/
 
 namespace ProverX64V3Clmul.DispKit

@@ -233,8 +233,9 @@ theorem rtNow_tie {t' : RtState → List (BitVec 64 × Nat) → Prop} {σ : RtSt
   ⟨h.at', h.own, h.threads, h.live, h.handed, h.apart, h' h.tie⟩
 
 /-- **`BitFold::new` in the walk of a claim that allocates**: it is two ends of segments, and the claim goes on at its return with the two new
-blocks, or it stops. -/
-theorem new_go (hp : NativeRustcX64.Placed code kb) (h : CallIn rt S S' R W m0 bs ws m) (hstop : ∀ st, AtStop st → stop st) (hMid : ∀ bs d, Mid bs d) {k : Nat}
+blocks, or it stops where one of the two `malloc`s failed. The row is of one of the lengths that the function takes. -/
+theorem new_go (hp : NativeRustcX64.Placed code kb) (h : CallIn rt S S' R W m0 bs ws m) (hrows : ws.length = 8 * (ws.length / 8) ∧ ws.length / 8 ∈ chunkCounts)
+    (hstop : ∀ st, ClaimNull (nullCalls kb) st → stop st) (hMid : ∀ bs d, Mid bs d) {k : Nat}
     (cont : ∀ st T N, CallOut S S' R W m0 bs ws m st T N → AllocGo rt S tb R W m0 Mid stop End k
       ((N, entryBytes * (24 * (ws.length / 8))) :: (T, tableBytes * (ws.length / 8)) :: bs) st) :
     AllocGo rt S tb R W m0 Mid stop End (k + 2) bs ⟨m, Host.addrOf kb⟩ := by
@@ -245,7 +246,7 @@ theorem new_go (hp : NativeRustcX64.Placed code kb) (h : CallIn rt S S' R W m0 b
   rw [AllocGo]
   refine (seg_of (bl := []) (entry_call hp he0 (h.inK []) (entry_at he0 rfl))).monoR fun st1 ⟨h1, hr1⟩ ↦ ?_
   rcases h1 with h1 | ⟨hM, hB⟩
-  · exact .inl (hstop _ h1)
+  · exact absurd hrows h1.2
   refine .inr ⟨hr1, .malloc (h.heap hM) hM.pc (hM.rdi ▸ hM.pos) fun st2 bs2 hc2 hr2 ↦ ⟨hMid _ _, ?_⟩⟩
   obtain ⟨bl2, rfl, hb2, hret2⟩ := h.ret (bl := []) hM hc2 hr2 (fun _ hb ↦ (nomatch hb)) (fun _ ↦ rfl) fun _ ↦ rfl
   generalize hT : reg st2.data .rax = T at hb2 hret2
@@ -275,7 +276,7 @@ theorem new_go (hp : NativeRustcX64.Placed code kb) (h : CallIn rt S S' R W m0 b
   -- the tables, and the nibbles' block
   rw [AllocGo]
   refine (seg_of (Eventually.bindR (tabs_run hp he1 hI2 (X64.memsetR_claim hbud) (X64.memcpyR_claim hbud) hA2')
-    (Q := fun st ↦ AtStop st ∨ ∃ g σ', MalAt (cl t1 rt S S' R W m0 bs ws m) σ' [(g, tableBytes * (ws.length / 8))] (nibsLen (cl t1 rt S S' R W m0 bs ws m)) st ∧
+    (Q := fun st ↦ ClaimNull (nullCalls kb) st ∨ ∃ g σ', MalAt (cl t1 rt S S' R W m0 bs ws m) σ' [(g, tableBytes * (ws.length / 8))] (nibsLen (cl t1 rt S S' R W m0 bs ws m)) st ∧
       ∀ (B' : BitVec 64 → Prop) st2, MalRet (cl t1 rt S S' R W m0 bs ws m) σ' [(g, tableBytes * (ws.length / 8))] (nibsLen (cl t1 rt S S' R W m0 bs ws m)) st st2 →
         (reg st2.data .rax ≠ 0 → ∀ q, InRange (reg st2.data .rax) (nibsLen (cl t1 rt S S' R W m0 bs ws m)) q → B' q) →
         ∃ g', At2 kb m frameSize (Out (cl t1 rt S S' R W m0 bs ws m)) NoH alloc2 (Pa2 B' (cl t1 rt S S' R W m0 bs ws m)) g' st2 (rtRel (cst S R W m0 bs []).own))

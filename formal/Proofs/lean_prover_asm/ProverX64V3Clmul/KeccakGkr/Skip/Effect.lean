@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.KeccakGkr.Skip.Loop
 # Closure1's effect (x86-64)
 
 From Closure1's run on a claim (`Closure1Run`, what `closure1_run` proves), its contract
-(`Closure1Contract`): the memory at the return is the effect `skipEff` up to `SkipSame`, the
+(`Closure1To`): the memory at the return is the effect `skipEff` up to `SkipSame`, the
 runtime steps (`RtStep`), and the job's heap is in place (`JobHeap`).
 
 The witness of `ClaimPost` is the return's memory itself. It is `SkipSame` to the effect: on the
@@ -18,7 +18,7 @@ exists because the run's own placement is one (`GoodPlace`); and every slot read
 in both, the worker's the claim's model (`claimVal`).
 
 - `claim_effect`: one claim, from `JobSpec`'s precondition and `ClaimOut`.
-- `closure1_effect`: `Closure1Run` gives `Closure1Contract`.
+- `closure1_effect`: `Closure1Run` gives `Closure1To`, with the same stops.
 - `closure1_contract_of_run`: `Closure1Statement` from the run's statement (`Closure1RunStatement`,
   what `closure1_run` proves) and `SkipBlock::run`'s contract (`StageSpec`).
 -/
@@ -751,12 +751,12 @@ theorem claim_effect [Kraken.Labels] {rt : Runtime} {S : Nat} {tbs : Nat → Bit
     ⟨ho.saved, KeptOff.mono ho.frame.1 fun _ h ↦ h.elim .inl False.elim⟩, ho.df, ho.frame.hole⟩, h.rtStep, h.jobHeap⟩
 
 /-- **Closure1's contract from its run**: on every claim the run's return (`Closure1Run`) is the
-contract's (`claim_effect`). -/
+contract's (`claim_effect`), with the run's stops. -/
 theorem closure1_effect [Host] {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {E : SkipEnv} {M : SkipModel} {vt : BitVec 64} {WitInv : DataMem → Prop}
     {WitFp Keep : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
-    (hrun : Closure1Run rt S tbs off E M vt WitInv WitFp Keep Ready) :
-    Closure1Contract rt S tbs off E M vt WitInv WitFp Keep Ready := by
+    {Stp : MachineState → Prop} (hrun : Closure1Run Stp rt S tbs off E M vt WitInv WitFp Keep Ready) :
+    Closure1To Stp rt S tbs off E M vt WitInv WitFp Keep Ready := by
   intro _ c hcl σ lines m hpre
   refine (hrun c hcl σ lines m hpre).mono fun st hst ↦ ?_
   rcases hst with ⟨hpc, hrsp, σ', pl, ho⟩ | hstop
@@ -764,29 +764,48 @@ theorem closure1_effect [Host] {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64
     exact .inl ⟨hpc, hrsp, σ', lines, claim_effect hcl hcp hheap hrt htls hoff ho⟩
   · exact .inr hstop
 
-/-- **What `closure1_run` proves**: under `Closure1Statement`'s hypotheses, with `SkipBlock::run`'s
-contract (`StageSpec`), Closure1's run on every claim (`Closure1Run`). -/
-@[expose] def Closure1RunStatement [Host] (k : Nat) (rt : Runtime) (S S' : Nat) (tbs : Nat → BitVec 64)
+/-- **What is to be proved of Closure1**: placed at `k`, with `S` bytes of stack for its frame and its callees' `S'`, the C library's contracts, the
+loader's `__tls_get_addr` on the dispatcher's block `tbs 0` with `WORKER_ID` at
+`E.cell = tbs 0 + WORKER_ID@DTPOFF`, called through its procedure linkage table entry (`PltJmp`),
+and `Witness::layer`'s contract on the witness `E.wit`, which has the tasks' blocks (`Has`) and whose invariant reads only `WitFp`, Closure1
+meets its contract, and it stops only where one of its allocations failed (`SkipStop`). It calls `malloc`, `calloc`,
+`posix_memalign`, `memset` and `memcpy`; `free` only from its unwinding paths, which a panic's stop
+never reaches. -/
+@[expose] def Closure1Statement [Host] (k : Nat) (rt : Runtime) (S S' : Nat) (tbs : Nat → BitVec 64)
     (off : Nat) (E : SkipEnv) (M : SkipModel) (vt : BitVec 64) (WitInv : DataMem → Prop)
-    (WitFp Keep : BitVec 64 → Prop) : Prop :=
+    (WitFp Keep : BitVec 64 → Prop) (Has : ℕ → ℕ → Prop) : Prop :=
   Placed SkipClmulSkipBlockClosure1.code k → closure1Frame + S' ≤ S →
     MallocSpec rt S' → CallocSpec rt S' → PosixMemalignSpec rt S' →
     MemsetSpec rt S' → MemcpySpec rt S' → TlsGetAddrSpec rt S' (tbs 0) →
     PltJmp "__tls_get_addr" →
     E.cell = tbs 0 + (Kraken.label! (workerId ++ "@DTPOFF")).toBitVec →
     E.tlsIndex = (Kraken.label! (workerId ++ "@TLSLD")).toBitVec →
-    LayerSpec S' E.wit WitInv WitFp M.W.written M.blocks → WitFrame WitInv WitFp →
-    StageSpec k → ∀ Ready, Closure1Run rt S tbs off E M vt WitInv WitFp Keep Ready
+    LayerHas S' E.wit WitInv WitFp Has M.blocks → (∀ s < (M.W.rounds M.step).length, ∀ g < M.W.written, Has ((M.W.rounds M.step).getD s 0) g) →
+    WitFrame WitInv WitFp → ∀ Ready, Closure1To (SkipStop k) rt S tbs off E M vt WitInv WitFp Keep Ready
+
+/-- **What `closure1_run` proves**: under `Closure1Statement`'s hypotheses, with `SkipBlock::run`'s
+contract (`StageSpec`), Closure1's run on every claim (`Closure1Run`). -/
+@[expose] def Closure1RunStatement [Host] (k : Nat) (rt : Runtime) (S S' : Nat) (tbs : Nat → BitVec 64)
+    (off : Nat) (E : SkipEnv) (M : SkipModel) (vt : BitVec 64) (WitInv : DataMem → Prop)
+    (WitFp Keep : BitVec 64 → Prop) (Has : ℕ → ℕ → Prop) : Prop :=
+  Placed SkipClmulSkipBlockClosure1.code k → closure1Frame + S' ≤ S →
+    MallocSpec rt S' → CallocSpec rt S' → PosixMemalignSpec rt S' →
+    MemsetSpec rt S' → MemcpySpec rt S' → TlsGetAddrSpec rt S' (tbs 0) →
+    PltJmp "__tls_get_addr" →
+    E.cell = tbs 0 + (Kraken.label! (workerId ++ "@DTPOFF")).toBitVec →
+    E.tlsIndex = (Kraken.label! (workerId ++ "@TLSLD")).toBitVec →
+    LayerHas S' E.wit WitInv WitFp Has M.blocks → (∀ s < (M.W.rounds M.step).length, ∀ g < M.W.written, Has ((M.W.rounds M.step).getD s 0) g) →
+    WitFrame WitInv WitFp → StageSpec k → ∀ Ready, Closure1Run (SkipStop k) rt S tbs off E M vt WitInv WitFp Keep Ready
 
 /-- **Closure1 meets its contract**, from its run (`Closure1RunStatement`) and `SkipBlock::run`'s
 contract: `closure1_effect` on every readiness. -/
 theorem closure1_contract_of_run [Host] {k : Nat} {rt : Runtime} {S S' : Nat}
     {tbs : Nat → BitVec 64} {off : Nat} {E : SkipEnv} {M : SkipModel} {vt : BitVec 64}
-    {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop}
-    (hrun : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitFp Keep) (hstg : StageSpec k) :
-    Closure1Statement k rt S S' tbs off E M vt WitInv WitFp Keep :=
-  fun hp hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hwfr Ready ↦
-    closure1_effect (hrun hp hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hwfr hstg Ready)
+    {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop} {Has : ℕ → ℕ → Prop}
+    (hrun : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitFp Keep Has) (hstg : StageSpec k) :
+    Closure1Statement k rt S S' tbs off E M vt WitInv WitFp Keep Has :=
+  fun hp hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hhas hwfr Ready ↦
+    closure1_effect (hrun hp hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hhas hwfr hstg Ready)
 
 end
 

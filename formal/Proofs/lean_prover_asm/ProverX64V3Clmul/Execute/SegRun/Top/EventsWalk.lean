@@ -31,7 +31,7 @@ def WalkClause [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtim
   RuntimeContracts rt libcStack workerStack tls cell off →
   (addrOf ".LCPI195_0").toNat % 32 = 0 →
   (addrOf ProverX64V3Clmul.Hints.tableLabel).toNat % 8 = 0 →
-  PinnedCalleePlacement fns workerCode → DfKept →
+  PinnedCalleePlacement fns workerCode →
   ∀ (K : MemWalkKit) (S k : Nat), libcStack + 3344 ≤ S → Placed ExecuteMem.code k →
     ∀ σ plan prog (x : WalkState GPow) es stop bl tb r,
       walk plan stop x.2.2 x.1 x.2.1 = .ok r → WalkMem.WalkIn stop x →
@@ -51,7 +51,7 @@ theorem walkMemCode_sub : WalkMem.walkMemCode ⊆ workerCode := by
 /-- **It holds**, from `walkMem_success`. -/
 theorem walkClause [Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {libcStack workerStack off : Nat} {tls cell : BitVec 64} :
     WalkClause fns rt libcStack workerStack tls cell off := by
-  intro hRC hal' _ hpin _ K S k hS hk σ plan prog x es stop bl tb r hw hin entry hpre
+  intro hRC hal' _ hpin K S k hS hk σ plan prog x es stop bl tb r hw hin entry hpre
   exact WalkMem.walkMem_success hRC hal' (fun b hb ↦ hpin.1 (walkMemCode_sub hb)) hpin.2 hS hk hw hin hpre
 
 end

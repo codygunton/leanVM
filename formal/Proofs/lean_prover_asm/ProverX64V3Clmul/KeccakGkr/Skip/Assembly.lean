@@ -47,7 +47,7 @@ theorem WordsAt.zero' {d : DataMem} {a : BitVec 64} {n : Nat} {f : ℕ → BitVe
 
 variable [Host] {k : Nat} {rt : Runtime} {S S' : Nat} {tbs : Nat → BitVec 64} {off : Nat}
   {E : SkipEnv} {M : SkipModel} {vt : BitVec 64} {WitInv : DataMem → Prop}
-  {WitFp Keep : BitVec 64 → Prop}
+  {WitFp Keep : BitVec 64 → Prop} {Has : ℕ → ℕ → Prop}
 
 theorem entry_label (hp : Placed code k) :
     Kraken.label! SkipClmulSkipBlockClosure1.entryLabel = Host.addrOf (k + b0Offset) :=
@@ -55,10 +55,10 @@ theorem entry_label (hp : Placed code k) :
 
 /-- **Closure1's run on every claim**: from `JobSpec`'s precondition, the entry, the worker's slot,
 on an empty slot its new blocks, the claim's tasks and the return, with `ClaimOut`. -/
-theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitFp Keep := by
-  unfold Closure1RunStatement Closure1Run SpecOrStop
+theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitFp Keep Has := by
+  unfold Closure1RunStatement Closure1Run ProverAsm.Contract.Commit.Room.SpecVia
   dsimp only
-  intro hp hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hwfr hstg Ready c hcl σ lines m hP
+  intro hp hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hhas hwfr hstg Ready c hcl σ lines m hP
   obtain ⟨⟨hrdi, hrsi, hrdx, hst, hal, hsJ, hcellW, hI, -, hdf⟩, hheap, hrt, -, hoffJ⟩ := hP
   obtain ⟨hstart, hstopT, hwT⟩ := hcl
   rw [show (skipJob E M vt).entry = Host.addrOf (k + b0Offset) from entry_label hp]
@@ -206,6 +206,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
     have hM2 : ∀ {a : BitVec 64} {n : Nat}, n ≤ 2 ^ 64 →
         (∀ p, InRange a n p → SkipJ E M WitFp Keep p) → Mapped st2.data.dmem a n := fun hn hR ↦ by
       rw [hd2]; exact hMJ hn hR
+    have hn16 := hI.enough
     have hws64 : M.ws.size < 2 ^ 64 := by unfold NoWrap at hNw; omega
     have hn2 : WordAt st2.data.dmem (E.initS + 8#64) 8 M.ws.size := by
       have := hI.initS 1 (by decide)
@@ -222,12 +223,12 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
       (fun p h ↦ hfr0 p h) hfrN hF32 hrcx2 (hM2 (by decide) fun _ h ↦ .inl (.run h)) hNrun
       (hM2 (by decide) fun _ h ↦ .inl (.initS h)) hNinitS
       (hW2 (hRd0 (by decide) (by decide) fun _ h ↦ .run h) hI.run.1)
-      (hW2 (hRd0 (by decide) (by decide) fun _ h ↦ .initS h) (hI.initS.zero' (by decide))) hn2
+      (hW2 (hRd0 (by decide) (by decide) fun _ h ↦ .initS h) (hI.initS.zero' (by decide))) hn2 hn16
       (hapF (by decide) (by decide) fun _ h ↦ .run h) (hapF (by decide) (by decide) fun _ h ↦ .initS h)
       hNw (fun p h ↦ hJ0 p (.inl (.weights h))) hr122 (slotAddr_noWrap hNslots hwT)
       (fun p h ↦ hJ0 p (hsl p h)) (gotApart_of_bytes fun p h ↦ (hJo p (hsl p h)).2) hstop2
       (hdf2.trans hdf1)).bind fun st3 h3 ↦ ?_
-    rcases h3 with h3 | ⟨hn16, σ2, pl, hpc3, hrsp3, hrdi3, hcs3, hdf3, hF3, hlive3, hN, hstop3⟩
+    rcases h3 with h3 | ⟨σ2, pl, hpc3, hrsp3, hrdi3, hcs3, hdf3, hF3, hlive3, hN, hstop3⟩
     · exact .done _ (.inr h3)
     rw [hr142] at hpc3
     simp only [hlt, ↓reduceIte] at hpc3
@@ -288,7 +289,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
         have hNw' := hNw
         unfold NoWrap at hNw'
         exact (hw.of_agree fun i hi ↦ hag1 _ (.inl (.weights (inRange_off (by omega) (by omega))))).2
-    refine (claim_run hp hms hS hlay hwfr hstg hst hal ⟨hstart, hstopT, hwT⟩ hI hsJ h0 hF3 hpc3
+    refine (claim_run hp hms hS hlay hhas hwfr hstg hst hal ⟨hstart, hstopT, hwT⟩ hI hsJ h0 hF3 hpc3
       hrsp3 (by rw [hrdi3, hr142, ← hrdi2]; exact hrdi')
       ((hcs3 .r12 (by decide) (by decide) (by decide)).trans hr122)
       ((hcs3 .r13 (by decide) (by decide) (by decide)).trans hr132)
@@ -301,8 +302,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
       (fun i hi t ht ↦ wordAt_zero fun q hq ↦ by
         rw [BitVec.add_assoc, ← BitVec.ofNat_add]
         exact hN.bufZero _ (by omega))).mono fun st' h ↦ ?_
-    rcases h with h | ⟨hpc', hrsp', hcs', hdf', hF', htot'⟩
-    · exact .inr h
+    obtain ⟨hpc', hrsp', hcs', hdf', hF', htot'⟩ := h
     -- What the claim keeps: the bytes off the box's sums and the totals.
     have hkeepB : ∀ b ∈ pl.blocks, ∀ p, InRange b.1 b.2 p → ¬ InRange pl.box 30016 p →
         ¬ InRange pl.buf 3640 p → st'.data.dmem.get? p = st3.data.dmem.get? p :=
@@ -414,7 +414,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
       exact wordAt_of_agree (fun i hi ↦ (hR.blk b hb _ (hin i hi)).2.2.2.2) fun i hi ↦
         hag1' _ (hH b hb _ (hin i hi)).1 (hH b hb _ (hin i hi)).2.2
           (mapped_of_inRange (hbl b hb).2.1 (hin i hi))
-    refine (claim_run hp hms hS hlay hwfr hstg hst hal ⟨hstart, hstopT, hwT⟩ hI hsJ h0 hf0 hpc2
+    refine (claim_run hp hms hS hlay hhas hwfr hstg hst hal ⟨hstart, hstopT, hwT⟩ hI hsJ h0 hf0 hpc2
       hrsp2 hrdi' hr122 hr132 hrbp2 (hdf2.trans hdf1) hstop2 (by rw [hd2]; exact hsv1)
       (fun p hp ↦ ⟨hnown1 p (hso p hp).1 (hsM p hp), by rw [hd2]; exact hkS p hp⟩)
       (fun i hi ↦ by rw [hd2]; exact hret1 i hi) (fun p h ↦ by rw [hd2]; exact hag1 p (.inl h)) hR
@@ -428,8 +428,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
         show WordAt _ _ 8 ((slotVal m.dmem E c.worker).tot i t).toNat
         simp only [slotVal, hi, ht, and_self, ↓reduceIte]
         exact hblkW _ (mem_blocks_buf pl) _ (by omega))).mono fun st' h ↦ ?_
-    rcases h with h | ⟨hpc', hrsp', hcs', hdf', hF', htot'⟩
-    · exact .inr h
+    obtain ⟨hpc', hrsp', hcs', hdf', hF', htot'⟩ := h
     refine .inl ⟨hpc', hrsp', σ1, pl, hcs', hdf',
       ?_, fun b hb ↦ by rw [hlive1]; exact hb, .inl ⟨hfm, rfl⟩, fun b hb hnb ↦ (hnb (by rw [← hlive1]; exact hb)).elim,
       fun i hi ↦ ?_⟩
@@ -444,7 +443,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
 
 /-- **Closure1 meets its contract**: its run (`closure1_run`) and `SkipBlock::run`'s contract
 (`Stage.stageSpec`). -/
-theorem closure1_contract : Closure1Statement k rt S S' tbs off E M vt WitInv WitFp Keep :=
+theorem closure1_contract : Closure1Statement k rt S S' tbs off E M vt WitInv WitFp Keep Has :=
   fun hp ↦ closure1_contract_of_run closure1_run (Stage.stageSpec hp) hp
 
 end

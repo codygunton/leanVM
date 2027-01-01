@@ -46,9 +46,9 @@ def cold_setup : Prop :=
             ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ColdSrc σ d tb line q) ∧
           SetupStep c (fun q ↦ PoolWrites tb c.threads q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) σ d σ' st'.data.dmem)) st
 
-theorem cold_setup_eq : Deployment.P05.Target.cold_setup = type_of% @ProverX64V3Clmul.Execute.SegRun.Top.cold_setup_df := rfl
+theorem cold_setup_eq : Deployment.P05.Target.cold_setup = type_of% @ProverX64V3Clmul.Execute.SegRun.Top.cold_setup := rfl
 
-theorem cold_setup_holds : Deployment.P05.Target.cold_setup := @ProverX64V3Clmul.Execute.SegRun.Top.cold_setup_df
+theorem cold_setup_holds : Deployment.P05.Target.cold_setup := @ProverX64V3Clmul.Execute.SegRun.Top.cold_setup
 
 end
 
@@ -111,9 +111,9 @@ def finish_to_append : Prop :=
         (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.Called k rt σ2 l2 m2 σ' pp st'.data ∧
         AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st
 
-theorem finish_to_append_eq : Deployment.P05.Target.finish_to_append = type_of% @ProverX64V3Clmul.Pool.FinishCall.finish_to_append_noDf := rfl
+theorem finish_to_append_eq : Deployment.P05.Target.finish_to_append = type_of% @ProverX64V3Clmul.Pool.FinishCall.finish_to_append := rfl
 
-theorem finish_to_append_holds : Deployment.P05.Target.finish_to_append := @ProverX64V3Clmul.Pool.FinishCall.finish_to_append_noDf
+theorem finish_to_append_holds : Deployment.P05.Target.finish_to_append := @ProverX64V3Clmul.Pool.FinishCall.finish_to_append
 
 end
 

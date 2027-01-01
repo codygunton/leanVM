@@ -132,7 +132,7 @@ theorem Ok.liveByte (hx : Ok x) {g : Nat → BitVec 64} {d : DataMem} (hrt : Liv
     {i : Nat} (hi : i < b.2) :
     (x.σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm x.m0 (b.1 + BitVec.ofNat 64 i)) ∧
       ¬ scratchRet x.m0 x.S (b.1 + BitVec.ofNat 64 i) :=
-  hx.blockByte hrt hb (inRange_add hi)
+  hx.blockByte hrt hb (Tramp.Run.inRange_add hi)
 
 omit [Host] in
 theorem st_mem {g : Nat → BitVec 64} :

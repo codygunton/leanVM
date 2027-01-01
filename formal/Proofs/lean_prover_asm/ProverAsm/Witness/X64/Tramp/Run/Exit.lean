@@ -70,17 +70,41 @@ theorem frameAlign_ok (hx : Ok x) {c : Cut2} (hrs : c.rs = rs9) (hb : c.bounds =
   subst hq
   exact frameAlign_bv hx ((base_rs9 hrs).1.trans h20)
 
-/-- **A task's end**: the head at the next task, or the epilogue after the claim's last one. -/
-theorem c34_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+/-- RSP at a cut from the head on: the frame. -/
+theorem rsp_cut {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.Oth)) (hrs : c.rs = rs9)
+    (hr : c.S.reg .rsp = some (.ptr 4 8)) (h20 : g 20 = x.fr - 8#64) : rspOf st.data = x.fr := by
+  rw [show rspOf st.data = _ from hA.m.regs .rsp _ hr]
+  show (c.envAt k g st.data).base 4 + BitVec.ofInt 64 8 = _
+  rw [(base_rs9 hrs).1, h20, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
+
+/-- **The store fence at a task's end**: no byte has changed since the task's end, and one step passes the fence. -/
+def AtFence (k : Nat) (x : Ctx) (st s : MachineState) : Prop :=
+  s.pc = Host.addrOf (k + 37) ∧ rspOf s.data = x.fr ∧ (∀ a, s.data.dmem.get? a = st.data.dmem.get? a) ∧
+    step1 Host.exe s (fun e ↦ e.pc = Host.addrOf (k + 37 + 1))
+
+/-- **A task's end, with its fence**: the run is at the fence, and from there it goes to the head at the next task, or to the epilogue after the
+claim's last one. -/
+theorem c34_visits (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g st (rtRel x.Oth)) :
-    Eventually (x.tr []) (fun st' ↦ x.Ran [] st st' ∧
+    Eventually (x.tr []) (fun s ↦ AtFence k x st s ∧ Eventually (x.tr []) (fun st' ↦ x.Ran [] st st' ∧
       ((∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st' (rtRel x.Oth) ∧ (g' 25).toNat = (g 25).toNat + 1) ∨
-        ∃ g', At2 k x.m0 48 x.Out (H846 x) c846 (P846 x) g' st' (rtRel x.Oth) ∧ (g 25).toNat + 1 = x.stop)) st := by
+        ∃ g', At2 k x.m0 48 x.Out (H846 x) c846 (P846 x) g' st' (rtRel x.Oth) ∧ (g 25).toNat + 1 = x.stop)) s) st := by
   obtain ⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hcol, hdf⟩ := hA.p
   have tlt : (g 25).toNat < x.nBlocks := by have := ht.2.1; have := hx.stopLe; omega
   have hstop : x.stop < 2 ^ 64 := by rw [← hx.rdx]; exact BitVec.isLt _
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 []) (cuts := cuts) (jt := jumpTable code) w34
-      ⟨trivial, trivial, trivial⟩ ?_
+  have hci := cut_in hx hA rfl rfl (by decide) f20 []
+  refine At2.walkR allocRun hp hA hci (cuts := [37]) (jt := jumpTable code) wF ⟨trivial, trivial⟩
+    ⟨fun s ⟨hm0, _, hpc0⟩ ↦ .done _ ⟨?_, ?_⟩, trivial⟩
+  · obtain ⟨hw, hsp, hs⟩ := chk_fence
+    refine ⟨hpc0, ?_, fun a ↦ hm0.sameOutside_within hA.wf (lim := []) hw a fun ⟨q, hq, _⟩ ↦ (by cases hq), ?_⟩
+    · exact (hm0.regs .rsp _ hsp).trans ((hA.m.regs .rsp (.ptr 4 8) rfl).symm.trans (rsp_cut hA rfl rfl f20))
+    · obtain ⟨⟨S', e⟩, h1, h2⟩ := Option.map_eq_some_iff.mp hs
+      simp only at h2
+      subst h2
+      exact step1_mono (step1_at hp hA.wf hm0 hpc0 h1 fun _ h ↦ (by cases h)) fun _ h ↦ h.2
+  refine walk_thenR allocRun hp w34 hA.wf ⟨trivial, trivial, trivial⟩ (hci.rd _ _) (hci.wr _ _) hpc0 hm0 ?_
   let env := c34.envAt k g st.data
   have e1 : g 25 + 1#64 = BitVec.ofNat 64 ((g 25).toNat + 1) := by
     rw [BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -168,6 +192,14 @@ theorem c34_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       apply BitVec.eq_of_toNat_eq
       simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
       omega
+
+/-- **A task's end**: the head at the next task, or the epilogue after the claim's last one. -/
+theorem c34_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g st (rtRel x.Oth)) :
+    Eventually (x.tr []) (fun st' ↦ x.Ran [] st st' ∧
+      ((∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st' (rtRel x.Oth) ∧ (g' 25).toNat = (g 25).toNat + 1) ∨
+        ∃ g', At2 k x.m0 48 x.Out (H846 x) c846 (P846 x) g' st' (rtRel x.Oth) ∧ (g 25).toNat + 1 = x.stop)) st :=
+  (c34_visits hp hx hA).bindR fun _ h ↦ h.2
 
 /-- **The return**: from the epilogue, the trampoline returns with `RunPost`. -/
 theorem c846_exit (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}

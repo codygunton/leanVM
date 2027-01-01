@@ -451,7 +451,7 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
         m.t.append('\n/-- **Each function of the layout is in the file** (`SecCode`: executable and not writable, no relocation, main\'s `matchX64Program` on each stretch between thread-local pairs). -/\n'
           +wrap(f'theorem code_fns {{f : File}} {{adr : Kraken.Label → Option Nat}} (hf : FileTab f S.C) (hk : ∀ l, adr l = lk (labelKey l)) : ∀ r ∈ fs, SecCode f adr (fnSec r) := by')
           +'\n  rw [fs_eq]\n  exact '+wrapt(p)+'\n\n#guard_axioms code_fns\n')
-        c.pairs(); c.stub(); c.controls(); c.end_mod(); c.tls_part(); c.p08_part(); c.fixed_part()
+        c.pairs(); c.stub(); c.controls(); c.end_mod(); c.tls_part(); c.p08_part(); c.lists_part(); c.fixed_part()
         c.ngroups=len(groups)
     def controls(c):
         """Refusals: one changed byte of a function, of a pair, or one wrong address, and the layout's and the tables' own changes; each must be refused."""
@@ -1000,6 +1000,43 @@ theorem h_scratch {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.
 #guard_axioms tls_labels_missing
 #guard_axioms h_tls
 #guard_axioms h_scratch
+''')
+    def lists_part(c):
+        """`ListPlaced` and `MorePlaced` on the file's host and on the one with the library, and that a label of the file keeps its address there."""
+        NS='ProverAsm.P02CertSrc.'
+        m=c.add(Mod(G+'Lists',[G+'End',G+'Library',NS+'ListsOfFile','ProverAsm.Heavy'],'Cert','**each pinned function of the two lists is in the linked file\'s host**',' Wave.L '+NS.rstrip('.')+' ProverAsm.Contract.Prove.PlacedCode'))
+        m.t.append('''
+/-- No import has the name of a label of the file. -/
+theorem imports_apart : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → ∀ i ∈ imports, labelKey i ≠ labelKey l := by
+  intro l a ha i hi e
+  have hn := List.all_eq_true.mp imports_new i hi
+  rw [Cert.address, ← e] at ha
+  unfold newK at hn
+  rw [Option.isNone_iff_eq_none] at hn
+  simp [look, hn] at ha
+
+/-- **A label of the file keeps its address in the layout with the C library.** -/
+theorem keeps_address {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)} (h : LibAddrs imports proveImageAll.weak E lib) :
+    ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → layoutAddr (specOf fs ts) (layOf fs ts) (Xs ++ lib) l = some a :=
+  layoutAddr_lib h imports_apart
+
+/-- **`ListPlaced` and `MorePlaced` on the linked test file\'s host.** -/
+theorem lists_placed {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
+    ListPlaced ∧ MorePlaced :=
+  (linked_file hb).lists _
+
+/-- **The same with the C library at the loader\'s addresses.** -/
+theorem lists_placed_lib {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)}
+    (h : LibAddrs imports proveImageAll.weak E lib) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose
+    ListPlaced ∧ MorePlaced :=
+  (linked_file hb).lists_lib _
+
+#guard_axioms imports_apart
+#guard_axioms keeps_address
+#guard_axioms lists_placed
+#guard_axioms lists_placed_lib
 ''')
     def fixed_part(c):
         """`P02Fixed` for the pinned file, with its open clauses as hypotheses."""

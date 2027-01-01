@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.X64.Lanes.Tpl
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
+public import ProverAsm.Runtime.X64.OneStep
 public meta import ProverAsm.Witness.X64.Lanes.Tpl
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -40,7 +41,7 @@ namespace ProverAsm.Witness.X64.Tramp.Round
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Witness.X64.Lanes
 open ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0
-open ProverAsm.Statement.Keccak (rcLabel)
+open ProverAsm.Statement.Keccak (linearSym rcLabel)
 
 @[expose] public section
 
@@ -144,7 +145,9 @@ set_option Elab.async false
 
 public section
 
-sym_walk wA := run code (jumpTable code) [] 586 aT.S
+sym_walk wC := run code (jumpTable code) [591] 586 aT.S
+
+sym_walk wA := run code (jumpTable code) [] 591 wC.S0
 
 sym_walk wB := run code (jumpTable code) [chiAt] callRet bT.S
 
@@ -198,6 +201,12 @@ theorem wRL_regs : wRL.S0.reg .rax = some (.var 40) ∧ wRL.S0.reg .r13 = some (
 
 theorem wR0_regs : wR0.S1.reg .rax = some (.lit 0) ∧ wR0.S1.reg .rcx = some (.lit 64) ∧
     wR0.S1.mem = [] ∧ ∀ r ∈ iotaKept, wR0.S1.reg r = some (if r = .r13 then .var 41 else .reg r) := by
+  decide +kernel
+
+/-- Before the call of `linear`, and the call itself. -/
+theorem wC_facts : wC.S0.reg .rsp = some (.ptr 0 8) ∧ wC.S0.reg .rdi = some (.var 22) ∧
+    wC.S0.reg .rsi = some (.var 23) ∧ writesWithin wC.S0 [] = true ∧
+    stepAt code 591 wC.S0 = some (wA.S0, .call linearSym) := by
   decide +kernel
 
 theorem wA_facts : wA.S0.reg .rsp = some (.ptr 0 0) ∧ wA.S0.reg .rdi = some (.var 22) ∧

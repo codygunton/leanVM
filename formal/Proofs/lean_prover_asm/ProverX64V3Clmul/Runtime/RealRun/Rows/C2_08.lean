@@ -16,7 +16,7 @@ public import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirProverFiatShamir
 /-!
 # C2.08: the placed direct calls of the keccak matrix
 
-`Deployment.C2.C208PlacedMatrix`. The text says of each row of its list `callRows` (private to the draft; `callRows` below is a copy of its caller, callee, label and occurrence, without the assembly line): the
+`Deployment.C2.Target.C208PlacedMatrix`. The text says of each row of its list `callRows` (private to its file; `callRows` below is a copy of its caller, callee, label and occurrence, without the assembly line): the
 `occurrence`-th direct call of `label` in the caller is at a directive `i`, and for each placement `kc` of the caller and `kt` of the callee on a host, the directive `kc + i` of the host's program is that call, and the label's address is the callee's.
 
 The statement has one premise, `row ∈ callRows`, and has no state of a run in it. The row checks its conclusion on the record's host, which the record's layout makes (`Host.prog` and the addresses of the labels are the process's), for each of the rows of the copy: a check of
@@ -29,19 +29,19 @@ open NativeRustcX64 ProverX64V3Clmul ProverAsm.Statement.Keccak
 
 @[expose] public section
 
-/-- The draft's `directCall`. -/
+/-- The target's `directCall`. -/
 def directCall (d : Directive) (l : Kraken.Label) : Bool :=
   d == .instr (.regular .W64 .W64 (.call (.rel (.sub (.label l) .after_current_instruction)))) ||
   d == .instr (.regular .W64 .W64 (.call (.rel (.label l))))
 
-/-- A row of the draft's `callRows`. -/
+/-- A row of the target's `callRows`. -/
 structure CallRowCopy where
   caller : List Directive
   callee : List Directive
   label : Kraken.Label
   occurrence : Nat
 
-/-- A copy of the draft's `callRows`. -/
+/-- A copy of the target's `callRows`. -/
 def callRowsCopy : List CallRowCopy :=
   [⟨Commit.MerkleBuilderNew.code, Keccak.Keccak256KeccakF.code, keccakFSym, 0⟩,
    ⟨Keccak.LanesHashManyFromStateUninit.code, Keccak.Keccak256KeccakF.code, keccakFSym, 0⟩,
@@ -78,7 +78,7 @@ def matrixRowHolds [Host] (r : CallRowCopy) : Bool :=
 
 def rowC2_08 : Row where
   id := "C2.08"
-  thm := "Deployment.C2.C208PlacedMatrix"
+  thm := "Deployment.C2.Target.C208PlacedMatrix"
   work := ["C2.08"]
   stops := []
   premises := [

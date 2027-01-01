@@ -10,9 +10,9 @@ import ProverAsm.Heavy
 # A state at the first call of Prove
 
 `firstCall_witness`: a host and a state on it with the premises of `prove_published_first` on the entry's state (`LoadedImage entryImage`, `ProcessStart`, `ProveInput`), `ExecLink`,
-and the two bounds of `ProveLibrary` on Prove's stack. The theorem has no premise. So these premises do not exclude each other. **It shows consistency only. It says nothing of a real process.**
+and the two bounds of `ProveLibraryDf` on Prove's stack. The theorem has no premise. So these premises do not exclude each other. **It shows consistency only. It says nothing of a real process.**
 
-- The state is that of `EntryProve`, with the executor's own objects (`execOnly`) in the image and `0x20000` bytes of stack, more than `ProveLibrary` asks for the runtime's `64`.
+- The state is that of `EntryProve`, with the executor's own objects (`execOnly`) in the image and `0x20000` bytes of stack, more than `ProveLibraryDf` asks for the runtime's `64`.
 - The host has labels and no code: the thread-locals' offsets and the GOT slots at small addresses, then a window of `0x4000` bytes for each label of the image and for each target
   of a jump table. So no function is placed there, and no contract of the library is stated.
 - The input is one instruction, the output's buffer is empty at the address `0`, and the heap has no live block.
@@ -190,7 +190,7 @@ theorem stack_eq : ProverX64V3Clmul.Shim.frameSize + (bX G C).S = stackX := by
   have h3 : stackX = 131072 := rfl
   omega
 
-/-- The stack is enough for `ProveLibrary`. -/
+/-- The stack is enough for `ProveLibraryDf`. -/
 theorem stack_room : (bX G C).rt.budget + 128448 ≤ (bX G C).S ∧ 2 * (bX G C).rt.budget + 9936 ≤ (bX G C).S := by
   have h1 : (bX G C).rt.budget = 64 := rfl
   have h2 : (bX G C).S = 130160 := rfl
@@ -612,7 +612,7 @@ theorem host_facts : @HostFacts (@instLabelsOfHost hostX) slotOf (startOf cellsA
       have h0 : (addrOf "__cxa_thread_atexit_impl").toNat = 0 := congrArg BitVec.toNat h
       omega }
 
-/-- **The premises on the state of a first call hold together**, with `ExecLink` and the stack that `ProveLibrary` asks for. The theorem has no premise. -/
+/-- **The premises on the state of a first call hold together**, with `ExecLink` and the stack that `ProveLibraryDf` asks for. The theorem has no premise. -/
 theorem firstCall_witness : ∃ (_ : Host) (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.Statement.Input) (R : BitVec 64 → Prop) (tb : BitVec 64) (off : Nat),
     LoadedImage entryImage b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0 ∧ ProcessStart b.σ₀ tb off b.m0.dmem ∧ ProveInput b x R ∧
       ExecLink ∧ b.rt.budget + 128448 ≤ b.S ∧ 2 * b.rt.budget + 9936 ≤ b.S := by
