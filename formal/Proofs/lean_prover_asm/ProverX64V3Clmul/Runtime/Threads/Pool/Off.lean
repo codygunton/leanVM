@@ -1631,6 +1631,38 @@ theorem ppos_back {m : Nat} (h : PPos k r i f rt cur wp tb off F x n₀ m) (hB :
     rw [ht] at ht'; cases ht'
     exact absurd (hfa.1.1 ▸ hbp) (not_back_lib H.hp H.hlib H.hsys)
 
+/-- **Back at the way back, the count is its base**: at 66 and 195 the path holds no clone (`PT.back66`,
+`PT.back195`), so the count is `x` (`Cnt … false`). -/
+theorem ppos_back_cnt {m : Nat} (h : PPos k r i f rt cur wp tb off F x n₀ m) (hB : Back k r i m) :
+    Cnt r i cur x false m := by
+  obtain ⟨t', ht', hbp⟩ := hB
+  have hbp : BackPc k t'.st.pc := hbp
+  cases h with
+  | seg _ t s mid ht hr htb hat hs _ _ =>
+    rw [ht] at ht'; cases ht'
+    exact absurd ((at_regs hat).1 ▸ hbp) (not_back_nb H.hp hs.2)
+  | here hh t ht hr htb hpt hc =>
+    rw [ht] at ht'; cases ht'
+    cases hpt with
+    | cut j h1 h2 _ =>
+      exfalso
+      have hpc : t'.st.pc = Host.addrOf (k + j) := h1.pc
+      rw [hpc] at hbp
+      rcases cutRegs_mem h2 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+        exact not_back_of_size H.hp (size_of_instr H.hp (by decide +kernel)) (by decide) hbp
+    | ecall h1 => exact absurd (h1.1 ▸ hbp) (not_back_lib H.hp H.hlib H.herr)
+    | fut h1 => exact absurd (h1.1 ▸ hbp) (not_back_lib H.hp H.hlib H.hsys)
+    | stop h => exact absurd hbp (not_back_stop H.hp H.stops h)
+    | ud2 h =>
+      have hpc : t'.st.pc = Host.addrOf (k + 283) := h
+      rw [hpc] at hbp
+      exact absurd hbp (not_back_of_size H.hp (size_of_instr H.hp (by decide +kernel)) (by decide))
+    | back66 _ _ e => subst e; exact hc
+    | back195 _ _ _ _ e => subst e; exact hc
+  | wait t ht _ _ _ hfa _ =>
+    rw [ht] at ht'; cases ht'
+    exact absurd (hfa.1.1 ▸ hbp) (not_back_lib H.hp H.hlib H.hsys)
+
 /-- **Not at the way back at the run's start, on the parking path** (`PPos … 0 0`) unless at 66: 195 as a place of the
 path needs a generation read before moment 0, and a segment or another place of the path is at no place of the way
 back (`ppos_back`). A worker at 66 at moment 0 is at a place of its loop, not of the parking path. -/
@@ -1681,20 +1713,21 @@ theorem ppos_quiet_run (hx : 2 ≤ x) (hx63 : x + 2 < 2 ^ 63) (h0 : PPos k r i f
 
 end Steps
 
-/-- **Where the parking path starts**: at the parking at `n₀`, a place of it (69) with the count's base `x`, not at
-the way back. -/
+/-- **Where the parking path starts**: at the parking at `n₀`, a place of it (69) with the count's base `x` (the
+count there), not at the way back. -/
 theorem park_start {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
     {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} {n₀ T N : Nat}
     (H : ParkHyp Call k r i f rt cur wp tb off F n₀ T N)
     {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hr₀ : t₀.mode = .run) (htb : t₀.tb = tb)
     (hpark : ParkAt k f.sp f.p f.cura f.q56 t₀.st (Vw r i n₀)) (hw : f.w64 = reg t₀.st.data .r13)
     (hN : NoStopBefore r T n₀) :
-    ∃ x, 2 ≤ x ∧ x + 2 < 2 ^ 63 ∧ PPos k r i f rt cur wp tb off F x n₀ n₀ ∧ ¬ Back k r i n₀ := by
+    ∃ x, 2 ≤ x ∧ x + 2 < 2 ^ 63 ∧ PPos k r i f rt cur wp tb off F x n₀ n₀ ∧ Cnt r i cur x false n₀ ∧
+      ¬ Back k r i n₀ := by
   obtain ⟨hpc, hrsp, h14, hbx, hbp, h64, h16, h56, hdf⟩ := hpark
   obtain ⟨x, hx0, hx, hx63⟩ := H.cnt0
   refine ⟨x, hx, hx63, .here false t₀ ht₀ hr₀ htb
     (.cut 69 ⟨hpc, hrsp, ⟨h14, hbx, hbp, hdf, H.mapF n₀ hN, h16, h56, hw ▸ h64⟩⟩ ⟨by decide, hw.symm⟩ rfl) hx0,
-    fun ⟨t', ht', hb⟩ ↦ ?_⟩
+    hx0, fun ⟨t', ht', hb⟩ ↦ ?_⟩
   rw [ht₀] at ht'; cases ht'
   rw [hpc] at hb
   exact not_back_of_size H.hp (size_of_instr H.hp (by decide +kernel)) (by decide) hb
@@ -1709,7 +1742,7 @@ theorem park_quiet {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} 
     ∀ m, n₀ ≤ m → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') → (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
       NoStopBefore r T (m + 1) → m ≤ N → Lift.IS r i m → Lift.QuietAt r i F m := by
   intro m hm hst hbk hN hmN
-  obtain ⟨x, hx, hx63, h0, hb0⟩ := park_start H ht₀ hr₀ htb hpark hw fun x hx ↦ hN x (by omega)
+  obtain ⟨x, hx, hx63, h0, -, hb0⟩ := park_start H ht₀ hr₀ htb hpark hw fun x hx ↦ hN x (by omega)
   exact ppos_quiet_run H hx hx63 h0 hb0 m hm hbk hst hN hmN
 
 /-- **The parking path from the parking at `n₀`** (`ParkAt`, the remembered generation `f.w64` R13 there), under
@@ -1725,7 +1758,7 @@ theorem park_run {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {r
       NoStopBefore r T (m + 1) → m < N →
       (Lift.IS r i m → Lift.QuietAt r i F m) ∧ ∃ x, PPos k r i f rt cur wp tb off F x n₀ (m + 1) := by
   intro m hm hst hbk hN hmN
-  obtain ⟨x, hx, hx63, h0, hb0⟩ := park_start H ht₀ hr₀ htb hpark hw fun x hx ↦ hN x (by omega)
+  obtain ⟨x, hx, hx63, h0, -, hb0⟩ := park_start H ht₀ hr₀ htb hpark hw fun x hx ↦ hN x (by omega)
   obtain ⟨hpos, hq, -⟩ := ppos_run H hx hx63 h0 (m + 1 - n₀) (fun m' h1 h2 ↦ ⟨hst m' h1 (by omega), fun hb ↦ by
     rcases Nat.eq_or_lt_of_le h1 with e | e
     · subst e; exact hb0 hb
@@ -1753,6 +1786,52 @@ theorem park_back {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {
   refine ⟨t, ht, hr, hrsp', hpk.r14, hpk.rbx, hpk.rbp, hpk.df, h13.trans hw, w16, w56, hw ▸ w64, fun e ↦ ?_⟩
   obtain ⟨hne, l, hl1, hl2, hl⟩ := h195 e
   exact ⟨hne, l, hl1, by omega, hl⟩
+
+/-- **A place of the parking path gives back the count and `CURRENT`**: from `PPos` at `n₀` with no history, not at
+the way back there, back at the way back at `m + 1` (no stop entry and no way back on the way, before the first stop,
+below the horizon), the count is its base `x` (`ppos_back_cnt`) and `CURRENT` the `Thread` plus 16 (`ppos_run`). -/
+theorem ppos_back_words {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
+    {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} {n₀ T N x : Nat}
+    (H : ParkHyp Call k r i f rt cur wp tb off F n₀ T N) (hx : 2 ≤ x) (hx63 : x + 2 < 2 ^ 63)
+    (h0 : PPos k r i f rt cur wp tb off F x n₀ n₀) (hb0 : ¬ Back k r i n₀) :
+    ∀ m, n₀ ≤ m → (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') →
+      NoStopBefore r T (m + 1) → m < N → Back k r i (m + 1) →
+      WordAt (Vw r i (m + 1)) cur 8 x ∧ WordAt (Vw r i (m + 1)) f.cura 8 (cur + 16#64).toNat := by
+  intro m hm hbk hst hN hmN hB
+  obtain ⟨hpos, -, hc⟩ := ppos_run H hx hx63 h0 (m + 1 - n₀) (fun m' h1 h2 ↦ ⟨hst m' h1 (by omega), fun hb ↦ by
+    rcases Nat.eq_or_lt_of_le h1 with e | e
+    · subst e; exact hb0 hb
+    · exact hbk m' e (by omega) hb⟩) (fun m' h ↦ hN m' (by omega)) (by omega)
+  rw [show n₀ + (m + 1 - n₀) = m + 1 by omega] at hpos hc
+  exact ⟨by simpa [Cnt] using ppos_back_cnt H hpos hB, hc⟩
+
+/-- **The words from `CURRENT` the `Thread` `cur` plus 16 and the count `x` at `cur`**, `cur + 16` being `cv`. -/
+theorem xat_of {r : Run (arch lib Call Spawn)} {i m : Nat} {cura cur cv : BitVec 64} {x : Nat}
+    (hcv : cur + 16#64 = cv) (hc : WordAt (Vw r i m) cura 8 (cur + 16#64).toNat) (hn : WordAt (Vw r i m) cur 8 x)
+    (hx : 2 ≤ x) (hx63 : x + 2 < 2 ^ 63) : XAt r i cura cv m :=
+  ⟨hcv ▸ hc, x, by rw [← hcv, BitVec.add_sub_cancel]; exact hn, hx, hx63⟩
+
+/-- **The words at a parking name its `Thread`**: `CURRENT` there holding both `cv` and `cur + 16` (`ParkHyp`'s
+`cura0`), `cv` is `cur + 16`. -/
+theorem cv_of_park {r : Run (arch lib Call Spawn)} {i n : Nat} {cura cur cv : BitVec 64}
+    (hx : XAt r i cura cv n) (hc : WordAt (Vw r i n) cura 8 (cur + 16#64).toNat) : cur + 16#64 = cv :=
+  BitVec.eq_of_toNat_eq (hc.2.symm.trans hx.1.2)
+
+/-- **The parking path gives back the count and `CURRENT`**: from the parking at `n₀`, back at the way back at
+`m + 1` (no stop entry and no way back on the way, before the first stop, below the horizon), the count is what it
+was at the parking (the path's clone dropped, `ppos_back_cnt`) and `CURRENT` the `Thread` plus 16 (`ppos_run`). -/
+theorem park_back_words {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {f : PF} {rt : Runtime}
+    {cur wp tb off : BitVec 64} {F : BitVec 64 → Prop} {n₀ T N : Nat}
+    (H : ParkHyp Call k r i f rt cur wp tb off F n₀ T N)
+    {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hr₀ : t₀.mode = .run) (htb : t₀.tb = tb)
+    (hpark : ParkAt k f.sp f.p f.cura f.q56 t₀.st (Vw r i n₀)) (hw : f.w64 = reg t₀.st.data .r13) :
+    ∀ m, n₀ ≤ m → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') → (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
+      NoStopBefore r T (m + 1) → m < N → Back k r i (m + 1) →
+      ∃ x, WordAt (Vw r i n₀) cur 8 x ∧ WordAt (Vw r i (m + 1)) cur 8 x ∧
+        WordAt (Vw r i (m + 1)) f.cura 8 (cur + 16#64).toNat := by
+  intro m hm hst hbk hN hmN hB
+  obtain ⟨x, hx, hx63, h0, hc0, hb0⟩ := park_start H ht₀ hr₀ htb hpark hw fun x hx ↦ hN x (by omega)
+  exact ⟨x, by simpa [Cnt] using hc0, ppos_back_words H hx hx63 h0 hb0 m hm hbk hst hN hmN hB⟩
 
 /-- **The parking path gives back** (`ParkBackAt`), under `ParkHyp` with `F` the generation: PoolJoins' `ParkBack`
 for one parking. -/
@@ -1931,11 +2010,12 @@ inductive SPos (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (sp p cura q5
   | back (t : Thr MachineState) : (r.s m).thr i = some t → t.mode = .run →
       (WReg k sp p 55 t.st ∨ WReg k sp p 195 t.st) → WRegs sp cura q56 t.st (Vw r i m) → SPos k r i sp p cura q56 F m
 
-variable {r : Run (arch lib Call Spawn)} {i : Nat} {cura q56 : BitVec 64}
+variable {r : Run (arch lib Call Spawn)} {i : Nat} {cura q56 : BitVec 64} {T Nf : Nat}
   (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
   (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
   (hnw : NoWrap p poolBytes) (hnf : (wframe sp).toNat + 80 ≤ 2 ^ 64) {F : BitVec 64 → Prop}
-  (hFf : ∀ q, F q → ¬ InRange (wframe sp) 80 q) (hframe : ∀ m, ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
+  (hFf : ∀ q, F q → ¬ InRange (wframe sp) 80 q)
+  (hframe : ∀ m, NoStopBefore r T (m + 1) → m < Nf → ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
   (hmapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80) (hmapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
 include hp hlib hsys hsp hnw hnf hFf hframe hmapF hmapG
 
@@ -1951,8 +2031,11 @@ theorem sready {m : Nat} {t : Thr MachineState} {u : MachineState} (ht : (r.s m)
     exact .back t ht hr (hq.1.elim (fun h ↦ .inl (wreg_of_wat hat h)) fun h ↦ .inr (wreg_of_wat hat h))
       (wregs_of_at hat hq.2)
 
-/-- **A step of the worker after its start's end**, not back yet: quiet on `F`, and it stands somewhere after it. -/
-theorem spos_step {m : Nat} (hbk : ¬ Back k r i m) (h : SPos k r i sp p cura q56 F m) :
+omit hframe in
+/-- **A step of the worker after its start's end**, not back yet: quiet on `F`, and it stands somewhere after it,
+given that no move but its own changes its loop frame at `m` (`hfm`; used only when the move is another's). -/
+theorem spos_step {m : Nat} (hfm : ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1))) (hbk : ¬ Back k r i m)
+    (h : SPos k r i sp p cura q56 F m) :
     (Lift.IS r i m → Lift.QuietAt r i F m) ∧ SPos k r i sp p cura q56 F (m + 1) := by
   cases h with
   | l51 t ht hr hw hR =>
@@ -1968,13 +2051,13 @@ theorem spos_step {m : Nat} (hbk : ¬ Back k r i m) (h : SPos k r i sp p cura q5
       show Mapped m₁.dmem (wframe sp) 80
       rw [← hat.2]; exact hmapF (m + 1)
     · exact ⟨fun h ↦ absurd h hIS, .l51 t ((Lift.not_step_keeps r hIS).2 t ht hr) hr hw
-        (wregs_move (hframe m hIS) rfl rfl rfl hR)⟩
+        (wregs_move (hfm hIS) rfl rfl rfl hR)⟩
   | seg t s mid ht hr hat hs hrest =>
     by_cases hIS : Lift.IS r i m
     · obtain ⟨hq, l, m₁, hl, hmid, hat', -⟩ := stepAt_runL hsys hsp ht hr hat hs.1 hIS trivial trivial
       exact ⟨fun _ ↦ hq, sready hl hr hat' (hrest _ hmid)⟩
     · exact ⟨fun h ↦ absurd h hIS, .seg t s mid ((Lift.not_step_keeps r hIS).2 t ht hr) hr
-        (Lift.At.move (R := RW sp) (fun _ _ _ h₁ h₂ ↦ rw_trans h₁ h₂) hat (hframe m hIS)) hs hrest⟩
+        (Lift.At.move (R := RW sp) (fun _ _ _ h₁ h₂ ↦ rw_trans h₁ h₂) hat (hfm hIS)) hs hrest⟩
   | back t ht _ hw _ =>
     exact absurd ⟨t, ht, hw.elim (fun h ↦ .inl h.1) fun h ↦ .inr (.inr h.1)⟩ hbk
 
@@ -2000,17 +2083,19 @@ theorem spos_back {m : Nat} (h : SPos k r i sp p cura q56 F m) (hB : Back k r i 
     exact hw.elim (fun h ↦ ⟨t', ht, hr, h.2.1, h.2.2, hR, .inl h.1⟩)
       fun h ↦ ⟨t', ht, hr, h.2.1, h.2.2, hR, .inr h.1⟩
 
-/-- **Along the way back from the start's end at `n₁`** (at 51): up to every `m` with no way back in `[n₁, m]`, its
-steps keep `F` and it stands somewhere at `m + 1`. -/
-theorem spos_run {n₁ : Nat} (h0 : SPos k r i sp p cura q56 F n₁) : ∀ d, (∀ m', n₁ ≤ m' → m' < n₁ + d → ¬ Back k r i m') →
+/-- **Along the way back from the start's end at `n₁`** (at 51): up to every `m` with no way back in `[n₁, m]`, before
+the first stop entry of a worker and up to the frame's horizon, its steps keep `F` and it stands somewhere at `m + 1`. -/
+theorem spos_run {n₁ : Nat} (h0 : SPos k r i sp p cura q56 F n₁) : ∀ d, NoStopBefore r T (n₁ + d) → n₁ + d ≤ Nf →
+    (∀ m', n₁ ≤ m' → m' < n₁ + d → ¬ Back k r i m') →
     SPos k r i sp p cura q56 F (n₁ + d) ∧ ∀ m', n₁ ≤ m' → m' < n₁ + d → Lift.IS r i m' → Lift.QuietAt r i F m' := by
   intro d
   induction d with
-  | zero => exact fun _ ↦ ⟨h0, fun m' h1 h2 ↦ absurd h2 (by omega)⟩
+  | zero => exact fun _ _ _ ↦ ⟨h0, fun m' h1 h2 ↦ absurd h2 (by omega)⟩
   | succ d ih =>
-    intro hno
-    obtain ⟨hp', hq⟩ := ih fun m' h1 h2 ↦ hno m' h1 (by omega)
-    obtain ⟨hq', hp''⟩ := spos_step hp hlib hsys hsp hnw hnf hFf hframe hmapF hmapG (hno (n₁ + d) (by omega) (by omega)) hp'
+    intro hN hd hno
+    obtain ⟨hp', hq⟩ := ih (fun x hx ↦ hN x (by omega)) (by omega) fun m' h1 h2 ↦ hno m' h1 (by omega)
+    obtain ⟨hq', hp''⟩ := spos_step hp hlib hsys hsp hnw hnf hFf hmapF hmapG
+      (hframe (n₁ + d) (fun x hx ↦ hN x (by omega)) (by omega)) (hno (n₁ + d) (by omega) (by omega)) hp'
     refine ⟨hp'', fun m' h1 h2 ↦ ?_⟩
     rcases Nat.lt_or_ge m' (n₁ + d) with h | h
     · exact hq m' h1 h
@@ -2212,24 +2297,31 @@ theorem startPcOff_of {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {F : B
 (`SPos`) with `WRegs` (the
 ready end's, with `cura` `CURRENT`'s address and `q56` three times the worker's number), an allocation's failure is a
 stop entry, a refused start is `RefusedOff`; before its first end it is not at the way back (`startPcOff_of`). The
-loop is placed once (`loop_placed_eq`), and no label is at a stop entry (`LabelsAlone`). -/
+loop is placed once (`loop_placed_eq`), and no label is at a stop entry (`LabelsAlone`). The loop frame is the
+worker's own (`hframe`) only before the first stop entry of a worker of the `T` threads and below the frame's horizon
+`Nf` (the joint induction knows the others' footprints only below the move it is at): the step at `m` is quiet given
+the frame below `m`, and where it stands after it needs the frame at `m`. -/
 theorem worker_off_start_to {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp p cura q56 : BitVec 64}
+    {T Nf : Nat}
     (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
     (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hnw : NoWrap p poolBytes) (hnf : (wframe sp).toNat + 80 ≤ 2 ^ 64) {F : BitVec 64 → Prop}
-    (hFf : ∀ q, F q → ¬ InRange (wframe sp) 80 q) (hframe : ∀ m, ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
+    (hFf : ∀ q, F q → ¬ InRange (wframe sp) 80 q)
+    (hframe : ∀ m, NoStopBefore r T (m + 1) → m < Nf → ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
     (hmapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80) (hmapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
     (hst0 : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels)
     {sp0 tb wp t : BitVec 64} {x0 num n_s N : Nat} (hso : StartOffTo r F p i sp0 tb wp t x0 num n_s N)
     (hN : n_s ≤ N) (hsp0 : sp0 - 376#64 = sp) (href : RefusedOff k r i F)
     (hcura : cura = Start.blockOf tb (addrOf currentDtpoffLabel)) (hq56 : q56.toNat = 3 * num) :
     ∀ m, m + 1 ≤ N → (∀ m', 0 < m' → m' ≤ m → ¬ Back k r i m') → (∀ m', m' ≤ m → ¬ StopAt r i m') →
+      NoStopBefore r T m → m ≤ Nf →
       (Lift.IS r i m → Lift.QuietAt r i F m) ∧
-      (Back k r i (m + 1) → ∃ t, (r.s (m + 1)).thr i = some t ∧ t.mode = .run ∧ rspOf t.st.data = sp ∧
+      (NoStopBefore r T (m + 1) → m < Nf →
+        Back k r i (m + 1) → ∃ t, (r.s (m + 1)).thr i = some t ∧ t.mode = .run ∧ rspOf t.st.data = sp ∧
         reg t.st.data .r14 = p ∧ WRegs sp cura q56 t.st (Vw r i (m + 1)) ∧
         (t.st.pc = Host.addrOf (k + 66) → W64 sp t.st (Vw r i (m + 1)))) := by
   classical
-  intro m hmN hbk hst
+  intro m hmN hbk hst hNm hmNf
   -- before `n_s` the worker takes no step
   have hpre : ∀ m', m' < n_s → ¬ Lift.IS r i m' := fun m' h ↦ (hso.1 m' h).1
   have hpc := startPcOff_to hp hlib hst0 hso hN href
@@ -2250,7 +2342,7 @@ theorem worker_off_start_to {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} 
     cases hend with
     | refused hrf =>
       have hR := href n₁ t' ht' hrf
-      refine ⟨fun hIS ↦ ?_, fun hB ↦ ?_⟩
+      refine ⟨fun hIS ↦ ?_, fun _ _ hB ↦ ?_⟩
       · rcases Nat.lt_or_ge m n₁ with h | h
         · exact hqb m h hIS
         · exact (hR m h).1 hIS
@@ -2258,7 +2350,7 @@ theorem worker_off_start_to {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} 
     | alloc hal =>
       have hstop : AtStop (view t'.st (Vw r i n₁)) := ⟨_, by simp [stopEntries, handleAllocErrorLabel], hal⟩
       rcases Nat.lt_or_ge m n₁ with h | h
-      · refine ⟨hqb m h, fun hB ↦ ?_⟩
+      · refine ⟨hqb m h, fun _ _ hB ↦ ?_⟩
         obtain ⟨t'', ht'', hbp⟩ := hB
         rw [show m + 1 = n₁ by omega, ht'] at ht''; cases ht''
         exact absurd hbp (not_back_stop hp hst0 hstop)
@@ -2267,7 +2359,7 @@ theorem worker_off_start_to {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} 
       -- the C library's `abort`: a stop entry, as `alloc`'s
       have hstop : AtStop (view t'.st (Vw r i n₁)) := ⟨_, by simp [stopEntries], hf.1⟩
       rcases Nat.lt_or_ge m n₁ with h | h
-      · refine ⟨hqb m h, fun hB ↦ ?_⟩
+      · refine ⟨hqb m h, fun _ _ hB ↦ ?_⟩
         obtain ⟨t'', ht'', hbp⟩ := hB
         rw [show m + 1 = n₁ by omega, ht'] at ht''; cases ht''
         exact absurd hbp (not_back_stop hp hst0 hstop)
@@ -2282,66 +2374,118 @@ theorem worker_off_start_to {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} 
         have hbp : BackPc k (Host.addrOf (k + 51)) := at_ ▸ hbp
         exact not_back_of_size hp (size_of_instr hp (by decide +kernel)) (by decide) hbp
       rcases Nat.lt_or_ge m n₁ with h | h
-      · refine ⟨hqb m h, fun hB ↦ ?_⟩
+      · refine ⟨hqb m h, fun _ _ hB ↦ ?_⟩
         rw [show m + 1 = n₁ by omega] at hB
         exact absurd hB hb1
-      · obtain ⟨hpos, hq⟩ := spos_run hp hlib hsys hsp hnw hnf hFf hframe hmapF hmapG h0 (m + 1 - n₁)
-          fun m' h1 h2 ↦ by
-            rcases Nat.eq_or_lt_of_le h1 with e | e
-            · rw [← e]; exact hb1
-            · exact hbk m' (by omega) (by omega)
-        rw [show n₁ + (m + 1 - n₁) = m + 1 by omega] at hpos
-        refine ⟨hq m h (by omega), fun hB ↦ ?_⟩
+      · have hbm : ∀ m', n₁ ≤ m' → m' ≤ m → ¬ Back k r i m' := fun m' h1 h2 ↦ by
+          rcases Nat.eq_or_lt_of_le h1 with e | e
+          · rw [← e]; exact hb1
+          · exact hbk m' (by omega) h2
+        -- where it stands at `m`, from the frame below `m`
+        obtain ⟨hposm, -⟩ := spos_run hp hlib hsys hsp hnw hnf hFf hframe hmapF hmapG h0 (m - n₁)
+          (by rw [show n₁ + (m - n₁) = m by omega]; exact hNm) (by omega) fun m' h1 h2 ↦ hbm m' h1 (by omega)
+        rw [show n₁ + (m - n₁) = m by omega] at hposm
+        refine ⟨fun hIS ↦ (spos_step hp hlib hsys hsp hnw hnf hFf hmapF hmapG (fun h ↦ absurd hIS h)
+          (hbm m h (Nat.le_refl _)) hposm).1 hIS, fun hN1 hmN1 hB ↦ ?_⟩
+        have hpos := (spos_step hp hlib hsys hsp hnw hnf hFf hmapF hmapG (hframe m hN1 hmN1)
+          (hbm m h (Nat.le_refl _)) hposm).2
         obtain ⟨t₁, ht₁, hr₁, hsp₁, h14, hR, hpc₁⟩ := spos_back hp hpos hB
         refine ⟨t₁, ht₁, hr₁, hsp₁, h14, hR, fun h66 ↦ absurd hpc₁ ?_⟩
         rw [h66]
         exact fun h ↦ h.elim (back66_ne55 hp) (back66_ne hp)
   · -- not ended by `m + 1`: still in the start
     have hnb : ¬ Back k r i (m + 1) := hpc (m + 1) hmN fun n' h1 h2 h ↦ hE ⟨n', h1, h2, h⟩
-    refine ⟨fun hIS ↦ ?_, fun hB ↦ absurd hB hnb⟩
+    refine ⟨fun hIS ↦ ?_, fun _ _ hB ↦ absurd hB hnb⟩
     have hm : n_s ≤ m := Nat.le_of_not_lt fun h ↦ hpre m h hIS
     rcases hso.2 (m + 1) (by omega) hmN with ⟨⟨hq, -⟩, -⟩ | ⟨n'', h1, h2, -, -, t'', ht'', hr'', he''⟩
     · exact hq m hm (by omega) hIS
     · exact absurd ⟨n'', h1, h2, t'', ht'', hr'', he''⟩ hE
 
-/-- **`WorkerHyp.off` from the worker's start** (`worker_off_start_to` at every `N`). -/
-theorem worker_off_start {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp p cura q56 : BitVec 64}
+/-- **The worker's start gives back the words** (`WorkerHyp.off`'s words from the start): back at the way back at
+`m + 1`, the start has ended ready at 51 at some `n₁ ≤ m + 1` (a refused start is never back, an aborted one is at a
+stop entry), where `CURRENT` holds the start's `Thread` `t` plus 16 (`cv`) and the count `c + 2` with `c ≤ x0`
+(`StartEnd.ready`, room by `x0 + 4 < 2 ^ 63`); from there to `m + 1` the worker writes only its loop frame (`SPos` at
+the bytes off the frame), the others keep the words (`hkx`, below `Nf`) and the library owns none of them. -/
+theorem start_words {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp p cura q56 cv : BitVec 64}
+    {T Nf : Nat}
     (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
     (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hnw : NoWrap p poolBytes) (hnf : (wframe sp).toNat + 80 ≤ 2 ^ 64) {F : BitVec 64 → Prop}
-    (hFf : ∀ q, F q → ¬ InRange (wframe sp) 80 q) (hframe : ∀ m, ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
+    (hframe : ∀ m, NoStopBefore r T (m + 1) → m < Nf → ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
     (hmapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80) (hmapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
     (hst0 : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels)
-    {sp0 tb wp t : BitVec 64} {x0 num n_s : Nat} (hso : StartOff r F p i sp0 tb wp t x0 num n_s)
-    (hsp0 : sp0 - 376#64 = sp) (href : RefusedOff k r i F)
-    (hcura : cura = Start.blockOf tb (addrOf currentDtpoffLabel)) (hq56 : q56.toNat = 3 * num) :
-    ∀ m, (∀ m', 0 < m' → m' ≤ m → ¬ Back k r i m') → (∀ m', m' ≤ m → ¬ StopAt r i m') →
-      (Lift.IS r i m → Lift.QuietAt r i F m) ∧
-      (Back k r i (m + 1) → ∃ t, (r.s (m + 1)).thr i = some t ∧ t.mode = .run ∧ rspOf t.st.data = sp ∧
-        reg t.st.data .r14 = p ∧ WRegs sp cura q56 t.st (Vw r i (m + 1)) ∧
-        (t.st.pc = Host.addrOf (k + 66) → W64 sp t.st (Vw r i (m + 1)))) := fun m ↦
-  worker_off_start_to hp hlib hsys hsp hnw hnf hFf hframe hmapF hmapG hst0 (hso.to (max (m + 1) n_s))
-    (Nat.le_max_right _ _) hsp0 href hcura hq56 m (Nat.le_max_left _ _)
+    {sp0 tb wp t : BitVec 64} {x0 num n_s N : Nat} (hso : StartOffTo r F p i sp0 tb wp t x0 num n_s N)
+    (hN : n_s ≤ N) (hsp0 : sp0 - 376#64 = sp) (href : RefusedOff k r i F)
+    (hcura : cura = Start.blockOf tb (addrOf currentDtpoffLabel)) (hq56 : q56.toNat = 3 * num)
+    (hcv : t + 16#64 = cv) (hx0 : x0 + 4 < 2 ^ 63)
+    (hxF : ∀ q, XB cura cv q → ¬ InRange (wframe sp) 80 q) (hxo : ∀ m q, XB cura cv q → ¬ Call.own (r.s m).lib q)
+    (hkx : ∀ m, NoStopBefore r T (m + 1) → m < Nf → ¬ Lift.IS r i m →
+      Lift.Keeps (XB cura cv) (Vw r i m) (Vw r i (m + 1))) :
+    ∀ m, m + 1 ≤ N → (∀ m', 0 < m' → m' ≤ m → ¬ Back k r i m') → (∀ m', m' ≤ m → ¬ StopAt r i m') →
+      NoStopBefore r T (m + 1) → m < Nf → Back k r i (m + 1) → XAt r i cura cv (m + 1) := by
+  intro m hmN hbk hst hN1 hmN1 hB
+  have hpc := startPcOff_to hp hlib hst0 hso hN href
+  obtain ⟨n₁, hn1, hn2, t', ht', hr', hend⟩ : ∃ n', n_s ≤ n' ∧ n' ≤ m + 1 ∧ StartEndAt r i sp0 tb p wp t x0 num n' :=
+    Classical.byContradiction fun hE ↦ hpc (m + 1) hmN (fun n' h1 h2 h ↦ hE ⟨n', h1, h2, h⟩) hB
+  -- an end at a stop entry: before `m + 1` it is a stop, at `m + 1` it is no way back
+  have hstop : AtStop (view t'.st (Vw r i n₁)) → False := fun hs ↦ by
+    rcases Nat.lt_or_ge m n₁ with h | h
+    · obtain ⟨t'', ht'', hbp⟩ := hB
+      rw [show m + 1 = n₁ by omega, ht'] at ht''; cases ht''
+      exact not_back_stop hp hst0 hs hbp
+    · exact hst n₁ h ⟨t', ht', hs⟩
+  cases hend with
+  | refused hrf => exact absurd hB (href n₁ t' ht' hrf (m + 1) hn2).2
+  | alloc hal => exact (hstop ⟨_, by simp [stopEntries, handleAllocErrorLabel], hal⟩).elim
+  | fatal hf => exact (hstop ⟨_, by simp [stopEntries], hf.1⟩).elim
+  | ready code at_ rsp pool _ _ _ current _ _ count _ rbx rbp df w16 w56 =>
+    rw [loop_placed_eq hp code] at at_
+    obtain ⟨c, hc, hcnt⟩ := count
+    have hx1 : XAt r i cura cv n₁ :=
+      xat_of hcv (by rw [hcura]; exact current) hcnt (by omega) (by omega)
+    have hR : WRegs sp cura q56 t'.st (Vw r i n₁) :=
+      ⟨rbx, rbp, df, by rw [hcura, ← hsp0]; exact w16, by rw [← hsp0, hq56]; exact w56⟩
+    -- from the start's end the worker writes only its loop frame
+    have h0 : SPos k r i sp p cura q56 (fun q ↦ ¬ InRange (wframe sp) 80 q) n₁ :=
+      .l51 t' ht' hr' ⟨at_, rsp.trans hsp0, pool⟩ hR
+    have hb1 : ¬ Back k r i n₁ := fun ⟨t'', ht'', hbp⟩ ↦ by
+      rw [ht'] at ht''; cases ht''
+      have hbp : BackPc k (Host.addrOf (k + 51)) := at_ ▸ hbp
+      exact not_back_of_size hp (size_of_instr hp (by decide +kernel)) (by decide) hbp
+    have hbm : ∀ m', n₁ ≤ m' → m' < m + 1 → ¬ Back k r i m' := fun m' h1 h2 ↦ by
+      rcases Nat.eq_or_lt_of_le h1 with e | e
+      · rw [← e]; exact hb1
+      · exact hbk m' (by omega) (by omega)
+    obtain ⟨-, hq⟩ := spos_run hp hlib hsys hsp hnw hnf (fun _ h ↦ h) hframe hmapF hmapG h0 (m + 1 - n₁)
+      (by rw [show n₁ + (m + 1 - n₁) = m + 1 by omega]; exact hN1) (by omega)
+      fun m' h1 h2 ↦ hbm m' h1 (by omega)
+    have hx := hx1.run (fun q h ↦ hxF q h) hxo (m + 1 - n₁) fun m' h1 h2 ↦
+      ⟨hq m' h1 h2, hkx m' (fun x hx ↦ hN1 x (by omega)) (by omega)⟩
+    rwa [show n₁ + (m + 1 - n₁) = m + 1 by omega] at hx
 
 /-- **What the worker's start leaves buffered** (`off_foot` from the start, `OffBuf`'s first case): with the start
-keeping `F` (`StartOff`), `F` outside `B`, and its buffer naming only `B` at the run's start, the worker's buffer names
-only `B` at every `m` before which it met no stop entry and no way back. With `F` the pool's two words and the bytes
-outside `B`, `StartSafe`'s premise is that the start's writes (`StartWr`) are in `B` and apart from the two words. -/
+keeping `F` up to `Ns` (`StartOffTo`), `F` outside `B`, and its buffer naming only `B` at the run's start, the worker's
+buffer names only `B` at every `m ≤ Ns` before which it met no stop entry and no way back. With `F` the pool's two
+words and the bytes outside `B`, `StartSafe`'s premise is that the start's writes (`StartWr`) are in `B` and apart
+from the two words. -/
 theorem start_buf {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp p : BitVec 64}
     (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
     (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hnw : NoWrap p poolBytes) (hnf : (wframe sp).toNat + 80 ≤ 2 ^ 64) {F B : BitVec 64 → Prop}
-    (hFf : ∀ q, F q → ¬ InRange (wframe sp) 80 q) (hframe : ∀ m, ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
+    (hFf : ∀ q, F q → ¬ InRange (wframe sp) 80 q) {T N : Nat}
+    (hframe : ∀ m, NoStopBefore r T (m + 1) → m < N → ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
     (hmapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80) (hmapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
     (hst0 : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels)
-    {sp0 tb wp t : BitVec 64} {x0 num n_s : Nat} (hso : StartOff r F p i sp0 tb wp t x0 num n_s)
-    (hsp0 : sp0 - 376#64 = sp) (href : RefusedOff k r i F) {cura q56 : BitVec 64}
+    {sp0 tb wp t : BitVec 64} {x0 num n_s Ns : Nat} (hso : StartOffTo r F p i sp0 tb wp t x0 num n_s Ns)
+    (hns : n_s ≤ Ns) (hsp0 : sp0 - 376#64 = sp) (href : RefusedOff k r i F) {cura q56 : BitVec 64}
     (hcura : cura = Start.blockOf tb (addrOf currentDtpoffLabel)) (hq56 : q56.toNat = 3 * num)
     (hFB : ∀ q, ¬ F q → B q) (hb0 : BufIn r i 0 B) :
-    ∀ m, (∀ m', 0 < m' → m' < m → ¬ Back k r i m') → (∀ m', m' < m → ¬ StopAt r i m') → BufIn r i m B :=
-  fun m hbk hst ↦ bufIn_of_quiet hFB hb0 m (Nat.zero_le m) fun m' _ h2 ↦
-    (worker_off_start hp hlib hsys hsp hnw hnf hFf hframe hmapF hmapG hst0 hso hsp0 href hcura hq56 m'
-      (fun m'' h3 h4 ↦ hbk m'' h3 (by omega)) fun m'' h3 ↦ hst m'' (by omega)).1
+    ∀ m, (∀ m', 0 < m' → m' < m → ¬ Back k r i m') → (∀ m', m' < m → ¬ StopAt r i m') → NoStopBefore r T m →
+      m ≤ N → m ≤ Ns → BufIn r i m B :=
+  fun m hbk hst hN hmN hmNs ↦ bufIn_of_quiet hFB hb0 m (Nat.zero_le m) fun m' _ h2 ↦
+    (worker_off_start_to hp hlib hsys hsp hnw hnf hFf hframe hmapF hmapG hst0 hso hns hsp0 href hcura hq56 m'
+      (by omega) (fun m'' h3 h4 ↦ hbk m'' h3 (by omega)) (fun m'' h3 ↦ hst m'' (by omega))
+      (fun x hx ↦ hN x (by omega)) (by omega)).1
 
 /-! ## `WorkerHyp.off` and `OffBuf` -/
 
@@ -2349,7 +2493,8 @@ theorem start_buf {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp p : Bi
 frame words `cura` and `q56`, what those paths may leave buffered `Bo`:
 - the loop and the library (`hp`, `hlib`, `hsys`, `hsp`, `stops`), the pool and the loop frame not wrapping, the frame
   its own and mapped, the generation mapped (`nwP`, `nwF`, `frame`, `mapF`, `mapG`);
-- the run's start (`start`), the worker not at a walked place there (`Walked0`): on its start, `StartOff` keeping
+- the run's start (`start`), the worker not at a walked place there (`Walked0`): on its start, its statement up to
+  `Ns ≥ N` (`StartOffTo`, `hNs`) keeping
   bytes `F`, which hold the pool's two words (`fWords`), no byte of the frame (`fFrame`) and every byte outside the
   frame and `Bo` (`fBo`), its loop RSP, `cura` `CURRENT`'s address in its block and `q56` three times its number
   (before or inside its start, or at its end: `startOff_end`); or on the parking path (`PPos … 0 0`, not at the way
@@ -2358,9 +2503,17 @@ frame words `cura` and `q56`, what those paths may leave buffered `Bo`:
 - each parking (`park`), where `ParkAt` holds: the worker runs and `ParkHyp` holds with bytes `Fp` holding the pool's
   two words, the generation, and every byte outside the frame and `Bo`.
 `ParkHyp` is at the `T` threads and the horizon `N`, so what it gives holds before the first stop entry of their
-workers and below `N`. -/
-structure OffHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 : BitVec 64) (i : Nat)
-    (Bo F : BitVec 64 → Prop) (T N : Nat) : Prop where
+workers and below `N`. The start's statement is asked up to `Ns`: `N` gives where the worker stands up to `N`
+(`worker_off`, `off_foot`), `N + 1` also its step at `N` (`off_quiet`); a worker in its start at moment 0 has it only
+up to the move whose rely is known (`StartIn`).
+
+The words (`XAt`, `CURRENT` holding `cv`, the `Thread` plus 16): a start's `Thread` is `cv - 16` and its `x0` leaves
+room (`x0 + 4 < 2 ^ 63`: the count `c + 2` at the start's end, `c ≤ x0`, then the parking's `x + 2`); a parking path
+at moment 0 is at `cv - 16`'s; at a walked place at moment 0 the words hold (`x0w`); at each parking they hold
+(`OffFrom`) and `park` may take them; their bytes are apart from the loop frame and the pool's two words (`xF`), no
+library state's (`xown`) and kept by the others' moves before the first stop and below `N` (`kx`). -/
+structure OffHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv : BitVec 64) (i : Nat)
+    (Bo F : BitVec 64 → Prop) (T N Ns : Nat) : Prop where
   hp : Placed Closure0Closure1Closure12.code k
   hlib : LibOffProg lib
   hsys : lib (Kraken.label! "syscall")
@@ -2368,24 +2521,32 @@ structure OffHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 : BitV
   stops : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels
   nwP : NoWrap p poolBytes
   nwF : (wframe sp).toNat + 80 ≤ 2 ^ 64
-  frame : ∀ m, ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1))
+  frame : ∀ m, NoStopBefore r T (m + 1) → m < N → ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1))
   mapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80
   mapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8
   fFrame : ∀ q, F q → ¬ InRange (wframe sp) 80 q
   fWords : ∀ q, WordByte p q → F q
   fBo : ∀ q, ¬ F q → InRange (wframe sp) 80 q ∨ Bo q
+  hNs : N ≤ Ns
   start : ¬ Walked0 k r p sp cura q56 i →
-    (∃ sp0 tb wp t x0 num n_s, StartOff r F p i sp0 tb wp t x0 num n_s ∧ sp0 - 376#64 = sp ∧
-      cura = Start.blockOf tb (addrOf currentDtpoffLabel) ∧ q56.toNat = 3 * num) ∨
+    (∃ sp0 tb wp t x0 num n_s, StartOffTo r F p i sp0 tb wp t x0 num n_s Ns ∧ n_s ≤ Ns ∧ sp0 - 376#64 = sp ∧
+      cura = Start.blockOf tb (addrOf currentDtpoffLabel) ∧ q56.toNat = 3 * num ∧ t + 16#64 = cv ∧
+      x0 + 4 < 2 ^ 63) ∨
     (¬ Back k r i 0 ∧ ∃ w64 rt cur wp tb off Fp x, 2 ≤ x ∧ x + 2 < 2 ^ 63 ∧
       PPos k r i ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off Fp x 0 0 ∧
       ParkHyp Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off Fp 0 T N ∧ (∀ q, WordByte p q → Fp q) ∧
-      ∀ q, ¬ Fp q → InRange (wframe sp) 80 q ∨ Bo q)
+      (∀ q, ¬ Fp q → InRange (wframe sp) 80 q ∨ Bo q) ∧ cur + 16#64 = cv)
   refused : RefusedOff k r i F
   buf0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q)
-  park : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) → t₀.mode = .run ∧
+  park : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) → XAt r i cura cv n₀ →
+    t₀.mode = .run ∧
     ∃ rt cur wp off Fp, ParkHyp Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off Fp n₀ T N ∧
       (∀ q, WordByte p q → Fp q) ∧ (∀ q, InRange p 8 q → Fp q) ∧ (∀ q, ¬ Fp q → InRange (wframe sp) 80 q ∨ Bo q)
+  x0w : Walked0 k r p sp cura q56 i → XAt r i cura cv 0
+  xF : ∀ q, XB cura cv q → ¬ InRange (wframe sp) 80 q ∧ ¬ WordByte p q
+  xown : ∀ m q, XB cura cv q → ¬ Call.own (r.s m).lib q
+  kx : ∀ m, NoStopBefore r T (m + 1) → m < N → ¬ Lift.IS r i m →
+    Lift.Keeps (XB cura cv) (Vw r i m) (Vw r i (m + 1))
 
 /-- Where a path not walked starts at a parking, `ParkAt` holds. -/
 theorem offFrom_park {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64}
@@ -2394,45 +2555,65 @@ theorem offFrom_park {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : 
     ParkAt k sp p cura q56 t₀.st (Vw r i n₀) :=
   ⟨hw.1, hw.2.1, hw.2.2, hR.1, hR.2.1, h64, hR.2.2.2.1, hR.2.2.2.2, hR.2.2.1⟩
 
-/-- **`WorkerHyp.off`**: from the run's start, on the worker's start (`worker_off_start`) or on the parking path
+/-- **`WorkerHyp.off`**: from the run's start, on the worker's start (`worker_off_start_to`) or on the parking path
 (`worker_off_ppos`), and from each parking (`worker_off_park`). -/
-theorem worker_off {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64} {i T N : Nat}
-    {Bo F : BitVec 64 → Prop} (H : OffHyp (Call := Call) k r p sp cura q56 i Bo F T N) :
-    ∀ n₀, OffFrom k r p sp cura q56 (fun _ ↦ True) i n₀ → ∀ m, n₀ ≤ m →
+theorem worker_off {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : BitVec 64} {i T N Ns : Nat}
+    {Bo F : BitVec 64 → Prop} (H : OffHyp (Call := Call) k r p sp cura q56 cv i Bo F T N Ns) :
+    ∀ n₀, OffFrom k r p sp cura q56 cv (fun _ ↦ True) i n₀ → ∀ m, n₀ ≤ m →
       (∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') → (∀ m', n₀ ≤ m' → m' ≤ m → ¬ StopAt r i m') →
       NoStopBefore r T (m + 1) → m < N →
       (Lift.IS r i m → Lift.QuietAt r i (WordByte p) m) ∧
       (Back k r i (m + 1) → ∃ t, (r.s (m + 1)).thr i = some t ∧ t.mode = .run ∧ rspOf t.st.data = sp ∧
         reg t.st.data .r14 = p ∧ WRegs sp cura q56 t.st ((r.s (m + 1)).view (arch lib Call Spawn) i) ∧
-        (t.st.pc = Host.addrOf (k + 66) → W64 sp t.st ((r.s (m + 1)).view (arch lib Call Spawn) i))) := by
+        (t.st.pc = Host.addrOf (k + 66) → W64 sp t.st ((r.s (m + 1)).view (arch lib Call Spawn) i)) ∧
+        XAt r i cura cv (m + 1)) := by
   intro n₀ hfrom m hm hbk hst hN hmN
-  rcases hfrom with ⟨rfl, hW0⟩ | ⟨t₀, ht₀, hw, hR, h64, -⟩
-  · rcases H.start hW0 with ⟨sp0, tb, wp, t, x0, num, n_s, hso, hsp0, hcura, hq56⟩ |
-      ⟨hb0, w64, rt, cur, wp, tb, off, Fp, x, hx, hx63, h0, HP, hW, -⟩
-    · have h := worker_off_start H.hp H.hlib H.hsys H.hsp H.nwP H.nwF H.fFrame H.frame H.mapF H.mapG H.stops hso
-        hsp0 H.refused hcura hq56 m hbk fun m' h ↦ hst m' (Nat.zero_le _) h
-      exact ⟨fun hIS ↦ quietAt_anti H.fWords (h.1 hIS), h.2⟩
+  rcases hfrom with ⟨rfl, hW0⟩ | ⟨t₀, ht₀, hw, hR, h64, -, hX⟩
+  · rcases H.start hW0 with ⟨sp0, tb, wp, t, x0, num, n_s, hso, hns, hsp0, hcura, hq56, hcv, hx0⟩ |
+      ⟨hb0, w64, rt, cur, wp, tb, off, Fp, x, hx, hx63, h0, HP, hW, -, hcv⟩
+    · have h := worker_off_start_to H.hp H.hlib H.hsys H.hsp H.nwP H.nwF H.fFrame H.frame H.mapF H.mapG H.stops hso
+        hns hsp0 H.refused hcura hq56 m (by have := H.hNs; omega) hbk (fun m' h ↦ hst m' (Nat.zero_le _) h)
+        (fun x hx ↦ hN x (by omega)) hmN.le
+      refine ⟨fun hIS ↦ quietAt_anti H.fWords (h.1 hIS), fun hB ↦ ?_⟩
+      obtain ⟨t', ht', hr', hsp', h14, hR', h66⟩ := h.2 hN hmN hB
+      exact ⟨t', ht', hr', hsp', h14, hR', h66, start_words H.hp H.hlib H.hsys H.hsp H.nwP H.nwF H.frame H.mapF H.mapG
+        H.stops hso hns hsp0 H.refused hcura hq56 hcv hx0 (fun q h ↦ (H.xF q h).1) H.xown H.kx m
+        (by have := H.hNs; omega) hbk (fun m' h ↦ hst m' (Nat.zero_le _) h) hN hmN hB⟩
     · obtain ⟨hq, hB⟩ := worker_off_ppos HP hx hx63 h0 hb0 m hm hbk hst hN hmN
-      exact ⟨fun hIS ↦ quietAt_anti hW (hq hIS), hB⟩
+      refine ⟨fun hIS ↦ quietAt_anti hW (hq hIS), fun hb ↦ ?_⟩
+      obtain ⟨t', ht', hr', hsp', h14, hR', h66⟩ := hB hb
+      obtain ⟨hn, hc⟩ := ppos_back_words HP hx hx63 h0 hb0 m hm hbk hst hN hmN hb
+      exact ⟨t', ht', hr', hsp', h14, hR', h66, xat_of hcv hc hn hx hx63⟩
   · have hpark := offFrom_park (r := r) hw hR h64
-    obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, hW, hG, -⟩ := H.park n₀ t₀ ht₀ hpark
-    exact worker_off_park (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP hW hG ht₀ hr₀ rfl hpark rfl m hm hbk hst
-      hN hmN
+    obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, hW, hG, -⟩ := H.park n₀ t₀ ht₀ hpark hX
+    obtain ⟨hq, hB⟩ := worker_off_park (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP hW hG ht₀ hr₀ rfl hpark rfl
+      m hm hbk hst hN hmN
+    refine ⟨hq, fun hb ↦ ?_⟩
+    obtain ⟨t', ht', hr', hsp', h14, hR', h66⟩ := hB hb
+    have hcv := cv_of_park hX HP.cura0
+    obtain ⟨x, hx0, hx1, hc⟩ := park_back_words (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP ht₀ hr₀ rfl hpark
+      rfl m hm hst hbk hN hmN hb
+    obtain ⟨x', hx', h2, h63⟩ := hX.2
+    rw [← hcv, BitVec.add_sub_cancel] at hx'
+    have e : x = x' := hx0.2.symm.trans hx'.2
+    subst e
+    exact ⟨t', ht', hr', hsp', h14, hR', h66, xat_of hcv hc hx1 h2 h63⟩
 
 /-- **`OffBuf`** (`off_foot`): the paths not walked leave buffered only the loop frame and `Bo`, from the run's start
 (`start_buf`, `ppos_buf`) and from each parking (`park_buf`). -/
-theorem off_foot {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64} {i T N : Nat}
-    {Bo F : BitVec 64 → Prop} (H : OffHyp (Call := Call) k r p sp cura q56 i Bo F T N) :
-    OffBuf k r p sp cura q56 i Bo T N := by
+theorem off_foot {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : BitVec 64} {i T N Ns : Nat}
+    {Bo F : BitVec 64 → Prop} (H : OffHyp (Call := Call) k r p sp cura q56 cv i Bo F T N Ns) :
+    OffBuf k r p sp cura q56 cv i Bo T N := by
   intro n₀ hfrom m hm hbk hst hN hmN
-  rcases hfrom with ⟨rfl, hW0⟩ | ⟨t₀, ht₀, hw, hR, h64, hb0⟩
-  · rcases H.start hW0 with ⟨sp0, tb, wp, t, x0, num, n_s, hso, hsp0, hcura, hq56⟩ |
-      ⟨hb0, w64, rt, cur, wp, tb, off, Fp, x, hx, hx63, h0, HP, -, hB⟩
-    · exact start_buf H.hp H.hlib H.hsys H.hsp H.nwP H.nwF H.fFrame H.frame H.mapF H.mapG H.stops hso hsp0
-        H.refused hcura hq56 H.fBo H.buf0 m hbk fun m' h ↦ hst m' (Nat.zero_le _) h
+  rcases hfrom with ⟨rfl, hW0⟩ | ⟨t₀, ht₀, hw, hR, h64, hb0, hX⟩
+  · rcases H.start hW0 with ⟨sp0, tb, wp, t, x0, num, n_s, hso, hns, hsp0, hcura, hq56, -⟩ |
+      ⟨hb0, w64, rt, cur, wp, tb, off, Fp, x, hx, hx63, h0, HP, -, hB, -⟩
+    · exact start_buf H.hp H.hlib H.hsys H.hsp H.nwP H.nwF H.fFrame H.frame H.mapF H.mapG H.stops hso hns hsp0
+        H.refused hcura hq56 H.fBo H.buf0 m hbk (fun m' h ↦ hst m' (Nat.zero_le _) h) hN hmN
+        (by have := H.hNs; omega)
     · exact ppos_buf HP hx hx63 hB h0 hb0 H.buf0 m (Nat.zero_le _) hbk hst hN hmN
   · have hpark := offFrom_park (r := r) hw hR h64
-    obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, -, -, hB⟩ := H.park n₀ t₀ ht₀ hpark
+    obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, -, -, hB⟩ := H.park n₀ t₀ ht₀ hpark hX
     exact park_buf (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP hB ht₀ hr₀ rfl hpark rfl hb0 m hm hbk hst hN
       hmN
 
