@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 other.
 
 **`BalanceCall` has no such example.** Its premise `HonestBus` asks for the layout and the columns of the witness of an execution, and `BusEntry.lean`'s layout `Lb` has five empty columns. Of that state
-there is the precondition (`BusEntry.balance_pre`) and the clauses on the pool's threads, the bytecode and the hole (`balance_off`). No state with an execution's columns was made for the kernel: the least recorded one has 75776 words. The recorded runs of `RealRun/Rows/C8State.lean` have at this call
+there is the precondition (`BusEntry.balance_pre`) and the clauses on the pool's threads, the GOT, the bytecode and the hole (`balance_off`). No state with an execution's columns was made for the kernel: the least recorded one has 75776 words. The recorded runs of `RealRun/Rows/C8State.lean` have at this call
 the layout and the columns of their witnesses. That is a comparison by a program and no theorem.
 -/
 
@@ -43,7 +43,11 @@ theorem threadsOffE (rs : List (BitVec 64 × Nat)) (h : ∀ r ∈ scr.regions 1 
 
 /-- **The entry of `prove_products_with` holds** of three trees of sixteen ones. -/
 theorem products_call : ProductsCall rt 0 σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr aP sP :=
-  ⟨products_pre, rfl, rfl, few_one, by decide, fun q hq hx ↦ (threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)) q hq).1 (.inr hx)⟩
+  ⟨products_pre, rfl, rfl, few_one, by decide, fun q hq hx ↦ (threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)) q hq).1 (.inr hx),
+    scratchPreE _ (by decide), fun hx ↦ regionsApart_of (tableRegions productsRodata) [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)] (by decide) _ hx ⟨_, List.mem_cons_self, by simp [InRange]⟩⟩
+
+/-- The constants of `prove_products_with` are among those of `prove_balance`. -/
+example : ∀ t ∈ productsRodata, t ∈ balanceRodata := by decide +kernel
 
 /-- **The hole is unmapped**: every region ends below `2 ^ 62`. -/
 theorem holeE : HoleUnmapped dmE := fun q hq ↦ by
@@ -58,11 +62,18 @@ theorem holeE : HoleUnmapped dmE := fun q hq ↦ by
   rw [← he', e1] at this
   omega
 
-/-- **The last four clauses of `BalanceCall` hold** of the entry state of `prove_balance`. -/
-theorem balance_off : ThreadsOff σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr aB.inputs sB.dmem ∧
+/-- The inputs are above the GOT slots. -/
+theorem inputsGotE : ∀ q, aB.inputs q → GotApart q 1 := fun q ⟨r, hr, hq⟩ ↦ by
+  have h : ∀ r ∈ inEnts.map fun e ↦ (e.1, e.2.1), 0x92000 ≤ r.1.toNat ∧ r.1.toNat + r.2 < 2 ^ 63 := by decide +kernel
+  have h1 := h r hr
+  have h2 := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hq
+  exact gotApart_at (g := 0x91000) (by decide +kernel) (by omega) (by decide) (.inl (by omega))
+
+/-- **The last five clauses of `BalanceCall` hold** of the entry state of `prove_balance`. -/
+theorem balance_off : ThreadsOff σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr aB.inputs sB.dmem ∧ (∀ q, aB.inputs q → GotApart q 1) ∧
     ThreadsOff σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr (InRegions (vtableRegions (dispatchVtables (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables)))) sB.dmem ∧
     (BitVec.ofNat 64 (stackArg sB 4) ≠ 0 ∧ (BitVec.ofNat 64 (stackArg sB 4)).toNat % 8 = 0) ∧ HoleUnmapped sB.dmem :=
-  ⟨threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)), threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)), by rw [stackArg4]; decide, holeE⟩
+  ⟨threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)), inputsGotE, threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)), by rw [stackArg4]; decide, holeE⟩
 
 end
 
