@@ -7,7 +7,7 @@ public import ProverAsm.Runtime.X64.CallRule
 # `fold_scalar`'s trampoline: a task's run (x86-64)
 
 `task_step`: from the task loop's head (`LoopAt`) at task `t`, the next task's head or the
-epilogue (`Next`), or a stop entry (the window's).
+epilogue (`Next`).
 
 - The head's environment (`headEnv`): its regions, read-only list, base and memory as lemmas
   (`headEnv_regions` …), never unfolded; it is well formed (`head_wf`) and matches the head's
@@ -547,24 +547,13 @@ theorem head_call (hp : Placed code k)
 
 /-! ## The window and the next task -/
 
-/-- A call of a contract that may stop. -/
-theorem stop_or_ret {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (h : SpecOrStop entry P Q) {s : MachineState} (hpc : s.pc = entry) (hP : P s.data) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s.data ∧
-      rspOf st.data = rspOf s.data + 8#64 ∧ Q s.data st.data) ∨ AtStop st) s := by
-  obtain ⟨m, pc⟩ := s
-  simp only at hpc
-  subst hpc
-  exact h m hP
-
-/-- **After the head**: the window writes task `t`'s values at its chunk (`call_pre`, `Done.step`),
-or stops; `b5` takes the next task, or the epilogue after the last. -/
+/-- **After the head**: the window writes task `t`'s values at its chunk (`call_pre`, `Done.step`);
+`b5` takes the next task, or the epilogue after the last. -/
 theorem after_call (hp : Placed code k) (hfw : FoldWindowSpec rt S')
     (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
     {t : Nat} {st : MachineState} (h : LoopAt k S y (vals values r identity R fullRows) cl m t st)
     {st4 : MachineState} (hc : CallAt k m y e R cl t st.data.dmem st4) :
-    Eventually (step1 Host.exe)
-      (fun st' ↦ AtStop st' ∨ Next k S y (vals values r identity R fullRows) cl m t st') st4 := by
+    Eventually (step1 Host.exe) (Next k S y (vals values r identity R fullRows) cl m t) st4 := by
   have htk : t < y.tasks := Nat.lt_of_lt_of_le h.ht.2 hx.le
   have hS0 := hx.st.1
   have hS1 := hx.st.2.1
@@ -574,11 +563,8 @@ theorem after_call (hp : Placed code k) (hfw : FoldWindowSpec rt S')
     ⟨fun q hq ↦ (hc.so q fun h' ↦ hq (frame8_scratch hx.toCtx h')).trans (h.done.1 q hq),
       fun q hq ↦ hc.kept q (h.done.2 q hq)⟩
   have hpre := call_pre hx htk hc.sp hc.df hD4 hc.di hc.si hc.dx hc.cx
-  refine (stop_or_ret (hfw identity values r (t * R) (min R (fullRows - t * R)) inputs) hc.pc
-    hpre).bind fun st5 h5 ↦ ?_
-  rcases h5 with ⟨hpc5, hrsp5, hdf5, hsv5, hso5, hes5⟩ | hstop
-  swap
-  · exact .done _ (.inl hstop)
+  refine (Spec.apply (hfw identity values r (t * R) (min R (fullRows - t * R)) inputs) hc.pc
+    hpre).bind fun st5 ⟨hpc5, hrsp5, hdf5, hsv5, hso5, hes5⟩ ↦ ?_
   -- What the window changed: its chunk and its stack.
   have hwin : ∀ q, InRegions [(reg st4.data .rdx, 24 * (4 * min R (fullRows - t * R)))] q ∨
       scratch st4.data S' q →
@@ -652,22 +638,20 @@ theorem after_call (hp : Placed code k) (hfw : FoldWindowSpec rt S')
   have hD6 : y.Done (vals values r identity R fullRows) m.dmem cl (scratch m S) (t + 1) st6.data.dmem := by
     rw [hd6]; exact hD5
   by_cases hend : cl.stop = t + 1
-  · refine .done _ (.inr (.inr ⟨hend.symm, ?_, hsp6, hkp6, hsv, ?_, hdf6⟩))
+  · refine .done _ (.inr ⟨hend.symm, ?_, hsp6, hkp6, hsv, ?_, hdf6⟩)
     · exact (pc_cond_true hp6 (by rw [hcond]; exact decide_eq_true hend)).trans (hp.label label_11_at)
     · rw [hend]; exact hD6
-  · refine .done _ (.inr (.inl ⟨by omega, ?_, hsp6, ?_, ?_, ?_, hkp6, hsv, hD6, hdf6, by omega, by omega⟩))
+  · refine .done _ (.inl ⟨by omega, ?_, hsp6, ?_, ?_, ?_, hkp6, hsv, hD6, hdf6, by omega, by omega⟩)
     · rw [pc_cond_false hp6 (by rw [hcond]; exact decide_eq_false hend), Nat.add_assoc, b5_next]
     · exact (hm6.regs .rsi _ hrsi6).trans hr155
     · exact (regs6 .rbx (by simp)).trans hrbx5
     · exact (regs6 .r14 (by simp)).trans ((hsv5.1 .r14 rfl).trans hc.r14)
 
-/-- **A task**: from the task loop's head at task `t`, the next task's head or the epilogue, or a
-stop entry. -/
+/-- **A task**: from the task loop's head at task `t`, the next task's head or the epilogue. -/
 theorem task_step (hp : Placed code k) (hfw : FoldWindowSpec rt S')
     (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
     {t : Nat} {st : MachineState} (h : LoopAt k S y (vals values r identity R fullRows) cl m t st) :
-    Eventually (step1 Host.exe)
-      (fun st' ↦ AtStop st' ∨ Next k S y (vals values r identity R fullRows) cl m t st') st :=
+    Eventually (step1 Host.exe) (Next k S y (vals values r identity R fullRows) cl m t) st :=
   (head_call hp hx h).bind fun _ hc ↦ after_call hp hfw hx h hc
 
 end

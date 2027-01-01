@@ -454,7 +454,7 @@ a pool that is ready or not set up, with `g_powers`' failed allocation named: a 
 of `Stp` with its call (`StopOkC`), for the stage `G` that lists it. The publication is reached only with two threads
 or more and more than `4096` words. -/
 theorem front_openC {G : Stage} [StopOkC G Stp a]
-    (hG : LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit ∈ G.libs) (hp : Placed code k)
+    (hG : LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit ∈ G.libs) (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") :
     Eventually (step1 Host.exe) (fun e ↦ ((∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F
@@ -490,7 +490,7 @@ theorem front_openC {G : Stage} [StopOkC G Stp a]
 /-- **From the build's start (118) to `split_stack`'s start (339), or to `g_powers`' publication (230)**, or a stop, for
 a pool that is
 ready or not set up. The publication is reached only with two threads or more and more than `4096` words. -/
-theorem front_open (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem front_open (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") :
     Eventually (step1 Host.exe) (fun e ↦ ((∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F
@@ -510,7 +510,7 @@ omit [StopOk Stp a] in
 every length, or a stop, with `g_powers`' failed allocation named (`front_openC`). `g_powers`' dispatch (D1) has no
 stop: its claims' contract (`DrainSpecMachine`) answers, with the pool's `drain` or on the build's own thread. -/
 theorem front_runC {G : Stage} [StopOkC G Stp a]
-    (hG : LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit ∈ G.libs) (hp : Placed code k)
+    (hG : LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit ∈ G.libs) (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (htls : TlsGetAddrSpec rt Sr tb)
@@ -532,7 +532,7 @@ theorem front_runC {G : Stage} [StopOkC G Stp a]
 
 /-- **From the build's start (118) to `split_stack`'s start (339)**, for a pool that is ready: every thread count and
 every length, or a stop; at 339 the `Layout`'s bytes at `2432(%rsp)` as at the start (`c339F`). -/
-theorem front_runF (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+theorem front_runF (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr") {Sd : Nat} (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd)
@@ -550,7 +550,7 @@ theorem front_runF (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Clos
 
 /-- **From the build's start (118) to `split_stack`'s start (339)**, for a pool that is ready: every thread count and
 every length, or a stop. -/
-theorem front_run (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+theorem front_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr") {Sd : Nat} (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd)
