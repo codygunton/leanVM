@@ -81,13 +81,39 @@ structure WinLib (rt : Runtime) (Bl : G → BitVec 64 → Nat → Prop) (Img Th 
     ∀ q, Img q → ¬ Call.own g q
   hTh : OwnApart Call Th
 
-/-- **POOL's layout, once, over the whole run** (`site_feet`'s setup premises that name no site): the topology and
-the pool not wrapping, the thread count, the threads beyond it absent, the words mapped, the workers' frames mapped,
-each worker's refused key and parking at its layout, its `Bo` off the generation, the layout apart (`PoolApart`), the
-pool a live block. -/
+/-- **After a worker's refused start, within the horizon `Hz`** (`RefusedOff` with its moments limited: a refused
+start is an end of the process, `EndStop`, after which nothing is said, so the window's horizon holds no moment past
+it): from a refusal at `n'`, at each moment `m ≥ n'` of the horizon the worker's steps keep `F` and it is not back. -/
+def RefusedIn (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (F : BitVec 64 → Prop) (Hz : Nat → Prop) : Prop :=
+  ∀ n' t', (r.s n').thr i = some t' → ProverAsm.Runtime.Spawn.StartRefused (view t'.st (Vw r i n')) → ∀ m, n' ≤ m →
+    Hz m → (IS r i m → Lift.QuietAt r i F m) ∧ ¬ Back k r i m
+
+variable {lib Call Spawn} in
+/-- `RefusedIn` over every moment is `RefusedOff`. -/
+theorem RefusedIn.off {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {F : BitVec 64 → Prop}
+    {Hz : Nat → Prop} (h : RefusedIn lib Call Spawn k r i F Hz) (hz : ∀ m, Hz m) : RefusedOff k r i F :=
+  fun n' t' ht hr m hm ↦ h n' t' ht hr m hm (hz m)
+
+/-- **A worker's start within the horizon `Hz`** (`StartIn` with its moments limited): its refused start
+`RefusedIn`, and for each moment `m` of the horizon its rely up to `m` gives `StartOffTo` to `m + 1`. -/
+def StartInH (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 t : BitVec 64) (i : Nat) (F : BitVec 64 → Prop)
+    (Rs : Nat → DataMem → DataMem → Prop) (Hz : Nat → Prop) : Prop :=
+  ∃ sp0 tb wp : BitVec 64, ∃ x0 num : Nat, sp0 - 376#64 = sp ∧
+    cura = Start.blockOf tb (addrOf currentDtpoffLabel) ∧ q56.toNat = 3 * num ∧ x0 + 5 < 2 ^ 63 ∧
+    RefusedIn lib Call Spawn k r i F Hz ∧
+    ∀ m, Hz m → (∀ k', k' ≤ m → ¬ IS r i k' → Rs k' (Vw r i k') (Vw r i (k' + 1))) →
+      StartOffTo r F p i sp0 tb wp t x0 num 0 (m + 1)
+
+/-- **POOL's layout, and what holds of the run within the window's horizon `Hz`** (`site_feet`'s setup premises
+that name no site): the topology and the pool not wrapping, the thread count, the threads beyond it absent, the words
+mapped, the workers' frames mapped, each worker's refused key and parking at its layout, its `Bo` off the generation,
+the layout apart (`PoolApart`), the pool a live block. The facts of a moment are asked only at the moments `Hz` of the
+window (`WinHz`: up to thread 0's first arrival at `out`, before any stop): past them a later job or a fatal end may
+change them, and the window says nothing there (`drafts/live/WINDOW-HORIZONS.md`). `hnone` and `hT` stay over the
+whole run: they follow from `ThreadsAt`, which is over every reachable state. -/
 structure WinSetup (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtime) (k : Nat) (sp0 : Nat → BitVec 64)
     (num : Nat → Nat) (Bo K : Nat → BitVec 64 → Prop) (Kb : Nat → Nat → BitVec 64 → Prop) (box : Nat → BitVec 64)
-    (Bl : G → BitVec 64 → Nat → Prop) (Img Th : BitVec 64 → Prop) : Prop where
+    (Bl : G → BitVec 64 → Nat → Prop) (Img Th : BitVec 64 → Prop) (Hz : Nat → Prop) : Prop where
   htn : NoWrap (addrOf topologyLabel) topoBytes
   hnw : NoWrap L.p poolBytes
   hT0 : 0 < L.T
@@ -95,15 +121,15 @@ structure WinSetup (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtim
   hT32 : L.T < 2 ^ 32
   hnone : ∀ j m, L.T ≤ j → ¬ IS r j m ∧ (r.s m).buf j = []
   hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < L.T
-  hok : ∀ m, Call.ok (r.s m).lib
-  hmapG : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 0) 8
-  hmapE : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 256) 8
-  hmapEm : ∀ m, Mapped (r.s m).mem (entryAt L.p) 8
-  hmapXm : ∀ m, Mapped (r.s m).mem (exitedAt L.p) 8
-  hmX : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (exitedAt L.p) 8
-  mapF : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80
-  refused : ∀ j, 1 ≤ j → j < L.T → RefusedOff k r j (OffFs L.p (sp0 j - 376#64) (Bo j))
-  hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, (r.s n₀).thr j = some t₀ →
+  hok : ∀ m, Hz m → Call.ok (r.s m).lib
+  hmapG : ∀ j m, 1 ≤ j → j < L.T → Hz m → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 0) 8
+  hmapE : ∀ j m, 1 ≤ j → j < L.T → Hz m → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 256) 8
+  hmapEm : ∀ m, Hz m → Mapped (r.s m).mem (entryAt L.p) 8
+  hmapXm : ∀ m, Hz m → Mapped (r.s m).mem (exitedAt L.p) 8
+  hmX : ∀ j m, 1 ≤ j → j < L.T → Hz m → Mapped (Vw r j m) (exitedAt L.p) 8
+  mapF : ∀ j m, 1 ≤ j → j < L.T → Hz m → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80
+  refused : ∀ j, 1 ≤ j → j < L.T → RefusedIn lib Call Spawn k r j (OffFs L.p (sp0 j - 376#64) (Bo j)) Hz
+  hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, Hz n₀ → (r.s n₀).thr j = some t₀ →
     ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
       (BitVec.ofNat 64 (3 * num j)) t₀.st (Vw r j n₀) →
     t₀.mode = .run ∧ t₀.tb = (L.tls j).1
@@ -116,14 +142,14 @@ structure WinSetup (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtim
   bog : ∀ j q, 1 ≤ j → j < L.T → Bo j q → ¬ GenByte L.p q
   hPA : PoolApart L L.p (fun j ↦ sp0 j - 376#64) Bo K (fun j ↦ L.record j) box
   hKb : ∀ i m q, Kb i m q → InRange (box i) 24 q
-  poolLive : ∀ m q, InRange L.p poolBytes q → (∃ a n, Bl (r.s m).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q
+  poolLive : ∀ m q, Hz m → InRange L.p poolBytes q → (∃ a n, Bl (r.s m).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q
 
 /-- **A window's start at the moment `w`** (`site_feet`'s window-start premises, none naming a site), stated on the
 run re-based at `w`: buffers well formed, the entry word closed (`gs`, `CW`), the pool's invariant, each worker's
 buffer naming only its frame and `Bo`, each worker's parking premises at horizon `0` (where no footprint is asked:
 `ParkFeet.up`), each worker at a walked place with its words, on the parking path, or starting (`St`). Given by the
-previous window's `WinEnd`, and at the first site by POOL's setup. A start's box bytes `Kb i n` are indexed by the
-run's own moment `n` (at the re-based moment `m`, `Kb i (w + m)`), so one `Kb` serves every window. -/
+previous window's `WinEnd`, and at the first site by POOL's setup. What a start asks of the moments after `w`
+is `WinRely`'s, limited to the window's horizon. -/
 structure WinStart (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtime) (k : Nat) (sp0 : Nat → BitVec 64)
     (num : Nat → Nat) (Bo K : Nat → BitVec 64 → Prop) (Kb : Nat → Nat → BitVec 64 → Prop) (St : Nat → Prop)
     (w : Nat) : Prop where
@@ -138,14 +164,24 @@ structure WinStart (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtim
       (BitVec.ofNat 64 (3 * num j)) j ∧ XAtL (r.after w) L j 0) → ParkStart0 k (r.after w) L rt j (num j) (sp0 j)
   hSt : ∀ j, St j → 1 ≤ j ∧ j < L.T
   hthr : ∀ j, St j → (((r.after w).s 0).thr j).isSome
-  hS : ∀ j, St j → StartIn k (r.after w) L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
-    (BitVec.ofNat 64 (3 * num j)) (L.record j) j (OffFs L.p (sp0 j - 376#64) (Bo j))
-    fun m ↦ StartRl (K j) (L.record j) (Kb j (w + m))
   hfK : ∀ j, St j → ∀ q, InRange (wframe (sp0 j - 376#64)) 80 q → K j q
-  hlib : ∀ i m, St i → ∀ q, (StartK (K i) (L.record i) q ∨ Kb i (w + m) q) ∨ DtorsB q →
+
+/-- **What the workers still in their start ask of the window's moments** (`site_feet`'s `hS`, `hlib`, `hD`,
+`hmap`), on the run re-based at `w`, each at the moments of the window's horizon `Hz` only (`WinHz`; at the
+re-based moment `m`, `Hz (w + m)`): the start's statement (`StartInH`), the library owning none of its kept bytes
+nor `DTORS`, `DTORS` kept by the others and mapped. A start's box bytes `Kb i n` are indexed by the run's own moment
+`n` (`Kb i (w + m)`), so one `Kb` serves every window. Given by the start line (`start_safe` re-based at `w`) and
+POOL's setup. -/
+structure WinRely (r : Run (arch lib Call Spawn)) (L : PoolLayout) (k : Nat) (sp0 : Nat → BitVec 64)
+    (num : Nat → Nat) (Bo K : Nat → BitVec 64 → Prop) (Kb : Nat → Nat → BitVec 64 → Prop) (St : Nat → Prop)
+    (w : Nat) (Hz : Nat → Prop) : Prop where
+  hS : ∀ j, St j → StartInH lib Call Spawn k (r.after w) L.p (sp0 j - 376#64)
+    (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num j)) (L.record j) j
+    (OffFs L.p (sp0 j - 376#64) (Bo j)) (fun m ↦ StartRl (K j) (L.record j) (Kb j (w + m))) fun m ↦ Hz (w + m)
+  hlib : ∀ i m, St i → Hz (w + m) → ∀ q, (StartK (K i) (L.record i) q ∨ Kb i (w + m) q) ∨ DtorsB q →
     ¬ Call.own ((r.after w).s (m + 1)).lib q
-  hD : ∀ i m, St i → DtorsOnce (r.after w) i m
-  hmap : ∀ i m, St i → DtorsMapped (r.after w) i m
+  hD : ∀ i m, St i → Hz (w + m) → DtorsOnce (r.after w) i m
+  hmap : ∀ i m, St i → Hz (w + m) → DtorsMapped (r.after w) i m
 
 /-- **A site's claims** (by the jobs' checks): the job's invariant from the site's memory at the call (`JobAt`), and
 at each `WORKER_ID` cell off the job's bytes, the job's `Shape` and its claims' confined run (`SeqOffLib.Claims`). -/
@@ -231,6 +267,12 @@ theorem libOff_of {r : Run (arch lib Call Spawn)} (h : ∀ i k, LibOffAt lib Cal
 def NotOut (r : Run (arch lib Call Spawn)) (out : Int64) (s₀ b : Nat) : Prop :=
   ∀ m, s₀ ≤ m → m < b → ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ out
 
+/-- **The window's horizon**: the moments `m` up to thread 0's first arrival at `out` from `s₀` (that one included)
+with no thread at a stop since `w` before `m` (the first state with one included, as in `Ends`). `WinEnd` says
+nothing past it, so `WinSetup` and `WinRely` ask nothing past it. -/
+def WinHz (r : Run (arch lib Call Spawn)) (out : Int64) (w s₀ m : Nat) : Prop :=
+  NotOut lib Call Spawn r out s₀ m ∧ ¬ StopBefore r w m
+
 /-- **What the claims leave**: the job's bytes hold the claims' effects on the call's view, for some tiling of the
 tasks. -/
 def ClaimsPost (T : Nat) (job : Job) (J : BitVec 64 → Prop) (eff : Claim → DataMem → DataMem) (m : MachineData)
@@ -272,14 +314,14 @@ give `DispatchAt`, its wait the row's, to the row's `out`), its claims (`SiteCla
 sequential opening `o`: from a window's start `w` (`WinStart`) and thread 0's arrival at the opening at `s₀`
 (`Arrive`), the window ends as `WinEnd` says, with `Post` the claims' (`ClaimsPost`). The code, the library, POOL's
 layout and the workers' `WORKER_ID` cells (`tbs`, `off`, `cell`) are the program's (`WinCode`, `WinLib`,
-`WinSetup`). The proof gives `hsite` the pool's half at the real opening. -/
+`WinSetup`). The proof gives `hsite` the pool's half at the real opening. The facts of the run's moments
+(`WinSetup`'s and `WinRely`'s) are asked only within the window's horizon (`WinHz`). -/
 def WindowThm : Prop :=
   ∀ (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtime) (k kD : Nat) (sp0 : Nat → BitVec 64)
     (num : Nat → Nat) (Bo K : Nat → BitVec 64 → Prop) (Kb : Nat → Nat → BitVec 64 → Prop) (box : Nat → BitVec 64)
     (Bl : G → BitVec 64 → Nat → Prop) (Img Th : BitVec 64 → Prop) (tbs : Nat → BitVec 64) (off : Nat)
     (cell : BitVec 64),
     WinCode lib k kD → WinLib lib Call Spawn rt Bl Img Th →
-    WinSetup lib Call Spawn r L rt k sp0 num Bo K Kb box Bl Img Th →
   ∀ (w : Nat) (St : Nat → Prop), WinStart lib Call Spawn r L rt k sp0 num Bo K Kb St w →
   ∀ (P : SiteRow) (kS : Nat), Placed P.code kS → P.Ok = true →
   ∀ (S : Nat) (F : BitVec 64) (job : Job) (J R Z : BitVec 64 → Prop) (JobAt Inv : DataMem → Prop)
@@ -294,6 +336,9 @@ def WindowThm : Prop :=
   ∀ (σ : RtState) (o₂ o : MachineState), SiteAtOpen P kS rt S L.T cell L.p F job JobAt o (vw σ o) →
     TailTo P kS L.p o₂ o →
   ∀ (H : List (BitVec 64 × Nat)) (s₀ : Nat) (σ' : RtState), w ≤ s₀ →
+    WinSetup lib Call Spawn r L rt k sp0 num Bo K Kb box Bl Img Th
+      (WinHz lib Call Spawn r (Host.addrOf (kS + P.out)) w s₀) →
+    WinRely lib Call Spawn r L k sp0 num Bo K Kb St w (WinHz lib Call Spawn r (Host.addrOf (kS + P.out)) w s₀) →
     Arrive lib Call Spawn r L H w s₀ rt S tbs (slot (vw σ o)) priv σ σ' o₂ o (vw σ o) →
     WinEnd lib Call Spawn r L rt k sp0 num Bo K Kb H w s₀ (Host.addrOf (kS + P.out))
       (Quiet.Inv ⟨L.p, vw σ o, P.pR, P.offs⟩ (kS + P.ret) P.table) (ClaimsPost L.T job J eff (vw σ o))
@@ -338,7 +383,6 @@ the job's `Shape` at each cell (`repl_shape`). What they do not give, each a pre
 - `hoff`: the claims' confined run, by the job's checks (`repl_site_feet`'s `hoff`);
 - `A`: thread 0's arrival at the tail (`between_jobs`, `IdleView`). -/
 theorem repl_window (hW : WindowThm lib Call Spawn) (C : WinCode lib k kD) (Lb : WinLib lib Call Spawn rt Bl Img Th)
-    (U : WinSetup lib Call Spawn r L rt k sp0 num Bo K Kb box Bl Img Th)
     (V : WinStart lib Call Spawn r L rt k sp0 num Bo K Kb St w)
     {kS : Nat} (hp : Placed ProverX64V3Clmul.Ntt.SourceReplicate.code kS) (off : Nat)
     {Smc : Nat} {env : BitVec 64} {cp : Capture} {Bv : Nat → UInt8} {F : BitVec 64}
@@ -349,6 +393,10 @@ theorem repl_window (hW : WindowThm lib Call Spawn) (C : WinCode lib k kD) (Lb :
     (hS0 : SiteAtOpen replRow kS rt (replStack Smc) L.T cell L.p F (replJob env cp) (ReplInv env cp Bv) o
       (replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data))
     (hT : TailTo replRow kS L.p o₂ o) (hws : w ≤ s₀)
+    (U : WinSetup lib Call Spawn r L rt k sp0 num Bo K Kb box Bl Img Th
+      (WinHz lib Call Spawn r (Host.addrOf (kS + replRow.out)) w s₀))
+    (Y : WinRely lib Call Spawn r L k sp0 num Bo K Kb St w
+      (WinHz lib Call Spawn r (Host.addrOf (kS + replRow.out)) w s₀))
     (A : Arrive lib Call Spawn r L H w s₀ rt (replStack Smc) tbs
       (replRow.waitCtx L.p (replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data)).Slot (fun _ ↦ False) σ σ'
       o₂ o (replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data)) :
@@ -360,14 +408,14 @@ theorem repl_window (hW : WindowThm lib Call Spawn) (C : WinCode lib k kD) (Lb :
   have hcell : ∀ cl, (∀ q, InRange cl 8 q → ¬ replJ env cp q ∧ ¬ replR env cp q) →
       ∀ i < 8, ¬ InRange cp.dst cp.winBytes (cl + BitVec.ofNat 64 i) :=
     fun cl hcl i hi h ↦ (hcl _ (in_add hi (by decide))).1 (win_J h)
-  exact hW r L rt k kD sp0 num Bo K Kb box Bl Img Th tbs off cell C Lb U w St V replRow kS hp replRow_ok
+  exact hW r L rt k kD sp0 num Bo K Kb box Bl Img Th tbs off cell C Lb w St V replRow kS hp replRow_ok
     (replStack Smc) F (replJob env cp) (replJ env cp) (replR env cp) (fun _ ↦ False) (ReplInv env cp Bv)
     (ReplInv env cp Bv)
     (regionsEff (task cp Bv) (ntask cp)) (regionsW (taskReg cp) (ntask cp))
     (fun σ o ↦ replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data) (fun m ↦ (replRow.waitCtx L.p m).Slot)
     (fun _ ↦ False) (fun σ o ↦ replRow.JO kS (replStack Smc) L.T L.p L.wp F σ.thr o.data) AtStop
     (fun _ _ _ hP hS ↦ Open.dispatchAt_of stopsOk_all replRow_kit hp hP hS)
-    ⟨fun _ h ↦ h, fun cl hcl ↦ ⟨repl_shape (hcell cl hcl), hoff cl (hcell cl hcl)⟩⟩ σ o₂ o hS0 hT H s₀ σ' hws A
+    ⟨fun _ h ↦ h, fun cl hcl ↦ ⟨repl_shape (hcell cl hcl), hoff cl (hcell cl hcl)⟩⟩ σ o₂ o hS0 hT H s₀ σ' hws U Y A
 
 open ProverX64V3Clmul.KeccakGkr.StepSums (Layout Bytes RdG) in
 /-- **The window theorem at `step_sums::<1>`'s site in `open`** (opening 601): a site inside a long function with its
@@ -381,7 +429,6 @@ kit). What the site's landed theorems give: that, the row (`sumsRow_ok`), the jo
 - `hoff`: the claims' confined run, by the job's checks (`sums_hyp1`'s `hoff`);
 - `A`: thread 0's arrival at the tail (`between_jobs`, `IdleView`). -/
 theorem sums_window (hW : WindowThm lib Call Spawn) (C : WinCode lib k kD) (Lb : WinLib lib Call Spawn rt Bl Img Th)
-    (U : WinSetup lib Call Spawn r L rt k sp0 num Bo K Kb box Bl Img Th)
     (V : WinStart lib Call Spawn r L rt k sp0 num Bo K Kb St w)
     {kS : Nat} (hp : Placed ProverX64V3Clmul.KeccakGkr.OpenOpen.code kS) (off : Nat)
     {S : Nat} {F : BitVec 64} {y : Layout}
@@ -393,6 +440,10 @@ theorem sums_window (hW : WindowThm lib Call Spawn) (C : WinCode lib k kD) (Lb :
       (fun d ↦ ProverX64V3Clmul.KeccakGkr.StepSums.Inv y d ∧ ∀ q, InRange y.buf (24 * y.N) q → d.get? q = some 0) o
       (ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen.view kS S L.T L.p L.wp F σ.thr o.data))
     (hT : TailTo sumsRow kS L.p o₂ o) (hws : w ≤ s₀)
+    (U : WinSetup lib Call Spawn r L rt k sp0 num Bo K Kb box Bl Img Th
+      (WinHz lib Call Spawn r (Host.addrOf (kS + sumsRow.out)) w s₀))
+    (Y : WinRely lib Call Spawn r L k sp0 num Bo K Kb St w
+      (WinHz lib Call Spawn r (Host.addrOf (kS + sumsRow.out)) w s₀))
     (A : Arrive lib Call Spawn r L H w s₀ rt S tbs
       (ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen.waitCtx L.p
         (ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen.view kS S L.T L.p L.wp F σ.thr o.data)).Slot
@@ -406,7 +457,7 @@ theorem sums_window (hW : WindowThm lib Call Spawn) (C : WinCode lib k kD) (Lb :
   have hcell : ∀ cl, (∀ q, InRange cl 8 q → ¬ Bytes y q ∧ ¬ RdG y q) →
       ∀ i < 8, ¬ InRange y.buf (24 * y.N) (cl + BitVec.ofNat 64 i) :=
     fun cl hcl i hi hb ↦ (hcl _ (in_add hi (by decide))).1 (.inr hb)
-  exact hW r L rt k kD sp0 num Bo K Kb box Bl Img Th tbs off cell C Lb U w St V sumsRow kS hp sumsRow_ok S F
+  exact hW r L rt k kD sp0 num Bo K Kb box Bl Img Th tbs off cell C Lb w St V sumsRow kS hp sumsRow_ok S F
     (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (Bytes y) (RdG y) (fun q ↦ InRange y.buf (24 * y.N) q)
     (fun d ↦ ProverX64V3Clmul.KeccakGkr.StepSums.Inv y d ∧ ∀ q, InRange y.buf (24 * y.N) q → d.get? q = some 0)
     (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y) y.eff (regionsW y.reg y.tasks)
@@ -420,7 +471,7 @@ theorem sums_window (hW : WindowThm lib Call Spawn) (C : WinCode lib k kD) (Lb :
         loc := hP.loc, there := hP.there, stk := hS.stk, top := hS.top, bar := hP.bar, inv := hS.jobAt.1,
         bytes := fun sl hsl stk mem ↦ ⟨(hP.bytes sl hsl stk mem).off, (hP.bytes sl hsl stk mem).fixed⟩,
         zero := hS.jobAt.2 } hp)
-    ⟨fun _ h ↦ h.1, fun cl hcl ↦ ⟨sums_shape y (hcell cl hcl), hoff cl (hcell cl hcl)⟩⟩ σ o₂ o hS0 hT H s₀ σ' hws A
+    ⟨fun _ h ↦ h.1, fun cl hcl ↦ ⟨sums_shape y (hcell cl hcl), hoff cl (hcell cl hcl)⟩⟩ σ o₂ o hS0 hT H s₀ σ' hws U Y A
 
 end
 
