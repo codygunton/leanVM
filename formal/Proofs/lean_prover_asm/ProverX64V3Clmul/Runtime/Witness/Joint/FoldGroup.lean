@@ -139,22 +139,14 @@ theorem fold32_pre {ws : List E} {cs : List K} (hw : ws.length = 256) (hc : cs.l
 
 /-- The C library's fixed bytes are in place there, and off what the call writes. -/
 theorem fold32_data {ws : List E} {cs : List K} (hc : cs.length = 256) {S : Nat} (hS : S ≤ 65536) : (wrt 64).DataOk (FoldWr S 0x20030000#64 (mFold ws cs)) (mFold ws cs).dmem := by
-  have hs := mFold_stack ws cs hS
-  have hr := hs.rtPre (B := 64) factsS (data_fold ws hc) rfl
-  refine (DataRule.of_rt ⟨by rw [show rspOf (mFold ws cs) = 0x20100008#64 from rfl]; decide, rfl⟩ hr fun q hq ↦ ?_).2
-  rcases hq with ⟨h1, h2⟩ | h
-  · rw [show rspOf (mFold ws cs) = 0x20100008#64 from rfl, show (0x20100008#64).toNat = 0x20100008 from rfl] at h1 h2
-    by_cases h3 : q.toNat < 0x20100010
-    · refine hr.2.2.2.1 q ?_
-      unfold scratchRet InRange
-      rw [show rspOf (mFold ws cs) = 0x20100008#64 from rfl]
-      have e : (0x20100008#64 - BitVec.ofNat 64 S).toNat = 0x20100008 - S := by
-        rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat]; show S % 2 ^ 64 ≤ 0x20100008; omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; rfl
-      rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, e]; exact h1), e]
-      omega
-    · exact (area_off hs (A := 0x20100010) (n := 16) (by decide) (by decide) (by
-        unfold InRange; rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; show 0x20100010 ≤ q.toNat; omega)]; show q.toNat - 0x20100010 < 16; omega)).2
-  · exact (area_off hs (A := 0x20030000) (n := 1536) (by decide) (by decide) h).2
+  have hr := (mFold_stack ws cs hS).rtPre factsS (data_fold ws hc) rfl
+  refine fun q b hb ↦ ⟨(hb _ _ hr.2.1).2, fun hq ↦ ?_⟩
+  have h0 := (ProverAsm.Witness.TwoState.own_at (hb _ _ hr.2.1).1).1
+  rcases hq with ⟨h, -⟩ | h
+  · rw [show rspOf (mFold ws cs) = 0x20100008#64 from rfl, show (0x20100008#64).toNat = 0x20100008 from rfl] at h
+    omega
+  · have := rgN (A := 0x20030000) (n := 1536) h (by decide)
+    omega
 
 end
 
