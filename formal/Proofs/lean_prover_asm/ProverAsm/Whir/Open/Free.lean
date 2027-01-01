@@ -50,27 +50,27 @@ theorem own_seen (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' l
   have hst := hAr.still i hi
   exact (h.own_src hb (hsub _ hq)).elim hst.1 fun ⟨r, hr, hin⟩ ↦ hst.2.2 ⟨r, List.mem_cons_of_mem _ hr, hin⟩
 
-omit hAr in
+omit H hAr in
 theorem got_at (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines' own m) : GotSlots σ' m.dmem := let ⟨_, _, hD, _⟩ := h.run; hD.1.2.2
 
 omit hAr in
 /-- **A GOT slot**, as a region of a template. -/
 theorem got_seen (hg : ∀ i < n, GotApart (off (off (rspOf m0) 8) i) 1) (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines' own m) {l : Label} (hl : l ∈ runtimeSyms) :
     Seen S m0 n m.dmem (gotAddr l, 8) := by
-  obtain ⟨hw, hn, -⟩ := (got_at H h).1 l hl
-  refine ⟨by decide, hn, hw.1, fun q hq hs ↦ ?_, fun i hi hq ↦ hg i hi l hl _ hq ?_⟩
+  obtain ⟨hw, hn, -⟩ := (got_at h).1 l hl
+  refine ⟨Nat.zero_lt_succ _, hn, hw.1, fun q hq hs ↦ ?_, fun i hi hq ↦ hg i hi l hl _ hq ?_⟩
   · have := H.rt.2.2.2.2.2 l hl _ hq
     rw [eq_add_off] at this
     exact this hs
   · rw [eq_add_off]
     exact inRange_self (by decide)
 
-omit hAr in
+omit H hAr in
 theorem got_own_apart (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines' own m) {l : Label} (hl : l ∈ runtimeSyms) {b : BitVec 64 × Nat} (hb : b ∈ own) {k : Nat} (hk : k ≤ b.2)
     (h0 : 0 < k) : Apart (gotAddr l) 8 b.1 k := by
   have hw := (own_live h hb).2.1
-  refine Fragment.apart_of_disjoint (by decide) h0 ((got_at H h).1 l hl).2.1 (by unfold NoWrap at *; omega) fun q hq hq' ↦ ?_
-  have := (got_at H h).2.1 b (h.own.live b hb) l hl _ hq
+  refine Fragment.apart_of_disjoint (by decide) h0 ((got_at h).1 l hl).2.1 (by unfold NoWrap at *; omega) fun q hq hq' ↦ ?_
+  have := (got_at h).2.1 b (h.own.live b hb) l hl _ hq
   rw [eq_add_off] at this
   exact this (Nat.lt_of_lt_of_le hq' hk)
 
@@ -97,7 +97,7 @@ theorem free_step (hfree : FreeSpec rt Sr) (hSr : Sr + (F + 8) ≤ S) (hF : 48 �
   have hP : FreePre rt Sr σ' b.2 st.data ∧ CallRule st.data := ⟨⟨hrt, .inr (by rw [hdi]; exact ⟨hl, hm, hw, hoff⟩)⟩, h.rule H h16 (by omega)⟩
   have hrun := hfree σ' b.2 st.data hP
   rw [← hpc] at hrun
-  refine hrun.bind fun st' ⟨hpc', hsp, ⟨⟨σ'', hpost, -⟩, hdf⟩⟩ ↦ ?_
+  refine hrun.bind fun st' ⟨hpc', hsp, ⟨σ'', hpost, _⟩, hdf⟩ ↦ ?_
   rcases hpost with ⟨h0, -⟩ | ⟨-, hp, hlv⟩
   · exact absurd (hdi.symm.trans h0) hne
   rw [hdi] at hp hlv

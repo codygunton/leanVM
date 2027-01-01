@@ -90,12 +90,12 @@ theorem getD_sampledN_last (sp : Sponge) (n : Nat) :
 theorem PC.congr {rt : Runtime} {σ0 : RtState} {sc : Scratches} {m0 : MachineData} {sHat point : List E}
     {g g' : Nat → BitVec 64} {d : MachineData} (h : PC rt σ0 sc m0 sHat point g d) (he : ∀ i < 40, g' i = g i) :
     PC rt σ0 sc m0 sHat point g' d := by
-  obtain ⟨⟨⟨⟨hdf, ⟨h18, h19, h20, h28, hj⟩, h0, hal, σ, hrt, hfr, hxs⟩, hcp⟩, hcase⟩, hst⟩ := h
+  obtain ⟨⟨⟨⟨hdf, ⟨h18, h19, h20, h28, hj⟩, h0, hal, σ, hgr, hrt, hfr, hxs⟩, hcp⟩, hcase⟩, hst⟩ := h
   have e26 := he 26 (by decide)
   have e27 := he 27 (by decide)
   have hc : copyB point.length g' = copyB point.length g := by simp only [copyB, e27]
   refine ⟨⟨⟨⟨hdf, ⟨(he 18 (by decide)).trans h18, (he 19 (by decide)).trans h19, (he 20 (by decide)).trans h20,
-    (he 28 (by decide)).trans h28, fun i hi => (he i ?_).trans (hj i hi)⟩, e26 ▸ h0, e26 ▸ hal, σ, hrt,
+    (he 28 (by decide)).trans h28, fun i hi => (he i ?_).trans (hj i hi)⟩, e26 ▸ h0, e26 ▸ hal, σ, hgr, hrt,
     e26 ▸ hfr, hc ▸ hxs⟩, hcp⟩, ?_⟩, e26 ▸ hst⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
     omega
@@ -201,13 +201,13 @@ theorem PC.keep (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc spo
   have hpsA := ps_apart h hS
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
-  obtain ⟨⟨⟨⟨-, hbase, h0, hal, σ1, hrt, hfr, hxs⟩, hcp⟩, hcase⟩, hst⟩ := hP
+  obtain ⟨⟨⟨⟨-, hbase, h0, hal, σ1, hgr, hrt, hfr, hxs⟩, hcp⟩, hcase⟩, hst⟩ := hP
   have hrt' := hrtW σ1 hrt
   have hlenB : (sHat.flatMap E.toBytes).length = 1536 := by
     rw [ProverAsm.Bus.X64.LayoutTables.esBytes_length, hlen]
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
-  refine ⟨⟨⟨⟨hdf, hbase, h0, hal, σ1, hrt', hfr.post hrt'.2.1 fun _ h => h,
+  refine ⟨⟨⟨⟨hdf, hbase, h0, hal, σ1, hgr, hrt', hfr.post hrt'.2.1 fun _ h => h,
     fun x hx => (hxs x hx).post hrt'.2.1 fun _ h => h⟩, fun i hi => (hs _ ?_).trans (hcp i hi)⟩,
     CopyAt.frame hcase fun hne h27 _ i hi => hs _ ?_⟩, fun i hi => (hs _ ?_).trans (hst i hi)⟩
   · have hi' : i < 1536 := hlenB ▸ hi
@@ -366,7 +366,7 @@ theorem dC_call (hp : Placed code k)
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
   obtain ⟨hPC, hfs, hgr, hlimbs, hrc⟩ := hA.p
-  obtain ⟨⟨⟨⟨hdf, hbase, -, -, σ1, hrt, hfresh, -⟩, -⟩, -⟩, -⟩ := hPC
+  obtain ⟨⟨⟨⟨hdf, hbase, -, -, σ1, -, hrt, hfresh, -⟩, -⟩, -⟩, -⟩ := hPC
   simp only [dOk, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨hok, hcov⟩, hwr⟩, hrspS⟩, hrdiS⟩, hrsiS⟩ := hok
   have h17 : g 17 = fragBase m0 := base17 hA
@@ -924,7 +924,7 @@ theorem rC15_call (hp : Placed code k)
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
   obtain ⟨⟨hPC, hfs, -, hlimbs, -⟩, -⟩ := hA.p
-  obtain ⟨⟨⟨⟨hdf, hbase, -, -, σ1, hrt, hfresh, -⟩, -⟩, -⟩, -⟩ := hPC
+  obtain ⟨⟨⟨⟨hdf, hbase, -, -, σ1, -, hrt, hfresh, -⟩, -⟩, -⟩, -⟩ := hPC
   obtain ⟨hok, hcov, hwr, hrspS, hrdiS, hrsiS, hrdxS, hch⟩ := wR15_ok
   have h17 : g 17 = fragBase m0 := base17 hA
   have hb0 : ((rC 15).envAt k g st.data).base 0 = fragBase m0 := h17

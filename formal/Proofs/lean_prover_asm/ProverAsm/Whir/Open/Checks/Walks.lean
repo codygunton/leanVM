@@ -54,14 +54,17 @@ def atX : Cut2 where
   words := [⟨1, 8, 8, .var 25⟩, ⟨1, 16, 8, .var 26⟩, fw 216 (.lit 1), fw 256 (.var 28), fw 280 (.var 29), fw 336 (.var 30), fw 18064 (.var 27), fw 18072 (.var 31)]
   ro := [1]
 
+/-- The jumps of this stretch. -/
+def jt : List (Nat × Nat) := [(25, 1031), (30, 1036), (37, 3879), (47, 57), (54, 45), (56, 3888), (62, 3884), (77, 3891), (82, 1041), (1030, 4490), (1035, 31), (1040, 3888), (3878, 4490), (3883, 3888), (3890, 4490)]
+
 /-- The targets of the jumps on the way: the loop, its end, the panics' places. -/
 def cutsE : List Nat := [45, 3889, 3895]
 def cutsL : List Nat := [45, 57, 3889, 3895]
 def cutsX : List Nat := [86, 3889, 3895]
 
-sym_walk wE := run code (jumpTable code) cutsE atE.i atE.S
-sym_walk wL := run code (jumpTable code) cutsL atL.i atL.S
-sym_walk wX := run code (jumpTable code) cutsX atX.i atX.S
+sym_walk wE := run code jt cutsE atE.i atE.S
+sym_walk wL := run code jt cutsL atL.i atL.S
+sym_walk wX := run code jt cutsX atX.i atX.S
 
 end
 

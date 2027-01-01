@@ -57,15 +57,18 @@ def atP : Cut2 := tmpl 3599 [(.rbx, .var 19)] [fw 344 (.var 20), fw 352 (.var 21
 /-- **The return**: the registers to restore, ghosts 20 to 25, and the return address, 26. -/
 def atR : Cut2 := tmpl 3604 [(.rbx, .var 19)] [fw 18008 (.var 20), fw 18016 (.var 21), fw 18024 (.var 22), fw 18032 (.var 23), fw 18040 (.var 24), fw 18048 (.var 25), fw 18056 (.var 26)]
 
+/-- The jumps of this stretch. -/
+def jt : List (Nat × Nat) := [(3578, 3594), (3582, 3588), (3587, 3594), (3590, 3584), (3593, 3584), (3596, 3599), (3601, 3604)]
+
 def cuts : List Nat := [3584, 3588, 3594, 3599, 3604]
 
-sym_walk wB := run code (jumpTable code) cuts atB.i atB.S
-sym_walk wD := run code (jumpTable code) cuts atD.i atD.S
-sym_walk wN := run code (jumpTable code) cuts atN.i atN.S
-sym_walk wM := run code (jumpTable code) cuts atM.i atM.S
-sym_walk wC := run code (jumpTable code) cuts atC.i atC.S
-sym_walk wP := run code (jumpTable code) cuts atP.i atP.S
-sym_walk wR := run code (jumpTable code) cuts atR.i atR.S
+sym_walk wB := run code jt cuts atB.i atB.S
+sym_walk wD := run code jt cuts atD.i atD.S
+sym_walk wN := run code jt cuts atN.i atN.S
+sym_walk wM := run code jt cuts atM.i atM.S
+sym_walk wC := run code jt cuts atC.i atC.S
+sym_walk wP := run code jt cuts atP.i atP.S
+sym_walk wR := run code jt cuts atR.i atR.S
 
 end
 

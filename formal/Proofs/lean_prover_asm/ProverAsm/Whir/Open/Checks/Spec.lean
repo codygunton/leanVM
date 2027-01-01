@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Whir.Open.Checks.Walks
+import all ProverAsm.Whir.Open.Checks.Walks
 public import ProverAsm.Whir.Open.Entry
 public import ProverAsm.Whir.Open.Walk
 import ProverAsm.Whir.Rec.Kit.Objects
@@ -25,7 +26,7 @@ open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.
 open ProverAsm.Contract.Whir ProverAsm.Contract.Prove.Cut ProverAsm.Whir.Rec.Kit
 open ProverAsm.Bus.X64 (wordAt_of_usizeAt)
 open ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked (code)
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Prover
 
 set_option Elab.async false
 
@@ -78,6 +79,7 @@ end
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 : MachineData}
 
+omit [Kraken.Labels] in
 theorem ladder_mu {μ ρ : Nat} {ls : List Whir.Level} (h : Whir.ladder μ ρ = some ls) : 16 ≤ μ ∧ μ ≤ 30 := by
   unfold Whir.ladder at h
   split at h
@@ -85,6 +87,7 @@ theorem ladder_mu {μ ρ : Nat} {ls : List Whir.Level} (h : Whir.ladder μ ρ = 
     exact ⟨hadm.1, hadm.2.1⟩
   · cases h
 
+omit [Kraken.Labels] in
 /-- A block at a multiple of its size in the stack ends in it. -/
 theorem block_fits (μ v i : Nat) (h : v ≤ μ) : blockOff μ v i + 2 ^ v ≤ 2 ^ μ := by
   have h1 := Model.Whir.StackOpen.blockOff_lt μ v i h
@@ -95,6 +98,7 @@ theorem block_fits (μ v i : Nat) (h : v ≤ μ) : blockOff μ v i + 2 ^ v ≤ 2
   calc 2 ^ v * c + 2 ^ v = 2 ^ v * (c + 1) := (Nat.mul_succ _ _).symm
     _ ≤ 2 ^ v * d := Nat.mul_le_mul_left _ this
 
+omit [Kraken.Labels] in
 /-- **A claim's block** is in the stack, at most the whole of it. -/
 theorem claim_fits {μ : Nat} {d : ClaimDesc} (h : Sliced μ d) : (pointOf μ d).lowPoint.length ≤ μ ∧ (pointOf μ d).offset + 2 ^ (pointOf μ d).lowPoint.length ≤ 2 ^ μ := by
   cases d with
@@ -144,13 +148,13 @@ theorem entry_regs (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenIm
   refine ⟨fun r hr ↦ ?_, ?_⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl
-    · exact seen_of hE hI (by simp [OpenArgs.regions]) (by decide) (mapped_words (n := 3) fun j hj ↦ vec_mapped hsv.1 hj)
-    · refine seen_of hE hI (by simp [OpenArgs.regions]) (by decide) (mapped_words (n := 4) fun j hj ↦ ?_)
+    · exact seen_of hE hI (by simp [OpenArgs.regions]) (Nat.zero_lt_succ _) (mapped_words (n := 3) fun j hj ↦ vec_mapped hsv.1 hj)
+    · refine seen_of hE hI (by simp [OpenArgs.regions]) (Nat.zero_lt_succ _) (mapped_words (n := 4) fun j hj ↦ ?_)
       by_cases h : j < 3
       · exact vec_mapped hr1 h
       · obtain rfl : j = 3 := by omega
         exact usize_mapped hr2
-    · refine seen_of hE hI (by simp [OpenArgs.regions]) (by decide) (mapped_words (n := 6) fun j hj ↦ ?_)
+    · refine seen_of hE hI (by simp [OpenArgs.regions]) (Nat.zero_lt_succ _) (mapped_words (n := 6) fun j hj ↦ ?_)
       by_cases h : j < 3
       · exact vec_mapped hr3.1 h
       · have := vec_mapped hr4.1 (j := j - 3) (by omega)
@@ -161,7 +165,7 @@ theorem entry_regs (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenIm
     unfold OpenArgs.regions
     refine List.Sublist.trans ?_ (List.sublist_append_left _ _)
     refine List.Sublist.trans ?_ (List.sublist_append_left _ _)
-    exact .cons _ (.cons₂ _ (.cons _ (.cons _ (.cons _ (.cons₂ _ (.cons₂ _ (List.nil_sublist _)))))))
+    exact .cons _ (.cons_cons _ (.cons _ (.cons _ (.cons _ (.cons_cons _ (.cons_cons _ (List.nil_sublist _)))))))
 
 end
 
@@ -182,7 +186,7 @@ def ringSize (a : OpenArgs) : Nat := 2 ^ (a.layout.placement qkeccak).variableCo
 
 /-- **The loop's head with `j` claims done.** -/
 structure Head (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (j : Nat) (m : MachineData) : Prop where
-  kept : CallKept rt S σ T pool wp tb cell sc openFrame taken a.ps m0 σ sc.lines taken m
+  kept : CallKept rt S σ T pool wp tb cell sc openFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ sc.lines (a.owned ++ a.psBufs.blocks) m
   same : SameOutside m0.dmem m.dmem (scratch m0 S)
   words : ∀ w ∈ startWords a, OfrWord m0 w.1 w.2 m
   rsi : reg m .rsi = BitVec.ofNat 64 a.μ
@@ -260,7 +264,7 @@ theorem to_head (hp : Placed code k) (hE : OpenPre rt S σ T pool wp tb cell sc 
     rfl
   have hfm := frameReg_map0 H hAr hS
   have hrs : atE.regions (ghosts m0 openFrame (valsE a m0)) = frameReg m0 openFrame 16 :: [(a.stackVec, 24), (a.ring, 32), (a.ringBufs.claims, 48)] := rfl
-  refine tmpl_walk (s0 := ⟨m0, Host.addrOf k⟩) H hAr hS hfm hp wE ⟨rfl, rfl, rfl⟩ hrs hr hpw rfl (fun p hp' ↦ ?_) (fun w hw' ↦ ?_) (fun p hp' ↦ by cases hp') ⟨trivial, trivial, trivial, trivial⟩ .refl
+  refine tmpl_walk (s0 := ⟨m0, Host.addrOf k⟩) H hAr hS hfm hp wE ⟨rfl, rfl, rfl⟩ hrs hr hpw rfl (fun p hp' ↦ ?_) (fun w hw' ↦ ?_) (fun p hp' ↦ by cases hp') ⟨trivial, trivial, trivial, trivial⟩ (.refl _)
     ⟨fun st' hl _ ↦ ?_, fun st' hl _ ↦ ?_, fun st' hl _ ↦ ?_, trivial⟩
   · simp only [atE, List.mem_cons, List.not_mem_nil, or_false] at hp'
     rcases hp' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -275,14 +279,13 @@ theorem to_head (hp : Placed code k) (hE : OpenPre rt S σ T pool wp tb cell sc 
     all_goals rfl
   · simp only [atE, List.mem_cons, List.not_mem_nil, or_false] at hw'
     rcases hw' with rfl | rfl | rfl | rfl | rfl | rfl
-    · exact ⟨rfl, by rw [show (_ : BitVec 64) + BitVec.ofNat 64 (18064 + 8) = slot m0 openFrame 18064 from frame_slot (n := 16) _]; exact ha1⟩
-    · refine ⟨rfl, ?_⟩
-      rw [show (_ : BitVec 64) + BitVec.ofNat 64 (18072 + 8) = slot m0 openFrame 18072 from frame_slot (n := 16) _]
-      show WordAt _ _ 8 (a.ring + BitVec.ofInt 64 0).toNat
+    · exact ⟨rfl, fr_word (n := 16) ha1⟩
+    · refine ⟨rfl, fr_word (n := 16) ?_⟩
+      show ProverAsm.Runtime.WordAt _ _ 8 (a.ring + BitVec.ofInt 64 0).toNat
       rw [ptr0]
       exact ha2
     · refine ⟨rfl, ?_⟩
-      show WordAt _ (a.ring + BitVec.ofNat 64 8) 8 (a.ringBufs.claims + BitVec.ofInt 64 0).toNat
+      show ProverAsm.Runtime.WordAt _ (a.ring + BitVec.ofNat 64 8) 8 (a.ringBufs.claims + BitVec.ofInt 64 0).toNat
       obtain ⟨_, -, h, -⟩ := hr1
       rw [ptr0]
       exact wordAt_of_usizeAt h
@@ -319,22 +322,21 @@ theorem to_head (hp : Placed code k) (hE : OpenPre rt S σ T pool wp tb cell sc 
       exact H.stk.mpr (by omega)
     have word : ∀ {o : Nat} {v : Sym}, hasWord atE wE.S2 0 (o + 8) v = true → WordAt st'.data.dmem (slot m0 openFrame o) 8 (v.eval (atE.envAt k (ghosts m0 openFrame (valsE a m0)) m0)).toNat := fun h ↦
       tmpl_word (st := ⟨m0, Host.addrOf k⟩) hrs hl h
-    have rg : ∀ {r : Reg64} {v : Sym}, wE.S2.reg r = some v → reg st'.data r = v.eval (atE.envAt k (ghosts m0 openFrame (valsE a m0)) m0) := fun h ↦ tmpl_reg (st := ⟨m0, Host.addrOf k⟩) hl h
+    have rg : ∀ (r : Reg64) (v : Sym) {x : BitVec 64}, wE.S2.reg r = some v → v.eval (atE.envAt k (ghosts m0 openFrame (valsE a m0)) m0) = x → reg st'.data r = x := fun _ _ _ h hx ↦ (tmpl_reg (st := ⟨m0, Host.addrOf k⟩) hl h).trans hx
     have push : ∀ x ≤ openFrame, slot m0 openFrame (openFrame - x) = rspOf m0 - BitVec.ofNat 64 x := fun x hx ↦ by
       have hx' := H.sub (n := x) (by omega)
       have hF := H.sub (n := openFrame) (by omega)
       apply BitVec.eq_of_toNat_eq
       rw [slot, toNat_add_ofNat _ _ (by omega), hF, hx']
       omega
-    refine .done _ ⟨hl.2.2, ?_, hsame, fun w hw' ↦ ?_, rg rfl, (rg rfl).trans hend, (rg rfl).trans hc'.2.1, rg rfl, (rg rfl).trans (ptr0 _), (rg rfl).trans (ptr0 _), rg rfl, rg rfl,
-      (rg rfl).trans (BitVec.add_zero _).symm, (rg rfl).trans ?_⟩
+    refine .done _ ⟨hl.2.2, ?_, hsame, fun w hw' ↦ ?_, rg .rsi (.var 19) (by decide +kernel) rfl, rg .rax (.bin .add .W64 (.var 33) (.bin .shl .W64 (.lit 1) (.bin .and .W32 (.var 34) (.lit 63)))) (by decide +kernel) hend,
+      rg .rcx (.bin .shl .W64 (.lit 1) (.var 19)) (by decide +kernel) hc'.2.1, rg .r12 (.var 33) (by decide +kernel) rfl, rg .r14 (.ptr 3 0) (by decide +kernel) (ptr0 _), rg .r15 (.ptr 1 0) (by decide +kernel) (ptr0 _),
+      rg .rbx (.var 23) (by decide +kernel) rfl, rg .r8 (.lit 1) (by decide +kernel) rfl, rg .r9 (.var 23) (by decide +kernel) (BitVec.add_zero _).symm, rg .r11 (.bin .mul .W64 (.var 30) (.lit 56)) (by decide +kernel) ?_⟩
     · refine CallKept.start H ?_ ?_ (hl.1.df.trans hdf) (fun r hr' ↦ ?_) (hl.1.kept_ro hwf) hsame
       · have := hreg.2
         rw [List.append_assoc] at this
         exact (List.pairwise_append.mp this).2.1
-      · refine (rg (r := .rsp) (v := .ptr 0 8) rfl).trans ?_
-        show rspOf m0 - BitVec.ofNat 64 (openFrame + 8) + BitVec.ofNat 64 8 = _
-        rw [BitVec.ofNat_add, ← BitVec.sub_sub, BitVec.sub_add_cancel]
+      · exact rg .rsp (.ptr 0 8) (by decide +kernel) (body_rsp openFrame).symm
       · simp only [pushed, List.mem_cons, List.not_mem_nil, or_false] at hr'
         rcases hr' with rfl | rfl | rfl | rfl | rfl | rfl
         · have := word (o := 18008) (v := .var 24) (by decide +kernel)
@@ -402,14 +404,15 @@ theorem head_step (hp : Placed code k) (hE : OpenPre rt S σ T pool wp tb cell s
           have := hb (8 * (i - 4) + t) (by omega)
           rw [off, BitVec.add_assoc, ← BitVec.ofNat_add] at this
           rwa [off, BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * i + t = 32 + (8 * (i - 4) + t) by omega]
-    have hw : NoWrap a.claims (stackClaimBytes * a.rest.length) := hz.1
+    have hw1 : NoWrap a.claims (stackClaimBytes * a.rest.length) := hz.1
+    have hw := hw1
     unfold NoWrap stackClaimBytes at hw
     have e : (off a.claims (56 * j)).toNat = a.claims.toNat + 56 * j := toNat_add_ofNat _ _ (by omega)
     have hw' : NoWrap (off a.claims (56 * j)) 56 := by unfold NoWrap; omega
     have hsub : ∀ q, InRange (off a.claims (56 * j)) 56 q → InRange a.claims (stackClaimBytes * a.rest.length) q := fun q hq ↦ by
       have := (inRange_iff hw').mp hq
-      exact (inRange_iff hz.1).mpr (by unfold stackClaimBytes; omega)
-    exact ⟨by decide, hw', hmc, fun q hq ↦ Fragment.not_scratchRet_of_offStack hrt.1 hz (hsub q hq), fun i hi hq ↦
+      exact (inRange_iff hw1).mpr (by unfold stackClaimBytes; omega)
+    exact ⟨Nat.zero_lt_succ _, hw', hmc, fun q hq ↦ Fragment.not_scratchRet_of_offStack hrt.1 hz (hsub q hq), fun i hi hq ↦
       (hI.arg.2 _ (inRange_lt' hi)).2.2.1 ⟨_, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hin)), hsub _ hq⟩⟩
   have same : ∀ q, ¬ scratchRet m0 S q → st.data.dmem.get? q = m0.dmem.get? q := fun q hq ↦ h.same q fun hx ↦ hq (H.stkR.mpr (by have := H.stk.mp hx; omega))
   have hr : ∀ r ∈ [(off a.claims (56 * j), 56)], Seen S m0 16 st.data.dmem r := fun r hr' ↦ by
@@ -428,13 +431,12 @@ theorem head_step (hp : Placed code k) (hE : OpenPre rt S σ T pool wp tb cell s
   have hc' := (count_lit ⟨c.lowPoint.length, by omega⟩).2.1
   simp only at hc hc'
   have hfit : 2 ^ c.lowPoint.length ≤ 2 ^ 30 := Nat.pow_le_pow_right (by decide) (by omega)
-  refine tmpl_walk (s0 := st) H hAr hS hfm hp wL ⟨rfl, rfl, rfl⟩ hrs hr hpw hpc (fun p hp' ↦ ?_) (fun w hw' ↦ ?_) (fun p hp' ↦ by cases hp') ⟨trivial, trivial, trivial, trivial⟩ .refl
+  refine tmpl_walk (s0 := st) H hAr hS hfm hp wL ⟨rfl, rfl, rfl⟩ hrs hr hpw hpc (fun p hp' ↦ ?_) (fun w hw' ↦ ?_) (fun p hp' ↦ by cases hp') ⟨trivial, trivial, trivial, trivial⟩ (.refl _)
     ⟨fun st' hl _ ↦ ?_, fun st' hl _ ↦ ?_, fun st' hl _ ↦ ?_, trivial⟩
   · simp only [atL, loopR, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hp'
     rcases hp' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · refine h.kept.rsp.trans ?_
-      show _ = rspOf m0 - BitVec.ofNat 64 (openFrame + 8) + BitVec.ofNat 64 8
-      rw [BitVec.ofNat_add, ← BitVec.sub_sub, BitVec.sub_add_cancel]
+      exact body_rsp openFrame
     · exact h.rsi
     · exact h.rax
     · exact h.rcx
@@ -458,13 +460,13 @@ theorem head_step (hp : Placed code k) (hE : OpenPre rt S σ T pool wp tb cell s
       rw [ext64, low64, BitVec.and_self], eq_lit (by omega) (by decide), decide_eq_true_iff] at hz
     omega
   · have hq := quiet_leaf hwf hl (by decide +kernel)
-    have rg : ∀ {r : Reg64} {v : Sym}, wL.S1.reg r = some v → reg st'.data r = v.eval (atL.envAt k (ghosts m0 openFrame (valsL a j c.lowPoint.length c.offset)) st.data) := fun h ↦ tmpl_reg (st := st) hl h
-    obtain ⟨hk, -, -⟩ := tmpl_leaf (f' := openFrame) H hAr h.kept (by decide) hS hrs hr hpw hl (o := 8) rfl (by omega) (lim := []) (by decide +kernel) (fun _ hp' ↦ by cases hp')
-    refine .done _ ⟨hl.2.2, hk, fun q hq' ↦ (hq q).trans (h.same q hq'), fun w hw' ↦ (h.words w hw').of_agree fun i _ ↦ hq _, rg rfl, rg rfl, rg rfl, rg rfl, rg rfl, rg rfl, rg rfl, rg rfl, (rg rfl).trans ?_,
-      (rg rfl).trans ?_⟩
+    have rg : ∀ (r : Reg64) (v : Sym) {x : BitVec 64}, wL.S1.reg r = some v → v.eval (atL.envAt k (ghosts m0 openFrame (valsL a j c.lowPoint.length c.offset)) st.data) = x → reg st'.data r = x := fun _ _ _ h hx ↦ (tmpl_reg (st := st) hl h).trans hx
+    obtain ⟨hk, -, -⟩ := tmpl_leaf (f' := openFrame) H hAr h.kept (by decide) hS hrs hr hpw hl (o := 8) (by decide +kernel) (by omega) (lim := []) (by decide +kernel) (fun _ hp' ↦ by cases hp')
+    refine .done _ ⟨hl.2.2, hk, fun q hq' ↦ (hq q).trans (h.same q hq'), fun w hw' ↦ (h.words w hw').of_agree fun i _ ↦ hq _, rg .rsi (.var 18) (by decide +kernel) rfl, rg .rax (.var 19) (by decide +kernel) rfl,
+      rg .rcx (.var 20) (by decide +kernel) rfl, rg .r12 (.var 21) (by decide +kernel) rfl, rg .r14 (.var 22) (by decide +kernel) rfl, rg .r15 (.var 23) (by decide +kernel) rfl, rg .rbx (.var 24) (by decide +kernel) rfl,
+      rg .r8 (.lit 1) (by decide +kernel) rfl, rg .r9 (.ptr 1 56) (by decide +kernel) ?_, rg .r11 (.bin .add .W64 (.lit 18446744073709551560) (.var 26)) (by decide +kernel) ?_⟩
     · show off a.claims (56 * j) + BitVec.ofNat 64 56 = _
       rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, show 56 * j + 56 = 56 * (j + 1) by omega]
-      rfl
     · show BinOp.add.apply .W64 (BitVec.ofNat 64 18446744073709551560) (BitVec.ofNat 64 (56 * (a.rest.length - j))) = _
       rw [add_lit]
       apply BitVec.eq_of_toNat_eq
@@ -492,6 +494,7 @@ def valsX (a : OpenArgs) : List (BitVec 64) :=
   [BitVec.ofNat 64 a.μ, BitVec.ofNat 64 (ringBlock a.μ a.layout + ringSize a), BitVec.ofNat 64 (2 ^ a.μ), BitVec.ofNat 64 (ringBlock a.μ a.layout), a.ringBufs.claims, a.stackVec, a.claims,
     a.stackBuf, BitVec.ofNat 64 a.stack.length, BitVec.ofNat 64 a.rest.length, a.data, a.ps, a.config, a.ring]
 
+omit [Host] in
 /-- The code's minimum of the stack's length and `y`. -/
 theorem min_lit {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
     (if CmpOp.ult.apply .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 y) then BitVec.ofNat 64 x else BitVec.ofNat 64 y) = BitVec.ofNat 64 (min y x) := by
@@ -502,6 +505,95 @@ theorem min_lit {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
   · rw [decide_eq_false h, Nat.min_eq_left (by omega)]
     rfl
 
+/-- The words of the frame at directive 86. -/
+theorem ring_words (hE : OpenPre rt S σ T pool wp tb cell sc a m0) {st st' : MachineState} (hrs : atX.regions (ghosts m0 openFrame (valsX a)) = frameReg m0 openFrame 16 :: [(a.stackVec, 24)])
+    (hl : (⟨[(.cmp .ult .W64 (.var 19) (.ite (.cmp .ult .W64 (.var 26) (.var 21)) (.var 26) (.var 21)), false), (.not (.cmp .ult .W64 (.bin .add .W64 (.var 27) (.lit 1)) (.lit 513)), false)], wX.S2, .at 86⟩ : Leaf).Holds
+      (atX.envAt k (ghosts m0 openFrame (valsX a)) st.data) k st') (hn' : a.rest.length + 1 ≤ 512) : ∀ w ∈ openKept a, OfrWord m0 w.1 w.2 st'.data := by
+  obtain ⟨b1, b2, -, b4, b5, b6, -⟩ := ring_bounds hE
+  have word : ∀ {o n : Nat} (v : Sym) {x : BitVec 64}, hasWord atX wX.S2 0 (o + 8) v = true → v.eval (atX.envAt k (ghosts m0 openFrame (valsX a)) st.data) = x → x.toNat = n →
+      OfrWord m0 o n st'.data := fun v x h hx hn ↦ by
+    have := tmpl_word (st := st) hrs hl h
+    rw [hx, hn] at this
+    exact this
+  intro w hw'
+  simp only [openKept, List.mem_cons, List.not_mem_nil, or_false] at hw'
+  rcases hw' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact word (o := 16) (.ptr 1 0) (x := a.stackVec) (by decide +kernel) (ptr0 _) rfl
+  · exact word (o := 72) (.var 18) (x := BitVec.ofNat 64 a.μ) (by decide +kernel) rfl (nat64 (by omega))
+  · exact word (o := 88) (.bin .add .W64 (.var 27) (.lit 1)) (x := BitVec.ofNat 64 (a.rest.length + 1)) (by decide +kernel) (add_lit _ _) (nat64 (by omega))
+  · exact word (o := 128) (.var 24) (x := a.claims) (by decide +kernel) rfl rfl
+  · exact word (o := 216) (.lit 1) (x := BitVec.ofNat 64 1) (by decide +kernel) rfl rfl
+  · exact word (o := 256) (.var 28) (x := a.data) (by decide +kernel) rfl rfl
+  · exact word (o := 272) (.var 21) (x := BitVec.ofNat 64 (ringBlock a.μ a.layout)) (by decide +kernel) rfl (nat64 (by omega))
+  · exact word (o := 280) (.var 29) (x := a.ps) (by decide +kernel) rfl rfl
+  · exact word (o := 336) (.var 30) (x := a.config) (by decide +kernel) rfl rfl
+  · exact word (o := 440) (.lit 2) (x := BitVec.ofNat 64 2) (by decide +kernel) rfl rfl
+  · exact word (o := 472) (.lit 0) (x := BitVec.ofNat 64 0) (by decide +kernel) rfl rfl
+  · exact word (o := 18064) (.var 27) (x := BitVec.ofNat 64 a.rest.length) (by decide +kernel) rfl (nat64 (by omega))
+  · exact word (o := 18072) (.var 31) (x := a.ring) (by decide +kernel) rfl rfl
+
+/-- **Directive 86**, from the loop's end. -/
+theorem ring_leaf (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hS : openFrame + 8 ≤ S) (hn' : a.rest.length + 1 ≤ 512)
+    {st st' : MachineState} (h : Head rt S σ T pool wp tb cell sc a m0 a.rest.length st.data) (hr : ∀ r ∈ [(a.stackVec, 24)], Seen S m0 16 st.data.dmem r)
+    (hpw : [(a.stackVec, 24)].Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hlen : a.stack.length < 2 ^ 64)
+    (hl : (⟨[(.cmp .ult .W64 (.var 19) (.ite (.cmp .ult .W64 (.var 26) (.var 21)) (.var 26) (.var 21)), false), (.not (.cmp .ult .W64 (.bin .add .W64 (.var 27) (.lit 1)) (.lit 513)), false)], wX.S2, .at 86⟩ : Leaf).Holds
+      (atX.envAt k (ghosts m0 openFrame (valsX a)) st.data) k st') :
+    AtRing rt S σ T pool wp tb cell sc a m0 σ taken st'.data := by
+  have H := home_of hE hI htb
+  have hAr := args_of hE hI
+  have hbuf := buf_end hE
+  have hfm := frameReg_map H hAr h.kept hS
+  have hrs : atX.regions (ghosts m0 openFrame (valsX a)) = frameReg m0 openFrame 16 :: [(a.stackVec, 24)] := rfl
+  have hwf := tmpl_wf (k := k) (st := st) H hAr hS hfm hrs hr hpw
+  obtain ⟨b1, b2, -, b4, b5, b6, -⟩ := ring_bounds hE
+  have hlo := min_lit (x := a.stack.length) (y := ringBlock a.μ a.layout) hlen (by omega)
+  have hhi := min_lit (x := a.stack.length) (y := ringBlock a.μ a.layout + ringSize a) hlen (by omega)
+  have rg : ∀ (r : Reg64) (v : Sym) {x : BitVec 64}, wX.S2.reg r = some v → v.eval (atX.envAt k (ghosts m0 openFrame (valsX a)) st.data) = x → reg st'.data r = x := fun _ _ _ h hx ↦ (tmpl_reg (st := st) hl h).trans hx
+  have word : ∀ {o n : Nat} (v : Sym) {x : BitVec 64}, hasWord atX wX.S2 0 (o + 8) v = true → v.eval (atX.envAt k (ghosts m0 openFrame (valsX a)) st.data) = x → x.toNat = n →
+      OfrWord m0 o n st'.data := fun v x h hx hn ↦ by
+    have := tmpl_word (st := st) hrs hl h
+    rw [hx, hn] at this
+    exact this
+  obtain ⟨hk, hfr, hoth⟩ := tmpl_leaf (f' := openFrame) H hAr h.kept (by decide) hS hrs hr hpw hl (o := 8) (by decide +kernel) (by omega) (lim := [(0, 24, 488)]) (by decide +kernel) fun p hp' ↦ by
+    rw [List.mem_singleton.mp hp']
+    exact .inl ⟨rfl, by decide⟩
+  have hsame : SameOutside m0.dmem st'.data.dmem (scratch m0 S) := fun q hq ↦ ((hl.1.sameOutside_within hwf (show writesWithin wX.S2 [(0, 24, 488)] = true by decide +kernel)) q
+    fun ⟨p, hp', b, n, hb, h3, h4⟩ ↦ hq (by
+      rw [List.mem_singleton] at hp'
+      subst hp'
+      have hb : some (frameReg m0 openFrame 16) = some (b, n) := hb
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+      have h1 := H.rsp
+      have h5 := H.sub (n := openFrame + 8) hS
+      simp only [openFrame] at h3 h4 h5 hS
+      exact H.stk.mpr (by omega))).trans (h.same q hq)
+  have same' : ∀ q, ¬ scratchRet m0 S q → st'.data.dmem.get? q = m0.dmem.get? q := fun q hq ↦ hsame q fun hx ↦ hq (H.stkR.mpr (by have := H.stk.mp hx; omega))
+  have hpsoff : ∀ i < proverStateBytes, ¬ scratchRet m0 S (a.ps + BitVec.ofNat 64 i) := fun i hi hx ↦ H.stk_blocks hx ⟨_, List.mem_cons_self, inRange_lt' hi⟩
+  have hps := hE.2.2.2.2.2.2.2.1
+  refine ⟨⟨hk, fun q hq ↦ hsame q fun hx ↦ hq (.inr (.inl hx)), fun w hw' ↦ ?_, fun b hb ↦ List.mem_append_left _ hb⟩, ?_, rg .rbx (.lit 1) (by decide +kernel) rfl, ?_, ?_, ?_, word (o := 104) (.var 22) (x := a.ringBufs.claims) (by decide +kernel) rfl rfl⟩
+  · exact ring_words hE hrs hl hn' w hw'
+  · obtain ⟨⟨bs, hbs, hbs'⟩, hrest⟩ := hps
+    refine ⟨a.sponge, a.psBufs, ⟨rfl, rfl, hbs.1, rfl⟩, Eqs.proverState (own := taken) (fun i hi ↦ same' _ (hpsoff i hi)) (fun b hb q hq ↦ same' q fun hx ↦
+      H.stk_blocks hx ⟨b, List.mem_cons_of_mem _ hb, hq⟩) (fun x hx ↦ List.mem_append_right _ hx) ⟨⟨bs, hbs, hbs'⟩, hrest⟩, fun b hb ↦ List.mem_append_right _ hb⟩
+  · have := rg .r14 (.ite (.cmp .ult .W64 (.var 26) (.var 21)) (.var 26) (.var 21)) (by decide +kernel) rfl
+    rw [this]
+    show (if CmpOp.ult.apply .W64 (BitVec.ofNat 64 a.stack.length) (BitVec.ofNat 64 (ringBlock a.μ a.layout)) then BitVec.ofNat 64 a.stack.length else BitVec.ofNat 64 (ringBlock a.μ a.layout)).toNat = _
+    rw [hlo, nat64 (by omega)]
+  · have := rg .r13 (.ite (.cmp .ult .W64 (.var 26) (.var 19)) (.var 26) (.var 19)) (by decide +kernel) rfl
+    rw [this]
+    show (if CmpOp.ult.apply .W64 (BitVec.ofNat 64 a.stack.length) (BitVec.ofNat 64 (ringBlock a.μ a.layout + ringSize a)) then BitVec.ofNat 64 a.stack.length else
+      BitVec.ofNat 64 (ringBlock a.μ a.layout + ringSize a)).toNat = _
+    rw [hhi, nat64 (by omega)]
+    rfl
+  · have e : BinOp.add.apply .W64 a.stackBuf (BinOp.mul.apply .W64 (if CmpOp.ult.apply .W64 (BitVec.ofNat 64 a.stack.length) (BitVec.ofNat 64 (ringBlock a.μ a.layout)) then
+        BitVec.ofNat 64 a.stack.length else BitVec.ofNat 64 (ringBlock a.μ a.layout)) (BitVec.ofNat 64 8)) = BitVec.ofNat 64 (a.stackBuf.toNat + 8 * min (ringBlock a.μ a.layout) a.stack.length) := by
+      rw [hlo, mul_lit]
+      conv => lhs; rw [show a.stackBuf = BitVec.ofNat 64 a.stackBuf.toNat by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]]
+      rw [add_lit, Nat.mul_comm]
+    refine word (o := 80) (.bin .add .W64 (.var 25) (.bin .mul .W64 (.ite (.cmp .ult .W64 (.var 26) (.var 21)) (.var 26) (.var 21)) (.lit 8))) (by decide +kernel) e (nat64 ?_)
+    have hm : min (ringBlock a.μ a.layout) a.stack.length ≤ a.stack.length := Nat.min_le_right _ _
+    omega
+
 /-- **From the loop's end to directive 86.** -/
 theorem to_ring (hp : Placed code k) (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hS : openFrame + 8 ≤ S)
     (hn : a.rest.length + 1 ≤ maxStackedClaims) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 45)) (h : Head rt S σ T pool wp tb cell sc a m0 a.rest.length st.data) :
@@ -510,8 +602,7 @@ theorem to_ring (hp : Placed code k) (hE : OpenPre rt S σ T pool wp tb cell sc 
   have hAr := args_of hE hI
   obtain ⟨b1, b2, -, b4, b5, b6, -⟩ := ring_bounds hE
   have hr0 := (entry_regs hE hI).1 _ List.mem_cons_self
-  have hbuf := buf_end hE
-  obtain ⟨-, -, -, -, -, -, -, hps, -, -, -, ⟨hsv, -⟩, -⟩ := hE
+  have hsv := hE.2.2.2.2.2.2.2.2.2.2.2.1.1
   have hn' : a.rest.length + 1 ≤ 512 := hn
   have same : ∀ q, ¬ scratchRet m0 S q → st.data.dmem.get? q = m0.dmem.get? q := fun q hq ↦ h.same q fun hx ↦ hq (H.stkR.mpr (by have := H.stk.mp hx; omega))
   have hr : ∀ r ∈ [(a.stackVec, 24)], Seen S m0 16 st.data.dmem r := fun r hr' ↦ by
@@ -526,17 +617,13 @@ theorem to_ring (hp : Placed code k) (hE : OpenPre rt S σ T pool wp tb cell sc 
   have hpw : [(a.stackVec, 24)].Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := List.pairwise_singleton _ _
   have hfm := frameReg_map H hAr h.kept hS
   have hrs : atX.regions (ghosts m0 openFrame (valsX a)) = frameReg m0 openFrame 16 :: [(a.stackVec, 24)] := rfl
-  have hwf := tmpl_wf (k := k) (st := st) H hAr hS hfm hrs hr hpw
   have hlo := min_lit (x := a.stack.length) (y := ringBlock a.μ a.layout) hlen (by omega)
-  have hhi := min_lit (x := a.stack.length) (y := ringBlock a.μ a.layout + ringSize a) hlen (by omega)
-  have hw0 : ∀ {o v : Nat}, (o, v) ∈ startWords a → WordAt st.data.dmem (slot m0 openFrame o) 8 v := fun hm ↦ h.words _ hm
-  refine tmpl_walk (s0 := st) H hAr hS hfm hp wX ⟨rfl, rfl, rfl⟩ hrs hr hpw hpc (fun p hp' ↦ ?_) (fun w hw' ↦ ?_) (fun p hp' ↦ by cases hp') ⟨trivial, trivial, trivial, trivial⟩ .refl
+  refine tmpl_walk (s0 := st) H hAr hS hfm hp wX ⟨rfl, rfl, rfl⟩ hrs hr hpw hpc (fun p hp' ↦ ?_) (fun w hw' ↦ ?_) (fun p hp' ↦ by cases hp') ⟨trivial, trivial, trivial, trivial⟩ (.refl _)
     ⟨fun st' hl _ ↦ ?_, fun st' hl _ ↦ ?_, fun st' hl _ ↦ ?_, trivial⟩
   · simp only [atX, loopR, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hp'
     rcases hp' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · refine h.kept.rsp.trans ?_
-      show _ = rspOf m0 - BitVec.ofNat 64 (openFrame + 8) + BitVec.ofNat 64 8
-      rw [BitVec.ofNat_add, ← BitVec.sub_sub, BitVec.sub_add_cancel]
+      exact body_rsp openFrame
     · exact h.rsi
     · exact h.rax
     · exact h.rcx
@@ -549,20 +636,24 @@ theorem to_ring (hp : Placed code k) (hE : OpenPre rt S σ T pool wp tb cell sc 
       rw [Nat.sub_self]
       rfl
   · simp only [atX, List.mem_cons, List.not_mem_nil, or_false] at hw'
-    have fr : ∀ {o : Nat} {v : BitVec 64}, (o, v.toNat) ∈ startWords a → WordAt st.data.dmem ((frameReg m0 openFrame 16).1 + BitVec.ofNat 64 (o + 8)) 8 v.toNat := fun hm ↦ by
-      rw [frame_slot]; exact hw0 hm
+    have w1 := h.words (216, 1) (by simp [startWords])
+    have w2 := h.words (256, a.data.toNat) (by simp [startWords])
+    have w3 := h.words (280, a.ps.toNat) (by simp [startWords])
+    have w4 := h.words (336, a.config.toNat) (by simp [startWords])
+    have w5 := h.words (18064, a.rest.length) (by simp [startWords])
+    have w6 := h.words (18072, a.ring.toNat) (by simp [startWords])
     rcases hw' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact ⟨rfl, hwd hv8 (by decide)⟩
     · refine ⟨rfl, ?_⟩
-      show WordAt _ _ 8 (BitVec.ofNat 64 a.stack.length).toNat
+      show ProverAsm.Runtime.WordAt _ _ 8 (BitVec.ofNat 64 a.stack.length).toNat
       rw [nat64 hlen]
       exact hwd hv16 (by decide)
-    · exact ⟨rfl, fr (o := 216) (v := BitVec.ofNat 64 1) (by simp [startWords])⟩
-    · exact ⟨rfl, fr (o := 256) (v := a.data) (by simp [startWords])⟩
-    · exact ⟨rfl, fr (o := 280) (v := a.ps) (by simp [startWords])⟩
-    · exact ⟨rfl, fr (o := 336) (v := a.config) (by simp [startWords])⟩
-    · exact ⟨rfl, fr (o := 18064) (v := BitVec.ofNat 64 a.rest.length) (by rw [nat64 (by omega)]; simp [startWords])⟩
-    · exact ⟨rfl, fr (o := 18072) (v := a.ring) (by simp [startWords])⟩
+    · exact ⟨rfl, word_in (n := 16) (x := BitVec.ofNat 64 1) w1 rfl⟩
+    · exact ⟨rfl, word_in (n := 16) w2 rfl⟩
+    · exact ⟨rfl, word_in (n := 16) w3 rfl⟩
+    · exact ⟨rfl, word_in (n := 16) w4 rfl⟩
+    · exact ⟨rfl, word_in (n := 16) w5 (nat64 (by omega))⟩
+    · exact ⟨rfl, word_in (n := 16) w6 rfl⟩
   · -- The claims are at most 512.
     exfalso
     have hz : (!CmpOp.ult.apply .W64 (BinOp.add.apply .W64 (BitVec.ofNat 64 a.rest.length) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 513)) = true := hl.2.1.1
@@ -574,72 +665,7 @@ theorem to_ring (hp : Placed code k) (hE : OpenPre rt S σ T pool wp tb cell sc 
       BitVec.ofNat 64 a.stack.length else BitVec.ofNat 64 (ringBlock a.μ a.layout)) = true := hl.2.1.1
     rw [hlo, ult_lit (by omega) (by omega), decide_eq_true_iff] at hz
     omega
-  · have rg : ∀ {r : Reg64} {v : Sym}, wX.S2.reg r = some v → reg st'.data r = v.eval (atX.envAt k (ghosts m0 openFrame (valsX a)) st.data) := fun h ↦ tmpl_reg (st := st) hl h
-    have word : ∀ {o : Nat} {v : Sym}, hasWord atX wX.S2 0 (o + 8) v = true → WordAt st'.data.dmem (slot m0 openFrame o) 8 (v.eval (atX.envAt k (ghosts m0 openFrame (valsX a)) st.data)).toNat := fun h ↦
-      tmpl_word (st := st) hrs hl h
-    obtain ⟨hk, hfr, hoth⟩ := tmpl_leaf (f' := openFrame) H hAr h.kept (by decide) hS hrs hr hpw hl (o := 8) rfl (by omega) (lim := [(0, 24, 488)]) (by decide +kernel) fun p hp' ↦ by
-      rw [List.mem_singleton.mp hp']
-      exact .inl ⟨rfl, by decide⟩
-    have hsame : SameOutside m0.dmem st'.data.dmem (scratch m0 S) := fun q hq ↦ ((hl.1.sameOutside_within hwf (show writesWithin wX.S2 [(0, 24, 488)] = true by decide +kernel)) q
-      fun ⟨p, hp', b, n, hb, h3, h4⟩ ↦ hq (by
-        rw [List.mem_singleton] at hp'
-        subst hp'
-        have hb : some (frameReg m0 openFrame 16) = some (b, n) := hb
-        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-        have h1 := H.rsp
-        have h5 := H.sub (n := openFrame + 8) hS
-        simp only [openFrame] at h3 h4 h5 hS
-        exact H.stk.mpr (by omega))).trans (h.same q hq)
-    have same' : ∀ q, ¬ scratchRet m0 S q → st'.data.dmem.get? q = m0.dmem.get? q := fun q hq ↦ hsame q fun hx ↦ hq (H.stkR.mpr (by have := H.stk.mp hx; omega))
-    have hpsoff : ∀ i < proverStateBytes, ¬ scratchRet m0 S (a.ps + BitVec.ofNat 64 i) := fun i hi hx ↦ H.stk_blocks hx ⟨_, List.mem_cons_self, inRange_lt' hi⟩
-    refine .done _ ⟨hl.2.2, ⟨hk, fun q hq ↦ hsame q fun hx ↦ hq (.inr (.inl hx)), fun w hw' ↦ ?_, fun b hb ↦ List.mem_append_left _ hb⟩, ?_, rg rfl, ?_, ?_, ?_, word (o := 104) (v := .var 22) (by decide +kernel)⟩
-    · simp only [openKept, List.mem_cons, List.not_mem_nil, or_false] at hw'
-      have hk1 := nat64 (x := a.rest.length + 1) (by omega)
-      have hk2 := nat64 (x := a.rest.length) (by omega)
-      have hk3 := nat64 (x := a.μ) (by omega)
-      have hk4 := nat64 (x := ringBlock a.μ a.layout) (by omega)
-      rcases hw' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · have := word (o := 16) (v := .ptr 1 0) (by decide +kernel)
-        rwa [show (Sym.ptr 1 0).eval _ = a.stackVec + BitVec.ofInt 64 0 from rfl, ptr0] at this
-      · have := word (o := 72) (v := .var 18) (by decide +kernel)
-        rwa [show (Sym.var 18).eval _ = BitVec.ofNat 64 a.μ from rfl, hk3] at this
-      · have := word (o := 88) (v := .bin .add .W64 (.var 27) (.lit 1)) (by decide +kernel)
-        rwa [show (Sym.bin .add .W64 (.var 27) (.lit 1)).eval _ = BinOp.add.apply .W64 (BitVec.ofNat 64 a.rest.length) (BitVec.ofNat 64 1) from rfl, add_lit, hk1] at this
-      · exact word (o := 128) (v := .var 24) (by decide +kernel)
-      · exact word (o := 216) (v := .lit 1) (by decide +kernel)
-      · exact word (o := 256) (v := .var 28) (by decide +kernel)
-      · have := word (o := 272) (v := .var 21) (by decide +kernel)
-        rwa [show (Sym.var 21).eval _ = BitVec.ofNat 64 (ringBlock a.μ a.layout) from rfl, hk4] at this
-      · exact word (o := 280) (v := .var 29) (by decide +kernel)
-      · exact word (o := 336) (v := .var 30) (by decide +kernel)
-      · exact word (o := 440) (v := .lit 2) (by decide +kernel)
-      · exact word (o := 472) (v := .lit 0) (by decide +kernel)
-      · have := word (o := 18064) (v := .var 27) (by decide +kernel)
-        rwa [show (Sym.var 27).eval _ = BitVec.ofNat 64 a.rest.length from rfl, hk2] at this
-      · exact word (o := 18072) (v := .var 31) (by decide +kernel)
-    · obtain ⟨⟨bs, hbs, hbs'⟩, -⟩ := hps
-      refine ⟨a.sponge, a.psBufs, ⟨rfl, rfl, hbs.1, rfl⟩, Eqs.proverState (own := taken) (fun i hi ↦ same' _ (hpsoff i hi)) (fun b hb q hq ↦ same' q fun hx ↦
-        H.stk_blocks hx ⟨b, List.mem_cons_of_mem _ hb, hq⟩) (fun x hx ↦ List.mem_append_right _ hx) ⟨⟨bs, hbs, hbs'⟩, by assumption⟩, fun b hb ↦ List.mem_append_right _ hb⟩
-    · have := rg (r := .r14) (v := .ite (.cmp .ult .W64 (.var 26) (.var 21)) (.var 26) (.var 21)) rfl
-      rw [this]
-      show (if CmpOp.ult.apply .W64 (BitVec.ofNat 64 a.stack.length) (BitVec.ofNat 64 (ringBlock a.μ a.layout)) then BitVec.ofNat 64 a.stack.length else BitVec.ofNat 64 (ringBlock a.μ a.layout)).toNat = _
-      rw [hlo, nat64 (by omega)]
-    · have := rg (r := .r13) (v := .ite (.cmp .ult .W64 (.var 26) (.var 19)) (.var 26) (.var 19)) rfl
-      rw [this]
-      show (if CmpOp.ult.apply .W64 (BitVec.ofNat 64 a.stack.length) (BitVec.ofNat 64 (ringBlock a.μ a.layout + ringSize a)) then BitVec.ofNat 64 a.stack.length else
-        BitVec.ofNat 64 (ringBlock a.μ a.layout + ringSize a)).toNat = _
-      rw [hhi, nat64 (by omega)]
-      rfl
-    · have := word (o := 80) (v := .bin .add .W64 (.var 25) (.bin .mul .W64 (.ite (.cmp .ult .W64 (.var 26) (.var 21)) (.var 26) (.var 21)) (.lit 8))) (by decide +kernel)
-      have e : BinOp.add.apply .W64 a.stackBuf (BinOp.mul.apply .W64 (if CmpOp.ult.apply .W64 (BitVec.ofNat 64 a.stack.length) (BitVec.ofNat 64 (ringBlock a.μ a.layout)) then
-          BitVec.ofNat 64 a.stack.length else BitVec.ofNat 64 (ringBlock a.μ a.layout)) (BitVec.ofNat 64 8)) = BitVec.ofNat 64 (a.stackBuf.toNat + 8 * min (ringBlock a.μ a.layout) a.stack.length) := by
-        rw [hlo, mul_lit]
-        conv => lhs; rw [show a.stackBuf = BitVec.ofNat 64 a.stackBuf.toNat by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]]
-        rw [add_lit, Nat.mul_comm]
-      rw [show (Sym.bin .add .W64 (.var 25) (.bin .mul .W64 (.ite (.cmp .ult .W64 (.var 26) (.var 21)) (.var 26) (.var 21)) (.lit 8))).eval _ = _ from e, nat64 (by
-        have hm : min (ringBlock a.μ a.layout) a.stack.length ≤ a.stack.length := Nat.min_le_right _ _
-        omega)] at this
-      exact this
+  · exact .done _ ⟨hl.2.2, ring_leaf hE hI htb hS hn' h hr hpw hlen hl⟩
 
 /-- **The checks**: from the entry to directive 86. -/
 public theorem checks (hp : Placed code k) (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hS : openFrame + 8 ≤ S)

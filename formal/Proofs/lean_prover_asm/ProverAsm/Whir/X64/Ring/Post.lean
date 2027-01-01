@@ -52,17 +52,29 @@ omit [Host] in
 /-- Word `i` of the stop's cut. -/
 theorem wZ (i : Nat) {w : Write} (h : cZ.words[i]? = some w) : w ∈ cZ.words := List.mem_of_getElem? h
 
-/-- **The stop's facts are `RingPost`.** -/
+omit [Host] in
+/-- `RingPost` with the runtime's state `σ'` after the fragment. -/
+@[expose] def RingPostAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (loc : RingLoc) (sponge : Sponge) (point sHat : List E) (m m' : MachineData) : Prop :=
+  let ch := (sampledN sponge 16).1
+  ∃ sp pp cap pcap, rspOf m' = rspOf m ∧ RegsAt loc.regs m m' ∧ m'.df = false ∧ rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧ KeepsLive σ σ' ∧
+    KeptOff σ.own m.dmem m'.dmem ∧
+    SameOutside m.dmem m'.dmem (fun p ↦ σ.own p ∨ scratch m S p ∨ (m.dmem.get? p).isNone ∨
+      InRegions [(loc.ps m, Statement.Transcript.stateSize), (loc.states m, 24), (loc.weights m, coordinateWeightsBytes)] p ∨ InRegions (loc.frame m) p) ∧
+    Statement.Transcript.X64.StateAt m'.dmem (loc.ps m) (sampledN sponge 16).2 ∧ VecAt m'.dmem (loc.states m) sp 1 ∧ UsizeAt m'.dmem (loc.states m) cap ∧
+    Fresh S σ σ' m m' sp (proveStateBytes * cap) ∧ VecEAt m'.dmem sp pp point ∧ UsizeAt m'.dmem sp pcap ∧ (0 < pcap → Fresh S σ σ' m m' pp (24 * pcap)) ∧
+    EsAt m'.dmem (off sp 24) sHat ∧ EsAt m'.dmem (loc.weights m) (coordinateWeights ch)
+
+/-- **The stop's facts are `RingPost`** with the runtime's state, which only took blocks. -/
 theorem cZ_post (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hS : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cZ (PZ rt σ0 sc m0 sHat point sponge) g st (rtRel σ0.own)) :
-    RingPost rt S σ0 openRingLoc sponge point sHat m0 st.data := by
+    ∃ σ', Grown σ0 m0 σ' ∧ (∀ a, σ'.own a → σ0.own a ∨ Unm m0 a) ∧ RingPostAt rt S σ0 σ' openRingLoc sponge point sHat m0 st.data := by
   have hR8 : 8 ≤ (rspOf m0).toNat := h.2.2.2.2.2.2.2.2.2.2.2.2.1.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := h.2.2.2.2.2.2.2.2.2.2.2.2.1.2.1
   have hlen : sHat.length = 64 := h.2.2.2.2.2.2.2.2.1
   have hRt := h.1
   have h17 : g 17 = fragBase m0 := base17 hA
-  obtain ⟨⟨⟨⟨⟨⟨hdf, hbase, h0, hal, σ1, hrt, hfresh, hxs⟩, -⟩, hcp⟩, hst⟩, hfs, -⟩, hWt, h160⟩ := hA.p
+  obtain ⟨⟨⟨⟨⟨⟨hdf, hbase, h0, hal, σ1, hgr, hrt, hfresh, hxs⟩, -⟩, hcp⟩, hst⟩, hfs, -⟩, hWt, h160⟩ := hA.p
   obtain ⟨-, hp23, hp24⟩ := point_ghosts h hbase
   set E := cZ.envAt k g st.data
   have e0 : E.regions[0]? = some (g 17, 5256) := rfl
@@ -89,7 +101,7 @@ theorem cZ_post (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc spo
       exact ⟨hn0, hma 3 (by decide) (len_pos8 this), hes⟩
   have hsfr : Fresh S σ0 σ1 m0 st.data (g 26) 1560 := FreshF.fresh hRt hfresh hrt.2.1
   have hnw26 : (g 26).toNat + 1560 ≤ 2 ^ 64 := hfresh.2.2.2.1
-  refine ⟨σ1, g 26, g 27, 1, point.length, ?_, fun _ h => absurd h List.not_mem_nil, hdf, hrt.1, hrt.2.1,
+  refine ⟨σ1, hgr, hrt.2.2.2.1, g 26, g 27, 1, point.length, ?_, fun _ h => absurd h List.not_mem_nil, hdf, hrt.1, hrt.2.1,
     hrt.2.2.1, fun b hb => hrt.2.2.2.2 b hb (by simp [Scratches.blocks]), hA.kept.off, ?_, hfs, ?_, ?_, hsfr,
     ⟨⟨point.length, ?_, ?_, ?_, le_rfl, len_lt63 hp24, hp27.1, hp27.2.1⟩, hp27.2.2⟩, ?_, fun hpos => ?_, ?_, ?_⟩
   · -- RSP

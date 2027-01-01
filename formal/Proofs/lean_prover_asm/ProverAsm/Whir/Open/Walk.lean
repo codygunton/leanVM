@@ -70,6 +70,11 @@ theorem Seen.part (h : Seen S m0 n d r) {o k : Nat} (ho : o + k ≤ r.2) (hk : 0
   rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
 
 omit [Kraken.Labels] in
+/-- The body's RSP, 8 bytes into the frame's region. -/
+theorem body_rsp (F : Nat) : rspOf m0 - BitVec.ofNat 64 F = rspOf m0 - BitVec.ofNat 64 (F + 8) + BitVec.ofNat 64 8 := by
+  rw [BitVec.ofNat_add, ← BitVec.sub_sub, BitVec.sub_add_cancel]
+
+omit [Kraken.Labels] in
 /-- The code offset `o` in the frame's region. -/
 theorem frame_slot (o : Nat) : (frameReg m0 F n).1 + BitVec.ofNat 64 (o + 8) = slot m0 F o := by
   unfold slot frameReg
@@ -80,7 +85,19 @@ theorem frame_slot (o : Nat) : (frameReg m0 F n).1 + BitVec.ofNat 64 (o + 8) = s
   generalize BitVec.ofNat 64 8 = w
   simp only [BitVec.sub_eq_add_neg, BitVec.neg_add]
   ac_nf
-  simp [← BitVec.sub_eq_add_neg, BitVec.add_sub_cancel]
+  simp [← BitVec.sub_eq_add_neg]
+
+omit [Kraken.Labels] in
+/-- A word of the frame, as a template asks it. -/
+theorem fr_word {o v : Nat} (h : WordAt d (slot m0 F o) 8 v) : WordAt d ((frameReg m0 F n).1 + BitVec.ofNat 64 (o + 8)) 8 v := by
+  rw [frame_slot]
+  exact h
+
+omit [Kraken.Labels] in
+/-- The same for a word with the value `v`, where the template has `x`. -/
+theorem word_in {o v : Nat} {x : BitVec 64} (h : WordAt d (slot m0 F o) 8 v) (hx : x.toNat = v) : WordAt d ((frameReg m0 F n).1 + BitVec.ofNat 64 (o + 8)) 8 x.toNat := by
+  rw [hx]
+  exact fr_word h
 
 variable (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 n)
 include H hAr
@@ -111,11 +128,11 @@ theorem frameReg_apart (hS : F + 8 ≤ S) (hr : Seen S m0 n d r) : Apart (frameR
     (frameReg_byte H hAr hS hq).elim (hr.stack q hq') fun ⟨i, hi, e⟩ ↦ hr.args i hi (e ▸ hq')
 
 /-- The frame's region is data memory at the entry. -/
-theorem frameReg_map0 (hS : F + 8 ≤ S) : Mapped m0.dmem (frameReg m0 F n).1 (frameReg m0 F n).2 := fun i hi ↦
+theorem frameReg_map0 (hS : F + 8 ≤ S) : Mapped m0.dmem (frameReg m0 F n).1 (frameReg m0 F n).2 := fun _ hi ↦
   (frameReg_byte H hAr hS (inRange_lt' hi)).elim (fun h ↦ (H.stk_rt h).1) fun ⟨_, hj, e⟩ ↦ e ▸ hAr.map _ hj
 
 /-- It is data memory at each cut. -/
-theorem frameReg_map (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines' own m) (hS : F + 8 ≤ S) : Mapped m.dmem (frameReg m0 F n).1 (frameReg m0 F n).2 := fun i hi ↦ by
+theorem frameReg_map (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines' own m) (hS : F + 8 ≤ S) : Mapped m.dmem (frameReg m0 F n).1 (frameReg m0 F n).2 := fun _ hi ↦ by
   rcases frameReg_byte H hAr hS (inRange_lt' hi) with h' | ⟨j, hj, e⟩
   · exact h.stk_map H h'
   · obtain ⟨freed, hf, -, hK⟩ := h.run
@@ -194,7 +211,8 @@ theorem tmpl_reg {lf : Leaf} (hl : lf.Holds (A.envAt k g st.data) k st') {r : Re
 theorem tmpl_word (hrs : A.regions g = frameReg m0 F n :: rs) {lf : Leaf} (hl : lf.Holds (A.envAt k g st.data) k st') {o : Nat} {v : Sym} (h : hasWord A lf.S 0 (o + 8) v = true) :
     WordAt st'.data.dmem (slot m0 F o) 8 (v.eval (A.envAt k g st.data)).toNat := by
   have h1 := leaf_word hl.1 h (show (A.regions g)[0]? = some (frameReg m0 F n) by rw [hrs]; rfl)
-  rwa [frame_slot] at h1
+  rw [← frame_slot (n := n)]
+  exact h1
 
 end
 
