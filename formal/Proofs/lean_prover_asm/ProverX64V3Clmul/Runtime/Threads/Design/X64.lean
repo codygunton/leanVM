@@ -534,6 +534,8 @@ structure PoolLayout where
   T : Nat
   tls : Nat → BitVec 64 × Nat
   stack : Nat → BitVec 64 × Nat
+  /-- Each thread's `errno` word (4 bytes, in the C library's block of thread-local storage). -/
+  errno : Nat → BitVec 64
   /-- The statics and GOT slots that the pool's threads read or write while idle or starting: `syscall`'s and
   `__errno_location`'s GOT slots (233800, 233801), `pthread_setspecific`'s (233890), `ThreadId::new::COUNTER`
   (233875), std's `DTORS` (233886): `TCB-runtime.md`'s `threadSyms` and `startStatics`. -/
@@ -581,15 +583,24 @@ the library owns. A proof of `DrainEnds`, or of a thread's start, takes it of th
 held a stack, `frame` would let any call rewrite that stack, and `LibOff` would fail. -/
 def OwnApart (Th : BitVec 64 → Prop) : Prop := ∀ g q, Th q → ¬ Call.own g q
 
+omit [Host] in
+/-- **The threads' own bytes** in the layout `L`: for each of its `T` threads, its stack, its block of thread-local
+storage and its `errno` word. `DrainEnds` asks `OwnApart` of exactly these. -/
+def ThreadsOwn (L : PoolLayout) (q : BitVec 64) : Prop :=
+  ∃ i < L.T, InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨ InRange (L.errno i) 4 q
+
 /-- **The theorem that replaces `DrainSpec`, its shape**: from `S0` (thread 0 at the site's opening, each worker not
 started, in its loop or asleep), with the pool at `L`, every run meets `Atomic` and `LibOff`, and `Ends` holds: each
 running thread with an empty buffer can step or has ended the process in a named abort (`AbortStop`): a panic's stop
 entry is NO end, for any thread, so a job whose claims can panic does not meet it; in each fair run thread 0 reaches
 `out` for the FIRST time with `Post` of ITS VIEW (its own stores may still be buffered), `Post` being the job's own;
 never at an address of `A` on the way (P.08's cuts); and from then on, up to the next opening (`Opens`), the other
-threads keep off the job (`Keep`). That last clause is what `TCB-runtime.md`'s "Outside a dispatch" trusted. -/
+threads keep off the job (`Keep`). That last clause is what `TCB-runtime.md`'s "Outside a dispatch" trusted. It
+holds of a library that owns none of the threads' own bytes of `L` (`OwnApart`, `ThreadsOwn L`): the shape fixes
+them, so no use of it can choose fewer. -/
 def DrainEnds (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64) (Post : DataMem → Prop)
     (A : List Int64) : Prop :=
+  OwnApart Call (ThreadsOwn L) →
   (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r ∧ LibOff lib Call Spawn r) ∧
     Ends (arch lib Call Spawn) AbortStop AbortStop S0 (fun l ↦ l.pc = out)
       (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Keep lib Call Spawn L) (Opens L) (fun l ↦ l.pc ∈ A)
