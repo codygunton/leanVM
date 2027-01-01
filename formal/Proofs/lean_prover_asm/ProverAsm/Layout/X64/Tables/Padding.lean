@@ -110,35 +110,53 @@ theorem j_code {k : Nat} (hp : Placed TablePadding5.code k) :
     ⟨_, j_ok.2.2.1 ▸ jTst.run, ⟨_, j_ok.2.2.2.1 ▸ jFill.run, j_ok.2.2.2.2.1⟩, _, j_ok.2.2.2.2.2.1 ▸ jFail.run,
         j_ok.2.2.2.2.2.2⟩
 
+/-- One function's contract, its failure named, from its placed padding by `calloc` with its entry at `b0`. -/
+theorem entry_specN {code : List Directive} {k e o k3 n : Nat} {l lbl : Label} {b0 b1 b2 b3 : List Directive}
+    (hp : Placed code k) (he : code[e]? = some (.label l)) (heo : e = o) (hc : PadCode (k + o) k3 n lbl b0 b1 b2 b3)
+    {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc) (hS : Sc + 16 ≤ S) (hn : 0 < n) {kind : TableKind}
+    (hpad : kind.padding = Array.replicate n 0) (σ : RtState) :
+    SpecOrCalloc (Kraken.label! l) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) := by
+  rw [hp.label he, heo]
+  exact padding_specN hc hcal hS hn hpad σ
+
 /-- One function's contract, from its placed padding by `calloc` with its entry at `b0`. -/
 theorem entry_spec {code : List Directive} {k e o k3 n : Nat} {l lbl : Label} {b0 b1 b2 b3 : List Directive}
     (hp : Placed code k) (he : code[e]? = some (.label l)) (heo : e = o) (hc : PadCode (k + o) k3 n lbl b0 b1 b2 b3)
     {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc) (hS : Sc + 16 ≤ S) (hn : 0 < n) {kind : TableKind}
     (hpad : kind.padding = Array.replicate n 0) (σ : RtState) :
-    SpecOrFail (Kraken.label! l) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) := by
-  rw [hp.label he, heo]
-  exact padding_spec hc hcal hS hn hpad σ
+    SpecOrFail (Kraken.label! l) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) :=
+  (entry_specN hp he heo hc hcal hS hn hpad σ).fail
 
-/-- **`Table::padding`'s contract** for `XOR`, `MUL`, `SET`, `DEREF` and `JUMP`, their functions placed, with `S` bytes
-of stack, `Sc + 16` of them `calloc`'s. -/
-theorem callocPadding_spec {k1 k2 k3 k4 : Nat} (h1 : Placed TablePadding3.code k1) (h2 : Placed TablePadding4.code k2)
+/-- **`Table::padding`'s contract, its failure named**, for `XOR`, `MUL`, `SET`, `DEREF` and `JUMP`, their functions
+placed, with `S` bytes of stack, `Sc + 16` of them `calloc`'s. -/
+theorem callocPadding_specN {k1 k2 k3 k4 : Nat} (h1 : Placed TablePadding3.code k1) (h2 : Placed TablePadding4.code k2)
     (h3 : Placed TablePadding2.code k3) (h4 : Placed TablePadding5.code k4) {rt : Runtime} {S Sc : Nat}
     (hcal : CallocSpec rt Sc) (hS : Sc + 16 ≤ S) :
     ∀ v kind, (v, kind) ∈ tableKinds → kind ≠ .keccak → ∀ σ,
-      SpecOrFail (Kraken.label! v.padding) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) := by
+      SpecOrCalloc (Kraken.label! v.padding) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) := by
   intro v kind hv hk σ
   simp only [tableKinds, tableVtables, ProverAsm.Model.Witness.Tables.tables, List.zip_cons_cons, List.zip_nil_left,
     List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hv
   rcases hv with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · exact entry_spec h1 TablePadding3.entry_at (by decide +kernel) (a_code h1) hcal hS (by decide) rfl σ
-  · exact entry_spec h1 TablePadding3.entry_at (by decide +kernel) (a_code h1) hcal hS (by decide) rfl σ
-  · exact entry_spec h2 TablePadding4.entry_at (by decide +kernel) (s_code h2) hcal hS (by decide) rfl σ
-  · exact entry_spec h3 TablePadding2.entry_at (by decide +kernel) (d_code h3) hcal hS (by decide) rfl σ
-  · exact entry_spec h4 TablePadding5.entry_at (by decide +kernel) (j_code h4) hcal hS (by decide) rfl σ
+  · exact entry_specN h1 TablePadding3.entry_at (by decide +kernel) (a_code h1) hcal hS (by decide) rfl σ
+  · exact entry_specN h1 TablePadding3.entry_at (by decide +kernel) (a_code h1) hcal hS (by decide) rfl σ
+  · exact entry_specN h2 TablePadding4.entry_at (by decide +kernel) (s_code h2) hcal hS (by decide) rfl σ
+  · exact entry_specN h3 TablePadding2.entry_at (by decide +kernel) (d_code h3) hcal hS (by decide) rfl σ
+  · exact entry_specN h4 TablePadding5.entry_at (by decide +kernel) (j_code h4) hcal hS (by decide) rfl σ
   · exact absurd rfl hk
+
+/-- **`Table::padding`'s contract** for `XOR`, `MUL`, `SET`, `DEREF` and `JUMP`: `callocPadding_specN` without the
+cause. -/
+theorem callocPadding_spec {k1 k2 k3 k4 : Nat} (h1 : Placed TablePadding3.code k1) (h2 : Placed TablePadding4.code k2)
+    (h3 : Placed TablePadding2.code k3) (h4 : Placed TablePadding5.code k4) {rt : Runtime} {S Sc : Nat}
+    (hcal : CallocSpec rt Sc) (hS : Sc + 16 ≤ S) :
+    ∀ v kind, (v, kind) ∈ tableKinds → kind ≠ .keccak → ∀ σ,
+      SpecOrFail (Kraken.label! v.padding) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) :=
+  fun v kind hv hk σ ↦ (callocPadding_specN h1 h2 h3 h4 hcal hS v kind hv hk σ).fail
 
 end
 
+#guard_axioms callocPadding_specN
 #guard_axioms callocPadding_spec
 
 end ProverAsm.Layout.X64.Tables

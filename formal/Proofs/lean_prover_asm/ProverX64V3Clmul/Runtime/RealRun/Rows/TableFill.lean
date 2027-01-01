@@ -6,8 +6,7 @@ public import Bridge.ProverAsm.Statement.Commit.Layout
 /-!
 # P.05: the windows of a table's fill, and `IN_TASK`
 
-The first text of P.05 lets a window lie over the byte `IN_TASK` of the calling thread; the approved text asks that the windows, `filled` and `IN_TASK` are pairwise apart
-(`ProverAsm.Contract.Layout.TableFill.Entry.wsPw`). This row checks that one field at the fill of the table `Arith`, not the whole `Entry`. The windows are read from the slice at RDX
+P.05 asks that the windows, `filled` and the byte `IN_TASK` of the calling thread are pairwise apart (`ProverAsm.Contract.Layout.TableFill.Entry.wsPw`). This row checks that one field at the fill of the table `Arith`, not the whole `Entry`. The windows are read from the slice at RDX
 with RCX entries, the thread's block is the FS base of the calling thread.
 -/
 

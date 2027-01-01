@@ -33,7 +33,7 @@ theorem tsize (n : Nat) : (Kraken.Layout.apply tprog tlay).sizeBefore n = 0 := b
   layout := tlay
   addr_determines_offset := fun j k _ ↦ by rw [tsize, tsize]
 
-/-- The text as fixed (draft C12.06). -/
+/-- A worker's thread-local image from the loader's words alone. -/
 def TlsLdRuntimeImageAt [Host] (I : Image) (σ : RtState) (worker off moduleId S : Nat)
     (m : MachineData) : Prop :=
   LoaderAt I off m →
@@ -58,7 +58,7 @@ theorem tlabel (l : Label) (hl : l = "__cxa_thread_atexit_impl" ∨ l = scratchD
   have : Kraken.Labels.label? l = some 16 := h1
   simp [Kraken.Labels.label!, this]
 
-/-- No theorem proves the fixed text for every parameter. -/
+/-- No theorem proves `TlsLdRuntimeImageAt` for every parameter. -/
 theorem tlsLdRuntimeImageAt_not_provable : ¬ ∀ (h : Host) (I : Image) (σ : RtState) (worker off moduleId S : Nat) (m : MachineData),
     @TlsLdRuntimeImageAt h I σ worker off moduleId S m := by
   intro H

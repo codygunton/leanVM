@@ -20,7 +20,7 @@ public meta import Elf.X64.Sym.WalkCmd
 | `633` | `ExecError::new` with `OutOfMemory` (back at `640`), then the error exit (`7658`) |
 | `652` | `heap_base`'s error: `7182`; `b = k + lo` (R15), `b + len` past `MAX_CELLS`: `661`; else `671` |
 | `661` | `ExecError::new` with `OutOfMemory` (back at `667`), then the error exit (`7658`) |
-| `671` (`.LBB484_109`) | the stream (RBX) against the taken streams' count (`712`): `panic_bounds_check`; else `Stream::pop(2488(%rsp), stream, len)` (back at `680`) |
+| `671` (`.LBB484_109`) | the stream (RBX) against the taken streams' count (`712`): `panic_bounds_check`; else `Stream::pop(2488(%rsp), stream, len)` (`679`, back at `680`) |
 | `680` | the pop's error: `7253`; no values: the hint loop (`242`); else `691` with the values' pointer in RBX, `24 len` in R14, R13 `0`, RBP the `Mem` |
 | `691` (`.LBB484_114`) | value `k` (at RBX + R13) to `1680(%rsp)` and `1024(%rsp)`; the cell `b + k` (R15) below `used`: the lookup `703`, else `Mem::grow` (`762`) |
 | `703`… | the inlined put (`putH`) |
@@ -42,7 +42,8 @@ sym_walk hErrRet := run code jt [7658, 645] 640 sNone
 sym_walk h652 := run code jt [7182, 661, 671] 652 hintS
 sym_walk hErr2 := run code jt [] 661 sNone
 sym_walk hErr2Ret := run code jt [7658, 671] 667 sNone
-sym_walk h671 := run code jt [8314] 671 hintS
+sym_walk h671 := run code jt [8314, 679] 671 hintS
+sym_walk h679 := run code jt [] 679 sNone
 sym_walk h8314 := run code jt [] 8314 sNone
 sym_walk h7253 := run code jt [] 7253 sNone
 sym_walk h7259 := run code jt [7658] 7259 sNone
@@ -124,8 +125,8 @@ theorem poppedH : PoppedWalk 680 7253 691 2488 :=
   ⟨_, _, _, _, h680, by unfold PoppedLeaf; decide +kernel⟩
 
 /-- **The pop's walk** (`671`, the result at `2488`, `len` the hint's `u32` at `12`). -/
-theorem popH : PopWalk 671 680 2488 12 :=
-  ⟨8314, _, _, _, h671, by unfold PopLeaf; decide +kernel⟩
+theorem popH : PopWalk 671 679 680 2488 12 :=
+  ⟨⟨8314, _, _, _, h671, by unfold PopLeaf; decide +kernel⟩, _, h679, by unfold PopCallLeaf; decide +kernel⟩
 
 /-- **The pop's error's walks** (`7253`, the fault at `2488`). -/
 theorem faultH : FaultWalk 7253 2488 :=

@@ -24,6 +24,8 @@ sym_walk wAfterErrHb := run code jt [9580] afterErrHb.i afterErrHb.S
 sym_walk wHbOk := run code jt [626] hbOk.i hbOk.S
 sym_walk wAfterErrRun := run code jt [626, 9593] afterErrRun.i afterErrRun.S
 sym_walk wChk := run code jt [10667] popAt.chk.i popAt.chk.S
+sym_walk wChkC := run code jt [10667, 635] popAt.chk.i popAt.chk.S
+sym_walk wCall := run code jt [] 635 wChkC.S1
 sym_walk wPopRet := run code jt [250, 671] popAt.popRet.i popAt.popRet.S
 
 @[expose] public section
@@ -132,6 +134,11 @@ theorem ok_popHead : WitnessStack.PopHead wPopRet.S2 := by
     .inr (.inl ⟨rfl, by decide +kernel, by decide +kernel, ok_popEmpty⟩),
     .inr (.inr ⟨rfl, by decide +kernel, by decide +kernel, ok_popHead⟩), trivial⟩
   roOk := by decide
+
+/-- **`WitnessHeap`'s pop, cut at its call** (635). -/
+theorem popCode_cut : WitnessStack.CallCut popCode 635 :=
+  ⟨wChkC.S1, .of wChkC ⟨.inl ⟨rfl, by decide +kernel⟩, .inr ⟨rfl, rfl⟩, trivial⟩, by unfold WitnessStack.CallS; decide +kernel, _, _, wCall,
+    by unfold WitnessStack.ChkPop; decide +kernel⟩
 
 end
 

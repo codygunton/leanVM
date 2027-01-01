@@ -176,7 +176,7 @@ attribute [local instance high] instLabelsOfHost
 example : ∃ (rt : Runtime) (S L Sw off : Nat) (tls : BitVec 64) (x : Input) (r : Nat → MachineState) (i : Nat) (V : Hrk.Seen) (e : BitVec 64),
     RuntimeContracts rt L Sw tls (tls + addrOf workerIdDtpoffLabel) off ∧ GetenvDbgProfSpec rt L ∧ SeedLinked pinnedFns ∧ LibDf rt L tls off ∧ SeedStacks S L Sw ∧ StartMeets rt S L tls x V e r i := by
   obtain ⟨b, R, M, Sw, S, Sc, ke, kp, k, ks, kw, T, P, -, -⟩ := cold_entry (Sl := 0) (by decide)
-  have B := P.library.toDf
+  have B := P.library
   have b1 := B.build
   have b2 := B.worker
   obtain ⟨i, h⟩ := start_at_prove P.list P.prove P.link ⟨P.legal.hyp.align, P.legal.hyp.df⟩ P.legal P.trace P.entry P.random P.mask

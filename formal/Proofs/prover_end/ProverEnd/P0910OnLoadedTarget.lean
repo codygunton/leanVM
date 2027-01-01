@@ -2,9 +2,9 @@ import ProverEnd.P0910OnLoaded
 import ProverAsm.Heavy
 
 /-!
-# P.09 and P.10 in a process that loaded a checked file: the corrected text against the landed one
+# P.09 and P.10 in a process that loaded a checked file: the statement and the theorem that proves it
 
-`Deployment.P09.Target.p09OnLoaded` is the text of both rows for a loaded file (form B), word for word the statement
+`Deployment.P09.Target.p09OnLoaded` is the text of both rows for a loaded file, word for word the statement
 `ProverAsm.Wave0.Build.BuildOnLoaded` (`ProverEnd/P0910OnLoadedStatement.lean`) under its file's opens, so `ProverAsm.Wave0.Build.p09OnLoaded`
 proves it. `Deployment.P10.Target.p10OnLoaded` is the same text.
 -/
@@ -22,22 +22,19 @@ open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Trace)
 open ProverEnd
 
-/-- **P.09 in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window with its claim. The text was corrected on 31 December
-2026. It is `Deployment.P09.Target.p09` with the code, the link and the image from two checks on a layout and a file (`structuralOkExt`,
+/-- **P.09 in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window with its claim. It is `Deployment.P09.Target.p09` with the code, the link and the image from two checks on a layout and a file (`structuralOkExt`,
 `proverFileOk`) and the loader's rule (`BytesLoaded`) in place of the placed code and `LegalCall`'s image.
 
-**The reason.** The text that was fixed first (`drafts/wave0/Build.lean:354`, `Shim/P0910/Frozen.lean`) starts at 118 for every state with `Entry`
-and can not be proved from its premises (`P09Gaps`: the whole run's code, the stacks, the whole image `proveImageAll`, `BuildRest`; see
-`Deployment.P09.Target.p09`).
+**Why it starts at the shim's entry.** The run from 118 needs facts that `Entry` does not give (`P09Gaps`: the whole run's code, the stacks, the whole
+image `proveImageAll`, `BuildRest`). Here they and `Entry` are conclusions at 118. So it speaks of one execution from the entry, not of every
+state at 118 (see `Deployment.P09.Target.p09`).
 
-**Where it is weaker than the first text.** One execution from the shim's entry, not every state at 118; more premises: the two checks and the
-loader's rule (that the real file passes them is not shown), `ProcessAt`, `CallRest`, `RuntimeContracts`, `LibDf`, `GetenvDbgProfSpec`, the stacks
-`max (budget + 128448) (2 * budget + 9936) ≤ b.S` and `budget + 51888 ≤ Sw`, the check `pathMaskFileOk`, `HrkCallsOn`, a valid input with rate 1
-to 4 on which the statement's executor halts; more ends (`EarlyBack`, `LateBack`, `RunStop`, and `start` without random bytes: `StartRefusedAt`,
-`StartEndlessAt`, `StartBlockedAt`); `TraceAt` and `LinkOk` say less.
+**Premises.** The checks on the layout and the file, `pathMaskFileOk` among them, and the loader's rule; that the real file passes the checks is not shown.
+`ProcessAt`, `CallRest`, `RuntimeContracts`, `LibDf`, `GetenvDbgProfSpec`, `HrkCallsOn`; the stacks
+`max (budget + 128448) (2 * budget + 9936) ≤ b.S` and `budget + 51888 ≤ Sw`; and a valid input with rate 1 to 4 on which the statement's executor
+halts. No placed code, link or image is a premise: they follow from the checks.
 
-**Where it is stronger.** No placed code, link or image is a premise: they follow from the checks. `P09Gaps`' clauses and `Entry` are
-conclusions at 118; `PoolPlaces` says more.
+**The other ends.** `EarlyBack`, `LateBack`, `RunStop`, and `start` without random bytes (`StartRefusedAt`, `StartEndlessAt`, `StartBlockedAt`).
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
 1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
@@ -84,8 +81,8 @@ end Deployment.P09.Target
 namespace Deployment.P10.Target
 
 /-- **P.10 in a process that loaded a checked file**: from the window, the join at 2009 and the packet at 2656 and 2658, or a stop of the build
-after the cuts it passed and before the next one with its claim. The text was corrected on 31 December 2026; it is P.09's (`Deployment.P09.Target.p09OnLoaded`), with the reason and the
-comparison given there.
+after the cuts it passed and before the next one with its claim. It is P.09's (`Deployment.P09.Target.p09OnLoaded`); its premises and its
+other ends are explained there.
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
 1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the

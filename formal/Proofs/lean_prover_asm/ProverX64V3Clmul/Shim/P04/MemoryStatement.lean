@@ -29,7 +29,7 @@ def CallEdge [Host] (k next : Nat) (l : Kraken.Label)
 /-- P.04 first powers allocation at `cpu::prove_execution` directive 186.
 The real build frame holds the lookup span at RSP+160, derived at S1 from
 `BuildArgs.run.span`. The positive branch puts `8*n` in RDI. Applying the
-approved libc contract must actually return at directive 187 with the owned
+libc contract must actually return at directive 187 with the owned
 block or a null allocation (not a generic stop). Source: `Build/{Cuts,S1}`,
 `Runtime.Alloc.MallocSpec`. -/
 def P04PowersAlloc [Host] (rt : Runtime) (S : Nat) : Prop :=

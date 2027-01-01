@@ -123,7 +123,7 @@ theorem Ok.lanesLeaf (hx : Ok x) (hA : At2 k x.m0 48 x.Out (Hs x) A P g st (rtRe
   have notL : ∀ {b : BitVec 64 × Nat},
       b ∈ [(g 24, stateBytes), (g 23, stateBytes), (g 22, 8 * x.len)] → ∀ {o}, o < b.2 →
       ¬ InLim (A.envAt k g st.data) [(6, 0, 1256)] (b.1 + BitVec.ofNat 64 o) :=
-    fun hb _ ho ↦ hx.blockNotLeaf hrs h21 hrt hb (inRange_add ho)
+    fun hb _ ho ↦ hx.blockNotLeaf hrs h21 hrt hb (Tramp.Run.inRange_add ho)
   have keepBuf : ∀ {b : BitVec 64 × Nat},
       b ∈ [(g 24, stateBytes), (g 23, stateBytes), (g 22, 8 * x.len)] → b.2 = stateBytes →
       ∀ {f}, BufIs st.data.dmem b.1 12800 f → BufIs st1.data.dmem b.1 12800 f :=
@@ -221,12 +221,12 @@ theorem Ok.lanesRet (hx : Ok x) (hA : At2 k x.m0 48 x.Out (Hs x) A P g st (rtRel
     · rcases h with h | h
       · obtain ⟨o', ho', e⟩ := dstB _ h
         have e' : g 24 + BitVec.ofNat 64 o = g 22 + BitVec.ofNat 64 o' := e
-        exact not_inRange_apart hub huW hbW ho' (e' ▸ inRange_add ho)
+        exact not_inRange_apart hub huW hbW ho' (e' ▸ Tramp.Run.inRange_add ho)
       · exact (hx.liveByte hrt u_mem ho).2 (hscr _ h)
     · rcases h with h | h
       · obtain ⟨o', ho', e⟩ := dstB _ h
         have e' : g 23 + BitVec.ofNat 64 o = g 22 + BitVec.ofNat 64 o' := e
-        exact not_inRange_apart hsb hstW hbW ho' (e' ▸ inRange_add ho)
+        exact not_inRange_apart hsb hstW hbW ho' (e' ▸ Tramp.Run.inRange_add ho)
       · exact (hx.liveByte hrt st_mem ho).2 (hscr _ h)
   have keepBuf : ∀ {b : BitVec 64 × Nat}, b ∈ [(g 24, stateBytes), (g 23, stateBytes)] →
       ∀ {f}, BufIs st1.data.dmem b.1 12800 f → BufIs st2.data.dmem b.1 12800 f :=
@@ -245,7 +245,7 @@ theorem Ok.lanesRet (hx : Ok x) (hA : At2 k x.m0 48 x.Out (Hs x) A P g st (rtRel
     · exact .inr (.inr (.inr h))
   · rcases h with h | h
     · obtain ⟨o, ho, rfl⟩ := dstB a h
-      exact .inr ⟨(g 22, 8 * x.len), by simp, inRange_add ho⟩
+      exact .inr ⟨(g 22, 8 * x.len), by simp, Tramp.Run.inRange_add ho⟩
     · exact .inl (hx.stackOff (hscr a h))
   · rcases Nat.lt_or_ge mm' mm with hlt | hge
     · intro l hl w hw z hz

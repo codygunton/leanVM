@@ -58,7 +58,7 @@ structure LibraryPassesNoExit [Host] (A : List Int64) (rt : Runtime) (Sb Sc Sw :
 
 **This is an assumption on the environment of the process.**
 
-- `dbgProf`: `DBG_PROF`, which makes the prover print times. This limit was approved on 25 December 2026;
+- `dbgProf`: `DBG_PROF`, which makes the prover print times;
 - `minStack`: `RUST_MIN_STACK`, from which std takes the stack of a new thread. It changes only the stack size of the workers, and is read only where the pool is set up. **This limit is not approved yet.** `Sb`: the library's stack in that setup. -/
 structure EnvironmentUnset [Host] (A : List Int64) (rt : Runtime) (Sb : Nat) : Prop where
   dbgProf : @GetenvDbgProfSpec (exitHost A) rt rt.budget
