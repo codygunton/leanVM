@@ -80,6 +80,7 @@ variable {rt : Runtime} {S S0 dd : Nat} {a : LayerArgs} {m0 m : MachineData} {tb
 theorem Row.LayerEntry.entry (h : LayerEntry rt S tb cell off a dd m0) (hS : layerStack S0 ≤ S) : LEntry (a.call rt S m0) where
   pre := h.pre
   image := h.image
+  link := h.link
   room := by
     have : layerStack S0 = 74536 + 8 + 34816 + S0 := rfl
     show 74552 + 32768 ≤ S
