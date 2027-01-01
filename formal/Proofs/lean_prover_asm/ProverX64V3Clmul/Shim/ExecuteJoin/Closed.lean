@@ -3,192 +3,19 @@ import ProverAsm.Contract.Prove.ProveToOod
 import ProverAsm.Heavy
 
 /-!
-# The end statement of `leanvm_prover_execute` as a closed text
+# The end statement of `leanvm_prover_execute` holds, from the return of the entry
 
-**Draft of the text for `Bridge/ProverAsm/Statement/Prove.lean`.** Its definitions stand here until the maintainer decides on them. `ExecuteCorrect` takes no parameter.
-
-**The state of the process is not spelled out for a later call.** The text says instead that there is an invariant `Ready` with three properties: the state in which the process starts has it; the caller's own steps keep it; and each call of Execute from a state that
-has it returns as it should, or comes to an end with a name, and a return has it again. So the text speaks of the first call and of each later one, and no one can choose an empty `Ready`, as the start must have it.
-`Ready` has a second argument, the bytes `K` that the prover keeps. A reader sees from the text which bytes these can be: at the start the prover's file and its variables; after a call, what was kept before, the C library's memory, or memory that was not there.
-
-`executeCorrect_of`: the text holds, from `EntryReturn`. `Example.lean`: its premises hold together at a first call, and at the same call once more after a return.
+`inv_start`, `inv_step`, `legal_of`: the invariant of the process that the text asks for (`Inv`: the C library's state, and the state that an earlier call leaves) holds at the start, the caller's steps keep it, and from it a proper call is a legal one for the join.
+**`executeCorrect_of`**: so the text holds, from `EntryReturn`.
 -/
 
 namespace ProverAsm.Statement.Closed
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement
 open ProverAsm.Contract.Prove.EntryImage
-open ProverAsm.Model.Segments (eventsFit)
-open ProverAsm.Runtime.Hrk (Asks HrkCallsOn Seen)
 open ProverAsm.Statement.TranscriptTier (InRegions)
-open ProverX64V3Clmul.DispKit (BackFrom LibDf Trace)
+open ProverX64V3Clmul.DispKit (Trace)
 open ProverX64V3Clmul.Execute.ExecOnce (execOnly)
-open ProverX64V3Clmul.Hints (tableLabel)
-
-/-! ## The process -/
-
-/-- **A thread of a process that uses the prover**: the C library's model `rt`, the thread's block of thread-local storage at `tb`, the place `off` of the prover's `SCRATCH` in such a block, and the stack `Sw` that a worker thread gives a job.
-All calls of the prover in the process are from this one thread, one after the other. -/
-structure Thread where
-  rt : Runtime
-  tb : BitVec 64
-  off : Nat
-  Sw : Nat
-
-/-- **The data of the pinned code**: its constants, its relocated words, the library functions and thread-locals that it names, and its variables. -/
-def pinnedImage : Image := proveImageAll.add execOnly
-
-section
-variable [Host] (p : Thread)
-
-/-- **The pinned code is in the program**, each function at its label. -/
-def CodeLoaded : Prop := ∀ f ∈ X64.proverFunctions ++ X64.proverFunctionsMain, ∃ k, Placed f.2 k
-
-/-- **The linker's placement**: the objects of the data do not overlap and are aligned (`ImageLink`), and the variables that the code tests for the null address are not at the address 0. -/
-structure Placement : Prop where
-  link : ImageLink pinnedImage p.tb
-  positive : ∀ l ∈ [tableLabel, Build.X64.gPowTablesLabel], addrOf l ≠ 0
-  aligned : (addrOf tableLabel).toNat % 8 = 0
-
-/-- **The C library and the kernel do what their contracts say** (`RuntimeContracts`), and two things that these do not state: `bcmp` and the setups of the thread pool return with the direction flag clear (`LibDf`), and the environment does not set `DBG_PROF`. -/
-structure Library : Prop where
-  contracts : RuntimeContracts p.rt p.rt.budget p.Sw p.tb (p.tb + addrOf workerIdDtpoffLabel) p.off
-  flag : LibDf p.rt p.rt.budget p.tb p.off
-  profile : GetenvDbgProfSpec p.rt p.rt.budget
-
-/-- **The prover's own bytes in the process**: its data with the calling thread's variables, and the words through which it calls the C library. -/
-def Thread.file (q : BitVec 64) : Prop := InRegions (imageRegions pinnedImage p.tb) q ∨ ¬ GotApart q 1
-
-/-- **The process before its first call of the prover**, the C library at the state `σ`. `m` matters for its memory only.
-
-- `file`, `loader`: the constants are as in the file, and the loader has filled in the addresses;
-- `there`, `apart`: the prover's data is in memory, and is neither the C library's nor in a heap block;
-- `fresh`, `thread`: the prover's variables have their first values, in the calling thread too;
-- `hole`: nothing is at an address from `2 ^ 62` to `2 ^ 63`, true of each x86-64 process;
-- `library`: the C library's memory is as its model says. -/
-structure Started (σ : RtState) (m : MachineData) : Prop where
-  file : FileAt pinnedImage m.dmem
-  loader : LoaderAt pinnedImage p.off m
-  there : ∀ r ∈ imageRegions pinnedImage p.tb, Mapped m.dmem r.1 r.2
-  apart : ∀ q, InRegions (imageRegions pinnedImage p.tb) q → ¬ σ.own q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
-  fresh : FirstState pinnedImage p.tb m.dmem
-  thread : ProcessStart σ p.tb p.off m.dmem
-  hole : HoleUnmapped m.dmem
-  library : RtAt p.rt σ m.dmem
-
-/-- **What the caller does between two calls**, from `m` to `m'`: anything that leaves the kept bytes `K` and the heap blocks that hold them alone (`Quiet`), and the hole empty. It may allocate, write, and free its own blocks.
-Not in it: a worker thread of the pool that writes its own words after the return. -/
-structure Between (K : BitVec 64 → Prop) (σ : RtState) (m : MachineData) (σ' : RtState) (m' : MachineData) : Prop where
-  quiet : Quiet σ σ' m.dmem m'.dmem K
-  hole : HoleUnmapped m'.dmem
-  library : RtAt p.rt σ' m'.dmem
-
-/-! ## The call -/
-
-/-- **One call**: the input `x` in the memory `R`, the output's buffer `buf` of `cap` words, `n` bytes of stack. -/
-structure Args where
-  x : Input
-  R : BitVec 64 → Prop
-  buf : BitVec 64
-  cap : Nat
-  n : Nat
-
-/-- **A proper call of `leanvm_prover_execute`** from the state `m`, where the prover keeps the bytes `K`:
-
-- `valid`, `hints`, `input`: a valid input in memory; no instruction's hints look at more than `2 ^ 30 - 8` cells;
-- `output`, `width`, `wrap`: the output's struct, which names a buffer of fewer than `2 ^ 32` words;
-- `align`, `flag`: the x86-64 calling convention;
-- `stack`, `room`: `n` bytes of stack: 32 KiB more than the C library's functions take. A worker's stack has 8224 bytes more;
-- `apart`: the input, the struct, the buffer and the stack do not overlap;
-- `own`, `heap`: none of them is the C library's or kept by the prover, and no heap block is on the stack. -/
-structure Proper (K : BitVec 64 → Prop) (σ : RtState) (a : Args) (m : MachineData) : Prop where
-  valid : ValidInput a.x
-  hints : eventsFit a.x.adv = true
-  input : InputAt a.R m.dmem (reg m .rdi) a.x
-  output : OutputAt m.dmem (reg m .rsi) a.buf a.cap 8
-  width : a.cap < 2 ^ 32
-  wrap : NoWrap (reg m .rsi) 32
-  align : (rspOf m).toNat % 16 = 8
-  flag : m.df = false
-  stack : StackOk m a.n
-  room : p.rt.budget + 32768 ≤ a.n ∧ p.rt.budget + 8224 ≤ p.Sw
-  apart : (∀ q, a.R q → ¬ InRange (reg m .rsi) 32 q ∧ ¬ InRange a.buf (8 * a.cap) q ∧ ¬ scratchRet m a.n q) ∧
-    (∀ q, InRange (reg m .rsi) 32 q → ¬ InRange a.buf (8 * a.cap) q ∧ ¬ scratchRet m a.n q) ∧ ∀ q, InRange a.buf (8 * a.cap) q → ¬ scratchRet m a.n q
-  own : ∀ q, CallByte a.n 8 a.R a.buf a.cap m q → ¬ σ.own q ∧ ¬ K q
-  heap : StackOffLive σ (rspOf m - BitVec.ofNat 64 a.n) (a.n + 8)
-
-/-! ## The ends -/
-
-/-- The functions through which `start` asks the system for random bytes. -/
-def randomCalls : List Label := ["getrandom", "syscall", "read", "open64"]
-
-/-- **The ends of an execution `r` that are no return**, at its place `j`, for a call from `s0`. `e`: the address of `errno`.
-
-- `memory`: memory ran out, and the code is at the entry of one of Rust's handlers that end the process;
-- `processors`: on the first use of the thread pool, while the code counts the processors: memory ran out, std panicked, or the system did not answer (`TopologyInitEnd`);
-- `threads`: on the first use of the thread pool, while it makes the threads: memory ran out, or the system refused a thread, its attributes or its thread-local key, or has too many processors or thread ids (`PoolInitEnd`);
-- `refused`: std panicked, as the system refused the random bytes for the seed of a hash map: `getrandom` failed, or there is no `getrandom` and `/dev/urandom` failed;
-- `silent`: a request for these random bytes has no answer;
-- `again`: the system answers such requests for ever with "ask again". -/
-inductive End (s0 : MachineState) (e : BitVec 64) (r : Nat → MachineState) (j : Nat) : Prop
-  | memory (at_ : AtAllocFailure (r j)) (aborts : AbortStop (r j))
-  | processors {m : MachineData} (first : PoolUninit s0.data.dmem) (call : Reaches s0 ⟨m, Kraken.label! topologyInitLabel⟩) (inside : Reaches ⟨m, Kraken.label! topologyInitLabel⟩ (r j)) (at_ : TopologyInitEnd AtStop (r j))
-  | threads {m : MachineData} (first : PoolUninit s0.data.dmem) (call : Reaches s0 ⟨m, Kraken.label! poolInitLabel⟩) (inside : Reaches ⟨m, Kraken.label! poolInitLabel⟩ (r j)) (at_ : PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ (r j))
-  | refused {k : Nat} (code : Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code k)
-      (at_ : ((r j).pc = Kraken.label! "_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt" ∧ retOf (r j).data = Host.addrOf (k + 182)) ∨
-        ((r j).pc = Kraken.label! "_RNvNtCskADBYZwJmSU_4core6result13unwrap_failed" ∧ retOf (r j).data = Host.addrOf (k + 202)))
-  | silent {l : Label} (call : l ∈ randomCalls ∧ (r j).pc = Kraken.label! l) (never : ∀ i, j < i → ¬ BackFrom (r j).data (r i))
-  | again (often : ∀ N, ∃ i, N ≤ i ∧ ∃ k, i < k ∧ ∃ l ∈ randomCalls, (r i).pc = Kraken.label! l ∧ BackFrom (r i).data (r k) ∧ Asks e l (r k).data)
-
-/-! ## The return -/
-
-/-- **A proper return of the call from `m`**, in the state `d`:
-
-- `outcome`: the status, and what is written into the output (`ExecuteOutcome`);
-- `back`, `saved`, `flag`: the x86-64 calling convention;
-- `memory`: only these bytes may have changed: the output's `length` and `fault_pc`, the buffer, the stack, the C library's memory, the bytes that the prover keeps, and memory that was not there;
-- `mapped`: memory that was there still is, but for the C library's and the kept bytes;
-- `kept`: the prover now keeps the bytes `K'`: what it kept before, or memory that was the C library's or was not there;
-- `heap`: each heap block that had no kept byte is still there;
-- `own`, `blocks`: the C library's memory and the new heap blocks are what was the library's, what was kept, or memory that was not there;
-- `library`, `hole`, `apart`: the C library's memory is as its model says, the hole is empty, and no kept byte is the library's. So the caller can go on, and call again. -/
-structure Returned (K : BitVec 64 → Prop) (σ : RtState) (a : Args) (m : MachineData) (K' : BitVec 64 → Prop) (σ' : RtState) (d : MachineState) : Prop where
-  back : d.pc = retOf m ∧ rspOf d.data = rspOf m + 8#64
-  outcome : ExecuteOutcome a.x (reg m .rsi) a.buf a.cap d.data.dmem (status d.data)
-  saved : ∀ g, calleeSaved g = true → reg d.data g = reg m g
-  flag : d.data.df = false
-  memory : SameOutside m.dmem d.data.dmem fun q ↦ OutRegion (reg m .rsi) a.buf a.cap 8 q ∨ InRange (rspOf m - BitVec.ofNat 64 a.n) a.n q ∨ σ.own q ∨ K q ∨ (m.dmem.get? q).isNone
-  mapped : ∀ q, (m.dmem.get? q).isSome → ¬ σ.own q → ¬ K q → (d.data.dmem.get? q).isSome
-  kept : ∀ q, K' q → K q ∨ σ.own q ∨ (m.dmem.get? q).isNone
-  heap : ∀ b ∈ σ.live, (∃ q, InRange b.1 b.2 q ∧ K q) ∨ b ∈ σ'.live
-  own : ∀ q, σ'.own q → σ.own q ∨ K q ∨ (m.dmem.get? q).isNone
-  blocks : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → σ.own q ∨ K q ∨ (m.dmem.get? q).isNone
-  library : RtAt p.rt σ' d.data.dmem
-  hole : HoleUnmapped d.data.dmem
-  apart : ∀ q, K' q → ¬ σ'.own q
-
-/-- The text says nothing of the system's answers beyond the contracts. -/
-def anyAnswer : Seen := ⟨fun _ _ ↦ True, fun _ _ ↦ True, fun _ _ ↦ True, fun _ _ ↦ True⟩
-
-end
-
-/-! ## The end statement -/
-
-/-- **Functional correctness of `leanvm_prover_execute`**, on each host with the pinned code and its data, and for each thread with a C library that does what its contracts say. There is an invariant `Ready` of the C library's state, the kept bytes and the memory:
-
-- it holds when the process starts, where the prover keeps its own file's bytes;
-- the caller's own steps between two calls keep it;
-- **from a state that has it, each execution of a proper call returns properly, in a state that has it again, or comes to one of the ends of `End`.** `HrkCallsOn`: the five functions for random bytes do what their contracts say when they return. -/
-def ExecuteCorrect : Prop :=
-  ∀ [Host] (p : Thread), CodeLoaded → Placement p → Library p →
-    ∃ Ready : RtState → (BitVec 64 → Prop) → MachineData → Prop,
-      (∀ σ m, Started p σ m → Ready σ p.file m) ∧
-      (∀ σ K m σ' m', Ready σ K m → Between p K σ m σ' m' → Ready σ' K m') ∧
-      ∀ σ K m a, Ready σ K m → Proper p K σ a m →
-        ∀ (r : Nat → MachineState) (e : BitVec 64), Trace r → r 0 = ⟨m, Kraken.label! executeLabel⟩ → HrkCallsOn r p.rt p.rt.budget e anyAnswer →
-          ∃ j, End ⟨m, Kraken.label! executeLabel⟩ e r j ∨ ∃ K' σ', Returned p K σ a m K' σ' (r j) ∧ Ready σ' K' (r j).data
-
-/-! ## The text holds -/
 
 section
 variable [Host] {p : Thread} {σ σ' : RtState} {K K' : BitVec 64 → Prop} {m m' : MachineData}
@@ -402,43 +229,34 @@ theorem legal_of (L : Placement p) (B : Library p) {a : Args} (h : Inv p σ K m)
     execLink := ⟨L.link.path, L.aligned, Nat.pos_of_ne_zero fun h ↦ L.positive _ (by simp) (BitVec.eq_of_toNat_eq h)⟩
     tables := L.positive _ (by simp)
     mask := (hk.file.table (".LCPI1124_0", ProverAsm.Runtime.Hrk.pathMask) (by decide +kernel)).1
-    fits := C.hints }, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hK, hPM⟩
+    fits := C.hints
+    outside := C.outside }, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hK, hPM⟩
+
+/-- The memory that an earlier call keeps, with its blocks, is kept memory. -/
+private theorem shared_kept {c : Call} (hc : c.Legal) {q : BitVec 64} (hq : HeldMem c.σ (sharedMem c.tb c.M c.t) q) : KeptByte c.σ c.tb c.M c.t q := by
+  have stat : ∀ {q}, StatByte c.tb q → InRegions ((proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells c.tb) q := fun hq ↦
+    let ⟨r, hm, hx⟩ := stat_image hq
+    ⟨r, by simp only [List.mem_append] at hm ⊢; tauto, hx⟩
+  rcases hq with (hq | hq) | ⟨b, hb, ⟨q', hq', hin⟩, hx⟩
+  · rcases hq with hq | hq
+    · exact .inl (.inl (.inl hq))
+    · exact .inr (stat hq)
+  · exact .inl (.inl (.inr hq))
+  · rcases hq' with (hq' | hq') | hq'
+    · exact .inl (.inr ⟨b, hb, ⟨q', .inl hq', hin⟩, hx⟩)
+    · obtain ⟨r, hr, hr'⟩ := stat hq'
+      exact absurd hin (((hc.kept.image r hr).2 q' hr').2 b hb)
+    · exact .inl (.inr ⟨b, hb, ⟨q', .inr hq', hin⟩, hx⟩)
 
 /-- The frame of the join is in the frame of the text. -/
-private theorem frame_kept {c : Call} (h : ∀ q, c.pool.mem c.σ c.m.dmem q → c.M q) {q : BitVec 64} (hq : ReturnW c.σ c.tb c.pool c.m.dmem q) : KeptByte c.σ c.tb c.M c.t q := by
-  rcases hq with ⟨r, hr, hq⟩ | ⟨r, hr, hq⟩ | hq
+private theorem frame_kept {c : Call} (hc : c.Legal) (h : ∀ q, c.pool.mem c.σ c.m.dmem q → c.M q) {q : BitVec 64} (hq : ReturnW c.σ c.tb c.pool c.m.dmem q ∨ HeldMem c.σ (sharedMem c.tb c.M c.t) q) : KeptByte c.σ c.tb c.M c.t q := by
+  rcases hq with (⟨r, hr, hq⟩ | ⟨r, hr, hq⟩ | hq) | hq
   · obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hr
     exact .inr ⟨_, List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨l, proveImageAll_return.statics l hl, rfl⟩)), hq⟩
   · obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hr
     exact .inr ⟨_, List.mem_append_right _ (List.mem_map.2 ⟨l, proveImageAll_return.locals l hl, rfl⟩), hq⟩
   · exact .inl (.inl (.inl (h q hq)))
-
-/-- A possible run reaches its last state. -/
-private theorem reaches_of_runs {a b : MachineState} (h : ProverX64V3Clmul.DispKit.Runs Host.exe a b) : Reaches a b := by
-  induction h with
-  | refl a => exact .refl a
-  | step _ h2 h3 _ ih => exact .step h2 h3 ih
-
-/-- The ends of the join are ends of the text. -/
-private theorem end_of {c : Call} {r : Nat → MachineState} {e : BitVec 64} {j : Nat} (h : ProverX64V3Clmul.Shim.ExecuteJoin.NamedEnd c r anyAnswer e j) : ∃ j, End c.start e r j := by
-  rcases h with h | ⟨hu, h⟩ | h
-  · exact ⟨j, .memory h.1 h.2⟩
-  · refine ⟨j, ?_⟩
-    rcases ProverX64V3Clmul.DispKit.SetupStopOf.named h with ⟨_, -, -, _, h1, _, -, h2, h3⟩ | ⟨_, _, _, _, _, -, h2, h3, h4⟩
-    · exact .processors hu (reaches_of_runs h2) (reaches_of_runs (h3.mono fun _ h ↦ h.elim)) h1
-    · exact .threads hu (reaches_of_runs h2) (reaches_of_runs (h3.mono fun _ h ↦ h.elim)) h4
-  · have site : ∀ {k ko : Nat} {l : Label} {a : Int64}, ProverAsm.Runtime.Hrk.LeafSite k ko l a → l ∈ randomCalls := fun h ↦ by
-      rcases h with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> simp [randomCalls]
-    rcases h with ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩
-    · rcases h with ⟨h1, -, -, h2, h3, -⟩ | ⟨h1, -, -, h2, h3, -⟩
-      · exact ⟨j, .refused h1 (.inl ⟨h2, h3⟩)⟩
-      · exact ⟨j, .refused h1 (.inr ⟨h2, h3⟩)⟩
-    · obtain ⟨_, _, -, -, -, h⟩ := h
-      refine ⟨j, .again fun N ↦ ?_⟩
-      obtain ⟨i, hi, -, l, c1, r1, k, hk, hs, -, e1, e2, e3, ha⟩ := h N
-      exact ⟨i, hi, k, hk, l, site hs, by rw [e1], by rw [e1, e2]; exact ⟨rfl, e3⟩, by rw [e2]; exact ha⟩
-    · obtain ⟨_, _, -, -, -, -, l, c1, hs, -, e1, hn⟩ := h
-      exact ⟨j, .silent ⟨site hs, by rw [e1]⟩ (by rw [e1]; exact hn)⟩
+  · exact shared_kept hc hq
 
 end
 
@@ -448,9 +266,8 @@ theorem executeCorrect_of (h : ∀ [Host], ProverX64V3Clmul.Shim.ExecuteJoin.Ent
   refine ⟨Inv p, fun σ m ↦ inv_start L, fun σ K m σ' m' ↦ inv_step, fun σ K m a hI C r e hr h0 hH ↦ ?_⟩
   obtain ⟨c, hc, rfl, hrt, rfl, hx, hbuf, hcap, hn, htb, hoff, hK, hP⟩ := legal_of L B hI C
   have placed : ProverX64V3Clmul.Shim.ExecuteJoin.AllPlaced := ⟨fun f hf ↦ hl f (List.mem_append_left _ hf), fun f hf ↦ hl f (List.mem_append_right _ hf)⟩
-  obtain ⟨j, h1 | ⟨⟨h1, h2⟩, h3, -, h4⟩⟩ := h c placed hc trivial r anyAnswer e hr (hrt ▸ hH) h0
-  · obtain ⟨j, h1⟩ := end_of h1
-    exact ⟨j, .inl h1⟩
+  obtain ⟨j, hj, h1 | ⟨h1, h3, h5, -, h4⟩⟩ := h c placed hc r anyAnswer e hr (hrt ▸ hH) h0
+  · exact ⟨j, hj, .inl h1⟩
   obtain ⟨σ', M', t', k⟩ := h4.kept
   have free : ∀ {q}, ProverX64V3Clmul.Shim.ExecuteJoin.Free c q → K q ∨ c.σ.own q ∨ (c.m.dmem.get? q).isNone := fun hq ↦ by
     rcases hq with hq | hq | hq
@@ -458,10 +275,11 @@ theorem executeCorrect_of (h : ∀ [Host], ProverX64V3Clmul.Shim.ExecuteJoin.Ent
     · exact .inr (.inr hq)
     · exact .inl (hK _ (.inl (.inl hq)))
   have free' : ∀ {q}, ProverX64V3Clmul.Shim.ExecuteJoin.Free c q → c.σ.own q ∨ K q ∨ (c.m.dmem.get? q).isNone := fun hq ↦ or_left_comm.1 (free hq)
-  refine ⟨j, .inr ⟨Bytes c.tb σ' M' t', σ', ?_, ?_⟩⟩
+  refine ⟨j, hj, .inr ⟨Bytes c.tb σ' M' t', σ', ?_, ?_⟩⟩
   · exact {
-      back := ⟨h1, h2⟩
+      back := h1
       outcome := by rw [← hx, ← hbuf, ← hcap]; exact h3
+      refused := h5
       saved := h4.saved
       flag := h4.df
       memory := fun q hq ↦ h4.frame q fun hx ↦ hq (by
@@ -470,9 +288,9 @@ theorem executeCorrect_of (h : ∀ [Host], ProverX64V3Clmul.Shim.ExecuteJoin.Ent
         · exact .inl hx
         · exact .inr (.inl hx)
         · exact .inr (.inr (.inl hx))
-        · exact .inr (.inr (.inr (.inl (hK _ (.inl (frame_kept hP hx))))))
+        · exact .inr (.inr (.inr (.inl (hK _ (.inl (frame_kept hc hP hx))))))
         · exact .inr (.inr (.inr (.inr hx))))
-      mapped := fun q h1 h2 h3 ↦ h4.mapped q h1 h2 fun hx ↦ h3 (hK _ (.inl (.inl (.inl (.inl (hP q hx))))))
+      mapped := fun q h1 h2 h3 ↦ h4.mapped q h1 h2 (fun hx ↦ h3 (hK _ (.inl (.inl (.inl (.inl (hP q hx))))))) fun hx ↦ h3 (hK _ (.inl (shared_kept hc hx)))
       kept := fun q hq ↦ by
         rcases hq with hq | hq | hq
         · exact (k.grow q hq).elim (fun hq ↦ .inl (hK _ (.inl hq))) free
