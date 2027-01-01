@@ -100,11 +100,22 @@ end
 
 @[expose] public section
 
-/-- **The masked host.** -/
+/-- **The masked host**, beside the same library: an entry of the library has no code before or after. -/
 @[instance_reducible] def _root_.Host.mask (H : Host) (M : Nat → Prop) [DecidablePred M] : Host where
   prog := maskProg M
   layout := maskLayout M
-  library := .none _ _
+  library :=
+    { entry := H.library.entry
+      ans := H.library.ans
+      off := fun k d hd hz he ↦ by
+        rw [maskProg_getElem?] at hd
+        obtain ⟨d', hd', rfl⟩ := Option.map_eq_some_iff.1 hd
+        rw [mask_size] at hz
+        rw [mask_addr] at he
+        unfold maskAt
+        split
+        · trivial
+        · exact H.library.off k d' hd' hz he }
   addr_determines_offset j k h := by
     rw [mask_sizeBefore, mask_sizeBefore]
     rw [mask_addr, mask_addr] at h

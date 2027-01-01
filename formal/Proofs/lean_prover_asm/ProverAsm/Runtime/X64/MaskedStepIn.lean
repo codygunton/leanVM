@@ -168,6 +168,23 @@ theorem halt_dead [H : Host] {ls : List Label} {out : Int64} {u : MachineState} 
     rw [show (H.haltAt ls out).layout.size i = _ from mask_size i]
     exact Nat.eq_zero_of_not_pos fun hz ↦ hk ⟨i, lt_of_lt_of_eq hl maskProg_length, (mask_addrOf i).symm.trans ha, hz⟩
 
+/-- **The host whose run ends there has the same library.** So a contract on the answers at an entry of the library holds on both hosts. -/
+theorem halt_library [H : Host] {ls : List Label} {out : Int64} :
+    (∀ a, (@Host.library (H.haltAt ls out)).entry a ↔ Host.library.entry a) ∧ ∀ s t, (@Host.library (H.haltAt ls out)).ans s t ↔ Host.library.ans s t := ⟨fun _ ↦ Iff.rfl, fun _ _ ↦ Iff.rfl⟩
+
+/-- **What a run beside the library gives on the host whose run ends there**: the same end, or the run stands where it ends. So a contract of a function of the program goes over only up to this second
+case. The contract does not rule it out, as it does not say where the run goes. The function's own proof does, on the host where its code is (`Placed.halt`). -/
+theorem halt_run [H : Host] {ls : List Label} {out : Int64} {P : MachineState → Prop} {s : MachineState} (h : Eventually Host.step P s) :
+    Eventually (@Host.step (H.haltAt ls out)) (fun st ↦ P st ∨ EndsAt ls out st.pc) s := by
+  induction h with
+  | done s h => exact .done _ (.inl h)
+  | step s mid h _ ih =>
+    by_cases hb : EndsAt ls out s.pc
+    · exact .done _ (.inr hb)
+    refine .step _ mid (h.imp id fun ⟨h1, h2⟩ ↦ ⟨h1, ?_⟩) ih
+    unfold step1 at h2 ⊢
+    exact (@step_mask_eq H _ (fun _ ↦ Classical.propDecidable _) s fun k _ e _ hM ↦ hb (e ▸ hM)).symm ▸ h2
+
 section
 variable [H : Host] {M : Nat → Prop} [DecidablePred M]
 
