@@ -4,6 +4,7 @@ public import ProverAsm.Commit.X64.Ood.Entry.Lend
 public import ProverAsm.Contract.Layout.TraceFrame
 public import ProverAsm.Layout.X64.Build.Size.Spec
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 import ProverAsm.Heavy
@@ -109,7 +110,7 @@ variable [Host] {rt : Runtime} {S Sd : Nat} {σ : RtState} {T : Nat} {pool wp ce
 live blocks are as after a quiet piece from the state in which the runtime already has the trace's blocks; they are
 erased from the live list. -/
 theorem drop_quiet_live (hp : Placed code k) (hdrop : DropTraceSpecNoStop rt Sd) (hSd : Sd + 8 ≤ S)
-    (hRt : RtPre rt S σ m)
+    (hRt : RtPre rt S σ m) (hal : (rspOf m).toNat % 16 = 0)
     (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro) (hdf : m.df = false)
     (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
     (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
@@ -203,7 +204,7 @@ theorem drop_quiet_live (hp : Placed code k) (hdrop : DropTraceSpecNoStop rt Sd)
     unfold DropTracePre
     dsimp only
     rw [hrdi1, hcong.2]
-    exact ⟨hRt1, hm.df.trans hdf, ⟨tr, bc, n, hcong.1⟩, fun i hi => hk1 _ (hmapT i hi),
+    exact ⟨hRt1, .of (by rw [hrsp1, Fragment.fragBase_toNat hF.1]; have := hF.1; omega) (hm.df.trans hdf), ⟨tr, bc, n, hcong.1⟩, fun i hi => hk1 _ (hmapT i hi),
       ⟨fun r hr => ⟨(hreg.1 r hr).1.callee hstk hSd hrsp1, (hreg.1 r hr).2⟩, hreg.2⟩,
       fun b hb => ⟨hlive b hb, (i2.2.2 b (hlive b hb)).1, (i2.2.2 b (hlive b hb)).2.1⟩⟩
   refine call_leafS (l := dropTraceLabel) (Stp := fun _ => False) hpc
@@ -243,7 +244,7 @@ theorem drop_quiet_live (hp : Placed code k) (hdrop : DropTraceSpecNoStop rt Sd)
 
 /-- **The call of `drop_glue::<Trace>` at 2656** returns to 2658, or the machine stops. The memory, the runtime and the
 live blocks are as after a quiet piece from the state in which the runtime already has the trace's blocks. -/
-theorem drop_quiet (hp : Placed code k) (hdrop : DropTraceSpecNoStop rt Sd) (hSd : Sd + 8 ≤ S) (hRt : RtPre rt S σ m)
+theorem drop_quiet (hp : Placed code k) (hdrop : DropTraceSpecNoStop rt Sd) (hSd : Sd + 8 ≤ S) (hRt : RtPre rt S σ m) (hal : (rspOf m).toNat % 16 = 0)
     (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro) (hdf : m.df = false)
     (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
     (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
@@ -253,7 +254,7 @@ theorem drop_quiet (hp : Placed code k) (hdrop : DropTraceSpecNoStop rt Sd) (hSd
         σ' st.data ∧
       rt.Inv σ' st.data.dmem ∧ st.data.df = false ∧ ∀ r, calleeSaved r = true → reg st.data r = reg m r)
       ⟨m, Host.addrOf (k + 2656)⟩ :=
-  (drop_quiet_live hp hdrop hSd hRt hF hdf htr hreg hlive).mono fun _ ⟨h, σ', h1, h2, h3, h4, _⟩ ↦
+  (drop_quiet_live hp hdrop hSd hRt hal hF hdf htr hreg hlive).mono fun _ ⟨h, σ', h1, h2, h3, h4, _⟩ ↦
     ⟨h, σ', h1, h2, h3, h4⟩
 
 end

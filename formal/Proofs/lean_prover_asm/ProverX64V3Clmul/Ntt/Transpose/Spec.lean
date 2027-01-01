@@ -36,7 +36,7 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **A tile**: from the head at tile `x.t` to the closure's return, a stop, or the head at tile
 `x.t + 1`. -/
-theorem tile_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec rt x.S) (hset : MemsetSpec rt x.S)
+theorem tile_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hcpy : MemcpySpec rt x.S) (hset : MemsetSpec rt x.S)
     (hres : ReserveLinesSpec x.rt x.S)
     (hreg : Runtime.Register.RegisterSpec x.rt x.S)
     (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) {g : Nat → BitVec 64} {st : MachineState}
@@ -49,19 +49,19 @@ theorem tile_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : Memcpy
         (fun st' ↦ ((st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
           TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st') ∨
         ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st' (rtRel x.Rel)) st' := fun h ↦
-    Eventually.bind (c98_lane hp hx hres hset h) fun _ h ↦ h.elim
+    Eventually.bind (c98_lane hp hx h16 hres hset h) fun _ h ↦ h.elim
       (fun ⟨_, h⟩ ↦ Eventually.bind (lane_loop hp hx _ (Nat.lt_succ_self _) h) fun _ ⟨_, h⟩ ↦
         Eventually.bind (copy_out hp hx hcpy h) fun _ ⟨_, h⟩ ↦
           (c30_step (C := X64.Conf.all) hp hx .all h).mono fun _ h ↦ h.imp .inl id)
       fun h ↦ .done _ (.inl (.inr h))
   exact head_step (C := X64.Conf.all) hp hx .all hA
-    (fun hok hrsp hm hpc ↦ Eventually.bind (head_c365 hx hreg hcxa hA hok hrsp hm hpc) fun _ ⟨_, h⟩ ↦
+    (fun hok hrsp hm hpc ↦ Eventually.bind (head_c365 hx h16 hreg hcxa hA hok hrsp hm hpc) fun _ ⟨_, h⟩ ↦
       Eventually.bind (c365_c98 (C := X64.Conf.all) hp hx .all h) fun _ ⟨_, h⟩ ↦ from98 h)
     (fun hok hm hpc ↦ from98 (head_c98 hx hA hok hm hpc).choose_spec)
 
 /-- **The tile loop**, by the tiles left: from the head at tile `t` to the closure's return or a
 stop. -/
-theorem tile_loop {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec rt x.S) (hset : MemsetSpec rt x.S)
+theorem tile_loop {rt : Runtime} (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hcpy : MemcpySpec rt x.S) (hset : MemsetSpec rt x.S)
     (hres : ReserveLinesSpec x.rt x.S)
     (hreg : Runtime.Register.RegisterSpec x.rt x.S)
     (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) :
@@ -74,8 +74,8 @@ theorem tile_loop {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : Memcpy
   | n + 1, t, g, _, hn, hA => by
     have ht : (g 30).toNat = t := hA.p.1.2.2.2.2.2.2
     have hhi : (g 30).toNat < (reg x.m0 .rdx).toNat := hA.p.2.2.1
-    exact Eventually.bind (tile_step (x := { x with t := t }) hp hx hcpy hset hres hreg hcxa hA) fun _ h ↦
-      h.elim (fun h ↦ .done _ h) fun ⟨_, h⟩ ↦ tile_loop hp hx hcpy hset hres hreg hcxa n (t + 1) (by omega) h
+    exact Eventually.bind (tile_step (x := { x with t := t }) hp hx h16 hcpy hset hres hreg hcxa hA) fun _ h ↦
+      h.elim (fun h ↦ .done _ h) fun ⟨_, h⟩ ↦ tile_loop hp hx h16 hcpy hset hres hreg hcxa n (t + 1) (by omega) h
 
 /-- **The closure from its entry**, its context's tile `lo`. -/
 theorem tlm_main (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hi : Idx x)
@@ -101,7 +101,7 @@ theorem tlm_main (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16
     Eventually.bind (c15_c16 (C := X64.Conf.all) hp hx hi .all h) fun _ ⟨_, h⟩ ↦
       Eventually.bind (c16_c17 (C := X64.Conf.all) hp hx hi .all h) fun _ ⟨_, h⟩ ↦
         Eventually.bind (c17_head (C := X64.Conf.all) hp hx hlt ht .all h) fun _ ⟨_, h⟩ ↦ ?_
-  exact tile_loop hp hx hcpy hset hres hreg hcxa _ x.t (Nat.lt_succ_self _) h
+  exact tile_loop hp hx h16 hcpy hset hres hreg hcxa _ x.t (Nat.lt_succ_self _) h
 
 end
 

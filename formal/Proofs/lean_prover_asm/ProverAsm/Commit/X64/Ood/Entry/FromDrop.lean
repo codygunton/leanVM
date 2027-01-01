@@ -270,7 +270,7 @@ theorem drop_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
   have hpl := commitPre_lend h hb fun q ⟨b, hbs, hq⟩ =>
     Fragment.not_scratchRet_of_offStack hstk (hreg.1 b (List.mem_cons_of_mem _ hbs)).1 hq
   have hel := oodStart_lend e hla hb
-  refine Eventually.bind (drop_quiet hp hdrop hSd hRt e.frame h.1 htr hreg hb.live) ?_
+  refine Eventually.bind (drop_quiet hp hdrop hSd hRt h.2.1 e.frame h.1 htr hreg hb.live) ?_
   rintro ⟨m1, pc1⟩ ⟨hpc1, σ1, a1, hinv1, hdf1, hsav1⟩
   obtain rfl : pc1 = _ := hpc1
   dsimp only at a1 hinv1 hdf1 hsav1

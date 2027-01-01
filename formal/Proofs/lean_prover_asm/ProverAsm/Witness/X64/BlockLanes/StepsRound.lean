@@ -468,7 +468,7 @@ theorem c460_stepS (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.
     obtain ⟨d, pc⟩ := st
     exact congrArg (fun q ↦ (⟨d, q⟩ : MachineState)) hA.pc
   rw [hst]
-  have hdat : x.rt.DataOk (SRoundW x.S' (g 23) (g 24) (rspOf st.data) (x.D (rnd g))) st.data.dmem := hx.dataOk hrt fun p hp ↦ by
+  have hdat : x.rt.DataOk (Slot.SRoundW x.S' (g 23) (g 24) (rspOf st.data) (x.D (rnd g))) st.data.dmem := hx.dataOk hrt fun p hp ↦ by
     have hR : blRoundStack ≤ x.S' + 8 := hs.big
     rw [hrsp] at hp
     rcases hp with (hw | hw | hw) | (hw | hw | hw)

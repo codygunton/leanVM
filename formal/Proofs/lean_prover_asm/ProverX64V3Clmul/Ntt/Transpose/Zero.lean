@@ -665,7 +665,7 @@ theorem c117_lane (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hset : X64.Me
 
 /-- **From a tile's start to the lane loop**: `.L…_13` takes the borrow and grows the lines to the
 tile, through `do_reserve_and_handle` (which may stop) and `memset`. -/
-theorem c98_lane {rt : Runtime} (hp : Placed code k) (hx : Ok x)
+theorem c98_lane {rt : Runtime} (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8)
     (hres : ReserveLinesSpec x.rt x.S) (hset : MemsetSpec rt x.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st (rtRel x.Rel)) :
     Eventually (step1 Host.exe)
@@ -677,7 +677,7 @@ theorem c98_lane {rt : Runtime} (hp : Placed code k) (hx : Ok x)
   refine c98_step (C := X64.Conf.all) hp hx .all hA (fun _ _ _ _ _ h _ ↦ .done _ (.inl ⟨_, h⟩))
     (fun l len {_} hIn hs _ hm hpc ↦ ?_)
     (fun l len {_} hIn hs hr hm hpc ↦ from117 (c98_c117 hx hA hIn hs hr hm hpc).choose_spec)
-  refine Eventually.bind (c98_c379 hx hres hA hIn hs hm hpc) fun _ h ↦ h.elim (fun ⟨_, h⟩ ↦ ?_)
+  refine Eventually.bind (c98_c379 hx h16 hres hA hIn hs hm hpc) fun _ h ↦ h.elim (fun ⟨_, h⟩ ↦ ?_)
     fun h ↦ .done _ (.inr h)
   obtain ⟨_, hl⟩ := h.p
   exact Eventually.bind (c379_c117 (C := X64.Conf.all) hp hx .all
