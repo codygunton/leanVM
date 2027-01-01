@@ -70,7 +70,7 @@ theorem TopoHead.move (hsl : slotsOk K = true) (hf : FrameOk K c) (h : TopoHead 
 theorem SetupHead.move (hsl : slotsOk K = true) (hf : FrameOk K c) (hstk : ∀ q, K.Stk c q ∨ q = c.X.it → (d0.dmem.get? q).isSome)
     (h : SetupHead K c σ line d0 σ' p wp d1) :
     RtMove (SetupW K c (PoolWrites (σ.tls 0) c.X.T)) (fun _ ↦ False) σ d0 σ' d1 := by
-  obtain ⟨S, m, m', -, -, -, hk, hso, ⟨-, -, -, -, -, -, -, -, -, -, -, -, hh, hn⟩, hd⟩ := h.post
+  obtain ⟨S, m, m', -, -, -, hk, hso, ⟨-, -, -, -, -, -, -, -, -, -, -, -, hh, hn, -⟩, hd⟩ := h.post
   refine ⟨fun q hq ↦ h.kept q fun ho ↦ hq (.inl ho), fun q hq ↦ h.same q fun hx ↦ hq ?_, fun q hq ↦ (h.own q hq).imp_right .inl,
     fun b hb hl q hq ↦ (hn b hb hl q hq).imp_right fun hx ↦ .inl (isNone_of_kept hk hx), fun b hb _ ↦ h.live b hb, fun q hq hx ↦ ?_⟩
   · rcases hx with ⟨hx, -⟩ | hx | hx | hx | hx
