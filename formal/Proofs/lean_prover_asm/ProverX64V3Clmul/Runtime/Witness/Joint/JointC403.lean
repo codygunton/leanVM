@@ -1,10 +1,10 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.Host
-import ProverAsm.Commit.X64.RunLayers.Driver.SpecFrozen
+import ProverAsm.Commit.X64.RunLayers.Driver.Spec
 
 /-!
 # C4.03's host premises on the joint host
 
-`run_layers_spec_frozen` (`RunLayers/Driver/SpecFrozen.lean`) takes the placed code of `run_layers`, of its three closures
+`c403` (`RunLayers/Driver/SpecTarget.lean`) takes the placed code of `run_layers`, of its three closures
 and of `twiddle` (`hp`, `hpO`, `hpQ`, `hpL`, `hpT`), the contracts of the C library's memory functions with `Sm` bytes of
 stack (`hM`) and `Sm + 1824 ≤ S` (`hS`). All of them hold together on `hostS`, with `Sm = 64` and `S = 1888`.
 -/
