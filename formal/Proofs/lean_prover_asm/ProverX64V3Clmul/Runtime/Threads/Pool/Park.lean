@@ -86,6 +86,8 @@ sym_walk gen76 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.j
 sym_walk gen95 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [96] 95 (tWord 584)
 sym_walk gen98 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [99] 98 (tWord 576)
 sym_walk gen103 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [104] 103 (tWord 0)
+sym_walk gen76R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [77] 76 (tWordRo 0)
+sym_walk gen103R := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [104] 103 (tWordRo 0)
 
 public section
 
@@ -115,6 +117,10 @@ theorem ok76 : DrainWalk.oneStep Closure0Closure1Closure12.code 76 (tWord 0) gen
 theorem ok95 : DrainWalk.oneStep Closure0Closure1Closure12.code 95 (tWord 584) gen95.S0 = true := by decide +kernel
 theorem ok98 : DrainWalk.oneStep Closure0Closure1Closure12.code 98 (tWord 576) gen98.S0 = true := by decide +kernel
 theorem ok103 : DrainWalk.oneStep Closure0Closure1Closure12.code 103 (tWord 0) gen103.S0 = true := by
+  decide +kernel
+theorem ok76R : DrainWalk.oneStep Closure0Closure1Closure12.code 76 (tWordRo 0) gen76R.S0 = true := by
+  decide +kernel
+theorem ok103R : DrainWalk.oneStep Closure0Closure1Closure12.code 103 (tWordRo 0) gen103R.S0 = true := by
   decide +kernel
 
 end
@@ -622,6 +628,34 @@ theorem acc_pat {m : MachineData} {pc : Int64} {a : BitVec 64} {n : Nat} {S' : S
     omega
 
 end
+end
+
+/-! ## The generation's loads on the parking path -/
+
+public section
+
+variable [Host] {k : Nat} {m : MachineData} {p : BitVec 64}
+
+/-- **The generation's load after the flag is set** (76), into RAX. -/
+theorem load76 (hp : Placed Closure0Closure1Closure12.code k) (hb : reg m .r14 = p) (hnw : NoWrap p poolBytes)
+    (hmap : Mapped m.dmem (p + BitVec.ofNat 64 0) 8) :
+    step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe ⟨m, Host.addrOf (k + 76)⟩ fun st ↦
+      st.pc = Host.addrOf (k + 76 + 1) ∧ st.data.dmem = m.dmem ∧ st.data.df = m.df ∧
+      reg st.data .rax = BitVec.ofNat 64 (wordOf m.dmem (p + BitVec.ofNat 64 0) 8) ∧
+      ∀ r, r ≠ .rax → reg st.data r = reg m r :=
+  word_load hp (by decide) (by decide) ok76 rfl rfl
+    (fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr) hb hnw hmap
+
+/-- **The generation's load on the way back** (103), into R12. -/
+theorem load103 (hp : Placed Closure0Closure1Closure12.code k) (hb : reg m .r14 = p) (hnw : NoWrap p poolBytes)
+    (hmap : Mapped m.dmem (p + BitVec.ofNat 64 0) 8) :
+    step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe ⟨m, Host.addrOf (k + 103)⟩ fun st ↦
+      st.pc = Host.addrOf (k + 103 + 1) ∧ st.data.dmem = m.dmem ∧ st.data.df = m.df ∧
+      reg st.data .r12 = BitVec.ofNat 64 (wordOf m.dmem (p + BitVec.ofNat 64 0) 8) ∧
+      ∀ r, r ≠ .r12 → reg st.data r = reg m r :=
+  word_load hp (by decide) (by decide) ok103 rfl rfl
+    (fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr) hb hnw hmap
+
 end
 
 end ProverAsm.Threads.Pool

@@ -125,6 +125,52 @@ theorem stepAt_runL (hsys : lib (Kraken.label! "syscall"))
   exact ⟨⟨hk, hbuf⟩, l, m₁, hl, hm₁, Lift.at_end hR₁ heq₁, hrg⟩
 
 
+/-! ## Places after a step -/
+
+section
+variable {k : Nat} {f : PF}
+
+/-- **After an access** at place `j` (its bytes apart from the frame, not `F`), the worker is at `j + 1` with what it
+keeps; a step within equality on the view. -/
+theorem cut_acc {tb : BitVec 64} {Lg : G → Prop} {F : BitVec 64 → Prop} {j : Nat} {st : MachineState}
+    {a : BitVec 64} {n : Nat} {S' : Sym.SState} (hl : ¬ lib (Host.addrOf (k + j))) (hu : PAt k f j st)
+    (hnf : (wframe f.sp).toNat + 80 ≤ 2 ^ 64)
+    (hstep : Sym.step1Acc (InRange a n) (InRange a n) Host.exe st
+      (fun st' ↦ Sym.Match (envA st.data a n) S' st'.data ∧ st'.pc = Host.addrOf (k + j + 1)))
+    (hk : accOk S' n = true) (hmap : Mapped st.data.dmem a n) (hnw : a.toNat + n ≤ 2 ^ 64)
+    (hfa : (wframe f.sp).toNat + 80 ≤ a.toNat ∨ a.toNat + n ≤ (wframe f.sp).toNat) (hF : ∀ q, F q → ¬ InRange a n q) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f (j + 1) st' ∧ Sym.Match (envA st.data a n) S' st'.data) :=
+  stepAt_eq (wl := DrainWalk.bytesOf a n) (fun _ hq ↦ DrainWalk.mem_bytesOf hq) hF (by rw [hu.pc]; exact hl)
+    (Kraken.Effects.AllAcc.post (fun st' ⟨hs, hpc⟩ ↦
+      ⟨acc_pat (m := st.data) (pc := st.pc) hu.pk hu.rsp hs hk hmap hnw hfa hnf hpc, hs⟩) hstep)
+
+/-- **A call's place on a view** that holds the frame as the call's state does. -/
+theorem pcall_view {pc : Int64} {j : Nat} {s : MachineState} {d : DataMem} (hc : PCall k f.sp pc j s) (hpk : PK f s)
+    (hfr : ∀ q, InRange (wframe f.sp) 80 q → d.get? q = s.data.dmem.get? q) :
+    PCall k f.sp pc j (view s d) ∧ PK f (view s d) := by
+  have hb : ∀ j < 80, d.get? (wframe f.sp + BitVec.ofNat 64 j) = s.data.dmem.get? (wframe f.sp + BitVec.ofNat 64 j) :=
+    fun j hj ↦ hfr _ (DrainWalk.in_lt hj (by decide))
+  refine ⟨⟨hc.1, ?_, hc.2.2.1, fun j hj ↦ by rw [show (view s d).data.dmem = d from rfl, hb j hj]; exact hc.2.2.2 j hj⟩,
+    pk_of_same hpk rfl rfl rfl rfl hb⟩
+  refine (ProverX64V3Clmul.Runtime.retOf_congr (m := s.data) (m' := (view s d).data) rfl fun j hj ↦ ?_).trans hc.2.1
+  show d.get? _ = _
+  rw [hc.2.2.1]
+  exact hfr _ (DrainWalk.in_lt (a := wframe f.sp) (by omega : j < 80) (by decide))
+
+/-- **Back from a call** to the place `j`: RSP 8 above the call's, the callee-saved registers kept, the direction
+flag clear, memory as it was outside `X`, which holds no frame byte. -/
+theorem ret_pat {pc : Int64} {j : Nat} {s l : MachineState} {X : BitVec 64 → Prop} (hc : PCall k f.sp pc j s)
+    (hpk : PK f s) (hpc : l.pc = retOf s.data) (hrsp : rspOf l.data = rspOf s.data + 8#64)
+    (hcs : ∀ g, calleeSaved g = true → reg l.data g = reg s.data g) (hdf : l.data.df = false)
+    (hso : SameOutside s.data.dmem l.data.dmem X) (hX : ∀ q, X q → ¬ InRange (wframe f.sp) 80 q) : PAt k f j l :=
+  ⟨hpc.trans hc.2.1, by rw [hrsp, hc.2.2.1, BitVec.sub_add_cancel],
+    pk_of_same hpk (hcs .r14 rfl) (hcs .rbx rfl) (hcs .rbp rfl) (hdf.trans hpk.df.symm)
+      fun j hj ↦ hso _ fun hx ↦ hX _ hx (DrainWalk.in_lt hj (by decide))⟩
+
+end
+
+
 /-! ## The futex wait -/
 
 /-- **Another thread's step leaves thread `i` as it is**, in any mode, but that a wake may wake it; and its buffer. -/
