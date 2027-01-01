@@ -52,6 +52,8 @@ sym_walk wA := run code jt cuts atA.i atA.S
 sym_walk wT0 := run code jt cuts atT0.i atT0.S
 sym_walk wT := run code jt cuts atT.i atT.S
 sym_walk wE := run code jt cuts atE.i atE.S
+sym_walk wX0 := run code jt cuts (atX 5988 5992).i (atX 5988 5992).S
+sym_walk wX1 := run code jt cuts (atX 5998 6002).i (atX 5998 6002).S
 
 end
 

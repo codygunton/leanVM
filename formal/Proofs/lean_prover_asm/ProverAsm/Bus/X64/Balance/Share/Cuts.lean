@@ -138,6 +138,9 @@ def atT0 : Cut2 := tmpl 5489 [(.r13, .var 19)] [] [] [] [] [slotAt 208]
 def atT : Cut2 := tmpl 5493 [(.r13, .var 21), (.rax, .var 24), (.rbx, .var 28)] (tableW ++ elem 2 0 30 ++ elem 3 0 36 ++ [fw 56 (.var 22), fw 208 (.var 26), fw 216 (.var 27)]) [(18, 16), (19, 24), (20, 24)] (pairA 16)
   [(".LCPI332_6", 1)] [alignFact 1 16, slotAt 208] [] [1, 2, 3]
 
+/-- **A refused allocation**: of the slots (5988), of the weights' copy (5998). -/
+def atX (i ret : Nat) : Cut2 := tmpl i [] [] [] [] [] [] [] [] ret
+
 /-- **The loop over the rounds is set up** (5568). -/
 def atE : Cut2 := tmpl 5568 [(.r13, .var 19)] [fw 56 (.var 20)]
 

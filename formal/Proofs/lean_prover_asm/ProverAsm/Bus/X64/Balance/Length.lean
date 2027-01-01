@@ -78,6 +78,20 @@ theorem AtEntry.bytecode_le (_hE : AtEntry c) : c.a.L.logBytecode ≤ busDepth c
     omega
   exact (Nat.pow_le_pow_iff_right (by decide)).mp (h1.trans h)
 
+/-- The trees are not single leaves. -/
+theorem AtEntry.depth_pos (_hE : AtEntry c) : 0 < busDepth c.a.L := by
+  have h := total_le (sideLogs [0, c.a.L.logMemory, c.a.L.logBytecode] c.a.L.push)
+  have h1 : 2 ≤ total (sideLogs [0, c.a.L.logMemory, c.a.L.logBytecode] c.a.L.push) := by
+    have := Nat.two_pow_pos c.a.L.logMemory
+    simp only [total, sideLogs, List.cons_append, List.map_cons, List.sum_cons]
+    generalize 2 ^ c.a.L.logMemory = x at *
+    generalize 2 ^ c.a.L.logBytecode = y
+    omega
+  refine Nat.pos_of_ne_zero fun h0 ↦ ?_
+  have h2 : total (sideLogs [0, c.a.L.logMemory, c.a.L.logBytecode] c.a.L.push) ≤ 2 ^ busDepth c.a.L := h
+  rw [h0] at h2
+  omega
+
 /-! ## The numbers -/
 
 variable {sp sp' : Sponge} {bytes : List UInt8}
