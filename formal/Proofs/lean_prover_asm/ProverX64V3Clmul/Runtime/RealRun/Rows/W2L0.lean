@@ -61,8 +61,7 @@ def rowsCallsPremises (e : String) : List Premise :=
   let B := "RowsCalls.toCodeAndRuntime"
   contractsOf s!"{B}.contracts" ++ [
     .notChecked s!"{B}.contracts.Contracts.RuntimeFits" "free: rt.budget and S0, the model's stacks: chosen, no run fixes them",
-    atHost e s!"{B}.contracts.Contracts.eq_cell" (fun h s ↦ letI : Host := h; mappedAtB s (s.tbs 0 + addrOf workerIdDtpoffLabel) 8)
-      (fun h s ↦ letI : Host := h; s!"cell = {(s.tbs 0 + addrOf workerIdDtpoffLabel).toNat} is not mapped") "cell := the thread's WORKER_ID, by the program's DTPOFF",
+    eqCellK s!"{B}.contracts.Contracts.eq_cell",
     atHost e s!"{B}.code" (fun h _ ↦ letI : Host := h; proverFunctions.all (fun F ↦ placedB F.2) && proverFunctionsMore.all fun F ↦ placedB F.2)
       (fun h _ ↦ letI : Host := h
         s!"not placed: {((proverFunctions ++ proverFunctionsMore).filter fun F ↦ !placedB F.2).map (·.1)}")
