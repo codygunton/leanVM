@@ -4,8 +4,10 @@ public import ProverAsm.Runtime.LibcWitness.AnyHost
 public import ProverAsm.Runtime.LibcWitness.Pinned.Entropy
 public import ProverAsm.Runtime.LibcWitness.Threads.Code
 public import ProverAsm.Runtime.X64.Topology.All
+public import ProverAsm.Runtime.X64.CallRule
 import ProverX64V3Clmul.Trace.Append.Seg
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The smallest kernel for `TOPOLOGY`'s setup (x86-64)
@@ -136,8 +138,8 @@ theorem setupLibc_of (hdf : DfKept) {N : Names} {B S : Nat} {tb : BitVec 64} (hp
           obtain rfl : bs = [] := h.2.2.2
           rw [h5]
           exact ⟨Nat.zero_le _, Nat.le_refl _, fun _ ↦ rfl, fun i hi ↦ absurd hi (Nat.not_lt_zero i), rfl⟩)⟩, h6⟩
-      malloc := fun σ fd bs m h ↦ (C.malloc σ m ⟨h.1, h.2.1, h.2.2.1⟩).mono fun _ ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ ⟨h1, h2, ⟨σ', h3, h.2.2.2⟩, h4⟩
-      realloc := fun σ n0 fd bs m h ↦ (C.realloc σ n0 m ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1⟩).mono fun _ ⟨h1, h2, ⟨σ', h3, h4⟩, h5⟩ ↦ ⟨h1, h2, ⟨σ', h3, h4, h.2.2.2.2.2.2.2⟩, h5⟩ }
+      malloc := fun σ fd bs m h ↦ (C.malloc σ m ⟨h.1, h.2.1, (by call_rule h.2.2.1)⟩).mono fun _ ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ ⟨h1, h2, ⟨σ', h3, h.2.2.2⟩, h4⟩
+      realloc := fun σ n0 fd bs m h ↦ (C.realloc σ n0 m ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, (by call_rule h.2.2.2.2.2.2.1)⟩).mono fun _ ⟨h1, h2, ⟨σ', h3, h4⟩, h5⟩ ↦ ⟨h1, h2, ⟨σ', h3, h4, h.2.2.2.2.2.2.2⟩, h5⟩ }
     malloc := C.malloc
     realloc := C.realloc
     memalign := C.memalign
