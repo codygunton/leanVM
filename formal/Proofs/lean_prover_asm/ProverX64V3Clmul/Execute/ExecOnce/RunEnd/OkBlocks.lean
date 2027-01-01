@@ -73,7 +73,7 @@ theorem RtX.perm (h : RtX c X Lr σ bl d) (hp : bl.Perm bl') : RtX c X Lr σ bl'
   hole := h.hole
   threads := h.threads
 
-/-- A block of the function's is live, not at zero, below `2 ^ 63` bytes. -/
+/-- A block of the function's is live, not at zero, below `2 ^ 61` bytes. -/
 theorem RtX.blk (h : RtX c X Lr σ bl d) {b : Region} (hb : b ∈ bl) :
     b ∈ σ.live ∧ NoWrap b.1 b.2 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 := by
   have h1 := (h.live b).mpr (.inl hb)
