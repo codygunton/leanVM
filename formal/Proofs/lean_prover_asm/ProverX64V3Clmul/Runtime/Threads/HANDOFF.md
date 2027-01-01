@@ -482,6 +482,57 @@ blocks and `ok` (its contract does not say).
    at 66/195 (never 55). From the start: `StartOff`.
 4. The rest of the twelfth part's items 4 and 5 stand.
 
+## Step 2, fourteenth part (worker `ThreadPool13`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done:**
+- **The futex wake** (`301a5deb5d`, `Pool/Wake0.lean`): `open_wake` replaces `site0_q`'s `hwake`. At a place of the
+  library thread 0 in `J` stands at the wake (`step1In_nocode`: where there is no instruction, the other cases would
+  make `μ` smaller). Its move is the call's (`wake_succ`, from `FutexCalls`). After it, `J` holds in two steps: the
+  sequential post gives it on the call's scratch writes (`putOn`), and `QuietOpen.others` gives it for the rest (the
+  `errno` word and the library's bytes). New internal premises of `site0_q`: `hsps` (no `Spawn` at `syscall`),
+  `hown` (no byte of `OpenKeep`, the pool, the array, the records or `sp + 8` is the library's), `hstk` (nor thread
+  0's scratch stack), `herr` (the `errno` word is off `OpenKeep` and the array), and `hWk`/`hRk` (the wake's
+  footprint lies in `Wo`/`Ro`). `OpenKeep` and `ORely` moved to `Wake0.lean`.
+- **`hI`** (`87fbfc428b`, `wait_enter`): `QuietWait.enter` from `OpenPos` at `n 0` and `SiteEntry.thr`'s `At` at
+  `⟨X 0, drain⟩` (the registers), and from `EndsAt (X 0)` at `e₀` (not a stop). `site0_q` now takes in place of
+  `hI`: `hx`, `hxm` (X 0's RSP and RDI are `mc`'s), `hret` (`retOf (X 0) = retOf mc`), `hend`, `hslot`, `hcnt` and
+  `hopen` (the slots, the counts and the entry word at `e₀`).
+- **`hBq` for thread 0** (`87fbfc428b`, `site0_rely`): `OthersOpen`/`OthersWait` of its views, from the mover's
+  footprint by `keep_feet`. The per-move premises left: `hwk` (`Woken`; Start line, `Start.once_mem` and
+  `Start.once_buf` in `Start/Run.lean`, announced by `ThreadStart10`: the Once word goes to 0 only by the worker's
+  `xchgl` after its handle store has drained, and no buffer entry names either word after that; the spawn gives
+  `num = i` and `σ.thr i = tp`), `hent` (the entry word and `Waited`: joins and exits, the pool's balance), `hKo`,
+  `hLo`, `hKw` and `hLw` (the apartness of `OpenKeep` and the slots from the mover's writes and from the library),
+  and `hSo`/`hSw` (`SomeOn` for the pool's bytes and the counts, as `hJs`).
+- **The `hC` assembly** (`31df838288`, `Pool/SiteC.lean`): `worker_hC` covers a worker out of `InD`, by the place it
+  stands at (`WPos`):
+  - at a walked place, `wpos_foot`, with the frame, `Bo`, the entry word and the pool's words in `Wo`/`Ro`;
+  - at its exit, `ret_foot`, given `hret`: it came back from this dispatch's `drain` and took no step since;
+  - in a `drain`, it is this dispatch's (`hdr`), so it is in `InD`;
+  - at a stop entry, impossible (`hst`: none in the window);
+  - on a path not walked, PoolOff's footprint (`hoff`).
+
+  `site_hC` is `hC`: thread 0 out of `Q` (`h0C`, the moves of `[a, s)`) and each worker by its `WPos` (`hW`).
+- **`ParkAt` at 69** (`e8fcc07fcc` and the next commit, `Pool/WRegs.lean`): `WRegs` (RBX, RBP, DF, the words at
+  `sp + 16`/`sp + 56`), `parkAt_of` (`WReg 69` with `WRegs` and `word(sp + 64) = R13` is `ParkAt`), `wregs_drain`
+  (`drain` keeps them, the two words given) and `wregs_back` (`WRegs` again where `ParkBackAt` comes back).
+
+**Left, in order:**
+1. `hnd`/`hout` of `site0_q`. `hnd` follows by choosing `n 0` as the first arrival at `drain` after `s`. `hout` does
+   not follow from `I` alone: at a place of the library `step1In` holds of the state itself, so `I` does not exclude
+   one. It needs a site fact (the wait code has no call, QuietWait's text), with `b` the first arrival at `out`.
+2. `hwk` from `Start.once_mem` when it lands (`ThreadStart10` will say when), and `hent` from the pool's invariant
+   (`Balance`, `poolInv_run`: while the entry word is closed there is no join, so there is no new exit).
+3. `WRegs` in `WPos`. The walks' state `tW` (`Pool/Walks.lean`) names only RSP, so the leaves do not show RBX, RBP
+   or the frame words. Name them in `tW` (RBX and RBP as symbols, the words at offsets 24 and 64 of region 0, which
+   starts at `sp - 8`: `sp + 16` and `sp + 56`), check each leaf keeps them, and add `WRegs` (with
+   `word(sp + 64) = R13`, offset 72, from 56 to 69) to
+   `CutF`, `WAt` and `WPos.free`/`.load`/`.join`/`.into`/`.ret`. Carry them through `drain` with `wregs_drain` (the
+   two words off `drain`'s footprint, which writes below `sp - 8`) and the paths not walked with `wregs_back`, and
+   start them at `StartOff`. Then PoolJoins' `ParkAt` obligation at 69 is `parkAt_of` after `spin64`/`spin66`.
+4. `OffBuf` and `hoff` from PoolOff's `off_foot` (not on main yet).
+5. The rest of the twelfth part's items 4 and 5 stand.
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):
