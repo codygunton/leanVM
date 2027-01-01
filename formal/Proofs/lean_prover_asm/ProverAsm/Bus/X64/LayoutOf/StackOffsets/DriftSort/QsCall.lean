@@ -114,7 +114,8 @@ theorem qs_pre (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0) (hS : 816 �
   refine ⟨ScratchSort.callee_rtPre hb hS' hd hk hkeep hinv, (UsizesAt.split (UsizesAt.split hv).1).2, ?_,
     fun x hx => hlt x (hperm.subset (by simp [hx])), ?_, fun i hi =>
       hk.getRt ((hall _ (.tail _ (.head _))).2.1 i hi) (hms i hi), hZk, h48, hr8, he,
-    clos_of hpre hkeep, .inl rfl, ?_, hdf, ?_⟩
+    clos_of hpre hkeep, .inl rfl, ?_,
+    ProverAsm.Runtime.CallRule.sub hpre.2.2.2.2.2.2.2.2.2.2.2.1 hd (by decide) hdf, ?_⟩
   · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   · exact ((hperm.nodup_iff.mpr hnd).sublist (List.sublist_append_left _ _)).sublist
       (List.sublist_append_right _ _)

@@ -69,7 +69,7 @@ local macro_rules
   exact Eventually.mono (malloc_call_rt hC hSr hmal hA hstd (by decide +kernel) (by decide) hm hpc rfl rfl rfl
     (σs := $σs) (j := $j) (p := $p) (lim := $lim) (by decide +kernel) (by decide) (by decide +kernel)
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide +kernel) $hfx (by decide)
-    (by decide))
+    (by decide) h.2.1)
     fun st2 h => ⟨_, h⟩))
 
 /-- `blk2`'s leaf reads the moved forms' words into the ghosts 29 to 34. -/

@@ -299,7 +299,7 @@ theorem tot_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 â
       cases this
     have hdi : (reg st1.data .rdi).toNat = 24 * (fa.length + fb.length) := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi sizeS rfl, hsz, hsz']
-    exact Eventually.mono (malloc_call_of_rt (fun _ h => h) (fun _ h => .inl (.inl h)) (fun _ h => .inl h)
+    exact Eventually.mono (malloc_call_of_rt (hcr := ProverAsm.Runtime.CallRule.of hpre.2.2.1 hpre.2.1) (fun _ h => h) (fun _ h => .inl (.inl h)) (fun _ h => .inl h)
       (B := post) hC hSr hmal hA hstd (by decide +kernel) (by decide) hm
       hpc rfl rfl hdi (Ïƒs := []) (j := 22) (p := 4) (lim := [(0, 0, 8)]) (by decide +kernel) (by decide)
       (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) (by decide)

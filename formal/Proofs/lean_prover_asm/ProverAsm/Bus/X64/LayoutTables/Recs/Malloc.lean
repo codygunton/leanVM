@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Recs.Basic
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
 
 /-!
@@ -52,7 +53,8 @@ theorem held_malloc (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr
       (q.1.eval (B.envAt k (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) d2)).toNat < q.2)
     (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
     (hpad : ∀ d2, padF (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) = pad)
-    {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ d2, Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
+    {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ d2, Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2))
+    (hcr : ProverAsm.Runtime.CallRule m0) (hF16 : F % 16 = 0 := by decide) :
     Eventually (step1 Host.exe)
       (fun st2 => ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
         (fun g' d => HMal rt σ0 m0 F Q r (padF g') j sz g' d) g' st2 (rtRel σ0.own)) st1 := by
@@ -63,7 +65,7 @@ theorem held_malloc (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr
     rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
     exact (hstd.ptr 0).trans (BitVec.add_zero _)
   refine Eventually.mono (At2.call hA hm hpc (hmal σ)
-    ⟨callee_rtPre_rt hC hSr hrsp1 hk0 hrt, by rw [hrdi]; omega, hdf⟩ rfl
+    ⟨callee_rtPre_rt hC hSr hrsp1 hk0 hrt, by rw [hrdi]; omega, ProverAsm.Runtime.CallRule.sub hcr hrsp1 hF16 hdf⟩ rfl
     (σ := σs) (res := [(.rax, j)]) (resM := []) (p := p) (lim := lim) (clim := [])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (H' := Hp σ0 m0) (P' := fun g' d => HMal rt σ0 m0 F Q r (padF g') j sz g' d) hok ?_) fun st2 h => ⟨_, h⟩

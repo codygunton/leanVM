@@ -132,7 +132,7 @@ theorem lead_at (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) (hS : fsz 
       have hr' : (entry.envAt k (ag0 m0) m0).regions[r]? = some (b, sz) := hr
       rw [aentry_regions rfl rfl rfl] at hr'
       exact ((lead_regs h (List.mem_of_getElem? hr')).facts (h.run) hS (fun a => lead_xa h) hi).2)
-    (h.df)
+    (h.df.df)
 
 /-- **At the entry.** -/
 theorem aentry_at (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) :
@@ -198,7 +198,7 @@ theorem aentry_stepG {tr : MachineState → (MachineState → Prop) → Prop} (h
   have hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) entry (fun _ d => d.df = false)
       (ag1 m0 (8 * xs.length) st.leaves.rowBytes) ⟨m0, Host.addrOf k⟩ (rtRel σ0.own) :=
     At2.update (At2.update (lead_at (k := k) h hS).toRel (by decide) (by decide) entry_free40
-      (fun _ => Iff.rfl) (h.df)) (by decide) (by decide) entry_free41 (fun _ => Iff.rfl) (h.df)
+      (fun _ => Iff.rfl) (h.df.df)) (by decide) (by decide) entry_free41 (fun _ => Iff.rfl) (h.df.df)
   have hreg := aentry_regions (k := k) (m0 := m0) (g := ag1 m0 (8 * xs.length) st.leaves.rowBytes)
     (ag1_low (by decide)) (ag1_low (by decide)) (setG_ne (by decide) |>.trans (setG_ne (by decide)))
     (d := m0)
@@ -239,7 +239,7 @@ theorem aentry_stepG {tr : MachineState → (MachineState → Prop) → Prop} (h
         8 * xs.length / st.leaves.rowBytes →
       P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs
         (gOf σ (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0)) s.data :=
-    fun hm hw h22 h21 h20 => ⟨(df_leaf (st := ⟨m0, Host.addrOf k⟩) hm).trans (h.df),
+    fun hm hw h22 h21 h20 => ⟨(df_leaf (st := ⟨m0, Host.addrOf k⟩) hm).trans (h.df.df),
       rtIn_leaf hrt hS hX hA hregOk hm hw (by decide) (got_not_frame hrt hS hA rfl (by decide)) ⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1, fun a h => .inl h⟩,
       h22, h21, h20, lead_leaf h hS hA rfl hm hw fun _ _ => rfl⟩
   have g22 : ∀ σ : List (Nat × Sym), sv σ 22 = .load 1 8 8 →

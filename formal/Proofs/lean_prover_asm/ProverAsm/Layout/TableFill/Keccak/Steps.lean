@@ -72,7 +72,7 @@ theorem n_eq : c.n = 137 := by
   rfl
 
 omit [Host] he hS hp in
-theorem offsOk : OffsOk O c := ⟨by rw [n_eq hk]; rfl, by decide, by rw [hk]; rfl, by rw [hk]; rfl⟩
+theorem offsOk : OffsOk O c := ⟨by rw [n_eq hk]; rfl, by decide, by rw [hk]; rfl, by rw [hk]; rfl, by decide⟩
 
 omit he hS hk hp in
 /-- Region `0` at a cut with the head's regions: the frame. -/

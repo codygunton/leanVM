@@ -51,7 +51,7 @@ result's 192 bytes at RDI, 32-aligned, off the stack, the result apart from the 
 table; RSP 8 below a 32-aligned address (the caller's aligned frame); the table in place; the
 direction flag clear. -/
 def KPre [Kraken.Labels] (Sk : Nat) (a b c d : Fin 8 → E) (m : MachineData) : Prop :=
-  m.df = false ∧ StackOk m Sk ∧ (rspOf m).toNat % 32 = 24 ∧ TableAt m Sk kernelTable ∧
+  CallRule m ∧ StackOk m Sk ∧ (rspOf m).toNat % 32 = 24 ∧ TableAt m Sk kernelTable ∧
     X8At m.dmem (reg m .rsi) a ∧ X8At m.dmem (reg m .rdx) b ∧ X8At m.dmem (reg m .rcx) c ∧
     X8At m.dmem (reg m .r8) d ∧ Mapped m.dmem (reg m .rdi) 192 ∧
     (∀ r ∈ [Reg64.rdi, .rsi, .rdx, .rcx, .r8],

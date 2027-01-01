@@ -6,6 +6,7 @@ import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Coarsen.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrCoarsen
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `gkr::coarsen`: the second loop's run
@@ -264,7 +265,8 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
         rw [hrsp, add_ofNat_sub]
         omega)).1
     have hPre : ReservePreFor 16 8 true rt Sr σ ⟨g 27, g 25⟩ st1.data := by
-      refine ⟨(hdf.leaf hA.wf hm).1, callee_rtPre_rt hpre.base hSr hrsp hk0 hrt, ⟨?_, ?_⟩, ?_, ?_,
+      refine ⟨ProverAsm.Runtime.CallRule.sub hpre.1 hrsp (by decide) (hdf.leaf hA.wf hm).1,
+        callee_rtPre_rt hpre.base hSr hrsp hk0 hrt, ⟨?_, ?_⟩, ?_, ?_,
         fun _ => ⟨by rw [hrcx]; rfl, by rw [hr8]; rfl⟩, ?_, ?_, ?_⟩
       · show WordAt st1.data.dmem (reg st1.data .rdi) 8 (g 27).toNat
         rw [hrdi]; exact wordAt_of_usizeAt w27

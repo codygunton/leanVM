@@ -41,7 +41,7 @@ def StateDerivedPre (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL
     (tP tF : Option Node) (m : MachineData) : Prop :=
   let a := reg m .rdi
   let rs := [(a, 48), (reg m .rcx, 24), (reg m .r8, 24)]
-  RtPre rt S σ m ∧ m.df = false ∧ VecHdrAt m.dmem a bP lP ∧ VecHdrAt m.dmem (off a 24) bL lL ∧
+  RtPre rt S σ m ∧ CallRule m ∧ VecHdrAt m.dmem a bP lP ∧ VecHdrAt m.dmem (off a 24) bL lL ∧
     24 * bP.cap < 2 ^ 63 ∧ 24 * bL.cap < 2 ^ 63 ∧
     FormAt m.dmem (reg m .rcx) fP tP ∧ FormAt m.dmem (reg m .r8) fF tF ∧
     BlocksLive σ m.dmem (bP.block 24 ++ bL.block 24 ++ formBlocks tP ++ formBlocks tF) ∧
@@ -126,7 +126,7 @@ variable [Kraken.Labels]
 none of the runtime's; the direction flag clear. -/
 def DropFormPre (rt : Runtime) (S : Nat) (σ : RtState) (f : FormRs) (t : Option Node) (m : MachineData) : Prop :=
   let a := reg m .rdi
-  RtPre rt S σ m ∧ m.df = false ∧ FormAt m.dmem a f t ∧ BlocksLive σ m.dmem (formBlocks t) ∧
+  RtPre rt S σ m ∧ CallRule m ∧ FormAt m.dmem a f t ∧ BlocksLive σ m.dmem (formBlocks t) ∧
     Statement.TranscriptTier.Disjoint ((a, 24) :: stackRegion m S :: formBlocks t) ∧ NotOwned σ [(a, 24)]
 
 /-- `drop_glue::<Form>`'s postcondition: the runtime goes to some `σ'`, memory changes only in the runtime's memory,

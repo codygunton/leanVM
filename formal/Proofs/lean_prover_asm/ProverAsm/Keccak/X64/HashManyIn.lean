@@ -81,7 +81,7 @@ theorem HashManySpecIn.specR {S : Nat} (h : HashManySpecIn S) (hb : rt.budget �
 its stack. -/
 theorem memcpy_specR {S : Nat} (hb : rt.budget ≤ S) :
     SpecR (step0In Host.exe rt Rd Wr) (Kraken.label! "memcpy")
-      (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false ∧
+      (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ DataRule rt (CopyMem S m) m ∧
         (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m S q → Rd q) ∧
         ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → Wr q)
       (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) :=
@@ -91,7 +91,7 @@ theorem memcpy_specR {S : Nat} (hb : rt.budget ≤ S) :
 /-- **A call of `memset`, one step** within `Rd` and `Wr`, which hold its destination and its stack. -/
 theorem memset_specR {S : Nat} (hb : rt.budget ≤ S) :
     SpecR (step0In Host.exe rt Rd Wr) (Kraken.label! "memset")
-      (fun m ↦ MemsetPre m ∧ StackOk m S ∧ m.df = false ∧ (∀ q, scratchRet m S q → Rd q) ∧
+      (fun m ↦ MemsetPre m ∧ StackOk m S ∧ DataRule rt (CopyMem S m) m ∧ (∀ q, scratchRet m S q → Rd q) ∧
         ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → Wr q)
       (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) :=
   fun _ ⟨h1, h2, h3, h4, h5⟩ ↦

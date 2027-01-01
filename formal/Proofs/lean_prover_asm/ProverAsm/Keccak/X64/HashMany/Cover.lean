@@ -36,7 +36,7 @@ open LeanVM.Parameters LeanVM.Protocol.KeccakHash
 `hashManyRd` and `hashManyWr` (`lift`), and the callees' contracts as `SpecR tr`, each called
 within them. `step1` with `HashManyCallees` is one (`hash_many_spec`), `step0In` with
 `keccakF_specIn` another (`hash_many_specIn`). -/
-structure Run [Host] (S : Nat) (m0 : MachineData) (tr : MachineState → (MachineState → Prop) → Prop) :
+structure Run [Host] (rt : Runtime) (S : Nat) (m0 : MachineData) (tr : MachineState → (MachineState → Prop) → Prop) :
     Prop where
   lift : ∀ s P, step1Acc (hashManyRd S m0) (hashManyWr S m0) Host.exe s P → tr s P
   kf : SpecR tr (Kraken.label! keccakFSym)
@@ -44,7 +44,7 @@ structure Run [Host] (S : Nat) (m0 : MachineData) (tr : MachineState → (Machin
       ∀ q, Scalar.keccakFWr m q → hashManyWr S m0 q)
     KeccakFPost
   mc : SpecR tr (Kraken.label! "memcpy")
-    (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false ∧
+    (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ DataRule rt (CopyMem S m) m ∧
       (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m S q → hashManyRd S m0 q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → hashManyWr S m0 q)
     (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false)

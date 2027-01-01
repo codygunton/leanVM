@@ -190,6 +190,28 @@ omit [Kraken.Labels] in
 /-- A byte of the digests is written. -/
 theorem out_wr {q : BitVec 64} (h : InRange c.out (32 * c.count) q) : c.Wr q := .inr h
 
+/-- A byte of the frame is written. -/
+theorem Pre.wr_of_inFrame (hp : Pre c) {q : BitVec 64} (h : c.frame q) : c.Wr q := by
+  obtain ⟨i, hi, rfl⟩ := InRange.exists h
+  exact hp.frame_wr (by omega)
+
+omit [Kraken.Labels] in
+/-- Memory as at the entry outside the digests and the stack: outside what the call writes. -/
+theorem Call.Fr.wr {d : MachineData} (h : c.Fr d) : SameOutside c.m0.dmem d.dmem c.Wr :=
+  h.mono fun _ h => h.elim .inr fun h => .inl (scratchRet_of_scratch h)
+
+end
+
+section
+variable [Host] {c : Call} {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop}
+
+/-- **The calling rule for the library's data at a callee's entry** `d`, from the entry's (`Run.rule`):
+memory there is the entry's outside what the call writes, and the callee writes no more. -/
+theorem Run.rule_at (hr : Run rt c tr) {d : MachineData} (hc : ProverAsm.Runtime.CallRule d)
+    (hs : SameOutside c.m0.dmem d.dmem c.Wr) {W : BitVec 64 → Prop} (hW : ∀ q, W q → c.Wr q) :
+    ProverAsm.Runtime.DataRule rt W d :=
+  ProverAsm.Runtime.DataRule.sub hr.rule hc hs hW
+
 end
 
 section

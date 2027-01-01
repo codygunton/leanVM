@@ -175,7 +175,7 @@ theorem sinkAt2_runN {Nd : BitVec 64 → Prop} {ka kq : Nat}
     · rw [hrdx] at hq
       exact .inr (.inr (.inr (.inl hq)))
     · exact .inr (.inr (.inr (.inr hq))))
-  have hrun0 := cXs_to_arriveN (rt' := { rt with pre := pr }) (Rd := Rd) (Wr := Wr) hpa hpq hA hC hSs hbl hleaf hSl hSc
+  have hrun0 := cXs_to_arriveN (rt' := { rt with pre := pr }) (Rd := Rd) (Wr := Wr) hpa hpq (fun _ _ h ↦ h) hA hC hSs hbl hleaf hSl hSc
     hb hHM hS0 hNd1 hR1 (fun q hq ↦ hWr q (hW1 q hq)) hrx1 hups.2 hX
   have hrun : Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr) _ _ := hrun0.of_imp fun _ _ h' ↦ Or.inl h'
   refine ⟨d0, x, m1, g, hR, hst, hT, hp1, hA, hC, hsh, hbk, hrx, ?_⟩

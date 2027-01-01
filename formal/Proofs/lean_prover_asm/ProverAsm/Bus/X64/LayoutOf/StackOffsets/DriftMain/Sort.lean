@@ -179,7 +179,8 @@ theorem ds_step (hp : Placed code k) (hdrift : DriftSortS Stp rt Sr false) (hSr 
     refine ⟨callee_rtPre hpre hSr hrsp hk0 hrt1, by rw [hrdi]; exact hv1, by rw [hrsi]; exact hn,
       hpre.1.2.2.2.1, hpre.2.2.1, by rw [hrdx, hrcx]; exact hscrM, by rw [hrcx]; omega,
       by rw [hrcx]; exact hk.2, fun h => absurd h (by decide), by rw [hr9]; exact clos_at hpre hmk,
-      by rw [hrdi, hrdx, hrcx, hr9]; exact hregs, (Coarsen.df_leaf hm).trans hdf, by rw [hrdi]; exact hend,
+      by rw [hrdi, hrdx, hrcx, hr9]; exact hregs,
+      ProverAsm.Runtime.CallRule.sub hpre.1.2.2.2.2.2.2.2 hrsp (by decide) ((Coarsen.df_leaf hm).trans hdf), by rw [hrdi]; exact hend,
       hpre.2.2.2.1⟩
   -- what the call writes: the slice, the scratch
   have hscrG : ∀ a, InRange (reg st1.data .rdx) (8 * (reg st1.data .rcx).toNat) a →

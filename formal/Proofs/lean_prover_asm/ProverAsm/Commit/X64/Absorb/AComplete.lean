@@ -329,7 +329,9 @@ theorem absorbTables_pos : ∀ t ∈ absorbTables, 0 < t.2.length := by decide
 
 /-- **`complete`'s entry state** at a call of `absorb`: the builder of `st1` (the entry's model but its nodes
 and counters) with the flags `fl` (the entry's, or fresh ones), `n` nodes of `level` from `f` that
-`complete` climbs safely; the tables and `memcpy`'s GOT slot in place, read as at the entry. -/
+`complete` climbs safely; the tables and `memcpy`'s GOT slot in place, read as at the entry. The runtime's fixed bytes
+are in place where its invariant holds at `σ'`, which owns only what `σ0` did or what was not data memory, so none of
+the callee's stack nor of the builder's buffers. -/
 theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
     (hSc : Sc + fsz ≤ S) {d1 : MachineData} (hdf : d1.df = false) (hk : KeptOff σ0.own m0.dmem d1.dmem)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
@@ -342,9 +344,14 @@ theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
     {level f n : Nat} (hrdi : reg d1 .rdi = reg m0 .rdi) (hrsi : (reg d1 .rsi).toNat = level)
     (hrdx : (reg d1 .rdx).toNat = f) (hrcx : (reg d1 .rcx).toNat = n)
     (hlev : st1.cut ≤ level) (hpow : ∃ k, n = 2 ^ k) (hal : f % n = 0) (hfn : f + n ≤ st1.width level)
-    (hok : Builder.CompleteOk keccakF1600 64 st1 level f n) :
-    CompletePre Sc lanes st1 np up ups (some fl) level f n d1 := by
+    (hok : Builder.CompleteOk keccakF1600 64 st1 level f n) {σ' : RtState} (hinv : rt.Inv σ' d1.dmem)
+    (hown : ∀ a, σ'.own a → σ0.own a ∨ Unm m0 a) :
+    CompletePre rt Sc lanes st1 np up ups (some fl) level f n d1 := by
   have hrt := apre_rt h
+  have hnot : ∀ a, σ'.own a → (m0.dmem.get? a).isSome → ¬σ0.own a → False := fun a ho hs hno => by
+    rcases hown a ho with hq | hq
+    · exact hno hq
+    · unfold Unm at hq; rw [Option.isNone_iff_eq_none.mp hq] at hs; cases hs
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hr1 : (rspOf d1).toNat = (rspOf m0).toNat - fsz := by rw [hrsp]; exact toNat_sub_ofNat (by omega)
   have hd1 : (rspOf d1 - BitVec.ofNat 64 Sc).toNat = (rspOf m0).toNat - fsz - Sc := by
@@ -399,7 +406,10 @@ theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
   have hmc : "memcpy" ∈ absorbGot := by simp [absorbGot]
   obtain ⟨hgb, hgnw, hgap, hgar⟩ := hgot.1 _ hmc
   simp only [CompletePre, hrdi, builderRegions_congr _ _ _ _ _ hN hc, builderRegions_some]
-  refine ⟨stackOk_callee hrt hSc hk hrsp, hdf, hB, fun i hi => hk _ (p_mine h hi).2.1 (apre_pmap h i hi),
+  refine ⟨stackOk_callee hrt hSc hk hrsp,
+    DataRule.of_inv (CallRule.of_sub h.2.2.1 hrsp (by decide) hdf) hinv fun a ha ho => ha.elim
+      (fun ha => let hs := stack_ok hrt (callee_stack hrt hSc hrsp ha).1; hnot a ho hs.1 hs.2)
+      fun ha => hnot a ho (xn_mapped h ha) (xn_not_own h ha), hB, fun i hi => hk _ (p_mine h hi).2.1 (apre_pmap h i hi),
     by have := apre_nodes h; unfold NodesBound at this ⊢; rwa [hN, hc], fun r hr => ?_,
     List.pairwise_append.mpr ⟨hpwN.1, List.pairwise_singleton _ _, fun r hr r' hr' => ?_⟩, hrsi, hrdx, hrcx,
     hlev, hpow, hal, hfn, hok, fun t ht => tableAt_callee h hSc hk hrsp hmine ht, fun r hr t ht => ?_,
@@ -429,15 +439,15 @@ end
 
 /-- **At `complete`'s entry, called from `absorb`**: the arguments meet `CompletePre` for some builder and
 group, and every return from there in `CompletePost` goes on in `K`. -/
-def IntoComplete [Host] (Sc lanes : Nat) (K : MachineState → Prop) (s : MachineState) : Prop :=
+def IntoComplete [Host] (rt : Runtime) (Sc lanes : Nat) (K : MachineState → Prop) (s : MachineState) : Prop :=
   s.pc = Kraken.label! completeLabel ∧ ∃ st np up ups fp level first n,
-    CompletePre Sc lanes st np up ups fp level first n s.data ∧
+    CompletePre rt Sc lanes st np up ups fp level first n s.data ∧
     ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 →
       CompletePost Sc lanes st np up ups fp level first n s.data s2.data → K s2
 
 /-- **`complete`'s contract runs the call**: from its entry to its continuation `K`, or a stop. -/
-theorem IntoComplete.run [Host] {Sc lanes : Nat} {K : MachineState → Prop} {s : MachineState}
-    (hspec : CompleteSpec Sc lanes) (h : IntoComplete Sc lanes K s) :
+theorem IntoComplete.run [Host] {rt : Runtime} {Sc lanes : Nat} {K : MachineState → Prop} {s : MachineState}
+    (hspec : CompleteSpec rt Sc lanes) (h : IntoComplete rt Sc lanes K s) :
     Eventually (step1 Host.exe) (fun s' => K s' ∨ AtStop s') s := by
   obtain ⟨m, pc⟩ := s
   obtain ⟨hpc, st, np, up, ups, fp, level, first, n, hP, hK⟩ := h

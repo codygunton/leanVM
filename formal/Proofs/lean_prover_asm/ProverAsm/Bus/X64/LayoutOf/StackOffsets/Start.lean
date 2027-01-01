@@ -94,7 +94,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, .inl ⟨hn0, rfl, rfl,
+      ⟨(Coarsen.df_leaf hm).trans hdf.df, .inl ⟨hn0, rfl, rfl,
         rtAt_leaf (lim := [(0, 0, 80)]) hpre hS hA rfl hm (by decide +kernel) (by decide +kernel) hrtA⟩⟩⟩)
   · -- `malloc(8 n)`
     have hc1 : (BinOp.apply .and .W64 (g0 m0 3) (g0 m0 3) == 0#64) = false := by
@@ -120,7 +120,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       rtAt_leaf (lim := [(0, 0, 80)]) hpre hS hA rfl hm (by decide +kernel) (by decide +kernel) hrtA
     have hPc := callee_rtPre hpre hSr hrsp hk0 hrt1
     have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, (Coarsen.df_leaf hm).trans hdf⟩ rfl
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, ProverAsm.Runtime.CallRule.sub hdf hrsp (by decide) ((Coarsen.df_leaf hm).trans hdf.df)⟩ rfl
       (σ := σM) (res := [(.rax, 26)]) (resM := []) (p := 10) (lim := [(0, 0, 80)]) (clim := [])
       (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
