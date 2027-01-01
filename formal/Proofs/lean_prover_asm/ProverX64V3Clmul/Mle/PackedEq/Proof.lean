@@ -13,8 +13,8 @@ import ProverAsm.Runtime.X64.CallRuleTac
 # `packed_eq`'s contract (x86-64)
 
 `packed_eq_specIn`: `packed_eq` meets `PackedEqIn`, given the contracts of `fill_eq_table` (`FillTabIn`), `malloc`
-(`MallocTo`), `posix_memalign` (`PosixMemalignTo`) and `free`. Each of the two allocations takes the runtime to one with
-less room. `packed_eq_spec` is its instance at one runtime (`PackedEqSpecAlloc`). The run: the entry's pushes
+(`MallocVia`), `posix_memalign` (`PosixMemalignVia`) and `free`. Each of the two allocations takes the runtime to one with
+less room. The run: the entry's pushes
 (`wEntry`, the frame `F` 64 below the entry's RSP), `malloc(24 · 2^n)` from `m1`, the null check (else
 `handle_error`, `wAlloc`), `fill_eq_table(r, n, buf, 2^n)` from `m3`; then `W = 2^n / 8`: for
 `W = 0` straight to the exit (`wFill`), else `posix_memalign(&slot, 64, 192 W)` from `m5`, its
@@ -104,11 +104,11 @@ theorem shr3_ofNat [Kraken.Labels] {c : Nat} (h : c < 2 ^ 64) :
 set_option maxHeartbeats 3000000 in
 /-- **`packed_eq` meets its contract from the runtime `rt0` to `rt`**, for the coordinates `r`: `malloc` takes the
 runtime to `rt1`, `posix_memalign` (for at least `3` coordinates) to `rt`. The run stops only in `fill_eq_table`, as
-`Stp` says, or when an allocation fails, which only `Full` allows. -/
-theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : MachineState → Prop}
-    (h01 : Weaker rt0 rt1) (h1 : Weaker rt1 rt) (hmal : MallocTo rt0 rt1 Full Sc (24 * 2 ^ r.length))
-    (hpm : 3 ≤ r.length → PosixMemalignTo rt1 rt Full Sc 64 (192 * (2 ^ r.length / 8))) (hfree : FreeSpec rt Sc)
-    (hfill : FillTabIn Stp rt1 Sc X r) (hA : ∀ st, Full → AllocStop st → Stp st) :
+`Stp` says, or when one of its two allocations (`packedCalls`) fails, whose stop is one of `Stp` (`FailNames`). -/
+theorem packed_eq_specIn (hp : Placed code k) {r : List E} {G : Label → MachineState → Prop} {Stp : MachineState → Prop}
+    (h01 : Weaker rt0 rt1) (h1 : Weaker rt1 rt) (hmal : MallocVia rt0 rt1 (G "malloc") Stp Sc (24 * 2 ^ r.length))
+    (hpm : 3 ≤ r.length → PosixMemalignVia rt1 rt (G "posix_memalign") Stp Sc 64 (192 * (2 ^ r.length / 8))) (hfree : FreeSpec rt Sc)
+    (hfill : FillTabIn Stp rt1 Sc X r) (hNam : FailNames G Stp (packedCalls k)) :
     PackedEqIn Stp rt0 rt Sc X r := by
   intro S σ lines D m0 hpre
   rw [hp.label entry_at, show entryOffset = 0 from rfl]
@@ -214,8 +214,10 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
     rw [hrdi1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt this]
   have hpre1 : RtPre rt0 Sc σ m1 ∧ (reg m1 .rdi).toNat = 24 * 2 ^ r.length ∧ CallRule m1 :=
     ⟨EqTab.RtPre.of_frame_below hpre.rt F01 hrsp1' (by omega) fun _ h ↦ h.elim, hpos1, (by call_rule hdf1)⟩
-  refine call_leaf hpc1 (hmal σ) hpre1 fun st2 hpc2 hrsp2 hpost2 ↦ ?_
-  obtain ⟨⟨⟨σ1, hal⟩, hfull2⟩, hdf2⟩ := hpost2
+  refine call_leafS hpc1 (hmal σ) hpre1 (fun st2 hpc2 hrsp2 hpost2 ↦ ?_) fun st h ↦ .done _ (.inr h)
+  obtain ⟨⟨⟨σ1, hal⟩, hG2⟩, hdf2⟩ := hpost2
+  refine alloc_then (C := reg st2.data .rax = 0) ?_ fun h0 s hr hs ↦
+    .inr (hNam.stop (by simp [packedCalls]) hpc2 hpc1.2 (hG2 h0) hr hs)
   replace hpre := EqTab.EqTabPre.weak h01 hpre
   replace F01 := Frame.weak h01 F01
   -- Back from `malloc` in `m2`.
@@ -262,7 +264,7 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
       exact hc3
     have hsp : reg st.data .rsp = F + 8#64 := hm3.regs _ _ allocErr
     refine alloc_of_walk hp wErr rfl 8 (.inl errRdi.1) (by decide) hpc3 ?_ ?_
-      fun st h ↦ .inr ⟨h.atStop, hA _ (hfull2 hax0) h⟩
+      fun st h ↦ .inr ⟨hax0, h⟩
     · rw [hsp, BitVec.add_sub_cancel]
       exact Mapped.of_kept (Mapped.sub hFmap2 le_rfl (by omega) (by omega)) (hm3.kept_ro hwf2)
     · rw [hsp, BitVec.add_sub_cancel]; unfold NoWrap; omega
@@ -410,7 +412,7 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
       exact h0.next (h0.entryOk hpre.rt hdisp0 hpre.stack (hdisp0.vtOk hpre.stack)) hT (hdisp0.since_frame hT F03 (fun _ h ↦ h.elim) hagS)
         hdisp3 (fun b hb _ _ ↦ by rw [hlive1]; exact List.mem_cons_of_mem _ hb) fun q hq ↦ hagS q (FillTab.Disp.shared_of_ro hT hq) }
   refine call_leafS hpc3 (hfill S' σ1 lines) hFP (fun st4 hpc4 hrsp4 hpost4 ↦ ?_)
-    fun st h ↦ .done _ (.inr h)
+    fun st h ↦ .done _ (.inl (.inr h))
   -- Back from `fill_eq_table` in `m4`.
   set m4 := st4.data with hm4def
   obtain ⟨hsv34, hdf4, hhk34, hvals4, σ2, lines', Ffill, hlive2, hnl2, hdisp4, hsi4, hnew24⟩ := hpost4
@@ -604,7 +606,7 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
       (2 ≤ X.T → CallSince X.T X.p X.wp [] σ lines m0.dmem σc lc st.data.dmem) →
       NewLiveIn σ σc X.T lines lc [(buf, N), (p, 192 * (2 ^ r.length / 8))] →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-        PackedEqPost rt S σ X lines D r m0 st.data) ∨ (AtStop st ∧ Stp st)) st := by
+        PackedEqPost rt S σ X lines D r m0 st.data) ∨ Stp st) st := by
     intro st σc p lc hpcx hspx hr14x hrbxx hraxx hr15x hrbpx hdfx Fx hhkx hfrx houtx hblkx hpx hbufx
       hlivex hdispx hshx hnlx hnlpx hsix hnewx
     set m := st.data with hmdef
@@ -980,6 +982,7 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
     have hd5 : st5.data.dmem = m4.dmem := hm5.dmem_eq_ro hwf4 hmem5
     have hk5 : ∀ q ∈ [Reg64.rbx, .rbp, .r14], reg st5.data q = reg m4 q := fun q hq ↦
       reg_of_keepsAll (fun r v h ↦ hm5.regs r v h) hkeep5 hq
+    refine alloc_done ?_
     refine exit st5 σ2 (BitVec.ofNat 64 64) lines' hpc5 (hm5.regs _ _ hsp5)
       ((hk5 .r14 (by simp)).trans hr144) ((hk5 .rbx (by simp)).trans hrbx4) (hm5.regs _ _ hax5)
       ((hm5.regs _ _ hr155).trans hWS) ((hk5 .rbp (by simp)).trans hrbp4) (hm5.df.trans hdf4)
@@ -1049,8 +1052,9 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
     by_contra h
     have : 2 ^ r.length < 2 ^ 3 := Nat.pow_lt_pow_right (by omega) (by omega)
     omega
-  refine call_leaf hpc5 (hpm hr3 σ2) ⟨⟨hpre5, ⟨6, by omega, by rw [hrsi5]⟩, ?_, ?_, ?_, ?_,
-    by rw [hrdx5]; omega⟩, hrsi5, hrdx5, (by call_rule hm5.df.trans hdf4)⟩ fun st6 hpc6 hrsp6 hpost6 ↦ ?_
+  refine call_leafS hpc5 (hpm hr3 σ2) ⟨⟨hpre5, ⟨6, by omega, by rw [hrsi5]⟩, ?_, ?_, ?_, ?_,
+    by rw [hrdx5]; omega⟩, hrsi5, hrdx5, (by call_rule hm5.df.trans hdf4)⟩ (fun st6 hpc6 hrsp6 hpost6 ↦ ?_)
+    fun st h ↦ .done _ (.inl (.inr h))
   · rw [hrdi5]
     intro i hi
     rw [addr_ofNat_add]
@@ -1067,13 +1071,15 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
     have : scratchRet m0 S (gotAddr l + BitVec.ofNat 64 i) := hFstk (n := 24) (by omega) (hslotF _ hin)
     exact hgoff l hl i hi this
   -- Back from `posix_memalign` in `m6`.
-  obtain ⟨⟨⟨σ3, hpost⟩, hfull6⟩, hdf6⟩ := hpost6
+  obtain ⟨⟨⟨σ3, hpost⟩, hG6⟩, hdf6⟩ := hpost6
+  refine alloc_done ?_
+  refine alloc_then (C := (reg st6.data .rax).setWidth 32 ≠ 0) ?_ fun h0 s hr hs ↦
+    .inr (hNam.stop (by simp [packedCalls]) hpc6 hpc5.2 (hG6 h0) hr hs)
   replace F04 := Frame.weak h1 F04
   replace F05 := Frame.weak h1 F05
   replace F45 := Frame.weak h1 F45
   set m6 := st6.data with hm6def
   rw [hrdi5, hrdx5, hrsi5] at hpost
-  rw [hrdi5] at hfull6
   have k56 : KeptOff σ2.own m5.dmem m6.dmem := by
     rcases hpost with ⟨-, q, hrt, -⟩ | ⟨-, hrt, -⟩ <;>
       exact hrt.keepOff
@@ -1095,28 +1101,25 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
       ⟨by show reg m6 .rsp = F + BitVec.ofInt 64 8; rw [show reg m6 .rsp = rspOf m6 from rfl, hrsp6]; rfl,
         trivial⟩
       trivial trivial trivial
-  have hfullOf : ((reg m6 .rax).setWidth 32 = 0 → env6.load 0 16 8 = 0) → Full := fun hz ↦ by
-    by_cases he : (reg m6 .rax).setWidth 32 = 0
-    · rcases hpost.1 with ⟨-, q, -, -, hwq, -⟩ | ⟨hne, -⟩
-      · have hl6 : env6.load 0 16 8 = q := by
-          rw [load_of_wordAt' (show WordAt env6.mem0 (env6.base 0 + BitVec.ofNat 64 16) 8 q.toNat from hwq),
-            ofNat_toNat_eq]
-        have hq : q = 0 := hl6.symm.trans (hz he)
-        rw [hq] at hwq
-        exact hfull6 (.inr hwq)
-      · exact absurd he hne
-    · exact hfull6 (.inl he)
+  -- With the code `0` the stored pointer is a live block's base, so it is not null.
+  have hfullOf : ((reg m6 .rax).setWidth 32 = 0 → env6.load 0 16 8 = 0) → (reg m6 .rax).setWidth 32 ≠ 0 := fun hz he ↦ by
+    rcases hpost.1 with ⟨-, q, hrq, -, hwq, -, -, hlq⟩ | ⟨hne, -⟩
+    · have hl6 : env6.load 0 16 8 = q := by
+        rw [load_of_wordAt' (show WordAt env6.mem0 (env6.base 0 + BitVec.ofNat 64 16) 8 q.toNat from hwq),
+          ofNat_toNat_eq]
+      exact (hrq.2.2.1.2.2 _ (by rw [hlq]; exact List.mem_cons_self)).2.2.1 (hl6.symm.trans (hz he))
+    · exact absurd he hne
   have stop6 : ∀ (st : MachineState), Match env6 wPost.S0 st.data ∨ Match env6 wPost.S1 st.data →
       st.pc = Host.addrOf (k + 97) → ((reg m6 .rax).setWidth 32 = 0 → env6.load 0 16 8 = 0) →
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-        PackedEqPost rt S σ X lines D r m0 st.data) ∨ (AtStop st ∧ Stp st)) st := fun st hm hpc hz ↦ by
+      Eventually (step1 Host.exe) (fun st ↦ ((st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+        PackedEqPost rt S σ X lines D r m0 st.data) ∨ Stp st) ∨ ((reg m6 .rax).setWidth 32 ≠ 0 ∧ FailStop st)) st := fun st hm hpc hz ↦ by
     have hsp : reg st.data .rsp = F + 8#64 := by
       rcases hm with hm | hm
       · exact hm.regs _ _ postErr.1
       · exact hm.regs _ _ postErr.2
     have hk : Kept m6.dmem st.data.dmem := by rcases hm with hm | hm <;> exact hm.kept_ro hwf6
     refine alloc_of_walk hp wErr2 rfl 64 (.inl errRdi.2) (by decide) hpc ?_ ?_
-      fun st h ↦ .inr ⟨h.atStop, hA _ (hfullOf hz) h⟩
+      fun st h ↦ .inr ⟨hfullOf hz, h⟩
     · rw [hsp, BitVec.add_sub_cancel]
       exact Mapped.of_kept (Mapped.sub hFmap6 le_rfl (by omega) (by omega)) hk
     · rw [hsp, BitVec.add_sub_cancel]; unfold NoWrap; omega
@@ -1299,6 +1302,7 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
       k04s q (hFstk (by omega) hq))).trans hhk56).trans
       (HoleKept.of_sameOutside (R := InRange q (192 * Wn)) (fun x hx ↦ by rw [L8.same x hx, hd7])
         fun x hx ↦ hhq.1.isSome_of_inRange hx)
+  refine alloc_done ?_
   refine exit st8 σ3 q lines' hpc8 L8.rsp L8.r14 L8.rbx L8.rax L8.r15 L8.rbp L8.df ?_ hhk08 ?_ ?_ L8.done
     (fun _ ↦ ⟨hq0, hal3, by rw [hlive3]; exact List.mem_cons_self, ?_, hqprov⟩)
     (hlive3' _ hbufLive2) (fun b hb hpos hne ↦ hlive3' _ (hlive02 b hb hpos hne)) ?_ ?_ hnl0 ?_ ?_
@@ -1360,15 +1364,7 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
     refine (hsi40 hT).trans (hdisp4.since_frame hT ((F45.trans F56).trans F68) (fun _ h ↦ ?_) hsh84)
     rcases h with (h | h) | h <;> exact False.elim h
 
-/-- **`packed_eq` meets its contract**, or stops. -/
-theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
-    (hpm : PosixMemalignSpec rt Sc) (hfree : FreeSpec rt Sc) (hfill : FillTabSpecAlloc rt Sc X) :
-    PackedEqSpecAlloc rt Sc X := fun S σ lines D r m0 hpre ↦
-  (packed_eq_specIn hp Weaker.rfl Weaker.rfl (mallocTo_of hmal (Nat.mul_pos (by decide) (Nat.two_pow_pos _)))
-    (fun _ ↦ posixMemalignTo_of hpm _ _) hfree (hfill.toIn r) (fun _ _ h ↦ h.to_if) S σ lines D m0 hpre).mono
-    fun _ h ↦ h.imp_right And.right
-
-#guard_axioms ProverX64V3Clmul.Mle.PackedEq.packed_eq_spec
+#guard_axioms ProverX64V3Clmul.Mle.PackedEq.packed_eq_specIn
 
 end
 

@@ -46,14 +46,14 @@ theorem mleEvalPar_room [Host] {km kt kr kp kf kd : Nat}
     (hdr : ProverX64V3Clmul.Pool.MleEvalPar.MleDrain rt (claimStack S0) cell off) (hS : closedStack S0 ≤ S) :
     MleEvalParSpecIn (fun st ↦ Full ∧ AllocStop st) rt0 rt S cell tb off T len n := by
   obtain ⟨h24, h0t, -, h0c, -, h160, -⟩ := closed_budget S0
-  exact mleEvalPar_run (St := max S0 24) (Sd := claimStack S0) hpm hpt hpr (h01.trans h12) h23 h3
+  exact mleEvalPar_run (G := fun _ _ ↦ Full) (St := max S0 24) (Sd := claimStack S0) hpm hpt hpr (h01.trans h12) h23 h3
     (fun h ↦ absurd h hbig)
-    (fun pool wp sc thr r _ _ hr ↦ packed_eq_specIn hpp h01 h12 (hr ▸ hm1.up h0c) (fun _ ↦ hr ▸ hp2.up h0c)
-      (hfree2.up h0c) (fill_small hpf hpd (by omega)) fun _ hf h ↦ ⟨hf, h⟩)
+    (fun pool wp sc thr r _ _ hr ↦ packed_eq_specIn (G := fun _ _ ↦ Full) hpp h01 h12 (hr ▸ (hm1.up h0c).via) (fun _ ↦ hr ▸ (hp2.up h0c).via)
+      (hfree2.up h0c) (fill_small hpf hpd (by omega)) fun _ _ _ _ _ hf _ h ↦ ⟨hf, h.alloc⟩)
     (fun pool wp sc thr r _ _ hr ↦ fill_small hpf hpd (by omega))
-    (hm3.up h0c) (hp4.up h0c) (hfree.up h0c) (htls.up h0c) hplt (htls.up h0t) (Nat.le_trans hfit h0t) h24
-    (Nat.le_refl _) hdr (Nat.le_refl _) hS h160 (fun h ↦ absurd hok h) (fun h ↦ absurd h hbig) (fun h ↦ absurd hT h)
-    fun _ hf h ↦ ⟨hf, h⟩
+    (hm3.up h0c).via (hp4.up h0c).via (hfree.up h0c) (htls.up h0c) hplt (htls.up h0t) (Nat.le_trans hfit h0t) h24
+    (Nat.le_refl _) hdr (Nat.le_refl _) hS h160 (fun h ↦ absurd hok h) (fun h ↦ absurd hT h)
+    fun _ _ _ _ _ hf _ h ↦ ⟨hf, h.alloc⟩
 
 end
 

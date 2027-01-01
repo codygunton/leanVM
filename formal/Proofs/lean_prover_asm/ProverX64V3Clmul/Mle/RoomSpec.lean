@@ -35,14 +35,14 @@ open ProverX64V3Clmul.Mle.FillTab (Disp FillTabPre FillTabPost FillTabSpecAlloc)
 
 /-- **`fill_eq_table`'s contract for the coordinates `r`**, whose run stops only as `Stp` says. -/
 def FillTab.FillTabIn [Host] (Stp : MachineState → Prop) (rt : Runtime) (Sc : Nat) (X : Disp) (r : List E) : Prop :=
-  ∀ S σ lines, SpecOrStopIn Stp (Kraken.label! Field.MultilinearFillEqTable.entryLabel)
+  ∀ S σ lines, SpecVia Stp (Kraken.label! Field.MultilinearFillEqTable.entryLabel)
     (FillTabPre rt S Sc σ X lines r) (FillTabPost rt S σ X lines r)
 
 /-- **`packed_eq`'s contract for the coordinates `r`, from the runtime `rt` to `rt'`**, whose run stops only as `Stp`
 says. -/
 def PackedEq.PackedEqIn [Host] (Stp : MachineState → Prop) (rt rt' : Runtime) (Sc : Nat) (X : Disp) (r : List E) :
     Prop :=
-  ∀ S σ lines D, SpecOrStopIn Stp (Kraken.label! Field.MultilinearPackedEq.entryLabel)
+  ∀ S σ lines D, SpecVia Stp (Kraken.label! Field.MultilinearPackedEq.entryLabel)
     (PackedEq.PackedEqPre rt S Sc σ X lines D r) (PackedEq.PackedEqPost rt' S σ X lines D r)
 
 end
@@ -53,20 +53,20 @@ variable [Host] {rt rt' : Runtime} {Sc : Nat} {X : Disp}
 
 theorem FillTab.FillTabSpecAlloc.toIn (h : FillTabSpecAlloc rt Sc X) (r : List E) :
     FillTab.FillTabIn (AllocStopIf (FewThreads X.T)) rt Sc X r :=
-  fun S σ lines m hm ↦ (h S σ lines r m hm).mono fun _ h ↦ h.imp_right fun h ↦ ⟨h.1, h⟩
+  fun S σ lines m hm ↦ h S σ lines r m hm
 
 theorem PackedEq.PackedEqSpecAlloc.toIn (h : PackedEq.PackedEqSpecAlloc rt Sc X) (r : List E) :
     PackedEq.PackedEqIn (AllocStopIf (FewThreads X.T)) rt rt Sc X r :=
-  fun S σ lines D m hm ↦ (h S σ lines D r m hm).mono fun _ h ↦ h.imp_right fun h ↦ ⟨h.1, h⟩
+  fun S σ lines D m hm ↦ h S σ lines D r m hm
 
 theorem FillTab.FillTabIn.mono {Stp Stp' : MachineState → Prop} {r : List E} (h : FillTab.FillTabIn Stp rt Sc X r)
     (hS : ∀ st, Stp st → Stp' st) : FillTab.FillTabIn Stp' rt Sc X r :=
-  fun S σ lines m hm ↦ (h S σ lines m hm).mono fun _ h ↦ h.imp_right fun h ↦ ⟨h.1, hS _ h.2⟩
+  fun S σ lines m hm ↦ (h S σ lines m hm).mono fun _ h ↦ h.imp_right (hS _)
 
 theorem PackedEq.PackedEqIn.mono {Stp Stp' : MachineState → Prop} {r : List E}
     (h : PackedEq.PackedEqIn Stp rt rt' Sc X r) (hS : ∀ st, Stp st → Stp' st) :
     PackedEq.PackedEqIn Stp' rt rt' Sc X r :=
-  fun S σ lines D m hm ↦ (h S σ lines D m hm).mono fun _ h ↦ h.imp_right fun h ↦ ⟨h.1, hS _ h.2⟩
+  fun S σ lines D m hm ↦ (h S σ lines D m hm).mono fun _ h ↦ h.imp_right (hS _)
 
 omit [Host] in
 theorem EqTab.EqTabPre.weak [Kraken.Labels] (hw : Weaker rt rt') {S : Nat} {σ : RtState}

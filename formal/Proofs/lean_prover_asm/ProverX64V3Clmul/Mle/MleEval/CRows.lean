@@ -19,6 +19,7 @@ at `L24` (247, `AtC247`).
 
 namespace ProverX64V3Clmul.Mle.MleEval
 
+open ProverAsm.Contract.Commit.Room (MallocVia)
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Statement
   ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverX64V3Clmul.Field.MultilinearMleEval
 open ProverAsm.Runtime hiding Disp
@@ -104,11 +105,12 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {T : Na
   {Lc : Nat → BitVec 64 × Nat} {p : BitVec 64}
 
 /-- **The rows**: from 35, `malloc(24 R)` and the row loop, to `L24` (`AtC247`) or a stop. -/
-theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc ≤ S)
+theorem rows_c (hp : Placed code k) {Stp : MachineState → Prop} {G : Label → MachineState → Prop} (hmal : ∀ n, 0 < n → MallocVia rt rt (G "malloc") Stp Sc n)
+    (hNam : FailNames G Stp (mleCalls k)) (hS : evalStack Sc ≤ S)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     {st : MachineState}
     (H : AtC35 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines point m0 σc Lc p st)
-    (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop} (hR : ∀ st, AllocStop st → R st)
+    (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop} (hR : ∀ st, Stp st → R st)
     (cont : ∀ σc' buf st', AtC247 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines table point m0 σc' Lc
       p buf st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -255,9 +257,11 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
     rw [← BitVec.ofNat_mul, ← BitVec.ofNat_mul, ← BitVec.ofNat_add, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by omega)]
     omega
-  refine call_leaf hpc2 (hmal σc) ⟨hrtc, by rw [hrdic]; omega, (by call_rule hm2.df.trans H.df)⟩ fun st3 hpc3 hrsp3 hpost3 ↦ ?_
-  obtain ⟨⟨σm, hal3⟩, hdf3⟩ := hpost3
-  rw [hrdic] at hal3
+  refine call_leafS hpc2 (hmal (24 * rOf n) (by omega) σc) ⟨hrtc, hrdic, (by call_rule hm2.df.trans H.df)⟩
+    (fun st3 hpc3 hrsp3 hpost3 ↦ ?_) fun st h ↦ .done _ (hR _ h)
+  obtain ⟨⟨⟨σm, hal3⟩, hG3⟩, hdf3⟩ := hpost3
+  refine alloc_then (C := reg st3.data .rax = 0) ?_ fun h0 s hr hs ↦
+    hR _ (hNam.stop (by simp [mleCalls]) hpc3 hpc2.2 (hG3 h0) hr hs)
   set m3 := st3.data with hm3def
   have Fm : Frame rt σc σm (scratch mc Sc) (fun _ ↦ False) mc m3 := Frame.of_post hal3.1
   have hscc : ∀ {q : BitVec 64}, scratch mc Sc q → scratch m0 S q := fun {q} hq ↦ by
@@ -313,9 +317,10 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
   refine walk_then hp wC3 hwf3 (by simp [AllOf, Stop.RetOk]) hpc3 hm3
     ⟨fun st4 h ↦ ?_, fun st4 h ↦ ?_, fun st4 h ↦ ?_, trivial⟩
   · -- A null result: `handle_error`.
-    obtain ⟨hm4, -, hpc4⟩ := h
+    obtain ⟨hm4, hc4, hpc4⟩ := h
     exact alloc_stop_at hp hst160 wP309 rfl stops_rdi.1 hpc4
-      ((hm4.regs _ _ hspC3').trans rfl) (fun i hi ↦ hm4.kept_ro hwf3 _ (hFm3 i hi)) hR
+      ((hm4.regs _ _ hspC3').trans rfl) (fun i hi ↦ hm4.kept_ro hwf3 _ (hFm3 i hi))
+      fun st h ↦ .inr ⟨zero_of_cond hc4.1, h⟩
   rotate_left
   · -- `2^L > |table|`: never.
     obtain ⟨-, hc4, -⟩ := h
@@ -660,6 +665,7 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
   have hld24 : env3.load 0 24 8 = reg m0 .rdi := by
     rw [EqEval.load_of_wordAt' (env := env3) (r := 0) (show WordAt m3.dmem (fb m0 + BitVec.ofNat 64 24) 8 _
       from hd34 ▸ w24), EqEval.ofNat_toNat_eq]
+  refine alloc_done ?_
   refine cont σm buf st6 {
     pc := A.pc
     rsp := by

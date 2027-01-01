@@ -156,6 +156,14 @@ theorem MleEvalSpecAlloc.spec [Host] {rt : Runtime} {S : Nat} {cell tb : BitVec 
     (h : MleEvalSpecAlloc rt S cell tb off) : MleEvalSpec rt S cell tb off :=
   fun σ T pool wp sc table point h1 h2 ↦ (h σ T pool wp sc table point h1 h2).orStop
 
+/-- **`mle_eval`'s contract** on a pool of `T` threads, for a table of `len` words and a point of `n` coordinates: it returns as its contract
+says, or stops as `Stp` says. -/
+def MleEvalSpecIn [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off T len n : Nat) : Prop :=
+  ∀ σ pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off → table.length = len → point.length = n →
+    ∀ m, MleEvalPre rt S σ T pool wp cell sc table point m → Eventually (step1 Host.exe)
+      (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        MleEvalParPost rt S σ T pool wp cell sc table point m st.data) ∨ Stp st) ⟨m, Kraken.label! mleEvalLabel⟩
+
 /-- **The sizes that `mle_eval_par`'s assertions take**: a table of `len` words and a point of `n` scalars, the table
 no longer than `2 ^ n`, whole rows of `2 ^ min n 10` words, and `n ≥ 3`. -/
 def ParFits (len n : Nat) : Prop := len ≤ 2 ^ n ∧ 3 ≤ n ∧ len % 2 ^ min n 10 = 0

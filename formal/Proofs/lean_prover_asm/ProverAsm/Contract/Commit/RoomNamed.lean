@@ -45,6 +45,22 @@ theorem reallocVia_from (h : ReallocSpec rt S) (hn : 0 < n) : ReallocVia rt rt (
         .inl ⟨h1, h2, ⟨σ', h3.imp_left fun ⟨h0, _, hp⟩ ↦ ⟨h0, nullFrom_of s0 hr hrs h1 h2 h0, hp⟩, hk⟩, h4⟩
     · exact .done _ (.inr hr)
 
+theorem posixMemalignVia_from (h : PosixMemalignSpec rt S) (align n : Nat) :
+    PosixMemalignVia rt rt (FailedFrom s0 "posix_memalign") (fun s ↦ ¬ Reaches s0 s) S align n :=
+  fun σ m hm ↦ by
+    by_cases hr : Reaches s0 ⟨m, Kraken.label! "posix_memalign"⟩
+    · refine (eventually_reaches (posixMemalignTo_of h align n σ m hm)).mono fun s ⟨⟨h1, h2, ⟨h3, _⟩, h4⟩, hrs⟩ ↦
+        .inl ⟨h1, h2, ⟨h3, fun h0 ↦ ⟨⟨m, Kraken.label! "posix_memalign"⟩, ⟨hr, rfl, rfl⟩, ?_, h2, ?_⟩⟩, h4⟩
+      · rw [← h1]; exact hrs
+      · unfold allocFails; rwa [if_pos rfl]
+    · exact .done _ (.inr hr)
+
+/-- **The C library's allocations, each failure with its call.** -/
+theorem allocsVia_from (hm : MallocSpec rt S) (hp : PosixMemalignSpec rt S) : AllocsVia rt (FailedFrom s0) (fun s ↦ ¬ Reaches s0 s) S :=
+  ⟨fun _ hn σ m h ↦ (mallocVia_from s0 hm hn σ m h).mono fun _ h ↦ h.imp_left fun ⟨h1, h2, ⟨h3, h4⟩, h5⟩ ↦
+      ⟨h1, h2, ⟨h3, fun h0 ↦ (h4 h0).failed (by decide)⟩, h5⟩,
+    fun align n ↦ posixMemalignVia_from s0 hp align n⟩
+
 /-- **The runtime's allocations, each null answer with its call.** -/
 theorem roomsVia_from (hm : MallocSpec rt S) (hc : CallocSpec rt S) : RoomsVia (fun _ ↦ rt) (NullFrom s0) (fun s ↦ ¬ Reaches s0 s) S :=
   ⟨fun _ ↦ Weaker.rfl, fun _ _ hn ↦ mallocVia_from s0 hm hn, fun _ _ hn ↦ callocVia_from s0 hc hn⟩

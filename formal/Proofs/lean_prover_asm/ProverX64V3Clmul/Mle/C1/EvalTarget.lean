@@ -17,10 +17,10 @@ open NativeRustcX64 LeanVM.Parameters
 open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.Commit
 open ProverAsm.Contract.Commit.MleEvalPar
-open ProverX64V3Clmul.Mle.FillTab (Disp FillTabSpec FillTabSpecAlloc mleDisp fill_spec)
-open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpec PackedEqSpecAlloc packed_eq_spec)
+open ProverX64V3Clmul.Mle.FillTab (Disp FillTabSpec FillTabSpecAlloc mleDisp)
+open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpec PackedEqSpecAlloc)
 open ProverX64V3Clmul.Mle.FoldLadder (fold_ladder_spec)
-open ProverX64V3Clmul.Mle.MleEval (evalStack mleEval_spec)
+open ProverX64V3Clmul.Mle.MleEval (evalStack)
 
 /-- **C1.04, the fill: `fill_eq_table`.** The text was not fixed in advance: it repeats the landed statement.
 

@@ -17,7 +17,7 @@ namespace ProverX64V3Clmul.Mle.EvalPar
 
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverX64V3Clmul.Runtime
 open ProverAsm.Runtime hiding Disp
-open ProverAsm.Contract.Commit.Room (Weaker PosixMemalignTo)
+open ProverAsm.Contract.Commit.Room (Weaker PosixMemalignVia)
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar ProverX64V3Clmul.Field.MultilinearMleEvalPar
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf mleDisp)
@@ -89,14 +89,14 @@ variable [Host] {k : Nat} {rt rt' : Runtime} {S Sc : Nat} {σ : RtState} {X : Di
   {lines : Nat → BitVec 64 × Nat} {m0 : MachineData} {table : List K} {pt : List E}
 
 /-- **The slots**: from `high`'s fill to `IN_TASK`'s `tls_index` (`AtTls`), `posix_memalign` taking the runtime from
-`rt` to `rt'`. The run stops at a layout's overflow, for `2^56` threads or more, or when the allocation fails, which
-only `Full` allows. -/
-theorem slots_spec (hp : Placed code k) {Full : Prop} (hw : Weaker rt rt')
-    (hpm : PosixMemalignTo rt rt' Full Sc 128 (128 * X.T)) (he : Ent rt S Sc σ X lines m0 table pt)
+`rt` to `rt'`. The run stops at a layout's overflow, for `2^56` threads or more, or when the allocation fails, whose
+stop is one of `Stp` (`FailNames`). -/
+theorem slots_spec (hp : Placed code k) {G : Label → MachineState → Prop} {Stp : MachineState → Prop} (hw : Weaker rt rt')
+    (hpm : PosixMemalignVia rt rt' (G "posix_memalign") Stp Sc 128 (128 * X.T)) (he : Ent rt S Sc σ X lines m0 table pt)
     (he' : Ent rt' S Sc σ X lines m0 table pt) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {p hi : BitVec 64} {st : MachineState} (h : AtSlots k rt S σ X lines m0 σc linesc pt p hi st)
     {R : MachineState → Prop} (hT : ¬ FewThreads X.T → ∀ st, AtStop st → R st)
-    (hA : ∀ st, Full → AllocStop st → R st)
+    (hNam : FailNames G Stp (parCalls k)) (hR : ∀ st, Stp st → R st)
     (cont : ∀ st σc linesc sl, AtTls k rt' S σ X lines m0 σc linesc pt table.length p hi sl st →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
@@ -130,11 +130,11 @@ theorem slots_spec (hp : Placed code k) {Full : Prop} (hw : Weaker rt rt')
       rw [hr]
       exact ⟨EqTabSer.Mapped.sub hmap le_rfl (by omega) (by omega), by unfold NoWrap; omega⟩
   -- A failed allocation: `handle_error`, the alignment `128` in RDI.
-  have hfail : ∀ {st' : MachineState}, st'.pc = Host.addrOf (k + 124) → reg st'.data .rsp - 8#64 = fb m0 →
-      Mapped st'.data.dmem (fb m0) 312 → reg st'.data .rdi = BitVec.ofNat 64 128 → Full →
-      Eventually (step1 Host.exe) R st' := fun {st'} hpc hr hmap h13 hf ↦ by
+  have hfail : ∀ {C : Prop} {st' : MachineState}, st'.pc = Host.addrOf (k + 124) → reg st'.data .rsp - 8#64 = fb m0 →
+      Mapped st'.data.dmem (fb m0) 312 → reg st'.data .rdi = BitVec.ofNat 64 128 → C →
+      Eventually (step1 Host.exe) (fun s ↦ R s ∨ (C ∧ FailStop s)) st' := fun {C st'} hpc hr hmap h13 hf ↦ by
     exact alloc_of_walk hp wStop124 rfl 128 (.inr ⟨.rdi, stopRdi3, h13⟩) (by decide) hpc (hbase hr hmap).1
-      (hbase hr hmap).2 fun st h ↦ hA _ hf h
+      (hbase hr hmap).2 fun st h ↦ .inr ⟨hf, h⟩
   -- The walk to `posix_memalign`: the frame, `TOPOLOGY`, `posix_memalign`'s GOT slot.
   have htopoS : ∀ i < 20, X.Shared linesc st.data.dmem (addrOf topologyLabel + BitVec.ofNat 64 i) :=
     fun i hi ↦ .inr (.inl (.inl (.inl (FillTab.inRange_add_of_lt hi))))
@@ -256,7 +256,7 @@ theorem slots_spec (hp : Placed code k) {Full : Prop} (hw : Weaker rt rt')
   have hcs1 : ∀ q, scratchRet st1.data Sc q → q.toNat < (fb m0).toNat + 8 := fun q hq ↦ by
     rw [KeccakGkr.scratchRet_iff (by rw [hrsp1', h5]; omega) (by rw [hrsp1', h5]; omega), hrsp1'] at hq
     omega
-  refine Eventually.bind (Spec.apply (hpm σc) hpc
+  refine Eventually.bind ((hpm σc).apply hpc
     ⟨⟨hmid1.rtPre hb0 hrsp1' hTc, ⟨7, by decide, by rw [hrsi1']; rfl⟩,
       by rw [hrdi1']; exact fun i hi ↦ (hmid1.stack hb0 (houtS i hi)).1,
       by rw [hrdi1', hout]; unfold NoWrap; rw [toNat_add (by omega)]; omega,
@@ -268,7 +268,12 @@ theorem slots_spec (hp : Placed code k) {Full : Prop} (hw : Weaker rt rt')
         rw [he]; exact houtS j hj),
       by rw [hrdx1', BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega⟩,
       by rw [hrsi1']; rfl, by rw [hrdx1', BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)],
-      (by call_rule hm.df.trans h.df)⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ2, hpost⟩, hfull⟩, hdf2⟩ ↦ ?_
+      (by call_rule hm.df.trans h.df)⟩) fun st2 hr2 ↦ ?_
+  rcases hr2 with ⟨hpc2, hrsp2, ⟨⟨σ2, hpost⟩, hG2⟩, hdf2⟩ | hr2
+  swap
+  · exact .done _ (hR _ hr2)
+  refine alloc_then (C := (reg st2.data .rax).setWidth 32 ≠ 0) ?_ fun h0 s hr hs ↦
+    hR _ (hNam.stop (e := Host.addrOf (k + 135)) (by simp [parCalls]) (hpc2.trans hret1) hret1 (hG2 h0) hr hs)
   replace hmid1 := hmid1.weak hw
   replace he := he'
   replace hb0 := he'.base
@@ -287,10 +292,10 @@ theorem slots_spec (hp : Placed code k) {Full : Prop} (hw : Weaker rt rt')
     · obtain ⟨hm3, -, hpc3⟩ := h3
       exact hfail hpc3 (hr8 hm3 slotsBFacts.1 rfl) (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
         ((hm3.regs _ _ stopRdi5).trans ((hrp.1.1 .r13 rfl).trans h13_1))
-        (hfull (.inl heax))
+        heax
     · obtain ⟨hm3, -, hpc3⟩ := h3
       exact hfail hpc3 (hr8 hm3 slotsBFacts.2.1 rfl) (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
-        ((hm3.regs _ _ stopRdi6).trans ((hrp.1.1 .r13 rfl).trans h13_1)) (hfull (.inl heax))
+        ((hm3.regs _ _ stopRdi6).trans ((hrp.1.1 .r13 rfl).trans h13_1)) heax
     · obtain ⟨-, hc, -⟩ := h3
       simp only [CondsOk, AllOf, and_true] at hc
       obtain ⟨-, c2⟩ := hc
@@ -359,16 +364,15 @@ theorem slots_spec (hp : Placed code k) {Full : Prop} (hw : Weaker rt rt')
     simp [CmpOp.apply, BinOp.apply, low, ext, Width.bits] at hc
     exact absurd heax hc
   · obtain ⟨hm3, hc3, hpc3⟩ := h3
-    refine hfail hpc3 (hr8 hm3 slotsBFacts.2.1 rfl) (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
-      ((hm3.regs _ _ stopRdi6).trans ((hrp.1.1 .r13 rfl).trans h13_1)) (hfull (.inr ?_))
+    -- With the code `0` the stored pointer is a live block's base, so it is not null.
+    refine absurd ?_ (hrp.2.2.1.2.2 _ (by rw [hlive2]; exact List.mem_cons_self)).2.2.1
     simp only [CondsOk, AllOf, and_true] at hc3
     have c1 := hc3.1
     change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (Env.load _ 0 128 8) (Env.load _ 0 128 8))
       (BitVec.ofNat 64 0) = true at c1
     rw [FillTab.and64_self_apply, Trace.eval_load (v := q.toNat) hqw', BitVec.ofNat_toNat, BitVec.setWidth_eq] at c1
     simp only [CmpOp.apply, low_W64, beq_iff_eq] at c1
-    rw [c1] at hqw
-    exact hqw
+    exact c1
   -- At 153.
   obtain ⟨hm3, hc3, hpc3⟩ := h3
   obtain ⟨-, -, hrcx3, hmem3, hrsp3, hkeep3⟩ := slotsBFacts
@@ -553,6 +557,7 @@ theorem slots_spec (hp : Placed code k) {Full : Prop} (hw : Weaker rt rt')
     have hkF : ∀ {a : BitVec 64} {n : Nat}, Blk σ X lines m0 σc linesc a n → ∀ x, InRange a n x →
         st'.data.dmem.get? x = st.data.dmem.get? x := fun hb x hx ↦
       (hz'.same x (hapart hb x hx)).trans (hkeepB hb x hx)
+    refine alloc_done ?_
     exact cont st' σ2 linesc q {
       pc := hz.pc, rsp := hz.rsp, df := hz.df
       r12 := hz.r12, r13 := hz.r13, rbp := hz.rbp, T57 := hT57, mid := hmidF

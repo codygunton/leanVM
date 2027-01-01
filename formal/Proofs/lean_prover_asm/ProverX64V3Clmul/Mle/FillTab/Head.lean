@@ -44,12 +44,11 @@ structure Saves (m0 : MachineData) (d : DataMem) : Prop where
   ret : ∀ j < 8, d.get? (rspOf m0 + BitVec.ofNat 64 j) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)
   push : ∀ j < 6, WordAt d (fb m0 + BitVec.ofNat 64 (192 + 8 * j)) 8 (reg m0 (pushedAt j)).toNat
 
-/-- The end of a run of `fill_eq_table` from `m0`: back with `FillTabPost`, or at a stop, that of a
-failed allocation when there are few threads. -/
-def Goal [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
+/-- The end of a run of `fill_eq_table` from `m0`: back with `FillTabPost`, or at a stop of `Stp`. -/
+def Goal [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
     (r : List E) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FillTabPost rt S σ X lines r m0 st.data) ∨
-    AllocStopIf (FewThreads X.T) st
+    Stp st
 
 end
 
@@ -174,7 +173,7 @@ end
 
 public section
 
-variable [Host] {k : Nat}
+variable [Host] {Stp : MachineState → Prop} {k : Nat}
 
 /-- **A walk to a call of a stop entry** ends at the stop. -/
 theorem stop_of_walk (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
@@ -207,7 +206,7 @@ end
 
 public section
 
-variable [Host] {k kf : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {Stp : MachineState → Prop} {k kf : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
 /-- **At `malloc(24 · 2^10)` for `low`**: RSP the frame's base `F - 8`, `len = 2^n` in RBX, `n` in
@@ -485,8 +484,8 @@ theorem headR (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling
 /-- **The entry**, to the end of a run (`Goal`). -/
 theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
     (hpre : FillTabPre rt S Sc σ X lines r m0)
-    (cont : ∀ st, AtLow k r m0 st → Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
-    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) ⟨m0, Kraken.label! entryLabel⟩ :=
+    (cont : ∀ st, AtLow k r m0 st → Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) st) :
+    Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) ⟨m0, Kraken.label! entryLabel⟩ :=
   headR hp hpF hpre (fun _ ↦ .inl) fun _ ↦ cont
 
 end
