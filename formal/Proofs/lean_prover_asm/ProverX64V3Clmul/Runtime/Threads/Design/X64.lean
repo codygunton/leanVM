@@ -719,8 +719,10 @@ def ThreadsAt (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) : Prop :=
       InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data + 7#64)
 
 omit [Host] in
-/-- **The panic stops**: the stop entries (`AtStop`) that are not a named abort (`AbortStop`). A thread at one does
-not end the process: the pool catches a claim's panic and the other threads run on. -/
+/-- **The panic stops**: the stop entries (`AtStop`) that are not a named abort (`AbortStop`). A thread at one is not
+counted as an end: most are panics, which the pool catches while the other threads run on; C `abort`, reached only
+after a panic (std's `abort_internal`), does end the process but is left here on purpose, so that no run ending in
+it meets `Ends`. -/
 def PanicStop [Kraken.Labels] (st : MachineState) : Prop := AtStop st ∧ ¬ AbortStop st
 
 /-- **The theorem that replaces `DrainSpec`, its shape**: from `S0` (thread 0 at the site's opening, each worker not
