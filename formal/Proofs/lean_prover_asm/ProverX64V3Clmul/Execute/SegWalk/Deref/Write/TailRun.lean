@@ -92,7 +92,7 @@ entry (8317) with `BumpsPre`, or a stop entry; the copy's walks' facts given. -/
 theorem tail_run (hR : ρ.Ok) (hF : ρ.Full) (hp : Placed code k) (hI : HIn ρ c.toHCtx) (hop : OpPre c) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) {a2 a3 v32 : Nat} {s : SegMem GPow} {v : E}
-    {m : MachineData} (T : TailPre c a2 a3 v32 s m) (hroom : Room ρ s 1 1) {P : TailIx} {regs : List (Reg64 × Sym)}
+    {m : MachineData} (T : TailPre c a2 a3 v32 s m) (hroom : Room ρ s 1) {P : TailIx} {regs : List (Reg64 × Sym)}
     {t : Nat}
     (hcg : (P.cg = 56 ∧ t = a3 ∧ regs = [(.r9, .un .trunc .W32 (.var 56))]) ∨
       (P.cg = 63 ∧ t = a2 ∧ regs = []))

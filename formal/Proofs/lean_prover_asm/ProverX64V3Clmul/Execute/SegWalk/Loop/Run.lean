@@ -243,39 +243,27 @@ theorem Pass.walk_err (pass : Pass c a s0) {e : ProverAsm.Model.Execute.ExecErro
     Walk (segInterp c.plan) c.stop a.x0 (.error e) :=
   pass.rel.2 _ (Walk.fail pass.head pass.notReached hy)
 
-/-- **The room at the head of a pass**: for its hints' looks and its instruction, and the Keccak steps' list is short, if the run needs it. -/
+/-- **The room at the head of a pass**, for its instruction, and the Keccak steps' list is short, if the run needs it. -/
 theorem Pass.roomAt [Kraken.Labels] {E : RunCfg} (pass : Pass c a s0) (hCI : CallIn E c a) :
-    Room E s0.mem (c.plan.readsAt s0.r.pc + 6) 64 ∧ (AnyStop E ∨ s0.ks.size ≤ maxSteps) :=
+    Room E s0.mem 64 ∧ (AnyStop E ∨ s0.ks.size ≤ maxSteps) :=
   ⟨hCI.room.imp_right fun h ↦ (h _ pass.rel.1 pass.head pass.lim).1, hCI.room.imp_right fun h ↦ (h _ pass.rel.1 pass.head pass.lim).2⟩
 
-/-- **A list of hints uses the room of its looks.** -/
-theorem hints_room : ∀ (l : List (RHint × Nat)) {r r1 : Run} {s s1 : SegMem GPow} {n k : Nat},
-    ProverAsm.Model.Segments.RoomIn s (n + (l.map fun x ↦ x.1.reads).sum) k → l.foldlM hintStepS r s = .ok (r1, s1) →
-    ProverAsm.Model.Segments.RoomIn s1 n k
-  | [], _, _, _, _, _, _, h, hr => by
+/-- **A list of hints keeps the room.** -/
+theorem hints_room : ∀ (l : List (RHint × Nat)) {r r1 : Run} {s s1 : SegMem GPow} {k : Nat},
+    ProverAsm.Model.Segments.RoomIn s k → l.foldlM hintStepS r s = .ok (r1, s1) →
+    ProverAsm.Model.Segments.RoomIn s1 k
+  | [], _, _, _, _, _, h, hr => by
     rw [List.foldlM_nil] at hr
     change Except.ok (_, _) = _ at hr
     cases hr
     exact h
-  | x :: l, r, _, s, _, n, k, h, hr => by
+  | x :: l, r, _, s, _, k, h, hr => by
     rw [List.foldlM_cons, MachineM.bind_apply] at hr
     cases hx : hintStepS r x s with
     | error f => rw [hx] at hr; cases hr
     | ok p =>
       rw [hx] at hr
-      have h' : ProverAsm.Model.Segments.RoomIn s (n + (l.map fun x ↦ x.1.reads).sum + x.1.reads) k :=
-        h.mono (by rw [List.map_cons, List.sum_cons]; omega) (Nat.le_refl _)
-      exact hints_room l (h'.hint (r₁ := p.1) (t := p.2) hx) hr
-
-/-- **The room at the `i`th hint of a list**, the hints before it run. -/
-theorem hint_room {l : List (RHint × Nat)} {i : Nat} (hi : i < l.length) {r r1 : Run} {s s1 : SegMem GPow} {k : Nat}
-    (h : ProverAsm.Model.Segments.RoomIn s ((l.map fun x ↦ x.1.reads).sum + 6) k) (hup : hintsUpTo l i r s = .ok (r1, s1)) :
-    ProverAsm.Model.Segments.RoomIn s1 (l[i].1.reads + 6) k := by
-  refine hints_room (l.take i) (h.mono ?_ (Nat.le_refl _)) hup
-  have e : l.take i ++ l[i] :: l.drop (i + 1) = l := by rw [← List.drop_eq_getElem_cons hi, List.take_append_drop]
-  have e := congrArg (fun l ↦ (List.map (fun x : RHint × Nat ↦ x.1.reads) l).sum) e
-  simp only [List.map_append, List.map_cons, List.sum_append, List.sum_cons] at e
-  omega
+      exact hints_room l (h.hint (r₁ := p.1) (t := p.2) hx) hr
 
 end Pass
 
@@ -387,11 +375,7 @@ theorem hint_step (hok : ∀ t : Fin 16, HintOk E K LK rt S t) (hpl : Placed Seg
   have hown : s.mem.seg.own = a.x0.2.2.1.own := (hintsUpTo_grows hup).1.trans pass.own
   have hregs := hintsUpTo_regs hup
   have hM : MemOk a s.r s.mem := pass.mem.hints hup
-  have hroom : Room E s.mem (h.reads + 6) 64 := (pass.roomAt hCI).1.imp_right fun hr ↦ by
-    have hr' : ProverAsm.Model.Segments.RoomIn s0.mem ((l.hints.map fun x ↦ x.1.reads).sum + 6) 64 := by
-      rw [← hintsAt_of hl]; exact hr
-    have := hint_room hi hr' hup
-    rwa [hh] at this
+  have hroom : Room E s.mem 64 := (pass.roomAt hCI).1.imp_right (hints_room _ · hup)
   refine (hok ⟨hintTag h, hintTag_lt h⟩ k hpl c s i l.hints.length _ _ h sid st.data hc rfl
     pre (hCI.loopIn pre.on acc.toAcc hM) hroom).monoR fun st' hpost ↦ ?_
   rcases hpost with ⟨hkeep, ⟨hpc', s', hon', hstp, hrun, hks', hrows', hold⟩ |
@@ -481,10 +465,10 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk E K LK rt S t) (hpl : Placed Segments
       hroom.mono (by have := three_le_cellBumps; omega), hsteps ▸ hcounts _,
       by have := pre.on.held.plan.fits; have := pre.pcLt; omega,
       hroom.mono (Nat.le_add_left _ _)⟩
-  have hroomE : Room E s.mem 6 64 := (pass.roomAt hCI).1.imp_right fun hr ↦ by
-    have h1 : ProverAsm.Model.Segments.RoomIn m1 6 64 := hints_room _ (hr.mono (Nat.le_of_eq (Nat.add_comm _ _)) (Nat.le_refl _)) hf
+  have hroomE : Room E s.mem 64 := (pass.roomAt hCI).1.imp_right fun hr ↦ by
+    have h1 : ProverAsm.Model.Segments.RoomIn m1 64 := hints_room _ hr hf
     rw [hm]
-    refine h1.uses (n := 6) (k := 0) (r := 64) (j := 0) ?_
+    refine h1.uses (r := 64) (j := 0) ?_
     unfold SegMem.gGrow
     split
     · exact .refl _

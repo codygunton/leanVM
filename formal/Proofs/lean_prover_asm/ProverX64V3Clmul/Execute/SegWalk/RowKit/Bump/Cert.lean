@@ -31,7 +31,7 @@ variable [Host] {E : RunCfg} {k : Nat} {r : RC} {c : Nat} {D : List (Nat × Nat 
 namespace RC
 
 /-- **What the piece takes of the run**, from the handler's entry; `hroom`: the segment's lists have room. -/
-theorem Pre.hin (P : r.Pre) (hI : HIn E r.c.toHCtx) (hr : SegMem.SameRanges r.c.s r.s) (hroom : Room E r.s 1 1) : HIn E r.ctx :=
+theorem Pre.hin (P : r.Pre) (hI : HIn E r.c.toHCtx) (hr : SegMem.SameRanges r.c.s r.s) (hroom : Room E r.s 1) : HIn E r.ctx :=
   hI.of_segStep P.op.toPieceCore P.step hr hroom
 
 /-- A cut without a region of its own. -/

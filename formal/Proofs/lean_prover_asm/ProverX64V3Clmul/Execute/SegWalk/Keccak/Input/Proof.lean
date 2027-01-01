@@ -46,7 +46,7 @@ theorem old_mem (P : LanesPre c la hk ks) {i : Nat} (hi : i < lanesBytes * ks.si
 theorem input_via (hpl : KOn ρ k c la) (hIn : KeccakInputE ρ c.rt c.S)
     (hlanes : AnyStop ρ ∨ ks.size ≤ ProverAsm.Model.Execute.maxSteps) (hF20 : KeccakFaultE ρ c.rt c.S) (hGrow : GrowOneE ρ lanesGrowOneSym 200 8 c.rt c.S)
     {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : LeanVM.Semantics.KeccakFlags} {reads : List (LeanVM.Parameters.K × LeanVM.Parameters.K)} {cs : List Nat}
-    {s : SegMem GPow} {m : MachineData} (Pr : Pre c mo tail b8 cap out x flags la hk ks) (M : ReadsDone c la hk out reads cs s m) (hrm : Room ρ s 1 1) :
+    {s : SegMem GPow} {m : MachineData} (Pr : Pre c mo tail b8 cap out x flags la hk ks) (M : ReadsDone c la hk out reads cs s m) (hrm : Room ρ s 1) :
     Runtime.Via ρ.tr ρ.Stp (AtIn k flags m.dmem) (fun st ↦
         (st.pc = Host.addrOf (k + 5769) ∧ ∃ lanes, ProverAsm.Model.Execute.keccakInputOf flags reads = some lanes ∧
           Rounds c la hk ks lanes out (cs, (keccakFill flags reads).lane) s lanes st.data) ∨

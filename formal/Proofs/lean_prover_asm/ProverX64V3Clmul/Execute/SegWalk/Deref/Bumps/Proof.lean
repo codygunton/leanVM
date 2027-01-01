@@ -163,10 +163,10 @@ theorem bumpsRow_eq (s : SegMem GPow) (a2 a3 : Nat) : bumpsRow s a2 a3 = (sB (sB
   rfl
 
 /-- **Room after the first bump, and after both.** -/
-theorem bumps_room {E : RunCfg} {s : SegMem GPow} (hroom : Room E s 1 3) {a2 a3 : Nat} (h2 : a2 < ProverAsm.Model.Execute.maxCells) (h3 : a3 < ProverAsm.Model.Execute.maxCells) :
-    Room E (sB s a2) 1 1 ∧ Room E (sB (sB s a2) a3) 1 1 :=
-  ⟨(hroom.uses (n := 1) (k := 0) (r := 2) (j := 1) (.bump s h2)).mono (by decide) (by decide),
-    hroom.uses (n := 1) (k := 0) (r := 1) (j := 2) ((ProverAsm.Model.Segments.Uses.bump s h2).trans (.bump _ h3))⟩
+theorem bumps_room {E : RunCfg} {s : SegMem GPow} (hroom : Room E s 3) {a2 a3 : Nat} (h2 : a2 < ProverAsm.Model.Execute.maxCells) (h3 : a3 < ProverAsm.Model.Execute.maxCells) :
+    Room E (sB s a2) 1 ∧ Room E (sB (sB s a2) a3) 1 :=
+  ⟨(hroom.uses (r := 2) (j := 1) (.bump s h2)).mono (by decide),
+    hroom.uses (r := 1) (j := 2) ((ProverAsm.Model.Segments.Uses.bump s h2).trans (.bump _ h3))⟩
 
 /-- **The back edge, on the handler's own terms**: the context `c` and the machine `S` before the row, by equations. -/
 theorem end_next_of {r : DC} {c : OpCtx} {S : SegMem GPow} (P : r.Pre) (hc : r.c = c) (hfw : r.fw = fw c) (ht : r.t = 3) (hS : r.sD = S)
@@ -184,7 +184,7 @@ theorem rowDC_sD [Kraken.Labels] (r : RC) (S : SegMem GPow) {d d' : MachineData}
 /-- **From the second bump's end to the row's** (9534): the counts at `160`, `64` and `32`, the row of table `3`. -/
 theorem bumps_row {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hp : Placed code k) {c : OpCtx} (hI : HIn E c.toHCtx) (hC : BumpsCallees E c.rt c.S)
     (hop : OpPre c) (hpc1 : c.pc + 1 < 2 ^ 32) (hrl : c.s.seg.rows 3 < 2 ^ 32) (hcn : c.cnt < 2 ^ 32) (hfit0 : CountsFit 3 c.s)
-    {a2 a3 : Nat} {s : SegMem GPow} {m : MachineData} (hpre : BumpsPre c a2 a3 s m) (hrm3 : Room E (sB (sB s a2) a3) 1 1)
+    {a2 a3 : Nat} {s : SegMem GPow} {m : MachineData} (hpre : BumpsPre c a2 a3 s m) (hrm3 : Room E (sB (sB s a2) a3) 1)
     {σ : RtState} {h : SegHdrs} {tb : Option GPowHdr} (B : (rc c s m σ h tb).BPre a2) {g1 : Nat → BitVec 64} {d1 : MachineData} {pc1 : Int64}
     (hA1 : (rc c s m σ h tb).At k tag ((rc c s m σ h tb).qTag a2) g1 ⟨d1, pc1⟩) {σc : RtState} {hc : SegHdrs} {tbc : Option GPowHdr}
     (B2 : ((rc c s m σ h tb).after (sB s a2) d1 σc hc tbc).BPre a3) {g2 : Nat → BitVec 64} {st : MachineState}
@@ -271,7 +271,7 @@ theorem bumps_spec {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hp : Placed code k) {
   have hr12 : reg m .r12 = BitVec.ofNat 64 a2 := ofNat_of_toNat hpre.r12
   have hr14 : reg m .r14 = BitVec.ofNat 64 (a2 + 1) := ofNat_of_toNat hpre.r14
   let r : RC := rc c s m σ h tb
-  have hIr : HIn E r.ctx := B.pre.hin hI hpre.ranges (hroom.mono (by decide) (by decide))
+  have hIr : HIn E r.ctx := B.pre.hin hI hpre.ranges (hroom.mono (by decide))
   refine (to_tag (r := r) hR hF hIr B hp hC.over hC.pend hW hlow hpre.a3W hpre.a3W48 hr12 hr14).bindR
     fun st h1 ↦ ?_
   rcases h1 with ⟨g1, hA1, hG1⟩ | h1

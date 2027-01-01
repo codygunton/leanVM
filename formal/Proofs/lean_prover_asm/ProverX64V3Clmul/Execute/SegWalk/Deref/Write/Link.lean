@@ -217,7 +217,7 @@ theorem lk_call (hF : E.Full) (hI : HIn E X.d) (hL : LinkE E X.d.rt X.d.S) (H : 
     SB.bounds hA hg hdf (Q := fun h ↦ h = h0) ⟨σ0, h0, tb0, hs0, rfl⟩ (SA.rsp_at hA hg) rfl hm hpc
     rfl hok hlim hcov hrsp
     (Pc := fun σ2 h2 tb2 m ↦ SegCallPre X.d.rt X.d.S σ2 (reg m .rdi) h2 X.d.s X.d.pg X.d.pgt
-      X.d.ga X.d.n X.d.gh tb2 m ∧ SegIn E X.d.S (reg m .rdi) h2 X.d.s X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh m ∧ Room E X.d.s 1 1)
+      X.d.ga X.d.n X.d.gh tb2 m ∧ SegIn E X.d.S (reg m .rdi) h2 X.d.s X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh m ∧ Room E X.d.s 1)
     (Qc := fun σ2 h2 tb2 m m' ↦ SegCallPost X.d.rt X.d.S σ2 (reg m .rdi) h2 X.d.s X.d.pg X.d.pgt
       X.d.ga X.d.n X.d.gh tb2 (X.d.s.link (u32Arg m .rsi) (u32Arg m .rdx)) (fun _ ↦ False)
       (fun _ _ ↦ True) m m')

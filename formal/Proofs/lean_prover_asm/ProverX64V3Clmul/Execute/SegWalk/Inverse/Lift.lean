@@ -76,7 +76,7 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
   have hOn : SegWalk.On E k (c.hctx s (hintAddr hp i) sid m) := ⟨hpl, hR, hF, hL.hctx hroom _ _, hL.at P.hintReads.2⟩
   show Eventually E.tr _ (⟨m, Host.addrOf (k + 310)⟩ : MachineState)
   have hsp : Spec E k (c.hctx s (hintAddr hp i) sid m) value dst :=
-    spec hOn (hroom.mono (show 2 ≤ 1 + 6 by decide) (by decide)) hE hO hG hSp hInv hIS P.toHandler P.locals2 hh
+    spec hOn (hroom.mono (by decide)) hE hO hG hSp hInv hIS P.toHandler P.locals2 hh
   refine Eventually.bindR hsp fun st hst ↦
     hint_post hR hL P (fw := fw (c.hctx s (hintAddr hp i) sid m)) (kept := kept) (by simp [kept])
       (fw_keep hnw s (hintAddr hp i) sid m) (exits := [9593]) (sc := [])

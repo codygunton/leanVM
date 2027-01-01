@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.OnEach
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceWay
 public import ProverX64V3Clmul.Execute.SegRun.Top.PassesOnPath
-public import ProverX64V3Clmul.Execute.SegRun.Top.LimitStops
+public import ProverX64V3Clmul.Execute.SegRun.Top.SegModes
 import ProverAsm.Heavy
 
 /-!

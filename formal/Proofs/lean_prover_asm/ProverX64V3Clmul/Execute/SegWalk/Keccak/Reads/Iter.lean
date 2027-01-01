@@ -281,7 +281,7 @@ theorem cellS_eval [Kraken.Labels] {env : Env} {j a : Nat} (h : env.vars (cellG 
 /-- **One read to its bump's end**: to `R0`, the piece rebased there, `bump(cells[i])`. -/
 theorem iter_tail (hp : Under ρ k c.toHCtx) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ Arith.Reads.RC.pendGrowLabel 8 4 c.rt c.S) {offs : List Nat}
-    (hcells : cellsE c.fp offs = .ok cells) (hroom : CountsFit cellBumps c.s) (hrm : Room ρ c.s 1 18)
+    (hcells : cellsE c.fp offs = .ok cells) (hroom : CountsFit cellBumps c.s) (hrm : Room ρ c.s 18)
     (hnb0 : c.s.seg.nbump = 0) (hi : i < 17) {m : MachineData} {σ : RtState} {h : SegHdrs}
     {tb : Option GPowHdr} {g : Nat → BitVec 64} {ms : MachineState}
     (L : Loop k c out cells i m σ h tb g ms) :
@@ -301,8 +301,8 @@ theorem iter_tail (hp : Under ρ k c.toHCtx) (hO : OverE ρ c.rt c.S)
       rw [st_nbump, hnb0]
       omega⟩
   obtain ⟨-, -, -, -, rR0, -, -, -, -, -, -, -, -, -, -, -, -, r15R0, -⟩ := rsp_read
-  have hrs : Room ρ (st cells c.s i) 1 1 :=
-    (hrm.mono le_rfl (by omega : 1 + i ≤ 18)).uses (n := 1) (k := 0) (r := 1) (j := i) (st_uses c.s hlt (by omega))
+  have hrs : Room ρ (st cells c.s i) 1 :=
+    (hrm.mono (by omega : 1 + i ≤ 18)).uses (r := 1) (j := i) (st_uses c.s hlt (by omega))
   have hU := Under.rc (r := rcOf c (st cells c.s i) m σ h tb) hp L.pre (st_ranges _ _ _) hrs
   refine (to_R0 B hU hO L.atE (v := g) (fun _ _ ↦ rfl)).bindR fun ms1 h1 ↦ ?_
   rcases h1 with ⟨g1, hA1⟩ | hs
@@ -337,7 +337,7 @@ theorem iter_tail (hp : Under ρ k c.toHCtx) (hO : OverE ρ c.rt c.S)
 
 /-- **From the bump's end to the next read**, or after the last to `D`: the limbs and the count
 stored; the piece rebased at the next read's `E`. -/
-theorem x_next (hp : Under ρ k c.toHCtx) (hi : i < 17) (hrs : Room ρ (st cells c.s i) 1 1) {m' : MachineData} {σ' : RtState}
+theorem x_next (hp : Under ρ k c.toHCtx) (hi : i < 17) (hrs : Room ρ (st cells c.s i) 1) {m' : MachineData} {σ' : RtState}
     {h' : SegHdrs} {tb' : Option GPowHdr}
     (B' : (rcOf c (copyM (st cells c.s i) (cells.getD i 0)) m' σ' h' tb').BPre (cells.getD i 0))
     {g gX : Nat → BitVec 64} {ms2 : MachineState}

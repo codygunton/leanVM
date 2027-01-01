@@ -115,7 +115,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegWalk.SitesFoot.at (H : HFrame c) {P :
 theorem _root_.ProverX64V3Clmul.Execute.SegWalk.On.atW (h : On ρ k c) {P : BitVec 64 → Prop} (hP : SitesFoot c P) {W : BitVec 64 → Prop} (hW : ∀ p, P p → ¬ W p) {S : Nat}
     {σ' : RtState} {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr} {m : MachineData}
     (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb W σ' h' s' tb' c.m0 m) (hr : SegMem.SameRanges c.s s')
-    (hroom : Room ρ s' 1 1) : On ρ k (c.at σ' h' s' tb' m) where
+    (hroom : Room ρ s' 1) : On ρ k (c.at σ' h' s' tb' m) where
   code := h.code
   ok := h.ok
   full := h.full

@@ -28,7 +28,7 @@ The facts are in four groups. Beside each: where it is shown at the prover's own
 - `CallFacts`, **the call of `segments::run`**: the entry's facts that the call keeps (`EntryPre`), the addresses of its objects (`Layout`), and the workers' reads (`KitImage`). They stand for the frozen `SegRunPre`, which the text asks at the
   entry only. Shown at each pass of the run (`pass_facts`).
 - **the run**. `WalkIn`: the stop names a stream of the run, and the lists are within the steps (`events_at_own`: at each walk of each pass). `LoopBy`: the lists and the counts are within the steps (`pass_facts`). `PoolRest`: the pool's state at the
-  entry (`OnceEntry.pool`; its bound on the threads too). `EventsRoom`: each segment has room for its events (`eventsRoom_of_fit`, from `eventsFit`, which is approved). `ShortTexts`: no text of 2^59 bytes (`shortTexts_of_few`, from
+  entry (`OnceEntry.pool`; its bound on the threads too). `ShortTexts`: no text of 2^59 bytes (`shortTexts_of_few`, from
   `RunCallTight`).
 
 At the launch (`launch_facts`): `IN_TASK` is clear, and the environment lets the dispatch write the pool's memory, or, with no pool, the dispatcher's scratch line too.
@@ -53,7 +53,7 @@ open ProverAsm.Contract.Prove.EntryImage (Image)
 open ProverAsm.Statement.TranscriptTier (Region VecHdr VecHdrAt InRegions)
 open ProverAsm.Model.Execute (Plan Mem Run WalkState ExecError walk Stop)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Segments (Prediction Arg SegOut RunSegs segMachine execDriver reach prep Walk SizesBy WalkRoom segInit segmentCount eventsFit)
+open ProverAsm.Model.Segments (Prediction Arg SegOut RunSegs segMachine execDriver reach prep Walk SizesBy segmentCount)
 open ProverAsm.Model.Trace (Emit)
 open LeanVM.Semantics (KeccakState)
 open ProverX64V3Clmul
@@ -139,7 +139,7 @@ def P06EventsFixed [Host] (fns : List (Kraken.Label × List Directive)) (rt : Ru
   (∀ (c : SegRun.Top.Ctx) (kw : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr)
     (st : MachineState) (ob : BitVec 64) (s' : WalkState GPow) (gs : List SegOut),
     c.rt = rt → c.σ0.tls 0 = tls → Placed SegmentsRun.code c.k → Placed ExecuteRunClosure0.code kw → CallFacts c → (∃ W, c.E = ExecOnce.topoEnv W) →
-    ShortTexts c → EventsRoom c.plan →
+    ShortTexts c →
     LaunchSeed c s t yp p n es bl own σ tb ob st → RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
     (∀ P l, WarmLaunch c P σ l tb (bl ++ own) st.data.dmem libcStack workerStack tls cell off → Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs c) st) ∧
     -- With no pool, under the conditions of the two setups: first the setup of the pool, or a stop inside it at an end with a name.
@@ -271,21 +271,21 @@ private theorem lin_fixed {c : SegRun.Top.Ctx} {s t yp : WalkState GPow} {p : Pr
 
 /-- The claims of the call `c` stop only at a failed allocation. -/
 private theorem claims_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : EventsLinked fns off) {c : SegRun.Top.Ctx} {kw Sd S : Nat} (hrt : c.rt = rt)
-    (hps : Placed ExecuteRunClosure0.code kw) (hroom : ClaimRoom' libcStack workerStack Sd S) (hs : ShortTexts c) (he : EventsRoom c.plan) :
+    (hps : Placed ExecuteRunClosure0.code kw) (hroom : ClaimRoom' libcStack workerStack Sd S) (hs : ShortTexts c) :
     Prep.ClaimRuns AllocationAbort c (Sd - SegRun.workerFrame) := by
   obtain ⟨⟨⟨hbud, -⟩, -⟩, -⟩ := hRC
   subst hrt
   obtain ⟨hroom, -⟩ := hroom
-  exact Prep.claimRuns_narrow hps (workerPlaced_of hF.worker hF.keccakPool hF.extra) (by omega) hF.table hs.1 hs.2 he
+  exact Prep.claimRuns_narrow hps (workerPlaced_of hF.worker hF.keccakPool hF.extra) (by omega) hF.table hs.1 hs.2
 
 /-- **The dispatch with the pool set up.** -/
 private theorem warm_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : EventsLinked fns off) {c : SegRun.Top.Ctx} {kw : Nat} {s t yp : WalkState GPow} {p : Prediction Arg}
     {n : Nat} {es : List Emit} {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} {ob : BitVec 64} {st : MachineState} {s' : WalkState GPow} {gs : List SegOut} (hrt : c.rt = rt)
-    (htls : c.σ0.tls 0 = tls) (hp : Placed SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code kw) (hC : CallFacts c) (hE : ∃ W, c.E = ExecOnce.topoEnv W) (ht : ShortTexts c) (he : EventsRoom c.plan)
+    (htls : c.σ0.tls 0 = tls) (hp : Placed SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code kw) (hC : CallFacts c) (hE : ∃ W, c.E = ExecOnce.topoEnv W) (ht : ShortTexts c)
     (hS : LaunchSeed c s t yp p n es bl own σ tb ob st) (hrun : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs))) {P : PoolPlace} {l : Nat → BitVec 64 × Nat}
     (W : WarmLaunch c P σ l tb (bl ++ own) st.data.dmem libcStack workerStack tls cell off) : Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs c) st := by
   obtain ⟨A, ⟨h1, h2, h3⟩, hclear, hw, hR, hroom⟩ := W
-  have hcl : Prep.ClaimRuns AllocationAbort c (P.Sd - SegRun.workerFrame) := claims_fixed hRC hF hrt hps hroom ht he
+  have hcl : Prep.ClaimRuns AllocationAbort c (P.Sd - SegRun.workerFrame) := claims_fixed hRC hF hrt hps hroom ht
   obtain ⟨pg, r, L⟩ := lin_fixed hC hS
   obtain ⟨W, hE⟩ := hE
   subst hrt h2 h3
@@ -309,14 +309,14 @@ open ProverAsm.Contract.Prove.EntryImage in
 private theorem cold_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off) {c : SegRun.Top.Ctx} {kw : Nat} {s t yp : WalkState GPow}
     {p : Prediction Arg} {n : Nat} {es : List Emit} {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} {ob : BitVec 64} {st : MachineState} {s' : WalkState GPow} {gs : List SegOut}
     (hrt : c.rt = rt) (htls : c.σ0.tls 0 = tls) (hp : Placed SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code kw) (hC : CallFacts c) (hE : ∃ W, c.E = ExecOnce.topoEnv W)
-    (ht : ShortTexts c) (he : EventsRoom c.plan) (hS : LaunchSeed c s t yp p n es bl own σ tb ob st)
+    (ht : ShortTexts c) (hS : LaunchSeed c s t yp p n es bl own σ tb ob st)
     (hrun : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs))) {I : Image} {line : BitVec 64 × Nat} {Sd kl : Nat}
     (Q : ColdLaunch c I line Sd σ tb (bl ++ own) st.data.dmem libcStack workerStack tls off) (hU : SetupConditions rt tls off kl StartRefused st) :
     Eventually (step1 Host.exe) (fun warm ↦ (AllocationAbort warm ∨ NamedSetupStop rt tls off kl StartRefused st warm) ∨
       ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs (c.rebase σ1 pn)) warm) st := by
   obtain ⟨C, held, hit, hW, hwr, hR, hroom⟩ := Q
   have hcl : ∀ (σ1 : RtState) (pn : List Region), Prep.ClaimRuns AllocationAbort (c.rebase σ1 pn) (Sd - SegRun.workerFrame) := fun σ1 pn ↦
-    claims_fixed (c := c.rebase σ1 pn) hRC hF hrt hps hroom ht he
+    claims_fixed (c := c.rebase σ1 pn) hRC hF hrt hps hroom ht
   obtain ⟨pg, r, L⟩ := lin_fixed hC hS
   obtain ⟨W, hE⟩ := hE
   have so := L.sofar
@@ -347,8 +347,8 @@ theorem p06_eventsFixed : P06EventsFixed fns rt libcStack workerStack tls cell o
   intro hRC hF hdk
   refine ⟨fun K S k hS hk σ plan prog x es stop bl tb b m r ks hw hin entry hpre ↦ WalkMem.walkMem_success hRC hF.keccakPool (fun b hb ↦ hF.worker.1 (walkMemCode_sub hb)) hF.worker.2 hS hk hw hin hpre,
     fun c s t v p n entry a1 a2 a3 a4 a5 a6 a7 a8 a9 ↦ launch_fixed hRC hF hdk a1 a2 a3 a4 a5 a6 a7 a8 a9,
-    fun c kw s t yp p n es bl own σ tb st ob s' gs a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ↦ ⟨fun P l W ↦ warm_fixed hRC hF a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 W, fun I line Sd kl Q hC ↦
-      cold_fixed hRC hF hdk a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 Q hC⟩⟩
+    fun c kw s t yp p n es bl own σ tb st ob s' gs a1 a2 a3 a4 a5 a6 a7 a8 a9 ↦ ⟨fun P l W ↦ warm_fixed hRC hF a1 a2 a3 a4 a5 a6 a7 a8 a9 W, fun I line Sd kl Q hC ↦
+      cold_fixed hRC hF hdk a1 a2 a3 a4 a5 a6 a7 a8 a9 Q hC⟩⟩
 
 /-! ## The facts at the prover's own call -/
 
@@ -356,12 +356,6 @@ omit [Host] in
 /-- **`WalkIn` at the first state of a program's run**, for the walk without a stop. -/
 theorem walkIn_seed {cp : ProverAsm.Model.Execute.Compiled} {wit : List (String × List (List LeanVM.Parameters.E))} {mf : Nat} {v0 v1 : LeanVM.Parameters.E} :
     WalkMem.WalkIn .never (ExecOnce.seedState cp wit mf v0 v1) := ⟨nofun, (loopBy_seed (cp := cp) (wit := wit) (mf := mf) (v0 := v0) (v1 := v1)).sizes⟩
-
-omit [Host] in
-/-- **`EventsRoom` from `eventsFit`**, for the plan of the program that `start` makes of a valid input whose run halts. -/
-theorem eventsRoom_of_fit {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {m1 : Mem GPow} {y : WalkState GPow} {es : List Emit} (hv : ProverAsm.Statement.ValidInput x)
-    (hsp : Shim.StartProgram x program) (hser : ProverAsm.Contract.Prove.SerialRun x program m1 y es) (hf : eventsFit x.adv = true) :
-    EventsRoom (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 := (runFits_start hv hsp hser hf).room
 
 /-- **`ShortTexts` for the kit of the prover's call** (`FewKit`, which `RunCallTight` gives). -/
 theorem shortTexts_of_few [WalkMem.SitesLaw] {c : SegRun.Top.Ctx} (h : FewKit c.K) : ShortTexts c := ⟨WalkMem.BareKit.short h.1, h.2⟩
@@ -418,7 +412,6 @@ end Frozen.P06
 
 #guard_axioms Frozen.P06.p06_eventsFixed
 #guard_axioms Frozen.P06.walkIn_seed
-#guard_axioms Frozen.P06.eventsRoom_of_fit
 #guard_axioms Frozen.P06.shortTexts_of_few
 #guard_axioms Frozen.P06.pass_facts
 #guard_axioms Frozen.P06.launch_facts

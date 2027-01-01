@@ -76,7 +76,7 @@ theorem rounds_leaf {out : Nat} {lanes a : KeccakState} {w : List Nat × UInt64}
 
 /-- **The test of the base** (6260): `fp + out` in range at 6768 (`BaseDone`), past `MAX_CELLS` at 6756, still `Rounds`; no stop on the way. -/
 theorem base_cut (hp : KOn ρ k c la) {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {lanes : KeccakState} {w : List Nat × UInt64}
-    {s : SegMem GPow} {m : MachineData} (P : Pre c mo tail b8 cap out x flags la hk ks) (R : Rounds c la hk ks lanes out w s (keccakF1600 lanes) m) (hrm : Room ρ s 1 1) :
+    {s : SegMem GPow} {m : MachineData} (P : Pre c mo tail b8 cap out x flags la hk ks) (R : Rounds c la hk ks lanes out w s (keccakF1600 lanes) m) (hrm : Room ρ s 1) :
     Eventually ρ.tr (fun st ↦ st.pc = Host.addrOf (k + if c.fp + out < maxCells then 6768 else 6756) ∧ Rounds c la hk ks lanes out w s (keccakF1600 lanes) st.data ∧
       (c.fp + out < maxCells → BaseDone c la hk ks lanes out w s (c.fp + out) st.data)) ⟨m, Host.addrOf (k + 6260)⟩ := by
   have H := P.toOpPre

@@ -87,7 +87,7 @@ theorem hintOk (hR : ρ.Ok) (hF : ρ.Full) (hE : ExecErrorNewE ρ rt (S - (walkF
   show Eventually ρ.tr _ (⟨m, Host.addrOf (k + 1076)⟩ : MachineState)
   have hsp : Spec ρ k (c.hctx s (hintAddr hp i) sid m) bits dst nbits floor :=
     spec (c := c.hctx s (hintAddr hp i) sid m) ⟨hpl, hR, hF, hI.hctx hroom _ _, hI.at P.hintReads.2⟩
-      (hroom.mono (show nbits + 2 ≤ nbits + ProverAsm.Model.Execute.destReads bits + 6 by omega) (by decide)) hE hO hG hSp hHB hI.cache P.toHandler P.locals2 hh hnb
+      (hroom.mono (by decide)) hE hO hG hSp hHB hI.cache P.toHandler P.locals2 hh hnb
   exact hint_post_hspec hR hI hpl P (fw_keep hnw s (hintAddr hp i) sid m)
     (log2Ceil_step s.r bits dst nbits floor sid s.mem) (fun _ hs' ↦ log2CeilM_keeps hs') hsp
 

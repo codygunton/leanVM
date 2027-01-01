@@ -9,8 +9,7 @@ import ProverAsm.Heavy
 /-!
 # The claims of a dispatch stop only at a failed allocation (x86-64)
 
-`launch_narrow`: what a claim of the segments' job needs for that (`SegJob.Narrow`), at 2006: the program has few bytes of names and lines, the call's reads have no long one (`hn`), and each segment's walk
-has room for its lists (`hw`).
+`launch_narrow`: what a claim of the segments' job needs for that (`SegJob.Narrow`), at 2006: the program has few bytes of names and lines, and the call's reads have no long one (`hn`).
 `claimRuns_narrow`: so the claims of each dispatch of the call run, with the stops `AllocAbort`.
 -/
 
@@ -20,7 +19,7 @@ open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region VecHdr)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Segments (Prediction Arg WalkRoom segInit)
+open ProverAsm.Model.Segments (Prediction Arg)
 open ProverX64V3Clmul.Hints (GPowHdr tableLabel)
 open ProverX64V3Clmul.Execute.WalkMem (ShortKit)
 open ProverX64V3Clmul.Runtime (AllocAbort)
@@ -32,8 +31,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n S : 
 
 /-- **At the launch.** -/
 theorem launch_narrow (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) (hb : ShortKit c.K)
-    (hn : SegWalk.NoLong c.K.reads)
-    (hw : ∀ (x : WalkState GPow) (p : Prediction Arg) (bs : List Nat) (i : Nat), WalkRoom c.plan (segInit x p bs i)) :
+    (hn : SegWalk.NoLong c.K.reads) :
     (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Narrow st.data.dmem where
   short prog hw := by
     obtain ⟨ph, hsh, -⟩ := L.launch.env.1.shared
@@ -41,13 +39,12 @@ theorem launch_narrow (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : L
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact (hb _ _ _ _ _ hsh).noLong
   names i hi := (L.keep.objs.names hs _ hH.run.streams i hi).few hn
-  walk i := hw _ _ _ i
 
 /-- **The claims' runs of each dispatch**, from the callees' placed code. -/
 theorem claimRuns_narrow {ks : Nat} (hps : Placed ExecuteRunClosure0.code ks) (W : WorkerPlaced) (hS : c.rt.budget + 6128 ≤ S) (hal : (addrOf tableLabel).toNat % 8 = 0)
-    (hb : ShortKit c.K) (hn : SegWalk.NoLong c.K.reads) (hw : ∀ (x : WalkState GPow) (p : Prediction Arg) (bs : List Nat) (i : Nat), WalkRoom c.plan (segInit x p bs i)) : ClaimRuns AllocAbort c S := by
+    (hb : ShortKit c.K) (hn : SegWalk.NoLong c.K.reads) : ClaimRuns AllocAbort c S := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ L hH hR A hSd hdr hro _ hs'
-  exact launch_runs_at (fun _ h ↦ h) (.inr (launch_narrow L hH hb hn hw)) (fun _ _ hpc hr ⟨⟨l, hl, e⟩, h⟩ ↦ ⟨⟨l, hl, hpc.trans e⟩, h.of_eq hpc (congrArg (·.get64 .rdi) hr)⟩)
+  exact launch_runs_at (fun _ h ↦ h) (.inr (launch_narrow L hH hb hn)) (fun _ _ hpc hr ⟨⟨l, hl, e⟩, h⟩ ↦ ⟨⟨l, hl, hpc.trans e⟩, h.of_eq hpc (congrArg (·.get64 .rdi) hr)⟩)
     hps L hH hR A hSd (by omega) hdr hro hal (claim_callees_at (fun _ h ↦ h) W hS L hH hR) hs'
 
 end

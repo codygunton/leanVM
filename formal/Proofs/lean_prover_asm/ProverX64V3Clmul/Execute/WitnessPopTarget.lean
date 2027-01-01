@@ -97,7 +97,7 @@ def WitnessPopCuts [Host] (K : WalkMem.MemWalkKit) (rt : Runtime) (S T : Nat) : 
   ∀ (reads : BitVec 64 → Prop) (Ent : DataMem → BitVec 64 × Nat → Option (Array (List E)) → Prop), OnClaims rt T fun E ↦
     ∀ k (w : SegWalk.Loop.Ctx) (s : SegWalk.Loop.LS) i n hp sp h sid (st : MachineState) b m heap len stream,
     Placed SegmentsSegment.code k → w.Is (SegWalk.Kit.workerKit reads Ent) SegWalk.Kit.loopKit E.rt T → SegWalk.Loop.HintPre w s i n hp sp h sid st.data →
-    SegWalk.Loop.LoopIn E w s st.data → SegWalk.Room E s.mem (h.reads + 6) 64 → st.pc = Host.addrOf (k + SegWalk.Loop.hintEntry (WalkMem.hintTag h)) →
+    SegWalk.Loop.LoopIn E w s st.data → SegWalk.Room E s.mem 64 → st.pc = Host.addrOf (k + SegWalk.Loop.hintEntry (WalkMem.hintTag h)) →
     (if heap then ∃ name p lo, h = .witnessHeap name p lo len else ∃ name o, h = .witnessStack name o len) →
     witnessSegmentDestination s.mem s.r h = some (.ok (b, m)) → s.r.streams[sid]? = some stream →
     let a := s.hs.ptr + BitVec.ofNat 64 (40 * sid)
@@ -328,7 +328,7 @@ theorem segment_cuts [Host] {Q : RunCfg} {T : Nat} (hE : Q.Ok) (hF : Q.Full) (C 
     (reads : BitVec 64 → Prop) (Ent : DataMem → BitVec 64 × Nat → Option (Array (List E)) → Prop) (k : Nat) (w : SegWalk.Loop.Ctx) (s : SegWalk.Loop.LS) (i n : Nat) (hp sp : BitVec 64) (h : RHint)
     (sid : Nat) (st : MachineState) (b : Nat) (m : SegMem GPow) (heap : Bool) (len : Nat) (stream : Stream) (hpl : Placed SegmentsSegment.code k)
     (hIs : w.Is (SegWalk.Kit.workerKit reads Ent) SegWalk.Kit.loopKit Q.rt T) (P : SegWalk.Loop.HintPre w s i n hp sp h sid st.data) (hL : SegWalk.Loop.LoopIn Q w s st.data)
-    (hroom : SegWalk.Room Q s.mem (h.reads + 6) 64) (hpc : st.pc = Host.addrOf (k + SegWalk.Loop.hintEntry (WalkMem.hintTag h)))
+    (hroom : SegWalk.Room Q s.mem 64) (hpc : st.pc = Host.addrOf (k + SegWalk.Loop.hintEntry (WalkMem.hintTag h)))
     (hh : if heap then ∃ name p lo, h = .witnessHeap name p lo len else ∃ name o, h = .witnessStack name o len)
     (hd : witnessSegmentDestination s.mem s.r h = some (.ok (b, m))) (hx : s.r.streams[sid]? = some stream) :
     Eventually Q.tr (fun before ↦ Q.Stp before ∨
@@ -363,12 +363,12 @@ theorem segment_cuts [Host] {Q : RunCfg} {T : Nat} (hE : Q.Ok) (hF : Q.Full) (C 
     obtain ⟨hlt, kk, hhb, hle, rfl⟩ := seg_dest_heap hd
     have hst : (⟨st.data, Host.addrOf (k + 582)⟩ : MachineState) = st := by rw [show Host.addrOf (k + 582) = st.pc from hpc.symm]
     have hHint : SegWalk.WitnessHeap.HintAt st.data.dmem (SegWalk.Loop.hintAddr hp i) p o len := w.LK.hintAt_witnessHeap _ _ _ _ _ _ P.hint.2
-    have hroom1 : SegWalk.Room Q s.mem 2 1 := hroom.mono (Nat.le_trans (by decide : 2 ≤ 6) (Nat.le_add_left 6 _)) (by decide)
+    have hroom1 : SegWalk.Room Q s.mem 1 := hroom.mono (by decide)
     rw [← hst]
     refine SegWalk.WitnessHeap.to_chk hW C.errNew hL.cache C.heapBase H hHint (fun hno ↦ absurd ⟨hlt, kk, m, hhb, hle⟩ hno) (fun _ h ↦ .inl h) fun g st0 kk' s1 hl _ hhb' hA ↦ ?_
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj (hhb.symm.trans hhb'))
     have hcuts := SegWalk.WitnessStack.pop_cuts hW C.errNew C.over C.event C.spread C.pop C.popStack C.popFail H hsid SegWalk.WitnessHeap.popCode SegWalk.WitnessHeap.popCode_cut
-      SegWalk.WitnessHeap.loopCode rfl (SegWalk.ObsKit.heapBase_ranges hhb) (hroom1.uses (n := 1) (r := 1) (j := 0) (SegWalk.heapBase_uses hhb)) hl (F := SegWalk.WitnessHeap.fw _) (fun _ h ↦ .inl h)
+      SegWalk.WitnessHeap.loopCode rfl (SegWalk.ObsKit.heapBase_ranges hhb) (hroom1.uses (r := 1) (j := 0) (SegWalk.heapBase_uses hhb)) hl (F := SegWalk.WitnessHeap.fw _) (fun _ h ↦ .inl h)
       (fun _ _ _ hsid hg h hp ↦ SegWalk.WitnessHeap.dirty_fw H rfl (Or.inr ⟨rfl, hsid⟩) rfl hg h hp) hA
     exact seg_words (c := w.hctx s (SegWalk.Loop.hintAddr hp i) sid st.data) (heap := true) hx
       (fun _ h ↦ seg_at (i := 626) (by decide +kernel) (by decide +kernel) h) (fun _ h ↦ seg_at (i := 626) (by decide +kernel) (by decide +kernel) h)

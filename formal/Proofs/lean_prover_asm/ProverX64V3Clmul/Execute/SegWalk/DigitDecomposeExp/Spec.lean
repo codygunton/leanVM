@@ -68,11 +68,11 @@ theorem opre (H : HandlerPre c) (hl2 : HintLocals2 c.m0.dmem c.R c.prog c.pc)
   nLe := by decide
 
 /-- **The start uses the room of one look at most.** -/
-theorem startOf_room {fp st n r : Nat} {s s1 : SegMem GPow} (h : Room ρ s (n + 1) r) (hs : startOf fp start startCell s = .ok (st, s1)) : Room ρ s1 n r := by
+theorem startOf_room {fp st n r : Nat} {s s1 : SegMem GPow} (h : Room ρ s r) (hs : startOf fp start startCell s = .ok (st, s1)) : Room ρ s1 r := by
   cases startCell with
   | none =>
     simp only [startOf, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hs
-    exact hs.2 ▸ h.mono (Nat.le_succ n) (Nat.le_refl r)
+    exact hs.2 ▸ h
   | some cs =>
     unfold startOf at hs
     rcases hc : cellAt fp cs with f | c
@@ -86,7 +86,7 @@ theorem startOf_room {fp st n r : Nat} {s s1 : SegMem GPow} (h : Room ρ s (n + 
 
 /-- **`DigitDecomposeExp`'s contract**, its code placed at `k`: from its entry (directive 347),
 `PutEach.HSpec` of `digitDecomposeExpM`. -/
-theorem spec (hp : On ρ k c) (hroom : Room ρ c.s 4 1) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
+theorem spec (hp : On ρ k c) (hroom : Room ρ c.s 1) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S)
     (hSp : SpreadE ρ c.rt c.S) (hHB : HeapBaseE ρ c.rt c.S) (hcs : CacheSound c.s) (hD : BoundedDlogE ρ c.rt c.S) (H : HandlerPre c) (hl2 : HintLocals2 c.m0.dmem c.R c.prog c.pc)

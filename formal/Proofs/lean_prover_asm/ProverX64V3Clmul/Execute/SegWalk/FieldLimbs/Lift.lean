@@ -78,7 +78,7 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
   show Eventually E.tr _ (⟨m, Host.addrOf (k + 843)⟩ : MachineState)
   exact hint_post_hspec hR hL hpl P (fw_keep hnw s (hintAddr hp i) sid m)
     (fieldLimbs_step _ _ _ _ _ _) (fun _ hs' ↦ fieldLimbsM_keeps hs')
-    (spec hOn (hroom.mono (Nat.le_trans (by decide : 2 ≤ 6) (Nat.le_add_left 6 _)) (by decide)) hE hO hG hSp P.toHandler P.locals2 hh P.wf)
+    (spec hOn (hroom.mono (by decide)) hE hO hG hSp P.toHandler P.locals2 hh P.wf)
 
 end
 

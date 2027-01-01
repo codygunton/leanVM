@@ -78,7 +78,7 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
       · exact exit_9580 hR hpl
       · exact exit_9593 hR hpl)
     (AllocKit.frames_step _ _ _ _ _ _ _ _) (fun _ _ h ↦ framesE_keeps h)
-    (frames_spec hOn (hroom.mono (show 2 ≤ 1 + 6 by decide) (by decide)) hE hI hL.cache hO hG hSp hFd Pre hh)
+    (frames_spec hOn (hroom.mono (by decide)) hE hI hL.cache hO hG hSp hFd Pre hh)
 
 end
 

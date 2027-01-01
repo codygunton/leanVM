@@ -19,7 +19,7 @@ public section
 variable {T : Type} (s : SegMem T)
 
 /-- **A row** turns the pending counts into as many fixups. -/
-theorem row_uses (n : Nat) : Uses 0 0 s (s.row n) :=
+theorem row_uses (n : Nat) : Uses 0 s (s.row n) :=
   ⟨.of_same rfl fun _ ↦ id, SegMem.step_of rfl rfl rfl rfl rfl rfl rfl, by
     show (s.seg.fixups ++ s.seg.pending.map _).size + (#[] : Array (Nat × Nat)).size ≤ _
     rw [Array.size_append, Array.size_map]
@@ -28,7 +28,7 @@ theorem row_uses (n : Nat) : Uses 0 0 s (s.row n) :=
 variable [SharedGPowTable T]
 
 /-- **A logarithm** changes the cache alone. -/
-theorem gLogBelow_uses (x : K) (b : Nat) : Uses 0 0 s (s.gLogBelow x b).2 := by
+theorem gLogBelow_uses (x : K) (b : Nat) : Uses 0 s (s.gLogBelow x b).2 := by
   unfold SegMem.gLogBelow
   split
   · exact .refl s
@@ -39,14 +39,14 @@ theorem gLogBelow_uses (x : K) (b : Nat) : Uses 0 0 s (s.gLogBelow x b).2 := by
 variable [ProverAsm.Model.Execute.GPowTable T]
 
 /-- `g_note` changes the cache, or gives the segment up. -/
-theorem gNote_uses (k : Nat) : Uses 0 0 s (s.gNote k) := by
+theorem gNote_uses (k : Nat) : Uses 0 s (s.gNote k) := by
   unfold SegMem.gNote
   split
   · exact ⟨.of_same rfl fun _ ↦ id, SegMem.step_of rfl rfl rfl rfl rfl rfl rfl, Nat.le_refl s.counted, fun _ ↦ Nat.le_refl _, id⟩
   · exact .abandon s
 
 /-- A cached g-power, or the segment given up. -/
-theorem gPow_uses (k : Nat) : Uses 0 0 s (s.gPow k).2 := by
+theorem gPow_uses (k : Nat) : Uses 0 s (s.gPow k).2 := by
   unfold SegMem.gPow
   split
   · exact .refl s

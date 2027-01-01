@@ -90,7 +90,7 @@ theorem faultCalls_full [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {μ : C
     have r2 := F'.room
     have hlib : LibSpecs c.rt c.rt.budget := by rw [k0, a2]; exact .of_contracts hR
     have hb : SegRun.Top.Merge.BareMerge c := ⟨WalkMem.BareKit.short hkit.1, WalkMem.memConflictBareHole_of_lib c2.merge.mem hlib (by omega), WalkMem.memSpreadBareHole_of_lib c2.merge.mem hlib (by omega)⟩
-    exact ⟨SegRun.Top.Prep.claimRuns_narrow hcl F'.code F'.claimRoom F'.table (WalkMem.BareKit.short hkit.1) hkit.2 (k2.trans f2 ▸ walkRoom_start hv A.made hfit), hab _, fun _ h ↦ hab _ (h.abort And.right), fun h ↦ hab _ (h.abort fun h ↦ h.2 hb)⟩
+    exact ⟨SegRun.Top.Prep.claimRuns_narrow hcl F'.code F'.claimRoom F'.table (WalkMem.BareKit.short hkit.1) hkit.2, hab _, fun _ h ↦ hab _ (h.abort And.right), fun h ↦ hab _ (h.abort fun h ↦ h.2 hb)⟩
   · -- `walk::<Mem>` with the steps' `Vec`, and with no overflow, as the kit's names are short
     have few : WalkMem.WalkMemSpecLanesIf (¬ SegWalk.NoLong c.K.reads) c.K c.rt c.S := by
       rw [k0, a2, k1, a3]

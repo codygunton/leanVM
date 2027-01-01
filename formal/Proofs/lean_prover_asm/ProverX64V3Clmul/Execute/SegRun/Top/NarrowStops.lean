@@ -37,7 +37,7 @@ theorem KitStops.narrow [WalkMem.SitesLaw] {rt : Runtime} {off Sc : Nat} {plan :
     have h1 := F.claimRoom
     have h2 := F.room
     omega
-  exact ⟨Prep.claimRuns_narrow hps F.code F.claimRoom F.table hb.short hn hf.room, .narrow L ⟨hb.short, WalkMem.memConflictBareHole_of_lib hp.mem hR (by omega), WalkMem.memSpreadBareHole_of_lib hp.mem hR hS⟩ (fun _ ↦ hf.noErr _ _) hst⟩
+  exact ⟨Prep.claimRuns_narrow hps F.code F.claimRoom F.table hb.short hn, .narrow L ⟨hb.short, WalkMem.memConflictBareHole_of_lib hp.mem hR (by omega), WalkMem.memSpreadBareHole_of_lib hp.mem hR hS⟩ (fun _ ↦ hf.noErr _ _) hst⟩
 
 theorem ClaimStops.narrow (hst : ∀ st, AllocAbort st → Stp st) : ClaimStops AllocAbort Stp := ⟨Prep.allocAbort_ok, fun _ h ↦ h, hst⟩
 

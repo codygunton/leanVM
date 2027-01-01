@@ -72,7 +72,7 @@ theorem step_trans (H : HFrame c) {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GP
 
 /-- **From `vIn`**: the inverse and the put, to the next hint with `HandlerNext`, or a stop
 entry. -/
-theorem from_vIn (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hO : OverE ρ c.rt c.S)
+theorem from_vIn (hp : On ρ k c) (hroom : Room ρ c.s 1) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S)
     (hInv : InvE ρ) (hS : Field.Inv.invStack ≤ c.S)
@@ -87,7 +87,7 @@ theorem from_vIn (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hO : OverE ρ c.rt 
   obtain ⟨⟨⟨hg, hdf, σ1, h1, tb1, hsW, -⟩, hw⟩, h49⟩ := hA.p
   have HL := lpre H ht
   have hsr : SegMem.SameRanges c.s (so (X c value dst)) := SegMem.observe_ranges _ _
-  have hroom1 : Room ρ (so (X c value dst)) 1 1 := hroom.uses (n := 1) (k := 1) (r := 1) (j := 0) (ProverAsm.Model.Segments.Uses.observe c.s (c.fp + value))
+  have hroom1 : Room ρ (so (X c value dst)) 1 := hroom.uses (r := 1) (j := 0) (ProverAsm.Model.Segments.Uses.observe c.s (c.fp + value))
   have hs1 : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ1 h1
       (so (X c value dst)) tb1 c.m0 st.data :=
     hsW.mono fun _ h ↦ ObsKit.wp_W H.toHFrame HL.frIn h
@@ -181,7 +181,7 @@ theorem from_vIn (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hO : OverE ρ c.rt 
 
 /-- **`Inverse`'s contract**, from the handler's precondition, the other copies of the program and
 the pc, the hint's fields and the callees' contracts; the segment's lists have room for its look and its store. -/
-theorem spec (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
+theorem spec (hp : On ρ k c) (hroom : Room ρ c.s 1) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S)
     (hInv : InvE ρ) (hS : Field.Inv.invStack ≤ c.S) (H : HandlerPre c)

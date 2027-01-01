@@ -136,7 +136,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHd
 theorem KOn.later (h : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) {S : Nat} {σ1 : RtState} {h1 : SegHdrs}
     {s : SegMem GPow} {tb1 : Option GPowHdr} {rb' : List Region} {m : MachineData}
     (hs : OpStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb (fun p ↦ c.W p ∨ InRange la 24 p) (rowBlocks c.rs ++ hk.block lanesBytes) σ1 h1 s tb1 rb' c.m0 m)
-    (hr : SegMem.SameRanges c.s s) (hrm : Room ρ s 1 1) : Under ρ k (RowKit.pctx c σ1 h1 s tb1 m) := by
+    (hr : SegMem.SameRanges c.s s) (hrm : Room ρ s 1) : Under ρ k (RowKit.pctx c σ1 h1 s tb1 m) := by
   obtain ⟨P, hP, hPr⟩ := hR.sites
   refine ⟨h.code, h.ok, h.full, h.hin.next rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hs.g hr.1 hr.reads hs.empty (fun d hd q hq ↦ ?_) hrm⟩
   have hoff : ∀ p, ¬ InRegions ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes) p →
@@ -151,7 +151,7 @@ theorem KOn.later (h : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: rowBl
 /-- **The bytes of the segment's machine at a later state** (`KOn.later` for a step of the machine alone). -/
 theorem KOn.at_step (h : KOn ρ k c la) (H : OpPre c) {S : Nat} {W : BitVec 64 → Prop} {σ1 : RtState} {h1 : SegHdrs} {s : SegMem GPow} {tb1 : Option GPowHdr}
     {m : MachineData} (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb W σ1 h1 s tb1 c.m0 m)
-    (hW : ∀ p, W p → c.W p) (hr : SegMem.SameRanges c.s s) (hrm : Room ρ s 1 1) : Under ρ k (RowKit.pctx c σ1 h1 s tb1 m) :=
+    (hW : ∀ p, W p → c.W p) (hr : SegMem.SameRanges c.s s) (hrm : Room ρ s 1) : Under ρ k (RowKit.pctx c σ1 h1 s tb1 m) :=
   ⟨h.code, h.ok, h.full, h.hin.of_segStep H.toPieceCore (hs.mono hW) hr hrm⟩
 
 /-- **A frame range of the handler is the run's.** -/

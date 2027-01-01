@@ -231,7 +231,7 @@ structure Hyp [Host] (ρ : RunCfg) (k : Nat) (r : RC) : Prop where
   placed : Placed ProverX64V3Clmul.Execute.SegmentsSegment.code k
   pre : r.Pre
   /-- Room for one more count after `read a`. -/
-  room2 : Room ρ (r.s.read r.aa).2.2 1 1
+  room2 : Room ρ (r.s.read r.aa).2.2 1
   over : OverE ρ r.c.rt r.c.S
   grow : GrowOneE ρ pendGrowLabel 8 4 r.c.rt r.c.S
 

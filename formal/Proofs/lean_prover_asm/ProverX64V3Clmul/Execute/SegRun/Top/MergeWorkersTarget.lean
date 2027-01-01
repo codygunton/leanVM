@@ -1,5 +1,5 @@
 import ProverX64V3Clmul.Execute.SegRun.Top.RanEnds
-import ProverX64V3Clmul.Execute.SegRun.Top.LimitStops
+import ProverX64V3Clmul.Execute.SegRun.Top.SegModes
 import ProverAsm.Heavy
 
 /-!

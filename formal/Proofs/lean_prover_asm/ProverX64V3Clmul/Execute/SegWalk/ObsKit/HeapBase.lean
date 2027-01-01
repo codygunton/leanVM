@@ -180,7 +180,7 @@ theorem heapBase_leaf {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E X.d) (h
     (hArsp : A.S.reg .rsp = some (.ptr 0 8)) (SB : Shape B [] os) (hBa : B.aliases = [])
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k X.d.m0 8 (Out X.d) NoH A P g st) {s' : SegMem GPow} {Q : SegHdrs → Prop}
-    (hP : PF X fr s' Q g st.data) (hso : s'.seg.own = X.d.s.seg.own) (hsr : SegMem.SameRanges X.d.s s') (hcs : CacheSound s') (hroom : Room E s' 1 1)
+    (hP : PF X fr s' Q g st.data) (hso : s'.seg.own = X.d.s.seg.own) (hsr : SegMem.SameRanges X.d.s s') (hcs : CacheSound s') (hroom : Room E s' 1)
     (hmapA : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
       2 ≤ r → ∀ i < n, (X.d.m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome)
     (h192 : ∃ n, (192, n) ∈ fr ∧ faultBytes ≤ n)
@@ -276,7 +276,7 @@ theorem heapBase_leaf {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E X.d) (h
     (Pc := fun σ2 h2 tb2 m ↦ ((SegCallPre X.d.rt X.d.S σ2 (reg m .rsi) h2 s' X.d.pg X.d.pgt X.d.ga
         X.d.n X.d.gh tb2 m ∧ SegOutOk σ2 m X.d.S (reg m .rsi) X.d.ga X.d.pgt X.d.n X.d.pg h2 X.d.gh
           s'.mem.g tb2 (reg m .rdi) faultBytes) ∧ SegIn E X.d.S (reg m .rsi) h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh m ∧
-          Owns E (InRange (reg m .rdi) faultBytes) ∧ CacheSound s' ∧ Room E s' 1 1) ∧
+          Owns E (InRange (reg m .rdi) faultBytes) ∧ CacheSound s' ∧ Room E s' 1) ∧
       reg m .rsi = X.d.sa ∧ u32Arg m .rdx = cell ∧ reg m .rdi = X.d.R + 192#64)
     (Qc := fun σ2 h2 tb2 m m' ↦
       let post (s'' : SegMem GPow) (ret : MachineData → Prop) :=

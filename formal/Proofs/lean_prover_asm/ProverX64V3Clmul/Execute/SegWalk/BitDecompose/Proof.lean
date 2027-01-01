@@ -26,7 +26,7 @@ public section
 
 /-- **`BitDecompose`'s contract** (`Spec`), its code placed at `k`. -/
 theorem spec [Host] {ρ : RunCfg} {k : Nat} {c : HCtx} {value : Nat} {bits : Exec.BitsDest} {nbits : Nat}
-    (hp : On ρ k c) (hroom : Room ρ c.s 3 1) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
+    (hp : On ρ k c) (hroom : Room ρ c.s 1) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S)
     (hSp : SpreadE ρ c.rt c.S) (hHB : HeapBaseE ρ c.rt c.S) (hcs : CacheSound c.s) (H : HandlerPre c)

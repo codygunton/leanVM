@@ -60,7 +60,7 @@ def OverE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
 def SpreadE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb (v : LeanVM.Parameters.E) (m : MachineData),
     (SegCallPre rt S σ (reg m .rdi) h s pg pgt ga n gh tb m ∧ SpreadArgs σ m S (reg m .rdi) ga pgt n pg h s gh tb v) ∧
-      SegIn E S (reg m .rdi) h s pg pgt ga n gh m ∧ Reads E (InRange (reg m .rdx) 24) ∧ Room E s 1 1 →
+      SegIn E S (reg m .rdi) h s pg pgt ga n gh m ∧ Reads E (InRange (reg m .rdx) 24) ∧ Room E s 1 →
     Eventually E.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       SegCallPost rt S σ (reg m .rdi) h s pg pgt ga n gh tb (s.spread (u32Arg m .rsi) v)
         (fun _ ↦ False) (fun _ _ ↦ True) m st.data) ∨ E.Stp st) ⟨m, Kraken.label! spreadLabel⟩
@@ -68,7 +68,7 @@ def SpreadE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
 /-- **`Segment::link`'s contract under the run `E`** (`LinkSpec`), the segment's lists with room. -/
 def LinkE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb, E.SpecStop (Kraken.label! linkLabel)
-    (fun m ↦ SegCallPre rt S σ (reg m .rdi) h s pg pgt ga n gh tb m ∧ SegIn E S (reg m .rdi) h s pg pgt ga n gh m ∧ Room E s 1 1)
+    (fun m ↦ SegCallPre rt S σ (reg m .rdi) h s pg pgt ga n gh tb m ∧ SegIn E S (reg m .rdi) h s pg pgt ga n gh m ∧ Room E s 1)
     (fun m m' ↦ SegCallPost rt S σ (reg m .rdi) h s pg pgt ga n gh tb
       (s.link (u32Arg m .rsi) (u32Arg m .rdx)) (fun _ ↦ False) (fun _ _ ↦ True) m m')
 
@@ -77,7 +77,7 @@ def HeapBaseE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb, E.SpecStop (Kraken.label! heapBaseLabel)
     (fun m ↦ (SegCallPre rt S σ (reg m .rsi) h s pg pgt ga n gh tb m ∧
       SegOutOk σ m S (reg m .rsi) ga pgt n pg h gh s.mem.g tb (reg m .rdi) faultBytes) ∧
-      SegIn E S (reg m .rsi) h s pg pgt ga n gh m ∧ Owns E (InRange (reg m .rdi) faultBytes) ∧ CacheSound s ∧ Room E s 1 1)
+      SegIn E S (reg m .rsi) h s pg pgt ga n gh m ∧ Owns E (InRange (reg m .rdi) faultBytes) ∧ CacheSound s ∧ Room E s 1)
     (fun m m' ↦
       let post (s' : SegMem GPow) (ret : MachineData → Prop) :=
         SegCallPost rt S σ (reg m .rsi) h s pg pgt ga n gh tb s' (InRange (reg m .rdi) faultBytes)
@@ -94,7 +94,7 @@ def ReadKE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
     (fun m ↦ (SegCallPre rt S σ (reg m .rsi) h s pg pgt ga n gh tb m ∧
       SegOutOk σ m S (reg m .rsi) ga pgt n pg h gh s.mem.g tb (reg m .rdi) faultBytes ∧
       s.seg.nbump + 1 < 2 ^ 8 ∧ (s.slot (u32Arg m .r8)).1.count + 1 < 2 ^ 32) ∧
-      SegIn E S (reg m .rsi) h s pg pgt ga n gh m ∧ Owns E (InRange (reg m .rdi) faultBytes) ∧ Room E s 1 1)
+      SegIn E S (reg m .rsi) h s pg pgt ga n gh m ∧ Owns E (InRange (reg m .rdi) faultBytes) ∧ Room E s 1)
     (fun m m' ↦ let r := s.read (u32Arg m .r8)
       SegCallPost rt S σ (reg m .rsi) h s pg pgt ga n gh tb r.2.2 (InRange (reg m .rdi) faultBytes)
         (fun _ m' ↦ match inK r.1 with

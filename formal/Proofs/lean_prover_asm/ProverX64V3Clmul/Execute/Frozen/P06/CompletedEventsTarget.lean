@@ -15,7 +15,7 @@ open ProverAsm.Contract.Prove.EntryImage (Image)
 open ProverAsm.Statement.TranscriptTier (Region VecHdr VecHdrAt InRegions)
 open ProverAsm.Model.Execute (Plan Mem Run WalkState ExecError walk Stop)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Segments (Prediction Arg SegOut RunSegs segMachine execDriver reach prep Walk SizesBy WalkRoom segInit segmentCount eventsFit)
+open ProverAsm.Model.Segments (Prediction Arg SegOut RunSegs segMachine execDriver reach prep Walk SizesBy segmentCount)
 open ProverAsm.Model.Trace (Emit)
 open LeanVM.Semantics (KeccakState)
 open ProverX64V3Clmul
@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy CallLib LaunchLib)
 
 **Premises**, each a fact that the machine code needs:
 - the linked file (`EventsLinked`): the placed bodies, alignments and the offset of `SCRATCH`; and the stack of a claim;
-- the bounds of the walk (`WalkIn`) and of the loop (`LoopBy`); the pool's state at the entry; room for each segment's events and no text of `2 ^ 59` bytes;
+- the bounds of the walk (`WalkIn`) and of the loop (`LoopBy`); the pool's state at the entry; no text of `2 ^ 59` bytes;
 - at the launch: `IN_TASK` is clear, and the call may write what its dispatch writes;
 - an environment that reads only `TOPOLOGY`. The code reads it, so a dispatch must not write it;
 - `LibDf`: only `bcmp` and the two setups are asked to return with the direction flag clear. That no step of the process sets it (`DfKept`) is not asked: it is false for a C library that copies backwards;
@@ -64,7 +64,7 @@ def completedEvents [Host] (fns : List (Kraken.Label × List Directive)) (rt : R
   (∀ (c : SegRun.Top.Ctx) (kw : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr)
     (st : MachineState) (ob : BitVec 64) (s' : WalkState GPow) (gs : List SegOut),
     c.rt = rt → c.σ0.tls 0 = tls → Placed SegmentsRun.code c.k → Placed ExecuteRunClosure0.code kw → CallFacts c → (∃ W, c.E = ExecOnce.topoEnv W) →
-    ShortTexts c → EventsRoom c.plan →
+    ShortTexts c →
     LaunchSeed c s t yp p n es bl own σ tb ob st → RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
     (∀ P l, WarmLaunch c P σ l tb (bl ++ own) st.data.dmem libcStack workerStack tls cell off → Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs c) st) ∧
     -- With no pool, under the conditions of the two setups: first the setup of the pool, or a stop inside it at an end with a name.

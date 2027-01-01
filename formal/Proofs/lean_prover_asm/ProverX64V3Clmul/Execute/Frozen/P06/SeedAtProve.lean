@@ -28,7 +28,7 @@ import ProverAsm.Heavy
 
 - the linked file and its image: `ListPlaced`, `MorePlaced`, the places of the code, `BuildRunLink`, `ExecLink`, `ExecOnlyAt`, `PathMaskAt`, `TABLES` not at the address 0;
 - the library and the stacks: `ProveLibraryDf`, and the bounds `h1` to `h3`; `HrkCallsOn`, on the calls of `r` that ask for random bytes; `GetenvDbgProfSpec`: `DBG_PROF` is not set, an approved limit;
-- the call: `LegalCall`, a valid input, a rate from 1 to 4, a statement whose executor halts; for the events `eventsFit`, an approved limit;
+- the call: `LegalCall`, a valid input, a rate from 1 to 4, a statement whose executor halts;
 - only for a process with no pool: `SetupConditions` at Prove's entry.
 
 It speaks of the setups that the runs from there call. No theorem gives it for a process.
@@ -43,7 +43,6 @@ open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced runCode)
 open ProverAsm.Model.End (HeapBlock)
 open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Execute (maxCells)
-open ProverAsm.Model.Segments (eventsFit)
 open ProverAsm.Runtime.Hrk (HrkCallsOn PathMaskAt Seen)
 open ProverAsm.Runtime.Spawn (StartRefused)
 open ProverAsm.Statement (Input ValidInput)
@@ -199,8 +198,6 @@ theorem seed_at_prove (Block : Type)
 /-- **Each clause of `P06EventsFixed` applies in each execution of the prover from its entry**, from a call of `execute_once` with segments on, at each pass; or in the place of this call stands a `BeforeOnce`. A call without segments has one walk only: there the first clause applies.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem events_at_prove (Block : Type)
-    -- An approved limit: each segment has room for its events.
-    (hf : eventsFit x.adv = true)
     -- The linked file and its image.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd) (hpl : Placed ExecuteExecuteOnce.code k)
     (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
@@ -219,7 +216,7 @@ theorem events_at_prove (Block : Type)
       ∃ p j, n ≤ j ∧ (NamedStop b tb off kl (r j) ∨ ∃ c, WalkMeets b.rt b.rt.budget c (firstState x p) .never (r j)) := by
   obtain ⟨n, ⟨hpc, p, bl0, σ0, m0, bl, seg, A⟩ | h⟩ := own_at_prove Block hl hm hp hcd L hlk hxo B hrule I hMx hρ hr h0 hL hmask hT0
   · cases seg with
-    | true => exact ⟨n, .inl (events_at_own hf hl hm hpl hks hke L B hge h1 h2 h3 hv hex hC A hr h0 (by rw [← hpc]))⟩
+    | true => exact ⟨n, .inl (events_at_own hl hm hpl hks hke L B hge h1 h2 h3 hv hex hC A hr h0 (by rw [← hpc]))⟩
     | false => exact ⟨n, .inr (.inr ⟨p, serial_at_own hl hm hpl hks hke L B hge h1 h2 h3 hv hex hC A hr h0 (by rw [← hpc])⟩)⟩
   · exact ⟨n, .inr (.inl h)⟩
 

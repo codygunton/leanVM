@@ -35,7 +35,7 @@ open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region VecHdr VecHdrAt InRegions)
 open ProverAsm.Model.Execute (Plan Mem Run WalkState ExecError walk Stop)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Segments (Prediction Arg SegOut RunSegs segMachine execDriver reach prep Walk SizesBy WalkRoom segInit)
+open ProverAsm.Model.Segments (Prediction Arg SegOut RunSegs segMachine execDriver reach prep Walk SizesBy)
 open ProverAsm.Model.Trace (Emit)
 open LeanVM.Semantics (KeccakState)
 open ProverX64V3Clmul
@@ -199,9 +199,6 @@ def RoomFor (libcStack Sd : Nat) : Prop := libcStack + 3168 + 160 + 2800 + SegRu
 /-- **The texts that a claim can print are short**: the program's names and lines, and each run of the call's shared reads. -/
 def ShortTexts [Kraken.Labels] (c : SegRun.Top.Ctx) : Prop := WalkMem.ShortKit c.K ∧ SegWalk.NoLong c.K.reads
 
-/-- **Each segment's walk has room for its lists.** For a valid input, `eventsFit` gives it (`walkRoom_init`). -/
-def EventsRoom (plan : Plan) : Prop := ∀ (x : WalkState GPow) (p : Prediction Arg) (bs : List Nat) (i : Nat), WalkRoom plan (segInit x p bs i)
-
 /-- **The start of a pass has what the proof takes**: it is `segments::run`'s entry, or the loop's head with the frame's words and `segments::run`'s precondition for the state there (`Head`). -/
 def Starts [Host] (c : SegRun.Top.Ctx) (s : WalkState GPow) (entry : MachineState) : Prop :=
   s = c.x0 ∧ entry.data = c.m0 ∧ entry.pc = Host.addrOf c.k ∨ ∃ es bl σ tb, Head c s es bl σ tb entry
@@ -281,18 +278,18 @@ theorem launch_of (hG : Given fns rt libcStack workerStack tls cell off) (h_extr
 
 /-- The claims of the call `c` stop only at a failed allocation. -/
 theorem claims_narrow (hG : Given fns rt libcStack workerStack tls cell off) (h_extraCode : extraCode ⊆ fns.map Prod.snd) {c : SegRun.Top.Ctx} {kw Sd : Nat} (hrt : c.rt = rt)
-    (hps : Placed ExecuteRunClosure0.code kw) (hroom : RoomFor libcStack Sd) (hs : ShortTexts c) (he : EventsRoom c.plan) : Prep.ClaimRuns AllocationAbort c (Sd - SegRun.workerFrame) := by
+    (hps : Placed ExecuteRunClosure0.code kw) (hroom : RoomFor libcStack Sd) (hs : ShortTexts c) : Prep.ClaimRuns AllocationAbort c (Sd - SegRun.workerFrame) := by
   obtain ⟨hRC, hal', hal, hpin, -⟩ := hG
   obtain ⟨⟨⟨hbud, -⟩, -⟩, -⟩ := hRC
   subst hrt
   unfold RoomFor at hroom
-  exact Prep.claimRuns_narrow hps (workerPlaced_of hpin hal' (.of_inventory h_extraCode hpin.2)) (by omega) hal hs.1 hs.2 he
+  exact Prep.claimRuns_narrow hps (workerPlaced_of hpin hal' (.of_inventory h_extraCode hpin.2)) (by omega) hal hs.1 hs.2
 
 /-- **The third clause with the pool set up**, for the calls that have its missing facts. -/
 theorem warm_of (hG : Given fns rt libcStack workerStack tls cell off) (h_extraCode : extraCode ⊆ fns.map Prod.snd) :
-    WarmGap rt libcStack workerStack tls cell off fun c Sd st ↦ WordAt st.data.dmem (tls + addrOf inTaskDtpoffLabel) 1 0 ∧ RoomFor libcStack Sd ∧ ShortTexts c ∧ EventsRoom c.plan := by
-  intro c kw s t yp p n es bl own σ tb st ob s' gs ⟨hrt, htls, _, hp, hps, _, hpl, hEnv, hks, h0, hS, hrun⟩ P l A h1 h2 h3 hF hR hroom ⟨hclear, hroom', hs, he⟩
-  have hcl : Prep.ClaimRuns AllocationAbort c (P.Sd - SegRun.workerFrame) := claims_narrow hG h_extraCode hrt hps hroom' hs he
+    WarmGap rt libcStack workerStack tls cell off fun c Sd st ↦ WordAt st.data.dmem (tls + addrOf inTaskDtpoffLabel) 1 0 ∧ RoomFor libcStack Sd ∧ ShortTexts c := by
+  intro c kw s t yp p n es bl own σ tb st ob s' gs ⟨hrt, htls, _, hp, hps, _, hpl, hEnv, hks, h0, hS, hrun⟩ P l A h1 h2 h3 hF hR hroom ⟨hclear, hroom', hs⟩
+  have hcl : Prep.ClaimRuns AllocationAbort c (P.Sd - SegRun.workerFrame) := claims_narrow hG h_extraCode hrt hps hroom' hs
   obtain ⟨hRC, -, -, -, -⟩ := hG
   subst hrt htls h2 h3
   obtain ⟨pg, r, L⟩ := lin_of_seed hpl hks h0 A.ctx.topoNw hS
@@ -314,12 +311,11 @@ theorem warm_of (hG : Given fns rt libcStack workerStack tls cell off) (h_extraC
 open ProverAsm.Contract.Prove.EntryImage in
 /-- **The third clause with no pool**, for the calls that have its missing facts. -/
 theorem cold_of (hG : Given fns rt libcStack workerStack tls cell off) (h_extraCode : extraCode ⊆ fns.map Prod.snd) :
-    ColdGap rt libcStack workerStack tls off fun c Sd line ↦ (∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q) ∧ RoomFor libcStack Sd ∧ ShortTexts c ∧
-      EventsRoom c.plan := by
-  intro c kw s t yp p n es bl own σ tb st ob s' gs ⟨hrt, htls, _, hp, hps, _, hpl, hEnv, hks, h0, hS, hrun⟩ I line Sd C held hR hit hW hroom ⟨hl, hroom', hs, he⟩
+    ColdGap rt libcStack workerStack tls off fun c Sd line ↦ (∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q) ∧ RoomFor libcStack Sd ∧ ShortTexts c := by
+  intro c kw s t yp p n es bl own σ tb st ob s' gs ⟨hrt, htls, _, hp, hps, _, hpl, hEnv, hks, h0, hS, hrun⟩ I line Sd C held hR hit hW hroom ⟨hl, hroom', hs⟩
   replace C := C.main
   have hcl : ∀ (σ1 : RtState) (pn : List Region), Prep.ClaimRuns AllocationAbort (c.rebase σ1 pn) (Sd - SegRun.workerFrame) := fun σ1 pn ↦
-    claims_narrow (c := c.rebase σ1 pn) hG h_extraCode hrt hps hroom' hs he
+    claims_narrow (c := c.rebase σ1 pn) hG h_extraCode hrt hps hroom' hs
   obtain ⟨hRC, -, -, -, hdk⟩ := hG
   have ht : c.σ0.tls 0 = tls := (congrFun hS.1.sofar.threads.1 0).symm.trans htls
   subst hrt htls
@@ -376,9 +372,7 @@ theorem frozen_completedEvents_of
     -- Clause 3: a claim has less than the 160 bytes of stack that the proof takes above the frozen room.
     (h_claimRoom : DispatchGap rt libcStack workerStack tls cell off fun _ Sd ↦ ¬ RoomFor libcStack Sd)
     -- Clause 3: the program's names, or a run of the shared reads, can have `2 ^ 59` bytes or more.
-    (h_shortTexts : DispatchGap rt libcStack workerStack tls cell off fun c _ ↦ ¬ ShortTexts c)
-    -- Clause 3: a segment's walk can come to more events than a `Vec` can hold.
-    (h_eventsFit : DispatchGap rt libcStack workerStack tls cell off fun c _ ↦ ¬ EventsRoom c.plan) :
+    (h_shortTexts : DispatchGap rt libcStack workerStack tls cell off fun c _ ↦ ¬ ShortTexts c) :
     completedEvents fns rt libcStack workerStack tls cell off := by
   intro hRC hal' hal hpin hdk
   have hG : Given fns rt libcStack workerStack tls cell off := ⟨hRC, hal', hal, hpin, hdk⟩
@@ -418,10 +412,7 @@ theorem frozen_completedEvents_of
       by_cases d3 : ShortTexts c
       swap
       · exact key h_shortTexts.1 d3
-      by_cases d4 : EventsRoom c.plan
-      swap
-      · exact key h_eventsFit.1 d4
-      exact key (warm_of hG h_extraCode) ⟨d1, d2, d3, d4⟩
+      exact key (warm_of hG h_extraCode) ⟨d1, d2, d3⟩
     · have key {X : SegRun.Top.Ctx → Nat → BitVec 64 × Nat → Prop} (h : ColdGap rt libcStack workerStack tls off X) (hX : X c Sd line) :=
         h c kw s t yp p n es bl own σ tb st ob s' gs D I line Sd b1 b2 b3 b4 b5 b6 hX
       by_cases d1 : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q
@@ -433,10 +424,7 @@ theorem frozen_completedEvents_of
       by_cases d3 : ShortTexts c
       swap
       · exact key h_shortTexts.2 d3
-      by_cases d4 : EventsRoom c.plan
-      swap
-      · exact key h_eventsFit.2 d4
-      exact key (cold_of hG h_extraCode) ⟨d1, d2, d3, d4⟩
+      exact key (cold_of hG h_extraCode) ⟨d1, d2, d3⟩
 
 /-- **The frozen text gives each clause for the calls with any `X`**, so each gap of `frozen_completedEvents_of`: no gap asks more than the frozen text. -/
 theorem gaps_of_frozen (h : completedEvents fns rt libcStack workerStack tls cell off) (hG : Given fns rt libcStack workerStack tls cell off) :

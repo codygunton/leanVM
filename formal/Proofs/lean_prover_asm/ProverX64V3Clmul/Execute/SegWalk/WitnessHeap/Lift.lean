@@ -147,7 +147,7 @@ theorem hintOk (hR : E.Ok) (hF : E.Full) (hE : ExecErrorNewE E rt (S - (walkFram
   have hW : WitnessStack.WOn E k (c.hctx s (hintAddr hp i) sid m) c.K.reads s.hs.ptr := witness_on P hOn hL (P.stream rfl)
   show Eventually E.tr _ (⟨m, Host.addrOf (k + 582)⟩ : MachineState)
   have hsp : Spec E k (c.hctx s (hintAddr hp i) sid m) s.r s.hs.ptr s.ent ptr lo len :=
-    spec hW (hroom.mono (Nat.le_trans (by decide : 2 ≤ 6) (Nat.le_add_left 6 _)) (by decide)) hE hL.cache hHB hO hG hSp hpop hps hfail P.toWitness (P.stream rfl) hh
+    spec hW (hroom.mono (by decide)) hE hL.cache hHB hO hG hSp hpop hps hfail P.toWitness (P.stream rfl) hh
   exact Eventually.bindR hsp fun _ hst ↦ post_of_spec hR hpl P hL hst
 
 end

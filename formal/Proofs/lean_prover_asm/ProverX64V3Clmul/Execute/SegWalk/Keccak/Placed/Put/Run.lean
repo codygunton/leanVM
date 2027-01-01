@@ -63,7 +63,7 @@ theorem paged_X (sd : Side c) {X : PCtx} (hn : X.d.n = c.n) (hown : X.d.s.seg.ow
 theorem iter (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
     (P0 : Pre c mo tail b8 cap out x flags la hk ks) (sd : Side c) {s0 : SegMem GPow}
-    (hfit : CountsFit 1 s0) (hnb : s0.seg.nbump + 13 < 2 ^ 8) (hrm : SegWalk.Room ρ s0 1 4) {j : Nat}
+    (hfit : CountsFit 1 s0) (hnb : s0.seg.nbump + 13 < 2 ^ 8) (hrm : SegWalk.Room ρ s0 4) {j : Nat}
     (W : HeadW c la hk ks lanes cc base ws (putV w base s0 pl j) (wrun base (wv ws) s0 j) j σ1 h1
       tb1 hk' cp pp hv m) (hwl : w.1.length = 17) :
     Eventually ρ.tr (IterGoal ρ k c la hk ks lanes cc base ws w pl s0 j hk' cp pp hv)
@@ -75,8 +75,8 @@ theorem iter (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) {mo : Vect
   have hn23 := placedCells_le cc
   have hroom := W.room
   have ht28 : base + j < 2 ^ 28 := by unfold maxCells at hroom; omega
-  have hrj : SegWalk.Room ρ sj 1 1 :=
-    (hrm.mono le_rfl (by omega : 1 + j ≤ 4)).uses (n := 1) (k := 0) (r := 1) (j := j) (wrun_uses s0 _ (by omega))
+  have hrj : SegWalk.Room ρ sj 1 :=
+    (hrm.mono (by omega : 1 + j ≤ 4)).uses (r := 1) (j := j) (wrun_uses s0 _ (by omega))
   refine (head_run (M.under hp P0.readsOff hrj) Cl W (paged_X sd rfl M.own)).bindR fun st1 h ↦ ?_
   rcases h with ⟨g, hE⟩ | h
   swap
@@ -90,7 +90,7 @@ theorem iter (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) {mo : Vect
   rw [hst1]
   set r := rc c (sj.put (base + j) (wv ws j)) st1.data σ2 h2 tb2 with hr
   have hU : Under ρ k r.ctx := M1.under hp P0.readsOff
-    ((hrm.mono le_rfl (by omega : 1 + j ≤ 4)).uses (n := 1) (k := 0) (r := 1) (j := j) (wput_uses s0 _ (by omega) _))
+    ((hrm.mono (by omega : 1 + j ≤ 4)).uses (r := 1) (j := j) (wput_uses s0 _ (by omega) _))
   have Loc : r.Loc := loc_of P0.toOpPre P0.frameW M1
   have B : r.BLoc (base + j) :=
     ⟨Loc, by unfold maxCells at hroom ⊢; omega, Unplaced.fit_next hfit j (wv ws j), by
@@ -201,7 +201,7 @@ theorem shl_ofNat [Kraken.Labels] {env : Env} {i n s : Nat} (h : env.vars i = Bi
 /-- **From 7929 to the loop's head with `j = 0`**: `place_value`'s capacity and pointer copied to
 `512` and `160`; `n = 0` to 8125 is dead (`n ≥ 2`). -/
 theorem start_head (hp : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block WalkMem.lanesBytes)) (H : OpPre c) (Fr : Frame c la) {s : SegMem GPow}
-    (hrm : SegWalk.Room ρ s 1 1)
+    (hrm : SegWalk.Room ρ s 1)
     (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' (tBlocks cc cp pp hv) m)
     (hdrs : Hdrs c cc cp pp m.dmem) (hcells : CellsW cc base cp m.dmem)
     (hrbp : (reg m .rbp).toNat = placedCells cc) (hrbx : reg m .rbx = c.sa)
@@ -392,17 +392,17 @@ theorem start_head (hp : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: row
 
 /-- **The put's start** (7929 to 7965). -/
 theorem put_start (hp : KOn ρ k c la) {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {s : SegMem GPow}
-    (P0 : Pre c mo tail b8 cap out x flags la hk ks) (hA : AtPlaced c la hk ks lanes cc base w s m) (hrm : SegWalk.Room ρ (getRun (outs cc base) s).2 1 4) :
+    (P0 : Pre c mo tail b8 cap out x flags la hk ks) (hA : AtPlaced c la hk ks lanes cc base w s m) (hrm : SegWalk.Room ρ (getRun (outs cc base) s).2 4) :
     Eventually ρ.tr (fun st ↦ PutAt k c la hk ks lanes cc base w s 0 st ∨ ρ.Stp st) ⟨m, Host.addrOf (k + 7929)⟩ := by
   obtain ⟨σ1, h1, tb1, hk', cp, pp, hv, M, hdrs, hcells, hrbp, hrbx, hvec, hwords, room,
     hroom, hrw, hpl⟩ := hA
-  exact (start_head hp P0.readsOff P0.toOpPre P0.frameW (hrm.mono le_rfl (by decide)) M hdrs hcells hrbp hrbx hvec hwords (placedWords_length lanes cc base s)
+  exact (start_head hp P0.readsOff P0.toOpPre P0.frameW (hrm.mono (by decide)) M hdrs hcells hrbp hrbx hvec hwords (placedWords_length lanes cc base s)
     hroom hrw hpl).monoR fun st h ↦ h.imp_left fun ⟨hpc, W⟩ ↦ ⟨hpc, σ1, h1, tb1, hk', cp, pp, hv, W⟩
 
 /-- **The put from the loop's head** (7965 to 8125): the bounds panic of `r[17 + j]` and the page table's bound dead. -/
 theorem put_loop (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {s : SegMem GPow}
     (P0 : Pre c mo tail b8 cap out x flags la hk ks) (sd : Side c) (room : Placed.Room (getRun (outs cc base) s).2) (hwl : w.1.length = 17)
-    (hrm : SegWalk.Room ρ (getRun (outs cc base) s).2 1 4) {st : MachineState} (hH : PutAt k c la hk ks lanes cc base w s 0 st) :
+    (hrm : SegWalk.Room ρ (getRun (outs cc base) s).2 4) {st : MachineState} (hH : PutAt k c la hk ks lanes cc base w s 0 st) :
     Eventually ρ.tr (fun st ↦ (st.pc = Host.addrOf (k + 8125) ∧
           AtPut c la hk ks lanes cc
             (putV w base (getRun (outs cc base) s).2 (placedFills cc base s) (placedCells cc))

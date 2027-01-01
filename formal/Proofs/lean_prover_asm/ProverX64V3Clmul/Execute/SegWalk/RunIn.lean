@@ -73,7 +73,7 @@ structure HBytes [Kraken.Labels] (E : RunCfg) (z : HCtx) : Prop where
 /-- **What a handler takes of the run `E`**: its bytes (`HBytes`), and room for one element more in the segment's lists, so that a growth is valid, if the run
 needs it. -/
 structure HIn [Kraken.Labels] (E : RunCfg) (z : HCtx) : Prop extends HBytes E z where
-  room : Room E z.s 1 1
+  room : Room E z.s 1
 
 /-- **The bytes that `ExecError::new` takes** beside the runtime's (`ErrNewPre`): its stack, the error, the fault, the program's sites, its strings. -/
 structure ErrIn [Kraken.Labels] (E : RunCfg) (σ : RtState) (S : Nat) (m : MachineData) : Prop where

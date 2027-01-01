@@ -132,7 +132,7 @@ theorem inc_eval {x : BitVec 64} {pc : Nat} (hx : x.toNat % 2 ^ 32 = pc) (h : pc
 /-- **The run's bytes after the row**: at a run from the handler's entry that also builds the rows' blocks `rb`, what `ExecError::new` reads off them. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegWalk.HIn.of_rowStep {E : RunCfg} {z : HCtx} (hI : HIn E z) {rb : List Region} (hR : ReadsOff z rb) {S : Nat} {σ' : RtState}
     {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr} {rb' : List Region} {m : MachineData}
-    (hs : OpStep z.rt S z.σ z.sa z.h z.s z.pg z.pgt z.ga z.n z.gh z.tb z.W rb σ' h' s' tb' rb' z.m0 m) (hr : SegMem.SameRanges z.s s') (hroom : Room E s' 1 1) :
+    (hs : OpStep z.rt S z.σ z.sa z.h z.s z.pg z.pgt z.ga z.n z.gh z.tb z.W rb σ' h' s' tb' rb' z.m0 m) (hr : SegMem.SameRanges z.s s') (hroom : Room E s' 1) :
     HIn E { z with σ := σ', h := h', s := s', tb := tb', m0 := m } := by
   obtain ⟨P, hP, hPr⟩ := hR.sites
   exact hI.next rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl hs.g hr.1 hr.reads hs.empty (fun d hd q hq ↦ sitesFoot_of_agree (fun q hq ↦ by
@@ -143,7 +143,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegWalk.HIn.of_rowStep {E : RunCfg} {z :
 /-- **The branch** from 5153 under `Tail`: `c = 0` the back edge with `OpNext` at the row's
 machine and the pc's successor; `c ≠ 0` `jumpD`'s entry (5155) under `Tail`. -/
 theorem tail_branch {E : RunCfg} (hp : Placed code k) (hR : E.Ok) (hI : HIn E c.toHCtx) (hRd : ReadsOff c.toHCtx (rowBlocks c.rs)) (H : OpPre c)
-    (hr : SegMem.SameRanges c.s s) (hroom : Room E s 1 1) (hpcLt : c.pc + 1 < 2 ^ 32)
+    (hr : SegMem.SameRanges c.s s) (hroom : Room E s 1) (hpcLt : c.pc + 1 < 2 ^ 32)
     (T : Tail c cv d f s m) :
     Eventually E.tr
       (fun st ↦

@@ -28,7 +28,7 @@ public section
 variable [Host] {ρ : RunCfg} {k : Nat} {q : PC}
 
 /-- **A call of `malloc(sz)`** (see the module's docstring). -/
-theorem malloc_call (hp : KOn ρ k q.r.c q.la) (hR : ReadsOff q.r.c.toHCtx ((q.la, 24) :: rowBlocks q.r.c.rs ++ q.hk.block lanesBytes)) (hrm : SegWalk.Room ρ q.r.s 1 1)
+theorem malloc_call (hp : KOn ρ k q.r.c q.la) (hR : ReadsOff q.r.c.toHCtx ((q.la, 24) :: rowBlocks q.r.c.rs ++ q.hk.block lanesBytes)) (hrm : SegWalk.Room ρ q.r.s 1)
     (H : OpPre q.r.c) (hb : q.r.c.rt.budget ≤ q.r.c.S) (P : q.r.Loc)
     {A B : Cut2} {more : List (Nat × Nat)}
     (hrs : A.rs = rs0 ++ (28, 8) :: more) (hr15A : A.S.reg .r15 = some (.var 15))
@@ -97,7 +97,7 @@ theorem malloc_call (hp : KOn ρ k q.r.c q.la) (hR : ReadsOff q.r.c.toHCtx ((q.l
 
 /-- **A call of `free` of the block `(b, 16)` of `T`** (region `4`, its first block), from a cut
 of the cells' walk: the block taken back. -/
-theorem free_call (hp : KOn ρ k q.r.c q.la) (hR : ReadsOff q.r.c.toHCtx ((q.la, 24) :: rowBlocks q.r.c.rs ++ q.hk.block lanesBytes)) (hrm : SegWalk.Room ρ q.r.s 1 1)
+theorem free_call (hp : KOn ρ k q.r.c q.la) (hR : ReadsOff q.r.c.toHCtx ((q.la, 24) :: rowBlocks q.r.c.rs ++ q.hk.block lanesBytes)) (hrm : SegWalk.Room ρ q.r.s 1)
     (H : OpPre q.r.c) (hb : q.r.c.rt.budget ≤ q.r.c.S) (P : q.r.Loc)
     {A B : Cut2} {more : List (Nat × Nat)}
     (hrs : A.rs = rs0 ++ (28, 8) :: (47, 16) :: more) (hr15A : A.S.reg .r15 = some (.var 15))

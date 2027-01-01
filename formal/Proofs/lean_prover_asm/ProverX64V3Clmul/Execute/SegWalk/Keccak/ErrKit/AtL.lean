@@ -95,7 +95,7 @@ theorem AtL.hframe (H : OpPre c) (A : AtL c la hk ks σ1 h1 s tb1 rs' hk' ks' m)
 
 /-- **The handler's bytes at `m` are the run's.** -/
 theorem AtL.under {ρ : RunCfg} {k : Nat} (h : KOn ρ k c la)
-    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : Room ρ s 1 1) (A : AtL c la hk ks σ1 h1 s tb1 rs' hk' ks' m) :
+    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : Room ρ s 1) (A : AtL c la hk ks σ1 h1 s tb1 rs' hk' ks' m) :
     Under ρ k (zAt c σ1 h1 s tb1 m) := h.later hR A.step A.ranges hrm
 
 /-- **What `ExecError::new` reads at `m`** (`CellsKit.ErrReads` of `zAt`): `PieceCore.errReads_op`

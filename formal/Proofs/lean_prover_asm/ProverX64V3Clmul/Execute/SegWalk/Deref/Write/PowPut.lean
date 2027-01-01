@@ -142,7 +142,7 @@ theorem pow_tail (hR : E.Ok) (hF : E.Full) (hI : HIn E W.c.toHCtx) (hop : OpPre 
     (hvals : σEP S0 = [(31, .lit 0), (32, .lit 0), (47, PutKit.usedT (.var 63))])
     (hC : (putCuts P).Ok []) (Wk : WalksL (putCuts P) jt 63 (.reg .rdx) (.reg .rcx) (.reg .rax))
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k W.m 8 (Out (pctx W)) NoH B (POut W j) g st) (hroom : Room E W.s 1 1) :
+    (hA : At2 k W.m 8 (Out (pctx W)) NoH B (POut W j) g st) (hroom : Room E W.s 1) :
     Eventually E.tr
       (fun st' ↦ (st'.pc = Host.addrOf (k + 8317) ∧
         BumpsPre W.c W.a2 W.a3 (powPut W.s j W.a2) st'.data) ∨ E.Stp st') st := by
@@ -277,7 +277,7 @@ theorem ent_write (hR : E.Ok) (hF : E.Full) (hI : HIn E W.c.toHCtx) (hop : OpPre
     (hO : OverE E W.c.rt W.c.S)
     (hG : GrowOneE E ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       W.c.rt W.c.S) (hSp : SpreadE E W.c.rt W.c.S) (H : WPre W) (hpc2 : W.c.pc + 2 < 2 ^ 32)
-    (hroom : Room E W.s 1 1) :
+    (hroom : Room E W.s 1) :
     Eventually E.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 8317) ∧
           BumpsPre W.c W.a2 W.a3 (writeOf W.mode W.c.pc W.c.fp W.s W.a2 W.a3) st.data) ∨

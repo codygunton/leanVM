@@ -273,7 +273,7 @@ theorem op_facts {oc od of : Nat} (P : Loop.OpPre c s (.jump oc od of) m) (M : O
 /-- **`Jump` from the loop**: at the handler's entry (directive 4782) in the loop's `OpPre` for
 `.jump oc od of`, the op's state `OpModel`, the handler's callees' contracts on the callees' stack,
 the program's length law: `OpPost`. -/
-theorem jump_post (hR : E.Ok) (hF : E.Full) (hpl : Placed code k) {oc od of : Nat} (hC : Callees E c.rt c.hS) (hI : LoopIn E c s m) (hroom : Room E s.mem 6 64)
+theorem jump_post (hR : E.Ok) (hF : E.Full) (hpl : Placed code k) {oc od of : Nat} (hC : Callees E c.rt c.hS) (hI : LoopIn E c s m) (hroom : Room E s.mem 64)
     (PL : PlanLenLaw c.K c.LK) (P : Loop.OpPre c s (.jump oc od of) m) (M : OpModel s) :
     Eventually E.tr (OpPost E c k s (.jump oc od of) m) ⟨m, Host.addrOf (k + 4782)⟩ := by
   have h := P.on
@@ -283,7 +283,7 @@ theorem jump_post (hR : E.Ok) (hF : E.Full) (hpl : Placed code k) {oc od of : Na
   have hRd : ReadsOff (c.opc s m).toHCtx (rowBlocks (c.opc s m).rs) :=
     readsOff h (opAddr c s.r.pc) 0
   have hS : Spec E k (c.opc s m) c.plan s.ks s.r oc od of :=
-    jump_spec hpl hR hF (hI.octx hroom _ _) hI.cache (len_reads h hI) hC.errNew hC.readK hC.row hC.find hC.cacheInsert hRd (P.toOp M) (hroom.mono (by decide) (by decide)) hJ hfr
+    jump_spec hpl hR hF (hI.octx hroom _ _) hI.cache (len_reads h hI) hC.errNew hC.readK hC.row hC.find hC.cacheInsert hRd (P.toOp M) (hroom.mono (by decide)) hJ hfr
       (planLen h PL) M.pcNext hrows M.fit M.cnt_lt hRo rfl rfl
   refine hS.bindR fun st hst ↦
     op_post_fp (fw := fw (c.opc s m)) (exits := errExits) (sc := []) hR hI P

@@ -57,7 +57,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHd
 
 /-- **`grow_one` on a full `keccak_steps`** (5746 to 5749): the push's state, or a stop. -/
 theorem input_grow (hpl : KOn ρ k c la) (H : OpPre c) (P : LanesPre c la hk ks)
-    (M : Mid c la hk s m) (hS : StepAt c hk s m σ1 h1 tb1) (hrm : Room ρ s 1 1)
+    (M : Mid c la hk s m) (hS : StepAt c hk s m σ1 h1 tb1) (hrm : Room ρ s 1)
     (hlanes : AnyStop ρ ∨ ks.size ≤ ProverAsm.Model.Execute.maxSteps)
     (hlaW : WordAt c.m0.dmem (c.R + 1328#64) 8 la.toNat)
     (hG : GrowOneE ρ lanesGrowOneSym 200 8 c.rt c.S) {lanes : KeccakState}

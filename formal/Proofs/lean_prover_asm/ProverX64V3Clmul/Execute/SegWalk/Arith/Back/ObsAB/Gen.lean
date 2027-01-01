@@ -311,13 +311,12 @@ theorem AtP.callOver (Y : r.Run ρ) (hsr : SegMem.SameRanges r.s s0) (hO : OverE
     ∃ cap, WordAt d.dmem r.c.sa 8 cap ∧ s0.seg.events.size < cap
 
 /-- **`grow_one<Event>`'s call leaf**, from a cell's cut to a cut over the frame and the segment:
-`GrowOneE ρ`'s return at `B` with room for one event, or a stop entry. `hcap`: the events' `Vec` is full; `hroom`: the segment's lists have
-room. -/
+`GrowOneE ρ`'s return at `B` with room for one event, or a stop entry. -/
 theorem AtP.callGrow {align : Nat} (Y : r.Run ρ)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32
       align r.c.rt r.c.S)
     (P : r.Pre) (hA : AtP k r A Q g st) (hAk : CutOk A cellR) (hBk : CutOk B []) (hg : r.Gh g)
-    (M : MulMid r.c r.aa r.ab r.ac s0 st.data) (hroom : Room ρ s0 1 1) (hcap : WordAt st.data.dmem r.c.sa 8 s0.seg.events.size)
+    (M : MulMid r.c r.aa r.ab r.ac s0 st.data)
     (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1
       (.call ProverAsm.Statement.RawVec.eventGrowOneSym B.i))
@@ -340,7 +339,7 @@ theorem AtP.callGrow {align : Nat} (Y : r.Run ρ)
     rw [hm.regs .rdi _ hrdi]
     show (A.envAt k g st.data).base 1 + BitVec.ofInt 64 0 = _
     rw [PC.base1 hAk.rs hg, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  have hcall := MulMid.grow Y.full Y.hin hG hroom P.op M hcap hk hs hr1 hdf1 h12' hbp' h15' hdi
+  have hcall := MulMid.grow Y.full Y.hin hG P.op M hk hs hr1 hdf1 h12' hbp' h15' hdi
   refine (At2.callSR hA (Stp := ρ.Stp) (Pc := fun m ↦ m = st1.data)
     (Qc := fun m1 m2 ↦ GrowRet r.c r.aa r.ab r.ac s0 m1 m2)
     (Rc := fun a ↦ ∀ (q : Nat) (b : BitVec 64) (n : Nat),

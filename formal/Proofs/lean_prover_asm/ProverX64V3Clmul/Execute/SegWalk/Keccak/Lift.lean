@@ -213,7 +213,7 @@ theorem consts_of {c : Ctx} {s : LS} {m : MachineData} (h : On c s m) (q : BitVe
 /-- **What the handler's pieces take, from the loop's state** at the handler's entry. -/
 theorem handler_pre {E : RunCfg} (hR : E.Ok) (hF : E.Full) {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {m : MachineData}
-    (P : Loop.OpPre c s (.keccak mo tail b8 cap out x flags) m) (M : OpModel s) (hI : LoopIn E c s m) (hroom : Room E s.mem 6 64) :
+    (P : Loop.OpPre c s (.keccak mo tail b8 cap out x flags) m) (M : OpModel s) (hI : LoopIn E c s m) (hroom : Room E s.mem 64) :
     ∃ hk, VecHdrAt m.dmem c.la hk s.ks.size ∧ s.lb = hk.block lanesBytes ∧ Pre (c.opc s m) mo tail b8 cap out x flags c.la hk s.ks ∧ Side (c.opc s m) ∧
       KOn E k (c.opc s m) c.la := by
   have h := P.on
@@ -267,7 +267,7 @@ the op, the op's state `OpModel`: `OpPost`. -/
 theorem keccak_post {E : RunCfg} (hR : E.Ok) (hF : E.Full) {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {m : MachineData}
     (hC : SegKeccakCallees E c.rt c.hS)
-    (P : Loop.OpPre c s (.keccak mo tail b8 cap out x flags) m) (M : OpModel s) (hI : LoopIn E c s m) (hroom : Room E s.mem 6 64)
+    (P : Loop.OpPre c s (.keccak mo tail b8 cap out x flags) m) (M : OpModel s) (hI : LoopIn E c s m) (hroom : Room E s.mem 64)
     (hlanes : AnyStop E ∨ s.ks.size ≤ ProverAsm.Model.Execute.maxSteps) :
     Eventually E.tr (OpPost E c k s (.keccak mo tail b8 cap out x flags) m)
       ⟨m, Host.addrOf (k + entry)⟩ := by

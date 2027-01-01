@@ -221,7 +221,7 @@ theorem callPre (H : OpPre c) (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m) {m
 pointer's `pv` (value `vp`), the block `(vp, sz)` of `T` when `vc` is not zero; the temporary
 blocks after it `T'`. -/
 theorem free_step (hp : KOn ρ k c la)
-    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : SegWalk.Room ρ s 1 1) (H : OpPre c) (hF : c.rt.budget ≤ c.S)
+    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : SegWalk.Room ρ s 1) (H : OpPre c) (hF : c.rt.budget ≤ c.S)
     (hr15 : reg c.m0 .r15 = (Kraken.label! "free").toBitVec) {i i' cv pv : Nat} {S0 S1 : SState}
     (hw : run code jtF [i'] i fT.S = some
       [⟨[(SBool.cmp .eq .W64 (.var cv) (.lit 0), true)], S0, .at i'⟩,
@@ -366,7 +366,7 @@ theorem from_pc {P : MachineState → Prop} {i : Nat} {Q : MachineData → Prop}
 /-- **The frees** (8125 to 8143): from `AtPut`, `free` of the three temporary blocks, to the
 row with `RowPre`. -/
 theorem frees_run (hp : KOn ρ k c la)
-    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : SegWalk.Room ρ s 1 1) (H : OpPre c) (hF : c.rt.budget ≤ c.S)
+    (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : SegWalk.Room ρ s 1) (H : OpPre c) (hF : c.rt.budget ≤ c.S)
     (hr15 : reg c.m0 .r15 = (Kraken.label! "free").toBitVec) {cc : Fin 8} {m : MachineData}
     (hA : AtPut c la hk ks lanes cc v s m) :
     Eventually ρ.tr

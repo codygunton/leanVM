@@ -91,7 +91,7 @@ theorem frame_keep_call {c : OpCtx} {la : BitVec 64} {hk hk' : VecHdr}
 
 /-- **A call of `next`** (see the module's docstring). -/
 theorem next_call (hp : KOn ρ k q.r.c q.la) (H : OpPre q.r.c)
-    (hR : ReadsOff q.r.c.toHCtx ((q.la, 24) :: rowBlocks q.r.c.rs ++ q.hk.block lanesBytes)) (hrm : SegWalk.Room ρ q.r.s 1 1)
+    (hR : ReadsOff q.r.c.toHCtx ((q.la, 24) :: rowBlocks q.r.c.rs ++ q.hk.block lanesBytes)) (hrm : SegWalk.Room ρ q.r.s 1)
     (C : ShuntNextE ρ q.r.c.rt q.r.c.S) (P : q.r.Loc) {A B : Cut2} {more : List (Nat × Nat)}
     (hrs : A.rs = rs0 ++ (28, 8) :: more) (hr15A : A.S.reg .r15 = some (.var 15))
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}

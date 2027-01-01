@@ -23,7 +23,7 @@ public section
 
 /-- **The reads.** -/
 theorem keccakReadsS_uses : ∀ {cells : List Nat} {s t : SegMem GPow} {reads}, (∀ c ∈ cells, c < maxCells) →
-    keccakReadsS cells s = .ok (reads, t) → Uses 0 cells.length s t
+    keccakReadsS cells s = .ok (reads, t) → Uses cells.length s t
   | [], s, t, _, _, h => by cases h; exact .refl s
   | a :: l, s, t, _, hc, h => by
     rw [keccakReadsS_cons] at h
@@ -37,18 +37,18 @@ theorem keccakReadsS_uses : ∀ {cells : List Nat} {s t : SegMem GPow} {reads}, 
 
 /-- **The step's reads**, 17 cells. -/
 theorem reads_uses {fp : Nat} {offs cells : List Nat} {s t : SegMem GPow} {reads} (hce : cellsE fp offs = .ok cells)
-    (h : keccakReadsS cells s = .ok (reads, t)) (hl : cells.length = 17 := by exact (Reads.cells_facts hce).1) : Uses 0 17 s t :=
+    (h : keccakReadsS cells s = .ok (reads, t)) (hl : cells.length = 17 := by exact (Reads.cells_facts hce).1) : Uses 17 s t :=
   hl ▸ keccakReadsS_uses (Reads.cells_facts hce).2.1 h
 
 /-- **The step's writes.** -/
 theorem write_uses {base : Nat} (hb : base < maxCells) {flags : KeccakFlags} {o : KeccakState} {s t : SegMem GPow}
-    (h : keccakWriteS base flags o s = .ok ((), t)) : Uses 3 13 s t := by
+    (h : keccakWriteS base flags o s = .ok ((), t)) : Uses 13 s t := by
   cases hpl : flags.place with
   | none =>
     rw [Unplaced.unplaced_run _ hpl hb.le] at h
     split at h
     · cases h
-      exact (wrun_uses _ _ ‹_›).mono (by decide) (Unplaced.written_le hpl).2
+      exact (wrun_uses _ _ ‹_›).mono (Unplaced.written_le hpl).2
     · cases h
   | some cc =>
     rw [Placed.placed_run hb o hpl s] at h
@@ -59,7 +59,7 @@ theorem write_uses {base : Nat} (hb : base < maxCells) {flags : KeccakFlags} {o 
       have hw : (placeValue (Placed.priorOf (Placed.getRun ((List.range (placedCells cc)).map (base + ·)) s).1) o cc).length = placedCells cc := by
         rw [Placed.placeValue_length, Placed.Prior.priorOf_length, Placed.getRun_length, hl]
       rw [Placed.Put.putRun_all hw]
-      exact ((getRun_uses _ s).trans (wrun_uses _ _ ‹_›)).mono (by omega) (by omega)
+      exact ((getRun_uses _ s).trans (wrun_uses _ _ ‹_›)).mono (by omega)
     · cases h
 
 end

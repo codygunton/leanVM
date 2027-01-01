@@ -52,7 +52,7 @@ theorem claim [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 
     (hop : Reads (claimCfgX rt S tb R W (fun _ ↦ False) H m) (InRange c.q 48)) (hst : Owns (claimCfgX rt S tb R W (fun _ ↦ False) H m) (InRange la 24))
     (hro : ∀ o ∈ WalkMem.keccakRoLabels, Reads (claimCfgX rt S tb R W (fun _ ↦ False) H m) (InRange (addrOf o.1) o.2)) (hC : SegKeccakCallees (claimCfgX rt S tb R W (fun _ ↦ False) H m) c.rt c.S)
     (P : Pre c mo tail b8 cap out x flags la hk ks) (sd : Side c) (hfp : r.fp = c.fp) (hpc : r.pc = c.pc)
-    (hroom : Room (claimCfgX rt S tb R W (fun _ ↦ False) H m) c.s 6 64)
+    (hroom : Room (claimCfgX rt S tb R W (fun _ ↦ False) H m) c.s 64)
     (hlanes : AnyStop (claimCfgX rt S tb R W (fun _ ↦ False) H m) ∨ ks.size ≤ ProverAsm.Model.Execute.maxSteps)
     {bs : List (BitVec 64 × Nat)} {st : MachineState} (hs : Sim S tb R W (fun _ ↦ False) m ⟨c.m0, Host.addrOf (k + entry)⟩ st (bs ++ H)) {stop : MachineState → Prop} :
     ∃ j, AllocGo rt S tb (fun q ↦ R q ∨ InWords H q) W m (fun _ _ ↦ True) stop (Stands S tb R W (fun _ ↦ False) H m fun g ↦

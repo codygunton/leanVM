@@ -176,7 +176,7 @@ theorem row_spec (hR : ρ.Ok) (hF : ρ.Full) {c : OpCtx} (hI : HIn ρ c.toHCtx) 
     Arith.RowSpec ρ k c isXor := by
   intro hop hpc1 hrl hcn ac ks s m hsr hroom hpre
   obtain ⟨σ, h, tb, B⟩ := bpre_of hop hpre
-  have hI1 : HIn ρ (rc c s m σ h tb).ctx := hI.of_segStep hop.toPieceCore B.pre.step hsr (hroom.mono (Nat.le_refl _) (by decide))
+  have hI1 : HIn ρ (rc c s m σ h tb).ctx := hI.of_segStep hop.toPieceCore B.pre.step hsr (hroom.mono (by decide))
   have hC' : RowKit.Callees ρ (tblOf isXor) c.rt c.S := ⟨hC.fixup, by cases isXor <;> exact hC.chunks,
     hC.malloc⟩
   rw [rowOut_eq]
@@ -216,7 +216,7 @@ theorem row_spec (hR : ρ.Ok) (hF : ρ.Full) {c : OpCtx} (hI : HIn ρ c.toHCtx) 
         | 1, _ => exact ⟨⟨by decide, hoff _ _ (by decide)⟩, wb, hpre.cnts.bLt⟩
         | 2, _ => exact ⟨⟨by decide, hoff _ _ (by decide)⟩, wc, hkc⟩)
     have hI2 : HIn ρ (RowKit.rowDC (rc c s m σ h tb) (tblOf isXor) (tblOk isXor) ac st.data σ' h' tb').toRC.ctx :=
-      hI.of_segStep hop.toPieceCore P.step (hsr.trans (SegMem.bump_ranges s ac)) (hroom.uses (n := 1) (k := 0) (r := 1) (j := 1) (.bump s hpre.acLt))
+      hI.of_segStep hop.toPieceCore P.step (hsr.trans (SegMem.bump_ranges s ac)) (hroom.uses (r := 1) (j := 1) (.bump s hpre.acLt))
     refine (DC.row_run hR hF hI2 rfl P hp rfl (tblW isXor) hC' hnR hA').monoR fun st' h' ↦ ?_
     rcases h' with ⟨g', hE⟩ | h'
     · rw [endCut_eq] at hE

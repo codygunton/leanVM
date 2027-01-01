@@ -50,7 +50,7 @@ theorem lOk_ok : fwOk lOk = true := by decide +kernel
 /-- **The lanes' push** (5749 to 5769): `Rounds` of the lanes. -/
 theorem push_rounds (hpl : KOn ρ k c la) (H : OpPre c) (P : LanesPre c la hk ks)
     {out : Nat} {reads : List (K × K)} {cs : List Nat} (M : ReadsDone c la hk out reads cs s m)
-    (hS : StepAt c hk s m σ1 h1 tb1) (hrm : Room ρ s 1 1) (hlaW : WordAt c.m0.dmem (c.R + 1328#64) 8 la.toNat)
+    (hS : StepAt c hk s m σ1 h1 tb1) (hrm : Room ρ s 1) (hlaW : WordAt c.m0.dmem (c.R + 1328#64) 8 la.toNat)
     {lanes : KeccakState} {fill : UInt64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 5749))
     (A : AtPush c σ1 m la hk ks lanes fill.toNat σ2 hk2 st.data) :
     Eventually ρ.tr (fun st' ↦ st'.pc = Host.addrOf (k + 5769) ∧

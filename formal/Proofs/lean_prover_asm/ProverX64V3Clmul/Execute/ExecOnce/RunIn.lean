@@ -6,7 +6,7 @@ import ProverX64V3Clmul.Execute.ExecOnce.OnceWay
 public import ProverX64V3Clmul.Execute.ExecOnce.PublishThroughMid
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveInOrder
 public import ProverX64V3Clmul.Execute.SegRun.Top.PassesFull
-public import ProverX64V3Clmul.Execute.SegRun.Top.LimitStops
+public import ProverX64V3Clmul.Execute.SegRun.Top.SegModes
 import ProverX64V3Clmul.Execute.ExecOnce.SecondThrough
 import ProverX64V3Clmul.Execute.ExecOnce.EnvLookupOf
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf

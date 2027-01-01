@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Execute.ExecOnce.SegJoinAtRun
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveFirst
 public import ProverX64V3Clmul.Execute.ExecOnce.SerialWalk
 public import ProverX64V3Clmul.Execute.SegRun.Top.DispatchOnPath
-public import ProverX64V3Clmul.Execute.SegRun.Top.LimitStops
+public import ProverX64V3Clmul.Execute.SegRun.Top.SegModes
 public import ProverAsm.Contract.Prove.Handoff.ExecutionOnPath
 public import ProverAsm.Contract.Prove.StartedToCall
 public import ProverX64V3Clmul.Shim.StartK.OrStop

@@ -184,7 +184,7 @@ theorem stages_of_own [CallShape] (hf : eventsFit x.adv = true) (hN : PoolUninit
       exact poolInit_tied (hN (cold (hcold hw))) B.df hS h
     obtain ⟨_, hps⟩ := F.closure
     exact ⟨Sc', hb, C.rt ▸ F.claimRoom, (joins_of_launch_at allocAbort_ok (hT c _ _ _ hK rfl rfl rfl L1 F).1 (fun K ↦ (hT (SegRun.Top.coldCtx c _ _ _ _ _ _) _ _ _ hK rfl rfl rfl (L1.cold K) (F.cold K)).1) L1 F hb hset h).imp_right fun h ↦
-      (h.entry allocAbort_ok (fun σ1 pn ↦ SegRun.Top.Prep.claimRuns_narrow (c := c.rebase σ1 pn) hps F.code F.claimRoom F.table (WalkMem.BareKit.short hK.1) hK.2 hfit.room) L1 F hb hset).tied (fun _ h ↦ h) (runs j')⟩
+      (h.entry allocAbort_ok (fun σ1 pn ↦ SegRun.Top.Prep.claimRuns_narrow (c := c.rebase σ1 pn) hps F.code F.claimRoom F.table (WalkMem.BareKit.short hK.1) hK.2) L1 F hb hset).tied (fun _ h ↦ h) (runs j')⟩
   · -- each pass
     obtain ⟨Gw, hGw, wb, hw, seed⟩ := seed_heap (rt := b.rt) (Sl := b.rt.budget) (S := S) (Cs := AllocAbort)
       (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hpl hks hke c1 hs A.loaded A.built A.made hv

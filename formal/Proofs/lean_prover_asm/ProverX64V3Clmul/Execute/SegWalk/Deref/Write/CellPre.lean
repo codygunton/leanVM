@@ -54,12 +54,12 @@ theorem cellPre_spec (hR : E.Ok) (hF : E.Full) (hp : Placed code k) (hI : HIn E 
   have hv64 : W.v32 < 2 ^ 64 := by have := FrameAddress.wordAt_lt H.a2W8; simpa using this
   obtain ⟨r15a, r15b, r15t, dPre, dRd, dT⟩ := r15_cells
   obtain ⟨-, -, -, -, rspP, -, -, -, -, rspR, -, -, -, -, rspT⟩ := rsp_cells
-  refine (cell_ev hR hF (H.pre.toMid.hin hop hI H.step (hroom.mono (by decide) (by decide))) hp hG H hA).bindR fun st1 h ↦ ?_
+  refine (cell_ev hR hF (H.pre.toMid.hin hop hI H.step (hroom.mono (by decide))) hp hG H hA).bindR fun st1 h ↦ ?_
   rcases h with ⟨⟨g1, hP⟩, hown1⟩ | h
   swap
   · exact .done _ (.inr h)
-  have hr1 : Room E (cellS1 W.s W.a2 W.a3) 1 1 :=
-    (hroom.uses (n := 1) (k := 1) (r := 3) (j := 0) (linkEvent_uses W.s W.a2 W.a3)).mono (by decide) (by decide)
+  have hr1 : Room E (cellS1 W.s W.a2 W.a3) 1 :=
+    (hroom.uses (r := 3) (j := 0) (linkEvent_uses W.s W.a2 W.a3)).mono (by decide)
   /- `Mid` at 6622. -/
   obtain ⟨hg1, hdf1, hst1⟩ := hP.p
   have hw1 := wgh hg1

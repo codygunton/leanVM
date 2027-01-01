@@ -40,7 +40,7 @@ theorem taken_spec (hI : HIn E c.toHCtx) (hRd : ReadsOff c.toHCtx (rowBlocks c.r
   intro cv d f s m H hr hroom hcs hplan hcv T
   obtain ⟨σ', h', tb', rs', hs, hra, hOn, hFr, hlk, hro, hnew⟩ := T.step
   have hrD : SegMem.SameRanges c.s (s.gLogBelow d plan.prog.size).2 := hr.trans (SegMem.gLogBelow_ranges s d _)
-  have rD : Room E (s.gLogBelow d plan.prog.size).2 1 1 := hroom.uses (k := 0) (j := 0) (gLogBelow_uses s d _)
+  have rD : Room E (s.gLogBelow d plan.prog.size).2 1 := hroom.uses (j := 0) (gLogBelow_uses s d _)
   have hx1 : GLog.jumpD.key.Key (pctx c σ' h' s tb' m) m d := T.dW
   refine (hD σ' h' s tb' m d plan.prog.size (hI.of_rowStep hRd hs hr hroom) hcs (T.hframe H hOn hFr hlk) (T.gWords hOn) hx1 T.progW
     (T.lenW H hplan) hplan.noWrap (by
@@ -59,7 +59,7 @@ theorem taken_spec (hI : HIn E c.toHCtx) (hRd : ReadsOff c.toHCtx (rowBlocks c.r
       (by have h := gLogBelow_own s d plan.prog.size; rw [hg1] at h; exact h)
     obtain ⟨σ2, h2, tb2, rs2, hs2, hra2, hOn2, hFr2, hlk2, hro2, hnew2⟩ := A1.step
     have hr1 : SegMem.SameRanges c.s s1 := by have h := hrD; rw [hg1] at h; exact h
-    have r1 : Room E s1 1 1 := by have h := rD; rw [hg1] at h; exact h
+    have r1 : Room E s1 1 := by have h := rD; rw [hg1] at h; exact h
     have hcs1 : CacheSound s1 := by have h := hcs.gLogBelow hOn.held.inv d hplan.le; rw [hg1] at h; exact h
     -- `f` at `32(%rsp)`, kept by `jumpD`.
     have hx2 : GLog.jumpF.key.Key (pctx c σ2 h2 s1 tb2 m2) m2 f := by
@@ -99,7 +99,7 @@ theorem taken_spec (hI : HIn E c.toHCtx) (hRd : ReadsOff c.toHCtx (rowBlocks c.r
       have hrw := gLogBelow_rows s1 f maxCells
       have how := gLogBelow_own s1 f maxCells
       have hr2 := hr1.trans (SegMem.gLogBelow_ranges s1 f maxCells)
-      have r2 : Room E (s1.gLogBelow f maxCells).2 1 1 := r1.uses (k := 0) (j := 0) (gLogBelow_uses s1 f _)
+      have r2 : Room E (s1.gLogBelow f maxCells).2 1 := r1.uses (j := 0) (gLogBelow_uses s1 f _)
       generalize hq : s1.gLogBelow f maxCells = q at E2 hrw how hr2 r2
       obtain ⟨o2, s2⟩ := q
       have A2 := A1.glog H hs2 hra2 hOn2 hFr2 hlk2 hro2 hnew2 E2 (fun p h ↦ h) (by simp [GLog.jumpF])

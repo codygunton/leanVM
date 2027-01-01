@@ -10,8 +10,8 @@ import ProverAsm.Heavy
 /-!
 # The room after a bit or limb hint's looks (x86-64)
 
-`Room.look`, `Room.bitsBase`: a look and the bits' base (`bitsBaseS`, with a heap pointer's cell one look) each use the room of one event. `g_log_below` only fills the
-cache (`gLogBelow_uses`), so `heap_base` uses its look's room (`heapBase_uses`).
+`Room.look`, `Room.bitsBase`: a look and the bits' base (`bitsBaseS`, with a heap pointer's cell one look) add no count and no link. `g_log_below` only fills the
+cache (`gLogBelow_uses`), so `heap_base` adds none either (`heapBase_uses`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk
@@ -24,15 +24,15 @@ open ProverAsm.Model.Segments ProverAsm.Model.Segments.SegMem
 
 public section
 
-variable {s t : SegMem GPow} {n r b : Nat}
+variable {s t : SegMem GPow} {r b : Nat}
 
-/-- **`heap_base` uses its look's room.** -/
-theorem heapBase_uses {cell : Nat} (h : heapBaseS (M := SegMem GPow) cell s = .ok (b, t)) : Uses 1 0 s t := by
+/-- **`heap_base` adds nothing.** -/
+theorem heapBase_uses {cell : Nat} (h : heapBaseS (M := SegMem GPow) cell s = .ok (b, t)) : Uses 0 s t := by
   cases hk : ProverAsm.Model.Execute.inK (HeapBase.obsW s cell) with
   | error f => rw [HeapBase.heapBase_notK hk] at h; cases h
   | ok p =>
     rw [HeapBase.heapBase_inK hk, gLogE] at h
-    have hu : Uses 1 0 s ((HeapBase.obsS s cell).gLogBelow p maxCells).2 := (Uses.observe s cell).trans (gLogBelow_uses _ p maxCells)
+    have hu : Uses 0 s ((HeapBase.obsS s cell).gLogBelow p maxCells).2 := (Uses.observe s cell).trans (gLogBelow_uses _ p maxCells)
     revert h hu
     generalize (HeapBase.obsS s cell).gLogBelow p maxCells = q
     obtain ⟨_ | e, s1⟩ := q
@@ -44,18 +44,18 @@ theorem heapBase_uses {cell : Nat} (h : heapBaseS (M := SegMem GPow) cell s = .o
 
 variable [Kraken.Labels] {E : RunCfg}
 
-/-- **A look uses the room of one event.** -/
-theorem Room.look {X : PutKit.PCtx} (h : Room E s (n + 1) r) : Room E (GetKit.soAt s X) n r := h.uses (j := 0) (.observe s X.t)
+/-- **A look keeps the room.** -/
+theorem Room.look {X : PutKit.PCtx} (h : Room E s r) : Room E (GetKit.soAt s X) r := h.uses (j := 0) (.observe s X.t)
 
-/-- **The bits' base uses the room of one event at most.** -/
-theorem Room.bitsBase {fp len : Nat} {bits : Exec.BitsDest} (h : Room E s (n + 1) r) (hb : bitsBaseS (M := SegMem GPow) fp bits len s = .ok (b, t)) :
-    Room E t n r := by
+/-- **The bits' base keeps the room.** -/
+theorem Room.bitsBase {fp len : Nat} {bits : Exec.BitsDest} (h : Room E s r) (hb : bitsBaseS (M := SegMem GPow) fp bits len s = .ok (b, t)) :
+    Room E t r := by
   cases bits with
   | stack base =>
     by_cases hr : fp + base + len ≤ maxCells
     · rw [ObsKit.bits_stack_ok hr] at hb
       cases hb
-      exact h.mono (Nat.le_succ n) (Nat.le_refl r)
+      exact h
     · rw [ObsKit.bits_stack_err (Nat.lt_of_not_le hr)] at hb
       cases hb
   | heap p =>

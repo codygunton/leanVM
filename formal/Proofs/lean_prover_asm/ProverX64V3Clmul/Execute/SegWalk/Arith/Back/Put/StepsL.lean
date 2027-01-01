@@ -195,7 +195,7 @@ theorem linked_next (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hp : Pla
       (Pc := fun m ↦ (SegCallPre X.c.rt X.c.S σ2 (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt X.c.ga
         X.c.n X.c.gh tb2 m ∧ SpreadArgs σ2 m X.c.S (reg m .rdi) X.c.ga X.c.pgt X.c.n X.c.pg h2
           (s3 X) X.c.gh tb2 X.v) ∧ SegIn ρ X.c.S (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh m ∧
-          Reads ρ (InRange (reg m .rdx) 24) ∧ Room ρ (s3 X) 1 1)
+          Reads ρ (InRange (reg m .rdx) 24) ∧ Room ρ (s3 X) 1)
       (Qc := fun m m' ↦ SegCallPost X.c.rt X.c.S σ2 (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt
         X.c.ga X.c.n X.c.gh tb2 ((s3 X).spread (u32Arg m .rsi) X.v) (fun _ ↦ False)
         (fun _ _ ↦ True) m m') hm hpc

@@ -79,7 +79,7 @@ theorem hintOk (hR : ρ.Ok) (hF : ρ.Full) (hE : ExecErrorNewE ρ rt (S - (walkF
   exact hint_post_hspec hR hI hpl P (fw_keep hnw s (hintAddr hp i) sid m)
     (bitDecompose_step _ _ _ _ _ _) (fun _ hs' ↦ bitDecomposeM_keeps hs')
     (spec ⟨hpl, hR, hF, hI.hctx hroom _ _, hI.at P.hintReads.2⟩
-      (hroom.mono (Nat.le_trans (by decide : 3 ≤ 6) (Nat.le_add_left 6 _)) (by decide)) hE hO hG hSp hHB hI.cache P.toHandler P.locals2 hh hnb)
+      (hroom.mono (by decide)) hE hO hG hSp hHB hI.cache P.toHandler P.locals2 hh hnb)
 
 end
 

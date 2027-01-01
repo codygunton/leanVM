@@ -1057,10 +1057,11 @@ end
 
 public section
 
-/-- **The growth of the full list of events is valid**, in a state `s'` with as many events as one with room. -/
-theorem Room.eventsFit [Kraken.Labels] {E : RunCfg} {s s' : SegMem GPow} {n r : Nat} (h : Room E s (n + 1) r) (he : s'.seg.events.size = s.seg.events.size)
-    {hd : VecHdr} (hf : hd.cap.toNat = s'.seg.events.size) : AnyStop E ∨ ProverX64V3Clmul.Runtime.GrowFits 32 hd :=
-  h.imp_right fun h ↦ h.events_growFits (hf.trans he)
+/-- **The growth of the list of events is valid**: its block is live, and the system hands out no block of `2 ^ 61` bytes (`LiveMapped`). -/
+theorem SegOn.eventsFit [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {h : SegHdrs} {s : SegMem GPow} {pg : Nat → BitVec 64}
+    {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr} {tb : Option GPowHdr} {m : MachineData} (O : SegOn rt S σ sa h s pg pgt ga n gh tb m) :
+    ProverX64V3Clmul.Runtime.GrowFits 32 h.x.events :=
+  .of_live O.rt.2.2.1.2.2 (fun b hb ↦ (O.held.live b (by rw [SegVec.blocks_split .events h]; exact List.mem_append_left _ (List.mem_append_right _ hb))).1) (by decide)
 
 /-- **What `grow_one` on a `Vec` of the segment takes at a handler's call**, its new layout valid (`hfit`). -/
 theorem HIn.growIn [Kraken.Labels] {E : RunCfg} {z : HCtx} (h : HIn E z) (hnw : NoWrap z.sa segBytes) {m : MachineData} (hr : rspOf m = z.R - 8#64)

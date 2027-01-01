@@ -123,7 +123,7 @@ theorem outOk_frame {z : HCtx} (Z : HFrame z) {d1 : MachineData}
 /-- **`ReadKSpec` for one cell `a` and result `out`**: the machine after it is `read a`'s, its
 own writes the result's 72 bytes. -/
 theorem readK_spec (hR : E.Ok) (hI : HIn E r.ctx) (hK : ReadKE E r.c.rt r.c.S) {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow}
-    {tbc : Option GPowHdr} (hsr : SegMem.SameRanges r.s sc) (hroom : Room E sc 1 1) (hg : sc.mem.g = r.s.mem.g) (he : ∀ e ∈ emptyCtrls hc, e ∈ emptyCtrls r.h)
+    {tbc : Option GPowHdr} (hsr : SegMem.SameRanges r.s sc) (hroom : Room E sc 1) (hg : sc.mem.g = r.s.mem.g) (he : ∀ e ∈ emptyCtrls hc, e ∈ emptyCtrls r.h)
     (a : Nat) (out : BitVec 64) (hout : ∀ p, InRange out faultBytes p → InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p) :
     E.SpecStop (Kraken.label! readKLabel)
       (fun m ↦ (SegCallPre r.c.rt r.c.S σc r.c.sa hc sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc m ∧
@@ -151,7 +151,7 @@ theorem read_call (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (hK : ReadKE E r.
     (hrsp : A.S.reg .rsp = some (.ptr 0 8)) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k A Q g st)
     {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow} {tbc : Option GPowHdr}
-    (hS : r.Seg σc hc sc tbc st.data) (hsr : SegMem.SameRanges r.s sc) (hroom : Room E sc 1 1) {S : SState} {st1 : MachineState}
+    (hS : r.Seg σc hc sc tbc st.data) (hsr : SegMem.SameRanges r.s sc) (hroom : Room E sc 1) {S : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call readKLabel B.i))
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} {o v a : Nat}

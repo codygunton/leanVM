@@ -231,7 +231,7 @@ theorem PAt.has_temp {ρ : RunCfg} {k : Nat} (hp : Under ρ k (RowKit.pctx c σ1
 
 /-- **What `free` of a temporary block takes at a call** (`m1`, RSP `R - 8`): the block is live, off the callee's stack and not frozen; the run keeps the
 memory data. -/
-theorem PAt.free_in {ρ : RunCfg} {k : Nat} (hp : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : SegWalk.Room ρ s 1 1)
+theorem PAt.free_in {ρ : RunCfg} {k : Nat} (hp : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)) (hrm : SegWalk.Room ρ s 1)
     (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m) {m1 : MachineData} (SC : SegOn c.rt c.S σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m1)
     (hr1 : rspOf m1 = c.R - 8#64) {b : BitVec 64} {n : Nat} (hb : (b, n) ∈ T) :
     (b, n) ∈ σ1.live ∧ (∀ i < n, ¬ scratchRet m1 c.S (b + BitVec.ofNat 64 i)) ∧ (∀ a, InRange b n a → ¬ ρ.Frozen m1.dmem a) ∧

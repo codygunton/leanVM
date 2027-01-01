@@ -84,7 +84,7 @@ structure In [Kraken.Labels] : Prop where
   stk : ∀ d q, c.E.Stk q → c.E.Rd d q ∧ c.E.Wr d q
   live : ∀ σ d, c.rt.Inv σ d → LiveApart σ d → ∀ q, InWords σ.live q → c.E.Rd d q ∧ (¬ c.E.Frozen d q → c.E.Wr d q)
   /-- The segment's lists have room, if the run needs it. -/
-  room : Room c.E c.s 1 1
+  room : Room c.E c.s 1
 
 /-- **The call's precondition.** -/
 def Pre [Kraken.Labels] : Prop :=

@@ -154,13 +154,12 @@ structure Ok [Kraken.Labels] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e
   wrOff : ∀ q, j.Wr 0 j.segs q → ¬ j.Rd e q
 
 /-- **What a claim needs to stop only at a failed allocation**, at the job's dispatch memory `e`: the names that the program's sites and the streams give to the error texts are
-short, and each segment's walk has room for its lists (`walkRoom_init`). -/
+short. -/
 structure Narrow [Kraken.Labels] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e : DataMem) : Prop where
   /-- The names in the program's sites. -/
   short : ∀ prog, WordAt e (j.E.pl + 72#64) 8 prog → SegWalk.NoLong (sitesFoot e (BitVec.ofNat 64 prog))
   /-- The streams' names. -/
   names : ∀ i < j.s.2.1.streams.size, SegWalk.NameFew e (j.hs.ptr + BitVec.ofNat 64 (40 * i))
-  walk : ∀ i, ProverAsm.Model.Segments.WalkRoom j.plan ((segMachine j.plan).init j.s j.p j.bs i)
 
 /-- **The effect of the claim `c`**, its blocks `bs`: each segment of its stretch ran, and its output owns its share of the blocks. -/
 def Ran [GPowTable T] [SharedGPowTable T] (j : SegJob T) (c : Claim) (bs : List Region) (d : DataMem) : Prop :=
@@ -469,7 +468,7 @@ theorem seg_go (hp : Placed code k) (hj : j.Ok e J) (hS : rt.budget ≤ j.S) (hm
   refine (claimTable hj hm).goAt rt hP hst hm.got.1 hj.got (fun b hb ↦ ?_) hj.gApart (shared_off hj hm) hj.gGot fun g σ hrt hlive htab hg hfull ↦ ?_
   · obtain ⟨h1, h2, h3, h4, h5⟩ := hj.gOk b hb
     exact ⟨fun i hi ↦ hm.mapped _ (hj.job _ (.inl (.inr (.inr (.inr (.inl ⟨b, hb, inRange_of_lt _ hi⟩)))))), h1, h2, h3, h4, h5⟩
-  · refine Eventually.monoR (worker_run (ρ := { onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m with Stp := P }) hp (workerPre_ghost hj hm hrt hlive htab hg hfull) (fun i _ h2 ↦ hj.room i ?_) (on_ghost hj hS hm hP hN hg) (hN.imp_right fun h : j.Narrow e ↦ h.walk) hcal) fun st h ↦
+  · refine Eventually.monoR (worker_run (ρ := { onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m with Stp := P }) hp (workerPre_ghost hj hm hrt hlive htab hg hfull) (fun i _ h2 ↦ hj.room i ?_) (on_ghost hj hS hm hP hN hg) hcal) fun st h ↦
       ghostRet_of hj hm hrt hlive htab hg h
     have h3 : i < (reg m .rdx).toNat := h2
     exact Nat.lt_of_lt_of_le (hm.rdx ▸ h3) hm.le

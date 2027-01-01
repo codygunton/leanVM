@@ -90,7 +90,7 @@ stop entry (`EntryRun.entry_head`). -/
     (ks : Array KeccakState) :
     Prop :=
   ∀ mo tail b8 cap out x flags lanes w s base m, flags.place = none →
-    Pre c mo tail b8 cap out x flags la hk ks → BaseDone c la hk ks lanes out w s base m → Room ρ s 1 14 →
+    Pre c mo tail b8 cap out x flags la hk ks → BaseDone c la hk ks lanes out w s base m → Room ρ s 14 →
     Eventually ρ.tr
       (fun st ↦ HeadAt k c la hk ks lanes flags w base s 0 st ∨ ρ.Stp st)
       ⟨m, Host.addrOf (k + 6768)⟩
@@ -102,7 +102,7 @@ write's end (`Iter.iter`). -/
     Prop :=
   ∀ mo tail b8 cap out x flags lanes w s base, flags.place = none →
     Pre c mo tail b8 cap out x flags la hk ks → Side c → CountsFit 1 s →
-    s.seg.nbump + 13 < 2 ^ 8 → Room ρ s 1 14 → ∀ j, j < flags.written → ∀ st,
+    s.seg.nbump + 13 < 2 ^ 8 → Room ρ s 14 → ∀ j, j < flags.written → ∀ st,
     HeadAt k c la hk ks lanes flags w base s j st →
     Eventually ρ.tr
       (fun st' ↦ (j + 1 < flags.written ∧ HeadAt k c la hk ks lanes flags w base s (j + 1) st') ∨
@@ -118,7 +118,7 @@ theorem written_le {flags : KeccakFlags} (h : flags.place = none) :
 /-- **The writes from the loop's head** before the first one: `written` iterations. -/
 theorem unplaced_loop (hI : IterOk ρ k c la hk ks) {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {lanes : KeccakState} {w : List Nat × UInt64}
     {s : SegMem GPow} {base : Nat} (hpl : flags.place = none) (P : Pre c mo tail b8 cap out x flags la hk ks) (sd : Side c) (hfit : CountsFit 1 s) (hnb : s.seg.nbump + 13 < 2 ^ 8)
-    (hrm : Room ρ s 1 14) {st : MachineState} (hH : HeadAt k c la hk ks lanes flags w base s 0 st) :
+    (hrm : Room ρ s 14) {st : MachineState} (hH : HeadAt k c la hk ks lanes flags w base s 0 st) :
     Eventually ρ.tr (Goal ρ k c la hk ks lanes flags w base s) st := by
   refine PutEach.loop (n := flags.written)
     (fun j st ↦ j < flags.written ∧ HeadAt k c la hk ks lanes flags w base s j st)
@@ -139,9 +139,9 @@ theorem unplaced_of (hE : EntryOk ρ k c la hk ks) (hI : IterOk ρ k c la hk ks)
     cases h : flags.place with
     | none => rfl
     | some _ => rw [h] at hpl; cases hpl
-  refine (hE mo tail b8 cap out x flags lanes w s base m hpl' P B (hrm.mono (by decide) le_rfl)).bindR fun st hst ↦ ?_
+  refine (hE mo tail b8 cap out x flags lanes w s base m hpl' P B hrm).bindR fun st hst ↦ ?_
   rcases hst with hH | hS
-  · exact unplaced_loop hI hpl' P sd B.fit B.nbump (hrm.mono (by decide) le_rfl) hH
+  · exact unplaced_loop hI hpl' P sd B.fit B.nbump hrm hH
   · exact .done _ (.inr (.inr hS))
 
 end

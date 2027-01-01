@@ -328,7 +328,7 @@ theorem tail_of_end (H : OpPre c) (hcn : c.cnt < 2 ^ 32) (hR : ∀ p, RoByte p �
 /-- **`row`'s contract** (`RowSpec`), the read-only data outside the rows' blocks: from 4868
 under `RowPre`, 5153 with `row(4)` done and the row pushed (`Tail`), or a stop entry. -/
 theorem row_spec {E : RunCfg} (hp : Placed code k) (hE : E.Ok) (hF : E.Full) (hI : HIn E c.toHCtx) (hC : RowKit.Callees E jumpT c.rt c.S) (H : OpPre c)
-    (hr : SegMem.SameRanges c.s s) (hroom : Room E s 1 1)
+    (hr : SegMem.SameRanges c.s s) (hroom : Room E s 1)
     (hR : ∀ p, RoByte p → ¬ InRegions (rowBlocks c.rs) p) (hrl : s.seg.rows 4 < 2 ^ 32)
     (hcn : c.cnt < 2 ^ 32)
     (M : RowPre c cv d f s m) :

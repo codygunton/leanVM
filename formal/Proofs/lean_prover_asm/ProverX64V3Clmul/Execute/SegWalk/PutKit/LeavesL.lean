@@ -373,7 +373,7 @@ theorem spread_leafL {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E X.d) (hS
     (Pc := fun σ2 h2 tb2 m ↦ (SegCallPre X.d.rt X.d.S σ2 (reg m .rdi) h2 (s3 X) X.d.pg X.d.pgt
       X.d.ga X.d.n X.d.gh tb2 m ∧ SpreadArgs σ2 m X.d.S (reg m .rdi) X.d.ga X.d.pgt X.d.n X.d.pg h2
         (s3 X) X.d.gh tb2 X.v) ∧ SegIn E X.d.S (reg m .rdi) h2 (s3 X) X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh m ∧
-        Reads E (InRange (reg m .rdx) 24) ∧ Room E (s3 X) 1 1)
+        Reads E (InRange (reg m .rdx) 24) ∧ Room E (s3 X) 1)
     (Qc := fun σ2 h2 tb2 m m' ↦ SegCallPost X.d.rt X.d.S σ2 (reg m .rdi) h2 (s3 X) X.d.pg X.d.pgt
       X.d.ga X.d.n X.d.gh tb2 ((s3 X).spread (u32Arg m .rsi) X.v) (fun _ ↦ False)
       (fun _ _ ↦ True) m m')

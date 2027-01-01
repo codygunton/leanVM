@@ -157,7 +157,7 @@ entry. -/
 theorem ok_next (hp : WOn ρ k c rd sp) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (H : WitnessPre c rd r sp es) (Q : PopCode)
-    (L : LoopCode) (hLi : L.i = Q.hd) (hsr : SegMem.SameRanges c.s s0) (hroom : Room ρ s0 1 1) (hl : len < 2 ^ 32)
+    (L : LoopCode) (hLi : L.i = Q.hd) (hsr : SegMem.SameRanges c.s s0) (hroom : Room ρ s0 1) (hl : len < 2 ^ 32)
     {F : BitVec 64 → Prop} (hF : ∀ p, fw c p → F p)
     (hD : ∀ g d p, GhR c sp g → InLim (Q.popRet.envAt k g d) Q.popRet.dirty p →
       InRange (frameReg c.R).1 (frameReg c.R).2 p → F p)

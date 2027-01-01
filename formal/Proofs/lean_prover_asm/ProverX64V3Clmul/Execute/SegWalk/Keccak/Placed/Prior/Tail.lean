@@ -85,7 +85,7 @@ theorem call_specOrStop {env : Env} {l : Label} {i : Nat} {st : MachineState}
 theorem pv_run (hp : KOn ρ k c la) (hPV : PlaceValueE ρ c.rt c.S) {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
     (P : SegWalk.Keccak.Pre c mo tail b8 cap out x flags la hk ks)
-    (hroom : Room s) (hrm : SegWalk.Room ρ s 4 1) (hmax : base + placedCells cc ≤ maxCells) {m : MachineData}
+    (hroom : Room s) (hrm : SegWalk.Room ρ s 1) (hmax : base + placedCells cc ≤ maxCells) {m : MachineData}
     (LA : LoopAt c la hk ks lanes cc base wr s cp pp (placedCells cc) m) :
     Runtime.Via ρ.tr ρ.Stp (AtPv k pp m.dmem)
       (fun st ↦ (st.pc = Host.addrOf (k + 7929) ∧ AtPlaced c la hk ks lanes cc base wr s st.data) ∨
@@ -129,7 +129,7 @@ theorem pv_run (hp : KOn ρ k c la) (hPV : PlaceValueE ρ c.rt c.S) {mo : Vector
   have b0 : (pv.envAt k (gE Z) m).base 0 = c.R - 8#64 := b0'.trans hg0.base
   have b1 : (pv.envAt k (gE Z) m).base 1 = c.sa := b1'.trans hg0.sa
   obtain ⟨hS8, htop, e8⟩ := pat_nums M
-  have hU : Under ρ k Z.d := M.under hp P.readsOff (hrm.looks (by rw [List.length_map, List.length_range]; omega))
+  have hU : Under ρ k Z.d := M.under hp P.readsOff (hrm.looks _)
   have hcut : ∀ d, pv.In (ρ.Rd d) (ρ.Wr d) (gE Z) := fun d ↦ PutKit.cut_rs (X := Z) hU.ok hU.hin (by rfl) hg0.base hg0.sa d
   refine Runtime.walk_via hU.ok hU.code pv_cut.1 pv_cut.2.1 hA.wf rfl (fun d r b n hb i hi ↦ ⟨(hcut d).rd _ _ r b n hb i hi, fun hr ↦ (hcut d).wr _ _ r b n hb hr i hi⟩) hA.pc hA.m
     (fun b hpcb hmb ↦ ⟨hpcb, Runtime.mem_same hmb hA.wf pv_cut.2.2.1, (hmb.regs .rsi _ pv_cut.2.2.2).trans e66⟩) fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_

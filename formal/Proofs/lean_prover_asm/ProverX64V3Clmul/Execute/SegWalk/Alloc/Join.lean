@@ -77,7 +77,7 @@ theorem join2_next (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (H : PathPre c ptr size nf) {s1 : SegMem GPow}
     {w : K} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 8 (Out c) NoH join2 (PJ c ptr size nf s1 w) g st) (hroom : Room ρ s1 1 1) :
+    (hA : At2 k c.m0 8 (Out c) NoH join2 (PJ c ptr size nf s1 w) g st) (hroom : Room ρ s1 1) :
     Eventually ρ.tr (fun st' ↦ (st'.pc = Host.addrOf (k + 250) ∧
       HandlerNext c (fw c) kept (s1.put (c.fp + ptr) (ofK w)) st'.data ∧
       NextFreeAt c (nf + size) st'.data) ∨ ρ.Stp st') st := by

@@ -38,7 +38,7 @@ open LeanVM LeanVM.Semantics
 def ReadErr [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
     Prop :=
   ∀ mo tail b8 cap out x flags (s : SegMem GPow) (m : MachineData),
-    Pre c mo tail b8 cap out x flags la hk ks → Mid c la hk s m → Room ρ s 1 1 →
+    Pre c mo tail b8 cap out x flags la hk ks → Mid c la hk s m → Room ρ s 1 →
     Eventually ρ.tr
       (fun ms ↦ ErrAtExit k c la hk ks [9637] .keccakInput ms ∨ ρ.Stp ms)
       ⟨m, Host.addrOf (k + 9628)⟩
@@ -178,7 +178,7 @@ theorem d_done (P : Pre c mo tail b8 cap out x flags la hk ks) {offs : List Nat}
 
 /-- **From `W`** (9628): `Mid` from the row piece, `KeccakInput`'s exit (`ReadErr`). -/
 theorem w_exit (hErr : ReadErr ρ k c la hk ks) (P : Pre c mo tail b8 cap out x flags la hk ks)
-    {i : Nat} (hi : i < 17) (hl : cells.length = 17) (hrs : Room ρ (st cells c.s (i + 1)) 1 1) {m' : MachineData} {σ' : RtState}
+    {i : Nat} (hi : i < 17) (hl : cells.length = 17) (hrs : Room ρ (st cells c.s (i + 1)) 1) {m' : MachineData} {σ' : RtState}
     {h' : SegHdrs} {tb' : Option GPowHdr}
     (B' : (rcOf c (copyM (st cells c.s i) (cells.getD i 0)) m' σ' h' tb').BPre (cells.getD i 0))
     {g gW : Nat → BitVec 64} {ms : MachineState}
@@ -218,7 +218,7 @@ theorem w_exit (hErr : ReadErr ρ k c la hk ks) (P : Pre c mo tail b8 cap out x 
 theorem loop_goal (hp : Under ρ k c.toHCtx) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ Arith.Reads.RC.pendGrowLabel 8 4 c.rt c.S)
     (hErr : ReadErr ρ k c la hk ks) (P : Pre c mo tail b8 cap out x flags la hk ks)
-    {offs : List Nat} (hcells : cellsE c.fp offs = .ok cells) (hroom : CountsFit cellBumps c.s) (hrm : Room ρ c.s 1 18)
+    {offs : List Nat} (hcells : cellsE c.fp offs = .ok cells) (hroom : CountsFit cellBumps c.s) (hrm : Room ρ c.s 18)
     (hnb0 : c.s.seg.nbump = 0) :
     ∀ n i, i + n = 17 → i < 17 → ∀ m σ h tb g ms, Loop k c out cells i m σ h tb g ms →
       Eventually ρ.tr (RGoal ρ k c la hk ks out cells) ms := by
@@ -228,8 +228,8 @@ theorem loop_goal (hp : Under ρ k c.toHCtx) (hO : OverE ρ c.rt c.S)
       simp [List.getD_eq_getElem?_getD, show j < cells.length by omega]
     rw [e]
     exact lt_trans (hlt _ (List.getElem_mem _)) (by decide)
-  have hrs : ∀ i ≤ 17, Room ρ (st cells c.s i) 1 1 := fun i hi ↦
-    (hrm.mono le_rfl (by omega : 1 + i ≤ 18)).uses (n := 1) (k := 0) (r := 1) (j := i) (st_uses c.s hlt (by omega))
+  have hrs : ∀ i ≤ 17, Room ρ (st cells c.s i) 1 := fun i hi ↦
+    (hrm.mono (by omega : 1 + i ≤ 18)).uses (r := 1) (j := i) (st_uses c.s hlt (by omega))
   intro n
   induction n with
   | zero => intro i hi hi'; omega

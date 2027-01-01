@@ -445,7 +445,7 @@ theorem dw_copy (H : HFrame c) : (∀ p, DW c p → fw c p) ∧
 /-- **From `g_log_below`'s copy** (`glog`, the observe done, the word in `K`): the logarithm `e`
 below `MAX_CELLS`, the allocation path (`Alloc.path_spec`) to the next hint or its error exits;
 no logarithm, `NotAGPower` to the error exit 9896; or a stop entry. -/
-theorem glog_run (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE ρ c.rt c.S)
+theorem glog_run (hp : On ρ k c) (hroom : Room ρ c.s 1) (hE : ExecErrorNewE ρ c.rt c.S)
     (hI : CacheInsertE ρ c.rt c.S) (hcs : CacheSound c.s) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (hF : FindE ρ c.rt c.S)
@@ -467,8 +467,8 @@ theorem glog_run (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE 
   have hsr1 : SegMem.SameRanges c.s (GetKit.so (X c ptr size)) := SegMem.observe_ranges _ _
   have hcs1 : CacheSound (GetKit.so (X c ptr size)) := hcs.core (SegMem.observe_core _ _)
   have hown1 := hsr1.1
-  have hroom1 : Room ρ (GetKit.so (X c ptr size)) 1 1 :=
-    hroom.uses (n := 1) (k := 1) (r := 1) (j := 0) (ProverAsm.Model.Segments.Uses.observe c.s (c.fp + size))
+  have hroom1 : Room ρ (GetKit.so (X c ptr size)) 1 :=
+    hroom.uses (r := 1) (j := 0) (ProverAsm.Model.Segments.Uses.observe c.s (c.fp + size))
   have hrows1 : (GetKit.so (X c ptr size)).seg.rows = c.s.seg.rows :=
     (Arith.Back.keeps_observe c.s (c.fp + size)).2
   have HZ : HFrame (c.at σ1 h1 (GetKit.so (X c ptr size)) tb1 d) := HFrame.at HF hs1 hr1 hdf hown1
@@ -519,8 +519,8 @@ theorem glog_run (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE 
       rw [hgl] at this
       exact hsr1.trans this
     have hown2 := hsr2.1
-    have hroom2 : Room ρ s' 1 1 := by
-      have := hroom1.uses (n := 1) (k := 0) (r := 1) (j := 0) (gLogBelow_uses (GetKit.so (X c ptr size)) x maxCells)
+    have hroom2 : Room ρ s' 1 := by
+      have := hroom1.uses (r := 1) (j := 0) (gLogBelow_uses (GetKit.so (X c ptr size)) x maxCells)
       rw [hgl] at this
       exact this
     have hcs2 : CacheSound s' := by
@@ -588,8 +588,8 @@ theorem glog_run (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE 
       rw [hq] at this
       exact hsr1.trans this
     have hown2 := hsr2.1
-    have hroom2 : Room ρ s2 1 1 := by
-      have := hroom1.uses (n := 1) (k := 0) (r := 1) (j := 0) (gLogBelow_uses (GetKit.so (X c ptr size)) x maxCells)
+    have hroom2 : Room ρ s2 1 := by
+      have := hroom1.uses (r := 1) (j := 0) (gLogBelow_uses (GetKit.so (X c ptr size)) x maxCells)
       rw [hq] at this
       exact this
     have hrows2 : s2.seg.rows = c.s.seg.rows := by
@@ -611,7 +611,7 @@ theorem glog_run (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE 
   · exact .done _ (.inr (.inr h2))
 
 /-- **`AllocDyn`'s contract** (`AllocKit.DynSpec`). -/
-theorem dyn_spec (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE ρ c.rt c.S)
+theorem dyn_spec (hp : On ρ k c) (hroom : Room ρ c.s 1) (hE : ExecErrorNewE ρ c.rt c.S)
     (hI : CacheInsertE ρ c.rt c.S) (hcs : CacheSound c.s) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (hF : FindE ρ c.rt c.S)

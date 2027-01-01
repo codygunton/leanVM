@@ -70,7 +70,6 @@ theorem grow237 (hp : Placed code k) (P : c.Pre)
     (hbp : reg st.data .rbp = (slotC c).word.c1.lane.toBitVec)
     (hbx : reg st.data .rbx = (slotC c).word.c2.lane.toBitVec)
     (hev : obsS c.s c.cell = (slotS c).event (.unwritten c.cell))
-    (hfull : (slotS c).seg.events.size = h1.x.events.cap.toNat)
     (hpc : st.pc = Host.addrOf (k + 237))
     (cont : ∀ st' : MachineState, ObsDone k c st' → Eventually c.E.tr (Goal c) st') :
     Eventually c.E.tr (Goal c) st := by
@@ -86,7 +85,7 @@ theorem grow237 (hp : Placed code k) (P : c.Pre)
   refine call_in (env := henv c.F c.sa c.out st.data [] [] (fun _ ↦ 0) _) hpc1
     (growVec_seg .events hG σ1 c.sa h1 (slotS c) c.pg c.pgt c.ga c.n c.gh tb1)
     ⟨⟨hpre, hrdi1⟩, B.growIn P hr1 .events hrdi1 hpre.toSegOn
-      (P.2.room.eventsFit (n := 0) (s' := slotS c) (congrArg Array.size (SegMem.slot_events c.s c.cell)) hfull.symm)⟩
+      (.inr hpre.toSegOn.eventsFit)⟩
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st' h ↦ .done _ (.inr h)
   have hkeep := fun {p} ↦ B.toBody0.ofCall_keeps P hr1 hk1 hw1 hpost (p := p)
   obtain ⟨σ2, h2, tb2, B2, hret, hsv⟩ := B.toBody0.ofCall P hr1 hk1 hw1 hout1 hpost
@@ -231,7 +230,7 @@ theorem cell60 (hp : Placed code k) (P : c.Pre)
     exact grow237 hp P hG (B.quiet P hwf hm' q1 (henv_reg_ptr hm' henv_base1 r12_1)) hsave
       (henv_reg_ptr hm' henv_base1 rdi1) ((hm'.regs _ _ r15_1).trans w16)
       ((hm'.regs _ _ r13_1).trans l0) ((hm'.regs _ _ rbp_1).trans l8)
-      ((hm'.regs _ _ rbx_1).trans l16) he (of_decide_eq_true hf) hpc' cont
+      ((hm'.regs _ _ rbx_1).trans l16) he hpc' cont
   have hnr : ∀ {b : Bool}, (b = true → c.cell < s1.seg.next.1 ∨ s1.seg.next.2 ≤ c.cell) →
       b = true → inRange s1.seg.next c.cell = false := fun h hb ↦ by
     rw [inRange_iff]

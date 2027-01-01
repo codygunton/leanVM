@@ -85,7 +85,7 @@ theorem row_loc {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakSta
 /-- **The drain and the row's push** (8143) to a cut after it. -/
 theorem row_to {c : OpCtx} {la : BitVec 64} (hp : KOn ρ k c la) {hk hk' : VecHdr} {ks : Array KeccakState} (hC : SegKeccakCallees ρ c.rt c.S) {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {lanes : KeccakState} {v : RowV} {s : SegMem GPow} {m : MachineData}
-    (hpre : Pre c mo tail b8 cap out x flags la hk ks) (hside : Side c) (M : RowPre c la hk ks lanes v s m) (hrm : Room ρ s 1 1) {σ' : RtState} {h' : SegHdrs} {tb' : Option GPowHdr}
+    (hpre : Pre c mo tail b8 cap out x flags la hk ks) (hside : Side c) (M : RowPre c la hk ks lanes v s m) (hrm : Room ρ s 1) {σ' : RtState} {h' : SegHdrs} {tb' : Option GPowHdr}
     (hOS : OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb (fun p ↦ c.W p ∨ InRange la 24 p) (rowBlocks c.rs ++ hk.block lanesBytes) σ' h' s tb'
       (rowBlocks c.rs ++ hk'.block lanesBytes) c.m0 m)
     (P : (⟨c, fw c, s, m, σ', h', tb'⟩ : RC).Loc) {B : Cut2} (Z : RowTo keccakT B) :
@@ -135,7 +135,7 @@ theorem row_new {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakSta
 /-- **The row is pushed** (8143 → 8256): the tables with the row, its words `v`; the pc not yet advanced. -/
 theorem row_cut {c : OpCtx} {la : BitVec 64} (hp : KOn ρ k c la) {hk : VecHdr} {ks : Array KeccakState} (hC : SegKeccakCallees ρ c.rt c.S) {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {lanes : KeccakState} {v : RowV} {s : SegMem GPow} {m : MachineData}
-    (hpre : Pre c mo tail b8 cap out x flags la hk ks) (hside : Side c) (M : RowPre c la hk ks lanes v s m) (hrm : Room ρ s 1 1) :
+    (hpre : Pre c mo tail b8 cap out x flags la hk ks) (hside : Side c) (M : RowPre c la hk ks lanes v s m) (hrm : Room ρ s 1) :
     Eventually ρ.tr (fun st ↦ ρ.Stp st ∨ (st.pc = Host.addrOf (k + 8256) ∧ ∃ σ' rs', RowsAt σ' st.data.dmem c.R (s.row 5).seg rs' ∧
       RowNew c.m0.dmem st.data.dmem c.rs rs' 5 (kFields c.pc c.fp c.cnt v))) ⟨m, Host.addrOf (k + 8143)⟩ := by
   obtain ⟨σ', h', tb', hk', hOS, hRA, hOn, hFr, hlk, hoff, -⟩ := M.step

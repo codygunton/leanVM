@@ -38,7 +38,7 @@ theorem jump_spec (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c.t
     (hE : ExecErrorNewE E c.rt c.S)
     (hK : ReadKE E c.rt c.S) (hC : RowKit.Callees E Row.jumpT c.rt c.S)
     (hFd : FindE E c.rt c.S) (hCi : CacheInsertE E c.rt c.S)
-    (hRd : ReadsOff c.toHCtx (rowBlocks c.rs)) (H : OpPre c) (hroom : Room E c.s 1 4)
+    (hRd : ReadsOff c.toHCtx (rowBlocks c.rs)) (H : OpPre c) (hroom : Room E c.s 4)
     (hJ : JumpAt c oc od of) (hfr : JumpFrame c) (hplan : PlanLen c plan)
     (hpcLt : c.pc + 1 < 2 ^ 32) (hrows : c.s.seg.rows 4 < 2 ^ 32) (hfit : CountsFit 3 c.s)
     (hcnt : c.cnt < 2 ^ 32)

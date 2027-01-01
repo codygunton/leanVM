@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Runtime.OnRun
 public import ProverX64V3Clmul.Runtime.Trace
 import ProverX64V3Clmul.Execute.SegRun.Top.NarrowStops
 import ProverX64V3Clmul.Execute.SegRun.Top.JoinEvents
-import ProverX64V3Clmul.Execute.SegRun.Top.LimitStops
+import ProverX64V3Clmul.Execute.SegRun.Top.SegModes
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.ClaimNarrow
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
 import ProverAsm.Heavy
@@ -183,7 +183,7 @@ theorem segRun_each [WalkMem.SitesLaw] {U : Prop} {S0 k : Nat} (hr : Trace r) (h
   have hcont : Cont c s := h.elim fun _ ⟨_, _, _, h⟩ ↦ h.cont
   obtain ⟨_, hps⟩ := F1.closure
   refine ⟨j, hj, .inr ⟨c, hla, L1.join.lib.layout, pass_onTrace hr L1 F1 (fun _ h ↦ (hN c _ _ _ hk1 rfl rfl rfl L1 F1).2.serial hcont h) (hN c _ _ _ hk1 rfl rfl rfl L1 F1).1
-    (fun P σ1 l lv tb d1 F' ↦ Prep.claimRuns_narrow (c := coldCtx c P σ1 l lv tb d1) hps F'.code F1.claimRoom F1.table (WalkMem.BareKit.short hk1.1) hk1.2 hf1.room) (fun σ1 pn ↦ Prep.claimRuns_narrow (c := c.rebase σ1 pn) hps F1.code F1.claimRoom F1.table (WalkMem.BareKit.short hk1.1) hk1.2 hf1.room) ?_ hs.1 hs.2 h⟩⟩
+    (fun P σ1 l lv tb d1 F' ↦ Prep.claimRuns_narrow (c := coldCtx c P σ1 l lv tb d1) hps F'.code F1.claimRoom F1.table (WalkMem.BareKit.short hk1.1) hk1.2) (fun σ1 pn ↦ Prep.claimRuns_narrow (c := c.rebase σ1 pn) hps F1.code F1.claimRoom F1.table (WalkMem.BareKit.short hk1.1) hk1.2) ?_ hs.1 hs.2 h⟩⟩
   intro h' Si hSi hsp
   rw [hla.rt] at hSi
   rw [hla.rt, hla.main] at hsp ⊢

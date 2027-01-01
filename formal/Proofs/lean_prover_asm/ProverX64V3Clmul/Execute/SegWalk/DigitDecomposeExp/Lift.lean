@@ -126,7 +126,7 @@ theorem hintOk (hR : ρ.Ok) (hF : ρ.Full) (hE : ExecErrorNewE ρ rt (S - (walkF
   exact hint_post_hspec hR hI hpl P (fw_keep hnw s (hintAddr hp i) sid m)
     (digitDecomposeExp_step _ _ _ _ _ _ _ _ _ _) (fun _ hs' ↦ digitDecomposeExpM_keeps hs')
     (spec ⟨hpl, hR, hF, hI.hctx hroom _ _, hI.at P.hintReads.2⟩
-      (hroom.mono (Nat.le_trans (by decide : 4 ≤ 6) (Nat.le_add_left 6 _)) (by decide)) hE hO hG hSp hHB hI.cache hD P.toHandler P.locals2 hh hwf.1 hwf.2)
+      (hroom.mono (by decide)) hE hO hG hSp hHB hI.cache hD P.toHandler P.locals2 hh hwf.1 hwf.2)
 
 end
 

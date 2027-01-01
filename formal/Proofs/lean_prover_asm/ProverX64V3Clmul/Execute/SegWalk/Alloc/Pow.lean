@@ -80,9 +80,9 @@ theorem noteS_ranges (s : SegMem GPow) (nf nf' : Nat) : SegMem.SameRanges s (not
 
 omit [Host] in
 /-- `noteS` adds nothing to the segment's lists. -/
-theorem noteS_uses (s : SegMem GPow) {nf nf' : Nat} (h : nf' ≤ maxCells) : ProverAsm.Model.Segments.Uses 0 0 s (noteS s nf nf') := by
-  have h1 : ProverAsm.Model.Segments.Uses 0 0 s ((s.gGrow nf').gNote nf) := by
-    refine ProverAsm.Model.Segments.Uses.trans (k := 0) (j := 0) ?_ (gNote_uses _ nf)
+theorem noteS_uses (s : SegMem GPow) {nf nf' : Nat} (h : nf' ≤ maxCells) : ProverAsm.Model.Segments.Uses 0 s (noteS s nf nf') := by
+  have h1 : ProverAsm.Model.Segments.Uses 0 s ((s.gGrow nf').gNote nf) := by
+    refine ProverAsm.Model.Segments.Uses.trans (j := 0) ?_ (gNote_uses _ nf)
     unfold SegMem.gGrow
     split
     · exact .refl s
@@ -174,9 +174,9 @@ theorem join1_end (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
     covS_eval hg.nf hnf hg.ns hns
   have hsr := noteS_ranges c.s nf (nf + size)
   have hown := hsr.1
-  have hroom : Room ρ (noteS c.s nf (nf + size)) 1 1 := hp.hin.room.uses (n := 1) (k := 0) (r := 1) (j := 0) (noteS_uses c.s hnl)
+  have hroom : Room ρ (noteS c.s nf (nf + size)) 1 := hp.hin.room.uses (r := 1) (j := 0) (noteS_uses c.s hnl)
   -- At `join2` in `PJ`, `join2_next` ends the path.
-  have hfin : ∀ {s1 : SegMem GPow} {w : K}, SegMem.SameRanges c.s s1 → Room ρ s1 1 1 →
+  have hfin : ∀ {s1 : SegMem GPow} {w : K}, SegMem.SameRanges c.s s1 → Room ρ s1 1 →
       allocTail c.s nf (nf + size) (c.fp + ptr) = s1.put (c.fp + ptr) (ofK w) →
       ∀ {g' : Nat → BitVec 64} {st' : MachineState},
         At2 k c.m0 8 (Out c) NoH join2 (PJ c ptr size nf s1 w) g' st' →
@@ -201,7 +201,7 @@ theorem join1_end (hp : On ρ k c) (hO : OverE ρ c.rt c.S)
         ok_join1Join2_flag rfl))
     have hg' : Gh c ptr size nf (gOf [(27, .lit 1)] (join1.envAt k g st.data)) := hg.over (by decide)
     refine hfin (s1 := (noteS c.s nf (nf + size)).abandon) (w := 1) (hsr.trans (SegMem.abandon_ranges _))
-      (hroom.uses (n := 1) (k := 0) (r := 1) (j := 0) (.abandon _))
+      (hroom.uses (r := 1) (j := 0) (.abandon _))
       (by rw [allocTail_eq, gPow_uncovered hcs])
       (hA.next (B := join2) (σ := [(27, .lit 1)]) (p := 4) (lim := limFlag) hm hpc
         ok_join1Join2.1 (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (bound_rs H rfl rfl hg')

@@ -114,7 +114,7 @@ theorem end_of_pop (H : WitnessPre c rd r sp es) {hb : Nat} {s1 : SegMem GPow} (
   · exact .inr (.inr (.inr (.inr (.inr h6))))
 
 /-- **`WitnessHeap`'s contract** (`Spec`), its code placed at `k`. -/
-theorem spec (hp : WOn ρ k c rd sp) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE ρ c.rt c.S) (hcs : CacheSound c.s) (hHB : HeapBaseE ρ c.rt c.S)
+theorem spec (hp : WOn ρ k c rd sp) (hroom : Room ρ c.s 1) (hE : ExecErrorNewE ρ c.rt c.S) (hcs : CacheSound c.s) (hHB : HeapBaseE ρ c.rt c.S)
     (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S)
@@ -123,7 +123,7 @@ theorem spec (hp : WOn ρ k c rd sp) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNe
     Spec ρ k c r sp es ptr lo len := by
   exact to_chk hp hE hcs hHB H hh (fun _ _ h ↦ h) (fun _ h ↦ .inr (.inr (.inr (.inr (.inr h))))) fun _ _ hb s1 hl hcell hhb hA5 ↦
     (WitnessStack.pop_run hp hE hO hG hSp hpop hps hfail H hsid popCode loopCode rfl
-      (ObsKit.heapBase_ranges hhb) (hroom.uses (n := 1) (r := 1) (j := 0) (heapBase_uses hhb)) hl (F := fw c) (fun _ h ↦ .inl h)
+      (ObsKit.heapBase_ranges hhb) (hroom.uses (r := 1) (j := 0) (heapBase_uses hhb)) hl (F := fw c) (fun _ h ↦ .inl h)
       (fun _ _ _ hsid hg h hp ↦ dirty_fw H rfl (Or.inr ⟨rfl, hsid⟩) rfl hg h hp) hA5).monoR fun _ h6 ↦ end_of_pop H hcell hhb h6
 
 end

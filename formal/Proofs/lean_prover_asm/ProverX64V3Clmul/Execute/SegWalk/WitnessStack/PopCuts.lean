@@ -71,7 +71,7 @@ theorem pop_cuts (hp : WOn ρ k c rd sp) (hE : ExecErrorNewE ρ c.rt c.S) (hO : 
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8 c.rt c.S) (hSp : SpreadE ρ c.rt c.S)
     (hpop : PopE ρ) (hps : Pop.popFrame + 8 ≤ c.S) (hfail : PopFailE ρ c.rt c.S)
     (H : WitnessPre c rd r sp es) (hsid : c.sid < r.streams.size) (Q : PopCode) {iC : Nat} (hQ : CallCut Q iC) (L : LoopCode) (hLi : L.i = Q.hd)
-    (hsr : SegMem.SameRanges c.s s0) (hroom : Room ρ s0 1 1) (hl : len < 2 ^ 32) {F : BitVec 64 → Prop}
+    (hsr : SegMem.SameRanges c.s s0) (hroom : Room ρ s0 1) (hl : len < 2 ^ 32) {F : BitVec 64 → Prop}
     (hF : ∀ p, fw c p → F p)
     (hD : ∀ g d p, c.sid < r.streams.size → GhR c sp g →
       InLim (Q.popRet.envAt k g d) Q.popRet.dirty p →

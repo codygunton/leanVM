@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Model.Segments.ReadCost
+public import ProverAsm.Model.Segments.StepCost
 public import ProverAsm.Model.Segments.LinkBound
 import ProverAsm.Heavy
 
@@ -155,7 +155,7 @@ theorem keccakWriteS (base : Nat) (flags : KeccakFlags) (output : KeccakState) :
   unfold Execute.keccakWriteS
   split
   · refine .liftBind fun outs ho ↦ ?_
-    have h3 : outs.length ≤ 13 := by rw [Costs.mapM_len ho, List.length_range]; exact hw
+    have h3 : outs.length ≤ 13 := by rw [CostS.mapM_len ho, List.length_range]; exact hw
     refine .bind (a := 0) (.of_pres fun B ↦ PresS.mapM (fun _ ↦ @PresS.getS M I.noBump _ (hC.keeps B) _) _) (Nat.zero_le _) fun words ↦ ?_
     refine (forM_one (fun _ ↦ ?_) _).mono ((?_ : _ ≤ outs.length).trans h3)
     · exact hC.putCountedS _ _
@@ -174,7 +174,7 @@ theorem runOpS (plan : Plan) (ks : Array KeccakState) (r : Run) (op : Op) :
   | keccak mo tail b8 cap out x flags =>
     dsimp only [Execute.runOpS]
     refine .liftBind fun cells hc ↦ ?_
-    have hl : cells.length = 17 := by rw [Costs.mapM_len hc, List.length_range]
+    have hl : cells.length = 17 := by rw [CostS.mapM_len hc, List.length_range]
     refine .bind (hC.keccakReadsS _) (by omega) fun _ ↦ ?_
     split
     · refine .bind (.lift 0 _) (Nat.zero_le _) fun _ ↦ .bind (hC.keccakWriteS _ _ _) (by omega) fun _ ↦ ?_

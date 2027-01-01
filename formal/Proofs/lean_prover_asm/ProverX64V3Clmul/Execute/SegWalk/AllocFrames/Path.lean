@@ -486,7 +486,7 @@ theorem to_obs (hp : On ρ k c) (hE : ExecErrorNewE ρ c.rt c.S) (hO : OverE ρ 
 `x · start_inverse` `0`, `NotAGPower(0)` to 9807; else `g_log_below`'s copy on the span, then
 `OutOfMemory` past 32 bits to 9580 or `size · e + tail` and the allocation path
 (`Alloc.path_spec`); no logarithm, `NotAGPower` to 9580; or a stop entry. -/
-theorem obs_end (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE ρ c.rt c.S)
+theorem obs_end (hp : On ρ k c) (hroom : Room ρ c.s 1) (hE : ExecErrorNewE ρ c.rt c.S)
     (hI : CacheInsertE ρ c.rt c.S) (hcs : CacheSound c.s) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (hF : FindE ρ c.rt c.S) (H : Pre c nf) (hh : FramesAt c.m0.dmem c.q ptr size stop si tail)
@@ -518,8 +518,8 @@ theorem obs_end (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE �
   have hsr1 : SegMem.SameRanges c.s (GetKit.so (X c ptr size stop si tail)) := SegMem.observe_ranges _ _
   have hcs1 : CacheSound (GetKit.so (X c ptr size stop si tail)) := hcs.core (SegMem.observe_core _ _)
   have hown1 := hsr1.1
-  have hroom1 : Room ρ (GetKit.so (X c ptr size stop si tail)) 1 1 :=
-    hroom.uses (n := 1) (k := 1) (r := 1) (j := 0) (ProverAsm.Model.Segments.Uses.observe c.s (c.fp + stop))
+  have hroom1 : Room ρ (GetKit.so (X c ptr size stop si tail)) 1 :=
+    hroom.uses (r := 1) (j := 0) (ProverAsm.Model.Segments.Uses.observe c.s (c.fp + stop))
   have hrows1 : (GetKit.so (X c ptr size stop si tail)).seg.rows = c.s.seg.rows :=
     (Arith.Back.keeps_observe c.s (c.fp + stop)).2
   have HZ : HFrame (c.at σ1 h1 (GetKit.so (X c ptr size stop si tail)) tb1 d) :=
@@ -700,8 +700,8 @@ theorem obs_end (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE �
         rw [hgl] at this
         exact hsr1.trans this
       have hown2 := hsr2.1
-      have hroom2 : Room ρ s' 1 1 := by
-        have := hroom1.uses (n := 1) (k := 0) (r := 1) (j := 0) (gLogBelow_uses (GetKit.so (X c ptr size stop si tail)) (v.c0 * si) maxCells)
+      have hroom2 : Room ρ s' 1 := by
+        have := hroom1.uses (r := 1) (j := 0) (gLogBelow_uses (GetKit.so (X c ptr size stop si tail)) (v.c0 * si) maxCells)
         rw [hgl] at this
         exact this
       have hcs2 : CacheSound s' := by
@@ -858,8 +858,8 @@ theorem obs_end (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE �
         rw [hq] at this
         exact hsr1.trans this
       have hown2 := hsr2.1
-      have hroom2 : Room ρ s2 1 1 := by
-        have := hroom1.uses (n := 1) (k := 0) (r := 1) (j := 0) (gLogBelow_uses (GetKit.so (X c ptr size stop si tail)) (v.c0 * si) maxCells)
+      have hroom2 : Room ρ s2 1 := by
+        have := hroom1.uses (r := 1) (j := 0) (gLogBelow_uses (GetKit.so (X c ptr size stop si tail)) (v.c0 * si) maxCells)
         rw [hq] at this
         exact this
       have hrows2 : s2.seg.rows = c.s.seg.rows := by
@@ -894,7 +894,7 @@ theorem obs_end (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE �
     · exact .done _ (.inr (.inr h2))
 
 /-- **`AllocFrames`' contract** (`AllocKit.FramesSpec`). -/
-theorem frames_spec (hp : On ρ k c) (hroom : Room ρ c.s 2 1) (hE : ExecErrorNewE ρ c.rt c.S)
+theorem frames_spec (hp : On ρ k c) (hroom : Room ρ c.s 1) (hE : ExecErrorNewE ρ c.rt c.S)
     (hI : CacheInsertE ρ c.rt c.S) (hcs : CacheSound c.s) (hO : OverE ρ c.rt c.S)
     (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadE ρ c.rt c.S) (hF : FindE ρ c.rt c.S) (H : Pre c nf) (hh : FramesAt c.m0.dmem c.q ptr size stop si tail) :

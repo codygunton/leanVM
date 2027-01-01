@@ -99,7 +99,7 @@ theorem val_word {B : Cut2} {rest : List (Nat × Nat)} (hrs : B.rs = rs ++ rest)
       BitVec.ofNat_add, ← BitVec.add_assoc] at this
 
 /-- The machine before `spread` has the room that the machine before the `put` has. -/
-theorem s3_room (hr : Room ρ X.s 1 1) (hc : X.t < 2 ^ 28) (hw : (cx X).state ≠ .written) : Room ρ (s3 X) 1 1 :=
+theorem s3_room (hr : Room ρ X.s 1) (hc : X.t < 2 ^ 28) (hw : (cx X).state ≠ .written) : Room ρ (s3 X) 1 :=
   hr.uses (ProverAsm.Model.Segments.Uses.stored X.s hc X.v hw)
 
 /-- **A linked cell: `Segment::spread`**, a leaf of `wL`, to `afterSpread`, or a stop entry. -/
@@ -173,7 +173,7 @@ theorem spread_leaf (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ (pctx X)) (hSp : Sp
     (Pc := fun σ2 h2 tb2 m ↦ (SegCallPre X.c.rt X.c.S σ2 (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt
       X.c.ga X.c.n X.c.gh tb2 m ∧ SpreadArgs σ2 m X.c.S (reg m .rdi) X.c.ga X.c.pgt X.c.n X.c.pg h2
         (s3 X) X.c.gh tb2 X.v) ∧ SegIn ρ X.c.S (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt X.c.ga X.c.n X.c.gh m ∧
-        Reads ρ (InRange (reg m .rdx) 24) ∧ Room ρ (s3 X) 1 1)
+        Reads ρ (InRange (reg m .rdx) 24) ∧ Room ρ (s3 X) 1)
     (Qc := fun σ2 h2 tb2 m m' ↦ SegCallPost X.c.rt X.c.S σ2 (reg m .rdi) h2 (s3 X) X.c.pg X.c.pgt
       X.c.ga X.c.n X.c.gh tb2 ((s3 X).spread (u32Arg m .rsi) X.v) (fun _ ↦ False)
       (fun _ _ ↦ True) m m')

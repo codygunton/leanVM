@@ -218,8 +218,8 @@ theorem ev_run (hR : E.Ok) (hF : E.Full) (hI : HIn E (pctx W)) (hp : Placed code
     obtain ⟨g1, hB⟩ := PutKit.room_leafE (hbo := rfl) HL shS shR rfl hA rfl ok_V.1 ok_V.2.1 hm
       (by simpa using h) hpc
     exact fromR hB
-  · refine (PutKit.grow_leafE (hbo := rfl) hF hI hI.room hG HL shS rfl shR rfl hA rfl ok_Vc.1 ok_Vc.2.1
-      ok_Vc.2.2.1 ok_Vc.2.2.2.1 ok_Vc.2.2.2.2 hm (PutKit.full_of hcd.1) hpc).bindR fun st2 h ↦ ?_
+  · refine (PutKit.grow_leafE (hbo := rfl) hF hI hG HL shS rfl shR rfl hA rfl ok_Vc.1 ok_Vc.2.1
+      ok_Vc.2.2.1 ok_Vc.2.2.2.1 ok_Vc.2.2.2.2 hm hpc).bindR fun st2 h ↦ ?_
     rcases h with ⟨g1, hB⟩ | h
     · exact fromR hB
     · exact .done _ (.inr h)

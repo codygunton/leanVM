@@ -47,7 +47,7 @@ theorem readsE_rows {s s3 : SegMem GPow} {ac ad af : Nat} {x : K × K × K}
 
 /-- **The reads use three counts.** -/
 theorem readsE_uses {s s3 : SegMem GPow} {ac ad af : Nat} {x : K × K × K} (hac : ac < maxCells) (had : ad < maxCells) (haf : af < maxCells)
-    (h : readsE s ac ad af = .ok (x, s3)) : ProverAsm.Model.Segments.Uses 0 3 s s3 := by
+    (h : readsE s ac ad af = .ok (x, s3)) : ProverAsm.Model.Segments.Uses 3 s s3 := by
   unfold readsE readK at h
   simp only [kRes_eq] at h
   rcases h1 : ProverAsm.Model.Execute.inK (s.read ac).1 with e | cv
@@ -66,7 +66,7 @@ variable [Host] {E : RunCfg} {k : Nat} {c : OpCtx} {plan : Plan} {ks : Array Kec
 
 /-- **The handler's contract from its pieces'.** -/
 theorem jump_of_pieces (hcs : CacheSound c.s) (hC : CellsSpec E k c oc od of) (hR : ReadsSpec E k c) (hW : RowSpec E k c)
-    (hT : TailSpec E k c plan ks r) (hJ : JumpAt c oc od of) (hcnt : c.cnt < 2 ^ 32) (hpre : OpPre c) (hroom : Room E c.s 1 4) (hfr : JumpFrame c) (hplan : PlanLen c plan)
+    (hT : TailSpec E k c plan ks r) (hJ : JumpAt c oc od of) (hcnt : c.cnt < 2 ^ 32) (hpre : OpPre c) (hroom : Room E c.s 4) (hfr : JumpFrame c) (hplan : PlanLen c plan)
     (hpcLt : c.pc + 1 < 2 ^ 32) (hrows : c.s.seg.rows 4 < 2 ^ 32) (hfit : CountsFit 3 c.s)
     (hRo : ∀ p, RoByte p → ¬ InRegions (rowBlocks c.rs) p)
     (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
@@ -93,14 +93,14 @@ theorem jump_of_pieces (hcs : CacheSound c.s) (hC : CellsSpec E k c oc od of) (h
       dsimp only at hpc2 hRP
       subst hpc2
       have hco := readsE_core hrd
-      have r3 : Room E s3 1 1 := hroom.uses (k := 0) (j := 3) (readsE_uses hok.1 hok.2.1 hok.2.2 hrd)
+      have r3 : Room E s3 1 := hroom.uses (j := 3) (readsE_uses hok.1 hok.2.1 hok.2.2 hrd)
       have hrows3 : s3.seg.rows 4 < 2 ^ 32 := by rw [readsE_rows hrd]; exact hrows
       refine Eventually.bindR (hW _ _ _ _ d2 hpre hco.1 r3 hRo hrows3 hcnt hRP) fun st h ↦ ?_
       rcases h with ⟨hpc3, hTP⟩ | hs
       · obtain ⟨d3, pc3⟩ := st
         dsimp only at hpc3 hTP
         subst hpc3
-        refine (hT _ _ _ _ d3 hpre (hco.trans (SegMem.row_core s3 4)).1 (r3.uses (k := 0) (j := 0) (row_uses s3 4)) (hcs.core (hco.trans (SegMem.row_core s3 4))) hplan hpcLt hpc hfp hTP).monoR fun st h ↦ ?_
+        refine (hT _ _ _ _ d3 hpre (hco.trans (SegMem.row_core s3 4)).1 (r3.uses (j := 0) (row_uses s3 4)) (hcs.core (hco.trans (SegMem.row_core s3 4))) hplan hpcLt hpc hfp hTP).monoR fun st h ↦ ?_
         rcases h with ⟨hpc4, r', s', hb, hN⟩ | ⟨hpc4, e, hb, hE⟩ | hs
         · exact .inl ⟨hpc4, r', s', by
             rw [hrun, hrd]

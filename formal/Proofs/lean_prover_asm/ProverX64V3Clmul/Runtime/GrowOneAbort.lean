@@ -41,6 +41,20 @@ theorem GrowFits.of_lt {size : Nat} {h : VecHdr} (hs : size ≤ 2 ^ 10) (hc : h.
   have := Nat.mul_le_mul hs h1
   omega
 
+/-- **A list in a live block fits**: the system hands out no block of `2 ^ 61` bytes (`LiveMapped`), and twice as much is still below `2 ^ 63`. -/
+theorem GrowFits.of_live [Kraken.Labels] {σ : RtState} {d : DataMem} {size : Nat} {h : VecHdr} (hL : LiveMapped σ d) (hb : ∀ b ∈ h.block size, b ∈ σ.live)
+    (hs : size ≤ 2 ^ 10) : GrowFits size h := by
+  by_cases hc : h.cap = 0
+  · exact .of_lt hs (by rw [hc]; decide)
+  · have h1 := (hL _ (hb (h.ptr, size * h.cap.toNat) (by rw [VecHdr.block, ite_eq_right hc]; exact List.mem_singleton_self _))).2.2.2.1
+    unfold GrowFits
+    rcases Nat.le_total (2 * h.cap.toNat) 4 with h2 | h2
+    · rw [Nat.max_eq_right h2]
+      omega
+    · rw [Nat.max_eq_left h2, Nat.mul_left_comm]
+      change size * h.cap.toNat < _ at h1
+      omega
+
 variable [Host] {k : Nat} {code : List Directive} {jt : List (Nat × Nat)} {rt : Runtime} {σ0 : RtState} {S Sf n size align : Nat} {h : VecHdr}
   {m0 : MachineData}
 

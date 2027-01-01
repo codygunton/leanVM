@@ -7,7 +7,7 @@ import ProverX64V3Clmul.Execute.WalkMem.LanesSpec
 import ProverAsm.Heavy
 
 /-!
-# `execute_once` on an input that fails, whose hints look at few cells (x86-64)
+# `execute_once` on an input that fails stops only at a failed allocation, or inside a setup of the pool (x86-64)
 
 - `segRun_closed_lanes_narrow`: `segRun_closed_lanes` for the calls with few shared reads, where each stop is a failed allocation, or in a setup of the pool;
 - **`once_tied_fault_narrow`**: `once_tied_fault_closed` with two kinds of stops: a failed allocation (`AllocAbort`), and a stop inside a setup of the pool. Outside the setups, none is listed at `resume_unwind` or as a capacity overflow in the text of an error; **`once_tied_fault_ends`**: the same for setups that end in given sets (`SetupsEnd`).
@@ -53,7 +53,7 @@ theorem segRun_closed_lanes_narrow [ProverAsm.Model.End.Repr.CallShape] {Stp : M
   have hR := hRC.withBudget
   refine SegRun.Top.segRun_in_and (KE := fun _ _ _ _ ↦ True) (A := SegRun.Top.FewKit) hps pools (by omega) (fun plan T s r t d R bl hD ↦ ?_) (fun R r H plan prog T s bl t m hD hpre ↦ ?_)
     (SegRun.Top.onceRuns_lanes_narrow (x0 := seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
-      (SegRun.Top.walkRoom_start hv hsp hf) h.merge (ProverX64V3Clmul.Execute.LibSpecs.of_contracts hR) hst hset (show Sl ≤ S by omega) rfl hR.1 (SegRun.Top.onceLibs_of_contracts_at _ hR h hx hdk.withBudget pools hal' loaded.tableAt h1 h2 h3)
+      h.merge (ProverX64V3Clmul.Execute.LibSpecs.of_contracts hR) hst hset (show Sl ≤ S by omega) rfl hR.1 (SegRun.Top.onceLibs_of_contracts_at _ hR h hx hdk.withBudget pools hal' loaded.tableAt h1 h2 h3)
       fun K ↦ WalkMem.walkMem_placed_few (fns := WalkMem.walkMemCode.map fun b ↦ ("", b)) hR hal' (by
         rw [List.map_map]
         exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by

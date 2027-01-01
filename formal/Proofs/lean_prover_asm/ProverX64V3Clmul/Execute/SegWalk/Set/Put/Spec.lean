@@ -236,7 +236,7 @@ end
 /-- **`put`'s contract**: from 4669 under `PutPre`, `row`'s entry (5390) with `put(c, k)` done,
 or a stop entry. -/
 def PutSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) : Prop :=
-  ∀ ac s v m, SegMem.SameRanges c.s s → Room ρ s 1 1 → PutPre c ac s v m →
+  ∀ ac s v m, SegMem.SameRanges c.s s → Room ρ s 1 → PutPre c ac s v m →
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 5390) ∧ RowPre c ac (s.put ac v) st.data) ∨
         ρ.Stp st)

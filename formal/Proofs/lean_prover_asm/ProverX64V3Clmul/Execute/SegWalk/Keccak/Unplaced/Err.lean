@@ -40,7 +40,7 @@ theorem err_goal (hp : KOn ρ k c la) (hE : ExecErrorNewE ρ c.rt c.S) {mo : Vec
     (P : Pre c mo tail b8 cap out x flags la hk ks) (hpl : flags.place = none) {lanes : KeccakState}
     {w : List Nat × UInt64} {s0 : SegMem GPow} {base j : Nat} (hj : j < flags.written) (hb : base ≤ maxCells)
     (hge : maxCells ≤ base + j)
-    (hrm : Room ρ (wrun base (outW (keccakF1600 lanes) flags.outOdd) s0 j) 1 1) {st : MachineState}
+    (hrm : Room ρ (wrun base (outW (keccakF1600 lanes) flags.outOdd) s0 j) 1) {st : MachineState}
     (L : ErrLeaf k c la hk ks lanes (wrun base (outW (keccakF1600 lanes) flags.outOdd) s0 j) st) :
     Eventually ρ.tr (Goal ρ k c la hk ks lanes flags w base s0) st := by
   have H := P.toOpPre

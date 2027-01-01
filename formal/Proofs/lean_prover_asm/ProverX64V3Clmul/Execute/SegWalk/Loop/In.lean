@@ -46,12 +46,12 @@ public section
 variable {E : RunCfg} {c : Ctx} {s : LS} {m : MachineData}
 
 /-- **What a hint handler takes of the run** (`HIn`), the hint at `q` of stream `sid`; `hroom`: the segment's lists have room. -/
-theorem LoopIn.hctx [Kraken.Labels] (h : LoopIn E c s m) {n r : Nat} (hroom : Room E s.mem (n + 1) (r + 1)) (q : BitVec 64) (sid : Nat) :
-    HIn E (c.hctx s q sid m) := { h.hin with room := hroom.mono (Nat.le_add_left 1 n) (Nat.le_add_left 1 r) }
+theorem LoopIn.hctx [Kraken.Labels] (h : LoopIn E c s m) {r : Nat} (hroom : Room E s.mem (r + 1)) (q : BitVec 64) (sid : Nat) :
+    HIn E (c.hctx s q sid m) := { h.hin with room := hroom.mono (Nat.le_add_left 1 r) }
 
 /-- **What an op handler takes of the run**, the op at `q`, its count `cnt`. -/
-theorem LoopIn.octx [Kraken.Labels] (h : LoopIn E c s m) {n r : Nat} (hroom : Room E s.mem (n + 1) (r + 1)) (q : BitVec 64) (cnt : Nat) :
-    HIn E (c.octx s q cnt m).toHCtx := { h.hin with room := hroom.mono (Nat.le_add_left 1 n) (Nat.le_add_left 1 r) }
+theorem LoopIn.octx [Kraken.Labels] (h : LoopIn E c s m) {r : Nat} (hroom : Room E s.mem (r + 1)) (q : BitVec 64) (cnt : Nat) :
+    HIn E (c.octx s q cnt m).toHCtx := { h.hin with room := hroom.mono (Nat.le_add_left 1 r) }
 
 /-- **The hint's or the op's own bytes** are the run's to read, where they are among the shared reads. -/
 theorem LoopIn.at [Kraken.Labels] (h : LoopIn E c s m) {q : BitVec 64} {n : Nat} (hq : ∀ j < n, c.K.reads (q + BitVec.ofNat 64 j)) : Reads E (InRange q n) := fun d p hp ↦ by

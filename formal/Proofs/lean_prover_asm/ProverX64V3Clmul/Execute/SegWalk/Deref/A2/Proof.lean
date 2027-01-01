@@ -105,7 +105,7 @@ theorem store_aW (H : OpPre c) {q : BitVec 64} (h1 : (c.R - 8#64).toNat + 40 ≤
 /-- **`derefB`'s miss** (9913) under `Early`: `ExecError::new` of `WildPointer`, the error exit
 (9580) with `OpErrOut`. -/
 theorem miss_spec (hpl : Placed code k) (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ c.toHCtx) (hE : ExecErrorNewE ρ c.rt c.S) (H : OpPre c)
-    {mode : DerefMode} {s2 : SegMem GPow} {d : MachineData} (E : Early c mode s2 d) (hroom : Room ρ s2 1 1) :
+    {mode : DerefMode} {s2 : SegMem GPow} {d : MachineData} (E : Early c mode s2 d) (hroom : Room ρ s2 1) :
     Eventually ρ.tr
       (fun st ↦ (st.pc = Host.addrOf (k + 9580) ∧ OpErrOut c (fw c) 1 9580 st.data) ∨ ρ.Stp st)
       ⟨d, Host.addrOf (k + 9913)⟩ := by
@@ -139,7 +139,7 @@ theorem tail_spec (hpl : Placed code k) (hR : ρ.Ok) (hF : ρ.Full) (hI : HIn ρ
       st.data.dmem.get? q = m.dmem.get? q)
     (hbx : reg st.data .rbx = pAddr.lane.toBitVec) (ho2 : (reg st.data .r13).toNat % 2 ^ 32 = o2)
     (h15 : reg st.data .r15 = reg m .r15) (hbp : reg st.data .rbp = reg m .rbp) (hK : Keeps s s1)
-    (hRg : SegMem.SameRanges s s1) (hcs : CacheSound s1) (hr0 : Room ρ s 1 1) (hr1 : Room ρ s1 1 1)
+    (hRg : SegMem.SameRanges s s1) (hcs : CacheSound s1) (hr0 : Room ρ s 1) (hr1 : Room ρ s1 1)
     (hmod : a2Res (s.gLogBelow pAddr maxCells) pAddr o2 p =
       gLogRes (s1.gLogBelow (pAddr * g ^ o2) maxCells) (.wildPointer p)) :
     Eventually ρ.tr (A2Post ρ k c o2 o3 mode pAddr p s) st := by

@@ -237,7 +237,7 @@ def Ctx.Is (c : Ctx) (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) 
 (`LoopIn`), the segment's lists with room for the hint's looks and an instruction, the machine reaches `HintPost`. -/
 def HintOk [Host] (E : RunCfg) (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop :=
   ∀ k, Placed SegmentsSegment.code k → ∀ (c : Ctx) s i n hp sp h sid m, c.Is K LK rt S →
-    hintTag h = t → HintPre c s i n hp sp h sid m → LoopIn E c s m → Room E s.mem (h.reads + 6) 64 →
+    hintTag h = t → HintPre c s i n hp sp h sid m → LoopIn E c s m → Room E s.mem 64 →
     Eventually E.tr (HintPost E c k s h sid m) ⟨m, Host.addrOf (k + hintEntry t)⟩
 
 /-- The op at the pc, `48 pc` bytes past the program's ops. -/
@@ -297,7 +297,7 @@ def OpPost [Host] (E : RunCfg) (c : Ctx) (k : Nat) (s : LS) (op : Op) (m : Machi
 (`LoopIn`), room in the segment's lists and in the Keccak steps' list if the run needs it, the machine reaches `OpPost`. -/
 def OpOk [Host] (E : RunCfg) (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop :=
   ∀ k, Placed SegmentsSegment.code k → ∀ (c : Ctx) s op m, c.Is K LK rt S → opTag op = t →
-    OpPre c s op m → OpModel s → LoopIn E c s m → Room E s.mem 6 64 → (AnyStop E ∨ s.ks.size ≤ maxSteps) →
+    OpPre c s op m → OpModel s → LoopIn E c s m → Room E s.mem 64 → (AnyStop E ∨ s.ks.size ≤ maxSteps) →
     Eventually E.tr (OpPost E c k s op m) ⟨m, Host.addrOf (k + opEntry t)⟩
 
 /-- The handlers: the hints' sixteen and the ops' six. -/

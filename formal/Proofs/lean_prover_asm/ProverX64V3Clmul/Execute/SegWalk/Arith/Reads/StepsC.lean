@@ -91,7 +91,7 @@ theorem from_F2 (H : r.Hyp ρ k) (hG2 : r.From ρ k G2 r.qG2) : r.From ρ k F2 r
   obtain ⟨hm, -, hpc⟩ := hl
   obtain ⟨hok, hcov, hrsp, hrdi⟩ := ok_F2_G2
   exact cont hG2 (grow_call H hA rfl rfl rfl rfl rfl rfl hm hpc hok hcov hrsp hrdi hS
-    (fun h hX ↦ (show Room ρ r.s2 1 1 from H.room2).imp_right fun hr ↦ hr.counts_growFits (by decide) (by
+    (fun h hX ↦ (show Room ρ r.s2 1 from H.room2).imp_right fun hr ↦ hr.counts_growFits (by decide) (by
       have e := hX.1.1 rfl
       rw [cntOver_pending] at e
       show _ ≤ r.s2.seg.fixups.size + r.s2.seg.pending.size + 1

@@ -33,7 +33,7 @@ In the place of each: a failed allocation, or, with no pool at Prove's entry, a 
 
 **Two premises stay conditions on the model**, as in the frozen text: that the pass has a dispatch (`Walk` and `prep`), and that the segments of the dispatch all run (`RunSegs`). They say of which pass the clause speaks.
 
-**The premises of the theorem**: those of the theorems on the prover's run. `hf` (`eventsFit`) and `hge` (`DBG_PROF` is not set) are approved limits. The other ones are the placed code, the linked file, the library's contracts, the stacks, a valid input, a statement whose
+**The premises of the theorem**: those of the theorems on the prover's run. `hge` (`DBG_PROF` is not set) is an approved limit. The other ones are the placed code, the linked file, the library's contracts, the stacks, a valid input, a statement whose
 executor halts; and, only for a process with no pool, `SetupConditions` at Prove's entry.
 -/
 
@@ -46,7 +46,7 @@ open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced)
 open ProverAsm.Model.End (HeapBlock)
 open ProverAsm.Model.Execute (WalkState interpMark)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Segments (Prediction Arg SegOut RunSegs segMachine execDriver execInterp reach prep Walk Reaches eventsFit)
+open ProverAsm.Model.Segments (Prediction Arg SegOut RunSegs segMachine execDriver execInterp reach prep Walk Reaches)
 open ProverAsm.Statement (Input ValidInput)
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverAsm.Model.Trace (Emit)
@@ -98,7 +98,6 @@ structure JoinMeets [Host] (rt : Runtime) (L Sw : Nat) (tls cell : BitVec 64) (o
   call : CallFacts c
   env : ∃ W, c.E = topoEnv W
   short : ShortTexts c
-  events : EventsRoom c.plan
   launch : ∃ (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (ob : BitVec 64), LaunchSeed c s t yp p n es bl own σ tb ob st ∧
     ((∃ P l, WarmLaunch c P σ l tb (bl ++ own) st.data.dmem L Sw tls cell off) ∨ (∃ I line Sd, ColdLaunch c I line Sd σ tb (bl ++ own) st.data.dmem L Sw tls off) ∧ SetupConditions rt tls off kl StartRefused st)
 
@@ -181,7 +180,7 @@ private theorem laterMeets_of {r : Nat → MachineState} {pc mk ke : Nat} {Out F
 
 /-- **A pass in the execution has the premises of each clause.** -/
 private theorem passMeets_of {Setup : MachineState → Prop} {r : Nat → MachineState} {S Sd j ke : Nat} (h : PassOnTrace Setup off r c s j) (C : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hrt : c.rt = rt)
-    (htls : c.σ0.tls 0 = tls) (hcell : cell = tls + addrOf workerIdDtpoffLabel) (hS : rt.budget + 3344 ≤ c.S) (hSw : S + SegRun.workerFrame ≤ Sw) (hke : Placed ExecuteMem.code ke) (hk : ShortTexts c) (he : EventsRoom c.plan)
+    (htls : c.σ0.tls 0 = tls) (hcell : cell = tls + addrOf workerIdDtpoffLabel) (hS : rt.budget + 3344 ≤ c.S) (hSw : S + SegRun.workerFrame ≤ Sw) (hke : Placed ExecuteMem.code ke) (hk : ShortTexts c)
     (hU : c.E.writes c.m0 (addrOf poolLabel) → ∀ q, SetupConditions rt tls off kl StartRefused (r q))
     (hok : ∀ z, Reaches (execInterp c.plan) s z → ∀ stop, ∃ b m r ks, ProverAsm.Model.Execute.walk c.plan stop z.2.2 z.1 z.2.1 = .ok (b, m, r, ks)) : PassMeets rt rt.budget Sw tls cell off kl r c s j := by
   subst hrt htls hcell
@@ -195,7 +194,7 @@ private theorem passMeets_of {Setup : MachineState → Prop} {r : Nat → Machin
     · exact ⟨es, bl, own, σ, tb, σ0, d0, lv0, bl0, it, bp, ob, hm, pg, h⟩
     · exact ⟨es, bl, own, σ, tb, σ0, d0, lv0, bl0, it, bp, ob, hm, pg, h⟩
   obtain ⟨-, es, bl, own, σ, tb, ob, g1, g2⟩ := launch_facts C F hb hN hSw
-  exact ⟨t, yp, p, n, rfl, rfl, C.join.lib.placed, F.closure, hC, F.env, hk, he, es, bl, own, σ, tb, ob, g1, g2.imp_right fun ⟨I, line, h⟩ ↦ ⟨⟨I, line, _, h⟩, hU (h.writes _ (.inl (.inl (.inl (inRange_self (by decide)))))) q⟩⟩
+  exact ⟨t, yp, p, n, rfl, rfl, C.join.lib.placed, F.closure, hC, F.env, hk, es, bl, own, σ, tb, ob, g1, g2.imp_right fun ⟨I, line, h⟩ ↦ ⟨⟨I, line, _, h⟩, hU (h.writes _ (.inl (.inl (.inl (inRange_self (by decide)))))) q⟩⟩
 
 variable {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {tb : BitVec 64} {S Sc k ks ke : Nat} {Hm : DataMem → BitVec 64 → Prop} {ex : Execution x.prog} {r : Nat → MachineState}
 
@@ -217,7 +216,6 @@ private theorem namedEnds (hC : SetupConditions b.rt tb off kl StartRefused ⟨b
 /-- **From a call of `execute_once` with segments in one execution of the prover, each clause of `P06EventsFixed` applies**, at the call of `segments::run` and at each of its passes. -/
 theorem events_at_own
     -- An approved limit: each segment has room for its events.
-    (hf : eventsFit x.adv = true)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set, an approved limit.
@@ -264,7 +262,7 @@ theorem events_at_own
   have C := hc.1
   obtain ⟨Sc', L1, F0⟩ := C.libs
   obtain ⟨R', hK, hnl⟩ := hc.2
-  have hfit := runFits_start hv A.made hser hf
+  have hfit := runFits_start hv A.made hser
   -- the claims' stack is the one of the premises
   have F : LaunchLib c off Sc := { F0 with
     drain := by rw [C.rt, C.tls]; exact B.contracts.2.1 (Sc + SegRun.workerFrame) (by omega) h2
@@ -288,12 +286,12 @@ theorem events_at_own
   have hK' : FewKit c'.K := a1.kit ▸ hK ▸ ⟨tightKit_bare R', hnl⟩
   rw [C.tls] at L2
   refine ⟨j', hj', .inr ⟨c', a1, passMeets_of h L2 F2 (a1.rt.trans C.rt) (a1.main.trans C.tls) rfl (by rw [a1.stack]; exact hroom) h2 hke (shortTexts_of_few hK')
-    (by rw [a1.plan]; exact hfit'.room) (fun h q ↦ setupConditions_later (hC (hw2 h)) (runs q)) fun z hz stop ↦ ?_⟩⟩
+    (fun h q ↦ setupConditions_later (hC (hw2 h)) (runs q)) fun z hz stop ↦ ?_⟩⟩
   rw [a1.plan, C.plan] at hz ⊢
   rw [C.plan, C.seed] at hp
   exact walk_ok_pass hv A.made hser hp hz stop
 
-/-- **From a call of `execute_once` without segments in one execution of the prover, the first clause applies** at the call's one walk, or a stop stands in its place. The premises are those of `events_at_own`, without `eventsFit`. -/
+/-- **From a call of `execute_once` without segments in one execution of the prover, the first clause applies** at the call's one walk, or a stop stands in its place. The premises are those of `events_at_own`. -/
 theorem serial_at_own (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink)
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)

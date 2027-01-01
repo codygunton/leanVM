@@ -58,7 +58,7 @@ theorem On.walk {z : HCtx} (h : On ρ k z) {jt : List (Nat × Nat)} {cuts : List
 
 /-- **The handler at a later machine**: a step from its entry, the segment's ranges kept, room in its lists. -/
 theorem On.at {c : HCtx} (h : On ρ k c) (hf : ∃ P, SitesFoot c P) {S : Nat} {σ' : RtState} {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr}
-    {m : MachineData} (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h' s' tb' c.m0 m) (hr : SegMem.SameRanges c.s s') (hroom : Room ρ s' 1 1) :
+    {m : MachineData} (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h' s' tb' c.m0 m) (hr : SegMem.SameRanges c.s s') (hroom : Room ρ s' 1) :
     On ρ k (c.at σ' h' s' tb' m) where
   code := h.code
   ok := h.ok

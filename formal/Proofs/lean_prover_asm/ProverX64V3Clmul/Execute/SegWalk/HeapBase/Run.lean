@@ -72,7 +72,7 @@ structure In [Host] : Prop where
   out : Owns c.E (InRange c.out faultBytes)
   sound : CacheSound c.s
   /-- The segment's lists have room, if the run needs it. -/
-  room : Room c.E c.s 1 1
+  room : Room c.E c.s 1
 
 /-- **The call's precondition.** -/
 def Pre [Host] : Prop :=

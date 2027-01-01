@@ -91,7 +91,7 @@ theorem handed_shift (H : OpPre c)
 /-- **`keccak_input`'s `Err`** (10478 to 10485): `{closure#20}` and the error exit, or a stop. -/
 theorem input_err (hpl : KOn ρ k c la) (H : OpPre c) (P : LanesPre c la hk ks)
     (hprog : WordAt c.m0.dmem (c.R + 88#64) 8 c.prog) (hF20 : KeccakFaultE ρ c.rt c.S)
-    (M : Mid c la hk s m) (hS : StepAt c hk s m σ1 h1 tb1) (hrm : Room ρ s 1 1) {st : MachineState}
+    (M : Mid c la hk s m) (hS : StepAt c hk s m σ1 h1 tb1) (hrm : Room ρ s 1) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 10478)) (A : AfterIn c σ1 m lIn st.data) {ci : Nat}
     (hci : ci < 17) (hcw : WordAt st.data.dmem (c.R + BitVec.ofNat 64 536) 8 ci) :
     Eventually ρ.tr

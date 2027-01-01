@@ -46,10 +46,7 @@ theorem cell_step {c : SCtx} (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hO 
   · rw [hf]; exact next st2 h2
   · rw [hz]; exact link st2 h2
   · rw [hz, ← hs2]
-    have hle : s2.seg.events.size ≤ (s.store p c.v).2.seg.events.size := by
-      rw [← hs2]
-      exact (Nat.le_succ _).trans_eq (Array.size_push _).symm
-    exact (event_step P hE hp hG ((hJ.store c.v).events_fit hle) h2).bindR fun st3 h3 ↦ h3.elim (link st3) fun h ↦ .done _ (.inr h)
+    exact (event_step P hE hp hG h2).bindR fun st3 h3 ↦ h3.elim (link st3) fun h ↦ .done _ (.inr h)
 
 /-- **`Segment::spread` meets its contract** under the run `E`. -/
 theorem spread_E {E : RunCfg} {S : Nat} (hE : E.Ok) (hF : E.Full) (hp : Placed code k) (hS : E.rt.budget ≤ S) (hO : OverE E E.rt S)

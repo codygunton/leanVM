@@ -207,7 +207,7 @@ theorem exits_ok (hR : ρ.Ok) (hpl : Placed code k) : ∀ e ∈ errExits, ExitOk
 stack, the program's length law: `OpPost`. -/
 theorem deref_post (hR : ρ.Ok) (hF : ρ.Full) (hpl : Placed code k) {o1 o2 o3 : Nat} {mode : DerefMode}
     (hC : Callees ρ c.rt c.hS) (PL : Jump.PlanLenLaw c.K c.LK)
-    (P : Loop.OpPre c s (.deref o1 o2 o3 mode) m) (M : OpModel s) (hI : LoopIn ρ c s m) (hroom : Room ρ s.mem 6 64) :
+    (P : Loop.OpPre c s (.deref o1 o2 o3 mode) m) (M : OpModel s) (hI : LoopIn ρ c s m) (hroom : Room ρ s.mem 64) :
     Eventually ρ.tr (OpPost ρ c k s (.deref o1 o2 o3 mode) m)
       ⟨m, Host.addrOf (k + 4602)⟩ := by
   have h := P.on

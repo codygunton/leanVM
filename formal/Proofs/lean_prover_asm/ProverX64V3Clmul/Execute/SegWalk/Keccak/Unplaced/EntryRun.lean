@@ -308,7 +308,7 @@ theorem entry_head (hp : KOn ρ k c la) (hOF : OfFrame c la hk ks) : EntryOk ρ 
   have M : MidL c la hk ks lanes s m := B.toMidL
   obtain ⟨σ1, h1, tb1, hk', W⟩ := MidL.witness M
   have H := MidW.hframe M W
-  have hU := hp.later P.readsOff W.1 M.ranges (hrm.mono le_rfl (by decide))
+  have hU := hp.later P.readsOff W.1 M.ranges (hrm.mono (by decide))
   have hA := entry_at (k := k) H
   have hg : Gh (X0 (RowKit.pctx c σ1 h1 s tb1 m)) (gE (X0 (RowKit.pctx c σ1 h1 s tb1 m))) :=
     PutKit.gE_gh H fun p hp ↦ by cases hp
