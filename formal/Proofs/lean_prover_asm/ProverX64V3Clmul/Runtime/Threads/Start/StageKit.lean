@@ -46,7 +46,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {R : DataMem → DataMem → Prop} {Lg : G → Prop} {F : BitVec 64 → Prop}
   (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-  (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+  (hlib : LibOffProg lib)
   {r : Run (arch lib Call Spawn)} {i n : Nat} (hg : ∀ k, Lg (r.s k).lib) {L : PoolLayout} {rt : Runtime}
   {tb sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
   (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
@@ -70,7 +70,7 @@ theorem word_upto (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q)
       hy.keep (fun g hg q hq ↦ hy.not_own hg hq) (W := fun _ ↦ False)
       (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h) (fun q h ↦ .inl (hK q h))
           (fun _ h ↦ h))
-        (word_stepP (F := fun q ↦ F q ∨ ¬ InRange a len q) (W' := fun _ ↦ False) (Ok := StartPlace lib) hlib hy hK
+        (word_stepP (F := fun q ↦ F q ∨ ¬ InRange a len q) (W' := fun _ ↦ False) (Ok := StartPlace lib) hlib (fun _ h ↦ CodePc.prog h) hy hK
           hW (fun q hq hin ↦ hq.elim (fun hF ↦ hFW q (hW q hin) hF) (· hin)) (fun _ h ↦ .inr (.inl h)) h))
       hp hmM Lift.noReadOn_none with
     hrun | ⟨m', s', hm, hm', hQ, hp', hq', -⟩
@@ -95,7 +95,7 @@ theorem ro_upto {a : BitVec 64} {len : Nat} (hK : ∀ q, InRange a len q → Sta
       (fun g hg q hq ↦ hy.not_own hg hq) (W := fun _ ↦ False)
       (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h) (fun q h ↦ .inl (hK q h))
           (fun _ h ↦ h))
-        (ro_stepP (W' := fun _ ↦ False) (Ok := StartPlace lib) hlib hy hK (fun _ h ↦ .inr (.inl h)) h))
+        (ro_stepP (W' := fun _ ↦ False) (Ok := StartPlace lib) hlib (fun _ h ↦ CodePc.prog h) hy hK (fun _ h ↦ .inr (.inl h)) h))
       hp hmM Lift.noReadOn_none with
     hrun | ⟨m', s', hm, hm', hQ, hp', hq', -⟩
   · exact .inl hrun
@@ -116,7 +116,7 @@ theorem fr_upto (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : St
       ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ Q s' ∧ SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s' m' ∧
         WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (v + o m') := by
   rcases frame_keep hsys hsp r i n hg hlib hy hkeep (b := b) (len := len) (fun q hq ↦ hstk q (hfr q hq))
-      (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF) (Ok := StartPlace lib) (fun _ h ↦ .inr (.inl h)) h hp
+      (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF) (Ok := StartPlace lib) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h)) h hp
       hmM with
     hrun | ⟨m', s', hm, hm', hQ, hp', hq', -⟩
   · exact .inl hrun

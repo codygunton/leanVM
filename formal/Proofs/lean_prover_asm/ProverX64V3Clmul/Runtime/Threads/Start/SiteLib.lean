@@ -309,7 +309,7 @@ the walk `hw` of the call instruction at directive `j` (frame `n` bytes at `b`, 
 holding the function's address and kept (`StartImage`). -/
 theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
     {Post : G → G → MachineData → MachineData → Prop} {l : Label} {Wn : BitVec 64 → Prop} {S' : SState}
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hlib : LibOffProg lib)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hp : Placed code k) (hw : run code jt [j + 1] j (cGot l n 8) = some [⟨[], S', .call l (j + 1)⟩])
     (hc : CallLeaf S' 8) (hpc : u.pc = Host.addrOf (k + j)) (hs : SiteOk L i rt b n 8 u)
@@ -343,7 +343,7 @@ theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G 
 block plus the offset in the `tls_index` at the site's RDI (kept, apart from the frame); the thread's `errno` word
 may be written. -/
 theorem plt_tls {S' : SState} {off : BitVec 64} (hT : TlsCalls rt Call off)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hlib : LibOffProg lib)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hp : Placed code k)
     (hw : run code jt [j + 1] j (cPlt n 8) = some [⟨[], S', .call "__tls_get_addr@PLT" (j + 1)⟩])
