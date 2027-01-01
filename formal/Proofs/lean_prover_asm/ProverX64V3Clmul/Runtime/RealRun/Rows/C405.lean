@@ -99,7 +99,6 @@ def c405 : Row where
     atClaim "LaneOk.tabs" fun h _ _ ↦ letI : Host := h; transformTables.map fun t ↦ (t.1, fun _ ↦ noWrapB (addrOf t.1) t.2.length && decide ((addrOf t.1).toNat % tableAlign t.1 = 0)),
     atClaim "tasks" fun h _ s ↦ letI : Host := h; [("step / 8", fun _ ↦ decide ((poolJobOf s).tasks = (gjobOf s).gp.step / 8))],
     onJob "le" fun _ ↦ decide (claimBudget + claimN ≤ claimS),
-    onJob "forall" fun _ ↦ true,
     atClaim "ClaimOf.lt" fun h _ s ↦ letI : Host := h; [("start < stop", fun _ ↦ decide ((claimOf s).start < (claimOf s).stop))],
     atClaim "ClaimOf.le" fun h _ s ↦ letI : Host := h; [("stop ≤ tasks", fun _ ↦ decide ((claimOf s).stop ≤ (poolJobOf s).tasks))],
     atClaim "ClaimOf.lt#2" fun h _ s ↦ letI : Host := h; [("worker < T, of the arriving thread", fun _ ↦ decide ((claimOf s).worker < s.threadCount) && s.tbs (claimOf s).worker == BitVec.ofNat 64 s.thread.fsBase)],
@@ -124,7 +123,7 @@ def c405 : Row where
     atLoop "GhostOk.forall#2" fun h _ s0 s ↦ letI : Host := h; [("tokApartB", fun _ ↦ tokApartB s0 s)],
     atLoop "GhostOk.forall#3" fun _ _ _ _ ↦ [],
     atLoop "Solid" fun h R s0 s ↦ letI : Host := h; solidParts R s0 s,
-    atLoop "forall#2" fun h R s0 s ↦ letI : Host := h; [("rtMemB", fun _ ↦ (lineTok (claimLine s0 s)).all (rtMemB R s0))]]
+    atLoop "forall" fun h R s0 s ↦ letI : Host := h; [("rtMemB", fun _ ↦ (lineTok (claimLine s0 s)).all (rtMemB R s0))]]
 
 end
 

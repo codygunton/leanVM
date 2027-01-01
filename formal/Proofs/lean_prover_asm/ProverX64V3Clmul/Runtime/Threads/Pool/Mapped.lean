@@ -260,7 +260,7 @@ theorem mapInv_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step 
     split
     · intro e he; simp at he
     · exact hI.2 j
-  | wake W ht _ hb _ hm hv _ _ =>
+  | wake W R ht _ hb _ hm hv _ _ =>
     refine ⟨fun q hq ↦ ?_, hI.2⟩
     show ((_ : DataMem).get? q).isSome
     rw [← hv]

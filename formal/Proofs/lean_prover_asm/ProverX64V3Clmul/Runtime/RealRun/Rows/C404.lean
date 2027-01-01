@@ -23,7 +23,7 @@ public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Twiddle
 /-!
 # C4.04: 
 
-`ProverFV.Draft.C4.FirstData`. `transform`'s entry: the first data of the window and its transpose. The stop `entry` is the first arrival at `transform`.
+`Deployment.C4.Target.FirstData`. `transform`'s entry: the first data of the window and its transpose. The stop `entry` is the first arrival at `transform`.
 
 The variables, and how each is read from the record:
 
@@ -51,7 +51,7 @@ open NativeRustcX64 ProverAsm.Runtime
 def rowC404 : Row :=
   let c_t := symOf (ProverX64V3Clmul.Ntt.AdditiveNttF64Transform.code)
   let s_t := c_t
-  { id := "C4.04", thm := "ProverFV.Draft.C4.FirstData", work := ["C4.04"]
+  { id := "C4.04", thm := "Deployment.C4.Target.FirstData", work := ["C4.04"]
     stops := [{ id := s_t, sym := some c_t }]
     premises := [
       atStop s_t "exe" (fun _ ↦ true) (fun _ ↦ "") "chosen: c.exe := the host's executable",
