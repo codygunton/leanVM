@@ -40,14 +40,14 @@ theorem lateFree_idle [Kraken.Labels] {L : PoolLayout} {σ : RtState} {wp : BitV
       InRange (tbs i + addrOf l.1) l.2 q → InRange (L.tls i).1 (L.tls i).2 q)
     (hst : ∀ l ∈ startStatics, ∀ q, InRange (addrOf l.1) l.2 q → L.statics q)
     {q : BitVec 64} (h : LateFree σ wp T tbs q) : IdleBytes L q ∨ L.statics q := by
-  have worker : ∀ i, i < T → InRange (L.tls i).1 (L.tls i).2 q ∨ InRange (L.record i) threadBytes q →
-      IdleBytes L q := fun i hi h ↦
-    .inr (.inr (.inr ⟨i, hT ▸ hi, h.elim (fun h ↦ .inr (.inl h)) .inl⟩))
+  have worker : ∀ i, 0 < i → i < T → InRange (L.tls i).1 (L.tls i).2 q ∨ InRange (L.record i) threadBytes q →
+      IdleBytes L q := fun i h0 hi h ↦
+    .inr (.inr (.inr ⟨i, h0, hT ▸ hi, h.elim (fun h ↦ .inr (.inl h)) .inl⟩))
   rcases h with ((⟨i, h0, hi, hr | ⟨l, hl, hq⟩⟩ | ⟨l, hl, hq⟩) | ⟨i, h0, hi, hq⟩) | ⟨i, h0, hi, hq⟩
-  · exact .inl (worker i hi (.inr (hrec i h0 hi ▸ hr)))
-  · exact .inl (worker i hi (.inl (htls i h0 hi l (List.mem_cons_of_mem _ hl) q hq)))
+  · exact .inl (worker i h0 hi (.inr (hrec i h0 hi ▸ hr)))
+  · exact .inl (worker i h0 hi (.inl (htls i h0 hi l (List.mem_cons_of_mem _ hl) q hq)))
   · exact .inr (hst l hl q hq)
-  · exact .inl (worker i hi (.inl (htls i h0 hi _ List.mem_cons_self q hq)))
+  · exact .inl (worker i h0 hi (.inl (htls i h0 hi _ List.mem_cons_self q hq)))
   · exact .inl (.inr (.inr (.inl (hwp ▸ hT ▸ inRange_entry hi hnw hq))))
 
 /-- **What `Late` lets the pool's threads change lies in `IdleBytes`**, the layout's statics, the runtime's memory and

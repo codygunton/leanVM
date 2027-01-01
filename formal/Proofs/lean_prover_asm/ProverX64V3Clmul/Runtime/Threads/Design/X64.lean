@@ -742,13 +742,19 @@ structure PoolLayout where
 
 /-- **The bytes an idle pool still touches** after a dispatch's end: the generation and `Pool::entry` (a late worker
 reads both, `movq (%r14)` and `movq 256(%r14)`, 233803 and 233952), the workers' entries of the array (handle,
-`Once`, parked), each worker's thread record (`L.record`: its `Arc`'s counts and its parker word, of a worker started
-or not), and each worker's own thread-locals and stack. Not the counter, `exited`, the job's words or the panic
-slots: only a worker that joined touches those. -/
+`Once`, parked), and of each WORKER (`0 < i`; thread 0, the caller, is none): its thread record (`L.record`: its
+`Arc`'s counts and its parker word, of a worker started or not), its own thread-locals, its `errno` word (a futex wait
+that fails writes it; it lies `L.errnoOff` from the thread's block, outside it) and its stack. Not the counter,
+`exited`, the job's words or the panic slots: only a worker that joined touches those.
+
+The set is right only for the right `L`, fixed from the setup's real layout: `(L.tls i).2` reaches every
+thread-local the idle code writes (the size of the program's `PT_TLS` segment suffices), and `L.statics` holds the
+statics a late start writes (`startStatics`: `ThreadId`'s `COUNTER`, `key::enable::DTORS`, the guard pages'
+`SPIN_LOCK` and `LOCK`). -/
 def IdleBytes (L : PoolLayout) (q : BitVec 64) : Prop :=
   InRange L.p 8 q ∨ InRange (L.p + BitVec.ofNat 64 poolEntry) 8 q ∨ InRange L.wp (workerBytes * L.T) q ∨
-    (∃ i < L.T, InRange (L.record i) threadBytes q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
-      InRange (L.stack i).1 (L.stack i).2 q)
+    (∃ i, 0 < i ∧ i < L.T ∧ (InRange (L.record i) threadBytes q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
+      InRange ((L.tls i).1 + L.errnoOff) 4 q ∨ InRange (L.stack i).1 (L.stack i).2 q))
 
 /-- **The next opening**: `Pool::entry` holds an open count again in memory (`movq $0`, 41518 at site 205, once it
 has left thread 0's buffer). -/
