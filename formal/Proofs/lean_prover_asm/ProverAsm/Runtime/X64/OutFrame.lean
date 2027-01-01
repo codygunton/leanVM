@@ -35,7 +35,7 @@ open ProverAsm.Runtime.X64.FinishGrow (rsp_sub add_ofNat_sub inRange_nat toNat_o
 
 /-! ## The precondition, the regions and the cuts -/
 
-/-- **The function's precondition**, the runtime at `σ` with `S` bytes of stack: DF clear; the
+/-- **The function's precondition**, the runtime at `σ` with `S` bytes of stack: the calling rule; the
 runtime's precondition; `out`'s 24 bytes data memory, not wrapping, apart from the stack, not the
 runtime's and apart from its GOT slots. -/
 def OutPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=

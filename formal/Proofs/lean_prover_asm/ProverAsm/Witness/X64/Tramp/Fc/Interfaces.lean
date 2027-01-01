@@ -136,7 +136,7 @@ def StU (m : MachineData) (n : Nat) (st u : BitVec 64) : Prop :=
 
 /-- **At a round's start** (directive `725`, `.LBB206_57`): the frame, its word `40` the state and
 `24` `u`, RBX the state; the two apart from the frame and `linear`'s stack below it; `linear`'s
-tables apart from what is written; the direction flag clear. -/
+tables apart from what is written; the calling rule. -/
 def FcLinearPre (m : MachineData) : Prop :=
   let st := fcPtr m 40; let u := fcPtr m 24
   let W : BitVec 64 → Prop := fun p ↦
@@ -175,7 +175,7 @@ variable [Kraken.Labels]
 
 /-- **Before χ** (directive `774`), round `r = R14` (`1 ≤ r ≤ 24`): the frame, its word `40` the
 state, `24` `u`, `224` the state plus `32` and `128` `u` plus `32`; the two apart from each other
-and the frame; the round constants apart from the state; the direction flag clear. -/
+and the frame; the round constants apart from the state; the calling rule. -/
 def FcChiPre (m : MachineData) : Prop :=
   let st := fcPtr m 40; let u := fcPtr m 24; let r := (reg m .r14).toNat
   FcFrameOk m ∧ 1 ≤ r ∧ r ≤ 24 ∧

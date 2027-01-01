@@ -647,7 +647,7 @@ def NextLevelJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Pr
 def vecBlocks (hs : List (BitVec 64 × Nat)) (vs : List VecHdr) : List (BitVec 64 × Nat) :=
   (hs.zip vs).flatMap fun p ↦ p.2.block p.1.2
 
-/-- A drop glue's entry state: the runtime at `σ`, the direction flag clear; at each of the
+/-- A drop glue's entry state: the runtime at `σ`, the calling rule; at each of the
 addresses `hs m` the glue reads a `Vec` header `vs` (capacity, pointer), its buffer of the
 header's element size live; the buffers apart from each other and the stack; the headers none of
 the runtime's and off the stack. -/

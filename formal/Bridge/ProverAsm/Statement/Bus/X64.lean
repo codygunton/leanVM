@@ -279,7 +279,9 @@ def ProductsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     Owned S σ σ' (a.freed T sc) m m' zp (24 * zcap)
 
 /-- **`prove_products_with`'s contract**, on a pool of `T` threads, the dispatcher's block of thread-local storage at
-`tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
+`tb`, `SCRATCH` at its `@DTPOFF` `off`.
+
+No theorem gives it, and whether the code meets it is not known. -/
 def ProductsSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! proveProductsLabel)
     (ProductsPre rt S σ T pool wp cell sc a) (ProductsPost rt S σ T pool wp sc a)
@@ -387,7 +389,11 @@ def TablePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
       UsizeAt m'.dmem (off vp (claimsBytes * i + 24)) ecap ∧ Owned S σ σ' (a.freed T sc) m m' ep (24 * ecap)
 
 /-- **`table_sumcheck::prove`'s contract**, on a pool of `T` threads, the dispatcher's block of thread-local storage
-at `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
+at `tb`, `SCRATCH` at its `@DTPOFF` `off`.
+
+**False as written, not to be used.** `TablePre` does not keep `TOPOLOGY` and `POOL` off the call's stack (`ProductsPre` does, with `SharedApart`), so the
+frame may overwrite them before a dispatch reads them. It also says nothing of `IN_TASK`'s `tls_index`, which the code reads. No theorem gives it or takes
+it. It is to be repaired in a change of its own. -/
 def TableSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! tableProveLabel)
     (TablePre rt S σ T pool wp cell sc a) (TablePost rt S σ T pool wp sc a)

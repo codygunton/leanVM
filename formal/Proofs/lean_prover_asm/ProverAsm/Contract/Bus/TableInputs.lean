@@ -82,7 +82,7 @@ def FormAt (d : DataMem) (a cp pp : BitVec 64) (f : BusForm) : Prop :=
 def scaledReads (m : MachineData) (cp pp : BitVec 64) (f : BusForm) : List (BitVec 64 × Nat) :=
   [(reg m .rsi, 72), (reg m .rdx, 24), (cp, 24 * f.coeffs.size), (pp, 40 * f.prods.length)]
 
-/-- `scaled(&f, w)`'s entry state, with `S` bytes of stack: the runtime at `σ`, the direction flag clear; the result's
+/-- `scaled(&f, w)`'s entry state, with `S` bytes of stack: the runtime at `σ`, the calling rule; the result's
 72 bytes at RDI; the form at RSI, its buffers at `cp` and `pp`; `w` at RDX; its read-only data, which it loads with
 `vmovdqa`, so 16-byte aligned. -/
 def ScaledPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : BusForm) (w : E) (cp pp : BitVec 64)

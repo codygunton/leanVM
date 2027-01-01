@@ -168,7 +168,7 @@ variable [Kraken.Labels]
 frame, with the state at word `0`, `u` at `8`, the capacity word `40` `-1` (no extent) and the
 state plus `32` at `64`; R12 `u + 32`, R14 `0`; the state and `u` (102400 bytes each) apart from
 each other, the frame and `linear`'s stack below it; `linear`'s tables (`PI`, `RHO`) and the round
-constants (`rcLabel`) apart from what is written; the direction flag clear. -/
+constants (`rcLabel`) apart from what is written; the calling rule. -/
 def RoundPre (m : MachineData) : Prop :=
   let st := BitVec.ofNat 64 (frameWord m 0); let u := BitVec.ofNat 64 (frameWord m 8)
   let r := (reg m .rbx).toNat

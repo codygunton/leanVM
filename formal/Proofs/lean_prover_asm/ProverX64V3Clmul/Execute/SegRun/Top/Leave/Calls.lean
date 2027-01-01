@@ -154,7 +154,7 @@ theorem TRun.call (hL : Layout c) (hso : Sofar c σ lv tb me.dmem) (henv : RunEn
   have ⟨h1, h2, _⟩ := D.write hL hso hd hk hs hY
   ⟨hrsp, hdf.trans D.df, h1, h2, sofar_of hL hso henv hd D.xw h1 D.live h2⟩
 /-- **`free` of a block of the function's** not given back yet. -/
-theorem t_free (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hso : Sofar c σ lv tb me.dmem)
+theorem t_free (hL : Layout c) (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hso : Sofar c σ lv tb me.dmem)
     (D : TRun c σ X me ds σ' m) {st1 : MachineState} (A : AtCall c σ X me lv ds tb σ' st1.data)
     (hpc : st1.pc = Kraken.label! "free") (hrdi : reg st1.data .rdi = b.1) (hb : b ∈ lv)
     (hn : b ∉ ds) {Q : MachineState → Prop}
@@ -164,7 +164,7 @@ theorem t_free (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hso : Sofar c 
         st2.data.dmem.get? p = st1.data.dmem.get? p) → Eventually (step1 Host.exe) Q st2) :
     Eventually (step1 Host.exe) Q st1 := by
   have hl : b ∈ σ'.live := (D.mem_live b).mpr ⟨hso.live_of_lv hb, hn⟩
-  refine free_call_off (n := b.2) hfree hpc (A.sofar.rtPre_callee A.rsp) A.df (by rw [hrdi]; exact hl)
+  refine free_call_off (n := b.2) hfree hpc (A.sofar.rtPre_callee A.rsp) (A.sofar.callRule hL A.rsp A.df) (by rw [hrdi]; exact hl)
     (fun i hi h ↦ (A.sofar.live_safe hl (inRange_off0 hi)).2 (by
       rw [hrdi] at h
       exact scratchRet_of_scratch (c.call_scratch (c.callStk_of_scratchRet A.rsp h))))
@@ -180,7 +180,7 @@ theorem t_free (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hso : Sofar c 
   simp only [List.mem_singleton, List.not_mem_nil, or_false]
   exact and_comm
 /-- **`memcpy` of a g-power table's 648 bytes** from `src` to `dst`, bytes the run writes. -/
-theorem t_copy {rt : Runtime} (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame)) (hL : Layout c)
+theorem t_copy (hcpy : MemcpySpec c.rt (c.S + WalkMem.walkFrame)) (hL : Layout c)
     (hso : Sofar c σ lv tb me.dmem) (D : TRun c σ X me ds σ' m)
     {st1 : MachineState} (A : AtCall c σ X me lv ds tb σ' st1.data)
     (hpc : st1.pc = Kraken.label! "memcpy") {dst src : BitVec 64} (hrdi : reg st1.data .rdi = dst)
@@ -212,7 +212,7 @@ theorem t_copy {rt : Runtime} (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame)) (
     rw [hrdi, hrsi, hrdx', A.rsp]
     exact ⟨ProverX64V3Clmul.Runtime.StackOk.mono hrt.1 (Nat.zero_le _),
       fun i hi ↦ (hw _ (inRange_off0 hi)).2.2, hsm, hnd, hns, hap, hds⟩
-  refine Eventually.bind (Spec.apply hcpy hpc ⟨hmp, hrt.1, A.df⟩) fun st2 ⟨hpc2, hrsp2, hup, hdf2⟩ ↦ ?_
+  refine Eventually.bind (Spec.apply hcpy hpc ⟨hmp, hrt.1, .of_rt (A.sofar.callRule hL A.rsp A.df) hrt fun q hq ↦ (hw q (by rwa [hrdi, hrdx'] at hq)).1⟩) fun st2 ⟨hpc2, hrsp2, hup, hdf2⟩ ↦ ?_
   have h := memcpy_ret hrt hup (by rw [hrsi, hrdx']; exact hsm)
     (by rw [hrdi, hrdx']; exact fun p hp ↦ (hw p hp).1)
     (by rw [hrdi, hrdx']; exact fun l hl i hi h ↦ (hw _ h).2.1 l hl i hi rfl)
@@ -283,7 +283,7 @@ theorem t_drop (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + WalkMem.walkFram
     Nat.lt_of_lt_of_le h (by decide : 120 ≤ 648)
   have hstk : ∀ p, scratchRet st1.data (c.S + WalkMem.walkFrame) p → scratchRet c.m0 (c.S + segRunFrame) p :=
     fun p hp ↦ scratchRet_of_scratch (c.call_scratch (c.callStk_of_scratchRet A.rsp hp))
-  refine Eventually.bind (Spec.apply (hdrop σ' (hg.blocks t)) hpc ⟨trivial, A.sofar.rtPre_callee A.rsp, A.df,
+  refine Eventually.bind (Spec.apply (hdrop σ' (hg.blocks t)) hpc ⟨trivial, A.sofar.rtPre_callee A.rsp, A.sofar.callRule hL A.rsp A.df,
     ?_, ?_, ?_, hnd, fun b hb ↦ ⟨hlv b hb, (hla.2.2 b (hlv b hb)).2.2.2.2.1⟩, fun b hb i hi ↦ ⟨?_, ?_⟩,
     fun r hr ↦ absurd hr List.not_mem_nil⟩) fun st2 ⟨hpc2, hrsp2, hQ⟩ ↦ ?_
   · intro q hq

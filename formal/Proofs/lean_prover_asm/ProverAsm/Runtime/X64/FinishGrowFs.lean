@@ -74,7 +74,7 @@ def fgSym : Label :=
   "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul"
 
 /-- `finish_grow`'s precondition, for elements of `size` bytes, the runtime at `σ` and `S` bytes of
-stack: DF clear; a new block of at least one byte; the old block live; `out`'s 24 bytes data
+stack: the calling rule; a new block of at least one byte; the old block live; `out`'s 24 bytes data
 memory, not wrapping, apart from the stack, not the runtime's and apart from its GOT slots; the old
 block apart from the stack and `out`. The GOT slots of `malloc` and `realloc` are `RtPre`'s. -/
 def FgPreFs [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : MachineData) : Prop :=

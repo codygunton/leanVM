@@ -47,7 +47,7 @@ objects. -/
 def frameRs (fsz : Nat) (objs : List (Reg64 × Nat)) (m0 : MachineData) : List (BitVec 64 × Nat) :=
   (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8) :: objAddrs objs m0
 
-/-- The function's precondition, the runtime at `σ` with `S` bytes of stack: DF clear, the
+/-- The function's precondition, the runtime at `σ` with `S` bytes of stack: the calling rule, the
 runtime's precondition; the objects data memory, not wrapping, apart from the stack and from each
 other, none of the runtime's memory nor of its GOT slots. -/
 def FPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (objs : List (Reg64 × Nat))

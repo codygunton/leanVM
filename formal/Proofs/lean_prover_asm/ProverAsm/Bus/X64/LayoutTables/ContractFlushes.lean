@@ -36,7 +36,7 @@ variable [Kraken.Labels]
 their trees `tP` and `tF`; the two buffers and the trees' blocks live; the `Flushes`, the two moved forms, the stack
 and those blocks pairwise apart, the first three none of the runtime's and apart from its GOT slots; `E::ONE` and
 `stateDerivedRodata` at their labels, none of them the runtime's, apart from the `Flushes`, the moved forms and
-the two buffers (which `pair` may write); the direction flag clear. -/
+the two buffers (which `pair` may write); the calling rule. -/
 def StateDerivedPre (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (fP fF : FormRs)
     (tP tF : Option Node) (m : MachineData) : Prop :=
   let a := reg m .rdi
@@ -123,7 +123,7 @@ variable [Kraken.Labels]
 
 /-- `drop_glue::<Form>(form)`'s precondition, with `S` bytes of stack and the runtime at `σ`: RDI the 24 bytes of a
 `Form` holding `f`, its tree `t`; the tree's blocks live; the form, the stack and the blocks pairwise apart, the form
-none of the runtime's; the direction flag clear. -/
+none of the runtime's; the calling rule. -/
 def DropFormPre (rt : Runtime) (S : Nat) (σ : RtState) (f : FormRs) (t : Option Node) (m : MachineData) : Prop :=
   let a := reg m .rdi
   RtPre rt S σ m ∧ CallRule m ∧ FormAt m.dmem a f t ∧ BlocksLive σ m.dmem (formBlocks t) ∧

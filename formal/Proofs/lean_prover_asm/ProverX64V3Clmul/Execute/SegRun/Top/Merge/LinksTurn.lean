@@ -299,7 +299,7 @@ theorem LoopP.St.free [ObPin] (hL : Layout P.c) (hK : KitImage P.c) (hfree : Fre
       rw [show st1.data.regs.get64 .rdi = _ from hrdi]; exact hbσ) (by
       rw [show st1.data.regs.get64 .rdi = _ from hrdi]
       exact fun i hi hs ↦ (hso1.live_safe hbσ (inRange_off0 hi)).2
-        (scratchRet_of_scratch (P.c.call_scratch (P.c.callStk_of_scratchRet hrsp hs)))), hdf⟩
+        (scratchRet_of_scratch (P.c.call_scratch (P.c.callStk_of_scratchRet hrsp hs)))), hso1.callRule hL hrsp hdf⟩
     fun st2 h1 h2 ⟨⟨σ', hcase, hhole⟩, hdf2⟩ ↦ ?_
   rcases hcase with ⟨h0, -⟩ | ⟨-, hpost, hlive⟩
   · rw [hrdi] at h0

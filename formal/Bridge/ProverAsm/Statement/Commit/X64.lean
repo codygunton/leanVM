@@ -1391,7 +1391,10 @@ The bound `57` keeps the window's word count `2^(N - b) · row_words` (`N = logN
 by-halves flag) below `2^64`. The code computes it with a wrapping `imulq`, as the Rust's
 `(held · msg_rows) · num_ntts` does, and only a count above `2^61 - 1` stops (`handle_error`). With `63`,
 `logN = 7`, `ρ = 57` and `row_words = 64` give `2^58 · 64 = 2^64`. The count wraps to `0`, no `malloc` runs, and
-`transform` is called on a 0-word window with no stop. -/
+`transform` is called on a 0-word window with no stop.
+
+The fragment starts inside its function, with its frame set up, so RSP is `0` modulo `16` there and not `8` as at a function's entry (`CallRule`). This
+precondition also has `RtPre`. So `RtPre` must not ask for `CallRule`: no state would meet this precondition. -/
 def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : CommitLoc) (msg : List K) (m : MachineData) : Prop :=
   let logN := loc.logN m; let ρ := loc.rate m
@@ -1523,7 +1526,9 @@ scratches). The arguments, `IN_TASK`'s byte, the tables, the vtables, the round 
 are off the stack, none of the runtime's, and apart, but two of those that no code writes (the tables, the vtables,
 the round constants, the `tls_index`es) may share bytes (`RegionsRo`: the linker merges equal constants, and may make
 one `tls_index` for the whole program; each still holds its bytes at its label); the `tls_index`es none of the
-runtime's or the pool's (`RodataSafe`). -/
+runtime's or the pool's (`RodataSafe`).
+
+The fragment starts inside its function, so RSP is `0` modulo `16`, as in `CommitPre`: this precondition and `RtPre` do not ask for `CallRule`. -/
 def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64)
     (cap0 : Nat) (stack : List K) (m : MachineData) : Prop :=

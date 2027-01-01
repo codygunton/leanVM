@@ -447,7 +447,10 @@ def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
 
 /-- **`open_batch_mixed_whir_stacked`'s contract**, on a pool of `T` threads, the dispatcher's
 `WORKER_ID` at `cell`, its block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`,
-and the local-dynamic access to `IN_TASK` through `inTaskTlsIndexLabel` and `inTaskDtpoffLabel`. -/
+and the local-dynamic access to `IN_TASK` through `inTaskTlsIndexLabel` and `inTaskDtpoffLabel`.
+
+**False as written, not to be used.** The code reads four constants whose bytes `OpenPre` does not give: two vector constants and two jump tables. No
+theorem gives it. It is to be repaired in a change of its own. -/
 def OpenSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! openLabel)
     (OpenPre rt S σ T pool wp tb cell sc a)

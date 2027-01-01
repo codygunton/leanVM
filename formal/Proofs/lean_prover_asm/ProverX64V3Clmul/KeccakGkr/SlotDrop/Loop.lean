@@ -105,7 +105,7 @@ def upTo (bl : Nat → List Blk) (i : Nat) : List Blk := (List.range i).flatMap 
 def outl (cap0 buf : BitVec 64) (nOut : Nat) : List Blk := opt (cap0 != 0) (buf, nOut)
 
 /-- **The drop's precondition**, for the runtime `rt` with a stack budget `S` for `free`: the
-runtime's precondition with `P + 8` more bytes of stack, the direction flag clear; the header's `H`
+runtime's precondition with `P + 8` more bytes of stack, the calling rule; the header's `H`
 bytes at RDI data memory the runtime does not own, apart from the stack and from every block the
 drop frees, its capacity `cap0` at `capOff`; `free`'s GOT slot; the blocks the `len` slots at `q`
 free live and distinct; the slots in the buffer `(buf, nOut)`, live and not among them, if there are

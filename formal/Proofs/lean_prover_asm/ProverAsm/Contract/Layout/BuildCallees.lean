@@ -550,7 +550,7 @@ def PairsAt (d : DataMem) (a : BitVec 64) (xs : List (Nat × Nat × Nat)) : Prop
     ProverAsm.Runtime.WordAt d (off a (24 * i + 8)) 8 xs[i].2.1 ∧ ProverAsm.Runtime.WordAt d (off a (24 * i + 16)) 8 xs[i].2.2
 
 /-- `ipnsort`'s entry state (RDI the slice, RSI its length), with `S` bytes of stack: the runtime at `σ`; the pairs;
-the slice off the stack, none of the runtime's (`Regions`); the direction flag clear. -/
+the slice off the stack, none of the runtime's (`Regions`); the calling rule. -/
 def IpnsortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List (Nat × Nat × Nat))
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PairsAt m.dmem (reg m .rdi) xs ∧ (reg m .rsi).toNat = xs.length ∧

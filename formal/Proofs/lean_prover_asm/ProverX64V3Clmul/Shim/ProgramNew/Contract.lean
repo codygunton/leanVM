@@ -285,7 +285,7 @@ section
 variable [Kraken.Labels]
 
 /-- `keccak_hash(out, data, len)`'s precondition (RDI, RSI, RDX), the input's bytes `bs`: the
-runtime's, the direction flag clear; `bs` at RSI, `len = bs.length`; the 32 bytes at RDI; both data
+runtime's, the calling rule; `bs` at RSI, `len = bs.length`; the 32 bytes at RDI; both data
 memory, apart from the runtime's memory, the call's stack and each other; the 32 bytes apart from the
 runtime's GOT slots (`GotApart`: the return's `RtPost` states that the slots still hold their
 functions); the round constants. -/
@@ -319,7 +319,7 @@ section
 variable [Kraken.Labels]
 
 /-- `driftsort_main(v, len)`'s precondition (RDI, RSI) on the 32-byte elements `es` (each element's
-bytes): the runtime's, the direction flag clear; between `1` and `2^14` elements (`drift::sort`
+bytes): the runtime's, the calling rule; between `1` and `2^14` elements (`drift::sort`
 divides by the length; a block of `Bytecode::new` has at most `2^14` positions, which bounds the
 recursion and so the stack); the slice's bytes data memory, ending strictly below `2^64`, none of the runtime's nor
 the call's stack, apart from the runtime's GOT slots (`GotApart`). -/

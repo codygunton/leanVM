@@ -89,7 +89,7 @@ theorem sortedTo [Host] {Stp : MachineState → Prop} {rt : Runtime} {S k k' : N
       (runTo (Stp := Stp) (rt := rt) hp' le_rfl ks) okC ckC hS (fun a h ↦ h)
       (fun σ1 H hrt hsp ↦ ?_) fun σ1 d2 H _ ⟨σ2, came, E, hc⟩ ↦ ?_
     · have hw : ∀ b ∈ objAt st1.data [(.rdi, 1728)], b ∈ objAt m [(.rdi, 1728)] := fun b hb ↦ hob1 ▸ hb
-      refine ⟨⟨hrt, H.df, ⟨_, H.live⟩, fun b hb ↦ ?_, hap, fun a ha ↦ (inRegions_nil ha).elim⟩,
+      refine ⟨⟨hrt, H.df, by rw [hsp]; exact C.al, ⟨_, H.live⟩, fun b hb ↦ ?_, hap, fun a ha ↦ (inRegions_nil ha).elim⟩,
         e2, hn, hs, fun i hi ↦ ?_⟩
       · obtain ⟨h1, h2, h3⟩ := hob.each b (hw b hb)
         refine ⟨h1, h2, fun a ha ↦ ?_⟩
