@@ -309,7 +309,7 @@ the walk `hw` of the call instruction at directive `j` (frame `n` bytes at `b`, 
 holding the function's address and kept (`StartImage`). -/
 theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
     {Post : G → G → MachineData → MachineData → Prop} {l : Label} {Wn : BitVec 64 → Prop} {S' : SState}
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hlib : LibOffProg lib)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hp : Placed code k) (hw : run code jt [j + 1] j (cGot l n 8) = some [⟨[], S', .call l (j + 1)⟩])
     (hc : CallLeaf S' 8) (hpc : u.pc = Host.addrOf (k + j)) (hs : SiteOk L i rt b n 8 u)
@@ -324,6 +324,7 @@ theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G 
     (hspw : ∀ g (s : MachineState) g' st' o, s.pc = Kraken.label! l → ¬ Spawn tb g s g' st' o)
     (hok : ∀ g, Lg g → Call.ok g) (hown : ∀ g q, StkOf L i q → ¬ Call.own g q) (hRel : ∀ g m q, ¬ Rel g m q)
     (hkeep : ∀ g g' m m', Post g g' m m' → ∀ q, Call.own g q → Call.own g' q) (hF : ∀ q, F q → ¬ StkOf L i q)
+    (hDs : ∀ q, StkOf L i q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
     (hRWo : ∀ st, CallEnd k j b n 8 (Kraken.label! l) u st → ∀ g d, Lg g → R st.data.dmem d →
       ∀ q, Rl g (view st d).data q ∨ Wl g (view st d).data q → ¬ Call.own g q)
     (hWn : ∀ st, CallEnd k j b n 8 (Kraken.label! l) u st → ∀ g d, Lg g → R st.data.dmem d →
@@ -335,7 +336,7 @@ theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G 
       (∀ r, calleeSaved r = true → reg m' r = reg u.data r) ∧ m'.df = false ∧
       (∀ q, StkOf L i q → (u.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧
       ∃ g g' m, Lg g ∧ (∀ r, r ≠ .rsp → reg m r = reg u.data r) ∧ Post g g' m m') u :=
-  got_then hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hslot hg hgn hap hs.frame hK
+  got_then hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hslot hg hgn hap hs.frame (fun q h ↦ hDs q (hs.frame q h)) hK
     (wl := allAddrs) (fun q _ ↦ Site.mem_allAddrs q) (fun q hq h ↦ hF q hq (hs.frame q h)) fun st h ↦
     lib_at hy hl hsys hcall hspw hok hown hRel hkeep hF hs h (hRWo st h) (hWn st h) hWnF hWnO (hPre st h)
 
@@ -343,7 +344,7 @@ theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G 
 block plus the offset in the `tls_index` at the site's RDI (kept, apart from the frame); the thread's `errno` word
 may be written. -/
 theorem plt_tls {S' : SState} {off : BitVec 64} (hT : TlsCalls rt Call off)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hlib : LibOffProg lib)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hp : Placed code k)
     (hw : run code jt [j + 1] j (cPlt n 8) = some [⟨[], S', .call "__tls_get_addr@PLT" (j + 1)⟩])
@@ -352,6 +353,7 @@ theorem plt_tls {S' : SState} {off : BitVec 64} (hT : TlsCalls rt Call off)
     (hsys : Kraken.label! "__tls_get_addr@PLT" ≠ Kraken.label! "syscall")
     (hspw : ∀ g (s : MachineState) g' st' o, s.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ Spawn tb g s g' st' o)
     (hok : ∀ g, Lg g → Call.ok g) (hown : ∀ g q, StkOf L i q → ¬ Call.own g q) (hF : ∀ q, F q → ¬ StkOf L i q)
+    (hDs : ∀ q, StkOf L i q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
     (hEo : ∀ g q, InRange (tb + off) 4 q → ¬ Call.own g q) (hEF : ∀ q, F q → ¬ InRange (tb + off) 4 q)
     (hidx : ∀ st, CallEnd k j b n 8 (Kraken.label! "__tls_get_addr@PLT") u st → ∀ g d, Lg g → R st.data.dmem d →
       Mapped d (reg u.data .rdi) 16 ∧ NoWrap (reg u.data .rdi) 16)
@@ -361,7 +363,7 @@ theorem plt_tls {S' : SState} {off : BitVec 64} (hT : TlsCalls rt Call off)
       fun m' ↦ (∀ r, calleeSaved r = true → reg m' r = reg u.data r) ∧ m'.df = false ∧
         (∀ q, StkOf L i q → (u.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧
         reg m' .rax = tb + BitVec.ofNat 64 (wordOf u.data.dmem (reg u.data .rdi + 8#64) 8)) u :=
-  plt_then hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hs.frame (wl := allAddrs)
+  plt_then hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hs.frame (fun q h ↦ hDs q (hs.frame q h)) (wl := allAddrs)
     (fun q _ ↦ Site.mem_allAddrs q) (fun q hq h ↦ hF q hq (hs.frame q h)) fun st h ↦
     DrainWalk.stepAt_mono (fun st' ⟨h1, h2, h3, h4, h5, h6, h7, d, hd, hrax⟩ ↦ ⟨h1, h2, h3, h4, h5, h6, h7,
       hrax.trans (by
@@ -375,12 +377,12 @@ theorem plt_tls {S' : SState} {off : BitVec 64} (hT : TlsCalls rt Call off)
 (`startIn_atexit`, `startIn_self`, `startIn_setname`, `startIn_setspecific`, `startIn_keyDelete`,
 `startIn_keyCreate`), its named writes `Wl` holding `startW`'s. -/
 theorem start_cut {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
-    (hS : StartCalls rt Call off B K) {l : Label}
+    (hS : StartCalls rt Call lib off B K) {l : Label}
     (hlm : l ∈ startLabels) {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
     {Post : G → G → MachineData → MachineData → Prop}
     (hWs : ∀ g m q, startW (tb + off) (Kraken.label! l) m q → Wl g m q)
     (hin : ∀ g st Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g st Q →
-      StartCallIn rt Call off tb B K g st Q) :
+      StartCallIn rt Call lib off tb B K g st Q) :
     ∀ g (s : MachineState), Lg g → s.pc = Kraken.label! l →
       (∀ q, Call.wr tb g s q → libWr rt (Wl g) s.data q) ∧
       (∀ Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g s Q → Call.call tb g s Q) ∧
@@ -445,7 +447,7 @@ theorem stk_rd {q : BitVec 64} (h : StkOf L i q) : StartRd L i box tp dp p wp np
 
 /-- **What a `StartCalls` entry reads** (`StartCalls`' `rd`): its stack and `startR`'s bytes. -/
 theorem start_rd {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
-    (hS : StartCalls rt Call off B K) {g : G}
+    (hS : StartCalls rt Call lib off B K) {g : G}
     {s : MachineState} (hpc : StartPc s.pc) : ∀ q, Call.rd tb g s q → libRd rt (startR s.pc) s.data q :=
   fun q hq ↦ by rw [(hS tb g s hpc).1] at hq; exact hq
 
@@ -484,7 +486,7 @@ theorem site_atom {Rn Wn : G → MachineData → BitVec 64 → Prop} {W : BitVec
 name, in the thread's frame) kept, `startW` (`pthread_key_create`'s out word, the thread's `errno` word at
 `tb + off`) in `W`. -/
 theorem start_atom {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
-    (hS : StartCalls rt Call off B K)
+    (hS : StartCalls rt Call lib off B K)
     {W : BitVec 64 → Prop} {l : Label} (hlm : l ∈ startLabels)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o (Kraken.label! l) u st) (hl : lib st.pc)

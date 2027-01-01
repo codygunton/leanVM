@@ -108,19 +108,20 @@ theorem head_run {u : MachineState} (hu : TEntry k fb u) :
       hs.regs .rdi _ rfl, hs.df⟩, trivial⟩
 
 /-- **After the handle's `lock incq`** (10): to the overflow's `ud2` (99) where the count went to `0` or below as a
-signed word, else to `CURRENT`'s address (14) with the box in RBX. -/
+signed word, else to the call of `__tls_get_addr` (14) with the box in RBX and RDI `CURRENT`'s `tls_index`. -/
 theorem inc_run {u : MachineState} (hu : TAt k fb 10 u) :
     Eventually (TAcc fb) (fun st ↦
       (TAt k fb 99 st ∧ (u.data.status.sf ≠ u.data.status.of ∨ u.data.status.zf = true)) ∨
       (TAt k fb 14 st ∧ (u.data.status.sf = u.data.status.of ∧ u.data.status.zf = false) ∧
         reg st.data .rbx = reg u.data .rdi ∧ reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13 ∧
-        reg st.data .r14 = reg u.data .r14 ∧ reg st.data .r15 = reg u.data .r15)) u :=
+        reg st.data .r14 = reg u.data .r14 ∧ reg st.data .r15 = reg u.data .r15 ∧
+        reg st.data .rdi = addrOf currentTlsIndexLabel ∧ st.data.df = u.data.df)) u :=
   fwalk (ret := 0) hp wInc hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
         simpa [SBool.eval, envT, Env.ofMachine] using hc.1⟩),
       fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
         simpa [SBool.eval, envT, Env.ofMachine] using hc.1, hs.regs .rbx _ rfl, hs.regs .r12 _ rfl, hs.regs .r13 _ rfl,
-        hs.regs .r14 _ rfl, hs.regs .r15 _ rfl⟩), trivial⟩
+        hs.regs .r14 _ rfl, hs.regs .r15 _ rfl, (hs.regs .rdi _ rfl).trans rfl, hs.df⟩), trivial⟩
 
 /-- **After `CURRENT`'s load** (16): where it was set (ZF clear) to the abort at 104, else to the thread's block
 (18, `__tls_get_addr`'s result in R14). -/
@@ -128,25 +129,26 @@ theorem cur_run {u : MachineState} (hu : TAt k fb 16 u) :
     Eventually (TAcc fb) (fun st ↦ (TAt k fb 104 st ∧ u.data.status.zf = false) ∨
       (TAt k fb 18 st ∧ u.data.status.zf = true ∧ reg st.data .rbx = reg u.data .rbx ∧
         reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13 ∧
-        reg st.data .r14 = reg u.data .rax ∧ reg st.data .r15 = reg u.data .r15)) u :=
+        reg st.data .r14 = reg u.data .rax ∧ reg st.data .r15 = reg u.data .r15 ∧
+        reg st.data .rax = reg u.data .rax ∧ st.data.df = u.data.df)) u :=
   fwalk (ret := 0) hp wCur hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
         simpa [SBool.eval, envT, Env.ofMachine] using hc.1⟩),
       fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
         simpa [SBool.eval, envT, Env.ofMachine] using hc.1, hs.regs .rbx _ rfl, hs.regs .r12 _ rfl,
-        hs.regs .r13 _ rfl, hs.regs .r14 _ rfl, hs.regs .r15 _ rfl⟩), trivial⟩
+        hs.regs .r13 _ rfl, hs.regs .r14 _ rfl, hs.regs .r15 _ rfl, hs.regs .rax _ rfl, hs.df⟩), trivial⟩
 
 /-- **After the id's load** (20, the old id in RDX, the handle's in RCX): no id yet to 85 (RAX the id's word), the
 same id to `DTORS`' load (24), another to the abort at 104. -/
 theorem id_run {u : MachineState} (hu : TAt k fb 20 u) :
     Eventually (TAcc fb) (fun st ↦
       (TAt k fb 85 st ∧ reg u.data .rdx = 0 ∧ Saved u.data st.data ∧
-        reg st.data .rax = reg u.data .rax + addrOf idDtpoffLabel) ∨
+        reg st.data .rax = reg u.data .rax + addrOf idDtpoffLabel ∧ st.data.df = u.data.df) ∨
       (TAt k fb 104 st ∧ reg u.data .rdx ≠ 0 ∧ reg u.data .rdx ≠ reg u.data .rcx) ∨
       (TAt k fb 24 st ∧ (reg u.data .rdx ≠ 0 ∧ reg u.data .rdx = reg u.data .rcx) ∧ Saved u.data st.data)) u :=
   fwalk (ret := 0) hp wId hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
-        simpa [zero64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl, hs.regs .rax _ rfl⟩),
+        simpa [zero64_eval] using hc.1, leaf_saved hs rfl rfl rfl rfl rfl, hs.regs .rax _ rfl, hs.df⟩),
       fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr (.inl ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
         simpa [zero64_eval] using hc.2.1, by simpa [not_eval, eq64_eval] using hc.1⟩)),
       fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr (.inr ⟨leaf_tat hnw hu.mapped hs rfl rfl hq,

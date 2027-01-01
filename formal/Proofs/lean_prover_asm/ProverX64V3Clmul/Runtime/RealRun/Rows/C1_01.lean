@@ -44,7 +44,7 @@ def rowC1_01 : Row where
   premises := [
     placedPremise "Placed" ProverX64V3Clmul.Verifier.FieldClmul.code,
     codeAt clmulSym clmulSym,
-    ⟨"le", [], fun _ ↦ (.holds, "S = 48")⟩,
+    { name := "le", stops := [], check := fun _ ↦ (.holds, "S = 48") },
     atHost clmulSym "pre.ClmulPre.StackOk" (fun _ s ↦ stackB s 48) (fun _ s ↦ s!"rsp {s.reg .rsp}") "S = 48",
     atHost clmulSym "pre.ClmulPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s 48 clmulRodata)
       (fun _ s ↦ s!"rsp {s.reg .rsp}") "S = 48"]
