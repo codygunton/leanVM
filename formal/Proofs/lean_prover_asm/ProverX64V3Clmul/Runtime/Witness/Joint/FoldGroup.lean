@@ -151,14 +151,14 @@ theorem fold32_data {ws : List E} {cs : List K} (hc : cs.length = 256) {S : Nat}
 end
 
 /-- **C9.10, the instance `32`, on the joint host**: its code is placed, `memset` meets its contract, the stacks fit, and a state with any weights and any committed words meets `FoldGroupPre`, with the
-C library's fixed bytes in place; so the call returns with the fold or stops. -/
+C library's fixed bytes in place; so the call returns with the fold. -/
 theorem fold32_joint (ws : List E) (cs : List K) (hw : ws.length = 256) (hc : cs.length = 256) : ∃ (k : Nat) (m : MachineData),
     32 ∈ chunkCounts ∧ PlacedN 32 k ∧ frame 32 + 64 ≤ frame 64 + 64 ∧ MemsetSpec (wrt 64) 64 ∧
-    FoldGroupPre 32 (frame 64 + 64) ws cs 64 [0, 1, 2, 3] 0 0x20030000#64 m ∧
+    FoldGroupPre 32 (frame 64 + 64) ws cs 64 [0, 1, 2, 3] 0 0x20030000#64 m ∧ (∀ s ∈ [0, 1, 2, 3], s * 64 + 0 + 64 ≤ cs.length) ∧
     (wrt 64).DataOk (FoldWr (frame 64 + 64) 0x20030000#64 m) m.dmem ∧ FoldGroupSpec (wrt 64) 32 (frame 64 + 64) := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨k, hk⟩ := placedS (f := Place.KeccakGkr1.fFoldGroup32) (Place.Lists.in_KeccakGkr1 (List.mem_of_getElem? (show Place.KeccakGkr1.fns[5]? = some Place.KeccakGkr1.fFoldGroup32 from rfl))) (by decide +kernel)
-  exact ⟨k, mFold ws cs, by decide, hk, by decide, cj.memset, fold32_pre hw hc (by decide), fold32_data hc (by decide), foldGroupStatement32 k _ 64 (by decide) hk (by decide) cj.memset⟩
+  exact ⟨k, mFold ws cs, by decide, hk, by decide, cj.memset, fold32_pre hw hc (by decide), by rw [hc]; decide, fold32_data hc (by decide), foldGroupStatement32 k _ 64 (by decide) hk (by decide) cj.memset⟩
 
 #guard_axioms fold32_joint
 

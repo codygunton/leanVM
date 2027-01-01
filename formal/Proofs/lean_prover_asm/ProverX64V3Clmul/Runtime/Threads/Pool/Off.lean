@@ -1755,7 +1755,7 @@ theorem loop_placed_eq {k k' : Nat} (hp : Placed Closure0Closure1Closure12.code 
 
 /-- Thread `i` stands at `n` at an end of its start (`StartEnd`), running. -/
 def StartEndAt (r : Run (arch lib Call Spawn)) (i : Nat) (sp0 tb p wp t : BitVec 64) (x0 num n : Nat) : Prop :=
-  ∃ t', (r.s n).thr i = some t' ∧ t'.mode = .run ∧ Start.StartEnd sp0 tb p wp t x0 num (view t'.st (Vw r i n))
+  ∃ t', (r.s n).thr i = some t' ∧ t'.mode = .run ∧ Start.StartEnd lib sp0 tb p wp t x0 num (view t'.st (Vw r i n))
 
 /-- **A worker at its start's end at `n`** (`StartEnd`: at 51 ready, at a stop entry, or refused) has `StartOff` from
 `n` if it takes no step before `n`: its start has ended there. -/
@@ -1784,16 +1784,19 @@ theorem noMem_startRefused : DrainWalk.NoMem ProverAsm.Runtime.Spawn.StartRefuse
 thread's own state, whose memory field means nothing, the start ended at the loop's 51, or at a named abort
 (`handle_alloc_error`, `AbortStop`), or refused (`Spawn.StartRefused`: std about to report a thread-local key that
 could not be made or set and abort). Both sets read the place and registers only (`DrainWalk.NoMem`), so they are the
-thread's, not its view's. After a refused start the worker keeps off the pool (`RefusedOff`). -/
+thread's, not its view's. Or the C library ended the process (`FatalStop lib`, `__cxa_thread_atexit_impl` without
+memory): that one reads the return slot, so it is stated on the thread's view, where the library's call wrote it.
+After a refused start the worker keeps off the pool (`RefusedOff`). -/
 theorem startEnd_ends {r : Run (arch lib Call Spawn)} {i : Nat} {sp0 tb p wp t : BitVec 64} {x0 num n : Nat}
     (h : StartEndAt r i sp0 tb p wp t x0 num n) :
     ∃ t', (r.s n).thr i = some t' ∧ t'.mode = .run ∧
       ((∃ k, Placed Closure0Closure1Closure12.code k ∧ t'.st.pc = Host.addrOf (k + 51)) ∨ AbortStop t'.st ∨
-        ProverAsm.Runtime.Spawn.StartRefused t'.st) := by
+        ProverAsm.Runtime.Spawn.StartRefused t'.st ∨ FatalStop lib (view t'.st (Vw r i n))) := by
   obtain ⟨t', ht', hr, hend⟩ := h
   refine ⟨t', ht', hr, ?_⟩
   cases hend with
-  | refused hrf => exact .inr (.inr hrf)
+  | refused hrf => exact .inr (.inr (.inl hrf))
+  | fatal hf => exact .inr (.inr (.inr hf))
   | alloc hal => exact .inr (.inl (.inl ⟨handleAllocErrorLabel, by simp [abortEntries, handleAllocErrorLabel], hal⟩))
   | ready code at_ => exact .inl ⟨_, code, at_⟩
 
@@ -1828,6 +1831,8 @@ theorem not_back_end {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {F : Bi
   | alloc hal =>
     exact not_back_stop hp hst0 (st := view t'.st (Vw r i n))
       ⟨_, by simp [stopEntries, handleAllocErrorLabel], hal⟩ hbp
+  | fatal hf =>
+    exact not_back_stop hp hst0 (st := view t'.st (Vw r i n)) ⟨_, by simp [stopEntries], hf.1⟩ hbp
   | ready code at_ =>
     have at_ : t'.st.pc = Host.addrOf (k + 51) := by rw [loop_placed_eq hp code] at at_; exact at_
     rw [at_] at hbp
@@ -1917,6 +1922,15 @@ theorem worker_off_start {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp
       · exact absurd hB (hR (m + 1) hn2).2
     | alloc hal =>
       have hstop : AtStop (view t'.st (Vw r i n₁)) := ⟨_, by simp [stopEntries, handleAllocErrorLabel], hal⟩
+      rcases Nat.lt_or_ge m n₁ with h | h
+      · refine ⟨hqb m h, fun hB ↦ ?_⟩
+        obtain ⟨t'', ht'', hbp⟩ := hB
+        rw [show m + 1 = n₁ by omega, ht'] at ht''; cases ht''
+        exact absurd hbp (not_back_stop hp hst0 hstop)
+      · exact absurd ⟨t', ht', hstop⟩ (hst n₁ h)
+    | fatal hf =>
+      -- the C library's `abort`: a stop entry, as `alloc`'s
+      have hstop : AtStop (view t'.st (Vw r i n₁)) := ⟨_, by simp [stopEntries], hf.1⟩
       rcases Nat.lt_or_ge m n₁ with h | h
       · refine ⟨hqb m h, fun hB ↦ ?_⟩
         obtain ⟨t'', ht'', hbp⟩ := hB

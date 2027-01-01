@@ -117,13 +117,14 @@ theorem BackAt.frame {x : Cx} {st : MachineState} (hb : BackAt D k x st) (h : Go
     rw [h1]
     exact hb.words (p.1, fun x ↦ fixedG x.m0 x.fsz p.2) (by rw [hl]; exact List.mem_map_of_mem hp) i hi
 
-/-- **`RowsRun` from the two walks**, with the runtime's budget of stack below the frame. -/
-theorem rows_run_of (hD : D.Ok) {rt : Runtime} {S T n : Nat} {tbs : Nat → BitVec 64} {E : RsEnv} {vt cell : BitVec 64} (hS : rt.budget + D.fsz ≤ S)
+/-- **`RowsRun` from the two walks**, which do not stop (`Stp` is any set), with the runtime's budget of stack below the frame. -/
+theorem rows_run_of (hD : D.Ok) {rt : Runtime} {S T n : Nat} {tbs : Nat → BitVec 64} {E : RsEnv} {vt cell : BitVec 64} {Stp : MachineState → Prop}
+    (hS : rt.budget + D.fsz ≤ S)
     (hloc : src.Local) (hrow : 0 < E.rowsP.toNat)
     (hcall : ∀ {x : Cx} {tr : MachineState → (MachineState → Prop) → Prop}, Fits D src lc n x → Lift tr x.Rd x.Wr →
       Eventually tr (CallAt D k x) ⟨x.m0, Host.addrOf k⟩)
     (hrest : ∀ {x : Cx} {tr : MachineState → (MachineState → Prop) → Prop} {st : MachineState}, Fits D src lc n x → Lift tr x.Rd x.Wr →
-      BackAt D k x st → Eventually tr (Done x) st) : RowsRun rt S T tbs (Host.addrOf k) lc E src n vt cell := by
+      BackAt D k x st → Eventually tr (Done x) st) : RowsRun rt S T tbs (Host.addrOf k) lc E src n vt cell Stp := by
   intro c hc m hm _ hn
   obtain ⟨hrdi, hrsi, hrdx, hst, hal, hJ, -, hinv, -, hdf⟩ := hm
   obtain ⟨hc1, hc2, hc3⟩ := hc

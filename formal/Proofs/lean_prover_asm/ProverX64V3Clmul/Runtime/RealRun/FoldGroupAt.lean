@@ -75,6 +75,12 @@ def foldParts (N S : Nat) (s : Stop) : Parts :=
 
 end
 
+/-- Each slot's 64 words are inside `committed`. -/
+def foldInsideB (s : Stop) (N : Nat) : Bool := (foldSlots s N).all fun x ↦ decide (x * (s.reg .rcx).toNat + foldStart s N + 64 ≤ (s.reg .rdx).toNat)
+
+theorem foldInside_of {s : Stop} {N : Nat} (h : foldInsideB s N = true) : ∀ x ∈ foldSlots s N, x * (s.reg .rcx).toNat + foldStart s N + 64 ≤ (s.reg .rdx).toNat :=
+  fun x hx ↦ of_decide_eq_true (List.all_eq_true.1 h x hx)
+
 /-- `FoldGroupPre N foldS` at the stop `id`. -/
 def foldPremise (key id : String) (N : Nat) : Premise :=
   { name := key, stops := [id], check := fun c ↦ c.at id fun s ↦ c.onHost fun h ↦ letI : Host := h

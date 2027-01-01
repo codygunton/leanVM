@@ -12,7 +12,8 @@ public import ProverX64V3Clmul.Runtime.RealRun.FoldGroupAt
 # C9.10 draft on a record: `fold_group::<N>` at its entry, for `N` = 8, 16, 32, 64
 
 `ProverFv.Draft.C9.StepGroupLayouts` (draft `C9Kernels.lean`, text only): four statements, one for each instance; each says that if the instance is placed, `frame N + Sm ≤ S` and `memset` meets `MemsetSpec Sm`, then `fold_group::<N>` meets `FoldGroupSpec`. The row has a stop at the entry
-of each instance, the first arrival, and checks what `FoldGroupPre N S ws cs n slots start out m` says of the registers, the stack and the arguments.
+of each instance, the first arrival, and checks what `FoldGroupPre N S ws cs n slots start out m` says of the registers, the stack and the arguments,
+and that each slot's 64 words are inside `committed` (`∀ s ∈ slots, s * n + start + 64 ≤ cs.length`).
 
 The variables, and how each is read from the record:
 
@@ -25,9 +26,9 @@ The variables, and how each is read from the record:
 (the inputs) at `KECCAK_DEPTH` 12: 8 + 8 + 8 + 1, 8 + 1 and 6 times 8 + 2. A group of four needs slots whose 64 weights are all zero, so a challenge that is exactly 0 or 1: a chance of about 2^-187. This is read from the Rust,
 not proved. So the row stays `partly`; the instance's premises hold together in the built state of `fold32_joint` (`Runtime/Witness/Joint/FoldGroup.lean`), for any weights and any committed words.
 
-`FoldGroupPre` does not ask that RSP is 8 modulo 16 at the entry; a line of its own checks it.
+Each slot's 64 words inside `cs` is `foldInsideB` (lemma `foldInside_of`).
 
-What the theorem claims besides (not premises; no run decides it): the call returns with `out` the fold of the slots' columns, or stops.
+What the theorem claims besides (not premises; no run decides it): the call returns with `out` the fold of the slots' columns, without a panic.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -49,7 +50,7 @@ def c910Premises (c e : String) (N : Nat) (code : List Directive) : List Premise
     { name := s!"{c}:le", check := fun _ ↦ (verdictOf (decide (frame N + foldSm ≤ foldS)) "", s!"S = {foldS}, Sm = {foldSm}") },
     .notChecked s!"{c}:MemsetSpec" "a contract of the C library over all states: no run decides it",
     met (foldPremise s!"{c}:pre.FoldGroupPre" e N),
-    met (rspModAt e s!"+ {c}" 16 8)]
+    met (atStop e s!"{c}:slots" (foldInsideB · N) (fun s ↦ s!"slots {foldSlots s N}, n {(s.reg .rcx).toNat}, start {foldStart s N}, committed {(s.reg .rdx).toNat} words") "the same slots, n, start and cs as FoldGroupPre's")]
 
 def rowD9_10 : Row where
   id := "C9.10d"

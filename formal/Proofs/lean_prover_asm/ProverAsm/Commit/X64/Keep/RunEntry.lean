@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Commit.X64.Keep.PubBound
+public import ProverAsm.Commit.X64.Keep.PubCut
 public import ProverAsm.Commit.X64.Keep.RunLink
 public import ProverAsm.Commit.X64.Keep.SegLoad
 public import ProverAsm.Runtime.X64.CallRule
@@ -54,7 +54,7 @@ theorem off_lockWord (x : BitVec 64) {o i : Nat} (h : o + i < 304 ∨ 308 ≤ o 
   omega
 
 section
-variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **What `absorb` asks up to its load does not depend on the `Once` word**: it holds in the memory of `m` if it holds
@@ -95,12 +95,13 @@ theorem RunOpen.patched {M M0 d' : DataMem} {s : DataMem × (Claim → RLoc)} {c
 /-! ## `absorb`'s precondition up to the load -/
 
 /-- **A call of the sink is ready to run up to `absorb`'s load of the word**: the closure's environment word is data
-memory and names the builder, and `AbsorbPreL` holds at `absorb`'s entry, for a builder of the context's shape. -/
+memory and names the builder, and `AbsorbPreL` holds at `absorb`'s entry, for a builder of the context's shape. The block
+passes `absorb`'s checks. -/
 def LeadAt (rt : Runtime) (Ss : Nat) (σ : RtState) (m0 : MachineData) (pin : JPins) (cx : Ctx) (first : Nat)
     (xs : List K) (m : MachineData) : Prop :=
   NativeRustcX64.word m.dmem (reg m .rdi) = frameAt m0 1344 ∧ Mapped m.dmem (reg m .rdi) 8 ∧
     ∃ (b : Builder) (fp : Option (BitVec 64 × Nat)),
-      (b.leaves = cx.lh ∧ b.cut = cx.sh.c ∧ b.numLeaves = 2 ^ cx.sh.h) ∧
+      (b.leaves = cx.lh ∧ b.cut = cx.sh.c ∧ b.numLeaves = 2 ^ cx.sh.h) ∧ Absorb.Whole b first xs fp ∧
       ∀ m1, Sink.Tail m m1 → AbsorbPreL rt Ss σ b pin.np pin.up pin.ups fp first xs m1
 
 /-- **From memory that represents the model's state** (`readPRep`), the word INCOMPLETE or COMPLETE. -/
@@ -109,13 +110,13 @@ theorem leadAt_of_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
     (hcx : KeepCtx cx T lanes m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
-    {k first : Nat} {xs : List K} {m : MachineData} {s : DataMem × (Claim → MLoc)}
+    {first : Nat} {xs : List K} {m : MachineData} {s : DataMem × (Claim → MLoc)}
     (hc : SinkCallAt rt Ss (keepSink m0) (readJ m0 lanes pin) (readHeap lanes m0 pin) σ first xs m)
     (hf : RtFresh (readJobP cx σ0 T sc lanes m0 msg pin a) σ m.dmem)
     (hM : readPRep cx σ0 T sc lanes m0 pin w m.dmem s)
     (hP : (readJobP cx σ0 T sc lanes m0 msg pin a).Pre first xs s.1)
     (hD : ¬ (readJobP cx σ0 T sc lanes m0 msg pin a).Done s.1 first)
-    (hF : (readJobP cx σ0 T sc lanes m0 msg pin a).Fits k first xs.length s.1) :
+    (hF : (readJobP cx σ0 T sc lanes m0 msg pin a).Fits cx.sh.b first xs.length s.1) :
     LeadAt rt Ss σ m0 pin cx first xs m := by
   have hpre := readCallPre_of_prep h hS hps hfa hc hf hM hP hD hF
   have hpM := sinkCallPre_sub (readHeap_sub (lanes := lanes) (m0 := m0) (pin := pin)) hpre
@@ -123,7 +124,8 @@ theorem leadAt_of_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
   have hI := claimImage_of_readP h hRI hpM fun r hr ↦ hHl r (List.mem_append_right _ hr)
   have hrdi : reg m .rdi = frameAt m0 296 := hrdi
   obtain ⟨d0, x, hR, -, hA⟩ := apreW_of_sinkCallP h hS hps hcx hpM hI
-  exact ⟨by rw [hrdi]; exact hI.env, by rw [hrdi]; exact hI.envm, x.1, _, repP_shape hR, fun m1 ht ↦ (hA m1 ht).lead⟩
+  exact ⟨by rw [hrdi]; exact hI.env, by rw [hrdi]; exact hI.envm, x.1, _, repP_shape hR,
+    whole_of_fits h hS hps hcx hM hF hR, fun m1 ht ↦ (hA m1 ht).lead⟩
 
 omit [Host] in
 /-- The closure's environment word is off the builder's `Once` word. -/
@@ -138,13 +140,13 @@ theorem leadAt_of_open (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
     (hcx : KeepCtx cx T lanes m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
-    {k first : Nat} {xs : List K} {m : MachineData} {s : DataMem × (Claim → RLoc)} {c : Claim} {M0 : DataMem}
+    {first : Nat} {xs : List K} {m : MachineData} {s : DataMem × (Claim → RLoc)} {c : Claim} {M0 : DataMem}
     (hc : SinkCallAt rt Ss (keepSink m0) (readJ m0 lanes pin) (readHeap lanes m0 pin) σ first xs m)
     (hf : RtFresh (readJobP cx σ0 T sc lanes m0 msg pin a) σ m.dmem)
     (hO : RunOpen cx σ0 T sc lanes m0 pin a w m.dmem s c M0)
     (hP : (readJobP cx σ0 T sc lanes m0 msg pin a).Pre first xs s.1)
     (hD : ¬ (readJobP cx σ0 T sc lanes m0 msg pin a).Done s.1 first)
-    (hF : (readJobP cx σ0 T sc lanes m0 msg pin a).Fits k first xs.length s.1) :
+    (hF : (readJobP cx σ0 T sc lanes m0 msg pin a).Fits cx.sh.b first xs.length s.1) :
     LeadAt rt Ss σ m0 pin cx first xs m := by
   obtain ⟨d', hw, hk, hd⟩ := patch_word m.dmem (lockWord m0)
   have hM := hO.patched hw hd
@@ -192,13 +194,13 @@ theorem leadAt_of_open (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
       | none => rfl
       | some _ => exact absurd (hk q (by rw [he]; rfl)) (not_isSome hq)
     · exact absurd hi (Nat.not_lt_zero _)
-  obtain ⟨henv, hmap, b, fp, hsh, hA⟩ := leadAt_of_call h hS hRI hps hcx hfa hc' hf' hM.1 hP hD hF
+  obtain ⟨henv, hmap, b, fp, hsh, hwh, hA⟩ := leadAt_of_call h hS hRI hps hcx hfa hc' hf' hM.1 hP hD hF
   -- the closure's environment word is the same in both memories
   have hslot : ∀ i < 8, d'.get? (reg m .rdi + BitVec.ofNat 64 i) = m.dmem.get? (reg m .rdi + BitVec.ofNat 64 i) :=
     fun i hi ↦ hd _ (by rw [hrdi]; exact env_off_lock hi)
   have hword : NativeRustcX64.word d' (reg m .rdi) = NativeRustcX64.word m.dmem (reg m .rdi) := word_same hslot
   have henv : NativeRustcX64.word d' (reg m .rdi) = frameAt m0 1344 := henv
-  refine ⟨hword.symm.trans henv, fun i hi ↦ ?_, b, fp, hsh, fun m1 ht ↦ ?_⟩
+  refine ⟨hword.symm.trans henv, fun i hi ↦ ?_, b, fp, hsh, hwh, fun m1 ht ↦ ?_⟩
   · rw [← hslot i hi]
     exact hmap i hi
   have hr1 : reg m1 .rdi = frameAt m0 1344 := ht.2.2.1.trans (hword.symm.trans henv)
@@ -411,7 +413,7 @@ theorem lockWord_aligned (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLo
   omega
 
 /-- **The segment from boundary `0`** ends at the load of the `Once` word, one atomic access that reads the word alone,
-and after it the call is at boundary `1`, the model in the same state (`hG`). Or it stops. The steps before the load
+and after it the call is at boundary `1`, the model in the same state (`hG`). The steps before the load
 read `prefixRdO`, which has no byte of the `OnceLock`, and write the call's stack. The word is shared, and no other
 claim has it in its write set (`hsh`); other claims may load it too. -/
 theorem run_seg0 {on : Option OnceRun} {st : MachineState}
@@ -427,11 +429,11 @@ theorem run_seg0 {on : Option OnceRun} {st : MachineState}
     (hG : ∀ s', RunAt1 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m γ on s' s →
       ClaimMove c.worker γ γ st.data.dmem s'.data.dmem (scratchRet m Ss) → G (fun _ ↦ False) on s') :
     Eventually (RunStepIn Host.exe rt' Rd (scratchRet m Ss))
-      (fun st₁ ↦ AtStop st₁ ∨ SegEnd Host.exe rt₁ tb on Rd (scratchRet m Ss) oR oW held Sh st₁ G) st := by
+      (fun st₁ ↦ Stp st₁ ∨ SegEnd Host.exe rt₁ tb on Rd (scratchRet m Ss) oR oW held Sh st₁ G) st := by
   obtain ⟨M, hst⟩ : ∃ M, st = ⟨{ m with dmem := M }, (keepSink m0).entry⟩ := ⟨_, h0.at_⟩
   subst hst
   have hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m M γ s := h0.job
-  obtain ⟨henv, hmap, b, fp, hshp, hA⟩ := hJ.lead h hS hRI hps hcx hfa
+  obtain ⟨henv, hmap, b, fp, hshp, hwh, hA⟩ := hJ.lead h hS hRI hps hcx hfa
   obtain ⟨hrt, hrdi, -⟩ := id hJ.call
   have hrdi : reg m .rdi = frameAt m0 296 := hrdi
   have hnw : NoWrap (reg ({ m with dmem := M } : MachineData) .rdi) 8 := by
@@ -442,7 +444,7 @@ theorem run_seg0 {on : Option OnceRun} {st : MachineState}
     (fun _ _ hs ↦ .inl (step1Acc_iff.mp hs)) hpc (hpc.label (j := 0) rfl) hpa hrt.1 hmap hnw hA hSs hRd fun _ hq ↦ hq
   refine (run_writes hrun).monoR fun st₁ ⟨hst₁, hso⟩ ↦ ?_
   rcases hst₁ with hst₁ | ⟨m1, ht, g, hL⟩
-  · exact .inl hst₁.1
+  · exact absurd hwh hst₁.2
   have hr1 : reg m1 .rdi = frameAt m0 1344 := ht.2.2.1.trans henv
   have hso : SameOutside M st₁.data.dmem (scratchRet m Ss) := hso
   have hk : KeptRel (rtRel γ.rt.own) M st₁.data.dmem := by
