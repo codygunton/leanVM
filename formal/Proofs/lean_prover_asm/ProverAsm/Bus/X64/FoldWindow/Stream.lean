@@ -14,7 +14,7 @@ public import ProverAsm.Bus.X64.FoldWindow.Copy
 namespace ProverAsm.Bus.X64.FoldWindow
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Coarsen (add64 sub64 eq64 and64 ult64)
 open ProverAsm.Witness.X64.Tramp (Copied)
@@ -63,6 +63,7 @@ theorem c360_bd [Kraken.Labels] [Host] {k : Nat} {g : Nat → BitVec 64} {d : Ma
 section
 variable [Host] {k S Sm n : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat}
   {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdx, outN n)] m0)]
 
 /-- **The loop's regions are of their kinds**: `rs1`'s, the output's 64 bytes, the stage's. -/
 theorem c360_inK (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {g : Nat → BitVec 64}
@@ -125,7 +126,7 @@ theorem QK.memW (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {k0 c 
 theorem c348_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c348 (fun g d => Bs S n m0 g d ∧ Q348 n identity values r base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       (At2 k m0 440 (Out S n m0) NoH c55 (fun g d => Bs S n m0 g d ∧ Q55 n identity values r base m0 g d) g' st' ∨
       At2 k m0 440 (Out S n m0) NoH c360 (fun g d => Bs S n m0 g d ∧ Q360 n identity values r base m0 g d) g' st') ∧
       g' 33 = g 33) st := by
@@ -144,7 +145,7 @@ theorem c348_step (hp : Placed code k) (hI : Inp S identity values r base n m0) 
   have hhd : hd g ≤ 24 * (g 44).toNat ∧ hd g ≤ 56 := by unfold hd; omega
   have hv : ∀ i, (c348.envAt k g st.data).vars i = g i := fun _ => rfl
   have b0 := beq_lit (BinOp.apply .and .W64 (g 104) (BitVec.ofNat 64 18446744073709551552)) (show 0 < 2 ^ 64 by decide)
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wC348 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC348 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no 64 bytes after the head: the rest
     have c1 := hc.1
@@ -272,7 +273,7 @@ theorem QK.add64 (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {k0 c
 theorem c360_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c360 (fun g d => Bs S n m0 g d ∧ Q360 n identity values r base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       ((At2 k m0 440 (Out S n m0) NoH c360 (fun g d => Bs S n m0 g d ∧ Q360 n identity values r base m0 g d) g' st' ∧
         g' 108 = g 108 ∧ (g' 107).toNat = (g 107).toNat + 64) ∨
       At2 k m0 440 (Out S n m0) NoH c55 (fun g d => Bs S n m0 g d ∧ Q55 n identity values r base m0 g d) g' st') ∧
@@ -304,7 +305,24 @@ theorem c360_step (hp : Placed code k) (hI : Inp S identity values r base n m0) 
       rw [show c360.rs[12].1 = 105 from rfl] at h1 h2
       simp only at h1 h2
       exact .inr ((out_iff hI).mpr (by unfold outN; omega))
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wC360 ⟨trivial, trivial, trivial⟩ ?_
+  have hWr : c360.toCut.WIn C.Wr g := by
+    refine wIn_of (l := [(17, 448), (27, 8), (105, 64)]) (by decide) fun p hp => ?_
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl | rfl
+    · exact wIn_frame (outs := [(reg m0 .rdx, outN n)]) hf (show 440 ≤ S by omega)
+    · intro i hi
+      have e : g 27 = rspOf m0 - BitVec.ofNat 64 448 := by rw [hB.ret, hf.base_eq, BitVec.sub_sub]; rfl
+      show C.Wr (g 27 + _)
+      rw [e]
+      exact wIn_stack (outs := [(reg m0 .rdx, outN n)]) hS i (by simp only at hi; omega)
+    · intro i hi
+      simp only at hi
+      refine WIn.sub (W := TaskW S [(reg m0 .rdx, outN n)] m0) _ (.inr ⟨_, List.mem_singleton_self _, (out_iff hI).mpr ?_⟩)
+      show _ ≤ (g 105 + _).toNat ∧ _
+      rw [toNat_add_ofNat _ _ (by omega)]
+      unfold outN
+      omega
+  refine At2.walkW hp hA hWr (cuts := cuts) (jt := jt) wC360 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- 64 more fit: the loop again
     have c1 := hc.1

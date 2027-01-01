@@ -12,7 +12,7 @@ slot's, the stage zeroed; to the first half's head `h8` with no row staged.
 namespace ProverAsm.Bus.X64.FoldWindow
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Coarsen (add64 sub64 ult64)
 open ProverX64V3Clmul.Bus.FoldScalarClosure2 (code)
@@ -64,17 +64,18 @@ public section
 section
 variable [Host] {k S n : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat}
   {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdx, outN n)] m0)]
 
 /-- **A slot's head**: its first half's head, no row staged. -/
 theorem h7_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH h7 (fun g d => Bs S n m0 g d ∧ Q7 n identity values r base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH h8 (fun g d => Bs S n m0 g d ∧ Q8 n identity values r base m0 g d) g' st' ∧
       (g' 33).toNat + 4 ≤ (g 33).toNat) st := by
   obtain ⟨hB, hb1, kk, hk, h33, h32, hdone, hit⟩ := hA.p
   have hf := hA.fixed
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wH7 ⟨trivial, trivial⟩ ?_
+  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wH7 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := h7.envAt k g st.data
   have hkp : [18, 19, 20, 21, 22, 23, 24, 27].all (fun j => σH8.lookup j == none) = true := by decide

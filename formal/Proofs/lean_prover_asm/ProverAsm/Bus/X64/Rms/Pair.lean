@@ -23,7 +23,7 @@ the pair's loads, `pair_loads`). `body_step`: from `b0` to `c474`.
 namespace ProverAsm.Bus.X64.Rms
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.ProductsInto.Kernel (lwk)
@@ -34,6 +34,7 @@ set_option Elab.async false
 public section
 variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
   {values : Array E} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 omit [Host] in
 /-- The checks read no value of the pair's arithmetic. -/
@@ -89,11 +90,12 @@ theorem pstep (hp : Placed code k) (hI : Inp S R fullPairs identity eq values in
     (hok : edgeOk2 (σAt lf.S B fresh) A B 7 lf.S dirtyB = true)
     (hf : factsOk R0 (σAt lf.S B fresh) F F' (fun _ _ _ => []) = true)
     {p0 p : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtR k S m0 A (QB R fullPairs index identity eq values m0 p0 p F) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtR k S m0 B (QB R fullPairs index identity eq values m0 p0 p F') g' st' ∧
+    (hA : AtR k S m0 A (QB R fullPairs index identity eq values m0 p0 p F) g st)
+    (hAw : wrIn A.toCut [(17, 736), (5, 96)] = true := by decide) :
+    Eventually C.tr (fun st' => ∃ g', AtR k S m0 B (QB R fullPairs index identity eq values m0 p0 p F') g' st' ∧
       g' 42 = g 42) st := by
   obtain ⟨hK, hsz, hlo, h20, h21, hF, hacc⟩ := hA.p.2
-  refine At2.walk hp hA hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
+  refine At2.walkW hp hA (wr_at hS hA hAw) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   rw [hstop] at hpc
   have low : ∀ j ∈ allG ++ [60, 61, 63] ++ accG ++ [20, 21, 42],
@@ -115,16 +117,16 @@ theorem pstep (hp : Placed code k) (hI : Inp S R fullPairs identity eq values in
 theorem body_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {p0 p : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 b0 (QB R fullPairs index identity eq values m0 p0 p Fb0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtR k S m0 c474 (QB R fullPairs index identity eq values m0 p0 p Fc474) g' st' ∧
+    Eventually C.tr (fun st' => ∃ g', AtR k S m0 c474 (QB R fullPairs index identity eq values m0 p0 p Fc474) g' st' ∧
       g' 42 = g 42) st := by
-  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w1 rfl edge1 facts1 hA).bind fun _ ⟨_, h1, e1⟩ => ?_
-  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w2 rfl edge2 facts2 h1).bind fun _ ⟨_, h2, e2⟩ => ?_
-  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w3 rfl edge3 facts3 h2).bind fun _ ⟨_, h3, e3⟩ => ?_
-  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w4 rfl edge4 facts4 h3).bind fun _ ⟨_, h4, e4⟩ => ?_
-  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w5 rfl edge5 facts5 h4).bind fun _ ⟨_, h5, e5⟩ => ?_
-  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w6 rfl edge6 facts6 h5).bind fun _ ⟨_, h6, e6⟩ => ?_
-  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w7 rfl edge7 facts7 h6).bind fun _ ⟨_, h7, e7⟩ => ?_
-  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w8 rfl edge8 facts8 h7).mono
+  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w1 rfl edge1 facts1 hA).bindR fun _ ⟨_, h1, e1⟩ => ?_
+  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w2 rfl edge2 facts2 h1).bindR fun _ ⟨_, h2, e2⟩ => ?_
+  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w3 rfl edge3 facts3 h2).bindR fun _ ⟨_, h3, e3⟩ => ?_
+  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w4 rfl edge4 facts4 h3).bindR fun _ ⟨_, h4, e4⟩ => ?_
+  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w5 rfl edge5 facts5 h4).bindR fun _ ⟨_, h5, e5⟩ => ?_
+  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w6 rfl edge6 facts6 h5).bindR fun _ ⟨_, h6, e6⟩ => ?_
+  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w7 rfl edge7 facts7 h6).bindR fun _ ⟨_, h7, e7⟩ => ?_
+  refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w8 rfl edge8 facts8 h7).monoR
     fun _ ⟨_, h8, e8⟩ => ⟨_, h8, ?_⟩
   rw [e8, e7, e6, e5, e4, e3, e2, e1]
 

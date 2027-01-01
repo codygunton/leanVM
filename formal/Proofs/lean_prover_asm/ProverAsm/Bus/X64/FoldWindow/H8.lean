@@ -13,7 +13,7 @@ is not a state the window reaches (`QH.not_done`).
 namespace ProverAsm.Bus.X64.FoldWindow
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Coarsen (eq64 ult64)
 open ProverX64V3Clmul.Bus.FoldScalarClosure2 (code)
@@ -41,6 +41,7 @@ public section
 section
 variable [Host] {k S n : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat}
   {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdx, outN n)] m0)]
 
 omit [Host] in
 /-- A half's four scalars: `min 4` of a slot's scalars left. -/
@@ -54,7 +55,7 @@ theorem half4 {k0 j fl : Nat} {g : Nat → BitVec 64} {d : MachineData}
 theorem h8_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH h8 (fun g d => Bs S n m0 g d ∧ Q8 n identity values r base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       (At2 k m0 440 (Out S n m0) NoH n22 (fun g d => Bs S n m0 g d ∧ QN n identity values r base m0 g d) g' st' ∨
       At2 k m0 440 (Out S n m0) NoH r18 (fun g d => Bs S n m0 g d ∧ QR n identity values r base m0 g d) g' st') ∧
       K3 g g') st := by
@@ -85,7 +86,7 @@ theorem h8_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
         (hq.it.none hfr fun i hi => hkeep i (by simp at hi ⊢; omega))
     · show flag (BinOp.apply .merge .W8 _ (BitVec.ofNat 64 2)) = 2
       rw [flag_merge]; rfl
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wH8 ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wH8 ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no front: the next run

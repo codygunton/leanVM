@@ -17,7 +17,7 @@ sums by it (`c834`, `c875`). `QX`: the run's invariant with its totals `T` and r
 namespace ProverAsm.Bus.X64.Rms
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.Coarsen (add64 ult64)
@@ -91,6 +91,7 @@ end
 public section
 variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
   {values : Array E} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 /-- Where the block's end goes. -/
 @[expose] def BEnd (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
@@ -102,13 +103,13 @@ variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq
 theorem e715_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {p0 : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 e715 (QE R fullPairs index identity eq values m0 p0) g st) :
-    Eventually (step1 Host.exe) (BEnd (k := k) (S := S) R fullPairs index identity eq values m0 p0 g) st := by
+    Eventually C.tr (BEnd (k := k) (S := S) R fullPairs index identity eq values m0 p0 g) st := by
   obtain ⟨hR, hW, hacc⟩ := hA.p.2
   obtain ⟨j', T, Sr, hC, hT, hSr⟩ := hR.core
   have hB := hC.lb
   have hAd : ∀ q ∈ e715.dirty, q = (0, 0, 728) := fun q hq => by simpa [e715, mkL, dirtyB] using hq
   have c := (pair_bounds hI (lt_of_lt_of_le hR.pe hR.eW)).2.2
-  refine At2.walk hp hA (cuts := [x802.i, 953]) (jt := jt) w715 ⟨trivial, trivial, trivial⟩
+  refine At2.walkW hp hA (wr_at hS hA) (cuts := [x802.i, 953]) (jt := jt) w715 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · have c' : (!CmpOp.apply .ult .W64 (g 45) (g 31)) = true := hc.1
     rw [ult64, hB.hiN, hW.blk] at c'
@@ -161,11 +162,11 @@ theorem e715_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
 theorem x802_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {p0 e j' : Nat} {T Sr : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 x802 (QX R fullPairs index identity eq values m0 p0 e j' T Sr Fx802) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtR k S m0 c834
+    Eventually C.tr (fun st' => ∃ g', AtR k S m0 c834
       (QX R fullPairs index identity eq values m0 p0 e j' T Sr Fc834) g' st' ∧ g' 42 = g 42) st := by
   have hX := hA.p.2
   obtain ⟨-, -, -, hblk, g105, hF⟩ := id hX
-  refine At2.walk hp hA (cuts := [c834.i]) (jt := jt) we1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkW hp hA (wr_at hS hA) (cuts := [c834.i]) (jt := jt) we1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   set σ := σE we1.S0 c834 5 300
   have low : ∀ j < 300, gOf σ (x802.envAt k g st.data) j = g j := fun j hj =>
     gOf_none (lookup_none_of_keys (σE_keys (by decide)) hj)
@@ -195,11 +196,11 @@ theorem x802_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
 theorem c834_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {p0 e j' : Nat} {T Sr : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 c834 (QX R fullPairs index identity eq values m0 p0 e j' T Sr Fc834) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtR k S m0 c875
+    Eventually C.tr (fun st' => ∃ g', AtR k S m0 c875
       (QX R fullPairs index identity eq values m0 p0 e j' T Sr Fc875) g' st' ∧ g' 42 = g 42) st := by
   have hX := hA.p.2
   obtain ⟨-, -, -, -, -, hF⟩ := id hX
-  refine At2.walk hp hA (cuts := [c875.i]) (jt := jt) we2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkW hp hA (wr_at hS hA) (cuts := [c875.i]) (jt := jt) we2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   set σ := σE we2.S0 c875 5 340
   have low : ∀ j < 340, gOf σ (c834.envAt k g st.data) j = g j := fun j hj =>
     gOf_none (lookup_none_of_keys (σE_keys (by decide)) hj)

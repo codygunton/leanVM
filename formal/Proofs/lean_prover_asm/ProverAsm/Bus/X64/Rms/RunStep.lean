@@ -20,7 +20,7 @@ plus the open runs after it.
 namespace ProverAsm.Bus.X64.Rms
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (lab flag flag_lit flag_merge and8_one)
@@ -157,6 +157,7 @@ theorem pastJ_gap {identity : List (Nat × Nat)} (hs : Sorted identity) {j : Nat
 section
 variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
   {values : Array E} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 theorem pA_ne (hI : Inp S R fullPairs identity eq values index m0) : pA m0 ≠ 0#64 := by
   obtain ⟨-, -, -, -, -, -, h, -⟩ := hI.runsV
@@ -233,6 +234,7 @@ end
 section
 variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
   {values : Array E} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 /-! ## The runs' head -/
 
@@ -289,7 +291,7 @@ peeked run (`q116`). -/
 theorem r103_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 r103 (QR R fullPairs index identity eq values m0 j) g st) :
-    Eventually (step1 Host.exe) (Head (k := k) (S := S) R fullPairs index identity eq values m0 (g 102).toNat j) st := by
+    Eventually C.tr (Head (k := k) (S := S) R fullPairs index identity eq values m0 (g 102).toNat j) st := by
   obtain ⟨hB, hpos, T, hit, hpast, hmsg, hT⟩ := hA.p.2
   have hpk := peek_run (pA_ne hI) (runs_nw hI) hB.fin hit
   have hk : ∀ {st' : MachineState} {Sy : SState}, Match (r103.envAt k g st.data) Sy st'.data →
@@ -298,7 +300,7 @@ theorem r103_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
   have hpkz : (CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (peekV 30 g) (peekV 30 g)) (BitVec.ofNat 64 0)) =
       decide (peekV 30 g = 0#64) := by rw [and64, eq64]; rfl
   obtain ⟨eQ, eN⟩ := rows_loads hI hS hA rfl hB.rows
-  refine At2.walk hp hA (cuts := [r103.i, q116.i, k142.i, f923.i]) (jt := jt) w103
+  refine At2.walkW hp hA (wr_at hS hA) (cuts := [r103.i, q116.i, k142.i, f923.i]) (jt := jt) w103
     ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -426,7 +428,7 @@ store at the window's end); else the open run up to its start (the blocks' loop)
 theorem q116_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 q116 (Q116 R fullPairs index identity eq values m0 j) g st) :
-    Eventually (step1 Host.exe) (Peeked (k := k) (S := S) R fullPairs index identity eq values m0 (g 102).toNat j) st := by
+    Eventually C.tr (Peeked (k := k) (S := S) R fullPairs index identity eq values m0 (g 102).toNat j) st := by
   obtain ⟨hB, hpos, T, hj, g104, c0, c1, g48, hpast, hmsg, hT⟩ := hA.p.2
   obtain ⟨eS, eE⟩ := ld_run hI hS hA (r := 5) rfl hj g104
   have hs := hI.sorted
@@ -450,7 +452,7 @@ theorem q116_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
         simp [h, this]
     · have : BitVec.ofNat 64 identity[j].1 ≠ g 102 := fun h' => h (by rw [← h', toNat_ofNat_lt hst])
       simp [h, show ¬identity[j].1 < (g 102).toNat by omega, this]
-  refine At2.walk hp hA (cuts := [r103.i, k142.i, f923.i]) (jt := jt) w116
+  refine At2.walkW hp hA (wr_at hS hA) (cuts := [r103.i, k142.i, f923.i]) (jt := jt) w116
     ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩

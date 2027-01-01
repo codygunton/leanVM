@@ -19,7 +19,7 @@ goes to the final store (`f923`) with the totals zero.
 namespace ProverAsm.Bus.X64.Rms
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (lab endsL sorted_endsL endsL_getD keep_iff shr1_toNat szT_toNat add_toNat)
@@ -92,6 +92,7 @@ theorem QF_zero (g : Nat → BitVec 64) (d : MachineData) (h : ∀ j, 120 ≤ j 
 section
 variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
   {values : Array E} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 /-- A cut's region `r`'s base: its ghost. -/
 theorem base_of {c : Cut2} {r j n : Nat} (h : c.rs[r]? = some (j, n)) (g : Nat → BitVec 64) (d : MachineData) :
@@ -150,10 +151,10 @@ theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = 
 /-- **The window's bounds.** -/
 theorem s11_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtR k S m0 s11 (Q11 m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtR k S m0 c18 (Q18 R fullPairs index m0) g' st') st := by
+    Eventually C.tr (fun st' => ∃ g', AtR k S m0 c18 (Q18 R fullPairs index m0) g' st') st := by
   obtain ⟨g22, g23⟩ := hA.p.2
   obtain ⟨hhi, hR, -⟩ := bounds_win hI
-  refine At2.walk hp hA (cuts := [c18.i]) (jt := jt) w11 ⟨trivial, trivial⟩
+  refine At2.walkW hp hA (wr_at hS hA) (cuts := [c18.i]) (jt := jt) w11 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hok := e11_18
   set env := s11.envAt k g st.data
@@ -301,7 +302,7 @@ theorem len_le (hI : Inp S R fullPairs identity eq values index m0) : identity.l
 search's step (two runs or more) or its last step (one). -/
 theorem c18_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtR k S m0 c18 (Q18 R fullPairs index m0) g st) :
-    Eventually (step1 Host.exe) (Srch (k := k) (S := S) identity R fullPairs index eq values m0) st := by
+    Eventually C.tr (Srch (k := k) (S := S) identity R fullPairs index eq values m0) st := by
   obtain ⟨g24, g25, g26⟩ := hA.p.2
   have hl := len_le hI
   have b4 : (c18.envAt k g st.data).base 4 = cA m0 := by rw [base_of (j := 24) (n := 24) rfl, g24]
@@ -332,7 +333,7 @@ theorem c18_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values
     rw [ult64, e25, e26]
   have hs := sorted_endsL hI.sorted
   have hlE : (endsL identity).length = identity.length := by simp [endsL]
-  refine At2.walk hp hA (cuts := [l39.i, e47.i, n63.i, f923.i]) (jt := jt) w18 ⟨trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkW hp hA (wr_at hS hA) (cuts := [l39.i, e47.i, n63.i, f923.i]) (jt := jt) w18 ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- an empty window, no run: the final store
@@ -449,7 +450,7 @@ theorem c18_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values
 /-- **A step of the search**: another step, its size smaller, or the last step. -/
 theorem l39_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtR k S m0 l39 (Q39 identity R fullPairs index m0) g st) :
-    Eventually (step1 Host.exe) (Step39 (k := k) (S := S) identity R fullPairs index m0 g) st := by
+    Eventually C.tr (Step39 (k := k) (S := S) identity R fullPairs index m0 g) st := by
   obtain ⟨⟨g28, g29, g25, g26⟩, hinv, hsz, g52, g50, g53, g27⟩ := hA.p.2
   have hl := len_le hI
   have hs := sorted_endsL hI.sorted
@@ -491,7 +492,7 @@ theorem l39_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values
     fun hm => hA.kept.trans (hm.kept_ro hA.wf)
   have kv : ∀ {σ : List (Nat × Sym)} (j : Nat), σ.lookup j = some (.var j) → gOf σ (l39.envAt k g st.data) j = g j :=
     fun j h => by rw [gOf_some h]; rfl
-  refine At2.walk hp hA (cuts := [l39.i, e47.i]) (jt := jt) w39 ⟨trivial, trivial, trivial⟩
+  refine At2.walkW hp hA (wr_at hS hA) (cuts := [l39.i, e47.i]) (jt := jt) w39 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- another step
     have c1 := (hstep _ hc.1).mp rfl
@@ -599,7 +600,7 @@ theorem fin_eval {b e lo : BitVec 64} (hb : b.toNat + 1 < 2 ^ 64) :
 final store with an empty window. -/
 theorem e47_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtR k S m0 e47 (Q47 identity R fullPairs index m0) g st) :
-    Eventually (step1 Host.exe) (Done47 (k := k) (S := S) identity R fullPairs index eq values m0) st := by
+    Eventually C.tr (Done47 (k := k) (S := S) identity R fullPairs index eq values m0) st := by
   obtain ⟨⟨g28, g29, g25, g26⟩, hinv, g53, g27⟩ := hA.p.2
   have hl := len_le hI
   have hs := sorted_endsL hI.sorted
@@ -623,7 +624,7 @@ theorem e47_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values
     rw [ult64]; show decide ((g 25).toNat < (g 26).toNat) = _; rw [g25, g26]
   have kv : ∀ {σ : List (Nat × Sym)} (j : Nat), σ.lookup j = some (.var j) → gOf σ (e47.envAt k g st.data) j = g j :=
     fun j h => by rw [gOf_some h]; rfl
-  refine At2.walk hp hA (cuts := [n63.i, f923.i]) (jt := jt) w47 ⟨trivial, trivial, trivial⟩
+  refine At2.walkW hp hA (wr_at hS hA) (cuts := [n63.i, f923.i]) (jt := jt) w47 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have c1 := hc.1
     simp only [SBool.eval, Sym.eval, hwin, Bool.not_eq_true', decide_eq_false_iff_not] at c1

@@ -16,7 +16,7 @@ copy (`c328`), its rows staged whole.
 namespace ProverAsm.Bus.X64.FoldWindow
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.ProductsInto.Kernel (lwk)
 open ProverAsm.Bus.X64.Coarsen (add64 sub64 eq64 and64)
@@ -79,6 +79,7 @@ theorem It.adv {id : List (Nat × Nat)} {m0 : MachineData} {En p fl : Nat} {g g'
 section
 variable [Host] {k S Sm n : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat}
   {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdx, outN n)] m0)]
 
 /-- The output is not among the bytes a call to the stage changes. -/
 theorem out_not_ch (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {dst : BitVec 64} {len : Nat}
@@ -95,10 +96,10 @@ theorem out_not_ch (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {ds
 
 /-- **The row staged**: `memcpy` of its 96 bytes into the stage, to `c304`. -/
 theorem st2_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
-    (hcpy : MemcpySpec rt Sm) (hdr : DataRule rt (Wt S n m0) m0) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64}
+    (hcpy : MemcpyW C rt Sm) (hdr : DataRule rt (Wt S n m0) m0) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64}
       {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH st2 (fun g d => Bs S n m0 g d ∧ QS n identity values r base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH c304 (fun g d => Bs S n m0 g d ∧ Q304 n identity values r base m0 g d) g' st' ∧
       g' 33 = g 33 ∧ (g' 45).toNat + 4 = (g 45).toNat) st := by
   obtain ⟨hB, k0, j, hq, f2, hlt, h48, hv⟩ := hA.p
@@ -112,7 +113,7 @@ theorem st2_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
   have e48 : g 48 = BitVec.ofNat 64 4 := BitVec.eq_of_toNat_eq (by rw [h48]; rfl)
   obtain ⟨ν, ok, -, -⟩ := hq.it
   have hcur : (g 35).toNat = base + k0 + j := (ok.front f2).2.1
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wSt2 ⟨rfl, trivial⟩ ?_
+  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wSt2 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := st2.envAt k g st.data
   have b0 : env.base 0 = g 17 := base_rs (rs := rs1) rfl (by decide)
@@ -136,7 +137,7 @@ theorem st2_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
     hq.b1.2.1 hq.b1.2.2 hm hpc rfl (.inr rfl) cSt2 (by decide) hrsp hdi hsi hdx (.inl ⟨by omega, by omega⟩)
     (fun a ha => .inl ?_)
     ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
-    (by unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega) fun d2 hcp hch => ?_).mono
+    (by unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega) fun d2 hcp hch => ?_).monoR
     fun st2 h => ⟨_, h, hkp 33 (by simp), by
       show (BinOp.apply .sub .W64 (g 45) (g 48)).toNat + 4 = _
       rw [sub64, e48, BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp only [BitVec.toNat_ofNat]; omega⟩
@@ -204,7 +205,7 @@ copy. -/
 theorem c304_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c304 (fun g d => Bs S n m0 g d ∧ Q304 n identity values r base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       (At2 k m0 440 (Out S n m0) NoH h8 (fun g d => Bs S n m0 g d ∧ Q8 n identity values r base m0 g d) g' st' ∨
       At2 k m0 440 (Out S n m0) NoH c328 (fun g d => Bs S n m0 g d ∧ Q328 n identity values r base m0 g d) g' st') ∧
       K3 g g') st := by
@@ -213,7 +214,7 @@ theorem c304_step (hp : Placed code k) (hI : Inp S identity values r base n m0) 
   have hj : j ≤ 2 := by have := hsl.sz; omega
   have hv : ∀ i, (c304.envAt k g st.data).vars i = g i := fun _ => rfl
   have b0 := beq_lit (g 45) (show 0 < 2 ^ 64 by decide)
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wC304 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC304 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- scalars left: the next half
     have c1 := hc.1

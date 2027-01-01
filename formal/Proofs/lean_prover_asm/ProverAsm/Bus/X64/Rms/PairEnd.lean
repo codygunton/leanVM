@@ -15,7 +15,7 @@ pair (`h0`) or, the block's last pair done, the block's end (`e715`, `QE`).
 namespace ProverAsm.Bus.X64.Rms
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.Coarsen (add64 eq64)
@@ -69,6 +69,7 @@ end
 public section
 variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
   {values : Array E} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 /-- Where a pair's end goes. -/
 @[expose] def PairEnd (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
@@ -80,7 +81,7 @@ variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq
 theorem c474_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {p0 p : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 c474 (QB R fullPairs index identity eq values m0 p0 p Fc474) g st) :
-    Eventually (step1 Host.exe) (PairEnd (k := k) (S := S) R fullPairs index identity eq values m0 p0 p g) st := by
+    Eventually C.tr (PairEnd (k := k) (S := S) R fullPairs index identity eq values m0 p0 p g) st := by
   obtain ⟨hK, hsz, hlo, h20, h21, hF, hacc⟩ := hA.p.2
   have hp56 := pos_small hI hK
   have hl := pair_loads hI hS rfl hA hsz hlo h20 h21
@@ -97,7 +98,7 @@ theorem c474_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
     constructor
     · intro h; rw [h, BitVec.toNat_add]; simp; rw [hK.cur]; omega
     · intro h; apply BitVec.eq_of_toNat_eq; rw [h, BitVec.toNat_add, hK.cur]; simp; omega
-  refine At2.walk hp hA (cuts := [h0.i, 715]) (jt := jt) w9 ⟨trivial, trivial, trivial⟩
+  refine At2.walkW hp hA (wr_at hS hA) (cuts := [h0.i, 715]) (jt := jt) w9 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the next pair
     have c := hc.1

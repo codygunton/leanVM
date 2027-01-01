@@ -14,7 +14,7 @@ every region new (the frame, read-only along the copy, writable again).
 namespace ProverAsm.Bus.X64.FoldWindow
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Coarsen (add64 sub64 eq64 and64 ult64)
 open ProverAsm.Witness.X64.Tramp (Copied)
@@ -39,13 +39,14 @@ theorem h7_kinds0 : kindsOk h7 ks1 0 = true := by decide +kernel
 section
 variable [Host] {k S Sm n : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat}
   {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdx, outN n)] m0)]
 
 /-- **The rest's `memcpy`**: the slot's last bytes, to `c65`, the slot's rows at the output. -/
 theorem c55_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
-    (hcpy : MemcpySpec rt Sm) (hdr : DataRule rt (Wt S n m0) m0) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64}
+    (hcpy : MemcpyW C rt Sm) (hdr : DataRule rt (Wt S n m0) m0) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64}
       {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c55 (fun g d => Bs S n m0 g d ∧ Q55 n identity values r base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH c65 (fun g d => Bs S n m0 g d ∧ Q65 n identity values r base m0 g d) g' st' ∧
       g' 33 = g 33) st := by
   obtain ⟨hB, k0, hq, h108⟩ := hA.p
@@ -64,7 +65,7 @@ theorem c55_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
   have hal := hI.align
   have hhd : hd g ≤ 24 * (g 44).toNat ∧ hd g ≤ 56 ∧ hd g % 8 = 0 := by unfold hd; omega
   have hcl := hq.cle
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wC55 ⟨rfl, trivial⟩ ?_
+  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC55 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := c55.envAt k g st.data
   have b0 : env.base 0 = g 17 := base_rs (rs := rs1) rfl (by decide)
@@ -126,7 +127,7 @@ theorem c55_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
       · omega
       · unfold outN at h; omega
       · omega)
-    fun d2 hcp hch => ?_).mono fun st2 h => ⟨_, h, by rw [hg]⟩
+    fun d2 hcp hch => ?_).monoR fun st2 h => ⟨_, h, by rw [hg]⟩
   · rcases hdl with h0 | h
     · unfold InRange at ha; omega
     · rw [inRange_iff (by omega)] at ha
@@ -171,7 +172,7 @@ theorem c55_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
 theorem c65_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c65 (fun g d => Bs S n m0 g d ∧ Q65 n identity values r base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => Ret S n identity values r base m0 st' ∨ ∃ g',
+    Eventually C.tr (fun st' => Ret S n identity values r base m0 st' ∨ ∃ g',
       At2 k m0 440 (Out S n m0) NoH h7 (fun g d => Bs S n m0 g d ∧ Q7 n identity values r base m0 g d) g' st' ∧
       g' 33 = g 33) st := by
   obtain ⟨hB, k0, hb1, hsl, hdone, hit⟩ := hA.p
@@ -182,7 +183,7 @@ theorem c65_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
   have hlt := hsl.lt
   have hleft := hsl.left
   have hsz := hsl.sz
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wC65 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC65 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no scalars left: the return
     have c1 := hc.1

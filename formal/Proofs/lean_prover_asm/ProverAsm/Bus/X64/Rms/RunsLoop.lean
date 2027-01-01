@@ -22,7 +22,7 @@ the runs from `j` past it, the window's message the totals `T` plus the open run
 namespace ProverAsm.Bus.X64.Rms
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (lab flag flag_lit Ahead ahead_init ahead_get pp_endsL)
@@ -103,6 +103,7 @@ theorem pastJ_skip {identity : List (Nat × Nat)} (hs : Sorted identity) (s : Na
 section
 variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
   {values : Array E} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 theorem w_hiN (hI : Inp S R fullPairs identity eq values index m0) :
     word m0.dmem (off (eA m0) 40) = BitVec.ofNat 64 eq.hi.size := by
@@ -137,11 +138,11 @@ theorem lbS_val {x : BitVec 64} {b : Nat} (hx : x = BitVec.ofNat 64 b) (hb : b <
 /-- **From the `SplitEq`'s words to the runs' head.** -/
 theorem n63_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtR k S m0 n63 (Q63 identity R fullPairs index m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually C.tr
       (fun st' => ∃ g' j, AtR k S m0 r103 (QR R fullPairs index identity eq values m0 j) g' st') st := by
   obtain ⟨g25, g26, hlh, g55, g30, g56, g57, g58⟩ := hA.p.2
   have hl := len_le hI
-  refine At2.walk hp hA (cuts := [r103.i]) (jt := jt) w63 ⟨trivial, trivial⟩
+  refine At2.walkW hp hA (wr_at hS hA) (cuts := [r103.i]) (jt := jt) w63 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hσ := σ_63_103
   have hok := e63_103

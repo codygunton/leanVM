@@ -13,7 +13,7 @@ the run was peeked before; else the runs' cursor R11 is read and moved on.
 namespace ProverAsm.Bus.X64.FoldWindow
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Coarsen (eq64 ult64 add64 and64 shl4)
 open ProverAsm.Bus.X64.ProductsInto.Kernel (shr64)
@@ -55,6 +55,7 @@ theorem pk_kinds : kindsOk pk ksP 12 = true := by decide +kernel
 section
 variable [Host] {k S n : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat}
   {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdx, outN n)] m0)]
 
 /-- The window's rows end below `2 ^ 64`. -/
 theorem wend_lt (hI : Inp S identity values r base n m0) : base + n < 2 ^ 62 := by
@@ -200,7 +201,7 @@ theorem qp_of {k0 j ν : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData}
 theorem n22_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH n22 (fun g d => Bs S n m0 g d ∧ QN n identity values r base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       (At2 k m0 440 (Out S n m0) NoH r18 (fun g d => Bs S n m0 g d ∧ QR n identity values r base m0 g d) g' st' ∨
       At2 k m0 440 (Out S n m0) NoH pk (fun g d => Bs S n m0 g d ∧ QP n identity values r base m0 g d) g' st') ∧
       K3 g g') st := by
@@ -219,7 +220,7 @@ theorem n22_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
   have a1 := and8_one (g 38)
   have hfl : flag (g 38) = (g 38).toNat := by unfold flag; omega
   have hra := run_addr hI po.2.1
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wN22
+  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wN22
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,

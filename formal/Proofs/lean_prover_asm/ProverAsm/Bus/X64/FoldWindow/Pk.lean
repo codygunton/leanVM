@@ -13,7 +13,7 @@ start or the window's end (not covered, `next_gap`), the run still peeked. Eithe
 namespace ProverAsm.Bus.X64.FoldWindow
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Coarsen (eq64 ult64)
 open ProverX64V3Clmul.Bus.FoldScalarClosure2 (code)
@@ -68,6 +68,7 @@ theorem r18_al [Host] {k : Nat} {g : Nat → BitVec 64} {d : MachineData} (h27 :
 section
 variable [Host] {k S n : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat}
   {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdx, outN n)] m0)]
 
 /-- **Run `ν`'s start and end**, loaded from region 12 at its address. -/
 theorem run_loads (hI : Inp S identity values r base n m0) {d : MachineData} (hM : Mem S n m0 d) {env : Env}
@@ -104,7 +105,7 @@ theorem pkG_of {g : Nat → BitVec 64} {i : Nat} (h : i ≠ 39) : pkG g i = g i 
 theorem pk_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH pk (fun g d => Bs S n m0 g d ∧ QP n identity values r base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH r18 (fun g d => Bs S n m0 g d ∧ QR n identity values r base m0 g d) g' st' ∧
       K3 g g') st := by
   obtain ⟨hB, k0, j, hq, f34, h3537, h48, h38, h47⟩ := hA.p
@@ -136,7 +137,7 @@ theorem pk_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
     rw [minS_eval]; show min (endS.eval env).toNat _ = _; rw [hEv, hEn]; rfl
   have hsl := sorted_lt hI.sorted hν
   obtain ⟨l0', l8'⟩ := rows_loads hI (c := pk) rfl hB
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wPk ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkW hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wPk ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- inside the run, its front empty: not reached
