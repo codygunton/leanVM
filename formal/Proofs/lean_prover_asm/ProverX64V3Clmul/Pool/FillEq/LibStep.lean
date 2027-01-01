@@ -37,4 +37,6 @@ theorem fill_dispatchL [Host] {L : Lib} {k : Nat} (hp : Placed Closure0Closure02
 
 end
 
+#guard_axioms fill_dispatchL
+
 end ProverX64V3Clmul.Pool.FillEq

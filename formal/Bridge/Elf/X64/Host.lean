@@ -35,7 +35,41 @@ private theorem exists_least_le {P : Nat → Prop} {n : Nat} (h : P n) :
   induction n using Nat.strongRecOn with
   | ind n ih => grind
 
-/-- A program and its layout, in which two directives at the same address are at the same offset. -/
+namespace NativeRustcX64
+
+@[expose] public section
+
+/-- RSP's value. -/
+def rspOf (m : MachineData) : BitVec 64 := m.regs.get64 .rsp
+
+/-- Where `ret` goes from `m`: the 8 bytes at RSP, as Kraken's `ret` reads them. -/
+def retOf (m : MachineData) : Int64 :=
+  Int64.ofBitVec (BitVec.ofInt 64 ((Mem.loadInt m.dmem (rspOf m) 8).getD 0))
+
+end
+
+end NativeRustcX64
+
+/-- **The C library beside a program, as abstract steps.** The library has no code in the program. A call entered at one of its entries is one step, to any of its answers.
+What the answers are is a premise of each theorem that uses a contract of the library. -/
+public structure HostLib (p : Program) (l : Kraken.Layout p) where
+  /-- The library's entries. -/
+  entry : Int64 → Prop
+  /-- The call entered at the first state can come back, or end, in the second one. -/
+  ans : MachineState → MachineState → Prop
+  /-- A call has an answer, if it does not return to an entry of the library: without this, a contract that no call can meet would be true. -/
+  live : ∀ s, entry s.pc → ¬ entry (NativeRustcX64.retOf s.data) → ∃ t, ans s t
+  /-- No directive of the program that has bytes is at an entry. -/
+  off : ∀ k, 0 < l.size k → ¬ entry ((l.apply p).addrOf k)
+
+/-- No library: the program is all there is. -/
+@[expose] public def HostLib.none (p : Program) (l : Kraken.Layout p) : HostLib p l where
+  entry _ := False
+  ans _ _ := False
+  live _ h := h.elim
+  off _ _ h := h
+
+/-- A program and its layout, in which two directives at the same address are at the same offset, and the C library beside it. -/
 public class Host where
   /-- The program. -/
   prog : Program
@@ -44,6 +78,8 @@ public class Host where
   /-- Two directives at the same address have the same offset in the executable. -/
   addr_determines_offset : ∀ j k, (layout.apply prog).addrOf j = (layout.apply prog).addrOf k →
     (layout.apply prog).sizeBefore j = (layout.apply prog).sizeBefore k
+  /-- The C library beside the program. There is no default: who gives a host says what library it has. -/
+  library : HostLib prog layout
 
 public instance [Host] : Kraken.Layout Host.prog := Host.layout
 
@@ -52,6 +88,10 @@ public instance [Host] : Kraken.Layout Host.prog := Host.layout
 
 /-- The address of the program's `k`th directive. -/
 @[expose] public def Host.addrOf [Host] (k : Nat) : Int64 := Host.exe.addrOf k
+
+/-- **A step of the program with the C library beside it**: at an entry of the library each of its answers, elsewhere the machine's. -/
+@[expose] public def Host.step [Host] (s : MachineState) (Q : MachineState → Prop) : Prop :=
+  (Host.library.entry s.pc ∧ ∀ t, Host.library.ans s t → Q t) ∨ (¬ Host.library.entry s.pc ∧ step1 Host.exe s Q)
 
 public instance [Host] : Labels := Kraken.Executable.labels Host.exe
 

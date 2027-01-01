@@ -82,6 +82,7 @@ def mkX64HostExt (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Ins
     · simp only [X64ElfLayout.structuralOkExt, Bool.and_eq_true] at hX
       exact flatSecsOk_addr_determines_offset (Const := ConstExpr) (lay.flatLayoutExt spec X)
         (.int64 0) (lay.sortedSectionsExt spec X) hne rfl hX.1.2
+  library := .none _ _
 
 /-- The bytes of the first `j` directives of a section. -/
 def secOffset (s : FlatSec Instr ConstExpr) (j : Nat) : Nat :=

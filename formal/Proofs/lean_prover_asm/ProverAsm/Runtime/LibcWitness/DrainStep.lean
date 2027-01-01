@@ -69,7 +69,7 @@ def DrainOut (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
     (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop) (out : Int64)
     (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData),
     DrainPrem rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m →
-      ∀ st, Opens S T wp priv o m J st → L.lib st.pc ∧ L.libStep st (DrainDone Post out I stop m)
+      ∀ st, Opens S T wp priv o m J st → L.entry st.pc ∧ ∀ t, L.ans st t → DrainDone Post out I stop m t
 
 /-- **`drain`'s step, its answer at `drain`'s return**: no worker has joined in the sequential view, and `Post` holds of the returned memory whatever the site's wait leaves in the two counts. -/
 def DrainBack (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
@@ -77,7 +77,7 @@ def DrainBack (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
     (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop) (out : Int64)
     (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData),
     DrainPrem rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m →
-      ∀ st, Opens S T wp priv o m J st → L.lib st.pc ∧ L.libStep st fun t ↦ stop t ∨
+      ∀ st, Opens S T wp priv o m J st → L.entry st.pc ∧ ∀ t, L.ans st t → stop t ∨
         (t.pc = retOf m ∧ rspOf t.data = rspOf m + 8#64 ∧ (∀ g, calleeSaved g = true → t.data.regs.get64 g = st.data.regs.get64 g) ∧ t.data.df = false ∧
           (∀ q, slot q ∨ Counts (reg m .rdi) q → t.data.dmem.get? q = m.dmem.get? q) ∧
           ∃ γ, ∀ d, (∀ q, ¬ Counts (reg m .rdi) q → d.get? q = t.data.dmem.get? q) → Waited (reg m .rdi) 0 d → Post γ d)
@@ -215,5 +215,11 @@ theorem dispatchL (hd : DrainSpecR L.step rt S cell off)
 end
 
 end
+
+#guard_axioms drain_of_out
+#guard_axioms drain_of_back
+#guard_axioms dispatchL
+#guard_axioms NativeRustcX64.LibStep.toLib
+#guard_axioms NativeRustcX64.LibStep.spec_ofHost
 
 end ProverAsm.Runtime.DrainStep
