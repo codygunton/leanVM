@@ -102,26 +102,26 @@ theorem join_spec (hp : Placed code k) {c : Call} {W : MachineState → Prop} (h
     match cc, hc4 with
     | 0, _ =>
       exact walk_then hp wStore0 hA.wf (by simp [AllOf, Stop.RetOk]; rfl) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => reserve_leaf hp he hH hA hc hm1 hpc1 (by decide +kernel)
-          (by decide +kernel) rfl rfl rfl rfl (by decide +kernel),
+        ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => reserve_leaf hp he hH hA hc hm1 hpc1 (by decide +kernel)
+          (by decide +kernel) rfl rfl rfl rfl hc1.1 (by decide +kernel),
         fun st1 ⟨hm1, hc1, hpc1⟩ => (room_leaf hp he hA hc hm1 hpc1 hc1.1 (by decide +kernel)
           (by decide +kernel)).mono fun _ h => .inl h, trivial⟩
     | 1, _ =>
       exact walk_then hp wStore1 hA.wf (by simp [AllOf, Stop.RetOk]; rfl) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => reserve_leaf hp he hH hA hc hm1 hpc1 (by decide +kernel)
-          (by decide +kernel) rfl rfl rfl rfl (by decide +kernel),
+        ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => reserve_leaf hp he hH hA hc hm1 hpc1 (by decide +kernel)
+          (by decide +kernel) rfl rfl rfl rfl hc1.1 (by decide +kernel),
         fun st1 ⟨hm1, hc1, hpc1⟩ => (room_leaf hp he hA hc hm1 hpc1 hc1.1 (by decide +kernel)
           (by decide +kernel)).mono fun _ h => .inl h, trivial⟩
     | 2, _ =>
       exact walk_then hp wStore2 hA.wf (by simp [AllOf, Stop.RetOk]; rfl) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => reserve_leaf hp he hH hA hc hm1 hpc1 (by decide +kernel)
-          (by decide +kernel) rfl rfl rfl rfl (by decide +kernel),
+        ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => reserve_leaf hp he hH hA hc hm1 hpc1 (by decide +kernel)
+          (by decide +kernel) rfl rfl rfl rfl hc1.1 (by decide +kernel),
         fun st1 ⟨hm1, hc1, hpc1⟩ => (room_leaf hp he hA hc hm1 hpc1 hc1.1 (by decide +kernel)
           (by decide +kernel)).mono fun _ h => .inl h, trivial⟩
     | 3, _ =>
       exact walk_then hp wStore3 hA.wf (by simp [AllOf, Stop.RetOk]; rfl) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => reserve_leaf hp he hH hA hc hm1 hpc1 (by decide +kernel)
-          (by decide +kernel) rfl rfl rfl rfl (by decide +kernel),
+        ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => reserve_leaf hp he hH hA hc hm1 hpc1 (by decide +kernel)
+          (by decide +kernel) rfl rfl rfl rfl hc1.1 (by decide +kernel),
         fun st1 ⟨hm1, hc1, hpc1⟩ => (room_leaf hp he hA hc hm1 hpc1 hc1.1 (by decide +kernel)
           (by decide +kernel)).mono fun _ h => .inl h, trivial⟩
 
@@ -324,15 +324,29 @@ theorem entry_spec (hp : Placed code k) {c : Call} {W : MachineState → Prop} (
             · exact .inr (show InRange (g 5) stateSize a from h5 ▸ lim1 h), hdf2⟩
 end
 
-/-- **`add_scalar` meets its contract** given `duplex`'s and `do_reserve_and_handle`'s. -/
-theorem add_scalar_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat)
-    (hD : DuplexSpec) (hR : ReserveSpec rt S) : AddScalarSpec rt S := by
-  intro σ sponge proof openings h x m0
-    ⟨⟨hdf, hal, ⟨hstack, hinv, hla, hscr, hgot, hoff⟩, hps, hdisj, hno, hgps⟩, hrc, hg, hx⟩
+/-- **`add_scalar` from `duplex`'s contract and that of its call of `do_reserve_and_handle`** (`HCall`), whose stops are `W`. -/
+theorem add_scalar_to [Host] {k : Nat} (hp : Placed code k) {W : MachineState → Prop} (rt : Runtime) (S : Nat)
+    (hD : DuplexSpec) (σ : RtState) (sponge : Sponge) (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap) (x : E) (m0 : MachineData)
+    (hH : HCall W ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, x⟩ k) (hpre : AddScalarPre rt S σ sponge proof openings h x m0) :
+    Eventually (step1 Host.exe) (DoneW W ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, x⟩) ⟨m0, Kraken.label! addScalarSym⟩ := by
+  obtain ⟨⟨hdf, hal, ⟨hstack, hinv, hla, hscr, hgot, hoff⟩, hps, hdisj, hno, hgps⟩, hrc, hg, hx⟩ := hpre
   have hl : Kraken.label! addScalarSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
   exact entry_spec hp (c := ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, x⟩)
-    ⟨hdf, hal, hstack, hinv, hla, hscr, hgot, hoff, hgps, hps, hdisj, hno, hrc, hg, hx⟩ hD (HCall.of_spec hR)
+    ⟨hdf, hal, hstack, hinv, hla, hscr, hgot, hoff, hgps, hps, hdisj, hno, hrc, hg, hx⟩ hD hH
+
+/-- **`add_scalar`, with its stops**: from `do_reserve_and_handle`'s contract for a condition `q`. When `q` holds the stop is a failed
+allocation, for a proof shorter than `2^61` bytes. -/
+theorem add_scalar_allocIf [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S : Nat} {q : Prop}
+    (hD : DuplexSpec) (hR : ProverAsm.Runtime.X64.ReserveFs.ReserveStop q rt S) : ∀ σ sponge proof openings h x,
+    (q → proof.length < 2 ^ 61) → SpecOrAllocIf q (Kraken.label! addScalarSym)
+      (AddScalarPre rt S σ sponge proof openings h x) (AddScalarPost rt S σ sponge proof openings h x) :=
+  fun σ sponge proof openings h x hq m0 hpre => add_scalar_to hp rt S hD σ sponge proof openings h x m0 (HCall.of_stop hR hq) hpre
+
+/-- **`add_scalar` meets its contract** given `duplex`'s and `do_reserve_and_handle`'s. -/
+theorem add_scalar_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat)
+    (hD : DuplexSpec) (hR : ReserveSpec rt S) : AddScalarSpec rt S :=
+  fun σ sponge proof openings h x m0 hpre => add_scalar_to hp rt S hD σ sponge proof openings h x m0 (HCall.of_spec hR) hpre
 
 /-- **`AddScalarCorrect`.** -/
 theorem add_scalar_correct : AddScalarCorrect :=

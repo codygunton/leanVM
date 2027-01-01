@@ -27,18 +27,22 @@ open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.KeccakHash LeanVM.Protocol.
 
 The row says: "Derives OodPre from the commitment return and the assumed AddRootSpec. The code and inputs are premises."
 
-The statement covers this. The run can also end at a stop entry (`AtStop`). -/
+The statement covers this. The run can also end where `add_root` stops. `q` is any condition. If `add_root` stops under `q` only at a failed allocation (C3.05 proves this for a proof
+shorter than `2^61` bytes), so does this run (`AllocStopIf`). At `q = False` the premise is part of `AddRootSpec` and the end is any stop entry. -/
 def ood_entry : Prop :=
   ∀ [Host] {rt : Runtime} {S Sx : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {sponge : Sponge}
-    {proof : List UInt8} {pv : VecHdr} {p : BitVec 64} {m0 m1 : MachineData} {k : Nat}, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k →
-    AddRootSpec rt Sx → addRootStack Sx + 8 ≤ S → CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
+    {proof : List UInt8} {pv : VecHdr} {p : BitVec 64} {m0 m1 : MachineData} {k : Nat} {q : Prop}, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k →
+    (∀ σ, SpecOrAllocIf q (Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym)
+      (AddRootPre rt Sx σ sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg))
+      (AddRootPost rt Sx σ sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg))) →
+    addRootStack Sx + 8 ≤ S → CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
     OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0 → CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1 → m1.df = false →
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
-      AtOod rt S T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m1, Host.addrOf (k + 3673)⟩
+      AtOod rt S T pool wp cell sc msg sponge proof m0 s.data) ∨ AllocStopIf q s) ⟨m1, Host.addrOf (k + 3673)⟩
 
-theorem ood_entry_eq : Deployment.C1.Target.ood_entry = type_of% @ProverAsm.Commit.X64.Ood.Entry.ood_entry := rfl
+theorem ood_entry_eq : Deployment.C1.Target.ood_entry = type_of% @ProverAsm.Commit.X64.Ood.Entry.ood_entry_allocIf := rfl
 
-theorem ood_entry_holds : Deployment.C1.Target.ood_entry := @ProverAsm.Commit.X64.Ood.Entry.ood_entry
+theorem ood_entry_holds : Deployment.C1.Target.ood_entry := @ProverAsm.Commit.X64.Ood.Entry.ood_entry_allocIf
 
 end
 
@@ -55,9 +59,9 @@ open ProverAsm.Contract.Commit.MleEvalPar (ParFits)
 
 The row says: "From OodPre, the loaded instructions sample the point, derive the MLE arguments and append the result, or reach a stop entry."
 
-The statement covers this, and says where a stop is (`StopIf`, `oodStage`): for few threads and sizes that `mle_eval_par`'s assertions take
-(`ParFits`), in `mle_eval_par` after an allocation of `evalParCalls` failed, or inside `sample_vec` (at a failed allocation) or the transcript's
-reserve (at a stop entry). For these two the call that failed is not named. -/
+The statement covers this, and says where a stop is (`StopIf`, `oodStage`): for a proof shorter than `2 ^ 61` bytes, few threads and sizes that
+`mle_eval_par`'s assertions take (`ParFits`), in `mle_eval_par` after an allocation of `evalParCalls` failed, or at a failed allocation inside
+`sample_vec` or the transcript's reserve. For these two the call that failed is not named. -/
 def ood_spec_libc : Prop :=
   ∀ [Host] {k kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k →
     Placed ProverX64V3Clmul.Transcript.ProverStateSampleVec.code kv → Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kx →
@@ -73,7 +77,8 @@ def ood_spec_libc : Prop :=
       ∀ m, OodPre rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m →
         Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
           OodPost rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m st.data) ∨
-          StopIf (oodStage (failStage (evalParCalls km ke kp kf))) (FewThreads T ∧ ParFits stack.length (proveOodLoc.logN m))
+          StopIf (oodStage (failStage (evalParCalls km ke kp kf)))
+            (proof.length < 2 ^ 61 ∧ FewThreads T ∧ ParFits stack.length (proveOodLoc.logN m))
             ⟨m, Host.addrOf (k + 3677)⟩ st) ⟨m, Host.addrOf (k + 3677)⟩
 
 theorem ood_spec_libc_eq : Deployment.C1.Target.ood_spec_libc = type_of% @ProverAsm.Commit.X64.Ood.ood_named_libc := rfl

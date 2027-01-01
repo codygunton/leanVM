@@ -18,9 +18,9 @@ open ProverAsm.Contract.Commit.MleEvalPar
 open ProverAsm.Statement.TranscriptTier (VecHdr)
 
 /-- **C5.07, from the rooted state to the packet.** `m0` is the state at the commitment's start (3267), `m` the state at 3677, after the root was added
-to the transcript (`AtOodHeld`). The run reaches 3748, or stops as `StopIf` says: for few threads and sizes that `mle_eval_par`'s assertions take
-(`ParFits`), at a stop of `oodStage G`. `G` is the stage of `mle_eval_par`'s contract: for the placed code it is the list of its allocations that
-may fail (`evalParCalls`). Inside `sample_vec` and the transcript's reserve the stage names the callee, not the call that failed.
+to the transcript (`AtOodHeld`). The run reaches 3748, or stops as `StopIf` says: for a short proof, few threads and sizes that `mle_eval_par`'s assertions take
+(`ParFits`), at a failed allocation, a stop of `oodStage G`. `G` is the stage of `mle_eval_par`'s contract: for the placed code it is the list of
+its allocations that may fail (`evalParCalls`). Inside `sample_vec` and the transcript's reserve the stage names the callee, not the call.
 
 At 3748 `OodStop` holds: the claim at offset zero with its point in a new block, the proof with one more scalar, and the `ProverData` with its live
 blocks. The committed message has its words at its address, and the 168 bytes of the `ProverData` at 2720 are copied to 2192. The premises are the placed
@@ -33,11 +33,12 @@ def OodPacketAt3748 [Host] : Prop :=
     Sr + 8 ≤ S → ProverAsm.Statement.TranscriptTier.duplexStack + 8 ≤ S →
     ProverAsm.Transcript.X64Tier.SampleVec.CallSpec rt Sr →
     MleEvalParSpecNamed G rt Sr cell (sc.tbs 0) sc.off →
-    ProverAsm.Statement.TranscriptTier.DuplexSpec → ProverAsm.Statement.TranscriptTier.ReserveSpec rt Sr →
+    ProverAsm.Statement.TranscriptTier.DuplexSpec → ProverAsm.Runtime.X64.ReserveFs.ReserveGrowSpec rt Sr →
     CommitPre rt S σ T pool wp cell sc proveCommitLoc msg m0 →
     OodEntry S σ T pool wp cell sc msg sponge proof pv p m0 →
     ProverAsm.Commit.X64.Ood.Entry.AtOodHeld rt S σ T pool wp cell sc msg sponge proof pv m0 m →
-    Eventually (step1 Host.exe) (fun st => StopIf (oodStage G) (FewThreads T ∧ ParFits msg.length (proveOodLoc.logN m)) ⟨m, Host.addrOf (k + 3677)⟩ st ∨
+    Eventually (step1 Host.exe) (fun st => StopIf (oodStage G)
+        (proof.length + 32 < 2 ^ 61 ∧ FewThreads T ∧ ParFits msg.length (proveCommitLoc.logN m0)) ⟨m, Host.addrOf (k + 3677)⟩ st ∨
       st.pc = Host.addrOf (k + 3748) ∧
       OodStop rt S σ T pool wp cell sc msg sponge proof m0 st.data ∧
       KsAt st.data.dmem (proveCommitLoc.msg m0) msg ∧
@@ -101,7 +102,11 @@ theorem OodPacketAt3748_holds [Host] : OodPacketAt3748 := by
   rcases hs with ⟨hpc, hend⟩ | hs
   · obtain ⟨_, hpost, hmore, -⟩ := id hend
     exact .inr ⟨hpc, ood_stop hS h e hpre ha hho hw hdat hend, message_to_end hS h e ha hpost, hmore.data⟩
-  · exact .inl hs
+  · refine .inl (hs.weaken fun ⟨h1, h2, h3⟩ => ⟨?_, h2, ?_⟩)
+    · rw [List.length_append, ProverAsm.Commit.X64.Finish.length_digestBytes]
+      exact h1
+    · rw [show proveOodLoc.logN m = proveCommitLoc.logN m0 from hw.1]
+      exact h3
 
 #guard_axioms held_to_end
 #guard_axioms message_to_end

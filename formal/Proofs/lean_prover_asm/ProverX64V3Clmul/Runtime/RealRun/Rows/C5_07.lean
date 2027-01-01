@@ -31,7 +31,7 @@ def rowC5_07 : Row :=
         .notChecked "CallSpec" "a contract over all states",
         .notChecked "MleEvalParSpecNamed" "a contract over all states",
         .notChecked "DuplexSpec" "a contract over all states",
-        .notChecked "ReserveSpec" "a contract over all states" ] ++
+        .notChecked "ReserveGrowSpec" "a contract over all states" ] ++
       (commitPrePremises "CommitPre." a.id oodStack ++ oodEntryPremises "OodEntry." a.id oodStack).map End.onQuiet ++
       [ End.atOodHeld a.id c.id oodStack ((oodPrePremises "AtOodHeld.OodPre." c.id oodStack).map End.onQuiet) ] ++
       (oodPrePremises "+ AtOodHeld.OodPre." c.id oodStack).map End.onQuiet ++

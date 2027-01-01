@@ -128,7 +128,7 @@ theorem c107_sample_joint : ∃ (km kt kr ke kp kl kf kd kj k kv kx kg kh : Nat)
     Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kx ∧ Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kg ∧
     Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kh ∧
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 3748) ∨
-      StopIf (ProverAsm.Commit.X64.Ood.oodStage (failStage (evalParCalls km ke kp kf))) (FewThreads 2 ∧
+      StopIf (ProverAsm.Commit.X64.Ood.oodStage (failStage (evalParCalls km ke kp kf))) (([] : List UInt8).length < 2 ^ 61 ∧ FewThreads 2 ∧
         ProverAsm.Contract.Commit.MleEvalPar.ParFits (Commit.zs 8).length (ProverAsm.Statement.Commit.X64.proveOodLoc.logN m))
         ⟨m, Host.addrOf (k + 3677)⟩ st) ⟨m, Host.addrOf (k + 3677)⟩ ∧
     ProverAsm.Statement.Commit.X64.OodPre (wrt 64) 65536 sT 2 LibcWitness.Two.pE LibcWitness.Two.wE WarmProve.cellW scJ

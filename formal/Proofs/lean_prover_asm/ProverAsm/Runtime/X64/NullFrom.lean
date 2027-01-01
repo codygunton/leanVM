@@ -77,12 +77,15 @@ theorem FailNames.stage {calls : List (Label × Int64)} {Stp : MachineState → 
     FailNames (FailedFrom s0) Stp calls := fun _ hc r _ hpc ⟨c, h1, h2, h3, h4⟩ hr hs ↦
   hS _ (.lib (List.mem_map_of_mem hc) hs ⟨c, r, hpc ▸ h1, h2, hpc, h3, h4, trivial, hr⟩)
 
-/-- **The run's stop from `s0`**: where `c` holds, a named stop of the stage `G`; elsewhere any stop entry. `c` is a condition on the call's
-sizes, such as those that the code asserts. -/
-@[expose] def StopIf (G : Stage) (c : Prop) (s0 st : MachineState) : Prop := (c ∧ StageStop G s0 st) ∨ (¬ c ∧ AtStop st)
+/-- **The run's stop from `s0`**: a named stop of the stage `G`, or any stop entry where `c` fails. `c` is a condition on the call's sizes, such
+as those that the code asserts. -/
+@[expose] def StopIf (G : Stage) (c : Prop) (s0 st : MachineState) : Prop := StageStop G s0 st ∨ (¬ c ∧ AtStop st)
 
 theorem StopIf.named {G : Stage} {c : Prop} {st : MachineState} (h : StopIf G c s0 st) (hc : c) : StageStop G s0 st :=
-  h.elim And.right fun h ↦ absurd hc h.1
+  h.resolve_right fun h ↦ h.1 hc
+
+theorem StopIf.weaken {G : Stage} {c c' : Prop} {st : MachineState} (h : StopIf G c s0 st) (hc : c' → c) : StopIf G c' s0 st :=
+  h.imp_right fun h ↦ ⟨fun h' ↦ h.1 (hc h'), h.2⟩
 
 /-- **A contract with its stops named** (`StopIf`, from the call's entry). -/
 @[expose] def SpecNamed (G : Stage) (c : Prop) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
@@ -95,12 +98,10 @@ theorem StopIf.of_run {c : Prop} {calls : List (Label × Int64)} {P : MachineSta
     Eventually (step1 Host.exe) (fun st ↦ P st ∨ StopIf (failStage calls) c s0 st) s0 :=
   (eventually_reaches h).mono fun _ ⟨h, hr⟩ ↦ h.imp_right fun h ↦ h.resolve_right fun h ↦ h hr
 
-/-- `FailNames` for a run whose stops are those of `StopIf`, where `c` holds or the proof does not ask. -/
+/-- `FailNames` for a run whose stops are those of `StopIf`. -/
 theorem FailNames.stopIf {c : Prop} {calls : List (Label × Int64)} :
-    FailNames (FailedFrom s0) (fun st ↦ StopIf (failStage calls) c s0 st ∨ ¬ Reaches s0 st) calls := fun _ hc r st hpc hG hr hs ↦ by
-  by_cases h : c
-  · exact FailNames.stage (Stp := fun st ↦ StopIf (failStage calls) c s0 st ∨ ¬ Reaches s0 st) (fun _ h' ↦ .inl (.inl ⟨h, h'⟩)) _ hc r st hpc hG hr hs
-  · exact .inl (.inr ⟨h, hs.atStop⟩)
+    FailNames (FailedFrom s0) (fun st ↦ StopIf (failStage calls) c s0 st ∨ ¬ Reaches s0 st) calls :=
+  FailNames.stage fun _ h ↦ .inl (.inl h)
 
 /-- **From an allocation's return `r` to the end**: a run that may end at `raw_vec::handle_error` only when the call failed (`C`), and a name for
 that end. -/
