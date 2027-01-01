@@ -44,6 +44,19 @@ def PosixMemalignSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m ↦ PosixMemalignPre rt S σ m ∧ CallRule m)
     (fun m m' ↦ PosixMemalignPost rt S σ m m' ∧ m'.df = false)
 
+/-- `MallocSpec` with the cause `why` of a null answer. -/
+def MallocWhy [Host] (rt : Runtime) (S : Nat) (why : Prop) : Prop :=
+  ∀ σ, Spec (Kraken.label! "malloc")
+    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m)
+    (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
+      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false ∧ (reg m' .rax = 0 → why))
+
+/-- `PosixMemalignSpec` with the cause `why` of an error number. -/
+def PosixMemalignWhy [Host] (rt : Runtime) (S : Nat) (why : Prop) : Prop :=
+  ∀ σ, Spec (Kraken.label! "posix_memalign")
+    (fun m ↦ PosixMemalignPre rt S σ m ∧ CallRule m)
+    (fun m m' ↦ PosixMemalignPost rt S σ m m' ∧ m'.df = false ∧ ((reg m' .rax).setWidth 32 ≠ 0 → why))
+
 def RustAllocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! rustAllocLabel)
     (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ CallRule m)
@@ -279,13 +292,13 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0)
     fun _ h ↦ h.1
 
 /-- **The entry's walk**: the tail call of `malloc`, or the call of `posix_memalign` and the
-return after it; a `0` answered because one of them failed (`rustAllocStage`). -/
-theorem entry_stepR (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
+return after it; a `0` answered because one of them failed (`rustAllocStage`), for the cause `why`. -/
+theorem entry_stepR {why : Prop} (hp : NativeRustcX64.Placed code k) (hmal : MallocWhy rt S why) (hpm : PosixMemalignWhy rt Sp why)
     (hS : Sp + 16 ≤ S) (hpre : RtPre rt S σ0 m0) (hpos : 0 < (reg m0 .rdi).toNat)
     (hdf : CallRule m0) {j : Nat}
     (hj : (reg m0 .rsi).toNat = 2 ^ j) :
     Eventually (Host.step) (fun st ↦ Done rt S σ0 m0 st ∧
-      (reg st.data .rax = 0 → LibRun.Stage.FailedIn (rustAllocStage k (retOf m0)) ⟨m0, Host.addrOf k⟩ st))
+      (reg st.data .rax = 0 → LibRun.Stage.FailedIn (rustAllocStage k (retOf m0)) ⟨m0, Host.addrOf k⟩ st ∧ why))
       ⟨m0, Host.addrOf k⟩ := by
   have hS16 : 16 ≤ S := by omega
   have hA := entry_at (k := k) hpre hdf.df hS16
@@ -358,14 +371,14 @@ theorem entry_stepR (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S)
     refine Eventually.bindH (At2.callH hA.toRel hm hpc (Spec.reaches (hpm σ0)) hPre rfl (B := post) (H' := NoH)
       (P' := fun g d ↦ PostP rt σ0 S m0 g d ∧ ((g 20).setWidth 32 ≠ 0 →
         AnsweredVia ⟨m0, Host.addrOf k⟩ "posix_memalign" (Host.addrOf (k + 19)) (fun v ↦ v.setWidth 32 ≠ 0)
-          (fun _ _ ↦ True) ⟨d, Host.addrOf (k + 19)⟩))
+          (fun _ _ ↦ True) ⟨d, Host.addrOf (k + 19)⟩ ∧ why))
       (σ := []) (res := [(.rax, 20)]) (resM := [(0, 8, 21)]) (p := 3)
       (lim := [(0, 0, 16)]) (clim := [(0, 8, 16)]) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sp a ∨ (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 hA2 =>
-        (post_stepR hp hpre hS16 (fun _ _ h h' ↦ h.trans h') hA2).monoH fun _ ⟨hd, hc⟩ ↦
-          ⟨hd, fun h0 ↦ ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hc h0⟩⟩
-    rintro st2 ⟨⟨⟨σ', hres, hhk2⟩, hdf2⟩, hrsp2, hR2⟩
+        (post_stepR (Cz := fun s ↦ AnsweredVia ⟨m0, Host.addrOf k⟩ "posix_memalign" (Host.addrOf (k + 19)) (fun v ↦ v.setWidth 32 ≠ 0) (fun _ _ ↦ True) s ∧ why) hp hpre hS16 (fun _ _ h h' ↦ ⟨h.1.trans h', h.2⟩) hA2).monoH fun _ ⟨hd, hc⟩ ↦
+          ⟨hd, fun h0 ↦ ⟨⟨_, List.mem_cons_of_mem _ List.mem_cons_self, (hc h0).1⟩, (hc h0).2⟩⟩
+    rintro st2 ⟨⟨⟨σ', hres, hhk2⟩, hdf2, hwhy⟩, hrsp2, hR2⟩
     have hhk1 : HoleKept m0 st1.data := HoleKept.of_sameOutside hso1 fun _ h =>
       (inLim_ent hpre hS16 hreg (L := [(0, 0, 16)]) rfl h).1
     have hpost : RtPost rt Sp σ0 σ' (InRange (reg st1.data .rdi) 8) st1.data st2.data := by
@@ -414,9 +427,9 @@ theorem entry_stepR (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S)
       · have := hk1 _ he.1
         rw [Option.isNone_iff_eq_none.mp ha] at this
         cases this
-    refine ⟨?_, fun h20 ↦ ⟨⟨st1.data, Kraken.label! "posix_memalign"⟩, ⟨st2.data, retOf st1.data⟩,
+    refine ⟨?_, fun h20 ↦ ⟨⟨⟨st1.data, Kraken.label! "posix_memalign"⟩, ⟨st2.data, retOf st1.data⟩,
       ⟨by rw [← hpc1]; exact hr1, rfl, hpc2⟩, hR2, hpc2, hrsp2, by rw [← hg20]; exact h20, trivial,
-      by rw [hpc2]; exact .refl _⟩⟩
+      by rw [hpc2]; exact .refl _⟩, hwhy (by rw [← hg20]; exact h20)⟩⟩
     · -- `PostP`
       refine ⟨hdf2, hhk1.trans hhk2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.tail, hown2⟩, ?_⟩
       rw [hg20, hg21]
@@ -468,9 +481,9 @@ theorem entry_stepR (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S)
     subst hpc
     have hret : retOf d = retOf m0 := ProverX64V3Clmul.Runtime.retOf_congr hrsp fun i _ => by rw [hd]
     refine Eventually.monoH (eventually_reaches (hmal σ0 d ⟨hPc, hpos', (by call_rule hm.df.trans hdf.df)⟩))
-      fun st' ⟨⟨h1, h2, ⟨σ', hal⟩, hdf'⟩, hR⟩ =>
+      fun st' ⟨⟨h1, h2, ⟨σ', hal⟩, hdf', hwhy⟩, hR⟩ =>
       ⟨⟨h1.trans hret, by rw [h2, hrsp], ⟨σ', ?_⟩, hdf'⟩,
-        fun h0 ↦ ⟨_, List.mem_cons_self, ⟨d, _⟩, st', ⟨hr, rfl, hret⟩, hR, h1.trans hret, h2, h0, trivial, .refl _⟩⟩
+        fun h0 ↦ ⟨⟨_, List.mem_cons_self, ⟨d, _⟩, st', ⟨hr, rfl, hret⟩, hR, h1.trans hret, h2, h0, trivial, .refl _⟩, hwhy h0⟩⟩
     rw [hrdi] at hal
     exact allocated_of_same hd hrsp hsv
       (fun ha => hj ▸ aligned_of_malloc ha (hj ▸ hcA.1) (hj ▸ hcA.2)) hal
@@ -482,9 +495,19 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) 
     (hdf : CallRule m0) {j : Nat}
     (hj : (reg m0 .rsi).toNat = 2 ^ j) :
     Eventually (Host.step) (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ :=
-  (entry_stepR hp hmal hpm hS hpre hpos hdf hj).monoH fun _ h ↦ h.1
+  (entry_stepR (why := True) hp (fun σ m hm ↦ (hmal σ m hm).monoH fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1, h.2.2.2, fun _ ↦ trivial⟩)
+    (fun σ m hm ↦ (hpm σ m hm).monoH fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1, h.2.2.2, fun _ ↦ trivial⟩) hS hpre hpos hdf hj).monoH fun _ h ↦ h.1
 
 end
+
+/-- **`__rust_alloc` with the cause of a null answer**: that of `malloc` or `posix_memalign`. -/
+theorem rust_alloc_why [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sp : Nat} {why : Prop}
+    (hmal : MallocWhy rt S why) (hpm : PosixMemalignWhy rt Sp why) (hS : Sp + 16 ≤ S) (σ : RtState) :
+    Spec (Kraken.label! rustAllocLabel) (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ CallRule m)
+      (fun m m' ↦ ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false) ∧ (reg m' .rax = 0 → why)) := by
+  rintro m0 ⟨hpre, hpos, ⟨j, hj⟩, hdf⟩
+  rw [show Kraken.label! rustAllocLabel = Host.addrOf k from hp.label (j := 0) rfl]
+  exact Eventually.monoH (entry_stepR hp hmal hpm hS hpre hpos hdf hj) fun _ ⟨⟨h1, h2, h3⟩, h4⟩ ↦ ⟨h1, h2, h3, fun h0 ↦ (h4 h0).2⟩
 
 /-- **`__rust_alloc` meets `RustAllocSpec`**, from `malloc`'s contract with the same stack and
 `posix_memalign`'s with 16 bytes less. -/

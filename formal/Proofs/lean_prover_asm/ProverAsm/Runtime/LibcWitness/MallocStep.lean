@@ -69,16 +69,19 @@ end
 
 /-- **The program of `M` with the library beside it.** -/
 @[instance_reducible] def beside (M : Host) (k n : Nat) : Host :=
-  { M.mask (Body k n) with library := ofHost (M.mask (Body k n)) (back M k n) (Entry M k n) off_body fun s _ h u hu ↦ back_dead s h u hu }
+  { M.mask (Body k n) with library := ofHost (M.mask (Body k n)) (back M k n) (Entry M k n) off_body }
 
 end
 
 public section
 
+/-- It has an answer to each call. -/
+theorem beside_live {M : Host} {k n : Nat} : (@Host.library (beside M k n)).Live := ofHost_live fun s _ h u hu ↦ back_dead s h u hu
+
 /-- A contract that the library's run meets on each host `back M k n s` holds beside the program. -/
 theorem beside_spec {M : Host} {k n : Nat} {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (hE : Entry M k n entry)
     (h : ∀ s, @NativeRustcX64.Spec (back M k n s) entry P Q) : @LibRun.Spec (beside M k n) entry P Q :=
-  have key := spec_ofHost (K := M.mask (Body k n)) (H := back M k n) (E := Entry M k n) (off := off_body) (away := fun s _ h u hu ↦ back_dead s h u hu) hE h
+  have key := spec_ofHost (K := M.mask (Body k n)) (H := back M k n) (E := Entry M k n) (off := off_body) hE h
   key
 
 section

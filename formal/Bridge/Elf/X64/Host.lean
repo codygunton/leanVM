@@ -62,16 +62,18 @@ public structure HostLib (p : Program) (l : Kraken.Layout p) where
   entry : Int64 → Prop
   /-- The call entered at the first state can come back, or end, in the second one. -/
   ans : MachineState → MachineState → Prop
-  /-- A call has an answer, if it does not return to an entry of the library: without this, a contract that no call can meet would be true. -/
-  live : ∀ s, entry s.pc → ¬ entry (NativeRustcX64.retOf s.data) → ∃ t, ans s t
   /-- The program has no code at an entry: what has bytes there is data, which the machine does not run. An import's label stands before the bytes of the library's section. -/
   off : ∀ k d, p[k]? = some d → 0 < l.size k → entry ((l.apply p).addrOf k) → IsData d
+
+/-- **Each call of the library gives some answer**, if it does not return to an entry of the library. This is a fact on the real library, which an end theorem asks for: without it, a contract that no call
+can meet would be true. It is no field of `HostLib`, as no proof of the prover's code needs it, and the proof of a failure's cause uses a library that gives no answer where memory is full. -/
+@[expose] public def HostLib.Live {p : Program} {l : Kraken.Layout p} (L : HostLib p l) : Prop :=
+  ∀ s, L.entry s.pc → ¬ L.entry (NativeRustcX64.retOf s.data) → ∃ t, L.ans s t
 
 /-- No library: the program is all there is. -/
 @[expose] public def HostLib.none (p : Program) (l : Kraken.Layout p) : HostLib p l where
   entry _ := False
   ans _ _ := False
-  live _ h := h.elim
   off _ _ _ _ h := h.elim
 
 /-- A program and its layout, in which two directives at the same address are at the same offset, and the C library beside it. -/
@@ -85,6 +87,8 @@ public class Host where
     (layout.apply prog).sizeBefore j = (layout.apply prog).sizeBefore k
   /-- The C library beside the program. There is no default: who gives a host says what library it has. -/
   library : HostLib prog layout
+  /-- What a null answer to a request for memory proves. -/
+  refuses : Prop := True
 
 public instance [Host] : Kraken.Layout Host.prog := Host.layout
 

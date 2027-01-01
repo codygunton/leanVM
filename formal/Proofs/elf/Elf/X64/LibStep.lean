@@ -217,15 +217,17 @@ theorem one_answer {H : Host} {s : MachineState} (h0 : ∀ u, Back s u → Dead 
 /-- **The library that other hosts run**, beside the program of `K`, at the entries `E`: for a call entered at `s` the host `H s`, whose run ends at the call's return. An answer is a
 state that is in each set that holds every return of that host's run. -/
 @[expose, implicit_reducible] def ofHost (K : Host) (H : MachineState → Host) (E : Int64 → Prop)
-    (off : ∀ k d, (@Host.prog K)[k]? = some d → 0 < @Kraken.Layout.size _ _ (@Host.prog K) (@Host.layout K) k → E (@Host.addrOf K k) → IsData d)
-    (away : ∀ s, E s.pc → ¬ E (retOf s.data) → ∀ u, Back s u → Dead (H s) u) : @Lib K :=
-  @HostLib.mk (@Host.prog K) (@Host.layout K) E (fun s t ↦ ∀ Q : MachineState → Prop, Eventually (step1 (@Host.exe (H s))) (fun u ↦ Back s u ∧ Q u) s → Q t)
-    (fun s h h' ↦ one_answer (away s h h')) off
+    (off : ∀ k d, (@Host.prog K)[k]? = some d → 0 < @Kraken.Layout.size _ _ (@Host.prog K) (@Host.layout K) k → E (@Host.addrOf K k) → IsData d) : @Lib K :=
+  @HostLib.mk (@Host.prog K) (@Host.layout K) E (fun s t ↦ ∀ Q : MachineState → Prop, Eventually (step1 (@Host.exe (H s))) (fun u ↦ Back s u ∧ Q u) s → Q t) off
+
+/-- It has an answer to each call. -/
+theorem ofHost_live {K : Host} {H : MachineState → Host} {E : Int64 → Prop} {off} (away : ∀ s, E s.pc → ¬ E (retOf s.data) → ∀ u, Back s u → Dead (H s) u) : (ofHost K H E off).Live :=
+  fun s h h' ↦ one_answer (away s h h')
 
 /-- **Each contract that the hosts meet at an entry holds beside the program of `K`**, in one step. So contracts that one host meets together hold together beside `K`, and one answer
 meets them all. -/
-theorem spec_ofHost {K : Host} {H : MachineState → Host} {E : Int64 → Prop} {off away} {entry : Int64} (hE : E entry) {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (h : ∀ s, @NativeRustcX64.Spec (H s) entry P Q) : @HostLib.Spec K (ofHost K H E off away) entry P Q := fun m hm ↦
+theorem spec_ofHost {K : Host} {H : MachineState → Host} {E : Int64 → Prop} {off} {entry : Int64} (hE : E entry) {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+    (h : ∀ s, @NativeRustcX64.Spec (H s) entry P Q) : @HostLib.Spec K (ofHost K H E off) entry P Q := fun m hm ↦
   .step _ (fun t ↦ t.pc = retOf m ∧ rspOf t.data = rspOf m + 8#64 ∧ Q m t.data)
     (.inl ⟨hE, fun _ ht ↦ ht _ (eventually_weaken _ _ _ _ (fun _ h ↦ ⟨⟨h.1, h.2.1⟩, h⟩) (h ⟨m, entry⟩ m hm))⟩) fun _ ht ↦ .done _ ht
 
