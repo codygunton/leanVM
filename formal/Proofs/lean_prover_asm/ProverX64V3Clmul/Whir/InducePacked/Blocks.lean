@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Whir.InducePacked.Checks
 public import ProverX64V3Clmul.Whir.InducePacked.Contract
+public import ProverX64V3Clmul.Whir.ChunkWalk.Table
 
 /-!
 # `induce_basis`' packed weights: the entry, and one weight
@@ -230,11 +231,6 @@ theorem conOk [Kraken.Labels] {d : DataMem} (h : (inducePackedJob A weights high
   · exact ⟨by decide, by decide, rdReg_of n5 (by decide) fun q hq ↦ .inr (.inr (.inr (.inr (.inr (.inl hq)))))⟩
   · exact ⟨by decide, by decide, rdReg_of hl (by decide) fun q hq ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hq)))))))⟩
 
-omit [Host] in
-/-- A word of the job's data, as a region's known word. -/
-theorem wordAt_of {d : DataMem} {b b' : BitVec 64} {o n : Nat} {v : BitVec 64} (h : WordAt d b 8 n) (hb : b' + BitVec.ofNat 64 o = b) (hv : v.toNat = n) :
-    WordAt d (b' + BitVec.ofNat 64 o) 8 v.toNat := by rw [hb, hv]; exact h
-
 /-- **The claim's entry**, up to its first chunk. -/
 theorem enterAt (hp : Placed code k) (hl : ∀ s P, step1Acc (Cx A weights high m lo c m0 S).Rd (Cx A weights high m lo c m0 S).Wr Host.exe s P → tr s P)
     (h : Ok L.F (Cx A weights high m lo c m0 S)) (hC : ConOk (Cx A weights high m lo c m0 S) L (Gj A weights high m lo)) (e : Nat)
@@ -248,15 +244,7 @@ theorem enterAt (hp : Placed code k) (hl : ∀ s P, step1Acc (Cx A weights high 
   have v3 : g0 (Cx A weights high m lo c m0 S) L.F (Gj A weights high m lo) 3 = m0.regs.get64 .rdx := hf.regs .rdx
   have z : ∀ b : BitVec 64, b + BitVec.ofNat 64 0 = b := fun b ↦ BitVec.add_zero b
   have n {v : Nat} {b : BitVec 64} (h : WordAt m0.dmem b 8 v) : (BitVec.ofNat 64 v).toNat = v := toNat_ofNat_of (word_lt h)
-  have ht : ∀ w ∈ [0, 1], WordAt m0.dmem (addrOf ".LCPI686_0" + BitVec.ofNat 64 (8 * w)) 8 (([tab0, tab1].getD w 0)) := fun w hw ↦ by
-    have hb : ∀ i < 16, m0.dmem.get? (addrOf ".LCPI686_0" + BitVec.ofNat 64 i) = some (shuffle.getD i 0) := fun i hi ↦ by
-      rw [t.1 i hi, List.getD_eq_getElem _ _ (show i < shuffle.length from hi)]; rfl
-    have hv : ∀ w ∈ [0, 1], ∀ i < 8, shuffle.getD (8 * w + i) 0 = byteOf (BitVec.ofNat 64 ([tab0, tab1].getD w 0)) i := by decide +kernel
-    have hv' : ∀ w ∈ [0, 1], (BitVec.ofNat 64 ([tab0, tab1].getD w 0)).toNat = [tab0, tab1].getD w 0 := by decide +kernel
-    have h2 : w < 2 := by simp at hw; omega
-    rw [← hv' w hw]
-    refine wordAt_of_bytes fun i hi ↦ ?_
-    rw [add_ofNat_add, hb _ (by omega), hv w hw i hi]
+  have ht := tab_words t
   have hE := enter (al := [(.var 5, 1, 0)]) (bd := [alignFact 9 16]) (k := k) h hC e he (words_ok ?_) ?_ ?_ ?_
   · refine walkAt hp hl h hC sE hE (by simp) (by simp) wE (fun lf hk ↦ ?_) fun lf st' hk hm hc hpc ↦ ?_
     · unfold okE at hk; split at hk
