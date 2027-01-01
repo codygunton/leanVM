@@ -90,9 +90,9 @@ theorem LoopP.Ok.links_lt (hP : P.Ok d0) (v : Nat) : ∀ k, ∀ q ∈ P.links v 
   exact hq
 
 /-- **An item of the segment's own** (`2882` to `2968`): its links moved, or a stop. -/
-theorem LoopP.Probe.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
+theorem LoopP.Probe.step [ObPin] {rt : Runtime} (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
     (htb0 : DlogTableAt P.c.σ0 P.c.m0.dmem P.c.tb0) (hr : LinksRehashKept P.c.rt (P.c.S + walkFrame))
-    (hrs : ReserveAlloc coreReserveSym 4 4 P.c.rt (P.c.S + walkFrame)) (hcp : MemcpySpec (P.c.S + walkFrame))
+    (hrs : ReserveAlloc coreReserveSym 4 4 P.c.rt (P.c.S + walkFrame)) (hcp : MemcpySpec rt (P.c.S + walkFrame))
     (hP : P.Ok d0) (h : P.Probe d0 v G j0 x st) (kS : ∀ st', AllocAbort st' → R st')
     (kM : ∀ st', P.Moved d0 v G j0 x st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨bl, σ, tb, hS, hsame, hW, h88⟩ := id h.at'

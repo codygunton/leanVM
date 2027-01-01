@@ -370,7 +370,7 @@ theorem sv_apart (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0) {o i n : 
 /-- **The merge's last `memcpy`**, from a loop's cut (born regions `4` to `6`, `clim3`): the scratch's
 words `ys` (at its word `o`) fill the gap `G` after `P`; `P ++ ys ++ T` the merged words, the merge
 done at `mf`. -/
-theorem to_mf (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0) (hcpy : MemcpySpec (S - 816))
+theorem to_mf (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0) (hcpy : MemcpySpec rt (S - 816))
     {A : Cut2} {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st s : MachineState}
     {Sy : SState} (hA : At2 k m0 816 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st (rtRel σ.own)) (hcA : FrameCut A)
     {j4 j5 j6 : Nat} {L : List (Nat × Nat)} (hrsA : A.rs = rs0 ++ (j4, 8) :: (j5, 8) :: (j6, 8) :: L)
@@ -445,7 +445,7 @@ theorem to_mf (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp
   have hrcx := hA.fixed.regs .rdx
   obtain ⟨hreg, hba⟩ := rs0_regsOk hpre (B := mf) (g := gOf [] (A.envAt k g st.data)) rfl (by decide) rfl e17 hclo
   refine (ScratchSort.memcpy_at (Q' := fun g' d => PMf m0 sizes xs eager c g' d ∧ KeepM g g')
-    hb hS hcpy hA hcA frameCut_mf (by decide) rfl hm hrsp hpc rfl hok hcl hclv
+    hb hS (by decide) hcpy hA hcA frameCut_mf (by decide) rfl hm hrsp hpc rfl hok hcl hclv
     hsrc (.inl hWin) hst' hrdi hrsi hrdx hys hreg hba
     (fun d2 hk2 q hq => by
       have hq' : q ∈ clos ++ cAl := hq

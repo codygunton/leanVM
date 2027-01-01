@@ -128,7 +128,7 @@ theorem Pre.buf_toNat (hpre : Pre c) {a : BitVec 64} {len i : Nat} (h : BufAt c.
 
 /-- **A call of `memcpy` into slot `s`**: the last `kept` bytes of row `t * pt + s` there, the rest
 of `Mem` kept; then `B`, the ghosts as they were. -/
-theorem copy_call (hpre : Pre c) (hs : Stg c) (hr : Run c tr)
+theorem copy_call {rt : Runtime} (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr)
     {A B : Cut2} (hAr : A.rs = entry.rs) (hBr : B.rs = entry.rs) (hAb : A.born = [])
     (hAd : A.dirty = [(0, 0, fsz)]) (hBd : B.dirty = [(0, 0, fsz)]) (hBa : B.aliases = [])
     (hBb : B.bounds = [])
@@ -220,7 +220,10 @@ theorem copy_call (hpre : Pre c) (hs : Stg c) (hr : Run c tr)
       rw [hdi, hdx, hkN] at h
       exact hpre.wr_of_frame h (by rw [hdN, htN]; omega) (by rw [hdN, htN]; omega))
     fun h => hpre.callee_wr hrsp hpre.scratch_le (scratchRet_of_scratch h)
-  refine Eventually.monoR (At2.callR hA hm hpc hr.mc ⟨hPc.1, hPc.2.1, hPc.2.2, hRd, hWr⟩ hi
+  have hrule : ProverAsm.Runtime.DataRule rt (ProverAsm.Runtime.CopyMem c.S st1.data) st1.data :=
+    hr.rule_at (ProverAsm.Runtime.CallRule.sub (n := fsz) hpre.df hrsp (by decide) hPc.2.2) hFr1.wr fun q h =>
+      h.elim (fun h => hWr q (.inl h)) (hpre.callee_wr hrsp hpre.scratch_le)
+  refine Eventually.monoR (At2.callR hA hm hpc hr.mc ⟨hPc.1, hPc.2.1, hrule, hRd, hWr⟩ hi
     (B := B) (H' := NoH) (P' := P')
     (σ := []) (res := []) (resM := []) (p := 4) (lim := wLim) (clim := tileLim) (cp := [])
     (Rc := scratch st1.data c.S) hok fun st2 hq => ?_) fun st2 h => h

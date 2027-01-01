@@ -185,7 +185,7 @@ end PreC
 any set `Nd`. -/
 theorem c10_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : LiftN c Nd tr) (hk : Placed code k)
-    (hp : PreC c) (hHM : HashManyN c Nd tr) {g : Nat → BitVec 64}
+    (hp : PreC c) (hHM : HashManyN c.rt c Nd tr) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st)
     (hNd : ∀ q, c.groupNd (g 21).toNat (g 22).toNat (g 20).toNat (climbHeight 4 (g 20).toNat) q → Nd q) :
     Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
@@ -393,14 +393,14 @@ theorem c10_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState
 
 /-- `c10_stepN` for the whole nodes' buffer. -/
 theorem c10_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
-    (hp : PreC c) (hHM : HashManyR c tr) {g : Nat → BitVec 64}
+    (hp : PreC c) (hHM : HashManyR c.rt c tr) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st) :
     Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st :=
   c10_stepN (Nd := c.buf) hlift hk hp hHM hA (hp.p10_buf hA.p)
 
 /-- **A level of the climb** (`c10_stepR`). -/
-theorem c10_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {g : Nat → BitVec 64}
+theorem c10_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.rt c.S0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st) :
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st :=

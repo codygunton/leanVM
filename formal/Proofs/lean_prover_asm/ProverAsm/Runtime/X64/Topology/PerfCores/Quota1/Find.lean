@@ -130,7 +130,7 @@ theorem e1530_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
   · exact .done _ (.inr (.inr h2))
 
 /-- **The rest of the cgroup's path is copied.** -/
-theorem e1520_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
+theorem e1520_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data)
     (h13 : reg st.data .r13 = E) (h0 : 0 < v.rl.toNat) (hle : E.toNat + v.rl.toNat ≤ C.toNat)
     (hpc : st.pc = Host.addrOf (k + 1520)) : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
@@ -162,7 +162,7 @@ theorem e1520_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
       ((h3.hm.regs .r13 _ rfl).trans ((g1.2 .r13 rfl).trans ((h1.hm.regs .r13 _ rfl).trans h13))) hle h3.pc
 
 /-- **The path grows** for the rest of the cgroup's path. -/
-theorem e1561_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
+theorem e1561_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h13 : reg st.data .r13 = E)
     (hlt : C.toNat < E.toNat + v.rl.toNat) (hpc : st.pc = Host.addrOf (k + 1561)) :
@@ -184,7 +184,7 @@ theorem e1561_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
   · exact .done _ (.inr (.inr h2))
 
 /-- **Room for the rest.** -/
-theorem e1514_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
+theorem e1514_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h13 : reg st.data .r13 = E) (hax : reg st.data .rax = C)
     (hpc : st.pc = Host.addrOf (k + 1514)) : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
@@ -219,7 +219,7 @@ theorem e1514_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
         h1.pc
 
 /-- **A `/` is written.** -/
-theorem e1509_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
+theorem e1509_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h13 : reg st.data .r13 = E) (hax : reg st.data .rax = C)
     (hlt : E.toNat < C.toNat) (hpc : st.pc = Host.addrOf (k + 1509)) :
@@ -237,7 +237,7 @@ theorem e1509_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
       ((h1.hm.regs .rax _ rfl).trans hax) h1.pc
 
 /-- **Is a `/` needed?** -/
-theorem e1504_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
+theorem e1504_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h13 : reg st.data .r13 = E) (hax : reg st.data .rax = C)
     (hpc : st.pc = Host.addrOf (k + 1504)) : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
@@ -270,7 +270,7 @@ theorem e1504_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     exact of_decide_eq_false (eq64.symm.trans h1.hc.1) (hax.trans ((BitVec.eq_of_toNat_eq h2).symm.trans h13.symm))
 
 /-- **Does the rest start with a `/`?** Then the path starts anew. -/
-theorem e1483_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
+theorem e1483_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h13 : reg st.data .r13 = E) (hn : 0 < v.rl.toNat)
     (hpc : st.pc = Host.addrOf (k + 1483)) : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
@@ -306,7 +306,7 @@ theorem e1483_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
       (by rw [show (0#64).toNat = 0 from rfl, Nat.zero_add]; exact h5) h4.pc
 
 /-- **After an empty mount point**: the path is empty. -/
-theorem e1498_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
+theorem e1498_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h13 : reg st.data .r13 = E)
     (hpc : st.pc = Host.addrOf (k + 1498)) : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
@@ -321,7 +321,7 @@ theorem e1498_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
   · exact e1504_run hp hfr hex hcp hre he hS hJ e13 ((h1.hm.regs .rax _ rfl).trans (h.1.pv.ld (by simp))) h1.pc
 
 /-- **After a mount point that is not empty.** -/
-theorem e1477_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
+theorem e1477_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h13 : reg st.data .r13 = E) (h0 : 0 < E.toNat)
     (hpc : st.pc = Host.addrOf (k + 1477)) : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
@@ -351,7 +351,7 @@ theorem e1477_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     exact e1483_run hp hfr hex hcp hre he hS hJ e13 hn h1.pc
 
 /-- **The mount point is copied** into the empty path. -/
-theorem e1468_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
+theorem e1468_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P 0#64 D Q N st.data) (h13 : reg st.data .r13 = 0#64) (hb : reg st.data .rbp = P)
     (h0 : 0 < v.K.toNat) (hK : v.K.toNat ≤ C.toNat) (hpc : st.pc = Host.addrOf (k + 1468)) :
@@ -386,7 +386,7 @@ theorem e1468_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
       (h3.pvE 8 (.bin .add .W64 (.reg .r12) (.reg .r13)) _ rfl (by decide +kernel) (ev _) hK) (by decide)) ((h3.hm.regs .r13 _ rfl).trans (ev _)) h0 h3.pc
 
 /-- **The path grows** for the mount point. -/
-theorem e1570_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
+theorem e1570_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P 0#64 D Q N st.data) (hK : C.toNat < v.K.toNat)
     (hpc : st.pc = Host.addrOf (k + 1570)) : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by

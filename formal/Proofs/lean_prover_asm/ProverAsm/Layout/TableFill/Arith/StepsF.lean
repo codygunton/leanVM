@@ -25,7 +25,7 @@ variable [Host] {k : Nat} {c : Call} (he : Entry c) (hk : c.kind = .arith false)
 include he hk hS hp
 
 omit [Host] he hS hp in
-theorem offsOkF : OffsOk (O false) c := ⟨by rw [n_eq hk]; rfl, by decide, by rw [hk]; rfl, by rw [hk]; rfl⟩
+theorem offsOkF : OffsOk (O false) c := ⟨by rw [n_eq hk]; rfl, by decide, by rw [hk]; rfl, by rw [hk]; rfl, by decide⟩
 
 /-- **The prologue**: from the entry to the head, memory since the entry `MemAt`. -/
 theorem toHeadF (hrd : Off c (reg c.m0 .rdi)) : Eventually (step1 Host.exe) (fun st => ∃ g,
@@ -55,7 +55,7 @@ theorem toJF {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → Bit
       g1 st1 rfl (by decide) (by decide) h
 
 /-- **From the windows' checks' end to `__tls_get_addr`'s return**: ghost `63` the thread's block. -/
-theorem toTF {Sr : Nat} (hSr : Sr + (O false).fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
+theorem toTF {Sr : Nat} (hSr : Sr + (O false).fsz ≤ c.S) (hmc : MemcpySpec c.rt Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
     (hplt : PltJmp "__tls_get_addr") {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 (O false).fsz (Out (O false) c) (fun _ _ => False) (cJ false)
       (fun g d => WinsP (W false).G c 15 none g ∧ MemAt c d ∧ Deref.GX c g) g st) :

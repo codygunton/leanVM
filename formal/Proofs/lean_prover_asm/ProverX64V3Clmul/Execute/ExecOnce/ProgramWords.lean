@@ -28,7 +28,7 @@ The run, its lanes, their blocks and the page count `P` are the same at 23, 69 a
 **Weaker than `P08ExecutionPublication`:**
 - `program_words` has the serial run's page count or one more (`PagesOf`); the text has the serial run's count. `N` is the choice: `program_words_exact` (`ProgramPages.lean`) has the exact count (`PagesExact`), under a condition on the serial run;
 - the text has no stop between 23 and 69. Here `r` comes from 23 to 69 in each case (`AfterPublished` has the words at 69 always); a listed stop before 69 is at a state inside the call of `memcpy`, which returns.
-  This place is said only under `LabelsAlone stopLabels` and `LabelsAlone setupEndLabels`, facts on the loaded file;
+  This place is said only under `LabelsAlone stopLabels`, `LabelsAlone poolEndLabels` and `TopoEndsOff`, facts on the loaded file;
 - the text says that 23, 69, 118 and 112 are the first arrivals at their exits (`Before`). Here only their order on `r`, and no listed stop before them. The text speaks of a run by `Eventually`, this file of each execution `r`; that step is not in this file;
 - with the ends `TopoOwn`, `PoolOwn` a listed stop can be the entry of a setup that does not return. That state is no `ColdStop`; for ends that are stop entries it is one;
 - the stack for `layout_of` is `T - 3968` for the call's stack `T`. `program_words_at` (`ProgramWordsAt.lean`) has each smaller `Sl`, if the library's bounds hold at `Sl + 3968`;
@@ -63,9 +63,9 @@ inductive AfterPublished [ProverAsm.Model.End.Repr.CallShape] [Host] (N : Prover
       (words : LayoutWords ke (execStack b) b.rt σ x program m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL (r d))
       (next : BuildWordsOn ke (execStack b) b.rt σ tb off x program bl m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL (r d) (r z) ∨
         ((r z).pc = Host.addrOf (ke + 112) ∧ LayoutOfFragErr b.rt (execStack b + 8) σL proveLayoutOfLoc (r d).data (r z).data) ∨ Ly (r d).data d z) : AfterPublished N r Et Ep Ly kp ke b tb off x σ program bl m c H0 tp y es p P ebl kbl
-  /-- **69 at `d`, and the first listed stop at `n`.** No result of the call (118, or a return with an error: `ResultAt`) is at or before the stop. If the stop is before 69, it is at a state inside the call of `memcpy`, which returns (`inCopy`). `LabelsAlone stopLabels`: no other label of the loaded program is at a stop entry; `setupEndLabels`: nor at one of three functions of std at which `POOL`'s setup can end. -/
+  /-- **69 at `d`, and the first listed stop at `n`.** No result of the call (118, or a return with an error: `ResultAt`) is at or before the stop. If the stop is before 69, it is at a state inside the call of `memcpy`, which returns (`inCopy`). `LabelsAlone stopLabels`: no other label of the loaded program is at a stop entry; `poolEndLabels`: nor at one of three functions of std at which `POOL`'s setup can end; `TopoEndsOff`: the code before 69 is at no function at which `TOPOLOGY`'s can end. -/
   | stopped {n d : Nat} {σL : RtState} (order : p ≤ n ∧ p ≤ d) (words : LayoutWords ke (execStack b) b.rt σ x program m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL (r d))
-      (inCopy : LabelsAlone stopLabels → LabelsAlone setupEndLabels → n < d → InCall r (Kraken.label! "memcpy") (Host.addrOf (kp + 31)) p d n) (stop : ListedStop Et Ep b tb off (r n)) (first : CleanTo r Et Ep b tb off c n)
+      (inCopy : LabelsAlone stopLabels → LabelsAlone poolEndLabels → TopoEndsOff kp ke → n < d → InCall r (Kraken.label! "memcpy") (Host.addrOf (kp + 31)) p d n) (stop : ListedStop Et Ep b tb off (r n)) (first : CleanTo r Et Ep b tb off c n)
       (before : NoneYet (ResultAt r Unit N kp ke b tb off H0 x σ program bl m c tp) n) : AfterPublished N r Et Ep Ly kp ke b tb off x σ program bl m c H0 tp y es p P ebl kbl
 
 /-- **The publication of the serial run `y`, `es` in the call of `cpu::prove` at the place `c` of `r`** (see the module's docstring). -/
@@ -124,7 +124,7 @@ theorem CallWords.published [ProverAsm.Model.End.Repr.CallShape] {N : ProverAsm.
     obtain ⟨rfl, rfl⟩ := same w23.completed
     refine at23 w23 (first.upto order) fun hu ↦ ?_
     obtain ⟨d, σL, w69⟩ := to69 hu
-    exact .stopped ⟨order, w69.order⟩ w69.words (fun hs hs' hd ↦ listed_in_memcpy hl hkp hke hs hs' ht hp w69.own order hd stop) stop first before
+    exact .stopped ⟨order, w69.order⟩ w69.words (fun hs hs' hs'' hd ↦ listed_in_memcpy hl hkp hke hs hs' hs'' ht hp w69.own order hd stop) stop first before
   | stopped _ order stop first _ unpublished way => exact .stopped order stop first unpublished way
   | faultStop _ run => exact (serial_not_fails hser run).elim
 

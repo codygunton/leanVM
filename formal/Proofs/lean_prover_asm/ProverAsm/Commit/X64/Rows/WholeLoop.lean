@@ -61,7 +61,7 @@ theorem sizes (hW : Whole rt S σ0 N n ps xs w m0) {i : Nat} (hi : i < ps.length
 sym_walk wLp := run code jtW cutsW lp.i lp.S
 
 /-- **The row of one position**, by `memcpy`. -/
-theorem lp_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 608 ≤ S) (hW : Whole rt S σ0 N n ps xs w m0)
+theorem lp_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 ≤ S) (hW : Whole rt S σ0 N n ps xs w m0)
     {i : Nat} (hi : i < ps.length)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) lp (AtHead rt σ0 m0 n ps xs.length w i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) aft
@@ -142,8 +142,21 @@ theorem lp_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 608 ≤ 
       ¬σ0.own (rspOf m0 - BitVec.ofNat 64 608 + BitVec.ofNat 64 j) := fun j hj =>
     ⟨(frame_ok hC (frame_in hC (j := j) (by omega)).1 (frame_in hC (j := j) (by omega)).2).1,
       (frame_ok hC (frame_in hC (j := j) (by omega)).1 (frame_in hC (j := j) (by omega)).2).2.1⟩
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ st1.data.df = false := by
-    refine ⟨?_, callee_stackOk_rt hC hSr hrsp hk1, (df_leaf hm).trans hdf⟩
+  -- the library's fixed bytes: the runtime's at `σ`, none in the row's slots or the callee's stack
+  have hrule : DataRule rt (CopyMem Sr st1.data) st1.data :=
+    DataRule.of_inv (CallRule.of_sub hW.al hrsp (by decide) ((df_leaf hm).trans hdf)) hrt1.1.1 fun q hq ho =>
+      hq.elim
+        (fun hq => by
+          rw [hrdi, hrdx] at hq
+          obtain ⟨j, hj, rfl⟩ := InRange.exists hq
+          exact (hdst.2.2 j hj).2 ho)
+        fun hq => by
+          obtain ⟨hm', hn'⟩ := stack_ok hC (callee_stack hC hSr hrsp hq).1
+          rcases hrt1.2 q ho with h | h
+          · exact hn' h
+          · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data := by
+    refine ⟨?_, callee_stackOk_rt hC hSr hrsp hk1, hrule⟩
     simp only [MemcpyPre, hrdi, hrsi, hrdx]
     refine ⟨callee_stackOk_rt hC (by omega) hrsp hk1, hdst.1, fun j hj => by rw [hsrc j hj]; exact (hsb j hj).1,
       hdst.2.1, hsnw, Term.apart_of_new (by omega) (fun j hj => (hdst.2.2 j hj).1) (by omega)
@@ -334,7 +347,7 @@ theorem aft_step (hp : Placed code k) (hS : 608 ≤ S) (hW : Whole rt S σ0 N n 
       exact (hsame j (by rw [Nat.mul_comm n]; exact hj)).trans (hfill j hj)
 
 /-- **The loop**, from any position that is left. -/
-theorem loop_run (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 608 ≤ S)
+theorem loop_run (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : Whole rt S σ0 N n ps xs w m0) : ∀ r i, i + r + 1 = ps.length → ∀ g st,
       At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) lp (AtHead rt σ0 m0 n ps xs.length w i) g st (rtRel σ0.own) →
       Eventually (step1 Host.exe) (Ret rt S σ0 n ps w m0) st
@@ -348,7 +361,7 @@ theorem loop_run (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 608 ≤
       | r + 1, h => exact loop_run hp hcpy hSr hW r (i + 1) (by omega) g2 st2 h2
 
 /-- **The arm, from the entry to the return.** -/
-theorem whole_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hSr : Sr + 608 ≤ S)
+theorem whole_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : Whole rt S σ0 N n ps xs w m0) :
     Eventually (step1 Host.exe) (fun st => Ret rt S σ0 n ps w m0 st ∨ AtStop st) ⟨m0, Host.addrOf k⟩ := by
   have hS : 608 ≤ S := by omega

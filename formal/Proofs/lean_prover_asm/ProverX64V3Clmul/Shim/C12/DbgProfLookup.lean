@@ -47,7 +47,7 @@ the external premise and `memcpy`'s contract, at every runtime state. -/
 def dbgProfLookup [Host] (rt : Runtime) (S0 S k k' : Nat) : Prop :=
   NativeRustcX64.Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k →
   NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Getenv0.code k' →
-  dbgProfAbsentGetenv rt S0 → MemcpySpec S0 → S0 + 512 ≤ S → EnvVarDbgProfSpec rt S
+  dbgProfAbsentGetenv rt S0 → MemcpySpec rt S0 → S0 + 512 ≤ S → EnvVarDbgProfSpec rt S
 
 theorem dbgProfLookup_holds [Host] (rt : Runtime) (S0 S k k' : Nat) : dbgProfLookup rt S0 S k k' :=
   fun hp hp' hge hmc hS ↦ ProverAsm.Runtime.X64.EnvLookup.Inner.envVar_dbg hp hp'

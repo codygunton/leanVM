@@ -96,9 +96,9 @@ variable [Host] {rt : Runtime} {S Sr Ss Sd S2 Sm : Nat} {T : Nat} {pool wp cell 
 
 /-- **118 to 2656**: the build's fragment, to its result or to a stop. -/
 theorem build_run (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks rt S Sr Ss Sd S2 Sm)
-    (hl : BuildLibs rt S Sr Ss Sd cd T pool wp cell tb sc) (hplt : PltJmp "__tls_get_addr") (hms : MemsetSpec Sr)
-    (hcpy : MemcpySpec Sr)
-    (hcpyM : MemcpySpec Sm) {σ0 : RtState} {a : BuildArgs} {m0 : MachineData} (h : BuildPreAt .none rt S σ0 T pool wp
+    (hl : BuildLibs rt S Sr Ss Sd cd T pool wp cell tb sc) (hplt : PltJmp "__tls_get_addr") (hms : MemsetSpec rt Sr)
+    (hcpy : MemcpySpec rt Sr)
+    (hcpyM : MemcpySpec rt Sm) {σ0 : RtState} {a : BuildArgs} {m0 : MachineData} (h : BuildPreAt .none rt S σ0 T pool wp
     cell tb sc
     proveBuildLoc a m0) (hτ : TausFit a.layout) (hL : a.LanesHeld) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
@@ -125,8 +125,8 @@ the
 hole's unmapped bytes. -/
 theorem build_fragment (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks rt S Sr Ss Sd S2 Sm)
     (hl : ∀ d0, BuildLibs (holeRt rt d0) S Sr Ss Sd cd T pool wp cell tb sc) (hplt : PltJmp "__tls_get_addr")
-    (hms : MemsetSpec Sr)
-    (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (σ : RtState) (a : BuildArgs)
+    (hms : MemsetSpec rt Sr)
+    (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (σ : RtState) (a : BuildArgs)
     (hτ : TausFit a.layout) (hL : a.LanesHeld) :
     FragmentOrStop (Host.addrOf (cd + 118)) (Host.addrOf (cd + 2656)) (BuildPreAt .none rt S σ T pool wp cell tb sc
         proveBuildLoc a)

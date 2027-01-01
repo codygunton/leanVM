@@ -70,9 +70,9 @@ theorem liftO_framed {S : Nat} {m0 : MachineData} (hW : ∀ q, scratchRet m0 S q
     .done _ ⟨h1, fun q hq ↦ h2 q fun h ↦ hq (hW q h)⟩
 
 /-- **The callees of `absorb` before `complete`, from their contracts**, writing only the block's bytes. -/
-theorem blockCalls_framed {S Sl Sh Sm : Nat} {m0 : MachineData} {st : Builder} {np : BitVec 64} {first : Nat}
-    {xs : List K} (hleaf : LeafHashSpec Sl) (hhm : HashManySpec Sh) (hmc : MemcpySpec Sm) :
-    Absorb.BlockCalls (Framed (blockWr S m0 st np first xs)) S m0 st np first xs Sl Sh Sm where
+theorem blockCalls_framed {rt : Runtime} {S Sl Sh Sm : Nat} {m0 : MachineData} {st : Builder} {np : BitVec 64} {first : Nat}
+    {xs : List K} (hleaf : LeafHashSpec rt Sl) (hhm : HashManySpec rt Sh) (hmc : MemcpySpec rt Sm) :
+    Absorb.BlockCalls rt (Framed (blockWr S m0 st np first xs)) S m0 st np first xs Sl Sh Sm where
   leaf := framed_spec hleaf fun _ _ h hQ q hq ↦ hQ.2.1.1 q fun h' ↦ hq (h.2 q (h'.elim .inr fun h' ↦
     .inl (Absorb.scratchRet_of_scratch h')))
   many := framed_spec hhm fun _ _ h hQ q hq ↦ hQ.2.1.1 q fun h' ↦ hq (h.2 q (h'.elim .inr fun h' ↦
@@ -93,10 +93,11 @@ variable [Host] {ka : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Builde
 
 /-- **From the claimed flag to `absorb`'s epilogue**, or a stop if the flag was set before, by the program's own steps,
 from the contracts of its callees. The run writes only the call's stack, the nodes and the counters. -/
-theorem cXs_to_ret {Sl Sh Sm Sc : Nat}
+theorem cXs_to_ret {rt' : Runtime} {Sl Sh Sm Sc : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hcomp : Complete.CompleteRuns Sc 4)
-    (hleaf : LeafHashSpec Sl) (hhm : HashManySpec Sh) (hmc : MemcpySpec Sm)
+    (hcomp : Complete.CompleteRuns rt Sc 4)
+    (hleaf : LeafHashSpec rt' Sl) (hhm : HashManySpec rt' Sh) (hmc : MemcpySpec rt' Sm)
+    (hfix : ∀ p b, rt'.Fixes p b → rt.Fixes p b)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
     (hS : Absorb.fsz ≤ S) (hSl : leafHashStack Sl + Absorb.fsz ≤ S) (hSh : hashManyStack Sh + Absorb.fsz ≤ S)
     (hSm : Sm + Absorb.fsz ≤ S) (hSc : Sc + Absorb.fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
@@ -115,7 +116,7 @@ theorem cXs_to_ret {Sl Sh Sm Sc : Nat}
   obtain ⟨-, -, -, hsh, hbk, -⟩ := hA1.p
   refine (framed_run (Absorb.cS_to_intoR_any
     (liftO_framed (W := blockWr S m0 st np first xs) fun _ h ↦ .inl h)
-    (blockCalls_framed hleaf hhm hmc) hpa h hC hS hSl hSh hSm hSc hA1)).bindR fun s2 ⟨hs, e2⟩ ↦ ?_
+    (blockCalls_framed hleaf hhm hmc) hpa hfix h hC hS hSl hSh hSm hSc hA1)).bindR fun s2 ⟨hs, e2⟩ ↦ ?_
   obtain ⟨hpc, hrsp, hrdi, -, fp1, hP, hK⟩ := hs
   obtain ⟨d2, pc2⟩ := s2
   change pc2 = _ at hpc
@@ -339,15 +340,15 @@ theorem sinkAt1_call {kc ka ki : Nat}
 /-- **From the block's claim to the call's return**, by the program's own steps and the contracts of the
 callees. At the return the registers and the return address are the entry's, the memory represents the model's state
 after the block's other steps, and `LoneInv` holds. -/
-theorem sinkAt2_call {ka Sl Sh Sm Sy : Nat}
+theorem sinkAt2_call {rt' : Runtime} {ka Sl Sh Sm Sy : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hcomp : Complete.CompleteRuns Sy 4)
-    (hleaf : LeafHashSpec Sl) (hhm : HashManySpec Sh) (hmc : MemcpySpec Sm)
+    (hcomp : Complete.CompleteRuns rt Sy 4)
+    (hleaf : LeafHashSpec rt Sl) (hhm : HashManySpec rt Sh) (hmc : MemcpySpec rt Sm)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
     (hF : Absorb.fsz ≤ Ss) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSh : hashManyStack Sh + Absorb.fsz ≤ Ss)
-    (hSm : Sm + Absorb.fsz ≤ Ss) (hSy : Sy + Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {rt' : Runtime} {σ σ' : RtState}
+    (hSm : Sm + Absorb.fsz ≤ Ss) (hSy : Sy + Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {σ σ' : RtState}
     {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
     (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s)
     (hI : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st.data.dmem)
@@ -415,7 +416,7 @@ theorem sinkAt2_call {ka Sl Sh Sm Sy : Nat}
   have hrt := Absorb.apre_rt hA
   have hSlt : Ss < 2 ^ 64 := Nat.lt_of_le_of_lt hrt.1.1 (rspOf m1).isLt
   have hrsplt : Absorb.fsz ≤ (rspOf m1).toNat := Nat.le_trans hF hrt.1.1
-  refine (cXs_to_ret hpa hcomp hleaf hhm hmc hA hC hF hSl hSh hSm hSy hX).bindR fun s2 hs2 ↦ ?_
+  refine (cXs_to_ret hpa hcomp hleaf hhm hmc (fun _ _ h ↦ h) hA hC hF hSl hSh hSm hSy hX).bindR fun s2 hs2 ↦ ?_
   rcases hs2 with hs2 | ⟨⟨g', hr⟩, hfr⟩
   · exact absurd (hclr.symm.trans hs2.2) (by decide)
   obtain ⟨hM, hbuf⟩ := ret_repMem hA hC hrx1 hups.2 hr
@@ -516,8 +517,8 @@ theorem sink_call {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {kc k
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
-    (honce : OnceCallSpec rt' (Sc + Once.closureFrame)) (hcomp : Complete.CompleteRuns Sy 4)
-    (hleaf : LeafHashSpec Sl) (hhm : HashManySpec Sh) (hmc : MemcpySpec Sm)
+    (honce : OnceCallSpec rt' (Sc + Once.closureFrame)) (hcomp : Complete.CompleteRuns rt Sy 4)
+    (hleaf : LeafHashSpec rt Sl) (hhm : HashManySpec rt Sh) (hmc : MemcpySpec rt Sm)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
@@ -614,8 +615,8 @@ theorem sinkSpec_call {kc ka ki kf Sl Sh Sm Sy : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf)
-    (honce : OnceCallSpec rt (Sc + Once.closureFrame)) (hcal : CallocSpec rt Sc) (hcomp : Complete.CompleteRuns Sy 4)
-    (hleaf : LeafHashSpec Sl) (hhm : HashManySpec Sh) (hmc : MemcpySpec Sm)
+    (honce : OnceCallSpec rt (Sc + Once.closureFrame)) (hcal : CallocSpec rt Sc) (hcomp : Complete.CompleteRuns rt Sy 4)
+    (hleaf : LeafHashSpec rt Sl) (hhm : HashManySpec rt Sh) (hmc : MemcpySpec rt Sm)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))

@@ -549,12 +549,13 @@ theorem Ctx.free_leaf (hF : FreeSpec rt S) {k : Nat} {g : Nat → BitVec 64} {st
   obtain ⟨hpre, -⟩ := hc.rtPre_of (o := 80) (le_refl _) rsp1 freed_blocks hH1
   have hlive : x ∈ σ'.live := (hH1.swap x).mpr (.inl ⟨((hc.slot_vec hi).2.1 x hx).1, fun hm' =>
     (List.mem_append.mp hm').elim hxp hxf⟩)
-  have hPc : FreePre rt S σ' x.2 st1.data ∧ st1.data.df = false :=
+  have hPc : FreePre rt S σ' x.2 st1.data ∧ ProverAsm.Runtime.CallRule st1.data :=
     ⟨⟨hpre, .inr ⟨by rw [rdi1]; exact hlive, by rw [rdi1]; exact (hH1.apart.2.2 x hlive).1,
       by
         rw [rdi1]
         exact ⟨hxnw, fun j hj hs => (hxb _ (inRange_self_add _ hj (by
-          have := hxnw; unfold NoWrap at this; omega))).1 (hc.scratchRet_ours (o := 80) (le_refl _) rsp1 hs)⟩⟩⟩, hm.df.trans hbase.2.2⟩
+          have := hxnw; unfold NoWrap at this; omega))).1 (hc.scratchRet_ours (o := 80) (le_refl _) rsp1 hs)⟩⟩⟩,
+          ProverAsm.Runtime.CallRule.of_sub hc.al rsp1 (by decide) (hm.df.trans hbase.2.2)⟩
   have rcno : ∀ p, ¬OwnSrc σ0 h m0 (freedTo h i) p →
       ¬InRange (rspOf m0 - BitVec.ofNat 64 (intoProofStack S)) S p → ¬InRange x.1 x.2 p →
       ¬(σ'.own p ∨ scratch st1.data S p ∨ InRange x.1 x.2 p) := by

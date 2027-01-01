@@ -28,10 +28,12 @@ open ProverX64V3Clmul.Hints (GPowHdr)
 
 The row says: "Cold setup given the entry and pool initialization contracts."
 
+`PoolInitEnds` is the contract of the pool's setup with the direction flag clear at its return, a part of `LibDf`. It is in the place of `PoolInitSpec` and `DfKept`, that no step of the process sets the flag, which is false for a C library that copies backwards.
+
 The statement covers this. The run can also end at a stop inside the setup (`ColdStop`). -/
 def cold_setup : Prop :=
   ∀ [Host] {I : Image} {c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx} {σ : RtState} {tb : BitVec 64} {off Si Sd : Nat} {line : BitVec 64 × Nat} {d : DataMem} {k : Nat},
-    NativeRustcX64.Placed code k → DfKept → PoolInitSpec c.rt Si tb off → ColdSite I c σ tb off line d → FrameFit (c.S + WalkMem.walkFrame) c.R →
+    NativeRustcX64.Placed code k → PoolInitEnds c.rt Si tb off → ColdSite I c σ tb off line d → FrameFit (c.S + WalkMem.walkFrame) c.R →
     c.R.toNat % 16 = 0 → Si ≤ c.S + WalkMem.walkFrame → 8 ≤ c.S + WalkMem.walkFrame → WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0 →
     WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat → ∀ {st : MachineState}, st.pc = Host.addrOf (k + 2006) →
     reg st.data .rsp = c.R → st.data.df = false → st.data.dmem = d →
@@ -44,9 +46,9 @@ def cold_setup : Prop :=
             ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ColdSrc σ d tb line q) ∧
           SetupStep c (fun q ↦ PoolWrites tb c.threads q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) σ d σ' st'.data.dmem)) st
 
-theorem cold_setup_eq : Deployment.P05.Target.cold_setup = type_of% @ProverX64V3Clmul.Execute.SegRun.Top.cold_setup := rfl
+theorem cold_setup_eq : Deployment.P05.Target.cold_setup = type_of% @ProverX64V3Clmul.Execute.SegRun.Top.cold_setup_df := rfl
 
-theorem cold_setup_holds : Deployment.P05.Target.cold_setup := @ProverX64V3Clmul.Execute.SegRun.Top.cold_setup
+theorem cold_setup_holds : Deployment.P05.Target.cold_setup := @ProverX64V3Clmul.Execute.SegRun.Top.cold_setup_df
 
 end
 
@@ -100,8 +102,8 @@ The statement covers this. It also takes the facts on `finish`'s memory (`FinPre
 (`AtStop`). -/
 def finish_to_append : Prop :=
   ∀ [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : BitVec 64 → Prop} {rs : BitVec 64}, NativeRustcX64.Placed Execute.SegmentsRun.code k →
-    NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt → NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc → NativeRustcX64.DfKept →
-    ClaimDrains rt F.Sd F.cell F.off → 208 ≤ F.Sd → rt.budget ≤ F.Sd → ReserveSpecFor coreReserveSym 200 8 true rt F.Sr → MemcpySpec F.Sm →
+    NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt → NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc →
+    ClaimDrains rt F.Sd F.cell F.off → 208 ≤ F.Sd → rt.budget ≤ F.Sd → ReserveSpecFor coreReserveSym 200 8 true rt F.Sr → MemcpySpec rt F.Sm →
     RustAllocSpec rt F.Sa → F.FinPre rt → F.FixPre sb → F.CntPre rs → F.SrcPcs → ∀ {st : MachineState}, st.pc = Host.addrOf (k + 3625) →
     reg st.data .rsp = F.R → st.data.df = false → st.data.dmem = F.d →
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧
@@ -109,9 +111,9 @@ def finish_to_append : Prop :=
         (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.Called k rt σ2 l2 m2 σ' pp st'.data ∧
         AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st
 
-theorem finish_to_append_eq : Deployment.P05.Target.finish_to_append = type_of% @ProverX64V3Clmul.Pool.FinishCall.finish_to_append := rfl
+theorem finish_to_append_eq : Deployment.P05.Target.finish_to_append = type_of% @ProverX64V3Clmul.Pool.FinishCall.finish_to_append_noDf := rfl
 
-theorem finish_to_append_holds : Deployment.P05.Target.finish_to_append := @ProverX64V3Clmul.Pool.FinishCall.finish_to_append
+theorem finish_to_append_holds : Deployment.P05.Target.finish_to_append := @ProverX64V3Clmul.Pool.FinishCall.finish_to_append_noDf
 
 end
 

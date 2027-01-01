@@ -60,7 +60,8 @@ theorem pre_parts [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0)
       1 ≤ (reg m0 .rcx).toNat ∧
       (∀ p ∈ [reg m0 .rdi, reg m0 .rsi, reg m0 .rdx], RunAt v xs.length (reg m0 .rcx).toNat p) ∧
       ClosAt m0.dmem (reg m0 .r8) c sp sizes ∧ UsizesAt m0.dmem sp sizes ∧
-      Regions σ m0 S (rsPre xs sizes v sp (reg m0 .r8) c) ∧ m0.df = false := hpre
+      Regions σ m0 S (rsPre xs sizes v sp (reg m0 .r8) c) ∧ m0.df = false :=
+  let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := hpre; ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9.df⟩
 
 omit [Host] in
 /-- The stack's bounds at the entry. -/

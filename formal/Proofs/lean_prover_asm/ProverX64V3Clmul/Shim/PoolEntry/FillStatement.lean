@@ -45,7 +45,7 @@ open ProverAsm.Contract.Layout ProverAsm.Statement.Build.X64 in
 def P05TableFillReturn [Host] (rt : Runtime) (S Sw Sf Sd : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   BodiesPlaced (RuntimeBodies ++ FillBodies) → RuntimeContracts rt S Sw tb cell off →
   S ≤ Sd → Sd ≤ Sw → S + 72464 ≤ Sf → 72464 + Sd + drainFrame ≤ Sf →
-  MemSpecs rt.budget →
+  MemSpecs rt rt.budget →
   ∀ v kind, (v, kind) ∈ tableKinds → ProverAsm.Layout.TableFill.FillClaimIn rt Sd kind →
   ∀ σ T p wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off →
     SpecOrStop (Kraken.label! v.fill)
@@ -68,7 +68,7 @@ open ProverAsm.Contract.Layout ProverAsm.Statement.Build.X64 in
 def P05TableFillReturnWith [Host] (X : ProverAsm.Layout.TableFill.Call → Prop) (rt : Runtime) (S Sw Sf Sd : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   BodiesPlaced (RuntimeBodies ++ FillBodies) → RuntimeContracts rt S Sw tb cell off →
   S ≤ Sd → Sd ≤ Sw → S + 72464 ≤ Sf → 72464 + Sd + drainFrame ≤ Sf →
-  MemSpecs rt.budget →
+  MemSpecs rt rt.budget →
   ∀ v kind, (v, kind) ∈ tableKinds → ProverAsm.Layout.TableFill.FillClaimIn rt Sd kind →
   ∀ σ T p wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off →
     SpecOrStop (Kraken.label! v.fill)

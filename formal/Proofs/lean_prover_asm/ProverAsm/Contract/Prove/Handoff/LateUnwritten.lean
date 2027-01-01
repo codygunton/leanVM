@@ -120,7 +120,7 @@ theorem publish_unwritten [CallShape] (K : HeadCode cd) (B : ProveLibraryDf b.rt
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
     (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) b.rt Sp x
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
-    (hmc : MemcpySpec (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) (hu : e.unconstrainedReads ≠ []) :
+    (hmc : MemcpySpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) (hu : e.unconstrainedReads ≠ []) :
     Eventually (step1 Host.exe) (fun st ↦ CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
   have hsh := A.shared

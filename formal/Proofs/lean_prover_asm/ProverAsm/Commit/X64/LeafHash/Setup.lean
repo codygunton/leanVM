@@ -273,7 +273,7 @@ theorem Pre.scratch_out (hpre : Pre c) {d : MachineData} (hrsp : rspOf d = c.bas
   omega
 
 /-- **The call of `memset`**: the tile zeroed, then `afterMemset`. -/
-theorem staged_memset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr)
+theorem staged_memset {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH afterDiv (PA c) g st) :
     Eventually tr (fun st2 => ∃ g', At2 k c.m0 fsz c.Out NoH afterMemset (PM c) g' st2) st := by
   obtain ⟨hFr, hdf, h48, h49, hlow⟩ := hA.p
@@ -322,8 +322,11 @@ theorem staged_memset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run
       exact hpre.wr_of_frame h (by rw [htN, hbN]; omega)
         (by rw [htN, hbN, show (BitVec.ofNat 64 16384).toNat = 16384 from rfl]; omega))
     fun h => hpre.callee_wr hrsp hpre.scratch_le (scratchRet_of_scratch h)
+  have hrule : ProverAsm.Runtime.DataRule rt (ProverAsm.Runtime.CopyMem c.S st1.data) st1.data :=
+    hr.rule_at (ProverAsm.Runtime.CallRule.sub (n := fsz) hpre.df hrsp (by decide) hPc.2.2) hFr1.wr fun q h =>
+      h.elim (fun h => hwr q (.inl h)) (hpre.callee_wr hrsp hpre.scratch_le)
   refine Eventually.monoR (At2.callR hA hm hpc hr.ms
-    ⟨hPc.1, hPc.2.1, hPc.2.2, fun q h => .inl (hpre.callee_wr hrsp hpre.scratch_le h), hwr⟩ rfl
+    ⟨hPc.1, hPc.2.1, hrule, fun q h => .inl (hpre.callee_wr hrsp hpre.scratch_le h), hwr⟩ rfl
     (B := afterMemset) (H' := NoH) (P' := PM c)
     (σ := [(50, ptSym)]) (res := []) (resM := []) (p := 4) (lim := [(0, 0, fsz)]) (clim := tileLim)
     (cp := []) (Rc := scratch st1.data c.S) (by decide +kernel) fun st2 hq => ?_)
@@ -374,7 +377,7 @@ theorem staged_memset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run
     rfl
 
 /-- **The first `div`**: `per_tile` (ghost 40), then `afterDiv`. -/
-theorem staged_div (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {st1 : MachineState}
+theorem staged_div {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) {st1 : MachineState}
     (hm : Match (entry.envAt k (gE c) c.m0) wEntry.S3 st1.data)
     (hpc : st1.pc = Host.addrOf (k + 32)) :
     Eventually tr (fun st => At2 k c.m0 fsz c.Out NoH afterDiv (PA c)
@@ -420,7 +423,7 @@ theorem staged_div (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c 
     (by rw [hpc2]; rfl) (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq)
     (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
-      .inr) ⟨?_, hm2.df.trans hpre.df, ?_, ?_, fun j hj1 hj2 => ?_⟩
+      .inr) ⟨?_, hm2.df.trans hpre.df.df, ?_, ?_, fun j hj1 hj2 => ?_⟩
   · refine hpre.fr_walk (env := entry.envAt k (gE c) c.m0) (d := c.m0) ?_ (fun _ _ => rfl)
       (lim := [(0, 0, fsz)]) (by simp) (hm2.sameOutside_within hA.wf (by decide +kernel))
     show some (gE c 17, fsz + 8) = some (c.base, fsz + 8)

@@ -167,7 +167,7 @@ theorem cHB_mod8 {y : LeavesJob} {t ci j l : Nat} (h8 : (cDst y t ci j l).toNat 
 
 /-- **Copy `l`'s tail**: `memcpy` of the bytes after its 64-byte blocks, then `B` with the part
 copied whole, or a stop entry. -/
-theorem Ok.copyTail (hx : Ok x) (hms : MemcpySpec x.S') {A B : Cut2}
+theorem Ok.copyTail {rt : Runtime} (hx : Ok x) (hms : MemcpySpec rt x.S') {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own)) (hArs : A.rs = rsB) (hAl : A.labels = labsAt)
     (hAd : A.dirty = [(0, 0, fsz)]) (hAb : A.born = []) {l ci j : Nat} (hl : l < 3)

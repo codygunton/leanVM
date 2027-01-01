@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Complete.Post
 public import ProverAsm.Commit.X64.Arith
 public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `MerkleBuilder::complete`: the cuts' facts and the entry
@@ -319,7 +320,7 @@ theorem entry_at : At2 k c.m0 fsz c.Out c.Hx entry (fun _ d => d.df = false) (g0
       obtain ⟨h1, -⟩ := hp.entry_facts
       have hr' : (entry.envAt k (g0 c.m0) c.m0).regions[r]? = some (b, n) := hr
       rw [entry_regions] at hr'
-      exact (h1 _ (List.mem_of_getElem? hr')).2.2 i hi) hp.df
+      exact (h1 _ (List.mem_of_getElem? hr')).2.2 i hi) (ProverAsm.Runtime.CallRule.df hp.df)
 
 /-- **A walk that writes only the frame below the return address** changes no byte off the stack. -/
 theorem frame_leaf {c' : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}

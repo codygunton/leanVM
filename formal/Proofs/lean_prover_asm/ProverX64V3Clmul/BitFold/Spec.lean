@@ -78,7 +78,7 @@ theorem MalAt.run (he : Entry c) (hr : c.real) (ht : ∀ σ bl, c.tie σ bl) (hm
 /-- **`BitFold::new` meets its contract**, the runtime's `malloc`, `memset` and `memcpy` meeting
 theirs. -/
 theorem new_spec (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
-    (hset : MemsetSpec S) (hcpy : MemcpySpec S) : NewSpec rt S := by
+    (hset : MemsetSpec rt S) (hcpy : MemcpySpec rt S) : NewSpec rt S := by
   intro σ ws m0 hpre
   let c : Call := ⟨True, fun _ _ ↦ True, rt, S, σ, ws, m0⟩
   have he : Entry c := Entry.of hpre

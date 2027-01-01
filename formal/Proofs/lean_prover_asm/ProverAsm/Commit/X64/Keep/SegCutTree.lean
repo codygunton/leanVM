@@ -43,23 +43,24 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 /-- **The chunks' loop** (`absorb_loop`), under any step relation that takes `absorb`'s own steps and has its callees'
 contracts: from chunk `0`'s head through every chunk's leaves, climb and tops, to the cut tree's call of `complete`,
 every return in its contract at `cC`. -/
-theorem chunks_loopR {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
-    (hB : BlockCalls tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
+theorem chunks_loopR {rt' : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
+    (hB : BlockCalls rt' tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
+    (hfix : ∀ p b, rt'.Fixes p b → rt.Fixes p b)
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hC : HashedOk st first xs) (hS : fsz ≤ S)
     (hSl : leafHashStack Sl + fsz ≤ S) (hSh : hashManyStack Sh + fsz ≤ S) (hSm : Sm + fsz ≤ S) (hSc : Sc + fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g s0
         (rtRel σ0.own)) :
-    Eventually tr (IntoTree Sc lanes m0 st np up ups first xs fun s => ∃ g',
+    Eventually tr (IntoTree rt Sc lanes m0 st np up ups first xs fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s0 := by
   have hrt := apre_rt h
   -- the accesses of `LeafHasher::hash` on a chunk
   have hcL : ∀ (kc len cnt : Nat) (m : MachineData), HashArgs m0 (kc * len) len cnt (frameAt m0 96) m →
-      (kc + 1) * len ≤ 8 * xs.length → cnt ≤ 256 → LeafHashPre Sl m →
-      LeafHashPre Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → blockRd S m0 st np first xs q) ∧
+      (kc + 1) * len ≤ 8 * xs.length → cnt ≤ 256 → LeafHashPre rt Sl m →
+      LeafHashPre rt Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → blockRd S m0 st np first xs q) ∧
         ∀ q, LeafHash.leafHashWr Sl m q → blockWr S m0 st np first xs q := by
     intro kc len cnt m ha hlen hcnt hP
     obtain ⟨hW, hR⟩ := chunk_sets (st := st) (np := np) (first := first) hrt hSl ha hlen hcnt
@@ -99,7 +100,7 @@ theorem chunks_loopR {tr : MachineState → (MachineState → Prop) → Prop} (h
     have hP := afact_K.1 hA.p
     have htc := hP.2.1
     have e43 := hP.2.2.1
-    exact Eventually.monoR (cK_nextR hL hp h hS hSm hB.copy
+    exact Eventually.monoR (cK_nextR hL hp h hS hSm hfix hB.copy
       (fun _ ha => tops_sets hrt hSm ha)
       (kc := (g 33).toNat) (t := st.cut - (g 43).toNat) (g := g) { hA with p := hP }) fun s' h' => by
         rcases h' with ⟨g', h'⟩ | ⟨g', h'⟩
@@ -124,14 +125,15 @@ theorem chunks_loopR {tr : MachineState → (MachineState → Prop) → Prop} (h
         · exact .inl h'
 
 /-- **From the claimed block to `complete`'s entry in a cut tree** (`cS_to_intoR` for an uncut one). -/
-theorem cS_to_intoR_cut {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
-    (hB : BlockCalls tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
+theorem cS_to_intoR_cut {rt' : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
+    (hB : BlockCalls rt' tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
+    (hfix : ∀ p b, rt'.Fixes p b → rt.Fixes p b)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : HashedOk st first xs) (hcut : st.cut ≠ 0)
     (hS : fsz ≤ S) (hSl : leafHashStack Sl + fsz ≤ S) (hSh : hashManyStack Sh + fsz ≤ S) (hSm : Sm + fsz ≤ S)
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually tr (fun s => IntoTree Sc 4 m0 st np up ups first xs (fun s => ∃ g',
+    Eventually tr (fun s => IntoTree rt Sc 4 m0 st np up ups first xs (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s) s0 := by
@@ -139,29 +141,31 @@ theorem cS_to_intoR_cut {tr : MachineState → (MachineState → Prop) → Prop}
   rcases hs with ⟨g', hA' | hA'⟩
   · exact (hcut hA'.p.1).elim
   · exact (c28_stepR hL hp h hS hA').bindR fun s ⟨g, hA⟩ =>
-      chunks_loopR hL hB hp h hC hS hSl hSh hSm hSc hA
+      chunks_loopR hL hB hp hfix h hC hS hSl hSh hSm hSc hA
 
 /-- **From the claimed block to `complete`'s entry in both trees**, under any step relation that takes `absorb`'s own
 steps and has its callees' contracts: the machine gets to `complete`'s entry, every return of `complete` in
 its contract at `cC`. `HashedOk` is the premise of `cS_into`. -/
-theorem cS_to_intoR_any {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
-    (hB : BlockCalls tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
+theorem cS_to_intoR_any {rt' : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
+    (hB : BlockCalls rt' tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
+    (hfix : ∀ p b, rt'.Fixes p b → rt.Fixes p b)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : HashedOk st first xs) (hS : fsz ≤ S)
     (hSl : leafHashStack Sl + fsz ≤ S) (hSh : hashManyStack Sh + fsz ≤ S) (hSm : Sm + fsz ≤ S) (hSc : Sc + fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually tr (fun s => IntoTree Sc 4 m0 st np up ups first xs (fun s => ∃ g',
+    Eventually tr (fun s => IntoTree rt Sc 4 m0 st np up ups first xs (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s) s0 := by
   by_cases hcut : st.cut = 0
   · exact cS_to_intoR hL hB hp h hC hcut hS hSl hSc hA
-  · exact cS_to_intoR_cut hL hB hp h hC hcut hS hSl hSh hSm hSc hA
+  · exact cS_to_intoR_cut hL hB hp hfix h hC hcut hS hSl hSh hSm hSc hA
 
 /-- **`cS_to_intoR_any`, confined**: each step within `Rd` and `Wr`, which hold `blockRd` and `blockWr`.
 `LeafHash.leaf_hash_specIn_placed` gives `hleaf` and `HashMany.hash_many_specIn` gives `hHM`. -/
 theorem cS_to_intoIn_any {rt' : Runtime} (hp : NativeRustcX64.Placed code k)
+    (hfix : ∀ p b, rt'.Fixes p b → rt.Fixes p b)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : HashedOk st first xs)
     (hS : fsz ≤ S) {Sl Sh Sc : Nat} (hbl : rt'.budget ≤ Sl) (hleaf : LeafHash.LeafHashSpecIn Sl)
     (hSl : leafHashStack Sl + fsz ≤ S) (hbh : rt'.budget ≤ Sh) (hHM : HashManySpecIn Sh)
@@ -170,7 +174,7 @@ theorem cS_to_intoIn_any {rt' : Runtime} (hp : NativeRustcX64.Placed code k)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (step0In Host.exe rt' Rd Wr) (fun s => IntoTree Sc 4 m0 st np up ups first xs (fun s => ∃ g',
+    Eventually (step0In Host.exe rt' Rd Wr) (fun s => IntoTree rt Sc 4 m0 st np up ups first xs (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s) s0 := by
@@ -179,7 +183,7 @@ theorem cS_to_intoIn_any {rt' : Runtime} (hp : NativeRustcX64.Placed code k)
     have : Sl ≤ leafHashStack Sl := by unfold leafHashStack; omega
     omega
   exact cS_to_intoR_any (liftO_confined hRd hWr)
-    (BlockCalls.confined hbl hleaf hbh hHM (Nat.le_refl _) hRd hWr) hp h hC hS hSl hSh hSm hSc hA
+    (BlockCalls.confined hbl hleaf hbh hHM (Nat.le_refl _) hRd hWr) hp hfix h hC hS hSl hSh hSm hSc hA
 
 end
 

@@ -7,6 +7,7 @@ import ProverX64V3Clmul.Trace.Common
 import ProverAsm.Runtime.BarFix
 import ProverAsm.Runtime.DispatchRt
 import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `do_reserve_and_handle` of `pcs` on `Vec<Line>`, as one call
@@ -495,7 +496,7 @@ theorem post_of_done (I : ReservePreFor lineBytes lineBytes true rt S σ h m0) (
 `free` of the old block, and the rest. -/
 theorem regrow_call {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
-    (I : ReservePreFor lineBytes lineBytes true rt S σ h m0) (hcpy : MemcpySpec Sa) (hfree : FreeSpec rt Sa)
+    (I : ReservePreFor lineBytes lineBytes true rt S σ h m0) (hcpy : MemcpySpec rt Sa) (hfree : FreeSpec rt Sa)
     (hS : Sa + 128 ≤ S) {nc q : BitVec 64} {s2 : MachineState} (hpc : s2.pc = Host.addrOf (kf + 66))
     (hsp : rspOf s2.data = rspOf m0 - 128#64 + 8#64) (hM : Mid (resCall m0 h) k nc 64#64 64#64 s2.data)
     (hcap : W8 s2.data.dmem (rspOf m0 - 128#64 + 24#64) h.cap) (hc0 : 0 < h.cap.toNat)
@@ -630,7 +631,7 @@ theorem regrow_call {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.St
 functions with `Sa` bytes of stack. -/
 theorem reserve_lines {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
-    (hpm : PosixMemalignSpec rt Sa) (hcpy : MemcpySpec Sa) (hfree : FreeSpec rt Sa) (hS : Sa + 128 ≤ S) :
+    (hpm : PosixMemalignSpec rt Sa) (hcpy : MemcpySpec rt Sa) (hfree : FreeSpec rt Sa) (hS : Sa + 128 ≤ S) :
     ReserveLinesSpec rt S := by
   intro σ h m0 ⟨I, hsum⟩
   have h01 := I.2.1.1.2.1
@@ -647,7 +648,7 @@ theorem reserve_lines {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.
   have hR := hw0.room I hS
   have e128 : rspOf m0 - 128#64 + 128#64 = rspOf m0 := BitVec.sub_add_cancel _ _
   have hs : Start (resCall m0 h) (reg m0 .rsi) (reg m0 .rdx) m0 := by
-    refine ⟨e128.symm, rfl, rfl, rfl, BitVec.eq_of_toNat_eq hrcx, BitVec.eq_of_toNat_eq hr8, fun _ _ => rfl, I.1, ?_,
+    refine ⟨e128.symm, rfl, rfl, rfl, BitVec.eq_of_toNat_eq hrcx, BitVec.eq_of_toNat_eq hr8, fun _ _ => rfl, (ProverAsm.Runtime.CallRule.df I.1), ?_,
       ?_, ?_⟩
     · have := W8.of_wordAt I.2.2.1.1
       rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this

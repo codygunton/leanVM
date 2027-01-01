@@ -59,7 +59,7 @@ include D
 
 /-- The clauses of the packet at 2658 that are used here. -/
 private theorem packet_parts : rspOf d = rspOf m ∧ RtPre rt S σd d ∧ sc.tbs 0 = tb ∧ sc.off = tlsOff ∧ PoolReady σd T pool wp (tb + addrOf workerIdDtpoffLabel) sc d.dmem ∧
-    FragmentFrame σd pool wp (tb + addrOf workerIdDtpoffLabel) T sc S 2888 [] d ∧ TablesApart S T wp sc [] d := by
+    FragmentFrame σd pool wp (tb + addrOf workerIdDtpoffLabel) T sc S 2888 [] d [] ∧ TablesApart S T wp sc [] d := by
   have P := D.packet
   unfold PacketAt at P
   dsimp only at P

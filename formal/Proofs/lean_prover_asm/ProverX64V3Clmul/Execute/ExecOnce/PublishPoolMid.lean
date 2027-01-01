@@ -56,7 +56,7 @@ theorem publish_through_mid_pool {tp : Bool} {N : Execution (EntryTypes RunTrace
     (hsh : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem) (hT : tp = true → ∃ T, TopologyAt T m0.dmem)
     -- A representation of the witness that the calls of `execute_once` get; its program is `shimRepr`'s.
     {PR : ProgramRepr} (hPR : ∀ {d p q bl}, PR.programAt d p q bl → shimRepr.programAt d p q bl) (hpre0 : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hin0 : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0)
-    (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) {W : BitVec 64 → Prop} (hW : PoolOf W m0.dmem) :
+    (hmc : MemcpySpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) {W : BitVec 64 → Prop} (hW : PoolOf W m0.dmem) :
     Eventually (step1 Host.exe) (fun c ↦ ∃ w, AtWith k m0 w ∧ AtFirstOnce k' w.data c ∧
       ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (PR.only (· = program)) rt So σ0 H0 x program bl true c.data ∧ PoolOf W c.data.dmem ∧
       ∀ r : MachineState, r.pc = retOf c.data → rspOf r.data = rspOf c.data + 8#64 →

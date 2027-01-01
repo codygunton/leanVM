@@ -126,8 +126,8 @@ structure SetupLibc [Host] (rt : Runtime) (S : Nat) (tb e : BitVec 64) : Prop wh
   realloc : ReallocSpec rt S
   memalign : PosixMemalignSpec rt S
   free : FreeSpec rt S
-  memcpy : MemcpySpec S
-  memset : MemsetSpec S
+  memcpy : MemcpySpec rt S
+  memset : MemsetSpec rt S
   /-- With the direction flag clear at the return. -/
   bcmp : BcmpSpecDf S
   tls : TlsGetAddrSpec rt S tb

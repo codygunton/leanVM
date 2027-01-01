@@ -175,12 +175,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 
 /-- **Chunk `k`'s tops into the tree**: from `cK` after the climb's last level, `memcpy` of the tops from the
 scratch into their slots, to `cM` with the builder after chunk `k`. `hmc` is `memcpy`'s run within `Rd` and `Wr`,
-which hold its accesses at every call with the arguments `TopsArgs` (`hacc`). -/
-theorem cM_topsR {tr : MachineState → (MachineState → Prop) → Prop}
+which hold its accesses at every call with the arguments `TopsArgs` (`hacc`). `memcpy`'s runtime `rt'` fixes
+no byte that `rt` does not (`hfix`). -/
+theorem cM_topsR {tr : MachineState → (MachineState → Prop) → Prop} {rt' : Runtime}
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) {Rd Wr : BitVec 64 → Prop}
+    (hfix : ∀ p b, rt'.Fixes p b → rt.Fixes p b)
     (hmc : SpecR tr (Kraken.label! "memcpy")
-      (fun m => MemcpyPre m ∧ StackOk m Sm ∧ m.df = false ∧
+      (fun m => MemcpyPre m ∧ StackOk m Sm ∧ DataRule rt' (CopyMem Sm m) m ∧
         (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m Sm q → Rd q) ∧
         ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m Sm q → Wr q)
       (fun m m' => UpToScratch Sm MemcpyPost m m' ∧ m'.df = false))
@@ -332,7 +334,24 @@ theorem cM_topsR {tr : MachineState → (MachineState → Prop) → Prop}
   have hσ1 : RtIn rt σ0 m0 (Xa m0 st np up ups fp) σ s1.data :=
     rtIn_leaf hrt hS hX hA hregOk hm eM_ww (by decide) (got_not_frame hrt hS hA rfl (by decide))
       ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
-  refine Eventually.monoR (At2.callR hA hm hpc hmc ⟨hPc.1, hPc.2.1, hPc.2.2, hacc _ hargs⟩ rfl (B := cM) (σ := σM)
+  -- the library's fixed bytes: the runtime's at `σ`, which owns only what `σ0` did or was not data memory, so none of
+  -- the tops' slots nor the callee's stack
+  have hnot : ∀ q, σ0.own q ∨ Unm m0 q ∨ False → (m0.dmem.get? q).isSome → ¬σ0.own q → False :=
+    fun q hq hs hno => by
+      rcases hq with hq | hq | hq
+      · exact hno hq
+      · unfold Unm at hq; rw [Option.isNone_iff_eq_none.mp hq] at hs; cases hs
+      · exact hq
+  have hrule : DataRule rt (CopyMem Sm s1.data) s1.data :=
+    DataRule.of_inv (CallRule.of_sub h.2.2.1 hrsp (by decide) hPc.2.2) hσ1.1 fun q hq ho =>
+      hq.elim
+        (fun hq => by
+          rw [hrdi, hrdx] at hq
+          exact hnot q (hσ.2.2.2 q ho) (hO q hq).2.2.2.1 (hO q hq).2.2.1)
+        fun hq => by
+          obtain ⟨hs, hno⟩ := stack_ok hrt (callee_stack hrt hSm hrsp hq).1
+          exact hnot q (hσ.2.2.2 q ho) hs hno
+  refine Eventually.monoR (At2.callR hA hm hpc hmc ⟨hPc.1, hPc.2.1, hrule.weaken hfix, hacc _ hargs⟩ rfl (B := cM) (σ := σM)
     (res := []) (resM := []) (p := 3) (lim := limF) (clim := []) (cp := []) (H' := fun _ _ => False)
     (P' := PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc)
     (Rc := fun a => scratch s1.data Sm a ∨ InRange tops (32 * w) a) eM_ok ?_) fun s hs => ⟨_, hs⟩
@@ -517,7 +536,7 @@ theorem cM_topsR {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- `cM_topsR` in the plain step, from `memcpy`'s plain contract. -/
 theorem cM_tops (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpySpec Sm) {kc t : Nat}
+    (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpySpec rt Sm) {kc t : Nat}
     {g : Nat → BitVec 64} {s0 s1 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
       (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0
@@ -528,7 +547,7 @@ theorem cM_tops (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
       (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s
         (rtRel σ0.own)) s1 :=
-  cM_topsR h hS hSm (Rd := fun _ => True) (Wr := fun _ => True) (fun m hm => hmc m ⟨hm.1, hm.2.1, hm.2.2.1⟩)
+  cM_topsR h hS hSm (Rd := fun _ => True) (Wr := fun _ => True) (fun _ _ h => h) (fun m hm => hmc m ⟨hm.1, hm.2.1, hm.2.2.1⟩)
     (fun _ _ => ⟨fun _ _ => trivial, fun _ _ => trivial⟩) hA hm hc hpc
 
 end

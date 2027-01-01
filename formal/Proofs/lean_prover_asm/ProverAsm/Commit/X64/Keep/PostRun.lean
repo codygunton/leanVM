@@ -33,7 +33,7 @@ variable [Host] {k : Nat} {rt rt' : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 stop (`Stp`). -/
 theorem post_run {E : Bool → Prop} {Stp : MachineState → Prop} (hw : Weaker rt rt') (hp : Placed code k)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {lanes Sf Sm Sx : Nat}
-    (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf) (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S)
+    (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf) (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec rt Sm) (hSx : Sx + 8 ≤ S)
     (hfin : FinishSpecHIn Stp rt rt' Sx lanes (finBytes m0) E) (hJF : JFrame σ0 T sc m0 J)
     (hJE : JFree rt Sf σ0 T sc m0 J) (hJX : JFinish σ0 T sc lanes m0 msg J)
     (hJH : ∀ os i σ lines d, J os i σ lines d → HoleKept m0 d) {st : MachineState}

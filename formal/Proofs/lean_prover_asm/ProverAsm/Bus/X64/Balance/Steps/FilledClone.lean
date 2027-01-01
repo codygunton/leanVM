@@ -370,7 +370,7 @@ theorem e2204_2205 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
   have hborn : (List.range' 7 (c2205.rs.length - 7)).all c2205.born.contains = true := by decide
   have hbd : c2205.bounds = alignF ++ [] := (List.append_nil _).symm
   refine (alloc_stepB h hSr hA (List.append_nil _).symm rfl hok hl hstop rfl rfl hrs hpsB hborn hbd
-    (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ m.df = false)
+    (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ ProverAsm.Runtime.CallRule m)
     (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)
     (fun σ => hral σ) (fun _ h1 h2 => ⟨h1, by rw [hrdi]; exact hpos, ⟨3, by rw [hrsi]⟩, h2⟩) (n := (g 33).toNat) hpos
@@ -463,7 +463,7 @@ theorem e2205_2211 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     (hkp 1001 (by decide)).trans h1001⟩
 
 /-- **`memcpy(new, terms, 48 n)`** (2211 to 2212): the clone's terms `group[j + 1]`'s. -/
-theorem e2211_2212 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
+theorem e2211_2212 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2211 (BaseB rt S σ0 m0 a c2211 Q2211) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c2211 (.callTo cpy2211) lf = true) {st1 : MachineState}
@@ -1206,7 +1206,7 @@ theorem step_c2205 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 
 /-- **`memcpy`** (`c2211`): after it, at 2212, or a stop. -/
 theorem step_c2211 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
-    (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr) {g : Nat →
+    (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec rt Sr) {g : Nat →
         BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2211 (BaseB rt S σ0 m0 a c2211 Q2211) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => (∃ g,

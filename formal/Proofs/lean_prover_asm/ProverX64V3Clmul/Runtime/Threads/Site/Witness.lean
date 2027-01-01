@@ -3,12 +3,12 @@ import ProverX64V3Clmul.Runtime.Threads.Site.MemCall
 /-!
 # `MemCalls` is no vacuous hypothesis (threads)
 
-`libCalls_exist`: under `LibApart`, a `LibCalls` exists that is `MemCallIn` at `memcpy`, `memmove`, `memset` and
-`bcmp` (`MemCalls`) and `TlsCall` at `__tls_get_addr` (`TlsCalls`), and so meets `LibCalls`'s own `frame` and
-`agree`: such a call changes only its footprint, and from a memory that agrees on its footprint it does the same.
-At `__tls_get_addr` it reads the `tls_index` word's offset (RDI `+ 8`) and its return address.
+`libCalls_exist`: under `LibApart`, for any type of the library's state, a `LibCalls` exists that is `MemCallIn` at
+`memcpy`, `memmove`, `memset` and `bcmp` (`MemCalls`) and `TlsCall` at `__tls_get_addr` (`TlsCalls`), and so meets
+`LibCalls`'s own `frame` and `agree`: such a call changes only its footprint (`memCallIn_frame`), and from a memory
+that agrees on its footprint it does the same. At `__tls_get_addr` it reads the `tls_index` word's offset (RDI `+ 8`)
+and its return address. Its library owns no byte and is always in order.
 
-- `memCallIn_frame`: a call by `MemCallIn` changes only its `Wr`;
 - `memCallIn_agree`: from a memory that agrees on `memRd` and `memWr`, every return is one from the old memory with
   the same registers, agreeing on them (`copy_end` for `memcpy`, `memmove` and `memset`; `bcmp` apart): the old
   memory with the call's writes merged in (`mergeOn`).
@@ -88,25 +88,6 @@ theorem stack_in {m : MachineData} {S : Nat} (h : StackOk m S) {i : Nat} (hi : i
 
 theorem scratch_ret {m : MachineData} {S : Nat} {q : BitVec 64} (h : scratch m S q) : scratchRet m S q := by
   unfold scratch scratchRet InRange at *; omega
-
-/-! ## A call's frame -/
-
-theorem memCallIn_frame [Kraken.Labels] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
-    {P : MachineState → Prop} (h : MemCallIn rt Rd Wr st P) :
-    MemCallIn rt Rd Wr st fun st' ↦ P st' ∧ SameOutside st.data.dmem st'.data.dmem Wr := by
-  rcases h with ⟨S, h0, h1, h2, h3, h4, h5, hw, h7⟩ | ⟨S, h0, h1, h2, h4, h5, hw, h7⟩ |
-    ⟨S, h0, h1, h2, h3, h4, h5, hw, h7⟩ | ⟨S, h0, h1, h2, h4, h5, hw, h7⟩
-  · refine .inl ⟨S, h0, h1, h2, h3, h4, h5, hw, fun st' hr ↦ ⟨h7 st' hr, fun q hq ↦ ?_⟩⟩
-    obtain ⟨-, -, ⟨⟨dd, hP, hso⟩, -⟩, -⟩ := hr
-    exact (hso q fun h ↦ hq (hw q (.inr h))).trans (hP.2.2.1 q fun h ↦ hq (hw q (.inl h)))
-  · refine .inr (.inl ⟨S, h0, h1, h2, h4, h5, hw, fun st' hr ↦ ⟨h7 st' hr, fun q hq ↦ ?_⟩⟩)
-    obtain ⟨-, -, ⟨⟨dd, hP, hso⟩, -⟩, -⟩ := hr
-    exact (hso q fun h ↦ hq (hw q (.inr h))).trans (hP.2.2.1 q fun h ↦ hq (hw q (.inl h)))
-  · refine .inr (.inr (.inl ⟨S, h0, h1, h2, h3, h4, h5, hw, fun st' hr ↦ ⟨h7 st' hr, fun q hq ↦ ?_⟩⟩))
-    obtain ⟨-, -, ⟨⟨dd, hP, hso⟩, -⟩, -⟩ := hr
-    exact (hso q fun h ↦ hq (hw q (.inr h))).trans (hP.2.2.1 q fun h ↦ hq (hw q (.inl h)))
-  · refine .inr (.inr (.inr ⟨S, h0, h1, h2, h4, h5, hw, fun st' hr ↦ ⟨h7 st' hr, fun q hq ↦ ?_⟩⟩))
-    exact hr.2.2.1.2.1 q fun h ↦ hq (hw q h)
 
 /-! ## A call from a memory that agrees on its footprint -/
 
@@ -290,74 +271,133 @@ theorem memCallIn_agree {rt : Runtime} {st : MachineState} {P : MachineState →
 
 end
 
+/-! ## Memory merged on a set -/
+
+open Classical in
+/-- Some memory holds the bytes of `F` as `b` does and the others as `a` does: `a` merged with `b` on every address
+that `F` holds. -/
+theorem mergeIf_exists (a b : DataMem) (F : BitVec 64 → Prop) :
+    ∃ c : DataMem, ∀ q, c.get? q = if F q then b.get? q else a.get? q := by
+  refine ⟨mergeOn a b (((List.range (2 ^ 64)).map (BitVec.ofNat 64)).filter fun q ↦ decide (F q)), fun q ↦ ?_⟩
+  have hm : q ∈ ((List.range (2 ^ 64)).map (BitVec.ofNat 64)).filter (fun q ↦ decide (F q)) ↔ F q := by
+    rw [List.mem_filter]
+    exact ⟨fun h ↦ of_decide_eq_true h.2, fun h ↦ ⟨mem_allAddrs q, decide_eq_true h⟩⟩
+  rw [get?_mergeOn]
+  by_cases h : F q
+  · rw [ite_eq_left (hm.2 h), ite_eq_left h]
+  · rw [ite_eq_right (fun h' ↦ h (hm.1 h')), ite_eq_right h]
+
+/-- `a` with the bytes of `F` as `b` has them. A choice, so that no reduction unfolds it to the list of every
+address. -/
+noncomputable def mergeIf (a b : DataMem) (F : BitVec 64 → Prop) : DataMem := (mergeIf_exists a b F).choose
+
+theorem mergeIf_in {a b : DataMem} {F : BitVec 64 → Prop} {q : BitVec 64} (h : F q) :
+    (mergeIf a b F).get? q = b.get? q := by
+  rw [mergeIf, (mergeIf_exists a b F).choose_spec q, ite_eq_left h]
+
+theorem mergeIf_out {a b : DataMem} {F : BitVec 64 → Prop} {q : BitVec 64} (h : ¬ F q) :
+    (mergeIf a b F).get? q = a.get? q := by
+  rw [mergeIf, (mergeIf_exists a b F).choose_spec q, ite_eq_right h]
+
 /-! ## The witness -/
 
 open Classical in
-/-- The library's calls: `MemCallIn` at the memory functions, `TlsCall` elsewhere. -/
-noncomputable def wCall [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (st : MachineState) (P : MachineState → Prop) :
-    Prop :=
-  if MemPc st.pc then MemCallIn rt (memRd rt st) (memWr rt st) st P else TlsCall tb st P
+/-- The library's calls, its bytes `own`: `MemCallIn` at the memory functions, `TlsCall` elsewhere. -/
+noncomputable def wCall [Kraken.Labels] (rt : Runtime) (own : BitVec 64 → Prop) (tb : BitVec 64) (st : MachineState)
+    (P : MachineState → Prop) : Prop :=
+  if MemPc st.pc then MemCallIn rt (memRd rt st) (memWr rt st) st P else TlsCall rt own tb st P
 
 open Classical in
-/-- Their reads: `memRd`, or the `tls_index` word's offset and the return address. -/
+/-- Their reads: `memRd`, or `__tls_get_addr`'s (`libRd`, the `tls_index` named). -/
 noncomputable def wRd [Kraken.Labels] (rt : Runtime) (st : MachineState) (q : BitVec 64) : Prop :=
-  if MemPc st.pc then memRd rt st q else InRange (reg st.data .rdi + 8#64) 8 q ∨ InRange (rspOf st.data) 8 q
+  if MemPc st.pc then memRd rt st q else libRd rt (fun m ↦ InRange (reg m .rdi) 16) st.data q
 
 open Classical in
-/-- Their writes: `memWr`, or none. -/
+/-- Their writes: `memWr`, or `__tls_get_addr`'s (`libWr`, no footprint of the caller's). -/
 noncomputable def wWr [Kraken.Labels] (rt : Runtime) (st : MachineState) (q : BitVec 64) : Prop :=
-  if MemPc st.pc then memWr rt st q else False
+  if MemPc st.pc then memWr rt st q else libWr rt (fun _ _ ↦ False) st.data q
 
 section
 variable [Kraken.Labels]
 
-theorem w_frame (rt : Runtime) (tb : BitVec 64) (st : MachineState) (P : MachineState → Prop) (h : wCall rt tb st P) :
-    wCall rt tb st fun st' ↦ P st' ∧ SameOutside st.data.dmem st'.data.dmem (wWr rt st) := by
+theorem w_frame (rt : Runtime) (own : BitVec 64 → Prop) (tb : BitVec 64) (st : MachineState)
+    (P : MachineState → Prop) (h : wCall rt own tb st P) :
+    wCall rt own tb st fun st' ↦ P st' ∧ SameOutside st.data.dmem st'.data.dmem (fun q ↦ wWr rt st q ∨ own q) := by
   by_cases hm : MemPc st.pc
-  · have hw : wWr rt st = memWr rt st := funext fun q ↦ by simp only [wWr, hm, ite_true]
-    rw [hw]
-    simp only [wCall, hm, ite_true] at h ⊢
-    exact memCallIn_frame h
-  · simp only [wCall, hm, ite_false] at h ⊢
-    exact ⟨h.1, fun st' hr ↦ ⟨h.2 st' hr, fun q _ ↦ by rw [hr.2.2.2]⟩⟩
+  · simp only [wCall, wWr, hm, ite_true] at h ⊢
+    exact memCallIn_mono (fun _ hs ↦ ⟨hs.1, fun q hq ↦ hs.2 q fun hw ↦ hq (.inl hw)⟩) (memCallIn_frame h)
+  · simp only [wCall, wWr, hm, ite_false] at h ⊢
+    exact ⟨h.1, fun st' hr ↦ ⟨h.2 st' hr, fun q hq ↦
+      hr.2.2.2 q fun hs ↦ hq (hs.elim (fun h ↦ .inl (.inl h)) .inr)⟩⟩
 
-theorem w_agree (rt : Runtime) (tb : BitVec 64) (st : MachineState) (P : MachineState → Prop) (d : DataMem)
-    (h : wCall rt tb st P) (hag : ∀ q, wRd rt st q ∨ wWr rt st q → st.data.dmem.get? q = d.get? q) :
-    wCall rt tb ⟨{ st.data with dmem := d }, st.pc⟩ fun st' ↦ ∃ s₁, P s₁ ∧ st'.pc = s₁.pc ∧
+omit [Kraken.Labels] in
+/-- The return address's bytes are of the call's stack, at any budget. -/
+theorem slot_any {m : MachineData} {S j : Nat} (hj : j < 8) : scratchRet m S (rspOf m + BitVec.ofNat 64 j) := by
+  unfold scratchRet InRange
+  have e : rspOf m + BitVec.ofNat 64 j - (rspOf m - BitVec.ofNat 64 S) = BitVec.ofNat 64 S + BitVec.ofNat 64 j := by
+    bv_omega
+  rw [e, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+  have h1 := Nat.mod_le (S % 2 ^ 64 + j % 2 ^ 64) (2 ^ 64)
+  have h2 := Nat.mod_le S (2 ^ 64)
+  have h3 := Nat.mod_le j (2 ^ 64)
+  omega
+
+theorem w_agree (rt : Runtime) (own : BitVec 64 → Prop) (tb : BitVec 64) (st : MachineState)
+    (P : MachineState → Prop) (d : DataMem) (h : wCall rt own tb st P)
+    (hag : ∀ q, wRd rt st q ∨ wWr rt st q → st.data.dmem.get? q = d.get? q) :
+    wCall rt own tb ⟨{ st.data with dmem := d }, st.pc⟩ fun st' ↦ ∃ s₁, P s₁ ∧ st'.pc = s₁.pc ∧
       st'.data = { s₁.data with dmem := st'.data.dmem } ∧
       ∀ q, wRd rt st q ∨ wWr rt st q → s₁.data.dmem.get? q = st'.data.dmem.get? q := by
   by_cases hm : MemPc st.pc
   · simp only [wCall, wRd, wWr, hm, ite_true] at h hag ⊢
     exact memCallIn_agree (st := st) h hag
-  · simp only [wCall, wRd, wWr, hm, ite_false, or_false] at h hag ⊢
+  · simp only [wCall, wRd, wWr, hm, ite_false] at h hag ⊢
     have hslot : ∀ j < 8, st.data.dmem.get? (rspOf st.data + BitVec.ofNat 64 j) =
-        d.get? (rspOf st.data + BitVec.ofNat 64 j) := fun j hj ↦ hag _ (.inr (inRange_add hj (by decide)))
+        d.get? (rspOf st.data + BitVec.ofNat 64 j) := fun j hj ↦ hag _ (.inl (.inl (slot_any hj)))
     have hidx : ∀ j < 8, st.data.dmem.get? (reg st.data .rdi + 8#64 + BitVec.ofNat 64 j) =
-        d.get? (reg st.data .rdi + 8#64 + BitVec.ofNat 64 j) := fun j hj ↦ hag _ (.inl (inRange_add hj (by decide)))
-    refine ⟨h.1, fun st' hr ↦ ⟨⟨{ st'.data with dmem := st.data.dmem }, st'.pc⟩, h.2 _ ⟨?_, hr.2.1, ?_, rfl⟩, rfl,
-      rfl, fun q hq ↦ ?_⟩⟩
+        d.get? (reg st.data .rdi + 8#64 + BitVec.ofNat 64 j) := fun j hj ↦ hag _ (.inl (.inr (by
+          rw [BitVec.add_assoc, show (8#64 : BitVec 64) + BitVec.ofNat 64 j = BitVec.ofNat 64 (8 + j) by
+            apply BitVec.eq_of_toNat_eq; simp]
+          exact inRange_add (by omega) (by decide))))
+    let X : BitVec 64 → Prop := fun q ↦ scratch st.data rt.budget q ∨ own q
+    refine ⟨h.1, fun st' hr ↦ ⟨⟨{ st'.data with dmem := mergeIf st.data.dmem st'.data.dmem X }, st'.pc⟩,
+      h.2 _ ⟨?_, hr.2.1, ⟨?_, fun q hq ↦ ?_⟩⟩, rfl, rfl, fun q hq ↦ ?_⟩⟩
     · exact hr.1.trans (ProverX64V3Clmul.Runtime.retOf_congr rfl fun j hj ↦ (hslot j hj).symm)
     · show reg st'.data .rax = _
       rw [hr.2.2.1, wordOf_congr (d' := st.data.dmem) fun i hi ↦ (hidx i hi).symm]
-    · show st.data.dmem.get? q = st'.data.dmem.get? q
-      rw [hr.2.2.2]
-      exact hag q hq
+    · exact mergeIf_out hq
+    · by_cases hx : X q
+      · exact mergeIf_in hx
+      · rw [mergeIf_out hx, hag q hq]
+        exact (hr.2.2.2 q hx).symm
 
-/-- **The library's calls exist**: under `LibApart`, some `LibCalls` is `MemCallIn` at the memory functions
-(`MemCalls`) and `TlsCall` at `__tls_get_addr` (`TlsCalls`), where it reads the `tls_index` word's offset and the
-return address. -/
-theorem libCalls_exist (hA : LibApart) (rt : Runtime) :
-    ∃ C : LibCalls, MemCalls rt C ∧ TlsCalls C ∧ ∀ tb st, st.pc = Kraken.label! "__tls_get_addr@PLT" →
-      ∀ q, InRange (reg st.data .rdi + 8#64) 8 q ∨ InRange (rspOf st.data) 8 q → C.rd tb st q := by
+theorem w_mono (rt : Runtime) (own : BitVec 64 → Prop) (tb : BitVec 64) (st : MachineState) {P Q : MachineState → Prop}
+    (hPQ : ∀ s, P s → Q s) (h : wCall rt own tb st P) : wCall rt own tb st Q := by
+  by_cases hm : MemPc st.pc
+  · simp only [wCall, hm, ite_true] at h ⊢
+    exact memCallIn_mono hPQ h
+  · simp only [wCall, hm, ite_false] at h ⊢
+    exact ⟨h.1, fun st' hr ↦ hPQ _ (h.2 st' hr)⟩
+
+/-- **The library's calls exist**: under `LibApart`, for any type `G` of the library's state, some `LibCalls G` is
+`MemCallIn` at the memory functions (`MemCalls`) and `TlsCall` at `__tls_get_addr` (`TlsCalls`). -/
+theorem libCalls_exist (hA : LibApart) (rt : Runtime) (G : Type) : ∃ C : LibCalls G, MemCalls rt C ∧ TlsCalls rt C := by
   have htls : ∀ (st : MachineState), st.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ MemPc st.pc :=
     fun st h hm ↦ hA.ne.2.2.2.2.2.2 _ hm h
-  refine ⟨⟨wCall rt, fun _ ↦ wRd rt, fun _ ↦ wWr rt, fun _ ↦ False, w_frame rt, w_agree rt⟩,
-    fun tb st hm ↦ ⟨?_, ?_, fun P ↦ ?_⟩, fun tb st P h ↦ ?_, fun tb st h q hq ↦ ?_⟩
+  refine ⟨⟨fun tb g st P ↦ wCall rt (fun _ ↦ False) tb st (P g), fun _ _ ↦ wRd rt, fun _ _ ↦ wWr rt,
+    fun _ _ ↦ False, fun _ ↦ True,
+    fun tb _ st _ h ↦ w_mono rt _ tb st (fun _ hs ↦ ⟨hs, fun _ ↦ trivial⟩) h,
+    fun tb g st _ _ hPQ h ↦ w_mono rt _ tb st (hPQ g) h,
+    fun tb _ st _ h ↦ w_mono rt _ tb st (fun _ hs ↦ ⟨hs.1, fun q hq ↦ hs.2 q fun h ↦
+      hq (h.elim .inl False.elim)⟩) (w_frame rt _ tb st _ h),
+    fun tb g st P d h hag ↦ w_agree rt _ tb st (P g) d h hag, fun _ _ _ ↦ true⟩,
+    fun tb g st hm ↦ ⟨?_, ?_, fun P ↦ ?_, rfl⟩, fun tb g st h ↦ ⟨?_, ?_, fun P ↦ ?_⟩⟩
   · funext q; simp only [wRd, hm, ite_true]
   · funext q; simp only [wWr, hm, ite_true]
   · simp only [wCall, hm, ite_true]
+  · funext q; simp only [wRd, htls st h, ite_false]
+  · funext q; simp only [wWr, htls st h, ite_false]
   · simp only [wCall, htls st h, ite_false]
-  · simp only [wRd, htls st h, ite_false]; exact hq
 
 end
 

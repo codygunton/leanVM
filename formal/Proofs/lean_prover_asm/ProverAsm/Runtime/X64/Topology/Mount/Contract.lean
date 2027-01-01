@@ -56,7 +56,7 @@ structure MountDeps [Host] (rt : Runtime) (S : Nat) (tb e : BitVec 64) : Prop wh
   close : CloseSpec rt S
   malloc : MallocSpec rt S
   free : FreeSpec rt S
-  memcpy : MemcpySpec S
+  memcpy : MemcpySpec rt S
   bcmp : BcmpSpecDf S
   /-- Pinned code. -/
   opens : OpenCSpec rt S tb

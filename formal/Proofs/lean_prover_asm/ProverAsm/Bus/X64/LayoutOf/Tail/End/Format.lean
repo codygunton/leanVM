@@ -26,13 +26,13 @@ variable [Host] {rt : Runtime} {S Sr Sc : Nat}
 
 /-- **`tables()` meets `TablesImageSpec`**: `Sr` bytes of stack for the runtime's functions. -/
 theorem tablesImage_spec (P : PlacedT) (hL : LayoutLinked) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr)
-    (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr) (hcpy : MemcpySpec Sr) (hmov : MemmoveSpec Sr)
+    (hfree : FreeSpec rt Sr) (hset : MemsetSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmov : MemmoveSpec rt Sr)
     (hr : 176 ≤ Sr) (h1 : 2 * Sr + 4704 ≤ Sc) : TablesImageSpec rt Sc :=
   tablesImageSpec_of hL (tablesI P hmal hre hfree hset hcpy hmov hr h1)
 
 /-- **`tables()` with one kind of stop**, a failed allocation's entry. -/
 theorem tablesImage_alloc (P : PlacedT) (hL : LayoutLinked) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr)
-    (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr) (hcpy : MemcpySpec Sr) (hmov : MemmoveSpec Sr)
+    (hfree : FreeSpec rt Sr) (hset : MemsetSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmov : MemmoveSpec rt Sr)
     (hr : 176 ≤ Sr) (h1 : 2 * Sr + 4704 ≤ Sc) : TablesImageTo AllocStop rt Sc :=
   tablesImageTo_of hL (tablesTo P hmal hre hfree hset hcpy hmov hr h1)
 
@@ -41,7 +41,7 @@ is at the entry of a failed allocation. `Sr`
 bytes of stack for the runtime's functions. For `1280 ≤ Sr ≤ 17424`, `Sr + 23040` bytes are sufficient. -/
 theorem layoutOf_alloc {k : Nat} (hp : Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k) (P : PlacedL)
     (Q : PlacedT) (hL : LayoutLinked) (hmal : MallocSpec rt Sr) (hcal : CallocSpec rt Sr) (hre : ReallocSpec rt Sr)
-    (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr) (hcpy : MemcpySpec Sr) (hmov : MemmoveSpec Sr)
+    (hfree : FreeSpec rt Sr) (hset : MemsetSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmov : MemmoveSpec rt Sr)
     (hr : 176 ≤ Sr) (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S) :
     LayoutOfAllocSpec rt S :=
   layoutOf_format' (Sc := S - 912) hp P hmal hcal hre hfree hcpy hmov (fun _ h ↦ h)
@@ -54,7 +54,7 @@ a call of `tables()` that the run makes (`LayoutCause`). `Sr` bytes of stack for
 `1280 ≤ Sr ≤ 17424`, `Sr + 23040` bytes are sufficient. -/
 theorem layoutOf_spec {k : Nat} (hp : Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k) (P : PlacedL)
     (Q : PlacedT) (hL : LayoutLinked) (hmal : MallocSpec rt Sr) (hcal : CallocSpec rt Sr) (hre : ReallocSpec rt Sr)
-    (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr) (hcpy : MemcpySpec Sr) (hmov : MemmoveSpec Sr)
+    (hfree : FreeSpec rt Sr) (hset : MemsetSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmov : MemmoveSpec rt Sr)
     (hr : 176 ≤ Sr) (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S) : LayoutOfRun rt S :=
   (layoutOf_alloc hp P Q hL hmal hcal hre hfree hset hcpy hmov hr h1 h2 h3).run
 

@@ -475,7 +475,7 @@ theorem e2596_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) 
     (by decide +kernel) ⟨fun st1 h1 ↦ .done _ (.of_call .siblings hp h1.pc (one_ne ((h1.hm.regs .rdi (.reg .r12) rfl).trans h12))), trivial⟩
 
 /-- **The key's block and its copy**, from `2420`: `n` bytes of the file's string. -/
-theorem e2420_run (hp : NativeRustcX64.Placed code k) (hal : RustAllocSpec rt S') (hmc : MemcpySpec S') (he : Ent rt S σ0 tb m0)
+theorem e2420_run (hp : NativeRustcX64.Placed code k) (hal : RustAllocSpec rt S') (hmc : MemcpySpec rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) {c' p' : BitVec 64}
     (h : Cp rt S σ0 tb R m0 P i (bufBlk p' c'.toNat) [(16, c'), (248, p')] st.data) {j : Nat}
     (hax : reg st.data .rax = p' + BitVec.ofNat 64 j) (hj : j + (reg st.data .rdx).toNat ≤ c'.toNat)

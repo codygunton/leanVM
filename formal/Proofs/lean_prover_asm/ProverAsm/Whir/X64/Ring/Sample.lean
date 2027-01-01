@@ -199,7 +199,7 @@ theorem PC.keep (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc spo
     (hrtW : ∀ σ, RtF rt σ0 0 sc m0 σ d → RtF rt σ0 0 sc m0 σ d') : PC rt σ0 sc m0 sHat point g d' := by
   have hpsA := ps_apart h hS
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   obtain ⟨⟨⟨⟨-, hbase, h0, hal, σ1, hrt, hfr, hxs⟩, hcp⟩, hcase⟩, hst⟩ := hP
   have hrt' := hrtW σ1 hrt
   have hlenB : (sHat.flatMap E.toBytes).length = 1536 := by
@@ -232,7 +232,7 @@ theorem ps_not_frag (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc
     (hS : 8 ≤ S) : ∀ i < 240, ¬ InFrag m0 18008 (openRingLoc.ps m0 + BitVec.ofNat 64 i) := fun i hi hf => by
   have hpsA := ps_apart h hS
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   rw [hF.inFrag_iff, toNat_add_ofNat _ _ (by have := hpsA.2.1; omega)] at hf
   have := hpsA.1
   omega
@@ -244,7 +244,7 @@ theorem rc_off (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc spon
   obtain ⟨hF', hP, hN, hB⟩ := rc_apart h hS
   have hpsA := ps_apart h hS
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   have hS0 := hRt.1.1
   have hsub := Fragment.sub_toNat hS0
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
@@ -271,7 +271,7 @@ theorem inLim_fp (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sp
     (InFrag m0 18008 a ∧ a.toNat < (rspOf m0).toNat + 10280) ∨ InRange (openRingLoc.ps m0) 240 a := by
   have hpsA := ps_apart h hS
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   obtain ⟨q, hq, b', sz, hb', h1, h2⟩ := ha
   rcases hl q hq with ⟨h0, hle⟩ | ⟨h4, hle⟩
@@ -298,7 +298,7 @@ theorem sampleW_rt (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc 
     ¬ σ.own a ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i := by
   have hpsA := ps_apart h hS
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   rcases ha with hf | hp
   · exact ⟨hF.not_own hRt.1 hS (X := fun _ => False) (fun _ h => h.elim)
       (fun a h => (hσ a h).elim .inl fun u => .inr (.inl u)) hf,
@@ -359,7 +359,7 @@ theorem dC_call (hp : Placed code k)
   have hpsA := ps_apart h hS8
   have hrcA := rc_apart h hS8
   obtain ⟨hRt, h16, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := id h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   have hstk : StackOk m0 S := hRt.1
   have hS0 := hstk.1
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
@@ -574,7 +574,7 @@ theorem rC_step (hp : Placed code k)
       (fun _ _ => False) (dC (j + 1)) (PD rt σ0 sc m0 sHat point sponge (j + 1)) g' st' (rtRel σ0.own)) st := by
   have hpsA := ps_apart h hS8
   obtain ⟨hRt, h16, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := id h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
   obtain ⟨⟨hPC, hfs, hgr, hlimbs, hrc⟩, htag⟩ := hA.p
@@ -686,7 +686,7 @@ theorem cE_step (hp : Placed code k)
   have hpsA := ps_apart h hS8
   obtain ⟨hfs, hrc⟩ := entry_mem h hS8 hA
   obtain ⟨hRt, h16, -, -, -, -, hst0, -, -, -, -, -, hF, -⟩ := id h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
   have hPC := hA.p
@@ -907,7 +907,7 @@ theorem ps_not_stack (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLo
 sample's return to `cA` with `Sr + 8 ≤ S` bytes of stack. -/
 theorem rC15_call (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
-    (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
+    (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (rC 15)
       (PR rt σ0 sc m0 sHat point sponge 15) g st (rtRel σ0.own)) :
@@ -918,7 +918,7 @@ theorem rC15_call (hp : Placed code k)
   have hps_nf := ps_not_frag h hS8
   have hps_ns := ps_not_stack h hS8
   obtain ⟨hRt, h16, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := id h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   have hstk : StackOk m0 S := hRt.1
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1

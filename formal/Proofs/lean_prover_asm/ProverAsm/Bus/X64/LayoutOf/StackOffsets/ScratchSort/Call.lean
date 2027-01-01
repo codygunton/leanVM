@@ -484,8 +484,8 @@ or the scratch (`s` any address when `ys` is empty), apart, to the cut after the
 born regions (`clim`,
 in `v` and the scratch). After it, `t` holds `ys`, and every other byte of `v`, the scratch and the
 frame is as at the call. -/
-theorem memcpy_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
-    (hcpy : MemcpySpec (S - F)) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+theorem memcpy_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hF16 : F % 16 = 0)
+    (hcpy : MemcpySpec rt (S - F)) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState}
     (hA : At2 k m0 F (Out F σ S m0) (Hv m0) A (Pq F rt σ S m0 A Q) g st (rtRel σ.own))
     (hcA : FrameCut F A) (hcB : FrameCut F B) (hdB : (0, 0, F) ∈ B.dirty) (hbd : B.bounds = [])
@@ -540,9 +540,17 @@ theorem memcpy_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
     rw [hrdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h8w]
   have hdV : ∀ a, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat a → VS m0 a := fun a ha => by
     rw [hrdi, hn] at ha; exact InVS.vs hb ht ha
-  have hpc' : MemcpyPre st1.data ∧ StackOk st1.data (S - F) ∧ st1.data.df = false := by
+  -- the library's fixed bytes: the runtime's at `σ`, none in `t` or the callee's stack
+  have hrule : DataRule rt (CopyMem (S - F) st1.data) st1.data :=
+    ProverAsm.Runtime.DataRule.of_inv (ProverAsm.Runtime.CallRule.sub hb.2.2.2.2.2.2.1 hrsp1 hF16 hdf1) hrt.2.1 fun q hq => hq.elim
+      (fun hq => by
+        rw [hrdi, hn] at hq
+        obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
+        exact hto' j hj)
+      (hrt.2.2.2.1 q)
+  have hpc' : MemcpyPre st1.data ∧ StackOk st1.data (S - F) ∧ DataRule rt (CopyMem (S - F) st1.data) st1.data := by
     refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hrt.1 (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩,
-      hrt.1, hdf1⟩
+      hrt.1, hrule⟩
     · rw [hrdi, hn]; exact fun i hi => hk01.getRt (hto' i hi) (htm i hi)
     · rw [hrsi, hn]; exact fun i hi => hk01.getRt (hso' i hi) (hsm i hi)
     · rw [hrdi, hn]; unfold NoWrap; omega
@@ -554,7 +562,7 @@ theorem memcpy_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
       rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by have := hb.stack.1; omega)] at hto
       omega
   refine call_at hb hS hS' hA hcA hcB hdB hbd hm hrsp1 hpc
-    (Pc := fun m ↦ MemcpyPre m ∧ StackOk m (S - F) ∧ m.df = false)
+    (Pc := fun m ↦ MemcpyPre m ∧ StackOk m (S - F) ∧ DataRule rt (CopyMem (S - F) m) m)
     (Qc := fun m m' ↦ UpToScratch (S - F) MemcpyPost m m' ∧ m'.df = false)
     (fun m h => (hcpy m h).mono fun _ h => .inl h) hpc' hi hok
     (G := InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat) hdV

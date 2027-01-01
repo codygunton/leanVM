@@ -72,7 +72,7 @@ theorem n_eq : c.n = 137 := by
   rfl
 
 omit [Host] he hS hp in
-theorem offsOk : OffsOk O c := ⟨by rw [n_eq hk]; rfl, by decide, by rw [hk]; rfl, by rw [hk]; rfl⟩
+theorem offsOk : OffsOk O c := ⟨by rw [n_eq hk]; rfl, by decide, by rw [hk]; rfl, by rw [hk]; rfl, by decide⟩
 
 omit he hS hk hp in
 /-- Region `0` at a cut with the head's regions: the frame. -/
@@ -328,7 +328,7 @@ theorem shapeH {i ret : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {
   ⟨rfl, rfl, rfl, hd⟩
 
 /-- **The last turn of the windows' checks and the array's copy**: the copy's return, the array at `80`. -/
-theorem toM1 {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) {g : Nat → BitVec 64} {st : MachineState}
+theorem toM1 {rt : Runtime} {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec rt Sr) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) (cK 136) (KP c 136) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cM1
       (M1P c) g' st') st := by
@@ -487,7 +487,7 @@ theorem pChain (hall : ∀ i < 136, pOk i = true) : ∀ m i, i + m = 136 → ∀
     · exact ih (i + 1) (by omega) g1 st1 h1
 
 /-- **The padding block's last turn and its copy**: the copy's return, the block at `37344`. -/
-theorem toM2 {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) {g : Nat → BitVec 64} {st : MachineState}
+theorem toM2 {rt : Runtime} {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec rt Sr) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) (cP 136) (PP c 136) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cM2
       (M2P c) g' st') st := by

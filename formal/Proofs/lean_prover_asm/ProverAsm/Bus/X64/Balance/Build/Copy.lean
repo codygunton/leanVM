@@ -74,7 +74,7 @@ none of `XA`) with `BaseE XA A Q`, returning to `c.B` (regions `rsF`, no aliases
 (RDI, RDX bytes) within a block of `L`, the source (RSI) mapped, not wrapping and apart from
 it; at `c.B` with `BaseE [] c.B Q'`, given `Q'` after the return, the blocks' bytes outside the destination kept and
 the destination holding the source's bytes. -/
-theorem memcpy_stepE (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
+theorem memcpy_stepE (hcpy : MemcpySpec rt Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     {A : Cut2} {XA : List Nat} {Q Q' : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (BaseE rt S σ0 m0 a XA A Q) g st (rtRel σ0.own))
@@ -129,9 +129,15 @@ theorem memcpy_stepE (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0) (h
     show d.toNat + n ≤ _ ∨ _ + 8 ≤ d.toNat
     omega
   have he : callEntry (A.envAt k g st.data) lf.stop = some (Kraken.Labels.label! "memcpy") := by rw [hstop]; rfl
+  -- The library's fixed bytes: the runtime's at `σ`, none of them in the block or the callee's stack.
+  have hrp := callee_rtPre h.toBalanceEntry hSr hrsp1 hs1.2.1 hs1.1
+  have hrule : ProverAsm.Runtime.DataRule rt (ProverAsm.Runtime.CopyMem Sr st1.data) st1.data :=
+    ProverAsm.Runtime.DataRule.of_inv
+      (ProverAsm.Runtime.CallRule.of_sub h.toBalanceEntry.align hrsp1 (by decide) hPc.2.2) hrp.2.1
+      fun q hq => hq.elim (fun hq => (blk_byte hs1.2.2.1 (hin q hq)).2.1) (hrp.2.2.2.1 q)
   refine (Balance.At2.callStep (Stp := fun _ => False) hA hok hl he
     (Qc := fun m m' => UpToScratch Sr MemcpyPost m m' ∧ m'.df = false)
-    (fun m hm => (hcpy m hm).mono fun _ h => .inl h) hPc
+    (fun m hm => (hcpy m hm).mono fun _ h => .inl h) ⟨hPc.1, hPc.2.1, hrule⟩
     (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRange d n q ∨ (st1.data.dmem.get? q).isNone)
     (H' := Hp σ0 m0) (P' := BaseE rt S σ0 m0 a [] c.B Q') (fun _ _ h => .inl h) fun st2 hq2 => ?_).mono
     fun _ h => h.resolve_right id
@@ -272,7 +278,7 @@ def QPA (a : BalanceArgs) : RtState → List (BitVec 64 × Nat) → (Nat → Bit
   fun _ L g _ => PA a L g
 
 /-- **The columns' `memcpy`** (871 to 880). -/
-theorem e871 (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
+theorem e871 (hcpy : MemcpySpec rt Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c871 (BaseE rt S σ0 m0 a [] c871 (WQ a (Q871 a))) g st
       (rtRel σ0.own))
@@ -350,7 +356,7 @@ theorem e871 (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr 
           omega)⟩
 
 /-- **The publics' `memcpy`** (880 to 888), or none (`16 · 0` bytes, an edge). -/
-theorem e880 (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
+theorem e880 (hcpy : MemcpySpec rt Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c880 (BaseE rt S σ0 m0 a [] c880 (WQ a (Q880 a))) g st
       (rtRel σ0.own))
@@ -547,7 +553,7 @@ theorem e888 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → Bit
       (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
 
 /-- **The columns' block** (`c871`): a stop (null), or after the columns' `memcpy` at `c880`. -/
-theorem step_c871 (hp : Placed code k) (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0)
+theorem step_c871 (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (h : BalanceInputs rt S σ0 a m0)
     (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c871 (BaseE rt S σ0 m0 a [] c871 (WQ a (Q871 a))) g st
       (rtRel σ0.own)) :
@@ -567,7 +573,7 @@ theorem step_c871 (hp : Placed code k) (hcpy : MemcpySpec Sr) (h : BalanceInputs
      fun st1 hl => (e871 hcpy h hSr hA h2 hc hl rfl).mono fun _ h => .inr h, trivial⟩
 
 /-- **After the columns' `memcpy`** (`c880`): after the publics' `memcpy`, at `c888`. -/
-theorem step_c880 (hp : Placed code k) (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0)
+theorem step_c880 (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (h : BalanceInputs rt S σ0 a m0)
     (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c880 (BaseE rt S σ0 m0 a [] c880 (WQ a (Q880 a))) g st
       (rtRel σ0.own)) :

@@ -27,7 +27,7 @@ theorem setupsEnd_known (hr : Trace r) (B : ProveLibraryDf b.rt b.S Sw So tb cel
     -- `POOL`'s setup: few threads at each entry of it on `r`, its placed code, its stack in the library's, and the contracts of what it calls. `W`: the ends of a new thread's start.
     (hfew : ∀ p T, (r p).pc = Kraken.label! poolInitLabel → TopologyAt T (r p).data.dmem → T < threadCap) (hb : initStack Sp ≤ b.rt.budget) (hp0 : Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hloop : LoopPlaced kl) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal b.rt Sp S0 off A K St lib W)
-    (hS : S0 + 400 ≤ Sp) (hS' : 416 ≤ Sp) (hmal : MallocSpec b.rt S0) (hre : ReallocSpec b.rt S0) (hpos : PosixMemalignSpec b.rt Sp) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec b.rt S0)
+    (hS : S0 + 400 ≤ Sp) (hS' : 416 ≤ Sp) (hmal : MallocSpec b.rt S0) (hre : ReallocSpec b.rt S0) (hpos : PosixMemalignSpec b.rt Sp) (hmc : MemcpySpec b.rt S0) (hcxa : CxaThreadAtexitSpec b.rt S0)
     (htls : TlsGetAddrSpec b.rt Sp tb) (hplt : PltJmp "__tls_get_addr") : SetupsEnd (OrOff (TopoOwn r b.rt tb) r) (OrOff (SetupEndOn kl W b.rt tb off r) r) b.rt tb off :=
   ⟨(setupsEnd_run hr B).topo, fun hS'' _ _ ↦ (poolInitIn_on hr hfew hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt).up hS''⟩
 

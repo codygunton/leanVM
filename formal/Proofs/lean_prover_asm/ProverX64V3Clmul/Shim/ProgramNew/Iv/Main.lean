@@ -23,7 +23,7 @@ set_option Elab.async false
 
 /-- **The IV phase**, given its callees' contracts with `Sc` bytes of stack. -/
 theorem iv_step [Host] {rt : Runtime} {S Sc : Nat} (hra : RustAllocSpec rt Sc)
-    (hmc : MemcpySpec Sc) (hkh : KeccakHashSpec rt Sc) (hfree : FreeSpec rt Sc)
+    (hmc : MemcpySpec rt Sc) (hkh : KeccakHashSpec rt Sc) (hfree : FreeSpec rt Sc)
     (hS : Sc + fsz ≤ S) : IvStep rt S := by
   intro r hr g st hA
   have hp := hr.1

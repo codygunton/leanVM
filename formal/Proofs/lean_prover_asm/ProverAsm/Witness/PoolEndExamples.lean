@@ -243,7 +243,7 @@ theorem create_refused (hc : Placed createCode kc) (h : ClosurePre rt Sc σ c P 
 
 /-- **One turn of the thread loop on the runs from `s0`**: it goes on with one thread more, or it comes to one of these ends. -/
 theorem refused_turn (hp : LoopPlaced k) (hc : Placed createCode kc) (hlibc : SpawnLibc rt refAttrs Sc) (hge : X64.EnvLookup.Closure.GetenvUnsetSpec minStackKey rt S0)
-    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (hln : CxaThreadAtexitLinked) (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m) :
     SpawnTurnAt rt Sc off k tb (fun st ↦ (CreateRefused k s0 st ∨ LeftOpen k s0 st) ∨ ¬ Runs Host.exe s0 st) σ c P T m p wp := by
   intro i h1 h2 σ1 tbs st hpc hi

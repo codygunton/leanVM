@@ -44,7 +44,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {sizes xs
 /-- **From `cp`**: the shorter run copied into the scratch (`mc`), or, the left run empty, the merge
 done. -/
 theorem cp_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
-    (hcpy : MemcpySpec (S - 816)) {g : Nat → BitVec 64} {st : MachineState}
+    (hcpy : MemcpySpec rt (S - 816)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 sizes xs eager c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mc (Pq rt σ S m0 mc (PMc m0 sizes xs eager c)) g' st (rtRel σ.own) ∧
@@ -142,7 +142,7 @@ theorem cp_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S
         simp only at this
         omega
       refine Eventually.mono (ScratchSort.memcpy_at (Q' := fun g' d => PMc m0 sizes xs eager c g' d ∧ KeepM g g')
-        hb hS hcpy hA frameCut_cp frameCut_mc (by decide) rfl hm hrsp
+        hb hS (by decide) hcpy hA frameCut_cp frameCut_mc (by decide) rfl hm hrsp
         hpc rfl okCpMc (fun r _ _ _ hr => by cases hr) (fun a h => by cases h with | intro q hq => cases hq.1)
         (.inr (.inl hsW)) (.inr htW) hst'
         (by show s.data.regs.get64 .rdi = _; rw [hm.regs .rdi _ hrdi]; exact hA.fixed.regs .rdx) hrsi'

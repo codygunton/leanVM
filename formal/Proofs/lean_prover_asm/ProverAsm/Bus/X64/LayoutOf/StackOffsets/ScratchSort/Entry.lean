@@ -88,7 +88,7 @@ theorem entry_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S) :
     (entryGot_words (rest := []) (syms := ["memcpy"]) (ret := 0)
       (fun _ hl _ hi => hgot.byte hl hi))
     (fun r b n hr i hi => (hfr r (Nat.zero_le _) b n hr).2.2.2.1 (by rw [entry_born]; simp) i hi)
-    ⟨hb.2.2.2.2.2.2.1, hb.1.2.1, hreg, hba, g0_18⟩
+    ⟨hb.2.2.2.2.2.2.1.df, hb.1.2.1, hreg, hba, g0_18⟩
 
 /-- **`v`'s and the scratch's bytes across a leaf** from a cut with no born region. -/
 theorem vs_leaf (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {A : Cut2}

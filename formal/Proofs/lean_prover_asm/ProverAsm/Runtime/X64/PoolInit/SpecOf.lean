@@ -43,7 +43,7 @@ theorem _root_.ProverX64V3Clmul.DispKit.PoolInitEnds.spec {S : Nat} (h : PoolIni
 
 /-- **One turn of the thread loop on the runs from `s0`**, its ends those of `PoolInitEnd`. -/
 theorem spawnTurn_named_ends (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib StartRefused) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
-    (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0) (hln : CxaThreadAtexitLinked) :
+    (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0) (hln : CxaThreadAtexitLinked) :
     SpawnTurnOr rt Sc off k tb (fun st ↦ PoolInitEnd s0 st ∨ ¬ Runs Host.exe s0 st) := fun σ c P T m p wp h hs ↦
   spawnTurn_known_at hp H (fun _ h ↦ .inl (.alloc h))
     (fun c h1 h2 ↦ (Classical.em (Runs Host.exe s0 c)).imp (fun hr _ h ↦ .inl (.start hp.closure ⟨reaches_of_runs hr, h1, h2⟩ h)) .inr)
@@ -60,7 +60,7 @@ theorem spawnTurn_named_ends (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off
 /-- **The pinned setup meets its trusted contract**, with the direction flag clear at the return. -/
 theorem poolInitEnds_of_spawn (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc S0 off A K Sw lib StartRefused)
-    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") : PoolInitEnds rt (initStack Sc) tb off := fun σ T m hm ↦ by
   obtain rfl : σ.tls 0 = tb := hm.2.1
   refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (poolInit_or (E := fun st ↦ PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st ∨ ¬ Runs Host.exe ⟨m, Kraken.label! poolInitLabel⟩ st)

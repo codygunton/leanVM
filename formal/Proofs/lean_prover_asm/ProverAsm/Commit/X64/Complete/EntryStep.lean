@@ -109,7 +109,7 @@ theorem entry_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineSta
       eE8_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) eE8_cov h)) .inr) ?_,
       hg σE8 20 rfl, hgL σE8 21 rfl, hgF σE8 22 rfl⟩)
-    refine ⟨(df_leaf hm).trans hp.df, hgN σE8 rfl, 64, c.st, hp.mem_tr hN hM0 hs, PreC.fr_tr hF0 hs, ?_⟩
+    refine ⟨(df_leaf hm).trans hp.df.df, hgN σE8 rfl, 64, c.st, hp.mem_tr hN hM0 hs, PreC.fr_tr hF0 hs, ?_⟩
     rw [hg σE8 20 rfl, hgL σE8 21 rfl, hgF σE8 22 rfl]
     refine ⟨rfl, hp.fits, ?_, hp.cutLe, hp.pow, hp.aligned, hin, hne, hp.pin0⟩
     unfold Fuel
@@ -124,7 +124,7 @@ theorem entry_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineSta
       eE2_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) eE2_cov h)) .inr) ?_,
       hg σE2 20 rfl, hgL σE2 21 rfl⟩)
-    refine ⟨(df_leaf hm).trans hp.df, hgN σE2 rfl, c.st, hp.mem_tr hN hM0 hs, PreC.fr_tr hF0 hs, ?_⟩
+    refine ⟨(df_leaf hm).trans hp.df.df, hgN σE2 rfl, c.st, hp.mem_tr hN hM0 hs, PreC.fr_tr hF0 hs, ?_⟩
     rw [hg σE2 20 rfl, hgL σE2 21 rfl]
     have hw : c.n = c.st.width c.level := heq
     have hf0 : c.first = 0 := by omega

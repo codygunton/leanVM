@@ -265,7 +265,7 @@ def mHashMany : MachineData where
 theorem atHashMany : AtP mHashMany := ⟨rfl, rfl⟩
 
 /-- **`mHashMany` meets `hash_many_from_state_uninit`'s precondition** with 64 bytes for `memcpy`. -/
-theorem hashMany_pre : Keccak.HashManyPre 64 mHashMany :=
+theorem hashMany_pre {rt : Runtime} : Keccak.HashManyPre rt 64 mHashMany :=
   ⟨rfl, atHashMany.stack (by decide), atHashMany.tables (by decide) hashManyTables_sub hashManyTables_pos,
     by decide, by decide, by decide, atHashMany.buf (by decide) (by decide) (by decide),
     atHashMany.buf (by decide) (by decide) (by decide), atHashMany.buf (by decide) (by decide) (by decide),
@@ -287,7 +287,7 @@ theorem hasherAt : Keccak.LeafHasherAt dP (BitVec.ofNat 64 0x20009000) false 0 0
     fun h ↦ absurd h (by decide)⟩
 
 /-- **`mLeafHash` meets `LeafHasher::hash`'s precondition** with 64 bytes for `memset` and `memcpy`. -/
-theorem leafHash_pre : Keccak.LeafHashPre 64 mLeafHash := by
+theorem leafHash_pre {rt : Runtime} : Keccak.LeafHashPre rt 64 mLeafHash := by
   have hg := gotAtOne atLeafHash (S := Keccak.leafHashStack 64) (A := 0x2000D000) (n := 32) (by decide) (by decide)
     (by decide) (by decide) (syms := ["memcpy", "memset"]) (by decide)
   refine ⟨rfl, atLeafHash.stack (by decide), atLeafHash.tables (by decide) hashManyTables_sub hashManyTables_pos,

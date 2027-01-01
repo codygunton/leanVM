@@ -58,11 +58,11 @@ theorem WarmStart.build (F : WarmStart rt S σ tb tlsOff prog img steps a T pool
     (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km) (hfc : S4.FillsCode)
     (hpad : max Sr ProverAsm.Statement.Keccak.linearStack + 1408 ≤ S) (hmal : MallocSpec rt Sr)
     (hcal : CallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hpos : PosixMemalignSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hms : MemsetSpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
+    (hms : MemsetSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) tlsOff) (hbud : rt.budget ≤ S2)
     (hS2 : S2 + 2728 ≤ Sd) (hSm : Sm + 488 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
-    (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hmem : MemSpecs rt.budget)
+    (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hmem : MemSpecs rt rt.budget)
     (hfb : rt.budget + 51608 ≤ Sd) (hfs : 51888 ≤ Sd) (hfd : 72464 + Sd + drainFrame + 8 ≤ S)
     (hfl : Sr + 72464 + 8 ≤ S) :
     Eventually (step1 Host.exe) (fun cut ↦ FailStop cut ∨ (cut.pc = Host.addrOf (cd + 1856) ∧
@@ -86,7 +86,8 @@ theorem WarmStart.build (F : WarmStart rt S σ tb tlsOff prog img steps a T pool
     b1 b2 b3 b4 b5 b6 b7
     (ProverX64V3Clmul.Runtime.free_hole hfree) (ProverX64V3Clmul.Runtime.calloc_hole hcal) hcpy
     (ProverX64V3Clmul.Runtime.tls_get_addr_hole htls) hplt
-    hmem (by rw [F.offEq]; exact ProverX64V3Clmul.Runtime.drainSpec_hole hd)
+    (hmem.of_inv fun _ d ⟨σ0, e, h1, _⟩ ↦ ⟨σ0, d, h1, fun q hq ↦ ⟨by rw [e]; exact .inl hq, rfl⟩⟩)
+    (by rw [F.offEq]; exact ProverX64V3Clmul.Runtime.drainSpec_hole hd)
 
 end
 

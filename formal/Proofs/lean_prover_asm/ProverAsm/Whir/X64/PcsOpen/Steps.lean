@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.CallRule
 public import ProverAsm.Whir.X64.PcsOpen.Body
 public import ProverAsm.Runtime.X64.AllocStop
 public import ProverAsm.Bus.X64.Kit
@@ -280,7 +281,7 @@ theorem malloc_call {Sg : Nat} (hmal : MallocSpec rt Sg) (hSg : Sg + 336 ≤ S) 
   have hd := call_rsp hA hm hck
   refine call_step hE (by omega) hA hm hpc (spec_or (hmal τ))
     (Rc := fun q => τ.own q ∨ scratch st1.data Sg q ∨ False ∨ (st1.data.dmem.get? q).isNone)
-    ⟨callee_rtPre hE ho hSg h hd, hn, hdf⟩ hi hok hck fun d2 ⟨⟨τ', hal⟩, hdf'⟩ => ?_
+    ⟨callee_rtPre hE ho hSg h hd, hn, ProverAsm.Runtime.CallRule.of_sub hE.align (call_rsp hA hm hck) (by decide) hdf⟩ hi hok hck fun d2 ⟨⟨τ', hal⟩, hdf'⟩ => ?_
   refine ⟨callEff hE ho hSg ho h hd (Gx := fun _ => False) hal.1 (fun _ hq => hq.elim) (fun _ hq => hq.elim)
     (fun _ hq => hq) (regs_ok hA hb (fun _ hx => hx) fun _ _ _ _ hq => hq), (fun c hc => by cases hc), hB d2 ?_⟩
   rcases h.malloc (stOk hE ho) hn hal fun q hq => callee_st hE hSg hd (scratch_ret hq) with ⟨h1, h2⟩ | ⟨h1, h2, h3, -⟩
@@ -332,7 +333,8 @@ theorem free_call {Sg : Nat} (hfree : FreeSpec rt Sg) (hSg : Sg + 336 ≤ S) (hE
   have h0 : b.1 ≠ 0 := (hrt.2.2.1.2.2 b hlv).2.2.1
   refine call_step hE (by omega) hA hm hpc (spec_or (hfree τ b.2))
     (Rc := fun q => τ.own q ∨ scratch st1.data Sg q ∨ InRange b.1 b.2 q ∨ (st1.data.dmem.get? q).isNone)
-    ⟨freePre_live hrt (by show (reg st1.data .rdi, b.2) ∈ _; rw [hrdi]; exact hlv) fun j hj hq => ?_, hdf⟩ hi hok hck
+    ⟨freePre_live hrt (by show (reg st1.data .rdi, b.2) ∈ _; rw [hrdi]; exact hlv) fun j hj hq => ?_,
+      ProverAsm.Runtime.CallRule.of_sub hE.align (call_rsp hA hm hck) (by decide) hdf⟩ hi hok hck
     fun d2 ⟨⟨τ', hr, _⟩, hdf'⟩ => ?_
   · refine ((stOk hE ho') _ (callee_st hE hSg hd hq)).1 (hbase _ ?_)
     rw [show st1.data.regs.get64 .rdi = b.1 from hrdi]
@@ -351,7 +353,7 @@ theorem free_call {Sg : Nat} (hfree : FreeSpec rt Sg) (hSg : Sg + 336 ≤ S) (hE
 
 /-- **`memcpy`** of `n` bytes at `s` into the whole block at RDI: `s` lies off what the runtime may change and off the
 stack. -/
-theorem memcpy_call {Sg : Nat} (hcpy : MemcpySpec Sg) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0)
+theorem memcpy_call {Sg : Nat} (hcpy : MemcpySpec rt Sg) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0)
     (ho : ∀ b ∈ old, b = a.oodBlock m0.dmem) (hA : AtC a m0 k A P g st) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" i)) (hi : B.i = i) {σ : List (Nat × Sym)}
@@ -385,9 +387,19 @@ theorem memcpy_call {Sg : Nat} (hcpy : MemcpySpec Sg) (hSg : Sg + 336 ≤ S) (hE
   have hoff : ∀ i < n, ¬scratchRet st1.data Sg (reg st1.data .rdi + BitVec.ofNat 64 i) := fun i hi hq =>
     h.st_off (stOk hE ho) hdst (inRange_lt hi) (callee_st hE hSg hd hq)
   have hr8 : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 336 := hd
+  -- the destination is a live block and the callee's stack is the caller's: the runtime owns neither
+  have hrule : DataRule rt (CopyMem Sg st1.data) st1.data :=
+    ProverAsm.Runtime.DataRule.of_inv (ProverAsm.Runtime.CallRule.of_sub hE.align hd (by decide) hdf) hrt.2.1 fun q hq => hq.elim
+      (fun hq => by
+        rw [hrdx] at hq
+        have e : q = reg st1.data .rdi + BitVec.ofNat 64 (q - reg st1.data .rdi).toNat := by
+          rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+        rw [e]
+        exact hrt.2.2.1.1 _ (h.mem_live hdst) _ hq)
+      fun hq => hrt.2.2.2.1 q hq
   refine call_step hE hS hA hm hpc (spec_or hcpy)
     (Rc := fun q => scratch st1.data Sg q ∨ InRange (reg st1.data .rdi) n q)
-    ⟨⟨⟨Nat.zero_le _, hrt.1.2.1, fun j hj => ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, hrt.1, hdf⟩ hi hok hck
+    ⟨⟨⟨Nat.zero_le _, hrt.1.2.1, fun j hj => ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, hrt.1, hrule⟩ hi hok hck
     fun d2 ⟨⟨⟨d, ⟨_, hby, hso, hsv⟩, hsc⟩, hk⟩, hdf'⟩ => ?_
   · have hj' : j < 8 := by omega
     have := hrt.1.2.2 (Sg + j) (by omega)
@@ -493,7 +505,7 @@ theorem grow_call {Stp : MachineState → Prop} {Sg : Nat} {l : Label} (hgrow : 
   have hblkB : ∀ j < 8 * c, HeapBase σ0 m0 old (v + BitVec.ofNat 64 j) := fun j hj => h.base _ hv _ (inRange_lt hj)
   have hstS := stOk hE ho
   refine call_step hE hS hA hm hpc (hgrow τ ⟨BitVec.ofNat 64 c, v⟩)
-    ⟨hdf, hrt, hraw, by show 8 * (BitVec.ofNat 64 c).toNat < _; rw [hcn]; exact hv63, ?_, ⟨?_, ?_⟩, ?_, ?_⟩ hi hok hck
+    ⟨ProverAsm.Runtime.CallRule.of_sub hE.align (call_rsp hA hm hck) (by decide) hdf, hrt, hraw, by show 8 * (BitVec.ofNat 64 c).toNat < _; rw [hcn]; exact hv63, ?_, ⟨?_, ?_⟩, ?_, ?_⟩ hi hok hck
     (Rc := fun q => τ.own q ∨ scratch st1.data Sg q ∨ InRange v (8 * c) q ∨ (st1.data.dmem.get? q).isNone)
     fun d2 hq => ?_
   · rw [hblk]

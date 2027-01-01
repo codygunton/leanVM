@@ -151,7 +151,7 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
   have hagree : Agree m0.dmem st1.data.dmem (formBlocks tc) := fun a ha => hkx1 a ha
   have htcL : ∀ x ∈ formBlocks tc, x ∈ σ0.live := fun x hx => (pre_blk h (htc x hx)).1
   have hpre : DropFormsPre rt Sr σ [fc] [tc] st1.data := by
-    refine ⟨callee_rtPre_rt hC hSr hrsp hk0 hrt1, (df_leaf hm).trans hdf,
+    refine ⟨callee_rtPre_rt hC hSr hrsp hk0 hrt1, ProverAsm.Runtime.CallRule.of_sub h.2.2.1 hrsp (by decide) ((df_leaf hm).trans hdf),
       by rw [show reg st1.data .rsi = _ from hm.regs .rsi (.lit 1) rfl]; rfl, rfl, fun i hi _ => ?_,
       fun x hx => ?_, ?_, ?_⟩
     · match i, hi with

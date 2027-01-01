@@ -394,7 +394,7 @@ theorem from15 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
   · exact from104 hp h hS' hd hM2
 
 /-- **`metadata` meets its contract**, with 608 bytes of stack besides its calls' `S0`. -/
-theorem metadata_spec (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec S0) (herr : ErrnoLocationSpec rt S0 c)
+theorem metadata_spec (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt S0) (herr : ErrnoLocationSpec rt S0 c)
     (hst : Stat64Spec rt S0) (hts : TryStatxOsSpec rt S0 tb) (hcs : CStrStatSpec rt S0 tb) (hS : 608 + S0 ≤ S) :
     MetadataSpec rt S tb := by
   rintro σ0 m0 h

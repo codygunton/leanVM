@@ -71,7 +71,7 @@ structure MountLibc [Host] (rt : Runtime) (S : Nat) (e : BitVec 64) : Prop where
   malloc : MallocSpec rt S
   realloc : ReallocSpec rt S
   free : FreeSpec rt S
-  memcpy : MemcpySpec S
+  memcpy : MemcpySpec rt S
   bcmp : BcmpSpecDf S
 
 end

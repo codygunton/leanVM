@@ -252,7 +252,7 @@ theorem off_stack (h : ¬ scratchRet mx Sx q) : ¬ scratchRet m1 S q ∧ ¬ Frag
   ⟨not_scratchRet_of F.args.rt.1 F.args.low F.args.top (fun hx ↦ h (F.args.stack q (.inl hx))) fun hx ↦
     h (F.args.stack q (.inr hx)), fun hx ↦ h (F.args.stack q (.inr hx))⟩
 
-theorem frame0 : FragmentFrame σ1 pool wp cell T sc S 2888 [] m1 :=
+theorem frame0 : FragmentFrame σ1 pool wp cell T sc S 2888 [] m1 [] :=
   frame_of_warm F.warm F.placed F.lives F.entry F.held F.start.ready F.args.low F.args.top F.args.rt.1 F.args.stack
     F.args.frame F.args.offLive
 

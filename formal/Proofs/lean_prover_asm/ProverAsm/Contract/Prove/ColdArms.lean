@@ -55,9 +55,9 @@ structure Cx.Env [Host] (c : Cx) (Sr Sd S2 Sm kt kj kR kL kLin kc km : Nat) : Pr
   job : Sd + 768 ≤ c.S
   drainS : Sd + drainFrame + 8 ≤ c.S
   linear : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328
-  memset : MemsetSpec Sr
-  memcpy : MemcpySpec Sr
-  memcpyM : MemcpySpec Sm
+  memset : MemsetSpec c.rt Sr
+  memcpy : MemcpySpec c.rt Sr
+  memcpyM : MemcpySpec c.rt Sm
   free : FreeSpec c.rt Sr
   blockLanes : BlockLanesS c.Stp c.rt Sr
   drain : DrainSpecMachine c.rt Sd c.cell c.off

@@ -154,7 +154,8 @@ theorem cap_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 
         (36, .load 2 40 8), (37, .bin .shl .W64 (.load 3 16 8) (.bin .and .W32 (.un .trunc .W32 (.bin .sub .W64
           (.load 2 40 8) (.load 3 32 8))) (.lit 63)))]) (j := 24) (p := 7) (lim := [(0, 0, 608)]) (by decide +kernel)
       (by decide) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) (by decide)
-      (fix' := (20, off (rspOf m0) 8) :: fixB N deep n ps.length) (fun p hp d => ?_) (by omega))
+      (fix' := (20, off (rspOf m0) 8) :: fixB N deep n ps.length) (fun p hp d => ?_) (by omega)
+      (ProverAsm.Runtime.CallRule.of hW1.al hW1.df))
       fun st2 h => ⟨_, h⟩
     simp only [fixB, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl

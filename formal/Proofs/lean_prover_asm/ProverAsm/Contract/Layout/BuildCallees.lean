@@ -388,7 +388,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     GPowTablesAt σ m.dmem ∧ OffStack m S gt 56 ∧ RegionsApart [(gt, 56)] ws ∧ RegionsApart (gPowBlocks m.dmem) ws ∧
     (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧
     PanicFree S (ws ++ rd ++ sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
-    SharedApart σ S pool wp T cell sc (ws ++ [(gt, 56)] ++ vt) m
+    SharedApart σ S pool wp T cell sc (ws ++ [(gt, 56)] ++ vt) m []  -- ro = []: no `tls_index` among the regions; the tables and vtables are off what the threads only read
 
 /-! ## The fills' jobs -/
 
@@ -554,7 +554,7 @@ the slice off the stack, none of the runtime's (`Regions`); the direction flag c
 def IpnsortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List (Nat × Nat × Nat))
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PairsAt m.dmem (reg m .rdi) xs ∧ (reg m .rsi).toNat = xs.length ∧
-    Regions σ m S [(reg m .rdi, 24 * xs.length)] ∧ m.df = false
+    Regions σ m S [(reg m .rdi, 24 * xs.length)] ∧ CallRule m
 
 /-- `ipnsort`'s return: memory changed only in the slice, which holds a permutation of the pairs sorted by their keys;
 the runtime owns nothing of it; the live blocks kept; the direction flag clear. -/

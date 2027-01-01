@@ -449,7 +449,7 @@ omit [Host] in
 theorem nul_off {a b : Nat} (h : a + 7 = b) : 8 + (a + 327) = 328 + b := by omega
 
 /-- **A file is opened and read**, from directive `1759`. -/
-theorem file_run (hp : NativeRustcX64.Placed code k) (hcp : MemcpySpec S') (hop : OpenCSpec rt S' tb) (hcs : CStrOpenSpec rt S' tb)
+theorem file_run (hp : NativeRustcX64.Placed code k) (hcp : MemcpySpec rt S') (hop : OpenCSpec rt S' tb) (hcs : CStrOpenSpec rt S' tb)
     (hrd : FileReadSpec rt S' tb) (hcl : CloseSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hl : l.Ok m0)
     (h : FB rt S σ0 tb R m0 l (l.fs m0) 8 C P E D Q 0#64 e st.data) (hbp : reg st.data .rbp = E)
     (hbx : (reg st.data .rbx).toNat + 7 = E.toNat) (h15 : reg st.data .r15 = P) (hpc : st.pc = Host.addrOf (k + 1759)) :

@@ -87,7 +87,7 @@ theorem e1923_1924 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
   have hborn : (List.range' 7 (c1924.rs.length - 7)).all c1924.born.contains = true := by decide
   have hbd : c1924.bounds = alignF ++ [] := (List.append_nil _).symm
   refine (alloc_stepB h hSr hA (List.append_nil _).symm rfl hok hl hstop rfl rfl hrs hpsB hborn hbd
-    (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ m.df = false)
+    (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ ProverAsm.Runtime.CallRule m)
     (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)
     (fun σ => hral σ) (fun _ h1 h2 => ⟨h1, by rw [hrdi]; exact hpos, ⟨3, by rw [hrsi]⟩, h2⟩) (n := (g 32).toNat) hpos
@@ -174,7 +174,7 @@ theorem e1924_1930 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 destination (ghost `jd`) the head of the blocks `(dst, n) :: L'`, the source (`js`) `n` bytes in a block of `L'`, `n`
 in ghost `jn`. After it the `n` bytes at the destination those at the source, `L'`'s bytes kept, at `c.B` with
 `BaseB c.B Q'` given `Q'` there, or at a stop. -/
-theorem e_copy (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
+theorem e_copy (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec rt Sr)
     {A : Cut2} {Q Q' : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
     (hrsA : A.rs = rsF ++ []) (hlabA : A.labels = labsF) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A Q) g st (rtRel σ0.own))
@@ -225,7 +225,7 @@ theorem e_copy (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : 
   have hpos : c.B.rs.all (0 < ·.2) = true := by rw [hrs, rsF_eq]; decide
   have hborn : (List.range' 7 (c.B.rs.length - 7)).all c.B.born.contains = true := by rw [hlenB]; rfl
   refine call_stepB h hSr hA hrsA hlabA hok hl hstop hp7 hcp (by rw [hcl]; rfl) hrs hpos hborn hbd
-    (Pc := fun _ m => MemcpyPre m ∧ StackOk m Sr ∧ m.df = false)
+    (Pc := fun _ m => MemcpyPre m ∧ StackOk m Sr ∧ ProverAsm.Runtime.DataRule rt (ProverAsm.Runtime.CopyMem Sr m) m)
     (Qc := fun _ m m' => UpToScratch Sr MemcpyPost m m' ∧ m'.df = false)
     (fun _ m hp => (hcpy m hp).mono fun _ h => .inl h) ?_
     (G := fun _ q => InRange (g jd) (g jn).toNat q) ?_ ?_ ?_
@@ -243,7 +243,15 @@ theorem e_copy (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : 
       (Nat.le_refl _)).1 _ (List.mem_singleton_self _)).1.2
     have hS1 := hpre.1.1
     dsimp only at hoff
-    refine ⟨⟨LibcWitness.stackOk_zero hpre.1, fun j hj => ?_, fun j hj => ?_, ?_, ?_, ?_, ?_⟩, hpre.1, hdf⟩
+    -- The library's fixed bytes are the runtime's at `σ`: not the destination's, a block's, nor the callee's stack.
+    have hrule : ProverAsm.Runtime.DataRule rt (ProverAsm.Runtime.CopyMem Sr st1.data) st1.data :=
+      ProverAsm.Runtime.DataRule.of_inv hdf hpre.2.1 fun q hq => hq.elim
+        (fun hq => by
+          rw [hrdi, hrdx] at hq
+          obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
+          exact (blk_byte hB1 (InL.byte ⟨_, hmem, Nat.le_refl _, Nat.le_refl _⟩ hnw hj)).2.1)
+        (hpre.2.2.2.1 q)
+    refine ⟨⟨LibcWitness.stackOk_zero hpre.1, fun j hj => ?_, fun j hj => ?_, ?_, ?_, ?_, ?_⟩, hpre.1, hrule⟩
     · rw [hrdx] at hj
       rw [hrdi]
       exact (blk_byte hB1 (InL.byte ⟨_, hmem, Nat.le_refl _, Nat.le_refl _⟩ hnw hj)).2.2
@@ -325,7 +333,7 @@ theorem e_copy (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : 
       hB st2 σ σ' L L' hq hL hs2 hmov hk2⟩
 
 /-- **`memcpy(new, terms, 48 n)`** (1930 to 1931): the copy holds `group[0]`'s terms; the other blocks kept. -/
-theorem e1930_1931 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
+theorem e1930_1931 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1930 (BaseB rt S σ0 m0 a c1930 Q1930) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1930 (.callTo copyCall) lf = true) {st1 : MachineState}
@@ -452,7 +460,7 @@ theorem step_c1924 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 
 /-- **`memcpy`** (`c1930`): after it, at 1931, or a stop. -/
 theorem step_c1930 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
-    (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
+    (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1930 (BaseB rt S σ0 m0 a c1930 Q1930) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => (∃ g,

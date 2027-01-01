@@ -403,7 +403,8 @@ theorem Call.tls_site (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Tra
       cases this
   refine Eventually.mono (At2.call (B := B) (H' := fun _ _ => False) (P' := P') hA1 hm hpc
     (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt c.σ)
-    ⟨hpre, by rw [hrdi1]; exact hmap, by rw [hrdi1]; exact hnw, hm.df.trans hdf⟩ hs.iB
+    ⟨hpre, by rw [hrdi1]; exact hmap, by rw [hrdi1]; exact hnw,
+      ProverAsm.Runtime.CallRule.of_sub hp.pre.2.1 hrsp1 (by decide) (hm.df.trans hdf)⟩ hs.iB
     (Rc := fun a => c.σ.own a ∨ scratch st1.data Sc a ∨ (fun _ => False) a ∨ (st1.data.dmem.get? a).isNone) hs.ok
     fun st2 ⟨⟨σ', hpost, hlive, hrax, hhk⟩, hdf2⟩ => ?_)
     fun _ hB => ⟨_, fun _ hj => gC_ne hj, hB⟩

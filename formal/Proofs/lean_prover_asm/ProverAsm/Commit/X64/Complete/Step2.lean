@@ -154,7 +154,7 @@ any step relation that takes the steps within `complete`'s accesses. The nodes' 
 any set `Nd`. -/
 theorem c5_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : LiftN c Nd tr) (hk : Placed code k)
-    (hp : PreC c) (hHM : HashManyN c Nd tr) {g : Nat → BitVec 64}
+    (hp : PreC c) (hHM : HashManyN c.rt c Nd tr) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g st)
     (hNd : ∀ q, c.groupNd (g 21).toNat 0 (g 20).toNat (Nat.log2 (g 20).toNat) q → Nd q) :
     Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g' s ∧ Keep g g' ∧
@@ -346,14 +346,14 @@ theorem c5_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState 
 
 /-- `c5_stepN` for the whole nodes' buffer. -/
 theorem c5_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
-    (hp : PreC c) (hHM : HashManyR c tr) {g : Nat → BitVec 64}
+    (hp : PreC c) (hHM : HashManyR c.rt c tr) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g st) :
     Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st :=
   c5_stepN (Nd := c.buf) hlift hk hp hHM hA (hp.p5_buf hA.p)
 
 /-- **A level of the whole level's climb** (`c5_stepR`). -/
-theorem c5_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {g : Nat → BitVec 64}
+theorem c5_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.rt c.S0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g st) :
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st :=

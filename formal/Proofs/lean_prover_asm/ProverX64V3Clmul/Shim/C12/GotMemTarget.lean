@@ -12,8 +12,8 @@ opens. It is `ProverFVDraft.Runtime.<name>` by definition (`<name>_eq`), so the 
 namespace Deployment.C12.Target
 open Kraken.X64 NativeRustcX64 ProverAsm.Runtime
 
-def memcpyGotReturn [Host] (S k : Nat) (m : MachineData) : Prop :=
-  MemcpySpec S →
+def memcpyGotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
+  MemcpySpec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "memcpy")) .after_current_instruction⟩)))) →
     SlotBound m "memcpy" → StackOk m 8 →
@@ -24,8 +24,8 @@ def memcpyGotReturn [Host] (S k : Nat) (m : MachineData) : Prop :=
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (UpToScratch S MemcpyPost a st.data ∧ st.data.df = false))
         ⟨m, Host.addrOf k⟩)
 
-def memsetGotReturn [Host] (S k : Nat) (m : MachineData) : Prop :=
-  MemsetSpec S →
+def memsetGotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
+  MemsetSpec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "memset")) .after_current_instruction⟩)))) →
     SlotBound m "memset" → StackOk m 8 →
@@ -36,8 +36,8 @@ def memsetGotReturn [Host] (S k : Nat) (m : MachineData) : Prop :=
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (UpToScratch S MemsetPost a st.data ∧ st.data.df = false))
         ⟨m, Host.addrOf k⟩)
 
-def memmoveGotReturn [Host] (S k : Nat) (m : MachineData) : Prop :=
-  MemmoveSpec S →
+def memmoveGotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
+  MemmoveSpec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "memmove")) .after_current_instruction⟩)))) →
     SlotBound m "memmove" → StackOk m 8 →
@@ -62,17 +62,17 @@ def bcmpGotReturn [Host] (S k : Nat) (m : MachineData) : Prop :=
 
 theorem memcpyGotReturn_eq [Host] : Deployment.C12.Target.memcpyGotReturn = ProverFVDraft.Runtime.memcpyGotReturn := rfl
 
-theorem memcpyGotReturn_holds [Host] (S k : Nat) (m : MachineData) : Deployment.C12.Target.memcpyGotReturn S k m :=
+theorem memcpyGotReturn_holds [Host] {rt : Runtime} (S k : Nat) (m : MachineData) : Deployment.C12.Target.memcpyGotReturn rt S k m :=
   ProverFVDraft.Runtime.memcpyGotReturn_holds S k m
 
 theorem memsetGotReturn_eq [Host] : Deployment.C12.Target.memsetGotReturn = ProverFVDraft.Runtime.memsetGotReturn := rfl
 
-theorem memsetGotReturn_holds [Host] (S k : Nat) (m : MachineData) : Deployment.C12.Target.memsetGotReturn S k m :=
+theorem memsetGotReturn_holds [Host] {rt : Runtime} (S k : Nat) (m : MachineData) : Deployment.C12.Target.memsetGotReturn rt S k m :=
   ProverFVDraft.Runtime.memsetGotReturn_holds S k m
 
 theorem memmoveGotReturn_eq [Host] : Deployment.C12.Target.memmoveGotReturn = ProverFVDraft.Runtime.memmoveGotReturn := rfl
 
-theorem memmoveGotReturn_holds [Host] (S k : Nat) (m : MachineData) : Deployment.C12.Target.memmoveGotReturn S k m :=
+theorem memmoveGotReturn_holds [Host] {rt : Runtime} (S k : Nat) (m : MachineData) : Deployment.C12.Target.memmoveGotReturn rt S k m :=
   ProverFVDraft.Runtime.memmoveGotReturn_holds S k m
 
 theorem bcmpGotReturn_eq [Host] : Deployment.C12.Target.bcmpGotReturn = ProverFVDraft.Runtime.bcmpGotReturn := rfl

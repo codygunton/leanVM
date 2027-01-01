@@ -17,6 +17,7 @@ For the layout `X ++ lib` of `LibAddrs` the rest is here:
 
 - `proverLayoutOk_append`: the one check on the layout `X` gives it for `X ++ Y` (the library only adds sections of its own);
 - `labelsAlone_stopLabels`: `stopsApart`, the sections' own numbers (`ownOk`) and an address for each of the two imported entries give `LabelsAlone stopLabels` (`labelsAlone_of_stopsApart`);
+- `ends_of_lib`: `endsApart` of the layout with the library gives `LabelsAlone poolEnds` (`labelsAlone_poolEnds`), the same three functions of std as `poolEndLabels`, where `POOL`'s setup can end;
 - `imported_isSome`: each import that is not weak has an address in the layout with the library;
 - `lib_keys_ne`: no label of the library is the label `l` if no import is.
 -/
@@ -41,7 +42,7 @@ section
 variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
 
 theorem find_placed (hX : lay.structuralOkExt spec X = true) (h : proverLayoutOk spec lay X = true) {code}
-    (hc : ((proverFunctions ++ proverFunctionsMore).any fun f ↦ decide (f.2 = code)) = true) :
+    (hc : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = code)) = true) :
     letI : _root_.Host := mkX64HostExt spec lay X hX
     ∃ k, NativeRustcX64.Placed code k := by
   obtain ⟨hl, hm, -⟩ := proverLayout_facts hX h
@@ -81,9 +82,9 @@ theorem label_ne_zero (hX : lay.structuralOkExt spec X = true) {l : Label}
 theorem pos_of_any {o : Option Nat} (h : o.any (0 < ·) = true) : ∃ a, o = some a ∧ 0 < a := by
   cases o <;> simp_all
 
-theorem cpu_prove_in : ((proverFunctions ++ proverFunctionsMore).any fun f ↦ decide (f.2 = Prove.CpuProve.code)) = true := by decide +kernel
-theorem cpu_execution_in : ((proverFunctions ++ proverFunctionsMore).any fun f ↦ decide (f.2 = Prove.CpuProveExecution.code)) = true := by decide +kernel
-theorem pool_closure_in : ((proverFunctions ++ proverFunctionsMore).any fun f ↦ decide (f.2 = Pool.ParallelPoolClosure02.code)) = true := by decide +kernel
+theorem cpu_prove_in : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = Prove.CpuProve.code)) = true := by decide +kernel
+theorem cpu_execution_in : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = Prove.CpuProveExecution.code)) = true := by decide +kernel
+theorem pool_closure_in : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = Pool.ParallelPoolClosure02.code)) = true := by decide +kernel
 theorem stops_in_entries : ∀ l ∈ stopLabels, l ∈ stopEntries := by decide +kernel
 
 theorem mk_file [_root_.Host] {kp ke kl : Nat} (hkp : Placed Prove.CpuProve.code kp) (hke : Placed Prove.CpuProveExecution.code ke)
@@ -208,7 +209,23 @@ theorem file_of_lib {bs : ByteArray} {fs : List FnAt} {ts : List TabAt} {Xs : Li
       ∃ a, layoutAddr (specOf fs ts) (layOf fs ts) (Xs ++ lib) l = some a ∧ 0 < a := fun l ⟨a, ha, h0⟩ hn ↦ by
     have hk := lib_keys_ne h hn
     exact ⟨a, layoutAddr_append (dataSecs_gap (fs := fs) (ts := ts) (X := Xs) (Y := lib)) hr' ha hk.1 hk.2, h0⟩
-  exact file_of_layout hL.choose hl (labelsAlone_stopLabels hL.choose hown hstops hi) ⟨move _ htop.1 hne.1, move _ htop.2 hne.2⟩
+  exact file_of_layout hL.choose hl (labelsAlone_stopLabels hL.choose hown hstops.1 hi) ⟨move _ htop.1 hne.1, move _ htop.2 hne.2⟩
+
+/-- **`LabelsAlone poolEnds` for the linked file with the library**: the three functions of std at which `POOL`'s setup can end are each alone at their address in the host of `Xs ++ lib`. -/
+theorem ends_of_lib {fs : List FnAt} {ts : List TabAt} {Xs : List (FlatSec Instr ConstExpr)}
+    {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)} {imps wk : List Kraken.Label}
+    (hL : LibraryFacts fs ts Xs E lib) (h : LibAddrs imps wk E lib) (hownB : ∀ s ∈ fs.map fnSec ++ (ts.map tabSec ++ Xs), ownOk s = true) :
+    letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hL.choose
+    LabelsAlone poolEnds := by
+  obtain ⟨-, hstops⟩ := hL.choose_spec
+  have hr := raw_gap (fs := fs) (ts := ts) (X := Xs) (Y := lib)
+  have hown : ∀ s ∈ (layOf fs ts).rawSectionsExt (specOf fs ts) (Xs ++ lib), ownOk s = true := by
+    rw [hr]
+    intro s hs
+    rcases List.mem_append.mp hs with hs | hs
+    · exact hownB s hs
+    · exact h.own s hs
+  exact labelsAlone_poolEnds hL.choose hown hstops.2
 
 end
 

@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import ProverAsm.Contract.Commit.Merkle
 public import ProverAsm.Runtime.X64.AllocStop
 public import ProverAsm.Runtime.Mono
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # Allocations with room in the heap
@@ -52,14 +53,14 @@ variable [Host]
 
 /-- **`malloc` of `n` bytes from `rt` to `rt'`**, failing only if `Full` holds. -/
 def MallocTo (rt rt' : Runtime) (Full : Prop) (S n : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! "malloc") (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi).toNat = n ∧ m.df = false)
+  ∀ σ, Spec (Kraken.label! "malloc") (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi).toNat = n ∧ CallRule m)
     fun m m' ↦ ((∃ σ', Allocated rt' S σ σ' m m' (reg m' .rax) n (MallocAligned n)) ∧ (reg m' .rax = 0 → Full)) ∧
       m'.df = false
 
 /-- **`calloc` of `n` bytes from `rt` to `rt'`**, failing only if `Full` holds. -/
 def CallocTo (rt rt' : Runtime) (Full : Prop) (S n : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "calloc")
-    (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi).toNat * (reg m .rsi).toNat = n ∧ m.df = false)
+    (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi).toNat * (reg m .rsi).toNat = n ∧ CallRule m)
     fun m m' ↦ ((∃ σ', Allocated rt' S σ σ' m m' (reg m' .rax) n (MallocAligned n) ∧
       (reg m' .rax ≠ 0 → n < 2 ^ 64 ∧ BytesAt m'.dmem (reg m' .rax) (List.replicate n 0))) ∧
         (reg m' .rax = 0 → Full)) ∧ m'.df = false
@@ -83,6 +84,16 @@ end
 public section
 
 theorem Weaker.rfl {rt : Runtime} : Weaker rt rt := fun _ _ h ↦ h
+
+/-- The weaker runtime has no more fixed bytes. -/
+theorem Weaker.fixes {rt rt' : Runtime} (hw : Weaker rt rt') {p : BitVec 64} {b : Option UInt8} (h : rt'.Fixes p b) : rt.Fixes p b :=
+  fun σ d hi ↦ h σ d (hw σ d hi)
+
+theorem _root_.ProverAsm.Runtime.MemcpySpec.weak [Host] {rt rt' : Runtime} (hw : Weaker rt rt') {S : Nat} (h : MemcpySpec rt' S) : MemcpySpec rt S :=
+  Spec.weaken h (fun _ ⟨a, b, c⟩ ↦ ⟨a, b, c.weaken fun _ _ ↦ hw.fixes⟩) fun _ _ _ h ↦ h
+
+theorem _root_.ProverAsm.Runtime.MemsetSpec.weak [Host] {rt rt' : Runtime} (hw : Weaker rt rt') {S : Nat} (h : MemsetSpec rt' S) : MemsetSpec rt S :=
+  Spec.weaken h (fun _ ⟨a, b, c⟩ ↦ ⟨a, b, c.weaken fun _ _ ↦ hw.fixes⟩) fun _ _ _ h ↦ h
 
 theorem _root_.ProverAsm.Runtime.RtPre.weak [Kraken.Labels] {rt rt' : Runtime} (hw : Weaker rt rt') {S : Nat}
     {σ : RtState} {m : MachineData}

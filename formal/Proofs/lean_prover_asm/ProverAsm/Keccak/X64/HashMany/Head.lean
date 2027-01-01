@@ -3,6 +3,7 @@ module
 public import ProverAsm.Keccak.X64.HashMany.Cover
 public meta import ProverAsm.Keccak.X64.HashMany.Prologue
 public import ProverAsm.Model.Keccak.Sponge.Many
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The head of `hash_many_from_state_uninit`'s groups
@@ -20,7 +21,7 @@ tail's words and bytes, the padding lane, the inputs' pointers. Then the groups 
   after the prologue, `Prologue`);
 - `head_spec`: from `frameC`, with `HashManyPre`, the machine reaches `groupC` or `remC`.
 
-Each step runs under any `tr` with `Run S m0 tr`, the cuts' regions within `hash_many`'s accesses
+Each step runs under any `tr` with `Run rt S m0 tr`, the cuts' regions within `hash_many`'s accesses
 (`Cover`).
 -/
 
@@ -371,8 +372,8 @@ theorem inLim_of_regions {E E' : Env} {lim : List (Nat × Nat × Nat)} {a : BitV
 open LeanVM.Parameters LeanVM.Protocol.KeccakHash in
 /-- **The prologue**: from the entry, with `HashManyPre`, the machine reaches the cut after the
 prologue, the aligned frame's base its ghost 40. -/
-theorem prologue_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0) :
+theorem prologue_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0) :
     Eventually tr (fun st => ∃ g, At2 k m0 48 (Out S m0) noH frameC (Pf m0) g st ∧
       NoNew m0 st.data) ⟨m0, Host.addrOf k⟩ := by
   have hpre0 := hpre
@@ -526,7 +527,7 @@ theorem prologue_spec {tr : MachineState → (MachineState → Prop) → Prop} (
       subst hq
       exact .inl ⟨rfl, hval, rfl⟩
   refine .done _ ⟨_, hA.next (B := frameC) hm hpc (σ := σf) (p := 9) (lim := [(0, 0, 48)])
-    frame_ok ?_ (fun q hq => by cases hq) ?_ ?_ ⟨hm.df.trans hdf0, hval⟩,
+    frame_ok ?_ (fun q hq => by cases hq) ?_ ?_ ⟨hm.df.trans (ProverAsm.Runtime.DataRule.call hdf0).df, hval⟩,
     (NoNew.refl m0).of_match hA.wf rfl hm⟩
   · intro r hr b sz h
     rcases hfr9 r b sz h with ⟨rfl, rfl, rfl⟩ | ⟨hr', -⟩
@@ -590,8 +591,8 @@ theorem prologue_spec {tr : MachineState → (MachineState → Prop) → Prop} (
 
 /-- **The head**: from `frameC`, with `HashManyPre`, the first group's head, or the remainder's
 when there is no group. -/
-theorem head_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem head_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) noH frameC (Pf m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g' st' ∧ NoNew m0 st'.data) ∨

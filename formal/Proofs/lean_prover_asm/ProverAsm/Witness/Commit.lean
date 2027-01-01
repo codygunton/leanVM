@@ -1023,7 +1023,7 @@ theorem runLayers_got : GotAt sRl 0 [(aRl.bufPtr, 8 * aRl.buf.length)] ["memcpy"
   rw [hg]; unfold Apart; decide
 
 /-- **`run_layers`' preconditions hold.** -/
-theorem runLayers_pre : RunLayersPre 0 aRl sRl := by
+theorem runLayers_pre {rt : Runtime} : RunLayersPre rt 0 aRl sRl := by
   refine ⟨rfl, by decide, stackOk0 sRl 22 (by decide) rfl rfl (by decide) (by decide), tablesAt_of sRl rfl _ _ (by decide),
     by unfold ApartTables Apart; decide, runLayers_got,
     ⟨nttEv, nttTb, nttAt_dm, ?_, ?_⟩, rfl,
@@ -1671,7 +1671,7 @@ def sF : MachineData := { regs := { rsp := 0x81000 }, dmem := dm }
 runtime's GOT slots (at `8 j` for the `j`-th of `runtimeSyms`) apart from it. -/
 theorem fragmentFrame_prove :
     FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 proveCommitLoc.frameBytes
-      (proveCommitLoc.results sF ++ proveCommitLoc.frame sF) sF :=
+      (proveCommitLoc.results sF ++ proveCommitLoc.frame sF) sF [] :=
   fragmentFrame_of 2888 _ sF 100 (by decide) rfl rfl (show 2888 ≤ frobW.length by rw [length_frobW]; decide)
     (by decide) (by decide) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
     (regionsApart_of _ _ (by decide)) (by decide)

@@ -61,7 +61,7 @@ theorem build_copy (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.add
     (hap : Apart (reg st.data .rdi) (reg st.data .rdx).toNat (reg st.data .rsi) (reg st.data .rdx).toNat)
     (hoff : ∀ q, InRange (reg st.data .rdi) (reg st.data .rdx).toNat q ∨
       InRange (reg st.data .rsi) (reg st.data .rdx).toNat q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q)
-    (hspec : MemcpySpec S) :
+    (hspec : MemcpySpec rt S) :
     step1 Host.exe st (fun callee =>
       Edge k 2631 "memcpy" st.data callee ∧ StackOk callee.data S ∧ MemcpyPre callee.data ∧
       reg callee.data .rdi = reg st.data .rdi ∧ reg callee.data .rsi = reg st.data .rsi ∧

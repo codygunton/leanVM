@@ -45,7 +45,7 @@ end
 /-- **`hash_many_from_state_uninit`'s contract, its accesses confined**, with a scratch stack of `S`
 bytes for `memcpy`, for every runtime `rt` (a step of `step0In` only names it for `calloc`). -/
 def HashManySpecIn [Host] (S : Nat) : Prop :=
-  ∀ rt, rt.budget ≤ S → ∀ m, HashManyPre S m →
+  ∀ rt, rt.budget ≤ S → ∀ m, HashManyPre rt S m →
     Eventually (step0In Host.exe rt (hashManyRd S m) (hashManyWr S m)) (RetOf (HashManyPost S) m)
       ⟨m, Kraken.label! hashManySym⟩
 
@@ -73,7 +73,7 @@ theorem step0In_mono {Rd' Wr' : BitVec 64 → Prop} (hRd : ∀ q, Rd q → Rd' q
 `hash_many`'s accesses. -/
 theorem HashManySpecIn.specR {S : Nat} (h : HashManySpecIn S) (hb : rt.budget ≤ S) :
     SpecR (step0In Host.exe rt Rd Wr) (Kraken.label! hashManySym)
-      (fun m ↦ HashManyPre S m ∧ (∀ q, hashManyRd S m q → Rd q) ∧ ∀ q, hashManyWr S m q → Wr q)
+      (fun m ↦ HashManyPre rt S m ∧ (∀ q, hashManyRd S m q → Rd q) ∧ ∀ q, hashManyWr S m q → Wr q)
       (HashManyPost S) :=
   fun m ⟨hpre, hRd, hWr⟩ ↦ Eventually.of_imp (fun _ _ h ↦ step0In_mono hRd hWr h) (h rt hb m hpre)
 
@@ -81,7 +81,7 @@ theorem HashManySpecIn.specR {S : Nat} (h : HashManySpecIn S) (hb : rt.budget �
 its stack. -/
 theorem memcpy_specR {S : Nat} (hb : rt.budget ≤ S) :
     SpecR (step0In Host.exe rt Rd Wr) (Kraken.label! "memcpy")
-      (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false ∧
+      (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ DataRule rt (CopyMem S m) m ∧
         (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m S q → Rd q) ∧
         ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → Wr q)
       (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) :=
@@ -91,7 +91,7 @@ theorem memcpy_specR {S : Nat} (hb : rt.budget ≤ S) :
 /-- **A call of `memset`, one step** within `Rd` and `Wr`, which hold its destination and its stack. -/
 theorem memset_specR {S : Nat} (hb : rt.budget ≤ S) :
     SpecR (step0In Host.exe rt Rd Wr) (Kraken.label! "memset")
-      (fun m ↦ MemsetPre m ∧ StackOk m S ∧ m.df = false ∧ (∀ q, scratchRet m S q → Rd q) ∧
+      (fun m ↦ MemsetPre m ∧ StackOk m S ∧ DataRule rt (CopyMem S m) m ∧ (∀ q, scratchRet m S q → Rd q) ∧
         ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → Wr q)
       (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) :=
   fun _ ⟨h1, h2, h3, h4, h5⟩ ↦

@@ -280,7 +280,7 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
     rw [show reg st'.data .rdi = _ from hm.regs .rdi _ rdi2]
     exact hmul
   have hPc := callee_rtPre_rt hC0 hSr hrsp hk1 hrt1
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by rw [hrdi]; omega, (df_leaf hm).trans hdf⟩ rfl
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by rw [hrdi]; omega, ProverAsm.Runtime.CallRule.of_sub hpre.2.2.1 hrsp (by decide) ((df_leaf hm).trans hdf)⟩ rfl
     (σ := σk i) (res := [(.rax, K.b)]) (resM := []) (p := 6) (lim := lim2) (clim := []) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st'.data Sr a ∨ False ∨ (st'.data.dmem.get? a).isNone) ok2 ?_)
     fun st2 h => ⟨_, h⟩
@@ -385,7 +385,7 @@ theorem key_null (hp : Placed code k) {K : Copy} {A B : Cut2} {i ret : Nat} {S0 
         hb.frame (hb.1.frame0 (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim)
           (fun _ _ _ _ h => h)) hk (R := fun _ => False) (fun a _ => hsame a) fun _ h => h.elim⟩⟩)
 
-theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤ S)
+theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) {K : Copy} {A B : Cut2} {i : Nat} {S0 : SState}
     (hw : run code jt cuts A.i A.S = some [⟨[], S0, .call "memcpy" B.i⟩]) (hret : A.ret = B.i)
     (hc : Std0 A = true) (h4 : A.rs[4]? = some (4, Node.size (edgesOf n))) (h6 : A.rs.length = 6)
