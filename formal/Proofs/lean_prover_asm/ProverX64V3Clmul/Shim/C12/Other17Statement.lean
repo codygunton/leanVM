@@ -22,7 +22,7 @@ library's fixed bytes in place. The pinned code calls `log10` with an absolute v
 def log10GotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
   Log10Spec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "log10")) .after_current_instruction⟩)))) →
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "log10")) .after_current_instruction, none⟩)))) →
     SlotBound m "log10" → StackOk m 8 →
     Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "log10" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧

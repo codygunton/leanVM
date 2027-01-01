@@ -15,7 +15,7 @@ open Kraken.X64 NativeRustcX64 ProverAsm.Runtime
 def mallocGotReturn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (m : MachineData) : Prop :=
   MallocSpec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "malloc")) .after_current_instruction⟩)))) →
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "malloc")) .after_current_instruction, none⟩)))) →
     SlotBound m "malloc" → StackOk m 8 →
     Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "malloc" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
@@ -28,7 +28,7 @@ def mallocGotReturn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (m : Machin
 def callocGotReturn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (m : MachineData) : Prop :=
   CallocSpec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "calloc")) .after_current_instruction⟩)))) →
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "calloc")) .after_current_instruction, none⟩)))) →
     SlotBound m "calloc" → StackOk m 8 →
     Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "calloc" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
@@ -40,7 +40,7 @@ def callocGotReturn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (m : Machin
 def posix_memalignGotReturn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (m : MachineData) : Prop :=
   PosixMemalignSpec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "posix_memalign")) .after_current_instruction⟩)))) →
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "posix_memalign")) .after_current_instruction, none⟩)))) →
     SlotBound m "posix_memalign" → StackOk m 8 →
     Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "posix_memalign" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧

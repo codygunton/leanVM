@@ -54,14 +54,14 @@ theorem step1_iff_of_interp {k : Nat} {i : Instr} {p : Program}
 
 theorem got_enter {k : Nat} {l : Label} {m : MachineData}
     (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction⟩)))))
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))))
     (hslot : SlotBound m l) (hs : StackOk m 8) (post : MachineState → Prop) :
     Host.step ⟨m, Host.addrOf k⟩ post ↔
       post ⟨callData m (Host.addrOf (k + 1)).toBitVec, Kraken.label! l⟩ := by
   obtain ⟨i, hi, hv⟩ := ProverAsm.Runtime.LibcWitness.loadInt_word hslot
   obtain ⟨j, hj⟩ := ProverAsm.Bus.X64.Flush.loadInt_some (slot_mapped (S := 0) hs)
   have hdp : [Kraken.Directive.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction⟩)))].IsInfixAt
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))].IsInfixAt
       Host.prog k :=
     List.isInfixAt_iff_getElem?.mpr fun j hj => by
       obtain rfl : j = 0 := by simpa using hj
@@ -80,7 +80,7 @@ theorem got_call {k : Nat} {l : Label} {m : MachineData}
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (hspec : Spec (Kraken.label! l) P Q)
     (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction⟩)))))
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))))
     (hslot : SlotBound m l) (hs : StackOk m 8) :
     Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! l ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧

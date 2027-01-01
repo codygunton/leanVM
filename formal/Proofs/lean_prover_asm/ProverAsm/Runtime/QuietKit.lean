@@ -1354,7 +1354,7 @@ theorem noCall_ne {x : Exit} (h : noCall x = true) (l : Label) : x ≠ .call l :
 
 omit [Host] in
 theorem atomOp_form [Kraken.Labels] {ins : Instr} {e : AddrExpr} (h : atomOp ins = some e) {regs : Reg64s} {p : Std.Rco Int64}
-    {a : BitVec 64} (ha : operandAddr .W64 e regs p = a) : AtomicForm ins regs p a 8 := by
+    {a : BitVec 64} (ha : operandAddr .W64 e regs fs p = a) : AtomicForm ins regs fs p a 8 := by
   unfold atomOp at h
   split at h
   · cases h
@@ -1415,7 +1415,7 @@ theorem used_ok (hK : K.Ok) {ins : Instr} {n : Nat} (hd : Host.prog[n]? = some (
         split at ha
         · rename_i x hx
           have hA := hm.addr hx ⟨Host.addrOf n, Host.addrOf (n + 1)⟩
-          have hv : ∀ o, x = cntSym K.pR o → operandAddr .W64 e d.regs ⟨Host.addrOf n, Host.addrOf (n + 1)⟩ =
+          have hv : ∀ o, x = cntSym K.pR o → operandAddr .W64 e d.regs d.fsBase ⟨Host.addrOf n, Host.addrOf (n + 1)⟩ =
               K.p + BitVec.ofNat 64 o := by
             rintro o rfl
             refine Eq.trans hA ?_

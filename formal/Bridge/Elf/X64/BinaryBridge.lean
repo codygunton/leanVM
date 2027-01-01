@@ -219,14 +219,14 @@ def extractX64LabelAddend : ConstExpr → Option (Label × Int)
 
 /-- Extract any RIP-relative `.rodata` label reference from a matched `(expected, decoded)` `AddrExpr` pair. -/
 def extractRipAddrRef (nextPc : Nat) (a1 a2 : AddrExpr) : Option (Label × Nat) :=
-  match a1.base, a2.base, a2.disp with
-  | some .rip, some .rip, .int64 disp =>
-    match extractX64LabelAddend a1.disp with
+  match a1, a2 with
+  | ⟨some .rip, _, d1, none⟩, ⟨some .rip, _, .int64 disp, none⟩ =>
+    match extractX64LabelAddend d1 with
     | some (lbl, addend) =>
       let absAddr := (Int64.ofNat nextPc + disp).toBitVec.toNat
       some (lbl, ((absAddr : Int) - addend).toNat)
     | none => none
-  | _, _, _ => none
+  | _, _ => none
 
 /-- The symbol of a GOT slot's label `sym@GOTPCREL` (`gotLabel`). -/
 def gotSymOf? (l : Label) : Option Label :=
@@ -237,11 +237,11 @@ def gotSymOf? (l : Label) : Option Label :=
 /-- Extract any GOT slot reference `sym@GOTPCREL(%rip)` from a matched `(expected, decoded)`
 `AddrExpr` pair, as the symbol and the slot's address. -/
 def extractGotAddrRef (nextPc : Nat) (a1 a2 : AddrExpr) : Option (Label × Nat) :=
-  match a1.base, a2.base, a1.disp, a2.disp with
-  | some .rip, some .rip, .sub (.label lbl) .after_current_instruction, .int64 disp
-  | some .rip, some .rip, .label lbl, .int64 disp =>
+  match a1, a2 with
+  | ⟨some .rip, _, .sub (.label lbl) .after_current_instruction, none⟩, ⟨some .rip, _, .int64 disp, none⟩
+  | ⟨some .rip, _, .label lbl, none⟩, ⟨some .rip, _, .int64 disp, none⟩ =>
     (gotSymOf? lbl).map fun sym => (sym, (Int64.ofNat nextPc + disp).toBitVec.toNat)
-  | _, _, _, _ => none
+  | _, _ => none
 
 /-- Extract any RIP-relative `.rodata` or GOT reference from a matched `(RegOrMem, RegOrMem)` pair. -/
 def extractRmRefs {w1 w2 : Width} (nextPc : Nat) (x1 : RegOrMem w1) (x2 : RegOrMem w2) :

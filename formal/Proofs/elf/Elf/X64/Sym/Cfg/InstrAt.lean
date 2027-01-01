@@ -44,7 +44,7 @@ theorem At2.instrAddr {code : List Directive} {k : Nat} (hp : Placed code k) {m0
       (e.interp (address_size := ⟨.W64⟩) st.data.regs ⟨Host.exe.addrOf k', Host.exe.addrOf (k' + 1)⟩).zeroExtend 64 =
         x.eval (A.envAt k g st.data) := by
   obtain ⟨sz, h1, h2, h3, -⟩ := hA.instrAt hp hi
-  exact ⟨_, sz, h1, h2, h3, hA.m.addr hx _⟩
+  exact ⟨_, sz, h1, h2, h3, hA.m.ea hx _⟩
 
 end
 

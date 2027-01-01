@@ -280,7 +280,7 @@ theorem size_le (x : Word) : x.size ≤ 8 := by
 
 omit [Host] in
 theorem atomOp_ok [Kraken.Labels] {ins : Instr} {e : AddrExpr} {n : Nat} (h : atomOp ins = some (e, n)) :
-    memOp ins = some e ∧ ∀ (regs : Reg64s) (p : Std.Rco Int64), AtomicForm ins regs p (operandAddr .W64 e regs p) n := by
+    memOp ins = some e ∧ ∀ (regs : Reg64s) (fs : UInt64) (p : Std.Rco Int64), AtomicForm ins regs fs p (operandAddr .W64 e regs fs p) n := by
   unfold atomOp at h
   split at h
   · cases h; exact ⟨rfl, fun _ _ ↦ ⟨rfl, rfl⟩⟩
@@ -377,7 +377,7 @@ theorem plain_ok (hf : Frag f k) (hK : K.Ok) {ins : Instr} {outs : List (Nat × 
     (run ins d (k + i)).AllAcc (fun _ ↦ False) (fun _ ↦ False) (Next K k outs (bud K.T t s.ph)) ∨
       ∃ x : Word, x.here s = true ∧ (∀ o, x = .slot o → o ∈ K.C.own) ∧
         (run ins d (k + i)).AllAcc (InRange (K.adr t x) x.size) (fun q ↦ x.rw K.C = true ∧ InRange (K.adr t x) x.size q) (Next K k outs (bud K.T t s.ph)) ∧
-        (x = .gen ∨ x = .park → AtomicForm ins d.regs ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ (K.adr t x) x.size) := by
+        (x = .gen ∨ x = .park → AtomicForm ins d.regs d.fsBase ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ (K.adr t x) x.size) := by
   unfold plain at h
   split at h
   · cases h
@@ -396,7 +396,7 @@ theorem plain_ok (hf : Frag f k) (hK : K.Ok) {ins : Instr} {outs : List (Nat × 
     obtain ⟨x', hw, hx⟩ := Option.map_eq_some_iff.1 ha
     cases hx
     have hm0 : Match (K.env t w d [] [] 0#64) (mk s [] [] [] [] []) d := match_mk hs.regs trivial trivial trivial nofun
-    have haddr : operandAddr .W64 e d.regs ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ = K.adr t x :=
+    have haddr : operandAddr .W64 e d.regs d.fsBase ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ = K.adr t x :=
       Eq.trans (hm0.addr hadr _) (word_adr (E := K.env t w d [] [] 0#64) rfl hw)
     have hown : ∀ o, x = .slot o → o ∈ K.C.own := fun o e ↦ word_own (e ▸ hw)
     -- The word in place of the last `Once` word.
@@ -404,7 +404,7 @@ theorem plain_ok (hf : Frag f k) (hK : K.Ok) {ins : Instr} {outs : List (Nat × 
         (x = .once → Bytes d.dmem (K.adr t .once) 4 w1) → s1.ph = s.ph → s1.started = s.started →
         x.here s = true ∧ (∀ o, x = .slot o → o ∈ K.C.own) ∧
           (run ins d (k + i)).AllAcc (InRange (K.adr t x) x.size) (fun q ↦ x.rw K.C = true ∧ InRange (K.adr t x) x.size q) (Next K k outs (bud K.T t s.ph)) ∧
-          (x = .gen ∨ x = .park → AtomicForm ins d.regs ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ (K.adr t x) x.size) := by
+          (x = .gen ∨ x = .park → AtomicForm ins d.regs d.fsBase ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ (K.adr t x) x.size) := by
       intro s1 w1 h1 hs1 h7 e1 e2
       obtain ⟨hu, hr⟩ := word_step hf hK h1 hs1 hw h7
       rw [e1] at hr

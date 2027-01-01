@@ -60,7 +60,7 @@ theorem step1Acc_lift_stripZmmsDf [h : Host] {s : MachineState} {P Q : MachineSt
     (hstep : step1Acc Rd Wr (@Host.exe (stripZmmsDfHost h)) s P)
     (hPQ : ∀ st', st'.data.zmms = s.data.zmms → st'.data.df = s.data.df → P st' → Q st') :
     step1Acc Rd Wr Host.exe s Q := by
-  have h2 : Host.step s fun st' => st'.data.zmms = s.data.zmms ∧ st'.data.df = s.data.df :=
+  have h2 : step1 Host.exe s fun st' => st'.data.zmms = s.data.zmms ∧ st'.data.df = s.data.df :=
     step1_lift_stripZmmsDf (P := P) (Kraken.Effects.AllAcc.all hstep) fun _ hz hd _ => ⟨hz, hd⟩
   have h1 : step1Acc Rd Wr Host.exe s P := by
     unfold step1Acc Executable.step at hstep ⊢

@@ -60,11 +60,11 @@ theorem dfKept_of_all [h : Host] (hall : h.prog.all noZmmsDf = true) : DfKept :=
   exact e ▸ dfKept_stripZmmsDf h
 
 /-- `lea d(b), r`, `mov r, d(b)`, `mov d(b), r`, `mov $i, r` and `call l`, 64 bits wide. -/
-@[expose] def leaI (r b : Reg64) (d : Int64) : Instr := .regular .W64 .W64 (.lea (.low r .W64) ⟨some (.reg b), none, .int64 d⟩)
+@[expose] def leaI (r b : Reg64) (d : Int64) : Instr := .regular .W64 .W64 (.lea (.low r .W64) ⟨some (.reg b), none, .int64 d, none⟩)
 @[expose] def stI (b : Reg64) (d : Int64) (r : Reg64) : Instr :=
-  .regular .W64 .W64 (.mov (.mem ⟨some (.reg b), none, .int64 d⟩) (.regOrMem (.reg (.low r .W64))))
+  .regular .W64 .W64 (.mov (.mem ⟨some (.reg b), none, .int64 d, none⟩) (.regOrMem (.reg (.low r .W64))))
 @[expose] def ldI (r b : Reg64) (d : Int64) : Instr :=
-  .regular .W64 .W64 (.mov (.reg (.low r .W64)) (.regOrMem (.mem ⟨some (.reg b), none, .int64 d⟩)))
+  .regular .W64 .W64 (.mov (.reg (.low r .W64)) (.regOrMem (.mem ⟨some (.reg b), none, .int64 d, none⟩)))
 @[expose] def immI (r : Reg64) (i : Int64) : Instr := .regular .W64 .W64 (.mov (.reg (.low r .W64)) (.imm (.int64 i)))
 @[expose] def callI (l : Label) : Instr := .regular .W64 .W64 (.call (.rel (.sub (.label l) .after_current_instruction)))
 @[expose] def retI : Instr := .regular .W64 .W64 .ret
@@ -73,7 +73,7 @@ theorem dfKept_of_all [h : Host] (hall : h.prog.all noZmmsDf = true) : DfKept :=
 claim keeps the address of its task's word (RDI + 8 RSI) and the job's data in its frame, calls `malloc(64)` and stores the
 pointer in that word; then it calls `Once::call` on the job's `Once` word (data + 16), with the closure `initCode`. -/
 @[expose] def pairCode : List Instr := [
-  .regular .W64 .W64 (.lea (.low .rax .W64) ⟨some (.reg .rdi), some ⟨.rsi, .W64⟩, .int64 0⟩),
+  .regular .W64 .W64 (.lea (.low .rax .W64) ⟨some (.reg .rdi), some ⟨.rsi, .W64⟩, .int64 0, none⟩),
   leaI .rsp .rsp (-24), stI .rsp 0 .rax, stI .rsp 8 .rdi, immI .rdi 64, callI "malloc",
   ldI .rcx .rsp 0, stI .rcx 0 .rax, ldI .rsi .rsp 8, leaI .rdi .rsi 16, leaI .rdx .rsi 32,
   callI "_RNvMs0_NtNtNtNtCs8ZKwes1zzDd_3std3sys4sync4once5futexNtB5_4Once4call",
@@ -95,7 +95,7 @@ R13, R14 and R15 the job's data, vtable and number of tasks. It resets the count
 @[expose] def siteCode : List Directive := [
   .instr (immI .rcx 0), .instr (stI .rbx 128 .rcx), .instr (stI .rbx 384 .rcx), .instr (stI .rbx 512 .r13), .instr (stI .rbx 520 .r14),
   .instr (stI .rbx 528 .r15), .instr (leaI .rdi .rbx 0), .instr (stI .rbx 256 .rcx), .instr (callI drainLabel), .instr (leaI .rax .r12 0),
-  .instr (.regular .W64 .W64 (.lock (.xadd (.low .rax .W64)) ⟨some (.reg .rbx), none, .int64 256⟩)), .label "libcw_site_wait",
+  .instr (.regular .W64 .W64 (.lock (.xadd (.low .rax .W64)) ⟨some (.reg .rbx), none, .int64 256, none⟩)), .label "libcw_site_wait",
   .instr (ldI .rcx .rbx 384), .instr (.regular .W64 .W64 (.cmp (.reg (.low .rax .W64)) (.regOrMem (.reg (.low .rcx .W64))))),
   .instr (.regular .W64 .W64 (.jcc .nz "libcw_site_wait")), .instr retI]
 

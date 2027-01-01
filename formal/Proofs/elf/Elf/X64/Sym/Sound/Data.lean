@@ -57,7 +57,7 @@ theorem ok_lea (dst : Reg w) (a : AddrExpr) : OpOk env (.lea dst a) := by
   simp only [Step.lea, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨xa, hxa, h⟩ := h
   obtain ⟨hS, rfl⟩ := step_write h
-  have hA := hm.addr hxa p
+  have hA := hm.ea hxa p
   refine done_fall (p := p) (hm.setR hS (x := ((a.interp m.regs p).zeroExtend _)) ?_)
   rw [eval_truncTo, ← hA]
   rfl
@@ -235,6 +235,25 @@ theorem ok_imul (dst : Option (Dst w)) (src1 : RegOrMem w) (src2 : Operand w) :
   | some d =>
     exact hm.writeDst hwf hS hv p fun _ hm' _ _ _ _ =>
       done_fall (hm'.setFlags _ (flagsOk_unknown _))
+
+theorem ok_movbe (dst : Dst w) (src : Operand w) : OpOk env (.movbe dst src) := by
+  intro S S' x m p hwf hm h _
+  change Step.movbe dst src S = some (S', x) at h
+  cases w with
+  | W32 =>
+    simp only [Step.movbe, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨v, hv, h⟩ := h
+    obtain ⟨hS, rfl⟩ := step_write h
+    exact hm.readOp hwf hv p <| hm.writeDst hwf hS (by
+      rw [eval_mkUn]; simp only [UnOp.apply, bswapW, byteSwap_W32]) p fun _ hm' => done_fall hm'
+  | W64 =>
+    simp only [Step.movbe, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨v, hv, h⟩ := h
+    obtain ⟨hS, rfl⟩ := step_write h
+    exact hm.readOp hwf hv p <| hm.writeDst hwf hS (by
+      rw [eval_mkUn]; simp only [UnOp.apply, bswapW, byteSwap_W64]) p fun _ hm' => done_fall hm'
+  | W8 => cases h
+  | W16 => cases h
 
 theorem ok_bswap (dst : Reg w) : OpOk env (.bswap dst) := by
   intro S S' x m p hwf hm h _

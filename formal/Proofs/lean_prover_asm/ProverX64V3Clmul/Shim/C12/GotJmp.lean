@@ -19,12 +19,12 @@ variable [Host]
 
 theorem got_jmp {k : Nat} {l : Label} {m : MachineData}
     (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.jmp (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction⟩)))))
+      (.jmp (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))))
     (hslot : SlotBound m l) (post : MachineState → Prop) :
     Host.step ⟨m, Host.addrOf k⟩ post ↔ post ⟨m, Kraken.label! l⟩ := by
   obtain ⟨i, hi, hv⟩ := ProverAsm.Runtime.LibcWitness.loadInt_word hslot
   have hdp : [Kraken.Directive.instr (.regular .W64 .W64
-      (.jmp (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction⟩)))].IsInfixAt
+      (.jmp (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))].IsInfixAt
       Host.prog k :=
     List.isInfixAt_iff_getElem?.mpr fun j hj => by
       obtain rfl : j = 0 := by simpa using hj

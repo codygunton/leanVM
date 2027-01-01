@@ -199,13 +199,11 @@ theorem decodeX64_push_imm :
   decide +kernel
 
 /-- `rep movsq`, `rep movsl` and `rep movsb` decode to the instructions Kraken parses from their
-text; `rep stosq` and `endbr64` are rejected. -/
+text. -/
 theorem decodeX64_rep_movs :
     decodesTo [0xf3, 0x48, 0xa5] ⸨instr| rep movsq ⸩ 3 = true ∧
     decodesTo [0xf3, 0xa5] ⸨instr| rep movsl ⸩ 2 = true ∧
-    decodesTo [0xf3, 0xa4] ⸨instr| rep movsb ⸩ 2 = true ∧
-    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF3, 0x48, 0xAB]) 0 0x1000).isOk = false ∧
-    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF3, 0x0F, 0x1E, 0xFA]) 0 0x1000).isOk = false := by
+    decodesTo [0xf3, 0xa4] ⸨instr| rep movsb ⸩ 2 = true := by
   decide +kernel
 
 /-- Whether each list of bytes decodes to its instruction, with no byte left. -/
@@ -264,6 +262,34 @@ theorem decodeX64_word_forms :
       ([0x66, 0xf7, 0xf1], ⸨instr| divw %cx ⸩),
       ([0x66, 0xb9, 0x34, 0x12], ⸨instr| movw $4660, %cx ⸩),
       ([0x66, 0x41, 0xb9, 0xfe, 0xff], ⸨instr| movw $-2, %r9w ⸩)] = true := by
+  decide +kernel
+
+/-- The forms of the C library's memory functions decode to the instructions that Kraken parses from
+their text: the `movbe` loads, `endbr64`, `rep stos`, the prefetches and the 11-byte NOP. `objdump`
+gave the text of the bytes that `as` assembled. -/
+theorem decodeX64_memory_function_forms :
+    decodeAll [
+      ([0x48, 0x0f, 0x38, 0xf0, 0x07], ⸨instr| movbeq (%rdi), %rax ⸩),
+      ([0x0f, 0x38, 0xf0, 0x4e, 0x08], ⸨instr| movbel 8(%rsi), %ecx ⸩),
+      ([0x4f, 0x0f, 0x38, 0xf0, 0x44, 0x51, 0x40], ⸨instr| movbeq 0x40(%r9,%r10,2), %r8 ⸩),
+      ([0xf3, 0x0f, 0x1e, 0xfa], ⸨instr| endbr64 ⸩),
+      ([0xf3, 0xaa], ⸨instr| rep stosb ⸩),
+      ([0xf3, 0x48, 0xab], ⸨instr| rep stosq ⸩),
+      ([0xf3, 0xab], ⸨instr| rep stosl ⸩),
+      ([0x0f, 0x18, 0x0f], ⸨instr| prefetcht0 (%rdi) ⸩),
+      ([0x0f, 0x18, 0x8c, 0x06, 0x80, 0x00, 0x00, 0x00], ⸨instr| prefetcht0 0x80(%rsi,%rax,1) ⸩),
+      ([0x0f, 0x18, 0x02], ⸨instr| prefetchnta (%rdx) ⸩),
+      ([0x0f, 0x18, 0x1a], ⸨instr| prefetcht2 (%rdx) ⸩),
+      ([0x66, 0x66, 0x2e, 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00], ⸨instr| nop ⸩)] = true := by
+  decide +kernel
+
+/-- The `movbe` forms the decoder does not read are rejected: a 16-bit load, a register source, the
+store, `crc32` (`F2 0F 38 F0`) and a `lock` prefix. -/
+theorem decodeX64_rejects_movbe_forms :
+    rejectsAll [
+      [0x66, 0x0f, 0x38, 0xf0, 0x07], [0x48, 0x0f, 0x38, 0xf0, 0xc1], [0x48, 0x0f, 0x38, 0xf1, 0x07],
+      [0xf2, 0x0f, 0x38, 0xf0, 0x07], [0xf2, 0x48, 0x0f, 0x38, 0xf0, 0x07],
+      [0xf0, 0x0f, 0x38, 0xf0, 0x07], [0xf0, 0x48, 0x0f, 0x38, 0xf0, 0x07]] = true := by
   decide +kernel
 
 /-- The VEX-encoded BMI1 and BMI2 forms decode to the instructions that Kraken parses from
@@ -458,13 +484,12 @@ theorem decodeX64_rejects_vex :
   decide +kernel
 
 /-- Encodings of the classes that the decoder does not read are rejected: legacy SSE (`movups`, `pxor`,
-`movsd`), MMX, x87 (`fldz`), the address-size prefix, a segment override, `rep stosq`, `repne`,
-`cpuid`, `syscall` and `endbr64`. -/
+`movsd`), MMX, x87 (`fldz`), the address-size prefix, a segment override, `repne`, `cpuid` and `syscall`. -/
 theorem decodeX64_rejects_unsupported :
     rejectsAll [
       [0x0F, 0x10, 0x07], [0x66, 0x0F, 0xEF, 0xC0], [0xF2, 0x0F, 0x10, 0x07], [0x0F, 0x6F, 0x07],
       [0xD9, 0xEE], [0x67, 0x48, 0x8B, 0x07], [0x64, 0x48, 0x8B, 0x04, 0x25, 0, 0, 0, 0],
-      [0xF3, 0x48, 0xAB], [0xF2, 0x48, 0xA7], [0x0F, 0xA2], [0x0F, 0x05], [0xF3, 0x0F, 0x1E, 0xFA]] = true := by
+      [0xF2, 0x48, 0xA7], [0x0F, 0xA2], [0x0F, 0x05]] = true := by
   decide +kernel
 
 /-- The linker's relaxation of a thread-local access, `data16 data16 data16 mov %fs:0, %rax`, is

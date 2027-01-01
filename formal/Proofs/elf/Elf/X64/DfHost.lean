@@ -23,7 +23,7 @@ theorem stripHost_eq (K : Keep) (h : Host) (hno : (@Host.prog h).all K.ok = true
     cases hd : (@Host.prog h)[i]? with
     | none => rfl
     | some d => exact congrArg some (stripWith_of_ok (List.all_eq_true.1 hno d (List.mem_of_getElem? hd)))
-  have key : ∀ (p : Program) (_ : p = @Host.prog h) (pf), Host.mk p (stripLayout h p) pf = h := by
+  have key : ∀ (p : Program) (_ : p = @Host.prog h) (pf), Host.mk p (stripLayout h p) pf h.tp = h := by
     rintro _ rfl _
     rfl
   exact key _ hp _
@@ -34,7 +34,7 @@ theorem dfKept_of_noDf (h : Host) (hno : (@Host.prog h).all noDf = true) : @DfKe
   have hs' : @Host.step (stripHost dfKeep h) s Q := by
     rw [stripHost_eq dfKeep h hno]
     exact hs
-  exact step1_lift_strip dfKeep keptDf instrKeeps_df hs' fun _ h1 h2 => ⟨h2, h1⟩
+  exact step_lift_strip dfKeep keptDf instrKeeps_df hs' fun _ h1 h2 => ⟨h2, h1⟩
 
 end
 

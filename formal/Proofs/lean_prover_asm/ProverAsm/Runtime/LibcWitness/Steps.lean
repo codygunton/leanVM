@@ -188,7 +188,7 @@ theorem retOf_word {m : MachineData} {x : BitVec 64} (h : WordAt m.dmem (rspOf m
 
 /-- An address with a base register, and no index. -/
 theorem base_addr [Kraken.Labels] (regs : Reg64s) (r : Reg64) (i : Int64) (p : Std.Rco Int64) :
-    operandAddr .W64 ⟨some (.reg r), none, .int64 i⟩ regs p = regs.get64 r + i.toBitVec := by
+    operandAddr .W64 ⟨some (.reg r), none, .int64 i, none⟩ regs fs p = regs.get64 r + i.toBitVec := by
   simp [operandAddr, AddrExpr.interp, BitVec.toAddressSize, BitVec.signed, ConstExpr.interp!, BitVec.take]
   rw [BitVec.ofInt_add, BitVec.ofInt_toInt]
   exact congrArg _ BitVec.ofInt_toInt
@@ -198,7 +198,7 @@ variable [Host] {Rd Wr : BitVec 64 → Prop} {post : MachineState → Prop} {s :
 
 /-- `lea e, r`. -/
 theorem lea_step {r : Reg64} {e : AddrExpr} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 (.lea (.low r .W64) e))))
-    {v : BitVec 64} (hv : ∀ p, operandAddr .W64 e s.regs p = v)
+    {v : BitVec 64} (hv : ∀ p, operandAddr .W64 e s.regs s.fsBase p = v)
     (h : post ⟨{ s with regs := s.regs.set64 r v }, Host.addrOf (k + 1)⟩) : step1In Host.exe Rd Wr ⟨s, Host.addrOf k⟩ post := by
   refine step1In_at hd ?_
   have hv' := hv ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
@@ -221,7 +221,7 @@ theorem movi_step {r : Reg64} {i : Int64}
 /-- `mov r', e`. -/
 theorem store_step {r : Reg64} {e : AddrExpr}
     (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 (.mov (.mem e) (.regOrMem (.reg (.low r .W64)))))))
-    {a : BitVec 64} (ha : ∀ p, operandAddr .W64 e s.regs p = a) (hm : Mapped s.dmem a 8) (hw : NoWrap a 8)
+    {a : BitVec 64} (ha : ∀ p, operandAddr .W64 e s.regs s.fsBase p = a) (hm : Mapped s.dmem a 8) (hw : NoWrap a 8)
     (hr : ∀ q, InRange a 8 q → Wr q) (h : post ⟨{ s with dmem := put s.dmem a (s.regs.get64 r) }, Host.addrOf (k + 1)⟩) :
     step1In Host.exe Rd Wr ⟨s, Host.addrOf k⟩ post := by
   refine step1In_at hd ?_
@@ -238,7 +238,7 @@ theorem store_step {r : Reg64} {e : AddrExpr}
 /-- `movl $i, e`. -/
 theorem store32_step {i : Int64} {e : AddrExpr}
     (hd : Host.prog[k]? = some (.instr (.regular .W64 .W32 (.mov (.mem e) (.imm (.int64 i))))))
-    {a : BitVec 64} (ha : ∀ p, operandAddr .W64 e s.regs p = a) (hm : Mapped s.dmem a 4) (hw : NoWrap a 4)
+    {a : BitVec 64} (ha : ∀ p, operandAddr .W64 e s.regs s.fsBase p = a) (hm : Mapped s.dmem a 4) (hw : NoWrap a 4)
     (hr : ∀ q, InRange a 4 q → Wr q) (h : post ⟨{ s with dmem := put4 s.dmem a i.toBitVec }, Host.addrOf (k + 1)⟩) :
     step1In Host.exe Rd Wr ⟨s, Host.addrOf k⟩ post := by
   refine step1In_at hd ?_
@@ -263,7 +263,7 @@ theorem movr_step {r r' : Reg64}
 /-- `mov e, r`. -/
 theorem load_step {r : Reg64} {e : AddrExpr}
     (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 (.mov (.reg (.low r .W64)) (.regOrMem (.mem e))))))
-    {a v : BitVec 64} (ha : ∀ p, operandAddr .W64 e s.regs p = a) (hm : WordAt s.dmem a 8 v.toNat) (hw : NoWrap a 8)
+    {a v : BitVec 64} (ha : ∀ p, operandAddr .W64 e s.regs s.fsBase p = a) (hm : WordAt s.dmem a 8 v.toNat) (hw : NoWrap a 8)
     (hr : ∀ q, InRange a 8 q → Rd q) (h : post ⟨{ s with regs := s.regs.set64 r v }, Host.addrOf (k + 1)⟩) :
     step1In Host.exe Rd Wr ⟨s, Host.addrOf k⟩ post := by
   refine step1In_at hd ?_
@@ -329,7 +329,7 @@ theorem callr_step {r : Reg64}
 
 /-- `lock xadd r, e`: the word at `a` goes from `v` to `v + r`, and `r` gets `v`. -/
 theorem xadd_step {r : Reg64} {e : AddrExpr} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 (.lock (.xadd (.low r .W64)) e))))
-    {a v : BitVec 64} (ha : ∀ p, operandAddr .W64 e s.regs p = a) (hm : WordAt s.dmem a 8 v.toNat) (hw : NoWrap a 8)
+    {a v : BitVec 64} (ha : ∀ p, operandAddr .W64 e s.regs s.fsBase p = a) (hm : WordAt s.dmem a 8 v.toNat) (hw : NoWrap a 8)
     (hr : ∀ q, InRange a 8 q → Rd q ∧ Wr q)
     (h : ∀ fl, post ⟨{ s with regs := s.regs.set64 r v, dmem := put s.dmem a (v + s.regs.get64 r), status := fl }, Host.addrOf (k + 1)⟩) :
     step1In Host.exe Rd Wr ⟨s, Host.addrOf k⟩ post := by

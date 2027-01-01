@@ -20,7 +20,7 @@ without assuming any callee range predicate for that transition.
 def memcpyGotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
   MemcpySpec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "memcpy")) .after_current_instruction⟩)))) →
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "memcpy")) .after_current_instruction, none⟩)))) →
     SlotBound m "memcpy" → StackOk m 8 →
     Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "memcpy" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
@@ -32,7 +32,7 @@ def memcpyGotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :
 def memsetGotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
   MemsetSpec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "memset")) .after_current_instruction⟩)))) →
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "memset")) .after_current_instruction, none⟩)))) →
     SlotBound m "memset" → StackOk m 8 →
     Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "memset" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
@@ -44,7 +44,7 @@ def memsetGotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :
 def memmoveGotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
   MemmoveSpec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "memmove")) .after_current_instruction⟩)))) →
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "memmove")) .after_current_instruction, none⟩)))) →
     SlotBound m "memmove" → StackOk m 8 →
     Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "memmove" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
@@ -56,7 +56,7 @@ def memmoveGotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop 
 def bcmpGotReturn [Host] (S k : Nat) (m : MachineData) : Prop :=
   BcmpSpec S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "bcmp")) .after_current_instruction⟩)))) →
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "bcmp")) .after_current_instruction, none⟩)))) →
     SlotBound m "bcmp" → StackOk m 8 →
     Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "bcmp" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧

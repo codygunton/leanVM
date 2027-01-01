@@ -263,7 +263,7 @@ theorem load_best [Kraken.Labels] {d : MachineData} (h : WordAt d.dmem best 8 v)
 /-- An instruction whose operand is `(%r15)`, in one of the atomic forms, is about to access `best` as a whole. -/
 theorem atomicAt (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) {i : Nat} {ins : Instr} (hi : FiatShamirProverFiatShamirStateClosure0.code[i]? = some (.instr ins))
     (hpc : st.pc = Host.addrOf (k + i))
-    (hf : ∀ p, operandAddr .W64 casAddr st.data.regs p = best → AtomicForm ins st.data.regs p best 8)
+    (hf : ∀ p, operandAddr .W64 casAddr st.data.regs st.data.fsBase p = best → AtomicForm ins st.data.regs st.data.fsBase p best 8)
     (h15 : st.data.regs.get64 .r15 = best) : AtomicAt Host.exe [(best, 8)] st := by
   have hd : Host.prog[k + i]? = some (.instr ins) := hp.1.getElem?_of hi rfl
   refine ⟨k + i, ins, Host.layout.size (k + i), by rw [Host.exe_getElem?, hd]; rfl, instr_size_pos hd, hpc.symm,

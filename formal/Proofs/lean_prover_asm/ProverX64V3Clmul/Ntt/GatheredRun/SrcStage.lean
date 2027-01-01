@@ -33,7 +33,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The divisor, a row's words, in the frame. -/
-abbrev rowMem (w : Width) : RegOrMem w := .mem ⟨some (.reg .rsp), none, .int64 16⟩
+abbrev rowMem (w : Width) : RegOrMem w := .mem ⟨some (.reg .rsp), none, .int64 16, none⟩
 
 sym_walk wWJump := run ProverX64V3Clmul.Ntt.RunClosure0.code jtW cutsW 477 (initRo [] [])
 

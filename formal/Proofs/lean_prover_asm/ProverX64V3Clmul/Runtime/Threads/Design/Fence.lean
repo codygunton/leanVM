@@ -15,10 +15,10 @@ open NativeRustcX64 ProverAsm.Runtime
 
 /-- The instruction `i`, spanning `p`, accesses the `w` bytes at `a` by a LOCKED access: a `lock`-prefixed
 read-modify-write or an `xchg` with memory (atomic without a prefix). These also drain the store buffer. -/
-def Locked [Kraken.Labels] (i : Instr) (regs : Reg64s) (p : Std.Rco Int64) (a : BitVec 64) (w : Nat) : Prop :=
+def Locked [Kraken.Labels] (i : Instr) (regs : Reg64s) (fs : UInt64) (p : Std.Rco Int64) (a : BitVec 64) (w : Nat) : Prop :=
   match i with
-  | .regular as ow (.lock _ e) => ow.bytes = w ∧ operandAddr as e regs p = a
-  | .regular as ow (.xchg (.mem e) _) => ow.bytes = w ∧ operandAddr as e regs p = a
+  | .regular as ow (.lock _ e) => ow.bytes = w ∧ operandAddr as e regs fs p = a
+  | .regular as ow (.xchg (.mem e) _) => ow.bytes = w ∧ operandAddr as e regs fs p = a
   | _ => False
 
 /-- An `mfence`. -/

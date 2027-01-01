@@ -21,7 +21,7 @@ namespace NativeRustcX64.Sym.Cfg.Test.Indirect
 set_option Elab.async false
 
 /-- `off(%r8)`. -/
-abbrev r8 (off : Int64) : AddrExpr := ⟨some (.reg .r8), none, .int64 off⟩
+abbrev r8 (off : Int64) : AddrExpr := ⟨some (.reg .r8), none, .int64 off, none⟩
 
 /-- A call through the word at 40 and a store after it, then a tail jump through the word at 48. -/
 def code : List Directive := [

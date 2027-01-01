@@ -543,13 +543,11 @@ def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat)
 
 /-! ### A linearizable job's code, step by step -/
 
-/-- The address that the memory operand `e` of an instruction with address size `as` names, with the
-registers `regs`, the instruction spanning `p` (Kraken's `AddrExpr.interp`, zero-extended as Kraken's
-read-modify-writes take it). -/
-def operandAddr [Kraken.Labels] (as : Width) (e : AddrExpr) (regs : Reg64s) (p : Std.Rco Int64) :
+/-- The linear address that the memory operand `e` of an instruction with address size `as` names, with the
+registers `regs` and the FS base `fs`, the instruction spanning `p` (Kraken's `MachineData.linear`). -/
+def operandAddr [Kraken.Labels] (as : Width) (e : AddrExpr) (regs : Reg64s) (fs : UInt64) (p : Std.Rco Int64) :
     BitVec 64 :=
-  letI : AddressSize := ⟨as⟩
-  (e.interp regs p).zeroExtend 64
+  @MachineData.linear _ ⟨as⟩ { regs := regs, fsBase := fs } e p
 
 /-- **The atomic instruction forms**: the instruction `i`, spanning `p`, with the registers `regs`,
 accesses the word of `w` bytes at `a` as a whole, in one of the forms that x86-64 performs atomically:
@@ -557,12 +555,12 @@ a `lock`-prefixed read-modify-write (`lock xadd` for `fetch_add`, `lock cmpxchg`
 `compare_exchange` and each try of `fetch_min`'s loop, `lock inc`, `lock dec`), an `xchg` with a memory
 operand (`swap`, atomic without a prefix), or a `mov` load of the whole word into a register (an
 aligned load reads one write whole). The operand's width is the word's. -/
-def AtomicForm [Kraken.Labels] (i : Instr) (regs : Reg64s) (p : Std.Rco Int64) (a : BitVec 64)
+def AtomicForm [Kraken.Labels] (i : Instr) (regs : Reg64s) (fs : UInt64) (p : Std.Rco Int64) (a : BitVec 64)
     (w : Nat) : Prop :=
   match i with
-  | .regular as ow (.lock _ e) => ow.bytes = w ∧ operandAddr as e regs p = a
-  | .regular as ow (.xchg (.mem e) _) => ow.bytes = w ∧ operandAddr as e regs p = a
-  | .regular as ow (.mov (.reg _) (.regOrMem (.mem e))) => ow.bytes = w ∧ operandAddr as e regs p = a
+  | .regular as ow (.lock _ e) => ow.bytes = w ∧ operandAddr as e regs fs p = a
+  | .regular as ow (.xchg (.mem e) _) => ow.bytes = w ∧ operandAddr as e regs fs p = a
+  | .regular as ow (.mov (.reg _) (.regOrMem (.mem e))) => ow.bytes = w ∧ operandAddr as e regs fs p = a
   | _ => False
 
 /-- The machine at `st`, running the laid out program `exe`, is about to run an atomic access
@@ -571,7 +569,7 @@ that instruction. -/
 def AtomicAt [Kraken.Labels] (exe : Executable) (L : List (BitVec 64 × Nat)) (st : MachineState) :
     Prop :=
   ∃ k i sz, exe.program[k]? = some { directive := .instr i, size := sz } ∧ 0 < sz ∧
-    exe.addrOf k = st.pc ∧ ∃ a ∈ L, AtomicForm i st.data.regs ⟨exe.addrOf k, exe.addrOf (k + 1)⟩ a.1 a.2
+    exe.addrOf k = st.pc ∧ ∃ a ∈ L, AtomicForm i st.data.regs st.data.fsBase ⟨exe.addrOf k, exe.addrOf (k + 1)⟩ a.1 a.2
 
 /-- The words `L` are naturally aligned words of 1, 2, 4 or 8 bytes, which x86-64 accesses whole. A
 job's atomic words may live in a block a claim allocates during the dispatch (the Merkle builder's

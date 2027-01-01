@@ -19,7 +19,7 @@ failed realloc, movement, shrink and applicable unmap cases.
 def freeGotReturn [Host] (rt : Runtime) (S k n : Nat) (σ : RtState) (m : MachineData) : Prop :=
   FreeSpec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "free")) .after_current_instruction⟩)))) →
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "free")) .after_current_instruction, none⟩)))) →
     SlotBound m "free" → StackOk m 8 →
     Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "free" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
@@ -31,7 +31,7 @@ def freeGotReturn [Host] (rt : Runtime) (S k n : Nat) (σ : RtState) (m : Machin
 def reallocGotReturn [Host] (rt : Runtime) (S k n : Nat) (σ : RtState) (m : MachineData) : Prop :=
   ReallocSpec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "realloc")) .after_current_instruction⟩)))) →
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "realloc")) .after_current_instruction, none⟩)))) →
     SlotBound m "realloc" → StackOk m 8 →
     Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "realloc" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧

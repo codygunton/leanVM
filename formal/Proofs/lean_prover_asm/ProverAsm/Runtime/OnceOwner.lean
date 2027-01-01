@@ -154,8 +154,8 @@ theorem atomicAt_writes {a : BitVec 64 × Nat} (ha : AtomicAt Host.exe [a] st) (
   | avx _ _ _ => exact hf.elim
   | regular as ow op =>
     have hs : ∀ e, ow.bytes = a.2 ∧
-        operandAddr as e m.regs ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ = a.1 → ∀ m₁ : MachineData,
-        SameOutside m.dmem m₁.dmem (InRange (operandAddr as e m.regs
+        operandAddr as e m.regs m.fsBase ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ = a.1 → ∀ m₁ : MachineData,
+        SameOutside m.dmem m₁.dmem (InRange (operandAddr as e m.regs m.fsBase
           ⟨Host.addrOf k, Host.addrOf k + .ofNat (Host.layout.size k)⟩) ow.bytes) →
         SameOutside m.dmem m₁.dmem (InRange a.1 a.2) := fun e he m₁ h1 ↦ by
       obtain ⟨hw, he⟩ := he
@@ -215,7 +215,7 @@ def IsLoad (i : Instr) : Prop :=
 instruction or an `xchg`. -/
 def AtomicWrite [Kraken.Labels] (exe : Executable) (a : BitVec 64 × Nat) (st : MachineState) : Prop :=
   ∃ k i sz, exe.program[k]? = some { directive := .instr i, size := sz } ∧ 0 < sz ∧ exe.addrOf k = st.pc ∧
-    ¬ IsLoad i ∧ AtomicForm i st.data.regs ⟨exe.addrOf k, exe.addrOf (k + 1)⟩ a.1 a.2
+    ¬ IsLoad i ∧ AtomicForm i st.data.regs st.data.fsBase ⟨exe.addrOf k, exe.addrOf (k + 1)⟩ a.1 a.2
 
 omit [Host] in
 theorem AtomicWrite.at [Kraken.Labels] {exe : Executable} {a : BitVec 64 × Nat} (h : AtomicWrite exe a st) :

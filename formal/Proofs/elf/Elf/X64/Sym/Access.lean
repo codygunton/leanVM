@@ -168,10 +168,10 @@ theorem _root_.Eventually.monoR {σ : Type} {R : σ → (σ → Prop) → Prop} 
     (h : Eventually R p s) (k : ∀ s', p s' → q s') : Eventually R q s :=
   eventually_weaken _ p q s k h
 
-/-- A run whose accesses are in `Rd` and `Wr` is a run. -/
-theorem _root_.Eventually.step1 {exe : Executable} {P : MachineState → Prop} {s : MachineState}
-    (h : Eventually (step1Acc Rd Wr exe) P s) : Eventually (step1 exe) P s :=
-  Eventually.of_imp (fun _ _ h => Kraken.Effects.AllAcc.all h) h
+/-- A run whose accesses are in `Rd` and `Wr` is a run, in each thread. -/
+theorem _root_.Eventually.step1 {exe : Executable} {tp : UInt64} {P : MachineState → Prop} {s : MachineState}
+    (h : Eventually (step1Acc Rd Wr exe) P s) : Eventually (stepAt tp exe) P s :=
+  Eventually.of_imp (show ∀ s Q, step1Acc Rd Wr exe s Q → stepAt tp exe s Q from fun _ _ h _ => Kraken.Effects.AllAcc.all h) h
 
 /-- A run whose accesses are in `Rd` and `Wr` has them in larger sets. -/
 theorem _root_.Eventually.accMono {Rd' Wr' : BitVec 64 → Prop} (hRd : ∀ q, Rd q → Rd' q)

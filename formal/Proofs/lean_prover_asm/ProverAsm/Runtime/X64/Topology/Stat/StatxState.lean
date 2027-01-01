@@ -20,10 +20,9 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 @[expose] public section
 
 /-- The label of a memory operand that is a label's address relative to RIP. -/
-def ripLab (a : AddrExpr) : Option Label :=
-  match a.base, a.idx, a.disp with
-  | some .rip, none, .sub (.label l) .after_current_instruction => some l
-  | _, _, _ => none
+def ripLab : AddrExpr → Option Label
+  | ⟨some .rip, none, .sub (.label l) .after_current_instruction, none⟩ => some l
+  | _ => none
 
 /-- The label whose memory a `mov` writes or a `movzx` reads, as `try_statx` uses its static. -/
 def memLab : Directive → Option Label
