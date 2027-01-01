@@ -32,6 +32,8 @@ def allowed : List Name := [`ProverAsm.Witness, `ProverAsm.Runtime.LibcWitness, 
   `ProverAsm.Runtime.X64.Spawn.MinStackAbsentCounter, `ProverAsm.Runtime.X64.Spawn.StackBudgetCounter,
   -- the conditions of a leaf read no label: each host has them where the machine with no label has
   `ProverAsm.Bus.X64.LayoutTables.Placed.S2, `ProverAsm.Bus.X64.LayoutTables.Placed.KC, `ProverAsm.Bus.X64.LayoutTables.VC.Spec,
+  -- the premises of the end statement hold together, and entries that it refuses, on a model host
+  `ProverX64V3Clmul.Shim.ExecuteJoin.Example, `ProverX64V3Clmul.Shim.ExecuteJoin.Wrong,
   -- the model runtime meets a premise
   `ProverAsm.Runtime.DrainWalk.ownFixed_witness]
 

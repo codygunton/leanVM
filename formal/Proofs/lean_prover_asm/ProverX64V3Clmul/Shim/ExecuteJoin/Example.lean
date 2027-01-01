@@ -25,7 +25,7 @@ open ProverAsm.Statement ProverAsm.Statement.Closed
 open ProverAsm.Witness ProverAsm.Witness.ColdCall ProverAsm.Witness.EntryProve ProverAsm.Witness.ColdLib ProverAsm.Witness.CallHost
 open ProverAsm.Witness.EntryLoaded (argR wInput)
 open ProverAsm.Witness.FirstCall (mX stackX startX)
-open ProverX64V3Clmul.DispKit (LibDf Trace exists_trace)
+open ProverX64V3Clmul.DispKit (BackFrom CallOff LibDf Trace exists_trace)
 
 private theorem apartOf {a b : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hb : NoWrap b k) (hn : 0 < n) (hk : 0 < k) (h : ∀ q, InRange a n q → ¬ InRange b k q) : Apart a n b k :=
   ProverAsm.Runtime.Fragment.apart_of_disjoint hn hk ha hb h
@@ -154,23 +154,24 @@ end
 /-- No return address of code. -/
 def noCode : Int64 := Int64.ofBitVec (BitVec.allOnes 64)
 
-/-- What the caller writes into the memory `d` before its call: `n` and `0` into the two words that the result goes to, and bytes `0xFF` at the return address and in the 8 bytes above it. -/
-def wrote (d : DataMem) (n : Nat) : DataMem :=
-  writeBytes (writeBytes d 0x28000310#64 (fun i ↦ if i < 8 then UInt8.ofNat (n / 256 ^ i) else 0) 16) 0x40000008#64 (fun _ ↦ 0xFF) 16
+/-- What the caller writes into the memory `d` before its call: `n` and `0` into the two words that the result goes to, bytes `0xFF` at the return address and in the 8 bytes above it, and the word `w` into the last 8 bytes of the stack's memory. -/
+def wrote (d : DataMem) (n : Nat) (w : BitVec 64) : DataMem :=
+  writeBytes (writeBytes (writeBytes d 0x40000FF8#64 (fun i ↦ UInt8.ofNat (w.toNat / 256 ^ i)) 8) 0x28000310#64 (fun i ↦ if i < 8 then UInt8.ofNat (n / 256 ^ i) else 0) 16) 0x40000008#64 (fun _ ↦ 0xFF) 16
 
-theorem wrote_get (d : DataMem) (n : Nat) (q : BitVec 64) : (wrote d n).get? q =
-    if (q - 0x40000008#64).toNat < 16 then some 0xFF else if (q - 0x28000310#64).toNat < 16 then some (if (q - 0x28000310#64).toNat < 8 then UInt8.ofNat (n / 256 ^ (q - 0x28000310#64).toNat) else 0) else d.get? q := by
+theorem wrote_get (d : DataMem) (n : Nat) (w : BitVec 64) (q : BitVec 64) : (wrote d n w).get? q =
+    if (q - 0x40000008#64).toNat < 16 then some 0xFF else if (q - 0x28000310#64).toNat < 16 then some (if (q - 0x28000310#64).toNat < 8 then UInt8.ofNat (n / 256 ^ (q - 0x28000310#64).toNat) else 0) else
+      if (q - 0x40000FF8#64).toNat < 8 then some (UInt8.ofNat (w.toNat / 256 ^ (q - 0x40000FF8#64).toNat)) else d.get? q := by
   unfold wrote
-  rw [get?_writeBytes _ _ _ _ _ (by decide), get?_writeBytes _ _ _ _ _ (by decide)]
+  rw [get?_writeBytes _ _ _ _ _ (by decide), get?_writeBytes _ _ _ _ _ (by decide), get?_writeBytes _ _ _ _ _ (by decide)]
 
 /-- The changed bytes. -/
-def Written (q : BitVec 64) : Prop := 0x28000310 ≤ q.toNat ∧ q.toNat < 0x28000320 ∨ 0x40000008 ≤ q.toNat ∧ q.toNat < 0x40000018
+def Written (q : BitVec 64) : Prop := 0x28000310 ≤ q.toNat ∧ q.toNat < 0x28000320 ∨ 0x40000008 ≤ q.toNat ∧ q.toNat < 0x40000018 ∨ 0x40000FF8 ≤ q.toNat ∧ q.toNat < 0x40001000
 
-theorem wrote_same {d : DataMem} {n : Nat} {q : BitVec 64} (h : ¬ Written q) : (wrote d n).get? q = d.get? q := by
+theorem wrote_same {d : DataMem} {n : Nat} {w : BitVec 64} {q : BitVec 64} (h : ¬ Written q) : (wrote d n w).get? q = d.get? q := by
   unfold Written at h
-  rw [wrote_get, ite_eq_right (by bv_omega), ite_eq_right (by bv_omega)]
+  rw [wrote_get, ite_eq_right (by bv_omega), ite_eq_right (by bv_omega), ite_eq_right (by bv_omega)]
 
-theorem wrote_some [Kraken.Labels] {G C : Label → Nat} {n : Nat} (q : BitVec 64) : ((wrote (FirstCall.dX G C) n).get? q).isSome = ((FirstCall.dX G C).get? q).isSome := by
+theorem wrote_some [Kraken.Labels] {G C : Label → Nat} {n : Nat} {w : BitVec 64} (q : BitVec 64) : ((wrote (FirstCall.dX G C) n w).get? q).isSome = ((FirstCall.dX G C).get? q).isSome := by
   by_cases h : Written q
   · have hd : ((FirstCall.dX G C).get? q).isSome := by
       unfold Written at h
@@ -181,24 +182,31 @@ theorem wrote_some [Kraken.Labels] {G C : Label → Nat} {n : Nat} (q : BitVec 6
     · rfl
     · split
       · rfl
-      · exact hd
+      · split
+        · rfl
+        · exact hd
   · rw [wrote_same h]
 
-theorem wrote_ret (d : DataMem) (n : Nat) {k : Nat} (hk : k + 8 ≤ 16) : ProverAsm.Runtime.WordAt (wrote d n) (0x40000008#64 + BitVec.ofNat 64 k) 8 (BitVec.allOnes 64).toNat := by
+theorem wrote_ret (d : DataMem) (n : Nat) (w : BitVec 64) {k : Nat} (hk : k + 8 ≤ 16) : ProverAsm.Runtime.WordAt (wrote d n w) (0x40000008#64 + BitVec.ofNat 64 k) 8 (BitVec.allOnes 64).toNat := by
   refine wordAt_of_digits (BitVec.isLt _) fun i hi ↦ ?_
   have hb : ∀ i < 8, some (0xFF : UInt8) = some (UInt8.ofNat ((BitVec.allOnes 64).toNat / 256 ^ i)) := by decide
   rw [wrote_get, ite_eq_left (by bv_omega)]
   exact hb i hi
 
-theorem wrote_out (d : DataMem) {n : Nat} (hn : n < 2 ^ 64) : OutputWritten (wrote d n) 0x28000300#64 n 0 := by
+theorem wrote_word (d : DataMem) (n : Nat) (w : BitVec 64) : ProverAsm.Runtime.WordAt (wrote d n w) 0x40000FF8#64 8 w.toNat := by
+  refine wordAt_of_digits (BitVec.isLt _) fun i hi ↦ ?_
+  have e : (0x40000FF8#64 + BitVec.ofNat 64 i - 0x40000FF8#64).toNat = i := by bv_omega
+  rw [wrote_get, ite_eq_right (by bv_omega), ite_eq_right (by bv_omega), ite_eq_left (by omega), e]
+
+theorem wrote_out (d : DataMem) {n : Nat} (w : BitVec 64) (hn : n < 2 ^ 64) : OutputWritten (wrote d n w) 0x28000300#64 n 0 := by
   have e : ∀ {k : Nat}, k < 16 → 0x28000310#64 + BitVec.ofNat 64 k - 0x28000310#64 = BitVec.ofNat 64 k := fun _ ↦ by bv_omega
-  have low : ∀ {k : Nat}, k < 16 → (wrote d n).get? (0x28000310#64 + BitVec.ofNat 64 k) = some (if k < 8 then UInt8.ofNat (n / 256 ^ k) else 0) := fun {k} hk ↦ by
+  have low : ∀ {k : Nat}, k < 16 → (wrote d n w).get? (0x28000310#64 + BitVec.ofNat 64 k) = some (if k < 8 then UInt8.ofNat (n / 256 ^ k) else 0) := fun {k} hk ↦ by
     have hk2 : (BitVec.ofNat 64 k).toNat = k := by rw [BitVec.toNat_ofNat]; omega
     rw [wrote_get, ite_eq_right (by bv_omega), e hk, hk2, ite_eq_left hk]
   have h8 : ∀ {v i : Nat}, i < (leBytes 8 v).length → i < 8 := fun h ↦ by simpa [leBytes] using h
   refine ⟨⟨by omega, fun i hi ↦ ?_, fun _ _ ↦ trivial⟩, ⟨by decide, fun i hi ↦ ?_, fun _ _ ↦ trivial⟩⟩
   · have hi := h8 hi
-    show (wrote d n).get? (0x28000310#64 + BitVec.ofNat 64 i) = _
+    show (wrote d n w).get? (0x28000310#64 + BitVec.ofNat 64 i) = _
     rw [low (by omega), ite_eq_left hi]
     simp [leBytes]
     exact UInt8.toNat_inj.1 (by simp)
@@ -213,9 +221,9 @@ theorem wrote_out (d : DataMem) {n : Nat} (hn : n < 2 ^ 64) : OutputWritten (wro
 section
 variable [Kraken.Labels]
 
-/-- The caller's registers and memory at the call: `s` in RAX, `v` in RDX. -/
-def mW (G C : Label → Nat) (s v : BitVec 64) (n : Nat) : MachineData :=
-  { FirstCall.mX G C with regs := { (FirstCall.mX G C).regs with rax := .ofBitVec s, rdx := .ofBitVec v }, dmem := wrote (FirstCall.dX G C) n }
+/-- The caller's registers and memory at the call: `s` in RAX, `v` in RDX, `b` in RBP. -/
+def mW (G C : Label → Nat) (s v b w : BitVec 64) (n : Nat) : MachineData :=
+  { FirstCall.mX G C with regs := { (FirstCall.mX G C).regs with rax := .ofBitVec s, rdx := .ofBitVec v, rbp := .ofBitVec b }, dmem := wrote (FirstCall.dX G C) n w }
 
 end
 
@@ -239,26 +247,79 @@ theorem noCode_ne (j : Nat) : noCode ≠ Host.addrOf j := fun h ↦ by
   rw [← h] at this
   exact absurd this (by decide)
 
-/-- **The premises of `ExecuteCorrect` hold together** at a first call of a process: the process starts at `m0`, the caller writes (`Between`), and its call from `m` is proper. RAX and RDX are any two words, as they are at a call; the words that the result goes to hold `n` and `0`. -/
-theorem written_call (s v : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : RtState) (m0 m : MachineData) (a : Args), CodeLoaded ∧ Placement p ∧ Library p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ Proper p p.file σ a m ∧
-    (∀ r, Trace r → ∃ e, HrkCallsOn r p.rt p.rt.budget e anyAnswer) ∧ PoolUninit m.dmem ∧ a.x = wInput ∧ a.R = argR ∧ a.buf = 0 ∧ a.cap = 0 ∧
-    m = mW Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) s v n := by
-  obtain ⟨_, _, B, Sw, -, hB, hSw, -, hR, -⟩ := cold_holds (Sl := 400) (lib := 0) (by omega) (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel)
+/-- A mask of no directive changes nothing. -/
+private theorem mask_none [H : Host] {M : Nat → Prop} [DecidablePred M] (h : ∀ k, ¬ M k) : H.mask M = H := by
+  have lay : ∀ {p q : Program} (_ : p = q) (a : Kraken.Layout p) (b : Kraken.Layout q), a.start = b.start → a.instrSize = b.instrSize → a.alignSize = b.alignSize → HEq a b := fun e a b h1 h2 h3 ↦ by
+    subst e
+    cases a
+    cases b
+    simp_all
+  have hp : maskProg M = H.prog := List.ext_getElem? fun i ↦ by
+    rw [maskProg_getElem?]
+    cases H.prog[i]? with
+    | none => rfl
+    | some d => exact congrArg some (ite_eq_right fun hx ↦ h i hx.1)
+  have he := lay hp (maskLayout M) H.layout rfl rfl rfl
+  obtain ⟨prog, layout, ad⟩ := H
+  have key : ∀ (p' : Program) (l' : Kraken.Layout p') ad', p' = prog → HEq l' layout → Host.mk p' l' ad' = Host.mk prog layout ad := by
+    rintro _ _ _ rfl hl
+    cases hl
+    rfl
+  exact key _ _ _ hp he
+
+/-- No directive is at the call's return address, so the host with data there is the same one. -/
+theorem exit_same : Frozen.P08.exitHost [noCode] = host2 := mask_none fun k hk ↦ noCode_ne k (List.mem_singleton.1 hk).symm
+
+/-- A call that returns on each run does so without passing the return address of Execute's call. -/
+private theorem call_off {T : Nat → MachineState} {st : MachineState} {P : MachineState → Prop} (hT : Trace T) (h : Eventually (step1 Host.exe) P st) (hP : ∀ r, P r → BackFrom st.data r) : CallOff (· ∈ [noCode]) T st P := by
+  have h' : ∀ H : Host, H = host2 → Eventually (step1 (@Host.exe H)) P st := by
+    rintro _ rfl
+    exact h
+  exact NativeRustcX64.Eventually.callOff (Bad := (· ∈ [noCode])) (h' _ exit_same) hT hP
+
+/-- **The model's library keeps off the return address.** -/
+private theorem keeps_off {p : Thread} {B : Nat} (hp : p.rt = wrt B) (hL : Library p) {T : Nat → MachineState} (hT : Trace T) : ∃ e, KeepsOff p noCode T e := by
+  have h := hrkCalls_of_lib dfKept2 entropy2 libc_in B B
+  have weak : ∀ {l : Label} {P : MachineData → Prop} {Q Q' : MachineData → MachineData → Prop}, (∀ m m', Q m m' → Q' m m') → CallSpec ProverAsm.Runtime.Hrk.Comes l P Q → CallSpec (CallOff (· ∈ [noCode]) T) l P Q' := fun hQ h m hm ↦
+    call_off hT ((h m hm).mono fun _ h ↦ ⟨h.1, h.2.1, hQ _ _ h.2.2⟩) fun _ h ↦ ⟨h.1, h.2.1⟩
+  have hR : ProverAsm.Runtime.Hrk.HrkCallsWith (wrt B) (CallOff (· ∈ [noCode]) T) (fun _ _ _ _ ↦ True) B bumpW anyAnswer :=
+    ⟨h.errno, fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.getrandom σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.syscall σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.read σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, trivial⟩) (h.open64 σ)⟩
+  have key : ∀ H : Host, H = host2 → @Library H p ∧ @ProverAsm.Runtime.Hrk.HrkCallsWith H p.rt (CallOff (· ∈ [noCode]) T) (fun _ _ _ _ ↦ True) p.rt.budget bumpW anyAnswer := by
+    rintro _ rfl
+    rw [hp]
+    exact ⟨hL, hR⟩
+  exact ⟨bumpW, (key _ exit_same).1, (key _ exit_same).2⟩
+
+private theorem slot_low {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : (gotAddr l + BitVec.ofNat 64 i).toNat < 0x1000 := by
+  obtain ⟨e, h1, h2⟩ := hostFacts2.slot l (List.mem_append_right _ hl)
+  rw [e]
+  bv_omega
+
+/-- What the caller writes is off the prover's data. -/
+private theorem written_far {q : BitVec 64} (hq : Written q) : ¬ ProverAsm.Statement.TranscriptTier.InRegions (imageRegions pinnedImage tbP) q := fun ⟨r, hr, hx⟩ ↦ by
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
-  have I := loadedF hostFacts2 hX
-  rw [← stack_eqF (k := 0) (B := B)] at I
+  unfold Written at hq
+  rcases List.mem_append.1 hr with hr | hr
+  · obtain ⟨A, e, h⟩ := LaterCall.regionL hostFacts2 hX hr
+    rw [e] at hx
+    have := rgN hx (by omega)
+    omega
+  · obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hr
+    obtain ⟨A, e, h1, h2⟩ := EntryProve.cell_at hostFacts2 (List.mem_map.2 ⟨c, (List.append_nil proveImageAll.locals) ▸ hc, rfl⟩)
+    rw [e] at hx
+    have := rgN hx (by omega)
+    omega
+
+/-- The call's input, output and stack, in the memory that the caller leaves. -/
+private theorem written_input (B n : Nat) (w : BitVec 64) :
+    ProveInput { bF 0 B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) with m0 := { FirstCall.mX Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) with dmem := wrote (FirstCall.dX Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)) n w } } wInput argR := by
   have V := inputF (k := 0) (B := B) hostFacts2
-  have hx := exec_link windows2
-  have slot : ∀ l ∈ runtimeSyms, ∀ i < 8, (gotAddr l + BitVec.ofNat 64 i).toNat < 0x1000 := fun l hl i hi ↦ by
-    obtain ⟨e, h1, h2⟩ := hostFacts2.slot l (List.mem_append_right _ hl)
-    rw [e]
-    bv_omega
-  have slots : ∀ l ∈ runtimeSyms, ProverAsm.Runtime.WordAt (wrote (FirstCall.dX Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)) n) (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat := fun l hl ↦
+  have slots : ∀ l ∈ runtimeSyms, ProverAsm.Runtime.WordAt (wrote (FirstCall.dX Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)) n w) (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat := fun l hl ↦
     (V.rt.2.2.2.2.1.1 l hl).1.of_agree fun i hi ↦ wrote_same fun hw ↦ by
-      have h := slot l hl i hi
+      have h := slot_low hl hi
       unfold Written at hw
       omega
-  have W := FaultInput.proveInput_dmem (d := wrote (FirstCall.dX Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)) n) V wrote_some
+  exact FaultInput.proveInput_dmem (d := wrote (FirstCall.dX Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)) n w) V wrote_some
     (ProverX64V3Clmul.Shim.InputAt.congr V.input fun q hq ↦ wrote_same fun hw ↦ by
       unfold argR at hq
       unfold Written at hw
@@ -272,25 +333,27 @@ theorem written_call (s v : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : RtStat
       refine EntryLoaded.not_own (q := q) ?_ hq
       unfold Written at hw
       omega) rfl slots
-  have far : ∀ q, Written q → ¬ ProverAsm.Statement.TranscriptTier.InRegions (imageRegions pinnedImage tbP) q := fun q hq ⟨r, hr, hx⟩ ↦ by
-    unfold Written at hq
-    rcases List.mem_append.1 hr with hr | hr
-    · obtain ⟨A, e, h⟩ := LaterCall.regionL hostFacts2 hX hr
-      rw [e] at hx
-      have := rgN hx (by omega)
-      omega
-    · obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hr
-      obtain ⟨A, e, h1, h2⟩ := EntryProve.cell_at hostFacts2 (List.mem_map.2 ⟨c, (List.append_nil proveImageAll.locals) ▸ hc, rfl⟩)
-      rw [e] at hx
-      have := rgN hx (by omega)
-      omega
+
+/-- **The premises of `ExecuteCorrect` hold together** at a first call of a process: the process starts at `m0`, the caller writes (`Between`), and its call from `m` is proper. RAX, RDX and RBP are any words, as they are at a call, and so is one word high in the caller's stack; the words that the result goes to hold `n` and `0`. -/
+theorem written_call (s v b w : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : RtState) (m0 m : MachineData) (a : Args), CodeLoaded ∧ Placement p ∧ Library p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ Proper p p.file σ a m ∧
+    retOf m = noCode ∧ (∀ r, Trace r → ∃ e, KeepsOff p noCode r e) ∧ PoolUninit m.dmem ∧ a.x = wInput ∧ a.R = argR ∧ a.buf = 0 ∧ a.cap = 0 ∧
+    m = mW Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) s v b w n := by
+  obtain ⟨_, _, B, Sw, -, hB, hSw, -, hR, -⟩ := cold_holds (Sl := 400) (lib := 0) (by omega) (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel)
+  have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
+  have I := loadedF hostFacts2 hX
+  rw [← stack_eqF (k := 0) (B := B)] at I
+  have V := inputF (k := 0) (B := B) hostFacts2
+  have hx := exec_link windows2
+  have hret : retOf (mW Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) s v b w n) = noCode := retOf_word (wrote_ret _ n w (k := 0) (by decide))
+  have V' := written_input B n w
+  have far : ∀ q, Written q → _ := fun q hq ↦ written_far hq
   have got : ∀ q, Written q → GotApart q 1 := fun q hq l hl i hi hx ↦ by
-    have h := slot l hl i hi
+    have h := slot_low hl hi
     rw [ProverAsm.Runtime.BarFix.one hx] at h
     unfold Written at hq
     omega
   refine ⟨⟨wrt B, tbP, PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel, Sw⟩, σ0, FirstCall.mX Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), _, ⟨wInput, argR, 0#64, 0, Shim.frameSize + (bF 0 B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).S⟩,
-    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, rfl, rfl, rfl, rfl⟩
+    ?_, ?_, ?_, ?_, ?_, ?_, hret, ?_, ?_, rfl, rfl, rfl, rfl, rfl⟩
   · exact fun f hf ↦ (List.mem_append.1 hf).elim (list2 f) (more2 f)
   · exact ⟨⟨I.link, I.held.cellsNoWrap, I.held.cellsGot, I.held.cellsOff, I.held.cellsApart, hx.path⟩, fun l hl ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
@@ -308,24 +371,24 @@ theorem written_call (s v : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : RtStat
       hole := V.hole
       library := ⟨V.rt.2.1, V.rt.2.2.1, V.rt.2.2.2.2.1⟩ }
   · exact {
-      quiet := ⟨⟨rfl, rfl⟩, W.rt.2.2.1, fun q hq ↦ wrote_same fun hw ↦ hq.elim (far q hw) fun h ↦ h (got q hw), fun q hq ho ↦ hq.elim
+      quiet := ⟨⟨rfl, rfl⟩, V'.rt.2.2.1, fun q hq ↦ wrote_same fun hw ↦ hq.elim (far q hw) fun h ↦ h (got q hw), fun q hq ho ↦ hq.elim
         (fun ⟨r, hr, hx⟩ ↦ (List.mem_append.1 hr).elim (fun hr ↦ ((I.held.held r hr).2 q hx).1 ho) fun hr ↦ ((I.held.cells r hr).2 q hx).1 ho)
         (fun h ↦ h fun l hl i hi hx ↦ V.rt.2.2.2.2.1.1 l hl |>.2.2 i hi (ProverAsm.Runtime.BarFix.one hx ▸ ho)), fun _ h ↦ (nomatch h), fun _ h ↦ (nomatch h)⟩
-      hole := W.hole
-      library := ⟨W.rt.2.1, W.rt.2.2.1, W.rt.2.2.2.2.1⟩ }
+      hole := V'.hole
+      library := ⟨V'.rt.2.1, V'.rt.2.2.1, V'.rt.2.2.2.2.1⟩ }
   · exact {
       valid := CallInput.valid_input
       hints := (by decide +kernel : ProverAsm.Model.Segments.eventsFit wInput.adv = true)
-      input := W.input
-      output := W.output
+      input := V'.input
+      output := V'.output
       width := (by decide : 0 < 2 ^ 32)
       wrap := V.outWrap
-      align := W.align
-      flag := W.df
+      align := V'.align
+      flag := V'.df
       outside := fun f _ k _ i _ ↦ by
-        rw [show retOf (mW Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) s v n) = noCode from retOf_word (wrote_ret _ n (k := 0) (by decide))]
+        rw [hret]
         exact noCode_ne _
-      stack := W.rt.1
+      stack := V'.rt.1
       room := by
         refine ⟨?_, ?_⟩
         · refine Nat.le_trans ?_ (Nat.le_add_left _ _)
@@ -359,11 +422,7 @@ theorem written_call (s v : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : RtStat
               exact hq)
       heap := fun _ h ↦ nomatch h }
   · intro T hT
-    have h := (hrkCalls_of_lib dfKept2 entropy2 libc_in B B).on hT
-    have weak : ∀ {l : Label} {P : MachineData → Prop} {Q Q' : MachineData → MachineData → Prop}, (∀ m m', Q m m' → Q' m m') → CallSpec (DispKit.CallThen T) l P Q → CallSpec (DispKit.CallThen T) l P Q' := fun hQ h m hm i hi ↦
-      (h m hm i hi).imp_left fun ⟨j, hj, h1, h2, h3⟩ ↦ ⟨j, hj, h1, h2, hQ _ _ h3⟩
-    exact ⟨_, h.errno, fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.getrandom σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.syscall σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.read σ),
-      fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, trivial⟩) (h.open64 σ)⟩
+    exact keeps_off rfl ⟨hR, .of_contracts dfKept2 hR, getenv2 _ _⟩ hT
   · refine (I.first.once (poolLabel, 8) (by decide +kernel)).of_agree fun i hi ↦ wrote_same fun hw ↦ ?_
     have hm : poolLabel ∈ LaterCall.windowLabels := by decide +kernel
     have e := hX poolLabel hm
@@ -376,11 +435,11 @@ theorem written_call (s v : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : RtStat
 
 /-- **The premises of `ExecuteCorrect` hold together** at a first call of a process, on one execution. -/
 theorem proper_call : ∃ (p : Thread) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64), CodeLoaded ∧ Placement p ∧ Library p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ Proper p p.file σ a m ∧
-    Trace r ∧ r 0 = ⟨m, Kraken.label! executeLabel⟩ ∧ HrkCallsOn r p.rt p.rt.budget e anyAnswer ∧ PoolUninit m.dmem ∧ ∃ ex, a.x.execution = .ok ex := by
-  obtain ⟨p, σ, m0, m, a, h1, h2, h3, h4, h5, h6, h7, h8, hx, -⟩ := written_call 0 0 0
+    Trace r ∧ r 0 = ⟨m, Kraken.label! executeLabel⟩ ∧ KeepsOff p (retOf m) r e ∧ PoolUninit m.dmem ∧ ∃ ex, a.x.execution = .ok ex := by
+  obtain ⟨p, σ, m0, m, a, h1, h2, h3, h4, h5, h6, hR, h7, h8, hx, -⟩ := written_call 0 0 0 0 0
   obtain ⟨T, hT, hT0⟩ := exists_trace ⟨m, Kraken.label! executeLabel⟩
   obtain ⟨e, he⟩ := h7 T hT
-  exact ⟨p, σ, m0, m, a, T, e, h1, h2, h3, h4, h5, h6, hT, hT0, he, h8, hx ▸ CallInput.executes⟩
+  exact ⟨p, σ, m0, m, a, T, e, h1, h2, h3, h4, h5, h6, hT, hT0, hR ▸ he, h8, hx ▸ CallInput.executes⟩
 
 /-- **There is a legal call.** -/
 theorem legal_call : ∃ c : Call, AllPlaced ∧ c.Legal := by
