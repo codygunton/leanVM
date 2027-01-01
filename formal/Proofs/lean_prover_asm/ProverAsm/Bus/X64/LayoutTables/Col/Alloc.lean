@@ -44,7 +44,7 @@ def PB1 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitV
     σ1.live = (g 21, 8) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 21) 8
 
 /-- At `pow`: `blk1`'s, and the value's words (ghosts 23, 24, 25) `gpow(exponent)`. -/
-def PPow [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
+def PPow [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => PB1 rt σ0 m0 g d ∧ ofWords (g 23) (g 24) (g 25) = gpowRs (reg m0 .rdx).toNat
 
 /-- After the second `malloc`: the runtime at some `σ2`, the key's buffer, and RAX (ghost 22) null

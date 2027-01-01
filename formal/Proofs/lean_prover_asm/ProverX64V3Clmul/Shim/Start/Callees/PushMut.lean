@@ -181,7 +181,7 @@ abbrev slotB (size : Nat) (m0 : MachineData) : BitVec 64 :=
   ptrB m0 + BitVec.ofNat 64 (size * lenN m0)
 
 /-- `push_mut`'s precondition, as `PushMutSpec` states it. -/
-@[expose] def Pre [Host] (size : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (e : List UInt8)
+@[expose] def Pre (size : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (e : List UInt8)
     (m : MachineData) : Prop :=
   let v := reg m .rdi; let cap := fieldOf m.dmem v 0
   let ptr := BitVec.ofNat 64 (fieldOf m.dmem v 1); let len := fieldOf m.dmem v 2
@@ -290,7 +290,7 @@ theorem slot_byte (i : Nat) :
 
 /-- The facts at `slot`: DF clear; the runtime at `σ`; ghost 20 the slot, 21 the length; the
 `Vec`'s first two words and the element as at the entry; the hole as at the entry. -/
-@[expose] def Ps [Host] (size : Nat) (rt : Runtime) (σ : RtState) (e : List UInt8) (m0 : MachineData)
+@[expose] def Ps (size : Nat) (rt : Runtime) (σ : RtState) (e : List UInt8) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RtAt rt σ m0 [] σ d ∧ g 20 = slotB size m0 ∧ g 21 = BitVec.ofNat 64 (lenN m0) ∧
     (∀ i < 16, d.dmem.get? (vecA m0 + BitVec.ofNat 64 i) = m0.dmem.get? (vecA m0 + BitVec.ofNat 64 i)) ∧
@@ -496,7 +496,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {m0 : MachineD
   {size : Nat}
 
 /-- **`push_mut`'s postcondition**, as `PushMutSpec` states it. -/
-@[expose] def Post [Host] (size : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (e : List UInt8)
+@[expose] def Post (size : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (e : List UInt8)
     (m m' : MachineData) : Prop :=
   let v := reg m .rdi; let ptr := BitVec.ofNat 64 (fieldOf m.dmem v 1)
   let len := fieldOf m.dmem v 2

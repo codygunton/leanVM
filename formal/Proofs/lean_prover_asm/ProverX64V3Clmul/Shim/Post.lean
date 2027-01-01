@@ -71,7 +71,7 @@ theorem GW.mono {r : Run} {L F : Nat} {g g' : Nat → BitVec 64} (h : GW r L F g
   lt := hlt
 
 /-- The blocks to give back, as in `dh'` where it agrees with `dh` on them. -/
-theorem Rt.dh [Kraken.Labels] {c : Ctx} {todo : List HeapBlock} {dh dh' d : DataMem} (h : Rt c todo dh d)
+theorem Rt.dh [Host] {c : Ctx} {todo : List HeapBlock} {dh dh' d : DataMem} (h : Rt c todo dh d)
     (ha : ∀ b ∈ todo, ∀ i < b.2, dh.get? (b.1 + BitVec.ofNat 64 i) = dh'.get? (b.1 + BitVec.ofNat 64 i)) :
     Rt c todo dh' d :=
   let ⟨σ, hn, ht⟩ := h

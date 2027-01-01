@@ -74,7 +74,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 /-- **What thread 0 reads in the window from the opening to `drain`'s call** (`QuietOpen.quiet`), at its memory `d`:
 its slots and `priv`, the array's address and length, the GOT, the words of the workers' entries (the handle, the
 `Once` word, the parked flag), the generation, and the parker words of workers that have started. -/
-def OpenRd [Host] (T : Nat) (wp : BitVec 64) (slot priv : BitVec 64 → Prop) (m : MachineData) (d : DataMem)
+def OpenRd (T : Nat) (wp : BitVec 64) (slot priv : BitVec 64 → Prop) (m : MachineData) (d : DataMem)
     (q : BitVec 64) : Prop :=
   slot q ∨ priv q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolWorkers) 16 q ∨ ¬ GotApart q 1 ∨
     (∃ i < T, InRange (wp + BitVec.ofNat 64 (workerBytes * i + workerThread)) 8 q ∨ InRange (onceAddr wp i) 4 q ∨

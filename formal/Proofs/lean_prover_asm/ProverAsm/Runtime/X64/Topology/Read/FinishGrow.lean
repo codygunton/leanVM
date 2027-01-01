@@ -38,7 +38,7 @@ abbrev Take (m0 : MachineData) : List Blk := bufBlk (reg m0 .rdx) (reg m0 .rsi).
 def Ws (m0 : MachineData) : List Blk := [(reg m0 .rdi, 24)]
 
 /-- The ranges it only reads. -/
-def Rs [Kraken.Labels] : List Blk := [(gotAddr "realloc", 8), (gotAddr "malloc", 8)]
+def Rs [Host] : List Blk := [(gotAddr "realloc", 8), (gotAddr "malloc", 8)]
 
 /-- The function's writes. -/
 def Wr (S : Nat) (m0 : MachineData) (p : BitVec 64) : Prop := scratch m0 S p ∨ InRange (reg m0 .rdi) 24 p
@@ -69,7 +69,7 @@ structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0
   r14 : reg m .r14 = reg m0 .rcx
 
 /-- **The state before a call**: the buffer's bytes as they were. -/
-structure Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 m : MachineData) : Prop
+structure Pre [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 m : MachineData) : Prop
     extends Mid rt S σ0 R m0 σ0 (Take m0) [] m where
   r8 : reg m .r8 = 1#64
   r15 : reg m .r15 = reg m0 .rdx

@@ -31,7 +31,7 @@ set_option Elab.async false
 
 /-- **After `memset`** (`b13`), chunk `c`: R14 `192 c`, R15 the powers; the slots of `b12` (the
 weights' address at 352, `3 c` at 360, `c` at 368); the frame's table zero. -/
-structure AtM [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
+structure AtM [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
     (pbuf : BitVec 64) (σc : RtState) (buf : BitVec 64) (c : Nat) (d : MachineData) : Prop where
   I : In rt S σ s m0 pbuf σc d
   r14 : reg d .r14 = BitVec.ofNat 64 (192 * c)
@@ -70,7 +70,7 @@ structure AtT [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : Ma
   lt : c < nOf m0
 
 /-- **After `memmove`** (`b18`), chunk `c` done: RBX the frame's table, R14 `n`, `c` at 368. -/
-structure AtV [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
+structure AtV [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
     (pbuf : BitVec 64) (σc : RtState) (buf : BitVec 64) (c : Nat) (d : MachineData) : Prop where
   I : In rt S σ s m0 pbuf σc d
   rbx : reg d .rbx = fw m0 400

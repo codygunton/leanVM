@@ -96,11 +96,11 @@ public theorem stop_at (href : Host.refuses) {Rd Wr : BitVec 64 → Prop} (hp : 
 public theorem runCalls_fail {st : MachineState} (h : ClaimNull (runCalls k) st) : FailStop st := by
   obtain ⟨s, hs, _, _, _, _, he, hr⟩ := h
   obtain ⟨i, -, rfl⟩ := List.mem_map.mp hs
-  exact ⟨he.1, he.2, hr⟩
+  exact he
 
 public theorem runCalls_exits : AllocExits (runCalls k) := fun s hs st h hr ↦ by
   obtain ⟨i, -, rfl⟩ := List.mem_map.mp hs
-  exact FailStop.alloc ⟨h.1, h.2, hr⟩
+  exact FailStop.alloc h
 
 end
 

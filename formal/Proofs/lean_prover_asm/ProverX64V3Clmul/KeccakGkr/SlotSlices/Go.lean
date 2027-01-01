@@ -254,7 +254,7 @@ theorem fail526 (href : Host.refuses) (hx : x.Ok) (hp : Placed code k) {st : Mac
     (match_ofMachine_ro (ro := []) ⟨rfl, trivial⟩ ⟨frame_known (h1.regs .rsp (.ptr 0 8) (by decide +kernel)), trivial⟩ trivial trivial trivial) ⟨rfl, trivial⟩
     ⟨fun st2 ⟨h2, _, h4⟩ ↦ .done _ ⟨h4.1, ?_⟩, trivial⟩
   rw [show reg st2.data .rdi = _ from h2.regs .rdi (.lit 8) (by decide +kernel)]
-  exact (by decide : 8#64 ≠ 0#64)
+  exact ⟨(by decide : 8#64 ≠ 0#64), href⟩
 
 /-- **To the count of the slots**, past the check of the vector's size. -/
 theorem seg509 (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : Pre x k 509 st) (hrcx : reg st.data .rcx = x.cl)

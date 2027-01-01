@@ -371,7 +371,7 @@ theorem alloc_at (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) σ
 theorem raw_at (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) σ m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 739)) (hr : rspOf st.data = fb m + 8#64) (hk : KeptOff σ.own m.dmem st.data.dmem) (href : Host.refuses) :
     Eventually (step1 Host.exe) AllocStop st :=
-  (StopSite.stop_call_fail (d' := 743) hp s739 rfl s739_rdi hpc (site8 h hr hk) (show (8#64 : BitVec 64) ≠ 0 by decide)).mono fun _ h ↦ ⟨.inr h, href⟩
+  (StopSite.stop_call_fail (d' := 743) hp s739 rfl s739_rdi hpc (site8 h hr hk) (show (8#64 : BitVec 64) ≠ 0 by decide) href).mono fun _ h ↦ h.alloc
 
 /-- **The panic on an empty slot** at `664`. -/
 theorem empty_at (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) σ m) (hE : ClosureEnds T P E) (h0 : P = 0)

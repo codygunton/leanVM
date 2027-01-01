@@ -645,7 +645,7 @@ theorem index_new_run (hC : C.OkW) (hp : Placed code k) {S : Nat} (hSb : C.rt.bu
   simp only [PcOk] at hpc6
   have ht2 : raxZero.eval env3 = (reg st5.data .rax == 0) := raxZero_eval _ _ _ _
   rw [ht2] at hpc6
-  rcases hres2 with ⟨h0, -⟩ | ⟨hne2, hh2, -, hlive2⟩
+  rcases hres2 with ⟨h0, -, hr⟩ | ⟨hne2, hh2, -, hlive2⟩
   · -- `calloc` failed: on to `handle_error`.
     replace hpc6 : st6.pc = Host.addrOf (k + b6Offset) := by
       simp only [h0, beq_self_eq_true, ↓reduceIte] at hpc6

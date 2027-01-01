@@ -1122,7 +1122,7 @@ theorem fail_old (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.c
 /-- **Each of the growth's calls ends the process when it fails.** -/
 theorem growCalls_exits : AllocExits (growCalls kf) := fun s hs st h hr => by
   simp only [growCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
-  rcases hs with rfl | rfl <;> exact ⟨.inr h, hr⟩
+  rcases hs with rfl | rfl <;> exact FailStop.alloc h
 
 /-- The relation `C` with the machine's own confined steps only. -/
 private def steps (C : X64.Conf) : X64.Conf := { C with tr := step1Acc C.Rd C.Wr Host.exe, lift := fun _ _ h => .single h }
@@ -1134,7 +1134,7 @@ private theorem null_of {i : Nat} (hi : i = 98 ∨ i = 66) {st : MachineState} (
     Eventually C.tr (ClaimNull (growCalls kf)) st :=
   Eventually.of_lift C.lift ((eventually_reachesAcc h).monoR fun _ ⟨⟨h1, h2⟩, hr⟩ =>
     ⟨⟨"posix_memalign", Host.addrOf (kf + i), fun v => v.setWidth 32 ≠ 0, VecExit, fun _ _ => True⟩, by
-      rcases hi with rfl | rfl <;> simp [growCalls], st, hpc, h0, hr, ⟨h1, by rw [h2]; decide⟩, href⟩)
+      rcases hi with rfl | rfl <;> simp [growCalls], st, hpc, h0, hr, ⟨h1, by rw [h2]; decide, href⟩, href⟩)
 
 /-- **From the return of `posix_memalign` without a block, for the old capacity 0**, to the stop that names this call. -/
 theorem null_new (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)

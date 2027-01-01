@@ -256,7 +256,7 @@ theorem realloc_go {ret n : Nat} {regs : List (Reg64 × Sym)} {words : List Writ
     (heapCall_frame h.stack hS hsp (fun q hq ↦ hk1 q (stack_mapped h.stack hq)) (by call_rule hm.df.trans hA.p)) hpc.1
     (b := (reg m0 .rdx, size * (reg m0 .rsi).toNat)) (by rw [hcs]; exact List.mem_singleton_self _) hrdi1
     (by rw [hrsi1]; exact Nat.lt_of_lt_of_le h.args.al.1 h.args.fit) fun st2 bs' hq ↦ ⟨trivial, ?_⟩⟩)
-  rcases hq with ⟨h0, hq, rfl⟩ | ⟨hq, hnew, hal, hby, rfl⟩
+  rcases hq with ⟨h0, hq, rfl, hr'⟩ | ⟨hq, hnew, hal, hby, rfl⟩
   · obtain ⟨g', hA'⟩ := ret_at h hS hA (entry_regions F ret m0) hm hsp hpc.2 hq hcall hcov fun g' hg ↦ ⟨hq.df, hb, .inl ⟨hg.trans h0, h.blocks⟩⟩
     exact cont g' st2 _ hA'
   · have he : cs.erase (reg m0 .rdx, size * (reg m0 .rsi).toNat) = [] := by rw [hcs, List.erase_cons_head]
@@ -294,7 +294,7 @@ theorem malloc_go {i r n : Nat} {regs : List (Reg64 × Sym)} {words : List Write
   refine .done _ (.inr ⟨.refl _, .malloc (S' := rt.budget)
     (heapCall_frame h.stack hS hsp (fun q hq ↦ hk1 q (own_mapped hA.kept (.inr (.inr (.inl hq))) (stack_mapped h.stack hq)))
       (by call_rule hm.df.trans hdf)) hpc.1 (by rw [hrdi1]; exact Nat.lt_of_lt_of_le h.args.al.1 h.args.fit) fun st2 bs' hq hres ↦ ⟨trivial, ?_⟩⟩)
-  rcases hres with ⟨h0, rfl⟩ | ⟨hnew, hal, rfl⟩
+  rcases hres with ⟨h0, rfl, hr'⟩ | ⟨hnew, hal, rfl⟩
   · obtain ⟨g', hA'⟩ := ret_at h hS hA (mid_regions hA) hm hsp hpc.2 hq hcall hcov fun g' hg ↦ ⟨hq.df, hb, .inl ⟨hg.trans h0, h.blocks⟩⟩
     exact cont g' st2 _ hA'
   · rw [hrdi1] at hnew hal ⊢

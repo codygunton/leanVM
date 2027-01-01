@@ -32,7 +32,7 @@ def VG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
     g 43 = BitVec.ofNat 64 x.c.chunk ∧ g 44 = x.c.outAddr (g 30).toNat 0
 
 /-- **At a tile's start** (`.L…_13`, and after `register`): the head's facts (`Ph`) and the values. -/
-def PT [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PT [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Ph x g d ∧ VG x g
 
 end

@@ -306,7 +306,7 @@ theorem walkB (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
 
 omit [Host] in
 /-- A full table of so many strings has a block of `2 ^ 61` bytes. -/
-theorem Ent.table_big [Kraken.Labels] (he : Ent rt S σ0 ctrl t m0) (h : 2 ^ 57 ≤ t.items + 1) :
+theorem Ent.table_big [Host] (he : Ent rt S σ0 ctrl t m0) (h : 2 ^ 57 ≤ t.items + 1) :
     ∃ b ∈ setBlk ctrl t, 2 ^ 61 ≤ b.2 := by
   have h1 := RawTable.capOf_lt t.mask
   rw [he.items_eq] at h

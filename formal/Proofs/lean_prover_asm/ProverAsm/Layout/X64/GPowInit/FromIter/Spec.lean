@@ -49,7 +49,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {x s : K} 
   {m0 : MachineData} {Stp : MachineState → Prop}
 
 /-- The cuts' facts. -/
-def fact [Host] (rt : Runtime) (σ0 : RtState) (x s : K) (ps : BitVec 64) (n : Nat) (m0 : MachineData) :
+def fact (rt : Runtime) (σ0 : RtState) (x s : K) (ps : BitVec 64) (n : Nat) (m0 : MachineData) :
     Nat → (Nat → BitVec 64) → MachineData → Prop
   | 0 => PA rt σ0 x ps n m0 | 1 => PC1 rt σ0 x s ps n m0 | 2 => PPm rt σ0 x s ps n m0
   | 3 => PBlk rt σ0 x s ps n m0 | 4 => PC2 rt σ0 x s ps n m0 | 5 => PH rt σ0 x s ps n m0

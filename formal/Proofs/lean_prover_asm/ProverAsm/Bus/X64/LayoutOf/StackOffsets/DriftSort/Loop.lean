@@ -121,7 +121,7 @@ theorem stackAt_leaf [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Ma
     rw [Option.isNone_iff_eq_none.mp hn]
 
 /-- **A cut's facts with a ghost set** that the cut's regions do not use, its own facts kept. -/
-theorem pq_setG [Kraken.Labels] {rt : Runtime} {σ : RtState} {S : Nat} {m0 : MachineData} {B : Cut2}
+theorem pq_setG [Host] {rt : Runtime} {σ : RtState} {S : Nat} {m0 : MachineData} {B : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {d : MachineData} {j : Nat}
     {x : BitVec 64} (hrs : ∀ p ∈ B.rs, p.1 ≠ j) (hQ : Q g d → Q (setG g j x) d)
     (h : Pq rt σ S m0 B Q g d) : Pq rt σ S m0 B Q (setG g j x) d := by
@@ -131,7 +131,7 @@ theorem pq_setG [Kraken.Labels] {rt : Runtime} {σ : RtState} {S : Nat} {m0 : Ma
       (by rwa [regions_setG hrs] at hb2), hQ h5⟩
 
 /-- A ghost the edge does not set. -/
-theorem gOf_none [Kraken.Labels] {E : Env} {σ' : List (Nat × Sym)} {j : Nat} (h : σ'.lookup j = none) :
+theorem gOf_none [Host] {E : Env} {σ' : List (Nat × Sym)} {j : Nat} (h : σ'.lookup j = none) :
     gOf σ' E j = E.vars j := by
   unfold gOf sv; rw [h]; rfl
 
@@ -145,7 +145,7 @@ theorem at2_and [Host] {rt : Runtime} {σ : RtState} {S k : Nat} {m0 : MachineDa
   ⟨{ h with p := ⟨h.p.1, h.p.2.1, h.p.2.2.1, h.p.2.2.2.1, h.p.2.2.2.2.1⟩ }, h.p.2.2.2.2.2⟩
 
 /-- `Clo` with a ghost from `21` on set. -/
-theorem Clo.setG [Kraken.Labels] {m0 : MachineData} {c : BitVec 64} {g : Nat → BitVec 64} {j : Nat}
+theorem Clo.setG [Host] {m0 : MachineData} {c : BitVec 64} {g : Nat → BitVec 64} {j : Nat}
     {x : BitVec 64} (hj : 21 ≤ j) (h : Clo m0 c g) : Clo m0 c (setG g j x) := by
   obtain ⟨h18, h19, h20⟩ := h
   exact ⟨(setG_ne (by omega)).trans h18, (setG_ne (by omega)).trans h19, (setG_ne (by omega)).trans h20⟩

@@ -42,7 +42,7 @@ theorem fixed_gOf [Host] {m0 : MachineData} {g : Nat → BitVec 64} (hf : Fixed 
     Fixed m0 440 (gOf σ env) :=
   hf.of_low fun j hj => by rw [gOf_low h18 hj, hv]
 
-theorem cut_region0 [Host] {c : Cut2} (h0 : c.rs[0]? = some (17, 448)) {k : Nat} {g : Nat → BitVec 64}
+theorem cut_region0 {c : Cut2} (h0 : c.rs[0]? = some (17, 448)) {k : Nat} {g : Nat → BitVec 64}
     {d : MachineData} [Host] : (c.envAt k g d).regions[0]? = some (g 17, 448) := by
   show (c.regions g)[0]? = _
   rw [Cut.regions_get, h0]; rfl

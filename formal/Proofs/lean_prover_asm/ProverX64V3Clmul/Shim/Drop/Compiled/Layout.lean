@@ -32,13 +32,13 @@ abbrev jtT : List Label := ProgramNew.compiledDropJt.2
 abbrev jtA [Host] : BitVec 64 := (Kraken.label! ProgramNew.compiledDropJt.1).toBitVec
 
 /-- The jump table's entries: the `j`th `i32` the offset of target `j`'s address from the table. -/
-def JtAt [Kraken.Labels] (d : DataMem) : Prop :=
+def JtAt [Host] (d : DataMem) : Prop :=
   ∀ j (h : j < jtT.length), ∃ v : BitVec 32,
     BytesAt d (jtA + BitVec.ofNat 64 (4 * j)) ((List.range 4).map fun i ↦ (v.toNat / 256 ^ i % 256).toUInt8) ∧
     jtA + v.signExtend 64 = (Kraken.label! jtT[j]).toBitVec
 
 /-- The drop's objects: the program's 128 bytes and the jump table. -/
-abbrev objs [Kraken.Labels] (a : BitVec 64) : List Blk := [(a, 128), (jtA, 64)]
+abbrev objs [Host] (a : BitVec 64) : List Blk := [(a, 128), (jtA, 64)]
 
 /-- The hint map's address. -/
 abbrev hA (a : BitVec 64) : BitVec 64 := a + BitVec.ofNat 64 72

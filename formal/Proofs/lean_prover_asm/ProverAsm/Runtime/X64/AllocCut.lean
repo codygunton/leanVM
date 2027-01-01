@@ -37,7 +37,7 @@ public section
 
 /-- A confined run of the code is a run inside a segment. -/
 theorem allocRun [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (s : MachineState) (P : MachineState → Prop)
-    (h : step1Acc Rd Wr Host.exe s P) : RunStepIn Host.exe rt Rd Wr s P := .inl (step1Acc_iff.mp h)
+    (h : step1Acc Rd Wr Host.exe s P) : Eventually (RunStepIn Host.exe rt Rd Wr) P s := .single (.inl (step1Acc_iff.mp h))
 
 section
 variable [Host] {S S' : Nat} {R W low : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)}

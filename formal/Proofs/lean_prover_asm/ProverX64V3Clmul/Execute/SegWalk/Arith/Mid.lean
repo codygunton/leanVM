@@ -107,7 +107,7 @@ def rowOut (isXor : Bool) (s : SegMem GPow) (ac : Nat) : SegMem GPow :=
 
 /-- **At `reads`' entry** (directive 8895, `.LBB520_1451`): the cells `aa` (`32(%rsp)`, R12) and
 `ab` (`24(%rsp)`, RBP). -/
-structure ReadsPre [Kraken.Labels] (c : OpCtx) (isXor : Bool) (aa ab ac : Nat) (s : SegMem GPow)
+structure ReadsPre [Host] (c : OpCtx) (isXor : Bool) (aa ab ac : Nat) (s : SegMem GPow)
     (m : MachineData) : Prop extends Mid c isXor ac s m where
   aaW : WordAt m.dmem (c.R + 32#64) 8 aa
   abW : WordAt m.dmem (c.R + 24#64) 8 ab
@@ -138,7 +138,7 @@ def cnts2 (s : SegMem GPow) (aa ab : Nat) : Nat × Nat :=
   (segCnt s aa, segCnt (s.read aa).2.2 ab)
 
 /-- **At `put`'s entry** (directive 9167, `.LBB520_1489`): the value `v` in registers. -/
-structure PutPre [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (ks : Nat × Nat) (s : SegMem GPow)
+structure PutPre [Host] (c : OpCtx) (isXor : Bool) (ac : Nat) (ks : Nat × Nat) (s : SegMem GPow)
     (v : E) (m : MachineData) : Prop extends Mid c isXor ac s m where
   val : ValRegs m v
   rsi : (reg m .rsi).toNat = ac
@@ -147,7 +147,7 @@ structure PutPre [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (ks : Nat
   fit : CountsFit 1 s
 
 /-- **At `row`'s entry** (directive 9257, `.LBB520_1506`): RBX `ac + 1` (`ensure`'s bound). -/
-structure RowPre [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (ks : Nat × Nat) (s : SegMem GPow)
+structure RowPre [Host] (c : OpCtx) (isXor : Bool) (ac : Nat) (ks : Nat × Nat) (s : SegMem GPow)
     (m : MachineData) : Prop extends Mid c isXor ac s m where
   rbx : (reg m .rbx).toNat = ac + 1
   cnts : CntsAt c ks m

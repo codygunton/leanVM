@@ -245,7 +245,8 @@ theorem ghostOf_mem {F : List (Nat × Fact A)} {f : Fact A} {j : Nat} (h : ghost
 section
 variable [Host] {R : Arith A} {F : List (Nat × Fact A)} {env : Env}
 
-omit [DecidableEq A] [Kraken.Labels] in
+omit [DecidableEq A] [Host] in
+omit [Host] in
 theorem net_val (hF : FactsHold R F env.vars) {j : Nat} {P : A} {m i : Nat} {hi : Bool}
     (h : (j, Fact.net P m i hi) ∈ F) :
     ∃ l, netOf R P m i hi = some l ∧ env.vars j = denD (Lf.val R env.vars) l := hF _ h

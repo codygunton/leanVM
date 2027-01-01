@@ -36,7 +36,7 @@ def NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 /-- **The entry's ghosts**: the fixed ones of `c.m0` with `fsz = 8`; the segment, the hint, the
 g-power table, the lookup; `fp`, the program, the pc, the offset `o`, the strides' count and
 pointer. -/
-def gE [Kraken.Labels] (c : HCtx) (o : Nat) (j : Nat) : BitVec 64 :=
+def gE [Host] (c : HCtx) (o : Nat) (j : Nat) : BitVec 64 :=
   if j < 18 then fixedG c.m0 8 j
   else if j = 20 then c.sa else if j = 21 then c.q else if j = 22 then c.ga
   else if j = 23 then addrOf spillLabel else if j = 30 then BitVec.ofNat 64 c.fp
@@ -61,7 +61,7 @@ structure Gh [Host] (c : HCtx) (o : Nat) (g : Nat → BitVec 64) : Prop where
 
 /-- The facts at the entry and at the product: the ghosts, the entry's memory, the direction
 flag. -/
-def P0 [Kraken.Labels] (c : HCtx) (o : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P0 [Host] (c : HCtx) (o : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Gh c o g ∧ (∀ p, d.dmem.get? p = c.m0.dmem.get? p) ∧ d.df = false
 
 end

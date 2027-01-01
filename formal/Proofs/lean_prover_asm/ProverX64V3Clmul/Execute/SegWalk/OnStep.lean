@@ -44,7 +44,7 @@ open ProverAsm.Model.Hints (GPow babyTable)
 /-- A byte of the read-only data the segment's calls read: the module's constants (`ConstByte`),
 `TABLE`'s closure's vtable word, `over`'s and `link`'s pools (`poolRegions`), the cache insert's
 (`cachePools`). -/
-def RoByte [Kraken.Labels] (p : BitVec 64) : Prop :=
+def RoByte [Host] (p : BitVec 64) : Prop :=
   ConstByte p ∨ InRange (addrOf vtableLabel + 32#64) 8 p ∨ InRegions poolRegions p ∨
     InRegions (HashTable.poolRegions cachePools) p ∨ InRegions (HashTable.poolRegions segConsts) p
 

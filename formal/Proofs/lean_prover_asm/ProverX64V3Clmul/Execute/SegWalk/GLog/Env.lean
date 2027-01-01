@@ -27,7 +27,7 @@ def gRegs (z : HCtx) : List Region :=
   [(z.R - 8#64, frameRegBytes), (z.sa, segBytes), (z.ga, gpowBytes)]
 
 /-- **A walk's environment** at `m`, its own regions `ex`. -/
-def genv [Kraken.Labels] (z : HCtx) (m : MachineData) (ex : List Region) (ret : BitVec 64 := 0) :
+def genv [Host] (z : HCtx) (m : MachineData) (ex : List Region) (ret : BitVec 64 := 0) :
     Env :=
   LoopEnv.env m (gRegs z) ex (gRo ex.length) ret
 

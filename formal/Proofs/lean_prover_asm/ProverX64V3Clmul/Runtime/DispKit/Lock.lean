@@ -153,7 +153,7 @@ section
 variable [Host]
 
 /-- The lock's environment over a machine's data. -/
-def lockEnv [Host] (K : DispSite) (c : DispCtx) (d : MachineData) : Env :=
+def lockEnv (K : DispSite) (c : DispCtx) (d : MachineData) : Env :=
   { Env.ofMachine d [(c.base, K.fsz), (addrOf poolLabel, 12), (addrOf globalPanicCountLabel, 8),
     (c.X.p, 640)] with roRegions := [1, 2] }
 

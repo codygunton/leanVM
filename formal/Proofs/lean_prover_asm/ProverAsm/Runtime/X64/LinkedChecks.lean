@@ -421,7 +421,7 @@ theorem objects_of_cover {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {T 
     cover_off hX (hJ g hg) (hs r hr) (fun s hs ↦ hT s hs r hr) h0
   refine ⟨fun r h ↦ ?_, fun r h ↦ ?_, fun r h w hw q hq ↦ ?_, fun r h l hl ↦ ?_, fun l hl r h ↦ ?_⟩
   all_goals obtain ⟨g, hg, rfl⟩ := readOnly_at h
-  all_goals have fg := cover_fits hX (hJ g hg)
+  all_goals have fg := cover_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (hJ g hg)
   · exact Rg.at_noWrap fg
   · refine Rg.gotApart fg fun s hs' ↦ ?_
     have hm : s ∈ ownRg I := List.mem_append_right _ hs'
@@ -436,7 +436,7 @@ theorem objects_of_cover {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {T 
   · have := Rg.at_apart fg (fo (mem_own_got hl)) (off g hg _ (mem_own_got hl) (Nat.succ_pos _))
     rwa [Rg.at_zero (gotLabel l)] at this
   · have hl' : (l, 0, 16) ∈ tlsRg I := List.mem_map.mpr ⟨l, hl, rfl⟩
-    have := Rg.at_apart (cover_fits hX (ht _ hl')) fg
+    have := Rg.at_apart (cover_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (ht _ hl')) fg
       (cover_cover_off hX (hJ g hg) (ht _ hl') hTU (hr0 g hg) (Nat.succ_pos _)).symm
     rwa [Rg.at_zero l] at this
 
@@ -489,9 +489,9 @@ theorem linkedFacts_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (h
     objects_of_cover hX (fun r hr ↦ cover_of_ok hs (List.all_eq_true.mp c2 r hr))
       (fun r hr ↦ pos_of_cover (List.all_eq_true.mp c2 r hr)) ht hsp hT hTU h0
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at c9 c11
-  have p1 := pos_of_ok hX hs c9.1
-  have p2 := pos_of_ok hX hs c9.2.1
-  have p3 := pos_of_ok hX hs c9.2.2
+  have p1 := pos_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs c9.1
+  have p2 := pos_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs c9.2.1
+  have p3 := pos_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs c9.2.2
   have w1 := noWrap_of_ok hX hs c11.1
   have w2 := noWrap_of_ok hX hs c11.2
   refine ⟨?_, fun a ha ↦ ?_, o1, o2, o3, o4, o5, build_of_ok hX hs c8, ne_zero_of_pos p1, w1, w2, ?_, p2,
@@ -520,7 +520,7 @@ theorem layoutSecs_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (hs
   let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   simp only [linkedOk, Bool.and_eq_true] at h
   obtain ⟨⟨-, c1⟩, c2⟩ := h
-  have ps := fun l hl ↦ pos_of_ok hX hs (List.all_eq_true.mp c1 l hl)
+  have ps := fun l hl ↦ pos_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs (List.all_eq_true.mp c1 l hl)
   have ss := fun p hp ↦ sec_of_ok hX hs (List.all_eq_true.mp c2 p hp)
   obtain ⟨p, p1, p2, p3, -⟩ := ss _ List.mem_cons_self
   obtain ⟨q, q1, q2, q3, q4⟩ := ss _ (List.mem_cons_of_mem _ List.mem_cons_self)

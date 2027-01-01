@@ -317,7 +317,7 @@ theorem entry_step {tr : Steps} [TakesV tr]
       refine ⟨hq.df, by rw [h20]; exact hub, ?_⟩
       rw [h20, h21, h22]
       rcases hq.res with ⟨h, h'⟩ | ⟨h0, hh, hn, σ1, q, hqw, hq0, hrt, hby, hlv, hbuf⟩
-      · exact .inl ⟨word_of_wordAt h, fun hn ↦ word_of_wordAt (h' (by rw [hcx]; exact hn))⟩
+      · exact .inl ⟨word_of_wordAt h, fun hn ↦ (h' (by rw [hcx]; exact hn)).imp_left word_of_wordAt⟩
       · rw [hcx] at hn hlv hbuf
         have he : word d2.dmem (reg st1.data .rdi + 8#64) = q := by
           rw [word_of_wordAt hqw, BitVec.ofNat_toNat, BitVec.setWidth_eq]

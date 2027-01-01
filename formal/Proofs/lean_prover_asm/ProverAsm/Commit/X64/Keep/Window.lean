@@ -458,7 +458,7 @@ theorem cP_stepIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → P
   replace hrt1 := hrt1.weak hw
   have hng : NoGift σ σ' s.data := fun p hp => (hpost.2.2.2.2.1 p hp).elim .inl fun h => h.elim .inr False.elim
   have hkl : KeepsLive σ σ' := fun c hc => by
-    rcases hal with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
+    rcases hal with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
     · exact hc
     · exact List.mem_cons_of_mem _ hc
   have hWr : ∀ a, (σ.own a ∨ scratch s.data Sr a ∨ False ∨ (s.data.dmem.get? a).isNone) →
@@ -482,7 +482,7 @@ theorem cP_stepIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → P
     ⟨hdf2, hG.of_low fun j hj => look j (by omega), (look 34 (by omega)).trans v34, ?_, by rw [e38]; exact e43,
     σ', hrt1.post hk1 hpost hng hkl hal.2 (call_notPool h hSr hrt1 hrsp fun a ha => ha.elim)
       (call_notId h hSr hrt1 hrsp fun a ha => ha.elim) (fun b hb hn p hp => by
-      rcases hal with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩
+      rcases hal with ⟨-, hl, -⟩ | ⟨-, hH, -, hl⟩
       · rw [hl] at hb
         exact absurd hb hn
       · rw [hl] at hb

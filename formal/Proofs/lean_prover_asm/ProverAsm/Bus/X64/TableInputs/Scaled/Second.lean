@@ -75,13 +75,13 @@ theorem pm2_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) 
     Eventually (step1 Host.exe) (fun st' ↦ AllocStop st' ∨
       ∃ g', AtS k rt S fsz 72 σ0 m0 hd2 (bl2 f) (PH2 f w pp) g' st') st := by
   have hb := bases hA rfl rfl
-  obtain ⟨σ, H, -, hV, h22, h23, h0, hal⟩ := id hA.p
+  obtain ⟨σ, H, -, hV, h22, h23, h0, href, hal⟩ := id hA.p
   have lw := w_load (env := pm2.envAt k g st.data) C I H rfl hb.g3
   have hk := I.kl
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm2 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (.inr ⟨hpc.1, by
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ⟨.inr ⟨hpc.1, by
       rw [show reg st'.data .rdi = 8 from hm.regs .rdi _ rdiP2]
-      decide⟩)), fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+      decide⟩, href ((zero_test (.var 26) hc.1).mp rfl)⟩), fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h26 : g 26 ≠ 0 := fun h ↦ absurd ((zero_test (.var 26) hc.1).mpr h) (by decide)
   have hbl : mal (g 26) (40 * f.prods.length) ++ bl1 f g = bl2 f g := by
     rw [mal, ite_eq_right h26, bl2, bufBlock, ite_eq_right (by omega)]

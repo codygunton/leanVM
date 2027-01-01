@@ -158,8 +158,9 @@ theorem gotAddr_add {l : Label} (h : l ∈ runtimeSyms) (i : Nat) :
 theorem got_pairwise : runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) :=
   gotPairwise_of (base := 0) fun l hl ↦ by
     have := (got_labels l hl).2
-    rw [show gotAddr l = _ from gotAddr_eq hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-    omega
+    have h1 := congrArg BitVec.toNat (gotAddr_eq hl)
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h1
+    simpa using h1
 
 /-- The GOT's 13 words, each `0x3000`. -/
 def gotV : Nat := (List.range 13).foldl (fun a j ↦ a + 0x3000 * 256 ^ (8 * j)) 0

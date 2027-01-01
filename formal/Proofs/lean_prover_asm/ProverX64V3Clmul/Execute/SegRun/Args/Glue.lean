@@ -162,8 +162,6 @@ theorem align_ok [Host] (he : Entry c) {env : Env} {n : Nat}
     omega
 
 section
-omit [Host]
-variable [Kraken.Labels]
 
 /-- A function block's window: its bytes heapish, safe, mapped. -/
 theorem RtNow.within {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData}

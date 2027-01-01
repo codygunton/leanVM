@@ -106,7 +106,7 @@ structure TabOut (C : RunCfg) (V : TableView) (n : Nat) (σ σ' : RtState) (tb :
   hole : HoleKept m m'
 
 /-- **`TABLE`'s closure under the run `C`** with `S` bytes of stack below its frame. -/
-def ClosureIn [Host] (C : RunCfg) (S : Nat) : Prop :=
+def ClosureIn (C : RunCfg) (S : Nat) : Prop :=
   0 < (addrOf tableLabel).toNat → ∀ σ slot, C.FnS AllocAbort (S + closureFrame) (Kraken.label! tableClosureLabel)
     (fun m ↦ TableClosurePre C.rt S σ slot m ∧
       (∀ q, InRange slot 8 q ∨ InRange (addrOf tableLabel) (giantOff + 8) q → C.Mine q) ∧

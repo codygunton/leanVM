@@ -135,7 +135,7 @@ theorem c2E_eq (hv : ∀ i < 8, elAt E 1 (16 * i) = xs.getD i default) {i0 : Nat
   simp only [c2E, k2, grp, hv (i0 + 3) (by omega), hv (i0 + 2) (by omega)]
 
 /-- **`ca`'s ghosts** from the first two comparisons. -/
-theorem pa_of [Kraken.Labels] {σ' : List (Nat × Sym)} (hv : ∀ i < 8, elAt E 1 (16 * i) = xs.getD i default)
+theorem pa_of [Host] {σ' : List (Nat × Sym)} (hv : ∀ i < 8, elAt E 1 (16 * i) = xs.getD i default)
     {i0 : Nat} (hi0 : i0 ≤ 4) (h : SigA lt σ' E i0) :
     gOf σ' E 18 = BitVec.ofNat 64 (16 * (k1 lt (grp xs i0)).toNat) ∧
       gOf σ' E 19 = BitVec.ofNat 64 (16 * (!k1 lt (grp xs i0)).toNat) ∧

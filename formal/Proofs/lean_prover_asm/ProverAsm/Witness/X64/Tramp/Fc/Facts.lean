@@ -77,7 +77,7 @@ def Oth [Host] (p : BitVec 64) : Prop := ¬ AllocRd x.S x.R x.W x.m0 [] p
 
 /-- **The outer memory** (`AllocOut`): the claim's stack below the frame's region (a callee's stack), and what is not
 the claim's own. -/
-def Out [Kraken.Labels] (p : BitVec 64) : Prop := InRange x.lo (x.fr - 8#64 - x.lo).toNat p ∨ x.Oth p
+def Out [Host] (p : BitVec 64) : Prop := InRange x.lo (x.fr - 8#64 - x.lo).toNat p ∨ x.Oth p
 
 /-- The environment's words (`fromCommittedWords`). -/
 def ws : List (BitVec 64 × Nat) :=
@@ -94,7 +94,7 @@ def Exts (a b : Nat) (p : BitVec 64) : Prop :=
 def Mine (p : BitVec 64) : Prop := x.Exts x.start x.stop p
 
 /-- **The claim holds the blocks `bs`**: none of their bytes is the claim's own at its entry, and no two of them share one. -/
-def Held [Kraken.Labels] (bs : List (BitVec 64 × Nat)) : Prop :=
+def Held [Host] (bs : List (BitVec 64 × Nat)) : Prop :=
   (∀ b ∈ bs, ∀ i < b.2, x.Oth (b.1 + BitVec.ofNat 64 i)) ∧ bs.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
 
 end Ctx
@@ -108,7 +108,7 @@ def fcRdTables : List ProverAsm.Witness.X64.Lanes.Table :=
       fun t ↦ (t.1, t.2, ProverAsm.Statement.tableAlign t.1)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the entry gives**: the trampoline's precondition and the job's invariant, as the cut
 proof uses them. -/

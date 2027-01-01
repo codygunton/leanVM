@@ -720,12 +720,12 @@ theorem parts_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed co
     show rspOf st2.data = C.R
     rw [hrsp2, hrsp1, BitVec.sub_add_cancel]
   have hlive : ∀ b ∈ σ.live, b ∈ σ'.live := fun b hb ↦ by
-    rcases hres.2.1 with ⟨-, e⟩ | ⟨-, -, -, e⟩
+    rcases hres.2.1 with ⟨-, e, -⟩ | ⟨-, -, -, e⟩
     · rw [e]; exact hb
     · rw [e]; exact List.mem_cons_of_mem _ hb
   have hnew : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2, C.Born (b.1 + BitVec.ofNat 64 i) := by
     intro b hb
-    rcases hres.2.1 with ⟨-, e⟩ | ⟨-, hhand, -, e⟩
+    rcases hres.2.1 with ⟨-, e, -⟩ | ⟨-, hhand, -, e⟩
     · rw [e] at hb; exact .inl hb
     · rw [e, List.mem_cons] at hb
       rcases hb with rfl | hb

@@ -30,7 +30,7 @@ open ProverX64V3Clmul.KeccakGkr.DropSkipBlock (VecBuf)
 abbrev L : Lay := vecL 640 8
 
 /-- **The drop's precondition**: `VecPre` for the blocks the slots free, and each slot's words. -/
-structure Sums2Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
+structure Sums2Pre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
     (nOut : Nat) (xs : Nat → VecBuf) (m : MachineData) : Prop
     extends VecPre L rt S σ cap0 p lenBV nOut (fun i ↦ sums2Blocks (xs i)) m where
   slots : ∀ i < lenBV.toNat, VecAt m.dmem (sb L p i) 0 (xs i)

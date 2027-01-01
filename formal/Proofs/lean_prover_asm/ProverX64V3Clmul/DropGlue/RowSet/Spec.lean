@@ -235,7 +235,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {m0 mp : Ma
 abbrev tObj (m0 : MachineData) : List Blk := [(reg m0 .rdi, 184)]
 
 /-- The environment of the `RowSet`'s blocks: the frame, the `RowSet` and `free`'s GOT slot, only read. -/
-abbrev tEnv [Host] (m0 m : MachineData) (ret : BitVec 64) : Env :=
+abbrev tEnv (m0 m : MachineData) (ret : BitVec 64) : Env :=
   { Env.ofMachine m [frm tF m0, (reg m0 .rdi, 184), (gotAddr "free", 8)] (fun _ ↦ 0) ret with roRegions := [2] }
 
 /-- The environment of a chunk's `Vec` at `c`. -/

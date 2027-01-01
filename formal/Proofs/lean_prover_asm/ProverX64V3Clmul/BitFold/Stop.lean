@@ -51,7 +51,7 @@ variable [Host] {k : Nat}
 
 theorem nullCalls_exits : AllocExits (nullCalls k) := fun s hs st h hr ↦ by
   simp only [nullCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
-  rcases hs with rfl | rfl <;> exact FailStop.alloc ⟨h.1, h.2, hr⟩
+  rcases hs with rfl | rfl <;> exact FailStop.alloc h
 
 /-- **A panic's cut**: from a state at one of `stopCuts` whose 8 bytes below RSP are data memory, the run is at a stop. -/
 theorem stop_site (hp : Placed code k) {Rd Wr : BitVec 64 → Prop} {d : Nat} (hd : d ∈ stopCuts) {st : MachineState}

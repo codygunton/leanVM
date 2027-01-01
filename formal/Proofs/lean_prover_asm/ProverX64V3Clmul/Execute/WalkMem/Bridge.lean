@@ -46,7 +46,7 @@ abbrev frameBytes : Nat := walkFrame + 8
 
 /-- **A handler's environment** at `m`: the loop's fixed regions, then `ex`; `ro` the read-only
 regions, `ret` the return address of the walks' calls. -/
-def Ctx.env [Kraken.Labels] (c : Ctx) (m : MachineData) (ex : List Region) (ro : List Nat)
+def Ctx.env [Host] (c : Ctx) (m : MachineData) (ex : List Region) (ro : List Nat)
     (ret : BitVec 64) : Env :=
   { Env.ofMachine m (c.fixedRegs ++ ex) (ret := ret) with roRegions := ro }
 
@@ -178,7 +178,7 @@ theorem On.env_wf (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : Bit
 
 omit [Host] in
 /-- The fixed regions' bases. -/
-theorem Ctx.env_base_fixed [Kraken.Labels] (c : Ctx) (m : MachineData) (ex : List Region)
+theorem Ctx.env_base_fixed [Host] (c : Ctx) (m : MachineData) (ex : List Region)
     (ro : List Nat) (ret : BitVec 64) {j : Nat} {r : Region} (hj : c.fixedRegs[j]? = some r) :
     (c.env m ex ro ret).regions[j]? = some r := by
   change (c.fixedRegs ++ ex)[j]? = some r
@@ -206,7 +206,7 @@ theorem On.slot (h : On c s L m) {w : Nat × Nat × Nat} (hw : w ∈ slotWords c
 
 /-- **The machine at a handler's entry matches `handlerS`**, given the extra regions' sizes, the
 extra registers, words and aliases. -/
-theorem On.handler_match [Kraken.Labels] (h : On c s L m)
+theorem On.handler_match [Host] (h : On c s L m)
     {ex : List Region} {ro : List Nat} {ret : BitVec 64}
     {regs : List (Reg64 × Sym)} {ws : List Write} {al : List (Sym × Nat × Int)}
     {labs : List (Label × Nat)} {bd : List (Sym × Nat)}
@@ -265,7 +265,7 @@ theorem On.handler_match [Kraken.Labels] (h : On c s L m)
 omit [Host] in
 /-- **The reduction constant's words**, from the iteration's locals, as `On.handler_match`'s `hws`
 takes them. -/
-theorem c27_words [Kraken.Labels] {pc steps fp : Nat} {d : DataMem} (hit : IterLocals c pc steps fp d)
+theorem c27_words [Host] {pc steps fp : Nat} {d : DataMem} (hit : IterLocals c pc steps fp d)
     {env : Env} (h0 : env.base 0 = c.R - 8#64) :
     ∀ w ∈ c27Words, ∀ i < w.n, d.get? (env.base w.r + BitVec.ofNat 64 (w.off + i)) =
       some (Sym.byteOf (w.v.eval env) i) := by
@@ -318,7 +318,7 @@ theorem localRanges_le (hl : Bool) : ∀ r ∈ localRanges hl, r.1 + r.2 ≤ fra
 
 /-- **A handler keeps the locals** when the machine's memory changed only in its walks' write
 ranges `lim`, which miss them (`localsFree`), and in `X`, off the frame. -/
-theorem On.keepsLocals [Kraken.Labels] (h : On c s L m) {ex : List Region} {ro : List Nat}
+theorem On.keepsLocals [Host] (h : On c s L m) {ex : List Region} {ro : List Nat}
     {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo) {hl : Bool} {lim : List (Nat × Nat × Nat)}
     (hok : localsFree hl ro (ex.map (·.2)) lim = true) {X : BitVec 64 → Prop} {m' : MachineData}
     (hs : SameOutside m.dmem m'.dmem fun a ↦ (∃ q ∈ lim, ∃ b sz,
@@ -567,20 +567,20 @@ theorem memFullAt_of_agree {a : BitVec 64} {hm : MemHdrs} {x : ProverAsm.Model.E
 
 
 /-- A word inside a read-only region of the walk where memory agrees on them. -/
-theorem roWord_of_agree [Kraken.Labels] {q : Region} (hq : q ∈ roData) {o n v : Nat} (hon : o + n ≤ q.2)
+theorem roWord_of_agree [Host] {q : Region} (hq : q ∈ roData) {o n v : Nat} (hon : o + n ≤ q.2)
     (h : WordAt d (q.1 + BitVec.ofNat 64 o) n v)
     (hag : ∀ p, (∃ q ∈ roData, InRange q.1 q.2 p) → d'.get? p = d.get? p) :
     WordAt d' (q.1 + BitVec.ofNat 64 o) n v :=
   WordAt.of_agreeIn h hon fun p hp ↦ hag p ⟨q, hq, hp⟩
 
 /-- **The strings `ExecError::new` reads stay** where memory agrees on their bytes. -/
-theorem errBytesAt_of_agree [Kraken.Labels] (h : ErrBytesAt d)
+theorem errBytesAt_of_agree [Host] (h : ErrBytesAt d)
     (hag : ∀ p, InRegions errConstRegions p → d'.get? p = d.get? p) : ErrBytesAt d' :=
   fun pr hpr ↦ ProverX64V3Clmul.Hints.BytesAt.of_agree (h pr hpr) fun _ hi ↦
     hag _ ⟨_, List.mem_map_of_mem hpr, inRange_off0 hi⟩
 
 /-- The strings `ExecError::new` reads are data memory. -/
-theorem errBytesAt_mapped [Kraken.Labels] (h : ErrBytesAt d) {r : Region}
+theorem errBytesAt_mapped [Host] (h : ErrBytesAt d) {r : Region}
     (hr : r ∈ errConstRegions) : Mapped d r.1 r.2 := by
   obtain ⟨pr, hpr, rfl⟩ := List.mem_map.1 hr
   intro i hi
@@ -588,7 +588,7 @@ theorem errBytesAt_mapped [Kraken.Labels] (h : ErrBytesAt d) {r : Region}
   rw [h pr hpr i hi]; rfl
 
 /-- The strings `ExecError::new` reads are not empty. -/
-theorem errConstRegions_pos [Kraken.Labels] : ∀ r ∈ errConstRegions, 0 < r.2 :=
+theorem errConstRegions_pos [Host] : ∀ r ∈ errConstRegions, 0 < r.2 :=
   errConstRegion_pos
 
 /-- **The jump tables stay** where memory agrees on the read-only data. -/
@@ -604,7 +604,7 @@ theorem jtAt_of_agree [Host] {k : Nat} (h : JtAt d k)
   exact ⟨v, roWord_of_agree hq (o := 4 * j) (by simp only; omega) hv hag, he⟩
 
 /-- **The walk's constants stay** where memory agrees on the read-only data. -/
-theorem walkConsts_of_agree [Kraken.Labels] (h : WalkConsts d)
+theorem walkConsts_of_agree [Host] (h : WalkConsts d)
     (hag : ∀ p, (∃ q ∈ roData, InRange q.1 q.2 p) → d'.get? p = d.get? p) : WalkConsts d' := by
   obtain ⟨h1, a1, h0, a0, hk, hp⟩ := h
   have hb : ∀ {l : Label} {bs : List UInt8}, (addrOf l, 16) ∈ roData → bs.length = 16 →

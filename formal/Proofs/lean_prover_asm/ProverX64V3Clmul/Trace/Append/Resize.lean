@@ -236,7 +236,7 @@ theorem RsRt.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
   -- The live blocks of `σ'`: `σ`'s, and a block handed out.
   have hlive : ∀ q, InLive σ' q → InLive σ q ∨ σ.own q ∨ (m.dmem.get? q).isNone := by
     rintro q ⟨b, hb, hin⟩
-    rcases hcase with ⟨-, e⟩ | ⟨-, ⟨-, -, hh⟩, -, e⟩
+    rcases hcase with ⟨-, e, -⟩ | ⟨-, ⟨-, -, hh⟩, -, e⟩
     · rw [e] at hb
       exact .inl ⟨b, hb, hin⟩
     · rw [e] at hb
@@ -254,7 +254,7 @@ theorem RsRt.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
       · exact h2 h
       · exact isSome_not_isNone h1 h
   have hsub : ∀ b ∈ σ.live, b ∈ σ'.live := fun b hb ↦ by
-    rcases hcase with ⟨-, e⟩ | ⟨-, -, -, e⟩ <;> rw [e]
+    rcases hcase with ⟨-, e, -⟩ | ⟨-, -, -, e⟩ <;> rw [e]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   refine ⟨⟨⟨hinv', hla', hgs'.1⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_⟩,
@@ -302,7 +302,7 @@ variable [Host]
 /-- `raw_vec::handle_error`'s block (`.LBB507_691`) reaches the stop, RSP the frame's. -/
 theorem fail_stop {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} (hT : T.RszOk) {k : Nat} (hp : Placed T.fail k) {F : BitVec 64}
     {st : MachineState} (hpc : st.pc = Kraken.label! T.lFail) (hrsp : reg st.data .rsp = F)
-    (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) :
+    (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) (href : Host.refuses) :
     Eventually (step1 Host.exe) Stp st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + 4)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -313,7 +313,7 @@ theorem fail_stop {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} (hT : 
   have hpc0 : st.pc = Host.addrOf (k + 0) := hpc.trans (hp.label hT.lFail)
   refine walk_then hp hT.fail hwf.toWFRo ⟨rfl, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
   rintro st' ⟨hm1, -, hpc', -⟩
-  exact .done _ (AllocEnds.alloc (.of_raw hpc' (Eq.trans_ne (b := 4#64) (hm1.regs .rdi (.lit 4) rfl) (by decide))))
+  exact .done _ (AllocEnds.alloc (.of_raw hpc' (Eq.trans_ne (b := 4#64) (hm1.regs .rdi (.lit 4) rfl) (by decide)) href))
 
 end
 

@@ -130,7 +130,7 @@ theorem walk_meets [Host] {code : List Directive} {jt : List (Nat × Nat)} {k : 
     cont sp hsp lf st' his h
 
 /-- A leaf's conditions, from its shape's. -/
-theorem LeafIs.conds [Kraken.Labels] {env : Env} {lf : Leaf} {sp : LSpec} (h : LeafIs lf sp)
+theorem LeafIs.conds [Host] {env : Env} {lf : Leaf} {sp : LSpec} (h : LeafIs lf sp)
     (hc : CondsOk env lf.conds) : CondsOk env sp.conds := by
   unfold LeafIs at h; rw [← h.1]; exact hc
 
@@ -364,7 +364,7 @@ theorem frame_extend [Host] {rt : Runtime} {σ0 σ : RtState} {W G Y : BitVec 64
   · exact .inr (.inr (.inr h'))
 
 /-- **A frame whose gifts were the runtime's, unmapped or `G`** is one with the gifts `G`. -/
-theorem frame_absorb [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G G' : BitVec 64 → Prop}
+theorem frame_absorb [Host] {rt : Runtime} {σ σ' : RtState} {W G G' : BitVec 64 → Prop}
     {m m' : MachineData} (h : Frame rt σ σ' W (fun p ↦ G p ∨ G' p) m m')
     (hG : ∀ p, G' p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p) : Frame rt σ σ' W G m m' := by
   exact h.shrink fun p hp ↦ hp.elim .inl fun hp ↦ Or.comm.1 (or_assoc.2 (hG p hp))
@@ -449,7 +449,7 @@ theorem ErrAt.nodup {d : DataMem} {a : BitVec 64} {eb : List Region} (h : ErrAt 
   · cases hy
 
 /-- **Live blocks without repeats are pairwise apart**, none wrapping. -/
-theorem disjoint_of_live [Kraken.Labels] {σ : RtState} {d : DataMem} (hla : LiveApart σ d)
+theorem disjoint_of_live [Host] {σ : RtState} {d : DataMem} (hla : LiveApart σ d)
     {l : List Region} (hl : ∀ b ∈ l, b ∈ σ.live) (hnd : l.Nodup) : Disjoint l :=
   ⟨fun r hr ↦ (hla.2.2 r (hl r hr)).2.1, hnd.pairwise_of_forall_ne fun a ha b hb hne ↦
     KeccakGkr.apart_of_pairwise hla.2.1 (hl a ha) (hl b hb) hne⟩

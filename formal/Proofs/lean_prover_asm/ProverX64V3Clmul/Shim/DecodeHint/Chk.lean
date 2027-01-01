@@ -72,7 +72,7 @@ def jt1At : List Nat := [543, 543, 543, 543, 300, 543, 300, 300, 543, 543, 543, 
 
 /-- **At a free of the hint** (`jE t`): the status `BAD_INPUT` at `out`, the runtime at `σ1`, the
 hint's block live, `t` its tag's target. -/
-def ErrP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List String) (arms : List Nat)
+def ErrP [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List String) (arms : List Nat)
     (m0 : MachineData) (t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ ∃ σ1 orc, RtH rt σ0 m0 σ1 d ∧ NoGift σ0 σ1 m0 ∧
     Consumes (ProverAsm.Model.Shim.decodeHint (recOf (w m0)) names arms) orc (.error badInput) ∧
@@ -88,7 +88,7 @@ public section
 theorem hi32_lt (x : BitVec 64) : x.toNat / 2 ^ 32 < 2 ^ 32 :=
   Nat.div_lt_of_lt_mul (by rw [← Nat.pow_add]; exact x.isLt)
 
-theorem add_small [Kraken.Labels] (x : BitVec 64) (n : Nat) (h : x.toNat + n < 2 ^ 32) :
+theorem add_small [Host] (x : BitVec 64) (n : Nat) (h : x.toNat + n < 2 ^ 32) :
     (BinOp.apply .add .W64 x (BitVec.ofNat 64 n)).toNat = x.toNat + n := by
   show (ext .W64 (low .W64 x + low .W64 (BitVec.ofNat 64 n))).toNat = _
   rw [low_W64, low_W64, ext_W64, toNat_add_ofNat _ _ (Nat.lt_trans h (Nat.pow_lt_pow_right

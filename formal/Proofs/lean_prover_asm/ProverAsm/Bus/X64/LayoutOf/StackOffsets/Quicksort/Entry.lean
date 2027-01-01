@@ -201,7 +201,7 @@ theorem v_leaf (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ 
   ScratchSort.v_leaf (pre_base hpre) hS hA hc hb hm hw rfl hv
 
 /-- The facts at `c0`: the GOT slot, the stack argument, `v` holding `xs`. -/
-def P0 [Host] (m0 : MachineData) (xs : List Nat) (g : Nat → BitVec 64) (d : MachineData) :
+def P0 (m0 : MachineData) (xs : List Nat) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   g 18 = gotAddr "memcpy" ∧ g 19 = rspOf m0 + 8#64 ∧ UsizesAt d.dmem (reg m0 .rdi) xs
 
@@ -211,7 +211,7 @@ def P1 [Kraken.Labels] (m0 : MachineData) (xs : List Nat) (e : BitVec 64) (g : N
   P0 m0 xs g d ∧ g 20 = e
 
 /-- The facts at `c2`: the closure's regions, `v` holding `xs`. -/
-def P2 [Host] (m0 : MachineData) (xs : List Nat) (e c : BitVec 64) (g : Nat → BitVec 64)
+def P2 (m0 : MachineData) (xs : List Nat) (e c : BitVec 64) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   Clo m0 e c g ∧ UsizesAt d.dmem (reg m0 .rdi) xs
 

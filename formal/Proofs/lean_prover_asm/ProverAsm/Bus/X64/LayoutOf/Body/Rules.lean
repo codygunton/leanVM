@@ -159,7 +159,7 @@ theorem null_test {env : Env} (x : Sym) {b : Bool}
   exact Iff.rfl
 
 /-- **The cause at a null test**: a null pointer that `P` says something about is an answer of the library. -/
-theorem null_ghost [Host] {k nb : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {A : Cut2} {bx : (Nat → BitVec 64) → List Blk}
+theorem null_ghost {k nb : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {A : Cut2} {bx : (Nat → BitVec 64) → List Blk}
     {P : (Nat → BitVec 64) → DataMem → Prop} {g : Nat → BitVec 64} {st : MachineState} {j : Nat} (hA : AtB k nb rt S σ0 m0 A bx P g st)
     (hP : ∀ {d}, P g d → g j = 0 → Host.refuses)
     (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval (A.envAt k g st.data) = true) : Host.refuses :=

@@ -83,25 +83,25 @@ theorem AllocGo.perm : ∀ (k : Nat) (bs bs' : List (BitVec 64 × Nat)) (st : Ma
       exact .tls h pc idx nw fun st' h1 h2 ↦ go hp (k st' (h1.perm hp) h2)
     | malloc h pc pos k =>
       refine .malloc h pc pos fun st' cs h1 h2 ↦ ?_
-      rcases h2 with ⟨h2, rfl⟩ | ⟨h2, h3, rfl⟩
-      · exact go hp (k st' bs (h1.perm hp) (.inl ⟨h2, rfl⟩))
+      rcases h2 with ⟨h2, rfl, hr'⟩ | ⟨h2, h3, rfl⟩
+      · exact go hp (k st' bs (h1.perm hp) (.inl ⟨h2, rfl, hr'⟩))
       · exact go (hp.cons _) (k st' _ (h1.perm hp) (.inr ⟨h2.perm hp, h3, rfl⟩))
     | calloc h pc pos k =>
       refine .calloc h pc pos fun st' cs ⟨h1, h2⟩ ↦ ?_
-      rcases h2 with ⟨h2, rfl⟩ | ⟨h2, h3, h4, rfl⟩
-      · exact go hp (k st' bs ⟨h1.perm hp, .inl ⟨h2, rfl⟩⟩)
+      rcases h2 with ⟨h2, rfl, hr'⟩ | ⟨h2, h3, h4, rfl⟩
+      · exact go hp (k st' bs ⟨h1.perm hp, .inl ⟨h2, rfl, hr'⟩⟩)
       · exact go (hp.cons _) (k st' _ ⟨h1.perm hp, .inr ⟨h2.perm hp, h3, h4, rfl⟩⟩)
     | memalign h pc al pos nw out k =>
       refine .memalign h pc al pos nw (fun q hq ↦ ⟨(out q hq).1.perm hp, (out q hq).2⟩) fun st' cs h1 h2 ↦ ?_
-      rcases h2 with ⟨h2, rfl⟩ | ⟨h2, p, h3, h4, h5, rfl⟩
-      · exact go hp (k st' bs (h1.perm hp) (.inl ⟨h2, rfl⟩))
+      rcases h2 with ⟨h2, rfl, hr'⟩ | ⟨h2, p, h3, h4, h5, rfl⟩
+      · exact go hp (k st' bs (h1.perm hp) (.inl ⟨h2, rfl, hr'⟩))
       · exact go (hp.cons _) (k st' _ (h1.perm hp) (.inr ⟨h2, p, h3, h4.perm hp, h5, rfl⟩))
     | @free S₀ h pc b mem arg k =>
       exact .free h pc (hp.mem_iff.mp mem) arg fun st' h1 ↦ go (hp.erase b) (k st' (h1.perm (hp.erase b)))
     | @realloc S₀ h pc b mem arg pos k =>
       refine .realloc h pc (hp.mem_iff.mp mem) arg pos fun st' cs h1 ↦ ?_
-      rcases h1 with ⟨h1, h2, rfl⟩ | ⟨h1, h2, h3, h4, rfl⟩
-      · exact go hp (k st' bs (.inl ⟨h1, h2.perm hp, rfl⟩))
+      rcases h1 with ⟨h1, h2, rfl, hr'⟩ | ⟨h1, h2, h3, h4, rfl⟩
+      · exact go hp (k st' bs (.inl ⟨h1, h2.perm hp, rfl, hr'⟩))
       · exact go ((hp.erase b).cons _) (k st' _ (.inr ⟨h1.perm (hp.erase b), h2.perm (hp.erase b), h3, h4, rfl⟩))
 
 end

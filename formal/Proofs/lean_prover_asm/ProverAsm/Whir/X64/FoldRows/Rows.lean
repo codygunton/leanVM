@@ -58,14 +58,14 @@ def LoAt (rows : List E) (w c t : Nat) (g : Nat → BitVec 64) : Prop :=
 
 /-- **The row `hi` about to be read**: `lo` read, `hi` the second half's row `t` (region 5, ghost
 48). -/
-def PIhh [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
+def PIhh [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => ∃ c t, Bs rt σ0 m0 rows w r g d c t ∧ (g 41).toNat = t ∧
     t < chunkLen rows.length w c - w ∧ g 48 = g 42 + BitVec.ofNat 64 (24 * t) ∧ LoAt rows w c t g
 
 /-- **The product's operands**: `lo`, `s = lo + hi` (XMM1, ghosts 52, 53, and R14, 55); the output's
 slot (region 5, ghost 56). -/
-def PIb [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
+def PIb [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => ∃ c t, Bs rt σ0 m0 rows w r g d c t ∧ (g 41).toNat = t ∧
     g 56 = g 43 + BitVec.ofNat 64 (24 * t) ∧ LoAt rows w c t g ∧
@@ -202,7 +202,7 @@ theorem fresh_out (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) {c 
 
 omit [Host] in
 /-- `Bs` across a leaf that writes neither the block nor the runtime's memory. -/
-theorem Bs.frame [Kraken.Labels] {g : Nat → BitVec 64} {d d' : MachineData} {c t : Nat}
+theorem Bs.frame [Host] {g : Nat → BitVec 64} {d d' : MachineData} {c t : Nat}
     (h : Bs rt σ0 m0 rows w r g d c t) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Wr σ0 m0 a) (hdf : d'.df = d.df) :
     Bs rt σ0 m0 rows w r g d' c t := by

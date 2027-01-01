@@ -433,14 +433,14 @@ theorem call_R {tr : Steps} {entry : Int64} {P : MachineData → Prop} {Q : Mach
 
 /-- `handle_alloc_error`. -/
 theorem stop_alloc {tr : Steps} {Q : MachineState → Prop} {st : MachineState}
-    (h : st.pc = Kraken.label! handleAllocErrorLabel) : Eventually tr (fun st ↦ Q st ∨ AllocStop st) st :=
-  .done _ (.inr (.inl h))
+    (h : st.pc = Kraken.label! handleAllocErrorLabel) (href : Host.refuses) : Eventually tr (fun st ↦ Q st ∨ AllocStop st) st :=
+  .done _ (.inr ⟨.inl h, href⟩)
 
 /-- `raw_vec::handle_error` with a layout's alignment in RDI: a failed allocation, not a capacity overflow. -/
 theorem stop_vec {tr : Steps} {Q : MachineState → Prop} {st : MachineState}
-    (h : st.pc = Kraken.label! rawVecHandleErrorLabel) (h1 : reg st.data .rdi = 1#64) :
+    (h : st.pc = Kraken.label! rawVecHandleErrorLabel) (h1 : reg st.data .rdi = 1#64) (href : Host.refuses) :
     Eventually tr (fun st ↦ Q st ∨ AllocStop st) st :=
-  .done _ (.inr (.inr ⟨h, by rw [h1]; decide⟩))
+  .done _ (.inr ⟨.inr ⟨h, by rw [h1]; decide⟩, href⟩)
 
 end
 

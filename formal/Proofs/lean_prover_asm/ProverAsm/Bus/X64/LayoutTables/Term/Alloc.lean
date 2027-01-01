@@ -56,7 +56,7 @@ def Allocd (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List (BitVec 
 
 /-- **After a `malloc` of `n` bytes**, its result ghost `j`: as `Allocd`, and RAX null with the live blocks as
 they were, or one more block. -/
-def AllocdPost [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List (BitVec 64 × Nat))
+def AllocdPost (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List (BitVec 64 × Nat))
     (bs : List (Nat × Nat)) (fix : List (Nat × BitVec 64)) (j n : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ KeptXs xs m0 d ∧ (∀ p ∈ fix, g p.1 = p.2) ∧ ∃ σ, RtOk rt σ0 m0 σ d ∧

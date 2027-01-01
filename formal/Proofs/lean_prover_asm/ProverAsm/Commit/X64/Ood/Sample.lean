@@ -64,8 +64,8 @@ def PS (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
       Unm m0 (BitVec.ofNat 64 zp + BitVec.ofNat 64 i)) ∧
     (∀ q, InRange buf cap0 q → d.dmem.get? q = m0.dmem.get? q) ∧ HoleKept m0 d
 
-/-- A byte of the range `(0, 0, 8)` of the frame region is one of the callees' return slot. -/
 omit [Host] in
+/-- A byte of the range `(0, 0, 8)` of the frame region is one of the callees' return slot. -/
 theorem retSlot_of_inLim {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWrap (rspOf m0) 2888)
     {env : Env} (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2896)) {a : BitVec 64}
     (h : InLim env [(0, 0, 8)] a) : InRange (Fragment.fragBase m0) 8 a := by
@@ -79,8 +79,8 @@ theorem retSlot_of_inLim {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw :
   rw [inRange_iff (by rw [hfb]; omega)]
   exact ⟨by simpa using h1, h2⟩
 
-/-- A byte of a frame slot `(o, n)` is in the range `(0, o + 8, o + 8 + n)` of the frame region. -/
 omit [Host] in
+/-- A byte of a frame slot `(o, n)` is in the range `(0, o + 8, o + 8 + n)` of the frame region. -/
 theorem inLim_slot {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWrap (rspOf m0) 2888)
     {env : Env} (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2896)) {o n : Nat} (hon : o + n ≤ 2888)
     {a : BitVec 64} (h : InRange (frameAt m0 o) n a) : InLim env [(0, o + 8, o + 8 + n)] a := by

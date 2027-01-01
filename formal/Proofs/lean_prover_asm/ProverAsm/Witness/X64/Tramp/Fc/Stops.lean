@@ -94,7 +94,7 @@ public theorem stop_at (href : Host.refuses) {Rd Wr : BitVec 64 → Prop} (hp : 
 
 public theorem fcCalls_exits : AllocExits (fcCalls k) := fun s hs st h hr ↦ by
   obtain ⟨i, -, rfl⟩ := List.mem_map.mp hs
-  exact FailStop.alloc ⟨h.1, h.2, hr⟩
+  exact FailStop.alloc h
 
 end
 

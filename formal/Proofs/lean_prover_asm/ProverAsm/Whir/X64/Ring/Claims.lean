@@ -379,7 +379,7 @@ theorem c0_call (hp : Placed code k)
     · exact .inl h
     · exact hk1.isNoneRt h
     · exact h.elim
-  · rcases hal.2.1 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩
+  · rcases hal.2.1 with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩
     · exact hl ▸ hb'
     · exact hl ▸ List.mem_cons_of_mem _ hb'
   · show reg st2.data .rax = 0 ∨ (reg st2.data .rax ≠ 0 ∧ FreshF σ0 σ1 m0 (reg st2.data .rax, 1560) st2.data ∧
@@ -847,7 +847,7 @@ theorem cS_call (hp : Placed code k)
   intro st2 ⟨⟨σ2, hal⟩, hdf2⟩
   have hpost := hal.1
   have hkl : KeepsLive σ1 σ2 := fun b' hb' => by
-    rcases hal.2.1 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩
+    rcases hal.2.1 with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩
     · exact hl ▸ hb'
     · exact hl ▸ List.mem_cons_of_mem _ hb'
   have hng : NoGift σ1 σ2 st1.data := fun a ha =>

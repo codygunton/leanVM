@@ -710,7 +710,7 @@ theorem closure_run (hp : Placed code k) {Full : Prop} {rt : Runtime} {Sc : Nat}
         (AtStop st ∧ (nptr = 0 ∨ 2 ^ 63 ≤ n ∨ (Full ∧ ClaimNull (boxCalls k) st))))
       ⟨m, Kraken.label! claimOnceClosureLabel⟩ := by
   have hlA := lock_nums hpre
-  refine (closure_front hp hpre hlift).thenR (fun _ _ h ↦ h) fun st4 hs4 ↦ ?_
+  refine (closure_front hp hpre hlift).thenR (fun _ _ h ↦ .single h) fun st4 hs4 ↦ ?_
   rcases hs4 with hc4 | hs4
   swap
   · exact .done _ (.inr ⟨hs4.1, hs4.2.imp_right .inl⟩)

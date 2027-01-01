@@ -60,7 +60,7 @@ def scanCl : List Reg64 := [.rsi, .rdi, .r8, .r9, .r10]
 
 /-- **What the search starts from**: the name of `n` bytes at `b`, readable, none of them zero, and the constant, all
 bytes of `Ok`. -/
-structure Ctx [Kraken.Labels] (Ok : BitVec 64 → Prop) (b n : Nat) (m : MachineData) : Prop where
+structure Ctx [Host] (Ok : BitVec 64 → Prop) (b n : Nat) (m : MachineData) : Prop where
   hb : (reg m .rdx).toNat = b
   hn : (reg m .rcx).toNat = n
   rd : Rd m.dmem (reg m .rdx) n
@@ -100,7 +100,7 @@ theorem Ctx.kp [Host] {Ok : BitVec 64 → Prop} {b n : Nat} {m m' : MachineData}
   exact ⟨by rw [h1]; exact h.hb, by rw [h2]; exact h.hn, by rw [h1, hk.mem]; exact h.rd, by rw [hk.mem]; exact h.cs,
     h.al, by rw [h1]; exact h.no, h.co, by rw [h1, hk.mem]; exact h.nz⟩
 
-theorem Ctx.lt [Kraken.Labels] {Ok : BitVec 64 → Prop} {b n : Nat} {m : MachineData} (h : Ctx Ok b n m) :
+theorem Ctx.lt [Host] {Ok : BitVec 64 → Prop} {b n : Nat} {m : MachineData} (h : Ctx Ok b n m) :
     n < 2 ^ 64 ∧ b + n ≤ 2 ^ 64 := by
   have h1 := h.rd.2
   unfold NoWrap at h1

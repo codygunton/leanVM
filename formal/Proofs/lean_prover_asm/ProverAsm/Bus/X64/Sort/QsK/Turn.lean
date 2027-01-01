@@ -509,7 +509,7 @@ theorem turn_to (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
 open Classical in
 /-- **After the partition**, at `fs` or `fe` (`zero`: the count `0`): `ys` partitioned as `M'` at the count `kk`
 (ghost 30), by the pivot `p` at `v[0]`. -/
-def PFn [Host] (C : Code s) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T) (m0 : MachineData)
+def PFn (C : Code s) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T) (m0 : MachineData)
     (eq zero : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σc pre p ys M' kk, Qs.Part PairAt 16 C.Le rt S L σ xs m0 eq g d σc pre p ys M' ∧ M'.Perm ys ∧
     Split (Qf C.Le eq p) kk M' ∧ g 30 = BitVec.ofNat 64 kk ∧ kk ≤ ys.length ∧ (zero = true ↔ kk = 0)

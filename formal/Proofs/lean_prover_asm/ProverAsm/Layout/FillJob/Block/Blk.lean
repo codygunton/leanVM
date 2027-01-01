@@ -106,7 +106,7 @@ def Gh (g : Nat → BitVec 64) : Prop :=
     g 22 = addrOf gPowTablesLabel
 
 /-- **The end or a stop**: at the piece's end (`tl`, of the code placed at `k`) with `FillBlockPost`, or at a stop. -/
-def Done [Host] (k tl : Nat) (st : MachineState) : Prop :=
+def Done (k tl : Nat) (st : MachineState) : Prop :=
   (st.pc = Host.addrOf (k + tl) ∧
     FillBlockPost B.S sh.frameSize sh.bufOff sh.keep sh.regs sh.kind B.a B.t B.m0 st.data) ∨ B.Stp st
 

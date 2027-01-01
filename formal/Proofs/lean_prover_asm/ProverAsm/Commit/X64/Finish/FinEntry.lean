@@ -41,7 +41,7 @@ def PFh [Host] (rt : Runtime) (σ0 : RtState) (st : Builder) (np : BitVec 64) (f
     ∀ i < (g 21).toNat, m0.dmem.get? (g 19 + BitVec.ofNat 64 i) ≠ some 0
 
 /-- At `l`: as `h`, a flag left, the one at ghost 22. -/
-def PFl [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (st : Builder) (np : BitVec 64) (fp : Option (BitVec 64 × Nat))
+def PFl [Host] (rt : Runtime) (σ0 : RtState) (st : Builder) (np : BitVec 64) (fp : Option (BitVec 64 × Nat))
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PFh rt σ0 st np fp m0 g d ∧ (g 21).toNat < (g 20).toNat ∧ g 22 = g 19 + g 21
 

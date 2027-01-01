@@ -415,7 +415,7 @@ theorem bytes_step (hE : c.E.Ok) (hbud : c.E.rt.budget ≤ c.S) (he : Entry c) (
       by rw [g34, f3]⟩, by rw [g30]; exact hspl2, ⟨σ'', ?_⟩⟩⟩
   rw [g30, g31]
   rcases hal.2.1 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
-  · exact .inl ⟨h0, RtNow.same hrt1 hk1 (fun _ h => h.elim) hal.1 hlive hal.2.2⟩
+  · exact .inl ⟨h0, RtNow.same hrt1 hk1 (fun _ h => h.elim) hal.1 hlive.1 hal.2.2⟩
   · exact .inr ⟨h0, RtNow.alloc he hrt1 hk1 hal.1 hH hlive hal.2.2⟩
 
 /-! ## After the second `malloc` -/

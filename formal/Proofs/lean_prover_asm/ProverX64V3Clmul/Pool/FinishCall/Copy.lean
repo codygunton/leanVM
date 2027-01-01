@@ -804,7 +804,7 @@ theorem copy_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed cod
     (hctx : reg st.data .rax ≠ 0 → CopyCtx R it (reg st.data .rax) base L st.data.dmem)
     (hfm : Mapped st.data.dmem (R - 8#64) 2456) (hfnw : NoWrap (R - 8#64) 2456)
     (hwL : WordAt st.data.dmem (R + 16#64) 8 L) (hwB : WordAt st.data.dmem (R + 24#64) 8 base.toNat)
-    (hL55 : L < 2 ^ 55) :
+    (hL55 : L < 2 ^ 55) (hnull : reg st.data .rax = 0 → Host.refuses) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       (reg st.data .rax ≠ 0 ∧
         CopyEnd (k := k) R (reg st.data .rax) base L st.data.dmem st st')) st := by
@@ -880,7 +880,11 @@ theorem copy_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed cod
   refine walk_then hp kA_eq hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm
     ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
   · -- A null block: `handle_alloc_error`.
-    rintro st1 ⟨hm', -, hpc1⟩
+    rintro st1 ⟨hm', hcn, hpc1⟩
+    have href : Host.refuses := hnull (by
+      have h0 := hcn.1
+      rw [c_null] at h0
+      exact of_decide_eq_true h0)
     have hfm1 : Mapped st1.data.dmem (R - 8#64) 2456 := by rw [hm'.dmem_eq_ro hwf hm0]; exact hfm
     let env1 : Env := Env.ofMachine st1.data [(R - 8#64, 2456)] (fun _ ↦ 0) (Host.addrOf (k + 4971)).toBitVec
     have hwf1 : env1.WF := Env.wf_of ⟨⟨hfm1, hfnw⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -892,7 +896,7 @@ theorem copy_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed cod
     rintro st2 ⟨hm2, -, hpc2, -⟩
     exact .done _ (.inl (AllocEnds.alloc (.of_raw hpc2
       (Eq.trans_ne (b := 8#64)
-        ((hm2.regs .rdi _ kE_S.1).trans ((hm'.regs .r14 _ kE_S.2).trans hr14)) (by decide)))))
+        ((hm2.regs .rdi _ kE_S.1).trans ((hm'.regs .r14 _ kE_S.2).trans hr14)) (by decide)) href)))
   · rintro st1 ⟨hm', ⟨hc1, hc2, -⟩, hpc1⟩
     rw [c_null] at hc2
     have hb0 : b ≠ 0 := of_decide_eq_false hc2

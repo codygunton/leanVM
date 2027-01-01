@@ -492,7 +492,7 @@ def Q (c : Ctx C) (st : MachineState) : Prop :=
     HoleKept c.m0 st.data) ∨ c.Stp st
 
 /-- From cut `j` at `st`: the return, a stop, or a cut of lower measure. -/
-def Goal [Host] (k : Nat) (c : Ctx C) (j : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
+def Goal (k : Nat) (c : Ctx C) (j : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   Eventually c.E.tr (fun st' ↦ Q c st' ∨ ∃ j' g',
     At2 k c.m0 frameSize (Out c) (heap c j') (node C j') (factW c j') g' st' c.rel ∧
       μ c j' g' st'.data < μ c j g st.data) st

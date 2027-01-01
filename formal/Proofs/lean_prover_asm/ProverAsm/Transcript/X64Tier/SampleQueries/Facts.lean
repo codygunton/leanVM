@@ -69,12 +69,12 @@ structure Inner (sp : Sponge) (pf : List UInt8) (D : Nat) (m0 : MachineData) (g 
   drv : Drives sp pf D (nOf m0) f (out ++ wins D c take) s
 
 /-- At the outer head. -/
-def PO [Kraken.Labels] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8) (D : Nat)
+def PO [Host] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8) (D : Nat)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Cst rt Sm N σ D m0 g d ∧ ∃ f out s, Outer sp pf D m0 g d f out s ∧ FsAt d.dmem (reg m0 .rsi) s
 
 /-- After the challenge, in the frame at `40`. -/
-def PD [Kraken.Labels] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8) (D : Nat)
+def PD [Host] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8) (D : Nat)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Cst rt Sm N σ D m0 g d ∧ ∃ f out s, Outer sp pf D m0 g d f out s ∧ FsAt d.dmem (reg m0 .rsi) (sampled s).2 ∧
     BytesAt d.dmem (g 17 + BitVec.ofNat 64 40) (sampled s).1.toBytes

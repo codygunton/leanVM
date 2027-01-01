@@ -35,7 +35,7 @@ the execution at RDX and the lanes' `Vec` at RCX, 296, 296 and 24 bytes, and the
 runtime's precondition, the direction flag clear, the objects data memory apart from each other, from the runtime, the
 stack and the GOT slots, the blocks live, distinct, off the stack and off the objects); the execution's words
 (`RunMem.At`) and its trace's rows as the drop reads them (`RowsOk`). -/
-structure HeadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : RunMem) (B : BitVec 64 → Nat)
+structure HeadPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : RunMem) (B : BitVec 64 → Nat)
     (m : MachineData) : Prop where
   run : Pre hF rt S σ [(reg m .rdx, 296), (reg m .rcx, 24), (reg m .rdi, 296)] (a.given B m.dmem (reg m .rdx)) m
   at_ : a.At m.dmem (reg m .rdx) (reg m .rcx)

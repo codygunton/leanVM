@@ -153,7 +153,7 @@ theorem back90 {tr : Steps} [Takes rt tr]
     {q : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 90))
     (hM : Mid rt S σ0 take R m0 σ ((if reg st.data .rax = 0 then [] else [(reg st.data .rax, 48)]) ++ [(q, n + 1)])
       st.data)
-    (hal : reg st.data .rax ≠ 0 → (reg st.data .rax).toNat % 8 = 0) (h14 : reg st.data .r14 = q)
+    (hnull : reg st.data .rax = 0 → Host.refuses) (hal : reg st.data .rax ≠ 0 → (reg st.data .rax).toNat % 8 = 0) (h14 : reg st.data .r14 = q)
     (h15 : (reg st.data .r15).toNat = n + 1) :
     Eventually tr (Goal rt S σ0 take n m0) st := by
   by_cases h0 : reg st.data .rax = 0
@@ -161,7 +161,7 @@ theorem back90 {tr : Steps} [Takes rt tr]
     refine hf.step (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + 122)).toBitVec) hp hM.body wins_nil w90n
       ⟨rfl, trivial, trivial⟩ hpc (frame_match hM) [(0, 0, 8)] ⟨⟨_, rfl, rfl⟩, trivial⟩ (by decide +kernel)
       ⟨fun st' hh _ _ ↦ ?_, fun st' hh _ _ ↦ ?_, trivial⟩
-    · exact stop_alloc hh.2.2.1
+    · exact stop_alloc hh.2.2.1 (hnull h0)
     · exact (of_decide_eq_false (eq64.symm.trans hh.2.1.1) (and64.trans h0)).elim
   -- The new `Thread`.
   rw [ite_eq_right h0] at hM

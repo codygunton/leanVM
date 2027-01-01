@@ -97,9 +97,10 @@ structure P1Base (c : Call) (nc : Nat) (g : Nat → BitVec 64) (d : MachineData)
   g36 : g 36 = BitVec.ofNat 64 (max c.mf 2)
 
 /-- After `calloc` (`calRet`). -/
-structure PCal (c : Call) (nc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
+structure PCal [Host] (c : Call) (nc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends P1Base c nc g d where
   nz : nc ≠ 0
+  null : g 32 = 0 → Host.refuses
   rt : g 32 ≠ 0 → ∃ σ', c.fr.RtNow σ' [(g 32, 4 * nc)] d ∧ Zeros d.dmem (g 32) (4 * nc)
 
 /-- The index table stored (`sz`). -/
@@ -113,10 +114,11 @@ structure PMal (c : Call) (nc h : Nat) (g : Nat → BitVec 64) (d : MachineData)
   g33 : g 33 = BitVec.ofNat 64 h
 
 /-- After `malloc(32 h)` (`malRet`). -/
-structure PMalRet (c : Call) (nc h : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
+structure PMalRet [Host] (c : Call) (nc h : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends P1Base c nc g d where
   g33 : g 33 = BitVec.ofNat 64 h
   hnz : h ≠ 0
+  null : g 34 = 0 → Host.refuses
   rt : g 34 ≠ 0 → ∃ σ' bl, c.fr.RtNow σ' ((g 34, 32 * h) :: bl) d ∧ IdxOk nc g d.dmem bl ∧
     (nc ≠ 0 → Apart (g 34) (32 * h) (g 32) (4 * nc))
 
@@ -453,7 +455,8 @@ theorem calRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
       AllocAbort st') st := by
   have hC : PCal c nc g st.data := hA.p
   refine At2.walk hp hA wCalRet ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 4#64 from hm.regs .rdi (.lit 4) (by decide +kernel)]; decide))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 4#64 from hm.regs .rdi (.lit 4) (by decide +kernel)]; decide)
+      (hC.null (of_decide_eq_true (zE.symm.trans (by simpa only [SBool.eval, Bool.not_eq_false'] using hc.1)))))),
       trivial⟩
   have h32 : g 32 ≠ 0 := fun h0 => by
     have h1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 32) (.var 32)) (.lit 0)).eval
@@ -582,7 +585,8 @@ theorem malRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
       AllocAbort st') st := by
   have hR : PMalRet c nc h g st.data := hA.p
   refine At2.walk hp hA wMalRet ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 8#64 from hm.regs .rdi (.lit 8) (by decide +kernel)]; decide))), fun st' ⟨hm, hc, hpc⟩ => ?_,
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 8#64 from hm.regs .rdi (.lit 8) (by decide +kernel)]; decide)
+      (hR.null (of_decide_eq_true (zE.symm.trans hc.1))))), fun st' ⟨hm, hc, hpc⟩ => ?_,
       trivial⟩
   have h34 : g 34 ≠ 0 := fun h0 => by
     have := zE.symm.trans hc.1

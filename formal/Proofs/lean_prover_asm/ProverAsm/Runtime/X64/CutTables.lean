@@ -359,7 +359,7 @@ theorem tablesIn_of_cut {al : Label → Nat} {W : AtAddrs} {Lb Rf tp} (hok : ver
       ∀ w ∈ W, WholeTable al f w ∧ (addrOf w.1.1).toNat = w.2 := by
   letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨f, hp, hw⟩ := wholes_of_verify hok h
-  have key := fun w hm ↦ whole_addr hX (hw w hm).2
+  have key := fun w hm ↦ whole_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX (hw w hm).2
   refine ⟨f, hp, fun t ht ↦ ?_, fun w hm ↦ ⟨(hw w hm).1, key w hm⟩⟩
   obtain ⟨w, hm, rfl⟩ := List.mem_map.mp ht
   rw [key w hm]

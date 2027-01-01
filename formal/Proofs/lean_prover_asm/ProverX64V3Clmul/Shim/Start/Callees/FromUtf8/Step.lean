@@ -87,7 +87,7 @@ theorem wr_of_edge {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {L : SState}
   simp only [edgeOk2, Bool.and_eq_true] at h
   exact h.1.1.2
 
-theorem regions0 [Host] {c : Cut2} (h0 : c.rs[0]? = some (17, 32)) {g : Nat → BitVec 64}
+theorem regions0 {c : Cut2} (h0 : c.rs[0]? = some (17, 32)) {g : Nat → BitVec 64}
     {d : MachineData} {k : Nat} [Host] :
     (c.envAt k g d).regions[0]? = some (g 17, 32) := by
   show (c.regions g)[0]? = _

@@ -323,7 +323,7 @@ def PJ1 [Host] (rt : Runtime) (σ0 : RtState) (bP bL : Buf) (lP lL : Nat) (m0 : 
       (bytesOf m0.dmem bL.ptr (24 * lL)) d
 
 /-- At `t1`: `j1`'s, and the slot (ghost 23) after `push`'s elements. -/
-def PT1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (bP bL : Buf) (lP lL : Nat) (m0 : MachineData) :
+def PT1 [Host] (rt : Runtime) (σ0 : RtState) (bP bL : Buf) (lP lL : Nat) (m0 : MachineData) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => PJ1 rt σ0 bP bL lP lL m0 g d ∧ g 23 = g 21 + BitVec.ofNat 64 (24 * lP)
 
@@ -336,7 +336,7 @@ def PJ2 [Host] (rt : Runtime) (σ0 : RtState) (bP bL : Buf) (lP lL : Nat) (m0 : 
       (bytesOf m0.dmem bP.ptr (24 * lP) ++ bytesOf m0.dmem (reg m0 .rsi) 24) (bytesOf m0.dmem bL.ptr (24 * lL)) d
 
 /-- At `t2`: `j2`'s, and the slot (ghost 27) after `pull`'s elements. -/
-def PT2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (bP bL : Buf) (lP lL : Nat) (m0 : MachineData) :
+def PT2 [Host] (rt : Runtime) (σ0 : RtState) (bP bL : Buf) (lP lL : Nat) (m0 : MachineData) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => PJ2 rt σ0 bP bL lP lL m0 g d ∧ g 27 = g 25 + BitVec.ofNat 64 (24 * lL)
 
