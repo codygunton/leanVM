@@ -138,10 +138,10 @@ def boundsCode : BoundsCode L code where
   Q b := cQ (if b then 58 else 36)
   C := cC
   r := .r8
-  sH := Lay.cut_shape ..
-  sD b := by cases b <;> exact Lay.cut_shape ..
-  sQ b := Lay.cut_shape ..
-  sC := Lay.cut_shape ..
+  sH := Lay.cutL_shape ..
+  sD b := by cases b <;> exact Lay.cutL_shape ..
+  sQ b := Lay.cutL_shape ..
+  sC := Lay.cutL_shape ..
   free b := by cases b <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   freeC := ⟨rfl, rfl⟩
   wH := bounds_wH

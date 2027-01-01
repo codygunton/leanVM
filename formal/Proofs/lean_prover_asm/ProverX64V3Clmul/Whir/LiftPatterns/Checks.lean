@@ -149,10 +149,10 @@ theorem storeW : stored wW.S0 8 24 (fun j ↦ .var (70 + j)) = true := by decide
   Q := cQ
   C := cC
   r := .rdi
-  sH := Lay.cut_shape ..
-  sD _ := Lay.cut_shape ..
-  sQ _ := Lay.cut_shape ..
-  sC := Lay.cut_shape ..
+  sH := Lay.cutL_shape ..
+  sD _ := Lay.cutL_shape ..
+  sQ _ := Lay.cutL_shape ..
+  sC := Lay.cutL_shape ..
   free b := by cases b <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   freeC := ⟨rfl, rfl⟩
   wH := by decide +kernel
