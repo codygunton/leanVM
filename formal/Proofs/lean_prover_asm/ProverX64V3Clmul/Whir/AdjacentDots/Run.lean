@@ -20,7 +20,7 @@ open ProverX64V3Clmul.KeccakGkr.FoldGroup (Lift)
 open ProverX64V3Clmul.KeccakGkr.RowsSums
   (Sums F192sAt accW limb limbN inG Tab in_of noH Term den num_eq nv_lit nv_add nv_mul nv_shl nv_shr nv_ite nv_lt nv_eq nv_not pv_add pv_add' pv_zero pv_neg alias_eq edgeC mkσG
     sumsByte sumsByte_eq den_addT)
-open ProverX64V3Clmul.Whir.Slots (Cx Good Regs Keep lookN lookN_named tabOf tabN tabOf_sound tabsC_end limC leafX edgeX edgeC_low atCut Acc valsC accC same isZero valsC_get valsC_same accC_get gOf_low isZero_ev)
+open ProverX64V3Clmul.Whir.Slots (Cx Good Regs Keep lookN lookN_named tabOf tabN tabOf_sound tabsC_end limC leafX edgeX edgeC_low atCut Acc valsC accC same isZero valsC_get valsC_same accC_get gOf_low isZero_ev mns_ev nv_shl32)
 open ProverAsm.Commit.X64.RunLayers (At2.learnAll)
 
 set_option Elab.async false
@@ -345,7 +345,7 @@ theorem s664 (hp : Placed WhirAdjacentDots.code k) (h : DotsPre A F G m) (hl : L
     have g8 := (valsC_get (env := c664.envAt k g st.data) hv (j := 48) (by simp)).trans f8
     have g9 := (valsC_get (env := c664.envAt k g st.data) hv (j := 209) (by simp)).trans (nv_lit 0)
     have h18 := (valsC_same (env := c664.envAt k g st.data) hv (j := 18) (by simp)).trans hP.g18
-    have cn := nv_shl32 bm (Nat.mod_lt _ (by decide))
+    have cn := nv_shl32 (n := 4) bm (Nat.mod_lt _ (by decide)) (by decide)
     refine (next (B := c688') (P' := P688 A F G m 0) h hA hR hm hpc k664_688 (by decide +kernel) hP.keep (fun hf' ↦ regs2 h hf' h18 (sz := 48) (by omega) (by decide) g2 g3 (by decide +kernel)) (fun q hq ↦ ?_) fun hK' ↦
       { keep := hK', g18 := h18, hp := by omega, g47 := g7, g48 := g8, g210 := g2, g211 := g3, g209 := g9,
         g49 := (valsC_get hv (by simp [cnt16])).trans ((nv_add cn (nv_mul cn 2)).trans (num_eq (by omega))),

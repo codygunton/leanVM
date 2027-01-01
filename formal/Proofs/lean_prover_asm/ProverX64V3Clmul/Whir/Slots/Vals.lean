@@ -8,13 +8,13 @@ public import ProverX64V3Clmul.KeccakGkr.RowsSums.Eval
 
 - `valsC`, `accC`: the check that an edge's ghosts have given symbolic values (`valsC_get`, `valsC_same`, `accC_get`);
 - `Acc`: twelve ghosts are the words of two unreduced sums;
-- `isZero`: the code's test of a word against itself (`isZero_ev`).
+- `isZero`: the code's test of a word against itself (`isZero_ev`); `mns`, `over`: the smaller of two words, and the test of a bound; `nv_shr32`, `nv_shl32`: shifts on 32 bits.
 -/
 
 namespace ProverX64V3Clmul.Whir.Slots
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverX64V3Clmul.KeccakGkr.RowsSums (Sums accW nv_eq nv_lit)
+open ProverX64V3Clmul.KeccakGkr.RowsSums (Sums accW nv_eq nv_lit nv_ite nv_lt nv_not num_eq)
 
 @[expose] public section
 
@@ -32,6 +32,12 @@ def same (l : List Nat) : List (Nat × Sym) := l.map fun j ↦ (j, .var j)
 
 /-- The word `a` is zero, by `test a, a`. -/
 def isZero (a : Sym) : SBool := .cmp .eq .W64 (.bin .and .W64 a a) (.lit 0)
+
+/-- The smaller of two words. -/
+def mns (a b : Sym) : Sym := .ite (.cmp .ult .W64 a b) a b
+
+/-- `a` is past `b`. -/
+def over (a b : Sym) : SBool := .and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))
 
 end
 
@@ -68,6 +74,33 @@ theorem isZero_ev {a : Sym} {v : Nat} (ha : a.eval env = BitVec.ofNat 64 v) (hv 
   refine nv_eq (x := v) (y := 0) ?_ (nv_lit 0) hv (by decide)
   show BinOp.apply .and .W64 (a.eval env) (a.eval env) = _
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self, ha]
+
+/-- Two counts with one value have it as the smaller. -/
+theorem mns_ev {a b : Sym} {v : Nat} (ha : a.eval env = BitVec.ofNat 64 v) (hb : b.eval env = BitVec.ofNat 64 v) (hv : v < 2 ^ 64) :
+    (mns a b).eval env = BitVec.ofNat 64 v := (nv_ite (nv_lt ha hb hv hv) ha hb).trans (num_eq (ite_self _))
+
+theorem over_ev {a b : Sym} {x y : Nat} (ha : a.eval env = BitVec.ofNat 64 x) (hb : b.eval env = BitVec.ofNat 64 y) (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) (h : x ≤ y) :
+    (over a b).eval env = false := by
+  show ((SBool.not (.cmp .ult .W64 a b)).eval env && (SBool.not (.cmp .eq .W64 a b)).eval env) = false
+  rw [nv_not (nv_lt ha hb hx hy), nv_not (nv_eq ha hb hx hy), ← Bool.decide_and, decide_eq_false_iff_not]
+  omega
+
+theorem nv_shr32 {a : Sym} {x : Nat} (ha : a.eval env = BitVec.ofNat 64 x) (hx : x < 2 ^ 64) : (Sym.bin .shr .W32 a (.lit 1)).eval env = BitVec.ofNat 64 (x % 2 ^ 32 / 2) := by
+  show BinOp.apply .shr .W32 (a.eval env) (BitVec.ofNat 64 1) = _
+  simp only [BinOp.apply, low, ext, Width.bits, shiftCount_lit .W32 1 (by decide), ha]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.ushiftRight_eq, BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
+  omega
+
+/-- A small number, shifted on 32 bits. -/
+theorem nv_shl32 {a : Sym} {x n : Nat} (ha : a.eval env = BitVec.ofNat 64 x) (hx : x < 8) (hn : n < 8) : (Sym.bin .shl .W32 a (.lit n)).eval env = BitVec.ofNat 64 (x * 2 ^ n) := by
+  show BinOp.apply .shl .W32 (a.eval env) (BitVec.ofNat 64 n) = _
+  simp only [BinOp.apply, low, ext, Width.bits, shiftCount_lit .W32 n (show n < 32 by omega), ha]
+  apply BitVec.eq_of_toNat_eq
+  have h1 : x * 2 ^ n ≤ 7 * 2 ^ 7 := Nat.mul_le_mul (by omega) (Nat.pow_le_pow_right (by decide) (by omega))
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
+  rw [Nat.mod_eq_of_lt (show x < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show x < 2 ^ 32 by omega)]
+  omega
 
 end
 
