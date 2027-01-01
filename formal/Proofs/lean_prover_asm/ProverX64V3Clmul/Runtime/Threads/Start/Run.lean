@@ -1,0 +1,162 @@
+import ProverX64V3Clmul.Runtime.Threads.Start.Hyps
+
+/-!
+# The start's run, piece by piece (threads, a thread's start)
+
+`start_safe` composes the start's pieces at the run level, as `drain_safe_rd` composes `drain`'s. The pieces are of
+two kinds (`HANDOFF.md`, worker `ThreadStart11`'s finding):
+
+- **runs of steps within the rely** (`Eventually` of `StepP`): the frame segments, the accesses, and the library calls
+  that leave the library's state as it was (`TlsCalls`, `MemCalls`). `spos_upto` takes one from a position
+  (`SPos`) to its end, at a fresh moment, or leaves the thread running at `M`;
+- **a library call that changes the library's state** (`StartCalls`' entries, `free`), one step. After it the run's
+  postcondition cannot say that the kept bytes outside the thread's stack and TLS block are unchanged (its contract
+  lets the library take bytes, and the postcondition cannot name the library's new state), so it is taken alone,
+  as `drain_safe` takes its `lock xadd`: `call_upto`, with a larger `F₂` (the kept bytes the call does not write)
+  for that step, gives the kept bytes of the view after it as they were before it, from `Quiet` and the library
+  owning none of them (`StartHyp.not_own`).
+
+Each step carries the place it starts from (`StepP`'s `Ok`): a place of the start (`StartPlace`), which the running
+case of `StartSafeAt` states. Every step reads within `Rd` (`ReadOn`, `SPos`); for the start it is `StartRd`.
+-/
+
+namespace ProverAsm.Threads.Start
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
+open ProverAsm.Threads.Lift (StepA)
+
+section
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+  {R : DataMem → DataMem → Prop} {Lg : G → Prop} {tb : BitVec 64} {F : BitVec 64 → Prop}
+
+variable (lib Call Spawn) in
+/-- **A step of the start from a place `Ok`**: a step within `R` that reads atomically, only `Rd` (`StepA`), from a
+state whose `pc` is a place of `Ok`. -/
+def StepP (tb : BitVec 64) (F W Rd : BitVec 64 → Prop) (R : DataMem → DataMem → Prop) (Lg : G → Prop)
+    (Ok : Int64 → Prop) (s : MachineState) (P : MachineState → Prop) : Prop :=
+  StepA lib Call Spawn tb F W Rd R Lg s P ∧ Ok s.pc
+
+/-- **Thread `i`'s start stands at `s` at the fresh moment `m`** (`PosA`), its steps from `n` having read only
+`Rd`. -/
+def SPos (r : Run (arch lib Call Spawn)) (i n : Nat) (tb : BitVec 64) (F Rd : BitVec 64 → Prop)
+    (R : DataMem → DataMem → Prop) (s : MachineState) (m : Nat) : Prop :=
+  DrainWalk.PosA r i n tb F R s m ∧ Lift.ReadOn r i Rd n m
+
+omit [Host] in
+/-- The thread's `pc` is the state's it stands at. -/
+theorem at_pc {t : Thr MachineState} {d : DataMem} {s : MachineState} (h : Lift.At R t d s) : t.st.pc = s.pc :=
+  congrArg (·.pc) h.1
+
+/-- A larger `W`, `Rd` and `Ok`, a smaller `F`. -/
+theorem StepP.mono {F₁ W W' Rd Rd' : BitVec 64 → Prop} {Ok Ok' : Int64 → Prop} {s : MachineState}
+    {P : MachineState → Prop} (hF : ∀ q, F₁ q → F q) (hW : ∀ q, W q → W' q) (hRd : ∀ q, Rd q → Rd' q)
+    (hOk : ∀ pc, Ok pc → Ok' pc) (h : StepP lib Call Spawn tb F W Rd R Lg Ok s P) :
+    StepP lib Call Spawn tb F₁ W' Rd' R Lg Ok' s P :=
+  ⟨⟨(DrainWalk.stepA_anti hF h.1).1, Lift.AtomAt.mono hW hRd h.1.2⟩, hOk _ h.2⟩
+
+/-- **A run of steps within `R` from places `Ok`** (`run_upto`, each step's place kept): thread `i`, standing where
+the run starts at the fresh moment `m`, stands at some `k` up to `M` at an end of the run (`Q`) at a fresh moment, or
+at `M` at a step of the run from a place of `Ok`. -/
+theorem run_upto_pc (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (r : Run (arch lib Call Spawn)) (i : Nat)
+    {W Rd : BitVec 64 → Prop} {Ok : Int64 → Prop} (htr : ∀ a b c, R a b → R b c → R a c) (n₀ n : Nat)
+    (hg : ∀ k, n₀ ≤ k → Lg (r.s k).lib) {Q : MachineState → Prop} {s : MachineState}
+    (h : Eventually (StepP lib Call Spawn tb F W Rd R Lg Ok) Q s) :
+    ∀ M m t, n₀ ≤ m → m ≤ M → Lift.Fresh r i n m → Lift.Quiet r i F n₀ m → (r.s m).thr i = some t → t.tb = tb →
+      t.mode = .run → Lift.At R t ((r.s m).view (arch lib Call Spawn) i) s → Lift.KeepOn r i F R n₀ m M →
+      Lift.NoReadOn r i F W n₀ m M →
+      ∃ k, m ≤ k ∧ k ≤ M ∧ Lift.Quiet r i F n₀ k ∧ Lift.AtomOn r i n m k ∧ Lift.ReadOn r i Rd m k ∧ ∃ t' s',
+        (r.s k).thr i = some t' ∧ t'.tb = tb ∧ t'.mode = .run ∧
+        Lift.At R t' ((r.s k).view (arch lib Call Spawn) i) s' ∧
+        ((Q s' ∧ Lift.Fresh r i n k) ∨ (k = M ∧ Ok s'.pc ∧ ∃ mid, StepA lib Call Spawn tb F W Rd R Lg s' mid)) := by
+  induction h with
+  | done s hQ =>
+    exact fun _ m t _ hmM hfr hq ht htb hr hat _ _ ↦
+      ⟨m, Nat.le_refl _, hmM, hq, Lift.AtomOn.nil, Lift.ReadOn.nil, t, s, ht, htb, hr, hat, .inl ⟨hQ, hfr⟩⟩
+  | step s mid hs _ ih =>
+    intro M m t hn hmM hfr hq ht htb hr hat hk hnr
+    have hk' : Lift.KeepOn r i F R n₀ m (m + (M - m)) := by rw [show m + (M - m) = M by omega]; exact hk
+    have hnr' : Lift.NoReadOn r i F W n₀ m (m + (M - m)) := by rw [show m + (M - m) = M by omega]; exact hnr
+    rcases Lift.step_upto hsys hsp r i htr n₀ n hg hs.1 (M - m) m t hn hfr hq ht htb hr hat hk' hnr' with
+      ⟨hte, hate, hqe, hae, hre, -⟩ | ⟨m', h1, h2, hIS, -, hqm, ham, hrm, -, -, l, m₁, hl, -, hm₁, hag₁, heq₁⟩
+    · rw [show m + (M - m) = M by omega] at hte hate hqe hae hre
+      exact ⟨M, hmM, Nat.le_refl _, hqe, hae, hre, t, s, hte, htb, hr, hate, .inr ⟨rfl, hs.2, mid, hs.1⟩⟩
+    · obtain ⟨k, hk1, hk2, hqk, hak, hrk, rest⟩ := ih _ hm₁ M (m' + 1) _ (by omega) (by omega)
+        (Lift.Fresh.step (by have := hfr.1; omega) hIS) hqm hl htb hr (Lift.at_end hag₁ heq₁)
+        (hk.mono (by omega) (Nat.le_refl _)) (hnr.mono (by omega) (Nat.le_refl _))
+      exact ⟨k, by omega, hk2, hqk, ham.trans hak, hrm.trans hrk, rest⟩
+
+variable (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+  (r : Run (arch lib Call Spawn)) (i n : Nat) (hg : ∀ k, Lg (r.s k).lib)
+
+/-- **The start runs at `M` from a place of `Ok`**: `RunsAt`, reading only `Rd` from `n`, at a place of `Ok`. -/
+def RunsOk (F Rd : BitVec 64 → Prop) (Ok : Int64 → Prop) (M : Nat) : Prop :=
+  DrainWalk.RunsAt r i n (F := F) M ∧ Lift.ReadOn r i Rd n M ∧ ∃ t', (r.s M).thr i = some t' ∧ Ok t'.st.pc
+
+include hsys hsp hg in
+/-- **A run of the start within `R`, up to `M`** (`pos_upto` with the reads and the places): it runs at `M` from a
+place of `Ok`, or reached the run's end at a fresh moment up to `M`. The others do not read `W` meanwhile (`hnr`). -/
+theorem spos_upto (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep : Lift.KeepOn r i F R n n M)
+    {W Rd : BitVec 64 → Prop} {Ok : Int64 → Prop} {Q : MachineState → Prop} {s : MachineState} {m : Nat}
+    (h : Eventually (StepP lib Call Spawn tb F W Rd R Lg Ok) Q s) (hp : SPos r i n tb F Rd R s m) (hmM : m ≤ M)
+    (hnr : Lift.NoReadOn r i F W n m M) :
+    RunsOk r i n F Rd Ok M ∨ ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ Q s' ∧ SPos r i n tb F Rd R s' m' := by
+  obtain ⟨⟨⟨hn, hq, t, ht, htb, hr, hat⟩, hfr, ha⟩, hrd⟩ := hp
+  obtain ⟨k, hk, hkM, hqk, hak, hrk, t', s', ht', htb', hr', hat', ⟨hQ, hfk⟩ | ⟨rfl, hok, mid, hs⟩⟩ :=
+    run_upto_pc hsys hsp r i htr n n (fun k _ ↦ hg k) h M m t hn hmM hfr hq ht htb hr hat
+      (hkeep.mono hn (Nat.le_refl _)) hnr
+  · exact .inr ⟨k, s', hk, hkM, hQ, ⟨⟨by omega, hqk, t', ht', htb', hr', hat'⟩, hfk, ha.trans hak⟩, hrd.trans hrk⟩
+  · exact .inl ⟨DrainWalk.runs_of hsys hsp r i n hg hqk (ha.trans hak) ht' htb' hr' hat' hs, hrd.trans hrk, t', ht',
+      by rw [at_pc hat']; exact hok⟩
+
+include hsys hsp hg in
+/-- **A library call that changes the library's state, taken alone** (as `drain_safe` takes its `lock xadd`): the
+call is a step within `R` that keeps `F₂`, larger than `F` (for the start: the kept bytes `K` that the call does not
+write). Thread `i`, standing at it at the fresh moment `m`, runs at `M` from a place of `Ok`, or took it at some
+`m' < M`: it stands at an end of the call (`mid`) at `m' + 1`, and every byte of `K` and `F₂` is on its view as it was
+at `m`: the others kept `K` up to `m'` (`R` keeps it), the call kept `F₂` outside the library's bytes (`Quiet`), and
+the library owns no byte of `K` (`hno`; `StartHyp.not_own` for `StartKept`). -/
+theorem call_upto (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep : Lift.KeepOn r i F R n n M)
+    {F₂ K W Rd : BitVec 64 → Prop} (hF : ∀ q, F q → F₂ q)
+    (hK : ∀ d d', R d d' → ∀ q, K q → d'.get? q = d.get? q) (hno : ∀ g, Lg g → ∀ q, K q → ¬ Call.own g q)
+    {Ok : Int64 → Prop} {s : MachineState} {mid : MachineState → Prop}
+    (hs : StepP lib Call Spawn tb F₂ W Rd R Lg Ok s mid) {m : Nat} (hp : SPos r i n tb F Rd R s m) (hmM : m ≤ M)
+    (hnr : Lift.NoReadOn r i F W n m M) :
+    RunsOk r i n F Rd Ok M ∨ ∃ m' s', m ≤ m' ∧ m' < M ∧ mid s' ∧ SPos r i n tb F Rd R s' (m' + 1) ∧
+      ∀ q, K q → F₂ q → ((r.s (m' + 1)).view (arch lib Call Spawn) i).get? q =
+        ((r.s m).view (arch lib Call Spawn) i).get? q := by
+  obtain ⟨⟨⟨hn, hq, t, ht, htb, hr, hat⟩, hfr, ha⟩, hrd⟩ := hp
+  have hk2 : Lift.KeepOn r i F₂ R m m (m + (M - m)) := by
+    rw [show m + (M - m) = M by omega]
+    exact DrainWalk.keepOn_restart r i n hF (hkeep.mono hn (Nat.le_refl _)) hq
+  have hnr2 : Lift.NoReadOn r i F₂ W m m (m + (M - m)) := by
+    rw [show m + (M - m) = M by omega]
+    exact DrainWalk.noReadOn_restart r i n hF hnr hq
+  rcases Lift.step_upto hsys hsp r i htr m n (fun k _ ↦ hg k) hs.1 (M - m) m t (Nat.le_refl _) hfr
+      DrainWalk.quiet_nil ht htb hr hat hk2 hnr2 with
+    ⟨hte, hate, hqM, haM, hrM, -⟩ |
+      ⟨m', hm', hm'M, hIS, hno', hq1, ha1, hr1, -, hatm, l, m₁, hl, -, hm₁, hag₁, heq₁⟩
+  · rw [show m + (M - m) = M by omega] at hte hate hqM haM hrM
+    exact .inl ⟨DrainWalk.runs_of hsys hsp r i n hg (DrainWalk.quiet_restart r i n hF hq hqM) (ha.trans haM) hte htb
+      hr hate (DrainWalk.stepA_anti hF hs.1), hrd.trans hrM, t, hte, by rw [at_pc hate]; exact hs.2⟩
+  refine .inr ⟨m', ⟨m₁, l.pc⟩, hm', by omega, hm₁,
+    ⟨⟨⟨by omega, DrainWalk.quiet_restart r i n hF hq hq1, _, hl, htb, hr, Lift.at_end hag₁ heq₁⟩,
+      Lift.Fresh.step (by omega) hIS, ha.trans ha1⟩, hrd.trans hr1⟩, fun q hqK hqF ↦ ?_⟩
+  -- the call kept `F₂` outside the library's bytes, which hold no byte of `K`
+  have h1 : ((r.s (m' + 1)).view (arch lib Call Spawn) i).get? q =
+      ((r.s m').view (arch lib Call Spawn) i).get? q :=
+    (hq1 m' hm' (by omega) hIS).1 q ⟨hqF, hno _ (hg _) q hqK⟩
+  rw [h1]
+  -- the others kept `K` from `m` up to `m'`
+  rcases Nat.eq_or_lt_of_le hm' with rfl | hlt
+  · rfl
+  · have hc := Lift.keep_chain htr (Lift.KeepOn.mono (b' := m') hk2 (Nat.le_refl _) (by omega))
+      (Lift.Quiet.mono (c := m') hq1 (by omega)) (Nat.le_refl m)
+      (m' - m - 1) (by omega) fun j h1 h2 ↦ hno' j h1 (by omega)
+    rw [show m + (m' - m - 1) + 1 = m' by omega] at hc
+    exact hK _ _ hc q hqK
+
+end
+
+end ProverAsm.Threads.Start
