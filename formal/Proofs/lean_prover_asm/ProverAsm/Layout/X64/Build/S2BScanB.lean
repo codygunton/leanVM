@@ -112,7 +112,7 @@ end
 section
 variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop}
 
 /-- **`.LCPI325_1`, a region of a cut of the placements** (`rD + 2`, read-only, not born) is `Fresh2`. -/
 theorem fresh2_lcpi1 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
@@ -184,7 +184,7 @@ end
 section
 variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop}
 
 /-- **The placements' bytes are none of the runtime's and off the callees' stack** (`ExtraOff` of a cut whose only
 region past the allocations' is the placements). -/
@@ -199,15 +199,17 @@ theorem extraOff_pl (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveB
   exact ⟨(quiet_pl h hS8 hq).notOwn hr, fun hs => (h.inputs hq.1).2.1 (below_ret hs)⟩
 
 /-- **The scan's head before the first stacked placement** (`cA n`): placement `n` `None`, to `cA (n + 1)`; `Some`,
-`malloc` of the first block, to `cM1 n`; past the last, to the join `c907b` with no pairs. -/
-theorem cA_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+`malloc` of the first block, to `cM1 n` with the call kept (`WithCall`); past the last, to the join `c907b` with no
+pairs. -/
+theorem cA_stepC (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {n : Nat}
     (hw : walkOkBG (cA n) (tgtA n) (fA n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA n) (XA σs m0 a n) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA (n + 1)) (XA σs m0 a (n + 1)) g st2) ∨
-      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1 n) (XM1 σs m0 a n) g st2) ∨
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1 n)
+        (WithCall Stp "malloc" (Host.addrOf (k + (cM1 n).i)) 166 (XM1 σs m0 a n)) g st2) ∨
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -, -, h87⟩, -, σ0, hr0, -, hx0⟩ := id hA.p
   have hb : ∀ σ, XA σs m0 a n g σ st.data → BlksB σs m0 ((cA n).envAt k g st.data) [] g σ st.data :=
@@ -226,9 +228,7 @@ theorem cA_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
   obtain ⟨hm, hc, hpc⟩ := hh
   unfold fA at hf
   simp only [Bool.or_eq_true] at hf
-  rcases hf with ((hs | hN) | hM) | hX
-  · -- a stop
-    exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr (.inr (.inr h))
+  rcases hf with (hN | hM) | hX
   · -- placement `n` `None`
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hN
     obtain ⟨⟨hn, hE⟩, hC⟩ := hN
@@ -317,9 +317,13 @@ theorem cA_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
         rw [beq_iff_eq] at hrdi
         rw [show reg st1.data .rdi = st1.data.regs.get64 .rdi from rfl, hm.regs _ _ hrdi]
         rfl
-      refine (allocB h hSr (outP_ok h hS8) (l := "malloc")
+      by_cases hstp : Stp st1
+      · exact .done _ (.inr (.inr (.inr hstp)))
+      have hcall : st1.pc = Kraken.label! "malloc" ∧ retOf st1.data = Host.addrOf (k + (cM1 n).i) := hpc
+      refine (allocBR h hSr (outP_ok h hS8) (l := "malloc")
         (Pre := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m)
-        (al := fun m => MallocAligned (reg m .rdi).toNat) hmal (B := cM1 n) (xs := rsP) (ys := rsP) (dx := [])
+        (al := fun m => MallocAligned (reg m .rdi).toNat) (fun σ => Spec.runs (hmal σ)) (B := cM1 n) (xs := rsP)
+        (ys := rsP) (dx := [])
             (ax := [])
         (cA_rs n) (cA_dirty n) (cA_labels n) (cA_alookup n) (cA_dirtyIn n) (cM1_rs n) (cM1_bounds n)
         (cM1_aliases n) rfl (res := 166) (by decide) (lf := lf)
@@ -335,7 +339,7 @@ theorem cA_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
         hm hpc (by simpa using hrsp) (fun _ hpre hdf => ⟨hpre, by rw [hrdi']; decide, hdf⟩) hrdi' (by decide)
         (fun p (hp : MallocAligned (reg st1.data .rdi).toNat p) => by rw [hrdi'] at hp; exact al8_malloc hp) hP3
         hok hcov
-        fun σ σ' st2 hx hbuf hR' hkb hla hkl _ _ _ _ hnew => ?_).mono fun _ h => .inr (.inl h)
+        fun σ σ' st2 ⟨hr8, hruns⟩ hx hbuf hR' hkb hla hkl _ _ _ _ hnew => ?_).mono fun _ h => .inr (.inl h)
       set env := (cA n).envAt k g st.data
       set g2 := gC (σB e lf.S) [(.rax, 166)] [] env st2.data
       have hgv := σIs_gOf hσ env
@@ -350,6 +354,7 @@ theorem cA_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
       have h166 : g2 166 = reg st2.data .rax := by
         show gC _ [(.rax, 166)] [] env st2.data 166 = _
         simp [gC]
+      refine ⟨?_, h166, CallRec.of_run hstp hcall.1 hcall.2 hruns hr8⟩
       have hLU : LU a g2 27 = LU a g 27 := LU_congr_lt fun i hi => he i (by omega)
       have hpn' : a.layout.placements.getD n none = some p := by
         rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hlen]; exact hn), hpn]
@@ -438,6 +443,20 @@ theorem cA_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
         rw [placedOrder_short (by rw [hnil]; decide), hnil]
         exact ⟨by show (g' 168).toNat = 0; rw [h168]; rfl, Nat.zero_le _, .inl ⟨h167, h166⟩⟩
     · rcases hs' with hs' | hs' <;> rw [hs] at hs' <;> cases hs'
+
+/-- **The scan's head before the first stacked placement** (`cA n`): placement `n` `None`, to `cA (n + 1)`; `Some`,
+`malloc` of the first block, to `cM1 n`; past the last, to the join `c907b` with no pairs. -/
+theorem cA_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
+    (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {n : Nat}
+    (hw : walkOkBG (cA n) (tgtA n) (fA n) = true) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA n) (XA σs m0 a n) g st) :
+    Eventually (step1 Host.exe) (fun st2 =>
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA (n + 1)) (XA σs m0 a (n + 1)) g st2) ∨
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1 n) (XM1 σs m0 a n) g st2) ∨
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) ∨ Stp st2) st :=
+  (cA_stepC (Stp := Stp) hp h hS8 hSr hmal hw hA).mono fun _ h =>
+    h.imp_right (Or.imp_left fun ⟨g, hA⟩ => ⟨g, { hA with p := hA.p.imp fun _ h => h.1 }⟩)
 
 end
 end

@@ -124,8 +124,8 @@ theorem got_call {l : Label} {S' : SState} (hp : Placed code k)
       st.pc = Kraken.label! l ∧ retOf st.data = Host.addrOf (k + (i + 1)) ∧
       rspOf st.data = rspOf u.data - 8#64 ∧ (∀ r, r ≠ .rsp → reg st.data r = reg u.data r) ∧
       st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange b n) ∧
-      ∀ j < n, (j < o - 8 ∨ o ≤ j) → st.data.dmem.get? (b + BitVec.ofNat 64 j) =
-        u.data.dmem.get? (b + BitVec.ofNat 64 j)) u := by
+      (∀ j < n, (j < o - 8 ∨ o ≤ j) → st.data.dmem.get? (b + BitVec.ofNat 64 j) =
+        u.data.dmem.get? (b + BitVec.ofNat 64 j)) ∧ Mapped st.data.dmem b n) u := by
   have hwf := envG_wf (k := k) (i := i) hf hnw hg hgn hap
   have hm0 : Match (envG k i b n l u.data) ({ init [n, 8] [(.rsp, .ptr 0 o)] [] []
       [(.label (l ++ "@GOTPCREL"), 1, 0)] with roRegions := [1] }) u.data :=
@@ -153,7 +153,7 @@ theorem got_call {l : Label} {S' : SState} (hp : Placed code k)
     | _ + 2, hb => simp at hb
   · obtain ⟨h1, h2, h3, h4⟩ := callLeaf_end (E := envG k i b n l u.data) rfl rfl hc ho (fun _ ↦ rfl) rfl
       (fun _ _ ↦ rfl) hsp hs
-    exact ⟨h1, h2, h3, hso, h4⟩
+    exact ⟨h1, h2, h3, hso, h4, fun j hj ↦ hs.kept_ro hwf _ (hf j hj)⟩
 
 /-- **A direct call** (`callq l@PLT` at directive `i`, the walk from `cPlt n o` a single `CallLeaf`): one step on the
 frame alone, to `l`'s label with the return address `i + 1`, RSP 8 lower, every other register and the direction flag
@@ -166,8 +166,8 @@ theorem plt_call {l : Label} {S' : SState} (hp : Placed code k)
       st.pc = Kraken.label! l ∧ retOf st.data = Host.addrOf (k + (i + 1)) ∧
       rspOf st.data = rspOf u.data - 8#64 ∧ (∀ r, r ≠ .rsp → reg st.data r = reg u.data r) ∧
       st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange b n) ∧
-      ∀ j < n, (j < o - 8 ∨ o ≤ j) → st.data.dmem.get? (b + BitVec.ofNat 64 j) =
-        u.data.dmem.get? (b + BitVec.ofNat 64 j)) u := by
+      (∀ j < n, (j < o - 8 ∨ o ≤ j) → st.data.dmem.get? (b + BitVec.ofNat 64 j) =
+        u.data.dmem.get? (b + BitVec.ofNat 64 j)) ∧ Mapped st.data.dmem b n) u := by
   have hn : n ≤ 2 ^ 64 := by unfold NoWrap at hnw; omega
   have hm : Match (envP k i b n u.data) (cPlt n o) u.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨by
@@ -179,7 +179,8 @@ theorem plt_call {l : Label} {S' : SState} (hp : Placed code k)
     ⟨fun st ⟨hs, _, hq⟩ ↦ .done st ⟨hq, hs⟩, trivial⟩)).monoR fun st ⟨⟨⟨hq1, hq2⟩, hs⟩, hso⟩ ↦ ⟨hq1, hq2, ?_⟩
   obtain ⟨h1, h2, h3, h4⟩ := callLeaf_end (E := envP k i b n u.data) rfl rfl hc ho (fun _ ↦ rfl) rfl
     (fun _ _ ↦ rfl) hsp hs
-  exact ⟨h1, h2, h3, hso, h4⟩
+  exact ⟨h1, h2, h3, hso, h4, fun j hj ↦ hs.kept_ro (envF_wf hf hnw (Host.addrOf (k + (i + 1))).toBitVec).toWFRo _
+    (hf j hj)⟩
 
 /-- **A call through a register** (`callq *%r` at directive `i`, the walk from `cPlt n o` a single `CallLeaf` at
 `.callAt (.reg r) (i + 1)`): one step on the frame alone, to the register's address with the return address `i + 1`,
@@ -192,8 +193,8 @@ theorem reg_call {r : Reg64} {S' : SState} (hp : Placed code k)
       st.pc = Int64.ofBitVec (reg u.data r) ∧ retOf st.data = Host.addrOf (k + (i + 1)) ∧
       rspOf st.data = rspOf u.data - 8#64 ∧ (∀ r, r ≠ .rsp → reg st.data r = reg u.data r) ∧
       st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange b n) ∧
-      ∀ j < n, (j < o - 8 ∨ o ≤ j) → st.data.dmem.get? (b + BitVec.ofNat 64 j) =
-        u.data.dmem.get? (b + BitVec.ofNat 64 j)) u := by
+      (∀ j < n, (j < o - 8 ∨ o ≤ j) → st.data.dmem.get? (b + BitVec.ofNat 64 j) =
+        u.data.dmem.get? (b + BitVec.ofNat 64 j)) ∧ Mapped st.data.dmem b n) u := by
   have hn : n ≤ 2 ^ 64 := by unfold NoWrap at hnw; omega
   have hm : Match (envP k i b n u.data) (cPlt n o) u.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨by
@@ -206,7 +207,8 @@ theorem reg_call {r : Reg64} {S' : SState} (hp : Placed code k)
     ⟨fun st ⟨hs, _, hq⟩ ↦ .done st ⟨hq, hs⟩, trivial⟩)).monoR fun st ⟨⟨⟨hq1, hq2⟩, hs⟩, hso⟩ ↦ ⟨hq1, hq2, ?_⟩
   obtain ⟨h1, h2, h3, h4⟩ := callLeaf_end (E := envP k i b n u.data) rfl rfl hc ho (fun _ ↦ rfl) rfl
     (fun _ _ ↦ rfl) hsp hs
-  exact ⟨h1, h2, h3, hso, h4⟩
+  exact ⟨h1, h2, h3, hso, h4, fun j hj ↦ hs.kept_ro (envF_wf hf hnw (Host.addrOf (k + (i + 1))).toBitVec).toWFRo _
+    (hf j hj)⟩
 
 end
 
