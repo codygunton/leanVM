@@ -1432,6 +1432,63 @@ consecutive, and the `lock incq` waits for the buffer). Each is a `Store0`: memo
 and `PoolAt` by `opening_exited`/`opening_entry_of_win` with `CW`/`Win` carried by `cw_next`/`win_next` (they need
 `hwork`, inside `pool_feet_at`).
 
+## Step 2, thirty-fifth part (worker `ThreadPool34`, branch `a-threads3`; every Threads module built, not `all`)
+
+**Discharging, no new ground.** `site_feet`/`repl_site_feet` have six top-level premises fewer (112 to 106; 11
+removed, 5 added), no trusted change:
+- **`hlF` proved**: `hlive` (the dispatch's bytes live, image or threads' own) now covers the pool's bytes too
+  (`DispB … ∨ InRange L.p poolBytes`); `hlF` follows by `notOwn_of` and `fg_pool` (the words and the generation in
+  `poolBytes`). Route of the widened clause: the pool a live block in every state (`block_run` from `PoolLive`'s
+  `(p, poolBytes) ∈ σ.live` at the setup, as for the dispatch's bytes).
+- **`hDwF` and `hDA` proved** from `hDP` (each drain's buffer at entry, its stack `Own` and the claims' bytes off the
+  pool) and `hctr : ctr = L.p + 128#64` (`drain`'s counter is the pool's word at 128: thread 0's
+  `movq $0, 128(%r14)`), by `wrAt_in` (`drain`'s `WrAt` at `siteW` within `Own`, the counter and `W`) and
+  `ctr_not_z`. Routes: `hctr` the site's `DispLay`/`ctrAt` at the pool; `hDP` the layout of the site (`drain`'s
+  stacks in the threads' stacks, the claims' bytes in the job's regions, apart from the pool's live block,
+  `LiveDisjoint`; the buffers at entry: thread 0's after the `lock incq` only `priv` and the return slot, a worker's
+  only its loop frame).
+- **`hent0` proved** from `hmem0` (thread 0's steps in `[a, b)` out of `Q` and of `drain` leave memory: at a site
+  these are the opening's stores before `s`, buffered) with `OpenWindow` (closed before `a - 1`) and `hz0` (the move
+  at `a - 1` lands the counter's `0`, off the entry word by `hctr`).
+- **`hc0`, `hm0` proved** from `hz0 : ∃ a₀ e, a = a₀ + 1 ∧ IsZ ctr e ∧ (r.s a).mem = Ent.apply (r.s a₀).mem e` by
+  `ctr_window_start`. Route: the site chooses `a` as one past the flush of thread 0's store of `0` to the counter.
+- **`PoolSetup r L Bo w`** (`SiteFeet.lean`, routes in its docstring): `pre`, `ca` (was `hpre`, `hca`), `gs` (`hgs`),
+  `P0` (`h0P`), `bog` (`hBog`).
+- **`hBog`, the start's writes: only the setup.** ThreadStart27: no start premise gives `StartWr` apart from the pool
+  (`StartWordsApart.reads` is apart from `p + poolWorkers` only); it is a fact about the pool's objects. So `bog` is
+  `PoolSetup`'s: `poolBo_gen` with each `StartWr` piece a live block other than the pool, a thread's own region
+  apart from every live block, or a static.
+- **`hW0g`: not local.** `Wo0` is the site's choice (thread 0's writes out of `drain` and `Q`: the opening's prefix
+  in `[w, s)`, the wait after `e`); at replicate `Wo0 m := OpenW` in the opening and the futex's `errno` word in the
+  wait, so it is `Site0Run`'s, with `errno` off the pool (`herr` widened to `poolBytes`) and the prefix's stores on
+  the words (not the generation).
+- **`hWg` (`site0_gen`): not local.** `priv` and the return slot apart from the generation: `QuietOpen` gives no
+  apartness; at replicate `priv` is the dispatch's (`FnDispatch`) and the slot is in thread 0's frame, which the
+  sequential site proof has apart from the pool (`OpenDisp`'s `Apart c.base K.fsz c.X.p poolBytes`).
+
+**`site_feet`'s premises** (`repl_site_feet` the same, less `sh`/`hrun`/`hroom`, which it proves: `repl_shape`,
+`hoff`, `repl_room` from `hw`):
+
+| premises | status |
+| --- | --- |
+| `eDw` `eW0` `eRt` `eR0` `eEx` `eWo` `eRo` | definitions (the caller's `rfl`) |
+| `hlF` `hDwF` `hDA` `hent0` `hc0` `hm0` `hlw` `hlw0` `hDw0` `honce` `hmv` `hgen` | proved (this part and the last two) |
+| `PS` (`pre` `ca` `gs` `P0` `bog`) | setup, in `PoolSetup` |
+| `hlive` (pool clause), `hDP`, `hctr`, `hz0`, `hmem0`, `hwin`, `ha0` | setup/site layout and the site's choice of `a`, routes above and in part 34 |
+| `hone` | site: `repl_lockGen` and the walk's shape |
+| `hb0g` | proved by `site0_gen` (asks `hWg`: site layout) |
+| `hsite` | open, item 2: `[0, a)` setup; `[a, s)` by `opening_exited`/`opening_entry_of_win`, needs `CW`/`Win` carried (`WStep` inside `pool_feet_at`) |
+| `hW0g`, `hsiteQ`, `hAq`, `hBq`, `h0o`, `hCo` `hCr` `hCc` (thread 0's) | `Site0Run` (`site0_keep`, `site0_q`, `site0_rely`, `site_apart`); item 7's `hwk` waits on ThreadStart27 (`Woken`/`once_buf`) |
+| `hJs` | waits on LibModel2 (`SomeOn`, with `hSo`/`hSw`) |
+| `hp` `hlibP` `hl201` `hl205` `hsys` `hsp` `hst0` `hC0` `hLA` `hlibM` `hspM` `hpD` `hst` `htn` | code placement and the library model: the record (P.02), `LibApart`, LibModel2 |
+| `hNS` `hT` `hT0` `hT4` `hT32` `hnone` `h0` `hb0e` `hthr` `hmapG` `hmapE` `hmapEm` `hmapXm` `hmX` `mapF` | the run and the pool's setup (K2 mappings: `Pool/Mapped.lean`) |
+| `hPF0` `hPS0` `refused` `hpk` `hBo` `x0w` `xF` `hSt` `hS` `hfK` `hRs` `hRw` `hrd` `hXR` `hap0` `hPA` `hKb` `hDw` `h0S` `h0A` `h0C` `h0U` `hDS` `hDC` `hDU` `hlib` `hD` `hmap` | the workers' and the starts' (`pool_feet_at`'s): ThreadStart27's start line, `ParkLayAt`, `PoolApart` (setup layout) |
+| `hl` (`DispLay`), `hDT` `hDs` `hnD` `E` `hbuf` `hrunK` `hQ` `hB0` `hBc` `hent` `hFw` `hXsp` `hS200` `hOwnS` `hcw` `hWw` `hAC` `hok` `hTh` | the site's dispatch (items 8, 10–12; `drains_hent` for `hent`) |
+
+**Next:** item 2's `hsite` on `[a, s)` (expose each worker move's `WStep` from `pool_feet_at` so `cw_next`/`win_next`
+carry `CW`/`Win`); `OpenWindow` (`hwin`); `DispLay`; item 7's `hwk` after ThreadStart27; `hJs` after LibModel2; 8;
+10–12; POOL's setup (`PoolSetup`, `hlive`, `hDP`, `hz0`).
+
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
 - **`DrainEnds` strengthened** (trusted, plan owner approved, 26th read; `1cdd36f078` and the next commit;

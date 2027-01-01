@@ -90,8 +90,7 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hmapEm : ∀ m, Mapped (r.s m).mem (entryAt L.p) 8) (hmapXm : ∀ m, Mapped (r.s m).mem (exitedAt L.p) 8)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < L.T)
     (hT32 : L.T < 2 ^ 32)
-    {s e w : Nat} (hpre : GenSite r L.p w) (hca : Closed (wordsAt (r.s w).mem L.p).entry)
-    (hone : OpenOnceGen r L.p s e)
+    {s e w : Nat} (PS : PoolSetup r L Bo w) (hone : OpenOnceGen r L.p s e)
     (hb0g : ∀ M, (∀ m, m < M → Q 0 m → ¬ IS r 0 m →
         Rq 0 m ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) →
       ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
@@ -100,19 +99,12 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
           (RdS r (InD r D th n X AtStop b) th n X (replJob env cp) (replR env cp) (regionsW (taskReg cp) (ntask cp))
               (replStack Smc) wk Ro j' m')) → s ≤ m → m < e →
         BufIn r 0 m (fun q ↦ ¬ GenByte L.p q))
-    (hgs : ¬ Closed (wordsAt (r.s 0).mem L.p).entry → (wordsAt (r.s 0).mem L.p).entry = 0)
-    (h0P : PoolAt r L.p L.T 0)
     (hsite : ∀ m, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex (m + 1) → m < b →
       ¬ Q 0 m → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) → (∀ m' ≤ m, PoolAt r L.p L.T m') →
       r.who m = 0 → Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r L.p L.T (m + 1))
-    (hent0 : ∀ m, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex (m + 1) → m < b →
-      ¬ Q 0 m → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) →
-      r.who m = 0 → Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → Entry0At r L.p m)
-    (hlF : ∀ m q, FG L.p q → ¬ Call.own (r.s m).lib q)
-    (hDwF : ∀ u m q, D u →
-      WrD r (th u) (n u) (X u) (regionsW (taskReg cp) (ntask cp)) (replStack Smc) (wk u) (B u) m q → ¬ FG L.p q)
+    (hmem0 : ∀ m, a ≤ m → m < b → ¬ Q 0 m → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) →
+      r.who m = 0 → Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → (r.s (m + 1)).mem = (r.s m).mem)
     (hW0g : ∀ m q, w ≤ m → m < b → (m < s ∨ e ≤ m) → Wo0 m q → ¬ GenByte L.p q)
-    (hBog : ∀ j q, 1 ≤ j → j < L.T → Bo j q → ¬ GenByte L.p q)
     (hsiteQ : ∀ M, (∀ m, m < M → Q 0 m → ¬ IS r 0 m →
         Rq 0 m ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) →
       ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
@@ -171,7 +163,8 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (h0U : ∀ i, 1 ≤ i → i < L.T → ∀ m q, m < b →
       InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ W0 m q)
     (hDS : ∀ i, 1 ≤ i → i < L.T → ∀ j m q, m < b → j ≠ i → InRange (L.stack i).1 (L.stack i).2 q → ¬ Dw j m q)
-    (hDA : ∀ j m q, m < b → InRange (L.p + BitVec.ofNat 64 576) 8 q → ¬ Dw j m q)
+    (hDP : ∀ q, (∃ u, D u ∧ (B u q ∨ Own (X u) (replStack Smc) q ∨ ∃ c, (regionsW (taskReg cp) (ntask cp)) c q)) →
+      ¬ InRange L.p poolBytes q)
     (hDC : ∀ i, 1 ≤ i → i < L.T → ∀ j m q, m < b → j ≠ i → InRange (L.record i) 8 q → ¬ Dw j m q)
     (hDU : ∀ i, 1 ≤ i → i < L.T → ∀ j m q, m < b → j ≠ i →
       InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ Dw j m q)
@@ -180,8 +173,9 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hD : ∀ i m, St i → DtorsOnce r i m) (hmap : ∀ i m, St i → DtorsMapped r i m)
     -- the site: the layout, the counter, the entries
     (hl : DispLay th X (replJob env cp) (replJ env cp) (replR env cp) (regionsW (taskReg cp) (ntask cp)) cell
-        (replStack Smc) ctr) (hc0 : wordOf (r.s a).mem ctr 8 ≤ (replJob env cp).tasks)
-    (hm0 : Mapped (r.s a).mem ctr 8) (hJs : ∀ m, a < m → m ≤ b → SomeOn r (replJ env cp) m)
+        (replStack Smc) ctr) (hctr : ctr = L.p + 128#64)
+    (hz0 : ∃ a₀ e, a = a₀ + 1 ∧ IsZ ctr e ∧ (r.s a).mem = Ent.apply (r.s a₀).mem e)
+    (hJs : ∀ m, a < m → m ≤ b → SomeOn r (replJ env cp) m)
     (hDT : ∀ u, D u → th u < L.T)
     (hDs : ∀ u, D u → Drains k r L.p (fun j ↦ sp0 j - 376#64)
       (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b u)
@@ -197,7 +191,7 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
       ∀ q, Img q → ¬ Call.own g q)
     (hok : ∀ k, Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
     (hlive : ∀ k q, DispB D X (replJob env cp) (replJ env cp) (replR env cp) (regionsW (taskReg cp) (ntask cp)) cell
-        (replStack Smc) ctr q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
+        (replStack Smc) ctr q ∨ InRange L.p poolBytes q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
     (hbuf : ∀ u, D u → BufIn r (th u) (n u) (B u)) (ha0 : a ≤ n 0)
     (hrunK : ∀ u m, KpD D n b u m → ∃ t, (r.s m).thr (th u) = some t ∧ t.mode = .run)
     (hQ : ∀ j m, Q j m → (∀ u, th u = j → ¬ InD r D th n X AtStop b u m) ∧ a ≤ m ∧ m < b)
@@ -261,10 +255,10 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
       Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) :=
   site_feet hNS hp hlibP hl201 hl205 hsys hsp hst0 hnw hC0 hLA hlibM hspM hpD hT0 hT4 htn hst (repl_room hw le_rfl)
     eDw eW0 eRt eR0
-    eEx eWo eRo h0 hnone hmapG hmapE hmapEm hmapXm hT hT32 hpre hca hone hb0g hgs h0P hsite hent0 hlF hDwF hW0g hBog
+    eEx eWo eRo h0 hnone hmapG hmapE hmapEm hmapXm hT hT32 PS hone hb0g hsite hmem0 hW0g
     hsiteQ hPF0 hPS0 mapF refused
     hb0e hpk hBo x0w
-    xF hSt hthr hS hfK hRs hRw hrd hXR hap0 hPA hKb hDw h0S h0A h0C h0U hDS hDA hDC hDU hlib hD hmap hl hc0 hm0 hJs
+    xF hSt hthr hS hfK hRs hRw hrd hXR hap0 hPA hKb hDw h0S h0A h0C h0U hDS hDP hDC hDU hlib hD hmap hl hctr hz0 hJs
     hDT hDs hnD hwin (fun u hD ↦ repl_shape (repl_cell (E u hD).hs)) (fun u hD ↦ hoff _ (repl_cell (E u hD).hs)) E hAC
     hok hTh
     hlive hbuf ha0 hrunK hQ hAq hBq hCo hCr hB0 hBc hCc hent hmX h0o hFw hXsp hS200 hOwnS hcw hWw
