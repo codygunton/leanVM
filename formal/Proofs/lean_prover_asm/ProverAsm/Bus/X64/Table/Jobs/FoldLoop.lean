@@ -30,7 +30,7 @@ def cp : Ph where
   regs := [(.rsp, .ptr 0 8)]
   lim := []
 
-def cuts : List Nat := [14, 35, 89, 95, 400, 835, 860, 1030, 1047, 1060, 1115, 1121, 1329]
+def cuts : List Nat := [14, 35, 89, 95, 400, 835, 860, 1030, 1047, 1060, 1115, 1121, 1329, 1339, 1345, 1351, 1355, 1360, 1364]
 
 /-- **Nothing but registers changed**, of the vector ones none of `vl`. -/
 structure Quiet (vl : List RegMm) (d d' : MachineData) : Prop where
@@ -48,7 +48,7 @@ sym_walk w1030 := run code (jumpTable code) cuts 1030 (cp.S [])
 public section
 
 /-- A part of an object. -/
-theorem WObj.part {x : Cx} {a : BitVec 64} {n : Nat} (h : WObj x a n) {o m : Nat} (hm : 0 < m) (hle : o + m ≤ n) : WObj x (off a o) m := by
+theorem _root_.ProverX64V3Clmul.Whir.Slots.WObj.part {x : Cx} {a : BitVec 64} {n : Nat} (h : WObj x a n) {o m : Nat} (hm : 0 < m) (hle : o + m ≤ n) : WObj x (off a o) m := by
   refine ⟨?_, hm, fun i hi ↦ ?_⟩
   · have := h.1
     unfold NoWrap at this ⊢
@@ -57,7 +57,7 @@ theorem WObj.part {x : Cx} {a : BitVec 64} {n : Nat} (h : WObj x a n) {o m : Nat
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact h.2.2 _ (by omega)
 
-theorem Obj.part {x : Cx} {a : BitVec 64} {n : Nat} (h : Obj x a n) {o m : Nat} (hm : 0 < m) (hle : o + m ≤ n) : Obj x (off a o) m := by
+theorem _root_.ProverX64V3Clmul.Whir.Slots.Obj.part {x : Cx} {a : BitVec 64} {n : Nat} (h : Obj x a n) {o m : Nat} (hm : 0 < m) (hle : o + m ≤ n) : Obj x (off a o) m := by
   refine ⟨?_, hm, fun i hi ↦ ?_⟩
   · have := h.1
     unfold NoWrap at this ⊢
