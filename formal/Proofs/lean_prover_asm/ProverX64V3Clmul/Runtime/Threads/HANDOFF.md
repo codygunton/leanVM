@@ -783,7 +783,7 @@ the job's kind, with their sites (fork main `6c1dcf93c8`, `git grep`; paths belo
   3. the lone dispatch (`ProverAsm/Layout/X64/Build/Disp/Lone.lean`, `ProverAsm/Runtime/X64/LoneAlloc.lean`).
 - **`ClaimRunSlots`** (a `SlotJob`):
   4. `execute_once`'s `Plan::new` (`ProverX64V3Clmul/Execute/ExecOnce/PlanJob/SiteJob.lean`; `malloc` in `fallible_with_capacity`, `Execute/CapFn`; `free` in `reserve_rehash`, `Execute/ExecOnce/StrRehash`);
-  5. `step_sums`' folds (`ProverX64V3Clmul/KeccakGkr/OpenFolds/Dispatch.lean`; two blocks per group, `BitFold::new`'s two `malloc`s, `BitFold/Claim.lean`);
+  5. `step_sums`' folds (`ProverX64V3Clmul/KeccakGkr/OpenFolds/Dispatch.lean`, `OpenFolds2/Dispatch.lean` for the two windows; two blocks per group, `BitFold::new`'s two `malloc`s, `BitFold/Claim.lean`);
   6. `slot_slices` (`ProverX64V3Clmul/KeccakGkr/SlotSlices/Dispatch.lean`).
 - **`SinkParts`** (the sink's `calloc`, `ProverAsm/Contract/Commit/Sink*.lean`):
   7. `DeepPass::in_place` on the pool (`ProverX64V3Clmul/Ntt/Deep/IpSite.lean`, `IpPool`, `IpSeg3`);
