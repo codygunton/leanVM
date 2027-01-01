@@ -123,6 +123,7 @@ structure TailPre (k : Nat) (rt : Runtime) (S : Nat) (σv σ : RtState) (m : Mac
   words : ∀ w ∈ tailW m out f, ∀ i < w.2.1,
     m.dmem.get? (rspOf m - BitVec.ofNat 64 608 + BitVec.ofNat 64 (w.1 + i)) = some (NativeRustcX64.Sym.byteOf w.2.2 i)
   flag : low .W8 f = 0
+  al : (rspOf m).toNat % 16 = 8
   ctx : Ctx 608 S [] σv m
   rt : RtOk rt σv m σ st.data
   resNw : NoWrap (reg m .rdi) 24
