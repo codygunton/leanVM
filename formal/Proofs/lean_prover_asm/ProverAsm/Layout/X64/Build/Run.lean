@@ -69,6 +69,20 @@ structure BuildCode [Host] (cd kt kj kR kL kLin kc km : Nat) : Prop where
   counters : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc
   memory : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km
 
+/-- **`BuildCode` at a host where `prove_execution` is placed but for its directive `c`** (`PlacedBut`), for the stretch that ends at `c`. -/
+structure BuildCodeBut [Host] (c cd kt kj kR kL kLin kc km : Nat) : Prop where
+  main : PlacedBut c code cd
+  gPowers : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt
+  padTail : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj
+  run : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR
+  lanes : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL
+  linear : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin
+  counters : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc
+  memory : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km
+
+theorem BuildCode.but [Host] {cd kt kj kR kL kLin kc km : Nat} (h : BuildCode cd kt kj kR kL kLin kc km) (c : Nat) : BuildCodeBut c cd kt kj kR kL kLin kc km :=
+  ⟨h.main.but, h.gPowers, h.padTail, h.run, h.lanes, h.linear, h.counters, h.memory⟩
+
 /-- **The stacks of the build's callees** within the `S` bytes below its frame: the runtime's functions `Sr`, `ipnsort`
 `Ss`, `drain` `Sd` with a claim's `S2`, the memory's `memcpy` `Sm`. -/
 structure BuildStacks (rt : Runtime) (S Sr Ss Sd S2 Sm : Nat) : Prop where

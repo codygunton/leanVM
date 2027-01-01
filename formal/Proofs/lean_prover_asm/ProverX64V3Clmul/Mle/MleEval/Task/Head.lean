@@ -2,6 +2,7 @@ module
 
 import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.MleEval.Head
+public import ProverX64V3Clmul.Runtime.Ghost.Heap
 
 /-!
 # `mle_eval`'s entry on a table of `2^|point|` words (x86-64)
@@ -19,18 +20,19 @@ open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
 public section
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {ρ : RunCfg}
 
 /-- **`mle_eval`'s entry**, on a table of `2^|point|` words: past the checks at `L43` (`|point| = 0`), `L33`
 (`|point| ∈ {1, 2}`) or `L11` (`|point| ≥ 3`). -/
-theorem head_task (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 160)
+theorem head_task (hρ : ρ.Acc) (hp : Placed code k) {m0 : MachineData}
+    (hF : ∀ d, ∀ i < 168, ρ.Rd d (fb m0 + BitVec.ofNat 64 i) ∧ ρ.Wr d (fb m0 + BitVec.ofNat 64 i)) (hst : StackOk m0 160)
     (hal : (rspOf m0).toNat % 16 = 8) (h63 : (reg m0 .r8).toNat ≤ 63) {R : MachineState → Prop}
     (hlenT : (reg m0 .rdx).toNat = 2 ^ (reg m0 .r8).toNat)
-    (cA : ∀ st, AtHead k m0 56 st → (reg m0 .r8).toNat = 0 → Eventually (step1 Host.exe) R st)
+    (cA : ∀ st, AtHead k m0 56 st → (reg m0 .r8).toNat = 0 → Eventually ρ.tr R st)
     (cB : ∀ st, AtHead k m0 165 st → 1 ≤ (reg m0 .r8).toNat → (reg m0 .r8).toNat ≤ 2 →
-      Eventually (step1 Host.exe) R st)
-    (cC : ∀ st, AtHead k m0 25 st → 3 ≤ (reg m0 .r8).toNat → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R
+      Eventually ρ.tr R st)
+    (cC : ∀ st, AtHead k m0 25 st → 3 ≤ (reg m0 .r8).toNat → Eventually ρ.tr R st) :
+    Eventually ρ.tr R
       ⟨m0, Kraken.label! ProverAsm.Contract.Commit.MleEvalPar.mleEvalLabel⟩ := by
   rw [show ProverAsm.Contract.Commit.MleEvalPar.mleEvalLabel = entryLabel from rfl, hp.label entry_at,
     show entryOffset = 0 from rfl]
@@ -95,7 +97,7 @@ theorem head_task (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 160)
         Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
       exact (ProverX64V3Clmul.Runtime.inRange_iff (by omega)).mpr ⟨by omega, by omega⟩
-  refine walk_then hp wEntry hwf (by simp [AllOf, Stop.RetOk, env]) rfl hm0
+  refine hρ.walk hp wEntry hwf (.of ⟨rwIn (hF _), trivial⟩) (by simp [AllOf, Stop.RetOk, env]) rfl hm0
     ⟨fun _ h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, trivial⟩
   · -- `|table| ≠ 2^|point|`, the assert's panic: never.
     obtain ⟨-, ⟨c, -⟩, -⟩ := h

@@ -22,13 +22,13 @@ open ProverX64V3Clmul.Mle.EqEval (EAt)
 public section
 
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
-  {table : List K} {point : List E} {m0 : MachineData}
+  {table : List K} {point : List E} {m0 : MachineData} {ρ : RunCfg} {F : MachineState → Prop}
 
 /-- **No coordinate**: from `L43`, the value `table[0]` at the result and `ret`. -/
-theorem pathA_task (hp : Placed code k) (hS : 160 ≤ S)
+theorem pathA_task (hρ : ρ.Acc) (hg : TaskIn ρ S table.length point.length m0) (hp : Placed code k) (hS : 160 ≤ S)
     (hpre : MleEvalTaskPre rt S σ table point m0)
     {st : MachineState} (H : AtHead k m0 56 st) (hn0 : (reg m0 .r8).toNat = 0) :
-    Eventually (step1 Host.exe) (TGoal rt S σ table point m0) st := by
+    Eventually ρ.tr (TGoal rt S σ table point m0 F) st := by
   have hpre' := hpre
   obtain ⟨hdf0, -, hrt, htab, hlen, -, -, hpl, -, hmo, -, -⟩ := hpre'
   have hst : StackOk m0 S := hrt.1
@@ -105,7 +105,8 @@ theorem pathA_task (hp : Placed code k) (hS : 160 ≤ S)
     · show reg d .rdi = reg m0 .rdi + BitVec.ofInt 64 0
       rw [H.regs .rdi (by simp), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
   obtain ⟨hmem, hsp, hpop⟩ := a_out
-  refine walk_then hp wA hwf (by simp [AllOf, Stop.RetOk]) H.pc hm ⟨fun st' h ↦ ?_, trivial⟩
+  refine hρ.walk hp wA hwf (.of ⟨rwIn (hg.frm hρ (geo hst hS) _), roIn (by simp [env]) fun i hi ↦ hg.table_in _ (by omega),
+    rwIn (hg.out _), trivial⟩) (by simp [AllOf, Stop.RetOk]) H.pc hm ⟨fun st' h ↦ ?_, trivial⟩
   obtain ⟨hm', -, hpc'⟩ := h
   set m' := st'.data with hm'def
   have hreg : ∀ r v, wA.S0.reg r = some v → reg m' r = v.eval env := fun r v hv ↦ hm'.regs r v hv
