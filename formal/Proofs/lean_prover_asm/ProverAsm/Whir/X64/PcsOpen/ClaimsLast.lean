@@ -187,7 +187,7 @@ theorem ood_value (hE : Entry rt S σ0 a m0) {new : List (BitVec 64 × Nat)} {tx
   exact com_word hE (fun _ h => no_old h) hH (by show 200 + 8 * j + 8 ≤ 240; omega) (by rw [show 200 + 8 * j = proverDataBytes + (32 + 8 * j) by show _ = 168 + _; omega]; exact h)
 
 /-- **From the copied point to directive 266**: the last claim is written and the old point is freed. -/
-theorem to_c266 (hp : NativeRustcX64.Placed code k) (hfree : FreeSpec rt Sg) (hSg : Sg + 336 ≤ S) (hS2 : 352 ≤ S) (hE : Entry rt S σ0 a m0) (hz : a.z.length = a.μ) (hn : a.rest.length < 512) {g : Nat → BitVec 64} {st : MachineState}
+theorem to_c266 (hp : NativeRustcX64.Placed code k) (hfree : FreeSpec rt Sg) (hSg : Sg + 336 ≤ S) (hS2 : 352 ≤ S) (hE : Entry rt S σ0 a m0) (hz : a.z.length = a.μ) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC a m0 k c239 (Q239 rt S σ0 a m0) g st) : Eventually (step1 Host.exe) (fun st => (∃ g, AtC a m0 k c266 (Q266 rt S σ0 a m0) g st) ∨ Stp st) st := by
   have hS : 336 ≤ S := by omega
   obtain ⟨c, ps, hC, hl, h62, hne, hal, hH⟩ := hA.p
@@ -256,7 +256,7 @@ theorem to_c266 (hp : NativeRustcX64.Placed code k) (hfree : FreeSpec rt Sg) (hS
     | some _ => rfl
   · have b0 : ∀ B : Cut2, B.rs[0]? = some (17, 344) → (B.envAt k (gC σ266 [] [] (c239.envAt k g st.data) d2) d2).base 0 = rspOf m0 - BitVec.ofNat 64 336 := fun B hB => Env.base_eq (n := 344) (by
       show (B.regions _)[0]? = _
-      rw [Cut.regions_get, hB]; exact congrArg (fun x => some (x, 344)) (base17 hA.fixed))
+      rw [Cut.regions_get, hB]; exact congrArg (fun x => some (x, 344)) ((gC_low (σ := σ266) (res := []) (resM := []) (by decide) (by decide) (by decide)).trans (base17 hA.fixed)))
     have b0' : (c239.envAt k g st.data).base 0 = rspOf m0 - BitVec.ofNat 64 336 := Env.base_eq (n := 344) (by
       show (c239.regions g)[0]? = _
       rw [Cut.regions_get]; exact congrArg (fun x => some (x, 344)) (base17 hA.fixed))
@@ -279,7 +279,7 @@ theorem claims_done (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg
   refine Eventually.bind (copied_step hp hmal hcpy hSg hE hn hStp hA) fun st h => h.elim (fun ⟨g, h⟩ => ?_) fun h => .done _ (.inr h)
   refine Eventually.bind (to_c229 hp hmal hSg hE hz h) fun st h => h.elim (fun ⟨g, h⟩ => ?_) fun h => .done _ (.inr h)
   refine Eventually.bind (to_c239 hp hcpy hSg hE hz hStp h) fun st h => h.elim (fun ⟨g, h⟩ => ?_) fun h => .done _ (.inr h)
-  exact to_c266 hp hfree hSg hS2 hE hz hn h
+  exact to_c266 hp hfree hSg hS2 hE hz h
 
 end
 end
