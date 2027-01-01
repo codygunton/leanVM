@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 - `entry_args118`: `entry_at118` with the way the arguments are read;
 - `entry_at118`: each state at 118 that the real run reaches has the build's start (`Entry`, `BuildRest`, `TABLES` built);
 - `from_entry`: from the entry through 69 and 118 to the cuts of the build, or to an error before it (`FrontErr`), or to a stop (`FromEntry`). `from_entry_causes` ends in `FromEntryOf`. There each state `d` at 69 that an end names is one that a possible run from the entry comes to, and from `d` one comes to the build's start, to the error exit or to the stop;
-- **`prove_execution_packets`**: the same at the call in Prove, from the caller's `ProveLibrary`, `BuildRunLink`, `AtProve` and `AtExecution`.
+- **`prove_execution_packets`**: the same at the call in Prove, from the caller's `ProveLibraryDf`, `BuildRunLink`, `AtProve` and `AtExecution`.
 
 **The caller owes**: these four; that the input is valid; that `execute_with` gives a run of the input's own program (`RunsProg`); that `TABLES` is built at the call; and in `AtProve`, the image
 `proveImageAll` at Prove's entry. Nothing here proves that a linked host has them.
@@ -425,7 +425,7 @@ accesses. It says more than `ProveModel.known`, which names some program. -/
       ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60
 
 /-- **`prove_execution` in a call of Prove, from its entry to the cuts of the build** (`PacketCuts`, with the window at 1856 in them), or to `FrontErr`, or to a stop. `e` and `ks` are what `execute_with` returned. The stacks
-of the build's library follow from `ProveLibrary`. `RunsProg` and `ValidInput` are the caller's. -/
+of the build's library follow from `ProveLibraryDf`. `RunsProg` and `ValidInput` are the caller's. -/
 theorem prove_execution_packets_on [CallShape] (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) (hX : RunsProg C x program) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}

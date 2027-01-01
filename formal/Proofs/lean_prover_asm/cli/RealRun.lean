@@ -6,9 +6,10 @@ import ProverX64V3Clmul.Runtime.RealRun.Rows
 The real-run check of the pinned prover's records (`scripts/realrun/FORMAT.md`), compiled. Evidence on one run, not a
 proof.
 
-- `realrun --stops [--rows a,b]`: the stops the rows need, one JSON object a line, each id once.
+- `realrun --stops [--rows a,b]`: the stops the rows need, one JSON object a line, each id once; exit status 2 if two
+  rows ask for different stops under one id.
 - `realrun --defs`: each definition of rows, and the ids of its rows.
-- `realrun --keys [--rows a,b]`: the premises that the rows name (`Row.keys`).
+- `realrun --keys [--rows a,b]`: the premises that the rows name, and the traces of each row (`Row.keys`).
 - `realrun --check DIR [--rows a,b]`: one TSV line per premise (row id, trace, premise, verdict, reason or values, the
   chosen ghosts). Exit status 1 if a line `FAILS`, 2 if the record cannot be read.
 - `realrun --tls DIR`: the thread-local pairs that the linker relaxed, at the record's first stop: one TSV line each (the
@@ -27,11 +28,15 @@ def main (args : List String) : IO UInt32 := do
   match args with
   | "--stops" :: rest =>
     let reqs := (pick rest).flatMap (·.stops)
-    let mut seen : List String := []
+    let mut seen : List (String × String) := []
     for q in reqs do
-      unless seen.contains q.id do
+      match seen.lookup q.id with
+      | none =>
         IO.println q.json
-        seen := q.id :: seen
+        seen := (q.id, q.json) :: seen
+      | some j => unless j == q.json do
+        IO.eprintln s!"realrun: two requests with one id: {j} and {q.json}"
+        return 2
     return 0
   | "--defs" :: _ =>
     for (d, rs) in rowDefs do IO.println s!"{d}\t{",".intercalate (rs.map (·.id))}"

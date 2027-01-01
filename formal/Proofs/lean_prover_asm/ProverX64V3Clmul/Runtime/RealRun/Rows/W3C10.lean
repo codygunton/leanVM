@@ -4,11 +4,12 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C10Kit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2L0
 public import ProverX64V3Clmul.Runtime.RealRun.Commit
 public import ProverX64V3Clmul.Runtime.RealRun.TopoImage
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 
 /-!
-# Wave 3, C10 on a record: the opening
+# C10 on a record: the opening
 
-The rows of `drafts/targets/C10.lean` (`DeploymentTargets.C10`), one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). A block `N` is the label `.LWhirRecursiveProverWithPreparedBasis_N`, its directive the index of the label in the code (`labelIdx`); a call is the `n`-th direct call of the callee (`callIdx`).
+The rows of the draft `C10.lean` (`DeploymentTargets.C10`), one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). A block `N` is the label `.LWhirRecursiveProverWithPreparedBasis_N`, its directive the index of the label in the code (`labelIdx`); a call is the `n`-th direct call of the callee (`callIdx`).
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -367,7 +368,10 @@ def openP (key : String) : Premise :=
   | "OpenPre.forall#6" => scratchStackPremise key "entry" 2048
   | "OpenPre.ClaimOnceVtableAt" => atHost "entry" key (fun h s ↦ letI : Host := h; claimOnceVtableAtB s)
       fun _ _ ↦ "claim vtable"
-  | "OpenPre.ScratchDtpoff" => chosen key "sc.off := scratchOff, SCRATCH's @DTPOFF in the record's image: ScratchDtpoff by its definition"
+  | "OpenPre.OnceErrnoSlot" => atHost "entry" key (fun h s ↦ letI : Host := h; onceErrnoB s 2048)
+      fun _ _ ↦ "__errno_location's GOT slot is not mapped, wraps or is on the stack"
+  | "OpenPre.ScratchDtpoff" => chosen key
+      "sc.off := scratchOff, the record image's SCRATCH@DTPOFF (the host's labels take it from the image's dtpoff list, Record.lean); the contract's off, F.scratchOff, is to be that value, which the end statement fixes from the image"
   | "OpenPre.CxaThreadAtexitLinked" => atHost "entry" key
       (fun h _ ↦ letI : Host := h; decide ((Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0))
       fun _ _ ↦ "__cxa_thread_atexit_impl is at 0"
@@ -461,7 +465,7 @@ def w3C1001 : Row := Row.gid {
 /-!
 # C10.02
 
-`DeploymentTargets.C10.OpeningEntry`. The call of `pcs::open` in `prove_execution` (directive 6456 in the pinned code; the draft's `proveCallIndex` says 6459). The premises are on the state at the call.
+`DeploymentTargets.C10.OpeningEntry`. The call of `pcs::open` in `prove_execution` (directive 6456 in the pinned code). The premises are on the state at the call.
 
 The variables, and how each is read from the record:
 
@@ -1410,6 +1414,7 @@ def w3C1012 : Row := Row.gid {
     openP "OpenPre.ScratchPre#2",
     openP "OpenPre.forall#6",
     openP "OpenPre.ClaimOnceVtableAt",
+    openP "OpenPre.OnceErrnoSlot",
     openP "OpenPre.ScratchDtpoff",
     openP "OpenPre.CxaThreadAtexitLinked",
     openDataPart] }

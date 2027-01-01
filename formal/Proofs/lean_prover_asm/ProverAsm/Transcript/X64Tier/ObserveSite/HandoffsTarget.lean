@@ -12,30 +12,28 @@ import Spec.Verifier.Lib
 import ProverAsm.Heavy
 
 /-!
-# C3.07: the frozen `C307HandoffProvenance` from the held `handoffProvenance`
+# C3.07: another form of the two handoffs, from `handoffProvenance`
 
-`Deployment.C3.Target.C307HandoffProvenance` is the frozen text of `drafts/targets/C3Live.lean:138`, word for word, with
-the names it uses that main lacks (`bytesRequested`, `newProofCap`, `rawVecStopAt`, `refusedGrow`, `reserveStopFrom`,
-`C307ReserveProvenance`, `atWhirReserve`), each as in the drafts, under the file's opens. The held end
-(`Deployment.C3.handoffProvenance`, by `ObserveSite.whir_handoffs`) differs from it in two places, and
-`handoffProvenance_frozen` derives the frozen text from it with one named hypothesis for each:
+The row's statement is `C307HandoffProvenanceCorrected` (`HandoffsCorrectedTarget.lean`). `Deployment.C3.Target.C307HandoffProvenance`
+here is another form, kept as a record, with the names that it uses (`bytesRequested`, `newProofCap`, `rawVecStopAt`, `refusedGrow`,
+`reserveStopFrom`, `C307ReserveProvenance`, `atWhirReserve`). `Deployment.C3.handoffProvenance` (by `ObserveSite.whir_handoffs`) differs
+from it in two places, and `handoffProvenance_frozen` derives this form from it with one named hypothesis for each:
 
-- `hRoom`: the held end takes `Sr + 136 ≤ S` (the stack of `send`'s reserve call) and `Sr + 80 ≤ Sa` (of
-  `add_scalar`'s); the frozen text has neither. `hRoom` says that the frozen premises imply them: not implied by the
-  frozen arithmetic premises; truth on any host not shown. `C307HandoffProvenanceRoom` is the frozen text with the
-  two bounds as premises, and `handoffProvenanceRoom` proves it from the held end with `hDecided` alone.
-- `hDecided`: at a reserve entry the held end has the arms of `reserve_stop` with the block arm (the allocator returns
-  non-null) going on to the next reserve call (`HandoffN`); the frozen text needs the run to stop at the reserve entry
+- `hRoom`: `handoffProvenance` takes `Sr + 136 ≤ S` (the stack of `send`'s reserve call) and `Sr + 80 ≤ Sa` (of
+  `add_scalar`'s); this form has neither. `hRoom` says that this form's premises imply them: its arithmetic premises
+  do not; truth on any host not shown. `C307HandoffProvenanceRoom` is this form with the
+  two bounds as premises, and `handoffProvenanceRoom` proves it from `handoffProvenance` with `hDecided` alone.
+- `hDecided`: at a reserve entry `handoffProvenance` has the arms of `reserve_stop` with the block arm (the allocator returns
+  non-null) going on to the next reserve call (`HandoffN`); this form needs the run to stop at the reserve entry
   it names (`reserveStopFrom`, whose refusal arm has RAX `0` at the return). `hDecided` says that at a reserve entry
   the refusal arm is either null on every path or every path goes on to the continuation.
 
-The frozen text's premises `C307ReserveProvenance`, `ObserveSpec`, `SendSpec rt (S - 8)`, `AddScalarSpec rt Sa` and
-`GrindSpec rt Sg tb cell off` are not used: the held end derives its callees from `RuntimeContracts` and the placed code.
+This form's premises `C307ReserveProvenance`, `ObserveSpec`, `SendSpec rt (S - 8)`, `AddScalarSpec rt Sa` and
+`GrindSpec rt Sg tb cell off` are not used: `handoffProvenance` derives its callees from `RuntimeContracts` and the placed code.
 -/
 
 namespace Deployment.C3.Target
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Transcript
--- The frozen file also opens `ProverAsm.Contract.Prove.EntryImage (At2656)`, for C3.02 only; main has no `At2656`.
 open ProverAsm.Contract.Layout (DropTraceSpec)
 open ProverAsm.Statement.TranscriptTier
 open ProverAsm.Statement.Commit.X64 (Scratches CommitPre)
@@ -164,7 +162,7 @@ def C307HandoffProvenance [Host] : Prop :=
           ProverAsm.Statement.RawVec.RawVecAt s.data.dmem (reg s.data .rdi) h ∧ reserveStopFrom kr kf h s))
         ⟨m, Host.addrOf (k + 7687)⟩)
 
-/-! ## From the held end -/
+/-! ## From `handoffProvenance` -/
 
 open ProverAsm.Runtime.X64.ReserveStop
 
@@ -192,7 +190,7 @@ private theorem not_eventually_false [Host] {s : MachineState} :
 section
 variable [Host] {kr kf : Nat}
 
-/-- The arms of the reserve whose block arm cannot be taken are the frozen `reserveStopFrom`. -/
+/-- The arms of the reserve whose block arm cannot be taken are `reserveStopFrom`. -/
 private theorem stop_of_cases {h : VecHdr} {s : MachineState}
     (hc : ReserveCases kr kf h (fun _ => False) s) : reserveStopFrom kr kf h s := by
   by_cases hb : 2 ^ 64 ≤ (reg s.data .rsi).toNat + (reg s.data .rdx).toNat
@@ -220,7 +218,7 @@ private theorem stop_of_cases {h : VecHdr} {s : MachineState}
     simp only [hf, ite_false]
     exact ⟨e1, ⟨e2, e3⟩, e4, hret'⟩
 
-/-- **`HandoffN` to the frozen arms**: each reserve entry on the way either stops (the frozen arm) or goes on to the
+/-- **`HandoffN` to the arms of `reserveStopFrom`**: each reserve entry on the way either stops or goes on to the
 next level, by `hDecided`. -/
 private theorem frozen_of_handoff
     (hDecided : ∀ (h : VecHdr) (K : MachineState → Prop) (s : MachineState),
@@ -237,7 +235,7 @@ private theorem frozen_of_handoff
 
 end
 
-/-- **C3.07's frozen handoff text with the held end's two stack bounds**: `C307HandoffProvenance` with
+/-- **`C307HandoffProvenance` with `handoffProvenance`'s two stack bounds**:
 `Sr + 136 ≤ S` (`send`'s reserve call) and `Sr + 80 ≤ Sa` (`add_scalar`'s) added as premises after `¬ ThreadRo …`. -/
 def C307HandoffProvenanceRoom [Host] : Prop :=
   ∀ k kr kf ks ka kg ko kd kn kc rt S Sg Sa Sr Sw tb cell off σ T p wp (sc : Scratches)
@@ -271,10 +269,10 @@ def C307HandoffProvenanceRoom [Host] : Prop :=
           ProverAsm.Statement.RawVec.RawVecAt s.data.dmem (reg s.data .rdi) h ∧ reserveStopFrom kr kf h s))
         ⟨m, Host.addrOf (k + 7687)⟩)
 
-/-- **The frozen text with the two bounds, from the held end**, given `hDecided`. -/
+/-- **The form with the two bounds, from `handoffProvenance`**, given `hDecided`. -/
 theorem handoffProvenanceRoom [Host]
-    -- The frozen text names the reserve entry where the run stops (`reserveStopFrom`, refusal with RAX `0`); the held
-    -- end has at each reserve entry the block arm going on to the next call (`HandoffN`). This hypothesis fixes at
+    -- This form names the reserve entry where the run stops (`reserveStopFrom`, refusal with RAX `0`); `handoffProvenance`
+    -- has at each reserve entry the block arm going on to the next call (`HandoffN`). This hypothesis fixes at
     -- the entry whether the allocator's return is null on every path or every path goes on.
     (hDecided : ∀ (kr kf : Nat) (h : VecHdr) (K : MachineState → Prop) (s : MachineState),
       ReserveCases kr kf h K s → ReserveCases kr kf h (fun _ => False) s ∨ Eventually (step1 Host.exe) K s) :
@@ -287,12 +285,12 @@ theorem handoffProvenanceRoom [Host]
   exact ⟨fun x hSo hs hg => (h1 x hSo hs hg).bind (frozen_of_handoff (hDecided kr kf) (hAR true) 2),
     fun xs hSa' hpp => (h2 xs hSa' hpp).bind (frozen_of_handoff (hDecided kr kf) (hAR false) (xs.length + 1))⟩
 
-/-- **The frozen C3.07 handoff text from the held end**, given `hRoom` and `hDecided`. -/
+/-- **`C307HandoffProvenance` from `handoffProvenance`**, given `hRoom` and `hDecided`. -/
 theorem handoffProvenance_frozen [Host]
-    -- The frozen premises give the two stack bounds of the held end (`Sr + 136 ≤ S` for `send`'s reserve call,
-    -- `Sr + 80 ≤ Sa` for `add_scalar`'s), which the frozen text omits: not implied by the frozen arithmetic premises;
-    -- truth on any host not shown. `C307HandoffProvenanceRoom` is the frozen text with the two bounds added.
-    -- The frozen text's bound variables; those that only its conclusion uses are written with `_` and their types.
+    -- This form's premises give the two stack bounds of `handoffProvenance` (`Sr + 136 ≤ S` for `send`'s reserve call,
+    -- `Sr + 80 ≤ Sa` for `add_scalar`'s), which it omits: its arithmetic premises do not imply them;
+    -- truth on any host not shown. `C307HandoffProvenanceRoom` is this form with the two bounds added.
+    -- The form's bound variables; those that only its conclusion uses are written with `_` and their types.
     (hRoom : ∀ k kr kf ks ka kg ko kd kn kc rt S Sg Sa Sr Sw tb cell off (_σ : RtState) (_T : Nat) (_p _wp : BitVec 64)
     (sc : Scratches) (_sponge : LeanVM.Protocol.Compile.Sponge) (_bytes : List UInt8) (_openings : List (List UInt8))
     (_heap : PsHeap) (_ps : BitVec 64) (_m : MachineData),

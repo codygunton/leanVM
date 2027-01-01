@@ -20,7 +20,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 @[expose] public section
 
 def rowC5_07 : Row :=
-  let a := proveAt 3267; let c := proveAt 3677 (some a.id)
+  let a := proveAt 3267; let c := { proveAt 3677 (some a.id) with id := "prove_execution@3677=" }
   let two := fun (name : String) (f : Stop → Stop → Bool) (t : Stop → Stop → String) ↦
     ({ name, stops := [a.id, c.id], check := fun r ↦ r.at a.id fun s ↦ r.at c.id fun u ↦ (verdictOf (f s u) (t s u), "") } : Premise)
   { id := "C5.07", thm := "Deployment.C5.Target.OodPacketAt3748", work := ["C5.07"], stops := [a, c]
@@ -29,9 +29,10 @@ def rowC5_07 : Row :=
         atStop c.id "le" (fun _ ↦ decide (4096 + 8 ≤ oodStack)) (fun _ ↦ "") "Sr = 4096, S = 40000",
         atStop c.id "le#2" (fun _ ↦ decide (ProverAsm.Statement.TranscriptTier.duplexStack + 8 ≤ oodStack)) (fun _ ↦ "") "S = 40000",
         .notChecked "CallSpec" "a contract over all states",
-        .notChecked "MleEvalParSpec" "a contract over all states",
+        .notChecked "MleEvalParSpecIn" "a contract over all states",
         .notChecked "DuplexSpec" "a contract over all states",
-        .notChecked "ReserveSpec" "a contract over all states" ] ++
+        .notChecked "ReserveStop" "a contract over all states",
+        .notChecked "forall" "free: q, any condition; proof" ] ++
       (commitPrePremises "CommitPre." a.id oodStack ++ oodEntryPremises "OodEntry." a.id oodStack).map End.onQuiet ++
       [ End.atOodHeld a.id c.id oodStack ((oodPrePremises "AtOodHeld.OodPre." c.id oodStack).map End.onQuiet) ] ++
       (oodPrePremises "+ AtOodHeld.OodPre." c.id oodStack).map End.onQuiet ++

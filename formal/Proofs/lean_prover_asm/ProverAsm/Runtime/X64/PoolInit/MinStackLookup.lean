@@ -12,8 +12,8 @@ key `RUST_MIN_STACK`, with `MIN` cached it does not. `FirstHalf.getenv` is that 
 contract of the C library's `getenv` at the key (`GetenvUnsetSpec`, the one external premise: the variable is not set), through
 the placed closure (`getenv0_unset`), with `48` bytes of stack for the closure's own frame.
 
-This replaces the old text `rustMinStackAbsent`: that `Spec` at the label `getenv` carried neither the runtime's state nor the
-key's separation from the runtime and the stack, which the C library's call needs (`MinStackAbsentCounter`).
+`GetenvUnsetSpec` has the runtime's state and the key's separation from the runtime and the stack, which the C library's call needs.
+That it is a premise can not be avoided: what `getenv` does is false of a host with an empty program (`MinStackAbsentCounter`).
 -/
 
 namespace ProverAsm.Runtime.X64.PoolInit

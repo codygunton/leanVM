@@ -22,14 +22,6 @@ open NativeRustcX64 NativeRustcX64.Sym
 
 @[expose] public section
 
-/-- **A claim's stop after one of `calls` failed**: from a state `r` at the call's return, with an answer in RAX that is a failure, the code
-runs to the call's exit `st`. The call is named by its function and its return address.
-
-**It does not say that the dispatch's run passed through `r`.** Other workers write between a claim's segments, and a call of the C library
-is a step of its contract there. So no run of the machine's code links the dispatch's opening to `r`. `PoolInitEnd.start` has the same limit. -/
-def ClaimNull [Host] (calls : List LibSite) (st : MachineState) : Prop :=
-  ∃ s ∈ calls, ∃ r, r.pc = s.ret ∧ s.fails (reg r.data .rax) ∧ Reaches r st ∧ s.exit st
-
 /-- **Each exit of `calls` is the stop of a failed allocation.** -/
 def AllocExits [Kraken.Labels] (calls : List LibSite) : Prop := ∀ s ∈ calls, ∀ st, s.exit st → AllocStop st
 
@@ -82,9 +74,15 @@ theorem eventually_reachesAcc {Rd Wr : BitVec 64 → Prop} {Q : MachineState →
     exact .step _ (fun st ↦ mid st ∧ ∀ Q : MachineState → Prop, step1 Host.exe s Q → Q st) (allAcc_meet hs fun _ h1 h2 ↦ ⟨h1, h2⟩) fun st h ↦
       (ih st h.1).monoR fun _ h' ↦ ⟨h'.1, .step ⟨_, Kraken.Effects.AllAcc.all hs⟩ h.2 h'.2⟩
 
+/-- **The stop after the failed call `s`**, from a run of the code alone that starts at the call's return. -/
+theorem ClaimNull.of_run {Rd Wr : BitVec 64 → Prop} {s : LibSite} (hs : s ∈ calls) (hpc : st.pc = s.ret) (h0 : s.fails (reg st.data .rax))
+    (h : Eventually (step1Acc Rd Wr Host.exe) s.exit st) : Eventually (step1Acc Rd Wr Host.exe) (ClaimNull calls) st :=
+  (eventually_reachesAcc h).monoR fun _ ⟨h, hr⟩ ↦ ⟨s, hs, st, hpc, h0, hr, h⟩
+
 end
 
 end ProverAsm.Runtime
 
 #guard_axioms ProverAsm.Runtime.claimNull_ok
 #guard_axioms ProverAsm.Runtime.eventually_reachesAcc
+#guard_axioms ProverAsm.Runtime.ClaimNull.of_run

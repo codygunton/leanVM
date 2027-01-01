@@ -106,25 +106,6 @@ def LaunchClause (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (l
   RuntimeContracts rt libcStack workerStack tls cell off →
   (addrOf ".LCPI195_0").toNat % 32 = 0 →
   (addrOf ProverX64V3Clmul.Hints.tableLabel).toNat % 8 = 0 →
-  PinnedCalleePlacement fns workerCode → extraCode ⊆ fns.map Prod.snd → DfKept →
-  (∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0) →
-  ((addrOf lcpi0).toNat % 16 = 0 ∧ (addrOf lcpi1).toNat % 16 = 0) → NoWrap (addrOf topologyLabel) 20 → ScratchDtpoff off →
-  ∀ (c : SegRun.Top.Ctx) (Sc : Nat) (s t v : WalkState GPow) (p : Prediction Arg) (n : Nat) (entry : MachineState),
-    c.rt = rt → c.σ0.tls 0 = tls →
-    libcStack + 6128 ≤ Sc → Sc + workerFrame ≤ workerStack → Sc + workerFrame + drainFrame + 232 ≤ c.S + walkFrame →
-    Placed SegmentsRun.code c.k → NoWrap c.pl 48 → (∃ W, c.E = topoEnv W) → ReadsOff c → RoOff c → (∀ q, c.KSreads q → c.K.reads q) →
-    StartPre c → PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem → LoopBy s →
-    (s = c.x0 ∧ entry.data = c.m0 ∧ entry.pc = Host.addrOf c.k ∨ ∃ es bl σ tb, Head c s es bl σ tb entry) →
-    Walk (execDriver c.plan).toInterp .first s (.ok (true, t)) →
-    prep (execDriver c.plan) c.threads t (.ready p n v) →
-    Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨
-      ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) entry
-
-/-- **`LaunchClause` with `LibDf` in the place of `DfKept`**: `bcmp` and the two setups return with the direction flag clear. -/
-def LaunchClauseLibDf (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
-  RuntimeContracts rt libcStack workerStack tls cell off →
-  (addrOf ".LCPI195_0").toNat % 32 = 0 →
-  (addrOf ProverX64V3Clmul.Hints.tableLabel).toNat % 8 = 0 →
   PinnedCalleePlacement fns workerCode → extraCode ⊆ fns.map Prod.snd → ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off →
   (∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0) →
   ((addrOf lcpi0).toNat % 16 = 0 ∧ (addrOf lcpi1).toNat % 16 = 0) → NoWrap (addrOf topologyLabel) 20 → ScratchDtpoff off →
@@ -139,9 +120,9 @@ def LaunchClauseLibDf (fns : List (Kraken.Label × List Directive)) (rt : Runtim
     Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨
       ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) entry
 
-/-- **`LaunchClauseLibDf` holds**, from `libs_of_entry`, `segRun_head` and `head_launched`. -/
-theorem launchClause_libDf {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {libcStack workerStack off : Nat} {tls cell : BitVec 64} :
-    LaunchClauseLibDf fns rt libcStack workerStack tls cell off := by
+/-- **`LaunchClause` holds**, from `libs_of_entry`, `segRun_head` and `head_launched`. -/
+theorem launchClause {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {libcStack workerStack off : Nat} {tls cell : BitVec 64} :
+    LaunchClause fns rt libcStack workerStack tls cell off := by
   intro hRC hal' htab hpin hin hdf hal hlcpi hnw hfit c Sc s t v p n entry hrt htls h1 h2 h3 hp hpl henv hrd hro hks hSP hpool hLoop hstart hw hpr
   have hx : ExtraPlaced := .of_inventory hin hpin.2
   have hseg : SegRunPlaced := fun b hb ↦ by
@@ -163,11 +144,6 @@ theorem launchClause_libDf {fns : List (Kraken.Label × List Directive)} {rt : R
     exact head_launched L0 F hLoop hw hpr ⟨[], c.bl0, σ, c.tb0, hh⟩
   · exact head_launched L0 F hLoop hw hpr ⟨es, bl, σ, tb, hh⟩
 
-/-- **It holds**, from its own premises only: `launchClause_libDf`, with `LibDf` from the contracts and `DfKept`. -/
-theorem launchClause {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {libcStack workerStack off : Nat} {tls cell : BitVec 64} :
-    LaunchClause fns rt libcStack workerStack tls cell off :=
-  fun hRC hal' htab hpin hin hdf ↦ launchClause_libDf hRC hal' htab hpin hin (.of_contracts hdf hRC)
-
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Top
@@ -175,4 +151,3 @@ end ProverX64V3Clmul.Execute.SegRun.Top
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRunCode_sub
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.libs_of_entry
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.launchClause
-#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.launchClause_libDf

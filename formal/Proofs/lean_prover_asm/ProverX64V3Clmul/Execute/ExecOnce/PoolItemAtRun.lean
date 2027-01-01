@@ -47,7 +47,7 @@ open Wave0.Runtime
 @[expose] public section
 
 /-- **The pool's setups, its wait, a dispatch, the placement and `RowSet::append`**, with `S` bytes of stack for the library and `Sw` for a worker, for each of their calls. `setup` and `wait`
-are contracts of the library; `claimLib` rests on them and on `DfKept`. The other clauses keep the premises of their own statements. -/
+are contracts of the library; `claimLib` rests on them and on `LibDf`. The other clauses keep the premises of their own statements. -/
 structure PoolParts [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop where
   setup : TopologyInitSpec rt S tb ∧ PoolInitSpec rt S tb off ∧ OnceCallSpec rt S
   wait : P05Wait rt S Sw cell off
