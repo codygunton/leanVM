@@ -34,7 +34,7 @@ structure BusCalls [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (of
   more : ProverAsm.Contract.Prove.PlacedCode.MorePlaced
   contracts : RuntimeContracts rt S0 Sw tb cell off
   df : ProverX64V3Clmul.DispKit.LibDf rt S0 tb off
-  worker : S0 + 51888 ≤ Sw
+  worker : S0 + 68736 ≤ Sw
 
 /-- The stack that `prove_balance` and all below it need, `S0` for the library. -/
 def busStack (S0 : Nat) : Nat := S0 + 73728
