@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Whir.ChunkWalk (toNat_sub toNat_off apart_of)
 structure Eff [Kraken.Labels] (x : Fx) (kp new' : List (BitVec 64 × Nat)) (d d' : MachineData) (W : BitVec 64 → Prop) : Prop where
   saved : ∀ r, calleeSaved r = true → d'.regs.get64 r = d.regs.get64 r
   hp : Hp x new' d'
-  kp : ∀ c ∈ kp, c ∈ new'
+  keep : ∀ c ∈ kp, c ∈ new'
   same : ∀ q, x.Fr q ∨ Live x kp q → ¬ W q → d'.dmem.get? q = d.dmem.get? q
 
 /-- **The check of a call**: the walk before it writes the frame and `lim`; the callee writes the ranges `clim` of the cut. -/
@@ -98,7 +98,7 @@ theorem HAt.call (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match
     · have hq' : x.Fr q ∨ Live x kp q := Classical.byContradiction fun h' ↦ hq ⟨.inl h', .inl fun h'' ↦ h' (h''.imp_right .inl)⟩
       rcases hq' with hq' | hq'
       · exact (hE.hp.mapped (hx.st q (.inl (hx.fr hq'))).1).2
-      · exact hE.hp.live hx (hq'.imp_right (Or.imp_right fun ⟨c, hc, h⟩ ↦ ⟨c, hE.kp c hc, h⟩))
+      · exact hE.hp.live hx (hq'.imp_right (Or.imp_right fun ⟨c, hc, h⟩ ↦ ⟨c, hE.keep c hc, h⟩))
     · have hcov : ∀ {q}, InLim (A.envAt k g st.data) [(0, 0, x.F)] q → InLim (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) B.dirty q := fun hq ↦
         covered_all (gC_gok σ res [] _ st2.data) (by simp [h2]) hq
       rcases hq with hq | hq
@@ -121,7 +121,7 @@ theorem HAt.call (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match
 /-! ## What the callees take -/
 
 /-- The callee's RSP at a walk's leaf. -/
-theorem HAt.rsp (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data) (hs : S.reg .rsp = some (.ptr 0 0)) :
+theorem HAt.rsp (h : HAt x k A new P g st) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data) (hs : S.reg .rsp = some (.ptr 0 0)) :
     rspOf st1.data = rspOf x.m0 - BitVec.ofNat 64 x.F := by
   have h1 := hm.regs .rsp _ hs
   rw [← base_eq h.at2.fixed]
@@ -200,6 +200,7 @@ abbrev AliasOk (k : Nat) (B : Cut2) (g : Nat → BitVec 64) (d : MachineData) : 
 /-- **`malloc`'s result**: null and nothing new, or a new block. -/
 def Got (new new' : List (BitVec 64 × Nat)) (p : BitVec 64) (n : Nat) : Prop := (p = 0 ∧ new' = new) ∨ (p ≠ 0 ∧ MallocAligned n p ∧ new' = (p, n) :: new)
 
+omit [Host] in
 theorem Got.sub {new new' : List (BitVec 64 × Nat)} {p : BitVec 64} {n : Nat} (h : Got new new' p n) : ∀ c ∈ new, c ∈ new' := by
   rcases h with ⟨-, rfl⟩ | ⟨-, -, rfl⟩
   · exact fun _ h ↦ h
@@ -217,9 +218,9 @@ theorem HAt.malloc (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Mat
   simp only [callC, Bool.and_eq_true] at hok'
   obtain ⟨⟨σr, hh⟩, hdf⟩ := (h.leaf hx hm (by have := hok'.1.1.1; simp only [callOk2, Bool.and_eq_true] at this; exact this.1.1.1.1.2)
     (by simpa only [List.all_eq_true, Bool.and_eq_true, List.contains_eq_mem, decide_eq_true_eq, Nat.ble_eq] using hok'.1.2)).1
-  have hr := h.rsp hx hm hs
+  have hr := h.rsp hm hs
   obtain ⟨c1, c2⟩ := hx.callee hr hS hh hdf
-  refine h.call hx hm hpc (fun m hm ↦ (hlib σr m hm).mono fun _ h ↦ .inl h) ⟨c1, by omega, c2⟩ hi hok (kp := new) (fun _ h ↦ h) h.regs (W := fun _ ↦ False) (fun _ h ↦ h.elim)
+  refine h.call hx hm hpc (Qc := fun m m' ↦ (∃ σ', Allocated x.rt S0 σr σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) (fun m hm ↦ (hlib σr m hm).mono fun _ h ↦ .inl h) ⟨c1, by omega, c2⟩ hi hok (kp := new) (fun _ h ↦ h) h.regs (W := fun _ ↦ False) (fun _ h ↦ h.elim)
     fun d2 hq ↦ ?_
   obtain ⟨⟨σ', ha⟩, hdf'⟩ := hq
   have ho := hh.malloc hx.st (by omega) ha fun q hq ↦ .inl (LibcWitness.scratch_scratchRet ((hx.low hr hS).1 hq).1)
@@ -251,14 +252,14 @@ theorem HAt.free (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match
   obtain ⟨hp1, hl⟩ := h.leaf hx hm (by have := hok'.1.1.1; simp only [callOk2, Bool.and_eq_true] at this; exact this.1.1.1.1.2)
     (by simpa only [List.all_eq_true, Bool.and_eq_true, List.contains_eq_mem, decide_eq_true_eq, Nat.ble_eq] using hok'.1.2)
   obtain ⟨⟨σr, hh⟩, hdf⟩ := id hp1
-  have hr := h.rsp hx hm hs
+  have hr := h.rsp hm hs
   obtain ⟨c1, c2⟩ := hx.callee hr hS hh hdf
   have hlv := hh.mem_live hc
   have hsub : ∀ y ∈ new', y ∈ new := fun y hy ↦ ((hnew y).mp hy).1
   have hoff : ∀ q, InRange c.1 c.2 q → (¬ x.Fr q ∧ ¬ x.Rd q) ∧ ∀ y ∈ new', ¬ InRange y.1 y.2 q := fun q hq ↦ by
     have := hx.base_off (hp1.byte hc hq).2
     exact ⟨⟨fun hf ↦ this.1 (.inl (hx.fr hf)), this.2⟩, fun y hy hq' ↦ hh.off_block (hh.mem_live (hsub y hy)) hlv ((hnew y).mp hy).2 hq' hq⟩
-  refine (h.call hx hm hpc (fun m hm ↦ (hlib σr c.2 m hm).mono fun _ h ↦ .inl h) ⟨⟨c1, .inr ?_⟩, c2⟩ hi hok (kp := new') hsub hRk (W := InRange c.1 c.2) (fun q hq ↦ ?_)
+  refine (h.call hx hm hpc (Qc := fun m m' ↦ FreePost x.rt S0 σr c.2 m m' ∧ m'.df = false) (fun m hm ↦ (hlib σr c.2 m hm).mono fun _ h ↦ .inl h) ⟨⟨c1, .inr ?_⟩, c2⟩ hi hok (kp := new') hsub hRk (W := InRange c.1 c.2) (fun q hq ↦ ?_)
     (P' := fun n g d ↦ n = new' ∧ P' g d) fun d2 hq ↦ ?_).mono fun st2 hst ↦ hst.imp_left fun ⟨n, h⟩ ↦ ?_
   · rw [hrdi]
     have := hh.rtAt.2.1.2.2 c hlv
