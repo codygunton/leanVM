@@ -52,7 +52,6 @@ theorem Disp.There.holed (h : X.There σ lines d) (hn : ∀ q, HoleFree d0 q →
 theorem Disp.There.unholed (h : X.There (withHole σ d0) lines d) : X.There σ lines d :=
   { h with ready := poolReady_unhole h.ready }
 
-omit [Kraken.Labels] in
 /-- **`CallSince`, with the hole owned.** -/
 theorem _root_.ProverAsm.Runtime.CallSince.holed {T : Nat} {pool wp : BitVec 64} {rs : List (BitVec 64 × Nat)}
     (h : CallSince T pool wp rs σ lines d σ' lines' d') :

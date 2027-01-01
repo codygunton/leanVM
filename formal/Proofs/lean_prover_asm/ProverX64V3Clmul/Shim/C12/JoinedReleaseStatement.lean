@@ -35,7 +35,10 @@ The runtime bridge is `DrainSpecMachine` (reference revision
 `TCB-runtime.md` assumptions, including FairWorkers, WaitEnds, StackViews, OneGhost,
 LibraryView and late-start behavior. `Safe` for every `Placed` stack view is the
 C12.12 worker obligation, with its abstract END transferred through `EndMem` and
-`Late`. Release uses the `DispCode.wU/okU` walk underlying `JoinWalk.unlock_step`
+`Late`. `post` keeps the workers' numbers (`WorkerIdsSet` at `before` gives it at the end), as the end's
+`PoolReady` needs them: a claim writes no worker's `WORKER_ID` word, and a worker that starts late sets its own
+before its handle's word (`Late.ids`), so the caller's `Safe` carries it through `EndMem` and `Late`.
+Release uses the `DispCode.wU/okU` walk underlying `JoinWalk.unlock_step`
 and `PoolReady.carry`; it does not require frame bytes unrelated to the release
 to keep their values.
 `Mle/EvalPar/PoolJoin.lean:pool_path` is a conditional site application, not a census.
@@ -79,7 +82,7 @@ def joinedDispatchRelease [Host] {code : List Directive} {K : DispSite}
           ¬ InRange (p + BitVec.ofNat 64 poolCounter) 8 q) →
       d.get? q = m.dmem.get? q) ∧
     (∀ q, PoolFixed T wp c.X.cell q → d.get? q = before.get? q) ∧
-    Woken T wp σ.thr before d ∧
+    Woken T wp σ.thr before d ∧ (WorkerIdsSet T wp c.X.tbs before → WorkerIdsSet T wp c.X.tbs d) ∧
     (∀ b ∈ σ.live, (∃ q, InRange b.1 b.2 q ∧ PoolMem p wp T before q) → b ∈ γ.rt.live) ∧
     (∀ i, 0 < i → i < T → (σ.thr i, threadBytes) ∈ γ.rt.live)
   NativeRustcX64.Placed code k → K.back < D.un → D.un < K.done →

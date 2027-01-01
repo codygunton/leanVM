@@ -194,6 +194,7 @@ theorem FinPre.pool_clean (h : F.FinPre rt) (hT : 2 ≤ F.T) {q : BitVec 64} (hq
   exact h.clean (E.poolBytes_mapped hT (.inl (.inl hq))) h1 h2 (fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_left _ hr, hin⟩)
     fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_right _ hr, hin⟩
 
+omit H in
 /-- A worker's `WORKER_ID` is none that the passes or the call write. -/
 theorem FinPre.id_clean (h : F.FinPre rt) {q : BitVec 64} (hq : IdMem F.T F.tbs q) :
     F.Old q ∧ ¬ InRange F.sv 24 q ∧ ¬ stk F.R F.S q ∧ ¬ InRange F.it 1 q := by
@@ -236,7 +237,7 @@ theorem Here.since (hT : 2 ≤ F.T) : CallSince F.T F.p F.wp F.rs0 F.σ F.lines 
       decide) (by decide))) (fun h ↦ .inr (.inl h))⟩
     obtain ⟨c1, c2, c3, c4⟩ := H.pre.pool_clean hT hq'
     exact H.same2 c1 c2 c3 c4
-  · rw [← H.after.reach.threads.1, ((H.pre.pool.entry .xor).ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+  · rw [H.after.reach.threads.1, ((H.pre.pool.entry .xor).ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
     obtain ⟨c1, c2, c3, c4⟩ := H.pre.id_clean ⟨i, h0, hi, hx⟩
     exact H.same2 c1 c2 c3 c4
 

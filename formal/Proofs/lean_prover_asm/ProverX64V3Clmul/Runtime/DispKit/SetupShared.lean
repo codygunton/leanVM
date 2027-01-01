@@ -213,7 +213,11 @@ theorem SetupHead.vocab {rt : Runtime} (hrt : c.rt = rt) (hsl : slotsOk K = true
         exact (hfr c.X.it (.inl ⟨h2, .inr (.inl hx)⟩)).1.imp_right (isNone_of_kept hk)))
   have hla : LiveApart σ' d1.dmem := h.inv.rt.2.1
   have hready : ProverAsm.Statement.Commit.X64.PoolReady σ' c.X.T p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) d1.dmem := by
-    refine ProverAsm.Runtime.PoolReady.of_agree su.ready ⟨rfl, rfl⟩ hla (fun q _ hs ↦ ?_) (fun q hq _ ↦ hd q ?_) (fun _ ↦ id) (fun _ ↦ id) fun _ ↦ .inl
+    -- a worker's `WORKER_ID` is not `IN_TASK`, which the threads do not write
+    refine ProverAsm.Runtime.PoolReady.of_agree su.ready ⟨rfl, rfl⟩ hla (fun q _ hs ↦ ?_) (fun q hq _ ↦ hd q ?_) (fun _ ↦ id) (fun _ ↦ id)
+      (fun _ ↦ .inl) fun q ⟨i, h0, hi, hq⟩ ↦ hd q fun e ↦ (su.ready.2.2.2.1 h2).1
+        (show LateMem σ' c.X.T σ'.tls (σ'.tls 0 + addrOf inTaskDtpoffLabel) by
+          rw [su.main, ← hc.it, ← e]; exact .inr ⟨i, h0, hi, hq⟩)
     · by_cases e : q = c.X.it
       · exact e ▸ hitM
       · rw [hd q e]

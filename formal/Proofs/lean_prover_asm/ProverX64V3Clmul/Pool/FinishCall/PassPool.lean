@@ -707,7 +707,7 @@ theorem pool_release (U : UnlockCode) (hU : U.lo = lo) (hp : NativeRustcX64.Plac
       (fun i hi ho ↦ hwoken.started hentry0 hi ho)
       fun hw ↦ (hE.ids (hw.congr_tbs e)).congr_tbs fun i hi ↦ (e i hi).symm)).trans
       (.write hk4 hanw (fun q hq ↦ ?_) fun q ⟨i, h0, hi, hx⟩ ↦
-        hs4 q (hlateP (.inr ⟨i, h0, hi, by rw [← e i hi, hthr2.1]; exact hx⟩)))
+        hs4 q (hlateP (.inr ⟨i, h0, hi, by rw [← e i hi, ← hthr2.1]; exact hx⟩)))
     rcases hq with hq | hq
     · have e : q = F.p + BitVec.ofNat 64 (poolWorkers + (q - (F.p + BitVec.ofNat 64 poolWorkers)).toNat) := by
         rw [← ProverAsm.Runtime.add_ofNat_add_ofNat, BarFix.at_off]
