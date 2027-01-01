@@ -430,11 +430,11 @@ theorem words_not_wframe {sp p : BitVec 64} (ha : Apart (wframe sp) 80 p poolByt
 words: `F`'s bytes are named by none of its entries once `StepAt`'s writes avoid `F`). -/
 theorem wseg [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
     {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop} {tb sp : BitVec 64}
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {F : BitVec 64 → Prop}
+    (hlib : LibOffProg lib) {F : BitVec 64 → Prop}
     (hF : ∀ q, F q → ¬ InRange (wframe sp) 80 q) {Q : MachineState → Prop} {s : MachineState}
     (h : Eventually (WAcc sp) Q s) : Eventually (Lift.StepAt lib Call Spawn tb F (RW sp) (fun _ ↦ True)) Q s :=
-  Lift.eventually_stepAt hlib (fun _ _ h ↦ h) (fun _ _ _ _ h h₁ h₂ hag ↦ Lift.ag_resp h h₁ h₂ hag)
-    (fun _ h ↦ DrainWalk.mem_bytesOf h) hF h
+  Lift.eventually_stepAt (fun _ _ h ↦ h) (fun _ _ _ _ h h₁ h₂ hag ↦ Lift.ag_resp h h₁ h₂ hag)
+    (fun _ h ↦ DrainWalk.mem_bytesOf h) hF (Eventually.offLib hlib h)
 
 /-! ## Along a run -/
 
@@ -479,10 +479,10 @@ theorem joined_blocks_run {T : Nat} {p : BitVec 64} (r : Run (arch lib Call Spaw
 worker's `F` the two words, gives `QuietAt` at every step before `drain`'s first end. So `poolInv_worker` takes
 every step of `drain` and its claims, with no fact about their places. -/
 theorem quietAt_of_safe {r : Run (arch lib Call Spawn)} {p : BitVec 64} {i n m : Nat} {x : MachineData}
-    {J : DataMem → Prop} (hs : DrainWalk.SafeAt r i n (F := WordByte p) x J (m + 1)) (hnm : n ≤ m)
+    {J : DataMem → Prop} (hs : DrainWalk.SafeAt r i n (F := WordByte p) x J AtStop (m + 1)) (hnm : n ≤ m)
     (hIS : Lift.IS r i m)
     (hnot : ∀ n', n ≤ n' → n' ≤ m → ¬ ∃ t', (r.s n').thr i = some t' ∧ t'.mode = .run ∧
-      DrainWalk.EndsAt x J t' ((r.s n').view (arch lib Call Spawn) i)) :
+      DrainWalk.EndsAt x J AtStop t' ((r.s n').view (arch lib Call Spawn) i)) :
     Lift.QuietAt r i (WordByte p) m := by
   rcases hs with ⟨hq, -⟩ | ⟨n', h1, -, hq, -, hend⟩
   · exact hq m hnm (Nat.lt_succ_self m) hIS

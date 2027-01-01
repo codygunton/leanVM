@@ -31,7 +31,7 @@ theorem eventually_stepAt_start {K W Rd Wr : BitVec 64 → Prop} {wl : List (Bit
     (hK : ∀ q, Rd q ∨ Wr q → K q) (hW : ∀ q, Wr q → W q) (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q)
     {Q : MachineState → Prop} {s : MachineState} (h : Eventually (Sym.step1Acc Rd Wr Host.exe) Q s) :
     Eventually (StepAt lib Call Spawn tb F R Lg) Q s :=
-  Lift.eventually_stepAt hlib (fun d₁ d₂ hR q hq ↦ (hy.keep d₁ d₂ hR q (hK q hq)).symm)
+  Lift.eventually_stepAt_nocode hlib (fun d₁ d₂ hR q hq ↦ (hy.keep d₁ d₂ hR q (hK q hq)).symm)
     (fun d₁ d₂ e₁ e₂ hR h₁ h₂ hag ↦ hy.wr Wr hW d₁ d₂ e₁ e₂ hR h₁ h₂ fun q hq ↦ (hag q (.inr hq)).symm)
     hwl hF h
 
@@ -71,7 +71,7 @@ theorem eventually_stepA_start {K W Rd Wr W' : BitVec 64 → Prop} {wl : List (B
     (hK : ∀ q, Rd q ∨ Wr q → K q) (hW : ∀ q, Wr q → W q) (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q)
     {Q : MachineState → Prop} {s : MachineState} (h : Eventually (Sym.step1Acc Rd Wr Host.exe) Q s) :
     Eventually (Lift.StepA lib Call Spawn tb F W' Rd R Lg) Q s :=
-  Lift.eventually_stepA hlib (fun d₁ d₂ hR q hq ↦ (hy.keep d₁ d₂ hR q (hK q hq)).symm)
+  Lift.eventually_stepA_nocode hlib (fun d₁ d₂ hR q hq ↦ (hy.keep d₁ d₂ hR q (hK q hq)).symm)
     (fun d₁ d₂ e₁ e₂ hR h₁ h₂ hag ↦ hy.wr Wr hW d₁ d₂ e₁ e₂ hR h₁ h₂ fun q hq ↦ (hag q (.inr hq)).symm)
     hwl hF h
 

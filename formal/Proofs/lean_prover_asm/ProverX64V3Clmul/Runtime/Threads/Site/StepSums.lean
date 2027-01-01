@@ -59,13 +59,11 @@ theorem sums_cell (hs : SiteLay x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (B
   fun i hi h ↦ (hs.cellJ _ (in_add hi (by decide))).1 (.inr h)
 
 /-- **`drain`'s `Hyp` at `step_sums::<1>`'s site**, its claims from `claimRun1` (which stop at `AtStop`). -/
-theorem sums_hyp1 (hpc : NativeRustcX64.Placed ProverX64V3Clmul.KeccakGkr.OpenStepSumsClosure03.code kc)
-    (hFo : ProverX64V3Clmul.KeccakGkr.StepSums.FoldsPlaced)
-    (hS : ProverX64V3Clmul.KeccakGkr.StepSums.stackRoom ProverX64V3Clmul.KeccakGkr.StepSums.L1 rt.budget S)
-    (hK : y.K = 1) (htr : ProverX64V3Clmul.KeccakGkr.OpenStepSumsClosure03.code[0]? = some (.label y.tramp))
+theorem sums_hyp1 (hoff : SeqOffLib.Claims lib rt S T (ProverX64V3Clmul.KeccakGkr.StepSums.job y) cell (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y)
+      (Bytes y) y.eff (regionsW y.reg y.tasks) (fun _ ↦ RdG y) AtStop)
     (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
-    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64)
     (hroom : (ProverX64V3Clmul.KeccakGkr.StepSums.job y).tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt (ProverX64V3Clmul.KeccakGkr.StepSums.job y)) 8)
@@ -80,7 +78,7 @@ theorem sums_hyp1 (hpc : NativeRustcX64.Placed ProverX64V3Clmul.KeccakGkr.OpenSt
       (SiteJ (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y) (Bytes y) cell wk x S) AtStop
       (siteLg Call x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (Bytes y) (RdG y) cell S) :=
   site_hyp (sums_shape y (sums_cell hs))
-    (ProverX64V3Clmul.KeccakGkr.StepSums.claimRun1 hpc hFo rt hS y hK htr cell) hC0 hA hlibM hsp hp hlib g hT hT4
+    hoff hC0 hA hlibM hsp hp hlib g hT hT4
     hroom ha hsc hx hal hs fFr fCtr
 
 /-- **`drain` at `step_sums::<1>`'s site up to a moment, with `Atomic`** (`site_drain_safe`): thread `i` runs `drain`
@@ -88,13 +86,11 @@ at `M` (able to step once its buffer is empty), or reached `drain`'s return with
 entry where `fold_group` panics, by `M`; its steps from `n` kept `F` and met `Atomic`'s clauses for the windows from
 `n`. The premises on the others are `hkeep`, `hkeepC` and `hnr` (no other thread reads a claim's elements or thread
 `i`'s stack, which the claims' `memset` writes). `LibApart` is an OPEN premise, for P.02's certificate. -/
-theorem sums_drain_safe1 (hpc : NativeRustcX64.Placed ProverX64V3Clmul.KeccakGkr.OpenStepSumsClosure03.code kc)
-    (hFo : ProverX64V3Clmul.KeccakGkr.StepSums.FoldsPlaced)
-    (hS : ProverX64V3Clmul.KeccakGkr.StepSums.stackRoom ProverX64V3Clmul.KeccakGkr.StepSums.L1 rt.budget S)
-    (hK : y.K = 1) (htr : ProverX64V3Clmul.KeccakGkr.OpenStepSumsClosure03.code[0]? = some (.label y.tramp))
+theorem sums_drain_safe1 (hoff : SeqOffLib.Claims lib rt S T (ProverX64V3Clmul.KeccakGkr.StepSums.job y) cell (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y)
+      (Bytes y) y.eff (regionsW y.reg y.tasks) (fun _ ↦ RdG y) AtStop)
     (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
-    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64)
     (hroom : (ProverX64V3Clmul.KeccakGkr.StepSums.job y).tasks + 4096 ≤ 2 ^ 64)
     (ha : Apart (frame x) 88 (slotAt (ProverX64V3Clmul.KeccakGkr.StepSums.job y)) 8)
@@ -120,9 +116,9 @@ theorem sums_drain_safe1 (hpc : NativeRustcX64.Placed ProverX64V3Clmul.KeccakGkr
     (t : Thr MachineState) (ht : (r.s n).thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
     (hat : Lift.At (relyR x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (Bytes y) (RdG y) cell S) t
       ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
-    SafeAt r i n (F := F) x (SiteJ (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y) (Bytes y) cell wk x S) M :=
-  drain_safe hsys hspL r i n hg (sums_hyp1 hpc hFo hS hK htr hC0 hA hlibM hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr)
-    (fun _ h ↦ h) hf htop hjob hdf htn hta hsl hJ hnM hkeep hkeepC hnr t ht htb hr hat
+    SafeAt r i n (F := F) x (SiteJ (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y) (Bytes y) cell wk x S) AtStop M :=
+  drain_safe hsys hspL r i n hg (sums_hyp1 hoff hC0 hA hlibM hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr)
+    (fun _ h ↦ h) noMem_atStop hf htop hjob hdf htn hta hsl hJ hnM hkeep hkeepC hnr t ht htb hr hat
 
 end
 
