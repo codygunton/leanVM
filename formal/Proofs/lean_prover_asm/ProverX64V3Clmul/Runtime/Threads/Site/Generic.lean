@@ -460,7 +460,7 @@ and thread `i`'s steps write only `WrAt` (with `siteW`) and read only `RdAt` (wi
 the thread's stack). -/
 theorem site_drain_rd (sh : Shape T job Inv J R eff W)
     (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
-    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)

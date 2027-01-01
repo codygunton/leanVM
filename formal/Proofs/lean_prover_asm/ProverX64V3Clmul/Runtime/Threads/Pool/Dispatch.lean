@@ -54,7 +54,7 @@ structure SiteEntry (r : Run (arch lib Call Spawn)) (j n : Nat) (x : MachineData
 
 /-- **One thread's `drain` up to `M`, its rely from `KC` kept**, `NoRd` and the rest of `relyR` (`RelyRest`) at
 each move from its entry up to `M` that is not its step (`site_drain_rd`). -/
-theorem entry_rd (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+theorem entry_rd (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
@@ -123,7 +123,7 @@ of a live block, of the image or of a thread's own, in every state in order: `hl
 `hTh`), and one value per byte in each group of the start's buffers (`h0`): the counter does not fall or wrap in
 the window (`CtrUp`), each thread of the dispatch runs `drain` safely up to every `M` of the window (`SafeRd`), and
 every thread is within its footprint at every move. -/
-theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+theorem site_dispatch (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 * (T + 2) ≤ 2 ^ 64)
@@ -219,6 +219,28 @@ theorem drain_of_window {i n b : Nat} {x : MachineData} {job : Job} {J' : DataMe
   rcases hsafe M h1 hM with ⟨hr, -⟩ | ⟨n'', b1, b2, b3, b4, -, -, -, b5⟩
   · exact .inl hr
   · exact .inr ⟨n'', b1, b2, b3, b4, b5⟩
+
+/-- **No worker is joined where a site's wait has ended**: `exited` is the entry word's joins, so by the balance no
+worker is joined. -/
+theorem not_joined_of_wait {p : BitVec 64} {T i b : Nat} (hi : 1 ≤ i) (hT : i < T) (hpool : PoolAt r p T b)
+    (hw : (wordsAt (r.s b).mem p).exited = joins (wordsAt (r.s b).mem p).entry) : ¬ JoinedH r p i b :=
+  fun hj ↦ joined_blocks (J := fun j ↦ JoinedH r p j b) hpool.2 hi hT hj hw
+
+/-- **A worker's `drain` ends before the window does** (`drain_of_window`'s `hend`): entered at `n` joined, safe up
+to the window's end `b` with `F` the pool's two words, and not joined at `b` (`not_joined_of_wait`). While `drain`
+runs its steps are quiet on the words, so the worker would stay joined (`joinedH_stays`) through `b`. -/
+theorem ended_before {p : BitVec 64} {i n b : Nat} {x : MachineData} {job : Job} {J' : DataMem → Prop}
+    {Wc Rdc : Nat → Nat → BitVec 64 → Prop} (hlw : WordsOff r p i) (hnb : n ≤ b) (hjn : JoinedH r p i n)
+    (hsafe : SafeRd r i n (F := WordByte p) x job J' Wc Rdc b) (hout : ¬ JoinedH r p i b) :
+    ∃ n', n ≤ n' ∧ n' < b ∧ Ended r i x n' := by
+  have hstay : Lift.Quiet r i (WordByte p) n b → JoinedH r p i b := fun hq ↦ by
+    have h := joinedH_stays hlw hjn (b - n) (by rwa [Nat.add_sub_cancel' hnb])
+    rwa [Nat.add_sub_cancel' hnb] at h
+  rcases hsafe with ⟨⟨hq, -⟩, -⟩ | ⟨n', h1, h2, hq, -, -, -, -, t', ht', hr', hend⟩
+  · exact absurd (hstay hq) hout
+  · rcases Nat.lt_or_ge n' b with h | h
+    · exact ⟨n', h1, h, ended_of ht' hr' hend⟩
+    · exact absurd (hstay (by rwa [show n' = b by omega] at hq)) hout
 
 end
 

@@ -4,7 +4,8 @@
     "Verifier.SortByClosure03", "Verifier.SortByClosure04", "Runtime.EnvVarInner",
     "Runtime.StderrWriteStr", "Runtime.StderrWriteAll", "Runtime.LockContended", "Runtime.FmtRefString", "Runtime.FmtLowerHex",
     "Runtime.ThreadInitDrop", "Runtime.ThreadInnerDropSlow", "Runtime.LazyKeyLazyInit",
-    "Runtime.DropBoxFnOnceSlice", "Runtime.VecVecU8GrowOne", "Runtime.SpanDrop", "Runtime.EnteredSpanDrop", "Runtime.ThreadStart"
+    "Runtime.DropBoxFnOnceSlice", "Runtime.VecVecU8GrowOne", "Runtime.SpanDrop", "Runtime.EnteredSpanDrop",
+    "Runtime.ThreadCellInitClosure", "Runtime.ThreadStart"
   ],
   "aside": ["Runtime.ThreadStart"],
   "lists": [

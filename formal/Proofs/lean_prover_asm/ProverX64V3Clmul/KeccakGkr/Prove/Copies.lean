@@ -123,18 +123,23 @@ theorem memcpyPre_mk {m : MachineData} {S : Nat} (hst : StackOk m S)
 
 /-! ## Bytes along the run -/
 
+/-- **A byte that no code writes**: data memory along the run, and none of a block of the run's. -/
+theorem RunAt.roByte {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {σc : RtState} {d : MachineData}
+    (h : RunAt c lines bl sp σc d) {p : BitVec 64} (hp : Ro c p) (hm : (c.m0.dmem.get? p).isSome) :
+    (d.dmem.get? p).isSome ∧ ∀ b ∈ bl, ¬InRange b.1 b.2 p := by
+  obtain ⟨ho, -, -, -, -, hw, -⟩ := hp
+  refine ⟨h.frame.1 p (fun h' ↦ h'.elim ho fun h' ↦ hw (.inr (.inr h'))) hm, fun b hb hin ↦ ?_⟩
+  rcases (h.blocks b hb).2 p hin with h' | h' | h'
+  · exact ho h'
+  · exact not_unm_of_isSome hm h'
+  · exact hw (.inr (.inr h'))
+
 /-- **A read byte** of a slice of the entry's: data memory along the run, and none of a block of
 the run's. -/
 theorem RunAt.rdByte (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : List Region}
     {sp : Sponge} {σc : RtState} {d : MachineData} (h : RunAt c lines bl sp σc d) {p : BitVec 64}
     (hp : c.Rd p) (hm : (c.m0.dmem.get? p).isSome) :
-    (d.dmem.get? p).isSome ∧ ∀ b ∈ bl, ¬InRange b.1 b.2 p := by
-  obtain ⟨ho, -, -, -, -⟩ := he.rd p hp
-  refine ⟨h.frame.1 p (fun h' ↦ h'.elim ho fun h' ↦ (he.oldLine_off h').2.2.1 hp) hm, fun b hb hin ↦ ?_⟩
-  rcases (h.blocks b hb).2 p hin with h' | h' | h'
-  · exact ho h'
-  · exact not_unm_of_isSome hm h'
-  · exact (he.rdX p hp).1 (ProvePre.oldLine_shared h')
+    (d.dmem.get? p).isSome ∧ ∀ b ∈ bl, ¬InRange b.1 b.2 p := h.roByte (he.ro hp) hm
 
 /-- **A byte on the call's stack** is none of a block of the run's. -/
 theorem RunAt.stackByte (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : List Region}

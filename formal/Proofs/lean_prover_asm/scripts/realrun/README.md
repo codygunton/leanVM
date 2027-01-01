@@ -60,6 +60,9 @@ the thread moves to another processor, some of these bytes change, and no code o
 A premise that no other byte changed since the stop `s1` is about what code writes. Its check reads `s.keepRseq s1` (`RealRun/Rseq.lean`) in place of `s`: the same stop with the blocks' bytes as at `s1`. Use this one mask in every
 row, and do not leave out a whole stack for these bytes.
 
+**The other threads' writes** are not the kernel's: between two stops another worker may run and write its own memory. A premise about one thread's steps does not allow that. Give the later stop `alone := true`: the other threads
+then stand still from `after` to it (FORMAT.md), so the record is of a run in which this thread alone made the steps.
+
 ## What a record makes true by construction
 
 - The `Host` of a record has the pinned code at the addresses and with the sizes of the linked file. That the process's memory has this code is a premise of its own, checked on the bytes.
