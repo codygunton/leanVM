@@ -398,12 +398,14 @@ def heapW [Kraken.Labels] {G : Type} (B : G → BitVec 64 → Nat → Prop) (g :
   ((pc = Kraken.label! "realloc" ∨ pc = Kraken.label! "free") ∧ oldBlk B g m q) ∨
     (pc = Kraken.label! "posix_memalign" ∧ InRange (reg m .rdi) 8 q)
 
-/-- **A block handed out**: the `n` bytes at `p`, live in `g'` and not in `g`, the library's in `g` (or `realloc`'s
-old block, `Old`) and not in `g'`, data memory in `m'` that does not wrap, at a multiple of `a`. -/
+/-- **A block handed out**: the `n` bytes at `p`, live in `g'`, and live in `g` only as `realloc`'s old block
+(`Old`: glibc's `realloc` may grow or shrink a block in place and return its argument), the library's in `g` (or
+`Old`'s) and not in `g'`, data memory in `m'` that does not wrap, at a multiple of `a`. -/
 def Handed {G : Type} (C : LibCalls G) (B : G → BitVec 64 → Nat → Prop) (Old : BitVec 64 → Prop) (g g' : G)
     (m' : MachineData) (p : BitVec 64) (n a : Nat) : Prop :=
-  B g' p n ∧ (∀ n', ¬ B g p n') ∧ (∀ i < n, (C.own g (p + BitVec.ofNat 64 i) ∨ Old (p + BitVec.ofNat 64 i)) ∧
-    ¬ C.own g' (p + BitVec.ofNat 64 i)) ∧ Mapped m'.dmem p n ∧ NoWrap p n ∧ p.toNat % a = 0
+  B g' p n ∧ (∀ n', B g p n' → Old p) ∧
+    (∀ i < n, (C.own g (p + BitVec.ofNat 64 i) ∨ Old (p + BitVec.ofNat 64 i)) ∧ ¬ C.own g' (p + BitVec.ofNat 64 i)) ∧
+    Mapped m'.dmem p n ∧ NoWrap p n ∧ p.toNat % a = 0
 
 /-- **The allocator's calls**, each one step of its contract (`LibCallAt`), `B` the live blocks and `K` the live keys
 of the library's state; all keep every live key, and every live block but as said:
@@ -572,6 +574,12 @@ def LibOff (r : Run (arch lib Call Spawn)) : Prop :=
   ∀ i k t, r.who k = i → Step (arch lib Call Spawn) i (r.s k) (r.s (k + 1)) → (r.s k).thr i = some t →
     ¬ lib t.st.pc → stepS Host.exe (view t.st ((r.s k).view (arch lib Call Spawn) i)) fun _ rs ws ↦
       ∀ sp ∈ rs ++ ws, ∀ a ∈ addrs sp, ¬ Call.own (r.s k).lib a
+
+/-- **The library owns none of the threads' own bytes** (trusted of the library that the program is linked with):
+`Th`, each thread's stack, its block of thread-local storage and its `errno`, is in no state of the library a byte
+the library owns. A proof of `DrainEnds`, or of a thread's start, takes it of those bytes: with a `Call` whose `own`
+held a stack, `frame` would let any call rewrite that stack, and `LibOff` would fail. -/
+def OwnApart (Th : BitVec 64 → Prop) : Prop := ∀ g q, Th q → ¬ Call.own g q
 
 /-- **The theorem that replaces `DrainSpec`, its shape**: from `S0` (thread 0 at the site's opening, each worker not
 started, in its loop or asleep), with the pool at `L`, every run meets `Atomic` and `LibOff`, and `Ends` holds: each
