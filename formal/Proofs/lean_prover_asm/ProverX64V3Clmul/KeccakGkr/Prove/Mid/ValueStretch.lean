@@ -11,6 +11,8 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Compose
 
 - `value_1406_1529`: the value's dispatch from its head, by either path;
 - `ValueH`: what the stretch needs of the host and of its callees; `value_1239_1590`: the stretch `Value1590Stmt`.
+
+`Runtime/Witness/Joint/KeccakStretch.lean` shows `ValueH` for a call with two threads. **The conditions are not shown together**: it does not show `Entry` of that call.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove

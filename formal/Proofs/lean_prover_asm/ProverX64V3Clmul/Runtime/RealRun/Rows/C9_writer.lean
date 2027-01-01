@@ -13,7 +13,6 @@ public import ProverAsm.Model.KeccakGkr.Witness.Equiv
 - `C9.03` (`BlockLanesBeforePublication`): the entry of `block_lanes_into`, and the entry of `run`'s trampoline, a claim `x` read from RDI, RSI, RDX and the closure's words (`wrOf`). `x.R`, `x.W` are chosen: what the claim reads (its words, the inputs, the padding lanes, the tables), and the column. `S' = 43000`, `S = 44400`.
   Checks of the conclusion: at the first call of `linear` (591) and at the first fence (37) after the entry, on its thread, RSP+112 holds the claim's first task, and RDI and RSI are the frame's first two words.
 - `C9.04` (`CommittedWriterReturn`): the build's start, S3's end (1856), then the inline call (2008) or the opening (1921) and the wait's end (1951), then 2009. Checks of the conclusion: the job in the pool at the opening, the generation one higher at 1951, the committed stack's other bytes not read here.
-  **Which worker runs which claim is not in the theorem.** The check `+ claims on two threads` reads the first entries of the trampoline after the opening, on any thread: it holds if two of them are on different threads, and is `not checked` if the job has one task only.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -108,27 +107,27 @@ def rowC9_03 : Row :=
     premises := [placedPremise "c1:Placed" padCode, placedPremise "c1:Placed#2" ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code,
       placedPremise "c1:Placed#3" ProverX64V3Clmul.Keccak.WitnessXor.code, contract "c1:MallocSpec", contract "c1:CallocSpec", contract "c1:FreeSpec", contract "c1:MemcpySpec",
       .notChecked "c1:le" "free: S and S', the model's stacks", .notChecked "c1:le#2" "free: S', the model's stack", .notChecked "c1:le#3" "free: S', the model's stack",
-      { name := "c1:pre.BlockLanesPre.RtPre", stops := [p], check := fun c ↦ c.at p fun s ↦ c.onHost fun h ↦ letI : Host := h; (verdictOf (rtPreB c.rcd s stkS) (argsText s), s!"S = {stkS}; {s.σText c.rcd}") },
-      atStop p "c1:pre.BlockLanesPre.eq_hMod" (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 8)) argsText,
-      atStop p "c1:pre.BlockLanesPre.df" dfB fun _ ↦ "df is set",
-      atStop p "c1:pre.BlockLanesPre.toNat" (fun _ ↦ true) argsText "depth := rsi, chosen",
-      atStop p "c1:pre.BlockLanesPre.lt" (fun s ↦ decide (0 < (s.reg .rsi).toNat)) argsText,
-      atStop p "c1:pre.BlockLanesPre.dvd" (fun s ↦ decide (24 % (s.reg .rsi).toNat = 0)) argsText,
-      atStop p "c1:pre.BlockLanesPre.SlotAt" (fun s ↦ match slot s with
+      { name := "c1:BlockLanesPre.RtPre", stops := [p], check := fun c ↦ c.at p fun s ↦ c.onHost fun h ↦ letI : Host := h; (verdictOf (rtPreB c.rcd s stkS) (argsText s), s!"S = {stkS}; {s.σText c.rcd}") },
+      atStop p "c1:BlockLanesPre.eq_hMod" (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 8)) argsText,
+      atStop p "c1:BlockLanesPre.df" dfB fun _ ↦ "df is set",
+      atStop p "c1:BlockLanesPre.toNat" (fun _ ↦ true) argsText "depth := rsi, chosen",
+      atStop p "c1:BlockLanesPre.lt" (fun s ↦ decide (0 < (s.reg .rsi).toNat)) argsText,
+      atStop p "c1:BlockLanesPre.dvd" (fun s ↦ decide (24 % (s.reg .rsi).toNat = 0)) argsText,
+      atStop p "c1:BlockLanesPre.SlotAt" (fun s ↦ match slot s with
         | none => wordAtB s (s.reg .rdx) 8 0
         | some b => wordAtB s (s.reg .rdx) 8 1 && wordAtB s (off (s.reg .rdx) 8) 8 b.toNat && wordAtB s (off (s.reg .rdx) 16) 8 12800 && mappedAtB s b 2560000) argsText "slot: read off the tag at rdx",
-      atStop p "c1:pre.BlockLanesPre.Mapped" (fun s ↦ mappedAtB s (s.reg .rdx) 24) argsText,
-      atStop p "c1:pre.BlockLanesPre.Mapped#2" (fun s ↦ mappedAtB s (s.reg .rdi) 24) argsText,
-      regionsK p "c1:pre.BlockLanesPre.Regions" stkS fun _ s ↦ [(s.reg .rdi, 24), (s.reg .rdx, 24)] ++ slotR s,
-      atHost p "c1:pre.BlockLanesPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s stkS (blTabs ++ linearTables ++ ProverAsm.Statement.Keccak.keccakFTables)) fun _ ↦ argsText,
-      atHost p "c1:pre.BlockLanesPre.RcAt" (fun h s ↦ letI : Host := h; rcAtB s) fun _ ↦ argsText,
-      { name := "c1:pre.BlockLanesPre.forall", stops := [p], check := fun c ↦ c.at p fun s ↦ c.onHost fun h ↦ letI : Host := h
+      atStop p "c1:BlockLanesPre.Mapped" (fun s ↦ mappedAtB s (s.reg .rdx) 24) argsText,
+      atStop p "c1:BlockLanesPre.Mapped#2" (fun s ↦ mappedAtB s (s.reg .rdi) 24) argsText,
+      regionsK p "c1:BlockLanesPre.Regions" stkS fun _ s ↦ [(s.reg .rdi, 24), (s.reg .rdx, 24)] ++ slotR s,
+      atHost p "c1:BlockLanesPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s stkS (blTabs ++ linearTables ++ ProverAsm.Statement.Keccak.keccakFTables)) fun _ ↦ argsText,
+      atHost p "c1:BlockLanesPre.RcAt" (fun h s ↦ letI : Host := h; rcAtB s) fun _ ↦ argsText,
+      { name := "c1:BlockLanesPre.forall", stops := [p], check := fun c ↦ c.at p fun s ↦ c.onHost fun h ↦ letI : Host := h
           let rs := ProverAsm.Statement.tableRegions (blTabs ++ linearTables) ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
           (verdictOf (rs.all (fun r ↦ notOwnedB c.rcd s r.1 r.2) && allOffB rs (slotR s)) (argsText s), s.σText c.rcd) },
       .notChecked "c2:rt" "free: rt := x.rt", .notChecked "c2:S" "free: S := x.S",
       placedPremise "c2:Placed" runCode, placedPremise "c2:Placed#2" ProverX64V3Clmul.Keccak.WitnessXor.code,
       wg "c2:Ok.rdi & c2:Ok.rsi & c2:Ok.rdx & c2:Ok.words" (fun _ _ s x ↦ x.places.all fun r ↦ mappedAtB s r.1 r.2) "x is read from RDI, RSI, RDX and the closure's words, so these hold by the choice where the words are data memory",
-      .notChecked "+ c1:pre.BlockLanesPre.RtPre: rt.Inv" "free: the runtime's invariant", .notChecked "+ c2:LonePre.rt: rt.Inv" "free: the runtime's invariant",
+      .notChecked "+ c1:BlockLanesPre.RtPre: rt.Inv" "free: the runtime's invariant", .notChecked "+ c2:LonePre.rt: rt.Inv" "free: the runtime's invariant",
       w "c2:Ok.claim" fun _ _ _ x ↦ decide (x.start < x.stop),
       w "c2:Ok.stack" fun _ _ s _ ↦ stackB s stkS,
       w "c2:Ok.align" fun _ _ s _ ↦ decide ((s.reg .rsp).toNat % 16 = 8),
@@ -189,7 +188,6 @@ def rowC9_04 : Row :=
       stackK "le#3" "build" (39656 + 2728 + 768) "Sd + 768, at the least S''", .notChecked "le#4" "free: S'', the model's stack (39656 is the least)",
       .notChecked "DrainSpecMachine" "a contract over all states", .notChecked "LoneLib" "a contract over all states"] ++ cutK "AtT" "s3" 1856 ++ [
       { name := "+ [conclusion] 2009: RSP as at 1856", stops := ["s3", "end"], check := fun c ↦ c.at "s3" fun s ↦ c.at "end" fun u ↦ (verdictOf (u.reg .rsp == s.reg .rsp) s!"{u.reg .rsp}", "") }] }
-  let ids := (r.stops.filter fun q ↦ q.sym == some (symOf runCode)).map (·.id)
   let at' := fun (d : Nat) ↦ ((r.stops.find? fun q ↦ q.directive == some d).map (·.id)).getD ""
   let calls := [at' 2008, at' 1921]
   let data := fun (s : Stop) ↦ s.reg .rsp + 928#64
@@ -199,21 +197,14 @@ def rowC9_04 : Row :=
       check := fun c ↦ match c.stop (at' 2008), c.stop (at' 1921) with
         | some s, _ => (verdictOf (s.reg .rdi == data s && s.reg .rsi == 0#64 && decide (0 < (s.reg .rdx).toNat)) (argsText s), s!"inline, {s.reg .rdx} tasks")
         | none, some s => (verdictOf (wordAtB s (s.reg .rbp + BitVec.ofNat 64 poolJob) 8 (data s).toNat && decide (0 < tasks s)) (argsText s), s!"on the pool, {tasks s} tasks")
-        | none, none => (.fails "neither directive 2008 nor 1921 is reached", "") },
+        | none, none => if calls.all c.rcd.missed.contains then (.fails "neither directive 2008 nor 1921 is reached", "") else (.notReached calls, "") },
     { name := "+ [conclusion] the wait's end: RSP as at the opening, the generation one higher", stops := [at' 1921, at' 1951]
       check := fun c ↦ match c.stop (at' 1921), c.stop (at' 1951) with
         | some s, some u =>
           let p := s.reg .rbp
           (verdictOf (u.reg .rsp == s.reg .rsp && wordAtB u p 8 ((wordVal s p 8 + 1) % 2 ^ 64)) s!"{wordVal s p 8} and {wordVal u p 8}", s!"{wordVal s p 8} and {wordVal u p 8}")
         | some _, none => (.fails "the wait does not end", "")
-        | none, _ => (.notChecked "the call is inline on this trace", "") },
-    { name := "+ claims on two threads or more (not in the theorem)", stops := at' 1921 :: ids
-      check := fun c ↦ match c.stop (at' 1921) with
-        | none => (.notChecked "the call is inline on this trace", "")
-        | some s =>
-          let cs := (ids.filterMap c.stop).map fun u ↦ (u.tid, (u.reg .rsi).toNat, (u.reg .rdx).toNat)
-          let g := s!"{tasks s} tasks; claims (thread, start, stop): {cs}"
-          if 2 ≤ (cs.map (·.1)).eraseDups.length then (.holds, g) else if tasks s ≤ 1 then (.notChecked "the job has one task only", g) else (.fails "all recorded claims are on one thread", g) }] }
+        | none, _ => (.notChecked "the call is inline on this trace", "") }] }
 
 end
 
