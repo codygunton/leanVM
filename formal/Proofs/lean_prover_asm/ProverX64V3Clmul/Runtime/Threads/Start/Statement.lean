@@ -150,12 +150,17 @@ def nameCopy (nl : Nat) : Nat := min (nl - 1) 15
 id, name and the name's length, 40 bytes, not wrapping) the count and the `Thread`'s words at `tp + 16` mapped (the
 weak count is never read, and the others may change it), the name `np` (a `CString`: its length `nl` counts the
 `NUL`), whose first `nameCopy nl` bytes are mapped, and `tp` is 8-aligned (an `ArcInner`'s alignment: the count's
-`lock incq` and `lock decq` read it in one piece). The pool names its workers (`parallel-{id}`). -/
+`lock incq` and `lock decq` read it in one piece) and not `0`: `tp` is the heap pointer of the `Arc<Inner>` of a
+live `Thread` handle, a `NonNull` that `spawn_unchecked_`'s `Arc::new` made (an allocation that succeeded), so the
+pool's setup discharges it with the rest of `StartHandle`. The loop head reads the handle back as an
+`Option<Thread>` (`OnceLock::initialize`'s closure), whose `None` is `0`. The pool names its workers
+(`parallel-{id}`). -/
 structure StartHandle (d : DataMem) (tp np : BitVec 64) (nl : Nat) : Prop where
   cnt : Mapped d tp 8
   words : Mapped d (tp + 16#64) 24
   arcNoWrap : NoWrap tp 40
   align : tp.toNat % 8 = 0
+  nz : tp ≠ 0
   name : WordAt d (tp + 24#64) 8 np.toNat
   len : WordAt d (tp + 32#64) 8 nl
   pos : 1 ≤ nl
@@ -191,7 +196,7 @@ inductive StartEnd [Host] (lib : Int64 → Prop) (sp tb p wp t : BitVec 64) (x0 
       (rbp : reg st.data .rbp = (Kraken.label! "__errno_location").toBitVec)
       (df : st.data.df = false)
       (w16 : WordAt st.data.dmem (sp - 376#64 + 16#64) 8 (blockOf tb (addrOf currentDtpoffLabel)).toNat)
-      (w56 : WordAt st.data.dmem (sp - 376#64 + 56#64) 8 (3 * num))
+      (w56 : WordAt st.data.dmem (sp - 376#64 + 56#64) 8 (3 * num % 2 ^ 64))
 
 /-- **The runtime's GOT slots that a worker's start reads**, beside `threadSyms`' (`ThreadImage`'s), which are not in
 `threadSyms`: `syscall` (the loop head's 48, `Once::call`'s futex calls), `memcpy` (`thread_start` 49), `free`

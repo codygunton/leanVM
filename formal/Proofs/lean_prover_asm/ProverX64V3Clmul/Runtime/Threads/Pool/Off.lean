@@ -2375,7 +2375,8 @@ theorem worker_off_start_to {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} 
     | ready code at_ rsp pool _ _ _ _ _ _ _ _ rbx rbp df w16 w56 =>
       rw [loop_placed_eq hp code] at at_
       have hR : WRegs sp cura q56 t'.st (Vw r i n₁) :=
-        ⟨rbx, rbp, df, by rw [hcura, ← hsp0]; exact w16, by rw [← hsp0, hq56]; exact w56⟩
+        ⟨rbx, rbp, df, by rw [hcura, ← hsp0]; exact w16, by
+          rw [← hsp0, hq56]; rwa [Nat.mod_eq_of_lt (hq56 ▸ q56.isLt)] at w56⟩
       have h0 : SPos k r i sp p cura q56 F n₁ := .l51 t' ht' hr' ⟨at_, rsp.trans hsp0, pool⟩ hR
       have hb1 : ¬ Back k r i n₁ := fun ⟨t'', ht'', hbp⟩ ↦ by
         rw [ht'] at ht''; cases ht''
@@ -2452,7 +2453,8 @@ theorem start_words {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp p cu
     have hx1 : XAt r i cura cv n₁ :=
       xat_of hcv (by rw [hcura]; exact current) hcnt (by omega) (by omega)
     have hR : WRegs sp cura q56 t'.st (Vw r i n₁) :=
-      ⟨rbx, rbp, df, by rw [hcura, ← hsp0]; exact w16, by rw [← hsp0, hq56]; exact w56⟩
+      ⟨rbx, rbp, df, by rw [hcura, ← hsp0]; exact w16, by
+        rw [← hsp0, hq56]; rwa [Nat.mod_eq_of_lt (hq56 ▸ q56.isLt)] at w56⟩
     -- from the start's end the worker writes only its loop frame
     have h0 : SPos k r i sp p cura q56 (fun q ↦ ¬ InRange (wframe sp) 80 q) n₁ :=
       .l51 t' ht' hr' ⟨at_, rsp.trans hsp0, pool⟩ hR

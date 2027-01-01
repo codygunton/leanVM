@@ -135,7 +135,7 @@ def readyB [Kraken.Labels] (s0 s : Stop) : List (String × Bool) :=
     ("rbx", s.reg .rbx == (Kraken.label! "syscall").toBitVec),
     ("rbp", s.reg .rbp == (Kraken.label! "__errno_location").toBitVec), ("df", dfB s),
     ("w16", wordAtB s (s0.reg .rsp - 376#64 + 16#64) 8 (tb + addrOf currentDtpoffLabel).toNat),
-    ("w56", wordAtB s (s0.reg .rsp - 376#64 + 56#64) 8 (3 * num))]
+    ("w56", wordAtB s (s0.reg .rsp - 376#64 + 56#64) 8 (3 * num % 2 ^ 64))]
 
 end
 
@@ -181,7 +181,7 @@ def startEntryB [Host] (s : Stop) : List (String × Bool) :=
     ("roMapped", (threadTlsIndexes.all fun l ↦ mappedAtB s (addrOf l) 16 && decide ((addrOf l).toNat + 16 ≤ 2 ^ 64)) &&
       mappedAtB s (addrOf startVtableLabel) 32 && decide ((addrOf startVtableLabel).toNat + 32 ≤ 2 ^ 64)),
     ("StartStack", startStackB s), ("StartTls", startTlsB s),
-    ("StartHandle", startHandleB s), ("StartRecord", startRecordB s),
+    ("StartHandle", startHandleB s), ("tpNonzero", tpOf s != 0), ("StartRecord", startRecordB s),
     ("count", mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8)),
     ("workers", mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8),
     ("DTORS", mappedAtB s (addrOf dtorsKeyLabel) 8),

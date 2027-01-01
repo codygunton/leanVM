@@ -161,6 +161,7 @@ theorem common_trX {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp 
       words := mp_tr h.handle.words (by decide) fun q hq ↦ hoff q (ko_words hq) (hX.words q hq)
       arcNoWrap := h.handle.arcNoWrap
       align := h.handle.align
+      nz := h.handle.nz
       name := wa_tr h.handle.name (by decide) fun q hq ↦
         have hw := in_sub2 (o := 16) (o' := 24) hq (by decide) (by decide) (by decide)
         hoff q (ko_words hw) (hX.words q hw)
