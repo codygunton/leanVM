@@ -50,6 +50,16 @@ def FillsRun [Host] (Stp : MachineState → Prop) (rt : Runtime) (S cd : Nat) (T
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ g, AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st') st
 
+/-- **The tables' fills with their stops named**: `FillsRun` for stops that refute the panics (`PanicOk`) but need
+not hold a failed allocation; the fills' callees' stops are in `Stp` by the supplier's contracts (`S4.fills_runP`). -/
+def FillsRunP [Host] (Stp : MachineState → Prop) (rt : Runtime) (S cd : Nat) (T : Nat) (pool wp cell tb : BitVec 64)
+    (sc : Scratches) : Prop :=
+  ∀ rt₀ Q σ0 a m0 st, (∃ κ, a.mem.len = 2 ^ κ) → TausFit a.layout → PanicOk Stp a → a.LanesHeld →
+    BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0 →
+      At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st →
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+      ∃ g, AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st') st
+
 /-- **The code that the build's fragment runs**: `prove_execution`'s at `cd`, and the jobs' closures. -/
 structure BuildCode [Host] (cd kt kj kR kL kLin kc km : Nat) : Prop where
   main : Placed code cd

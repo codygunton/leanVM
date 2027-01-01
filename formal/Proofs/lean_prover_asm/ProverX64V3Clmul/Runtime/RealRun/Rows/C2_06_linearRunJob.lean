@@ -88,12 +88,30 @@ def linRunSym : String := "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCNvNtCsgcXrHL
 def linBuild : String := s!"{linProveSym}@118"
 def linJob : String := s!"{linRunSym}@0=<{linBuild}"
 
+/-- The state `s` of the text: `prove_execution`'s state after the head of the dispatch, before the job is run: at directive 1892 (the test of `POOL`, two threads or more) or at 2003 (the inline call), the first arrival after the build's entry on the same thread. -/
+def linTest : String := "lin_test1892"
+def linTest2 : String := "lin_test2003"
+
+/-- `HoleUnmapped s.dmem` at the state after the head, whichever of the two places the run reaches (`head_run`: "1892 or 2003"): it fails if it fails at one that the run reached, holds if it holds at one, is `not reached` if the run reached none. -/
+def linHoleK (name : String) : Premise :=
+  { name, stops := [linTest, linTest2], check := fun c ↦
+    let ids := [linTest, linTest2]
+    let rs := ids.map fun id ↦ c.at id fun s ↦ (verdictOf (fits s.dataRegions && holeB s) "a data region in the hole", "")
+    match rs.find? fun r ↦ match r.1 with | .fails _ => true | _ => false with
+    | some r => r
+    | none =>
+      let held := (ids.zip rs).filterMap fun (id, r) ↦ if r.1 == .holds then some id else none
+      if held.isEmpty then (.notReached ids, "")
+      else (.holds, s!"s: prove_execution's state after the head; holds at {held}; the other of {ids} is not reached") }
+
 def rowC2_06_linearRunJob : Row where
   id := "C2.06:linearRunJob"
   thm := "Deployment.C2.Target.runJobClaims"
   work := ["C2.06:linearRunJob"]
   stops := [{ id := linBuild, sym := some linProveSym, directive := some 118 },
-    { id := linJob, sym := some linRunSym, directive := some 0, after := some linBuild }]
+    { id := linJob, sym := some linRunSym, directive := some 0, after := some linBuild },
+    { id := linTest, sym := some linProveSym, directive := some 1892, after := some linBuild, sameThread := true },
+    { id := linTest2, sym := some linProveSym, directive := some 2003, after := some linBuild, sameThread := true }]
   premises := [
       -- `Placed` [plain]: Placed code k
         -- `Placed.IsInfixAt` [plain]: IsInfixAt prog k
@@ -129,7 +147,7 @@ def rowC2_06_linearRunJob : Row where
       -- `DrainSpecMachine` [contract]: DrainSpecMachine rt Sd cell sc.off
       .notChecked "DrainSpecMachine" "a contract over all states",
       -- `HoleUnmapped` [plain]: HoleUnmapped s.dmem
-      .notChecked "HoleUnmapped" "open: s is the dispatching function's state before the dispatch, which is no stop of this row",
+      linHoleK "HoleUnmapped",
       -- `byte:J` [plain]: e.J q
       .notChecked "byte:J" "free: q (bound by the claim's own ∀)",
       -- `reads:ClaimOf` [plain]: ClaimOf T (forEachJob runTrampoline e.data (addrOf runVtableLabel) e.nBlocks).tasks c

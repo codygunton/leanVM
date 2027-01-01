@@ -149,6 +149,20 @@ theorem done_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool 
       free_step hp h hS8 ht (hA'.imp (let ⟨σ2, h1, h2⟩ := hA'.p; ⟨wins, bP, l, ba, σ2, h1, (h2 221 (by decide)).trans
         h221⟩))
 
+/-- **A table**: its column count, its padding row, its fill; or a stop of `padding` (`PaddingS`) or of the fill. The
+build's own code here has no stop but its panics (`PanicOk`). -/
+theorem table_stepP (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hst : PanicOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
+    (hSp : Sp + 8 ≤ S) (hpad : PaddingS Stp rt Sp) (hτ : TausFit a.layout)
+    (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) (ht : t < 6)
+    (hA : AtT cd m0 (cH t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (HeadS m0)) g st) :
+    Eventually (step1 Host.exe) (fun s ↦ NextS none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) s ∨ Stp s) st :=
+  (count_step hp h (by omega) hnc ht hA).bind fun _ ⟨_, hA⟩ ↦
+    (pad_stepS hp h hSp hpad ht hA).bind fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦
+      (fill_step hp h hst hτ hSf hfs ht hA).bind fun _ hx ↦ hx.elim
+        (fun ⟨_, hA⟩ ↦ (done_step hp h hSr hfree ht hA).mono fun _ ↦ .inl) fun hx ↦ .done _ (.inr hx))
+      fun hx ↦ .done _ (.inr hx)
+
 /-- **A table**: its column count, its padding row, its fill; or a stop of `padding` or of the fill. -/
 theorem table_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hst : StopOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
@@ -156,16 +170,12 @@ theorem table_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool
     (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) (ht : t < 6)
     (hA : AtT cd m0 (cH t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (HeadS m0)) g st) :
     Eventually (step1 Host.exe) (fun s ↦ NextS none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) s ∨ Stp s) st :=
-  (count_step hp h (by omega) hnc ht hA).bind fun _ ⟨_, hA⟩ ↦
-    (pad_step hp h hst.fail hSp hpad ht hA).bind fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦
-      (fill_step hp h hst hτ hSf hfs ht hA).bind fun _ hx ↦ hx.elim
-        (fun ⟨_, hA⟩ ↦ (done_step hp h hSr hfree ht hA).mono fun _ ↦ .inl) fun hx ↦ .done _ (.inr hx))
-      fun hx ↦ .done _ (.inr hx)
+  table_stepP hp h ⟨hst.panic⟩ hSr hSf hfree hnc hSp (.of_fail hst.fail hpad) hτ hfs ht hA
 
-/-- **The tables from `t` on.** -/
-theorem loop_tables (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
-    (hst : StopOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
-    (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (hτ : TausFit a.layout)
+/-- **The tables from `t` on**, the padding functions' stops in `Stp` (`PaddingS`). -/
+theorem loop_tablesP (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hst : PanicOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
+    (hSp : Sp + 8 ≤ S) (hpad : PaddingS Stp rt Sp) (hτ : TausFit a.layout)
     (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) : ∀ k t g st, t + k = 5 →
     AtT cd m0 (cH t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (HeadS m0)) g st →
     Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 c2126 (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6
@@ -175,18 +185,29 @@ theorem loop_tables (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T poo
   induction k with
   | zero =>
     intro t g st hk hA
-    refine (table_step hp h hst hSr hSf hfree hnc hSp hpad hτ hfs (by omega) hA).mono fun _ hx ↦ ?_
+    refine (table_stepP hp h hst hSr hSf hfree hnc hSp hpad hτ hfs (by omega) hA).mono fun _ hx ↦ ?_
     rcases hx with (⟨h5, -⟩ | ⟨h5, hx⟩) | hx
     · omega
     · subst h5; exact .inl hx
     · exact .inr hx
   | succ k ih =>
     intro t g st hk hA
-    refine (table_step hp h hst hSr hSf hfree hnc hSp hpad hτ hfs (by omega) hA).bind fun s hx ↦ ?_
+    refine (table_stepP hp h hst hSr hSf hfree hnc hSp hpad hτ hfs (by omega) hA).bind fun s hx ↦ ?_
     rcases hx with (⟨-, g', hx⟩ | ⟨h5, -⟩) | hx
     · exact ih (t + 1) g' s (by omega) hx
     · omega
     · exact .done _ (.inr hx)
+
+/-- **The tables from `t` on.** -/
+theorem loop_tables (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hst : StopOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
+    (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (hτ : TausFit a.layout)
+    (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) : ∀ k t g st, t + k = 5 →
+    AtT cd m0 (cH t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (HeadS m0)) g st →
+    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 c2126 (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6
+        (freed1 a)
+      noS) g' s) ∨ Stp s) st :=
+  loop_tablesP hp h ⟨hst.panic⟩ hSr hSf hfree hnc hSp (.of_fail hst.fail hpad) hτ hfs
 
 omit [Host] in
 /-- **The model after the six fills.** -/
@@ -203,11 +224,12 @@ theorem back_of (hA : AtT cd m0 c2126 (PS4 none Q rt S σ0 T pool wp cell sc a c
   rw [fillsTo_six] at this
   exact this ▸ hx
 
-/-- **The tables' fills** (2009 to 2126): the back part's facts with the tables' columns, or a stop. -/
-theorem fills_run (hp : Placed code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr)
-    (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp)
+/-- **The tables' fills** (2009 to 2126): the back part's facts with the tables' columns, or a stop, the padding
+functions' stops in `Stp` (`PaddingS`). -/
+theorem fills_runP (hp : Placed code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr)
+    (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingS Stp rt Sp)
     (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) :
-    FillsRun Stp rt S cd T pool wp cell tb sc := by
+    FillsRunP Stp rt S cd T pool wp cell tb sc := by
   intro rt₀ Q σ0 a m0 st hκ hτ hst hL h hx
   have hS8 : 8 ≤ S := by omega
   have hmem : 0 < a.mem.len := by obtain ⟨κ, hκ⟩ := hκ; rw [hκ]; exact Nat.two_pow_pos κ
@@ -216,16 +238,24 @@ theorem fills_run (hp : Placed code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S
   refine (start_step hp h hSr hfree hA).bind fun s ⟨g, hA⟩ ↦ ?_
   refine (f1_step hp h hL hSr hfree hA).bind fun s ⟨g, hA⟩ ↦ ?_
   refine (f2_step hp h hS8 hA).bind fun s ⟨g, hA⟩ ↦ ?_
-  refine (loop_tables hp h hst hSr hSf hfree hnc hSp hpad hτ hfs 5 0 g s rfl hA).mono fun s hx ↦ ?_
+  refine (loop_tablesP hp h hst hSr hSf hfree hnc hSp hpad hτ hfs 5 0 g s rfl hA).mono fun s hx ↦ ?_
   rcases hx with ⟨g, hA⟩ | hx
   swap
   · exact .inl hx
   exact .inr ⟨g, back_of hA⟩
 
-end
+/-- **The tables' fills** (2009 to 2126): the back part's facts with the tables' columns, or a stop. -/
+theorem fills_run (hp : Placed code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr)
+    (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp)
+    (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) :
+    FillsRun Stp rt S cd T pool wp cell tb sc := fun rt₀ Q σ0 a m0 st hκ hτ hst hL h hx ↦
+  fills_runP hp hSr hSf hfree hnc hSp (.of_fail hst.fail hpad) hfs rt₀ Q σ0 a m0 st hκ hτ ⟨hst.panic⟩ hL h hx
 
 end
 
+end
+
+#guard_axioms fills_runP
 #guard_axioms fills_run
 
 end ProverAsm.Layout.X64.Build.S4

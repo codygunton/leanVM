@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderComplete
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import ProverAsm.Contract.Commit.Merkle
+public import ProverAsm.Commit.X64.Complete.Cuts
 
 /-!
 # C5.03:complete: 
@@ -48,9 +49,9 @@ def rowC5_03_complete : Row :=
     premises := [
       placedPremise "Placed" (ProverX64V3Clmul.Commit.MerkleBuilderComplete.code),
       .notChecked "HashManySpec" "a contract over all states",
-      .notChecked "le" "open: fsz + hashManyStack S0 ≤ S",
+      atStop s_f "le" (fun _ ↦ decide (ProverAsm.Commit.X64.Complete.fsz + hashManyStack libStackW2 ≤ c503cS)) argsText s!"S0 = {libStackW2}, S = {c503cS}",
       atStop s_f "pre.CompletePre.StackOk" (fun s ↦ stackB s c503cS) fun s ↦ s!"rsp {s.reg .rsp}",
-      dfK s_f "pre.CompletePre.df",
+      dfK s_f "pre.CompletePre.DataRule",
       builderAtK s_f "pre.CompletePre.BuilderAt" (·.reg .rdi),
       atStop s_f "pre.CompletePre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rdi)) (builderBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
       builderPK s_f "pre.CompletePre.NodesBound" (·.reg .rdi) fun _ v ↦ nodesBoundB v.st,
