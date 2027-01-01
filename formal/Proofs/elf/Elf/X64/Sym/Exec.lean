@@ -357,19 +357,20 @@ def indexSym (S : SState) : Option AddrIndex → Option Sym
 /-- An address operand (`AddrExpr.interp`, 64-bit addresses): a RIP-relative label with an
 optional displacement, or a base register plus a scaled index plus a constant. -/
 def addr (S : SState) (a : AddrExpr) : Option Sym :=
-  match a.disp with
+  let ⟨base, idx, disp⟩ := a
+  match disp with
   | .sub (.label l) .after_current_instruction =>
-    match a.base, a.idx with
+    match base, idx with
     | some .rip, none => some (.label l)
     | _, _ => none
   | .sub (.add (.label l) (.int64 d)) .after_current_instruction =>
-    match a.base, a.idx with
+    match base, idx with
     | some .rip, none => some (mkAdd64 (.label l) (.lit d.toBitVec.toNat))
     | _, _ => none
   | c => do
     let d ← constSym c
-    let b ← S.baseSym a.base
-    let i ← S.indexSym a.idx
+    let b ← S.baseSym base
+    let i ← S.indexSym idx
     some (mkAdd64 (mkAdd64 b i) d)
 
 /-- The region and offset an address is by itself: an alias, a region pointer, a label at a
