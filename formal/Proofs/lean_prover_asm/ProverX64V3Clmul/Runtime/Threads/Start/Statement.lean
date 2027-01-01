@@ -226,6 +226,44 @@ def StartPlace [Host] (lib : Int64 → Prop) (pc : Int64) : Prop :=
   lib pc ∨ CodePc pc ∨
     ∃ k j, Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code k ∧ HeadPath j ∧ pc = Host.addrOf (k + j)
 
+/-- `thread_start`'s entry, where `pthread_create` starts a worker. -/
+def threadStartLabel : Label :=
+  "_RNvNvMs0_NtNtNtCs8ZKwes1zzDd_3std3sys6thread4unixNtB7_6Thread3new12thread_start"
+
+/-- **What holds of the view at every place of a worker's start**: the image's words (`ThreadImage`, `syscall`'s GOT
+slot), the start's stack and thread-locals mapped (`StartStack`, `StartTls`), the handle (`StartHandle`) and the
+workers' array at `p`. -/
+structure StartCommon [Host] (rt : Runtime) (sp tb tp p wp np : BitVec 64) (nl : Nat) (d : DataMem) : Prop where
+  image : ThreadImage d
+  sys : WordAt d (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat
+  stack : StartStack d rt sp
+  tlsMap : StartTls d tb
+  handle : StartHandle d tp np nl
+  workers : WordAt d (p + BitVec.ofNat 64 poolWorkers) 8 wp.toNat
+
+/-- **A worker in its start, at the place of stage `j`** (the state `st`, its view `d`): what holds of a worker
+there, place by place, so that a worker caught mid-start (at an opening of the pool) is described and `StartSafe`
+goes on from it. `sp` is RSP at `thread_start`'s entry, `tb` the thread's block of thread-local storage, `box`, `tp`,
+`dp`, `p`, `wp`, `np`, `num`, `nl` as `StartSafe`'s; `c` is the count's references that the other threads hold (the
+handle's strong count on `d` is the thread's own references plus `c`). One constructor for each place the start's
+proof passes through (`start_safe`'s invariant), its stage `j` growing along the start:
+
+Every stage has `StartCommon`; `entry` (stage `0`) is `thread_start`'s entry, RSP `sp`, RDI the box, with the box
+(`StartBox`), the thread-locals of a new thread (`FreshTls`), the worker's record as the pool made it
+(`StartRecord`) and the count `1 + c` (the box's reference). -/
+inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) :
+    Nat → MachineState → DataMem → Prop
+  | entry {st : MachineState} {d : DataMem} (common : StartCommon rt sp tb tp p wp np nl d)
+      (pc : st.pc = Kraken.label! threadStartLabel) (rsp : rspOf st.data = sp) (rdi : reg st.data .rdi = box)
+      (boxW : StartBox d box tp dp p num) (tls : FreshTls d tb) (record : StartRecord d p wp num)
+      (count : WordAt d tp 8 (1 + c)) :
+      StartAt rt sp tb box tp dp p wp np num nl c 0 st d
+
+/-- **A worker in its start, at one of its places** (`StartAt` of some stage). -/
+def StartMid [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) (st : MachineState)
+    (d : DataMem) : Prop :=
+  ∃ j, StartAt rt sp tb box tp dp p wp np num nl c j st d
+
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
@@ -255,39 +293,26 @@ variable (lib Call Spawn) in
 library's states from which the thread's calls start `Lg`, the rely `R` of the thread's view and what it writes not `F`:
 as `DrainEnds`, it holds of a library that owns none of the threads' own bytes (`OwnApart`, `ThreadsOwn L`), with `L`
 tied to the real threads (`ThreadsAt`) and the library's calls meeting their contracts at `L`'s `errno` offset
-(`LibModel`). In every run, a thread `i` that stands at `thread_start`'s
-entry at `n` (its block `tb`, RSP `sp`, RDI the box `box`), its stack and thread-locals in `L`'s (`StartStackIn`,
+(`LibModel`). In every run, a thread `i` that stands at `n` at a place of its start (`StartMid`, on its view: its
+entry, RSP `sp` and RDI the box `box` there, is one), its stack and thread-locals in `L`'s (`StartStackIn`,
 `StartTlsIn`), std's `DTORS` key 8-aligned (the image's alignment, `LinkOk.align` at the pool's setup: its loads read it
-in one piece), with the box (`StartBox`), its thread-locals (`FreshTls`), the image's words (`ThreadImage`, and
-`syscall`'s GOT slot holding its address, which `threadSyms` lacks: the loader's GOT at the pool's setup), its
-stack and thread-locals mapped (`StartStack`, `StartTls`), the handle's name (`StartHandle`) and the worker's record
-(`StartRecord`) on its view, the handle's strong count `x0 + 1` (`x0 + 3 < 2 ^ 63`),
+in one piece), the others holding `o n ≤ x0` of the handle's references (`x0 + 3 < 2 ^ 63`),
 the others keeping `R` on its view from `n` to `M` (`KeepOn`; `R` as `StartHyp` asks, keeping `StartKept` and
-allowing the thread's writes `StartWr`, which hold no byte of `F`) and holding `x0` of the count's references, dropping
-them only (`CountOn`), the library's state in `Lg` at each moment, is at `StartSafeAt` at `M`. -/
+allowing the thread's writes `StartWr`, which hold no byte of `F`) and dropping their references only (`CountOn`), the
+library's state in `Lg` at each moment, is at `StartSafeAt` at `M`. -/
 def StartSafe (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (Lg : G → Prop)
     (R : DataMem → DataMem → Prop) (F : BitVec 64 → Prop) : Prop :=
   ThreadsAt lib Call Spawn L S0 → LibModel rt Call L.errnoOff → OwnApart Call (ThreadsOwn L) →
   ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → r.Fair → (∀ k, Lg (r.s k).lib) →
-  ∀ i n M (t0 : Thr MachineState) (box tp dp p wp np : BitVec 64) (x0 num nl : Nat) (o : Nat → Nat), n ≤ M →
+  ∀ i n M (t0 : Thr MachineState) (sp box tp dp p wp np : BitVec 64) (x0 num nl : Nat) (o : Nat → Nat), n ≤ M →
     StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num) →
     (∀ q, StartWr L i box tp wp num q → ¬ F q) → x0 + 3 < 2 ^ 63 → (addrOf dtorsKeyLabel).toNat % 8 = 0 →
     (r.s n).thr i = some t0 → t0.mode = .run →
-    t0.st.pc = Kraken.label! "_RNvNvMs0_NtNtNtCs8ZKwes1zzDd_3std3sys6thread4unixNtB7_6Thread3new12thread_start" →
-    reg t0.st.data .rdi = box →
-    StartStackIn L i rt (rspOf t0.st.data) → StartTlsIn L i t0.tb →
-    StartBox ((r.s n).view (arch lib Call Spawn) i) box tp dp p num →
-    FreshTls ((r.s n).view (arch lib Call Spawn) i) t0.tb →
-    ThreadImage ((r.s n).view (arch lib Call Spawn) i) →
-    WordAt ((r.s n).view (arch lib Call Spawn) i) (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat →
-    StartStack ((r.s n).view (arch lib Call Spawn) i) rt (rspOf t0.st.data) →
-    StartTls ((r.s n).view (arch lib Call Spawn) i) t0.tb →
-    StartHandle ((r.s n).view (arch lib Call Spawn) i) tp np nl →
-    StartRecord ((r.s n).view (arch lib Call Spawn) i) p wp num →
-    WordAt ((r.s n).view (arch lib Call Spawn) i) tp 8 (x0 + 1) →
-    WordAt ((r.s n).view (arch lib Call Spawn) i) (p + BitVec.ofNat 64 poolWorkers) 8 wp.toNat →
-    Lift.KeepOn r i F R n n M → o n = x0 → CountOn r i F tp o n M →
-    StartSafeAt r i n F (rspOf t0.st.data) t0.tb p wp tp x0 num M
+    StartStackIn L i rt sp → StartTlsIn L i t0.tb →
+    StartMid rt sp t0.tb box tp dp p wp np num nl (o n) (view t0.st ((r.s n).view (arch lib Call Spawn) i))
+      ((r.s n).view (arch lib Call Spawn) i) →
+    Lift.KeepOn r i F R n n M → o n ≤ x0 → CountOn r i F tp o n M →
+    StartSafeAt r i n F sp t0.tb p wp tp x0 num M
 
 end
 

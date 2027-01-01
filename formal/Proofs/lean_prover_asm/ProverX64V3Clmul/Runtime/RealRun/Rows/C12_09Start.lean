@@ -169,30 +169,26 @@ def startStops (nth : Nat) : List StopReq :=
     { id := s!"loop@51=<thread_start#{nth}", sym := some loopFnLabel, directive := some 51,
       after := some s!"thread_start#{nth}", sameThread := true }]
 
+/-- `StartMid.entry`'s facts at the entry `s` (its `pc` the stop's, RDI the box by `boxOf`), each with its name. -/
+def startEntryB [Host] (s : Stop) : List (String × Bool) :=
+  [("StartBox", startBoxB s), ("FreshTls", freshTlsB s), ("ThreadImage", threadImageB s),
+    ("syscall", slotBoundB s "syscall"), ("StartStack", startStackB s), ("StartTls", startTlsB s),
+    ("StartHandle", startHandleB s), ("StartRecord", startRecordB s),
+    ("count", mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8)),
+    ("workers", mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8)]
+
 /-- The premises at the entry `e`, and the `ready` checks at `g`. -/
 def startChecks (e g : String) : List Premise :=
-  [atHost e "StartBox" (fun h s ↦ letI : Host := h; startBoxB s)
-      (fun _ s ↦ s!"box {(boxOf s).toNat}, data {(dpOf s).toNat}")
-      "box = RDI, tp dp p num wp x0 read from the box, the closure and the pool",
-    atHost e "FreshTls" (fun h s ↦ letI : Host := h; freshTlsB s) (fun _ s ↦ s!"tb {(startTb s).toNat}") "tb = FS base",
-    atHost e "ThreadImage" (fun h s ↦ letI : Host := h; threadImageB s) (fun _ _ ↦ "a slot, vtable or index word"),
-    atStop e "StartStack" startStackB (fun s ↦ s!"sp {(s.reg .rsp).toNat}")
-      s!"rt.budget = {startBudget}, sp = RSP",
-    atHost e "StartTls" (fun h s ↦ letI : Host := h; startTlsB s) (fun _ s ↦ s!"tb {(startTb s).toNat}") "tb = FS base",
-    atStop e "StartHandle" startHandleB (fun s ↦ s!"np {(npOf s).toNat}, nl {nlOf s}")
-      "np, nl = the handle's words at 24 and 32",
-    atStop e "StartRecord" startRecordB (fun s ↦ s!"num {numOf s}, wp {(wpOf s).toNat}")
-      "p wp num read from the closure and the pool",
+  [{ name := "StartMid", stops := [e],
+      check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
+        let r := startEntryB s
+        (verdictOf (r.all (·.2)) s!"fails: {(r.filter (!·.2)).map (·.1)}",
+          s!"StartMid.entry: box {(boxOf s).toNat} = RDI, tb {(startTb s).toNat} = FS base, sp = RSP, " ++
+            s!"rt.budget = {startBudget}, c = the word at tp less 1") },
     atStop e "lt" (fun s ↦ mappedAtB s (tpOf s) 8 && decide (wordVal s (tpOf s) 8 + 2 < 2 ^ 63))
       (fun s ↦ s!"count {wordVal s (tpOf s) 8}") "x0 + 1 = the word at tp",
     atHost e "eq_hMod" (fun h _ ↦ letI : Host := h; (addrOf dtorsKeyLabel).toNat % 8 == 0)
       (fun h _ ↦ letI : Host := h; s!"DTORS {(addrOf dtorsKeyLabel).toNat}") "std's DTORS key",
-    atHost e "WordAt" (fun h s ↦ letI : Host := h; slotBoundB s "syscall")
-      (fun _ _ ↦ "syscall's GOT slot") "the slot holds syscall's address",
-    atStop e "WordAt#2" (fun s ↦ mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8))
-      (fun s ↦ s!"tp {(tpOf s).toNat}") "x0 + 1 = the word at tp",
-    atStop e "WordAt#3" (fun s ↦ mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8)
-      (fun s ↦ s!"p {(poolOf s).toNat}") "wp = the word at p + 576",
     { name := "+ ready: StartEnd.ready at the first generation load", stops := [e, g]
       check := fun c ↦ c.at e fun s0 ↦ c.at g fun s ↦ c.onHost fun h ↦ letI : Host := h
         let r := readyB s0 s
@@ -225,10 +221,8 @@ def rowC12_09Start : Row where
       .notChecked "StartTlsIn" "free: L (the layout's blocks of thread-local storage), discharged at the pool's setup",
       .notChecked "thr" "a statement on the model: the thread's slot in the system's state",
       .notChecked "mode" "a statement on the model: the thread's mode",
-      atStop "thread_start#1" "pc" (fun _ ↦ true) (fun _ ↦ "") "the stop is thread_start's entry",
-      atStop "thread_start#1" "reg" (fun _ ↦ true) (fun s ↦ s!"{(boxOf s).toNat}") "box = RDI",
       .notChecked "KeepOn" "a statement on the model: the other threads' moves over the run",
-      .notChecked "eq_o" "free: o (the other threads' references at n are x0)",
+      .notChecked "le#2" "free: o (the other threads' references at n, at most x0)",
       .notChecked "CountOn" "a statement on the model: the other threads' moves on the count, discharged at the pool's setup"] ++
     startChecks "thread_start#1" "loop@51=<thread_start#1" ++
     (startChecks "thread_start#7" "loop@51=<thread_start#7").map fun p ↦
