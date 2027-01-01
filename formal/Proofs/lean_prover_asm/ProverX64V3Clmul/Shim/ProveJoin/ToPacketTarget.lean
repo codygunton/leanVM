@@ -245,7 +245,7 @@ theorem prove_to_buildEnd_each {R : BitVec 64 → Prop} {S Sc k ks ke : Nat} {t 
     (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     -- The library and the stacks.
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell tlsOff) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
-    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hrule : CallRule b.m0)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input, and the reference witness.
     (I : LegalCall b x R tb cell tlsOff M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) (hW : witness? x.prog x.input ex = some W)
@@ -254,7 +254,7 @@ theorem prove_to_buildEnd_each {R : BitVec 64 → Prop} {S Sc k ks ke : Nat} {t 
     (hmask : ProverAsm.Runtime.Hrk.PathMaskAt b.m0.dmem) :
     (∃ i σ T pool wp sc msg p len w, AtBuildEnd cd b.rt (execStack b + 8) σ T pool wp tb tlsOff sc msg x W p len w (r i)) ∨
       EarlierEnd md C₀ b tb tlsOff cd M t x V e r := by
-  rcases ProverAsm.Wave0.Build.buildEach (C₀ := C₀) hmd hl hm hp hcd hpl hks hke L.toBuildRunLink E hlk hxo hT0 B hge h1 h2 h3 hrule I hMx hv hρ hex Rp hparts hr h0 hL hmask with
+  rcases ProverAsm.Wave0.Build.buildEach (C₀ := C₀) hmd hl hm hp hcd hpl hks hke L.toBuildRunLink E hlk hxo hT0 B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hρ hex Rp hparts hr h0 hL hmask with
     (⟨i0, i1, σ, M', hold, a, -, h, -⟩ | ⟨-, ⟨i, h⟩ | ⟨i, program, m1, y, es, a1, a2, h⟩ | ⟨i, h, -⟩⟩) | ⟨-, i, h⟩
   · obtain ⟨i, hi, h' | ⟨σ', T, pool, wp, sc, msg, p, len, hb⟩⟩ := BuildStart.to_buildEnd h hr hl hm hcd B L.claim hW
     · exact .inr (.build hi h.2.1 h')
