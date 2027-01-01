@@ -316,8 +316,8 @@ def threadStartLabel : Label :=
   "_RNvNvMs0_NtNtNtCs8ZKwes1zzDd_3std3sys6thread4unixNtB7_6Thread3new12thread_start"
 
 /-- **What holds of the view at every place of a worker's start**: the image's words (`ThreadImage`, `syscall`'s GOT
-slot), the start's stack and thread-locals mapped (`StartStack`, `StartTls`), the handle (`StartHandle`) and the
-workers' array at `p`. -/
+slot), the start's stack and thread-locals mapped (`StartStack`, `StartTls`), the handle (`StartHandle`), the
+workers' array at `p` and std's `DTORS` key mapped (in `.bss`; its loads at 24 and 86 read it). -/
 structure StartCommon [Host] (rt : Runtime) (sp tb tp p wp np : BitVec 64) (nl : Nat) (d : DataMem) : Prop where
   image : ThreadImage d
   sys : WordAt d (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat
@@ -325,6 +325,7 @@ structure StartCommon [Host] (rt : Runtime) (sp tb tp p wp np : BitVec 64) (nl :
   tlsMap : StartTls d tb
   handle : StartHandle d tp np nl
   workers : WordAt d (p + BitVec.ofNat 64 poolWorkers) 8 wp.toNat
+  dtors : Mapped d (addrOf dtorsKeyLabel) 8
 
 /-- **A worker in its start, at the place of stage `j`** (the state `st`, its view `d`): what holds of a worker
 there, place by place, so that a worker caught mid-start (at an opening of the pool) is described and `StartSafe`
@@ -350,7 +351,10 @@ stage has `StartCommon`; the stages so far:
 - `at85` (stage `4`): at the id's store (85, `ID` still `0`), R14 the block, RAX `ID`'s address, the rest as at
   `at15`;
 - `at86` (stage `5`): after the id's store, at `DTORS`' load (86), of the fresh thread-locals `SPAWN_HOOKS` only
-  (`HooksTls`), the rest as at `at85` but RAX. -/
+  (`HooksTls`), the rest as at `at85` but RAX;
+- `at87` (stage `6`): after `DTORS`' load (87), RDI the key it read, which the view `d` holds in `DTORS` (the key at
+  this moment: another thread may set a `DTORS` that was `0`, and keeps one that is set, `StartHyp.dtors`), the rest
+  as at `at86`. -/
 inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) :
     Nat → MachineState → DataMem → Prop
   | entry {st : MachineState} {d : DataMem} (common : StartCommon rt sp tb tp p wp np nl st.data.dmem)
@@ -396,6 +400,14 @@ inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (n
       (df : st.data.df = false) (boxW : StartBox st.data.dmem box tp dp p num) (hooks : HooksTls st.data.dmem tb)
       (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (2 + c)) :
       StartAt rt sp tb box tp dp p wp np num nl c 5 st d
+  | at87 {st : MachineState} {d : DataMem} {k : Nat} (code : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
+      (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (k + 87))
+      (rsp : rspOf st.data = sp - 80#64 + 8#64) (rbp : reg st.data .rbp = sp - 80#64 + 72#64)
+      (rbx : reg st.data .rbx = box) (r14 : reg st.data .r14 = tb) (r15 : reg st.data .r15 = tp)
+      (df : st.data.df = false) (boxW : StartBox st.data.dmem box tp dp p num) (hooks : HooksTls st.data.dmem tb)
+      (record : StartRecord st.data.dmem p wp num)
+      (key : WordAt d (addrOf dtorsKeyLabel) 8 (reg st.data .rdi).toNat) (count : WordAt d tp 8 (2 + c)) :
+      StartAt rt sp tb box tp dp p wp np num nl c 6 st d
 
 /-- **A worker in its start, at one of its places** (`StartAt` of some stage). -/
 def StartMid [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) (st : MachineState)

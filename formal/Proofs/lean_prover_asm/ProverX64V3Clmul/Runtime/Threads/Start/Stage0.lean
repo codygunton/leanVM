@@ -54,6 +54,25 @@ theorem off_img {q : BitVec 64} (h : StartImage q) : StartOff L i box tp dp p wp
 theorem off_tp {q : BitVec 64} (h : InRange tp 40 q) : StartOff L i box tp dp p wp np nl num q :=
   .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))
 
+theorem off_dtors {q : BitVec 64} (h : InRange (addrOf dtorsKeyLabel) 8 q) :
+    StartOff L i box tp dp p wp np nl num q :=
+  .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h)))))))))
+
+/-- **`DTORS`' 8 bytes are apart from the thread-local words, the `errno` word and the handle's `ArcInner`**
+(`StartWordsApart.blocks`). -/
+theorem dtors_apart (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
+    (∀ w ∈ startTlsWords, ∀ q, InRange (blockOf tb (addrOf w.1)) w.2 q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) ∧
+    (∀ q, InRange (addrOf dtorsKeyLabel) 8 q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q) ∧
+    (∀ q, InRange (addrOf dtorsKeyLabel) 8 q → ¬ InRange tp 40 q) := by
+  have hb := hw.blocks
+  unfold startBlocks at hb
+  have h0 := (List.pairwise_cons.1 hb).1
+  have h2 := (List.pairwise_cons.1 (List.pairwise_cons.1 (List.pairwise_cons.1 hb).2).2).1
+  refine ⟨fun w hw' q hq ↦ h0 _ (List.mem_cons_of_mem _ List.mem_cons_self) _ (List.mem_map_of_mem hw') _
+      List.mem_cons_self q hq,
+    fun q hq ↦ h2 _ List.mem_cons_self _ List.mem_cons_self _ List.mem_cons_self q hq,
+    fun q hq ↦ h2 _ (List.mem_cons_of_mem _ List.mem_cons_self) _ List.mem_cons_self _ List.mem_cons_self q hq⟩
+
 theorem ko_img {q : BitVec 64} (h : StartImage q) : KO L i box tp dp p wp np nl num q :=
   ⟨.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h)))))))), off_img h⟩
 
@@ -86,7 +105,8 @@ theorem ko_np {q : BitVec 64} (h : InRange np (nameCopy nl) q) : KO L i box tp d
 
 /-- **The regions of a stage's facts off bytes `X`** (the start's thread-local words, the box, the closure's data,
 the workers' array and its length, the record's words, the handle's words at `tp + 16`, the name's copied bytes and
-the image's words; the thread-local words are taken word by word, `common_trX`'s `htm` and `fresh_trX`'s `hXt`):
+the image's words; the thread-local words are taken word by word, `common_trX`'s `htm` and `fresh_trX`'s `hXt`;
+`DTORS`, not kept, is taken apart, `common_trX`'s `hD`):
 where a step may change bytes of `X` too (a library call's `errno` word, a thread-local word's store), the facts are
 carried if none of their regions meets `X` (`factsOff_none`: nothing to avoid). -/
 structure FactsOff (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
@@ -110,11 +130,11 @@ variable {X : BitVec 64 → Prop} (hX : FactsOff L i box tp dp p wp np nl num X)
 include hX hoff
 
 /-- The facts of every place carried to `d'`, which keeps the kept bytes off the stack and off `X` (`hoff`), holds
-the stack mapped (`hmap`), the count's word mapped (`hcnt`: it is not kept) and the thread-local words mapped
-(`htm`). -/
+the stack mapped (`hmap`), the count's word and `DTORS` mapped (`hcnt`, `hD`: they are not kept) and the
+thread-local words mapped (`htm`). -/
 theorem common_trX {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp p wp np nl d)
     (htm : ∀ w ∈ startTlsWords, Mapped d' (blockOf tb (addrOf w.1)) w.2) (hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8))
-    (hcnt : Mapped d' tp 8) :
+    (hcnt : Mapped d' tp 8) (hD : Mapped d' (addrOf dtorsKeyLabel) 8) :
     StartCommon rt sp tb tp p wp np nl d' where
   image := ⟨fun l hl ↦ wa_tr (h.image.1 l hl) (by decide) fun q hq ↦
       hoff q (ko_img (.inl ⟨l, hl, hq⟩)) (hX.image q (.inl ⟨l, hl, hq⟩)),
@@ -148,6 +168,7 @@ theorem common_trX {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp 
   workers := wa_tr h.workers (by decide) fun q hq ↦
     have hw := in_wide hq (by decide)
     hoff q (ko_workers hw) (hX.workers q hw)
+  dtors := hD
 
 theorem box_trX (h : StartBox d box tp dp p num) : StartBox d' box tp dp p num where
   handle := wa_tr h.handle (by decide) fun q hq ↦
@@ -198,14 +219,14 @@ variable (hoff : ∀ q, KO L i box tp dp p wp np nl num q → d'.get? q = d.get?
 include hoff
 
 /-- The facts of every place carried to `d'`, which keeps the kept bytes off the stack (`hoff`), holds the stack
-mapped (`hmap`) and the count's word mapped (`hcnt`: it is not kept). -/
+mapped (`hmap`) and the count's word and `DTORS` mapped (`hcnt`, `hD`: they are not kept). -/
 theorem common_tr {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp p wp np nl d)
     (htls : StartTlsIn L i tb) (hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8))
-    (hcnt : Mapped d' tp 8) :
+    (hcnt : Mapped d' tp 8) (hD : Mapped d' (addrOf dtorsKeyLabel) 8) :
     StartCommon rt sp tb tp p wp np nl d' :=
   common_trX factsOff_none (fun q hq _ ↦ hoff q hq) h (fun w hw ↦ mp_tr (h.tlsMap w hw).1
     (by have := (h.tlsMap w hw).2; unfold NoWrap at this; omega) fun q hq ↦ hoff q (ko_tls (htls w hw q hq)))
-    hmap hcnt
+    hmap hcnt hD
 
 theorem box_tr (h : StartBox d box tp dp p num) : StartBox d' box tp dp p num :=
   box_trX factsOff_none (fun q hq _ ↦ hoff q hq) h
@@ -284,7 +305,10 @@ theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
       (m' - m) (by omega)
     rw [show m + (m' - m) = m' by omega] at h
     exact h hp2.1.1.2.1 hq2
-  exact StartAt.at8 hpl (common_tr hoff common htls hmap' hcnt') hT.pc hT.rsp hT.rbp (hrdi.trans rdi) (hdf.trans df)
+  have hD' : Mapped s'.data.dmem (addrOf dtorsKeyLabel) 8 := mp_tr common.dtors (by decide) fun q hq ↦
+    hso q fun hf ↦ hap q (off_dtors hq) (hfr q hf)
+  exact StartAt.at8 hpl (common_tr hoff common htls hmap' hcnt' hD') hT.pc hT.rsp hT.rbp (hrdi.trans rdi)
+    (hdf.trans df)
     (box_tr hoff boxW) (fresh_tr hoff htls tls) (record_tr hoff record) hcount
 
 end

@@ -80,7 +80,7 @@ step, as a run of the start's steps from places of the start; they read within `
 may read) the thread's stack, the box or its `errno` word (`StartNoRead`'s bytes), and keep every byte outside the
 call's stack and the `errno` word (`F₂`) but the library's. At the return (15): RSP as at the site, the callee-saved
 registers kept, DF clear, RAX the block plus the `tls_index`'s offset (the word at RDI plus 8 at the site), the
-thread's stack and the count still mapped, and every kept byte outside the call's stack and the `errno` word as at
+thread's stack, the count and `DTORS` still mapped, and every kept byte outside the call's stack and the `errno` word as at
 the site. The premise of `adv_at14`, until `PltJmp` lands. -/
 def TlsCallRun (tb : BitVec 64) (F : BitVec 64 → Prop) (R : DataMem → DataMem → Prop) (Lg : G → Prop)
     (L : PoolLayout) (i : Nat) (rt : Runtime) (box tp dp p wp np : BitVec 64) (nl num : Nat) (off : BitVec 64)
@@ -91,7 +91,8 @@ def TlsCallRun (tb : BitVec 64) (F : BitVec 64 → Prop) (R : DataMem → DataMe
     (fun st ↦ st.pc = Host.addrOf (k + 15) ∧ rspOf st.data = rspOf u.data ∧
       (∀ r, calleeSaved r = true → reg st.data r = reg u.data r) ∧ st.data.df = false ∧
       reg st.data .rax = tb + BitVec.ofNat 64 (wordOf u.data.dmem (reg u.data .rdi + 8#64) 8) ∧
-      (∀ q, StkOf L i q ∨ InRange tp 8 q → (u.data.dmem.get? q).isSome → (st.data.dmem.get? q).isSome) ∧
+      (∀ q, StkOf L i q ∨ InRange tp 8 q ∨ InRange (addrOf dtorsKeyLabel) 8 q → (u.data.dmem.get? q).isSome →
+        (st.data.dmem.get? q).isSome) ∧
       ∀ q, StartKept L i box tp dp p wp np nl num q → ¬ callStk u.data rt.budget q → ¬ InRange (tb + off) 4 q →
         st.data.dmem.get? q = u.data.dmem.get? q) u
 
@@ -156,7 +157,9 @@ theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
   have hmap3 : Mapped s1.data.dmem (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) := fun j hj ↦
     hmap1 _ (.inl (hstk _ (inRange_ofNat hj (by omega)))) (common.stack.mapped j hj)
   have hcnt3 : Mapped s1.data.dmem tp 8 := fun j hj ↦
-    hmap1 _ (.inr (inRange_ofNat hj (by decide))) (common.handle.cnt j hj)
+    hmap1 _ (.inr (.inl (inRange_ofNat hj (by decide)))) (common.handle.cnt j hj)
+  have hD3 : Mapped s1.data.dmem (addrOf dtorsKeyLabel) 8 := fun j hj ↦
+    hmap1 _ (.inr (.inr (inRange_ofNat hj (by decide)))) (common.dtors j hj)
   have hX := factsOff_errno hwa
   have hrax : reg s1.data .rax = (L.tls i).1 := by
     rw [hrax1, rdi]
@@ -167,7 +170,7 @@ theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
   have htm : ∀ w ∈ startTlsWords, Mapped s1.data.dmem (blockOf (L.tls i).1 (addrOf w.1)) w.2 := fun w hw ↦
     mp_tr (common.tlsMap w hw).1 (by have := (common.tlsMap w hw).2; unfold NoWrap at this; omega)
       fun q hq ↦ hoff q (ko_tls (htls w hw q hq)) (hXt w hw q hq)
-  exact StartAt.at15 hpl (common_trX hX hoff common htm hmap3 hcnt3) hpc1 (hrsp1.trans rsp)
+  exact StartAt.at15 hpl (common_trX hX hoff common htm hmap3 hcnt3 hD3) hpc1 (hrsp1.trans rsp)
     ((hsv1 .rbp rfl).trans rbp) ((hsv1 .rbx rfl).trans rbx) ((hsv1 .r15 rfl).trans r15) hrax hdf1
     (box_trX hX hoff boxW) (fresh_trX hoff htls hXt tls) (record_trX hX hoff record) hc1
 

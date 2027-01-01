@@ -133,7 +133,10 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
   have hrax5' : reg s5.data .rax = blockOf tb (addrOf startIdDtpoffLabel) :=
     hrax5.trans (congrArg (· + addrOf ThreadStart.idDtpoffLabel)
       ((hreg4 .rax (by decide) (by decide)).trans hrax2'))
-  exact StartAt.at85 hpl (common_tr hoff common htls hmap5 hcnt5) hT5.pc hT5.rsp hT5.rbp hrbx5 hr145 hr155 hrax5'
+  have hD5 : Mapped s5.data.dmem (addrOf dtorsKeyLabel) 8 := mp_tr common.dtors (by decide) fun q hq ↦
+    hout5 q fun hf ↦ hap q (off_dtors hq) (hfr q hf)
+  exact StartAt.at85 hpl (common_tr hoff common htls hmap5 hcnt5 hD5) hT5.pc hT5.rsp hT5.rbp hrbx5 hr145 hr155
+    hrax5'
     (hdf5.trans (hdf4.trans (hdf3.trans (hdf2.trans (hdf1.trans df))))) (box_tr hoff boxW) (fresh_tr hoff htls tls)
     (record_tr hoff record) hc5
 

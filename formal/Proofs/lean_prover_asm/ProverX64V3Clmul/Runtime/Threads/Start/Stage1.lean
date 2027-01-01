@@ -58,6 +58,7 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hca : StartCountApart L i box tp dp p wp np nl num)
+    (hwa : StartWordsApart L i tb box tp dp p wp np nl num)
     (hkeep : Lift.KeepOn r i F R n n M) (hcnt : CountOn r i F tp o n M)
     (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) (hox : o n ≤ x0) (hx0 : x0 + 3 < 2 ^ 63) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) R rt sp box tp dp p wp np x0 num nl o M 1 := by
@@ -102,6 +103,7 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
   -- 9: the handle's `lock incq`
   have hnw8 : NoWrap tp 8 := by have := common.handle.arcNoWrap; unfold NoWrap at *; omega
   have hf1 : Mapped s1.data.dmem tp 8 := fun j hj ↦ by rw [hmem1]; exact common.handle.cnt j hj
+  have hD1 : Mapped s1.data.dmem (addrOf dtorsKeyLabel) 8 := fun j hj ↦ by rw [hmem1]; exact common.dtors j hj
   have hl9 : ¬ lib s1.pc := by rw [hpc1]; exact not_lib_at hlib hpl ThreadStart.code9
   have hst9 := cnt_stepA (lib := lib) (Call := Call) (Spawn := Spawn) (F := F) (Wa := fun _ ↦ False) (tb := tb) hpl
     (.inl ⟨rfl, rfl⟩) hy
@@ -114,7 +116,8 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
   rcases rmw_upto hsys hsp r i n hg hlib hy.trans hkeep hpl ThreadStart.code9 incStep9.1 hsp9 hpc1 (base0 h15) hnw8
       (fun d hd j hj ↦ hy.mapped _ _ hd _ (.inr (inRange_ofNat hj (by decide))) (hf1 j hj)) hp1 hm1M
       Lift.noReadOn_none hcnt hown hc1 with
-    hrun | ⟨m2', s2, hm2, hm2M, ⟨⟨hpc2, hregs2, hdf2, d2', -, hw2', -⟩, hkept2⟩, hp2, hoeq, d, hxd, hw2, hfl2, -⟩
+    hrun | ⟨m2', s2, hm2, hm2M, ⟨⟨hpc2, hregs2, hdf2, d2', hR2, hw2', -, hso2⟩, hkept2⟩, hp2, hoeq, d, hxd, hw2, hfl2,
+      -⟩
   · exact .inl hrun
   have hole : o m2' ≤ x0 := by
     have h := countOn_le hcnt (m2' - n) (by omega)
@@ -124,6 +127,11 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
   obtain ⟨hv2, hsf2, hzf2⟩ := cnt_inc hxd (by omega) incStep9.2.1 incStep9.2.2.1 incStep9.2.2.2 hfl2
   have hc2 : WordAt ((r.s (m2' + 1)).view (arch lib Call Spawn) i) tp 8 (2 + o (m2' + 1)) := by
     rw [hv2] at hw2; rw [hoeq, show 2 + o m2' = 1 + o m2' + 1 by omega]; exact hw2
+  -- `DTORS` in `s2`: mapped on the view the step found, and apart from the count
+  have hD2 : Mapped s2.data.dmem (addrOf dtorsKeyLabel) 8 := fun j hj ↦ by
+    have hq := inRange_ofNat (a := addrOf dtorsKeyLabel) hj (by decide)
+    rw [hso2 _ fun ht ↦ (dtors_apart hwa).2.2 _ hq (in_wide ht (by decide))]
+    exact hy.mapped _ _ hR2 _ (.inl hq) (hD1 j hj)
   -- the memory of `s2`: the kept bytes as at `s`
   have hmem2 : ∀ q, StartKept L i box tp dp p wp np nl num q → s2.data.dmem.get? q = s.data.dmem.get? q :=
     fun q hq ↦ (hkept2 q hq (hnT q hq)).trans (hmem1 q)
@@ -163,7 +171,9 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
       (m3 - (m2' + 1)) (by omega)
     rw [show m2' + 1 + (m3 - (m2' + 1)) = m3 by omega] at h
     exact h hp3.1.1.2.1 hq3
-  exact StartAt.at14 hpl (common_tr hoff common htls hmap3 hcnt3) hT.pc hT.rsp hT.rbp
+  have hD3 : Mapped s3.data.dmem (addrOf dtorsKeyLabel) 8 := mp_tr hD2 (by decide) fun q hq ↦
+    hso q fun hf ↦ hap q (off_dtors hq) (hfr q hf)
+  exact StartAt.at14 hpl (common_tr hoff common htls hmap3 hcnt3 hD3) hT.pc hT.rsp hT.rbp
     (hrbx.trans ((hreg2 .rdi (by decide)).trans rdi)) (hr15'.trans ((hregs2 .r15).trans h15)) hrdi3
     (hdf3.trans (hdf2.trans (hdf1.trans df))) (box_tr hoff boxW) (fresh_tr hoff htls tls) (record_tr hoff record)
     hcount

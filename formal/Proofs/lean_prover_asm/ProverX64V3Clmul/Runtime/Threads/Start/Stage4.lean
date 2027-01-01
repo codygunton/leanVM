@@ -117,7 +117,9 @@ theorem adv_at85 (hsys : lib (Kraken.label! "syscall"))
       hso1 q (id_apart hwa hh0 hne9 q (in_wide hq (by decide))),
     wa_tr tls.2.2.2 (by decide) fun q hq ↦
       hso1 q (id_apart hwa hh0 hne9 q (in_sub (o := 8) hq (by decide) (by decide)))⟩
-  exact StartAt.at86 hpl (common_trX hX hoff common htm hmap hcnt1) hpc1
+  have hD1 : Mapped s1.data.dmem (addrOf dtorsKeyLabel) 8 := mp_tr common.dtors (by decide) fun q hq ↦
+    hso1 q fun hx ↦ (dtors_apart hwa).1 _ hi0 q hx hq
+  exact StartAt.at86 hpl (common_trX hX hoff common htm hmap hcnt1 hD1) hpc1
     (by show reg s1.data .rsp = _; rw [hregs1]; exact rsp) (by rw [hregs1]; exact rbp)
     (by rw [hregs1]; exact rbx) (by rw [hregs1]; exact r14) (by rw [hregs1]; exact r15) (hdf1.trans df)
     (box_trX hX hoff boxW) hooks (record_trX hX hoff record) hc1
