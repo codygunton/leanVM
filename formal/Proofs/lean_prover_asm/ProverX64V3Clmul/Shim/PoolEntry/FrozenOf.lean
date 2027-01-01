@@ -10,6 +10,7 @@ public import ProverAsm.Layout.TableFill.OfPre
 public import ProverAsm.Contract.Prove.PoolPlacesFrozen
 public import ProverAsm.Contract.Prove.LinkPairwise
 public import ProverX64V3Clmul.Shim.PoolEntry.EntryFrozen
+public import ProverX64V3Clmul.Runtime.OnRun
 public import ProverX64V3Clmul.Runtime.Trace
 import ProverX64V3Clmul.Shim.PoolEntry.Build
 import ProverX64V3Clmul.Shim.PoolEntry.EntryPairwise

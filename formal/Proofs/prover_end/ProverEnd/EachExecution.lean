@@ -18,7 +18,7 @@ have no return. `e` comes to a case of `PublicationEnds` (a return before `cpu::
   has returned from it and calls again on the same stack;
 - `StartBlockedAt`: `e` made a request for random bytes, and no later place is a return of it.
 
-- **`prove_each_execution`**, `prove_each_execution_of_call`, **`prove_each_execution_on_loaded`**, `prove_each_execution_on_loaded_first`: for any valid input within `eventsFit`; an end inside a setup is a stop entry,
+- **`prove_each_execution`**, `prove_each_execution_of_call`, **`prove_each_execution_on_loaded`**, `prove_each_execution_on_loaded_first`: for any valid input within `eventsFit`; an end inside a setup is a named end of its contract,
   with its call in `e` (`TopoOwn`, `PoolOwn`);
 - **`prove_warm_at`**, **`prove_warm_at_on_loaded`**: a later call, with `POOL` set up at Prove's entry: no end is inside a setup (`Et`, `Ep` empty). That the run calls neither setup is not said.
 

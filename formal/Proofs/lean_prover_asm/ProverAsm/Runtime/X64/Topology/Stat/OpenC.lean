@@ -49,12 +49,12 @@ theorem reads_pos [Kraken.Labels] : ∀ r ∈ hrkReads, 0 < r.2 := fun r hr ↦ 
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact Nat.zero_lt_succ _
 
 section
-variable [Host] {rt : Runtime} {R : Retries rt} {S S0 k ki : Nat} {tb e : BitVec 64}
+variable [Host] {rt : Runtime} {S S0 k ki : Nat} {tb e : BitVec 64}
 
 /-- **`File::open_c` meets its contract**, with 80 bytes of stack besides its calls' `S0`. An interrupted `open64` is
-called again, as often as `R` allows (`Hrk/Contract.lean`). -/
+called again. -/
 theorem open_c_spec (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code k)
-    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : IoLibc R S0 e) (hS : 80 + S0 ≤ S) :
+    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : IoLibc rt S0 e) (hS : 80 + S0 ≤ S) :
     OpenCSpec rt S tb := by
   rintro σ m0 ⟨h1, h2, ⟨o1, o2, o3, o4⟩, n, h4, h5, h6⟩
   rw [show Kraken.label! openCLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
@@ -74,7 +74,7 @@ theorem open_c_spec (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpe
       opts := opt_words o4
       path := ⟨n, off h4 h5, h6⟩ }
   refine (OpenAny.open_ok (st := ⟨m0, Host.addrOf (k + 0)⟩) hS hp hi hL rfl hpre).mono
-    fun st ⟨g1, g2, ⟨σ', hr⟩, g4, g5, g6⟩ ↦ .inl ⟨g1, g2, σ', ⟨⟨⟨g4, hr.keptOff.mono fun _ h ↦ .inl h⟩, hr.inv, hr.live, fun p hp ↦ ?_,
+    fun st h ↦ h.imp_left fun ⟨g1, g2, ⟨σ', hr⟩, g4, g5, g6⟩ ↦ ⟨g1, g2, σ', ⟨⟨⟨g4, hr.keptOff.mono fun _ h ↦ .inl h⟩, hr.inv, hr.live, fun p hp ↦ ?_,
       fun p hp ↦ (hr.gift p hp).imp id .inl, hr.got, hr.thr⟩, fun p hp ↦ (hr.gift p hp).imp id .inl, fun L hL ↦ ⟨[], ?_⟩,
       fun _ hb ↦ (nomatch hb), hr.hole, g5, fun _ h ↦ .inl (hr.liveEq ▸ h)⟩, ?_⟩
   · refine hr.same p fun h ↦ hp ?_

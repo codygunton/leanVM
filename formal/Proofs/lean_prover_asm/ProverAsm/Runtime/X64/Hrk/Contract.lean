@@ -62,9 +62,6 @@ structure Seen where
 def ErrnoOwned (σ : RtState) (d : DataMem) (e : BitVec 64) : Prop :=
   Mapped d e 4 ∧ NoWrap e 4 ∧ ∀ i < 4, σ.own (e + BitVec.ofNat 64 i)
 
-/-- `EINTR` in `errno`. -/
-def Interrupted (d : DataMem) (e : BitVec 64) : Prop := wordOf d e 4 = 4
-
 /-- **The return of a system call's wrapper** with the write set `G` (its buffer): the runtime's state kept
 (`RtPost`), nothing given to it (`NoGift`), its live blocks unchanged, the hole left alone, the direction flag
 clear; a result that std answers by the same call again (`again`) uses one up (`Retries`). -/
@@ -75,9 +72,6 @@ def IoPost [Kraken.Labels] {rt : Runtime} (R : Retries rt) (S : Nat) (σ : RtSta
 
 /-- RAX is `-1` or a count of at most `n`. -/
 def CountOk (n : Nat) (m' : MachineData) : Prop := reg m' .rax = -1#64 ∨ (reg m' .rax).toNat ≤ n
-
-/-- `-1` with `EINTR`. -/
-def FailedIntr (e : BitVec 64) (m' : MachineData) : Prop := reg m' .rax = -1#64 ∧ Interrupted m'.dmem e
 
 /-- A buffer's length: 1 to 16 bytes, what is left of the two words. -/
 def LenOk (n : BitVec 64) : Prop := 0 < n.toNat ∧ n.toNat ≤ 16

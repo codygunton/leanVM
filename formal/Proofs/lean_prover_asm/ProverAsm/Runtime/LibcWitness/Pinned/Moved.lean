@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.LibcWitness.Pinned.WithPool
 import ProverAsm.Heavy
+import ProverAsm.Runtime.Mono
 
 /-!
 # The model runtime with another offset of `CURRENT`
@@ -196,7 +197,7 @@ theorem CxaThreadAtexitSpec.moved (h : CxaThreadAtexitSpec rt S) (cur : BitVec 6
 theorem TopologyInitSpec.moved (h : TopologyInitSpec rt S tb) (cur : BitVec 64) : TopologyInitSpec (currentAt rt cur) S tb :=
   fun _ m ⟨hp, h1⟩ ↦
   have ⟨hp, g⟩ := hp.of_moved
-  (h _ m ⟨hp, h1⟩).mono fun _ h ↦ h.imp_left fun ⟨e1, e2, _, T, ha, hk⟩ ↦ ⟨e1, e2, _, T, ha.moved g, hk⟩
+  (h _ m ⟨hp, h1⟩).mono fun _ h ↦ h.imp (fun ⟨e1, e2, _, T, ha, hk⟩ ↦ ⟨e1, e2, _, T, ha.moved g, hk⟩) id
 
 end
 

@@ -1201,6 +1201,42 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
        words (`blockOf`), the record's words, `c + 2` and `DTORS ≠ 0`;
     4. `start_safe` (C1: its contracts from `StartSafe`'s `LibModel` at `L.errnoOff`; `StartLibs`' other fields,
        `DtorsLive`, `StartNoRead`, `hlib` as its premises), `#print axioms`; `once_mem`, `once_buf` from the moves of 3.
+- **Worker `ThreadStart14`** (each changed module built, all `Start/*` together before each commit):
+  - **Part 1, places** (f6109615d8): `Access.lean`'s `reg_read` and the one-step walks carry places (`acc_oneOk`,
+    `w_oneOk`; `acc_one`, `w_one` dropped; `AccPc`, `codeOk`); thread_start's and the hooks' single accesses stand at
+    `CodePc`. `Count.lean`: `rmw_stepA` (any `lock` read-modify-write of one word as a `StepA`), `one_inc27`.
+    `Run.lean`: `ro_stepP`, `word_stepP` (the access lifts as start steps with places), `rmw_upto` (the count's
+    `lock` step in the run: `step_upto` + `rmw_mem` + `count_keep`; gives `d` with `x + o m'` and the word after).
+    The single steps of the count and `DTORS` are `StepP` by `stepP_of` at their pc.
+  - **`StartSafe` from any place of the start** (f58ad823ef, plan owner's ruling): `StartCommon`, `StartAt` (one
+    constructor per stage, the index growing), `StartMid := ∃ j, StartAt … j st d`; `StartSafe` takes `StartMid` on
+    `view t0.st V` and `o n ≤ x0`. The kept bytes' facts are on the state's own memory `st.data.dmem` (the count on
+    the view). `Safe.lean`: `EndBy`, `Advance` (stage `j` leads to a later stage, an end, or runs at `M`),
+    `stages_safe`, `startSafeAt_of`: `start_safe` is left with each stage's `Advance`. Told `ThreadPool16` the shape.
+  - **`StartStackApart`, DF at the entry** (802786d82c and the commit after it, Main's rulings; setup obligations,
+    row-checked): `StartOff` (the start's bytes off the stack: TLS block, `errno` word, box, closure data, workers'
+    array, record words, `ArcInner` 40 bytes, name, image, `DTORS`) lies outside `[sp - startDepth rt, sp + 8)`;
+    `StartAt.entry.df`. `spos_keep`/`frame_keep` also give `Quiet` of the walk (every byte outside the frame).
+  - **Stage 0 advances** (`Stage0.lean`): `adv_entry` (entry → `StartAt.at8`, thread_start directive 8, by
+    `head_run` (now also RDI and DF), `frame_keep`, `count_keep`; transports `common_tr`, `box_tr`, `fresh_tr`,
+    `record_tr` carry the kept facts off the frame). Premises it adds to `start_safe`'s list: `Placed
+    ThreadStart.code k`, `hown` (the library owns no byte of the count: from `AllocCalls` and the `ArcInner` a live
+    block).
+  - **Open, in order** (Main's items since): (1) the rest of the stages, each one `Advance` like `adv_entry`: box8
+    (`ro_stepP`, R15 `tp`), cnt9 (`rmw_upto` with `cnt_stepA`, count `2 + c`), `inc_run`, the TLS call at 14
+    (`tls_at`/`plt_tls`, waits for the `__tls_get_addr@PLT` stub's ingestion: TlsCalls then at `__tls_get_addr`),
+    … to `call68`, the shim, the hooks, the loop head, `initialize`, `Once::call`, its closure, `StartEnd.ready`;
+    add a constructor to `StartAt` per stage and bump `startStages`; (2) Start's part of the `hlib` change
+    (ThreadPool17's convention: `hlibP : ∀ c k j, Placed c k → j < c.length → ¬ lib (Host.addrOf (k + j))`,
+    `Lift.eventually_stepAt/stepA` over `step1Acc ∧ ¬ lib s.pc`): adapt `Start/Lift.lean`, `Start/Run.lean`
+    (`not_lib_pc`, `eventually_stepP_start/ok`), `Count.lean` (`not_lib_at`) after ThreadPool17's Lift commit;
+    (3) the fatal end of `__cxa_thread_atexit_impl` (Main's item): `FatalStop lib st := st.pc = label! "abort" ∧
+    lib (retOf st.data)` (lane B's ExtraPage writes the one definition; `lib` to be fixed by definition, e.g.
+    `rt.Holds`), `FatalEnd` (draft sent to ExtraPage), `StartCallIn`'s atexit clause `LibCallAt … ∧ FatalEnd`,
+    `lib`/`N` parameters of `StartCalls`/`LibContracts`/`LibModel`, the witness (N := True, a glibc return address),
+    `StartEnd.fatal`; one statement diff with ExtraPage's text to Main before landing; tell ThreadPool17 the commit
+    (Pool/Off treats `.fatal` as a stop); (4) `start_safe` (C1), `#print axioms`, then `Start.once_mem`,
+    `Start.once_buf` (for ThreadPool16's successor).
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
