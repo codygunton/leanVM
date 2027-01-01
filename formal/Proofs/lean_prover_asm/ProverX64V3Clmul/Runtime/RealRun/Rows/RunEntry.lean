@@ -235,12 +235,17 @@ def slotsParts (e a : Stop) : Parts :=
   [(8, (ma e).toNat), (120, (ra e).toNat), (272, (la e).toNat), (320, (res e).toNat), (440, (pl e).toNat), (1016, w 8), (760, w 16), (752, w 40), (1008, w 32), (976, (at' (ma e) 696).toNat), (656, (at' (ma e) 48).toNat), (968, (at' (ma e) 728).toNat),
     (1000, (at' (ra e) 24).toNat), (992, (at' (ra e) 48).toNat), (64, (Fin.it a).toNat), (744, 0), (984, 36028797018963966), (432, (addrOf ".Lanon.fa7bb112913a791c48da4d7d7df50f96.331").toNat)].map fun (o, v) ↦ (s!"the word at {o}", fun _ ↦ wordAtB a (Fin.fw a o) 8 v)
 
+/-- The threads at `a` are those at `w`, after the setup. A worker that has not set its handle at `w` may have set it since: `c.σ0.thr` has that handle already, for a pool is ready whether a worker has set the handle that the state names or none (`PoolReady`). -/
+def startedLater (w a : Stop) : Bool :=
+  a.threads.map (·.fsBase) == w.threads.map (·.fsBase) && decide (a.threadCount = w.threadCount ∧ a.pool = w.pool ∧ a.workers = w.workers) &&
+    (List.range w.threadCount).all fun i ↦ !w.started i || (a.started i && a.threadRec i == w.threadRec i)
+
 /-- `Base c i σ lv tb st`, but `Sofar`'s clauses on the kit and the environment. -/
 def baseParts (R : Rec) (e w a : Stop) (fin : Bool) : Parts :=
   let free : List Blk := ((stk0 e).1, S0) :: walkW e ++ siteW R e ++ tableR a ++ setupW R e w; let bl := bl0 e; let lv := lvAt e a fin
   [("rsp", fun _ ↦ decide (Fin.R a = e.reg .rsp - 2440#64)), ("df", fun _ ↦ dfB a),
     ("saved", fun _ ↦ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp].zipIdx.all (fun (r, i) ↦ wordAtB a (Fin.fw a (2392 + 8 * i)) 8 (e.reg r).toNat) && wordAtB a (Fin.fw a 2440) 8 (wordVal e (e.reg .rsp) 8)),
-    ("sofar.same", fun _ ↦ let new := if cold e then e.tlsRanges.filter (fun r ↦ !mappedAtB e r.1 r.2) else []; Append.sameB R e e a (new ++ free) (bl ++ lineRanges e)), ("sofar.kept", fun _ ↦ Append.keptB' R e a), ("sofar.threads", fun _ ↦ Append.threadsB (if cold e then w else e) a), ("sofar.own", fun _ ↦ ownB R e a), ("sofar.got", fun _ ↦ rtPreB R a 8),
+    ("sofar.same", fun _ ↦ let new := if cold e then e.tlsRanges.filter (fun r ↦ !mappedAtB e r.1 r.2) else []; Append.sameB R e e a (new ++ free) (bl ++ lineRanges e)), ("sofar.kept", fun _ ↦ Append.keptB' R e a), ("sofar.threads", fun _ ↦ if cold e then startedLater w a else Append.threadsB e a), ("sofar.own", fun _ ↦ ownB R e a), ("sofar.got", fun _ ↦ rtPreB R a 8),
     ("sofar.swap: what is gone", fun _ ↦ let l := setOf (bl ++ lineRanges e); (goneB e a).all fun b ↦ l.contains (keyOf b)), ("sofar.swap: lv is live", fun _ ↦ let l := setOf (liveL a); lv.all fun b ↦ decide (b.2 = 0) || l.contains (keyOf b)),
     ("sofar.hole", fun _ ↦ holeB a), ("sofar.pool", fun _ ↦ topologyAtB a), ("sofar.stackLive", fun _ ↦ sepB [stk0 e] (liveL a)), ("sofar.objsOff", fun _ ↦ sepB (objs e) [stk0 e]), ("sofar.objsLive", fun _ ↦ sepB (objs e) (liveL a)),
     ("sofar.reads", fun _ ↦ let r := envR; r.all (fun x ↦ mappedAtB a x.1 x.2 && offOwnB R a x) && sepB r [stk0 e])]
