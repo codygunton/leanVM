@@ -173,7 +173,7 @@ P.02's certificate is to prove it from the checked layout (`LibAddrs`). Every th
   - The scratch stack of a library call lies inside the caller's `Wr` (`memIn`), which is the thread's own stack at the site (`Own`).
 
 
-## A thread's start (lane A, C12.09; worktree `a-thstart`, workers `ThreadStart`, `ThreadStart2`, `ThreadStart3`)
+## A thread's start (lane A, C12.09; worktree `a-thstart`, workers `ThreadStart` to `ThreadStart4`)
 
 **The statement (approved in shape):** `start_safe` in `Threads/Start/*`, the safety form of `drain_safe`. Thread `i`
 starts at `thread_start`'s entry, and the others keep `workerHand`/`StartRely` on the run. Conclusion: still in its
@@ -219,25 +219,39 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
 (the pool's words read only), `sCur` 25→27/240, `sInc` 28→31/282, `sOnce` 32→247/39/48, `sDec` 40→41/48, `sDrop`
 42→48, `sGot` 50→51; cuts `[11, 12, 13, 24, 27, 31, 39, 41, 48, 49, 51, 240, 247, 252, 282]`, the frame 128 bytes.
 
-**To land (Main, after Cody's word; jemalloc stays):**
-1. `ErrnoCalls` DEFINED from the sequential `ErrnoLocationSpec` (`ProverAsm/Runtime/X64/Hrk/Contract.lean`: RAX `e`,
-   `NoEffectPost`, df clear; its `ErrnoOwned σ` dropped, `errno` being the thread's own here), with `e = tb + off`:
-   e.g. `ErrnoCallIn rt C off tb g st P := LibCallAt rt C "__errno_location" no no no (fun _ ↦ True)
-   (fun g' _ m' ↦ g' = g ∧ reg m' .rax = tb + off) g st P` and `ErrnoCalls rt C off` shaped as `StartCalls` (rd/wr
-   `libRd`/`libWr` with no footprint, the iff, `returns`); `DrainEnds` then takes `rt`. Replace the current
-   `ErrnoCall`/`ErrnoCalls` (RetOf-based, not from the spec).
-2. Its witness: a branch in `sCall`/`sRd`/`sWr` (after the heap branch, before `wCall`), frame/agree/ret by
-   `libCallAt_frame`/`libCallAt_agree`/`libCallAt_ret` (return `retWith st.data (tb + off) st.data.dmem`, `g`);
-   `__errno_location` added to `startHeapAddrs` (so `StartApart` covers it; tell lane B's certificate).
-3. `AllocEntries` (Main): a structure of the allocator's entry labels (malloc, calloc, realloc, posix_memalign, free),
-   the current pin's glibc names in one place; `AllocPc`, `HeapPc`, `heapR`, `heapW`, `AllocCallIn`, `AllocCalls` and
-   `StartApart`'s allocator part take it. `AllocPc` is also used by `Site/MemCall`'s `LibApart.alloc` (a-threads2's):
-   coordinate with `ThreadPool7`.
-4. `docs/ai/prover-fv/drafts/live/LIBSTATE-DELTA.diff`: ONLY the trusted change since b54eea535c
-   (`git diff b54eea535c -- Design/Run.lean Design/X64.lean LibApart.lean formal/LIMITATIONS.md`), for the plan owner.
-Then the single steps at 12, 13 (TLS stores), 24 (`CURRENT`), 27 and 39 (`lock`, as `Pool/Join.lean`), 31
-(`Once`), 48, 49 (GOT, as `Drain/Walks.lean`'s labels) and the `__tls_get_addr` call (11, `TlsCalls`); the cold
-paths; then `thread_start` (`ProverX64V3Clmul.Runtime.ThreadStart`) and `LazyKey::lazy_init`
-(`ProverX64V3Clmul.Runtime.LazyKeyLazyInit`) are on main (8d7d7e23a5), merged here; the call_once shim (240702) and
-the hooks closure (`Closure0Closure1Closure0`). Then `start_safe` (a `StepAt` variant whose library steps depend on
-`g`: keys live, through `Lg`), then the real-run check (recursion: 8 threads).
+**Landed state (worker `ThreadStart4`, 62d52ee149; waits for the plan owner's read of
+`docs/ai/prover-fv/drafts/live/LIBSTATE-DELTA.diff`, the trusted change since b54eea535c, and lane B's
+`P03Rec/Library.lean`, which must prove `StartApart glibcAlloc`):**
+- `ErrnoCalls rt C off` is defined from `ErrnoLocationSpec`: at `__errno_location` a call is `ErrnoCallIn`, one
+  `LibCallAt` step with no footprint of the caller's, RAX `tb + off`, the library's state unchanged, and it returns.
+  `DrainEnds` takes `rt`. A stronger post (memory unchanged outside the scratch stack) fails `agree`: the library's
+  own bytes may differ in the view. `LibCallAt`'s frame is `NoEffectPost` in the thread model.
+- `AllocEntries` (`LibApart.lean`; `glibcAlloc` the current pin's names, the only place they appear):
+  `AllocPc A`, `HeapPc A`, `heapR A`, `heapW A`, `AllocCallIn rt A`, `AllocCalls rt A`, `StartApart A`.
+  `LibApart` dropped its allocator clause (`StartApart A` has it), and with it `LibApart.alloc` (`Site/MemCall`, no
+  caller; ThreadPool7 told).
+- `startHeapAddrs A` holds `__errno_location`. `libCalls_all_exist hA (hS : StartApart A) rt off Th` gives
+  `ErrnoCalls` too.
+
+**Done of the start's code (each module built, no walk stuck):**
+- `Start/Walks.lean`: the single steps at the loop head's cuts (`tls12`, `tls13`, `tls24` at RAX plus the
+  `@DTPOFF`, an alias; `inc27`, `dec39`; `once31`; `got48`, `got49`). The cold paths: `cInit` 240→242,
+  `cInitRet` 243→244, `once244`, `cInitOnce` 245→250/34, `cOnceRet` 251→34, `cBack` 34→39/48, `cBounds` 252→255.
+  282 is `ud2`. `.LBB576_4` is directive 34, not 32.
+- `Start/ThreadStart.lean`: `thread_start` (directive = the asm's instruction and label count; frame 80 below the
+  return address, RBP 72 in the 88-byte region; `tFrA` adds the 16-byte alignment of 8 and 24 for `vmovaps`).
+  Walks between the cuts `tCuts`, and the single steps of the box (8, 36, 58, 59, 62), the handle's `ArcInner`
+  (9, 19, 37, 40, 60), the thread-locals (15, 18 with an alias; 35, 85 through RAX), `DTORS` (24, 86) and the
+  vtable's size word (69).
+- `Start/LazyInit.lean`: `LazyKey::lazy_init` (frame 40 below the return address): walks between `lCuts`, and
+  `DTORS+8`'s loads (5, 14) stepped alone.
+
+**Next:**
+- `lazy_init`'s `lock cmpxchgq` on `DTORS` (30), as `Pool/Join.lean`'s `join201` (`stepCmpxchg`,
+  `ok_lockCmpxchgFork`).
+- `thread_start`'s call through the vtable (68, `callq *24(%r12)`: its slot read, then the call shim 240702 and the
+  hooks closure `Closure0Closure1Closure0`).
+- The calls at the cuts, by `TlsCalls`, `StartCalls`, `MemCalls` and `AllocCalls glibcAlloc`.
+- `start_safe`: a `StepAt` variant whose library steps depend on `g` (keys live, through `Lg`). It fixes its own
+  bytes as `DrainEnds` does (`ThreadsAt`, `ErrnoCalls`, `OwnApart`).
+- The real-run check (recursion: 8 threads).
