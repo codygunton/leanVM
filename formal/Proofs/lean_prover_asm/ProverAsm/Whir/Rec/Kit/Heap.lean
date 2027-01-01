@@ -33,7 +33,8 @@ theorem lib_step {l : Label} {P : MachineData → Prop} {Q : MachineData → Mac
   rw [← hpc] at h
   exact (eventually_reaches h).bind fun st' ⟨h, hr'⟩ ↦ cont st' h.1 h.2.1 h.2.2 hr' (hr.trans hr')
 
-private theorem stageOf_lib {F : List Directive} {lo hi i : Nat} {l f : Label} {fails : BitVec 64 → Prop} (hi' : (i, some l) ∈ callsIn F lo hi) (hl : allocOf.lookup l = some (f, fails)) :
+/-- The call at directive `i` of an allocation is one of the stage's library calls. -/
+theorem stageOf_lib {F : List Directive} {lo hi i : Nat} {l f : Label} {fails : BitVec 64 → Prop} (hi' : (i, some l) ∈ callsIn F lo hi) (hl : allocOf.lookup l = some (f, fails)) :
     (⟨f, Host.addrOf (k + (i + 1)), fails, RefusedExit, fun _ _ ↦ True⟩ : LibSite) ∈ (stageOf F k lo hi).libs := by
   refine List.mem_filterMap.mpr ⟨(i, l), List.mem_map.mpr ⟨(i, some l), hi', rfl⟩, ?_⟩
   simp only [hl, Option.map_some]
@@ -47,8 +48,8 @@ theorem rec_lib {i : Nat} {l f : Label} {fails : BitVec 64 → Prop} {c r : Mach
 end
 
 variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
-  {m0 m m' : MachineData} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f' F n : Nat} {p : BitVec 64}
-  (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hA : Args σ T pool wp tb cell sc blocks ps m0 8) (hk : CallKept rt S σ T pool wp tb cell sc (F + 8) blocks ps m0 σ' lines own m)
+  {m0 m m' : MachineData} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f' F n N : Nat} {p : BitVec 64}
+  (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hA : Args σ T pool wp tb cell sc blocks ps m0 N) (hk : CallKept rt S σ T pool wp tb cell sc (F + 8) blocks ps m0 σ' lines own m)
 include H hA hk
 
 omit hA in
@@ -70,7 +71,7 @@ theorem ownSame_cons {b : BitVec 64 × Nat} {d d' : DataMem} (h : OwnSame [b] d 
 
 /-- **The cut after an allocation**: refused and the held blocks as they were, or a new one held. -/
 theorem alloc_back (hS : 48 ≤ F) (hn : Sr + (F + 8) ≤ S) {al : BitVec 64 → Prop} (h : Allocated rt Sr σ' σ'' m m' p n al) (hdf : m'.df = false) (hrsp : rspOf m' = rspOf m0 - BitVec.ofNat 64 f') :
-    FrSame m0 F (F + 8 + 8) [] m.dmem m'.dmem ∧ OwnSame ((ps, proverStateBytes) :: own) m.dmem m'.dmem ∧ (∀ r, calleeSaved r = true → reg m' r = reg m r) ∧
+    FrSame m0 F (F + 8 + N) [] m.dmem m'.dmem ∧ OwnSame ((ps, proverStateBytes) :: own) m.dmem m'.dmem ∧ (∀ r, calleeSaved r = true → reg m' r = reg m r) ∧
       ((p = 0 ∧ CallKept rt S σ T pool wp tb cell sc f' blocks ps m0 σ'' lines own m') ∨
         (p ≠ 0 ∧ al p ∧ (p, n) ∉ own ∧ CallKept rt S σ T pool wp tb cell sc f' blocks ps m0 σ'' lines ((p, n) :: own) m')) := by
   obtain ⟨hR, hx, -⟩ := h
@@ -99,7 +100,7 @@ theorem free_pre (hS : 48 ≤ F) (h16 : (F + 8) % 16 = 0) (hn : Sr + (F + 8) ≤
 /-- **The cut after a `free`** of a held block: the others stay. -/
 theorem free_back (hS : 48 ≤ F) (hn : Sr + (F + 8) ≤ S) (hb : (p, n) ∈ own) (hdi : reg m .rdi = p) (h : FreePost rt Sr σ' n m m') (hdf : m'.df = false)
     (hrsp : rspOf m' = rspOf m0 - BitVec.ofNat 64 f') {own' : List (BitVec 64 × Nat)} (how : ∀ b ∈ own', b ∈ own ∧ b ≠ (p, n)) (hnd : own'.Nodup) :
-    ∃ σ'', CallKept rt S σ T pool wp tb cell sc f' blocks ps m0 σ'' lines own' m' ∧ FrSame m0 F (F + 8 + 8) [] m.dmem m'.dmem ∧ OwnSame ((ps, proverStateBytes) :: own') m.dmem m'.dmem ∧
+    ∃ σ'', CallKept rt S σ T pool wp tb cell sc f' blocks ps m0 σ'' lines own' m' ∧ FrSame m0 F (F + 8 + N) [] m.dmem m'.dmem ∧ OwnSame ((ps, proverStateBytes) :: own') m.dmem m'.dmem ∧
       ∀ r, calleeSaved r = true → reg m' r = reg m r := by
   obtain ⟨σ'', hx, -⟩ := h
   rw [hdi] at hx
@@ -130,13 +131,13 @@ end
 public section
 
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
-  {m0 : MachineData} {lines : Nat → BitVec 64 × Nat} {own own' : List (BitVec 64 × Nat)} {F n : Nat} {p : BitVec 64} {s0 st : MachineState} {R : MachineState → Prop}
+  {m0 : MachineData} {lines : Nat → BitVec 64 × Nat} {own own' : List (BitVec 64 × Nat)} {F n N : Nat} {p : BitVec 64} {s0 st : MachineState} {R : MachineState → Prop}
 
 /-- **A call of `free`** with a held block: the others stay. -/
-theorem free_step (hfree : FreeSpec rt Sr) (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hA : Args σ T pool wp tb cell sc blocks ps m0 8)
+theorem free_step (hfree : FreeSpec rt Sr) (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hA : Args σ T pool wp tb cell sc blocks ps m0 N)
     (hk : CallKept rt S σ T pool wp tb cell sc (F + 8) blocks ps m0 σ' lines own st.data) (hS : 48 ≤ F) (h16 : (F + 8) % 16 = 0) (hn : Sr + (F + 8) ≤ S) (hb : (p, n) ∈ own) (hdi : reg st.data .rdi = p)
     (hpc : st.pc = Kraken.label! "free") (hr : Reaches s0 st) (how : ∀ b ∈ own', b ∈ own ∧ b ≠ (p, n)) (hnd : own'.Nodup)
-    (cont : ∀ st' σ'', st'.pc = retOf st.data → CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines own' st'.data → FrSame m0 F (F + 8 + 8) [] st.data.dmem st'.data.dmem →
+    (cont : ∀ st' σ'', st'.pc = retOf st.data → CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines own' st'.data → FrSame m0 F (F + 8 + N) [] st.data.dmem st'.data.dmem →
       OwnSame ((ps, proverStateBytes) :: own') st.data.dmem st'.data.dmem → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
   lib_step (hfree σ' n) hpc (free_pre H hA hk hS h16 hn hb hdi) hr fun st' h1 h2 h3 _ h5 ↦ by
