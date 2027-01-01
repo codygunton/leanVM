@@ -800,12 +800,12 @@ theorem once_back_step (hp : Placed code k) {tr : MachineState → (MachineState
 
 /-- **From `Once::call`'s entry** with the word `3`: `Once::call`'s run to its return (`hcall`, as its
 contract states it), then `once_back_step`. -/
-theorem call_step (hp : Placed code k) {tr : MachineState → (MachineState → Prop) → Prop}
+theorem call_step (hp : Placed code k) {tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop}
     (hlift : ∀ s P, step1Acc (onceInitRd Sc m0) (onceInitWr Sc m0) Host.exe s P → tr s P)
     (h : OnceInitPre rt (initStack Sc) σ n none m0) {st2 : MachineState} (a : AtCall m0 st2.data)
     (hret : retOf st2.data = Host.addrOf (k + b3Offset))
-    (hcall : Eventually tr (fun st ↦ RetOf (CallRet rt Sc n σ m0) st2.data st ∨ AtStop st) st2) :
-    Eventually tr (fun st ↦ RetOf (OnceInitPost rt (initStack Sc) σ n none) m0 st ∨ AtStop st) st2 :=
+    (hcall : Eventually tr (fun st ↦ RetOf (CallRet rt Sc n σ m0) st2.data st ∨ Stp st) st2) :
+    Eventually tr (fun st ↦ RetOf (OnceInitPost rt (initStack Sc) σ n none) m0 st ∨ Stp st) st2 :=
   hcall.bindR fun _ h3 ↦ h3.elim
     (fun h3 ↦ (once_back_step hp hlift h (.of_ret h a hret h3)).monoR fun _ h ↦ .inl h) fun h3 ↦ .done _ (.inr h3)
 
@@ -952,11 +952,11 @@ theorem once_init_to (hp : Placed code k) {σ : RtState} {n : Nat} {fp : Option 
 (`hcall`). -/
 theorem once_init_run (hp : Placed code k) {σ : RtState} {n : Nat} {fp : Option (BitVec 64 × Nat)}
     {m0 : MachineData} (h : OnceInitPre rt (initStack Sc) σ n fp m0)
-    {tr : MachineState → (MachineState → Prop) → Prop}
+    {tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop}
     (hlift : ∀ s P, step1Acc (onceInitRd Sc m0) (onceInitWr Sc m0) Host.exe s P → tr s P)
     (hcall : fp = none → ∀ st2 : MachineState, AtCall m0 st2.data → st2.pc = Kraken.label! onceCallLabel →
-      Eventually tr (fun st ↦ RetOf (CallRet rt Sc n σ m0) st2.data st ∨ AtStop st) st2) :
-    Eventually tr (fun st ↦ RetOf (OnceInitPost rt (initStack Sc) σ n fp) m0 st ∨ AtStop st)
+      Eventually tr (fun st ↦ RetOf (CallRet rt Sc n σ m0) st2.data st ∨ Stp st) st2) :
+    Eventually tr (fun st ↦ RetOf (OnceInitPost rt (initStack Sc) σ n fp) m0 st ∨ Stp st)
       ⟨m0, Kraken.label! onceInitLabel⟩ := by
   refine (once_init_to hp h hlift).bindR fun st2 hs ↦ ?_
   rcases hs with ⟨-, hs⟩ | ⟨rfl, a, hpc, hret⟩
