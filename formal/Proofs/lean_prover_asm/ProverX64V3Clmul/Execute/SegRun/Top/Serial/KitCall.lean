@@ -102,7 +102,7 @@ theorem Px.call (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (h
     (hcv : (A.dirty ++ lim ++ clim).all (covered σs (exOf res resM) A B) = true) (hF : FrLim lim) (hC : FrLim clim)
     {Stp : MachineState → Prop} {Qc : RtState → MachineData → Prop}
     (hrun : ∀ σ, Since X.c X.tb (X.bl ++ X.own) X.σ0 X.d0 xb σ st1.data.dmem → rspOf st1.data = X.c.R - 8#64 →
-      st1.data.df = false → Eventually (Host.step) (fun s ↦
+      st1.data.df = false → Eventually (step1 Host.exe) (fun s ↦
         (s.pc = retOf st1.data ∧ rspOf s.data = rspOf st1.data + 8#64 ∧ Qc σ s.data) ∨ Stp s)
         ⟨st1.data, Kraken.label! l⟩)
     {Q' : List Region → (Nat → BitVec 64) → DataMem → Prop}
@@ -116,7 +116,7 @@ theorem Px.call (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (h
         (Since X.c X.tb (X.bl ++ X.own) X.σ0 X.d0 (nb ++ xb) σ' m2.dmem →
           (∀ y ∈ xb, ∀ q, InRange y.1 y.2 q → m2.dmem.get? q = st.data.dmem.get? q) →
           Q' nb (gC σs res resM (A.envAt X.c.k g st.data) m2) m2.dmem)) :
-    Eventually (Host.step) (fun st2 ↦ (∃ nb, X.At B (nb ++ xb) (Q' nb)
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ nb, X.At B (nb ++ xb) (Q' nb)
       (gC σs res resM (A.envAt X.c.k g st.data) st2.data) st2) ∨ Stp st2) st1 := by
   have hL := hX.layout
   have hgs := hA.p.1
@@ -184,7 +184,7 @@ theorem Px.alloc (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (
     (hcv : (A.dirty ++ lim ++ []).all (covered σs (exOf [(.rax, j)] []) A B) = true) (hF : FrLim lim) {n : Nat}
     {al : BitVec 64 → Prop} {Z : MachineData → Prop}
     (hrun : ∀ σ, RtPre X.c.rt (X.c.S + walkFrame) σ st1.data → st1.data.df = false →
-      Eventually (Host.step) (fun s ↦ s.pc = retOf st1.data ∧ rspOf s.data = rspOf st1.data + 8#64 ∧
+      Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf st1.data ∧ rspOf s.data = rspOf st1.data + 8#64 ∧
         (∃ σ', Allocated X.c.rt (X.c.S + walkFrame) σ σ' st1.data s.data (reg s.data .rax) n al) ∧ Z s.data ∧
           s.data.df = false) ⟨st1.data, Kraken.label! l⟩)
     {Q' : List Region → (Nat → BitVec 64) → DataMem → Prop}
@@ -193,7 +193,7 @@ theorem Px.alloc (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (
       (∀ y ∈ xb, ∀ q, InRange y.1 y.2 q → m2.dmem.get? q = st.data.dmem.get? q) →
       gC σs [(.rax, j)] [] (A.envAt X.c.k g st.data) m2 j = reg m2 .rax →
       Q' nb (gC σs [(.rax, j)] [] (A.envAt X.c.k g st.data) m2) m2.dmem) :
-    Eventually (Host.step) (fun st2 ↦ ∃ nb, X.At B (nb ++ xb) (Q' nb)
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ nb, X.At B (nb ++ xb) (Q' nb)
       (gC σs [(.rax, j)] [] (A.envAt X.c.k g st.data) st2.data) st2) st1 := by
   refine (Px.call hX hA hA0 hAw hrs hal hbd hfa hm hrsp hpc hσ hj hok hcv hF (fun q hq ↦ absurd hq List.not_mem_nil)
     (Stp := fun _ ↦ False) (Q' := Q')
@@ -227,7 +227,7 @@ theorem Px.free (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (hA : 
     (hpost : ∀ σ' m2, Since X.c X.tb (X.bl ++ X.own) X.σ0 X.d0 xb' σ' m2.dmem →
       (∀ y ∈ xb', ∀ q, InRange y.1 y.2 q → m2.dmem.get? q = st.data.dmem.get? q) →
       Q' (gC σs [] [] (A.envAt X.c.k g st.data) m2) m2.dmem) :
-    Eventually (Host.step) (fun st2 ↦ X.At B xb' Q' (gC σs [] [] (A.envAt X.c.k g st.data) st2.data) st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ X.At B xb' Q' (gC σs [] [] (A.envAt X.c.k g st.data) st2.data) st2) st1 := by
   have hL := hX.layout
   have hgs := hA.p.1
   have hg := hgs.base hX

@@ -200,7 +200,7 @@ omit [TakesAlloc Stp] in
 the internal loop at key `0`. -/
 theorem ib_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ib (Pib rt σ0 m0 h n) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Done Stp rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il 0) (Pil rt σ0 m0 h n 0) g' st' (rtRel σ0.own)) st := by
   obtain ⟨h29, hdf, hh, h28, h26, e0, σ, c, he0, h27, hent, h25, hB⟩ := hA.p
   have hstd : Std0 ib = true := by decide +kernel

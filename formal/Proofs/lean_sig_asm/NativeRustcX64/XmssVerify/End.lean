@@ -26,7 +26,7 @@ theorem verify_correct_of {k : Nat} (hp : Placed Xmss.XmssVerify.code k) (hc : C
     {pk msg sig : List UInt8} (hpk : pk.length = 40) (hmsg : msg.length = 40)
     (hsig : sig.length = 2264)
     {m : MachineData} (hpre : (Run.mk m pk msg sig hpk hmsg hsig k).Pre) :
-    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧
       rspOf st.data = rspOf m + 8#64 ∧
       reg st.data .rax = (if NativeRustc.Xmss.xmssVerifyBytes pk msg sig then 1 else 0) ∧
       SameOutside m.dmem st.data.dmem (InRange (stackBelow m xmssStack) xmssStack) ∧

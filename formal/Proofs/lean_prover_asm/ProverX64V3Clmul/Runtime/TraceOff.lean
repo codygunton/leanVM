@@ -38,7 +38,7 @@ private theorem no_code {a : Int64} (h : ¬ Bad a) (hx : ExitAt (AtBad Bad) a) :
   Nat.eq_zero_of_not_pos fun hz ↦ h (by have h2 : Bad (Host.addrOf k) := hx k hl ha hz; rwa [ha] at h2)
 
 /-- **Off `Bad` the two hosts have the same steps.** -/
-theorem step_shut (h : ¬ Bad st.pc) : @Host.step (H.mask (AtBad Bad)) st Q ↔ Host.step st Q := by
+theorem step_shut (h : ¬ Bad st.pc) : @Host.step (H.mask (AtBad Bad)) st Q ↔ step1 Host.exe st Q := by
   constructor
   · intro hs
     rcases step_mask hs with ⟨hx, hq, -⟩ | hs

@@ -86,7 +86,7 @@ theorem zf_of {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S zf0 (PZf0
 /-- **From `zf`, `srt`.** -/
 theorem zf_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S zf (PZf0 rt r cj) g st) :
-    Eventually (Host.step) (fun st' => r.In S srt (PSrt rt r cj) st') st := by
+    Eventually (step1 Host.exe) (fun st' => r.In S srt (PSrt rt r cj) st') st := by
   obtain ⟨⟨es, hv⟩, -⟩ := hA.p
   refine At2.walk hr.1 hA (cuts := cuts) (jt := jt) wZf ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -106,7 +106,7 @@ theorem zf_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : 
 /-- **From `zf0`, `srt`.** -/
 theorem zf0_run (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S zf0 (PZf0 rt r cj) g st) :
-    Eventually (Host.step) (fun st' => r.In S srt (PSrt rt r cj) st') st :=
+    Eventually (step1 Host.exe) (fun st' => r.In S srt (PSrt rt r cj) st') st :=
   zf_step hr hS (zf_of hA)
 
 /-! ## The loop -/
@@ -117,7 +117,7 @@ variable {Sc : Nat}
 theorem cl_run (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S) {t : PNode} {hh : Nat}
     {D : DataMem} {k : Nat} {pre : List BTree.Step} {s : BTree.Step} {post : List BTree.Step} :
     ∀ m j g st, pre.length - j = m → r.At S cl (PCl rt r cj t hh D k pre s post j) g st →
-      Eventually (Host.step)
+      Eventually (step1 Host.exe)
         (fun st' => ∃ g', r.At S Coll.st (PSt rt r cj t hh D k pre s post) g' st') st := by
   have hS : fsz ≤ S := by omega
   intro m
@@ -136,11 +136,11 @@ theorem cl_run (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S) 
 /-- **From the front's leaf, the entry's store**: the next head, or the path's end. -/
 theorem entry_run (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S) {t : PNode}
     {hh : Nat} {D : DataMem} {k : Nat} {st : MachineState} (h : EntryAt rt S r cj t hh D k st) :
-    Eventually (Host.step) (fun st' => (∃ g', r.At S hd (PHd rt r cj t hh D (k + 1)) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' => (∃ g', r.At S hd (PHd rt r cj t hh D (k + 1)) g' st') ∨
       (∃ g', r.At S z (PZ rt r cj t hh D 0) g' st')) st := by
   have hS : fsz ≤ S := by omega
   have hst : ∀ {pre s post} g st, r.At S Coll.st (PSt rt r cj t hh D k pre s post) g st →
-      Eventually (Host.step) (fun st' => (∃ g', r.At S hd (PHd rt r cj t hh D (k + 1)) g' st') ∨
+      Eventually (step1 Host.exe) (fun st' => (∃ g', r.At S hd (PHd rt r cj t hh D (k + 1)) g' st') ∨
         (∃ g', r.At S z (PZ rt r cj t hh D 0) g' st')) st := fun g st hA =>
     Eventually.bind (st_step hr hS hA) fun st1 ⟨g1, hA1⟩ => st2_step hr hS hA1
   rcases h with ⟨g, pre, s, post, hA⟩ | ⟨g, pre, s, post, hA⟩
@@ -150,7 +150,7 @@ theorem entry_run (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt 
 /-- **The loop from its head after `k` entries, to the path's end.** -/
 theorem hd_run (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S) {t : PNode} {hh : Nat}
     {D : DataMem} : ∀ m k g st, t.count - k = m → r.At S hd (PHd rt r cj t hh D k) g st →
-      Eventually (Host.step) (fun st' => ∃ g', r.At S z (PZ rt r cj t hh D 0) g' st') st := by
+      Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S z (PZ rt r cj t hh D 0) g' st') st := by
   have hS : fsz ≤ S := by omega
   intro m
   induction m using Nat.strong_induction_on with
@@ -166,7 +166,7 @@ theorem hd_run (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S) 
 /-- **From the first leaf, to the path's end.** -/
 theorem rt_run (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S Coll.rt (PRt rt r cj) g st) :
-    Eventually (Host.step) (fun st' => ∃ g' t hh D, r.At S z (PZ rt r cj t hh D 0) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g' t hh D, r.At S z (PZ rt r cj t hh D 0) g' st') st := by
   have hS : fsz ≤ S := by omega
   refine Eventually.bind (rt_step hr hS hA) fun st1 ⟨t, hh, D, h1⟩ => ?_
   refine Eventually.bind (entry_run hfree hSc hr h1) fun st2 h2 => ?_
@@ -180,7 +180,7 @@ theorem collect_step (hra : RustAllocSpec rt Sc) (hfree : FreeSpec rt Sc) (hSc :
   intro r hr cj g st hA
   have hS : fsz ≤ S := by omega
   have hz : ∀ st1, (∃ g' t hh D, r.At S z (PZ rt r cj t hh D 0) g' st1) →
-      Eventually (Host.step) (fun st' => PnStop st' ∨ r.In S srt (PSrt rt r cj) st') st1 :=
+      Eventually (step1 Host.exe) (fun st' => PnStop st' ∨ r.In S srt (PSrt rt r cj) st') st1 :=
     fun st1 ⟨g1, t, hh, D, hA1⟩ => Eventually.mono (Eventually.bind (z_run hfree hSc hr hA1)
       fun st2 ⟨g2, hA2⟩ => zf0_run hr hS hA2) fun _ h => .inr h
   refine Eventually.bind (coll_step hr hS hA) fun st1 h1 => ?_

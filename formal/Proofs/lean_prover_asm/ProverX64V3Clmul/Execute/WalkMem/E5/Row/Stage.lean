@@ -85,7 +85,7 @@ theorem kpush_ok (hmal : MallocSpec c.rt c.S)
     (hgo : GrowOneAbortFor drowVecGrowOneSym 24 8 c.rt c.S) (hpl : Placed ExecuteMem.code k)
     (h0 : On c s0 L m0) {e : Emit} {g : Nat → Nat} {s : LS} {m : MachineData}
     (hb : KStageRun c s0 L m0 e g s m) :
-    Eventually (Host.step) (fun st ↦ KPushPost c k s0 L m0 e s st ∨ AllocAbort st)
+    Eventually (step1 Host.exe) (fun st ↦ KPushPost c k s0 L m0 e s st ∨ AllocAbort st)
       ⟨m, Host.addrOf (k + 6557)⟩ := by
   have hon := hb.on
   have hnw := hon.frame_noWrap

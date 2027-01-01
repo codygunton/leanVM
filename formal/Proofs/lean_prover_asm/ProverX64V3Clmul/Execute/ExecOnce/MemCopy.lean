@@ -45,7 +45,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {bl : List Region}
 /-- **1052's step**: `memcpy` returns with `g` in `Mem` (1070). -/
 theorem c1052_step {rt : Runtime} (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcpy : MemcpySpec rt c.S) (hM : HeldM c bl M)
     (hA : AtD k c D c1052 (PGp c g0 bl M u h) g st) :
-    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ ∃ g', (∀ j, g' j = g j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ g', (∀ j, g' j = g j) ∧
       AtD k c D c1070 (PGm c g0 bl M u h) g' st') st := by
   have hP : PGp c g0 bl M u h g st.data := hA.p
   obtain ⟨hok, hcov, hwr⟩ := ok_c1052F

@@ -65,7 +65,7 @@ theorem kd2_step (hp : Placed code k) (hdn : DyingNextSpec rt Sd) (hSd : Sd + 54
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 kD2 (fun g d => Held rt σ0 m0 544 (PL m0 (P51 P)) rK [(g 52, 8), (g 53, 544)] g d ∧
       X2 m0 (g 51) (g 53) (g 52) (g 25).toNat d) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 kE2 (fun g d =>
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 kE2 (fun g d =>
       Held rt σ0 m0 544 (PL m0 (P51 P)) (rL [] [8]) [(g 52, 8), (g 53, 544)] g d ∧
         X3 m0 (g 53) (g 52) (g 25).toNat d) g' st') st := by
   have hS : 544 ≤ S := by omega
@@ -306,7 +306,7 @@ theorem ke2_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 kE2 (fun g d => Held rt σ0 m0 544 (PL m0 (P51 P)) (rL [] [8]) [(g 52, 8), (g 53, 544)] g d ∧
       X3 m0 (g 53) (g 52) (g 25).toNat d) g st) :
-    Eventually (Host.step) (Done Stp rt S σ0 (.term [(g 25).toNat] (eNew 1 0 0)) m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 (.term [(g 25).toNat] (eNew 1 0 0)) m0) st := by
   obtain ⟨hF, hh, hcol, hht⟩ := hA.p
   have h22 := hF.2.1.1
   have k160 := kword h hS (c := kE2) (by decide) hA h22 (w := 160) (v := .var 60) (by decide)
@@ -338,7 +338,7 @@ theorem kpath (hp : Placed code k) {Sm : Nat} (hmal : MallocSpec rt Sm) (hSm : S
     {F : FormRs} (hF0 : ∀ g, P g → ¬ASet g → F = constant 0)
     (hF1 : ∀ g g', P g → P g' → ASet g → F = .term [(g' 25).toNat] (eNew 1 0 0)) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtLL k S σ0 m0 kP (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL []) [] g d) g st) :
-    Eventually (Host.step) (Done Stp rt S σ0 F m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 F m0) st := by
   have hS : 544 ≤ S := by omega
   refine Eventually.bind (kp_step hp hmal hSm h hP hA) fun st1 ⟨g1, hA1⟩ => ?_
   refine Eventually.bind (km1_step (Stp := Stp) hp h hS hA1 (hmal_p hA1.p).1) fun st2 hx => ?_

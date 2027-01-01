@@ -117,13 +117,13 @@ sym_walk wEr1 := run code jtQ [] (er 1358 1362).i (er 1358 1362).S
 
 theorem er0_stop (hp : Placed code k)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) (er 1188 1191) P g st (rtRel σ0.own)) :
-    Eventually (Host.step) AtStop st := by
+    Eventually (step1 Host.exe) AtStop st := by
   refine At2.walk hp hA (cuts := []) (jt := jtQ) wEr0 ⟨rfl, trivial⟩ ?_
   exact ⟨fun st1 ⟨_, _, hpc⟩ => .done _ (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩), trivial⟩
 
 theorem er1_stop (hp : Placed code k)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) (er 1358 1362) P g st (rtRel σ0.own)) :
-    Eventually (Host.step) AtStop st := by
+    Eventually (step1 Host.exe) AtStop st := by
   refine At2.walk hp hA (cuts := []) (jt := jtQ) wEr1 ⟨rfl, trivial⟩ ?_
   exact ⟨fun st1 ⟨_, _, hpc⟩ => .done _ (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩), trivial⟩
 
@@ -173,7 +173,7 @@ sym_walk wQd := run code jtQ cutsQ qd.i qd.S
 /-- **The output's `malloc`.** -/
 theorem qd_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : ArmPre rt S σ0 N n ps xs w m0) (h : Filled1 k rt S σ0 m0 N deep n ps st) :
-    Eventually (Host.step) (fun st' => AtStop st' ∨ ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) om
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) om
       (fun g d => g 38 = BitVec.ofNat 64 (n * ps.length) ∧ (g 40 ≠ 0 → AtOut rt σ0 m0 N deep n ps g d)) g st'
       (rtRel σ0.own)) st := by
   have hS : 608 ≤ S := by omega
@@ -224,7 +224,7 @@ theorem om_step (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n 
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) om
       (fun g d => g 38 = BitVec.ofNat 64 (n * ps.length) ∧ (g 40 ≠ 0 → AtOut rt σ0 m0 N deep n ps g d)) g st
       (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => AtStop st' ∨ ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) ou
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) ou
       (fun g d => AtOut rt σ0 m0 N deep n ps g d ∧ g 32 = off (reg m0 .r9) (8 * 0)) g st' (rtRel σ0.own)) st := by
   have hC := hW.ctx hS
   have hc : Std1 om = true := by decide +kernel
@@ -294,7 +294,7 @@ sym_walk wOu := run code jtQ cutsQ ou.i ou.S
 theorem ou_step (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n ps xs w m0)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) ou
       (fun g d => AtOut rt σ0 m0 N deep n ps g d ∧ g 32 = off (reg m0 .r9) (8 * 0)) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => (∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) f1
+    Eventually (step1 Host.exe) (fun st' => (∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) f1
         (AtF1 rt σ0 m0 N deep n ps 1) g st' (rtRel σ0.own)) ∨
       ∃ r g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) f2 (AtF2 rt σ0 m0 N deep n ps r) g st' (rtRel σ0.own))
       st := by
@@ -361,7 +361,7 @@ theorem key_ev (hW : ArmPre rt S σ0 N n ps xs w m0) {env : Env} {a b : Sym} {ls
 theorem f1_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : ArmPre rt S σ0 N n ps xs w m0) (hls : N - deep < 64) : ∀ r i, i + r + 1 = ps.length → ∀ g st,
       At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) f1 (AtF1 rt σ0 m0 N deep n ps i) g st (rtRel σ0.own) →
-      Eventually (Host.step) (fun st' => F2' k rt S σ0 m0 N deep n ps st' ∨ Pv' k rt S σ0 m0 N deep n ps st') st
+      Eventually (step1 Host.exe) (fun st' => F2' k rt S σ0 m0 N deep n ps st' ∨ Pv' k rt S σ0 m0 N deep n ps st') st
   | r, i, hr, g, st, hA => by
     have hS : 608 ≤ S := by omega
     have hC := hW.ctx hS
@@ -444,7 +444,7 @@ sym_walk wF2 := run code jtQ cutsQ f2.i f2.S
 /-- **At the end of the first run**: the parts' `malloc`. -/
 theorem f2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : ArmPre rt S σ0 N n ps xs w m0) (h : F2' k rt S σ0 m0 N deep n ps st) :
-    Eventually (Host.step) (Pv' k rt S σ0 m0 N deep n ps) st := by
+    Eventually (step1 Host.exe) (Pv' k rt S σ0 m0 N deep n ps) st := by
   have hS : 608 ≤ S := by omega
   have hC := hW.ctx hS
   obtain ⟨r, g, hA⟩ := h
@@ -516,7 +516,7 @@ sym_walk wPv' := run code jtQ cutsQ (pv 1356).i (pv 1356).S
 /-- **After the parts' `malloc`**: a null block ends at `handle_error`. -/
 theorem pv_step (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n ps xs w m0)
     (h : Pv' k rt S σ0 m0 N deep n ps st) :
-    Eventually (Host.step) (fun st' => AtStop st' ∨ ∃ r g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) fs
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ r g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) fs
       (AtFs rt σ0 m0 N deep n ps r) g st' (rtRel σ0.own)) st := by
   obtain ⟨i, r, g, hi, hA⟩ := h
   rcases hi with rfl | rfl
@@ -608,7 +608,7 @@ sym_walk wFs := run code jtQ cutsQ fs.i fs.S
 /-- **The first part.** -/
 theorem fs_step (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n ps xs w m0) {r : Nat}
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) fs (AtFs rt σ0 m0 N deep n ps r) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => (∃ parts g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) dn
+    Eventually (step1 Host.exe) (fun st' => (∃ parts g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) dn
         (AtDn rt σ0 m0 N deep n ps 4 parts) g st' (rtRel σ0.own)) ∨
       ∃ i parts g, 0 < i ∧ At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) hd (AtHd rt σ0 m0 N deep n ps 4 i parts) g st'
         (rtRel σ0.own)) st := by

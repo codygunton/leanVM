@@ -129,7 +129,7 @@ theorem first_lanes (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpec x.S') {t
       callOk2 [] [] [] A (c429 t) 7 S0 L6 [] [] = true)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) A (P420 x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c429 t) (P429 x) g' st' (rtRel x.σ0.own)) st := by
   obtain ⟨⟨⟨⟨⟨hB, h25, hdf⟩, h22, h8⟩, h23, h24, h27, hrt⟩, hstu⟩, hsd⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) hw ⟨hret _ _, trivial⟩
@@ -211,7 +211,7 @@ theorem c429_edge (hx : Ok x) {t : Bool} {S1 : SState}
 /-- **Into the rounds**: without a slot and with `depth = 24` no round, to the frees; else round `1`. -/
 theorem c429_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c429 x.tag) (P429 x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k x.m0 48 x.Out (Hs x) (c618 x.tag) (P618 x) g' st' (rtRel x.σ0.own)) ∨
         ∃ g', At2 k x.m0 48 x.Out (Hs x) (c460 x.tag) (P460 x) g' st' (rtRel x.σ0.own) ∧
           rnd g' = 1) st := by

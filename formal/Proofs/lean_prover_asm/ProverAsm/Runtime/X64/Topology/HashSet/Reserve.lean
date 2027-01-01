@@ -135,7 +135,7 @@ theorem cpus_reg {m m1 : MachineData} (h : BigCpuRange m) (h1 : ∀ r ∈ [Reg64
 theorem at28 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 p cap m0) (hS : 48 ≤ S)
     (hB : Body rt σ0 (wordsBlk p cap) (Wr S m0) R m0 σ L st.data)
     (hr : rspOf st.data = fr 48 m0 + BitVec.ofNat 64 8) (hw : BigRange st.data.dmem ∨ BigCpuRange st.data)
-    (hpc : st.pc = Host.addrOf (k + 28)) : Eventually (Host.step) (Goal rt S σ0 p cap m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 28)) : Eventually (step1 Host.exe) (Goal rt S σ0 p cap m0) st := by
   refine wstep (Ws := [(reg m0 .rdi, 16)]) (Rs := []) (j := 31) hp w28 (env_wf he hS hB) hpc (by decide +kernel) rfl
     ⟨rfl, rfl, trivial⟩ ⟨hr, trivial⟩ trivial (fun _ h ↦ nomatch h) trivial trivial [(0, 0, 8)] (by decide +kernel)
     fun lf hlf st1 h hk _ ↦ ?_
@@ -153,7 +153,7 @@ theorem at31 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 p cap m0) (h
     (hr : rspOf st.data = fr 48 m0 + BitVec.ofNat 64 8) {a : BitVec 64}
     (ha : WordAt st.data.dmem (fr 48 m0 + BitVec.ofNat 64 16) 8 a.toNat)
     (hw : a = 0 → BigRange st.data.dmem ∨ BigCpuRange st.data)
-    (hpc : st.pc = Host.addrOf (k + 31)) : Eventually (Host.step) (Goal rt S σ0 p cap m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 31)) : Eventually (step1 Host.exe) (Goal rt S σ0 p cap m0) st := by
   refine wstep (Ws := [(reg m0 .rdi, 16)]) (Rs := []) (j := 35) hp w31 (env_wf he hS hB) hpc (by decide +kernel) rfl
     ⟨rfl, rfl, trivial⟩ ⟨hr, trivial⟩ trivial (fun _ h ↦ nomatch h) trivial trivial [(0, 0, 8)] (by decide +kernel)
     fun lf hlf st1 h hk _ ↦ ?_
@@ -181,7 +181,7 @@ theorem back19 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 p cap m0) 
       L.Perm (wordsBlk q n.toNat) ∧ WordAt st.data.dmem (fr 48 m0 + BitVec.ofNat 64 16) 8 q.toNat ∧
       WordAt st.data.dmem (fr 48 m0 + BitVec.ofNat 64 8) 8 0)
     (h1 : (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ n.toNat) (h2 : cap ≤ n.toNat) (h3 : 0 < n.toNat) :
-    Eventually (Host.step) (Goal rt S σ0 p cap m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 p cap m0) st := by
   refine wstep (Ws := [(reg m0 .rdi, 16)]) (Rs := []) (j := 0) hp w19 (env_wf he hS hB) hpc (by decide +kernel)
     rfl ⟨rfl, rfl, trivial⟩ ⟨hf.rsp, hbx.trans (BitVec.add_zero _).symm, trivial⟩ trivial (fun _ h ↦ nomatch h)
     trivial trivial [(1, 0, 16)] (by decide +kernel) fun lf hlf st1 h hk hs ↦ ?_
@@ -234,7 +234,7 @@ theorem back19 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 p cap m0) 
 
 /-- **The entry**: the new capacity, and `finish_grow`'s call. -/
 theorem at0 (hp : NativeRustcX64.Placed code k) (hg : GrowUsizeSpec rt S0) (he : Ent rt S σ0 p cap m0) (hS : 48 + S0 ≤ S) :
-    Eventually (Host.step) (Goal rt S σ0 p cap m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 p cap m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 48 ≤ S := by omega
   obtain ⟨R, hR⟩ := he.ok.2.1
   have hB0 : Body rt σ0 (wordsBlk p cap) (Wr S m0) R m0 σ0 (wordsBlk p cap) m0 := Body.start he.pre hR
@@ -329,7 +329,7 @@ theorem at0 (hp : NativeRustcX64.Placed code k) (hg : GrowUsizeSpec rt S0) (he :
           WordAt st2.data.dmem (fr 48 m0 + BitVec.ofNat 64 16) 8 a.toNat ∧ (a = 0 → 2 ^ 60 ≤ (reg st1.data .r14).toNat)) ∨ ∃ q : BitVec 64,
         gv = wordsBlk q (reg st1.data .r14).toNat ∧
           WordAt st2.data.dmem (fr 48 m0 + BitVec.ofNat 64 16) 8 q.toNat ∧ WordAt st2.data.dmem (fr 48 m0 + BitVec.ofNat 64 8) 8 0) →
-      Eventually (Host.step) (Goal rt S σ0 p cap m0) st2 := fun gv e hw ↦ by
+      Eventually (step1 Host.exe) (Goal rt S σ0 p cap m0) st2 := fun gv e hw ↦ by
     obtain ⟨hB2, hf2⟩ := eff_next (b := 32) hB1 hf1 he.pre he.ok.2.2 hS (fun _ h ↦ .inl h) (by decide) (by decide)
       (by decide) e h2 (L' := []) (by rw [List.append_nil]) hG hGf
     have hcs : ∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r := e.post.1.1

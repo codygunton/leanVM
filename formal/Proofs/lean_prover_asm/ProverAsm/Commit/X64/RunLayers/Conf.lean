@@ -66,12 +66,12 @@ def McR (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec
     (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false)
 
 /-- A step that uses any bytes is a step. -/
-theorem lift_all : ∀ s P, step1Acc (fun _ => True) (fun _ => True) Host.exe s P → Host.step s P :=
-  fun _ _ h => Kraken.Effects.AllAcc.all h
+theorem lift_all : ∀ s P, step1Acc (fun _ => True) (fun _ => True) Host.exe s P → step1 Host.exe s P :=
+  fun _ _ h => Kraken.Effects.AllAcc.step1 h
 
 /-- Under `step1` a closure may use all bytes. -/
 theorem Conf.all {S : Nat} {m0 : MachineData} {blk : BitVec 64} {n : Nat} {os : List (BitVec 64 × Nat)}
-    {Sr : BitVec 64 → Prop} : Conf (Host.step) (fun _ => True) (fun _ => True) S m0 blk n os Sr where
+    {Sr : BitVec 64 → Prop} : Conf (step1 Host.exe) (fun _ => True) (fun _ => True) S m0 blk n os Sr where
   lift := lift_all
   stack _ _ := ⟨trivial, trivial⟩
   block _ _ := ⟨trivial, trivial⟩
@@ -79,11 +79,11 @@ theorem Conf.all {S : Nat} {m0 : MachineData} {blk : BitVec 64} {n : Nat} {os : 
   src _ _ := trivial
 
 theorem twR_all (htw : TwiddleSpecT) {S : Nat} {m0 : MachineData} {blk : BitVec 64} {n : Nat} {self : BitVec 64}
-    {N : Nat} : TwR (Host.step) S m0 blk n self N :=
+    {N : Nat} : TwR (step1 Host.exe) S m0 blk n self N :=
   fun Lr b m h => htw N Lr b m h.1
 
 theorem mcR_all {S : Nat} (hmc : MemcpySpecDf S) :
-    McR (Host.step) (fun _ => True) (fun _ => True) S :=
+    McR (step1 Host.exe) (fun _ => True) (fun _ => True) S :=
   fun m h => hmc m h.1
 
 end

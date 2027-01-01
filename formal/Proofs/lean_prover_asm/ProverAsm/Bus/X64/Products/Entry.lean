@@ -257,7 +257,7 @@ theorem f_rs_length : f.toCut.rs.length = 24 := by
 /-- **From the entry to the realignment.** -/
 theorem entry_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) f (PF rt σ0 m0 a) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) (H := Hp S σ0 T pool wp sc a m0) hpre (by omega)

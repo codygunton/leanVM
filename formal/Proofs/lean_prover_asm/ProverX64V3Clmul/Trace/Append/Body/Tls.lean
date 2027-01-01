@@ -243,7 +243,7 @@ block of thread-local storage is `C.tbk`, at the stack `S` that the body's other
 through its GOT slot. The call returns, so there is no stop. -/
 theorem append_tls (hcode : Placed code K0) (htls : TlsGetAddrSpec rt S C.tbk) (hplt : PltJmp "__tls_get_addr")
     (h : AppendCallPre rt S Sw Sd C m) {st : MachineState} (hs : AtCopied K0 rt S C m st) :
-    Eventually (Host.step) (AtTls K0 rt S C m) st := by
+    Eventually (step1 Host.exe) (AtTls K0 rt S C m) st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, r⟩ := hs
   have hp : Placed xorTab.seg (K0 + b11Offset) := (xorTab_at hcode).seg
   have hF : FrameFit S C.F := h.frameFit

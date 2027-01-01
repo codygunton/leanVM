@@ -59,7 +59,7 @@ theorem divStk_step [Host] {k : Nat} {env : Env} {m : MachineData}
       (divisor.eval env))
     (hr : env.vars 41 = umodW .W32 (m.regs.get64 .rax)
       (divisor.eval env)) :
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 1) ∧
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧
       Match env (((start.setReg .rax (some (.var 40))).setReg .rdx (some (.var 41))).setFlags unknownFlags)
         st.data) ⟨m, Host.addrOf k⟩ :=
   step_divRM (.inl rfl) hk hm hwf start_read hrdx hb hq hr

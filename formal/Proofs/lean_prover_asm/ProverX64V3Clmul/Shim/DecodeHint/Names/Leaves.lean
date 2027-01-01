@@ -221,7 +221,7 @@ theorem str_bad_free (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSi
     (hbad : ∀ j < 8, findWrite 1 j Sy.mem = some (.lit 8589934591, j))
     (hc : (g 42).toNat ≠ 0) (hc' : (g 42).toNat ≠ 2 ^ 64 - 1) (ha : NameArm (w m0) names arms f)
     (hf : ∀ hj : w m0 2 < names.length, f names[w m0 2] = ProverAsm.Model.Shim.fail badInput) :
-    Eventually (Host.step) (Done rt S σ0 names arms m0) st' := by
+    Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st' := by
   obtain ⟨hdf, hj, σ1, hrt, hng, hout⟩ := hA.p
   obtain ⟨hc0, -, h0 | ⟨hn, hp, -, hH, -, hlv⟩⟩ := strOut_new hout hc'
   · exact absurd (hc0.trans h0.1) hc

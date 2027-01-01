@@ -259,7 +259,7 @@ theorem post_step (hp : Placed code k) (hP : run code jt [] post.i post.S = some
     (hS : 48 ≤ S) (hpre : VwPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S 48 m0 []) NoH post (PostP al size rt σ0 S m0) g st
       (rtRel σ0.own)) :
-    Eventually (Host.step) (Done al size rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done al size rt S σ0 m0) st := by
   have hreg : (post.envAt k g st.data).regions = frameRs 48 objs m0 := post_regions hA
   have hb1 : (post.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   obtain ⟨hdf, hn0, hh, σ1, hrt, hcase⟩ := hA.p
@@ -313,7 +313,7 @@ theorem entry_step (hp : Placed code k)
     (hE : run code jt [26] entry.i entry.S = some (entryLeaves al size))
     (hfg : FgSpecAl pinFgSym rt Sf size) (hS : Sf + 48 ≤ S) {j : Nat} (hal : al = 2 ^ j) (hj : j ≤ 3)
     (hals : al ≤ size) (hsz : size < 2 ^ 64) (hpre : VwPre rt S σ0 m0) :
-    Eventually (Host.step) (fun st' => Done al size rt S σ0 m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done al size rt S σ0 m0 st' ∨
       ∃ g', At2 k m0 48 (Out σ0 S 48 m0 []) NoH post (PostP al size rt σ0 S m0) g' st'
         (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by

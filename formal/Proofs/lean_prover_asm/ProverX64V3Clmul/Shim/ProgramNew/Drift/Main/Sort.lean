@@ -36,7 +36,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {xs : List
 theorem ds_step (hp : Placed code k) (hdrift : DriftSpec rt Sr false) (hSr : Sr + 4176 ≤ S)
     (hpre : Pre rt S σ0 xs m0)
     (hA : At2 k m0 4176 (Out σ0 S m0) Hp ds (PDs rt σ0 m0 xs) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 4176 (Out σ0 S m0) Hp rd (PRd rt σ0 m0 xs) g' st' (rtRel σ0.own)) st := by
   have hS : 4176 ≤ S := by omega
   obtain ⟨hdf, h20, hv, hh, σ, hrt, hscr⟩ := hA.p

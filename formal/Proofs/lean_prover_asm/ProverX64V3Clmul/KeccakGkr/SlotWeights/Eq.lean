@@ -142,7 +142,7 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (heq : EqCall rt S σ X lines D m0 sh c pp)
     {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 frameBytes (Out S σ D m0) NoH entryC (PE m0) g st) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH eC
         (EqF rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines))) st := by
   obtain ⟨hlab, hdf, hso0⟩ := hA.p

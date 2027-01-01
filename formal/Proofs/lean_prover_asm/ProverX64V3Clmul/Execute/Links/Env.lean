@@ -268,8 +268,8 @@ theorem walk_exp [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat
     (hret : AllOf (fun e ↦ e.stop.RetOk env k) es) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) {R : MachineState → Prop}
     (cont : AllOf (fun e ↦ ∀ S, e.ok S = true → ∀ st', Match env S st'.data →
-      CondsOk env e.conds → e.stop.Ok env k st' → Eventually (Host.step) R st') es) :
-    Eventually (Host.step) R st := by
+      CondsOk env e.conds → e.stop.Ok env k st' → Eventually (step1 Host.exe) R st') es) :
+    Eventually (step1 Host.exe) R st := by
   unfold chk at hw
   split at hw
   · rename_i lv hlv

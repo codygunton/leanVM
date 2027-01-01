@@ -266,7 +266,7 @@ theorem fin {ds : List Directive} {kk : Nat} (hk : ds.IsInfixAt Host.prog kk)
     (hsome : ∀ L rate s', (readAnnouncedSizes bc).run s = some ((L, rate), s') →
       (reg st.data .r12).toNat = rate ∧ LayoutWAt st.data.dmem (lA m0) L ∧
         TStateAt st.data.dmem (tA m0) a s') :
-    Eventually (Host.step) (Goal bc a s m0) st := by
+    Eventually (step1 Host.exe) (Goal bc a s m0) st := by
   have c := ctx h
   refine Bd.done' hb c.stack F_le hk hx hpc (match_mid hb 0) hE hmem
     fun st' hm' hpc' hrsp' hsv' hd' ↦ ?_
@@ -283,7 +283,7 @@ theorem fin {ds : List Directive} {kk : Nat} (hk : ds.IsInfixAt Host.prog kk)
 theorem fail_read (hp : Placed code k) (h : ReadAnnouncedSizesPre bc a s m0) {st : MachineState}
     (hb : Bod m0 8 st.data) (hpc : st.pc = Host.addrOf (k + b16Offset)) (htag : reg st.data .r14 = 0)
     (hr : (readAnnouncedSizes bc).run s = none) :
-    Eventually (Host.step) (Goal bc a s m0) st :=
+    Eventually (step1 Host.exe) (Goal bc a s m0) st :=
   fin (infix_of b16_in_code (by simp [b16]) hp) exit_b16 ok_b16.1 ok_b16.2.1 ok_b16.2.2.1
     ok_b16.2.2.2 h hb hpc (by rw [htag, hr]; rfl) fun _ _ _ h' ↦ by rw [hr] at h'; cases h'
 
@@ -291,7 +291,7 @@ theorem fail_read (hp : Placed code k) (h : ReadAnnouncedSizesPre bc a s m0) {st
 theorem fail_high (hp : Placed code k) (h : ReadAnnouncedSizesPre bc a s m0) {st : MachineState}
     (hb : Bod m0 8 st.data) (hpc : st.pc = Host.addrOf (k + b15Offset))
     (hr : (readAnnouncedSizes bc).run s = none) :
-    Eventually (Host.step) (Goal bc a s m0) st := by
+    Eventually (step1 Host.exe) (Goal bc a s m0) st := by
   have hwf := wf0 h hb.fr.kept 0
   refine exec_at (infix_of b15_in_code (by simp [b15]) hp) exit_b15 hwf nofun hpc (match_mid hb 0)
     fun st' hm' hpc' ↦ ?_
@@ -303,7 +303,7 @@ theorem fail_high (hp : Placed code k) (h : ReadAnnouncedSizesPre bc a s m0) {st
 theorem fail_late (hp : Placed code k) (h : ReadAnnouncedSizesPre bc a s m0) {st : MachineState}
     (hb : Bod m0 8 st.data) (hpc : st.pc = Host.addrOf (k + b17Offset))
     (hr : (readAnnouncedSizes bc).run s = none) :
-    Eventually (Host.step) (Goal bc a s m0) st := by
+    Eventually (step1 Host.exe) (Goal bc a s m0) st := by
   have hwf := wf0 h hb.fr.kept 0
   refine exec_at (infix_of b17_in_code (by simp [b17]) hp) exit_b17 hwf nofun hpc (match_mid hb 0)
     fun st' hm' hpc' ↦ ?_
@@ -321,10 +321,10 @@ theorem check (h : ReadAnnouncedSizesPre bc a s m0) {ds : List Directive} {kk o 
     (hu : NativeRustcVm.WordAt st.data.dmem (off (fb m0) o) u)
     (hv : NativeRustcVm.WordAt st.data.dmem (off (fb m0) (o + 8)) v) {R : MachineState → Prop}
     (hne : ∀ st', st'.pc = Kraken.Labels.label! l → Mid a m0 xs s1 st'.data → ¬ (u = 0 ∧ v = 0) →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (heq : ∀ st', st'.pc = Host.addrOf (kk + ds.length) → Mid a m0 xs s1 st'.data → u = 0 ∧ v = 0 →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hwf := wf0 h hM.bd.fr.kept 0
   refine exec_at hk hx hwf nofun hpc (match_mid hM.bd 0) fun st' hm' hpc' ↦ ?_
   obtain ⟨hmid, hmem, hkp⟩ := hok

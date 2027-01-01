@@ -128,7 +128,7 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
     {s95 stD : MachineState} (hR : XRelW C.p C.F dout s95.data) (hWt : ∃ j, Waited C.p j dout)
     (hpc95 : s95.pc = Kraken.label! ".LRowSetAppend_95")
     (hD : XPoolDroppedW K0 rt S C m hv hc dp cp σ2 l2 s95 stD) (hlo : LinesOff C l2 .mul) :
-    Eventually (Host.step) (fun st' ↦ ∃ σL, MulStartAt K0 rt S C m stD.data σL l2 st' ∧ ¬ σL.own C.it ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, MulStartAt K0 rt S C m stD.data σL l2 st' ∧ ¬ σL.own C.it ∧
       WordAt stD.data.dmem C.it 1 0 ∧ LockFree C stD.data.dmem ∧ EntryClosed C stD.data.dmem ∧
       ResultFree C stD.data.dmem) stD := by
   have hP := h.toAppendCallPre
@@ -591,7 +591,7 @@ theorem xor_mulStart {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : Ap
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
     {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
     (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
-    Eventually (Host.step) (fun s ↦ ∃ (stD : MachineState) (l2 : Nat → BitVec 64 × Nat) (σL : RtState),
+    Eventually (step1 Host.exe) (fun s ↦ ∃ (stD : MachineState) (l2 : Nat → BitVec 64 × Nat) (σL : RtState),
       MulStartAt K0 rt S C m stD.data σL l2 s ∧ ¬ σL.own C.it ∧ WordAt stD.data.dmem C.it 1 0 ∧
         LockFree C stD.data.dmem ∧ EntryClosed C stD.data.dmem ∧ ResultFree C stD.data.dmem) o := by
   have hT : 2 ≤ C.T := by

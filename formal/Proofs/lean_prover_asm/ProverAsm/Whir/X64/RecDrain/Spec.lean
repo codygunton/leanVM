@@ -97,7 +97,7 @@ theorem recDrainSpec (hp : Placed code k)
       fun q hq => (hoffr q hq).2.1⟩
   have hS : 112 ≤ S := by omega
   have hl : Kraken.label! recDrainLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
-  show Eventually (Host.step) _ ({ data := m, pc := Kraken.label! recDrainLabel } : MachineState)
+  show Eventually (step1 Host.exe) _ ({ data := m, pc := Kraken.label! recDrainLabel } : MachineState)
   rw [hl, Nat.add_zero]
   refine Eventually.bind (entry_step hp hpre hS) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (pre_step hp hplt htls hcell hSr hpre hA) fun st ⟨g, hA⟩ => ?_

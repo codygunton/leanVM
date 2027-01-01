@@ -61,7 +61,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Failed.not_merged (h : Failed
 /-- **EBP cleared**, from the outputs' drops to the tail. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Fail.to_tail [ObPin] (hp : Placed code c.k)
     (h : Fail c s t yp p n es' bl own σ tb st) :
-    Eventually (Host.step) (fun st' ↦ ∃ buf, st'.data.dmem = st.data.dmem ∧ TailAt c s t yp p n es' bl own buf σ tb st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ buf, st'.data.dmem = st.data.dmem ∧ TailAt c s t yp p n es' bl own buf σ tb st') st := by
   obtain ⟨w, es'', hobj⟩ := h.objs
   have hwf := base_wf h.base 0
   refine walk_meets hp fail_meets hwf (r := 0) rfl rfl h.base.at'.1 (frEnv_match h.base.at'.2)
@@ -84,7 +84,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Fail.to_tail [ObPin] (hp : Pl
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Fail.run [ObPin] (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hcpy : MemcpySpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + WalkMem.walkFrame)) (hdc : DispatchCounts c)
-    (hk : ObPin.links) (h : Fail c s t yp p n es' bl own σ tb st) : Eventually (Host.step) (AtRet c) st := by
+    (hk : ObPin.links) (h : Fail c s t yp p n es' bl own σ tb st) : Eventually (step1 Host.exe) (AtRet c) st := by
   have hT0 : 0 < c.threads := by
     obtain ⟨_, _, hS, -⟩ := h.site
     obtain ⟨_, _, -, -, -, -, h1⟩ := hS.ready.1.1

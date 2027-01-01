@@ -49,7 +49,7 @@ theorem turn_walk0 (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ 
     (hm : Match env S st.data) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {sz os : List Nat} (hsz : Us.map (·.2) = sz)
     (hok : statesOk sz os (lv.map (·.S)) = true) {L : List (Nat × Nat)} (hL : ∀ x ∈ L, x.1 ∈ os ∧ x.1 + 8 ≤ 744)
     (hwL : FrameWords m st.data L) :
-    Eventually (Host.step) (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧
       TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R st'.data ∧ FrameWords m st'.data L ∧
       SameOutside st.data.dmem st'.data.dmem (WalkW Sc m Us)) st := by
   have hwf : env.WFRo := hi.wfs h hs he hd hro hU hUU hR
@@ -73,7 +73,7 @@ theorem turn_walk (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c
     (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {sz os : List Nat} (hsz : Us.map (·.2) = sz)
     (hok : statesOk sz os (lv.map (·.S)) = true) {L : List (Nat × Nat)} (hL : ∀ x ∈ L, x.1 ∈ os ∧ x.1 + 8 ≤ 744)
     (hwL : FrameWords m st.data L) :
-    Eventually (Host.step) (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧
       TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R st'.data ∧ StdVals ph tb st'.data.dmem ∧
       FrameWords m st'.data L ∧ SameOutside st.data.dmem st'.data.dmem (WalkW Sc m Us)) st :=
   (turn_walk0 hp h hs hpc hi hw he hd hro hU hUU hR hm hret hsz hok hL hwL).mono

@@ -56,13 +56,13 @@ public section
 structure ExecutorFits [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (M : BitVec 64 → Prop)
     (t : Option ProverX64V3Clmul.Hints.GPowHdr) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) : Prop where
   /-- The call of `segments::run` or of the interpreter. -/
-  seed : Eventually (Host.step) (SeedOwnEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩
+  seed : Eventually (step1 Host.exe) (SeedOwnEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩
   /-- The first walk. -/
-  walk : Eventually (Host.step) (FirstWalkEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩
+  walk : Eventually (step1 Host.exe) (FirstWalkEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩
   /-- The first dispatch, from its launch to its join, in a call of `segments::run` with few shared reads (`FirstLaunchTight`: `tightKit R`, `NoLong R`). "No launch came before" is said of the launches of such calls. -/
-  join : Eventually (Host.step) (SegJoinEndIn AllocAbort C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩
+  join : Eventually (step1 Host.exe) (SegJoinEndIn AllocAbort C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩
   /-- The whole call, on the list of all states of the run up to `st`. -/
-  run : Eventually (Host.step) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .alloc (StopFrom b tb off) AtStop (PoolStops b tb off) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩
+  run : Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .alloc (StopFrom b tb off) AtStop (PoolStops b tb off) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}

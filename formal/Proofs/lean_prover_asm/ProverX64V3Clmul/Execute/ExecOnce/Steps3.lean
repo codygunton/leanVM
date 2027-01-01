@@ -409,7 +409,7 @@ theorem grp_bytes (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hne : hs ≠ [])
 theorem item_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) {t G j0 : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c item (PItem c nc hs ctrl N t G j0) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ b g', AtC k c bkt (PBkt c nc hs ctrl N t G b) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ b g', AtC k c bkt (PBkt c nc hs ctrl N t G b) g' st') ∨
       ∃ g', AtC k c grp (PGrp c nc hs ctrl N t G) g' st') st := by
   obtain ⟨hL, htl, hmask⟩ := hA.p
   obtain ⟨hk0, hk1⟩ := ok_item
@@ -570,7 +570,7 @@ theorem item_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
 `bkt`. -/
 theorem grp_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) {t G : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c grp (PGrp c nc hs ctrl N t G) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c grp (PGrp c nc hs ctrl N t (G + 1)) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c grp (PGrp c nc hs ctrl N t (G + 1)) g' st') ∨
       ∃ b g', AtC k c bkt (PBkt c nc hs ctrl N t (G + 1) b) g' st') st := by
   obtain ⟨hL, htl, hnext⟩ := hA.p
   obtain ⟨hk0, hk1⟩ := ok_grp

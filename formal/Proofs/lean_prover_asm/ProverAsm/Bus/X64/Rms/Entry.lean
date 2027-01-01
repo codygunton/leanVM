@@ -227,7 +227,7 @@ theorem edge_low {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState} {
 
 /-- **From the entry to the window width's and the full pairs' words.** -/
 theorem entry_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S) :
-    Eventually (Host.step) (fun st => ∃ g, AtR k S m0 s11 (Q11 m0) g st) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (fun st => ∃ g, AtR k S m0 s11 (Q11 m0) g st) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hI hS
   refine At2.walk hp hA (cuts := [s11.i]) (jt := jt) wE ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩

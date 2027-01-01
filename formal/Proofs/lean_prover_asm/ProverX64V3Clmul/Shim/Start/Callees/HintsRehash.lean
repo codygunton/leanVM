@@ -57,7 +57,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {m0 : Mach
 /-- **The entry's walk**: a capacity overflow goes to `ov`; the bucket count to `b10`. The in-place
 rehash needs `add = 0`. -/
 theorem entry_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : Placed code k) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (∃ g, At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Pov rt σ0 m0) g st (rtRel σ0.own)) ∨
       ∃ g, At2 k m0 112 (Out σ0 S 112 m0 []) NoH b10 (Pb rt σ0 m0) g st (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) h hS
@@ -135,7 +135,7 @@ theorem entry_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp 
 theorem ov_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Pov rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Done H rt S σ0 k0 k1 ctrl t mp m0) st := by
+    Eventually (step1 Host.exe) (Done H rt S σ0 k0 k1 ctrl t mp m0) st := by
   have he : (ov.envAt k g st.data).regions = rsAll m0 := mid_regions hA
   have hg8 : g 8 = 0#64 := (hA.fixed.regs .r8).trans h.2.2.2.2.2.2.2.2.2.2.2.2.2
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wOv ⟨rfl, trivial, trivial⟩
@@ -163,7 +163,7 @@ theorem ov_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : P
 theorem b10_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (hp : Placed code k)
     (hmal : MallocSpec rt Sc) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S 112 m0 []) NoH b10 (Pb rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Pov rt σ0 m0) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 112 (Out σ0 S 112 m0 []) NoH pm (Ppm rt σ0 S m0) g' st' (rtRel σ0.own)) st := by
   have hS' : 112 ≤ S := by omega
@@ -234,7 +234,7 @@ theorem b10_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (
 theorem pm_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (hp : Placed code k)
     (hms : MemsetSpec rt Sc) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S 112 m0 []) NoH pm (Ppm rt σ0 S m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k m0 112 (Out σ0 S 112 m0 []) NoH ae (Pae rt σ0 m0) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 112 (Out σ0 S 112 m0 []) NoH pz (Ppz rt σ0 S m0) g' st' (rtRel σ0.own)) st := by
   have hS' : 112 ≤ S := by omega
@@ -386,7 +386,7 @@ theorem pm_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (h
 theorem ae_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S 112 m0 []) NoH ae (Pae rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Done H rt S σ0 k0 k1 ctrl t mp m0) st := by
+    Eventually (step1 Host.exe) (Done H rt S σ0 k0 k1 ctrl t mp m0) st := by
   have he : (ae.envAt k g st.data).regions = rsAll m0 := mid_regions hA
   have hg8 : g 8 = 0#64 := (hA.fixed.regs .r8).trans h.2.2.2.2.2.2.2.2.2.2.2.2.2
   obtain ⟨hdf, hhole, σ1, hrt, hlv⟩ := hA.p
@@ -416,7 +416,7 @@ theorem ae_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : P
 theorem pz_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S 112 m0 []) NoH pz (Ppz rt σ0 S m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Done H rt S σ0 k0 k1 ctrl t mp m0) st := by
+    Eventually (step1 Host.exe) (Done H rt S σ0 k0 k1 ctrl t mp m0) st := by
   have he : (pz.envAt k g st.data).regions = rsAll m0 := mid_regions hA
   have hmask : t.mask = 0 := h.2.2.2.2.2.2.2.2.2.1
   have hrep := h.2.2.2.1

@@ -129,7 +129,7 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
     (hcv : (A.dirty ++ lim0 ++ [cstk]).all (covered (σcap S) (exOf [(.rax, 77)] []) A B) = true)
     (hfull : g n = g cp) (h2cap : 2 * (slotsCap g t).toNat < 2 ^ 60)
     (hwt : slotW (wM c t) (sOf g) = true) :
-    Eventually (Host.step) (fun st2 ↦
+    Eventually (step1 Host.exe) (fun st2 ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH B (PRe c t) g' st2 (rtRel (RelC c)) ∧ sOf g' = sOf g) st1 := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl

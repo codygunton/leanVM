@@ -50,7 +50,7 @@ theorem xor_drop {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : Append
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
     {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
     (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
-    Eventually (Host.step) (fun s ↦ ∃ (s95 : MachineState) (σ2 : RtState), XPoolDropped K0 rt S C hv hc dp cp σ2 s95 s) o := by
+    Eventually (step1 Host.exe) (fun s ↦ ∃ (s95 : MachineState) (σ2 : RtState), XPoolDropped K0 rt S C hv hc dp cp σ2 s95 s) o := by
   have hT : 2 ≤ C.T := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, -, -, hT, -⟩ := ho
     exact hT

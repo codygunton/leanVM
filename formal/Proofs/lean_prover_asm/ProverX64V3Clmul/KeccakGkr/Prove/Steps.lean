@@ -187,7 +187,7 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
           PV c ((gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j, (reg st1.data .rdi).toNat) :: bl)
             vs (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d)) →
       PB (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d) :
-    Eventually (Host.step) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB
       (gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2 (rtRel (RelC c))) st1 := by
   let env := A.envAt k g st.data
   have hb0 := region0 hA hA0
@@ -431,7 +431,7 @@ theorem malloc_stepX (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
           PV c ((gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j, (reg st1.data .rdi).toNat) :: bl)
             vs (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d)) →
       PB (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d) :
-    Eventually (Host.step) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB
       (gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2 (rtRel (RelC c))) st1 := by
   let env := A.envAt k g st.data
   have hb0 := region0 hA hA0
@@ -567,7 +567,7 @@ theorem memcpy_stepG {rt : Runtime} (he : Entry c) (hmc : MemcpySpec rt c.S) {A 
       SameOutside st1.data.dmem d.dmem
         (fun p ↦ InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p ∨ scratch st1.data c.S p) →
       PB (gC σ [] [] (A.envAt k g st.data) d) d) :
-    Eventually (Host.step) (fun st2 ↦
+    Eventually (step1 Host.exe) (fun st2 ↦
       At2 k c.m0 2008 (Out c) NoH B PB (gC σ [] [] (A.envAt k g st.data) st2.data) st2 (rtRel (RelC c))) st1 := by
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   let env := A.envAt k g st.data
@@ -667,7 +667,7 @@ theorem memcpy_step {rt : Runtime} (he : Entry c) (hmc : MemcpySpec rt c.S) {A B
       SameOutside st1.data.dmem d.dmem
         (fun p ↦ InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p ∨ scratch st1.data c.S p) →
       PB g d) :
-    Eventually (Host.step) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB g st2 (rtRel (RelC c))) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB g st2 (rtRel (RelC c))) st1 := by
   have hg : ∀ d, gC [] [] [] (A.envAt k g st.data) d = g := fun _ ↦ funext fun _ ↦ rfl
   refine (memcpy_stepG he hmc hA hA0 hP hsg hm hpc hW hrsp hcl hreg hok hcv
     (fun _ _ _ h ↦ by cases h) hB0 hBlen hBal hBbd hpre hD fun d hV hc hs ↦ ?_).mono

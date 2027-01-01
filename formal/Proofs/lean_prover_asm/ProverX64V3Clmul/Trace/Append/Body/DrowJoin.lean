@@ -35,7 +35,7 @@ theorem DrowPool.Ok.next {Stp : MachineState → Prop} [AllocEnds Stp] {D : Drow
     (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame)
     {tb nx : Tbl} (htb : D.t.idx = tb.idx + 1) (hnx : D.t.idx < nx.idx) {st : MachineState} {σF : RtState}
     {l : Nat → BitVec 64 × Nat} (hs : NextAt tb D.t (K0 + D.oT) rt S C m σF l st) :
-    Eventually (Host.step) (fun s ↦ Stp s ∨ ∃ (σF' : RtState) (l' : Nat → BitVec 64 × Nat),
+    Eventually (step1 Host.exe) (fun s ↦ Stp s ∨ ∃ (σF' : RtState) (l' : Nat → BitVec 64 × Nat),
       NextAt D.t nx (K0 + D.oN) rt S C m σF' l' s) st := by
   have hfr : 2 ≤ C.T → LockFree C st.data.dmem ∧ EntryClosed C st.data.dmem ∧ ResultFree C st.data.dmem := fun hT ↦
     have w := (hs.way hT).1
@@ -54,7 +54,7 @@ theorem deref_next {Stp : MachineState → Prop} [AllocEnds Stp] (hd : ClaimDrai
     (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame)
     {st : MachineState} {σF : RtState} {l : Nat → BitVec 64 × Nat}
     (hs : NextAt .set .deref (K0 + b391Offset) rt S C m σF l st) :
-    Eventually (Host.step) (fun s ↦ Stp s ∨ ∃ (σF' : RtState) (l' : Nat → BitVec 64 × Nat),
+    Eventually (step1 Host.exe) (fun s ↦ Stp s ∨ ∃ (σF' : RtState) (l' : Nat → BitVec 64 × Nat),
       NextAt .deref .jump (K0 + b521Offset) rt S C m σF' l' s) st :=
   derefDP_ok.next (Stp := Stp) hd h hfree hgrow hmal hres hcode hpT h56 hbud (by decide) (by decide) hs
 
@@ -66,7 +66,7 @@ theorem jump_next {Stp : MachineState → Prop} [AllocEnds Stp] (hd : ClaimDrain
     (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame)
     {st : MachineState} {σF : RtState} {l : Nat → BitVec 64 × Nat}
     (hs : NextAt .deref .jump (K0 + b521Offset) rt S C m σF l st) :
-    Eventually (Host.step) (fun s ↦ Stp s ∨ ∃ (σF' : RtState) (l' : Nat → BitVec 64 × Nat),
+    Eventually (step1 Host.exe) (fun s ↦ Stp s ∨ ∃ (σF' : RtState) (l' : Nat → BitVec 64 × Nat),
       NextAt .jump .kec (K0 + b651Offset) rt S C m σF' l' s) st :=
   jumpDP_ok.next (Stp := Stp) hd h hfree hgrow hmal hres hcode hpT h56 hbud (by decide) (by decide) hs
 

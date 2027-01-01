@@ -108,7 +108,7 @@ on a full `Vec` with `Sr` bytes of stack, or the stop of a failed allocation (`A
 def AnnounceSpec [Host] (rt : Runtime) (S Sr : Nat) (start stop : Int64) : Prop :=
   duplexStack + 16 ≤ S → Sr + 16 ≤ S → DuplexSpec → ProverAsm.Runtime.X64.ReserveFs.ReserveGrowSpec rt Sr →
     ∀ σ sponge m, AnnouncePre rt S σ sponge m →
-    Eventually (Host.step) (fun st ↦ (st.pc = stop ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = stop ∧
       ∃ σ' pv, AnnouncePost rt S σ announceSlots sponge (sizesOf m) m st.data σ' pv) ∨ AllocStop st) ⟨m, start⟩
 
 /-- **The entry state of the two fragments together**, at `.LBB325_466`: `ProverState::new`'s (`InitPre`) with the

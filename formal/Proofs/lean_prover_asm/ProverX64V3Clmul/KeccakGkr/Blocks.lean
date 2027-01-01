@@ -103,8 +103,8 @@ theorem test_block {env : Env} {S0 S' : SState} {bt : List Directive} {kt : Nat}
     (hpc : st.pc = Host.addrOf kt)
     (cont : ∀ st', Match env S' st'.data → st'.data.dmem = st.data.dmem →
       st'.pc = (if c.eval env then Kraken.label! l else Host.addrOf (kt + bt.length)) →
-      st'.data.df = st.data.df → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      st'.data.df = st.data.df → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   hm.df_then (exec_at (R := fun st' ↦ Match env S' st'.data ∧
       PcOk env (.cond c l) (Host.addrOf (kt + bt.length)) st') hk hx hwf (fun _ h ↦ by cases h) hpc
     hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st' ⟨hm', hpc'⟩ hdf ↦
@@ -117,8 +117,8 @@ theorem jump_block {env : Env} {S0 S' : SState} {bt : List Directive} {kt : Nat}
     (hm : Match env S0 st.data) (hd : st.data.dmem = env.mem0) (hmem : S'.mem = [])
     (hpc : st.pc = Host.addrOf kt)
     (cont : ∀ st', Match env S' st'.data → st'.data.dmem = st.data.dmem →
-      st'.pc = Kraken.label! l → st'.data.df = st.data.df → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      st'.pc = Kraken.label! l → st'.data.df = st.data.df → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   hm.df_then (exec_at (R := fun st' ↦ Match env S' st'.data ∧
       PcOk env (.jump l) (Host.addrOf (kt + bt.length)) st') hk hx hwf (fun _ h ↦ by cases h) hpc
     hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st' ⟨hm', hpc'⟩ hdf ↦
@@ -149,8 +149,8 @@ theorem block_call_free_hole (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState
     (cont : ∀ st3 σ', st3.pc = Host.addrOf (kc + bc.length) → rspOf st3.data = rspOf st.data →
       (∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r) → st3.data.df = false →
       Frame rt σ σ' (scratch st.data (S + 8)) (InRange buf n) st.data st3.data →
-      σ'.live = σ.live.erase (buf, n) → HoleKept st.data st3.data → Eventually (Host.step) R st3) :
-    Eventually (Host.step) R st := by
+      σ'.live = σ.live.erase (buf, n) → HoleKept st.data st3.data → Eventually (step1 Host.exe) R st3) :
+    Eventually (step1 Host.exe) R st := by
   refine hm.df_then (exec_at (R := fun st' ↦ Match env S' st'.data ∧
       PcOk env (.call "free") (Host.addrOf (kc + bc.length)) st') hk hx hwf (fun _ _ ↦ hret) hpc
     hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
@@ -215,8 +215,8 @@ theorem block_call_free (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState}
     (cont : ∀ st3 σ', st3.pc = Host.addrOf (kc + bc.length) → rspOf st3.data = rspOf st.data →
       (∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r) → st3.data.df = false →
       Frame rt σ σ' (scratch st.data (S + 8)) (InRange buf n) st.data st3.data →
-      σ'.live = σ.live.erase (buf, n) → Eventually (Host.step) R st3) :
-    Eventually (Host.step) R st :=
+      σ'.live = σ.live.erase (buf, n) → Eventually (step1 Host.exe) R st3) :
+    Eventually (step1 Host.exe) R st :=
   block_call_free_hole hfree hk hx hwf hret hm hd hrsp hr hw hkeep hrdi hdv hpc hpre hdf hl hoff
     fun st3 σ' h1 h2 h3 h4 h5 h6 _ ↦ cont st3 σ' h1 h2 h3 h4 h5 h6
 

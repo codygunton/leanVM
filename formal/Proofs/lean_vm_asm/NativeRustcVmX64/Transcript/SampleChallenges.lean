@@ -50,7 +50,7 @@ theorem step (hp : Placed code k)
     {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData} (hpre : SampleChallengesPre a s m0) {i : Nat}
     (hi : i < (reg m0 .rdx).toNat) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TStateSampleChallenges.b2Offset))
     (hI : Inv m0 a s i st.data) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
         SampleChallengesPost a s m0 st'.data) ∨
       (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TStateSampleChallenges.b2Offset) ∧ i + 1 < (reg m0 .rdx).toNat ∧

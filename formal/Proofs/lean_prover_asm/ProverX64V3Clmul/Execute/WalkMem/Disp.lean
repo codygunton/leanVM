@@ -200,7 +200,7 @@ theorem cnt_step {W : Prop} (hpl : Placed ExecuteMem.code k) {s0 s s1 : LS} {st 
     (hrbx : reg st.data .rbx = BitVec.ofNat 64 s0.r.pc)
     (hr13 : reg st.data .r13 = BitVec.ofNat 64 (s0.r.pc + 2))
     (hpc : st.pc = Host.addrOf (k + 3262)) :
-    Eventually (Host.step) (fun st ↦ OpSt k c a L s0 st ∨ WStop W c a st) st := by
+    Eventually (step1 Host.exe) (fun st ↦ OpSt k c a L s0 st ∨ WStop W c a st) st := by
   set pc := s0.r.pc with hpcdef
   set m := st.data with hmdef
   have H := hon.held
@@ -655,7 +655,7 @@ theorem cnt_step {W : Prop} (hpl : Placed ExecuteMem.code k) {s0 s s1 : LS} {st 
 `GPow::extend` where the stride is not covered, then `cnt_step` to the op's handler. -/
 theorem disp_step {W : Prop} (hpl : Placed ExecuteMem.code k) (hext : MemExtendSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {s0 : LS} {st : MachineState} (h : DispSt k c a L s0 st) :
-    Eventually (Host.step) (fun st ↦ OpSt k c a L s0 st ∨ WStop W c a st) st := by
+    Eventually (step1 Host.exe) (fun st ↦ OpSt k c a L s0 st ∨ WStop W c a st) st := by
   obtain ⟨hpc, s, pass, hf, same, hon, hit, hrbp, hacc⟩ := h
   set pc := s0.r.pc with hpcdef
   set m := st.data with hmdef
@@ -809,7 +809,7 @@ theorem disp_step {W : Prop} (hpl : Placed ExecuteMem.code k) (hext : MemExtendS
 theorem disp_piece {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)
     (hext : MemExtendSpec rt S) (hbaby : BabyBlocksPos) :
     ∀ (c : Ctx) a L s0 st, c.K = K → c.rt = rt → c.S = S → DispSt k c a L s0 st →
-      Eventually (Host.step) (fun st ↦ OpSt k c a L s0 st ∨ WStop W c a st) st :=
+      Eventually (step1 Host.exe) (fun st ↦ OpSt k c a L s0 st ∨ WStop W c a st) st :=
   fun _ _ _ _ _ _ hrt hS h ↦ disp_step hpl (by rw [hrt, hS]; exact hext) hbaby h
 
 end

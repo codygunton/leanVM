@@ -215,13 +215,13 @@ theorem ckL (j : Nat) (h1 : 1 ≤ j) (h2 : j < 9) : leafCk j = true := by
 /-- **All pairs in the tree**: the ten leaves and the root are open. -/
 theorem build (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hQ : Stays R Q)
     (hA : St rt S σ0 m0 k R Q o0 [] g0 st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ g', Gk g0 g' ∧ St rt S σ0 m0 k R Q (vC 9) [] g' st1) ∨ Stp st1) st := by
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', Gk g0 g' ∧ St rt S σ0 m0 k R Q (vC 9) [] g' st1) ∨ Stp st1) st := by
   have hN : ∀ {A B C : Cut2} {ns : List Nat} {j sz : Nat} {g : Nat → BitVec 64} {st : MachineState},
       8 ≤ sz → sz < 2 ^ 64 →
       (j = 96 ∨ 100 ≤ j ∧ j < 110) →
       (toCall ns A B "malloc" [(.rdi, .lit sz)] [(.rax, j)] [] [] [] && toNew B C j) = true →
       B.rs = A.rs → C.rs = B.rs ++ [(j, sz)] → 8 ≤ B.rs.length → Gk g0 g → St rt S σ0 m0 k R Q A [] g st →
-      Eventually (Host.step) (fun st1 ↦ (∃ g', Gk g0 g' ∧ St rt S σ0 m0 k R Q C [] g' st1) ∨ Stp st1) st :=
+      Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', Gk g0 g' ∧ St rt S σ0 m0 k R Q C [] g' st1) ∨ Stp st1) st :=
     fun h1 h2 hj hck hr hr' h8 hg hA ↦ by
       obtain ⟨k1, k2⟩ := bAnd hck
       refine (St.new e.hp e.ok e.hS hQ e.stop hmal h1 h2 k1 k2 hr hr' h8 hA).mono fun st1 h ↦ h.imp_left
@@ -230,7 +230,7 @@ theorem build (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hQ :
       exact hj.elim hi hi'
   have hL : ∀ (n j : Nat) (g : Nat → BitVec 64) (st : MachineState), j + n = 9 → 1 ≤ j → Gk g0 g →
       St rt S σ0 m0 k R Q (vC j) [] g st →
-      Eventually (Host.step) (fun st1 ↦ (∃ g', Gk g0 g' ∧ St rt S σ0 m0 k R Q (vC 9) [] g' st1) ∨ Stp st1) st := by
+      Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', Gk g0 g' ∧ St rt S σ0 m0 k R Q (vC 9) [] g' st1) ∨ Stp st1) st := by
     intro n
     induction n with
     | zero =>
@@ -282,7 +282,7 @@ theorem part_in {p a : BitVec 64} {n o m : Nat} (ho : o + m ≤ n) (ha : InRange
 theorem move_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hmov : MemmoveSpec rt Sc) (hQ : Stays R Q) {o : Nat} (ho : o < 192)
     (hck : toCall [] A B "memmove" [(.rdi, .ptr 18 o), (.rdx, .lit 0)] [] [] [] [] = true) (hrs : B.rs = A.rs)
     (h18 : (A.regions g)[18]? = some (g 109, 192)) (hA : St rt S σ0 m0 k R Q A [] g st) :
-    Eventually (Host.step) (fun st1 ↦ St rt S σ0 m0 k R Q B [] g st1 ∨ Stp st1) st := by
+    Eventually (step1 Host.exe) (fun st1 ↦ St rt S σ0 m0 k R Q B [] g st1 ∨ Stp st1) st := by
   have hbb : blks 8 B g = blks 8 A g := by
     show List.drop 8 (B.rs.map _) = _
     rw [hrs]
@@ -309,7 +309,7 @@ theorem copy_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hcpy : MemcpySpec rt Sc) (
     (ho : o + 88 ≤ 192) (hck : copyCk A B o j v = true) (hrs : B.rs = A.rs)
     (h17 : (A.regions g)[17]? = some (g 108, 192)) (h18 : (A.regions g)[18]? = some (g 109, 192))
     (hA : St rt S σ0 m0 k R Q A [] g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ g', (∀ i, ¬ (j ≤ i ∧ i < j + 4) → g' i = g i) ∧
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', (∀ i, ¬ (j ≤ i ∧ i < j + 4) → g' i = g i) ∧
       (∀ t < 4, g' (j + t) = (v t).eval (A.envAt k g st.data)) ∧ St rt S σ0 m0 k R Q B [] g' st1) ∨ Stp st1) st := by
   obtain ⟨-, σ1, H0⟩ := hA.p
   have hbb : blks 8 B g = blks 8 A g := by

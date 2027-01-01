@@ -71,7 +71,7 @@ theorem c0_regions_g1 {d : MachineData} : (c0.envAt k (g1 m0) d).regions = start
 the run is at a stop or at `c46`. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) :
-    Eventually (Host.step) (fun st => AtStop st ∨
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0 a) g st (rtRel σ0.own)) ⟨m0, Host.addrOf
           (k + c0.i)⟩ := by
   have hS : fsz ≤ S := by omega
@@ -109,7 +109,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
       ((sv σ 36).eval (c0.envAt k (g1 m0) m0)).toNat = 256 →
       Match (c0.envAt k (g1 m0) m0) Sy st1.data →
       Stop.Ok (c0.envAt k (g1 m0) m0) k st1 (.call "malloc" 46) →
-      Eventually (Host.step) (fun st => AtStop st ∨
+      Eventually (step1 Host.exe) (fun st => AtStop st ∨
         ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0 a) g st (rtRel σ0.own)) st1 := by
     intro σ Sy st1 hok hcov hw hσa hrdiS hrspS h35 h36 hm hpc
     have hk1 : Kept (m0.dmem) st1.data.dmem := hm.kept_ro hA1.wf

@@ -175,7 +175,7 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (ho : KeepTls S σ0 T pool wp cell sc msg m0)
     (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
-    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
       CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) ∨ AtStop s)
       ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hS : 8 ≤ S := by omega
@@ -224,7 +224,7 @@ def TransformTo (Stp : MachineState → Prop) (rtC rt rt' : Runtime) (Sr Ss lane
     (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K) (m0 : MachineData) : Prop :=
   ∀ b w buf σ lines cx pin a d,
     TransformCallAt rt Sr Ss lanes σ0 T pool wp cell sc msg m0 b w buf σ lines cx pin a d → rtC.Inv σ d.dmem →
-    Eventually (Host.step) (fun s => (s.pc = retOf d ∧ rspOf s.data = rspOf d + 8#64 ∧
+    Eventually (step1 Host.exe) (fun s => (s.pc = retOf d ∧ rspOf s.data = rspOf d + 8#64 ∧
       TransformPost rt' Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf)
         (readJobP cx σ0 T sc lanes m0 msg pin a) (readHeap lanes m0 pin) d s.data ∧ HoleKept d s.data) ∨ Stp s)
       ⟨d, Kraken.label! transformLabel⟩
@@ -241,7 +241,7 @@ theorem transform_premises_at_commit (hp : NativeRustcX64.Placed code k) {cell :
     (hl : lanes ≤ 512) (h : CommitPre rt1 S σ0 T pool wp cell sc proveCommitLoc msg m0)
       (ho : KeepTls S σ0 T pool wp cell sc msg m0)
     (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
-    Eventually (Host.step) (fun s => (s.pc = Kraken.label! transformLabel ∧
+    Eventually (step1 Host.exe) (fun s => (s.pc = Kraken.label! transformLabel ∧
       retOf s.data = Host.addrOf (k + 3568) ∧ TransformCall rt Sr Ss lanes σ0 T pool wp cell sc msg m0 s.data ∧
         ∃ σ, rt2.Inv σ s.data.dmem) ∨ KeepStop F m0 s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hS : 8 ≤ S := by omega

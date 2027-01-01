@@ -125,10 +125,10 @@ theorem readA_seg (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.rt 
     (h13 : reg m .r13 = BitVec.ofNat 64 (s0.r.fp + b))
     (htag : TagR15 isXor m) (h128 : WordAt m.dmem (c.slot 128) 8 (s0.r.fp + cc))
     (h112 : WordAt m.dmem (c.slot 112) 8 (s0.r.fp + cc))
-    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
+    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 5443) → ∀ s',
-      AtReadB c s0 L m0 isXor a b cc x1 s' st.data → Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + 5403)⟩ := by
+      AtReadB c s0 L m0 isXor a b cc x1 s' st.data → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 5403)⟩ := by
   have hon := hrun.on
   have H := hon.held
   have hnwF := hon.frame_noWrap

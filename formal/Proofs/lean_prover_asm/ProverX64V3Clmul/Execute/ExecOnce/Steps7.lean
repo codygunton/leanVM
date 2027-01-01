@@ -71,7 +71,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {bl : List Region}
 theorem p451_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (h49 : g0 49 = BitVec.ofNat 64 T)
     (hT : T < 2 ^ 64) (hX : T ≠ 0 → (g0 48, 56 * T) ∈ bl) (hM : HeldM c bl M)
     (hA : AtD k c D p451 (PHs c g0 bl M K) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', AtD k c D c893 (PNone c g0 bl M K T) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtD k c D c893 (PNone c g0 bl M K T) g' st') ∨
       ∃ g', AtD k c D p470 (PFst c g0 bl M K T) g' st') st := by
   have hP : PHs c g0 bl M K g st.data := hA.p
   have hrs : p451.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
@@ -139,7 +139,7 @@ theorem p451_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (h49 : g0 
 theorem p470_step (hp : Placed code k) (he : Entry c) (hX : T ≠ 0 → (g0 48, 56 * T) ∈ bl) (hM : HeldM c bl M)
     (hcap : ∀ d, M d → T ≠ 0 → ∃ cap : Nat, WordAt d (g0 48) 8 cap ∧ cap < 2 ^ 63)
     (hA : AtD k c D p470 (PFst c g0 bl M K T) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', AtD k c D lp79 (PLp0 c g0 bl M K T) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtD k c D lp79 (PLp0 c g0 bl M K T) g' st') st := by
   obtain ⟨hP, hT0⟩ : PHs c g0 bl M K g st.data ∧ T ≠ 0 := hA.p
   have hrs : p470.rs = baseRs ++ [(52, 32), (156, 16), (48, 56)] := rfl
   have hM' : HeldM c (hsBlk K (g 53) ++ bl) M := hM.mono fun _ h ↦ List.mem_append_right _ h
@@ -204,7 +204,7 @@ theorem p451_lp79 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (h49 : g0 
     (hT : T < 2 ^ 64) (hX : T ≠ 0 → (g0 48, 56 * T) ∈ bl) (hM : HeldM c bl M)
     (hcap : ∀ d, M d → T ≠ 0 → ∃ cap : Nat, WordAt d (g0 48) 8 cap ∧ cap < 2 ^ 63)
     (hA : AtD k c D p451 (PHs c g0 bl M K) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', AtD k c D c893 (PNone c g0 bl M K T) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtD k c D c893 (PNone c g0 bl M K T) g' st') ∨
       ∃ g', AtD k c D lp79 (PLp0 c g0 bl M K T) g' st') st :=
   (p451_step hp he hl h49 hT hX hM hA).bind fun _ h ↦ h.elim (fun h1 ↦ .done _ (.inl h1))
     fun ⟨_, h1⟩ ↦ (p470_step hp he hX hM hcap h1).mono fun _ h2 ↦ .inr h2

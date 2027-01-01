@@ -35,7 +35,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {table 
 theorem tail_task (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : taskStack Sc ≤ S)
     (hpre : MleEvalTaskPre rt S σ table point m0) {st : MachineState}
     (H : At261 k rt S σ table point m0 σc p st) (hn3 : 3 ≤ (reg m0 .r8).toNat) :
-    Eventually (Host.step) (TGoal rt S σ table point m0) st := by
+    Eventually (step1 Host.exe) (TGoal rt S σ table point m0) st := by
   unfold taskStack at hS
   have hpre0 := hpre
   obtain ⟨-, hal, hrt, -⟩ := hpre0
@@ -192,7 +192,7 @@ allocation failure. -/
 theorem pathC_task (hp : Placed code k) (hPE : PackSerSpec rt Sc) (hmal : MallocSpec rt Sc)
     (hfold : FoldLadderSpec rt Sc) (hfree : FreeSpec rt Sc) (hS : taskStack Sc ≤ S)
     (hpre : MleEvalTaskPre rt S σ table point m0) {st : MachineState} (H : AtHead k m0 25 st)
-    (hn3 : 3 ≤ (reg m0 .r8).toNat) : Eventually (Host.step) (TGoal rt S σ table point m0) st :=
+    (hn3 : 3 ≤ (reg m0 .r8).toNat) : Eventually (step1 Host.exe) (TGoal rt S σ table point m0) st :=
   call_task hp hPE hS hpre H hn3 (fun _ h ↦ .inr h) fun _ _ _ H1 ↦
     rows_task hp hmal hS hpre H1 hn3 (fun _ h ↦ .inr h) fun _ _ _ H2 ↦
       fold_task hp hfold hS hpre H2 hn3 fun _ _ H3 ↦ tail_task hp hfree hS hpre H3 hn3

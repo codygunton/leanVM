@@ -171,7 +171,7 @@ theorem jump_target (h : Pre k m0) {P : (Nat → BitVec 64) → MachineData → 
 /-- **The dispatch** to the tag's arm. -/
 theorem disp_final (hp : Placed code k) (h : Pre k m0) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k m0 frameSize NoOut NoH disp (DispP m0) g s) :
-    Eventually (Host.step) (Final m0) s := by
+    Eventually (step1 Host.exe) (Final m0) s := by
   obtain ⟨h20, hlt⟩ := hA.p
   refine At2.walk hp hA wDisp ⟨trivial, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hpc' : s1.pc = Host.addrOf (k + armAt[w m0 0]) := hpc.trans (jump_target h hA hlt h20)
@@ -194,7 +194,7 @@ theorem disp_final (hp : Placed code k) (h : Pre k m0) {g : Nat → BitVec 64} {
 /-- **`decode_op(out, rec)`**: from the entry, the return with `decodeOp` of the record's words at
 `out` (`StatusOpAt`), memory changed only there and in the frame. -/
 theorem decode_op_spec (hp : Placed code k) (h : Pre k m0) :
-    Eventually (Host.step) (Final m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (Final m0) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at h
   have hc0 : ∀ {b : Bool}, (SBool.and (.not (.cmp .ult .W64 (.load 2 0 8) (.lit 5)))
       (.not (.cmp .eq .W64 (.load 2 0 8) (.lit 5)))).eval (entry.envAt k (gE m0) m0) = b →

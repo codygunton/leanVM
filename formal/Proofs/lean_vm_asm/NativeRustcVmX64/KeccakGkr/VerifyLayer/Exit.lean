@@ -70,7 +70,7 @@ theorem exit40 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {W : BitVec
     (hWo : ∀ q, W q → outs m0 q) {d : MachineData} (hb : Body m0 W 8 d)
     (hbx : (reg d .rbx).toNat % 256 = (okWord (runL s c m0).isSome).toNat)
     (hdone : Done a m0 (runL s c m0) d.dmem) :
-    Eventually (Host.step) (Goal a s c m0) ⟨d, Host.addrOf (k + b80Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + b80Offset)⟩ := by
   have hS := pre_stack hpre
   have hwf := wf0 hS hb (vars := fun _ ↦ 0) (ret := 0)
   have hm : Match (envB m0 d [] (fun _ ↦ 0) 0) bodyS d :=
@@ -106,7 +106,7 @@ theorem exit40 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {W : BitVec
 theorem exit39 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
     (hWo : ∀ q, W q → outs m0 q) {d : MachineData} (hb : Body m0 W 8 d)
     (hr : runL s c m0 = none) :
-    Eventually (Host.step) (Goal a s c m0) ⟨d, Host.addrOf (k + b79Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + b79Offset)⟩ := by
   have g := geo_of hpre
   have hS := pre_stack hpre
   have hwf := wf0 hS hb (vars := fun _ ↦ 0) (ret := 0)

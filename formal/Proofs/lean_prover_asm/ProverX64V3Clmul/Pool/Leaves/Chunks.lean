@@ -43,7 +43,7 @@ theorem ro_block : ∀ r < block.rs.length, r ∉ block.ro → r = 0 := by decid
 /-- **A chunk's head**: the group's entry, or a panic. -/
 theorem chunk_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH chunk (Pc x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', At2 k x.m0 fsz x.Out NoH grp (Pg x) g' st' (rtRel x.σ0.own) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 fsz x.Out NoH grp (Pg x) g' st' (rtRel x.σ0.own) ∧
       g' 22 = g 22 ∧ g' 28 = g 28) ∨ AtStop st') st := by
   obtain ⟨⟨f20, f21, f81⟩, ci, ⟨ht1, ht2, f22, f23⟩, ⟨f24, f25, f82, f26, f83, f27, f86, f28, f29, hci⟩,
     hne, hrt, hst, hdf⟩ := hA.p
@@ -323,7 +323,7 @@ theorem stC_empty {y : LeavesJob} {t ci : Nat} (h : (grpOf y t).length = 0) (hci
 group's first block. -/
 theorem grp_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH grp (Pg x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22) ∨
       (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22 ∧ (g' 28).toNat <
         (g 28).toNat) ∨

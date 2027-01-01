@@ -33,9 +33,9 @@ abbrev OrStop (Stp C : MachineState → Prop) (st : MachineState) : Prop := C st
 
 /-- A step's stop, carried. -/
 theorem then_stop {P C : MachineState → Prop} {st : MachineState}
-    (h : Eventually (Host.step) (fun st => P st ∨ Stp st) st)
-    (k' : ∀ st, P st → Eventually (Host.step) (OrStop Stp C) st) :
-    Eventually (Host.step) (OrStop Stp C) st :=
+    (h : Eventually (step1 Host.exe) (fun st => P st ∨ Stp st) st)
+    (k' : ∀ st, P st → Eventually (step1 Host.exe) (OrStop Stp C) st) :
+    Eventually (step1 Host.exe) (OrStop Stp C) st :=
   Eventually.bind h fun st h => h.elim (k' st) fun h => .done _ (.inr h)
 
 /-- **The first partition's scan to its end `t`**, from either loop: the pivot's turn when `t` is
@@ -45,14 +45,14 @@ theorem scan1_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S
     ∀ d i, t - i = d →
       (∀ {g st}, At2 k m0 128 (Out σ S m0) (Hv m0) a0
           (Pq rt σ S m0 a0 (PA0 L ℓ m0 sizes xs A cur B e c sp pp i t)) g st (rtRel σ.own) →
-        Eventually (Host.step) (OrStop Stp fun st =>
+        Eventually (step1 Host.exe) (OrStop Stp fun st =>
           (t = pp ∧ ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) pv
             (Pq rt σ S m0 pv (PPV L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) ∨
           ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp1
             (Pq rt σ S m0 cp1 (PCP1 L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) st) ∧
       (∀ {g st}, At2 k m0 128 (Out σ S m0) (Hv m0) b0
           (Pq rt σ S m0 b0 (PB0 L ℓ m0 sizes xs A cur B e c sp pp i t)) g st (rtRel σ.own) →
-        Eventually (Host.step) (OrStop Stp fun st =>
+        Eventually (step1 Host.exe) (OrStop Stp fun st =>
           (t = pp ∧ ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) pv
             (Pq rt σ S m0 pv (PPV L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) ∨
           ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp1
@@ -91,7 +91,7 @@ theorem pv_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S - 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) pv (Pq rt σ S m0 pv (PPV L ℓ m0 sizes xs A cur B e c sp pp)) g st
         (rtRel σ.own)) :
-    Eventually (Host.step) (OrStop Stp fun st => ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp1
+    Eventually (step1 Host.exe) (OrStop Stp fun st => ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp1
       (Pq rt σ S m0 cp1 (PCP1 L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) st := by
   have hpn : pp < cur.length := hA.p.2.2.2.2.1.2.2.1.1
   have fin : ∀ st, OrStop Stp (fun st =>
@@ -117,7 +117,7 @@ theorem part1_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S
         (rtRel σ.own) ∨
       At2 k m0 128 (Out σ S m0) (Hv m0) b0 (Pq rt σ S m0 b0 (PB0 L ℓ m0 sizes xs A cur B e c sp pp i t)) g st
           (rtRel σ.own)) :
-    Eventually (Host.step) (OrStop Stp fun st => ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp1
+    Eventually (step1 Host.exe) (OrStop Stp fun st => ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp1
       (Pq rt σ S m0 cp1 (PCP1 L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) st := by
   have hr := scan1_run (Stp := Stp) (ℓ := ℓ) (pp := pp) (t := t) (A := A) (cur := cur) (B := B) hp hS hcpy hpre _ i rfl
   refine Eventually.bind (hA.elim hr.1 hr.2) fun st h => ?_
@@ -133,14 +133,14 @@ theorem scan2_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S
     ∀ d i, t - i = d →
       (∀ {g st}, At2 k m0 128 (Out σ S m0) (Hv m0) e0
           (Pq rt σ S m0 e0 (PA0W (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t)) g st (rtRel σ.own) →
-        Eventually (Host.step) (OrStop Stp fun st =>
+        Eventually (step1 Host.exe) (OrStop Stp fun st =>
           (t = pp ∧ ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ep
             (Pq rt σ S m0 ep (PEP L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) ∨
           ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp2
             (Pq rt σ S m0 cp2 (PCP2 L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) st) ∧
       (∀ {g st}, At2 k m0 128 (Out σ S m0) (Hv m0) f0
           (Pq rt σ S m0 f0 (PB0W (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t)) g st (rtRel σ.own) →
-        Eventually (Host.step) (OrStop Stp fun st =>
+        Eventually (step1 Host.exe) (OrStop Stp fun st =>
           (t = pp ∧ ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ep
             (Pq rt σ S m0 ep (PEP L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) ∨
           ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp2
@@ -179,7 +179,7 @@ theorem ep_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S - 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ep (Pq rt σ S m0 ep (PEP L ℓ m0 sizes xs A cur B e c sp pp)) g st
         (rtRel σ.own)) :
-    Eventually (Host.step) (OrStop Stp fun st => ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp2
+    Eventually (step1 Host.exe) (OrStop Stp fun st => ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp2
       (Pq rt σ S m0 cp2 (PCP2 L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) st := by
   have hpn : pp < cur.length := hA.p.2.2.2.2.1.2.2.1.1
   have fin : ∀ st, OrStop Stp (fun st =>
@@ -203,7 +203,7 @@ theorem part2_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) eq0
       (Pq rt σ S m0 eq0 (PEQ0 L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (OrStop Stp fun st => ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp2
+    Eventually (step1 Host.exe) (OrStop Stp fun st => ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp2
       (Pq rt σ S m0 cp2 (PCP2 L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) st := by
   refine Eventually.bind (eq0_step (Stp := Stp) hp hS hpre hA) fun st h => ?_
   have fin : ∀ st, OrStop Stp (fun st =>
@@ -211,7 +211,7 @@ theorem part2_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S
         (Pq rt σ S m0 ep (PEP L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) ∨
       ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp2
         (Pq rt σ S m0 cp2 (PCP2 L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) st →
-      Eventually (Host.step) (OrStop Stp fun st => ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp2
+      Eventually (step1 Host.exe) (OrStop Stp fun st => ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) cp2
         (Pq rt σ S m0 cp2 (PCP2 L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) st := fun _ h => by
     rcases h with (⟨-, _, hA⟩ | h) | h
     · exact ep_run hp hS hcpy hpre hA

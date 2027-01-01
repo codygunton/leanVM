@@ -170,7 +170,7 @@ variable [Host] {C : SiteC} {k : Nat} {rt : Runtime} {S Sd : Nat} {σ0 σ : RtSt
 theorem at_open (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k)
     (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s.data rs)
     (hpc : s.pc = Host.addrOf (k + C.start)) (hrsp : rspOf s.data = F) (hdf : s.data.df = false) :
-    Eventually (Host.step) (AtOpen C k rt σ0 T pool wp cell sc mE rs F l σ s.data) s := by
+    Eventually (step1 Host.exe) (AtOpen C k rt σ0 T pool wp cell sc mE rs F l σ s.data) s := by
   have hT := P.two
   obtain ⟨_, E⟩ := P.entry
   have PP := E.ready.1.2.1 hT

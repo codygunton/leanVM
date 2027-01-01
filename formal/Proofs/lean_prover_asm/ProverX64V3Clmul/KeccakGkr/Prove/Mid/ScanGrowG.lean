@@ -115,7 +115,7 @@ theorem grow_step (he : Entry c)
       (regOf S .rbp).eval (A.envAt k g st.data) = BitVec.ofNat 64 (grpSize n) ∧
       (regOf S r).eval (A.envAt k g st.data) = BitVec.ofNat 64 (n - grpSize n))
     (hfull : g 102 = g 100) :
-    Eventually (Host.step) (fun st2 ↦
+    Eventually (step1 Host.exe) (fun st2 ↦
       (∃ g', At2 k c.m0 2008 (Out c) NoH B (PGp c t) g' st2 (rtRel (RelC c)) ∧
         g' 71 = (regOf S r).eval (A.envAt k g st.data)) ∨ AtStop st2) st1 := by
   obtain ⟨hk, hp, j, gs, hgd, hj, h71⟩ := hA.p

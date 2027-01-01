@@ -168,7 +168,7 @@ theorem xor_loop (hp : Placed code k) {B Q : BitVec 64} {v tv : ℕ → ℕ → 
       (∀ n < 65, TotAt st.data.dmem Q n (if n < j then xorT v tv n else v n)) →
       reg st.data .rax = BitVec.ofNat 64 3640 → reg st.data .rcx = B + BitVec.ofNat 64 (56 * j) →
       reg st.data .rdx = BitVec.ofNat 64 (56 * j) → reg st.data .r13 = Q →
-      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2765) ∧ LSt c 16 X dr m0 σ st'.data ∧
+      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2765) ∧ LSt c 16 X dr m0 σ st'.data ∧
         QAt st'.data.dmem Q (xorT v tv) ∧
         ∀ r ∈ [Reg64.r8, .r13, .r14, .r15, .rdi], reg st'.data r = reg st.data r) st := by
   induction f with
@@ -342,7 +342,7 @@ theorem hdr_free (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree :
     (hbx : (pl.box, boxBytes) ∈ a ++ (pl.wb m, wBytes) :: b)
     (hhdr : ∀ j < 9, WordAt st.data.dmem (pl.box + BitVec.ofNat 64 30016 + BitVec.ofNat 64 (8 * j)) 8 (hdrW pl j).toNat)
     (h12 : reg st.data .r12 = pl.box) (hrs : ∀ r ∈ rs, calleeSaved r = true) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + r) ∧ ∃ σ',
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + r) ∧ ∃ σ',
       Adv c X (a ++ (pl.wb m, wBytes) :: b) (a ++ b) [(0, 16)] σ st.data σ' st'.data ∧
       (∀ r ∈ rs, reg st'.data r = reg st.data r) ∧ reg st'.data .r12 = pl.box ∧
       ∃ (S : SState) (env : Env), ex S = true ∧ ∀ r v, calleeSaved r = true → S.reg r = some v →
@@ -398,7 +398,7 @@ theorem slot_first (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree
     (hslot : WordsAt st.data.dmem (p + BitVec.ofNat 64 o) 4 fun t ↦ [pl.box, 65#64, pl.buf, 65#64].getD t 0)
     (hhdr : ∀ j < 9, WordAt st.data.dmem (pl.box + BitVec.ofNat 64 30016 + BitVec.ofNat 64 (8 * j)) 8 (hdrW pl j).toNat)
     (h14 : reg st.data .r14 = p + BitVec.ofNat 64 o) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2727) ∧ ∃ σ',
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2727) ∧ ∃ σ',
       Adv c X ([(pl.box, boxBytes)] ++ (pl.wb 0, wBytes) :: b) ([(pl.box, boxBytes)] ++ b) mgDr σ st.data σ' st'.data ∧
       (∀ r ∈ [Reg64.rbx, .r13, .r14, .r15], reg st'.data r = reg st.data r) ∧ reg st'.data .r12 = pl.box ∧
       WordAt st'.data.dmem (c.base + BitVec.ofNat 64 48) 8 pl.buf.toNat ∧
@@ -478,7 +478,7 @@ theorem box_free (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree :
     {pl : Place} {b : List (BitVec 64 × Nat)} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2740))
     (H : Hp c 16 X ([] ++ (pl.box, boxBytes) :: b) dr m0 σ st.data) (hnd : ([] ++ (pl.box, boxBytes) :: b).Nodup)
     (hbx : reg st.data .rbx = (Kraken.label! "free").toBitVec) (h12 : reg st.data .r12 = pl.box) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2744) ∧ ∃ σ',
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2744) ∧ ∃ σ',
       Adv c X ([] ++ (pl.box, boxBytes) :: b) ([] ++ b) [(0, 16)] σ st.data σ' st'.data ∧
       ∀ r ∈ [Reg64.rbx, .r13, .r14, .r15], reg st'.data r = reg st.data r) st := by
   obtain ⟨hm, hwf⟩ := suD_match H.ls (Host.addrOf (k + 2744)).toBitVec
@@ -505,7 +505,7 @@ theorem buf_free (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree :
     (H : Hp c 16 X ([] ++ (pl.buf, totBytes) :: b) dr m0 σ st.data) (hnd : ([] ++ (pl.buf, totBytes) :: b).Nodup)
     (h8 : reg st.data .r8 = (Kraken.label! "free").toBitVec) (h15 : reg st.data .r15 = 65#64)
     (hdi0 : reg st.data .rdi = pl.buf) (hend : WordAt st.data.dmem (c.base + BitVec.ofNat 64 176) 8 e.toNat) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2709) ∧ ∃ σ',
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2709) ∧ ∃ σ',
       Adv c X ([] ++ (pl.buf, totBytes) :: b) ([] ++ b) [(0, 16)] σ st.data σ' st'.data ∧
       reg st'.data .rbx = e ∧ ∀ r ∈ [Reg64.r13, .r14], reg st'.data r = reg st.data r) st := by
   obtain ⟨hm, hwf⟩ := suD_match H.ls (Host.addrOf (k + 2771)).toBitVec
@@ -572,7 +572,7 @@ theorem merge_full (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree
     (hQl : (Q, 3640) ∈ σ.live) (hQo : ∀ q, InRange Q 3640 q → ¬ XL X (pl.blocks ++ Ls) q ∧ ¬ skipK.Stk c q)
     (hT : QAt st.data.dmem Q v)
     (h13 : reg st.data .r13 = Q) (h14 : reg st.data .r14 = p + BitVec.ofNat 64 o) (h15 : reg st.data .r15 = 65#64) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2709) ∧ ∃ σ',
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2709) ∧ ∃ σ',
       Hp c 16 X Ls mgDr st.data σ' st'.data ∧ QAt st'.data.dmem Q (xorT v tv) ∧ SameThreads σ σ' ∧
       (∀ x ∈ σ.live, x ∉ pl.blocks ++ Ls → x ∈ σ'.live) ∧ (∀ x ∈ σ'.live, x ∈ σ.live) ∧
       reg st'.data .rbx = e ∧ reg st'.data .r13 = Q ∧ reg st'.data .r14 = p + BitVec.ofNat 64 o) st := by
@@ -687,7 +687,7 @@ theorem slot_next (hp : Placed code k) {Ls : List (BitVec 64 × Nat)} {p : BitVe
     (hN : NoWrap p (128 * T)) (hi : i < T) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2709))
     (H : Hp c 16 X Ls dr m0 σ st.data) (hbx : reg st.data .rbx = p + BitVec.ofNat 64 (128 * T))
     (h14 : reg st.data .r14 = p + BitVec.ofNat 64 (128 * i)) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = if i + 1 = T then Host.addrOf (k + 2772) else Host.addrOf (k + 2713)) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = if i + 1 = T then Host.addrOf (k + 2772) else Host.addrOf (k + 2713)) ∧
       Hp c 16 X Ls dr m0 σ st'.data ∧ st'.data.dmem = st.data.dmem ∧ reg st'.data .rbx = reg st.data .rbx ∧
       reg st'.data .r13 = reg st.data .r13 ∧ reg st'.data .r14 = p + BitVec.ofNat 64 (128 * (i + 1))) st := by
   have hwf : (Env.ofMachine st.data []).WFRo := (Env.wf_of (env := Env.ofMachine st.data []) trivial .nil).toWFRo
@@ -738,7 +738,7 @@ theorem slot_head (hp : Placed code k) {Ls : List (BitVec 64 × Nat)} {p : BitVe
     (H : Hp c 16 X Ls dr m0 σ st.data) (hpL : (p, sz) ∈ Ls) (ho : o + 32 ≤ sz)
     (hs : MSlot st.data.dmem (p + BitVec.ofNat 64 o) pl tv)
     (h14 : reg st.data .r14 = p + BitVec.ofNat 64 o) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = if pl.isSome then Host.addrOf (k + 2717) else Host.addrOf (k + 2709)) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = if pl.isSome then Host.addrOf (k + 2717) else Host.addrOf (k + 2709)) ∧
       Hp c 16 X Ls dr m0 σ st'.data ∧ st'.data.dmem = st.data.dmem ∧ reg st'.data .rbx = reg st.data .rbx ∧
       reg st'.data .r13 = reg st.data .r13 ∧ reg st'.data .r14 = reg st.data .r14 ∧
       (pl.isSome → reg st'.data .r15 = 65#64)) st := by
@@ -800,7 +800,7 @@ theorem merge_turn (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree
     (hQo : ∀ q, InRange Q 3640 q → ¬ XL X (mBlocks pl i (f + 1) ++ [(p, 128 * T)]) q ∧ ¬ skipK.Stk c q)
     (hQ : QAt st.data.dmem Q v) (hbx : reg st.data .rbx = p + BitVec.ofNat 64 (128 * T)) (h13 : reg st.data .r13 = Q)
     (h14 : reg st.data .r14 = p + BitVec.ofNat 64 (128 * i)) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = if i + 1 = T then Host.addrOf (k + 2772) else Host.addrOf (k + 2713)) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = if i + 1 = T then Host.addrOf (k + 2772) else Host.addrOf (k + 2713)) ∧
       ∃ σ', Hp c 16 X (mBlocks pl (i + 1) f ++ [(p, 128 * T)]) mgDr st.data σ' st'.data ∧
         QAt st'.data.dmem Q (if (pl i).isSome then xorT v (tv i) else v) ∧ SameThreads σ σ' ∧
         (∀ x ∈ σ.live, x ∉ mBlocks pl i (f + 1) ++ [(p, 128 * T)] → x ∈ σ'.live) ∧ (∀ x ∈ σ'.live, x ∈ σ.live) ∧
@@ -810,7 +810,7 @@ theorem merge_turn (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree
   refine (slot_head hp hpc H hpL (o := 128 * i) (by omega) hsi h14).bind
     fun st1 ⟨pc1, H1, d1, b1, r13, r14, r15⟩ ↦ ?_
   -- to `2709` with the slot's blocks gone
-  have key : Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2709) ∧ ∃ σ',
+  have key : Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2709) ∧ ∃ σ',
       Hp c 16 X (mBlocks pl (i + 1) f ++ [(p, 128 * T)]) mgDr st.data σ' st'.data ∧
       QAt st'.data.dmem Q (if (pl i).isSome then xorT v (tv i) else v) ∧ SameThreads σ σ' ∧
       (∀ x ∈ σ.live, x ∉ mBlocks pl i (f + 1) ++ [(p, 128 * T)] → x ∈ σ'.live) ∧ (∀ x ∈ σ'.live, x ∈ σ.live) ∧
@@ -892,7 +892,7 @@ theorem merge_loop (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree
       (∀ q, InRange Q 3640 q → ¬ XL X (mBlocks pl i (f + 1) ++ [(p, 128 * T)]) q ∧ ¬ skipK.Stk c q) →
       QAt st.data.dmem Q v → reg st.data .rbx = p + BitVec.ofNat 64 (128 * T) → reg st.data .r13 = Q →
       reg st.data .r14 = p + BitVec.ofNat 64 (128 * i) →
-      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2772) ∧ ∃ σ',
+      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2772) ∧ ∃ σ',
         Hp c 16 X [(p, 128 * T)] mgDr m0 σ' st'.data ∧ QAt st'.data.dmem Q (mTotal pl tv i (f + 1) v) ∧ SameThreads σ σ' ∧
         (∀ x ∈ σ.live, x ∉ mBlocks pl i (f + 1) ++ [(p, 128 * T)] → x ∈ σ'.live) ∧ (∀ x ∈ σ'.live, x ∈ σ.live) ∧
         reg st'.data .r13 = Q) st := by

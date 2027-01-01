@@ -195,7 +195,7 @@ theorem lazy_child {t : Node} {tgt : BitVec 64 × Nat} {r : Nat} {a : BitVec 64}
 /-- **The first entry**: the lazy root's descent, a step at a time, by 8, or the root a leaf. -/
 theorem o0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) o0 (PO0 rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       (At2 k m0 368 Out0 (Hp σ0 m0) ld (PLd rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ .ld g'' < μ .o0 g') ∨
       (At2 k m0 368 Out0 (Hp σ0 m0) (lx 0) (PLx rt σ0 m0 f g tf tg 0) g'' st' (rtRel σ0.own) ∧
@@ -277,7 +277,7 @@ theorem o0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
 /-- **The lazy root's descent a step at a time**: another step, the loop by 8, or the first leaf. -/
 theorem ld_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) ld (PLd rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       (At2 k m0 368 Out0 (Hp σ0 m0) ld (PLd rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ .ld g'' < μ .ld g') ∨
       (At2 k m0 368 Out0 (Hp σ0 m0) (lx 0) (PLx rt σ0 m0 f g tf tg 0) g'' st' (rtRel σ0.own) ∧
@@ -369,7 +369,7 @@ theorem lx_mid (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
     (hnro : ∀ r, r < (lx (j + 1)).rs.length → r ∉ (lx (j + 1)).ro → r = 0 ∨ r = 5)
     (hrob : 6 ∈ (lx (j + 1)).ro ∧ 6 ∉ (lx (j + 1)).born) (hbd : (lx (j + 1)).bounds = [])
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (lx j) (PLx rt σ0 m0 f g tf tg j) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (lx (j + 1)) (PLx rt σ0 m0 f g tf tg (j + 1)) g'' st' (rtRel σ0.own) ∧
         μ (.lx (j + 1)) g'' < μ (.lx j) g') st := by
   have hS' : 368 ≤ S := by unfold addScaledStack at hS; omega
@@ -397,7 +397,7 @@ theorem lx_mid (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
 
 theorem lx0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (lx 0) (PLx rt σ0 m0 f g tf tg 0) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (lx 1) (PLx rt σ0 m0 f g tf tg 1) g'' st' (rtRel σ0.own) ∧
         μ (.lx 1) g'' < μ (.lx 0) g') st :=
   lx_mid hp hpre hS (by decide) wLx0 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
@@ -405,7 +405,7 @@ theorem lx0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 
 theorem lx1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (lx 1) (PLx rt σ0 m0 f g tf tg 1) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (lx 2) (PLx rt σ0 m0 f g tf tg 2) g'' st' (rtRel σ0.own) ∧
         μ (.lx 2) g'' < μ (.lx 1) g') st :=
   lx_mid hp hpre hS (by decide) wLx1 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
@@ -413,7 +413,7 @@ theorem lx1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 
 theorem lx2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (lx 2) (PLx rt σ0 m0 f g tf tg 2) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (lx 3) (PLx rt σ0 m0 f g tf tg 3) g'' st' (rtRel σ0.own) ∧
         μ (.lx 3) g'' < μ (.lx 2) g') st :=
   lx_mid hp hpre hS (by decide) wLx2 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
@@ -421,7 +421,7 @@ theorem lx2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 
 theorem lx3_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (lx 3) (PLx rt σ0 m0 f g tf tg 3) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (lx 4) (PLx rt σ0 m0 f g tf tg 4) g'' st' (rtRel σ0.own) ∧
         μ (.lx 4) g'' < μ (.lx 3) g') st :=
   lx_mid hp hpre hS (by decide) wLx3 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
@@ -429,7 +429,7 @@ theorem lx3_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 
 theorem lx4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (lx 4) (PLx rt σ0 m0 f g tf tg 4) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (lx 5) (PLx rt σ0 m0 f g tf tg 5) g'' st' (rtRel σ0.own) ∧
         μ (.lx 5) g'' < μ (.lx 4) g') st :=
   lx_mid hp hpre hS (by decide) wLx4 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
@@ -437,7 +437,7 @@ theorem lx4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 
 theorem lx5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (lx 5) (PLx rt σ0 m0 f g tf tg 5) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (lx 6) (PLx rt σ0 m0 f g tf tg 6) g'' st' (rtRel σ0.own) ∧
         μ (.lx 6) g'' < μ (.lx 5) g') st :=
   lx_mid hp hpre hS (by decide) wLx5 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
@@ -445,7 +445,7 @@ theorem lx5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 
 theorem lx6_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (lx 6) (PLx rt σ0 m0 f g tf tg 6) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (lx 7) (PLx rt σ0 m0 f g tf tg 7) g'' st' (rtRel σ0.own) ∧
         μ (.lx 7) g'' < μ (.lx 6) g') st :=
   lx_mid hp hpre hS (by decide) wLx6 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
@@ -454,7 +454,7 @@ theorem lx6_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 /-- **The loop by 8's last load**: 8 more steps, or the first leaf. -/
 theorem lx7_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (lx 7) (PLx rt σ0 m0 f g tf tg 7) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       (At2 k m0 368 Out0 (Hp σ0 m0) (lx 0) (PLx rt σ0 m0 f g tf tg 0) g'' st' (rtRel σ0.own) ∧
         μ (.lx 0) g'' < μ (.lx 7) g') ∨
       (At2 k m0 368 Out0 (Hp σ0 m0) lt (PLt rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧

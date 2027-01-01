@@ -231,7 +231,7 @@ variable [Host] {k : Nat} {L : NtLoop} {A Sv : BitVec 64} {B : Nat}
 the exit. -/
 theorem nt_iter (hp : Placed code k) (hL : L.Ok) (hw : L.Walk) (hl : NtOk A Sv B) (c : Nat)
     (d : MachineData) (hc : c + 64 ≤ B) (h : NtHead L A Sv B c d) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       Copied d.dmem st.data.dmem (A + BitVec.ofNat 64 c) (Sv + BitVec.ofNat 64 c) 64 ∧
       SameOutside d.dmem st.data.dmem (InRange (A + BitVec.ofNat 64 c) 64) ∧
       Kept d.dmem st.data.dmem ∧ NtKeep L d st.data ∧
@@ -267,7 +267,7 @@ the `B` bytes at `A` those at `Sv`, memory written only there, the registers but
 those an iteration overwrites kept. -/
 theorem ntLoop_spec (hp : Placed code k) (hL : L.Ok) (hw : L.Walk) (hl : NtOk A Sv B) (hB : 0 < B)
     {d : MachineData} (h : NtHead L A Sv B 0 d) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + L.out) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + L.out) ∧
       Copied d.dmem st.data.dmem A Sv B ∧ SameOutside d.dmem st.data.dmem (InRange A B) ∧
       Kept d.dmem st.data.dmem ∧ NtKeep L d st.data) ⟨d, Host.addrOf (k + L.head)⟩ := by
   have := ntLoop (head := Host.addrOf (k + L.head)) (out := Host.addrOf (k + L.out))

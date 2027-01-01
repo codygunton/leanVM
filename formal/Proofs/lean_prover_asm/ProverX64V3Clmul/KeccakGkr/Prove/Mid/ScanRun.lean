@@ -151,7 +151,7 @@ theorem c267_289 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 table `0` empty) or the groups built (`c702`, both tables empty). -/
 theorem c267_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At267 k c g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g',
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g',
       At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' (rtRel (RelC c)) ∨
         At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st' (rtRel (RelC c)) ∨
         At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g' st' (rtRel (RelC c))) st := by
@@ -188,7 +188,7 @@ theorem scan_267_702 : Scan702Stmt ScanH := by
   -- table `1`'s scan, then the groups
   have hT1 : ∀ {g : Nat → BitVec 64} {st : MachineState},
       At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g st (rtRel (RelC c)) →
-      Eventually (Host.step) (ExitG c k) st := fun hB ↦
+      Eventually (step1 Host.exe) (ExitG c k) st := fun hB ↦
     (T1 hp he hmal hre hB).bind fun _ h ↦ by
       rcases h with h | ⟨g', h | h | h⟩
       · exact .done _ (.inl h)

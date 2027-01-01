@@ -50,7 +50,7 @@ element, the `Table` at the frame's 1176. -/
 theorem arF_steps (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 arF (GFacts rt σ0 m0 0 rArF []) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 arX (GFacts rt σ0 m0 0 rArX []) g' st')
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 arX (GFacts rt σ0 m0 0 rArX []) g' st')
       st := by
   have hS : 2064 ≤ S := by omega
   refine Eventually.bind (g_tabMal (r := rArF) (co := 920) (fo := 88) hp hmal hSr hpre wArF rfl arF_call arF_cov
@@ -74,7 +74,7 @@ theorem arF_steps (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetS
 theorem arF2_steps (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 arF2 (GFacts rt σ0 m0 0 rArF2 []) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eD (GFacts rt σ0 m0 0 rE0 []) g' st')
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eD (GFacts rt σ0 m0 0 rE0 []) g' st')
       st := by
   have hS : 2064 ≤ S := by omega
   refine Eventually.bind (g_tabMal (r := rArF2) (co := 920) (fo := 88) hp hmal hSr hpre wArF2 rfl arF2_call arF2_cov
@@ -99,7 +99,7 @@ omit [TakesAlloc Stp] in
 theorem arX_step (hp : Placed code k) (hnamed : NamedTo Stp rt Sn) (hSn : namedStack Sn + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 arX (GFacts rt σ0 m0 0 rArX []) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 arN2 (GFacts rt σ0 m0 0 rArN2 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsD) (jt := jt) wArX ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact named_call hnamed hSn hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl (arithTab hpre)
@@ -111,7 +111,7 @@ omit [TakesAlloc Stp] in
 theorem arN2_step (hp : Placed code k) (hfa : FlushesArithTo Stp rt Sa) (hSa : flushesArithStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 arN2 (GFacts rt σ0 m0 0 rArN2 []) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 arF2 (GFacts rt σ0 m0 0 rArF2 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsD) (jt := jt) wArN2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact d_flushes (op := 1) (mul := true) hfa hSa hpre rfl rfl rfl (by decide) arN2_call (by decide) (by decide)
@@ -123,7 +123,7 @@ theorem phaseD (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec
     (hnamed : NamedTo Stp rt Sn) (hSn : namedStack Sn + 2064 ≤ S) (hfa : FlushesArithTo Stp rt Sa)
     (hSa : flushesArithStack Sa + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 arC (GFacts rt σ0 m0 0 rAr0 []) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eD (GFacts rt σ0 m0 0 rE0 []) g' st')
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eD (GFacts rt σ0 m0 0 rE0 []) g' st')
       st := by
   have hS : 2064 ≤ S := by omega
   refine Eventually.bind (arC_step hp hmal hSr hpre hA) fun st ⟨g, hA⟩ => ?_

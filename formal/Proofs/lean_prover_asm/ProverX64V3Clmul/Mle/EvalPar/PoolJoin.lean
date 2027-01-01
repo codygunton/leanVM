@@ -367,7 +367,7 @@ theorem pool_dispatch (hp : Placed code k) {Sd : Nat} (hbud : rt.budget ≤ Sd) 
       ¬ PoolBytes σ X.T X.p X.wp X.cell X.tbs m0.dmem q)
     {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {p hi sl : BitVec 64} {dz : DataMem} {st : MachineState}
     (hT : 2 ≤ X.T) (h : AtGo 220 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st0 ↦ ∃ m, PoolCall k rt S σ X lines m0 table pt σc linesc p hi sl dz Sd st0 m) st := by
   obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
   unfold stackNeed at hS
@@ -559,7 +559,7 @@ theorem pool_path (hp : Placed code k) (hfree : FreeSpec rt Sc) {Sd : Nat}
       ¬ PoolBytes σ X.T X.p X.wp X.cell X.tbs m0.dmem q)
     {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {p hi sl : BitVec 64} {dz : DataMem} {st : MachineState}
     (hT : 2 ≤ X.T) (h : AtGo 220 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st) :
-    Eventually (Host.step) (TailGoal rt S σ X lines table pt m0) st := by
+    Eventually (step1 Host.exe) (TailGoal rt S σ X lines table pt m0) st := by
   obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
   unfold stackNeed at hS
   have hFnw := hb0.fb_noWrap

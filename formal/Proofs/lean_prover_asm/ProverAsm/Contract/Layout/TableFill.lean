@@ -178,7 +178,7 @@ def FillsSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) 
 def FillClauseS [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (v : Kraken.Label)
     (kind : TableKind) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a Stp, sc.off = off → FillStop a.trace a.prog Stp → ∀ m,
-    Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩ → Eventually (Host.step)
+    Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩ → Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         FillPost ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩ st.data) ∨ Stp st) ⟨m, Kraken.label! v⟩
 
@@ -191,7 +191,7 @@ def FillsSpecS [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat)
 def FillClauseOn [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (v : Kraken.Label)
     (kind : TableKind) (Stp : MachineState → Prop) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.off = off → FillStop a.trace a.prog Stp → ∀ m,
-    Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩ → Eventually (Host.step)
+    Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩ → Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         FillPost ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩ st.data) ∨ Stp st) ⟨m, Kraken.label! v⟩
 

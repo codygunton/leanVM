@@ -134,10 +134,10 @@ theorem bucket_b8 (T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp (pre m0 h t
     (I : Scan m0 h t g B st) (hB : B ≠ 0) (h40 : LW m0 st.data.dmem 40 (itm m0 h - t))
     (hpc : st.pc = Host.addrOf (k + b8Offset)) {R : MachineState → Prop}
     (empty : ∀ st', Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp (pre m0 h t) st' → Bk m0 h t g B st' →
-      vlen m0 h t = 0 → st'.pc = Host.addrOf (k + b17Offset) → Eventually (Host.step) R st')
+      vlen m0 h t = 0 → st'.pc = Host.addrOf (k + b17Offset) → Eventually (step1 Host.exe) R st')
     (first : ∀ st', Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp (pre m0 h t) st' → El m0 h t g B 0 st' →
-      st'.pc = Host.addrOf (k + b13Offset) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      st'.pc = Host.addrOf (k + b13Offset) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have ht : t < itm m0 h := by have := I.grp.tlt; rwa [C.fi_len] at this
   have hd : pre m0 h t <+: pre m0 h (itm m0 h) := ups_prefix _ (by omega)
   obtain ⟨hs1, hs2, hs3⟩ := b8_split

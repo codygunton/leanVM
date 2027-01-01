@@ -106,7 +106,7 @@ theorem alloc_step {rt : Runtime} {S S' j : Nat} (hmal : MallocSpec rt S') {c kT
     (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hWN : NoWrap W 38400)
     (hW : ∀ p, InRange W 38400 p →
       ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ ∃ σ' buf,
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ σ' buf,
       st'.pc = Host.addrOf kE ∧ rspOf st'.data = F ∧ reg st'.data .rax = buf ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ st'.data.df = false ∧
       Frame rt σ0 σ' (fun p ↦ V p ∨ scratchRet m0 S p ∨ InRange buf 12800 p) (fun _ ↦ False)
@@ -211,7 +211,7 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
     (hW : ∀ p, InRange W (24 * n) p →
       ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p)
     (hdf : st.data.df = false) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       1600 ≤ n ∧ ∃ (σ' : RtState) (wb : ℕ → BitVec 64),
       st'.pc = Host.addrOf (k + b35Offset) ∧ rspOf st'.data = F ∧ reg st'.data .rax = wb 2 ∧
       reg st'.data .rbx = W ∧

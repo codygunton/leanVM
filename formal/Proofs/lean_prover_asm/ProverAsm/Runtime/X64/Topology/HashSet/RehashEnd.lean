@@ -268,7 +268,7 @@ theorem at401 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
     (hB : Body rt σ0 (setBlk ctrl t) (Wr S m0) R m0 σ [tabBlk nb b] st.data) (hf : Fr 128 8 [] pu [] m0 st.data)
     (hpost : ∀ m : MachineData, m.dmem = st.data.dmem →
       Eff rt S σ0 σ (InRange (reg m0 .rdi) 32) (setBlk ctrl t) [tabBlk nb b] m0 m → SetRehashPost rt S σ0 ctrl t m0 m)
-    (hpc : st.pc = Host.addrOf (k + 401)) : Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 401)) : Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
   refine wstep (Ws := []) (Rs := []) (j := 0) hp w401 (wenv_wf he.pre.1 hS (hB.stack he.pre he.ok.2.2) (fun _ h ↦ nomatch h) .nil
     fun _ h ↦ nomatch h) hpc (by decide +kernel) rfl ⟨rfl, trivial⟩ ⟨hf.rsp, trivial⟩ trivial (fun _ h ↦ nomatch h)
     trivial trivial [] (by decide +kernel) fun lf hlf st1 hh hk hs ↦ ?_
@@ -291,7 +291,7 @@ theorem free_end (hp : NativeRustcX64.Placed code k) (hfree : FreeSpec rt S0) (h
     (w8 : WordAt st.data.dmem (reg m0 .rdi + 8#64) 8 (b - 1))
     (w16 : WordAt st.data.dmem (reg m0 .rdi + 16#64) 8 (capOf (b - 1) - t.items))
     (w24 : WordAt st.data.dmem (reg m0 .rdi + 24#64) 8 t.items) :
-    Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
   have hS' : 128 ≤ S := by omega
   have hblk := he.blk h0
   have hB1' := hB1
@@ -365,7 +365,7 @@ theorem end_size (he : Ent rt S σ0 ctrl t m0) (h0 : t.mask ≠ 0) {m : MachineD
 /-- **The end.** -/
 theorem at386 (hp : NativeRustcX64.Placed code k) (hfree : FreeSpec rt S0) (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S)
     (hR : σ0.live.Perm (setBlk ctrl t ++ R)) (h : Done rt S σ0 R ctrl t m0 σ nb b u l st.data)
-    (hpc : st.pc = Host.addrOf (k + 386)) : Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 386)) : Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
   have hS' : 128 ≤ S := by omega
   have hB := h.mid.base.body
   have hf := h.mid.base.fr

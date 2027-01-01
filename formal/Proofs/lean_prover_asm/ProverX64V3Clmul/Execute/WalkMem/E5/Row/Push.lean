@@ -78,7 +78,7 @@ theorem push_inChunkK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : 
     (hn : RowsAt m.dmem (c.slot 1648) (tableHdr s0.rh 5) n) (hmod : n % chunkRows ≠ 0)
     (h14 : reg m .r14 = (tableHdr s0.rh 5).outer.ptr)
     (hbx : reg m .rbx = BitVec.ofNat 64 (tableHdr s0.rh 5).chunks.length) :
-    Eventually (Host.step) (fun st ↦ KPushPost c k s0 L m0 e s st ∨ AllocAbort st)
+    Eventually (step1 Host.exe) (fun st ↦ KPushPost c k s0 L m0 e s st ∨ AllocAbort st)
       ⟨m, Host.addrOf (k + 6596)⟩ := by
   have hon := hb.on
   have H := hon.held

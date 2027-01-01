@@ -69,8 +69,8 @@ def ReserveInK (W : (MachineState → Prop) → MachineState → Prop) (B : Nat 
     (σ : RtState) (h : VecHdr) (len add ra : Nat) (rdi : BitVec 64) : Prop :=
   ∀ m, ProverAsm.Statement.RawVec.ReservePreFor 1 1 false rt S σ h m → (reg m .rsi).toNat = len →
     (reg m .rdx).toNat = add → retOf m = Host.addrOf ra → reg m .rdi = rdi → ∀ P : MachineState → Prop,
-    (∀ st2, RetCaseK B rt' S σ h m st2 → Eventually (Host.step) P st2) →
-    Eventually (Host.step) (fun s => P s ∨ W P s) ⟨m, Kraken.label! reserveSym⟩
+    (∀ st2, RetCaseK B rt' S σ h m st2 → Eventually (step1 Host.exe) P st2) →
+    Eventually (step1 Host.exe) (fun s => P s ∨ W P s) ⟨m, Kraken.label! reserveSym⟩
 
 theorem reserveIn_toK {Stp : MachineState → Prop} {B : Nat → Prop} {rt rt' : Runtime} {S : Nat} {σ : RtState}
     {h : VecHdr} {len add ra : Nat} {rdi : BitVec 64}
@@ -99,7 +99,7 @@ abbrev slotLim : List (Nat × Nat × Nat) := [(1, 256, 264), (3, 0, 32)]
 return, as `AddRootPost` says. -/
 theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize slot (X c) (Pt c) g st (rtRel (ProofRel c))) :
-    Eventually (Host.step) (RetP c) st := by
+    Eventually (step1 Host.exe) (RetP c) st := by
   obtain ⟨⟨⟨σ', pv, mid, hg22⟩, hdf⟩, hg23⟩ := hA.p
   have hpsNO := he.psNO
   have hpsMap := he.psMap
@@ -394,7 +394,7 @@ theorem Mid.loads [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d : 
 /-- **From `grown`**: the length reloaded, `slot`. -/
 theorem grown_spec (hp : Placed code k) {c : Call} (he : Entry c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize grown (X c) (Pg c) g st (rtRel (ProofRel c))) :
-    Eventually (Host.step) (RetP c) st := by
+    Eventually (step1 Host.exe) (RetP c) st := by
   obtain ⟨⟨σ', pv, mid, hg22⟩, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wGrown (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩

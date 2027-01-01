@@ -69,7 +69,7 @@ theorem ret (hI : In S 448 NoG rs [] m0 st.data) {E : Env} {L : SState} {st' : M
     (hx : exitChk L 448 rs [] = true) (hpc : st'.pc = Int64.ofBitVec ((Sym.load 0 448 8).eval E)) {v : Nat}
     (hv : (reg st'.data .rax).toNat % 2 ^ 8 = v) (h1 : v ≤ 1)
     (h2 : v = 1 → PathOrd m0.dmem (reg m0 .rdx) (reg m0 .rcx).toNat →
-      PathOrd m0.dmem (reg m0 .rdi) (reg m0 .rsi).toNat) : Eventually (Host.step) (Goal S m0) st' := by
+      PathOrd m0.dmem (reg m0 .rdi) (reg m0 .rsi).toNat) : Eventually (step1 Host.exe) (Goal S m0) st' := by
   subst hv
   obtain ⟨a, b, c⟩ := hI.done hE hm hI' hx hpc
   exact .done _ (.inl ⟨a, b, c, h1, h2⟩)
@@ -84,8 +84,8 @@ theorem after_eq (hp : NativeRustcX64.Placed code k) (F : Fn S 448 400 NoG rs m0
     (cont : ∀ st', (reg st.data .rax).toNat % 2 ^ 8 ≠ 0 → In S 448 NoG rs [] m0 st'.data → Its m0 st'.data s 2 h s' t'
         h' →
       Rg 448 m0 st'.data ((.rsp, 0) :: (.rdi, 64) :: (.rsi, 336) :: sv) → st'.pc = Kraken.label! nextLabel →
-      retOf st'.data = Host.addrOf (k + 61) → Eventually (Host.step) (Goal S m0) st') :
-    Eventually (Host.step) (Goal S m0) st := by
+      retOf st'.data = Host.addrOf (k + 61) → Eventually (step1 Host.exe) (Goal S m0) st') :
+    Eventually (step1 Host.exe) (Goal S m0) st := by
   have kn : ∀ g, g < 2 ^ 8 → h = g → AllOf (fun w ↦ w.r = 0 ∧ w.n = 1 ∧ ∃ v < 2 ^ 8, w.v = .lit v ∧
       Fw 448 m0 st.data w.off 1 v) (kn g) := fun g hg e ↦
     ⟨⟨rfl, rfl, 255, by decide, rfl, h2.tag⟩, ⟨rfl, rfl, 2, by decide, rfl, h2.cp.front⟩,
@@ -99,7 +99,7 @@ theorem after_eq (hp : NativeRustcX64.Placed code k) (F : Fn S 448 400 NoG rs m0
       In S 448 NoG rs [] m0 st'.data → st'.pc = Int64.ofBitVec ((Sym.load 0 448 8).eval E) →
       exitChk L 448 rs [] = true → L.reg .rax = some (.bin .merge .W8 (.reg .rax)
         (.ite (.not (.cmp .eq .W8 (.bin .merge .W8 (.reg .r14) (.lit 2)) (.lit 2))) (.lit 1) (.lit 0))) →
-      Eventually (Host.step) (Goal S m0) st' := fun {E _ _} hE hm hI' hpc' hx ha ↦ by
+      Eventually (step1 Host.exe) (Goal S m0) st' := fun {E _ _} hE hm hI' hpc' hx ha ↦ by
     refine ret hI hE hm hI' hx hpc' (v := 0) ?_ (Nat.zero_le _) fun h0 ↦ absurd h0 (by decide)
     refine (congrArg (·.toNat % 2 ^ 8) (hm.regs _ _ ha)).trans (set_val.trans ?_)
     have h1 : (SBool.cmp .eq .W8 (.bin .merge .W8 (.reg .r14) (.lit 2)) (.lit 2)).eval E = true :=
@@ -113,7 +113,7 @@ theorem after_eq (hp : NativeRustcX64.Placed code k) (F : Fn S 448 400 NoG rs m0
       st'.pc = Kraken.label! nextLabel ∧ retOf st'.data = Host.addrOf (k + 61) →
       (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)).eval E = false →
       againChk L 336 h = true → keepsChk L (cpWs 232) = true → callChk L 64 336 = true →
-      Eventually (Host.step) (Goal S m0) st' := fun {E _ _} hE hm hI' hpc' hc ha hk hr' ↦
+      Eventually (step1 Host.exe) (Goal S m0) st' := fun {E _ _} hE hm hI' hpc' hc ha hk hr' ↦
     cont _ (of_decide_eq_false ((cond hE).symm.trans hc)) hI' (h2.again hE hm (by decide) ha hk) (.leaf hE hm hr')
       hpc'.1 hpc'.2
   have hh : h = 0 ∨ h = 1 := by have := h2.pp.root; omega
@@ -132,7 +132,7 @@ theorem rounds (hH : Hyp S S') (hp : NativeRustcX64.Placed code k) (F : Fn S 448
     ∀ s t h1 s' t' h2 st, (reg m0 .rsi).toNat - s ≤ c → In S 448 NoG rs [] m0 st.data →
       Its m0 st.data s t h1 s' t' h2 → Rg 448 m0 st.data ((.rsp, 0) :: (.rdi, 64) :: (.rsi, 336) :: sv) → Inv m0 s' →
       st.pc = Kraken.label! nextLabel → retOf st.data = Host.addrOf (k + 61) →
-      Eventually (Host.step) (Goal S m0) st := by
+      Eventually (step1 Host.exe) (Goal S m0) st := by
   induction c using Nat.strongRecOn with
   | ind c ih =>
   intro s t h1 s' t' h2 st hc hI hT hr hinv hpc hret
@@ -249,12 +249,12 @@ theorem rounds (hH : Hyp S S') (hp : NativeRustcX64.Placed code k) (F : Fn S 448
 
 /-- **From the entry to the first call.** -/
 theorem starts_mem (hH : Hyp S S') (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! startsWithLabel = Host.addrOf k)
-    (h : TwoPre S m0) : Eventually (Host.step) (Goal S m0) ⟨m0, Kraken.label! startsWithLabel⟩ := by
+    (h : TwoPre S m0) : Eventually (step1 Host.exe) (Goal S m0) ⟨m0, Kraken.label! startsWithLabel⟩ := by
   have F0 : Fn S 448 448 NoG [] m0 :=
     ⟨h.stk, Nat.le_trans (Nat.le_add_right _ _) hH.stk, Nat.le_refl _, fun _ h ↦ (nomatch h), fun _ h ↦ h.elim⟩
   have F : Fn S 448 400 NoG rs m0 := F0.re (by decide) (by decide)
   have rest : ∀ st', st'.pc = Host.addrOf (k + 25) → In S 448 NoG rs [] m0 st'.data → At25 448 .r14 m0 st'.data →
-      Eventually (Host.step) (Goal S m0) st' := fun st' hpc hI h25 ↦ by
+      Eventually (step1 Host.exe) (Goal S m0) st' := fun st' hpc hI h25 ↦ by
     refine fwalk hp F hI h25.rg w25 61 (by decide +kernel) hpc trivial
       ⟨fun E st2 hE hm _ hpc2 hI2 ↦ ?_, fun _ _ _ _ hc _ _ ↦ ?_, trivial⟩
     · obtain ⟨h1, h2, hT, -⟩ := Two.begin h25 hE hm (c := 336) (c' := 232) (by decide) (by decide +kernel)

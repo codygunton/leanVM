@@ -141,14 +141,14 @@ theorem ncapFs_le [Kraken.Labels] {env : Env} :
 def ReserveIn [Host] (Stp : MachineState → Prop) (B : Nat → Prop) (rt rt' : Runtime) (S : Nat) (σ : RtState)
     (h : VecHdr) (len add : Nat) : Prop :=
   ∀ m, ReservePreFor 1 1 false rt S σ h m → (reg m .rsi).toNat = len → (reg m .rdx).toNat = add →
-    Eventually (Host.step) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       GrownPost 1 1 rt' S σ h (fun c ↦ (reg m .rsi).toNat + (reg m .rdx).toNat ≤ c ∧ B c) (reg m .rsi).toNat m
         st.data) ∨ Stp st) ⟨m, Kraken.label! reserveSym⟩
 
 theorem ReserveIn.run [Host] {Stp : MachineState → Prop} {B : Nat → Prop} {rt rt' : Runtime} {S : Nat} {σ : RtState}
     {h : VecHdr} {len add : Nat} (hR : ReserveIn Stp B rt rt' S σ h len add) (m : MachineData)
     (h1 : ReservePreFor 1 1 false rt S σ h m) (h2 : (reg m .rsi).toNat = len) (h3 : (reg m .rdx).toNat = add) :
-    Eventually (Host.step) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ReservePostFor 1 1 rt' S σ h m st.data) ∨ Stp st) ⟨m, Kraken.label! reserveSym⟩ :=
   (hR m h1 h2 h3).mono fun _ hs => hs.imp_left fun ⟨a, b, σ', h', c1, c2, c3, c⟩ => ⟨a, b, σ', h', c1, c2, c3.1, c⟩
 
@@ -157,7 +157,7 @@ a failed allocation when a condition `c` holds that gives `len + additional` abo
 def ReserveStop [Host] (c : Prop) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h m, ReservePreFor 1 1 false rt S σ h m →
     (c → h.cap.toNat < (reg m .rsi).toNat + (reg m .rdx).toNat ∧ (reg m .rsi).toNat + (reg m .rdx).toNat < 2 ^ 62) →
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ReservePostFor 1 1 rt S σ h m st.data) ∨ AllocStopIf c st) ⟨m, Kraken.label! reserveSym⟩
 
 /-- `ReserveStop` for each condition. -/
@@ -205,7 +205,7 @@ variable [Host] {k : Nat} {rt rt' : Runtime} {Full : Prop} {S Sf size : Nat} {σ
 theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowFs.FgSpecTo rt rt' Full Sf size
       (size * Reserve.newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat 1)) (hS : Sf + 48 ≤ S)
     (hsize : 0 < size) (hpre : ReservePreFor size 1 false rt S σ0 h m0) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (2 ^ 64 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ∧
         ∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH ovf (fun _ _ => True) g' st') ∨
       (∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQFs rt' Full σ0 S size h m0) g' st' (rtRel
@@ -449,7 +449,7 @@ new capacity and block, and the function returns. -/
 theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : ReservePreFor size 1 false rt S σ0 h m0)
     (hS48 : 48 ≤ S) (hsize : 0 < size) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQFs rt Full σ0 S size h m0) g st (rtRel (RlsR σ0 size h))) :
-    Eventually (Host.step) (fun st' => (st'.pc = retOf m0 ∧
+    Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrownPost size 1 rt S σ0 h (fun c => (reg m0 .rsi).toNat +
         (reg m0 .rdx).toNat ≤ c ∧
         size * c ≤ size * Reserve.newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat 1)
@@ -583,7 +583,7 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : ReservePreFor size
 theorem ovf_step (hp : NativeRustcX64.Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     {Q : MachineState → Prop}
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH ovf (fun _ _ => True) g st) :
-    Eventually (Host.step) (fun st' => Q st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' => Q st' ∨ AtStop st') st := by
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wOvf ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   intro st' ⟨hm, hc, hpc⟩

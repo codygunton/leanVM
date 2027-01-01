@@ -92,7 +92,7 @@ theorem dlog_call (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
       ∀ r ∈ c.fixedRegs, Apart (reg st.data .rax) 24 r.1 r.2)
     {nb : Nat} (hnb : ∀ ret, nbS.eval (c.env st.data [(reg st.data .rax, 24), (h, 40)] [5, 6] ret) =
       BitVec.ofNat 64 nb) (hnbLt : nb < 2 ^ 32) :
-    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
       (inK v = .error (.notInK v) ∧ EndAt c k s L m (.error (.notInK v)) st') ∨
       ∃ x, inK v = .ok x ∧ AtDlogG c k iB s L m s1 h x nb st.data st') st := by
   obtain ⟨⟨S0, S1, hw0, hmem0, hrsp0', hrdi1, hrsi1, hrdx1, hrsp1, hr141, hrbp1, hww1, hff1⟩,

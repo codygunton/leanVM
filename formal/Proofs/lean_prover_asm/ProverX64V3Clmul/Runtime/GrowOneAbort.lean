@@ -66,7 +66,7 @@ theorem post_abort (hp : NativeRustcX64.Placed code k)
     (hpre : GrowOnePreFor size rt S σ0 h m0) (hfit : GrowFits size h) (hS48 : 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size h m0) g st (rtRel (Reserve.RlsR σ0 size h))) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrowOnePostFor size align rt S σ0 h m0 st'.data) ∨ AllocAbort st') st := by
   refine At2.walk hp hA (cuts := []) (jt := jt) hP ⟨rfl, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' h' ↦ ?_, trivial⟩
   · exact .done _ (.inr (.of_raw hpc.1 (post_rdi hA hm hc.1 hfit)))

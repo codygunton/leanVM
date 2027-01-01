@@ -273,7 +273,7 @@ theorem run_dp (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c s
 theorem f_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) f (Pq rt σ S m0 f (PF m0 sizes xs eager c)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) f1 (Pq rt σ S m0 f1 (PF1 m0 sizes xs eager c sp)) g' st (rtRel σ.own) ∧
         g' 23 = g 23) st := by
   have hb := pre_base hpre
@@ -542,7 +542,7 @@ them, or their swap; else a scan from the third word. -/
 theorem f1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) f1 (Pq rt σ S m0 f1 (PF1 m0 sizes xs eager c sp)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 sizes xs eager c)) g' st
           (rtRel σ.own) ∧ g' 23 = g 23) ∨
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) a0 (Pq rt σ S m0 a0 (PScan m0 sizes xs eager c sp false)) g' st

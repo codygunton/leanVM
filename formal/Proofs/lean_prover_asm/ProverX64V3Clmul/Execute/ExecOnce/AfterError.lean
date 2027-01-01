@@ -308,7 +308,7 @@ theorem prove_after_error_or [Host] {E' : MachineState → Prop} {b : ProverX64V
     {C₀ : Callees (EntryTypes RunTrace Block)} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (I : LegalCall b x R tb cell off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hlk : ExecLink) (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R) :
-    Eventually (Host.step) (fun st ↦ RunsBy Host.exe (CallsCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st ∧
+    Eventually (step1 Host.exe) (fun st ↦ RunsBy Host.exe (CallsCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st ∧
       (CallsCpuProve b tb cell off (callMem tb M t) x st ∨ (AllocAbort st ∨ E' st) ∨ (ReturnK C₀ b tb x st ∧
       ∃ σ t', RtAt b.rt σ st.data.dmem ∧ (∀ q, σ.own q → b.σ₀.own q ∨ (b.m0.dmem.get? q).isNone) ∧ KeptState σ tb off (withTables M st.data.dmem) t' st.data ∧
         (∀ c ∈ b.σ₀.live, c ∈ σ.live ∧ ((∃ q, InRange c.1 c.2 q ∧ CallByte (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0 q) →
@@ -359,7 +359,7 @@ theorem prove_after_error [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.
     {C₀ : Callees (EntryTypes RunTrace Block)} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (I : LegalCall b x R tb cell off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hlk : ExecLink) (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R) :
-    Eventually (Host.step) (fun st ↦ RunsBy Host.exe (CallsCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st ∧
+    Eventually (step1 Host.exe) (fun st ↦ RunsBy Host.exe (CallsCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st ∧
       (CallsCpuProve b tb cell off (callMem tb M t) x st ∨ AllocAbort st ∨ (ReturnK C₀ b tb x st ∧
       ∃ σ t', RtAt b.rt σ st.data.dmem ∧ (∀ q, σ.own q → b.σ₀.own q ∨ (b.m0.dmem.get? q).isNone) ∧ KeptState σ tb off (withTables M st.data.dmem) t' st.data ∧
         (∀ c ∈ b.σ₀.live, c ∈ σ.live ∧ ((∃ q, InRange c.1 c.2 q ∧ CallByte (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0 q) →

@@ -357,8 +357,8 @@ theorem St.run (h : Pre L rows bl Fm SL m0) {rest : List (BitVec 64 × Nat)} {sz
       St m0 O V D' o' st.data →
       (∀ s c, loc0 s = true → content sz S' s = some c →
         tval [(fb m0, F + 8)] st.data s = UInt64.ofBitVec (c.eval (envRo m0 m rest ret vs))) →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf k⟩ :=
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ :=
   exec_then_ro hk hrun hwf (fun l hl ↦ hret l hl) hm fun st hm' hpc ↦ cont st hm' hpc
     ⟨body_frame h hfr hwf hm' hmid hw,
       fun q hq ↦ (hm'.get?_mem0_ro hwf fun hW ↦ hq (.inr (written_stack h hw
@@ -407,8 +407,8 @@ theorem St.call (h : Pre L rows bl Fm SL m0) {l : Label} {P : MachineData → Pr
     (hQ : ∀ m', Q st.data m' → NativeRustcVm.SameOutside st.data.dmem m'.dmem (fun q ↦
       NativeRustcVm.InRange (stackBelow st.data Nc) Nc q ∨
         NativeRustcVm.InRange (off (fb m0) lo) n q ∨ W q) ∧ Saved st.data m')
-    (cont : ∀ m2, St m0 O V D 8 m2 → Q st.data m2 → Eventually (Host.step) R ⟨m2, next⟩) :
-    Eventually (Host.step) R st := by
+    (cont : ∀ m2, St m0 O V D 8 m2 → Q st.data m2 → Eventually (step1 Host.exe) R ⟨m2, next⟩) :
+    Eventually (step1 Host.exe) R st := by
   have hsp : rspOf st.data = fb m0 := by rw [hst.fr.sp, off_zero]
   have hF : F = 288 := rfl
   have hnotR : ∀ j, j < F + 8 → (j < lo ∨ lo + n ≤ j) → ¬ (NativeRustcVm.InRange

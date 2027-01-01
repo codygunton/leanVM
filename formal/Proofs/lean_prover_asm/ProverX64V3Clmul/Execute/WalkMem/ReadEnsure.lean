@@ -70,7 +70,7 @@ theorem On.ensure_stepG (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt 
       SG.reg .rsp = some (.ptr 0 0) ∧ SG.reg .rdi = some (.ptr 2 0) ∧ SG.reg .rsi = some (.reg r) ∧
       ∀ x ∈ r :: rs, SG.reg x = some (.reg x) ∨ (x ∈ rpm ∧ SG.reg x = some (.ptr 2 0)))
     (hqR : SR.mem = [] ∧ SR.reg .rsp = some (.ptr 0 8) ∧ ∀ x ∈ r :: rs, SR.reg x = some (.reg x))
-    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
+    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + i1) →
       ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
       On c { s with σ := σ', mem := s.mem.ensure a, hm := hm', tb := tb' } L st.data →
@@ -78,8 +78,8 @@ theorem On.ensure_stepG (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt 
       a < (s.mem.ensure a).used → reg st.data r = BitVec.ofNat 64 a →
       (∀ x ∈ rs, reg st.data x = reg m x) →
       (∀ p, InRange c.R walkFrame p → st.data.dmem.get? p = m.dmem.get? p) →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + i0)⟩ := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + i0)⟩ := by
   have H := h.held
   have hwf : (c.env m [] [] 0).WFRo := h.env_wf (by simp) (by simp) (by simp)
   have hused : (c.env m [] [] 0).load 2 736 8 = BitVec.ofNat 64 s.mem.used :=
@@ -185,7 +185,7 @@ theorem On.ensure_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c
       SG.reg .rsp = some (.ptr 0 0) ∧ SG.reg .rdi = some (.ptr 2 0) ∧ SG.reg .rsi = some (.reg r) ∧
       ∀ x ∈ r :: rs, SG.reg x = some (.reg x))
     (hqR : SR.mem = [] ∧ SR.reg .rsp = some (.ptr 0 8) ∧ ∀ x ∈ r :: rs, SR.reg x = some (.reg x))
-    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
+    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + i1) →
       ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
       On c { s with σ := σ', mem := s.mem.ensure a, hm := hm', tb := tb' } L st.data →
@@ -193,8 +193,8 @@ theorem On.ensure_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c
       a < (s.mem.ensure a).used → reg st.data r = BitVec.ofNat 64 a →
       (∀ x ∈ rs, reg st.data x = reg m x) →
       (∀ p, InRange c.R walkFrame p → st.data.dmem.get? p = m.dmem.get? p) →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + i0)⟩ :=
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + i0)⟩ :=
   h.ensure_stepG hpl hg ha haS hcr hcs (rpm := []) (fun _ h ↦ absurd h List.not_mem_nil)
     (fun _ h ↦ absurd h List.not_mem_nil) w0 hm0 wG wR
     ⟨hq0.1, hq0.2.1, hq0.2.2.1, fun x hx ↦ .inl (hq0.2.2.2 x hx)⟩

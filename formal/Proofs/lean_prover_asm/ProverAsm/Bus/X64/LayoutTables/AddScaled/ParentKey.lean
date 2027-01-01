@@ -172,7 +172,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 /-- **The edges moved** (`uf4`): on to the new edge (`uf5`). -/
 theorem uf4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf4 (PUf4 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf5 (PUf5 rt S σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ (.uf 5) g'' < μ (.uf 4) g') st := by
   have hc : Std0 uf4 = true := by decide +kernel
@@ -256,7 +256,7 @@ edges from the child's on an edge on (`memmove`), on to `uf4`. -/
 theorem uf3_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf3 (PUf2 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf5 (PUf5 rt S σ0 m0 f g tf tg) g'' st'
           (rtRel σ0.own) ∧
         μ (.uf 5) g'' < μ (.uf 3) g') ∨

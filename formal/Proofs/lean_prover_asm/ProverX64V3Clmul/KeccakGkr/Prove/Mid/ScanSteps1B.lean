@@ -30,7 +30,7 @@ variable [Host] {k : Nat} {c : Call}
 at offset `0`. -/
 theorem c507_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c523 (P523 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧ tOf g' = 0) st := by
   obtain ⟨r0, r1, wm2⟩ := w507_ok
   refine At2.walk hp hA w507s ⟨trivial, trivial, trivial, trivial⟩
@@ -144,7 +144,7 @@ theorem σj_523 : σj w523s.S8 .rdx = σinner := by
 theorem c523_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : ReallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c523 (P523 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (Next523 c k g) st := by
+    Eventually (step1 Host.exe) (Next523 c k g) st := by
   have hP := hA.p
   obtain ⟨wm0, rsp1, rsp3, rdi3, rcx3, rsi3, -, wm3, wm4, -, -, wm8, wm9⟩ := w523_ok
   have hv : (c523.envAt k g st.data).vars = g := rfl
@@ -188,7 +188,7 @@ theorem c523_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : Reallo
         (c523.envAt k g st.data) = false →
       (SBool.not (.cmp .eq .W64 (.var 70) (.var 106))).eval (c523.envAt k g st.data) = false →
       (wTest o).eval (c523.envAt k g st.data) = false →
-      Eventually (Host.step) (Next523 c k g) st1 := fun ho hm hpc hb hf hw ↦
+      Eventually (step1 Host.exe) (Next523 c k g) st1 := fun ho hm hpc hb hf hw ↦
     (realloc_stepB (B := c564) he hre (t := 1) (by decide) hA rfl rfl rfl (b := 105) (n := 70)
       (cp := 106) (fun _ ↦ rfl) (fun _ ↦ rfl) (fun _ ↦ rfl) rfl rfl rfl hm hpc wm3 rsp3 rdi3 rsi3
       rcx3 e523_564 e523_564_cov (var_eq_of_cond (not_eval_false hf))
@@ -201,7 +201,7 @@ theorem c523_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : Reallo
       (c523.dirty ++ lim0).all (covered σpush1 [] c523 c584) = true →
       (SBool.not (.cmp .eq .W64 (.var 70) (.var 106))).eval (c523.envAt k g st.data) = true →
       (wTest o).eval (c523.envAt k g st.data) = false →
-      Eventually (Host.step) (Next523 c k g) st' := fun ho hm hpc hW hok hcv hr hw ↦
+      Eventually (step1 Host.exe) (Next523 c k g) st' := fun ho hm hpc hW hok hcv hr hw ↦
     .done _ (.inr (.inr (.inr (.inl (push_entryB (B := c584) he (t := 1) (by decide) hA rfl rfl rfl
       (b := 105) (n := 70) (cp := 106) (fun _ ↦ rfl) (fun _ ↦ rfl) (fun _ ↦ rfl) (by decide)
       (by decide) rfl rfl rfl rfl rfl hm hpc hW hok hcv (not_eval_true hr) ho hw)))))

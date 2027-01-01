@@ -74,7 +74,7 @@ theorem desc_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (
     (hP' : ∀ (g' : Nat → BitVec 64) (d' : MachineData),
       (∀ L', MemL rt σ0 m0 ns L' st.data → MemL rt σ0 m0 ns L' d') →
       (∀ j, j ≠ 19 → g' j = g j) → NodeD m0.dmem bs F tgt r (g' 19) → P' g' d') :
-    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) B P'
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) B P'
       g' st' (dRel σ0 ns) ∧ ∀ j, j ≠ 19 → g' j = g j) st := by
   have hg : ∀ j, j ≠ 19 → gOf [(19, .load 2 544 8)] (A.envAt k g st.data) j = g j := fun j hj =>
     gOf_cut (lookup_none (by simp; omega))

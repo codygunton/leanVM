@@ -202,7 +202,7 @@ theorem lanesNow {b : BitVec 64} {m m' : MachineData} {σ σ' : RtState} {ptr : 
 /-- **The padding block**: `block_lanes_into` with the extent's slot, or `malloc`'s failure. -/
 theorem t344_step (hp : Placed code k) (hx : Ok x) (hbl : BlockLanesSpec x.rt x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 224 x.Out Hn t344 (P344 x) g st (rtRel x.own)) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k x.m0 224 x.Out Hn t354 (P354 x) g' st' (rtRel x.own)) st := by
   obtain ⟨⟨hB, h30, hdf⟩, hlt, h⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) v344 ⟨trivial, rfl, trivial⟩

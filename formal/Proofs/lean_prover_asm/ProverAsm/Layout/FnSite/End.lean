@@ -109,7 +109,7 @@ theorem rel_core (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
     {stop : MachineState → Prop} (hJ : JobAt C rt S Sd σ0 T pool wp cell sc m0 F l σ job J R Wc eff Wr stop s)
         {m : MachineData}
     (hq : WaitEnd C k rt T pool wp sc F l σ Sd job J eff s o.data.dmem m st) :
-    Eventually (Host.step) (fun st' ↦ ∃ σ1 l1,
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ1 l1,
         SiteEnd C k rt S Sd σ0 T pool wp cell sc rs m0 F l σ job J eff Wr s σ1 l1 st') st := by
   obtain ⟨σ1, l1, hend⟩ := hq.ends
   obtain ⟨j, hwait⟩ := hq.waited
@@ -552,7 +552,7 @@ theorem site_run (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
         {Wr : BitVec 64 → Prop}
     {stop : MachineState → Prop} (hst : StopsOk stop) (hent : job.entry = entry)
     (hJ : JobAt C rt S Sd σ0 T pool wp cell sc m0 F l σ job J R Wc eff Wr stop s.data) :
-    Eventually (Host.step) (fun st ↦ stop st ∨ ∃ σ1 l1,
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ ∃ σ1 l1,
         SiteEnd C k rt S Sd σ0 T pool wp cell sc rs m0 F l σ job J eff Wr s.data σ1 l1 st) s :=
   Eventually.bind (at_open hC hp h hT W hpc hrsp hdf henv) fun _ O ↦
     Eventually.bind (disp_run hC hp h hT W O hbud hst hent hJ) fun _ hq ↦ hq.elim (fun hs ↦ .done _ (.inl hs)) fun ⟨_,

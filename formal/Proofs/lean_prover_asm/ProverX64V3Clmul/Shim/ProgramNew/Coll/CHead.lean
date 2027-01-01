@@ -31,7 +31,7 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run} {cj : Nat}
 /-- **The lazy root's descent, a step at a time, to the first leaf.** -/
 theorem rd_run (hr : r.Ok rt S) (hS : fsz ≤ S) : ∀ m, ∀ g st, (g 82).toNat - (g 83).toNat = m →
     r.At S rd (PRd rt r cj) g st →
-    Eventually (Host.step) (fun st' => ∃ g', r.At S Coll.rt (PRt rt r cj) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S Coll.rt (PRt rt r cj) g' st') st := by
   intro m
   induction m using Nat.strong_induction_on with
   | _ m ih =>
@@ -52,7 +52,7 @@ theorem tag_test {c : Cut2} {k : Nat} {g : Nat → BitVec 64} {d : MachineData} 
 /-- **From the loop's head with nothing moved**: the first leaf, or the root's descent. -/
 theorem hd0_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S hd0 (PHd0 rt r cj) g st) :
-    Eventually (Host.step) (fun st' => (∃ g', r.At S Coll.rt (PRt rt r cj) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' => (∃ g', r.At S Coll.rt (PRt rt r cj) g' st') ∨
       (∃ g', r.At S (rx 0) (PRx rt r cj 0) g' st') ∨ (∃ g', r.At S rd (PRd rt r cj) g' st')) st := by
   obtain ⟨t, hh, D, live, hcs, hc0, h69, h70, h78, htag⟩ := hA.p
   have hsh := hcs.2.1
@@ -159,7 +159,7 @@ theorem hd0_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st :
 /-- **From the loop's head with nothing moved, the first leaf.** -/
 theorem hd0_run (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S hd0 (PHd0 rt r cj) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', r.At S Coll.rt (PRt rt r cj) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S Coll.rt (PRt rt r cj) g' st') st := by
   refine Eventually.bind (hd0_step hr hS hA) fun st2 h2 => ?_
   rcases h2 with h | ⟨g2, hA2⟩ | ⟨g2, hA2⟩
   · exact .done _ h

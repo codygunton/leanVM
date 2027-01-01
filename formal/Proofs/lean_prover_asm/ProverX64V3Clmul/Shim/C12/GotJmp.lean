@@ -21,7 +21,7 @@ theorem got_jmp {k : Nat} {l : Label} {m : MachineData}
     (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.jmp (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))))
     (hslot : SlotBound m l) (post : MachineState → Prop) :
-    Host.step ⟨m, Host.addrOf k⟩ post ↔ post ⟨m, Kraken.label! l⟩ := by
+    step1 Host.exe ⟨m, Host.addrOf k⟩ post ↔ post ⟨m, Kraken.label! l⟩ := by
   obtain ⟨i, hi, hv⟩ := ProverAsm.Runtime.LibcWitness.loadInt_word hslot
   have hdp : [Kraken.Directive.instr (.regular .W64 .W64
       (.jmp (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))].IsInfixAt

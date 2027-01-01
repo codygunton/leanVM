@@ -211,7 +211,7 @@ theorem n24_mod {n : Nat} (h : n < 384307168202282326) : 24 * n % 18446744073709
 theorem edgeP (hpre : PowersPre rt S σ x m0) (hp : Placed code k) (hmal : MallocSpec rt S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 160 (Out S σ m0) NoH pC (PP m0) g st) :
-    Eventually (Host.step) (fun st' ↦ Done rt S σ x m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Done rt S σ x m0 st' ∨
       ∃ g', At2 k m0 160 (Out S σ m0) NoH mC (PM rt S σ m0) g' st' (rtRel σ.own)) st := by
   obtain ⟨hlab, hdf, hnb, hso0⟩ := hA.p
   have hvars : (pC.envAt k g st.data).vars = g := rfl
@@ -338,7 +338,7 @@ theorem edgeP (hpre : PowersPre rt S σ x m0) (hp : Placed code k) (hmal : Mallo
 
 theorem edgeM (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 160 (Out S σ m0) NoH mC (PM rt S σ m0) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st' ↦ AllocStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AllocStop st' ∨
       ∃ g', At2 k m0 160 (Out S σ m0) NoH xC (PX rt S σ m0) g' st' (rtRel σ.own)) st := by
   obtain ⟨hlab, hmal⟩ := hA.p
   have hvars : (mC.envAt k g st.data).vars = g := rfl
@@ -373,7 +373,7 @@ theorem edgeM (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
 /-- **The length check**: `n < 2^58` passes it, so `capacity_overflow` is not reached. -/
 theorem edgeE (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 160 (Out S σ m0) NoH entryC (PE m0) g st) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k m0 160 (Out S σ m0) NoH pC (PP m0) g' st') st := by
   obtain ⟨hlab, hdf, hso0⟩ := hA.p
   have hvars : (entryC.envAt k g st.data).vars = g := rfl
@@ -410,7 +410,7 @@ theorem edgeE (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
 /-- **To the loop's head**: `x`'s limbs loaded, the accumulator `ONE`, the index `0`. -/
 theorem edgeX (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 160 (Out S σ m0) NoH xC (PX rt S σ m0) g st (rtRel σ.own)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', At2 k m0 160 (Out S σ m0) (Hh 0) hC (PH rt S σ x m0) g' st' (rtRel σ.own)) st := by
   obtain ⟨hlab, hmal, hne⟩ := hA.p
   have hvars : (xC.envAt k g st.data).vars = g := rfl
@@ -636,7 +636,7 @@ theorem at_entry (hpre : PowersPre rt S σ x m0) :
 /-- **`field::powers`' run**: from its entry state it returns with its result, or stops at a failed
 allocation, `malloc` meeting the runtime's contract. -/
 theorem powers_run (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState) (x : F192) :
-    ∀ m, PowersPre rt S σ x m → Eventually (Host.step)
+    ∀ m, PowersPre rt S σ x m → Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PowersPost rt S σ x m st.data) ∨ AllocStop st)
       ⟨m, Kraken.Labels.label! FieldPowers.entryLabel⟩ := by
   intro m0 hpre

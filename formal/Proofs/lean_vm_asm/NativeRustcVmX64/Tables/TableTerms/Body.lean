@@ -299,7 +299,7 @@ theorem Bd.done [Host] {k : Nat} {ds : List Directive} {Sy Sy' : SState} {st : M
     (hE : EpiOk F slots Sy' = true) (hmem : Sy'.mem = []) {Q : MachineState → Prop}
     (cont : ∀ st', st'.pc = retOf m0 → rspOf st'.data = rspOf m0 + 8#64 → Saved m0 st'.data →
       st'.data.dmem = st.data.dmem → Q st') :
-    Eventually (Host.step) Q st := by
+    Eventually (step1 Host.exe) Q st := by
   have hwf : (frameEnv m0 st.data F [] (fun _ ↦ 0) 0).WF :=
     frame_wf' hst hFS hb.fr.kept (by simp) (List.pairwise_singleton _ _)
   refine exec_at hk hx hwf nofun hpc hm fun st' hm' hpc' ↦ ?_
@@ -318,7 +318,7 @@ theorem Bd.done' [Host] {k : Nat} {ds : List Directive} {Sy Sy' : SState} {st : 
     (cont : ∀ st', Match (frameEnv m0 st.data F [] (fun _ ↦ 0) 0) Sy' st'.data →
       st'.pc = retOf m0 → rspOf st'.data = rspOf m0 + 8#64 → Saved m0 st'.data →
       st'.data.dmem = st.data.dmem → Q st') :
-    Eventually (Host.step) Q st := by
+    Eventually (step1 Host.exe) Q st := by
   have hwf : (frameEnv m0 st.data F [] (fun _ ↦ 0) 0).WF :=
     frame_wf' hst hFS hb.fr.kept (by simp) (List.pairwise_singleton _ _)
   refine exec_at hk hx hwf nofun hpc hm fun st' hm' hpc' ↦ ?_

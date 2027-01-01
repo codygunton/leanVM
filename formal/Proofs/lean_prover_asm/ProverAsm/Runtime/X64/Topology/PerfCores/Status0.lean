@@ -65,7 +65,7 @@ theorem read_call {o j n : Nat} {l : Label} (hr : ReadStrSpec rt S' tb) (he : En
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 o) (hsi : reg st.data .rsi =
       (Kraken.label! l).toBitVec)
     (hdx : (reg st.data .rdx).toNat = n) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + j) ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ Res rt S σ0 tb R m0 o st'.data) ∨ TopoStop st') st :=
         by
   refine (stop_apply (hr σ) hpc.1 ⟨hC.io he hS (.refl _), by rw [hdi]; exact hC.outN he hS h8 (by omega), by
@@ -96,7 +96,7 @@ theorem read_call {o j n : Nat} {l : Label} (hr : ReadStrSpec rt S' tb) (he : En
 /-- **The result is looked at**, from directive `665`. -/
 theorem e665_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hr : Res rt S σ0 tb R m0 72 st.data)
     (hc : CountOk (reg st.data .r14)) (hpc : st.pc = Host.addrOf (k + 665)) :
-    Eventually (Host.step) (StatusEnd rt S k σ0 tb R m0) st := by
+    Eventually (step1 Host.exe) (StatusEnd rt S k σ0 tb R m0) st := by
   have m4 : (".LCPI584_4", 16) ∈ topoImageOwn := by simp [topoImageOwn]
   have m5 : (".LCPI584_5", 16) ∈ topoImageOwn := by simp [topoImageOwn]
   have a4 : (Kraken.label! ".LCPI584_4").toBitVec.toNat % 2 ^ 4 = 0 := he.img.2.2.2.2.1 _ (by simp [topoAligned16])
@@ -105,9 +105,9 @@ theorem e665_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (
   have key : ∀ {σ L ex}, Cr rt S σ0 tb R m0 8 σ L ex st.data → ∀ {Q : MachineState → Prop},
       AllOf (fun lf ↦ ∀ st', CrLeaf rt S σ0 tb R m0 σ L [] (cenv m0 []
         [((Kraken.label! ".LCPI584_4").toBitVec, 16), ((Kraken.label! ".LCPI584_5").toBitVec, 16)] st.data
-          (Host.addrOf (k + 0)).toBitVec) k lf st' → Eventually (Host.step) Q st')
+          (Host.addrOf (k + 0)).toBitVec) k lf st' → Eventually (step1 Host.exe) Q st')
         [⟨_, w665.S0, .at 1402⟩, ⟨_, w665.S1, .at 1402⟩, ⟨_, w665.S1, .at 1330⟩, ⟨_, w665.S2, .at 684⟩] →
-      Eventually (Host.step) Q st := fun {σ L ex} hC {Q} cont ↦ by
+      Eventually (step1 Host.exe) Q st := fun {σ L ex} hC {Q} cont ↦ by
     refine Cr.step (j := 0) (ex' := []) hp w665 he hS hC []
       [((Kraken.label! ".LCPI584_4").toBitVec, 16), ((Kraken.label! ".LCPI584_5").toBitVec, 16)] hpc (by decide +kernel)
       rfl ⟨rfl, rfl, rfl, trivial⟩ (fun r hr ↦ ?_) .nil (fun _ h ↦ nomatch h) ⟨hC.fr.rsp, trivial⟩ ⟨rfl, rfl, trivial⟩
@@ -129,7 +129,7 @@ theorem e665_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (
         [((Kraken.label! ".LCPI584_4").toBitVec, 16), ((Kraken.label! ".LCPI584_5").toBitVec, 16)] st.data
           (Host.addrOf (k + 0)).toBitVec) k lf st1 → lf.S.reg .rsp = some (.ptr 0 ((8 : Nat) : Int)) →
         lf.stop = .at 1402 → lf.S.reg .r14 = some (.reg .r14) →
-        Eventually (Host.step) (StatusEnd rt S k σ0 tb R m0) st1 := fun {lf st1} h h1 h2 h3 ↦ by
+        Eventually (step1 Host.exe) (StatusEnd rt S k σ0 tb R m0) st1 := fun {lf st1} h h1 h2 h3 ↦ by
       have h4 := h.pc
       rw [h2] at h4
       refine .done _ (.inr (.inl ⟨⟨h4, σ, h.cr 8 h1⟩, ?_⟩))
@@ -163,7 +163,7 @@ theorem e665_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (
 
 /-- **The status is read**, from directive `637`. -/
 theorem status_run (hp : NativeRustcX64.Placed code k) (hr : ReadStrSpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
-    (h : Counted rt S k σ0 tb R m0 st) : Eventually (Host.step) (StatusEnd rt S k σ0 tb R m0) st := by
+    (h : Counted rt S k σ0 tb R m0 st) : Eventually (step1 Host.exe) (StatusEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   obtain ⟨⟨hpc, σ, hC⟩, hc⟩ := h
   refine Cr.step0 (j := 643) (ex' := []) hp w637 he hS1 hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩ trivial
@@ -203,11 +203,11 @@ theorem status_run (hp : NativeRustcX64.Placed code k) (hr : ReadStrSpec rt S' t
     -- The first error is dropped: the walk writes nothing, so the result stays.
     have go : ∀ {σ L ex} (hC4 : Cr rt S σ0 tb R m0 8 σ L ex st4.data), missOk (kept ex) [] = true →
         (∀ m1 : MachineData, m1.dmem = st4.data.dmem → Cr rt S σ0 tb R m0 8 σ L ex m1 → Res rt S σ0 tb R m0 72 m1) →
-        Eventually (Host.step) (StatusEnd rt S k σ0 tb R m0) st4 := fun {σ L ex} hC4 hms res ↦ by
+        Eventually (step1 Host.exe) (StatusEnd rt S k σ0 tb R m0) st4 := fun {σ L ex} hC4 hms res ↦ by
       have next : ∀ {lf} {st5 : MachineState}, CrLeaf rt S σ0 tb R m0 σ L ex
           (cenv m0 [] [] st4.data (Host.addrOf (k + 0)).toBitVec) k lf st5 → lf.S.mem = [] →
           lf.S.reg .rsp = some (.ptr 0 ((8 : Nat) : Int)) → lf.stop = .at 665 → lf.S.reg .r14 = some (.reg .r14) →
-          Eventually (Host.step) (StatusEnd rt S k σ0 tb R m0) st5 := fun {lf st5} h5 h0 h1 h2 h3 ↦ by
+          Eventually (step1 Host.exe) (StatusEnd rt S k σ0 tb R m0) st5 := fun {lf st5} h5 h0 h1 h2 h3 ↦ by
         have hq := h5.pc
         rw [h2] at hq
         refine e665_run hp he hS1 (res _ (h5.hm.dmem_eq_ro (wenv_wf he.stk hS1 (hC4.body.stack he.pre no_blk) (fun _ h ↦ nomatch h) .nil

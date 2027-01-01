@@ -59,7 +59,7 @@ theorem memmove_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fs
       (∀ t < x.2, ¬(o1 ≤ t ∧ t < o1 + n) →
         d2.dmem.get? (x.1 + BitVec.ofNat 64 t) = st.data.dmem.get? (x.1 + BitVec.ofNat 64 t)) →
       P' (gC σc [] [] (A.envAt r.k g st.data) d2) d2) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 ↦ r.At S B P' (gC σc [] [] (A.envAt r.k g st.data) st2.data) st2) st1 := by
   obtain ⟨hpl, hpre⟩ := hr
   have hc0 : A.rs[0]? = some (17, fsz + 8) := by

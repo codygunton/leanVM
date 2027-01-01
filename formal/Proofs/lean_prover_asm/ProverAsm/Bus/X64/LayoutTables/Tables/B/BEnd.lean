@@ -68,7 +68,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 theorem kX12_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 (kX 12) (fun g d => GFacts rt σ0 m0 12 (rBK 13) (blksAt kBl g) g d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 kE
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 kE
       (FS rt σ0 m0 { rBK 13 with fo := 88 } [] kBl (fun _ => True) 12) g' st') st := by
   obtain ⟨x1, x2, x3, x4, x5, x6, x7, x8, x9⟩ := KX12_ok
   refine At2.walk hp hA (cuts := cutsBOut) (jt := jt) wKX12 ⟨trivial, trivial⟩
@@ -94,7 +94,7 @@ dropped. -/
 theorem kEnd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (kX 12) (fun g d => GFacts rt σ0 m0 12 (rBK 13) (blksAt kBl g) g d) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine Eventually.bind (kX12_step hp hpre hS hA) fun st ⟨g, hA⟩ => ?_

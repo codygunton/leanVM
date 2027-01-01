@@ -50,7 +50,7 @@ theorem finish_to_drops [Host] {Stp : MachineState → Prop} [AllocEnds Stp] {fe
     (h : F.FinPre rt) (hx : F.FixPre sb) (hc : F.CntPre rs) (hpcs : F.SrcPcs) (e : F.FinEntry) (o : F.OutsHeap obl)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625))
     (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat)
         (m2 : DataMem) (b : BitVec 64) (σ' : RtState) (pp : BitVec 64) (m : MachineData) (σE : RtState)
         (l : Nat → BitVec 64 × Nat), F.FixOut rt σ1 l1 m1 ∧ (F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧ AtR k 4690 F.R st' ∧

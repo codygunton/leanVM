@@ -57,7 +57,7 @@ theorem load_ret [Kraken.Labels] (hpre : KeccakHashPre rt S σ bs m0) (g : Geo S
 theorem out_step (hp : Placed code k) (hpre : KeccakHashPre rt S σ bs m0) (g : Geo S m0 bs.length)
     {d : MachineData} (h : Fr S m0 8 d) {A : KeccakState} (hA : St m0 d A)
     (hd : digestOf A = digestBytes (keccak256 bs)) :
-    Eventually (Host.step) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       KeccakHashPost rt S σ bs m0 st.data) ⟨d, Host.addrOf (k + 102)⟩ := by
   obtain ⟨hmapO, -, hoo⟩ := hpre.2.2.2.2.1 (reg m0 .rdi, 32) (by simp)
   have hmapO : Mapped m0.dmem (reg m0 .rdi) 32 := hmapO

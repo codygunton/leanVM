@@ -57,7 +57,7 @@ private theorem placement (hp : Placed code k) (h : PublicInputPhasePre a s L pu
     (h15 : reg st.data .r15 = reg m0 .rdx) (hch : EWAt st.data.dmem (off (fb m0) 64) (chOf s))
     (hpt : PtW m0 st.data.dmem (chOf s) 3) (hcl : ClaimsWAt st.data.dmem (reg m0 .rcx) cs)
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a { s with sponge := s.sponge.squeeze.2 }) :
-    Eventually (Host.step) (PhaseReturn a s L pub cs m0) st := by
+    Eventually (step1 Host.exe) (PhaseReturn a s L pub cs m0) st := by
   have p := pre_parts h
   obtain ⟨hm2, h02, hr2⟩ := after_eq run_b2 ▸ ok_b2
   have hsmall := after_eq run_b2 ▸ retSlotCalls.2.1
@@ -122,7 +122,7 @@ private theorem clearTail (hp : Placed code k) (h : PublicInputPhasePre a s L pu
     (h15 : reg st.data .r15 = reg m0 .rdx) (hch : EWAt st.data.dmem (off (fb m0) 64) (chOf s))
     (hcl : ClaimsWAt st.data.dmem (reg m0 .rcx) cs)
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a { s with sponge := s.sponge.squeeze.2 }) :
-    Eventually (Host.step) (PhaseReturn a s L pub cs m0) st := by
+    Eventually (step1 Host.exe) (PhaseReturn a s L pub cs m0) st := by
   have p := pre_parts h
   have hg := got h
   have hl : ("memset" : Label) ∈ ["memcpy", "memset"] := by simp

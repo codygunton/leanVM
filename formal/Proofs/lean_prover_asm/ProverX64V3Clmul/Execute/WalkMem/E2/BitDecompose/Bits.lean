@@ -108,7 +108,7 @@ theorem stack_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec 
     (hbaby : BabyBlocksPos) (hon0 : On c s L m) {h : BitVec 64} {bits : Exec.BitsDest}
     {nbits : Nat} {v : E} {off : Nat} (hbits : bits = .stack off) {st0 : MachineState}
     (hG : GotBits c k s L m h bits nbits v st0) :
-    Eventually (Host.step) (BitsOut c k s L m v bits nbits) st0 := by
+    Eventually (step1 Host.exe) (BitsOut c k s L m v bits nbits) st0 := by
   obtain ⟨hon, kl, hstep, h112, h120, h96, hrbx, hpcs⟩ := hG
   subst hbits
   rcases hpcs with ⟨off', hb', hc⟩ | ⟨ptr, hb', -⟩

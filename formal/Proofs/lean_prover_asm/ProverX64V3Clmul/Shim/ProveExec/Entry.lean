@@ -113,7 +113,7 @@ theorem eLoad (o : Nat) : (eEnv m).load 1 o 8 = BitVec.ofNat 64 (wordOf m.dmem (
 
 /-- **The head of `cpu::prove_execution` on a run without unconstrained reads**: directive 69. It calls no function. `hin`, `hl`: the block's 15 directives and the target's label are placed. -/
 theorem head_ok_of {k : Nat} (hin : (sl pe 0 15).IsInfixAt Host.prog (k + 0)) (hl : Kraken.label! ".LCpuProveExecution_13" = Host.addrOf (k + 69)) (h : HeadPre rt S σ a B m) (hu : a.urLen = 0) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ⟨m, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ⟨m, Host.addrOf k⟩ := by
   have hlp := pe_len
   have hwf := h.env_wf
   have hr0 : (eEnv m).regions[0]? = some (frm hF m) := rfl
@@ -160,7 +160,7 @@ theorem head_ok_of {k : Nat} (hin : (sl pe 0 15).IsInfixAt Host.prog (k + 0)) (h
 
 /-- **The head** of the placed function. -/
 theorem head_ok {k : Nat} (hp : Placed pe k) (h : HeadPre rt S σ a B m) (hu : a.urLen = 0) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ⟨m, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ⟨m, Host.addrOf k⟩ := by
   have hl := pe_len
   exact head_ok_of (sl_in hp (by omega) (by decide)) (hp.label pe_labels.2.2.2.2.2.2.2) h hu
 
@@ -168,7 +168,7 @@ theorem head_ok {k : Nat} (hp : Placed pe k) (h : HeadPre rt S σ a B m) (hu : a
 are asked to be placed. -/
 theorem head_err {k k2 Sf : Nat} (hp : Placed (pe.take 69) k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
     (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m) (hu : a.urLen ≠ 0) :
-    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       HeadErr rt (S + hF.P + 8) σ a (a.all B m.dmem (reg m .rdx)) m st.data) ⟨m, Host.addrOf k⟩ := by
   have hl := pe_len
   have hwf := h.env_wf
@@ -263,7 +263,7 @@ theorem head_err {k k2 Sf : Nat} (hp : Placed (pe.take 69) k) (hp2 : Placed code
 `Err(UnconstrainedReads)`. -/
 theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
     (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (a.urLen = 0 ∧ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ∨
       (a.urLen ≠ 0 ∧ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         HeadErr rt (S + hF.P + 8) σ a (a.all B m.dmem (reg m .rdx)) m st.data)) ⟨m, Host.addrOf k⟩ := by

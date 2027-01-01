@@ -174,7 +174,7 @@ theorem fh_step {rt' : Runtime} {Full : Prop} (hw : Weaker rt rt') (hp : Placed 
     (hreal : ReallocTo rt rt' Full Sr (32 * lenOf st)) (hSr : Sr + 64 ≤ S)
       (hdrop : DropSpec rt' S) {g : Nat → BitVec 64}
     {s : MachineState} (hA : AtR k m0 64 σ0 S (Xf st np) fH (PFh rt σ0 st np fp m0) g s) :
-    Eventually (Host.step) (fun s' => FDone rt' Full S σ0 st np up ups fp m0 s' ∨
+    Eventually (step1 Host.exe) (fun s' => FDone rt' Full S σ0 st np up ups fp m0 s' ∨
       (∃ g', AtR k m0 64 σ0 S (Xf st np) fRv (PFrv rt' Full σ0 st np fp m0) g' s') ∨
       (∃ g', AtR k m0 64 σ0 S (Xf st np) fL (PFl rt σ0 st np fp m0) g' s' ∧ g' 20 = g 20 ∧
         g' 21 = g 21)) s := by

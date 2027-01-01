@@ -160,7 +160,7 @@ theorem c62_words : ∀ t, ∀ w ∈ (c62 t).words, w.off + w.n ≤ sizeAt (c62 
 /-- **The slice by its contract**: from `c62`, `BlSliceSpec` reaches `c372`, the state zeros. -/
 theorem c62_step (hx : Ok x) (hspec : BlSliceSpec k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c62 x.tag) (P62 x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ At2 k x.m0 48 x.Out (Hs x) (c372 x.tag) (P62 x) g st' (rtRel x.σ0.own)) st := by
   obtain ⟨⟨⟨⟨hB, h25, hdf⟩, h22, h8⟩, h23, h24, h27, hrt⟩, hstu⟩ := hA.p
   have h21 := hB.2.2.2.2.2.2

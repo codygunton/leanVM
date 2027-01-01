@@ -285,7 +285,7 @@ theorem inline4 (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Clo
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Blocks4 rt S σ0 T pool wp cell sc a cd tb
     m0 g0 dS wins b l σ ba c2331
       st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g, AtT cd m0 c2336 (I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g, AtT cd m0 c2336 (I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ
         ba a.mem.len) g st') st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨hle, g, hA, G, h76⟩ := H
@@ -530,7 +530,7 @@ theorem pub4_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.C
     a cd tb m0 κ g0 dS wins b l σ
       ba)
     (H : Blocks4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba c2191 st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g, AtT cd m0 c2336 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g, AtT cd m0 c2336 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb
         m0 κ g d wins b l σ ba) g st')
       st := by
   obtain ⟨hle, g, hA, G, h76⟩ := H
@@ -613,7 +613,7 @@ theorem d4_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd
     (hκ : a.mem.len = 2 ^ κ) (hA : AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b)
     (freed1 a))
     g st) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ wins b ba g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ,
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ wins b ba g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ,
       C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g st') st := by
   have hS8 : 8 ≤ S := by omega
   refine (len_step (Stp := Stp) hp h hS8 hκ hA).bind fun s1 h1 ↦ ?_
@@ -621,7 +621,7 @@ theorem d4_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd
   · exact .done _ (.inl h1)
   -- a small memory's loop
   have loop : ∀ {s2}, Small4 rt S σ0 T pool wp cell sc a cd tb m0 g st.data wins b l σ ba s2 →
-      Eventually (Host.step) (fun st' ↦ Stp st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ wins b ba g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g
           st') s2 := fun {s2} h2 ↦ by
     refine (loop_step hp h hS8 C h2).bind fun s3 h3 ↦ ?_
@@ -631,7 +631,7 @@ theorem d4_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd
           I.done⟩)⟩
   have fin : ∀ {s2 g2}, AtT cd m0 c2336 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba)
       g2 s2 →
-      Eventually (Host.step) (fun st' ↦ Stp st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ wins b ba g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g
           st') s2 := fun h2 ↦
     (blocks_end hp h hS8 h2).mono fun _ ⟨g', h3⟩ ↦ .inr ⟨wins, b, ba, g', h3⟩

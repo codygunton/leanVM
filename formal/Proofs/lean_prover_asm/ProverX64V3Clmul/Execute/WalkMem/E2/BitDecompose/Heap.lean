@@ -69,7 +69,7 @@ theorem heap_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
     {nbits : Nat} (H : HintPre c s L i n hp sp (.bitDecompose value bits nbits) sid m) {v : E}
     {ptr : Nat} (hbits : bits = .heap ptr) {st0 : MachineState}
     (hG : GotBits c k s L m (hintAt hp i) bits nbits v st0) :
-    Eventually (Host.step) (BitsOut c k s L m v bits nbits) st0 := by
+    Eventually (step1 Host.exe) (BitsOut c k s L m v bits nbits) st0 := by
   obtain ⟨hon, kl, hstep, h112, h120, h96, hrbx, hpcs⟩ := hG
   subst hbits
   obtain ⟨ptr', hb', hpc, hrdx, hrbp, hr14⟩ : ∃ ptr', Exec.BitsDest.heap ptr = .heap ptr' ∧
@@ -168,7 +168,7 @@ theorem heap_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
         InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p := fun p hp ↦ by
       have b := slot_range hnw (o := 144) (n := 48) (by decide) (by decide) hp
       exact hon.range_free (lo := 152) (hi := 200) (by decide) ⟨by omega, by omega⟩
-    have hstop : ∀ st, AllocAbort st → Eventually (Host.step) (BitsOut c k s L m v (.heap ptr) nbits) st :=
+    have hstop : ∀ st, AllocAbort st → Eventually (step1 Host.exe) (BitsOut c k s L m v (.heap ptr) nbits) st :=
       fun st h ↦ .done _ (.inr (.inr h))
     have hr14' : reg st1.data .r14 = hintAt hp i := by
       rw [show reg st1.data .r14 = _ from hmB.regs .r14 _ hr14B]
@@ -184,7 +184,7 @@ theorem heap_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
           R hm' st2.data → KeepsLocals c true st0.data st1.data → SavedRegs st1.data st2.data →
           (∀ p, InRange c.R walkFrame p → ¬ InRange (c.slot 144) 48 p →
             st2.data.dmem.get? p = st1.data.dmem.get? p) →
-          Eventually (Host.step) (BitsOut c k s L m v (.heap ptr) nbits) st2) →
+          Eventually (step1 Host.exe) (BitsOut c k s L m v (.heap ptr) nbits) st2) →
         (∀ m', (match heapBase s.mem (s.r.fp + ptr) with
             | .ok (kk, x') => MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' (InRange (c.slot 144) 48) []
                 (fun _ m' ↦ WordAt m'.dmem (c.slot 144) 4 (2 ^ 32 - 1) ∧
@@ -194,7 +194,7 @@ theorem heap_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
                   ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1 ∧ ft = SegWalk.faultTag e) st1.data m') →
           MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' (InRange (c.slot 144) 48) [] R
             st1.data m') →
-        Eventually (Host.step) (BitsOut c k s L m v (.heap ptr) nbits) st1 := by
+        Eventually (step1 Host.exe) (BitsOut c k s L m v (.heap ptr) nbits) st1 := by
       intro x' R cont hQ
       refine hon.memCall_leaf hwf1 hmB hrspB hwwB hffB hpcB ((hH s.σ s.hm s.mem s.tb).at _)
         (fun hP ↦ ⟨by rw [hrsi1]; exact hP, by rw [hrsi1, hrdi1]; exact hout,

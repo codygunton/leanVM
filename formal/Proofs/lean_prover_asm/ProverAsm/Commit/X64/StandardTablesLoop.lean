@@ -85,7 +85,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
 
 /-- **`b49`**: the loop's frame words and the lanes `63`, `4`, then row `0`'s head. -/
 theorem b49_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineState}
-    (h : AtB49 k rt S σ0 dim m0 σ B P T st) : Eventually (Host.step) (RH k rt S σ0 dim m0 σ B P T 0) st := by
+    (h : AtB49 k rt S σ0 dim m0 σ B P T st) : Eventually (step1 Host.exe) (RH k rt S σ0 dim m0 σ B P T 0) st := by
   have hl := c.dim_le
   have hn := nOf_ge dim (by omega) hl.1
   have hnw : (frameLo m0).toNat + 6648 ≤ 2 ^ 64 := (c.frame_ok h.traj).2
@@ -171,7 +171,7 @@ theorem b49_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineStat
 the return's block. -/
 theorem b55_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc ≤ S)
     (hmc : MemcpySpec rt Sc) {i : Nat} {st : MachineState} (h : D2 k rt S σ0 dim m0 σ B P T i st) :
-    Eventually (Host.step) (fun s => RH k rt S σ0 dim m0 σ B P T (i + 1) s ∨
+    Eventually (step1 Host.exe) (fun s => RH k rt S σ0 dim m0 σ B P T (i + 1) s ∨
       AtB127 k rt S σ0 dim m0 σ B P T s) st := by
   have hl := c.dim_le
   have hlt := h.lt
@@ -333,9 +333,9 @@ parts without, the copy, then row `i + 1`'s head or the return's block. -/
 theorem row_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc ≤ S)
     (hms : MemsetSpec rt Sc) (hmc : MemcpySpec rt Sc) {i : Nat} {st : MachineState}
     (h : RH k rt S σ0 dim m0 σ B P T i st) :
-    Eventually (Host.step) (fun s => RH k rt S σ0 dim m0 σ B P T (i + 1) s ∨
+    Eventually (step1 Host.exe) (fun s => RH k rt S σ0 dim m0 σ B P T (i + 1) s ∨
       AtB127 k rt S σ0 dim m0 σ B P T s) st := by
-  have toD2 : Eventually (Host.step) (D2 k rt S σ0 dim m0 σ B P T i) st := by
+  have toD2 : Eventually (step1 Host.exe) (D2 k rt S σ0 dim m0 σ B P T i) st := by
     refine (rowHead_ok hp c hSc hms h).bind fun s hs => hs.elim (.done _) fun h60 => ?_
     refine (b60_ok hp c h60).bind fun s h0 => (part0_loop hp c h0).bind fun s hD0 =>
       (b82_ok hp c hSc hms hD0).bind fun s hs => hs.elim (.done _) fun h1 => ?_

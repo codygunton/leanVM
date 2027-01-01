@@ -82,7 +82,7 @@ theorem copy_run (hp : Placed code k) {c o q : Nat} (hc : c < 3) (ho0 : 0 < o) (
     (hrax : reg st.data .rax = buf) (hrbx : reg st.data .rbx = W)
     (hWM : Mapped st.data.dmem W 38400) (hWN : NoWrap W 38400)
     (hbuf : buf ≠ 0 → Mapped st.data.dmem buf 12800 ∧ NoWrap buf 12800 ∧ Apart W 38400 buf 12800) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ (buf ≠ 0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (buf ≠ 0 ∧
       st'.pc = Host.addrOf kE ∧
       (∀ r, r ≠ .rcx → r ≠ .rdx → r ≠ .rsi → reg st'.data r = reg st.data r) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange buf 12800) ∧
@@ -266,7 +266,7 @@ abbrev CopyGoal (c kT kE : Nat) : Prop :=
     reg st.data .rax = buf → reg st.data .rbx = W →
     Mapped st.data.dmem W 38400 → NoWrap W 38400 →
     (buf ≠ 0 → Mapped st.data.dmem buf 12800 ∧ NoWrap buf 12800 ∧ Apart W 38400 buf 12800) →
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ (buf ≠ 0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (buf ≠ 0 ∧
       st'.pc = Host.addrOf kE ∧
       (∀ r, r ≠ .rcx → r ≠ .rdx → r ≠ .rsi → reg st'.data r = reg st.data r) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange buf 12800) ∧

@@ -77,7 +77,7 @@ theorem prove_to_packets
       ExecuteOnceShared (readyVocab tb cell off b.σ₀ b.m0) shimRepr Rel (runRepr Block) b.rt So x
         (fun p ↦ callMine b.S m p ∨ HeldMem σ (callMem tb M t m.dmem) p) σ m)
     (honce : ∀ program, OnceRuns C Rel x program) (hX : ∀ program, StartProgram x program → RunsProg C x program) :
-    Eventually (Host.step) (PacketsEnd C b tb cell off cd (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (PacketsEnd C b tb cell off cd (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
   have K := runCode hl hm hcd
   have h1 := B.build
   have h2 := B.once

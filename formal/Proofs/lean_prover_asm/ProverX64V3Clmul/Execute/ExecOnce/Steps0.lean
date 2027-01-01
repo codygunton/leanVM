@@ -90,7 +90,7 @@ theorem ne_add_one {w : Nat} {x y : BitVec w} (h1 : 1 ≤ y.toNat) (h2 : y.toNat
 /-- **The entry's step**: `errNew` (`OutOfMemory`), `ok`, or `headI` at `i = 1`. -/
 theorem entry_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c entry (Pe c) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c errNew (PE c) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c errNew (PE c) g' st') ∨
       (∃ g', AtC k c ok (POk c) g' st') ∨
       ∃ g', AtC k c headI (PI c) g' st' ∧ (g' 23).toNat = 1) st := by
   have hd : st.data = c.m0 := hA.p
@@ -218,7 +218,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {
 /-- **`headI`'s step**: `headJ` at `j = 0`; `slice_index_fail` is dead. -/
 theorem headI_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c headI (PI c) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', AtC k c headJ (PJ c) g' st' ∧ g' 23 = g 23 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c headJ (PJ c) g' st' ∧ g' 23 = g 23 ∧
       (g' 26).toNat = 0) st := by
   have hI : PI c g st.data := hA.p
   have hok1 := ok_headI
@@ -709,7 +709,7 @@ theorem bcmp_leaf (he : Entry c) (hbcmp : BcmpSpecDf c.S) {g : Nat → BitVec 64
     (hpc : Stop.Ok (headJ.envAt k g st.data) k st1 (.call "bcmp" 59))
     (hc : ((SBool.cmp .eq .W64 (.load 11 16 8) (.var 28)).not).eval (headJ.envAt k g st.data) =
       false) :
-    Eventually (Host.step) (fun st2 ↦ ∃ g', AtC k c cmp (PC c) g' st2 ∧ g' 23 = g 23 ∧
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtC k c cmp (PC c) g' st2 ∧ g' 23 = g 23 ∧
       g' 26 = g 26) st1 := by
   have hJ : PJ c g st.data := hA.p
   set E := headJ.envAt k g st.data with hE
@@ -807,7 +807,7 @@ theorem bcmp_leaf (he : Entry c) (hbcmp : BcmpSpecDf c.S) {g : Nat → BitVec 64
 /-- **`headJ`'s step**: `ok`, `headI` at `i + 1`, `headJ` at `j + 1`, or `bcmp`'s return. -/
 theorem headJ_step (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpecDf c.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c headJ (PJ c) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨
       (∃ g', AtC k c headI (PI c) g' st' ∧ (g' 23).toNat = (g 23).toNat + 1) ∨
       (∃ g', AtC k c headJ (PJ c) g' st' ∧ g' 23 = g 23 ∧ (g' 26).toNat = (g 26).toNat + 48) ∨
       ∃ g', AtC k c cmp (PC c) g' st' ∧ g' 23 = g 23 ∧ g' 26 = g 26) st := by
@@ -865,7 +865,7 @@ theorem frame_word (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : B
 /-- **`fmt`'s step**: `errNew` with the `Witness` fault. -/
 theorem fmt_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c fmt (PF c) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', AtC k c errNew (PE c) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c errNew (PE c) g' st') st := by
   have hF : PF c g st.data := hA.p
   obtain ⟨σ', eb, hrt, cap, ptr, hw1, hcap, hw2, heb⟩ := hF.rt
   refine At2.walk hp hA wFmt ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -951,7 +951,7 @@ theorem res_out (he : Entry c) {g : Nat → BitVec 64} (h17 : g 17 = c.fr.base)
 theorem errRet_step (hp : Placed code k) (he : Entry c) {Res : DataMem → List Region → Prop}
     (hres : ∀ d bl e, P0Err c e → ErrOut c e d bl → Res d bl)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c errRet (PR c) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', AtC k c ret (PRet Res c) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c ret (PRet Res c) g' st') st := by
   have hP : PR c g st.data := hA.p
   obtain ⟨σ', bl, e, hrt, he0, hea⟩ := hP.rt
   obtain ⟨hok, hcv, hwr⟩ := ok_errRet
@@ -997,7 +997,7 @@ the return. -/
 theorem ret_step (hp : Placed code k) (he : Entry c) {Res : DataMem → List Region → Prop}
     (hstab : ∀ d d' bl, SameOutside d d' (InRange c.fr.base (frameSize + 8)) → Res d bl → Res d' bl)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c ret (PRet Res c) g st) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf c.m0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf c.m0 ∧
       rspOf st'.data = rspOf c.m0 + 8#64 ∧ SavedRel c.fr.rel c.m0 st'.data ∧
       SameOutside c.m0.dmem st'.data.dmem (fun q ↦ InLim (ret.envAt k g st.data) (ret.dirty ++ lim0) q ∨
         c.fr.Heapish q ∨ c.fr.Out q ∨ Unm c.m0 q) ∧ PRet Res c g st'.data) st := by

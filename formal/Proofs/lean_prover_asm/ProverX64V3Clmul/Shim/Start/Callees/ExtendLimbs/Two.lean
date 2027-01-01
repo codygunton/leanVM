@@ -107,7 +107,7 @@ theorem two_regs {i0 j : Nat} {g : Nat → BitVec 64} {st : MachineState}
 /-- **From `two` before pair `j`**: the pair copied; `two` before pair `j + 1` or `fin`. -/
 theorem two_step (F : Facts rt S σ vs m0) (hp : Placed code k) {i0 j : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutE σ S m0 vs) NoH two (PT rt σ vs m0 i0 j) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', At2 k m0 48 (OutE σ S m0 vs) NoH two
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k m0 48 (OutE σ S m0 vs) NoH two
         (PT rt σ vs m0 i0 (j + 1)) g' st') ∨ ∃ g', At2 k m0 48 (OutE σ S m0 vs) NoH fin (PE rt σ vs m0) g' st')
       st := by
   have hr := two_regs hA
@@ -170,7 +170,7 @@ theorem two_step (F : Facts rt S σ vs m0) (hp : Placed code k) {i0 j : Nat} {g 
 theorem two_loop (F : Facts rt S σ vs m0) (hp : Placed code k) {i0 : Nat} :
     ∀ d j g st, nOf vs - (i0 + 2 * j) = d →
       At2 k m0 48 (OutE σ S m0 vs) NoH two (PT rt σ vs m0 i0 j) g st →
-      Eventually (Host.step)
+      Eventually (step1 Host.exe)
         (fun st' ↦ ∃ g', At2 k m0 48 (OutE σ S m0 vs) NoH fin (PE rt σ vs m0) g' st') st := by
   intro d
   induction d using Nat.strong_induction_on with

@@ -158,7 +158,7 @@ theorem b1_run (hp : Placed tc.code k) {S S' : Nat} {y : SlotView} {cell : BitVe
     (hT : MemOk (3 * tc.m3) S σ m st.data.dmem)
     (hpc : st.pc = Host.addrOf (k + tc.o 1)) (hsp : rspOf st.data = fb (3 * tc.m3) m + 8#64)
     (hr12 : reg st.data .r12 = y.v) (hrax : reg st.data .rax = tb) :
-    Eventually (Host.step) (fun st1 ↦ st1.pc = Host.addrOf (k + tc.o 2) ∧
+    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Host.addrOf (k + tc.o 2) ∧
       st1.data.dmem = st.data.dmem ∧ rspOf st1.data = fb (3 * tc.m3) m + 8#64 ∧
       reg st1.data .r12 = y.v ∧ reg st1.data .rax = BitVec.ofNat 64 c.worker ∧
       (∀ r ∈ [Reg64.rbx, .rbp, .r13, .r14, .r15], reg st1.data r = reg st.data r) ∧
@@ -245,7 +245,7 @@ theorem b23_run (hp : Placed tc.code k) {S S' : Nat} {y : SlotView} {cell : BitV
     (hr12 : reg st.data .r12 = y.v) (hr14 : reg st.data .r14 = y.data)
     (hrax : reg st.data .rax = BitVec.ofNat 64 c.worker)
     (hbx : (reg st.data .rbx).toNat = c.stop) (hr15 : (reg st.data .r15).toNat = c.start) :
-    Eventually (Host.step) (fun st3 ↦ Match (env2 (3 * tc.m3) m y c.worker st.data ret) (tc.s 3) st3.data ∧
+    Eventually (step1 Host.exe) (fun st3 ↦ Match (env2 (3 * tc.m3) m y c.worker st.data ret) (tc.s 3) st3.data ∧
       st3.pc = (if wordOf st.data.dmem (y.slot c.worker) 8 % 2 = 1 then Host.addrOf (k + tc.o 4)
         else Host.addrOf (k + tc.o 7))) st := by
   let n := 3 * tc.m3

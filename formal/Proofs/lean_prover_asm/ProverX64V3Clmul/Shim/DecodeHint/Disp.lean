@@ -49,7 +49,7 @@ def ArmFin [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List String)
     (m0 : MachineData) (k i j : Nat) : Prop :=
   ∀ (g : Nat → BitVec 64) (st : MachineState), w m0 1 = j →
     At2 k m0 frameSize (OutD σ0 S m0) NoH (arm i) (ArmP rt σ0 m0) g st (rtRel σ0.own) →
-    Eventually (Host.step) (Done rt S σ0 names arms m0) st
+    Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st
 
 end
 
@@ -129,7 +129,7 @@ theorem disp_next {g : Nat → BitVec 64} {st st' : MachineState} {Sy : SState}
     (hfin : ∀ j < 16, ArmFin rt S σ0 names arms m0 k (armAt.getD j 0) j)
     (hok : ∀ t < 16, edgeOk2 [] disp (arm (armAt.getD t 0)) 8 Sy [] = true)
     (hcv : ∀ t < 16, (disp.dirty ++ []).all (covered [] [] disp (arm (armAt.getD t 0))) = true) :
-    Eventually (Host.step) (Done rt S σ0 names arms m0) st' :=
+    Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st' :=
   hfin (w m0 1) hj _ _ rfl (At2.next (B := arm (armAt.getD (w m0 1) 0)) hA hm htgt (σ := [])
     (p := 8) (lim := []) (hok _ hj) (fresh2_none (Nat.le_of_eq rfl))
     (fun _ hq ↦ by simp [arm, mk] at hq) (hbd _)
@@ -140,7 +140,7 @@ theorem disp_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
     (hS : frameSize ≤ S) (hfin : ∀ j < 16, ArmFin rt S σ0 names arms m0 k (armAt.getD j 0) j)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (OutD σ0 S m0) NoH disp (DispP rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Done rt S σ0 names arms m0) st := by
+    Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
   obtain ⟨hdf, hrt, h28⟩ := hA.p
   have hreg : (disp.envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
   have hj : w m0 1 < 16 := h28 ▸ disp_bound hA.m (by decide +kernel)
@@ -181,7 +181,7 @@ theorem disp_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
 kind and the kind's arm. -/
 theorem entry_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arms m0)
     (hS : frameSize ≤ S) (hfin : ∀ j < 16, ArmFin rt S σ0 names arms m0 k (armAt.getD j 0) j) :
-    Eventually (Host.step) (Done rt S σ0 names arms m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at hpre hS (k := k)
   have hreg : (entry.envAt k (gE m0) m0).regions = regs8 m0 ++ [] := by
     rw [List.append_nil]; exact entry_regions m0

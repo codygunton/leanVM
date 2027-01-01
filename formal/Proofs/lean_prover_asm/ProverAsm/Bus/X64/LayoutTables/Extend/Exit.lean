@@ -71,7 +71,7 @@ theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts h
     (hC : Ctx 96 S [] (σX σ0 b) m0)
     (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP W rt σ0 b l fs m0) g st
         (rtRel (σX σ0 b).own)) :
-    Eventually (Host.step) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       SpecExtendPost rt S σ0 b l fs m0 st'.data ∧
         (W ∨ UsizeAt st'.data.dmem (reg m0 .rdi) b.cap)) st := by
   have hc : Std done = true := by decide
@@ -180,14 +180,14 @@ theorem spec_extend_to (hp : Placed code k) (hres : Wide Stp → VerifierReserve
   have hdone : ∀ g st, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done
       (DoneP (Wide Stp) rt σ0 b l fs m0) g st
       (rtRel (σX σ0 b).own) →
-      Eventually (Host.step) (fun st' => (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
         (SpecExtendPost rt S σ0 b l fs m0 st'.data ∧
           (Wide Stp ∨ UsizeAt st'.data.dmem (reg m0 .rdi) b.cap))) ∨ Stp st') st := fun g st hA =>
     Eventually.mono (done_step hp h hC hA) fun _ h => .inl h
   have hhead : ∀ g st, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head
       (LoopP (Wide Stp) rt σ0 b l fs m0 0) g st
       (rtRel (σX σ0 b).own) →
-      Eventually (Host.step) (fun st' => (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
         (SpecExtendPost rt S σ0 b l fs m0 st'.data ∧
           (Wide Stp ∨ UsizeAt st'.data.dmem (reg m0 .rdi) b.cap))) ∨ Stp st') st := fun g st hA =>
     Eventually.bind (loop hp hcl hS h hC _ 0 g st rfl hA) fun st h1 =>

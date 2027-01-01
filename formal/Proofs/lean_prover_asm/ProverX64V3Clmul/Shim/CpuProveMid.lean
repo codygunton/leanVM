@@ -152,12 +152,12 @@ theorem cpu_prove_mid_or [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed c
     {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem) {G : Prop} (hR' : G → ∀ {σ d}, rt'.Inv σ d → rt.Inv σ d)
     (hex : ExecuteWithFromAnd S Ex Stp σ0 m0 PR C XR rt Sc x)
     (hpe : ∀ i σ ebl kbl m, ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl ρ m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m →
-      Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ProveExecutionFreedPost C rt' Sc σ x program e ks ebl kbl ρ m st.data ∧ G) ∨
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ProveExecutionFreedPost C rt' Sc σ x program e ks ebl kbl ρ m st.data ∧ G) ∨
         Stp' i ebl kbl st) ⟨m, Kraken.label! proveExecutionLabel⟩)
     (hmc : MemcpySpec rt Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st ∧
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st ∧
         (XR' i).execAt st.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
-        Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuProvePostM C rt S σ0 x program ρ m0 st.data ∧ G) ∨ Stp' i ebl kbl st) st)
+        Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuProvePostM C rt S σ0 x program ρ m0 st.data ∧ G) ∨ Stp' i ebl kbl st) st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=
   cpu_prove_mid_in hp hρ hpre hrun hX hL hR hR' (walks_exe hp) callsIn_exe (walks_exe hp) (walks_exe hp) (walks_exe hp) (fun _ ↦ walks_exe hp) callsIn_exe hex hpe hmc hS
 
@@ -171,7 +171,7 @@ theorem cpu_prove_err_at [Host] {Trace Block : Type} {k : Nat} (hp : Placed code
     {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop}
     {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem)
     (hex : ExecuteWithFromAnd S Ex Stp σ0 m0 PR C XR rt Sc x) (hmc : MemcpySpec rt' Sc) (hfree : FreeSpec rt' Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuProvePostM C rt' S σ0 x program ρ m0 st.data) ∨ Stp st)
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuProvePostM C rt' S σ0 x program ρ m0 st.data) ∨ Stp st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   have hr9 : (reg m0 .r9).toNat = ρ := hpre.2.2.2.2.2.2.2.2.2.1
   subst hr9
@@ -212,10 +212,10 @@ theorem cpu_prove_mid [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed code
     (hX : ∀ {d a e bl}, XR.execAt d a e bl → ∃ i, (XR' i).execAt d a e bl) (hL : ∀ i {d p n ks}, XR.lanesAt d p n ks → (XR' i).lanesAt d p n ks)
     {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem) (hex : ExecuteWithFromAnd S Ex Stp σ0 m0 PR C XR rt Sc x)
     (hpe : ∀ i σ ebl kbl m, ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl ρ m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m →
-      Eventually (Host.step) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
+      Eventually (step1 Host.exe) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
     (hmc : MemcpySpec rt Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st ∧
-        (XR' i).execAt st.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (Host.step) (Stp' i ebl kbl) st)
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st ∧
+        (XR' i).execAt st.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (Stp' i ebl kbl) st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=
   (cpu_prove_mid_or hp hρ hpre hrun hX hL hR (G := False) (fun h ↦ h.elim) hex (fun i σ ebl kbl m h ↦ (hpe i σ ebl kbl m h).mono fun _ ↦ .inr) hmc hS).mono fun _ ↦
     Or.imp_right fun ⟨i, ebl, kbl, h1, h2, h3⟩ ↦ ⟨i, ebl, kbl, h1, h2, h3.mono fun _ h ↦ h.elim (fun h ↦ h.2.2.2.elim) id⟩

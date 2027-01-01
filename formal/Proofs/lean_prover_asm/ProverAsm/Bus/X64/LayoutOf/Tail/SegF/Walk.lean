@@ -193,7 +193,7 @@ theorem lit2_ok [Kraken.Labels] {env : Env} {w : AvxWidth} (f : w.type → w.typ
 /-- **A step on numbers is sound.** -/
 theorem stepX_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k) {S S' : SState}
     {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m) (h : stepX d S = some (S', x)) :
-    Eventually (Host.step) (fun st ↦ Match env S' st.data ∧ PcOk env x (Host.addrOf k.succ) st)
+    Eventually (step1 Host.exe) (fun st ↦ Match env S' st.data ∧ PcOk env x (Host.addrOf k.succ) st)
       ⟨m, Host.addrOf k⟩ := by
   suffices h : Eventually (step1Env env Host.exe) (fun st ↦ Match env S' st.data ∧ PcOk env x (Host.addrOf k.succ) st)
       ⟨m, Host.addrOf k⟩ from h.step1
@@ -334,8 +334,8 @@ theorem _root_.NativeRustcX64.Sym.Cfg.At2.walkX {A : Cfg.Cut2} {m0 : MachineData
     {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)} (hp : Placed code k)
     (hA : Cfg.At2 k m0 fsz Out H A P g st rel) {lv : List Leaf} (hw : runX code jt cuts A.i A.S = some lv)
     (hret : ∀ lf ∈ lv, lf.stop.RetOk (A.envAt k g st.data) k) {R : MachineState → Prop}
-    (cont : ∀ lf ∈ lv, ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (cont : ∀ lf ∈ lv, ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hpc := hA.pc
   have hm := hA.m
   have hwf := hA.wf

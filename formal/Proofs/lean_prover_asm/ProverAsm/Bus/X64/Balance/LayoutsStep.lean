@@ -122,7 +122,7 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalanceInputs rt S σ0 a 
     (hok : callOk2 [] [] (resL l) A (cL l) 7 Sy limE (climL l) [] = true)
     (hcov : (A.dirty ++ limE ++ climL l).all (covered [] (exOf [] (resL l)) A (cL l)) = true)
     (hw : writesWithin Sy limE = true) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cL l) (PLy rt σ0 m0 a n (l + 1)) g' st' (rtRel σ0.own)) ∨
         AtStop st') st1 := by
   have hfz : fsz = 2464 := rfl
@@ -307,7 +307,7 @@ in the frame, or a stop. -/
 theorem layouts_step (hp : Placed code k) (hlay : LeafLayoutSpec rt Sr) (h : BalanceInputs rt S σ0 a m0)
     (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 a n) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cL 2) (PLy rt σ0 m0 a n 3) g' st' (rtRel σ0.own)) st := by
   have hA0 : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c75 (PLy rt σ0 m0 a n 0) g st (rtRel σ0.own) :=
     { hA with p := ply_of_p75 hA.p }

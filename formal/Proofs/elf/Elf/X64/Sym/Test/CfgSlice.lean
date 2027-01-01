@@ -181,7 +181,7 @@ theorem g1_21 {g : Nat → BitVec 64} {d : MachineData} {k : Nat} :
 smaller. -/
 theorem head_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 0 NoOut NoH head (Ph m0) g st) :
-    Eventually (Host.step) (fun st' => Done m0 st' ∨ ∃ g',
+    Eventually (step1 Host.exe) (fun st' => Done m0 st' ∨ ∃ g',
       At2 k m0 0 NoOut NoH head (Ph m0) g' st' ∧
         (g' 3).toNat - (g' 18).toNat < (g 3).toNat - (g 18).toNat) st := by
   obtain ⟨hs, hlt, h20, h21⟩ := hA.p
@@ -261,7 +261,7 @@ memory, do not wrap and are apart from the frame (not from each other), the mach
 exit. -/
 theorem bcmp_slice_spec (hp : Placed code k) (hwf : (entry.envAt k (entryG m0 0 []) m0).WFRo)
     (hs : Slice m0 (entryG m0 0 [])) (hn : 0 < (m0.regs.get64 .rdx).toNat) :
-    Eventually (Host.step) (Done m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (Done m0) ⟨m0, Host.addrOf k⟩ := by
   have h3 : entryG m0 0 [] 3 = m0.regs.get64 .rdx :=
     (entryG_low (by decide)).trans (fixedG_reg m0 0 .rdx)
   have hA := At2.entry2 (Out := NoOut) (H := NoH) (P := Pe m0) (rest := []) (labs := [])

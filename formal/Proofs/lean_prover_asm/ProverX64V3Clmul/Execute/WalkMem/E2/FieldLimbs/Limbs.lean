@@ -153,7 +153,7 @@ theorem limb_put (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 (fl s value j).c2.lane.toNat)
     {i : Nat} (hi : (i = P.iL ∧ a < s1.mem.used) ∨ (i = P.iG ∧ s1.mem.used ≤ a))
     (hqS : P.qS = P.q := by rfl) :
-    Eventually (Host.step) (fun st ↦ HintPost c k s L (.fieldLimbs value base len) sid m st ∨
+    Eventually (step1 Host.exe) (fun st ↦ HintPost c k s L (.fieldLimbs value base len) sid m st ∨
       ((st.pc = Host.addrOf (k + P.iN) ∨ st.pc = Host.addrOf (k + P.iN2)) ∧ ∃ s' : LS,
         PutSt c true s L m P.rs m1 s' st.data ∧
         putEach s.mem (s.r.fp + base) (j + 1) (fl s value) = .ok s'.mem ∧

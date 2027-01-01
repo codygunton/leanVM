@@ -70,7 +70,7 @@ public section
 
 /-- The contract's two sides by name. -/
 theorem poolInitSpec_iff [Host] {rt : Runtime} {S off : Nat} {tb : BitVec 64} :
-    PoolInitSpec rt S tb off ↔ ∀ σ T m, PoolInitPre rt S σ T tb off m → Eventually (Host.step) (fun st ↦
+    PoolInitSpec rt S tb off ↔ ∀ σ T m, PoolInitPre rt S σ T tb off m → Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, PoolInitPost rt S off σ T m st.data σ' p wp) ∨ PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st)
       ⟨m, Kraken.label! poolInitLabel⟩ := Iff.rfl
 

@@ -198,13 +198,13 @@ theorem evHead_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImag
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), l = [] → BaseG c it g' →
       EvAt c 3480 s t yp p n j es' bl own ab σ tb [] m st' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCounts0 (fun _ _ ↦ True) g' st' c.rel →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (kE : ∀ (v : Event) (l' : List Event) (g' : Nat → BitVec 64) (st' : MachineState), l = v :: l' →
       BaseG c it g' → EvAt c 3070 s t yp p n j es' bl own ab σ tb (v :: l') m st' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cEv (fun _ _ ↦ True) g' st' c.rel → g' 45 = g 45 →
       EvReg c (l'.length + 1) (g' 46) st'.data → reg st'.data .r13 = g' 46 + 8#64 →
-      EventAt st'.data.dmem (g' 46) v → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      EventAt st'.data.dmem (g' 46) v → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨o, e, N, hw, h296, h304, -, hN, -⟩ := h.events hL
   obtain ⟨o', e', N', r1, r2, r3, hK', ha, h14⟩ := id hr
   obtain rfl : o' = o := BitVec.eq_of_toNat_eq (r1.2.symm.trans hw.2)
@@ -262,13 +262,13 @@ theorem evStart_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitIma
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), l = [] → BaseG c it g' →
       EvAt c 3480 s t yp p n j es' bl own ab σ tb [] m st' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCounts0 (fun _ _ ↦ True) g' st' c.rel →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (kE : ∀ (v : Event) (l' : List Event) (g' : Nat → BitVec 64) (st' : MachineState), l = v :: l' →
       BaseG c it g' → EvAt c 3070 s t yp p n j es' bl own ab σ tb (v :: l') m st' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cEv (fun _ _ ↦ True) g' st' c.rel → g' 45 = g 45 →
       EvReg c (l'.length + 1) (g' 46) st'.data → reg st'.data .r13 = g' 46 + 8#64 →
-      EventAt st'.data.dmem (g' 46) v → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      EventAt st'.data.dmem (g' 46) v → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨o, e, N, hw, h296, h304, -, hN, -⟩ := h.events hL
   obtain rfl : o = g 45 := BitVec.eq_of_toNat_eq (hw.2.symm.trans h176.2)
   have hlen := hall N h304

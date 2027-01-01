@@ -79,7 +79,7 @@ theorem areaWord {a : BitVec 64} {n : Nat} (ha : Area y.x a n) {d : DataMem}
 /-- **`__tls_get_addr`.** -/
 theorem h181_step (hp : Placed code k) (hy : Ok y) (htls : TlsGetAddrSpec y.x.rt y.x.S' y.tb)
     (hplt : PltJmp "__tls_get_addr") (hA : At2 k y.x.m0 224 y.x.Out (Hx y) h181 (P181 y) g st (rtRel y.x.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h198 (P198 y) g' st' (rtRel y.x.own)) st := by
   obtain ⟨⟨⟨hB, h36, h30, hdf⟩, h31, hext⟩, h40, h34, hrt, hs⟩ := hA.p
   obtain ⟨hrsp, hrdi, hwr, hok⟩ := chk_181
@@ -118,7 +118,7 @@ theorem h181_step (hp : Placed code k) (hy : Ok y) (htls : TlsGetAddrSpec y.x.rt
 /-- **To the tasks**: `IN_TASK` set, the threads counted. -/
 theorem h198_step (hp : Placed code k) (hy : Ok y)
     (hA : At2 k y.x.m0 224 y.x.Out (Hx y) h198 (P198 y) g st (rtRel y.x.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h323 (PEnd y) g' st' (rtRel y.x.own)) ∨
         ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h213 (P213 y) g' st' (rtRel y.x.own)) st := by
   obtain ⟨⟨⟨⟨hB, h36, h30, hdf⟩, h31, hext⟩, h40, h34, hrt, hs⟩, h41⟩ := hA.p
@@ -309,20 +309,20 @@ theorem head_at (hy : Ok y) :
 /-- **`from_committed` up to the tasks.** -/
 theorem head_run (hp : Placed code k) (hy : Ok y) (hms : MallocSpec y.x.rt y.x.S')
     (htls : TlsGetAddrSpec y.x.rt y.x.S' y.tb) (hplt : PltJmp "__tls_get_addr") :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h323 (PEnd y) g' st' (rtRel y.x.own)) ∨
         ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h213 (P213 y) g' st' (rtRel y.x.own)) ⟨y.x.m0, Host.addrOf k⟩ := by
   let Q : MachineState → Prop := fun st' ↦ AtStop st' ∨
       (∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h323 (PEnd y) g' st' (rtRel y.x.own)) ∨
         ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h213 (P213 y) g' st' (rtRel y.x.own)
-  have stp : ∀ {st}, AtStop st → Eventually (Host.step) Q st := fun h ↦ .done _ (.inl h)
+  have stp : ∀ {st}, AtStop st → Eventually (step1 Host.exe) Q st := fun h ↦ .done _ (.inl h)
   have f181 : ∀ {st}, (∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h181 (P181 y) g' st (rtRel y.x.own)) →
-      Eventually (Host.step) Q st := fun ⟨_, h⟩ ↦
+      Eventually (step1 Host.exe) Q st := fun ⟨_, h⟩ ↦
     (h181_step hp hy htls hplt h).bind fun _ ⟨_, h⟩ ↦ (h198_step hp hy h).mono fun _ h ↦ .inr h
   have f171 : ∀ {st i}, (∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h171 (P171 y i) g' st (rtRel y.x.own)) →
-      Eventually (Host.step) Q st := fun ⟨_, h⟩ ↦ (scal_loop hp hy _ _ _ _ (Nat.le_refl _) h).bind fun _ h ↦ f181 h
+      Eventually (step1 Host.exe) Q st := fun ⟨_, h⟩ ↦ (scal_loop hp hy _ _ _ _ (Nat.le_refl _) h).bind fun _ h ↦ f181 h
   have f66 : ∀ {st}, (∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h66 (P66 y) g' st (rtRel y.x.own)) →
-      Eventually (Host.step) Q st := fun ⟨_, h⟩ ↦
+      Eventually (step1 Host.exe) Q st := fun ⟨_, h⟩ ↦
     (h66_step hp hy hms h).bind fun _ h ↦ h.elim f181 fun ⟨_, h⟩ ↦
       (h76_step hp hy h).bind fun _ h ↦ h.elim stp fun h ↦ h.elim (fun ⟨_, h⟩ ↦
         (h98_step hp hy h).bind fun _ ⟨_, h⟩ ↦ (vec_loop hp hy _ _ _ _ (Nat.le_refl _) h).bind fun _ h ↦ f171 h) f171

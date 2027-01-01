@@ -635,8 +635,8 @@ theorem Body.test (B : Body L rt S σ buf q len bl m0 mp i d st) {env : Env}
     (hpc : st.pc = Host.addrOf kt)
     (cont : ∀ st', Body L rt S σ buf q len bl m0 mp i d st' → Match env S' st'.data →
       st'.pc = (if c.eval env then Kraken.label! l else Host.addrOf (kt + bt.length)) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   test_block hk hx hwf hm hd hmem hpc fun st' hm' hd' hpc' hdf' ↦
     cont st' (B.keep (fun r hr ↦ reg_kept hm hm' (hregs r hr).1 (hregs r hr).2) hd' hdf') hm' hpc'
 
@@ -649,8 +649,8 @@ theorem Body.jump (B : Body L rt S σ buf q len bl m0 mp i d st) {env : Env}
     (hregs : ∀ r ∈ loopRegs L, S'.reg r = S0.reg r ∧ (S0.reg r).isSome = true)
     (hpc : st.pc = Host.addrOf kt)
     (cont : ∀ st', Body L rt S σ buf q len bl m0 mp i d st' → st'.pc = Kraken.label! l →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   jump_block hk hx hwf hm hd hmem hpc fun st' hm' hd' hpc' hdf' ↦
     cont st' (B.keep (fun r hr ↦ reg_kept hm hm' (hregs r hr).1 (hregs r hr).2) hd' hdf') hpc'
 
@@ -669,8 +669,8 @@ theorem Body.call (hL : L.Ok) (hfree : FreeSpec rt S)
     (hpc : st.pc = Host.addrOf kc) (hl : b ∈ eraseAll d σ.live) (hp : d ++ [b] <+: upTo bl len)
     (cont : ∀ st3, Body L rt S σ buf q len bl m0 mp i (d ++ [b]) st3 →
       st3.pc = Host.addrOf (kc + bc.length) →
-      (∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r) → Eventually (Host.step) R st3) :
-    Eventually (Host.step) R st := by
+      (∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r) → Eventually (step1 Host.exe) R st3) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨σ', hf, hlv⟩ := B.frame
   have hpre : RtPre rt (S + 8) σ' st.data := RtPre.of_frame P.pre hf (B.rsp.trans P.rsp.symm) le_rfl
     fun a h hs ↦ V.blocks_off B.pfx h (V.scratchRet_mp P.rsp hs)
@@ -736,7 +736,7 @@ theorem vec_phase (hL : L.Ok) (hfree : FreeSpec rt S) {env : Env} {S0 St Sc : SS
     (hwb : KeccakF.WordAt m0.dmem (sb L q i + BitVec.ofNat 64 o) b.1)
     (B : Body L rt S σ buf q len bl m0 mp i d st) (hpc : st.pc = Host.addrOf kt)
     (hpf : f = true → d ++ b :: r <+: upTo bl len) :
-    Eventually (Host.step) (fun st' ↦ ((f = false ∧ st'.pc = Kraken.label! l) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ ((f = false ∧ st'.pc = Kraken.label! l) ∨
       (f = true ∧ st'.pc = Host.addrOf (kc + bc.length))) ∧
       Body L rt S σ buf q len bl m0 mp i (d ++ opt f b) st') st := by
   refine B.test hkt hxt hwf hm hd hmt hlt hpc fun st1 B1 _ hpc1 ↦ ?_
@@ -770,7 +770,7 @@ theorem next_spec {bN : List Directive} {kN kH kT : Nat} {SN : SState} {lT : Lab
     (hkeep : ∀ r ∈ L.rFree :: tailRegs L, SN.reg r = some (.reg r))
     (hlT : Kraken.label! lT = Host.addrOf kT) (hnx : kN + bN.length = kH) (hlen : len < 2 ^ 64)
     (B : Body L rt S σ buf q len bl m0 mp i (upTo bl (i + 1)) st) (hpc : st.pc = Host.addrOf kN) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (i + 1 = len ∧ st'.pc = Host.addrOf kT ∧ Tail L rt S σ buf m0 mp (upTo bl len) st') ∨
       (i + 1 < len ∧ st'.pc = Host.addrOf kH ∧
         Body L rt S σ buf q len bl m0 mp (i + 1) (upTo bl (i + 1)) st')) st := by
@@ -909,7 +909,7 @@ theorem tail_spec (hL : L.Ok) (hfree : FreeSpec rt S)
     (hsR : ∀ x ∈ L.saved, SR.reg x.1 = some (.load 0 x.2 8))
     (heR : ∀ x ∈ L.tregs, x.2 = .entry → SR.reg x.1 = some (.reg x.1))
     (B : Tail L rt S σ buf m0 mp (upTo bl len) st) (hpc : st.pc = Host.addrOf kT) :
-    Eventually (Host.step) (Done L rt S σ cap0 buf len nOut bl m0) st := by
+    Eventually (step1 Host.exe) (Done L rt S σ cap0 buf len nOut bl m0) st := by
   have hpfx : upTo bl len <+: upTo bl len := List.prefix_refl _
   have hwf := V.wf_t (B.kept P) (List.prefix_refl _) (st := st) 0
   have hm := B.match_t V P 0
@@ -1024,17 +1024,17 @@ omit V in
 slot (`next`) and the end (`tail`). -/
 theorem loop_spec {kH kN kT : Nat} {R : MachineState → Prop}
     (slot : ∀ i st, Body L rt S σ buf q len bl m0 mp i (upTo bl i) st → st.pc = Host.addrOf kH →
-      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf kN ∧
+      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf kN ∧
         Body L rt S σ buf q len bl m0 mp i (upTo bl (i + 1)) st') st)
     (next : ∀ i st, Body L rt S σ buf q len bl m0 mp i (upTo bl (i + 1)) st → st.pc = Host.addrOf kN →
-      Eventually (Host.step) (fun st' ↦
+      Eventually (step1 Host.exe) (fun st' ↦
         (i + 1 = len ∧ st'.pc = Host.addrOf kT ∧ Tail L rt S σ buf m0 mp (upTo bl len) st') ∨
         (i + 1 < len ∧ st'.pc = Host.addrOf kH ∧
           Body L rt S σ buf q len bl m0 mp (i + 1) (upTo bl (i + 1)) st')) st)
     (tail : ∀ st, Tail L rt S σ buf m0 mp (upTo bl len) st → st.pc = Host.addrOf kT →
-      Eventually (Host.step) R st) :
+      Eventually (step1 Host.exe) R st) :
     ∀ n i (st : MachineState), len - i = n → Body L rt S σ buf q len bl m0 mp i (upTo bl i) st →
-      st.pc = Host.addrOf kH → Eventually (Host.step) R st := by
+      st.pc = Host.addrOf kH → Eventually (step1 Host.exe) R st := by
   intro n
   induction n with
   | zero => intro i st hn B _; have := B.il; omega
@@ -1070,10 +1070,10 @@ theorem entry_spec (hL : L.Ok) (V : Pre L rt S σ cap0 buf q len nOut bl m0)
     (hfree1 : S1.reg L.rFree = some (.label "free"))
     (hlH : Kraken.label! lH = Host.addrOf kH) {R : MachineState → Prop}
     (tail : ∀ mp st, Pushed L rt S σ buf m0 mp → Tail L rt S σ buf m0 mp (upTo bl len) st →
-      st.pc = Host.addrOf kT → Eventually (Host.step) R st)
+      st.pc = Host.addrOf kT → Eventually (step1 Host.exe) R st)
     (body : ∀ mp st, Pushed L rt S σ buf m0 mp → Body L rt S σ buf q len bl m0 mp 0 (upTo bl 0) st →
-      st.pc = Host.addrOf kH → Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m0, Host.addrOf k0⟩ := by
+      st.pc = Host.addrOf kH → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m0, Host.addrOf k0⟩ := by
   have := V.T; have := V.top
   have hwf := V.wf_t (st := ⟨m0, Host.addrOf k0⟩) (fun _ _ h ↦ h) List.nil_prefix 0
   have hm0 : Match (tEnv L m0 m0 0) (eS L) m0 := by

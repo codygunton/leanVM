@@ -146,7 +146,7 @@ private def Entered (a : NativeRustcVm.Region) (s0 : TState) (m : MachineData) (
 private theorem head (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
     (hpc : st.pc = Kraken.Labels.label! label_3) (hi : Initial m a s0 st.data) (hb : reg st.data .rbp = u (per m))
     (hn : 0 < count m) :
-    Eventually (Host.step) (Entered a s0 m) st := by
+    Eventually (step1 Host.exe) (Entered a s0 m) st := by
   have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hi.body.fr.kept
   refine exec_at (Transcript.infix_of b4_in_code (by decide) hp) run_b4 hwf
     (fun _ hl ↦ nomatch hl) (hpc.trans (hp.label label_3_at)) hi.body.mid fun d hm hnext ↦ .done _ ?_
@@ -198,7 +198,7 @@ private theorem head (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : Ma
 private theorem empty (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
     (hpc : st.pc = Kraken.Labels.label! label_13) (hi : Initial m a s0 st.data)
     (hal : (reg st.data .rax).toNat % 256 = 1) (hz : count m = 0) :
-    Eventually (Host.step) (Entered a s0 m) st := by
+    Eventually (step1 Host.exe) (Entered a s0 m) st := by
   have hmodel : auxP (depth m) (count m) (count m) s0 = (([] : List UInt64).toArray, s0) := by
     rw [hz, auxP_zero_left]
   exact Eventually.mono (returnSuccess hp h hpc hi.body hal hi.buf hi.ts hmodel) fun _ hh ↦ .inl hh
@@ -216,7 +216,7 @@ private theorem zero_test {d : MachineData} {rest : List (BitVec 64 × Nat)}
 
 private theorem smallDepth (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (hi : Initial m a s0 st.data) (hle : depth m ≤ 192) :
-    Eventually (Host.step) (Entered a s0 m) st := by
+    Eventually (step1 Host.exe) (Entered a s0 m) st := by
   have hwf := table_wf h hi.body
   have hm : Match (tableEnv m st.data) perS st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hi.body.fr.rsp_eval, trivial⟩ ⟨rfl, trivial⟩
@@ -246,7 +246,7 @@ private theorem smallDepth (hp : Placed code k) (h : SampleQueriesPre a s0 m) {s
 
 private theorem largeDepth (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
     (hpc : st.pc = Kraken.Labels.label! label_2) (hi : Initial m a s0 st.data) (hlt : 192 < depth m) :
-    Eventually (Host.step) (Entered a s0 m) st := by
+    Eventually (step1 Host.exe) (Entered a s0 m) st := by
   have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hi.body.fr.kept
   refine exec_at (Transcript.infix_of b3_in_code (by decide) hp) run_b3 hwf
     (fun _ hl ↦ nomatch hl) (hpc.trans (hp.label label_2_at)) hi.body.mid fun d hm hnext ↦ ?_
@@ -270,7 +270,7 @@ private theorem largeDepth (hp : Placed code k) (h : SampleQueriesPre a s0 m) {s
 request reaches the outer loop with its precise initial buffer, transcript and fuel. -/
 public theorem enter (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
     (hpc : st.pc = Kraken.Labels.label! entryLabel) (hdata : st.data = m := by rfl) :
-    Eventually (Host.step) (fun d ↦ Post a s0 m d ∨
+    Eventually (step1 Host.exe) (fun d ↦ Post a s0 m d ∨
       (d.pc = Kraken.Labels.label! label_4 ∧ Outer m a s0 0 (count m) s0 [] d.data ∧ 0 < count m)) st := by
   cases st with
   | mk d p =>

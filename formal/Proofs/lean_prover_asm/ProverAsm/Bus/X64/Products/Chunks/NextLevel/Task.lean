@@ -48,7 +48,7 @@ theorem copy_tail (hp : Placed code k) (hmc : MemcpySpec rt Sm)
     {d5 : DataMem} (hk5 : Kept m.dmem d5)
     (hd5 : ∀ q, ¬ scratch m S q → ¬ y.Dst q → d5.get? q = m.dmem.get? q) {st : MachineData}
     (hs : Stage m S y t (hof y t + bof y t) d5 st) (hax : reg st .rax = BitVec.ofNat 64 (bof y t)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 31) ∧ CopyEnd m S y t d5 st'.data)
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 31) ∧ CopyEnd m S y t d5 st'.data)
       ⟨st, Host.addrOf (k + 20)⟩ := by
   have N := hx.copyNums ht
   have := N.fN; have := N.rN; have := N.rS; have := N.hS; have := N.cf; have := N.L1; have := N.dN
@@ -155,7 +155,7 @@ theorem next_step (hp : Placed code k)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} {st : MachineState}
     (hl : LoopAt k S y (vals cur y) cl m t st) {d5 : DataMem} (hmid : Mid m S y t st.data.dmem d5)
     (hstage : EsAt d5 (sg m) (vals cur y t)) {d : MachineData} (he : CopyEnd m S y t d5 d) :
-    Eventually (Host.step) (fun st' ↦ Next k S y (vals cur y) cl m t st')
+    Eventually (step1 Host.exe) (fun st' ↦ Next k S y (vals cur y) cl m t st')
       ⟨d, Host.addrOf (k + 31)⟩ := by
   have hsame := hmid.1.trans he.so
   have hk : Kept st.data.dmem d.dmem := hmid.2.trans he.kept
@@ -227,7 +227,7 @@ stop entry. -/
 theorem task_step (hp : Placed code k) (hpi : ProductsIntoSpec rt Spi) (hmc : MemcpySpec rt Sm)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} {st : MachineState}
     (hl : LoopAt k S y (vals cur y) cl m t st) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ Next k S y (vals cur y) cl m t st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Next k S y (vals cur y) cl m t st') st := by
   have ht := hl.ht.2
   refine (head_call hp hx hl).bind fun st4 h4 ↦ ?_
   rcases h4 with hs | hc

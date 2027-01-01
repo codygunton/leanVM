@@ -88,7 +88,7 @@ theorem cX_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
       (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Host.step s0 (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
+    step1 Host.exe s0 (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
       (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) := by
   have hrt := apre_rt h
   obtain ⟨⟨hdf, hsh, hbl, hon, hkx⟩, h27, hlt, hu288, hu296, hlow⟩ := hA.p
@@ -221,7 +221,7 @@ theorem cXs_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
       (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (Host.step) (fun s => AtStop s ∨
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
         (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 := by
   have hrt := apre_rt h
@@ -254,7 +254,7 @@ theorem cX_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
       (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (Host.step) (fun s => AtStop s ∨
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
         (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 :=
   .step _ _ (cX_xchg hp h hS hA) fun _ ⟨_, hA'⟩ => cXs_step hp h hS hA'

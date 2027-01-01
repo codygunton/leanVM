@@ -57,9 +57,9 @@ theorem group_core {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c group 
 
 /-- **Phase F's start**: no hint record to `l91`, else the first at `head4`. -/
 theorem group_step (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kL91 : ∀ g s, AtS c l91 (PL91 c) g s → Eventually (Host.step) Q s)
-    (kHead4 : ∀ g s, AtS c head4 (PHead4 c) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c group (PGroup c) g s → Eventually (Host.step) Q s := by
+    (kL91 : ∀ g s, AtS c l91 (PL91 c) g s → Eventually (step1 Host.exe) Q s)
+    (kHead4 : ∀ g s, AtS c head4 (PHead4 c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c group (PGroup c) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   obtain ⟨o, names, prog, lists, hlead, hcp, hplen, hF, a50, a51⟩ := group_core hA
   have henv : (group.envAt c.k g s.data).vars = g := rfl

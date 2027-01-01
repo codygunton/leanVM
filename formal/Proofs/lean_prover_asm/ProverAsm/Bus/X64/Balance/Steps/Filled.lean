@@ -670,7 +670,7 @@ theorem e_m88 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : M
     (hQ : ∀ σ σ1 L (g' : Nat → BitVec 64) (d' : MachineData), Q σ L g st.data → (∀ j, j ≠ 31 → g' j = g j) →
       (∀ q, InBlk L q → d'.dmem.get? q = st.data.dmem.get? q) → (g' 31).toNat % 8 = 0 →
       Q' σ1 (got (g' 31) 88 ++ L) g' d') :
-    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) B
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) B
       (BaseB rt S σ0 m0 a B Q') g' st2 (rtRel σ0.own)) st1 := by
   have hS : fsz ≤ S := by omega
   have hσ := leafOk_call_sigma rfl hok
@@ -715,7 +715,7 @@ theorem e1886_1887 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hma
       { B := c1887, p := 7, res := [(.rax, 31)], σ := some [], ws := some [⟨0, 0, 8, .retAddr⟩],
         args := [(.rdi, .var 31)] }) lf = true)
     {st1 : MachineState} (hl : lf.Holds (c1886.envAt k g st.data) k st1) (hstop : lf.stop = .call "malloc" 1887) :
-    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1887
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1887
       (BaseB rt S σ0 m0 a c1887 Q1887) g' st2 (rtRel σ0.own)) st1 :=
   e_m88 (A := c1886) (B := c1887) h hSr hmal (List.append_nil _).symm rfl (List.append_nil _).symm (List.append_nil
       _).symm rfl hA hok hl hstop
@@ -733,7 +733,7 @@ theorem e1896_1897 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hma
       { B := c1897, p := 7, res := [(.rax, 31)], σ := some [], ws := some [⟨0, 0, 8, .retAddr⟩],
         args := [(.rdi, .var 31)] }) lf = true)
     {st1 : MachineState} (hl : lf.Holds (c1896.envAt k g st.data) k st1) (hstop : lf.stop = .call "malloc" 1897) :
-    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1897
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1897
       (BaseB rt S σ0 m0 a c1897 Q1897) g' st2 (rtRel σ0.own)) st1 :=
   e_m88 (A := c1896) (B := c1897) h hSr hmal (List.append_nil _).symm rfl (List.append_nil _).symm (List.append_nil
       _).symm rfl hA hok hl hstop
@@ -1021,7 +1021,7 @@ theorem e1904_1923 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 theorem step_c1884 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1884 (BaseB rt S σ0 m0 a c1884 Q1884) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => ∃ g,
+    Eventually (step1 Host.exe) (fun st => ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1886 (BaseB rt S σ0 m0 a c1886 Q1886) g st (rtRel σ0.own)) st := by
   have hw := w1884_ok
   rw [w1884] at hw
@@ -1036,7 +1036,7 @@ theorem step_c1886 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : MallocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1886 (BaseB rt S σ0 m0 a c1886 Q1886) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => ∃ g,
+    Eventually (step1 Host.exe) (fun st => ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1887 (BaseB rt S σ0 m0 a c1887 Q1887) g st (rtRel σ0.own)) st := by
   have hw := w1886_ok
   rw [w1886] at hw
@@ -1050,7 +1050,7 @@ theorem step_c1886 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 theorem step_c1887 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1887 (BaseB rt S σ0 m0 a c1887 Q1887) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => AtStop st ∨ ∃ g,
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1891 (BaseB rt S σ0 m0 a c1891 Q1891) g st (rtRel σ0.own)) st := by
   have hw := w1887_ok
   rw [w1887] at hw
@@ -1067,7 +1067,7 @@ theorem step_c1887 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 theorem step_c1891 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1891 (BaseB rt S σ0 m0 a c1891 Q1891) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => ∃ g,
+    Eventually (step1 Host.exe) (fun st => ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1904 (BaseB rt S σ0 m0 a c1904 Q1904) g st (rtRel σ0.own)) st := by
   have hw := w1891_ok
   rw [w1891] at hw
@@ -1082,7 +1082,7 @@ theorem step_c1896 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : MallocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1896 (BaseB rt S σ0 m0 a c1896 Q1896) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => ∃ g,
+    Eventually (step1 Host.exe) (fun st => ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1897 (BaseB rt S σ0 m0 a c1897 Q1897) g st (rtRel σ0.own)) st := by
   have hw := w1896_ok
   rw [w1896] at hw
@@ -1096,7 +1096,7 @@ theorem step_c1896 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 theorem step_c1897 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1897 (BaseB rt S σ0 m0 a c1897 Q1897) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => AtStop st ∨ ∃ g,
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1904 (BaseB rt S σ0 m0 a c1904 Q1904) g st (rtRel σ0.own)) st := by
   have hw := w1897_ok
   rw [w1897] at hw
@@ -1113,7 +1113,7 @@ theorem step_c1897 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 theorem step_c1904 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1904 (BaseB rt S σ0 m0 a c1904 Q1904) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => ∃ g,
+    Eventually (step1 Host.exe) (fun st => ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1936 (BaseB rt S σ0 m0 a c1936 Q1936) g st (rtRel σ0.own) ∨
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1923 (BaseB rt S σ0 m0 a c1923 Q1923) g st (rtRel σ0.own)) st := by
   have hw := w1904_ok

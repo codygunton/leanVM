@@ -77,7 +77,7 @@ variable [Host]
 address. -/
 theorem none_exit (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre)
     {m : MachineData} (hF : r.Frame m) (h216 : r.WordAt m 184 (UInt64.ofBitVec r.outPtr)) :
-    Eventually (Host.step) (r.Done [0]) ⟨m, r.pc b39Offset⟩ := by
+    Eventually (step1 Host.exe) (r.Done [0]) ⟨m, r.pc b39Offset⟩ := by
   have hwf := r.none_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm : Sym.Match (r.noneEnv m (fun _ ↦ 0) 0) noneS m := by
     apply Sym.match_ofMachine

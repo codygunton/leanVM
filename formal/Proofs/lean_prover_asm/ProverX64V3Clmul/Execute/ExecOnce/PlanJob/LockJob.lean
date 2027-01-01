@@ -173,7 +173,7 @@ theorem plan_lock (hp' : NativeRustcX64.Placed site.code k) (he : Entry c) (he2 
     (hHq : ∀ q, H q → Hq q) (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data) (hH : EoHints c nc hs ctrl N hp) (hG : EoGot c nc hs hp) (hro : EoPlanRo c)
     (hvt : EoVt c) {Sd : Nat} (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) {stop : MachineState → Prop} (hst : StopsOk stop)
     (hd : DrainSpecMachine rt Sd cell off) (hcl : ∀ tb', ClosFn rt Sd tb' stop) (A : AtLock k c tb cell off σs ms n T r1 H1 d1 p wp sc M t s) :
-    Eventually (Host.step) (fun st' ↦ stop st' ∨ ∃ σ1 l1, SiteTo site k rt T p wp cell sc (siteF c) Sd sc.lines r1
+    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ ∃ σ1 l1, SiteTo site k rt T p wp cell sc (siteF c) Sd sc.lines r1
       (planJ s.data.dmem (eoPlan c g hs.length) (eoLists nc hs) hp)
       (fun _ d σ' l' ↦ PlanEnd s.data.dmem (eoPlan c g hs.length) (eoLists nc hs) hp T r1 sc.lines d σ' l') ((eoPlan c g hs.length).Slots 0 (eoPlan c g hs.length).tasks)
       s.data σ1 l1 st') s :=

@@ -99,7 +99,7 @@ theorem launch_joined_at {J : MachineState → Prop} (hJ : StopsOk J) (hr : Clai
       ∀ q, InRange ctrl 16 q → (site c P σ l st.data.dmem).Still q)
     (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) :
-    Eventually (Host.step) (fun st' ↦ J st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st := by
   obtain ⟨v, hv, hyp⟩ := L.launch.pass
   have hR := launch_room hcnt hv hyp
   obtain ⟨hc, hd, ha, hpv, hs, hcv, ent, pcs, hH⟩ := L.hdrs
@@ -117,7 +117,7 @@ theorem launch_joined {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsR
       ∀ q, InRange ctrl 16 q → (site c P σ l st.data.dmem).Still q)
     (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hal : (addrOf tableLabel).toNat % 8 = 0) (hcal : ClaimCallees c S) :
-    Eventually (Host.step) (fun st' ↦ JoinStop st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st :=
   launch_joined_at joinStop_ok (claimRuns_join hps hbud hal hcal) hp L hcnt A hw hfit hSd hbud hdr hro hgr hEr hbx
 
 /-! ## In a process with no pool -/
@@ -166,7 +166,7 @@ theorem lock_joined_at {J : MachineState → Prop} (hJ : StopsOk J) (hr : ClaimR
       ∀ q, InRange ctrl 16 q → (site c P σ l st.data.dmem).Still q) (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
     (hpc : st.pc = Host.addrOf (c.k + 2028)) :
-    Eventually (Host.step) (fun st' ↦ J st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st := by
   obtain ⟨v, hv, hyp⟩ := L.launch.pass
   have hR := launch_room hcnt hv hyp
   obtain ⟨hc, hd, ha, hpv, hs, hcv, ent, pcs, hH⟩ := L.hdrs
@@ -186,7 +186,7 @@ theorem lock_joined {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun
       ∀ q, InRange ctrl 16 q → (site c P σ l st.data.dmem).Still q) (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hal : (addrOf tableLabel).toNat % 8 = 0) (hcal : ClaimCallees c S)
     (hpc : st.pc = Host.addrOf (c.k + 2028)) :
-    Eventually (Host.step) (fun st' ↦ JoinStop st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st :=
   lock_joined_at joinStop_ok (claimRuns_join hps hbud hal hcal) hp L hcnt A hw hfit hwit hSd hbud hdr hro hgr hEr hbx hpc
 
 /-- **What the setup writes is off `TOPOLOGY`.** -/
@@ -311,7 +311,7 @@ theorem launch_setup {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul
       c.E.writes c.m0 q ∧ ¬ TableMem tb q ∧ ¬ c.E.reads (c.virt st.data.dmem) q ∧ ¬ Top.RoByte c q)
     (hEl : ∀ q, StartStatic q ∨ InRange (tls + addrOf scratchDtpoffLabel) scratchCellBytes q ∨ InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q)
     (hok : ∀ P σ' l' d', PoolHome c P σ' l' d' → c.E.Ok σ' (c.virt d') c.threads) :
-    Eventually (Host.step) (fun warm ↦ Stp warm ∨ ∃ σ1 pn p' wp,
+    Eventually (step1 Host.exe) (fun warm ↦ Stp warm ∨ ∃ σ1 pn p' wp,
       AtLock c s t yp p n es' bl own σ tb ob pg r tls off Sd line st σ1 pn p' wp warm) st :=
   (launch_setup_call hp L hinit.of_true hSi C held hsd hgr hit hwit hW hEl hok).eventually (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ ↦ .inl) fun _ _ _ _ _ ⟨_, _, σ1, p', wp, _, _, pn, h⟩ ↦ .inr ⟨σ1, pn, p', wp, h⟩
 
@@ -332,9 +332,9 @@ theorem launch_joined_cold_at {Stp J : MachineState → Prop} (hJ : StopsOk J) (
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
     (hcal : ∀ {σ1 pn warm}, c.At 2028 warm → (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) →
       SetupStep c (fun q ↦ PoolWrites tls c.threads q ∨ InRange (tls + addrOf inTaskDtpoffLabel) 1 q) σ st.data.dmem σ1 warm.data.dmem → ClaimRuns J (c.rebase σ1 pn) S) :
-    Eventually (Host.step) (fun warm ↦ Stp warm ∨ ∃ σ1 pn, (c.At 2028 warm ∧ (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧
+    Eventually (step1 Host.exe) (fun warm ↦ Stp warm ∨ ∃ σ1 pn, (c.At 2028 warm ∧ (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧
       SetupStep c (fun q ↦ PoolWrites tls c.threads q ∨ InRange (tls + addrOf inTaskDtpoffLabel) 1 q) σ st.data.dmem σ1 warm.data.dmem) ∧
-      Eventually (Host.step) (fun st' ↦ J st' ∨ JoinedAt (c.rebase σ1 pn) s t yp p n es' bl own ob st.data.dmem st') warm) st := by
+      Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ JoinedAt (c.rebase σ1 pn) s t yp p n es' bl own ob st.data.dmem st') warm) st := by
   refine (launch_setup hp L hinit hSi C held hsd hgr hit hwit hW hEl hok).mono fun st1 h ↦ h.imp_right fun ⟨σ1, pn, p', wp, h⟩ ↦
     ⟨σ1, pn, ⟨h.at', h.new, h.step⟩, ?_⟩
   exact (lock_joined_at (c := c.rebase σ1 pn) (P := coldPlace σ1 tls p' wp off Sd) (l := coldLines line) hJ (hcal h.at' h.new h.step) hp h.launch hcnt h.pool h.wr (fun _ ↦ C.cold.loader.scratch) h.wit hSd hbud hdr (fun q hq ↦ h.quiet q (hro q hq))
@@ -359,9 +359,9 @@ theorem launch_joined_cold {Stp : MachineState → Prop} {ks : Nat} (hp : Placed
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hal : (addrOf tableLabel).toNat % 8 = 0)
     (hcal : ∀ {σ1 pn warm}, c.At 2028 warm → (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) →
       SetupStep c (fun q ↦ PoolWrites tls c.threads q ∨ InRange (tls + addrOf inTaskDtpoffLabel) 1 q) σ st.data.dmem σ1 warm.data.dmem → ClaimCallees (c.rebase σ1 pn) S) :
-    Eventually (Host.step) (fun warm ↦ Stp warm ∨ ∃ σ1 pn, (c.At 2028 warm ∧ (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧
+    Eventually (step1 Host.exe) (fun warm ↦ Stp warm ∨ ∃ σ1 pn, (c.At 2028 warm ∧ (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧
       SetupStep c (fun q ↦ PoolWrites tls c.threads q ∨ InRange (tls + addrOf inTaskDtpoffLabel) 1 q) σ st.data.dmem σ1 warm.data.dmem) ∧
-      Eventually (Host.step) (fun st' ↦ JoinStop st' ∨ JoinedAt (c.rebase σ1 pn) s t yp p n es' bl own ob st.data.dmem st') warm) st :=
+      Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ JoinedAt (c.rebase σ1 pn) s t yp p n es' bl own ob st.data.dmem st') warm) st :=
   launch_joined_cold_at joinStop_ok hp L hcnt hinit hSi C held hSd hsd hbud hdr hro hgr hit hwit hW hEl hok hEr hbx fun {σ1 pn _} h1 h2 h3 ↦ claimRuns_join (c := c.rebase σ1 pn) hps hbud hal (hcal h1 h2 h3)
 
 end

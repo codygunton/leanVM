@@ -230,7 +230,7 @@ theorem clone_call (hcl : Clone.CloneSubtreeTo Stp rt Sr) (hS : specExtendStack 
     (hsp : Sy.reg .rsp = some (.ptr 0 0)) (hdi : Sy.reg .rdi = some (.ptr 0 24))
     (hsi : Sy.reg .rsi = some (.load 2 0 8)) (hdx : Sy.reg .rdx = some (.load 2 8 8))
     (hne : ∀ hi : i < fs.length, fs[i].terms ≠ []) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) cl (ClP W rt σ0 b l fs m0 i) g' st2
           (rtRel (σX σ0 b).own)) ∨
         Stp st2) st1 := by

@@ -54,7 +54,7 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.writes {K : MemWalkKi
 /-- **From the loop's head to the first walk's entry**: `walk::<Mem>` with `Stop::First`, its precondition, and the return address of the call (56). -/
 theorem head_walk {c : Ctx} {σ : RtState} {bl : List Region} {tb : Option GPowHdr} {s : WalkState GPow} {es' : List ProverAsm.Model.Trace.Emit} {st : MachineState}
     (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (hH : Head c s es' bl σ tb st) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel ∧ retOf st'.data = Host.addrOf (c.k + 56) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel ∧ retOf st'.data = Host.addrOf (c.k + 56) ∧
       WalkMemPre c.K c.rt c.S σ c.plan c.prog s (c.es0 ++ es') .first bl tb st'.data) st := by
   obtain ⟨it, hs⟩ := hH.slots
   have hg : BaseG c it (baseGhosts c it fun _ ↦ 0) := baseG_baseGhosts c it _
@@ -107,7 +107,7 @@ theorem segRun_walk {rt : Runtime} {tb : BitVec 64} {off S S0 T ks : Nat} {σs r
     (hks : Placed code ks) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0) (hC : Contracts rt S0 tb (tb + addrOf workerIdDtpoffLabel) off) (hS : S0 ≤ S)
     (hSd : drainFrame + 232 ≤ S + walkFrame) (hpre : SegRunPre K (topoEnv fun _ ↦ False) rt S r plan prog T s [] bl t d)
     (hsh : CallShare tb (tb + addrOf workerIdDtpoffLabel) off σs ms G S T r t d K.reads bl) (hpl : NoWrap (reg d .rsi) 48) :
-    Eventually (Host.step) (fun st ↦ st.pc = Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel ∧ retOf st.data = Host.addrOf (ks + 56) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel ∧ retOf st.data = Host.addrOf (ks + 56) ∧
       ∃ σ, WalkMemPre K rt S σ plan prog s [] .first bl t st.data) ⟨d, Host.addrOf ks⟩ := by
   obtain ⟨H, hR, hH⟩ := id hsh.pool
   have hsh' : CallShare tb (tb + addrOf workerIdDtpoffLabel) off σs ms H S T r t d K.reads bl :=

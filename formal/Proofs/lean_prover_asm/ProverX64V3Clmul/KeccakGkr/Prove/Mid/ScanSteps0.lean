@@ -29,7 +29,7 @@ abbrev Exit0 (c : Call) (k : Nat) (st : MachineState) : Prop :=
 /-- **From `c289`**, phase `a`'s slot `s`: the bound's panic, or the inner loop at offset `0`. -/
 theorem c289_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g' st' (rtRel (RelC c)) ∧ g' 64 = g 64 ∧ g' 66 = 0) st := by
   have hP := hA.p
   obtain ⟨r0, wm1⟩ := w289_ok
@@ -143,7 +143,7 @@ groups built. -/
 theorem c298_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ Exit0 c k st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Exit0 c k st' ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c317 (P317 c) g' st' (rtRel (RelC c))) ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1) ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧
@@ -196,7 +196,7 @@ theorem c298_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
 /-- **From `c317`**: a null block stops (`handle_error`); otherwise the block (`c319`). -/
 theorem c317_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c317 (P317 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g) st := by
   obtain ⟨r0, wm1⟩ := w317_ok
   refine At2.walk hp hA w317s ⟨trivial, trivial, trivial⟩
@@ -401,7 +401,7 @@ phase `b` (`c347`), table `1`'s first slot (`c457`), or table `0`'s groups (`c61
 empty). -/
 theorem c319_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ Exit0 c k st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Exit0 c k st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1) st := by
   have hP := hA.p
   have hv : (c319.envAt k g st.data).vars = g := rfl
@@ -654,7 +654,7 @@ theorem last_of_not {t : Nat} {g : Nat → BitVec 64} {d : MachineData} (hP : PP
 /-- **From a push of table `0`'s slot without growth** (`c337`). -/
 theorem c337_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c337 (P337 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (PushExit0 c k g) st := by
+    Eventually (step1 Host.exe) (PushExit0 c k g) st := by
   have hP := hA.p
   obtain ⟨w0, w2, w3⟩ := w337_ok
   obtain ⟨f0, f2, f3⟩ := w337_push
@@ -677,7 +677,7 @@ theorem c337_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 /-- **From a push of table `0`'s slot after growth** (`c414`). -/
 theorem c414_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c414 (P414 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (PushExit0 c k g) st := by
+    Eventually (step1 Host.exe) (PushExit0 c k g) st := by
   have hP := hA.p
   obtain ⟨w0, w1, w3⟩ := w414_ok
   obtain ⟨f0, f1, f3⟩ := w414_push

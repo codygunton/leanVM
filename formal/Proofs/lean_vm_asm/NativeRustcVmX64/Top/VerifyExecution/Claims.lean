@@ -43,7 +43,7 @@ theorem callClaims (hp : Placed code k)
     {cs : Array ColumnClaimW} (hcl : ClaimsWAt st.data.dmem (off (reg m0 .r8) workClaimsOff) cs) (hcs : cs.size = 5)
     {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood)
     (cont : KeccakCont k a m0 bus L rate ood) :
-    Eventually (Host.step) (Done a m0
+    Eventually (step1 Host.exe) (Done a m0
       ((walkPublic (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) P bus L rate ood (cs ++ tableColumnClaims ev) ev).run s)) st := by
   have hN : tableColumnClaimsStack ≤ 17568 := by decide
   have hsz := NativeRustcVm.Top.tableColumnClaims_size hsh.1 fun t ht ↦ (hsh.2 t ht).1

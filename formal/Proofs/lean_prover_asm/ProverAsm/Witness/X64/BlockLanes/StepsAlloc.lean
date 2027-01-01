@@ -88,7 +88,7 @@ theorem le24 (hx : Ok x) {env : Env} {j : Nat} (hv : env.vars j = BitVec.ofNat 6
 /-- **From `c10`**: `depth` is neither `0` nor above `24`, so the walk reaches `c19`. -/
 theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c10 x.tag) (P10 x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c19 x.tag) (P10 x) g' st' (rtRel x.σ0.own)) st := by
   obtain ⟨hB, hrt, hdf⟩ := hA.p
   have h4 := g4_depth hx hA
@@ -158,7 +158,7 @@ theorem mul_q :
 theorem c19_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
     {g : Nat → BitVec 64} {st : MachineState}
     (hA0 : At2 k x.m0 48 x.Out (Hs x) (c19 x.tag) (P10 x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c36 x.tag) (P36 x) g' st' (rtRel x.σ0.own)) st := by
   have hA := c19_reghost hA0
   obtain ⟨hB, hrt, hdf⟩ := hA.p

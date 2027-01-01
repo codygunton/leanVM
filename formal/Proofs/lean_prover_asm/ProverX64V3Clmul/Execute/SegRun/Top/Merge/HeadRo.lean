@@ -147,7 +147,7 @@ theorem mergeHead_allocA [ObPin] (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S 
           8 * min p.at2.cursors.length p.dcur.length) :: (bl ++ own)) tb st2.data.dmem) →
       st2.data.df = false →
       P' (gC [(50, .load 14 0 8)] [(.rax, 70)] [] (cHead.envAt c.k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocA P'
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocA P'
       (gC [(50, .load 14 0 8)] [(.rax, 70)] [] (cHead.envAt c.k g st.data) st2.data) st2 c.rel) st1 := by
   obtain ⟨⟨it, hg⟩, h176, bp', h112, h46⟩ := hA.p
   obtain ⟨hnn, -, h312, -⟩ := hM.setup

@@ -86,10 +86,10 @@ theorem LX.Mc.cut (hL : Layout X.c) (hX : X.S) (h : X.Mc s F n pos stride R0 j0 
 /-- **A group** (`2882`): a matching byte (`kC`), the next group (`kN`), no such key with a slot free (`kM`) or
 without (`kF`). -/
 theorem LX.Ml.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.Ml s F n pos stride st)
-    (kC : ∀ R0 st', X.Mc s F n pos stride R0 0 st' → Eventually (Host.step) R st')
+    (kC : ∀ R0 st', X.Mc s F n pos stride R0 0 st' → Eventually (step1 Host.exe) R st')
     (kN : ∀ F' n' st', n = n' + 1 → X.Ml s F' n' ((pos + stride + 16) &&& s.g.mask) (stride + 16) st' →
-      Eventually (Host.step) R st')
-    (kM : ∀ st', X.Miss s st' → R st') (kF : ∀ st', X.NoRoom s st' → R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st')
+    (kM : ∀ st', X.Miss s st' → R st') (kF : ∀ st', X.NoRoom s st' → R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨a, ha, hA, K⟩ := h.cut hL hX
   set g := lkG X.c X.it st.data.dmem X.o s.ctrl s.g.mask (gh st.data [(46, s.ctrl + BitVec.ofNat 64 pos),
       (74, st.data.regs.get64 .rsi), (75, st.data.regs.get64 .rdx), (76, st.data.regs.get64 .rbp), (81, a)]) with hg
@@ -181,10 +181,10 @@ theorem LX.Ml.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.
 group, no such key. -/
 theorem LX.Mc.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.Mc s F n pos stride R0 j0 st)
     (kH : ∀ I st', X.Hit s I st' → R st')
-    (kC : ∀ R1 j1 st', 16 - j1 < 16 - j0 → X.Mc s F n pos stride R1 j1 st' → Eventually (Host.step) R st')
+    (kC : ∀ R1 j1 st', 16 - j1 < 16 - j0 → X.Mc s F n pos stride R1 j1 st' → Eventually (step1 Host.exe) R st')
     (kN : ∀ F' n' st', n = n' + 1 → X.Ml s F' n' ((pos + stride + 16) &&& s.g.mask) (stride + 16) st' →
-      Eventually (Host.step) R st')
-    (kM : ∀ st', X.Miss s st' → R st') (kF : ∀ st', X.NoRoom s st' → R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st')
+    (kM : ∀ st', X.Miss s st' → R st') (kF : ∀ st', X.NoRoom s st' → R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨a, b, b', ha, hb, hA, K⟩ := h.cut hL hX
   set g := lkG X.c X.it st.data.dmem X.o s.ctrl s.g.mask (gh st.data
       [(46, linkBucket s.ctrl (idxG s.g.mask pos R0)), (74, st.data.regs.get64 .rsi),
@@ -302,14 +302,14 @@ theorem LX.Mc.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.
 /-- **The whole probe** from a group: the key's bucket, no such key with a slot free, or without. -/
 theorem LX.find_walk (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (kH : ∀ I st', X.Hit s I st' → R st')
     (kM : ∀ st', X.Miss s st' → R st') (kF : ∀ st', X.NoRoom s st' → R st') : ∀ n F pos stride st,
-    X.Ml s F n pos stride st → Eventually (Host.step) R st := by
+    X.Ml s F n pos stride st → Eventually (step1 Host.exe) R st := by
   intro n
   induction n with
   | zero =>
     intro F pos stride st h
     have kN : ∀ F' n' st', 0 = n' + 1 → X.Ml s F' n' ((pos + stride + 16) &&& s.g.mask) (stride + 16) st' →
-        Eventually (Host.step) R st' := fun _ n' _ h ↦ by cases h
-    have hc : ∀ N R0 j0 st', 16 - j0 < N → X.Mc s F 0 pos stride R0 j0 st' → Eventually (Host.step) R st' := by
+        Eventually (step1 Host.exe) R st' := fun _ n' _ h ↦ by cases h
+    have hc : ∀ N R0 j0 st', 16 - j0 < N → X.Mc s F 0 pos stride R0 j0 st' → Eventually (step1 Host.exe) R st' := by
       intro N
       induction N with
       | zero => exact fun _ _ _ h ↦ absurd h (Nat.not_lt_zero _)
@@ -319,11 +319,11 @@ theorem LX.find_walk (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (kH :
   | succ n ihn =>
     intro F pos stride st h
     have kN : ∀ F' n' st', n + 1 = n' + 1 → X.Ml s F' n' ((pos + stride + 16) &&& s.g.mask) (stride + 16) st' →
-        Eventually (Host.step) R st' := fun F' n' st' h ↦ by
+        Eventually (step1 Host.exe) R st' := fun F' n' st' h ↦ by
       obtain rfl := Nat.succ.inj h
       exact ihn F' _ _ st'
     have hc : ∀ N R0 j0 st', 16 - j0 < N → X.Mc s F (n + 1) pos stride R0 j0 st' →
-        Eventually (Host.step) R st' := by
+        Eventually (step1 Host.exe) R st' := by
       intro N
       induction N with
       | zero => exact fun _ _ _ h ↦ absurd h (Nat.not_lt_zero _)

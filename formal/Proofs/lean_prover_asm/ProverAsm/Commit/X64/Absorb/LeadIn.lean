@@ -36,7 +36,7 @@ abbrev LiftL (S : Nat) (m0 : MachineData) (tr : MachineState → (MachineState �
   ∀ s P, step1Acc (leadRd S m0) (scratchRet m0 S) Host.exe s P → tr s P
 
 /-- `step1` takes every step. -/
-theorem liftL_step1 : LiftL S m0 (Host.step) := fun _ _ h ↦ Kraken.Effects.AllAcc.all h
+theorem liftL_step1 : LiftL S m0 (step1 Host.exe) := fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h
 
 /-- A byte of the frame, return address included, is of the call's stack. -/
 theorem lead_frame {rt : Runtime} {σ0 : RtState} (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {i : Nat}

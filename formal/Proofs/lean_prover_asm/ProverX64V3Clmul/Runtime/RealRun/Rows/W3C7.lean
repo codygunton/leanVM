@@ -150,7 +150,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => st.pc = addrOf (k + 339) ∧ (fun m m' => rspOf m' = rspOf m ∧ KsAt m'.dmem (reg m' r13) (gPowers a.run.span).toList ∧ a.At proveBuildLoc m m'.dmem ∧ ∃ σ' lines, (DispatchRt rt σ σ' pool wp c …
+- Eventually (_root_.step1 exe) (fun st => st.pc = addrOf (k + 339) ∧ (fun m m' => rspOf m' = rspOf m ∧ KsAt m'.dmem (reg m' r13) (gPowers a.run.span).toList ∧ a.At proveBuildLoc m m'.dmem ∧ ∃ σ' lines, (DispatchRt rt σ σ' pool wp c …
 -/
 
 def w3C702 : Row := Row.gid {
@@ -188,7 +188,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => st.pc = label! proveBalanceLabel ∧ (fun x m' => ∃ b, b.L = L ∧ ViewsAt a w q virtOut virtIn b m'.dmem ∧ b.InputsAt m' m'.dmem) m st.data ∨ AtStop st) { data := m, pc := addrOf (k + 3748) }
+- Eventually (_root_.step1 exe) (fun st => st.pc = label! proveBalanceLabel ∧ (fun x m' => ∃ b, b.L = L ∧ ViewsAt a w q virtOut virtIn b m'.dmem ∧ b.InputsAt m' m'.dmem) m st.data ∨ AtStop st) { data := m, pc := addrOf (k + 3748) }
 -/
 
 def w3C709 : Row := Row.gid {

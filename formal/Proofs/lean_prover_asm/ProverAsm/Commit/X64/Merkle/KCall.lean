@@ -130,7 +130,7 @@ theorem keccak_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
     (hP' : ∀ d2 : MachineData, RtF rt σ0 m0 σr d2.dmem → d2.df = false →
       BytesAt d2.dmem (g 17 + BitVec.ofNat 64 136) (lanesBytes (LeanVM.Semantics.keccakF1600 s)) →
       P' (gC σ [] [] (c.envAt k g st.data) d2) d2) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 => At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cK P' (gC σ [] [] (c.envAt k g st.data) st2.data) st2
         (rtRel σ0.own))
       st1 := by

@@ -197,8 +197,8 @@ theorem PV.step {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {labs : List
     (hms : missOk (([24, 32] ++ ([72, 80, 88] ++ w)) ++ pu.map (·.2) ++ [fsz]) lim = true)
     (hin : ∀ w ∈ Ws, ∀ p, InRange w.1 w.2 p → InBlks (pL C P D Q B) p) {Z : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', PLf rt S σ0 tb R m0 B ws C P E D Q N Ws lim
-      (cenv m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec) k st.data lf st' → Eventually (Host.step) Z st') lv) :
-    Eventually (Host.step) Z st := by
+      (cenv m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec) k st.data lf st' → Eventually (step1 Host.exe) Z st') lv) :
+    Eventually (step1 Host.exe) Z st := by
   obtain ⟨⟨σ, hC⟩, hle, hle2, hwk⟩ := h
   have in2 : ∀ q ∈ (24, C) :: (32, P) :: (vecW 72 D Q N ++ ws), q.1 ∈ [24, 32] ++ ([72, 80, 88] ++ w) :=
       fun q hq ↦ by
@@ -241,7 +241,7 @@ theorem PV.step {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {labs : List
       simpa only [vecW, List.cons_append, List.nil_append, List.mem_cons] using hq
   have go : ∀ ex', (∀ q ∈ ex', q ∈ pW C P E D Q N ws) → missOk (kept ex') lim = true →
       (∀ q ∈ (24, C) :: (32, P) :: (vecW 72 D Q N ++ ws), q ∈ ex') →
-      (missOk [40] lim = true → ∀ q ∈ pW C P E D Q N ws, q ∈ ex') → Eventually (Host.step) Z st :=
+      (missOk [40] lim = true → ∀ q ∈ pW C P E D Q N ws, q ∈ ex') → Eventually (step1 Host.exe) Z st :=
     fun ex' h1 h2 h3 h4 ↦ Cr.step hp hw he hS hC Ws Rs hpc hj hro hsz hwin hpw hap ⟨hC.fr.rsp, trivial⟩ hl hk ha hb lim
       hlim hlo h1 h2 (fun w hw p hp ↦ .inr (hin w hw p hp)) (allOf_of_forall fun lf hlf st' h ↦
         mem_of_allOf cont hlf st' ⟨fun h5 d h6 ↦ ⟨⟨σ, (h.cr d h6).withFr ((h.cr d h6).fr.sub (h4 h5))⟩, hle, hle2, hwk⟩,
@@ -295,8 +295,8 @@ theorem PV.go0 {cuts : List Nat} {i : Nat} {lv : List Leaf} (h : PV rt S σ0 tb 
     (hms : missOk (([24, 32] ++ ([72, 80, 88] ++ PerfCores.wk)) ++ pu.map (·.2) ++ [fsz]) lim = true)
     {Z : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', PLf rt S σ0 tb R m0 B ws C P E D Q N [] lim
-      (cenv m0 [] [] st.data (Host.addrOf (k + j)).toBitVec) k st.data lf st' → Eventually (Host.step) Z st') lv) :
-    Eventually (Host.step) Z st :=
+      (cenv m0 [] [] st.data (Host.addrOf (k + j)).toBitVec) k st.data lf st' → Eventually (step1 Host.exe) Z st') lv) :
+    Eventually (step1 Host.exe) Z st :=
   h.step h.wk hp hw he hS [] [] hpc hj rfl ⟨rfl, trivial⟩ (fun _ h ↦ nomatch h) .nil (fun _ h ↦ nomatch h) trivial
     (fun _ h ↦ nomatch h) trivial trivial lim hlim hlo hms (fun _ h ↦ nomatch h) cont
 
@@ -308,8 +308,8 @@ theorem PV.go0' {cuts : List Nat} {i : Nat} {lv : List Leaf} (h : PV rt S σ0 tb
     (hlo : limOk fsz [] lim = true)
     (hms : missOk (([24, 32] ++ ([72, 80, 88] ++ w)) ++ pu.map (·.2) ++ [fsz]) lim = true) {Z : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', PLf rt S σ0 tb R m0 B ws C P E D Q N [] lim
-      (cenv m0 [] [] st.data (Host.addrOf (k + j)).toBitVec) k st.data lf st' → Eventually (Host.step) Z st') lv) :
-    Eventually (Host.step) Z st :=
+      (cenv m0 [] [] st.data (Host.addrOf (k + j)).toBitVec) k st.data lf st' → Eventually (step1 Host.exe) Z st') lv) :
+    Eventually (step1 Host.exe) Z st :=
   h.step hww hp hw he hS [] [] hpc hj rfl ⟨rfl, trivial⟩ (fun _ h ↦ nomatch h) .nil (fun _ h ↦ nomatch h) trivial
     (fun _ h ↦ nomatch h) trivial trivial lim hlim hlo hms (fun _ h ↦ nomatch h) cont
 
@@ -325,7 +325,7 @@ theorem PV.goR {cuts : List Nat} {i : Nat} {s : Sym} {z : Int} {lv : List Leaf}
     {Z : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', PLf rt S σ0 tb R m0 B ws C P E D Q N [] lim
       (cenv m0 [] [(a, 1)] st.data (Host.addrOf (k + j)).toBitVec) k st.data lf st' →
-        Eventually (Host.step) Z st') lv) : Eventually (Host.step) Z st := by
+        Eventually (step1 Host.exe) Z st') lv) : Eventually (step1 Host.exe) Z st := by
   obtain ⟨σ, hC⟩ := h.cr
   obtain ⟨⟨b, n⟩, hb, hq⟩ := ha
   obtain ⟨i, hi, rfl⟩ := inRange_off hq
@@ -348,7 +348,7 @@ theorem PV.goW {cuts : List Nat} {i n : Nat} {s : Sym} {z : Int} {lv : List Leaf
     {Z : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', PLf rt S σ0 tb R m0 B ws C P E D Q N [(P + BitVec.ofNat 64 o, n)] lim
       (cenv m0 [(P + BitVec.ofNat 64 o, n)] [] st.data (Host.addrOf (k + j)).toBitVec) k st.data lf st' →
-        Eventually (Host.step) Z st') lv) : Eventually (Host.step) Z st := by
+        Eventually (step1 Host.exe) Z st') lv) : Eventually (step1 Host.exe) Z st := by
   obtain ⟨σ, hC⟩ := h.cr
   have hb : (P, C.toNat) ∈ pL C P D Q B := mem_path _ (mem_buf (by omega))
   have hwin := hC.blkWin he hb h0 ho (by have := C.isLt; omega)
@@ -375,7 +375,7 @@ theorem PV.goS {cuts : List Nat} {i : Nat} {l : Label} {lv : List Leaf}
     {Z : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', PLf rt S σ0 tb R m0 B ws C P E D Q N [] lim
       (cenv m0 [] [(gotAddr l, 8)] st.data (Host.addrOf (k + j)).toBitVec) k st.data lf st' →
-        Eventually (Host.step) Z st') lv) : Eventually (Host.step) Z st := by
+        Eventually (step1 Host.exe) Z st') lv) : Eventually (step1 Host.exe) Z st := by
   obtain ⟨σ, hC⟩ := h.cr
   refine h.step h.wk hp hw he hS [] [(gotAddr l, 8)] hpc hj rfl ⟨rfl, rfl, trivial⟩ (fun r hr ↦ ?_) .nil
     (fun _ h ↦ nomatch h) ⟨rfl, trivial⟩ (fun w hw ↦ ?_) trivial trivial lim hlim hlo hms (fun _ h ↦ nomatch h) cont
@@ -392,7 +392,7 @@ theorem stop_run {cuts : List Nat} {i j : Nat} {l : Label} {S1 : SState} {cs : L
     (hw : run code jumpTargets cuts i frameS = some [⟨cs, S1, .call l j⟩]) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data) (hpc : st.pc = Host.addrOf (k + i)) (hl : S1.reg .rdi = some (.lit 1))
     (hlim : ([⟨cs, S1, .call l j⟩].all fun lf : Leaf ↦ writesWithin lf.S [(0, 0, 8)]) = true) :
-    Eventually (Host.step) TopoStop st :=
+    Eventually (step1 Host.exe) TopoStop st :=
   Cr.step0 (j := j) (ex' := []) hp hw he hS hC hpc (by simp [retsTo]) ⟨hC.fr.rsp, trivial⟩ trivial [(0, 0, 8)] hlim rfl
     (fun _ h ↦ nomatch h) (by decide +kernel) ⟨fun st' h ↦ .done _ (.of_call c (by rw [hc]; exact hp) (by rw [hc]; exact h.pc)
       (hy _ (one_ne (h.hm.regs .rdi _ hl)))), trivial⟩
@@ -429,7 +429,7 @@ theorem PV.kp {d : Nat} {m m' : MachineData} {cl : List Reg64} (h : PV rt S σ0 
 theorem PV.pop (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : PopSpec rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hpc : st.pc = Kraken.label! popLabel ∧ retOf st.data = Host.addrOf (k + j))
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 24) :
-    Eventually (Host.step) (fun st' ↦ (Ret k j st st' ∧ SameB (pL C P D Q B) st.data st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (Ret k j st st' ∧ SameB (pL C P D Q B) st.data st'.data ∧
       ∃ E', PV rt S σ0 tb R m0 B ws 8 C P E' D Q N st'.data ∧ E'.toNat ≤ E.toNat ∧
         (E'.toNat = E.toNat → ¬ PathOrd st.data.dmem P E.toNat) ∧
         ∀ s, 0 < s → s + 4 ≤ E.toNat → bt st.data.dmem (P + BitVec.ofNat 64 s) = 47 →
@@ -462,7 +462,7 @@ theorem PV.starts (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Sta
     (hdi : reg st.data .rdi = P) (hsi : reg st.data .rsi = E) {q : BitVec 64} {n : Nat} (hdx : reg st.data .rdx = q)
     (hcx : (reg st.data .rcx).toNat = n)
     (hq : ∀ σ, Cr rt S σ0 tb R m0 0 σ (pL C P D Q B) (pW C P E D Q N ws) st.data → CallerBytes σ S' st.data q n) :
-    Eventually (Host.step) (fun st' ↦ (Ret k j st st' ∧ SameB (pL C P D Q B) st.data st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (Ret k j st st' ∧ SameB (pL C P D Q B) st.data st'.data ∧
       PV rt S σ0 tb R m0 B ws 8 C P E D Q N st'.data ∧ (reg st'.data .rax).toNat % 2 ^ 8 ≤ 1 ∧
         ((reg st'.data .rax).toNat % 2 ^ 8 = 1 → PathOrd st.data.dmem q n → PathOrd st.data.dmem P E.toNat)) ∨
           TopoStop st') st := by
@@ -482,7 +482,7 @@ theorem PV.fsExists (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : F
     (hpc : st.pc = Kraken.label! fsExistsLabel ∧ retOf st.data = Host.addrOf (k + j))
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 328) (hsi : reg st.data .rsi = P)
     (hdx : reg st.data .rdx = E) :
-    Eventually (Host.step) (fun st' ↦ (Ret k j st st' ∧ SameB (pL C P D Q B) st.data st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (Ret k j st st' ∧ SameB (pL C P D Q B) st.data st'.data ∧
       PV rt S σ0 tb R m0 B ws 8 C P E D Q N st'.data ∧
         (WordAt st'.data.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 328) 1 0 ∨
           (WordAt st'.data.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 328) 1 1 ∧
@@ -513,7 +513,7 @@ theorem PV.reserve (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Re
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 24) (hsi : reg st.data .rsi = E) {n : Nat}
     (hdx : (reg st.data .rdx).toNat = n) (hcx : reg st.data .rcx = 1#64) (hr8 : reg st.data .r8 = 1#64)
     (hlt : C.toNat < E.toNat + n) (hbig : 2 ^ 61 ≤ n → ∃ b ∈ pL C P D Q B, 2 ^ 61 ≤ b.2) :
-    Eventually (Host.step) (fun st' ↦ (Ret k j st st' ∧ SameB (bufBlk Q D.toNat ++ B) st.data st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (Ret k j st st' ∧ SameB (bufBlk Q D.toNat ++ B) st.data st'.data ∧
       ∃ C' P', PV rt S σ0 tb R m0 B ws 8 C' P' E D Q N st'.data ∧ E.toNat + n ≤ C'.toNat ∧
         ∀ i < C.toNat, st'.data.dmem.get? (P' + BitVec.ofNat 64 i) = st.data.dmem.get? (P + BitVec.ofNat 64 i)) ∨
           TopoStop st') st := by
@@ -538,7 +538,7 @@ theorem PV.cpy (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Memcpy
     (hq : ∀ σ, Cr rt S σ0 tb R m0 0 σ (pL C P D Q B) (pW C P E D Q N ws) st.data →
       CallerBytes σ S' st.data (reg st.data .rsi) n)
     (ho : ∀ i < n, ¬ InBlks (bufBlk P C.toNat) (reg st.data .rsi + BitVec.ofNat 64 i)) :
-    Eventually (Host.step) (fun st' ↦ Ret k j st st' ∧ SameB (bufBlk Q D.toNat ++ B) st.data st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Ret k j st st' ∧ SameB (bufBlk Q D.toNat ++ B) st.data st'.data ∧
       PV rt S σ0 tb R m0 B ws 8 C P E D Q N st'.data) st := by
   obtain ⟨⟨σ, hC⟩, hle, hle2, hwk⟩ := h
   have hb : bufBlk P C.toNat = [(P, C.toNat)] := ite_eq_right (by omega)
@@ -554,7 +554,7 @@ theorem PV.cpyF (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Memcp
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 o) (hsi : reg st.data .rsi = P)
     (hdx : (reg st.data .rdx).toNat = n)
     (hok : pcOk (([24, 32, 40] ++ ([72, 80, 88] ++ PerfCores.wk)) ++ pu.map (·.2) ++ [fsz]) [(o, len)] = true) :
-    Eventually (Host.step) (fun st' ↦ Ret k j st st' ∧ SameB (pL C P D Q B) st.data st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Ret k j st st' ∧ SameB (pL C P D Q B) st.data st'.data ∧
       PV rt S σ0 tb R m0 B ws 8 C P E D Q N st'.data) st := by
   obtain ⟨⟨σ, hC⟩, hle, hle2, hwk⟩ := h
   have hc := hC.bufRd (o := 0) (n := n) mem_path (by omega)
@@ -584,7 +584,7 @@ theorem PV.quota (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Quot
     (hdx : reg st.data .rdx = (Kraken.label! l).toBitVec) (hcx : (reg st.data .rcx).toNat = bs.length)
     (hl : (l, bs.length) ∈ topoImageOwn) (h3 : 3 ≤ bs.length) (hb : BytesAt m0.dmem (Kraken.label! l).toBitVec bs)
     (h47 : ∀ b ∈ bs, b ≠ 47) :
-    Eventually (Host.step) (fun st' ↦ (Ret k j st st' ∧ SameB B st.data st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (Ret k j st st' ∧ SameB B st.data st'.data ∧
       ∃ C' P' E' D' Q' N', PV rt S σ0 tb R m0 B ws 8 C' P' E' D' Q' N' st'.data ∧
         (E'.toNat ≤ E.toNat ∨ E'.toNat ≤ 1)) ∨ TopoStop st') st := by
   obtain ⟨⟨σ, hC⟩, hle, hle2, hwk⟩ := h
@@ -734,7 +734,7 @@ theorem Cr.freeIf {cuts : List Nat} {i j' : Nat} {c : SBool} {S1 S2 : SState} {v
     (hlim : ([⟨[(c, true)], S1, .at j'⟩, ⟨[(c, false)], S2, .call "free" j⟩].all fun lf : Leaf ↦
       writesWithin lf.S [(0, 0, 8)]) = true) (hsub : ∀ q ∈ ex', q ∈ ex) (hms : missOk (kept ex') [(0, 0, 8)] = true)
     (hks : keptOk ex' = true) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + j') ∨ st'.pc = Host.addrOf (k + j)) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + j') ∨ st'.pc = Host.addrOf (k + j)) ∧
       (∃ σ', Cr rt S σ0 tb R m0 8 σ' L' ex' st'.data) ∧ (∀ r ∈ cl, reg st'.data r = reg st.data r) ∧
       SameB L' st.data st'.data) st := by
   have hin : ∀ {q : BitVec 64}, InBlks L' q → InBlks L q := fun ⟨b, h1, h2⟩ ↦
@@ -757,7 +757,7 @@ theorem Cr.freeIf {cuts : List Nat} {i j' : Nat} {c : SBool} {S1 S2 : SState} {v
 /-- **The end**: the cgroup's path is freed. -/
 theorem close_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {cb pb cg ag : BitVec 64} (hC : Cr rt S σ0 tb R m0 8 σ (endB cb pb cg ag) (endW cb pb cg ag) st.data)
-    (hpc : st.pc = Host.addrOf (k + 2362)) : Eventually (Host.step) (QuotaEnd rt S k σ0 tb R m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 2362)) : Eventually (step1 Host.exe) (QuotaEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   have hcap : ∀ ret, (Sym.load 0 48 8).eval (cenv m0 [] [(gotAddr "free", 8)] st.data ret) = cg := fun ret ↦
     hC.fr.load (List.mem_append_left _ (by simp))

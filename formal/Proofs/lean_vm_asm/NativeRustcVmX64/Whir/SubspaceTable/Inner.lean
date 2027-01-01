@@ -70,7 +70,7 @@ theorem inner (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! NativeRus
     (hksq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {t j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b13Offset)) (hI : IInv m0 t j st.data) :
-    Eventually (Host.step) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b13Offset) ∧ IInv m0 t (j + 1) s.data) ∨
+    Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b13Offset) ∧ IInv m0 t (j + 1) s.data) ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b16Offset) ∧ PInv m0 t s.data)) st := by
   have hpre' := hpre
   obtain ⟨hS, hout, _⟩ := hpre'

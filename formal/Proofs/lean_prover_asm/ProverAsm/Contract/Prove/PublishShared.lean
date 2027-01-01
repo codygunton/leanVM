@@ -186,7 +186,7 @@ theorem ExecuteWithFact.fromAnd {Q : DataMem → Prop} {S0 : Nat} {Stp : Machine
         ∃ σ H σ' H', SharedReturn V XR rt S (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) Stp
       (segSt Z (view σ0 H0 (outKept σ0 m0 H0)) m0 (view σ0 H0 (outKept σ0 m0 H0))) m0 PR C XR
       (segRt (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0) S x :=
-  ExecuteWithFactBy.fromAnd (tc := Host.step) hn hu hg0 h
+  ExecuteWithFactBy.fromAnd (tc := step1 Host.exe) hn hu hg0 h
 
 /-- `ExecuteWithShared.fromAnd` by steps of `tc`: **`execute_with`'s contract at the runtime of `cpu::prove`'s walk, with `SharedReturn` of the runtime itself.** -/
 theorem ExecuteWithSharedBy.fromAnd {tc : MachineState → (MachineState → Prop) → Prop} {S0 : Nat} {Stp : MachineState → Prop} (hn : ∀ m, CpuProve.ExecuteCall S0 m0 m → ∀ q, scratchRet m S q ∨ InRange (reg m .r9) 24 q → ¬ SrcByte σ0 m0 q)
@@ -206,7 +206,7 @@ theorem ExecuteWithShared.fromAnd {S0 : Nat} {Stp : MachineState → Prop} (hn :
     CpuProve.ExecuteWithFromAnd S0 (fun bl m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt S (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) Stp
       (segSt Z (view σ0 H0 (outKept σ0 m0 H0)) m0 (view σ0 H0 (outKept σ0 m0 H0))) m0 PR C XR
       (segRt (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0) S x :=
-  ExecuteWithSharedBy.fromAnd (tc := Host.step) hn hu hg0 hC h
+  ExecuteWithSharedBy.fromAnd (tc := step1 Host.exe) hn hu hg0 hC h
 
 /-- **`prove_execution`'s entry at the runtime itself**, in the run of `cpu::prove`'s walk, and **its return there gives the postcondition at the runtime of the walk**. -/
 theorem execution_unseg_back {σ : RtState} {m : MachineData} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {ρ : Nat} (hu : HoleUnmapped m0.dmem)
@@ -427,13 +427,13 @@ theorem cpu_prove_shared_mid_at {ι : Type} {k : Nat} (hp : Placed ProverX64V3Cl
       SharedAt V.topoed Sc r H [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .rdx, 296), (reg m .rcx, 24), (reg m .r8, 48)] m →
       (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) → RunSeg (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r m → HeldIn (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r H → ExecutionArgs m0 m →
       BlocksAt (OwnBlocks σ0 H0) m0 Sc r H (ebl ++ kbl) m →
-      Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecutionSharedRet V.topoed C rt Sc x program e ks ebl kbl ρ r H m st.data ∧ G) ∨
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecutionSharedRet V.topoed C rt Sc x program e ks ebl kbl ρ r H m st.data ∧ G) ∨
         Stp' i ebl kbl st) ⟨m, Kraken.label! proveExecutionLabel⟩)
     (hmc : MemcpySpec rt Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ i ebl kbl, CpuProve.AtReturn k S m0
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ i ebl kbl, CpuProve.AtReturn k S m0
         (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
         (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧
-        Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V.topoed C rt S Z x program ρ σ0 H0 m0 st.data ∧ G) ∨ Stp' i ebl kbl st) st)
+        Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V.topoed C rt S Z x program ρ σ0 H0 m0 st.data ∧ G) ∨ Stp' i ebl kbl st) st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=
   cpu_prove_shared_mid_leg_at hp hρ hpre hsh hin hu hl hZ hO hC hX hLn (walks_exe hp) callsIn_exe (walks_exe hp) (walks_exe hp) (walks_exe hp) (fun _ ↦ walks_exe hp) callsIn_exe hex hpe hmc hS
 
@@ -453,13 +453,13 @@ theorem cpu_prove_shared_mid_or {ι : Type} {k : Nat} (hp : Placed ProverX64V3Cl
       SharedAt V.topoed Sc r H [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .rdx, 296), (reg m .rcx, 24), (reg m .r8, 48)] m →
       (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) → RunSeg (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r m → HeldIn (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r H → ExecutionArgs m0 m →
       BlocksAt (OwnBlocks σ0 H0) m0 Sc r H (ebl ++ kbl) m →
-      Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecutionSharedRet V.topoed C rt Sc x program e ks ebl kbl ρ r H m st.data ∧ G) ∨
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecutionSharedRet V.topoed C rt Sc x program e ks ebl kbl ρ r H m st.data ∧ G) ∨
         Stp' i ebl kbl st) ⟨m, Kraken.label! proveExecutionLabel⟩)
     (hmc : MemcpySpec rt Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ i ebl kbl, CpuProve.AtReturn k S m0
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ i ebl kbl, CpuProve.AtReturn k S m0
         (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
         (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧
-        Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V C rt S Z x program ρ σ0 H0 m0 st.data ∧ G) ∨ Stp' i ebl kbl st) st)
+        Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V C rt S Z x program ρ σ0 H0 m0 st.data ∧ G) ∨ Stp' i ebl kbl st) st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=
   cpu_prove_shared_mid_leg hp hρ hpre hsh hin hu hl hZ hO hC hX hLn (walks_exe hp) callsIn_exe (walks_exe hp) (walks_exe hp) (walks_exe hp) (fun _ ↦ walks_exe hp) callsIn_exe hex hpe hmc hS
 
@@ -499,7 +499,7 @@ theorem cpu_prove_err_fact {V' : ExecVocab} {Q : DataMem → Prop} (hQ : V.Keeps
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
     (hC : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.error err, ks)) {Stp : MachineState → Prop}
     (hex : ExecuteWithFact Stp V Q PR C XR rt Sc x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0) (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V' C rt S Z x program ρ σ0 H0 m0 st.data) ∨ Stp st)
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V' C rt S Z x program ρ σ0 H0 m0 st.data) ∨ Stp st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   obtain ⟨h1, h2, h3, h4, h5, h6, -, h8, h9, h10, h11, h12⟩ := hpre
   obtain ⟨hbl, wbl, hw, hw'⟩ := hin
@@ -542,11 +542,11 @@ theorem cpu_prove_shared_mid {ι : Type} {k : Nat} (hp : Placed ProverX64V3Clmul
       SharedAt V.topoed Sc r H [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .rdx, 296), (reg m .rcx, 24), (reg m .r8, 48)] m →
       (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) → RunSeg (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r m → HeldIn (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r H → ExecutionArgs m0 m →
       BlocksAt (OwnBlocks σ0 H0) m0 Sc r H (ebl ++ kbl) m →
-      Eventually (Host.step) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
+      Eventually (step1 Host.exe) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
     (hmc : MemcpySpec rt Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ i ebl kbl, CpuProve.AtReturn k S m0
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ i ebl kbl, CpuProve.AtReturn k S m0
         (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
-        (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (Host.step) (Stp' i ebl kbl) st)
+        (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (Stp' i ebl kbl) st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=
   cpu_prove_shared_mid_on hp hρ hpre hsh hin hu hl hZ hO hC hX hLn (walks_exe hp) callsIn_exe (walks_exe hp) (walks_exe hp) (walks_exe hp) callsIn_exe hex hpe hmc hS
 

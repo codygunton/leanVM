@@ -434,7 +434,7 @@ theorem prove_head_left (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.co
     (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m)
     (hR : ReadyAt σ tb cell off M m) (hZ : ∀ q, HeadZ S m q → ¬ M q ∧ ¬ ReadyByte q)
     (hbl : ∀ b ∈ ebl ++ kbl, ∀ q, InRange b.1 b.2 q → ¬ M q) (hne : e.unconstrainedReads ≠ []) :
-    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ ∃ σ', ReadyAt σ' tb cell off M st.data ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ ∃ σ', ReadyAt σ' tb cell off M st.data ∧
       RtAt rt σ' st.data.dmem ∧ SameThreads σ σ' ∧ RunSeg (HeadZ S m) σ m σ' st.data ∧
       ∀ p, σ'.own p → Source σ m (· ∈ ebl ++ kbl) p) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨a, B, hH, hlen, hin⟩ := headPre_of hX h
@@ -497,7 +497,7 @@ theorem layoutErr_left (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.cod
     (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m)
     (hL : LayoutPre (S + hF.P + 8) σ m) (hR : ReadyAt σ tb cell off M m)
     (hZ : ∀ q, HeadZ S m q → ¬ M q ∧ ¬ ReadyByte q) (hu : e.unconstrainedReads = []) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 118) ∨
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 118) ∨
       (st.pc = Host.addrOf (k + 112) ∧ ∃ d σ', At69 m d ∧ LayoutOfFragErrAt rt (S + 8) σ σ' d st.data ∧
         ReadyAt σ' tb cell off M st.data ∧ RtAt rt σ' st.data.dmem ∧ SameThreads σ σ' ∧
         RunSeg (HeadZ S m) σ m σ' st.data ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∨ AtStop st)

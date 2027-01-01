@@ -83,7 +83,7 @@ def Call.Returned (c : Call) (st : MachineState) : Prop :=
 the caller's thread (1149) ends at 1156, after the sink's last call, or at a stop. -/
 structure Call.DeepOpen (c : Call) (k : Nat) (it : BitVec 64) : Prop where
   inline : ∀ ls σ (s : MachineState), c.DeepSet it ls σ s.data → s.pc = Host.addrOf (k + 1149) →
-    (c.a.windowRows / 2 ^ c.a.blockLog c.T < 2 ∨ c.T = 1) → Eventually (Host.step) (fun st => AtStop st ∨
+    (c.a.windowRows / 2 ^ c.a.blockLog c.T < 2 ∨ c.T = 1) → Eventually (step1 Host.exe) (fun st => AtStop st ∨
       st.pc = Host.addrOf (k + 1156) ∧ reg st.data .rbx = it ∧ ∃ bs ls' σ', c.EndAt it true bs ls' σ' st.data) s
 
 end

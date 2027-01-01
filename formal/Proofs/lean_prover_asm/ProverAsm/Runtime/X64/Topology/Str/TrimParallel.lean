@@ -196,7 +196,7 @@ theorem byte_load (hM : Mid m0 cs m1) {m : MachineData} (h : St m0 m1 m) {A Z : 
 theorem from197 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {st : MachineState} (h : St m0 m1 st.data)
     (hpc : st.pc = Host.addrOf (k + 197)) {A N Z : List Char} (hc : cs = A ++ (N ++ Z)) (ht : Trimmed A N Z)
     (hcx : reg st.data .rcx = BitVec.ofNat 64 (len A)) (hdx : reg st.data .rdx = BitVec.ofNat 64 (len (A ++ N))) :
-    Eventually (Host.step) (Goal m0 m1 cs) st := by
+    Eventually (step1 Host.exe) (Goal m0 m1 cs) st := by
   refine ro_walk hp w197 (rg_ok hM h) (cut_match h trivial trivial) hpc (by decide +kernel)
     ⟨fun st' hm _ hs hd ↦ ?_, trivial⟩
   have w0 := hM.rbx
@@ -231,7 +231,7 @@ theorem from194 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {st : Ma
     (ht : Trimmed A (M ++ R) Z)
     (hcx : reg st.data .rcx = BitVec.ofNat 64 (len A)) (hdx : reg st.data .rdx = BitVec.ofNat 64 (len (A ++ M)))
     (hsi : reg st.data .rsi = adr m0 (len (A ++ M))) (h9 : reg st.data .r9 = adr m0 (len (A ++ (M ++ R)))) :
-    Eventually (Host.step) (Goal m0 m1 cs) st := by
+    Eventually (step1 Host.exe) (Goal m0 m1 cs) st := by
   refine ro_walk hp w194 (rg_ok hM h) (cut_match h trivial trivial) hpc (by decide +kernel)
     ⟨fun st' hm _ hs hd ↦ ?_, trivial⟩
   refine from197 hp hM (h.step hm hd) hs hc ht ((regK hm .rcx).trans hcx) ?_
@@ -249,9 +249,9 @@ theorem from194 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {st : Ma
 theorem from120 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A M R Z : List Char} (hc : cs = A ++ (M ++ (R ++ Z)))
     (ht : Trimmed A M Z)
     (ih : ∀ R' c, R = R' ++ [c] → ∀ st : MachineState, Tail m0 m1 A M R st.data → reg st.data .r8 = mapA →
-      st.pc = Host.addrOf (k + 123) → Eventually (Host.step) (Goal m0 m1 cs) st)
+      st.pc = Host.addrOf (k + 123) → Eventually (step1 Host.exe) (Goal m0 m1 cs) st)
     {st : MachineState} (h : Tail m0 m1 A M R st.data) (h8 : reg st.data .r8 = mapA)
-    (hpc : st.pc = Host.addrOf (k + 120)) : Eventually (Host.step) (Goal m0 m1 cs) st := by
+    (hpc : st.pc = Host.addrOf (k + 120)) : Eventually (step1 Host.exe) (Goal m0 m1 cs) st := by
   refine ro_walk hp w120 (rg_ok hM h.st) (cut_match h.st trivial trivial) hpc (by decide +kernel)
     ⟨fun st' hm hcd hs hd ↦ ?_, fun st' hm hcd hs hd ↦ ?_, trivial⟩
   · have he : reg st.data .rsi = reg st.data .rdi := of_eq hcd.1
@@ -275,12 +275,12 @@ theorem from120 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A M R Z
 theorem from166 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A M R Z : List Char} {c : Char}
     (hc : cs = A ++ (M ++ (R ++ ([c] ++ Z)))) (ht : Trimmed A M Z) (hlf : ¬ LfC c)
     (h120 : ¬ InkC c → ∀ st : MachineState, Tail m0 m1 A M R st.data → reg st.data .r8 = mapA →
-      st.pc = Host.addrOf (k + 120) → Eventually (Host.step) (Goal m0 m1 cs) st)
+      st.pc = Host.addrOf (k + 120) → Eventually (step1 Host.exe) (Goal m0 m1 cs) st)
     {st : MachineState} (h : Tail m0 m1 A M R st.data) (h8 : reg st.data .r8 = mapA)
     (h9 : reg st.data .r9 = adr m0 (len (A ++ M ++ (R ++ [c]))))
     (hv : ∀ b, String.utf8EncodeChar c = [b] → reg st.data .r10 = BitVec.ofNat 64 b.toNat)
     (hpc : st.pc = Host.addrOf (k + 166)) :
-    Eventually (Host.step) (Goal m0 m1 cs) st := by
+    Eventually (step1 Host.exe) (Goal m0 m1 cs) st := by
   refine ro_walk_all out166 hp w166 (rg_ok hM h.st) (cut_match h.st ⟨h8, trivial⟩ ⟨low8_lt _ _, trivial⟩) hpc
     (by decide +kernel) (by decide +kernel) fun lf hlf st' hm hcd hs hd ↦ ?_
   simp only [out166, Bool.and_eq_true, beq_iff_eq] at hlf
@@ -319,13 +319,13 @@ theorem leaf123 {A M R : List Char} {c : Char} {st st' : MachineState} (h : Tail
 theorem step123 {A M R Z : List Char} {c : Char} (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1)
     (ht : Trimmed A M Z)
     (ih : ¬ InkC c → ∀ R' c', R = R' ++ [c'] → ∀ st : MachineState, Tail m0 m1 A M R st.data → reg st.data .r8 = mapA →
-      st.pc = Host.addrOf (k + 123) → Eventually (Host.step) (Goal m0 m1 cs) st)
+      st.pc = Host.addrOf (k + 123) → Eventually (step1 Host.exe) (Goal m0 m1 cs) st)
     (hc : cs = A ++ (M ++ (R ++ ([c] ++ Z)))) (st : MachineState) (h : Tail m0 m1 A M (R ++ [c]) st.data)
     (h8 : reg st.data .r8 = mapA) (hpc : st.pc = Host.addrOf (k + 123)) :
-    Eventually (Host.step) (Goal m0 m1 cs) st := by
+    Eventually (step1 Host.exe) (Goal m0 m1 cs) st := by
   have hc' : cs = (A ++ M ++ R) ++ ([c] ++ Z) := by rw [hc]; simp only [List.append_assoc]
   have a120 : ¬ InkC c → ∀ st : MachineState, Tail m0 m1 A M R st.data → reg st.data .r8 = mapA →
-      st.pc = Host.addrOf (k + 120) → Eventually (Host.step) (Goal m0 m1 cs) st :=
+      st.pc = Host.addrOf (k + 120) → Eventually (step1 Host.exe) (Goal m0 m1 cs) st :=
     fun hi st h h8 hpc ↦ from120 hp hM hc (ht.cons hi) (ih hi) h h8 hpc
   have a166 := fun {st : MachineState} (h : Tail m0 m1 A M R st.data) h8 h9 hlf hv hpc ↦
     from166 (st := st) hp hM hc ht hlf a120 h h8 h9 hv hpc
@@ -410,7 +410,7 @@ theorem step123 {A M R Z : List Char} {c : Char} (hp : NativeRustcX64.Placed cod
 theorem from123 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A M : List Char} : ∀ (d : Nat) {R Z : List Char} {c : Char},
     R.length = d → cs = A ++ (M ++ (R ++ ([c] ++ Z))) → Trimmed A M Z →
       ∀ st : MachineState, Tail m0 m1 A M (R ++ [c]) st.data →
-      reg st.data .r8 = mapA → st.pc = Host.addrOf (k + 123) → Eventually (Host.step) (Goal m0 m1 cs) st := by
+      reg st.data .r8 = mapA → st.pc = Host.addrOf (k + 123) → Eventually (step1 Host.exe) (Goal m0 m1 cs) st := by
   intro d
   induction d with
   | zero =>
@@ -430,7 +430,7 @@ theorem from123 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A M : L
 theorem from107 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A M R : List Char} (hc : cs = A ++ (M ++ R))
     (ht : Trimmed A M [])
     {st : MachineState} (h : Tail m0 m1 A M R st.data) (hpc : st.pc = Host.addrOf (k + 107)) :
-    Eventually (Host.step) (Goal m0 m1 cs) st := by
+    Eventually (step1 Host.exe) (Goal m0 m1 cs) st := by
   refine ro_walk hp w107 (rg_ok hM h.st) (cut_match h.st trivial trivial) hpc (by decide +kernel)
     ⟨fun st' hm hcd hs hd ↦ ?_, fun st' hm hcd hs hd ↦ ?_, trivial⟩
   · have he : reg st.data .rsi = reg st.data .rdi := of_eq hcd.1
@@ -457,11 +457,11 @@ theorem from107 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A M R :
 theorem from19 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A Z : List Char} (hc : cs = A ++ Z)
     (hA : ∀ c ∈ A, ¬ InkC c)
     (ih : ∀ c Z', Z = c :: Z' → ∀ st : MachineState, At22 m0 m1 cs A st.data → st.pc = Host.addrOf (k + 22) →
-      Eventually (Host.step) (Goal m0 m1 cs) st)
+      Eventually (step1 Host.exe) (Goal m0 m1 cs) st)
     {st : MachineState} (h : St m0 m1 st.data) (h8 : reg st.data .r8 = mapA)
     (hdx : reg st.data .rdx = BitVec.ofNat 64 (len A))
     (hsi : reg st.data .rsi = adr m0 (len A)) (hdi : reg st.data .rdi = adr m0 (len cs))
-    (hpc : st.pc = Host.addrOf (k + 19)) : Eventually (Host.step) (Goal m0 m1 cs) st := by
+    (hpc : st.pc = Host.addrOf (k + 19)) : Eventually (step1 Host.exe) (Goal m0 m1 cs) st := by
   refine ro_walk hp w19 (rg_ok hM h) (cut_match h trivial trivial) hpc (by decide +kernel)
     ⟨fun st' hm hcd hs hd ↦ ?_, fun st' hm hcd hs hd ↦ ?_, trivial⟩
   · have he : reg st.data .rsi = reg st.data .rdi := of_eq hcd.1
@@ -484,9 +484,9 @@ theorem from19 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A Z : Li
 theorem from65 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) {A Z : List Char} {c : Char} (hc : cs = A ++ ([c] ++ Z))
     (hA : ∀ c ∈ A, ¬ InkC c)
     (ih : ¬ InkC c → ∀ c' Z', Z = c' :: Z' → ∀ st : MachineState, At22 m0 m1 cs (A ++ [c]) st.data →
-      st.pc = Host.addrOf (k + 22) → Eventually (Host.step) (Goal m0 m1 cs) st)
+      st.pc = Host.addrOf (k + 22) → Eventually (step1 Host.exe) (Goal m0 m1 cs) st)
     {st : MachineState} (h : At65 m0 m1 cs A c (len [c]) st.data) (hpc : st.pc = Host.addrOf (k + 65)) :
-    Eventually (Host.step) (Goal m0 m1 cs) st := by
+    Eventually (step1 Host.exe) (Goal m0 m1 cs) st := by
   refine ro_walk_all out65 hp w65 (rg_ok hM h.st) (cut_match h.st ⟨h.r8, trivial⟩ ⟨low8_lt _ _, trivial⟩) hpc
     (by decide +kernel) (by decide +kernel) fun lf hlf st' hm hcd hs hd ↦ ?_
   simp only [out65, Bool.and_eq_true, beq_iff_eq] at hlf
@@ -539,9 +539,9 @@ theorem leaf22 {A : List Char} {c : Char} {st st' : MachineState} (h : At22 m0 m
 theorem step22 {A Z : List Char} {c : Char} (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1)
     (hc : cs = A ++ (c :: Z)) (hA : ∀ c ∈ A, ¬ InkC c)
     (ih : ¬ InkC c → ∀ c' Z', Z = c' :: Z' → ∀ st : MachineState, At22 m0 m1 cs (A ++ [c]) st.data →
-      st.pc = Host.addrOf (k + 22) → Eventually (Host.step) (Goal m0 m1 cs) st)
+      st.pc = Host.addrOf (k + 22) → Eventually (step1 Host.exe) (Goal m0 m1 cs) st)
     (st : MachineState) (h : At22 m0 m1 cs A st.data) (hpc : st.pc = Host.addrOf (k + 22)) :
-    Eventually (Host.step) (Goal m0 m1 cs) st := by
+    Eventually (step1 Host.exe) (Goal m0 m1 cs) st := by
   have hc : cs = A ++ ([c] ++ Z) := hc
   have si : ∀ w : Nat, st.data.regs.get64 .rsi =
       (Sym.ptr 2 0).eval (roEnv st.data (rgC m0 (adr m0 (len A)) w)) := fun w ↦
@@ -592,7 +592,7 @@ theorem step22 {A Z : List Char} {c : Char} (hp : NativeRustcX64.Placed code k) 
 /-- **From `22`**: the loop over the first characters. -/
 theorem from22 (hp : NativeRustcX64.Placed code k) (hM : Mid m0 cs m1) : ∀ (Z A : List Char) (c : Char), cs = A ++ (c :: Z) →
     (∀ c ∈ A, ¬ InkC c) → ∀ st : MachineState, At22 m0 m1 cs A st.data → st.pc = Host.addrOf (k + 22) →
-      Eventually (Host.step) (Goal m0 m1 cs) st := by
+      Eventually (step1 Host.exe) (Goal m0 m1 cs) st := by
   intro Z
   induction Z with
   | nil => exact fun A c hc hA st h hpc ↦ step22 hp hM hc hA (fun _ _ _ hZ ↦ nomatch hZ) st h hpc
@@ -631,8 +631,8 @@ theorem from0 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ m0 cs) (hS
     (cont : ∀ st : MachineState, Mid m0 cs st.data → Kept m0.dmem st.data.dmem →
       SameOutside m0.dmem st.data.dmem (scratch m0 S) → st.data.df = m0.df →
       (∀ r ∈ [Reg64.r14, .r12, .r13, .r15], reg st.data r = reg m0 r) →
-      Eventually (Host.step) (Goal m0 st.data cs) st → Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m0, Host.addrOf (k + 0)⟩ := by
+      Eventually (step1 Host.exe) (Goal m0 st.data cs) st → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hst := he.ok.1.1.1
   have h2 := hst.1
   have h3 := hst.2.1
@@ -731,7 +731,7 @@ theorem from0 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ m0 cs) (hS
       refine (hm.regs .rdi (.bin .add .W64 (.reg .rsi) (.reg .rdi)) (by decide +kernel)).trans (add64.trans ?_)
       show reg m0 .rsi + reg m0 .rdi = _
       rw [he.len, adr, ofNat_self, BitVec.add_comm]
-    have key : ∀ cs' : List Char, cs = cs' → Eventually (Host.step) (Goal m0 st.data cs) st := fun cs' hcs ↦ by
+    have key : ∀ cs' : List Char, cs = cs' → Eventually (step1 Host.exe) (Goal m0 st.data cs) st := fun cs' hcs ↦ by
       cases cs' with
       | nil =>
         refine absurd (BitVec.eq_of_toNat_eq ?_) hz

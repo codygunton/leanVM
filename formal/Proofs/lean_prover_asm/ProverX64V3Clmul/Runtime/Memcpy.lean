@@ -150,7 +150,7 @@ set_option maxHeartbeats 4000000 in
 (`MemcpySpec`). -/
 theorem copy_out {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec rt S)
     {buf rbx0 r140 r150 ra : BitVec 64} {m : MachineData} (h : CopyPre S buf rbx0 r140 r150 ra m) :
-    Eventually (Host.step) (fun st ↦ st.pc = Int64.ofBitVec ra ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Int64.ofBitVec ra ∧
       rspOf st.data = rspOf m + 80#64 ∧ CopyPost S buf rbx0 r140 r150 m st.data)
       ⟨m, Kraken.label! label_3⟩ := by
   obtain ⟨hst, hfm, hfnw, hom, honw, hoap, hgot, hbuf, hrbx, hr14, hr15, hra, hbm, hsm, hbnw, hsnw,

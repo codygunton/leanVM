@@ -156,7 +156,7 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 /-- **The child's load** (`DN i` to the descent at the child). -/
 theorem dn_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11) {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S (DN i) (PDN rt r cj w i) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ L', r.In S (DC L')
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ L', r.In S (DC L')
       (fun g' d ↦ PD rt r cj w L' g' d ∧ (g' 83).toNat = (g 83).toNat) st') st := by
   obtain ⟨lv, hw⟩ := walkN_some i hi
   have hok := walkN_ok i hi lv hw

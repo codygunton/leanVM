@@ -43,7 +43,7 @@ variable [Host] {k : Nat} {st : MachineState}
 /-- **The pad tail's frame words**: R14 the padding's length, RBX its slice. The pair at 2192 is `(RSP+240, RSP+1344)`,
 and its address goes to 320. The one other write is the word at 240. -/
 theorem pad_frame (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 1038)) (hF : FrameOk st.data) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 1050) ∧ rspOf s.data = rspOf st.data ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1050) ∧ rspOf s.data = rspOf st.data ∧
       reg s.data .r14 = reg st.data .r14 ∧
       ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 1344#64) 8 (reg st.data .rbx).toNat ∧
       ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 1352#64) 8 65536 ∧
@@ -93,7 +93,7 @@ theorem pad_enter (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
     (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 320#64) 8 (rspOf st.data + 2192#64).toNat)
     (hg : ProverAsm.Runtime.WordAt st.data.dmem (gotAddr "memset") 8 (Kraken.label! "memset").toBitVec.toNat)
     (hgn : NoWrap (gotAddr "memset") 8) (hga : Apart (rspOf st.data) 2208 (gotAddr "memset") 8) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 1186) ∧ s.data.dmem = st.data.dmem ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1186) ∧ s.data.dmem = st.data.dmem ∧
       s.data.df = st.data.df ∧ rspOf s.data = rspOf st.data ∧ reg s.data .rbx = reg st.data .rbx ∧
       reg s.data .r14 = rspOf st.data + 2192#64 ∧ reg s.data .r15 = 0#64 ∧
       reg s.data .rbp = (Kraken.label! "memset").toBitVec) st := by
@@ -117,7 +117,7 @@ theorem pad_chunk {S : Nat} {rt : Runtime} {σ : RtState} {base : BitVec 64} {n 
     (hoff : ∀ q, InRange base (8 * n) q → ¬ scratchRet st.data (S + 8) q) (hspec : MemsetSpec rt S) :
     let dst := base + BitVec.ofNat 64 (8 * (65536 * t))
     let size := 8 * min 65536 (n - 65536 * t)
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 1226) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1226) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
       BytesAt s.data.dmem dst (List.replicate size 0) ∧ Kept st.data.dmem s.data.dmem ∧
       SameOutside st.data.dmem s.data.dmem (fun q => InRange dst size q ∨ scratchRet st.data (S + 8) q) ∧
       ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], s.data.regs.get64 r = st.data.regs.get64 r) st := by

@@ -269,7 +269,7 @@ def SegEnd [Kraken.Labels] (exe : Executable) (rt : Runtime) (tb : BitVec 64) (o
   let closed := fun q ↦ (∀ a, held a → ¬ InRange a 4 q) ∧ ∀ o, on = some o → ¬ InRange (reg o.m .rdi) 4 q
   G (fun _ ↦ False) on st ∨
   (∃ a, AlignedWords [a] ∧ (∀ q, InRange a.1 a.2 q → Sh q ∧ ¬ oW q) ∧ AtomicAt exe [a] st ∧
-    (((∀ q, InRange a.1 a.2 q → ¬ oR q ∧ closed q) ∧ step1 exe st (G (fun _ ↦ False) on)) ∨
+    (((∀ q, InRange a.1 a.2 q → ¬ oR q ∧ closed q) ∧ _root_.step1 exe st (G (fun _ ↦ False) on)) ∨
       step1In exe (fun q ↦ Rd q ∨ InRange a.1 a.2 q) Wr st (G (fun _ ↦ False) on))) ∨
   FreeIn rt Rd Wr st (fun fr ↦ G fr on) ∨ ReallocIn rt Rd Wr st (fun fr ↦ G fr on) ∨
   RtCallIn rt tb Rd Wr st (G (fun _ ↦ False) on) ∨
@@ -471,7 +471,7 @@ structure QuietWait [Kraken.Labels] (exe : Executable) (p : BitVec 64) (slot : B
         WordAt st'.data.dmem (p + BitVec.ofNat 64 poolEntry) 8 v ∨
           v < entryClosed ∧ WordAt st'.data.dmem (p + BitVec.ofNat 64 poolEntry) 8 (entryClosed + v)
   ends : ∀ st, I st → AllLeft p st.data.dmem →
-    Eventually (step1 exe) (fun st' ↦ st'.pc = out ∧ ∃ j, Waited p j st'.data.dmem) st
+    Eventually (_root_.step1 exe) (fun st' ↦ st'.pc = out ∧ ∃ j, Waited p j st'.data.dmem) st
 
 /-- **The real memory `d` when the wait is over**, but for what the pool's threads wrote at a late start or while they waited (`Late`),
 `mem` the machine's at its END: without the claims' stacks at their places `stk`
@@ -531,7 +531,7 @@ def DrainSpecMachine [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : N
         WorkerIdsOk S T tbs off cell σ lines m, slot, priv, stop⟩
       D.SlotsOk ∧ ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot), Safe D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem S T stk m j M d →
         ∀ σ' d', Late rt T wp tbs γ.rt d σ' d' → Post { γ with rt := σ' } d') Inv fp) →
-    Eventually (Host.step) (fun st ↦ stop st ∨
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨
       st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧ ∃ γ, Post γ st.data.dmem) o
 
 /-- **The pool's dispatch contract**, for every job: `DrainSpecMachine`. -/

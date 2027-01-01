@@ -202,7 +202,7 @@ theorem cut_step {ns : List Nat} {c : Option (Nat × Nat)} (hp : Placed code k) 
     (hck : toCut ns A B c = true)
     (hs : ∀ g, Gh r l g → blks 3 A g ⊆ L) (hop : ∀ g g', Gh r l g → Gh r l g' → (blks 3 B g').Sublist (blks 3 A g))
     (hA : AtO (pm rt S σ m gv r0) k 3 [] A (fun _ ↦ L) (fun g _ ↦ Gh r l g) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st1 ↦ ∃ g', AtO (pm rt S σ m gv r0) k 3 [] B (fun _ ↦ L) (fun g _ ↦ Gh r l g) g' st1) st := by
   obtain ⟨-, σ0, H0⟩ := hA.p
   have hg := H0.box _ fun _ _ _ ↦ rfl
@@ -258,7 +258,7 @@ theorem cut_step {ns : List Nat} {c : Option (Nat × Nat)} (hp : Placed code k) 
 /-- **A leaf's `free`.** -/
 theorem free_step (hp : Placed code k) (C : (pm rt S σ m gv r0).Ok) (hS : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
     (hj : j < 10) (hA : AtO (pm rt S σ m gv r0) k 3 [] (Q j) (fun _ ↦ nodes r l j) (fun g _ ↦ Gh r l g) g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (pm rt S σ m gv r0) k 3 [] (R j) (fun _ ↦ nodes r l (j + 1))
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (pm rt S σ m gv r0) k 3 [] (R j) (fun _ ↦ nodes r l (j + 1))
       (fun g _ ↦ Gh r l g) g' st1) ∨ Stp st1) st := by
   have hck := List.all_eq_true.mp ckQ j (List.mem_range.mpr hj)
   unfold toFree at hck
@@ -287,7 +287,7 @@ theorem free_step (hp : Placed code k) (C : (pm rt S σ m gv r0).Ok) (hS : Sf + 
 theorem leaves_step (hp : Placed code k) (C : (pm rt S σ m gv r0).Ok) (hS : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) :
     ∀ (n j : Nat) (g : Nat → BitVec 64) (st : MachineState), j + n = 9 →
       AtO (pm rt S σ m gv r0) k 3 [] (Q j) (fun _ ↦ nodes r l j) (fun g _ ↦ Gh r l g) g st →
-      Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (pm rt S σ m gv r0) k 3 [] (R 9) (fun _ ↦ nodes r l 10)
+      Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (pm rt S σ m gv r0) k 3 [] (R 9) (fun _ ↦ nodes r l 10)
         (fun g _ ↦ Gh r l g) g' st1) ∨ Stp st1) st
   | 0, j, g, st, hj, hA => by
     obtain rfl : j = 9 := hj

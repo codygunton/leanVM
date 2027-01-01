@@ -180,7 +180,7 @@ theorem ret_spec {rt : Runtime} {S : Nat} {x vt a : BitVec 64} {F : BitVec 64 �
     have := hs.2.2 (S + i) (by omega)
     rwa [show rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 (S + i) = rspOf m + BitVec.ofNat 64 i by
       rw [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel]] at this
-  refine .step _ _ (Kraken.Effects.AllAcc.all (step1Acc_iff.mpr (retq_step (Rd := fun _ => True) (Wr := fun _ => False)
+  refine .step _ _ (Kraken.Effects.AllAcc.step1 (step1Acc_iff.mpr (retq_step (Rd := fun _ => True) (Wr := fun _ => False)
     (post := fun st => st = ⟨afterRet m, retOf m⟩) hk hslot hs.2.1 (fun _ _ => trivial) rfl))) fun st h =>
       .done _ (.inl ?_)
   subst h

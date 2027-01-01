@@ -61,7 +61,7 @@ call of `__rust_alloc` at `4772`, or the join `4870` (by the `jz` at `4685` and 
 with R13 `1` and the frame. -/
 theorem whir_join (hp : Placed code k) (hf : Frame st.data 2464)
     (hpc : st.pc = Host.addrOf (k + 4655)) (h13 : reg st.data .r13 = BitVec.ofNat 64 1) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1312" ∨
       st'.pc = Kraken.label! rustAllocLabel ∨
       (st'.pc = Host.addrOf (k + 4870) ∧ reg st'.data .r13 = BitVec.ofNat 64 1 ∧
@@ -78,7 +78,7 @@ theorem whir_join (hp : Placed code k) (hf : Frame st.data 2464)
 `__rust_alloc_zeroed` with alignment `1`, the wrapper's entry with its request, if R13 is `1`. -/
 theorem whir_site_shift_from_standard (hp : Placed code k) (hf : Frame st.data 2464)
     (hpc : st.pc = Host.addrOf (k + 4655)) (h13 : reg st.data .r13 = BitVec.ofNat 64 1) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1312" ∨
       st'.pc = Kraken.label! rustAllocLabel ∨
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1340" ∨

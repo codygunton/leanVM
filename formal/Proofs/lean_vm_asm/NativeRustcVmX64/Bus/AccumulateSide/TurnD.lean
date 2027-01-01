@@ -65,8 +65,8 @@ theorem turnD (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       NativeRustcVm.EWAt m'.dmem (localAt m0 24) (pwA L rows bl m0 j) →
       FB m0 m'.dmem (fmA L rows bl m0 j) →
       FormsAt m'.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 (j+1)).1 →
-      Eventually (Host.step) R ⟨m', Host.addrOf (k+b20Offset)⟩) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k+b19Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k+b20Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k+b19Offset)⟩ := by
   let o := (bkA L rows bl j).owner
   let log := (bkA L rows bl j).logRows
   let row := (bkA L rows bl j).rows

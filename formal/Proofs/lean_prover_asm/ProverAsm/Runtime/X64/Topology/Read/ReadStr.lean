@@ -94,13 +94,13 @@ theorem walk (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb p cap R v
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', Lf rt S 96 σ0 (bufBlk p cap) R [v] m0 σ L ex' ws'
       (wenv 96 m0 (hdr [v] ++ []) [(fd, 4)] st.data (Host.addrOf (k + j)).toBitVec) k lim st.data lf st' →
-        Eventually (Host.step) Q st') lv)
+        Eventually (step1 Host.exe) Q st') lv)
     (hj : retsTo j lv = true := by decide +kernel)
     (hlim : (lv.all fun lf ↦ writesWithin lf.S lim) = true := by decide +kernel)
     (hlo : limOk 96 ((hdr [v] ++ ([] : List Blk)).map (·.2)) lim = true := by rfl)
     (hms : Inner.missOk 96 0 (Inner.kept 96 ex') lim = true := by rfl) (hmg : missG ws' lim = true := by rfl)
     (hsub : ∀ q ∈ ex', q ∈ ex := by simp) (hsw : ∀ q ∈ ws', q ∈ ws := by simp) :
-    Eventually (Host.step) Q st :=
+    Eventually (step1 Host.exe) Q st :=
   h.go he.ctx hp hw [] [(fd, 4)] hpc j ex' ws' lim hr (fun _ h ↦ nomatch h) .nil
     (fun r hr ↦ by rw [List.mem_singleton] at hr; subst hr; exact ⟨he.rd h.body.kept, fun _ h ↦ nomatch h⟩) trivial
     (fun _ h ↦ nomatch h) trivial trivial cont hj rfl ⟨rfl, rfl, rfl, trivial⟩ hlim hlo hms hmg hsub hsw
@@ -155,7 +155,7 @@ theorem from77 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb p cap R
     (h : St rt S 96 σ0 (bufBlk p cap) R [v] m0 8 σ (bufBlk p1 cap1) [] (hw p1 cap1 len1) st.data)
     (hc : cap1 < 2 ^ 64) (hl : len1 ≤ cap1) (hbx : reg st.data .rbx = v) (hstr : StrAt st.data.dmem p1 len1)
     (herr : reg st.data .rcx ≠ 0#64 → IoErrOk (reg st.data .rdx)) (hpc : st.pc = Host.addrOf (k + 77)) :
-    Eventually (Host.step) (Goal rt S σ0 p cap v m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 p cap v m0) st := by
   refine walk hp he h 0 w77 hpc [] [] [] ⟨h.frm.rsp, h.rbp, hbx.trans (BitVec.add_zero _).symm, trivial⟩
     ⟨fun st' f ↦ ?_, trivial⟩
   obtain ⟨g1, g2, e, hm⟩ := h.ret he.ctx f (by decide +kernel) (by decide +kernel) rfl (.refl _)
@@ -178,7 +178,7 @@ theorem from48 (hp : NativeRustcX64.Placed code k) (hte : ToEndSpec rt Se) (hu :
     (h24 : 24 ≤ Su) (he : Ent rt S σ0 tb p cap R v fd m0) (hSe : 96 + Se ≤ S) (hSu : 96 + Su ≤ S)
     (h : St rt S 96 σ0 (bufBlk p cap) R [v] m0 8 σ (bufBlk p1 cap1) [] (hw p1 cap1 0) st.data) (hc : cap1 < 2 ^ 64)
     (hbx : reg st.data .rbx = v) (h14 : reg st.data .r14 = fd) (h13 : reg st.data .r13 = 0#64)
-    (hpc : st.pc = Host.addrOf (k + 48)) : Eventually (Host.step) (Goal rt S σ0 p cap v m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 48)) : Eventually (step1 Host.exe) (Goal rt S σ0 p cap v m0) st := by
   have hnil : ∀ l : List Blk, l.Perm (l ++ []) := fun l ↦ .of_eq (List.append_nil l).symm
   have hz : ∀ x : BitVec 64, x + 0#64 = x := BitVec.add_zero
   refine walk hp he h 54 w48 hpc [] (hw p1 cap1 0) [(0, 0, 8)]
@@ -242,7 +242,7 @@ theorem from48 (hp : NativeRustcX64.Placed code k) (hte : ToEndSpec rt Se) (hu :
   have from76 : ∀ (st5 : MachineState) (n : Nat), St rt S 96 σ0 (bufBlk p cap) R [v] m0 8 σ4 (bufBlk p2 cap2) []
       (hw p2 cap2 len2) st5.data → reg st5.data .rbx = v → reg st5.data .r12 = BitVec.ofNat 64 n → n ≤ cap2 →
       StrAt st5.data.dmem p2 n → (reg st5.data .rcx ≠ 0#64 → IoErrOk (reg st5.data .rdx)) →
-      st5.pc = Host.addrOf (k + 76) → Eventually (Host.step) (Goal rt S σ0 p cap v m0) st5 :=
+      st5.pc = Host.addrOf (k + 76) → Eventually (step1 Host.exe) (Goal rt S σ0 p cap v m0) st5 :=
     fun st5 n s5 hbx5 h125 hn hstr5 herr5 hpc5 ↦ by
       refine walk hp he s5 0 w76 hpc5 [] [(0, 0, BitVec.ofNat 64 cap2), (0, 8, p2)] [(1, 16, 24)]
         ⟨s5.frm.rsp, s5.rbp, hbx5.trans (hz _).symm, trivial⟩ ⟨fun st6 f6 ↦ ?_, trivial⟩
@@ -302,7 +302,7 @@ theorem entry (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb p cap R 
     (cont : ∀ st, St rt S 96 σ0 (bufBlk p cap) R [reg m0 .rsi] m0 0 σ0 (bufBlk p cap) [] (hw p cap 0) st.data →
       reg st.data .rbx = reg m0 .rsi → reg st.data .r14 = reg m0 .rdi →
       (st.pc = Kraken.label! bufferCapacityLabel ∧ retOf st.data = Host.addrOf (k + 13)) →
-      Eventually (Host.step) Q st) : Eventually (Host.step) Q ⟨m0, Host.addrOf (k + 0)⟩ := by
+      Eventually (step1 Host.exe) Q st) : Eventually (step1 Host.exe) Q ⟨m0, Host.addrOf (k + 0)⟩ := by
   have c := he.ctx
   have hF := c.hF
   have hz : ∀ x : BitVec 64, x + 0#64 = x := BitVec.add_zero
@@ -391,7 +391,7 @@ theorem failed38 {st3 : MachineState} (hp : NativeRustcX64.Placed code k) (he : 
     (s4 : St rt S 96 σ0 (bufBlk p cap) R [v] m0 8 σ (bufBlk p cap) [] (hw p cap 0) st3.data) (hc : cap < 2 ^ 64)
     (hbx4 : reg st3.data .rbx = v) (h144 : reg st3.data .r14 = fd)
     (w1 : WordAt st3.data.dmem (fr 96 m0 + BitVec.ofNat 64 16) 8 1) (hpc3 : st3.pc = Host.addrOf (k + 38)) :
-    Eventually (Host.step) (Goal rt S σ0 p cap v m0) st3 := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 p cap v m0) st3 := by
   have hz : ∀ x : BitVec 64, x + 0#64 = x := BitVec.add_zero
   refine walk hp he s4 0 w38 hpc3 [] [(0, 16, 0#64)] [(1, 0, 16)]
     ⟨h144.trans (hz _).symm, s4.frm.rsp, s4.rbp, hbx4.trans (hz _).symm, trivial⟩
@@ -452,7 +452,7 @@ theorem grown38 {st3 : MachineState} {q : BitVec 64} {n : Nat} (hp : NativeRustc
     (hbx4 : reg st3.data .rbx = v) (h144 : reg st3.data .r14 = fd) (h134 : reg st3.data .r13 = 0#64)
     (h124 : reg st3.data .r12 = BitVec.ofNat 64 n) (w0 : WordAt st3.data.dmem (fr 96 m0 + BitVec.ofNat 64 16) 8 0)
     (w8 : WordAt st3.data.dmem (fr 96 m0 + BitVec.ofNat 64 16 + 8#64) 8 q.toNat)
-    (hpc3 : st3.pc = Host.addrOf (k + 38)) : Eventually (Host.step) (Goal rt S σ0 p cap v m0) st3 := by
+    (hpc3 : st3.pc = Host.addrOf (k + 38)) : Eventually (step1 Host.exe) (Goal rt S σ0 p cap v m0) st3 := by
   have hz : ∀ x : BitVec 64, x + 0#64 = x := BitVec.add_zero
   refine walk hp he s4 0 w38 hpc3 [] [(0, 16, 0#64)] [(1, 0, 16)]
     ⟨h144.trans (hz _).symm, s4.frm.rsp, s4.rbp, hbx4.trans (hz _).symm, trivial⟩
@@ -470,7 +470,7 @@ theorem from0 (hp : NativeRustcX64.Placed code k) (hbc : BufferCapacitySpec rt S
     (hte : ToEndSpec rt Se) (hu : ProverX64V3Clmul.Shim.StartK.FromUtf8Spec Su) (h24 : 24 ≤ Su)
     (he : Ent rt S σ0 tb p cap R (reg m0 .rsi) (reg m0 .rdi) m0) (hv : VecAt m0.dmem (reg m0 .rsi) p cap 0)
     (hSb : 96 + Sb ≤ S) (hSg : 96 + Sg ≤ S) (hSe : 96 + Se ≤ S) (hSu : 96 + Su ≤ S) :
-    Eventually (Host.step) (Goal rt S σ0 p cap (reg m0 .rsi) m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 p cap (reg m0 .rsi) m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hnil : ∀ l : List Blk, l.Perm (l ++ []) := fun l ↦ .of_eq (List.append_nil l).symm
   have hz : ∀ x : BitVec 64, x + 0#64 = x := BitVec.add_zero
   have hc : cap < 2 ^ 64 := hv.1.2 ▸ Nat.lt_of_lt_of_eq (wordOf_lt_pow _ _ 8) (by decide)

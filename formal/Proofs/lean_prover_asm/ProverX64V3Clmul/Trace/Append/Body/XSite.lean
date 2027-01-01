@@ -160,7 +160,7 @@ theorem PSite.open_run {oP iG iO oN : Nat} (hX : P.Ok) (hW : P.Code oP iG iO oN)
     (hit : 8 ∈ P.cert.rd → WordAt st.data.dmem (slot C.F 8) 8 C.it.toNat) (hown : ∀ q, low C.F S q → ¬ σ.own q)
     (hn : WordAt st.data.dmem (slot C.F oN) 8 n) (hpc : st.pc = Host.addrOf (K0 + oP)) (hsp0 : reg st.data .rsp = C.F)
     (hdf : st.data.df = false) :
-    Eventually (Host.step) (fun o ↦ ∃ mL, P.At K0 rt S C m σ l st mL n o) st := by
+    Eventually (step1 Host.exe) (fun o ↦ ∃ mL, P.At K0 rt S C m σ l st mL n o) st := by
   have hF : FrameFit S C.F := h.frameFit
   have hgs := hX.gs
   have hoN := hW.oN

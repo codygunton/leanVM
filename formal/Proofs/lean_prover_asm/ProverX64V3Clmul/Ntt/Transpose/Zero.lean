@@ -668,10 +668,10 @@ tile, through `do_reserve_and_handle` (which may stop) and `memset`. -/
 theorem c98_lane {rt : Runtime} (hp : Placed code k) (hx : Ok x)
     (hres : ReserveLinesSpec x.rt x.S) (hset : MemsetSpec rt x.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st (rtRel x.Rel)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel)) ∨ AtStop st') st := by
   have from117 : ∀ {l g' st'}, At2 k x.m0 176 x.Out (Hh x) c117 (P117 x l) g' st' (rtRel x.Rel) →
-      Eventually (Host.step)
+      Eventually (step1 Host.exe)
         (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel)) ∨ AtStop st') st' :=
     fun h ↦ (c117_lane (C := X64.Conf.all) hp hx hset.toCallR .all h).monoR fun _ ⟨g', h, _⟩ ↦ .inl ⟨g', h⟩
   refine c98_step (C := X64.Conf.all) hp hx .all hA (fun _ _ _ _ _ h _ ↦ .done _ (.inl ⟨_, h⟩))

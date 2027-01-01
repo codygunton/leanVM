@@ -39,7 +39,7 @@ private theorem prepare_squeeze (h : Parts a s layout target coefficients point 
       NativeRustcVm.EWAt st'.data.dmem (off (fb m0) 344) (sq s).1 →
       FW st'.data.dmem m0 (fwSq m0) →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hwf := hc.ok.wf0 h (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + j + b.length)).toBitVec)
   refine h.run hp hb hne hpc hc.ok hwf hc.ok.m_reg (hrun.trans run_b3)
     (o := 0) (by decide +kernel) (by decide) fun st1 hok1 hs1 hm1 hpc1 ↦ ?_
@@ -76,7 +76,7 @@ theorem sample_b20 (h : Parts a s layout target coefficients point slices cs z v
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b20Offset))
     (hA : AtB20 a s layout cs m0 st.data) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b23Offset) → AtB23 a s layout cs m0 st'.data →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hn := h.n_le
   have hP := placedOf_le_self (layout := layout) (cs := cs) cs.size
   have hbound : cntOf layout cs ≤ 162 := by unfold cntOf; omega
@@ -121,7 +121,7 @@ theorem sample_b3 (h : Parts a s layout target coefficients point slices cs z va
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset))
     (hc : CB a s cs m0 st.data) (hz : cs.size = 0) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b23Offset) → AtB23 a s layout cs m0 st'.data →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hcnt : cntOf layout cs = 2 := by unfold cntOf placedOf; rw [hz]; simp
   refine prepare_squeeze h hp hsq b3_in_code (List.cons_ne_nil _ _) hpc hc rfl
     fun st2 hpc2 hok2 ht2 hw2 hf2 hr2 ↦ ?_

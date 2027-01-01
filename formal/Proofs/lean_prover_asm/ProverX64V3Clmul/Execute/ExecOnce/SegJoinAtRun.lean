@@ -146,7 +146,7 @@ theorem prove_to_segjoin_ends_or {E' : MachineState → Prop} {Et Ep : MachineSt
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (Host.step) (fun st ↦ SegJoinEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x st ∨ E' st ∧ RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ SegJoinEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x st ∨ E' st ∧ RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
   refine (prove_to_segcuts_ends_or hN (C₀ := C₀) hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).mono fun st h ↦ h.imp_left fun h ↦ ?_
   cases h with
   | @cuts program bl0 σ0 m0 bl m c s t yp p n A C hr hs first h =>
@@ -184,7 +184,7 @@ theorem prove_to_segjoin_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (Host.step) (SegJoinEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (SegJoinEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_to_segjoin_ends_or (E' := fun _ ↦ False) (C₀ := C₀) hN hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex).mono
     fun _ h ↦ h.resolve_right (·.1)
 
@@ -204,7 +204,7 @@ theorem prove_to_segjoin
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (Host.step) (SegJoinEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (SegJoinEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_to_segjoin_ends .wide hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex
 
 end

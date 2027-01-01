@@ -88,17 +88,17 @@ def Window (cut : MachineData) : Prop :=
 /-- **2624**, where the execution is not copied yet, and from there **2656**. -/
 def Last (cut : MachineData) (mid : MachineState) : Prop :=
   c.Stp mid ∨ (mid.pc = Host.addrOf (c.cd + 2624) ∧ Exec2624 c.rt c.S c.a (stackQ cut) mid.data ∧
-    Eventually (Host.step) (fun stop ↦ stop.pc = Host.addrOf (c.cd + 2656) ∧ c.Ended cut stop.data) mid)
+    Eventually (step1 Host.exe) (fun stop ↦ stop.pc = Host.addrOf (c.cd + 2656) ∧ c.Ended cut stop.data) mid)
 
 /-- The lanes at 2009, in the window of the cut at 1856. -/
 def Lanes (cut st : MachineData) : Prop := KsAt st.dmem (windowBase cut) (keccakInputsOf c.a.blocks
     (2 ^ rowsLog c.a)).toList
 
 def Tail (cut : MachineData) (st : MachineState) : Prop :=
-  c.Stp st ∨ (st.pc = Host.addrOf (c.cd + 2009) ∧ c.Lanes cut st.data ∧ Eventually (Host.step) (c.Last cut) st)
+  c.Stp st ∨ (st.pc = Host.addrOf (c.cd + 2009) ∧ c.Lanes cut st.data ∧ Eventually (step1 Host.exe) (c.Last cut) st)
 
 def Nest (cut : MachineState) : Prop :=
-  c.Stp cut ∨ (cut.pc = Host.addrOf (c.cd + 1856) ∧ c.Window cut.data ∧ Eventually (Host.step)
+  c.Stp cut ∨ (cut.pc = Host.addrOf (c.cd + 1856) ∧ c.Window cut.data ∧ Eventually (step1 Host.exe)
       (c.Tail cut.data) cut)
 
 /-! ## The facts at the cuts -/
@@ -132,29 +132,29 @@ def Warm2009 (s st : MachineState) : Prop :=
 /-! ## The arms -/
 
 /-- **From 1038 with a pool** (D1 set it up). -/
-def MovedArm : Prop := ∀ s, c.Warm1038 s → Eventually (Host.step) c.Nest s
+def MovedArm : Prop := ∀ s, c.Warm1038 s → Eventually (step1 Host.exe) c.Nest s
 
 /-- **From 1038 with no pool**: to 1856, or past the pad tail's test (1069) with a pool, or a stop. -/
-def ColdArm : Prop := ∀ s, c.Cold1038 s → Eventually (Host.step) (fun e ↦ c.Stp e ∨ c.Cold1856 e ∨
+def ColdArm : Prop := ∀ s, c.Cold1038 s → Eventually (step1 Host.exe) (fun e ↦ c.Stp e ∨ c.Cold1856 e ∨
   D2.Cold2 c.rt c.Si c.S c.σ0 c.n c.pool c.wp0 c.cell c.tb c.off c.line c.a0 c.cd c.m0 e) s
 
 /-- **From 1069 with a pool** (D2 set it up). -/
 def Arm1069 : Prop := ∀ e, D2.Cold2 c.rt c.Si c.S c.σ0 c.n c.pool c.wp0 c.cell c.tb c.off c.line c.a0 c.cd c.m0 e →
-  Eventually (Host.step) c.Nest e
+  Eventually (step1 Host.exe) c.Nest e
 
 /-- **From 1856 with no pool**: the window, and 2009 with the lanes, still with no pool, or with one (D3 set it up), or
 a stop. -/
-def Arm1856 : Prop := ∀ s, c.Cold1856 s → c.coldWin s.data ∧ Eventually (Host.step) (fun e ↦ c.Stp e ∨
+def Arm1856 : Prop := ∀ s, c.Cold1856 s → c.coldWin s.data ∧ Eventually (step1 Host.exe) (fun e ↦ c.Stp e ∨
   (e.pc = Host.addrOf (c.cd + 2009) ∧ c.Lanes s.data e.data ∧ (c.Cold2009 s e ∨ c.Warm2009 s e))) s
 
 /-- **From 2009 with no pool** and two threads or more: the first fill that dispatches sets it up. -/
-def ColdEnd9 : Prop := 2 ≤ c.n → ∀ s e, c.Cold2009 s e → Eventually (Host.step) (c.Last s.data) e
+def ColdEnd9 : Prop := 2 ≤ c.n → ∀ s e, c.Cold2009 s e → Eventually (step1 Host.exe) (c.Last s.data) e
 
 /-- **From 2009 with a pool.** -/
-def MovedEnd9 : Prop := ∀ s e, c.Warm2009 s e → Eventually (Host.step) (c.Last s.data) e
+def MovedEnd9 : Prop := ∀ s e, c.Warm2009 s e → Eventually (step1 Host.exe) (c.Last s.data) e
 
 /-- **With one thread** the start itself is one with a pool of one thread. -/
-def OneArm : Prop := c.n < 2 → Eventually (Host.step) c.Nest ⟨c.m0, Host.addrOf (c.cd + 118)⟩
+def OneArm : Prop := c.n < 2 → Eventually (step1 Host.exe) c.Nest ⟨c.m0, Host.addrOf (c.cd + 118)⟩
 
 /-- What `cold_1038` concludes. -/
 def First (e : MachineState) : Prop :=
@@ -193,10 +193,10 @@ theorem Cx.warm1038 (hL : c.a.LanesHeld) {s : MachineState} (h : MovedAt c.S c.�
       W.tbs, W.placed, W.places, hA⟩
 
 /-- **118 to 2656 with no pool at 118**, from the run to 1038 (`cold_1038`) and the arms. -/
-theorem Cx.join (hL : c.a.LanesHeld) (h0 : Eventually (Host.step) c.First ⟨c.m0,
+theorem Cx.join (hL : c.a.LanesHeld) (h0 : Eventually (step1 Host.exe) c.First ⟨c.m0,
     Host.addrOf (c.cd + 118)⟩) (h1 : c.OneArm) (hA : c.MovedArm)
     (hB : c.ColdArm) (hC : c.Arm1069) (hD : c.Arm1856) (hE : c.ColdEnd9) (hF : c.MovedEnd9) :
-    Eventually (Host.step) c.Nest ⟨c.m0, Host.addrOf (c.cd + 118)⟩ := by
+    Eventually (step1 Host.exe) c.Nest ⟨c.m0, Host.addrOf (c.cd + 118)⟩ := by
   by_cases hn : 2 ≤ c.n
   swap
   · exact h1 (Nat.lt_of_not_le hn)

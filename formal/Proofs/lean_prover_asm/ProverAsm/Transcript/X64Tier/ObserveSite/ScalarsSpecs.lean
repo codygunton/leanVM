@@ -41,7 +41,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sa : Nat} {σ : RtState} {sponge : S
 theorem layer_slots_spec (hp : Placed ProverX64V3Clmul.KeccakGkr.ProverProveLayer.code k)
     (hA : AddScalarSpec rt Sa) (hD : DuplexSpec) (hSa : addScalarStack Sa + 8 ≤ S) (hS : duplexStack + 8 ≤ S)
     (hm0 : ScalarsPre layerSlots rt S σ sponge proof openings h layerSlotsAt xs ps m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 1252) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 1252) ∧
       ∃ σ' pv, ScalarsPost layerSlots rt S σ sponge proof openings h xs ps m σ' pv st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 1098)⟩ :=
   scalars_spec (jt := [(1242, 1248)])
@@ -55,7 +55,7 @@ theorem layer_slots_spec (hp : Placed ProverX64V3Clmul.KeccakGkr.ProverProveLaye
 theorem layer_round_spec (hp : Placed ProverX64V3Clmul.KeccakGkr.ProverProveLayer.code k)
     (hA : AddScalarSpec rt Sa) (hD : DuplexSpec) (hSa : addScalarStack Sa + 8 ≤ S) (hS : duplexStack + 8 ≤ S)
     (hm0 : ScalarsPre layerRound rt S σ sponge proof openings h layerRoundAt xs ps m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 9059) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 9059) ∧
       ∃ σ' pv, ScalarsPost layerRound rt S σ sponge proof openings h xs ps m σ' pv st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 9030)⟩ :=
   scalars_spec (jt := [(9044, 9055)])
@@ -69,7 +69,7 @@ theorem layer_round_spec (hp : Placed ProverX64V3Clmul.KeccakGkr.ProverProveLaye
 theorem layer_last_spec (hp : Placed ProverX64V3Clmul.KeccakGkr.ProverProveLayer.code k)
     (hA : AddScalarSpec rt Sa) (hD : DuplexSpec) (hSa : addScalarStack Sa + 8 ≤ S) (hS : duplexStack + 8 ≤ S)
     (hm0 : ScalarsPre layerLast rt S σ sponge proof openings h layerLastAt xs ps m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 9382) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 9382) ∧
       ∃ σ' pv, ScalarsPost layerLast rt S σ sponge proof openings h xs ps m σ' pv st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 9344)⟩ :=
   scalars_spec (jt := [(9357, 9378)])
@@ -94,7 +94,7 @@ theorem layer_last_spec (hp : Placed ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 theorem open_round_spec (hp : Placed ProverX64V3Clmul.KeccakGkr.OpenOpen.code k)
     (hA : AddScalarSpec rt Sa) (hD : DuplexSpec) (hSa : addScalarStack Sa + 8 ≤ S) (hS : duplexStack + 8 ≤ S)
     (hm0 : ScalarsPre openRound rt S σ sponge proof openings h openRoundAt xs ps m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 1254) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 1254) ∧
       ∃ σ' pv, ScalarsPost openRound rt S σ sponge proof openings h xs ps m σ' pv st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 1231)⟩ :=
   scalars_spec (jt := [(1243, 1250)])
@@ -108,7 +108,7 @@ theorem open_round_spec (hp : Placed ProverX64V3Clmul.KeccakGkr.OpenOpen.code k)
 theorem open_last_spec (hp : Placed ProverX64V3Clmul.KeccakGkr.OpenOpen.code k)
     (hA : AddScalarSpec rt Sa) (hD : DuplexSpec) (hSa : addScalarStack Sa + 8 ≤ S) (hS : duplexStack + 8 ≤ S)
     (hm0 : ScalarsPre openLast rt S σ sponge proof openings h openLastAt xs ps m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 2997) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 2997) ∧
       ∃ σ' pv, ScalarsPost openLast rt S σ sponge proof openings h xs ps m σ' pv st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 2968)⟩ :=
   scalars_spec (jt := [(2982, 2993)])
@@ -122,7 +122,7 @@ theorem open_last_spec (hp : Placed ProverX64V3Clmul.KeccakGkr.OpenOpen.code k)
 theorem table_round_spec (hp : Placed ProverX64V3Clmul.Bus.TableSumcheckProve.code k)
     (hA : AddScalarSpec rt Sa) (hD : DuplexSpec) (hSa : addScalarStack Sa + 8 ≤ S) (hS : duplexStack + 8 ≤ S)
     (hm0 : ScalarsPre tableRound rt S σ sponge proof openings h tableRoundAt xs ps m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3387) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3387) ∧
       ∃ σ' pv, ScalarsPost tableRound rt S σ sponge proof openings h xs ps m σ' pv st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 3362)⟩ :=
   scalars_spec (jt := [(3375, 3383)])
@@ -136,7 +136,7 @@ theorem table_round_spec (hp : Placed ProverX64V3Clmul.Bus.TableSumcheckProve.co
 theorem balance_shares_spec (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (hA : AddScalarSpec rt Sa) (hD : DuplexSpec) (hSa : addScalarStack Sa + 8 ≤ S) (hS : duplexStack + 8 ≤ S)
     (hm0 : ScalarsPre balanceShares rt S σ sponge proof openings h balanceSharesAt xs ps m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 5856) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 5856) ∧
       ∃ σ' pv, ScalarsPost balanceShares rt S σ sponge proof openings h xs ps m σ' pv st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 5835)⟩ :=
   scalars_spec (jt := [(5845, 5852)])
@@ -150,7 +150,7 @@ theorem balance_shares_spec (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.c
 theorem opening_draw_spec (hp : Placed ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code k)
     (hA : AddScalarSpec rt Sa) (hD : DuplexSpec) (hSa : addScalarStack Sa + 8 ≤ S) (hS : duplexStack + 8 ≤ S)
     (hm0 : ScalarsPre openingDraw rt S σ sponge proof openings h [] xs ps m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 1644) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 1644) ∧
       ∃ σ' pv, ScalarsPost openingDraw rt S σ sponge proof openings h xs ps m σ' pv st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 1631)⟩ :=
   scalars_spec (jt := [(1635, 1641)])

@@ -143,7 +143,7 @@ theorem aw_words : (⟨0, 1032, 8, .var 221⟩ : Write) ∈ aw.words ∧ (⟨0, 
 /-- **An error of the walk to iteration `k`** (1134) to the epilogue. -/
 theorem AwR.error [LanesPin] (G : Lib c) (h : AwR c p n hc hd ha fb k u es g st) {e : ExecError}
     (hw : ProverAsm.Model.Execute.walk c.plan (toExecStop (p.stop k)) u.2.2 u.1 u.2.1 = .error e) (hrun : c.Run' c.x0 (.error e)) :
-    Eventually (Host.step) (AtRetPin c) st := by
+    Eventually (step1 Host.exe) (AtRetPin c) st := by
   have O := h.own6
   obtain ⟨hG, -, ⟨bl, σ, tb, d, hdj, hA⟩, -, -⟩ := h
   obtain ⟨wa, wb, hWA⟩ := aw_words
@@ -185,7 +185,7 @@ theorem AwR.done [LanesPin] (G : Lib c) (h : AwR c p n hc hd ha fb k u (c.es0 ++
     (hw : ProverAsm.Model.Execute.walk c.plan (toExecStop (p.stop k)) u.2.2 u.1 u.2.1 = .ok (false, w))
     {rows : List ProverAsm.Model.Trace.CountRow} (hr : es' ++ walkEmits c.plan c.prog (toExecStop (p.stop k)) u.2.2 u.1 u.2.1 = rows.map (·.emit))
     (hrun : c.Run' c.x0 (.ok (some w))) (hrows : LoopsRows c.plan c.prog c.threads c.x0 w rows) :
-    Eventually (Host.step) (AtRetPin c) st := by
+    Eventually (step1 Host.exe) (AtRetPin c) st := by
   have O := h.own6
   obtain ⟨hG, -, ⟨bl, σ, tb, d, hdj, hA⟩, -, -⟩ := h
   obtain ⟨wa, wb, -⟩ := aw_words
@@ -222,7 +222,7 @@ theorem AwR.done [LanesPin] (G : Lib c) (h : AwR c p n hc hd ha fb k u (c.es0 ++
 /-- **The prediction dropped** (1545): `continue 'loops` from `w`, the loop's head next. -/
 theorem AwI.dropped (G : Lib X.c) {g1 : Nat → BitVec 64} {st1 : MachineState} (H : AwI X X.c p n hc hd ha fb k w (X.c.es0 ++ es') g st)
     (hcont : Cont X.c w) (hE : ContE X.c w es') (hA : X.At dp [] (fun _ _ ↦ True) g1 st1) :
-    Eventually (Host.step) (fun st' ↦ ∃ bl σ tb, Head X.c w es' bl σ tb st') st1 := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ bl σ tb, Head X.c w es' bl σ tb st') st1 := by
   have hX := H.ok
   obtain ⟨hgs, hdf, ⟨σ, hS⟩, -⟩ := hA.p
   have hgk : ∀ j < 220, g1 j = X.g0 j := fun j hj ↦ hgs j (decide_eq_true (.inl (by omega)))

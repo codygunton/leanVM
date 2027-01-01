@@ -844,14 +844,14 @@ theorem closure_run (hp : Placed code k) {Full : Prop} {rt : Runtime} {Sc : Nat}
 /-- **The closure meets its contract**, using `calloc`'s. -/
 theorem closure_spec (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hcal : CallocSpec rt Sc) :
     ClosureSpec rt Sc :=
-  fun σ _ _ _ _ _ hpre ↦ (closure_run (Full := True) hp hpre (fun _ _ h ↦ Kraken.Effects.AllAcc.all h)
+  fun σ _ _ _ _ _ hpre ↦ (closure_run (Full := True) hp hpre (fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h)
     fun m' ⟨h1, h2, h3, _⟩ ↦ (hcal σ m' ⟨h1, by rw [h2]; exact hpre.2.2.2.2.2.2.1, h3⟩).mono
       fun _ ⟨h4, h5, h6, h7⟩ ↦ ⟨h4, h5, h6, h7, fun _ ↦ trivial⟩).mono fun _ h ↦ h.imp_right And.left
 
 /-- **The closure from the runtime state `σ`, for `n` flags, with its exact stop**: it stops only if `Full` holds. -/
 @[expose] def ClosureAt (rt : Runtime) (Sc : Nat) (σ : RtState) (n : Nat) (Full : Prop) : Prop :=
   ∀ c nptr lock m, nptr ≠ 0 → ClosurePre rt Sc σ c nptr lock n m →
-    Eventually (Host.step) (fun st ↦ RetOf (ClosurePost rt Sc σ c lock n) m st ∨ (AtStop st ∧ Full))
+    Eventually (step1 Host.exe) (fun st ↦ RetOf (ClosurePost rt Sc σ c lock n) m st ∨ (AtStop st ∧ Full))
       ⟨m, Kraken.label! claimOnceClosureLabel⟩
 
 /-- `ClosureAt` from a `calloc` of `n` bytes that fails only if `Full` holds. -/
@@ -859,7 +859,7 @@ theorem closure_at (hp : Placed code k) {Full : Prop} {rt : Runtime} {Sc : Nat} 
     (hn : n < 2 ^ 63) (hcal : Spec (Kraken.label! "calloc")
       (fun m ↦ RtPre rt Sc σ m ∧ (reg m .rdi).toNat * (reg m .rsi).toNat = n ∧ m.df = false)
       (fun m m' ↦ CallocPost rt Sc σ m m' ∧ m'.df = false ∧ (reg m' .rax = 0 → Full))) : ClosureAt rt Sc σ n Full :=
-  fun _ _ _ _ hz hpre ↦ (closure_run hp hpre (fun _ _ h ↦ Kraken.Effects.AllAcc.all h)
+  fun _ _ _ _ hz hpre ↦ (closure_run hp hpre (fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h)
     fun m' ⟨h1, h2, h3, _⟩ ↦ hcal m' ⟨h1, h2, h3⟩).mono fun _ h ↦
       h.imp_right fun ⟨h, hf⟩ ↦ ⟨h, (hf.resolve_left hz).resolve_left (by omega)⟩
 

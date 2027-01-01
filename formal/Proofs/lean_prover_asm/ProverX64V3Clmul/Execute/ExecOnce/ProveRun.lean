@@ -376,7 +376,7 @@ theorem run_of_started {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et 
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- the state at `start`'s return
     {r : MachineState} (hr : StartReturned shimRepr b tb x r) (h0 : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ r) :
-    Eventually (Host.step) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut md W Et Ep Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) r := by
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut md W Et Ep Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) r := by
   obtain rfl := I.cellEq
   refine (run_passes_of_started hLc (C₀ := C₀) hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hr [r] r ⟨h0, .refl _⟩ (.refl _)).mono fun st ⟨l, hl, _, h⟩ ↦ ?_
   obtain ⟨l', hl', hs⟩ := hl.steps
@@ -433,7 +433,7 @@ theorem prove_run_causes {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W E
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut md W Et Ep Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut md W Et Ep Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_run_causes_each hLc hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).steps
 
 /-- **One call of Prove.** For a legal call, on an input for which the statement's executor halts, each run comes to a state `st` for which there is a list `l` of all states
@@ -457,7 +457,7 @@ theorem prove_run_ends {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et 
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut md W Et Ep LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut md W Et Ep LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_run_causes hasAlloc_cause hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- **One call of Prove.** For a legal call, on an input for which the statement's executor halts, each run comes to a state `st` for which there is a list `l` of all states
@@ -477,7 +477,7 @@ theorem prove_run
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .any (StopFrom b tb off) AtStop (PoolStops b tb off) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .any (StopFrom b tb off) AtStop (PoolStops b tb off) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_run_ends (md := .any) trivial StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- **`prove_run` with the narrow end in `layout_of`**: a stop inside `prove_execution`'s call of `layout_of` is at the entry of a failed allocation (`AllocCause`). The list has
@@ -498,7 +498,7 @@ theorem prove_run_alloc
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .any (StopFrom b tb off) AtStop (PoolStops b tb off) AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .any (StopFrom b tb off) AtStop (PoolStops b tb off) AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_run_causes (md := .any) hasAlloc_alloc trivial StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- **`prove_run` with named ends of the two setups**: a stop inside `TOPOLOGY`'s setup is itself in `Et`, one inside `POOL`'s in `Ep`. An end need not be a stop entry. `hT`, `hP`: the setups' contracts
@@ -520,7 +520,7 @@ theorem prove_run_setups {Et Ep : MachineState → Prop}
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .any (fun st ↦ AtStop st ∨ Et st ∨ Ep st) Et Ep LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ RunOut .any (fun st ↦ AtStop st ∨ Et st ∨ Ep st) Et Ep LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_run_ends (md := .any) (W := fun st ↦ AtStop st ∨ Et st ∨ Ep st) trivial (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (fun _ ↦ setupsEnd_of hT hP) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 end

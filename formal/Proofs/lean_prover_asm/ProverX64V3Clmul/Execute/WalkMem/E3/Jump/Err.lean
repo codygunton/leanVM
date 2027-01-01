@@ -28,7 +28,7 @@ variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {m : MachineData} {oc od 
 theorem err_c (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {st0 : MachineState} (hE : EntSt c s L m st0.data)
     (hpc : st0.pc = Host.addrOf (k + 3597)) (hge : maxCells ≤ s.r.fp + oc) :
-    Eventually (Host.step) (OpPost c k s L (.jump oc od of) m) st0 :=
+    Eventually (step1 Host.exe) (OpPost c k s L (.jump oc od of) m) st0 :=
   oom_post (f := .outOfMemory) hpl hS hbaby wErrC (err_leaves _ (by simp)) wErrCRet (errRet_leaves _ (by simp))
     (runOp_jump_oomC _ _ _ _ _ _ _ hge) hE hpc
 
@@ -37,7 +37,7 @@ theorem err_d (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt 
     (hbaby : BabyBlocksPos) {st0 : MachineState} (hE : EntSt c s L m st0.data)
     (hpc : st0.pc = Host.addrOf (k + 3615)) (hc : s.r.fp + oc < maxCells)
     (hge : maxCells ≤ s.r.fp + od) :
-    Eventually (Host.step) (OpPost c k s L (.jump oc od of) m) st0 :=
+    Eventually (step1 Host.exe) (OpPost c k s L (.jump oc od of) m) st0 :=
   oom_post (f := .outOfMemory) hpl hS hbaby wErrD (err_leaves _ (by simp)) wErrDRet (errRet_leaves _ (by simp))
     (runOp_jump_oomD _ _ _ _ _ _ _ hc hge) hE hpc
 
@@ -46,7 +46,7 @@ theorem err_f (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt 
     (hbaby : BabyBlocksPos) {st0 : MachineState} (hE : EntSt c s L m st0.data)
     (hpc : st0.pc = Host.addrOf (k + 3795)) (hc : s.r.fp + oc < maxCells)
     (hd : s.r.fp + od < maxCells) (hge : maxCells ≤ s.r.fp + of) :
-    Eventually (Host.step) (OpPost c k s L (.jump oc od of) m) st0 :=
+    Eventually (step1 Host.exe) (OpPost c k s L (.jump oc od of) m) st0 :=
   oom_post (f := .outOfMemory) hpl hS hbaby wErrF (err_leaves _ (by simp)) wErrFRet (errRet_leaves _ (by simp))
     (runOp_jump_oomF _ _ _ _ _ _ _ hc hd hge) hE hpc
 

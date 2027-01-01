@@ -70,7 +70,7 @@ theorem at128 (c : Cx Rt M S S0 k σ0 tb e R m0) {B f : BitVec 64} {fd : BitVec 
     (hf : f.toNat / 2 ^ 32 = fd.toNat) (hi : MountInfoOk bs)
     (h : Fm rt S σ0 R m0 8 σ (newBlk (reg st.data .rax) 256 ++ [(B, 8192)]) [(584, f)] st.data)
     (hr : M.Rest σ st.data.dmem fd bs) (hg : Rg0 m0 st.data) (h15 : reg st.data .r15 = B)
-    (hpc : st.pc = Host.addrOf (k + 128)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 128)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine Fm.step0 (j := 757) c.hp w128 c.he c.hS' h hpc rfl [(0, 0, 8), (0, 480, 496), (0, 504, 520), (0, 528, 536),
     (0, 552, 560), (0, 592, 600)] (by decide +kernel) rfl (fun _ h ↦ h) rfl ⟨fun st1 l ↦ ?_, fun st1 l ↦ ?_, trivial⟩
   · exact .done _ (.inr (.of_call .mountLine c.hp l.pc (one_ne (l.hm.regs .rdi _ rfl))))
@@ -116,7 +116,7 @@ variable [Host] {rt : Runtime} {Rt : Retries rt} {M : MountInfo rt} {S S0 k j : 
 /-- **From `86`**: the file is open, or the read buffer is freed and the result is none. -/
 theorem at86 (c : Cx Rt M S S0 k σ0 tb e R m0) {B : BitVec 64} (h : Fm rt S σ0 R m0 8 σ [(B, 8192)] [] st.data)
     (ho : Opened M σ m0 st.data.dmem) (hg : Rg0 m0 st.data) (h15 : reg st.data .r15 = B)
-    (hpc : st.pc = Host.addrOf (k + 86)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 86)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine Fm.step0 (j := 0) c.hp w86 c.he c.hS' h hpc rfl [] (by decide +kernel) rfl (fun _ h ↦ h) rfl
     ⟨fun st1 l ↦ ?_, fun st1 l ↦ ?_, trivial⟩ <;> have h1 := l.fm 8 rfl rfl <;>
     have hz : ∀ o, o + 8 ≤ fsz + 8 → ∀ y < 8, st1.data.dmem.get? (fb m0 + BitVec.ofNat 64 (o + y)) =
@@ -199,7 +199,7 @@ theorem path_str : mountInfoPath.take 20 = pathBytes ∧ mountInfoPath.length = 
 /-- **From `14`**: the path and the options are written, and the file is opened. -/
 theorem at14 (c : Cx Rt M S S0 k σ0 tb e R m0)
     (h : Fm rt S σ0 R m0 8 σ (newBlk (reg st.data .rax) 8192) [] st.data) (hg : Rg0 m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + 14)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 14)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hfz : fsz = 656 := rfl
   have hSf := c.hS'
   have hr1 := c.he.stk.1
@@ -353,7 +353,7 @@ theorem at14 (c : Cx Rt M S S0 k σ0 tb e R m0)
 
 /-- **The entry**: the read buffer. -/
 theorem at0 (c : Cx Rt M S S0 k σ0 tb e R m0) :
-    Eventually (Host.step) (Goal rt S σ0 m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hk0 : KeptOff (Zone σ0 [] m0) m0.dmem m0.dmem := kept_start
   have hB0 : Body rt σ0 [] (WrF S m0) R m0 σ0 [] m0 := Body.start c.he.pre c.hR
   have hl : "malloc" ∈ runtimeSyms := by simp [runtimeSyms]

@@ -44,7 +44,7 @@ theorem site_stop_of_runtime {ks kg kd kn kc kr kf : Nat} (hp : Placed code k) (
     (hSr : Sr + 136 ≤ S) (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (hSo : observeStack + 16 ≤ S)
     (hSS : S ≤ grindStack Sg + 8) (h1 : SitePre rt S σ sponge proof openings h x ps m)
     (hg : GrindReady rt Sg tb cell σ T p wp sc sponge proof openings h ps whirSite.frame m) {ka : Nat} :
-    Eventually (Host.step) (HandoffN kr kf (AtWhirReserve kr ks ka kg true)
+    Eventually (step1 Host.exe) (HandoffN kr kf (AtWhirReserve kr ks ka kg true)
       (GrindFin k rt S Sg tb cell σ T p wp sc sponge proof openings h x ps m) 2)
       ⟨m, Host.addrOf (k + 3193)⟩ := by
   obtain ⟨⟨-, -, -, -, -, -, hM, -, hRe, -⟩, -⟩ := id hC

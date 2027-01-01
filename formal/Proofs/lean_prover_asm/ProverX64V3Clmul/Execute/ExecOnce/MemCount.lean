@@ -78,7 +78,7 @@ theorem cntM_held (hM : HeldM c bl M) {p : BitVec 64} : HeldM c (hsBlk nc p ++ b
 theorem c1137_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcal : CallocSpec c.rt c.S)
     (hM : HeldM c bl M) (h31 : g 31 = BitVec.ofNat 64 nc) (hnc : 4 * nc < 2 ^ 64)
     (hA : AtD k c D c1137 (PMem c g0 bl M u h pt pg n used cells) g st) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', (∀ j < 163, g' j = g j) ∧
         AtD k c D c1153 (PMem c g0 (hsBlk nc (g' 168) ++ bl) (CntM M (g' 168) nc) u h pt pg n used cells) g' st' ∧
         g' 168 ≠ 0 ∧ (g' 168).toNat % 4 = 0) ∨
@@ -195,7 +195,7 @@ theorem c1137_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcal : C
 /-- **1145's step**: null, an allocation failed; else to 1153. -/
 theorem c1145_step (hp : Placed code k) (he : Entry c) (hM : HeldM c bl M)
     (hA : AtD k c D c1145 (PCntR c g0 bl M u h pt pg n used cells nc) g st) :
-    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ ∃ g', (∀ j, g' j = g j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ g', (∀ j, g' j = g j) ∧
       AtD k c D c1153 (PMem c g0 (hsBlk nc (g' 168) ++ bl) (CntM M (g' 168) nc) u h pt pg n used cells) g' st' ∧
         g' 168 ≠ 0 ∧ (g' 168).toNat % 4 = 0) st := by
   have hP : PCntR c g0 bl M u h pt pg n used cells nc g st.data := hA.p
@@ -229,7 +229,7 @@ theorem c1145_step (hp : Placed code k) (he : Entry c) (hM : HeldM c bl M)
 theorem count_run (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcal : CallocSpec c.rt c.S)
     (hM : HeldM c bl M) (h31 : g 31 = BitVec.ofNat 64 nc) (hnc : 4 * nc < 2 ^ 64)
     (hA : AtD k c D c1137 (PMem c g0 bl M u h pt pg n used cells) g st) :
-    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ ∃ g', (∀ j < 163, g' j = g j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ g', (∀ j < 163, g' j = g j) ∧
       AtD k c D c1153 (PMem c g0 (hsBlk nc (g' 168) ++ bl) (CntM M (g' 168) nc) u h pt pg n used cells) g' st' ∧
         g' 168 ≠ 0 ∧ (g' 168).toNat % 4 = 0) st :=
   (c1137_step hp he hl hcal hM h31 hnc hA).bind fun _ hh ↦ hh.elim (fun hh ↦ .done _ (.inr hh)) fun ⟨_, k1, h1⟩ ↦

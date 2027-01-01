@@ -238,7 +238,7 @@ def Found (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List 
 theorem group_run (hp : NativeRustcX64.Placed code k) (hT : Tb ctrl t Lx) (hl : l ≠ []) : ∀ (f : Nat) {G : Nat} {st : MachineState},
     Fl rt S σ0 tb R m0 ctrl t Lx ex σ G l l.length st.data → l = rest t (16 * (G + 1)) → t.mask < 16 * G + 16 * f →
     st.pc = Host.addrOf (k + 2636) →
-    Eventually (Host.step) (Found rt S k σ0 tb R m0 ctrl t Lx ex σ l) st
+    Eventually (step1 Host.exe) (Found rt S k σ0 tb R m0 ctrl t Lx ex σ l) st
   | 0, G, st, h, _, hf, _ => absurd h.hG (by omega)
   | f + 1, G, st, h, he, hf, hpc => by
     obtain ⟨x, hx⟩ := List.exists_mem_of_ne_nil _ hl
@@ -304,7 +304,7 @@ theorem head_run (hp : NativeRustcX64.Placed code k) (hT : Tb ctrl t Lx) (hl : l
     (h : Fl rt S σ0 tb R m0 ctrl t Lx ex σ G l l.length st.data) (he : l = rest t n) {c : Nat} (hc : 16 * G + c = n)
     (hc16 : c ≤ 16) (hx : Fulls (fun j ↦ t.ctrl (16 * G + j)) c (reg st.data .r14))
     (hpc : st.pc = Host.addrOf (k + 2633)) :
-    Eventually (Host.step) (Found rt S k σ0 tb R m0 ctrl t Lx ex σ l) st := by
+    Eventually (step1 Host.exe) (Found rt S k σ0 tb R m0 ctrl t Lx ex σ l) st := by
   refine ro_walk hp w2633 (by decide +kernel) [] (by decide +kernel) hpc [] trivial rfl trivial trivial trivial trivial
     ⟨fun st1 hr hc1 hs hk ↦ ?_, fun st1 hr hc1 hs hk ↦ ?_, trivial⟩
   · have hz : (reg st.data .r14).toNat % 2 ^ 16 ≠ 0 := of_decide_eq_false ((andZero _).symm.trans (not_true hc1.1))
@@ -330,7 +330,7 @@ def Freed (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List 
 theorem slot_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hT : Tb ctrl t Lx) (hks : keptOk ex = true) (hms : missOk (kept ex) [(0, 0, 8)] = true)
     (h : Found rt S k σ0 tb R m0 ctrl t Lx ex σ l st) :
-    ∃ i l', l = i :: l' ∧ Eventually (Host.step) (Freed rt S k σ0 tb R m0 ctrl t Lx ex l') st := by
+    ∃ i l', l = i :: l' ∧ Eventually (step1 Host.exe) (Freed rt S k σ0 tb R m0 ctrl t Lx ex l') st := by
   have hS1 : fsz ≤ S := by omega
   obtain ⟨G, n, c0, h, hl, hc, hx, h0, hpc⟩ := h
   obtain ⟨c, hj, hc16, hf, hc0, hlow⟩ := hx.first h0
@@ -445,7 +445,7 @@ theorem strings_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (
     {σ : RtState} {G n c : Nat} {l : List Nat} {st : MachineState}, l.length = N → l ≠ [] →
     Fl rt S σ0 tb R m0 ctrl t Lx ex σ G l l.length st.data → l = rest t n → 16 * G + c = n → c ≤ 16 →
     Fulls (fun j ↦ t.ctrl (16 * G + j)) c (reg st.data .r14) → st.pc = Host.addrOf (k + 2633) →
-    Eventually (Host.step) (Emptied rt S k σ0 tb R m0 t Lx ex) st
+    Eventually (step1 Host.exe) (Emptied rt S k σ0 tb R m0 t Lx ex) st
   | 0, _, _, _, _, l, _, hN, hl, _, _, _, _, _, _ => absurd (List.length_eq_zero_iff.mp hN) hl
   | N + 1, σ, G, n, c, l, st, hN, hl, h, e, hc, hc16, hx, hpc => by
     refine Eventually.bind (head_run hp hT hl h e hc hc16 hx hpc) fun st1 h1 ↦ ?_
@@ -499,7 +499,7 @@ theorem table_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     (hT : Tb ctrl t (tabBlk (oldAt ctrl t) (t.mask + 1) :: Lx)) (hks : keptOk ex = true)
     (hms : missOk (kept ex) [(0, 0, 8)] = true) {n : BitVec 64} (hn : (16, n) ∈ ex) (hct : (328, ctrl) ∈ ex)
     (h : Emptied rt S k σ0 tb R m0 t (tabBlk (oldAt ctrl t) (t.mask + 1) :: Lx) ex st) :
-    Eventually (Host.step) (SetGone rt S k σ0 tb R m0 n Lx ex) st := by
+    Eventually (step1 Host.exe) (SetGone rt S k σ0 tb R m0 n Lx ex) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "free" ∈ runtimeSyms := by simp [runtimeSyms]
   obtain ⟨hpc, hbx, σ, hC⟩ := h
@@ -535,7 +535,7 @@ theorem e2612_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     (htab : t.mask ≠ 0 → TabMem st.data.dmem (oldAt ctrl t) (t.mask + 1) t)
     (hC : Cr rt S σ0 tb R m0 8 σ (strB t t.fullList ++ (setBlk ctrl t ++ Lx)) ex st.data)
     (hpc : st.pc = Host.addrOf (k + 2612)) :
-    Eventually (Host.step) (SetGone rt S k σ0 tb R m0 (BitVec.ofNat 64 t.items) Lx ex) st := by
+    Eventually (step1 Host.exe) (SetGone rt S k σ0 tb R m0 (BitVec.ofNat 64 t.items) Lx ex) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "free" ∈ runtimeSyms := by simp [runtimeSyms]
   have hitl : t.items = t.fullList.length := hok.items
@@ -593,7 +593,7 @@ theorem e2612_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     -- From the emptied loop: the table, and the kept words without the counter's.
     have fin : ∀ {st1 : MachineState}, Emptied rt S k σ0 tb R m0 t (tabBlk (oldAt ctrl t) (t.mask + 1) :: Lx)
         ((16, BitVec.ofNat 64 t.items) :: ex) st1 →
-        Eventually (Host.step) (SetGone rt S k σ0 tb R m0 (BitVec.ofNat 64 t.items) Lx ex) st1 := fun h1 ↦
+        Eventually (step1 Host.exe) (SetGone rt S k σ0 tb R m0 (BitVec.ofNat 64 t.items) Lx ex) st1 := fun h1 ↦
       (table_run hp hfr he hS hT hks' hms' List.mem_cons_self (List.mem_cons_of_mem _ hct) h1).mono
         fun st2 ⟨g1, g2, σ2, g3⟩ ↦ ⟨g1, g2, σ2, g3.withFr (g3.fr.sub fun _ h ↦ List.mem_cons_of_mem _ h)⟩
     refine Cr.step (j := 0) (ex' := ex) hp w2612 he hS1 hC [] [(ctrl, 16), (gotAddr "free", 8)] hpc (by decide +kernel)

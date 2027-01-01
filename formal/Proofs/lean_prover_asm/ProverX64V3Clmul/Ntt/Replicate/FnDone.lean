@@ -196,7 +196,7 @@ variable [Host] {k : Nat} {rt : Runtime} {X : RX}
 /-- **The end**: `IN_TASK` cleared, the pops and `ret`, to `replicate`'s return. -/
 theorem done_spec (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {σ' : RtState}
     {lc : Nat → BitVec 64 × Nat} {st : MachineState} (hA : AtDone k rt X σ' lc st) (firstRow : Nat) :
-    Eventually (Host.step) (Goal rt X firstRow) st := by
+    Eventually (step1 Host.exe) (Goal rt X firstRow) st := by
   obtain ⟨hfb, h1, h2, hFmap, hFnw⟩ := h.geo hS
   have hst := h.stackOk
   have hinv := hA.inv

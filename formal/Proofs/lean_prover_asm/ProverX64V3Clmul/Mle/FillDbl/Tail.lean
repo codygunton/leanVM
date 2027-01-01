@@ -278,7 +278,7 @@ variable [Host] {k : Nat} {rk : E} {L : Nat → E} {F O : BitVec 64}
 /-- **A tail of one entry.** -/
 theorem tailA_step (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 160))
     (ht : TailAt 1 rk L F O st) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 22) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 22) ∧
       TailPost 1 rk L F O st st') st := by
   have hwf := ht.wf
   have ha := ht.atoms
@@ -301,7 +301,7 @@ theorem tailA_step (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.
 /-- **A tail of two entries.** -/
 theorem tailB_step (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 160))
     (ht : TailAt 2 rk L F O st) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 22) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 22) ∧
       TailPost 2 rk L F O st st') st := by
   have hwf := ht.wf
   have ha := ht.atoms

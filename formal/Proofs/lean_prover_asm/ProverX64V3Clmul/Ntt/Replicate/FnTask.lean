@@ -70,9 +70,9 @@ theorem ntask_lt (h : X.Pre rt) : ntask X.cap < 2 ^ 64 ∧ ntask X.cap ≤ X.hel
 /-- **`IN_TASK` tested and set, and the split**. -/
 theorem task_spec (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {σ1 : RtState} {st : MachineState}
     (hA : AtTask k rt X σ1 st) {Q : MachineState → Prop}
-    (inline : ∀ st', AtGo 176 k rt X σ1 st' → Eventually (Host.step) Q st')
-    (pool : ∀ st', 2 ≤ X.T → 2 ≤ ntask X.cap → AtGo 68 k rt X σ1 st' → Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st := by
+    (inline : ∀ st', AtGo 176 k rt X σ1 st' → Eventually (step1 Host.exe) Q st')
+    (pool : ∀ st', 2 ≤ X.T → 2 ≤ ntask X.cap → AtGo 68 k rt X σ1 st' → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   obtain ⟨hfb, h1, h2, hFmap, hFnw⟩ := h.geo hS
   unfold NoWrap at hFnw
   set d := st.data.dmem with hd

@@ -99,17 +99,17 @@ theorem steps_step (hp : Placed code c.k) {P : (Nat → BitVec 64) → MachineDa
     (k0 : ∀ st' : MachineState, 134217728 < (stepsSum.eval (cSteps.envAt c.k g st.data)).toNat →
       Match (cSteps.envAt c.k g st.data) wSteps.S0 st'.data →
       SameOutside st.data.dmem st'.data.dmem (InLim (cSteps.envAt c.k g st.data) limS) →
-      st'.pc = Host.addrOf (c.k + cFailA.i) → Eventually (Host.step) R st')
+      st'.pc = Host.addrOf (c.k + cFailA.i) → Eventually (step1 Host.exe) R st')
     (k1 : ∀ st' : MachineState, (stepsSum.eval (cSteps.envAt c.k g st.data)).toNat ≤ 134217728 →
       g 52 = 0#64 → Match (cSteps.envAt c.k g st.data) wSteps.S1 st'.data →
       SameOutside st.data.dmem st'.data.dmem (InLim (cSteps.envAt c.k g st.data) limS) →
-      st'.pc = Host.addrOf (c.k + cCmp.i) → Eventually (Host.step) R st')
+      st'.pc = Host.addrOf (c.k + cCmp.i) → Eventually (step1 Host.exe) R st')
     (k2 : ∀ st1 : MachineState, (stepsSum.eval (cSteps.envAt c.k g st.data)).toNat ≤ 134217728 →
       g 52 ≠ 0#64 → Match (cSteps.envAt c.k g st.data) wSteps.S2 st1.data →
       SameOutside st.data.dmem st1.data.dmem (InLim (cSteps.envAt c.k g st.data) limS) →
       Stop.Ok (cSteps.envAt c.k g st.data) c.k st1 (.call rustAllocLabel 2339) →
-      Eventually (Host.step) R st1) :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st1) :
+    Eventually (step1 Host.exe) R st := by
   set E := cSteps.envAt c.k g st.data
   have hle : ∀ {b : Bool}, (SBool.and (SBool.cmp .ult .W64 stepsSum (.lit 134217728)).not
       (SBool.cmp .eq .W64 stepsSum (.lit 134217728)).not).eval E = b → b = false →
@@ -157,7 +157,7 @@ theorem steps_allocB (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.wa
           Sofar c σ' ((reg st2.data .rax, 8 * (g 52).toNat) :: lv) tb st2.data.dmem) →
       st2.data.df = false →
       P' (gC [] [(.rax, 73)] [] (cSteps.envAt c.k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocB P'
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocB P'
       (gC [] [(.rax, 73)] [] (cSteps.envAt c.k g st.data) st2.data) st2 c.rel) st1 := by
   set E := cSteps.envAt c.k g st.data
   obtain ⟨hrspS, hrdiS, hrsiS⟩ := wSteps_callRegs
@@ -312,16 +312,16 @@ theorem allocB_step (hp : Placed code c.k) {P : (Nat → BitVec 64) → MachineD
     (k16 : ∀ st' : MachineState, 17 ≤ (g 52).toNat → g 73 ≠ 0 →
       Match (cAllocB.envAt c.k g st.data) wAllocB.S1 st'.data →
       SameOutside st.data.dmem st'.data.dmem (InLim (cAllocB.envAt c.k g st.data) []) →
-      st'.pc = Host.addrOf (c.k + cVecB16.i) → Eventually (Host.step) R st')
+      st'.pc = Host.addrOf (c.k + cVecB16.i) → Eventually (step1 Host.exe) R st')
     (k4 : ∀ st' : MachineState, 5 ≤ (g 52).toNat → (g 52).toNat < 17 → g 73 ≠ 0 →
       Match (cAllocB.envAt c.k g st.data) wAllocB.S2 st'.data →
       SameOutside st.data.dmem st'.data.dmem (InLim (cAllocB.envAt c.k g st.data) []) →
-      st'.pc = Host.addrOf (c.k + cVecB4.i) → Eventually (Host.step) R st')
+      st'.pc = Host.addrOf (c.k + cVecB4.i) → Eventually (step1 Host.exe) R st')
     (k1 : ∀ st' : MachineState, (g 52).toNat < 5 → g 73 ≠ 0 →
       Match (cAllocB.envAt c.k g st.data) wAllocB.S3 st'.data →
       SameOutside st.data.dmem st'.data.dmem (InLim (cAllocB.envAt c.k g st.data) []) →
-      st'.pc = Host.addrOf (c.k + cOneB.i) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      st'.pc = Host.addrOf (c.k + cOneB.i) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   set E := cAllocB.envAt c.k g st.data
   have hnz : ∀ {b : Bool},
       (SBool.cmp .eq .W64 (.bin .and .W64 (.var 73) (.var 73)) (.lit 0)).eval E = b →

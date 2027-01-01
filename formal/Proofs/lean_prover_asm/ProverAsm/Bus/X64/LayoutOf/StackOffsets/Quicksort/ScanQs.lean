@@ -315,7 +315,7 @@ theorem q1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
     {ℓ pp i t : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) q1
       (Pq rt σ S m0 q1 (PQ L ℓ m0 sizes xs A cur B e c sp pp i t 1)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) q2
         (Pq rt σ S m0 q2 (PQ L ℓ m0 sizes xs A cur B e c sp pp i t 2)) g st (rtRel σ.own)) ∨ Stp st) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQ1 ⟨trivial, trivial, trivial⟩ ?_
@@ -342,7 +342,7 @@ theorem q2_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
     {ℓ pp i t : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) q2
       (Pq rt σ S m0 q2 (PQ L ℓ m0 sizes xs A cur B e c sp pp i t 2)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) q3
         (Pq rt σ S m0 q3 (PQ L ℓ m0 sizes xs A cur B e c sp pp i t 3)) g st (rtRel σ.own)) ∨ Stp st) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQ2 ⟨trivial, trivial, trivial⟩ ?_
@@ -368,7 +368,7 @@ theorem q3_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
     {ℓ pp i t : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) q3
       (Pq rt σ S m0 q3 (PQ L ℓ m0 sizes xs A cur B e c sp pp i t 3)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) q4
         (Pq rt σ S m0 q4 (PQ L ℓ m0 sizes xs A cur B e c sp pp i t 4)) g st (rtRel σ.own)) ∨ Stp st) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQ3 ⟨trivial, trivial, trivial⟩ ?_

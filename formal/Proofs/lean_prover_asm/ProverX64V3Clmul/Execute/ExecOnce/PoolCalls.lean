@@ -160,7 +160,7 @@ theorem calls_of_entry_pool (Q : MachineData → VecHdr → List Region → Prop
     (henv : ∀ w, SameOutside m.dmem w InTopo →
       ExecuteOncePre (poolVocab W tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 PR rt (S + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (poolVocab W tb cell off σs ms w0 σ H m h.histPre w) rt S σ (HeldMem σ H) program { m with dmem := w })) :
-    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ (w : DataMem) (T : Nat) (hk : VecHdr) (wb : List Region),
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (w : DataMem) (T : Nat) (hk : VecHdr) (wb : List Region),
       ExecuteOncePre (poolVocab W tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 PR rt (S + frameSize) σ (HeldMem σ H) x
           program bl seg { m with dmem := w } ∧
         TopologyAt T w ∧ T < 2 ^ 64 ∧ SameOutside m.dmem w InTopo ∧
@@ -395,7 +395,7 @@ theorem seed_run_pool {wb : List Region} (hpl : Placed code k)
       ExecuteOncePre (poolVocab W tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (poolVocab W tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ InRegions proveImage.fixed q) :
-    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ (w : DataMem) (T : Nat) (r : RtState) (t : Option Hints.GPowHdr)
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (w : DataMem) (T : Nat) (r : RtState) (t : Option Hints.GPowHdr)
       (Hq : BitVec 64 → Prop), SameOutside m.dmem w InTopo ∧ TopologyAt T w ∧
         (poolVocab W tb cell off σs ms w0 σ H m h.histPre w).Sh.At r st.data.dmem Hq ∧
         programBlocks w (reg m .rsi) = programBlocks m.dmem (reg m .rsi) ∧

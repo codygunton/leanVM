@@ -57,7 +57,7 @@ theorem aligned_ok (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2} 
 theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 h343 (HFacts rt σ0 m0 280 []) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 hMal (PMal rt σ0 m0) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 hMal (PMal rt σ0 m0) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨hdf, ⟨h22, h22a⟩, σ, s, hrt, hperm, hnb, ht⟩ := hA.p

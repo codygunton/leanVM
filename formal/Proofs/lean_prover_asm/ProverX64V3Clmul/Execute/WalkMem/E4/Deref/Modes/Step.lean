@@ -31,7 +31,7 @@ theorem modes_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0
     (hA : AtMode c s0 L m0 o1 o2 o3 mode a2 s m) (hlen0 : ∀ j, (s0.mem.links j).length < 2 ^ 59)
     (hlink : MemLinkSpec c.rt c.S) (hext : MemExtendSpec c.rt c.S)
     (hbaby : BabyBlocksPos) (cell2_step : Cell2Ok c) (cell3_step : Cell3Ok c) (hpow : PowOk c) :
-    Eventually (Host.step) (ModesPost c k s0 L m0 o1 mode a2 (s0.r.fp + o3) s.mem)
+    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 (s0.r.fp + o3) s.mem)
       ⟨m, Host.addrOf (k + 4854)⟩ := by
   have H := hA.toRun
   have hlen : ∀ j, (s.mem.links j).length < 2 ^ 59 := fun j ↦ by

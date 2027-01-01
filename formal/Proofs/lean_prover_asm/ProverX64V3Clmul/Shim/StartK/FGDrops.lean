@@ -98,7 +98,7 @@ theorem ins_dropt (h : SHyp c) (hdrop : OptRHintVecDropSpec c.rt c.S) {g : Nat �
     (hm : Match (ins.envAt c.k g s.data) wIns.S0 s1.data)
     (hpc : Stop.Ok (ins.envAt c.k g s.data) c.k s1
       (.call ProverX64V3Clmul.Isa.IsaRHintOption.entryLabel dropt.i)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c dropt (PDropt c) (gOf σIns0_dropt (ins.envAt c.k g s.data)) s2) s1 := by
   obtain ⟨o, names, prog, m, lists, arms, tail, hR, h60, h83, hlead, hF⟩ := hA.p
   have henv : (ins.envAt c.k g s.data).vars = g := rfl

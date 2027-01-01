@@ -74,8 +74,8 @@ theorem c0_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     {F : Prop} {R : MachineState → Prop} (hR : ∀ st, KeepStop F m0 st → R st)
     (hnew : ∀ st1 : MachineState, Match (c0.envAt k (startG m0) st.data) w0.S5 st1.data →
       st1.pc = Kraken.Labels.label! newLabel → retOf st1.data = Host.addrOf (k + 3314) →
-      Eventually (Host.step) R st1) :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st1) :
+    Eventually (step1 Host.exe) R st := by
   have hrs : c0.rs[0]? = some (17, 2896) := rfl
   refine At2.walk (cuts := cuts) (jt := jt) hp hA w0 ⟨trivial, trivial, trivial, trivial, trivial, rfl, trivial⟩ ?_
   obtain ⟨r0, -⟩ := w0_stop_rsp
@@ -115,7 +115,7 @@ theorem new_call {rt' : Runtime} (hw : Weaker rt rt') {F : Prop}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st (rtRel σ0.own))
     (hm : Match (c0.envAt k (startG m0) st.data) w0.S5 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! newLabel) (hret : retOf st1.data = Host.addrOf (k + 3314)) :
-    Eventually (Host.step) (fun st2 => At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cN
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cN
       (PN rt' σ0 T pool wp cell sc lanes m0) (gC σN [] [] (c0.envAt k (startG m0) st.data) st2.data) st2 (rtRel σ0.own)
         ∨ KeepStop F m0 st2)
       st1 := by

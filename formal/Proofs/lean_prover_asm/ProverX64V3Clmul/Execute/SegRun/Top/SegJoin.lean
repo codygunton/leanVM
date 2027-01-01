@@ -59,7 +59,7 @@ def WarmJoin [Host] (Claim : MachineState → Prop) (off S : Nat) (c : Ctx) (s t
     WordAt st.data.dmem (itOf c) 1 0 ∧
     (∃ P l, PoolSite c P σ l tb (bl ++ own) st.data.dmem ∧ PoolHeld c P σ l st.data.dmem ∧ P.tbs 0 = c.σ0.tls 0 ∧ P.cell = c.σ0.tls 0 + addrOf workerIdDtpoffLabel ∧
       P.off = off ∧ P.Sd = S + workerFrame) ∧ (2 ≤ c.threads → ¬ PoolUninit st.data.dmem) ∧
-    Eventually (Host.step) (fun st' ↦ Claim st' ∨ EventsJoined c s t yp p n es ob st') st
+    Eventually (step1 Host.exe) (fun st' ↦ Claim st' ∨ EventsJoined c s t yp p n es ob st') st
 
 /-- **A launch with no pool**, two threads or more. First the setup: to its end (2028) or to a stop of it (`Setup`), which can occur only here. From there the join, of the call
 that starts at the setup's end (`coldCtx`), or a stop of a claim (`Claim`). `IN_TASK` is clear, and the call may write the dispatcher's scratch line `line` and all else that the
@@ -69,9 +69,9 @@ def ColdJoin [Host] (Claim Setup : MachineState → Prop) (off : Nat) (c : Ctx) 
     WordAt st.data.dmem (itOf c) 1 0 ∧
     ∃ (I : Image) (line : BitVec 64 × Nat), ColdSite I c σ (c.σ0.tls 0) off line st.data.dmem ∧ ColdOff I c (c.σ0.tls 0) line tb (bl ++ own) ∧
       (∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q) ∧
-      Eventually (Host.step) (fun warm ↦ Setup warm ∨ ∃ (P : PoolPlace) (σ1 : RtState), c.At 2028 warm ∧
+      Eventually (step1 Host.exe) (fun warm ↦ Setup warm ∨ ∃ (P : PoolPlace) (σ1 : RtState), c.At 2028 warm ∧
         ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
-        Eventually (Host.step) (fun st' ↦ Claim st' ∨ EventsJoined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s t yp p n es ob st') warm) st
+        Eventually (step1 Host.exe) (fun st' ↦ Claim st' ∨ EventsJoined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s t yp p n es ob st') warm) st
 
 /-- **`ColdJoin` with the call and the return of the setup named** (`SegSetupAt`): the pool at the setup's end is the one that this call made, and its address is in `W`. -/
 def ColdJoinCall [Host] (W : BitVec 64 → Prop) (Claim Setup : MachineState → Prop) (off : Nat) (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (st : MachineState) : Prop :=
@@ -81,7 +81,7 @@ def ColdJoinCall [Host] (W : BitVec 64 → Prop) (Claim Setup : MachineState →
       (∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q) ∧
       ∃ Si, NamedCall (fun s' ↦ s'.pc = Kraken.label! poolInitLabel) Setup (fun s' e (g : RtState × BitVec 64 × BitVec 64) ↦ SegSetupAt I c.rt Si σ g.1 (c.σ0.tls 0) off line c.threads g.2.1 g.2.2 s' e)
         (fun o warm ↦ ∃ s' e σ1 p' wp, o = some (s', e, (σ1, p', wp)) ∧ W p' ∧ ∃ P, P.p = p' ∧ P.wp = wp ∧ c.At 2028 warm ∧ ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
-          Eventually (Host.step) (fun st' ↦ Claim st' ∨ EventsJoined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s t yp p n es ob st') warm) st
+          Eventually (step1 Host.exe) (fun st' ↦ Claim st' ∨ EventsJoined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s t yp p n es ob st') warm) st
 
 end
 
@@ -115,8 +115,8 @@ theorem ColdJoinCall.join {W : BitVec 64 → Prop} (h : ColdJoinCall W Claim Set
 theorem ColdJoinCall.after {W : BitVec 64 → Prop} (h : ColdJoinCall W Claim Setup off c s t yp p n st) :
     ∃ (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (ob : BitVec 64), LaunchedAt c s t yp p n es bl own σ tb ob st ∧
       ∃ (I : Image) (line : BitVec 64 × Nat), ColdSite I c σ (c.σ0.tls 0) off line st.data.dmem ∧
-        Eventually (Host.step) (fun warm ↦ Setup warm ∨ ∃ (P : PoolPlace) (σ1 : RtState), W P.p ∧ c.At 2028 warm ∧ ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
-          Eventually (Host.step) (fun st' ↦ Claim st' ∨ EventsJoined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s t yp p n es ob st') warm) st :=
+        Eventually (step1 Host.exe) (fun warm ↦ Setup warm ∨ ∃ (P : PoolPlace) (σ1 : RtState), W P.p ∧ c.At 2028 warm ∧ ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
+          Eventually (step1 Host.exe) (fun st' ↦ Claim st' ∨ EventsJoined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s t yp p n es ob st') warm) st :=
   let ⟨es, bl, own, σ, tb, ob, h1, _, I, line, h3, _, _, _, h⟩ := h
   ⟨es, bl, own, σ, tb, ob, h1, I, line, h3, h.eventually (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ ↦ .inl) fun _ _ _ _ _ ⟨_, _, σ1, _, _, _, hW, P, e, _, h⟩ ↦ .inr ⟨P, σ1, e.symm ▸ hW, h⟩⟩
 

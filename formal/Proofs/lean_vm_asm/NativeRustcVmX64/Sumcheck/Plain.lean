@@ -30,7 +30,7 @@ theorem loop_spec (hp : Placed code k)
     (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     {a : NativeRustcVm.Region} {s : TState} {x : EW} {m0 : MachineData} (hpre : SumcheckPlainPre a s x m0) {i : Nat}
     {m : MachineData} (hi : Inv a s x m0 i m) :
-    Eventually (Host.step) (Goal a s x m0 k) ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b2Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s x m0 k) ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b2Offset)⟩ := by
   refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b2Offset) ∧
       ∃ i, nP m0 - i = n ∧ Inv a s x m0 i st.data) (fun n st ⟨hpc, i, hn, hi⟩ ↦ ?_)
     ⟨rfl, i, rfl, hi⟩
@@ -59,7 +59,7 @@ theorem sumcheckPlain_spec (hp : Placed code k)
   intro m0 hpre
   rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b0Offset) from hp.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entry_at]
   have fin : ∀ st : MachineState, Goal a s x m0 k st →
-      Eventually (Host.step)
+      Eventually (step1 Host.exe)
         (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
           SumcheckPlainPost a s x m0 st'.data) st := by
     intro st h

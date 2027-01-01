@@ -66,8 +66,8 @@ include C
 theorem Cx.pt {R : MachineState → Prop} (A : AtPt C st)
     (cont : ∀ st', Tail mF rt S σ (memFree hm y) m0 mp (preL hm y) st' →
       st'.data.regs.get64 .rbx = C.a → st'.pc = Host.addrOf (k + b6Offset) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hcapW, -, -, hle, -⟩ := C.ptHdr
   refine A.T.test (b4_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q4_exit ▸ q4.run) (C.wfT A.T 0)
     (C.mT A.T A.rbx 0) rfl q4_mem ⟨q4_rsp.trans tS_rsp.symm, by rw [tS_rsp]; rfl⟩ A.pc
@@ -140,8 +140,8 @@ theorem Cx.v0 {R : MachineState → Prop}
     (pc : st.pc = Host.addrOf (k + b17Offset))
     (cont : ∀ st', Tail mF rt S σ (memFree hm y) m0 mp (preR hm y ++ hm.rd.block 4) st' →
       st'.data.regs.get64 .rbx = C.a → st'.pc = Host.addrOf (k + b19Offset) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have G := C.full.gpow
   refine C.vfree (off := 24) (size := 4) (by decide) (b17_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q17_exit ▸ q17.run)
     qt_mem.1 qt_rsp.1 qt_rbx.1 (by rw [Nat.add_assoc, b17_next]) (b18_in_code.trans C.hp.1 (List.cons_ne_nil _ _))
@@ -155,8 +155,8 @@ theorem Cx.v1 {R : MachineState → Prop}
     (pc : st.pc = Host.addrOf (k + b19Offset))
     (cont : ∀ st', Tail mF rt S σ (memFree hm y) m0 mp (preR hm y ++ hm.rd.block 4 ++ (⟨hm.gh.cap, hm.gh.strides⟩ : VecHdr).block 8) st' →
       st'.data.regs.get64 .rbx = C.a → st'.pc = Host.addrOf (k + b21Offset) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have G := C.full.gpow
   refine C.vfree (off := 48) (size := 8) (by decide) (b19_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q19_exit ▸ q19.run)
     qt_mem.2.1 qt_rsp.2.1 qt_rbx.2.1 (by rw [Nat.add_assoc, b19_next]) (b20_in_code.trans C.hp.1 (List.cons_ne_nil _ _))
@@ -170,8 +170,8 @@ theorem Cx.v2 {R : MachineState → Prop}
     (pc : st.pc = Host.addrOf (k + b21Offset))
     (cont : ∀ st', Tail mF rt S σ (memFree hm y) m0 mp (preR hm y ++ hm.rd.block 4 ++ (⟨hm.gh.cap, hm.gh.strides⟩ : VecHdr).block 8 ++ (⟨BitVec.ofNat 64 y.g.index.slots.size, hm.gh.index.slots⟩ : VecHdr).block 16) st' →
       st'.data.regs.get64 .rbx = C.a → st'.pc = Host.addrOf (k + b23Offset) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have G := C.full.gpow
   refine C.vfree (off := 72) (size := 16) (by decide) (b21_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q21_exit ▸ q21.run)
     qt_mem.2.2.1 qt_rsp.2.2.1 qt_rbx.2.2.1 (by rw [Nat.add_assoc, b21_next])
@@ -186,8 +186,8 @@ theorem Cx.v3 {R : MachineState → Prop}
     (pc : st.pc = Host.addrOf (k + b23Offset))
     (cont : ∀ st', Tail mF rt S σ (memFree hm y) m0 mp (preR hm y ++ hm.rd.block 4 ++ (⟨hm.gh.cap, hm.gh.strides⟩ : VecHdr).block 8 ++ (⟨BitVec.ofNat 64 y.g.index.slots.size, hm.gh.index.slots⟩ : VecHdr).block 16 ++ (⟨BitVec.ofNat 64 y.g.index.slots.size, hm.gh.index.tags⟩ : VecHdr).block 1) st' →
       st'.data.regs.get64 .rbx = C.a → st'.pc = Host.addrOf (k + b25Offset) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have G := C.full.gpow
   refine C.vfree (off := 96) (size := 1) (by decide) (b23_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q23_exit ▸ q23.run)
     qt_mem.2.2.2.1 qt_rsp.2.2.2.1 qt_rbx.2.2.2.1 (by rw [Nat.add_assoc, b23_next])
@@ -203,8 +203,8 @@ theorem Cx.v4 {R : MachineState → Prop}
     (pc : st.pc = Host.addrOf (k + b25Offset))
     (cont : ∀ st', Tail mF rt S σ (memFree hm y) m0 mp (preR hm y ++ hm.rd.block 4 ++ (⟨hm.gh.cap, hm.gh.strides⟩ : VecHdr).block 8 ++ (⟨BitVec.ofNat 64 y.g.index.slots.size, hm.gh.index.slots⟩ : VecHdr).block 16 ++ (⟨BitVec.ofNat 64 y.g.index.slots.size, hm.gh.index.tags⟩ : VecHdr).block 1 ++ (⟨BitVec.ofNat 64 y.g.coarse.slots.size, hm.gh.coarse.slots⟩ : VecHdr).block 16) st' →
       st'.data.regs.get64 .rbx = C.a → st'.pc = Host.addrOf (k + b27Offset) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have G := C.full.gpow
   refine C.vfree (off := 128) (size := 16) (by decide) (b25_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q25_exit ▸ q25.run)
     qt_mem.2.2.2.2.1 qt_rsp.2.2.2.2.1 qt_rbx.2.2.2.2.1 (by rw [Nat.add_assoc, b25_next])
@@ -221,7 +221,7 @@ theorem Cx.fin
       (⟨BitVec.ofNat 64 y.g.index.slots.size, hm.gh.index.tags⟩ : VecHdr).block 1 ++
       (⟨BitVec.ofNat 64 y.g.coarse.slots.size, hm.gh.coarse.slots⟩ : VecHdr).block 16) st)
     (rbx : st.data.regs.get64 .rbx = C.a) (pc : st.pc = Host.addrOf (k + b27Offset)) :
-    Eventually (Host.step) (Done mF rt S σ (memFree hm y) m0) st := by
+    Eventually (step1 Host.exe) (Done mF rt S σ (memFree hm y) m0) st := by
   obtain ⟨h1, h2, l1, l2, hc⟩ := C.idx
   have G := C.full.gpow
   have hv : VecHdrAt m0.dmem (C.a + BitVec.ofNat 64 152) ⟨BitVec.ofNat 64 y.g.coarse.slots.size, hm.gh.coarse.tags⟩
@@ -326,7 +326,7 @@ theorem mem_spec (hp : Placed code k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
       (BitVec.ofNat 64 (wordOf m0.dmem (reg m0 .rdi + BitVec.ofNat 64 16) 8))) (BitVec.ofNat 64 0) = _
     rw [hlenW.2, and_self_eq0, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hplt]
   -- From `b4` on.
-  have rest : ∀ st', AtPt C st' → Eventually (Host.step) (Done mF rt S σ (memFree hm y) m0) st' :=
+  have rest : ∀ st', AtPt C st' → Eventually (step1 Host.exe) (Done mF rt S σ (memFree hm y) m0) st' :=
     fun st4 A ↦ C.pt A fun st6 T6 r6 p6 ↦ C.links T6 r6 p6 fun st17 T17 r17 p17 ↦
       C.v0 T17 r17 p17 fun s1 T1 r1 p1 ↦ C.v1 T1 r1 p1 fun s2 T2 r2 p2 ↦ C.v2 T2 r2 p2 fun s3 T3 r3 p3 ↦
         C.v3 T3 r3 p3 fun s4 T4 r4 p4 ↦ C.v4 T4 r4 p4 fun st27 T27 r27 p27 ↦ C.fin T27 r27 p27

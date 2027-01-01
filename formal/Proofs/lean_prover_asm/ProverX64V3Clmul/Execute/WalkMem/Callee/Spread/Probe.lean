@@ -175,7 +175,7 @@ theorem bit_loop (hp : Placed code k) {F ma vp ctrl : BitVec 64} {t : RawTable (
       Same st0 st.data → reg st.data .rcx = BitVec.ofNat 64 pos → reg st.data .rdi = D →
       reg st.data .r10 = BitVec.ofNat 64 R → R ≠ 0 → R < 2 ^ 16 → BitInv t c pos R j0 →
       GrpIn (st.data.zmms.get512 .mm1) t pos →
-      Eventually (Host.step) (fun st' ↦
+      Eventually (step1 Host.exe) (fun st' ↦
         (∃ j, (List.range 16).find? (t.hit c pos) = some j ∧
           Hit k ctrl st0 ((pos + j) &&& t.mask) st') ∨
         ((List.range 16).find? (t.hit c pos) = none ∧
@@ -351,7 +351,7 @@ theorem group_loop (hp : Placed code k) {F ma vp ctrl : BitVec 64} {t : RawTable
       Same st0 st.data → (reg st.data .rcx).toNat &&& t.mask = pos →
       (reg st.data .rdi).toNat = stride % 2 ^ 64 →
       (∃ n < fuel, HasEmpty t (stepPos t.mask n pos stride)) →
-      Eventually (Host.step) (fun st' ↦
+      Eventually (step1 Host.exe) (fun st' ↦
         (∃ i, t.probe c fuel pos stride = some i ∧ Hit k ctrl st0 i st') ∨
         (t.probe c fuel pos stride = none ∧ Miss k st0 st')) st
   | 0, _, _, _, _, _, _, _, ⟨_, h, _⟩ => absurd h (Nat.not_lt_zero _)
@@ -403,7 +403,7 @@ theorem group_loop (hp : Placed code k) {F ma vp ctrl : BitVec 64} {t : RawTable
         (List.range 16).find? (t.hit c pos) = none → ¬ HasEmpty t pos →
         reg st'.data .rcx = 16#64 + (reg st.data .rdi + BitVec.ofNat 64 pos) →
         reg st'.data .rdi = 16#64 + reg st.data .rdi →
-        Eventually (Host.step) (fun st' ↦
+        Eventually (step1 Host.exe) (fun st' ↦
           (∃ i, t.probe c (fuel + 1) pos stride = some i ∧ Hit k ctrl st0 i st') ∨
           (t.probe c (fuel + 1) pos stride = none ∧ Miss k st0 st')) st' := by
       intro st' hpc' hs' hf hne hrcx' hrdi'

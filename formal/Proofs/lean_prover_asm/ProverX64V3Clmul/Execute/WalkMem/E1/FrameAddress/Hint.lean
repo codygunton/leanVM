@@ -84,7 +84,7 @@ theorem note_end (hpl : Placed ExecuteMem.code k) (hN : MemNoteSpec c.rt c.S) {s
     (hpc : st.pc = Host.addrOf (k + 427)) {K : Nat} (hK : K < maxCells)
     (hT : E1.TagAt noteF c s1.hm.gh s1.mem.g K st.data) (hcov : s1.mem.g.covers K = true)
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 K) :
-    Eventually (Host.step) (EndAt c k s L m (.ok (s1.mem.gNote K))) st := by
+    Eventually (step1 Host.exe) (EndAt c k s L m (.ok (s1.mem.gNote K))) st := by
   have hK32 : K < 2 ^ 32 := by unfold maxCells at hK; omega
   refine E1.note_step hpl noteF_walks h (fun _ hx ↦ absurd hx List.not_mem_nil) hpc hT hcov
     (Nat.lt_trans hK maxCells_lt) (fun {m'} {_ _ _} _ hk ↦ ?_) hN (fun st hs ↦ .done _ (.inr hs))
@@ -103,7 +103,7 @@ theorem prod_step (hpl : Placed ExecuteMem.code k) (hN : MemNoteSpec c.rt c.S)
     (hK : K < maxCells) (hcov : s1.mem.g.covers K = true)
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 K) (hr15 : reg st.data .r15 = BitVec.ofNat 64 (K / 64))
     (hrbp : reg st.data .rbp = c.ma) :
-    Eventually (Host.step) (EndAt c k s L m (.ok (s1.mem.gNote K))) st := by
+    Eventually (step1 Host.exe) (EndAt c k s L m (.ok (s1.mem.gNote K))) st := by
   have hK32 : K < 2 ^ 32 := by unfold maxCells at hK; omega
   have hon := h.on
   have hco := hon.held.co
@@ -151,7 +151,7 @@ theorem ext_step (hpl : Placed ExecuteMem.code k) (hX : MemExtendSpec c.rt c.S)
     (hpc : st.pc = Host.addrOf (k + 3095)) {K : Nat} (hK : K < maxCells)
     (hnc : s1.mem.g.strides.size ≤ K / 64) (hrdx : reg st.data .rdx = BitVec.ofNat 64 K)
     (hr15 : reg st.data .r15 = BitVec.ofNat 64 (K / 64)) :
-    Eventually (Host.step) (EndAt c k s L m (.ok (s1.mem.gNote K))) st := by
+    Eventually (step1 Host.exe) (EndAt c k s L m (.ok (s1.mem.gNote K))) st := by
   obtain ⟨hcw, hrdi, hrsi, hrbx⟩ := ext_leaf
   refine h.extend hpl (kr := [.r15]) (by decide) (fun _ hx ↦ absurd hx List.not_mem_nil) hcw hpc hX
     hrdi hrsi (K := K) (Nat.lt_of_lt_of_le hK ProverAsm.Model.Execute.maxCells_le_maxIndex) hrdx
@@ -175,7 +175,7 @@ theorem ext_step (hpl : Placed ExecuteMem.code k) (hX : MemExtendSpec c.rt c.S)
 theorem fa_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.rt c.S)
     (hX : MemExtendSpec c.rt c.S) (hN : MemNoteSpec c.rt c.S)
     (H : HintPre c s L i n hp sp (.frameAddress o) sid m) :
-    Eventually (Host.step) (EndAt c k s L m
+    Eventually (step1 Host.exe) (EndAt c k s L m
       (if s.r.fp + o < maxCells then .ok (s.mem.gNote (s.r.fp + o)) else .error .outOfMemory))
       ⟨m, Host.addrOf (k + 374)⟩ := by
   have hval : WordAt m.dmem (hintAt hp i + 4#64) 4 o := H.hint.1

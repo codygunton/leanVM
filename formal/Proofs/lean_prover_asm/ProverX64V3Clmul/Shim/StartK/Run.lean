@@ -274,8 +274,8 @@ def σH4 : List (Nat × Sym) :=
 /-- **`head4` to `tw`**: the count starts at the first record. -/
 theorem head4_step (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     {g : Nat → BitVec 64}
-    (kTw : ∀ g' s, AtS c tw (PTw c) g' s → g' 61 = g 61 → Eventually (Host.step) Q s)
-    {s : MachineState} (hA : AtS c head4 (PHead4 c) g s) : Eventually (Host.step) Q s := by
+    (kTw : ∀ g' s, AtS c tw (PTw c) g' s → g' 61 = g 61 → Eventually (step1 Host.exe) Q s)
+    {s : MachineState} (hA : AtS c head4 (PHead4 c) g s) : Eventually (step1 Host.exe) Q s := by
   obtain ⟨o, names, prog, m, lists, arms, rest, hlead, hF, hR, hne, h60⟩ := hA.p
   obtain ⟨⟨i, hrest, h61⟩, hcp, hgt⟩ := hR
   obtain ⟨hlen, h32⟩ := rest_facts h hrest hne
@@ -363,9 +363,9 @@ theorem tw_step (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
           ((SBool.cmp .eq .W64 (.load 6 0 8) (.var 62)).not, false)] ∧
         Stop.Ok (tw.envAt c.k g s.data) c.k s1
           (.call "_RINvCs4d0hOShpCcT_17leanvm_prover_pin8vec_withNtCsd8h9mZOP97a_3isa5RHintEB2_" 365)) →
-      Eventually (Host.step) Q s1)
+      Eventually (step1 Host.exe) Q s1)
     (n : Nat) (s : MachineState) (hI : ∃ g, AtS c tw (PTw c) g s ∧ twLeft g = n ∧ g 61 = x) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s' ↦ Q s' ∨ ∃ n' < n, ∃ g, AtS c tw (PTw c) g s' ∧ twLeft g = n' ∧ g 61 = x) s := by
   obtain ⟨g, hA, rfl, hx⟩ := hI
   obtain ⟨o, names, prog, m, lists, arms, rest, hlead, hF, hR, hne, h60, h62, h63, h64, h66, h65,
@@ -493,9 +493,9 @@ theorem tw_loop (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
           ((SBool.cmp .eq .W64 (.load 6 0 8) (.var 62)).not, false)] ∧
         Stop.Ok (tw.envAt c.k g s.data) c.k s1
           (.call "_RINvCs4d0hOShpCcT_17leanvm_prover_pin8vec_withNtCsd8h9mZOP97a_3isa5RHintEB2_" 365)) →
-      Eventually (Host.step) Q s1)
+      Eventually (step1 Host.exe) Q s1)
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c tw (PTw c) g s) (hx : g 61 = x) :
-    Eventually (Host.step) Q s :=
+    Eventually (step1 Host.exe) Q s :=
   NativeRustcX64.Sym.loop (fun n s ↦ ∃ g, AtS c tw (PTw c) g s ∧ twLeft g = n ∧ g 61 = x)
     (tw_step h hp kVw) ⟨g, hA, rfl, hx⟩
 

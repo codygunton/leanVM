@@ -191,8 +191,8 @@ include hp hpre hL
 
 /-- **From `predict`'s end** (989): iteration 1's cursors dropped. -/
 theorem pe_step (hM : PredM c X) (hfree : FreeSpec c.rt (c.S + walkFrame)) (h : AtE c X pe a σ g st)
-    (k : ∀ σ' g' st', AtQ c X sq a σ' g' st' → PS c X g' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (k : ∀ σ' g' st', AtQ c X sq a σ' g' st' → PS c X g' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have h' := h.held.ret 1049 ps_free.1
   have e : predOwn X g = ((⟨g 108, g 109⟩ : VecHdr).block 8 ++ (⟨g 141, g 140⟩ : VecHdr).block 8 ++
       (⟨g 150, g 151⟩ : VecHdr).block 48) ++ ((hdA g).block 8 ++ [(g 90, 32 * X.f1.length)]) := rfl
@@ -244,8 +244,8 @@ theorem AtQ.topo {A : Cut2} (h : AtQ c X A a σ g st) (hra : A.rs = baseRs) : �
 
 /-- **The prediction put together** (1051 to 1086). -/
 theorem sq_step (hM : PredM c X) (h : AtQ c X sq a σ g st) (hS : PS c X g)
-    (k : ∀ g' st', AtQ c X sv' a σ g' st' → PW c X g' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (k : ∀ g' st', AtQ c X sv' a σ g' st' → PW c X g' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have h' : AtQ c X sq' a σ g st := ⟨h.held.ret 1677 ps_free.2, h.fin⟩
   have hsz := (h.held.core.pre hpre hL).streams_le
   have hne : (SBool.cmp .eq .W64 (.var 108) (.lit 18446744073709551615)).eval (sq'.envAt c.k g st.data) = false := by
@@ -450,7 +450,7 @@ theorem dr_step (hM : PredM c X) (hfree : FreeSpec c.rt (c.S + walkFrame)) (h : 
     (hm : Match (sv'.envAt c.k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (c.k + 1545))
     (hq : qualifies (X.pred c a) X.n X.y.2.1.nextFree ((X.at1 c).nextFree - X.y.2.1.nextFree)
       (segmentCount X.n c.threads) (execDriver (T := GPow) c.plan).maxCells = false) :
-    Eventually (Host.step) (Quit c X.y X.u X.es' X.bl X.tb) st' := by
+    Eventually (step1 Host.exe) (Quit c X.y X.u X.es' X.bl X.tb) st' := by
   have hx := hM.unq h.fin.args hq
   obtain ⟨hc, hE⟩ := hM.back hx
   refine Eventually.mono ?_ fun _ h ↦ ⟨hx, h⟩
@@ -493,7 +493,7 @@ theorem dr_step (hM : PredM c X) (hfree : FreeSpec c.rt (c.S + walkFrame)) (h : 
 /-- **The qualification** (1086): `Checks 3`, or the loop's head. -/
 theorem sv_step (hM : PredM c X) (hfree : FreeSpec c.rt (c.S + walkFrame)) (h : AtQ c X sv' a σ g st) (hW : PW c X g)
     (kc : ∀ p own σ' st', Checks c 3 X.s X.y X.u p X.n X.es' X.bl own σ' X.tb st' → R st')
-    (kn : ∀ st', Quit c X.y X.u X.es' X.bl X.tb st' → R st') : Eventually (Host.step) R st := by
+    (kn : ∀ st', Quit c X.y X.u X.es' X.bl X.tb st' → R st') : Eventually (step1 Host.exe) R st := by
   have hG := h.fin.ghosts
   obtain ⟨perf, eff, l0, l8, -, hT, hT64⟩ := h.topo rfl
   have hn := hM.n6 h.held.core.going.go
@@ -519,7 +519,7 @@ theorem sv_step (hM : PredM c X) (hfree : FreeSpec c.rt (c.S + walkFrame)) (h : 
     rfl
   have no : ¬ (qualifies (X.pred c a) X.n X.y.2.1.nextFree ((X.at1 c).nextFree - X.y.2.1.nextFree)
       (segmentCount X.n c.threads) (execDriver (T := GPow) c.plan).maxCells = true) →
-      ∀ (S : SState), drOk S = true → ∀ st', Match E S st'.data → st'.pc = Host.addrOf (c.k + 1545) → Eventually (Host.step) R st' :=
+      ∀ (S : SState), drOk S = true → ∀ st', Match E S st'.data → st'.pc = Host.addrOf (c.k + 1545) → Eventually (step1 Host.exe) R st' :=
     fun hq S hd st' hm hpc ↦ (dr_step hp hpre hL hM hfree h hd hm hpc (Bool.eq_false_iff.mpr hq)).mono kn
   refine At2.walk hp h.held.at2 wESv ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_,
@@ -565,7 +565,7 @@ theorem sv_step (hM : PredM c X) (hfree : FreeSpec c.rt (c.S + walkFrame)) (h : 
 /-- **From `predict`'s end** (989) to `Checks 3` or the loop's head. -/
 theorem end_step (hM : PredM c X) (hfree : FreeSpec c.rt (c.S + walkFrame)) (h : AtE c X pe a σ g st)
     (kc : ∀ p own σ' st', Checks c 3 X.s X.y X.u p X.n X.es' X.bl own σ' X.tb st' → R st')
-    (kn : ∀ st', Quit c X.y X.u X.es' X.bl X.tb st' → R st') : Eventually (Host.step) R st :=
+    (kn : ∀ st', Quit c X.y X.u X.es' X.bl X.tb st' → R st') : Eventually (step1 Host.exe) R st :=
   pe_step hp hpre hL hM hfree h fun _ _ _ h1 hS ↦ sq_step hp hpre hL hM h1 hS fun _ _ h2 hW ↦
     sv_step hp hpre hL hM hfree h2 hW kc kn
 

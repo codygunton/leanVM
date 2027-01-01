@@ -328,7 +328,7 @@ theorem started_return (hc : c = b.watch H Q) (he : EntryBase b x R) (K : HoldEn
     (hL : ∀ q, InRegions H.L q → ¬ R q ∧ ¬ InRange b.jt 20 q ∧ ¬ InRange b.hjt 64 q) (hla : LiveApart b.σ₀ b.m0.dmem) (hQ : ∀ l, Q l → (∀ c ∈ b.σ₀.live, c ∈ l) ∧ NewOrOld b l)
     (hfree : FreeSpec b.rt b.S) (hdrop : ProgramDropSpec PR (b.hide H).rt b.S)
     {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
-    Eventually (Host.step) (fun st ↦ (AtCpuProve H Q PR b x st ∧ fieldOf s.data.dmem c.res 0 ≠ 2 ^ 64 - 1) ∨ EndHeld C b H x st) s := by
+    Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve H Q PR b x st ∧ fieldOf s.data.dmem c.res 0 ≠ 2 ^ 64 - 1) ∨ EndHeld C b H x st) s := by
   refine started_ends hc he K hp (E := EndHeld C b H x) (fun hr hB ↦ (entry2_ended (K.hide he hL) (runOk_hide hr) hp (FreeSpec.hide hfree) hdrop
     (bad_hide K he hL hc hQ hB)).mono fun _ ↦ ended_hide K hla) (fun h hn ↦ ⟨h, ?_⟩) hA
   obtain ⟨r', rfl, hr, hX, hh⟩ := rtNow_base K hc hn
@@ -475,7 +475,7 @@ theorem prove_to_return {S : MachineState → Prop} {Trace Block : Type} {PR : P
     (hstart : StartEnds S PR b tb x R) (hpath : addrOf hrkPathError ≠ 0) (hkeys : ∀ p, M p → ¬ InRange (keysCell tb) 24 p)
     (hRm : ∀ p, R p → (b.m0.dmem.get? p).isSome) (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8)) (hfree : FreeSpec b.rt b.S)
     (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProgramDropSpec PR rt b.S) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧ ArgsOk b x ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧ ArgsOk b x ∧
       ∃ σ program bl, StartProgram x program ∧ CpuProvePreGot PR b.rt b.S σ x program bl x.rho st.data ∧
         SharedCall PR tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧ ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
         OffFrame b σ.live ∧ AtSlots b st.data ∧ ProgramApart bl st.data ∧ ExtraKept X b.m0.dmem b.S σ st.data) ∨ S st ∨

@@ -837,7 +837,7 @@ theorem mul_start_of (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
     (hwP : WordAt st.data.dmem (slot C.F 152) 8 (C.Q .mul).P) (hpc : st.pc = Host.addrOf (K0 + b129Offset))
     (hrsp : reg st.data .rsp = C.F) (hdf : st.data.df = false) (hrbx : reg st.data .rbx = C.sf)
     (hr14 : reg st.data .r14 = (C.Q .xor).pp) :
-    Eventually (Host.step) (fun st' ↦ ∃ σL, MulStartAt K0 rt S C m st.data σL l st' ∧ ¬ σL.own C.it) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, MulStartAt K0 rt S C m st.data σL l st' ∧ ¬ σL.own C.it) st := by
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
   have hF : FrameFit S C.F := hP.frameFit
@@ -865,7 +865,7 @@ table's length as `end` and reaches part `0`'s head (`TOut .mul`) or, with no pa
 at the machine `st.data` there, and a runtime state `σL` that does not own `IN_TASK`. No contract is called. -/
 theorem append_mulStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
     (hs : AtXDropped K0 rt S C m st) :
-    Eventually (Host.step) (fun st' ↦ ∃ σL, MulStartAt K0 rt S C m st.data σL C.lines st' ∧ ¬ σL.own C.it) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, MulStartAt K0 rt S C m st.data σL C.lines st' ∧ ¬ σL.own C.it) st := by
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, d95, stE, σ1, d1, σF, -, r, hk, hm, hx, hdst, htask, hpc, hrsp,
@@ -997,7 +997,7 @@ theorem append_mulStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
 
 /-- **The `MUL` table's tasks' loop's start** (x86-64), `append_mulStart_at` without `m0` and `σL`. -/
 theorem append_mulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
-    (hs : AtXDropped K0 rt S C m st) : Eventually (Host.step) (MulStart K0 rt S C m) st :=
+    (hs : AtXDropped K0 rt S C m st) : Eventually (step1 Host.exe) (MulStart K0 rt S C m) st :=
   (append_mulStart_at hcode h hs).mono fun _ ⟨σL, h', _⟩ ↦ ⟨_, σL, h'⟩
 
 /-- **The `MUL` table's tasks' loop** (x86-64): from `MulStartAt` at `m0` and `σL`, under `grow_one`'s contract, `part_loop` with
@@ -1006,7 +1006,7 @@ entry (`Stp`). -/
 theorem append_mulTasks_at {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState}
     (hs : MulStartAt K0 rt S C m m0 σL l st) :
-    Eventually (Host.step) (fun st' ↦ MulEndAt K0 rt S C m m0 σL l st' ∨ Stp st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ MulEndAt K0 rt S C m m0 σL l st' ∨ Stp st') st := by
   obtain ⟨hy, hcut, hhdr, -, g, hw⟩ := hs
   have fin : ∀ st', TEnd .mul (K0 + b129Offset) rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] (C.Q .mul)
       (C.start .mul) C.it C.sf st' → MulEndAt K0 rt S C m m0 σL l st' := fun st' ht ↦
@@ -1020,7 +1020,7 @@ theorem append_mulTasks_at {Stp : MachineState → Prop} [AllocEnds Stp] (hcode 
 /-- **The `MUL` table's tasks' loop** (x86-64): from `MulStart` to `MulEnd` or a stop entry (`append_mulTasks_at`). -/
 theorem append_mulTasks {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} (hs : MulStart K0 rt S C m st) :
-    Eventually (Host.step) (fun st' ↦ MulEnd K0 rt S C m st' ∨ Stp st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ MulEnd K0 rt S C m st' ∨ Stp st') st :=
   let ⟨m0, σL, hs'⟩ := hs
   (append_mulTasks_at (Stp := Stp) hcode hgrow h hs').mono fun _ h' ↦ h'.imp_left fun h1 ↦ ⟨m0, σL, h1⟩
 

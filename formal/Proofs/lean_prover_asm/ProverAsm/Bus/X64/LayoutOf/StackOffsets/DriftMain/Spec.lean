@@ -41,7 +41,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {sizes xs 
 theorem rd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 4160 ≤ S)
     (hpre : Pre rt S σ0 sizes xs sp c m0)
     (hA : At2 k m0 4160 (Out σ0 S m0) Hp rd (PRd rt σ0 m0 sizes xs) g st (rtRel σ0.own)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 4160 (Out σ0 S m0) Hp x (PX rt σ0 m0 sizes xs) g' st' (rtRel σ0.own)) st := by
   have hS : 4160 ≤ S := by omega
   obtain ⟨hdf, h20, hv, σ, hrt, hscr⟩ := hA.p
@@ -134,7 +134,7 @@ def Done (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) 
 /-- **The return**: `SortPost`. -/
 theorem x_step (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 sizes xs sp c m0)
     (hA : At2 k m0 4160 (Out σ0 S m0) Hp x (PX rt σ0 m0 sizes xs) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Done Stp rt S σ0 sizes xs m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 sizes xs m0) st := by
   obtain ⟨hdf, hv, σ, hrt, hl⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hn := pre_n hpre
@@ -181,10 +181,10 @@ theorem driftsort_run (hst : ∀ st, AllocStop st → Stp st)
     (hSd : Sd + 4160 ≤ S)
     {σ0 : RtState} {sizes xs : List Nat} {sp c : BitVec 64} {m0 : MachineData} (hpre : Pre rt S σ0 sizes xs sp c m0)
     (hcap : 8 * xs.length < 2 ^ 63 ∨ ∀ st, AtStop st → Stp st) :
-    Eventually (Host.step) (Done Stp rt S σ0 sizes xs m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 sizes xs m0) ⟨m0, Host.addrOf k⟩ := by
   have hS : 4160 ≤ S := by omega
   have fromDs : ∀ {g st}, At2 k m0 4160 (Out σ0 S m0) Hp ds (PDs rt σ0 m0 xs) g st (rtRel σ0.own) →
-      Eventually (Host.step) (Done Stp rt S σ0 sizes xs m0) st := fun hA =>
+      Eventually (step1 Host.exe) (Done Stp rt S σ0 sizes xs m0) st := fun hA =>
     Eventually.bind (ds_step hp hdrift hSd hpre hA) fun _ h => h.elim
       (fun ⟨_, hA⟩ => Eventually.bind (rd_step hp hfree hSm hpre hA) fun _ ⟨_, hA⟩ =>
         x_step hp hS hpre hA)

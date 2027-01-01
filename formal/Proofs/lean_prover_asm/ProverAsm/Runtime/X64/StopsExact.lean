@@ -87,8 +87,8 @@ theorem AllocExact.all (h : AllocExact st) (hi : StopsInjAll) : ∀ l ∈ stopEn
 end
 
 /-- **Beside an end statement of a run**: each state of the list `l` that is a failed allocation is exactly that. `l` is the list that `Eventually` gives with the end: some path of steps to it. It is not one given execution, and not a maximal one. -/
-theorem exact_on_path [Host] (hi : StopsInj) {a : MachineState} {E : List MachineState → Prop} (h : Eventually (Host.step) (fun st ↦ ∃ l, ProverX64V3Clmul.DispKit.Steps a l st ∧ E (a :: l)) a) :
-    Eventually (Host.step) (fun st ↦ ∃ l, ProverX64V3Clmul.DispKit.Steps a l st ∧ E (a :: l) ∧ ∀ q ∈ a :: l, AllocAbort q ∨ AllocationStop q ∨ ProverAsm.Runtime.FailStop q → AllocExact q) a :=
+theorem exact_on_path [Host] (hi : StopsInj) {a : MachineState} {E : List MachineState → Prop} (h : Eventually (step1 Host.exe) (fun st ↦ ∃ l, ProverX64V3Clmul.DispKit.Steps a l st ∧ E (a :: l)) a) :
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, ProverX64V3Clmul.DispKit.Steps a l st ∧ E (a :: l) ∧ ∀ q ∈ a :: l, AllocAbort q ∨ AllocationStop q ∨ ProverAsm.Runtime.FailStop q → AllocExact q) a :=
   h.mono fun _ ⟨l, h1, h2⟩ ↦ ⟨l, h1, h2, fun _ _ h ↦ h.elim (allocAbort_exact hi) fun h ↦ h.elim (allocationStop_exact hi) (failStop_exact hi)⟩
 
 /-- **The addresses under one load base**: `base` added to both leaves different addresses different. This is for one part of a process, moved as a whole. It says nothing of two parts that are moved independently, such as the executable and a library. -/

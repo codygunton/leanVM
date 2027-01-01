@@ -52,7 +52,7 @@ variable [Host] {k : Nat}
 private theorem finish (hp : Placed code k) {m : MachineData} {s : MachineState}
     (hS : StackOk m polyEvalStack) (hO : EWResultOk m polyEvalStack)
     (hpc : s.pc = Host.addrOf (k + b3Offset)) (hb : Body m 96 polyEvalStack slots (out m) 24 s.data)
-    (ha : EWAt s.data.dmem (out m) (acc m (len m))) : Eventually (Host.step) (Post m) s := by
+    (ha : EWAt s.data.dmem (out m) (acc m (len m))) : Eventually (step1 Host.exe) (Post m) s := by
   have hF : 96 ≤ polyEvalStack := by decide
   refine exec_at (b3_in_code.trans hp.1 (by simp [b3])) run_b3
     (hb.wf (vars := fun _ ↦ 0) (ret := 0) hS hF) (by intro l h; cases h) hpc hb.mid_match
@@ -76,7 +76,7 @@ private theorem turn (hp : Placed code k)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} {s : MachineState} {t : Nat} (hpre : PolyEvalPre m)
     (hpc : s.pc = Host.addrOf (k + b1Offset)) (hI : Inv m t s.data) :
-    Eventually (Host.step) (fun s' ↦ Post m s' ∨
+    Eventually (step1 Host.exe) (fun s' ↦ Post m s' ∨
       (s'.pc = Host.addrOf (k + b1Offset) ∧ Inv m (t + 1) s'.data)) s := by
   obtain ⟨hS, _, hC, hP, hPoff, hO, hCA, hPA⟩ := hpre
   have hF : 96 + ewMulStack ≤ polyEvalStack := Nat.le_refl _

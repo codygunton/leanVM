@@ -785,7 +785,7 @@ end Start
 /-- A call of a function that may end in `E`. -/
 theorem call_or_end {E : MachineState → Prop} {entry : Int64} {P' : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (h : SpecOrEnd E entry P' Q) {s : MachineState} (hpc : s.pc = entry)
-    (hP : P' s.data) : Eventually (Host.step) (fun st ↦ (st.pc = retOf s.data ∧
+    (hP : P' s.data) : Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s.data ∧
       rspOf st.data = rspOf s.data + 8#64 ∧ Q s.data st.data) ∨ E st) s := by
   obtain ⟨m, pc⟩ := s
   subst hpc
@@ -798,7 +798,7 @@ theorem create_at {E : MachineState → Prop} {K : PthreadKeys} {Sw lib n : Nat}
     (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m) (F : WorkerFacts Sc σ c P tb m) (hi1 : 1 ≤ i)
     (hiT : i < T) (hstack : threadStack Sc Sw ≤ usableStack lib n) {st : MachineState}
     (a : AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l v n σa R st) :
-    Eventually (Host.step) (fun st' ↦ E st' ∨ (st'.pc = Host.addrOf (k + 491) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ (st'.pc = Host.addrOf (k + 491) ∧
       rspOf st'.data = fb m + 8#64 ∧ reg st'.data .r15 = fb m + BitVec.ofNat 64 248 ∧
       A.Init st'.data.dmem (fb m + BitVec.ofNat 64 248) ∧
       (((reg st'.data .rax).setWidth 32 = 0#32 ∧

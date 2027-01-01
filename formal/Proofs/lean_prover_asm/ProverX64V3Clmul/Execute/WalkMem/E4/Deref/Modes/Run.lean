@@ -76,7 +76,7 @@ theorem ModeRun.memCall (h0 : On c s0 L m0) (h : ModeRun c s0 L m0 o1 a2 a3 s m)
     (hWc : ∀ p, Wc p → InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p ∧
       ¬ iterBytes c p ∧ ¬ InRange (c.slot 1264) 8 p ∧ ¬ InRange (c.slot 720) 8 p)
     (hbaby : BabyBlocksPos) {R : MachineState → Prop}
-    (hstop : ∀ st, Stp st → Eventually (Host.step) R st)
+    (hstop : ∀ st, Stp st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) →
       ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option GPowHdr),
       (eb = [] → ModeRun c s0 L m0 o1 a2 a3 { s with σ := σ', mem := x', hm := hm', tb := tb' }
@@ -86,8 +86,8 @@ theorem ModeRun.memCall (h0 : On c s0 L m0) (h : ModeRun c s0 L m0 o1 a2 a3 s m)
       KeepsSlots c m0 st2.data → rt hm' st2.data →
       (∀ p, InRange c.R walkFrame p → ¬ Wc p → st2.data.dmem.get? p = st1.data.dmem.get? p) →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
-      Eventually (Host.step) R st2) :
-    Eventually (Host.step) R st1 := by
+      Eventually (step1 Host.exe) R st2) :
+    Eventually (step1 Host.exe) R st1 := by
   have hnw := h.run.on.frame_noWrap
   have hr1 : WordAt st1.data.dmem (c.slot 720) 8 (s0.mem.read (a1Of s0 o1)).2.1 :=
     h.run.on.slot_kept hwf hm1 hw hro (o := 720) (n := 8) (by decide) (by decide) h720 h.r1
@@ -131,7 +131,7 @@ theorem ModeRun.call {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L 
     (hWc : ∀ p, Wc p → InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p ∧
       ¬ iterBytes c p ∧ ¬ InRange (c.slot 1264) 8 p ∧ ¬ InRange (c.slot 720) 8 p)
     (hbaby : BabyBlocksPos) {R : MachineState → Prop}
-    (hstop : ∀ st, Stp st → Eventually (Host.step) R st)
+    (hstop : ∀ st, Stp st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) →
       ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option GPowHdr),
       (eb = [] → ModeRun c s0 L m0 o1 a2 a3 { s with σ := σ', mem := x', hm := hm', tb := tb' }
@@ -141,8 +141,8 @@ theorem ModeRun.call {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L 
       KeepsSlots c m0 st2.data → rt hm' st2.data →
       (∀ p, InRange c.R walkFrame p → ¬ Wc p → st2.data.dmem.get? p = st.data.dmem.get? p) →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st.data r) →
-      Eventually (Host.step) R st2) :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st2) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hwf, hm⟩ := h.run.on.none_match (Host.addrOf (k + i)).toBitVec
   refine walk_then hpl hw hwf ⟨rfl, trivial⟩ hpc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   simp only [callLeaf, Bool.and_eq_true, beq_iff_eq] at hS

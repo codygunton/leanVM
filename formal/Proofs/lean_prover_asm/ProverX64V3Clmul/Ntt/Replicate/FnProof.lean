@@ -41,7 +41,7 @@ theorem fn_spec (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Ntt.Replicat
     show Smc + 176 ≤ S
     unfold replStack at hSd
     omega
-  have done : ∀ σ' lc st, AtDone k rt X σ' lc st → Eventually (Host.step) (Goal rt X firstRow) st :=
+  have done : ∀ σ' lc st, AtDone k rt X σ' lc st → Eventually (step1 Host.exe) (Goal rt X firstRow) st :=
     fun _ _ _ hD ↦ done_spec hp h hS hD firstRow
   exact entry (X := X) hp h htls hplt hSt fun σ1 st hA ↦
     task_spec hp h hS hA

@@ -406,7 +406,7 @@ private theorem word8 {d : DataMem} {a : BitVec 64} {n : Nat} (h : ∀ i < 16, d
 
 /-- **The start of `TOPOLOGY`'s setup in a process whose heap is full**: the entry of a first call, the conditions on the system for each state of its run, and where the run ends. -/
 theorem topology_start (B : Nat) : ∃ (σ : RtState) (m : MachineData), ColdTopology (wrt B) 0x4000 tbP σ m ∧ SetupSystem ⟨m, Kraken.label! topologyInitLabel⟩ ∧ FewTopology ⟨m, Kraken.label! topologyInitLabel⟩ ∧
-    Eventually (Host.step) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 1#64) ⟨m, Kraken.label! topologyInitLabel⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 1#64) ⟨m, Kraken.label! topologyInitLabel⟩ := by
   have hF : HostFacts Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) := StopLib.hostFactsS
   obtain ⟨h0, hl, hs⟩ := EntryProve.cold_premises hF (S := 0x4000) (Nat.le_refl _)
   have h : ColdAt proveImageAll (wrt B) σ0 tbP _ _ _ := { h0 with run := h0.run }
@@ -469,7 +469,7 @@ theorem topology_start (B : Nat) : ∃ (σ : RtState) (m : MachineData), ColdTop
 
 /-- **All premises of `coldTopology_ends_named` hold together, in a run that stops at its first allocation**, and that run is at `raw_vec::handle_error` then. No premise is left. It is no example of a setup that completes. -/
 theorem topology_premises_stops_early : ∃ (σ : RtState) (m : MachineData), TopologyPremises (againE (wrt 64)) (emptyMount (wrt 64)) 0x4000 0x2000 tbP bumpW σ m ∧
-    Eventually (Host.step) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 1#64) ⟨m, Kraken.label! topologyInitLabel⟩ :=
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 1#64) ⟨m, Kraken.label! topologyInitLabel⟩ :=
   let ⟨σ, m, hc, hs, hf, hr⟩ := topology_start 64
   ⟨σ, m, ⟨StopLib.setupCodeS, setupLibcS 64 0x2000, by decide, topology_ne, hf, (hs.topology m (.refl _)).memory, (hs.topology m (.refl _)).cpus, hc⟩, hr⟩
 

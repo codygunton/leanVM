@@ -100,7 +100,7 @@ theorem row_limbs (hpre : Pre rt S P c σ0 m0) {env : Env} (hkr : KeptR σ0 S m0
 theorem h8_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH h8 (P8 rt σ0 m0 P c) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 112 (Out σ0 S m0) noH l18 (P18 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30 ∧ g' 48 = g 48) st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, j, hLp, hRw, hRB, hSl, hAcc, -⟩ := hA.p
   have hc : Std0 h8 = true := by decide +kernel
@@ -123,7 +123,7 @@ theorem h8_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
 theorem l18_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH l18 (P18 rt σ0 m0 P c) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 112 (Out σ0 S m0) noH l28 (P28 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30 ∧ g' 48 = g 48) st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, j, hLp, hRw, hRB, hSl, hAcc, h0, h1, h2⟩ := hA.p
   have hc : Std0 l18 = true := by decide +kernel
@@ -154,7 +154,7 @@ sum, or that sum written back after the claim's last chunk. -/
 theorem l28_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH l28 (P28 rt σ0 m0 P c) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 112 (Out σ0 S m0) noH h8 (P8 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30 ∧
         (-(g' 48)).toNat + 1 = (-(g 48)).toNat) ∨
       (∃ g', At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ (g' 30).toNat = (g 30).toNat + 1) ∨

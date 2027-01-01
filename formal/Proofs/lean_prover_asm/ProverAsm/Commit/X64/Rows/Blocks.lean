@@ -300,7 +300,7 @@ theorem malloc_held (hC : Ctx 608 S [] σ0 m0) (hSr : Sr + 608 ≤ S) (hmal : Ma
     (hP : ∀ (d2 : MachineData) (g' : Nat → BitVec 64), g' = gC σs [(.rax, j)] [] (c.envAt k g st.data) d2 →
       d2.df = false → SameBlks bs st.data.dmem d2.dmem →
       (g' j = 0 ∧ Blks rt σ0 m0 bs d2 ∨ g' j ≠ 0 ∧ Blks rt σ0 m0 ((g' j, z) :: bs) d2) → P' g' d2) :
-    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) B P' g' st2
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) B P' g' st2
       (rtRel σ0.own)) st1 := by
   have hw := callOk2_within hok
   have hsame1 := hb.keep hC hA hstd hm hw hl hno

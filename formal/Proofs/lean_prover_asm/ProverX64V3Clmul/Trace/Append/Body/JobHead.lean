@@ -112,7 +112,7 @@ theorem job_head (hp : Placed seg k) {S' : SState}
     (hs : AState rt S m0 K X σ hc cp (chunksOf X.E) (chunksOf X.E) st.data.dmem) (hd : DstOk X σ hc cp dp st.data.dmem)
     (hrsp : reg st.data .rsp = X.F) (hdf : st.data.df = false) (hrax : reg st.data .rax = dp)
     (hrc : reg st.data rc = BitVec.ofNat 64 (chunksOf X.E)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧ ∃ dJ : DataMem,
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧ ∃ dJ : DataMem,
       AState rt S m0 K X σ hc cp (chunksOf X.E) (chunksOf X.E) dJ ∧ DstOk X σ hc cp dp dJ ∧
       Kept dJ st'.data.dmem ∧ SameOutside dJ st'.data.dmem (fun q ↦ cJobW o X.F q ∨ callSt X.F S q) ∧
       XWords X.F (chunksOf X.E) dp st'.data.dmem ∧
@@ -193,7 +193,7 @@ theorem job_pub (hp : Placed seg k) {ri : Reg64} {Ls : List Leaf}
     (hn : WordAt st.data.dmem (slot F o) 8 n) (htopo : TopologyAt T st.data.dmem) (hT64 : T < 2 ^ 64)
     (htNw : NoWrap (addrOf topologyLabel) topoBytes) (hitLow : ¬ low F S it)
     (htopoLow : ∀ i < topoBytes, ¬ low F S (addrOf topologyLabel + BitVec.ofNat 64 i)) (hitTopo : ¬ Statics it) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ((st'.pc = Host.addrOf (k + j) ∧ 2 ≤ n ∧ 2 ≤ T) ∨ (st'.pc = Kraken.label! lI ∧ (n < 2 ∨ T < 2))) ∧
       reg st'.data .rsp = F ∧ st'.data.df = false ∧ reg st'.data ri = it ∧ (∀ r ∈ rs, reg st'.data r = reg st.data r) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange it 1) ∧

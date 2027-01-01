@@ -216,7 +216,7 @@ private abbrev Finish (ev : Array (Array EW × Array EW)) (cs : Array ColumnClai
   ∀ st : MachineState, st.pc = Kraken.Labels.label! lEnd → FrameAt m0 st.data →
     (R = .last → (reg st.data .rbp).toNat % 256 = 1) →
     ClaimsWAt st.data.dmem (reg m0 .rsi) (cs ++ (pre ev t (cnt ev t)).toArray) →
-    Eventually (Host.step) (Goal ev cs m0) st
+    Eventually (step1 Host.exe) (Goal ev cs m0) st
 
 private theorem from_count {R : Regs} {t : Nat} {pointPc pointNext bitPc skipPc skipNext callNext : Int64}
     {lLoop lPush lAdv lEnd lFail : Label}
@@ -224,12 +224,12 @@ private theorem from_count {R : Regs} {t : Nat} {pointPc pointNext bitPc skipPc 
     (loop : LoopCode R t lLoop lPush lAdv lEnd lFail bitPc skipPc skipNext callNext)
     (hpush : PushSpec) (hpre : TableColumnClaimsPre ev cs m0) (ht : t < 6)
     (hfail : ∀ st, st.pc = Kraken.Labels.label! lFail → Bd m0 st.data → ¬Fits ev cs →
-      Eventually (Host.step) (Goal ev cs m0) st)
+      Eventually (step1 Host.exe) (Goal ev cs m0) st)
     (hdone : Finish ev cs m0 R t lEnd)
     {st : MachineState} (hcount : CountAt ev m0 R t st.data)
     (hcl : ClaimsWAt st.data.dmem (reg m0 .rsi) (cs ++ (pre ev t 0).toArray))
     (hpc : st.pc = (if cnt ev t = 0 then Kraken.Labels.label! lEnd else pointPc)) :
-    Eventually (Host.step) (Goal ev cs m0) st := by
+    Eventually (step1 Host.exe) (Goal ev cs m0) st := by
   by_cases hn : cnt ev t = 0
   · rw [ite_eq_left hn] at hpc
     exact hdone st hpc hcount.frame (fun h ↦ (hcount.last h).2) (by rw [hn]; exact hcl)
@@ -249,7 +249,7 @@ private theorem next_table {R R' : Regs} {t : Nat} {lStart lLoop lPush lAdv lEnd
     (loop : LoopCode R' (t + 1) lLoop lPush lAdv lEnd lFail bitPc skipPc skipNext callNext)
     (hpush : PushSpec) (hpre : TableColumnClaimsPre ev cs m0) (ht : t + 1 < 6)
     (hfail : ∀ st, st.pc = Kraken.Labels.label! lFail → Bd m0 st.data → ¬Fits ev cs →
-      Eventually (Host.step) (Goal ev cs m0) st)
+      Eventually (step1 Host.exe) (Goal ev cs m0) st)
     (hdone : Finish ev cs m0 R' (t + 1) lEnd) : Finish ev cs m0 R t lStart := by
   intro st hpc hf _ hcl
   refine count_step count hpre ht hpc hf fun st' hc hd hp ↦ ?_
@@ -262,7 +262,7 @@ theorem tableColumnClaims_spec (hp : Placed code k)
     Spec (Kraken.Labels.label! entryLabel) (TableColumnClaimsPre ev cs) (TableColumnClaimsPost ev cs) := by
   intro m0 hpre
   have hfail : ∀ st, st.pc = Kraken.Labels.label! label_35 → Bd m0 st.data → ¬Fits ev cs →
-      Eventually (Host.step) (Goal ev cs m0) st :=
+      Eventually (step1 Host.exe) (Goal ev cs m0) st :=
     fun _ hpc hb hn ↦ fail_step (failure hp) (epilogue hp) hpre hpc hb hn
   have finish5 : Finish ev cs m0 .last 5 label_36 := fun _ hpc hf hal hcl ↦
     done_step (epilogue hp) hpre hpc hf.body (hal rfl) (claims_end (size_ev hpre) hcl)

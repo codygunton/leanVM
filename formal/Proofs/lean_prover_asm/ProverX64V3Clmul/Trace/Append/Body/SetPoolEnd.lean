@@ -88,7 +88,7 @@ theorem set_poolEnd (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m)
       (doneTo .srow (tLayout .set C hv dp cp) 0 (tLayout .set C hv dp cp).n 0 (sview K0 C Sd o).dmem).get? q) ∧
     (∀ {o' : Nat}, 8 ≤ o' → o' + 8 ≤ 160 → ∀ i < 8,
       s'.data.dmem.get? (slot C.F o' + BitVec.ofNat 64 i) = st.data.dmem.get? (slot C.F o' + BitVec.ofNat 64 i)) ∧
-    Eventually (Host.step) (XJEndGC setFC (K0 + b381Offset) C.F C.sf (C.sf + BitVec.ofNat 64 64) hc.ptr C.it
+    Eventually (step1 Host.exe) (XJEndGC setFC (K0 + b381Offset) C.F C.sf (C.sf + BitVec.ofNat 64 64) hc.ptr C.it
       (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) (C.start .set)
       (chunksOf (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0)) s'.data.dmem (C.Q .set).pp) s' := by
   have keepW := fun {q} ↦ set_poolKeep w dd hR (q := q)

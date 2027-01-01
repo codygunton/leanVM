@@ -67,7 +67,7 @@ theorem claim_tail (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
     (hpush : ∀ p, InRange (rspOf m - 48#64) 56 p → ¬ σ.own p ∧ ¬ scratchRet m0 S p ∧
       ¬ InRange A.box 30016 p ∧ ¬ InRange A.buf 3640 p)
     (hpushM : Mapped st.data.dmem (rspOf m - 48#64) 56) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg m r) ∧ st'.data.df = false ∧
       Frame rt σ σ (fun p ↦ scratchRet m0 S p ∨ InRange A.box 30016 p ∨ InRange A.buf 3640 p)

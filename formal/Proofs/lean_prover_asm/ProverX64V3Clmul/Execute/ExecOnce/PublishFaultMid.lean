@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Shim.ExecuteWith (OnceLeft once_called second_called_fact)
 /-- **Directive 23 at `p` for a run that fails with `e`**, in the call of `cpu::prove` at `m0`: `execute_with` returned with the error, and from there each run comes to `cpu::prove`'s return with it. -/
 @[expose] public def FaultAt23 [Host] (Block : Type) (k : Nat) (V : ExecVocab) (rt : Runtime) (S : Nat) (σ0 : RtState) (H0 : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (e : ExecError)
     (m0 : MachineData) (p : MachineState) : Prop :=
-  p.pc = Host.addrOf (k + 23) ∧ Eventually (Host.step) (Handoff.CpuFaultReturn Block V rt S σ0 H0 x program e m0) p
+  p.pc = Host.addrOf (k + 23) ∧ Eventually (step1 Host.exe) (Handoff.CpuFaultReturn Block V rt S σ0 H0 x program e m0) p
 
 public section
 
@@ -41,17 +41,17 @@ theorem publish_fault_mid [ProverAsm.Model.End.Repr.CallShape] [Host] {tp : Bool
     -- A representation of the witness that the calls of `execute_once` get.
     {PR : ProgramRepr} (hpre0 : CpuProvePreGot PR rt S σ0 x program bl x.rho m0) (hin0 : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0)
     (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun c ↦ (∃ w, ProverX64V3Clmul.Shim.CpuProve.AtWith k m0 w ∧ ProverX64V3Clmul.Shim.ExecuteWith.AtFirstOnce k' w.data c) ∧
+    Eventually (step1 Host.exe) (fun c ↦ (∃ w, ProverX64V3Clmul.Shim.CpuProve.AtWith k m0 w ∧ ProverX64V3Clmul.Shim.ExecuteWith.AtFirstOnce k' w.data c) ∧
       ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (PR.only (· = program)) rt So σ0 H0 x program bl true c.data ∧
       ∀ r : MachineState, r.pc = retOf c.data → rspOf r.data = rspOf c.data + 8#64 →
         ∀ σ1 H1, OnceLeft ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (faultRun e) (faultRepr Block) rt So σ0 H0 program true c.data r.data σ1 H1 → (fieldOf r.data.dmem (reg c.data .rdi) 0 ≠ 2 ^ 64 - 1 → Q r.data.dmem) →
-        Eventually (Host.step) (fun c2 ↦
+        Eventually (step1 Host.exe) (fun c2 ↦
           (fieldOf r.data.dmem (reg c.data .rdi) 0 ≠ 2 ^ 64 - 1 ∧ FaultAt23 Block k Vr rt S σ0 H0 x program e m0 c2) ∨
           fieldOf r.data.dmem (reg c.data .rdi) 0 = 2 ^ 64 - 1 ∧ c2.pc = Kraken.label! executeOnceLabel ∧
             ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (PR.only (· = program)) rt So σ1 H1 x program bl false c2.data ∧
             ∀ r2 : MachineState, r2.pc = retOf c2.data → rspOf r2.data = rspOf c2.data + 8#64 →
               ExecuteOncePost ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (faultRun e) (faultRepr Block) rt So σ1 H1 program false c2.data r2.data → Q r2.data.dmem →
-              Eventually (Host.step) (FaultAt23 Block k Vr rt S σ0 H0 x program e m0) r2) r)
+              Eventually (step1 Host.exe) (FaultAt23 Block k Vr rt S σ0 H0 x program e m0) r2) r)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   have hpre : CpuProvePreGot (PR.only (· = program)) rt S σ0 x program bl x.rho m0 := by
     obtain ⟨g1, g2, g3, g4⟩ := hpre0
@@ -115,7 +115,7 @@ theorem publish_fault_at23 [ProverAsm.Model.End.Repr.CallShape] [Host] {tp : Boo
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (h : PublishStart rt tb off S x program bl x.rho σ0 H0 m0)
     (hsh : SharedCall ProverAsm.Model.End.Repr.callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hT : tp = true → ∃ T, TopologyAt T m0.dmem) (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S)
     (hone : ExecuteOnceFact Stp ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) Q (ProverAsm.Model.End.Repr.callRepr.only (· = program)) (faultRun e) (faultRepr Block) rt So x (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0) :
-    Eventually (Host.step) (fun p ↦ FaultAt23 Block k Vr rt S σ0 H0 x program e m0 p ∨ Stp p) ⟨m0, Kraken.label! cpuProveLabel⟩ := by
+    Eventually (step1 Host.exe) (fun p ↦ FaultAt23 Block k Vr rt S σ0 H0 x program e m0 p ∨ Stp p) ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   refine (publish_fault_mid (tp := tp) (Block := Block) (e := e) hQ hV hp hpw h hsh hT h.pre h.inputs hmc hfree hSo hS).bind fun c ⟨⟨_, _, c1⟩, c2, hgo⟩ ↦ ?_
   obtain ⟨m, pc⟩ := c
   obtain rfl : pc = Kraken.label! executeOnceLabel := c1.pc

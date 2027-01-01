@@ -43,12 +43,12 @@ and `WitnessKept`, for the witness `w` that the model builds from `a`. A run fro
 def WitnessCuts [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input) (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs)
     (m : MachineData) (cut : MachineState) : Prop :=
   BuildStopOf Ep rt k tb tlsOff m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧
-    Eventually (Host.step) (fun joined ↦ BuildStopOf Ep rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
-      Eventually (Host.step) (fun stop ↦ BuildStopOf Ep rt k tb tlsOff m stop ∨ (stop.pc = Host.addrOf (k + 2656) ∧ ∃ σb T pool wp sc chunk w, 0 < chunk ∧
+    Eventually (step1 Host.exe) (fun joined ↦ BuildStopOf Ep rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
+      Eventually (step1 Host.exe) (fun stop ↦ BuildStopOf Ep rt k tb tlsOff m stop ∨ (stop.pc = Host.addrOf (k + 2656) ∧ ∃ σb T pool wp sc chunk w, 0 < chunk ∧
         ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w ∧
         PacketAt rt S σb tb tlsOff x pi a hold (traceBlocks stop.data.dmem (proveBuildLoc.trace m)) m cut.data T pool wp sc w stop.data ∧
         (∃ t, KeptState σb tb tlsOff (WarmMem σb T pool wp sc (tb + addrOf workerIdDtpoffLabel) stop.data.dmem) t stop.data) ∧ WitnessKept a w stop.data ∧
-        Eventually (Host.step) (fun ret ↦ AllocationStop ret ∨ (ret.pc = Host.addrOf (k + 2658) ∧ ∃ σd,
+        Eventually (step1 Host.exe) (fun ret ↦ AllocationStop ret ∨ (ret.pc = Host.addrOf (k + 2658) ∧ ∃ σd,
           PacketAt rt S σd tb tlsOff x pi a hold [] m cut.data T pool wp sc w ret.data ∧
           (∃ t, KeptState σd tb tlsOff (WarmMem σd T pool wp sc (tb + addrOf workerIdDtpoffLabel) ret.data.dmem) t ret.data) ∧ WitnessKept a w ret.data)) stop)) joined)) cut)
 
@@ -112,7 +112,7 @@ theorem prove_witness_kept
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (WitnessEnd C₀ b tb cell off cd S (callMem tb M t) x Rp) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (WitnessEnd C₀ b tb cell off cd S (callMem tb M t) x Rp) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_published hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ h ↦ by
     cases h with
     | build at_ loaded serial pages gives runs entry tables run =>

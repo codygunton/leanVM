@@ -50,7 +50,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 theorem hMal_step (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 hMal (PMal rt σ0 m0) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 hSet (PSet rt σ0 m0) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 hSet (PSet rt σ0 m0) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨h24, h25, hcase⟩ := hA.p
@@ -201,7 +201,7 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 206
 /-- **From `hSet` to `h347`**: the padding's last element, 312 bytes into the block, region 7. -/
 theorem hSet_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 hSet (PSet rt σ0 m0) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 h347 (P347 rt σ0 m0) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 h347 (P347 rt σ0 m0) g' st') st := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨h24, h25, hn0, h8, ⟨hdf, ⟨h22, h22a⟩, σ, s, hrt, hperm, hnb, ht⟩, hby⟩ := hA.p
   have hstd : Std0 hSet = true := by decide

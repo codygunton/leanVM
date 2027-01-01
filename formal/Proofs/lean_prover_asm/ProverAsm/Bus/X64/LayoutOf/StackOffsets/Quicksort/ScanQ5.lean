@@ -116,7 +116,7 @@ theorem q5_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S -
     {ℓ pp i t : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) q5
       (Pq rt σ S m0 q5 (PQ5 L ℓ m0 sizes xs A cur B e c sp pp i t)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) b0
         (Pq rt σ S m0 b0 (PB0 L ℓ m0 sizes xs A cur B e c sp pp (i + 1) t)) g st (rtRel σ.own)) ∨
       (t = pp ∧ ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) pv
@@ -287,7 +287,7 @@ theorem pv_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S -
     {ℓ pp : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) pv
       (Pq rt σ S m0 pv (PPV L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) a0
         (Pq rt σ S m0 a0 (PA0 L ℓ m0 sizes xs A cur B e c sp pp (pp + 1) cur.length)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) b0

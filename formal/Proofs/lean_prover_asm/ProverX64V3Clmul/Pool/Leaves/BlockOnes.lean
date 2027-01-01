@@ -89,7 +89,7 @@ theorem z0_lt' (hx : Ok x) {t ci : Nat} (htl : t < x.y.tasks.length) (hci : ci <
 /-- **After the products of sixteen**: the fours' padding, then `ones4`. -/
 theorem prod2_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH prod2 (Pp2 x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k x.m0 fsz x.Out NoH ones4 (Po4 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') st := by
   obtain ⟨ci, j, ⟨hC, hrt, hdf, hlv, h1, h4, h16⟩, ⟨f40, f41, f44, f46⟩⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
@@ -214,7 +214,7 @@ theorem ones16_labels : ∀ p ∈ ones16.labels, pad16.labels.lookup p.1 = some 
 /-- **After the fours' padding**: the sixteens' padding, then `ones16`. -/
 theorem ones16_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH ones4 (Po4 x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k x.m0 fsz x.Out NoH ones16 (Po16 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') st := by
   obtain ⟨ci, j, ⟨hC, hrt, hdf, hlv, h1, h4, h16⟩, ⟨f40, f41, f44, f46⟩⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h

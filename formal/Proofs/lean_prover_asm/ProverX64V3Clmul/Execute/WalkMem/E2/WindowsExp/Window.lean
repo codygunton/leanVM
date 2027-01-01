@@ -173,14 +173,14 @@ theorem bits_run (hpl : Placed ExecuteMem.code k) {value : Nat} {dest : LeanVM.P
     (hWh : W.h = hintAt hp i) (hw64 : W.width ≤ 64) {t : Nat} (ht : t < W.count)
     (hend : W.start + W.width * W.count ≤ 192) :
     ∀ j st, AtBits c k s L m W t j st →
-      Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ AtWin c k s L m W t st') st := by
+      Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ AtWin c k s L m W t st') st := by
   have hF : windowsExpFields m.dmem (hintAt hp i) value dest W.pos W.start W.width W.count :=
     H.hint.1
   have hpLt : W.pos < 2 ^ 32 := by have := lt_of_wordAt hF.2.1; simpa using this
   have hmono : W.width * t + W.width ≤ W.width * W.count := by
     rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ ht
   suffices hsuf : ∀ d j st, W.width - j = d → AtBits c k s L m W t j st →
-      Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ AtWin c k s L m W t st') st from
+      Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ AtWin c k s L m W t st') st from
     fun j st ↦ hsuf _ j st rfl
   intro d
   induction d using Nat.strong_induction_on with

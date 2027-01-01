@@ -64,7 +64,7 @@ theorem finish {m0 : MachineData} {sp : SpongeW} (hst : StackOk m0 0)
     (hn : sp.pending.size = n) (hE : EndOk n E) {st : MachineState}
     (hm : Match (envOf m0) E st.data) {next : Int64}
     (hpc : PcOk (envOf m0) (.ret (.load 0 0 8)) next st) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ DuplexInputPost sp m0 st'.data) st := by
   subst hn
   obtain ⟨hlanes, hw, hepi⟩ := hE

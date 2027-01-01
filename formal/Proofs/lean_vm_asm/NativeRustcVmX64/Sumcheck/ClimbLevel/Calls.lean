@@ -81,8 +81,8 @@ theorem call_hash
     (hR : ArgOk m0 st.data (reg st.data .rdx) R) {Q : MachineState → Prop}
     (cont : ∀ st', st'.pc = nx → Mem0 m0 a ps s' 8 st'.data →
       NativeRustcVm.WordsAt st'.data.dmem (off (fb m0) 72) (hashPair L R).toList →
-      Saved st.data st'.data → Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st := by
+      Saved st.data st'.data → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   have g := geo hpre.1
   have A := areas hpre
   obtain ⟨hst, hrc, -, htok, -, -, -, -, -, -, -, -, hgot⟩ := hpre
@@ -194,8 +194,8 @@ theorem call_back
       OptDigestAt st'.data.dmem (off (fb m0) 104) ((backDigest.run s').map (·.1)) →
       (∀ x s'', backDigest.run s' = some (x, s'') → Mem0 m0 a ps s'' 8 st'.data) →
       NativeRustcVm.SameOutside m0.dmem st'.data.dmem (Out m0) → Saved st.data st'.data →
-      Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st := by
+      Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   have g := geo hpre.1
   have A := areas hpre
   have hst := hpre.1
@@ -262,7 +262,7 @@ theorem finish (hp : Placed code k) (hst : StackOk m0 climbLevelStack) {d : Mach
     (hx : exec b18 S = some (S', .ret (.load 0 192 8))) (hE : EndOk S' v w) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TStateClimbLevel.b18Offset))
     (hm : Match (frameEnv m0 d 192 [] (fun _ ↦ 0) 0) S st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       reg st'.data .rax = v.eval (frameEnv m0 d 192 [] (fun _ ↦ 0) 0) ∧
       reg st'.data .rdx = w.eval (frameEnv m0 d 192 [] (fun _ ↦ 0) 0) ∧
       st'.data.dmem = d.dmem ∧ Saved m0 st'.data) st := by

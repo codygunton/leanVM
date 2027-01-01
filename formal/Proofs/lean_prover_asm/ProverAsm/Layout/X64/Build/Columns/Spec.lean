@@ -145,7 +145,7 @@ theorem and63 : ∀ t < 64, BinOp.apply .and .W32 (BitVec.ofNat 64 t) (BitVec.of
 
 /-- **From 4599 to the loop.** -/
 theorem start_run (hp : Placed code k) (h : ColsPre a P V1 V2 B x o1 o2 m) :
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 4625) ∧ Kept m.dmem st.data.dmem ∧
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 4625) ∧ Kept m.dmem st.data.dmem ∧
       SameOutside m.dmem st.data.dmem (InRange (frameAt m 120) 8) ∧ WordAt st.data.dmem (frameAt m 120) 8 B.toNat ∧
       st.data.df = m.df ∧ rspOf st.data = rspOf m ∧ LoopAt a P B st.data 0 st.data) ⟨m, Host.addrOf (k + 4599)⟩ := by
   have hr : cS.rs = [(18, 2888), (19, 24 * 210), (20, 3360)] := rfl
@@ -214,7 +214,7 @@ theorem start_run (hp : Placed code k) (h : ColsPre a P V1 V2 B x o1 o2 m) :
 
 /-- **`Witness::columns`' code meets its contract**, from the allocation's return to 4831. -/
 theorem columns_run (hp : Placed code k) (h : ColsPre a P V1 V2 B x o1 o2 m) :
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 4831) ∧ ColsEnd a B x o1 o2 m st.data)
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 4831) ∧ ColsEnd a B x o1 o2 m st.data)
       ⟨m, Host.addrOf (k + 4599)⟩ := by
   have hB := h.out.outNoWrap
   have hnw := h.out.frameNoWrap

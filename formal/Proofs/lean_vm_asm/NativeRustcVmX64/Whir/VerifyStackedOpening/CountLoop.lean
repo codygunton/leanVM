@@ -89,8 +89,8 @@ theorem at_b14 {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + Nat
     (h11 : (reg st.data .rdi).toNat = bitAt layout cs (2 * j))
     (hB : 209 < (cs[2 * j + 1]'(by have := hh.hj; omega)).column) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b8Offset) → Mid a s layout cs m0 j st'.data →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hok := hh.cb.ok
   refine h.run hp b14_in_code (List.cons_ne_nil _ _) hpc hok (hok.cnt_wf h hh.hj) hh.m_cnt run_b14
     (o := 8) (by decide +kernel) (by decide) fun st1 hok1 _ hm1 hpc1 ↦ ?_
@@ -116,8 +116,8 @@ theorem at_b7 {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + Nati
     (h9 : (reg st.data .r9).toNat = (cs[2 * j + 1]'(by have := hh.hj; omega)).column)
     (hB : (cs[2 * j + 1]'(by have := hh.hj; omega)).column ≤ 209) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b8Offset) → Mid a s layout cs m0 j st'.data →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hok := hh.cb.ok
   refine h.run hp b7_in_code (List.cons_ne_nil _ _) hpc hok (hok.cnt_wf h hh.hj)
     (hh.m_cntB (by omega)) run_b7 (o := 8) (by decide +kernel) (by decide)
@@ -138,8 +138,8 @@ theorem at_b7 {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + Nati
 theorem pair_mid {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b9Offset))
     (hh : Head a s layout cs m0 j st.data) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b8Offset) → Mid a s layout cs m0 j st'.data →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hok := hh.cb.ok
   have hj := hh.hj
   have hi0 : 2 * j < cs.size := by omega
@@ -230,10 +230,10 @@ last. -/
 theorem mid_step {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b8Offset))
     (hm : Mid a s layout cs m0 j st.data) {R : MachineState → Prop}
     (cont1 : ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b9Offset) → Head a s layout cs m0 (j + 1) st'.data →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (cont2 : ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b15Offset) → AtB15 a s layout cs m0 st'.data →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hh := hm.hd
   have hok := hh.cb.ok
   have hj := hh.hj
@@ -297,9 +297,9 @@ theorem mid_step {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + N
 /-- **The counting loop**: from the head before pair `j`, to `NativeRustcVmX64.Vm.VerifyStackedOpening.label_11`. -/
 theorem count_loop {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b15Offset) → AtB15 a s layout cs m0 st'.data →
-      Eventually (Host.step) R st') :
+      Eventually (step1 Host.exe) R st') :
     ∀ d j (st : MachineState), cs.size / 2 - j = d → st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b9Offset) →
-      Head a s layout cs m0 j st.data → Eventually (Host.step) R st := by
+      Head a s layout cs m0 j st.data → Eventually (step1 Host.exe) R st := by
   intro d
   induction d with
   | zero => intro j st hd _ hh; have := hh.hj; omega

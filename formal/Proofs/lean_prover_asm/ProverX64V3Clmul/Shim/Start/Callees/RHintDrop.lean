@@ -259,7 +259,7 @@ include hp V
 theorem ret_at {st : MachineState} (T : Tail rF rt S σ all m0 m0 all st)
     (hcs : ∀ r ∈ csl, st.data.regs.get64 r = m0.regs.get64 r)
     (hpc : st.pc = Host.addrOf (k + b1Offset)) :
-    Eventually (Host.step) (Done rF rt S σ all m0) st :=
+    Eventually (step1 Host.exe) (Done rF rt S σ all m0) st :=
   ret_done V (pushed V) T (rest := []) (b1_in_code.trans hp.1 (List.cons_ne_nil _ _))
     (q1_exit ▸ q1.run) (wfN V (T.kept (pushed V)) 0) (m_n T.rsp 0) q1_facts.1 q1_facts.2.1
     (fun _ h ↦ by cases h) (fun r hr ↦ .inr ⟨hcs r (cs_mem hr), q1_facts.2.2 r (cs_mem hr)⟩) hpc
@@ -275,7 +275,7 @@ theorem free_at {st stx : MachineState} {S0 SC : SState} {b : Blk} (hall : [b] =
     (hcs : ∀ r ∈ csl, SC.reg r = some (.reg r) ∧ stx.data.regs.get64 r = m0.regs.get64 r)
     (hb : b.1 = BitVec.ofNat 64 (wordOf m0.dmem (e + BitVec.ofNat 64 o) 8))
     (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (hpc : st.pc = Host.addrOf (k + b5Offset)) :
-    Eventually (Host.step) (Done rF rt S σ all m0) st := by
+    Eventually (step1 Host.exe) (Done rF rt S σ all m0) st := by
   have hk : Left σ all [] m0 stx.data.dmem := by rw [hdx]; exact T.kept (pushed V)
   refine free_done_mem V (pushed V) hSf hfree (d := []) hall T (stx := stx) hdx (rest := R e)
     (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) hx (wfR V hk 0) hm hmem hrsp (fun _ h ↦ by cases h)

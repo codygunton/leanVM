@@ -172,9 +172,9 @@ theorem verify_correct
     -- 5. Loader-populated GOT slots for memcpy and memset, pairwise disjoint and apart from the stack.
     (hGotSlots : GotSlotsOk initState xmssStackSize ["memcpy", "memset"]) :
     -- Statement: starting at `xmss_verify`'s entry in `initState`, every execution under
-    -- `Host.exe` terminates in finitely many steps (`Eventually (Host.step)`) at a
+    -- `Host.exe` terminates in finitely many steps (`Eventually (step1 Host.exe)`) at a
     -- `finalState` satisfying:
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         -- A. Control-flow return and ABI stack cleanup:
         --    PC reaches `retAddr` and `ret` pops the 8-byte return address from RSP.
@@ -297,7 +297,7 @@ theorem verify_confined
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
     -- 2. Execution under the restricted memory still terminates in finitely many steps and
     --    satisfies the full correctness, framing, and ABI postcondition:
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         -- A. Control-flow return and ABI stack cleanup.
         finalState.pc = retAddr ∧

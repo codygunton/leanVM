@@ -68,7 +68,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 :
 theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root : RootW}
     (hok : RootOk s m0 root) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b11Offset))
     (h : At11 a s Q m0 root st.data) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ Goal a s Q m0 st' ∨ RS a s Q m0 root st'.data ∧
         (st'.pc = Host.addrOf (k + b15Offset) ∧ (PQ Q).length ≠ 0 ∨
           st'.pc = Host.addrOf (k + b18Offset) ∧ (PQ Q).length = 0)) st := by

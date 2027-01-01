@@ -120,7 +120,7 @@ theorem callLocal [Host] {l : Label} {P : MachineData → Prop} {Q : MachineData
     (hQ : ∀ d', Q s.data d' → Saved s.data d' ∧ SameOutside s.data.dmem d'.dmem
       (fun p ↦ InRange (loc m o) n p ∨ InRange (stackBelow s.data D) D p))
     (cont : ∀ s' : MachineState, s'.pc = next → Fr m s'.data → Q s.data s'.data →
-      Eventually (Host.step) R s') : Eventually (Host.step) R s := by
+      Eventually (step1 Host.exe) R s') : Eventually (step1 Host.exe) R s := by
   unfold CallFoot at hf
   refine Frame.call hspec hfr hS hD (L := 160) (by decide) slots_ok out_nil hwf hm₀ hm hpc
     hf.1 hf.2.1 hf.2.2 hP (fun d' hq ↦ ?_) cont

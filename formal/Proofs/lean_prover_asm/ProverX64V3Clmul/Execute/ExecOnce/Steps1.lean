@@ -369,7 +369,7 @@ theorem idx_leaf (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : B.r
 theorem ok_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
     (hcal : CallocSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c ok (POk c) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c sz (PSz c nc) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c sz (PSz c nc) g' st') ∨
       ∃ g', AtC k c calRet (PCal c nc) g' st') st := by
   have hO : POk c g st.data := hA.p
   obtain ⟨hk0, hk1⟩ := ok_ok1
@@ -447,7 +447,7 @@ theorem ok_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
 /-- **`calRet`'s step**: a block, to `sz`; null, `handle_error`'s stop. -/
 theorem calRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c calRet (PCal c nc) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c sz (PSz c nc) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c sz (PSz c nc) g' st') ∨
       AllocAbort st') st := by
   have hC : PCal c nc g st.data := hA.p
   refine At2.walk hp hA wCalRet ⟨trivial, rfl, trivial⟩
@@ -473,7 +473,7 @@ theorem calRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
 dead (`Entry1.hintsFit`). -/
 theorem sz_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtC k c sz (PSz c nc) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', AtC k c mal (PMal c nc h) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c mal (PMal c nc h) g' st') st := by
   have hS : PSz c nc g st.data := hA.p
   have hh : (sz.envAt k g st.data).load 2 96 8 = BitVec.ofNat 64 h :=
     h_load he he1 (more := []) rfl rfl hA
@@ -496,7 +496,7 @@ return at `malRet`. -/
 theorem mal_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
     (hmal : MallocSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c mal (PMal c nc h) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c hloop (PHm c nc h) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c hloop (PHm c nc h) g' st') ∨
       ∃ g', AtC k c malRet (PMalRet c nc h) g' st') st := by
   have hM : PMal c nc h g st.data := hA.p
   obtain ⟨hk0, hk1⟩ := ok_mal
@@ -576,7 +576,7 @@ theorem mal_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
 /-- **`malRet`'s step**: null, `handle_error`'s stop; a block, to `hloop` with capacity `h`. -/
 theorem malRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c malRet (PMalRet c nc h) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c hloop (PHm c nc h) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c hloop (PHm c nc h) g' st') ∨
       AllocAbort st') st := by
   have hR : PMalRet c nc h g st.data := hA.p
   refine At2.walk hp hA wMalRet ⟨rfl, trivial, trivial⟩

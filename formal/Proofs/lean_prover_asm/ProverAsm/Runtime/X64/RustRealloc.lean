@@ -706,7 +706,7 @@ theorem handed_of_scratch {G : BitVec 64 → Prop} {d m m' : MachineData} {σ σ
 theorem post3_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0) NoH post3 (Post3P rt σ0 S m0) g st (rtRel fun a => σ0.own a ∨ blk m0 a)) :
-    Eventually (Host.step) (Done rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hreg : (post3.envAt k g st.data).regions = frameRs m0 := cut_regions rfl rfl hA
   obtain ⟨hdf, hhk, hne, hby, σ1, ⟨hinv1, hla1, hgs1, hown1⟩, hH, hal, hl⟩ := hA.p
   have hS0 := hpre.1.1
@@ -743,7 +743,7 @@ theorem post3_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0
 theorem post2_step (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤ S)
     (hpre : RtPre rt S σ0 m0) (hold : Old σ0 S m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0) NoH post2 (Post2P rt σ0 S m0) g st (rtRel fun a => σ0.own a ∨ blk m0 a)) :
-    Eventually (Host.step) (Done rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hS48 : 48 ≤ S := by omega
   have hreg : (post2.envAt k g st.data).regions = frameRs m0 := cut_regions rfl rfl hA
   obtain ⟨hdf, hhk, hne, hby, σ1, hrt1, hH, hal, hl⟩ := hA.p
@@ -906,7 +906,7 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hmc : MemcpySpec rt Sp) (
     (hS : Sp + 48 ≤ S) (hpre : RtPre rt S σ0 m0) (hold : Old σ0 S m0)
     (hn : 0 < (reg m0 .rcx).toNat) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st (rtRel fun a => σ0.own a ∨ blk m0 a)) :
-    Eventually (Host.step) (Done rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hS48 : 48 ≤ S := by omega
   have hreg : (post.envAt k g st.data).regions = frameRs m0 := cut_regions rfl rfl hA
   obtain ⟨hdf, hhk, hpb, σ1, hrt1, hcase⟩ := hA.p
@@ -1136,7 +1136,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hral : ReallocSpec rt S)
     (hmc : MemcpySpec rt Sp) (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤ S) (hpre : RtPre rt S σ0 m0)
     (hold : Old σ0 S m0) (hn : 0 < (reg m0 .rcx).toNat) (hdf : m0.df = false) {j : Nat}
     (hj : (reg m0 .rdx).toNat = 2 ^ j) :
-    Eventually (Host.step) (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
   have hS48 : 48 ≤ S := by omega
   have hA := entry_at (k := k) hpre hold hdf hS48
   have hreg : (entry.envAt k (g0 m0) m0).regions = frameRs m0 := entry_regions m0

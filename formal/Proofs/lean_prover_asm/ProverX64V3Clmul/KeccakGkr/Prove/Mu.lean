@@ -339,7 +339,7 @@ ghosts, at `c218`. -/
 theorem c207_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c218 (P218 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hw, h43, hne, hV⟩ := hA.p
   obtain ⟨r0, rdi, rsi, rdx, cW⟩ := w207_ok
@@ -519,7 +519,7 @@ theorem c218F_step (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
 theorem c218_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c218 (P218 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c220 (P220 c) g st' (rtRel (RelC c))) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c220 (P220 c) g st' (rtRel (RelC c))) st := by
   replace hA := c218F_step he hA
   obtain ⟨hG, hw, h43, -, hV, hmu, hfv⟩ := hA.p
   obtain ⟨r0, rdi, cW, cW16⟩ := w218_ok
@@ -597,7 +597,7 @@ theorem c218_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Free
 theorem c220_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c220 (P220 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c227 (P227 c) g st' (rtRel (RelC c))) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c227 (P227 c) g st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hw, h43, hV, hmu, hfv⟩ := hA.p
   obtain ⟨r0, rdi, rsi, rdx, cW, cW2⟩ := w220_ok
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat

@@ -111,8 +111,8 @@ theorem mapA_held (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat 
 /-- **`freeName`**: the name's buffer freed, `errWit`. -/
 theorem freeName_step (h : SHyp c) (hp : Placed code c.k) (hfree : FreeSpec c.rt c.S)
     {Q : MachineState → Prop}
-    (kWit : ∀ g s, AtS c errWit (PErrWit c) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c freeName (PFreeName c) g s → Eventually (Host.step) Q s := by
+    (kWit : ∀ g s, AtS c errWit (PErrWit c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c freeName (PFreeName c) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   obtain ⟨⟨o, sv, w, hlead, h29, hlt, hb, hok, hW⟩, h89⟩ := hA.p
   have h89' : g 89 ≠ 0#64 := fun h0 ↦ h89 (by rw [h0]; rfl)
@@ -147,8 +147,8 @@ theorem freeName_step (h : SHyp c) (hp : Placed code c.k) (hfree : FreeSpec c.rt
 /-- **`err639`**: the name's capacity `0` to `errWit`, else `freeName`. -/
 theorem err639_step (h : SHyp c) (hp : Placed code c.k) (hfree : FreeSpec c.rt c.S)
     {Q : MachineState → Prop}
-    (kWit : ∀ g s, AtS c errWit (PErrWit c) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c err639 (PErr639 c) g s → Eventually (Host.step) Q s := by
+    (kWit : ∀ g s, AtS c errWit (PErrWit c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c err639 (PErr639 c) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   exact At2.walk hp hA wErr639 ⟨trivial, trivial, trivial⟩
     ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ kWit _ s1 (err639_errWit h hA hm hc.1 hpc),
@@ -165,8 +165,8 @@ theorem not_mem_of_nodup3 {α : Type} {X V G : List α} (hnd : (X ++ (V ++ G)).N
 /-- **`dropS`**: the stream's `Vec<Vec<F192>>` dropped (`F192VecVecDropSpecH`), `err639`. -/
 theorem dropS_step (h : SHyp c) (hp : Placed code c.k) (hdrop : F192VecVecDropSpecH c.rt c.S)
     (hfree : FreeSpec c.rt c.S) {Q : MachineState → Prop}
-    (kWit : ∀ g s, AtS c errWit (PErrWit c) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c dropS (PDropS c) g s → Eventually (Host.step) Q s := by
+    (kWit : ∀ g s, AtS c errWit (PErrWit c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c dropS (PDropS c) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   obtain ⟨⟨o, sv, w, hlead, h29, hlt, hb, hok, hW⟩, h89, h97⟩ := hA.p
   have hrs : dropS.rs.take 6 = baseRs := rfl

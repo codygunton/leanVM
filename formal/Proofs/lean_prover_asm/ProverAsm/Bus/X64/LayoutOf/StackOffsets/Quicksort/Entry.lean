@@ -217,7 +217,7 @@ def P2 [Kraken.Labels] (m0 : MachineData) (xs : List Nat) (e c : BitVec 64) (g :
 
 /-- **From the entry to `c0`.** -/
 theorem entry_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) c0 (Pq rt σ S m0 c0 (P0 m0 xs)) g st (rtRel σ.own))
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -260,7 +260,7 @@ theorem entry_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt
 theorem c0_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) c0 (Pq rt σ S m0 c0 (P0 m0 xs)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) c1 (Pq rt σ S m0 c1 (P1 m0 xs e)) g st (rtRel σ.own)) st := by
   obtain ⟨-, -, -, -, e18, e19, hv⟩ := hA.p
   have e17 := base17 hA
@@ -307,7 +307,7 @@ theorem c0_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
 theorem c1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) c1 (Pq rt σ S m0 c1 (P1 m0 xs e)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) c2 (Pq rt σ S m0 c2 (P2 m0 xs e c)) g st (rtRel σ.own)) st := by
   obtain ⟨-, -, -, -, ⟨e18, e19, hv⟩, e20⟩ := hA.p
   have e17 := base17 hA
@@ -329,7 +329,7 @@ theorem c1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
 theorem c2_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     (hN : xs.length ≤ 32) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) c2 (Pq rt σ S m0 c2 (P2 m0 xs e c)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ss (Pq rt σ S m0 ss (PS m0 xs e c)) g st (rtRel σ.own)) st := by
   obtain ⟨-, -, -, -, hclo, hv⟩ := hA.p
   have e17 := base17 hA

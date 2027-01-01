@@ -148,7 +148,7 @@ theorem b2_at (hp : Placed code k) : b2.IsInfixAt Host.prog (k + b2Offset) :=
 (`Saves`), memory changed only from `frm m - 8` to the entry's RSP. -/
 theorem b0_run (hp : Placed code k) {m : MachineData} {S : Nat} (hst : StackOk m S)
     (hS : closure1Frame ≤ S) (hal : (rspOf m).toNat % 16 = 8) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧
       reg st.data .rsp = frm m - 8#64 + BitVec.ofNat 64 33864 ∧
       reg st.data .r11 = frm m - 8#64 + BitVec.ofNat 64 1096 ∧
       reg st.data .rbp = rspOf m - 8#64 ∧
@@ -266,7 +266,7 @@ theorem probe_loop (hp : Placed code k) {G : BitVec 64} (hG : G.toNat + 33896 �
     ∀ n j, j + n + 1 = 8 → ∀ st : MachineState, st.pc = Host.addrOf (k + b1Offset) →
       reg st.data .rsp = G + BitVec.ofNat 64 (33864 - 4096 * j) →
       reg st.data .r11 = G + BitVec.ofNat 64 1096 → Mapped st.data.dmem G 33896 →
-      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + b2Offset) ∧
+      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b2Offset) ∧
         reg st'.data .rsp = G + BitVec.ofNat 64 1096 ∧
         (∀ r, r ≠ .rsp → reg st'.data r = reg st.data r) ∧ Kept st.data.dmem st'.data.dmem ∧
         SameOutside st.data.dmem st'.data.dmem (InRange G 33896) ∧ st'.data.df = st.data.df) st := by
@@ -362,7 +362,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
     (hJ : ∀ p, scratchRet m S p → ¬ InRange E.env 16 p ∧ ¬ InRange E.tlsIndex 16 p)
     (hoff : ∀ p, scratchRet m S p → ¬ σ.own p ∧ GotApart p 1)
     (hrt : RtAt rt σ m.dmem) (hdf : m.df = false) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧
       rspOf st.data = frm m ∧ reg st.data .rbx = E.view ∧ reg st.data .r15 = E.env ∧
       reg st.data .r14 = reg m .rsi ∧ reg st.data .rax = tb ∧
       reg st.data .rbp = rspOf m - 8#64 ∧ reg st.data .r12 = reg m .r12 ∧

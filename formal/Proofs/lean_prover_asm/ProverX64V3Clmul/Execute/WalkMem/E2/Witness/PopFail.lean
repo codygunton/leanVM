@@ -98,7 +98,7 @@ theorem pop_fail (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
     (hrbx : reg st0.data .rbx = reg m .rbx) (hr14 : reg st0.data .r14 = reg m .r14) (hrbp : reg st0.data .rbp = c.ma) {len : Nat}
     (hlenF : WordAt m.dmem (hintAt hp i + BitVec.ofNat 64 off) 4 len) {f : Fault}
     (hi : sid < s1.r.streams.size) (hps : popStream s1.r.streams sid len = .error f) (hrun : runHint s.mem s.r h sid = .error f) :
-    Eventually (Host.step) (HintPost c k s L h sid m) st0 := by
+    Eventually (step1 Host.exe) (HintPost c k s L h sid m) st0 := by
   refine pop_at hpl WP hoff H hpc hon1 hstep1 hrbx hr14 hrbp hlenF hi
     fun hwf S1 st1 hm1 hrsp1 hww1 hff1 hpc1 hrdi hrsi hrdx _ ↦ ?_
   have hpe := SegWalk.popStream_err hi hps

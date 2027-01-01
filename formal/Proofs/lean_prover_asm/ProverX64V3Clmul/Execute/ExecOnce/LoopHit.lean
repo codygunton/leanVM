@@ -149,7 +149,7 @@ theorem c551_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hM : Held
     (hE : TabEnt M ctrl t) (hS : Seen t s n) (hL : Left t s n m) (hG : BktG g1 e p s v ctrl t n m b g)
     (hiff : (g 129).setWidth 32 = 0 ↔ t.key (grpI t s n b) = s) (hH : HitH bl g1 tm Xp Xi np j)
     (hA : AtD k c D c551 (PAft c g0 bl M) g st) :
-    Eventually (Host.step) (fun st' ↦ AftMiss k c D g0 g1 bl M e p s v ctrl t tm n m st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AftMiss k c D g0 g1 bl M e p s v ctrl t tm n m st' ∨
       ∃ w g', tm s = some w ∧ HitG g1 e p s v ctrl t n w j Xp Xi g' ∧ AtD k c D c586 (PAft c g0 bl M) g' st') st := by
   have hP : PAft c g0 bl M g st.data := hA.p
   obtain ⟨k0, k1, k2, k3⟩ := ok_c551E

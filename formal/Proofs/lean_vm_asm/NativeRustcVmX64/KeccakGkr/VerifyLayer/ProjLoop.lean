@@ -97,9 +97,9 @@ theorem projStep (hp : Placed code k)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpre : VerifyLayerPre a s c m0) {d : MachineData} (h : Masked m0 a c p s1 j d)
     {R : MachineState → Prop}
-    (done : ∀ d', PEnd m0 a c p s1 d' → Eventually (Host.step) R ⟨d', Host.addrOf (k + b14Offset)⟩)
-    (next : ∀ d', PHead m0 a c p s1 (j + 1) d' → Eventually (Host.step) R ⟨d', Host.addrOf (k + b8Offset)⟩) :
-    Eventually (Host.step) R ⟨d, Host.addrOf (k + b6Offset)⟩ := by
+    (done : ∀ d', PEnd m0 a c p s1 d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b14Offset)⟩)
+    (next : ∀ d', PHead m0 a c p s1 (j + 1) d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b8Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b6Offset)⟩ := by
   let E := envB m0 d [] (fun _ ↦ 0) (Host.addrOf (k + b6Offset + b6.length)).toBitVec
   have hwf : E.WF := wf0 (pre_stack hpre) h.outer.core.body
   have hm : Match E bodyS d := match_ofMachine ⟨rfl, trivial⟩ ⟨h.outer.core.body.rsp, trivial⟩ trivial trivial trivial
@@ -229,8 +229,8 @@ theorem projLoop (hp : Placed code k)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpre : VerifyLayerPre a s c m0) {j : Nat} {d : MachineData} (h : PHead m0 a c p s1 j d)
     {R : MachineState → Prop}
-    (done : ∀ d', PEnd m0 a c p s1 d' → Eventually (Host.step) R ⟨d', Host.addrOf (k + b14Offset)⟩) :
-    Eventually (Host.step) R ⟨d, Host.addrOf (k + b8Offset)⟩ :=
+    (done : ∀ d', PEnd m0 a c p s1 d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b14Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b8Offset)⟩ :=
   masked hp hpre h fun _ hm ↦ projStep hp hmul hpre hm done fun _ hn ↦ projLoop hp hmul hpre hn done
 termination_by productBits - j
 decreasing_by have := hn.lt; omega
@@ -240,8 +240,8 @@ theorem proj (hp : Placed code k)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpre : VerifyLayerPre a s c m0) {d : MachineData} (h : ProductRead m0 a p s1 d)
     (hsize : p.size = productBits) {R : MachineState → Prop}
-    (done : ∀ d', PEnd m0 a c p s1 d' → Eventually (Host.step) R ⟨d', Host.addrOf (k + b14Offset)⟩) :
-    Eventually (Host.step) R ⟨d, Host.addrOf (k + b3Offset)⟩ :=
+    (done : ∀ d', PEnd m0 a c p s1 d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b14Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b3Offset)⟩ :=
   projStart hp hpre h hsize fun _ hs ↦ projLoop hp hmul hpre hs done
 
 end

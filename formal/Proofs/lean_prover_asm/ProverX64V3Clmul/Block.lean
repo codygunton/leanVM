@@ -10,7 +10,7 @@ import all Elf.X64.Frame
 The field tactics (`ProverAsm.FieldLanes64.Tactic`) prove a block's run as `Directives.interp` of
 its directives with their sizes, from any position, into a continuation. `eventually_of_directives`
 turns that, for the block placed at `k` in a `Host` (its sizes `sizesFrom k`, the continuation that
-stops), into the machine's run (`Eventually (Host.step)`); `foldl_sizesFrom` gives the address
+stops), into the machine's run (`Eventually (step1 Host.exe)`); `foldl_sizesFrom` gives the address
 the run ends at, past the block. `Directive.interp_cont` changes a directive's continuations: every
 instruction passes its state to them unchanged (`directive_interp_frame`, the memory framed by
 itself). It covers blocks the symbolic executor does not follow (`vpshufb` by a mask that is not a
@@ -70,14 +70,14 @@ theorem eventually_of_directives : ∀ {ds : List Directive} {k : Nat}, ds.IsInf
     ∀ {s : MachineData} {Q : MachineState → Prop},
     (Directives.interp (List.zipWith Kraken.Sized.mk ds (sizesFrom k ds.length)) s (Host.addrOf k)
       (fun a s' ↦ .done ⟨s', a⟩)).All Q →
-    Eventually (Host.step) Q ⟨s, Host.addrOf k⟩
+    Eventually (step1 Host.exe) Q ⟨s, Host.addrOf k⟩
   | [], _, _, _, _, h => .done _ h
   | d :: ds, k, hk, s, Q, h => by
     obtain ⟨hd, hk'⟩ := hk.cons
     rw [List.length_cons, sizesFrom_succ, List.zipWith_cons_cons, Directives.interp,
       ← Host.addrOf_succ hd] at h
     refine eventually_trans _ _ _ _ (Host.eventually_of_interp hk
-      (post := fun st ↦ Eventually (Host.step) Q st)
+      (post := fun st ↦ Eventually (step1 Host.exe) Q st)
       (Directive.interp_cont d _ (P := Q) (jmp₁ := fun a s' ↦ .done ⟨s', a⟩) (fun m₁ h' ↦ ?_)
         (fun a m₁ h' ↦ .done _ h') h)) fun _ h ↦ h
     exact eventually_of_directives hk' h'

@@ -238,7 +238,7 @@ variable {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp 
 RBX, the claim's start in R14, at the task loop's head. -/
 theorem prologue (hp : Placed code k)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) :
-    Eventually (Host.step) (fun st ↦ LoopAt k S y (vals cur y) cl m cl.start st)
+    Eventually (step1 Host.exe) (fun st ↦ LoopAt k S y (vals cur y) cl m cl.start st)
       ⟨m, Host.addrOf (k + 0)⟩ := by
   have hmem : (y.data, y.w0.toNat) ∈ y.words := hx.mem (by simp)
   have hw0 := hx.inv.1 _ hmem
@@ -309,7 +309,7 @@ the callee-saved registers the entry's, memory unchanged. -/
 theorem epilogue (hp : Placed code k)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {st : MachineState}
     (he : EpiAt k S y (vals cur y) cl m st) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       st'.data.dmem = st.data.dmem ∧ Saved m st'.data ∧ st'.data.df = false) st := by
   have hfn := hx.fb_toNat
   have := hx.st.1; have := hx.st.2.1; have := hx.S12376
@@ -372,7 +372,7 @@ theorem to_stop (hp : Placed code k) {j i : Nat} {l : Label} {S' : SState}
     (hw : run code (jumpTable code) [] j nT.S = some [⟨[], S', .call l i⟩]) (hl : l ∈ stopEntries)
     {fbv : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + j))
     (hsp : rspOf st.data = fbv + BitVec.ofNat 64 8) (hmap : Mapped st.data.dmem fbv 12376)
-    (hnw : NoWrap fbv 12376) : Eventually (Host.step) AtStop st := by
+    (hnw : NoWrap fbv 12376) : Eventually (step1 Host.exe) AtStop st := by
   let env := nT.env st.data [(fbv, 12376)] (fun _ ↦ 0) (Host.addrOf (k + i)).toBitVec
   have hwf : env.WFRo := frame_wf (by intro r h0 hr; simp at hr; omega) hmap hnw (by simp)
   have hm : Match env nT.S st.data := by

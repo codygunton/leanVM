@@ -50,7 +50,7 @@ theorem held_pure {l : Label} {Pc : MachineData → Prop} {Qc : MachineData → 
         (fun a => scratch st1.data Sr a ∨ InRange (rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 o) len a) ∧
       d2.df = st1.data.df)
     {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ d2, Qc st1.data d2 → Q (gC σs res resM (A.envAt k g st.data) d2)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 => ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B (Held rt σ0 m0 F Q r pad) g' st2
           (rtRel σ0.own)) st1 := by
   obtain ⟨hdf, -, hpk, σ, s, hrt, hperm, hnb, hat⟩ := hF

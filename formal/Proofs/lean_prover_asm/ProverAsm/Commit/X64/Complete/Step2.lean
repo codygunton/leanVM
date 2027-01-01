@@ -145,7 +145,7 @@ theorem c2_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
 /-- **The whole level's climb** (`c2_stepR`). -/
 theorem c2_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g st) :
-    Eventually (Host.step) (fun s => c.Done s ∨
+    Eventually (step1 Host.exe) (fun s => c.Done s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g' s ∧ Keep g g') st :=
   c2_stepR lift_step1 hk hp hA
 
@@ -355,7 +355,7 @@ theorem c5_stepR {rt : Runtime} {tr : MachineState → (MachineState → Prop) �
 /-- **A level of the whole level's climb** (`c5_stepR`). -/
 theorem c5_step {rt : Runtime} (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec rt c.S0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g st) :
-    Eventually (Host.step) (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g' s ∧ Keep g g' ∧
+    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st :=
   c5_stepR lift_step1 hk hp hHM.toR hA
 
@@ -419,7 +419,7 @@ theorem c5r_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
 /-- **After a level of the whole level's climb** (`c5r_stepR`). -/
 theorem c5r_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g st) :
-    Eventually (Host.step) (fun s => c.Done s ∨
+    Eventually (step1 Host.exe) (fun s => c.Done s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g' s ∧ Keep g g' ∧ (g' 29).toNat < (g 29).toNat) st :=
   c5r_stepR lift_step1 hk hp hA
 

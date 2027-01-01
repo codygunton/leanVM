@@ -205,7 +205,7 @@ variable [Host] {k : Nat}
 /-- **The copy to the first `memcpy`'s return.** -/
 public theorem z_part1 {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec rt S)
     {m : MachineData} {F u D : BitVec 64} (h : Z0Ok S m F u D) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + z1Ret) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + z1Ret) ∧
       Z1Done S m st.data F u D) ⟨m, Host.addrOf (k + z0At)⟩ := by
   let env := z1T.env m (rRegions F) (fun _ ↦ 0) (Host.addrOf (k + z1Ret)).toBitVec
   have hwf : env.WFRo := z_wf h (T := z1T) rfl _ _ (m' := m) (Kept.refl _)
@@ -373,7 +373,7 @@ variable [Host] {k : Nat}
 /-- **From the first `memcpy`'s return to the loop's exit.** -/
 public theorem z_part2 (hp : Placed code k) {S : Nat} {m d : MachineData} {F u D : BitVec 64}
     (h : Z0Ok S m F u D) (h1 : Z1Done S m d F u D) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + zlOut) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + zlOut) ∧
       Z2Done S m st.data F u D) ⟨d, Host.addrOf (k + z1Ret)⟩ := by
   have hdnw : D.toNat + 102400 ≤ 2 ^ 64 := h.dstNW
   have hunw : u.toNat + 102400 ≤ 2 ^ 64 := h.srcNW
@@ -488,7 +488,7 @@ public theorem z_part2 (hp : Placed code k) {S : Nat} {m d : MachineData} {F u D
 /-- **From the loop's exit to the second `memcpy`'s return.** -/
 public theorem z_part3 {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec rt S) {m d : MachineData}
     {F u D : BitVec 64} (h : Z0Ok S m F u D) (h2 : Z2Done S m d F u D) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + z2Ret) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + z2Ret) ∧
       Z0Post S m st.data F u D) ⟨d, Host.addrOf (k + zlOut)⟩ := by
   have hs := h.stack
   have ht := h.top
@@ -717,7 +717,7 @@ public theorem z_part3 {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : Mem
 with the slot's round `0` at `D` holding `u`'s 102400 bytes (`Z0Post`). -/
 public theorem copy0_spec {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec rt S) {m : MachineData}
     {F u D : BitVec 64} (h : Z0Ok S m F u D) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + z2Ret) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + z2Ret) ∧
       Z0Post S m st.data F u D) ⟨m, Host.addrOf (k + z0At)⟩ :=
   (z_part1 hp hcpy h).bind fun st1 ⟨hpc1, h1⟩ ↦ by
     obtain ⟨d1, pc1⟩ := st1

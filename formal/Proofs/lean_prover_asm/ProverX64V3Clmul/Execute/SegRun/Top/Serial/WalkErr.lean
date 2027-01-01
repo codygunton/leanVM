@@ -194,7 +194,7 @@ theorem two_err [LanesPin] (G : Lib c) {s y t : WalkState GPow} {mk : Nat} {ent 
     (hA : At2 c.k c.m0 frameSize (Out c) NoH w3 (AfterWalk c (itOf c) t es (.at y.2.1.pc mk 2) σ bl
       (fb ++ [(g 65, 8 * t.2.1.streams.size)]) tb lim d) g st c.rel)
     (hw : ProverAsm.Model.Execute.walk c.plan (.at y.2.1.pc mk 2) t.2.2 t.1 t.2.1 = .error e) :
-    Eventually (Host.step) (fun st' ↦ AtRetPin c st' ∧ PassEnds c s) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtRetPin c st' ∧ PassEnds c s) st := by
   have hwk : Walk (execInterp c.plan) (.at y.2.1.pc mk 2) t (.error e) := walk_error hw
   have hI := hO.it1
   have hprep : prep (execDriver c.plan) c.threads y (.exit (.err e)) :=

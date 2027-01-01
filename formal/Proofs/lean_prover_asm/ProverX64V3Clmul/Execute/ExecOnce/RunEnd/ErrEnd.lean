@@ -86,7 +86,7 @@ theorem run_post_err_topology {Rel : OnceRel RunTrace Block} (hV : VStable V)
     (ha : ErrAt st2.data.dmem (c.fr.base + BitVec.ofNat 64 216) eb) (hi : ErrIs st2.data.dmem (c.fr.base + BitVec.ofNat 64 216) e')
     (hal : hk.ptr ≠ 0 ∧ hk.ptr.toNat % 8 = 0)
     (hR : ∀ ks, Rel program seg (.error e') ks) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost V Rel (runRepr Block) rt (So + frameSize) σ H program seg m st'.data ∧ TopologySet st'.data.dmem) st2 := by
   have hcS : c.S = So := by rw [hc]; rfl
   have hback' : OnceBack (histVocab V hV σ H m (· ∈ onceBuf m) h.histPre) rt c.S r r' H1 H1' (F ++ onceBuf m) (hmH.blocks y ++ hk.block lanesBytes ++ eb) st1.data st2.data := hcS ▸ hback
@@ -141,7 +141,7 @@ theorem run_post_err {Rel : OnceRel RunTrace Block} (hV : VStable V)
     (ha : ErrAt st2.data.dmem (c.fr.base + BitVec.ofNat 64 216) eb) (hi : ErrIs st2.data.dmem (c.fr.base + BitVec.ofNat 64 216) e')
     (hal : hk.ptr ≠ 0 ∧ hk.ptr.toNat % 8 = 0)
     (hR : ∀ ks, Rel program seg (.error e') ks) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost V Rel (runRepr Block) rt (So + frameSize) σ H program seg m st'.data) st2 :=
   (run_post_err_topology hV h hm2 hs2 hc hp he hl hX hXr hfree hfs hSf hkr hkm hs hBc hbn hD hA hm hd hrt hb hB hN hrest hsh hla hback hpc hsp htopo hM hv htk ha hi hal hR).mono fun _ ⟨a1, a2, a3, _⟩ ↦ ⟨a1, a2, a3⟩
 
@@ -163,7 +163,7 @@ theorem seg_post_err_topology {S : Nat} {Rel : OnceRel RunTrace Block} (hV : VSt
     (hsp : rspOf st2.data = rspOf st1.data + 8#64) (hM : MemFullAt st2.data.dmem (reg st1.data .rdx) hmH y)
     (hv : VecHdrAt st2.data.dmem (reg st1.data .r8) hk n) (htk : RunTaken st2.data.dmem (reg st1.data .rcx)) (ha : ErrAt st2.data.dmem (reg st1.data .rdi) eb)
     (hi : ErrIs st2.data.dmem (reg st1.data .rdi) e') (hal : hk.ptr ≠ 0 ∧ hk.ptr.toNat % 8 = 0) (hR : ∀ ks, Rel program seg (.error e') ks) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost V Rel (runRepr Block) rt (So + frameSize) σ H program seg m st'.data ∧ TopologySet st'.data.dmem) st2 := by
   obtain ⟨Hq', hback⟩ := onceBack_hist hV h hm2 hc he hE hd hrt hb h1 h2 h3 h4 hS hs
   rw [hd.rdx] at hM
@@ -189,7 +189,7 @@ theorem seg_post_err {S : Nat} {Rel : OnceRel RunTrace Block} (hV : VStable V) (
     (hsp : rspOf st2.data = rspOf st1.data + 8#64) (hM : MemFullAt st2.data.dmem (reg st1.data .rdx) hmH y)
     (hv : VecHdrAt st2.data.dmem (reg st1.data .r8) hk n) (htk : RunTaken st2.data.dmem (reg st1.data .rcx)) (ha : ErrAt st2.data.dmem (reg st1.data .rdi) eb)
     (hi : ErrIs st2.data.dmem (reg st1.data .rdi) e') (hal : hk.ptr ≠ 0 ∧ hk.ptr.toNat % 8 = 0) (hR : ∀ ks, Rel program seg (.error e') ks) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost V Rel (runRepr Block) rt (So + frameSize) σ H program seg m st'.data) st2 :=
   (seg_post_err_topology hV h hm2 hs2 hc hp he hE hl hC hfree hfs hSf hkr hkm hD hA hm hd hrt hb hB hN hrest h1 h2 h3 h4 hS hs hpc hsp hM hv htk ha hi hal hR).mono fun _ ⟨a1, a2, a3, _⟩ ↦ ⟨a1, a2, a3⟩
 

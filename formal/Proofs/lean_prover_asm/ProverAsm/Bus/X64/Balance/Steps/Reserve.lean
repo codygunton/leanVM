@@ -56,7 +56,7 @@ proves the diff's bound. The swap is mechanical: `SpecOrStopInB` becomes `SpecOr
 /-- The diff's `SpecOrStopIn`: from `entry`, in a state with `P`, the machine returns as in `Q` or reaches `Stp`. -/
 def SpecOrStopInB [Host] (Stp : MachineState → Prop) (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (Host.step)
+  ∀ m, P m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ Stp st) ⟨m, entry⟩
 
 /-- The diff's `minNonZeroCap`: the least capacity a `RawVec` of elements of `size` bytes grows to. -/
@@ -308,7 +308,7 @@ theorem grown_stepE (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {sz
       c.ghosts A lf.S (A.envAt k g st.data) st2.data gp = h'.ptr →
       Q' σ' ((h'.ptr, sz * h'.cap.toNat) :: (VecHdr.block ⟨g gc, g gp⟩ sz).foldl List.erase L)
         (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
+    Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
       (BaseB rt S σ0 m0 a c.B Q') g' st2 (rtRel σ0.own)) ∨ Stp st2) st1 := by
   have hS : fsz ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts h.toBalanceEntry
@@ -573,7 +573,7 @@ theorem grown_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {sz
       c.ghosts A lf.S (A.envAt k g st.data) st2.data gp = h'.ptr →
       Q' σ' ((h'.ptr, sz * h'.cap.toNat) :: (VecHdr.block ⟨g gc, g gp⟩ sz).foldl List.erase L)
         (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
+    Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
       (BaseB rt S σ0 m0 a c.B Q') g' st2 (rtRel σ0.own)) ∨ Stp st2) st1 :=
   grown_stepE (XA := []) h hSr hspec { hA with p := hA.p } hrsA hlabA ho8 ho hgcp hwc hwp hok hl hstop hp7 hcp hres0
     hresM hclim (List.all_eq_true.mpr fun _ _ => rfl)
@@ -623,7 +623,7 @@ theorem reserve_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
       c.ghosts A lf.S (A.envAt k g st.data) st2.data 1034 = BitVec.ofNat 64 h'.cap.toNat →
       c.ghosts A lf.S (A.envAt k g st.data) st2.data 1035 = h'.ptr →
       Q' σ' ((h'.ptr, sz * h'.cap.toNat) :: L0) (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
+    Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
       (BaseB rt S σ0 m0 a c.B Q') g' st2 (rtRel σ0.own)) ∨ Stp st2) st1 := by
   -- the `Vec`'s block, the one of capacity `len`
   obtain ⟨-, -, σ, L, hs, -, hq⟩ := hA.p
@@ -674,7 +674,7 @@ theorem e1620_1621 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1620 (BaseB rt S σ0 m0 a c1620 Q1620) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1620 (.callTo cb1620) lf = true) {st1 : MachineState}
     (hl : lf.Holds (c1620.envAt k g st.data) k st1) (hstop : lf.stop = .call coreReserveSym 1621) :
-    Eventually (Host.step) (fun st2 => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1621
+    Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1621
       (BaseB rt S σ0 m0 a c1621 Q1621) g' st2 (rtRel σ0.own)) ∨ AtStop st2) st1 := by
   have hσ := leafOk_call_sigma (c := cb1620) rfl hok
   obtain ⟨-, -, -, -, -, -, L0, p, ks, i, hV, hi, hk4, h1034, h31, h34, h32, h33, h37, h35, h36, h41, h38, h39, h40r,
@@ -727,7 +727,7 @@ theorem step_c1620 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     (hres : ReserveSpecFor coreReserveSym 16 8 true rt Sr) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1620 (BaseB rt S σ0 m0 a c1620 Q1620) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1621
+    Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1621
       (BaseB rt S σ0 m0 a c1621 Q1621) g st (rtRel σ0.own)) ∨ AtStop st) st := by
   have hw := w1620_ok
   rw [w1620] at hw

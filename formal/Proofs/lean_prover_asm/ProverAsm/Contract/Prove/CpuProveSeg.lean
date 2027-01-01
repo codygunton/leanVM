@@ -73,7 +73,7 @@ def ExecuteWithSeg [Host] (K : DataMem → Prop) (S0 : Nat) (Stp : MachineState 
   ∀ σ program bl m, ExecuteWithPre PR rt S σ x program bl m ∧
       SegCall Z σ0 m0 S [(reg m .rdi, 296), (reg m .r9, 24)] σ m ∧
       SegReads Z σ0 m0 [(reg m .rsi, 216), (reg m .r8, 48)] ∧ CpuProve.ExecuteCall S0 m0 m →
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ∃ σ', ExecuteWithEnd C XR rt S σ σ' x program m st.data ∧ NewLiveFrom σ m σ' ∧ HoleKept m st.data ∧
         ∀ e, (CpuProve.runOf C x program).1 = .ok e → K st.data.dmem) ∨ Stp st)
       ⟨m, Kraken.label! executeWithLabel⟩
@@ -213,7 +213,7 @@ theorem execute_with_seg_of_rt {σ : RtState} {m : MachineData} {program : Prove
     (hpre : ExecuteWithPre PR rt S σ x program bl m) (hu : HoleUnmapped m.dmem) (hZ : ∀ q, scratchRet m S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48), (reg m .r9, 24)],
       InRange o.1 o.2 q) → Z q) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ∃ σ', ExecuteWithEnd C XR rt S σ σ' x program m st.data ∧ RunSeg Z σ m σ' st.data) ∨ AtAllocFailure st)
       ⟨m, Kraken.label! executeWithLabel⟩ := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := hpre
@@ -242,7 +242,7 @@ theorem cpu_prove_seg {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.cod
     (hex : CpuProve.ExecuteWithFrom K S Stp (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) Sc x)
     (hpe : CpuProve.ProveExecutionFrom K Stp (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) Sc x program bl ρ)
     (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       ∃ σ', CpuProveEnd C rt S σ0 σ' x program ρ m0 st.data ∧ RunSeg Z σ0 m0 σ' st.data) ∨ Stp st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := hpre
@@ -264,7 +264,7 @@ theorem cpu_prove_seg_of_clauses {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.C
     (hex : ExecuteWithSeg (fun _ ↦ True) S AtAllocFailure Z σ0 m0 PR C XR rt Sc x)
     (hpe : ProveExecutionSeg Z σ0 m0 PR C XR rt Sc x)
     (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       ∃ σ', CpuProveEnd C rt S σ0 σ' x program ρ m0 st.data ∧ RunSeg Z σ0 m0 σ' st.data) ∨ AtAllocFailure st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=
   cpu_prove_seg hp hpre hu hZ hO (fun _ _ _ h ↦ h) (hex.spec hu hpre.1.2.2.2.2.1)

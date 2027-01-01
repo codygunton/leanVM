@@ -69,7 +69,7 @@ private theorem readOne (h : VerifyBusBalancePre a s0 L m0) (hspec : ReadOneSpec
       NativeRustcVm.SameOutside t.data.dmem u.dmem
         (fun q ↦ InRange (stackBelow t.data readScalarStack) readScalarStack q ∨ LocalT m0 272 32 q) →
       (∀ r, calleeSaved r = true → reg u r = reg t.data r) →
-      Eventually (Host.step) R ⟨u, next⟩) : Eventually (Host.step) R t := by
+      Eventually (step1 Host.exe) R ⟨u, next⟩) : Eventually (step1 Host.exe) R t := by
   have hle : 7168 - 80 + readScalarStack ≤ NN := le_rs
   refine callF h (c := 80) (Nc := readScalarStack) (lo := 272) (len := 32) (by decide) hle (by decide)
     (X := LocalT m0 272 32) (fun _ hx ↦ hx.elim .inr (fun ht ↦ .inl (.inl ht)))
@@ -101,8 +101,8 @@ private theorem scalarTest (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
     (hfail : readScalar.run s = none → (verifyBusBalance L).run s0 = none)
     (next : ∀ x s' u, readScalar.run s = some (x, s') → St m0 88 u → u.dmem = d.dmem →
       (∀ r ∈ nsp, reg u r = reg d r) → EWAt u.dmem (loc m0 280) x →
-      TStateAt u.dmem (reg m0 .rdi) a s' → Eventually (Host.step) (Goal a s0 L m0) ⟨u, Host.addrOf (k + j)⟩) :
-    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + i)⟩ := by
+      TStateAt u.dmem (reg m0 .rdi) a s' → Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨u, Host.addrOf (k + j)⟩) :
+    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + i)⟩ := by
   cases he : readScalar.run s with
   | none =>
     have hz : WordAt d.dmem (loc m0 272) 0 := by rw [he] at hout; exact hout
@@ -122,7 +122,7 @@ private theorem firstClaim (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
     (fr : St m0 88 d) (A : BeforeCounters m0 L w pt tv mem beta d.dmem) (regs : ClaimRegs m0 L pt d)
     (hts : TStateAt d.dmem (reg m0 .rdi) a s) (hmf : EWAt d.dmem (loc m0 224) mf)
     (hbf : EWAt d.dmem (loc m0 280) bf) (hr : ShareRun s0 L w pt tv mem beta mf bf s) :
-    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b24Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b24Offset)⟩ := by
   have hS := pre_stack h
   have hC := pre_cl h
   let E := frameEnv m0 d 7168 [(reg m0 .rcx, 8)] (fun _ ↦ 0) (Host.addrOf (k + b24Offset + b24.length)).toBitVec
@@ -189,7 +189,7 @@ theorem counters_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (next : FpCont a s0 L m0 k) {d : MachineData} {w pt tv mem : Array EW} {beta : EW} {s : TState}
     (fr : St m0 88 d) (A : BeforeCounters m0 L w pt tv mem beta d.dmem) (regs : ClaimRegs m0 L pt d)
     (hts : TStateAt d.dmem (reg m0 .rdi) a s) (hr : CounterRun s0 L w pt tv mem beta s) :
-    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b20Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b20Offset)⟩ := by
   have hS := pre_stack h
   have hw : W0 80 88 (after b20 (fS 88)) := by decide
   have hm : Mid 80 (after b20 (fS 88)) := by decide

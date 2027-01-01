@@ -547,8 +547,8 @@ private theorem slot_branch {st : MachineState} {b : List Directive} {j : Nat} {
     (hbody : Body m0 st.data) (hok : OkAl st.data true)
     (cont : ∀ u, u.pc = Host.addrOf (k + j + b.length) →
       u.data.dmem = st.data.dmem → (∀ r, r ≠ .rsp → reg u.data r = reg st.data r) →
-      Body m0 u.data → Eventually (Host.step) R u)
-    (hmid : MidOk F 8 slots S = true) : Eventually (Host.step) R st := by
+      Body m0 u.data → Eventually (step1 Host.exe) R u)
+    (hmid : MidOk F 8 slots S = true) : Eventually (step1 Host.exe) R st := by
   have hwf := frame_only_wf h hbody.fr.kept (vs := fun _ ↦ 0) (ret := 0)
   refine exec_at (infix_of hin hne hp) hx hwf nofun hpc (mid_match hbody) fun u hu hpu ↦ ?_
   simp only [PcOk, test_false hok, Bool.false_eq_true, ↓reduceIte] at hpu
@@ -575,7 +575,7 @@ set_option maxRecDepth 65536 in
 private theorem inputs_pass (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     (hsw : SlotSpec) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b12Offset))
     (hI : SlotsInput a inst x m0 st.data) :
-    Eventually (Host.step) (fun u ↦ u.pc = Host.addrOf (k + b14Offset) ∧
+    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b14Offset) ∧
       InputsPass a inst claim x m0 st.data u.data) st := by
   let rt := (Host.addrOf (k + b12Offset + b12.length)).toBitVec
   let env := frameEnv m0 st.data F (argPairs m0) (fun _ ↦ 0) rt
@@ -666,7 +666,7 @@ set_option maxRecDepth 65536 in
 private theorem committed_pass (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     (hsw : SlotSpec) {st w : MachineState} (hw : w.pc = Host.addrOf (k + b14Offset))
     (hI : SlotsInput a inst x m0 st.data) (p : InputsPass a inst claim x m0 st.data w.data) :
-    Eventually (Host.step) (fun u ↦ u.pc = Host.addrOf (k + b16Offset) ∧
+    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b16Offset) ∧
       RowsBuilt a inst first claim x m0 u.data) w := by
   have ip := hI.ptSize
   let rt := (Host.addrOf (k + b14Offset + b14.length)).toBitVec
@@ -753,7 +753,7 @@ private theorem committed_pass (hp : Placed code k) (h : PreOk a s inst first cl
 private theorem window_entry (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     {z : MachineState} (pz : z.pc = Host.addrOf (k + b16Offset))
     (p : RowsBuilt a inst first claim x m0 z.data) :
-    Eventually (Host.step) (fun u ↦ u.pc = Host.addrOf (k + b18Offset) ∧
+    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b18Offset) ∧
       WindowInput a inst first claim x m0 u.data) z := by
   let env := frameEnv m0 z.data F [] (fun _ ↦ 0) 0
   have wf : env.WF := frame_only_wf h.stack p.ready.body.fr.kept
@@ -824,7 +824,7 @@ theorem slots_run (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
       (SlotWeightsPre sp wt sl) (SlotWeightsPost sp wt sl))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b12Offset))
     (hI : SlotsInput a inst x m0 st.data) :
-    Eventually (Host.step) (fun u ↦ u.pc = Host.addrOf (k + b18Offset) ∧
+    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b18Offset) ∧
       WindowInput a inst first claim x m0 u.data) st :=
   (inputs_pass hp h hsw hpc hI).bind fun _ ⟨hw, p⟩ ↦
     (committed_pass hp h hsw hw hI p).bind fun _ ⟨hz, q⟩ ↦ window_entry hp h hz q

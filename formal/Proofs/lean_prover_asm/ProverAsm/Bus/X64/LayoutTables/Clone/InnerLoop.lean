@@ -205,7 +205,7 @@ theorem il_gen (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
     (rsp1 : S1.reg .rsp = some (.ptr 0 0))
     (rdi1 : S1.reg .rdi = some (.bin .mul .W64 (.load 4 (24 + 24 * i) 8) (.lit 8)))
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il i) (Pil rt σ0 m0 h n i) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv i) (Piv rt σ0 m0 h n i) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik i) (Pk (innerK h n i) rt σ0 m0 n i) g' st'
           (rtRel σ0.own)) st := by
@@ -255,7 +255,7 @@ theorem ic_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 
     (hc : Std0 (ic i) = true) (hcv : Std0 (iv i) = true) (ok0 : edgeOk2 [] (ic i) (iv i) 6 S0 [] = true)
     (hw0 : writesWithin S0 [] = true) (cov0 : ((ic i).dirty ++ []).all (covered [] [] (ic i) (iv i)) = true)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ic i) (Pc (innerK h n i) rt σ0 m0 n i) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv i) (Piv rt σ0 m0 h n i) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, key, h0, h8, ⟨hkey, -, h23, -, hL, σ, t, hCt, ht, hB⟩, hbuf⟩ := hA.p
   change Built rt σ0 m0 σ st.data h t [(g 32, 8 * key.2.1.length)] at hB
@@ -302,7 +302,7 @@ theorem iv_gen (hp : Placed code k) (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : clo
     (rsp1 : S0.reg .rsp = some (.ptr 0 0)) (rdi1 : S0.reg .rdi = some (.ptr 0 64))
     (rsi1 : S0.reg .rsi = some (.load 4 (544 + 8 * (i + 1)) 8)) (rdx1 : S0.reg .rdx = some (.var 28))
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv i) (Piv rt σ0 m0 h n i) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 i) (Pch rt σ0 m0 h n i) g' st' (rtRel σ0.own)) st := by
   have hS : 192 ≤ S := by unfold cloneStack at hSr; omega
   have hC := ctx hpre hS
@@ -401,7 +401,7 @@ theorem ir2_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
     (ok1 : edgeOk2 [] (ir2 i) (iy i) 6 S1 [] = true) (hw1 : writesWithin S1 [] = true)
     (cov1 : ((ir2 i).dirty ++ []).all (covered [] [] (ir2 i) (iy i)) = true)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 i) (Pch rt σ0 m0 h n i) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy i) (Pch rt σ0 m0 h n i) g' st' (rtRel σ0.own)) st := by
   have hP := hA.p
   obtain ⟨hdf, key, c, e, hkey, -, -, -, -, -, -, -, -, h33, -, -, -, σ, t, hCt, ht, hB⟩ := hA.p
@@ -653,7 +653,7 @@ theorem iy_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 
     (pu1 : PushOk i (.var 23) (.var 32) (.var 23) ivVal S1 = true) (lk1 : LinkOk i S1 = true)
     (re1 : ResW (.var 31) (.bin .add .W64 (.bin .add .W64 (.var 35) (.var 30)) (.lit 1)) S1 = true)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy i) (Pch rt σ0 m0 h n i) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ Done Stp rt S σ0 h n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (i + 1)) (Pil rt σ0 m0 h n (i + 1)) g' st'
           (rtRel σ0.own)) st := by
   obtain ⟨hdf, key, c, e, hkey, -, -, -, -, -, -, -, -, h33, h34, -, -, σ, t, hCt, ht, hB⟩ := hA.p

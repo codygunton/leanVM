@@ -37,7 +37,7 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
 input) or `cpu::prove`'s call. -/
 theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s (rtRel c.σ₀.own)) :
-    Eventually (Host.step) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨r, hr, hrt, hdf, hg66, hg67, hd, hso⟩ := hA.p
   have he := G.he.toEntryBase
   have hrate : (SBool.cmp .eq .W64 (.bin .shr .W64 (.load 1 184 8) (.lit 32)) (.lit 0)).eval
@@ -60,7 +60,7 @@ theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
       (startOk.dirty ++ [(0, 0, frameSize)]).all (covered sigBad [] startOk (lEntry L2 true)) =
         true →
       r.W C c x = ⟨ProverAsm.Model.Shim.statusBadInput, 0, 0, none⟩ →
-      Eventually (Host.step) (Final C c x) s1 := by
+      Eventually (step1 Host.exe) (Final C c x) s1 := by
     intro S s1 hm hpc hok hcv hW
     obtain ⟨hgw, -, -, -⟩ := start_ghosts he hr hso (σ := sigBad) (fun _ _ h ↦ lookup_append_of h)
       rfl rfl hA hg66 hg67 hd
@@ -73,7 +73,7 @@ theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
       edgeOk2 sigStart startOk callProve 6 S [(0, 0, frameSize)] = true →
       (startOk.dirty ++ [(0, 0, frameSize)]).all (covered sigStart [] startOk callProve) = true →
       x.rho < 2 ^ 32 → ¬ (c.cap ≠ 0 ∧ c.buf.toNat = 0) →
-      Eventually (Host.step) (Final C c x) s1 := by
+      Eventually (step1 Host.exe) (Final C c x) s1 := by
     intro S s1 hm hpc hok hcv hrho hbuf
     obtain ⟨hgw, h22, h23, hpub⟩ := start_ghosts he hr hso (σ := sigStart) (fun _ _ h ↦ h) rfl rfl
       hA hg66 hg67 hd
@@ -175,7 +175,7 @@ theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : ∀ a,
 checks and `cpu::prove`. -/
 theorem started_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
-    Eventually (Host.step) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Final C c x) s := by
   have he := G.he.toEntryBase
   obtain ⟨hdf, hg66, hg67, σ, m1, σ', hn1, hk1, hn2, A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, henc,
     hmf, hI, hH, hAr, hNB, hNL, hS, hE, hV, hm0⟩ := hA.p

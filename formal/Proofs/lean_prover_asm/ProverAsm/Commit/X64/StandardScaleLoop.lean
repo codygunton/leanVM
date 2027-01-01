@@ -136,7 +136,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
 
 /-- **The scaling's set-up** (`b41`): `27` at `32(%rsp)`, row `0`. -/
 theorem b41_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineState}
-    (h : AtB41 k rt S σ0 dim m0 σ B P st) : Eventually (Host.step) (ScHead k rt S σ0 dim m0 σ B P 0) st := by
+    (h : AtB41 k rt S σ0 dim m0 σ B P st) : Eventually (step1 Host.exe) (ScHead k rt S σ0 dim m0 σ B P 0) st := by
   have hl := c.dim_le
   have hn := nOf_ge dim (by omega) hl.1
   have hwf := frame_wf c h.traj
@@ -180,7 +180,7 @@ theorem b41_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineStat
 /-- **One word times the inverse** (`b45`); after the row's last, `b46`: the next row, or the tables. -/
 theorem sci_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {i t : Nat} {st : MachineState}
     (h : ScIn k rt S σ0 dim m0 σ B P i t st) :
-    Eventually (Host.step) (fun s => ScIn k rt S σ0 dim m0 σ B P i (t + 1) s ∨
+    Eventually (step1 Host.exe) (fun s => ScIn k rt S σ0 dim m0 σ B P i (t + 1) s ∨
       ScHead k rt S σ0 dim m0 σ B P (i + 1) s ∨ AtB47 k rt S σ0 dim m0 σ B P s) st := by
   have hl := c.dim_le
   have hn := nOf_ge dim (by omega) hl.1
@@ -320,7 +320,7 @@ theorem not_below (c : Env0 rt S σ0 dim m0) {d : MachineData} (hrsp : rspOf d =
 /-- **A row's head** (`b42` to `b44`): the bounds check, `F64::inv` on the row's first, the product's constants. -/
 theorem sch_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (hf : FrobEntry σ0 S m0)
     (hSi : 6648 + invStack ≤ S) {i : Nat} {st : MachineState} (h : ScHead k rt S σ0 dim m0 σ B P i st) :
-    Eventually (Host.step) (ScIn k rt S σ0 dim m0 σ B P i 0) st := by
+    Eventually (step1 Host.exe) (ScIn k rt S σ0 dim m0 σ B P i 0) st := by
   have hl := c.dim_le
   have hn := nOf_ge dim (by omega) hl.1
   have hlt := h.lt
@@ -486,7 +486,7 @@ theorem sch_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hinv : Spec (Kra
 /-- **The scaling** from the rows written to the tables' `malloc`. -/
 theorem scale_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hinv : Spec (Kraken.label! invLabel) InvPre InvPost)
     (hf : FrobEntry σ0 S m0) (hSi : 6648 + invStack ≤ S) {st : MachineState} (h : AtB41 k rt S σ0 dim m0 σ B P st) :
-    Eventually (Host.step) (AtB47 k rt S σ0 dim m0 σ B P) st := by
+    Eventually (step1 Host.exe) (AtB47 k rt S σ0 dim m0 σ B P) st := by
   have hl := c.dim_le
   refine (b41_ok hp c h).bind fun s hs => (sch_ok hp c hinv hf hSi hs).bind fun s hs => ?_
   refine Sym.loop (fun n s => ∃ i t, n = nOf dim - (aOf dim i + t) ∧ ScIn k rt S σ0 dim m0 σ B P i t s)

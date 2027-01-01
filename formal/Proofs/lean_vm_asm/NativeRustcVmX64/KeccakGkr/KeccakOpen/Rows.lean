@@ -177,7 +177,7 @@ private theorem get64_reg {d : MachineData} {r : Reg64} : d.regs.get64 r = reg d
 private theorem rows_return (hp : Placed code k) (hs : StackOk m0 N)
     {x : OpenData} {v : MachineState} (pv : v.pc = Host.addrOf (k + b11Offset))
     (hvax : reg v.data .rax = 1#64) (hv : SlotsInput a inst x m0 v.data) :
-    Eventually (Host.step) (fun u ↦ u.pc = Host.addrOf (k + b12Offset) ∧ SlotsInput a inst x m0 u.data) v := by
+    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b12Offset) ∧ SlotsInput a inst x m0 u.data) v := by
   have wf := frame_only_wf hs hv.body.fr.kept (vs := fun _ ↦ 0) (ret := 0)
   refine exec_at (infix_of b11_in_code (by simp [b11]) hp) run_rows11 wf nofun pv
     (mid_match hv.body) fun z mz pz ↦ ?_
@@ -228,7 +228,7 @@ private theorem call_kernel (hp : Placed code k) (h : PreOk a s inst first claim
     (hpc : u.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel)
     (hret : retOf u.data = Host.addrOf (k + b11Offset))
     (hi : KernelInput a inst x m0 u.data) :
-    Eventually (Host.step) (fun z ↦ z.pc = Host.addrOf (k + b12Offset) ∧ SlotsInput a inst x m0 z.data) u := by
+    Eventually (step1 Host.exe) (fun z ↦ z.pc = Host.addrOf (k + b12Offset) ∧ SlotsInput a inst x m0 z.data) u := by
   have hslot : ewsRegion (slotsA m0) 64 ∈ openWrites m0 := .tail _ (.tail _ (.head _))
   have ho := Areas.ok h.areas (List.mem_append_left _ (o_mem (m0 := m0)))
   have hs := Areas.ok h.areas (List.mem_append_left _ hslot)
@@ -325,7 +325,7 @@ public theorem rows_prepare (hp : Placed code k) (h : PreOk a s inst first claim
     (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     {x : OpenData} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b7Offset))
     (hi : RowsInput a inst x m0 st.data) :
-    Eventually (Host.step) (fun u ↦ u.pc = Host.addrOf (k + b12Offset) ∧ SlotsInput a inst x m0 u.data) st := by
+    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b12Offset) ∧ SlotsInput a inst x m0 u.data) st := by
   have hqRead : (⟨reg m0 .r8, claimBytes⟩ : Region) ∈ reads a inst m0 := by simp [reads]
   have hfRead : (⟨reg m0 .rcx, claimBytes⟩ : Region) ∈ reads a inst m0 := by simp [reads]
   have hW7 := claim_wf h hi.body hqRead

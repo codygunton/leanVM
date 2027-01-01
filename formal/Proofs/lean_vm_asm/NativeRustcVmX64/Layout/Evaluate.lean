@@ -350,7 +350,7 @@ theorem finish (hp : Placed code k) {f : FormW} {m0 : MachineData} (hF : Facts f
     (hb : Body m0 192 SS slots 0 0 st.data)
     (hout : WordAt st.data.dmem (fb m0 + 64#64) (UInt64.ofBitVec (reg m0 .rdi)))
     (hsum : sumRegs st.data = f.evaluate (row m0)) :
-    Eventually (Host.step) (Post f m0) st := by
+    Eventually (step1 Host.exe) (Post f m0) st := by
   have hS := hF.stack
   have h192 : 192 ≤ SS := by decide
   let o := reg m0 .rdi
@@ -391,7 +391,7 @@ theorem finish (hp : Placed code k) {f : FormW} {m0 : MachineData} (hF : Facts f
 theorem mul_step (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {f : FormW} {m0 : MachineData} (hF : Facts f m0) {i j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b7Offset)) (hI : MulReady f m0 i j st.data) :
-    Eventually (Host.step) (fun s ↦ (s.pc = Host.addrOf (k + b3Offset) ∧ AtEnd f m0 i s.data) ∨
+    Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + b3Offset) ∧ AtEnd f m0 i s.data) ∨
       (s.pc = Host.addrOf (k + b9Offset) ∧ Inner f m0 i (j + 1) s.data)) st := by
   have hS := hF.stack
   have h192 : 192 ≤ SS := by decide
@@ -501,7 +501,7 @@ theorem mul_step (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! NativeR
 theorem inner_step (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {f : FormW} {m0 : MachineData} (hF : Facts f m0) {i j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b9Offset)) (hI : Inner f m0 i j st.data) :
-    Eventually (Host.step) (fun s ↦ (s.pc = Host.addrOf (k + b3Offset) ∧ AtEnd f m0 i s.data) ∨
+    Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + b3Offset) ∧ AtEnd f m0 i s.data) ∨
       (s.pc = Host.addrOf (k + b9Offset) ∧ Inner f m0 i (j + 1) s.data)) st := by
   have hS := hF.stack
   have h192 : 192 ≤ SS := by decide
@@ -551,7 +551,7 @@ theorem inner_step (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! Nativ
       Body m0 192 SS slots 0 0 s.data →
       (∀ r ∈ keepInner, reg s.data r = reg st1.data r) →
       FSame m0 st1.data s.data 64 136 → FAt m0 s.data 40 ((row m0).getD c 0) →
-      Eventually (Host.step) (fun s ↦ (s.pc = Host.addrOf (k + b3Offset) ∧ AtEnd f m0 i s.data) ∨
+      Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + b3Offset) ∧ AtEnd f m0 i s.data) ∨
         (s.pc = Host.addrOf (k + b9Offset) ∧ Inner f m0 i (j + 1) s.data)) s := by
     intro s hpc' hB he hF' hentry
     exact mul_step hp hmul hF hpc'
@@ -612,7 +612,7 @@ theorem inner_step (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! Nativ
 /-- Save the sum, read term `i`, and start the inner loop only for a nonzero degree. -/
 theorem outer_step (hp : Placed code k) {f : FormW} {m0 : MachineData} (hF : Facts f m0) {i : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b4Offset)) (hO : Outer f m0 i st.data) :
-    Eventually (Host.step) (fun s ↦ (s.pc = Host.addrOf (k + b3Offset) ∧ AtEnd f m0 i s.data) ∨
+    Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + b3Offset) ∧ AtEnd f m0 i s.data) ∨
       (s.pc = Host.addrOf (k + b9Offset) ∧ Inner f m0 i 0 s.data)) st := by
   have hS := hF.stack
   have h192 : 192 ≤ SS := by decide
@@ -690,7 +690,7 @@ theorem outer_step (hp : Placed code k) {f : FormW} {m0 : MachineData} (hF : Fac
 /-- Add the completed term to the sum and either continue or write the result. -/
 theorem end_step (hp : Placed code k) {f : FormW} {m0 : MachineData} (hF : Facts f m0) {i : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset)) (hA : AtEnd f m0 i st.data) :
-    Eventually (Host.step) (fun s ↦ Post f m0 s ∨
+    Eventually (step1 Host.exe) (fun s ↦ Post f m0 s ∨
       (s.pc = Host.addrOf (k + b4Offset) ∧ Outer f m0 (i + 1) s.data)) st := by
   have hS := hF.stack
   have h192 : 192 ≤ SS := by decide
@@ -798,7 +798,7 @@ theorem evaluate_spec (hp : Placed code k)
     have hlt := hOi.lt
     refine Eventually.bind (outer_step hp hF hpc hOi) fun s1 h1 ↦ ?_
     have toEnd : ∀ {s2 : MachineState}, s2.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Evaluate.b3Offset) → AtEnd f m0 i s2.data →
-        Eventually (Host.step) (fun s' ↦ Post f m0 s' ∨ ∃ n' < n,
+        Eventually (step1 Host.exe) (fun s' ↦ Post f m0 s' ∨ ∃ n' < n,
           s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Evaluate.b4Offset) ∧ ∃ i, f.size - i = n' ∧ Outer f m0 i s'.data) s2 :=
       fun h2 hA ↦ Eventually.mono (end_step hp hF h2 hA) fun s' h ↦ h.elim Or.inl
         fun ⟨hp', hO'⟩ ↦ Or.inr ⟨f.size - (i + 1), by omega, hp', i + 1, rfl, hO'⟩

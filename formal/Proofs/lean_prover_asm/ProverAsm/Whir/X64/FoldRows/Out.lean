@@ -209,7 +209,7 @@ theorem inLim_slot {env : Env} {b : BitVec 64} (hb : env.regions[5]? = some (b, 
 theorem l2_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) l2 (PL2 rt σ0 m0 rows w r) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Done rt S σ0 rows w r m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 rows w r m0 st' ∨
       (∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) oh (POh rt σ0 m0 rows w r) g' st' (rtRel σ0.own) ∧ g' 26 = g 41 + g 26) ∨
       ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ih (PIh rt σ0 m0 rows w r) g' st' (rtRel σ0.own) ∧ g' 26 = g 26 ∧ g' 41 = g 41) st := by
   obtain ⟨c, t, hBs, h41, h56, ⟨h50, h51, h54⟩, h0, h1, h2⟩ := hA.p

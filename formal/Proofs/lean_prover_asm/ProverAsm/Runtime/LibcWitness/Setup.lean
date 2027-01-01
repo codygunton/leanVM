@@ -733,8 +733,8 @@ theorem poolTest2 (hp : NativeRustcX64.Placed libc k) {m : MachineData} {perf ef
     (cont : ∀ st, st.pc = Host.addrOf (k + off 69) → perf = 2 → eff = 0 → h ≤ 0x1ffffbb0 →
       st.data.dmem = m.dmem → Saved m st.data → reg st.data .rsp = reg m .rsp →
       reg st.data .rcx = poolW → reg st.data .rax = BitVec.ofNat 64 h → reg st.data .rdx = bumpW → reg st.data .r8 = ctrW →
-      Eventually (Host.step) R st) {st0 : MachineState} (hpc0 : st0.pc = Host.addrOf (k + off 68)) (hd0 : st0.data = m) :
-    Eventually (Host.step) R st0 := by
+      Eventually (step1 Host.exe) R st) {st0 : MachineState} (hpc0 : st0.pc = Host.addrOf (k + off 68)) (hd0 : st0.data = m) :
+    Eventually (step1 Host.exe) R st0 := by
   subst hd0
   have hmapT : Mapped st0.data.dmem topoW 16 := fun i hi' => by
     by_cases h8 : i < 8
@@ -833,7 +833,7 @@ theorem pool2_run (hp : NativeRustcX64.Placed libc k) {σ : RtState} {m : Machin
     {st1 : MachineState} (hpc1 : st1.pc = Host.addrOf (k + off 69)) (hd1 : st1.data.dmem = m.dmem) (hs1 : Saved m st1.data)
     (hsp1 : reg st1.data .rsp = reg m .rsp) (hrcx : reg st1.data .rcx = poolW) (hrax : reg st1.data .rax = BitVec.ofNat 64 h)
     (hrdx : reg st1.data .rdx = bumpW) (hr8 : reg st1.data .r8 = ctrW) :
-    Eventually (Host.step) (Pool2At (At2 σ h) B S σ m) st1 := by
+    Eventually (step1 Host.exe) (Pool2At (At2 σ h) B S σ m) st1 := by
   have hlo : 0x10000010 ≤ h := hi.lo
   have hhw : (BitVec.ofNat 64 h).toNat = h := by rw [BitVec.toNat_ofNat]; omega
   have hbw : bumpW.toNat = 0x10000000 := rfl
@@ -947,8 +947,8 @@ theorem fill_run (hp : NativeRustcX64.Placed libc k) {σ : RtState} {m : Machine
     {R : MachineState → Prop} (hstop : ¬ h ≤ 0x1ffffa00 → ∀ st : MachineState, st.pc = Kraken.label! handleAllocErrorLabel → R st)
     (cont : h ≤ 0x1ffffa00 → ∀ ma : MachineData, HeapInv (fillσ σ h) ma.dmem (alignUp h) → LiveApart (fillσ σ h) ma.dmem →
       SameOutside m.dmem ma.dmem σ.own → Saved m ma → rspOf ma = rspOf m →
-      Eventually (Host.step) R ⟨ma, Host.addrOf (k + off 48)⟩) :
-    Eventually (Host.step) R ⟨m, Kraken.label! poolInitLabel⟩ := by
+      Eventually (step1 Host.exe) R ⟨ma, Host.addrOf (k + off 48)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Kraken.label! poolInitLabel⟩ := by
   have hlo : 0x10000010 ≤ h := hi.lo
   have hhi : h ≤ 0x20000000 := hi.hi
   have hal := hi.al
@@ -1129,7 +1129,7 @@ theorem pool_run' (hp : NativeRustcX64.Placed libc k) {σ : RtState} {T h : Nat}
     (hi : HeapInv σ m.dmem h) (htop : TopologyAt T m.dmem) (hnp : NoPanic m.dmem) (hmapP : Mapped m.dmem (addrOf poolLabel) 16)
     (hstkP : ∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p) (hga : GotApart (addrOf poolLabel) 16)
     (ha : (h + 16) % 128 = 0) (hnt : σ.tls 1 = 0) (h2 : 2 ≤ T → StdUsable (σ.tls 0) m.dmem ∧ StaticsReady S σ (spawnStatics (σ.tls 0)) R m) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (T = 1 ∧ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, PoolPost (wrt B) S 0 σ 1 m st.data σ' p wp) ∨
       (T = 2 ∧ Pool2At (At2 σ h) B S σ m st) ∨
       (st.pc = Kraken.label! handleAllocErrorLabel ∧ ¬ (WordAt m.dmem topoW 8 2 ∧ T = 2 ∧ h ≤ 0x1ffffbb0)))
@@ -1195,7 +1195,7 @@ theorem HeapInv.own_mapped {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv 
 /-- **`POOL`'s setup, run from its entry**: with one worker it returns with its post or stops; with two performance workers and room in
 the heap it returns, with no stop (`Pool2End`); else it stops. -/
 theorem pool_run (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} {σ : RtState} {T : Nat} {m : MachineData} (hpre : PoolInitPre (wrt B) S tb σ T m) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (T = 1 ∧ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, PoolPost (wrt B) S 0 σ 1 m st.data σ' p wp) ∨
       (T = 2 ∧ Pool2End B S σ m st) ∨
       (st.pc = Kraken.label! handleAllocErrorLabel ∧ ¬ (WordAt m.dmem topoW 8 2 ∧ T = 2 ∧ ∃ h ≤ 0x1ffffa00, WordAt m.dmem bumpW 8 h)))
@@ -1259,7 +1259,7 @@ theorem pool_run (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} {σ : RtSt
 
 /-- **`POOL`'s setup returns with its post, or is at the function for a failed allocation**, for the witness's runtime. -/
 theorem poolInit_alloc (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} (σ : RtState) (T : Nat) (m : MachineData) (hpre : PoolInitPre (wrt B) S tb σ T m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, PoolPost (wrt B) S 0 σ T m st.data σ' p wp) ∨
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, PoolPost (wrt B) S 0 σ T m st.data σ' p wp) ∨
       st.pc = Kraken.label! handleAllocErrorLabel) ⟨m, Kraken.label! poolInitLabel⟩ :=
   (pool_run hp (T := T) (σ := σ) hpre).mono fun st h => by
     rcases h with ⟨rfl, h1, h2, h3⟩ | ⟨rfl, h1, h2, ⟨σ', p, wp, -, h3, -⟩, -⟩ | ⟨h, -⟩
@@ -1274,7 +1274,7 @@ theorem poolInit_spec (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} : Poo
 /-- **With two performance workers and room in the heap, the setup returns.** -/
 theorem pool2_returns (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} {σ : RtState} {m : MachineData} {h : Nat} (hpre : PoolInitPre (wrt B) S tb σ 2 m)
     (hperf : WordAt m.dmem topoW 8 2) (hb : WordAt m.dmem bumpW 8 h) (hroom : h ≤ 0x1ffffa00) :
-    Eventually (Host.step) (Pool2End B S σ m) ⟨m, Kraken.label! poolInitLabel⟩ :=
+    Eventually (step1 Host.exe) (Pool2End B S σ m) ⟨m, Kraken.label! poolInitLabel⟩ :=
   (pool_run hp hpre).mono fun st h' => by
     rcases h' with ⟨h', -⟩ | ⟨-, h'⟩ | ⟨-, h'⟩
     · exact absurd h' (by decide)

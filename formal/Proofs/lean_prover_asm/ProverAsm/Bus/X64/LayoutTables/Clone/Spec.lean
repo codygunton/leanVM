@@ -59,7 +59,7 @@ def μ (j : Nat) (_ : Nat → BitVec 64) (_ : MachineData) : Nat := 128 - j
 def Next [Host] (Stp : MachineState → Prop) (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (h : Nat) (n : Node)
     (m0 : MachineData)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  Eventually (Host.step) (fun st' => Done Stp rt S σ0 h n m0 st' ∨ ∃ j' g',
+  Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 h n m0 st' ∨ ∃ j' g',
     At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (node j') (fact rt σ0 m0 h n j') g' st' (rtRel σ0.own) ∧
       μ j' g' st'.data < μ j g st.data) st
 

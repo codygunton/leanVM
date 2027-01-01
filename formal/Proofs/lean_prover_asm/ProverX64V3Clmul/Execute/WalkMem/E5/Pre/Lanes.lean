@@ -164,8 +164,8 @@ theorem push_at (hpl : Placed ExecuteMem.code k) {s : LS} {m : MachineData} (hon
       Step c s { s with σ := σ', ks := s.ks.push lanes, hk := hk' } [] m st'.data →
       KeepsLocals c false m st'.data →
       (∀ p, InRange c.R walkFrame p → st'.data.dmem.get? p = m.dmem.get? p) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hnwF := hon.frame_noWrap
   have hLaF : (c.la, 24) ∈ c.fixedRegs := by simp [Ctx.fixedRegs]
   have hFrF : c.frameReg ∈ c.fixedRegs := List.mem_cons_self
@@ -287,10 +287,10 @@ theorem push_ok (hpl : Placed ExecuteMem.code k)
     (hD : InputDone c s0 L m0 offs fl pb out lanes s st.data)
     (hpc : st.pc = Host.addrOf (k + 4217) ∧ s0.ks.size ≠ s0.hk.cap.toNat ∨
       st.pc = Host.addrOf (k + 4214) ∧ s0.ks.size = s0.hk.cap.toNat)
-    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st', FailStop F st' → Eventually (Host.step) R st')
+    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st', FailStop F st' → Eventually (step1 Host.exe) R st')
     (hgo : ∀ (st' : MachineState) (s' : LS), st'.pc = Host.addrOf (k + 4237) →
-      PushDone c s0 L m0 offs fl pb out lanes s' st'.data → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      PushDone c s0 L m0 offs fl pb out lanes s' st'.data → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hon := hD.on
   have H := hon.held
   have hnw := hon.frame_noWrap
@@ -303,7 +303,7 @@ theorem push_ok (hpl : Placed ExecuteMem.code k)
       Step c s { s with σ := σ', ks := s.ks.push lanes, hk := hk' } [] st.data st'.data →
       KeepsLocals c false st.data st'.data →
       (∀ p, InRange c.R walkFrame p → st'.data.dmem.get? p = st.data.dmem.get? p) →
-      Eventually (Host.step) R st' := by
+      Eventually (step1 Host.exe) R st' := by
     intro σ' hk' st' hpc' hon' hstep hkl hab
     have keepW : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n →
         WordAt st.data.dmem (c.slot o) n v → WordAt st'.data.dmem (c.slot o) n v :=

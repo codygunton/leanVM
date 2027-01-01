@@ -57,7 +57,7 @@ theorem notPow_exit (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec
     (hsame : s1.ks = s.ks ∧ s1.es = s.es) {st : MachineState} (hd : st.data.dmem = d.dmem)
     (hr : rspOf st.data = rspOf d) (hdf : st.data.df = d.df) (hpc : st.pc = Host.addrOf (k + i0))
     {f : ProverAsm.Model.Execute.Fault} (htf : 3 = SegWalk.faultTag f := by rfl) :
-    Eventually (Host.step) (EndAt c k s L m (.error f)) st := by
+    Eventually (step1 Host.exe) (EndAt c k s L m (.error f)) st := by
   have hon1 : On c s1 L st.data := hon.congr hd hr hdf
   have hprog : WordAt st.data.dmem (c.slot 40) 8 c.ph.program.toNat :=
     hon1.slots.1 (40, 8, c.ph.program.toNat)
@@ -100,7 +100,7 @@ theorem cell_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
     (hrbp : reg st.data .rbp = c.ma) (hrax : reg st.data .rax = BitVec.ofNat 64 (s.r.fp + cc))
     (hclt : s.r.fp + cc < maxCells) (h112 : WordAt st.data.dmem (c.slot 112) 8 (nv % 2 ^ 64))
     (h720 : WordAt st.data.dmem (c.slot 720) 8 (nv / 2 ^ 64)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       HintPost c k s L (.digitDecomposeExp value dst nbits ndigits digitBits start (some cc)) sid
         m st' ∨
       ∃ sv, E2.digitStart s.mem s.r.fp start (some cc) = .ok sv ∧ sv < 2 ^ 32 ∧
@@ -198,7 +198,7 @@ theorem start_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec 
     (hlt : s.r.fp + value < maxCells) {x : K} (hx : inK (s.mem.word (s.r.fp + value)) = .ok x)
     {d0 : MachineData} (hd0 : d0.dmem = m.dmem) {st : MachineState}
     (hA : AtDlogG c k 1465 s L m s (hintAt hp i) x nbits d0 st) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       HintPost c k s L (.digitDecomposeExp value dst nbits ndigits digitBits start startCell) sid
         m st' ∨
       ∃ nv sv, LeanVM.Prover.Exec.boundedDlog x nbits = some nv ∧
@@ -267,7 +267,7 @@ theorem start_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec 
   -- `None`: `NotAGPower`.
   have noneLeaf : ∀ st1 : MachineState, Match env w1465.S0 st1.data →
       st1.pc = Host.addrOf (k + 7228) → noneC.eval env = true →
-      Eventually (Host.step) (fun st' ↦ HintPost c k s L
+      Eventually (step1 Host.exe) (fun st' ↦ HintPost c k s L
         (.digitDecomposeExp value dst nbits ndigits digitBits start startCell) sid m st' ∨
         ∃ nv sv, LeanVM.Prover.Exec.boundedDlog x nbits = some nv ∧
           E2.digitStart s.mem s.r.fp start startCell = .ok sv ∧ sv < 2 ^ 32 ∧

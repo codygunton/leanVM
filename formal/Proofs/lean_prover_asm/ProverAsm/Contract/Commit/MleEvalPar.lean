@@ -186,7 +186,7 @@ words and a point of `n` coordinates: it returns as its contract says, or stops 
 def MleEvalParSpecIn [Host] (Stp : MachineState → Prop) (rt rt' : Runtime) (S : Nat) (cell tb : BitVec 64)
     (off T len n : Nat) : Prop :=
   ∀ σ pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off → table.length = len → point.length = n →
-    ∀ m, MleEvalParPre rt S σ T pool wp cell sc table point m → Eventually (Host.step)
+    ∀ m, MleEvalParPre rt S σ T pool wp cell sc table point m → Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         MleEvalParPost rt' S σ T pool wp cell sc table point m st.data) ∨ Stp st) ⟨m, Kraken.label! mleEvalParLabel⟩
 

@@ -43,7 +43,7 @@ theorem callRing (hp : Placed code k)
     {kp ks : Array EW} (hko : KeccakOutAt st.data.dmem (off (reg m0 .r8) workKeccakOff) kp ks)
     {cs : Array ColumnClaimW} (hcs : ClaimsWAt st.data.dmem (off (reg m0 .r8) workClaimsOff) cs)
     {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood) :
-    Eventually (Host.step) (Done a m0
+    Eventually (step1 Host.exe) (Done a m0
       ((walkRing (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) bus L rate ood cs kp ks).run s)) st := by
   have hN : ringSwitchStack ≤ 17568 := by decide
   refine callBlock hp g h b16_in_code (by simp [b16]) exit_b16 ok_b16.1 (by decide) (by decide) hpc

@@ -28,7 +28,7 @@ theorem b1_spec (hp : Placed code k)
     (hmemset : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
     {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat} {cur : List UInt8}
     (hz : z < nOf m0) (hinv : Inv m0 z z cur m) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => st.pc = Host.addrOf (k + b2Offset) ∧ Inv m0 z (z + 1) cur st.data ∧
         BytesAt st.data.dmem (fr m0 + 42#64) (levelAdrs (keyOf m0) z) ∧
         BytesAt st.data.dmem (fr m0 + 88#64) (childrenOf (keyOf m0) cur (sibOf m0 z) z) ∧

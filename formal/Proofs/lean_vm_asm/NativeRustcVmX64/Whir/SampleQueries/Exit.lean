@@ -27,7 +27,7 @@ theorem mergeAlOne (x : BitVec 64) : (BinOp.apply .merge .W8 x 1#64).toNat % 256
 
 private theorem epilogue (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
     (hpc : st.pc = Kraken.Labels.label! label_13) (hb : Body m st.data) :
-    Eventually (Host.step) (fun d ↦ d.pc = retOf m ∧ rspOf d.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun d ↦ d.pc = retOf m ∧ rspOf d.data = rspOf m + 8#64 ∧
       Saved m d.data ∧ d.data.dmem = st.data.dmem ∧ reg d.data .rax = reg st.data .rax) st := by
   have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hb.fr.kept
   refine exec_at (Transcript.infix_of b18_in_code (by decide) hp) run_b18 hwf
@@ -45,7 +45,7 @@ theorem returnSuccess (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : M
     (hbuf : BufWordsAt st.data.dmem (output m) queryCap qs)
     (hts : TStateAt st.data.dmem (transcript m) a s)
     (hmodel : auxP (depth m) (count m) (count m) s0 = (qs.toArray, s)) :
-    Eventually (Host.step) (Post a s0 m) st := by
+    Eventually (step1 Host.exe) (Post a s0 m) st := by
   apply Eventually.mono (epilogue hp h hpc hb)
   rintro d ⟨hret, hsp, hsv, hmem, hax⟩
   refine ⟨hret, hsp, ?_, ⟨qs.toArray, s, ?_, ?_, ?_⟩, ?_, hsv⟩
@@ -68,7 +68,7 @@ theorem finish (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineS
     {qs : List UInt64} {s : TState} (hbuf : BufWordsAt st.data.dmem (output m) queryCap qs)
     (hts : TStateAt st.data.dmem (transcript m) a s)
     (hmodel : auxP (depth m) (count m) (count m) s0 = (qs.toArray, s)) :
-    Eventually (Host.step) (Post a s0 m) st := by
+    Eventually (step1 Host.exe) (Post a s0 m) st := by
   have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hb.fr.kept
   refine exec_at (Transcript.infix_of b16_in_code (by decide) hp) run_b16 hwf
     (fun _ hl ↦ nomatch hl) (hpc.trans (hp.label label_14_at)) hb.mid fun d hm hnext ↦ ?_
@@ -86,7 +86,7 @@ theorem finish (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineS
 The loop proof rules out this branch under `SampleQueriesPre`. -/
 theorem returnFull (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
     (hpc : st.pc = Kraken.Labels.label! label_12) (hb : Body m st.data) :
-    Eventually (Host.step) (fun d ↦ d.pc = retOf m ∧ rspOf d.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun d ↦ d.pc = retOf m ∧ rspOf d.data = rspOf m + 8#64 ∧
       Saved m d.data ∧ d.data.dmem = st.data.dmem ∧ reg d.data .rax = 0#64) st := by
   have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hb.fr.kept
   refine exec_at (Transcript.infix_of b17_in_code (by decide) hp) run_b17 hwf

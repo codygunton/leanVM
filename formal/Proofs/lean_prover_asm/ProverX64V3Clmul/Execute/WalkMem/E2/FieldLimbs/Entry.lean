@@ -39,7 +39,7 @@ def entRet (k : Nat) : BitVec 64 := (Host.addrOf (k + 8078)).toBitVec
 /-- **The entry**: from `HintPre` at 893, a stop or `AtCell` of `fp + value`. -/
 theorem entry_step (hpl : Placed ExecuteMem.code k) {value base len : Nat}
     (H : HintPre c s L i n hp sp (.fieldLimbs value base len) sid m) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st ↦ AllocAbort st ∨ AtCell k m (s.r.fp + value) st) ⟨m, Host.addrOf (k + 893)⟩ := by
   set env := c.env m (hintEx hp i) [5] (entRet k) with henv
   have hwf : env.WFRo := H.entry_wf _

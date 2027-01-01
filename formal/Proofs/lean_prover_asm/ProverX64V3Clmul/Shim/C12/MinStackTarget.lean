@@ -33,7 +33,7 @@ def rustMinStackAbsent : Prop :=
     ∀ {k : Nat} {σ σ1 : RtState} {c P tb p wp : BitVec 64} {off T i : Nat} {tbs : Nat → BitVec 64} {m : MachineData} {E : MachineState → Prop},
       (Getenv0UnsetSpec rt Sc minStackKey → FirstHalf k rt Sc σ c P tb off T m p wp E) → ClosurePre rt Sc σ c P T m → SpawnReady Sc σ c P tb m → i + 1 < 2 ^ 64 →
       ∀ {st : MachineState}, st.pc = Host.addrOf (k + 126) → SpawnInv rt Sc σ c P tb off T m p wp i σ1 tbs st.data →
-      Eventually (Host.step) (fun st' ↦ E st' ∨ Prepared k rt Sc σ c P tb off T m p wp i tbs st') st
+      Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ Prepared k rt Sc σ c P tb off T m p wp i tbs st') st
 
 theorem rustMinStackAbsent_holds : Deployment.C12.Target.rustMinStackAbsent := fun {_ _ _ _ _} hp hge hS ↦
   have hg := getenv0_unset hp hge hS

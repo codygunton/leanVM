@@ -627,7 +627,7 @@ theorem nb_eq {g : Nat → BitVec 64} (hf : Fixed m0 32 g) : nbOf 1 m0 = (g 2).t
 theorem entry_step (hw : Weaker rt rt') (hp : NativeRustcX64.Placed code k)
     (hre : ReallocTo rt rt' Full Sr (nbOf 1 m0)) (hS : Sr + 32 ≤ S)
     (hpre : FgPreFs rt S 1 σ0 m0) :
-    Eventually (Host.step) (fun st' => Done rt' Full S 1 σ0 m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done rt' Full S 1 σ0 m0 st' ∨
       (∃ g', At2 k m0 32 (Out σ0 S 1 m0) NoH mal (MalP rt σ0 1 m0) g' st') ∨
       (∃ g', At2 k m0 32 (Out σ0 S 1 m0) NoH postR (PostP rt' Full σ0 S 1 m0) g' st' (rtRel (Rls σ0 1 m0))))
       ⟨m0, Host.addrOf k⟩ := by
@@ -742,7 +742,7 @@ theorem entry_step (hw : Weaker rt rt') (hp : NativeRustcX64.Placed code k)
 theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocTo rt rt' Full Sr (nbOf 1 m0)) (hS : Sr + 32 ≤ S)
     (hpre : FgPreFs rt S 1 σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ0 S 1 m0) NoH mal (MalP rt σ0 1 m0) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 32 (Out σ0 S 1 m0) NoH postM (PostP rt' Full σ0 S 1 m0) g' st' (rtRel (Rls σ0 1 m0)))
       st := by
   have hS32 : 32 ≤ S := by omega
@@ -873,7 +873,7 @@ theorem post_leaf_ok {i : Nat} {g : Nat → BitVec 64} {st st' : MachineState} {
 theorem postR_step (hp : NativeRustcX64.Placed code k) (hS : 32 ≤ S) (hpre : FgPreFs rt S 1 σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ0 S 1 m0) NoH postR (PostP rt Full σ0 S 1 m0) g st (rtRel (Rls σ0 1 m0))) :
-    Eventually (Host.step) (Done rt Full S 1 σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done rt Full S 1 σ0 m0) st := by
   have hreg : (postR.envAt k g st.data).regions = frameRs m0 := mid_regions hA
   have hb1 : (postR.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPostR ⟨trivial, trivial, trivial⟩ ?_
@@ -889,7 +889,7 @@ theorem postR_step (hp : NativeRustcX64.Placed code k) (hS : 32 ≤ S) (hpre : F
 theorem postM_step (hp : NativeRustcX64.Placed code k) (hS : 32 ≤ S) (hpre : FgPreFs rt S 1 σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ0 S 1 m0) NoH postM (PostP rt Full σ0 S 1 m0) g st (rtRel (Rls σ0 1 m0))) :
-    Eventually (Host.step) (Done rt Full S 1 σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done rt Full S 1 σ0 m0) st := by
   have hreg : (postM.envAt k g st.data).regions = frameRs m0 := mid_regions hA
   have hb1 : (postM.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPostM ⟨trivial, trivial, trivial⟩ ?_

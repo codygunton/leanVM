@@ -212,7 +212,7 @@ private theorem prepareTable (hp : Placed code k) (c : Ctx a s level ba b w alph
     (hmemcpy : Spec (Kraken.Labels.label! "memcpy") MemcpyPre MemcpyPost)
     {st : MachineState} {folded : Array EW} {qs : Array UInt64} {rows : RowsW} {t : TState}
     (hpc : st.pc = Host.addrOf (k + b12Offset)) (h : Opened a m st.data w folded qs rows t) :
-    Eventually (Host.step) (fun d ↦ d.pc = Host.addrOf (k + b15Offset) ∧ Ready (level := level) m st.data d.data) st := by
+    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b15Offset) ∧ Ready (level := level) m st.data d.data) st := by
   let ret := (Host.addrOf (k + b12Offset + b12.length)).toBitVec
   let env := argEnv m st.data 2256 24 [] (fun _ ↦ 0) ret
   have wf : env.WF := c.wf0 h.fr.frame.kept
@@ -405,8 +405,8 @@ private theorem checkRows (hp : Placed code k) (c : Ctx a s level ba b w alphas 
     (hrun : runF level b w alphas m s = (C4 (reg m .rsi).toNat (mu m) (laneFolds m) b w alphas folded qs rows).run t)
     (cont : ∀ d, d.pc = Host.addrOf (k + b17Offset) → RowsChecked a m d.data w folded t →
       runF level b w alphas m s = (C5 (mu m) (laneFolds m) b w folded).run t →
-      Eventually (Host.step) (Goal a s level b w alphas m) d) :
-    Eventually (Host.step) (Goal a s level b w alphas m) e := by
+      Eventually (step1 Host.exe) (Goal a s level b w alphas m) d) :
+    Eventually (step1 Host.exe) (Goal a s level b w alphas m) e := by
   let e15 := argEnv m e.data 2256 24 [] (fun _ ↦ 0) (Host.addrOf (k + b15Offset + b15.length)).toBitVec
   have wf : e15.WF := c.wf0 hr.fr.frame.kept
   have w32 := hr.keep.word (o := 32) h.index (by intro i hi; unfold Safe; omega)
@@ -645,8 +645,8 @@ public theorem openAndCheck (hp : Placed code k) (c : Ctx a s level ba b w alpha
     (hrun : runF level b w alphas m s = (C3 (reg m .rsi).toNat (mu m) (laneFolds m) b w alphas folded qs).run t)
     (cont : ∀ d t', d.pc = Host.addrOf (k + b17Offset) → RowsChecked a m d.data w folded t' →
       runF level b w alphas m s = (C5 (mu m) (laneFolds m) b w folded).run t' →
-      Eventually (Host.step) (Goal a s level b w alphas m) d) :
-    Eventually (Host.step) (Goal a s level b w alphas m) st :=
+      Eventually (step1 Host.exe) (Goal a s level b w alphas m) d) :
+    Eventually (step1 Host.exe) (Goal a s level b w alphas m) st :=
   openRows hp c hqo hpc hq hrun fun _ _ t' hp12 hd hr' ↦
     (prepareTable hp c htab hmemcpy hp12 hd).bind fun _ ⟨hp15, he⟩ ↦
       checkRows hp c hrow hp15 hd he hr' fun f hf hc hr' ↦ cont f t' hf hc hr'

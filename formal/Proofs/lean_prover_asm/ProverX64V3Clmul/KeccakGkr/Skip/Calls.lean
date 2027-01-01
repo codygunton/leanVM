@@ -246,8 +246,8 @@ theorem malloc_call [Host] {S : Nat} (hmal : MallocSpec rt S) {st : MachineState
         Handed S σ σ' (fun _ ↦ False) st.data st'.data (reg st'.data .rax)
           (reg st.data .rdi).toNat ∧
         σ'.live = (reg st'.data .rax, (reg st.data .rdi).toNat) :: σ.live)) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   Eventually.bind (Spec.apply (hmal σ) hpc ⟨hpre, hpos, hdf⟩)
     fun st' ⟨h1, h2, ⟨⟨σ', hpost, ha, hh⟩, h4⟩⟩ ↦ cont st' σ' h1 h2 (saved_own hpost) h4 (Frame.of_post hpost hh)
       (ha.imp id fun ⟨a, b, _, c⟩ ↦ ⟨a, b, c⟩)
@@ -269,8 +269,8 @@ theorem memset_call [Host] {S : Nat} (hms : MemsetSpec rt S) {st : MachineState}
         InRange (reg st.data .rdi) (reg st.data .rdx).toNat p) (fun _ ↦ False) st.data st'.data →
       BytesAt st'.data.dmem (reg st.data .rdi)
         (List.replicate (reg st.data .rdx).toNat (UInt8.ofNat (reg st.data .rsi).toNat)) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hin : ∀ {p}, InRange (reg st.data .rdi) (reg st.data .rdx).toNat p →
       ¬ scratchRet st.data S p := fun h ↦ by
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange h
@@ -320,8 +320,8 @@ theorem memcpy_call [Host] {S : Nat} (hmc : MemcpySpec rt S) {st : MachineState}
         InRange (reg st.data .rdi) (reg st.data .rdx).toNat p) (fun _ ↦ False) st.data st'.data →
       BytesAt st'.data.dmem (reg st.data .rdi)
         (bytesOf st.data.dmem (reg st.data .rsi) (reg st.data .rdx).toNat) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hin : ∀ {p}, InRange (reg st.data .rdi) (reg st.data .rdx).toNat p →
       ¬ scratchRet st.data S p := fun h ↦ by
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange h
@@ -374,8 +374,8 @@ theorem posix_memalign_call [Host] {S : Nat} (hpm : PosixMemalignSpec rt S) {st 
           q.toNat % (reg st.data .rsi).toNat = 0 ∧
           σ'.live = (q, (reg st.data .rdx).toNat) :: σ.live) ∨
         ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ σ'.live = σ.live) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   Eventually.bind (Spec.apply (hpm σ) hpc ⟨⟨hpre, hal, hM, hN, hout, hgot, hpos⟩, hdf⟩)
     fun st' ⟨h1, h2, ⟨σ', ha, hh0⟩, h4⟩ ↦ by
       rcases ha with ⟨he, q, hpost, hng, hw, hh, hq, hl⟩ | ⟨he, hpost, hl⟩
@@ -411,8 +411,8 @@ theorem calloc_call [Host] {S : Nat} (hca : CallocSpec rt S) {st : MachineState}
           (List.replicate ((reg st.data .rdi).toNat * (reg st.data .rsi).toNat) 0) ∧
         σ'.live = (reg st'.data .rax, (reg st.data .rdi).toNat * (reg st.data .rsi).toNat) ::
           σ.live)) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   Eventually.bind (Spec.apply (hca σ) hpc ⟨hpre, hpos, hdf⟩)
     fun st' ⟨h1, h2, ⟨σ', ⟨hpost, ha, hh⟩, hz⟩, h4⟩ ↦ cont st' σ' h1 h2 (saved_own hpost) h4
       (Frame.of_post hpost hh) (ha.imp id fun ⟨a, b, _, c⟩ ↦ ⟨a, b, (hz a).2, c⟩)

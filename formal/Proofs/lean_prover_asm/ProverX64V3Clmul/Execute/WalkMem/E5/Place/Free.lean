@@ -87,8 +87,8 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.free_leaf (hfree : FreeSpec c
         TempSafe c { s with σ := σ' } st2.data b' ∧
           ∀ p, InRange b'.1 b'.2 p → st2.data.dmem.get? p = m.dmem.get? p) →
       (∀ p, InRange c.res walkResBytes p → st2.data.dmem.get? p = st1.data.dmem.get? p) →
-      Eventually (Host.step) R st2) :
-    Eventually (Host.step) R st1 := by
+      Eventually (step1 Host.exe) R st2) :
+    Eventually (step1 Host.exe) R st1 := by
   have H := hon.held
   have hdf1 : st1.data.df = false := hm.df.trans hon.df
   obtain ⟨hsl, hce⟩ := hon.spillLeaf_of_match hwf hm hrsp hw hok hl0 hdf1
@@ -178,8 +178,8 @@ theorem PRun.free_leaf (hfree : FreeSpec c.rt c.S) (h0 : On c s0 L m0)
         WordAt m.dmem (c.slot o) n v → WordAt st2.data.dmem (c.slot o) n v) →
       (∀ b' ∈ eb.erase b, ∀ p, InRange b'.1 b'.2 p → st2.data.dmem.get? p = m.dmem.get? p) →
       (∀ p, InRange c.res walkResBytes p → st2.data.dmem.get? p = st1.data.dmem.get? p) →
-      Eventually (Host.step) R st2) :
-    Eventually (Host.step) R st1 := by
+      Eventually (step1 Host.exe) R st2) :
+    Eventually (step1 Host.exe) R st1 := by
   have hnw := h.on.frame_noWrap
   have hb0' : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   have hl0' : lim.all (fun q ↦ q.1 == 0) = true :=

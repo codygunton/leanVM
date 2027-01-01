@@ -89,7 +89,7 @@ registers and return address in the frame (`PSaved`), the parts' words (`PWords`
 theorem prologue_spec {K0 : Nat} (hcode : Placed code K0) {m : MachineData}
     (h : ProHyp rt S σ F sf Q start K Z B m) {st : MachineState} (hst : st.data = m)
     (hpc : st.pc = Host.addrOf (K0 + b0Offset + 0)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (TOut .xor (K0 + b0Offset) rt S m σ st'.data.dmem F K Z B Q start (tls0 F m) sf 0 st' ∨
         TEnd .xor (K0 + b0Offset) rt S m σ st'.data.dmem F K Z B Q start (tls0 F m) sf st') ∧
       PSaved F m st'.data.dmem ∧ PWords F Q st'.data.dmem ∧ Kept m.dmem st'.data.dmem ∧
@@ -286,7 +286,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat}
 /-- **`RowSet::append`, from its entry to its body's first cut** (x86-64): from the function's label with `AppendCallPre`, the
 pinned code, placed at `K0`, reaches `AtStart`. It makes no call on the way. -/
 theorem append_start (hcode : Placed code K0) {st : MachineState} (h : AppendCallPre rt S Sw Sd C st.data)
-    (hpc : st.pc = Kraken.label! rowSetAppendSym) : Eventually (Host.step) (AtStart K0 rt S C st.data) st :=
+    (hpc : st.pc = Kraken.label! rowSetAppendSym) : Eventually (step1 Host.exe) (AtStart K0 rt S C st.data) st :=
   prologue_spec hcode (append_call_pre h).pro rfl (hpc.trans ((xorTSeg_placed hcode).label (j := 0) rfl))
 
 end

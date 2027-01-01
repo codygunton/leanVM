@@ -235,7 +235,7 @@ def ThreadSegEnd [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr oR oW 
     (st : MachineState) (G : (BitVec 64 → Prop) → MachineState → Prop) : Prop :=
   G (fun _ ↦ False) st ∨
   (∃ a, AlignedWords [a] ∧ (∀ q, InRange a.1 a.2 q → Sh q ∧ ¬ oW q) ∧ AtomicAt exe [a] st ∧
-    (((∀ q, InRange a.1 a.2 q → ¬ oR q) ∧ step1 exe st (G fun _ ↦ False)) ∨
+    (((∀ q, InRange a.1 a.2 q → ¬ oR q) ∧ _root_.step1 exe st (G fun _ ↦ False)) ∨
       step1In exe (fun q ↦ Rd q ∨ InRange a.1 a.2 q) Wr st (G fun _ ↦ False))) ∨
   (∃ X : BitVec 64 → Prop, (∀ q, X q → Sh q ∧ ¬ oW q) ∧
     (∀ q, X q → ¬ oR q) ∧
@@ -594,7 +594,7 @@ abbrev ThreadEff : Type :=
 /-- **A contract whose run may end in `E`** instead of returning: `SpecOrStop` with `E` for the stop entries. -/
 def SpecOrEnd [Host] (E : MachineState → Prop) (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (Host.step)
+  ∀ m, P m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ E st) ⟨m, entry⟩
 
 /-- **`i` is the number that the next thread gets**: the first one after the dispatcher's that names no thread. -/

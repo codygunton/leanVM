@@ -31,8 +31,8 @@ variable [Host] {k : Nat} {c : Ctx} {L : Nat} {hl : Bool}
 /-- A machine state at directive `i` is `⟨data, addr (k + i)⟩`. -/
 theorem ev_at {R : MachineState → Prop} {st : MachineState} {i : Nat}
     (hpc : st.pc = Host.addrOf (k + i))
-    (h : Eventually (Host.step) R ⟨st.data, Host.addrOf (k + i)⟩) :
-    Eventually (Host.step) R st := by
+    (h : Eventually (step1 Host.exe) R ⟨st.data, Host.addrOf (k + i)⟩) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨d, pc⟩ := st
   cases hpc
   exact h
@@ -189,7 +189,7 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat) :
-    Eventually (Host.step) (PutPostF c k hl s0 L m0 P P.eo P.tE m1 s a v)
+    Eventually (step1 Host.exe) (PutPostF c k hl s0 L m0 P P.eo P.tE m1 s a v)
       ⟨m, Host.addrOf (k + P.iL)⟩ := by
   obtain ⟨hmrR, hrR, -, hal, hq, hqF, hl0, hl8, hl16, -, -, hrkOk, hres⟩ := PutCode.wf_spec hW.wf
   have heo := (PutCode.resOk_spec hres).2.1
@@ -391,7 +391,7 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat) :
-    Eventually (Host.step) (PutPostF c k hl s0 L m0 P P.eo P.tE m1 s a v)
+    Eventually (step1 Host.exe) (PutPostF c k hl s0 L m0 P P.eo P.tE m1 s a v)
       ⟨m1, Host.addrOf (k + P.iG)⟩ := by
   obtain ⟨-, hrR, -, -, -, -, -, -, -, hcs, -, -, hres⟩ := PutCode.wf_spec hW.wf
   obtain ⟨-, heo, hff⟩ := PutCode.resOk_spec hres

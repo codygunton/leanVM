@@ -46,7 +46,7 @@ variable [Host] {k : Nat}
 theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data.Block}
     {m0 : MachineData} (hpre : BusLayoutPre L bl m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b15Offset)) (hE : SzEnd L bl m0 st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b20Offset) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b20Offset) ∧
       SzDone L bl m0 st'.data) st := by
   have hpre' := hpre
   obtain ⟨hst, hnf3, -, -, hblLen, hblmax, -, hown, -, hBok, -, hLok, -⟩ := hpre

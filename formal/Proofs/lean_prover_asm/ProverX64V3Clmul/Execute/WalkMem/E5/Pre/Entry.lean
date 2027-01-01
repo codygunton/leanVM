@@ -275,8 +275,8 @@ theorem ent_step (hpl : Placed ExecuteMem.code k) {mo : Vector Nat 4} {tail b8 c
     {R : MachineState → Prop}
     (hgo : ∀ (st : MachineState) (pb : Nat), st.pc = Host.addrOf (k + 3555) → PlaceByte fl pb →
       CellLoop c s L m (keccakOffsets mo tail b8 cap out xs) fl pb out 0 st.data →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + 3497)⟩ := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 3497)⟩ := by
   set a := c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc) with ha
   have hf : keccakFields m.dmem a mo tail b8 cap out xs fl := h.fields
   obtain ⟨hfl, hm0, hm1, hm2, hm3, htail, hb8, hcap, hout, hx0, hx1⟩ := hf
@@ -439,8 +439,8 @@ theorem cells_done (hpl : Placed ExecuteMem.code k) {m0 : MachineData} (h0 : On 
     {st : MachineState} (hL : CellLoop c s L m0 offs fl pb out 17 st.data)
     (hpc : st.pc = Host.addrOf (k + 3730)) {R : MachineState → Prop}
     (hgo : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 3736) →
-      CellsDone c s L m0 offs fl pb out st'.data → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      CellsDone c s L m0 offs fl pb out st'.data → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hon := hL.run.on
   have hF : frameBytes = 2696 := rfl
   have hwf : (c.env st.data [] [] 0).WFRo := hon.env_wf (fun _ h ↦ absurd h List.not_mem_nil)
@@ -503,10 +503,10 @@ theorem cells_from (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec 
     (herr : ∀ st', OpPost c k s L (.keccak mo tail b8 cap out xs fl) m0 st' → R st')
     (hdone : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 3730) →
       CellLoop c s L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out 17 st'.data →
-      Eventually (Host.step) R st') :
+      Eventually (step1 Host.exe) R st') :
     ∀ n j, j + n = 17 → j < 17 → ∀ st : MachineState, st.pc = Host.addrOf (k + 3555) →
       CellLoop c s L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out j st.data →
-      Eventually (Host.step) R st
+      Eventually (step1 Host.exe) R st
   | 0, _, hn, hj, _, _, _ => absurd hj (by omega)
   | n + 1, j, hn, hj, st, hpc, hL =>
     cell_step hpl hS hbaby h0 hj hL hpc herr fun st' hpc' hL' ↦ by
@@ -524,8 +524,8 @@ theorem cells_ok (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
     (herr : ∀ st', OpPost c k s L (.keccak mo tail b8 cap out xs fl) m st' → R st')
     (hgo : ∀ (st : MachineState) (pb : Nat), st.pc = Host.addrOf (k + 3736) → PlaceByte fl pb →
       CellsDone c s L m (keccakOffsets mo tail b8 cap out xs) fl pb out st.data →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + 3497)⟩ := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 3497)⟩ := by
   have hout : out < 2 ^ 32 := E1.wordAt_lt h.fields.2.2.2.2.2.2.2.2.1
   refine ent_step hpl h fun st pb hpc hpb hL ↦ ?_
   exact cells_from hpl hS hbaby h.on herr

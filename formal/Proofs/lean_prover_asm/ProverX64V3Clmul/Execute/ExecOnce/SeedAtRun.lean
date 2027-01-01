@@ -171,7 +171,7 @@ theorem seed_end_of [CallShape] {cell : BitVec 64} {σs σ : RtState} {ms m : Ma
       ExecuteOncePre (callVocab tb cell off σs ms m.dmem σ H m h.histPre w) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms m.dmem σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ InRegions proveImage.fixed q) :
-    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
       (GPowTablesAt r st.data.dmem ∧ ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
         ∀ q, InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks m.dmem) q → st.data.dmem.get? q = m.dmem.get? q) ∧
       EndAtOf rt (callOf rt (S + segRunFrame) σ program m) wb (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
@@ -201,7 +201,7 @@ theorem seed_blocks [CallShape] {wb : List Region} {Sl Sw Sc k ks ke : Nat} {seg
     (hws : ∀ V w, (∀ q, ¬ HeldMem σ H q → w.get? q = m.dmem.get? q) → WitSrc wb w program.decoded.witness
       (witWe (onceCall V (rt.withBudget Sl) (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w })))
     (hTa : ProverAsm.Runtime.WordAt m.dmem (addrOf gPowTablesLabel + 48#64) 4 0) (hP : P.At σ tb (tb + addrOf workerIdDtpoffLabel) off m.dmem) :
-    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
       (GPowTablesAt r st.data.dmem ∧ ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
         ∀ q, InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks m.dmem) q → st.data.dmem.get? q = m.dmem.get? q) ∧
       EndAtOf (rt.withBudget Sl) (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wb
@@ -262,7 +262,7 @@ theorem seed_at_run [CallShape] {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : 
       x program bl seg m) :
     ∃ (wb : List HeapBlock) (P : PoolSt), WitnessIn callRepr m.dmem (reg m .rdx).toNat program.decoded.witness wb ∧
       (∀ b ∈ wb, b ∈ σ.live ∧ ¬ Meets H b ∧ b ∉ onceBuf m) ∧ P.At σ tb (tb + addrOf workerIdDtpoffLabel) off m.dmem ∧
-      Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
+      Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
         (GPowTablesAt r st.data.dmem ∧ ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
           ∀ q, InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks m.dmem) q → st.data.dmem.get? q = m.dmem.get? q) ∧
         EndAtOf (rt.withBudget Sl) (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wb

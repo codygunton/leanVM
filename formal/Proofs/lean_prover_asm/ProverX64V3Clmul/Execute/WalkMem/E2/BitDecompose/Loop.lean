@@ -122,13 +122,13 @@ def AtLoop (c : Ctx) (k : Nat) (s : LS) (L : Nat) (m : MachineData) (x0 : Mem GP
 /-- **The loop runs to its end**, given its body: from the head at bit `j`, the head at bit
 `j + 1` or the end. -/
 theorem loop_run {x0 : Mem GPow} {v : E} {bb nbits : Nat}
-    (body : ∀ j st, AtLoop c k s L m x0 v bb nbits j st → Eventually (Host.step)
+    (body : ∀ j st, AtLoop c k s L m x0 v bb nbits j st → Eventually (step1 Host.exe)
       (fun st' ↦ AtLoop c k s L m x0 v bb nbits (j + 1) st' ∨
         EndAt c k s L m (putEach x0 bb nbits (bitOf v)) st') st) :
     ∀ j st, AtLoop c k s L m x0 v bb nbits j st →
-      Eventually (Host.step) (EndAt c k s L m (putEach x0 bb nbits (bitOf v))) st := by
+      Eventually (step1 Host.exe) (EndAt c k s L m (putEach x0 bb nbits (bitOf v))) st := by
   suffices h : ∀ d j st, nbits - j = d → AtLoop c k s L m x0 v bb nbits j st →
-      Eventually (Host.step) (EndAt c k s L m (putEach x0 bb nbits (bitOf v))) st from
+      Eventually (step1 Host.exe) (EndAt c k s L m (putEach x0 bb nbits (bitOf v))) st from
     fun j st ↦ h _ j st rfl
   intro d
   induction d using Nat.strong_induction_on with

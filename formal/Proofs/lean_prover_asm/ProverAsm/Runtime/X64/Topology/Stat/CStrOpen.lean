@@ -239,7 +239,7 @@ theorem fin (hfree : FreeSpec rt S0) (he : Entry rt S σ0 tb a m0) (hS : 80 + S0
     (hl : LimIn ((frm 80 m0, 80) :: (wsO m0 ++ wins)) lim) (ho : Spawn.limLow 80 lim = true)
     (hd : Sy.reg .rsp = some (.ptr 0 80)) (hpo : HashSet.poppedOk pu Sy = true) (hc : HashSet.keepsAll cs Sy = true)
     (hpc : st.pc = Int64.ofBitVec (Kraken.label! "free").toBitVec) (hdi : reg st.data .rdi = q)
-    (hr : FileRes st.data.dmem (reg m0 .rdi)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    (hr : FileRes st.data.dmem (reg m0 .rdi)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := he.fn (show 80 ≤ S by omega)
   obtain ⟨g1, g2, g3, g4⟩ := hM.tail hf hw hm hs hl ho hd hpo hc (by decide +kernel)
   exact (free_tail hfree hf hB (.refl _) (by omega) g1 g2 g3 g4 (hpc.trans (Int64.ofBitVec_toBitVec _)) hdi
@@ -250,7 +250,7 @@ theorem fin (hfree : FreeSpec rt S0) (he : Entry rt S σ0 tb a m0) (hS : 80 + S0
 theorem from29 (hp : NativeRustcX64.Placed code k) (hfree : FreeSpec rt S0) (he : Entry rt S σ0 tb a m0) (hS : 80 + S0 ≤ S)
     (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 29))
     (hM : M rt S σ0 m0 8 σ (blk m0 q) (krc m0 q) st.data) (hr : FileRes st.data.dmem (reg m0 .rdi)) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 80 ≤ S := by omega
   have hf := he.fn hS'
   have hL : (q, len m0 + 1) ∈ blk m0 q := List.mem_singleton_self _
@@ -314,7 +314,7 @@ theorem from25 (hp : NativeRustcX64.Placed code k) (hop : OpenCSpec rt S0 tb) (h
     (hS : 80 + S0 ≤ S) (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 25))
     (hM : M rt S σ0 m0 8 σ (blk m0 q) (krc m0 q ++ [(.r15, reg m0 .rcx)]) st.data)
     (hz : st.data.dmem.get? (q + BitVec.ofNat 64 (len m0)) = some 0) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 80 ≤ S := by omega
   have hf := he.fn hS'
   obtain ⟨rbp, r14, rbx, r12, r15, -⟩ := hM.kr
@@ -375,7 +375,7 @@ def GotC (m0 : MachineData) (q : BitVec 64) (d : DataMem) : Prop :=
 theorem from12 (hp : NativeRustcX64.Placed code k) (hop : OpenCSpec rt S0 tb) (hfree : FreeSpec rt S0) (he : Entry rt S σ0 tb a m0)
     (hS : 80 + S0 ≤ S) (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 12))
     (hM : M rt S σ0 m0 8 σ (blk m0 q) [(.r15, reg m0 .rcx)] st.data) (hr : GotC m0 q st.data.dmem) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 80 ≤ S := by omega
   have hf := he.fn hS'
   have hv := len_val hn

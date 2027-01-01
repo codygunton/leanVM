@@ -212,7 +212,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} 
 element, the right half's head or the merge; else `[i - 1]` to `[i]` and the hole at `i - 1`. -/
 theorem la_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP k S xs m0 la (PLa rt σ xs m0) g st) :
-    Eventually (Host.step) (Next k S rt σ xs m0 4 g st.data) st := by
+    Eventually (step1 Host.exe) (Next k S rt σ xs m0 4 g st.data) st := by
   obtain ⟨⟨hdf, hinv⟩, hv, ⟨i, L, hi1, hil, hI, hsc, g22, g29, g23, g24⟩, ⟨p0, R, hP0, hp0g, g21, hIR, hscR⟩⟩ :=
     hA.p
   have hlb := len_bound hpre
@@ -500,7 +500,7 @@ theorem keepR (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E :
 place left (to `0`, `lz`); else `tmp` into it, and the next element, the right half's head or the merge. -/
 theorem lb_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP k S xs m0 lb (PLb rt σ xs m0) g st) :
-    Eventually (Host.step) (Next k S rt σ xs m0 5 g st.data) st := by
+    Eventually (step1 Host.exe) (Next k S rt σ xs m0 5 g st.data) st := by
   obtain ⟨⟨hdf, hinv⟩, hv, ⟨p, hp2, i, L, hi1, hil, hI, hp1, hpi, hsc, g22, g29, g23, g25, g26, g24, hlt⟩,
     ⟨p0, R, hP0, hp0g, g21, hIR, hscR⟩⟩ := hA.p
   have hlb := len_bound hpre
@@ -629,7 +629,7 @@ theorem lb_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
 merge. -/
 theorem lz_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP k S xs m0 lz (PLz rt σ xs m0) g st) :
-    Eventually (Host.step) (Next k S rt σ xs m0 6 g st.data) st := by
+    Eventually (step1 Host.exe) (Next k S rt σ xs m0 6 g st.data) st := by
   obtain ⟨⟨hdf, hinv⟩, hv, ⟨i, L, hi1, hil, hI, hp1, hpi, hsc, g22, g29, g23, g25, g26, g24, hlt⟩,
     ⟨p0, R, hP0, hp0g, g21, hIR, hscR⟩⟩ := hA.p
   have hlb := len_bound hpre

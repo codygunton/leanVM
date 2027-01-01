@@ -288,7 +288,7 @@ theorem leaf_nodeAt {σ : RtState} {fc : FormRs} {T : Node} {xs : List (BitVec 6
 theorem ls0_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls0 (PLs0 rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls1 (PLs1 rt σ0 m0 f g tf tg false) g'' st' (rtRel σ0.own) ∧
         μ (.ls 1) g'' < μ (.ls 0) g') st := by
   have hS : 368 ≤ S := by omega
@@ -352,7 +352,7 @@ leaf and the leaf regions. -/
 theorem ls1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls1 (PLs1 rt σ0 m0 f g tf tg false) g' st
         (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls2 (PLs1 rt σ0 m0 f g tf tg true) g'' st'
           (rtRel σ0.own) ∧
         μ (.ls 2) g'' < μ (.ls 1) g') st := by
@@ -427,7 +427,7 @@ length check holds. -/
 theorem ls2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls2 (PLs1 rt σ0 m0 f g tf tg true) g' st
         (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls3 (PLs3 rt σ0 m0 f g tf tg) g'' st'
           (rtRel σ0.own) ∧
         μ (.ls 3) g'' < μ (.ls 2) g') st := by
@@ -725,7 +725,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 theorem ls3_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls3 (PLs3 rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls4 (PLs4 rt σ0 m0 f g tf tg false) g'' st' (rtRel σ0.own) ∧
         μ (.ls 4) g'' < μ (.ls 3) g') st := by
   have hS : 368 ≤ S := by omega
@@ -878,7 +878,7 @@ theorem ls4_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr 
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls4 (PLs4 rt σ0 m0 f g tf tg false) g' st
         (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls5 (PLs4 rt σ0 m0 f g tf tg true) g'' st' (rtRel σ0.own) ∧
         μ (.ls 5) g'' < μ (.ls 4) g') st := by
   have hS : 368 ≤ S := by omega

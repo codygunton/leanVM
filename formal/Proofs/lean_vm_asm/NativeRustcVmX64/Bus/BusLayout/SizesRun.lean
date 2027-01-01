@@ -117,7 +117,7 @@ theorem from_b5 (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
     {m0 : MachineData} (hpre : BusLayoutPre L bl m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b5Offset)) (hb : Body m0 1968 busLayoutStack slots 8 st.data)
     (hrg : Rg m0 st.data) (hsz : SizesAt st.data.dmem L bl m0 (nf m0)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b20Offset) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b20Offset) ∧
       SzDone L bl m0 st'.data) st := by
   have hst := hpre.1
   have hN : 1968 ≤ busLayoutStack := by decide
@@ -169,7 +169,7 @@ theorem from_b5 (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
         show (st.data.regs.get64 .rbp).toNat = bl.length from ebp]
       omega
   simp only [PcOk] at hpc1
-  have hloop : Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b15Offset) ∧
+  have hloop : Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b15Offset) ∧
       SzEnd L bl m0 st'.data) st1 :=
     Sym.loop (fun n st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b9Offset) ∧ ∃ i, bl.length - i = n ∧
       SzInv L bl m0 i st.data) (fun n st ⟨hpc, i, hn, hI⟩ ↦ Eventually.mono
@@ -185,7 +185,7 @@ theorem sizes_run (hp : Placed code k)
     (hms : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
     (hpre : BusLayoutPre L bl m0) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b20Offset) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b20Offset) ∧
       SzDone L bl m0 st'.data) ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b0Offset)⟩ := by
   have hst := hpre.1
   have hN : 1968 ≤ busLayoutStack := by decide

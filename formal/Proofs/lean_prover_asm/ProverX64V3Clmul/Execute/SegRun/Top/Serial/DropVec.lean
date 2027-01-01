@@ -56,7 +56,7 @@ theorem PHeld.dropVec (G : Lib c) (h : PHeld c (itOf c) w es bl (v.block n ++ L)
     (hw : run code jt cuts A.i A.S = some (DropLeaves j S0 S1 B.i)) (hj : g j = v.cap) (hp : g jp = v.ptr) (hAr : A.rs = baseRs)
     (hBr : B.rs = baseRs) (hBa : B.aliases = []) (hBb : B.bounds = spillAligned ++ [])
     (hok : dropOk A B jp S0 S1 Pred.limA Pred.limA = true) :
-    Eventually (Host.step) (fun st' ↦ ∃ σ', PHeld c (itOf c) w es bl L tb σ' B g st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', PHeld c (itOf c) w es bl L tb σ' B g st') st := by
   obtain ⟨hS, h1, h2, h3, h4, h5, h6⟩ := dropOk_split hok
   have h' := h.ret B.i hS
   refine At2.walkRet G.placed h.at2 hS hw B.i ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
@@ -86,7 +86,7 @@ theorem ErrS.dropVec [LanesPin] (G : Lib c) (h : ErrS c e eb bl (v.block n ++ L)
     (hw : run code jt cuts A.i A.S = some (DropLeaves j S0 S1 B.i)) (hj : g j = v.cap) (hp : g jp = v.ptr) {iA rA iB : Nat}
     {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} (hAe : A = sc iA regsA wA (ret := rA)) (hBe : B = sc iB regsB wB)
     (hok : dropOk A B jp S0 S1 [] limR = true) :
-    Eventually (Host.step) (fun st' ↦ ∃ σ', ErrS c e eb bl L tb σ' B g st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', ErrS c e eb bl L tb σ' B g st') st := by
   obtain ⟨hS, h1, h2, h3, h4, h5, h6⟩ := dropOk_split hok
   have hi : B.i = iB := by rw [hBe]; rfl
   have hAe' : A.withRet B.i = sc iA regsA wA (ret := B.i) := by rw [hAe]; rfl

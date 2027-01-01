@@ -287,7 +287,7 @@ theorem e1605_1654 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 theorem step_c1605 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1605 (BaseB rt S σ0 m0 a c1605 Q1605) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => ∃ g,
+    Eventually (step1 Host.exe) (fun st => ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1608 (BaseB rt S σ0 m0 a c1608 Q1608) g st (rtRel σ0.own) ∨
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1707 (BaseB rt S σ0 m0 a c1707 Q1707) g st (rtRel σ0.own) ∨
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1776 (BaseB rt S σ0 m0 a c1776 Q1776) g st (rtRel σ0.own) ∨

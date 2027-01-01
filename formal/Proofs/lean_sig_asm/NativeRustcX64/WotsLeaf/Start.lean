@@ -155,7 +155,7 @@ variable [Host]
 `keccak256::hash`, the frame's invariant holding, `encoding` at `528`, the spills in place and R15 its address. -/
 theorem entry_spec (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees)
     (hpre : r.Pre) :
-    Eventually (Host.step) (fun st ↦ st.pc = r.pc b1Offset ∧ r.AfterHash st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b1Offset ∧ r.AfterHash st.data)
       ⟨r.m0, r.pc b0Offset⟩ := by
   have hk0 : Kept r.m0.dmem r.m0.dmem := fun _ h ↦ h
   have hwf := r.enc_wf hpre hk0 (fun _ ↦ 0) (r.pc (b0Offset + b0.length)).toBitVec

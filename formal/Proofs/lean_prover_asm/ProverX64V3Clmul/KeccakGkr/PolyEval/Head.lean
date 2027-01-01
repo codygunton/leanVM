@@ -115,7 +115,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {s : F192} {m0
 theorem stop_b3 (hp : Placed code k) (P : PolyEvalPre rt S σ s m0) {st : MachineState}
     (hk : KeptOff (fun p ↦ σ.own p ∨ False) m0.dmem st.data.dmem) (hrsp : rspOf st.data = spOf m0) (hg : GotBytes st.data.dmem)
     (hpc : st.pc = Host.addrOf (k + b3Offset)) {R : MachineState → Prop}
-    (hstop : ∀ st, AtAllocFailure st → R st) : Eventually (Host.step) R st := by
+    (hstop : ∀ st, AtAllocFailure st → R st) : Eventually (step1 Host.exe) R st := by
   obtain ⟨d, pc⟩ := st
   simp only at hk hrsp hg hpc
   subst hpc
@@ -129,7 +129,7 @@ theorem stop_b3 (hp : Placed code k) (P : PolyEvalPre rt S σ s m0) {st : Machin
 theorem stop_b22 (hp : Placed code k) (P : PolyEvalPre rt S σ s m0)
     {st : MachineState} (hk : KeptOff (fun p ↦ σ.own p ∨ False) m0.dmem st.data.dmem) (hrsp : rspOf st.data = spOf m0)
     (hg : GotBytes st.data.dmem) (hpc : st.pc = Host.addrOf (k + b22Offset)) {R : MachineState → Prop}
-    (hstop : ∀ st, AtAllocFailure st → R st) : Eventually (Host.step) R st := by
+    (hstop : ∀ st, AtAllocFailure st → R st) : Eventually (step1 Host.exe) R st := by
   obtain ⟨d, pc⟩ := st
   simp only at hk hrsp hg hpc
   subst hpc
@@ -182,8 +182,8 @@ theorem from_b6 (hp : Placed code k) (hmal : MallocSpec rt S)
     (w152 : KeccakF.WordAt st.data.dmem (fw m0 152) (reg m0 .rdi)) {R : MachineState → Prop}
     (hstop : ∀ st, AtAllocFailure st → R st)
     (hloop : ∀ st σc buf, st.pc = Host.addrOf (k + b12Offset) →
-      AtC rt S σ s m0 pbuf σc buf 0 st.data → Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+      AtC rt S σ s m0 pbuf σc buf 0 st.data → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   have hT := P.T'
   have hsb := stkBase_toNat P
   have hk6 : b6.IsInfixAt Host.prog (k + b6Offset) := b6_in_code.trans hp.1 (List.cons_ne_nil _ _)
@@ -317,10 +317,10 @@ theorem from_b5 (hp : Placed code k) (hmal : MallocSpec rt S)
     (hr14 : reg st.data .r14 = reg m0 .rdx) (w16 : KeccakF.WordAt st.data.dmem (fw m0 16) pbuf)
     {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
     (hloop : ∀ st σc buf, st.pc = Host.addrOf (k + b12Offset) →
-      AtC rt S σ s m0 pbuf σc buf 0 st.data → Eventually (Host.step) R st)
+      AtC rt S σ s m0 pbuf σc buf 0 st.data → Eventually (step1 Host.exe) R st)
     (hend : ∀ st σc buf cap, st.pc = Host.addrOf (k + b19Offset) →
-      Ed rt S σ s m0 pbuf σc buf cap st.data → Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+      Ed rt S σ s m0 pbuf σc buf cap st.data → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   have hk5 : b5.IsInfixAt Host.prog (k + b5Offset) := b5_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := fEnv_wf (ret := 0) P I.fr.1
   refine I.run P hpc hk5 p5.run (ret := 0) (fun _ h ↦ by rw [p5_exit] at h; cases h)
@@ -389,10 +389,10 @@ theorem from_b1 (hp : Placed code k) (hmal : MallocSpec rt S)
     (hL : LiveP σ m0 pbuf σ1) (hrbx : reg st.data .rbx = reg m0 .rdi)
     {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
     (hloop : ∀ st σc buf, st.pc = Host.addrOf (k + b12Offset) →
-      AtC rt S σ s m0 pbuf σc buf 0 st.data → Eventually (Host.step) R st)
+      AtC rt S σ s m0 pbuf σc buf 0 st.data → Eventually (step1 Host.exe) R st)
     (hend : ∀ st σc buf cap, st.pc = Host.addrOf (k + b19Offset) →
-      Ed rt S σ s m0 pbuf σc buf cap st.data → Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+      Ed rt S σ s m0 pbuf σc buf cap st.data → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   have hk1 : b1.IsInfixAt Host.prog (k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hn8 : nOf m0 < 2 ^ 50 := P.n
   refine I.run P hpc hk1 p1.run (ret := 0) (fun _ h ↦ by rw [p1_exit] at h; cases h)

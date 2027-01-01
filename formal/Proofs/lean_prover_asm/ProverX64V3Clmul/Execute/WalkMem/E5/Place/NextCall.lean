@@ -76,7 +76,7 @@ theorem next_call (C : Callee.ShuntNextSpec c.rt c.S)
           WordAt st'.data.dmem (c.slot 464) 8 (2 ^ 64 - 1)) ∨
         (n ≤ j ∧ u32Arg st'.data .rax = 0 ∧ WordAt st'.data.dmem (c.slot (it + 16)) 4 j ∧
           WordAt st'.data.dmem (c.slot 464) 8 (2 ^ 64 - 1))) →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (err : ∀ (st' : MachineState) (s' : LS) (ee : List Region) (f : Nat → Option UInt8),
       st'.pc = Host.addrOf (k + i) → On c s' L st'.data → Step c s0 s' (eb ++ ee) m0 st'.data →
       KeepsSlots c m0 st'.data → (∀ b ∈ eb, TempSafe c s' st'.data b) →
@@ -88,9 +88,9 @@ theorem next_call (C : Callee.ShuntNextSpec c.rt c.S)
       (∀ b ∈ eb, ∀ p, InRange b.1 b.2 p → st'.data.dmem.get? p = m.dmem.get? p) →
       j < n → 2 ^ 28 ≤ base + j → u32Arg st'.data .rax = 0 →
       NewErrAt st'.data.dmem (c.slot 464) f pc ee →
-      WordAt st'.data.dmem (c.slot 464 + 24#64) 4 6 → Eventually (Host.step) R st')
-    (hF : j < n ∧ 2 ^ 28 ≤ base + j → F) (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st1 := by
+      WordAt st'.data.dmem (c.slot 464 + 24#64) 4 6 → Eventually (step1 Host.exe) R st')
+    (hF : j < n ∧ 2 ^ 28 ≤ base + j → F) (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st1 := by
   have hon := h.on
   have hnw := hon.frame_noWrap
   have hk1 : Kept m.dmem st1.data.dmem := fun p hp ↦ by rw [hd]; exact hp

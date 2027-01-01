@@ -45,7 +45,7 @@ variable {x : HX} {k F n pos stride R0 j0 : Nat} {g : Nat → BitVec 64} {st : M
 /-- **The group's position masked**, its window. -/
 theorem ov0_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (hA : x.At cOvProbe0 (x.Ov0Q k F n pos stride) g st)
-    (kG : x.Co cOvProbe (x.OvQ k F n pos stride) R) : Eventually (Host.step) R st := by
+    (kG : x.Co cOvProbe (x.OvQ k F n pos stride) R) : Eventually (step1 Host.exe) R st := by
   obtain ⟨-, hd, -, ec, em, -, -, -, hB, h92⟩ := id hA.2.p
   obtain ⟨hI, h0, hdx, h8, hP, hs, hh⟩ := hB
   refine At2.walk hp hA.2 wOvProbe0 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -80,7 +80,7 @@ theorem ov_group [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (kN : ∀ F' n', n = n' + 1 → x.Co cOvProbe0 (x.Ov0Q k F' n' ((pos + stride + 16) &&& x.OT.mask)
       (stride + 16)) R)
     (kD : ∀ R0, x.Co cOvCand (x.OvCQ k F n pos stride R0 0) R) :
-    Eventually (Host.step) R st := by
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨-, hd, -, ec, em, -, -, -, hB, ep, eB0⟩ := id hA.2.p
   obtain ⟨hI, h0, hdx, h8, hP, hs, hh⟩ := hB
   have hb14 : (cOvProbe.envAt x.c.k g st.data).base 14 = x.oc + BitVec.ofNat 64 pos :=
@@ -195,7 +195,7 @@ theorem ov_cand [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (kN : ∀ F' n', n = n' + 1 → x.Co cOvProbe0 (x.Ov0Q k F' n' ((pos + stride + 16) &&& x.OT.mask)
       (stride + 16)) R)
     (kD : ∀ R1 j1, 16 - j1 < 16 - j0 → x.Co cOvCand (x.OvCQ k F n pos stride R1 j1) R) :
-    Eventually (Host.step) R st := by
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨-, hd, -, ec, em, -, -, -, hB, ep, hcd0, h99, hln, eB0, -⟩ := id hA.2.p
   obtain ⟨hI, h0, hdx, h8, hP, hs, hh⟩ := hB
   have hk32 : k < 2 ^ 32 := Nat.lt_trans hI.2 HE.fin_lt

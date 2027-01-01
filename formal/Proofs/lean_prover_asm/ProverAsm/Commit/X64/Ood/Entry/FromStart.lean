@@ -515,7 +515,7 @@ theorem start_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code 
     (hre : ReallocSpec rt Sr) (hSd : ProverAsm.Statement.TranscriptTier.duplexStack + 16 ≤ S) (hSr : Sr + 96 ≤ S)
     (hi : InitPre S iv pi m) (h : CommitPre rt S σ T pool wp cell sc startLoc msg m)
     (e : OodStart S σ T pool wp cell sc msg m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧ ∃ σ' pv,
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧ ∃ σ' pv,
       StartPost rt S σ iv pi m st.data σ' pv ∧
       CommitPre rt S σ' T pool wp cell sc proveCommitLoc msg st.data ∧
       OodEntry S σ' T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m))

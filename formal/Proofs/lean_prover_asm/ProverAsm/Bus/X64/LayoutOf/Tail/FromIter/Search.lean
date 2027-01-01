@@ -102,7 +102,7 @@ variable [Host] {z : Pm} {k : Nat} {T : List Blk} {D : DataMem} {bl : List Blk} 
 /-- **The descent by eight levels** from a child's word, with the entry known. -/
 theorem by8 (r : Rd z k T D bl Q) (hR : Dep J1 R) {q : Nat} (hA : AtF z k (u2 0) (fun _ ↦ bl) (fun g d ↦
       (((R g ∧ Ex D T t g) ∧ (g 48).toNat = 8 * (q + 1)) ∧ Sl D T (g 50) (8 * q + 7) rem) ∧ Q d) g st) :
-    Eventually (Host.step) (fun st2 ↦ ∃ g', AtF z k c147 (fun _ ↦ bl)
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtF z k c147 (fun _ ↦ bl)
       (fun g d ↦ (R g ∧ Nx D T (t :: rem) g) ∧ Q d) g' st2) st := by
   refine (rounds_sl (js := 52 :: 53 :: J1) (R := fun g ↦ R g ∧ Ex D T t g) (X := fun g ↦ g 51 = 0) (E := c147)
     (σE := [(50, ldS), (51, .lit 0)]) r k2_0 (fun j h1 h2 ↦ k2 j h2 h1) k2_7
@@ -117,7 +117,7 @@ theorem s239 (r : Rd z k T D bl Q) (hR : Dep J1 R) : ∀ (n m : Nat) {g : Nat �
     m + n + 1 = h % 8 → m + n < h →
     AtF z k c239 (fun _ ↦ bl) (fun g d ↦ ((R g ∧ Ex D T t g) ∧ (g 49).toNat = h ∧ (g 46).toNat = m ∧
       (g 47).toNat = h % 8 ∧ Sl D T (g 54) (h - m - 1) rem) ∧ Q d) g st →
-    Eventually (Host.step) (fun st2 ↦ ∃ g', AtF z k c147 (fun _ ↦ bl)
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtF z k c147 (fun _ ↦ bl)
       (fun g d ↦ (R g ∧ Nx D T (t :: rem) g) ∧ Q d) g' st2) st := by
   have ck := k239
   simp only [Bool.and_eq_true] at ck
@@ -184,7 +184,7 @@ theorem s239 (r : Rd z k T D bl Q) (hR : Dep J1 R) : ∀ (n m : Nat) {g : Nat �
 theorem s229 (r : Rd z k T D bl Q) (hR : Dep J1 R)
     (hA : AtF z k c229 (fun _ ↦ bl) (fun g d ↦ (R g ∧ (g 49).toNat = h ∧ Kv D T (g 52) h (g 53).toNat rem) ∧ Q d)
       g st) :
-    Eventually (Host.step) (fun st2 ↦ ∃ g', AtF z k c147 (fun _ ↦ bl)
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtF z k c147 (fun _ ↦ bl)
       (fun g d ↦ (R g ∧ Nx D T rem g) ∧ Q d) g' st2) st := by
   have ck := k229
   simp only [Bool.and_eq_true] at ck

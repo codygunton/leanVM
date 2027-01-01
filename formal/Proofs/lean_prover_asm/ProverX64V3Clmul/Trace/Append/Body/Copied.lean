@@ -167,7 +167,7 @@ where it is already; or an allocation failure's entry (`Stp`: `dst`'s allocation
 the one that `append_resize` takes. -/
 theorem append_copy {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S) (h : AppendCallPre rt S Sw Sd C m) {st : MachineState}
     (hs : AtResized K0 rt S C m st) :
-    Eventually (Host.step) (fun st' ↦ AtCopied K0 rt S C m st' ∨ Stp st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtCopied K0 rt S C m st' ∨ Stp st') st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, r⟩ := hs
   rcases r.cut with ⟨hpc, h0, hrbp, hr13⟩ | ⟨hpc, h0, hrax, hr13⟩
   · have hT := xorTab_at hcode

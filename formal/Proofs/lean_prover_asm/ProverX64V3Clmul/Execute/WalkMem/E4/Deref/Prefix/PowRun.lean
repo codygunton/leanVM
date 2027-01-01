@@ -123,8 +123,8 @@ theorem pow_loop (hpl : Placed ExecuteMem.code k) {s : LS} {R : MachineState →
       reg st.data .rcx = r → reg st.data .rsi = b →
       (∀ st' : MachineState, st'.pc = Host.addrOf (k + 4782) → PSt c s0 L m0 o3 mode s st'.data →
         st'.data.dmem = st.data.dmem → reg st'.data .rcx = powAcc r b e →
-        (∀ x ∈ powKept, reg st'.data x = reg st.data x) → Eventually (Host.step) R st') →
-      Eventually (Host.step) R st := by
+        (∀ x ∈ powKept, reg st'.data x = reg st.data x) → Eventually (step1 Host.exe) R st') →
+      Eventually (step1 Host.exe) R st := by
   intro e
   induction e using Nat.strongRecOn with
   | ind e ih =>
@@ -142,7 +142,7 @@ theorem pow_loop (hpl : Placed ExecuteMem.code k) {s : LS} {R : MachineState →
       reg st1.data .rax = BitVec.ofNat 64 e → reg st1.data .rdx = 0#64 →
       reg st1.data .rcx = r' → reg st1.data .rsi = b →
       powAcc r b e = powAcc r' (ProverAsm.FieldE.square64 b) (e / 2) →
-      (∀ x ∈ powKept, reg st1.data x = reg st.data x) → Eventually (Host.step) R st1 := by
+      (∀ x ∈ powKept, reg st1.data x = reg st.data x) → Eventually (step1 Host.exe) R st1 := by
     intro st1 r' hpc1 P1 hd1 hax1 hdx1 hcx1 hsi1 hacc hk1
     set env1 := c.env st1.data [] [] 0 with henv1
     have hwf1 : env1.WFRo := P1.on.env_wf (by simp) (by simp) (by simp)
@@ -210,8 +210,8 @@ theorem pow_entry (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (ho2 : o2 < 2 ^ 32) (hbx : (reg st.data .rbx).toNat % 2 ^ 32 = o2) {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 4782) → PSt c s0 L m0 o3 mode s st'.data →
       st'.data.dmem = st.data.dmem → reg st'.data .rcx = powAcc 1#64 2#64 o2 →
-      (∀ x ∈ powKept, reg st'.data x = reg st.data x) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      (∀ x ∈ powKept, reg st'.data x = reg st.data x) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨L0, L1, -, -, -⟩ := pow_leaves
   obtain ⟨l0mem, l0rsp, l0cx, l0keep⟩ := L0
   obtain ⟨l1mem, l1rsp, l1cx, l1ax, l1dx, l1si, l1keep⟩ := L1

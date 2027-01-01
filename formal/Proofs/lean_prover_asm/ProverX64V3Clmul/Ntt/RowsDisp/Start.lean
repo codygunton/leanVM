@@ -69,7 +69,7 @@ theorem Call.Rec.inTaskCall {d1 : MachineData} (L1 : c.Rec O σ ls d1.dmem) (hp 
     (hplt : PltJmp "__tls_get_addr") (hrsp : rspOf d1 = c.fbase) (hrdi : reg d1 .rdi = addrOf inTaskTlsIndexLabel)
     (hdf : d1.df = false)
     (hidx : ∀ q, InRange (addrOf inTaskTlsIndexLabel) 16 q → d1.dmem.get? q = c.m0.dmem.get? q) :
-    Eventually (Host.step) (fun s2 => s2.pc = retOf d1 ∧ rspOf s2.data = c.fbase + 8#64 ∧ s2.data.df = false ∧
+    Eventually (step1 Host.exe) (fun s2 => s2.pc = retOf d1 ∧ rspOf s2.data = c.fbase + 8#64 ∧ s2.data.df = false ∧
       reg s2.data .rax = tb ∧ (∀ r, calleeSaved r = true → reg s2.data r = reg d1 r) ∧
       (∀ i < 616, s2.data.dmem.get? (c.fr i) = d1.dmem.get? (c.fr i)) ∧
       (∀ q, ¬ scratchRet c.m0 c.S q → ¬ c.Gone q → s2.data.dmem.get? q = d1.dmem.get? q) ∧
@@ -177,8 +177,8 @@ theorem Call.Rec.fgEnv_wf {d : MachineData} (L : c.Rec O σ ls d.dmem) (hp : Pre
 theorem tls_head {ret : Nat} (hp : Pre X c) (hi : TaskOk c) (hO : OutOk c O) (hh : HeadOk c)
     (hSc : Sc + 608 ≤ c.S) (htls : TlsGetAddrSpec c.rt Sc (c.sc.tbs 0)) (hplt : PltJmp "__tls_get_addr")
     {st : MachineState} (hm : st.data.dmem = c.m0.dmem) (hdf : st.data.df = false)
-    (hc : Eventually (Host.step) (TlsAt k ret c.fbase st.data) st) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + ret) ∧ reg s.data .rax = c.sc.tbs 0 ∧
+    (hc : Eventually (step1 Host.exe) (TlsAt k ret c.fbase st.data) st) :
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + ret) ∧ reg s.data .rax = c.sc.tbs 0 ∧
       ∃ σ, Fresh c O σ c.sc.lines st.data s.data) st := by
   have hB : c.fbase.toNat + 616 ≤ 2 ^ 64 := hp.fr_nw
   have L0 : c.Rec O c.σ c.sc.lines st.data.dmem := by

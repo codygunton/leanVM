@@ -212,7 +212,7 @@ theorem end_cond [Kraken.Labels] {env : Env} {b : Bool} (h : (SBool.cmp .eq .W64
 theorem sc_step0 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cS1 0) (PSh rt σ0 m0 a n (ES m0 a 0)) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cS1 0) (PSh rt σ0 m0 a n (ES m0 a 0)) g' st' (rtRel σ0.own) ∧
         (g' 134).toNat < (g 134).toNat) ∨
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c429 (PSh rt σ0 m0 a n (E429 a)) g' st' (rtRel σ0.own)) ∨
@@ -263,7 +263,7 @@ theorem sc_step0 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
 theorem sc_step1 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cS1 1) (PSh rt σ0 m0 a n (ES m0 a 1)) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cS1 1) (PSh rt σ0 m0 a n (ES m0 a 1)) g' st' (rtRel σ0.own) ∧
         (g' 134).toNat < (g 134).toNat) ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c429 (PSh rt σ0 m0 a n (E429 a)) g' st' (rtRel σ0.own)) st := by
@@ -292,7 +292,7 @@ theorem sc_step1 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
 theorem sc_loop1 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) :
     ∀ j g st, (g 134).toNat = j →
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cS1 1) (PSh rt σ0 m0 a n (ES m0 a 1)) g st (rtRel σ0.own) →
-      Eventually (Host.step) (fun st' => ∃ g',
+      Eventually (step1 Host.exe) (fun st' => ∃ g',
         At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c429 (PSh rt σ0 m0 a n (E429 a)) g' st' (rtRel σ0.own)) st := by
   intro j
   induction j using Nat.strong_induction_on with
@@ -307,7 +307,7 @@ theorem sc_loop1 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
 theorem sc_loop0 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) :
     ∀ j g st, (g 134).toNat = j →
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cS1 0) (PSh rt σ0 m0 a n (ES m0 a 0)) g st (rtRel σ0.own) →
-      Eventually (Host.step) (fun st' =>
+      Eventually (step1 Host.exe) (fun st' =>
         (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c429 (PSh rt σ0 m0 a n (E429 a)) g' st' (rtRel σ0.own)) ∨
         ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c271 (PSh rt σ0 m0 a n (E271 m0 a)) g' st' (rtRel σ0.own)) st
             := by

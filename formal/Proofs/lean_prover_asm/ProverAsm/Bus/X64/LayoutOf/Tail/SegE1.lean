@@ -155,7 +155,7 @@ theorem w587 : ∀ w ∈ (e587 (.lit 6)).words, w ∈ (e587 (.var 92)).words ∨
 /-- **The second call of `tables()`.** -/
 theorem step584 (e : TailEnv Stp rt S Sc σ0 m0 k) (hT : TabTo Stp rt Sc) (hP : Keeps 42 bl P)
     (hA : AtO (lz rt S σ0 m0) k 9 [1] c584 (fun _ ↦ bl) P g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ hT g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e587 (.lit 6))
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ hT g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e587 (.lit 6))
       (fun _ ↦ hT ++ [(g' 91, 104 * (g' 90).toNat)] ++ bl) (fun g d ↦ P g d ∧ TabP hT g d) g' st1) ∨ Stp st1) st := by
   obtain ⟨g1, kg, -, hA⟩ := e.toCs (cs := []) (ret := 587) hA rfl (fun _ h ↦ nomatch h) (by decide) rb584
   replace hA : AtO (lz rt S σ0 m0) k (nbT []) [1] e584 (fun _ ↦ bl) P g1 st :=
@@ -258,7 +258,7 @@ theorem step587 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hP
     (hlm : (reg m0 .rdx).toNat = lm) (hlb : (reg m0 .rsi).toNat = lb)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e587 (.lit 6)) (fun _ ↦ hT ++ [(g 91, 104 * (g 90).toNat)] ++ bl)
       (fun g d ↦ P g d ∧ TabP hT g d) g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ p g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e622 0)
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ p g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e622 0)
       (fun _ ↦ hdB hT (g 91) (g 90).toNat p 6 bl) (fun g' d ↦ HdE rows lb lm P hT (g 91) (g 90).toNat p 6 0 g' d ∧
         g' 123 = off (g 91) (104 * 0)) g' st1) ∨ Stp st1) st := by
   refine Eventually.bind (p := fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] e592

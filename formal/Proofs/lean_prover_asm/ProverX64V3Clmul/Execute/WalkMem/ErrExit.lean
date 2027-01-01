@@ -133,7 +133,7 @@ theorem stage_at (hpl : Placed ExecuteMem.code k) {i j : Nat} {S : SState}
       S.reg ra = some (.reg ra) ∧ S.reg rb = some (.reg rb) ∧ S.reg .rsp = some (.ptr 0 8))
     {st : MachineState} (h : On c s L st.data)
     (hpc : st.pc = Host.addrOf (k + i)) {d0 : DataMem} (hE : ErrStaged c d0 472 ra rb st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
       On c s L st'.data ∧ KeepsLocals c true st.data st'.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 st.data →
         Step c s0 s eb0 m0 st'.data) ∧ ErrStaged c d0 760 ra rb st'.data) st := by
@@ -169,7 +169,7 @@ error staged at `472`, it staged at `760` at 8144, the loop still at `s`, the lo
 theorem stage_1179 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On c s L st.data)
     (hpc : st.pc = Host.addrOf (k + 8118)) {d0 : DataMem}
     (hE : ErrStaged c d0 472 .rax .rcx st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 8144) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 8144) ∧
       On c s L st'.data ∧ KeepsLocals c true st.data st'.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 st.data →
         Step c s0 s eb0 m0 st'.data) ∧ ErrStaged c d0 760 .rax .rcx st'.data) st :=
@@ -190,7 +190,7 @@ theorem exit_at (hpl : Placed ExecuteMem.code k) {i : Nat} {S : SState}
     {f : Nat → Option UInt8} {pc t : Nat} {eb : List Region}
     (hnew : NewErrAt d0 (c.slot 144) f pc eb) (ht : WordAt d0 (c.slot 144 + 24#64) 4 t)
     (h5 : t ≠ 5) (hpcI : c.PcIs pc) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 7658) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 7658) ∧
       On c s L st'.data ∧ KeepsLocals c true st.data st'.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 st.data →
         Step c s0 s eb0 m0 st'.data) ∧ ErrFor c st'.data.dmem eb t) st := by
@@ -242,7 +242,7 @@ theorem exit_1186 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On c
     {f : Nat → Option UInt8} {pc t : Nat} {eb : List Region}
     (hnew : NewErrAt d0 (c.slot 144) f pc eb) (ht : WordAt d0 (c.slot 144 + 24#64) 4 t)
     (h5 : t ≠ 5) (hpcI : c.PcIs pc) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 7658) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 7658) ∧
       On c s L st'.data ∧ KeepsLocals c true st.data st'.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 st.data →
         Step c s0 s eb0 m0 st'.data) ∧ ErrFor c st'.data.dmem eb t) st :=
@@ -329,7 +329,7 @@ theorem err_tailO (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState
     {cuts : List Nat} {lv : List Leaf}
     (hw2 : run ExecuteMem.code jt cuts i1 (handlerS [] [] [] [] [] [] bd) = some lv)
     {t : Nat} (hlv : lv.all (exitLeafOkAt t oo lim2) = true) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + t) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + t) ∧
       On c s2 L st.data ∧ KeepsLocals c true st2.data st.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s2 eb0 m0 st2.data →
         Step c s0 s2 eb0 m0 st.data) ∧ ErrFor c st.data.dmem (eb ++ ef) ft ∧
@@ -431,7 +431,7 @@ theorem err_tailF (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState
     {cuts : List Nat} {lv : List Leaf}
     (hw2 : run ExecuteMem.code jt cuts i1 (handlerS [] [] [] [] [] [] bd) = some lv)
     {t : Nat} (hlv : lv.all (exitLeafOkAt t oo lim2) = true) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + t) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + t) ∧
       On c s2 L st.data ∧ KeepsLocals c true st2.data st.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s2 eb0 m0 st2.data →
         Step c s0 s2 eb0 m0 st.data) ∧ ErrFor c st.data.dmem eb ft ∧
@@ -452,7 +452,7 @@ theorem err_tailG (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState
     {cuts : List Nat} {lv : List Leaf}
     (hw2 : run ExecuteMem.code jt cuts i1 (handlerS [] [] [] [] [] [] bd) = some lv)
     {t : Nat} (hlv : lv.all (exitLeafOkAt t oo lim2) = true) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + t) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + t) ∧
       On c s2 L st.data ∧ KeepsLocals c true st2.data st.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s2 eb0 m0 st2.data →
         Step c s0 s2 eb0 m0 st.data) ∧ ErrFor c st.data.dmem eb ft) ∨ FailStop c.Wide st) st2 :=
@@ -492,7 +492,7 @@ theorem fault_exitO (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec
     (hlv : lv.all (exitLeafOk oo lim2) = true)
     (hdx : ∀ m1 : MachineData, Match (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) S1 m1 →
       c.PcIs (SegWalk.u32Arg m1 .rdx)) :
-    Eventually (Host.step) (FaultPostO c k s L ft ef st0.data) st0 := by
+    Eventually (step1 Host.exe) (FaultPostO c k s L ft ef st0.data) st0 := by
   have hnw := hon0.frame_noWrap
   set env := c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec with henv
   have hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
@@ -597,7 +597,7 @@ theorem fault_exitT (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec
     (hlv : lv.all (exitLeafOk oo lim2) = true)
     (hdx : ∀ m1 : MachineData, Match (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) S1 m1 →
       c.PcIs (SegWalk.u32Arg m1 .rdx)) :
-    Eventually (Host.step) (FaultPost c k s L ft st0.data) st0 :=
+    Eventually (step1 Host.exe) (FaultPost c k s L ft st0.data) st0 :=
   (fault_exitO hpl hS hbaby hoo hooF hof hap hw1 h1 hon0 hpc hrs (fun m1 hm1 ↦ ⟨htag m1 hm1, .inl ⟨hft5, rfl⟩⟩)
     (fun _ h ↦ absurd h List.not_mem_nil) hbd hw2 hlv hdx).mono fun _ h ↦
       h.imp_left fun ⟨h1, h2, s', eb, h3, h4, h5, h6, _, h7⟩ ↦
@@ -629,7 +629,7 @@ theorem fault_exitG (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec
     (hlv : lv.all (exitLeafOk oo lim2) = true)
     (hdx : ∀ m1 : MachineData, Match (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) S1 m1 →
       c.PcIs (SegWalk.u32Arg m1 .rdx)) :
-    Eventually (Host.step) (FaultPost c k s L ft st0.data) st0 := by
+    Eventually (step1 Host.exe) (FaultPost c k s L ft st0.data) st0 := by
   have hb0 : (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec).regions[0]? =
       some (c.R - 8#64, frameBytes) := rfl
   obtain ⟨hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1, htag⟩ := h1
@@ -673,7 +673,7 @@ theorem oom_exitAt (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec 
     (hrs : rs.eval (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) = c.ph.program)
     (hdx : ∀ m1 : MachineData, Match (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) S1 m1 →
       c.PcIs (SegWalk.u32Arg m1 .rdx)) :
-    Eventually (Host.step) (FaultPost c k s L 6 st0.data) st0 :=
+    Eventually (step1 Host.exe) (FaultPost c k s L 6 st0.data) st0 :=
   have ⟨htag, h1⟩ := h1
   fault_exitG hpl hS hbaby (tv := .lit 6) (ft := 6) hfo hoo hof hap hw1
     ⟨h1.1, h1.2.1, h1.2.2.1, h1.2.2.2.1, h1.2.2.2.2.1, h1.2.2.2.2.2,
@@ -703,7 +703,7 @@ theorem oom_exitG (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
     (hrs : rs.eval (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) = c.ph.program)
     (hdx : ∀ m1 : MachineData, Match (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) S1 m1 →
       c.PcIs (SegWalk.u32Arg m1 .rdx)) :
-    Eventually (Host.step) (FaultPost c k s L 6 st0.data) st0 := by
+    Eventually (step1 Host.exe) (FaultPost c k s L 6 st0.data) st0 := by
   obtain ⟨hmem1, hrdi1, hrcx1, hrsi1, hrsp1, hww1, hff1⟩ := h1
   obtain ⟨hc3, hw3, hr3⟩ := h3
   refine oom_exitAt hpl hS hbaby (oo := 144) (of := 464) (by decide) (by decide) (by decide)
@@ -729,7 +729,7 @@ theorem oom_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
       S3.reg .rsp = some (.ptr 0 8))
     {st0 : MachineState} (hon0 : On c s L st0.data) (hpc : st0.pc = Host.addrOf (k + i0))
     (hrs : rs.eval (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) = c.ph.program) :
-    Eventually (Host.step) (FaultPost c k s L 6 st0.data) st0 :=
+    Eventually (step1 Host.exe) (FaultPost c k s L 6 st0.data) st0 :=
   oom_exitG hpl hS hbaby hw1 ⟨h1.1, h1.2.1, h1.2.2.1, h1.2.2.2.1, h1.2.2.2.2.1, h1.2.2.2.2.2.1,
     h1.2.2.2.2.2.2.1⟩ hw2 h3 hon0 hpc hrs fun _ hm ↦ hon0.pcIs_dx hm h1.2.2.2.2.2.2.2
 

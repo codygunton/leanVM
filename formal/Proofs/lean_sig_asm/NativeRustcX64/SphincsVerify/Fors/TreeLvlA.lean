@@ -77,8 +77,8 @@ theorem eval_raxS [Kraken.Labels] {r : Run} {m : MachineData} {ret : BitVec 64} 
 /-- **A level's head**: from `AtNode r c z` at `b40`, `N1 r c z` at `b41`. -/
 theorem node_head (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {c z : Nat} {m : MachineData} (h : AtNode r c z m) {R : MachineState → Prop}
-    (cont : ∀ m', N1 r c z m' → Eventually (Host.step) R ⟨m', r.pc b41Offset⟩) :
-    Eventually (Host.step) R ⟨m, r.pc b40Offset⟩ := by
+    (cont : ∀ m', N1 r c z m' → Eventually (step1 Host.exe) R ⟨m', r.pc b41Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc b40Offset⟩ := by
   obtain ⟨hF, hK, hz, hc136, hR, hr10, h9, hcur⟩ := h
   have hc16 := hK.1.hc
   have hleaf := leafOf_lt r hc16

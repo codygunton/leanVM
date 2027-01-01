@@ -32,7 +32,7 @@ theorem div_sound [Host] {code : Program} {i : Nat} {d : Directive} (hd : code[i
     (hp : Placed code k) (S : SState) (env : Env) (m : MachineData) (hwf : env.WFRo) (hm : Match env S m) :
     (∀ r : Reg64, d = divbDir r → (m.regs.get (.low r .W8)).toNat ≠ 0 →
       (m.regs.get (.low .rax .W16)).toNat / (m.regs.get (.low r .W8)).toNat < 256 →
-      Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + i + 1) ∧
+      Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + i + 1) ∧
         Match env ((S.setReg .rax none).setFlags unknownFlags) st.data ∧
         (st.data.regs.get64 .rax).setWidth 8 =
           BitVec.ofNat 8 ((m.regs.get (.low .rax .W16)).toNat / (m.regs.get (.low r .W8)).toNat) ∧
@@ -46,14 +46,14 @@ theorem div_sound [Host] {code : Program} {i : Nat} {d : Directive} (hd : code[i
         (divwN (m.regs.get64 .rax) (m.regs.get64 .rdx) / (low .W16 (m.regs.get64 r)).toNat)) →
       env.vars s = (m.regs.get64 .rdx).replaceLow (BitVec.ofNat 16
         (divwN (m.regs.get64 .rax) (m.regs.get64 .rdx) % (low .W16 (m.regs.get64 r)).toNat)) →
-      Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + i + 1) ∧ Match env (afterDiv q s S) st.data)
+      Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + i + 1) ∧ Match env (afterDiv q s S) st.data)
         ⟨m, Host.addrOf (k + i)⟩) ∧
     (∀ (w : Width) (o : RegOrMem w) (v : Sym) (q s : Nat), (w = .W32 ∨ w = .W64) →
       d = .instr (.regular .W64 w (.div o)) → S.readRM o = some v →
       low w (m.regs.get64 .rdx) = 0 → low w (v.eval env) ≠ 0 →
       env.vars q = udivW w (m.regs.get64 .rax) (v.eval env) →
       env.vars s = umodW w (m.regs.get64 .rax) (v.eval env) →
-      Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + i + 1) ∧ Match env (afterDiv q s S) st.data)
+      Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + i + 1) ∧ Match env (afterDiv q s S) st.data)
         ⟨m, Host.addrOf (k + i)⟩) ∧
     (∀ (w : Width) (r : Reg64) (q s : Nat), (w = .W32 ∨ w = .W64) → d = divDir w r →
       low w (m.regs.get64 .rdx) = 0 → low w (m.regs.get64 r) ≠ 0 →

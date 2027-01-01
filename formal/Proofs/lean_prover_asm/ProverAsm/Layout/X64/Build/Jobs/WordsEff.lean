@@ -126,7 +126,7 @@ theorem words_dispatch [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitV
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) J (fun _ ↦ R)
     (wordsW cols w n))
     (hInv : ∀ d, (∀ q, R q → d.get? q = m.dmem.get? q) → (∀ q, J q → (d.get? q).isSome) → Inv d) :
-    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T job 0 (wordsEff cols w n val) (LateFree σ wp T tbs) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by
   have hJ0 := (hJ (fun _ ↦ 0) m.dmem).off

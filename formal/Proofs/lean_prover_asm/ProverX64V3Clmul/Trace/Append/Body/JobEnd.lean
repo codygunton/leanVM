@@ -54,7 +54,7 @@ theorem count_end_pub {Stp : MachineState → Prop} [AllocEnds Stp] (h : AppendC
     (hlab : Host.addrOf (kT + t.iEnd) = Host.addrOf (k + 0)) {o i j kQ : Nat} (ho : o + 8 ≤ 168) {ri : Reg64}
     (hjob : ∀ {X : RCtx} {st : MachineState}, RHyp S X.F (tabKr t C m) X.hb → RFacts T X →
       RInit rt S m (tabKr t C m) X X.d0 → RStart k X st →
-      Eventually (Host.step) (fun st' ↦ CountAt (kQ + i) o ri rt S m (tabKr t C m) X st' ∨ Stp st') st)
+      Eventually (step1 Host.exe) (fun st' ↦ CountAt (kQ + i) o ri rt S m (tabKr t C m) X st' ∨ Stp st') st)
     {seg : List Directive} (hp : Placed seg kQ) {cuts : List Nat} {Ls : List Leaf}
     (hw : run seg (jumpTable seg) cuts i (pubSR ri) = some Ls) {rs : List Reg64} {lI : Label}
     (hl : ∀ lf ∈ Ls, PubCheck ri rs o lI j lf) {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat}
@@ -62,7 +62,7 @@ theorem count_end_pub {Stp : MachineState → Prop} [AllocEnds Stp] (h : AppendC
     ∃ σT hv, LoopRt rt S m0 σL m0.dmem C.F (PartsBytes t.H (C.Q t)) (fun _ ↦ False) [] σT hv st.data.dmem ∧
       TFrame t (C.Q t) C.F C.it C.sf hv ((C.Q t).idx (C.Q t).P 0) (C.start t + (C.Q t).rowsBefore (C.Q t).P 0) st.data ∧
       DoneAt st.data.dmem hv.ptr (C.Q t) (C.start t) (C.Q t).P 0 ∧
-      Eventually (Host.step) (fun st' ↦ (∃ σ hc cp dp dJ,
+      Eventually (step1 Host.exe) (fun st' ↦ (∃ σ hc cp dp dJ,
         JobMem t (tabKr t C m) (cJobW o C.F) rt S C m σT st.data.dmem σ hc cp dp dJ st'.data ∧
         WordAt st'.data.dmem (slot C.F o) 8 ((C.Q t).idx (C.Q t).P 0) ∧ reg st'.data .rsp = C.F ∧ st'.data.df = false ∧
         ¬ σ.own C.it ∧ (2 ≤ C.T → PoolWayNew rt C m σ l st'.data.dmem) ∧

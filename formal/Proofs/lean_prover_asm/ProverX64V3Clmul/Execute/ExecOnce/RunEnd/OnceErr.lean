@@ -170,7 +170,7 @@ theorem once_err (Block : Type) (hp : Placed code k) (he : Entry c) (hl : EoLabs
     (ha : ErrAt st.data.dmem (c.fr.base + BitVec.ofNat 64 216) eb) (hi : ErrIs st.data.dmem (c.fr.base + BitVec.ofNat 64 216) e)
     (hW : RunWds c g0 st.data.dmem) {A : Cut2} (hAc : A = c1230 ∨ A = c1250)
     (hA : AtX k c X A (PG c X Lr (KRun c R) g0 st.data (hs.block 40 ++ failBlk hm y hc rh g0 n1 n2 n3 (eb ++ keep))) g st) :
-    Eventually (Host.step) (fun st' ↦ OnceRet c X R Lr keep eb st.data st' ∧ OnceSlot (runRepr Block) st'.data.dmem c.res eb (.error e)) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ OnceRet c X R Lr keep eb st.data st' ∧ OnceSlot (runRepr Block) st'.data.dmem c.res eb (.error e)) st := by
   obtain ⟨ns, hss⟩ := hO.streams
   rw [← capBlock_hdr (s := 40) ((endRunW hW (o := 0) (j := 180) (by decide)).eqv (by rw [BitVec.add_zero]; exact hss.1))
     ((endRunW hW (o := 8) (j := 181) (by decide)).eqv hss.2.1)] at hA
@@ -178,7 +178,7 @@ theorem once_err (Block : Type) (hp : Placed code k) (he : Entry c) (hl : EoLabs
     obtain ⟨cap, _, _, _, _, h1, h2, _⟩ := ha
     exact ⟨cap, h1.2, h2⟩
   obtain ⟨cap, hcap, h63⟩ := hcap
-  have h3 : Eventually (Host.step) (fun st' ↦ ∃ d1, AtX k c X c1273 (PX c X R Lr g0 d1 (failBlk hm y hc rh g0 n1 n2 n3 (eb ++ keep))) g st' ∧
+  have h3 : Eventually (step1 Host.exe) (fun st' ↦ ∃ d1, AtX k c X c1273 (PX c X R Lr g0 d1 (failBlk hm y hc rh g0 n1 n2 n3 (eb ++ keep))) g st' ∧
       (∀ a, KRun c R a ∨ InRegions (failBlk hm y hc rh g0 n1 n2 n3 (eb ++ keep)) a → d1.dmem.get? a = st.data.dmem.get? a) ∧
       ErrCopied c st.data.dmem d1.dmem) st := by
     rcases hAc with rfl | rfl

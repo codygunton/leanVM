@@ -66,7 +66,7 @@ private theorem totals_finish (hp : Placed code k) (h : VerifyBusBalancePre a s0
     (h96 : WordAt m.dmem (loc m0 96) (UInt64.ofBitVec (reg m0 .rdx)))
     (ht : res.totals = #[x, y, z]) (hx : EWAt m.dmem (loc m0 1880) x)
     (hy : EWAt m.dmem (loc m0 1904) y) (hz : EWAt m.dmem (loc m0 1928) z) :
-    Eventually (Host.step) (Goal a s0 L m0) ⟨m, Host.addrOf (k + b52Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m, Host.addrOf (k + b52Offset)⟩ := by
   have hS := pre_stack h
   have hb := pre_bus h
   have hwf := wfBus h fr.frame.kept (vars := fun _ ↦ 0) (ret := 0)
@@ -124,7 +124,7 @@ private theorem totals_finish (hp : Placed code k) (h : VerifyBusBalancePre a s0
 theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63))
     {m : MachineData} {res : BusResultW} {s : TState} {x y z : EW} (hi : AtTail a s0 L m0 res s x y z m) :
-    Eventually (Host.step) (Goal a s0 L m0) ⟨m, Host.addrOf (k + b50Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m, Host.addrOf (k + b50Offset)⟩ := by
   have hS := pre_stack h
   have hb := pre_bus h
   have hBn : (reg m0 .rdx).toNat + 153560 ≤ 2 ^ 64 := by rw [← busBytes_eq]; exact hb.2.1

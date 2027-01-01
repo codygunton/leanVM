@@ -220,7 +220,7 @@ variable [Host] {V : Nat → BitVec 64} {k : Nat}
 theorem seg_ok (hp : Placed code k) {s s' : St} {i j : Nat} {need wr : List (Nat × Nat)} {stp : Step} (h : segOk s i need wr s' j stp = true)
     (hfr : ∀ i < 4540, inRs wr i = false → ∀ v, s'.f i = some v → s.f i = some v) (hJ : JumpsOk V [stp]) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hA : AtSt s V st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧ AtSt s' V st'.data ∧ Keeps lay V st.data st'.data) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧ AtSt s' V st'.data ∧ Keeps lay V st.data st'.data) st := by
   unfold segOk at h
   split at h
   · rename_i lf hrun

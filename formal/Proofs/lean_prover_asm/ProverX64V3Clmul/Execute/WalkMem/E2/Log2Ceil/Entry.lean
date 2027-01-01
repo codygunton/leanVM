@@ -124,7 +124,7 @@ theorem heap_call (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
     (hpc1 : Stop.Ok (c.env m (hintEx hp i) [5] (Host.addrOf (k + 1100)).toBitVec) k st1
       (.call "_RINvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute9heap_baseNtB2_3MemEB6_"
         1100)) :
-    Eventually (Host.step) (BitsOut c k s L m (.heap ptr) nbits (hintAt hp i)) st1 := by
+    Eventually (step1 Host.exe) (BitsOut c k s L m (.heap ptr) nbits (hintAt hp i)) st1 := by
   have hF : log2CeilFields m.dmem (hintAt hp i) (.heap ptr) dst nbits floor := H.hint.1
   have hnw := H.on.frame_noWrap
   have hnLt : nbits < 2 ^ 32 := by have := lt_of_wordAt hF.2.1; simpa using this
@@ -166,7 +166,7 @@ theorem heap_call (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
     have b := slot_range hnw (o := 144) (n := 48) (by decide) (by decide) hp
     exact H.on.range_free (lo := 152) (hi := 200) (by decide) ⟨by omega, by omega⟩
   have hstop : ∀ st, AllocAbort st →
-      Eventually (Host.step) (BitsOut c k s L m (.heap ptr) nbits (hintAt hp i)) st :=
+      Eventually (step1 Host.exe) (BitsOut c k s L m (.heap ptr) nbits (hintAt hp i)) st :=
     fun st h ↦ .done _ (.inr (.inr h))
   have hrbx' : reg st1.data .rbx = BitVec.ofNat 64 nbits := (hm1.regs .rbx _ hrbxB).trans hNb
   have hst0 : Step c s s [] m m := Step.of_fixed H.on (fun p hp ↦ hp) (W := fun _ ↦ False)
@@ -181,7 +181,7 @@ theorem heap_call (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
         R hm' st2.data → KeepsLocals c true m st1.data → SavedRegs st1.data st2.data →
         (∀ p, InRange c.R walkFrame p → ¬ InRange (c.slot 144) 48 p →
           st2.data.dmem.get? p = st1.data.dmem.get? p) →
-        Eventually (Host.step) (BitsOut c k s L m (.heap ptr) nbits (hintAt hp i)) st2) →
+        Eventually (step1 Host.exe) (BitsOut c k s L m (.heap ptr) nbits (hintAt hp i)) st2) →
       (∀ m', (match heapBase s.mem (s.r.fp + ptr) with
           | .ok (kk, x') => MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x'
               (InRange (c.slot 144) 48) []
@@ -193,7 +193,7 @@ theorem heap_call (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
                 ft ≠ 5 ∧ ft ≠ 2 ^ 32 - 1 ∧ ft = SegWalk.faultTag e) st1.data m') →
         MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' (InRange (c.slot 144) 48) [] R
           st1.data m') →
-      Eventually (Host.step) (BitsOut c k s L m (.heap ptr) nbits (hintAt hp i)) st1 := by
+      Eventually (step1 Host.exe) (BitsOut c k s L m (.heap ptr) nbits (hintAt hp i)) st1 := by
     intro x' R cont hQ
     refine H.on.memCall_leaf hwf1 hm1 hrspB hwwB hffB hpc1 ((hH s.σ s.hm s.mem s.tb).at _)
       (fun hP ↦ ⟨by rw [hrsi1]; exact hP, by rw [hrsi1, hrdi1]; exact hout,
@@ -363,7 +363,7 @@ theorem heap_call (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
 theorem bits_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.rt c.S)
     (hH : MemHeapBaseSpec c.rt c.S) (hbaby : BabyBlocksPos) {bits : Exec.BitsDest}
     {dst nbits floor : Nat} (H : HintPre c s L i n hp sp (.log2Ceil bits dst nbits floor) sid m) :
-    Eventually (Host.step) (BitsOut c k s L m bits nbits (hintAt hp i))
+    Eventually (step1 Host.exe) (BitsOut c k s L m bits nbits (hintAt hp i))
       ⟨m, Host.addrOf (k + 1086)⟩ := by
   have hF : log2CeilFields m.dmem (hintAt hp i) bits dst nbits floor := H.hint.1
   have hnw := H.on.frame_noWrap
@@ -405,7 +405,7 @@ theorem bits_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
   -- A fault past `MAX_CELLS` from a quiet leaf of the entry.
   have oomAt : ∀ (st1 : MachineState), Match env wEnt.S0 st1.data ∨ Match env wEnt.S3 st1.data →
       st1.pc = Host.addrOf (k + 7094) → bitsBase s.mem s.r.fp bits nbits = .error .outOfMemory →
-      Eventually (Host.step) (BitsOut c k s L m bits nbits (hintAt hp i)) st1 := by
+      Eventually (step1 Host.exe) (BitsOut c k s L m bits nbits (hintAt hp i)) st1 := by
     intro st1 hm1 hpc1 hbb
     obtain ⟨hm0, hr0, hm3, hr3, -⟩ := ent_leaf
     have hq : st1.data.dmem = m.dmem ∧ rspOf st1.data = rspOf m ∧ st1.data.df = m.df ∧

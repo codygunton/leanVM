@@ -944,7 +944,7 @@ theorem step_c915 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : f
     (hnext : ∀ {lf : Leaf} {σo : Option (List (Nat × Sym))} {wo : Option (List Write)},
       leafOk (c915 s) (.edge (nxt s) 7 σo wo) lf = true → condIn (isZ (.var (cntG s))) true lf = true →
       hasG (c915 s) (nxt s) [] w915vs0 lf = true → ∀ st', lf.Holds ((c915 s).envAt k g st.data) k st' → R st') :
-    Eventually (Host.step) (fun st' => R st' ∨
+    Eventually (step1 Host.exe) (fun st' => R st' ∨
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c955 s)
         (BaseE rt S σ0 m0 a [7] (c955 s) (WQB a s (Q955 a s))) g' st' (rtRel σ0.own)) ∨
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1026 s)
@@ -981,7 +981,7 @@ theorem step_c955 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : f
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c955 s)
       (BaseE rt S σ0 m0 a [7] (c955 s) (WQB a s (Q955 a s))) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c955 s)
         (BaseE rt S σ0 m0 a [7] (c955 s) (WQB a s (Q955 a s))) g' st' (rtRel σ0.own) ∧ (g' 35).toNat < (g 35).toNat) ∨
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1052 s)
@@ -1015,7 +1015,7 @@ theorem step_c1026 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : 
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1026 s)
       (BaseE rt S σ0 m0 a [7] (c1026 s) (WQB a s (Q1026 a s))) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1026 s)
         (BaseE rt S σ0 m0 a [7] (c1026 s) (WQB a s (Q1026 a s))) g' st' (rtRel σ0.own) ∧ (0 - g' 34).toNat <
           (0 - g 34).toNat) ∨
@@ -1044,7 +1044,7 @@ theorem step_c1052 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : 
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1052 s)
       (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1052 s)
         (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g' st' (rtRel σ0.own) ∧ (g' 33).toNat < (g 33).toNat) ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1065 s)
@@ -1074,7 +1074,7 @@ theorem loop955 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
     (hs : s < 3) : ∀ j g st, (g 35).toNat = j →
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c955 s) (BaseE rt S σ0 m0 a [7] (c955 s) (WQB a s (Q955 a s))) g st
           (rtRel σ0.own) →
-      Eventually (Host.step) (fun st' =>
+      Eventually (step1 Host.exe) (fun st' =>
         (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1052 s)
           (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g' st' (rtRel σ0.own)) ∨
         ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1026 s)
@@ -1093,7 +1093,7 @@ theorem loop1026 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
     (hs : s < 3) : ∀ j g st, (0 - g 34).toNat = j →
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1026 s) (BaseE rt S σ0 m0 a [7] (c1026 s) (WQB a s (Q1026 a s))) g
           st (rtRel σ0.own) →
-      Eventually (Host.step) (fun st' =>
+      Eventually (step1 Host.exe) (fun st' =>
         ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1052 s)
           (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g' st' (rtRel σ0.own)) st := by
   intro j
@@ -1110,7 +1110,7 @@ theorem loop1052 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
     (hs : s < 3) : ∀ j g st, (g 33).toNat = j →
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1052 s) (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g
           st (rtRel σ0.own) →
-      Eventually (Host.step) (fun st' =>
+      Eventually (step1 Host.exe) (fun st' =>
         ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1065 s)
           (BaseE rt S σ0 m0 a [8] (c1065 s) (WQB a s (Q1065 a s))) g' st' (rtRel σ0.own)) st := by
   intro j
@@ -1130,17 +1130,17 @@ theorem sizes_run (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : f
     (hnext : ∀ {lf : Leaf} {σo : Option (List (Nat × Sym))} {wo : Option (List Write)},
       leafOk (c915 s) (.edge (nxt s) 7 σo wo) lf = true → condIn (isZ (.var (cntG s))) true lf = true →
       hasG (c915 s) (nxt s) [] w915vs0 lf = true → ∀ st', lf.Holds ((c915 s).envAt k g st.data) k st' → R st') :
-    Eventually (Host.step) (fun st' => R st' ∨
+    Eventually (step1 Host.exe) (fun st' => R st' ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1065 s)
         (BaseE rt S σ0 m0 a [8] (c1065 s) (WQB a s (Q1065 a s))) g' st' (rtRel σ0.own)) st := by
   have l1052 : ∀ {g1 st1}, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1052 s)
-      (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g1 st1 (rtRel σ0.own) → Eventually (Host.step)
+      (BaseE rt S σ0 m0 a [7] (c1052 s) (WQB a s (Q1052 a s))) g1 st1 (rtRel σ0.own) → Eventually (step1 Host.exe)
         (fun st' => R st' ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1065 s)
         (BaseE rt S σ0 m0 a [8] (c1065 s) (WQB a s (Q1065 a s))) g' st' (rtRel σ0.own)) st1 := fun hA1 =>
     (loop1052 hp h hS hs _ _ _ rfl hA1).mono fun _ h => .inr h
   have l1026 : ∀ {g1 st1}, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1026 s)
-      (BaseE rt S σ0 m0 a [7] (c1026 s) (WQB a s (Q1026 a s))) g1 st1 (rtRel σ0.own) → Eventually (Host.step)
+      (BaseE rt S σ0 m0 a [7] (c1026 s) (WQB a s (Q1026 a s))) g1 st1 (rtRel σ0.own) → Eventually (step1 Host.exe)
         (fun st' => R st' ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1065 s)
         (BaseE rt S σ0 m0 a [8] (c1065 s) (WQB a s (Q1065 a s))) g' st' (rtRel σ0.own)) st1 := fun hA1 =>

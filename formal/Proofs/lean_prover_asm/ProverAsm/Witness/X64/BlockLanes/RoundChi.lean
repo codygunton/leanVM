@@ -123,7 +123,7 @@ theorem bHead_match {m : MachineData} {st u : BitVec 64} {U : Buf} {L : Nat} (h 
 /-- **The lane loop's head**: to the word loop's head, offset `0`, nothing written. -/
 theorem bHead_step (hp : Placed code k) {m : MachineData} {st u : BitVec 64} {U : Buf} {L : Nat}
     (h : BHeadOk m st u U L) :
-    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + bChiInner) ∧
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + bChiInner) ∧
       BInnerOk s.data st u U L 0 ∧ BChiFrame st m s.data) ⟨m, Host.addrOf (k + bChiAt)⟩ := by
   obtain ⟨S, hw, hmem, hsi, hdi, h8, h9, hr⟩ := bHeadOk_spec (bHeadWalk_ok L h.hL)
   have hwf := bHead_wf h
@@ -154,7 +154,7 @@ theorem bHead_step (hp : Placed code k) {m : MachineData} {st u : BitVec 64} {U 
 last, to the lane loop's head at the next lane; or, after the last lane's, to ι's entry. -/
 theorem bInner_step (hp : Placed code k) {m : MachineData} {st u : BitVec 64} {U : Buf} {L c : Nat}
     (h : BInnerOk m st u U L c) :
-    Eventually (Host.step) (fun s ↦ BChiFrame st m s.data ∧
+    Eventually (step1 Host.exe) (fun s ↦ BChiFrame st m s.data ∧
       ((s.pc = Host.addrOf (k + bChiInner) ∧ BInnerOk s.data st u U L (c + 64)) ∨
         (s.pc = Host.addrOf (k + bChiAt) ∧ c + 64 = 4096 ∧ BHeadOk s.data st u U (L + 1)) ∨
         (s.pc = Host.addrOf (k + bIotaEntry) ∧ L = 24 ∧ c + 64 = 4096 ∧
@@ -227,7 +227,7 @@ theorem bInner_step (hp : Placed code k) {m : MachineData} {st u : BitVec 64} {U
 /-- χ from the word loop's head, `n` iterations before the last. -/
 theorem bChi_loop (hp : Placed code k) {st u : BitVec 64} {U : Buf} : ∀ (n : Nat) {m : MachineData}
     {L c : Nat}, 64 * L + c / 64 + n = 1599 → BInnerOk m st u U L c →
-    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + bIotaEntry) ∧
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + bIotaEntry) ∧
       ChiMem s.data.dmem st u U 12800 ∧ BChiFrame st m s.data) ⟨m, Host.addrOf (k + bChiInner)⟩ := by
   intro n
   induction n with

@@ -118,7 +118,7 @@ theorem slot_tail (hp : Placed code k) (W : Walks code jt cuts L) (hA : SlotAt L
     {i0 : Nat} (hi0 : i0 ≤ t.mask) (hsmall : t.Full i0 → t.mask + 1 < 16) (st : MachineState)
     (hpc : st.pc = Host.addrOf (k + L.byte)) (hs : SameR L.sk st0 st.data)
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 i0) :
-    Eventually (Host.step) (fun st' ↦ SlotDone L k t st0 (t.fixup i0) st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ SlotDone L k t st0 (t.fixup i0) st') st := by
   have hA' := hA.of_same hs
   obtain ⟨hwf, hm, hload⟩ := byte_match hA' hi0 hrdx
   have hlt := (t.ctrl i0).toNat_lt
@@ -224,7 +224,7 @@ theorem slot_loop (hp : Placed code k) (W : Walks code jt cuts L) (hA : SlotAt L
       SameR L.sk st0 st.data → reg st.data L.hR = BitVec.ofNat 64 pos → pos ≤ t.mask →
       (reg st.data .rsi).toNat = (stride + 16) % 2 ^ 64 →
       (t.slotFrom fuel ((pos + stride + 16) &&& t.mask) (stride + 16)).map t.fixup = some i →
-      Eventually (Host.step) (fun st' ↦ SlotDone L k t st0 i st') st
+      Eventually (step1 Host.exe) (fun st' ↦ SlotDone L k t st0 i st') st
   | 0, _, _, _, _, _, _, _, _, h => by simp [slotFrom] at h
   | fuel + 1, pos, stride, st, hpc, hs, hhR, hpos, hrsi, hslot => by
     have hA' := hA.of_same hs
@@ -294,7 +294,7 @@ theorem slot_spec (hp : Placed code k) (W : Walks code jt cuts L) (st : MachineS
     (hA : SlotAt L F a ctrl t st.data) (hpc : st.pc = Host.addrOf (k + L.slot)) {h i : Nat}
     (_hh : h < 2 ^ 64) (hhR : reg st.data L.hR = BitVec.ofNat 64 h)
     (hslot : t.findInsertSlot h = some i) :
-    Eventually (Host.step) (fun st' ↦ SlotDone L k t st.data i st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ SlotDone L k t st.data i st') st := by
   set pos := h &&& t.mask with hposd
   have hpos : pos ≤ t.mask := Nat.and_le_right
   have hgr := hA.grpR pos hpos

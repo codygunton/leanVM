@@ -55,7 +55,7 @@ theorem ood_run_libc [Host] {k kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (hSd : duplexStack + frameSize ≤ Sr) (hSr : Sr + 8 ≤ S) :
     ∀ σ T pool wp (sc : Scratches) sponge proof buf cap0 stack, sc.tbs 0 = tb → sc.off = off →
       ∀ m, OodPre rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m →
-        Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
+        Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
           OodEnd rt S σ T pool wp cell sc sponge proof buf cap0 stack m st.data) ∨
           AllocStopIf (proof.length < 2 ^ 61 ∧ FewThreads T ∧
             ProverAsm.Contract.Commit.MleEvalPar.ParFits stack.length (proveOodLoc.logN m)) st)

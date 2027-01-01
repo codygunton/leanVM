@@ -182,7 +182,7 @@ theorem Ok.copyTail {rt : Runtime} (hx : Ok x) (hms : MemcpySpec rt x.S') {A B :
     (hrsi : reg st1.data .rsi = off x.fb (cSo l) + BitVec.ofNat 64 (cH x.y (tk g) ci j l + cB x.y (tk g) ci j l))
     (hrdx : (reg st1.data .rdx).toNat = cN x.y (tk g) l - (cH x.y (tk g) ci j l + cB x.y (tk g) ci j l))
     (hP : ∀ d2 : MachineData, PCb x l (cN x.y (tk g) l) ci j g d2 → x.y.ReadsAt d2.dmem → P' g d2) :
-    Eventually (Host.step) (fun st2 ↦ At2 k x.m0 fsz x.Out NoH B P' g st2 (rtRel x.σ0.own) ∨ AtStop st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k x.m0 fsz x.Out NoH B P' g st2 (rtRel x.σ0.own) ∨ AtStop st2) st1 := by
   obtain ⟨hC, hrt, hdf, -, -, -, -, -, hs⟩ := id h0
   have hcN : cH x.y (tk g) ci j l + cB x.y (tk g) ci j l ≤ cN x.y (tk g) l := cHB_le
   obtain ⟨h8, hnw, hout⟩ := hx.dstOut hC hs hl

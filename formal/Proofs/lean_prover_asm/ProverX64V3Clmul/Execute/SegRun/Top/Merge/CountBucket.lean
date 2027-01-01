@@ -38,12 +38,12 @@ theorem cbucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitIma
     (h : CountSt c x cCountBucket q g st) (hB : CountBkt x st.data G j0 v y) (h46 : g 46 = bucketAt x.ctrl y)
     (hI : ItemsPut x q.m v) {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kE : ∀ (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x (evJ 3551) q g' st' →
-      ItemsPut x q.m x.items.length → Eventually (Host.step) R st')
+      ItemsPut x q.m x.items.length → Eventually (step1 Host.exe) R st')
     (kT : ∀ (j1 : Nat) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x (evJ 3496) q g' st' →
-      CountScan x st'.data G j1 (v + 1) → ItemsPut x q.m (v + 1) → Eventually (Host.step) R st')
+      CountScan x st'.data G j1 (v + 1) → ItemsPut x q.m (v + 1) → Eventually (step1 Host.exe) R st')
     (kP : ∀ (q' : CountObj) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x (evJ 3526) q' g' st' →
-      CountPut c x G j0 v y q.m q'.m st'.data → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      CountPut c x G j0 v y q.m q'.m st'.data → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hget, hy, hf⟩ := hB.facts
   have hrs : cCountBucket.rs = Serial.baseRs ++ [outR, (46, 48)] := rfl
   have hRg := regions_of h.base hrs
@@ -113,12 +113,12 @@ theorem cbucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitIma
   -- a leaf past the bucket
   have last : ∀ {S : SState} {st' : MachineState}, Match E S st'.data → writesWithin S scrLim = true →
       st'.pc = Host.addrOf (c.k + 3551) → edgeOk2 [] cCountBucket (evJ 3551) 14 S Serial.writable = true →
-      ItemsPut x q.m (v + 1) → v + 1 = x.items.length → Eventually (Host.step) R st' :=
+      ItemsPut x q.m (v + 1) → v + 1 = x.items.length → Eventually (step1 Host.exe) R st' :=
     fun hm hw hpc hok hI' hl ↦ kE _ _ (h.join hL hrs hm hw hpc hok wCountBucket_cov.1) (hl ▸ hI')
   have more : ∀ {S : SState} {st' : MachineState}, Match E S st'.data → writesWithin S scrLim = true →
       itemKept S = true → st'.pc = Host.addrOf (c.k + 3496) →
       edgeOk2 [] cCountBucket (evJ 3496) 14 S Serial.writable = true → ItemsPut x q.m (v + 1) →
-      v + 1 ≠ x.items.length → Eventually (Host.step) R st' := fun hm hw hi hpc hok hI' hl ↦ by
+      v + 1 ≠ x.items.length → Eventually (step1 Host.exe) R st' := fun hm hw hi hpc hok hI' hl ↦ by
     have hlt : v < x.items.length := hB.scan.lt
     exact kT _ _ _ (h.join hL hrs hm hw hpc hok wCountBucket_cov.2.1)
       (hB.pass hk32 (itemKept_next hm hi) (by omega)) hI'
@@ -139,7 +139,7 @@ theorem cbucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitIma
   -- covered: the count's put
   have cover : ∀ {st' : MachineState}, Match E wCountBucket.S2 st'.data → st'.pc = Host.addrOf (c.k + 3526) →
       ¬ q.m.used ≤ x.T.key y → (x.T.val y).cell.count ≠ (x.T.val y).init → inRange x.held (x.T.key y) = false →
-      Eventually (Host.step) R st' := fun hm hpc hu h1 h2 ↦ by
+      Eventually (step1 Host.exe) R st' := fun hm hpc hu h1 h2 ↦ by
     obtain ⟨p1, p2, p3, p4⟩ := put hm s2 rbx2 r132 hw2
     refine kP q _ _ (h.join hL hrs hm (hscr (hwl _ (by simp))) hpc wCountBucket_edges.2.2.2.1 wCountBucket_cov.2.2.1)
       ⟨p1, ?_, hnew h1 h2, p2, p3, p4⟩
@@ -149,7 +149,7 @@ theorem cbucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitIma
   have grown : ∀ {st1 : MachineState}, Match E wCountBucket.S1 st1.data →
       Stop.Ok E c.k st1 (.call memGrowLabel 3550) → q.m.used ≤ x.T.key y →
       (x.T.val y).cell.count ≠ (x.T.val y).init → inRange x.held (x.T.key y) = false →
-      Eventually (Host.step) R st1 := fun {st1} hm hpc hu h1 h2 ↦ by
+      Eventually (step1 Host.exe) R st1 := fun {st1} hm hpc hu h1 h2 ↦ by
     have hw := hscr (hwl wCountBucket.S1 (by simp))
     obtain ⟨p1, p2, p3, p4⟩ := put hm s1 rbx1 r131 hw1
     have hN := hnew h1 h2

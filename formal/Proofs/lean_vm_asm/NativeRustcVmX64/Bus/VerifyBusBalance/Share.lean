@@ -153,7 +153,7 @@ structure AtFp (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : Mach
 
 abbrev FpCont [Host] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData) (k : Nat) :=
   ∀ {w pt tv mem beta mf bf share bp bv s4 d}, AtFp a s0 L m0 w pt tv mem beta mf bf share bp bv s4 d →
-    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b39Offset)⟩
+    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b39Offset)⟩
 
 theorem toNat_u64 {n : Nat} (h : n < 2 ^ 64) : n.toUInt64.toBitVec.toNat = n := by
   rw [UInt64.toNat_toBitVec]
@@ -199,8 +199,8 @@ theorem claimBlock (h : VerifyBusBalancePre a s0 L m0) {b : List Directive} {j o
       Match (frameEnv m0 d 7168 [] (fun _ ↦ 0) (Host.addrOf (j + b.length)).toBitVec) S t.data →
       NativeRustcVm.SameOutside d.dmem t.data.dmem (InRange (fb m0) 7168) →
       PcOk (frameEnv m0 d 7168 [] (fun _ ↦ 0) (Host.addrOf (j + b.length)).toBitVec) x
-        (Host.addrOf (j + b.length)) t → Eventually (Host.step) R t) :
-    Eventually (Host.step) R ⟨d, Host.addrOf j⟩ := by
+        (Host.addrOf (j + b.length)) t → Eventually (step1 Host.exe) R t) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf j⟩ := by
   have hwf := wf0 h hf.frame.kept (vars := fun _ ↦ 0) (ret := (Host.addrOf (j + b.length)).toBitVec)
   refine exec_then hin hr hwf (fun _ _ ↦ rfl) (match_fS hf) fun t ht hpt ↦ ?_
   exact cont t (hf.blk (pre_stack h) hwf ht hm (fun _ ↦ wr0 (pre_stack h) hw hhi))
@@ -239,8 +239,8 @@ theorem phaseTest (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hfail : c.eval (frameEnv m0 d 7168 [] (fun _ ↦ 0) 0) = true → (verifyBusBalance L).run s0 = none)
     (next : ∀ d', St m0 88 d' → d'.dmem = d.dmem → (∀ r ∈ nsp, reg d' r = reg d r) →
       c.eval (frameEnv m0 d 7168 [] (fun _ ↦ 0) 0) = false →
-      Eventually (Host.step) (Goal a s0 L m0) ⟨d', Host.addrOf (k + j')⟩) :
-    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + j)⟩ := by
+      Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d', Host.addrOf (k + j')⟩) :
+    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + j)⟩ := by
   refine test_spec hp h (infix_of hi hne hp) rfl (hr.trans (by rw [after_eq hr])) ?_ hfr hfail
     fun d' hf hm hk hc ↦ ?_
   · rwa [after_eq hr]
@@ -252,8 +252,8 @@ theorem testAlPhase (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hn : j + b.length = j') (hr : exec b (fS 88) = some (S, .cond alZ lF)) (hok : TestOk S)
     {d : MachineData} (hfr : St m0 88 d) (hal : boolRet d = 1)
     (next : ∀ d', St m0 88 d' → d'.dmem = d.dmem → (∀ r ∈ nsp, reg d' r = reg d r) →
-      Eventually (Host.step) (Goal a s0 L m0) ⟨d', Host.addrOf (k + j')⟩) :
-    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + j)⟩ :=
+      Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d', Host.addrOf (k + j')⟩) :
+    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + j)⟩ :=
   phaseTest hp h hi hne hn hr hok hfr (fun hf ↦ by rw [alZ_false hal] at hf; cases hf)
     fun d' hf hm hk _ ↦ next d' hf hm hk
 

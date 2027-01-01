@@ -51,7 +51,7 @@ theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr)
     (hres : ReserveSpecFor coreReserveSym 16 8 true rt Sr) (hSr : Sr + 96 ≤ S) (hpre : CoarsenPre rt S σ0 ones m0)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 96 (Out σ0 S m0) (fun _ => Hp σ0 m0 g) (node j) (fact rt σ0 m0 ones j) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Done rt S σ0 ones m0 st' ∨ ∃ j' g',
+    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 ones m0 st' ∨ ∃ j' g',
       At2 k m0 96 (Out σ0 S m0) (fun _ => Hp σ0 m0 g') (node j') (fact rt σ0 m0 ones j') g' st' (rtRel σ0.own) ∧
         μ ones m0 j' g' st'.data < μ ones m0 j g st.data) st := by
   have hS : 96 ≤ S := by omega

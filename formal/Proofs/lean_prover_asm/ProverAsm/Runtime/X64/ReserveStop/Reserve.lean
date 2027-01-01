@@ -64,15 +64,15 @@ or RAX not null and the return of the reserve. -/
 def ResReturned [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (h : VecHdr) (m0 : MachineData)
     (e r : MachineState) : Prop :=
   r.pc = retOf e.data ∧ rspOf r.data = rspOf e.data + 8#64 ∧
-    ((reg r.data .rax = 0#64 ∧ Eventually (Host.step) (StopAt 1#64) r) ∨
-     (reg r.data .rax ≠ 0#64 ∧ Eventually (Host.step) (ResReturn rt S σ0 h m0) r))
+    ((reg r.data .rax = 0#64 ∧ Eventually (step1 Host.exe) (StopAt 1#64) r) ∨
+     (reg r.data .rax ≠ 0#64 ∧ Eventually (step1 Host.exe) (ResReturn rt S σ0 h m0) r))
 
 /-- **The refusal path**, from the entry `st1` of `finish_grow`: the allocator's entry, then its
 return, then the cases. -/
 def Refusal [Host] (kf : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (h : VecHdr)
     (m0 : MachineData) (st1 : MachineState) : Prop :=
-  Eventually (Host.step) (fun e => AllocEntered kf st1.data e ∧
-    Eventually (Host.step) (ResReturned rt S σ0 h m0 e) e) st1
+  Eventually (step1 Host.exe) (fun e => AllocEntered kf st1.data e ∧
+    Eventually (step1 Host.exe) (ResReturned rt S σ0 h m0 e) e) st1
 
 /-- The state at the entry of `finish_grow`, called from the reserve placed at `kr`, with the new
 capacity `n`. -/
@@ -83,11 +83,11 @@ def AtFg [Host] (kr kf n : Nat) (s : MachineState) : Prop :=
 def ResStopRes [Host] (kr kf : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (h : VecHdr)
     (m0 : MachineData) (st : MachineState) : Prop :=
   (2 ^ 64 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ∧ st.pc = Host.addrOf (kr + 28) ∧
-    Eventually (Host.step) (StopAt 0#64) st) ∨
+    Eventually (step1 Host.exe) (StopAt 0#64) st) ∨
   ((reg m0 .rsi).toNat + (reg m0 .rdx).toNat < 2 ^ 64 ∧
     2 ^ 63 ≤ newCapOf (reg m0 .rsi).toNat h.cap.toNat (reg m0 .rdx).toNat ∧
     AtFg kr kf (newCapOf (reg m0 .rsi).toNat h.cap.toNat (reg m0 .rdx).toNat) st ∧
-    Eventually (Host.step) (StopAt 0#64) st) ∨
+    Eventually (step1 Host.exe) (StopAt 0#64) st) ∨
   ((reg m0 .rsi).toNat + (reg m0 .rdx).toNat < 2 ^ 64 ∧
     newCapOf (reg m0 .rsi).toNat h.cap.toNat (reg m0 .rdx).toNat < 2 ^ 63 ∧
     AtFg kr kf (newCapOf (reg m0 .rsi).toNat h.cap.toNat (reg m0 .rdx).toNat) st ∧
@@ -162,7 +162,7 @@ theorem cap_lt (hpre : ReservePreFor 1 1 false rt S σ0 h m0) : h.cap.toNat < 2 
 theorem ovf_stopW (hp : NativeRustcX64.Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     {size : Nat}
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH ReserveFs.ovf (fun _ _ => True) g st) :
-    Eventually (Host.step) (StopAt 0#64) st := by
+    Eventually (step1 Host.exe) (StopAt 0#64) st := by
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wOvfR ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   intro st' ⟨hm, hc, hpc⟩
@@ -173,8 +173,8 @@ theorem ovf_stopW (hp : NativeRustcX64.Placed code k) {g : Nat → BitVec 64} {s
 
 
 theorem eventually_at {s : MachineState} {P : MachineState → Prop} {pc : Int64}
-    (h : s.pc = pc) (H : Eventually (Host.step) P ⟨s.data, pc⟩) :
-    Eventually (Host.step) P s := by
+    (h : s.pc = pc) (H : Eventually (step1 Host.exe) P ⟨s.data, pc⟩) :
+    Eventually (step1 Host.exe) P s := by
   obtain ⟨d, p⟩ := s
   simp only at h
   subst h
@@ -187,7 +187,7 @@ theorem post_stepW {size : Nat} (hp : NativeRustcX64.Placed code k)
     (hS48 : 48 ≤ S) (hsize : 0 < size) {tagv a : BitVec 64} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH ReserveFs.post (PostQW rt σ0 S size h m0 tagv a) g st
       (rtRel (RlsR σ0 size h))) :
-    Eventually (Host.step) (fun st' => (g 21 = 1#64 ∧ StopAt (g 22) st') ∨
+    Eventually (step1 Host.exe) (fun st' => (g 21 = 1#64 ∧ StopAt (g 22) st') ∨
       (g 21 ≠ 1#64 ∧ st'.pc = retOf m0 ∧
         rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostFor size 1 rt S σ0 h m0 st'.data)) st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp, -⟩ := pre_parts hpre
@@ -319,7 +319,7 @@ theorem reserve_entryW {Sf : Nat} (hp : NativeRustcX64.Placed code k)
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf)
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hSf : Sr + 32 ≤ Sf) (hS : Sf + 48 ≤ S)
     (hpre : ReservePreFor 1 1 false rt S σ0 h m0) :
-    Eventually (Host.step) (ResStopRes k kf rt S σ0 h m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (ResStopRes k kf rt S σ0 h m0) ⟨m0, Host.addrOf k⟩ := by
   have hsize : 0 < 1 := Nat.one_pos
   have hS48 : 48 ≤ S := by omega
   have hA : At2 k m0 48 (OutR σ0 S 1 h m0) NoH ReserveFs.entry (fun _ d => d.df = false) (g0R m0)
@@ -572,7 +572,7 @@ theorem reserve_entryW {Sf : Nat} (hp : NativeRustcX64.Placed code k)
   have hFin : ∀ (tagv a : BitVec 64) (d : MachineState), FinishGrowFs.Done rt True Sf 1 σ0 st1.data d →
       word d.data.dmem (reg st1.data .rdi) = tagv →
       (tagv = 1#64 → word d.data.dmem (reg st1.data .rdi + 8#64) = a) →
-      Eventually (Host.step) (fun s => (tagv = 1#64 ∧ StopAt a s) ∨
+      Eventually (step1 Host.exe) (fun s => (tagv = 1#64 ∧ StopAt a s) ∨
         (tagv ≠ 1#64 ∧ ResReturn rt S σ0 h m0 s)) d := by
     intro tagv a d hd ht ha
     obtain ⟨hpc2, hsp2, hq⟩ := hd
@@ -644,16 +644,16 @@ theorem reserve_stop {kr : Nat} (hp : NativeRustcX64.Placed code kr)
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S)
     (hpre : ReservePreFor 1 1 false rt S σ0 h m0) :
     (2 ^ 64 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat →
-      Eventually (Host.step) (fun s => s.pc = Host.addrOf (kr + 28) ∧
-        Eventually (Host.step) (StopAt 0#64) s) ⟨m0, Host.addrOf kr⟩) ∧
+      Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (kr + 28) ∧
+        Eventually (step1 Host.exe) (StopAt 0#64) s) ⟨m0, Host.addrOf kr⟩) ∧
     ((reg m0 .rsi).toNat + (reg m0 .rdx).toNat < 2 ^ 64 →
       2 ^ 63 ≤ newCapOf (reg m0 .rsi).toNat h.cap.toNat (reg m0 .rdx).toNat →
-      Eventually (Host.step) (fun s =>
+      Eventually (step1 Host.exe) (fun s =>
         AtFg kr kf (newCapOf (reg m0 .rsi).toNat h.cap.toNat (reg m0 .rdx).toNat) s ∧
-          Eventually (Host.step) (StopAt 0#64) s) ⟨m0, Host.addrOf kr⟩) ∧
+          Eventually (step1 Host.exe) (StopAt 0#64) s) ⟨m0, Host.addrOf kr⟩) ∧
     ((reg m0 .rsi).toNat + (reg m0 .rdx).toNat < 2 ^ 64 →
       newCapOf (reg m0 .rsi).toNat h.cap.toNat (reg m0 .rdx).toNat < 2 ^ 63 →
-      Eventually (Host.step) (fun s =>
+      Eventually (step1 Host.exe) (fun s =>
         AtFg kr kf (newCapOf (reg m0 .rsi).toNat h.cap.toNat (reg m0 .rdx).toNat) s ∧
           Refusal kf rt S σ0 h m0 s) ⟨m0, Host.addrOf kr⟩) := by
   have H := reserve_entryW (Sf := Sr + 32) hp hpf hmal hre (Nat.le_refl _) (by omega) hpre

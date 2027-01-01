@@ -202,7 +202,7 @@ theorem f_layoutLimbB (hp : Placed code k) (hll : LayoutLimbTo Stp rt Sr) (hSr :
     (hA : AtT k S σ0 m0 (cutB iA regsA wA bl retA) (FS rt σ0 m0 r0 fs bl Q c) g st)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + c)) →
       gC [] [] [] ((cutB iA regsA wA bl retA).envAt k g st.data) d2 j = g j) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 { r0 with hz := r0.hz ++ [o] } (fs ++ [(o, layoutLimbRs e e' fl none)]) bl Q c) g' st') st := by
   have hS : 2064 ≤ S := by unfold layoutLimbStack at hSr; omega
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨by subst hret; rfl, trivial⟩
@@ -277,7 +277,7 @@ theorem f_prodB (hp : Placed code k) (hprod : ProdTo Stp rt Sr) (hSr : Sr + 2064
     {Q : (Nat → BitVec 64) → Prop} (hA : AtT k S σ0 m0 (cutB iA regsA wA bl retA) (FS rt σ0 m0 r0 fs bl Q c) g st)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + c)) →
       gC [] [] [] ((cutB iA regsA wA bl retA).envAt k g st.data) d2 j = g j) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 { r0 with hz := r0.hz ++ [o] } (fs ++ [(o, prod a b e)]) bl Q c) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨by subst hret; rfl, trivial⟩
@@ -405,7 +405,7 @@ theorem f_placedB (hp : Placed code k) (hpl : KeccakPlacedTo Stp rt Sr) (hSr : k
     (hpad : ∀ d2, blksAt bl (gC [] [] [(0, o + 8, jh)] ((cutB iA regsA wA bl retA).envAt k g st.data) d2) =
       blksAt bl g)
     (hQ : ∀ d2, Q g → Q (gC [] [] [(0, o + 8, jh)] ((cutB iA regsA wA bl retA).envAt k g st.data) d2)) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 ((fs.map fun q => (ρ q.1, q.2)) ++ [(o, keccakPlacedRs placeB fb kk)]) bl
         (fun g => Q g ∧ (g jh).toNat ≤ 1) c) g' st') st := by
   have hS : 2064 ≤ S := by unfold keccakPlacedStack at hSr; omega

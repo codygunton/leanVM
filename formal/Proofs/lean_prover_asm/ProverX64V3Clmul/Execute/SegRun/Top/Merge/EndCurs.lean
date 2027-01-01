@@ -89,11 +89,11 @@ theorem leaf_R {T : SState} (h0 : (A.envAt c.k g st.data).base 0 = c.R - 8#64)
 /-- **One cursor** (`3607`): the next one (`kN`), or `3614` after the last (`kF`). -/
 theorem curs1_step (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.streams.size S d0) {k0 n u i : Nat}
     (hks : k0 + n = min S.cursors.length r.streams.size) {R : MachineState → Prop}
-    (kF : ∀ st' : MachineState, AtEndFree c h r S mx d0 st' → Eventually (Host.step) R st') (hi : i + (u + 1) = n)
+    (kF : ∀ st' : MachineState, AtEndFree c h r S mx d0 st' → Eventually (step1 Host.exe) R st') (hi : i + (u + 1) = n)
     (H : CursSt c it o a h r S mx d0 cCurs1 (k0 + i) g st) (hr : Curs1R h a k0 i n st.data)
     (kN : 0 < u → ∀ (g' : Nat → BitVec 64) (st' : MachineState),
       CursSt c it o a h r S mx d0 cCurs1 (k0 + (i + 1)) g' st' → Curs1R h a k0 (i + 1) n st'.data →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have h60 := C.lt60
   have hcap := C.le
   -- arithmetic apart from the machine's words
@@ -163,9 +163,9 @@ theorem curs1_step (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.
 /-- **The last cursors, one at a time** (`3607`), `k0 + i` of `k0 + n` moved, to `3614`. -/
 theorem curs1_walk (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.streams.size S d0) {k0 n : Nat}
     (hks : k0 + n = min S.cursors.length r.streams.size) {R : MachineState → Prop}
-    (kF : ∀ st' : MachineState, AtEndFree c h r S mx d0 st' → Eventually (Host.step) R st') :
+    (kF : ∀ st' : MachineState, AtEndFree c h r S mx d0 st' → Eventually (step1 Host.exe) R st') :
     ∀ (u i : Nat) (g : Nat → BitVec 64) (st : MachineState), i + (u + 1) = n →
-      CursSt c it o a h r S mx d0 cCurs1 (k0 + i) g st → Curs1R h a k0 i n st.data → Eventually (Host.step) R st := by
+      CursSt c it o a h r S mx d0 cCurs1 (k0 + i) g st → Curs1R h a k0 i n st.data → Eventually (step1 Host.exe) R st := by
   intro u
   induction u with
   | zero =>
@@ -184,14 +184,14 @@ theorem curs1_walk (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.
 /-- **Four cursors** (`3584`): the next four (`kN`), the last ones (`kL`), or `3614` (`kF`). -/
 theorem curs4_step (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.streams.size S d0) {n u : Nat}
     (hks : n = min S.cursors.length r.streams.size) {R : MachineState → Prop}
-    (kF : ∀ st' : MachineState, AtEndFree c h r S mx d0 st' → Eventually (Host.step) R st')
+    (kF : ∀ st' : MachineState, AtEndFree c h r S mx d0 st' → Eventually (step1 Host.exe) R st')
     (kL : 0 < n % 4 → ∀ (g' : Nat → BitVec 64) (st' : MachineState),
       CursSt c it o a h r S mx d0 cCurs1 (4 * (n / 4) + 0) g' st' → Curs1R h a (4 * (n / 4)) 0 (n % 4) st'.data →
-      Eventually (Host.step) R st') (hi : k + 4 * (u + 1) = 4 * (n / 4))
+      Eventually (step1 Host.exe) R st') (hi : k + 4 * (u + 1) = 4 * (n / 4))
     (H : CursSt c it o a h r S mx d0 cCurs4 k g st) (hr : Curs4R h k n st.data)
     (kN : 0 < u → ∀ (g' : Nat → BitVec 64) (st' : MachineState),
       CursSt c it o a h r S mx d0 cCurs4 (k + 4) g' st' → Curs4R h (k + 4) n st'.data →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have h60 := C.lt60
   have hcap := C.le
   -- arithmetic apart from the machine's words
@@ -306,12 +306,12 @@ theorem curs4_step (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.
 /-- **The cursors four at a time, then one** (`3584` to `3614`). -/
 theorem curs4_walk (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.streams.size S d0) {n : Nat}
     (hks : n = min S.cursors.length r.streams.size) {R : MachineState → Prop}
-    (kF : ∀ st' : MachineState, AtEndFree c h r S mx d0 st' → Eventually (Host.step) R st') :
+    (kF : ∀ st' : MachineState, AtEndFree c h r S mx d0 st' → Eventually (step1 Host.exe) R st') :
     ∀ (u k : Nat) (g : Nat → BitVec 64) (st : MachineState), k + 4 * (u + 1) = 4 * (n / 4) →
-      CursSt c it o a h r S mx d0 cCurs4 k g st → Curs4R h k n st.data → Eventually (Host.step) R st := by
+      CursSt c it o a h r S mx d0 cCurs4 k g st → Curs4R h k n st.data → Eventually (step1 Host.exe) R st := by
   have last : 0 < n % 4 → ∀ (g' : Nat → BitVec 64) (st' : MachineState),
       CursSt c it o a h r S mx d0 cCurs1 (4 * (n / 4) + 0) g' st' → Curs1R h a (4 * (n / 4)) 0 (n % 4) st'.data →
-      Eventually (Host.step) R st' := fun h0 g' st' H' hr ↦
+      Eventually (step1 Host.exe) R st' := fun h0 g' st' H' hr ↦
     curs1_walk hp hL C (k0 := 4 * (n / 4)) (n := n % 4) (by omega) kF (n % 4 - 1) 0 g' st' (by omega) H' hr
   intro u
   induction u with

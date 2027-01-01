@@ -290,7 +290,7 @@ theorem eq0_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S
     {ℓ pp : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) eq0
       (Pq rt σ S m0 eq0 (PEQ0 L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) e0
         (Pq rt σ S m0 e0 (PA0W (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp 0 pp)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) f0

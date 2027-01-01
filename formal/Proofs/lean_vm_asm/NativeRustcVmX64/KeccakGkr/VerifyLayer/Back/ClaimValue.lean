@@ -45,8 +45,8 @@ theorem claim_value (hp : Placed code k) (h : VerifyLayerPre a s c m)
     (cont : ∀ d', TailOutputs m a ch pt lp t beta s6 d' →
       EWAt d'.dmem (localAddr m 16) (beta * (t.getD 1 0 + beta * t.getD 2 0)) →
       FrSame m d₀.dmem d'.dmem 112 3808 →
-      Eventually (Host.step) R ⟨d', Host.addrOf (k + b75Offset)⟩) :
-    Eventually (Host.step) R ⟨d, Host.addrOf (k + b73Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b75Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b73Offset)⟩ := by
   have g := geo_of h
   let E := envB m d [] (fun _ ↦ 0) (Host.addrOf (k + b73Offset + b73.length)).toBitVec
   have hwf : E.WF := wf0 h.1 live.body

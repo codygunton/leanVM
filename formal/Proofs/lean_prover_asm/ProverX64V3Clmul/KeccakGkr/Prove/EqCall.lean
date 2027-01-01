@@ -260,7 +260,7 @@ at `c244`, or a stop. -/
 theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (heq : Mle.EqTab.EqTableSpec c.rt c.Sc c.X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c227 (P227 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c244 (P244 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hw, h43, hV, hmu, hfv⟩ := hA.p
   obtain ⟨r0, rdi, rsi, rdx, cW, cW1576⟩ := w227_ok

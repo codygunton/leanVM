@@ -83,9 +83,9 @@ theorem call_at (hp : Placed code k) (h8 : 8 ≤ (rspOf m).toNat) (hnw : NoWrap 
       reg m2 .rdi = frameAt m 960 → reg m2 .rsi = frameAt m 2688 → reg m2 .rbp = reg m .rbp →
       reg m2 .r13 = reg m .r13 → reg m2 .r14 = reg m .r14 → m2.df = m.df → Kept m.dmem m2.dmem →
       SameOutside m.dmem m2.dmem (InRange (Fragment.fragBase m) 8) →
-      Eventually (Host.step) R
+      Eventually (step1 Host.exe) R
         ⟨m2, Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym⟩) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + 3673)⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 3673)⟩ := by
   have hA := start_cA (k := k) h8 hnw hmap
   refine At2.walk (cuts := [3677]) (jt := []) hp hA wA ⟨rfl, trivial⟩ ⟨fun s hs => ?_, trivial⟩
   have hm : Match (cA.envAt k (startG m) m) wA.S0 s.data := hs.1

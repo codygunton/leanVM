@@ -52,7 +52,7 @@ theorem free_held (hC : Ctx 608 S [] σv m) (hSr : Sr + 608 ≤ S) (hfree : Free
     (hal : B.aliases = []) (hbd : B.bounds = []) {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP : ∀ d2 σ', d2.df = false → RtOk rt σv m σ' d2 → σ'.live = σ.live.erase (p, n) →
       P' (gC σs [] [] (c.envAt k g st.data) d2) d2) :
-    Eventually (Host.step) (fun st2 => ∃ g', At2 k m 608 (Out 608 [] σv S m) (Hp σv m) B P' g' st2
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m 608 (Out 608 [] σv S m) (Hp σv m) B P' g' st2
       (rtRel σv.own)) st1 := by
   have hrt1 := rtOk_leaf hC hA hstd hm (callOk2_within hok) hl hrt fun r hr b z h => by
     rw [show (c.envAt k g st.data).regions[r]? = none from hno r hr] at h; cases h
@@ -345,7 +345,7 @@ theorem flag_test {env : Env} (h : low .W8 (env.vars 54) = 0) :
 /-- **The parts are freed.** -/
 theorem ta_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 ≤ S)
     (h : TailPre k rt S σv σ m out f tot pt pl st) :
-    Eventually (Host.step) (fun st' => ∃ g, At2 k m 608 (Out 608 [] σv S m) (Hp σv m) tb
+    Eventually (step1 Host.exe) (fun st' => ∃ g, At2 k m 608 (Out 608 [] σv S m) (Hp σv m) tb
       (TailG rt σv m out f tot pt.1 pl.1 (σ.live.erase pt)) g st' (rtRel σv.own)) st := by
   obtain ⟨g, hA⟩ := tail_start h
   obtain ⟨hdf, h57, h55, h54, h24, h41, h38, h40, σ1, hrt, hl⟩ := hA.p
@@ -367,7 +367,7 @@ theorem tb_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 �
     (h : TailPre k rt S σv σ m out f tot pt pl st)
     (hA : At2 k m 608 (Out 608 [] σv S m) (Hp σv m) tb (TailG rt σv m out f tot pt.1 pl.1 (σ.live.erase pt)) g st'
       (rtRel σv.own)) :
-    Eventually (Host.step) (fun st' => ∃ g, At2 k m 608 (Out 608 [] σv S m) (Hp σv m) tc
+    Eventually (step1 Host.exe) (fun st' => ∃ g, At2 k m 608 (Out 608 [] σv S m) (Hp σv m) tc
       (TailG rt σv m out f tot pt.1 pl.1 ((σ.live.erase pt).erase pl)) g st' (rtRel σv.own)) st' := by
   obtain ⟨hdf, h57, h55, h54, h24, h41, h38, h40, σ1, hrt, hl⟩ := hA.p
   have hstd := h.std rfl h57 hA
@@ -399,7 +399,7 @@ structure TailRet (rt : Runtime) (S : Nat) (σv : RtState) (m : MachineData) (ou
 theorem tc_step (hp : Placed code k) (h : TailPre k rt S σv σ m out f tot pt pl st) (htot : tot < 2 ^ 64)
     {l : List (BitVec 64 × Nat)}
     (hA : At2 k m 608 (Out 608 [] σv S m) (Hp σv m) tc (TailG rt σv m out f tot pt.1 pl.1 l) g st' (rtRel σv.own)) :
-    Eventually (Host.step) (TailRet rt S σv m out tot l) st' := by
+    Eventually (step1 Host.exe) (TailRet rt S σv m out tot l) st' := by
   have hC := h.ctx
   obtain ⟨hdf, h57, -, -, -, -, h38, h40, σ1, hrt, hl⟩ := hA.p
   have hstd := h.std rfl h57 hA
@@ -437,7 +437,7 @@ theorem tc_step (hp : Placed code k) (h : TailPre k rt S σv σ m out f tot pt p
 /-- **The tail**: from 1528 to the return, with the parts and the places freed. -/
 theorem tail_run (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 ≤ S) (htot : tot < 2 ^ 64)
     (h : TailPre k rt S σv σ m out f tot pt pl st) :
-    Eventually (Host.step) (TailRet rt S σv m out tot ((σ.live.erase pt).erase pl)) st :=
+    Eventually (step1 Host.exe) (TailRet rt S σv m out tot ((σ.live.erase pt).erase pl)) st :=
   (ta_step hp hfree hSr h).bind fun _ ⟨_, h1⟩ => (tb_step hp hfree hSr h h1).bind fun _ ⟨_, h2⟩ => tc_step hp h htot h2
 
 end

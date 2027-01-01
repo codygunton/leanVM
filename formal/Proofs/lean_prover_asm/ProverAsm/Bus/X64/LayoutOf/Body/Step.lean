@@ -82,7 +82,7 @@ def callCk (nb : Nat) (A B : Cut2) (σs : List (Nat × Sym)) (res : List (Reg64 
 /-- **A contract whose run may end in a stop `Stp`.** -/
 def SpecTo [Host] (Stp : MachineState → Prop) (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (Host.step)
+  ∀ m, P m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ Stp st) ⟨m, entry⟩
 
 end
@@ -347,7 +347,7 @@ theorem AtB.call (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A b
         ((∀ a, InRegions rest a → ¬ InLim (A.envAt k g st.data) clim a → d2.dmem.get? a = st1.data.dmem.get? a) →
           ∀ d' : DataMem, (∀ a, InRegions (bx' (gC σs res resM (A.envAt k g st.data) d2)) a →
             d'.get? a = d2.dmem.get? a) → P' (gC σs res resM (A.envAt k g st.data) d2) d')) :
-    Eventually (Host.step) (fun st2 ↦ (∃ g', AtB k nb rt S σ0 m0 B bx' P' g' st2) ∨ Stp st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtB k nb rt S σ0 m0 B bx' P' g' st2) ∨ Stp st2) st1 := by
   simp only [callCk, Bool.and_eq_true, decide_eq_true_eq] at hck
   obtain ⟨⟨⟨⟨hr, hrB⟩, hl⟩, hf⟩, hrsp⟩ := hck
   obtain ⟨hl1, hcl⟩ := all_append_iff.mp hl

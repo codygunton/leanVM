@@ -57,11 +57,11 @@ structure Callees (rt : Runtime) (S L : Nat) : Prop where
 /-- **The loop**, on `cur` of any length. -/
 theorem loop_run (hp : Placed code k) (hcl : Callees rt S L) (hb : Base rt S σ xs rm m0) (h14 : xs.length ≤ 2 ^ 14)
     (hK : xs.length ≤ Kn m0)
-    (hss : ∀ st, AtQ rt σ S m0 k ss (PSs m0 xs) st → Eventually (Host.step) D st)
+    (hss : ∀ st, AtQ rt σ S m0 k ss (PSs m0 xs) st → Eventually (step1 Host.exe) D st)
     (hx : ∀ st, AtQ rt σ S m0 k x (fun _ d => ∃ ys, ys.Perm xs ∧ ElemsAt EntAt 32 d.dmem (reg m0 .rdi) ys) st →
-      Eventually (Host.step) D st) :
+      Eventually (step1 Host.exe) D st) :
     ∀ n A cur B st, cur.length ≤ n → AtQ rt σ S m0 k lp (PLp m0 xs rm L A cur B) st →
-      Eventually (Host.step) D st := by
+      Eventually (step1 Host.exe) D st := by
   have hS := hcl.frame
   intro n
   induction n with
@@ -74,14 +74,14 @@ theorem loop_run (hp : Placed code k) (hcl : Callees rt S L) (hb : Base rt S σ 
     intro A cur B st hn h
     -- the equal partition
     have heq : ∀ cur' s, 0 < L → cur'.length = cur.length → AtQ rt σ S m0 k e0 (PP0 m0 xs rm (L - 1) A cur' B) s →
-        Eventually (Host.step) D s := fun cur' s hL hc h => by
+        Eventually (step1 Host.exe) D s := fun cur' s hL hc h => by
       refine Eventually.bind (scan2 hp hS hb hK h14 hcl.cpy h) fun _ h => ?_
       refine Eventually.bind (copy2 hp hS hb hK h14 h) fun _ h => h.elim (fun h => ?_) (hx _)
       refine Eventually.bind (rd2_step hp hS hb h) fun _ h => h.elim (fun ⟨A', cur2, h1, h⟩ => ?_) (hss _)
       exact ih A' cur2 B _ (by omega) (atq_mono h fun _ _ h => h.mono (Nat.sub_le _ _))
     -- the first partition
     have hfst : ∀ s, 0 < L → AtQ rt σ S m0 k p0 (PP0 m0 xs rm (L - 1) A cur B) s →
-        Eventually (Host.step) D s := fun s hL h => by
+        Eventually (step1 Host.exe) D s := fun s hL h => by
       obtain ⟨Sr, hSr, hqs⟩ := hcl.rec_ hL
       refine Eventually.bind (scan1 hp hS hb hK h14 hcl.cpy h) fun _ h => ?_
       refine Eventually.bind (copy1 hp hS hb hK h14 h) fun _ h => ?_
@@ -91,7 +91,7 @@ theorem loop_run (hp : Placed code k) (hcl : Callees rt S L) (hb : Base rt S σ 
       refine Eventually.bind (rq_step hp hS hb h) fun _ h => h.elim (fun ⟨B', h⟩ => ?_) (hss _)
       exact ih A X B' _ (by omega) (atq_mono h fun _ _ h => h.mono (Nat.sub_le _ _))
     -- the pivot
-    have hpk : ∀ s, AtQ rt σ S m0 k pk (PPk m0 xs rm L A cur B) s → Eventually (Host.step) D s :=
+    have hpk : ∀ s, AtQ rt σ S m0 k pk (PPk m0 xs rm L A cur B) s → Eventually (step1 Host.exe) D s :=
       fun s ⟨_, h⟩ => by
         refine Eventually.bind (pk_step hp hS hb h14 h) fun _ ⟨hL, h⟩ => h.elim (hfst _ hL) fun ⟨_, h⟩ => ?_
         exact Eventually.bind (an_step hp hS hb h) fun _ h => h.elim (hfst _ hL) (heq cur _ hL rfl)
@@ -115,9 +115,9 @@ theorem loop_run (hp : Placed code k) (hcl : Callees rt S L) (hb : Base rt S σ 
 /-- **Above `32` entries**, from the entry. -/
 theorem qs_long (hp : Placed code k) (hcl : Callees rt S L) (hpre : QsPre rt S σ L xs m0) (h33 : 33 ≤ xs.length)
     (hb : Base rt S σ xs rm m0) (hanc : reg m0 .r9 = 0 ∨ reg m0 .r9 ≠ 0 ∧ (reg m0 .r9, 32) ∈ rm)
-    (hss : ∀ st, AtQ rt σ S m0 k ss (PSs m0 xs) st → Eventually (Host.step) D st)
+    (hss : ∀ st, AtQ rt σ S m0 k ss (PSs m0 xs) st → Eventually (step1 Host.exe) D st)
     (hx : ∀ st, AtQ rt σ S m0 k x (fun _ d => ∃ ys, ys.Perm xs ∧ ElemsAt EntAt 32 d.dmem (reg m0 .rdi) ys) st →
-      Eventually (Host.step) D st) : Eventually (Host.step) D ⟨m0, Host.addrOf k⟩ := by
+      Eventually (step1 Host.exe) D st) : Eventually (step1 Host.exe) D ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨-, -, hv, hn, h14, -, hK, hL, -, -⟩ := hpre
   exact Eventually.bind (ep_step hp hcl.frame hb hv hn h33 hL hanc) fun _ h =>
     loop_run hp hcl hb h14 hK hss hx xs.length [] xs [] _ le_rfl h

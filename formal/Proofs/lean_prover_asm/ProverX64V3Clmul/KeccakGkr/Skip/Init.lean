@@ -44,7 +44,7 @@ theorem alloc_copy {rt : Runtime} {S' : Nat} (hmal : MallocSpec rt S') {c kT kE 
     (hfrO : ∀ p, InRange (F - 8#64) 33896 p → ¬ σ.own p) (hWN : NoWrap W 38400)
     (hW : ∀ p, InRange W 38400 p →
       ¬ σ.own p ∧ (st.data.dmem.get? p).isSome ∧ ¬ scratch st.data S' p) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ ∃ σ' buf, buf ≠ 0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ σ' buf, buf ≠ 0 ∧
       st'.pc = Host.addrOf kE ∧ rspOf st'.data = F ∧ reg st'.data .rax = buf ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ st'.data.df = false ∧
       Frame rt σ σ' (fun p ↦ scratch st.data S' p ∨ InRange buf 12800 p) (fun _ ↦ False)

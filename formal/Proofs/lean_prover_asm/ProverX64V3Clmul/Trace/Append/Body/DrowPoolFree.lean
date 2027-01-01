@@ -135,7 +135,7 @@ theorem AtDOpen.next (hX : P.Ok) {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.
     (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtDOpen P K0 rt S C m o)
     (hrf : ResultFree C o.data.dmem) (hpz : WordAt o.data.dmem (C.p + BitVec.ofNat 64 540) 1 0)
     {nx : Tbl} (hnx : D.t.idx < nx.idx) :
-    Eventually (Host.step) (fun stD ↦ ∃ (σF : RtState) (l2 : Nat → BitVec 64 × Nat),
+    Eventually (step1 Host.exe) (fun stD ↦ ∃ (σF : RtState) (l2 : Nat → BitVec 64 × Nat),
       NextAt D.t nx (K0 + D.oN) rt S C m σF l2 stD) o := by
   obtain ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, hKv, hst, hW, hrsp, hrdi, hev⟩ :=
     AtDOpen.dropped hX (Sw := Sw) hd h hfree hcode hpT h56 hbud ho hrf
@@ -178,7 +178,7 @@ theorem DPool.next (hX : P.Ok) {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.of
     {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)
     (hfr : LockFree C m0.dmem ∧ EntryClosed C m0.dmem ∧ ResultFree C m0.dmem) {st : MachineState}
     (hs : DPool D K0 rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st) {nx : Tbl} (hnx : D.t.idx < nx.idx) :
-    Eventually (Host.step) (fun stD ↦ ∃ (σF : RtState) (l2 : Nat → BitVec 64 × Nat),
+    Eventually (step1 Host.exe) (fun stD ↦ ∃ (σF : RtState) (l2 : Nat → BitVec 64 × Nat),
       NextAt D.t nx (K0 + D.oN) rt S C m σF l2 stD) st := by
   obtain ⟨hlf, hcl, hrf⟩ := hfr
   have hT : 2 ≤ C.T := hs.2.2.1

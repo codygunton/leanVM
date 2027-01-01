@@ -242,8 +242,8 @@ theorem projStart [Host] {k : Nat} (hp : Placed code k) (hpre : VerifyLayerPre a
     {p : Array EW} {s1 : TState} {d : MachineData} (h : ProductRead m0 a p s1 d)
     (hsize : p.size = productBits) {R : MachineState → Prop}
     (cont : ∀ d', PHead m0 a c p s1 0 d' →
-      Eventually (Host.step) R ⟨d', Host.addrOf (k + b8Offset)⟩) :
-    Eventually (Host.step) R ⟨d, Host.addrOf (k + b3Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b8Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b3Offset)⟩ := by
   let E := envB m0 d [(cA m0, 1144)] (fun _ ↦ 0) 0
   have hwf : E.WF := wfSub hpre h.frame (Nat.le_refl _) (Nat.le_refl _)
   have hm : Match E (claimS (.reg .r14)) d :=

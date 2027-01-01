@@ -82,7 +82,7 @@ theorem ret0 (hp : Placed (libcOf N) k) {i : Nat} {b : List Directive} (hb : (bl
     (hmem : S'.mem = []) (hk : keeps sRet S' = true) {m : MachineData} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + off i)) (hstk : StackOk m 0)
     (hsp : st.data.regs.get64 .rsp = rspOf m) (hd : st.data.dmem = m.dmem) :
-    Eventually (Host.step) (fun st' => st'.pc = retOf m ∧
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧
       rspOf st'.data = rspOf m + 8#64 ∧ st'.data.dmem = m.dmem ∧
       reg st'.data .rax = reg st.data .rax ∧ Saved st.data st'.data) st :=
   Eventually.mono (ret_then (blk hp hb hne) hx hrsp hrax hmem hk hpc hstk hsp
@@ -111,7 +111,7 @@ theorem log10_spec (hp : Placed (libcOf N) k) (rt : Runtime) : Log10Spec rt S :=
 /-- `__tls_get_addr`'s run for the thread block `tlsBase`. -/
 theorem tlsGetAddr_run (hp : Placed (libcOf N) k) (rt : Runtime) (σ : RtState) {m : MachineData}
     (hpre : RtPre rt S σ m) (hmap : Mapped m.dmem (reg m .rdi) 16) (hnw : NoWrap (reg m .rdi) 16) :
-    Eventually (Host.step) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m st.data ∧ σ'.live = σ.live ∧
         reg st.data .rax = BitVec.ofNat 64 tlsBase +
           BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m st.data)
@@ -172,7 +172,7 @@ theorem tlsGetAddr_plt (hp : Placed (libcOf N) k) : PltJmp "__tls_get_addr" := b
         BitVec.sub_add_cancel]
       rfl
     simp only [Directive.interp, Instr.interp, Operation.interp, RelRegOrMem.interp,
-      AddrExpr.interp, MachineData.load, ConstExpr.interp!]
+      MachineData.linear, MachineData.linearAt, AddrExpr.interp, MachineData.load, ConstExpr.interp!]
     rw [ha, show Width.W64.bytes = 8 from rfl, hld]
     unfold Kraken.require_access
     dsimp only
@@ -209,7 +209,7 @@ theorem bc_finish (hp : Placed (libcOf N) k) {m : MachineData} (hpre : BcmpPre S
     (hs : Saved m st.data) (hd : st.data.dmem = m.dmem)
     (hv : (reg st.data .rax).setWidth 32 = 0 ↔ ∀ t < (reg m .rdx).toNat,
       byteAt m (reg m .rdi) t = byteAt m (reg m .rsi) t) :
-    Eventually (Host.step) (CPost S m) st :=
+    Eventually (step1 Host.exe) (CPost S m) st :=
   Eventually.mono (ret0 hp rfl (by simp [bc6]) e_bc6 rfl rfl rfl (by decide) hpc
     (stackOk_zero hpre.1) hsp hd) fun _ ⟨h1, h2, h3, h4, h5⟩ =>
     ⟨h1, h2, by rw [h4, bytesOf_eq_iff]; exact hv, fun _ _ => by rw [h3], hs.trans h5⟩
@@ -222,7 +222,7 @@ theorem setWidth_one : (1#64).setWidth 32 ≠ 0 := fun h => by
 /-- **One byte compared**. -/
 theorem bc_step (hp : Placed (libcOf N) k) {m : MachineData} (hpre : BcmpPre S m)
     (hne : reg m .rdi ≠ reg m .rsi) {j : Nat} {st : MachineState} (hI : CInv m k j st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => CPost S m st' ∨ ∃ j' < (reg m .rdx).toNat - j, ∃ i,
         j' = (reg m .rdx).toNat - i ∧ CInv m k i st') st := by
   have hpre' := hpre

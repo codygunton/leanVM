@@ -148,7 +148,7 @@ private theorem localSetup (g : Geo m) {st : MachineState} (fr : St m 8 st.data)
        Match (frameEnv m st.data F rs (fun _ ↦ 0) (Host.addrOf (kk + D.length)).toBitVec) S' st1.data →
        (st1.pc = Kraken.Labels.label! l ∧ retOf st1.data = Host.addrOf (kk + D.length)) →
        NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (stk m) →
-       Eventually (Host.step) R st1) : Eventually (Host.step) R st := by
+       Eventually (step1 Host.exe) R st1) : Eventually (step1 Host.exe) R st := by
   refine exec_at hk hx hwf (fun _ _ ↦ rfl) hpc hm fun st1 mm hp ↦ ?_
   obtain ⟨fr1, hs⟩ := fr.block0 g.stack frame_le hwf mm hmid slots_le (fun w h ↦ (hw w h).1)
   exact cont st1 fr1 mm hp (hs.mono fun _ hq ↦ g.frame_in hq)
@@ -164,7 +164,7 @@ private theorem mulLocal (g : Geo m) (hmul : MulSpec) {st : MachineState} (fr : 
     (cont : ∀ st2 : MachineState, st2.pc = next → St m 8 st2.data →
       EWAt st2.data.dmem (off (fb m) 40) (x * y) → NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (stk m) →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st.data r) →
-      Eventually (Host.step) R st2) : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st2) : Eventually (step1 Host.exe) R st := by
   have hc : F + ewMulStack ≤ N := by decide
   have hsp : rspOf st.data = fb m := by rw [fr.frame.sp, off_zero]
   have hpre : EWMulPre st.data := by
@@ -200,7 +200,7 @@ private theorem branch (hp : Placed code k) (g : Geo m) {i : Nat} (hi : i < len 
     (hr : LoopRegs m st.data (len m - i)) (hpNext : reg st.data .rbp = off (point m) (24 * (i + 1)))
     (ha : EWAt st.data.dmem (out m) (fold m (i + 1)).1)
     (hs : EWAt st.data.dmem (scratch m) (fold m (i + 1)).2) :
-    Eventually (Host.step) (fun s' ↦ Done m k s' ∨ (s'.pc = Host.addrOf (k + b2Offset) ∧ Inv m (i + 1) s'.data)) st := by
+    Eventually (step1 Host.exe) (fun s' ↦ Done m k s' ∨ (s'.pc = Host.addrOf (k + b2Offset) ∧ Inv m (i + 1) s'.data)) st := by
   have hwf := g.wf fr.frame.kept (ret := 0) (rs := []) (by simp) (by simp) (by simp)
   refine exec_at (infix_of b5_in_code (by simp [b5]) hp) exit_b5 hwf nofun hpc (matchMid fr)
     fun st1 hm1 hc ↦ .done _ ?_
@@ -236,7 +236,7 @@ private theorem squareStep (hp : Placed code k) (g : Geo m) (hsq : SquareSpec) {
     (hr : LoopRegs m st.data (len m - i)) (hpNext : reg st.data .rbp = off (point m) (24 * (i + 1)))
     (hacc : EWAt st.data.dmem (off (fb m) 40) (fold m (i + 1)).1)
     (hgen : EWAt st.data.dmem (scratch m) (fold m i).2) :
-    Eventually (Host.step) (fun s' ↦ Done m k s' ∨ (s'.pc = Host.addrOf (k + b2Offset) ∧ Inv m (i + 1) s'.data)) st := by
+    Eventually (step1 Host.exe) (fun s' ↦ Done m k s' ∨ (s'.pc = Host.addrOf (k + b2Offset) ∧ Inv m (i + 1) s'.data)) st := by
   have wf := g.wfBoth fr.frame.kept (ret := (Host.addrOf (k + b4Offset + b4.length)).toBitVec)
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) run_b4 wf (fun _ _ ↦ rfl) hpc
     (matchBoth fr hr.r14 hr.rbx) fun st1 mm hp1 ↦ ?_
@@ -284,7 +284,7 @@ private theorem squareStep (hp : Placed code k) (g : Geo m) (hsq : SquareSpec) {
 /-- Two cubic multiplications and one square advance the fold by a coordinate. -/
 theorem step (hp : Placed code k) (g : Geo m) (hmul : MulSpec) (hsq : SquareSpec) {i : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b2Offset)) (hI : Inv m i st.data) :
-    Eventually (Host.step) (fun s' ↦ Done m k s' ∨ (s'.pc = Host.addrOf (k + b2Offset) ∧ Inv m (i + 1) s'.data)) st := by
+    Eventually (step1 Host.exe) (fun s' ↦ Done m k s' ∨ (s'.pc = Host.addrOf (k + b2Offset) ∧ Inv m (i + 1) s'.data)) st := by
   let x := (pts m)[i]'(len_lt_pts hI.lt)
   let y := (fold m i).2
   let pr := x * (1 + y)

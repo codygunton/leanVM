@@ -133,7 +133,7 @@ theorem sample_call (hD : DuplexSpec) (h : BalanceEntry rt S σ0 a m0) (hS : fsz
     (hok : callOk2 [] [] (resD o j) A B p Sy lim (climD o) [] = true)
     (hcov : (A.dirty ++ lim ++ climD o).all (covered [] (exOf [] (resD o j)) A B) = true)
     (hw : writesWithin Sy lim = true) (hleaf : drawOk o Sy = true) :
-    Eventually (Host.step) (fun st2 => ∃ g',
+    Eventually (step1 Host.exe) (fun st2 => ∃ g',
       At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B (PSm rt σ0 m0 a Q n (j + 1)) g' st2 (rtRel σ0.own)) st1
           := by
   have hfz : fsz = 2464 := rfl

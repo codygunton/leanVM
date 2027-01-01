@@ -55,7 +55,7 @@ theorem Call.wPool_gathered (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
     (hN0 : c.rt.budget + N0 + 560 ≤ S) (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.WPool it s inP) g st (rtRel R))
     (hL : c.LateP it σ ls st.data.dmem) :
-    Eventually (Host.step) (fun st' => AtStop st' ∨ ∃ ev tb stream m, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ ev tb stream m, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
       (c.wjob s inP ev tb stream).Inv st.data.dmem ∧ PoolSite (winSite s) c it ls σ st.data ∧
       c.WGathered it k S s inP ev tb stream σ ls st.data.dmem m st') st := by
   have h := Call.wPool_site hp hsh hin hs hps ht hA hL

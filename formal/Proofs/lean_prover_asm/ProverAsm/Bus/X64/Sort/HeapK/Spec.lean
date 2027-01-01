@@ -32,7 +32,7 @@ variable [Host] {s : Shape} {α : Type} [Inhabited α] {At : DataMem → BitVec 
 theorem cut_step {C : Code s At le} {σ : RtState} {m0 : MachineData} (h : Hyp C rt S σ xs m0 k) (n : Nat)
     (g : Nat → BitVec 64) (st : MachineState)
     (hA : AtH s k S xs m0 (node s n) (fact s rt σ At le xs m0 n) g st) :
-    Eventually (Host.step) (Next s rt S σ At le xs m0 k n g st) st := by
+    Eventually (step1 Host.exe) (Next s rt S σ At le xs m0 k n g st) st := by
   match n, hA with
   | 0, hA => exact top_step h hA
   | 1, hA => exact sw_step h hA

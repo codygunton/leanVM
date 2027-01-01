@@ -35,7 +35,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {sizes : List
 /-- **The return**: `StackOffsetsPost`. -/
 theorem x_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) x (PX rt σ0 m0 sizes) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Done Stp rt S σ0 sizes m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 sizes m0) st := by
   obtain ⟨hdf, hcase⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨-, -, -, h3n, -, -, hn63, ⟨hall, -⟩, -⟩ := pre_parts hpre

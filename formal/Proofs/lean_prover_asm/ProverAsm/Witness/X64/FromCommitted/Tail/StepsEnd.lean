@@ -54,7 +54,7 @@ theorem padBs_mem (hw : x.written < x.nB) {b : BitVec 64} : (b, 2560000) ∈ pad
 /-- **The `Vec<Extent>`'s buffer.** -/
 theorem t362_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
     (hA : At2 k x.m0 224 x.Out Hn t362 (P362 x) g st (rtRel x.own)) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', At2 k x.m0 224 x.Out Hn t366 (P366 x) g' st' (rtRel x.own)) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 224 x.Out Hn t366 (P366 x) g' st' (rtRel x.own)) st := by
   obtain ⟨⟨hB, h30, hdf⟩, hpad, hrt⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) v362 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hl := hx.leaf5 hA rfl hB hm (lim := LF) (by decide) chk_362.1
@@ -83,7 +83,7 @@ theorem t362_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
 
 /-- **The buffer's own region**, or the failed allocation's stop. -/
 theorem t366_step (hp : Placed code k) (hx : Ok x) (hA : At2 k x.m0 224 x.Out Hn t366 (P366 x) g st (rtRel x.own)) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k x.m0 224 x.Out Hn t368 (P368 x) g' st' (rtRel x.own)) st := by
   obtain ⟨⟨hB, h30, hdf⟩, h⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) v366 ⟨trivial, trivial, trivial⟩
@@ -134,7 +134,7 @@ theorem Ok.svApart (hx : Ok x) (h0 : 0 < x.written) {bs : List (BitVec 64 × Nat
 /-- **The `Witness` written**, the slots' `Vec` freed if there is one. -/
 theorem t368_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
     (hA : At2 k x.m0 224 x.Out Hn t368 (P368 x) g st (rtRel x.own)) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', At2 k x.m0 224 x.Out Hn t416 (P416 x) g' st' (rtRel x.own)) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 224 x.Out Hn t416 (P416 x) g' st' (rtRel x.own)) st := by
   obtain ⟨⟨hB, h30, hdf⟩, h36, hal8, hpad, hrt⟩ := hA.p
   have h25 := hB.2.2.2.1
   have h27 := hB.2.2.2.2.2.1
@@ -259,7 +259,7 @@ def TailPost (x : Ctx) (m' : MachineData) : Prop :=
 
 theorem t416_exit (hp : Placed code k) (hx : Ok x)
     (hA : At2 k x.m0 224 x.Out Hn t416 (P416 x) g st (rtRel x.own)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
       TailPost x st'.data) st := by
   obtain ⟨⟨hB, h30, hdf⟩, h36, hal8, hpad, hrt⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) v416 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩

@@ -43,7 +43,7 @@ private theorem read_height {m : MachineData} (hS : StackOk m0 tableWeightsStack
 
 /-- The prologue initializes all six cubic weights; the empty slice skips the loop. -/
 theorem entry_step (hp : Placed code k) (hpre : TableWeightsPre m0) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + b10Offset) ∧ It m0 0 st.data) ∨
       (st.pc = Host.addrOf (k + b12Offset) ∧ Fin m0 st.data))
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
@@ -157,7 +157,7 @@ private theorem copy_weights {d d' : DataMem} {a b : BitVec 64}
 theorem exit_step (hp : Placed code k) (hpre : TableWeightsPre m0)
     (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b12Offset)) (hI : Fin m0 s.data) :
-    Eventually (Host.step) (Post m0) s := by
+    Eventually (step1 Host.exe) (Post m0) s := by
   obtain ⟨hS, ho, hap, _, _, _, hgot⟩ := hpre
   have hf := stackOk_mono hS hF
   have hfnw : NoWrap (fb m0) (F + 8) := frame_noWrap hf

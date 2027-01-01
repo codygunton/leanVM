@@ -230,8 +230,8 @@ theorem stop_alloc {F : Prop} (hF : F) {st : MachineState} {env : Env}
 theorem entry_ok (hp : Placed code k) {rt rt' : Runtime} (hw : Weaker rt rt') {F : Prop} {S : Nat} {σ0 : RtState}
     {dim : Nat} {m0 : MachineData}
     (c : Env0 rt S σ0 dim m0) {Sm : Nat} (hmal : MallocTo rt rt' F Sm (8 * dim)) (hSm : 6648 + Sm ≤ S)
-    {R : MachineState → Prop} (cont : ∀ st σ, AM1 k rt' F S σ0 dim m0 st σ → Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m0, Kraken.label! standardLabel⟩ := by
+    {R : MachineState → Prop} (cont : ∀ st σ, AM1 k rt' F S σ0 dim m0 st σ → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m0, Kraken.label! standardLabel⟩ := by
   obtain ⟨⟨hrt, hout, -, hreg, hrsi, hd1, hd63⟩, hdf, -, hS⟩ := c
   have he : Entry rt S σ0 m0 :=
     ⟨hrt, hreg.regions.1 _ List.mem_cons_self, hout⟩

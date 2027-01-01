@@ -105,7 +105,7 @@ theorem cpu_prove_to_execution_of [CallShape] {Stp : MachineState → Prop} {V :
     (hone : ExecuteOnceSharedIn Stp V callRepr R XR rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (AtExecution C XR rt tb cell off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ J st.data.dmem) ∨
       (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' H',
         CallPost rt S σ0 σ' (fun p ↦ InRange (reg m0 .rdi) 296 p ∨ HeldMem σ0 H0 p)
@@ -136,7 +136,7 @@ theorem cpu_prove_to_execution [CallShape] {Stp : MachineState → Prop} {k k' S
     (hone : ExecuteOnceSharedIn Stp (readyVocab tb cell off σs ms) callRepr R XR rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       AtExecution C XR rt tb cell off σs ms H0 σ0 m0 S Sc x program bl ρ st ∨
       (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' H',
         CallPost rt S σ0 σ' (fun p ↦ InRange (reg m0 .rdi) 296 p ∨ HeldMem σ0 H0 p)
@@ -159,7 +159,7 @@ theorem cpu_prove_to_execution_built [CallShape] {Stp : MachineState → Prop} {
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hb : TablesBuilt m0.dmem) (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc)
     (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (AtExecution C XR rt tb cell off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ TablesBuilt st.data.dmem) ∨
       (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' H',
         CallPost rt S σ0 σ' (fun p ↦ InRange (reg m0 .rdi) 296 p ∨ HeldMem σ0 H0 p)

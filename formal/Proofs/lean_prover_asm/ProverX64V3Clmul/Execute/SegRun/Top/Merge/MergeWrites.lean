@@ -46,7 +46,7 @@ def LinksStage [ObPin] [Host] (c : Ctx) : Prop :=
   ∀ {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat} {es' : List ProverAsm.Model.Trace.Emit}
     {bl own ab : List Region} {σ : RtState} {tb : Option GPowHdr} {st : MachineState},
     MidAt c s t yp p n j es' bl own ab σ tb st →
-    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ AtEvents c s t yp p n j es' own ab st') st
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ AtEvents c s t yp p n j es' own ab st') st
 
 end
 

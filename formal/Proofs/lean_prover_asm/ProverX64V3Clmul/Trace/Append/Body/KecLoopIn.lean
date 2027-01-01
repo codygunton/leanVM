@@ -183,7 +183,7 @@ theorem KecCtx.nAt (h : KecCtx L F m0) {t j : Nat} {d : DataMem}
 environment (the word at `F + 96`), RDI `0`. No memory is written. -/
 theorem kl_entry (hp : Placed kecInSeg k) (h : KecCtx L F m0) {st : MachineState} (hst : st.data = m0)
     (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) :
-    Eventually (Host.step) (fun st' ↦ (0 < L.n ∧ KOuter k L F m0 0 st') ∨ (L.n = 0 ∧ KDoneL L F m0 st')) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ (0 < L.n ∧ KOuter k L F m0 0 st') ∨ (L.n = 0 ∧ KDoneL L F m0 st')) st := by
   subst hst
   have hd := h.inv.env
   let env : Env := { Env.ofMachine st.data [(F - 8#64, 176)] with roRegions := [0] }
@@ -229,7 +229,7 @@ theorem kl_entry (hp : Placed kecInSeg k) (h : KecCtx L F m0) {st : MachineState
 /-- **A task's head** (`.LRowSetAppend_606`), as the trampoline's (`Krow.head_spec`). -/
 theorem kl_head (hp : Placed kecInSeg k) (h : KecCtx L F m0) {t : Nat} (ht : t < L.n)
     {st : MachineState} (hs : KOuter k L F m0 t st) :
-    Eventually (Host.step) (fun st' ↦ if L.len t = 0 then KNext k L F m0 t st'
+    Eventually (step1 Host.exe) (fun st' ↦ if L.len t = 0 then KNext k L F m0 t st'
       else KInner k L F m0 t 0 st') st := by
   obtain ⟨hpc, hx, hk, hm⟩ := hs
   have hd := envAt_of_memAt h.hc h.inv h.hJ hm
@@ -350,7 +350,7 @@ theorem kl_head (hp : Placed kecInSeg k) (h : KecCtx L F m0) {t : Nat} (ht : t <
 task's head. -/
 theorem kl_next (hp : Placed kecInSeg k) (h : KecCtx L F m0) {t : Nat} (ht : t < L.n) {st : MachineState}
     (hs : KNext k L F m0 t st) :
-    Eventually (Host.step) (fun st' ↦ if t + 1 = L.n then KDoneL L F m0 st' else KOuter k L F m0 (t + 1) st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ if t + 1 = L.n then KDoneL L F m0 st' else KOuter k L F m0 (t + 1) st') st := by
   obtain ⟨hpc, hx, hk, hm⟩ := hs
   have hn64 : L.n < 2 ^ 64 := lt_of_wordAt h.n
   let env : Env := { Env.ofMachine st.data [(F - 8#64, 176)] with roRegions := [0] }
@@ -404,7 +404,7 @@ theorem kl_next (hp : Placed kecInSeg k) (h : KecCtx L F m0) {t : Nat} (ht : t <
 table's row `pos t + j`, 176 bytes, both bounds checks passing. -/
 theorem kl_row (hp : Placed kecInSeg k) (h : KecCtx L F m0) {t j : Nat} (ht : t < L.n)
     (hj : j < L.len t) {st : MachineState} (hs : KInner k L F m0 t j st) :
-    Eventually (Host.step) (fun st' ↦ if j + 1 = L.len t then KNext k L F m0 t st'
+    Eventually (step1 Host.exe) (fun st' ↦ if j + 1 = L.len t then KNext k L F m0 t st'
       else KInner k L F m0 t (j + 1) st') st := by
   obtain ⟨hpc, hx, hr9, hr10, hrcx, hr11, hr12, hrbx, hrax, hk, hm⟩ := hs
   have hc := h.hc
@@ -540,7 +540,7 @@ theorem kl_row (hp : Placed kecInSeg k) (h : KecCtx L F m0) {t j : Nat} (ht : t 
 /-- **The `KECCAK` table's inline loop**: from `.LRowSetAppend_603`, every task's rows written, to `.LRowSetAppend_634`. -/
 theorem kec_loop (hp : Placed kecInSeg k) (h : KecCtx L F m0) {st : MachineState} (hst : st.data = m0)
     (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) :
-    Eventually (Host.step) (KDoneL L F m0) st :=
+    Eventually (step1 Host.exe) (KDoneL L F m0) st :=
   (kl_entry hp h hst hpc hrsp hdf).bind fun st1 h1 ↦ h1.elim
     (fun ⟨h0, h1⟩ ↦ claim_loop (len := L.len) (Outer := KOuter k L F m0) (Inner := KInner k L F m0) (Next := KNext k L F m0)
       (fun _ _ ht _ hs ↦ kl_head hp h ht hs) (fun _ _ _ ht hj _ hs ↦ kl_row hp h ht hj hs)

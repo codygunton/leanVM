@@ -155,8 +155,8 @@ theorem set_bump (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
           (∀ v, WordAt st.data.dmem (c.slot 1560) 8 v → reg st.data .r12 = BitVec.ofNat 64 v)) →
       PostSt c s L m0 { s' with mem := (s'.mem.bump a).2 } st.data →
       reg st.data .r14 = BitVec.ofNat 64 (s'.mem.cells a).count →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + 3709)⟩ := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 3709)⟩ := by
   have hS := h.set
   have H := hS.on.held
   have hpg : a < pageCells * s'.mem.pages := Nat.lt_of_lt_of_le h.lt H.mem.mem.usedLe

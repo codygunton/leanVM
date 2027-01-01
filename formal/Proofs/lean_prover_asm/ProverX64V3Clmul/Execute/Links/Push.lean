@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Pool.Fixups (H2At load_eval wordAt_lt)
 
 /-- **`grow_one` on a full list of `n` cells**, its stops in `Stp`. -/
 @[expose] public def GrowRun [Host] (Stp : MachineState → Prop) (rt : Runtime) (S n : Nat) : Prop :=
-  ∀ σ (h : VecHdr), h.cap.toNat = n → ∀ m, GrowOnePreFor 4 rt S σ h m → Eventually (Host.step)
+  ∀ σ (h : VecHdr), h.cap.toNat = n → ∀ m, GrowOnePreFor 4 rt S σ h m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ GrowOnePostFor 4 4 rt S σ h m st.data) ∨ Stp st)
     ⟨m, Kraken.label! u32GrowOneLabel⟩
 
@@ -78,7 +78,7 @@ theorem hit_stage (hp : Placed code k) (W : Walks code jt cuts c.L) (G : c.Geo)
     (h14 : reg st.data .r14 = c.a) (hi : i ≤ g.mask) (hf : g.Full i)
     (hbR : reg st.data c.L.bR = ctrl - BitVec.ofNat 64 (32 * i))
     (hpc : st.pc = Host.addrOf (k + c.L.hit)) :
-    Eventually (Host.step) (fun st' ↦ st'.data.dmem = st.data.dmem ∧ Body c x y r9 st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.data.dmem = st.data.dmem ∧ Body c x y r9 st'.data ∧
       VecRegs c ctrl g i st'.data ∧
       (((g.val i).length < (lvh i).cap.toNat ∧ st'.pc = Host.addrOf (k + c.L.push)) ∨
         ((lvh i).cap.toNat = (g.val i).length ∧ st'.pc = Host.addrOf (k + c.L.grow)))) st := by
@@ -381,7 +381,7 @@ theorem grow_stage {Stp : MachineState → Prop} (hp : Placed code k) (W : Walks
     (st : MachineState) (H : LH c σ st.data.dmem ctrl g mp lvh) (B : Body c x y r9 st.data)
     (V : VecRegs c ctrl g i st.data) (hfull : (lvh i).cap.toNat = (g.val i).length)
     (hpc : st.pc = Host.addrOf (k + c.L.grow)) :
-    Eventually (Host.step) (fun st' ↦ (∃ σ' lvh',
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ σ' lvh',
       LStep c σ (lb ctrl g lvh) σ' (lb ctrl g lvh') st.data st'.data ∧
       LH c σ' st'.data.dmem ctrl g mp lvh' ∧ Body c x y r9 st'.data ∧ VecRegs c ctrl g i st'.data ∧
       (g.val i).length < (lvh' i).cap.toNat ∧ st'.pc = Host.addrOf (k + c.L.push)) ∨ Stp st')
@@ -467,7 +467,7 @@ theorem push_stage (hp : Placed code k) (W : Walks code jt cuts c.L) (G : c.Geo)
     (st : MachineState) (H : LH c σ st.data.dmem ctrl g mp lvh) (B : Body c x y r9 st.data)
     (V : VecRegs c ctrl g i st.data) (hroom : (g.val i).length < (lvh i).cap.toNat)
     (hpc : st.pc = Host.addrOf (k + c.L.push)) :
-    Eventually (Host.step) (fun st' ↦ ∃ g' : LinkG,
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g' : LinkG,
       LStep c σ (lb ctrl g lvh) σ (lb ctrl g' lvh) st.data st'.data ∧
       LH c σ st'.data.dmem ctrl g'
         (fun k ↦ if k = g.key i then some (g.val i ++ [y.toNat]) else mp k) lvh ∧
@@ -659,7 +659,7 @@ theorem push_half {Stp : MachineState → Prop} (hal : ∀ st, Runtime.AllocAbor
     (hrsi : reg st.data .rsi = BitVec.ofNat 64 (foldHash32 x)) (hrdx : reg st.data .rdx = 0#64)
     (h2 : H2At (st.data.zmms.get512 .mm0) (HashTable.h2 (foldHash32 x)).toNat)
     (h1 : H2At (st.data.zmms.get512 .mm1) 0xFF) :
-    Eventually (Host.step) (fun st' ↦ (∃ σ' ctrl' g' lvh',
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ σ' ctrl' g' lvh',
       LStep c σ (lb ctrl g lvh) σ' (lb ctrl' g' lvh') st.data st'.data ∧
       LH c σ' st'.data.dmem ctrl' g'
         (fun k ↦ if k = x then some (linksOf mp x.toNat ++ [y.toNat]) else mp k) lvh' ∧
@@ -673,7 +673,7 @@ theorem push_half {Stp : MachineState → Prop} (hal : ∀ st, Runtime.AllocAbor
       VecRegs c ctrl1 g1 i1 st1.data → g1.key i1 = x → g1.val i1 = linksOf mp x.toNat →
       (∀ k, k ≠ x → mp1 k = mp k) → (g1.val i1).length < (lvh1 i1).cap.toNat →
       st1.pc = Host.addrOf (k + c.L.push) →
-      Eventually (Host.step) (fun st' ↦ (∃ σ' ctrl' g' lvh',
+      Eventually (step1 Host.exe) (fun st' ↦ (∃ σ' ctrl' g' lvh',
         LStep c σ (lb ctrl g lvh) σ' (lb ctrl' g' lvh') st.data st'.data ∧
         LH c σ' st'.data.dmem ctrl' g'
           (fun k ↦ if k = x then some (linksOf mp x.toNat ++ [y.toNat]) else mp k) lvh' ∧
@@ -698,7 +698,7 @@ theorem push_half {Stp : MachineState → Prop} (hal : ∀ st, Runtime.AllocAbor
       VecRegs c ctrl1 g1 i1 st1.data → g1.key i1 = x → g1.val i1 = linksOf mp x.toNat →
       (∀ k, k ≠ x → mp1 k = mp k) → (lvh1 i1).cap.toNat = (g1.val i1).length →
       st1.pc = Host.addrOf (k + c.L.grow) →
-      Eventually (Host.step) (fun st' ↦ (∃ σ' ctrl' g' lvh',
+      Eventually (step1 Host.exe) (fun st' ↦ (∃ σ' ctrl' g' lvh',
         LStep c σ (lb ctrl g lvh) σ' (lb ctrl' g' lvh') st.data st'.data ∧
         LH c σ' st'.data.dmem ctrl' g'
           (fun k ↦ if k = x then some (linksOf mp x.toNat ++ [y.toNat]) else mp k) lvh' ∧

@@ -97,7 +97,7 @@ theorem site_call (hp : NativeRustcX64.Placed code k)
       x.val = v.eval (siteEnv st.data L (Host.addrOf (k + j)).toBitVec) ∧ x.fn = f)
     (hT : ConstAt σ S L tb st.data (addrOf tpl) (fmtTemplate ps))
     (hI : ∀ x ∈ xs, x.Is st.data.dmem ∧ ∀ p, x.foot p → FrameRead σ S L tb st.data a xs.length p) :
-    Eventually (Host.step) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = Host.addrOf (k + j) ∧
+    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = Host.addrOf (k + j) ∧
       rspOf st1.data = rspOf st.data - 8#64 ∧
       EprintPre rt S σ tb (message (addrOf tpl) (rspOf st.data + BitVec.ofNat 64 a) ps xs) st1.data) st := by
   have h1 := h.rtp.1.1
@@ -201,7 +201,7 @@ theorem site_call' (hp : NativeRustcX64.Placed code k)
     (hv : List.Forall₂ (fun (w : Sym × Label) (x : Arg) ↦ x.val = w.1.eval (siteEnv st.data L (Host.addrOf (k + j)).toBitVec) ∧ x.fn = w.2) ws xs)
     (hT : ConstAt σ S L tb st.data (addrOf tpl) (fmtTemplate ps))
     (hI : ∀ x ∈ xs, x.Is st.data.dmem ∧ ∀ p, x.foot p → FrameRead σ S L tb st.data a xs.length p) :
-    Eventually (Host.step) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = Host.addrOf (k + j) ∧
+    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = Host.addrOf (k + j) ∧
       rspOf st1.data = rspOf st.data - 8#64 ∧
       EprintPre rt S σ tb (message (addrOf tpl) (rspOf st.data + BitVec.ofNat 64 a) ps xs) st1.data) st :=
   site_call hp hw hpc h hl hv.length_eq.symm hS1 (fun jj v f x hw hx ↦ forall₂_get hv jj (v, f) x hw hx) hT hI
@@ -232,9 +232,9 @@ theorem Site.shape [Kraken.Labels] {m : MachineData} (h : Site rt S σ tb L m) (
 `EprintPost` says, or it is at the stop after a failed `write` that a run from the entry to it makes. -/
 theorem site_message {R : Retries rt} {S0 S1 Sa ke kf ks ka ki : Nat} {e T A r0 : BitVec 64} {ret : Int64} {ps : List FmtPiece} {xs : List Arg}
     (K : EprintEnv rt Comes R.Lowers S S0 S1 Sa tb e ke kf ks ka ki) (hM : Shape A ps xs) (hxs : ∀ x ∈ xs, ArgOk rt Comes R.Lowers R.Left Sa e x)
-    (hpre : Eventually (Host.step) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = ret ∧
+    (hpre : Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = ret ∧
       rspOf st1.data = r0 ∧ EprintPre rt S σ tb (message T A ps xs) st1.data) st) :
-    Eventually (Host.step) (CallBack rt S σ tb e ret r0) st := by
+    Eventually (step1 Host.exe) (CallBack rt S σ tb e ret r0) st := by
   refine hpre.bind fun ⟨m1, pc⟩ ⟨h1, h2, h3, E⟩ ↦ ?_
   obtain rfl : pc = _ := h1
   exact (eprint_message K.stack K.stack0 K.stack1 K.eprint K.writer K.tls K.plt K.calls hM hxs E).mono fun r h4 ↦
@@ -245,7 +245,7 @@ or a call of `write` has no return, or `EINTR` comes for ever. -/
 theorem site_ends {t : Nat → MachineState} {p S0 S1 Sa ke kf ks ka ki : Nat} {e T A r0 : BitVec 64} {ret : Int64} {ps : List FmtPiece} {xs : List Arg}
     (ht : Trace t) (K : EprintEnv rt (CallThen t) (fun _ _ _ _ ↦ True) S S0 S1 Sa tb e ke kf ks ka ki) (hM : Shape A ps xs)
     (hxs : ∀ x ∈ xs, ArgOk rt (CallThen t) (fun _ _ _ _ ↦ True) (fun _ _ _ ↦ True) Sa e x)
-    (hpre : Eventually (Host.step) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = ret ∧
+    (hpre : Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = ret ∧
       rspOf st1.data = r0 ∧ EprintPre rt S σ tb (message T A ps xs) st1.data) (t p)) :
     CallEnds rt S σ tb e t p ret r0 := by
   obtain ⟨q, h0, h1, h2, h3, E⟩ := hpre.along_trace ht rfl

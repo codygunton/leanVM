@@ -185,7 +185,7 @@ theorem block_step (hp : Placed code k) {st : MachineState} {rk : E} {L : Nat �
     (hL : ∀ e < 4, EAt st.data.dmem (lo + BitVec.ofNat 64 (24 * e)) (L e))
     (hhi : Mapped st.data.dmem hi 96) (hnlo : NoWrap lo 96) (hnhi : NoWrap hi 96)
     (hap : Apart lo 96 hi 96) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + 64) ∧ reg st.data .r13 - 1#64 ≠ 0#64 ∨
         st'.pc = Host.addrOf (k + 160) ∧ reg st.data .r13 - 1#64 = 0#64) ∧
       (∀ q ∈ blockKept, reg st'.data q = reg st.data q) ∧

@@ -60,7 +60,7 @@ theorem squeezeStep (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {st : MachineState} {j r : Nat} {s : TState} {qs : List UInt64} (hh : Outer m a s0 j r s qs st.data)
     (hpc : st.pc = Host.addrOf (k + b6Offset)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + b7Offset) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b7Offset) ∧
       Challenge m a j r s st'.data ∧ BufWordsAt st'.data.dmem (output m) queryCap qs ∧
       reg st'.data .rbp = u (per m) ∧ reg st'.data .r12 = u (count m) ∧
       reg st'.data .r13 = transcript m ∧ reg st'.data .r14 = u qs.length) st := by

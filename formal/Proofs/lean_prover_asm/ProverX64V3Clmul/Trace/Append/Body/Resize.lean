@@ -858,7 +858,7 @@ theorem fail_stop {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {L : L
     (hl : T.fail[0]? = some (.label T.lFail)) {k : Nat} (hp : Placed T.fail k) {F : BitVec 64}
     {st : MachineState} (hpc : st.pc = Kraken.label! T.lFail) (hrsp : reg st.data .rsp = F)
     (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) :
-    Eventually (Host.step) Stp st := by
+    Eventually (step1 Host.exe) Stp st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + 4)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm0 : Match env frS st.data := by

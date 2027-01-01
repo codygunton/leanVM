@@ -165,7 +165,7 @@ theorem sumcheck_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0
       (SumcheckPlainPre a s x) (SumcheckPlainPost a s x))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset))
     (hI : Batched a s inst claim m0 st.data) :
-    Eventually (Host.step) (fun u ↦ u.pc = Host.addrOf (k + b4Offset) ∧ AfterSc a s inst claim m0 u.data) st := by
+    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b4Offset) ∧ AfterSc a s inst claim m0 u.data) st := by
   let e := frameEnv m0 st.data F (argPairs m0 ++ [(oA m0,2408)]) (fun _ ↦ 0)
     (Host.addrOf (k + b3Offset + b3.length)).toBitVec
   have hwf : e.WF := sc_wf h hI.body

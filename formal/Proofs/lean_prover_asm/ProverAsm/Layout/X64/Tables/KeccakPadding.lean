@@ -190,8 +190,8 @@ theorem stageA (hp : Placed code k) {m : MachineData} {S : Nat} (hst : StackOk m
     (hom : Mapped m.dmem (reg m .rdi) 24) (honw : NoWrap (reg m .rdi) 24)
     (hoap : Apart (reg m .rdi) 24 (rspOf m - BitVec.ofNat 64 S) (S + 8))
     (hgot : GotAt m S [(reg m .rdi, 24)] ["calloc"]) {R : MachineState → Prop}
-    (cont : ∀ st, AfterA k m st → Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf k⟩ := by
+    (cont : ∀ st, AfterA k m st → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
   let env := gotEnv 512 m (Host.addrOf (k + 8)).toBitVec
   obtain ⟨hwf, hm⟩ := gotEntry_ok (F := 512) hst hS hom honw hoap hgot (Host.addrOf (k + 8)).toBitVec
   obtain ⟨hmem, hrsp, hrdi, hrsi, hr14, hkr⟩ := wA_ok
@@ -225,8 +225,8 @@ start (`AfterB`) or `handle_error`. -/
 theorem stageB (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 8)) {F : BitVec 64}
     (hF : rspOf st.data = F + 8#64) (hmap : Mapped st.data.dmem F 520) (hnw : NoWrap F 520)
     {R : MachineState → Prop} (stop : ∀ st', FailStop st' → R st')
-    (cont : ∀ st', AfterB k st.data st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (cont : ∀ st', AfterB k st.data st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   let env := Env.ofMachine st.data [(F, 520)] (fun _ ↦ 0) (Host.addrOf (k + 105)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match env backK st.data :=
@@ -252,8 +252,8 @@ theorem stageC (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addr
       Apart p 1096 (Kraken.label! t.1).toBitVec t.2.length)
     (halign : ∀ t ∈ keccakPaddingTables, (Kraken.label! t.1).toBitVec.toNat % 32 = 0)
     (hzero : BytesAt st.data.dmem p (List.replicate 1096 0)) {R : MachineState → Prop}
-    (cont : ∀ st', AfterC k st.data F p st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (cont : ∀ st', AfterC k st.data F p st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   let env := loopEnv st.data F p
   have hreg : ∀ r b n, (loopRegions F p)[r]? = some (b, n) →
       (r = 0 ∧ b = F ∧ n = 520) ∨ (r = 1 ∧ b = p ∧ n = 1096) ∨
@@ -370,8 +370,8 @@ theorem stageD (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 512) {s
     (hret : ∀ j < 8, st.data.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j))
     (hrbx : BytesAt st.data.dmem (stackBelow m0 512 + BitVec.ofNat 64 496) ((List.range 8).map (Sym.byteOf vb)))
     (hr14s : BytesAt st.data.dmem (stackBelow m0 512 + BitVec.ofNat 64 504) ((List.range 8).map (Sym.byteOf vr)))
-    {R : MachineState → Prop} (cont : ∀ st', AfterD m0 st.data o vb vr st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    {R : MachineState → Prop} (cont : ∀ st', AfterD m0 st.data o vb vr st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   let env := frameEnv m0 st.data 512 [(o, 24)]
   have hwf : env.WF := Env.wf_of ⟨⟨hmapF, frame_noWrap hst⟩, ⟨hmapO, hnwO⟩, trivial⟩ (List.pairwise_pair.mpr hFO)
   have hm : Match env outK st.data :=

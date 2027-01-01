@@ -197,7 +197,7 @@ theorem exit_spec (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0) {d : Machin
       (okWord ((gkrLayers (reg m0 .rsi).toNat g0).run s0).isSome).toNat)
     (hok : ∀ g' s', (gkrLayers (reg m0 .rsi).toNat g0).run s0 = some (g', s') →
       TStateAt d.dmem (reg m0 .rdi) a s' ∧ GkrStateWAt d.dmem (reg m0 .rdx) g') :
-    Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b12Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b12Offset)⟩ := by
   have hwf := wf0 h fr.frame.kept 0
   obtain ⟨hepi, hmem, hrax⟩ := ok_b12
   refine fr.exit h.1 N_ge (infix_of b12_in_code (by simp [b12]) hp) exit_b12 hwf rfl
@@ -223,7 +223,7 @@ theorem exit_spec (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0) {d : Machin
 theorem fail_spec (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0) {d : MachineData}
     (fr : Fr m0 48 gkrLayersStack slots (outs m0) 8 d)
     (hr : (gkrLayers (reg m0 .rsi).toNat g0).run s0 = none) :
-    Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b11Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b11Offset)⟩ := by
   have hwf := wf0 h fr.frame.kept 0
   obtain ⟨hok, hmem, hbx⟩ := ok_b11
   simp only [BodyOk, Bool.and_eq_true] at hok
@@ -251,8 +251,8 @@ theorem step_call (h : GkrLayersPre a s0 g0 m0)
       (∀ g' s', (gkrStep j g).run s = some (g', s') →
         TStateAt m2.dmem (reg m0 .rdi) a s' ∧ GkrStateWAt m2.dmem (reg m0 .rdx) g') →
       (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (Host.step) R ⟨m2, next⟩) :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R ⟨m2, next⟩) :
+    Eventually (step1 Host.exe) R st := by
   have c := ctx h
   have hat : At m0 48 st.data := fr.at_ c (by omega) (outs_not_rc h)
   refine fr.call (c := 0) (Nc := gkrStepStack) (lo := 8) (len := 0) (X := outs m0)
@@ -311,7 +311,7 @@ theorem decrement_turn (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
     (h12 : reg d .r12 = reg m0 .rdi) (h14 : reg d .r14 = reg m0 .rdx)
     (h15 : (reg d .r15).toNat = n) (hbx : (reg d .rbx).toNat % 256 = 1)
     (ha : After a s0 g0 m0 (n - j) d) :
-    Eventually (Host.step) (Turn a s0 g0 m0 k n) ⟨d, Host.addrOf (k + b9Offset)⟩ := by
+    Eventually (step1 Host.exe) (Turn a s0 g0 m0 k n) ⟨d, Host.addrOf (k + b9Offset)⟩ := by
   have hwf := wf0 h fr.frame.kept 0
   obtain ⟨hok, hmem, hr, hk⟩ := ok_b9
   simp only [BodyOk, Bool.and_eq_true] at hok
@@ -374,19 +374,19 @@ theorem testStep (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
       TStateAt d.dmem (reg m0 .rdi) a s' ∧ GkrStateWAt d.dmem (reg m0 .rdx) g')
     (hrun : (gkrLayers (reg m0 .rsi).toNat g0).run s0 =
       ((gkrStep j g).run s).bind fun p ↦ (gkrLayers (n - j) p.1).run p.2) :
-    Eventually (Host.step) (Turn a s0 g0 m0 k n)
+    Eventually (step1 Host.exe) (Turn a s0 g0 m0 k n)
       ⟨d, Host.addrOf (k + if j = 1 then b8Offset else b4Offset)⟩ := by
   have hwf := wf0 h fr.frame.kept 0
   have htest (r : Bool) (hc : r = ((gkrStep j g).run s).isSome) :
       cAl.eval (frameEnv m0 d 48 [] (fun _ ↦ 0) 0) = !r := by rw [hc]; exact testAl_okAl hal
   have fail {d' : MachineData} (hf : Fr m0 48 gkrLayersStack slots (outs m0) 8 d')
       (he : (gkrStep j g).run s = none) :
-      Eventually (Host.step) (Turn a s0 g0 m0 k n) ⟨d', Host.addrOf (k + b11Offset)⟩ :=
+      Eventually (step1 Host.exe) (Turn a s0 g0 m0 k n) ⟨d', Host.addrOf (k + b11Offset)⟩ :=
     Eventually.mono (fail_spec hp h hf (by rw [hrun, he]; rfl)) (fun _ hh ↦ Or.inl hh)
   have success {d' : MachineData} {S : SState} (hm : Match (frameEnv m0 d 48 [] (fun _ ↦ 0) 0) S d')
       (hok : testOk S j) {g' : GkrStateW} {s' : TState}
       (he : (gkrStep j g).run s = some (g', s')) :
-      Eventually (Host.step) (Turn a s0 g0 m0 k n) ⟨d', Host.addrOf (k + b9Offset)⟩ := by
+      Eventually (step1 Host.exe) (Turn a s0 g0 m0 k n) ⟨d', Host.addrOf (k + b9Offset)⟩ := by
     obtain ⟨hmid, hmem, hcx, hkeep⟩ := hok
     simp only [BodyOk, Bool.and_eq_true] at hmid
     have fr' := (fr.block0 h.1 N_ge hwf hm hmid.1 slots_le (by simp [hmem])).1
@@ -445,7 +445,7 @@ theorem callTurn (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
     {n j : Nat} (hj : j = 1 ∨ j = 2) (hjn : j ≤ n) {d : MachineData} (mid : Mid a s0 g0 m0 n d)
     (eq : ∀ g s, (gkrLayers n g).run s =
       ((gkrStep j g).run s).bind fun p ↦ (gkrLayers (n - j) p.1).run p.2) :
-    Eventually (Host.step) (Turn a s0 g0 m0 k n)
+    Eventually (step1 Host.exe) (Turn a s0 g0 m0 k n)
       ⟨d, Host.addrOf (k + if j = 1 then b7Offset else b3Offset)⟩ := by
   let ds := if j = 1 then b7 else b3
   let off := if j = 1 then b7Offset else b3Offset
@@ -486,7 +486,7 @@ theorem callTurn (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
 theorem iter_spec (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
     (hstep : ∀ s g, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GkrStep.entryLabel) (GkrStepPre a s g) (GkrStepPost a s g))
     {n : Nat} (hn : 0 < n) {d : MachineData} (mid : Mid a s0 g0 m0 n d) :
-    Eventually (Host.step) (Turn a s0 g0 m0 k n) ⟨d, Host.addrOf (k + b2Offset)⟩ := by
+    Eventually (step1 Host.exe) (Turn a s0 g0 m0 k n) ⟨d, Host.addrOf (k + b2Offset)⟩ := by
   have hwf := wf0 h mid.fr.frame.kept 0
   refine exec_then (infix_of b2_in_code (by simp [b2]) hp) exit_b2 hwf nofun
     (match_head mid.fr 0) fun st hm hpc ↦ ?_

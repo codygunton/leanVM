@@ -133,7 +133,7 @@ end
 /-- **`free` of a block that the function holds.** -/
 theorem free_apply [Host] {rt : Runtime} {S : Nat} {σ : RtState} {p : BitVec 64} {n : Nat} {st : MachineState} (hf : FreeSpec rt S)
     (hpc : st.pc = Kraken.label! "free") (hok : CallOk rt S σ [(p, n)] st.data) (hdi : reg st.data .rdi = p) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
       ∃ σ', Eff rt S σ σ' NoG [(p, n)] [] st.data st'.data) st := by
   obtain ⟨⟨h1, h2, -⟩, ⟨R, hR⟩, h3⟩ := hok
   have hl : (p, n) ∈ σ.live := hR.mem_iff.mpr (List.mem_append_left _ (List.mem_singleton_self _))

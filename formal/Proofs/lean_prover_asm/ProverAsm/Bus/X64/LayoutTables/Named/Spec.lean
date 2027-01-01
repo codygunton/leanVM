@@ -35,7 +35,7 @@ theorem name_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySp
         {g : Nat → BitVec 64}
         {st : MachineState}
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs i) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Done Stp rt S σ0 cs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 cs m0 st' ∨
       ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs (i + 1)) g' st' (rtRel σ0.own)) st := by
   have hS : 80 ≤ S := by omega
   refine Eventually.bind (lh_step hp hpre hS hsz hA) fun st1 h1 => ?_
@@ -54,7 +54,7 @@ theorem loop_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySp
     (hpre : NamedPre rt S σ0 cs ps m0) (hsz : Wide Stp ∨ ∀ s ∈ cs, s.utf8ByteSize < 2 ^ 63) :
     ∀ n i (g : Nat → BitVec 64) (st : MachineState), cs.length - i = n →
       At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs i) g st (rtRel σ0.own) →
-      Eventually (Host.step) (Done Stp rt S σ0 cs m0) st := by
+      Eventually (step1 Host.exe) (Done Stp rt S σ0 cs m0) st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>

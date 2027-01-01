@@ -42,7 +42,7 @@ theorem upd_step {lbl : Label}
     (hdz : (d.toNat + len + 1264 ≤ (rspOf m0).toNat ∨ (rspOf m0).toNat + 8 ≤ d.toNat) ∨
       ((fr m0).toNat + 8 ≤ d.toNat ∧ d.toNat + len ≤ (fr m0).toNat + 200))
     (hdata : bytesOf m.dmem d len = D) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => st.pc = Host.addrOf (k + off') ∧ Inv m0 z w cur st.data ∧
         Keccak.HasherHolds (bytesOf st.data.dmem (fr m0 + 200#64) 344) (a ++ D) ∧
         ∀ p, (fr m0).toNat + 8 ≤ p.toNat → p.toNat < (fr m0).toNat + 200 →

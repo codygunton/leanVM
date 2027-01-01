@@ -145,7 +145,7 @@ theorem len_load {A : Cut2} (hA0 : Std0 A = true) {P : (Nat → BitVec 64) → M
 theorem dPair_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} (hok : TempsOk t₁ t₂ t₃ t₄) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 dPair (PPair rt σ0 m0 t₁ t₂ t₃ t₄) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 dD1 (PD1 rt σ0 m0 t₁ t₂ t₃ t₄) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 dD1 (PD1 rt σ0 m0 t₁ t₂ t₃ t₄) g' st') st := by
   obtain ⟨hF, h27, h28⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wDPair ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have := drop_call hdrop hSr hpre (A := dPair) (B := dD1) rfl rfl rfl rfl rfl rfl hA hF hm hpc dPair_call
@@ -160,7 +160,7 @@ theorem dPair_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
 theorem dD1_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 dD1 (PD1 rt σ0 m0 t₁ t₂ t₃ t₄) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 dF1 (PF1 rt σ0 m0 t₂ t₃ t₄) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 dF1 (PF1 rt σ0 m0 t₂ t₃ t₄) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hD, h27, h28⟩ := hA.p
   obtain ⟨len, hh⟩ := hD.2.1
@@ -180,7 +180,7 @@ theorem dD1_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 
 theorem dF1_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} (hok : TempsOk t₁ t₂ t₃ t₄) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 dF1 (PF1 rt σ0 m0 t₂ t₃ t₄) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 dD2 (PD2 rt σ0 m0 t₂ t₃ t₄) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 dD2 (PD2 rt σ0 m0 t₂ t₃ t₄) g' st') st := by
   obtain ⟨hF, h28⟩ := hA.p
   have hl := len_load rfl hA (hF.2 t₂ List.mem_cons_self).1
   rw [hok.o₂] at hl
@@ -197,7 +197,7 @@ theorem dF1_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 
 theorem dD2_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {t₂ t₃ t₄ : Temp} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 dD2 (PD2 rt σ0 m0 t₂ t₃ t₄) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 dF2 (PF2 rt σ0 m0 t₃ t₄) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 dF2 (PF2 rt σ0 m0 t₃ t₄) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hD, h29, h28⟩ := hA.p
   obtain ⟨len, hh⟩ := hD.2.1
@@ -217,7 +217,7 @@ theorem dD2_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 
 theorem dF2_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} (hok : TempsOk t₁ t₂ t₃ t₄) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 dF2 (PF2 rt σ0 m0 t₃ t₄) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 dD3 (PD3 rt σ0 m0 t₃ t₄) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 dD3 (PD3 rt σ0 m0 t₃ t₄) g' st') st := by
   obtain ⟨hF, h28⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wDF2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have := drop_call hdrop hSr hpre (A := dF2) (B := dD3) rfl rfl rfl rfl rfl rfl hA hF hm hpc dF2_call
@@ -232,7 +232,7 @@ theorem dF2_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 
 theorem dD3_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {t₃ t₄ : Temp} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 dD3 (PD3 rt σ0 m0 t₃ t₄) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 dF3 (PF3 rt σ0 m0 t₄) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 dF3 (PF3 rt σ0 m0 t₄) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hD, h28⟩ := hA.p
   obtain ⟨len, hh⟩ := hD.2.1
@@ -251,7 +251,7 @@ theorem dD3_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 
 theorem dF3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} (hok : TempsOk t₁ t₂ t₃ t₄) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 dF3 (PF3 rt σ0 m0 t₄) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 dD4 (PD4 rt σ0 m0 t₄) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 dD4 (PD4 rt σ0 m0 t₄) g' st') st := by
   obtain ⟨hF, -⟩ := hA.p
   have hl := len_load rfl hA (hF.2 t₄ List.mem_cons_self).1
   rw [hok.o₄] at hl
@@ -268,7 +268,7 @@ theorem dF3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 
 theorem dD4_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {t₄ : Temp} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 dD4 (PD4 rt σ0 m0 t₄) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 h343 (HFacts rt σ0 m0 280 []) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 h343 (HFacts rt σ0 m0 280 []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hD, h30⟩ := hA.p
   obtain ⟨len, hh⟩ := hD.2.1
@@ -291,7 +291,7 @@ theorem drops (hp : Placed code k) {Sg : Nat} (hdrop : DropFormsSpec rt Sg) (hSg
     (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp}
     (hok : TempsOk t₁ t₂ t₃ t₄) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 dPair (PPair rt σ0 m0 t₁ t₂ t₃ t₄) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 h343 (HFacts rt σ0 m0 280 []) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 h343 (HFacts rt σ0 m0 280 []) g' st') st := by
   refine Eventually.bind (dPair_step hp hdrop hSg hpre hok hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (dD1_step hp hfree hSr hpre hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (dF1_step hp hdrop hSg hpre hok hA) fun st ⟨g, hA⟩ => ?_

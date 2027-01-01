@@ -70,7 +70,7 @@ theorem sizes_pos (hpre : Pre rt S σ0 sizes xs sp c m0) : 0 < sizes.length := b
 theorem ds_step (hp : Placed code k) (hdrift : DriftSortS Stp rt Sr false) (hSr : Sr + 4160 ≤ S)
     (hpre : Pre rt S σ0 sizes xs sp c m0)
     (hA : At2 k m0 4160 (Out σ0 S m0) Hp ds (PDs rt σ0 m0 xs) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 4160 (Out σ0 S m0) Hp rd (PRd rt σ0 m0 sizes xs) g' st' (rtRel σ0.own)) ∨ Stp st') st := by
   have hS : 4160 ≤ S := by omega
   obtain ⟨hdf, h20, hv, σ, hrt, hscr⟩ := hA.p

@@ -280,7 +280,7 @@ theorem PoolSite.to_drain {st : MachineState} (h : PoolSite X c it ls σ st.data
     (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it)
     (hv : c.VtOff it X.vtl) {S : Nat} (hS : S + drainFrame + 624 ≤ c.S) (hbud : c.rt.budget ≤ S)
     (hpc : st.pc = Host.addrOf (k + X.start)) :
-    Eventually (Host.step) (fun o => o.pc = Host.addrOf (k + X.opens) ∧
+    Eventually (step1 Host.exe) (fun o => o.pc = Host.addrOf (k + X.opens) ∧
       DrainEntry X c it k S ls σ st.data.dmem o (c.poView X k S σ.thr o.data)) st :=
   (h.opened hk hX hp hs hpc).mono fun _ ⟨ho, hO⟩ => ⟨ho, hO.drainEntry hk hX hp hs hv hS hbud h ho⟩
 

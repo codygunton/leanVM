@@ -122,7 +122,7 @@ theorem str_words {S : SState} {b : BitVec 64} (hm : Match (c697.envAt k g st.da
 theorem c697_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c)
     (hgp : GrowOneSpecForAlloc usizeGrowOneSym 8 8 c.rt c.S) (H : NmH c bl0 M0 X o e p s) (h32 : ss.length + 1 < 2 ^ 32)
     (hA : At697 k c D g0 g1 bl0 M0 e p s v ss ps tm we st) :
-    Eventually (Host.step) (fun st' ↦ At715 k c D g0 g1 bl0 M0 e p s v ss ps tm we st' ∨ AllocAbort st')
+    Eventually (step1 Host.exe) (fun st' ↦ At715 k c D g0 g1 bl0 M0 e p s v ss ps tm we st' ∨ AllocAbort st')
       st := by
   obtain ⟨h, g, hO, hlt, hen, h140, hN⟩ := hA
   have hP := hN.at'.p

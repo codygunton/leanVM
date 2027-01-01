@@ -125,7 +125,7 @@ omit [TakesAlloc Stp] in
 theorem ie_step (hp : Placed code k) (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ie (Pe rt σ0 m0 h) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ir (PC rt σ0 m0 h n (fun _ => [])) g' st' (rtRel σ0.own)) st :=
           by
   obtain ⟨hdf, hh, hrt⟩ := hA.p
@@ -169,7 +169,7 @@ omit [TakesAlloc Stp] in
 region. -/
 theorem ir_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ir (PC rt σ0 m0 h n (fun _ => [])) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ia (PC rt σ0 m0 h n (fun _ => [])) g' st' (rtRel σ0.own)) st :=
           by
   obtain ⟨hdf, hh, h28, h26, e0, σ, c, he0, h27, hent, h25, hB⟩ := hA.p
@@ -203,7 +203,7 @@ theorem ir_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
 theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ia (PC rt σ0 m0 h n (fun _ => [])) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) im (Pim rt σ0 m0 h n) g' st' (rtRel σ0.own)) st := by
   have hS : 192 ≤ S := by omega
   have hC := ctx hpre hS
@@ -294,7 +294,7 @@ theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
 /-- **The node's block**: a null block stops at `handle_alloc_error`; else `ib`, the block a region. -/
 theorem im_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) im (Pim rt σ0 m0 h n) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ib (Pib rt σ0 m0 h n) g' st' (rtRel σ0.own)) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wIm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩

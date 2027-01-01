@@ -389,7 +389,7 @@ theorem call_leaf (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpe
     (hs : ¬ X.cap.Skip t) {S : SState} (hok : callOk S = true) (hwf : (headEnv k X t st.data).WFRo)
     {st' : MachineState} (hm : Match (headEnv k X t st.data) S st'.data)
     (hpc : st'.pc = Kraken.label! "memcpy" ∧ retOf st'.data = Host.addrOf (k + 208)) :
-    Eventually (Host.step) (AtInl 208 t (t + 1) k rt X σ1) st' := by
+    Eventually (step1 Host.exe) (AtInl 208 t (t + 1) k rt X σ1) st' := by
   obtain ⟨hfb, h1, h2, hFmap, hFnw⟩ := h.geo hS
   unfold NoWrap at hFnw
   set env := headEnv k X t st.data with henv
@@ -576,17 +576,17 @@ theorem body (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} 
         (SBool.not (SBool.cmp .eq .W64 (.bin .and .W64 (.var 1) (.var 1)) (.lit 0)), false)], wInl32.S0,
         .call "memcpy" 208⟩])
     {st1 : MachineState} (hpc : st1.pc = Host.addrOf (k + i)) (hm : Match (headEnv k X t st.data) S st1.data) :
-    Eventually (Host.step) (AtInl 208 t (t + 1) k rt X σ1) st1 := by
+    Eventually (step1 Host.exe) (AtInl 208 t (t + 1) k rt X σ1) st1 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hc64, hc32, hs64, hs32, -⟩ := inlFacts
   have hin := cond_in (k := k) (t := t) hA.frame
   have hrem := cond_rem (k := k) (t := t) (d := st.data) (R_pos ht) hR64
   have skip : ∀ {S' : SState}, skipOk S' = true → ∀ st', Match (headEnv k X t st.data) S' st'.data →
       st'.pc = Host.addrOf (k + 208) → X.inPlace = true → t % X.R = 0 →
-      Eventually (Host.step) (AtInl 208 t (t + 1) k rt X σ1) st' :=
+      Eventually (step1 Host.exe) (AtInl 208 t (t + 1) k rt X σ1) st' :=
     fun hok st' hm' hpc' hi hr ↦ .done _ (skip_leaf hA ⟨hi, hr⟩ hok hwf hm' hpc')
   have call : ∀ {S' : SState}, callOk S' = true → ∀ st', Match (headEnv k X t st.data) S' st'.data →
       (st'.pc = Kraken.label! "memcpy" ∧ retOf st'.data = Host.addrOf (k + 208)) → ¬ X.cap.Skip t →
-      Eventually (Host.step) (AtInl 208 t (t + 1) k rt X σ1) st' :=
+      Eventually (step1 Host.exe) (AtInl 208 t (t + 1) k rt X σ1) st' :=
     fun hok st' hm' hpc' hns ↦ call_leaf h hS hmc hSmc ht hA hns hok hwf hm' hpc'
   rcases hlv with rfl | rfl
   · refine walk_then hp hw hwf ⟨trivial, rfl, rfl, trivial⟩ hpc hm
@@ -628,7 +628,7 @@ theorem body (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} 
 skip, to the next task (208). -/
 theorem task_step (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpec rt Smc)
     (hSmc : Smc + 176 ≤ X.S) {σ1 : RtState} {t : Nat} (ht : t < ntask X.cap) {st : MachineState}
-    (hA : AtInl 212 t t k rt X σ1 st) : Eventually (Host.step) (AtInl 208 t (t + 1) k rt X σ1) st := by
+    (hA : AtInl 212 t t k rt X σ1 st) : Eventually (step1 Host.exe) (AtInl 208 t (t + 1) k rt X σ1) st := by
   obtain ⟨hfb, h1, h2, hFmap, hFnw⟩ := h.geo hS
   have hR := R_pos ht
   obtain ⟨-, -, -, -, hN64, hdiv, -⟩ := h.values
@@ -716,10 +716,10 @@ theorem atDone_of (h : X.Pre rt) {σ1 : RtState} {st : MachineState}
 /-- **The next task** (208): RBX incremented, to the head (212) or the end (351). -/
 theorem next_step (hp : Placed code k) (h : X.Pre rt) {σ1 : RtState} {t : Nat} (ht : t < ntask X.cap)
     {st : MachineState} (hA : AtInl 208 t (t + 1) k rt X σ1 st) {Q : MachineState → Prop}
-    (done : ∀ st', AtDone k rt X σ1 X.sc.lines st' → Eventually (Host.step) Q st')
+    (done : ∀ st', AtDone k rt X σ1 X.sc.lines st' → Eventually (step1 Host.exe) Q st')
     (more : ∀ st', t + 1 < ntask X.cap → AtInl 212 (t + 1) (t + 1) k rt X σ1 st' →
-      Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st := by
+      Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   have hN64 := (ntask_lt h).1
   have hwf : (Env.ofMachine st.data []).WFRo :=
     (Env.wf_of (env := Env.ofMachine st.data []) trivial List.Pairwise.nil).toWFRo
@@ -760,7 +760,7 @@ theorem next_step (hp : Placed code k) (h : X.Pre rt) {σ1 : RtState} {t : Nat} 
 theorem loop (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpec rt Smc)
     (hSmc : Smc + 176 ≤ X.S) {σ1 : RtState} :
     ∀ n t, t + n = ntask X.cap → t < ntask X.cap → ∀ st, AtInl 212 t t k rt X σ1 st →
-      Eventually (Host.step) (AtDone k rt X σ1 X.sc.lines) st := by
+      Eventually (step1 Host.exe) (AtDone k rt X σ1 X.sc.lines) st := by
   intro n
   induction n with
   | zero => intro t hn ht; omega
@@ -773,7 +773,7 @@ theorem loop (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} 
 tasks in order, to `IN_TASK`'s clear (351). -/
 theorem inline_path (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpec rt Smc)
     (hSmc : Smc + 176 ≤ X.S) {σ1 : RtState} {st : MachineState} (hA : AtGo 176 k rt X σ1 st) :
-    Eventually (Host.step) (AtDone k rt X σ1 X.sc.lines) st := by
+    Eventually (step1 Host.exe) (AtDone k rt X σ1 X.sc.lines) st := by
   obtain ⟨hfb, h1, h2, hFmap, hFnw⟩ := h.geo hS
   set d := st.data.dmem with hd
   have hpool : ∀ q, PoolMem X.pool X.wp X.T X.m0.dmem q → d.get? q = X.m0.dmem.get? q :=

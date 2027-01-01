@@ -75,7 +75,7 @@ theorem cl_step (hr : r.Ok rt S) (hS : fsz ≤ S) {t : PNode} {hh : Nat} {D : Da
     {pre : List BTree.Step} {s : BTree.Step} {post : List BTree.Step} {j : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S cl (PCl rt r cj t hh D k pre s post j) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', r.At S cc (PCc rt r cj t hh D k pre s post j) g' st')
+    Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S cc (PCc rt r cj t hh D k pre s post j) g' st')
       st := by
   obtain ⟨live, hcs, hd1, hsp, hj, h75, h81⟩ := hA.p
   have hl := ProverAsm.Bus.X64.BTree.split_len hsp
@@ -119,7 +119,7 @@ theorem cc_step (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S)
     {hh : Nat} {D : DataMem} {k : Nat} {pre : List BTree.Step} {s : BTree.Step}
     {post : List BTree.Step} {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S cc (PCc rt r cj t hh D k pre s post j) g st) :
-    Eventually (Host.step) (fun st' => r.At S ca (PCa rt r cj t hh D k pre s post j) g st') st := by
+    Eventually (step1 Host.exe) (fun st' => r.At S ca (PCa rt r cj t hh D k pre s post j) g st') st := by
   obtain ⟨live, hcs, hd1, hsp, hj, h89, h88, h79, h81⟩ := hA.p
   have hl := ProverAsm.Bus.X64.BTree.split_len hsp
   have hj0 : j < (BTree.path progGeom t k).length := by omega
@@ -150,7 +150,7 @@ theorem ca_step (hr : r.Ok rt S) (hS : fsz ≤ S) {t : PNode} {hh : Nat} {D : Da
     {pre : List BTree.Step} {s : BTree.Step} {post : List BTree.Step} {j : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S ca (PCa rt r cj t hh D k pre s post j) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', r.At S cl (PCl rt r cj t hh D k pre s post (j + 1)) g' st') ∨
       (∃ g', r.At S (nx 0) (PNx rt r cj t hh D k pre s post 0) g' st') ∨
       (∃ g', r.At S nr (PNr rt r cj t hh D k pre s post) g' st')) st := by

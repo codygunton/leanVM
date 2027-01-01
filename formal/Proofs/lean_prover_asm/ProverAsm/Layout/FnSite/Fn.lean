@@ -157,7 +157,7 @@ theorem head_run (hC : C.Ok) (hp : Placed C.code k) (hpc : st.pc = Host.addrOf (
     (hfm : Mapped st.data.dmem F C.fsz) (hfn : NoWrap F C.fsz) (hi : WordAt st.data.dmem it 1 0)
         (ht : TopologyAt T st.data.dmem)
     (htn : NoWrap (addrOf topologyLabel) 20) (h01 : Apart F C.fsz it 1) (h02 : Apart F C.fsz (addrOf topologyLabel) 20)
-    (h12 : Apart it 1 (addrOf topologyLabel) 20) : Eventually (Host.step) (HeadEnd C k F it T st.data) st := by
+    (h12 : Apart it 1 (addrOf topologyLabel) 20) : Eventually (step1 Host.exe) (HeadEnd C k F it T st.data) st := by
   obtain ⟨perf, eff, hperf, heff, hTT, -⟩ := ProverX64V3Clmul.Runtime.TopologyAt.counts ht
   let env : Env := { Env.ofMachine st.data [(F, C.fsz), (it, 1), (addrOf topologyLabel, 20)] with roRegions := [2] }
   have hwf : env.WFRo := by
@@ -278,7 +278,7 @@ theorem head_run (hC : C.Ok) (hp : Placed C.code k) (hpc : st.pc = Host.addrOf (
 theorem inl_run (hC : C.Ok) (hp : Placed C.code k) (hpc : st.pc = Host.addrOf (k + C.inl)) (hrsp : rspOf st.data = F)
     (hdf : st.data.df = false)
     (hfm : Mapped st.data.dmem (F - 8#64) (8 + C.fsz)) (hfn : NoWrap (F - 8#64) (8 + C.fsz)) :
-    Eventually (Host.step) (InlEnd C k F st.data) st := by
+    Eventually (step1 Host.exe) (InlEnd C k F st.data) st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 8 + C.fsz)] (fun _ ↦ 0) (Host.addrOf (k + C.fin)).toBitVec
   have hb0 : env.regions[0]? = some (F - 8#64, 8 + C.fsz) := rfl
   have e8 : F - 8#64 + 8#64 = F := BitVec.sub_add_cancel _ _
@@ -360,7 +360,7 @@ structure ExitEnd (C : FnC) (F it : BitVec 64) (s0 : MachineData) (st : MachineS
 theorem exit_run (hC : C.Ok) (hp : Placed C.code k) (hpc : st.pc = Host.addrOf (k + C.fin)) (hrsp : rspOf st.data = F)
     (hrbp : reg st.data .rbp = it) (hdf : st.data.df = false) (hfm : Mapped st.data.dmem F C.fsz) (hfn : NoWrap F C.fsz)
     (hi : (st.data.dmem.get? it).isSome) (h01 : Apart F C.fsz it 1) :
-    Eventually (Host.step) (ExitEnd C F it st.data) st := by
+    Eventually (step1 Host.exe) (ExitEnd C F it st.data) st := by
   let env : Env := { Env.ofMachine st.data [(F, C.fsz), (it, 1)] with roRegions := [0] }
   have hb0 : env.regions[0]? = some (F, C.fsz) := rfl
   have hb1 : env.regions[1]? = some (it, 1) := rfl

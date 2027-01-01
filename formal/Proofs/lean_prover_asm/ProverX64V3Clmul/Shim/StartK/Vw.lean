@@ -128,7 +128,7 @@ theorem vw_call (h : SHyp c) {sym : Label} {al size : Nat} (hsz : 0 < size)
         d2.dmem.get? a = s.data.dmem.get? a) →
       VwOut al size (reg s1.data .rsi) d2.dmem (c.base + BitVec.ofNat 64 24) new →
       P' (gC σs res resM (A.envAt c.k g s.data) d2) d2) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c B P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2) s1 := by
   obtain ⟨hb1, hk1, hsame⟩ := leaf_base h h.got hrs hA hm hw hlim hb
   obtain ⟨hdf1, ⟨σ, hn, ht, hlv, hth⟩, hin, hhole1, hag1⟩ := hb1

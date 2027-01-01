@@ -54,7 +54,7 @@ theorem fold_step (hp : Placed code k0)
     (c : Ctx a s0 levels ba b claim m0 rate) {k : Nat} {s : TState} {w : WhirStateW}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + b1Offset))
     (hh : Head a s0 levels b claim m0 k s w st.data) :
-    Eventually (Host.step) (fun st' ↦ Goal a s0 levels b claim m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Goal a s0 levels b claim m0 st' ∨
       (st'.pc = Host.addrOf (k0 + b4Offset) ∧
         ∃ s' w' rs, Mid a s0 levels b claim m0 rate k s' w' rs st'.data)) st := by
   have hl := hh.loop

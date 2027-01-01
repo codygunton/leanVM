@@ -254,7 +254,7 @@ theorem drop_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
     (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
     (hb : LendOff σ S T pool wp cell sc msg (traceBlocks m.dmem (frameAt m 536)) m)
     (hl : LateIn S σ (traceBlocks m.dmem (frameAt m 536)) iv pi p len w m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧ ∃ σ1 m1 σ' pv,
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧ ∃ σ1 m1 σ' pv,
       rspOf m1 = rspOf m ∧ (∀ r, calleeSaved r = true → reg m1 r = reg m r) ∧
       proveCommitLoc.msg st.data = proveCommitLoc.msg m ∧
       (Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ' st.data ∧

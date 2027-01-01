@@ -248,7 +248,7 @@ pool's register and the buffer the model's `stepSums`; memory and the pool are a
 theorem AtOpen.sums (h : AtOpen k rt S T tbs off cell σ lines p wp F y o) (hp : Placed code k) {kT : Nat}
     (hpT : Placed OpenStepSumsClosure04.code kT) (hF : FoldsPlaced) (hd : ClaimDrains rt S cell off) (hS : stackRoom L2 rt.budget S) (hK : y.K = 2)
     (htr : OpenStepSumsClosure04.code[0]? = some (.label y.tramp)) :
-    Eventually (Host.step) (fun st ↦ AtStop st ∨ st.pc = Host.addrOf (k + 1091) ∧ reg st.data .rsp = F ∧ reg st.data .r15 = p ∧
+    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = Host.addrOf (k + 1091) ∧ reg st.data .rsp = F ∧ reg st.data .r15 = p ∧
       st.data.df = false ∧ (∃ j, Waited p j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (job y) 0 y.eff (LateFree σ wp T tbs) rt σ tbs off lines (view k S T p wp F σ.thr o.data)
         { view k S T p wp F σ.thr o.data with dmem := st.data.dmem } σ' lines') ∧

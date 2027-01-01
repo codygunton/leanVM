@@ -30,7 +30,7 @@ theorem to_cA (hp : Placed code k)
     (hSr : Sr + 8 ≤ S) (hDS : duplexStack + 8 ≤ S) (hmal : MallocSpec rt Sr) (hmc : MemcpySpec rt Sr)
     (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hidx : (Kraken.Labels.label! inTaskLd).toBitVec = tlsIndex) (hDup : DuplexSpec) :
-    Eventually (Host.step) (fun st => (∃ g, At2 k m0 8 (OutR S σ0 b point.length m0)
+    Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cA (PA rt σ0 sc m0 sHat point sponge) g st (rtRel σ0.own)) ∨ AtStop st)
       ⟨m0, Host.addrOf (k + c0.i)⟩ := by
   have hS : 8 ≤ S := by omega
@@ -43,7 +43,7 @@ theorem to_cA (hp : Placed code k)
   refine (cT_call hp h hSr hoff hmc hA3).bind fun st4 h4 => h4.elim (fun ⟨g4, hA4⟩ => ?_) fun hs => .done _ (.inr hs)
   have toJ : ∀ {g st}, At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cJ
       (PJ rt σ0 sc m0 sHat point) g st (rtRel σ0.own) →
-      Eventually (Host.step) (fun st => (∃ g, At2 k m0 8 (OutR S σ0 b point.length m0)
+      Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 8 (OutR S σ0 b point.length m0)
         (fun _ _ => False) cA (PA rt σ0 sc m0 sHat point sponge) g st (rtRel σ0.own)) ∨ AtStop st) st := fun hJ =>
     (cJ_call hp h hSr hoff hmc hJ).bind fun _ ⟨_, hK⟩ =>
     (cK_call hp h hSr hoff hmc hK).bind fun _ ⟨_, hB⟩ =>

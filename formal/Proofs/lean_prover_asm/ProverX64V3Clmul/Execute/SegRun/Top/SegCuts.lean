@@ -59,7 +59,7 @@ def JoinedCut [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n
     ∀ (s' w : WalkState GPow) (gs : List SegOut) (z : StackParts), RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w →
       (∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + walkFrame) P.Sd) →
-      Eventually (Host.step) (fun fin ↦ AllocAbort fin ∨ AtFinish c s t yp p n es ob gs z fin) st
+      Eventually (step1 Host.exe) (fun fin ↦ AllocAbort fin ∨ AtFinish c s t yp p n es ob gs z fin) st
 
 /-- **The call that goes on after a dispatch**: `c`, or, where the dispatch set the pool up, `c` from the setup's end on (`coldCtx`). -/
 def GoesOn [Host] (c : Ctx) (off : Nat) (c' : Ctx) : Prop :=
@@ -68,7 +68,7 @@ def GoesOn [Host] (c : Ctx) (off : Nat) (c' : Ctx) : Prop :=
 
 /-- **At the launch (2006)**, and from there on: the workers' join, with its own rest (`JoinedCut`), or a stop. -/
 def DispatchCuts [Host] (Stop : MachineState → Prop) (off : Nat) (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (st : MachineState) : Prop :=
-  AtLaunch c s t yp p n st ∧ Eventually (Host.step) (fun st' ↦ Stop st' ∨ ∃ c', GoesOn c off c' ∧ JoinedCut c' s t yp p n st') st
+  AtLaunch c s t yp p n st ∧ Eventually (step1 Host.exe) (fun st' ↦ Stop st' ∨ ∃ c', GoesOn c off c' ∧ JoinedCut c' s t yp p n st') st
 
 end
 
@@ -122,7 +122,7 @@ theorem cuts_of_launch (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupSt
 
 /-- **From the dispatch (1873) to the launch (2006), with the cuts after it**, or a failed allocation: for each pass that comes to the dispatch, and each stop set `J` of the claims (`hcl`). -/
 theorem cuts_of_ready_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : ∀ c', GoesOn c off c' → Prep.ClaimRuns J c' S) (h1 : ∀ st, J st → Stop st) (h2 : c.E.writes c.m0 (addrOf poolLabel) → ProverX64V3Clmul.DispKit.PoolEnds Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
-    (h : Face1873 c s st) : Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ ∃ t yp p n, DispatchCuts Stop off c s t yp p n st') st := by
+    (h : Face1873 c s st) : Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ t yp p n, DispatchCuts Stop off c s t yp p n st') st := by
   obtain ⟨t, yp, p, n, es, bl0, own0, σ0, tb, hR, hP⟩ := h
   have hL := L0.join.lib.layout
   refine (Prep.ready_toLaunch L0.join.lib.placed hL F.own L0.merge.alloc L0.merge.memcpy F.gpow hR hP).mono fun st1 h ↦ ?_
@@ -132,7 +132,7 @@ theorem cuts_of_ready_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : ∀
 
 /-- **From the dispatch (1873) to the launch (2006), with the cuts after it**, or a failed allocation: for each pass that comes to the dispatch. -/
 theorem cuts_of_ready (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : c.E.writes c.m0 (addrOf poolLabel) → ProverX64V3Clmul.DispKit.PoolEnds Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
-    (h : Face1873 c s st) : Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ ∃ t yp p n, DispatchCuts Stop off c s t yp p n st') st :=
+    (h : Face1873 c s st) : Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ t yp p n, DispatchCuts Stop off c s t yp p n st') st :=
   cuts_of_ready_at Prep.joinStop_ok (claims_wide F) h1 h2 L0 F hs h
 
 /-- **From `segments::run`'s entry to the launch of its first dispatch**, with the cuts after it (`DispatchCuts`); or to the epilogue, with no launch named before it; or to a failed
@@ -140,7 +140,7 @@ allocation. `herr`: the model's run gives no error. -/
 theorem segRun_cuts {S0 : Nat} (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : c.E.writes c.m0 (addrOf poolLabel) → ProverX64V3Clmul.DispKit.PoolEnds Stop c.rt tls off) (L : CallLib c tls cell off Sd) (F : LaunchLib c off S)
     (hpre : Leave.StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (hx : LoopBy c.x0) (hx' : ShortBy c.x0)
     (herr : ∀ e, ¬ c.Run' c.x0 (.error e)) :
-    Eventually (Host.step) (fun st ↦ AtRet c st ∨ AllocAbort st ∨ ∃ s t yp p n, LoopBy s ∧ DispatchCuts Stop off c s t yp p n st) ⟨c.m0, Host.addrOf c.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ AtRet c st ∨ AllocAbort st ∨ ∃ s t yp p n, LoopBy s ∧ DispatchCuts Stop off c s t yp p n st) ⟨c.m0, Host.addrOf c.k⟩ := by
   refine (segRun_all (G := (· = c)) (I := fun s ↦ LoopBy s ∧ ShortBy s) (Stop := fun st ↦ AllocAbort st ∨ ∃ s t yp p n, LoopBy s ∧ DispatchCuts Stop off c s t yp p n st)
     (fun h ↦ h ▸ L.join) ⟨fun {c' s st} hc' hs h ↦ ?_, fun {c' s st} hc' hs h ↦ ?_⟩ (fun _ ↦ bounds_keep) rfl hpre (fun h ↦ h ▸ L.merge.memcpy) (fun h ↦ h ▸ L.drop) hc hS
     L.finish.tls.symm hpool ⟨hx, hx'⟩).mono fun _ h ↦ h.imp_left fun ⟨_, e, h⟩ ↦ e ▸ h

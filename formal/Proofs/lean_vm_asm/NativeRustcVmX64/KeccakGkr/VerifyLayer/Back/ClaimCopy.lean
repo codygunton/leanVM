@@ -29,8 +29,8 @@ theorem claim_copy (hp : Placed code k) (h : VerifyLayerPre a s c m)
       EWAt d'.dmem (cA m) (newClaim ch pt lp t beta).value →
       BufEWAt d'.dmem (off (cA m) 24) 16 (keccakInstanceWeights ch).toList →
       FrSame m d₀.dmem d'.dmem 112 3808 →
-      Eventually (Host.step) R ⟨d', Host.addrOf (k + b76Offset)⟩) :
-    Eventually (Host.step) R ⟨d, Host.addrOf (k + b75Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b76Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b75Offset)⟩ := by
   have g := geo_of h
   let E := envB m d [(cA m, 1144), (gotAddr "memcpy", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + b75Offset + b75.length)).toBitVec

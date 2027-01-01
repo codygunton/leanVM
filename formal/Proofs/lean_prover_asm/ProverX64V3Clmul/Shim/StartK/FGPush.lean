@@ -152,7 +152,7 @@ theorem dh_pushed (h : SHyp c)
       (dh.envAt c.k g s.data) = false)
     (hpc : Stop.Ok (dh.envAt c.k g s.data) c.k s1
       (.call ProverX64V3Clmul.Isa.IsaRHintPushMut.entryLabel 403)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c pushed (PPushed c) (gC σDh1_pushed [] pushM (dh.envAt c.k g s.data) s2.data)
         s2) s1 := by
   obtain ⟨o, names, prog, m, lists, arms, rest, acc, orc, r, hR, hne, h60, h62, h77, hlt, h72, h73,
@@ -529,9 +529,9 @@ theorem dh_pushed (h : SHyp c)
 theorem dh_step (h : SHyp c) (hp : Placed code c.k)
     (hpush : PushMutSpecH ProverX64V3Clmul.Isa.IsaRHintPushMut.entryLabel 40 c.rt c.S)
     {Q : MachineState → Prop}
-    (kErr : ∀ g s, AtS c dhErr (PDhErr c) g s → Eventually (Host.step) Q s)
-    (kPushed : ∀ g s, AtS c pushed (PPushed c) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c dh (PDh c) g s → Eventually (Host.step) Q s := by
+    (kErr : ∀ g s, AtS c dhErr (PDhErr c) g s → Eventually (step1 Host.exe) Q s)
+    (kPushed : ∀ g s, AtS c pushed (PPushed c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c dh (PDh c) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   refine At2.walk hp hA wDh ⟨trivial, rfl, trivial⟩
     ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ kErr _ s1 (dh_dhErr h hA hm hc.1 hpc),

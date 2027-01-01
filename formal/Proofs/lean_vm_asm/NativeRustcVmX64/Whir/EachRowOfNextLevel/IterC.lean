@@ -56,8 +56,8 @@ theorem fold_leaf (hp : Placed code k) (c : Ctx a q rows m0)
     (pos : j < (qsOf m0).size)
     (run : remaining rows m0 0 (0, 1) = remaining rows m0 (j + 1) (rowStep m0 acc ws))
     (cont : ∀ d', AtFold rows m0 j d' acc ws →
-      Eventually (Host.step) (Done rows m0) ⟨d', Host.addrOf (k + b7Offset)⟩) :
-    Eventually (Host.step) (Done rows m0) ⟨d, Host.addrOf (k + b5Offset)⟩ := by
+      Eventually (step1 Host.exe) (Done rows m0) ⟨d', Host.addrOf (k + b7Offset)⟩) :
+    Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b5Offset)⟩ := by
   have wf := read_frame c fr (Host.addrOf (k + b5Offset + b5.length)).toBitVec
   refine exec_then (infix_of b5_in_code (by simp [b5]) hp) exit_b5 wf (fun _ _ ↦ rfl)
     (match_body fr _) fun st hm pc ↦ ?_

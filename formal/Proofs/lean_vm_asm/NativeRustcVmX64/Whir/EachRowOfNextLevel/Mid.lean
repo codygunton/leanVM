@@ -42,8 +42,8 @@ theorem read_leaf (hp : Placed code k) (c : Ctx a q rows m0)
       reg d' .r12 = loc m0 1664 → (reg d' .rdx).toNat = ws.size →
       NativeRustcVm.WordsAt d'.dmem (loc m0 1664) ws.toList → ws.size ≤ maxLeafWords →
       remaining rows m0 0 (0, 1) = remaining rows m0 (j + 1) (rowStep m0 acc ws) →
-      Eventually (Host.step) (Done rows m0) ⟨d', Host.addrOf (k + b5Offset)⟩) :
-    Eventually (Host.step) (Done rows m0) ⟨d, Host.addrOf (k + b3Offset)⟩ := by
+      Eventually (step1 Host.exe) (Done rows m0) ⟨d', Host.addrOf (k + b5Offset)⟩) :
+    Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b3Offset)⟩ := by
   let adr := off (reg m0 .rsi) (8 * j)
   let ret := (Host.addrOf (k + b3Offset + b3.length)).toBitVec
   let env := envNoArgs m0 d [(adr, 8)] ret

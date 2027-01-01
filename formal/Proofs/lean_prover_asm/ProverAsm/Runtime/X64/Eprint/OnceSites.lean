@@ -62,7 +62,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {tb q n : BitVec 64} {st
 `__eprint` in `EprintPre`, the message at `112` from RSP. -/
 theorem once_prof_call (hp : NativeRustcX64.Placed code k) (hpc : st.pc = Host.addrOf (k + 1721)) (h : Site rt S σ tb 128 st.data)
     (hT : ConstAt σ S 128 tb st.data (addrOf profLabel) (fmtTemplate profPieces)) (hX : TextObj σ S 128 tb st.data 112 1 8 (reg st.data .rbx) q n) :
-    Eventually (Host.step) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = Host.addrOf (k + 1727) ∧
+    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = Host.addrOf (k + 1727) ∧
       rspOf st1.data = rspOf st.data - 8#64 ∧
       EprintPre rt S σ tb (message (addrOf profLabel) (rspOf st.data + BitVec.ofNat 64 112) profPieces [stringArg (reg st.data .rbx) q n]) st1.data) st :=
   site_call (ws := [(.reg .rbx, stringFmtLabel)]) hp wProf hpc h (by decide) rfl (by decide +kernel)
@@ -82,7 +82,7 @@ theorem once_cycles_call (hp : NativeRustcX64.Placed code k) (hpc : st.pc = Host
     (hT : ConstAt σ S 224 tb st.data (addrOf cyclesLabel) (fmtTemplate cyclesPieces))
     (ha : WordAt st.data.dmem (rspOf st.data + BitVec.ofNat 64 88) 8 q.toNat) (hn : WordAt st.data.dmem (rspOf st.data + BitVec.ofNat 64 96) 8 n.toNat)
     (hb : TextBuf σ S 224 tb st.data 208 1 q n) :
-    Eventually (Host.step) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = Host.addrOf (k + 2020) ∧
+    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = Host.addrOf (k + 2020) ∧
       rspOf st1.data = rspOf st.data - 8#64 ∧
       EprintPre rt S σ tb (message (addrOf cyclesLabel) (rspOf st.data + BitVec.ofNat 64 208) cyclesPieces
         [stringArg (rspOf st.data + BitVec.ofNat 64 80) q n]) st1.data) st :=
@@ -106,7 +106,7 @@ theorem once_prof_message (K : EprintEnv rt Comes R.Lowers S S0 S1 Sa tb e ke kf
     (hd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtString.code kd) (hp : NativeRustcX64.Placed code k) (hpc : st.pc = Host.addrOf (k + 1721))
     (h : Site rt S σ tb 128 st.data) (hT : ConstAt σ S 128 tb st.data (addrOf profLabel) (fmtTemplate profPieces))
     (hX : TextObj σ S 128 tb st.data 112 1 8 (reg st.data .rbx) q n) :
-    Eventually (Host.step) (CallBack rt S σ tb e (Host.addrOf (k + 1727)) (rspOf st.data - 8#64)) st :=
+    Eventually (step1 Host.exe) (CallBack rt S σ tb e (Host.addrOf (k + 1727)) (rspOf st.data - 8#64)) st :=
   site_message K (h.shape (by decide) (by decide) (by decide) (by simp [fmtArgCount, profPieces])) (fun x hx ↦ by
     obtain rfl := List.mem_singleton.mp hx
     exact string_argOk K.calls K.writer hg K.stack1 _ _ _ hd) (once_prof_call hp hpc h hT hX)
@@ -117,7 +117,7 @@ theorem once_cycles_message (K : EprintEnv rt Comes R.Lowers S S0 S1 Sa tb e ke 
     (h : Site rt S σ tb 224 st.data) (hT : ConstAt σ S 224 tb st.data (addrOf cyclesLabel) (fmtTemplate cyclesPieces))
     (ha : WordAt st.data.dmem (rspOf st.data + BitVec.ofNat 64 88) 8 q.toNat) (hn : WordAt st.data.dmem (rspOf st.data + BitVec.ofNat 64 96) 8 n.toNat)
     (hb : TextBuf σ S 224 tb st.data 208 1 q n) :
-    Eventually (Host.step) (CallBack rt S σ tb e (Host.addrOf (k + 2020)) (rspOf st.data - 8#64)) st :=
+    Eventually (step1 Host.exe) (CallBack rt S σ tb e (Host.addrOf (k + 2020)) (rspOf st.data - 8#64)) st :=
   site_message K (h.shape (by decide) (by decide) (by decide) (by simp [fmtArgCount, cyclesPieces])) (fun x hx ↦ by
     obtain rfl := List.mem_singleton.mp hx
     exact string_argOk K.calls K.writer hg K.stack1 _ _ _ hd) (once_cycles_call hp hpc h hT ha hn hb)

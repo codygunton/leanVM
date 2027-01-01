@@ -58,8 +58,8 @@ theorem cN_step (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → Bi
     (hA : At2 k m0 8 Out H cN P g st (rtRel σ0.own)) {R : MachineState → Prop}
     (hstd : ∀ st1 : MachineState, Match (cN.envAt k g st.data) wN.S0 st1.data →
       st1.pc = Kraken.Labels.label! standardLabel → retOf st1.data = Host.addrOf (k + 3317) →
-      Eventually (Host.step) R st1) :
-    Eventually (Host.step) R st :=
+      Eventually (step1 Host.exe) R st1) :
+    Eventually (step1 Host.exe) R st :=
   At2.walk (cuts := cuts) (jt := jt) hp hA wN ⟨rfl, trivial⟩
     ⟨fun s h => hstd s h.1 h.2.2.1 h.2.2.2, trivial⟩
 
@@ -72,7 +72,7 @@ theorem std_call {rt' : Runtime} (hw : Weaker rt rt') {F : Prop}
       (rtRel σ0.own))
     (hm : Match (cN.envAt k g st.data) wN.S0 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! standardLabel) (hret : retOf st1.data = Host.addrOf (k + 3317)) :
-    Eventually (Host.step) (fun st2 => At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cS
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cS
       (PS rt' σ0 T pool wp cell sc lanes m0) (gC [] [] [] (cN.envAt k g st.data) st2.data) st2 (rtRel σ0.own) ∨
         KeepStop F m0 st2) st1 := by
   obtain ⟨hdf, hG, σ, hrt, np, up, ups, hb⟩ := hA.p

@@ -51,8 +51,8 @@ theorem main_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
     (hSd : Sd + 688 ≤ S) (hbc : BytecodeTo Stp rt Sr) (hSb : bytecodeStack Sr 0 + 688 ≤ S)
     (hmc : MemoryColsTo Stp rt Sr) (hSm : memoryColsStack Sr 0 + 688 ≤ S)
     (hk : ∀ st g, AtA k S σ0 m0 c8 (Held rt σ0 m0 688 (GA 15) (rC8 (reg m0 .rsi).toNat) []) g st →
-      Eventually (Host.step) (Done Stp rt S σ0 mul m0) st) :
-    Eventually (Host.step) (Done Stp rt S σ0 mul m0) ⟨m0, Host.addrOf k⟩ := by
+      Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st) :
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) ⟨m0, Host.addrOf k⟩ := by
   refine Eventually.bind (entry_step (by assumption) (by assumption) (by assumption) (by assumption)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
   refine Eventually.bind (c1_step (by assumption) (by assumption) (by assumption) (by assumption)
@@ -209,9 +209,9 @@ theorem add_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
     (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hadd : FormAddTo Stp rt Sr) (hSa : formAddStack Sr + 688 ≤ S)
     {op : Nat}
     (hk : ∀ st g, AtA k S σ0 m0 t0 (Held rt σ0 m0 688 (GA 15) (rL op [(40, sumL 0), (64, sumL 1), (88, sumL 2)]) [])
-      g st → Eventually (Host.step) (Done Stp rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
+      g st → Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 b0 (Held rt σ0 m0 688 (GA 15) (rC8 op) []) g st) :
-    Eventually (Host.step) (Done Stp rt S σ0 mul m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st := by
   refine Eventually.bind (b0_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
@@ -333,9 +333,9 @@ theorem lane0_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS
     (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hads : AddScaledTo Stp rt Sr)
     (hSs : addScaledStack Sr + 688 ≤ S) (hfree : FreeSpec rt Sr) {op : Nat}
     (hk : ∀ st g, AtA k S σ0 m0 (lh 1) (Held rt σ0 m0 688 (GA 15) (rK op [(144, pS 0 3)]) []) g st →
-      Eventually (Host.step) (Done Stp rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
+      Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 (lh 0) (Held rt σ0 m0 688 (GA 15) (rC8 op) []) g st) :
-    Eventually (Host.step) (Done Stp rt S σ0 mul m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st := by
   refine Eventually.bind (lh0_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
@@ -417,9 +417,9 @@ theorem lane1_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS
     (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hads : AddScaledTo Stp rt Sr)
     (hSs : addScaledStack Sr + 688 ≤ S) (hfree : FreeSpec rt Sr) {op : Nat}
     (hk : ∀ st g, AtA k S σ0 m0 (lh 2) (Held rt σ0 m0 688 (GA 15) (rK op [(144, pS 0 3), (168, pS 1 5)]) []) g st →
-      Eventually (Host.step) (Done Stp rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
+      Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 (lh 1) (Held rt σ0 m0 688 (GA 15) (rK op [(144, pS 0 3)]) []) g st) :
-    Eventually (Host.step) (Done Stp rt S σ0 mul m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st := by
   refine Eventually.bind (lh1_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
@@ -549,9 +549,9 @@ theorem lane2_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS
     (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (hads : AddScaledTo Stp rt Sr)
     (hSs : addScaledStack Sr + 688 ≤ S) (hfree : FreeSpec rt Sr) {op : Nat}
     (hk : ∀ st g, AtA k S σ0 m0 t0 (Held rt σ0 m0 688 (GA 15) (rK op [(40, pS 0 3), (64, pS 1 5), (88, pS 2 4)]) [])
-      g st → Eventually (Host.step) (Done Stp rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
+      g st → Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 (lh 2) (Held rt σ0 m0 688 (GA 15) (rK op [(144, pS 0 3), (168, pS 1 5)]) []) g st) :
-    Eventually (Host.step) (Done Stp rt S σ0 mul m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st := by
   refine Eventually.bind (lh2_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx
@@ -658,7 +658,7 @@ theorem tail_run (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
     {Sx : Nat} (hdrop : DropFormsSpec rt Sx) (hSx : Sx + 688 ≤ S) {op : Nat} {vs : Vector FormRs 3}
     (hres : flT op vs = flushesArithRs (reg m0 .rsi).toNat mul) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 t0 (Held rt σ0 m0 688 (GA 15) (rT op vs) []) g st) :
-    Eventually (Host.step) (Done Stp rt S σ0 mul m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 mul m0) st := by
   refine Eventually.bind (t0_step (by assumption) (by assumption) (by assumption) (by assumption)
       (hA.reP hA.p)) fun st hx => ?_
   obtain ⟨g, hA⟩ := hx

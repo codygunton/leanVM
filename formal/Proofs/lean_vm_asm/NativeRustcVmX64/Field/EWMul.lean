@@ -145,7 +145,7 @@ private theorem callClmul (hc : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.C
       reg t.data .rax = (clmul x y).1 → reg t.data .rdx = (clmul x y).2 →
       Saved st.data t.data →
       (∀ xs, Spills m0 st.data xs → (∀ o ∈ xs.map Prod.fst, 8 ≤ o ∧ o + 8 ≤ 128) →
-        Spills m0 t.data xs) → Eventually (Host.step) R t) : Eventually (Host.step) R st := by
+        Spills m0 t.data xs) → Eventually (step1 Host.exe) R t) : Eventually (step1 Host.exe) R st := by
   refine hf.invoke g hpc (C := clmulStack) (by decide) hc (fun _ _ h ↦ h.2.2) fun t hnext hq hF ↦ ?_
   refine cont t hnext hF ?_ ?_ hq.2.2.2 (fun xs hs hk ↦ Spills.call g hf hq.2.2.1 hs hk)
   · rw [hq.1, hx, hy]

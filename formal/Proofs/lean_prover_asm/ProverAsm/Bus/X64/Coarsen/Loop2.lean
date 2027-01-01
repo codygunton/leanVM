@@ -102,7 +102,7 @@ theorem l2_facts (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {g : Nat �
 theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 true rt Sr) (hSr : Sr + 96 ≤ S)
     (hpre : CoarsenPre rt S σ0 ones m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l2 (PL2 rt σ0 m0 ones) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h2 (PH2 rt σ0 m0 ones) g' st' (rtRel σ0.own) ∧
         jOf m0 g' = jOf m0 g + 1) ∨
       (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) t (PT rt σ0 m0 ones) g' st' (rtRel σ0.own) ∧

@@ -63,8 +63,8 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
     (H : AtC247 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines table point m0 σc Lc p buf st)
     (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop}
     (cont : ∀ σc' st', AtC261 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines table point m0 σc' Lc
-      p st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      p st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hP := hpre.parts
   have hd0 := hP.dispAt
   have hpre0 := hpre

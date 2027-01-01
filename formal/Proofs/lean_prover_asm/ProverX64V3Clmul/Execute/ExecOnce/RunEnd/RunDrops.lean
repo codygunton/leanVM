@@ -261,20 +261,20 @@ theorem end_run (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff c
     {rh : List RowsHdr} {hm : MemHdrs} {y : ProverAsm.Model.Execute.Mem ProverAsm.Model.Hints.GPow}
     (hE : EndRun c g0 d1 rh hm y) {n0 : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtX k c X c1273 (PX c X R Lr g0 d1 (runBlk g0 n0 rh hm y bl')) g st) :
-    Eventually (Host.step) (fun st' ↦ AtX k c X c3005 (PX c X R Lr g0 d1 bl') g st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtX k c X c3005 (PX c X R Lr g0 d1 bl') g st') st := by
   obtain ⟨a1, a2, a3, a4, a5, a6, -, -⟩ := dropA_run
   obtain ⟨w1, w2, w3, w4, -, w6, w7, -⟩ := lim_drops
   -- `bytecode_count`'s buffer
   have s1 := vec_step he hl hX hfree a1 (a2.to rfl) (z := 182) (q := 183) hA (cnd := capZero 182)
     capZero_eval ok_c1273 ⟨w1, w2⟩ call_c1273_1
-  have e1 : Eventually (Host.step) (fun st' ↦
+  have e1 : Eventually (step1 Host.exe) (fun st' ↦
       AtX k c X c1279 (PX c X R Lr g0 d1 (rowSetDrop rh ++ (hm.blocks y ++ bl'))) g st') st :=
     At2.walk hp hA wv1273 ⟨trivial, rfl, trivial⟩
       ⟨fun st' ⟨hm', hc, hpc⟩ ↦ .done _ (s1.1 st' hm' hc.1 hpc),
         fun st1 ⟨hm', hc, hpc⟩ ↦ s1.2 st1 hm' hc.1 hpc, trivial⟩
   refine e1.bind fun st2 hA2 ↦ ?_
   -- the `RowSet`
-  have e2 : Eventually (Host.step) (fun st' ↦
+  have e2 : Eventually (step1 Host.exe) (fun st' ↦
       AtX k c X c1283 (PX c X R Lr g0 d1 (hm.blocks y ++ bl')) g st') st2 := by
     refine At2.walk hp hA2 wv1279 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm', _, hpc⟩ ↦ ?_, trivial⟩
     have hP1 := PX.leaf he hX a2 hA2 hm' w3
@@ -295,14 +295,14 @@ theorem end_run (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff c
   have hP3 : PX c X R Lr g0 d1 (hm.blocks y ++ bl') g st3.data := hA3.p
   have hle : profLe.eval (c1283.envAt k g st3.data) = true :=
     profLe_none ((congrArg BitVec.toNat (hP3.ghosts 185 (by decide))).trans hE.prof)
-  have e3 : Eventually (Host.step) (fun st' ↦
+  have e3 : Eventually (step1 Host.exe) (fun st' ↦
       AtX k c X c1287 (PX c X R Lr g0 d1 (hm.blocks y ++ bl')) g st') st3 :=
     At2.walk hp hA3 wv1283 ⟨trivial, rfl, trivial⟩
       ⟨fun st' ⟨hm', _, hpc⟩ ↦ .done _ (drop_edge he hX a3 (a4.to rfl) hA3 hm' hpc ok_c1283.1 w4),
         fun _ ⟨_, hc, _⟩ ↦ absurd (hle.symm.trans hc.1) (by decide), trivial⟩
   refine e3.bind fun st4 hA4 ↦ ?_
   -- the `Mem`
-  have e4 : Eventually (Host.step) (fun st' ↦
+  have e4 : Eventually (step1 Host.exe) (fun st' ↦
       AtX k c X c1290 (PX c X R Lr g0 d1 bl') g st') st4 := by
     refine At2.walk hp hA4 wv1287 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm', _, hpc⟩ ↦ ?_, trivial⟩
     have hP1 := PX.leaf he hX a4 hA4 hm' w6

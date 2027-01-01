@@ -95,7 +95,7 @@ theorem absorb_exit_w (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np 
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
       (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0
         (rtRel σ0.own)) :
-    Eventually (Host.step) (AbsorbRetW rt S σ0 st np up ups fp m0 s0) s0 := by
+    Eventually (step1 Host.exe) (AbsorbRetW rt S σ0 st np up ups fp m0 s0) s0 := by
   have hrt := apre_rt h
   obtain ⟨-, -, hdf, -, -, hon, -, -⟩ := hA.p
   obtain ⟨σ, ⟨f, nf⟩, hσ0, hkl, hol0, -, -, hnone, hsome⟩ := id hon
@@ -143,7 +143,7 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
       (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0
         (rtRel σ0.own)) :
-    Eventually (Host.step) (fun s => s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
       AbsorbPost rt S lanes σ0 st np up ups fp done first xs m0 s.data) s0 := by
   obtain ⟨hd, h24f, -, hsh, hbl, hon, hkx, hB⟩ := hA.p
   obtain ⟨hpow, -, -, -, h24⟩ := id hbl

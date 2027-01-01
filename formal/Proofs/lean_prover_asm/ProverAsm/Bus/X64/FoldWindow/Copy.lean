@@ -224,7 +224,7 @@ theorem notCh (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {g : Nat
 theorem c328_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     (hcpy : MemcpySpec rt Sm) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c328 (fun g d => Bs S n m0 g d ∧ Q328 n identity values r base m0 g d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH c348 (fun g d => Bs S n m0 g d ∧ Q348 n identity values r base m0 g d) g' st' ∧
       g' 33 = g 33) st := by
   obtain ⟨hB, k0, hq⟩ := hA.p

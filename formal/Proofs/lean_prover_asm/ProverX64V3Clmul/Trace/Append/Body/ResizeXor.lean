@@ -157,7 +157,7 @@ theorem xmal_step {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 : Nat} (hp
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts xorTab X) {j : Nat} {st : MachineState}
     (h : XMLoop k rt S m0 K X j st) :
-    Eventually (Host.step) (fun st' ↦ (if j + 1 = chunksOf X.E then XTest k rt S m0 K X st'
+    Eventually (step1 Host.exe) (fun st' ↦ (if j + 1 = chunksOf X.E then XTest k rt S m0 K X st'
       else XMLoop k rt S m0 K X (j + 1) st') ∨ Stp st') st :=
   (mal_step_gen (Stp := Stp) (i0 := 24) (i1 := 27) (iL := 44) hp hp1 wXMal (by decide +kernel) wXMalPost (xmal_post wXMalPost) wXFail rfl
     (by decide) (by decide) hmal hy hx h rfl).mono fun _ h' ↦ h'.imp_left And.left
@@ -167,7 +167,7 @@ theorem xmal_loop {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 : Nat} (hp
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts xorTab X) :
     ∀ n j, chunksOf X.E - j = n → ∀ st, XMLoop k rt S m0 K X j st →
-      Eventually (Host.step) (fun st' ↦ XTest k rt S m0 K X st' ∨ Stp st') st :=
+      Eventually (step1 Host.exe) (fun st' ↦ XTest k rt S m0 K X st' ∨ Stp st') st :=
   fun n j hn st h ↦ (mal_loop_gen (Stp := Stp) (i0 := 24) (i1 := 27) (iL := 44) hp hp1 wXMal (by decide +kernel) wXMalPost (xmal_post wXMalPost)
     wXFail rfl (by decide) (by decide) hmal hy hx n j hn st h rfl).mono fun _ h' ↦ h'.imp_left And.left
 
@@ -176,7 +176,7 @@ its GOT slot. -/
 theorem xr72_spec {k : Nat} (hp : Placed xorTab.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts xorTab X) {st : MachineState}
     (h : XR72 k rt S m0 K X st) :
-    Eventually (Host.step) (XMLoop k rt S m0 K X X.c0) st := by
+    Eventually (step1 Host.exe) (XMLoop k rt S m0 K X X.c0) st := by
   obtain ⟨hpc, hlt, σ, hc, hs, hrsp, hdf, hrbx, hr12, hr15⟩ := h
   have hF := hy.frame
   have hgm := hs.rs.rt.2.2.1 "malloc" (by simp [runtimeSyms])
@@ -240,7 +240,7 @@ allocation loop's setup; more and no room, to the reserve; as many, the length s
 theorem xrsz_head {k : Nat} (hp : Placed xorTab.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts xorTab X)
     (hi : RInit rt S m0 K X X.d0) {st : MachineState} (h : RStart k X st) :
-    Eventually (Host.step) (fun st' ↦ XR72 k rt S m0 K X st' ∨ XRsv X st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ XR72 k rt S m0 K X st' ∨ XRsv X st' ∨
       XTest k rt S m0 K X st') st := by
   obtain ⟨hpc, hrsp, hdf, hd0⟩ := h
   have hF := hy.frame
@@ -403,7 +403,7 @@ theorem xrsv_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k2 : Nat} (hp
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts xorTab X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : XRsv X st) :
-    Eventually (Host.step) (fun st' ↦ XR72 k rt S m0 K X st' ∨ Stp st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ XR72 k rt S m0 K X st' ∨ Stp st') st := by
   obtain ⟨hpc, hlt, hrsp, hdf, hd0, hrbx, hr12, hr15⟩ := h
   have hroom := hlt
   replace hlt : X.c0 < chunksOf X.E := Nat.lt_of_le_of_lt hi.c0cap hlt
@@ -544,7 +544,7 @@ theorem xrsv_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k2 : Nat} (hp
 theorem xtest_spec {k : Nat} (hp : Placed xorTab.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {st : MachineState}
     (h : XTest k rt S m0 K X st) :
-    Eventually (Host.step) (XRszEnd k rt S m0 K X) st := by
+    Eventually (step1 Host.exe) (XRszEnd k rt S m0 K X) st := by
   obtain ⟨hpc, σ, hc, cp, hs, hrsp, hdf, hrbp, hr13⟩ := h
   have hF := hy.frame
   have hC64 : chunksOf X.E < 2 ^ 64 := by have := hs.capC; have := hc.cap.isLt; omega
@@ -584,7 +584,7 @@ theorem xtest_spec {k : Nat} (hp : Placed xorTab.seg k) {rt : Runtime} {S : Nat}
 theorem xr72_done {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 : Nat} (hp : Placed xorTab.seg k) (hp1 : Placed xorTab.fail k1) {rt : Runtime}
     {S : Nat} (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts xorTab X) {st : MachineState} (h : XR72 k rt S m0 K X st) :
-    Eventually (Host.step) (fun st' ↦ XTest k rt S m0 K X st' ∨ Stp st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ XTest k rt S m0 K X st' ∨ Stp st') st :=
   Eventually.bind (xr72_spec hp hy hx h) fun st1 h1 ↦ xmal_loop (Stp := Stp) hp hp1 hmal hy hx _ X.c0 rfl st1 h1
 
 /-- **The `XOR` table's chunks resized**, from the tasks' end (`.LBB507_9`, `RStart`): to `XRszEnd`, or to a stop entry (an
@@ -594,9 +594,9 @@ theorem xresize_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 k2 : Na
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts xorTab X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (Host.step) (fun st' ↦ XRszEnd k rt S m0 K X st' ∨ Stp st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ XRszEnd k rt S m0 K X st' ∨ Stp st') st := by
   have test : ∀ st', (XTest k rt S m0 K X st' ∨ Stp st') →
-      Eventually (Host.step) (fun st' ↦ XRszEnd k rt S m0 K X st' ∨ Stp st') st' := fun st' h' ↦
+      Eventually (step1 Host.exe) (fun st' ↦ XRszEnd k rt S m0 K X st' ∨ Stp st') st' := fun st' h' ↦
     h'.elim (fun h ↦ Eventually.mono (xtest_spec hp hy h) fun _ ↦ .inl) fun h ↦ .done _ (.inr h)
   refine Eventually.bind (xrsz_head hp hy hx hi h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1 | h1

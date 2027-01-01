@@ -189,8 +189,8 @@ theorem cell_read {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     (hnext : two = true → ∀ st' : MachineState, st'.pc = Host.addrOf (k + 5190) →
       ModeRun c s0 L m0 o1 a2 a3 s st'.data → CellRegs c a2 a3 st'.data →
       reg st'.data .rax = BitVec.ofNat 64 s.mem.used → (s.mem.cells a).state ≠ .written →
-      b < s.mem.used → Eventually (Host.step) (ModesPost c k s0 L m0 o1 .cell a2 a3 x) st') :
-    Eventually (Host.step) (ModesPost c k s0 L m0 o1 .cell a2 a3 x) st := by
+      b < s.mem.used → Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 .cell a2 a3 x) st') :
+    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 .cell a2 a3 x) st := by
   have hon := H.run.on
   have hnw := hon.frame_noWrap
   have E := hon.cellEnv hlt 0

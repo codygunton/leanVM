@@ -304,7 +304,7 @@ theorem AtS.call (C : Ctx rt S fsz rsz σ0 ro m0) (hA : AtS k rt S fsz rsz σ0 m
     (hm : Match (A.envAt k g st.data) Sy st1.data) {l : Label}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i)) {Stp : MachineState → Prop}
     {Pre : RtState → MachineData → Prop} {Post : RtState → MachineData → MachineData → Prop}
-    (hspec : ∀ σ m, Pre σ m → Eventually (Host.step) (fun st ↦
+    (hspec : ∀ σ m, Pre σ m → Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post σ m st.data) ∨ Stp st) ⟨m, Kraken.label! l⟩)
     {res : List (Reg64 × Nat)} (hok : callOk2 σs res [] A B B.rs.length Sy lim [] [] = true)
     (hck : callCk fsz rsz A B Sy lim = true) (hSc : Sc + fsz ≤ S)
@@ -316,7 +316,7 @@ theorem AtS.call (C : Ctx rt S fsz rsz σ0 ro m0) (hA : AtS k rt S fsz rsz σ0 m
           (∀ a, InRegions (bl g) a → d2.dmem.get? a = st.data.dmem.get? a) →
           bl' (gC σs res [] (A.envAt k g st.data) d2) = came ++ bl g ∧
           Tgt k S rsz σ0 m0 B (gC σs res [] (A.envAt k g st.data) d2) (came ++ bl g) P' d2)) :
-    Eventually (Host.step) (fun st2 ↦ (∃ g', AtS k rt S fsz rsz σ0 m0 B bl' P' g' st2) ∨ Stp st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtS k rt S fsz rsz σ0 m0 B bl' P' g' st2) ∨ Stp st2) st1 := by
   simp only [callCk, Bool.and_eq_true, decide_eq_true_eq] at hck
   obtain ⟨⟨⟨hck, hl2⟩, hrsp⟩, h8⟩ := hck
   simp only [edgeCk, Bool.and_eq_true] at hck
@@ -428,7 +428,7 @@ theorem AtS.malloc (C : Ctx rt S fsz rsz σ0 ro m0) (hA : AtS k rt S fsz rsz σ0
       Held rt S rsz σ0 m0 (mal (g' j) sz ++ bl g) σ2 d2 → (g' j ≠ 0 → (g' j).toNat % 8 = 0) →
       (∀ a, InRegions (bl g) a → d2.dmem.get? a = st.data.dmem.get? a) →
       bl' g' = mal (g' j) sz ++ bl g ∧ Tgt k S rsz σ0 m0 B g' (mal (g' j) sz ++ bl g) P' d2) :
-    Eventually (Host.step) (fun st2 ↦ ∃ g', AtS k rt S fsz rsz σ0 m0 B bl' P' g' st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtS k rt S fsz rsz σ0 m0 B bl' P' g' st2) st1 := by
   refine (AtS.call (Stp := fun _ ↦ False) (Pre := fun σ m ↦ RtPre rt Sc σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
     (Post := fun σ m m' ↦ (∃ σ', Allocated rt Sc σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) C hA hm hpc

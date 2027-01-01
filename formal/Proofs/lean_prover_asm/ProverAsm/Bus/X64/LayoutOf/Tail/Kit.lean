@@ -145,7 +145,7 @@ theorem _root_.ProverAsm.Bus.X64.LayoutOf.Fn.AtO.callH (C : z.Ok) {bl0 : List Bl
       (∀ a, InRegions rest a → d2.dmem.get? a = st1.data.dmem.get? a) → (∀ a, InRegions came a → ¬ InRegions rest a) →
         ∀ d' : DataMem, (∀ a, InRegions (came ++ rest) a → ¬ InRegions (blks nb A g) a → d'.get? a = d2.dmem.get? a) →
           P' came (gC σs res resM (A.envAt k g st.data) d2) d') :
-    Eventually (Host.step) (fun st2 ↦ (∃ came g', AtO z k nb wr B (fun _ ↦ came ++ rest) (P' came) g' st2) ∨
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ came g', AtO z k nb wr B (fun _ ↦ came ++ rest) (P' came) g' st2) ∨
       Stp st2) st1 := by
   refine AtO.callT C hA hm hpc hspec hok hck hSc hrest (bl' := fun came _ ↦ came ++ rest) (P' := P') (fun σ H _ hsp ↦
     ⟨H.callOk C hsp hSc hbl (hob σ H hsp) hap, hPre σ H hsp⟩) fun σ d2 H hsp ⟨σ2, came, E, hq⟩ ↦ ?_
@@ -182,7 +182,7 @@ theorem _root_.ProverAsm.Bus.X64.LayoutOf.Fn.AtO.callK (C : z.Ok) {bl0 : List Bl
       (∀ a, InRegions rest a → d2.dmem.get? a = st1.data.dmem.get? a) → (∀ a, InRegions came a → ¬ InRegions rest a) →
         ∀ d' : DataMem, (∀ a, InRegions (came ++ rest) a → ¬ InRegions (blks nb A g) a → d'.get? a = d2.dmem.get? a) →
           P' came (gC σs res resM (A.envAt k g st.data) d2) d') :
-    Eventually (Host.step) (fun st2 ↦ (∃ came g', AtO z k nb wr B (fun _ ↦ came ++ rest) (P' came) g' st2) ∨
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ came g', AtO z k nb wr B (fun _ ↦ came ++ rest) (P' came) g' st2) ∨
       Stp st2) st1 :=
   AtO.callH C hA hm hpc hspec hok hck hSc hbl hrest (fun _ _ ↦ hob) hap hwo hcl hPre hPost
 

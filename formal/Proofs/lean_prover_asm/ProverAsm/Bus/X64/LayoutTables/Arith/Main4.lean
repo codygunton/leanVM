@@ -92,7 +92,7 @@ theorem mc_args (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {A : Cut2
 theorem c6_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {op : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 c6 (Held rt σ0 m0 688 (GA 15) (rC6 op) []) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtA k S σ0 m0 p12 (HMal rt σ0 m0 688 (GA 15) (rC6 op) [] 50 16) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wC6 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := c6_regs
@@ -106,7 +106,7 @@ theorem c6_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 theorem p12_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {op : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 p12 (HMal rt σ0 m0 688 (GA 15) (rC6 op) [] 50 16) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n12
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n12
       (Held rt σ0 m0 688 (GA 15) (rC6 op) [(g' 50, 16)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP12 ⟨rfl, trivial, trivial⟩
@@ -125,7 +125,7 @@ theorem p12_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
 theorem n12_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {op : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 n12 (Held rt σ0 m0 688 (GA 15) (rC6 op) [(g 50, 16)]) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtA k S σ0 m0 p13
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtA k S σ0 m0 p13
       (fun g d => HMal rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOa) (max cFp cOa) g) (rC6 op)
           [(g 50, 16)] 51 544 g d) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wN12 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -150,7 +150,7 @@ theorem p13_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 p13 (HMal rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOa) (max cFp cOa) g) (rC6 op)
         [(g 50, 16)] 51 544) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n13
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n13
       (Held rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOa) (max cFp cOa) g) (rC6 op)
           [(g' 50, 16), (g' 51, 544)]) g' st') st := by
   have hC := ctx h hS
@@ -171,7 +171,7 @@ theorem n13_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 n13 (Held rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOa) (max cFp cOa) g) (rC6 op)
         [(g 50, 16), (g 51, 544)]) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtA k S σ0 m0 d13
           (Held rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOa) (max cFp cOa) g) (rD13 op) []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wN13 ⟨trivial, trivial⟩
@@ -197,7 +197,7 @@ theorem d13_step (hp : Placed code k) (hmc : MemoryColsTo Stp rt Sr) (hSr : memo
     (h : FlushesArithPre rt S σ0 mul m0) {op : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 d13 (Held rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOa) (max cFp cOa) g) (rD13 op)
         []) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 c7
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 c7
       (Held rt σ0 m0 688 (GA 15) (rC7 op) []) g' st') st := by
   have hS : 688 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wD13 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -232,7 +232,7 @@ theorem d13_step (hp : Placed code k) (hmc : MemoryColsTo Stp rt Sr) (hSr : memo
 theorem c7_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {op : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 c7 (Held rt σ0 m0 688 (GA 15) (rC7 op) []) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtA k S σ0 m0 p14 (HMal rt σ0 m0 688 (GA 15) (rC7 op) [] 50 16) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wC7 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := c7_regs
@@ -246,7 +246,7 @@ theorem c7_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 theorem p14_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {op : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 p14 (HMal rt σ0 m0 688 (GA 15) (rC7 op) [] 50 16) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n14
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n14
       (Held rt σ0 m0 688 (GA 15) (rC7 op) [(g' 50, 16)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP14 ⟨rfl, trivial, trivial⟩
@@ -265,7 +265,7 @@ theorem p14_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
 theorem n14_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {op : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 n14 (Held rt σ0 m0 688 (GA 15) (rC7 op) [(g 50, 16)]) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtA k S σ0 m0 p15
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtA k S σ0 m0 p15
       (fun g d => HMal rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOb) (max cFp cOb) g) (rC7 op)
           [(g 50, 16)] 51 544 g d) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wN14 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -290,7 +290,7 @@ theorem p15_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 p15 (HMal rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOb) (max cFp cOb) g) (rC7 op)
         [(g 50, 16)] 51 544) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n15
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n15
       (Held rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOb) (max cFp cOb) g) (rC7 op)
           [(g' 50, 16), (g' 51, 544)]) g' st') st := by
   have hC := ctx h hS
@@ -311,7 +311,7 @@ theorem n15_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 n15 (Held rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOb) (max cFp cOb) g) (rC7 op)
         [(g 50, 16), (g 51, 544)]) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtA k S σ0 m0 d15
           (Held rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOb) (max cFp cOb) g) (rD15 op) []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wN15 ⟨trivial, trivial⟩
@@ -337,7 +337,7 @@ theorem d15_step (hp : Placed code k) (hmc : MemoryColsTo Stp rt Sr) (hSr : memo
     (h : FlushesArithPre rt S σ0 mul m0) {op : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 d15 (Held rt σ0 m0 688 (fun g => GA 15 g ∧ KA (min cFp cOb) (max cFp cOb) g) (rD15 op)
         []) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 c8
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 c8
       (Held rt σ0 m0 688 (GA 15) (rC8 op) []) g' st') st := by
   have hS : 688 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wD15 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

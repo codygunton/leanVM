@@ -39,7 +39,7 @@ theorem popped_step (hpl : Placed ExecuteMem.code k) {iR iE iH oo : Nat}
     (hlen : WordAt st.data.dmem (c.slot oo + 16#64) 8 vs.length)
     (hptr : WordAt st.data.dmem (c.slot oo + 8#64) 8 ptr.toNat)
     (hr15 : reg st.data .r15 = BitVec.ofNat 64 b) :
-    Eventually (Host.step) (fun st' ↦ AtHead c k iH s1 L st.data ptr b vs 0 st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtHead c k iH s1 L st.data ptr b vs 0 st' ∨
       EndAt c k s1 L st.data (putRun s1.mem b vs) st') st := by
   obtain ⟨S0, S1, S2, cuts, hw, -, hS0m, hS0r, hS1m, hS1r, hbx, h14, h13, hbp, h15⟩ := W
   have hlenL : vs.length ≤ 2 ^ 28 := by unfold maxCells at hb; omega

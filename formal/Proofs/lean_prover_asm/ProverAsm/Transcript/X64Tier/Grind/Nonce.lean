@@ -157,7 +157,7 @@ theorem store1_call (hD : DuplexSpec) {x : UInt64} {g : Nat → BitVec 64} {st :
     (hok : callOk2 [] [] [] join1 ground 2 S limH climH [] = true)
     (hcov : (join1.dirty ++ limH ++ climH).all (covered [] (exOf [] []) join1 ground) = true)
     (hfw : ∀ j < 240, findWrite 1 j S.mem = nonceW p j) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 => ∃ g', At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g' st2 (rtRel c.R0)) st1 := by
   obtain ⟨hQ, hfs, hcnt⟩ := hA.p
   have hg5 : g 5 = c.ps := hA.fixed.regs .rdi
@@ -172,8 +172,8 @@ theorem join1_ground (hp : Placed code k) (hD : DuplexSpec) {x : UInt64} {g : Na
     {st : MachineState} (hA : At2 k c.m0 672 (Out c) (HIt c) join1 (Pj1 c x) g st (rtRel c.R0))
     {R : MachineState → Prop}
     (kG : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g st (rtRel c.R0) →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   have hc4 : (g 39).toNat < 4 := by rw [hA.p.2.2]; exact sH_lt (FsAt.count_le he.fs)
   have hsh := shl_two hc4
   refine At2.walk hp hA wJoin1 (by simp [AllOf, Stop.RetOk])

@@ -38,7 +38,7 @@ private theorem word_step (hp : Placed code k) (hpre : FirstClaimPre inst segmen
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {j : Nat} (hj : j < 36) {s : MachineState} (hc : s.pc = Host.addrOf (k + b5Offset))
     (hi : WordInv m0 words j s.data) :
-    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + b4Offset) ∧
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b4Offset) ∧
       Restart m0 words j s'.data) s := by
   have h := preOk hpre
   obtain ⟨hbase1, hbit1, hlen1, hbase2, hbit2, -, hlen2⟩ := windows_fit j hj
@@ -77,7 +77,7 @@ private theorem word_step (hp : Placed code k) (hpre : FirstClaimPre inst segmen
 private theorem advance_word (hp : Placed code k) (h : PreOk inst segment words m0)
     {j : Nat} (hj : j < 36) {s : MachineState} (hc : s.pc = Host.addrOf (k + b4Offset))
     (hi : Restart m0 words j s.data) :
-    Eventually (Host.step) (fun s' ↦
+    Eventually (step1 Host.exe) (fun s' ↦
       (j + 1 < 36 ∧ s'.pc = Host.addrOf (k + b5Offset) ∧ WordInv m0 words (j + 1) s'.data) ∨
       (s'.pc = Host.addrOf (k + b21Offset) ∧ WDone m0 words s'.data)) s := by
   let env := frameEnv m0 s.data 1328 [(argA m0,16)]
@@ -105,7 +105,7 @@ private theorem advance_word (hp : Placed code k) (h : PreOk inst segment words 
 theorem output_weight_loop (hp : Placed code k) (hpre : FirstClaimPre inst segment words m0)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {s : MachineState} (hc : s.pc = Host.addrOf (k + b5Offset)) (hi : WordInv m0 words 0 s.data) :
-    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + b21Offset) ∧ WDone m0 words s'.data) s :=
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b21Offset) ∧ WDone m0 words s'.data) s :=
   loop (fun n (s : MachineState) ↦ ∃ j, n = 36 - j ∧ j < 36 ∧
       s.pc = Host.addrOf (k + b5Offset) ∧ WordInv m0 words j s.data)
     (fun _ s ⟨j, hn, hj, hc, hi⟩ ↦ (word_step hp hpre hmul hj hc hi).bind fun st ⟨hc, hi⟩ ↦

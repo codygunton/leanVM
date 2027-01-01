@@ -138,7 +138,7 @@ sym_walk wE := run code jt cuts entry.i entry.S
 /-- **From the entry to `pm`**: `malloc(24 · n)` through the GOT. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : NamedPre rt S σ0 cs ps m0) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 cs) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 80 ≤ S := by omega
@@ -205,7 +205,7 @@ def σP : List (Nat × Sym) := [(21, .var 4), (22, .var 20), (23, .lit 0)]
 /-- **After `malloc(24 · n)`**: a null buffer stops at `handle_error`; else the loop's head at name `0`. -/
 theorem pm_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 cs) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Done Stp rt S σ0 cs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 cs m0 st' ∨
       ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs 0) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, σ1, hrt, hcase⟩ := hA.p
   have hpc0 : NStd pm = true := by decide +kernel

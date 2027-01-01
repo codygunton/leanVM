@@ -301,7 +301,7 @@ theorem stop_at (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV} {m0 : 
     {d1 : DataMem} (C : Call S w V m0 d1) {st : MachineState} (hrsp : rspOf st.data = stackBelow m0 8)
     (hmem : st.data.dmem = d1) {d : Nat} (hd : d = 49 ∨ d = 54 ∨ d = 59 ∨ d = 64)
     (hpc : st.pc = Host.addrOf (k + d)) :
-    Eventually (Host.step) (Goal S w V m0) st := by
+    Eventually (step1 Host.exe) (Goal S w V m0) st := by
   have hst := C.stack
   have hS := C.hS
   have hT := hst.1
@@ -328,7 +328,7 @@ theorem stop_at (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV} {m0 : 
       omega] at this
   have hcall : ∀ {lv : List Leaf}, (∀ lf ∈ lv, ∃ l ∈ stopEntries, ∃ d', lf.stop = .call l d') →
       lv.length = 1 → run code (jumpTable code) [] d stopS = some lv →
-      Eventually (Host.step) (Goal S w V m0) st := by
+      Eventually (step1 Host.exe) (Goal S w V m0) st := by
     intro lv hl h1 hw
     match lv, h1 with
     | [lf], _ =>
@@ -473,7 +473,7 @@ theorem found_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
     (hrcx : reg st.data .rcx = V.extsPtr + BitVec.ofNat 64 (40 * i))
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 V.exts[i].first)
     (hr8 : reg st.data .r8 = BitVec.ofNat 64 V.exts[i].count) :
-    Eventually (Host.step) (Goal S w V m0) st := by
+    Eventually (step1 Host.exe) (Goal S w V m0) st := by
   obtain ⟨-, -, -, -, -, -, hn, hxnw, hxm, hx, -⟩ := C.wit
   obtain ⟨⟨e8, e16, e24, e32⟩, hok⟩ := hx i hi
   have hnw : NoWrap (V.extsPtr + BitVec.ofNat 64 (40 * i)) 40 := by
@@ -535,7 +535,7 @@ theorem pad_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
     {m0 : MachineData} {d1 : DataMem} (C : Call S w V m0 d1)
     (hg : ¬ (reg m0 .rdx).toNat < V.written) {st : MachineState} (U : Cur m0 d1 st)
     (hpc : st.pc = Host.addrOf (k + 34)) (hrdi : reg st.data .rdi = w) :
-    Eventually (Host.step) (Goal S w V m0) st := by
+    Eventually (step1 Host.exe) (Goal S w V m0) st := by
   have hW := C.wit
   obtain ⟨hwm, hwnw, -, -, -, -, -, -, -, -, hpad⟩ := hW
   have hwf := wit_region C hwnw hwm (fun j hj ↦ .inl (inRange_add' hwnw hj)) U.mem (by omega)
@@ -624,8 +624,8 @@ theorem test_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
     {m0 : MachineData} {d1 : DataMem} (C : Call S w V m0 d1) {i : Nat} {st : MachineState}
     (T : Srch k 10 V m0 d1 i st)
     (cont : i < V.exts.length → ∀ st', Srch k 13 V m0 d1 i st' →
-      Eventually (Host.step) (Goal S w V m0) st') :
-    Eventually (Host.step) (Goal S w V m0) st := by
+      Eventually (step1 Host.exe) (Goal S w V m0) st') :
+    Eventually (step1 Host.exe) (Goal S w V m0) st := by
   have hn : 40 * V.exts.length < 2 ^ 64 := C.wit.2.2.2.2.2.2.1
   have hwf := fenv_wf0 C.stack C.hS (m := st.data) (T.mem ▸ C.kept)
   let env := Calib.frameEnv m0 st.data 8 []
@@ -677,7 +677,7 @@ left panics. -/
 theorem search_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
     {m0 : MachineData} {d1 : DataMem} (C : Call S w V m0 d1) (hg : (reg m0 .rdx).toNat < V.written) :
     ∀ e i (st : MachineState), V.exts.length - i = e → Srch k 10 V m0 d1 i st →
-      Eventually (Host.step) (Goal S w V m0) st := by
+      Eventually (step1 Host.exe) (Goal S w V m0) st := by
   obtain ⟨-, -, -, -, -, -, hn, hxnw, hxm, hx, -⟩ := C.wit
   intro e
   induction e with

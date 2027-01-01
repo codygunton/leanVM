@@ -184,7 +184,7 @@ setup's call. -/
 theorem eo_warm (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 64} {X : DispPool} (hit : TlsIt X tb)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) {σc : RtState}
     {lines : Nat → BitVec 64 × Nat} (hI : HeadInv eoK (eoCtx rt c X) σc lines st.data) :
-    Eventually (Host.step) (fun st' ↦ AtInl eoK k (eoCtx rt c X) eoRs st.data st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtInl eoK k (eoCtx rt c X) eoRs st.data st' ∨
       AtPool eoH k (eoCtx rt c X) ((hs.length + 1023) / 1024) st.data st') st :=
   head_step eoH hp (eo_headK he2 hit hA hI)
 

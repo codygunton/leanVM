@@ -406,8 +406,8 @@ theorem runGot (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} {
         Sy1 st'.data →
       PcOk (frameEnv m0 st.data 4352 [(gotAddr "memset", 8)] (fun _ ↦ 0) ret)
         x (Host.addrOf (kk + ds.length)) st' →
-      B m0 o' st'.data → Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st := by
+      B m0 o' st'.data → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   have hwf := hF.got_wf (ret := ret) hb
   have hm : Match (frameEnv m0 st.data 4352 [(gotAddr "memset", 8)] (fun _ ↦ 0) ret)
       gotS st.data := by
@@ -428,8 +428,8 @@ theorem run0 (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} {x 
     (hpc : st.pc = Host.addrOf kk) (hb : B m0 8 st.data) (hok : MidOk 4352 o' slots Sy1 = true)
     (cont : ∀ st', Match (frameEnv m0 st.data 4352 [] (fun _ ↦ 0) ret) Sy1 st'.data →
       PcOk (frameEnv m0 st.data 4352 [] (fun _ ↦ 0) ret) x (Host.addrOf (kk + ds.length)) st' →
-      B m0 o' st'.data → Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st := by
+      B m0 o' st'.data → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := ret) hb hF.stack (by decide)
   exact exec_at hk hx hwf hret hpc (match0 hb) fun st' hm' hpc' ↦
     cont st' hm' hpc' (hb.of_block0 hF.stack (by decide) hm' hok slots_le)
@@ -443,8 +443,8 @@ theorem step0 (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} {x
     (hok : MidOk 4352 8 slots Sy1 = true) (hmem : Sy1.mem = [])
     (cont : ∀ st', Match (frameEnv m0 st.data 4352 [] (fun _ ↦ 0) 0) Sy1 st'.data →
       PcOk (frameEnv m0 st.data 4352 [] (fun _ ↦ 0) 0) x (Host.addrOf (kk + ds.length)) st' →
-      B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st :=
+      B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st :=
   run0 hF hk hx hret hpc hb hok fun st' hm' hpc' hb' ↦
     cont st' hm' hpc' hb' (hm'.dmem_eq (fr_wf0 hb hF.stack (by decide)) hmem)
 
@@ -459,8 +459,8 @@ theorem stepR {ds : List Directive} {kk : Nat} {Sy0 Sy1 : SState} {x : Exit}
     (hok : AOk slots Sy1 = true) (hmem : Sy1.mem = [])
     (cont : ∀ st', Match (Env.ofMachine st.data rs (fun _ ↦ 0) 0) Sy1 st'.data →
       PcOk (Env.ofMachine st.data rs (fun _ ↦ 0) 0) x (Host.addrOf (kk + ds.length)) st' →
-      B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st :=
+      B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st :=
   exec_at hk hx hwf hret hpc hm fun st' hm' hpc' ↦
     cont st' hm' hpc' (hb.of_read' hwf hm' hok hmem) (hm'.dmem_eq hwf hmem)
 

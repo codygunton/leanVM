@@ -45,7 +45,7 @@ theorem callVso (hp : Placed code k)
     (hko : KeccakOutAt st.data.dmem (off (reg m0 .r8) workKeccakOff) kp ks)
     {cs : Array ColumnClaimW} (hcs : ClaimsWAt st.data.dmem (off (reg m0 .r8) workClaimsOff) cs)
     {z : Array EW} {v : EW} (hood : EqClaimAt st.data.dmem (off (reg m0 .r8) workOodOff) z v) :
-    Eventually (Host.step) (Done a m0
+    Eventually (step1 Host.exe) (Done a m0
       ((do
         verifyStackedOpening L.stackLog rate (stackClaims L target kp coeffs cs z v)
         walkBytecode (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) bus).run s)) st := by

@@ -194,7 +194,7 @@ theorem null_false {L op : List Blk} {P : DataMem → Prop} {z : Pm} {d : Machin
 theorem St.cut (hp : Placed code k) (C : (lz rt S σ0 m0).Ok) (hck : toCut ns A B c = true)
     (hop : (blks 8 B g).Sublist (blks 8 A g)) (hpm : (ex' ++ (blks 8 B g ++ R)).Perm (ex ++ (blks 8 A g ++ R)))
     (hA : St rt S σ0 m0 k R Q A ex g st) :
-    Eventually (Host.step) (St rt S σ0 m0 k R Q B ex' g) st := by
+    Eventually (step1 Host.exe) (St rt S σ0 m0 k R Q B ex' g) st := by
   obtain ⟨-, σ1, H0⟩ := hA.p
   unfold toCut at hck
   split at hck
@@ -253,7 +253,7 @@ theorem St.call (hp : Placed code k) (C : (lz rt S σ0 m0).Ok) (hS : Sc + 912 �
       (∀ σ, HeldO (lz rt S σ0 m0) (gv ++ (blks 8 A g ++ R)) (blks 8 A g) Q σ st1.data →
         rspOf st1.data = (lz rt S σ0 m0).base → Pre σ st1.data) ∧
       ∀ came d2, Post st1.data came d2 → came = [] ∧ X (gC [] [] resM (A.envAt k g st.data) d2)) :
-    Eventually (Host.step) (fun st1 ↦ (∃ g', (∀ j, (∀ q ∈ resM, q.2.2 ≠ j) → g' j = g j) ∧ X g' ∧
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', (∀ j, (∀ q ∈ resM, q.2.2 ≠ j) → g' j = g j) ∧ X g' ∧
       St rt S σ0 m0 k R Q B [] g' st1) ∨ Stp st1) st := by
   obtain ⟨-, σ1, H0⟩ := hA.p
   unfold toCall at hck
@@ -332,7 +332,7 @@ theorem St.new (hp : Placed code k) (O : (lz rt S σ0 m0).Ok) (hS : Sc + 912 ≤
     (hck : toCall ns A B "malloc" [(.rdi, .lit sz)] [(.rax, j)] [] [] [] = true) (hnew : toNew B C j = true)
     (hrs : B.rs = A.rs) (hrc : C.rs = B.rs ++ [(j, sz)]) (h8 : 8 ≤ B.rs.length)
     (hA : St rt S σ0 m0 k R Q A [] g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ g', (∀ i, i ≠ j → g' i = g i) ∧ St rt S σ0 m0 k R Q C [] g' st1) ∨
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', (∀ i, i ≠ j → g' i = g i) ∧ St rt S σ0 m0 k R Q C [] g' st1) ∨
       Stp st1) st := by
   obtain ⟨-, σ1, H0⟩ := hA.p
   have hblB : ∀ g' : Nat → BitVec 64, (∀ i, i ≠ j → g' i = g i) → (∀ p ∈ A.rs, p.1 ≠ j) → blks 8 B g' = blks 8 A g :=

@@ -29,14 +29,14 @@ variable [Host]
 theorem site_run {p : BitVec 64} {slot : BitVec 64 → Prop} {m : MachineData} {out : Int64}
     {J I : MachineState → Prop} (hq : QuietWait Host.exe p slot m J out I) {st0 : MachineState} (hI : I st0)
     (h0 : WordAt st0.data.dmem (p + BitVec.ofNat 64 poolEntry) 8 0) (hx : WordAt st0.data.dmem (p + BitVec.ofNat 64 poolExited) 8 0) :
-    Eventually (Host.step) (fun st => st.pc = out ∧ I st ∧ Waited p 0 st.data.dmem ∧
+    Eventually (step1 Host.exe) (fun st => st.pc = out ∧ I st ∧ Waited p 0 st.data.dmem ∧
       SameOutside st0.data.dmem st.data.dmem (InRange (p + BitVec.ofNat 64 poolEntry) 8)) st0 := by
   have hend := hq.ends st0 hI ⟨0, by unfold entryClosed; decide, hx, .inl h0⟩
-  suffices key : ∀ st, Eventually (Host.step) (fun st' => st'.pc = out ∧ ∃ j, Waited p j st'.data.dmem) st → I st →
+  suffices key : ∀ st, Eventually (step1 Host.exe) (fun st' => st'.pc = out ∧ ∃ j, Waited p j st'.data.dmem) st → I st →
       (WordAt st.data.dmem (p + BitVec.ofNat 64 poolEntry) 8 0 ∨ WordAt st.data.dmem (p + BitVec.ofNat 64 poolEntry) 8 entryClosed) →
       WordAt st.data.dmem (p + BitVec.ofNat 64 poolExited) 8 0 →
       SameOutside st0.data.dmem st.data.dmem (InRange (p + BitVec.ofNat 64 poolEntry) 8) →
-      Eventually (Host.step) (fun st => st.pc = out ∧ I st ∧ Waited p 0 st.data.dmem ∧
+      Eventually (step1 Host.exe) (fun st => st.pc = out ∧ I st ∧ Waited p 0 st.data.dmem ∧
         SameOutside st0.data.dmem st.data.dmem (InRange (p + BitVec.ofNat 64 poolEntry) 8)) st from
     key st0 hend hI (.inl h0) hx fun _ _ => rfl
   intro st he

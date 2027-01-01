@@ -115,7 +115,7 @@ theorem move_run {b : List Directive} {S1 : SState} {v : Sym} (h0 : b.IsInfixAt 
     (hsp : S1.reg .rsp = some (.reg .rsp)) (hax : S1.reg .rax = some v) (hk : keeps (init []) S1 = true)
     {st : MachineState} (hpc : st.pc = Host.addrOf k) (hs : StackOk m 0) (hr : reg st.data .rsp = rspOf m)
     (hd : st.data.dmem = m.dmem) (hsv : Saved m st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       st'.data.dmem = m.dmem ∧ Saved m st'.data ∧ reg st'.data .rax = v.eval (Env.ofMachine st.data [])) st := by
   refine exec_at h0 hx (Env.wf_nil _) (fun _ h ↦ nomatch h) hpc (match_nil _) fun st1 hm1 hpc1 ↦ ?_
   have hd1 : st1.data.dmem = m.dmem := (hm1.dmem_eq (Env.wf_nil _) hmem).trans hd
@@ -130,7 +130,7 @@ theorem fn_run (hdf : DfKept) {b : List Directive} {l : Label} {S1 : SState} {v 
     (hp : NativeRustcX64.Placed (b ++ gv1) k) (hl : (b ++ gv1)[0]? = some (.label l))
     (hx : exec b (init []) = some (S1, .fall)) (hmem : S1.mem = []) (hsp : S1.reg .rsp = some (.reg .rsp))
     (hax : S1.reg .rax = some v) (hk : keeps (init []) S1 = true) (h : CallPre rt S σ m) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       st'.data.dmem = m.dmem ∧ Saved m st'.data ∧ reg st'.data .rax = v.eval (Env.ofMachine m []) ∧
         st'.data.df = false) ⟨m, Kraken.label! l⟩ := by
   rw [show Kraken.label! l = Host.addrOf k from hp.label (j := 0) hl]
@@ -201,7 +201,7 @@ theorem open64_spec (hdf : DfKept) (hp : NativeRustcX64.Placed openCode k) (S : 
   have b1 : (op3 ++ gv1).IsInfixAt Host.prog (k + op0.length) := hp.1.append.2.append.1
   have hb : m.dmem.get? (reg m .rdi + 12#64) = some 0 := hb 12 (by decide)
   rw [show Kraken.label! "open64" = Host.addrOf k from hp.label (j := 0) rfl]
-  have run : Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+  have run : Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       st'.data.dmem = m.dmem ∧ Saved m st'.data ∧ reg st'.data .rax = 3#64) ⟨m, Host.addrOf k⟩ := by
     let env := Env.ofMachine m [(reg m .rdi + 12#64, 1)]
     have w : WordAt m.dmem (reg m .rdi + 12#64) 1 0 := by

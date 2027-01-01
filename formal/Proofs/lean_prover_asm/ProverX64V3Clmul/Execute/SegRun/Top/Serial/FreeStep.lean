@@ -206,7 +206,7 @@ theorem sc_free0 (hpre0 : EntryPre c) (hL : Layout c) (hfree : FreeSpec c.rt (c.
     {lim : List (Nat × Nat × Nat)} (hσ : ∀ q ∈ σs, 45 ≤ q.1)
     (hok : callOk2 σs [] [] A B 13 S lim [] [] = true)
     (hcv : (A.dirty ++ lim ++ []).all (covered σs (exOf [] []) A B) = true) :
-    Eventually (Host.step) (fun st2 ↦ At2 c.k c.m0 frameSize (Out c) NoH B
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 frameSize (Out c) NoH B
       (AfterFree0 c it σ lv lv' tb b lim0 st.data.dmem)
       (gC σs [] [] (A.envAt c.k g st.data) st2.data) st2 c.rel) st1 := by
   have h0 : (A.regions g)[0]? = some (c.R - 8#64, 2456) := by rw [hAr]; rfl
@@ -306,7 +306,7 @@ theorem sc_free (hpre0 : EntryPre c) (hL : Layout c) (hfree : FreeSpec c.rt (c.S
     {lim : List (Nat × Nat × Nat)} (hσ : ∀ q ∈ σs, 45 ≤ q.1)
     (hok : callOk2 σs [] [] A B 13 S lim [] [] = true)
     (hcv : (A.dirty ++ lim ++ []).all (covered σs (exOf [] []) A B) = true) :
-    Eventually (Host.step) (fun st2 ↦ At2 c.k c.m0 frameSize (Out c) NoH B
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 frameSize (Out c) NoH B
       (AfterFree c it σ x es bl own own' tb b lim0 st.data.dmem)
       (gC σs [] [] (A.envAt c.k g st.data) st2.data) st2 c.rel) st1 := by
   have hblv : b ∈ bl ++ own := List.mem_append_right _ hb

@@ -65,7 +65,7 @@ theorem step (hp : Placed code k)
     (hksq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 m1 : MachineData} (hpre : KinvSqPre m0) (hsl : Slots m0 m1 16 slots) {i : Nat}
     {st : MachineState} (hI : Inv m0 m1 k i st) :
-    Eventually (Host.step) (fun st' ↦ Post m0 st' ∨ Inv m0 m1 k (i + 1) st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ Post m0 st' ∨ Inv m0 m1 k (i + 1) st') st := by
   have g := geo hpre
   have hlt := count_lt m0
   obtain ⟨d, pc⟩ := st

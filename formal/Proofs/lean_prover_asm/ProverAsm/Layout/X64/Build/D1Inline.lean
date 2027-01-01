@@ -544,7 +544,7 @@ theorem c479_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hS8 : 8 ≤ S) {t j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c479
       (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Rem t j g d) g st) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c479
         (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Rem t (j + 1) g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c501
@@ -758,7 +758,7 @@ theorem c501_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hS8 : 8 ≤ S) {t j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c501
       (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Unr t j g d) g st) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c501
         (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Unr t (j + 4) g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377
@@ -907,7 +907,7 @@ theorem c466_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hS8 : 8 ≤ S) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c466
       (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Seeded t g d) g st) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c479
         (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Rem t 0 g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c501
@@ -1176,7 +1176,7 @@ theorem c436_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hS8 : 8 ≤ S) {t e : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c436
       (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Sd t e g d) g st) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c436
         (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Sd t (e / 2) g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c444
@@ -1281,7 +1281,7 @@ theorem c444_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hS8 : 8 ≤ S) {t e : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c444
       (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Pr t e g d) g st) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c436
         (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Sd t (e / 2) g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c466
@@ -1484,7 +1484,7 @@ theorem c377_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hS8 : 8 ≤ S) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377
       (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ TaskAt t g d) g st) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ e g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c436
         (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Sd t e g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c466
@@ -1532,7 +1532,7 @@ theorem c377_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
       (σ = σNo436 ∧ ¬ t < nTasks (nOf g) ∨ σ = σT436 ∧ t < nTasks (nOf g)) → Match env S' st'.data →
       st'.pc = Host.addrOf (k + c436.i) → S'.mem = [] → edgeOk2 σ c377 c436 rD S' (limI c377) = true →
       (c377.dirty ++ dirtyD).all (covered σ [] c377 c436) = true → (4096 * t) % 2 ^ 64 ≠ 0 →
-      Eventually (Host.step) (fun st2 =>
+      Eventually (step1 Host.exe) (fun st2 =>
         (∃ e g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c436
           (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Sd t e g d) g st2) ∨
         (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c466
@@ -1561,7 +1561,7 @@ theorem c377_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
       (σ = σNo466 ∧ ¬ t < nTasks (nOf g) ∨ σ = σT466 ∧ t < nTasks (nOf g)) → Match env S' st'.data →
       st'.pc = Host.addrOf (k + c466.i) → S'.mem = [] → edgeOk2 σ c377 c466 rD S' (limI c377) = true →
       (c377.dirty ++ dirtyD).all (covered σ [] c377 c466) = true → (4096 * t) % 2 ^ 64 = 0 →
-      Eventually (Host.step) (fun st2 =>
+      Eventually (step1 Host.exe) (fun st2 =>
         (∃ e g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c436
           (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Sd t e g d) g st2) ∨
         (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c466

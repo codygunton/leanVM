@@ -239,7 +239,7 @@ structure L17 (j : Nat) (st : MachineState) : Prop extends FillSt rt S σ0 dim m
 /-- **An iteration of the scalar loop**: word `j` written, then the head again or `b18`. -/
 theorem l17_step (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {j : Nat} {st : MachineState}
     (h : L17 k rt S σ0 dim m0 σ B j st) :
-    Eventually (Host.step) (fun s => AtB18 k rt S σ0 dim m0 σ B s ∨ L17 k rt S σ0 dim m0 σ B (j + 1) s) st := by
+    Eventually (step1 Host.exe) (fun s => AtB18 k rt S σ0 dim m0 σ B s ∨ L17 k rt S σ0 dim m0 σ B (j + 1) s) st := by
   have hl := c.dim_le
   have hlt := h.lt
   have hnw := h.blk.nowrap
@@ -306,7 +306,7 @@ theorem l17_step (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {j : Nat} {st :
 
 /-- **The scalar loop** from its head to `b18`. -/
 theorem loop17 (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {j : Nat} {st : MachineState}
-    (h : L17 k rt S σ0 dim m0 σ B j st) : Eventually (Host.step) (AtB18 k rt S σ0 dim m0 σ B) st := by
+    (h : L17 k rt S σ0 dim m0 σ B j st) : Eventually (step1 Host.exe) (AtB18 k rt S σ0 dim m0 σ B) st := by
   refine Sym.loop (fun n s => ∃ j, n = dim - j ∧ L17 k rt S σ0 dim m0 σ B j s) (fun n s ⟨j, hn, hI⟩ => ?_)
     ⟨j, rfl, h⟩
   refine Eventually.mono (l17_step hp c hI) fun s hs => ?_
@@ -316,7 +316,7 @@ theorem loop17 (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {j : Nat} {st : M
 
 /-- **From `b16`**: the scalar loop's set-up, then the loop. -/
 theorem b16_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {i : Nat} {st : MachineState}
-    (h : AtB16 k rt S σ0 dim m0 σ B i st) : Eventually (Host.step) (AtB18 k rt S σ0 dim m0 σ B) st := by
+    (h : AtB16 k rt S σ0 dim m0 σ B i st) : Eventually (step1 Host.exe) (AtB18 k rt S σ0 dim m0 σ B) st := by
   have hwf := frame_wf c h.traj
   refine exec_at (b16_in_code.trans hp.1 (by simp [b16])) f16.run hwf (fun _ h => by rw [f16_exit] at h; cases h)
     h.pc (frame_match h.rsp) fun st' hm' hpc' => ?_

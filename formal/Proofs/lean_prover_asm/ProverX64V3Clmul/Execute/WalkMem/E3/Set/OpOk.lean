@@ -63,7 +63,7 @@ theorem set_oom (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.r
     (hbaby : BabyBlocksPos) (h : OpPre c s L (.set o kv) m) {st0 : MachineState}
     (hpc : st0.pc = Host.addrOf (k + 3653)) (hon0 : On c s L st0.data)
     (hd0 : st0.data.dmem = m.dmem) (hge : maxCells ≤ s.r.fp + o) :
-    Eventually (Host.step) (OpPost c k s L (.set o kv) m) st0 := by
+    Eventually (step1 Host.exe) (OpPost c k s L (.set o kv) m) st0 := by
   -- The program word, slot `72`, as `wErr` loads it into RSI.
   have hprog : (Sym.load 0 80 8).eval (c.env st0.data [] [] (Host.addrOf (k + 3661)).toBitVec) =
       c.ph.program :=
@@ -91,7 +91,7 @@ theorem set_store (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.rt c
     (hgo : GrowOneAbortFor drowVecGrowOneSym 24 8 c.rt c.S) (hbaby : BabyBlocksPos)
     (hpre : OpPre c s L (.set o kv) m) {s' : LS} {m1 : MachineData}
     (h : SetSt c s L m (s.r.fp + o) kv s' m1) (hx : s'.mem = s.mem.ensure (s.r.fp + o)) :
-    Eventually (Host.step) (OpPost c k s L (.set o kv) m) ⟨m1, Host.addrOf (k + 3673)⟩ := by
+    Eventually (step1 Host.exe) (OpPost c k s L (.set o kv) m) ⟨m1, Host.addrOf (k + 3673)⟩ := by
   have hfa : s.r.fp + o < maxCells := h.lt
   have hfp : s.r.fp < 2 ^ 32 := E1.wordAt_lt hpre.on.held.fp
   have hlt : s.r.fp + o < s'.mem.used := by
@@ -181,7 +181,7 @@ theorem opOk_set {K : MemWalkKit} {rt : Runtime} {S : Nat} (hS : ExecErrorNewAll
     exact ⟨_, _, rfl⟩
   subst hK hrt hSS
   have hbaby : BabyBlocksPos := babyBlocksPos
-  show Eventually (Host.step) (OpPost c k s L (.set o kv) m) ⟨m, Host.addrOf (k + 3490)⟩
+  show Eventually (step1 Host.exe) (OpPost c k s L (.set o kv) m) ⟨m, Host.addrOf (k + 3490)⟩
   refine set_entry hpl hpre (fun st hpc hon hd hge ↦ set_oom hpl hS hbaby hpre hpc hon hd hge) ?_
   rintro ⟨d, pc⟩ (⟨hpc, hle⟩ | ⟨hpc, hgt⟩) hE <;> dsimp only at hpc hE <;> subst hpc
   · -- `a ≥ used`: `Mem::grow`, then back to the lookup.

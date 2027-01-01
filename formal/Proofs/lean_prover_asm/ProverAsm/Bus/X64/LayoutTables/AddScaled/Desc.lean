@@ -88,7 +88,7 @@ local notation "Out0" => Out 368 (xs0 m0 tf) σ0 S m0
 /-- **The descent a step at a time**: another step, the loop by 8, or the leaf. -/
 theorem ed_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) ed (PEd rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       (At2 k m0 368 Out0 (Hp σ0 m0) ed (PEd rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ .ed g'' < μ .ed g') ∨
       (At2 k m0 368 Out0 (Hp σ0 m0) kv (PKv rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
@@ -184,7 +184,7 @@ theorem ed_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
 /-- **The loop by 8's first load**: the edge word's node. -/
 theorem ex0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (ex 0) (PEx rt σ0 m0 f g tf tg 0) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (ex 1) (PEx rt σ0 m0 f g tf tg 1) g'' st' (rtRel σ0.own) ∧
         μ (.ex 1) g'' < μ (.ex 0) g') st := by
   have hS' : 368 ≤ S := by unfold addScaledStack at hS; omega
@@ -228,7 +228,7 @@ theorem ex_mid (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
     (hnro : ∀ r, r < (ex (j + 1)).rs.length → r ∉ (ex (j + 1)).ro → r = 0 ∨ r = 5)
     (hrob : 6 ∈ (ex (j + 1)).ro ∧ 6 ∉ (ex (j + 1)).born) (hbd : (ex (j + 1)).bounds = [])
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (ex j) (PEx rt σ0 m0 f g tf tg j) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (ex (j + 1)) (PEx rt σ0 m0 f g tf tg (j + 1)) g'' st' (rtRel σ0.own) ∧
         μ (.ex (j + 1)) g'' < μ (.ex j) g') st := by
   have hS' : 368 ≤ S := by unfold addScaledStack at hS; omega
@@ -259,7 +259,7 @@ theorem ex_mid (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
 
 theorem ex1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (ex 1) (PEx rt σ0 m0 f g tf tg 1) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (ex 2) (PEx rt σ0 m0 f g tf tg 2) g'' st' (rtRel σ0.own) ∧
         μ (.ex 2) g'' < μ (.ex 1) g') st :=
   ex_mid hp hpre hS (by decide) wEx1 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
@@ -267,7 +267,7 @@ theorem ex1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 
 theorem ex2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (ex 2) (PEx rt σ0 m0 f g tf tg 2) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (ex 3) (PEx rt σ0 m0 f g tf tg 3) g'' st' (rtRel σ0.own) ∧
         μ (.ex 3) g'' < μ (.ex 2) g') st :=
   ex_mid hp hpre hS (by decide) wEx2 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
@@ -275,7 +275,7 @@ theorem ex2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 
 theorem ex3_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (ex 3) (PEx rt σ0 m0 f g tf tg 3) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (ex 4) (PEx rt σ0 m0 f g tf tg 4) g'' st' (rtRel σ0.own) ∧
         μ (.ex 4) g'' < μ (.ex 3) g') st :=
   ex_mid hp hpre hS (by decide) wEx3 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
@@ -283,7 +283,7 @@ theorem ex3_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 
 theorem ex4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (ex 4) (PEx rt σ0 m0 f g tf tg 4) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (ex 5) (PEx rt σ0 m0 f g tf tg 5) g'' st' (rtRel σ0.own) ∧
         μ (.ex 5) g'' < μ (.ex 4) g') st :=
   ex_mid hp hpre hS (by decide) wEx4 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
@@ -291,7 +291,7 @@ theorem ex4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 
 theorem ex5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (ex 5) (PEx rt σ0 m0 f g tf tg 5) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (ex 6) (PEx rt σ0 m0 f g tf tg 6) g'' st' (rtRel σ0.own) ∧
         μ (.ex 6) g'' < μ (.ex 5) g') st :=
   ex_mid hp hpre hS (by decide) wEx5 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
@@ -299,7 +299,7 @@ theorem ex5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 
 theorem ex6_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (ex 6) (PEx rt σ0 m0 f g tf tg 6) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) (ex 7) (PEx rt σ0 m0 f g tf tg 7) g'' st' (rtRel σ0.own) ∧
         μ (.ex 7) g'' < μ (.ex 6) g') st :=
   ex_mid hp hpre hS (by decide) wEx6 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
@@ -308,7 +308,7 @@ theorem ex6_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 /-- **The loop by 8's last load**: 8 more steps from the next edge word, or the leaf. -/
 theorem ex7_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) (ex 7) (PEx rt σ0 m0 f g tf tg 7) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       (At2 k m0 368 Out0 (Hp σ0 m0) (ex 0) (PEx rt σ0 m0 f g tf tg 0) g'' st' (rtRel σ0.own) ∧
         μ (.ex 0) g'' < μ (.ex 7) g') ∨
       (At2 k m0 368 Out0 (Hp σ0 m0) kv (PKv rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧

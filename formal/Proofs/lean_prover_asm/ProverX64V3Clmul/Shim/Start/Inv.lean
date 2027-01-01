@@ -27,7 +27,7 @@ public import ProverAsm.Model.End.Repr
 - `Final`: the run's end `StartSpecStop` asks: `start`'s return with `StartPostM`, or a stop entry.
 
 A walk between boundary cuts is stated in continuation form: from `At2 … A (PA c) g s`, given
-`Eventually (Host.step) Q` from each cut it may reach, `Eventually (Host.step) Q s`, for
+`Eventually (step1 Host.exe) Q` from each cut it may reach, `Eventually (step1 Host.exe) Q s`, for
 any `Q`.
 -/
 
@@ -314,10 +314,10 @@ abbrev AtS [Host] (c : SC) (A : Cut2) (P : (Nat → BitVec 64) → MachineData �
 any `Q`, given `Q` eventually from each cut the phases end at, `Q` eventually from `group`. -/
 def FGWalk [Host] (c : SC) : Prop :=
   ∀ Q : MachineState → Prop,
-    (∀ g s, AtS c tail (PTail c) g s → Eventually (Host.step) Q s) →
-    (∀ g s, AtS c errMap (PErrMap c) g s → Eventually (Host.step) Q s) →
-    (∀ g s, AtS c errWit (PErrWit c) g s → Eventually (Host.step) Q s) →
-    ∀ g s, AtS c group (PGroup c) g s → Eventually (Host.step) Q s
+    (∀ g s, AtS c tail (PTail c) g s → Eventually (step1 Host.exe) Q s) →
+    (∀ g s, AtS c errMap (PErrMap c) g s → Eventually (step1 Host.exe) Q s) →
+    (∀ g s, AtS c errWit (PErrWit c) g s → Eventually (step1 Host.exe) Q s) →
+    ∀ g s, AtS c group (PGroup c) g s → Eventually (step1 Host.exe) Q s
 
 end
 

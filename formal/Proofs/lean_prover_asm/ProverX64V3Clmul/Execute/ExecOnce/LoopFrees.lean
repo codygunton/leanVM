@@ -94,7 +94,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {bl : List Region}
 theorem c993_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hfree : FreeSpec c.rt c.S) (h59 : g 59 = v.cap)
     (h60 : g 60 = v.ptr) (hnd : ∀ b ∈ v.block 8, b ∉ bl) (hM : HeldM c (v.block 8 ++ bl) M) (hM' : HeldM c bl M')
     (hMM : ∀ d, M d → M' d) (hA : AtD k c D c993 P g st) (hP : PAft c g0 (v.block 8 ++ bl) M g st.data) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧ AtD k c D c1009 (PAft c g0 bl M') g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧ AtD k c D c1009 (PAft c g0 bl M') g' st') st := by
   obtain ⟨w0, w1, -⟩ := w993
   have h := opt_free he hl hfree (A := c993) (B := c1009) rfl rfl rfl rfl rfl rfl rfl rfl
     (fun q hq ↦ absurd hq List.not_mem_nil) rfl ok_c993 ⟨w0, w1⟩ call_c993_1 hnd hM hM' hMM hA hP
@@ -113,7 +113,7 @@ theorem c1009_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hfree : 
     (h63 : g 63 = BitVec.ofNat 64 m) (hm64 : m < 2 ^ 64) (hnd : ∀ b ∈ HashTable.block 24 ctrl m, b ∉ bl)
     (hM : HeldM c (HashTable.block 24 ctrl m ++ bl) M) (hM' : HeldM c bl M') (hMM : ∀ d, M d → M' d)
     (hA : AtD k c D c1009 P g st) (hP : PAft c g0 (HashTable.block 24 ctrl m ++ bl) M g st.data) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧ AtD k c D c1026 (PAft c g0 bl M') g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧ AtD k c D c1026 (PAft c g0 bl M') g' st') st := by
   obtain ⟨-, -, hW⟩ := w993
   obtain ⟨-, -, hk2⟩ := ok_c1009
   obtain ⟨r1, r2, -⟩ := call_c1009_2
@@ -172,7 +172,7 @@ theorem frees_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hfree : 
     (hM1 : HeldM c (HashTable.block 24 ctrl m ++ bl) M1)
     (hM' : HeldM c bl M') (h1 : ∀ d, M d → M1 d) (h2 : ∀ d, M1 d → M' d) (hA : AtD k c D c993 P g st)
     (hP : PAft c g0 (v.block 8 ++ (HashTable.block 24 ctrl m ++ bl)) M g st.data) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧ AtD k c D c1026 (PAft c g0 bl M') g' st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧ AtD k c D c1026 (PAft c g0 bl M') g' st') st :=
   (c993_step hp he hl hfree h59 h60 hnd hM hM1 h1 hA hP).bind fun _ ⟨_, hg, hB⟩ ↦
     (c1009_step hp he hl hfree ((hg 62).trans h62) ((hg 63).trans h63) hm64 hnd' hM1 hM' h2 hB hB.p).mono
       fun _ ⟨g'', hg', hC⟩ ↦ ⟨g'', fun j ↦ (hg' j).trans (hg j), hC⟩

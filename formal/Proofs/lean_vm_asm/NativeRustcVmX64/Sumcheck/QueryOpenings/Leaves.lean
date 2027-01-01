@@ -111,7 +111,7 @@ theorem leaf_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     {root : RootW} (hok : RootOk s m0 root) {j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b16Offset)) (hI : LI a s Q m0 root j st.data)
     (hj : j < (PQ Q).length) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ LI a s Q m0 root (j + 1) st'.data ∧
         (st'.pc = Host.addrOf (k + b16Offset) ∧ j + 1 < (PQ Q).length ∨
           st'.pc = Host.addrOf (k + b18Offset) ∧ j + 1 = (PQ Q).length)) st := by
@@ -358,7 +358,7 @@ theorem leaves_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     {root : RootW} (hok : RootOk s m0 root) {st : MachineState} (h : RS a s Q m0 root st.data)
     (hpc : st.pc = Host.addrOf (k + b15Offset) ∧ (PQ Q).length ≠ 0 ∨
       st.pc = Host.addrOf (k + b18Offset) ∧ (PQ Q).length = 0) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ st'.pc = Host.addrOf (k + b18Offset) ∧ L18 a s Q m0 root st'.data) st := by
   have L := lay hpre
   rcases hpc with ⟨hpc, hn0⟩ | ⟨hpc, hn0⟩
@@ -380,7 +380,7 @@ theorem leaves_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     have hloop : ∀ {nn : Nat} {st' : MachineState},
         (st'.pc = Host.addrOf (k + b16Offset) ∧ ∃ j, (PQ Q).length - j = nn ∧ j < (PQ Q).length ∧
           LI a s Q m0 root j st'.data) →
-        Eventually (Host.step) (fun st'' ↦ st''.pc = Host.addrOf (k + b18Offset) ∧
+        Eventually (step1 Host.exe) (fun st'' ↦ st''.pc = Host.addrOf (k + b18Offset) ∧
           LI a s Q m0 root (PQ Q).length st''.data) st' :=
       Sym.loop (fun nn (st' : MachineState) ↦ st'.pc = Host.addrOf (k + b16Offset) ∧
           ∃ j, (PQ Q).length - j = nn ∧ j < (PQ Q).length ∧ LI a s Q m0 root j st'.data)

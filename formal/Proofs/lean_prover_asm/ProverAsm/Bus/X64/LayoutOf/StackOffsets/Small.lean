@@ -78,7 +78,7 @@ scalar loop, each further. -/
 theorem t4_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t4 (PT4 rt σ0 m0 sizes) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t4 (PT4 rt σ0 m0 sizes) g' st' (rtRel σ0.own) ∧
         (g 29).toNat < (g' 29).toNat) ∨
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t1 (PT1 rt σ0 m0 sizes) g' st' (rtRel σ0.own) ∧
@@ -241,7 +241,7 @@ size `calloc(8 n, 1)`. -/
 theorem t1_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t1 (PT1 rt σ0 m0 sizes) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t1 (PT1 rt σ0 m0 sizes) g' st' (rtRel σ0.own) ∧
         (g 29).toNat < (g' 29).toNat) ∨
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) si (PS true rt σ0 m0 sizes) g' st' (rtRel σ0.own)) ∨

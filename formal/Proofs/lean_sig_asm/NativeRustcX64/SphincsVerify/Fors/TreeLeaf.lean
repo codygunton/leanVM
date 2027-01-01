@@ -148,8 +148,8 @@ theorem bytesAt_lit [Kraken.Labels] {m m₁ : MachineData} {vars : Nat → BitVe
 /-- **A tree's head and leaf**: from `AtTree r c` at `b34`, `AtNode r c 0` at `b40`. -/
 theorem tree_head (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {c : Nat} {m : MachineData} (h : r.AtTree c m) {R : MachineState → Prop}
-    (cont : ∀ m', AtNode r c 0 m' → Eventually (Host.step) R ⟨m', r.pc b40Offset⟩) :
-    Eventually (Host.step) R ⟨m, r.pc b34Offset⟩ := by
+    (cont : ∀ m', AtNode r c 0 m' → Eventually (step1 Host.exe) R ⟨m', r.pc b40Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc b34Offset⟩ := by
   obtain ⟨hc16, hF, hI, h13, h12, hbx, h15, hbp, h14, h10, h128, h92, hleaves, hSp, hroots⟩ := h
   have hB : Base r c m := ⟨hc16, hI, h128, h92, hleaves, hSp, hroots⟩
   have hHR : HRx r c (r.off 40) m := ⟨h15, h12, hbx, h13, h14, hbp⟩

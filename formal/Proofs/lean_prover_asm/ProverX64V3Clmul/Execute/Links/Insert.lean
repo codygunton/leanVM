@@ -280,7 +280,7 @@ theorem write_stage (hp : Placed code k) (W : Walks code jt cuts c.L) (G : c.Geo
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 I)
     (hrsi : reg st.data .rsi = BitVec.ofNat 64 (g.ctrl I).toNat)
     (hpc : st.pc = Host.addrOf (k + c.L.put)) :
-    Eventually (Host.step) (fun st' ↦ Wrote c ctrl g x I st.data.dmem st'.data.dmem ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Wrote c ctrl g x I st.data.dmem st'.data.dmem ∧
       Body c x y r9 st'.data ∧ (c.L.last = false → reg st'.data .r14 = c.a) ∧
       reg st'.data c.L.bR = ctrl - BitVec.ofNat 64 (32 * I) ∧ reg st'.data c.L.iR = 0#64 ∧
       st'.pc = Host.addrOf (k + c.L.grow)) st := by
@@ -603,7 +603,7 @@ theorem insert_stage (hp : Placed code k) (W : Walks code jt cuts c.L) (G : c.Ge
     (st : MachineState) (H : LH c σ st.data.dmem ctrl g mp lvh) (B : Body c x y r9 st.data)
     (T : TabRegs c ctrl g x st.data) (hx : mp x = none) (hroom : 0 < g.growth)
     (hpc : st.pc = Host.addrOf (k + c.L.slot)) :
-    Eventually (Host.step) (fun st' ↦ ∃ (g' : LinkG) (lvh' : Nat → VecHdr) (i : Nat),
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ (g' : LinkG) (lvh' : Nat → VecHdr) (i : Nat),
       LStep c σ (lb ctrl g lvh) σ (lb ctrl g' lvh') st.data st'.data ∧
       LH c σ st'.data.dmem ctrl g' (fun k' ↦ if k' = x then some [] else mp k') lvh' ∧
       Body c x y r9 st'.data ∧ VecRegs c ctrl g' i st'.data ∧ g'.key i = x ∧

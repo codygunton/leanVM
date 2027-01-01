@@ -112,7 +112,7 @@ theorem absorb_loop (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g s0
         (rtRel σ0.own)) :
-    Eventually (Host.step) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s)
@@ -179,7 +179,7 @@ theorem absorb_loop (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
 initialization the first time) to `cX`, the block's flag's `xchgb`, or a stop. -/
 theorem to_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sr : Nat} (honce : OnceInitSpec rt Sr) (hSr : Sr + fsz ≤ S) :
-    Eventually (Host.step) (fun s => AtStop s ∨ ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
       (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   refine (aentry_step hp h hS).bind fun s ⟨g, hA⟩ => ?_
@@ -201,7 +201,7 @@ theorem cS_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (Host.step) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s)

@@ -345,7 +345,7 @@ theorem Call.tls_site (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Tra
         TlsIndexAt d.dmem (addrOf inTaskTlsIndexLabel))
     (hP : ∀ (g' : Nat → BitVec 64) (d2 : MachineData), (∀ i, i ≠ 30 → g' i = g i) → g' 30 = tb → d2.df = false →
       c.FrTls Sc d2 → c.RtTls d2 → P' g' d2) :
-    Eventually (Host.step) (fun s2 => ∃ g', (∀ i, i ≠ 30 → g' i = g i) ∧
+    Eventually (step1 Host.exe) (fun s2 => ∃ g', (∀ i, i ≠ 30 → g' i = g i) ∧
       At2 k c.m0 fsz c.Out (fun _ _ => False) B P' g' s2 (rtRel c.σ.own)) s := by
   have hA1 : At2 k c.m0 fsz c.Out (fun _ _ => False) A P g s (rtRel c.σ.own) := hA0.toRel
   have hf : fsz = 624 := rfl
@@ -487,7 +487,7 @@ theorem Call.tls_call (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Tra
     (hti : ∀ d : MachineData,
       SameOutside m.dmem d.dmem (fun p => InRange (rspOf m - BitVec.ofNat 64 624) 624 p) →
         TlsIndexAt d.dmem (addrOf inTaskTlsIndexLabel)) :
-    Eventually (Host.step) (fun s2 => c.AfterTls k Sc tb s s2) s := by
+    Eventually (step1 Host.exe) (fun s2 => c.AfterTls k Sc tb s s2) s := by
   subst hrt hσ hS hm0
   obtain ⟨g1, hA0⟩ := Call.at438r hA.1
   exact (Call.tls_site (P' := c.P439 Sc tb) hp hk site438 hA0 hA0.p.1.1.1.1.1.1 hA0.p.1.1.1.1.1.2.1 hSc htls hplt harg

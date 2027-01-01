@@ -183,7 +183,7 @@ theorem SCtx.n24At (h : SCtx L F m0) {t j : Nat} {d : DataMem}
 environment (the word at `F + 96`), RDI `0`. No memory is written. -/
 theorem sl_entry (hp : Placed setInSeg k) (h : SCtx L F m0) {st : MachineState} (hst : st.data = m0)
     (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) :
-    Eventually (Host.step) (fun st' ↦ (0 < L.n ∧ SOuter k L F m0 0 st') ∨ (L.n = 0 ∧ SDone L F m0 st')) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ (0 < L.n ∧ SOuter k L F m0 0 st') ∨ (L.n = 0 ∧ SDone L F m0 st')) st := by
   subst hst
   have hd := h.inv.env
   let env : Env := { Env.ofMachine st.data [(F - 8#64, 176)] with roRegions := [0] }
@@ -230,7 +230,7 @@ theorem sl_entry (hp : Placed setInSeg k) (h : SCtx L F m0) {st : MachineState} 
 check's panic is not reached. -/
 theorem sl_head (hp : Placed setInSeg k) (h : SCtx L F m0) {t : Nat} (ht : t < L.n) {st : MachineState}
     (hs : SOuter k L F m0 t st) :
-    Eventually (Host.step) (fun st' ↦ if L.len t = 0 then SNext k L F m0 t st' else SInner k L F m0 t 0 st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ if L.len t = 0 then SNext k L F m0 t st' else SInner k L F m0 t 0 st') st := by
   obtain ⟨hpc, hx, hk, hm⟩ := hs
   have hd := envAt_of_memAt h.hc h.inv h.hJ hm
   have hf := h.inv.fits
@@ -344,7 +344,7 @@ theorem sl_head (hp : Placed setInSeg k) (h : SCtx L F m0) {t : Nat} (ht : t < L
 task's head. -/
 theorem sl_next (hp : Placed setInSeg k) (h : SCtx L F m0) {t : Nat} (ht : t < L.n) {st : MachineState}
     (hs : SNext k L F m0 t st) :
-    Eventually (Host.step) (fun st' ↦ if t + 1 = L.n then SDone L F m0 st' else SOuter k L F m0 (t + 1) st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ if t + 1 = L.n then SDone L F m0 st' else SOuter k L F m0 (t + 1) st') st := by
   obtain ⟨hpc, hx, hk, hm⟩ := hs
   have hn64 : L.n < 2 ^ 64 := lt_of_wordAt h.n24
   let env : Env := { Env.ofMachine st.data [(F - 8#64, 176)] with roRegions := [0] }
@@ -399,7 +399,7 @@ row, or to the task's end after its last. The row's pc below its part's offsets'
 below the table's chunks (`AppendFits.chunk`): neither bounds check's panic is reached. -/
 theorem sl_row (hp : Placed setInSeg k) (h : SCtx L F m0) {t j : Nat} (ht : t < L.n) (hj : j < L.len t)
     {st : MachineState} (hs : SInner k L F m0 t j st) :
-    Eventually (Host.step) (fun st' ↦ if j + 1 = L.len t then SNext k L F m0 t st'
+    Eventually (step1 Host.exe) (fun st' ↦ if j + 1 = L.len t then SNext k L F m0 t st'
       else SInner k L F m0 t (j + 1) st') st := by
   obtain ⟨hpc, hx, hr10, hr11, hrsi, hrbx, hr9, hr15, hk, hm⟩ := hs
   have hc := h.hc
@@ -526,7 +526,7 @@ theorem sl_row (hp : Placed setInSeg k) (h : SCtx L F m0) {t j : Nat} (ht : t < 
 
 /-- **The `SET` table's inline loop**: from task `t`'s head, every task's rows written, to `.LRowSetAppend_311`. -/
 theorem sl_loop (hp : Placed setInSeg k) (h : SCtx L F m0) {t : Nat} (ht : t < L.n) {st : MachineState}
-    (hs : SOuter k L F m0 t st) : Eventually (Host.step) (SDone L F m0) st :=
+    (hs : SOuter k L F m0 t st) : Eventually (step1 Host.exe) (SDone L F m0) st :=
   claim_loop (len := L.len) (Outer := SOuter k L F m0) (Inner := SInner k L F m0) (Next := SNext k L F m0)
     (fun _ _ ht _ hs ↦ sl_head hp h ht hs) (fun _ _ _ ht hj _ hs ↦ sl_row hp h ht hj hs)
     (fun _ _ ht _ hs ↦ sl_next hp h ht hs) t (Nat.zero_le t) ht st hs
@@ -543,7 +543,7 @@ theorem set_inline_loop {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : 
     {K : BitVec 64 → Prop} {X : RCtx} {T : Nat} {σ : RtState} (hF : FrameFit S X.F) (hitLow : ¬ low X.F S X.tls)
     {L : AppendLayout} {st : MachineState} (hs : SInline K0 rt S m0 K X T σ st) (hctx : SCtx L X.F st.data)
     (hoff : OffRows .srow L X.tls) :
-    Eventually (Host.step) (fun st' ↦ SDone L X.F st.data st' ∧ WordAt st'.data.dmem X.tls 1 1) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ SDone L X.F st.data st' ∧ WordAt st'.data.dmem X.tls 1 1) st := by
   obtain ⟨hpc, -, s, r15, -, -, hrsp, hdf, -, -, -, -, -, hit1⟩ := hs
   have hp := setInSeg_placed hcode
   -- `IN_TASK` off the spill slot and the rows: as at `SInline`.

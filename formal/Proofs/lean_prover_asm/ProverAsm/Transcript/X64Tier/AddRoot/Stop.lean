@@ -58,7 +58,7 @@ theorem add_root_stop_k {k kr kf Sr : Nat} (hp : Placed code k)
     (hr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
     (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) {c : RootCall} (he : Entry c.toCall)
     (hD : DuplexSpec) (hmal : MallocSpec c.rt Sr) (hre : ReallocSpec c.rt Sr) (hS : Sr + 80 ≤ c.S) :
-    Eventually (Host.step) (fun st => RetR c st ∨ ReserveStopAt c k kr kf st)
+    Eventually (step1 Host.exe) (fun st => RetR c st ∨ ReserveStopAt c k kr kf st)
       ⟨c.m0, Host.addrOf k⟩ := by
   have hc : GrowsK (fun P s => s.pc = Host.addrOf kr ∧ retOf s.data = Host.addrOf (k + 77) ∧
       reg s.data .rdx = 32#64 ∧ reg s.data .rdi = c.ps + BitVec.ofNat 64 proofOff ∧
@@ -82,7 +82,7 @@ theorem add_root_stop_spec {k kr kf Sr : Nat} (hp : Placed code k)
     (hD : DuplexSpec) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S)
     (σ : RtState) (sponge : Sponge) (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap)
     (root : Digest256) (m0 : MachineData) (hpre : AddRootPre rt S σ sponge proof openings h root m0) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         AddRootPost rt S σ sponge proof openings h root m0 st.data) ∨
       ReserveStopAt ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, root⟩ k kr kf st)
@@ -108,7 +108,7 @@ theorem add_root_stop_spec_x {k kr kf Sr : Nat} (hp : Placed code k)
     (hD : DuplexSpec) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S)
     (σ : RtState) (sponge : Sponge) (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap)
     (root : Digest256) (m0 : MachineData) (hpre : AddRootPre rt S σ sponge proof openings h root m0) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         AddRootPost rt S σ sponge proof openings h root m0 st.data) ∨
       ReserveStopAtX rt S σ sponge proof openings h root m0 k kr kf st)

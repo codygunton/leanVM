@@ -255,7 +255,7 @@ theorem x16_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) x16
       (Pq rt σ S m0 x16 (PX16 (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp cc)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x16
         (Pq rt σ S m0 x16 (PX16 (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp (cc + 16))) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x4
@@ -437,7 +437,7 @@ theorem x4_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) x4
       (Pq rt σ S m0 x4 (PX4 (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp cc)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x4
         (Pq rt σ S m0 x4 (PX4 (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp (cc + 4))) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x1
@@ -569,7 +569,7 @@ theorem x1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) x1
       (Pq rt σ S m0 x1 (PX1 (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp cc)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x1
         (Pq rt σ S m0 x1 (PX1 (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp (cc + 1))) g st (rtRel σ.own)) ∨
       XDone Stp k rt σ S L m0 sizes xs e c ℓ pp A cur B st) st := by
@@ -662,7 +662,7 @@ theorem x1_loop (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
     ∀ d cc, (cur.filter fun x => !qE sizes cur pp x).length - cc = d → ∀ {g : Nat → BitVec 64}
       {st : MachineState}, At2 k m0 128 (Out σ S m0) (Hv m0) x1
         (Pq rt σ S m0 x1 (PX1 (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp cc)) g st (rtRel σ.own) →
-      Eventually (Host.step) (XDone Stp k rt σ S L m0 sizes xs e c ℓ pp A cur B) st := by
+      Eventually (step1 Host.exe) (XDone Stp k rt σ S L m0 sizes xs e c ℓ pp A cur B) st := by
   intro d
   induction d using Nat.strong_induction_on with
   | _ d ih =>
@@ -679,7 +679,7 @@ theorem x4_loop (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
     ∀ d cc, (cur.filter fun x => !qE sizes cur pp x).length - cc = d → ∀ {g : Nat → BitVec 64}
       {st : MachineState}, At2 k m0 128 (Out σ S m0) (Hv m0) x4
         (Pq rt σ S m0 x4 (PX4 (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp cc)) g st (rtRel σ.own) →
-      Eventually (Host.step) (XDone Stp k rt σ S L m0 sizes xs e c ℓ pp A cur B) st := by
+      Eventually (step1 Host.exe) (XDone Stp k rt σ S L m0 sizes xs e c ℓ pp A cur B) st := by
   intro d
   induction d using Nat.strong_induction_on with
   | _ d ih =>
@@ -699,7 +699,7 @@ theorem x16_loop (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S
     ∀ d cc, (cur.filter fun x => !qE sizes cur pp x).length - cc = d → ∀ {g : Nat → BitVec 64}
       {st : MachineState}, At2 k m0 128 (Out σ S m0) (Hv m0) x16
         (Pq rt σ S m0 x16 (PX16 (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp cc)) g st (rtRel σ.own) →
-      Eventually (Host.step) (XDone Stp k rt σ S L m0 sizes xs e c ℓ pp A cur B) st := by
+      Eventually (step1 Host.exe) (XDone Stp k rt σ S L m0 sizes xs e c ℓ pp A cur B) st := by
   intro d
   induction d using Nat.strong_induction_on with
   | _ d ih =>
@@ -724,7 +724,7 @@ theorem cp2_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) cp2
       (Pq rt σ S m0 cp2 (PCP2 L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x16
         (Pq rt σ S m0 x16 (PX16 (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp 0)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x4
@@ -867,7 +867,7 @@ theorem cp2_done (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) cp2
       (Pq rt σ S m0 cp2 (PCP2 L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (XDone Stp k rt σ S L m0 sizes xs e c ℓ pp A cur B) st := by
+    Eventually (step1 Host.exe) (XDone Stp k rt σ S L m0 sizes xs e c ℓ pp A cur B) st := by
   refine Eventually.bind (cp2_step hp hS hpre hl1 hA) fun st' h => ?_
   rcases h with ⟨g', hA'⟩ | ⟨g', hA'⟩ | ⟨g', hA'⟩
   · exact x16_loop hp hS hpre hl1 _ 0 rfl hA'

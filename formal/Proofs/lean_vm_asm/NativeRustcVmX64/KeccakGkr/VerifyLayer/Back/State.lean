@@ -26,8 +26,8 @@ variable {m0 : MachineData}
 
 /-- The state with its PC identified by a branch or call. -/
 theorem back_at_pc [Host] {R : MachineState → Prop} {st : MachineState} {x : Int64}
-    (h : st.pc = x) (hR : Eventually (Host.step) R ⟨st.data, x⟩) :
-    Eventually (Host.step) R st := by
+    (h : st.pc = x) (hR : Eventually (step1 Host.exe) R ⟨st.data, x⟩) :
+    Eventually (step1 Host.exe) R st := by
   cases st
   cases h
   exact hR
@@ -112,8 +112,8 @@ theorem back_block [Host] (g : Geo m0) (hS : StackOk m0 verifyLayerStack)
     (cont : ∀ st, Match (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (i + ds.length)).toBitVec) S' st.data →
       PcOk (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (i + ds.length)).toBitVec)
         x (Host.addrOf (i + ds.length)) st → Body m0 W o st.data →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨d, Host.addrOf i⟩ := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf i⟩ := by
   refine hb.blk g (wf0 hS hb) hk hrun (fun _ _ ↦ rfl) ?_ hmid (hex0 hmem)
     fun st hm hpc hb' _ ↦ cont st hm hpc hb'
   exact match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
@@ -248,8 +248,8 @@ theorem back_memset [Host] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → P
     (hp : reg st.data .rdi = backLoc m0 o) (hn : (reg st.data .rdx).toNat = n)
     {R : MachineState → Prop}
     (cont : ∀ d, Body m0 W 8 d → Saved st.data d →
-      SameOutside st.data.dmem d.dmem (Local m0 o n) → Eventually (Host.step) R ⟨d, next⟩) :
-    Eventually (Host.step) R st := by
+      SameOutside st.data.dmem d.dmem (Local m0 o n) → Eventually (step1 Host.exe) R ⟨d, next⟩) :
+    Eventually (step1 Host.exe) R st := by
   have g := geo_of hpre
   have cx := ctx hpre (F := 3920) (by decide)
   have hat := hb.at_ hpre hW (by decide)

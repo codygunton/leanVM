@@ -74,7 +74,7 @@ theorem store1_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexS
     (hfw : ∀ j < 240, findWrite 1 j S.mem =
       NativeRustcProverX64.Transcript.Observe.stored (.bin .add .W64 (.load 1 232 8) (.lit 1))
         (.var 19) (.var 20) (.lit 0) cc j) :
-    Eventually (Host.step) (Done (W (RetP c)) c) st' := by
+    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st' := by
   have hlim : writesWithin S lim0 = true := by
     simp only [edgeOk, Bool.and_eq_true] at hok
     exact hok.2
@@ -99,7 +99,7 @@ theorem store1_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexS
 theorem join1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
     (hR : GrowsK W k c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize join1 (X c) (Pj c c.sponge c.h1) g st) :
-    Eventually (Host.step) (Done (W (RetP c)) c) st := by
+    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st := by
   have hc4 := hA.p.2.1
   have hsh := shl_two hc4
   refine At.walk hp hA wJoin1 (by simp [AllOf, Stop.RetOk])
@@ -147,7 +147,7 @@ theorem join1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
 theorem afterDuplex1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
     (hR : GrowsK W k c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize afterDuplex1 (X c) (Pd c c.sponge) g st) :
-    Eventually (Host.step) (Done (W (RetP c)) c) st := by
+    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st := by
   obtain ⟨hfs, h4, hl, hfine, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wDuplex1 (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -180,7 +180,7 @@ abbrev entry0 : Cut :=
 /-- **From the entry**: the tag of `ground` is zero, then with four scalars waiting the call of
 `duplex` (`afterDuplex1`), else `join1`. -/
 theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : GrowsK W k c) : Eventually (Host.step) (Done (W (RetP c)) c) ⟨c.m0, Host.addrOf k⟩ := by
+    (hR : GrowsK W k c) : Eventually (step1 Host.exe) (Done (W (RetP c)) c) ⟨c.m0, Host.addrOf k⟩ := by
   let g := fixedG c.m0 frameSize
   have hfix : Fixed c.m0 frameSize g := ⟨fixedG_reg _ _, rfl, BitVec.sub_add_cancel _ _⟩
   have h5 : g 5 = c.ps := fixedG_reg _ _ .rdi
@@ -288,7 +288,7 @@ theorem add_root_in [Host] {k : Nat} (hp : Placed code k) {rt rt' : Runtime} {S 
       ProverAsm.Runtime.X64.ReserveFs.ReserveIn Stp Cap rt rt' S σ h.proof proof.length 32) (sponge : Sponge)
     (openings : List (List UInt8)) (root : Digest256) (m0 : MachineData)
     (hpre : AddRootPre rt S σ sponge proof openings h root m0) :
-    Eventually (Host.step) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       AddRootPost rt' S σ sponge proof openings h root m0 st.data ∧
       ∃ n, WordAt st.data.dmem (reg m0 .rdi + BitVec.ofNat 64 proofOff) 8 n ∧ Cap n) ∨ Stp st)
       ⟨m0, Kraken.label! addRootSym⟩ := by

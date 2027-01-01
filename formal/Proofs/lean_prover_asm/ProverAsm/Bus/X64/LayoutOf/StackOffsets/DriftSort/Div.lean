@@ -139,7 +139,7 @@ abbrev scaleN (n : Nat) : Nat := n + 4611686018427387903
 theorem c1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) c1 (Pq rt σ S m0 c1 (P1 m0 xs c)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) hd (Pq rt σ S m0 hd (PHd m0 sizes xs eager c)) g st (rtRel σ.own)) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, hn, -, -, -, hk, -, -, -, -, -, hend, h0⟩ := id hpre

@@ -166,7 +166,7 @@ theorem at_pos {j : Nat} {q : Pos} (hj : j < posL.length) (h : pos j = q) {g' : 
 def Next (Stp : MachineState → Prop) (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs)
     (tf tg : Option Node)
     (m0 : MachineData) (j : Nat) (g' : Nat → BitVec 64) (st : MachineState) : Prop :=
-  Eventually (Host.step) (fun st' => Done Stp rt S σ0 f g tf m0 st' ∨ ∃ j' g'',
+  Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 f g tf m0 st' ∨ ∃ j' g'',
     At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j') (fact rt S σ0 m0 f g tf tg j') g'' st'
         (rtRel σ0.own) ∧
       μT j' g'' st'.data < μT j g' st.data) st

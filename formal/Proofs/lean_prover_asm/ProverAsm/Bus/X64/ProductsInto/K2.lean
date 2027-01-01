@@ -264,7 +264,7 @@ theorem g29_eq {rt : Runtime} {env : Env} (hpre : ProductsIntoPre rt S cur m0) (
 or the return. -/
 theorem k2_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) k2 (Pk2 S cur m0) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) o (Po S cur m0) g' st' ∧
         (g' 22).toNat = (g 22).toNat + 1) ∨
       (∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) b (Pb S cur m0) g' st') ∨

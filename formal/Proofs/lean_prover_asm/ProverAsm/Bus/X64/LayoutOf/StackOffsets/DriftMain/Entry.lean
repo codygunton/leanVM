@@ -166,7 +166,7 @@ bytes are more than Rust allows (`capacity_overflow`), so not for a slice of les
 theorem entry_step
     (hcap : 8 * xs.length < 2 ^ 63 ∨ ∀ st, AtStop st → Stp st)
     (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 sizes xs sp c m0) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 4160 (Out σ0 S m0) Hp ds (PDs rt σ0 m0 xs) g st (rtRel σ0.own)) ∨
       (∃ g, At2 k m0 4160 (Out σ0 S m0) Hp ma (PMa rt σ0 m0 xs) g st (rtRel σ0.own)) ∨ Stp st)
       ⟨m0, Host.addrOf k⟩ := by

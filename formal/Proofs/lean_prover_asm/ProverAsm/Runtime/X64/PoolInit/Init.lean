@@ -85,14 +85,14 @@ def PoolInitSpecAt [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off T : Nat
 
 /-- `PoolInitSpecAt` with the ends in `E`. -/
 def PoolInitOrAt [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off T : Nat) (E : MachineState → Prop) : Prop :=
-  ∀ σ, Fmt.SpecOr (Host.step) E (Kraken.label! poolInitLabel) (InitPre rt S σ T tb off)
+  ∀ σ, Fmt.SpecOr (step1 Host.exe) E (Kraken.label! poolInitLabel) (InitPre rt S σ T tb off)
     (fun m m' ↦ PoolInitPost rt S tb off σ T m m' ∧ m'.df = false)
 
 /-- **`Once::call` for a closure whose run may end in `E`**: `OnceCallSpec` at one set, which need not be of stop entries. -/
 def OnceCallOr [Host] (rt : Runtime) (S : Nat) (E : MachineState → Prop) : Prop :=
   ∀ (σ : RtState) (f : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → MachineData → Prop),
-    (∀ m, P m → Fmt.SpecOr (Host.step) E f (OnceCallback rt S σ m) (fun m1 m2 ↦ OnceReturn σ m m1 m2 ∧ Q m m1 m2)) →
-    Fmt.SpecOr (Host.step) E (Kraken.label! onceCallLabel) (fun m ↦ P m ∧ OncePre rt S σ f m) (OncePost rt S σ Q)
+    (∀ m, P m → Fmt.SpecOr (step1 Host.exe) E f (OnceCallback rt S σ m) (fun m1 m2 ↦ OnceReturn σ m m1 m2 ∧ Q m m1 m2)) →
+    Fmt.SpecOr (step1 Host.exe) E (Kraken.label! onceCallLabel) (fun m ↦ P m ∧ OncePre rt S σ f m) (OncePost rt S σ Q)
 
 /-- The setup's stack: the closure's, `Once::call`'s and its own 48 bytes. -/
 abbrev initStack (Sc : Nat) : Nat := Sc + 736 + onceFrame + 48
@@ -612,14 +612,14 @@ variable [Host] {k : Nat} {rt : Runtime} {Sc T off : Nat} {σ : RtState} {tb : B
 
 /-- A run from `st`, given from its data at the address `st` is at. -/
 theorem run_at {R : MachineState → Prop} {st : MachineState} {pc : Int64} (hpc : st.pc = pc)
-    (h : Eventually (Host.step) R ⟨st.data, pc⟩) : Eventually (Host.step) R st := by
+    (h : Eventually (step1 Host.exe) R ⟨st.data, pc⟩) : Eventually (step1 Host.exe) R st := by
   obtain ⟨d, q⟩ := st
   subst hpc
   exact h
 
 /-- **From the setup's entry to `Once::call`.** -/
 theorem to_once (hp : NativeRustcX64.Placed code k) (h : Entry rt Sc σ T tb m0) :
-    Eventually (Host.step) (fun st ↦ st.pc = Kraken.label! onceCallLabel ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! onceCallLabel ∧
       retOf st.data = Host.addrOf (k + 17) ∧ AtOnce m0 st.data) ⟨m0, Host.addrOf (k + 0)⟩ := by
   obtain ⟨hrt, -, -, hfresh, -, -, hmap, hnw, hoff, -, -, -, -, -, hdf, -, -, -, -, -, -, -⟩ := h
   have hR := r0 hrt
@@ -674,7 +674,7 @@ theorem back (hp : NativeRustcX64.Placed code k) (h : Entry rt Sc σ T tb m0)
     (hk2 : Kept m2.dmem st.data.dmem) (hw0 : WordAt st.data.dmem (reg m .rdi) 4 0)
     (hs2 : SameOutside m2.dmem st.data.dmem
       (fun q ↦ InRange (reg m .rdi) 4 q ∨ scratch m (Sc + 736 + onceFrame) q)) (hhk : HoleKept m st.data) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       PoolInitPost rt (initStack Sc) tb off σ T m0 st'.data ∧ st'.data.df = false) ∨ E st') st := by
   obtain ⟨hrt, -, -, -, -, hnp, hmap, -, hoff, hgot, -, -, hsP, hsG, -, -, -, -, hstd, htls0, -, hid⟩ := h
   obtain ⟨⟨j, hj, hrj⟩, -, -, -, hk1, hs1, -⟩ := hcb
@@ -828,11 +828,11 @@ theorem back (hp : NativeRustcX64.Placed code k) (h : Entry rt Sc σ T tb m0)
 /-- **The setup up to its call of `Once::call`**, and what is known there: the callee's precondition; at each entry of the closure the closure's own; at the closure's return what `Once::call` asks of it; and from `Once::call`'s return
 the setup's. -/
 theorem to_once_known (hp : NativeRustcX64.Placed code k) {σ : RtState} {m0 : MachineData} (h0 : InitPre rt (initStack Sc) σ T tb off m0) :
-    Eventually (Host.step) (fun st1 ↦ st1.pc = Kraken.label! onceCallLabel ∧ ∃ c, OncePre rt (Sc + 736) σ (Kraken.label! poolOnceClosureLabel) st1.data ∧
+    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Kraken.label! onceCallLabel ∧ ∃ c, OncePre rt (Sc + 736) σ (Kraken.label! poolOnceClosureLabel) st1.data ∧
       (∀ m1, OnceCallback rt (Sc + 736) σ st1.data m1 → OnceKept Sc σ c m0 m1 ∧ ClosurePre rt Sc σ c (addrOf poolLabel) T m1 ∧ (2 ≤ T → SpawnReady Sc σ c (addrOf poolLabel) tb m1)) ∧
       (∀ m1 m2, OnceCallback rt (Sc + 736) σ st1.data m1 → ClosurePostT rt Sc σ c (addrOf poolLabel) tb off T m1 m2 → OnceReturn σ st1.data m1 m2) ∧
       ∀ st2, st2.pc = retOf st1.data ∧ rspOf st2.data = rspOf st1.data + 8#64 ∧ OncePost rt (Sc + 736) σ (fun _ m1 m2 ↦ ClosurePostT rt Sc σ c (addrOf poolLabel) tb off T m1 m2) st1.data st2.data →
-        Eventually (Host.step) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ PoolInitPost rt (initStack Sc) tb off σ T m0 st.data ∧ st.data.df = false) st2)
+        Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ PoolInitPost rt (initStack Sc) tb off σ T m0 st.data ∧ st.data.df = false) st2)
       ⟨m0, Kraken.label! poolInitLabel⟩ := by
   have h : Entry rt Sc σ T tb m0 := Entry.of_pre h0
   rw [show poolInitLabel = entryLabel from rfl, hp.label entry_at, init_zero]
@@ -883,9 +883,9 @@ from each of its entries that `m0` leads to (`OnceKept`), the ends of both in `E
 theorem poolInit_of_closure_at (hp : NativeRustcX64.Placed code k) (honce : OnceCallOr rt (Sc + 736) E) {σ : RtState} {m0 : MachineData}
     (h0 : InitPre rt (initStack Sc) σ T tb off m0)
     (hclosure : ∀ c m1, OnceKept Sc σ c m0 m1 → ClosurePre rt Sc σ c (addrOf poolLabel) T m1 → (2 ≤ T → SpawnReady Sc σ c (addrOf poolLabel) tb m1) →
-      Eventually (Host.step) (fun st ↦ (st.pc = retOf m1 ∧ rspOf st.data = rspOf m1 + 8#64 ∧
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m1 ∧ rspOf st.data = rspOf m1 + 8#64 ∧
         ClosurePostT rt Sc σ c (addrOf poolLabel) tb off T m1 st.data) ∨ E st) ⟨m1, Kraken.label! poolOnceClosureLabel⟩) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       PoolInitPost rt (initStack Sc) tb off σ T m0 st.data ∧ st.data.df = false) ∨ E st) ⟨m0, Kraken.label! poolInitLabel⟩ := by
   refine Eventually.bind (to_once_known hp h0) fun st1 ⟨hpc1, c, hpre, hcl, hret, hback⟩ ↦ ?_
   refine run_at hpc1 (Eventually.bind (honce σ (Kraken.label! poolOnceClosureLabel) (fun m ↦ m = st1.data) (fun _ m1 m2 ↦ ClosurePostT rt Sc σ c (addrOf poolLabel) tb off T m1 m2) ?_ st1.data ⟨rfl, hpre⟩)
@@ -898,7 +898,7 @@ theorem poolInit_of_closure_at (hp : NativeRustcX64.Placed code k) (honce : Once
 /-- **`POOL`'s setup at one thread count meets its contract**, from `Once::call`'s and the closure's at that count, the ends of both in
 `E`. -/
 theorem poolInit_of_closure_or (hp : NativeRustcX64.Placed code k) (honce : OnceCallOr rt (Sc + 736) E)
-    (hclosure : ∀ σ c P, P = addrOf poolLabel → Fmt.SpecOr (Host.step) E (Kraken.label! poolOnceClosureLabel)
+    (hclosure : ∀ σ c P, P = addrOf poolLabel → Fmt.SpecOr (step1 Host.exe) E (Kraken.label! poolOnceClosureLabel)
       (fun m ↦ ClosurePre rt Sc σ c P T m ∧ (2 ≤ T → SpawnReady Sc σ c P tb m)) (ClosurePostT rt Sc σ c P tb off T)) :
     PoolInitOrAt rt (initStack Sc) tb off T E := fun σ _ h0 ↦
   poolInit_of_closure_at hp honce h0 fun c m1 _ h1 h2 ↦ hclosure σ c _ rfl m1 ⟨h1, h2⟩
@@ -906,21 +906,21 @@ theorem poolInit_of_closure_or (hp : NativeRustcX64.Placed code k) (honce : Once
 /-- **`Once::call` with what follows its closure and itself**: if each return of the call leads to `E`, and each entry of the closure does where its return does, the call leads to `E`. -/
 @[expose] def OnceCallThen (rt : Runtime) (S : Nat) (E : MachineState → Prop) : Prop :=
   ∀ (σ : RtState) (f : Int64) (Q : MachineData → MachineData → Prop) (m : MachineData), OncePre rt S σ f m →
-    (∀ m1, OnceCallback rt S σ m m1 → (∀ st, st.pc = retOf m1 ∧ rspOf st.data = rspOf m1 + 8#64 ∧ OnceReturn σ m m1 st.data ∧ Q m1 st.data → Eventually (Host.step) E st) → Eventually (Host.step) E ⟨m1, f⟩) →
-    (∀ st, st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ OncePost rt S σ (fun _ ↦ Q) m st.data → Eventually (Host.step) E st) →
-    Eventually (Host.step) E ⟨m, Kraken.label! onceCallLabel⟩
+    (∀ m1, OnceCallback rt S σ m m1 → (∀ st, st.pc = retOf m1 ∧ rspOf st.data = rspOf m1 + 8#64 ∧ OnceReturn σ m m1 st.data ∧ Q m1 st.data → Eventually (step1 Host.exe) E st) → Eventually (step1 Host.exe) E ⟨m1, f⟩) →
+    (∀ st, st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ OncePost rt S σ (fun _ ↦ Q) m st.data → Eventually (step1 Host.exe) E st) →
+    Eventually (step1 Host.exe) E ⟨m, Kraken.label! onceCallLabel⟩
 
 /-- **The setup with what follows it**: if each state at its return leads to `E`, its call does. -/
 @[expose] def PoolInitThen (rt : Runtime) (S : Nat) (tb : BitVec 64) (off T : Nat) (E : MachineState → Prop) : Prop :=
   ∀ (σ : RtState) (m : MachineData), InitPre rt S σ T tb off m →
-    (∀ st, st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PoolInitPost rt S tb off σ T m st.data ∧ st.data.df = false → Eventually (Host.step) E st) →
-    Eventually (Host.step) E ⟨m, Kraken.label! poolInitLabel⟩
+    (∀ st, st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PoolInitPost rt S tb off σ T m st.data ∧ st.data.df = false → Eventually (step1 Host.exe) E st) →
+    Eventually (step1 Host.exe) E ⟨m, Kraken.label! poolInitLabel⟩
 
 /-- **`POOL`'s setup with what follows it**, from `Once::call` and the closure in this form. -/
 theorem poolInit_of_closure_then (hp : NativeRustcX64.Placed code k) (honce : OnceCallThen rt (Sc + 736) E)
     (hclosure : ∀ σ c P m, P = addrOf poolLabel → ClosurePre rt Sc σ c P T m ∧ (2 ≤ T → SpawnReady Sc σ c P tb m) →
-      (∀ st, st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ClosurePostT rt Sc σ c P tb off T m st.data → Eventually (Host.step) E st) →
-      Eventually (Host.step) E ⟨m, Kraken.label! poolOnceClosureLabel⟩) : PoolInitThen rt (initStack Sc) tb off T E := by
+      (∀ st, st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ClosurePostT rt Sc σ c P tb off T m st.data → Eventually (step1 Host.exe) E st) →
+      Eventually (step1 Host.exe) E ⟨m, Kraken.label! poolOnceClosureLabel⟩) : PoolInitThen rt (initStack Sc) tb off T E := by
   intro σ m0 h0 hX
   refine Eventually.bind (to_once_known hp h0) fun st1 ⟨hpc1, c, hpre, hcl, hret, hback⟩ ↦ ?_
   refine run_at hpc1 (honce σ _ (fun m1 m2 ↦ ClosurePostT rt Sc σ c (addrOf poolLabel) tb off T m1 m2) st1.data hpre (fun m1 hcb hk ↦ ?_) fun st2 h2 ↦ (hback st2 h2).bind hX)
@@ -1006,7 +1006,7 @@ theorem poolInit_or_at {k' : Nat} (hp : NativeRustcX64.Placed code k)
     {σ : RtState} {m : MachineData} (h : InitPre rt (initStack Sc) σ T tb off m)
     (hturn : 2 ≤ T → ∀ c m1, OnceKept Sc σ c m m1 → ClosurePre rt Sc σ c (addrOf poolLabel) T m1 → SpawnReady Sc σ c (addrOf poolLabel) tb m1 →
       ∀ p wp, SpawnTurnAt rt Sc off k' tb E σ c (addrOf poolLabel) T m1 p wp) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       PoolInitPost rt (initStack Sc) tb off σ T m st.data ∧ st.data.df = false) ∨ E st) ⟨m, Kraken.label! poolInitLabel⟩ := by
   have hT : 1 ≤ T := (Entry.of_pre h).topo.elim fun _ h ↦ h.elim fun _ h ↦ h.2.2.2.2
   rcases Nat.lt_or_ge T 2 with hT2 | hT2

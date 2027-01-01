@@ -50,7 +50,7 @@ theorem executor_first {Et Ep : MachineState → Prop} {s0 : MachineState} (hN :
     (hst : Shim.StartProgram x program) (hv : ValidInput x) (hdk : @ProverX64V3Clmul.DispKit.LibDf (exitHost A) rt rt.budget tb off)
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + Execute.SegRun.workerFrame ≤ Sw) (h3 : Sc + Execute.SegRun.workerFrame + drainFrame + 232 ≤ S + Execute.WalkMem.walkFrame) (h4 : S + segRunFrame + frameSize + 672 ≤ T)
     {m1 : ProverAsm.Model.Execute.Mem GPow} (hser : SerialRun x program m1 y es) {C : Callees (EntryTypes RunTrace Block)} (hC : ∀ p, OnceRuns C (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) x p) :
-    ExecuteWithSharedBy (fun st next ↦ st.pc ∉ A ∧ Host.step st next) (fun st ↦ (AllocAbort st ∨ @SetupStopOf (exitHost A) Et Ep rt tb off s0 st) ∨ ¬ Runs (@Host.exe (exitHost A)) s0 st) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) C (ProverAsm.Contract.Prove.pagedReprOf Block N) rt T x (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m := by
+    ExecuteWithSharedBy (fun st next ↦ st.pc ∉ A ∧ step1 Host.exe st next) (fun st ↦ (AllocAbort st ∨ @SetupStopOf (exitHost A) Et Ep rt tb off s0 st) ∨ ¬ Runs (@Host.exe (exitHost A)) s0 st) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) C (ProverAsm.Contract.Prove.pagedReprOf Block N) rt T x (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m := by
   have e : @instLabelsOfHost (exitHost A) = @instLabelsOfHost H := mask_inst
   have op : ∀ (i : Nat) {F : List Directive}, callBodies[i]? = some F → ∃ k, @Placed (exitHost A) F k := fun _ _ hi ↦
     (hP _ (List.mem_of_getElem? hi)).imp fun _ ↦ hA.placed (List.mem_of_getElem? hi)

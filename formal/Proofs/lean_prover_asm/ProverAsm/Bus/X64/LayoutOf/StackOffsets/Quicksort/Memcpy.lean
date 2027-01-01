@@ -62,7 +62,7 @@ theorem memcpy_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
       (∀ a, VS m0 a → ¬InRange (reg m0 .rdi + BitVec.ofNat 64 (8 * o)) (8 * w) a →
         d2.dmem.get? a = st1.data.dmem.get? a) →
       Keeps σ S m0 d2.dmem → Q' (gOf σ' (A.envAt k g st.data)) d2) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2 (rtRel σ.own)) ∨ Stp st2) st1 := by
   subst hw
   have hend := v_end hpre

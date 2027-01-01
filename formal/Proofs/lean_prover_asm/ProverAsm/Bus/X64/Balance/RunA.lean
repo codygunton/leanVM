@@ -42,7 +42,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr T : Nat} {σ0 : RtState} {pool wp
 -/
 theorem quiet_to776 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hlay : LeafLayoutSpec rt Sr) (hD : DuplexSpec)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hDS : duplexStack + fsz ≤ S) :
-    Eventually (Host.step) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) cB
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) cB
       (PSm rt σ0 m0 a (ShQ a) (2 ^ a.L.logBytecode) 17) g st (rtRel σ0.own)) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
   have hS : fsz ≤ S := by omega
   refine Eventually.bind (entry_step hp hmal hSr h) fun _ h1 =>
@@ -60,7 +60,7 @@ theorem quiet_to776 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hlay : LeafL
 theorem run_to776 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hlay : LeafLayoutSpec rt Sr) (hD : DuplexSpec)
     (h : BalanceInputs rt S σ0 a m0) (hpool : BalancePool S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S)
     (hDS : duplexStack + fsz ≤ S) :
-    Eventually (Host.step) (fun st => AtStop st ∨ ∃ σ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) cB
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ σ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) cB
       (P776 rt σ0 T pool wp cell sc m0 a σ) g st (rtRel σ0.own)) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
   have hS : fsz ≤ S := by omega
   refine (quiet_to776 hp hmal hlay hD h hSr hDS).mono fun st hst => hst.imp_right fun ⟨g, hA⟩ => ?_

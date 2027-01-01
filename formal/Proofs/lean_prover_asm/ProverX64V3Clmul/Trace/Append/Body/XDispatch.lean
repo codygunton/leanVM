@@ -167,7 +167,7 @@ theorem xor_dispatch {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : Ap
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
     {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
     (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (K0 + b57Offset + 19) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (K0 + b57Offset + 19) ∧
       Quiet.Inv (xwaitCtx C.p (xview K0 C Sd o.data)) (K0 + b57Offset) xwaitTable st ∧
       (∃ j, Waited (reg (xview K0 C Sd o.data) .rdi) j st.data.dmem) ∧
       (∃ σ'' lines', DrainEnd Sd C.T (xorJob C) 0

@@ -71,8 +71,8 @@ theorem call_dlog (hp : Placed code k) {rt : Runtime} (hC : (seqCfg rt).Ok) {Sd 
       LiveSwap σ σ' [] (tableNew tb (some g)) →
       HandedAll (Sd + dlogFrame + findFrame) σ σ' m0 st'.data (tableNew tb (some g)) →
       AtRet k m0 bound s ((boundedDlog (kOf x) (log2CeilUsize bound.toNat)).map (· % 2 ^ 64)) st' →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   set S := Sd + dlogFrame + findFrame with hSdef
   have hS : S = Sd + 128 := rfl
   have hdl : dlogFrame = 48 := rfl

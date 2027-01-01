@@ -337,7 +337,7 @@ structure PH (m0 m : MachineData) (j : Nat) (st : MachineData) : Prop where
 
 abbrev Fin' [Host] (a : NativeRustcVm.Region) (s0 : TState) (m0 m : MachineData) (k : Nat) : Prop :=
   ∀ st, Cp m0 m (nB m0) st →
-    Eventually (Host.step) (Goal a s0 m0) ⟨st, Host.addrOf (k + b23Offset)⟩
+    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨st, Host.addrOf (k + b23Offset)⟩
 
 
 @[expose] def finishS : SState :=
@@ -366,7 +366,7 @@ theorem finish (hp : Placed code k) (h : BytecodeSharePre a s0 m0) {st : Machine
     (hsp : NativeRustcVm.EWsAt m.dmem (off (fa m0) 104) sp.toList) (hsz : sp.size = 4)
     (hts : TStateAt m.dmem (tAt m0) a s3)
     (hr : res s0 m0 = some ((sh, slice m0 (bAt m0) (reg m0 .r8) ++ sp, v), s3)) :
-    Eventually (Host.step) (Goal a s0 m0) ⟨st, Host.addrOf (k + b23Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨st, Host.addrOf (k + b23Offset)⟩ := by
   let tail := off (pAt m0) (24 * nB m0)
   let env := frameEnv m0 st 656 [(oAt m0, 64), (tail, 96)] (fun _ ↦ 0) 0
   have c := ctx_of h

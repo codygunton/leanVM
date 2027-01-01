@@ -323,7 +323,7 @@ of the setup. -/
 theorem cold_test {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) {y : FillEnv} {σc : RtState}
     {st : MachineState}
     (A : AtTest C c F y σc st) (hpc : st.pc = Host.addrOf (k + C.start)) (hn : 2 ≤ n) :
-    Eventually (Host.step) (fun e ↦ Gs e ∨ (e.pc = Host.addrOf (k + s') ∧ ∃ σ' p wp m me, PoolMade c n Si Pl
+    Eventually (step1 Host.exe) (fun e ↦ Gs e ∨ (e.pc = Host.addrOf (k + s') ∧ ∃ σ' p wp m me, PoolMade c n Si Pl
         σc σ' p wp m me ∧
       AtTest (C.from s') (c.warm n σ' p wp (c.offTask me)) F y σ' e)) st :=
   (cold_test_call he K hN hC hp hW hup hPl hSi h8 hF A hpc hn).eventually (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ ↦ .inl)
@@ -372,7 +372,7 @@ theorem cold_run {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 
     (hmem : MemSpecs c.rt c.rt.budget) (hD : FillClaimAt c.rt Sd c.kind Stp) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
     {st : MachineState}
     (A : AtHead C k c F y σc st) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ ColdPost c n Si Pl
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ ColdPost c n Si Pl
         st.data) ∨
       Stp st ∨ Gs st) st :=
   (cold_run_call he K hN hC hp hW hup hPl hSi h8 hF hst hso hbud hmem hD hdr A).eventually (fun _ h ↦ h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.post⟩) .inl) (fun _ h ↦ .inr (.inr h))

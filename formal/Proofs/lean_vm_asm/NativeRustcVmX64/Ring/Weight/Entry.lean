@@ -78,7 +78,7 @@ private theorem dispatch (hp : Placed code k) (h : RingWeightPre m) (hc : Ctx m 
     (h13 : reg d .r13 = reg m .rdx) (h15 : reg d .r15 = rPtr m)
     (h12 : reg d .r12 = cPtr m) (hbx : reg d .rbx = reg m .r8)
     (h14 : reg d .r14 = out m) (hqptr : localWord m d 144 (qPtr m)) :
-    Eventually (Host.step) (EntryResult k m) ⟨d, Host.addrOf (k + b1Offset)⟩ := by
+    Eventually (step1 Host.exe) (EntryResult k m) ⟨d, Host.addrOf (k + b1Offset)⟩ := by
   have hwf : (E m d [] 0).WF := wfBare h hc
   refine exec_then (placed hp b1_in_code) run_b1 hwf (by intro l he; cases he) (stkMatch hc)
     fun st hm hpc ↦ ?_
@@ -151,7 +151,7 @@ private theorem dispatch (hp : Placed code k) (h : RingWeightPre m) (hc : Ctx m 
 
 /-- The exact prologue, GOT call and three-way dispatch to the sum or powers-copy paths. -/
 theorem enterW (hp : Placed code k) (hmset : Spec (Kraken.Labels.label! "memset") MemsetPre MemsetPost) :
-    ∀ m, RingWeightPre m → Eventually (Host.step) (EntryResult k m) ⟨m, Kraken.Labels.label! entryLabel⟩ := by
+    ∀ m, RingWeightPre m → Eventually (step1 Host.exe) (EntryResult k m) ⟨m, Kraken.Labels.label! entryLabel⟩ := by
   intro m h
   let ret := (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   obtain ⟨hwf, hm⟩ := entry_match h ret

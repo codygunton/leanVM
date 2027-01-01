@@ -351,8 +351,8 @@ theorem free_call_off [Host] {S n : Nat} (hfree : FreeSpec rt S) {st : MachineSt
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) → st'.data.df = false →
       Frame rt σ σ' (scratch st.data S) (InRange (reg st.data .rdi) n) st.data st'.data →
       σ'.live = σ.live.erase (reg st.data .rdi, n) → HoleKept st.data st'.data →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   refine Eventually.bind (Spec.apply (hfree σ n) hpc ⟨freePre_live hpre hlive hoff, hdf⟩)
     fun st' ⟨h1, h2, ⟨σ', hp⟩, h4⟩ ↦ ?_
   rcases hp with ⟨⟨h0, -⟩ | ⟨-, hpost, hl⟩, hhk⟩

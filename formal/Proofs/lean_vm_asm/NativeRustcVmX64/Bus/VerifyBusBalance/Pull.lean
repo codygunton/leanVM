@@ -85,8 +85,8 @@ theorem active_acc (h : VerifyBusBalancePre a s0 L m0) (hacc : AccumulateSpec)
         NativeRustcVm.InRange (stackBelow st.data accumulateSideStack) accumulateSideStack q ∨ AccWrites m0 192 q) →
       Kept st.data.dmem m2.dmem →
       (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (Host.step) (Goal a s0 L m0) ⟨m2, next⟩) :
-    Eventually (Host.step) (Goal a s0 L m0) st := by
+      Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m2, next⟩) :
+    Eventually (step1 Host.exe) (Goal a s0 L m0) st := by
   have sa {i : Nat} {v : Sym} {x : UInt64} (hI : (8 + 8*i, v) ∈ accWords ol (2240 + 24*side) p)
       (hL : 8 + 8*i + 8 ≤ 7176) (he : v.eval (frameEnv m0 d 7168 [] (fun _ ↦ 0) ret) = x.toBitVec) :
       stackArg st.data i = x.toBitVec := stackArg_at fr.frame.sp (by
@@ -144,7 +144,7 @@ private theorem pull_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0
     (hfP : EWsAt d.dmem (loc m0 2168)
       (fingerprints w mem (pt.extract 0 L.logMemory) (pt.extract 0 L.logBytecode) share
         (gpow (2 ^ L.logBytecode - 1)) mf bf).toList) :
-    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b46Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b46Offset)⟩ := by
   have hS := pre_stack h
   let E := frameEnv m0 d 7168 [] (fun _ ↦ 0) (Host.addrOf (k + b46Offset + b46.length)).toBitVec
   have hwf : E.WF := wf0 h fr.frame.kept
@@ -202,7 +202,7 @@ theorem pull_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hfs : FingerprintsSpec) (hacc : AccumulateSpec) (hext : ExtendPointSpec)
     {d : MachineData} {w pt tv mem bp : Array EW} {beta mf bf share bv : EW} {s : TState}
     (hi : AtPull a s0 L m0 w beta pt tv mem mf bf share bp bv s d) :
-    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b45Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b45Offset)⟩ := by
   have hS := pre_stack h
   let E := frameEnv m0 d 7168 [] (fun _ ↦ 0) (Host.addrOf (k + b45Offset + b45.length)).toBitVec
   have hwf : E.WF := wf0 h hi.fr.frame.kept

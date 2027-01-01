@@ -78,7 +78,7 @@ theorem stop_of_walk (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
     (hl : l ∈ stopEntries) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hmap : Mapped st.data.dmem (reg st.data .rsp - 8#64) 8)
     (hnw : NoWrap (reg st.data .rsp - 8#64) 8) {R : MachineState → Prop}
-    (hR : ∀ st, AtStop st → R st) : Eventually (Host.step) R st := by
+    (hR : ∀ st, AtStop st → R st) : Eventually (step1 Host.exe) R st := by
   let env : Env := Env.ofMachine st.data [(reg st.data .rsp - 8#64, 8)] (fun _ ↦ 0)
     (Host.addrOf (k + j)).toBitVec
   have hwf : env.WFRo := Env.wf_of_ro ⟨⟨hmap, hnw⟩, trivial⟩ fun q q' _ _ _ _ _ hne h1 h2 ↦ by
@@ -102,7 +102,7 @@ theorem stop_at_frame (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 
     {l : Label} {S' : SState} (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩])
     (hl : l ∈ stopEntries) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hrsp : reg st.data .rsp = fb m0 + 8#64) (hk : Mapped st.data.dmem (fb m0) 168) {R : MachineState → Prop}
-    (hR : ∀ st, AtStop st → R st) : Eventually (Host.step) R st := by
+    (hR : ∀ st, AtStop st → R st) : Eventually (step1 Host.exe) R st := by
   have hfnw := ProverX64V3Clmul.Calib.frame_noWrap hst
   refine stop_of_walk hp hw hl hpc ?_ ?_ hR <;> rw [hrsp, BitVec.add_sub_cancel]
   · exact fun t ht ↦ hk t (by omega)
@@ -114,7 +114,7 @@ theorem alloc_stop_at (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 
     (hl : l = rawVecHandleErrorLabel) {st : MachineState} (hdi : S'.reg .rdi = some (.lit 8))
     (hpc : st.pc = Host.addrOf (k + i))
     (hrsp : reg st.data .rsp = fb m0 + 8#64) (hk : Mapped st.data.dmem (fb m0) 168) {R : MachineState → Prop}
-    (hR : ∀ st, AllocStop st → R st) : Eventually (Host.step) R st := by
+    (hR : ∀ st, AllocStop st → R st) : Eventually (step1 Host.exe) R st := by
   have hfnw := ProverX64V3Clmul.Calib.frame_noWrap hst
   refine alloc_of_walk hp hw hl 8 (.inl hdi) (by decide) hpc ?_ ?_ hR <;> rw [hrsp, BitVec.add_sub_cancel]
   · exact fun t ht ↦ hk t (by omega)
@@ -125,11 +125,11 @@ theorem alloc_stop_at (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 
 theorem head (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 160)
     (hal : (rspOf m0).toNat % 16 = 8) (h63 : (reg m0 .r8).toNat ≤ 63) {R : MachineState → Prop}
     (hR : ∀ st, AtStop st → ((reg m0 .rdx).toNat = 2 ^ (reg m0 .r8).toNat → False) → R st)
-    (cA : ∀ st, AtHead k m0 56 st → (reg m0 .r8).toNat = 0 → Eventually (Host.step) R st)
+    (cA : ∀ st, AtHead k m0 56 st → (reg m0 .r8).toNat = 0 → Eventually (step1 Host.exe) R st)
     (cB : ∀ st, AtHead k m0 165 st → 1 ≤ (reg m0 .r8).toNat → (reg m0 .r8).toNat ≤ 2 →
-      Eventually (Host.step) R st)
-    (cC : ∀ st, AtHead k m0 25 st → 3 ≤ (reg m0 .r8).toNat → Eventually (Host.step) R st) :
-    Eventually (Host.step) R
+      Eventually (step1 Host.exe) R st)
+    (cC : ∀ st, AtHead k m0 25 st → 3 ≤ (reg m0 .r8).toNat → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R
       ⟨m0, Kraken.label! ProverAsm.Contract.Commit.MleEvalPar.mleEvalLabel⟩ := by
   rw [show ProverAsm.Contract.Commit.MleEvalPar.mleEvalLabel = entryLabel from rfl, hp.label entry_at,
     show entryOffset = 0 from rfl]

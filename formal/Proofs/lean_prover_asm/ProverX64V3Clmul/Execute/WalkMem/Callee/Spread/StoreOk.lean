@@ -49,7 +49,7 @@ theorem store_ok (hP : c.Pre) (hp : Placed ProverX64V3Clmul.Execute.MemSpread.co
     StoreOk c k := by
   intro x todo p ps b x' st hs hlen h
   obtain ⟨hnc, hb, hx'⟩ := store_ok_eq hs
-  have hstop : ∀ st', AllocAbort st' → Eventually (Host.step)
+  have hstop : ∀ st', AllocAbort st' → Eventually (step1 Host.exe)
       (fun st'' ↦ ElemAt c k x' (if b then p :: todo else todo) ps st'' ∨ AllocAbort st'') st' :=
     fun st' h' ↦ .done _ (.inr h')
   subst hb hx'

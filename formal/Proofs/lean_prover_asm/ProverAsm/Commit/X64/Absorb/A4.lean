@@ -308,7 +308,7 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
       (rtRel σ0.own)) :
-    Eventually (Host.step) (fun s => (AtStop s ∧ ¬ Whole st first xs fp) ∨
+    Eventually (step1 Host.exe) (fun s => (AtStop s ∧ ¬ Whole st first xs fp) ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g' s
         (rtRel σ0.own))
       s0 :=

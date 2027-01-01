@@ -216,7 +216,7 @@ are indices of `sizes` (the bounds checks' panics refuted). -/
 theorem ia_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {p i : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ia (Pq rt σ S m0 ia (PIA p i m0 sizes xs e c sp)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ib (Pq rt σ S m0 ib (PIB p i m0 sizes xs e c sp)) g st (rtRel σ.own))
       st := by
   obtain ⟨-, -, -, -, hb, hx, hpi, hiH, hp0, hpH⟩ := hA.p

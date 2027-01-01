@@ -63,8 +63,8 @@ theorem held0_last [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOf
       (HeldP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
     (kD : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDelta0 (DeltaP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hR := regions_of hg (C := cHeld0) (rest := [outR]) rfl
   have hreg0 : (cHeld0.regions g)[0]? = some (c.R - 8#64, 2456) := by rw [hR]; rfl
   have hreg13 : (cHeld0.regions g)[13]? = some (g 45, 584) := by rw [hR]; rfl

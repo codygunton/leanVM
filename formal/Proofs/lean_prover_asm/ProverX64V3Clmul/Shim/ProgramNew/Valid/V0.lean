@@ -94,7 +94,7 @@ theorem gV0_col {g : Nat → BitVec 64} {d : MachineData} {i : Nat} (hi : i < 13
 /-- **From `valid0`**: `err` when `n`'s test fails, else the head at the first instruction. -/
 theorem v0_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S valid0 (PValid0 rt r) g st) :
-    Eventually (Host.step) (fun st' ↦ r.In S err (PErr rt r) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ r.In S err (PErr rt r) st' ∨
       ∃ g', r.At S head (PLoop rt r 0) g' st') st := by
   have hv := hA.p
   obtain ⟨h0, h57, -, h30, -⟩ := hv.2.1

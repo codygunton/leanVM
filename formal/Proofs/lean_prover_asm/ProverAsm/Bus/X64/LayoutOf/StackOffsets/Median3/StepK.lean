@@ -107,7 +107,7 @@ theorem k1_step (hp : Placed code k) (hrec : Median3LtS Stp rt S' N) (hS' : S' +
     (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hN : (reg m0 .rcx).toNat < 8 * N)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out σ S m0) NoH k1 (PK1 rt σ v xs.length m0) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 64 (Out σ S m0) NoH k2 (PK2 rt σ v xs.length m0) g' st' (rtRel σ.own)) ∨ Stp st') st := by
   have hS : 64 ≤ S := by omega
   obtain ⟨⟨hdf, hinv, hn8, h26, h27, h28⟩, e25⟩ := hA.p
@@ -135,7 +135,7 @@ theorem k2_step (hp : Placed code k) (hrec : Median3LtS Stp rt S' N) (hS' : S' +
     (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hN : (reg m0 .rcx).toNat < 8 * N)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out σ S m0) NoH k2 (PK2 rt σ v xs.length m0) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 64 (Out σ S m0) NoH k3 (PK3 rt σ v xs.length) g' st' (rtRel σ.own)) ∨ Stp st') st := by
   have hS : 64 ≤ S := by omega
   obtain ⟨⟨hdf, hinv, hn8, h26, h27, h28⟩, e25, e29⟩ := hA.p
@@ -162,7 +162,7 @@ theorem k2_step (hp : Placed code k) (hrec : Median3LtS Stp rt S' N) (hS' : S' +
 theorem k3_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : Median3Pre rt S σ sizes xs v c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out σ S m0) NoH k3 (PK3 rt σ v xs.length) g st (rtRel σ.own)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ c v xs.length) g' st' (rtRel σ.own)) st := by
   obtain ⟨hdf, hinv, e25, e29, e30⟩ := hA.p
   have e8 : g 8 = reg m0 .r8 := hA.fixed.regs .r8

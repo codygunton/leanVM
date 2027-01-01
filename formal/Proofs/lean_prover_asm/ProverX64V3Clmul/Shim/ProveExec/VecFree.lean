@@ -73,7 +73,7 @@ theorem opt_free (hp : NativeRustcX64.Placed peCode k) {i m c : Nat} {l : Label}
     (hv : ∀ m : MachineData, m.dmem = st.data.dmem → rspOf m = rspOf st.data → (∀ r ∈ savedRegs, m.regs.get64 r = st.data.regs.get64 r) →
       v.eval (Env.ofMachine m [(rspOf m, 2208)] (fun _ => 0) 0) = b)
     (hb : cap ≠ 0 → (b, N) ∈ σ.live ∧ ∀ q, InRange b N q → ¬ scratchRet st.data (S + 8) q) (hspec : FreeSpec rt S) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + (i + 3 + m + 1)) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + (i + 3 + m + 1)) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
       (∀ r ∈ savedRegs, s.data.regs.get64 r = st.data.regs.get64 r) ∧ FreedTo rt S σ cap (b, N) st.data s.data) st := by
   obtain ⟨S1, x1, hx1, rfl, hm1, hsp1, hk1⟩ := ht
   refine blkE hp hx1 (by omega) (by decide) nofun (wf_fr hF) (match_ofMachine ⟨rfl, trivial⟩ ⟨(BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial) hpc
@@ -133,7 +133,7 @@ theorem opt_free (hp : NativeRustcX64.Placed peCode k) {i m c : Nat} {l : Label}
 theorem order_free (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 1032)) (hF : FrameOk st.data) (hrt : RtPre rt (S + 8) σ st.data)
     (hdf : st.data.df = false) (hw : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 160#64) 8 cap) (hcap : cap < 2 ^ 64)
     (hbp : reg st.data .rbp = b) (hb : cap ≠ 0 → (b, N) ∈ σ.live ∧ ∀ q, InRange b N q → ¬ scratchRet st.data (S + 8) q) (hspec : FreeSpec rt S) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 1038) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1038) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
       (∀ r ∈ savedRegs, s.data.regs.get64 r = st.data.regs.get64 r) ∧ FreedTo rt S σ cap (b, N) st.data s.data) st :=
   opt_free (m := 2) hp test1032 arg1035 freeCalls_ok.1 free_code.1 (by decide) (by decide) hpc hF hrt hdf hw hcap
     (fun m _ _ hg => (hg .rbp (by simp)).trans hbp) hb hspec
@@ -142,7 +142,7 @@ theorem order_free (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.add
 theorem pages_free (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 2645)) (hF : FrameOk st.data) (hrt : RtPre rt (S + 8) σ st.data)
     (hdf : st.data.df = false) (hw : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 480#64) 8 cap) (hcap : cap < 2 ^ 64)
     (hbx : reg st.data .rbx = b) (hb : cap ≠ 0 → (b, N) ∈ σ.live ∧ ∀ q, InRange b N q → ¬ scratchRet st.data (S + 8) q) (hspec : FreeSpec rt S) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 2650) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2650) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
       (∀ r ∈ savedRegs, s.data.regs.get64 r = st.data.regs.get64 r) ∧ FreedTo rt S σ cap (b, N) st.data s.data) st :=
   opt_free (m := 1) hp test2645 arg2648 freeCalls_ok.2.1 free_code.2.1 (by decide) (by decide) hpc hF hrt hdf hw hcap
     (fun m _ _ hg => (hg .rbx (by simp)).trans hbx) hb hspec
@@ -152,7 +152,7 @@ theorem reads_free (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.add
     (hdf : st.data.df = false) (hw : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 512#64) 8 cap) (hcap : cap < 2 ^ 64)
     (hw' : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 520#64) 8 b.toNat)
     (hb : cap ≠ 0 → (b, N) ∈ σ.live ∧ ∀ q, InRange b N q → ¬ scratchRet st.data (S + 8) q) (hspec : FreeSpec rt S) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 2655) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2655) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
       (∀ r ∈ savedRegs, s.data.regs.get64 r = st.data.regs.get64 r) ∧ FreedTo rt S σ cap (b, N) st.data s.data) st :=
   opt_free (m := 1) hp test2650 arg2653 freeCalls_ok.2.2 free_code.2.2 (by decide) (by decide) hpc hF hrt hdf hw hcap
     (fun m hd hr _ => (load_at (r := 0) rfl (by rw [hd, hr]; exact hw')).trans (ofNat_toNat64 _)) hb hspec
@@ -167,7 +167,7 @@ theorem tail_free {b' : BitVec 64} {cap' N' : Nat} (hp : NativeRustcX64.Placed p
     (hb : cap ≠ 0 → (b, N) ∈ σ.live ∧ ∀ q, InRange b N q → ¬ scratchRet st.data (S + 8) q ∧ ¬ InRange (rspOf st.data) 2208 q)
     (hb' : cap' ≠ 0 → (b', N') ∈ σ.live ∧ ∀ q, InRange b' N' q → ¬ scratchRet st.data (S + 8) q)
     (hne : cap ≠ 0 → cap' ≠ 0 → (b', N') ≠ (b, N)) (hspec : FreeSpec rt S) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 2655) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2655) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
       (∀ r ∈ savedRegs, s.data.regs.get64 r = st.data.regs.get64 r) ∧ ∃ σ', RtPre rt (S + 8) σ' s.data ∧
         σ'.live = (if cap' = 0 then (if cap = 0 then σ.live else σ.live.erase (b, N)) else (if cap = 0 then σ.live else σ.live.erase (b, N)).erase (b', N')) ∧
         ∀ q, (st.data.dmem.get? q).isSome → ¬ σ.own q → ¬ scratchRet st.data (S + 8) q → (cap ≠ 0 → ¬ InRange b N q) → (cap' ≠ 0 → ¬ InRange b' N' q) →

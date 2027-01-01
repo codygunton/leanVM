@@ -92,7 +92,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {sponge : Spon
 /-- **`observe` at its call.** -/
 theorem observe_step (hp : Placed code k) (hO : ObserveSpec) (hSo : observeStack + 16 ≤ S)
     (h1 : SitePre rt S σ sponge proof openings h x xa ps m) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 5919) ∧ Mid S sponge x xa ps m st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 5919) ∧ Mid S sponge x xa ps m st.data)
       ⟨m, Host.addrOf (k + 5909)⟩ := by
   have hOS : observeStack = 344 := rfl
   have hF : balanceSite.frame = 2528 := rfl
@@ -191,7 +191,7 @@ theorem observe_step (hp : Placed code k) (hO : ObserveSpec) (hSo : observeStack
 theorem send_step (hp : Placed code k) (hSe : SendSpec rt (S - 8)) (hS : 16 ≤ S)
     (h1 : SitePre rt S σ sponge proof openings h x xa ps m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 5919)) (hd : Mid S sponge x xa ps m st.data) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 5925) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 5925) ∧
       ∃ σ' pv, SitePost balanceSite rt S σ sponge proof openings h x ps m st.data σ' pv) ∨ AtStop st) st := by
   obtain ⟨n1, n2, n3⟩ := h1.nums
   have hF : balanceSite.frame = 2528 := rfl
@@ -265,7 +265,7 @@ theorem send_step (hp : Placed code k) (hSe : SendSpec rt (S - 8)) (hS : 16 ≤ 
 `observe`'s and `send`'s contracts. -/
 theorem site_spec (hp : Placed code k) (hO : ObserveSpec) (hSe : SendSpec rt (S - 8)) (hSo : observeStack + 16 ≤ S)
     (h1 : SitePre rt S σ sponge proof openings h x xa ps m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 5925) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 5925) ∧
       ∃ σ' pv, SitePost balanceSite rt S σ sponge proof openings h x ps m st.data σ' pv) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 5909)⟩ :=
   (observe_step hp hO hSo h1).bind fun _ h2 => send_step hp hSe (by omega) h1 h2.1 h2.2
@@ -279,7 +279,7 @@ theorem site_spec_placed (hp : Placed code k) {ko kd ks kr kf Sr : Nat}
     (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) (hmal : MallocSpec rt Sr)
     (hre : ReallocSpec rt Sr) (hSo : observeStack + 16 ≤ S) (hSr : Sr + 136 ≤ S)
     (h1 : SitePre rt S σ sponge proof openings h x xa ps m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 5925) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 5925) ∧
       ∃ σ' pv, SitePost balanceSite rt S σ sponge proof openings h x ps m st.data σ' pv) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 5909)⟩ :=
   site_spec hp (Callees.observe_spec_placed hpo hpd) (send_spec_placed hps hpr hpf hmal hre hSr) hSo h1

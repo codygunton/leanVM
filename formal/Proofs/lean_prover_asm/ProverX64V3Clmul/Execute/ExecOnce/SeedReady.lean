@@ -45,7 +45,7 @@ theorem seed_ready {Sl Sw Sc k ks ke : Nat} {seg : Bool} (hpl : Placed ExecuteEx
       x program bl seg m) :
     ∃ (wb : List HeapBlock) (P : PoolSt), WitnessIn shimRepr m.dmem (reg m .rdx).toNat program.decoded.witness wb ∧
       (∀ b ∈ wb, b ∈ σ.live ∧ ¬ Meets H b ∧ b ∉ onceBuf m) ∧ P.At σ tb (tb + addrOf workerIdDtpoffLabel) off m.dmem ∧
-      Eventually (Host.step) (fun st ↦ AllocAbort st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
+      Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
         (GPowTablesAt r st.data.dmem ∧ ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
           ∀ q, InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks m.dmem) q → st.data.dmem.get? q = m.dmem.get? q) ∧
         EndAtOf (rt.withBudget Sl) (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wb

@@ -42,7 +42,7 @@ theorem body_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool w
     (hSr : Sr + 8 ≤ S)
     (hms : MemsetSpec rt Sr) {t : Nat}
     (hA : AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t (65536 * t)) g st) :
-    Eventually (Host.step) (fun st2 ↦ ∃ g', AtT k m0 cMR (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT k m0 cMR (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t
         (min (65536 * (t + 1)) (g 183).toNat)) g' st2 ∧
       g' 183 = g 183) st := by
   obtain ⟨H, h260, htn, hJ⟩ := hA.p
@@ -69,7 +69,7 @@ theorem body_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool w
   -- after the `div`
   have fin : ∀ {S : SState} {i : Nat} {st1 : MachineState}, walkT cMS cutsD2 limF false tgtD chkM i (afterD S) = true →
       st1.pc = Host.addrOf (k + i) →
-      Match (cMS.envAt k g1 st.data) (afterD S) st1.data → Eventually (Host.step) (fun st2 ↦ ∃ g', AtT k m0 cMR
+      Match (cMS.envAt k g1 st.data) (afterD S) st1.data → Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT k m0 cMR
           (LoopAt cold rt _ σ0 T pool wp cell sc a k tb m0 t
         (min (65536 * (t + 1)) (g1 183).toNat)) g' st2 ∧ g' 183 = g1 183) st1 := fun hw hpc hm ↦ by
     refine AtT.walk hp hA1 hw hpc hm fun lf hc hlf st' hl ↦ ?_
@@ -148,7 +148,7 @@ theorem next_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool w
     (hS8 : 8 ≤ S)
     {t : Nat}
     (hA : AtT k m0 cMR (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t (min (65536 * (t + 1)) (g 183).toNat)) g st) :
-    Eventually (Host.step) (fun st2 ↦ (∃ g', AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 (t + 1)
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 (t + 1)
         (65536 * (t + 1))) g' st2 ∧
       g' 183 = g 183) ∨ EndAt cold rt S σ0 T pool wp cell sc a k tb m0 st2) st := by
   obtain ⟨H, h260, htn, hJ⟩ := hA.p
@@ -192,7 +192,7 @@ theorem loop_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp
     ∀ m t g st, nT (g 183).toNat - t < m → AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t
         (65536 * t)) g st
         →
-      Eventually (Host.step) (EndAt cold rt S σ0 T pool wp cell sc a k tb m0) st := by
+      Eventually (step1 Host.exe) (EndAt cold rt S σ0 T pool wp cell sc a k tb m0) st := by
   intro m
   induction m with
   | zero => intro t g st hm; omega
@@ -264,7 +264,7 @@ theorem start_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool 
     (hSr : Sr + 8 ≤ S) (hms : MemsetSpec rt Sr)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038 (PEAt cold rt S σ0 T pool wp cell sc a k tb
     (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (Host.step) (fun st2 ↦ (2 ≤ threadsOf cold T ∧ ∃ g', 0 < (g' 183).toNat ∧
+    Eventually (step1 Host.exe) (fun st2 ↦ (2 ≤ threadsOf cold T ∧ ∃ g', 0 < (g' 183).toNat ∧
         AtT k m0 c1066 (TailT cold rt S σ0 T pool wp cell sc a k tb m0 0) g' st2) ∨
       EndAt cold rt S σ0 T pool wp cell sc a k tb m0 st2) st := by
   have hS8 : 8 ≤ S := by omega

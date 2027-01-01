@@ -42,13 +42,13 @@ theorem pad_step [Host] (rt : Runtime) (S : Nat) :
     MemsetSpec rt S →
     let dst := base + BitVec.ofNat 64 (8 * (65536 * t))
     let size := 8 * min 65536 (n - 65536 * t)
-    Eventually (Host.step) (fun callee =>
+    Eventually (step1 Host.exe) (fun callee =>
       (callee.pc = Kraken.label! "memset" ∧ rspOf callee.data = rspOf st.data - 8#64 ∧
         retOf callee.data = Host.addrOf (k + 1226) ∧ callee.data.df = false) ∧
       StackOk callee.data S ∧ MemsetPre callee.data ∧
       reg callee.data .rdi = dst ∧ (reg callee.data .rsi).setWidth 8 = (0 : BitVec 8) ∧
       (reg callee.data .rdx).toNat = size ∧
-      Eventually (Host.step) (fun st' =>
+      Eventually (step1 Host.exe) (fun st' =>
         (st'.pc = Host.addrOf (k + 1226) ∧ rspOf st'.data = rspOf st.data ∧ st'.data.df = false ∧
           BytesAt st'.data.dmem dst (List.replicate size 0) ∧ UpToScratch S MemsetPost callee.data st'.data) ∧
         (∀ r ∈ edgeSaved, reg st'.data r = reg st.data r) ∧ Kept st.data.dmem st'.data.dmem ∧
@@ -138,13 +138,13 @@ theorem pad_zero [Host] (rt : Runtime) (S : Nat) :
     MemsetSpec rt S →
     let dst := base + BitVec.ofNat 64 (8 * (65536 * t))
     let size := 8 * min 65536 (n - 65536 * t)
-    Eventually (Host.step) (fun callee =>
+    Eventually (step1 Host.exe) (fun callee =>
       (callee.pc = Kraken.label! "memset" ∧ rspOf callee.data = rspOf st.data - 8#64 ∧
         retOf callee.data = Host.addrOf (k + 1226) ∧ callee.data.df = false) ∧
       StackOk callee.data S ∧ MemsetPre callee.data ∧
       reg callee.data .rdi = dst ∧ (reg callee.data .rsi).setWidth 8 = (0 : BitVec 8) ∧
       (reg callee.data .rdx).toNat = size ∧
-      Eventually (Host.step) (fun st' =>
+      Eventually (step1 Host.exe) (fun st' =>
         st'.pc = Host.addrOf (k + 1226) ∧ rspOf st'.data = rspOf st.data ∧ st'.data.df = false ∧
         BytesAt st'.data.dmem dst (List.replicate size 0) ∧ UpToScratch S MemsetPost callee.data st'.data)
         callee) st := by

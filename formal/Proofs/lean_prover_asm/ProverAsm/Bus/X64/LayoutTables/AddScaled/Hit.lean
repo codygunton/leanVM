@@ -97,7 +97,7 @@ theorem pv_leaf (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {A 
 /-- **After the clone's `free`**: on to the value's update `v`. -/
 theorem ff_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ff (PV rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ .v g'' < μ .ff g') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wFf ⟨trivial, trivial⟩ ?_
@@ -122,7 +122,7 @@ theorem rsp_leaf {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
 theorem fd_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) fd (PFd rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ .v g'' < μ .fd g') ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ff (PV rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧

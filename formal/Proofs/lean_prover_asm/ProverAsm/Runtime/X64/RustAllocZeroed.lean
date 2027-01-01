@@ -531,7 +531,7 @@ theorem allocated_of_scratch {d m m' : MachineData} {σ σ' : RtState} {p : BitV
 theorem post2_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 32 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ0 S m0) NoH post2 (Post2P rt σ0 S m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Done rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hreg : (post2.envAt k g st.data).regions = frameRs m0 := post2_regions hA
   obtain ⟨hdf, hhk, hne, hz, σ1, ⟨hinv1, hla1, hgs1, hown1⟩, hH, hal, hl⟩ := hA.p
   have hS0 := hpre.1.1
@@ -566,7 +566,7 @@ theorem post2_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0
 theorem post_step (hp : NativeRustcX64.Placed code k) (hms : MemsetSpec rt Sp) (hS : Sp + 32 ≤ S)
     (hpre : RtPre rt S σ0 m0) (hn : 0 < (reg m0 .rdi).toNat) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Done rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hS32 : 32 ≤ S := by omega
   have hreg : (post.envAt k g st.data).regions = frameRs m0 := post_regions hA
   obtain ⟨hdf, hhk, σ1, hrt1, hcase⟩ := hA.p
@@ -755,7 +755,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hcal : CallocSpec rt S) 
     (hms : MemsetSpec rt Sp) (hS : Sp + 32 ≤ S) (hpre : RtPre rt S σ0 m0)
     (hn : 0 < (reg m0 .rdi).toNat) (hdf : m0.df = false) {j : Nat} (hj : (reg m0 .rsi).toNat = 2 ^ j)
     (h16 : (reg m0 .rsi).toNat ≤ (reg m0 .rdi).toNat → (reg m0 .rsi).toNat ≤ 16) :
-    Eventually (Host.step) (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
   have hS32 : 32 ≤ S := by omega
   have hA := entry_at (k := k) hpre hdf hS32
   have hreg : (entry.envAt k (g0 m0) m0).regions = frameRs m0 := entry_regions m0

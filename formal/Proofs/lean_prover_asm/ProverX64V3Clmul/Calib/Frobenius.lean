@@ -138,8 +138,8 @@ theorem frobenius_specR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P
 /-- **`frobenius` meets its contract.** -/
 theorem frobenius_spec (hp : Placed Gf264Frobenius.code k) (flat : Vector UInt64 256) :
     Spec (Kraken.label! entryLabel) (FrobeniusPre flat) (FrobeniusPost flat) := fun m hm =>
-  frobenius_specR (Rd := fun _ => True) (Wr := fun _ => True) (tr := Host.step)
-    (fun _ _ h => Kraken.Effects.AllAcc.all h) hp flat m ⟨hm, fun _ _ => ⟨trivial, trivial⟩, fun _ _ => trivial⟩
+  frobenius_specR (Rd := fun _ => True) (Wr := fun _ => True) (tr := step1 Host.exe)
+    (fun _ _ h => Kraken.Effects.AllAcc.step1 h) hp flat m ⟨hm, fun _ _ => ⟨trivial, trivial⟩, fun _ _ => trivial⟩
 
 end
 

@@ -412,7 +412,7 @@ theorem out_cases (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {A : Cut2} {P : (N
 /-- **From `x`**: the return. -/
 theorem x_run (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 F (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (XQ xs m0)) g st) :
-    Eventually (Host.step) (Done rt S σ xs m0) st := by
+    Eventually (step1 Host.exe) (Done rt S σ xs m0) st := by
   obtain ⟨hdf, hinv, hhole, -, -, ys, hperm, hv⟩ := hA.p
   refine At2.walk hp hA (cuts := cutsS) (jt := jumpTable code) wX ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩

@@ -52,7 +52,7 @@ theorem findWrite_hit {r i o n j : Nat} {v : Sym} {ws : List Write} (h1 : o ≤ 
 theorem SpecOrStop.apply' [Host] {entry : Int64} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (h : SpecOrStop entry P Q) {s : MachineState}
     (hpc : s.pc = entry) (hP : P s.data) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf s.data ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s.data ∧
       rspOf st.data = rspOf s.data + 8#64 ∧ Q s.data st.data) ∨ AtStop st) s := by
   obtain ⟨m, pc⟩ := s
   subst hpc
@@ -69,7 +69,7 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
     {cell : BitVec 64} {tasks : Nat} {P : DataMem → Prop} {inputs W : BitVec 64 → Prop}
     {σ : RtState} {c : Claim} {m : MachineData}
     (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m) (hrt : RtAt rt σ m.dmem) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + tc.o 1) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + tc.o 1) ∧
       rspOf st.data = fb (3 * tc.m3) m + 8#64 ∧ reg st.data .rbx = reg m .rdx ∧
       reg st.data .r15 = reg m .rsi ∧ reg st.data .r14 = y.data ∧ reg st.data .r12 = y.v ∧
       reg st.data .rax = tb ∧ MemOk (3 * tc.m3) S σ m st.data.dmem ∧ HoleKept m st.data ∧

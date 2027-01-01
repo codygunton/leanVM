@@ -90,7 +90,7 @@ theorem pstep (hp : Placed code k) (hI : Inp S R fullPairs identity eq values in
     (hf : factsOk R0 (σAt lf.S B fresh) F F' (fun _ _ _ => []) = true)
     {p0 p : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 A (QB R fullPairs index identity eq values m0 p0 p F) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtR k S m0 B (QB R fullPairs index identity eq values m0 p0 p F') g' st' ∧
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtR k S m0 B (QB R fullPairs index identity eq values m0 p0 p F') g' st' ∧
       g' 42 = g 42) st := by
   obtain ⟨hK, hsz, hlo, h20, h21, hF, hacc⟩ := hA.p.2
   refine At2.walk hp hA hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
@@ -115,7 +115,7 @@ theorem pstep (hp : Placed code k) (hI : Inp S R fullPairs identity eq values in
 theorem body_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {p0 p : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 b0 (QB R fullPairs index identity eq values m0 p0 p Fb0) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtR k S m0 c474 (QB R fullPairs index identity eq values m0 p0 p Fc474) g' st' ∧
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtR k S m0 c474 (QB R fullPairs index identity eq values m0 p0 p Fc474) g' st' ∧
       g' 42 = g 42) st := by
   refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w1 rfl edge1 facts1 hA).bind fun _ ⟨_, h1, e1⟩ => ?_
   refine (pstep hp hI hS rfl rfl rfl rfl rfl rfl rfl rfl (by decide) w2 rfl edge2 facts2 h1).bind fun _ ⟨_, h2, e2⟩ => ?_

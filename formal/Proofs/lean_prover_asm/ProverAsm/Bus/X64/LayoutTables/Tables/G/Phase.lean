@@ -36,7 +36,7 @@ theorem phaseG1 (hp : Placed code k) (hnamed : NamedTo Stp rt Sn) (hSn : namedSt
     (hSl : Sl + 2064 ≤ S) (hsd : StateDerivedTo Stp rt Sd) (hSd : Sd + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gF (GFacts rt σ0 m0 0 {} []) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
     (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gS (GFacts rt σ0 m0 14 rS []) g' st') st := by
   refine Eventually.bind (gF_step hp hnamed hSn hpre hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
@@ -103,7 +103,7 @@ theorem phaseG2 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
     (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hmc : MemoryColsTo Stp rt Sm) (hSm : memoryColsStack Sm 0 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gS (GFacts rt σ0 m0 14 rS []) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
     (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gMC3 (GFacts rt σ0 m0 14 rMC3 []) g' st') st := by
   refine Eventually.bind (gS_step hp hmal hSr hpre hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (gM9_step (Stp := Stp) hp hpre hS hA) fun st h => ?_
@@ -191,7 +191,7 @@ theorem phaseG3 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
     (hSq : Sq + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gMC3 (GFacts rt σ0 m0 14 rMC3 []) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
     (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gPr (GFacts rt σ0 m0 14 rPr []) g' st') st := by
   refine Eventually.bind (gMC3_step hp hmal hSr hpre hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (gM24_step (Stp := Stp) hp hpre hS hA) fun st h => ?_
@@ -291,7 +291,7 @@ theorem phaseG (hp : Placed code k) (hnamed : NamedTo Stp rt Sn) (hSn : namedSta
     (hSk : Clone.cloneStack Sk 0 + 2064 ≤ S) (hcc : ConcatFormsTo Stp rt Sx) (hSx : concatFormsStack Sx 0 + 2064 ≤ S)
     (hpair : PairTo Stp rt Sq) (hSq : Sq + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gF (GFacts rt σ0 m0 0 {} []) g st) :
-    Eventually (Host.step) (Done Stp rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 m0) st := by
   have hS : 2064 ≤ S := by omega
   refine Eventually.bind (phaseG1 hp hnamed hSn hc9 hc5 hSc hmal hSr hprod hSp hadd hSa hcol hSl hsd hSd hpre hS hA)
     fun st h => ?_

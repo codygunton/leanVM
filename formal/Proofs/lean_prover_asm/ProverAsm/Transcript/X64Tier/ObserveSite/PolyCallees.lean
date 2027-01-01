@@ -51,7 +51,7 @@ theorem calleeStop_grind {kg kr kf : Nat} {rt : Runtime} {Sg : Nat} {tb cell : B
     (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code kg)
     (hS : ∀ σ T p wp (sc : Scratches) sponge proof openings h m0, sc.tbs 0 = tb → sc.off = off →
       GrindPre rt Sg tb cell σ T p wp sc sponge proof openings h m0 →
-      Eventually (Host.step) (fun s =>
+      Eventually (step1 Host.exe) (fun s =>
         Grind.Ret ⟨⟨rt, Sg, σ, sponge, proof, openings, h, m0⟩, tb, cell, T, p, wp, sc⟩ s ∨
         Grind.ReserveStopAtG ⟨⟨rt, Sg, σ, sponge, proof, openings, h, m0⟩, tb, cell, T, p, wp, sc⟩ kg kr kf s)
         ⟨m0, Host.addrOf kg⟩) :

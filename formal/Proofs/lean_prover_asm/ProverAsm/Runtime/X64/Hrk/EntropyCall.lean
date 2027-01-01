@@ -80,7 +80,7 @@ theorem entropy_call (hS : 832 + S0 ≤ S)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc) (hL : HrkLibc R S0 e V) {σ : RtState} {m : MachineData} (hm : LeafPre rt S σ m) (hpm : PathMaskAt m.dmem) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LeafPost rt S σ m st.data) ∨ AtEntropyCall ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ V e st)
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LeafPost rt S σ m st.data) ∨ AtEntropyCall ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ V e st)
       ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ :=
   eventually_tied (entropy_call_in hS hp hpn hpd hpo hpi hpc hL σ m ⟨hm, hpm⟩)
 

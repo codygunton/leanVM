@@ -173,7 +173,7 @@ theorem c339_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hSr : Sr + 8 ≤ S)
     (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c339 (fun _ _ _ => True) g st) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c534 (X534 σs m0) g st2) ∨
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨ Stp st2) st := by
   have hS8 : 8 ≤ S := by omega
@@ -278,7 +278,7 @@ theorem c534_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c534 (X534 σs m0) g st)
     :
-    Eventually (Host.step) (fun st2 => (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨
+    Eventually (step1 Host.exe) (fun st2 => (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨
         Stp
         st2) st := by
   have hrs : c534.rs[0]? = some (17, 2896) := rfl

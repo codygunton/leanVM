@@ -65,14 +65,14 @@ theorem WorkerStartSpec.mono (hE : ∀ st, E st → E' st) (h : WorkerStartSpec 
 /-- **A first call of `Once::call` whose closure returns is a run of the machine to the call's return.** -/
 theorem onceFirst_run {Rd Wr : BitVec 64 → Prop} {st : MachineState} {post : MachineState → Prop} (hon : ∀ S, OnceCallSpec rt S)
     (hM : MemSpecs rt rt.budget) (hc : CallocSpec rt rt.budget) (h : OnceFirstIn Host.exe rt Rd Wr st post) :
-    Eventually (Host.step) post st := by
+    Eventually (step1 Host.exe) post st := by
   obtain ⟨m, pc⟩ := st
   obtain ⟨S, σ, f, Rc, Wc, Q, rfl, ⟨-, hpre⟩, -, -, -, hcl, hpost⟩ := h
   refine (hon S (fun _ ↦ False) σ f (fun m' ↦ m' = m) Q (fun m' hm' m1 hcb ↦ ?_) m ⟨rfl, hpre⟩).mono fun st' h' ↦
     h'.elim (hpost st') fun h' ↦ h'.2.elim
   subst hm'
   have run : ∀ {s : MachineState} {P : MachineState → Prop}, Eventually (step0In Host.exe rt Rc Wc) P s →
-      Eventually (Host.step) P s := fun h ↦ by
+      Eventually (step1 Host.exe) P s := fun h ↦ by
     induction h with
     | done s h => exact .done _ h
     | step s mid hs _ ih =>

@@ -173,7 +173,7 @@ theorem test_spec (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {bl 
     (hok : (after bl body).mem = [] ∧ (after bl body).regs = body.regs) {st : MachineState}
     (hf : Fr m0 8 st.data) (hpc : st.pc = Host.addrOf (k + j)) {x : Bool}
     (hal : (reg st.data .rax).toNat % 256 = (okWord x).toNat) :
-    Eventually (Host.step) (fun st' ↦ (∀ r, reg st'.data r = reg st.data r) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (∀ r, reg st'.data r = reg st.data r) ∧
       st'.data.dmem = st.data.dmem ∧
       st'.pc = if x then Host.addrOf (k + j + 2) else Kraken.Labels.label! l) st := by
   have hwf := c.wf0 hf.frame.kept (ret := 0)
@@ -191,7 +191,7 @@ theorem cond_spec (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {bl 
     (hx : exec bl body = some (after bl body, .cond cnd l))
     (hok : (after bl body).mem = [] ∧ (after bl body).regs = body.regs) {st : MachineState}
     (hf : Fr m0 8 st.data) (hpc : st.pc = Host.addrOf (k + j)) :
-    Eventually (Host.step) (fun st' ↦ (∀ r, reg st'.data r = reg st.data r) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (∀ r, reg st'.data r = reg st.data r) ∧
       st'.data.dmem = st.data.dmem ∧
       st'.pc = if cnd.eval (argEnv m0 st.data 2256 24 [] (fun _ ↦ 0) 0) then Kraken.Labels.label! l
         else Host.addrOf (k + j + bl.length)) st := by
@@ -203,7 +203,7 @@ theorem cond_spec (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {bl 
 /-- The epilogue returns the verdict in R15B and restores the saved registers. -/
 theorem exit_spec (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {st : MachineState}
     (hf : Fr m0 8 st.data) (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b42Offset)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
         boolRet st'.data = (reg st.data .r15).toNat % 256 ∧ st'.data.dmem = st.data.dmem ∧
         Saved m0 st'.data) st := by
@@ -222,7 +222,7 @@ theorem exit_spec (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {st 
 /-- Rejection clears R15D before entering the shared epilogue. -/
 theorem fail_spec (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {st : MachineState}
     (hf : Fr m0 8 st.data) (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b41Offset)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
         boolRet st'.data = 0 ∧ st'.data.dmem = st.data.dmem ∧ Saved m0 st'.data) st := by
   have hwf := c.wf0 hf.frame.kept (ret := 0)
@@ -244,7 +244,7 @@ theorem post42 (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {st : M
     (hal : (reg st.data .r15).toNat % 256 =
       (okWord (runF level b w rounds m0 s).isSome).toNat)
     (hnext : NextAt st.data.dmem (tA m0) a (runF level b w rounds m0 s)) :
-    Eventually (Host.step) (Goal a s level b w rounds m0) st :=
+    Eventually (step1 Host.exe) (Goal a s level b w rounds m0) st :=
   Eventually.mono (exit_spec hp c hf hpc) fun st' ⟨h1, h2, h3, h4, h5⟩ ↦
     ⟨h1, h2, (by show boolRet st'.data = _; rw [h3, hal]), (by rw [h4]; exact hnext),
       (by unfold ChangesIn; rw [h4]; exact changes_of hf.same), h5⟩
@@ -253,14 +253,14 @@ theorem post42 (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {st : M
 theorem none42 (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {st : MachineState}
     (hf : Fr m0 8 st.data) (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b42Offset))
     (h0 : (reg st.data .r15).toNat % 256 = 0) (hnone : runF level b w rounds m0 s = none) :
-    Eventually (Host.step) (Goal a s level b w rounds m0) st :=
+    Eventually (step1 Host.exe) (Goal a s level b w rounds m0) st :=
   post42 hp c hf hpc (by rw [h0, hnone]; rfl) (by rw [hnone]; intro _ _ h; cases h)
 
 /-- **A rejection** at `NativeRustcVmX64.Vm.FinalLevel.label_25`. -/
 theorem none41 (hp : Placed code k) (c : Ctx a s level ba b w rounds m0) {st : MachineState}
     (hf : Fr m0 8 st.data) (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b41Offset))
     (hnone : runF level b w rounds m0 s = none) :
-    Eventually (Host.step) (Goal a s level b w rounds m0) st :=
+    Eventually (step1 Host.exe) (Goal a s level b w rounds m0) st :=
   Eventually.mono (fail_spec hp c hf hpc) fun st' ⟨h1, h2, h3, h4, h5⟩ ↦ by
     simp only [runF] at hnone
     exact ⟨h1, h2, (by show boolRet st'.data = _; rw [h3, hnone]; rfl),

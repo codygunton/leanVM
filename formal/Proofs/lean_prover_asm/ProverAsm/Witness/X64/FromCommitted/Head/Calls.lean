@@ -148,8 +148,8 @@ theorem rsp_call (hAr : A.rs = rs) (hB : BaseG y g) (hm : Match (A.envAt k g st.
 theorem stop_leaf (hA : At2 k y.x.m0 224 y.x.Out (Hx y) A P g st (rtRel y.x.own)) (hAr : A.rs = rs)
     (hm : Match (A.envAt k g st.data) S st1.data) (hr : S.reg .rsp = some (.ptr 0 8)) {d : Nat}
     (hs : ∀ {st : MachineState}, st.pc = Host.addrOf (k + d) → 8 ≤ (rspOf st.data).toNat →
-      Mapped st.data.dmem (rspOf st.data - 8#64) 8 → Eventually (Host.step) AtStop st)
-    (hpc : st1.pc = Host.addrOf (k + d)) : Eventually (Host.step) AtStop st1 :=
+      Mapped st.data.dmem (rspOf st.data - 8#64) 8 → Eventually (step1 Host.exe) AtStop st)
+    (hpc : st1.pc = Host.addrOf (k + d)) : Eventually (step1 Host.exe) AtStop st1 :=
   hA.stop_leaf (b := g 17) (n := 232) (by
     show (A.regions g)[0]? = _
     rw [Cut.regions_get, hAr]; rfl) (by decide) hm hr (fun _ ↦ hs) hpc

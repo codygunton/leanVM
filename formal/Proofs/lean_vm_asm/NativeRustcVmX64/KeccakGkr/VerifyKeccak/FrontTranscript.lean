@@ -95,8 +95,8 @@ theorem sample_segment (hp : Placed code k) (hpre : VerifyKeccakPre a s inst val
     (hsc : SampleSpec) (h : Batched m a tr ow ov inputs d)
     (cont : ∀ d' next seg, (sampleChallenges keccakSegmentBits).run tr = some (seg, next) →
       seg.size = keccakSegmentBits → EWsAt d'.dmem (off (frontBase m) segmentOff) seg.toList →
-      Batched m a next ow ov inputs d' → Eventually (Host.step) Q ⟨d', Host.addrOf (k + b10Offset)⟩) :
-    Eventually (Host.step) Q ⟨d, Host.addrOf (k + b9Offset)⟩ := by
+      Batched m a next ow ov inputs d' → Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b10Offset)⟩) :
+    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b9Offset)⟩ := by
   let E := frontEnv m d [] (Host.addrOf (k + b10Offset)).toBitVec
   have hwf : E.WF := fr_wf0 h.frame hpre.1 frame_le
   obtain ⟨hmid, hmem⟩ := front_frames.2.2.2.2.2.1
@@ -125,7 +125,7 @@ theorem sample_segment (hp : Placed code k) (hpre : VerifyKeccakPre a s inst val
       rcases hp with rfl | rfl | rfl | rfl <;> decide)
     (fun r hr ↦ (hsv.1 r ((by decide : ∀ r ∈ batchRegs, calleeSaved r = true) r hr)).trans
       (keeps_reg hm (by decide +kernel) hr))
-  show Eventually (Host.step) Q ⟨fin.data, fin.pc⟩
+  show Eventually (step1 Host.exe) Q ⟨fin.data, fin.pc⟩
   rw [hpc']
   exact cont _ next seg hrun (sample_size hrun) hseg hv
 
@@ -134,12 +134,12 @@ theorem read_committed (hp : Placed code k) (hpre : VerifyKeccakPre a s inst val
     (hrs : ReadSpec) (h : Batched m a tr ow ov inputs d)
     {seg : Array EW} (hl : seg.size = keccakSegmentBits) (hseg : EWsAt d.dmem (off (frontBase m) segmentOff) seg.toList)
     (hfail : ∀ d', FrontBody m bodyOff d' → readScalar.run tr = none →
-      Eventually (Host.step) Q ⟨d', Host.addrOf (k + b43Offset)⟩)
+      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b43Offset)⟩)
     (cont : ∀ d' next c, readScalar.run tr = some (c, next) →
       Batched m a next ow ov inputs d' → EWsAt d'.dmem (off (frontBase m) segmentOff) seg.toList →
       EWAt d'.dmem (off (frontBase m) (runningOff + 8)) c →
-      Eventually (Host.step) Q ⟨d', Host.addrOf (k + b12Offset)⟩) :
-    Eventually (Host.step) Q ⟨d, Host.addrOf (k + b10Offset)⟩ := by
+      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b12Offset)⟩) :
+    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b10Offset)⟩ := by
   let E := frontEnv m d [] (Host.addrOf (k + b11Offset)).toBitVec
   have hwf : E.WF := fr_wf0 h.frame hpre.1 frame_le
   obtain ⟨hmid, hmem⟩ := front_frames.2.2.2.2.2.2.1
@@ -182,7 +182,7 @@ theorem read_committed (hp : Placed code k) (hpre : VerifyKeccakPre a s inst val
       rw [hl]
       decide
     have he : fin'.pc = Host.addrOf (k + b43Offset) := by simpa only [PcOk, htest, ↓reduceIte, hl'] using hc'
-    show Eventually (Host.step) Q ⟨fin'.data, fin'.pc⟩
+    show Eventually (step1 Host.exe) Q ⟨fin'.data, fin'.pc⟩
     rw [he]
     exact hfail _ hf' e
   | some p =>
@@ -211,7 +211,7 @@ theorem read_committed (hp : Placed code k) (hpre : VerifyKeccakPre a s inst val
       (by rw [Array.length_toList, hl]; decide)
     have hv' := hv.keep hf' (hd ▸ hv.transcript) (by rw [hd]; exact fun _ _ _ _ ↦ rfl)
       (by rw [hd]; exact fun _ _ ↦ rfl) (fun r hr ↦ keeps_reg hm' (by decide +kernel) hr)
-    show Eventually (Host.step) Q ⟨fin'.data, fin'.pc⟩
+    show Eventually (step1 Host.exe) Q ⟨fin'.data, fin'.pc⟩
     rw [he]
     exact cont _ next c e hv' (hd ▸ hseg') (by rw [hd]; simpa only [NativeRustcVm.Transcript.off_off] using hc.2)
 

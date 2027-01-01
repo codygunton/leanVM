@@ -28,19 +28,19 @@ variable [Host]
 /-- **`do_reserve_and_handle` at `spec_from_iter`'s call for `n` terms**: for at most `2 ^ 16` terms, the capacity is at most `2 ^ 16` and at most two more are asked. -/
 def GrowTo (Stp : MachineState → Prop) (n : Nat) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h m, ReservePreFor 8 8 true rt S σ h m ∧ (n ≤ 2 ^ 16 → h.cap.toNat ≤ 2 ^ 16 ∧ (reg m .rdx).toNat ≤ 2) →
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ReservePostFor 8 8 rt S σ h m st.data) ∨ Stp st) ⟨m, Kraken.label! isaReserveSym⟩
 
 /-- **`spec_from_iter` for `n` terms**, its stops in `Stp`. -/
 def FromIterTo (Stp : MachineState → Prop) (n : Nat) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ x s ps m, FromIterPre rt S σ x s ps n m →
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       FromIterPost rt S σ x s n m st.data) ∨ Stp st) ⟨m, Kraken.label! gPowFromIterLabel⟩
 
 /-- **`OnceLock::initialize` for `TABLES`**, its stops in `Stp`, or at a stop entry when `TABLES` is at address `0`. -/
 def GPowInitTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ m, GPowInitPre rt S σ m →
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ GPowInitPost rt S σ m st.data) ∨
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ GPowInitPost rt S σ m st.data) ∨
       (addrOf gPowTablesLabel = 0 ∧ AtStop st) ∨ Stp st) ⟨m, Kraken.label! gPowInitializeLabel⟩
 
 /-- **`GPowInitSpec` whose run stops only at a failed allocation.** -/

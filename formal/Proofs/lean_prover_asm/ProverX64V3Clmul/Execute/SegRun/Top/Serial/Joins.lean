@@ -136,7 +136,7 @@ theorem launch_warm_at {J : MachineState → Prop} (hJ : StopsOk J) (hr : Prep.C
     (hwit : WordAt st.data.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) (hclear : WordAt st.data.dmem (itOf c) 1 0)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (SegRun.outBytes * segmentCount n c.threads)) :
-    Eventually (Host.step) (fun st' ↦ J st' ∨ Joined c s st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ Joined c s st') st := by
   obtain ⟨W, hE⟩ := F.env
   have so := L.sofar
   have ho : BitVec.ofNat 64 off = BitVec.ofNat 64 P.off := L0.finish.scr.trans hh.fit.symm
@@ -162,7 +162,7 @@ theorem launch_warm (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs
     (hwit : WordAt st.data.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) (hclear : WordAt st.data.dmem (itOf c) 1 0)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (SegRun.outBytes * segmentCount n c.threads)) :
-    Eventually (Host.step) (fun st' ↦ Prep.JoinStop st' ∨ Joined c s st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ Prep.JoinStop st' ∨ Joined c s st') st :=
   launch_warm_at Prep.joinStop_ok F.runs L0 F hs L A h0 hh hwit hclear hls hbx
 
 /-- **`launch_cold` for each stop set `J`** of the claims (`hr`). -/
@@ -174,9 +174,9 @@ theorem launch_cold_at {J : MachineState → Prop} (hJ : StopsOk J)
     (hwit : WordAt st.data.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) (hclear : WordAt st.data.dmem (itOf c) 1 0)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (SegRun.outBytes * segmentCount n c.threads)) :
-    Eventually (Host.step) (fun warm ↦ Stop warm ∨ ∃ (P : PoolPlace) (σ1 : RtState), c.At 2028 warm ∧
+    Eventually (step1 Host.exe) (fun warm ↦ Stop warm ∨ ∃ (P : PoolPlace) (σ1 : RtState), c.At 2028 warm ∧
       ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
-        Eventually (Host.step) (fun st' ↦ J st' ∨ Joined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s st') warm) st := by
+        Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ Joined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s st') warm) st := by
   obtain ⟨W, hE⟩ := F.env
   obtain ⟨Si, hbS, hSi, hinit, hdf⟩ := F.initUp
   replace hinit : PoolInitIn Stop c.rt Si (c.σ0.tls 0) off := by
@@ -212,9 +212,9 @@ theorem launch_cold (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell
     (hwit : WordAt st.data.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) (hclear : WordAt st.data.dmem (itOf c) 1 0)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (SegRun.outBytes * segmentCount n c.threads)) :
-    Eventually (Host.step) (fun warm ↦ Stop warm ∨ ∃ (P : PoolPlace) (σ1 : RtState), c.At 2028 warm ∧
+    Eventually (step1 Host.exe) (fun warm ↦ Stop warm ∨ ∃ (P : PoolPlace) (σ1 : RtState), c.At 2028 warm ∧
       ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
-        Eventually (Host.step) (fun st' ↦ Prep.JoinStop st' ∨ Joined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s st') warm) st :=
+        Eventually (step1 Host.exe) (fun st' ↦ Prep.JoinStop st' ∨ Joined (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s st') warm) st :=
   launch_cold_at Prep.joinStop_ok (fun K ↦ (F.cold K).runs) h2.poolEnds L0 F hs L C hoff hwr hwit hclear hls hbx
 
 end
@@ -224,10 +224,10 @@ theorem ready_joined_at {tls cell : BitVec 64} {Sd : Nat} {J : MachineState → 
     (hcl' : ∀ {I : Image} {P : PoolPlace} {σ σ1 : RtState} {line : BitVec 64 × Nat} {lv : List Region} {tb : Option GPowHdr} {d d1 : DataMem},
       ColdStart I c P σ σ1 off line lv tb d d1 → Prep.ClaimRuns J (coldCtx c P σ1 (coldLines line) lv tb d1) S)
     (h2 : c.E.writes c.m0 (addrOf poolLabel) → ProverX64V3Clmul.DispKit.PoolEnds Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s) (h : Face1873 c s st) :
-    Eventually (Host.step) (fun st1 ↦ J st1 ∨ Joined c s st1 ∨ Stop st1 ∨
+    Eventually (step1 Host.exe) (fun st1 ↦ J st1 ∨ Joined c s st1 ∨ Stop st1 ∨
       ∃ (I : Image) (P : PoolPlace) (σ σ1 : RtState) (line : BitVec 64 × Nat) (lv : List Region) (tb : Option GPowHdr) (launch : MachineState),
         c.At 2006 launch ∧ c.At 2028 st1 ∧ ColdStart I c P σ σ1 off line lv tb launch.data.dmem st1.data.dmem ∧
-          Eventually (Host.step) (fun st' ↦ J st' ∨ Joined (coldCtx c P σ1 (coldLines line) lv tb st1.data.dmem) s st') st1) st := by
+          Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ Joined (coldCtx c P σ1 (coldLines line) lv tb st1.data.dmem) s st') st1) st := by
   obtain ⟨t, yp, p, n, es, bl0, own0, σ0, tb, hR, hP⟩ := h
   have hL := L0.join.lib.layout
   refine (Prep.ready_toLaunch L0.join.lib.placed hL F.own L0.merge.alloc L0.merge.memcpy F.gpow hR hP).bind fun st1 h ↦ ?_
@@ -247,10 +247,10 @@ theorem ready_joined_at {tls cell : BitVec 64} {Sd : Nat} {J : MachineState → 
 /-- **A dispatch, from `Ready` (1873) to the workers' join (2131)**, or a stop. With the pool set up, the join is of the call `c`. Else the dispatch goes from its launch
 (2006) to the end of its setup (2028), or to a stop of the setup, which can occur only before 2028; from there on to the join, of the context that starts at 2028. -/
 theorem ready_joined {tls cell : BitVec 64} {Sd : Nat} (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s) (h : Face1873 c s st) :
-    Eventually (Host.step) (fun st1 ↦ Prep.JoinStop st1 ∨ Joined c s st1 ∨ Stop st1 ∨
+    Eventually (step1 Host.exe) (fun st1 ↦ Prep.JoinStop st1 ∨ Joined c s st1 ∨ Stop st1 ∨
       ∃ (I : Image) (P : PoolPlace) (σ σ1 : RtState) (line : BitVec 64 × Nat) (lv : List Region) (tb : Option GPowHdr) (launch : MachineState),
         c.At 2006 launch ∧ c.At 2028 st1 ∧ ColdStart I c P σ σ1 off line lv tb launch.data.dmem st1.data.dmem ∧
-          Eventually (Host.step) (fun st' ↦ Prep.JoinStop st' ∨ Joined (coldCtx c P σ1 (coldLines line) lv tb st1.data.dmem) s st') st1) st :=
+          Eventually (step1 Host.exe) (fun st' ↦ Prep.JoinStop st' ∨ Joined (coldCtx c P σ1 (coldLines line) lv tb st1.data.dmem) s st') st1) st :=
   ready_joined_at Prep.joinStop_ok (fun _ h ↦ .inl h.1) F.runs (fun K ↦ (F.cold K).runs) (fun _ ↦ h2.poolEnds) L0 F hs h
 
 /-- **`Joins` for a family `G`** that has the context after each setup (`hcold`), for each stop set `J` of the claims (`hr`). -/
@@ -291,7 +291,7 @@ return address, so `AtRet c'` is about `c`'s result and `c`'s run. Of the runtim
 theorem segRun_libs {tls cell : BitVec 64} {S0 Sd : Nat} (L : CallLib c tls cell off Sd) (F : LaunchLib c off S) (h1 : ∀ st, Prep.JoinStop st → Stop st)
     (h2 : SetupStops Stop c.rt tls off) (hpre : Leave.StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S)
     (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (hx : LoopBy c.x0) (hx' : ShortBy c.x0) :
-    Eventually (Host.step) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
   have so := Leave.Sofar.entry hpre
   segRun_joins (·.2.1) (joins_libs (I := fun s ↦ LoopBy s ∧ ShortBy s) so.apart (fun _ hb ↦ so.live_of_lv hb) (fun _ h ↦ h.1) h1 h2) (fun _ h ↦ h)
     (fun _ ↦ bounds_keep) (fun st h ↦ h1 st (.inl h)) ⟨.refl hpre.table.1, L, F⟩ hpre hc hS hpool ⟨hx, hx'⟩

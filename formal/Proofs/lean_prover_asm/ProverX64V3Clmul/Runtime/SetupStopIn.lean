@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 /-- **A run from `a` to `b`**: each state before `b` can step, and is not in `R`. -/
 inductive RunsBy (exe : Executable) (R : MachineState → Prop) : MachineState → MachineState → Prop
   | refl (a : MachineState) : RunsBy exe R a a
-  | step {a b c : MachineState} : ¬ R a → (∃ Q, step1 exe a Q) → StepTo exe a b → RunsBy exe R b c → RunsBy exe R a c
+  | step {a b c : MachineState} : ¬ R a → (∃ Q, _root_.step1 exe a Q) → StepTo exe a b → RunsBy exe R b c → RunsBy exe R a c
 
 /-- **A run from `a` to `b`**, each state before `b` able to step. -/
 abbrev Runs (exe : Executable) : MachineState → MachineState → Prop := RunsBy exe fun _ ↦ False
@@ -118,8 +118,8 @@ theorem RunsBy.runTo (h : RunsBy exe R a b) : RunTo exe a b := by
   | step _ _ h3 _ ih => exact .step h3 ih
 
 /-- **A run that surely ends in `Q` ends there first**: it meets no state of `R` before, if `R` is in `Q`. -/
-theorem eventually_runsBy (hR : ∀ s, R s → Q s) (h : Eventually (step1 exe) Q s) :
-    Eventually (step1 exe) (fun st ↦ Q st ∧ RunsBy exe R s st) s := by
+theorem eventually_runsBy (hR : ∀ s, R s → Q s) (h : Eventually (_root_.step1 exe) Q s) :
+    Eventually (_root_.step1 exe) (fun st ↦ Q st ∧ RunsBy exe R s st) s := by
   induction h with
   | done s hq => exact .done _ ⟨hq, .refl s⟩
   | step s mid hs _ ih =>
@@ -129,8 +129,8 @@ theorem eventually_runsBy (hR : ∀ s, R s → Q s) (h : Eventually (step1 exe) 
         eventually_weaken _ _ _ st (fun _ h' ↦ ⟨h'.1, .step (fun hr ↦ hq (hR _ hr)) ⟨_, hs⟩ h.2 h'.2⟩) (ih st h.1)
 
 /-- **A run from `s` ends in no state that it does not reach.** -/
-theorem eventually_tied {G : MachineState → Prop} (h : Eventually (step1 exe) (fun st ↦ Q st ∨ G st ∨ ¬ Runs exe s st) s) :
-    Eventually (step1 exe) (fun st ↦ Q st ∨ G st) s :=
+theorem eventually_tied {G : MachineState → Prop} (h : Eventually (_root_.step1 exe) (fun st ↦ Q st ∨ G st ∨ ¬ Runs exe s st) s) :
+    Eventually (_root_.step1 exe) (fun st ↦ Q st ∨ G st) s :=
   eventually_weaken _ _ _ s (fun _ h' ↦ h'.1.imp_right fun hg ↦ hg.resolve_right fun hn ↦ hn h'.2) (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h)
 
 section

@@ -444,7 +444,7 @@ theorem return_from_ret_fact {st f : MachineState} {σ σ' : RtState} {m1 m' : M
     (hV : ∀ {r d H}, V'.Sh.At r d H → (publishVocab tb off σ st.data st.data.dmem).Sh.At r d H ∧ Q d)
     (hcpu : f.pc = retOf st.data ∧ rspOf f.data = rspOf st.data + 8#64 ∧
       CpuSharedRet V' C b.rt b.S (callMine b.S st.data) x program x.rho σ (sharedMem tb (withTables M st.data.dmem) t) st.data f.data) :
-    Eventually (Host.step) (fun st' ↦ LateReturn C b tb M t x st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ LateReturn C b tb M t x st' ∧
       (x.rho < 2 ^ 32 ∧ ¬ (b.cap ≠ 0 ∧ b.buf.toNat = 0) ∧ ∃ r : ProverX64V3Clmul.Shim.Run, r.program = program ∧ Reported (r.W C b x) b.outp st'.data) ∧ (∃ σe M' t', LateKept b tb off M t σe M' t' st'.data) ∧ Q st'.data.dmem) f := by
   have O := lent_ok Z rfl hM hup A
   have hLl : ∀ c ∈ callerList b tb M t, c ∈ (σ'.without L).live := fun c hc ↦ Z.step.live c (mem_callerList.1 hc).1
@@ -519,7 +519,7 @@ theorem return_from_ret {st f : MachineState} {σ σ' : RtState} {m1 m' : Machin
     (hcb : EntryBlocks b (sharedMem tb M t) (sharedMem tb (withTables M st.data.dmem) t) σ st.data)
     (hcpu : f.pc = retOf st.data ∧ rspOf f.data = rspOf st.data + 8#64 ∧
       CpuSharedRet (publishVocab tb off σ st.data st.data.dmem) C b.rt b.S (callMine b.S st.data) x program x.rho σ (sharedMem tb (withTables M st.data.dmem) t) st.data f.data) :
-    Eventually (Host.step) (fun st' ↦ LateReturn C b tb M t x st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ LateReturn C b tb M t x st' ∧
       (x.rho < 2 ^ 32 ∧ ¬ (b.cap ≠ 0 ∧ b.buf.toNat = 0) ∧ ∃ r : ProverX64V3Clmul.Shim.Run, r.program = program ∧ Reported (r.W C b x) b.outp st'.data) ∧ ∃ σe M' t', LateKept b tb off M t σe M' t' st'.data) f :=
   (return_from_ret_fact (Q := fun _ ↦ True) I hxo hpath hp hfree hfree' hdrop hmc hne Z hM hup hnew hfr A hsh hl hcb (fun h ↦ ⟨h, trivial⟩) hcpu).mono fun _ ⟨a1, a2, a3, _⟩ ↦ ⟨a1, a2, a3⟩
 
@@ -538,9 +538,9 @@ theorem return_from_call_fact {st : MachineState} {G : MachineState → Prop} {�
     (hl : ExecLoaded (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (sharedMem tb (withTables M st.data.dmem) t) p) σ st.data tb off)
     (hcb : EntryBlocks b (sharedMem tb M t) (sharedMem tb (withTables M st.data.dmem) t) σ st.data)
     (hV : ∀ {r d H}, V'.Sh.At r d H → (publishVocab tb off σ st.data st.data.dmem).Sh.At r d H ∧ Q d)
-    (hcpu : Eventually (Host.step) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
+    (hcpu : Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
       CpuSharedRet V' C b.rt b.S (callMine b.S st.data) x program x.rho σ (sharedMem tb (withTables M st.data.dmem) t) st.data st'.data) ∨ G st') st) :
-    Eventually (Host.step) (fun st' ↦ (LateReturn C b tb M t x st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (LateReturn C b tb M t x st' ∧
       (x.rho < 2 ^ 32 ∧ ¬ (b.cap ≠ 0 ∧ b.buf.toNat = 0) ∧ ∃ r : ProverX64V3Clmul.Shim.Run, r.program = program ∧ Reported (r.W C b x) b.outp st'.data) ∧ (∃ σe M' t', LateKept b tb off M t σe M' t' st'.data) ∧ Q st'.data.dmem) ∨ G st') st :=
   hcpu.bind fun _ h ↦ h.elim (fun h ↦ (return_from_ret_fact I hxo hpath hp hfree hfree' hdrop hmc hne Z hM hup hnew hfr A hsh hl hcb hV h).mono fun _ ↦ .inl) fun h ↦ .done _ (.inr h)
 
@@ -559,9 +559,9 @@ theorem return_from_call {st : MachineState} {G : MachineState → Prop} {σ σ'
     (hsh : SharedAt (publishVocab tb off σ st.data st.data.dmem) b.S σ (sharedMem tb (withTables M st.data.dmem) t) [(reg st.data .rdi, 296), (reg st.data .rsi, 216), (reg st.data .r8, 48)] st.data)
     (hl : ExecLoaded (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (sharedMem tb (withTables M st.data.dmem) t) p) σ st.data tb off)
     (hcb : EntryBlocks b (sharedMem tb M t) (sharedMem tb (withTables M st.data.dmem) t) σ st.data)
-    (hcpu : Eventually (Host.step) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
+    (hcpu : Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
       CpuSharedRet (publishVocab tb off σ st.data st.data.dmem) C b.rt b.S (callMine b.S st.data) x program x.rho σ (sharedMem tb (withTables M st.data.dmem) t) st.data st'.data) ∨ G st') st) :
-    Eventually (Host.step) (fun st' ↦ (LateReturn C b tb M t x st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (LateReturn C b tb M t x st' ∧
       (x.rho < 2 ^ 32 ∧ ¬ (b.cap ≠ 0 ∧ b.buf.toNat = 0) ∧ ∃ r : ProverX64V3Clmul.Shim.Run, r.program = program ∧ Reported (r.W C b x) b.outp st'.data) ∧ ∃ σe M' t', LateKept b tb off M t σe M' t' st'.data) ∨ G st') st :=
   hcpu.bind fun _ h ↦ h.elim (fun h ↦ (return_from_ret I hxo hpath hp hfree hfree' hdrop hmc hne Z hM hup hnew hfr A hsh hl hcb h).mono fun _ ↦ .inl) fun h ↦ .done _ (.inr h)
 
@@ -581,7 +581,7 @@ theorem late_from_ret_fact {st f : MachineState} {σ σ' : RtState} {m1 m' : Mac
     (hcb : EntryBlocks b (sharedMem tb M t) (sharedMem tb (withTables M st.data.dmem) t) σ st.data)
     (hV : ∀ {r d H}, V'.Sh.At r d H → (publishVocab tb off σ st.data st.data.dmem).Sh.At r d H ∧ Q d)
     (hcpu : CpuLateReturn V' b.rt b.S σ (sharedMem tb (withTables M st.data.dmem) t) x program e ks st.data f) :
-    Eventually (Host.step) (fun st' ↦ LateResult (lateCallees e ks) x program e ks ∧ LateReturn (lateCallees e ks) b tb M t x st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ LateResult (lateCallees e ks) x program e ks ∧ LateReturn (lateCallees e ks) b tb M t x st' ∧
       LateStatus e program b.outp st'.data ∧ (∃ σe M' t', LateKept b tb off M t σe M' t' st'.data) ∧ Q st'.data.dmem) f := by
   have hres := hcpu.2.2.2
   have hne : ∀ bs, ProverAsm.Model.End.proveBytes (lateCallees e ks) x.prog x.input program program.decoded.witness x.rho ≠ .ok bs := fun bs h ↦ by
@@ -608,7 +608,7 @@ theorem late_from_ret {st f : MachineState} {σ σ' : RtState} {m1 m' : MachineD
     (hl : ExecLoaded (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (sharedMem tb (withTables M st.data.dmem) t) p) σ st.data tb off)
     (hcb : EntryBlocks b (sharedMem tb M t) (sharedMem tb (withTables M st.data.dmem) t) σ st.data)
     (hcpu : CpuLateReturn (publishVocab tb off σ st.data st.data.dmem) b.rt b.S σ (sharedMem tb (withTables M st.data.dmem) t) x program e ks st.data f) :
-    Eventually (Host.step) (fun st' ↦ LateResult (lateCallees e ks) x program e ks ∧ LateReturn (lateCallees e ks) b tb M t x st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ LateResult (lateCallees e ks) x program e ks ∧ LateReturn (lateCallees e ks) b tb M t x st' ∧
       LateStatus e program b.outp st'.data ∧ ∃ σe M' t', LateKept b tb off M t σe M' t' st'.data) f :=
   (late_from_ret_fact (Q := fun _ ↦ True) I hxo hpath hp hfree hfree' hdrop hmc hρ Z hM hup hnew hfr A hs hl hcb (fun h ↦ ⟨h, trivial⟩) hcpu).mono fun _ ⟨a1, a2, a3, a4, _⟩ ↦ ⟨a1, a2, a3, a4⟩
 
@@ -627,8 +627,8 @@ theorem late_from_call_fact {st : MachineState} {G : MachineState → Prop} {σ 
     (hl : ExecLoaded (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (sharedMem tb (withTables M st.data.dmem) t) p) σ st.data tb off)
     (hcb : EntryBlocks b (sharedMem tb M t) (sharedMem tb (withTables M st.data.dmem) t) σ st.data)
     (hV : ∀ {r d H}, V'.Sh.At r d H → (publishVocab tb off σ st.data st.data.dmem).Sh.At r d H ∧ Q d)
-    (hcpu : Eventually (Host.step) (fun st' ↦ CpuLateReturn V' b.rt b.S σ (sharedMem tb (withTables M st.data.dmem) t) x program e ks st.data st' ∨ G st') st) :
-    Eventually (Host.step) (fun st' ↦ (LateResult (lateCallees e ks) x program e ks ∧ LateReturn (lateCallees e ks) b tb M t x st' ∧
+    (hcpu : Eventually (step1 Host.exe) (fun st' ↦ CpuLateReturn V' b.rt b.S σ (sharedMem tb (withTables M st.data.dmem) t) x program e ks st.data st' ∨ G st') st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (LateResult (lateCallees e ks) x program e ks ∧ LateReturn (lateCallees e ks) b tb M t x st' ∧
       LateStatus e program b.outp st'.data ∧ (∃ σe M' t', LateKept b tb off M t σe M' t' st'.data) ∧ Q st'.data.dmem) ∨ G st') st :=
   hcpu.bind fun _ h ↦ h.elim (fun h ↦ (late_from_ret_fact I hxo hpath hp hfree hfree' hdrop hmc hρ Z hM hup hnew hfr A hs hl hcb hV h).mono fun _ ↦ .inl) fun h ↦ .done _ (.inr h)
 
@@ -646,8 +646,8 @@ theorem late_from_call {st : MachineState} {G : MachineState → Prop} {σ σ' :
     (hs : PublishStart b.rt tb off b.S x program bl x.rho σ (sharedMem tb (withTables M st.data.dmem) t) st.data)
     (hl : ExecLoaded (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (sharedMem tb (withTables M st.data.dmem) t) p) σ st.data tb off)
     (hcb : EntryBlocks b (sharedMem tb M t) (sharedMem tb (withTables M st.data.dmem) t) σ st.data)
-    (hcpu : Eventually (Host.step) (fun st' ↦ CpuLateReturn (publishVocab tb off σ st.data st.data.dmem) b.rt b.S σ (sharedMem tb (withTables M st.data.dmem) t) x program e ks st.data st' ∨ G st') st) :
-    Eventually (Host.step) (fun st' ↦ (LateResult (lateCallees e ks) x program e ks ∧ LateReturn (lateCallees e ks) b tb M t x st' ∧
+    (hcpu : Eventually (step1 Host.exe) (fun st' ↦ CpuLateReturn (publishVocab tb off σ st.data st.data.dmem) b.rt b.S σ (sharedMem tb (withTables M st.data.dmem) t) x program e ks st.data st' ∨ G st') st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (LateResult (lateCallees e ks) x program e ks ∧ LateReturn (lateCallees e ks) b tb M t x st' ∧
       LateStatus e program b.outp st'.data ∧ ∃ σe M' t', LateKept b tb off M t σe M' t' st'.data) ∨ G st') st :=
   hcpu.bind fun _ h ↦ h.elim (fun h ↦ (late_from_ret I hxo hpath hp hfree hfree' hdrop hmc hρ Z hM hup hnew hfr A hs hl hcb h).mono fun _ ↦ .inl) fun h ↦ .done _ (.inr h)
 
@@ -666,7 +666,7 @@ theorem prove_late_error_causes_or {E' : MachineState → Prop}
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (fun st ↦ LateEndOf Lc C₀ b tb off cd S M t x st ∨ E' st) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ LateEndOf Lc C₀ b tb off cd S M t x st ∨ E' st) ⟨b.m0, Host.addrOf b.k⟩ := by
   have K := runCode hl hm hcd
   obtain ⟨_, hcp⟩ := K.cpuProve
   obtain ⟨_, hcw⟩ := K.executeWith
@@ -692,7 +692,7 @@ theorem prove_late_error_causes_or {E' : MachineState → Prop}
   · exact .done _ (.inl (.early (.inr h)))
   · exact .done _ (.inr h)
   subst a0
-  refine Eventually.mono (?_ : Eventually (Host.step) (LateEndOf Lc C₀ b tb off cd S M t x) st) fun _ h ↦ .inl h
+  refine Eventually.mono (?_ : Eventually (step1 Host.exe) (LateEndOf Lc C₀ b tb off cd S M t x) st) fun _ h ↦ .inl h
   have A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (fun d ↦ sharedMem tb (withTables M d) t) x σ program bl st.data := ⟨a1, a2, a3, callerPlaces_of I.hyp.toEntryBase a6 a5⟩
   have hs := publish_start a2 a3 a7 hρ L.path
   have hld := ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk c3
@@ -733,7 +733,7 @@ theorem prove_late_error_or {E' : MachineState → Prop}
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (fun st ↦ LateEnd C₀ b tb off cd S M t x st ∨ E' st) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (fun st ↦ LateEnd C₀ b tb off cd S M t x st ∨ E' st) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_late_error_causes_or ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ↦ Or.imp_left LateEndOf.main
 
 /-- **`prove_late_error` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
@@ -751,7 +751,7 @@ theorem prove_late_error_causes
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (LateEndOf Lc C₀ b tb off cd S M t x) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (LateEndOf Lc C₀ b tb off cd S M t x) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_late_error_causes_or (E' := fun _ ↦ False) hLc hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex Rp hparts).mono fun _ h ↦ h.resolve_right id
 
 /-- **Each legal call of Prove with a valid input on which the statement's executor halts comes to the build, or to an end of `LateEnd`**: a stack that is too large is reported by Prove's return with
@@ -770,7 +770,7 @@ theorem prove_late_error
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (LateEnd C₀ b tb off cd S M t x) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (LateEnd C₀ b tb off cd S M t x) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_late_error_or (E' := fun _ ↦ False) hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex Rp hparts).mono fun _ h ↦ h.resolve_right id
 
 /-- **The status by number**, to compare with `cpu::prove_execution` and `status` of the Rust: at each end of `prove_late_error`, Prove has returned for the program that `start` made and its run `y`, `es`

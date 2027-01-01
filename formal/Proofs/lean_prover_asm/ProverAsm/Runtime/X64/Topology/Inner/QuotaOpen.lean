@@ -99,7 +99,7 @@ theorem pop_call (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 0 σ P C E L D 
     (hU : Full p n m0.dmem st.data.dmem P E.toNat) (hdi : reg st.data .rdi = reg m0 .rdi)
     (herr : reg st.data .r13 = 0#64 ∨ IoErrOk (reg st.data .r12))
     (hpc : st.pc = Kraken.label! PathBack.popLabel ∧ retOf st.data = Host.addrOf (k + 174)) :
-    Eventually (Host.step) (Goal rt S σ0 take m0 p n) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st := by
   have hS := D'.pop.2
   have hg : reg m0 .rdi ∈ hd m0 := List.mem_cons_self
   obtain ⟨ho, -⟩ := h.st.gOut e.c hS hg
@@ -135,7 +135,7 @@ theorem pop_call (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 0 σ P C E L D 
 /-- **The file is open.** -/
 theorem at155 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#64 ex st.data)
     (hU : Full p n m0.dmem st.data.dmem P E.toNat) (hpc : st.pc = Host.addrOf (k + 155)) :
-    Eventually (Host.step) (Goal rt S σ0 take m0 p n) st :=
+    Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st :=
   h.st.go0 (n := 2) e.c hp w155 hpc 174 [] (hw P C E L D 0#64) [(0, 0, 8), (0, 16, 32)] h.hr
     ⟨fun st1 hf ↦ pop_call hp e D' (h.leaf hf (d := 0) rfl rfl rfl rfl)
       (hU.keep fun i hi ↦ h.keep e hf rfl _ (h.path' hi)) ((hf.hm.regs .rdi _ rfl).trans (BitVec.add_zero _))
@@ -144,7 +144,7 @@ theorem at155 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#6
 /-- **It is not**: the error is in the frame. -/
 theorem at166 (D' : Deps rt S tb s) {v : BitVec 64} (h : Q rt S σ0 take R m0 8 σ P C E L D 0#64 [(440, v)] st.data)
     (hv : IoErrOk v) (hU : Full p n m0.dmem st.data.dmem P E.toNat) (hpc : st.pc = Host.addrOf (k + 166)) :
-    Eventually (Host.step) (Goal rt S σ0 take m0 p n) st :=
+    Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st :=
   h.st.go0 (n := 2) e.c hp w166 hpc 174 [] (hw P C E L D 0#64) [(0, 0, 8), (0, 16, 32)] h.hr
     ⟨fun st1 hf ↦ pop_call hp e D' (h.leaf hf (d := 0) rfl rfl rfl rfl)
       (hU.keep fun i hi ↦ h.keep e hf rfl _ (h.path' hi)) ((hf.hm.regs .rdi _ rfl).trans (BitVec.add_zero _))
@@ -156,7 +156,7 @@ theorem at166 (D' : Deps rt S tb s) {v : BitVec 64} (h : Q rt S σ0 take R m0 8 
 /-- A path with a zero byte: a constant error. -/
 theorem at160 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#64 ex st.data)
     (hU : Full p n m0.dmem st.data.dmem P E.toNat) (hpc : st.pc = Host.addrOf (k + 160)) :
-    Eventually (Host.step) (Goal rt S σ0 take m0 p n) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st := by
   refine h.st.go0 (n := 2) e.c hp w160 hpc 0 [] (hw P C E L D 0#64) [(0, 432, 448)] h.hr ⟨fun st1 hf ↦ ?_, trivial⟩
   have h1 := hf.fw 440 (.label ".Lanon.d74135bdccc798679365a46b1d65ca28.74") 8
     (Nat.lt_of_lt_of_eq (BitVec.isLt _) (by decide)) (by decide) (by decide +kernel)
@@ -173,7 +173,7 @@ theorem at160 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#6
 theorem opened (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#64 [] st.data)
     (hU : Full p n m0.dmem st.data.dmem P E.toNat) (hr : FileRes st.data.dmem (fr 496 m0 + BitVec.ofNat 64 432))
     (hpc : st.pc = Host.addrOf (k + 153) ∨ st.pc = Host.addrOf (k + 316)) :
-    Eventually (Host.step) (Goal rt S σ0 take m0 p n) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st := by
   rcases hr with hr | ⟨-, v, hv, hr⟩
   · have no : ∀ {b : Bool}, (SBool.cmp .eq .W32 (.load 0 432 4) (.lit 1)).eval
         (wenv 496 m0 (hdr (hd m0) ++ []) [] st.data (Host.addrOf (k + 0)).toBitVec) = b → b = false := fun {b} hb ↦ by
@@ -213,7 +213,7 @@ theorem open_wr {a q : BitVec 64} (ha : a = fr 496 m0 + BitVec.ofNat 64 432) (h 
 theorem at149 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#64 (exO m0) st.data)
     (hU : Full p n m0.dmem st.data.dmem P E.toNat) (hE : E.toNat ≤ 383)
     (hz : st.data.dmem.get? (fr 496 m0 + BitVec.ofNat 64 (16 + E.toNat)) = some 0)
-    (hpc : st.pc = Host.addrOf (k + 149)) : Eventually (Host.step) (Goal rt S σ0 take m0 p n) st := by
+    (hpc : st.pc = Host.addrOf (k + 149)) : Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st := by
   refine h.st.go0 (n := 2) e.c hp w149 hpc 153 (exO m0) (hw P C E L D 0#64) [(0, 0, 8)] h.hr ⟨fun st1 hf ↦ ?_, trivial⟩
   have hS := D'.opn.2
   have hk := h.keep e hf rfl
@@ -245,7 +245,7 @@ theorem at149 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#6
 theorem at311 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#64 (exO m0) st.data)
     (hU : Full p n m0.dmem st.data.dmem P E.toNat) (hE : 384 ≤ E.toNat) (h15 : reg st.data .r15 = E)
     (hsi : reg st.data .rsi = P) (hpc : st.pc = Host.addrOf (k + 311)) :
-    Eventually (Host.step) (Goal rt S σ0 take m0 p n) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st := by
   refine h.st.go0 (n := 2) e.c hp w311 hpc 316 (exO m0) (hw P C E L D 0#64) [(0, 0, 8)] h.hr ⟨fun st1 hf ↦ ?_, trivial⟩
   have hS := D'.cstr.2
   have hk := h.keep e hf rfl
@@ -282,7 +282,7 @@ theorem at311 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#6
 theorem at73 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#64 (exO m0) st.data)
     (hU : Full p n m0.dmem st.data.dmem P E.toNat) (hE : E.toNat ≤ 383) (h15 : reg st.data .r15 = E)
     (h12 : reg st.data .r12 = fr 496 m0 + BitVec.ofNat 64 16) (hpc : st.pc = Host.addrOf (k + 73)) :
-    Eventually (Host.step) (Goal rt S σ0 take m0 p n) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st := by
   have hA : ∀ {m : MachineData} {d : Nat}, Q rt S σ0 take R m0 d σ P C E L D 0#64 (exO m0) m →
       reg m .rbp = fr 496 m0 + BitVec.ofNat 64 16 + BitVec.ofNat 64 472 := fun h ↦ by
     rw [h.st.rbp, addr_add]
@@ -323,7 +323,7 @@ theorem at73 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#64
 theorem at69 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#64 (exO m0) st.data)
     (hU : Full p n m0.dmem st.data.dmem P E.toNat) (hE : E.toNat ≤ 383) (h15 : reg st.data .r15 = E)
     (hsi : reg st.data .rsi = P) (hpc : st.pc = Host.addrOf (k + 69)) :
-    Eventually (Host.step) (Goal rt S σ0 take m0 p n) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st := by
   refine h.st.goS (n := 2) (l := "memcpy") e.c hp w69 (by unfold Slot; decide +kernel) rfl hpc 73 (exO m0)
     (hw P C E L D 0#64) [(0, 0, 8)] h.hr ⟨fun st1 hf ↦ ?_, trivial⟩
   have hk := h.keep e hf rfl
@@ -344,7 +344,7 @@ theorem at69 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#64
 theorem at67 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#64 (exO m0) st.data)
     (hU : Full p n m0.dmem st.data.dmem P E.toNat) (h15 : reg st.data .r15 = E)
     (hsi : reg st.data .rsi = P) (hpc : st.pc = Host.addrOf (k + 67)) :
-    Eventually (Host.step) (Goal rt S σ0 take m0 p n) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st := by
   have hv : ((Sym.reg .r15).eval (wenv 496 m0 (hdr (hd m0) ++ []) [] st.data (Host.addrOf (k + 0)).toBitVec)).toNat =
       E.toNat := congrArg BitVec.toNat h15
   have hl : ((Sym.lit 383).eval (wenv 496 m0 (hdr (hd m0) ++ []) [] st.data (Host.addrOf (k + 0)).toBitVec)).toNat =
@@ -363,7 +363,7 @@ theorem at67 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#64
 theorem at57 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D N ex st.data)
     {j : Nat} (hU : Full p n m0.dmem st.data.dmem P (E.toNat + j)) (hC : E.toNat + j ≤ C.toNat)
     (h12 : reg st.data .r12 = E) (h15 : (reg st.data .r15).toNat = j) (hpc : st.pc = Host.addrOf (k + 57)) :
-    Eventually (Host.step) (Goal rt S σ0 take m0 p n) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st := by
   refine h.st.go0 (n := 2) e.c hp w57 hpc 0 [] [(0, 0, C), (0, 8, P), (1, 0, D), (1, 8, L)]
     [(0, 400, 424), (1, 16, 24), (2, 16, 24)] h.hr ⟨fun st1 hf ↦ ?_, trivial⟩
   have hk := h.keep e hf rfl

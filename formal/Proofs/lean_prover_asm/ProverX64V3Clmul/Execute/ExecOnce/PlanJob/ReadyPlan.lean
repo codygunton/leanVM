@@ -35,7 +35,7 @@ theorem plan_381_start_of {W : BitVec 64 → Prop} {Stp : MachineState → Prop}
     (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N)) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c)
     (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs) (hd : DrainSpecMachine rt Sd cell off)
     (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st' ∧ (PoolOf W st.data.dmem → PoolOf W st'.data.dmem)) st := by
   refine (plan_enter_start_of hW hset hw hp' he he2 hvn hdk hSt hSp htopo hpool hA R0).bind fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨r1, H1, d1, T, E, go, h1⟩
@@ -50,7 +50,7 @@ theorem plan_381_start_at (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c n
     (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N)) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c)
     (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs) (hd : DrainSpecMachine rt Sd cell off)
     (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st') st :=
   (plan_381_start_of (W := fun _ ↦ True) (fun hu ↦ ⟨fun hS hs hc ↦ ((hset.pool hu).run hS hs hc).of_true⟩) hp' he he2 hvn hdk hset hw hcs hSt hSp htopo hpool hA R0 hHq hrt hk hH hM hG hro hvt hSd hbud hst hd hL hcl).mono fun _ h ↦ h.imp_right And.left
 
@@ -62,7 +62,7 @@ theorem plan_381_start (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc h
     (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N)) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c)
     (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs) (hd : DrainSpecMachine rt Sd cell off)
     (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st') st :=
   plan_381_start_at hp' he he2 hvn hdk (hset.atMem _) id hcs hSt hSp htopo hpool hA R0 hHq hrt hk hH hM hG hro hvt hSd hbud hst hd hL hcl
 

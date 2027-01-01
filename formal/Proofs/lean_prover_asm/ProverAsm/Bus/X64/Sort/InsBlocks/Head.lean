@@ -44,7 +44,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {ps : List Nat
 
 /-- **From the entry**: the outer loop's head at step `1`. -/
 theorem entry_step (hp : Placed code k) (hpre : Pre rt S σ ps key m0) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 0 (Out S m0) (Hs m0 ps.length) h (PH rt σ ps key m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hsp := sortPre hpre
@@ -115,7 +115,7 @@ theorem slice_loads {c : Cut2} {i : Nat} {L : List Nat}
 /-- **The outer loop's head**: `v[i - 1]` and `tmp`, then their blocks' `offset`s. -/
 theorem h_step (hp : Placed code k) (hpre : Pre rt S σ ps key m0)
     (hA : At2 k m0 0 (Out S m0) (Hs m0 ps.length) h (PH rt σ ps key m0) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 0 (Out S m0) (Hs m0 ps.length) c (PC rt σ ps key m0) g' st' ∧ g' 19 = g 19) st := by
   obtain ⟨⟨hdf, hinv, h18⟩, i, L, hO, hv⟩ := hA.p
   obtain ⟨hi1, hin, h19, h20, h21, hlen, hdrop, hperm, hsort⟩ := hO

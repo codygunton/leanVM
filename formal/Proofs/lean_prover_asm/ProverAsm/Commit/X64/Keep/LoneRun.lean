@@ -53,7 +53,7 @@ theorem claim_cold_lone {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt)
     (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8)
     (hpre : ∀ m1, Sink.Tail m m1 → AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m1)
     (hSc : OnceInit.initStack Sc + Absorb.fsz ≤ S) (hcold : ¬ OnceDone (word m.dmem (reg m .rdi)) m.dmem) :
-    Eventually (Host.step) (fun s ↦ (AtStop s ∧ Full) ∨
+    Eventually (step1 Host.exe) (fun s ↦ (AtStop s ∧ Full) ∨
       (ClaimCut rt S Sc σ0 st np up ups fp done first xs ka ki m s ∧
         KeptCut (word m.dmem (reg m .rdi)) S σ0 m s.data.dmem ∧
         ∃ σ' b, Grown rt' σ0 σ' m s.data.dmem b ∧ merkleHeap (word m.dmem (reg m .rdi)) s.data.dmem = [b]))
@@ -80,7 +80,7 @@ theorem claim_cold_lone {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt)
     · cases e : m.dmem.get? q with
       | none => exact .inr rfl
       | some v => exact (isNone_absurd hn (hk0 q ho (by rw [e]; rfl))).elim
-  refine (OnceInit.once_init_to (tr := Host.step) hpi hpi0 fun _ _ h ↦ Kraken.Effects.AllAcc.all h).bindR
+  refine (OnceInit.once_init_to (tr := step1 Host.exe) hpi hpi0 fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h).bindR
     fun s hs ↦ ?_
   rcases hs with ⟨hn, -⟩ | ⟨-, a, hl, hret⟩
   · exact (hn rfl).elim
@@ -154,7 +154,7 @@ theorem sinkAt0_lone {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {k
     (hI : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ m m.dmem)
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
       (callRows cx m0 msg pin w i) σ m m.dmem) :
-    Eventually (Host.step) (fun st₁ ↦ (SinkAt1 rt Ss Sc σ0 T sc 4 m0 msg pin cx a ka ki w c i m st₁
+    Eventually (step1 Host.exe) (fun st₁ ↦ (SinkAt1 rt Ss Sc σ0 T sc 4 m0 msg pin cx a ka ki w c i m st₁
         (segTo cx σ0 T sc 4 m0 pin a w c i 0 s) ∧
       ∃ σ', LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st₁.data.dmem) ∨ (AtStop st₁ ∧ Full))
       ⟨m, (keepSink m0).entry⟩ := by

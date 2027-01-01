@@ -163,7 +163,7 @@ theorem published_entry_of_call {W Et Ep : MachineState → Prop} (hW : ∀ st, 
     (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     -- The state at the call of `cpu::prove`.
     {st : MachineState} (h : AtCpuProve b tb cell off (callMem tb M t) x st) (hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) :
-    Eventually (Host.step) (fun st ↦ AtPublishedEntry Block b tb cell off (callMem tb M t) x st ∨
+    Eventually (step1 Host.exe) (fun st ↦ AtPublishedEntry Block b tb cell off (callMem tb M t) x st ∨
       ∃ σ program bl m y es, AtProve b tb cell off (callMem tb M t) x σ program bl m ∧ (∃ m1, SerialRun x program m1 y es) ∧
         Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ∧
         (AllocAbort st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf W (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ∧
@@ -206,7 +206,7 @@ theorem prove_to_published_entry_ends {W Et Ep E : MachineState → Prop} (hW : 
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E st) shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (Host.step) (UpToEntryOf W Et Ep E C₀ b tb cell off S (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (UpToEntryOf W Et Ep E C₀ b tb cell off S (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
   have b1 := B.build
   have b2 := B.once
@@ -217,13 +217,13 @@ theorem prove_to_published_entry_ends {W Et Ep E : MachineState → Prop} (hW : 
   have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hlib0.2.2.2.2.2.2.2.2.1 (by omega)
   obtain rfl := I.cellEq
   -- to `cpu::prove`'s entry, which the run meets at its end only
-  have start : Eventually (Host.step) (fun st ↦ (AtCpuProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x st ∨ ReturnK C₀ b tb x st ∨ AllocAbort st ∨ E st) ∧
+  have start : Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x st ∨ ReturnK C₀ b tb x st ∨ AllocAbort st ∨ E st) ∧
       RunsBy Host.exe (AtCpuProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
     eventually_runsBy (fun _ ↦ .inl) ((prove_to_cpu_prove_kept (C := C₀) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart hp hstart L.path
       I.keys I.inputMapped I.live hlib'.2.2.2.2.2.2.2.2.1 hdrop).mono fun _ h ↦ h.imp_left fun ⟨hpc, σ, program, bl, a1, a2, a3, a4, a5, a6, a7, a8⟩ ↦
         ⟨hpc, σ, program, bl, ⟨a1, a2, a3, callerPlaces_of I.hyp.toEntryBase a6 a5⟩, publish_start a2 a3 a7 hρ L.path, ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk c3, a4.2⟩)
   -- to `prove_execution`'s
-  have front : Eventually (Host.step) (fun st ↦ AtPublishedEntry Block b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x st ∨
+  have front : Eventually (step1 Host.exe) (fun st ↦ AtPublishedEntry Block b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x st ∨
       ((ReturnK C₀ b tb x st ∨ AllocAbort st ∨ E st) ∧ RunsBy Host.exe (AtCpuProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ∨
       ∃ σ program bl m y es, AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ program bl m ∧ (∃ m1, SerialRun x program m1 y es) ∧
         Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ∧
@@ -255,7 +255,7 @@ theorem published_of_entry {W Et Ep : MachineState → Prop}
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
     {st : MachineState} (h : AtPublishedEntry Block b tb cell off (callMem tb M t) x st) (hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) :
-    Eventually (Host.step) (PublishedEndOf W Et Ep C₀ b tb cell off cd S (callMem tb M t) x Rp) st := by
+    Eventually (step1 Host.exe) (PublishedEndOf W Et Ep C₀ b tb cell off cd S (callMem tb M t) x Rp) st := by
   have K := runCode hl hm hcd
   obtain rfl := I.cellEq
   obtain ⟨σ, program, bl, m, m1, y, es, P, C, A, hld, hser, hP, hC, e1, e2⟩ := h
@@ -283,7 +283,7 @@ theorem prove_published_ends {W Et Ep E : MachineState → Prop} (hW : ∀ st, A
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E st) shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (fun st ↦ PublishedEndOf W Et Ep C₀ b tb cell off cd S (callMem tb M t) x Rp st ∨
+    Eventually (step1 Host.exe) (fun st ↦ PublishedEndOf W Et Ep C₀ b tb cell off cd S (callMem tb M t) x Rp st ∨
       E st ∧ RunsBy Host.exe (AtCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
   refine (prove_to_published_entry_ends (Block := Block) (C₀ := C₀) (S := S) hW hEt hEp hN hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).bind fun st ⟨h, hr⟩ ↦ ?_
   rcases h with h | ⟨h | h | h, early⟩ | ⟨σ, program, bl, m, y, es, hin, h⟩
@@ -309,7 +309,7 @@ theorem prove_to_published_entry_called
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (AtPublishedEntry Block b tb cell off (callMem tb M t) x st ∧ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ReturnK C₀ b tb x st ∨ AllocAbort st ∨
       ∃ σ m, Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ∧
         (SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)) ⟨b.m0, Host.addrOf b.k⟩ :=
@@ -334,7 +334,7 @@ theorem prove_to_published_entry
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (AtPublishedEntry Block b tb cell off (callMem tb M t) x st ∧ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ReturnK C₀ b tb x st ∨ AllocAbort st ∨
       ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_to_published_entry_called hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).mono fun _ h ↦
@@ -355,7 +355,7 @@ theorem prove_published_or {E : MachineState → Prop}
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E st) shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (fun st ↦ PublishedEnd C₀ b tb cell off cd S (callMem tb M t) x Rp st ∨
+    Eventually (step1 Host.exe) (fun st ↦ PublishedEnd C₀ b tb cell off cd S (callMem tb M t) x Rp st ∨
       E st ∧ RunsBy Host.exe (AtCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_published_ends StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool .wide hl hm hp hcd L Es hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
@@ -374,7 +374,7 @@ theorem prove_published
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (PublishedEnd C₀ b tb cell off cd S (callMem tb M t) x Rp) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd S (callMem tb M t) x Rp) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_published_or (E := fun _ ↦ False) hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex Rp hparts).mono
     fun _ h ↦ h.resolve_right And.left
 
@@ -396,7 +396,7 @@ theorem prove_published_setups {Et Ep : MachineState → Prop}
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (PublishedEndOf (fun st ↦ AtStop st ∨ Et st ∨ Ep st) Et Ep C₀ b tb cell off cd S (callMem tb M t) x Rp) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (PublishedEndOf (fun st ↦ AtStop st ∨ Et st ∨ Ep st) Et Ep C₀ b tb cell off cd S (callMem tb M t) x Rp) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_published_ends (E := fun _ ↦ False) (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (setupsEnd_of hT hP) hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex Rp hparts).mono
     fun _ h ↦ h.resolve_right And.left
 

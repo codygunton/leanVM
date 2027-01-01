@@ -158,9 +158,9 @@ theorem Cx.o19 {j : Nat} (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (D
     (l16 : LW m0 st.data.dmem 16 a.toNat) (l24 : LW m0 st.data.dmem 24 (bf m0 a 2)) (hj : j < bf m0 a 2)
     (hpc : st.pc = Host.addrOf (k + b19Offset)) {R : MachineState → Prop}
     (next : ∀ st', OAt rt S σ a m0 mp (j + 1) st' → st'.pc = Host.addrOf (k + b20Offset) →
-      Eventually (Host.step) R st')
-    (done : ∀ st', EAt rt S σ a m0 mp st' → st'.pc = Host.addrOf (k + b31Offset) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st')
+    (done : ∀ st', EAt rt S σ a m0 mp st' → st'.pc = Host.addrOf (k + b31Offset) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hwf := wf0 (ret := 0) (C.frmOk T)
   have hm := m_n T.rsp 0
   obtain ⟨hrsp, hr13, hkp⟩ := q19_regs
@@ -196,9 +196,9 @@ theorem Cx.o28 {j : Nat}
     (l16 : LW m0 st.data.dmem 16 a.toNat) (l24 : LW m0 st.data.dmem 24 (bf m0 a 2)) (hj : j < bf m0 a 2)
     (hpc : st.pc = Host.addrOf (k + b28Offset)) {R : MachineState → Prop}
     (next : ∀ st', OAt rt S σ a m0 mp (j + 1) st' → st'.pc = Host.addrOf (k + b20Offset) →
-      Eventually (Host.step) R st')
-    (done : ∀ st', EAt rt S σ a m0 mp st' → st'.pc = Host.addrOf (k + b31Offset) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st')
+    (done : ∀ st', EAt rt S σ a m0 mp st' → st'.pc = Host.addrOf (k + b31Offset) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hpj : D6 m0 a (j + 1) <+: programBlocks m0.dmem a := pfx_D6 (by omega)
   have hd : D6 m0 a j ++ ups (ib m0 a j) (of m0 a j 2) <+: D6 m0 a (bf m0 a 2) :=
     (pfx_app (by rw [← D6_succ])).trans
@@ -254,9 +254,9 @@ next, or the end after the last. -/
 theorem Cx.ostep {j : Nat} (O : OAt rt S σ a m0 mp j st) (hpc : st.pc = Host.addrOf (k + b20Offset))
     {R : MachineState → Prop}
     (next : ∀ st', OAt rt S σ a m0 mp (j + 1) st' → st'.pc = Host.addrOf (k + b20Offset) →
-      Eventually (Host.step) R st')
-    (done : ∀ st', EAt rt S σ a m0 mp st' → st'.pc = Host.addrOf (k + b31Offset) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st')
+    (done : ∀ st', EAt rt S σ a m0 mp st' → st'.pc = Host.addrOf (k + b31Offset) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hj := O.lt
   have T := O.tail
   have hd : D6 m0 a j <+: D6 m0 a (bf m0 a 2) :=
@@ -345,8 +345,8 @@ theorem Cx.ostep {j : Nat} (O : OAt rt S σ a m0 mp j st) (hpc : st.pc = Host.ad
 /-- **`bytecode.blocks`' loop**, from the `j`th inner `Vec` on: at the end, `b31`. -/
 theorem Cx.outer : ∀ N j st, bf m0 a 2 - j = N → OAt rt S σ a m0 mp j st →
     st.pc = Host.addrOf (k + b20Offset) → ∀ {R : MachineState → Prop},
-    (∀ st', EAt rt S σ a m0 mp st' → st'.pc = Host.addrOf (k + b31Offset) → Eventually (Host.step) R st') →
-    Eventually (Host.step) R st := by
+    (∀ st', EAt rt S σ a m0 mp st' → st'.pc = Host.addrOf (k + b31Offset) → Eventually (step1 Host.exe) R st') →
+    Eventually (step1 Host.exe) R st := by
   intro N
   induction N using Nat.strong_induction_on with
   | _ N ih =>
@@ -357,8 +357,8 @@ theorem Cx.outer : ∀ N j st, bf m0 a 2 - j = N → OAt rt S σ a m0 mp j st �
 /-- **`b16`, `b17`**: the program's address and the outer length saved, the outer loop; then `b31`. -/
 theorem Cx.s_bc (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (D5 m0 a) st)
     (h13 : st.data.regs.get64 .r13 = a) (hpc : st.pc = Host.addrOf (k + b16Offset)) {R : MachineState → Prop}
-    (done : ∀ st', EAt rt S σ a m0 mp st' → st'.pc = Host.addrOf (k + b31Offset) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (done : ∀ st', EAt rt S σ a m0 mp st' → st'.pc = Host.addrOf (k + b31Offset) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hwf := wf1 (ret := 0) (a := (a, 216)) (C.frmOk T) (C.pArea T)
   have hm := m_p T.rsp 0 h13
   have hld : ∀ {o j : Nat}, o = 8 * j → j < 27 → (E m0 st.data [(a, 216)] 0).load 1 o 8 = BitVec.ofNat 64 (pf m0 a j) :=

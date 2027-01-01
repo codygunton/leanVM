@@ -194,7 +194,7 @@ theorem to_qr (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
       Sy.reg .rdx = some (.var 3) ∧ Sy.reg .rcx = some (.var 2) ∧
       Sy.reg .r8 = some (limOf (.var 53) (.reg .r8)) ∧ Sy.reg .r9 = some (.lit 0))
     (h1 : CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (g 25) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = true) :
-    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) qr
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) qr
       (Pq rt σ S m0 qr (PQr m0 xs eager)) g' st' ∧ KeepM g g') s := by
   have hb := pre_base hpre
   have h14 : xs.length ≤ 2 ^ 14 := hpre.2.2.2.2.2.1
@@ -241,7 +241,7 @@ theorem ql_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
     {Sq L : Nat} (hqs : eager = false → QsSpec rt Sq L) (hSq : Sq + F ≤ S) (hL : 28 ≤ L)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) ql (Pq rt σ S m0 ql (PQl m0 xs eager)) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 xs eager)) g' st' ∧ KeepM g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) qr (Pq rt σ S m0 qr (PQr m0 xs eager)) g' st' ∧ KeepM g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 xs eager)) g' st' ∧ ToMh g g') ∨
@@ -274,7 +274,7 @@ theorem ts_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
     {Sq L : Nat} (hqs : eager = false → QsSpec rt Sq L) (hSq : Sq + F ≤ S) (hL : 28 ≤ L)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) ts (Pq rt σ S m0 ts (PQl m0 xs eager)) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 xs eager)) g' st' ∧ KeepM g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) qr (Pq rt σ S m0 qr (PQr m0 xs eager)) g' st' ∧ KeepM g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 xs eager)) g' st' ∧ ToMh g g') ∨
@@ -305,7 +305,7 @@ theorem ts_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
 theorem qr_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) qr (Pq rt σ S m0 qr (PQr m0 xs eager)) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 xs eager)) g' st' ∧ KeepM g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 xs eager)) g' st' ∧ ToMh g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 xs eager)) g' st' ∧

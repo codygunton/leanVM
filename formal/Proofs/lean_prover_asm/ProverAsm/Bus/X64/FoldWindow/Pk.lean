@@ -104,7 +104,7 @@ theorem pkG_of {g : Nat → BitVec 64} {i : Nat} (h : i ≠ 39) : pkG g i = g i 
 theorem pk_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH pk (fun g d => Bs S n m0 g d ∧ QP n identity values r base m0 g d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH r18 (fun g d => Bs S n m0 g d ∧ QR n identity values r base m0 g d) g' st' ∧
       K3 g g') st := by
   obtain ⟨hB, k0, j, hq, f34, h3537, h48, h38, h47⟩ := hA.p

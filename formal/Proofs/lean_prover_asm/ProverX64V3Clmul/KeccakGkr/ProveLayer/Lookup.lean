@@ -187,7 +187,7 @@ theorem look_turn (hp : Placed code k) {B Q Z : BitVec 64} {s : F192} {v : ℕ �
     (h48 : WordAt st.data.dmem (c.base + BitVec.ofNat 64 48) 8 (B + BitVec.ofNat 64 16).toNat)
     (h9 : reg st.data .r9 = BitVec.ofNat 64 i) (hdx : reg st.data .rdx = 56#64) (hsi : reg st.data .rsi = 344064#64)
     (h13 : reg st.data .r13 = Q) (hbx : reg st.data .rbx = Z) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = if i + 1 = 65 then Host.addrOf (k + 2911) else Host.addrOf (k + 2863)) ∧ LSt c 16 X dr m0 σ st'.data ∧
       (∃ e, F192At st'.data.dmem (Z + BitVec.ofNat 64 (24 * p)) e ∧
         e.toE = ProverAsm.Model.KeccakGkr.Clmul.PolyEval.eval (ProverAsm.Model.KeccakGkr.Clmul.PolyEval.new s.toE 56) 56 (v i)) ∧

@@ -91,7 +91,7 @@ include V P H in
 theorem trace_step (hp : Placed (pe.take 69) k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
     (hfree : FreeSpec rt Sf) (I : HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg a.np ++ a.buf ++ a.urFreed) st)
     (h14 : st.data.regs.get64 .r14 = ea) (hpc : st.pc = Host.addrOf (k + 56)) :
-    Eventually (Host.step) (Done hF rt S σ (a.all B m0.dmem ea) m0) st := by
+    Eventually (step1 Host.exe) (Done hF rt S σ (a.all B m0.dmem ea) m0) st := by
   have hl := pe_len
   -- `56`: the trace's address
   obtain ⟨S1, x1, hx1, rfl, hmem1, hs1, hdi1⟩ := xTrace
@@ -166,14 +166,14 @@ theorem free_run (hp : Placed (pe.take 69) k) (hp2 : Placed code1.code k2) (hS :
     (h15 : mp.regs.get64 .r15 = BitVec.ofNat 64 a.urLen)
     (hpc : (a.lanesCap ≠ 0 ∧ mp.regs.get64 .rcx = v ∧ st.pc = Host.addrOf (k + 25)) ∨
       (a.lanesCap = 0 ∧ st.pc = Host.addrOf (k + 28))) :
-    Eventually (Host.step) (Done hF rt S σ (a.all B m0.dmem ea) m0) st := by
+    Eventually (step1 Host.exe) (Done hF rt S σ (a.all B m0.dmem ea) m0) st := by
   subst hd
   have hSf : Sf ≤ S := by omega
   have I0 : HI rt S σ a B ea m0 st.data [] st :=
     ⟨⟨P.rsp, hdf, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩, fun _ _ ↦ rfl, h15⟩
   have rest : ∀ st', HI rt S σ a B ea m0 st.data a.lane st' → st'.data.regs.get64 .r14 = ea →
       st'.pc = Host.addrOf (k + 28) →
-      Eventually (Host.step) (Done hF rt S σ (a.all B m0.dmem ea) m0) st' := fun st' I' h14' hpc' ↦
+      Eventually (step1 Host.exe) (Done hF rt S σ (a.all B m0.dmem ea) m0) st' := fun st' I' h14' hpc' ↦
     pages_step V P H hp hSf hfree I' h14' hpc' fun st1 I1 hbx1 hpc1 ↦
       buf_step V P H hp hSf hfree I1 hbx1 hpc1 fun st2 I2 h142 hpc2 ↦
         reads_step V P H hp hSf hfree I2 h142 hpc2 fun st3 I3 h143 hpc3 ↦

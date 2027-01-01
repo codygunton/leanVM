@@ -280,8 +280,8 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
     (hmal : MallocSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines r m0)
     {st : MachineState} (h : AtLow k r m0 st)
     (cont : ∀ st σc lo, AtFilled k rt S σ X lines r m0 σc lo st →
-      Eventually (Host.step) (Goal rt S σ X lines r m0) st) :
-    Eventually (Host.step) (Goal rt S σ X lines r m0) st := by
+      Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
+    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
@@ -494,8 +494,8 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
         (FillTabPost rt S' σ' X lines' r'))
     {σc : RtState} {lo : BitVec 64} {st : MachineState} (h : AtFilled k rt S σ X lines r m0 σc lo st)
     (cont : ∀ st σc linesc hi, AtRows k rt S σ X lines r m0 σc linesc lo hi st →
-      Eventually (Host.step) (Goal rt S σ X lines r m0) st) :
-    Eventually (Host.step) (Goal rt S σ X lines r m0) st := by
+      Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
+    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)

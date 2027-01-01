@@ -44,7 +44,7 @@ theorem mle_rows_once_at (hp : Placed code k) {Sd : Nat}
       ¬ PoolBytes σ X.T X.p X.wp X.cell X.tbs m0.dmem q)
     {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {p hi sl : BitVec 64} {dz : DataMem} {st : MachineState}
     (hT : 2 ≤ X.T) (h : AtGo 220 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st) :
-    Eventually (Host.step) (fun st3 ↦ st3.pc = Host.addrOf (k + 280) ∧ ∃ (m : MachineData) (cs : List Claim),
+    Eventually (step1 Host.exe) (fun st3 ↦ st3.pc = Host.addrOf (k + 280) ∧ ∃ (m : MachineData) (cs : List Claim),
       rspOf m = fb m0 ∧
       (∀ j < (mleY m0 pt table.length p hi sl X.T).rows,
         ∃ c ∈ cs, c.start ≤ j ∧ j < c.stop ∧ ∀ c' ∈ cs, c'.start ≤ j → j < c'.stop → c' = c) ∧

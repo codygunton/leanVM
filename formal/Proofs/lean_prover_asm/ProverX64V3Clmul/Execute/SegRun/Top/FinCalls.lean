@@ -121,7 +121,7 @@ theorem AtFin.finish_calls_words (h : AtFin c s t yp p n es bl own σ tb st) (hp
     (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (S0 : PoolHeld c P σ l st.data.dmem) (I : FinInput c P σ l tb st.data.dmem)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hp : Placed Execute.SegmentsRun.code c.k)
     (F : FinishCalls c.rt (c.S + WalkMem.walkFrame) Sd tls cell off) (hSd : P.Sd = Sd) (hoff : P.off = off) (h0 : c.σ0.tls 0 = tls) :
-    Eventually (Host.step) (fun st' ↦ FailStop (¬ yp.2.2.size ≤ yp.2.1.steps) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ FailStop (¬ yp.2.2.size ≤ yp.2.1.steps) st' ∨
       (∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
         ExecOnce.LinksStatic st'.data.dmem c.ma) ∧ ∃ obl fx z, z.Fit (c.S + WalkMem.walkFrame) P.Sd ∧ FinishWords c P σ l obl fx z st.data.dmem st') st := by
   have hT : 0 < c.threads := by
@@ -148,7 +148,7 @@ theorem AtFin.finish_calls (h : AtFin c s t yp p n es bl own σ tb st) (hpre : E
     (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (S0 : PoolHeld c P σ l st.data.dmem) (I : FinInput c P σ l tb st.data.dmem)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hp : Placed Execute.SegmentsRun.code c.k)
     (F : FinishCalls c.rt (c.S + WalkMem.walkFrame) Sd tls cell off) (hSd : P.Sd = Sd) (hoff : P.off = off) (h0 : c.σ0.tls 0 = tls) :
-    Eventually (Host.step) (fun st' ↦ FailStop (¬ yp.2.2.size ≤ yp.2.1.steps) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ FailStop (¬ yp.2.2.size ≤ yp.2.1.steps) st' ∨
       ∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
         ExecOnce.LinksStatic st'.data.dmem c.ma) st :=
   (h.finish_calls_words hpre hLy A S0 I hls hp F hSd hoff h0).mono fun _ h ↦ h.imp_right And.left

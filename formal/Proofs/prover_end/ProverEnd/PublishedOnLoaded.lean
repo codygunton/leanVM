@@ -94,7 +94,7 @@ theorem prove_published_on_loaded_libDf {spec : X64ElfSpec} {lay : X64ElfLayout}
       (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
       -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
-      Eventually (Host.step) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
+      Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
   let : Host := mkX64HostExt spec lay X hX
   intro b x R tb cell off Sw cd M t Block C₀ ex hp hcd hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex
   obtain ⟨f1, m1, f2, m2⟩ := proverFile_facts hX hok hld
@@ -123,7 +123,7 @@ theorem prove_published_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
       (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
       -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
-      Eventually (Host.step) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
+      Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
   let : Host := mkX64HostExt spec lay X hX
   intro b x R tb cell off Sw cd M t Block C₀ ex hp hcd hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex
   exact prove_published_on_loaded_libDf hX hok hp hcd hld P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex

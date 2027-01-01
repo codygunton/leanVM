@@ -34,8 +34,8 @@ theorem Parts.squeeze (h : Parts a s layout target coefficients point slices cs 
       (∀ q, NativeRustcVm.InRange (fb m0) 568 q →
         ¬ NativeRustcVm.InRange (off (fb m0) 344) 24 q →
         st2.data.dmem.get? q = st.data.dmem.get? q) →
-      Eventually (Host.step) R st2) :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st2) :
+    Eventually (step1 Host.exe) R st := by
   have hN : 560 + squeezeStack ≤ verifyStackedOpeningStack := by decide
   have hsp := hok.sp
   have htok := h.wt.2.2.2.1

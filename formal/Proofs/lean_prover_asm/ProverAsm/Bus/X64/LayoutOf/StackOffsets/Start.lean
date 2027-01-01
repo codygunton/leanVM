@@ -72,7 +72,7 @@ theorem g0_3 (hpre : StackOffsetsPre rt S σ0 sizes m0) : (g0 m0 3).toNat = size
 /-- **From the entry**: no sizes, to `x`; else `malloc(8 n)`, to `pm`. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => (∃ g, At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) x (PX rt σ0 m0 sizes) g st (rtRel σ0.own)) ∨
         ∃ g, At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 sizes) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by

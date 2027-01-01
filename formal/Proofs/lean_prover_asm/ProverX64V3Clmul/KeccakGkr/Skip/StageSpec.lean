@@ -92,7 +92,7 @@ def StageSpec [Host] (k : Nat) : Prop :=
   ∀ (st : MachineState) (F box blk : BitVec 64) (wb : ℕ → BitVec 64) (sb : SkipBlock)
     (block : ℕ → BitVec 64), st.pc = Host.addrOf (k + b51Offset) →
     StageIn st.data F box blk wb sb block →
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       st'.pc = Host.addrOf (k + b127Offset) ∧ rspOf st'.data = F ∧ reg st'.data .r15 = box ∧
       reg st'.data .rbp = reg st.data .rbp ∧ st'.data.df = false ∧
       AccAt st'.data.dmem box (sb.run embedR block) ∧ Kept st.data.dmem st'.data.dmem ∧

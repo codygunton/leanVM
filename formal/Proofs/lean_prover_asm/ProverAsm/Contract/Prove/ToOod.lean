@@ -149,7 +149,7 @@ theorem At118At.to_built [CallShape] {Sr Sd S2 Sm Si : Nat} {d m1 : MachineData}
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60)
     (h1 : At118At cold rt Hw mx (S + 8) σ T pool wp cell tb sc mx d σ1 m1) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 2656) ∧ BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx st.data) ∨
@@ -212,7 +212,7 @@ theorem prove_execution_to_build_causes_on [CallShape] {Sf Sl Sr Sd S2 Sm Si : N
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 2656) ∧ BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx st.data) ∨
@@ -246,7 +246,7 @@ theorem prove_execution_to_build_causes {Sf Sl Sr Sd S2 Sm Si : Nat} {Lc : Prove
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 2656) ∧ BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx st.data) ∨
@@ -272,7 +272,7 @@ theorem prove_execution_to_build_on [CallShape] {Sf Sl Sr Sd S2 Sm Si : Nat} (K 
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 2656) ∧ BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx st.data) ∨
@@ -294,7 +294,7 @@ theorem prove_execution_to_build {Sf Sl Sr Sd S2 Sm Si : Nat} (K : RunCode k)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 2656) ∧ BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx st.data) ∨
@@ -318,7 +318,7 @@ theorem prove_execution_to_ood_causes_on [CallShape] {Sf Sl Sr Sd S2 Sm Si S0 Sw
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 3748) ∧ OodOf cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx st.data) ∨
@@ -359,7 +359,7 @@ theorem prove_execution_to_ood_causes {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat} {Lc : P
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 3748) ∧ OodOf cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx st.data) ∨
@@ -386,7 +386,7 @@ theorem prove_execution_to_ood_on [CallShape] {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat}
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 3748) ∧ OodOf cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx st.data) ∨
@@ -412,7 +412,7 @@ theorem prove_execution_to_ood {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat} (K : RunCode k
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 3748) ∧ OodOf cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx st.data) ∨
@@ -439,7 +439,7 @@ theorem prove_execution_to_ood_shared_causes_on [CallShape] {Z H : BitVec 64 →
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
     ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb off (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧
-      Eventually (Host.step) (fun st ↦
+      Eventually (step1 Host.exe) (fun st ↦
         (st.pc = Host.addrOf (k + 3748) ∧ OodOf cold rt (S + 8) σ T pool wp cell tb off sc e program ks
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
           (publicInputDigest x.input) mx st.data) ∨
@@ -468,7 +468,7 @@ theorem prove_execution_to_ood_shared_causes {Z H : BitVec 64 → Prop} {σ0 σs
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
     ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb off (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧
-      Eventually (Host.step) (fun st ↦
+      Eventually (step1 Host.exe) (fun st ↦
         (st.pc = Host.addrOf (k + 3748) ∧ OodOf cold rt (S + 8) σ T pool wp cell tb off sc e program ks
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
           (publicInputDigest x.input) mx st.data) ∨
@@ -499,7 +499,7 @@ theorem prove_execution_to_ood_shared_on [CallShape] {Z H : BitVec 64 → Prop} 
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
     ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb off (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧
-      Eventually (Host.step) (fun st ↦
+      Eventually (step1 Host.exe) (fun st ↦
         (st.pc = Host.addrOf (k + 3748) ∧ OodOf cold rt (S + 8) σ T pool wp cell tb off sc e program ks
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
           (publicInputDigest x.input) mx st.data) ∨
@@ -527,7 +527,7 @@ theorem prove_execution_to_ood_shared {Z H : BitVec 64 → Prop} {σ0 σs : RtSt
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
     ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb off (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧
-      Eventually (Host.step) (fun st ↦
+      Eventually (step1 Host.exe) (fun st ↦
         (st.pc = Host.addrOf (k + 3748) ∧ OodOf cold rt (S + 8) σ T pool wp cell tb off sc e program ks
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
           (publicInputDigest x.input) mx st.data) ∨

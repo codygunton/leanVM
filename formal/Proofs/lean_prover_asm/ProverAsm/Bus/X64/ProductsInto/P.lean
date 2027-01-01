@@ -34,22 +34,22 @@ variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData} {g : Nat → BitVe
   {st : MachineState} {P : (Nat → BitVec 64) → MachineData → Prop}
 
 theorem p16_step (hp : Placed code k) (hA : At2 k m0 48 (Out S m0) (Hout cur m0) p16 P g st) :
-    Eventually (Host.step) AtStop st :=
+    Eventually (step1 Host.exe) AtStop st :=
   At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wP16 ⟨rfl, trivial⟩
     ⟨fun _ ⟨_, _, hpc⟩ => .done _ ⟨_, by simp [stopEntries], hpc.1⟩, trivial⟩
 
 theorem p17_step (hp : Placed code k) (hA : At2 k m0 48 (Out S m0) (Hout cur m0) p17 P g st) :
-    Eventually (Host.step) AtStop st :=
+    Eventually (step1 Host.exe) AtStop st :=
   At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wP17 ⟨rfl, trivial⟩
     ⟨fun _ ⟨_, _, hpc⟩ => .done _ ⟨_, by simp [stopEntries], hpc.1⟩, trivial⟩
 
 theorem p18_step (hp : Placed code k) (hA : At2 k m0 48 (Out S m0) (Hout cur m0) p18 P g st) :
-    Eventually (Host.step) AtStop st :=
+    Eventually (step1 Host.exe) AtStop st :=
   At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wP18 ⟨rfl, trivial⟩
     ⟨fun _ ⟨_, _, hpc⟩ => .done _ ⟨_, by simp [stopEntries], hpc.1⟩, trivial⟩
 
 theorem p19_step (hp : Placed code k) (hA : At2 k m0 48 (Out S m0) (Hout cur m0) p19 P g st) :
-    Eventually (Host.step) AtStop st :=
+    Eventually (step1 Host.exe) AtStop st :=
   At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wP19 ⟨rfl, trivial⟩
     ⟨fun _ ⟨_, _, hpc⟩ => .done _ ⟨_, by simp [stopEntries], hpc.1⟩, trivial⟩
 

@@ -367,7 +367,7 @@ theorem copied_bytes {n i ret : Nat} {g : Nat → BitVec 64} {Sy : SState} {st1 
 theorem drawF_one {jt : List (Nat × Nat)} (hp : Placed code k) (hD : DuplexSpec) (hS : duplexStack + 8 ≤ S)
     (hf : fits s = true) {n i j : Nat} (hr : DrawsRun s S sponge n m0 m) (hn : n = 0 ∨ 24 * n ≤ s.buf)
     (hc : drawFCheck code jt s n i j = true) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + j) ∧ DrawsRun s S sponge (n + 1) m0 st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧ DrawsRun s S sponge (n + 1) m0 st.data)
       ⟨m, Host.addrOf (k + i)⟩ := by
   have h := hr.site
   have h15 : reg m .r15 = reg m0 .r15 := hr.regs .r15 (by simp)
@@ -572,7 +572,7 @@ theorem drawF_one {jt : List (Nat × Nat)} (hp : Placed code k) (hD : DuplexSpec
 theorem drawsF_run {jt : List (Nat × Nat)} (hp : Placed code k) (hD : DuplexSpec) (hS : duplexStack + 8 ≤ S)
     (hf : fits s = true) : ∀ (js : List Nat) (n i : Nat) (m : MachineData), DrawsRun s S sponge n m0 m →
     (n + js.length ≤ 1 ∨ 24 * (n + js.length) ≤ s.buf) → drawsFCheck code jt s n i js = true →
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + js.getLastD i) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + js.getLastD i) ∧
       DrawsRun s S sponge (n + js.length) m0 st.data) ⟨m, Host.addrOf (k + i)⟩
   | [], _, _, _, hr, _, _ => .done _ ⟨rfl, hr⟩
   | j :: js, n, i, m, hr, hn, hc => by
@@ -594,7 +594,7 @@ theorem drawsRun_zero (h : DrawsPre s S sponge m) : DrawsRun s S sponge 0 m m :=
 /-- **The last challenge's copy** to the buffer. -/
 theorem copy_last (hp : Placed code k) (hS : 8 ≤ S) (hf : fits s = true) {n i j : Nat} (hz : 0 < n)
     (hn : 24 * n ≤ s.buf) (hr : DrawsRun s S sponge n m0 m) (hc : copyCheck code s n i j = true) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + j) ∧ DrawsFilled s S sponge n m0 st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧ DrawsFilled s S sponge n m0 st.data)
       ⟨m, Host.addrOf (k + i)⟩ := by
   have h := hr.site
   have h15 : reg m .r15 = reg m0 .r15 := hr.regs .r15 (by simp)
@@ -672,7 +672,7 @@ variable [Host] {k S : Nat} {sponge : Sponge} {m : MachineData}
 /-- **The challenge after `prove_balance`** (4854 to 4868). -/
 theorem after_balance_spec (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hD : DuplexSpec)
     (hS : duplexStack + 8 ≤ S) (hm0 : DrawsPre afterBalance S sponge m) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 4868) ∧ DrawsRun afterBalance S sponge 1 m st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 4868) ∧ DrawsRun afterBalance S sponge 1 m st.data)
       ⟨m, Host.addrOf (k + 4854)⟩ :=
   drawsF_run (jt := [(4858, 4864)]) hp hD hS (by decide) [4868] 0 4854 m (drawsRun_zero hm0) (.inl (by decide))
     (by decide +kernel)
@@ -682,7 +682,7 @@ theorem after_balance_spec (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution
 /-- **The challenge before the last point** (5423 to 5436). -/
 theorem before_point_spec (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hD : DuplexSpec)
     (hS : duplexStack + 8 ≤ S) (hm0 : DrawsPre beforePoint S sponge m) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 5436) ∧ DrawsRun beforePoint S sponge 1 m st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 5436) ∧ DrawsRun beforePoint S sponge 1 m st.data)
       ⟨m, Host.addrOf (k + 5423)⟩ :=
   drawsF_run (jt := [(5426, 5432)]) hp hD hS (by decide) [5436] 0 5423 m (drawsRun_zero hm0) (.inl (by decide))
     (by decide +kernel)
@@ -692,7 +692,7 @@ theorem before_point_spec (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.
 /-- **The last point's seven challenges** (5447 to 5579), in the buffer at R15. -/
 theorem point_draws_spec (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hD : DuplexSpec)
     (hS : duplexStack + 8 ≤ S) (hm0 : DrawsPre pointDraws S sponge m) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 5579) ∧ DrawsFilled pointDraws S sponge 7 m st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 5579) ∧ DrawsFilled pointDraws S sponge 7 m st.data)
       ⟨m, Host.addrOf (k + 5447)⟩ := by
   refine Eventually.bind (drawsF_run
     (jt := [(5450, 5459), (5469, 5478), (5488, 5497), (5507, 5516), (5526, 5535), (5545, 5554), (5564, 5570)]) hp hD hS

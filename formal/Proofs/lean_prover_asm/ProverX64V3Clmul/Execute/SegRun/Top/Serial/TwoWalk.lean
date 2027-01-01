@@ -76,9 +76,9 @@ theorem Back.own_same (hB : Back c σ σ' bl own own nb tb tb' d d') (hL : Layou
 theorem two_cut_back [LanesPin] (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Prop} (hwalk : ∀ y t mk,
       Walk (execInterp c.plan) .first s (.ok (true, y)) → interpMark c.plan y.2.1.pc = some mk →
       Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) → WalkFromPin c t (.at y.2.1.pc mk 2) Stp) :
-    Eventually (Host.step) (fun w ↦ ∃ y t mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧ interpMark c.plan y.2.1.pc = some mk ∧
+    Eventually (step1 Host.exe) (fun w ↦ ∃ y t mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧ interpMark c.plan y.2.1.pc = some mk ∧
       Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) ∧ AtWalk c 373 t (.at y.2.1.pc mk 2) w ∧
-        Eventually (Host.step) (fun st' ↦ WalkBack c t (.at y.2.1.pc mk 2) w st' ∧ Two373 c s es' st' ∨ Stp st') w) st := by
+        Eventually (step1 Host.exe) (fun st' ↦ WalkBack c t (.at y.2.1.pc mk 2) w st' ∧ Two373 c s es' st' ∨ Stp st') w) st := by
   obtain ⟨y, t, mk, e, sm, g, bl, tb, σ, fb, hO, h65, hH, hF⟩ := h
   obtain ⟨hregs, hw, hlim, hS, hww, hok, hcv⟩ := two_leaf
   have hso := hH.core.sofar
@@ -119,16 +119,16 @@ theorem two_cut_back [LanesPin] (G : Lib c) (h : One360 c s es' st) {Stp : Machi
 theorem two_cut [LanesPin] (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Prop} (hwalk : ∀ y t mk,
       Walk (execInterp c.plan) .first s (.ok (true, y)) → interpMark c.plan y.2.1.pc = some mk →
       Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) → WalkFromPin c t (.at y.2.1.pc mk 2) Stp) :
-    Eventually (Host.step) (fun w ↦ ∃ y t mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧ interpMark c.plan y.2.1.pc = some mk ∧
+    Eventually (step1 Host.exe) (fun w ↦ ∃ y t mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧ interpMark c.plan y.2.1.pc = some mk ∧
       Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) ∧ AtWalk c 373 t (.at y.2.1.pc mk 2) w ∧
-        Eventually (Host.step) (fun st' ↦ Two373 c s es' st' ∨ Stp st') w) st :=
+        Eventually (step1 Host.exe) (fun st' ↦ Two373 c s es' st' ∨ Stp st') w) st :=
   (two_cut_back G h hwalk).mono fun _ ⟨y, t, mk, e1, e2, e3, a, h⟩ ↦ ⟨y, t, mk, e1, e2, e3, a, h.mono fun _ h ↦ h.imp_left And.right⟩
 
 /-- **The walk to iteration 2** (360 to 373). -/
 theorem two_walk [LanesPin] (G : Lib c) (h : One360 c s es' st) {Stp : MachineState → Prop} (hwalk : ∀ y t mk,
       Walk (execInterp c.plan) .first s (.ok (true, y)) → interpMark c.plan y.2.1.pc = some mk →
       Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.ok (true, t)) → WalkFromPin c t (.at y.2.1.pc mk 2) Stp) :
-    Eventually (Host.step) (fun st' ↦ Two373 c s es' st' ∨ Stp st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ Two373 c s es' st' ∨ Stp st') st :=
   (two_cut G h hwalk).bind fun _ ⟨_, _, _, _, _, _, _, h⟩ ↦ h
 
 end

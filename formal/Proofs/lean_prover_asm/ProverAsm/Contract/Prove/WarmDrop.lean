@@ -516,7 +516,7 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.EndAt.toReturn {prog : LeanIs
     {sc0 : Scratches} {k Sd : Nat} (F : WarmStartAt cold rt₀ S σ tb tlsOff prog img steps a T₀ pool₀ wp₀ sc0 m)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hdrop : DropTraceSpecNoStop rt Sd)
     (hSd : Sd + 8 ≤ S) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σd,
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σd,
       σd.live = bs.foldl List.erase σ'.live ∧ EndAt rt S σ σd T pool wp tb tlsOff sc a w Q iv pi p hold [] m st.data ∧
       witnessBlocks st.data.dmem (proveBuildLoc.witness m) = witnessBlocks m1.dmem (proveBuildLoc.witness m) ∧
       layoutBlocks a.layout st.data.dmem (frameAt st.data 1896) = layoutBlocks a.layout m1.dmem (frameAt m1 1896) ∧

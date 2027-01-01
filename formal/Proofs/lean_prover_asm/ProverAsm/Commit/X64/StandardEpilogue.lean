@@ -232,7 +232,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
 /-- **`standard`'s return**: the result written, the pushed registers restored, `free` on the basis's block. -/
 theorem epilogue_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hfree : FreeSpec rt S) {st : MachineState}
     (h : AtB127 k rt S σ0 dim m0 σ B P T st) :
-    Eventually (Host.step) (fun s => s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
       StandardPost rt S σ0 dim m0 s.data ∧ StandardCaps dim m0 s.data) st := by
   have hl := c.dim_le
   have hn := nOf_ge dim (by omega) hl.1

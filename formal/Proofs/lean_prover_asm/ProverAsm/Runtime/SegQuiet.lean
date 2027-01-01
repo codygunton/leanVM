@@ -35,7 +35,7 @@ theorem MemSpecs.cmp_up {B S : Nat} (hM : MemSpecs rt B) (hle : B ≤ S) :
 
 /-- **A call of a memory function, as the run of its code**, from its contract. -/
 theorem memCall_step1 (hM : MemSpecs rt rt.budget) (h : MemCallIn rt Rd Wr st P) :
-    Eventually (Host.step) (fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem Wr) st := by
+    Eventually (step1 Host.exe) (fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem Wr) st := by
   obtain ⟨m, pc⟩ := st
   rcases h with ⟨S, hb, h1, h2, h3, h4, -, h6, h7⟩ | ⟨S, hb, h1, h2, h3, -, h5, h6⟩ |
     ⟨S, hb, h1, h2, h3, h4, -, h6, h7⟩ | ⟨S, hb, h1, h2, h3, -, h5, h6⟩

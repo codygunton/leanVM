@@ -95,7 +95,7 @@ variable [Host] {k : Nat} {m0 : MachineData}
 theorem mid (hp : Placed code k) (hms : Spec (Kraken.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hso : Spec (Kraken.label! NativeRustcVmX64.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost) (hF : Facts m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b9Offset)) (hI : I1 m0 210 210 st.data) :
-    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b16Offset) ∧ I2 m0 0 s.data) st := by
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b16Offset) ∧ I2 m0 0 s.data) st := by
   have hrsp := hF.rsp
   have h194 : below 210 = blockList := below_full
   have hn99 : (below 210).length = 108 := by rw [h194, blockList_length]

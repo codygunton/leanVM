@@ -283,8 +283,8 @@ theorem c0_step (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Pro
       (hA : At2 k m0 8 Out H c0 P g st rel) {R : MachineState → Prop}
     (hsv : ∀ st1 : MachineState, Match (c0.envAt k g st.data) w0.S0 st1.data →
       st1.pc = Kraken.Labels.label! sampleVecSym → retOf st1.data = Host.addrOf (k + 3681) →
-      Eventually (Host.step) R st1) :
-    Eventually (Host.step) R st :=
+      Eventually (step1 Host.exe) R st1) :
+    Eventually (step1 Host.exe) R st :=
   At2.walk (cuts := cuts) (jt := jt) hp hA w0 ⟨rfl, trivial⟩
     ⟨fun s h => hsv s h.1 h.2.2.1 h.2.2.2, trivial⟩
 
@@ -320,7 +320,7 @@ theorem sv_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Co
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st)
     (hm : Match (c0.envAt k (startG m0) st.data) w0.S0 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! sampleVecSym) (hret : retOf st1.data = Host.addrOf (k + 3681)) :
-    Eventually (Host.step) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cS
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cS
       (PS rt' σ0 T pool wp cell sc sponge proof buf cap0 m0) (gC [] [] [] (c0.envAt k (startG m0) st.data) st2.data)
         st2 (rl0 σ0 T sc) ∨ Stp st2) st1 := by
   obtain ⟨d, pc⟩ := st

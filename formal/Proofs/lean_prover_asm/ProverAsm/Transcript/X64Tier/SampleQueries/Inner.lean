@@ -84,7 +84,7 @@ variable [Host] {k : Nat} {rt : Runtime} {Sm N D : Nat} {σ : RtState} {sp : Spo
 theorem edgeI (h : CallPre rt N σ sp pf os ph D m0) (hSm : Sm + frameSize ≤ N) (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (OutQ N σ m0) Hh hI (PI rt Sm N σ sp pf D m0) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st' ↦ Done rt N σ sp pf os ph D m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Done rt N σ sp pf os ph D m0 st' ∨
       (∃ g', At2 k m0 frameSize (OutQ N σ m0) Hh hI (PI rt Sm N σ sp pf D m0) g' st' (rtRel σ.own) ∧
         (g 28).toNat < (g' 28).toNat ∧ (g' 28).toNat < nOf m0) ∨
       ∃ g', At2 k m0 frameSize (OutQ N σ m0) Hh hO (PO rt Sm N σ sp pf D m0) g' st' (rtRel σ.own) ∧

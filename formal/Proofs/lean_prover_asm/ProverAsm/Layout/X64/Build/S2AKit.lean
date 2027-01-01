@@ -336,7 +336,7 @@ theorem mallocS2 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuil
       (reg st2.data .rax = 0 ∨ (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax,
           n) ∉ σ.live)) →
       X' (gC (σOfX [res] B lf.S) [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
-    Eventually (Host.step) (fun st2 => ∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
   have hS8 : 8 ≤ S := by omega
   exact allocP h hSr (outA_ok h (by omega)) hmal (by rw [hAr]; exact rsS2_eq _ _) hAl (by rw [hAa]; rfl)
       (by rw [hBr]; exact rsS2_eq _ _) hBb

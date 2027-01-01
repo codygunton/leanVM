@@ -178,7 +178,7 @@ theorem inl_stepU (hp : Placed code k) (hU : HeadInvU K c σ line d0) (hR : Head
     {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
     (hw : run code jt cuts K.inl (inlS K.fsz) = some lv) (hok : inlOk K tr lv = true)
     {st : MachineState} (h : AtInlU K k c rs d0 st) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (AtTrampU K k c n d0 st' ∧ ∀ r ∈ tr, reg st'.data r.1 = r.2.eval c d0) ∨
       (n = 0 ∧ st'.pc = Host.addrOf (k + K.clear) ∧ rspOf st'.data = c.base + 16#64 ∧
         st'.data.df = false ∧ st'.data.dmem = st.data.dmem ∧
@@ -262,7 +262,7 @@ theorem clear_stepU (hp : Placed code k) (hU : HeadInvU K c σ line d0) (hR : He
     (hfr : ∀ o, frameFree K o 8 = true → ∀ i < 8,
       st.data.dmem.get? (c.base + BitVec.ofNat 64 (o + i)) =
         d0.dmem.get? (c.base + BitVec.ofNat 64 (o + i))) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + K.done) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + K.done) ∧
       rspOf st'.data = c.base + 16#64 ∧ st'.data.df = st.data.df ∧
       (∀ r ∈ K.outRegs, reg st'.data r.1 = r.2.eval c d0) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (· = c.X.it) ∧
@@ -341,7 +341,7 @@ theorem inl_doneU {Stp : MachineState → Prop} (I : InlCode code K rs) (hp : Pl
     (hpre : ∀ st', AtTrampU K k c n d0 st' → PreI σ (lineU line) st'.data)
     (hempty : n = 0 → Val σ (lineU line) σ (lineU line) d0 d0) {st : MachineState}
     (h : AtInlU K k c rs d0 st) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ σ' lines', AtDoneU K k c σ line Bf Val d0 σ' lines' st') st := by
   have hf := hU.fr
   have := hf.lo; have := hf.top; have := hf.f24; have := hf.S8; have := hf.al

@@ -45,7 +45,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {v : List E} 
 theorem rq_step (hp : Placed code k) (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) rq (PRq rt σ0 m0 v r ptr) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Done rt S σ0 v r m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 v r m0 st' ∨
       ∃ g', At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) hd (PHd rt σ0 m0 v r ptr) g' st' (rtRel σ0.own) ∧
         (g' 28).toNat + 1 = (g 28).toNat) st := by
   obtain ⟨i, ⟨hdf, h20, h22, h30, h31, h34, hi, h27, h28, h40, h41, hblk⟩, h50, h51, h52, c0, c1, c2⟩ := hA.p

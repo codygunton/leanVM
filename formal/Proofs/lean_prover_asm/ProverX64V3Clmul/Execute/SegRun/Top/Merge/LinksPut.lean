@@ -165,7 +165,7 @@ theorem eval_slotEnd [Kraken.Labels] {E : Env} {I : Nat} (h : E.vars 79 = BitVec
 /-- **The insert's writes** (`2928`): the key's bucket, its `Vec` empty; the map stays the same as links. -/
 theorem LX.InsW.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) {l : List Nat} {vp : BitVec 64} {cap : Nat}
     (hW : X.W l vp cap) (h : X.InsW s I st) {f : Nat → List Nat} (hf : X.MapOk f s.mp)
-    (kH : ∀ s' st', X.Hit s' I st' → X.MapOk f s'.mp → R st') : Eventually (Host.step) R st := by
+    (kH : ∀ s' st', X.Hit s' I st' → X.MapOk f s'.mp → R st') : Eventually (step1 Host.exe) R st := by
   have hI := h.ins.inn
   obtain ⟨hle, hnf, -⟩ := hI.lh.tab.rep.findInsertSlot_spec h.slot
   have h0 := h.ins.mask_ne

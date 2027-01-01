@@ -43,11 +43,11 @@ private theorem slice_store (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     {R : MachineState → Prop}
     (more : ∀ d', z + 1 < 64 → WRun m before lp b (64 * i + (z + 1)) d' →
       SliceHead m d' i (z + 1) (laneFactor lp b i) →
-      Eventually (Host.step) R ⟨d', Host.addrOf (k + b69Offset)⟩)
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b69Offset)⟩)
     (done : ∀ d', z + 1 = 64 → WRun m before lp b (64 * (i + 1)) d' →
       SliceHead m d' i (z + 1) (laneFactor lp b i) →
-      Eventually (Host.step) R ⟨d', Host.addrOf (k + b71Offset)⟩) :
-    Eventually (Host.step) R ⟨d, Host.addrOf (k + b70Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b71Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b70Offset)⟩ := by
   let j := 64 * i + z
   let p := off (wScratch m) (24 * j)
   let e := envB m d [(p, 24)] (fun _ ↦ 0) 0
@@ -160,11 +160,11 @@ theorem weights_slice (hp : Placed code k) (hpre : VerifyLayerPre a s c m) (g : 
     {R : MachineState → Prop}
     (more : ∀ d', z + 1 < 64 → WRun m before lp b (64 * i + (z + 1)) d' →
       SliceHead m d' i (z + 1) (laneFactor lp b i) →
-      Eventually (Host.step) R ⟨d', Host.addrOf (k + b69Offset)⟩)
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b69Offset)⟩)
     (done : ∀ d', z + 1 = 64 → WRun m before lp b (64 * (i + 1)) d' →
       SliceHead m d' i (z + 1) (laneFactor lp b i) →
-      Eventually (Host.step) R ⟨d', Host.addrOf (k + b71Offset)⟩) :
-    Eventually (Host.step) R ⟨d, Host.addrOf (k + b69Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b71Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b69Offset)⟩ := by
   let ret := (Host.addrOf (k + b69Offset + b69.length)).toBitVec
   have hm : Match (wEnv m d ret) bodyS d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨h.body.rsp, trivial⟩ trivial trivial trivial

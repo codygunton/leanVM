@@ -306,6 +306,10 @@ private theorem rmw_gh (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ m.dmem d₂)
     exact hret _ { m with dmem := Mem.storeInt m.dmem addr w.bytes v.toInt }
       (Mem.storeInt d₂ addr w.bytes v.toInt) (storeInt_ghost hf v.toInt hw' (loadInt_some_mapped hl)) h2
 
+/-- An operand's address does not depend on memory. -/
+private theorem linear_dmem [Kraken.Labels] [AddressSize] (m : MachineData) (d : DataMem) (a : AddrExpr) (p : Std.Rco Int64) :
+    ({ m with dmem := d } : MachineData).linear a p = m.linear a p := rfl
+
 private theorem interpLowBytes_gh [Kraken.Labels] [AddressSize]
     {w : AvxWidth} (o : AvxRegOrMem w) (bytes : Nat) (p : Std.Rco Int64) (hb : bytes < 2 ^ 64) (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ m.dmem d₂)
     {ret₁ ret₂ : BitVec (8 * bytes) → MachineData → Effects} {P Q : MachineState → Prop}
@@ -318,13 +322,13 @@ private theorem interpLowBytes_gh [Kraken.Labels] [AddressSize]
   | mem a =>
     unfold AvxRegOrMem.interpLowBytes at h ⊢
     refine require_read_gh _ _ hb (fun hr h1 => ?_) h
-    cases hl : Mem.loadInt m.dmem ((a.interp m.regs p).zeroExtend 64) bytes with
+    cases hl : Mem.loadInt m.dmem (m.linear a p) bytes with
     | none => rw [hl] at h1; exact False.elim h1
     | some v =>
       rw [hl] at h1
       refine ⟨rd_gh hf hr hl, ?_⟩
       dsimp only
-      rw [loadInt_on fun i hi ↦ hf.rd _ (rd_gh hf hr hl i hi), hl]
+      rw [linear_dmem, loadInt_on fun i hi ↦ hf.rd _ (rd_gh hf hr hl i hi), hl]
       exact hret _ m d₂ hf h1
 
 end
@@ -582,6 +586,10 @@ private theorem operation_interp_gh [Kraken.Labels] [AddressSize] {Rd₀ Wr₀ R
     dsimp only [Operation.interp] at h ⊢
     refine operand_gh src p hf (fun v m₁ d₂' hf1 h1 => ?_) h
     exact set_gh dst v p hf1 hnext h1
+  | movbe dst src =>
+    dsimp only [Operation.interp] at h ⊢
+    refine operand_gh src p hf (fun v m₁ d₂' hf1 h1 => ?_) h
+    exact set_gh dst _ p hf1 hnext h1
   | movsx dst src =>
     dsimp only [Operation.interp] at h ⊢
     refine regOrMem_gh src p hf (fun v m₁ d₂' hf1 h1 => ?_) h
@@ -1019,7 +1027,7 @@ private theorem operation_interp_gh [Kraken.Labels] [AddressSize] {Rd₀ Wr₀ R
     refine hnext _ d₂ ?_ h
     exact hf
   | nop => exact hnext _ _ hf h
-  | pause | fence _ => exact hnext _ _ hf h
+  | pause | fence _ | endbr64 => exact hnext _ _ hf h
   | ud2 => simp only [Operation.interp, Kraken.Effects.AllAcc] at h
   | cbw =>
     dsimp only [Operation.interp, MachineData.setReg] at h ⊢
@@ -1148,7 +1156,7 @@ private theorem avxOperation_interp_gh [Kraken.Labels] [AddressSize] {Rd₀ Wr�
   cases op
   all_goals
     dsimp only [AvxOperation.interp, MachineData.setAvxReg, MachineData.setAvxLegacyReg,
-      MachineData.setReg] at h ⊢
+      MachineData.setReg, linear_dmem] at h ⊢
     repeat
       first
       | with_reducible exact setAvx_gh _ _ p _ hf hnext h

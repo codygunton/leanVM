@@ -72,7 +72,7 @@ variable [Host] {k : Nat} {st : MachineState}
 alignment `8`: the wrapper's entry, which asks for a size in `zeroedWrapperRequestFirstAt`'s sense. -/
 theorem witness_site_head (hp : Placed code k) (hf : Frame st.data 0)
     (hpc : st.pc = Host.addrOf (k + 1945)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 1953) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 1953) ∨
       (ZeroedCall k 1965 st.data st' ∧
         zeroedWrapperRequestFirstAt st' (reg st'.data .rdi).toNat 8)) st :=
   walk_then hp wWitnessHead (siteEnv_wf (k := k) (i := 1965) hf) ⟨trivial, rfl, trivial⟩ hpc
@@ -88,7 +88,7 @@ theorem witness_site_head (hp : Placed code k) (hf : Frame st.data 0)
 with its request. -/
 theorem witness_site_div (hp : Placed code k) (hf : Frame st.data 0)
     (hpc : st.pc = Host.addrOf (k + 1954)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ZeroedCall k 1965 st.data st' ∧
         zeroedWrapperRequestFirstAt st' (reg st'.data .rdi).toNat 8) st :=
   walk_then hp wWitnessDiv (siteEnv_wf (k := k) (i := 1965) hf) ⟨rfl, trivial⟩ hpc siteS_match

@@ -80,7 +80,7 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
     {fs : List FormRs}
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (head 3)
       (Inv rt σ0 m0 tc (Wide Stp) (suf.length + 3) (fix m0 p s suf.length) fs) g st (rtRel (TRel σ0 tc))) :
-    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
       retD (Fin rt σ0 m0 tc fs) g' st' (rtRel (TRel σ0 tc))) st := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hS := hC.hS
@@ -304,7 +304,7 @@ theorem retD_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
     (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) retD (Fin rt σ0 m0 tc (pre ++ fc :: suf)) g st
         (rtRel (TRel σ0 tc))) :
-    Eventually (Host.step) (fun st' => (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       CountedClosurePost rt S σ0 pre suf fc tc m0 st'.data) ∨ Stp st') st := by
   have hc : Std retD = true := by decide +kernel
   have hstd := std_cut h hC hA hc

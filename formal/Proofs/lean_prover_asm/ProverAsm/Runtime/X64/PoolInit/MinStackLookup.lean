@@ -33,7 +33,7 @@ theorem minStack_lookup {kg : Nat} (hpg : NativeRustcX64.Placed ProverX64V3Clmul
     (hs : SpawnReady Sc σ c P tb m) (hi1 : i + 1 < 2 ^ 64) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 126))
     (hi : SpawnInv rt Sc σ c P tb off T m p wp i σ1 tbs st.data) :
-    Eventually (Host.step) (fun st' ↦ E st' ∨ Prepared k rt Sc σ c P tb off T m p wp i tbs st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ Prepared k rt Sc σ c P tb off T m p wp i tbs st') st :=
   turn_first { H with getenv := getenv0_unset hpg hge hS } h hs hi1 hpc hi
 
 end

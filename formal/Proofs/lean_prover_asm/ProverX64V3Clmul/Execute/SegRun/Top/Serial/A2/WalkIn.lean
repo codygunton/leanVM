@@ -216,8 +216,8 @@ theorem runG_of {X : Px a2Fx} (hC : PCore X.c w es X.bl X.own X.tb X.σ0 X.d0) (
 /-- **`check_cut` with the return** of the walk. -/
 theorem check_cut_back [LanesPin] (G : Lib c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp)
     (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u es) g st c.rel) (hk : k < 2 ^ 64) :
-    Eventually (Host.step) (fun w ↦ AtWalk c 1134 u (toExecStop (p.stop k)) w ∧
-      Eventually (Host.step) (fun st' ↦ (WalkBack c u (toExecStop (p.stop k)) w st' ∧ ∃ g', AwR c p n hc hd ha fb k u es g' st') ∨ Stp st') w) st := by
+    Eventually (step1 Host.exe) (fun w ↦ AtWalk c 1134 u (toExecStop (p.stop k)) w ∧
+      Eventually (step1 Host.exe) (fun st' ↦ (WalkBack c u (toExecStop (p.stop k)) w st' ∧ ∃ g', AwR c p n hc hd ha fb k u es g' st') ∨ Stp st') w) st := by
   obtain ⟨hG, h220, hdf, bl, σ, tb, hC, hP, hAr⟩ := hA.p
   obtain ⟨hregs, hwr, hlim, hS, hww, hok, hcv⟩ := chk_leaf
   have hg := hG.base
@@ -299,14 +299,14 @@ theorem check_cut_back [LanesPin] (G : Lib c) {Stp : MachineState → Prop} (hwa
 /-- **From 1123 to the call of the walk to iteration `k`**, and from there to its return (1134), or the run stops. -/
 theorem check_cut [LanesPin] (G : Lib c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp)
     (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u es) g st c.rel) (hk : k < 2 ^ 64) :
-    Eventually (Host.step) (fun w ↦ AtWalk c 1134 u (toExecStop (p.stop k)) w ∧
-      Eventually (Host.step) (fun st' ↦ (∃ g', AwR c p n hc hd ha fb k u es g' st') ∨ Stp st') w) st :=
+    Eventually (step1 Host.exe) (fun w ↦ AtWalk c 1134 u (toExecStop (p.stop k)) w ∧
+      Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AwR c p n hc hd ha fb k u es g' st') ∨ Stp st') w) st :=
   (check_cut_back G hwalk hA hk).mono fun _ ⟨a, h⟩ ↦ ⟨a, h.mono fun _ h ↦ h.imp_left And.right⟩
 
 /-- **The check's walk** (1123 to 1134): it stops at iteration `k`, or the run stops. -/
 theorem check_call [LanesPin] (G : Lib c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c u (toExecStop (p.stop k)) Stp)
     (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u es) g st c.rel) (hk : k < 2 ^ 64) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', AwR c p n hc hd ha fb k u es g' st') ∨ Stp st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AwR c p n hc hd ha fb k u es g' st') ∨ Stp st') st :=
   (check_cut G hwalk hA hk).bind fun _ h ↦ h.2
 
 /-- **The walk stopped** at `w`: the facts for iteration `k`'s steps. -/

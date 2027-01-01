@@ -125,7 +125,7 @@ theorem QK.memW (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {k0 c 
 theorem c348_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c348 (fun g d => Bs S n m0 g d ∧ Q348 n identity values r base m0 g d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       (At2 k m0 440 (Out S n m0) NoH c55 (fun g d => Bs S n m0 g d ∧ Q55 n identity values r base m0 g d) g' st' ∨
       At2 k m0 440 (Out S n m0) NoH c360 (fun g d => Bs S n m0 g d ∧ Q360 n identity values r base m0 g d) g' st') ∧
       g' 33 = g 33) st := by
@@ -272,7 +272,7 @@ theorem QK.add64 (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {k0 c
 theorem c360_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c360 (fun g d => Bs S n m0 g d ∧ Q360 n identity values r base m0 g d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       ((At2 k m0 440 (Out S n m0) NoH c360 (fun g d => Bs S n m0 g d ∧ Q360 n identity values r base m0 g d) g' st' ∧
         g' 108 = g 108 ∧ (g' 107).toNat = (g 107).toNat + 64) ∨
       At2 k m0 440 (Out S n m0) NoH c55 (fun g d => Bs S n m0 g d ∧ Q55 n identity values r base m0 g d) g' st') ∧

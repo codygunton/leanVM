@@ -59,7 +59,7 @@ theorem held_new {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtSta
       NewBlocks Sr σ σ' st1.data d2 bs ∧ d2.df = false ∧ HoleKept st1.data d2 ∧
       (GAt r d2.dmem (frB F m0) s → ∃ s', GAt r' d2.dmem (frB F m0) s' ∧ (s'.blocks r').Perm (bs ++ s.blocks r)))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 => Stp st2 ∨ ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
         (fun g' d => Held rt σ0 m0 F Q r' (padF g') g' d) g' st2 (rtRel σ0.own)) st1 := by
   have hrdi1 : reg st1.data .rdi = frB F m0 + BitVec.ofNat 64 o := (hm.regs .rdi _ hrdi).trans (hstd.ptr o)

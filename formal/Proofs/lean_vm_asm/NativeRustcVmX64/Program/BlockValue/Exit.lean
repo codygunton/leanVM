@@ -64,7 +64,7 @@ variable [Host] {k : Nat}
 /-- **The epilogue** `b20`: the tag stored, back at the entry's return address. -/
 theorem exit19 (hp : Placed code k) (h : ProgramBlockValuePre m0) {s : St} {st : MachineState}
     (hA : At m0 144 NB k b20Offset (rs0 m0) wr t19 (vv m0 s) (I19 m0 s) st) :
-    Eventually (Host.step) (Goal m0) st := by
+    Eventually (step1 Host.exe) (Goal m0) st := by
   obtain ⟨d, pc⟩ := st
   obtain ⟨hpc, hB, hI⟩ := hA
   simp only at hpc hB hI
@@ -108,7 +108,7 @@ theorem exit19 (hp : Placed code k) (h : ProgramBlockValuePre m0) {s : St} {st :
 /-- **`b19`**: the result `none`, the tag `0`. -/
 theorem fail18 (hp : Placed code k) (h : ProgramBlockValuePre m0) {s : St} {st : MachineState}
     (hA : At m0 144 NB k b19Offset (rs0 m0) wr t18 (vv m0 s) (fun _ ↦ res m0 = none) st) :
-    Eventually (Host.step) (Goal m0) st :=
+    Eventually (step1 Host.exe) (Goal m0) st :=
   (jfall hp (lay0 h) b19_in_code (by simp [b19]) b19_next f_b19 (vals' := vv m0 {s with r6 := 0#64})
     (I' := I19 m0 {s with r6 := 0#64})
     (fun _ _ _ _ ↦ by wv)
@@ -121,7 +121,7 @@ theorem toFail (hp : Placed code k) (h : ProgramBlockValuePre m0) {T : SState}
     {rest : List (BitVec 64 × Nat)} {s : St} {I : MachineData → Prop} {st : MachineState}
     (hsw : SwOk T t18 = true) (hn : ∀ m, I m → res m0 = none)
     (hA : At m0 144 NB k b19Offset ((cA m0, 8) :: (oA m0, 32) :: rest) wr T (vv m0 s) I st) :
-    Eventually (Host.step) (Goal m0) st := by
+    Eventually (step1 Host.exe) (Goal m0) st := by
   have hA' := hA.relay (rs' := rs0 m0) (wr' := wr) hsw rfl (fun _ _ ↦ alB_ok)
     (fun _ ↦ outs_same)
   exact fail18 hp h ⟨hA'.1, hA'.2.1, hn _ hA'.2.2⟩
@@ -146,7 +146,7 @@ theorem done21 (hp : Placed code k) (h : ProgramBlockValuePre m0) {s : St} {a : 
     {st : MachineState}
     (hA : At m0 144 NB k b22Offset (rs0 m0) wr t21 (vv m0 s)
       (fun m ↦ res m0 = some (ewArg s.b0 s.b1 s.b2, a) ∧ WordAt m.dmem (cA m0) a.toUInt64) st) :
-    Eventually (Host.step) (Goal m0) st :=
+    Eventually (step1 Host.exe) (Goal m0) st :=
   (jjump hp (lay0 h) b22_in_code (by simp [b22])
     (by exact hp.label NativeRustcVmX64.Vm.ProgramBlockValue.label_7_at) f_b22
     (vals' := vv m0 {s with r6 := 1#64}) (I' := I19 m0 {s with r6 := 1#64})

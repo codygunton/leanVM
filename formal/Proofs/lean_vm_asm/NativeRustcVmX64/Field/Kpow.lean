@@ -101,7 +101,7 @@ theorem geo {m0 : MachineData} (hpre : KpowPre m0) : Geo m0 32 kpowStack :=
 /-- **From the head to `NativeRustcVmX64.Vm.Kpow.label_6`.** -/
 theorem head_step (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {m0 m1 : MachineData} (hpre : KpowPre m0) {n : BitVec 64} {st : MachineState}
-    (hH : Head m0 m1 k n st) : Eventually (Host.step) (Mid m0 m1 k n) st := by
+    (hH : Head m0 m1 k n st) : Eventually (step1 Host.exe) (Mid m0 m1 k n) st := by
   have g := geo hpre
   obtain ⟨d, pc⟩ := st
   obtain ⟨hpc, hF, hbx, hnz, heq⟩ := hH
@@ -163,7 +163,7 @@ theorem head_step (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! Nativ
 theorem mid_step (hp : Placed code k) (hksq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 m1 : MachineData} (hpre : KpowPre m0) (hsl : Slots m0 m1 32 slots) {n : BitVec 64}
     {st : MachineState} (hM : Mid m0 m1 k n st) :
-    Eventually (Host.step) (fun st' ↦ Post m0 st' ∨ Head m0 m1 k (n >>> 1) st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ Post m0 st' ∨ Head m0 m1 k (n >>> 1) st') st := by
   have g := geo hpre
   obtain ⟨d, pc⟩ := st
   obtain ⟨hpc, hF, hbx, hnz, heq⟩ := hM

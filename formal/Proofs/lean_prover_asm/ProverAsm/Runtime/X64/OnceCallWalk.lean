@@ -366,7 +366,7 @@ theorem entry_pc (hp : NativeRustcX64.Placed OnceCall.code k) : Kraken.label! on
 /-- **From an entry with the word `0` the run reaches the return**, and nothing else. -/
 theorem entry0_reaches (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : OncePre rt S σ f m)
     (h0 : WordAt m.dmem (reg m .rdi) 4 0) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun t ↦ Leaf.Holds (envE m f.toBitVec 0) k ⟨[], e0W.S0, .ret (.load 0 112 8)⟩ t)
       ⟨m, Kraken.label! onceCallLabel⟩ := by
   obtain ⟨hwf, hm⟩ := entry_match hpre h0 rfl 0
@@ -377,7 +377,7 @@ theorem entry0_reaches (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : Once
 /-- **From an entry with the word `3` the run reaches the call of the closure**, and nothing else. -/
 theorem entry3_reaches (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : OncePre rt S σ f m)
     (h3 : WordAt m.dmem (reg m .rdi) 4 3) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun t ↦ Leaf.Holds (envE m f.toBitVec (Host.addrOf (k + 77)).toBitVec) k
         ⟨[], e3W.S0, .callAt (.var 0) 77⟩ t)
       ⟨m, Kraken.label! onceCallLabel⟩ := by

@@ -38,8 +38,8 @@ theorem TwIn.evals {m : MachineData} {dim : Nat} {ev tb : BitVec 64} (C : TwIn t
 
 /-- Each run may use all bytes under `step1`. -/
 theorem TwIn.all {m : MachineData} {dim : Nat} {ev tb : BitVec 64} :
-    TwIn (Host.step) (fun _ => True) (fun _ => True) m dim ev tb where
-  lift _ _ h := Kraken.Effects.AllAcc.all h
+    TwIn (step1 Host.exe) (fun _ => True) (fun _ => True) m dim ev tb where
+  lift _ _ h := Kraken.Effects.AllAcc.step1 h
   stack _ _ := ⟨trivial, trivial⟩
   table _ _ _ _ := trivial
   pools _ _ _ _ := trivial

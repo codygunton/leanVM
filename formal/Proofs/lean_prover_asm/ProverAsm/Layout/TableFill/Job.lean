@@ -66,7 +66,7 @@ theorem stopsOk_atStop [Kraken.Labels] : StopsOk AtStop :=
 def FillClauseAt [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (v : Kraken.Label) (kind : TableKind)
     (Stp : MachineState → Prop) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.off = off → FillStop a.trace a.prog Stp → StopsOk Stp → ∀ m,
-    Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩ → Eventually (Host.step)
+    Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩ → Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         FillPost ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩ st.data) ∨ Stp st) ⟨m, Kraken.label! v⟩
 
@@ -86,7 +86,7 @@ def FillDispatchAt [Host] (rt : Runtime) (Sd : Nat) (cell : BitVec 64) (off : Na
     (∀ stk mem, JobOk (dispOf rt Sd T tbs off (fillJob kind y.data vt a.height) cell σ lines 0 m slot priv Stp stk mem)
     (FillBytes kind y a tb)
       (fun _ ↦ FillRd kind y a tb) (fillW kind a)) →
-    Eventually (Host.step) (fun st ↦ Stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd Sd T (fillJob kind y.data vt a.height) 0 (fillEff kind a) (LateFree σ wp T tbs) rt σ tbs off
         lines m { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o
 

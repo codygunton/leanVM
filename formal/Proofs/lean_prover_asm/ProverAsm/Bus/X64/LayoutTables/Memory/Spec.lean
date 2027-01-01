@@ -42,7 +42,7 @@ theorem c3_step (hp : Placed code k) (hpair : PairTo Stp rt Sr) (hSr : Sr + 208 
     (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 c3 (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rM [(32, constant eGen)]
         ([] ++ [(104, rowM m0 fA vs 1)] ++ [(152, rowM m0 fA vs 0)])) []) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ t0 g', AtTail k 208 S σ0 m0
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ t0 g', AtTail k 208 S σ0 m0
         (rwM m0 bP bL lP lL fA tA vs) c4
       (TailP rt σ0 m0 (rwM m0 bP bL lP lL fA tA vs) ([t0, tA].flatMap formBlocks) fun d =>
         FormSliceAt d.dmem (frB 208 m0 + BitVec.ofNat 64 32) [constant eGen, fA] [t0, tA]) g' st') st := by
@@ -61,7 +61,7 @@ theorem c4_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2
     (hA : AtTail k 208 S σ0 m0 (rwM m0 bP bL lP lL fA tA vs) c4
       (TailP rt σ0 m0 (rwM m0 bP bL lP lL fA tA vs) ([t0, tA].flatMap formBlocks) fun d =>
         FormSliceAt d.dmem (frB 208 m0 + BitVec.ofNat 64 32) [constant eGen, fA] [t0, tA]) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtTail k 208 S σ0 m0 (rwM m0 bP bL lP lL fA tA vs) c5
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtTail k 208 S σ0 m0 (rwM m0 bP bL lP lL fA tA vs) c5
       (TailP rt σ0 m0 (rwM m0 bP bL lP lL fA tA vs) [] fun _ => True) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wC4 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -76,7 +76,7 @@ theorem c5_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtTail k 208 S σ0 m0 (rwM m0 bP bL lP lL fA tA vs) c5
       (TailP rt σ0 m0 (rwM m0 bP bL lP lL fA tA vs) [] fun _ => True) g st) :
-    Eventually (Host.step) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       MemoryPost rt S σ0 bP bL lP lL fA tA vs m0 st'.data) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wC5 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩

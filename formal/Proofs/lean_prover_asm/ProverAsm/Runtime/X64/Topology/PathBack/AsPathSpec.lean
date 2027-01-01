@@ -71,7 +71,7 @@ theorem Hd.leaf (h : Hd S p n F R m0 q len m1) {E : Env} {Rs : List (BitVec 64 �
 /-- **No root**: the loop at `147`, or the end on an empty path. -/
 theorem at140 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n)
     (hF : F < 2) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 140)) (h : Hd S p n F 0 m0 q len st.data) :
-    Eventually (Host.step) (Goal S p n m0) st := by
+    Eventually (step1 Host.exe) (Goal S p n m0) st := by
   have hS' : 192 ≤ S := Nat.le_trans (Nat.le_add_right 192 S0) hS
   refine h.i.walk hp (fn hs hS') [] [] (fun _ hr ↦ nomatch hr) .nil (fun _ hr ↦ nomatch hr) w140 0 [] (by decide)
     ⟨rfl, trivial⟩ rfl hpc (fun E hE ↦ h.regs hE) (fun _ _ ↦ trivial) (fun _ _ _ hw ↦ nomatch hw)
@@ -93,7 +93,7 @@ theorem at140 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stac
 theorem at103 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n)
     (hR : R ≤ 1) (hF : ¬ F < 2) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 103))
     (h : Hd S p n F R m0 q len st.data) (h13 : (reg st.data .r13).toNat = 0) :
-    Eventually (Host.step) (Goal S p n m0) st := by
+    Eventually (step1 Host.exe) (Goal S p n m0) st := by
   have hS' : 192 ≤ S := Nat.le_trans (Nat.le_add_right 192 S0) hS
   refine h.i.walk hp (fn hs hS') [] [] (fun _ hr ↦ nomatch hr) .nil (fun _ hr ↦ nomatch hr) w103 0 [] (by decide)
     ⟨rfl, trivial⟩ rfl hpc (fun E hE ↦ h.regs hE) (fun _ _ ↦ trivial) (fun _ _ _ hw ↦ nomatch hw)
@@ -113,7 +113,7 @@ theorem at103 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stac
 theorem at79 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n)
     (hR : R ≤ 1) (hF : F < 256) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 79))
     (h : Hd S p n F R m0 q len st.data) (h13 : (reg st.data .r13).toNat = (if F < 2 then 1 else 0) * R) :
-    Eventually (Host.step) (Goal S p n m0) st := by
+    Eventually (step1 Host.exe) (Goal S p n m0) st := by
   have hS' : 192 ≤ S := Nat.le_trans (Nat.le_add_right 192 S0) hS
   refine h.i.walk hp (fn hs hS') [] [] (fun _ hr ↦ nomatch hr) .nil (fun _ hr ↦ nomatch hr) w79 0 [] (by decide)
     ⟨rfl, trivial⟩ rfl hpc (fun E hE ↦ h.regs hE) (fun _ _ ↦ trivial) (fun _ _ _ hw ↦ nomatch hw)
@@ -159,7 +159,7 @@ theorem at79 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stack
 /-- **Before the back's loops**: it is in the body, or the function returns. -/
 theorem at72 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n)
     (hR : R ≤ 1) (hF : F < 256) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 72))
-    (h : Hd S p n F R m0 q len st.data) : Eventually (Host.step) (Goal S p n m0) st := by
+    (h : Hd S p n F R m0 q len st.data) : Eventually (step1 Host.exe) (Goal S p n m0) st := by
   have hS' : 192 ≤ S := Nat.le_trans (Nat.le_add_right 192 S0) hS
   refine h.i.walk hp (fn hs hS') [] [] (fun _ hr ↦ nomatch hr) .nil (fun _ hr ↦ nomatch hr) w72 0 [] (by decide)
     ⟨rfl, trivial⟩ rfl hpc (fun E hE ↦ h.regs hE) (fun _ _ ↦ trivial) (fun _ _ _ hw ↦ nomatch hw)
@@ -191,7 +191,7 @@ theorem at72 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stack
 /-- The new start and length go into the copy. -/
 theorem at69 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n)
     (hR : R ≤ 1) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 69)) (h : Tr S p n R m0 q len st.data) :
-    Eventually (Host.step) (Goal S p n m0) st := by
+    Eventually (step1 Host.exe) (Goal S p n m0) st := by
   have hS' : 192 ≤ S := Nat.le_trans (Nat.le_add_right 192 S0) hS
   refine h.i.walk hp (fn hs hS') [] [] (fun _ hr ↦ nomatch hr) .nil (fun _ hr ↦ nomatch hr) w69 0 [] (by decide)
     ⟨rfl, trivial⟩ rfl hpc (fun E hE ↦ h.regs hE) (fun _ _ ↦ trivial) (fun _ _ _ hw ↦ nomatch hw)
@@ -217,10 +217,10 @@ theorem at61 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stack
     (hR : R ≤ 1) {a d : Nat} (h1 : 0 < a + d) (h2 : a + d ≤ len)
     (IH : ∀ (q' : BitVec 64) (len' : Nat) (st : MachineState), len' < len → 0 < len' →
       st.pc = Host.addrOf (k + 40) → Tr S p n R m0 q' len' st.data → (reg st.data .rsi).toNat = 0 →
-      Eventually (Host.step) (Goal S p n m0) st)
+      Eventually (step1 Host.exe) (Goal S p n m0) st)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 61)) (h : Tr S p n R m0 q len st.data)
     (hsi : (reg st.data .rsi).toNat = a) (hdi : (reg st.data .rdi).toNat = d) :
-    Eventually (Host.step) (Goal S p n m0) st := by
+    Eventually (step1 Host.exe) (Goal S p n m0) st := by
   have hS' : 192 ≤ S := Nat.le_trans (Nat.le_add_right 192 S0) hS
   have hlen : len < 2 ^ 64 := by rw [← h.rbx]; exact BitVec.isLt _
   refine h.i.walk hp (fn hs hS') [] [] (fun _ hr ↦ nomatch hr) .nil (fun _ hr ↦ nomatch hr) w61 0 [] (by decide)
@@ -269,10 +269,10 @@ theorem at56 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stack
     (hR : R ≤ 1) {a d : Nat} (h1 : 0 < a + d) (h2 : a + d ≤ len)
     (IH : ∀ (q' : BitVec 64) (len' : Nat) (st : MachineState), len' < len → 0 < len' →
       st.pc = Host.addrOf (k + 40) → Tr S p n R m0 q' len' st.data → (reg st.data .rsi).toNat = 0 →
-      Eventually (Host.step) (Goal S p n m0) st)
+      Eventually (step1 Host.exe) (Goal S p n m0) st)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 56)) (h : Tr S p n R m0 q len st.data)
     (hsi : (reg st.data .rsi).toNat = a) (hdi : (reg st.data .rdi).toNat = d) :
-    Eventually (Host.step) (Goal S p n m0) st := by
+    Eventually (step1 Host.exe) (Goal S p n m0) st := by
   have hS' : 192 ≤ S := Nat.le_trans (Nat.le_add_right 192 S0) hS
   have F' := fn hs hS'
   have hq := h.part.off hP
@@ -317,10 +317,10 @@ theorem scan (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stack
     (hR : R ≤ 1)
     (IH : ∀ (q' : BitVec 64) (len' : Nat) (st : MachineState), len' < len → 0 < len' →
       st.pc = Host.addrOf (k + 40) → Tr S p n R m0 q' len' st.data → (reg st.data .rsi).toNat = 0 →
-      Eventually (Host.step) (Goal S p n m0) st) (d : Nat) :
+      Eventually (step1 Host.exe) (Goal S p n m0) st) (d : Nat) :
     ∀ (j : Nat) (st : MachineState), j + 1 + d = len → st.pc = Host.addrOf (k + 40) →
       Tr S p n R m0 q len st.data → (reg st.data .rsi).toNat = j →
-      Eventually (Host.step) (Goal S p n m0) st := by
+      Eventually (step1 Host.exe) (Goal S p n m0) st := by
   have hS' : 192 ≤ S := Nat.le_trans (Nat.le_add_right 192 S0) hS
   have F' := fn hs hS'
   induction d with
@@ -381,7 +381,7 @@ theorem scan (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stack
 theorem at40 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n)
     (hR : R ≤ 1) (len : Nat) : ∀ (q : BitVec 64) (st : MachineState), 0 < len → st.pc = Host.addrOf (k + 40) →
       Tr S p n R m0 q len st.data → (reg st.data .rsi).toNat = 0 →
-      Eventually (Host.step) (Goal S p n m0) st := by
+      Eventually (step1 Host.exe) (Goal S p n m0) st := by
   induction len using Nat.strongRecOn with
   | ind len ih =>
   intro q st h0 hpc h hsi
@@ -391,7 +391,7 @@ theorem at40 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stack
 /-- **After the entry's copy.** -/
 theorem at32 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n)
     (hR : R ≤ 1) (hF : F < 256) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 32))
-    (h : Hd S p n F R m0 q len st.data) : Eventually (Host.step) (Goal S p n m0) st := by
+    (h : Hd S p n F R m0 q len st.data) : Eventually (step1 Host.exe) (Goal S p n m0) st := by
   have hS' : 192 ≤ S := Nat.le_trans (Nat.le_add_right 192 S0) hS
   refine h.i.walk hp (fn hs hS') [] [] (fun _ hr ↦ nomatch hr) .nil (fun _ hr ↦ nomatch hr) w32 0 [] (by decide)
     ⟨rfl, trivial⟩ rfl hpc (fun E hE ↦ h.regs hE) (fun _ _ ↦ trivial) (fun _ _ _ hw ↦ nomatch hw)
@@ -430,7 +430,7 @@ theorem at32 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stack
 
 /-- **The run from the entry.** -/
 theorem run_ok (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hP : AsPathPre S p n F R m0) (hS : 192 + S0 ≤ S) :
-    Eventually (Host.step) (Goal S p n m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (step1 Host.exe) (Goal S p n m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 192 ≤ S := Nat.le_trans (Nat.le_add_right 192 S0) hS
   have hF : F < 256 := by
     rw [← hP.comps.front.2]

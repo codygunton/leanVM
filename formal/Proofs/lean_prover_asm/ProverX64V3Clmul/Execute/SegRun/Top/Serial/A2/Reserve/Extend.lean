@@ -126,7 +126,7 @@ theorem extend_step (hp : NativeRustcX64.Placed SegmentsRun.code c.k) (hpre : En
     (hr : gS 204 = BitVec.ofNat 64 r) (hrm : r < maxIndex)
     (hA : At2 c.k c.m0 frameSize (Out c) NoH rz (LeftP c gS own es dS y) g st c.rel)
     (kR : ∀ g' st', At2 c.k c.m0 frameSize (Out c) NoH ready (LeftP c gS own es dS (y.1.gGrow r, y.2)) g' st' c.rel →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hP := hA.p
   obtain ⟨hgs, h280, hdf, σ, bl, tb, hM⟩ := id hP
   have hso := hM.sofar

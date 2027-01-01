@@ -285,7 +285,7 @@ theorem claim_sinkAt2 {ka : Nat} (hpa : NativeRustcX64.Placed ProverX64V3Clmul.C
       (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka { m with dmem := D } sx)
     (hrep : ClaimRep cx σ0 T sc lanes m0 pin w s (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) sx)
     (hso : SameOutside D sx.data.dmem (scratchRet m Ss)) :
-    Host.step sx (SinkAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m ·
+    step1 Host.exe sx (SinkAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m ·
       (claimStep cx σ0 T sc lanes m0 pin a c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) s)) := by
   -- the call's precondition in the memory `D`, from the runtime state `σ₀`
   obtain ⟨σ, hpre0⟩ := h0.callPre h hS hps hfa
@@ -375,7 +375,7 @@ theorem claim_sinkAt2 {ka : Nat} (hpa : NativeRustcX64.Placed ProverX64V3Clmul.C
   have hhi := h0.hi
   have hown : callRow cx m0 msg pin w i / 2 ^ cx.sh.b ∈ Ctx.claimBlocks (winTask cx pin w) c :=
     List.mem_map.mpr ⟨i, List.mem_range'_1.mpr ⟨hlo, by omega⟩, (callRow_task h hps hcx w i).symm⟩
-  refine step1_mono (Kraken.Effects.AllAcc.all hswap) fun s2 hs2 ↦ ?_
+  refine step1_mono (Kraken.Effects.AllAcc.step1 hswap) fun s2 hs2 ↦ ?_
   obtain ⟨hxs2, hrcx2, hone, hk, -⟩ := hs2
   have hclr : clearFlag (frameAt m0 1344) s2.data.dmem (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = sx.data.dmem :=
     clearFlag_undo hL hAx hk hclear

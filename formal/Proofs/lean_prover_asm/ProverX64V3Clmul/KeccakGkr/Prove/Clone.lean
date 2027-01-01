@@ -168,7 +168,7 @@ theorem out_load (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
 theorem c144_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c144 (P143 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k c.m0 2008 (Out c) NoH c156 (P156 c) g' st' (rtRel (RelC c))) ∨
         ∃ g', At2 k c.m0 2008 (Out c) NoH c170 (P170 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hV⟩ := hA.p
@@ -258,7 +258,7 @@ theorem c144_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
 theorem c156_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c156 (P156 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c163 (P170 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r0, r1, c2, c3, c4, cW⟩ := w156_ok
@@ -373,7 +373,7 @@ theorem c156_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c
 /-- **From `c163`**: to `c170`. -/
 theorem c163_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c163 (P170 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c170 (P170 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, h44, h43, hV⟩ := hA.p
   refine At2.walk hp hA w163 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -408,7 +408,7 @@ theorem mu_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A : Cut2}
     (hrdi : S.reg .rdi = some (.lit 384))
     (hok : callOk2 [] [(.rax, 47)] [] A c199 8 S lim0 [cstk] [] = true)
     (hcv : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [(.rax, 47)] []) A c199) = true) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g' st' (rtRel (RelC c))) st1 := by
   obtain ⟨hG, h44, h43, hV⟩ := hP
   have hn : (reg st1.data .rdi).toNat = 384 := by
@@ -437,7 +437,7 @@ stop (an assertion of `first_claim`). -/
 theorem c170_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c170 (P170 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c181 (P181 c) g' st' (rtRel (RelC c))) ∨
         ∃ g', At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
@@ -485,7 +485,7 @@ theorem c170_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
 /-- **The third division**, to `c182`. -/
 theorem c181_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c181 (P181 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c182 (P182 c) g st' (rtRel (RelC c))) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c182 (P182 c) g st' (rtRel (RelC c))) st := by
   obtain ⟨⟨hG, h44, h43, hV⟩, -, h46, h59⟩ := hA.p
   exact div_step (j := 46) (r := .rcx) hp he code_181 rfl rfl (Nat.le_refl _) rfl rfl rfl e182
     e182_cov hA hV.pk.g30 h46 (by rw [hA.m.regs .rax (.var 59) rfl]; exact h59)
@@ -496,7 +496,7 @@ theorem c181_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 theorem c182_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c182 (P182 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hP, -⟩ := hA.p
   have hw63 := (weights_vec he).choose_spec.2.2.2

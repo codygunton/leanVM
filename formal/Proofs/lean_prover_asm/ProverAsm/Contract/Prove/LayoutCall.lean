@@ -118,7 +118,7 @@ theorem layout_call [CallShape] {k kx ke : Nat} (hp : Placed ProverX64V3Clmul.Pr
     (hu : e.unconstrainedReads = []) (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32)
     (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30) (hmc : MemcpySpec rt Sc) (hSo : So + 672 ≤ Sc)
     (hSl : Sl + hF.P + 8 ≤ Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦ Stp st ∨ (st.pc = Host.addrOf (ke + 69) ∧ ∃ P ≥ e.mem.pages, ∃ ebl kbl σ H,
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ (st.pc = Host.addrOf (ke + 69) ∧ ∃ P ≥ e.mem.pages, ∃ ebl kbl σ H,
         AtLayoutCall rt (publishVocab tb off σ0 m0 m0.dmem).topoed Sl program bl (withPages e P) ks ebl kbl m0 σ H st.data))
       ⟨m0, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ :=
   (publish_run hp hpx hpe h once hpl hml hrl hmc hSo (by omega) hS).bind fun st hst ↦ hst.elim (fun hst ↦ .done _ (.inl hst))

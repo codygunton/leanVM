@@ -62,8 +62,8 @@ inevitably reaches `G`. -/
 theorem block_then {ds : List Directive} {k N : Nat} (hk : ds.IsInfixAt Host.prog k) (hN : ds.length = N)
     {s : MachineData} {G : MachineState → Prop}
     (h : (Directives.interp (List.zipWith Kraken.Sized.mk ds (List.ofFn fun i : Fin N ↦ Host.layout.size (k + i.val)))
-      s (Host.addrOf k) (fun a s' ↦ .done ⟨s', a⟩)).All (Eventually (Host.step) G)) :
-    Eventually (Host.step) G ⟨s, Host.addrOf k⟩ := by
+      s (Host.addrOf k) (fun a s' ↦ .done ⟨s', a⟩)).All (Eventually (step1 Host.exe) G)) :
+    Eventually (step1 Host.exe) G ⟨s, Host.addrOf k⟩ := by
   subst hN
   refine eventually_trans _ _ _ _ (eventually_of_directives hk ?_) fun _ h ↦ h
   rwa [sizesFrom_eq_ofFn]

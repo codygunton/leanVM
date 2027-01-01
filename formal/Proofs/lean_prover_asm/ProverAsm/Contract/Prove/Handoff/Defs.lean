@@ -263,7 +263,7 @@ abbrev EndCut [Host] (rt : Runtime) (S k : Nat) (tb : BitVec 64) (tlsOff : Nat) 
     (ProgramPowersAt σb stop.data.dmem ∧ TablesBuilt stop.data.dmem) ∧
     LendOff σb S T pool wp (tb + addrOf workerIdDtpoffLabel) sc w.q.toList freed stop.data ∧
     Regions σb stop.data S ((proveBuildLoc.trace m, 224) :: freed) ∧
-    Eventually (Host.step) (fun ret ↦ AllocationStop ret ∨
+    Eventually (step1 Host.exe) (fun ret ↦ AllocationStop ret ∨
       (ret.pc = Host.addrOf (k + 2658) ∧ ∃ σd, σd.live = freed.foldl List.erase σb.live ∧
         PacketAt rt S σd tb tlsOff x pi a hold [] m cut T pool wp sc w ret.data ∧
         (ProgramPowersAt σd ret.data.dmem ∧ TablesBuilt ret.data.dmem) ∧
@@ -281,9 +281,9 @@ abbrev WindowCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 6
 abbrev PacketCutsOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
   BuildStopOf Ep rt k tb tlsOff m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m cut.data ∧
-    Eventually (Host.step) (fun joined ↦ BuildStopOf Ep rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
+    Eventually (step1 Host.exe) (fun joined ↦ BuildStopOf Ep rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
       ProverAsm.Statement.Commit.KsAt joined.data.dmem (stateBase cut.data) (keccakInputsOf a.blocks (shape a).n).toList ∧
-      Eventually (Host.step) (fun stop ↦ BuildStopOf Ep rt k tb tlsOff m stop ∨
+      Eventually (step1 Host.exe) (fun stop ↦ BuildStopOf Ep rt k tb tlsOff m stop ∨
         (stop.pc = Host.addrOf (k + 2656) ∧ EndCut rt S k tb tlsOff x pi hold a m cut.data stop)) joined)) cut)
 
 /-- **`PacketCutsOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/

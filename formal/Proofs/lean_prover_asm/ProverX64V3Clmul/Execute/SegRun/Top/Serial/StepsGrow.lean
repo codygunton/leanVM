@@ -39,7 +39,7 @@ def ReserveAbort [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ (σ : RtState) (h : VecHdr) (m : MachineData), ReservePreFor 8 8 true rt S σ h m →
     (reg m .rsi).toNat + (reg m .rdx).toNat < 2 ^ 64 →
     8 * newCap (reg m .rsi).toNat (reg m .rdx).toNat h.cap.toNat 8 + 8 ≤ 2 ^ 63 →
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ReservePostFor 8 8 rt S σ h m st.data) ∨
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ReservePostFor 8 8 rt S σ h m st.data) ∨
       AllocAbort st) ⟨m, Kraken.label! coreReserveSym⟩
 
 /-- The return address. -/
@@ -187,7 +187,7 @@ theorem grow_pre (G : Lib c) (h : Sta c p (dc.withRet 625) j cp pp σ g st) (hG 
 theorem grow_step (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h : Sta c p (dc.withRet 625) j cp pp σ g st) (hG : LpG j cp pp g)
     (hj : j < p.N) (hfull : j = cp.toNat) (hm : Match ((dc.withRet 625).envAt c.k g st.data) wSc.S1 st1.data)
     (hpc : Stop.Ok ((dc.withRet 625).envAt c.k g st.data) c.k st1 (.call coreReserveSym 625)) :
-    Eventually (Host.step) (fun st2 ↦ (∃ σ' g' cp' pp', Sta c p dr j cp' pp' σ' g' st2 ∧ LpG j cp' pp' g' ∧ g' 144 = g 144 ∧
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ σ' g' cp' pp', Sta c p dr j cp' pp' σ' g' st2 ∧ LpG j cp' pp' g' ∧ g' 144 = g 144 ∧
       j < cp'.toNat) ∨ AllocAbort st2) st1 := by
   obtain ⟨hrdi, hrsi, hrdx, hP⟩ := grow_pre G h hG hm hj hfull
   obtain ⟨⟨hrsp, -⟩, -, -, hok, hcv⟩ := res_leaf'

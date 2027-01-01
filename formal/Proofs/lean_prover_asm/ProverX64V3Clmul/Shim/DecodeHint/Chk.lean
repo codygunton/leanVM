@@ -314,7 +314,7 @@ variable {Sf : Nat} {g : Nat → BitVec 64} {st : MachineState}
 theorem j543_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arms m0)
     (hS : frameSize ≤ S)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) (HU m0) (jE 543) (ErrP rt S σ0 names arms m0 543) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Done rt S σ0 names arms m0) st := by
+    Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
   obtain ⟨hdf, σ1, orc, hrt, hng, hdec, hout, h27, -, ht, hblk⟩ := hA.p
   have hreg : ((jE 543).envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
   refine At2.walk hp hA wJ543 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -330,7 +330,7 @@ tail call of `free` when its capacity is not zero. -/
 theorem j300_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arms m0)
     (hS : frameSize ≤ S) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) (HU m0) (jE 300) (ErrP rt S σ0 names arms m0 300) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Done rt S σ0 names arms m0) st := by
+    Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
   obtain ⟨hdf, σ1, orc, hrt, hng, hdec, hout, h27, -, ht, hblk⟩ := hA.p
   have hreg : ((jE 300).envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
   have htag : (fldsOf g).tag = 4 ∨ (fldsOf g).tag = 6 ∨ (fldsOf g).tag = 7 := jt1At_300 _ h27 ht
@@ -380,7 +380,7 @@ zero. -/
 theorem j514_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arms m0)
     (hS : frameSize ≤ S) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) (HU m0) (jE 514) (ErrP rt S σ0 names arms m0 514) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Done rt S σ0 names arms m0) st := by
+    Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
   obtain ⟨hdf, σ1, orc, hrt, hng, hdec, hout, h27, h22, ht, hblk⟩ := hA.p
   have hreg : ((jE 514).envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
   have htag : (fldsOf g).tag = 15 := jt1At_514 _ h27 ht
@@ -572,7 +572,7 @@ theorem chk_jump (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arms 
     (hbad : ∀ i < 8, findWrite 1 i Sy.mem = some (.lit 8589934591, i))
     (hok : ∀ t ∈ [543, 300, 514], edgeOk2 [] chk (jE t) 8 Sy [(1, 0, 8)] = true)
     (hcv : ∀ t ∈ [543, 300, 514], (chk.dirty ++ [(1, 0, 8)]).all (covered [] [] chk (jE t)) = true) :
-    Eventually (Host.step) (Done rt S σ0 names arms m0) st' := by
+    Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st' := by
   obtain ⟨hdf, σ1, orc, h, used, rest, j, hrt, hng, hcons, h26, hj1, hj2, hz, h27, h22, hh, hblk,
     harm⟩ := hA.p
   have hreg : (chk.envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
@@ -620,7 +620,7 @@ theorem chk_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arms
     (hS : frameSize ≤ S) {Sf : Nat} (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) :
     ∀ (N : Nat) (g : Nat → BitVec 64) (st : MachineState), 88 - (g 28).toNat = N →
       At2 k m0 frameSize (OutD σ0 S m0) (HU m0) chk (ChkP rt S σ0 names arms m0) g st (rtRel σ0.own) →
-      Eventually (Host.step) (Done rt S σ0 names arms m0) st := by
+      Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
   intro N
   induction N using Nat.strong_induction_on with
   | _ N ih =>

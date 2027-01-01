@@ -64,7 +64,7 @@ theorem cB_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
     (hSr : Sr + 8 ≤ S) (hres : ReserveS Stp rt Sr) {n : Nat}
     (hw : walkOkBG (cB n) (tgtB n) (fB n) = true) (hwR : walkB (cB n) fBR = true) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cB n) (XB σs m0 a n) g st) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cB (n + 1)) (XB σs m0 a (n + 1)) g st2) ∨
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cPush (n + 1)) (XP σs m0 a (n + 1)) g st2) ∨
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cRv (n + 1)) (XRv σs m0 a (n + 1)) g st2) ∨

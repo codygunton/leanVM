@@ -112,12 +112,12 @@ theorem ood_field (hP : CodePlaced commitCode) {k : Nat}
 
 /-- **A run of a segment's steps is a run of the program**, from the contracts of the memory functions. -/
 theorem quiet_run {rt : Runtime} (hM : MemSpecs rt rt.budget) {Rd Wr : BitVec 64 → Prop} {P : MachineState → Prop}
-    {st : MachineState} (h : Eventually (RunStepIn Host.exe rt Rd Wr) P st) : Eventually (Host.step) P st := by
+    {st : MachineState} (h : Eventually (RunStepIn Host.exe rt Rd Wr) P st) : Eventually (step1 Host.exe) P st := by
   induction h with
   | done s h => exact .done _ h
   | step s mid h _ ih =>
     rcases h with h | h
-    · exact .step _ _ (Kraken.Effects.AllAcc.all (step1Acc_iff.mpr (step1In_writes h))) fun s1 hm => ih s1 hm.1
+    · exact .step _ _ (Kraken.Effects.AllAcc.step1 (step1Acc_iff.mpr (step1In_writes h))) fun s1 hm => ih s1 hm.1
     · exact (memCall_step1 hM h).bindR fun s1 hm => ih s1 hm.1
 
 /-- `RunLayersPre` with `LayersMore` is the entry of the proved contract, the table's dimension the last layer. -/

@@ -51,7 +51,7 @@ theorem getD_mem {i : Nat} (hi : i < ps.length) : ps.getD i 0 ∈ ps := by
 /-- **From the median's block to the blocks' `offset`s.** -/
 theorem md_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : Median3BPre rt S σ v ps key m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ v ps.length) g st (rtRel σ.own)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 64 (Out σ S m0) NoH ms (PMd rt σ v ps.length) g' st' (rtRel σ.own)) st := by
   obtain ⟨hdf, hinv, ⟨ia, hia, ha⟩, ⟨ib, hib, hb⟩, ⟨ic, hic, hcc⟩⟩ := id hA.p
   have z0 : BitVec.ofInt 64 0 = 0#64 := rfl
@@ -164,7 +164,7 @@ theorem ret_post (hpre : Median3BPre rt S σ v ps key m0) (hS : 64 ≤ S)
 /-- **From `ms` to the return.** -/
 theorem x_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : Median3BPre rt S σ v ps key m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH ms (PMd rt σ v ps.length) g st (rtRel σ.own)) :
-    Eventually (Host.step) (Done rt S σ v ps m0) st := by
+    Eventually (step1 Host.exe) (Done rt S σ v ps m0) st := by
   obtain ⟨hdf, hinv, e19, e20, e21⟩ := id hA.p
   let E := ms.envAt k g st.data
   have z0 : BitVec.ofInt 64 0 = 0#64 := rfl
@@ -191,7 +191,7 @@ theorem median3_lt (hp : Placed code k) (hrec : Median3BSpecLt rt S' N) (hS' : S
   have hl : Kraken.label! median3Label = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   have tail : ∀ st, (∃ g, At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ v ps.length) g st (rtRel σ.own)) →
-      Eventually (Host.step) (Done rt S σ v ps m0) st := fun st ⟨_, hA⟩ =>
+      Eventually (step1 Host.exe) (Done rt S σ v ps m0) st := fun st ⟨_, hA⟩ =>
     Eventually.bind (md_step hp hS hpre hA) fun _ ⟨_, hA'⟩ => x_step hp hS hpre hA'
   refine Eventually.bind (e_step hp hrec hS' hpre hN) fun st h => ?_
   rcases h with h | ⟨_, hA⟩ | h

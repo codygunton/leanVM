@@ -335,7 +335,7 @@ theorem call_endsTo69_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hNp
     | fault order fails run allowed exact_ ret _ => exact .fault order fails run allowed exact_ ret (nextF fails allowed exact_ ret)
   have none : ∀ {k}, (∀ j, c ≤ j → j < k → ¬ ResultAt r Block N kp ke b tb off (Hm m.dmem) x σ program bl m c tp j) → ¬ ResultAt r Block N kp ke b tb off (Hm m.dmem) x σ program bl m c tp k → NoneYet (ResultAt r Block N kp ke b tb off (Hm m.dmem) x σ program bl m c tp) k := fun h1 h2 j hj h ↦
     (Nat.lt_or_eq_of_le hj).elim (fun hlt ↦ h1 j h.le hlt h) fun e ↦ h2 (e ▸ h)
-  have hpass : Passed r c (fun _ ↦ True) (Host.step) := fun i _ P h ↦ ⟨((hr i).resolve_right fun h' ↦ h'.1 ⟨_, h⟩).2 P h, trivial⟩
+  have hpass : Passed r c (fun _ ↦ True) (step1 Host.exe) := fun i _ P h ↦ ⟨((hr i).resolve_right fun h' ↦ h'.1 ⟨_, h⟩).2 P h, trivial⟩
   -- a run that halts
   have halt {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} (hser : SerialRun x program m1 y es)
       (hrd : (y.1.unwrittenReads ≠ #[] ∧ x.ReadsUnwritten ∧ ∃ pc ft, x.execution = .error (pc, ft)) ∨ (y.1.unwrittenReads = #[] ∧ ∃ ex, x.execution = .ok ex)) :

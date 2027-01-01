@@ -26,7 +26,7 @@ theorem walk_df {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k)
     {i : Nat} {S : SState} {lv : List Leaf} (hw : run code jt cuts i S = some lv) {env : Env}
     (hwf : env.WFRo) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧ st'.data.df = st.data.df) st :=
   walk_keeps_df hp hw hwf hret hpc hm
 

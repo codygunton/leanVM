@@ -31,8 +31,8 @@ theorem table_mul_call (h : Pre L rows bl Fm SL m0)
       NativeRustcVm.SameOutside st.data.dmem d.dmem (fun q ↦
         NativeRustcVm.InRange (stackBelow st.data ewMulStack) ewMulStack q ∨
         NativeRustcVm.InRange (localAt m0 o) 24 q ∨ False) →
-      Eventually (Host.step) R ⟨d,next⟩) :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R ⟨d,next⟩) :
+    Eventually (step1 Host.exe) R st := by
   have hpre : EWMulPre st.data := by
     refine ⟨hs.stackOk h le_mul, ?_, ?_, ?_⟩
     · rw [edi]; exact local_arg h hs le_mul (o := o) (by have hF : F = 288 := rfl; omega)
@@ -61,8 +61,8 @@ theorem turnE (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       NativeRustcVm.EWAt m'.dmem (localAt m0 160) (tsel SL (ptA m0) j * pwA L rows bl m0 j) →
       NativeRustcVm.EWAt m'.dmem (localAt m0 24) (evA L rows bl m0 j) →
       FormsAt m'.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 (j+1)).1 →
-      Eventually (Host.step) R ⟨m', Host.addrOf (k+b22Offset)⟩) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k+b20Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k+b22Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k+b20Offset)⟩ := by
   let ret := (Host.addrOf (k+b20Offset+b20.length)).toBitVec
   let e := envRo m0 m [] ret
   have hwf : e.WFRo := wfRo h hs.fr.kept (by simp)

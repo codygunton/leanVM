@@ -181,7 +181,7 @@ theorem wakeSt_low (hF : FrameFit S C.F) (hSw : Sw ≤ S) {q : BitVec 64}
 code, placed at `K0`, wakes the workers `1` to `T - 1` and reaches `drain`'s call (`AtXDrain`), the dispatch lock held. -/
 theorem append_xwake {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m)
     (hwake : FutexWakeSpec Sw) {st : MachineState} (hs : AtXWake rt S C m st) :
-    Eventually (Host.step) (AtXDrain K0 rt S Sw C m) st := by
+    Eventually (step1 Host.exe) (AtXDrain K0 rt S Sw C m) st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, mL, hpc, hn, hT, r, x⟩ := hs
   have hP := h.toAppendCallPre
   have hp : Placed xwakeSeg (K0 + b56Offset) := xwakeSeg_placed hcode

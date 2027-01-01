@@ -205,7 +205,7 @@ theorem cA_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {n : Nat}
     (hw : walkOkBG (cA n) (tgtA n) (fA n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA n) (XA σs m0 a n) g st) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA (n + 1)) (XA σs m0 a (n + 1)) g st2) ∨
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1 n) (XM1 σs m0 a n) g st2) ∨
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) ∨ Stp st2) st := by

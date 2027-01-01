@@ -43,7 +43,7 @@ theorem FrontErr.ret {H : HoldSet} {k2 k3 k4 Sf : Nat} (hp : Placed ProverX64V3C
       (C.layoutOf (C.logBytecode program) (C.logMemLen e.mem) (C.rowCounts e.trace)).shape.mu =
         (proveLayoutOfLoc.layoutRs d).shape.mu) (hu : e.unconstrainedReads = []) {st : MachineState}
     (hE : FrontErr H C rt S k σ x program e ks ebl kbl ρ mx st) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf mx ∧ rspOf st'.data = rspOf mx + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf mx ∧ rspOf st'.data = rspOf mx + 8#64 ∧
       HoleKept mx st'.data ∧ ProveExecutionFreedPost C rt (S + hF.P + 8) σ x program e ks ebl kbl ρ mx st'.data)
       st := by
   rcases hE with ⟨-, h1⟩ | ⟨hpc, d, hA, σ', ⟨bs, hE⟩, -⟩

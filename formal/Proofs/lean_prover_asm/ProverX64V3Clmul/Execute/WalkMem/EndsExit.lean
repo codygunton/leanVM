@@ -221,7 +221,7 @@ theorem exit_main {W : Prop} (hpl : Placed ExecuteMem.code k) (hdrop : ProverX64
     (hrdx : (reg st.data .rdx).toNat % 2 ^ 32 = s.r.pc)
     (hrax : (reg st.data .rax).toNat % 2 ^ 32 = s.r.fp) (hr14 : reg st.data .r14 = c.ra)
     (hrbx : (reg st.data .rbx).toNat % 256 = if b then 1 else 0) :
-    Eventually (Host.step) (fun st ↦ Ret c a st ∨ WStop W c a st) st := by
+    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st := by
   obtain ⟨me, pc0⟩ := st
   simp only at hpc hon acc hrcx hrdx hrax hr14 hrbx
   subst hpc
@@ -620,7 +620,7 @@ contract. -/
 theorem exit_piece {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)
     (hdrop : ProverX64V3Clmul.DropGlue.RowSetDropSpec rt S) :
     ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ExitSt k c a L st →
-      Eventually (Host.step) (fun st ↦ Ret c a st ∨ WStop W c a st) st := by
+      Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st := by
   intro c a L st _ hrt hS h
   subst hrt hS
   obtain ⟨s, b, hon, acc, rel, hcnt, hrows, hw, he, hpcLt, hfpLt, hstLt, hrcx, br⟩ := h

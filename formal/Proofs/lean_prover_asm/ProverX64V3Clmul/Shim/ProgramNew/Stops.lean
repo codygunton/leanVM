@@ -28,7 +28,7 @@ def PnStop [Kraken.Labels] (st : MachineState) : Prop := AllocStop st ∨ (addrO
 
 /-- **A contract whose run may stop in `PnStop`.** -/
 def PnSpec [Host] (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (Host.step)
+  ∀ m, P m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ PnStop st) ⟨m, entry⟩
 
 /-- **`g_pow`'s contract**, its stops in `PnStop`. -/
@@ -42,7 +42,7 @@ def ProgramNewTo [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **`Program::new`'s contract**, its stops only failed allocations. -/
 def ProgramNewAllocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ cbs prog hints cbl m, ProgramNewPre rt S σ cbs prog hints cbl m → Eventually (Host.step)
+  ∀ σ cbs prog hints cbl m, ProgramNewPre rt S σ cbs prog hints cbl m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ProgramNewPostTab rt S σ cbs prog cbl m st.data) ∨
       AllocStop st) ⟨m, Kraken.label! programNewLabel⟩
 

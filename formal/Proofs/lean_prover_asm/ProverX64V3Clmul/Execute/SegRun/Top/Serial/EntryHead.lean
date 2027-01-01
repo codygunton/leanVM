@@ -166,7 +166,7 @@ theorem segRun_head (hp : Placed code c.k)
     (hpre : Leave.StartPre c) (hL : Layout c) {S0 off : Nat}
     {tbk cell : BitVec 64} (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S)
     (htb : tbk = c.σ0.tls 0) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) :
-    Eventually (Host.step) (fun st ↦ ∃ σ, Head c c.x0 [] c.bl0 σ c.tb0 st ∧
+    Eventually (step1 Host.exe) (fun st ↦ ∃ σ, Head c c.x0 [] c.bl0 σ c.tb0 st ∧
       HeadSlots c (tbk + (Kraken.label! inTaskDtpoff).toBitVec) st.data.dmem)
       ⟨c.m0, Host.addrOf c.k⟩ := by
   obtain ⟨htls, hplt⟩ := tls_of_contracts hc (show S0 ≤ c.S + WalkMem.walkFrame by omega)

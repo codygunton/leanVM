@@ -319,7 +319,7 @@ theorem marks_1026 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hro : Lo
     (hlen : ((List.range x.T).map fun q ↦ (x.part q).2.1.length).sum = x.K) (hK : 4 * x.K < 2 ^ 64)
     (hL : ListsH c E F lp L lq ln fs E' G) (hroom : ∀ l < L, fs l + ln l ≤ x.K) (h34 : g0 34 = lp)
     (h45 : g0 45 = BitVec.ofNat 64 L) (h : At931 k c D g0 x E st) :
-    Eventually (Host.step) (At1026 k c D g0 x lp L lq ln fs E' G) st := by
+    Eventually (step1 Host.exe) (At1026 k c D g0 x lp L lq ln fs E' G) st := by
   obtain ⟨H, ss, ps, tm, hsv, g, hS, hst, hSG, hHs, hA⟩ := h
   have hP : PAft c g0 _ _ g st.data := hA.p
   obtain ⟨strs, pr, hm⟩ := hst.mod

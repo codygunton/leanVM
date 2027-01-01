@@ -136,12 +136,12 @@ theorem av_step (hX : X.Ok) (C : Cp X b sp N v xb) (hs : Str X sp N) (hi : i + 1
     (hr : 1 ≤ rest 16 N ∧ rest 16 N ≤ 16 ∧ rest 16 N ≤ N) (hnx : i + 16 ≠ N - rest 16 N → i + 32 ≤ N)
     (hA : X.At av xb (CpQ b v i (AvP b sp w N i)) g st)
     (kN : i + 16 ≠ N - rest 16 N → ∀ g' st', X.At av xb (CpQ b v (i + 16) (AvP b sp w N (i + 16))) g' st' →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (kL : i + 16 = N - rest 16 N → ∀ g' st', X.At ao xb (CpQ b v (i + 16) (AoP b sp w (i + 16))) g' st' →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (kQ : i + 16 = N - rest 16 N → 4 < rest 16 N → ∀ g' st',
-      X.At aq xb (CpQ b v (i + 16) (AqP b sp w N (i + 16))) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      X.At aq xb (CpQ b v (i + 16) (AqP b sp w N (i + 16))) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have h64 := C.n64 hX
   have h64' : N - rest 16 N < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.sub_le _ _) h64
   obtain ⟨hgs, -, -, -, hw, ⟨h228, h229⟩, G⟩ := hA.p
@@ -177,17 +177,17 @@ theorem av_step (hX : X.Ok) (C : Cp X b sp N v xb) (hs : Str X sp N) (hi : i + 1
 
 /-- **The cursors from 1175 to 1251.** -/
 theorem av_walk (hX : X.Ok) (C : Cp X b sp N v xb) (hs : Str X sp N)
-    (kB : ∀ g' st', X.At bj xb (CpQ b v N (BjP b w)) g' st' → Eventually (Host.step) R st') :
+    (kB : ∀ g' st', X.At bj xb (CpQ b v N (BjP b w)) g' st' → Eventually (step1 Host.exe) R st') :
     ∀ (u i : Nat) (g : Nat → BitVec 64) (st : MachineState), i + 16 * (u + 1) = N - rest 16 N →
-      X.At av xb (CpQ b v i (AvP b sp w N i)) g st → Eventually (Host.step) R st := by
+      X.At av xb (CpQ b v i (AvP b sp w N i)) g st → Eventually (step1 Host.exe) R st := by
   have hr := rest16_spec C.pos
   have hr4 := rest4_spec C.pos
   have hr' : 1 ≤ rest 16 N ∧ rest 16 N ≤ 16 ∧ rest 16 N ≤ N := ⟨hr.1, hr.2.1, hr.2.2.1⟩
   have last : ∀ i, i + 16 = N - rest 16 N → ∀ g' st', X.At ao xb (CpQ b v (i + 16) (AoP b sp w (i + 16))) g' st' →
-      Eventually (Host.step) R st' := fun i hi g' st' hA ↦
+      Eventually (step1 Host.exe) R st' := fun i hi g' st' hA ↦
     ao_walk hX C hs kB (N - (i + 16) - 1) (i + 16) g' st' (by omega) hA
   have four : ∀ i, i + 16 = N - rest 16 N → 4 < rest 16 N → ∀ g' st',
-      X.At aq xb (CpQ b v (i + 16) (AqP b sp w N (i + 16))) g' st' → Eventually (Host.step) R st' :=
+      X.At aq xb (CpQ b v (i + 16) (AqP b sp w N (i + 16))) g' st' → Eventually (step1 Host.exe) R st' :=
     fun i hi h4 g' st' hA ↦ aq_walk hX C hs kB ((N - rest 4 N - (i + 16)) / 4 - 1) (i + 16) g' st' (by omega) hA
   intro u
   induction u with
@@ -207,8 +207,8 @@ theorem am_rdi : wAm.S0.reg .rdi = some (.lit 8) := by
 /-- **`start_of(run).cursors`** from `malloc`'s return (1150) to 1251; the run stops without a block. -/
 theorem copy_walk (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hs : Str X sp N)
     (C : g 227 ≠ 0#64 → Cp X (g 227) sp N v xb) (hA : X.At am xb (fun g _ ↦ g 317 = w) g st)
-    (kB : g 227 ≠ 0#64 → ∀ g' st', X.At bj xb (CpQ (g 227) v N (BjP (g 227) w)) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (kB : g 227 ≠ 0#64 → ∀ g' st', X.At bj xb (CpQ (g 227) v N (BjP (g 227) w)) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hA' := At2.withRet hA free_Am 4923
   obtain ⟨hgs, -, -, hw⟩ := hA.p
   have hsp : g 223 = sp := (hgs 223 rfl).trans hs.ptr

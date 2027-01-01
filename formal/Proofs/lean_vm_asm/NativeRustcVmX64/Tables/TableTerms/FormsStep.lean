@@ -69,8 +69,8 @@ theorem weight_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0
       ((forms.getD i #[]).getD 1 #[] |>.evaluate xs)
       ((forms.getD i #[]).getD 2 #[] |>.evaluate xs) d)
     (cont : ∀ d', Weighted a m0 i acc xs s' (summand m0 i (forms.getD i #[]) xs) d' →
-      Eventually (Host.step) (Goal a s heights forms m0) ⟨d', Host.addrOf (k + b9Offset)⟩) :
-    Eventually (Host.step) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b7Offset)⟩ := by
+      Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d', Host.addrOf (k + b9Offset)⟩) :
+    Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b7Offset)⟩ := by
   let ra7 := (Host.addrOf (k + b7Offset + b7.length)).toBitVec
   let e7 := E m0 d [] ra7
   have wf7 : e7.WF := wf_nil h H.bd.fr.kept

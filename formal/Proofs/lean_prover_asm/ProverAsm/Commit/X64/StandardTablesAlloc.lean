@@ -94,7 +94,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
 theorem alloc3_ok {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0)
     {Sc : Nat} (hmal : MallocTo rt rt' F Sc (6144 * dim))
     (hSc : 6648 + Sc ≤ S) {st : MachineState} (h : AtB47 k rt S σ0 dim m0 σ B P st) :
-    Eventually (Host.step) (fun s => (∃ σ' T, AtB49 k rt' S σ0 dim m0 σ' B P T s) ∨
+    Eventually (step1 Host.exe) (fun s => (∃ σ' T, AtB49 k rt' S σ0 dim m0 σ' B P T s) ∨
       (AtStop s ∧ F ∧ AllocStop s)) st := by
   have hl := c.dim_le
   have hr := c.rsp

@@ -51,7 +51,7 @@ theorem mid_update {lbl : Label} (hupdate : Spec (Kraken.Labels.label! lbl) Upda
     (hdz : (d.toNat + len + 1264 ≤ (rspOf m0).toNat ∨ (rspOf m0).toNat + 8 ≤ d.toNat) ∨
       ((fr m0).toNat + 8 ≤ d.toNat ∧ d.toNat + len ≤ (fr m0).toNat + 200))
     (hdata : bytesOf m.dmem d len = D) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => st.pc = Host.addrOf (k + off') ∧ Mid m0 z cur (a ++ D) st.data)
       ⟨m, Host.addrOf (k + off)⟩ := by
   have g := geo_of hpre
@@ -76,7 +76,7 @@ theorem u2_spec (hp : Placed code k)
     (hupdate : Spec (Kraken.Labels.label! NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
     {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat} {cur a : List UInt8}
     (hmid : Mid m0 z cur a m) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => st.pc = Host.addrOf (k + b3Offset) ∧ Mid m0 z cur (a ++ seedOf m0) st.data)
       ⟨m, Host.addrOf (k + b2Offset)⟩ := by
   have g := geo_of hpre
@@ -98,7 +98,7 @@ theorem u3_spec (hp : Placed code k)
     (hupdate : Spec (Kraken.Labels.label! NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
     {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat} {cur a : List UInt8}
     (hmid : Mid m0 z cur a m) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => st.pc = Host.addrOf (k + b4Offset) ∧
         Mid m0 z cur (a ++ levelAdrs (keyOf m0) z) st.data)
       ⟨m, Host.addrOf (k + b3Offset)⟩ := by
@@ -122,7 +122,7 @@ theorem u4_spec (hp : Placed code k)
     (hupdate : Spec (Kraken.Labels.label! NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
     {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat} {cur a : List UInt8}
     (hmid : Mid m0 z cur a m) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => st.pc = Host.addrOf (k + b5Offset) ∧
         Mid m0 z cur (a ++ childrenOf (keyOf m0) cur (sibOf m0 z) z) st.data)
       ⟨m, Host.addrOf (k + b4Offset)⟩ := by

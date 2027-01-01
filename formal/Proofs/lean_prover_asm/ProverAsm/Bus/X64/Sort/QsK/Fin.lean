@@ -238,7 +238,7 @@ def Back (s : Shape) (Le : T → T → Prop) (rt : Runtime) (S L : Nat) (σ : Rt
 theorem fe_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
     (hp : Placed C.code k) {zero : Bool}
     (hA : AtK s k S σ xs m0 (fnC s true zero) (PFn C rt S L σ xs m0 true zero) g st) :
-    Eventually (Host.step) (Back s C.Le rt S L σ xs m0 k (g 21).toNat) st := by
+    Eventually (step1 Host.exe) (Back s C.Le rt S L σ xs m0 k (g 21).toNat) st := by
   obtain ⟨σc, pre, p, ys, M', kk, hP, hMp, hsplit, e30, hkl, hz⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wFe zero
   set A := fnC s true zero with hAdef
@@ -424,7 +424,7 @@ theorem fs_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
     (hp : Placed C.code k) {L' : Nat} (hL' : L - 1 ≤ L')
     (hq : 0 < L → QuicksortSpec C.lQ rt S' PairAt 16 C.Le L')
     {zero : Bool} (hA : AtK s k S σ xs m0 (fnC s false zero) (PFn C rt S L σ xs m0 false zero) g st) :
-    Eventually (Host.step) (fun st' => (∃ g', AtK s k S σ xs m0 (rq s)
+    Eventually (step1 Host.exe) (fun st' => (∃ g', AtK s k S σ xs m0 (rq s)
       (PRq C.Le rt S L σ xs m0 (g 21).toNat) g' st') ∨ AtStop st') st := by
   have hS : s.F ≤ S := by omega
   obtain ⟨σc, pre, p, ys, M', kk, hP, hMp, hsplit, e30, hkl, hz⟩ := hA.p
@@ -641,7 +641,7 @@ variable [Host] {rt : Runtime} {S L k : Nat} {σ : RtState} {xs : List T} {m0 : 
 sort. -/
 theorem rq_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
     (hp : Placed C.code k) {n0 : Nat} (hA : AtK s k S σ xs m0 (rq s) (PRq C.Le rt S L σ xs m0 n0) g st) :
-    Eventually (Host.step) (Back s C.Le rt S L σ xs m0 k n0) st := by
+    Eventually (step1 Host.exe) (Back s C.Le rt S L σ xs m0 k n0) st := by
   obtain ⟨hdf, ⟨hL0, hL1, hL2⟩, σc, pre, cur, hrt, hv, hperm, hdone, hpre0, e41, e42, e43, hlt⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wRq
   set E := (rq s).envAt k g st.data with hE

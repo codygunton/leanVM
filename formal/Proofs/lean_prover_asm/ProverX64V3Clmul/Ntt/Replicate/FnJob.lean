@@ -291,7 +291,7 @@ theorem repl_dispatch (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Replicate
     (hcell : ∀ i < 8, ¬ InRange c.dst c.winBytes (cell + BitVec.ofNat 64 i) ∧ ¬ replR env c (cell + BitVec.ofNat 64 i))
     (hJ : ∀ stk mem, JobOk (dispOf rt (replStack Smc) T tbs off (replJob env c) cell σ lines 0 m slot priv stop stk mem)
       (replJ env c) (fun _ ↦ replR env c) (regionsW (taskReg c) (ntask c))) :
-    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd (replStack Smc) T (replJob env c) 0 (regionsEff (task c B) (ntask c))
           (LateFree σ wp T tbs) rt σ tbs off
         lines m { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by

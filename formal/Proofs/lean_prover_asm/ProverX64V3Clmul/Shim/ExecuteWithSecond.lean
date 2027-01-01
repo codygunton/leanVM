@@ -47,7 +47,7 @@ theorem AtSecondOnce.rest {σ1 : RtState} {H1 : BitVec 64 → Prop} {st1 : Machi
     (hS : frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) :
     ∃ ks, R program true (.ok none) ks ∧ ExecuteOncePre V Z σz mz PR rt Sc σ1 H1 x program bl false st1.data ∧
       ∀ st2 : MachineState, st2.pc = retOf st1.data → rspOf st2.data = rspOf st1.data + 8#64 → ExecuteOncePost V R XR rt Sc σ1 H1 program false st1.data st2.data →
-        Eventually (Host.step) (Done V C XR rt S σ0 H0 x program m0) st2 := by
+        Eventually (step1 Host.exe) (Done V C XR rt S σ0 H0 x program m0) st2 := by
   obtain ⟨ks, h1, -, -, h2, h3⟩ := h
   exact ⟨ks, h1, h2, fun st2 a b c ↦ (h3 st2 a b c).elim fun _ hA ↦ after2_step hp hrun hS H hA⟩
 

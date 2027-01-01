@@ -144,7 +144,7 @@ theorem set_push (hpl : Placed ExecuteMem.code k) (hP : PostSt c s L m0 s' m)
     {o : Nat} {kv : E} (hins : OpIns (.set o kv) (ProverAsm.Model.Trace.insAt c.prog s.r.pc))
     (hcs : [(reg m .r14).toNat % 2 ^ 32] = rowCounts (emitOf c.prog s.mem s.r (.set o kv)) (esCnt s.es))
     (hbr : (s.r.bytecodeCount s.r.pc - 1) % 2 ^ 32 = esBc s.es s.r.pc) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       PushPost c k s L m0 (emitOf c.prog s.mem s.r (.set o kv)) s'.mem st ∨ AllocAbort st)
       ⟨m, Host.addrOf (k + 3976)⟩ := by
   set e := emitOf c.prog s.mem s.r (.set o kv) with he

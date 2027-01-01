@@ -66,7 +66,7 @@ theorem cold_setup_pin {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKe
     (h16 : 8 ≤ c.toCtx.S + WalkMem.walkFrame)
     (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt d (c.toCtx.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = c.toCtx.R) (hdf : st.data.df = false) (hmem : st.data.dmem = d) :
-    Eventually (Host.step) (fun st' ↦ ColdStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ ColdStop st' ∨
       (st'.pc = Host.addrOf (k + 2028) ∧ reg st'.data .rsp = c.toCtx.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         (∀ o < 2448, st'.data.dmem.get? (c.toCtx.R + BitVec.ofNat 64 o) = d.get? (c.toCtx.R + BitVec.ofNat 64 o)) ∧
         ∃ σ' p wp, PoolHome c.toCtx (coldPlace σ' tb p wp off Sd) σ' (coldLines line) st'.data.dmem ∧ σ'.tls 0 = tb ∧

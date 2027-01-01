@@ -160,7 +160,7 @@ theorem Ret.post (h : Ret c σ bl eb tb st)
 theorem ret_run (hp : Placed code c.k) (hL : Layout c)
     (ht0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (h : Ret c σ bl eb tb st) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf c.m0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf c.m0 ∧
       rspOf st'.data = rspOf c.m0 + 8#64 ∧ SegRunPost c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads
         c.x0 c.es0 c.bl0 c.m0 st'.data) st := by
   have hb := h.base

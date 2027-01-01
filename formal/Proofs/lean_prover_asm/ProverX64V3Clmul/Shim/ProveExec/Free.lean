@@ -302,8 +302,8 @@ theorem HI.run (hp : Placed (pe.take 69) k) (I : HI rt S σ a B ea m0 mp d st) {
     (hpc : st.pc = Host.addrOf (k + n0))
     (cont : ∀ st', HI rt S σ a B ea m0 mp d st' → Match env S' st'.data →
       (∀ r ∈ rs, st'.data.regs.get64 r = st.data.regs.get64 r) → PcOk env x (Host.addrOf (k + (n0 + n))) st' →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hl := pe_len
   refine hm.df_then (exec_at (R := fun st' ↦ Match env S' st'.data ∧
       PcOk env x (Host.addrOf (k + n0 + (sl pe n0 n).length)) st') (head_in hp (by omega) hn') hx hwf
@@ -324,8 +324,8 @@ theorem HI.free (hp : Placed (pe.take 69) k) (hSf : Sf ≤ S) (hfree : FreeSpec 
     (hdv : ∀ ret, dv.eval (FE hF m0 st.data rest ret) = b.1) (hpc : st.pc = Host.addrOf (k + n0))
     (hpb : d ++ [b] <+: a.all B m0.dmem ea)
     (cont : ∀ st', HI rt S σ a B ea m0 mp (d ++ [b]) st' → st'.pc = Host.addrOf (k + (n0 + n)) →
-      (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hl := pe_len
   refine I.tail.call V P hSf hfree (head_in hp (by omega) hn') hx (hwf _) rfl (hm _) rfl rfl hret.1 hret.2.1
     hret.2.2 hrdi (hdv _) hpc (r := []) hpb fun st' T' hpc' hsv hloc ↦ cont st'
@@ -358,8 +358,8 @@ theorem lane_step (hp : Placed (pe.take 69) k) (hSf : Sf ≤ S) (hfree : FreeSpe
     (I : HI rt S σ a B ea m0 mp [] st) (hcx : st.data.regs.get64 .rcx = v) (h14 : st.data.regs.get64 .r14 = ea)
     (hc : a.lanesCap ≠ 0) (hpc : st.pc = Host.addrOf (k + 25)) {R : MachineState → Prop}
     (cont : ∀ st', HI rt S σ a B ea m0 mp a.lane st' → st'.data.regs.get64 .r14 = ea →
-      st'.pc = Host.addrOf (k + 28) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      st'.pc = Host.addrOf (k + 28) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨S', x, hx, rfl, hret, hrdi⟩ := xLane
   have hl : a.lane = [(a.lanesBuf, 200 * a.lanesCap)] := ite_eq_right hc
   have hpb := pfx_pages (B := B) (m0 := m0) (ea := ea) (Nat.zero_le a.np)
@@ -375,11 +375,11 @@ include V P H in
 /-- **The pages' loop** (`36`), at page `i`. -/
 theorem page_loop (hp : Placed (pe.take 69) k) (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf) {R : MachineState → Prop}
     (cont : ∀ st', HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg a.np) st' → st'.data.regs.get64 .rbx = a.pagesBuf →
-      st'.pc = Host.addrOf (k + 42) → Eventually (Host.step) R st') :
+      st'.pc = Host.addrOf (k + 42) → Eventually (step1 Host.exe) R st') :
     ∀ n i st, a.np - i = n → i < a.np → HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg i) st →
       st.data.regs.get64 .rbx = a.pagesBuf → st.data.regs.get64 .r12 = BitVec.ofNat 64 i →
       st.data.regs.get64 .r13 = (Kraken.label! "free").toBitVec → st.data.regs.get64 .r14 = BitVec.ofNat 64 a.np →
-      st.pc = Host.addrOf (k + 36) → Eventually (Host.step) R st := by
+      st.pc = Host.addrOf (k + 36) → Eventually (step1 Host.exe) R st := by
   have hnp : a.np < 2 ^ 64 := by rw [← H.at_.np]; exact LibcWitness.wordOf_lt _ _
   have hle := H.at_.le
   intro n
@@ -454,8 +454,8 @@ theorem pages_step (hp : Placed (pe.take 69) k) (hSf : Sf ≤ S) (hfree : FreeSp
     (I : HI rt S σ a B ea m0 mp a.lane st) (h14 : st.data.regs.get64 .r14 = ea) (hpc : st.pc = Host.addrOf (k + 28))
     {R : MachineState → Prop}
     (cont : ∀ st', HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg a.np) st' → st'.data.regs.get64 .rbx = a.pagesBuf →
-      st'.pc = Host.addrOf (k + 42) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      st'.pc = Host.addrOf (k + 42) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hnp : a.np < 2 ^ 64 := by rw [← H.at_.np]; exact LibcWitness.wordOf_lt _ _
   obtain ⟨S1, x1, hx1, rfl, hmem1, hs1, hbx1, h141⟩ := xPages
   have hm := I.match_o V P H 0 (r := [(.r14, .ptr 1 0)]) ⟨h14.trans (BitVec.add_zero _).symm, trivial⟩
@@ -490,8 +490,8 @@ theorem buf_step (hp : Placed (pe.take 69) k) (hSf : Sf ≤ S) (hfree : FreeSpec
     (I : HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg a.np) st) (hbx : st.data.regs.get64 .rbx = a.pagesBuf)
     (hpc : st.pc = Host.addrOf (k + 42)) {R : MachineState → Prop}
     (cont : ∀ st', HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg a.np ++ a.buf) st' → st'.data.regs.get64 .r14 = ea →
-      st'.pc = Host.addrOf (k + 48) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      st'.pc = Host.addrOf (k + 48) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hcap : a.pagesCap < 2 ^ 64 := by rw [← H.at_.pagesCap]; exact LibcWitness.wordOf_lt _ _
   obtain ⟨S1, x1, hx1, rfl, hmem1, hs1, h141⟩ := xBuf
   have hl0 : (oEnv m0 st.data ea 0).load 1 0 8 = BitVec.ofNat 64 a.pagesCap := by
@@ -521,8 +521,8 @@ theorem reads_step (hp : Placed (pe.take 69) k) (hSf : Sf ≤ S) (hfree : FreeSp
     (I : HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg a.np ++ a.buf) st) (h14 : st.data.regs.get64 .r14 = ea)
     (hpc : st.pc = Host.addrOf (k + 48)) {R : MachineState → Prop}
     (cont : ∀ st', HI rt S σ a B ea m0 mp (a.lane ++ ups a.pg a.np ++ a.buf ++ a.urFreed) st' →
-      st'.data.regs.get64 .r14 = ea → st'.pc = Host.addrOf (k + 56) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      st'.data.regs.get64 .r14 = ea → st'.pc = Host.addrOf (k + 56) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hlen : a.urLen < 2 ^ 64 := by rw [← H.at_.urLen]; exact LibcWitness.wordOf_lt _ _
   have hcap : a.urCap < 2 ^ 64 := by rw [← H.at_.urCap]; exact LibcWitness.wordOf_lt _ _
   have l11 := head_label hp (by decide) pe_labels.2.2.2.2.2.2.1

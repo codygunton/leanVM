@@ -36,7 +36,7 @@ def BodyOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     reg st.data .r14 = BitVec.ofNat 64 (s.r.fp + a) →
     reg st.data .r13 = BitVec.ofNat 64 (s.r.fp + b) →
     reg st.data .r8 = BitVec.ofNat 64 (s.r.fp + cc) →
-    Eventually (Host.step) (OpPost c k s L (arithOp isXor a b cc) m) st
+    Eventually (step1 Host.exe) (OpPost c k s L (arithOp isXor a b cc) m) st
 
 /-- The shared handler, from `OpPre` of `arithOp isXor a b cc`. -/
 theorem arith_ok {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : BodyOk K rt S)
@@ -44,7 +44,7 @@ theorem arith_ok {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : BodyOk K rt S)
     {c : Ctx} {s : LS} {L : Nat} {isXor : Bool} {a b cc : Nat} {m : MachineData}
     (hK : c.K = K) (hrt : c.rt = rt) (hSS : c.S = S)
     (hpre : OpPre c s L (arithOp isXor a b cc) m) :
-    Eventually (Host.step) (OpPost c k s L (arithOp isXor a b cc) m)
+    Eventually (step1 Host.exe) (OpPost c k s L (arithOp isXor a b cc) m)
       ⟨m, Host.addrOf (k + 3290)⟩ := by
   subst hrt hSS
   have hf : opsFields m.dmem (c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc)) a b cc := by

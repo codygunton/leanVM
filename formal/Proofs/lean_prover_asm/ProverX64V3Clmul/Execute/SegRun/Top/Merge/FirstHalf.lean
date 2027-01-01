@@ -102,7 +102,7 @@ def MergeWrites [ObPin] [Host] (c : Ctx) : Prop :=
   ∀ {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat} {es' : List ProverAsm.Model.Trace.Emit}
     {bl own ab : List Region} {σ : RtState} {tb : Option GPowHdr} {st : MachineState},
     j < segmentCount n c.threads → HeadBy s → MidAt c s t yp p n j es' bl own ab σ tb st →
-    Eventually (Host.step) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
       ∃ bl' own' σ' tb', own' ⊆ own ∧ OutDone c s t yp p n j es' bl' own' σ' tb' st') st
 
 end
@@ -126,7 +126,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.SiteIn.lines {lv : List Regio
 
 /-- **One output's merge up to its writes.** -/
 theorem mergeHead_mid [ObPin] (C : Callees c) (hM : MergeHead c s t yp p n j es' bl own σ tb st) :
-    Eventually (Host.step) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
       ∃ bl' ab σ' tb', MidAt c s t yp p n j es' bl' own ab σ' tb' st') st := by
   have hp := C.code
   have hL := C.layout
@@ -139,7 +139,7 @@ theorem mergeHead_mid [ObPin] (C : Callees c) (hM : MergeHead c s t yp p n j es'
       ∃ bl' ab σ' tb', MidAt c s t yp p n j es' bl' own ab σ' tb' st' := fun h ↦
     .inl (h.imp .inl fun ⟨own', σ', _, h⟩ ↦ ⟨bl, own', σ', _, h⟩)
   have kA : ∀ (σ1 : RtState) (ab : List Region) (st' : MachineState),
-      FailA c s t yp p n j es' bl own ab σ1 tb st' → Eventually (Host.step) _ st' := fun σ1 ab st' h ↦
+      FailA c s t yp p n j es' bl own ab σ1 tb st' → Eventually (step1 Host.exe) _ st' := fun σ1 ab st' h ↦
     (h.next hp hL C.free C.drop).mono fun _ ↦ fin
   refine mergeHead_toSeeds hp hL C.alloc C.free C.bcmp hM hlo hlines
     (fun _ h ↦ stop h) kA
@@ -159,7 +159,7 @@ theorem mergeHead_mid [ObPin] (C : Callees c) (hM : MergeHead c s t yp p n j es'
 theorem merge_loop [ObPin] (C : Callees c) (hW : MergeWrites c) (hcb : HeadBy s) : ∀ (k j : Nat) {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState}, j + k = segmentCount n c.threads → 0 < k →
     MergeHead c s t yp p n j es' bl own σ tb st →
-    Eventually (Host.step) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
       ∃ bl' own' σ' tb', own' ⊆ own ∧ AtFin c s t yp p n es' bl' own' σ' tb' st' ∧
         SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
           (∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) ∧
@@ -185,7 +185,7 @@ theorem ran_atFin [ObPin] (C : Callees c) (hW : MergeWrites c) (h : AtRan c s t 
     (hpin : ∀ ob, WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat → ObPin.holds ob)
     (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
     (hln : ObPin.links → ExecOnce.LinksStatic st.data.dmem c.ma) :
-    Eventually (Host.step) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
       ∃ bl' own' σ' tb', own' ⊆ own ∧ AtFin c s t yp p n es' bl' own' σ' tb' st' ∧
         SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
           (∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) ∧

@@ -58,7 +58,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List (Na
 /-- **The inner loop's copy**: the hole one place left; the insert at `0`, or the compare. -/
 theorem i_step (hp : Placed code k) (hpre : Pre rt S σ xs m0)
     (hA : At2 k m0 0 (Out S m0) (Hs m0 xs.length) InsUU.i (PI rt σ xs m0) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 0 (Out S m0) (Hs m0 xs.length) t (PT rt σ xs m0) g' st' ∧ g' 20 = g 20) ∨
       ∃ g', At2 k m0 0 (Out S m0) (Hs m0 xs.length) InsUU.k (PK rt σ xs m0) g' st' ∧
         g' 20 = g 20 ∧ g' 24 = g 24) st := by
@@ -184,7 +184,7 @@ theorem i_step (hp : Placed code k) (hpre : Pre rt S σ xs m0)
 /-- **The inner compare**: `tmp` below `v[h - 1]`, the next copy; else the insert at `h`. -/
 theorem k_step (hp : Placed code k) (hpre : Pre rt S σ xs m0)
     (hA : At2 k m0 0 (Out S m0) (Hs m0 xs.length) InsUU.k (PK rt σ xs m0) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 0 (Out S m0) (Hs m0 xs.length) InsUU.i (PI rt σ xs m0) g' st' ∧
         g' 20 = g 20 ∧ (g' 24).toNat + 16 = (g 24).toNat) ∨
       ∃ g', At2 k m0 0 (Out S m0) (Hs m0 xs.length) t (PT rt σ xs m0) g' st' ∧ g' 20 = g 20) st := by

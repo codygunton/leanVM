@@ -71,7 +71,7 @@ theorem hb19 (hp : Placed code k) :
 /-- **The epilogue** (`b19b`). -/
 theorem epi (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b19Offset + b19a.length)) (hfr : Fr m0 st.data)
-    (hv : Res m0 st.data.dmem) : Eventually (Host.step) (Post m0) st := by
+    (hv : Res m0 st.data.dmem) : Eventually (step1 Host.exe) (Post m0) st := by
   obtain ⟨hS, hout, _⟩ := hpre
   obtain ⟨hF, -, -, -⟩ := stack_le
   have hwf := hfr.wf (vars := fun _ ↦ 0) (ret := 0) hS hF
@@ -85,7 +85,7 @@ theorem epi (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0)
 theorem finish_done (hp : Placed code k) (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b18Offset)) (hD : Done m0 st.data) :
-    Eventually (Host.step) (Post m0) st := by
+    Eventually (step1 Host.exe) (Post m0) st := by
   have hpre' := hpre
   obtain ⟨hS, hout, hgot⟩ := hpre'
   obtain ⟨hF, -, -, -⟩ := stack_le

@@ -507,7 +507,7 @@ theorem EndAt.toReturnReady {M : BitVec 64 → Prop} {k Sd : Nat} (E : EndAt rt 
     (t : TraceEnd S σ' T pool wp (tb + addrOf workerIdDtpoffLabel) sc a w.q.toList bs m m1) (F : WarmStartAt cold rt₀ S σ tb tlsOff prog img steps a T₀ pool₀ wp₀ sc0 m) (htb : sc.tbs 0 = tb)
     (hK : RetainedAt σ M m σ' tb tlsOff T pool wp sc m1) (hY : StaysAt S σ M tb (buildFreed a m) m σ' T pool wp sc m1)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hdrop : DropTraceSpecNoStop rt Sd) (hSd : Sd + 8 ≤ S) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σd,
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σd,
       σd.live = bs.foldl List.erase σ'.live ∧ EndAt rt S σ σd T pool wp tb tlsOff sc a w Q iv pi p hold [] m st.data ∧
       witnessBlocks st.data.dmem (proveBuildLoc.witness m) = witnessBlocks m1.dmem (proveBuildLoc.witness m) ∧
       layoutBlocks a.layout st.data.dmem (frameAt st.data 1896) = layoutBlocks a.layout m1.dmem (frameAt m1 1896) ∧
@@ -566,7 +566,7 @@ def RetainedCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 
     Regions σb stop.data S ((proveBuildLoc.trace m, 224) :: freed) ∧
     RetainedAt σ M m σb tb tlsOff T pool wp sc stop.data ∧
     (∀ q, FixedByte q → stop.data.dmem.get? q = m.dmem.get? q) ∧ StaysAt S σ M tb (buildFreed a m) m σb T pool wp sc stop.data ∧
-    Eventually (Host.step) (fun ret ↦
+    Eventually (step1 Host.exe) (fun ret ↦
       ret.pc = Host.addrOf (k + 2658) ∧ ∃ σd, σd.live = freed.foldl List.erase σb.live ∧
         PacketAt rt S σd tb tlsOff x pi a hold [] m cut T pool wp sc w ret.data ∧
         WitnessKept a w ret.data ∧
@@ -582,9 +582,9 @@ def RetainedCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 
 def RetainedCutsOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
   BuildStopOf Ep rt k tb tlsOff m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m cut.data ∧
-    Eventually (Host.step) (fun joined ↦ BuildStopOf Ep rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
+    Eventually (step1 Host.exe) (fun joined ↦ BuildStopOf Ep rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
       ProverAsm.Statement.Commit.KsAt joined.data.dmem (stateBase cut.data) (keccakInputsOf a.blocks (shape a).n).toList ∧
-      Eventually (Host.step) (fun stop ↦ BuildStopOf Ep rt k tb tlsOff m stop ∨
+      Eventually (step1 Host.exe) (fun stop ↦ BuildStopOf Ep rt k tb tlsOff m stop ∨
         (stop.pc = Host.addrOf (k + 2656) ∧ RetainedCut rt S k σ M tb tlsOff x pi hold a m cut.data stop)) joined)) cut)
 
 /-- **`RetainedCutsOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
@@ -668,7 +668,7 @@ private theorem retained_warm {Ep : MachineState → Prop} (K : RunCode k) (F : 
       [(proveBuildLoc.program m + 184#64, 32), (pi, 48)])))
     (n6 : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), b ∉ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56))
     (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem) (hS : MemSafe proveImageAll σ M) :
-    Eventually (Host.step) (RetainedCutsOf Ep rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
+    Eventually (step1 Host.exe) (RetainedCutsOf Ep rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
   have htb := W.tbs
   obtain ⟨kt, kj, kR, kL, kn, kc, km, kr, kf, kb, kl, hcb, hcs⟩ := K.build
   obtain ⟨ka, hka⟩ := K.alloc
@@ -720,7 +720,7 @@ at 118. -/
 theorem packets_retained {Ep : MachineState → Prop} (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem)
     (hS : MemSafe proveImageAll σ M) (hu : ¬ (PoolUninit m.dmem ∧ ∃ T, 2 ≤ T ∧ TopologyAt T m.dmem)) :
-    Eventually (Host.step) (RetainedCutsOf Ep rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
+    Eventually (step1 Host.exe) (RetainedCutsOf Ep rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
   have n1 := R.window.warm_reads F
   have n2 := R.window.tables_reads F
   have n3 := R.window.layout_taken F

@@ -186,7 +186,7 @@ abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (st : Ma
 theorem fail_spec (hp : Placed code k) (h : VerifyGkrPre a s0 m0) {d : MachineData}
     (fr : Fr m0 128 verifyGkrStack slots (outs m0) 8 d) (hr : Regs m0 d)
     (hrun : (verifyGkrGrandProducts (reg m0 .rdx).toNat).run s0 = none) :
-    Eventually (Host.step) (Goal a s0 m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyGkrGrandProducts.b7Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyGkrGrandProducts.b7Offset)⟩ := by
   have hwf := wf_o h fr.frame.kept 0
   have hm : Match (frameEnv m0 d 128 [(reg m0 .rdi, 32)] (fun _ ↦ 0) 0) oS d :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨fr.frame.rsp_eval, known_ptr rfl hr.rbx, trivial⟩
@@ -236,7 +236,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyGkrPre a s0 m0) {d : MachineDa
       GkrStateWAt d.dmem (reg m0 .rcx) g')
     (hrun : (verifyGkrGrandProducts (reg m0 .rdx).toNat).run s0 =
       rL.bind fun z ↦ some ((y, z.1.point, z.1.values), z.2)) :
-    Eventually (Host.step) (Goal a s0 m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyGkrGrandProducts.b5Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyGkrGrandProducts.b5Offset)⟩ := by
   have hwf := wf_0 h fr.frame.kept 0
   refine exec_then (infix_of b5_in_code (by simp [b5]) hp) exit_b5 hwf nofun
     (match_head fr rfl 0) fun st5 hm5 hpc5 ↦ ?_
@@ -345,8 +345,8 @@ theorem rs_call (h : VerifyGkrPre a s0 m0)
         NativeRustcVm.InRange (stackBelow st.data readScalarStack) readScalarStack q ∨
         NativeRustcVm.InRange (off (stackBelow m0 128) 64) 32 q ∨
         NativeRustcVm.InRange (reg m0 .rsi) tstateBytes q) →
-      Eventually (Host.step) R ⟨m2, next⟩) :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R ⟨m2, next⟩) :
+    Eventually (step1 Host.exe) R st := by
   have c := ctx h
   have hat : At m0 128 st.data := fr.at_ c (by omega) (outs_not_rc h)
   refine fr.call (c := 0) (Nc := readScalarStack) (lo := 64) (len := 32)
@@ -419,7 +419,7 @@ private theorem layer_spec (hp : Placed code k) (h : VerifyGkrPre a s0 m0)
     (hrun : (verifyGkrGrandProducts (reg m0 .rdx).toNat).run s0 =
       ((gkrLayers (reg m0 .rdx).toNat ⟨#[sh, sh, cnt], #[]⟩).run s2).bind
         fun z ↦ some ((cnt, z.1.point, z.1.values), z.2)) :
-    Eventually (Host.step) (Goal a s0 m0) ⟨d, Host.addrOf (k + b4Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + b4Offset)⟩ := by
   have c := ctx h
   have hS := h.1
   set fb := stackBelow m0 128 with hfb

@@ -59,7 +59,7 @@ variable [Host]
 codeword, or reaches `b7` with the codeword. -/
 @[expose] def EncodeExit : Prop :=
   ∀ r : Run, Placed Sphincs.WotsLeaf.code r.k → Callees → r.Pre →
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (Sphincs.encode r.seed r.key r.msg r.counter = none ∧ r.Done [0] st) ∨
         ∃ x, Sphincs.encode r.seed r.key r.msg r.counter = some x ∧ x.length = 40 ∧
           st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b7Offset) ∧

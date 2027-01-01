@@ -466,7 +466,7 @@ theorem At2.call (hA : At2 k m0 fsz Out H A P g st rel) {st1 : MachineState}
         InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
           H' (gC σ res resM (A.envAt k g st.data) st2.data) a ∨ Out a ∨ Unm m0 a) ∧
       P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 rel) st1 :=
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 rel) st1 :=
   call_leaf hpc hspec hPc fun _ hpc2 hsp2 hq =>
     .done _ (At2.call_result hA hm hi hok hpc2 hsp2 hq hB)
 
@@ -503,7 +503,7 @@ theorem At2.callAt (hA : At2 k m0 fsz Out H A P g st rel) {st1 : MachineState}
         InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
           H' (gC σ res resM (A.envAt k g st.data) st2.data) a ∨ Out a ∨ Unm m0 a) ∧
       P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 rel) st1 :=
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 rel) st1 :=
   callAt_leaf hpc ht hspec hPc fun _ hpc2 hsp2 hq =>
     .done _ (At2.call_result hA hm hi hok hpc2 hsp2 hq hB)
 
@@ -513,7 +513,7 @@ theorem At2.callS {Stp : MachineState → Prop} (hA : At2 k m0 fsz Out H A P g s
     (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
     {Qc : MachineData → MachineData → Prop}
     {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
-    (hspec : ∀ m, Pc m → Eventually (Host.step) (fun st ↦
+    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st)
       ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data)
     (hi : B.i = i) {σ : List (Nat × Sym)}
@@ -539,7 +539,7 @@ theorem At2.callS {Stp : MachineState → Prop} (hA : At2 k m0 fsz Out H A P g s
         InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
           H' (gC σ res resM (A.envAt k g st.data) st2.data) a ∨ Out a ∨ Unm m0 a) ∧
       P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 rel ∨ Stp st2) st1 :=
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 rel ∨ Stp st2) st1 :=
   call_leafS hpc hspec hPc (fun _ hpc2 hsp2 hq =>
     .done _ (.inl (At2.call_result hA hm hi hok hpc2 hsp2 hq hB))) fun _ h => .done _ (.inr h)
 

@@ -48,7 +48,7 @@ variable [Host]
 else the digits copied to `72`, the chains' registers, and the jump to `b12`. -/
 theorem sum_spec (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {m : MachineData}
     (hA : AtDigits r 40 m) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (codeword r.digest = none ∧ r.Done false st) ∨
         ∃ x, codeword r.digest = some x ∧ st.pc = r.pc b12Offset ∧ r.AtChains x st.data)
       ⟨m, r.pc b8Offset⟩ := by

@@ -94,8 +94,8 @@ theorem push_step (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
         { s with mem := { s.mem with unwrittenReads := s.mem.unwrittenReads.push a } } st'.data →
       (∀ p, InRange (c.R - 8#64) frameBytes p → st'.data.dmem.get? p = st.data.dmem.get? p) →
       (∀ r ∈ [Reg64.rbx, .rbp, .r13, .r14, .r15], reg st'.data r = reg st.data r) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨m, pc⟩ := st
   simp only at hpc P hlen h14 cont
   subst hpc
@@ -311,10 +311,10 @@ theorem prefix_read (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.r
     (hbaby : BabyBlocksPos) {s : LS} {st : MachineState} (h : AtRead c s0 L m0 o1 o3 mode s st.data)
     (hpc : st.pc = Host.addrOf (k + 3410)) (hcnt : (s.mem.cells (a1Of s0 o1)).count + 1 < 2 ^ 32)
     (hsz : s.mem.unwrittenReads.size < 2 ^ 59)
-    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
+    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
     (hptr : ∀ st : MachineState, st.pc = Host.addrOf (k + 3451) → ∀ s,
-      AtPtr c s0 L m0 o1 o3 mode s st.data → Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+      AtPtr c s0 L m0 o1 o3 mode s st.data → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨m, pc⟩ := st
   simp only at hpc h
   subst hpc
@@ -392,7 +392,7 @@ theorem prefix_read (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.r
       reg st1.data .rbp = BitVec.ofNat 64 (s.mem.cells a).word.c0.lane.toNat →
       reg st1.data .r15 = BitVec.ofNat 64 (s.mem.cells a).word.c2.lane.toNat →
       reg st1.data .r14 = BitVec.ofNat 64 a → reg st1.data .rbx = reg m0 .rbx →
-      reg st1.data .r13 = reg m0 .r13 → Eventually (Host.step) R st1 := by
+      reg st1.data .r13 = reg m0 .r13 → Eventually (step1 Host.exe) R st1 := by
     intro s' st1 hs' hnw P1 hpc1 h12 hlt h96 h720 hbp h15' h14 hbx h13
     have hsz : s'.mem.unwrittenReads.size = s.mem.unwrittenReads.size := by rw [hs']; rfl
     refine push_step hpl P1 hpc1 (by rw [hsz]; exact h12) (by rw [hsz]; exact hlt) ha32 h14

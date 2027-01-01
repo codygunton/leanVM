@@ -117,7 +117,7 @@ structure RefusedDrops [Host] (rt : Runtime) (S : Nat) : Prop where
 
 /-- **Not met by the pinned code**, as `PrintAt` leaves the word `OS_FUNCTIONS` free. The message and the abort from directive `721`: the ends are those of `RefusedEnd` but the assertion. -/
 def MessageEnds [Host] (k : Nat) (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb e : BitVec 64) (m : MachineData) : Prop :=
-  ∀ st, PrintAt k rt Sc σ c P tb m st → Eventually (Host.step) (RefusedEnd k e st) st
+  ∀ st, PrintAt k rt Sc σ c P tb m st → Eventually (step1 Host.exe) (RefusedEnd k e st) st
 
 /-- **What this stretch takes**, for one entry `m` of the closure. -/
 structure RefusedHyps [Host] (k : Nat) (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (T : Nat) (m : MachineData) (A : Attrs)

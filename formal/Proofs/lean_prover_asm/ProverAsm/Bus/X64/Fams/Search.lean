@@ -333,7 +333,7 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) f
       (Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0) g st) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) e1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
           TQ pairs rows index m0 g ∧ SQ identity m0 g ∧ Q80 identity index g) g' st' ∨
@@ -483,7 +483,7 @@ theorem p1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) p1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
         TQ pairs rows index m0 g ∧ SQ identity m0 g ∧ Q70 identity index m0 g) g st) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       (At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) p1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
           TQ pairs rows index m0 g ∧ SQ identity m0 g ∧ Q70 identity index m0 g) g' st' ∧
@@ -594,7 +594,7 @@ theorem f1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) f1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
         TQ pairs rows index m0 g ∧ SQ identity m0 g ∧ Q78 identity index m0 g) g st) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) e1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
           TQ pairs rows index m0 g ∧ SQ identity m0 g ∧ Q80 identity index g) g' st') st := by

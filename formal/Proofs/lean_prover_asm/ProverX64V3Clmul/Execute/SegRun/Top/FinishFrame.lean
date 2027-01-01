@@ -93,7 +93,7 @@ theorem finish_frame {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S +
     (hr : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)))
     (hm : mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w)
     (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem) (hz : ∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + walkFrame) P.Sd) :
-    Eventually (Host.step) (fun fin ↦ AllocAbort fin ∨
+    Eventually (step1 Host.exe) (fun fin ↦ AllocAbort fin ∨
       ∃ bl' own' σ' tb' P l obl fx sb,
         let F := finG c P σ' l fin.data.dmem obl fx z
         c.At 3625 fin ∧ AtFin c s t yp p n es' bl' own' σ' tb' fin ∧ AtSite c P σ' l tb' (bl' ++ own') fin.data.dmem ∧ (ReadsOff c → PoolHeld c P σ' l fin.data.dmem) ∧ z.Fit (c.S + walkFrame) P.Sd ∧
@@ -136,7 +136,7 @@ theorem finish_frame_of_pre {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt
     (hr : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)))
     (hm : mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w)
     (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem) (hz : ∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + walkFrame) P.Sd) :
-    Eventually (Host.step) (fun fin ↦ AllocAbort fin ∨
+    Eventually (step1 Host.exe) (fun fin ↦ AllocAbort fin ∨
       ∃ bl' own' σ' tb' P l obl fx sb,
         let F := finG c P σ' l fin.data.dmem obl fx z
         c.At 3625 fin ∧ AtFin c s t yp p n es' bl' own' σ' tb' fin ∧ AtSite c P σ' l tb' (bl' ++ own') fin.data.dmem ∧ (ReadsOff c → PoolHeld c P σ' l fin.data.dmem) ∧ z.Fit (c.S + walkFrame) P.Sd ∧

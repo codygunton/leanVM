@@ -244,7 +244,7 @@ theorem to_none (hS : 112 ≤ S) (hpre : TasksNextPre rt S σ shapes groups it m
     (hok : exitOk 112 entry.toCut Sy (.var 16) limR = true) (w0 : wrote Sy 1 0 (.lit 0) = true)
     (hit : TasksItAt st'.data.dmem (reg m0 .rsi) shapes groups it') (hr : it.rest shapes groups = [])
     (hr' : it'.rest shapes groups = []) :
-    Eventually (Host.step) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
+    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
   obtain ⟨h1, h2, hdf', -, hpost, -⟩ := exit_rt_rt (fpre_of hpre) (oldOk_nil _ _ _) hS (atEntry hpre hS)
     (entry_regions 112 objs 0 [] m0) hm hpc hok limE_ok.1 limE_ok.2 hpre.2.1 (rt_entry hpre)
   have hw0 := usize_leaf hm envE_r1 (off := 0) (by decide) (wrote_spec w0)
@@ -261,7 +261,7 @@ theorem none_spent (hS : 112 ≤ S) (hpre : TasksNextPre rt S σ shapes groups i
     (ua : untouched Sy 2 0 96 = true) (ub : untouched Sy 2 97 55 = true)
     (f96 : findWrite 2 96 Sy.mem = some (.lit 2, 0)) {G rows z : Nat} (hfr : it.front = some (G, rows, z, 0))
     (hge : shapes.length ≤ it.idx) :
-    Eventually (Host.step) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
+    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
   obtain ⟨h0, h16, h32, h40, h48, hidx, -, h144, hsp, hlen, hnws, hnwg, hbs, hbg⟩ := hpre.2.2.2.2.1
   have hso := hm.sameOutside_within (atEntry (k := k) hpre hS).wf (exitOk_within hok)
   have bufs := bufs_keep hpre (d := m0.dmem) ⟨hbs, hbg⟩ hso (lim_wr hpre hS (by decide))
@@ -348,7 +348,7 @@ theorem to_B (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 1
     (h96 : BytesAt st'.data.dmem (off (reg m0 .rsi) 96) [2]) (hi : it.idx < shapes.length)
     (hrest : (tasks (shapes.drop it.idx) (groups.drop it.idx)).map (fun t ↦ (t.1 + it.idx, t.2)) =
       it.rest shapes groups) :
-    Eventually (Host.step) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
+    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
   have hA := atEntry (k := k) hpre hS
   obtain ⟨e0, e16, e32, -, e48⟩ := entry_loads (k := k) hpre
   obtain ⟨h0, h16, -, h40, -, -, -, h144, hsp, hlen, hnws, hnwg, hbs, hbg⟩ := hpre.2.2.2.2.1
@@ -400,7 +400,7 @@ theorem to_C (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 1
     (hm : Match (envE k m0) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + C.i))
     (hok : edgeOk2 σCE entry C 3 Sy limI = true) (u : untouched Sy 2 0 152 = true) {G rows z n : Nat}
     (hfr : it.front = some (G, rows, z, n + 1)) :
-    Eventually (Host.step) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
+    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
   have hA := atEntry (k := k) hpre hS
   obtain ⟨-, -, -, -, -, -, hf, -⟩ := hpre.2.2.2.2.1
   rw [hfr] at hf

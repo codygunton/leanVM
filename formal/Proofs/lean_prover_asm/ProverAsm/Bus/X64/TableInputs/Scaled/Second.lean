@@ -30,7 +30,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {f : BusFo
 theorem nk_step (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + fsz ≤ S)
     (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0)
     (hA : AtS k rt S fsz 72 σ0 m0 nk (bl1 f) (PK f w false) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', AtS k rt S fsz 72 σ0 m0 pm2
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtS k rt S fsz 72 σ0 m0 pm2
       (fun g ↦ mal (g 26) (40 * f.prods.length) ++ bl1 f g) (P2 f w pp) g' st') st := by
   have hb := bases hA rfl rfl
   obtain ⟨σ, H, -, hV, h22, hz⟩ := id hA.p
@@ -72,7 +72,7 @@ theorem tgt2 (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0
 /-- **After the second `malloc`**: a failed allocation, or the loop. -/
 theorem pm2_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0)
     (hA : AtS k rt S fsz 72 σ0 m0 pm2 (fun g ↦ mal (g 26) (40 * f.prods.length) ++ bl1 f g) (P2 f w pp) g st) :
-    Eventually (Host.step) (fun st' ↦ AllocStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AllocStop st' ∨
       ∃ g', AtS k rt S fsz 72 σ0 m0 hd2 (bl2 f) (PH2 f w pp) g' st') st := by
   have hb := bases hA rfl rfl
   obtain ⟨σ, H, -, hV, h22, h23, h0, hal⟩ := id hA.p
@@ -101,7 +101,7 @@ theorem pm2_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) 
 /-- **Product `i`'s coefficient times `w`.** -/
 theorem hd2_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0)
     (hA : AtS k rt S fsz 72 σ0 m0 hd2 (bl2 f) (PH2 f w pp) g st) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', AtS k rt S fsz 72 σ0 m0 rq2 (bl2 f) (PQ2 f w pp) g' st' ∧ g' 28 = g 28) st := by
   have hb := bases hA rfl rfl
   obtain ⟨σ, H, -, i, hL⟩ := id hA.p
@@ -128,7 +128,7 @@ theorem hd2_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) 
 /-- **Product `i` stored**: the next one, or the buffer is done. -/
 theorem rq2_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0)
     (hA : AtS k rt S fsz 72 σ0 m0 rq2 (bl2 f) (PQ2 f w pp) g st) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', AtS k rt S fsz 72 σ0 m0 hd2 (bl2 f) (PH2 f w pp) g' st' ∧ (g' 28).toNat < (g 28).toNat) ∨
       ∃ g', AtS k rt S fsz 72 σ0 m0 fin (bl2 f) (PF f w) g' st') st := by
   have hb := bases hA rfl rfl

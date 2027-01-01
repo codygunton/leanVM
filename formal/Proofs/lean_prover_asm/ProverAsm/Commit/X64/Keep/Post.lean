@@ -650,7 +650,7 @@ theorem cY_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY
       (fun g d => PYC rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g st
       (relK σ0 T sc m0)) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 3673) ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 3673) ∧
       CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) st := by
   obtain ⟨-, -, v43, -⟩ := hA.p.1.1
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY
@@ -672,7 +672,7 @@ theorem cY2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2
       (fun g d => PY2 rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g st
       (relK σ0 T sc m0)) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 3673) ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 3673) ∧
       CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) st := by
   have hG := hA.p.1.1.1
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2

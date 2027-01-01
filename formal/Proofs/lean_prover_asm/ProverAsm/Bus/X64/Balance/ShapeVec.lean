@@ -652,7 +652,7 @@ theorem v_step (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
     (k0 : l = 1 → (139, Sym.var 139) ∈ gs0) (k2 : l = 1 → (139, Sym.var 139) ∈ gs2) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cV l) (PSh rt σ0 m0 a n (EV m0 a l)) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cV l) (PSh rt σ0 m0 a n (EV m0 a l)) g' st' (rtRel σ0.own) ∧
         (g' 134).toNat < (g 134).toNat) ∨
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cS1 l) (PSh rt σ0 m0 a n (ES m0 a l)) g' st' (rtRel σ0.own)) ∨
@@ -684,7 +684,7 @@ theorem v_step (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
 theorem v_stepL (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {l : Nat}
     (hl : l < 2) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cV l) (PSh rt σ0 m0 a n (EV m0 a l)) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cV l) (PSh rt σ0 m0 a n (EV m0 a l)) g' st' (rtRel σ0.own) ∧
         (g' 134).toNat < (g 134).toNat) ∨
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cS1 l) (PSh rt σ0 m0 a n (ES m0 a l)) g' st' (rtRel σ0.own)) ∨
@@ -719,7 +719,7 @@ theorem f_step (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
     (g0 : ∀ q ∈ gsFF ++ kept [136, 137], q ∈ gs0) (g1 : ∀ q ∈ gsVS l, q ∈ gs1)
     (k0 : l = 1 → (139, Sym.var 139) ∈ gs0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cF l) (PSh rt σ0 m0 a n (EF m0 a l)) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cF l) (PSh rt σ0 m0 a n (EF m0 a l)) g' st' (rtRel σ0.own) ∧
         (-g' 134).toNat < (-g 134).toNat) ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cS1 l) (PSh rt σ0 m0 a n (ES m0 a l)) g' st' (rtRel σ0.own)) st
@@ -741,7 +741,7 @@ theorem f_step (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
 theorem f_stepL (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {l : Nat}
     (hl : l < 2) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cF l) (PSh rt σ0 m0 a n (EF m0 a l)) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cF l) (PSh rt σ0 m0 a n (EF m0 a l)) g' st' (rtRel σ0.own) ∧
         (-g' 134).toNat < (-g 134).toNat) ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cS1 l) (PSh rt σ0 m0 a n (ES m0 a l)) g' st' (rtRel σ0.own)) st
@@ -766,7 +766,7 @@ theorem f_stepL (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
 theorem f_loop (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {l : Nat}
     (hl : l < 2) : ∀ j g st, (-g 134).toNat = j →
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cF l) (PSh rt σ0 m0 a n (EF m0 a l)) g st (rtRel σ0.own) →
-      Eventually (Host.step) (fun st' => ∃ g',
+      Eventually (step1 Host.exe) (fun st' => ∃ g',
         At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cS1 l) (PSh rt σ0 m0 a n (ES m0 a l)) g' st' (rtRel σ0.own)) st := by
   intro j
   induction j using Nat.strong_induction_on with
@@ -781,7 +781,7 @@ theorem f_loop (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
 theorem v_loop (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {l : Nat}
     (hl : l < 2) : ∀ j g st, (g 134).toNat = j →
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cV l) (PSh rt σ0 m0 a n (EV m0 a l)) g st (rtRel σ0.own) →
-      Eventually (Host.step) (fun st' => ∃ g',
+      Eventually (step1 Host.exe) (fun st' => ∃ g',
         At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cS1 l) (PSh rt σ0 m0 a n (ES m0 a l)) g' st' (rtRel σ0.own)) st := by
   intro j
   induction j using Nat.strong_induction_on with

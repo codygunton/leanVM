@@ -64,7 +64,7 @@ omit [TakesAlloc Stp] in
 1176, `col(pc, 1)`'s form at 1416. -/
 theorem bC3_step (hp : Placed code k) (hcol : ColTo Stp rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 bC3 (GFacts rt σ0 m0 12 rB0 []) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 bC
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 bC
       (GFacts rt σ0 m0 12 { rBL with fs := [(1416, col 0 1)] } []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine walkB (cs := cutsB) hp hpre hS hA (by decide) (by decide) cutB_labs (fun w hw => (List.mem_filter.mp hw).1)

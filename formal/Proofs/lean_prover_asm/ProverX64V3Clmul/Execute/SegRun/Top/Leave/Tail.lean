@@ -170,8 +170,8 @@ theorem tail_head (hp : Placed code c.k) (hL : Layout c)
       TRun c σ (X2 c) st.data ([(h.ob, outBytes * h.cap)] ++ hm.gh.blocks (GPow.new 0) ++
         h.hp.block 8) σ2 st2.data →
       (reg st2.data .rbx).setWidth 8 = (reg st.data .rbp).setWidth 8 →
-      GPowAt st2.data.dmem (c.ma + 48#64) h.hg yp.1.g → Eventually (Host.step) Q st2) :
-    Eventually (Host.step) Q st := by
+      GPowAt st2.data.dmem (c.ma + 48#64) h.hg yp.1.g → Eventually (step1 Host.exe) Q st2) :
+    Eventually (step1 Host.exe) Q st := by
   obtain ⟨it, hsl⟩ := hT.slots
   have hso := hT.base.sofar
   obtain ⟨hmem, hnd⟩ := blocks_split hso hbl hown hdj
@@ -239,7 +239,7 @@ theorem tail_run (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hcpy : MemcpySpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + WalkMem.walkFrame)) (hdc : DispatchCounts c)
     (hT : TailAt c s t yp p n es' bl own buf σ tb st) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ w, Dispatch (segMachine c.plan) p (Pass.bs n c.threads) yp (some w) ∧
         ∃ i es' bl' buf σ' tb', AgainAt c i w es' bl' buf σ' tb' st' ∧
           (PoolAt c σ tb (bl ++ own) st.data.dmem → PoolAt c σ' tb' (bl' ++ buf) st'.data.dmem)) ∨

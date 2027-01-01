@@ -81,8 +81,8 @@ theorem whir_b49 (h : Parts a s layout target coefficients point slices cs z val
     (cont : ∀ st', AtCall a s layout target cs value ls m0 st'.data →
       st'.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.WhirLevels.entryLabel ∧
       retOf st'.data = Host.addrOf (k + b50Offset) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hok := hA.ok
   have hpo := h.po
   have hwf : ∀ ret, (frameEnv m0 st.data 560 [(pA m0, 760)] (fun _ ↦ 0) ret).WF := fun _ ↦
@@ -150,7 +150,7 @@ theorem call_whir (h : Parts a s layout target coefficients point slices cs z va
     {st : MachineState} (hc : AtCall a s layout target cs value ls m0 st.data)
     (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.WhirLevels.entryLabel ∧
       retOf st.data = Host.addrOf (k + b50Offset)) :
-    Eventually (Host.step) (Goal a s layout target coefficients point cs z value m0) st := by
+    Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st := by
   have hok := hc.ok
   have hN : 560 + whirLevelsStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
   have hlog : layout.stackLog < 2 ^ 64 := h.lay.stack_log_lt

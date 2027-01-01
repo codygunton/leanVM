@@ -514,7 +514,7 @@ theorem scan_conds (H : MarkH c bl q M) (hB : MarkB q g1) (hG : ScanG q g1 l i g
 /-- **954's step**: a list with no id is marked `u32::MAX`; else to its first id (974). -/
 theorem c954_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : MarkH c bl q M) (hB : MarkB q g1)
     (hG : LstG q g1 l g) (hA : AtD k c D c954 (PAft c g0 bl (M l)) g st) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (l + 1 = q.L ∧ ∃ g', (∀ j < 101, g' j = g1 j) ∧ AtD k c D c993 (PAft c g0 bl (M q.L)) g' st') ∨
       (∃ g', LstG q g1 (l + 1) g' ∧ AtD k c D c954 (PAft c g0 bl (M (l + 1))) g' st') ∨
       ∃ g', ScanG q g1 l 0 g' ∧ g' 105 = q.hp + BitVec.ofNat 64 (4 * (q.fs l + 0)) ∧
@@ -614,7 +614,7 @@ structure StrmG (q : MarkP) (g1 : Nat → BitVec 64) (l i s : Nat) (g : Nat → 
 theorem c974_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : MarkH c bl q M) (hB : MarkB q g1)
     (hG : ScanG q g1 l i g) (h105 : g 105 = q.hp + BitVec.ofNat 64 (4 * (q.fs l + i)))
     (hA : AtD k c D c974 (PAft c g0 bl (M l)) g st) :
-    Eventually (Host.step) (fun st' ↦ AfterId k c D g0 g1 bl q M l i st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AfterId k c D g0 g1 bl q M l i st' ∨
       ∃ s g', StrmG q g1 l i s g' ∧ g' 107 = q.pp + BitVec.ofNat 64 (8 * s) ∧
         AtD k c D c980 (PAft c g0 bl (M l)) g' st') st := by
   have hP : PAft c g0 bl (M l) g st.data := hA.p
@@ -696,7 +696,7 @@ theorem c974_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : MarkH
 theorem c980_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : MarkH c bl q M) (hB : MarkB q g1)
     (hG : StrmG q g1 l i s g) (h107 : g 107 = q.pp + BitVec.ofNat 64 (8 * s))
     (hA : AtD k c D c980 (PAft c g0 bl (M l)) g st) :
-    Eventually (Host.step) (fun st' ↦ AfterId k c D g0 g1 bl q M l i st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AfterId k c D g0 g1 bl q M l i st' ∨
       ∃ g', StrmG q g1 l i s g' ∧ q.ps s = 1 ∧ g' 108 = q.sp + BitVec.ofNat 64 (40 * s) ∧
         AtD k c D c987 (PAft c g0 bl (M l)) g' st') st := by
   have hP : PAft c g0 bl (M l) g st.data := hA.p
@@ -794,7 +794,7 @@ theorem c980_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : MarkH
 theorem c987_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : MarkH c bl q M) (hB : MarkB q g1)
     (hG : StrmG q g1 l i s g) (h1 : q.ps s = 1) (h108 : g 108 = q.sp + BitVec.ofNat 64 (40 * s))
     (hA : AtD k c D c987 (PAft c g0 bl (M l)) g st) :
-    Eventually (Host.step) (AfterId k c D g0 g1 bl q M l i) st := by
+    Eventually (step1 Host.exe) (AfterId k c D g0 g1 bl q M l i) st := by
   have hP : PAft c g0 bl (M l) g st.data := hA.p
   obtain ⟨k0, k1, k2, k3, k4⟩ := ok_c987F
   obtain ⟨-, -, -, m0, m1⟩ := mark_memF
@@ -873,14 +873,14 @@ theorem c987_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : MarkH
 theorem scan_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : MarkH c bl q M) (hB : MarkB q g1) :
     ∀ (r : Nat) {i : Nat} {g : Nat → BitVec 64} {st : MachineState}, i + r + 1 = q.ln l → ScanG q g1 l i g →
       g 105 = q.hp + BitVec.ofNat 64 (4 * (q.fs l + i)) → AtD k c D c974 (PAft c g0 bl (M l)) g st →
-      Eventually (Host.step) (fun st' ↦
+      Eventually (step1 Host.exe) (fun st' ↦
         (l + 1 = q.L ∧ ∃ g', (∀ j < 101, g' j = g1 j) ∧ AtD k c D c993 (PAft c g0 bl (M q.L)) g' st') ∨
         ∃ g', LstG q g1 (l + 1) g' ∧ AtD k c D c954 (PAft c g0 bl (M (l + 1))) g' st') st := by
   intro r
   induction r with
   | zero =>
     intro i g st hr hG h105 hA
-    have fin : ∀ st', AfterId k c D g0 g1 bl q M l i st' → Eventually (Host.step) (fun st' ↦
+    have fin : ∀ st', AfterId k c D g0 g1 bl q M l i st' → Eventually (step1 Host.exe) (fun st' ↦
         (l + 1 = q.L ∧ ∃ g', (∀ j < 101, g' j = g1 j) ∧ AtD k c D c993 (PAft c g0 bl (M q.L)) g' st') ∨
         ∃ g', LstG q g1 (l + 1) g' ∧ AtD k c D c954 (PAft c g0 bl (M (l + 1))) g' st') st' := fun st' h ↦ by
       rcases h with h | h | ⟨g', h, -⟩
@@ -893,7 +893,7 @@ theorem scan_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : MarkH
     exact (c987_step hp he hl H hB h4 h5 h6 h7).bind fin
   | succ r ih =>
     intro i g st hr hG h105 hA
-    have fin : ∀ st', AfterId k c D g0 g1 bl q M l i st' → Eventually (Host.step) (fun st' ↦
+    have fin : ∀ st', AfterId k c D g0 g1 bl q M l i st' → Eventually (step1 Host.exe) (fun st' ↦
         (l + 1 = q.L ∧ ∃ g', (∀ j < 101, g' j = g1 j) ∧ AtD k c D c993 (PAft c g0 bl (M q.L)) g' st') ∨
         ∃ g', LstG q g1 (l + 1) g' ∧ AtD k c D c954 (PAft c g0 bl (M (l + 1))) g' st') st' := fun st' h ↦ by
       rcases h with h | h | ⟨g', h, h', h''⟩
@@ -907,7 +907,7 @@ theorem scan_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : MarkH
 /-- **The lists' loop**, from list `l` (954), `r` more after it: all marked, at 993. -/
 theorem marks_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : MarkH c bl q M) (hB : MarkB q g1) :
     ∀ (r : Nat) {l : Nat} {g : Nat → BitVec 64} {st : MachineState}, l + r + 1 = q.L → LstG q g1 l g →
-      AtD k c D c954 (PAft c g0 bl (M l)) g st → Eventually (Host.step) (fun st' ↦
+      AtD k c D c954 (PAft c g0 bl (M l)) g st → Eventually (step1 Host.exe) (fun st' ↦
         ∃ g', (∀ j < 101, g' j = g1 j) ∧ AtD k c D c993 (PAft c g0 bl (M q.L)) g' st') st := by
   intro r
   induction r with
@@ -937,7 +937,7 @@ theorem marks_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : Mark
 /-- **The marks**, from 931 to 993: every list marked. -/
 theorem marks_all (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : MarkH c bl q M) (hB : MarkB q g)
     (hA : AtD k c D c931 (PAft c g0 bl (M 0)) g st) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', (∀ j < 101, g' j = g j) ∧ AtD k c D c993 (PAft c g0 bl (M q.L)) g' st') st := by
   have hP : PAft c g0 bl (M 0) g st.data := hA.p
   obtain ⟨k0, k1⟩ := ok_c931F

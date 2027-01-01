@@ -99,7 +99,7 @@ theorem xor_dropW {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : Appen
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
     {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
     (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
-    Eventually (Host.step) (fun s ↦ ∃ (s95 : MachineState) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat),
+    Eventually (step1 Host.exe) (fun s ↦ ∃ (s95 : MachineState) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat),
       XPoolDroppedW K0 rt S C m hv hc dp cp σ2 l2 s95 s ∧ LinesOff C l2 .mul) o := by
   have hT : 2 ≤ C.T := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, -, -, hT, -⟩ := ho

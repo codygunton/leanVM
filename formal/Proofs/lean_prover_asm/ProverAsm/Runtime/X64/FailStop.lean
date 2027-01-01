@@ -23,7 +23,7 @@ open NativeRustcX64
 /-- **A contract whose run stops only at a failed `Vec` allocation**: `SpecOrStop` with `FailStop`. -/
 @[expose] public def SpecOrFail [Host] (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (Host.step)
+  ∀ m, P m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ FailStop st) ⟨m, entry⟩
 
 public section

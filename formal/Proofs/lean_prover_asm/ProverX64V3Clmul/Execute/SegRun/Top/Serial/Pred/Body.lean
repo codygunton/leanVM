@@ -136,22 +136,22 @@ section
 variable [Host] {c : Ctx} {X : PredX} {o : Nat} {a : List Arg} {σ : RtState} {g : Nat → BitVec 64}
   {st : MachineState} {k1 k2 : Cell} (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (hM : PredM c X)
   (hfree : FreeSpec c.rt (c.S + walkFrame)) {R : MachineState → Prop} (kn : ∀ st', Quit c X.y X.u X.es' X.bl X.tb st' → R st')
-  (ke : ∀ a' σ' g' st', AtE c X pe a' σ' g' st' → Eventually (Host.step) R st')
-  (kl : ∀ a' σ' g' st', o + 1 < X.f1.length → AtP c X pl (o + 1) a' σ' g' st' → Eventually (Host.step) R st')
+  (ke : ∀ a' σ' g' st', AtE c X pe a' σ' g' st' → Eventually (step1 Host.exe) R st')
+  (kl : ∀ a' σ' g' st', o + 1 < X.f1.length → AtP c X pl (o + 1) a' σ' g' st' → Eventually (step1 Host.exe) R st')
 include hp hpre hL hM hfree kn ke kl
 
 /-- **From 752**: iteration 2's cell unwritten. -/
 theorem pv_step (h : AtP c X pv o a σ g st) (hc1 : C1 k1 g) (e1 : X.f1.getD o Cell.unwritten = k1)
-    (e2 : X.u.1.cells ((X.at2 c).fp + o) = Cell.unwritten) : Eventually (Host.step) R st := by
+    (e2 : X.u.1.cells ((X.at2 c).fp + o) = Cell.unwritten) : Eventually (step1 Host.exe) R st := by
   have hna : ¬ isArg k1 Cell.unwritten := fun h' ↦ by cases h'.2.1
   have skip : (X.at1 c).fp + o < lowCell ∨ touched k1 = false → predTo X (X.at1 c) (X.at2 c) (o + 1) = some a := fun hs ↦ by
     refine predTo_skip h.loop.args ?_
     by_cases hl : (X.at1 c).fp + o < lowCell
     · exact off_low e1 e2 hna hl
     · exact off_skip e1 e2 hl (hs.resolve_left hl) rfl
-  have done : ∀ st', o + 1 = X.f1.length → (∃ g', AtE c X pe a σ g' st') → Eventually (Host.step) R st' :=
+  have done : ∀ st', o + 1 = X.f1.length → (∃ g', AtE c X pe a σ g' st') → Eventually (step1 Host.exe) R st' :=
     fun st' _ ⟨g', h'⟩ ↦ ke a σ g' st' h'
-  have more : ∀ st', o + 1 < X.f1.length → (∃ g', AtP c X pl (o + 1) a σ g' st') → Eventually (Host.step) R st' :=
+  have more : ∀ st', o + 1 < X.f1.length → (∃ g', AtP c X pl (o + 1) a σ g' st') → Eventually (step1 Host.exe) R st' :=
     fun st' ho ⟨g', h'⟩ ↦ kl a σ g' st' ho h'
   obtain ⟨k2, hk2⟩ : ∃ k2 : Cell, k2 = Cell.unwritten := ⟨_, rfl⟩
   have hk0 : k2.count = 0 ∧ k2.state = .unwritten := by rw [hk2]; exact ⟨rfl, rfl⟩
@@ -196,29 +196,29 @@ theorem pv_step (h : AtP c X pv o a σ g st) (hc1 : C1 k1 g) (e1 : X.f1.getD o C
 /-- **From 722**: iteration 2's cell in its window. -/
 theorem pc2_step (h : AtP c X pc2 o a σ g st) (hc1 : C1 k1 g) (e1 : X.f1.getD o Cell.unwritten = k1)
     (e2 : X.u.1.cells ((X.at2 c).fp + o) = k2) (hc2 : CellAt st.data.dmem (g 166) k2)
-    (kr : ∀ g' st', AtP c X rq o a σ g' st' → Rat k1 k2 g' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (kr : ∀ g' st', AtP c X rq o a σ g' st' → Rat k1 k2 g' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hb14 : (pc2.envAt c.k g st.data).base 14 = g 166 := base_14 h.held.baseG (A := pc2) rfl st.data
   have hc2' : CellAt (pc2.envAt c.k g st.data).mem0 ((pc2.envAt c.k g st.data).base 14) k2 := by rw [hb14]; exact hc2
   have hC := cells_of (E := pc2.envAt c.k g st.data) hc1 hc2'
   have kNone : ∀ st' {S : SState}, Match (pc2.envAt c.k g st.data) S st'.data → edOk pc2 pn S = true →
       st'.pc = Host.addrOf (c.k + 1007) → ¬ isArg k1 k2 → ¬ (X.at1 c).fp + o < lowCell →
-      (touched k1 = true ∨ touched k2 = true) → Eventually (Host.step) R st' := fun st' S hm hd hpc hna hl ht ↦
+      (touched k1 = true ∨ touched k2 = true) → Eventually (step1 Host.exe) R st' := fun st' S hm hd hpc hna hl ht ↦
     (h.nones hpre hL rfl hm hM hp hfree hd hpc (off_none e1 e2 hna hl ht)).mono kn
   have kDone : ∀ st' {S : SState}, Match (pc2.envAt c.k g st.data) S st'.data → edOk pc2 pe S = true →
       st'.pc = Host.addrOf (c.k + 989) → o + 1 = X.f1.length →
-      predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = some none → Eventually (Host.step) R st' :=
+      predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = some none → Eventually (step1 Host.exe) R st' :=
     fun st' S hm hd hpc ho hs ↦ by
       obtain ⟨g', h'⟩ := h.ends hpre hL rfl hm hd hpc ho (predTo_skip h.loop.args hs)
       exact ke a σ g' st' h'
   have kMore : ∀ st' {S : SState}, Match (pc2.envAt c.k g st.data) S st'.data → edOk pc2 pl S = true →
       nextSg (sg pc2 pl S) = true → st'.pc = Host.addrOf (c.k + 704) → o + 1 < X.f1.length →
-      predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = some none → Eventually (Host.step) R st' :=
+      predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = some none → Eventually (step1 Host.exe) R st' :=
     fun st' S hm hd hn hpc ho hs ↦ by
       obtain ⟨g', h'⟩ := h.again hpre hL rfl hm hd hn hpc ho (predTo_skip h.loop.args hs)
       exact kl a σ g' st' ho h'
   have kRat : ∀ st' {S : SState}, Match (pc2.envAt c.k g st.data) S st'.data → edOk pc2 rq0 S = true →
-      ratSg (sg pc2 rq0 S) = true → st'.pc = Host.addrOf (c.k + 798) → isArg k1 k2 → Eventually (Host.step) R st' :=
+      ratSg (sg pc2 rq0 S) = true → st'.pc = Host.addrOf (c.k + 798) → isArg k1 k2 → Eventually (step1 Host.exe) R st' :=
     fun st' S hm hd hs hpc hia ↦ by
       obtain ⟨hs, h186⟩ := Bool.and_eq_true_iff.mp hs
       obtain ⟨s1, s2, s3, s4, s5, s6, s7, s8, s9⟩ := of_decide_eq_true hs

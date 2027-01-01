@@ -128,7 +128,7 @@ theorem ErrS.free [LanesPin] (G : Lib c) (h : ErrS c e eb bl (b :: own) tb σ A 
     (hpc : Stop.Ok (A.envAt c.k g st.data) c.k st1 (.call "free" i')) (hrdi : reg st1.data .rdi = b.1)
     (hok : callOk2 [] [] [] A B 13 S lim [] [] = true)
     (hcv : (A.dirty ++ lim ++ []).all (covered [] (exOf [] []) A B) = true) :
-    Eventually (Host.step) (fun st2 ↦ ∃ σ', ErrS c e eb bl own tb σ' B g st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ σ', ErrS c e eb bl own tb σ' B g st2) st1 := by
   have hso : Sofar c σ (b :: (own ++ (bl ++ eb))) tb st.data.dmem := h.sofar
   have hdis : Disjoint (b :: (own ++ (bl ++ eb))) := h.disj
   have hbσ := hso.live_of_lv List.mem_cons_self
@@ -240,7 +240,7 @@ theorem ErrS.atRet [LanesPin] (hL : Layout c) (h : ErrS c e eb bl [] tb σ A g s
 
 /-- **The way out after an error**, from 4821: iteration 1's cursors given back, to the epilogue. -/
 theorem err_4821 [LanesPin] (G : Lib c) {N : Nat} (hN : 0 < N) (h64 : (g 64).toNat = N) (hrun : c.Run' c.x0 (.error e))
-    (h : ErrS c e eb bl [(g 65, 8 * N)] tb σ ce1 g st) : Eventually (Host.step) (AtRetPin c) st := by
+    (h : ErrS c e eb bl [(g 65, 8 * N)] tb σ ce1 g st) : Eventually (step1 Host.exe) (AtRetPin c) st := by
   obtain ⟨-, hS, -, -, ⟨hw, hrsp, hrdi, hok, hcv⟩, hme, hsp2⟩ := t0_leaves
   have hA := At2.withRet h.at2 hS 4827
   have h' : ErrS c e eb bl [(g 65, 8 * N)] tb σ (ce1.withRet 4827) g st := { h with at2 := hA }
@@ -261,7 +261,7 @@ theorem err_4821 [LanesPin] (G : Lib c) {N : Nat} (hN : 0 < N) (h64 : (g 64).toN
 /-- **From the error's copy** (4816): `frame1` given back, then the cursors. -/
 theorem err_4816 [LanesPin] (G : Lib c) {N : Nat} (hN : 0 < N) (h64 : (g 64).toNat = N) (hrun : c.Run' c.x0 (.error e)) {fb : List Region}
     (hF : Pred.FlagG fb g) (h : ErrS c e eb bl (fb ++ [(g 65, 8 * N)]) tb σ ce0 g st) :
-    Eventually (Host.step) (AtRetPin c) st := by
+    Eventually (step1 Host.exe) (AtRetPin c) st := by
   obtain ⟨hS, -, ⟨hw0, hok0, hcv0⟩, ⟨hw, hrsp, hrdi, hok, hcv⟩, -⟩ := t0_leaves
   have hA := At2.withRet h.at2 hS 4821
   have hreg := sc_reg0 h.baseG (i := 4816) (regs := [(.r14, .var 64)]) (words := w3W) (ret := 4821) (A := ce0.withRet 4821) rfl

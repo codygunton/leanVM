@@ -103,7 +103,7 @@ theorem tail_drop (hdrop : DropFormsSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx F
     (hX1 : X st.data → Agree st.data.dmem st1.data.dmem Bl → FormSliceAt st1.data.dmem p fs ns ∧ Xr st1.data)
     (hX' : ∀ d2 : MachineData, Xr st1.data → Agree st1.data.dmem d2.dmem Bl' →
       Same st1.data.dmem d2.dmem (frB F m0) (frB F m0) (F + 8) → X' d2) :
-    Eventually (Host.step) (fun st2 => ∃ g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R Bl' X') g' st2) st1 :=
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R Bl' X') g' st2) st1 :=
   tail_call hO hC hSr hAc hBc hBp hA hm hpc hok hcv hrsp hBl (X1 := fun d => FormSliceAt d.dmem p fs ns ∧ Xr d) hX1
     (fun σ hl hpw hrt _ hk0 hrsp1 hdf hX m hm' => by
       subst hm'
@@ -125,7 +125,7 @@ theorem tail_free (hfree : FreeSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx F S []
     (hX1 : X st.data → Agree st.data.dmem st1.data.dmem Bl → Xr st1.data)
     (hX' : ∀ d2 : MachineData, Xr st1.data → Agree st1.data.dmem d2.dmem Bl' →
       Same st1.data.dmem d2.dmem (frB F m0) (frB F m0) (F + 8) → X' d2) :
-    Eventually (Host.step) (fun st2 => ∃ g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R Bl' X') g' st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R Bl' X') g' st2) st1 := by
   refine tail_call hO hC hSr hAc hBc hBp hA hm hpc hok hcv hrsp hBl hX1
     (fun σ hl hpw hrt hR hk0 hrsp1 hdf _ m hm' => ?_) hX'
   subst hm'

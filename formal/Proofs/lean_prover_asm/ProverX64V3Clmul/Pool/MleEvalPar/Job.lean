@@ -63,7 +63,7 @@ theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Na
       hown', hthr⟩ ↦ ?_
   let dT := st1.data.dmem
   have hTi : MemIn S y cell c.worker m st1.data.dmem := hT.toIn hx fun p hp ↦ (hoff p hp.symm).1
-  have hepi : Eventually (Host.step) (EpiAt k S y c m dT) st1 :=
+  have hepi : Eventually (step1 Host.exe) (EpiAt k S y c m dT) st1 :=
     (run_epi hp hev hx ha hcellE hTi hpc1 hsp1 hbx1 hr151 hr141 hr121 hrax1 hdf1).step1
   refine Eventually.bind hepi fun st2 h2 ↦ (epi_run hx ha hTi hp h2).step1.mono
     fun st' ⟨hpc', hsp', hsv', hsl', hso', hk', hdf'⟩ ↦ ⟨hpc', hsp', σ', lines,

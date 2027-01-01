@@ -44,7 +44,7 @@ the header at the frame's 920 (`GFacts.opsVec`); the edge drops regions 10 and 1
 theorem eB12_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 eB12 (FS rt σ0 m0 rES (fsE 4) [(52, 120), (49, 544)] (fun _ => True) 8) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 eV (GFacts rt σ0 m0 8 rVE []) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eV (GFacts rt σ0 m0 8 rVE []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsE) (jt := jt) wEB12 ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩
   have hA0 : Std0 eB12 = true := by decide
@@ -70,7 +70,7 @@ freed (`g_bytecode`). -/
 theorem eV_step (hp : Placed code k) (hbc : BytecodeTo Stp rt Sr) (hSr : bytecodeStack Sr 0 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eV (GFacts rt σ0 m0 8 rVE []) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eBC
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eBC
       (GFacts rt σ0 m0 8 rBCE []) g' st') st := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   refine At2.walk hp hA (cuts := cutsE) (jt := jt) wEV ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

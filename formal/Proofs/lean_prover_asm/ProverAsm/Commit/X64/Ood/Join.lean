@@ -48,8 +48,8 @@ theorem cD_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     {R : MachineState → Prop}
     (hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
       (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl0 σ0 T sc) → Eventually
-        (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wD ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨s0, ⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩, h0, hobs, hlimbs, hdf⟩ := hA.p
   have hb0 : (cD.envAt k g st.data).base 0 = Fragment.fragBase m0 :=
@@ -91,8 +91,8 @@ theorem cM_step (hp : Placed code k)
     {R : MachineState → Prop}
     (hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
       (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl0 σ0 T sc) → Eventually
-        (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hrs : cM.rs[0]? = some (17, 2896) := rfl
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wM ⟨trivial, trivial, rfl, trivial⟩ ?_
   refine ⟨fun s hl => ?_,

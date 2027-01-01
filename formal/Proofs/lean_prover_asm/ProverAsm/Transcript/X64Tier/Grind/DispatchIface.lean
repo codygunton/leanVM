@@ -168,7 +168,7 @@ machine reaches directive 259 with `DispatchPost`, or a stop entry; the thread's
 def DispatchSpec [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell it : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T p wp (sc : Scratches) tmpl pos bits w st, sc.off = off →
     DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st →
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ DispatchPost k rt S cell σ T p wp sc it tmpl pos bits w st st' ∨ AtStop st') st
 
 /-- **The window's dispatch without a stop**: from directive 153 with `DispatchPre`, the machine reaches
@@ -177,7 +177,7 @@ stop (`stop := False`): the lock, the claims (`Safe` with no stop) and the relea
 def DispatchSpecNS [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell it : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T p wp (sc : Scratches) tmpl pos bits w st, sc.off = off →
     DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st →
-    Eventually (Host.step) (fun st' ↦ DispatchPost k rt S cell σ T p wp sc it tmpl pos bits w st st') st
+    Eventually (step1 Host.exe) (fun st' ↦ DispatchPost k rt S cell σ T p wp sc it tmpl pos bits w st st') st
 
 theorem DispatchSpec.of_ns [Host] {k : Nat} {rt : Runtime} {S : Nat} {cell it : BitVec 64} {off : Nat}
     (h : DispatchSpecNS k rt S cell it off) : DispatchSpec k rt S cell it off :=

@@ -58,9 +58,9 @@ structure Next [Host] {rt : Runtime} (M : MountInfo rt) (S k : Nat) (σ0 : RtSta
     (N n : Nat) : Prop where
   more : ∀ st' σ' w' T', st'.pc = Host.addrOf (k + 143) → Ln M S σ0 R m0 σ' w' T' st'.data →
     w'.C.length + w'.bs.length < n → T'.length + (w'.C.length + w'.bs.length) = N →
-    Eventually (Host.step) (Goal rt S σ0 m0) st'
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st'
   done : ∀ st' σ' w' T', st'.pc = Host.addrOf (k + 310) → Done M S σ0 R m0 σ' w' T' st'.data →
-    T'.length + (w'.C.length + w'.bs.length) = N → Eventually (Host.step) (Goal rt S σ0 m0) st'
+    T'.length + (w'.C.length + w'.bs.length) = N → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st'
 
 /-- What the search for the line feed found: `n` bytes are taken, and the flag `v`. -/
 def Took (w : W) (n : Nat) (v : BitVec 64) : Prop :=
@@ -180,7 +180,7 @@ theorem at278 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) {n : Nat} {v : BitV
     (h : An M S σ0 R m0 8 σ w [] ((.r15, BitVec.ofNat 64 n) :: rgL w T.length) 0 (T ++ w.C.take n) st.data)
     (hcx : reg st.data .rcx = BitVec.ofNat 64 w.P) (hax : reg st.data .rax = v) (hpc : st.pc = Host.addrOf (k + 278))
     (nx : Next M S k σ0 R m0 (T.length + (w.C.length + w.bs.length)) (w.C.length + w.bs.length)) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hcap := h.cap_lt
   have hch := hw.chunk
   obtain ⟨hn, d1, d2⟩ := ht.next hno hi
@@ -207,7 +207,7 @@ theorem at278 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) {n : Nat} {v : BitV
   have hD : v.setWidth 8 ≠ 0#8 ∨ n = 0 → ∀ st' : MachineState, st'.pc = Host.addrOf (k + 310) →
       An M S σ0 R m0 8 σ (w.eat n) [(520, BitVec.ofNat 64 (T ++ w.C.take n).length)]
         ((.r13, 0#64) :: rgL (w.eat n) (T ++ w.C.take n).length) 0 (T ++ w.C.take n) st'.data →
-      reg st'.data .rcx = BitVec.ofNat 64 (w.P + n) → Eventually (Host.step) (Goal rt S σ0 m0) st' :=
+      reg st'.data .rcx = BitVec.ofNat 64 (w.P + n) → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st' :=
     fun h0 st' p' h' hc' ↦ nx.done st' σ (w.eat n) _ p' ⟨hw.eat hn, h', hc', by rw [hl]; exact hT, (d1 h0).1, (d1 h0).2⟩
       (by omega)
   refine Fm.step0 (j := 0) c.hp w278 c.he c.hS' h.fm hpc rfl [(0, 448, 456), (0, 520, 528)] (by decide +kernel) rfl
@@ -238,7 +238,7 @@ theorem An.cpy (h : An M S σ0 R m0 0 σ w ex rg 0 T st.data) (c : Cx Rt M S S0 
     (hsi : reg st.data .rsi = w.B + BitVec.ofNat 64 w.P) (hdx : reg st.data .rdx = BitVec.ofNat 64 n)
     (hks : keptOk (ex ++ core m0 w) = true) (hg : (rg.all fun q ↦ calleeSaved q.1) = true)
     (cont : ∀ st', st'.pc = Host.addrOf (k + j) → An M S σ0 R m0 8 σ w ex rg 0 (T ++ w.C.take n) st'.data →
-      Eventually (Host.step) (Goal rt S σ0 m0) st') : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hch := hw.chunk
   have hcap := h.cap_lt
   have hP := h.fm.blk_lt An.memP
@@ -317,7 +317,7 @@ theorem at270 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) {n : Nat} {v : BitV
     (h : An M S σ0 R m0 8 σ w [(600, v), (576, BitVec.ofNat 64 w.P)] ((.r13, w.B + BitVec.ofNat 64 w.P) ::
       (.r15, BitVec.ofNat 64 n) :: rgL w T.length) 0 T st.data) (hpc : st.pc = Host.addrOf (k + 270))
     (nx : Next M S k σ0 R m0 (T.length + (w.C.length + w.bs.length)) (w.C.length + w.bs.length)) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hT0 : 0 + T.length ≤ w.cap := by omega
   have hn := (ht.next hno hi).1
   refine Fm.stepS (j := 276) c.hp w270 c.he c.hS' h.fm (h.fm.rt_slot c.he (by simp [runtimeSyms])) hpc rfl [(0, 0, 8)]

@@ -181,7 +181,7 @@ theorem fin (hfree : FreeSpec rt S0) (h : AttrPre rt S σ0 tb m0) (hS : 256 + S0
     (hl : LimIn ((frm 256 m0, 256) :: (wsF (ou m0) ++ win.toList)) lim) (ho : Spawn.limLow 256 lim = true)
     (hd : Sy.reg .rsp = some (.ptr 0 256)) (hpo : HashSet.poppedOk pu Sy = true) (hc : HashSet.keepsAll cs Sy = true)
     (hpc : st.pc = Int64.ofBitVec (Kraken.label! "free").toBitVec) (hdi : reg st.data .rdi = q)
-    (hr : AttrRes st.data.dmem (reg m0 .rdi)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    (hr : AttrRes st.data.dmem (reg m0 .rdi)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := fn_ok h (show 256 ≤ S by omega)
   obtain ⟨g1, g2, g3, g4⟩ := hM.tail hf hw hm hs hl ho hd hpo hc (by decide +kernel)
   exact (free_tail hfree hf hB (.refl _) (by omega) g1 g2 g3 g4 (hpc.trans (Int64.ofBitVec_toBitVec _)) hdi
@@ -192,7 +192,7 @@ theorem fin (hfree : FreeSpec rt S0) (h : AttrPre rt S σ0 tb m0) (hS : 256 + S0
 theorem from84 (hp : NativeRustcX64.Placed code k) (hfree : FreeSpec rt S0) (h : AttrPre rt S σ0 tb m0) (hS : 256 + S0 ≤ S)
     (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 84))
     (hM : M rt S σ0 m0 8 σ (blk m0 q) (krc m0 q) st.data) (hax : reg st.data .rax = c)
-    (hc : ErrCell σ0 [] m0 [(q, 1)] st.data c) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    (hc : ErrCell σ0 [] m0 [(q, 1)] st.data c) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := fn_ok h (show 256 ≤ S by omega)
   have hw := win_ok hM.body
   refine walkI h.1 hf hp hM.body (some (q, 1)) hw (some c) (fun x hx ↦ by cases hx; exact hc) 0 0 0 w84 hpc rfl
@@ -231,7 +231,7 @@ theorem call_leaf (hf : Fn rt S 256 σ0 [] (wsF (ou m0)) rsI m0)
 /-- **After `stat64`.** -/
 theorem from57 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hfree : FreeSpec rt S0)
     (h : AttrPre rt S σ0 tb m0) (hS : 256 + S0 ≤ S) (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 57))
-    (hM : M rt S σ0 m0 8 σ (blk m0 q) (krc m0 q) st.data) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    (hM : M rt S σ0 m0 8 σ (blk m0 q) (krc m0 q) st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := fn_ok h (show 256 ≤ S by omega)
   have hw := win_ok hM.body
   refine walkI h.1 hf hp hM.body (some (q, 1)) hw none (fun _ hx ↦ nomatch hx) 0 0 84 w57 hpc rfl (bodyC_ok hM) trivial
@@ -299,7 +299,7 @@ theorem from28 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
     (hfree : FreeSpec rt S0) (h : AttrPre rt S σ0 tb m0) (hbig : 384 ≤ len m0) (hS : 256 + S0 ≤ S)
     (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 28))
     (hM : M rt S σ0 m0 8 σ (blk m0 q) (krc m0 q) st.data) (hz : Zb m0 q st.data.dmem) (hr : Got m0 st.data.dmem) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := fn_ok h (show 256 ≤ S by omega)
   have hw := win_ok hM.body
   rcases hr with hr | hr | ⟨hr, v, hv, hr8⟩
@@ -362,7 +362,7 @@ theorem from10 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
     (hts : TryStatxOsSpec rt S0 tb) (hfree : FreeSpec rt S0) (h : AttrPre rt S σ0 tb m0) (hbig : 384 ≤ len m0)
     (hS : 256 + S0 ≤ S) (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 10))
     (hM : M rt S σ0 m0 8 σ (blk m0 q) [] st.data) (hr : GotC m0 q st.data.dmem) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := fn_ok h (show 256 ≤ S by omega)
   obtain ⟨hq, ⟨ht, hl, hz⟩ | ht⟩ := hr
   · refine walkI h.1 hf hp hM.body none wins_nil none (fun _ hx ↦ nomatch hx) q (BitVec.ofNat 64 (len m0 + 1)) 28 w10

@@ -73,7 +73,7 @@ def ZeroedRequest (st : MachineState) (bytes align : Nat) : Prop :=
 another request (the entry of a later call is reached as well): see `zeroedWrapperRequestFirstAt`. -/
 def zeroedWrapperRequestAt [Host] (site : MachineState) (bytes align : Nat) : Prop :=
   ∀ callee : MachineState,
-    Eventually (Host.step) (· = callee) site →
+    Eventually (step1 Host.exe) (· = callee) site →
     callee.pc = Kraken.label! rustAllocZeroedLabel → ZeroedRequest callee bytes align
 
 /-- **The first entry** of `__rust_alloc_zeroed` that `site` reaches has the request
@@ -82,13 +82,13 @@ the wrapper's entry takes no step). -/
 def zeroedWrapperRequestFirstAt [Host] (site : MachineState) (bytes align : Nat) : Prop :=
   ∀ callee : MachineState,
     Eventually (fun (s : MachineState) (P : MachineState → Prop) ↦
-      s.pc ≠ Kraken.label! rustAllocZeroedLabel ∧ Host.step s P) (· = callee) site →
+      s.pc ≠ Kraken.label! rustAllocZeroedLabel ∧ step1 Host.exe s P) (· = callee) site →
     callee.pc = Kraken.label! rustAllocZeroedLabel → ZeroedRequest callee bytes align
 
 /-- No state at the wrapper's entry that `site` reaches differs from `site`: the run does not
 enter the wrapper again. -/
 def NoLaterEntry [Host] (site : MachineState) : Prop :=
-  ∀ callee : MachineState, Eventually (Host.step) (· = callee) site →
+  ∀ callee : MachineState, Eventually (step1 Host.exe) (· = callee) site →
     callee.pc = Kraken.label! rustAllocZeroedLabel → callee = site
 
 end
@@ -185,7 +185,7 @@ machine returns to directive `i`, RSP restored, with the contract's postconditio
 theorem ZeroedCall.step (h : ZeroedCall k i m st) (hpos : 0 < (reg st.data .rdi).toNat)
     (hdf : m.df = false) {rt : Runtime} {S : Nat} (hspec : RustAllocZeroedSpec rt S) {σ : RtState}
     (hrt : RtPre rt S σ st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + i) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + i) ∧
       rspOf st'.data = rspOf m ∧
       (∃ σ', Allocated rt S σ σ' st.data st'.data (reg st'.data .rax) (reg st.data .rdi).toNat
           (fun p ↦ p.toNat % (reg st.data .rsi).toNat = 0) ∧

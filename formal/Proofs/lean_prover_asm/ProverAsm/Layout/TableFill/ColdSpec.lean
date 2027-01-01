@@ -34,7 +34,7 @@ def ColdClauseS [Host] (rt : Runtime) (S Si : Nat) (cell tb : BitVec 64) (off : 
   ∀ σ T pool wp (sc : Scratches) a n Stp, sc.off = off → FillStop a.trace a.prog Stp → ∀ m,
     Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, some n⟩ → ColdFill ⟨rt, S, σ, T, pool, wp, cell, tb, sc,
         kind, a, m, some n⟩ n →
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ColdPost ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, some n⟩ n Si Pl st.data) ∨ Stp st ∨
           Gs st) ⟨m, Kraken.label! v⟩
 
@@ -83,7 +83,7 @@ theorem cold_of_head_call {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : Col
     (hPl : PlaceOk c.tb c.sc.off Pl) (hSi : C.fsz + Si ≤ c.S) (h8 : 8 ≤ Si) {Stp : MachineState → Prop}
     (hst : FillStop c.a.trace c.a.prog Stp) (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt c.rt.budget)
     (hD : FillClaimS c.rt Sd c.kind) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
-    (hA : Eventually (Host.step) (fun st ↦ ∃ y σc, AtHead C k c (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) y σc
+    (hA : Eventually (step1 Host.exe) (fun st ↦ ∃ y σc, AtHead C k c (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) y σc
     st)
       ⟨c.m0, Host.addrOf k⟩) :
     SetupNamed c.rt Si c.tb c.sc.off n Pl Gs (fun o st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ ColdPostBy c n Si Pl o st.data) ∨ Stp st) ⟨c.m0, Host.addrOf k⟩ := by
@@ -100,10 +100,10 @@ theorem cold_of_head {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : ColdFill
     (hPl : PlaceOk c.tb c.sc.off Pl) (hSi : C.fsz + Si ≤ c.S) (h8 : 8 ≤ Si) {Stp : MachineState → Prop}
     (hst : FillStop c.a.trace c.a.prog Stp) (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt c.rt.budget)
     (hD : FillClaimS c.rt Sd c.kind) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
-    (hA : Eventually (Host.step) (fun st ↦ ∃ y σc, AtHead C k c (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) y σc
+    (hA : Eventually (step1 Host.exe) (fun st ↦ ∃ y σc, AtHead C k c (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) y σc
     st)
       ⟨c.m0, Host.addrOf k⟩) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ ColdPost c n Si Pl
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ ColdPost c n Si Pl
         st.data) ∨
       Stp st ∨ Gs st) ⟨c.m0, Host.addrOf k⟩ :=
   (cold_of_head_call he K hN hC hp hW hup hPl hSi h8 hst hbud hmem hD hdr hA).eventually (fun _ h ↦ h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.post⟩) .inl) (fun _ h ↦ .inr (.inr h))

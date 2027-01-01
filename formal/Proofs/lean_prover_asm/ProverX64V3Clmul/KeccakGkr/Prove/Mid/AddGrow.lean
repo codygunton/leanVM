@@ -157,7 +157,7 @@ theorem grow_leaf (he : Entry c) (hR : ReserveSpec c.rt c.S) {n : Nat} (hn4 : n 
     (hn : (preAbs (sp1 c)).pending.length = n)
     (hm : Match ((c1610k n).envAt k g st.data) (w1610S n 0) st1.data)
     (hpc : Stop.Ok ((c1610k n).envAt k g st.data) k st1 (.call reserveSym c2431.i)) :
-    Eventually (Host.step) (fun st2 ↦ AtStop st2 ∨
+    Eventually (step1 Host.exe) (fun st2 ↦ AtStop st2 ∨
       ∃ g', At2 k c.m0 2008 (OutT c) NoH c2431 (P2431 c) g' st2 (rtRel (RelC c))) st1 := by
   obtain ⟨hfw, h432, h440, hrbx, hW⟩ := w1610_store n hn4 0 (by decide)
   obtain ⟨r8, rdi8, rdx8, rsi8, -, -⟩ := w1610_ok n hn4
@@ -436,7 +436,7 @@ theorem c2431_leaf (he : Entry c) {g : Nat → BitVec 64} {st st1 : MachineState
 /-- **After `do_reserve_and_handle`** (`c2431`): the walk to `.LBB220_294` (`c1651`). -/
 theorem c2431_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c2431 (P2431 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st' (rtRel (RelC c))) st :=
   At2.walk hp hA w2431 ⟨trivial, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, c2431_leaf he hA hm hpc⟩, trivial⟩
@@ -455,18 +455,18 @@ theorem slot_k (hp : Placed WitnessProve.code k) (he : Entry c) (hR : ReserveSpe
     {n : Nat} (hn4 : n < 4) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH (c1610k n) (P1610 c) g st (rtRel (RelC c)))
     (hn : (preAbs (sp1 c)).pending.length = n) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st' (rtRel (RelC c))) st := by
   have L0 : ∀ st1, Match ((c1610k n).envAt k g st.data) (w1610S n 0) st1.data →
       Stop.Ok ((c1610k n).envAt k g st.data) k st1 (.call reserveSym c2431.i) →
-      Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
         ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st' (rtRel (RelC c))) st1 := fun st1 hm hpc ↦
     (grow_leaf he hR hn4 hA hn hm hpc).bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h))
       fun ⟨_, h⟩ ↦ (c2431_step hp he h).mono fun _ h ↦ .inr h
   have L1 : ∀ st1, Match ((c1610k n).envAt k g st.data) (w1610S n 1) st1.data →
       roomC.eval ((c1610k n).envAt k g st.data) = false →
       st1.pc = Host.addrOf (k + c1651.i) →
-      Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
         ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st' (rtRel (RelC c))) st1 := fun st1 hm hc hpc ↦
     .done _ (.inr ⟨_, room_leaf he hn4 hA hn hm hc hpc⟩)
   interval_cases n

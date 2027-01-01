@@ -105,7 +105,7 @@ variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {m : MachineData}
 theorem digit_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {pc steps fp : Nat}
     (hit : IterLocals c pc steps fp m.dmem) {D : Dig} (hH : DigHint c s L m D) (hdb : D.db ≤ 64)
     (hnv : D.nv < 2 ^ 128) (hsv : D.sv < 2 ^ 32) (hnd : D.nd < 2 ^ 32) {t : Nat} {st : MachineState} (hA : AtLoop c k s L m D t st) :
-    Eventually (Host.step) (AtPut c k s L m D t) st := by
+    Eventually (step1 Host.exe) (AtPut c k s L m D t) st := by
   obtain ⟨hpc, ht, hC⟩ := hA
   obtain ⟨s', hI, -, w112, w720, w424, w1000, -, -, h14, h15⟩ := id hC
   obtain ⟨hwf, -, hdb4⟩ := hH hI
@@ -215,7 +215,7 @@ theorem put_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
     (hG : MemGrowSpec c.rt c.S) (hCf : MemConflictSpec c.rt c.S) (hSp : MemSpreadSpec c.rt c.S)
     (hon0 : On c s L m) {D : Dig} (hbb : D.bb + D.nd ≤ maxCells) {t : Nat} {st1 : MachineState}
     (hA : AtPut c k s L m D t st1) :
-    Eventually (Host.step) (fun st' ↦ AtLoop c k s L m D (t + 1) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtLoop c k s L m D (t + 1) st' ∨
       EndAt c k s L m (putEach D.x0 D.bb D.nd D.f) st') st1 := by
   obtain ⟨hpc1, ht, hC1, hrbp1⟩ := hA
   obtain ⟨s', ⟨hon, hstep, kl, hr, hsame, w96⟩, hput, w112, w720, w424, w1000, w1008, h13, h14,
@@ -247,7 +247,7 @@ theorem put_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
   have key : ∀ st2 : MachineState, Match env w2731.S0 st2.data →
       ((st2.pc = Host.addrOf (k + putD.iL) ∧ a < s'.mem.used) ∨
         (st2.pc = Host.addrOf (k + putD.iG) ∧ s'.mem.used ≤ a)) →
-      Eventually (Host.step) (fun st' ↦ AtLoop c k s L m D (t + 1) st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ AtLoop c k s L m D (t + 1) st' ∨
         EndAt c k s L m (putEach D.x0 D.bb D.nd D.f) st') st2 := by
     rintro ⟨d1, pc1⟩ hm1 hi
     obtain ⟨hon1, kl1, hst1⟩ := hon.leaf hwf hm1 hrsp2 hww hff
@@ -292,12 +292,12 @@ theorem put_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
     have k96 := keep1 (o := 96) (by decide) (by decide) w96
     have hput1 : ∀ {i : Nat}, (i = putD.iL ∧ a < s'.mem.used) ∨
         (i = putD.iG ∧ s'.mem.used ≤ a) →
-        Eventually (Host.step) (PutPost c k true s L m putD d1 s' a (D.f t))
+        Eventually (step1 Host.exe) (PutPost c k true s L m putD d1 s' a (D.f t))
           ⟨d1, Host.addrOf (k + i)⟩ := fun hi' ↦
       hputc k hpl c hG hCf hSp putD true putD_walks.toPutLookWalks s s' L m d1 hPS a (D.f t) haM
         hrbx hrbx (fun _ ↦ hr14) hv hv hrbp (by rw [e1]; rfl) (by rw [e2]; rfl) _
         (hi'.imp_right fun h ↦ ⟨h.1, h.2, putD_walks⟩)
-    have hrun : Eventually (Host.step) (PutPost c k true s L m putD d1 s' a (D.f t))
+    have hrun : Eventually (step1 Host.exe) (PutPost c k true s L m putD d1 s' a (D.f t))
         ⟨d1, pc1⟩ := by
       rcases hi with ⟨h, hlt⟩ | ⟨h, hge⟩
       · simp only at h; rw [h]; exact hput1 (.inl ⟨rfl, hlt⟩)
@@ -354,7 +354,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
     (hon0 : On c s L m) {pc steps fp : Nat} (hit : IterLocals c pc steps fp m.dmem) {D : Dig}
     (hH : DigHint c s L m D) (hdb : D.db ≤ 64) (hnv : D.nv < 2 ^ 128) (hsv : D.sv < 2 ^ 32)
     (hbb : D.bb + D.nd ≤ maxCells) (t : Nat) (st : MachineState) (hA : AtLoop c k s L m D t st) :
-    Eventually (Host.step) (fun st' ↦ AtLoop c k s L m D (t + 1) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtLoop c k s L m D (t + 1) st' ∨
       EndAt c k s L m (putEach D.x0 D.bb D.nd D.f) st') st :=
   (digit_step hpl hon0 hit hH hdb hnv hsv (by unfold maxCells at hbb; omega) hA).bind
     fun _ h ↦ put_step hputc hpl hG hCf hSp hon0 hbb h

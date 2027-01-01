@@ -102,7 +102,7 @@ variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq
 theorem e715_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 736 ≤ S)
     {p0 : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 e715 (QE R fullPairs index identity eq values m0 p0) g st) :
-    Eventually (Host.step) (BEnd (k := k) (S := S) R fullPairs index identity eq values m0 p0 g) st := by
+    Eventually (step1 Host.exe) (BEnd (k := k) (S := S) R fullPairs index identity eq values m0 p0 g) st := by
   have hS' : 728 ≤ S := by omega
   obtain ⟨hR, hW, hacc⟩ := hA.p.2
   obtain ⟨j', T, Sr, hC, hT, hSr⟩ := hR.core
@@ -163,7 +163,7 @@ theorem e715_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
 theorem x802_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {p0 e j' : Nat} {T Sr : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 x802 (QX R fullPairs index identity eq values m0 p0 e j' T Sr Fx802) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtR k S m0 c834
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtR k S m0 c834
       (QX R fullPairs index identity eq values m0 p0 e j' T Sr Fc834) g' st' ∧ g' 42 = g 42) st := by
   have hX := hA.p.2
   obtain ⟨-, -, -, hblk, g105, hF⟩ := id hX
@@ -197,7 +197,7 @@ theorem x802_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
 theorem c834_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {p0 e j' : Nat} {T Sr : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 c834 (QX R fullPairs index identity eq values m0 p0 e j' T Sr Fc834) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtR k S m0 c875
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtR k S m0 c875
       (QX R fullPairs index identity eq values m0 p0 e j' T Sr Fc875) g' st' ∧ g' 42 = g 42) st := by
   have hX := hA.p.2
   obtain ⟨-, -, -, -, -, hF⟩ := id hX

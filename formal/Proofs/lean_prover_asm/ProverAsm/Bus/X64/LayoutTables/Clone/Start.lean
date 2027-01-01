@@ -56,7 +56,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
 /-- **From the entry**: `malloc(544)` for a leaf; `ie` for an internal node. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => (∃ g, At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lm (Pm rt σ0 m0 h) g st (rtRel σ0.own)) ∨
         ∃ g, At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ie (Pe rt σ0 m0 h) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by

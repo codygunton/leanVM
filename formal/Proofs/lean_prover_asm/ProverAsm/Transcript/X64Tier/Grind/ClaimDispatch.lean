@@ -85,7 +85,7 @@ theorem grind_dispatch {rt : Runtime} {S T off kc kf : Nat} {tbs : Nat → BitVe
     (hinv : GrindInv data e tmpl pos bits w m.dmem) (hbest : WordAt m.dmem e.best 8 usizeMax) (hal : e.best.toNat % 8 = 0)
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (grindJob data) cell σ lines 0 m slot priv (fun _ ↦ False) stk mem) (GrindJ e data)
       (fun _ ↦ GRd e data) fun _ ↦ InRange e.best 8) :
-    Eventually (Host.step) (fun st ↦ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (grindJob data) 0 (grindEff (windowPred tmpl pos bits w) e.best) (LateFree σ wp T tbs) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by
   have e' := there_wp hA.there

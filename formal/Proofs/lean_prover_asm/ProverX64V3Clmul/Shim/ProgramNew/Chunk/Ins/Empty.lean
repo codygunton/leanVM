@@ -103,7 +103,7 @@ theorem mb_ptr {g : Nat → BitVec 64} {d : MachineData} (o : Nat) :
 height `0` and length `1`. -/
 theorem mb_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S MB (PMB rt r cj w) g st) :
-    Eventually (Host.step) (r.In S PG (PPG rt r cj w)) st := by
+    Eventually (step1 Host.exe) (r.In S PG (PPG rt r cj w)) st := by
   obtain ⟨h81, hb, hcj, h67, h72, hlo, hhi, h74, h71⟩ := hA.p
   have hrt := hb.2.2.2.2.2.2.2.2.2.2.2
   have hrt0 := hrt
@@ -257,7 +257,7 @@ theorem mb_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitV
 is `MB`'s region, and the new root follows (`mb_step`). -/
 theorem m0_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S M0 (PM0 rt r cj w) g st) :
-    Eventually (Host.step) (fun st' ↦ PnStop st' ∨ r.In S PG (PPG rt r cj w) st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ PnStop st' ∨ r.In S PG (PPG rt r cj w) st') st := by
   refine At2.walk hr.1 hA (cuts := cuts) (jt := jt) weM0 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `malloc` failed: `handle_alloc_error(8, 368)`

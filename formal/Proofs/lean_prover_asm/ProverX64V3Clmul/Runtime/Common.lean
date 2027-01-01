@@ -295,9 +295,9 @@ theorem TlsGetAddrSpec.plt [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64}
 /-- **The direction flag along a run**: where every step keeps it, a run's continuation may assume
 the flag as at the run's start. -/
 theorem df_then [Host] (hk : DfKept) {Q R : MachineState → Prop} {s : MachineState}
-    (h : Eventually (Host.step) Q s)
-    (cont : ∀ st, Q st → st.data.df = s.data.df → Eventually (Host.step) R st) :
-    Eventually (Host.step) R s :=
+    (h : Eventually (step1 Host.exe) Q s)
+    (cont : ∀ st, Q st → st.data.df = s.data.df → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R s :=
   Eventually.bind (h.dfKept hk) fun st hq ↦ cont st hq.1 hq.2
 
 /-- **A job's run keeps the runtime's state**: from the runtime's state `σ` and the workers'
@@ -396,7 +396,7 @@ theorem walk_df [Host] {k : Nat} {code : List Directive} {jt : List (Nat × Nat)
     (hw : run code jt cuts i S = some lv) {env : Env} (hwf : env.WFRo)
     (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hm : Match env S st.data) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧ st'.data.df = st.data.df) st :=
   ((walk_cases hp hw hwf hret hpc hm (R := fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st')
     fun lf hlf _ h ↦ .done _ ⟨lf, hlf, h⟩).dfKept hdk).mono fun _ ⟨⟨lf, hlf, h⟩, hdf⟩ ↦

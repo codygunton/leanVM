@@ -76,7 +76,7 @@ def leafOk (lf : Leaf) : Bool :=
 def Rest [Host] (S k : Nat) (m0 : MachineData) (env : Env) (lf : Leaf) : Prop :=
   match lf.stop with
   | .at i => ∀ st1 : MachineState, St S m0 st1.data → st1.pc = Host.addrOf (k + i) → Match env lf.S st1.data →
-      CondsOk env lf.conds → Eventually (Host.step) (Goal S m0) st1
+      CondsOk env lf.conds → Eventually (step1 Host.exe) (Goal S m0) st1
   | _ => True
 
 end
@@ -134,7 +134,7 @@ theorem leaf_step {m : MachineData} {wl : List (Nat × Nat)} {b : Nat} {lim : Li
     (hret : lf.stop = .ret (.load 0 8 8) → Fr 8 0 [] puW csW m0 m)
     (h : lf.Holds (envW k m0 m wl) k st) (hk1 : Kept m.dmem st.data.dmem)
     (hs : SameOutside m.dmem st.data.dmem (InLim (envW k m0 m wl) lim)) (c : Rest S k m0 (envW k m0 m wl) lf) :
-    Eventually (Host.step) (Goal S m0) st := by
+    Eventually (step1 Host.exe) (Goal S m0) st := by
   have hs1 : SameOutside m0.dmem st.data.dmem (Wr S m0) := (hsm.trans hs).mono fun p hp ↦ hp.elim id fun hp ↦ by
     rcases inLim hl hp with h | ⟨w, hw, h⟩
     · have h1 := he.stack.1
@@ -162,7 +162,7 @@ theorem step (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) 
       al)
     (hj : retsTo 0 lv = true) (hlim : (lv.all fun lf ↦ writesWithin lf.S [(1, 0, 72)]) = true)
     (hok : lv.all leafOk = true) (cont : AllOf (Rest S k m0 (envW k m0 st.data wl)) lv) :
-    Eventually (Host.step) (Goal S m0) st := by
+    Eventually (step1 Host.exe) (Goal S m0) st := by
   refine wstep hp hw (env_wf he hS h.kept hwl) hpc hj (by simp [rds])
     ⟨rfl, rfl, rds_sizes (fun o ↦ reg m0 .rsi + BitVec.ofNat 64 o) wl⟩
     ⟨h.fr.rsp, h.rdi.trans (BitVec.add_zero _).symm, trivial⟩ trivial (fun _ h ↦ nomatch h) ha trivial
@@ -184,7 +184,7 @@ theorem al_one {m : MachineData} {n : Nat} {r : Reg64} (hr : reg m .rsi = reg m0
 
 /-- The end: the rest is stored. -/
 theorem at146 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + 146)) : Eventually (Host.step) (Goal S m0) st :=
+    (hpc : st.pc = Host.addrOf (k + 146)) : Eventually (step1 Host.exe) (Goal S m0) st :=
   step hp he hS h [] (fun _ h ↦ nomatch h) w146 hpc trivial (by decide +kernel) (by decide +kernel)
     (by decide +kernel) ⟨trivial, trivial⟩
 
@@ -192,7 +192,7 @@ theorem at146 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S)
 theorem at140 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 140)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (h9 : (reg st.data .r8).toNat + (reg st.data .r9).toNat ≤ (reg m0 .rdx).toNat)
-    (hax : (reg st.data .rax).toNat < (reg st.data .r9).toNat) : Eventually (Host.step) (Goal S m0) st :=
+    (hax : (reg st.data .rax).toNat < (reg st.data .r9).toNat) : Eventually (step1 Host.exe) (Goal S m0) st :=
   step hp he hS h [((reg st.data .rax).toNat + (reg st.data .r8).toNat, 1)] (one (by decide) (by omega)) w140 hpc
     ⟨by
       dsimp only
@@ -206,7 +206,7 @@ theorem at140 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S)
 theorem at137 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 137)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (h9 : (reg st.data .r8).toNat + (reg st.data .r9).toNat ≤ (reg m0 .rdx).toNat) (h8 : (reg st.data .r9).toNat < 8)
-    (hax : (reg st.data .rax).toNat < 8) : Eventually (Host.step) (Goal S m0) st :=
+    (hax : (reg st.data .rax).toNat < 8) : Eventually (step1 Host.exe) (Goal S m0) st :=
   step hp he hS h [] (fun _ h ↦ nomatch h) w137 hpc trivial (by decide +kernel) (by decide +kernel)
     (by decide +kernel) ⟨fun _ h1 hpc1 _ _ ↦ at146 hp he hS h1 hpc1, fun st1 h1 hpc1 hm hc ↦ by
       have e8 : reg st1.data .r8 = reg st.data .r8 := hm.regs .r8 _ rfl
@@ -229,7 +229,7 @@ theorem at130 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 130)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (h9 : (reg st.data .r8).toNat + (reg st.data .r9).toNat ≤ (reg m0 .rdx).toNat) (h8 : (reg st.data .r9).toNat < 8)
     (hax : (reg st.data .rax).toNat = 0 ∨ (reg st.data .rax).toNat = 4)
-    (hlt : (reg st.data .rax).toNat + 1 < (reg st.data .r9).toNat) : Eventually (Host.step) (Goal S m0) st :=
+    (hlt : (reg st.data .rax).toNat + 1 < (reg st.data .r9).toNat) : Eventually (step1 Host.exe) (Goal S m0) st :=
   step hp he hS h [((reg st.data .rax).toNat + (reg st.data .r8).toNat, 2)] (one (by decide) (by omega)) w130 hpc
     ⟨by
       dsimp only
@@ -250,7 +250,7 @@ theorem at130 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S)
 theorem at118 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 118)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (h9 : (reg st.data .r8).toNat + (reg st.data .r9).toNat ≤ (reg m0 .rdx).toNat) (h8 : (reg st.data .r9).toNat < 8)
-    (h4 : 4 ≤ (reg st.data .r9).toNat) : Eventually (Host.step) (Goal S m0) st :=
+    (h4 : 4 ≤ (reg st.data .r9).toNat) : Eventually (step1 Host.exe) (Goal S m0) st :=
   step hp he hS h [((reg st.data .r8).toNat, 4)] (one (by decide) (by omega)) w118 hpc ⟨al_one hsi, trivial⟩
     (by decide +kernel) (by decide +kernel) (by decide +kernel)
     ⟨fun st1 h1 hpc1 hm hc ↦ by
@@ -271,7 +271,7 @@ theorem at118 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S)
 theorem at115 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 115)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (h9 : (reg st.data .r8).toNat + (reg st.data .r9).toNat ≤ (reg m0 .rdx).toNat)
-    (h8 : (reg st.data .r9).toNat < 8) : Eventually (Host.step) (Goal S m0) st :=
+    (h8 : (reg st.data .r9).toNat < 8) : Eventually (step1 Host.exe) (Goal S m0) st :=
   step hp he hS h [] (fun _ h ↦ nomatch h) w115 hpc trivial (by decide +kernel) (by decide +kernel)
     (by decide +kernel)
     ⟨fun st1 h1 hpc1 hm _ ↦ by
@@ -301,7 +301,7 @@ theorem at90 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) 
     {st : MachineState}, St S m0 st.data → st.pc = Host.addrOf (k + 90) → reg st.data .rsi = reg m0 .rsi →
     (reg st.data .r8).toNat = nd + 8 * n → (reg st.data .rdx).toNat = 8 * q → nd + 8 * n < 8 * q →
     nd + 8 * q + (reg st.data .r9).toNat ≤ (reg m0 .rdx).toNat → (reg st.data .r9).toNat < 8 → q ≤ n + f →
-    Eventually (Host.step) (Goal S m0) st
+    Eventually (step1 Host.exe) (Goal S m0) st
   | 0, n, st, _, _, _, _, _, h1, _, _, h2 => absurd h1 (by omega)
   | f + 1, n, st, h, hpc, hsi, hr8, hdx, hlt, hle, h8, hf => by
     have hN := (reg m0 .rdx).isLt
@@ -332,7 +332,7 @@ theorem at90 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) 
 theorem at78 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 78)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (hdx : reg st.data .rdx = reg m0 .rdx) (h8 : (reg st.data .r8).toNat ≤ (reg m0 .rdx).toNat) :
-    Eventually (Host.step) (Goal S m0) st := by
+    Eventually (step1 Host.exe) (Goal S m0) st := by
   refine step hp he hS h [] (fun _ h ↦ nomatch h) w78 hpc trivial (by decide +kernel) (by decide +kernel)
     (by decide +kernel) ?_
   have hsub : ((Sym.bin .sub .W64 (.reg .rdx) (.reg .r8)).eval (envW k m0 st.data [])).toNat =
@@ -371,7 +371,7 @@ theorem at78 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) 
 theorem at53 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 53)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (hdx : reg st.data .rdx = reg m0 .rdx) (h8 : (reg st.data .r8).toNat ≤ (reg m0 .rdx).toNat) :
-    Eventually (Host.step) (Goal S m0) st :=
+    Eventually (step1 Host.exe) (Goal S m0) st :=
   step hp he hS h [] (fun _ h ↦ nomatch h) w53 hpc trivial (by decide +kernel) (by decide +kernel)
     (by decide +kernel)
     ⟨fun st1 h1 hpc1 hm _ ↦ by
@@ -382,7 +382,7 @@ theorem at53 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) 
 /-- Is the pending word complete. -/
 theorem at42 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 42)) (hsi : reg st.data .rsi = reg m0 .rsi)
-    (hdx : reg st.data .rdx = reg m0 .rdx) : Eventually (Host.step) (Goal S m0) st :=
+    (hdx : reg st.data .rdx = reg m0 .rdx) : Eventually (step1 Host.exe) (Goal S m0) st :=
   step hp he hS h [] (fun _ h ↦ nomatch h) w42 hpc trivial (by decide +kernel) (by decide +kernel)
     (by decide +kernel)
     ⟨fun st1 h1 hpc1 hm hc ↦ by
@@ -395,7 +395,7 @@ theorem at42 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) 
 theorem at37 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 37)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (hdx : reg st.data .rdx = reg m0 .rdx) (hax : (reg st.data .rax).toNat < (reg m0 .rdx).toNat) :
-    Eventually (Host.step) (Goal S m0) st :=
+    Eventually (step1 Host.exe) (Goal S m0) st :=
   step hp he hS h [((reg st.data .rax).toNat, 1)] (one (by decide) (by omega)) w37 hpc ⟨al_one hsi, trivial⟩
     (by decide +kernel) (by decide +kernel) (by decide +kernel)
     ⟨fun _ h1 hpc1 hm _ ↦ at42 hp he hS h1 hpc1 ((hm.regs .rsi _ rfl).trans hsi) ((hm.regs .rdx _ rfl).trans hdx),
@@ -405,7 +405,7 @@ theorem at37 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) 
 theorem at34 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 34)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (hdx : reg st.data .rdx = reg m0 .rdx) (h11 : (reg st.data .r11).toNat ≤ (reg m0 .rdx).toNat) :
-    Eventually (Host.step) (Goal S m0) st :=
+    Eventually (step1 Host.exe) (Goal S m0) st :=
   step hp he hS h [] (fun _ h ↦ nomatch h) w34 hpc trivial (by decide +kernel) (by decide +kernel)
     (by decide +kernel)
     ⟨fun _ h1 hpc1 hm _ ↦ at42 hp he hS h1 hpc1 ((hm.regs .rsi _ rfl).trans hsi) ((hm.regs .rdx _ rfl).trans hdx),
@@ -419,7 +419,7 @@ theorem at34 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) 
 theorem at28 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 28)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (hdx : reg st.data .rdx = reg m0 .rdx) (h11 : (reg st.data .r11).toNat ≤ (reg m0 .rdx).toNat)
-    (hax : (reg st.data .rax).toNat + 1 < (reg st.data .r11).toNat) : Eventually (Host.step) (Goal S m0) st :=
+    (hax : (reg st.data .rax).toNat + 1 < (reg st.data .r11).toNat) : Eventually (step1 Host.exe) (Goal S m0) st :=
   step hp he hS h [((reg st.data .rax).toNat, 2)] (one (by decide) (by omega)) w28 hpc ⟨al_one hsi, trivial⟩
     (by decide +kernel) (by decide +kernel) (by decide +kernel)
     ⟨fun st1 h1 hpc1 hm _ ↦ by
@@ -431,7 +431,7 @@ theorem at28 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) 
 theorem at13 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) (h : St S m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 13)) (hsi : reg st.data .rsi = reg m0 .rsi)
     (hdx : reg st.data .rdx = reg m0 .rdx) (h11 : (reg st.data .r11).toNat ≤ (reg m0 .rdx).toNat)
-    (h4 : 4 ≤ (reg st.data .r11).toNat) : Eventually (Host.step) (Goal S m0) st :=
+    (h4 : 4 ≤ (reg st.data .r11).toNat) : Eventually (step1 Host.exe) (Goal S m0) st :=
   step hp he hS h [(0, 4)] (one (by decide) (by omega)) w13 hpc
     ⟨hsi.trans (by
       refine Eq.trans ?_ (BitVec.add_zero _).symm
@@ -463,7 +463,7 @@ theorem step0 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S)
     (hj : retsTo 0 lv = true) (hlim : (lv.all fun lf ↦ writesWithin lf.S [(0, 0, 8), (1, 0, 72)]) = true)
     (hok : (lv.all fun lf ↦ leafOk lf && pushedOk 8 puW lf.S && decide (lf.stop ≠ .ret (.load 0 8 8))) = true)
     (cont : AllOf (Rest S k m0 (envW k m0 m0 [])) lv) :
-    Eventually (Host.step) (Goal S m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (step1 Host.exe) (Goal S m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hk0 : Kept m0.dmem m0.dmem := fun _ h ↦ h
   refine wstep (Ws := [(reg m0 .rdi, 72)]) (Rs := []) (j := 0) hp hw (st := ⟨m0, Host.addrOf (k + 0)⟩)
     (env_wf (wl := []) he hS hk0 fun _ h ↦ nomatch h) rfl hj rfl ⟨rfl, rfl, trivial⟩
@@ -477,7 +477,7 @@ theorem step0 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S)
 
 /-- **The entry.** -/
 theorem at0 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) :
-    Eventually (Host.step) (Goal S m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (step1 Host.exe) (Goal S m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   refine step0 hp he hS w0 (by decide +kernel) (by decide +kernel) (by decide +kernel)
     ⟨fun st1 h1 hpc1 hm _ ↦ ?_, fun st1 h1 hpc1 hm _ ↦ ?_, fun st1 h1 hpc1 hm hc ↦ ?_,
       fun st1 h1 hpc1 hm hc ↦ ?_, trivial⟩

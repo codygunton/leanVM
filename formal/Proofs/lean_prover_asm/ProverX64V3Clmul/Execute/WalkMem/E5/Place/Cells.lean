@@ -244,9 +244,9 @@ theorem start_call (hpl : Placed ExecuteMem.code k) (C : Callee.ShuntNextSpec c.
       WordAt st'.data.dmem (c.slot 1484) 4 (s0.r.fp + out) →
       WordAt st'.data.dmem (c.slot 464) 8 (2 ^ 64 - 1) →
       u32Arg st'.data .rax = 1 → u32Arg st'.data .rdx = s0.r.fp + out →
-      Eventually (Host.step) R st')
-    (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st')
+    (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   set base := s0.r.fp + out with hbase
   have hP := hD.done
   have hon := hD.on
@@ -453,8 +453,8 @@ theorem loop_none (hpl : Placed ExecuteMem.code k) {s : LS} {m : MachineData} (h
     (hst : st.data = m) (hpc : st.pc = Host.addrOf (k + 5796)) {R : MachineState → Prop}
     (hgo : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 6085) → st'.data.dmem = m.dmem →
       rspOf st'.data = c.R → st'.data.df = m.df → reg st'.data .r13 = BitVec.ofNat 64 j →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   subst hst
   set env := c.env st.data [(cb, 16)] [] (Host.addrOf (k + 5796)).toBitVec with henv
   have hwf : env.WFRo := TempSafe.env_wf hon hT hnw
@@ -531,11 +531,11 @@ theorem next_loop (hpl : Placed ExecuteMem.code k) (C : Callee.ShuntNextSpec c.r
     (hrdi : reg st1.data .rdi = c.slot 1680) (hrbx : reg st1.data .rbx = cb)
     (hr13 : reg st1.data .r13 = BitVec.ofNat 64 j) {R : MachineState → Prop} {F : Prop} (hpast : maxCells < base + n → F)
     (hgo : ∀ (st' : MachineState) (s' : LS), st'.pc = Host.addrOf (k + 5796) →
-      CellLoop c s0 L m0 md sP base n j cb s' st'.data → Eventually (Host.step) R st')
+      CellLoop c s0 L m0 md sP base n j cb s' st'.data → Eventually (step1 Host.exe) R st')
     (hcol : ∀ (st' : MachineState) (s' : LS), st'.pc = Host.addrOf (k + 6085) →
-      CollectAt c s0 L m0 md sP base n s0.r.pc j cb s' st'.data → Eventually (Host.step) R st')
-    (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st1 := by
+      CollectAt c s0 L m0 md sP base n s0.r.pc j cb s' st'.data → Eventually (step1 Host.exe) R st')
+    (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st1 := by
   have hb28 : base < 2 ^ 28 := by have : maxCells = 2 ^ 28 := rfl; omega
   refine next_call C hbaby h0 hr hd hce hcall (it := 1680) (by decide) (by decide) (by decide)
     (by decide) hrdi (by rw [hd]; exact it0) (by rw [hd]; exact it8) (by rw [hd]; exact it16)
@@ -625,11 +625,11 @@ theorem loop_step (hpl : Placed ExecuteMem.code k) (C : Callee.ShuntNextSpec c.r
     (hpc : st.pc = Host.addrOf (k + 5796))
     (cl : CellLoop c s0 L m0 md sP base n j cb s st.data) {R : MachineState → Prop} {F : Prop} (hpast : maxCells < base + n → F)
     (hgo : ∀ (st' : MachineState) (s' : LS), st'.pc = Host.addrOf (k + 5796) →
-      CellLoop c s0 L m0 md sP base n (j + 1) cb s' st'.data → Eventually (Host.step) R st')
+      CellLoop c s0 L m0 md sP base n (j + 1) cb s' st'.data → Eventually (step1 Host.exe) R st')
     (hcol : ∀ (st' : MachineState) (s' : LS) (j' : Nat), st'.pc = Host.addrOf (k + 6085) →
-      CollectAt c s0 L m0 md sP base n s0.r.pc j' cb s' st'.data → Eventually (Host.step) R st')
-    (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      CollectAt c s0 L m0 md sP base n s0.r.pc j' cb s' st'.data → Eventually (step1 Host.exe) R st')
+    (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hr := cl.run
   have hon := hr.on
   have hT := hr.temp _ List.mem_cons_self
@@ -727,10 +727,10 @@ theorem cells_loop (hpl : Placed ExecuteMem.code k) (C : Callee.ShuntNextSpec c.
     (hbaby : BabyBlocksPos) {s0 : LS} {m0 : MachineData} (h0 : On c s0 L m0) {md : MachineData}
     {sP : LS} {base n : Nat} {cb : BitVec 64} {R : MachineState → Prop} {F : Prop} (hpast : maxCells < base + n → F)
     (hcol : ∀ (st' : MachineState) (s' : LS) (j' : Nat), st'.pc = Host.addrOf (k + 6085) →
-      CollectAt c s0 L m0 md sP base n s0.r.pc j' cb s' st'.data → Eventually (Host.step) R st')
-    (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (Host.step) R st') :
+      CollectAt c s0 L m0 md sP base n s0.r.pc j' cb s' st'.data → Eventually (step1 Host.exe) R st')
+    (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (step1 Host.exe) R st') :
     ∀ d j, n - j = d → ∀ {s : LS} {st : MachineState}, st.pc = Host.addrOf (k + 5796) →
-      CellLoop c s0 L m0 md sP base n j cb s st.data → Eventually (Host.step) R st := by
+      CellLoop c s0 L m0 md sP base n j cb s st.data → Eventually (step1 Host.exe) R st := by
   intro d
   induction d with
   | zero =>
@@ -761,11 +761,11 @@ theorem first_cell (hpl : Placed ExecuteMem.code k) (C : Callee.ShuntNextSpec c.
     (w80 : WordAt st.data.dmem (c.slot 80) 4 s0.r.pc)
     (hax : u32Arg st.data .rax = 1) (hdx : u32Arg st.data .rdx = base) {R : MachineState → Prop} {F : Prop} (hpast : maxCells < base + n → F)
     (hgo : ∀ (st' : MachineState) (s' : LS) (cb : BitVec 64), st'.pc = Host.addrOf (k + 5796) →
-      CellLoop c s0 L m0 md sP base n 1 cb s' st'.data → Eventually (Host.step) R st')
+      CellLoop c s0 L m0 md sP base n 1 cb s' st'.data → Eventually (step1 Host.exe) R st')
     (hcol : ∀ (st' : MachineState) (s' : LS) (cb : BitVec 64), st'.pc = Host.addrOf (k + 6085) →
-      CollectAt c s0 L m0 md sP base n s0.r.pc 1 cb s' st'.data → Eventually (Host.step) R st')
-    (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      CollectAt c s0 L m0 md sP base n s0.r.pc 1 cb s' st'.data → Eventually (step1 Host.exe) R st')
+    (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hon := hr.on
   have H := hon.held
   have hnw := hon.frame_noWrap
@@ -993,9 +993,9 @@ theorem cells_run (hpl : Placed ExecuteMem.code k) (C : Callee.ShuntNextSpec c.r
     (hcol : ∀ (st' : MachineState) (s' : LS) (cb : BitVec 64) (j : Nat),
       st'.pc = Host.addrOf (k + 6085) →
       CollectAt c s0 L m0 st.data s (s0.r.fp + out) (LeanVM.Semantics.placedCells x) s0.r.pc j cb
-        s' st'.data → Eventually (Host.step) R st')
-    (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        s' st'.data → Eventually (step1 Host.exe) R st')
+    (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have h80 : WordAt st.data.dmem (c.slot 80) 4 s0.r.pc :=
     hD.keep (o := 80) (n := 4) (by decide) (by decide) (by decide)
       (hD.done.words (80, 4, s0.r.pc) (by simp [kWords]))

@@ -968,7 +968,7 @@ structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : N
     let s' := runSteps (((segs c i).getD b []).map (liftStep c)) s
     Eventually (SegStepIn exe (rt.at σ₀) (Rd c i σ m0 b s) (Wr c i σ m0 b s))
       (fun st₁ ↦ AtStop st₁ ∨
-        (b + 1 < (segs c i).length ∧ AtomicAt exe (L st₁.data.dmem) st₁ ∧ step1 exe st₁ (At c i σ m0 (b + 1) · s')) ∨
+        (b + 1 < (segs c i).length ∧ AtomicAt exe (L st₁.data.dmem) st₁ ∧ _root_.step1 exe st₁ (At c i σ m0 (b + 1) · s')) ∨
         At c i σ m0 (b + 1) st₁ s') st
   wrIn : ∀ c i σ m0 b s q, Wr c i σ m0 b s q →
     JobByte J H s.1 q ∨ scratchRet m0 S q ∨ (j.Fresh q ∧ ¬ HeapAt H s.1 q)
@@ -1299,7 +1299,7 @@ def RowsSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) :
 `stop` in a state `m'` with `Q m m'`, or a stop entry. -/
 def FragmentOrStop [Host] (start stop : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (Host.step) (fun st ↦ (st.pc = stop ∧ Q m st.data) ∨ AtStop st) ⟨m, start⟩
+  ∀ m, P m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = stop ∧ Q m st.data) ∨ AtStop st) ⟨m, start⟩
 
 /-- The registers live at a fragment's `stop`, each with its value as a function of the state at `start`. -/
 abbrev LiveRegs := List (Reg64 × (MachineData → BitVec 64))

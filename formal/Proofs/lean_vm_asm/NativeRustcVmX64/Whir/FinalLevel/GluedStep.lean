@@ -121,8 +121,8 @@ private theorem glueCall (hp : Placed code k) (c : Ctx a s level ba b w rounds m
     (pc31 : st.pc = Host.addrOf (k + b31Offset)) (I : GluedInv a m base st.data w folded tail claim weight t i)
     {R : MachineState → Prop}
     (cont : ∀ v, v.pc = Host.addrOf (k + b34Offset) → GluedInv a m base v.data w folded tail claim weight t i →
-      EWAt v.data.dmem (loc m 56) (glueValue w tail w.glued[i]) → Eventually (Host.step) R v) :
-    Eventually (Host.step) R st := by
+      EWAt v.data.dmem (loc m 56) (glueValue w tail w.glued[i]) → Eventually (step1 Host.exe) R v) :
+    Eventually (step1 Host.exe) R st := by
   let g := w.glued[i]
   let P := termPoint w tail
   let z := P.extract g.foldStart P.size
@@ -275,10 +275,10 @@ theorem gstep (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
     {R : MachineState → Prop}
     (next : ∀ v, v.pc = Host.addrOf (k + b31Offset) → i + 1 < w.glued.size →
       GluedInv a m base v.data w folded tail claim (weight + glueValue w tail w.glued[i]) t (i + 1) →
-      Eventually (Host.step) R v)
+      Eventually (step1 Host.exe) R v)
     (done : ∀ v, v.pc = Host.addrOf (k + b35Offset) → i + 1 = w.glued.size →
       GluedInv a m base v.data w folded tail claim (weight + glueValue w tail w.glued[i]) t (i + 1) →
-      Eventually (Host.step) R v) : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R v) : Eventually (step1 Host.exe) R st := by
   refine glueCall hp c hge T hi pc31 I fun u pc34 J valueAt ↦ ?_
   let value := glueValue w tail w.glued[i]
   let E := argEnv m u.data 2256 24 [] (fun _ ↦ 0) 0

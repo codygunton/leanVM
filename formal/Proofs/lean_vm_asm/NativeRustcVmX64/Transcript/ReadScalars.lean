@@ -53,7 +53,7 @@ theorem finish (hp : Placed code k) {m0 d : MachineData} (hst : StackOk m0 readS
     (hE : EndOk S' v) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TStateReadScalars.b7Offset))
     (hm : Match (frameEnv m0 d 112 []) S st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       reg st'.data .rax = v.eval (frameEnv m0 d 112 []) ∧
       st'.data.dmem = d.dmem ∧ Saved m0 st'.data) st := by
   obtain ⟨hepi, hmem, hrax⟩ := hE
@@ -76,7 +76,7 @@ theorem step (hp : Placed code k)
     {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData} (hpre : ReadScalarsPre a s m0) {i : Nat}
     (hi : i < (reg m0 .rdx).toNat) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TStateReadScalars.b2Offset))
     (hI : Inv m0 a s i st.data) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ ReadScalarsPost a s m0 st'.data) ∨
       (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TStateReadScalars.b2Offset) ∧ i + 1 < (reg m0 .rdx).toNat ∧
         Inv m0 a s (i + 1) st'.data)) st := by

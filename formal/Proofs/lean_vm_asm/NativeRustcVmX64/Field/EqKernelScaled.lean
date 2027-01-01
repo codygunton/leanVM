@@ -62,7 +62,7 @@ private theorem epi (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelScal
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b16Offset)) (hb : BK m0 st.data)
     (hsp : rspOf st.data = fb m0 + BitVec.ofInt 64 8) (hax : reg st.data .rax = 1#64)
     (hdx : reg st.data .rdx = BitVec.ofNat 64 (2 ^ np m0))
-    (hw : EWsAt st.data.dmem (out m0) (KS m0 (np m0)).toList) : Eventually (Host.step) (Ret m0) st := by
+    (hw : EWsAt st.data.dmem (out m0) (KS m0 (np m0)).toList) : Eventually (step1 Host.exe) (Ret m0) st := by
   let E := frameEnv m0 st.data 112
   have hn := nums hpre
   have he : E.WF := mid_wf hpre hb
@@ -180,7 +180,7 @@ private theorem plain_post {m0 s t : MachineData} (hpre : EqKernelScaledPre m0) 
 private theorem entry (hp : Placed code k)
     (hek : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     {m0 : MachineData} (hpre : EqKernelScaledPre m0) :
-    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + b1Offset) ∧ Plain m0 s.data)
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b1Offset) ∧ Plain m0 s.data)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hn := nums hpre
   have hS : StackOk m0 112 := stackOk_mono hpre.1 (by decide)
@@ -219,7 +219,7 @@ private theorem entry (hp : Placed code k)
 
 private theorem finish_levels (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelScaledPre m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b15Offset)) (hI : Outer m0 (np m0) st.data) :
-    Eventually (Host.step) (Ret m0) st := by
+    Eventually (step1 Host.exe) (Ret m0) st := by
   let E := frameEnv m0 st.data 112
   have he : E.WF := mid_wf hpre hI.level.body
   have hm : Match E (midS 112) st.data := mid_match hI.level.rsp
@@ -238,7 +238,7 @@ private theorem after_plain (hp : Placed code k)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
     {m0 : MachineData} (hpre : EqKernelScaledPre m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (hI : Plain m0 st.data) :
-    Eventually (Host.step) (Ret m0) st := by
+    Eventually (step1 Host.exe) (Ret m0) st := by
   have hn := nums hpre
   let E := frameEnv m0 st.data 112
   have he : E.WF := mid_wf hpre hI.body

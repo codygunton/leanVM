@@ -227,7 +227,7 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
     (hpc : Stop.Ok (c1272T.envAt k g st.data) k st1 (.call "posix_memalign" 1309))
     (hT57 : c.X.T < 2 ^ 57)
     (htopo : topoT.eval (c1272T.envAt k g st.data) = BitVec.ofNat 64 c.X.T) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c1309 (PPm c) g' st2 (rtRel (RelC c))) st1 := by
   obtain ⟨r8, rdi, rsi, rdx, cW, cW1576, -⟩ := w1272_ok
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
@@ -453,7 +453,7 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
 theorem c1272T_walk (hp : Placed WitnessProve.code k) (he : Entry c)
     (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1272T (PDiv c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1309 (PPm c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨-, -, -, -, -, -, r16⟩ := w1272_ok
   obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hA.p.p.run

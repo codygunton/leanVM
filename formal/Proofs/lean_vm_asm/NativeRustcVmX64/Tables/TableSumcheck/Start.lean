@@ -87,7 +87,7 @@ theorem lbl_8 (hp : Placed code k) : Kraken.Labels.label! label_8 = Host.addrOf 
 theorem addr_eq {i j : Nat} (h : i = j) : Host.addrOf i = Host.addrOf j := congrArg Host.addrOf h
 
 theorem at_pc {st : MachineState} {pc : Int64} (h : st.pc = pc) {R : MachineState → Prop}
-    (hr : Eventually (Host.step) R ⟨st.data, pc⟩) : Eventually (Host.step) R st := by
+    (hr : Eventually (step1 Host.exe) R ⟨st.data, pc⟩) : Eventually (step1 Host.exe) R st := by
   cases st
   cases h
   exact hr
@@ -104,7 +104,7 @@ theorem exit12 (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0) {d
     (hret : (reg d .r12).toNat % 256 = (okWord (res s heights bus m0).isSome).toNat)
     (hpost : (∀ x s', res s heights bus m0 = some (x, s') → TableEvalsAt d.dmem (ev m0) x) ∧
       NextAt d.dmem (tA m0) a (res s heights bus m0)) :
-    Eventually (Host.step) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + b12Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + b12Offset)⟩ := by
   obtain ⟨hepi, hmem, hrax⟩ := ok_b12
   refine Bd.done' (st := ⟨d, Host.addrOf (k + b12Offset)⟩) hb (Pre.stack h)
     (by unfold N tableSumcheckStack; omega) (infix_of b12_in_code (by simp [b12]) hp) exit_b12 rfl
@@ -123,7 +123,7 @@ theorem exit12 (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0) {d
 /-- A failed run clears R12D before returning. -/
 theorem exit_fail (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0) {d : MachineData}
     (hb : Bd m0 1008 N slots (outs m0) 40 d) (hr : res s heights bus m0 = none) :
-    Eventually (Host.step) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + b11Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + b11Offset)⟩ := by
   have hwf : (E m0 d [] 0).WF := wf_nil h hb.fr.kept
   have hm : Match (E m0 d [] 0) sF d := match_body hb ⟨rfl, trivial⟩ trivial
   refine exec_then (infix_of b11_in_code (by simp [b11]) hp) exit_b11 hwf nofun hm
@@ -159,8 +159,8 @@ theorem start (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
     (hms : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {R : MachineState → Prop}
     (cont : ∀ d, Bd m0 1008 N slots (outs m0) 40 d → St0 a s heights m0 d →
-      Eventually (Host.step) R ⟨d, Host.addrOf (k + b2Offset)⟩) :
-    Eventually (Host.step) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b2Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hH := Pre.hts h
   have hsz : heights.size = 6 := hH.1.trans NativeVm.Math.Tables.tablesW_size
   have hstk := Pre.stack h

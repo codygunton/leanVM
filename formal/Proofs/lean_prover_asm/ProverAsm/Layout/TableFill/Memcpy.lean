@@ -87,7 +87,7 @@ theorem frame_memcpy_kept {rt : Runtime} (hO : OffsOk O c) {Sr : Nat} (hSr : Sr 
       (∀ o, o < O.fsz → (o < dO ∨ dO + n ≤ o) →
         st2.data.dmem.get? (fb O c + BitVec.ofNat 64 o) = st1.data.dmem.get? (fb O c + BitVec.ofNat 64 o)) →
       P' (gOf σ (A.envAt k g st.data)) st2.data) :
-    Eventually (Host.step) (fun st2 => At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P'
+    Eventually (step1 Host.exe) (fun st2 => At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P'
       (gOf σ (A.envAt k g st.data)) st2) st1 := by
   let env := A.envAt k g st.data
   have hfb := fb_toNat he hS (O := O)
@@ -276,7 +276,7 @@ theorem frame_memcpy {rt : Runtime} (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.f
     (hcov : (A.dirty ++ lim ++ [(0, dO, dO + n)]).all (covered σ [] A B) = true)
     (hP : ∀ st2 : MachineState, MemAt c st2.data → FrameCopied O c dO sO n st2.data →
       P' (gOf σ (A.envAt k g st.data)) st2.data) :
-    Eventually (Host.step) (fun st2 => At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P'
+    Eventually (step1 Host.exe) (fun st2 => At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P'
       (gOf σ (A.envAt k g st.data)) st2) st1 :=
   frame_memcpy_kept he hS hO hSr hspec hA hsh hBsh hBb hmem hm hpc hrdi hrsi hrdx hrsp h8 hn hd hs hap hσ hlim hok hcov
     fun st2 h1 h2 _ => hP st2 h1 h2

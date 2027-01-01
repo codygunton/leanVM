@@ -203,7 +203,7 @@ theorem reserve_walk0 (hX : X.Ok) (I : RsvIn X u es) (hstop : ∀ st', AllocAbor
         = false)
     (kR : ∀ g' st', At2 X.c.k X.c.m0 frameSize (Out X.c) NoH ready (LeftP X.c X.g0 X.own es X.d0 (prepared u r)) g'
         st' X.c.rel →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hso := hX.sofar
   have hr50 : r < 2 ^ 50 := Nat.lt_trans hrm (by decide)
   have hr64 : r < 2 ^ 64 := Nat.lt_trans hr50 (by decide)
@@ -234,7 +234,7 @@ theorem reserve_walk0 (hX : X.Ok) (I : RsvIn X u es) (hstop : ∀ st', AllocAbor
   -- `g.grow_to` from the pages reserved
   have ext : ∀ (y : WalkState GPow), prepared u r = (y.1.gGrow r, y.2) → ∀ g' st',
       At2 X.c.k X.c.m0 frameSize (Out X.c) NoH rz (LeftP X.c X.g0 X.own es X.d0 y) g' st' X.c.rel →
-      Eventually (Host.step) R st' := fun y e g' st' hB ↦
+      Eventually (step1 Host.exe) R st' := fun y e g' st' hB ↦
     extend_step hX.placed I.entry hX.layout I.image I.align hX.table0 hX.g hext hstop hr hrm hB fun g2 st2 hC ↦ kR g2
         st2 (e ▸ hC)
   refine At2.walkC hX.placed hA rs0_free wRs0 ⟨fun _ ↦ trivial, fun _ ↦ trivial, trivial⟩
@@ -279,7 +279,7 @@ theorem reserve_walk (hX : X.Ok) (I : RsvIn X u es) (hstop : ∀ st', AllocAbort
     (h302 : g 302 = BitVec.ofNat 64 u.1.pages)
     (hit : WordAt st.data.dmem (X.c.R + BitVec.ofNat 64 64) 8 (itOf X.c).toNat)
     (kR : ∀ g' st', At2 X.c.k X.c.m0 frameSize (Out X.c) NoH ready (LeftP X.c g (xb ++ X.own) es st.data.dmem (prepared u r))
-      g' st' X.c.rel → Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      g' st' X.c.rel → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨hgs, hdf, ⟨σ, S⟩, -⟩ := hA.p
   have hL := hX.layout
   have hcomm : ∀ b, b ∈ X.bl ++ (xb ++ X.own) ↔ b ∈ xb ++ (X.bl ++ X.own) := fun b ↦ by

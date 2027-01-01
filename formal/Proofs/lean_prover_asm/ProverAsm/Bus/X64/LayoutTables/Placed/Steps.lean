@@ -133,7 +133,7 @@ theorem p_mal (hmal : MallocSpec rt Sr) (hSr : Sr + 384 ≤ S) (h : KeccakPlaced
     (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
     (hpad : ∀ d2, padF (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) = padF g)
     {Q : (Nat → BitVec 64) → Prop} (hP : ∀ d2, P g → Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
-    Eventually (Host.step) (fun st2 => ∃ g', AtP k S σ0 tb m0 B
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtP k S σ0 tb m0 B
       (fun g' d => HMal rt (σT σ0 tb) m0 384 Q (rP fs) (padF g') j sz g' d ∧ XR m0 True o d) g' st2) st1 := by
   have hC := ctx h (by omega)
   have hstd := (std_cut h hC hA hAs).regsOk
@@ -160,7 +160,7 @@ theorem p_malR (hmal : MallocSpec rt Sr) (hSr : Sr + 384 ≤ S) (h : KeccakPlace
     (hfr : ∀ q ∈ fs, q.1 + 24 ≤ 392 ∧ ρ q.1 + 24 ≤ 392)
     (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
     {Q : (Nat → BitVec 64) → Prop} (hP : ∀ d2, P g → Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
-    Eventually (Host.step) (fun st2 => ∃ g', AtP k S σ0 tb m0 B
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtP k S σ0 tb m0 B
       (fun g' d => HMal rt (σT σ0 tb) m0 384 Q (rP (fs.map fun q => (ρ q.1, q.2))) [] j sz g' d ∧
         XR m0 True (ρ o) d) g' st2) st1 := by
   have hC := ctx h (by omega)
@@ -214,7 +214,7 @@ theorem p_free (hfree : FreeSpec rt Sr) (hSr : Sr + 384 ≤ S) (h : KeccakPlaced
     (hun : ((fs.map Prod.fst).all fun o => untouched Sy 0 o 24) = true) (hfr : ∀ q ∈ fs, q.1 + 24 ≤ 392)
     (hQ : ∀ d2, P g → Q (gC σs [] [] (A.envAt k g st.data) d2)) {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     (hpadF : ∀ d2, padF (gC σs [] [] (A.envAt k g st.data) d2) = pad.erase (b, n)) :
-    Eventually (Host.step) (fun st2 => ∃ g', AtP k S σ0 tb m0 B
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtP k S σ0 tb m0 B
       (fun g' d => Held rt (σT σ0 tb) m0 384 Q (rP fs) (padF g') g' d ∧ XR m0 True o d) g' st2) st1 := by
   have hC := ctx h (by omega)
   have hstd := (std_cut h hC hA hAs).regsOk
@@ -289,7 +289,7 @@ theorem p_add (hadd : FormAddTo Stp rt Sr) (hSr : formAddStack Sr + 384 ≤ S)
     (hmv : ([a, b].all fun o => movedRe A Sy o (ρ o)) = true) (hfr : a + 24 ≤ 392 ∧ b + 24 ≤ 392)
     (hbd : ∀ d2, ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gC [] [] [] (A.envAt k g st.data) d2) d2)).toNat < q.2)
     {Q : (Nat → BitVec 64) → Prop} (hP : ∀ d2, Q (gC [] [] [] (A.envAt k g st.data) d2)) :
-    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtP k S σ0 tb m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtP k S σ0 tb m0 B
       (fun g d => Held rt (σT σ0 tb) m0 384 Q (rP [(od, f.add f2)]) [] g d ∧ XR m0 True od d) g' st2) st1 := by
   have hS : 384 ≤ S := by unfold formAddStack at hSr; omega
   have hC := ctx h hS
@@ -440,7 +440,7 @@ theorem p_prod (hads : AddScaledTo Stp rt Sr) (hSr : addScaledStack Sr + 384 ≤
       (s.blocks (rP fs)).Perm (formBlocks (tfOf s) ++ s0.blocks (rP [(280, f1)])))
     (hgk : ∀ d2, gC [] [] resM (A.envAt k g st.data) d2 50 = g 50 ∧ gC [] [] resM (A.envAt k g st.data) d2 51 = g 51)
     (hP : ∀ d2, P g → P (gC [] [] resM (A.envAt k g st.data) d2)) :
-    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtP k S σ0 tb m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtP k S σ0 tb m0 B
       (fun g2 d => Held rt (σT σ0 tb) m0 384 P (rP [(280, f1), (72, f.add
         (.term (ks.map fun s => (s.eval (A.envAt k g st.data)).toNat) (eNew 1 0 0)))])
         [(g2 50, 16), (g2 51, 544)] g2 d ∧ XR m0 True 280 d) g' st2) st1 := by

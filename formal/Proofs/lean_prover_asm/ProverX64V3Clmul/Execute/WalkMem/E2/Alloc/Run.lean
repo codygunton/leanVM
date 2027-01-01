@@ -59,7 +59,7 @@ theorem prod_step (hpl : Placed ExecuteMem.code k) (hN : MemNoteSpec c.rt c.S)
     (h13 : reg st.data .r13 = BitVec.ofNat 64 e) (h14 : reg st.data .r14 = BitVec.ofNat 64 cell)
     (hrun : runHint s0.mem s0.r h sid =
       tailRes (ensMem (s.mem.gNote s0.r.nextFree) s0.r.nextFree e) s0.r cell s0.r.nextFree e) :
-    Eventually (Host.step) (HintPost c k s0 L h sid m0) st := by
+    Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st := by
   set nf := s0.r.nextFree with hnf
   have hmc : maxCells = 2 ^ 28 := rfl
   have hc' : nf / 64 < s.mem.g.strides.size := of_decide_eq_true hcov
@@ -140,7 +140,7 @@ theorem run_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
         (s0.r.nextFree + size)) s0.r cell s0.r.nextFree (s0.r.nextFree + size))
     (hoom : ¬ s0.r.nextFree + size ≤ maxCells →
       runHint s0.mem s0.r h sid = .error .outOfMemory) :
-    Eventually (Host.step) (HintPost c k s0 L h sid m0) st := by
+    Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st := by
   set nf := s0.r.nextFree with hnf
   have hmc : maxCells = 2 ^ 28 := rfl
   have hon := P.on
@@ -174,7 +174,7 @@ theorem run_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
       reg st3.data .rbx = BitVec.ofNat 64 nf → reg st3.data .r12 = BitVec.ofNat 64 (nf / 64) →
       reg st3.data .rbp = c.ma → reg st3.data .r13 = BitVec.ofNat 64 (nf + size) →
       reg st3.data .r14 = BitVec.ofNat 64 cell → reg st3.data .rsi = BitVec.ofNat 64 s3.mem.g.strides.size →
-      Eventually (Host.step) (HintPost c k s0 L h sid m0) st3 := by
+      Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st3 := by
     intro st3 s3 _ hpc3 P3 hx hlt hbx3 h123 hbp3 h133 h143 h63
     obtain ⟨hwf3, hm3⟩ := P3.on.none_match (Host.addrOf (k + 8290)).toBitVec
     refine walk_then hpl t2484 hwf3 ⟨rfl, trivial, trivial⟩ hpc3 hm3
@@ -292,7 +292,7 @@ theorem alloc_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec 
     (A : AllocAt c s0 L m0 ptr size s st.data)
     (hrun : runHint s0.mem s0.r h sid = allocate s.mem s.r ptr size)
     (hpc : st.pc = Host.addrOf (k + 2450)) :
-    Eventually (Host.step) (HintPost c k s0 L h sid m0) st := by
+    Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st := by
   have hr : s.r = s0.r := A.put.same.1
   refine entry_step hpl hE H A hrun hpc fun st' hpc' P' h13 hbp h14 hlt ↦ ?_
   refine run_step hpl hE hX hN hG hC hSp H P' hpc' A.sizeLt hlt h13 hbp h14 (fun hs ↦ ?_)

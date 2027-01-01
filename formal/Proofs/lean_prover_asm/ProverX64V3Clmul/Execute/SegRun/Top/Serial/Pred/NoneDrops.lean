@@ -136,7 +136,7 @@ theorem to_head (hpre : EntryPre c) (hL : Layout c) (hF : FlagG fb g)
 /-- **`frame1`'s block's drop** (1591), then the loop's head. -/
 theorem to_1591 (hp : Placed code c.k) (hfree : FreeSpec c.rt (c.S + walkFrame)) (hpre : EntryPre c) (hL : Layout c)
     (hF : FlagG fb g) (h : PHeld c it s (c.es0 ++ es') bl fb tb σ frN g st) (h0 : ¬ (g 101).toNat % 256 ≠ 0)
-    (hc : Cont c s) (hE : ContE c s es') : Eventually (Host.step) (ToHead c s es' bl tb) st := by
+    (hc : Cont c s) (hE : ContE c s es') : Eventually (step1 Host.exe) (ToHead c s es' bl tb) st := by
   rcases hF with ⟨-, b, rfl, h2⟩ | ⟨h1, -⟩
   · refine At2.walk hp h.at2 wNFr ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
     refine (PHeld.free (L1 := []) (L2 := []) (x := b.1) (n := b.2) (B := frN1) hpre hL hfree h rfl hm fr_ok.1 limA_fr
@@ -154,7 +154,7 @@ include hp hpre hL hfree hF hc hE
 
 /-- From the test at 1051. -/
 theorem none_1051 (h : PHeld c it s (c.es0 ++ es') bl fb tb σ nq g st) :
-    Eventually (Host.step) (ToHead c s es' bl tb) st := by
+    Eventually (step1 Host.exe) (ToHead c s es' bl tb) st := by
   refine At2.walk hp h.at2 wNNq ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · exact .done _ (to_head hpre hL hF (h.plain (B := hdN) hpre hL rfl hm rfl rfl rfl hpc limA_fr (by decide)
@@ -164,14 +164,14 @@ theorem none_1051 (h : PHeld c it s (c.es0 ++ es') bl fb tb σ nq g st) :
 
 /-- From iteration 1's cursors' `free`'s return (1049). -/
 theorem none_1049 (h : PHeld c it s (c.es0 ++ es') bl fb tb σ nf g st) :
-    Eventually (Host.step) (ToHead c s es' bl tb) st := by
+    Eventually (step1 Host.exe) (ToHead c s es' bl tb) st := by
   refine At2.walk hp h.at2 wNNf ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact none_1051 hp hpre hL hfree hF hc hE (h.plain (B := nq) hpre hL rfl hm rfl rfl rfl hpc limA_fr (by decide)
     nf_ok.1 nf_ok.2).1
 
 /-- From iteration 1's cursors' drop (1026). -/
 theorem none_1026 (h : PHeld c it s (c.es0 ++ es') bl ((hdA g).block 8 ++ fb) tb σ pn4 g st) :
-    Eventually (Host.step) (ToHead c s es' bl tb) st := by
+    Eventually (step1 Host.exe) (ToHead c s es' bl tb) st := by
   have h := h.ret 1049 pn_free.2.2.2
   refine At2.walk hp h.at2 wNPn4 ⟨trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st1 ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
@@ -190,7 +190,7 @@ theorem none_1026 (h : PHeld c it s (c.es0 ++ es') bl ((hdA g).block 8 ++ fb) tb
 
 /-- **From iteration 2's cursors' drop** (1021). -/
 theorem none_1021 (h : PHeld c it s (c.es0 ++ es') bl ((hdC g).block 8 ++ ((hdA g).block 8 ++ fb)) tb σ pn3 g st) :
-    Eventually (Host.step) (ToHead c s es' bl tb) st := by
+    Eventually (step1 Host.exe) (ToHead c s es' bl tb) st := by
   have h := h.ret 1026 pn_free.2.2.1
   refine At2.walk hp h.at2 wNPn3 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st1 ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
@@ -206,7 +206,7 @@ theorem none_1021 (h : PHeld c it s (c.es0 ++ es') bl ((hdC g).block 8 ++ ((hdA 
 /-- **From the steps' `Vec` taken** (1019): its block `(g 140, n)`, the pointer in RDI. -/
 theorem none_1019 {n : Nat}
     (h : PHeld c it s (c.es0 ++ es') bl ([(g 140, n)] ++ ((hdC g).block 8 ++ ((hdA g).block 8 ++ fb))) tb σ pj g st) :
-    Eventually (Host.step) (ToHead c s es' bl tb) st := by
+    Eventually (step1 Host.exe) (ToHead c s es' bl tb) st := by
   refine At2.walk hp h.at2 wNPj ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact (PHeld.free (L1 := []) (B := pn3) hpre hL hfree h rfl hm n_regs.2.2.1.1 limA_fr (by decide) hpc
     (hm.regs .rdi _ n_regs.2.2.1.2) rfl rfl rfl rfl rfl nj_ok.1 nj_ok.2).bind fun _ ⟨_, h2, _⟩ ↦
@@ -215,7 +215,7 @@ theorem none_1019 {n : Nat}
 /-- **From the steps' `Vec`'s drop** (1015). -/
 theorem none_1015 (h : PHeld c it s (c.es0 ++ es') bl
       ((hdD g).block 8 ++ ((hdC g).block 8 ++ ((hdA g).block 8 ++ fb))) tb σ pn2 g st) :
-    Eventually (Host.step) (ToHead c s es' bl tb) st := by
+    Eventually (step1 Host.exe) (ToHead c s es' bl tb) st := by
   have h := h.ret 1021 pn_free.2.1
   refine At2.walk hp h.at2 wNPn2 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st1 ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
@@ -231,7 +231,7 @@ theorem none_1015 (h : PHeld c it s (c.es0 ++ es') bl
 /-- From the arguments' drop's return (1011). -/
 theorem none_1011 (h : PHeld c it s (c.es0 ++ es') bl
       ((hdD g).block 8 ++ ((hdC g).block 8 ++ ((hdA g).block 8 ++ fb))) tb σ pn1 g st) :
-    Eventually (Host.step) (ToHead c s es' bl tb) st := by
+    Eventually (step1 Host.exe) (ToHead c s es' bl tb) st := by
   refine At2.walk hp h.at2 wNPn1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact none_1015 hp hpre hL hfree hF hc hE (h.plain (B := pn2) hpre hL rfl hm rfl rfl rfl hpc limA_fr (by decide)
     n1_ok.1 n1_ok.2).1
@@ -239,7 +239,7 @@ theorem none_1011 (h : PHeld c it s (c.es0 ++ es') bl
 /-- **From the arguments' drop** (1007). -/
 theorem none_1007 (h : PHeld c it s (c.es0 ++ es') bl ((⟨g 150, g 151⟩ : VecHdr).block 48 ++
       ((hdD g).block 8 ++ ((hdC g).block 8 ++ ((hdA g).block 8 ++ fb)))) tb σ pn g st) :
-    Eventually (Host.step) (ToHead c s es' bl tb) st := by
+    Eventually (step1 Host.exe) (ToHead c s es' bl tb) st := by
   have h := h.ret 1011 pn_free.1
   refine At2.walk hp h.at2 wNPn ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st1 ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩

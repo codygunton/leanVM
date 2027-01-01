@@ -358,7 +358,7 @@ theorem counter_one : WordAt mS.dmem (addrOf threadCounterLabel) 8 1 := by
 address with the contract's post for `T = 2`. There `COUNTER` is `2`, the late worker's clauses hold (`PoolLive`, `WorkersFresh`,
 `StartApart`), and the runtime owns none of the threads' memory (`WorkerMem`). -/
 theorem setup_returns : PoolInitPre (wrt 64) 64 (BitVec.ofNat 64 tlsBase) σ0 2 mS ∧ WordAt mS.dmem (addrOf threadCounterLabel) 8 1 ∧
-    Eventually (Host.step) (fun st ↦ st.pc = retOf mS ∧ rspOf st.data = rspOf mS + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf mS ∧ rspOf st.data = rspOf mS + 8#64 ∧
       WordAt st.data.dmem (addrOf threadCounterLabel) 8 2 ∧
       ∃ σ' p wp, (p.toNat % 128 = 0 ∧ At2 (fillσ σ0 heapStart) (alignUp heapStart) mS.dmem σ' p wp st.data.dmem) ∧ PoolPost (wrt 64) 64 0 σ0 2 mS st.data σ' p wp ∧ PoolLive σ' p wp 2 st.data.dmem ∧
         WorkersFresh 64 σ0 σ' p wp 2 σ'.tls 0 mS st.data ∧ StartApart σ' 2 σ'.tls ∧ σ'.tls 1 ≠ 0 ∧

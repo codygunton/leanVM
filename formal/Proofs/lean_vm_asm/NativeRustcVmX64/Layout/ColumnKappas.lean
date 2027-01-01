@@ -138,7 +138,7 @@ private theorem loop (hp : Placed code k) (hst : StackOk m F) {st : MachineState
     (hcx : reg st.data .rcx = BitVec.ofNat 64 (80 + 8 * j))
     (hax : reg st.data .rax = ((hs m).getD 5 0).toUInt64.toBitVec)
     (hbx : reg st.data .rbx = out m) (hf : Filled m st.data (74 + 8 * j)) :
-    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + b4Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b4Offset) ∧
       bdy m 8 s.data ∧ reg s.data .rbx = out m ∧ Filled m s.data 210) st := by
   let j' : Fin 17 := ⟨j, hj⟩
   let E := frameEnv m st.data F [] (fun _ ↦ 0) 0

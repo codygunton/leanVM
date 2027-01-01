@@ -162,7 +162,7 @@ abbrev HM1 (rt : Runtime) (σ0 : RtState) (place : List Nat) (fb : FormRs) (tb :
 theorem t0_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 384 ≤ S)
     (h : KeccakPlacedPre rt S σ0 place fb tb m0) {c : Nat} {es : List (Nat × Nat)} {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP k S σ0 tb m0 cT0 (HT0 rt σ0 place fb tb m0 c es) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtP k S σ0 tb m0 (cTM1 false)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtP k S σ0 tb m0 (cTM1 false)
       (HM1 rt σ0 place fb tb m0 c es 0 false) g' st') st := by
   obtain ⟨⟨h22, h23⟩, hes⟩ : GE place c es g := hA.p.1.2.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wT0 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -190,7 +190,7 @@ theorem t0_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 384 �
 theorem t1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 384 ≤ S)
     (h : KeccakPlacedPre rt S σ0 place fb tb m0) {c : Nat} {es : List (Nat × Nat)} {i : Nat} (hi : i < 4)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtP k S σ0 tb m0 cT1 (HT1 rt σ0 place fb tb m0 c es i) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (i + 1 = 4 ∧ ∃ g', AtP k S σ0 tb m0 cAdd (fun g d => Held rt (σT σ0 tb) m0 384 (GE place c es)
         (rP (recI place fb (kOf m0) c es (i + 1) true)) [] g d ∧ XR m0 True 280 d) g' st') ∨
       (i + 1 < 4 ∧ ∃ g', AtP k S σ0 tb m0 cT1 (HT1 rt σ0 place fb tb m0 c es (i + 1)) g' st') ∨

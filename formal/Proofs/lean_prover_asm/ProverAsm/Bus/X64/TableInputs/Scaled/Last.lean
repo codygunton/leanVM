@@ -26,7 +26,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f : BusForm}
 /-- **No product.** -/
 theorem z2_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0)
     (hA : AtS k rt S fsz 72 σ0 m0 z2 (bl1 f) (PK f w true) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', AtS k rt S fsz 72 σ0 m0 fin (bl2 f) (PF f w) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtS k rt S fsz 72 σ0 m0 fin (bl2 f) (PF f w) g' st') st := by
   have hb := bases hA rfl rfl
   obtain ⟨σ, H, -, hV, h22, hz⟩ := id hA.p
   have h0 := hz.mpr rfl
@@ -50,7 +50,7 @@ theorem z2_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m
 /-- **The constant's product.** -/
 theorem fin_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0)
     (hA : AtS k rt S fsz 72 σ0 m0 fin (bl2 f) (PF f w) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', AtS k rt S fsz 72 σ0 m0 rqf (bl2 f) (PR f w) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtS k rt S fsz 72 σ0 m0 rqf (bl2 f) (PR f w) g' st') st := by
   have hb := bases hA rfl rfl
   obtain ⟨σ, H, -, hV, hw⟩ := id hA.p
   obtain ⟨-, -, -, -, lc⟩ := form_load (env := fin.envAt k g st.data) C I H rfl hb.g4
@@ -68,7 +68,7 @@ theorem usize_ofNat {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a (Bi
 /-- **The form stored**, and the return. -/
 theorem rqf_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0)
     (hA : AtS k rt S fsz 72 σ0 m0 rqf (bl2 f) (PR f w) g st) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       ScaledPost rt S σ0 f w m0 st'.data) st := by
   have hn := I.nl
   have hk := I.kl

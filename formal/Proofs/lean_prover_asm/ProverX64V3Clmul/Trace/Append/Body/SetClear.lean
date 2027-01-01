@@ -92,7 +92,7 @@ theorem set_inline_clear (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd 
     (hE : SLoopEndAt rt S C m σT dT m0 σL hv l) {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64}
     {dJ : DataMem} {md : MachineData} (r : SRaw rt S C m σT dT σ hc cp dp dJ md) {st : MachineState}
     (hs : SDone (tLayout .set C hv dp cp) C.F md st) :
-    Eventually (Host.step) (AtSCleared K0 rt S C m m0 l) st := by
+    Eventually (step1 Host.exe) (AtSCleared K0 rt S C m m0 l) st := by
   have hF : FrameFit S C.F := h.frameFit
   obtain ⟨hl, hle, hptr, hwn, hdone, g, hown, hit0, hwtls, hwsf, hwend, hwpp, hhdrM, -, -, -, -⟩ := id hE
   obtain ⟨J, offOf, itNL, hdrNL⟩ := r.jobSt h hl hle hptr hwn hdone g hown hit0 hhdrM
@@ -177,7 +177,7 @@ every task's rows, clears `IN_TASK`, sets the chunks' lengths and the table's le
 theorem SInline.clear (hcode : Placed code K0) (hP : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem}
     {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : SLoopEndAt rt S C m σT dT m0 σL hv l)
     {T : Nat} {σ : RtState} {st : MachineState} (hs : SInline K0 rt S m (setKr C m) (tblCtx C .set σT dT) T σ st) :
-    Eventually (Host.step) (AtSCleared K0 rt S C m m0 l) st := by
+    Eventually (step1 Host.exe) (AtSCleared K0 rt S C m m0 l) st := by
   have hF : FrameFit S C.F := hP.frameFit
   have hii : InRange C.it 1 C.it := by
     show (C.it - C.it).toNat < 1
@@ -215,7 +215,7 @@ test (`SPool`, an end cut), with two threads or more `PoolWayNew` at the job's r
 theorem set_end_clear {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S)
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
     {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL l st) :
-    Eventually (Host.step) (fun st' ↦ AtSCleared K0 rt S C m m0 l st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtSCleared K0 rt S C m m0 l st' ∨
       (∃ σT d0 σ, SPool K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st' ∧
         (2 ≤ C.T → PoolWayNew rt C m σ l st'.data.dmem)) ∨ Stp st') st := by
   obtain ⟨σT, hv, hl, hfr, hdone, hw⟩ := set_end_pub (Stp := Stp) hcode hmal hres h hE

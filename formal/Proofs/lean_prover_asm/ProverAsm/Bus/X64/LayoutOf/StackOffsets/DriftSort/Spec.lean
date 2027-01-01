@@ -46,7 +46,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {sizes xs
 theorem x_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (Done' Stp rt S σ sizes xs m0) st := by
+    Eventually (step1 Host.exe) (Done' Stp rt S σ sizes xs m0) st := by
   have hb := pre_base hpre
   obtain ⟨hdf, hinv, hreg, -, hv⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := hb.stack
@@ -91,7 +91,7 @@ theorem mh_loop (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S
     {Sq : Nat} (hSq : Sq + 816 ≤ S) (hqs : eager = false → QuicksortS Stp rt Sq 126) (hcpy : MemcpySpec rt (S - 816)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, (g 26).toNat = n →
       At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g st (rtRel σ.own) →
-      Eventually (Host.step) (fun st =>
+      Eventually (step1 Host.exe) (fun st =>
         (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g' st (rtRel σ.own) ∧
           g' 23 = g 23) ∨ Stp st) st := by
   intro n
@@ -105,7 +105,7 @@ theorem mh_loop (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S
         g1 50 = BinOp.apply .sub .W64 (g 26) (BitVec.ofNat 64 1) →
         At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g' s
             (rtRel σ.own) → ToMh g1 g' →
-        Eventually (Host.step) (fun st =>
+        Eventually (step1 Host.exe) (fun st =>
           (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g' st (rtRel σ.own) ∧
             g' 23 = g 23) ∨ Stp st) s := fun e1 e50 h ⟨e2, e3⟩ =>
       (ih _ (by rw [e3, e50, sub_toNat (by simp; omega)]; simp; omega) rfl h).mono fun _ h' =>
@@ -130,7 +130,7 @@ theorem ps_loop (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S
     (hqs : eager = false → QuicksortS Stp rt Sq 126) (hcpy : MemcpySpec rt (S - 816)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, xs.length - (g 23).toNat = n →
       At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g st (rtRel σ.own) →
-      Eventually (Host.step) (Done' Stp rt S σ sizes xs m0) st := by
+      Eventually (step1 Host.exe) (Done' Stp rt S σ sizes xs m0) st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -139,13 +139,13 @@ theorem ps_loop (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S
     have hps : ∀ {g' : Nat → BitVec 64} {s : MachineState}, (g 23).toNat < (g' 23).toNat →
         (g' 23).toNat ≤ xs.length →
         At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g' s (rtRel σ.own) →
-        Eventually (Host.step) (Done' Stp rt S σ sizes xs m0) s :=
+        Eventually (step1 Host.exe) (Done' Stp rt S σ sizes xs m0) s :=
       fun h1 h2 h => ih _ (by omega) rfl h
     -- The merge loop, then such a push.
     have hmh : ∀ {g' : Nat → BitVec 64} {s : MachineState}, (g 23).toNat < (g' 23).toNat →
         (g' 23).toNat ≤ xs.length →
         At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g' s (rtRel σ.own) →
-        Eventually (Host.step) (Done' Stp rt S σ sizes xs m0) s := fun h1 h2 h =>
+        Eventually (step1 Host.exe) (Done' Stp rt S σ sizes xs m0) s := fun h1 h2 h =>
       Eventually.bind (mh_loop hp hS hpre hSq hqs hcpy _ rfl h) fun _ h => h.elim
         (fun ⟨g'', h, e⟩ => hps (by rw [e]; exact h1) (by rw [e]; exact h2) h) fun h => .done _ (.inr h)
     refine Eventually.bind (ps_step hp hS hpre hSq hqs hA) fun s h => ?_

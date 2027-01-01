@@ -132,7 +132,7 @@ theorem rtAt_post {σ σ' : RtState} {d1 d2 : MachineData} {G Rel : BitVec 64 �
 theorem ma_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 4160 ≤ S)
     (hpre : Pre rt S σ0 sizes xs sp c m0)
     (hA : At2 k m0 4160 (Out σ0 S m0) Hp ma (PMa rt σ0 m0 xs) g st (rtRel σ0.own)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 4160 (Out σ0 S m0) Hp pm (PPm rt σ0 m0 xs) g' st' (rtRel σ0.own)) st := by
   have hS : 4160 ≤ S := by omega
   obtain ⟨hdf, h20, h512, h21, h22, hv, hrt⟩ := hA.p
@@ -182,7 +182,7 @@ theorem ma_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 4160 
 theorem pm_step (hst : ∀ st, AllocStop st → Stp st)
     (hp : Placed code k) (hS : 4160 ≤ S) (hpre : Pre rt S σ0 sizes xs sp c m0)
     (hA : At2 k m0 4160 (Out σ0 S m0) Hp pm (PPm rt σ0 m0 xs) g st (rtRel σ0.own)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => (∃ g', At2 k m0 4160 (Out σ0 S m0) Hp ds (PDs rt σ0 m0 xs) g' st' (rtRel σ0.own)) ∨
         Stp st') st := by
   obtain ⟨hdf, h20, h512, h21, hv, σ, hrt, hcase⟩ := hA.p

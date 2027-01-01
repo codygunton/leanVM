@@ -58,7 +58,7 @@ theorem step659 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 659) (fun _ ↦ mal (g 127) (8 * wdT j) ++ hdB hT q cT p c bl)
       (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧ (g' (70 + j)).toNat = 0 ∧
         (g' 127 ≠ 0 → ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ pv g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e710 j)
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ pv g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e710 j)
       (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl) (RdE rows lb lm P hT q cT p c j pv) g' st1) ∨ Stp st1) st := by
   refine At2.walk e.hp hA (cuts := [710]) (jt := J) (shape2 (uG j hj)) ⟨rfl, trivial, trivial⟩ ⟨fun st1 hh ↦ ?_,
     fun st1 hh ↦ ?_, trivial⟩
@@ -103,7 +103,7 @@ theorem step659 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P)
 theorem step636 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 636) (fun _ ↦ mal (g 127) (8 * wdT j) ++ hdB hT q cT p c bl)
       (OpT rows lb lm P hT q cT p c j bl) g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ pv g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e638 j)
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ pv g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e638 j)
       (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl) (fun g d ↦ HdE rows lb lm P hT q cT p c j g d ∧
         g 123 = off q (104 * j) ∧ g 127 = pv) g' st1) ∨ Stp st1) st := by
   refine At2.walk e.hp hA (cuts := [638]) (jt := J) (shape2 (uF j hj)) ⟨rfl, trivial, trivial⟩ ⟨fun st1 hh ↦ ?_,
@@ -145,7 +145,7 @@ theorem step638 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P)
     (htau : ∀ g d, P g d → ∀ i < 6, (g (70 + i)).toNat = kaT rows i) (hj : j < 6) {pv : BitVec 64}
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e638 j) (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl)
       (fun g d ↦ HdE rows lb lm P hT q cT p c j g d ∧ g 123 = off q (104 * j) ∧ g 127 = pv) g st) :
-    Eventually (Host.step) (fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e710 j)
+    Eventually (step1 Host.exe) (fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e710 j)
       (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl) (RdE rows lb lm P hT q cT p c j pv) g' st1) st := by
   refine At2.walk e.hp hA (cuts := [710]) (jt := J) (shape1 (uH j hj)) ⟨trivial, trivial⟩ ⟨fun st1 hh ↦ ?_, trivial⟩
   obtain ⟨hm, hpc⟩ := holds_get hh
@@ -174,7 +174,7 @@ theorem fill_run (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (h
     (hP : Keeps 42 bl P) (htau : ∀ g d, P g d → ∀ i < 6, (g (70 + i)).toNat = kaT rows i) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e622 j) (fun _ ↦ hdB hT q cT p c bl)
       (fun g d ↦ HdE rows lb lm P hT q cT p c j g d ∧ g 123 = off q (104 * j)) g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ pv g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e710 j)
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ pv g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e710 j)
       (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl) (RdE rows lb lm P hT q cT p c j pv) g' st1) ∨ Stp st1) st := by
   obtain ⟨g1, h1⟩ := open622 e hP hj hA
   refine Eventually.bind (step622 e hmal hcal hP hj h1) fun st1 h2 ↦ ?_

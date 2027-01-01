@@ -35,7 +35,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 theorem c4_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 c4 (Held rt σ0 m0 688 (GA 15) rC4 []) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtA k S σ0 m0 p1 (HMal rt σ0 m0 688 (GA 15) rC4 [] 50 8) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wC4 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := c4_regs
@@ -49,7 +49,7 @@ theorem c4_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 /-- **The key's buffer**, from `p1` to `n1`: a null block stops at `handle_alloc_error`; a block is region 9. -/
 theorem p1_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 p1 (HMal rt σ0 m0 688 (GA 15) rC4 [] 50 8) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n1 (Held rt σ0 m0 688 (GA 15) rC4 [(g' 50, 8)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP1 ⟨rfl, trivial, trivial⟩
@@ -66,7 +66,7 @@ theorem p1_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
 theorem n1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 n1 (Held rt σ0 m0 688 (GA 15) rC4 [(g 50, 8)]) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtA k S σ0 m0 p2
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtA k S σ0 m0 p2
       (fun g d => HMal rt σ0 m0 688 (GA 15) rC4 [(g 50, 8)] 51 544 g d) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wN1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := n1_regs
@@ -81,7 +81,7 @@ theorem n1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 688 �
 /-- **The leaf**, from `p2` to `n2`: a null block stops at `handle_alloc_error`; a block is region 10. -/
 theorem p2_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 p2 (HMal rt σ0 m0 688 (GA 15) rC4 [(g 50, 8)] 51 544) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 n2
       (Held rt σ0 m0 688 (GA 15) rC4 [(g' 50, 8), (g' 51, 544)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wP2 ⟨rfl, trivial, trivial⟩
@@ -99,7 +99,7 @@ theorem p2_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
 two regions. -/
 theorem n2_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtA k S σ0 m0 n2 (Held rt σ0 m0 688 (GA 15) rC4 [(g 50, 8), (g 51, 544)]) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtA k S σ0 m0 d5 (Held rt σ0 m0 688 (GA 15) rD5 []) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtA k S σ0 m0 d5 (Held rt σ0 m0 688 (GA 15) rD5 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wN2 ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩
   have hks : ([Sym.var 32].map fun s => (s.eval (n2.envAt k g st.data)).toNat) = [cFp] := by

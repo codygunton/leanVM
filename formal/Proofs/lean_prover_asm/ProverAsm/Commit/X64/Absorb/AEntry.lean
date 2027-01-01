@@ -344,7 +344,7 @@ theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop} (h
 /-- **From the entry to `c4`** (`aentry_stepR`). -/
 theorem aentry_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) :
-    Eventually (Host.step) (fun s =>
+    Eventually (step1 Host.exe) (fun s =>
       ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ :=
   aentry_stepR liftL_step1 hp h hS

@@ -378,9 +378,9 @@ variable [Host]
 theorem run_loop {L : Nat → MachineData → Prop} {Q : MachineState → Prop} {pc : Int64}
     (B : Nat) (hB : ∀ i st, L i st → i < B)
     (ht : ∀ i st, L i st →
-      Eventually (Host.step) (fun s ↦ Q s ∨ (L (i + 1) s.data ∧ s.pc = pc)) ⟨st, pc⟩)
-    {i : Nat} {st : MachineData} (h0 : L i st) : Eventually (Host.step) Q ⟨st, pc⟩ :=
-  Sym.loop (tr := Host.step) (Q := Q)
+      Eventually (step1 Host.exe) (fun s ↦ Q s ∨ (L (i + 1) s.data ∧ s.pc = pc)) ⟨st, pc⟩)
+    {i : Nat} {st : MachineData} (h0 : L i st) : Eventually (step1 Host.exe) Q ⟨st, pc⟩ :=
+  Sym.loop (tr := step1 Host.exe) (Q := Q)
     (fun n s ↦ ∃ i, n = B - i ∧ s.pc = pc ∧ L i s.data)
     (fun n s ⟨i, hn, hpc, hL⟩ ↦ by
       obtain ⟨d, pc'⟩ := s
@@ -395,8 +395,8 @@ theorem run_loop {L : Nat → MachineData → Prop} {Q : MachineState → Prop} 
 
 /-- Continue at the placed offset selected by the preceding block. -/
 theorem continueAt {s : MachineState} {pc : Int64} {Q : MachineState → Prop}
-    (hpc : s.pc = pc) (h : Eventually (Host.step) Q ⟨s.data, pc⟩) :
-    Eventually (Host.step) Q s := by
+    (hpc : s.pc = pc) (h : Eventually (step1 Host.exe) Q ⟨s.data, pc⟩) :
+    Eventually (step1 Host.exe) Q s := by
   obtain ⟨d, pc'⟩ := s
   cases hpc
   exact h
@@ -417,7 +417,7 @@ theorem done (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) {f :
     (he : NativeRustcVmX64.Transcript.EpiOk 8 slots S = true ∧ S.mem = [])
     (hax : ∀ d : MachineData, Match (frameEnv m0 st 8 [] (fun _ ↦ 0) 0) S d →
       (reg d .rax).toNat = n) :
-    Eventually (Host.step) (Post m0) ⟨st, Host.addrOf (k + j)⟩ := by
+    Eventually (step1 Host.exe) (Post m0) ⟨st, Host.addrOf (k + j)⟩ := by
   have hwf := wf1 (st := st) (vars := fun _ ↦ 0) (ret := 0) hpre hb.fr.kept
   have hm : Match (frameEnv m0 st 8 [] (fun _ ↦ 0) 0) bodyS st :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial trivial

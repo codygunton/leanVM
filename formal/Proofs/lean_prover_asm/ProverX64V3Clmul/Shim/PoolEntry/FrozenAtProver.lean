@@ -165,7 +165,7 @@ variable [Host] {rt : Runtime} {Sw Sbuild Sf k t S Sm κ : Nat} {tb cell pi : Bi
 
 /-- **`BuildMet` is all that the clause asks**: with it the clause gives the run to 2656. -/
 theorem BuildMet.run (h : BuildMet rt Sw Sbuild k tb cell off σ a m) (hc : ∀ S, P05BuildProgressFixed rt S Sw Sbuild tb cell off) :
-    ∃ T p wp, ∃ sc : ProverAsm.Statement.Commit.X64.Scratches, Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' lines, ProverAsm.Statement.Commit.X64.DispatchRt rt σ σ' p wp cell T sc a.taken lines m st.data ∧
+    ∃ T p wp, ∃ sc : ProverAsm.Statement.Commit.X64.Scratches, Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' lines, ProverAsm.Statement.Commit.X64.DispatchRt rt σ σ' p wp cell T sc a.taken lines m st.data ∧
       PoolPlacement σ' T p wp cell { sc with lines := lines } st.data.dmem ∧ WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ AtStop st) ⟨m, Host.addrOf (k + 118)⟩ := by
   obtain ⟨hb, hk, ⟨S, Sj, Sl, Sb, Sp, Sf, SdFill, Ss, Si, S2, Sm, c1, c2, ⟨c3, c4, c5⟩, c6, ⟨c7, c8, c9, c10, c11⟩, ⟨c12, c13, c14⟩, ⟨c15, c16, c17⟩, ⟨c18, c19, c20, c21⟩, c22, c23, c24, c25, c26⟩, T, p, wp, sc, h1, h2, h3, h4, h5⟩ := h
   exact ⟨T, p, wp, sc, hc S hb c1 k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm hk c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21 c22 c23 c24 c25 c26 σ T p wp sc a h1 h2 m ⟨h3, h4, h5⟩⟩
@@ -181,7 +181,7 @@ theorem NoPoolMet.run {Si : Nat} (h : NoPoolMet rt Sbuild Si k tb off σ a m) (h
 
 /-- **`FillMet` is all that the clause asks**: with it the clause gives the return of the fill, or a stop. -/
 theorem FillMet.run (h : FillMet rt Sw Sf cell tb off t s) (hc : ∀ S Sd, P05TableFillReturnFixed rt S Sw Sf Sd cell tb off) :
-    Eventually (Host.step) (fun e ↦ (e.pc = retOf s.data ∧ rspOf e.data = rspOf s.data + 8#64 ∧ WordAt e.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    Eventually (step1 Host.exe) (fun e ↦ (e.pc = retOf s.data ∧ rspOf e.data = rspOf s.data + 8#64 ∧ WordAt e.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
       ∃ σ' T p wp sc, PoolPlacement σ' T p wp cell sc e.data.dmem) ∨ AtStop e) s := by
   obtain ⟨hb, ⟨S, Sd, c1, c2, c3, c4, c5, c6⟩, c7, v, hv, hpc, σ, T, p, wp, sc, x, h1, h2, h3, h4⟩ := h
   obtain ⟨d, pc⟩ := s
@@ -218,11 +218,11 @@ private theorem contracts_owned (d : DataMem) (h : RuntimeContracts rt S Sw tb c
 allocation. With no pool and two threads or more: it comes to a call with no pool (`ColdCall`), or to such a call with the pool that the build has set up, or to a stop. -/
 @[expose] def FillsMet (rt : Runtime) (Sw S Si k : Nat) (tb : BitVec 64) (off : Nat) (a : BuildArgs) (m : MachineData) : Prop :=
   let cell := tb + addrOf workerIdDtpoffLabel
-  (∀ t < 6, Eventually (Host.step) (fun s ↦ FillMet rt Sw (S - 8) cell tb off t s ∨ ProverAsm.Runtime.FailStop s) ⟨m, Host.addrOf (k + 118)⟩) ∨
+  (∀ t < 6, Eventually (step1 Host.exe) (fun s ↦ FillMet rt Sw (S - 8) cell tb off t s ∨ ProverAsm.Runtime.FailStop s) ⟨m, Host.addrOf (k + 118)⟩) ∨
   (PoolUninit m.dmem ∧ ∃ n, 2 ≤ n ∧ TopologyAt n m.dmem ∧ ∀ t < 6,
     let rt' := ProverX64V3Clmul.Runtime.holeRt rt m.dmem
     let Stp := ProverAsm.Contract.Prove.EntryImage.ColdEndStop rt' Si tb off ⟨m, Host.addrOf (k + 118)⟩
-    Eventually (Host.step) (fun s ↦ (ProverAsm.Layout.X64.Build.S4.ColdCall Stp rt' (S - 8) Si cell tb off (k + 2113) a t n s ∨ FillMet rt' Sw (S - 8) cell tb off t s) ∨ Stp s) ⟨m, Host.addrOf (k + 118)⟩)
+    Eventually (step1 Host.exe) (fun s ↦ (ProverAsm.Layout.X64.Build.S4.ColdCall Stp rt' (S - 8) Si cell tb off (k + 2113) a t n s ∨ FillMet rt' Sw (S - 8) cell tb off t s) ∨ Stp s) ⟨m, Host.addrOf (k + 118)⟩)
 
 open ProverAsm.Contract.Prove.Handoff in
 /-- **The calls of the fills in a build of the prover meet the clause on the fills**, where there is a pool. -/

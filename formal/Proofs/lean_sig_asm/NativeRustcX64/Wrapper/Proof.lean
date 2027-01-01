@@ -207,7 +207,7 @@ private theorem verify_confined_framed [Host]
     (hMsgBuf : ReadOnlyBuf m1.dmem (reg m1 .rsi) msgBytes.toList m1 (sphincsStackSize + retAddrSize))
     (hSigBuf : ReadOnlyBuf m1.dmem (reg m1 .rdx) sigBytes.toList m1 (sphincsStackSize + retAddrSize))
     (hGotSlots : GotSlotsOk m1 sphincsStackSize ["memcpy", "memset"]) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st ↦
         st.pc = retAddr1 ∧
         rspOf st.data = rspOf m1 + 8#64 ∧
@@ -261,7 +261,7 @@ private theorem x64_wrapper_epilogue [Host]
     (h02kept : Kept m0.dmem m2.dmem)
     {outVal : BitVec 64}
     (hOut : ∀ env, env.regs .rax = m2.regs.get64 .rax → raxSym.eval env = outVal) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st ↦
         st.pc = retAddr ∧
         rspOf st.data = rspOf m0 + 8#64 ∧
@@ -319,8 +319,8 @@ private theorem exec_then_df [Host] (hk : DfKept) {env : Env} {ds : List Directi
     (hwf : env.WF) (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     (hm : Match env S m)
     (cont : ∀ st, Match env S' st.data → PcOk env x (Host.addrOf (k + ds.length)) st →
-      st.data.df = m.df → Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf k⟩ :=
+      st.data.df = m.df → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ :=
   eventually_trans _ _ _ _ (Eventually.dfKept hk (exec_sound hinf hx hwf hret hm))
     fun st h => cont st h.1.1 h.1.2 h.2
 
@@ -331,8 +331,8 @@ private theorem exec_at_df [Host] (hk : DfKept) {env : Env} {ds : List Directive
     (hwf : env.WF) (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     (hpc : st.pc = Host.addrOf k) (hm : Match env S st.data)
     (cont : ∀ st', Match env S' st'.data → PcOk env x (Host.addrOf (k + ds.length)) st' →
-      st'.data.df = st.data.df → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      st'.data.df = st.data.df → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨m, pc⟩ := st
   cases hpc
   exact exec_then_df hk hinf hx hwf hret hm cont
@@ -364,7 +364,7 @@ private theorem verify_bool_confined_raw [Host]
       (roundConstsAddr, roundConstsSize),
       (gotAddr "sphincs_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -589,7 +589,7 @@ private theorem verify_bool_confined_aux [h : Host]
       (gotAddr "sphincs_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -659,8 +659,8 @@ private theorem stepRegBlock [Host] (hk : DfKept) {kChk off : Nat} {b : List Dir
       ArgsKept m0 st'.data →
       Match (Env.ofMachine st.data []) S' st'.data →
       PcOk (Env.ofMachine st.data []) (.cond c tgt) (Host.addrOf (kChk + off + b.length)) st' →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   refine exec_at_df hk (infix_of hinf hne hChk) hrun (Env.wf_nil _) (fun _ h => by cases h) hpc (match_nil _)
     fun st' hm' hpc' hdf => ?_
   have hd' : st'.data.dmem = m0.dmem := (hm'.dmem_eq (Env.wf_nil _) hmem).trans hstd
@@ -693,7 +693,7 @@ private theorem stepErrRet [Host] {kChk off : Nat} {b : List Directive}
     (hstd : st.data.dmem = m0.dmem)
     (hs0 : CalleeSavedAndMemKept m0 st.data)
     (hrsp0 : rspOf st.data = rspOf m0) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf m0 + 8#64 ∧
@@ -743,7 +743,7 @@ private theorem verify_checked_invalid_raw [Host]
       (reg initState .rdx) (reg initState .rcx) (reg initState .r8) (reg initState .r9) = some errCode) :
     let allowedRegions := [(rspOf initState, retAddrSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -772,7 +772,7 @@ private theorem verify_checked_invalid_raw [Host]
       (fun env he => by show Option.map _ (some (Sym.reg .rax)) = some _; simp [Sym.eval, he, hrax]) hsp8 hRet0 hpc hd hs hrsp
   have ret2 {st : MachineState} (hpc : st.pc = Host.addrOf (kChk + Checked.b11Offset))
       (hd : st.data.dmem = m0.dmem) (hs : CalleeSavedAndMemKept m0 st.data) (hrsp : rspOf st.data = rspOf m0) :
-      Eventually (Host.step)
+      Eventually (step1 Host.exe)
         (fun finalState ↦
           finalState.pc = retAddr ∧ rspOf finalState.data = rspOf m0 + 8#64 ∧
           reg finalState.data .rax = BitVec.ofNat 64 2 ∧
@@ -927,7 +927,7 @@ private theorem verify_checked_invalid_aux [h : Host]
     let allowedRegions := [(rspOf initState, retAddrSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -976,7 +976,7 @@ private theorem verify_checked_valid_confined_raw [Host]
       (roundConstsAddr, roundConstsSize),
       (gotAddr "sphincs_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -1224,7 +1224,7 @@ private theorem verify_checked_valid_confined_aux [h : Host]
       (gotAddr "sphincs_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧

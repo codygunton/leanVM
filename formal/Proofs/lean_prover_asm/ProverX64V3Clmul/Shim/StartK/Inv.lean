@@ -29,7 +29,7 @@ public import ProverAsm.Model.End.Repr
 - `EntryWalk`, `FGWalk`, `TailWalk`, `ErrWalk`: what each group of phases proves.
 
 A walk between boundary cuts is stated in continuation form: from `At2 … A (PA c) g s`, given
-`Eventually (Host.step) Q` from each cut it may reach, `Eventually (Host.step) Q s`, for
+`Eventually (step1 Host.exe) Q` from each cut it may reach, `Eventually (step1 Host.exe) Q s`, for
 any `Q`.
 -/
 
@@ -336,23 +336,23 @@ abbrev AtS [Host] (c : SC) (A : Cut2) (P : (Nat → BitVec 64) → MachineData �
 any `Q`, given `Q` eventually from each cut the phases end at, `Q` eventually from `group`. -/
 def FGWalk [Host] (c : SC) : Prop :=
   ∀ Q : MachineState → Prop,
-    (∀ g s, AtS c tail (PTail c) g s → Eventually (Host.step) Q s) →
-    (∀ g s, AtS c errMap (PErrMap c) g s → Eventually (Host.step) Q s) →
-    (∀ g s, AtS c errWit (PErrWit c) g s → Eventually (Host.step) Q s) →
-    ∀ g s, AtS c group (PGroup c) g s → Eventually (Host.step) Q s
+    (∀ g s, AtS c tail (PTail c) g s → Eventually (step1 Host.exe) Q s) →
+    (∀ g s, AtS c errMap (PErrMap c) g s → Eventually (step1 Host.exe) Q s) →
+    (∀ g s, AtS c errWit (PErrWit c) g s → Eventually (step1 Host.exe) Q s) →
+    ∀ g s, AtS c group (PGroup c) g s → Eventually (step1 Host.exe) Q s
 
 section
 variable [Host]
 
 /-- `Final` eventually from every machine at cut `A` with the facts `P`. -/
 abbrev Ends (c : SC) (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) : Prop :=
-  ∀ g s, AtS c A P g s → Eventually (Host.step) (Final c) s
+  ∀ g s, AtS c A P g s → Eventually (step1 Host.exe) (Final c) s
 
 /-- **Phases A to E**: from the entry, given the boundary cuts' ends, the end. -/
 def EntryWalk (c : SC) : Prop :=
   Ends c group (PGroup c) → Ends c errMap (PErrMap c) → Ends c errOps (PErrOps c) →
     Ends c errNames (PErrNames c) →
-    Eventually (Host.step) (Final c) ⟨c.m0, Kraken.label! startLabel⟩
+    Eventually (step1 Host.exe) (Final c) ⟨c.m0, Kraken.label! startLabel⟩
 
 /-- **Phase H**: from `tail`, given `errNames`' end, the end. -/
 def TailWalk (c : SC) : Prop := Ends c errNames (PErrNames c) → Ends c tail (PTail c)

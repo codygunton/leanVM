@@ -42,7 +42,7 @@ theorem oom_post (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
     {op : Op} {f : Fault} (hrun : runOp c.plan s.ks s.mem s.r op = .error f)
     {st0 : MachineState} (hE : EntSt c s L m st0.data) (hpc : st0.pc = Host.addrOf (k + i0))
     (htf : 6 = SegWalk.faultTag f := by rfl) :
-    Eventually (Host.step) (OpPost c k s L op m) st0 := by
+    Eventually (step1 Host.exe) (OpPost c k s L op m) st0 := by
   obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8⟩ := h1
   refine (oom_exitG hpl hS hbaby hw1 ⟨g1, g2, g3, g4, g5, g6, g7⟩ hw2 h3 hE.on hpc (rs := .reg .rsi)
     hE.rsi fun m1 hm1 ↦ ?_).mono ?_
@@ -61,7 +61,7 @@ variable {isXor : Bool} {a b cc : Nat}
 theorem err_a (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {st0 : MachineState} (hE : EntSt c s L m st0.data)
     (hpc : st0.pc = Host.addrOf (k + 3297)) (hge : maxCells ≤ s.r.fp + a) :
-    Eventually (Host.step) (OpPost c k s L (arithOp isXor a b cc) m) st0 :=
+    Eventually (step1 Host.exe) (OpPost c k s L (arithOp isXor a b cc) m) st0 :=
   oom_post (f := .outOfMemory) hpl hS hbaby wErrA (err_leaves _ (by simp)) wErrARet (errRet_leaves _ (by simp))
     (by rw [runOp_arith, runArith_oomA _ _ _ _ _ _ hge]; rfl) hE hpc
 
@@ -70,7 +70,7 @@ theorem err_b (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt 
     (hbaby : BabyBlocksPos) {st0 : MachineState} (hE : EntSt c s L m st0.data)
     (hpc : st0.pc = Host.addrOf (k + 3316)) (ha : s.r.fp + a < maxCells)
     (hge : maxCells ≤ s.r.fp + b) :
-    Eventually (Host.step) (OpPost c k s L (arithOp isXor a b cc) m) st0 :=
+    Eventually (step1 Host.exe) (OpPost c k s L (arithOp isXor a b cc) m) st0 :=
   oom_post (f := .outOfMemory) hpl hS hbaby wErrB (err_leaves _ (by simp)) wErrBRet (errRet_leaves _ (by simp))
     (by rw [runOp_arith, runArith_oomB _ _ _ _ _ _ ha hge]; rfl) hE hpc
 
@@ -79,7 +79,7 @@ theorem err_c (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt 
     (hbaby : BabyBlocksPos) {st0 : MachineState} (hE : EntSt c s L m st0.data)
     (hpc : st0.pc = Host.addrOf (k + 3333)) (ha : s.r.fp + a < maxCells)
     (hb : s.r.fp + b < maxCells) (hge : maxCells ≤ s.r.fp + cc) :
-    Eventually (Host.step) (OpPost c k s L (arithOp isXor a b cc) m) st0 :=
+    Eventually (step1 Host.exe) (OpPost c k s L (arithOp isXor a b cc) m) st0 :=
   oom_post (f := .outOfMemory) hpl hS hbaby wErrC (err_leaves _ (by simp)) wErrCRet (errRet_leaves _ (by simp))
     (by rw [runOp_arith, runArith_oomC _ _ _ _ _ _ ha hb hge]; rfl) hE hpc
 

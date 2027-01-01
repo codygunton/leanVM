@@ -140,14 +140,14 @@ theorem ret_leaf (hf : Fn rt S 608 σ0 [] (wsF (ou m0)) rsI m0) (hM : M rt S σ0
     (hB : Body rt σ0 [] (Wr S (wsF (ou m0)) m0) σ0.live m0 σ [] st.data)
     (hpc : st.pc = Int64.ofBitVec ((Sym.load 0 608 8).eval (EI 608 (ou m0) none e m0 a b ret m)))
     (hd : Sy.reg .rsp = some (.ptr 0 616)) (hpo : HashSet.poppedOk pu Sy = true) (hc : HashSet.keepsAll cs Sy = true)
-    (hr : AttrRes st.data.dmem (reg m0 .rdi)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    (hr : AttrRes st.data.dmem (reg m0 .rdi)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   obtain ⟨h1, h2, h3⟩ := hM.retn hf hm hB (.refl _) (.refl _) (fun p hp ↦ ws_out hp) hpc hd hpo hc
     (by decide +kernel)
   exact .done _ (.inl ⟨h1, h2, σ, h3, hr⟩)
 
 /-- **A path with a zero byte in it.** -/
 theorem from104 (hp : NativeRustcX64.Placed code k) (h : AttrPre rt S σ0 tb m0) (hS : 608 ≤ S) (hpc : st.pc = Host.addrOf (k + 104))
-    (hM : M rt S σ0 m0 8 σ kr st.data) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    (hM : M rt S σ0 m0 8 σ kr st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := fn_ok h hS
   refine walkI h.1 hf hp hM.body none wins_nil none (fun _ hx ↦ nomatch hx) 0 0 0 w104 hpc rfl (body_ok hM) trivial
     trivial [(0, 0, 8), (1, 0, 176), (2, 0, 8)] lim_ok (by decide +kernel) ⟨fun st' hh hB _ _ ↦ ?_, trivial⟩
@@ -160,7 +160,7 @@ theorem from104 (hp : NativeRustcX64.Placed code k) (h : AttrPre rt S σ0 tb m0)
 /-- **After `__errno_location`.** -/
 theorem from144 (hp : NativeRustcX64.Placed code k) (h : AttrPre rt S σ0 tb m0) (hS : 608 ≤ S) (hpc : st.pc = Host.addrOf (k + 144))
     (hM : M rt S σ0 m0 8 σ kr st.data) (hax : reg st.data .rax = c) (hc : ErrCell σ0 [] m0 [] st.data c) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := fn_ok h hS
   obtain ⟨b1, b2, b3, -⟩ := body_ok (e := some c) (a := 0) (b := 0) (ret := (Host.addrOf (k + 0)).toBitVec) hM
   refine walkI h.1 hf hp hM.body none wins_nil (some c) (fun x hx ↦ by cases hx; exact hc) 0 0 0 w144 hpc rfl
@@ -191,7 +191,7 @@ theorem call_leaf (hf : Fn rt S 608 σ0 [] (wsF (ou m0)) rsI m0) (hM : M rt S σ
 /-- **After `stat64`.** -/
 theorem from128 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (h : AttrPre rt S σ0 tb m0) (hS : 608 + S0 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 128)) (hM : M rt S σ0 m0 8 σ kr st.data) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 608 ≤ S := by omega
   have hf := fn_ok h hS'
   refine walkI h.1 hf hp hM.body none wins_nil none (fun _ hx ↦ nomatch hx) 0 0 144 w128 hpc rfl (body_ok hM) trivial
@@ -214,7 +214,7 @@ def Got [Kraken.Labels] (m0 : MachineData) (d : DataMem) : Prop :=
 theorem from89 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : Stat64Spec rt S0)
     (h : AttrPre rt S σ0 tb m0) (hn : len m0 < 384) (hS : 608 + S0 ≤ S) (hpc : st.pc = Host.addrOf (k + 89))
     (hM : M rt S σ0 m0 8 σ kr st.data) (hz : Zb m0 st.data) (hr : Got m0 st.data.dmem) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 608 ≤ S := by omega
   have hf := fn_ok h hS'
   rcases hr with hr | hr | ⟨hr, v, hv, hr8⟩
@@ -270,7 +270,7 @@ theorem from89 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
 theorem from84 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : Stat64Spec rt S0)
     (hts : TryStatxOsSpec rt S0 tb) (h : AttrPre rt S σ0 tb m0) (hn : len m0 < 384) (hS : 608 + S0 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 84)) (hM : M rt S σ0 m0 8 σ kr st.data) (hz : Zb m0 st.data) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := fn_ok h (show 608 ≤ S by omega)
   refine walkI h.1 hf hp hM.body none wins_nil none (fun _ hx ↦ nomatch hx) 0 0 89 w84 hpc rfl (body_ok hM) trivial
     trivial [(0, 0, 8)] ⟨⟨_, rfl, rfl⟩, trivial⟩ (by decide +kernel) ⟨fun st' hh hB hs _ ↦ ?_, trivial⟩
@@ -303,7 +303,7 @@ theorem from84 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
 theorem from15 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt S0 c) (hst : Stat64Spec rt S0)
     (hts : TryStatxOsSpec rt S0 tb) (h : AttrPre rt S σ0 tb m0) (hn : len m0 < 384) (hS : 608 + S0 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 15)) (hM : M rt S σ0 m0 8 σ (krc m0) st.data) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 608 ≤ S := by omega
   have hf := fn_ok h hS'
   obtain ⟨rbp, rbx, r14, r15, -⟩ := hM.kr

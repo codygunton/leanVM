@@ -41,7 +41,7 @@ variable [Host] {c : SCtx} {k : Nat}
 /-- **The error to the result, the moved `Vec` freed.** -/
 theorem err_copy_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.S)
     {st : MachineState} (h : AtConf c k st) :
-    Eventually (Host.step) (fun st' ↦ AtErrEnd c k st' ∨ AllocAbort st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtErrEnd c k st' ∨ AllocAbort st') st := by
   obtain ⟨hpc, s, th, todo, mh, eb, f, pc, E, hnew, hpcw, hf0⟩ := h
   have hF0 := hP.F_toNat
   have hTT := hP.1.rt.1.1

@@ -147,7 +147,7 @@ theorem state_eta {st : MachineState} {pc : Int64} (h : st.pc = pc) : st = ⟨st
 theorem hint_step {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 16, HintOkIf W K rt S t)
     (hpl : Placed ExecuteMem.code k) (hK : c.K = K) (hrt : c.rt = rt) (hS : c.S = S) {s0 : LS}
     {i : Nat} {st : MachineState} (hS : HintSt k c a L s0 i st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st ↦ NextSt k c a L s0 i st ∨ ErrSt k c a L st ∨ WStop W c a st) st := by
   obtain ⟨s, l, hp, sp, h, sid, hi, pass, hl, hh, hup, same, ptrs, pre, acc, hpc⟩ := hS
   rw [state_eta hpc]
@@ -187,7 +187,7 @@ theorem hints_run {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Pie
     (hok : ∀ t : Fin 16, HintOkIf W K rt S t) (hpl : Placed ExecuteMem.code k) (hK : c.K = K)
     (hrt : c.rt = rt) (hS : c.S = S) {s0 : LS} :
     ∀ f i st, (c.plan.hintsAt s0.r.pc).length ≤ i + f → TopSt k c a L s0 i st →
-      Eventually (Host.step)
+      Eventually (step1 Host.exe)
         (fun st ↦ DispSt k c a L s0 st ∨ ErrSt k c a L st ∨ WStop W c a st) st := by
   intro f
   induction f with
@@ -215,7 +215,7 @@ theorem hints_run {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Pie
 theorem op_step {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, OpOkIf W K rt S t)
     (hpl : Placed ExecuteMem.code k) (hK : c.K = K) (hrt : c.rt = rt) (hS : c.S = S) {s0 : LS}
     {st : MachineState} (hS : OpSt k c a L s0 st) :
-    Eventually (Host.step) (fun st ↦ BackSt k c a L s0 st ∨
+    Eventually (step1 Host.exe) (fun st ↦ BackSt k c a L s0 st ∨
       HeadSt k c a L (s0.r.steps + 1) st ∨ ErrSt k c a L st ∨ WStop W c a st) st := by
   obtain ⟨s, m1, r1, op, pass, hf, hop, hfrom, hks, hes, pre, acc, hpc⟩ := hS
   rw [state_eta hpc]
@@ -281,7 +281,7 @@ theorem head_run {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Piec
     (hh : ∀ t : Fin 16, HintOkIf W K rt S t) (ho : ∀ t : Fin 6, OpOkIf W K rt S t) (hpl : Placed ExecuteMem.code k)
     (hK : c.K = K) (hrt : c.rt = rt) (hS : c.S = S) :
     ∀ f n o st, L ≤ n + f → HeadSt k (c.withPc o) a L n st →
-      Eventually (Host.step) (fun st ↦ Ret c a st ∨ WStop W c a st) st := by
+      Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st := by
   intro f
   induction f with
   | zero =>
@@ -301,7 +301,7 @@ theorem head_run {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Piec
     -- a pass from the dispatch on
     have hdisp : ∀ s0 : LS, s0.r.steps = n → ∀ st2,
         DispSt k (c.withPc (some s0.r.pc)) a L s0 st2 →
-        Eventually (Host.step) (fun st ↦ Ret c a st ∨ WStop W c a st) st2 := by
+        Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st2 := by
       intro s0 hn st2 h2
       refine (hP.disp (c.withPc (some s0.r.pc)) a L s0 st2 hK hrt hS h2).bind fun st3 h3 ↦ ?_
       rcases h3 with h3 | h3

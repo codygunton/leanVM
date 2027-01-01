@@ -43,7 +43,7 @@ def C202NonceProjection [Host] : Prop :=
   ∀ k (m0 : MachineData) (g : Nat → BitVec 64) (st : MachineState),
     Placed Keccak.LanesFirstNonce.code k → StackOk m0 firstNonceStack →
     At2 k m0 24 Out0 H0 post (fact m0 23) g st →
-    Eventually (Host.step) (fun s => ∃ g',
+    Eventually (step1 Host.exe) (fun s => ∃ g',
       At2 k m0 24 Out0 H0 (test 0) (fact m0 24) g' s ∧
       firstOf g' = firstOf g ∧
       ∀ lane : Fin 4, g' (testG lane.val) = (tested m0 (firstOf g) lane.val).toBitVec) st

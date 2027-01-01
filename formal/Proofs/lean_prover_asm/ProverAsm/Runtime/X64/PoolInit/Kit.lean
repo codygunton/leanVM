@@ -33,7 +33,7 @@ public section
 theorem walk_df [Host] {k : Nat} {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat}
     (hp : NativeRustcX64.Placed code k) {i : Nat} {S : SState} {lv : List Leaf} (hw : run code jt cuts i S = some lv)
     {env : Env} (hwf : env.WFRo) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) : Eventually (Host.step)
+    (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) : Eventually (step1 Host.exe)
       (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧ st'.data.df = st.data.df) st :=
   walk_cases hp hw hwf hret hpc hm fun lf hlf _ h ↦ .done _ ⟨lf, hlf, h, h.1.df.trans hm.df.symm⟩
 

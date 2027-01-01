@@ -70,7 +70,7 @@ theorem cL_step (hp : Placed code k) (hkf : VerifierKeccakFSpec) (hSk : verifier
     (hpre : TablesPreI rt S σ0 m0) (hkT : Statement.TablesAt m0 S Statement.Keccak.keccakFTables)
     (hkO : ∀ t ∈ Statement.Keccak.keccakFTables, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i))
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 cL (TabL rt σ0 m0 0 rBEnd lenC 48 0) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 cK (KFacts rt σ0 m0) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 cK (KFacts rt σ0 m0) g' st') st := by
   have hS : 2064 ≤ S := by unfold verifierKeccakFStack at hSk; omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hfr : (rspOf m0 - BitVec.ofNat 64 2064).toNat = (rspOf m0).toNat - 2064 := rsp_sub (by omega)

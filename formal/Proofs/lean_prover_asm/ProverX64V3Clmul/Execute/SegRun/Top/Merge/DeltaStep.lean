@@ -268,12 +268,12 @@ theorem test_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff
     (kB : ∀ (i : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaBucket
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
-          (DBucketQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (Host.step) R st')
+          (DBucketQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st')
     (kG : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaScan
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
-          (DGroupQ T mm held ctrl G j0 v)) g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+          (DGroupQ T mm held ctrl G j0 v)) g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hSc : DScan T mm held ctrl g G j0 v := hA.p.cut
   refine At2.walk hp hA wDeltaTest ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
@@ -309,12 +309,12 @@ theorem dgroup_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoO
     (kB : ∀ (i : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaBucket
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
-          (DBucketQ T mm held ctrl (G + 1) 0 v i)) g' st' c.rel → Eventually (Host.step) R st')
+          (DBucketQ T mm held ctrl (G + 1) 0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st')
     (kG : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaScan
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
-          (DGroupQ T mm held ctrl (G + 1) 0 v)) g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+          (DGroupQ T mm held ctrl (G + 1) 0 v)) g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hD := hA.p
   have F := hD.facts
   obtain ⟨hSc, hz, h46⟩ := id hD.cut
@@ -372,12 +372,12 @@ theorem dgroups_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRo
     (kB : ∀ (G i j0 : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaBucket
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
-          (DBucketQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (Host.step) R st') :
+          (DBucketQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st') :
     ∀ (N G j0 : Nat) (g : Nat → BitVec 64) (st : MachineState), T.mask < 16 * G + N →
       BaseG c it g →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaScan
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
-          (DGroupQ T mm held ctrl G j0 v)) g st c.rel → Eventually (Host.step) R st := by
+          (DGroupQ T mm held ctrl G j0 v)) g st c.rel → Eventually (step1 Host.exe) R st := by
   intro N
   induction N with
   | zero =>
@@ -401,13 +401,13 @@ theorem delta0_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c
       BaseG c it g' → At2 c.k c.m0 Serial.frameSize (Out c) NoH cEnsure
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held
           (passed T (oview T).fullList.length) (DEndQ T mm held)) g' st' c.rel →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (kT : ∀ (m1 : MachineData) (ctrl : BitVec 64) (T : ProverAsm.Model.Segments.RawTable Over)
       (mm : Mem GPow) (hd : MemHdrs) (held : Nat × Nat) (g' : Nat → BitVec 64) (st' : MachineState),
       BaseG c it g' → At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaTest
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held (passed T 0)
-          (DTestQ T mm held ctrl 0 0 0)) g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+          (DTestQ T mm held ctrl 0 0 0)) g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hS, -, -, h936, hW, h46⟩ := id hA.p
   obtain ⟨-, hdf, -, h176, σ, ab, hH, -⟩ := id hS
   obtain ⟨ctrl, T, mm, hd, held, F⟩ := hH.deltaF h176 hW

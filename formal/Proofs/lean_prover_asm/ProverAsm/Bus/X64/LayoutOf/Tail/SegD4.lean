@@ -193,7 +193,7 @@ theorem row_at (e : TailEnv Stp rt S Sc σ0 m0 k) (hrows : Words6At m0.dmem (reg
 theorem step515 (e : TailEnv Stp rt S Sc σ0 m0 k) (ht : t < 6) {hC : List Blk}
     (hA : AtO (lz rt S σ0 m0) k 9 [1] (s515 t) (fun _ ↦ tblB q hP hQ hC hR ++ bl) (TblR rows lb lm q t g0 hP hQ hC hR) g
       st) :
-    Eventually (Host.step) (fun st1 ↦ ∃ h c b g', AtO (lz rt S σ0 m0) k 9 [1] (s522 t)
+    Eventually (step1 Host.exe) (fun st1 ↦ ∃ h c b g', AtO (lz rt S σ0 m0) k 9 [1] (s522 t)
       (fun _ ↦ colB q hP hQ h c b hR ++ bl) (ColP rows lb lm q t g0 hP hQ h c b hR 0) g' st1) st := by
   obtain ⟨hF, -, hrm⟩ := hA.facts
   obtain ⟨-, ⟨-, h, rfl, -⟩, -⟩ := hF.count
@@ -236,7 +236,7 @@ theorem step515 (e : TailEnv Stp rt S Sc σ0 m0 k) (ht : t < 6) {hC : List Blk}
 theorem step522 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (ht : t < 6) (hi : i < nT t)
     (hA : AtO (lz rt S σ0 m0) k 9 [1] (s522 t) (fun _ ↦ colB q hP hQ h c b hR ++ bl)
       (ColP rows lb lm q t g0 hP hQ h c b hR i) g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ p g', AtO (lz rt S σ0 m0) k 9 [1] (s534 t)
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ p g', AtO (lz rt S σ0 m0) k 9 [1] (s534 t)
       (fun _ ↦ [(p, 32)] ++ (colB q hP hQ h c b hR ++ bl)) (fun g d ↦ ColP rows lb lm q t g0 hP hQ h c b hR i g d ∧
         NewP t i p g d) g' st1) ∨ Stp st1) st := by
   obtain ⟨-, σh, Hh⟩ := hA.p

@@ -84,7 +84,7 @@ variable [Host] {k : Nat}
 /-- `b15`: lane `0`'s output head. -/
 theorem out_start (hp : Placed code k) (h : PreOk m0 ws) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b15Offset)) (hI : CDone m0 ws st.data) :
-    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b16Offset) ∧ OutLane m0 ws 0 s'.data)
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b16Offset) ∧ OutLane m0 ws 0 s'.data)
       st := by
   refine exec_at (infix_of b15_in_code (by simp [b15]) hp) exit_b15 (Env.wf_nil _) nofun hpc
     (match_nil _) fun st' hm' hpc' ↦ ?_
@@ -118,7 +118,7 @@ theorem b16_exec {l : Nat} (hl : l < 25) : ∃ S, exec b16 (s16 l) = some (S, .f
 /-- **A lane's columns** (`b16`). -/
 theorem lane_cols (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b16Offset)) (hI : OutLane m0 ws l st.data) :
-    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b17Offset) ∧
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b17Offset) ∧
       OutHead m0 ws l 0 s'.data) st := by
   have hl := hI.regs.l_lt
   obtain ⟨S, hS, hok⟩ := b16_exec hl

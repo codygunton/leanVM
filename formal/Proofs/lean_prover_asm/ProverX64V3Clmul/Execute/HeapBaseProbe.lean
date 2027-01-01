@@ -248,7 +248,7 @@ theorem pEnv_load {d : DataMem} {st : MachineState} (B : Base m0 x d st) {a : Bi
 /-- **The tag test** (38): a tag bit not set, the miss; else the loop's head at the home slot. -/
 theorem k_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0) {d : DataMem}
     (P : Pushed m0 d) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 38)) (B : Base m0 x d st) :
-    Eventually (Host.step) (fun st' ↦ Miss k m0 t x d st' ∨ LoopAt k m0 h t x d 0 st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ Miss k m0 t x d st' ∨ LoopAt k m0 h t x d 0 st') st := by
   have I := H.idx P
   have hwfI := H.inv.index_wf
   obtain ⟨e, he0, he64, hn⟩ := I.pow hwfI
@@ -447,7 +447,7 @@ theorem pEnv_saved {d : DataMem} (P : Pushed m0 d) {dm : MachineData} (hd : dm.d
 its exponent below `MAX_CELLS`, else with `NotAGPower`; another key, the next slot. -/
 theorem loop_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0) {d : DataMem}
     (P : Pushed m0 d) {e : Nat} {st : MachineState} (L : LoopAt k m0 h t x d e st) :
-    Eventually (Host.step) (fun st' ↦ Done m0 t x st' ∨ Miss k m0 t x d st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Done m0 t x st' ∨ Miss k m0 t x d st' ∨
       LoopAt k m0 h t x d (e + 1) st') st := by
   have B := L.base
   have I := H.idx P
@@ -626,7 +626,7 @@ theorem loop_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0) {d : Da
 /-- **The probe loop**, from a slot `e` past the home slot: the key found, or the miss. -/
 theorem probe (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0) {d : DataMem}
     (P : Pushed m0 d) : ∀ j e st, t.index.slots.size - e = j → LoopAt k m0 h t x d e st →
-    Eventually (Host.step) (fun st' ↦ Done m0 t x st' ∨ Miss k m0 t x d st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ Done m0 t x st' ∨ Miss k m0 t x d st') st := by
   intro j
   induction j using Nat.strong_induction_on with
   | _ j ih =>
@@ -640,7 +640,7 @@ theorem probe (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0) {d : DataMe
 /-- **From 38**: the key found, or the miss. -/
 theorem lookup_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0) {d : DataMem}
     (P : Pushed m0 d) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 38)) (B : Base m0 x d st) :
-    Eventually (Host.step) (fun st' ↦ Done m0 t x st' ∨ Miss k m0 t x d st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ Done m0 t x st' ∨ Miss k m0 t x d st') st :=
   Eventually.bind (k_step hp H P hpc B) fun st' hst ↦ by
     rcases hst with hm | L
     · exact .done _ (.inr hm)

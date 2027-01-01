@@ -179,7 +179,7 @@ theorem prove_execution_published_causes {Bs : HeapBlock → Prop} {Lc : ProverA
     (hc : ProverX64V3Clmul.Shim.CpuProve.AtCall (fun d ↦ ∃ T, TopologyAt T d) m bl (ebl ++ kbl) mx) (hkb : BlocksAt Bs m (b.S - 1024) σ1 H (ebl ++ kbl) mx) (hb : TablesBuilt mx.dmem)
     (hk : TablesKept m.dmem σ1 mx.dmem H) :
     b.S - 1024 = execStack b + hF.P + 8 ∧ LayoutPre (execStack b + hF.P + 8) σ1 mx ∧ ∃ (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
-      Eventually (Host.step) (FromEntryOf Lc cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps mx
+      Eventually (step1 Host.exe) (FromEntryOf Lc cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps mx
         fun σ' hold a m1 st ↦ RetainedWith Bs (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) hold a m1 st ∧
           RunFields e program ks a ∧ PowersKept σ' m.dmem m1.dmem) ⟨mx, Host.addrOf cd⟩ := by
   have h1 := B.build
@@ -237,7 +237,7 @@ theorem prove_execution_published {Bs : HeapBlock → Prop} (K : RunCode cd) (L 
     (hc : ProverX64V3Clmul.Shim.CpuProve.AtCall (fun d ↦ ∃ T, TopologyAt T d) m bl (ebl ++ kbl) mx) (hkb : BlocksAt Bs m (b.S - 1024) σ1 H (ebl ++ kbl) mx) (hb : TablesBuilt mx.dmem)
     (hk : TablesKept m.dmem σ1 mx.dmem H) :
     b.S - 1024 = execStack b + hF.P + 8 ∧ LayoutPre (execStack b + hF.P + 8) σ1 mx ∧ ∃ (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
-      Eventually (Host.step) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps mx
+      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps mx
         fun σ' hold a m1 st ↦ RetainedWith Bs (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) hold a m1 st ∧
           RunFields e program ks a ∧ PowersKept σ' m.dmem m1.dmem) ⟨mx, Host.addrOf cd⟩ :=
   let ⟨h1, h2, cold, T, pool, wp, sc, h⟩ := prove_execution_published_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K L E B hv hX A hran he hc hkb hb hk

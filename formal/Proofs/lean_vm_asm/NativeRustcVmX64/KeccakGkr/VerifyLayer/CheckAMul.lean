@@ -80,8 +80,8 @@ private theorem multiplyIota (hp : Placed code k)
     (cont : ∀ d', CheckFrame m a c p t 8 d' →
       EWAt d'.dmem (localAddr m 1368) (x * sumE c.mu) → WordAt d'.dmem (localAddr m 64) w →
       ewArg (reg d' .rbp) (reg d' .r14) w.toBitVec = projectedOf c.mu p →
-      Eventually (Host.step) R ⟨d', Host.addrOf (k + b32Offset)⟩) :
-    Eventually (Host.step) R ⟨d, Host.addrOf (k + b31Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b32Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b31Offset)⟩ := by
   let E := envB m d [] (fun _ ↦ 0) (Host.addrOf (k + b31Offset + b31.length)).toBitVec
   let g := geo_of hpre
   have hW := wFront_outs g
@@ -134,8 +134,8 @@ theorem iotaMu (hp : Placed code k)
     (cont : ∀ d', CheckFrame m a c p t 8 d' →
       EWAt d'.dmem (localAddr m 1368) ((x + y) * sumE c.mu) → WordAt d'.dmem (localAddr m 64) w →
       ewArg (reg d' .rbp) (reg d' .r14) w.toBitVec = projectedOf c.mu p →
-      Eventually (Host.step) R ⟨d', Host.addrOf (k + b32Offset)⟩) :
-    Eventually (Host.step) R ⟨d, Host.addrOf (k + b30Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b32Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b30Offset)⟩ := by
   let E := envB m d [] (fun _ ↦ 0) (Host.addrOf (k + b30Offset + b30.length)).toBitVec
   let g := geo_of hpre
   have hW := wFront_outs g

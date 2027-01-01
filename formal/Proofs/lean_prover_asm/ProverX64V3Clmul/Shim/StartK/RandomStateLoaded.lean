@@ -47,7 +47,7 @@ theorem randomStateFrom_loaded (hF : FileLoaded f d0) (hadr : ∀ l a, adr l = s
 theorem randomState_call_loaded {σ : RtState} {m : MachineData} (hF : FileLoaded f d0) (hadr : ∀ l a, adr l = some a → (addrOf l).toNat = a)
     (hchk : imageOk f adr pathMaskImage = true) (hr : RandomPlaced) (hL : HrkLibc Q Sh e V) (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr")
     (hSh : Sh + 848 ≤ S) (hSt : St + 16 ≤ S) (hpre : RandomPre rt S SM tb σ m) (hag : AgreeOn d0 m.dmem hrkReads) :
-    Eventually (Host.step) (RandomEnd (AtEntropyCause V e) rt S SM tb σ m) ⟨m, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ :=
+    Eventually (step1 Host.exe) (RandomEnd (AtEntropyCause V e) rt S SM tb σ m) ⟨m, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ :=
   randomState_call hr hL htls hplt hSh hSt hpre ((pathMask_of_check hF hadr hchk).of_agree hag)
 
 end

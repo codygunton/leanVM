@@ -478,7 +478,7 @@ theorem post_of_carry (h : GrowPre rt S σ0 h0 len0 m0) {n : Nat} {σ : RtState}
 
 /-- **The entry**: the walk to the loop's head, or the return when the table covers `idx`. -/
 theorem entry_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0) :
-    Eventually (Host.step) (fun st ↦ Done rt S σ0 h0 len0 m0 st ∨
+    Eventually (step1 Host.exe) (fun st ↦ Done rt S σ0 h0 len0 m0 st ∨
       Head k rt S σ0 h0 len0 m0 0 σ0 h0 [] st) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hwf := h.wf
   obtain ⟨hgw, -, -, -, -⟩ := h.callocGot

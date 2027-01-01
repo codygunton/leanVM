@@ -128,7 +128,7 @@ or the small sort's tail call on it. -/
 theorem fe_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS : 96 ≤ S) (hp : Placed C.code k)
     (hss : UnstableS Stp C.smallL rt S E.At s.sz 0 32 E.Le) {zero : Bool}
     (hA : AtP s k S σ xs m0 (fe s zero) (PFs s E rt S L σ xs m0 true zero) g st) :
-    Eventually (Host.step) (RNext Stp s E k S L rt σ xs m0 (g 21).toNat) st := by
+    Eventually (step1 Host.exe) (RNext Stp s E k S L rt σ xs m0 (g 21).toNat) st := by
   obtain ⟨lv, hw, hall⟩ := C.wFe zero
   have hA' : AtP s k S σ xs m0 (bcut s true zero) (PFs s E rt S L σ xs m0 true zero) g st := hA
   have hlb := len_bound hpre
@@ -207,7 +207,7 @@ tail call on it. -/
 theorem rq_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS : 96 ≤ S) (hp : Placed C.code k)
     (hss : UnstableS Stp C.smallL rt S E.At s.sz 0 32 E.Le)
     (hA : AtP s k S σ xs m0 (rq s) (PRq s E rt S L σ xs m0) g st) :
-    Eventually (Host.step) (RNext Stp s E k S L rt σ xs m0 ((g 43).toNat + 1)) st := by
+    Eventually (step1 Host.exe) (RNext Stp s E k S L rt σ xs m0 ((g 43).toNat + 1)) st := by
   obtain ⟨hdf, hlim, σc, pre, cur, hrt, hv, hperm, hdone, hne, e41, e42, e43⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wRq
   have hlb := len_bound hpre

@@ -69,7 +69,7 @@ theorem step534 (e : TailEnv Stp rt S Sc σ0 m0 k) (hrows : Words6At m0.dmem (re
     (ht : t < 6) (hi : i < nT t)
     (hA : AtO (lz rt S σ0 m0) k 9 [1] (s534 t) (fun _ ↦ [(p, 32)] ++ (colB q hP hQ h c b hR ++ bl))
       (fun g d ↦ ColP rows lb lm q t g0 hP hQ h c b hR i g d ∧ NewP t i p g d) g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k 9 [1] (s544 t)
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k 9 [1] (s544 t)
       (fun _ ↦ [(p, 32)] ++ (colB q hP hQ h c b hR ++ bl)) (fun g d ↦ ColP rows lb lm q t g0 hP hQ h c b hR i g d ∧
         MovP rows t i p g d) g' st1) ∨ Stp st1) st := by
   obtain ⟨hF, hp1, hp2, hp3, hp4⟩ := hA.facts
@@ -266,7 +266,7 @@ theorem more_test {env : Env} {b : Bool} (h : (cMore t).eval env = b) (ht : t < 
 theorem step544 (e : TailEnv Stp rt S Sc σ0 m0 k) (htau : Taus rows g0) (ht : t < 6) (hi : i < nT t)
     (hA : AtO (lz rt S σ0 m0) k 9 [1] (s544 t) (fun _ ↦ [(p, 32)] ++ (colB q hP hQ h c b hR ++ bl))
       (fun g d ↦ ColP rows lb lm q t g0 hP hQ h c b hR i g d ∧ MovP rows t i p g d) g st) :
-    Eventually (Host.step) (fun st1 ↦
+    Eventually (step1 Host.exe) (fun st1 ↦
       (i + 1 < nT t ∧ ∃ g', AtO (lz rt S σ0 m0) k 9 [1] (s522 t)
         (fun _ ↦ colB q hP hQ (h ++ [(p, 32)]) c b hR ++ bl)
         (ColP rows lb lm q t g0 hP hQ (h ++ [(p, 32)]) c b hR (i + 1)) g' st1) ∨
@@ -402,13 +402,13 @@ theorem cols_run (e : TailEnv Stp rt S Sc σ0 m0 k) (hrows : Words6At m0.dmem (r
     ∀ (x i : Nat) (h : List Blk) (g : Nat → BitVec 64) (st : MachineState), i + x + 1 = nT t →
       AtO (lz rt S σ0 m0) k 9 [1] (s522 t) (fun _ ↦ colB q hP hQ h c b hR ++ bl)
         (ColP rows lb lm q t g0 hP hQ h c b hR i) g st →
-      Eventually (Host.step) (fun st1 ↦ (∃ hC g', AtO (lz rt S σ0 m0) k 9 [1] (endC t)
+      Eventually (step1 Host.exe) (fun st1 ↦ (∃ hC g', AtO (lz rt S σ0 m0) k 9 [1] (endC t)
         (fun _ ↦ tblB q hP hQ hC hR ++ bl) (TblP rows lb lm q (t + 1)
             (t + 1) g0 hP hQ hC hR) g' st1) ∨ Stp st1) st := by
   have round : ∀ {i : Nat} {h : List Blk} {g : Nat → BitVec 64} {st : MachineState}, i < nT t →
       AtO (lz rt S σ0 m0) k 9 [1] (s522 t) (fun _ ↦ colB q hP hQ h c b hR ++ bl)
         (ColP rows lb lm q t g0 hP hQ h c b hR i) g st →
-      Eventually (Host.step) (fun st1 ↦ ((i + 1 < nT t ∧ ∃ h' g', AtO (lz rt S σ0 m0) k 9 [1] (s522 t)
+      Eventually (step1 Host.exe) (fun st1 ↦ ((i + 1 < nT t ∧ ∃ h' g', AtO (lz rt S σ0 m0) k 9 [1] (s522 t)
         (fun _ ↦ colB q hP hQ h' c b hR ++ bl) (ColP rows lb lm q t g0 hP hQ h' c b hR (i + 1)) g' st1) ∨
         (i + 1 = nT t ∧ ∃ hC g', AtO (lz rt S σ0 m0) k 9 [1] (endC t) (fun _ ↦ tblB q hP hQ hC hR ++ bl)
           (TblP rows lb lm q (t + 1) (t + 1) g0 hP hQ hC hR) g' st1)) ∨ Stp st1) st := fun hi hA ↦ by

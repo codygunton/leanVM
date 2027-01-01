@@ -160,7 +160,7 @@ theorem pc_call (hL : Layout c) {i i' ret ret' : Nat} {regs regs' : List (Reg64 
     {lim0 : List (Nat × Nat × Nat)} (hw : writesWithin S lim0 = true) (hlim0 : FrLim lim0)
     {l : Label} (hpc : Stop.Ok (A.envAt c.k g st.data) c.k st1 (.call l i'))
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
-    (hspec : ∀ m, Pc m → Eventually (Host.step) (fun s ↦
+    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun s ↦
       (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ Qc m s.data) ∨ AllocAbort s)
       ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data) {σ : List (Nat × Sym)}
     {res : List (Reg64 × Nat)} {lim clim : List (Nat × Nat × Nat)}
@@ -175,7 +175,7 @@ theorem pc_call (hL : Layout c) {i i' ret ret' : Nat} {regs regs' : List (Reg64 
     (hQ : ∀ st2 : MachineState, Qc st1.data st2.data → ∃ σ',
       RtPost c.rt (c.S + WalkMem.walkFrame) σr σ' G st1.data st2.data ∧
         P' (gC σ res [] (A.envAt c.k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH B P'
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH B P'
       (gC σ res [] (A.envAt c.k g st.data) st2.data) st2 c.rel ∨ AllocAbort st2) st1 := by
   subst hAe
   have hRg : (pc i regs words (ret := ret)).regions g = baseRegions c ++ [(g 45, 8)] :=

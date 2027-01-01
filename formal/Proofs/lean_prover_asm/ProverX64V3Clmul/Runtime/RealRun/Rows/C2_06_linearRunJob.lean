@@ -68,7 +68,7 @@ What the theorem claims; look for a premise that hides in it (an existence, a di
 - writes:c1:e.J q
 - writes:c2:InRange e.col (8 * (e.slots * e.n)) q
 - wr:LooseF σ0 T sc fr m0 q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q
-- run:Eventually (step1 exe) (fun st => FailStop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m rdi) j st.data.dmem) ∧ (∃ σ' l', DrainEnd Sd T (forEachJob runTrampoline e.data
+- run:Eventually (_root_.step1 exe) (fun st => FailStop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m rdi) j st.data.dmem) ∧ (∃ σ' l', DrainEnd Sd T (forEachJob runTrampoline e.data
   (addrOf runVtableLabel) e.nBlocks) 0 e.eff (LateF …
 - loc:get? m'.dmem q = get? m.dmem q
 -/
@@ -186,7 +186,7 @@ def rowC2_06_linearRunJob : Row where
       -- `run:DispatchAt.quiet.quiet` [plain]: ∀ (st : MachineState), I st → (st.pc = out ∧ ∃ j, Waited (reg m rdi) j st.data.dmem) ∨ step1In exe slot (fun x => False) st I
       --   ∨ AtomicAt exe [(reg m rdi + ofNat 64 poolEntry, 8), (reg m rdi + ofNat 64 poolExited, 8)] st ∧ P …
       .notChecked "run:DispatchAt.quiet.quiet" "free: o, m, slot, J₀, I, m', σ', l' (bound by the claim's own ∀)",
-      -- `run:DispatchAt.quiet.ends` [contract]: ∀ (st : MachineState), I st → AllLeft (reg m rdi) st.data.dmem → Eventually (step1 exe) (fun st' => st'.pc = out ∧ ∃ j,
+      -- `run:DispatchAt.quiet.ends` [contract]: ∀ (st : MachineState), I st → AllLeft (reg m rdi) st.data.dmem → Eventually (_root_.step1 exe) (fun st' => st'.pc = out ∧ ∃ j,
       --   Waited (reg m rdi) j st'.data.dmem) st
       .notChecked "run:DispatchAt.quiet.ends" "a contract over all states",
       -- `run:DispatchAt.stops` [plain]: StopsOk FailStop

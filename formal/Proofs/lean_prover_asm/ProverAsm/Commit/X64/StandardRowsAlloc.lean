@@ -171,7 +171,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
 theorem alloc2_ok {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0)
     {Sc : Nat} (hmal : MallocTo rt rt' F Sc (8 * nOf dim))
     (hSc : 6648 + Sc ≤ S) {st : MachineState} (h : AtB18 k rt S σ0 dim m0 σ B st) :
-    Eventually (Host.step) (fun s => ∃ σ', AM2 k rt' F S σ0 dim m0 σ B σ' s) st := by
+    Eventually (step1 Host.exe) (fun s => ∃ σ', AM2 k rt' F S σ0 dim m0 σ B σ' s) st := by
   have hl := c.dim_le
   have hr := c.rsp
   have hS := c.hS
@@ -342,7 +342,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
 /-- **From the rows' `malloc`'s return to `memcpy`'s**, or `handle_error` when the block is null. -/
 theorem copy_ok {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hmc : MemcpySpec rt Sc)
     (hSc : 6648 + Sc ≤ S) {st : MachineState} (h : AM2 k rt F S σ0 dim m0 σ1 B σ st) :
-    Eventually (Host.step) (fun s => (∃ P, AtB26 k rt S σ0 dim m0 σ B P s) ∨
+    Eventually (step1 Host.exe) (fun s => (∃ P, AtB26 k rt S σ0 dim m0 σ B P s) ∨
       (AtStop s ∧ F ∧ AllocStop s)) st := by
   have hl := c.dim_le
   have hr := c.rsp

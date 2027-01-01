@@ -343,8 +343,8 @@ theorem walkS2 (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → Bit
         (h1 : walkOkS A tgt res = true)
     {f : Leaf → Bool} (h2 : walkA A f = true) {Q : MachineState → Prop}
     (cont : ∀ lf, leafOkS A tgt res (limS2 A) lf = true → f lf = true → ∀ st',
-      lf.Holds (A.envAt k g st.data) k st' → Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st :=
+      lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st :=
   At2.walkOk hp hA (walkA_and h1 h2) (fun _ hl => leafOkS_ret (Bool.and_eq_true _ _ |>.mp hl).1)
     fun lf hl => cont lf (Bool.and_eq_true _ _ |>.mp hl).1 (Bool.and_eq_true _ _ |>.mp hl).2
 
@@ -358,7 +358,7 @@ theorem stop_leafA (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat →
     {rf : List (SBool × Bool) → Bool}
     (hs : failLf lf = true ∨ (∃ i, lf.stop = .at i ∧ stopSites.contains i = true) ∧ rf lf.conds = true)
     (hrf : ∀ cs, rf cs = true → CondsOk (A.envAt k g st.data) cs → StopFacts a → False)
-    (hh : lf.Holds (A.envAt k g st.data) k st1) : Eventually (Host.step) Stp st1 := by
+    (hh : lf.Holds (A.envAt k g st.data) k st1) : Eventually (step1 Host.exe) Stp st1 := by
   obtain ⟨hm, hc, hpc⟩ := hh
   obtain ⟨d, hd, hi⟩ : ∃ i, lf.stop = .at i ∧ stopSites.contains i = true := hs.elim failLf_at (·.1)
   have hrsp : lf.S.reg .rsp = some (.ptr 0 8) := by
@@ -386,7 +386,7 @@ theorem c574_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (X574 σs m0) g st) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c578 (X578 σs m0) g st2) ∨ Stp st2) st := by
   refine walkS2 hp hA w574_ok gx574 fun lf hl hf st1 hh => ?_
   rcases leafA_cases hf with hst | ⟨hstop, hchk⟩

@@ -260,7 +260,7 @@ theorem call_mul [Host] {env : Env} {next : Int64} {st : MachineState}
     (cont : ∀ st', st'.pc = next → Ctx m0 8 st'.data → EWMulPost st.data st'.data →
       (∀ q, MulWrite m0 st.data q → NativeRustcVm.InRange
         (stackBelow m0 slotWeightsStack) slotWeightsStack q) →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hsp : rspOf st.data = fb m0 := by rw [hc.frame.sp, off_zero]
   have houtok := mul_arg_local h hc (o := 8) (by decide) (by decide)
   refine call_then hpc hmul ⟨stackOk_callee h.st hc.frame.kept hsp mul_budget, by rwa [hout], hl, hr⟩

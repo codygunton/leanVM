@@ -148,12 +148,12 @@ theorem poolTest (hp : Placed libc k) (htopo : addrOf topologyLabel = topoW)
     (hperf : WordAt m.dmem topoW 8 perf) (heff : WordAt m.dmem (topoW + 8#64) 8 eff)
     (hbump : WordAt m.dmem bumpW 8 h) (hh : h < 2 ^ 63) {R : MachineState → Prop}
     (next : ∀ st, st.pc = Host.addrOf (k + off 68) → st.data.dmem = m.dmem → Saved m st.data →
-      reg st.data .rsp = reg m .rsp → Eventually (Host.step) R st)
+      reg st.data .rsp = reg m .rsp → Eventually (step1 Host.exe) R st)
     (cont : ∀ st, st.pc = Host.addrOf (k + off 49) → perf = 1 → eff = 0 → h ≤ 0x1ffffd40 →
       st.data.dmem = m.dmem → Saved m st.data → reg st.data .rsp = reg m .rsp →
       reg st.data .rcx = poolW → reg st.data .rax = BitVec.ofNat 64 h → reg st.data .rdx = bumpW →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + off 48)⟩ := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + off 48)⟩ := by
   have hmapT : Mapped m.dmem topoW 16 := fun i hi' => by
     by_cases h8 : i < 8
     · exact hperf.1 i h8
@@ -733,7 +733,7 @@ theorem pool1_run {dtpoff : Nat} (hp : Placed libc k) (hpool : addrOf poolLabel 
     {st1 : MachineState} (hpc1 : st1.pc = Host.addrOf (k + off 49)) (hd1 : st1.data.dmem = m.dmem) (hs1 : Saved m st1.data)
     (hsp1 : reg st1.data .rsp = reg m .rsp) (hrcx : reg st1.data .rcx = poolW) (hrax : reg st1.data .rax = BitVec.ofNat 64 h)
     (hrdx : reg st1.data .rdx = bumpW) :
-    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ∃ σ' p wp, PoolPost (wrt B) S dtpoff σ 1 m st.data σ' p wp) st1 := by
   have hlo : 0x10000010 ≤ h := hi.lo
   have hhi : h ≤ 0x20000000 := hi.hi

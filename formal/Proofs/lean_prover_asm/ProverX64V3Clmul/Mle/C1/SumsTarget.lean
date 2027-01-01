@@ -23,7 +23,7 @@ One turn of the loop at 92 to 129 of `mle_eval` adds eight products to the sum i
 def dot_step : Prop :=
   ∀ [Host] {k : Nat} {X : RowCtx} {m1 : MachineData}, Placed ProverX64V3Clmul.Field.MultilinearMleEval.code k → RowPre X m1 →
     ∀ {h c : Nat} {st : MachineState}, DotAt k X m1 h c st →
-      Eventually (Host.step) (fun st' ↦ DotAt k X m1 h (c + 1) st' ∨ AtFold k X m1 h st') st
+      Eventually (step1 Host.exe) (fun st' ↦ DotAt k X m1 h (c + 1) st' ∨ AtFold k X m1 h st') st
 
 /-- **C1.01, the reduced sum.** The text was not fixed in advance: it repeats the landed statement.
 
@@ -33,7 +33,7 @@ The two texts cover this loop only. The other places with a sum over `F192` are 
 def row_end : Prop :=
   ∀ [Host] {k : Nat} {X : RowCtx} {m1 : MachineData}, Placed ProverX64V3Clmul.Field.MultilinearMleEval.code k → RowPre X m1 →
     ∀ {h : Nat} {st : MachineState}, AtFold k X m1 h st →
-      Eventually (Host.step) (fun st' ↦ AtL21 k X m1 (h + 1) st' ∨ AtL24 k X m1 st') st
+      Eventually (step1 Host.exe) (fun st' ↦ AtL21 k X m1 (h + 1) st' ∨ AtL24 k X m1 st') st
 
 theorem dot_step_eq : Deployment.C1.Target.dot_step = type_of% @ProverX64V3Clmul.Mle.MleEval.dot_step := rfl
 

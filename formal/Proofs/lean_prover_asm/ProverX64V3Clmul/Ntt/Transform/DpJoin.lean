@@ -86,7 +86,7 @@ variable [Host] {k : Nat} {B : BitVec 64}
 theorem deep_call (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {st : MachineState}
     (hwf : (dcEnv k B st.data).WFRo) (hpc : st.pc = Host.addrOf (k + 1021)) (hsp : rspOf st.data = B + 8#64)
     (hdi : reg st.data .rdi = addrOf inTaskTlsIndexLabel) :
-    Eventually (Host.step) (fun st' => st'.pc = Kraken.label! "__tls_get_addr@PLT" ∧
+    Eventually (step1 Host.exe) (fun st' => st'.pc = Kraken.label! "__tls_get_addr@PLT" ∧
       retOf st'.data = Host.addrOf (k + 1022) ∧ rspOf st'.data = B ∧
       reg st'.data .rdi = addrOf inTaskTlsIndexLabel ∧ reg st'.data .rbp = reg st.data .rbp ∧
       reg st'.data .r14 = reg st.data .r14 ∧ st'.data.df = st.data.df ∧ Kept st.data.dmem st'.data.dmem ∧
@@ -122,7 +122,7 @@ theorem deep_flag (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {s
     {T : Nat} (hwf : (hfEnv B it tb st.data).WFRo) (hpc : st.pc = Host.addrOf (k + 1022))
     (hsp : rspOf st.data = B + 8#64) (hax : reg st.data .rax = tb) (he : it = tb + addrOf inTaskDtpoffLabel)
     (h0 : st.data.dmem.get? it = some 0) (ht : TopologyAt T st.data.dmem) (hT : T < 2 ^ 60) :
-    Eventually (Host.step) (fun st' => (rspOf st'.data = B + 8#64 ∧ reg st'.data .rbp = reg st.data .rbp ∧
+    Eventually (step1 Host.exe) (fun st' => (rspOf st'.data = B + 8#64 ∧ reg st'.data .rbp = reg st.data .rbp ∧
         reg st'.data .r14 = reg st.data .r14 ∧ reg st'.data .rbx = it ∧ st'.data.df = st.data.df ∧
         Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange it 1) ∧
         st'.data.dmem.get? it = some 1) ∧
@@ -163,7 +163,7 @@ theorem deep_join (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {s
     (hbx : reg st.data .rbx = p) (hit : WordAt st.data.dmem (B + BitVec.ofNat 64 8) 8 it.toNat)
     (hlk : WordAt st.data.dmem (B + BitVec.ofNat 64 16) 8 (p + BitVec.ofNat 64 poolDispatchLock).toNat)
     (h : WaitEnd p st.data.dmem) :
-    Eventually (Host.step) (fun st' => st'.pc = Host.addrOf (k + 1156) ∧ rspOf st'.data = B + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 1156) ∧ rspOf st'.data = B + 8#64 ∧
       st'.data.df = st.data.df ∧ reg st'.data .rbp = reg st.data .rbp ∧ reg st'.data .rbx = it ∧
       Released p st.data.dmem st'.data.dmem) st := by
   have load : ∀ {o : Nat} {v : BitVec 64}, WordAt st.data.dmem (B + BitVec.ofNat 64 o) 8 v.toNat →
@@ -181,7 +181,7 @@ theorem deep_skip (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {s
     (hsp : rspOf st.data = B + 8#64) (hbx : reg st.data .rbx = it)
     (hN : WordAt st.data.dmem (B + BitVec.ofNat 64 32) 8 n) (hdx : WordAt st.data.dmem (B + BitVec.ofNat 64 64) 8 v)
     (h64 : n < 2 ^ 64) (h0 : 0 < v) (hlt : v < n) :
-    Eventually (Host.step) (fun st' => st'.pc = Host.addrOf (k + 1418) ∧ rspOf st'.data = B + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 1418) ∧ rspOf st'.data = B + 8#64 ∧
       st'.data.df = st.data.df ∧ reg st'.data .rbp = reg st.data .rbp ∧ reg st'.data .rdx = BitVec.ofNat 64 v ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange it 1) ∧
       st'.data.dmem.get? it = some 0) st := by

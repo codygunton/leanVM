@@ -164,7 +164,7 @@ theorem inl_step (hp : Placed code k) (hh : AtHeadK K k c σc lines n sh)
     {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
     (hw : run code jt cuts K.inl (inlS K.fsz) = some lv) (hok : inlOk K tr lv = true) {st : MachineState}
     (h : AtInl K k c rs sh.data st) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (AtTramp K k c n sh.data st' ∧ ∀ r ∈ tr, reg st'.data r.1 = r.2.eval c sh.data) ∨
       (n = 0 ∧ st'.pc = Host.addrOf (k + K.clear) ∧ rspOf st'.data = c.base + 16#64 ∧
         st'.data.df = false ∧ st'.data.dmem = st.data.dmem ∧
@@ -266,7 +266,7 @@ theorem clear_step (hp : Placed code k)
     (hfr : ∀ o, frameFree K o 8 = true → ∀ i < 8,
       st.data.dmem.get? (c.base + BitVec.ofNat 64 (o + i)) =
         sh.data.dmem.get? (c.base + BitVec.ofNat 64 (o + i))) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + K.done) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + K.done) ∧
       rspOf st'.data = c.base + 16#64 ∧ st'.data.df = st.data.df ∧
       (∀ r ∈ K.outRegs, reg st'.data r.1 = r.2.eval c sh.data) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (· = c.X.it) ∧

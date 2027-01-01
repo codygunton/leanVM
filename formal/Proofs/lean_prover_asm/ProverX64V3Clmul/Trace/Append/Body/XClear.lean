@@ -291,7 +291,7 @@ theorem xclear_of (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {m
     (hk : Kept m0.dmem st.data.dmem)
     (hm : MemAt (xSpillM C.F m0) 16 (doneTo .drow (xLayout C hv dp cp) 0 ((C.Q .xor).idx (C.Q .xor).P 0) 0 m0.dmem)
       st.data.dmem) :
-    Eventually (Host.step) (AtXCleared K0 rt S C m) st := by
+    Eventually (step1 Host.exe) (AtXCleared K0 rt S C m) st := by
   have hp := xEndSeg_placed hcode
   have hF := h.frameFit
   -- The parts' array at `F + 88`, as at the head's end: the inline rows and the spill slot are not the frame's word.
@@ -314,7 +314,7 @@ theorem xclear_of (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {m
 table's chunks' lengths and its length, and reaches the test before `dst`'s `free` (`AtXCleared`). No contract is called: it
 takes no premise but the call's. -/
 theorem append_xclear (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {st : MachineState}
-    (hs : AtXEnd rt S C m st ∨ AtXNone rt S C m st) : Eventually (Host.step) (AtXCleared K0 rt S C m) st := by
+    (hs : AtXEnd rt S C m st ∨ AtXNone rt S C m st) : Eventually (step1 Host.exe) (AtXCleared K0 rt S C m) st := by
   rcases hs with ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, hfew, -, r, hpc, hrsp, hdf, hk, hm⟩ |
     ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, hpc, hn0, r⟩
   · exact xclear_of hcode h r hfew hpc hrsp hdf hk hm

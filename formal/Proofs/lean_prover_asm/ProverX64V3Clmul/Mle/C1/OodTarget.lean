@@ -33,7 +33,7 @@ def ood_entry : Prop :=
     {proof : List UInt8} {pv : VecHdr} {p : BitVec 64} {m0 m1 : MachineData} {k : Nat}, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k →
     AddRootSpec rt Sx → addRootStack Sx + 8 ≤ S → CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
     OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0 → CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1 → m1.df = false →
-    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
       AtOod rt S T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m1, Host.addrOf (k + 3673)⟩
 
 theorem ood_entry_eq : Deployment.C1.Target.ood_entry = type_of% @ProverAsm.Commit.X64.Ood.Entry.ood_entry := rfl
@@ -108,7 +108,7 @@ def entry_ood : Prop :=
     Sr + 8 ≤ S → sc.tbs 0 = tb → sc.off = off → AddRootSpec rt Sx → addRootStack Sx + 8 ≤ S →
     CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 → OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0 →
     CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1 → m1.df = false →
-    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
       OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
         (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m ∧
       OodPost rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc

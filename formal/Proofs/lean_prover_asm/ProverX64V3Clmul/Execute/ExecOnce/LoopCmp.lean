@@ -66,7 +66,7 @@ theorem bcmp_ret (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpecDf c.S) {A B : 
     (hdx : (reg st1.data .rdx).toNat = s1.utf8ByteSize) (hlen : s1.utf8ByteSize = s2.utf8ByteSize)
     (hw1 : NoWrap a1 s1.utf8ByteSize) (hw2 : NoWrap a2 s2.utf8ByteSize)
     (hb1 : BytesAt st1.data.dmem a1 s1.toUTF8.toList) (hb2 : BytesAt st1.data.dmem a2 s2.toUTF8.toList) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, j ≠ z → g' j = g j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, j ≠ z → g' j = g j) ∧
       ((g' z).setWidth 32 = 0 ↔ s1 = s2) ∧ AtD k c D B (PAft c g0 bl M) g' st') st1 := by
   have hrs : A.rs = baseRs ++ ([(52, 32), (156, 16)] ++ mA) := hrsA.trans (List.append_assoc _ _ _)
   have hrs' : B.rs = baseRs ++ ([(52, 32), (156, 16)] ++ mA) := hrsB.trans (List.append_assoc _ _ _)
@@ -143,7 +143,7 @@ theorem c543_call (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpecDf c.S) (H : N
     (hm : Match (c543.envAt k g st.data) wk543.S3 st1.data)
     (hpc : Stop.Ok (c543.envAt k g st.data) k st1 (.call "bcmp" 551))
     (hc : (SBool.not (.cmp .eq .W64 (.load 13 8 8) (.var 94))).eval (c543.envAt k g st.data) = false) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, j ≠ 129 → g' j = g j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, j ≠ 129 → g' j = g j) ∧
       ((g' 129).setWidth 32 = 0 ↔ t.key (grpI t s n b) = s) ∧ AtD k c D c551 (PAft c g0 bl M) g' st') st1 := by
   have hP : PAft c g0 bl M g st.data := hA.p
   have hM := H.held

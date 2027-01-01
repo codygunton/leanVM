@@ -60,7 +60,7 @@ theorem store2_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK 
     (hfw : ∀ j < 240, findWrite 1 j S.mem =
       NativeRustcProverX64.Transcript.Observe.stored (.bin .add .W64 (.load 1 232 8) (.lit 1))
         (.var 21) (.var 22) (.lit 0) cc j) :
-    Eventually (Host.step) (Done (W (RetP c)) c) st' := by
+    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st' := by
   have hlim : writesWithin S lim0 = true := by
     simp only [edgeOk, Bool.and_eq_true] at hok
     exact hok.2
@@ -74,7 +74,7 @@ theorem store2_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK 
 theorem join2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK W k c)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize join2 (X c) (Pj c c.s1 c.h2) g st) :
-    Eventually (Host.step) (Done (W (RetP c)) c) st := by
+    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st := by
   have hc4 := hA.p.2.1
   have hsh := shl_two hc4
   refine At.walk hp hA wJoin2 (by simp [AllOf, Stop.RetOk])
@@ -122,7 +122,7 @@ theorem join2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK W
 theorem afterDuplex2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK W k c)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize afterDuplex2 (X c) (Pd c c.s1) g st) :
-    Eventually (Host.step) (Done (W (RetP c)) c) st := by
+    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st := by
   obtain ⟨hfs, h4, hl, hfine, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wDuplex2 (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -151,7 +151,7 @@ theorem afterDuplex2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : G
 theorem obs1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
     (hR : GrowsK W k c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize obs1 (X c) (Po c) g st) :
-    Eventually (Host.step) (Done (W (RetP c)) c) st := by
+    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st := by
   obtain ⟨hfs, hlen, hl, hfine, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   have hfsE : FsAt (obs1.envAt k g st.data).mem0 ((obs1.envAt k g st.data).base 1) c.s1 := by

@@ -25,7 +25,7 @@ def C102ScalarSquare [Host] : Prop :=
     NoWrap p 24 → p.toNat % 16 = 0 →
     WordAt m.dmem p 8 a.c0.toNat → WordAt m.dmem (p + 8#64) 8 a.c1.toNat →
     WordAt m.dmem (p + 16#64) 8 a.c2.toNat →
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + i + quadSquare.length) ∧
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + i + quadSquare.length) ∧
       st.data.dmem = m.dmem ∧
       (F192.mk (reg st.data .rsi) (reg st.data .rdi) (reg st.data .rcx)).toE = a.toE * a.toE)
       ⟨m, Host.addrOf (k + i)⟩

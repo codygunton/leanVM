@@ -65,7 +65,7 @@ theorem callOk_step (hp : Placed code k) {S0 : SState} (hok : callOk code i S0 l
     {rs : List (BitVec 64 × Nat)}
     (hwf : (Env.ofMachine m ((rspOf m - 8#64, 8) :: rs) (fun _ => 0) (Host.addrOf (k + i + 1)).toBitVec).WF)
     (hm : Match (Env.ofMachine m ((rspOf m - 8#64, 8) :: rs) (fun _ => 0) (Host.addrOf (k + i + 1)).toBitVec) S0 m) :
-    Host.step ⟨m, Host.addrOf (k + i)⟩ (Edge k i l m) := by
+    step1 Host.exe ⟨m, Host.addrOf (k + i)⟩ (Edge k i l m) := by
   unfold callOk at hok
   split at hok
   · rename_i w op hi
@@ -134,7 +134,7 @@ theorem slot_rsp : m.regs.get64 .rsp = rspOf m - 8#64 + BitVec.ofInt 64 8 :=
 /-- **A call through a GOT slot.** -/
 theorem got_edge (hp : Placed code k) (hl : l ∈ runtimeSyms) (hg : gotLabel l = g)
     (hok : callOk code i (gotS g l) l = true) (h : RtPre rt (S + 8) σ st.data) (hpc : st.pc = Host.addrOf (k + i)) :
-    Host.step st (Edge k i l st.data) := by
+    step1 Host.exe st (Edge k i l st.data) := by
   obtain ⟨m, pc⟩ := st
   subst hpc
   subst hg
@@ -156,7 +156,7 @@ theorem got_edge (hp : Placed code k) (hl : l ∈ runtimeSyms) (hg : gotLabel l 
 /-- **A call through a register.** -/
 theorem reg_edge (hp : Placed code k) {r : Reg64} (hok : callOk code i (regS r l) l = true)
     (hs : StackOk st.data (S + 8)) (hr : st.data.regs.get64 r = (Kraken.label! l).toBitVec)
-    (hpc : st.pc = Host.addrOf (k + i)) : Host.step st (Edge k i l st.data) := by
+    (hpc : st.pc = Host.addrOf (k + i)) : step1 Host.exe st (Edge k i l st.data) := by
   obtain ⟨m, pc⟩ := st
   subst hpc
   refine callOk_step hp hok (rs := []) (wf_of_list (fun x hx => ?_) (List.pairwise_singleton _ _)) ?_
@@ -197,7 +197,7 @@ theorem Edge.get (e : Edge k i l m c) (h : StackOk m (S + 8)) {p : BitVec 64} (h
 /-- **The return**: to the directive after the call, RSP the caller's. -/
 theorem Edge.ret_of (e : Edge k i l m c) {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (hs : Spec (Kraken.label! l) P Q) (hP : P c.data) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + i + 1) ∧ rspOf s.data = rspOf m ∧ Q c.data s.data)
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + i + 1) ∧ rspOf s.data = rspOf m ∧ Q c.data s.data)
       c :=
   (Spec.apply hs e.pc hP).mono fun s ⟨h1, h2, h3⟩ =>
     ⟨h1.trans e.ret, by rw [h2, e.rsp]; exact BitVec.sub_add_cancel _ _, h3⟩

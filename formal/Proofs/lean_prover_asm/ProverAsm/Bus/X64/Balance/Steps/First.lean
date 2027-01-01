@@ -60,7 +60,7 @@ theorem e1595_1596 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hma
       { B := c1596, p := 7, res := [(.rax, 31)], σ := some [(32, .var 31)], ws := some [⟨0, 0, 8, .retAddr⟩],
         args := [(.rdi, .var 32)] }) lf = true)
     {st1 : MachineState} (hl : lf.Holds (c1595.envAt k g st.data) k st1) (hstop : lf.stop = .call "malloc" 1596) :
-    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1596
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1596
       (BaseB rt S σ0 m0 a c1596 Q1596) g' st2 (rtRel σ0.own)) st1 := by
   have hS : fsz ≤ S := by omega
   have hσ := leafOk_call_sigma rfl hok

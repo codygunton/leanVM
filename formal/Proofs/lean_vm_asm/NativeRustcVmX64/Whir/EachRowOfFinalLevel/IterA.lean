@@ -27,8 +27,8 @@ theorem authenticate (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
     (cont : ∀ m' ws, FR m0 8 m' → Low m0 m'.dmem → rows.leaf (qsOf m0)[j] = some ws →
       WordsAt m'.dmem (loc m0 1936) ws.toList → reg m' .rdx = BitVec.ofNat 64 ws.size →
       reg m' .r15 = loc m0 1936 → reg m' .rbx = ((qsOf m0)[j]).toBitVec → reg m' .r14 = qBytes j →
-      Eventually (Host.step) (Done rows mu m0) ⟨m', Host.addrOf (k + b5Offset)⟩) :
-    Eventually (Host.step) (Done rows mu m0) ⟨m, Host.addrOf (k + b3Offset)⟩ := by
+      Eventually (step1 Host.exe) (Done rows mu m0) ⟨m', Host.addrOf (k + b5Offset)⟩) :
+    Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b3Offset)⟩ := by
   have hl := lay h
   obtain ⟨hwf, hm, hquery⟩ := query_env (ret := (Host.addrOf (k + b3Offset + b3.length)).toBitVec) h hf low h14 hj
   let env := EnvF m0 m [(off (reg m0 .rsi) (8 * j), 8)] (Host.addrOf (k + b3Offset + b3.length)).toBitVec

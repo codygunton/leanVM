@@ -52,7 +52,7 @@ theorem execution_unwritten [CallShape] {Bs : HeapBlock → Prop} (K : HeadCode 
     {ebl kbl : List HeapBlock}
     (he : SharedEntry (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (b.S - 1024) σ1 H x program bl e ks ebl kbl x.rho mx)
     (hkb : BlocksAt Bs m (b.S - 1024) σ1 H (ebl ++ kbl) mx) (hu : e.unconstrainedReads ≠ []) :
-    Eventually (Host.step) (LateError Bs m b.rt (b.S - 1024) σ1 H e ebl kbl mx) ⟨mx, Host.addrOf cd⟩ := by
+    Eventually (step1 Host.exe) (LateError Bs m b.rt (b.S - 1024) σ1 H e ebl kbl mx) ⟨mx, Host.addrOf cd⟩ := by
   have h1 := B.build
   have hP : hF.P = 2936 := rfl
   have hS : b.S - 1024 = execStack b + hF.P + 8 := by
@@ -121,7 +121,7 @@ theorem publish_unwritten [CallShape] (K : HeadCode cd) (B : ProveLibraryDf b.rt
     (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) b.rt Sp x
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
     (hmc : MemcpySpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) (hu : e.unconstrainedReads ≠ []) :
-    Eventually (Host.step) (fun st ↦ CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨ Stp st)
+    Eventually (step1 Host.exe) (fun st ↦ CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
   have hsh := A.shared
   have b1 := B.build

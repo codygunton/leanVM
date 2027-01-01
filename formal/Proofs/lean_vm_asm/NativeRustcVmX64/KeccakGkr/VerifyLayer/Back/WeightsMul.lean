@@ -63,7 +63,7 @@ theorem weights_local_block (g : Geo m) (hS : StackOk m verifyLayerStack) {d : M
       PcOk (wEnv m d ret) x (Host.addrOf (k + ds.length)) st → Body m (wWeights m) o st.data →
       SameOutside d.dmem st.data.dmem (wLocal m) → Kept d.dmem st.data.dmem →
       (∀ a n, a + n ≤ 3928 → missB a n S = true → FrSame m d.dmem st.data.dmem a n) →
-      Eventually (Host.step) R st) : Eventually (Host.step) R ⟨d, Host.addrOf k⟩ := by
+      Eventually (step1 Host.exe) R st) : Eventually (step1 Host.exe) R ⟨d, Host.addrOf k⟩ := by
   have hwf := wf0 hS hb (vars := fun _ ↦ 0) (ret := ret)
   have h0 : S.mem.all (fun w ↦ w.r == 0) = true := List.all_eq_true.mpr
     fun w hw' ↦ beq_iff_eq.mpr (hw w hw').1
@@ -96,7 +96,7 @@ theorem weights_call_mul (g : Geo m) (hS : StackOk m verifyLayerStack)
         ((ewOf st.data.dmem (reg st.data .rsi)).mul (ewOf st.data.dmem (reg st.data .rdx))) →
       Saved st.data st'.data → SameOutside st.data.dmem st'.data.dmem (wLocal m) →
       (∀ a n, 8 ≤ a → a + n ≤ 3928 → a + n ≤ o ∨ o + 24 ≤ a → FrSame m st.data.dmem st'.data.dmem a n) →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hsp : rspOf st.data = wBase m := by rw [hb.fr.sp]; simp [off]
   have hstack : 3920 + ewMulStack ≤ verifyLayerStack := by decide
   have hc := callStackOk hS hstack (by decide) hsp hb.fr.kept

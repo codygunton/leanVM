@@ -56,7 +56,7 @@ theorem to_getenv (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c
     (hL : ∀ x ∈ L, x.1 ∈ nameOs) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 153))
     (hr : rspOf st.data = fb m + 8#64) (h14 : reg st.data .r14 = fb m + BitVec.ofNat 64 248)
     (a : NameAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R L D st.data) :
-    Eventually (Host.step) (fun st' ↦ NameAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R L D st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ NameAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R L D st'.data ∧
       ((st'.pc = Host.addrOf (k + 227) ∧ rspOf st'.data = fb m + 8#64 ∧
           reg st'.data .r8 = BitVec.ofNat 64 2097152) ∨
         (st'.pc = Kraken.label! getenv0Label ∧ retOf st'.data = Host.addrOf (k + 189) ∧ rspOf st'.data = fb m ∧
@@ -107,7 +107,7 @@ theorem to_getenv (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c
       ((hq.mem q).trans ((a.turn.blk_std h hs hso1 nofun hq').trans (a.text q hq')))
   -- the answer "a zero byte"
   have none : st3.pc = Host.addrOf (k + 213) → rspOf st3.data = fb m + 8#64 → reg st3.data .r13 = BitVec.ofNat 64 i →
-      Eventually (Host.step) (fun st' ↦ NameAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R L D st'.data ∧
+      Eventually (step1 Host.exe) (fun st' ↦ NameAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R L D st'.data ∧
         st'.pc = Host.addrOf (k + 227) ∧ rspOf st'.data = fb m + 8#64 ∧
         reg st'.data .r8 = BitVec.ofNat 64 2097152) st3 := fun hpc3 hsp3 h133 ↦ by
     let env : Env := Env.ofMachine st3.data [(fb m, 744)] (fun _ ↦ 0) (Host.addrOf (k + 189)).toBitVec

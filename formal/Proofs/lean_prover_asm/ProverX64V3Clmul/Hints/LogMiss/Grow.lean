@@ -70,8 +70,8 @@ theorem callExtend (hp : Placed code k) (C : Ctx c) (hext : ExtendAbort c.rt c.S
     (hinv : (c.t0.extend kk).Inv)
     (cont : ∀ st' σ' h', At k c σ' h' (c.t0.extend kk) tb b17Offset st' →
       reg st'.data .r14 = BitVec.ofNat 64 (kk / 64) → reg st'.data .r15 = BitVec.ofNat 64 kk →
-      reg st'.data .rbp = BitVec.ofNat 64 kk → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      reg st'.data .rbp = BitVec.ofNat 64 kk → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hT := C.T48
   have htop := C.top
   have hF := C.F_toNat
@@ -168,8 +168,8 @@ theorem grow (hp : Placed code k) (C : Ctx c) (hext : ExtendAbort c.rt c.S)
     (hdx : (reg st.data .rdx).setWidth 32 = BitVec.ofNat 32 kk)
     (cont : ∀ st' σ' h', At k c σ' h' (c.t0.growTo kk) tb b4Offset st' →
       reg st'.data .r14 = BitVec.ofNat 64 (kk / 64) → reg st'.data .r15 = BitVec.ofNat 64 kk →
-      (reg st'.data .rdx).setWidth 32 = BitVec.ofNat 32 kk → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      (reg st'.data .rdx).setWidth 32 = BitVec.ofNat 32 kk → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hk32 : kk < 2 ^ 32 := by rw [maxIndex] at hkk; omega
   have hinv := C.inv0
   have hle := hinv.strides_le

@@ -412,7 +412,7 @@ theorem Cr.step {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {regs : List
     (hin : ∀ w ∈ Ws, ∀ p, InRange w.1 w.2 p → (WrC S tb m0 p ∧ ¬ Stat p) ∨ InBlks L p) {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st',
       CrLeaf rt S σ0 tb R m0 σ L ex' (cenv m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec) k lf st' →
-        Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st := by
+        Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st := by
   have hWw : ∀ w ∈ Ws, Win S m0 st.data w := fun w hw ↦ hwin w (List.mem_append_left _ hw)
   refine wstep (j := j) hp hw (wenv_wf he.stk hS (hC.body.stack he.pre no_blk) hwin hpw hap) hpc hj hro hsz hr hl hk ha hb lim hlim
     fun lf hlf st' h hk' hs ↦ mem_of_allOf cont hlf st' ?_
@@ -457,7 +457,7 @@ theorem Cr.step0 {cuts : List Nat} {i j : Nat} {regs : List (Reg64 × Sym)} {bd 
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st',
       CrLeaf rt S σ0 tb R m0 σ L ex' (cenv m0 [] [] st.data (Host.addrOf (k + j)).toBitVec) k lf st' →
-        Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st :=
+        Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st :=
   Cr.step hp hw he hS hC [] [] hpc hj rfl ⟨rfl, trivial⟩ (fun _ h ↦ nomatch h) .nil (fun _ h ↦ nomatch h) hr trivial
     (fun _ h ↦ nomatch h) trivial hb lim hlim hlo hsub hms (fun _ h ↦ nomatch h) cont
 
@@ -709,7 +709,7 @@ variable [Host] {rt : Runtime} {S S' k j : Nat} {σ0 σ : RtState} {tb : BitVec 
 /-- A contract whose run may stop, from a state at its entry. -/
 theorem stop_apply {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (h : TopoOrStop entry P Q) (hpc : st.pc = entry) (hP : P st.data) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
       Q st.data st'.data) ∨ TopoStop st') st := by
   obtain ⟨m, pc⟩ := st
   simp only at hpc
@@ -720,7 +720,7 @@ theorem stop_apply {entry : Int64} {P : MachineData → Prop} {Q : MachineData �
 theorem Cr.free (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hf : FreeSpec rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hpc : st.pc = Kraken.label! "free" ∧ retOf st.data = Host.addrOf (k + j)) {p : BitVec 64}
     {n : Nat} (hdi : reg st.data .rdi = p) (hL : L.Perm ([(p, n)] ++ L')) (hks : keptOk ex = true) :
-    Eventually (Host.step) (fun st' ↦ Back rt S k σ0 tb R m0 ex j L' st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Back rt S k σ0 tb R m0 ex j L' st' ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧
       ∀ b ∈ L', ∀ q, InRange b.1 b.2 q → st'.data.dmem.get? q = st.data.dmem.get? q) st := by
   have hm : (p, n) ∈ L := hL.mem_iff.mpr (List.mem_append_left _ (List.mem_singleton_self _))

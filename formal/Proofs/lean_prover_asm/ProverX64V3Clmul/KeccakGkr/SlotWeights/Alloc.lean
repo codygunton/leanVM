@@ -147,7 +147,7 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
     (hrdi : st1.data.regs.get64 .rdi = BitVec.ofNat 64 (24 * lenOf sh))
     (hσ : ∀ q ∈ σs, q.1 = 24) (h24 : (sv σs 24).eval (A.envAt k g st.data) = BitVec.ofNat 64 sh.slotLog)
     (hL : sh.slotLog ≤ 10) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 ↦ ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH mC
         (PM rt S σ X lines D m0 sh c) g' st2 (rtRel (SwRel σ X lines)))
       st1 := by
@@ -333,7 +333,7 @@ theorem slotLog_deep {sh : Shape} (h : 24 < sh.depth) : sh.slotLog = 0 := by
 theorem edgeE (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) (hmal : MallocSpec rt S)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) NoH eC (EqF rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH d0C (PD0 rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines))) ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines))) st := by
   have hE := hA.p
@@ -390,7 +390,7 @@ theorem edgeE (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) (hma
 theorem edgeD1 (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) (hmal : MallocSpec rt S)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) NoH d1C (PD1 rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH mC
         (PM rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines))) st := by
   obtain ⟨hE, hd24, hq⟩ := hA.p

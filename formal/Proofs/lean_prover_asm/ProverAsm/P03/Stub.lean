@@ -45,7 +45,7 @@ public theorem pltJmp_of_placed [Host] {k : Nat} (h : Placed stubCode k) : PltJm
   rw [e]
   have hi := h.1
   unfold stubCode at hi
-  have s1 : Eventually (Host.step) (fun st ↦ st = ⟨m, Host.addrOf (k + 1)⟩) ⟨m, Host.addrOf k⟩ := by
+  have s1 : Eventually (step1 Host.exe) (fun st ↦ st = ⟨m, Host.addrOf (k + 1)⟩) ⟨m, Host.addrOf k⟩ := by
     apply Host.eventually_of_interp hi
     simp only [Directive.interp, Kraken.Effects.All]
   refine s1.bind fun st hst ↦ ?_

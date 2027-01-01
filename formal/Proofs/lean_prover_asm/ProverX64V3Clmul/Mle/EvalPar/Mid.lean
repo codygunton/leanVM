@@ -573,8 +573,8 @@ theorem free_step (hfree : FreeSpec rt Sc) (hb0 : Base rt S Sc σ X lines m0)
       (∀ q, InRange (fb m0 + 8#64) 304 q → st'.data.dmem.get? q = st.data.dmem.get? q) →
       (∀ q, ¬ InRange a n q → (st.data.dmem.get? q).isSome → ¬ σc.own q →
         ¬ scratchRet m0 S q → st'.data.dmem.get? q = st.data.dmem.get? q) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hS := hb0.hS
   unfold stackNeed at hS
   have hT : Sc + 304 ≤ S := by omega
@@ -732,8 +732,8 @@ theorem fr_then {code : List Directive} {jt : List (Nat × Nat)} {cs : List Nat}
         (∀ q, ¬ NativeRustcX64.Sym.Written
           (NativeRustcX64.Sym.Env.ofMachine st.data [(fb m0, 312)] vars ret) lf.S q →
           st'.data.dmem.get? q = st.data.dmem.get? q) →
-        Eventually (Host.step) R st') lv) :
-    Eventually (Host.step) R st := by
+        Eventually (step1 Host.exe) R st') lv) :
+    Eventually (step1 Host.exe) R st := by
   have hwf := (NativeRustcX64.Sym.Env.wf_of
     (env := NativeRustcX64.Sym.Env.ofMachine st.data [(fb m0, 312)] vars ret)
       ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)).toWFRo
@@ -765,8 +765,8 @@ theorem got_then (l : Label) {code : List Directive} {jt : List (Nat × Nat)} {c
         (∀ q, ¬ NativeRustcX64.Sym.Written
           { NativeRustcX64.Sym.Env.ofMachine st.data [(fb m0, 312), (gotAddr l, 8)] vars ret with
             roRegions := [1] } lf.S q → st'.data.dmem.get? q = st.data.dmem.get? q) →
-        Eventually (Host.step) R st') lv) :
-    Eventually (Host.step) R st := by
+        Eventually (step1 Host.exe) R st') lv) :
+    Eventually (step1 Host.exe) R st := by
   let env : NativeRustcX64.Sym.Env :=
     { NativeRustcX64.Sym.Env.ofMachine st.data [(fb m0, 312), (gotAddr l, 8)] vars ret with
       roRegions := [1] }

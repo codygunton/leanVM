@@ -206,10 +206,10 @@ theorem win_spec (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code 
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 672 (Out c) NoH win (Pw c n) g st (rtRel c.R0))
     {R : MachineState → Prop}
     (kS : ∀ g st, At2 k c.m0 672 (Out c) NoH scan (fun g d => Pl c n g d ∧ g 36 = 0#64) g st (rtRel c.R0) →
-      Eventually (Host.step) R st)
+      Eventually (step1 Host.exe) R st)
     (kD : ∀ g st, At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st (rtRel c.R0) →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hl, hit⟩ := hA.p
   obtain ⟨hfs, hdf, htm, hpos, h34, hn, h32, h33, hno, -, σ', lines', hrt⟩ := hl
   obtain ⟨perf, eff, hw0, hw8, hw16, hT, -⟩ := hrt.2.2.1.1.1

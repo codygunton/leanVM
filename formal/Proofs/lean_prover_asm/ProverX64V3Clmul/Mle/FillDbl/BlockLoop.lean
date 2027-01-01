@@ -98,7 +98,7 @@ theorem block_turn (hp : Placed code k) {old : Buf E} {rk : E} {O : BitVec 64} {
     (hB : half = 4 * B) (hq : q < B) (hnw : NoWrap O (48 * half)) {d0 : MachineData}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 64))
     (hI : BlockInv old rk O half B q d0 st.data) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + 64) ∧ q + 1 < B ∨ st'.pc = Host.addrOf (k + 160) ∧ q + 1 = B) ∧
       BlockInv old rk O half B (q + 1) d0 st'.data) st := by
   have hnw' : O.toNat + 48 * half ≤ 2 ^ 64 := hnw
@@ -232,7 +232,7 @@ theorem block_loop (hp : Placed code k) {old : Buf E} {rk : E} {O : BitVec 64} {
     (hB : half = 4 * B) (hnw : NoWrap O (48 * half)) {d0 : MachineData} :
     ∀ (e q : Nat) (st : MachineState), e = B - q → q < B → st.pc = Host.addrOf (k + 64) →
       BlockInv old rk O half B q d0 st.data →
-      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 160) ∧
+      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 160) ∧
         BlockInv old rk O half B B d0 st'.data) st := by
   intro e
   induction e with

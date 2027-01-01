@@ -80,7 +80,7 @@ theorem cnt0_eval {g : Nat → BitVec 64} {d : MachineData}
 offset `0`. -/
 theorem c457_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g' st' (rtRel (RelC c)) ∧ g' 64 = g 64 ∧ g' 66 = 0) st := by
   have hP := hA.p
   obtain ⟨r0, wm1⟩ := w457_ok
@@ -208,7 +208,7 @@ built. -/
 theorem c466_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ Exit1 c k st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Exit1 c k st' ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c489 (P489 c) g' st' (rtRel (RelC c))) ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1) ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧
@@ -259,7 +259,7 @@ theorem c466_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
 /-- **From `c489`**: a null block stops (`handle_error`); otherwise the block (`c491`). -/
 theorem c489_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c489 (P489 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g) st := by
   obtain ⟨r0, wm1⟩ := w489_ok
   refine At2.walk hp hA w489s ⟨trivial, trivial, trivial⟩
@@ -412,7 +412,7 @@ in phase `b` (`c507`), or out of the table: table `0`'s groups (`c616`) or table
 table `0` without a weighted slot). -/
 theorem c491_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ Exit1 c k st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Exit1 c k st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1) st := by
   have hP := hA.p
   have hv : (c491.envAt k g st.data).vars = g := rfl

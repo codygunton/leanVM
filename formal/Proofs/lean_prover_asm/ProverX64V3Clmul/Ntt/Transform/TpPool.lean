@@ -179,7 +179,7 @@ theorem Call.Transposed.at425 {σ : RtState} {m : MachineData} {s st : MachineSt
     (hin : c.InlShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) (hS : S + drainFrame + 624 ≤ c.S)
     {g : Nat → BitVec 64}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c305 (c.PoolT Sc it) g s (rtRel c.σ.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       At2 k c.m0 fsz c.Out (fun _ _ => False) c425 (c.TiledAt it) g st' (rtRel c.RtGone) ∧
         Released c.pool st.data.dmem st'.data.dmem) st := by
   obtain ⟨s0, he, -, hS0⟩ := id h.site
@@ -266,7 +266,7 @@ theorem Call.PoolT.to438 (hk : NativeRustcX64.Placed AdditiveNttF64Transform.cod
     (hc : c.CallerOff it) (hcp : c.CallerPool it) (hS : S + drainFrame + 624 ≤ c.S) (hroom : c.rt.budget + 304 ≤ S)
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c305 (c.PoolT Sc it) g s (rtRel c.σ.own)) :
-    Eventually (Host.step) (fun s' => AtStop s' ∨ ∃ (σ : RtState) (m : MachineData) (st st1 : MachineState),
+    Eventually (step1 Host.exe) (fun s' => AtStop s' ∨ ∃ (σ : RtState) (m : MachineData) (st st1 : MachineState),
       c.Transposed it k S σ s.data.dmem m st ∧
       Released c.pool st.data.dmem st1.data.dmem ∧
       ((c.a.start < planDeepStart c.T c.a.N c.a.numNtts c.a.start ∧ c.LandsR k c.RtGone c438t (c.TiledAt it) s') ∨

@@ -306,7 +306,7 @@ theorem ColdIn.order_by_in {μ : ChainKind} {D0 : List MachineState} {J : List M
     have hK := C.fill hSf ht A.sg A.regs A.row
     have hr := hcf v (kindOf t) hv σ 1 pool wp0 { coldScratch tb off line0 with lines := l }
       (fa4 (onFoot a m0) (winsB (onFoot a m0) wins) t m0 g s.data.dmem) n Stp rfl ⟨hst.panic.imp_left (·.ops)⟩ s.data he hK
-    have hr : Eventually (Host.step) (fun e ↦ (e.pc = retOf s.data ∧ rspOf e.data = rspOf s.data + 8#64 ∧ ColdPost ⟨rt, Sf, σ, 1, pool, wp0, tb + addrOf workerIdDtpoffLabel, tb,
+    have hr : Eventually (step1 Host.exe) (fun e ↦ (e.pc = retOf s.data ∧ rspOf e.data = rspOf s.data + 8#64 ∧ ColdPost ⟨rt, Sf, σ, 1, pool, wp0, tb + addrOf workerIdDtpoffLabel, tb,
         { coldScratch tb off line0 with lines := l }, kindOf t, fa4 (onFoot a m0) (winsB (onFoot a m0) wins) t m0 g s.data.dmem, s.data, some n⟩ n Si (Disp.PlAt tb off) e.data) ∨ Stp e)
         ⟨s.data, Kraken.label! v.fill⟩ := hr.mono fun _ hx ↦ hx.imp_right (·.elim id id)
     obtain ⟨d, pc⟩ := s

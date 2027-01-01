@@ -73,7 +73,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 /-- **After `malloc(8)`**: a null block ends at `handle_alloc_error`; a block is the key's buffer. -/
 theorem post1_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤ S)
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) post1 (P1 rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) blk1 (PB1 rt σ0 m0) g' st' (rtRel σ0.own)) st := by
   have hT := hpre0.term
   have hC : Ctx 64 S [] σ0 m0 := hT.ctx (by omega)
@@ -123,7 +123,7 @@ theorem one_mul_gen : eNew 1 0 0 * eGen = gpowRs 1 := by decide
 theorem blk1_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 64 ≤ S)
     (hpre0 : ColPre rt S σ0 m0)
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) blk1 (PB1 rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) pow (PPow rt σ0 m0) g' st' (rtRel σ0.own)) st := by
   have hT := hpre0.term
   have hC : Ctx 64 S [] σ0 m0 := hT.ctx (by omega)
@@ -268,7 +268,7 @@ theorem blk1_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 64 ≤ S
 theorem pow_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 ≤ S)
     (hpre0 : ColPre rt S σ0 m0)
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) pow (PPow rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st' (rtRel σ0.own)) st := by
   have hT := hpre0.term
   have hC : Ctx 64 S [] σ0 m0 := hT.ctx (by omega)
@@ -344,7 +344,7 @@ theorem pow_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 �
 /-- **After `malloc(544)`**: a null block ends at `handle_alloc_error`; a block is the leaf. -/
 theorem post2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤ S)
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g' st' (rtRel σ0.own)) st := by
   have hT := hpre0.term
   have hC : Ctx 64 S [] σ0 m0 := hT.ctx (by omega)

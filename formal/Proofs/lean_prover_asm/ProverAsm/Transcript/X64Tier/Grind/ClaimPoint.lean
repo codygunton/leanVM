@@ -273,7 +273,7 @@ theorem atomicAt (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) {i
 /-- **The load of `best`** (directives 20 and 40): one atomic machine step that puts the word into RAX. -/
 theorem load_step (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) {i : Nat} (hi : i = 20 ∨ i = 40) (hpc : st.pc = Host.addrOf (k + i))
     (h15 : st.data.regs.get64 .r15 = best) (hw : WordAt st.data.dmem best 8 v) (hn : NoWrap best 8) :
-    AtomicAt Host.exe [(best, 8)] st ∧ Host.step st fun st' => st'.pc = Host.addrOf (k + i + 1) ∧
+    AtomicAt Host.exe [(best, 8)] st ∧ step1 Host.exe st fun st' => st'.pc = Host.addrOf (k + i + 1) ∧
       st'.data.dmem = st.data.dmem ∧ st'.data.df = st.data.df ∧ st'.data.regs.get64 .rax = BitVec.ofNat 64 v ∧
       ∀ r, r ≠ .rax → st'.data.regs.get64 r = st.data.regs.get64 r := by
   have hc : FiatShamirProverFiatShamirStateClosure0.code[i]? = some loadD := by rcases hi with rfl | rfl; exacts [loadD_at.1, loadD_at.2]
@@ -302,7 +302,7 @@ set; else RAX takes the word, memory is as it was and ZF is clear. -/
 theorem cas_step (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hpc : st.pc = Host.addrOf (k + 46)) (h15 : st.data.regs.get64 .r15 = best)
     {u : Nat} (hu : u < 2 ^ 64) (hax : st.data.regs.get64 .rax = BitVec.ofNat 64 u) (hw : WordAt st.data.dmem best 8 v)
     (hn : NoWrap best 8) :
-    AtomicAt Host.exe [(best, 8)] st ∧ Host.step st fun st' => st'.pc = Host.addrOf (k + 47) ∧ st'.data.df = st.data.df ∧
+    AtomicAt Host.exe [(best, 8)] st ∧ step1 Host.exe st fun st' => st'.pc = Host.addrOf (k + 47) ∧ st'.data.df = st.data.df ∧
       ((v = u ∧ st'.data.status.zf = true ∧ WordAt st'.data.dmem best 8 (st.data.regs.get64 .rcx).toNat ∧
           SameOutside st.data.dmem st'.data.dmem (InRange best 8) ∧
           ∀ r, st'.data.regs.get64 r = st.data.regs.get64 r) ∨

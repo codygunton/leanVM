@@ -77,7 +77,7 @@ theorem HandoffN.succ (n : Nat) (s : MachineState) (h : HandoffN kr kf AR Q n s)
 theorem ReserveAtK.toHandoff {ra n : Nat} {K : MachineState → Prop} {s : MachineState}
     (hAR : ∀ s, s.pc = Host.addrOf kr → retOf s.data = Host.addrOf ra → reg s.data .rdx = 24#64 → AR s)
     (hs : ReserveAtK kr kf ra K s)
-    (hK : ∀ r, K r → Eventually (Host.step) (HandoffN kr kf AR Q n) r) :
+    (hK : ∀ r, K r → Eventually (step1 Host.exe) (HandoffN kr kf AR Q n) r) :
     HandoffN kr kf AR Q (n + 1) s := by
   obtain ⟨h1, h2, h3, h, hr, hc⟩ := hs
   exact Or.inr ⟨hAR s h1 h2 h3, h, hr, hc.bind hK⟩
@@ -87,7 +87,7 @@ it returns as `Q` says, or the run is at its reserve entry (`ReserveAtK`, the bl
 return), or at `W`. -/
 def CalleeStop (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) (kr kf ra : Nat)
     (W : MachineState → Prop) (entry : Int64) : Prop :=
-  ∀ m, P m → Eventually (Host.step)
+  ∀ m, P m → Eventually (step1 Host.exe)
     (fun st => RetOf Q m st ∨ ReserveAtK kr kf ra (RetOf Q m) st ∨ W st) ⟨m, entry⟩
 
 end

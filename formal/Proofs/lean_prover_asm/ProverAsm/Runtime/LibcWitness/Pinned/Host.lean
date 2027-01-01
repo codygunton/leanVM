@@ -220,7 +220,7 @@ variable [Host] {k kc ks ko kt B : Nat}
 
 /-- **A jump gets to its target.** -/
 theorem jumpTo_run {l t : Label} (hp : NativeRustcX64.Placed (jumpTo l t) k) (m : MachineData) :
-    Eventually (Host.step) (fun st ↦ st.pc = Kraken.label! t) ⟨m, Kraken.label! l⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! t) ⟨m, Kraken.label! l⟩ := by
   rw [show Kraken.label! l = Host.addrOf k from hp.label (j := 0) rfl]
   have hx : exec (jumpTo l t) (init []) = some (init [], .jump t) := rfl
   exact exec_at (st := ⟨m, Host.addrOf k⟩) hp.1 hx (Env.wf_nil _) (fun _ h ↦ nomatch h) rfl (match_nil _) fun st _ hpc ↦ .done _ hpc

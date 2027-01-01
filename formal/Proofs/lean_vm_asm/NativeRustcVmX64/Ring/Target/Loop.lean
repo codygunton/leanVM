@@ -68,7 +68,7 @@ private lemma keepAt {R : BitVec 64 → Prop} {m' : MachineData} {i : Nat}
 
 /-- The prologue records the output and preserves the three independent read-only inputs. -/
 theorem image_entry (hp : Placed code k) (h : RingTargetPre m0) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧ ImageLoop m0 st.data 0)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧ ImageLoop m0 st.data 0)
       ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
   rw [hp.label (j := b0Offset) entry_at]
   have hwf := wfBare (m := m0) (vals := fun _ ↦ 0) (ret := 0) h (fun _ hm ↦ hm)
@@ -88,7 +88,7 @@ theorem image_entry (hp : Placed code k) (h : RingTargetPre m0) :
 private theorem readCall (hp : Placed code k) (h : RingTargetPre m0)
     (hpsi : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
     {i : Nat} (hi : i < 64) (hh : ImageLoop m0 m i) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + b2Offset) ∧ ImageLoop m0 st.data i ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b2Offset) ∧ ImageLoop m0 st.data i ∧
       EWAt st.data.dmem (loc m0 88) (img m0 i)) ⟨m, Host.addrOf (k + b1Offset)⟩ := by
   let sa := off (sA m0) (24 * i)
   let ra := (Host.addrOf (k + b1Offset + b1.length)).toBitVec
@@ -171,7 +171,7 @@ private theorem readCall (hp : Placed code k) (h : RingTargetPre m0)
 
 private theorem store (hp : Placed code k) (h : RingTargetPre m0) {i : Nat} (hi : i < 64)
     (hh : ImageLoop m0 m i) (hx : EWAt m.dmem (loc m0 88) (img m0 i)) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + b3Offset) ∧ Turns m0 st.data) ∨
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + b3Offset) ∧ Turns m0 st.data) ∨
       st.pc = Host.addrOf (k + b1Offset) ∧ i + 1 < 64 ∧ ImageLoop m0 st.data (i + 1))
       ⟨m, Host.addrOf (k + b2Offset)⟩ := by
   let I : Fin 64 := ⟨i, hi⟩
@@ -233,7 +233,7 @@ private theorem store (hp : Placed code k) (h : RingTargetPre m0) {i : Nat} (hi 
 theorem imageLoop (hp : Placed code k) (h : RingTargetPre m0)
     (hpsi : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b1Offset)) (hh : ImageLoop m0 st.data 0) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧ Turns m0 st.data) st := by
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧ Turns m0 st.data) st := by
   refine Sym.loop (fun c q ↦ q.pc = Host.addrOf (k + b1Offset) ∧ ∃ i, 64 - i = c ∧ i < 64 ∧ ImageLoop m0 q.data i)
     (fun c q ⟨hpc, i, hc, hi, hh⟩ ↦ ?_) ⟨hpc, 0, rfl, by decide, hh⟩
   obtain ⟨d, z⟩ := q

@@ -50,10 +50,10 @@ theorem guest_publication
     (hld : ExecLoaded (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m tb off) {y : WalkState GPow} {es : List Emit} (hcomp : Completed x program y es)
     -- The program is this fork's pinned guest, with its hint table, and `ReachesCall`.
     (hprog : x.prog = LeanVM.Guest.guestProgram) (hhints : x.adv.hints = LeanVM.Guest.Data.adviceHints) (hA : ReachesCall) :
-    Eventually (Host.step) (fun out ↦ ColdStop out ∨ ∃ ebl kbl, PublishedWords kp b.rt σ x bl m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl out ∧
-        ((publishedRun program y es).unconstrainedReads = [] → Eventually (Host.step) (fun layout ↦ ∃ σL,
+    Eventually (step1 Host.exe) (fun out ↦ ColdStop out ∨ ∃ ebl kbl, PublishedWords kp b.rt σ x bl m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl out ∧
+        ((publishedRun program y es).unconstrainedReads = [] → Eventually (step1 Host.exe) (fun layout ↦ ∃ σL,
           LayoutWords ke (execStack b) b.rt σ x program m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl σL layout ∧
-          Eventually (Host.step) (fun next ↦ BuildWords ke (execStack b) b.rt σ tb off x program bl m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl σL layout next ∨
+          Eventually (step1 Host.exe) (fun next ↦ BuildWords ke (execStack b) b.rt σ tb off x program bl m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl σL layout next ∨
             (next.pc = Host.addrOf (ke + 112) ∧ LayoutOfFragErr b.rt (execStack b + 8) σL proveLayoutOfLoc layout.data next.data) ∨ AtStop next) layout) out))
       ⟨m, Kraken.label! cpuProveLabel⟩ :=
   publication_exact_plain hf hl hm hke hkp L E B.toDf hge h1 h2 h3 hv hρ A hap hld hcomp fun h ↦ guest_grows hA hv A.made hprog hhints h

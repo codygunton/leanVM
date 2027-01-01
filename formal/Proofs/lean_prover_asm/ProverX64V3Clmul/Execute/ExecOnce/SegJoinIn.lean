@@ -99,14 +99,14 @@ theorem prove_to_segjoin_at_or {E' : MachineState → Prop} {J : MachineState �
       ProverX64V3Clmul.Shim.StartProgram x program → SerialRun x program m1 y es → ∀ Sc, KitStops FewKit J (fun _ ↦ True) b.rt off Sc
         (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
         (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
-    Eventually (Host.step) (fun st ↦ SegJoinEndIn J C₀ b tb off S k ks ke (callMem tb M t) x st ∨ E' st ∧ RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ SegJoinEndIn J C₀ b tb off S k ks ke (callMem tb M t) x st ∨ E' st ∧ RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
   have run := prove_to_own (C₀ := C₀) hl hm hp hcd L hlk hxo B I hMx hρ (Sp := fun st ↦ AllocAbort st ∨ E' st) hstart
   refine (eventually_runsBy (R := AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) (fun _ h ↦ .inl h) run).bind fun st ⟨h, hr⟩ ↦ ?_
   rcases h with ⟨hpc, program, bl0, σ0, m0, bl, seg, A⟩ | h | h
   rotate_left
   · exact .done _ (.inl (.final h hr))
   · exact .done _ (h.elim (fun h ↦ .inl (.startup h hr)) fun h ↦ .inr ⟨h, hr⟩)
-  suffices h : Eventually (Host.step) (SegJoinEndIn J C₀ b tb off S k ks ke (callMem tb M t) x) st from h.mono fun _ ↦ .inl
+  suffices h : Eventually (step1 Host.exe) (SegJoinEndIn J C₀ b tb off S k ks ke (callMem tb M t) x) st from h.mono fun _ ↦ .inl
   obtain ⟨m, pc⟩ := st
   obtain rfl : pc = Kraken.label! executeOnceLabel := hpc
   have hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! executeOnceLabel⟩ := hr.mono fun _ h ↦ h.elim
@@ -161,7 +161,7 @@ theorem prove_to_segjoin_at {J : MachineState → Prop}
       ProverX64V3Clmul.Shim.StartProgram x program → SerialRun x program m1 y es → ∀ Sc, KitStops FewKit J (fun _ ↦ True) b.rt off Sc
         (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
         (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
-    Eventually (Host.step) (SegJoinEndIn J C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (SegJoinEndIn J C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_to_segjoin_at_or (E' := fun _ ↦ False) (C₀ := C₀) hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex hJ hJ').mono
     fun _ h ↦ h.resolve_right (·.1)
 

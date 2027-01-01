@@ -711,7 +711,7 @@ theorem topology_setup (hspec : TopologyInitSpec rt S tb) (hl : ImageLink I tb) 
 ready for each dispatch (`SetUp`), or comes to one of its named ends. -/
 theorem pool_setup (hspec : PoolInitSpec rt S tb off) (hl : ImageLink I tb) (hI : setupImage.Sub I) (σ : RtState)
     {T : Nat} (h2 : 2 ≤ T) (hT : T < 2 ^ 64) :
-    ∀ m, (ColdAt I rt σ tb off line m ∧ SetupStack I S σ tb line m ∧ TopologyAt T m.dmem) → Eventually (Host.step) (fun st ↦
+    ∀ m, (ColdAt I rt σ tb off line m ∧ SetupStack I S σ tb line m ∧ TopologyAt T m.dmem) → Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, SetUp I rt S σ σ' tb off line T p wp m st.data) ∨ PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st)
       ⟨m, Kraken.label! poolInitLabel⟩ := by
   rintro m ⟨h, hs, ht⟩

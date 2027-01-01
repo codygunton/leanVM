@@ -111,7 +111,7 @@ theorem blkE (hp : NativeRustcX64.Placed pe k) {i c : Nat} {S0 S' : SState} {x :
     (hx : exec (sl pe i c) S0 = some (S', x)) (hi : i + c ≤ 2700) (hc : 0 < c) (hnc : ∀ l, x ≠ .call l)
     (hwf : env.WF) (hm : Match env S0 st.data) (hpc : st.pc = Host.addrOf (k + i)) {R : MachineState → Prop}
     (cont : ∀ st', Match env S' st'.data → PcOk env x (Host.addrOf (k + (i + c))) st' →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hl := reach_code.2.2.2
   refine exec_at (sl_in hp (by omega) hc) hx hwf (fun l h => absurd h (hnc l)) hpc hm fun st' hm' hpc' => ?_
   rw [sl_len (by omega), Nat.add_assoc] at hpc'
@@ -169,7 +169,7 @@ theorem ptr_eval [Kraken.Labels] {m : MachineData} {b : BitVec 64} {n o : Nat} {
 /-- **The pad tail's frame words**: R14 the padding's length, RBX its slice. The pair at 2192 is `(RSP+240, RSP+1344)`,
 and its address goes to 320. -/
 theorem pad_frame (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k + 1038)) (hF : FrameOk st.data) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 1050) ∧ rspOf s.data = rspOf st.data ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1050) ∧ rspOf s.data = rspOf st.data ∧
       reg s.data .r14 = reg st.data .r14 ∧
       ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 1344#64) 8 (reg st.data .rbx).toNat ∧
       ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 1352#64) 8 65536 ∧
@@ -202,7 +202,7 @@ theorem pad_enter (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (
     (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 320#64) 8 (rspOf st.data + 2192#64).toNat)
     (hg : ProverAsm.Runtime.WordAt st.data.dmem (gotAddr "memset") 8 (Kraken.label! "memset").toBitVec.toNat)
     (hgn : NoWrap (gotAddr "memset") 8) (hga : Apart (rspOf st.data) 2208 (gotAddr "memset") 8) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 1186) ∧ s.data.dmem = st.data.dmem ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1186) ∧ s.data.dmem = st.data.dmem ∧
       s.data.df = st.data.df ∧ rspOf s.data = rspOf st.data ∧ reg s.data .rbx = reg st.data .rbx ∧
       reg s.data .r14 = rspOf st.data + 2192#64 ∧ reg s.data .r15 = 0#64 ∧
       reg s.data .rbp = (Kraken.label! "memset").toBitVec) st := by
@@ -246,7 +246,7 @@ theorem over_false [Kraken.Labels] {env : Env} {A : Sym} (h : over.eval env = tr
 theorem powers_args (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k + 166)) (hF : FrameOk st.data)
     (hbp : reg st.data .rbp = 2305843009213693951#64) (hcx : reg st.data .rcx = 9223372036854775808#64) :
     let n := (reg st.data .rsi).toNat
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 176) ∨ s.pc = Host.addrOf (k + 191) ∨
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 176) ∨ s.pc = Host.addrOf (k + 191) ∨
       s.pc = Host.addrOf (k + 186) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = st.data.df ∧ 0 < n ∧ n < 2 ^ 61 ∧
         (reg s.data .rdi).toNat = 8 * n ∧
         ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 160#64) 8 n) st := by
@@ -323,7 +323,7 @@ are data memory and apart. -/
 theorem copy_args (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k + 2624)) (hF : FrameOk st.data)
     {src : BitVec 64} (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 192#64) 8 src.toNat)
     (hm : Mapped st.data.dmem src 296) (hn : NoWrap src 296) (ha : Apart (rspOf st.data) 2208 src 296) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 2631) ∧ rspOf s.data = rspOf st.data ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2631) ∧ rspOf s.data = rspOf st.data ∧
       s.data.df = st.data.df ∧ reg s.data .rdi = rspOf st.data + 480#64 ∧ reg s.data .rsi = src ∧
       reg s.data .rdx = 296#64 ∧ Mapped s.data.dmem (rspOf st.data + 480#64) 296 ∧ Mapped s.data.dmem src 296 ∧
       NoWrap (rspOf st.data + 480#64) 296 ∧ Apart (rspOf st.data + 480#64) 296 src 296) st := by
@@ -356,7 +356,7 @@ theorem page_enter (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf 
     (hc : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 496#64) 8 c.toNat)
     (hg : ProverAsm.Runtime.WordAt st.data.dmem (gotAddr "free") 8 (Kraken.label! "free").toBitVec.toNat)
     (hgn : NoWrap (gotAddr "free") 8) (hga : Apart (rspOf st.data) 2208 (gotAddr "free") 8) :
-    Eventually (Host.step) (fun s => s.data.dmem = st.data.dmem ∧ rspOf s.data = rspOf st.data ∧
+    Eventually (step1 Host.exe) (fun s => s.data.dmem = st.data.dmem ∧ rspOf s.data = rspOf st.data ∧
       s.data.df = st.data.df ∧ (s.pc = Kraken.label! ".LCpuProveExecution_431" ∨
         s.pc = Host.addrOf (k + 2639) ∧ reg s.data .rbx = b ∧ reg s.data .r14 = c ∧ reg s.data .r15 = 0#64 ∧
           reg s.data .r12 = (Kraken.label! "free").toBitVec)) st := by
@@ -381,7 +381,7 @@ theorem page_enter (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf 
 theorem page_load (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k + 2639)) {p : BitVec 64}
     (hw : ProverAsm.Runtime.WordAt st.data.dmem (reg st.data .rbx + reg st.data .r15 * 8#64) 8 p.toNat)
     (hn : NoWrap (reg st.data .rbx + reg st.data .r15 * 8#64) 8) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 2642) ∧ s.data.dmem = st.data.dmem ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2642) ∧ s.data.dmem = st.data.dmem ∧
       s.data.df = st.data.df ∧ rspOf s.data = rspOf st.data ∧ reg s.data .rdi = p ∧
       reg s.data .rbx = reg st.data .rbx ∧ reg s.data .r14 = reg st.data .r14 ∧
       reg s.data .r12 = reg st.data .r12 ∧ reg s.data .r15 = reg st.data .r15 + 1#64) st := by

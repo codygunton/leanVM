@@ -44,7 +44,7 @@ theorem f_edgeL (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 
     {Q : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (cutG iA regsA wA bl retA buf labs) (FS rt σ0 m0 r0 fs bl Q c) g st)
     (hbuf : r0.buf = buf := by rfl) (hAl : LabsOk (cutG iA regsA wA bl retA buf labs) = true := by rfl) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 B (FS rt σ0 m0 r0 fs bl Q c) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 B (FS rt σ0 m0 r0 fs bl Q c) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩
   have hA1 := hA.reP (P' := GFacts rt σ0 m0 c { r0 with fs := fs } (blksAt bl g)) hA.p.1
@@ -56,7 +56,7 @@ theorem f_edgeL (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 
 /-- **`malloc(32)`'s null test**, from `vM` to `vB`: a null block stops at `handle_error`. -/
 theorem vM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 vM (FM rt σ0 m0 (rBK 0) [] [] 120 32 (fun _ => True) 12) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 vB
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 vB
       (FS rt σ0 m0 (rBK 0) [] [(120, 32)] (fun _ => True) 12) g' st') st :=
   f_blkL hp hpre hS wVM (.inl (by decide +kernel)) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl
     (by decide +kernel) rfl rfl (by decide +kernel) (by decide) (by decide +kernel) vM_edge vM_within hA rfl
@@ -66,7 +66,7 @@ theorem vM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 
 check and its `reserve` are not reached. -/
 theorem vB_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 vB (FS rt σ0 m0 (rBK 0) [] [(120, 32)] (fun _ => True) 12) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 (kH 0)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (kH 0)
       (FS rt σ0 m0 (rBK 0) [] [(120, 32)] (fun _ => True) 12) g' st') st :=
   f_edgeL hp hpre hS wVB (by decide +kernel) (by decide +kernel) (by decide) rfl rfl rfl vB_lim vB_edge vB_within
     vB_cov (all_of_eq vB_writes rfl) (by decide) hA (hAl := by decide +kernel)

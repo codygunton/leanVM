@@ -75,26 +75,26 @@ that the calls' relations admit. `Sh` is the leaf's stack. -/
 theorem randomState_of_cause {k Sh : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RandomRandomState.code k)
     (hleaf : ∀ σ, SpecOrStopIn (AtEntropyCause V e) (Kraken.label! ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.entryLabel) (fun m ↦ LeafPre rt Sh σ m ∧ PathMaskAt m.dmem) (LeafPost rt Sh σ))
     (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr") (hSh : Sh + 16 ≤ S) (hSt : St + 16 ≤ S) (hpre : RandomPre rt S SM tb σ m) (hmask : PathMaskAt m.dmem) :
-    Eventually (Host.step) (RandomEnd (AtEntropyCause V e) rt S SM tb σ m) ⟨m, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ :=
+    Eventually (step1 Host.exe) (RandomEnd (AtEntropyCause V e) rt S SM tb σ m) ⟨m, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ :=
   randomState_specIn (Pm := True) hp htls hplt (fun σ m hm ↦ hleaf σ m ⟨hm.1, hm.2 trivial⟩) hSt hSh σ m ⟨hpre, fun _ ↦ hmask⟩
 
 /-- **The same from the leaf's contract with its two sites only**, and with no premise on the image's bytes. -/
 theorem randomState_of_site {k Sh : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.RandomRandomState.code k) (hleaf : EntropyReturnsOrFails rt Sh)
     (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr") (hSh : Sh + 16 ≤ S) (hSt : St + 16 ≤ S) (hpre : RandomPre rt S SM tb σ m) :
-    Eventually (Host.step) (RandomEnd AtEntropyFailure rt S SM tb σ m) ⟨m, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ :=
+    Eventually (step1 Host.exe) (RandomEnd AtEntropyFailure rt S SM tb σ m) ⟨m, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ :=
   randomState_specIn (Pm := False) hp htls hplt (fun σ m hm ↦ hleaf σ m hm.1) hSt hSh σ m ⟨hpre, False.elim⟩
 
 /-- **One call of `RandomState::new`, from the library's contracts.** `S0` is what a function of the library may use of the stack; the leaf has 832 bytes of its own. -/
 theorem randomState_call (hp : RandomPlaced) (hL : HrkLibc R S0 e V) (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr") (h0 : S0 + 848 ≤ S) (hSt : St + 16 ≤ S)
     (hpre : RandomPre rt S SM tb σ m) (hmask : PathMaskAt m.dmem) :
-    Eventually (Host.step) (RandomEnd (AtEntropyCause V e) rt S SM tb σ m) ⟨m, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ := by
+    Eventually (step1 Host.exe) (RandomEnd (AtEntropyCause V e) rt S SM tb σ m) ⟨m, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ := by
   obtain ⟨⟨_, h1⟩, ⟨_, h2⟩, ⟨_, h3⟩, ⟨_, h4⟩, ⟨_, h5⟩, ⟨_, h6⟩, ⟨_, h7⟩⟩ := hp
   exact randomState_of_cause (Sh := 832 + S0) h1 (entropy_cause (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL) htls hplt (by omega) hSt hpre hmask
 
 /-- **The same with the two sites only**, from an entry whose image bytes are not known. -/
 theorem randomState_call_site (hp : RandomPlaced) (hL : HrkLibc R S0 e V) (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr") (h0 : S0 + 848 ≤ S) (hSt : St + 16 ≤ S)
     (hpre : RandomPre rt S SM tb σ m) :
-    Eventually (Host.step) (RandomEnd AtEntropyFailure rt S SM tb σ m) ⟨m, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ := by
+    Eventually (step1 Host.exe) (RandomEnd AtEntropyFailure rt S SM tb σ m) ⟨m, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ := by
   obtain ⟨⟨_, h1⟩, ⟨_, h2⟩, ⟨_, h3⟩, ⟨_, h4⟩, ⟨_, h5⟩, ⟨_, h6⟩, ⟨_, h7⟩⟩ := hp
   exact randomState_of_site (Sh := 832 + S0) h1 (entropy_returnsOrFails (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL) htls hplt (by omega) hSt hpre
 

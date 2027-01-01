@@ -39,7 +39,7 @@ def CallsBy (tc tr : MachineState → (MachineState → Prop) → Prop) (e a : I
     Eventually tr (fun q ↦ (q.pc = retOf s.data ∧ rspOf q.data = rspOf s.data + 8#64 ∧ P q) ∨ T q) s
 
 /-- `CallsBy` for the machine's steps. -/
-abbrev CallsIn (tr : MachineState → (MachineState → Prop) → Prop) (e a : Int64) (Stp : MachineState → Prop) : Prop := CallsBy (Host.step) tr e a Stp
+abbrev CallsIn (tr : MachineState → (MachineState → Prop) → Prop) (e a : Int64) (Stp : MachineState → Prop) : Prop := CallsBy (step1 Host.exe) tr e a Stp
 
 /-- **A callee's contract by steps of `tc`**: from its entry `e` with `P`, the call returns with `Q`, or ends in `Stp`. -/
 def ReturnsBy (tc : MachineState → (MachineState → Prop) → Prop) (Stp : MachineState → Prop) (e : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
@@ -51,7 +51,7 @@ public section
 
 variable [Host] {tc tr : MachineState → (MachineState → Prop) → Prop} {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} {A : Cut2} {e a : Int64} {Stp : MachineState → Prop}
 
-theorem walks_exe {C : Env → Prop} (hp : Placed code k) : WalksAt (Host.step) C code k jt cuts A := fun _ _ st _ hw hwf hret hpc hm ↦ by
+theorem walks_exe {C : Env → Prop} (hp : Placed code k) : WalksAt (step1 Host.exe) C code k jt cuts A := fun _ _ st _ hw hwf hret hpc hm ↦ by
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = _ := hpc
   exact run_reaches hp hw hwf hret hm
@@ -60,7 +60,7 @@ theorem walks_exe {C : Env → Prop} (hp : Placed code k) : WalksAt (Host.step) 
 theorem WalksAt.imp {tr' : MachineState → (MachineState → Prop) → Prop} {C : Env → Prop} (h : WalksAt tr C code k jt cuts A) (hi : ∀ s P, tr s P → tr' s P) : WalksAt tr' C code k jt cuts A :=
   fun _ _ _ hc hw hwf hret hpc hm ↦ (h hc hw hwf hret hpc hm).of_imp hi
 
-theorem callsIn_exe : CallsIn (Host.step) e a Stp := fun _ _ _ _ _ _ h ↦ h
+theorem callsIn_exe : CallsIn (step1 Host.exe) e a Stp := fun _ _ _ _ _ _ h ↦ h
 
 omit [Host] in
 /-- A contract with stops, at the calls with return address `a`. -/

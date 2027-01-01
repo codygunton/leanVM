@@ -51,7 +51,7 @@ theorem lanes_step (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
     (c1 : lf.conds.contains (eqR, false) = true) (c2 : lf.conds.contains (eqE, false) = true) (c3 : lf.conds.contains
     (pastR, false) = true)
     (hl : lf.Holds (c1790.envAt cd g st.data) cd st1) :
-    Eventually (Host.step) (fun st2 ↦ (∃ g', AtT cd m0 c1829
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtT cd m0 c1829
         (PL cold rt S σ0 T pool wp cell sc a cd tb m0) g' st2) ∨
         Stp st2) st1 := by
   obtain rfl := Option.some.inj ht

@@ -158,9 +158,9 @@ structure AtPt (C : Cx k rt S Sf σ hm y m0 mp) (st : MachineState) : Prop where
 
 /-- **Page `i`'s body** (`b2`, `b3`): the page freed; the next page's body, or `b4`. -/
 theorem Cx.page_step {i : Nat} {st : MachineState} (L : PL C i st) {R : MachineState → Prop}
-    (next : ∀ st', PL C (i + 1) st' → Eventually (Host.step) R st')
-    (done : ∀ st', AtPt C st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (next : ∀ st', PL C (i + 1) st' → Eventually (step1 Host.exe) R st')
+    (done : ∀ st', AtPt C st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hn : 0 < y.pages := by have := L.lt; omega
   obtain ⟨hblk, hptm, hptn⟩ := C.ptBlk hn
   obtain ⟨-, -, -, hle, hpg⟩ := C.ptHdr
@@ -244,8 +244,8 @@ theorem Cx.page_step {i : Nat} {st : MachineState} (L : PL C i st) {R : MachineS
 
 /-- **The pages**, from page `i`'s body to `b4`. -/
 theorem Cx.pages : ∀ fuel i (st : MachineState), y.pages - i = fuel → PL C i st →
-    ∀ {R : MachineState → Prop}, (∀ st', AtPt C st' → Eventually (Host.step) R st') →
-      Eventually (Host.step) R st := by
+    ∀ {R : MachineState → Prop}, (∀ st', AtPt C st' → Eventually (step1 Host.exe) R st') →
+      Eventually (step1 Host.exe) R st := by
   intro fuel
   induction fuel with
   | zero => intro i st h L; have := L.lt; omega

@@ -82,17 +82,17 @@ theorem publication_exact_plain
     (hld : ExecLoaded (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m tb off) {y : WalkState GPow} {es : List Emit} (hcomp : Completed x program y es)
     -- **The condition on the program and the input**: the serial run covers a cell after each state at a marked `pc`.
     (hg : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow}, SerialRun x program m1 y es → GrowsAfterMarks (onePlan program) (m1, run0 (onePlan program), #[]) y) :
-    Eventually (Host.step) (fun out ↦ ColdStop out ∨ ∃ ebl kbl, PublishedWords kp b.rt σ x bl m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl out ∧
-        ((publishedRun program y es).unconstrainedReads = [] → Eventually (Host.step) (fun layout ↦ ∃ σL,
+    Eventually (step1 Host.exe) (fun out ↦ ColdStop out ∨ ∃ ebl kbl, PublishedWords kp b.rt σ x bl m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl out ∧
+        ((publishedRun program y es).unconstrainedReads = [] → Eventually (step1 Host.exe) (fun layout ↦ ∃ σL,
           LayoutWords ke (execStack b) b.rt σ x program m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl σL layout ∧
-          Eventually (Host.step) (fun next ↦ BuildWords ke (execStack b) b.rt σ tb off x program bl m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl σL layout next ∨
+          Eventually (step1 Host.exe) (fun next ↦ BuildWords ke (execStack b) b.rt σ tb off x program bl m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl σL layout next ∨
             (next.pc = Host.addrOf (ke + 112) ∧ LayoutOfFragErr b.rt (execStack b + 8) σL proveLayoutOfLoc layout.data next.data) ∨ AtStop next) layout) out))
       ⟨m, Kraken.label! cpuProveLabel⟩ := by
   obtain ⟨_, hser⟩ := hcomp.serial
   have b1 := B.build
   have b2 := B.once
   have hrate : (reg m .r9).toNat = x.rho := A.pre.2.2.2.2.2.2.2.2.2.1
-  have K : LegStepsBy (Host.step) (fun _ ↦ Host.step) kp ke m (Host.step) (Host.step) (fun _ ↦ Host.step) ColdStop fun _ ↦ AllocAbort :=
+  have K : LegStepsBy (step1 Host.exe) (fun _ ↦ step1 Host.exe) kp ke m (step1 Host.exe) (step1 Host.exe) (fun _ ↦ step1 Host.exe) ColdStop fun _ ↦ AllocAbort :=
     legSteps_of hkp hke (hrate ▸ hρ) (fun _ _ h ↦ h.2) (fun _ _ h ↦ h.2) (fun _ _ h ↦ h.2) (fun _ _ ↦ id) (fun _ _ ↦ id) fun _ _ ↦ id
   have hc := callees_plain (Block := Unit) hf hl hm hke L E B hge h1 h2 h3 hv hρ A hap hld hcomp
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl

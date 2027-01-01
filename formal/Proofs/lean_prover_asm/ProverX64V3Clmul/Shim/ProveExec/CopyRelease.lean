@@ -54,7 +54,7 @@ theorem copy_release (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.a
     (hnd : ps ≠ [] → ((b, cap) :: ps.map fun p => (p, N)).Nodup)
     (hin : ps ≠ [] → ∀ x ∈ (b, cap) :: ps.map fun p => (p, N),
       x ∈ σ.live ∧ ∀ q, InRange x.1 x.2 q → ¬ scratchRet st.data (S + 8) q ∧ ¬ InRange (rspOf st.data) 2208 q) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 2645) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧ reg s.data .rbx = b ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2645) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧ reg s.data .rbx = b ∧
       BytesAt s.data.dmem (rspOf st.data + 480#64) (NativeRustcX64.bytesOf st.data.dmem src 296) ∧ FrameOk s.data ∧
       (∀ o, 8 ≤ o → o < 2208 → (o < 448 ∨ 456 ≤ o ∧ o < 480 ∨ 776 ≤ o) →
         s.data.dmem.get? (rspOf st.data + BitVec.ofNat 64 o) = st.data.dmem.get? (rspOf st.data + BitVec.ofNat 64 o)) ∧

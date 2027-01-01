@@ -238,7 +238,7 @@ theorem e1827_1835 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 theorem step_c1817 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1817 (BaseB rt S σ0 m0 a c1817 Q1817) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => ∃ g,
+    Eventually (step1 Host.exe) (fun st => ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1827 (BaseB rt S σ0 m0 a c1827 Q1827) g st (rtRel σ0.own)) st := by
   have hw := w1817_ok
   rw [w1817] at hw
@@ -252,7 +252,7 @@ theorem step_c1817 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 theorem step_c1827 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1827 (BaseB rt S σ0 m0 a c1827 Q1827) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => ∃ g,
+    Eventually (step1 Host.exe) (fun st => ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1823 (BaseB rt S σ0 m0 a c1823 Q1823) g st (rtRel σ0.own) ∨
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1835 (BaseB rt S σ0 m0 a c1835 Q1835) g st (rtRel σ0.own)) st := by
   have hw := w1827_ok
@@ -269,7 +269,7 @@ theorem step_c1827 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 theorem step_c1823 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1823 (BaseB rt S σ0 m0 a c1823 Q1823) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => ∃ g,
+    Eventually (step1 Host.exe) (fun st => ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c3965 (BaseB rt S σ0 m0 a c3965 Q3965) g st (rtRel σ0.own) ∨
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1827 (BaseB rt S σ0 m0 a c1827 Q1827) g st (rtRel σ0.own)) st := by
   have hw := w1823_ok

@@ -29,7 +29,7 @@ def C102Scalar [Host] : Prop :=
     (m.zmms.get512 .mm1).lane 64 1 = a.c1 →
     reg m .r8 = a.c2 → reg m .r9 = b.c0 → reg m .r10 = b.c1 → reg m .r11 = b.c2 →
     (m.zmms.get512 .mm0).lane 128 0 = ProverAsm.FieldE.gSpill →
-    Eventually (Host.step) (fun s =>
+    Eventually (step1 Host.exe) (fun s =>
       s.pc = Host.addrOf (k + 69) ∧ s.data.dmem = m.dmem ∧
       (ProverAsm.FieldE.F192.mk ((s.data.zmms.get512 .mm1).lane 64 0)
         ((s.data.zmms.get512 .mm1).lane 64 1) (reg s.data .r8)).toE = a.toE * b.toE)
@@ -47,7 +47,7 @@ def C102BaseScale [Host] : Prop :=
     (m.zmms.get512 .mm0).lane 64 0 = a.c2 → (m.zmms.get512 .mm0).lane 64 1 = 0 →
     (m.zmms.get512 .mm2).lane 64 0 = b → (m.zmms.get512 .mm2).lane 64 1 = 0 →
     (m.zmms.get512 .mm1).lane 128 0 = ProverAsm.FieldE.gSpill →
-    Eventually (Host.step) (fun s =>
+    Eventually (step1 Host.exe) (fun s =>
       s.pc = Host.addrOf (k + 224) ∧ s.data.dmem = m.dmem ∧
       (ProverAsm.FieldE.F192.mk (reg s.data .r9)
         ((s.data.zmms.get512 .mm3).lane 64 1) (reg s.data .r13)).toE =

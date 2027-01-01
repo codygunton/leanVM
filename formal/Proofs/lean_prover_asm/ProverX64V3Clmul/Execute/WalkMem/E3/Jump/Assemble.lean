@@ -35,7 +35,7 @@ def TakenOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L oc od of m0 (st : MachineState),
     c.K = K → c.rt = rt → c.S = S → OpPre c s0 L (.jump oc od of) m0 →
     st.pc = Host.addrOf (k + 4053) → AtJump c s0 L m0 oc od of st.data →
-    Eventually (Host.step) (OpPost c k s0 L (.jump oc od of) m0) st
+    Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st
 
 /-- **The jump's obligation**, from `ExecError::new`'s and `GPow::log_miss`'s contracts. -/
 theorem takenOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hS : ExecErrorNewAllocSpec rt S)

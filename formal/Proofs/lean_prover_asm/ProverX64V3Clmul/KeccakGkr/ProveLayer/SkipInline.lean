@@ -198,7 +198,7 @@ theorem skip_dispatch {k Si Sd Sw : Nat} (hp : Placed ProverProveLayer.code k)
     (hh : AtHeadK skipK k c σc lines n st) (hn64 : n < 2 ^ 64)
     (hs : SkipSite skipK c E M WitInv WitFp Keep σc lines n st.data)
     (hrun : Closure1Run c.rt Si c.X.tbs c.X.off E M vt WitInv WitFp Keep fun _ _ ↦ True) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (∃ σ' lines', AtDoneK skipK k c σc lines (InRange E.slots (128 * M.T))
         (SkipVal c.rt E M Si n c.X.w0) st.data σ' lines' st') ∨
       AtDrain skipK k c n Sd st.data st') st := by

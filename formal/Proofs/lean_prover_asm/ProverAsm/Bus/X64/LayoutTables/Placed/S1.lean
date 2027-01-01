@@ -226,7 +226,7 @@ theorem entry_edge (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S
 
 /-- **From the entry to the loop's head.** -/
 theorem entry_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S) :
-    Eventually (Host.step) (fun st => ∃ g, AtP k S σ0 tb m0 cL
+    Eventually (step1 Host.exe) (fun st => ∃ g, AtP k S σ0 tb m0 cL
       (fun g d => Held rt (σT σ0 tb) m0 384 (GL 0) (rP [(40, fb)]) [] g d ∧ XR m0 True 40 d) g st)
       ⟨m0, Host.addrOf k⟩ :=
   At2.walk hp (entry_at (k := k) h (ctx h hS)) (cuts := cuts) (jt := jt) wE ⟨trivial, trivial⟩
@@ -245,7 +245,7 @@ body. -/
 theorem l_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S) {c : Nat}
     (hc : c ≤ 8) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 cL (HL rt σ0 place fb tb m0 c) g st) :
-    Eventually (Host.step) (fun st' => Done Stp rt S σ0 place fb tb m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 place fb tb m0 st' ∨
       (c < 8 ∧ ∃ g', AtP k S σ0 tb m0 cL (HL rt σ0 place fb tb m0 (c + 1)) g' st') ∨
       (c < 8 ∧ kOf m0 < 2 * placedCellsRs (2 * c) ∧ ∃ g', AtP k S σ0 tb m0 cB
         (fun g d => Held rt (σT σ0 tb) m0 384 (GL c) (rP [(40, accF place fb (kOf m0) c)]) [] g d ∧
@@ -299,7 +299,7 @@ theorem b_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 384 �
     {st : MachineState}
     (hA : AtP k S σ0 tb m0 cB (fun g d => Held rt (σT σ0 tb) m0 384 (GL c) (rP [(40, F)]) [] g d ∧
       XR m0 True 40 d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtP k S σ0 tb m0 cM1
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtP k S σ0 tb m0 cM1
       (fun g d => HMal rt (σT σ0 tb) m0 384 (GB place c) (rP [(72, F)]) [] 50 16 g d ∧ XR m0 True 72 d) g' st')
       st := by
   have h22 : g 22 = BitVec.ofNat 64 c := hA.p.1.2.1
@@ -319,7 +319,7 @@ theorem m1_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb m
     {F : FormRs} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 cM1 (fun g d => HMal rt (σT σ0 tb) m0 384 (GB place c) (rP [(72, F)]) [] 50 16 g d ∧
       XR m0 True 72 d) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cN1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cN1
       (fun g d => Held rt (σT σ0 tb) m0 384 (GB place c) (rP [(72, F)]) [(g 50, 16)] g d ∧ XR m0 True 72 d) g' st')
       st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wM1 ⟨rfl, trivial, trivial⟩
@@ -337,7 +337,7 @@ theorem n1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 384 �
     (h : KeccakPlacedPre rt S σ0 place fb tb m0) {c : Nat} {F : FormRs} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 cN1 (fun g d => Held rt (σT σ0 tb) m0 384 (GB place c) (rP [(72, F)]) [(g 50, 16)] g d ∧
       XR m0 True 72 d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtP k S σ0 tb m0 cM2
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtP k S σ0 tb m0 cM2
       (fun g d => HMal rt (σT σ0 tb) m0 384 (GK place (kOf m0) c) (rP [(72, F)]) [(g 50, 16)] 51 544 g d ∧
         XR m0 True 72 d) g' st') st := by
   have hk := k_lt h
@@ -374,7 +374,7 @@ theorem m2_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb m
     {F : FormRs} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 cM2 (fun g d => HMal rt (σT σ0 tb) m0 384 (GK place (kOf m0) c) (rP [(72, F)])
       [(g 50, 16)] 51 544 g d ∧ XR m0 True 72 d) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cN2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cN2
       (fun g d => Held rt (σT σ0 tb) m0 384 (GK place (kOf m0) c) (rP [(72, F)]) [(g 50, 16), (g 51, 544)] g d ∧
         XR m0 True 72 d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wM2 ⟨rfl, trivial, trivial⟩
@@ -396,7 +396,7 @@ theorem n2_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb m
     {F : FormRs} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 cN2 (fun g d => Held rt (σT σ0 tb) m0 384 (GK place (kOf m0) c) (rP [(72, F)])
       [(g 50, 16), (g 51, 544)] g d ∧ XR m0 True 72 d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtP k S σ0 tb m0 cP1
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtP k S σ0 tb m0 cP1
       (fun g d => Held rt (σT σ0 tb) m0 384 (GB place c)
         (rP [(72, F), (136, prod (place.getD c 0) (keccakOutRs + kOf m0) 0)]) [] g d ∧ XR m0 True 72 d) g' st') st := by
   have hk := k_lt h
@@ -427,7 +427,7 @@ theorem p1_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sr) (hSr : formAdd
     (hA : AtP k S σ0 tb m0 cP1 (fun g d => Held rt (σT σ0 tb) m0 384 (GB place c)
       (rP [(72, accF place fb (kOf m0) c), (136, prod (place.getD c 0) (keccakOutRs + kOf m0) 0)]) [] g d ∧
         XR m0 True 72 d) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cA1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cA1
       (fun g d => Held rt (σT σ0 tb) m0 384 (GB place c) (rP [(40, sum1 place fb (kOf m0) c)]) [] g d ∧
         XR m0 True 40 d) g' st') st := by
   have hS : 384 ≤ S := by unfold formAddStack at hSr; omega

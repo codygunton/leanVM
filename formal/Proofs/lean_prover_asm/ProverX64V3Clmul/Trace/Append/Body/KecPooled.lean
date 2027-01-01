@@ -29,7 +29,7 @@ theorem kec_open (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (h
     (wf : PoolWayFreeNew rt C m σ l st.data.dmem) (hown : ∀ q, low C.F S q → ¬ σ.own q)
     (hn : WordAt st.data.dmem (slot C.F 128) 8 n) (hpc : st.pc = Host.addrOf (K0 + b701Offset)) (hsp : reg st.data .rsp = C.F)
     (hdf : st.data.df = false) :
-    Eventually (Host.step) (fun o ↦ ∃ mL, kecSite.At K0 rt S C m σ l st mL n o) st :=
+    Eventually (step1 Host.exe) (fun o ↦ ∃ mL, kecSite.At K0 rt S C m σ l st mL n o) st :=
   PSite.open_run kecSite_ok kecSite_code hcode h hT wf (fun h8 ↦ absurd h8 List.not_mem_nil) hown hn hpc hsp hdf
 
 /-- **The `KECCAK` table's `Opening`** at the contract's view of `drain`'s call, whose wait ends at `.LRowSetAppend_592` (block 713). -/
@@ -45,7 +45,7 @@ theorem kec_opening (h : AppendCallSite rt S Sw Sd C m) (hcode : Placed code K0)
 /-- **The `KECCAK` table's release** (x86-64): from the wait's end with the bytes it tests known (`XVals`), to `.LRowSetAppend_634`
 with its writes. -/
 theorem kec_relSel (hcode : Placed code K0) {p F : BitVec 64} (ho : kecSite.Out K0 p F st) (hv : XVals p st.data.dmem) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Kraken.label! ".LRowSetAppend_634" ∧ XRelL .r12 p F st.data.dmem st'.data) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! ".LRowSetAppend_634" ∧ XRelL .r12 p F st.data.dmem st'.data) st := by
   obtain ⟨lv, hw, hc⟩ := kecRelCode
   have hrbx : reg st.data .rbx = p + BitVec.ofNat 64 536 := ho.fr
   refine rel_run (krelSeg_at.placed hcode) hw hc ho.mem ho.df hv
@@ -71,7 +71,7 @@ theorem kec_release (h : AppendCallSite rt S Sw Sd C m) (hcode : Placed code K0)
     (hI : Quiet.Inv (kecSite.waitCtx C.p (kecSite.view K0 C Sd o.data)) (K0 + b708Offset) kecSite.waitTable st)
     (hE : ∃ σ' lines', DrainEnd Sd C.T job 0 eff (LateFree σ1 C.wp C.T C.tbs) rt σ1 C.tbs C.off lines (kecSite.view K0 C Sd o.data)
       { kecSite.view K0 C Sd o.data with dmem := st.data.dmem } σ' lines') :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Kraken.label! ".LRowSetAppend_634" ∧ XRelL .r12 C.p C.F st.data.dmem st'.data) st := by
   obtain ⟨-, -, -, hrsp, hrdi, hpr, hfr, -, -⟩ := ho.entry (Sd := Sd) kecSite_ok
   obtain ⟨hout, hv⟩ := PSite.dispatch_out kecSite_ok h ho.two hcode hrsp hrdi hpr hfr (ho.view_guard (Sd := Sd) kecSite_ok h)

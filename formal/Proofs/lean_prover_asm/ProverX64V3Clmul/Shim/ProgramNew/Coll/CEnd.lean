@@ -34,7 +34,7 @@ variable [Host] {rt : Runtime} {S Sc : Nat} {r : Run} {cj : Nat} {t : PNode} {hh
 /-- **The path's node** `j`: below the root its `free` (`zl`), at the root the root's (`zc`). -/
 theorem z_step (hr : r.Ok rt S) (hS : fsz ≤ S) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S z (PZ rt r cj t hh D j) g st) :
-    Eventually (Host.step) (fun st' => (∃ g', r.At S zl (PZl rt r cj t hh D j) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' => (∃ g', r.At S zl (PZl rt r cj t hh D j) g' st') ∨
       (∃ g', r.At S zc (PZc rt r cj t hh D j) g' st')) st := by
   obtain ⟨live, hcs, hj, h75, h106⟩ := hA.p
   have h11 : (z.regions g)[11]? = some ((BTree.stepAt progGeom t t.count j).addr, 368) := by
@@ -76,7 +76,7 @@ theorem z_step (hr : r.Ok rt S) (hS : fsz ≤ S) {j : Nat} {g : Nat → BitVec 6
 /-- **A path's node's `free`** below the root. -/
 theorem zl_step (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S) {j : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S zl (PZl rt r cj t hh D j) g st) :
-    Eventually (Host.step) (fun st' => r.At S za (PZa rt r cj t hh D j) g st') st := by
+    Eventually (step1 Host.exe) (fun st' => r.At S za (PZa rt r cj t hh D j) g st') st := by
   obtain ⟨live, hcs, hj1, h89, h88, h106⟩ := hA.p
   have hj0 : j < (BTree.path progGeom t t.count).length := by omega
   have hL0 := p_live hcs (j := j) rfl le_rfl hj0
@@ -102,7 +102,7 @@ theorem zl_step (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S)
 /-- **After a path's node's `free`**: the parent, below the root or the root. -/
 theorem za_step (hr : r.Ok rt S) (hS : fsz ≤ S) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S za (PZa rt r cj t hh D j) g st) :
-    Eventually (Host.step) (fun st' => (∃ g', r.At S zl (PZl rt r cj t hh D (j + 1)) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' => (∃ g', r.At S zl (PZl rt r cj t hh D (j + 1)) g' st') ∨
       (∃ g', r.At S zc (PZc rt r cj t hh D (j + 1)) g' st')) st := by
   obtain ⟨live, hcs, hj1, h88, h106⟩ := hA.p
   have h11 : (za.regions g)[11]? = some ((BTree.stepAt progGeom t t.count (j + 1)).addr, 368) := by
@@ -169,7 +169,7 @@ theorem vecG_of_cs {live : List HeapBlock} {g : Nat → BitVec 64} {d : MachineD
 /-- **The root's `free`**: the map freed, the `Vec` of its entries. -/
 theorem zc_step (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S) {j : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S zc (PZc rt r cj t hh D j) g st) :
-    Eventually (Host.step) (fun st' => r.At S zf0 (PZf0 rt r cj) g st') st := by
+    Eventually (step1 Host.exe) (fun st' => r.At S zf0 (PZf0 rt r cj) g st') st := by
   obtain ⟨live, hcs, hj1, h89, h106⟩ := hA.p
   have hj0 : j < (BTree.path progGeom t t.count).length := by omega
   have hL0 := p_live hcs (j := j) rfl le_rfl hj0
@@ -189,7 +189,7 @@ theorem zc_step (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S)
 theorem zl_run (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S) :
     ∀ m j g st, (BTree.path progGeom t t.count).length - j = m →
       r.At S zl (PZl rt r cj t hh D j) g st →
-      Eventually (Host.step) (fun st' => ∃ g', r.At S zf0 (PZf0 rt r cj) g' st') st := by
+      Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S zf0 (PZf0 rt r cj) g' st') st := by
   have hS : fsz ≤ S := by omega
   intro m
   induction m using Nat.strong_induction_on with
@@ -205,7 +205,7 @@ theorem zl_run (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S) 
 /-- **From the path's leaf, the map freed.** -/
 theorem z_run (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S z (PZ rt r cj t hh D 0) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', r.At S zf0 (PZf0 rt r cj) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S zf0 (PZf0 rt r cj) g' st') st := by
   have hS : fsz ≤ S := by omega
   refine Eventually.bind (z_step hr hS hA) fun st1 h1 => ?_
   rcases h1 with ⟨g1, hA1⟩ | ⟨g1, hA1⟩
@@ -227,7 +227,7 @@ theorem pZ_of {live : List HeapBlock} {g : Nat → BitVec 64} {d : MachineData}
 /-- **The empty map's descent, a step at a time.** -/
 theorem zd_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S zd (PZd rt r cj) g st) :
-    Eventually (Host.step) (fun st' => (∃ g', r.At S zd (PZd rt r cj) g' st' ∧
+    Eventually (step1 Host.exe) (fun st' => (∃ g', r.At S zd (PZd rt r cj) g' st' ∧
       (g' 82).toNat - (g' 83).toNat < (g 82).toNat - (g 83).toNat) ∨
       (∃ g' t hh D, r.At S z (PZ rt r cj t hh D 0) g' st') ∨
       (∃ g', r.At S (zx 0) (PZx rt r cj 0) g' st')) st := by
@@ -311,7 +311,7 @@ theorem zx_walk : ∀ j < 7, ∃ Sy, run code jt cuts (zx j).i (zx j).S = some [
 /-- **The empty map's descent by eight, a load in the middle.** -/
 theorem zx_mid (hr : r.Ok rt S) (hS : fsz ≤ S) {j : Nat} (hj : j < 7) {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S (zx j) (PZx rt r cj j) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', r.At S (zx (j + 1)) (PZx rt r cj (j + 1)) g' st' ∧
+    Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S (zx (j + 1)) (PZx rt r cj (j + 1)) g' st' ∧
       g' 82 = g 82) st := by
   obtain ⟨Sy, hw, hok, hww, hbA⟩ := zx_walk j hj
   obtain ⟨t, hh, D, live, hcs, hc0, hdv, h8, hND, h106⟩ := hA.p
@@ -341,7 +341,7 @@ theorem zx_mid (hr : r.Ok rt S) (hS : fsz ≤ S) {j : Nat} (hj : j < 7) {g : Nat
 /-- **The empty map's descent by eight, its last load.** -/
 theorem zx7_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S (zx 7) (PZx rt r cj 7) g st) :
-    Eventually (Host.step) (fun st' => (∃ g', r.At S (zx 0) (PZx rt r cj 0) g' st' ∧
+    Eventually (step1 Host.exe) (fun st' => (∃ g', r.At S (zx 0) (PZx rt r cj 0) g' st' ∧
       (g' 82).toNat < (g 82).toNat) ∨ (∃ g' t hh D, r.At S z (PZ rt r cj t hh D 0) g' st')) st := by
   obtain ⟨t, hh, D, live, hcs, hc0, hdv, h8, hND, h106⟩ := hA.p
   have hrr : (g 82).toNat - 7 = ((g 82).toNat - 8) + 1 := by omega
@@ -380,13 +380,13 @@ theorem zx7_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st :
 /-- **The empty map's descent by eight, to the path's leaf.** -/
 theorem zx_run (hr : r.Ok rt S) (hS : fsz ≤ S) : ∀ n, ∀ g st, (g 82).toNat = n →
     r.At S (zx 0) (PZx rt r cj 0) g st →
-    Eventually (Host.step) (fun st' => ∃ g' t hh D, r.At S z (PZ rt r cj t hh D 0) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g' t hh D, r.At S z (PZ rt r cj t hh D 0) g' st') st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
     intro g st hn hA
     have key : ∀ m j, j + m = 7 → ∀ g1 st1, r.At S (zx j) (PZx rt r cj j) g1 st1 → g1 82 = g 82 →
-        Eventually (Host.step) (fun st' => ∃ g' t hh D, r.At S z (PZ rt r cj t hh D 0) g' st')
+        Eventually (step1 Host.exe) (fun st' => ∃ g' t hh D, r.At S z (PZ rt r cj t hh D 0) g' st')
           st1 := by
       intro m
       induction m with
@@ -406,7 +406,7 @@ theorem zx_run (hr : r.Ok rt S) (hS : fsz ≤ S) : ∀ n, ∀ g st, (g 82).toNat
 /-- **The empty map's descent a step at a time, to the path's leaf.** -/
 theorem zd_run (hr : r.Ok rt S) (hS : fsz ≤ S) : ∀ m, ∀ g st, (g 82).toNat - (g 83).toNat = m →
     r.At S zd (PZd rt r cj) g st →
-    Eventually (Host.step) (fun st' => ∃ g' t hh D, r.At S z (PZ rt r cj t hh D 0) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g' t hh D, r.At S z (PZ rt r cj t hh D 0) g' st') st := by
   intro m
   induction m using Nat.strong_induction_on with
   | _ m ih =>

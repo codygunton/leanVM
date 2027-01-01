@@ -28,8 +28,8 @@ theorem claim_extend (hp : Placed code k) (h : VerifyLayerPre a s c m)
     (hkeep : FrSame m d₀.dmem d.dmem 112 3808) {R : MachineState → Prop}
     (cont : ∀ d', TailOutputs m a ch pt lp t beta s6 d' → OkAl d' true →
       NativeRustcVm.KeccakGkr.ClaimAt d'.dmem (cA m) (newClaim ch pt lp t beta) →
-      Eventually (Host.step) R ⟨d', Host.addrOf (k + b77Offset)⟩) :
-    Eventually (Host.step) R ⟨d, Host.addrOf (k + b76Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b77Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b76Offset)⟩ := by
   have g := geo_of h
   let E := envB m d [(cA m, 1144)] (fun _ ↦ 0) (Host.addrOf (k + b76Offset + b76.length)).toBitVec
   have hok := areas_ok (pre_areas h) (r := ⟨cA m, NativeRustcVm.KeccakGkr.claimBytes⟩) (.inl (by simp))

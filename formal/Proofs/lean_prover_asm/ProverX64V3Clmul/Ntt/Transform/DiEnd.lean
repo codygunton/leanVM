@@ -205,7 +205,7 @@ theorem Call.DeepSet.inline (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
     (hsink : SinkSpec c.rt Ss c.a.sink c.j c.J c.H) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
     (h1 : Ss + 160 ≤ S) (h2 : c.rt.budget + 288 ≤ S) (h3 : c.rt.budget + N0 + 208 ≤ S) (hS : S + 1384 ≤ c.S)
     {st0 : MachineState} (h : c.DeepSet it ls σ st0.data) (hpc : st0.pc = Host.addrOf (k + 1149)) :
-    Eventually (Host.step) (fun st => AtStop st ∨ st.pc = Host.addrOf (k + 1156) ∧ reg st.data .rbx = it ∧
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ st.pc = Host.addrOf (k + 1156) ∧ reg st.data .rbx = it ∧
       ∃ bs ls' σ', c.EndAt it true bs ls' σ' st.data) st0 := by
   have S0 : SinkStart (c.sinkPart Ss) c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0 := .of_pre hP
   have hB : c.fbase.toNat + 632 ≤ 2 ^ 64 := hp.fr_nw

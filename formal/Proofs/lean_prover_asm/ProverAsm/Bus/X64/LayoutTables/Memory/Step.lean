@@ -95,7 +95,7 @@ theorem a_mal (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F �
     (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
     (hpad : ∀ d2, padF (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) = padF g)
     {Q : (Nat → BitVec 64) → Prop} (hP : ∀ d2, P g → Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 => ∃ g', AtF k F S σ0 m0 B (fun g' d => HMal rt σ0 m0 F Q r (padF g') j sz g' d) g' st2) st1 := by
   have hF := Held.leaf hC hA hA.p hstd (hbl _ fun _ h => h) hm (callOk2_within hok) hwo hun hrec
   exact held_malloc hmal hC hSr hBl hBal hA hstd hm hpc hF
@@ -245,7 +245,7 @@ theorem a_col (hcol : ColTo Stp rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F �
     (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true) (hrec : RecsIn F r)
     (hrecK : ∀ q ∈ r.recs, q.1 + q.2 ≤ o ∨ o + 24 ≤ q.1)
     (hg : ∀ d2, gC [] [] [] (A.envAt k g st.data) d2 = g := by exact fun _ => rfl) :
-    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B
       (Held rt σ0 m0 F P { r with fs := r.fs ++ [(o, col c e)] } []) g' st2) st1 := by
   have hw := callOk2_within hok
   have hF' := Held.leaf hC hA hA.p hstd (hbl _) hm hw hwo hun hrec

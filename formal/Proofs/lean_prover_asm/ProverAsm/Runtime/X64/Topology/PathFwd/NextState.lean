@@ -187,7 +187,7 @@ theorem nwalk (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (
     {R : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ E st', EnvOf E st.data (regsOf 32 m0 (Os m0) Rs) → Match E lf.S st'.data →
       CondsOk E lf.conds → lf.stop.Ok E k st' → In S 32 (NextG m0) rs kp m0 st'.data →
-      Eventually (Host.step) R st') lv) : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') lv) : Eventually (step1 Host.exe) R st := by
   obtain ⟨h1, h2, h3⟩ := win_ok h hRs
   exact In.walk hp (fn h) hI (Os m0) Rs h1 h2 h3 hw j lims hchk hsz hro hpc hr hal hkn
     (fun E hE q hq ↦ lims_ok h hE hq) fun lf hlf E st' hE hh hI' _ ↦
@@ -245,7 +245,7 @@ theorem ret (hI : In S 32 (NextG m0) rs kp m0 m) {Rs : List (BitVec 64 × Nat)} 
     (hE : EnvOf E m (regsOf 32 m0 (Os m0) Rs)) (hm : Match E L st.data) (h1 : In S 32 (NextG m0) rs kp m0 st.data)
     (hx : exitChk L 32 rs kp = true) (hpc : st.pc = Int64.ofBitVec ((Sym.load 0 32 8).eval E))
     (hres : NextRes m0.dmem st.data.dmem (reg m0 .rdi) (reg m0 .rsi) p n) :
-    Eventually (Host.step) (Goal S p n m0) st :=
+    Eventually (step1 Host.exe) (Goal S p n m0) st :=
   let ⟨a, b, c⟩ := hI.done hE hm h1 hx hpc
   .done _ (.inl ⟨a, b, c, hres⟩)
 

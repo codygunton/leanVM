@@ -138,7 +138,7 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 /-- **From `psh` to the store**: the slot `cj` a region, inside `bytecode.blocks`' buffer. -/
 theorem psh_step (hp : Placed code r.k) (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S pshK (PPsh rt r cj) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', r.At S pu (PPu rt r cj) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', r.At S pu (PPu rt r cj) g' st') st := by
   obtain ⟨es, hv⟩ := hA.p
   have hv0 := hv
   obtain ⟨⟨⟨-, -, -, -, -, -, h64, h66, -, -, -, hrt⟩, hcj, -, -⟩, -, -, -, -, -⟩ := hv0
@@ -260,7 +260,7 @@ theorem left_cases {cj n : Nat} {g : Nat → BitVec 64} (hn : n < 2 ^ 57)
 /-- **From the store to the next block or `fin`.** -/
 theorem pu_step (hp : Placed code r.k) (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S pu (PPu rt r cj) g st) :
-    Eventually (Host.step) (fun st' ↦ r.In S chunk (PChunk rt r (cj + 1)) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ r.In S chunk (PChunk rt r (cj + 1)) st' ∨
       r.In S fin (PFin rt r) st') st := by
   obtain ⟨⟨es, hv⟩, h90⟩ := hA.p
   have hv0 := hv

@@ -205,7 +205,7 @@ theorem runS1 (hp : Placed code k) (hW : Rebuilt rt S σ0 N start deep maxG nl n
     ∀ r i, i + r + 1 = ps.length → ∀ g st,
       At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) s1 (AtS1 rt σ0 m0 N start deep maxG nl n ps i) g st
         (rtRel σ0.own) →
-      Eventually (Host.step) (FilledS k rt S σ0 m0 N start deep maxG nl n ps) st
+      Eventually (step1 Host.exe) (FilledS k rt S σ0 m0 N start deep maxG nl n ps) st
   | r, i, hr, g, st, hA => by
     have hW1 := hW.toArmPre
     have hc : TurnOk 1 s1 = true := by decide +kernel
@@ -266,7 +266,7 @@ theorem runS4 (hp : Placed code k) (hW : Rebuilt rt S σ0 N start deep maxG nl n
     ∀ r i, i + 4 * r + 4 = ps.length / 4 * 4 → ∀ g st,
       At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) s4 (AtS4 rt σ0 m0 N start deep maxG nl n ps i) g st
         (rtRel σ0.own) →
-      Eventually (Host.step) (FilledS k rt S σ0 m0 N start deep maxG nl n ps) st
+      Eventually (step1 Host.exe) (FilledS k rt S σ0 m0 N start deep maxG nl n ps) st
   | r, i, hr, g, st, hA => by
     have hW1 := hW.toArmPre
     have hc : TurnOk 4 s4 = true := by decide +kernel
@@ -360,7 +360,7 @@ theorem runS16 (hp : Placed code k) (hW : Rebuilt rt S σ0 N start deep maxG nl 
     ∀ r i, i + 16 * r + 16 = ps.length / 16 * 16 → ∀ g st,
       At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) s16 (AtS16 rt σ0 m0 N start deep maxG nl n ps i) g st
         (rtRel σ0.own) →
-      Eventually (Host.step) (FilledS k rt S σ0 m0 N start deep maxG nl n ps) st
+      Eventually (step1 Host.exe) (FilledS k rt S σ0 m0 N start deep maxG nl n ps) st
   | r, i, hr, g, st, hA => by
     have hW1 := hW.toArmPre
     have hc : TurnOk 16 s16 = true := by decide +kernel
@@ -495,7 +495,7 @@ sym_walk wCs := run code jtS cutsS (argR 101).i (argR 101).S
 /-- **From the entry to the `malloc` of the numbers.** -/
 theorem cs_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : Rebuilt rt S σ0 N start deep maxG nl n lane msg ps m0) :
-    Eventually (Host.step) (fun st => ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) sm0
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) sm0
       (AllocdPost rt σ0 m0 [] [] ((20, off (rspOf m0) 8) :: fixN N start deep maxG nl n ps.length) 24
         (8 * ps.length)) g st (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ := by
   have hS : 608 ≤ S := by omega
@@ -565,7 +565,7 @@ theorem sm_step (hp : Placed code k) (hW : Rebuilt rt S σ0 N start deep maxG nl
     (hA0 : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) sm0
       (AllocdPost rt σ0 m0 [] [] ((20, off (rspOf m0) 8) :: fixN N start deep maxG nl n ps.length) 24
         (8 * ps.length)) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => AtStop st' ∨ FilledS k rt S σ0 m0 N start deep maxG nl n ps st') st := by
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ FilledS k rt S σ0 m0 N start deep maxG nl n ps st') st := by
   have hW1 := hW.toArmPre
   have hC := hW1.ctx hS
   have hsz := hW1.size
@@ -673,7 +673,7 @@ theorem sm_step (hp : Placed code k) (hW : Rebuilt rt S σ0 N start deep maxG nl
 /-- **From the entry to the numbers of the sub-blocks.** -/
 theorem subs_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : Rebuilt rt S σ0 N start deep maxG nl n lane msg ps m0) :
-    Eventually (Host.step) (fun st => AtStop st ∨ FilledS k rt S σ0 m0 N start deep maxG nl n ps st)
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ FilledS k rt S σ0 m0 N start deep maxG nl n ps st)
       ⟨m0, Host.addrOf k⟩ :=
   Eventually.bind (cs_step hp hmal hSr hW) fun _ ⟨_, h⟩ => sm_step hp hW (by omega) h
 

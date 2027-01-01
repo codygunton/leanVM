@@ -158,8 +158,8 @@ theorem call_step (hp : Placed code cd) (hA : AtT cd m0 A P g st) (hw : walkS t 
     (hed : ∀ i lf, edT A.i i lf = false) (hcl : ∀ i lf, clT t A.i i lf = true → i = r) {R : MachineState → Prop}
     (hrf : ∀ cs, rfT t A.i cs = true → CondsOk (A.envAt cd g st.data) cs → False)
     (hc : ∀ lf tg lb s, tgtT t r = some tg → tg.e.B.i = r → CallAt 227 A g st.data cd lf tg lb s → clT t A.i r lf = true
-    → Eventually (Host.step) R s) :
-    Eventually (Host.step) R st :=
+    → Eventually (step1 Host.exe) R s) :
+    Eventually (step1 Host.exe) R st :=
   walk_step hp hA tgtT_cut hw hrf (fun lf tg _ _ _ hk ↦ absurd ((hed _ lf).symm.trans hk) Bool.false_ne_true) fun lf
       tg lb s ht C hk ↦ by
     have hi := hcl _ _ hk
@@ -170,7 +170,7 @@ theorem count_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool
     (hS8 : 8 ≤ S)
     (hnc : NCommittedSpec) (ht : t < 6)
     (hA : AtT cd m0 (cH t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (HeadS m0)) g st) :
-    Eventually (Host.step) (fun s ↦ ∃ g', AtT cd m0 (cN t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr
+    Eventually (step1 Host.exe) (fun s ↦ ∃ g', AtT cd m0 (cN t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr
         (CountS m0 t)) g' s) st := by
   obtain ⟨wins, bP, l, ba, σ, H, h221⟩ := id hA.p
   obtain ⟨v, hv, hf⟩ := tableKinds_at ht
@@ -208,7 +208,7 @@ theorem count_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool
 theorem pad_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hfl : ∀ st, FailStop st → Stp st) (hSr : Sr + 8 ≤ S) (hpad : PaddingKeptSpec rt Sr) (ht : t < 6)
     (hA : AtT cd m0 (cN t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (CountS m0 t)) g st) :
-    Eventually (Host.step) (fun s ↦ (∃ g', AtT cd m0 (cPd t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr
+    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cPd t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr
         (RowS σ0 T sc m0 t fr)) g' s) ∨
       Stp s) st := by
   have hS8 : 8 ≤ S := by omega

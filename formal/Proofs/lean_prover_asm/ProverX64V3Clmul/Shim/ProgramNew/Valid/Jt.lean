@@ -75,7 +75,7 @@ theorem jt_covered : ∀ t < 6,
 /-- **The jump through `.LJTI188_1`**: to the arm of the opcode's index `t`. -/
 theorem jt_step (hr : r.Ok rt S) (hS : fsz ≤ S) {pc t : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S jt (PJt rt r pc t) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', r.At S (chk (armIdx.getD t 0)) (PChk rt r (restT t) pc) g' st') st := by
   obtain ⟨hP, ht6, h106, z0, z1, z2, h3⟩ := hA.p
   have h23 : g 23 = addrOf gPowTablesLabel := (low_ghosts hA rfl (by decide)).2.2

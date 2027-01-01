@@ -581,7 +581,7 @@ variable [Host]
 theorem entry_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
     {sf : BitVec 64} {st : MachineState} (h : TEntry k rt S m0 F K Z B Q start sf st) :
-    Eventually (Host.step) (fun st' ↦ TOut k rt S m0 F K Z B Q start 0 st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ TOut k rt S m0 F K Z B Q start 0 st' ∨
       TEnd k rt S m0 F K Z B Q start st') st := by
   obtain ⟨hpc, hrsp, hrbx, hr14, hdf, hstart, hnw, hsl, hP, hlast, σ, hl⟩ := h
   have hF := hy.frame
@@ -784,7 +784,7 @@ variable [Host]
 theorem out_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
     {p : Nat} {st : MachineState} (h : TOut k rt S m0 F K Z B Q start p st) :
-    Eventually (Host.step) (fun st' ↦ (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st'
+    Eventually (step1 Host.exe) (fun st' ↦ (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st'
       else TOut k rt S m0 F K Z B Q start (p + 1) st') ∨ THead k rt S m0 F K Z B Q start p 0 st') st := by
   obtain ⟨hpc, hpP, σ, hv, hl, hfr, hrax, hrbp, hr14, hdone⟩ := h
   have hF := hy.frame
@@ -974,7 +974,7 @@ variable [Host]
 theorem body_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
     {p c : Nat} {st : MachineState} (h : TBody k rt S m0 F K Z B Q start p c st) :
-    Eventually (Host.step) (fun st' ↦ if c + 1 = Q.nc p then
+    Eventually (step1 Host.exe) (fun st' ↦ if c + 1 = Q.nc p then
       (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st' else TOut k rt S m0 F K Z B Q start (p + 1) st')
       else THead k rt S m0 F K Z B Q start p (c + 1) st') st := by
   obtain ⟨hpc, hpP, hcn, σ, hv, hl, hfr, hrg, hdone, hncap⟩ := h
@@ -1500,7 +1500,7 @@ theorem head_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k : Nat} (hp : 
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
     (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) {p c : Nat} {st : MachineState}
     (h : THead k rt S m0 F K Z B Q start p c st) :
-    Eventually (Host.step) (fun st' ↦ TBody k rt S m0 F K Z B Q start p c st' ∨ Stp st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ TBody k rt S m0 F K Z B Q start p c st' ∨ Stp st') st := by
   obtain ⟨hpc, hpP, hcn, σ, hv, hl, hfr, hrg, hdone⟩ := h
   have hF := hy.frame
   set n := Q.idx p c with hn
@@ -1618,7 +1618,7 @@ theorem chunk_loop {Stp : MachineState → Prop} [AllocEnds Stp] {k : Nat} (hp :
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
     (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) {p : Nat} :
     ∀ j c, Q.nc p - c = j → ∀ st, THead k rt S m0 F K Z B Q start p c st →
-      Eventually (Host.step) (fun st' ↦ (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st'
+      Eventually (step1 Host.exe) (fun st' ↦ (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st'
         else TOut k rt S m0 F K Z B Q start (p + 1) st') ∨ Stp st') st := by
   intro j
   induction j with
@@ -1640,7 +1640,7 @@ theorem part_loop {Stp : MachineState → Prop} [AllocEnds Stp] {k : Nat} (hp : 
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
     (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) :
     ∀ j p, Q.P - p = j → ∀ st, TOut k rt S m0 F K Z B Q start p st →
-      Eventually (Host.step) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ Stp st') st := by
+      Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ Stp st') st := by
   intro j
   induction j with
   | zero => intro p hj st h; exact absurd h.2.1 (by omega)
@@ -1648,7 +1648,7 @@ theorem part_loop {Stp : MachineState → Prop} [AllocEnds Stp] {k : Nat} (hp : 
     intro p hj st h
     have next : ∀ st', (if p + 1 = Q.P then TEnd k rt S m0 F K Z B Q start st'
         else TOut k rt S m0 F K Z B Q start (p + 1) st') →
-        Eventually (Host.step) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ Stp st') st' :=
+        Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ Stp st') st' :=
       fun st' h' ↦ by
         by_cases hl : p + 1 = Q.P
         · simp only [hl, ↓reduceIte] at h'
@@ -1670,7 +1670,7 @@ theorem tasks_spec_in {Stp : MachineState → Prop} [AllocEnds Stp] {k : Nat} (h
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
     (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) {sf : BitVec 64} {st : MachineState}
     (h : TEntry k rt S m0 F K Z B Q start sf st) :
-    Eventually (Host.step) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ Stp st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ Stp st') st := by
   refine Eventually.bind (entry_spec hp hy h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
   · exact part_loop (Stp := Stp) hp hy hgrow _ 0 rfl st1 h1
@@ -1682,7 +1682,7 @@ theorem tasks_spec {k : Nat} (hp : Placed setSeg k) {rt : Runtime} {S : Nat} {m0
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
     (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {sf : BitVec 64} {st : MachineState}
     (h : TEntry k rt S m0 F K Z B Q start sf st) :
-    Eventually (Host.step) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ TEnd k rt S m0 F K Z B Q start st' ∨ AtStop st') st :=
   tasks_spec_in (Stp := AtStop) hp hy hgrow.stop h
 end
 

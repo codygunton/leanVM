@@ -251,7 +251,7 @@ theorem c0_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c0 (P0 m0)
       (startG (tb + addrOf inTaskDtpoffLabel) m0) st) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cM
         (PM rt S σs k (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cZ
@@ -374,7 +374,7 @@ theorem cM_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cM
       (PM rt S σs k (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cZ
         (PZ rt S σs k (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ Stp st2) st := by
   have hrs : cM.rs[0]? = some (17, 2888 + 8) := rfl
@@ -417,7 +417,7 @@ theorem cZ_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cZ
       (PZ rt S σs k (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (Host.step) (fun st2 => ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cT (PT rt S σs k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) st := by
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cT (PT rt S σs k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) st := by
   have hS8 : 8 ≤ S := by omega
   have hrs : cZ.rs[0]? = some (17, 2888 + 8) := rfl
   obtain ⟨hB, σ, hrb, hbuf⟩ := hA.p

@@ -46,7 +46,7 @@ theorem AtFin.finish_to_drops [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Pr
     (hres24 : ReserveAllocFor coreReserveSym 24 8 c.rt z.Sap) (htls : TlsGetAddrSpec c.rt z.Sap (P.tbs 0))
     (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec c.rt z.Sap) {Sf : Nat} (hfreeO : FreeSpec c.rt Sf) (hSf : Sf + 80 ≤ z.Sap) :
     ∃ (obl : Nat → List Region) (fx : Nat → List (BitVec 64 × Nat)) (F : FinG), F = finG c P σ l0 st.data.dmem obl fx z ∧ F.RowSetForm F.d ∧
-    Eventually (Host.step) (fun st' ↦ AtAllocFailure st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat)
         (m2 : DataMem) (b : BitVec 64) (σ' : RtState) (pp : BitVec 64) (m : MachineData) (σE : RtState)
         (l : Nat → BitVec 64 × Nat), F.FixOut c.rt σ1 l1 m1 ∧ (F.CntOut c.rt σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧ AtR c.k 4690 F.R st' ∧

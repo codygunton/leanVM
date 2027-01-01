@@ -24,7 +24,7 @@ def destructorTailReturn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (m : M
     (.jmp (.mem ⟨some .rip, none,
       .sub (.label (gotLabel "__cxa_thread_atexit_impl")) .after_current_instruction⟩)))) →
   SlotBound m "__cxa_thread_atexit_impl" → RtPre rt S σ m → m.df = false → reg m .rdx = addrOf dsoHandleWordLabel →
-  Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧
+  Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧
     rspOf st.data = rspOf m + 8#64 ∧ st.data.df = false ∧
     ∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m st.data ∧ σ'.live = σ.live ∧ HoleKept m st.data)
     ⟨m, Host.addrOf k⟩

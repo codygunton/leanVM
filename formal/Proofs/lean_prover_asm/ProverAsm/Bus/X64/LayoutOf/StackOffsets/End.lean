@@ -124,7 +124,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {sizes : L
 theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0)
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) e (PE rt σ0 m0 sizes) g st (rtRel σ0.own)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) x (PX rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
   have hS : 80 ≤ S := by omega
   obtain ⟨hdf, h27, hnpos, σ1, hrt, hlive, hnb26, hnb32, h26z, h26a, h32z, h32a, hord, hoffs,

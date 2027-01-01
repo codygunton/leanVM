@@ -228,7 +228,7 @@ private theorem end_call [ObPin] (hL : Layout c)
     (h3 : 3 ≤ T.mask) (hsz : 40 * (T.mask + 1) + T.mask + 1 + 16 < 2 ^ 64) {st1 : MachineState}
     (hm : Match (cEndScan.envAt c.k g st.data) wEndScan.S2 st1.data)
     (hpc : Stop.Ok (cEndScan.envAt c.k g st.data) c.k st1 (.call "free" 2695)) :
-    Eventually (Host.step) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cScanDone
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cScanDone
       (DoneP c s t yp p n j es' bl own tb lines) g st2 c.rel) st1 := by
   obtain ⟨⟨h50, hdf0, hok, hsd, h176, h936, hW, -⟩, k, hi, h90, hk32, hhi, hst⟩ := id hA.p
   obtain ⟨hrspS, hrdiS⟩ := wEndScan_callRegs
@@ -412,8 +412,8 @@ theorem end_free [ObPin] (hp : Placed code c.k) (hL : Layout c)
         lines)
       g st c.rel) {R : MachineState → Prop}
     (kD : ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cScanDone
-      (DoneP c s t yp p n j es' bl own tb lines) g st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      (DoneP c s t yp p n j es' bl own tb lines) g st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨⟨-, -, -, -, -, -, -, σ, ab, mb, ctrl, T, hH, hAE, hlo, hoff, hseed, hmb, g67, g68, -⟩, -⟩ :=
     id hA.p
   refine At2.walk hp hA wEndScan ⟨trivial, trivial, rfl, trivial⟩
@@ -463,11 +463,11 @@ theorem done_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cScanDone
       (DoneP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
     (kA : ∀ (σ : RtState) (ab : List Region) (st' : MachineState),
-      FailA c s t yp p n j es' bl own ab σ tb st' → Eventually (Host.step) R st')
+      FailA c s t yp p n j es' bl own ab σ tb st' → Eventually (step1 Host.exe) R st')
     (kD : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDelta0 (DeltaP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hS, hsd, h936, hW, k, hi, h90, hk32, hhi, hst⟩ := id hA.p
   obtain ⟨-, -, -, h176, σ, ab, hH, -⟩ := id hS
   have hb0 : (cScanDone.envAt c.k g st.data).base 0 = c.R - 8#64 :=
@@ -545,11 +545,11 @@ theorem held_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff
       (HeldP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
     (hR : ∀ st', AllocAbort st' → R st')
     (kA : ∀ (σ : RtState) (ab : List Region) (st' : MachineState),
-      FailA c s t yp p n j es' bl own ab σ tb st' → Eventually (Host.step) R st')
+      FailA c s t yp p n j es' bl own ab σ tb st' → Eventually (step1 Host.exe) R st')
     (kD : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDelta0 (DeltaP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   by_cases hl : j + 1 = segmentCount n c.threads
   · exact held0_last hp hL hKR hg hl hA kD
   · exact held0_args hp hL hargs hg hl hA hR fun g1 st1 hg1 h1 ↦

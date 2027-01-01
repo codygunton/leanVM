@@ -65,7 +65,7 @@ theorem root_nodeD {D : DataMem} {h : Nat} {t : PNode} (hS : BTree.ShapeAt progG
 /-- **From `coll`**: the allocation, or the end of an empty map. -/
 theorem coll_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S coll (PColl rt r cj) g st) :
-    Eventually (Host.step) (fun st' => (∃ g', r.At S pa (PPa rt r cj) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' => (∃ g', r.At S pa (PPa rt r cj) g' st') ∨
       (∃ g', r.At S zf0 (PZf0 rt r cj) g' st') ∨ (∃ g' t h D, r.At S z (PZ rt r cj t h D 0) g' st') ∨
       (∃ g', r.At S (zx 0) (PZx rt r cj 0) g' st') ∨ (∃ g', r.At S zd (PZd rt r cj) g' st')) st := by
   obtain ⟨t, hb, hcj, h67, h72, htr, h71⟩ := hA.p

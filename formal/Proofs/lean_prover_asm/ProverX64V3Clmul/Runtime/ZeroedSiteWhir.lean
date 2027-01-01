@@ -106,7 +106,7 @@ variable [Host] {k : Nat} {st : MachineState}
 alignment `1`, the wrapper's entry, with a request if R13 is `1`. -/
 theorem whir_site_shift (hp : Placed code k) (hf : Frame st.data 1920)
     (hpc : st.pc = Host.addrOf (k + 4870)) (h13 : reg st.data .r13 = BitVec.ofNat 64 1) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1340" ∨
       (ZeroedCall k 4888 st.data st' ∧
         zeroedWrapperRequestFirstAt st' (reg st'.data .rdi).toNat 1)) st :=
@@ -122,7 +122,7 @@ queries, the panic of a shift by `63`, or the call with alignment `1`, the wrapp
 request. -/
 theorem whir_site_shift_fall (hp : Placed code k) (hf : Frame st.data 1920)
     (hpc : st.pc = Host.addrOf (k + 4863)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1150" ∨
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1340" ∨
       (ZeroedCall k 4888 st.data st' ∧
@@ -139,7 +139,7 @@ loop: the panic of a shift by `63`, the call with alignment `1`, the wrapper's e
 request, or the loop's next iteration. -/
 theorem whir_site_shift_loop (hp : Placed code k) (hf : Frame st.data 1920)
     (hpc : st.pc = Host.addrOf (k + 7035)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1340" ∨
       (ZeroedCall k 4888 st.data st' ∧
         zeroedWrapperRequestFirstAt st' (reg st'.data .rdi).toNat 1) ∨
@@ -156,7 +156,7 @@ theorem whir_site_shift_loop (hp : Placed code k) (hf : Frame st.data 1920)
 of a shift by `63`, or the call with alignment `1`, the wrapper's entry with its request. -/
 theorem whir_site_shift_sort (hp : Placed code k) (hf : Frame st.data 1920)
     (hpc : st.pc = Host.addrOf (k + 7525)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1340" ∨
       (ZeroedCall k 4888 st.data st' ∧
         zeroedWrapperRequestFirstAt st' (reg st'.data .rdi).toNat 1)) st :=
@@ -172,7 +172,7 @@ call with alignment `1` and that word, positive and below `2 ^ 63`, as the size:
 entry with its request. -/
 theorem whir_site_len (hp : Placed code k) (hf : Frame st.data 464)
     (hpc : st.pc = Host.addrOf (k + 5111)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1429" ∨
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_874" ∨
       (ZeroedCall k 5120 st.data st' ∧

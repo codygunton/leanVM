@@ -360,7 +360,7 @@ theorem run_dispatch (hp : Placed code k) {kL kLin S'' : Nat} (hpL : Placed Prov
     (hcell : ∀ i < 8, ¬ InRange e.col (8 * (e.slots * e.n)) (cell + BitVec.ofNat 64 i) ∧ ¬ e.Rd (cell + BitVec.ofNat 64 i))
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (forEachJob runTrampoline e.data vt e.nBlocks) cell σ lines 0 m slot priv stop stk mem)
       e.J (fun _ ↦ e.Rd) (blocksW (bufsRanges e.bufs))) :
-    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (forEachJob runTrampoline e.data vt e.nBlocks) 0 e.eff (LateFree σ wp T tbs) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by
   have hB := he.blocksOk hinv hcell

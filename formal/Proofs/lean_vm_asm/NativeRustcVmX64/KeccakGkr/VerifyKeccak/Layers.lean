@@ -149,8 +149,8 @@ theorem layerStep (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m
     (hmod : run s inst values m = (afterLayers (reg m .rsi).toNat j inst first claim committed inputs).run tr)
     (cont : ∀ tr' c' d', LayerCarry m a tr' first c' committed inputs (j.val + 1) d' →
       run s inst values m = (afterLayers (reg m .rsi).toNat (j.val + 1) inst first c' committed inputs).run tr' →
-      Eventually (Host.step) (Goal a s inst values m) ⟨d', Host.addrOf (k + layerOffset (j.val + 1))⟩) :
-    Eventually (Host.step) (Goal a s inst values m) ⟨d, Host.addrOf (k + layerOffset j)⟩ := by
+      Eventually (step1 Host.exe) (Goal a s inst values m) ⟨d', Host.addrOf (k + layerOffset (j.val + 1))⟩) :
+    Eventually (step1 Host.exe) (Goal a s inst values m) ⟨d, Host.addrOf (k + layerOffset j)⟩ := by
   obtain ⟨cert⟩ := layerCertificate j
   have hS := hpre.1
   have ha := outer_areas hpre

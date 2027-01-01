@@ -252,15 +252,15 @@ end (the next task's head, or `Done` past the last). -/
 theorem claim_loop [Host] {Outer : Nat → MachineState → Prop}
     {Inner : Nat → Nat → MachineState → Prop} {Next : Nat → MachineState → Prop}
     {Done : MachineState → Prop} {len : Nat → Nat} {s stop : Nat}
-    (head : ∀ t, s ≤ t → t < stop → ∀ st, Outer t st → Eventually (Host.step)
+    (head : ∀ t, s ≤ t → t < stop → ∀ st, Outer t st → Eventually (step1 Host.exe)
       (fun st' ↦ if len t = 0 then Next t st' else Inner t 0 st') st)
-    (row : ∀ t j, s ≤ t → t < stop → j < len t → ∀ st, Inner t j st → Eventually (Host.step)
+    (row : ∀ t j, s ≤ t → t < stop → j < len t → ∀ st, Inner t j st → Eventually (step1 Host.exe)
       (fun st' ↦ if j + 1 = len t then Next t st' else Inner t (j + 1) st') st)
-    (next : ∀ t, s ≤ t → t < stop → ∀ st, Next t st → Eventually (Host.step)
+    (next : ∀ t, s ≤ t → t < stop → ∀ st, Next t st → Eventually (step1 Host.exe)
       (fun st' ↦ if t + 1 = stop then Done st' else Outer (t + 1) st') st) :
-    ∀ t, s ≤ t → t < stop → ∀ st, Outer t st → Eventually (Host.step) Done st := by
+    ∀ t, s ≤ t → t < stop → ∀ st, Outer t st → Eventually (step1 Host.exe) Done st := by
   have rows : ∀ t, s ≤ t → t < stop → ∀ r j, j + r = len t → 0 < r → ∀ st, Inner t j st →
-      Eventually (Host.step) (Next t) st := by
+      Eventually (step1 Host.exe) (Next t) st := by
     intro t hs ht r
     induction r with
     | zero => intro _ _ h; omega
@@ -272,7 +272,7 @@ theorem claim_loop [Host] {Outer : Nat → MachineState → Prop}
         exact .done _ h'
       · rw [ite_eq_right e] at h'
         exact ih (j + 1) (by omega) (by omega) st' h'
-  have task : ∀ t, s ≤ t → t < stop → ∀ st, Outer t st → Eventually (Host.step) (Next t) st :=
+  have task : ∀ t, s ≤ t → t < stop → ∀ st, Outer t st → Eventually (step1 Host.exe) (Next t) st :=
     fun t hs ht st h ↦ Eventually.bind (head t hs ht st h) fun st' h' ↦ by
       by_cases e : len t = 0
       · rw [ite_eq_left e] at h'

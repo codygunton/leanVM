@@ -142,7 +142,7 @@ abbrev newRegions [Kraken.Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
 
 /-- `transcript_new` returns from `m` with the state at `fs` seeded. -/
 def NewRuns [Host] (iv publicInput : Digest256) (m : MachineData) (retAddr : Int64) : Prop :=
-  Eventually (Host.step)
+  Eventually (step1 Host.exe)
     (fun fin ↦ Returns m retAddr newStackSize (InRange (reg m .rdi) stateSize)
       (fun m' ↦ StateAt m'.dmem (reg m .rdi) (seeded iv publicInput)) fin.pc fin.data)
     ⟨m, Kraken.label! NativeRustcProverX64.Transcript.New.entryLabel⟩
@@ -190,7 +190,7 @@ abbrev observeRegions [Kraken.Labels] (m : MachineData) : List (BitVec 64 × Nat
 
 /-- `transcript_observe` returns from `m` with the state at `fs` having absorbed `x`. -/
 def ObserveRuns [Host] (sponge : Sponge) (x : E) (m : MachineData) (retAddr : Int64) : Prop :=
-  Eventually (Host.step)
+  Eventually (step1 Host.exe)
     (fun fin ↦ Returns m retAddr observeStackSize (InRange (reg m .rdi) stateSize)
       (fun m' ↦ StateAt m'.dmem (reg m .rdi) (observed sponge x)) fin.pc fin.data)
     ⟨m, Kraken.label! NativeRustcProverX64.Transcript.Observe.entryLabel⟩
@@ -234,7 +234,7 @@ abbrev sampleRegions [Kraken.Labels] (m : MachineData) : List (BitVec 64 × Nat)
 /-- `transcript_sample` returns from `m` with the challenge at `out` and the state at `fs` the
 sponge it leaves. -/
 def SampleRuns [Host] (sponge : Sponge) (m : MachineData) (retAddr : Int64) : Prop :=
-  Eventually (Host.step)
+  Eventually (step1 Host.exe)
     (fun fin ↦ Returns m retAddr sampleStackSize
       (fun p ↦ InRange (reg m .rdi) stateSize p ∨ InRange (reg m .rsi) scalarSize p)
       (fun m' ↦ BytesAt m'.dmem (reg m .rsi) (sampled sponge).1.toBytes ∧
@@ -280,7 +280,7 @@ abbrev absorbNonceRegions [Kraken.Labels] (m : MachineData) : List (BitVec 64 ×
 /-- `transcript_absorb_nonce` returns from `m` with the state at `fs` having bound `nonce`. -/
 def AbsorbNonceRuns [Host] (sponge : Sponge) (nonce : UInt64) (m : MachineData) (retAddr : Int64) :
     Prop :=
-  Eventually (Host.step)
+  Eventually (step1 Host.exe)
     (fun fin ↦ Returns m retAddr absorbNonceStackSize (InRange (reg m .rdi) stateSize)
       (fun m' ↦ StateAt m'.dmem (reg m .rdi) (nonceBound sponge nonce)) fin.pc fin.data)
     ⟨m, Kraken.label! NativeRustcProverX64.Transcript.AbsorbNonce.entryLabel⟩

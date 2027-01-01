@@ -249,7 +249,7 @@ nothing to copy (`n_log = 4`). -/
 theorem c104_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c104 (P104 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k c.m0 2008 (Out c) NoH c124 (P124 c) g' st' (rtRel (RelC c))) ∨
         ∃ g', At2 k c.m0 2008 (Out c) NoH c125 (P124 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hV⟩ := hA.p.pv he
@@ -374,7 +374,7 @@ theorem c104_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c
 /-- **From `c124`**: to `c125`. -/
 theorem c124_step (he : Entry c) {g : Nat → BitVec 64} {st : MachineState} (hp : Placed WitnessProve.code k)
     (hA : At2 k c.m0 2008 (Out c) NoH c124 (P124 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c125 (P124 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hV⟩ := hA.p
   refine At2.walk hp hA w124 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -387,7 +387,7 @@ theorem c124_step (he : Entry c) {g : Nat → BitVec 64} {st : MachineState} (hp
 theorem c125_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c125 (P124 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k c.m0 2008 (Out c) NoH c143 (P143 c) g' st' (rtRel (RelC c))) ∨
         ∃ g', At2 k c.m0 2008 (Out c) NoH c144 (P143 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hV⟩ := hA.p
@@ -534,7 +534,7 @@ theorem c125_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c
 /-- **From `c143`**: to `c144`. -/
 theorem c143_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c143 (P143 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c144 (P143 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hV⟩ := hA.p
   refine At2.walk hp hA w143 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩

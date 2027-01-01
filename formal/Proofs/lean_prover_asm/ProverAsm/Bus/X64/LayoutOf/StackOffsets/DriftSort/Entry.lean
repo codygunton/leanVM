@@ -114,7 +114,7 @@ theorem clos_al (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0) {B : Cut2}
 
 /-- **From the entry to `c0`.** -/
 theorem entry_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) c0 (Pq rt σ S m0 c0 (P0 m0 xs)) g st (rtRel σ.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hb := pre_base hpre
@@ -155,7 +155,7 @@ theorem entry_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP r
 theorem c0_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) c0 (Pq rt σ S m0 c0 (P0 m0 xs)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) c1 (Pq rt σ S m0 c1 (P1 m0 xs c)) g st (rtRel σ.own)) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, -, -, e18, e19, hv⟩ := hA.p

@@ -65,7 +65,7 @@ theorem Call.w452 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
     (hM : c.Stable it M) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c452 (fun g d => c.WAt it s t g d ∧ (g 83).toNat = c.gAt s) g st
       (rtRel R)) (hd : M st.data.dmem) :
-    Eventually (Host.step) (fun s1 =>
+    Eventually (step1 Host.exe) (fun s1 =>
       (s + c.gAt s < planDeepStart c.T c.a.N c.a.numNtts c.a.start ∧
           c.LandsM k R M c461k (c.WAt it (s + c.gAt s) 0) s1) ∨
         (s + c.gAt s = planDeepStart c.T c.a.N c.a.numNtts c.a.start ∧ c.LandsM k R M c820p (c.WAt it s t) s1)) st := by

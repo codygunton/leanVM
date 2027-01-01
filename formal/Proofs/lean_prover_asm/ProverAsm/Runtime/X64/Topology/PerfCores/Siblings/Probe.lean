@@ -278,7 +278,7 @@ theorem e2465_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) 
     (hH : Hs rt S σ0 tb R m0 8 σ ctrl t (K.L P) (rex P K) st.data) (hbx : reg st.data .rbx = K.ks)
     (hbp : reg st.data .rbp = K.l) (h14 : reg st.data .r14 = P.q + BitVec.ofNat 64 (8 * K.i))
     (hpc : st.pc = Host.addrOf (k + 2465)) :
-    Eventually (Host.step) (fun st' ↦ PEnd rt S k σ0 tb R m0 P K ctrl t st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ PEnd rt S k σ0 tb R m0 P K ctrl t st' ∨
       (st'.pc = Host.addrOf (k + 2535) ∧ 1 ≤ N ∧ Nx rt S σ0 tb R m0 P K ctrl t (reg st.data .r15).toNat 1 st'.data) ∨
       (st'.pc = Host.addrOf (k + 2486) ∧ reg st'.data .rdx = BitVec.ofNat 64 t.mask ∧
         ∃ v < 65536, Cd rt S σ0 tb R m0 P K ctrl t (reg st.data .r15).toNat 0 v st'.data)) st := by
@@ -386,7 +386,7 @@ theorem e2465_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) 
 /-- **The next group**, from `2535`. -/
 theorem e2535_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (h0 : Pr0 t x N) (hn : n ≤ N)
     (h : Nx rt S σ0 tb R m0 P K ctrl t x n st.data) (hpc : st.pc = Host.addrOf (k + 2535)) :
-    Eventually (Host.step) (fun st' ↦ PEnd rt S k σ0 tb R m0 P K ctrl t st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ PEnd rt S k σ0 tb R m0 P K ctrl t st' ∨
       (st'.pc = Host.addrOf (k + 2535) ∧ n + 1 ≤ N ∧ Nx rt S σ0 tb R m0 P K ctrl t x (n + 1) st'.data) ∨
       (st'.pc = Host.addrOf (k + 2486) ∧ reg st'.data .rdx = BitVec.ofNat 64 t.mask ∧
         ∃ v < 65536, Cd rt S σ0 tb R m0 P K ctrl t x n v st'.data)) st := by
@@ -499,7 +499,7 @@ theorem e2535_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) 
 /-- **Another string**, from `2501`: the next byte of the group that is the key's, or the next group. -/
 theorem e2501_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (h0 : Pr0 t x N) (hn : n ≤ N)
     (h : Cd rt S σ0 tb R m0 P K ctrl t x n v st.data) (hpc : st.pc = Host.addrOf (k + 2501)) :
-    Eventually (Host.step) (fun st' ↦ PEnd rt S k σ0 tb R m0 P K ctrl t st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ PEnd rt S k σ0 tb R m0 P K ctrl t st' ∨
       (st'.pc = Host.addrOf (k + 2535) ∧ n + 1 ≤ N ∧ Nx rt S σ0 tb R m0 P K ctrl t x (n + 1) st'.data) ∨
       (st'.pc = Host.addrOf (k + 2486) ∧ reg st'.data .rdx = BitVec.ofNat 64 t.mask ∧
         ∃ v' < v, Cd rt S σ0 tb R m0 P K ctrl t x n v' st'.data)) st := by
@@ -595,7 +595,7 @@ theorem e2501_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) 
 theorem e2486_run (hp : NativeRustcX64.Placed code k) (hcmp : BcmpSpecDf S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h0 : Pr0 t x N) (h : Cd rt S σ0 tb R m0 P K ctrl t x n v st.data)
     (hdx : reg st.data .rdx = BitVec.ofNat 64 t.mask) (hpc : st.pc = Host.addrOf (k + 2486)) :
-    Eventually (Host.step) (fun st' ↦ PEnd rt S k σ0 tb R m0 P K ctrl t st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ PEnd rt S k σ0 tb R m0 P K ctrl t st' ∨
       (st'.pc = Host.addrOf (k + 2501) ∧ Cd rt S σ0 tb R m0 P K ctrl t x n v st'.data)) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "bcmp" ∈ runtimeSyms := by simp [runtimeSyms]
@@ -704,14 +704,14 @@ theorem probe_run (hp : NativeRustcX64.Placed code k) (hcmp : BcmpSpecDf S') (he
     (hroom : 1 ≤ t.growth) (hH : Hs rt S σ0 tb R m0 8 σ ctrl t (K.L P) (rex P K) st.data)
     (hbx : reg st.data .rbx = K.ks) (hbp : reg st.data .rbp = K.l)
     (h14 : reg st.data .r14 = P.q + BitVec.ofNat 64 (8 * K.i)) (hpc : st.pc = Host.addrOf (k + 2465)) :
-    Eventually (Host.step) (PEnd rt S k σ0 tb R m0 P K ctrl t) st := by
+    Eventually (step1 Host.exe) (PEnd rt S k σ0 tb R m0 P K ctrl t) st := by
   have hS1 : fsz ≤ S := by omega
   obtain ⟨x, hx⟩ : ∃ x, (reg st.data .r15).toNat = x := ⟨_, rfl⟩
   obtain ⟨N, hN, hE⟩ := probe_empty hH.ok x
   have h0 : Pr0 t x N := ⟨by have := mask_pos hH.ok hroom; omega, hN, hE⟩
   refine Eventually.bind (e2465_run hp he hS1 (N := N) (by rw [hx]; exact h0) hH hbx hbp h14 hpc) fun st1 h1 ↦ ?_
   rw [hx] at h1
-  have step : ∀ μ s, PI rt S k σ0 tb R m0 P K ctrl t x N μ s → Eventually (Host.step) (fun s' ↦
+  have step : ∀ μ s, PI rt S k σ0 tb R m0 P K ctrl t x N μ s → Eventually (step1 Host.exe) (fun s' ↦
       PEnd rt S k σ0 tb R m0 P K ctrl t s' ∨ ∃ μ' < μ, PI rt S k σ0 tb R m0 P K ctrl t x N μ' s') s := by
     rintro μ s (⟨hs, n, hn, rfl, h⟩ | ⟨hs, hd, n, hn, v, hv, rfl, h⟩)
     · refine (e2535_run hp he hS1 h0 hn h hs).mono fun s' h' ↦ ?_

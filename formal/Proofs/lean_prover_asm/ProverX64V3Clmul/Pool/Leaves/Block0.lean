@@ -230,7 +230,7 @@ theorem frameCall {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat} {l : Label}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
     {Qc : MachineData → MachineData → Prop} {Stp : MachineState → Prop}
-    (hspec : ∀ m, Pc m → Eventually (Host.step) (fun st ↦
+    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st)
       ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data) (hi : B.i = i) {σ : List (Nat × Sym)}
     {res : List (Reg64 × Nat)} {p : Nat} {clim : List (Nat × Nat × Nat)}
@@ -246,7 +246,7 @@ theorem frameCall {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
       (∀ q ∈ B.bounds,
         (q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       P' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 ↦
+    Eventually (step1 Host.exe) (fun st2 ↦
       At2 k x.m0 fsz x.Out NoH B P' (gC σ res [] (A.envAt k g st.data) st2.data) st2 (rtRel x.σ0.own) ∨ Stp st2)
         st1 := by
   obtain ⟨hσ, hres⟩ := call_fixed hok

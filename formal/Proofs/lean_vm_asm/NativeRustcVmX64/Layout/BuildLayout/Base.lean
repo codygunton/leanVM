@@ -316,8 +316,8 @@ theorem run0 (hF : Facts bc m0) {ds : List Directive} {kk : Nat} {Sy1 : SState} 
     (hpc : st.pc = Host.addrOf kk) (hb : B m0 8 st.data) (hok : MidOk 1792 o' slots Sy1 = true)
     (cont : ∀ st', Match (frameEnv m0 st.data 1792 [] (fun _ ↦ 0) ret) Sy1 st'.data →
       PcOk (frameEnv m0 st.data 1792 [] (fun _ ↦ 0) ret) x (Host.addrOf (kk + ds.length)) st' →
-      B m0 o' st'.data → Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st := by
+      B m0 o' st'.data → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := ret) hb hF.stack (by decide)
   exact exec_at hk hx hwf hret hpc (match0 hb trivial) fun st' hm' hpc' ↦
     cont st' hm' hpc' (hb.of_block0 hF.stack (by decide) hm' hok slots_le)
@@ -331,8 +331,8 @@ theorem step0 (hF : Facts bc m0) {ds : List Directive} {kk : Nat} {Sy1 : SState}
     (hok : MidOk 1792 8 slots Sy1 = true) (hmem : Sy1.mem = [])
     (cont : ∀ st', Match (frameEnv m0 st.data 1792 [] (fun _ ↦ 0) 0) Sy1 st'.data →
       PcOk (frameEnv m0 st.data 1792 [] (fun _ ↦ 0) 0) x (Host.addrOf (kk + ds.length)) st' →
-      B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st :=
+      B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st :=
   run0 hF hk hx hret hpc hb hok fun st' hm' hpc' hb' ↦
     cont st' hm' hpc' hb' (hm'.dmem_eq (fr_wf0 hb hF.stack (by decide)) hmem)
 
@@ -343,8 +343,8 @@ theorem callBL (hbl : Spec (Kraken.label! NativeRustcVmX64.Vm.BitLength.entryLab
     (cont : ∀ st', st'.pc = next → B m0 8 st'.data → st'.data.dmem = st.data.dmem →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
       (reg st'.data .rax).toNat = bitLength (reg st.data .rdi).toNat →
-      Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st := by
+      Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   refine call_then hpc hbl (hb.stackOk hF.stack (by decide)) fun st' hpc' hrsp' hpost ↦ ?_
   obtain ⟨hax, hso, hsv⟩ := hpost
   rw [show bitLengthStack = 0 from rfl] at hso
@@ -360,7 +360,7 @@ theorem callBL (hbl : Spec (Kraken.label! NativeRustcVmX64.Vm.BitLength.entryLab
 theorem epi (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b20Offset)) (hb : B m0 8 st.data) {b : Bool}
     (hax : (reg st.data .rax).toNat % 256 = (okWord b).toNat) :
-    Eventually (Host.step) (fun s ↦ s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
       OkAl s.data b ∧ Changes m0 s.data buildLayoutStack (ll m0) layoutBytes ∧ Saved m0 s.data ∧
       s.data.dmem = st.data.dmem) st := by
   obtain ⟨hepi, hmem, hrax⟩ := ok_b20
@@ -375,7 +375,7 @@ theorem epi (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
 theorem fail (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset)) (hb : B m0 8 st.data)
     (hr : buildLayout bc (lmN m0) (rowsOf m0) = none) :
-    Eventually (Host.step) (Post bc m0) st := by
+    Eventually (step1 Host.exe) (Post bc m0) st := by
   obtain ⟨hok, hmem, hrax⟩ := ok_b19
   refine step0 hF (b19_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b19 nofun hpc hb hok hmem
     fun st1 hm1 hpc1 hb1 hd1 ↦ Eventually.mono (epi (b := false) hp hF hpc1 hb1 ?_)

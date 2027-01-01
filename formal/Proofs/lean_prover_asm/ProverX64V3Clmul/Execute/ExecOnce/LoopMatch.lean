@@ -186,7 +186,7 @@ theorem MatchG.of {g' : Nat → BitVec 64} (h : MatchG g1 e p s v ctrl t n m g)
 theorem b537_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hM : HeldM c bl M)
     (hT : TabIn bl M ctrl t tm) (hG : MatchG g1 e p s v ctrl t n m g)
     (hA : AtD k c D b537 (PAft c g0 bl M) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ b g', BktG g1 e p s v ctrl t n m b g' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ b g', BktG g1 e p s v ctrl t n m b g' ∧
       AtD k c D c543 (PAft c g0 bl M) g' st') st := by
   have hP : PAft c g0 bl M g st.data := hA.p
   obtain ⟨hb, hlow, -⟩ := ProverX64V3Clmul.Pool.Fixups.ctz_spec hG.lt hG.ne

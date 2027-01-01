@@ -33,7 +33,7 @@ theorem caller_ends_together : ∃ (_ : Host) (rt : Runtime) (T Sw k cd : Nat) (
     (tb : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (m : MachineData) (Lw : List ProverAsm.Model.End.HeapBlock) (ex : LeanVM.Semantics.Execution x.prog) (hex : Exec.execute x.prog x.input x.adv = .ok ex) (e : Nat → MachineState),
     CallerPremises rt T Sw k cd σ x program bl tb off H m Lw ∧ Trace e ∧ e 0 = ⟨m, Host.addrOf k⟩ ∧
     -- `prove_from_caller_of_execute`
-    Eventually (Host.step) (@ProgramEnd callerShape _ Unit (progCtx k rt T σ m) tb (tb + @ProverAsm.Runtime.addrOf instLabelsOfHost workerIdDtpoffLabel) off cd (rt.budget + 5896) (fun _ ↦ H) x _ (replayFactsOf hex)) ⟨m, Host.addrOf k⟩ ∧
+    Eventually (step1 Host.exe) (@ProgramEnd callerShape _ Unit (progCtx k rt T σ m) tb (tb + @ProverAsm.Runtime.addrOf instLabelsOfHost workerIdDtpoffLabel) off cd (rt.budget + 5896) (fun _ ↦ H) x _ (replayFactsOf hex)) ⟨m, Host.addrOf k⟩ ∧
     -- `each_execution_from_caller`, `warm_execution_from_caller`, `set_execution_from_caller`
     (∃ n, Met e (@ProgramCallEnd callerShape _ Unit (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n) ∧
     (∃ n, Met e (@ProgramWarmEnd callerShape _ Unit (progCtx k rt T σ m) tb off cd H x program bl) n) ∧

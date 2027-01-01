@@ -433,7 +433,7 @@ theorem load_it (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) {a z : Na
     (hS : S0.reg .rsp = some (.ptr 0 8) ∧ S0.reg .rax = some (.load 0 72 8) ∧ S0.mem = []) {st : MachineState} (hpc : st.pc = Host.addrOf (k + a))
     (hrsp : reg st.data .rsp = F.R) (hfm : Mapped st.data.dmem (F.R - 8#64) 2456)
     (hit : WordAt st.data.dmem (F.R + BitVec.ofNat 64 64) 8 F.it.toNat) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + z) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rax = F.it ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + z) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rax = F.it ∧
       st'.data.df = st.data.df ∧ st'.data.dmem = st.data.dmem) st := by
   let env : Env := renv F.R st.data [] []
   have hwf : env.WFRo := by
@@ -463,7 +463,7 @@ theorem count_pass {Stp : MachineState → Prop} [AllocEnds Stp] (hp : NativeRus
     (halloc : RustAllocSpec rt F.Sa) (hd : ClaimDrains rt F.Sd F.cell F.off) (h56 : 56 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt)
     (hc : F.CntIn rs) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3847)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false)
     (hmem : st.data.dmem = F.d) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨ (st'.pc = Host.addrOf (k + 4567) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rax = F.it ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (st'.pc = Host.addrOf (k + 4567) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rax = F.it ∧
       st'.data.df = false ∧ ∃ σ2 l2 b, F.CntOut rt F.σ F.lines F.d σ2 l2 st'.data.dmem b ∧ F.SameLines l2)) st := by
   have hS := hc.site h
   have hF := h.stack.frame

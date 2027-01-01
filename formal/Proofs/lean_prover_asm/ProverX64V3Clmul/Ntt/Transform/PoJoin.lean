@@ -140,7 +140,7 @@ theorem join_run (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {cu
     {B p : BitVec 64} (hwf : (poEnv B p st.data).WFRo) (hpc : st.pc = Host.addrOf (k + start))
     (hsp : rspOf st.data = B + 8#64) (hpR : reg st.data pR = p)
     (hlk : lk.eval (poEnv B p st.data) = p + BitVec.ofNat 64 poolDispatchLock) (h : WaitEnd p st.data.dmem) :
-    Eventually (Host.step) (fun st' => st'.pc = Host.addrOf (k + stop) ∧ rspOf st'.data = B + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + stop) ∧ rspOf st'.data = B + 8#64 ∧
       st'.data.df = st.data.df ∧ (∀ y ∈ rv, reg st'.data y.1 = y.2.eval (poEnv B p st.data)) ∧
       Released p st.data.dmem st'.data.dmem) st := by
   have hm0 : Match (poEnv B p st.data) (joinS pR lk) st.data := by

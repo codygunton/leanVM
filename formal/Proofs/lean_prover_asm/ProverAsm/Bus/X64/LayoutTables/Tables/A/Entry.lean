@@ -354,7 +354,7 @@ theorem entA_at (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) :
 
 /-- **From the entry to `aE`**, after the pushes: A's facts with no records. -/
 theorem entA_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => ∃ g, AtT k S σ0 m0 aE (AFacts rt σ0 m0 { vec := false } []) g st) ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hA := entA_at (k := k) hpre hS

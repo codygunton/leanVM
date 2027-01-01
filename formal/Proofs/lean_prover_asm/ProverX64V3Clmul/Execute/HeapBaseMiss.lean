@@ -280,7 +280,7 @@ theorem HeapCore.lift_handed (H : HeapCore rt S σ0 h t tb m0) {σ' : RtState}
 theorem miss_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0)
     (hlm : LogMissSpec rt S) {d : DataMem} (P : Pushed m0 d) {st : MachineState}
     (M : Miss k m0 t x d st) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       HeapRun rt S σ0 h t (t.logMiss (kOf x) maxCells).2 tb m0 st'.data ∧
       ResOut st'.data.dmem (reg m0 .rdi) x (reg m0 .rcx) (reg m0 .r8) (t.logMiss (kOf x) maxCells).1) ∨
       AllocAbort st') st := by

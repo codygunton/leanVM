@@ -110,7 +110,7 @@ theorem init_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : Li
     (hPmap : Mapped st.data.dmem (addrOf poolLabel) 12) (hap : Apart base fsz (addrOf poolLabel) 12)
     (hun : PoolUninit st.data.dmem)
     (hpre : ∀ m, AtSetupCall k back base kr st.data m → P m) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ m m', AtSetupCall k back base kr st.data m ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ m m', AtSetupCall k back base kr st.data m ∧
       Q m m' ∧ st'.pc = Host.addrOf (k + s') ∧ rspOf st'.data = base + 16#64 ∧
       (∀ q, st'.data.dmem.get? q = m'.dmem.get? q) ∧ (∀ r ∈ kr, reg st'.data r = reg m' r) ∧
       st'.data.df = m'.df) st := by

@@ -379,8 +379,8 @@ theorem Dropping.free_leaf (hfree : FreeSpec rt Sc) (B : Base rt Sc F R σ bl me
     (hlive : b ∈ σ'.live) {Q : MachineState → Prop}
     (cont : ∀ st' σ'', st'.pc = Host.addrOf (k + i) → Dropping rt Sc R σ EW X me (d ++ [b]) σ'' st'.data →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
-      HoleKept m st'.data → Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st := by
+      HoleKept m st'.data → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   obtain ⟨hm, -, hpc⟩ := hl
   rw [hstop] at hpc
   obtain ⟨hR1, hR2⟩ := B.R_bounds
@@ -455,8 +455,8 @@ theorem DroppingH.free_leaf (hfree : FreeSpec rt Sc) (B : Base rt Sc F R σ bl m
     (cont : ∀ st' σ'', st'.pc = Host.addrOf (k + i) →
       DroppingH rt Sc R σ EW X me (d ++ [b]) σ'' st'.data →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st :=
+      Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st :=
   D.toDropping.free_leaf hfree B hd hwf hl hstop ht hmem hrsp hrdi hx hbl hlive
     fun st' σ'' hpc' D' hsv hhk ↦ cont st' σ'' hpc' ⟨D', D.hole.trans hhk⟩ hsv
 

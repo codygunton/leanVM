@@ -280,7 +280,7 @@ theorem winPre_of {G : GuardLay} {mL ms : MachineData} (g : GuardedL C G mL ms) 
 (`AtXWake`). The empty-pool panic (`.LBB507_89`) and `drain`'s call without a wake (`.LBB507_50`) are not reached (`2 ≤ T`). No
 contract is called. -/
 theorem append_xwin {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
-    (hs : AtXGuarded K0 rt S C m st) : Eventually (Host.step) (AtXWake rt S C m) st := by
+    (hs : AtXGuarded K0 rt S C m st) : Eventually (step1 Host.exe) (AtXWake rt S C m) st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, mL, hpc, hn, hT, r, x⟩ := hs
   have hP := h.toAppendCallPre
   have hp : Placed xwinSeg (K0 + b54Offset) := xwinSeg_placed hcode

@@ -26,7 +26,7 @@ theorem entryWalk_cont [Host] {c : SC} (h : SHyp c) (hp : Placed code c.k)
     (hl : Kraken.label! startLabel = Host.addrOf c.k) (C : StartCalleesCore c.rt c.S c.H) {E : MachineState → Prop}
     (hks : RandomStateCont (fun st ↦ Final c st ∨ E st) c.rt c.S c.SM c.tb c.m0.dmem) (hS : 88 ≤ c.S) : EntryWalkOr E c := by
   intro kG kM kO kN
-  have up : ∀ {A P}, Ends c A P → ∀ g s, AtS c A P g s → Eventually (Host.step) (fun st ↦ Final c st ∨ E st) s :=
+  have up : ∀ {A P}, Ends c A P → ∀ g s, AtS c A P g s → Eventually (step1 Host.exe) (fun st ↦ Final c st ∨ E st) s :=
     fun k g s hA ↦ (k g s hA).mono fun _ ↦ .inl
   rw [hl]
   exact toC56 h hp C.finishGrow C.fromUtf8 hS (fun _ ↦ .inl) (phaseC h hp C.vecOp C.decodeOpAt hS (up kN) (up kO)

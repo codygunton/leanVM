@@ -19,7 +19,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m : MachineD
 private theorem guard (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     {st : MachineState} {j r : Nat} {s : TState} {qs : List UInt64}
     (hpc : st.pc = Kraken.Labels.label! label_4) (hh : Outer m a s0 j r s qs st.data) :
-    Eventually (Host.step) (fun d ↦
+    Eventually (step1 Host.exe) (fun d ↦
       d.pc = (if r = 0 then Kraken.Labels.label! label_14 else Host.addrOf (k + b6Offset)) ∧
       Outer m a s0 j r s qs d.data) st := by
   have hwf : (frameEnv m st.data 144 []).WF := (context h).wf0 hh.body.fr.kept
@@ -54,7 +54,7 @@ private theorem guard (hp : Placed code k) (h : SampleQueriesPre a s0 m)
 private theorem finishFuel (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     {st : MachineState} {j r : Nat} {s : TState} {qs : List UInt64}
     (hh : Outer m a s0 j r s qs st.data) (hj : j = count m)
-    (hpc : st.pc = Kraken.Labels.label! label_14) : Eventually (Host.step) (Post a s0 m) st := by
+    (hpc : st.pc = Kraken.Labels.label! label_14) : Eventually (step1 Host.exe) (Post a s0 m) st := by
   apply finish hp h hpc hh.body hh.buf hh.ts
   have hm := hh.model
   unfold ModelAt at hm
@@ -65,7 +65,7 @@ private theorem outerLoop (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     (hqb : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost)
     {st : MachineState} {j r : Nat} {s : TState} {qs : List UInt64}
     (hpc : st.pc = Kraken.Labels.label! label_4) (hh : Outer m a s0 j r s qs st.data) (hfuel : j < count m) :
-    Eventually (Host.step) (Post a s0 m) st := by
+    Eventually (step1 Host.exe) (Post a s0 m) st := by
   refine (guard hp h hpc hh).bind fun st0 ⟨hp0, h0⟩ ↦ ?_
   by_cases hr : r = 0
   · have hp' : st0.pc = Kraken.Labels.label! label_14 := by simpa only [hr, ite_true] using hp0

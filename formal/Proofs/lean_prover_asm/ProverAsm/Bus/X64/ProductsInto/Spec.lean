@@ -58,7 +58,7 @@ theorem cut_step {rt : Runtime} (hp : Placed code k) (hcpy : MemcpySpec rt Sm) (
     (hmul : TailMulEq) (hSm : Sm + 3704 ≤ S) (hSk : Sk + 3704 ≤ S) (hpre : ProductsIntoPre rt S cur m0)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 48 (Out S m0) ((fun _ => Hout cur m0) j) (node j) (fact S cur m0 j) g st) :
-    Eventually (Host.step) (fun st' => Done S cur m0 st' ∨ ∃ j' g',
+    Eventually (step1 Host.exe) (fun st' => Done S cur m0 st' ∨ ∃ j' g',
       At2 k m0 48 (Out S m0) ((fun _ => Hout cur m0) j') (node j') (fact S cur m0 j') g' st' ∧
         μ cur j' g' st'.data < μ cur j g st.data) st := by
   have hS : 3704 ≤ S := by omega

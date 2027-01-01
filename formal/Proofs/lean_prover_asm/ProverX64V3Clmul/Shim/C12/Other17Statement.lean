@@ -24,10 +24,10 @@ def log10GotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
     Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "log10")) .after_current_instruction, none⟩)))) →
     SlotBound m "log10" → StackOk m 8 →
-    Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "log10" ∧
+    step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "log10" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
-    (∀ a, Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
-      StackOk a S ∧ 0 < a.zmms.zmm0.toNat % 2 ^ 64 ∧ a.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧ rt.DataOk (scratchRet a S) a.dmem → Eventually (Host.step)
+    (∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
+      StackOk a S ∧ 0 < a.zmms.zmm0.toNat % 2 ^ 64 ∧ a.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧ rt.DataOk (scratchRet a S) a.dmem → Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (NoEffectPost S a st.data))
         ⟨m, Host.addrOf k⟩)
 
@@ -40,7 +40,7 @@ def destructorTailReturn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (m : M
     (.jmp (.mem ⟨some .rip, none,
       .sub (.label (gotLabel "__cxa_thread_atexit_impl")) .after_current_instruction⟩)))) →
   SlotBound m "__cxa_thread_atexit_impl" → RtPre rt S σ m → m.df = false → reg m .rdx = addrOf dsoHandleWordLabel →
-  Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧
+  Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧
     rspOf st.data = rspOf m + 8#64 ∧ st.data.df = false ∧
     ∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m st.data ∧ σ'.live = σ.live ∧ HoleKept m st.data)
     ⟨m, Host.addrOf k⟩

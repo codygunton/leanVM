@@ -167,7 +167,7 @@ theorem tail32 (hx : ∀ p ∈ fixA a, g p.1 = p.2) {i : Nat} (hi : i < a.subs.l
 /-- **From `c12`**: the loop, or a run of the one element. -/
 theorem c12_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c12 (P12 rt σ0 m0 a) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => AtStop st ∨ At42 k rt S σ0 a m0 st ∨
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ At42 k rt S σ0 a m0 st ∨
       ∃ g, At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c32 (P32 rt σ0 m0 a 1) g st (rtRel σ0.own)) st := by
   obtain ⟨hal, h0⟩ := hA.p
   have hx := hal.2.2.1
@@ -228,7 +228,7 @@ theorem c12_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a 
 /-- **From `c32`**: the next element, or the run's end. -/
 theorem c32_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S) {i : Nat}
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c32 (P32 rt σ0 m0 a i) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => AtStop st ∨ At42 k rt S σ0 a m0 st ∨
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ At42 k rt S σ0 a m0 st ∨
       ∃ g, At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c32 (P32 rt σ0 m0 a (i + 1)) g st (rtRel σ0.own)) st := by
   obtain ⟨hal, h0, hi, h29, h30, h31, h32, h33, hrun⟩ := hA.p
   have hx := hal.2.2.1
@@ -331,10 +331,10 @@ theorem c32_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a 
 /-- **The run's length**, from `c12`. -/
 theorem run_known (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c12 (P12 rt σ0 m0 a) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => AtStop st ∨ At42 k rt S σ0 a m0 st) st := by
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ At42 k rt S σ0 a m0 st) st := by
   have key : ∀ n i g st, a.subs.length - i = n →
       At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c32 (P32 rt σ0 m0 a i) g st (rtRel σ0.own) →
-      Eventually (Host.step) (fun st => AtStop st ∨ At42 k rt S σ0 a m0 st) st := by
+      Eventually (step1 Host.exe) (fun st => AtStop st ∨ At42 k rt S σ0 a m0 st) st := by
     intro n
     induction n with
     | zero => intro i g st hn hA; have := hA.p.2.2.1; omega

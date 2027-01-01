@@ -46,8 +46,8 @@ theorem EvM.page [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) {i i' : Nat}
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvM F (evCl i' pg of) [] l m mo g' st' →
       g' 65 = g 65 ∧ g' 46 = reg st'.data pg + reg st'.data of →
       ClAt k g' st'.data.dmem → st'.data.dmem = st.data.dmem →
-      Match ((evPg i b).envAt F.c.k g st.data) S st'.data → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Match ((evPg i b).envAt F.c.k g st.data) S st'.data → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   subst hgs
   have hrs : (evPg i b).rs = Serial.baseRs ++ outR :: [(46, 8)] := rfl
   obtain ⟨-, pa, hpa, -⟩ := (h.cell hL hrs evT_memW).2.2.2.2 k hk

@@ -162,7 +162,7 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
 /-- **From the outer loop's head** (`c8_stepR`). -/
 theorem c8_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g st) :
-    Eventually (Host.step) (fun s => (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g') ∨
+    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g') ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g' s ∧ Keep g g') st :=
   c8_stepR lift_step1 hk hp hA
 

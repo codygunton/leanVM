@@ -220,7 +220,7 @@ variable [Host] {k : Nat}
 /-- **Outside the window**: `b0`, `b11`, `b16`, the `None` tag. -/
 theorem outside (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
     (hadm : ¬Whir.Admissible (reg m .rsi).toNat (reg m .rdx).toNat) :
-    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       LadderPost m st.data) ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b0Offset)⟩ := by
   obtain ⟨hst, -, ⟨hOm, hOn⟩, hOS, -⟩ := hpre
   set o := reg m .rdi with hodef
@@ -273,8 +273,8 @@ theorem outside (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
 /-- **`b0` to `b8`**: inside the window, from the entry to `b9`. -/
 theorem head (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
     (hadm : Whir.Admissible (reg m .rsi).toNat (reg m .rdx).toNat) {R : MachineState → Prop}
-    (cont : ∀ st, st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b9Offset) → R9 m st.data → Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b0Offset)⟩ := by
+    (cont : ∀ st, st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b9Offset) → R9 m st.data → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b0Offset)⟩ := by
   obtain ⟨hst, hR, -, -, -⟩ := hpre
   have hb := admissible_iff.mp hadm
   set μ := (reg m .rsi).toNat with hμ
@@ -318,7 +318,7 @@ theorem head (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
   have at8 : ∀ {S₀ S : SState} {n : Nat} {st : MachineState},
       exec b8 S₀ = some (S, .cond (cntSym n) NativeRustcVmX64.Vm.Ladder.label_11) → HeadOk S n → n = nOf μ →
       st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b8Offset) → Match (envA m) S₀ st.data →
-      Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st := by
     intro S₀ S n st hx hS hn hpc hmS
     refine exec_at (infix_of b8_in_code (by simp [b8]) hp) hx hwf nofun hpc hmS
       fun s8 hm8 hpc8 ↦ ?_

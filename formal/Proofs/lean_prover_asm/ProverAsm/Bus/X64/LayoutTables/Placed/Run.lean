@@ -38,7 +38,7 @@ theorem term_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384 
     (h : KeccakPlacedPre rt S σ0 place fb tb m0) {c : Nat} {es : List (Nat × Nat)} {i : Nat} (s : Bool)
     (hs : s = false → i = 0) (hi : i < 4) (hl4 : es.length = 4) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 (cTM1 s) (HM1 rt σ0 place fb tb m0 c es i s) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       (i + 1 = 4 ∧ ∃ g', AtP k S σ0 tb m0 cAdd (fun g d => Held rt (σT σ0 tb) m0 384 (GE place c es)
         (rP (recI place fb (kOf m0) c es (i + 1) true)) [] g d ∧ XR m0 True 280 d) g' st') ∨
       (i + 1 < 4 ∧ ∃ g', AtP k S σ0 tb m0 cT1 (HT1 rt σ0 place fb tb m0 c es (i + 1)) g' st')) st := by
@@ -65,7 +65,7 @@ theorem terms_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384
     (hSf : Sf + 384 ≤ S) (hads : AddScaledTo Stp rt Sd) (hSd : addScaledStack Sd + 384 ≤ S)
     (h : KeccakPlacedPre rt S σ0 place fb tb m0) {c : Nat} {es : List (Nat × Nat)} (hl4 : es.length = 4) :
     ∀ n i g st, 4 - i = n → i < 4 → AtP k S σ0 tb m0 cT1 (HT1 rt σ0 place fb tb m0 c es i) g st →
-      Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cAdd
+      Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cAdd
         (HA rt σ0 place fb tb m0 c es) g' st') st := by
   intro n
   induction n using Nat.strong_induction_on with
@@ -74,7 +74,7 @@ theorem terms_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384
     have next : ∀ st', ((i + 1 = 4 ∧ ∃ g', AtP k S σ0 tb m0 cAdd (fun g d => Held rt (σT σ0 tb) m0 384
         (GE place c es) (rP (recI place fb (kOf m0) c es (i + 1) true)) [] g d ∧ XR m0 True 280 d) g' st') ∨
         (i + 1 < 4 ∧ ∃ g', AtP k S σ0 tb m0 cT1 (HT1 rt σ0 place fb tb m0 c es (i + 1)) g' st')) →
-        Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cAdd
+        Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cAdd
           (HA rt σ0 place fb tb m0 c es) g' st') st' := fun st' hx => by
       rcases hx with ⟨h4, g', hA'⟩ | ⟨hlt, g', hA'⟩
       · rw [h4] at hA'
@@ -97,7 +97,7 @@ theorem body_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384 
     (hr : kOf m0 < 2 * placedCellsRs (2 * c)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 cB (fun g d => Held rt (σT σ0 tb) m0 384 (GL c) (rP [(40, accF place fb (kOf m0) c)]) []
       g d ∧ XR m0 True 40 d) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cL
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cL
       (HL rt σ0 place fb tb m0 (c + 1)) g' st') st := by
   have hS : 384 ≤ S := by omega
   refine Eventually.bind (b_step hp hmal hSm h hc hA) fun st hx => ?_
@@ -118,7 +118,7 @@ theorem body_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384 
   -- the table: at `cT0`, with the table `es`
   have tab : ∀ st es, es.filterMap entSel = keccakPlaceLimbRs c (kOf m0) → ∀ g,
       AtP k S σ0 tb m0 cT0 (HT0 rt σ0 place fb tb m0 c es) g st →
-      Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cL
+      Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cL
         (HL rt σ0 place fb tb m0 (c + 1)) g' st') st := fun st es hfm g hA => by
     have hl4 : es.length = 4 := by rw [← hA.p.1.2.1.2]; rfl
     refine Eventually.bind (t0_step hp hmal hSm h hA) fun st hx => ?_
@@ -148,7 +148,7 @@ theorem loop_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 384 
     (hSf : Sf + 384 ≤ S) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 384 ≤ S) (hads : AddScaledTo Stp rt Sd)
     (hSd : addScaledStack Sd + 384 ≤ S) (h : KeccakPlacedPre rt S σ0 place fb tb m0) :
     ∀ n c g st, 8 - c = n → c ≤ 8 → AtP k S σ0 tb m0 cL (HL rt σ0 place fb tb m0 c) g st →
-      Eventually (Host.step) (Done Stp rt S σ0 place fb tb m0) st := by
+      Eventually (step1 Host.exe) (Done Stp rt S σ0 place fb tb m0) st := by
   have hS : 384 ≤ S := by omega
   intro n
   induction n using Nat.strong_induction_on with

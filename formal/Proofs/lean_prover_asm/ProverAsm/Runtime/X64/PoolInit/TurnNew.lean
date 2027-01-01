@@ -65,7 +65,7 @@ theorem turn_new {E : MachineState → Prop} (hA : ∀ st, AllocStop st → E st
     (hconst : ReadOnly Sc σ c P tb m (tnConst, 16)) (halc : tnConst.toNat % 16 = 0) (hnc : n ≤ cap) (hn63 : n + 1 < 2 ^ 63)
     {D : BitVec 64 → Option UInt8} (hnz : ∀ j < n, D (q + BitVec.ofNat 64 j) ≠ some 0) {st : MachineState}
     (a : AtNew k rt Sc σ c P tb off T m p wp i σ1 tbs [(q, cap)] R (nameWords i cap q n) D v st) :
-    Eventually (Host.step) (fun st' ↦ E st' ∨ (st'.pc = Host.addrOf (k + 244) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ (st'.pc = Host.addrOf (k + 244) ∧
       rspOf st'.data = fb m + 8#64 ∧ reg st'.data .r13 = BitVec.ofNat 64 (i + 1) ∧
       reg st'.data .r14 = fb m + BitVec.ofNat 64 248 ∧ FrameWords m st'.data [(168, v), (184, i)] ∧
       StdVals 1 tb st'.data.dmem ∧ ∃ σ2 R' s, ThreadIs st'.data.dmem (reg st'.data .rax) s (n + 1) ∧
@@ -114,7 +114,7 @@ theorem hooks_dropped (hp : NativeRustcX64.Placed code k) (hdrop : HooksDropSpec
     (hw : FrameWords m st.data [(24, t.toNat), (168, v), (176, i + 1), (184, i)])
     (h0 : WordAt st.data.dmem (fb m + BitVec.ofNat 64 248) 8 0) (hv : StdVals 2 tb st.data.dmem)
     (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs ((t, 48) :: N) R st.data) :
-    Eventually (Host.step) (fun st' ↦ (∃ σ2 R',
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ σ2 R',
         AtPacket k rt Sc σ c P tb off T m p wp i σ2 tbs t (reg st.data .rbp) v N R' st') ∧ StdVals 2 tb st'.data.dmem ∧
       ∀ q, InBlks ((t, 48) :: N) q → st'.data.dmem.get? q = st.data.dmem.get? q) st := by
   have hG : ∀ q, InRange (fb m + BitVec.ofNat 64 248) 8 q → TurnW Sc tb m q := fun q hq ↦
@@ -187,7 +187,7 @@ theorem to_packet_at (hp : NativeRustcX64.Placed code k) (hreg : RegisterDtorSpe
     (hax : reg st.data .rax = t) (h13 : reg st.data .r13 = BitVec.ofNat 64 (i + 1))
     (h14 : reg st.data .r14 = fb m + BitVec.ofNat 64 248) (hw : FrameWords m st.data [(168, v), (184, i)])
     (hv : StdVals 1 tb st.data.dmem) (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs ((t, 48) :: N) R st.data) :
-    Eventually (Host.step) (fun st' ↦ (∃ σ2 R',
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ σ2 R',
         AtPacket k rt Sc σ c P tb off T m p wp i σ2 tbs t (reg st.data .rbp) v N R' st') ∧ StdVals 2 tb st'.data.dmem ∧
       ∀ q, InBlks ((t, 48) :: N) q → st'.data.dmem.get? q = st.data.dmem.get? q) st := by
   have hcm : (spawnHooksCell tb, 16) ∈ spawnStatics tb := by simp [spawnStatics]

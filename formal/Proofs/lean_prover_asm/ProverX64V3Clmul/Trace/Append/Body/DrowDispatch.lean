@@ -36,7 +36,7 @@ theorem AtDOpen.dispatch (hX : P.Ok) {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cel
       (∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 24) 8 q →
         (P.view K0 C Sd o.data).dmem.get? q = st.data.dmem.get? q) ∧ PoolWayNew rt C m σ l (P.view K0 C Sd o.data).dmem ∧
       rspOf (P.view K0 C Sd o.data) = C.F - 8#64 ∧ reg (P.view K0 C Sd o.data) .rdi = C.p ∧
-      Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (K0 + P.oWait + 18) ∧
+      Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (K0 + P.oWait + 18) ∧
         Quiet.Inv (xwaitCtx C.p (P.view K0 C Sd o.data)) (K0 + P.oWait) P.waitTable s ∧
         (∃ j, Waited C.p j s.data.dmem) ∧
         (∃ σ'' lines', DrainEnd Sd C.T (appendJob .drow (slot C.F 96) (Tbl.vt D.t) (tLayout D.t C hv dp cp).n) 0

@@ -285,7 +285,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceA
 theorem step61 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {n kk : Nat}
     (hn : 0 < n) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 a n kk) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (kk + 1 < 16 ∧ ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 a n (kk + 1)) g' st'
         (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 a n) g' st' (rtRel σ0.own)) st := by
@@ -405,7 +405,7 @@ bytecode's length is sixteen columns, so the loop is entered). -/
 theorem step46 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0 a) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c61
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c61
       (P61 rt σ0 m0 a (2 ^ a.L.logBytecode) 0) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hargs, h35, -, σ1, hrt, hpk, halt⟩ := hA.p
   have h27 : (g 27).toNat = 2 ^ a.L.logBytecode * 16 := by
@@ -461,7 +461,7 @@ theorem step46 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
 theorem loop61 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {n : Nat}
     (hn : 0 < n) : ∀ j kk g st, 16 - kk = j →
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c61 (P61 rt σ0 m0 a n kk) g st (rtRel σ0.own) →
-      Eventually (Host.step) (fun st' =>
+      Eventually (step1 Host.exe) (fun st' =>
         ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 a n) g' st' (rtRel σ0.own)) st := by
   intro j
   induction j using Nat.strong_induction_on with
@@ -476,7 +476,7 @@ theorem loop61 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
 theorem tuples_step (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0 a) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c75
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c75
       (P75 rt σ0 m0 a (2 ^ a.L.logBytecode)) g' st' (rtRel σ0.own)) st :=
   Eventually.bind (step46 hp h hS hA) fun _ h1 => h1.elim (fun h1 => .done _ (.inl h1)) fun ⟨_, hA1⟩ =>
     (loop61 hp h hS (Nat.two_pow_pos _) _ 0 _ _ rfl hA1).mono fun _ h2 => .inr h2

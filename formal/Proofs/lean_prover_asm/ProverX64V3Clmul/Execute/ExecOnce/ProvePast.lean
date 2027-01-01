@@ -59,8 +59,8 @@ theorem PublishedEnd.past [Host] {Block : Type} {C₀ : Callees (EntryTypes RunT
     (hN : ∀ {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {pi σ hold a m M cut σd T pool wp sc w d},
       ProverAsm.Contract.Prove.Handoff.Entry b.rt (execStack b + 8) σ tb off x pi img steps hold a m → BuildRest (execStack b + 8) σ tb off a m →
       DropAt b.rt (execStack b + 8) σ M tb off x pi hold a m cut σd T pool wp sc w d →
-      Eventually (Host.step) (N σd T pool wp sc w d) ⟨d, Host.addrOf (cd + 2658)⟩) :
-    Eventually (Host.step) (PastEnd N C₀ b tb cell off cd S Hm x Rp) st := by
+      Eventually (step1 Host.exe) (N σd T pool wp sc w d) ⟨d, Host.addrOf (cd + 2658)⟩) :
+    Eventually (step1 Host.exe) (PastEnd N C₀ b tb cell off cd S Hm x Rp) st := by
   cases h with
   | build at_ loaded serial pages gives runs entry tables run =>
     exact (fromEntry_past run hN).mono fun _ hx ↦ .build at_ loaded serial pages gives runs entry tables hx

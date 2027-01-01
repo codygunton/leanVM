@@ -107,7 +107,7 @@ theorem AtXNone.way {st : MachineState} (r : AtXNone rt S C m st) (h : AppendCal
 or its head for task `0` (`AtXTask0`), memory unchanged. No contract is called: it takes no premise but the call's. -/
 theorem append_xinline (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {st : MachineState}
     (hs : AtXInline rt S C m st) :
-    Eventually (Host.step) (fun st' ↦ AtXTask0 rt S C m st' ∨ AtXNone rt S C m st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtXTask0 rt S C m st' ∨ AtXNone rt S C m st') st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, hpc, hfew, r⟩ := hs
   have hp : Placed xinSeg (K0 + b74Offset) := xinSeg_placed hcode
   have hF : FrameFit S C.F := h.frameFit

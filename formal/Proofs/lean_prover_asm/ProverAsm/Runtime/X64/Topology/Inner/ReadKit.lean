@@ -111,7 +111,7 @@ theorem St.errnoC (h : St rt S F σ0 take R gs m0 0 σ L ex ws st.data) (c : Ctx
     (hc : ErrnoLocationSpec rt S' e) (hS : F + S' ≤ S)
     (hpc : st.pc = Kraken.label! "__errno_location" ∧ retOf st.data = Host.addrOf (k + j))
     (hks : fsOk F (kept F ex) [] = true) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + j) ∧
         St rt S F σ0 take R gs m0 8 σ L ex ws st'.data) ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ reg st'.data .rax = e ∧
       ErrnoOwned σ st'.data.dmem e ∧ OwnSame σ st.data st'.data ∧
@@ -133,7 +133,7 @@ theorem St.errnoC (h : St rt S F σ0 take R gs m0 0 σ L ex ws st.data) (c : Ctx
 theorem St.intrC {ki : Nat} (h : St rt S F σ0 take R gs m0 0 σ L ex ws st.data)
     (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (c : Ctx rt S F σ0 tb take R gs m0)
     (hpc : st.pc = Kraken.label! hrkIsInterrupted ∧ retOf st.data = Host.addrOf (k + j)) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + j) ∧
         St rt S F σ0 take R gs m0 8 σ L ex ws st'.data) ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
       ((reg st'.data .rax).setWidth 8 = 0#8 ↔ (reg st.data .rdi).setWidth 32 ≠ 4#32)) st := by

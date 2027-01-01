@@ -56,7 +56,7 @@ leads to a point. -/
 def Cut (k : Nat) (ra : BitVec 64) (pt : Pt) (left : Nat) (st1 : MachineState) : Prop :=
   (∃ pt', AtPt k c.e c.m0.regs ra pt' st1 ∧ c.Mem st1.data ∧ Kept c.m0.dmem st1.data.dmem ∧
     Nx c.pred c.start c.stop pt c.b pt' c.b left) ∨
-  (AtomicAt Host.exe [(c.e.best, 8)] st1 ∧ Host.step st1 fun st' => ∃ pt' v', AtPt k c.e c.m0.regs ra pt' st' ∧
+  (AtomicAt Host.exe [(c.e.best, 8)] st1 ∧ step1 Host.exe st1 fun st' => ∃ pt' v', AtPt k c.e c.m0.regs ra pt' st' ∧
     WordAt st'.data.dmem c.e.best 8 v' ∧
     SameOutside c.m0.dmem st'.data.dmem (fun q => InRange c.e.best 8 q ∨ scratch c.m0 grindClaimStack q) ∧
     Kept c.m0.dmem st'.data.dmem ∧ Nx c.pred c.start c.stop pt c.b pt' v' left)

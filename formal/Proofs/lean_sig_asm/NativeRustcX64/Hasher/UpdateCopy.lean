@@ -59,7 +59,7 @@ variable [Host] {k : Nat}
 theorem copy_spec (hp : Placed code k)
     (hmemcpy : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 m : MachineData} (hpre : UpdatePre m0) {c : Nat} (hinv : Inv m0 c m) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b6Offset) ∧ Copied m0 c (hasher m0 m) st.data)
       ⟨m, Host.addrOf (k + NativeRustcX64.Common.Update.b3Offset)⟩ := by
   have g := geo_of hpre

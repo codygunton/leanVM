@@ -312,7 +312,7 @@ include hp hfree hSf V P hB in
 /-- **The extents' loop**, from extent `i` on: every extent's `words` buffer given back. -/
 theorem loop_spec : ∀ n i st, xn m0 - i = n →
     LoopInv rt S σ bl m0 mp i st → st.pc = Host.addrOf (k + 19) →
-    Eventually (Host.step) (LoopDone rt S σ bl m0 mp k) st := by
+    Eventually (step1 Host.exe) (LoopDone rt S σ bl m0 mp k) st := by
   obtain ⟨hlen, -, l15, l19, l25, -, -, -, -, htest, hcall, hjmp, hinc, -⟩ := blocks
   have hnc : xn m0 < 2 ^ 64 := wordOf_lt8 _ _
   intro n
@@ -335,7 +335,7 @@ theorem loop_spec : ∀ n i st, xn m0 - i = n →
       st5.data.regs.get64 .r12 = extA m0.dmem (reg m0 .rdi) i + BitVec.ofInt 64 8 →
       st5.data.regs.get64 .r13 = (Kraken.label! "free").toBitVec → st5.data.regs.get64 .r14 = xp m0 →
       st5.data.regs.get64 .r15 = BitVec.ofNat 64 (xn m0 - i) → st5.pc = Host.addrOf (k + 15) →
-      Eventually (Host.step) (LoopDone rt S σ bl m0 mp k) st5 := by
+      Eventually (step1 Host.exe) (LoopDone rt S σ bl m0 mp k) st5 := by
     intro st5 I5 h12 h13 h14 h15 hpc5
     obtain ⟨S', x, hx, rfl, hmem, hsame, h15', h12'⟩ := hinc
     have hm := match_n (m0 := m0) I5.tail.rsp
@@ -450,7 +450,7 @@ theorem head_spec (st : MachineState)
     (I : Inv rt S σ bl m0 mp (nAt m0 0) st) (h14 : st.data.regs.get64 .r14 = xp m0)
     (h15 : st.data.regs.get64 .r15 = BitVec.ofNat 64 (xn m0))
     (hpc : st.pc = if xn m0 = 0 then Host.addrOf (k + 25) else Host.addrOf (k + 11)) :
-    Eventually (Host.step) (LoopDone rt S σ bl m0 mp k) st := by
+    Eventually (step1 Host.exe) (LoopDone rt S σ bl m0 mp k) st := by
   obtain ⟨hlen, -, -, l19, -, -, -, -, hsetup, -⟩ := blocks
   by_cases hz : xn m0 = 0
   · simp only [hz, ↓reduceIte] at hpc
@@ -480,7 +480,7 @@ theorem head_spec (st : MachineState)
 include hp hfree hSf V P hB in
 /-- **The extents' `Vec`** (`25`): its buffer given back, on to `padding` (`30`). -/
 theorem outer_spec (st : MachineState) (hst : LoopDone rt S σ bl m0 mp k st) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 30) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 30) ∧
       Inv rt S σ bl m0 mp (nOut m0) st') st := by
   obtain ⟨hlen, -, -, -, -, l30, -, -, -, -, -, -, -, hotest, hocall, -⟩ := blocks
   obtain ⟨hpc, I, h14⟩ := hst
@@ -525,7 +525,7 @@ include hp hfree hSf V P hB in
 /-- **`padding`** (`30`): its `words`' buffer given back by a tail call of `free` (`33`), or the
 return (`40`). -/
 theorem end_spec (st : MachineState) (hpc : st.pc = Host.addrOf (k + 30)) (I : Inv rt S σ bl m0 mp (nOut m0) st) :
-    Eventually (Host.step) (Done tF rt S σ bl m0) st := by
+    Eventually (step1 Host.exe) (Done tF rt S σ bl m0) st := by
   obtain ⟨hlen, -, -, -, -, -, l40, -, -, -, -, -, -, -, -, hptest, hcall, hret⟩ := blocks
   have hall := take_all hB.addrs
   rw [witnessFree_eq] at hall
@@ -623,7 +623,7 @@ theorem witnessDrop_spec (hp : Placed wCode k) (hfree : FreeSpec rt Sf) (hS : Sf
   have eSS : S - 48 + tF.P + 8 = S := by show S - 48 + 40 + 8 = S; omega
   obtain ⟨hlen, l0, -, -, l25, -, -, hent, -⟩ := blocks
   rw [hp.label l0]
-  refine Eventually.bind (?_ : Eventually (Host.step) (Done tF rt (S - 48) σ bl m0)
+  refine Eventually.bind (?_ : Eventually (step1 Host.exe) (Done tF rt (S - 48) σ bl m0)
     ⟨m0, Host.addrOf (k + 0)⟩) fun st hd ↦ by
       obtain ⟨hpc, hrsp, hpost⟩ := hd.spec
       exact .done _ ⟨hpc, hrsp, by rw [← eSS]; exact hpost⟩

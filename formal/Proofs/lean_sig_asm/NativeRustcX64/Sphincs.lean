@@ -179,9 +179,9 @@ private theorem verify_correct_aux
     -- 5. Loader-populated GOT slots for memcpy and memset, pairwise disjoint and apart from the stack.
     (hGotSlots : GotSlotsOk initState sphincsStackSize ["memcpy", "memset"]) :
     -- Statement: starting at `sphincs_verify`'s entry in `initState`, every execution under
-    -- `Host.exe` terminates in finitely many steps (`Eventually (Host.step)`) at a
+    -- `Host.exe` terminates in finitely many steps (`Eventually (step1 Host.exe)`) at a
     -- `finalState` satisfying:
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         -- A. Control-flow return and ABI stack cleanup:
         --    PC reaches `retAddr` and `ret` pops the 8-byte return address from RSP.
@@ -309,7 +309,7 @@ private theorem verify_confined_aux
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
     -- 2. Execution under the restricted memory still terminates in finitely many steps and
     --    satisfies the full correctness, framing, and ABI postcondition:
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         -- A. Control-flow return and ABI stack cleanup.
         finalState.pc = retAddr ∧

@@ -93,8 +93,8 @@ theorem pureBodyMatch {ret : BitVec 64} (hb : Body m W 8 d) :
   match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
 
 theorem startAt {st : MachineState} {pc : Int64} {R : MachineState → Prop}
-    (e : st.pc = pc) (h : Eventually (Host.step) R ⟨st.data, pc⟩) :
-    Eventually (Host.step) R st := by
+    (e : st.pc = pc) (h : Eventually (step1 Host.exe) R ⟨st.data, pc⟩) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨d, p⟩ := st
   cases e
   exact h
@@ -111,8 +111,8 @@ theorem cubicPoint (hp : Placed code k) (h : VerifyLayerPre a s c m)
       reg d' .rbx = localAddr m 1344 →
       (∀ r ∈ [.rbp, .r12, .r13, .r14, .r15], reg d' r = reg d r) →
       FrSame m d.dmem d'.dmem 8 568 → FrSame m d.dmem d'.dmem 1368 2552 →
-      Eventually (Host.step) R ⟨d', Host.addrOf (k + b38Offset)⟩) :
-    Eventually (Host.step) R ⟨d, Host.addrOf (k + b37Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b38Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b37Offset)⟩ := by
   let E := envB m d [] (fun _ ↦ 0) (Host.addrOf (k + b37Offset + b37.length)).toBitVec
   have g := geo_of h
   have hwf : E.WF := wf0 h.1 hb
@@ -320,8 +320,8 @@ theorem samplePoint (hp : Placed code k) (h : VerifyLayerPre a s c m)
       reg d' .rbx = localAddr m 1344 → reg d' .rbp = tA m →
       reg d' .r12 = reg d .r12 → reg d' .r13 = reg d .r13 →
       FrSame m d.dmem d'.dmem 8 208 → FrSame m d.dmem d'.dmem 2744 1128 →
-      Eventually (Host.step) R ⟨d', Host.addrOf (k + b38Offset)⟩) :
-    Eventually (Host.step) R ⟨d, Host.addrOf (k + b35Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b38Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b35Offset)⟩ := by
   have g := geo_of h
   have hW := wFront_outs g
   let E := envB m d [] (fun _ ↦ 0) (Host.addrOf (k + b35Offset + b35.length)).toBitVec
@@ -472,8 +472,8 @@ theorem instanceKappa (hp : Placed code k) (h : VerifyLayerPre a s c m)
       EWAt d'.dmem (localAddr m 1344) ch →
       (∀ r, calleeSaved r = true → reg d' r = reg d r) →
       FrSame m d.dmem d'.dmem 8 208 → FrSame m d.dmem d'.dmem 2744 1128 →
-      Eventually (Host.step) R ⟨d', Host.addrOf (k + b40Offset)⟩) :
-    Eventually (Host.step) R ⟨d, Host.addrOf (k + b38Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b40Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b38Offset)⟩ := by
   have g := geo_of h
   have hW := wFront_outs g
   let E := envB m d [] (fun _ ↦ 0) (Host.addrOf (k + b38Offset + b38.length)).toBitVec
@@ -572,8 +572,8 @@ theorem evaluateProduct (hp : Placed code k) (h : VerifyLayerPre a s c m)
     (hcount : NativeRustcVm.WordAt d.dmem (localAddr m 120) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size)))
     {R : MachineState → Prop}
     (cont : ∀ d', BeforeLayer m a c p ch t d' →
-      Eventually (Host.step) R ⟨d', Host.addrOf (k + b42Offset)⟩) :
-    Eventually (Host.step) R ⟨d, Host.addrOf (k + b40Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b42Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b40Offset)⟩ := by
   have g := geo_of h
   have hW := wFront_outs g
   let E := envB m d [(gotAddr "memset", 8)] (fun _ ↦ 0)

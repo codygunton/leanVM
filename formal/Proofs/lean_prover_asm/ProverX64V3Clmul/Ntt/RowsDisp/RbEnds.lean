@@ -74,8 +74,8 @@ theorem RbJob.pool (J : RbJob X c x kb ka kf kr kl N0) {st : MachineState} (R : 
     (hN0 : c.rt.budget + N0 + 368 ≤ S) (hF : 504 ≤ S) (hpc : st.pc = Host.addrOf (k + X.start))
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {P : MachineState → Prop}
     (join : ∀ s2, Joined X c k x.Out x.Q st.data s2 →
-      Eventually (Host.step) (fun s => Released c.pool s2.data.dmem s.data.dmem ∧ P s) s2) :
-    Eventually (Host.step) (fun s => AtStop s ∨ (P s ∧ Ended X c x.Out x.All 1 s.data.dmem ∧
+      Eventually (step1 Host.exe) (fun s => Released c.pool s2.data.dmem s.data.dmem ∧ P s) s2) :
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨ (P s ∧ Ended X c x.Out x.All 1 s.data.dmem ∧
       ∀ i, 8 ≤ i → i < 616 → (∀ w ∈ X.wr, i < w.1 ∨ w.1 + w.2 ≤ i) →
         s.data.dmem.get? (c.fr i) = st.data.dmem.get? (c.fr i))) st := by
   have hSd : S + drainFrame + 608 ≤ c.S := by
@@ -97,7 +97,7 @@ theorem RbJob.inline (J : RbJob X c x kb ka kf kr kl N0) {d1 : MachineData} {s :
     (hrsp : rspOf s.data = c.fbase) (hdi : reg s.data .rdi = c.fr X.env) (hsi : reg s.data .rsi = 0)
     (hdx : reg s.data .rdx = reg d1 X.nR) (hdf : s.data.df = d1.df) (hkp : Kept d1.dmem s.data.dmem)
     (hsm : SameOutside d1.dmem s.data.dmem (InRange c.fbase 8)) :
-    Eventually (Host.step) (fun st => AtStop st ∨ ((st.pc = retOf s.data ∧ rspOf st.data = c.fbase + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ((st.pc = retOf s.data ∧ rspOf st.data = c.fbase + 8#64 ∧
       st.data.df = false ∧ ∀ r, calleeSaved r = true → reg st.data r = reg s.data r) ∧
       Ended X c x.Out x.All 1 st.data.dmem ∧
       ∀ i, 8 ≤ i → i < 616 → st.data.dmem.get? (c.fr i) = d1.dmem.get? (c.fr i))) s := by

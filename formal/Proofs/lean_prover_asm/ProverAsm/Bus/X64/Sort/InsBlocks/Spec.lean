@@ -70,7 +70,7 @@ def fact [Kraken.Labels] (rt : Runtime) (σ : RtState) (ps : List Nat) (key : Na
 theorem cut_step (hp : Placed code k) (hpre : Pre rt S σ ps key m0) (n : Nat) (g : Nat → BitVec 64)
     (st : MachineState)
     (hA : At2 k m0 0 (Out S m0) (Hs m0 ps.length) (node n) (fact rt σ ps key m0 n) g st) :
-    Eventually (Host.step) (fun st' => DoneB rt S σ ps key m0 st' ∨ ∃ n' g',
+    Eventually (step1 Host.exe) (fun st' => DoneB rt S σ ps key m0 st' ∨ ∃ n' g',
       At2 k m0 0 (Out S m0) (Hs m0 ps.length) (node n') (fact rt σ ps key m0 n') g' st' ∧
         μ n' g' st'.data < μ n g st.data) st := by
   match n, hA with

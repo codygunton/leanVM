@@ -135,7 +135,7 @@ theorem tail_rows {l : Label} {Pc : MachineData → Prop} {Qc : MachineData → 
     (hpost : ∀ d2, Qc st1.data d2 → RowsPost rt Sr σ1 R.a R.bP R.bL R.lP R.lL R.push R.pull R.gone st1.data d2)
     {X' : MachineData → Prop} (hX' : ∀ d2 : MachineData, Agree st1.data.dmem d2.dmem Br →
       Same st1.data.dmem d2.dmem (frB F m0) (frB F m0) (F + 8) → X' d2) :
-    Eventually (Host.step) (fun st2 => Stp st2 ∨
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨
       ∃ g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R Br X') g' st2) st1 := by
   have hP := hO.pre0 hC
   have hAx := at_tail hP hO hC hAc hA

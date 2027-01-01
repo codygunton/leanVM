@@ -64,7 +64,7 @@ sym_walk wLp := run code jtW cutsW lp.i lp.S
 theorem lp_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 ≤ S) (hW : Whole rt S σ0 N n ps xs w m0)
     {i : Nat} (hi : i < ps.length)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) lp (AtHead rt σ0 m0 n ps xs.length w i) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) aft
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) aft
       (Loop rt σ0 m0 n ps xs.length w i (i + 1)) g' st' (rtRel σ0.own)) st := by
   have hS : 608 ≤ S := by omega
   have hC := hW.ctx hS
@@ -264,7 +264,7 @@ theorem aft_step (hp : Placed code k) (hS : 608 ≤ S) (hW : Whole rt S σ0 N n 
     (hi : i < ps.length)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) aft (Loop rt σ0 m0 n ps xs.length w i (i + 1)) g st
       (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => (i + 1 = ps.length ∧ Ret rt S σ0 n ps w m0 st') ∨
+    Eventually (step1 Host.exe) (fun st' => (i + 1 = ps.length ∧ Ret rt S σ0 n ps w m0 st') ∨
       (i + 1 < ps.length ∧ ∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) lp
         (AtHead rt σ0 m0 n ps xs.length w (i + 1)) g' st' (rtRel σ0.own))) st := by
   have hC := hW.ctx hS
@@ -337,7 +337,7 @@ theorem aft_step (hp : Placed code k) (hS : 608 ≤ S) (hW : Whole rt S σ0 N n 
 theorem loop_run (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : Whole rt S σ0 N n ps xs w m0) : ∀ r i, i + r + 1 = ps.length → ∀ g st,
       At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) lp (AtHead rt σ0 m0 n ps xs.length w i) g st (rtRel σ0.own) →
-      Eventually (Host.step) (Ret rt S σ0 n ps w m0) st
+      Eventually (step1 Host.exe) (Ret rt S σ0 n ps w m0) st
   | r, i, h, g, st, hA => by
     refine Eventually.bind (lp_step hp hcpy hSr hW (i := i) (by omega) hA) fun st1 ⟨g1, h1⟩ => ?_
     refine Eventually.bind (aft_step hp (by omega) hW (i := i) (by omega) h1) fun st2 h2 => ?_
@@ -350,7 +350,7 @@ theorem loop_run (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 
 /-- **The arm, from the entry to the return.** -/
 theorem whole_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : Whole rt S σ0 N n ps xs w m0) :
-    Eventually (Host.step) (fun st => Ret rt S σ0 n ps w m0 st ∨ AtStop st) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (fun st => Ret rt S σ0 n ps w m0 st ∨ AtStop st) ⟨m0, Host.addrOf k⟩ := by
   have hS : 608 ≤ S := by omega
   have hp0 := hW.ps0
   refine Eventually.bind (arg_step hp hW hS) fun st h => ?_

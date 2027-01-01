@@ -27,7 +27,7 @@ theorem rounds {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpe
     (hlin : ProverAsm.Statement.Keccak.LinearSpec) (hcpy : x.tag = true → MemcpySpec rt x.S') :
     ∀ n (g : Nat → BitVec 64) (st : MachineState),
       At2 k x.m0 48 x.Out (Hs x) (c460 x.tag) (P460 x) g st (rtRel x.σ0.own) → x.last - rnd g ≤ n →
-      Eventually (Host.step) (fun st' ↦
+      Eventually (step1 Host.exe) (fun st' ↦
         (∃ g', At2 k x.m0 48 x.Out (Hs x) (c618 x.tag) (P618 x) g' st' (rtRel x.σ0.own))) st
   | n, g, st, hA, hn => by
     have hrl : rnd g ≤ x.last := hA.p.2.2.1
@@ -35,7 +35,7 @@ theorem rounds {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpe
     obtain ⟨g1, hA1, -, hr1⟩ := h1
     have latch : ∀ {g2 : Nat → BitVec 64} {st2 : MachineState},
         At2 k x.m0 48 x.Out (Hs x) (c452 x.tag) (P617 x) g2 st2 (rtRel x.σ0.own) → rnd g2 = rnd g →
-        Eventually (Host.step) (fun st' ↦
+        Eventually (step1 Host.exe) (fun st' ↦
           (∃ g', At2 k x.m0 48 x.Out (Hs x) (c618 x.tag) (P618 x) g' st' (rtRel x.σ0.own))) st2 :=
       fun hA2 hr2 ↦ (c452_step hp hx hA2).bind fun st3 h3 ↦ by
         rcases h3 with h | ⟨g3, hA3, hr3⟩
@@ -55,14 +55,14 @@ theorem rounds {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpe
 theorem bl_run (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
     (hcs : CallocSpec x.rt x.S') (hfs : FreeSpec x.rt x.S') (hls : BlLanesSpec x.S')
     (hlin : ProverAsm.Statement.Keccak.LinearSpec) (hcpy : x.tag = true → MemcpySpec x.rt x.S') (hslice : BlSliceSpec k) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧
         BlockLanesPost x.rt x.S x.σ0 x.depth x.sl x.m0 st.data) ∨ FailStop st)
       ⟨x.m0, Host.addrOf k⟩ := by
   -- from the frees to the return
   have tail : ∀ {g : Nat → BitVec 64} {st : MachineState},
       At2 k x.m0 48 x.Out (Hs x) (c618 x.tag) (P618 x) g st (rtRel x.σ0.own) →
-      Eventually (Host.step) (fun st ↦
+      Eventually (step1 Host.exe) (fun st ↦
         (st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧
           BlockLanesPost x.rt x.S x.σ0 x.depth x.sl x.m0 st.data) ∨ FailStop st) st :=
     fun hA ↦ (c618_step hp hx hfs hA).bind fun _ ⟨_, hA1⟩ ↦

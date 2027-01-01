@@ -126,7 +126,7 @@ theorem lim_of {σs : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
 /-- **From `one` before element `i`**: `two` (at `i` or `i + 1`) or `fin`. -/
 theorem one_step (F : Facts rt S σ vs m0) (hp : Placed code k) {i : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutE σ S m0 vs) NoH one (PO rt σ vs m0 i) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ i0 g', At2 k m0 48 (OutE σ S m0 vs) NoH two
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ i0 g', At2 k m0 48 (OutE σ S m0 vs) NoH two
         (PT rt σ vs m0 i0 0) g' st') ∨ ∃ g', At2 k m0 48 (OutE σ S m0 vs) NoH fin (PE rt σ vs m0) g' st')
       st := by
   obtain ⟨hC, hi, hie, h20, h21, h24, h25, h22, h23⟩ := hA.p

@@ -55,8 +55,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {table 
 theorem fold_task (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : taskStack Sc ≤ S)
     (hpre : MleEvalTaskPre rt S σ table point m0) {st : MachineState}
     (H : At247 k rt S σ table point m0 σc p buf st) (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop}
-    (cont : ∀ σc' st', At261 k rt S σ table point m0 σc' p st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (cont : ∀ σc' st', At261 k rt S σ table point m0 σc' p st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   unfold taskStack at hS
   have hpre0 := hpre
   obtain ⟨-, hal, hrt, -, -, -, hpt, hpl, hle, -, htabs, -⟩ := hpre0

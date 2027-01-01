@@ -31,7 +31,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims; look for a premise that hides in it (an existence, a disjunction):
 
-- claim Eventually (step1 exe) (fun st => (st.pc = addrOf (k + 3267) ∧ ∃ σ' pv, StartPost rt S σ (fiatShamirIv (bytecodeWords program)) (publicInputDigest pi) m st.data σ' pv ∧ ProverStateAt σ' st.data.dmem (frameAt m 960) (foldl Transcri …
+- claim Eventually (_root_.step1 exe) (fun st => (st.pc = addrOf (k + 3267) ∧ ∃ σ' pv, StartPost rt S σ (fiatShamirIv (bytecodeWords program)) (publicInputDigest pi) m st.data σ' pv ∧ ProverStateAt σ' st.data.dmem (frameAt m 960) (foldl Transcri …
 
 `ProveSizes`: the ghosts `logMem`, `rows`, `ρ` are the frame words themselves; the check is that the words are mapped. `StartPre.base` is `ProveFrame` in one check: RSP modulo 16, `RtPre` but the runtime's invariant, the frame's 2888 bytes mapped, not wrapping and apart from the GOT slots, the round constants in place.
 -/

@@ -62,7 +62,7 @@ theorem seed_at_run_elems [CallShape] {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp
       x program bl seg m)
     (hel : ∀ b ∈ elemsBlocks m.dmem (reg m .rdx) 0 program.decoded.witness.length, b ∈ σ.live ∧ ¬ Meets H b ∧ b ∉ onceBuf m) :
     ∃ P : PoolSt, P.At σ tb (tb + addrOf workerIdDtpoffLabel) off m.dmem ∧
-      Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
+      Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
         (GPowTablesAt r st.data.dmem ∧ ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
           ∀ q, InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks m.dmem) q → st.data.dmem.get? q = m.dmem.get? q) ∧
         EndAt (rt.withBudget Sl) (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m)

@@ -455,7 +455,7 @@ theorem Bd.done [Host] {k : Nat} {ds : List Directive} {Sy Sy' : SState} {st : M
     (cont : ∀ st', Match (frameEnv m0 st.data F [] (fun _ ↦ 0) 0) Sy' st'.data →
       st'.pc = retOf m0 → rspOf st'.data = rspOf m0 + 8#64 → Saved m0 st'.data →
       st'.data.dmem = st.data.dmem → Q st') :
-    Eventually (Host.step) Q st := by
+    Eventually (step1 Host.exe) Q st := by
   have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := 0) hb hst hFS
   refine exec_at hk hx hwf nofun hpc hm fun st' hm' hpc' ↦ ?_
   obtain ⟨hsv, hrsp⟩ := Frame.epilogue hb.fr hwf hm' hE

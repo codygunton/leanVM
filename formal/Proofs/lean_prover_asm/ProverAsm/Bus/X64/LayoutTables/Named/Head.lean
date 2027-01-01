@@ -44,7 +44,7 @@ theorem lh_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 8
     (hsz : Wide Stp ∨ ∀ s ∈ cs, s.utf8ByteSize < 2 ^ 63) {i : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs i) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Done Stp rt S σ0 cs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 cs m0 st' ∨
       (∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs (i + 1)) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lp (PP rt σ0 m0 cs ps i) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hpos, σ, names, hn, hB⟩ := hA.p

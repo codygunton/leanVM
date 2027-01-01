@@ -63,7 +63,7 @@ theorem done_pushW5 (h : SHyp c)
     (hrsp0 : S.reg .rsp = some (.ptr 0 (0 : Nat))) (hrdi0 : S.reg .rdi = some (.ptr 0 (248 : Nat)))
     (hrsi0 : S.reg .rsi = some (.ptr 0 (24 : Nat)))
     (hcp : ∀ t < 48, findWrite 0 (24 + t) S.mem = some (elemPiece t)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c pushW5 (PPushW5 c) (gC σs [] pushWM (A.envAt c.k g s.data) s2.data) s2) s1 := by
   subst hσ
   obtain ⟨o, names, prog, byPc, w, k, ke, kv, es, hLS, hwk, ⟨hk, h84, h85⟩, hidx, hle, hesl, h87,

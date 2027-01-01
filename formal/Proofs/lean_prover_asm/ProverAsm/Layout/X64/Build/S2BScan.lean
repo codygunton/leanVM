@@ -121,8 +121,8 @@ variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop} {H : (Na
 theorem walkStepB (hp : Placed code k) (hA : At2 k m0 8 Out H A P g st rel) {tgt : Nat → Option EdgeB}
     {f : Leaf → Bool} (hw : walkOkBG A tgt f = true) {Q : MachineState → Prop}
     (cont : ∀ lf, leafOkB A tgt (limS2 A) lf = true → f lf = true → ∀ st',
-      lf.Holds (A.envAt k g st.data) k st' → Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st :=
+      lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st :=
   At2.walkOk hp hA (walkOkBG_leaves hw) (fun _ hl => leafOkB_ret (Bool.and_eq_true _ _ |>.mp hl).1)
     fun lf hl => cont lf (Bool.and_eq_true _ _ |>.mp hl).1 (Bool.and_eq_true _ _ |>.mp hl).2
 
@@ -131,7 +131,7 @@ theorem fail_leafB (a : BuildArgs) {Stp : MachineState → Prop} [StopOk Stp a] 
     (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2896)) {tgt : Nat → Option EdgeB}
     {lim : List (Nat × Nat × Nat)} {lf : Leaf} (hl : leafOkB A tgt lim lf = true) (hf : failLf lf = true)
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) lf.S st1.data)
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 lf.stop) : Eventually (Host.step) Stp st1 := by
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 lf.stop) : Eventually (step1 Host.exe) Stp st1 := by
   obtain ⟨d, hd, hc⟩ := failLf_at hf
   rcases leafOkB_cases hl with ⟨i, hs, -, hrsp⟩ | ⟨i, e, hs, hi, -⟩ | ⟨l, e, hs, -⟩
   · rw [hs] at hpc

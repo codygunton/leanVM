@@ -154,7 +154,7 @@ def executionSeed [Host] (fns : List (Kraken.Label × List Directive))
     pool.At c.σ (c.σ.tls 0) cell off c.m0.dmem →
     let plan := planOf p
     let seed := seedOf p
-    Eventually (Host.step) (fun st ↦ AllocationAbort st ∨
+    Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
       SeedCall c st.data ∧ NoWrap (reg st.data .rsi) 48 ∧ WalkMem.InsMatch plan x.prog ∧
       ∃ planBuffers,
         let K := WalkMem.fixedKit (ExecOnce.eoReads c planBuffers) H
@@ -225,7 +225,7 @@ def SeedGap [Host] (rt : Runtime) (libcStack : Nat) (tls cell : BitVec 64) (off 
     X x p c seg →
     let plan := planOf p
     let seed := seedOf p
-    Eventually (Host.step) (fun st ↦ AllocationAbort st ∨
+    Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
       SeedCall c st.data ∧ NoWrap (reg st.data .rsi) 48 ∧ WalkMem.InsMatch plan x.prog ∧
       ∃ planBuffers,
         let K := WalkMem.fixedKit (ExecOnce.eoReads c planBuffers) WalkMem.rowsHeld

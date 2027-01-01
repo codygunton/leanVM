@@ -297,7 +297,7 @@ theorem rate_of_known_pool {So : Nat} (hl : ListPlaced) (hm : MorePlaced) (hp : 
     (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (I : LegalCall b x R tb cell off M t)
     (hρ : ¬ x.RateOk)
     {st : MachineState} (h : (EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st) :
-    Eventually (Host.step) (fun st ↦ (ErrorBack b tb off M t x st ∧ (¬ PoolUninit b.m0.dmem → ¬ PoolUninit st.data.dmem)) ∨ EarlyBack C₀ b tb off M x st ∨ AllocAbort st) st := by
+    Eventually (step1 Host.exe) (fun st ↦ (ErrorBack b tb off M t x st ∧ (¬ PoolUninit b.m0.dmem → ¬ PoolUninit st.data.dmem)) ∨ EarlyBack C₀ b tb off M x st ∨ AllocAbort st) st := by
   obtain ⟨_, hcp⟩ := (runCode hl hm hcd).cpuProve
   have b1 := B.build
   have b2 := B.once
@@ -325,7 +325,7 @@ theorem rate_of_known {So : Nat} (hl : ListPlaced) (hm : MorePlaced) (hp : Place
     (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (I : LegalCall b x R tb cell off M t)
     (hρ : ¬ x.RateOk)
     {st : MachineState} (h : (EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st) :
-    Eventually (Host.step) (fun st ↦ ErrorBack b tb off M t x st ∨ EarlyBack C₀ b tb off M x st ∨ AllocAbort st) st :=
+    Eventually (step1 Host.exe) (fun st ↦ ErrorBack b tb off M t x st ∨ EarlyBack C₀ b tb off M x st ∨ AllocAbort st) st :=
   (rate_of_known_pool hl hm hp hcd hpath hxo B I hρ h).mono fun _ ↦ Or.imp_left And.left
 
 /-- **A legal call of Prove with a rate that it does not take** (`hρ`), for any input: Prove returns with status 16 (`INVALID_RATE`), or before `cpu::prove`'s call, or an allocation of `start` fails.
@@ -334,7 +334,7 @@ theorem prove_rate {So : Nat} (hl : ListPlaced) (hm : MorePlaced) (hp : Placed P
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R) (hρ : ¬ x.RateOk) :
-    Eventually (Host.step) (fun st ↦ ErrorBack b tb off M t x st ∨ EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ ErrorBack b tb off M t x st ∨ EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain rfl := I.cellEq
   exact (prove_to_call (C₀ := C₀) hl hp hpath hlk hxo B I hMx hstart).bind fun _ h ↦ rate_of_known hl hm hp hcd hpath hxo B I hρ h.1
 
@@ -408,10 +408,10 @@ theorem prove_call_if {Ln : Prop}
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ (Ln → CallEndClosed Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ∧ (¬ Ln → CallEnd Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l))) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ (Ln → CallEndClosed Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ∧ (¬ Ln → CallEnd Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l))) ⟨b.m0, Host.addrOf b.k⟩ := by
   -- an end at one state is an end on the path to it
-  have path : ∀ {P : MachineState → Prop}, Eventually (Host.step) P ⟨b.m0, Host.addrOf b.k⟩ → (∀ st l, st ∈ l → P st → (Ln → CallEndClosed Block b tb off cd S k ks ke M t x l) ∧ (¬ Ln → CallEnd Block b tb off cd S k ks ke M t x l)) →
-      Eventually (Host.step) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ (Ln → CallEndClosed Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ∧ (¬ Ln → CallEnd Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l))) ⟨b.m0, Host.addrOf b.k⟩ := fun h f ↦
+  have path : ∀ {P : MachineState → Prop}, Eventually (step1 Host.exe) P ⟨b.m0, Host.addrOf b.k⟩ → (∀ st l, st ∈ l → P st → (Ln → CallEndClosed Block b tb off cd S k ks ke M t x l) ∧ (¬ Ln → CallEnd Block b tb off cd S k ks ke M t x l)) →
+      Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ (Ln → CallEndClosed Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ∧ (¬ Ln → CallEnd Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l))) ⟨b.m0, Host.addrOf b.k⟩ := fun h f ↦
     (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h).mono fun st ⟨h, hr⟩ ↦ by
       obtain ⟨l, hl⟩ := runs_steps hr
       exact ⟨_, hl, f _ _ (by simp) h⟩
@@ -452,7 +452,7 @@ theorem prove_call
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ CallEnd Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ CallEnd Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_call_if (Ln := False) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hstart hrep).mono fun _ ⟨l, hs, h⟩ ↦ ⟨l, hs, h.2 id⟩
 
 /-- **`prove_call` without its two open ends**: a legal call of Prove with any valid input comes to an end of `CallEndClosed`, on the list of all states of its run, from the same premises.
@@ -472,7 +472,7 @@ theorem prove_call_closed
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (Host.step) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ CallEndClosed Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ CallEndClosed Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_call_if (Ln := True) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hstart hrep).mono fun _ ⟨l, hs, h⟩ ↦ ⟨l, hs, h.1 trivial⟩
 
 end

@@ -123,7 +123,7 @@ at a stop. -/
 theorem stop_site (hp : Placed code k) {d : Nat} (hd : d ∈ stopSites) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + d)) (h8 : 8 ≤ (rspOf st.data).toNat)
     (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
-    Eventually (Host.step) AtStop st := by
+    Eventually (step1 Host.exe) AtStop st := by
   have hok := List.all_eq_true.mp stops_ok d hd
   unfold stopOk at hok
   split at hok
@@ -146,7 +146,7 @@ theorem stop_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → P
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
     (hrs : A.rs[0]? = some (17, 2896)) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) {d : Nat} (hd : d ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + d)) :
-    Eventually (Host.step) AtStop st' :=
+    Eventually (step1 Host.exe) AtStop st' :=
   hA.stop_leaf (Fragment.region0 (size := 2888) hA hrs st.data) (by decide) hm hrsp (fun _ => stop_site hp hd) hpc
 
 /-- **The walk of a call from `stopS`**: what holds at every leaf holds where the run goes, for a state whose 8 bytes
@@ -155,7 +155,7 @@ theorem site_walk (hp : Placed code k) {d : Nat} {lv : List Leaf} (hw : run code
     (hret : ∀ lf ∈ lv, ∃ l, lf.stop = .call l (d + 1)) {st : MachineState} (hpc : st.pc = Host.addrOf (k + d))
     (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) {R : MachineState → Prop}
     (cont : ∀ lf ∈ lv, ∀ st', lf.Holds (Env.ofMachine st.data [(rspOf st.data - 8#64, 8)] (fun _ => 0)
-      (Host.addrOf (k + (d + 1))).toBitVec) k st' → R st') : Eventually (Host.step) R st := by
+      (Host.addrOf (k + (d + 1))).toBitVec) k st' → R st') : Eventually (step1 Host.exe) R st := by
   have hlo : (rspOf st.data - 8#64).toNat = (rspOf st.data).toNat - 8 := by
     rw [BitVec.toNat_sub]; simp only [BitVec.toNat_ofNat]; omega
   refine walk_cases hp hw ⟨fun r b n hr => ?_, fun r b n hr i hi => ?_, fun r r' b b' n n' _ hne hr hr' => ?_⟩
@@ -184,7 +184,7 @@ theorem site_walk (hp : Placed code k) {d : Nat} {lv : List Leaf} (hw : run code
 theorem fail_site (hp : Placed code k) {d : Nat} (hd : d ∈ failSites) {st : MachineState} (hr : reg st.data .rdi ≠ 0)
     (hpc : st.pc = Host.addrOf (k + d))
     (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
-    Eventually (Host.step) (fun s => s.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg s.data .rdi ≠ 0) st := by
+    Eventually (step1 Host.exe) (fun s => s.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg s.data .rdi ≠ 0) st := by
   have hok := List.all_eq_true.mp fails_ok d hd
   unfold failOk at hok
   split at hok
@@ -211,7 +211,7 @@ theorem fail_leaf (a : ProverAsm.Contract.Layout.BuildArgs) [hs : StopOk Stp a] 
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
     (hrs : A.rs[0]? = some (17, 2896)) {lf : Leaf} (hm : Match (A.envAt k g st.data) lf.S st'.data)
     (hrsp : lf.S.reg .rsp = some (.ptr 0 8)) (hf : failLf lf = true) {d : Nat} (hd : lf.stop = .at d)
-    (hpc : st'.pc = Host.addrOf (k + d)) : Eventually (Host.step) Stp st' := by
+    (hpc : st'.pc = Host.addrOf (k + d)) : Eventually (step1 Host.exe) Stp st' := by
   have h0 := Fragment.region0 (size := 2888) hA hrs st.data
   have hnw := hA.wf.noWrap 0 _ _ h0
   have hr : rspOf st'.data = Fragment.fragBase m0 + 8#64 := by
@@ -241,7 +241,7 @@ theorem panic_leaf {a : ProverAsm.Contract.Layout.BuildArgs} [hs : StopOk Stp a]
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
     (hrs : A.rs[0]? = some (17, 2896)) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) {d : Nat} (hd : d ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + d))
-    (hx : StopFacts a → False) : Eventually (Host.step) Stp st' :=
+    (hx : StopFacts a → False) : Eventually (step1 Host.exe) Stp st' :=
   hs.panic.elim (fun h => (hx h).elim) fun h => (stop_leaf hp hA hrs hm hrsp hd hpc).mono h
 
 end

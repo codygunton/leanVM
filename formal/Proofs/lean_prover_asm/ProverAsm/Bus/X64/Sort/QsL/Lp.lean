@@ -214,7 +214,7 @@ theorem lp_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (
     (hp : Placed C.code k) {n1 : Nat} (hn1 : xs.length ≤ n1)
     (hheap : UnstableS Stp C.heapL rt S E.At s.sz 1 n1 E.Le) (hm3 : Median3S Stp C.m3L rt S' E.At s.sz)
     (hA : AtP s k S σ xs m0 (lp s) (PLp E.At s.sz E.Le rt S L σ xs m0) g st) :
-    Eventually (Host.step) (LpNext Stp s E k S L rt σ xs m0 (g 21)) st := by
+    Eventually (step1 Host.exe) (LpNext Stp s E k S L rt σ xs m0 (g 21)) st := by
   have hS : 96 ≤ S := by omega
   obtain ⟨hdf, h33, ⟨hL1, hL2⟩, σc, pre, cur, hrt, hv, hperm, hdone, e20, e21, hanc⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wLp
@@ -361,7 +361,7 @@ theorem lp_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (
 decremented. -/
 theorem m3_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS : 96 ≤ S)
     (hp : Placed C.code k) (hA : AtP s k S σ xs m0 (m3 s) (PM3 E.At s.sz E.Le rt S L σ xs m0) g st) :
-    Eventually (Host.step) (PivNext s E k S L rt σ xs m0 (g 21)) st := by
+    Eventually (step1 Host.exe) (PivNext s E k S L rt σ xs m0 (g 21)) st := by
   obtain ⟨⟨hdf, h33, hL, σc, pre, cur, hrt, hloop⟩, hz, i, hi, e28⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wM3
   have hlb := len_bound hpre

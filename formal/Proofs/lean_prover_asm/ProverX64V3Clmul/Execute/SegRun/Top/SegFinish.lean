@@ -49,16 +49,16 @@ def FinishOr [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n 
 /-- **From the state `st` in the call `c` of `segments::run`**: the launch `u` of the first dispatch; from it the workers' join `j`, in the call `c'` that goes on after the dispatch; and from the
 join a state with `Q`. Or the epilogue, with no launch named before it, and from it a state with `Q`. Each part may end in `Stop` in the place of its next state. -/
 def SegThrough [Host] (Stop : MachineState → Prop) (off : Nat) (c : Ctx) (Q : MachineState → Prop) (st : MachineState) : Prop :=
-  Eventually (Host.step) (fun u ↦ Stop u ∨ (AtRet c u ∧ Eventually (Host.step) (fun r ↦ Q r ∨ Stop r) u) ∨
-    ∃ s t yp p n, LoopBy s ∧ AtLaunch c s t yp p n u ∧ Eventually (Host.step) (fun j ↦ Stop j ∨
-      ∃ c', GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧ Eventually (Host.step) (fun r ↦ Q r ∨ Stop r) j) u) st
+  Eventually (step1 Host.exe) (fun u ↦ Stop u ∨ (AtRet c u ∧ Eventually (step1 Host.exe) (fun r ↦ Q r ∨ Stop r) u) ∨
+    ∃ s t yp p n, LoopBy s ∧ AtLaunch c s t yp p n u ∧ Eventually (step1 Host.exe) (fun j ↦ Stop j ∨
+      ∃ c', GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧ Eventually (step1 Host.exe) (fun r ↦ Q r ∨ Stop r) j) u) st
 
 /-- **`SegThrough` with `finish`'s entry after the join**: from the join `j` the state `f` (`FinishOr`), and from `f` a state with `Q`. -/
 def SegFinish [Host] (Stop : MachineState → Prop) (off : Nat) (c : Ctx) (Q : MachineState → Prop) (st : MachineState) : Prop :=
-  Eventually (Host.step) (fun u ↦ Stop u ∨ (AtRet c u ∧ Eventually (Host.step) (fun r ↦ Q r ∨ Stop r) u) ∨
-    ∃ s t yp p n, LoopBy s ∧ AtLaunch c s t yp p n u ∧ Eventually (Host.step) (fun j ↦ Stop j ∨
-      ∃ c', GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧ Eventually (Host.step) (fun f ↦ Stop f ∨
-        FinishOr c' s t yp p n f ∧ Eventually (Host.step) (fun r ↦ Q r ∨ Stop r) f) j) u) st
+  Eventually (step1 Host.exe) (fun u ↦ Stop u ∨ (AtRet c u ∧ Eventually (step1 Host.exe) (fun r ↦ Q r ∨ Stop r) u) ∨
+    ∃ s t yp p n, LoopBy s ∧ AtLaunch c s t yp p n u ∧ Eventually (step1 Host.exe) (fun j ↦ Stop j ∨
+      ∃ c', GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧ Eventually (step1 Host.exe) (fun f ↦ Stop f ∨
+        FinishOr c' s t yp p n f ∧ Eventually (step1 Host.exe) (fun r ↦ Q r ∨ Stop r) f) j) u) st
 
 end
 
@@ -68,9 +68,9 @@ variable [Host] {G : Ctx → Prop} {I : WalkState GPow → Prop} {Stop : Machine
   {tls cell : BitVec 64} {st : MachineState}
 
 /-- The same way to a later state. -/
-theorem SegFinish.bind {Q Q' : MachineState → Prop} (h : SegFinish Stop off c Q st) (hq : ∀ r, Q r → Eventually (Host.step) (fun r ↦ Q' r ∨ Stop r) r) :
+theorem SegFinish.bind {Q Q' : MachineState → Prop} (h : SegFinish Stop off c Q st) (hq : ∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stop r) r) :
     SegFinish Stop off c Q' st := by
-  have go : ∀ {a : MachineState}, Eventually (Host.step) (fun r ↦ Q r ∨ Stop r) a → Eventually (Host.step) (fun r ↦ Q' r ∨ Stop r) a :=
+  have go : ∀ {a : MachineState}, Eventually (step1 Host.exe) (fun r ↦ Q r ∨ Stop r) a → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stop r) a :=
     fun h ↦ h.bind fun r h ↦ h.elim (hq r) fun h ↦ .done _ (.inr h)
   exact h.mono fun u h ↦ h.imp_right (·.imp (fun ⟨h1, h2⟩ ↦ ⟨h1, go h2⟩) fun ⟨s, t, yp, p, n, h1, h2, h3⟩ ↦
     ⟨s, t, yp, p, n, h1, h2, h3.mono fun j h ↦ h.imp_right fun ⟨c', k1, k2, k3⟩ ↦ ⟨c', k1, k2, k3.mono fun f h ↦ h.imp_right fun ⟨j1, j2⟩ ↦ ⟨j1, go j2⟩⟩⟩)
@@ -84,7 +84,7 @@ theorem SegFinish.through {Q : MachineState → Prop} (h : SegFinish Stop off c 
 private theorem cuts_short {S0 : Nat} (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop c.rt tls off) (L : CallLib c tls cell off Sd) (F : LaunchLib c off S)
     (hpre : Leave.StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (hx : LoopBy c.x0 ∧ ShortBy c.x0)
     (herr : ∀ e, ¬ c.Run' c.x0 (.error e)) :
-    Eventually (Host.step) (fun st ↦ AtRet c st ∨ AllocAbort st ∨ ∃ s t yp p n, (LoopBy s ∧ ShortBy s) ∧ DispatchCuts Stop off c s t yp p n st) ⟨c.m0, Host.addrOf c.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ AtRet c st ∨ AllocAbort st ∨ ∃ s t yp p n, (LoopBy s ∧ ShortBy s) ∧ DispatchCuts Stop off c s t yp p n st) ⟨c.m0, Host.addrOf c.k⟩ := by
   refine (segRun_all (G := (· = c)) (I := fun s ↦ LoopBy s ∧ ShortBy s) (Stop := fun st ↦ AllocAbort st ∨ ∃ s t yp p n, (LoopBy s ∧ ShortBy s) ∧ DispatchCuts Stop off c s t yp p n st)
     (fun h ↦ h ▸ L.join) ⟨fun {c' s st} hc' hs h ↦ ?_, fun {c' s st} hc' hs h ↦ ?_⟩ (fun _ ↦ bounds_keep) rfl hpre (fun h ↦ h ▸ L.merge.memcpy) (fun h ↦ h ▸ L.drop) hc hS
     L.finish.tls.symm hpool hx).mono fun _ h ↦ h.imp_left fun ⟨_, e, h⟩ ↦ e ▸ h
@@ -98,7 +98,7 @@ theorem join_through_finish (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (R
     (hst : ∀ st, ProverAsm.Statement.AtAllocFailure st → Stop st) (hc : G c) (hs : I s) {es : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option ProverX64V3Clmul.Hints.GPowHdr} {ob : BitVec 64} (h : AtRan c s t yp p n es bl own σ tb st) (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat) :
-    Eventually (Host.step) (fun f ↦ Stop f ∨ FinishOr c s t yp p n f ∧ Eventually (Host.step) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') f) st := by
+    Eventually (step1 Host.exe) (fun f ↦ Stop f ∨ FinishOr c s t yp p n f ∧ Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') f) st := by
   have hP : ∀ {c}, G c → PassLib c := fun h ↦ .of_join (hG h).join (hG h).merge.memcpy (hG h).drop
   have hT : ∀ {σ tb lv d}, SiteIn c σ tb lv d → 0 < c.threads := fun ⟨_, _, hS, _⟩ ↦ by
     obtain ⟨_, _, -, -, -, -, h1⟩ := hS.ready.1.1
@@ -165,7 +165,7 @@ theorem segRun_finish {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 
   have joins : Joins G J Stop := joins_of (fun h ↦ hG h) (fun h ↦ h.2.2) (fun s (h : J s) ↦ h.1) cold h1 fun h ↦ by rw [hrt h]; exact h2
   have turns : Turns G J Stop := turns_of_joins (fun h ↦ hG h) joins (fun _ h ↦ h) hst
   -- the epilogue's own steps
-  have ret : ∀ {st : MachineState}, (∃ c, G c ∧ AtRet c st) ∨ Stop st → Eventually (Host.step) (fun r ↦ (r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧
+  have ret : ∀ {st : MachineState}, (∃ c, G c ∧ AtRet c st) ∨ Stop st → Eventually (step1 Host.exe) (fun r ↦ (r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧
       SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 r.data) ∨ Stop r) st := fun h ↦
     segRun_shared (.done _ h) (fun c (h : G c) ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.join.lib.placed, h.2.1.join.lib.layout, h.2.1.finish.reads⟩) hE.layout hE.pre.rt.2.2.1
       (fun b hb ↦ (hE.pre.live b hb).1) hE.writes hT hk

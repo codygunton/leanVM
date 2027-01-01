@@ -30,7 +30,7 @@ variable [Host] {c : SCtx} {k : Nat}
 /-- **The miss**: from `113`, a pass with no cell at the free. -/
 theorem miss_step (hP : c.Pre) (hp : Placed code k) {x : Mem GPow} {p : Nat} {todo : List Nat}
     {st : MachineState} (h : PopMiss c k x p todo st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ ElemAt c k (x.setLinks p []) todo (x.links p) st' ∨ AllocAbort st') st := by
   obtain ⟨hpc, s, th, rfl, H, hf, hr10⟩ := h
   have hnil : s.x.links p = [] := links_nil_of_find H.inv.held.full.mem.links hf

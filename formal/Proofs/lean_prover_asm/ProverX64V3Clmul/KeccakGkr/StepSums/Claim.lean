@@ -191,7 +191,7 @@ theorem inlineRun {rt : Runtime} (hp : Placed code k) (hL : L = L1 ∨ L = L2) (
   have hentry : Kraken.label! y.tramp = Host.addrOf (k + 0) := hp.label htr
   rw [hentry, Nat.add_zero]
   have hf : ∀ M, FoldGroup.frame M ≤ FoldGroup.frame 64 → FoldGroup.frame M + S' ≤ FoldGroup.frame 64 + S' := fun M h ↦ by omega
-  have hfold : ∀ N ∈ FoldGroup.chunkCounts, FoldGroupSpecR (Host.step) x.Rd x.Wr N x.Sf := by
+  have hfold : ∀ N ∈ FoldGroup.chunkCounts, FoldGroupSpecR (step1 Host.exe) x.Rd x.Wr N x.Sf := by
     intro N hN
     obtain ⟨j, hj⟩ := hF N hN
     simp only [FoldGroup.chunkCounts, List.mem_cons, List.not_mem_nil, or_false] at hN
@@ -200,7 +200,7 @@ theorem inlineRun {rt : Runtime} (hp : Placed code k) (hL : L = L1 ∨ L = L2) (
     · exact FoldGroup.foldGroupSpecR16 hj (hf 16 (by decide)) (.of_spec hms)
     · exact FoldGroup.foldGroupSpecR32 hj (hf 32 (by decide)) (.of_spec hms)
     · exact FoldGroup.foldGroupSpecR64 hj (hf 64 (by decide)) (.of_spec hms)
-  have hset : MemsetR (Host.step) x.Rd x.Wr x.Sf := by
+  have hset : MemsetR (step1 Host.exe) x.Rd x.Wr x.Sf := by
     rintro m1 ⟨⟨hpre, hst1, hdf1⟩, -⟩
     have hst1 : StackOk m1 (FoldGroup.frame 64 + S') := hst1
     have hs2 : StackOk m1 S' := by

@@ -110,7 +110,7 @@ variable [Host] {c : SCtx} {todo : List Nat} {p : Nat} {k : Nat}
 `find` names, or the miss. -/
 theorem pop_probe (hP : c.Pre) (hp : Placed code k) {x : Mem GPow} {st : MachineState}
     (h : AtTop c k x (p :: todo) st) :
-    Eventually (Host.step) (fun st' ↦ PopHit c k x p todo st' ∨ PopMiss c k x p todo st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ PopHit c k x p todo st' ∨ PopMiss c k x p todo st') st := by
   obtain ⟨hpc, s, th, rfl, H⟩ := h
   have hlen : todo.length + 1 ≤ th.cap.toNat := by have := H.stack.2.1; simpa using this
   have hcap : 4 * th.cap.toNat < 2 ^ 63 := H.stack.2.2.1

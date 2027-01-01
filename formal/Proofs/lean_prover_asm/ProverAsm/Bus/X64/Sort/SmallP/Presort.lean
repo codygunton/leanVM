@@ -269,7 +269,7 @@ theorem al_var [Kraken.Labels] {E : Env} {j r : Nat} (h : E.regions[r]? = some (
 /-- **The first `sort4_stable`'s comparisons**: from `s8` to `q1`, its picks the ghosts `21` to `24`. -/
 theorem s8_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP k S xs m0 s8 (PS8 rt σ xs m0) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtP k S xs m0 q1 (PQ1 rt σ xs m0) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtP k S xs m0 q1 (PQ1 rt σ xs m0) g' st') st := by
   obtain ⟨⟨hdf, hinv⟩, hv, h8⟩ := hA.p
   have hlb := len_bound hpre
   have hh : hl xs = xs.length / 2 := rfl
@@ -425,7 +425,7 @@ theorem grp_take3 (xs : List T) : (grp xs 0).take 3 =
 below its maximum in the scratch, the second group's picks the ghosts `25` to `28`. -/
 theorem q1_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP k S xs m0 q1 (PQ1 rt σ xs m0) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtP k S xs m0 q2 (PQ2 rt σ xs m0) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtP k S xs m0 q2 (PQ2 rt σ xs m0) g' st') st := by
   obtain ⟨⟨⟨hdf, hinv⟩, hv, h8⟩, h21, h22, h23, h24⟩ := hA.p
   have hlb := len_bound hpre
   have hh : hl xs = xs.length / 2 := rfl

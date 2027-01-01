@@ -136,8 +136,8 @@ theorem leaf_block (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.P
     (cont : ∀ st, (r.env m (fun _ ↦ 0) (Host.addrOf (r.k + j + b.length)).toBitVec).WF →
       Match (r.env m (fun _ ↦ 0) (Host.addrOf (r.k + j + b.length)).toBitVec) S st.data →
       PcOk (r.env m (fun _ ↦ 0) (Host.addrOf (r.k + j + b.length)).toBitVec) x
-        (Host.addrOf (r.k + j + b.length)) st → Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (r.k + j)⟩ := by
+        (Host.addrOf (r.k + j + b.length)) st → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (r.k + j)⟩ := by
   have hk := hb.trans hp.1 hne
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (Host.addrOf (r.k + j + b.length)).toBitVec
   have hm := r.match_frame hpre hF (vars := fun _ ↦ 0)
@@ -158,7 +158,7 @@ theorem labelAt' {k : Nat} (hp : Placed Sphincs.WotsLeaf.code k) {b : List Direc
   exact hp.label (List.IsInfixAt.cons hb).1
 
 theorem goto' {R : MachineState → Prop} {st : MachineState} {p : Int64} (hpc : st.pc = p)
-    (h : Eventually (Host.step) R ⟨st.data, p⟩) : Eventually (Host.step) R st := by
+    (h : Eventually (step1 Host.exe) R ⟨st.data, p⟩) : Eventually (step1 Host.exe) R st := by
   obtain ⟨m, pc⟩ := st
   simp only at hpc
   subst hpc

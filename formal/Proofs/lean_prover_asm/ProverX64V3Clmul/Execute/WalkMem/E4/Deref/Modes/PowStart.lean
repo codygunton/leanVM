@@ -185,8 +185,8 @@ theorem pow_start {k : Nat} (hpl : Placed ExecuteMem.code k) {cuts : List Nat} {
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + j) →
       ModeRun c s0 L m0 o1 a2 a3 s st'.data → TagRegs c s.hm.gh s.mem.g K st'.data →
       (∀ r ∈ [Reg64.rsi, .r12, .r13, .r14, .r15], reg st'.data r = reg st.data r) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hwf, hm⟩ := pow_env h hcov h11 h12 hiS (al := []) (by simp) 0
   set env := c.env st.data [(s.hm.gh.strides + BitVec.ofNat 64 (8 * (K / 64)), 8),
     (addrOf lcpiLabel, 16)] [5, 6] 0 with henv

@@ -81,7 +81,7 @@ theorem res_step (he : Entry c) (hl : EoLabs c) (hX : XOff c X R) (hfree : FreeS
         Match (A.envAt k g st.data) S0 d1) ∧
     ∀ st1, Match (A.envAt k g st.data) S1 st1.data → (capZero 180).eval (A.envAt k g st.data) = false →
       Stop.Ok (A.envAt k g st.data) k st1 (.call "free" B.i) →
-      Eventually (Host.step) (fun st' ↦ ∃ d1, AtX k c X B (PX c X R Lr g0 d1 bl') g st' ∧
+      Eventually (step1 Host.exe) (fun st' ↦ ∃ d1, AtX k c X B (PX c X R Lr g0 d1 bl') g st' ∧
         (∀ a, KRun c R a ∨ InRegions bl' a → d1.dmem.get? a = d0.dmem.get? a) ∧ Match (A.envAt k g st.data) S1 d1) st1 := by
   have hP : PG c X Lr (KRun c R) g0 d0 (capBlock (g0 180) (g0 181, n) ++ bl') g st.data := hA.p
   have hg : gOf [] (A.envAt k g st.data) = g := funext fun _ ↦ rfl
@@ -129,7 +129,7 @@ theorem fail_run (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff 
     (hrows : RowSetDropSpecH Lr.rt c.S) (hmem : MemDropSpec Lr.rt c.S) (hO : LeftObjs c d0.dmem hm y hs hc rh) (hW : RunWds c g0 d0.dmem)
     (hs1 : ∀ a, KRun c R a ∨ InRegions (failBlk hm y hc rh g0 n1 n2 n3 (rb ++ keep)) a → d1.dmem.get? a = d0.dmem.get? a)
     (hA : AtX k c X c1273 (PX c X R Lr g0 d1 (failBlk hm y hc rh g0 n1 n2 n3 (rb ++ keep))) g st) :
-    Eventually (Host.step) (fun st' ↦ OnceRet c X R Lr keep rb d0 st' ∧ ∀ a, InRange c.res 296 a ∨ InRegions (rb ++ keep) a →
+    Eventually (step1 Host.exe) (fun st' ↦ OnceRet c X R Lr keep rb d0 st' ∧ ∀ a, InRange c.res 296 a ∨ InRegions (rb ++ keep) a →
       st'.data.dmem.get? a = d1.dmem.get? a) st := by
   have hE : EndRun c g0 d1 rh hm y := by
     refine ⟨?_, ?_, ?_⟩
@@ -189,7 +189,7 @@ theorem once_none (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff
     (hrows : RowSetDropSpecH Lr.rt c.S) (hmem : MemDropSpec Lr.rt c.S) (hO : LeftObjs c st.data.dmem hm y hs hc rh) (hr : ResFalse c st.data.dmem)
     (hW : RunWds c g0 st.data.dmem)
     (hA : AtX k c X c1230 (PG c X Lr (KRun c R) g0 st.data (hs.block 40 ++ failBlk hm y hc rh g0 n1 n2 n3 keep)) g st) :
-    Eventually (Host.step) (fun st' ↦ OnceRet c X R Lr keep [] st.data st' ∧ ProverAsm.Model.End.fieldOf st'.data.dmem c.res 0 = 2 ^ 64 - 1) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ OnceRet c X R Lr keep [] st.data st' ∧ ProverAsm.Model.End.fieldOf st'.data.dmem c.res 0 = 2 ^ 64 - 1) st := by
   obtain ⟨ns, hss⟩ := hO.streams
   have hb : (c1230.envAt k g st.data).base 0 = c.fr.base :=
     (env_bases (more := []) (show c1230.rs = _ from (List.append_nil _).symm) g st.data).1.trans (hA.fixed.base_eq.trans rfl)
@@ -202,7 +202,7 @@ theorem once_none (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff
     ((endRunW hW (o := 8) (j := 181) (by decide)).eqv hss.2.1)] at hA
   have a1 : DropA c1230 := ⟨rfl, rfl, rfl, rfl, rfl⟩
   have s1 := res_step he hl hX hfree a1 (dropA_run.1.to rfl) hA ⟨ok_c1230.1, ok_c1230.2.1⟩ fail_writes call_c1230_1
-  have h3 : Eventually (Host.step) (fun st' ↦ ∃ d1, AtX k c X c1273 (PX c X R Lr g0 d1 (failBlk hm y hc rh g0 n1 n2 n3 keep)) g st' ∧
+  have h3 : Eventually (step1 Host.exe) (fun st' ↦ ∃ d1, AtX k c X c1273 (PX c X R Lr g0 d1 (failBlk hm y hc rh g0 n1 n2 n3 keep)) g st' ∧
       (∀ a, KRun c R a ∨ InRegions (failBlk hm y hc rh g0 n1 n2 n3 keep) a → d1.dmem.get? a = st.data.dmem.get? a) ∧
       ProverAsm.Model.End.fieldOf d1.dmem c.res 0 = 2 ^ 64 - 1) st := by
     refine At2.walk hp hA wv1230 ⟨trivial, rfl, trivial, trivial, rfl, trivial⟩ ⟨fun st' ⟨hm', hc', hpc⟩ ↦ .done _ ?_,

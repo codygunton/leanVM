@@ -385,7 +385,7 @@ theorem to_mf (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp
     (hrdi : reg s.data .rdi = reg m0 .rdi + BitVec.ofNat 64 (8 * (W.length + P.length)))
     (hrsi : reg s.data .rsi = reg m0 .rdx + BitVec.ofNat 64 (8 * o))
     (hrdx : reg s.data .rdx = BitVec.ofNat 64 (8 * ys.length)) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g' st2 (rtRel σ.own) ∧
         KeepM g g') ∨ Stp st2) s := by
   have hb := pre_base hpre
@@ -480,7 +480,7 @@ theorem to_mf (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp
 theorem mf_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g' st (rtRel σ.own) ∧
         ToMh g g') ∨
       ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g' st (rtRel σ.own) ∧

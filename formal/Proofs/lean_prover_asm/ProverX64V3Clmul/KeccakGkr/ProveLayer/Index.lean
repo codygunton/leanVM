@@ -141,7 +141,7 @@ variable [Host] {k : Nat} {c : DispCtx} {X : BitVec 64 → Prop} {dr : List (Nat
 /-- The instruction at `2790`, wherever it is. -/
 theorem lea_any (hp : Placed code k) {n : Nat} (hi : ProverProveLayer.code[n]? = some (.instr (.regular .W64 .W64 leaAt))) {S : SState}
     (hstep : stepOp leaAdd suD = some (S, .fall)) {env : Env} (hwf : env.WFRo) {d : MachineData} (hm : Match env suD d) :
-    Eventually (Host.step) (fun st' ↦ Match env S st'.data ∧ st'.pc = Host.addrOf (k + n + 1)) ⟨d, Host.addrOf (k + n)⟩ := by
+    Eventually (step1 Host.exe) (fun st' ↦ Match env S st'.data ∧ st'.pc = Host.addrOf (k + n + 1)) ⟨d, Host.addrOf (k + n)⟩ := by
   have hdp : [Kraken.Directive.instr (.regular .W64 .W64 leaAt)].IsInfixAt Host.prog (k + n) :=
     List.isInfixAt_iff_getElem?.mpr fun j hj ↦ by
       obtain rfl : j = 0 := by simpa using hj
@@ -154,7 +154,7 @@ theorem lea_any (hp : Placed code k) {n : Nat} (hi : ProverProveLayer.code[n]? =
 
 /-- **The instruction at `2790`**: RAX is `HIGH` less `896`. -/
 theorem lea_step (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2790)) (L : LSt c 16 X dr m0 σ st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2791) ∧ LSt c 16 X dr m0 σ st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2791) ∧ LSt c 16 X dr m0 σ st'.data ∧
       st'.data.dmem = st.data.dmem ∧ (∀ r ∈ [Reg64.rbx, .r13], reg st'.data r = reg st.data r) ∧
       ∀ env : Env, reg st'.data .rax = ixRax.eval env) st := by
   have hok := okLea_run
@@ -208,7 +208,7 @@ theorem idx_run (hp : Placed code k) {Si Sm : Nat} (hSi : Si + 8 ≤ c.S) (hca :
     (hpc : st.pc = Host.addrOf (k + 2784)) (H0 : Hp c 16 X Ls dr m0 σ st.data) (hc : IndexConsts X st.data.dmem)
     (h5336 : WordAt st.data.dmem (c.base + BitVec.ofNat 64 5336) 8 B.toNat)
     (h5344 : WordAt st.data.dmem (c.base + BitVec.ofNat 64 5344) 8 56) (h13 : reg st.data .r13 = Q) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2863) ∧ ∃ Z σ',
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2863) ∧ ∃ Z σ',
       Hp c 16 X Ls ixDr st.data σ' st'.data ∧ σ'.live = (Z, 1944) :: σ.live ∧
       (∀ q, InRange Z 1944 q → ¬ XL X Ls q ∧ ¬ skipK.Stk c q ∧ ∀ x ∈ σ.live, ¬ InRange x.1 x.2 q) ∧ SameThreads σ σ' ∧
       (∀ i < 65, WordAt st'.data.dmem (c.base + BitVec.ofNat 64 (11488 + 8 * i)) 8 (mixP i)) ∧

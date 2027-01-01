@@ -274,7 +274,7 @@ theorem c210_leaves (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
 end. -/
 theorem c210_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g st (rtRel x.Rel)) :
-    Eventually (Host.step) (fun st' ↦ LaneOut k x ((g 47).toNat + 1) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ LaneOut k x ((g 47).toNat + 1) st' ∨
       ∃ g', At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47 ∧
         (g' 57).toNat < (g 57).toNat) st :=
   (c210_leaves hx hA).steps hp hA
@@ -283,7 +283,7 @@ theorem c210_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
 theorem pad_loop (hp : Placed code k) (hx : Ok x) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, (g 57).toNat < n →
       At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g st (rtRel x.Rel) →
-      Eventually (Host.step) (LaneOut k x ((g 47).toNat + 1)) st
+      Eventually (step1 Host.exe) (LaneOut k x ((g 47).toNat + 1)) st
   | 0, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, g, _, hn, hA => Eventually.bind (c210_step hp hx hA) fun _ h ↦ h.elim (.done _)
       fun ⟨g', hA', e47, hlt⟩ ↦ by rw [← e47]; exact pad_loop hp hx n (by omega) hA'

@@ -141,7 +141,7 @@ theorem l_mal (hmal : MallocSpec rt Sr) (hSr : Sr + 544 ≤ S) (h : LayoutLimbPr
     (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
     (hpad : ∀ d2, padF (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) = padF g)
     {Q : (Nat → BitVec 64) → Prop} (hP : ∀ d2, P g → Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
-    Eventually (Host.step) (fun st2 => ∃ g', AtLL k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtLL k S σ0 m0 B
       (fun g' d => HMal rt σ0 m0 544 Q (rL fs hz) (padF g') j sz g' d) g' st2) st1 := by
   have hC := ctx h (by omega)
   have hstd := (std_cut h hC hA hAs h22).regsOk

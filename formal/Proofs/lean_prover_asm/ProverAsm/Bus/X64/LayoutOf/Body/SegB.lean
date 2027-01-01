@@ -87,7 +87,7 @@ theorem cap_dead {env : Env} {j n : Nat} (h4 : (env.vars j).toNat = 4) (hn : n <
 /-- The first push's `grow_one`. -/
 theorem step090 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hgr : GrowTo Stp rt Sr) (hSr : Sr + fsz ≤ S)
     (hA : AtB k 13 rt S σ0 m0 a90 (fun g ↦ [(g 42, 48)]) (fun g _ ↦ Al8 (g 41) ∧ Taus rows g) g st) :
-    Eventually (Host.step) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 c103 (fun g ↦ [(g 42, 48)])
+    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 c103 (fun g ↦ [(g 42, 48)])
       (fun g _ ↦ Gh rows [44, 41] [(43, 4)] g) g st) ∨ Stp st) st := by
   have hr : rsOk 13 a90 = true := by decide +kernel
   refine At2.walk hp hA (cuts := cutsB) (jt := jumpTable code) v090 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -114,7 +114,7 @@ theorem step090 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hgr : Gro
 theorem step103 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hst : ∀ st, AllocStop st → Stp st)
     (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (hA : AtB k 13 rt S σ0 m0 c103 (fun g ↦ [(g 42, 48)]) (fun g _ ↦ Gh rows [44, 41] [(43, 4)] g) g st) :
-    Eventually (Host.step) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 b115 (fun g ↦ [(g 42, 48)])
+    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 b115 (fun g ↦ [(g 42, 48)])
       (fun g _ ↦ Gh rows [45, 44, 41] [(43, 4)] g) g st) ∨ Stp st) st := by
   refine At2.walk hp hA (cuts := cutsB) (jt := jumpTable code) v103 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   refine Eventually.bind (AtB.alloc (B := b113) (j := 45) (bx' := fun g ↦ [(g 42, 48)])
@@ -139,7 +139,7 @@ theorem step103 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hst : ∀
 theorem loop154 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (e : Nat) :
     ∀ {g : Nat → BitVec 64} {st : MachineState},
     AtB k 13 rt S σ0 m0 b154 (fun g ↦ [(g 42, 48)]) (fun g _ ↦ Gh rows [45, 44, 41] [(43, 4)] g ∧ Lp lb e g) g st →
-    Eventually (Host.step) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 b169 (fun g ↦ [(g 42, 48)])
+    Eventually (step1 Host.exe) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 b169 (fun g ↦ [(g 42, 48)])
       (fun g _ ↦ Gh rows [45, 44, 41] [(43, 4)] g ∧ Pw lb g) g st) st := by
   induction e using Nat.strongRecOn with
   | ind e ih =>
@@ -197,7 +197,7 @@ theorem loop154 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (e : Nat) 
 /-- `g^(2^log_bytecode - 1)`. -/
 theorem step115 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0)
     (hA : AtB k 13 rt S σ0 m0 b115 (fun g ↦ [(g 42, 48)]) (fun g _ ↦ Gh rows [45, 44, 41] [(43, 4)] g) g st) :
-    Eventually (Host.step) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 b169 (fun g ↦ [(g 42, 48)])
+    Eventually (step1 Host.exe) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 b169 (fun g ↦ [(g 42, 48)])
       (fun g _ ↦ Gh rows [45, 44, 41] [(43, 4)] g ∧ Pw lb g) g st) st := by
   obtain ⟨h4, hlb, -, -⟩ := C.lbE hA
   obtain ⟨σ, H⟩ := hA.p
@@ -230,7 +230,7 @@ theorem step115 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0)
 /-- The first pull's `grow_one`. -/
 theorem step169 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hgr : GrowTo Stp rt Sr) (hSr : Sr + fsz ≤ S)
     (hA : AtB k 13 rt S σ0 m0 b169 (fun g ↦ [(g 42, 48)]) (fun g _ ↦ Gh rows [45, 44, 41] [(43, 4)] g ∧ Pw lb g) g st) :
-    Eventually (Host.step) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 c183 (fun g ↦ [(g 42, 48)])
+    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 c183 (fun g ↦ [(g 42, 48)])
       (fun g _ ↦ Gh rows [47, 45, 44, 41] [(46, 4), (43, 4)] g ∧ Pw lb g) g st) ∨ Stp st) st := by
   have hr : rsOk 13 b169 = true := by decide +kernel
   refine At2.walk hp hA (cuts := cutsB) (jt := jumpTable code) v169 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -263,7 +263,7 @@ theorem step183 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hst : ∀
     (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (hA : AtB k 13 rt S σ0 m0 c183 (fun g ↦ [(g 42, 48)])
       (fun g _ ↦ Gh rows [47, 45, 44, 41] [(46, 4), (43, 4)] g ∧ Pw lb g) g st) :
-    Eventually (Host.step) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 b219 (fun g ↦ [(g 42, 48)])
+    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 b219 (fun g ↦ [(g 42, 48)])
       (fun g _ ↦ Gh rows [48, 47, 45, 44, 41] [(49, 2 ^ lm), (46, 4), (43, 4)] g ∧ Pw lb g) g st) ∨ Stp st) st := by
   refine At2.walk hp hA (cuts := cutsB) (jt := jumpTable code) v183 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   refine Eventually.bind (AtB.alloc (B := b193) (j := 48) (bx' := fun g ↦ [(g 42, 48)])
@@ -308,7 +308,7 @@ theorem step219 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hst : ∀
     (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (hA : AtB k 13 rt S σ0 m0 b219 (fun g ↦ [(g 42, 48)])
       (fun g _ ↦ Gh rows [48, 47, 45, 44, 41] [(49, 2 ^ lm), (46, 4), (43, 4)] g ∧ Pw lb g) g st) :
-    Eventually (Host.step) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 b258 (fun g ↦ [(g 42, 48)])
+    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 b258 (fun g ↦ [(g 42, 48)])
       (fun g _ ↦ Gh rows [76, 48, 47, 45, 44, 41] [(49, 2 ^ lm), (46, 4), (43, 4)] g ∧ Pw lb g) g st) ∨ Stp st) st := by
   refine At2.walk hp hA (cuts := cutsB) (jt := jumpTable code) v219 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   refine Eventually.bind (AtB.alloc (B := b234) (j := 76) (bx' := fun g ↦ [(g 42, 48)])
@@ -377,7 +377,7 @@ theorem coords_keep {d d' : DataMem} {q : BitVec 64} {cs : List Coord} {n : Nat}
 /-- The bytecode's push. -/
 theorem step258 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hbc : BcTo Stp rt Sr) (hSr : Sr + fsz ≤ S)
     (hA : AtB k 13 rt S σ0 m0 b258 (fun g ↦ [(g 42, 48)]) (fun g _ ↦ GhB rows lb lm g) g st) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
         (∃ g, AtB k 13 rt S σ0 m0 b281 (fun g ↦ [(g 81, 32 * (g 80).toNat), (g 42, 48)])
       (fun g d ↦ GhB rows lb lm g ∧ BcP lb g d) g st) ∨ Stp st) st := by
   have hr : rsOk 13 b258 = true := by decide +kernel
@@ -427,7 +427,7 @@ theorem step258 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hbc : BcT
 theorem step281 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hbc : BcTo Stp rt Sr) (hSr : Sr + fsz ≤ S)
     (hA : AtB k 13 rt S σ0 m0 b281 (fun g ↦ [(g 81, 32 * (g 80).toNat), (g 42, 48)])
       (fun g d ↦ GhB rows lb lm g ∧ BcP lb g d) g st) :
-    Eventually (Host.step) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 b294
+    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 b294
       (fun g ↦ [(g 86, 32 * (g 85).toNat), (g 81, 32 * (g 80).toNat), (g 42, 48)])
       (fun g d ↦ GhB rows lb lm g ∧ BcP lb g d ∧ BcQ lb g d) g st) ∨ Stp st) st := by
   have hr : rsOk 13 b281 = true := by decide +kernel

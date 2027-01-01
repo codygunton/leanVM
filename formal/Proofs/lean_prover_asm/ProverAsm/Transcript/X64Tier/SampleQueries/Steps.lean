@@ -42,7 +42,7 @@ variable [Host] {env : Env} {S : SState} {m : MachineData}
 /-- **`tzcntq %rdx, %r12`.** -/
 theorem step_tzcnt {k : Nat} (hk : [tzcntDir].IsInfixAt Host.prog k) (hm : Match env S m) {v : Sym}
     (hv : S.reg .rdx = some v) :
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterTzcnt v S) st.data)
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterTzcnt v S) st.data)
       ⟨m, Host.addrOf k⟩ := by
   apply Host.eventually_of_interp hk
   have hr := hm.regs .rdx v hv
@@ -67,7 +67,7 @@ theorem step_divb_var {r : Reg64} {k : Nat} (hk : [divbDir r].IsInfixAt Host.pro
     (hb : low .W8 (m.regs.get64 r) ≠ 0)
     (hq : (low .W16 (m.regs.get64 .rax)).toNat / (low .W8 (m.regs.get64 r)).toNat < 256) {i : Nat}
     (hi : env.vars i = divbRax (m.regs.get64 .rax) (low .W8 (m.regs.get64 r))) :
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDivb i S) st.data)
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDivb i S) st.data)
       ⟨m, Host.addrOf k⟩ := by
   apply Host.eventually_of_interp hk
   simp only [Directive.interp, Instr.interp, Operation.interp, RegOrMem.interp, Kraken.Effects.All, get_low]

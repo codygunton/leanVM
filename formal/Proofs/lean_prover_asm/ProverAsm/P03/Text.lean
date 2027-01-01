@@ -195,8 +195,8 @@ structure P03C (e : Entry) (f : File) (fs : List FnAt) (ts : List TabAt) (X lib 
         ∀ {rt : Runtime} {S : Nat} {σ : RtState}, TlsGetAddrSpec rt S tp → PltJmp "__tls_get_addr" →
           ∀ {m : MachineData}, TlsPair.PairPre rt S σ l m → ProverAsm.Runtime.WordAt m.dmem tp 8 tp.toNat →
           ∀ {s' : MachineState}, TlsPair.MovFs0 tp ⟨m, Host.addrOf n⟩ s' → ∀ {Q : MachineState → Prop},
-          (∀ m', TlsPair.PairPost rt S σ tp m m' → Eventually (Host.step) Q ⟨m', Host.addrOf (n + 2)⟩) →
-          Eventually (Host.step) Q ⟨m, Host.addrOf n⟩ ∧ Eventually (Host.step) Q s'
+          (∀ m', TlsPair.PairPost rt S σ tp m m' → Eventually (step1 Host.exe) Q ⟨m', Host.addrOf (n + 2)⟩) →
+          Eventually (step1 Host.exe) Q ⟨m, Host.addrOf n⟩ ∧ Eventually (step1 Host.exe) Q s'
   /-- **Read-only tables**: each table of the layout is mapped from the file, not writable and not executable, with its bytes. -/
   tables : ∀ t ∈ ts, FixedMapping run.initial run.image t.2 t.1.2.length false ∧
     BytesAt run.initial.state.data.dmem (BitVec.ofNat 64 (run.image.base + t.2)) t.1.2

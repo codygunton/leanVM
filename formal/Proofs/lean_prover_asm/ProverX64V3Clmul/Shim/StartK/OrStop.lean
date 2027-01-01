@@ -50,12 +50,12 @@ def RandomStateFrom (E : MachineState → Prop) (rt : Runtime) (S : Nat) (SM : B
 /-- **Phases A to E**: `EntryWalk`, or a stop in `E`. -/
 def EntryWalkOr (E : MachineState → Prop) (c : SC) : Prop :=
   Ends c group (PGroup c) → Ends c errMap (PErrMap c) → Ends c errOps (PErrOps c) → Ends c errNames (PErrNames c) →
-    Eventually (Host.step) (fun st ↦ Final c st ∨ E st) ⟨c.m0, Kraken.label! startLabel⟩
+    Eventually (step1 Host.exe) (fun st ↦ Final c st ∨ E st) ⟨c.m0, Kraken.label! startLabel⟩
 
 /-- **One call of `start` from `m`** returns as `StartSpecK` says, or stops at a failed allocation or in `E`. -/
 def StartCallOr (E : MachineState → Prop) (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) (σ : RtState)
     (x : Input) (m : MachineData) : Prop :=
-  Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+  Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
     StartPostK PR rt S SM tb σ x m st.data) ∨ ProverX64V3Clmul.Runtime.AllocAbort st ∨ E st) ⟨m, Kraken.label! startLabel⟩
 
 /-- **`start`'s contract with its exact stops**: the return of `StartSpecK`, or a failed allocation, or a stop in `E`. -/

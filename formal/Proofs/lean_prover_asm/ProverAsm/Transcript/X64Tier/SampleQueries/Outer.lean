@@ -102,7 +102,7 @@ theorem edgeO_dup (h : CallPre rt N σ sp pf os ph D m0) (hSm : Sm + frameSize �
     (hc : (hO.envAt k g st.data).load 2 0 8 ≠ BitVec.ofNat 64 1)
     (hpc : Stop.Ok (hO.envAt k g st.data) k st1
       (.call "_RNvMs_CsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmulNtB4_15FiatShamirState6duplex" 79)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k m0 frameSize (OutQ N σ m0) Hh dC (PD rt Sm N σ sp pf D m0) g' st' (rtRel σ.own) ∧
         g' 28 = g 28) st1 := by
   have hN : frameSize ≤ N := by omega
@@ -254,7 +254,7 @@ theorem edgeO_dup (h : CallPre rt N σ sp pf os ph D m0) (hSm : Sm + frameSize �
 theorem edgeO (h : CallPre rt N σ sp pf os ph D m0) (hSm : Sm + frameSize ≤ N) (hD : DuplexSpec)
     (hND : duplexStack + frameSize ≤ N) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (OutQ N σ m0) Hh hO (PO rt Sm N σ sp pf D m0) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k m0 frameSize (OutQ N σ m0) Hh dC (PD rt Sm N σ sp pf D m0) g' st' (rtRel σ.own) ∧
         g' 28 = g 28) st := by
   refine At2.walk hp hA wO ⟨rfl, trivial, trivial⟩
@@ -313,7 +313,7 @@ The other leaf needs `R12 = count`, and a position is left. -/
 theorem edgeD (h : CallPre rt N σ sp pf os ph D m0) (hN : frameSize ≤ N) (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 frameSize (OutQ N σ m0) Hh dC (PD rt Sm N σ sp pf D m0) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k m0 frameSize (OutQ N σ m0) Hh hI (PI rt Sm N σ sp pf D m0) g' st' (rtRel σ.own) ∧
         g' 28 = g 28) st := by
   obtain ⟨hcst, f, out, s, ho, hfs, hch⟩ := hA.p

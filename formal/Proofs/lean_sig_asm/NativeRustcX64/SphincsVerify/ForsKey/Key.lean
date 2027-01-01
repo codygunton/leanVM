@@ -98,7 +98,7 @@ theorem take4_trunc32 (x : BitVec 64) :
 /-- **The FORS key**: from `AtRoots` at `b70`, `AtLayers` at `b76`. -/
 theorem key_spec (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : r.AtRoots m) :
-    Eventually (Host.step) (fun st ↦ st.pc = r.pc b76Offset ∧ r.AtLayers st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b76Offset ∧ r.AtLayers st.data)
       ⟨m, r.pc b70Offset⟩ := by
   obtain ⟨hF, hI, hr14, hr10, hR, hS⟩ := h
   have hB : Base r m := ⟨hI, hR, hS⟩

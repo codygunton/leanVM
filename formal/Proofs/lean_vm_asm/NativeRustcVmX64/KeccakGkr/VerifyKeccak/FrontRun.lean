@@ -219,8 +219,8 @@ theorem frontBlock (hp : Placed code k) (hst : StackOk m verifyKeccakStack) (hf 
     (hw : ∀ w ∈ T.mem, w.r = 0 ∧ w.off + w.n ≤ frameSize)
     (cont : ∀ st, FrontBody m o' st.data → Match (frontEnv m d rs ret) T st.data →
       PcOk (frontEnv m d rs ret) x (Host.addrOf (k + (j + ds.length))) st →
-      Eventually (Host.step) Q st) :
-    Eventually (Host.step) Q ⟨d, Host.addrOf (k + j)⟩ := by
+      Eventually (step1 Host.exe) Q st) :
+    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + j)⟩ := by
   refine exec_then (hi.trans hp.1 hn) hx hwf (fun l hl ↦ ?_) hm ?_
   · show ret = (Host.addrOf (k + j + ds.length)).toBitVec
     rw [Nat.add_assoc]

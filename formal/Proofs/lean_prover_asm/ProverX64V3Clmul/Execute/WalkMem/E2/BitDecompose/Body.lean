@@ -173,7 +173,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k) (hG : Mem
     (hon0 : On c s L m) {x0 : Mem GPow} {v : E} {bb nbits : Nat} (hn : nbits ≤ 192)
     (hbb : bb + nbits ≤ maxCells) (j : Nat) (st : MachineState)
     (hA : AtLoop c k s L m x0 v bb nbits j st) :
-    Eventually (Host.step) (fun st' ↦ AtLoop c k s L m x0 v bb nbits (j + 1) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtLoop c k s L m x0 v bb nbits (j + 1) st' ∨
       EndAt c k s L m (putEach x0 bb nbits (bitOf v)) st') st := by
   obtain ⟨hpc, hj, s', hon, hstep, kl, hput, hr, hsame, h112, h120, h96, h1408, h720, hrbp⟩ := hA
   have hnw := hon.frame_noWrap
@@ -206,7 +206,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k) (hG : Mem
   have key : ∀ st1 : MachineState, Match env w2109.S1 st1.data →
       ((st1.pc = Host.addrOf (k + putBD.iL) ∧ bb + j < s'.mem.used) ∨
         (st1.pc = Host.addrOf (k + putBD.iG) ∧ s'.mem.used ≤ bb + j)) →
-      Eventually (Host.step) (fun st' ↦ AtLoop c k s L m x0 v bb nbits (j + 1) st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ AtLoop c k s L m x0 v bb nbits (j + 1) st' ∨
         EndAt c k s L m (putEach x0 bb nbits (bitOf v)) st') st1 := by
     rintro ⟨d1, pc1⟩ hm1 hi
     obtain ⟨hon1, kl1, hst1⟩ := hon.leaf hwf hm1 hrsp1 hww hff
@@ -253,12 +253,12 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k) (hG : Mem
       · exact .inr (by simp only at h; rw [h])
     have hput1 : ∀ {i : Nat}, (i = putBD.iL ∧ bb + j < s'.mem.used) ∨
         (i = putBD.iG ∧ s'.mem.used ≤ bb + j) →
-        Eventually (Host.step) (PutPost c k true s L m putBD d1 s' (bb + j) (bitOf v j))
+        Eventually (step1 Host.exe) (PutPost c k true s L m putBD d1 s' (bb + j) (bitOf v j))
           ⟨d1, Host.addrOf (k + i)⟩ := fun hi' ↦
       hputc k hpl c hG hC hSp putBD true putBD_walks.toPutLookWalks s s' L m d1 hPS (bb + j)
         (bitOf v j) ha hr15 hrbx (fun _ ↦ hr13) hv hv hr14 (by rw [(bitOf_lanes v j).2.1]; rfl)
         (by rw [(bitOf_lanes v j).2.2]; rfl) _ (hi'.imp_right fun h ↦ ⟨h.1, h.2, putBD_walks⟩)
-    have hrun : Eventually (Host.step) (PutPost c k true s L m putBD d1 s' (bb + j) (bitOf v j))
+    have hrun : Eventually (step1 Host.exe) (PutPost c k true s L m putBD d1 s' (bb + j) (bitOf v j))
         ⟨d1, pc1⟩ := by
       rcases hi with ⟨h, hlt⟩ | ⟨h, hge⟩
       · simp only at h; rw [h]; exact hput1 (.inl ⟨rfl, hlt⟩)

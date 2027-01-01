@@ -176,7 +176,7 @@ theorem rec_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ 
     (hP : PRW (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp
       (cur.filter fun x => !qP sizes cur pp x).length g st1.data)
     (hl0 : 0 < (cur.filter (qP sizes cur pp)).length) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) rq
         (Pq rt σ S m0 rq (PRQ L ℓ m0 sizes xs A cur B e c pp)) g' st2 (rtRel σ.own)) ∨ Stp st2) st1 := by
   obtain ⟨hdf, hinv, hregA, -, -⟩ := hA.p

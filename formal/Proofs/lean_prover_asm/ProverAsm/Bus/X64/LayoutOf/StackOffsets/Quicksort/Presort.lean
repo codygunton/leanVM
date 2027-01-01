@@ -121,7 +121,7 @@ theorem sort4_kstep (hS : 200 ≤ S) (h4 : Sort4S Stp rt (S - 128))
       (∀ o' ys, 0 < ys.length → o' + ys.length ≤ xs.length + 16 →
         (j + 4 ≤ o' ∨ o' + ys.length ≤ j) → Piece m0 st.data o' ys → Piece m0 d2 o' ys) →
       Q' g d2) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2 (rtRel σ.own)) ∨ Stp st2) st1 := by
   have hS128 : 128 ≤ S := by omega
   have hS' : S - 128 + 128 ≤ S := by omega
@@ -180,7 +180,7 @@ theorem merge_kstep (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 128))
       (∀ o' ys, 0 < ys.length → o' + ys.length ≤ xs.length + 16 →
         (b + 8 ≤ o' ∨ o' + ys.length ≤ b) → Piece m0 st.data o' ys → Piece m0 d2 o' ys) →
       Q' g d2) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2 (rtRel σ.own)) ∨ Stp st2) st1 := by
   have hS128 : 128 ≤ S := by omega
   have hS' : S - 128 + 128 ≤ S := by omega

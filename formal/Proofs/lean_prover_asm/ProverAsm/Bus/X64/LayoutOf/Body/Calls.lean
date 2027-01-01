@@ -158,7 +158,7 @@ theorem AtB.grow (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A b
       (g' jc).toNat = max (2 * c) 4 → 40 * max (2 * c) 4 < 2 ^ 63 → Al8 (g' jp) →
       (∀ i < 40 * c, d.get? (g' jp + BitVec.ofNat 64 i) = st1.data.dmem.get? (q + BitVec.ofNat 64 i)) →
       (∀ a, InRegions bxr a → d.get? a = st1.data.dmem.get? a) → P' g' d) :
-    Eventually (Host.step) (fun st2 ↦ (∃ g', AtB k nb rt S σ0 m0 B bx' P' g' st2) ∨ Stp st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtB k nb rt S σ0 m0 B bx' P' g' st2) ∨ Stp st2) st1 := by
   have hr : rsOk nb A = true := by
     simp only [callCk, Bool.and_eq_true] at hck
     exact hck.1.1.1.1
@@ -355,7 +355,7 @@ theorem AtB.bcBlock (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 
       (g' jr).toNat = 2 ^ lb →
       LayoutOf.Bytecode.BlockCoordsAt d (g' jq) (NativeRustcX64.bytesOf st1.data.dmem (off (base m0) K) 32) →
       (∀ a, InRegions (bx g) a → d.get? a = st1.data.dmem.get? a) → P' g' d) :
-    Eventually (Host.step) (fun st2 ↦ (∃ g', AtB k nb rt S σ0 m0 B bx' P' g' st2) ∨ Stp st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtB k nb rt S σ0 m0 B bx' P' g' st2) ∨ Stp st2) st1 := by
   have hlb : lb ≤ 31 := C.pre.1.2.2.2.2.2.2.1
   have hr : rsOk nb A = true := by
     simp only [callCk, Bool.and_eq_true] at hck

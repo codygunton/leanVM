@@ -285,7 +285,7 @@ def Done [End] (σ : RtState) (d : DataMem) : Prop :=
   RtAt (wrt 64) σ d ∧ ∀ σ' d', Late (wrt 64) 2 wE tbE σ d σ' d' → Aft σ' d' ∧ Res σ' d'
 
 /-- **From the setup's end through the dispatch**: the site runs, `drain` meets its contract, the wait ends. -/
-theorem site_done [End] : Eventually (Host.step) (fun st ↦ st.pc = sa 15 ∧ rspOf st.data = 0x40000010#64 ∧
+theorem site_done [End] : Eventually (step1 Host.exe) (fun st ↦ st.pc = sa 15 ∧ rspOf st.data = 0x40000010#64 ∧
     (∃ j < entryClosed, Waited pE j st.data.dmem) ∧ ∃ σ, Done σ st.data.dmem) ⟨End.e, sa 0⟩ := by
   obtain ⟨k, hp⟩ := host_libc
   obtain ⟨_, hL⟩ := host_lib 64
@@ -312,7 +312,7 @@ theorem ret_mS : retOf SetupRun.mS = sa 0 := by
   decide
 
 /-- **The setup returns to the site, in a state of `End`.** -/
-theorem setup_site : Eventually (Host.step) (fun st ↦ ∃ E : End, st = ⟨E.e, sa 0⟩) ⟨SetupRun.mS, Kraken.label! poolInitLabel⟩ := by
+theorem setup_site : Eventually (step1 Host.exe) (fun st ↦ ∃ E : End, st = ⟨E.e, sa 0⟩) ⟨SetupRun.mS, Kraken.label! poolInitLabel⟩ := by
   refine (SetupRun.setup_returns.2.2.dfKept host_dfKept).mono fun st ⟨⟨h1, h2, _, σ', p, wp, ⟨_, ha⟩, h3, _⟩, hdf⟩ ↦ ?_
   rw [show alignUp heapStart = hE by decide] at ha
   obtain ⟨rfl, rfl, rfl, hs, hk, hlow⟩ := ha
@@ -339,7 +339,7 @@ theorem setup_site : Eventually (Host.step) (fun st ↦ ∃ E : End, st = ⟨E.e
 /-- **From `POOL`'s setup to the end of the first dispatch**, `T = 2`: the host returns from the setup with worker `1` PENDING, and reaches the instruction
 after the site's wait with no stop. There all workers that joined are gone, the job's words are in place (`Res`), and the pool is ready for the next
 dispatch: `Pool::entry` is closed and the `Pool` is aligned (`PoolPre`), whatever the pool's threads do from there on. -/
-theorem two_site : Eventually (Host.step) (fun st ↦ st.pc = sa 15 ∧ rspOf st.data = rspOf SetupRun.mS + 8#64 ∧
+theorem two_site : Eventually (step1 Host.exe) (fun st ↦ st.pc = sa 15 ∧ rspOf st.data = rspOf SetupRun.mS + 8#64 ∧
     (∃ j < entryClosed, Waited pE j st.data.dmem) ∧ ∃ σ, RtAt (wrt 64) σ st.data.dmem ∧
       ∀ σ' d', Late (wrt 64) 2 wE tbE σ st.data.dmem σ' d' → Res σ' d' ∧ PoolReady σ' 2 pE wE widCell scE d' ∧ StartReady σ' 2 tbE d')
     ⟨SetupRun.mS, Kraken.label! poolInitLabel⟩ := by

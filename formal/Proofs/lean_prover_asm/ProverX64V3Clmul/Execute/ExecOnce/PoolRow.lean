@@ -165,7 +165,7 @@ theorem pool_after_23 {So P p : Nat} {Hm : DataMem → BitVec 64 → Prop} {W : 
     (hv : ProverAsm.Statement.ValidInput x) (hex : x.execution = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- The state at `cpu::prove`'s call, the program's run, and its pages.
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hser : SerialRun x program m1 y es) (hP : (serialExec (Block := Block) program y es).mem.pages ≤ P)
-    (hent : Eventually (Host.step) (fun st ↦ AtExecutionWith (OwnBlocks σ (Hm m.dmem)) (lateCallees (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩) (runRepr Block) b.rt tb (tb + addrOf workerIdDtpoffLabel) off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st ∧
+    (hent : Eventually (step1 Host.exe) (fun st ↦ AtExecutionWith (OwnBlocks σ (Hm m.dmem)) (lateCallees (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩) (runRepr Block) b.rt tb (tb + addrOf workerIdDtpoffLabel) off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st ∧
       TablesBuilt st.data.dmem ∧ PoolOf W st.data.dmem) (r p))
     -- `r` is one execution, and the ends of the setups on it.
     (hr : Trace r) (hN : PoolUninit b.m0.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off) :

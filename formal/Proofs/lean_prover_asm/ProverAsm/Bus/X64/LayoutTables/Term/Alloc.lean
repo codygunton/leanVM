@@ -241,7 +241,7 @@ theorem malloc_call_of_rt {Rel : BitVec 64 → Prop} (hRl0 : ∀ a, σ0.own a �
     (hg : GhostsKept σs [j] (bs.map (·.1)) = true) {fix' : List (Nat × BitVec 64)}
     (hfx : ∀ p ∈ fix', ∀ d : MachineData, gC σs [(.rax, j)] [] (c.envAt k g st.data) d p.1 = p.2)
     (h8 : 8 ≤ n) :
-    Eventually (Host.step) (fun st2 => At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B
       (AllocdPost rt σ0 m0 xs bs fix' j n) (gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data) st2
       (rtRel Rel)) st1 := by
   obtain ⟨hdf, hkx, -, σ1, hrt, hl0, hnb⟩ := hA.p
@@ -327,7 +327,7 @@ theorem malloc_call_rt (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : Mal
     (hg : GhostsKept σs [j] (bs.map (·.1)) = true) {fix' : List (Nat × BitVec 64)}
     (hfx : ∀ p ∈ fix', ∀ d : MachineData, gC σs [(.rax, j)] [] (c.envAt k g st.data) d p.1 = p.2)
     (hn : n < 2 ^ 64) (h8 : 8 ≤ n) :
-    Eventually (Host.step) (fun st2 => At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B
       (AllocdPost rt σ0 m0 xs bs fix' j n) (gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data) st2
       (rtRel σ0.own)) st1 :=
   malloc_call_of_rt (fun _ h => h) (fun _ h => .inl (.inl h)) (fun _ h => .inl h) hC hSr hmal hA hstd hreg

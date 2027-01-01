@@ -130,7 +130,7 @@ theorem check_mle_step (hp : Placed code k) (h : PreOk a s inst first claim iw m
       reg st'.data .rbx = slotA m0 144 → reg st'.data .r12 = off (oA m0) 8 →
       reg st'.data .r15 = off (oA m0) 104 →
       reg st'.data .rbp = x.value.c0.toBitVec → reg st'.data .r13 = x.value.c1.toBitVec →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨hmid, hw, hr⟩ := check_ok37
   let rest : List (BitVec 64 × Nat) := [(reg m0 .r8, 1144)]
   have hsize := args.muSize

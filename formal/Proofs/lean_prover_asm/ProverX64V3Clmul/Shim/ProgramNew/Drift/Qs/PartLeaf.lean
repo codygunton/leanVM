@@ -158,7 +158,7 @@ theorem sort_call (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hK : 0 < Kn m0) {
     (hrcx : reg s.data .rcx = reg m0 .rcx) (hPc : Pc s.data)
     (hQ' : ∀ (d2 : MachineData) (M' : List Ent), M'.Perm M → Sl m0 d2.dmem P M' R →
       Q' (gOf σ' (A.envAt k g st.data)) d2) :
-    Eventually (Host.step) (AtQ rt σ S m0 k B Q') s := by
+    Eventually (step1 Host.exe) (AtQ rt σ S m0 k B Q') s := by
   obtain ⟨hww, hfx⟩ := Kit.ww_of_callOk2 hok
   obtain ⟨-, -, hrsp, hk01⟩ := callee_pre hb hS hS' hAc hA hm hww hrsp0
   have e17' : gOf σ' (A.envAt k g st.data) 17 = rspOf m0 - BitVec.ofNat 64 F := by

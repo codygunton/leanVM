@@ -117,7 +117,7 @@ def LaunchClause (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (l
     (s = c.x0 ∧ entry.data = c.m0 ∧ entry.pc = Host.addrOf c.k ∨ ∃ es bl σ tb, Head c s es bl σ tb entry) →
     Walk (execDriver c.plan).toInterp .first s (.ok (true, t)) →
     prep (execDriver c.plan) c.threads t (.ready p n v) →
-    Eventually (Host.step) (fun st ↦ AllocAbort st ∨
+    Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨
       ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) entry
 
 /-- **`LaunchClause` with `LibDf` in the place of `DfKept`**: `bcmp` and the two setups return with the direction flag clear. -/
@@ -136,7 +136,7 @@ def LaunchClauseLibDf (fns : List (Kraken.Label × List Directive)) (rt : Runtim
     (s = c.x0 ∧ entry.data = c.m0 ∧ entry.pc = Host.addrOf c.k ∨ ∃ es bl σ tb, Head c s es bl σ tb entry) →
     Walk (execDriver c.plan).toInterp .first s (.ok (true, t)) →
     prep (execDriver c.plan) c.threads t (.ready p n v) →
-    Eventually (Host.step) (fun st ↦ AllocAbort st ∨
+    Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨
       ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) entry
 
 /-- **`LaunchClauseLibDf` holds**, from `libs_of_entry`, `segRun_head` and `head_launched`. -/

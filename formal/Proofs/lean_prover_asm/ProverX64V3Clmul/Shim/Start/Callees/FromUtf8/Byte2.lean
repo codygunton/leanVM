@@ -258,7 +258,7 @@ theorem byte2_outc [Kraken.Labels] : ∀ lf ∈ leavesOf (run code (jumpTable co
 theorem byte2_step [Host] {k S : Nat} {bs : List UInt8} {m0 : MachineData} {g : Nat → BitVec 64}
     {st : MachineState} (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0)
     (hA : At2 k m0 24 NoOut NoH (byte 2) (ByteP 2 bs m0) g st) :
-    Eventually (Host.step) (Next k bs m0 (μ bs (.byte 2) g)) st := by
+    Eventually (step1 Host.exe) (Next k bs m0 (μ bs (.byte 2) g)) st := by
   have hw := wByte2
   have he := byte2_edges
   have ho := byte2_outc

@@ -154,7 +154,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {cell : BitVec 64} {σ : RtSt
 the job published, to the store that opens the dispatch (directive 182) with `GLockOut`. -/
 theorem lock_spec (hp : Placed code k) {st : MachineState}
     (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 182) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 182) ∧
       GLockOut (rspOf st.data) p (reg st.data) st.data.dmem st'.data) st := by
   set F := rspOf st.data with hFdef
   set d := st.data.dmem with hd

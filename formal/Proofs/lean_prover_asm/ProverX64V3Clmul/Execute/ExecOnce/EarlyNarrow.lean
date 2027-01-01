@@ -32,7 +32,7 @@ variable [Host] {rt : Runtime} {tb : BitVec 64} {S : Nat}
 /-- **`ExecError::new` for a program without a long name**, with the stops `Stp`. -/
 @[expose] def ErrNewShort (rt : Runtime) (S : Nat) (Stp : MachineState → Prop) : Prop :=
   ∀ σ m, SegWalk.ErrNewPre rt S σ m → NoLong (sitesFoot m.dmem (reg m .rsi)) →
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         SegWalk.ErrNewPost rt S σ (fun i ↦ m.dmem.get? (reg m .rcx + BitVec.ofNat 64 i)) m st.data) ∨ Stp st) ⟨m, Kraken.label! SegWalk.execErrorNewLabel⟩
 
 theorem ErrNewShort.of_alloc {Stp : MachineState → Prop} (h : SegWalk.ExecErrorNewAllocSpec rt S) (hs : ∀ st, ProverAsm.Statement.AtAllocFailure st → Stp st) : ErrNewShort rt S Stp := fun σ m hm _ ↦
@@ -56,7 +56,7 @@ theorem early_call_of {Rel : OnceRel RunTrace Block} (hV : VStable V) (hpl : Pla
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σz mz) (hP : ProgramLaws PR) (hN : NameLaw PR) (hsh : NoLong (sitesFoot m.dmem (reg m .rsi))) (hl : ProverAsm.Model.Execute.maxCells ≤ program.decoded.mainFrame)
     (hbc : BcmpSpecDf So) (hfmt : ∀ Sh, TwiceFormatSpec (plainRt rt Sh) So) (hnew : ∀ Sh, ErrNewShort (plainRt rt Sh) So Stp)
     (hR : ∀ ks, Rel program seg (.error ⟨0, .outOfMemory⟩) ks) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecuteOncePost V Rel (runRepr Block) rt (So + frameSize) σ H program seg m st.data) ∨ Stp st)
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecuteOncePost V Rel (runRepr Block) rt (So + frameSize) σ H program seg m st.data) ∨ Stp st)
       ⟨m, Host.addrOf k⟩ := by
   have he := (entry_of_shared (h.hist hV) hsp hv hO hP hN).1
   have hnm : (program.decoded.witness.map (·.1)).Nodup := by

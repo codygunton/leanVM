@@ -126,7 +126,7 @@ theorem warm_joins (hRC : RuntimeContracts rt libcStack workerStack tls cell off
     (hfit : ReadsOff c → ScratchDtpoff P.off) (h1 : P.tbs 0 = tls) (h2 : P.cell = cell) (h3 : P.off = off) (hR : ClaimReadsHeld c st.data.dmem (QuietRo (site c P σ l st.data.dmem)) (site c P σ l st.data.dmem).Still)
     (hroom : ClaimRoom' libcStack workerStack P.Sd (c.S + WalkMem.walkFrame)) (hclear : WordAt st.data.dmem (tls + addrOf inTaskDtpoffLabel) 1 0)
     (hcal : ClaimCallees c (P.Sd - SegRun.workerFrame)) :
-    Eventually (Host.step) (fun st' ↦ JoinStop st' ∨ ∃ bl' own' σ' tb', JoinedEvents c s t yp p n es bl' own' σ' tb' ob gs st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ ∃ bl' own' σ' tb', JoinedEvents c s t yp p n es bl' own' σ' tb' ob gs st' ∧
       SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧ (ExecOnce.LinksStatic st.data.dmem c.ma → ExecOnce.LinksStatic st'.data.dmem c.ma)) st := by
   subst hrt htls h2 h3
   obtain ⟨pg, r, L⟩ := lin_of_seed hpl hks h0 A.ctx.topoNw hS
@@ -157,8 +157,8 @@ theorem cold_joins (hRC : RuntimeContracts rt libcStack workerStack tls cell off
     (hroom : ClaimRoom' libcStack workerStack Sd (c.S + WalkMem.walkFrame))
     (hwr : ∀ q, ColdWr tls c.threads off line q → c.E.writes c.m0 q)
     (hcal : ∀ {σ1 pn warm}, ColdSetupAt c σ σ1 pn st warm → ClaimCallees (c.rebase σ1 pn) (Sd - SegRun.workerFrame)) :
-    Eventually (Host.step) (fun warm ↦ ColdStop warm ∨ ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧
-      Eventually (Host.step) (fun st' ↦ JoinStop st' ∨ ∃ bl' own' σ' tb', JoinedEvents (c.rebase σ1 pn) s t yp p n es bl' own' σ' tb' ob gs st' ∧
+    Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨ ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧
+      Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ ∃ bl' own' σ' tb', JoinedEvents (c.rebase σ1 pn) s t yp p n es bl' own' σ' tb' ob gs st' ∧
         SiteIn (c.rebase σ1 pn) σ' tb' (bl' ++ own') st'.data.dmem ∧
           (ExecOnce.LinksStatic st.data.dmem c.ma → ExecOnce.LinksStatic st'.data.dmem c.ma)) warm) st := by
   subst hrt htls
@@ -242,7 +242,7 @@ def ClaimsJoin (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (lib
        ClaimReadsHeld c st.data.dmem (QuietRo (site c P σ l st.data.dmem))
          (site c P σ l st.data.dmem).Still →
        ClaimRoom' libcStack workerStack P.Sd (c.S + WalkMem.walkFrame) →
-       Eventually (Host.step) (joined c) st) ∧
+       Eventually (step1 Host.exe) (joined c) st) ∧
      (∀ I line Sd, ColdSite I c σ tls off line st.data.dmem →
        ColdHeld c σ tls line tb (bl ++ own) st.data.dmem →
        ClaimReadsHeld c st.data.dmem (Plain c σ tls line st.data.dmem)
@@ -253,9 +253,9 @@ def ClaimsJoin (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (lib
          ¬ c.E.reads (c.virt st.data.dmem) q ∧ ¬ RoByte c q) →
        (∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q) →
        ClaimRoom' libcStack workerStack Sd (c.S + WalkMem.walkFrame) →
-       Eventually (Host.step) (fun warm ↦ ColdStop warm ∨
+       Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨
          ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧
-           Eventually (Host.step) (joined (c.rebase σ1 pn)) warm) st))
+           Eventually (step1 Host.exe) (joined (c.rebase σ1 pn)) warm) st))
 
 /-- **`ClaimsJoin` with `LibDf` in the place of `DfKept`**: `bcmp` and the two setups return with the direction flag clear. -/
 def ClaimsJoinLibDf (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
@@ -282,7 +282,7 @@ def ClaimsJoinLibDf (fns : List (Kraken.Label × List Directive)) (rt : Runtime)
        ClaimReadsHeld c st.data.dmem (QuietRo (site c P σ l st.data.dmem))
          (site c P σ l st.data.dmem).Still →
        ClaimRoom' libcStack workerStack P.Sd (c.S + WalkMem.walkFrame) →
-       Eventually (Host.step) (joined c) st) ∧
+       Eventually (step1 Host.exe) (joined c) st) ∧
      (∀ I line Sd, ColdSite I c σ tls off line st.data.dmem →
        ColdHeld c σ tls line tb (bl ++ own) st.data.dmem →
        ClaimReadsHeld c st.data.dmem (Plain c σ tls line st.data.dmem)
@@ -293,9 +293,9 @@ def ClaimsJoinLibDf (fns : List (Kraken.Label × List Directive)) (rt : Runtime)
          ¬ c.E.reads (c.virt st.data.dmem) q ∧ ¬ RoByte c q) →
        (∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q) →
        ClaimRoom' libcStack workerStack Sd (c.S + WalkMem.walkFrame) →
-       Eventually (Host.step) (fun warm ↦ ColdStop warm ∨
+       Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨
          ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧
-           Eventually (Host.step) (joined (c.rebase σ1 pn)) warm) st))
+           Eventually (step1 Host.exe) (joined (c.rebase σ1 pn)) warm) st))
 
 /-- **`ClaimsJoinLibDf` holds**, from its own premises only. -/
 theorem claimsJoin_libDf {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {libcStack workerStack off : Nat} {tls cell : BitVec 64} :

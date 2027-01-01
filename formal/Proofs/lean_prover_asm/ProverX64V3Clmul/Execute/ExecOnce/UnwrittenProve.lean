@@ -151,7 +151,7 @@ theorem prove_reads_unwritten_or {E' : MachineState → Prop}
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
     -- The statement's executor fails on a cell that was never written.
     (hR : x.ReadsUnwritten) :
-    Eventually (Host.step) (fun st ↦ UnwrittenEnd C₀ b tb off S M t x st ∨ E' st) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ UnwrittenEnd C₀ b tb off S M t x st ∨ E' st) ⟨b.m0, Host.addrOf b.k⟩ := by
   have K := runCode hl hm hcd
   obtain ⟨_, hcp⟩ := K.cpuProve
   obtain ⟨_, hcw⟩ := K.executeWith
@@ -177,7 +177,7 @@ theorem prove_reads_unwritten_or {E' : MachineState → Prop}
   · exact .done _ (.inl (.early (.inr h)))
   · exact .done _ (.inr h)
   subst a0
-  refine Eventually.mono (?_ : Eventually (Host.step) (UnwrittenEnd C₀ b tb off S M t x) st) fun _ h ↦ .inl h
+  refine Eventually.mono (?_ : Eventually (step1 Host.exe) (UnwrittenEnd C₀ b tb off S M t x) st) fun _ h ↦ .inl h
   have A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (fun d ↦ sharedMem tb (withTables M d) t) x σ program bl st.data := ⟨a1, a2, a3, callerPlaces_of I.hyp.toEntryBase a6 a5⟩
   have hs := publish_start a2 a3 a7 hρ L.path
   have hld := ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk c3
@@ -221,7 +221,7 @@ theorem prove_reads_unwritten
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor fails on a cell that was never written.
     (hR : x.ReadsUnwritten) :
-    Eventually (Host.step) (UnwrittenEnd C₀ b tb off S M t x) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (UnwrittenEnd C₀ b tb off S M t x) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_reads_unwritten_or (E' := fun _ ↦ False) hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hR).mono fun _ h ↦ h.resolve_right id
 
 end

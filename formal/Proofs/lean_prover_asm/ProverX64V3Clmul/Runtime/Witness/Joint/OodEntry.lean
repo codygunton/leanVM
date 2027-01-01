@@ -55,7 +55,7 @@ theorem entry_premises : ∃ m0 m1, EntryPremises 65536 m0 m1 := by
 start with `OodPre`, or the run stops. -/
 theorem c107_entry_joint : ∃ (k : Nat) (m0 m1 : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
     AddRootSpec (wrt 64) 144 ∧ addRootStack 144 + 8 ≤ 65536 ∧ EntryPremises 65536 m0 m1 ∧
-    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
       AtOod (wrt 64) 65536 2 LibcWitness.Two.pE LibcWitness.Two.wE WarmProve.cellW scJ (Commit.zs 1024) spongeZ [] m0 s.data) ∨ AtStop s)
       ⟨m1, Host.addrOf (k + 3673)⟩ := by
   obtain ⟨k, hk⟩ := placedS_Prove_CpuProveExecution
@@ -67,7 +67,7 @@ theorem c107_joint : ∃ (km kt kr ke kp kl kf kd kj k kv kx kg kh : Nat) (m0 m1
     Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧ Placed ProverX64V3Clmul.Transcript.ProverStateSampleVec.code kv ∧
     Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kx ∧ Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kg ∧
     Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kh ∧ AddRootSpec (wrt 64) 144 ∧ EntryPremises 65536 m0 m1 ∧
-    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
       OodPre (wrt 64) 65536 σ' 2 LibcWitness.Two.pE LibcWitness.Two.wE WarmProve.cellW { scJ with lines := lines } proveOodLoc
         (ProverAsm.Statement.TranscriptTier.rootObserved spongeZ (commitRoot m0 (Commit.zs 1024)))
         ([] ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 (Commit.zs 1024))) buf cap (Commit.zs 1024) m ∧

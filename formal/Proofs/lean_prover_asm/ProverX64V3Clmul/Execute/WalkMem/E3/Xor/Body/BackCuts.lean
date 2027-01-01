@@ -92,7 +92,7 @@ def TestsOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     reg st.data .r14 = BitVec.ofNat 64 (s0.r.fp + a) →
     reg st.data .r13 = BitVec.ofNat 64 (s0.r.fp + b) →
     reg st.data .r8 = BitVec.ofNat 64 (s0.r.fp + cc) →
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ s, ReadsAt k s0 a s st' ∧ AtReads c s0 L m0 isXor a b cc s st'.data) ∨
       (isXor = false ∧ st'.pc = Host.addrOf (k + 5384) ∧ AtSolve c s0 L m0 a b cc st'.data) ∨
       AllocAbort st') st
@@ -102,7 +102,7 @@ def SolveOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L a b cc m0 m,
     c.K = K → c.rt = rt → c.S = S → OpPre c s0 L (arithOp false a b cc) m0 →
     AtSolve c s0 L m0 a b cc m →
-    Eventually (Host.step) (BackPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + 5384)⟩
+    Eventually (step1 Host.exe) (BackPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + 5384)⟩
 
 /-- The back-solve's quotient: `ac`'s word over the known operand's. -/
 def quotOf (x : Mem GPow) (aa ab ac : Nat) : LeanVM.Parameters.E :=
@@ -146,7 +146,7 @@ def QuotOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L a b cc m0 m,
     c.K = K → c.rt = rt → c.S = S → OpPre c s0 L (arithOp false a b cc) m0 →
     AtSolve c s0 L m0 a b cc m →
-    Eventually (Host.step) (fun st' ↦ XErr c k s0 L m0 false a b cc st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ XErr c k s0 L m0 false a b cc st' ∨
       (st'.pc = Host.addrOf (k + 6292) ∧ ∃ s, AtQPut c s0 L m0 a b cc s st'.data) ∨ FailStop (OpFails c s0 (arithOp false a b cc) ∧ c.Wide) st')
       ⟨m, Host.addrOf (k + 5384)⟩
 
@@ -156,7 +156,7 @@ def QPutOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L a b cc m0 s m,
     c.K = K → c.rt = rt → c.S = S → OpPre c s0 L (arithOp false a b cc) m0 →
     AtQPut c s0 L m0 a b cc s m →
-    Eventually (Host.step) (BackPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + 6292)⟩
+    Eventually (step1 Host.exe) (BackPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + 6292)⟩
 
 /-- **The quotient and its put make `SolveOk`.** -/
 theorem solveOk_of_pieces {K : MemWalkKit} {rt : Runtime} {S : Nat} (hQ : QuotOk K rt S)

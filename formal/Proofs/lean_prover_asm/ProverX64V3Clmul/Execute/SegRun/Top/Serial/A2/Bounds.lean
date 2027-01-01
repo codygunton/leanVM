@@ -172,8 +172,8 @@ theorem free_Ba : stFree none ba.S = true := by
 /-- **The bounds' block asked** (1451 to 1471), after iteration 5's check. -/
 theorem fe_alloc (hX : X.Ok) (hal : RustAllocSpec X.c.rt (X.c.S + walkFrame)) (B : BdN X s n)
     (hk : X.g0 220 = BitVec.ofNat 64 5) (hA : X.At fe [] (fun _ _ ↦ True) g st)
-    (kB : ∀ nb g' st', X.At ba nb (fun g _ ↦ Got (g 280) (8 * (s + 1)) nb) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (kB : ∀ nb g' st', X.At ba nb (fun g _ ↦ Got (g 280) (8 * (s + 1)) nb) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hA' := At2.withRet hA free_Fe 1471
   have hgs := hA.p.1
   have hlt := B.lt
@@ -231,8 +231,8 @@ theorem ba_rdi : wBa.S0.reg .rdi = some (.lit 8) := by
 /-- **The loop's start** (1471): the run stops without a block. -/
 theorem ba_step (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (B : BdN X s n)
     (hA : X.At ba nb (fun g _ ↦ Got (g 280) (8 * (s + 1)) nb) g st)
-    (kL : ∀ b g' st', X.At bl [(b, 8 * (s + 1))] (BlQ b n s 0) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (kL : ∀ b g' st', X.At bl [(b, 8 * (s + 1))] (BlQ b n s 0) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨-, -, -, hg⟩ := hA.p
   have hz : ∀ r, (SBool.cmp .eq .W64 (.bin .and .W64 (.var 280) (.var 280)) (.lit 0)).eval
       ((ba.withRet r).envAt X.c.k g st.data) = decide (g 280 = 0) := fun r ↦ cT_eval _ (.var 280)

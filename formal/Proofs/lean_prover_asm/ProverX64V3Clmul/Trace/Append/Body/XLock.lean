@@ -243,7 +243,7 @@ theorem lock_run {K : Nat} {seg : List Directive} (hp : Placed seg K) {S0 S1 : S
       some [{ conds := [(cLock, true)], S := S0, stop := .at 7 }, { conds := [(cLock, false)], S := S1, stop := .out lc }])
     (hl : LockLeaf L S0) {st : MachineState} (hpc : st.pc = Host.addrOf (K + 0))
     (hwf : (lockEnv C st.data).WFRo) (hL0 : (lockEnv C st.data).load 0 0 8 = C.p) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (K + 7) ∧ LockedG C L st.data st'.data) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (K + 7) ∧ LockedG C L st.data st'.data) ∨
       (st'.pc = Kraken.label! lc ∧ LockContended C st.data)) st := by
   have hm0 : Match (lockEnv C st.data) xlockS st.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ trivial ⟨rfl, trivial⟩ trivial ⟨?_, trivial⟩
@@ -312,7 +312,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 word `C.p + 536` (`0`: `XHead.lockFree`) succeeds: the word is `1` and the code is at `.LBB507_46` (`AtXLocked`). The slow path
 (`.LBB507_86`) is not reached. No contract is called. -/
 theorem append_xlock {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
-    (hs : AtXLock K0 rt S C m st) : Eventually (Host.step) (AtXLocked K0 rt S C m) st := by
+    (hs : AtXLock K0 rt S C m st) : Eventually (step1 Host.exe) (AtXLocked K0 rt S C m) st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, hpc, hn, hT, r⟩ := hs
   have hp : Placed xlockSeg (K0 + b51Offset) := xlockSeg_placed hcode
   obtain ⟨hpw, -⟩ := r.pool h.toAppendCallPre hT

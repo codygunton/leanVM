@@ -232,7 +232,7 @@ omit [TakesAlloc Stp] in
 theorem kd1_step (hp : Placed code k) (hdn : DyingNextSpec rt Sd) (hSd : Sd + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 kD1 (fun g d => Held rt σ0 m0 544 (PL m0 (P51 P)) rK [(g 52, 8), (g 53, 544)] g d) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 kE1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 kE1
       (fun g' d => Held rt σ0 m0 544 (PL m0 (P51 P)) rK [(g' 52, 8), (g' 53, 544)] g' d ∧ X1 m0 (g' 51) d) g' st')
       st := by
   have hS : 544 ≤ S := by omega
@@ -424,7 +424,7 @@ theorem ke1_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 kE1 (fun g d => Held rt σ0 m0 544 (PL m0 (P51 P)) rK [(g 52, 8), (g 53, 544)] g d ∧
       X1 m0 (g 51) d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtLL k S σ0 m0 kF1 (fun g d =>
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtLL k S σ0 m0 kF1 (fun g d =>
       Held rt σ0 m0 544 (PL m0 (P51 P)) rK [(g 52, 8), (g 53, 544)] g d ∧ X1 m0 (g 51) d) g' st') st := by
   obtain ⟨hF, hX⟩ := hA.p
   have h22 := hF.2.1.1
@@ -473,7 +473,7 @@ theorem kf1_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 kF1 (fun g d => Held rt σ0 m0 544 (PL m0 (P51 P)) rK [(g 52, 8), (g 53, 544)] g d ∧
       X1 m0 (g 51) d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtLL k S σ0 m0 kD2 (fun g d =>
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtLL k S σ0 m0 kD2 (fun g d =>
       Held rt σ0 m0 544 (PL m0 (P51 P)) rK [(g 52, 8), (g 53, 544)] g d ∧
         X2 m0 (g 51) (g 53) (g 52) (g 25).toNat d) g' st') st := by
   obtain ⟨hF, hX⟩ := hA.p

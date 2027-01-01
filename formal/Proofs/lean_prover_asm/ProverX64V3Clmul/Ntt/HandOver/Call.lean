@@ -153,7 +153,7 @@ theorem ret_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G G' : B
     (hsaved : SavedOff (RtMem σ 0 noLines mc.dmem) mc st2.data) (hdf2 : st2.data.df = false) (hhole : HoleKept mc st2.data)
     (hpc2 : st2.pc = retOf mc)
     (hrsp2 : rspOf st2.data = rspOf mc + 8#64) (hret : retOf mc = Host.addrOf (k + x.L.ret)) :
-    Eventually (Host.step) (Out x k t) st2 := by
+    Eventually (step1 Host.exe) (Out x k t) st2 := by
   have hFn := h.frNw; have h8 := h.fsz8
   have hJ : ∀ p, x.J p → ¬ RtMem x.σ0 x.T x.lines x.m0.dmem p := fun p hp' ↦ h.j_rtMem hp'
   have acc2 := acc_call h.seq acc hpost hpre hrel hsaved.2
@@ -181,7 +181,7 @@ theorem ret_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G G' : B
   have ec2 : reg st2.data x.L.cR = BitVec.ofNat 64 (t + x.L.inc.toNat) := (hreg2 _ hcs.1).trans ec
   have hstop : x.c.stop < 2 ^ 64 := by
     have := h.stop_le; have := Nat.div_le_self x.held (2 ^ x.lr); have := h.fh; omega
-  refine (ret_walk (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.all h) C hp
+  refine (ret_walk (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h) C hp
     ⟨fun _ _ _ _ ↦ trivial, fun _ _ ↦ trivial⟩ h.frNw
     (fun i hi ↦ acc2.kept _ (h.frSafe i hi).not_rtMem (h.frSafe i hi).2.2.1) (hpc2.trans hret) (by rw [hrsp2, ersp])
     ebx ec2 hstop (by have := hd.hi; omega)).bind fun st4 ⟨hd4, hrsp4, hk, hcR, hdf4, hcase⟩ ↦ ?_
@@ -212,7 +212,7 @@ theorem ret_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G G' : B
 loop's exit or a stop entry. -/
 theorem call_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G : BitVec 64 → Prop}
     {σ : RtState} {t : Nat} {d : MachineData} (hd : Head x G σ t d) (hR : x.ReadyE t) (hc0 : x.chunk ≠ 0)
-    {st : MachineState} (hst : AtCall x k d st) : Eventually (Host.step) (Out x k t) st := by
+    {st : MachineState} (hst : AtCall x k d st) : Eventually (step1 Host.exe) (Out x k t) st := by
   have hstop := h.stop_le
   have hcount : t < x.held / 2 ^ x.lr := by have := hd.hi; omega
   have hlr := h.lr

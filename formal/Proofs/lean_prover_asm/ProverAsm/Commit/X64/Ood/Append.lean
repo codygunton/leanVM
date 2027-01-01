@@ -220,7 +220,7 @@ theorem cW_run (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
     (hS8 : 8 ≤ S) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
       (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st (rl1 σ0 T sc buf cap0)) :
-    Eventually (Host.step) (fun st' => st'.pc = Host.addrOf (k + 3748) ∧
+    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 3748) ∧
       OodEnd rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st'.data) st := by
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wW ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ ⟨hpc, ?_⟩, trivial⟩

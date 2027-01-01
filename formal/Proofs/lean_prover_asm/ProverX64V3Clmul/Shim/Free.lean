@@ -51,7 +51,7 @@ theorem free_call (he : EntryBase c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2
     (hP : ∀ s2 : MachineState, Rt c (todo.erase b) dh s2.data.dmem → s2.data.df = false →
       (∀ bs, bs.length ≤ c.cap → BytesAt s.data.dmem c.buf bs → BytesAt s2.data.dmem c.buf bs) →
       P' (gOf sg (A.envAt c.k g s.data)) s2.data) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ At2 c.k c.m0 frameSize c.Out NoH B P' (gOf sg (A.envAt c.k g s.data)) s2 (rtRel c.σ₀.own)) s1 := by
   obtain ⟨hrt1, hk1, hsame⟩ := leaf_rt he hrs hA hm hw hlim hrt
   obtain ⟨σ, hn1, ht1⟩ := hrt1

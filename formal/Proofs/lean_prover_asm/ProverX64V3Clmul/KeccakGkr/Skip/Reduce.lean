@@ -289,7 +289,7 @@ theorem red0_iter (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
     (hstk : WordAt st.data.dmem (reg st.data .rsp + 32#64) 8 gv.toNat)
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 i) (hrdx : reg st.data .rdx = buf + BitVec.ofNat 64 (56 * i))
     (hr13 : reg st.data .r13 = buf + BitVec.ofNat 64 (56 * 65)) (htot : TotAt st.data.dmem buf i tot) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = (if i + 1 = 65 then Host.addrOf (k + b131Offset) else Host.addrOf (k + b129Offset)) ∧
       st'.data.df = st.data.df ∧
       reg st'.data .rdi = BitVec.ofNat 64 (i + 1) ∧
@@ -516,7 +516,7 @@ theorem red1_iter (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 i)
     (hcur : WordAt st.data.dmem (reg st.data .rsp + 16#64) 8 (buf + BitVec.ofNat 64 (56 * i)).toNat)
     (hr13 : reg st.data .r13 = buf + BitVec.ofNat 64 (56 * 65)) (htot : TotAt st.data.dmem buf i tot) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = (if i + 1 = 65 then Host.addrOf (k + b134Offset) else Host.addrOf (k + b132Offset)) ∧
       st'.data.df = st.data.df ∧
       reg st'.data .rdx = BitVec.ofNat 64 (i + 1) ∧
@@ -764,7 +764,7 @@ theorem red0_loop (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
     (hrdi : reg st.data .rdi = 0#64) (hrdx : reg st.data .rdx = buf)
     (hr13 : reg st.data .r13 = buf + BitVec.ofNat 64 (56 * 65))
     (htot : ∀ i < 65, TotAt st.data.dmem buf i (tot i)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + b131Offset) ∧ st'.data.df = st.data.df ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b131Offset) ∧ st'.data.df = st.data.df ∧
       (∀ r ∈ [Reg64.rax, .rsp, .rbp, .r13, .r15], reg st'.data r = reg st.data r) ∧
       (∀ i < 65, TotAt st'.data.dmem buf i (addMul 4 3 (tot i) (getW sb (slot 0 i)) gw)) ∧
       ∀ a, ¬ InRange buf 3640 a → st'.data.dmem.get? a = st.data.dmem.get? a) st := by
@@ -849,7 +849,7 @@ theorem red1_loop (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
     (hcur : WordAt st.data.dmem (reg st.data .rsp + 16#64) 8 buf.toNat)
     (hr13 : reg st.data .r13 = buf + BitVec.ofNat 64 (56 * 65))
     (htot : ∀ i < 65, TotAt st.data.dmem buf i (tot i)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + b134Offset) ∧ st'.data.df = st.data.df ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b134Offset) ∧ st'.data.df = st.data.df ∧
       WordAt st'.data.dmem (reg st.data .rsp + 16#64) 8 (buf + BitVec.ofNat 64 (56 * 65)).toNat ∧
       (∀ r ∈ [Reg64.rax, .rcx, .rsp, .rbp, .r12, .r13, .r14, .r15], reg st'.data r = reg st.data r) ∧
       (∀ i < 65, TotAt st'.data.dmem buf i (addMul 4 3 (tot i) (getW sb (slot 1 i)) gw)) ∧
@@ -969,7 +969,7 @@ theorem bnd_stop {blk : List Directive} {kb : Nat} {S' : SState} {l : Label}
     {st : MachineState} (hpc : st.pc = Host.addrOf kb)
     (hM : Mapped st.data.dmem (reg st.data .rsp - 8#64) 16)
     (hN : NoWrap (reg st.data .rsp - 8#64) 16) :
-    Eventually (Host.step) AtStop st := by
+    Eventually (step1 Host.exe) AtStop st := by
   let env : Env := Env.ofMachine st.data [(reg st.data .rsp - 8#64, 16)] (fun _ ↦ 0)
     (Host.addrOf (kb + blk.length)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hM, hN⟩, trivial⟩ (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)
@@ -989,7 +989,7 @@ theorem chk0_stop (hp : Placed code k) {gv : BitVec 64} {n nG : Nat} (st : Machi
     (hgvM : Mapped st.data.dmem gv 24) (hgvN : NoWrap gv 24)
     (hsM8 : Mapped st.data.dmem (reg st.data .rsp - 8#64) 16)
     (hsN8 : NoWrap (reg st.data .rsp - 8#64) 16) :
-    Eventually (Host.step) AtStop st := by
+    Eventually (step1 Host.exe) AtStop st := by
   set m := st.data with hm
   have hnG64 : nG < 2 ^ 64 := hnG.2 ▸ ProverX64V3Clmul.Pool.GPowers.wordOf_lt _ _ 8
   let env1 : Env := { Env.ofMachine m [(reg m .rsp, 40), (gv, 24)] with roRegions := [0, 1] }
@@ -1041,7 +1041,7 @@ theorem chk1_stop (hp : Placed code k) {gv : BitVec 64} {n nG : Nat} (st : Machi
     (hgvM : Mapped st.data.dmem gv 24) (hgvN : NoWrap gv 24)
     (hsM8 : Mapped st.data.dmem (reg st.data .rsp - 8#64) 16)
     (hsN8 : NoWrap (reg st.data .rsp - 8#64) 16) :
-    Eventually (Host.step) AtStop st := by
+    Eventually (step1 Host.exe) AtStop st := by
   set m := st.data with hm
   have hnG64 : nG < 2 ^ 64 := hnG.2 ▸ ProverX64V3Clmul.Pool.GPowers.wordOf_lt _ _ 8
   let env1 : Env := { Env.ofMachine m [(reg m .rsp, 40), (gv, 24)] with roRegions := [0, 1] }
@@ -1115,7 +1115,7 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
     (hnext : WordAt st.data.dmem (reg st.data .rsp + 480#64) 8 next.toNat)
     (hstop : WordAt st.data.dmem (reg st.data .rsp + 248#64) 8 stop.toNat)
     (htot : ∀ i < 65, TotAt st.data.dmem buf i (tot i)) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       st'.pc = (if next = stop then Host.addrOf (k + b135Offset) else Host.addrOf (k + b44Offset)) ∧ st'.data.df = st.data.df ∧
       reg st'.data .rdi = next ∧ reg st'.data .r13 = fc ∧
       reg st'.data .r12 = BitVec.ofNat 64 (wordOf st.data.dmem (reg st.data .rsp + 464#64) 8) ∧

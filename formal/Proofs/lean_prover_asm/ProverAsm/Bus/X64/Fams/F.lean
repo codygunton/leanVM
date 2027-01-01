@@ -127,7 +127,7 @@ theorem apart_below (hpre : FamsPre S pairs rows identity values r identityPairs
 /-- **From the entry to `f`.** -/
 theorem entry_step (hp : Placed code k)
     (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0)
         f (Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0) g st)
         ⟨m0, Host.addrOf k⟩ := by

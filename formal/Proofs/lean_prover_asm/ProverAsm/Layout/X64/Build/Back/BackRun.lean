@@ -41,9 +41,9 @@ theorem back_2624 {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code
     (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S)
     (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hκ : a.mem.len = 2 ^ κ)
     (hA : AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st) :
-    Eventually (Host.step) (fun mid ↦ Stp mid ∨
+    Eventually (step1 Host.exe) (fun mid ↦ Stp mid ∨
       mid.pc = Host.addrOf (cd + 2624) ∧ At2624 Q rt S σ0 T pool wp cell tb sc a m0 mid.data ∧
-        Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (cd + 2656) ∧
+        Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (cd + 2656) ∧
           BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data ∧ StackAt Q st'.data) mid) st := by
   refine (d4_run (Stp := Stp) hp hpM h hd hSd480 hSd (by omega) (Sr := S - 8) (by omega) (by omega) hcpyM hκ hA).bind
       fun s1 h1 ↦ ?_
@@ -64,7 +64,7 @@ theorem back_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code 
     (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S)
     (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hκ : a.mem.len = 2 ^ κ)
     (hA : AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data ∧
         StackAt Q st'.data) st :=
   (back_2624 (Stp := Stp) hp hpM hpC h hd hSd480 hSd hSr hSm hfree hcpy hcpyM hκ hA).bind fun _ hx ↦

@@ -220,14 +220,14 @@ theorem ro_prod1 : ∀ r < prod1.rs.length, r ∉ prod1.ro → r = 0 := by decid
 /-- **After `fill`**: the products of four, then `prod1`, or a stop entry. -/
 theorem filled_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec rt x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH filled (Pf x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH prod1 (Pp1 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
   obtain ⟨ci, j, ⟨hC, hrt, hdf, hlv, h1, h4, h16⟩, f40, f41⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA
   have hstop : ∀ st' : MachineState, (∀ S, Match (filled.envAt k g st.data) S st'.data →
       S.reg .rsp = some (.ptr 0 8) → ∀ i ∈ stopSites, st'.pc = Host.addrOf (k + i) →
-      Eventually (Host.step) AtStop st') := fun st' S hm hrsp i hi hpc ↦
+      Eventually (step1 Host.exe) AtStop st') := fun st' S hm hrsp i hi hpc ↦
     hx.stopLeaf hp hA rfl hm hrsp hi hpc
   have hsr := stops_rsp
   simp only [Bool.and_eq_true, beq_iff_eq] at hsr
@@ -365,7 +365,7 @@ theorem ro_prod2 : ∀ r < prod2.rs.length, r ∉ prod2.ro → r = 0 := by decid
 /-- **After the products of four**: the products of sixteen, then `prod2`, or a stop entry. -/
 theorem prod1_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec rt x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH prod1 (Pp1 x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH prod2 (Pp2 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
   obtain ⟨ci, j, ⟨hC, hrt, hdf, hlv, h1, h4, h16⟩, ⟨f40, f41, f44, f46⟩, f42, f43⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h

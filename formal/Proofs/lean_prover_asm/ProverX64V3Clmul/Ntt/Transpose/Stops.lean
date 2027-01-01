@@ -41,7 +41,7 @@ variable [Host] {k : Nat}
 does not wrap around, the machine reaches the stop entry. -/
 public theorem stop_at (hp : Placed code k) {i : Nat} (hi : i ∈ stopCuts) {m : MachineData}
     (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8) :
-    Eventually (Host.step) AtStop ⟨m, Host.addrOf (k + i)⟩ := by
+    Eventually (step1 Host.exe) AtStop ⟨m, Host.addrOf (k + i)⟩ := by
   obtain ⟨l, S', hl, hw⟩ := stop_walk i hi
   let env := stTpl.env m [(rspOf m - 8#64, 8)] (fun _ ↦ 0) (Host.addrOf (k + (i + 1))).toBitVec
   have hwf : env.WFRo := Tpl.wf_of (fun e he ↦ by

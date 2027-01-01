@@ -72,7 +72,7 @@ theorem leaf_run {code : List Directive} (hp : NativeRustcX64.Placed code k) {S0
     (hw : run code [] [] 0 S0 = some [⟨cs, Sy, .ret (.load 0 0 8)⟩]) (hrsp : Sy.reg .rsp = some (.ptr 0 8))
     (hsv : ∀ r, calleeSaved r = true → Sy.reg r = some (.reg r)) {m : MachineData} (hst : StackOk m S) {env : Env} (hwf : env.WFRo)
     (hb : env.base 0 = rspOf m) (hd : env.mem0 = m.dmem) (hg : ∀ r, env.regs r = reg m r) (hm : Match env S0 m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64) ∧ Match env Sy st.data ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64) ∧ Match env Sy st.data ∧
       Saved m st.data ∧ st.data.df = m.df) ⟨m, Host.addrOf (k + 0)⟩ := by
   refine (walk_df hp hw hwf (by
     intro lf hlf
@@ -110,7 +110,7 @@ theorem const_run {code : List Directive} (hp : NativeRustcX64.Placed code k) {S
     (hk : (([.rbx, .rbp, .r12, .r13, .r14, .r15] : List Reg64).all fun r ↦ Sy.reg r == some (.reg r)) = true)
     (hmem : Sy.mem = []) (hv : Sy.reg .rax = some (.lit v)) {m : MachineData} (hpre : LibPre rt S σ m) {G : BitVec 64 → Prop}
     (hG : ∀ q, G q → ¬ σ.own q) (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ G (gotAddr l + BitVec.ofNat 64 i)) :
-    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LibRet rt S σ σ G m st.data ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LibRet rt S σ σ G m st.data ∧
       st.data.dmem = m.dmem ∧ reg st.data .rax = BitVec.ofNat 64 v) ⟨m, Host.addrOf (k + 0)⟩ := by
   have h0 := stackOk_zero hpre.1.1
   let env : Env := Env.ofMachine m [(rspOf m, 8)]
@@ -129,7 +129,7 @@ theorem attr_run {code : List Directive} (hp : NativeRustcX64.Placed code k) {Sy
     (hw : run code [] [] 0 outS = some [⟨cs, Sy, .ret (.load 0 0 8)⟩]) (hrsp : Sy.reg .rsp = some (.ptr 0 8))
     (hk : (([.rbx, .rbp, .r12, .r13, .r14, .r15] : List Reg64).all fun r ↦ Sy.reg r == some (.reg r)) = true)
     (hmem : Sy.mem = [⟨1, 0, 8, v⟩]) (hv : Sy.reg .rax = some (.lit 0)) {m : MachineData} (hpre : AttrPre rt S σ m) :
-    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       LibRet rt S σ σ (InRange (reg m .rdi) attrBytes) m st.data ∧ reg st.data .rax = 0#64 ∧
       WordAt st.data.dmem (reg m .rdi) 8 (v.eval (Env.ofMachine m [(rspOf m, 8), (reg m .rdi, 8)])).toNat)
       ⟨m, Host.addrOf (k + 0)⟩ := by

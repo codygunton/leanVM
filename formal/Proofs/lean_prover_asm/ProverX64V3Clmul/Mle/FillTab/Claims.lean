@@ -112,7 +112,7 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
     (hsi : 2 ≤ X.T → CallSince X.T X.p X.wp [] σc linesc dz σc linesc st2.data.dmem)
     (hpc : st2.pc = Host.addrOf (k + 278)) (hrsp : rspOf st2.data = fb m0 + 8#64)
     (hdf : st2.data.df = false) (hrbx : reg st2.data .rbx = X.it) :
-    Eventually (Host.step) (Goal rt S σ X lines r m0) st2 := by
+    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st2 := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)

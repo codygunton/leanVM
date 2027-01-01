@@ -51,8 +51,8 @@ theorem Body.call [Host] {l : Label} {P : MachineData → Prop} {Q : MachineData
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       (∀ j < F + 8, st2.data.dmem.get? (stackBelow m0 F + BitVec.ofNat 64 j) =
         st1.data.dmem.get? (stackBelow m0 F + BitVec.ofNat 64 j)) →
-      Eventually (Host.step) R st2) :
-    Eventually (Host.step) R st1 := by
+      Eventually (step1 Host.exe) R st2) :
+    Eventually (step1 Host.exe) R st1 := by
   have hS1 := hS.1
   have hS2 := hS.2.1
   have hr0 := (rspOf m0).isLt

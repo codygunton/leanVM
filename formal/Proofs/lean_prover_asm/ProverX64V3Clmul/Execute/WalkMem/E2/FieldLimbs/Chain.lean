@@ -131,8 +131,8 @@ theorem cont_step (hpl : Placed ExecuteMem.code k) {value base len j i0 nxt : Na
     (next : ∀ st' : MachineState, st'.pc = Host.addrOf (k + nxt) →
       PutSt c true s L m [] st.data s' st'.data → Match (c.env st.data [] [] 0) S st'.data →
       (∀ x ∈ rk, reg st'.data x = reg st.data x) → len ≠ j →
-      Eventually (Host.step) (HintPost c k s L (.fieldLimbs value base len) sid m) st') :
-    Eventually (Host.step) (HintPost c k s L (.fieldLimbs value base len) sid m) st := by
+      Eventually (step1 Host.exe) (HintPost c k s L (.fieldLimbs value base len) sid m) st') :
+    Eventually (step1 Host.exe) (HintPost c k s L (.fieldLimbs value base len) sid m) st := by
   have hwf : (c.env st.data [] [] 0).WFRo := h.on.env_wf (by simp) (by simp) (by simp)
   have hlen : len < 2 ^ 32 := by have : maxCells = 268435456 := rfl; omega
   have hc := eqC_eval (env := c.env st.data [] [] 0) (r := .r14) h14 hlen hj
@@ -154,7 +154,7 @@ theorem c2_step (hpl : Placed ExecuteMem.code k) {value base len : Nat}
     {st : MachineState} (h : PutSt c true s L m [] st.data s' st.data)
     (hpe : putEach s.mem (s.r.fp + base) 3 (fl s value) = .ok s'.mem)
     (h14 : reg st.data .r14 = BitVec.ofNat 64 len) (hl3 : len = 3) (hpc : st.pc = Host.addrOf (k + 1911)) :
-    Eventually (Host.step) (HintPost c k s L (.fieldLimbs value base len) sid m) st := by
+    Eventually (step1 Host.exe) (HintPost c k s L (.fieldLimbs value base len) sid m) st := by
   have hwf : (c.env st.data [] [] (Host.addrOf (k + 8339)).toBitVec).WFRo :=
     h.on.env_wf (by simp) (by simp) (by simp)
   have hlen : len < 2 ^ 32 := by have : maxCells = 268435456 := rfl; omega
@@ -176,7 +176,7 @@ theorem limb2_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
     (hC : MemConflictSpec c.rt c.S) (hSp : MemSpreadSpec c.rt c.S) {value base len : Nat}
     {s' : LS} {st : MachineState} (I : LimbInv c s L m value base len 2 s' st.data)
     (hpc : st.pc = Host.addrOf (k + 1870)) :
-    Eventually (Host.step) (HintPost c k s L (.fieldLimbs value base len) sid m) st := by
+    Eventually (step1 Host.exe) (HintPost c k s L (.fieldLimbs value base len) sid m) st := by
   have hon := I.put.on
   have hwf : (c.env st.data [] [] 0).WFRo := hon.env_wf (by simp) (by simp) (by simp)
   have hb0 : (c.env st.data [] [] 0).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
@@ -191,7 +191,7 @@ theorem limb2_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
   have key : ∀ st1 : MachineState, Match (c.env st.data [] [] 0) s2W.S0 st1.data →
       ((st1.pc = Host.addrOf (k + put2.iL) ∧ s.r.fp + base + 2 < s'.mem.used) ∨
         (st1.pc = Host.addrOf (k + put2.iG) ∧ s'.mem.used ≤ s.r.fp + base + 2)) →
-      Eventually (Host.step) (HintPost c k s L (.fieldLimbs value base len) sid m) st1 := by
+      Eventually (step1 Host.exe) (HintPost c k s L (.fieldLimbs value base len) sid m) st1 := by
     intro st1 hm1 hi
     obtain ⟨hww, hff, -, -, -, hrsp⟩ := id hS
     obtain ⟨hon1, kl1, hst1⟩ := hon.leaf hwf hm1 hrsp hww hff
@@ -237,7 +237,7 @@ theorem limb1_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
     (hC : MemConflictSpec c.rt c.S) (hSp : MemSpreadSpec c.rt c.S) {value base len : Nat}
     {s' : LS} {st : MachineState} (I : LimbInv c s L m value base len 1 s' st.data)
     (hpc : st.pc = Host.addrOf (k + 1827)) :
-    Eventually (Host.step) (HintPost c k s L (.fieldLimbs value base len) sid m) st := by
+    Eventually (step1 Host.exe) (HintPost c k s L (.fieldLimbs value base len) sid m) st := by
   have hon := I.put.on
   have hnw := hon.frame_noWrap
   have hwf : (c.env st.data [] [] 0).WFRo := hon.env_wf (by simp) (by simp) (by simp)
@@ -255,7 +255,7 @@ theorem limb1_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
   have key : ∀ st1 : MachineState, Match (c.env st.data [] [] 0) s1W.S0 st1.data →
       ((st1.pc = Host.addrOf (k + put1.iL) ∧ s.r.fp + base + 1 < s'.mem.used) ∨
         (st1.pc = Host.addrOf (k + put1.iG) ∧ s'.mem.used ≤ s.r.fp + base + 1)) →
-      Eventually (Host.step) (HintPost c k s L (.fieldLimbs value base len) sid m) st1 := by
+      Eventually (step1 Host.exe) (HintPost c k s L (.fieldLimbs value base len) sid m) st1 := by
     intro st1 hm1 hi
     obtain ⟨hww, hff, -, -, -, hrsp⟩ := id hS
     obtain ⟨hon1, kl1, hst1⟩ := hon.leaf hwf hm1 hrsp hww hff
@@ -299,7 +299,7 @@ theorem limb1_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
         quietLeaf rk S = true → Reg64.r14 ∈ rk → Reg64.r15 ∈ rk →
         (∀ m', Match (c.env st2.data [] [] 0) S m' → (∀ x ∈ rk, reg m' x = reg st2.data x) →
           reg m' .rbp = c.ma) → st2.pc = Host.addrOf (k + i0) →
-        Eventually (Host.step) (HintPost c k s L (.fieldLimbs value base len) sid m) st2 := by
+        Eventually (step1 Host.exe) (HintPost c k s L (.fieldLimbs value base len) sid m) st2 := by
       intro i0 S rk hw hq h14r h15r hrbpf hpc'
       refine cont_step hpl hw hq I.v1 I.le (by decide) hPS2.rebase hpe2 h14' hpc'
         fun st3 hpc3 h3 hm3 hk3 hne ↦ ?_
@@ -330,7 +330,7 @@ theorem limb0_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
     (H : On c s L m) (hv1 : s.r.fp + value < maxCells) {st : MachineState}
     (hW : GotWord c k s L m s.r.fp base len (s.mem.word (s.r.fp + value)) st)
     (hpc : st.pc = Host.addrOf (k + 1781)) (hle : s.r.fp + base + len ≤ maxCells) (hl3 : len ≤ 3) :
-    Eventually (Host.step) (HintPost c k s L (.fieldLimbs value base len) sid m) st := by
+    Eventually (step1 Host.exe) (HintPost c k s L (.fieldLimbs value base len) sid m) st := by
   obtain ⟨hon, kl0, hst0, h15, h14, hbp, hbx, h112, -⟩ := hW
   have P0 : PutSt c true s L m [] st.data s st.data := PutSt.start H hon hst0 kl0
   have hnw := hon.frame_noWrap
@@ -349,7 +349,7 @@ theorem limb0_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
   have key : ∀ st1 : MachineState, Match (c.env st.data [] [] 0) s0W.S1 st1.data → len ≠ 0 →
       ((st1.pc = Host.addrOf (k + put0.iL) ∧ s.r.fp + base < s.mem.used) ∨
         (st1.pc = Host.addrOf (k + put0.iG) ∧ s.mem.used ≤ s.r.fp + base)) →
-      Eventually (Host.step) (HintPost c k s L (.fieldLimbs value base len) sid m) st1 := by
+      Eventually (step1 Host.exe) (HintPost c k s L (.fieldLimbs value base len) sid m) st1 := by
     intro st1 hm1 hne hi
     obtain ⟨hww, hff, -, -, -, hrsp⟩ := id hS
     obtain ⟨hon1, kl1, hst1⟩ := hon.leaf hwf hm1 hrsp hww hff
@@ -392,7 +392,7 @@ theorem limb0_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
         run code jt [242, 1827] i0 putS0 =
           some [⟨[(eqC .r14 1, true)], S, .at 242⟩, ⟨[(eqC .r14 1, false)], S, .at 1827⟩] →
         quietLeaf [.r14, .r15, .rbp] S = true → st2.pc = Host.addrOf (k + i0) →
-        Eventually (Host.step) (HintPost c k s L (.fieldLimbs value base len) sid m) st2 := by
+        Eventually (step1 Host.exe) (HintPost c k s L (.fieldLimbs value base len) sid m) st2 := by
       intro i0 S hw hq hpc'
       refine cont_step hpl hw hq hv1 hle (by decide) hPS2.rebase hpe2 h14'' hpc'
         fun st3 hpc3 h3 _ hk3 hne1 ↦ ?_

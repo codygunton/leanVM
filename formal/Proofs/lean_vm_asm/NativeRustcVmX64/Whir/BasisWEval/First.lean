@@ -55,9 +55,9 @@ theorem first (hp : Placed code k) (h : In m0 ba b v)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b5Offset)) (ha : A5 m0 ba b v st.data)
     {R : MachineState → Prop}
     (hloop : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b11Offset) → Mid m0 ba b v 0 0 st'.data →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (hend : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b22Offset) → End m0 ba b v st'.data →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨tag, weight⟩ := optSome ha.out
   obtain ⟨hmid5, hmem5, hk5⟩ := ok_b5
   have hwf5 := h.wf0 ha.base.fr (ret := 0)

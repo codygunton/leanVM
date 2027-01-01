@@ -95,7 +95,7 @@ theorem streams_block {d : DataMem} {σ : RtState} {t : WalkState GPow} {es : Li
 
 /-- **Iteration 1's cursors** (126 to 287). -/
 theorem iter1_curs (G : Lib c) (hcont : Cont c s) (hE : ContE c s es') (hcl : s.1.Clean) (h : Iter1 c (itOf c) s es' st) :
-    Eventually (Host.step) (fun st' ↦ One287 c s es' st' ∨ AllocAbort st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ One287 c s es' st' ∨ AllocAbort st') st := by
   obtain ⟨y, t, mk, e, sm, g, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, σ, bl, tb, hA⟩ := h
   have hI : It1 c s y t mk e sm g := ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩
   obtain ⟨hg, hdf, hso, hP, hpre⟩ := hA.p

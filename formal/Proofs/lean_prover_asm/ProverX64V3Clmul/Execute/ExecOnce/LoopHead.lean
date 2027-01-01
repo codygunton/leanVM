@@ -140,7 +140,7 @@ theorem lp79_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : Ma
     {h : PartHdr} {part : List (String × Nat) × List Nat × Bool} {X : Region} (hX : X ∈ bl) {o : Nat}
     (ha : a = X.1 + BitVec.ofNat 64 o) (ho : o + 56 ≤ X.2) (hM : HeldM c bl M) (hpart : ∀ d, M d → PartAt d a h part)
     (hA : AtD k c D lp79 (PHead c g0 bl M a) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', AtD k c D c861 (PIds0 c g0 g bl M h part) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtD k c D c861 (PIds0 c g0 g bl M h part) g' st') ∨
       ∃ g', AtD k c D c514 (PIdRet c g0 g bl M h part) g' st') st := by
   have hP : PHead c g0 bl M a g st.data := hA.p
   have hrs : lp79.rs = baseRs ++ [(52, 32), (156, 16), (55, 56)] := rfl

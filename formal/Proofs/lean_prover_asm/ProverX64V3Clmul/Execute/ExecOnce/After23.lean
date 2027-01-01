@@ -74,7 +74,7 @@ theorem after_23 [ProverAsm.Model.End.Repr.CallShape] {tpr : Bool} (hPp : (seria
     (hr : Trace r) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (htab : TablesBuilt m.dmem) (hser : SerialRun x program m1 y es)
     -- The run is published at `p`, and `prove_execution`'s entry follows.
     (h23 : ∃ σO HO, AtPublished kp b.rt (publishVocab tb off σ m m.dmem) bl (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩ ebl kbl m σO HO (r p))
-    (hgo : Eventually (Host.step) (fun st ↦ EntryAt b.rt tb off b.S (b.S - 1024) b.σ₀ σ b.m0 m (Hm m.dmem) x program bl x.rho (serialExec (Block := Block) program y es) (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩ ebl kbl st tpr ∧
+    (hgo : Eventually (step1 Host.exe) (fun st ↦ EntryAt b.rt tb off b.S (b.S - 1024) b.σ₀ σ b.m0 m (Hm m.dmem) x program bl x.rho (serialExec (Block := Block) program y es) (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩ ebl kbl st tpr ∧
       TablesBuilt st.data.dmem) (r p))
     -- Where nothing is known of `TOPOLOGY` at `cpu::prove`'s return, a listed stop follows.
     (hcell : tpr = false → ∃ s, p ≤ s ∧ ListedStop Et Ep b tb off (r s))
@@ -108,7 +108,7 @@ theorem after_23 [ProverAsm.Model.End.Repr.CallShape] {tpr : Bool} (hPp : (seria
   have E0 := hsz hlog hml (hrl _ rfl)
   -- from an error's return the run comes to `cpu::prove`'s return with it
   have hafter : ∀ u, LateError (OwnBlocks σ (Hm m.dmem)) m b.rt (b.S - 1024) σ1 H1 (withPages (serialExec (Block := Block) program y es) P) ebl kbl mx u →
-      Eventually (Host.step) (CpuLateReturn ((publishVocab tb off σ m m.dmem).topoIf tpr) b.rt b.S σ (Hm m.dmem) x program (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ m) u := by
+      Eventually (step1 Host.exe) (CpuLateReturn ((publishVocab tb off σ m m.dmem).topoIf tpr) b.rt b.S σ (Hm m.dmem) x program (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ m) u := by
     rintro u ⟨k1, k2, err, σ', F, rbl, hL, -⟩
     have hE1 := he.1
     rw [← hb] at hE1

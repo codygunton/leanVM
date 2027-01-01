@@ -54,7 +54,7 @@ private theorem nlCallBlock (c : PrefixInput a s level w m) (hp : Placed code k)
     (cont : ∀ st', Match (envNL m st.data [] (Host.addrOf (k + j + b.length)).toBitVec) S st'.data →
       (st'.pc = Kraken.Labels.label! l ∧ retOf st'.data = Host.addrOf (k + j + b.length)) →
       PrefixCall m w a t st'.data → SameOutside st.data.dmem st'.data.dmem (InRange (prefixFrame m) L) →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hwf := c.wf (ret := (Host.addrOf (k + j + b.length)).toBitVec) hf.fr.kept
   refine exec_at (infix_of hb hne hp) hx hwf (fun _ _ ↦ rfl) hpc (nlMatch hf) fun d hm hpc' ↦ ?_
   have ctx := c.context
@@ -131,7 +131,7 @@ private theorem scalarGrind (hp : Placed code k) (c : PrefixInput a s level w m)
       BufEWAt st.data.dmem (pointRegion m w) stackCap ood.toList → EWAt st.data.dmem (atF m 88) v →
       TStateAt st.data.dmem (reg m .rdi) a u → OpenOk a u →
       prefixRun m s level w alphas = beforeQueries m level w alphas ood v u →
-      Eventually (Host.step) R st) : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st) : Eventually (step1 Host.exe) R st := by
   refine nlCallBlock c hp b5_in_code (by decide) run_b5 (by decide +kernel)
     (L := 8) (by decide) (by decide +kernel) hpc hb ht fun p hm hpc₁ hf hs ↦ ?_
   have hm' : Match _ (after b5 body) p.data := after_eq run_b5 ▸ hm
@@ -313,7 +313,7 @@ private theorem squeezePrefix (hp : Placed code k) (c : PrefixInput a s level w 
     {R : MachineState → Prop}
     (cont : ∀ d, d.pc = Host.addrOf (k + b12Offset) →
       AfterSqueeze a s level w alphas m ood v qs (sq t).1 (sq t).2 d.data →
-      Eventually (Host.step) R d) : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R d) : Eventually (step1 Host.exe) R st := by
   refine nlCallBlock c hp b11_in_code (by decide) run_b11 (by decide +kernel)
     (L := 8) (by decide) (by decide +kernel) hpc hb ht fun p hm pc hc hs ↦ ?_
   have hm' : Match _ (after b11 body) p.data := after_eq run_b11 ▸ hm
@@ -365,8 +365,8 @@ private theorem querySqueeze (hp : Placed code k) (c : PrefixInput a s level w m
     (ho : OpenOk a t) (hmodel : prefixRun m s level w alphas = beforeQueries m level w alphas ood v t)
     {R : MachineState → Prop}
     (cont : ∀ d, d.pc = Host.addrOf (k + b12Offset) → (∃ ood v qs lam t,
-      AfterSqueeze a s level w alphas m ood v qs lam t d.data) → Eventually (Host.step) R d) :
-    Eventually (Host.step) R st := by
+      AfterSqueeze a s level w alphas m ood v qs lam t d.data) → Eventually (step1 Host.exe) R d) :
+    Eventually (step1 Host.exe) R st := by
   refine nlCallBlock c hp b9_in_code (by decide) run_b9 (by decide +kernel)
     (L := 8) (by decide) (by decide +kernel) hpc hb ht fun p hm pc hc hs ↦ ?_
   have hm' : Match _ (after b9 body) p.data := after_eq run_b9 ▸ hm
@@ -463,7 +463,7 @@ public theorem prefixNext (hp : Placed code k)
     (hsqz : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel)
       (SqueezePre sp) (SqueezePost sp))
     (hpre : NextLevelPre a s level w alphas m) :
-    Eventually (Host.step) (fun st ↦ PrefixGoal a s level w alphas m st ∨
+    Eventually (step1 Host.exe) (fun st ↦ PrefixGoal a s level w alphas m st ∨
       (st.pc = Host.addrOf (k + b12Offset) ∧ ∃ ood v qs lam t,
         AfterSqueeze a s level w alphas m ood v qs lam t st.data)) ⟨m, Kraken.Labels.label! entryLabel⟩ := by
   let c := PrefixInput.of_pre hpre

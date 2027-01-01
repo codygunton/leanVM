@@ -157,7 +157,7 @@ theorem msb_and_self [Kraken.Labels] {env : Env} {x : Sym} :
 /-- **The entry's walk**: a size with its sign bit set returns the error; else, with no current
 block, `.LBB43_4`; the call of `realloc` needs one. -/
 theorem entry_step (hp : NativeRustcX64.Placed code k) (hS : 48 ≤ S) (hpre : FgB7Pre rt S σ0 m0) :
-    Eventually (Host.step) (fun st' => Done rt S σ0 m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 m0 st' ∨
       ∃ g', At2 k m0 48 (Out σ0 S 48 m0) NoH mal (MalP rt σ0 m0) g' st' (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ := by
   have hA := (entry_at (k := k) 17 syms_sub hpre.1 hS).toRel (rel := rtRel σ0.own)
   have hreg : (entry.envAt k (g0 m0) m0).regions = frameRs m0 := entry_regions 17 m0
@@ -211,7 +211,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hS : 48 ≤ S) (hpre : F
 theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 ≤ S)
     (hpre : FgB7Pre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S 48 m0) NoH mal (MalP rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Done rt S σ0 m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 m0 st' ∨
       ∃ g', At2 k m0 48 (Out σ0 S 48 m0) NoH postM (PostP rt σ0 S m0) g' st' (rtRel σ0.own)) st := by
   have hS48 : 48 ≤ S := by omega
   have hreg : (mal.envAt k g st.data).regions = frameRs m0 := mid_regions syms_labs hA
@@ -289,7 +289,7 @@ theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (
 theorem postM_step (hp : NativeRustcX64.Placed code k) (hS : 48 ≤ S) (hpre : FgB7Pre rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S 48 m0) NoH postM (PostP rt σ0 S m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Done rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hreg : (postM.envAt k g st.data).regions = frameRs m0 := mid_regions syms_labs hA
   have hb1 : (postM.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   obtain ⟨hdf, hhk, hnz, hn63, σ1, hrt, hcase⟩ := hA.p

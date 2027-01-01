@@ -73,7 +73,7 @@ theorem cold_1038 {Gs : MachineState → Prop} [∀ m, StopOk Stp (onFoot a m)] 
     (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hal : RustAllocSpec rt
     Sr)
     (hfree : FreeSpec rt Sr) (hres : ReserveS Stp rt Sr) (hsort : SortS Stp rt Ss) :
-    Eventually (Host.step) (fun e ↦
+    Eventually (step1 Host.exe) (fun e ↦
         ((∃ g, AtB k σ0 1 (coldScratch tb off line) (onFoot a m0) (tb + addrOf inTaskDtpoffLabel) m0 c1038
         (PEAt (some n) rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line) (onFoot a m0) k tb
           (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨

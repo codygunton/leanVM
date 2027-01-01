@@ -51,7 +51,7 @@ theorem step437 (hp : Placed code k) (hD : DuplexSpec) (h : BalanceEntry rt S σ
     (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c437 (P437 rt σ0 m0 a Q n) g st
     (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => AtStop st' ∨ ∃ g',
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
       At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS 1) (PSm rt σ0 m0 a Q n 1) g' st' (rtRel σ0.own)) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) w437 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm w437_rsp (by decide) hpc).mono fun _ h => .inl h,
@@ -75,7 +75,7 @@ theorem stepS (hp : Placed code k) (hD : DuplexSpec) (h : BalanceEntry rt S σ0 
     (hcov : ((cS kk).dirty ++ limS kk ++ climD o).all (covered [] (exOf [] (resD o kk)) (cS kk) B) = true)
     (hwr : writesWithin Sy (limS kk) = true) (hleaf : drawOk o Sy = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS kk) (PSm rt σ0 m0 a Q n kk) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B (PSm rt σ0 m0 a Q n (kk + 1)) g' st' (rtRel σ0.own)) st
           := by
   have hlim : ∀ q ∈ limS kk, q = (0, 0, fsz) ∨ q = (7, 0, 8) ∨ (q.1 = 8 ∧ q.2.2 ≤ 384) := fun q hq => by
@@ -101,7 +101,7 @@ theorem stepMid (hp : Placed code k) (hD : DuplexSpec) (h : BalanceEntry rt S σ
       ((cS kk).dirty ++ limS kk ++ climD 280).all (covered [] (exOf [] (resD 280 kk)) (cS kk) (cS (kk + 1))) = true ∧
       writesWithin Sy (limS kk) = true ∧ drawOk 280 Sy = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS kk) (PSm rt σ0 m0 a Q n kk) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => AtStop st' ∨ ∃ g',
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
       At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS (kk + 1)) (PSm rt σ0 m0 a Q n (kk + 1)) g' st'
           (rtRel σ0.own)) st :=
   (stepS hp hD h hS hDS hQ ⟨hk.1, by omega⟩ (.inl rfl) rfl rfl rfl rfl
@@ -115,7 +115,7 @@ theorem samples_step (hp : Placed code k) (hD : DuplexSpec) (h : BalanceEntry rt
     (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c437 (P437 rt σ0 m0 a Q n) g st
     (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => AtStop st' ∨ ∃ g',
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
       At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) cB (PSm rt σ0 m0 a Q n 17) g' st' (rtRel σ0.own)) st := by
   have step := fun {kk : Nat} (hk : 1 ≤ kk ∧ kk ≤ 15) {cs : List (SBool × Bool)} {Sy : SState} hw he
     {g : Nat → BitVec 64} {st : MachineState} hA =>

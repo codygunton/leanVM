@@ -149,7 +149,7 @@ theorem key_free (hfree : FreeSpec rt Sr) (hS : formAddStack Sr ≤ S) (hpre : F
     (hcovd : (key.dirty ++ [(0, 0, 8)] ++ []).all (covered [] (exOf [] []) key fa) = true)
     (hrspS : Sy.reg .rsp = some (.ptr 0 0)) (hrdiS : Sy.reg .rdi = some (.load 1 8 8))
     (hc : (SBool.cmp .eq .W64 (.load 1 0 8) (.lit 0)).eval (key.envAt k gh st.data) = false) :
-    Eventually (Host.step) (fun st2 => At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) fa
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) fa
       (PFa rt S σ0 f g tf tg m0 n hh j) gh st2 (rtRel (σX σ0 (gone tf tg)).own)) st1 := by
   have hS128 : 128 ≤ S := by unfold formAddStack at hS; omega
   have hSr : Sr + 128 ≤ S := by unfold formAddStack at hS; omega

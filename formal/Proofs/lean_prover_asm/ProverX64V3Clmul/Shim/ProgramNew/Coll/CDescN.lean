@@ -103,7 +103,7 @@ theorem slot_of {rr : Nat} {a : BitVec 64}
 /-- **The descent, a step at a time**: the next step, the entry, or the descent by eight. -/
 theorem nr_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S nr (PNr rt r cj t hh D k pre s post) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', r.At S nr (PNr rt r cj t hh D k pre s post) g' st' ∧
         (g' 82).toNat - (g' 83).toNat < (g 82).toNat - (g 83).toNat) ∨
       (∃ g', r.At S Coll.st (PSt rt r cj t hh D k pre s post) g' st') ∨
@@ -216,7 +216,7 @@ theorem nr_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : 
 /-- **The descent by eight, its first load**: the edge word's node. -/
 theorem nx0_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S (nx 0) (PNx rt r cj t hh D k pre s post 0) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', r.At S (nx 1) (PNx rt r cj t hh D k pre s post 1) g' st' ∧
+    Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S (nx 1) (PNx rt r cj t hh D k pre s post 1) g' st' ∧
       g' 82 = g 82) st := by
   obtain ⟨live, hb, hdv, h8, hsd⟩ := hA.p
   simp only [↓reduceIte] at hsd
@@ -269,7 +269,7 @@ theorem nx_walk : ∀ j, 1 ≤ j → j < 7 → ∃ Sy, run code jt cuts (nx j).i
 theorem nx_mid (hr : r.Ok rt S) (hS : fsz ≤ S) {j : Nat} (h1 : 1 ≤ j) (hj : j < 7)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S (nx j) (PNx rt r cj t hh D k pre s post j) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', r.At S (nx (j + 1)) (PNx rt r cj t hh D k pre s post (j + 1)) g' st' ∧ g' 82 = g 82) st := by
   obtain ⟨Sy, hw, hok, hww⟩ := nx_walk j h1 hj
   obtain ⟨live, hb, hdv, h8, hnd⟩ := hA.p
@@ -312,7 +312,7 @@ theorem nx_mid (hr : r.Ok rt S) (hS : fsz ≤ S) {j : Nat} (h1 : 1 ≤ j) (hj : 
 /-- **The descent by eight, its last load**: eight more, or the entry. -/
 theorem nx7_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S (nx 7) (PNx rt r cj t hh D k pre s post 7) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', r.At S (nx 0) (PNx rt r cj t hh D k pre s post 0) g' st' ∧ (g' 82).toNat < (g 82).toNat) ∨
       (∃ g', r.At S Coll.st (PSt rt r cj t hh D k pre s post) g' st')) st := by
   obtain ⟨live, hb, hdv, h8, hnd⟩ := hA.p
@@ -382,7 +382,7 @@ theorem nx7_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st :
 /-- **The descent by eight, to the entry.** -/
 theorem nx_run (hr : r.Ok rt S) (hS : fsz ≤ S) : ∀ n, ∀ g st, (g 82).toNat = n →
     r.At S (nx 0) (PNx rt r cj t hh D k pre s post 0) g st →
-    Eventually (Host.step) (fun st' => ∃ g', r.At S Coll.st (PSt rt r cj t hh D k pre s post) g' st')
+    Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S Coll.st (PSt rt r cj t hh D k pre s post) g' st')
       st := by
   intro n
   induction n using Nat.strong_induction_on with
@@ -390,7 +390,7 @@ theorem nx_run (hr : r.Ok rt S) (hS : fsz ≤ S) : ∀ n, ∀ g st, (g 82).toNat
     intro g st hn hA
     have key : ∀ m j, 1 ≤ j → j + m = 7 → ∀ g1 st1,
         r.At S (nx j) (PNx rt r cj t hh D k pre s post j) g1 st1 → g1 82 = g 82 →
-        Eventually (Host.step)
+        Eventually (step1 Host.exe)
           (fun st' => ∃ g', r.At S Coll.st (PSt rt r cj t hh D k pre s post) g' st') st1 := by
       intro m
       induction m with
@@ -411,7 +411,7 @@ theorem nx_run (hr : r.Ok rt S) (hS : fsz ≤ S) : ∀ n, ∀ g st, (g 82).toNat
 /-- **The descent a step at a time, to the entry.** -/
 theorem nr_run (hr : r.Ok rt S) (hS : fsz ≤ S) : ∀ m, ∀ g st, (g 82).toNat - (g 83).toNat = m →
     r.At S nr (PNr rt r cj t hh D k pre s post) g st →
-    Eventually (Host.step) (fun st' => ∃ g', r.At S Coll.st (PSt rt r cj t hh D k pre s post) g' st')
+    Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S Coll.st (PSt rt r cj t hh D k pre s post) g' st')
       st := by
   intro m
   induction m using Nat.strong_induction_on with

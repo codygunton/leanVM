@@ -123,7 +123,7 @@ theorem seg_post_ok {Rel : OnceRel RunTrace Block} (hV : VStable V) (h : Execute
     (ht : WordAt st2.data.dmem (reg st1.data .rdi) 8 (2 ^ 64 - 1) ∧ WordAt st2.data.dmem (reg st1.data .rdi + 8#64) 1 1) {pcs : Nat}
     (hn : WordAt st2.data.dmem (reg st1.data .rcx + 40#64) 8 pcs)
     (hR : Rel program seg (.ok (some (runExec y.1 y.2.1.steps pcs y.2.1.bytecodeCount (cntMax y.1 y.2.1 pcs) es))) (lanesOf y.2.2)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost V Rel (runRepr Block) rt (So + frameSize) σ H program seg m st'.data) st2 := by
   obtain ⟨Hq', hback⟩ := onceBack_hist hV h hm2 hc he hE hd hrt hb h1 h2 h3 h4 hS hs
   rw [hd.rdx, hd.rcx, hd.r8] at hz
@@ -156,7 +156,7 @@ theorem seg_post_none {Rel : OnceRel RunTrace Block} (hV : VStable V) (h : Execu
     (hz : ObjsAt K st2.data.dmem (reg st1.data .rdx) (reg st1.data .rcx) (reg st1.data .r8) y es nb)
     (ht : WordAt st2.data.dmem (reg st1.data .rdi) 8 (2 ^ 64 - 1) ∧ WordAt st2.data.dmem (reg st1.data .rdi + 8#64) 1 0)
     (hR : Rel program seg (.ok none) (lanesOf y.2.2)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost V Rel (runRepr Block) rt (So + frameSize) σ H program seg m st'.data) st2 := by
   obtain ⟨Hq', hback⟩ := onceBack_hist hV h hm2 hc he hE hd hrt hb h1 h2 h3 h4 hS hs
   rw [hd.rdx, hd.rcx, hd.r8] at hz

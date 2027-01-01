@@ -272,7 +272,7 @@ theorem c907_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hSr : Sr + 8 ≤ S) (hal : RustAllocSpec rt Sr)
     (hw : walkOkBG c907 tgt907 f907 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c907 (X907 σs m0 a) g st) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c916 (X916 σs m0 a) g st2) st := by
   obtain ⟨⟨hB, -⟩, -⟩ := id hA.p
   have hb : ∀ σ, X907 σs m0 a g σ st.data → BlksB σs m0 (c907.envAt k g st.data) [] g σ st.data :=
@@ -367,7 +367,7 @@ theorem c916_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hS8 : 8 ≤ S)
     (hw : walkOkBG c916 tgt916 f916 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c916 (X916 σs m0 a) g st) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c919 (X919 σs m0 a) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -, -, h87⟩, -⟩ := id hA.p
   have hb : ∀ σ, X916 σs m0 a g σ st.data → BlksB σs m0 (c916.envAt k g st.data) [] g σ st.data :=

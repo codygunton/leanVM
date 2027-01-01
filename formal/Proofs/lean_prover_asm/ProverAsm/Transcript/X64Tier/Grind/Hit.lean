@@ -182,8 +182,8 @@ include he
 theorem batch_hit (hp : Placed code k) {n i : Nat} {x : UInt64} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 672 (Out c) NoH afterBatch (Pb c n i x) g st (rtRel c.R0))
     {R : MachineState → Prop}
-    (kH : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) hit (Ph c x) g st (rtRel c.R0) → Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+    (kH : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) hit (Ph c x) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hP, hf, hx, h37, h38⟩ := hA.p
   have hP' := hP
   obtain ⟨hfs, hdf, htm, hpos, h34, hn, h32, h33, hno, hold, hrt⟩ := hP'
@@ -294,7 +294,7 @@ theorem dup_call (hD : DuplexSpec) {A B : Cut2} {P : (Nat → BitVec 64) → Mac
     (hok : callOk2 [] [] [] A B 2 S limH climH [] = true)
     (hcov : (A.dirty ++ limH ++ climH).all (covered [] (exOf [] []) A B) = true)
     {s : Sponge} (hps1 : FsAt st1.data.dmem c.ps s) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 => ∃ g', At2 k c.m0 672 (Out c) (HIt c) B (Pdup c x s) g' st2 (rtRel c.R0)) st1 := by
   have hg5 : g 5 = c.ps := hA.fixed.regs .rdi
   have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
@@ -458,8 +458,8 @@ theorem dup_call (hD : DuplexSpec) {A B : Cut2} {P : (Nat → BitVec 64) → Mac
 theorem dup1_join (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) (HIt c) afterDup1 (Pd1 c x) g st (rtRel c.R0)) {R : MachineState → Prop}
     (kJ : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) join1 (Pj1 c x) g st (rtRel c.R0) →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨⟨hQ, hfs, -⟩, h4⟩ := hA.p
   have hcnt : (afterDup1.envAt k g st.data).load 1 232 8 = BitVec.ofNat 64 0 :=
     load_count (s := duplexed c.sponge) hfs
@@ -485,8 +485,8 @@ theorem hit_join (hp : Placed code k) (hD : DuplexSpec) {x : UInt64} {g : Nat �
     {st : MachineState} (hA : At2 k c.m0 672 (Out c) (HIt c) hit (Ph c x) g st (rtRel c.R0))
     {R : MachineState → Prop}
     (kJ : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) join1 (Pj1 c x) g st (rtRel c.R0) →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hfs, hQ⟩ := hA.p
   have htag := load_tag (env := hit.envAt k g st.data) (r := 1) hfs he.ground
   have hcount := load_count (env := hit.envAt k g st.data) (r := 1) hfs

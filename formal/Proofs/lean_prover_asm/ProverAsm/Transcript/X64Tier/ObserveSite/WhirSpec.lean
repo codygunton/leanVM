@@ -65,7 +65,7 @@ open ProverAsm.Statement.RawVec (ReservePreFor)
 
 /-- A reserve entry whose block arm ends in `K` ends in `K'` when every state of `K` goes on to `K'`. -/
 theorem ReserveAtK.bindK {kr kf ra : Nat} {K K' : MachineState → Prop} {s : MachineState}
-    (hK : ∀ r, K r → Eventually (Host.step) K' r) (hs : ReserveAtK kr kf ra K s) :
+    (hK : ∀ r, K r → Eventually (step1 Host.exe) K' r) (hs : ReserveAtK kr kf ra K s) :
     ReserveAtK kr kf ra K' s := by
   obtain ⟨h1, h2, h3, h, hr, hc⟩ := hs
   exact ⟨h1, h2, h3, h, hr, ReserveCases.bind hK hc⟩
@@ -101,14 +101,14 @@ to the directive after the call with RSP 8 above, or to `Stp m`; `cont` from the
 theorem call_leafW {env : Env} {k : Nat} {l : Label} {i : Nat} {st : MachineState} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} {R : MachineState → Prop} {Stp : MachineData → MachineState → Prop}
     (hpc : Stop.Ok env k st (.call l i))
-    (hspec : ∀ m, P m → Eventually (Host.step) (fun st' ↦
+    (hspec : ∀ m, P m → Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Q m st'.data) ∨ Stp m st')
       ⟨m, Kraken.Labels.label! l⟩)
     (hP : P st.data)
     (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = rspOf st.data + 8#64 →
-      Q st.data st'.data → Eventually (Host.step) R st')
-    (hstop : ∀ st', Stp st.data st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Q st.data st'.data → Eventually (step1 Host.exe) R st')
+    (hstop : ∀ st', Stp st.data st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨m, pc⟩ := st
   have h1 : pc = Kraken.Labels.label! l := hpc.1
   subst h1
@@ -163,7 +163,7 @@ theorem kept_of (h1 : SitePre rt S σ sponge proof openings h x ps m) {env : Env
 /-- **`observe` at its call.** -/
 theorem observe_step (hp : Placed code k) (hO : ObserveSpec) (hSo : observeStack + 16 ≤ S)
     (h1 : SitePre rt S σ sponge proof openings h x ps m) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 3201) ∧ Mid S sponge x ps m st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 3201) ∧ Mid S sponge x ps m st.data)
       ⟨m, Host.addrOf (k + 3193)⟩ := by
   have hOS : observeStack = 344 := rfl
   obtain ⟨n1, n2, n3⟩ := h1.nums
@@ -225,7 +225,7 @@ theorem send_step {ks kr kf : Nat} (hp : Placed code k)
     (hS : 16 ≤ S)
     (h1 : SitePre rt S σ sponge proof openings h x ps m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 3201)) (hd : Mid S sponge x ps m st.data) :
-    Eventually (Host.step) (fun st ↦ AfterSend k rt S σ sponge proof openings h x ps m st ∨
+    Eventually (step1 Host.exe) (fun st ↦ AfterSend k rt S σ sponge proof openings h x ps m st ∨
       ReserveAtK kr kf (ks + 28) (AfterSend k rt S σ sponge proof openings h x ps m) st) st := by
   obtain ⟨n1, n2, n3⟩ := h1.nums
   have hF : whirSite.frame = 7832 := rfl
@@ -306,7 +306,7 @@ theorem site_spec {ks kr kf : Nat} (hp : Placed code k)
       (SendPost rt (S - 8) σ sponge proof openings h bs) kr kf (ks + 28) (fun _ => False)
       (Kraken.Labels.label! sendLabel))
     (hSo : observeStack + 16 ≤ S) (h1 : SitePre rt S σ sponge proof openings h x ps m) :
-    Eventually (Host.step) (fun st ↦ AfterSend k rt S σ sponge proof openings h x ps m st ∨
+    Eventually (step1 Host.exe) (fun st ↦ AfterSend k rt S σ sponge proof openings h x ps m st ∨
       ReserveAtK kr kf (ks + 28) (AfterSend k rt S σ sponge proof openings h x ps m) st)
       ⟨m, Host.addrOf (k + 3193)⟩ :=
   (observe_step hp hO hSo h1).bind fun _ h2 => send_step hp hSe (by omega) h1 h2.1 h2.2
@@ -318,7 +318,7 @@ theorem site_spec {ks kr kf : Nat} (hp : Placed code k)
 theorem send_step_atStop (hp : Placed code k) (hSe : SendSpec rt (S - 8)) (hS : 16 ≤ S)
     (h1 : SitePre rt S σ sponge proof openings h x ps m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 3201)) (hd : Mid S sponge x ps m st.data) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3208) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3208) ∧
       (∃ σ' pv, SitePost whirSite rt S σ sponge proof openings h x ps m st.data σ' pv) ∧
       ∀ i < 8, st.data.dmem.get? (frameAt m (1944 + i)) = some (Sym.byteOf (limbX x 1) i)) ∨ AtStop st) st := by
   obtain ⟨n1, n2, n3⟩ := h1.nums
@@ -387,7 +387,7 @@ theorem send_step_atStop (hp : Placed code k) (hSe : SendSpec rt (S - 8)) (hS : 
 word at `1944(%rsp)`, or a stop in the allocator, given `observe`'s and `send`'s contracts. -/
 theorem site_spec_atStop (hp : Placed code k) (hO : ObserveSpec) (hSe : SendSpec rt (S - 8)) (hSo : observeStack + 16 ≤ S)
     (h1 : SitePre rt S σ sponge proof openings h x ps m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3208) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3208) ∧
       (∃ σ' pv, SitePost whirSite rt S σ sponge proof openings h x ps m st.data σ' pv) ∧
       ∀ i < 8, st.data.dmem.get? (frameAt m (1944 + i)) = some (Sym.byteOf (limbX x 1) i)) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 3193)⟩ :=
@@ -403,7 +403,7 @@ theorem site_spec_placed (hp : Placed code k) {ko kd ks kr kf Sr : Nat}
     (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) (hmal : MallocSpec rt Sr)
     (hre : ReallocSpec rt Sr) (hSo : observeStack + 16 ≤ S) (hSr : Sr + 136 ≤ S)
     (h1 : SitePre rt S σ sponge proof openings h x ps m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3208) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3208) ∧
       (∃ σ' pv, SitePost whirSite rt S σ sponge proof openings h x ps m st.data σ' pv) ∧
       ∀ i < 8, st.data.dmem.get? (frameAt m (1944 + i)) = some (Sym.byteOf (limbX x 1) i)) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 3193)⟩ :=

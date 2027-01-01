@@ -42,7 +42,7 @@ theorem fault_exit_at (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSp
       some [⟨[], S3, .at 7658⟩])
     (h3 : copiesAt S3.mem 1 0 104 152 = true ∧ writesWithin S3 ((1, 0, 104) :: lim2) = true ∧
       frameFree true [] lim2 = true ∧ S3.reg .rsp = some (.ptr 0 8)) :
-    Eventually (Host.step) (FaultPost c k s L ft st0.data) st0 :=
+    Eventually (step1 Host.exe) (FaultPost c k s L ft st0.data) st0 :=
   fault_exitG hpl hS hbaby (oo := 144) (of := 464) (by decide) (by decide) (by decide) (by decide)
     hw1 ⟨h1.1, h1.2.1, h1.2.2.1, h1.2.2.2.1, h1.2.2.2.2.1, h1.2.2.2.2.2.1, h1.2.2.2.2.2.2.1⟩ hon0 hpc
     (prog_load (op := 40) hprog) htv hft hft5

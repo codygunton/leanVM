@@ -48,7 +48,7 @@ sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 /-- **From the entry to `post1`**: `malloc(8)` through the GOT. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 ≤ S)
     (hpre0 : ColPre rt S σ0 m0) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) post1 (P1 rt σ0 m0) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hT := hpre0.term

@@ -235,8 +235,8 @@ theorem own_walk (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hLow : Lo
     (hcu : min p.at2.cursors.length p.dcur.length < 2 ^ 60) (B : BdN X s n)
     (hfa : (p.start 5).fp < 2 ^ 32) (hfb : (p.start (n - 1)).fp < 2 ^ 32) (hna : (p.start 5).nextFree < 2 ^ 32)
     (hnb' : (p.start (n - 1)).nextFree < 2 ^ 32) (hA : X.At bw [(b, 8 * (s + 1))] (BwQ b n s) g st)
-    (kO : ∀ g' st', X.At ow0 [(b, 8 * (s + 1))] (OwQ b n s p) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (kO : ∀ g' st', X.At ow0 [(b, 8 * (s + 1))] (OwQ b n s p) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hA' := At2.withRet hA free_Bw 1711
   have h2 := B.two
   have h6 := B.n6

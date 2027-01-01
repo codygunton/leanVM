@@ -123,7 +123,7 @@ theorem look_loop (hp : Placed code k) {B Q Z : BitVec 64} {s : F192} {v : ℕ �
       (∀ j < i, ∃ e, F192At st.data.dmem (Z + BitVec.ofNat 64 (24 * mixP j)) e ∧ e.toE = evV s (v j)) →
       reg st.data .r9 = BitVec.ofNat 64 i → reg st.data .rdx = 56#64 → reg st.data .rsi = 344064#64 →
       reg st.data .r13 = Q → reg st.data .rbx = Z →
-      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2911) ∧ LSt c 16 X [(0, 16)] m0 σ st'.data ∧
+      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2911) ∧ LSt c 16 X [(0, 16)] m0 σ st'.data ∧
         (∀ j < 65, ∃ e, F192At st'.data.dmem (Z + BitVec.ofNat 64 (24 * mixP j)) e ∧ e.toE = evV s (v j)) ∧
         reg st'.data .r13 = Q ∧ reg st'.data .rbx = Z) st := by
   have hmono : ∀ {o a : Nat} {st : MachineState}, LSt c 16 X [(0, 16)] m0 σ st.data → 16 ≤ o → o + 8 ≤ 74480 →
@@ -159,7 +159,7 @@ theorem bin_run (hp : Placed code k) {Z : BitVec 64} {bin : ℕ → F192} {st : 
     (hpc : st.pc = Host.addrOf (k + 2911)) (L : LSt c 16 X dr m0 σ st.data)
     (hZl : (Z, 1944) ∈ σ.live) (hZo : ∀ q, InRange Z 1944 q → ¬ X q ∧ ¬ skipK.Stk c q)
     (hb : ∀ q < 16, F192At st.data.dmem (c.base + BitVec.ofNat 64 (4944 + 24 * q)) (bin q)) (hbx : reg st.data .rbx = Z) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2941) ∧ LSt c 16 X dr m0 σ st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2941) ∧ LSt c 16 X dr m0 σ st'.data ∧
       (∀ q < 16, F192At st'.data.dmem (Z + BitVec.ofNat 64 (24 * binP q)) (bin q)) ∧
       (∀ i < 65, ∀ e, F192At st.data.dmem (Z + BitVec.ofNat 64 (24 * mixP i)) e →
         F192At st'.data.dmem (Z + BitVec.ofNat 64 (24 * mixP i)) e) ∧
@@ -234,7 +234,7 @@ theorem fr_one (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree : F
     (hpc : st.pc = Host.addrOf (k + i)) (H : Hp c 16 X Ls dr m0 σ st.data) (hb : b ∈ Ls) (hsub : ∀ x ∈ Ls', x ∈ Ls ∧ x ≠ b)
     (hcap : WordAt st.data.dmem (c.base + BitVec.ofNat 64 o) 8 cap) (hc0 : 0 < cap) (hc64 : cap < 2 ^ 64)
     (hptr : WordAt st.data.dmem (c.base + BitVec.ofNat 64 p) 8 b.1.toNat) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + r) ∧ ∃ σ',
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + r) ∧ ∃ σ',
       Adv c X Ls Ls' [(0, 16)] σ st.data σ' st'.data ∧ ∀ r ∈ rs, reg st'.data r = reg st.data r) st := by
   have hfG : "free" ∈ runtimeSyms := by decide
   have hwf := H.ls.wfG (rs := []) (ro := []) hfG (ret := (Host.addrOf (k + r)).toBitVec) (by simp) (by simp)
@@ -268,7 +268,7 @@ theorem fr_tot (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree : F
     {Ls Ls' : List (BitVec 64 × Nat)} {st : MachineState} {b : BitVec 64 × Nat}
     (hpc : st.pc = Host.addrOf (k + 2945)) (H : Hp c 16 X Ls dr m0 σ st.data) (hb : b ∈ Ls) (hsub : ∀ x ∈ Ls', x ∈ Ls ∧ x ≠ b)
     (h13 : reg st.data .r13 = b.1) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2948) ∧ ∃ σ',
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2948) ∧ ∃ σ',
       Adv c X Ls Ls' [(0, 16)] σ st.data σ' st'.data ∧ reg st'.data .rbx = reg st.data .rbx) st := by
   have hfG : "free" ∈ runtimeSyms := by decide
   have hwf := H.ls.wfG (rs := []) (ro := []) hfG (ret := (Host.addrOf (k + 2948)).toBitVec) (by simp) (by simp)

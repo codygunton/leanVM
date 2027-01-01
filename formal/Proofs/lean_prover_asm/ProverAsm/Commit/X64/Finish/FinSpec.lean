@@ -53,7 +53,7 @@ theorem finish_specAt {rt' : Runtime} {Full : Prop} (hw : Weaker rt rt') (hp : P
     (hSr : Sr + 64 ≤ S) (hdrop : DropSpec rt' S) {lanes : Nat} (hl0 : 0 < lanes) (hl512 : lanes ≤ 512)
     {n : Nat} (hreal : ReallocTo rt rt' Full Sr n) : FinishSpecAt rt rt' Full S lanes n (· = false) := by
   rintro σ0 st np up ups fp m0 rfl hpre
-  suffices Eventually (Host.step)
+  suffices Eventually (step1 Host.exe)
     (FDone rt' Full S σ0 st np up ups fp m0) ⟨m0, Kraken.label! finishLabel⟩ from this
   have hS : 64 ≤ S := by omega
   have hl : Kraken.label! finishLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl

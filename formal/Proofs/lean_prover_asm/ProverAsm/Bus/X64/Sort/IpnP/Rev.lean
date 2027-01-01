@@ -160,7 +160,7 @@ theorem to_rv (hpre : Pre elem rt S σ xs m0) {A : Cut2} {P : (Nat → BitVec 64
 theorem fin_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : Pre elem rt S σ xs m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP elem k S xs m0 (fin elem.H) (PFin elem rt σ xs m0) g st) :
-    Eventually (Host.step) (fun st' => DonePS Stp elem rt S σ xs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => DonePS Stp elem rt S σ xs m0 st' ∨
       ∃ g', AtP elem k S xs m0 rv (PRv rt σ xs m0) g' st') st := by
   have hb := hA.p.1
   have hn := hpre.2.2.2.1
@@ -269,7 +269,7 @@ theorem swap_mem (hpre : Pre elem rt S σ xs m0) {g : Nat → BitVec 64} {st st'
 theorem rv_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : Pre elem rt S σ xs m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP elem k S xs m0 rv (PRv rt σ xs m0) g st) :
-    Eventually (Host.step) (fun st' => DonePS Stp elem rt S σ xs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => DonePS Stp elem rt S σ xs m0 st' ∨
       ∃ g', AtP elem k S xs m0 rv (PRv rt σ xs m0) g' st' ∧ (g 24).toNat < (g' 24).toNat) st := by
   have hlb := len_bound hpre
   have hdesc := hA.p.2.2.1

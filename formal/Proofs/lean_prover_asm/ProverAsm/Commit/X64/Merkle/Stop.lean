@@ -29,7 +29,7 @@ theorem stop_of_run {code : List Directive} {k i : Nat} (hp : Placed code k) {jt
     (hw : run code jt [] i stopS = some [⟨cs, S', .call l (i + 1)⟩]) (hl : l ∈ stopEntries)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) (hlo : 8 ≤ (rspOf st.data).toNat) :
-    Eventually (Host.step) AtStop st := by
+    Eventually (step1 Host.exe) AtStop st := by
   let env : Env := Env.ofMachine st.data [(rspOf st.data - 8#64, 8)] (fun _ => 0)
     (Host.addrOf (k + (i + 1))).toBitVec
   have hnw : NoWrap (rspOf st.data - 8#64) 8 := by
@@ -67,7 +67,7 @@ theorem call_of_run {code : List Directive} {k i : Nat} (hp : Placed code k) {jt
     (hw : run code jt [] i stopS = some [⟨cs, S', .call l (i + 1)⟩]) (hr : S'.reg .rdi = some (.reg .rdi))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) (hlo : 8 ≤ (rspOf st.data).toNat) :
-    Eventually (Host.step) (fun st' => st'.pc = Kraken.label! l ∧ reg st'.data .rdi = reg st.data .rdi) st := by
+    Eventually (step1 Host.exe) (fun st' => st'.pc = Kraken.label! l ∧ reg st'.data .rdi = reg st.data .rdi) st := by
   let env : Env := Env.ofMachine st.data [(rspOf st.data - 8#64, 8)] (fun _ => 0)
     (Host.addrOf (k + (i + 1))).toBitVec
   have hnw : NoWrap (rspOf st.data - 8#64) 8 := by
@@ -111,7 +111,7 @@ theorem alloc_leaf_of {code : List Directive} {k i : Nat} (hp : Placed code k) {
     (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8)) {c : Nat}
     (hrdi : S.reg .rdi = some (.lit c)) (hc : BitVec.ofNat 64 c ≠ 0) (hpc : st'.pc = Host.addrOf (k + i)) :
-    Eventually (Host.step) (fun st => AtStop st ∧ AllocStop st) st' := by
+    Eventually (step1 Host.exe) (fun st => AtStop st ∧ AllocStop st) st' := by
   have hnw := hA.wf.noWrap 0 b n h0
   have hrs : rspOf st'.data = b + 8#64 := by
     rw [show rspOf st'.data = _ from hm.regs .rsp _ hrsp]

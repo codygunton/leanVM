@@ -88,15 +88,15 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.growCall (hg : MemGrowSpec c.
     (hdf : st1.data.df = false) (hrsp : rspOf st1.data = c.R - 8#64)
     (hrdi : reg st1.data .rdi = c.ma) {a : Nat} (hrsi : reg st1.data .rsi = BitVec.ofNat 64 a)
     (ha : a < 2 ^ 32) (hle : s.mem.used ≤ a) {R : MachineState → Prop}
-    {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
+    {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + j) →
       ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
       On c { s with σ := σ', mem := s.mem.grow a, hm := hm', tb := tb' } L st2.data →
       Step c s { s with σ := σ', mem := s.mem.grow a, hm := hm', tb := tb' } [] mv st2.data →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       (∀ p, InRange c.R walkFrame p → st2.data.dmem.get? p = mv.dmem.get? p) →
-      Eventually (Host.step) R st2) :
-    Eventually (Host.step) R st1 := by
+      Eventually (step1 Host.exe) R st2) :
+    Eventually (step1 Host.exe) R st1 := by
   have hk : Kept mv.dmem st1.data.dmem := by rw [hd]; exact fun _ hp ↦ hp
   have hs : SameOutside mv.dmem st1.data.dmem (fun _ ↦ False) := fun p _ ↦ by rw [hd]
   have hpre := h.memCallPre hrsp hdf hk hs (fun _ h ↦ h.elim)
@@ -236,12 +236,12 @@ the loop at `s1`, `a2` covered, the machine bumped there `x`'s. -/
 theorem to_bump2 (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (h0 : On c s0 L m0) {u0 a2 a3 : Nat} (h : AtBump c s0 L m0 u0 a2 a3 s m)
     (hrsi : reg m .rsi = c.ma) {R : MachineState → Prop}
-    {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
+    {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 5265) → ∀ s1 : LS,
       AtBump c s0 L m0 u0 a2 a3 s1 st.data → a2 < s1.mem.used →
       (s1.mem.bump a2).2 = (s.mem.bump a2).2 → s1.mem.cells = s.mem.cells →
-      s1.mem.counts = s.mem.counts → Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + 5262)⟩ := by
+      s1.mem.counts = s.mem.counts → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 5262)⟩ := by
   have hon := h.run.on
   have H := hon.held
   let env := c.env m [] [] (Host.addrOf (k + 6757)).toBitVec
@@ -305,13 +305,13 @@ when `used ≤ a3`. At `5285` the loop at `s2`, `a3` covered, the machine bumped
 theorem bump2 (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (h0 : On c s0 L m0) {u0 a2 a3 : Nat} (h : AtBump c s0 L m0 u0 a2 a3 s m)
     (hlt : a2 < s.mem.used) (hcnt : (s.mem.cells a2).count + 1 < 2 ^ 32) {R : MachineState → Prop}
-    {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
+    {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 5285) → ∀ s2 : LS,
       AtBump c s0 L m0 u0 a2 a3 s2 st.data →
       reg st.data .r14 = BitVec.ofNat 64 (s.mem.cells a2).count → a3 < s2.mem.used →
       (s2.mem.bump a3).2 = ((s.mem.bump a2).2.bump a3).2 → s2.mem.cells = (s.mem.bump a2).2.cells →
-      s2.mem.counts = (s.mem.bump a2).2.counts → Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + 5265)⟩ := by
+      s2.mem.counts = (s.mem.bump a2).2.counts → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 5265)⟩ := by
   have hon := h.run.on
   have H := hon.held
   have ha2 : a2 < 2 ^ 32 := by have := h.lt2; unfold maxCells at this; omega
@@ -413,8 +413,8 @@ theorem bump3 (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {u0 a2 a3 : N
       OpRun c s0 L m0 { s with mem := (s.mem.bump a3).2 } st.data →
       WordAt st.data.dmem (c.slot 720) 8 u0 → reg st.data .r14 = reg m .r14 →
       reg st.data .r12 = BitVec.ofNat 64 (s.mem.cells a3).count →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + 5285)⟩ := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 5285)⟩ := by
   have hon := h.run.on
   have H := hon.held
   have ha3 : a3 < 2 ^ 32 := by have := h.lt3; unfold maxCells at this; omega
@@ -484,7 +484,7 @@ their count), `Bumped` with the machine `derefBumps`, the row's counts in place:
 theorem tail_bumps (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (h0 : On c s0 L m0) {o1 a2 a3 : Nat}
     (h : AtTail c s0 L m0 o1 a2 a3 s m) (hcnt : s.mem.CountsLe ∧ s.mem.counts + 2 < 2 ^ 32)
-    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
+    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st : MachineState, ∀ n, RowsAt st.data.dmem (c.slot 1584) (tableHdr s0.rh 3) n →
       (st.pc = Host.addrOf (k + 5309) ∧ n % chunkRows = 0 ∨
         st.pc = Host.addrOf (k + 5330) ∧ n % chunkRows ≠ 0 ∧
@@ -494,8 +494,8 @@ theorem tail_bumps (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
       WordAt st.data.dmem (c.slot 720) 8 (s0.mem.read (a1Of s0 o1)).2.1 →
       reg st.data .r14 = BitVec.ofNat 64 (s.mem.cells a2).count →
       reg st.data .r12 = BitVec.ofNat 64 ((s.mem.bump a2).2.cells a3).count →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + 5262)⟩ := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 5262)⟩ := by
   refine to_bump2 hpl hg h0 ⟨h.run, h.same, h.lt2, h.lt3, h.regs.2.1, h.regs.2.2, h.r1⟩ h.regs.1
     hstop fun st1 hpc1 s1 hb1 hlt1 he1 hc1 hn1 ↦ ?_
   rw [state_eta hpc1]

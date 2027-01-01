@@ -54,7 +54,7 @@ def NewChunkOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     ∀ u0 u1 u2 ub, derefPush.CountsAt c m u0 u1 u2 ub →
     [u0, u1, u2] = rowCounts (emitOf c.prog s0.mem s0.r (.deref o1 o2 o3 mode)) (esCnt s0.es) →
     ub = esBc s0.es s0.r.pc →
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       TailPost c k s0 L m0 (emitOf c.prog s0.mem s0.r (.deref o1 o2 o3 mode)) a2 a3 s st ∨
         AllocAbort st) ⟨m, Host.addrOf (k + 5309)⟩
 
@@ -132,7 +132,7 @@ theorem hdrFinish {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
     (h12x : reg x .r12 = reg m .r12) (hL : D.Low) {u0 u1 u2 ub : Nat}
     (hC : D.CountsAt c m u0 u1 u2 ub) (hcsE : [u0, u1, u2] = rowCounts e (esCnt s0.es))
     (hbrE : ub = esBc s0.es e.pc.toNat) :
-    Eventually (Host.step) (fun st ↦ PushOut c k D s0 L m0 m e s'.mem st ∨ AllocAbort st)
+    Eventually (step1 Host.exe) (fun st ↦ PushOut c k D s0 L m0 m e s'.mem st ∨ AllocAbort st)
       ⟨x, Host.addrOf (k + D.iH)⟩ := by
   have hon := hb.on
   have hnw := hon.frame_noWrap
@@ -171,7 +171,7 @@ theorem newChunkG {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
     (hepc : e.pc.toNat = s0.r.pc) (hefp : e.fp.toNat = s0.r.fp) (hL : D.Low) {u0 u1 u2 ub : Nat}
     (hC : D.CountsAt c m u0 u1 u2 ub) (hcsE : [u0, u1, u2] = rowCounts e (esCnt s0.es))
     (hbrE : ub = esBc s0.es e.pc.toNat) :
-    Eventually (Host.step) (fun st ↦ PushOut c k D s0 L m0 m e s'.mem st ∨ AllocAbort st)
+    Eventually (step1 Host.exe) (fun st ↦ PushOut c k D s0 L m0 m e s'.mem st ∨ AllocAbort st)
       ⟨m, Host.addrOf (k + D.iM)⟩ := by
   have hon := hb.on
   have H := hon.held

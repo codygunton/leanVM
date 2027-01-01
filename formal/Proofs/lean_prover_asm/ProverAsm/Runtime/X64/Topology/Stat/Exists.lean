@@ -151,7 +151,7 @@ theorem ret_leaf (hf : Fn rt S 224 σ0 [] (wsF (ou m0)) rsI m0) (hM : M rt S σ0
     (hB : Body rt σ0 [] (Wr S (wsF (ou m0)) m0) σ0.live m0 σ [] st.data)
     (hpc : st.pc = Int64.ofBitVec ((Sym.load 0 224 8).eval (EI 224 (ou m0) none none m0 a b ret m)))
     (hd : Sy.reg .rsp = some (.ptr 0 232)) (hpo : HashSet.poppedOk pu Sy = true) (hc : HashSet.keepsAll cs Sy = true)
-    (hr : Res st.data.dmem (reg m0 .rdi)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    (hr : Res st.data.dmem (reg m0 .rdi)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   obtain ⟨h1, h2, h3⟩ := hM.retn hf hm hB (.refl _) (.refl _) (fun p hp ↦ ws_out hp) hpc hd hpo hc
     (by decide +kernel)
   exact .done _ (.inl ⟨h1, h2, σ, h3, hr⟩)
@@ -179,7 +179,7 @@ theorem one {Sy : SState} (hm : Match (EI 224 (ou m0) none none m0 a b ret m) Sy
 /-- **After `decode_error_kind`.** -/
 theorem from32 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 tb m0) (hS : 224 ≤ S) (hpc : st.pc = Host.addrOf (k + 32))
     (hM : M rt S σ0 m0 8 σ (krv v 2) st.data) (hv : OsErr st.data.dmem v) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := he.fn hS
   refine walkI he.io hf hp hM.body none wins_nil none (fun _ hx ↦ nomatch hx) 0 0 0 w32 hpc rfl
     (allOf_append (body_ok hM) ⟨hM.kr.2.2.2.1, trivial⟩) trivial trivial [(1, 0, 16)] lim_ok (by decide +kernel)
@@ -199,7 +199,7 @@ theorem from32 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 tb m0) (
 /-- **A code**: the call of `decode_error_kind`. -/
 theorem from27 (hp : NativeRustcX64.Placed code k) (hdk : DecodeKindSpec S0) (he : Entry rt S σ0 tb m0) (hS : 224 + S0 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 27)) (hM : M rt S σ0 m0 8 σ (krv v 2) st.data) (hv : OsErr st.data.dmem v) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 224 ≤ S := by omega
   have hf := he.fn hS'
   refine walkI he.io hf hp hM.body none wins_nil none (fun _ hx ↦ nomatch hx) 0 0 32 w27 hpc rfl (body_ok hM) trivial
@@ -229,7 +229,7 @@ theorem from27 (hp : NativeRustcX64.Placed code k) (hdk : DecodeKindSpec S0) (he
 /-- **The constant message**: its kind at `16`. -/
 theorem from19 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 tb m0) (hS : 224 ≤ S) (hpc : st.pc = Host.addrOf (k + 19))
     (hM : M rt S σ0 m0 8 σ (krv (Kraken.label! nulMsgLabel).toBitVec 0) st.data) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hf := he.fn hS
   refine walkI he.io hf hp hM.body none wins_nil none (fun _ hx ↦ nomatch hx) 0 0 0 w19 hpc rfl
     (allOf_append (body_ok hM) ⟨hM.kr.2.2.1, hM.kr.2.2.2.1, trivial⟩) trivial trivial [(1, 0, 16)] lim_ok
@@ -264,7 +264,7 @@ def Got [Kraken.Labels] (m0 : MachineData) (d : DataMem) : Prop :=
 /-- **After `metadata`.** -/
 theorem from10 (hp : NativeRustcX64.Placed code k) (hdk : DecodeKindSpec S0) (he : Entry rt S σ0 tb m0) (hS : 224 + S0 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 10)) (hM : M rt S σ0 m0 8 σ [] st.data) (hr : Got m0 st.data.dmem) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 224 ≤ S := by omega
   have hf := he.fn hS'
   rcases hr with hr | hr | ⟨hr, v, hv, hr8⟩

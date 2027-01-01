@@ -170,7 +170,7 @@ theorem c240_leaves (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
 /-- **A message lane's row `r`**: copied, to the next row (the words left fewer) or the lane's end. -/
 theorem c240_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g st (rtRel x.Rel)) :
-    Eventually (Host.step) (fun st' ↦ LaneOut k x ((g 47).toNat + 1) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ LaneOut k x ((g 47).toNat + 1) st' ∨
       ∃ g', At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47 ∧
         (g' 57).toNat < (g 57).toNat) st :=
   (c240_leaves hx hA).steps hp hA
@@ -179,7 +179,7 @@ theorem c240_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
 theorem msg_loop (hp : Placed code k) (hx : Ok x) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, (g 57).toNat < n →
       At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g st (rtRel x.Rel) →
-      Eventually (Host.step) (LaneOut k x ((g 47).toNat + 1)) st
+      Eventually (step1 Host.exe) (LaneOut k x ((g 47).toNat + 1)) st
   | 0, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, g, _, hn, hA => Eventually.bind (c240_step hp hx hA) fun _ h ↦ h.elim (.done _)
       fun ⟨g', hA', e47, hlt⟩ ↦ by rw [← e47]; exact msg_loop hp hx n (by omega) hA'
@@ -187,7 +187,7 @@ theorem msg_loop (hp : Placed code k) (hx : Ok x) :
 /-- **A lane**: from the lane loop's head to the next lane or the copy out. -/
 theorem lane_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g st (rtRel x.Rel)) :
-    Eventually (Host.step) (LaneOut k x ((g 47).toNat + 1)) st :=
+    Eventually (step1 Host.exe) (LaneOut k x ((g 47).toNat + 1)) st :=
   Eventually.bind (c192_step hp hx hA) fun _ h ↦ by
     rcases h with h | ⟨g', hA', e47⟩ | ⟨g', hA', e47⟩
     · exact .done _ h
@@ -198,7 +198,7 @@ theorem lane_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
 theorem lane_loop (hp : Placed code k) (hx : Ok x) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, x.c.rowWords - (g 47).toNat < n →
       At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g st (rtRel x.Rel) →
-      Eventually (Host.step) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g' st' (rtRel x.Rel)) st
+      Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g' st' (rtRel x.Rel)) st
   | 0, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, g, _, hn, hA => Eventually.bind (lane_step hp hx hA) fun _ h ↦ by
       rcases h with h | ⟨g', hA', e47⟩

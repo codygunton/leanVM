@@ -94,7 +94,7 @@ theorem front_next {live : List HeapBlock} {g : Nat → BitVec 64} {d : MachineD
 /-- **The entry**: its value's capacity loaded, `.LBB188_268` not reached; the `Vec`'s slot. -/
 theorem st_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S Coll.st (PSt rt r cj t hh D k pre s post) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', r.At S st2 (PSt2 rt r cj t hh D k pre s post) g' st')
+    Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S st2 (PSt2 rt r cj t hh D k pre s post) g' st')
       st := by
   obtain ⟨live, hcs, hd1, hsp, h84, h79, h75, h76⟩ := hA.p
   obtain ⟨hsL, hlt, hl11, hssz, -, -⟩ := s_facts hcs hsp
@@ -342,7 +342,7 @@ theorem cs_next (hr : r.Ok rt S) {live : List HeapBlock} {g g' : Nat → BitVec 
 /-- **The entry's store**: the next entry's head, or, the last moved, the front's path's end. -/
 theorem st2_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S st2 (PSt2 rt r cj t hh D k pre s post) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', r.At S hd (PHd rt r cj t hh D (k + 1)) g' st') ∨
       (∃ g', r.At S z (PZ rt r cj t hh D 0) g' st')) st := by
   obtain ⟨live, hcs, hd1, hsp, h84, h79, h75, h76, h86, h87, h85⟩ := hA.p

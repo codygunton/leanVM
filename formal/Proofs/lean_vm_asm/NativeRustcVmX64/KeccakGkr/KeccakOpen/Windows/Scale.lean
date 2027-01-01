@@ -21,7 +21,7 @@ abbrev wnat (n : Nat) := BitVec.ofNat 64 n
 abbrev times24 (i : Sym) : Sym := .bin .mul .W64 (.bin .add .W64 i (.bin .mul .W64 i (.lit 2))) (.lit 8)
 abbrev indexed24 (base i : Sym) : Sym := .bin .add .W64 base (times24 i)
 abbrev emulLabel := NativeRustcVmX64.Vm.EWMul.entryLabel
-abbrev WinRun [Host] (R : MachineState → Prop) (st : MachineState) := Eventually (Host.step) R st
+abbrev WinRun [Host] (R : MachineState → Prop) (st : MachineState) := Eventually (step1 Host.exe) R st
 abbrev prepOff (b : Bool) := if b then b29Offset else b22Offset
 
 /-- The window after its field multiplication but before spilling its limbs for the inner loop. -/

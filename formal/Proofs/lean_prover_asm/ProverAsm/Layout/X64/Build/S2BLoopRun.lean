@@ -52,7 +52,7 @@ theorem X919.cap {σ : RtState} {d : MachineData} (hx : X919 σs m0 a g σ d) (h
 theorem cL2_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t : Nat}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cL2 (XL2 σs m0 a t) g st) :
-    Eventually (Host.step) (fun st2 => ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cW (XW σs m0 a t) g st2)
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cW (XW σs m0 a t) g st2)
         st := by
   refine walkStepB hp hA wL2G_ok fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ, hr, hbuf, hx9, ht, h165, h176, h177, wins, placed, hcv, h178, h179, h180,
@@ -204,7 +204,7 @@ theorem cW_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr) {t : Nat} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cW (XW σs m0 a t) g st) :
-    Eventually (Host.step) (fun st2 => (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cL2 (XL2 σs m0 a (t + 1))
+    Eventually (step1 Host.exe) (fun st2 => (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cL2 (XL2 σs m0 a (t + 1))
         g st2) ∨
       ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g st2) st := by
   refine walkStepB hp hA wWinG_ok fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
@@ -389,7 +389,7 @@ theorem place_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hfree : FreeSpec rt Sr) : ∀ n t, t + n = (placedOrder a.layout.placements).length → ∀ {g : Nat → BitVec 64} {st
         : MachineState},
       AtQ cold rt S σs T pool wp cell sc a k tb m0 cL2 (XL2 σs m0 a t) g st →
-      Eventually (Host.step) (fun st2 => ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g
+      Eventually (step1 Host.exe) (fun st2 => ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g
           st2) st := by
   intro n
   induction n with
@@ -406,7 +406,7 @@ theorem place_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
 theorem cWinV12_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr) (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st) :
-    Eventually (Host.step) (fun st2 => ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g
         st2) st := by
   refine walkStepB hp hA (wWinV_ok 12 le_rfl) fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
   unfold fWinV at hf
@@ -458,7 +458,7 @@ theorem wins_end (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S)
     (hal : RustAllocSpec rt Sr) (hfree : FreeSpec rt Sr) (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b
     (X907 σs m0 a) g st) :
-    Eventually (Host.step) (fun st2 => (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g
+    Eventually (step1 Host.exe) (fun st2 => (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g
         st2) ∨
         Stp st2) st :=
   (join_wins (Stp := Stp) hp h hS8 hSr hal hA).bind fun _ h1 => h1.elim

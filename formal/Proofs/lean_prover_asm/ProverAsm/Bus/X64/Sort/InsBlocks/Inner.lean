@@ -66,7 +66,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {ps : List Nat
 /-- **The inner loop's store**: the hole one place left; the insert at `0`, or the next read. -/
 theorem i_step (hp : Placed code k) (hpre : Pre rt S σ ps key m0)
     (hA : At2 k m0 0 (Out S m0) (Hs m0 ps.length) i (PI rt σ ps key m0) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 0 (Out S m0) (Hs m0 ps.length) t (PT rt σ ps key m0) g' st' ∧ g' 19 = g 19) ∨
       ∃ g', At2 k m0 0 (Out S m0) (Hs m0 ps.length) InsBlocks.k (PK rt σ ps key m0) g' st' ∧
         g' 19 = g 19 ∧ g' 26 = g 26) st := by
@@ -197,7 +197,7 @@ theorem i_step (hp : Placed code k) (hpre : Pre rt S σ ps key m0)
 /-- **The inner loop's read**: `v[h - 1]` and `tmp`'s key, then `v[h - 1]`'s `offset`. -/
 theorem k_step (hp : Placed code k) (hpre : Pre rt S σ ps key m0)
     (hA : At2 k m0 0 (Out S m0) (Hs m0 ps.length) InsBlocks.k (PK rt σ ps key m0) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 0 (Out S m0) (Hs m0 ps.length) j (PJ rt σ ps key m0) g' st' ∧
         g' 19 = g 19 ∧ (g' 26).toNat + 8 = (g 26).toNat) st := by
   obtain ⟨⟨hdf, hinv, h18⟩, i, L, q, hIn, hq1, h26, hv, h30, h24⟩ := hA.p
@@ -269,7 +269,7 @@ theorem k_step (hp : Placed code k) (hpre : Pre rt S σ ps key m0)
 /-- **The inner compare**: `tmp`'s key below `v[h - 1]`'s, the next store; else the insert at `h`. -/
 theorem j_step (hp : Placed code k) (hpre : Pre rt S σ ps key m0)
     (hA : At2 k m0 0 (Out S m0) (Hs m0 ps.length) j (PJ rt σ ps key m0) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 0 (Out S m0) (Hs m0 ps.length) InsBlocks.i (PI rt σ ps key m0) g' st' ∧
         g' 19 = g 19 ∧ g' 26 = g 26) ∨
       ∃ g', At2 k m0 0 (Out S m0) (Hs m0 ps.length) t (PT rt σ ps key m0) g' st' ∧ g' 19 = g 19) st := by

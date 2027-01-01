@@ -437,7 +437,7 @@ theorem hash_many_run {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (M
 
 /-- **`hash_many_from_state_uninit` meets its contract**, given `keccak_f`'s and `memcpy`'s. -/
 theorem hash_many_spec {rt : ProverAsm.Runtime.Runtime} (hp : Placed code k) (hc : HashManyCallees rt S) : HashManySpec rt S :=
-  fun _ hpre => hash_many_run ⟨fun _ _ h => Kraken.Effects.AllAcc.all h,
+  fun _ hpre => hash_many_run ⟨fun _ _ h => Kraken.Effects.AllAcc.step1 h,
     fun m h => hc.1 m h.1, fun m h => hc.2 m ⟨h.1, h.2.1, h.2.2.1⟩⟩ hp hpre
 
 /-- **`hash_many_from_state_uninit`'s contract, `keccak_f` placed**: from `memcpy`'s contract. -/

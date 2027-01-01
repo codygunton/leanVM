@@ -232,8 +232,8 @@ private theorem fault_from_call {st : MachineState} {G : MachineState → Prop} 
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (fun d ↦ sharedMem tb (withTables M d) t) x σ program bl st.data)
     (hl : ExecLoaded (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (sharedMem tb (withTables M st.data.dmem) t) p) σ st.data tb off)
     (hcb : EntryBlocks b (sharedMem tb M t) (sharedMem tb (withTables M st.data.dmem) t) σ st.data)
-    (hcpu : Eventually (Host.step) (fun st' ↦ CpuFaultReturn Block (publishVocab tb off σ st.data st.data.dmem) b.rt b.S σ (sharedMem tb (withTables M st.data.dmem) t) x program e st.data st' ∨ G st') st) :
-    Eventually (Host.step) (fun st' ↦ (LateReturn (faultCallees (Block := Block) e) b tb M t x st' ∧
+    (hcpu : Eventually (step1 Host.exe) (fun st' ↦ CpuFaultReturn Block (publishVocab tb off σ st.data st.data.dmem) b.rt b.S σ (sharedMem tb (withTables M st.data.dmem) t) x program e st.data st' ∨ G st') st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (LateReturn (faultCallees (Block := Block) e) b tb M t x st' ∧
       (ProverAsm.Statement.status st'.data = e.fault.code ∧ ProverAsm.Statement.OutputWritten st'.data.dmem b.outp 0 e.pc) ∧ ∃ σe M' t', LateKept b tb off M t σe M' t' st'.data) ∨ G st') st :=
   (return_from_call I hxo hpath hp hfree hfree' hdrop hmc (fun _ h ↦ by rw [fault_bytes e _ _ _ _ hρ] at h; cases h) Z hM hup hnew hfr A
     ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ hl hcb hcpu).mono fun _ h ↦ h.imp_left fun ⟨e1, ⟨hrate, hbuf, _, _, hw⟩, e2⟩ ↦ ⟨e1, fault_status hρ hrate hbuf hw, e2⟩
@@ -251,7 +251,7 @@ theorem prove_to_call_of {So kd kh : Nat} (hkd : Placed ProverX64V3Clmul.Isa.Pro
     (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R) :
-    Eventually (Host.step) (fun st ↦ ((EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st) ∧
+    Eventually (step1 Host.exe) (fun st ↦ ((EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st) ∧
       Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
   have b1 := B.build
   have b2 := B.once
@@ -275,7 +275,7 @@ theorem prove_to_call {So : Nat} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul
     (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R) :
-    Eventually (Host.step) (fun st ↦ ((EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st) ∧
+    Eventually (step1 Host.exe) (fun st ↦ ((EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st) ∧
       Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
   let ⟨_, hkd⟩ := isa_placed hl 31 rfl
   let ⟨_, hkh⟩ := isa_placed hl 19 rfl
@@ -296,7 +296,7 @@ theorem fault_of_known {Ln : Prop} {pc : Nat} {f : Exec.Fault}
     (hx : x.execution = .error (pc, f))
     -- `cpu::prove`'s call, or an end before it, on a run from Prove's entry
     {st : MachineState} (h : (EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st) (hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) :
-    Eventually (Host.step) (fun st ↦ (Ln → FaultEndClosed C₀ b tb off S M t x pc f st) ∧ (¬ Ln → FaultEnd C₀ b tb off S M t x pc f st)) st := by
+    Eventually (step1 Host.exe) (fun st ↦ (Ln → FaultEndClosed C₀ b tb off S M t x pc f st) ∧ (¬ Ln → FaultEnd C₀ b tb off S M t x pc f st)) st := by
   have K := runCode hl hm hcd
   obtain ⟨_, hcp⟩ := K.cpuProve
   obtain ⟨_, hcw⟩ := K.executeWith
@@ -317,7 +317,7 @@ theorem fault_of_known {Ln : Prop} {pc : Nat} {f : Exec.Fault}
   obtain rfl : pc = _ := hpc
   -- a run that fails, with the closed ends
   have closed (hL : Ln) (err : ExecError) (hf : RunFails x program err) (hal : x.FaultsWith err.fault.code err.pc) (hex : ¬ x.ReadsUnwritten → faultStatus f = some err.fault.code ∧ err.pc = pc) :
-      Eventually (Host.step) (fun st ↦ (Ln → FaultEndClosed C₀ b tb off S M t x pc f st) ∧ (¬ Ln → FaultEnd C₀ b tb off S M t x pc f st)) ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
+      Eventually (step1 Host.exe) (fun st ↦ (Ln → FaultEndClosed C₀ b tb off S M t x pc f st) ∧ (¬ Ln → FaultEnd C₀ b tb off S M t x pc f st)) ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
     have once := once_tied_fault_closed (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hf B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩
     have hcpu := publish_fault hcp hcw A hs once hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)
     have hret := fault_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
@@ -389,7 +389,7 @@ theorem prove_fault_if {Ln : Prop} {pc : Nat} {f : Exec.Fault}
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor fails at `pc` with `f`.
     (hx : x.execution = .error (pc, f)) :
-    Eventually (Host.step) (fun st ↦ (Ln → FaultEndClosed C₀ b tb off S M t x pc f st) ∧ (¬ Ln → FaultEnd C₀ b tb off S M t x pc f st)) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ (Ln → FaultEndClosed C₀ b tb off S M t x pc f st) ∧ (¬ Ln → FaultEnd C₀ b tb off S M t x pc f st)) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain rfl := I.cellEq
   exact (prove_to_call (C₀ := C₀) hl hp L.path hlk hxo B I hMx hstart).bind fun _ ⟨h, hr⟩ ↦ fault_of_known hl hm hp hcd L hxo B hge h1 h2 h3 I hv hρ hx h hr
 
@@ -409,7 +409,7 @@ theorem prove_fault {pc : Nat} {f : Exec.Fault}
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor fails at `pc` with `f`.
     (hx : x.execution = .error (pc, f)) :
-    Eventually (Host.step) (FaultEnd C₀ b tb off S M t x pc f) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (FaultEnd C₀ b tb off S M t x pc f) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_fault_if (Ln := False) hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx).mono fun _ h ↦ h.2 id
 
 /-- **`prove_fault` without its two open ends**: a legal call of Prove on an input whose execution fails at `pc` with `f` comes to an end of `FaultEndClosed`, from the same premises.
@@ -428,7 +428,7 @@ theorem prove_fault_closed {pc : Nat} {f : Exec.Fault}
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor fails at `pc` with `f`.
     (hx : x.execution = .error (pc, f)) :
-    Eventually (Host.step) (FaultEndClosed C₀ b tb off S M t x pc f) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (FaultEndClosed C₀ b tb off S M t x pc f) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_fault_if (Ln := True) hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx).mono fun _ h ↦ h.1 trivial
 
 /-- **Each return is one that the statement allows** (`ProveOutcome`): with the fault's status and `pc`, or 17; the other ends are named. -/

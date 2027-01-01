@@ -102,7 +102,7 @@ theorem set_pub_head {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat
     (htopo : TopologyAt T st.data.dmem) (hT64 : T < 2 ^ 64) (htNw : NoWrap (addrOf topologyLabel) topoBytes)
     (hitLow : ¬ low X.F S X.tls) (htopoLow : ∀ i < topoBytes, ¬ low X.F S (addrOf topologyLabel + BitVec.ofNat 64 i))
     (hitTopo : ¬ Statics X.tls) :
-    Eventually (Host.step) (fun st' ↦ (SPool K0 rt S m0 K X T σ st' ∨ SInline K0 rt S m0 K X T σ st') ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (SPool K0 rt S m0 K X T σ st' ∨ SInline K0 rt S m0 K X T σ st') ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange X.tls 1)) st := by
   obtain ⟨hpc, hc, cp, dp, dJ, hs, -, hkJ, -, -, ⟨n, hn, -⟩, hrsp, hdf, -, hr12, -⟩ := id h
   have hpc0 : st.pc = Host.addrOf (K0 + b305Offset + 12) := by
@@ -132,7 +132,7 @@ theorem set_end_pub {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Place
       TFrame .set (C.Q .set) C.F C.it C.sf hv ((C.Q .set).idx (C.Q .set).P 0)
         (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) st.data ∧
       DoneAt st.data.dmem hv.ptr (C.Q .set) (C.start .set) (C.Q .set).P 0 ∧
-      Eventually (Host.step) (fun st' ↦ (∃ σ,
+      Eventually (step1 Host.exe) (fun st' ↦ (∃ σ,
         (SInline K0 rt S m (setKr C m) (tblCtx C .set σT st.data.dmem) C.T σ st' ∨
           SPool K0 rt S m (setKr C m) (tblCtx C .set σT st.data.dmem) C.T σ st') ∧
         (2 ≤ C.T → PoolWayNew rt C m σ l st'.data.dmem)) ∨ Stp st') st := by

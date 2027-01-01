@@ -59,8 +59,8 @@ theorem scanB (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (
       (∀ st' i e, LocB S p n m0 st'.data s → Pc rB p n m0 st'.data s i e → (reg st'.data .rcx).toNat % 2 ^ 8 = 255 →
         (reg st'.data .r11).toNat % 2 ^ 8 = 1 →
         (i ≠ 0 ∧ st'.pc = Host.addrOf (k + 150) ∨ i = 0 ∧ st'.pc = Host.addrOf (k + 170)) →
-        Eventually (Host.step) (Goal S p n m0) st') →
-      Eventually (Host.step) (Goal S p n m0) st := by
+        Eventually (step1 Host.exe) (Goal S p n m0) st') →
+      Eventually (step1 Host.exe) (Goal S p n m0) st := by
   induction c with
   | zero => intro i st h1 h2; omega
   | succ c ih =>
@@ -130,7 +130,7 @@ theorem clsB (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (h
     (cont : ∀ st' t f, LocB S p n m0 st'.data s → Pc rB p n m0 st'.data s i e →
       Cls m0.dmem (p + BitVec.ofNat 64 s) (i + e) t f → (reg st'.data .rcx).toNat % 2 ^ 8 = t →
       (reg st'.data .r11).toNat % 2 ^ 8 = f → st'.pc = Host.addrOf (k + 170) →
-      Eventually (Host.step) (Goal S p n m0) st') : Eventually (Host.step) (Goal S p n m0) st := by
+      Eventually (step1 Host.exe) (Goal S p n m0) st') : Eventually (step1 Host.exe) (Goal S p n m0) st := by
   have hle := hP.le
   have hs := hL.le
   have v8 : ∀ {E : Env} {R}, EnvOf E st.data R → ((Sym.reg .rdx).eval E).toNat = i := fun hE ↦
@@ -165,7 +165,7 @@ theorem clsB (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (h
     have nm : ∀ {E : Env} {st' : MachineState},
         EnvOf E st.data (regsOf 32 m0 (Os m0) [(p + BitVec.ofNat 64 (s + 0), 2)]) → Match E w150b.S0 st'.data →
         In S 32 (NextG m0) rs kp m0 st'.data → st'.pc = Host.addrOf (k + 170) →
-        Eventually (Host.step) (Goal S p n m0) st' := fun {_ st'} hE hm hI hpc' ↦
+        Eventually (step1 Host.exe) (Goal S p n m0) st' := fun {_ st'} hE hm hI hpc' ↦
       cont st' 9 0 (hL.keep hE hm hI (by decide +kernel) rfl)
         (hP.keep (hE.keepR hm (q := .rax) rfl) ((congrArg BitVec.toNat (hm.regs .rdx _ rfl)).trans
           (lit_toNat (by decide))) (hE.keepR hm (q := .r10) rfl) (hE.keepR hm (q := .r9) rfl))
@@ -209,7 +209,7 @@ theorem endB (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (h
     (hf : (reg st.data .r11).toNat % 2 ^ 8 = f)
     (cont : ∀ st' s', s < s' → LocB S p n m0 st'.data s' → reg st'.data .rax = p + BitVec.ofNat 64 s' →
       (reg st'.data .r9).toNat = n - s' → st'.pc = Host.addrOf (k + 105) →
-      Eventually (Host.step) (Goal S p n m0) st') : Eventually (Host.step) (Goal S p n m0) st := by
+      Eventually (step1 Host.exe) (Goal S p n m0) st') : Eventually (step1 Host.exe) (Goal S p n m0) st := by
   have hle := hP.le
   have hs := hL.le
   have hpos := hP.pos
@@ -284,7 +284,7 @@ theorem pieceB (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) 
     (hn : (reg st.data .r9).toNat = n - s)
     (cont : ∀ s' st', s < s' → st'.pc = Host.addrOf (k + 105) → LocB S p n m0 st'.data s' →
       reg st'.data .rax = p + BitVec.ofNat 64 s' → (reg st'.data .r9).toNat = n - s' →
-      Eventually (Host.step) (Goal S p n m0) st') : Eventually (Host.step) (Goal S p n m0) st := by
+      Eventually (step1 Host.exe) (Goal S p n m0) st') : Eventually (step1 Host.exe) (Goal S p n m0) st := by
   refine scanB hp h (n - s) 0 st (by omega) hpos hpc hL hax hi hn fun st2 i e hL2 hP h1 h2 h3 ↦ ?_
   rcases h3 with ⟨hi, h3⟩ | ⟨rfl, h3⟩
   · exact clsB hp h h3 hL2 hP hi h1 h2 fun _ _ _ hL3 hP3 hC h4 h5 h6 ↦
@@ -300,7 +300,7 @@ theorem pieceB (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) 
 theorem loopB (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (c : Nat) :
     ∀ s st, n - s ≤ c → st.pc = Host.addrOf (k + 105) → LocB S p n m0 st.data s →
       reg st.data .rax = p + BitVec.ofNat 64 s → (reg st.data .r9).toNat = n - s →
-      Eventually (Host.step) (Goal S p n m0) st := by
+      Eventually (step1 Host.exe) (Goal S p n m0) st := by
   induction c using Nat.strongRecOn with
   | ind c ih =>
   intro s st hc hpc hL hax hdx

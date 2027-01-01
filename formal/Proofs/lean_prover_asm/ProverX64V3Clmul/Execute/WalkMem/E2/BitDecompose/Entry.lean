@@ -41,7 +41,7 @@ def entRet (k : Nat) : BitVec 64 := (Host.addrOf (k + 8078)).toBitVec
 theorem entry_step (hpl : Placed ExecuteMem.code k) {value : Nat}
     {bits : LeanVM.Prover.Exec.BitsDest} {nbits : Nat}
     (H : HintPre c s L i n hp sp (.bitDecompose value bits nbits) sid m) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st ↦ AllocAbort st ∨ AtCell k m (s.r.fp + value) nbits st) ⟨m, Host.addrOf (k + 484)⟩ := by
   set env := c.env m (hintEx hp i) [5] (entRet k) with henv
   have hwf : env.WFRo := H.entry_wf _

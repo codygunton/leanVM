@@ -402,7 +402,7 @@ theorem c10_stepR {rt : Runtime} {tr : MachineState → (MachineState → Prop) 
 /-- **A level of the climb** (`c10_stepR`). -/
 theorem c10_step {rt : Runtime} (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec rt c.S0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st) :
-    Eventually (Host.step) (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
+    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st :=
   c10_stepR lift_step1 hk hp hHM.toR hA
 

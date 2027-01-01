@@ -65,7 +65,7 @@ variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Sh Sr Sf k t ka 
 /-- **From the loop's end to the return.** -/
 theorem end_step (hp : Placed code k) (C : (pm rt S σ m gv r0).Ok) (hS : Sf + 208 ≤ S) (hfree : FreeSpec rt Sf)
     (hA : AtO (pm rt S σ m gv r0) k 8 [1, 2] c72 (fun _ ↦ L) (LoopP y x L bs [] hV []) g st) :
-    Eventually (Host.step) (fun st1 ↦ (st1.pc = retOf m ∧ rspOf st1.data = rspOf m + 8#64 ∧ ∃ σ2 came,
+    Eventually (step1 Host.exe) (fun st1 ↦ (st1.pc = retOf m ∧ rspOf st1.data = rspOf m + 8#64 ∧ ∃ σ2 came,
       Eff rt S σ σ2 (InRegions [(reg m .rdi, 24), (reg m .rsi, 64)]) gv came m st1.data ∧
         VecC BlkAt 40 blkCap st1.data.dmem (reg m .rdi) bs came) ∨ Stp st1) st := by
   obtain ⟨-, σ0, H0⟩ := hA.p
@@ -139,7 +139,7 @@ theorem end_step (hp : Placed code k) (C : (pm rt S σ m gv r0).Ok) (hS : Sf + 2
 theorem head_step (hp : Placed code k) (C : (pm rt S σ m gv r0).Ok)
     (hroom : bs.length + css.length ≤ x.c)
     (hA : AtO (pm rt S σ m gv r0) k 8 [1, 2] c19 (fun _ ↦ h1 ++ h2 ++ x.blocks) (StartP y x bs css h1 h2 30 31) g st) :
-    Eventually (Host.step) (fun st1 ↦
+    Eventually (step1 Host.exe) (fun st1 ↦
       (css = [] ∧ ∃ g', AtO (pm rt S σ m gv r0) k 8 [1, 2] c72 (fun _ ↦ h1 ++ h2 ++ x.blocks)
         (LoopP y x (h1 ++ h2 ++ x.blocks) bs css h1 h2) g' st1) ∨
       (css ≠ [] ∧ ∃ g', AtO (pm rt S σ m gv r0) k 8 [1, 2] c39 (fun _ ↦ h1 ++ h2 ++ x.blocks)
@@ -199,7 +199,7 @@ theorem tail_step (hp : Placed code k) (X : Ctx S σ m gv t ka ro y) (C : (pm rt
     (hSf : Sf + 208 ≤ S) (hoff : OffTo Stp rt Sh 2) (hfree : FreeSpec rt Sf) (hroom : bs.length + css.length ≤ x.c)
     (hok : ∀ cs ∈ css, OffsOk (globalColumnBases.getD t 0) cs ∧ coordsHeight cs ≤ 2)
     (hA : AtO (pm rt S σ m gv r0) k 8 [1, 2] c19 (fun _ ↦ h1 ++ h2 ++ x.blocks) (StartP y x bs css h1 h2 30 31) g st) :
-    Eventually (Host.step) (fun st1 ↦ (st1.pc = retOf m ∧ rspOf st1.data = rspOf m + 8#64 ∧ ∃ σ2 came,
+    Eventually (step1 Host.exe) (fun st1 ↦ (st1.pc = retOf m ∧ rspOf st1.data = rspOf m + 8#64 ∧ ∃ σ2 came,
       Eff rt S σ σ2 (InRegions [(reg m .rdi, 24), (reg m .rsi, 64)]) gv came m st1.data ∧
         VecC BlkAt 40 blkCap st1.data.dmem (reg m .rdi) (bs ++ tabBlocks t ka ro css) came) ∨ Stp st1) st := by
   refine Eventually.bind (head_step hp C hroom hA) fun st1 h ↦ ?_

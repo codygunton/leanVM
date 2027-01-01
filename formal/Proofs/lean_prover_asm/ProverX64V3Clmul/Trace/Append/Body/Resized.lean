@@ -424,7 +424,7 @@ end
   `Sr + 128 ≤ S`. -/
 theorem append_resize {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S)
     (h : AppendCallPre rt S Sw Sd C m) {st : MachineState} (hs : AtTasksEnd K0 rt S C m st) :
-    Eventually (Host.step) (fun st' ↦ AtResized K0 rt S C m st' ∨ Stp st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtResized K0 rt S C m st' ∨ Stp st') st := by
   obtain ⟨dS, hso, ⟨hpc, σT, hv, hl, hfr, hdone⟩, hsv⟩ := hs
   obtain ⟨hy, hx, hi⟩ := rsz_start h hl (d := st.data) rfl rfl rfl hfr
   have hT := xorTab_at hcode

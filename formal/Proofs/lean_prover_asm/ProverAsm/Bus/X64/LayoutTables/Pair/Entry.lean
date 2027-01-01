@@ -148,7 +148,7 @@ equal. -/
 theorem entry_step (hp : Placed code k)
     (hgrow : FormsGrowTo Stp rt Sg) (hSg : Sg + 48 ≤ S)
     (hpre : PairPre rt S σ0 bP bL lP lL m0) (hsz : Wide Stp ∨ lP < 2 ^ 32) :
-    Eventually (Host.step) (fun st => Stp st ∨ ∃ g,
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ ∃ g,
       At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) j1 (PJ1 rt σ0 bP bL lP lL m0) g st (rtRel (σX σ0 bP bL).own))
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 48 ≤ S := by omega

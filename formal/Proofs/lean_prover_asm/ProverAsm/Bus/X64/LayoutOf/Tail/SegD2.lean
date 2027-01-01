@@ -337,7 +337,7 @@ theorem push_call (e : TailEnv Stp rt S Sc σ0 m0 k) (hrows : Words6At m0.dmem (
     (hv0 : VgB 43 bs hP g st.data.dmem) (hi0 : BufAt TupE 24 st.data.dmem (g 100).toNat (g 101) css a1)
     (hn : (g 102).toNat = css.length) (hcs : css = (flushesRs.getD t ([], [])).1) (hroom : bs.length + css.length ≤ 512)
     (hR : ∀ x, InRange (off q (48 * t)) 48 x → InRegions R x) :
-    Eventually (Host.step) (fun st2 ↦ (∃ came g', AtO (lz rt S σ0 m0) k 9 [1] (c481 t) (fun _ ↦ came ++ R)
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ came g', AtO (lz rt S σ0 m0) k 9 [1] (c481 t) (fun _ ↦ came ++ R)
       (fun G d ↦ (∀ i, i ≠ 43 → i ≠ 44 → i ≠ 45 → G i = g i) ∧ AgrO R [(off q (48 * t), 48)] st.data.dmem d ∧
         VgB 43 (bs ++ tabBlocks t (kaT rows t) (roT rows t) css) came G d) g' st2) ∨ Stp st2) st := by
   obtain ⟨r1, -, r3, -⟩ := rs442 t ht
@@ -363,7 +363,7 @@ theorem pull_call (e : TailEnv Stp rt S Sc σ0 m0 k) (hrows : Words6At m0.dmem (
     (hv0 : VgB 46 bs hQ g st.data.dmem) (hi0 : BufAt TupE 24 st.data.dmem (g 103).toNat (g 104) css a)
     (hn : (g 105).toNat = css.length) (hcs : css = (flushesRs.getD t ([], [])).2) (hroom : bs.length + css.length ≤ 512)
     (hp : BL.Perm (hQ ++ a ++ R)) (hR : ∀ x, InRange (off q (48 * t)) 48 x → InRegions R x) :
-    Eventually (Host.step) (fun st2 ↦ (∃ came g', AtO (lz rt S σ0 m0) k 9 [1] (c500 t) (fun _ ↦ came ++ R)
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ came g', AtO (lz rt S σ0 m0) k 9 [1] (c500 t) (fun _ ↦ came ++ R)
       (fun G d ↦ (∀ i, i ≠ 46 → i ≠ 47 → i ≠ 48 → G i = g i) ∧ AgrO R [(off q (48 * t), 48)] st.data.dmem d ∧
         VgB 46 (bs ++ tabBlocks t (kaT rows t) (roT rows t) css) came G d) g' st2) ∨ Stp st2) st := by
   obtain ⟨-, r2, -, r4⟩ := rs442 t ht
@@ -380,7 +380,7 @@ theorem step442 (e : TailEnv Stp rt S Sc σ0 m0 k) (hrows : Words6At m0.dmem (re
     (htau : Taus rows g0) (ht : t < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (c442 t) (fun _ ↦ tblB q hP hQ hC hR ++ bl)
       (TblP rows lb lm q t t g0 hP hQ hC hR) g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ hP' a hR' g', AtO (lz rt S σ0 m0) k 9 [1] (c481 t)
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ hP' a hR' g', AtO (lz rt S σ0 m0) k 9 [1] (c481 t)
       (fun _ ↦ hP' ++ (hQ ++ hC ++ a ++ hR' ++ [(q, 288)] ++ bl)) (PuP rows lb lm q t ht g0 hP' hQ hC a hR') g' st1) ∨
         Stp st1) st := by
   have hF := hA.facts
@@ -453,7 +453,7 @@ theorem step481 (e : TailEnv Stp rt S Sc σ0 m0 k) (hrows : Words6At m0.dmem (re
     (htau : Taus rows g0) (ht : t < 6) {a : List Blk}
     (hA : AtO (lz rt S σ0 m0) k 9 [1] (c481 t) (fun _ ↦ hP ++ (hQ ++ hC ++ a ++ hR ++ [(q, 288)] ++ bl))
       (PuP rows lb lm q t ht g0 hP hQ hC a hR) g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ hQ' g', AtO (lz rt S σ0 m0) k 9 [1] (c500 t)
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ hQ' g', AtO (lz rt S σ0 m0) k 9 [1] (c500 t)
       (fun _ ↦ hQ' ++ (hP ++ hC ++ hR ++ [(q, 288)] ++ bl)) (QuP rows lb lm q t g0 hP hQ' hC hR) g' st1) ∨ Stp st1)
         st := by
   obtain ⟨hRs, hv1, hv2, hbf, hn⟩ := hA.facts
@@ -490,7 +490,7 @@ theorem step481 (e : TailEnv Stp rt S Sc σ0 m0 k) (hrows : Words6At m0.dmem (re
 theorem step500 (e : TailEnv Stp rt S Sc σ0 m0 k) (ht : t < 6)
     (hA : AtO (lz rt S σ0 m0) k 9 [1] (c500 t) (fun _ ↦ hQ ++ (hP ++ hC ++ hR ++ [(q, 288)] ++ bl))
       (QuP rows lb lm q t g0 hP hQ hC hR) g st) :
-    Eventually (Host.step) (fun st1 ↦ ∃ g', g' 110 = off (addrOf (vtT t)) 32 ∧
+    Eventually (step1 Host.exe) (fun st1 ↦ ∃ g', g' 110 = off (addrOf (vtT t)) 32 ∧
       AtO (lz rt S σ0 m0) k 9 [1] (c503 t) (fun _ ↦ tblB q hP hQ hC hR ++ bl)
         (TblP rows lb lm q (t + 1) t g0 hP hQ hC hR) g' st1) st := by
   obtain ⟨hRs, -, -⟩ := hA.facts

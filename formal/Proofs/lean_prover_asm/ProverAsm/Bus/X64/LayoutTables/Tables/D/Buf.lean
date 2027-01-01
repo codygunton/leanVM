@@ -60,7 +60,7 @@ theorem g_rbuf (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
       (covered [(22, .var 48)] [] (cutG iA regsA wA [(48, 624)] retA false) (cutG iB regsB wB [] retB)) = true)
     {n : Nat} {r : GRecs} (hb : r.buf = false) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (cutG iA regsA wA [(48, 624)] retA false) (GFacts rt σ0 m0 n r [(g 48, 624)]) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB)
       (GFacts rt σ0 m0 n { r with buf := true } []) g' st') st := by
   have hA0 : Std0 (cutG iA regsA wA [(48, 624)] retA false) = true := rfl
   have h17 := (base0 hA hA0).1

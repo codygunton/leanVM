@@ -208,7 +208,7 @@ theorem datU {st : MachineState} (h : AtHeadU K k c n st) {S : SState}
 `TOPOLOGY`'s counts modulo `2^64`), else to `POOL`'s test. -/
 theorem head_endsU (H : HeadCode code K rs) (hp : Placed code k) {st : MachineState}
     (h : AtHeadU K k c n st) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (AtInlU K k c rs st.data st' ∧ (n < 2 ∨ c.X.T % 2 ^ 64 < 2)) ∨
       AtPoolU K rs k c H.pool n st.data st') st := by
   have hf := h.fr
@@ -308,7 +308,7 @@ theorem head_endsU (H : HeadCode code K rs) (hp : Placed code k) {st : MachineSt
 /-- **The head before the pool's setup**: `head_endsU` without the inline path's reason. -/
 theorem head_stepU (H : HeadCode code K rs) (hp : Placed code k) {st : MachineState}
     (h : AtHeadU K k c n st) :
-    Eventually (Host.step) (fun st' ↦ AtInlU K k c rs st.data st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtInlU K k c rs st.data st' ∨
       AtPoolU K rs k c H.pool n st.data st') st :=
   (head_endsU H hp h).mono fun _ h' ↦ h'.imp_left And.left
 
@@ -329,7 +329,7 @@ theorem pool_drainAt (D : DispCode code K) (hp : Placed code k)
     {s : Nat} {lv : List Leaf} (hw : run code D.jt D.cuts s (lockS K.fsz) = some lv)
     (hok : leavesOk (lockGood K D.rs D.pR D.lim D.kr D.wake0 D.cR D.cSet) lockBad lv = true)
     {st : MachineState} (h : AtPoolT K s D.rs k c n sh.data st) :
-    Eventually (Host.step) (fun st' ↦ AtDrain K k c n Sd sh.data st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd sh.data st' ∧
       reg st'.data D.pR = c.X.p ∧
       (D.cSet = true → reg st'.data D.cR = BitVec.ofNat 64 9223372036854775808)) st := by
   have hv : ∀ r ∈ D.rs, lockV (fun r ↦ reg st.data r) D.cR D.cSet K.lockRegs
@@ -379,7 +379,7 @@ theorem disp_spec_atK {Stp : MachineState → Prop} (D : DispCode code K) (hp : 
         Bf c.rt σc c.X.T c.X.tbs c.X.off lines Val m m'))
     (hpreD : ∀ st', AtDrain K k c n Sd sh.data st' → PreD σc lines st'.data)
     {st : MachineState} (h : AtPoolK K D.rs k c σc lines s n sh st) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ σ' lines', AtDoneK K k c σc lines Bf Val sh.data σ' lines' st') st :=
   Eventually.bind (pool_drainAt D hp h.head hSd hSw hwake hw hok h.pool) fun _ h2 ↦
     pool_done D hp h.head hBf hSd hdrain hpreD h2.1 h2.2.1 h2.2.2

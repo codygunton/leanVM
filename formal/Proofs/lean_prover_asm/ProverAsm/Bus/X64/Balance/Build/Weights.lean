@@ -266,7 +266,7 @@ theorem malloc_step (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hm
       StateB rt σ0 m0 a σ1 (got (reg st2.data .rax) n ++ L) st2.data →
       (∀ q, InBlk L q → st2.data.dmem.get? q = st1.data.dmem.get? q) → Q σ L g st.data →
       Q' σ1 (got (reg st2.data .rax) n ++ L) (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
       (BaseE rt S σ0 m0 a [] c.B Q') (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2 (rtRel σ0.own)) st1 := by
   have hS : fsz ≤ S := by omega
   have hl7 : c.B.rs.length = 7 := by rw [hrsB, rsF_eq]; rfl
@@ -302,7 +302,7 @@ theorem e776 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : Ma
     {lf : Leaf} (hok : leafOk cB (.callTo call776) lf = true)
     (hchk : (missesR [7] lf && hasG cB c779 [31] wBvs lf && frameOnly lf) = true)
     {st1 : MachineState} (hl : lf.Holds (cB.envAt k g st.data) k st1) (hstop : lf.stop = .call "malloc" 779) :
-    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c779
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c779
       (BaseE rt S σ0 m0 a [] c779 (Q779 a)) g' st2 (rtRel σ0.own)) st1 := by
   simp only [Bool.and_eq_true] at hchk
   obtain ⟨⟨hmiss, hgv⟩, hfo⟩ := hchk
@@ -359,7 +359,7 @@ theorem e776 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : Ma
 theorem step_cB (hp : Placed code k) (hmal : MallocSpec rt Sr) (h : BalanceInputs rt S σ0 a m0)
     (hSr : Sr + fsz ≤ S) {Q : (Nat → BitVec 64) → Prop} {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) cB (PSm rt σ0 m0 a Q n 17) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c779
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c779
       (BaseE rt S σ0 m0 a [] c779 (Q779 a)) g st (rtRel σ0.own)) st := by
   have hB := base776 h (by omega) hA
   have hw := wB_ok
@@ -557,7 +557,7 @@ theorem e779_781 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat →
 theorem step_c779 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c779 (BaseE rt S σ0 m0 a [] c779 (Q779 a)) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => AtStop st ∨ ∃ g,
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c781 (BaseE rt S σ0 m0 a [8] c781 (Q781 a)) g st (rtRel σ0.own)) st :=
           by
   have hw := w779_ok
@@ -669,7 +669,7 @@ theorem e781 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : Ma
       (.cmp .eq .W64 (.bin .add .W64 (.var 25) (.var 33)) (.var 1008)), true) &&
       hasG c781 c871 [31] w781vs lf && onlyR 7 lf && wordsChk lf.S false countW) = true)
     {st1 : MachineState} (hl : lf.Holds (c781.envAt k g st.data) k st1) (hstop : lf.stop = .call "malloc" 871) :
-    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c871
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c871
       (BaseE rt S σ0 m0 a [] c871 (WQ a (Q871 a))) g' st2 (rtRel σ0.own)) st1 := by
   have hS : fsz ≤ S := by omega
   simp only [Bool.and_eq_true] at hchk
@@ -846,7 +846,7 @@ theorem e781 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : Ma
 theorem step_c781 (hp : Placed code k) (hmal : MallocSpec rt Sr) (h : BalanceInputs rt S σ0 a m0)
     (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c781 (BaseE rt S σ0 m0 a [8] c781 (Q781 a)) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
       c871 (BaseE rt S σ0 m0 a [] c871 (WQ a (Q871 a))) g st (rtRel σ0.own)) st := by
   have hw := w781_ok
   have hc := w781_chk

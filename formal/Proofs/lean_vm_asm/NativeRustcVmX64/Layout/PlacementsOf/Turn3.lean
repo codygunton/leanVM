@@ -58,7 +58,7 @@ variable [Host] {k : Nat} {m0 : MachineData}
 /-- **A turn of the third loop**: column `c`'s placement written. -/
 theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 210) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset)) (hI : I3 m0 c st.data) :
-    Eventually (Host.step) (fun s ↦ (c + 1 < 210 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ (c + 1 < 210 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset) ∧
       I3 m0 (c + 1) s.data) ∨ (c + 1 = 210 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b29Offset) ∧ I3 m0 210 s.data))
       st := by
   have hκ := hF.κ_le hc
@@ -241,7 +241,7 @@ theorem turn3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 210) {st 
 /-- **The third loop**, from `.L12` at column `c` to `.L18` with every placement written. -/
 theorem loop3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 210) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset)) (hI : I3 m0 c st.data) :
-    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b29Offset) ∧ I3 m0 210 s.data) st :=
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b29Offset) ∧ I3 m0 210 s.data) st :=
   Sym.loop (fun n s ↦ ∃ c, c < 210 ∧ 210 - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset) ∧ I3 m0 c s.data)
     (fun n s ⟨c, hc, hn, hpc, hI⟩ ↦ Eventually.mono (turn3 hp hF hc hpc hI) fun s' h ↦ by
       rcases h with ⟨hlt, hpc', hI'⟩ | ⟨-, hpc', hI'⟩

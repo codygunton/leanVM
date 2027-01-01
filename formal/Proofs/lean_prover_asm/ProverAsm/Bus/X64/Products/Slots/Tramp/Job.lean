@@ -94,14 +94,14 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
       (st4.pc = Host.addrOf (k + tc.o 9) ∧ c.start + 1 < c.stop ∨
         (st4.pc = Host.addrOf (k + tc.o 6) ∨ st4.pc = Host.addrOf (k + tc.o 12)) ∧
           c.start + 1 = c.stop)) ∨ AtStop st4 →
-      Eventually (Host.step) (fun st ↦ EpiAt tc k S y val out c m dT st ∨ AtStop st) st4 := by
+      Eventually (step1 Host.exe) (fun st ↦ EpiAt tc k S y val out c m dT st ∨ AtStop st) st4 := by
     rintro st4 (⟨hF, ⟨hpc4, hlt⟩ | ⟨hpc4 | hpc4, heq⟩⟩ | hs)
     · exact Eventually.bind (first_b9 hp hx hok hT hF hpc4 hlt) fun st5 h5 ↦
         loop_run hp hcl hok hx hrt hT _ _ st5 rfl h5
     · exact (first_b6 hp hx hok hT hF hpc4 heq).mono fun _ h ↦ .inl h
     · exact .done _ (.inl (hF.epi hpc4 heq))
     · exact .done _ (.inr hs)
-  have hepi : Eventually (Host.step) (fun st ↦ EpiAt tc k S y val out c m dT st ∨ AtStop st) st2 := by
+  have hepi : Eventually (step1 Host.exe) (fun st ↦ EpiAt tc k S y val out c m dT st ∨ AtStop st) st2 := by
     by_cases htag : wordOf dT (y.slot c.worker) 8 % 2 = 1
     · refine Eventually.bind (b23_run hp hx hstride hT (Host.addrOf (k + tc.o 4 + (tc.b 4).length)).toBitVec
         hpc2 hsp2 hr122 hr142 hrax2 hbxN hr15N) fun st3 ⟨hm3, hpc3⟩ ↦ ?_

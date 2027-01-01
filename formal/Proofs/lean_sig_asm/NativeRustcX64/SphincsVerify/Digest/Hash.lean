@@ -74,7 +74,7 @@ variable [Host]
 /-- **`keccak256::hash` of the `H_msg` input.** -/
 theorem hash_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees)
     (hpre : r.Pre) {m : MachineData} (hA : r.AtHMsg m) :
-    Eventually (Host.step) (fun st ↦ st.pc = r.pc b30Offset ∧ Hashed r st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b30Offset ∧ Hashed r st.data)
       ⟨m, r.pc b29Offset⟩ := by
   obtain ⟨hF, hI, h14, hbx, hbp, hB⟩ := hA
   refine Run.frameCall r hp hpre b29_in_code (j' := b30Offset) b29_next run_b29 (by decide) rfl
@@ -99,7 +99,7 @@ theorem hash_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : C
 /-- **The alignment `b30`**: the loop's first turn. -/
 theorem align_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     {m : MachineData} (hH : Hashed r m) :
-    Eventually (Host.step) (fun st ↦ st.pc = r.pc b31Offset ∧ LoopInv r (hdigest r) 0 st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b31Offset ∧ LoopInv r (hdigest r) 0 st.data)
       ⟨m, r.pc b30Offset⟩ := by
   obtain ⟨hK, hbp, hbx, hD⟩ := hH
   refine Run.frameFall r hp hpre b30_in_code (j' := b31Offset) b30_next (by decide) run_b30

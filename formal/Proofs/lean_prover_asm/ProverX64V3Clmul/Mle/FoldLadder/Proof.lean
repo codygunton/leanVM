@@ -200,7 +200,7 @@ theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLad
       reg st.data .rsi = BitVec.ofNat 64 len → st.data.df = false → Kept m1.dmem st.data.dmem →
       SameOutside m1.dmem st.data.dmem (InRange buf (24 * len)) →
       BufAt st.data.dmem buf len cf → cf 0 = V →
-      Eventually (Host.step) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+      Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         FoldPost rt S σ c point buf cap len m0 st.data) st := by
     intro m1 st cf k01 s01 hpush hsp16 hsp24 hpc hrsp hrsi hdf k1 s1 hbuf hcf
     set d := st.data with hd

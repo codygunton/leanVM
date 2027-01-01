@@ -23,7 +23,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
 
 theorem known_init (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
     (hst : St m0 noWrites (frontV SL m0 0 0) entrySpill 8 m) :
-    Eventually (Host.step) (fun d ↦ d.pc = Host.addrOf (k + b2Offset) ∧
+    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b2Offset) ∧
       St m0 noWrites (frontV SL m0 0 0) knownHead 8 d.data) ⟨m, Host.addrOf (k + b1Offset)⟩ := by
   let rs := [(rspOf m0 + 8#64, 80), (stackArg m0 6, 24)]
   let env := envRo m0 m rs 0
@@ -90,8 +90,8 @@ theorem call_selector (h : Pre L rows bl Fm SL m0) (hee : EqSpec)
     (hr8 : (reg st.data .r8).toNat = (stackArg m0 8).toNat - p.variableCount)
     {R : MachineState → Prop}
     (cont : ∀ d, St m0 noWrites V D 8 d → NativeRustcVm.EWAt d.dmem (off (fb m0) j)
-      (eqAbove p (ptA m0)) → Eventually (Host.step) R ⟨d, next⟩) :
-    Eventually (Host.step) R st := by
+      (eqAbove p (ptA m0)) → Eventually (step1 Host.exe) R ⟨d, next⟩) :
+    Eventually (step1 Host.exe) R st := by
   have hF : F = 288 := rfl
   have hout : EWResultOk st.data eqEvalFnStack := by
     have hl := hs.slotArg h le_ee hj (by omega : j + 24 ≤ F)

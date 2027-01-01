@@ -520,7 +520,7 @@ section
 variable [Host] {t : Nat → MachineState} {M : Nat → Prop} {P : MachineState → Prop} {s : MachineState}
 
 /-- A run by steps that are not at masked code is a run. -/
-theorem eventually_of_off (h : Eventually (stepOff M) P s) : Eventually (Host.step) P s := by
+theorem eventually_of_off (h : Eventually (stepOff M) P s) : Eventually (step1 Host.exe) P s := by
   induction h with
   | done s h => exact .done s h
   | step s mid hs _ ih => exact .step s mid hs.2 ih
@@ -555,7 +555,7 @@ theorem back_any_libDf {ke pc : Nat} {f : Exec.Fault} (W : WayPlaced b.k ke)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (K : CallKnown b tb off x R M t σ program bl ⟨m, Kraken.label! cpuProveLabel⟩) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ := by
   obtain ⟨c1, c2, c3⟩ := W.exec
   obtain ⟨_, hkp⟩ := W.at_ 0 rfl
   obtain ⟨_, hkx⟩ := W.at_ 2 rfl
@@ -577,7 +577,7 @@ theorem back_any_libDf {ke pc : Nat} {f : Exec.Fault} (W : WayPlaced b.k ke)
   have hdrop : ∀ rt, FreeSpec rt b.rt.budget → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S := fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkq hf (by omega)
   have henv := envLookup_once hvar hget hge hs B.contracts h1 h3
   -- a run that fails
-  have fails {e : ExecError} (hf : RunFails x program e) : Eventually (Host.step) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ := by
+  have fails {e : ExecError} (hf : RunFails x program e) : Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ := by
     have once := once_tied_fault_closed (Block := Unit) hpl hps hkm c1 c2 c3 hs hld A.made hv hf B.contracts B.df henv h1 h2 h3 ⟨m, Kraken.label! cpuProveLabel⟩
     have hcpu := publish_fault hkp hkx A hs once hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)
     have hret := fault_from_call I hxo hpath hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1 hdrop hlib'.1 hρ Z hM hup hnew hfr A hld a9 hcpu
@@ -600,13 +600,13 @@ theorem back_any {ke pc : Nat} {f : Exec.Fault} (W : WayPlaced b.k ke)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (K : CallKnown b tb off x R M t σ program bl ⟨m, Kraken.label! cpuProveLabel⟩) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ :=
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨m, Kraken.label! cpuProveLabel⟩ st) ⟨m, Kraken.label! cpuProveLabel⟩ :=
   back_any_libDf W hpath hxo B.toDf hge h1 h2 h3 I hv hρ hx K
 
 /-- **From `start`'s return to `cpu::prove`'s call, or to Prove's return with an error**, of the placed code only what `prove_to_call_of` asks. -/
 private theorem call_of_started_placed {So ke : Nat} (W : WayPlaced b.k ke) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) {r : MachineState} (hr : StartReturned shimRepr b tb x r) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ st.pc = Kraken.label! cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st) r := by
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ st.pc = Kraken.label! cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st) r := by
   obtain ⟨_, hkd⟩ := W.back 1 rfl
   obtain ⟨_, hkh⟩ := W.back 2 rfl
   have b1 := B.build

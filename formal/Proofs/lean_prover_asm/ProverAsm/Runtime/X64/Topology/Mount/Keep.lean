@@ -242,7 +242,7 @@ theorem An.memchr (h : An M S σ0 R m0 0 σ w ex rg i T st.data) (hD : ∀ rt', 
       ((reg st'.data .rax = 0#64 ∧ Free T (UInt8.ofNat x) a T.length) ∨
         (reg st'.data .rax = 1#64 ∧ ∃ r, a + r < T.length ∧ reg st'.data .rdx = BitVec.ofNat 64 r ∧
           T[a + r]? = some (UInt8.ofNat x) ∧ Free T (UInt8.ofNat x) a (a + r))) →
-      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
+      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hcap := h.cap_lt
   have ht := h.txt hT
   have hn : (reg st.data .rdx).toNat = T.length - a := by rw [hdx, nlit (by omega)]

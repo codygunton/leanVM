@@ -65,13 +65,13 @@ theorem WarmStart.build (F : WarmStart rt S σ tb tlsOff prog img steps a T pool
     (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hmem : MemSpecs rt rt.budget)
     (hfb : rt.budget + 51608 ≤ Sd) (hfs : 51888 ≤ Sd) (hfd : 72464 + Sd + drainFrame + 8 ≤ S)
     (hfl : Sr + 72464 + 8 ≤ S) :
-    Eventually (Host.step) (fun cut ↦ FailStop cut ∨ (cut.pc = Host.addrOf (cd + 1856) ∧
+    Eventually (step1 Host.exe) (fun cut ↦ FailStop cut ∨ (cut.pc = Host.addrOf (cd + 1856) ∧
       (∃ σw, StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m cut.data) ∧
-      Eventually (Host.step) (fun joined ↦ FailStop joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
+      Eventually (step1 Host.exe) (fun joined ↦ FailStop joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
         KsAt joined.data.dmem (windowBase cut.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList ∧
-        Eventually (Host.step) (fun mid ↦ FailStop mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧
+        Eventually (step1 Host.exe) (fun mid ↦ FailStop mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧
           Exec2624 rt S a (stackQ cut.data) mid.data ∧
-          Eventually (Host.step) (fun stop ↦ stop.pc = Host.addrOf (cd + 2656) ∧
+          Eventually (step1 Host.exe) (fun stop ↦ stop.pc = Host.addrOf (cd + 2656) ∧
             BuildPostTabs rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m
               stop.data ∧ StackAt (stackQ cut.data) stop.data) mid)) joined)) cut))
       ⟨m, Host.addrOf (cd + 118)⟩ := by

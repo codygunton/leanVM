@@ -83,7 +83,7 @@ theorem counted_call (hcnt : CountedClosureTo Stp rt Sr) (hSc : countedClosureSt
       KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem → st1.data.df = false →
       CountedClosurePre rt Sc H σ pp ps pre suf (tp s) (ts s) fc (lastT rk s) st1.data)
     (hg : ∀ d2, gC [] [] [] (A.envAt k g st.data) d2 = g := by exact fun _ => rfl) :
-    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B
       (Held rt σ0 m0 F P { rk with vs := rk.vs ++ [(o, pre ++ fc :: suf)] } []) g' st2) st1 := by
   have hF := Held.leaf hC hA hA.p hstd (hbl _) hm (callOk2_within hok) hwo hun hrec
   have hrdi1 : reg st1.data .rdi = frB F m0 + BitVec.ofNat 64 o := (hm.regs .rdi _ hrdi).trans (hstd.ptr o)
@@ -344,7 +344,7 @@ theorem mem_counted (h : MemArgs S H σ0 pA pV fA tA vs tv m0) (hcnt : CountedCl
     (hw : (envWr oe op jV ++ addrWr (op + 24)).all (hasWord A Sy) = true) (hj : g jV = pV)
     (hfcH : HeightsAt st1.data.dmem (frB F m0 + BitVec.ofNat 64 oc) 1 H')
     (hg : ∀ d2, gC [] [] [] (A.envAt k g st.data) d2 = g := by exact fun _ => rfl) :
-    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B (Held rt σ0 m0 F (AddrG m0 pA)
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B (Held rt σ0 m0 F (AddrG m0 pA)
       { ts := [], cl := [], buf := false, hz := hz, fs := [(op, f0)],
         vs := vs0 ++ [(o, [f0, fA] ++ fc :: vs.toList)] } []) g' st2) st1 := by
   have hkm := keptMine_leaf hC hA hd hm (callOk2_within hok) hlo

@@ -178,7 +178,7 @@ private theorem openedRows (hp : Placed code k) (c : Ctx a s level ba b w alphas
     (ht : reg st.data .r12 = tA m) (hr : reg st.data .rbx = reg m .r9)
     (hp0 : reg st.data .rbp = reg m .r8) (hql : reg st.data .r14 = BitVec.ofNat 64 qs.size)
     (hfl : reg st.data .r15 = BitVec.ofNat 64 (2 ^ mu m)) :
-    Eventually (Host.step) (fun d ↦ d.pc = Host.addrOf (k + b12Offset) ∧
+    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b12Offset) ∧
       Opened a m d.data w folded qs rows t) st := by
   let env := argEnv m st.data 2256 24 [(pA m, 35344)]
   have g := c.geo
@@ -277,8 +277,8 @@ theorem openRows (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     (hrun : runF level b w alphas m s = (C3 (reg m .rsi).toNat (mu m) (laneFolds m) b w alphas folded qs).run t)
     (cont : ∀ d rows t', d.pc = Host.addrOf (k + b12Offset) → Opened a m d.data w folded qs rows t' →
       runF level b w alphas m s = (C4 (reg m .rsi).toNat (mu m) (laneFolds m) b w alphas folded qs rows).run t' →
-      Eventually (Host.step) (Goal a s level b w alphas m) d) :
-    Eventually (Host.step) (Goal a s level b w alphas m) st := by
+      Eventually (step1 Host.exe) (Goal a s level b w alphas m) d) :
+    Eventually (step1 Host.exe) (Goal a s level b w alphas m) st := by
   let ret := (Host.addrOf (k + b9Offset + b9.length)).toBitVec
   let env := argEnv m st.data 2256 24 [(pA m, 35344)] (fun _ ↦ 0) ret
   have g := c.geo

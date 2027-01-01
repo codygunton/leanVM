@@ -57,7 +57,7 @@ variable [Host] {k : Nat}
 theorem exit14 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
     (hA : At m0 224 NE k b14Offset (rsE m0) wr t14 (vv m0 s)
       (fun m ↦ OptEWAt m.dmem (oA m0) (resE m0)) st) :
-    Eventually (Host.step) (Goal m0) st := by
+    Eventually (step1 Host.exe) (Goal m0) st := by
   obtain ⟨d, pc⟩ := st
   obtain ⟨hpc, hB, hI⟩ := hA
   simp only at hpc hB hI
@@ -92,7 +92,7 @@ theorem none_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 /-- **`b12`**: `none` stored, to the epilogue. -/
 theorem fail12 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
     (hA : At m0 224 NE k b12Offset (rsE m0) wr t12 (vv m0 s) (fun _ ↦ resE m0 = none) st) :
-    Eventually (Host.step) (Goal m0) st :=
+    Eventually (step1 Host.exe) (Goal m0) st :=
   (jjump hp (lay h) b12_in_code (by simp [b12])
     (by exact hp.label NativeRustcVmX64.Vm.ProgramEvaluate.label_2_at) f_b12
     (vals' := vv m0 s) (I' := fun m ↦ OptEWAt m.dmem (oA m0) (resE m0))
@@ -103,7 +103,7 @@ theorem fail12 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
 /-- **`b13`**: `none` stored through the spilled `out`, to the epilogue. -/
 theorem fail13 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
     (hA : At m0 224 NE k b13Offset (rsE m0) wr t13 (vv m0 s) (fun _ ↦ resE m0 = none) st) :
-    Eventually (Host.step) (Goal m0) st :=
+    Eventually (step1 Host.exe) (Goal m0) st :=
   (jfall hp (lay h) b13_in_code (by simp [b13]) b13_next f_b13
     (vals' := vv m0 s) (I' := fun m ↦ OptEWAt m.dmem (oA m0) (resE m0))
     (fun _ _ _ _ ↦ by wl) rfl rfl rfl (fun _ _ ↦ al_ok) rfl
@@ -114,7 +114,7 @@ theorem fail13 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
 theorem done11 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
     (hA : At m0 224 NE k b11Offset (rsE m0) wr t10 (vv m0 s)
       (fun _ ↦ resE m0 = some (ewArg s.t0 s.t1 s.t2)) st) :
-    Eventually (Host.step) (Goal m0) st :=
+    Eventually (step1 Host.exe) (Goal m0) st :=
   (jjump hp (lay h) b11_in_code (by simp [b11])
     (by exact hp.label NativeRustcVmX64.Vm.ProgramEvaluate.label_2_at) f_b11
     (vals' := vv m0 s) (I' := fun m ↦ OptEWAt m.dmem (oA m0) (resE m0))

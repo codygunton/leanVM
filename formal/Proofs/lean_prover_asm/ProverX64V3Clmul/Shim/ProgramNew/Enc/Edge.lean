@@ -122,8 +122,8 @@ theorem walk_leaves (hr : r.Ok rt S) {A : Cut2} {P : (Nat → BitVec 64) → Mac
     {C : Leaf → Bool} (hall : lv.all (fun lf ↦ retOkB A lf && C lf) = true)
     {R : MachineState → Prop}
     (hleaf : ∀ lf, C lf = true → ∀ st', lf.Holds (A.envAt r.k g st.data) r.k st' →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have h := List.all_eq_true.mp hall
   refine At2.walk hr.1 hA hw (allOf_of_forall fun lf hl => stop_retOk ?_)
     (allOf_of_forall fun lf hl => hleaf lf ?_)

@@ -59,7 +59,7 @@ def completedEvents [Host] (fns : List (Kraken.Label × List Directive))
     ∀ σ plan prog (x : WalkState GPow) es stop bl tb b m r ks,
       walk plan stop x.2.2 x.1 x.2.1 = (.ok (b, m, r, ks) : Except ExecError (Bool × Mem GPow × Run × Array KeccakState)) →
       ∀ entry, WalkMem.WalkMemPre K rt S σ plan prog x es stop bl tb entry →
-        Eventually (Host.step) (fun st ↦ AllocationAbort st ∨
+        Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
           st.pc = retOf entry ∧ rspOf st.data = rspOf entry + 8#64 ∧
           WalkMem.WalkMemPost K rt S σ plan prog x es stop bl entry st.data)
           ⟨entry, Host.addrOf k⟩) ∧
@@ -74,7 +74,7 @@ def completedEvents [Host] (fns : List (Kraken.Label × List Directive))
           (c.es0 ++ es) bl) →
     Walk (execDriver c.plan).toInterp .first s (.ok (true, t)) →
     prep (execDriver c.plan) c.threads t (.ready p n v) →
-    Eventually (Host.step) (fun st ↦ AllocationAbort st ∨
+    Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
       ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n))
         p n es bl own σ tb ob st) entry) ∧
   (∀ (c : SegRun.Top.Ctx) (kw : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
@@ -95,7 +95,7 @@ def completedEvents [Host] (fns : List (Kraken.Label × List Directive))
        ClaimReadsHeld c st.data.dmem (QuietRo (site c P σ l st.data.dmem))
          (site c P σ l st.data.dmem).Still →
        ClaimRoom libcStack workerStack P.Sd (c.S + WalkMem.walkFrame) →
-       Eventually (Host.step) (joined c) st) ∧
+       Eventually (step1 Host.exe) (joined c) st) ∧
      (∀ I line Sd, ColdSite I c σ tls off line st.data.dmem →
        ColdHeld c σ tls line tb (bl ++ own) st.data.dmem →
        ClaimReadsHeld c st.data.dmem (Plain c σ tls line st.data.dmem)
@@ -105,9 +105,9 @@ def completedEvents [Host] (fns : List (Kraken.Label × List Directive))
          c.E.writes c.m0 q ∧ ¬ ProverX64V3Clmul.Hints.TableMem tb q ∧
          ¬ c.E.reads (c.virt st.data.dmem) q ∧ ¬ RoByte c q) →
        ClaimRoom libcStack workerStack Sd (c.S + WalkMem.walkFrame) →
-       Eventually (Host.step) (fun warm ↦ ColdStop warm ∨
+       Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨
          ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧
-           Eventually (Host.step) (joined (c.rebase σ1 pn)) warm) st)))
+           Eventually (step1 Host.exe) (joined (c.rebase σ1 pn)) warm) st)))
 
 /-! ## The clauses, with the calls that lack a fact -/
 
@@ -123,7 +123,7 @@ def WalkGap [Host] (rt : Runtime) (libcStack : Nat) (X : Stop → WalkState GPow
     ∀ σ plan prog (x : WalkState GPow) es stop bl tb b m r ks,
       walk plan stop x.2.2 x.1 x.2.1 = (.ok (b, m, r, ks) : Except ExecError (Bool × Mem GPow × Run × Array KeccakState)) →
       ∀ entry, WalkMem.WalkMemPre K rt S σ plan prog x es stop bl tb entry → X stop x →
-        Eventually (Host.step) (fun st ↦ AllocationAbort st ∨
+        Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
           st.pc = retOf entry ∧ rspOf st.data = rspOf entry + 8#64 ∧
           WalkMem.WalkMemPost K rt S σ plan prog x es stop bl entry st.data)
           ⟨entry, Host.addrOf k⟩
@@ -141,7 +141,7 @@ def LaunchGap [Host] (rt : Runtime) (libcStack : Nat) (tls : BitVec 64) (X : Seg
           (c.es0 ++ es) bl) →
     Walk (execDriver c.plan).toInterp .first s (.ok (true, t)) →
     prep (execDriver c.plan) c.threads t (.ready p n v) → X c s entry →
-    Eventually (Host.step) (fun st ↦ AllocationAbort st ∨
+    Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
       ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n))
         p n es bl own σ tb ob st) entry
 
@@ -170,7 +170,7 @@ def WarmGap [Host] (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitV
       ClaimReadsHeld c st.data.dmem (QuietRo (site c P σ l st.data.dmem))
         (site c P σ l st.data.dmem).Still →
       ClaimRoom libcStack workerStack P.Sd (c.S + WalkMem.walkFrame) → X c P.Sd st →
-      Eventually (Host.step) (Joined s t yp p n es ob gs c) st
+      Eventually (step1 Host.exe) (Joined s t yp p n es ob gs c) st
 
 /-- **The frozen third clause with no pool, for the calls with `X`.** `X` speaks of the call, the claims' stack and the line of the dispatcher's scratch. -/
 def ColdGap [Host] (rt : Runtime) (libcStack workerStack : Nat) (tls : BitVec 64) (off : Nat) (X : SegRun.Top.Ctx → Nat → BitVec 64 × Nat → Prop) : Prop :=
@@ -184,9 +184,9 @@ def ColdGap [Host] (rt : Runtime) (libcStack workerStack : Nat) (tls : BitVec 64
         c.E.writes c.m0 q ∧ ¬ ProverX64V3Clmul.Hints.TableMem tb q ∧
         ¬ c.E.reads (c.virt st.data.dmem) q ∧ ¬ RoByte c q) →
       ClaimRoom libcStack workerStack Sd (c.S + WalkMem.walkFrame) → X c Sd line →
-      Eventually (Host.step) (fun warm ↦ ColdStop warm ∨
+      Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨
         ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧
-          Eventually (Host.step) (Joined s t yp p n es ob gs (c.rebase σ1 pn)) warm) st
+          Eventually (step1 Host.exe) (Joined s t yp p n es ob gs (c.rebase σ1 pn)) warm) st
 
 /-- **Both arms of the frozen third clause, for the calls with `X`.** -/
 def DispatchGap [Host] (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) (X : SegRun.Top.Ctx → Nat → Prop) : Prop :=
@@ -264,7 +264,7 @@ theorem launch_of (hG : Given fns rt libcStack workerStack tls cell off) (h_extr
     · exact h
   -- from the loop's head on, the two arms are one
   have key : ∀ {es : List Emit} {bl : List Region} {σ : RtState} {tb : Option GPowHdr} {st : MachineState}, Head c s es bl σ tb st →
-      Eventually (Host.step) (fun st ↦ AllocationAbort st ∨ ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st) st :=
+      Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨ ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st) st :=
     fun h ↦ (Serial.pass_ready J W hz hw hpr ⟨_, _, _, _, h⟩).bind fun st1 h1 ↦ by
       rcases h1 with h1 | ⟨es', bl, own, σ, tb, hR, hP⟩
       · exact .done _ (.inl h1)

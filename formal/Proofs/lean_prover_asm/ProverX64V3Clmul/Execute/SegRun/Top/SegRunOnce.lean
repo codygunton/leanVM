@@ -57,7 +57,7 @@ def OnceRunsAt [Host] (F : ProverAsm.Model.Execute.Plan → WalkState GPow → P
   ∀ (R H : BitVec 64 → Prop) (e : Ctx), e.K = fixedKit R rowsHeld → e.KSreads = R → e.KSentries = KE R → e.rt = rt → e.S = S →
     Placed ProverX64V3Clmul.Execute.SegmentsRun.code e.k → F e.plan e.x0 → OnceEntry I cell off σs ms H e →
     ∃ G : Ctx → Prop, (∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c ∧ ReadsOff c) ∧
-      Eventually (Host.step) (fun st' ↦ (∃ c, G c ∧ AtRet c st') ∨ Stp st') ⟨e.m0, Host.addrOf e.k⟩
+      Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G c ∧ AtRet c st') ∨ Stp st') ⟨e.m0, Host.addrOf e.k⟩
 
 /-- **`OnceRunsAt` for the calls whose kit satisfies `A`**, with the reads `R`. -/
 def OnceRunsFor [Host] (A : MemWalkKit → Prop) (F : ProverAsm.Model.Execute.Plan → WalkState GPow → Prop) (I : WalkState GPow → Prop) (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat)
@@ -65,7 +65,7 @@ def OnceRunsFor [Host] (A : MemWalkKit → Prop) (F : ProverAsm.Model.Execute.Pl
   ∀ (R H : BitVec 64 → Prop) (e : Ctx), A e.K → e.K.reads = R → e.KSreads = R → e.KSentries = KE R → e.rt = rt → e.S = S →
     Placed ProverX64V3Clmul.Execute.SegmentsRun.code e.k → F e.plan e.x0 → OnceEntry I cell off σs ms H e →
     ∃ G : Ctx → Prop, (∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c ∧ ReadsOff c) ∧
-      Eventually (Host.step) (fun st' ↦ (∃ c, G c ∧ AtRet c st') ∨ Stp st') ⟨e.m0, Host.addrOf e.k⟩
+      Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G c ∧ AtRet c st') ∨ Stp st') ⟨e.m0, Host.addrOf e.k⟩
 
 /-- **`OnceRunsAt` for the calls whose kit satisfies `A`, with the reads `R`**, and with the fact `Y` of the epilogue's memory, the result's place and the steps' `Vec`. -/
 def OnceRunsAnd [Host] (Y : DataMem → BitVec 64 → BitVec 64 → Prop) (A : MemWalkKit → Prop) (F : ProverAsm.Model.Execute.Plan → WalkState GPow → Prop) (I : WalkState GPow → Prop) (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat)
@@ -73,7 +73,7 @@ def OnceRunsAnd [Host] (Y : DataMem → BitVec 64 → BitVec 64 → Prop) (A : M
   ∀ (R H : BitVec 64 → Prop) (e : Ctx), A e.K → e.K.reads = R → e.KSreads = R → e.KSentries = KE R → e.rt = rt → e.S = S →
     Placed ProverX64V3Clmul.Execute.SegmentsRun.code e.k → F e.plan e.x0 → OnceEntry I cell off σs ms H e →
     ∃ G : Ctx → Prop, (∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c ∧ ReadsOff c) ∧
-      Eventually (Host.step) (fun st' ↦ (∃ c, G c ∧ AtRet c st' ∧ Y st'.data.dmem c.res c.la) ∨ Stp st') ⟨e.m0, Host.addrOf e.k⟩
+      Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G c ∧ AtRet c st' ∧ Y st'.data.dmem c.res c.la) ∨ Stp st') ⟨e.m0, Host.addrOf e.k⟩
 
 /-- **The runs of `segments::run` from such calls**, to the epilogue in a context that starts with the ready state, or to a stop. `I`: the
 bounds of the model's state that each pass keeps; `KE`: the workers' kit's entries. -/
@@ -82,7 +82,7 @@ def OnceRuns [Host] (I : WalkState GPow → Prop) (Stp : MachineState → Prop) 
   ∀ (R H : BitVec 64 → Prop) (e : Ctx), e.K = fixedKit R rowsHeld → e.KSreads = R → e.KSentries = KE R → e.rt = rt → e.S = S →
     Placed ProverX64V3Clmul.Execute.SegmentsRun.code e.k → OnceEntry I cell off σs ms H e →
     ∃ G : Ctx → Prop, (∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c ∧ ReadsOff c) ∧
-      Eventually (Host.step) (fun st' ↦ (∃ c, G c ∧ AtRet c st') ∨ Stp st') ⟨e.m0, Host.addrOf e.k⟩
+      Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G c ∧ AtRet c st') ∨ Stp st') ⟨e.m0, Host.addrOf e.k⟩
 
 end
 

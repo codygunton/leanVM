@@ -45,7 +45,7 @@ def LateCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → 
     PacketAt rt S σb tb tlsOff x pi a hold (traceBlocks stop.data.dmem (proveBuildLoc.trace m)) m cut T pool wp sc w stop.data ∧
     RetainedAt σ M m σb tb tlsOff T pool wp sc stop.data ∧
     LateFacts rt S m σb tb T pool wp sc w.q.toList stop.data ∧
-    Eventually (Host.step) (fun ret ↦ AllocationStop ret ∨
+    Eventually (step1 Host.exe) (fun ret ↦ AllocationStop ret ∨
       (ret.pc = Host.addrOf (k + 2658) ∧ ∃ σd,
         PacketAt rt S σd tb tlsOff x pi a hold [] m cut T pool wp sc w ret.data ∧
         (ProgramPowersAt σd ret.data.dmem ∧ TablesBuilt ret.data.dmem) ∧
@@ -57,8 +57,8 @@ def LateCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → 
 def LateCutsOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
   BuildStopOf Ep rt k tb tlsOff m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧
-    Eventually (Host.step) (fun joined ↦ BuildStopOf Ep rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
-      Eventually (Host.step) (fun stop ↦ BuildStopOf Ep rt k tb tlsOff m stop ∨
+    Eventually (step1 Host.exe) (fun joined ↦ BuildStopOf Ep rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
+      Eventually (step1 Host.exe) (fun stop ↦ BuildStopOf Ep rt k tb tlsOff m stop ∨
         (stop.pc = Host.addrOf (k + 2656) ∧ LateCut rt S k σ M tb tlsOff x pi hold a m cut.data stop)) joined)) cut)
 
 /-- **`LateCutsOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
@@ -118,7 +118,7 @@ theorem prove_execution_late_on [CallShape] (K : RunCode cd) (L : BuildRunLink) 
     ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
       (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
-      Eventually (Host.step) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         (LateFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st := by
   obtain ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun⟩ := prove_execution_retained_on K L E B hv hX A h hb
   refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun.mono fun st hx ↦ ?_⟩
@@ -138,7 +138,7 @@ theorem prove_execution_late (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs
     ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
       (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
-      Eventually (Host.step) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         (LateFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st :=
   prove_execution_late_on K L E B hv hX A h hb
 

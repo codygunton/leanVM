@@ -376,7 +376,7 @@ theorem AtT.callS {Stp : MachineState → Prop} {P' : (Nat → BitVec 64) → Ma
     (hm : Match (A.envAt k g st.data) S st1.data) (hok : callT A lim t S = true) {l : Label} {r : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l r)) (hi : t.e.B.i = r) {Pc : MachineData → Prop}
     {Qc : MachineData → MachineData → Prop}
-    (hspec : ∀ m, Pc m → Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
     Qc m st.data) ∨ Stp st)
       ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data)
     (hQ : ∀ st2 : MachineState, Qc st1.data st2.data → ∃ W : BitVec 64 → Prop, SameOutside st1.data.dmem st2.data.dmem W
@@ -394,7 +394,7 @@ theorem AtT.callS {Stp : MachineState → Prop} {P' : (Nat → BitVec 64) → Ma
       (∀ q ∈ t.nb, (q.1.eval (t.e.B.envAt k (gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) st2.data)
           st2.data)).toNat < q.2) ∧
       P' (gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 ↦ (∃ g', (∃ d2, g' = gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) d2) ∧
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', (∃ d2, g' = gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) d2) ∧
         AtT k m0 t.e.B P' g' st2) ∨
       Stp st2) st1 :=
   call_leafS hpc hspec hPc (fun st2 h1 h2 hq ↦
@@ -425,7 +425,7 @@ theorem AtT.call {P' : (Nat → BitVec 64) → MachineData → Prop} (hA : AtT k
       (∀ q ∈ t.nb, (q.1.eval (t.e.B.envAt k (gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) st2.data)
           st2.data)).toNat < q.2) ∧
       P' (gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 ↦ ∃ g', (∃ d2, g' = gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) d2) ∧
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', (∃ d2, g' = gC (σB t.e S) t.e.res t.e.resM (A.envAt k g st.data) d2) ∧
         AtT k m0 t.e.B P' g' st2) st1 :=
   (hA.callS (Stp := fun _ ↦ False) hm hok hpc hi (fun m hm ↦ (hspec m hm).mono fun _ h ↦ .inl h) hPc hQ).mono fun _ h ↦
       h.resolve_right id
@@ -516,8 +516,8 @@ theorem AtT.walk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List Nat}
     (hpc : st1.pc = Host.addrOf (k + i))
     (hm : Match (A.envAt k g st.data) S st1.data) {R : MachineState → Prop}
     (cont : ∀ lf, chk lf = true → LeafIs A lim stp tgt lf → ∀ st', lf.Holds (A.envAt k g st.data) k st' →
-    Eventually (Host.step) R st') :
-    Eventually (Host.step) R st1 := by
+    Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st1 := by
   unfold walkT at hw
   split at hw
   swap

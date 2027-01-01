@@ -186,7 +186,7 @@ structure Called (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (h0 : VecHdr
 theorem head_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0) (hcalloc : CallocSpec rt S)
     {n : Nat} {σ : RtState} {hv : VecHdr} {ps : List (BitVec 64)} {st : MachineState}
     (H : Head k rt S σ0 h0 len0 m0 n σ hv ps st) :
-    Eventually (Host.step) (Called k rt S σ0 h0 len0 m0 n hv ps) st := by
+    Eventually (step1 Host.exe) (Called k rt S σ0 h0 len0 m0 n hv ps) st := by
   have hwf := headEnv_wf (k := k) h (d := st.data) (H.c.locals h)
   have hm0 : Match (headEnv k m0 st.data) headS st.data :=
     match_ofMachine ⟨rfl, trivial⟩
@@ -301,7 +301,7 @@ theorem zero_eval {env : Env} :
 theorem post_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0)
     (hgrow : GrowOneAbortFor cellGrowOneSym 8 8 rt S) {st : MachineState}
     (C : Called k rt S σ0 h0 len0 m0 n hv ps st) :
-    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
       ∃ σ hv' ps', Store k rt S σ0 h0 len0 m0 n σ hv' ps' st') st := by
   have hwf := postEnv_wf (k := k) h (d := st.data) C.kept
   have hm0 : Match (postEnv k m0 st.data) postS st.data :=
@@ -412,7 +412,7 @@ theorem post_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0)
 again. -/
 theorem store_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0) {st : MachineState}
     (St : Store k rt S σ0 h0 len0 m0 n σ hv ps st) :
-    Eventually (Host.step) (fun st' ↦ Done rt S σ0 h0 len0 m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Done rt S σ0 h0 len0 m0 st' ∨
       ∃ σ hv ps, Head k rt S σ0 h0 len0 m0 (n + 1) σ hv ps st') st := by
   have c := St.c
   have hT := h.T'
@@ -543,7 +543,7 @@ theorem loop (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0) (hcalloc : C
     (hgrow : GrowOneAbortFor cellGrowOneSym 8 8 rt S) :
     ∀ fuel n σ hv ps st, Head k rt S σ0 h0 len0 m0 n σ hv ps st →
       (reg m0 .rsi).toNat / 65536 + 1 ≤ len0 + n + fuel →
-      Eventually (Host.step) (fun st ↦ Done rt S σ0 h0 len0 m0 st ∨ AllocAbort st) st := by
+      Eventually (step1 Host.exe) (fun st ↦ Done rt S σ0 h0 len0 m0 st ∨ AllocAbort st) st := by
   intro fuel
   induction fuel with
   | zero =>

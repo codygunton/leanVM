@@ -126,8 +126,8 @@ theorem callBlock (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo 
       NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (ChgS m0 hi 0 0) →
       PcOk (wenv m0 st.data (Host.addrOf (k + j + b.length)).toBitVec) (.call l)
         (Host.addrOf (k + j + b.length)) st1 →
-      Eventually (Host.step) R st1) :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st1) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hwf, hm⟩ := h.envW g (ret := (Host.addrOf (k + j + b.length)).toBitVec)
   refine exec_at (infix_of hin hne hp) hx hwf (fun _ _ ↦ rfl) hpc hm fun st1 hm1 hpc1 ↦ ?_
   simp only [CallOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq] at hok
@@ -149,7 +149,7 @@ theorem callBlock (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo 
 theorem exit25 (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b25Offset))
     (hf : Frame m0 128 slots 40 st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ reg st'.data .rax = reg st.data .rax ∧
       st'.data.dmem = st.data.dmem ∧ Saved m0 st'.data) st := by
   have hwf := frame_wf (m0 := m0) (d := st.data) (F := 128) (rest := []) (vars := fun _ ↦ 0)
@@ -166,7 +166,7 @@ theorem exit25 (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m
 /-- **The failure path** at `label_13`: `0`, returned. -/
 theorem fail (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
     {st : MachineState} (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b24Offset)) :
-    Eventually (Host.step) (Done a m0 none) st := by
+    Eventually (step1 Host.exe) (Done a m0 none) st := by
   obtain ⟨hwf, hm⟩ := h.env g (ret := 0)
   refine exec_at (infix_of b24_in_code (by simp [b24]) hp) exit_b24 hwf nofun hpc hm
     fun st' hm' hpc' ↦ ?_
@@ -190,8 +190,8 @@ theorem branchAt (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a
     (hok : OkAl st.data ok) {R : Option (Unit × TState)} (hnone : ok = false → R = none)
     (cont : ∀ st', ok = true → At m0 st'.data → st'.data.dmem = st.data.dmem →
       (∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp], reg st'.data r = reg st.data r) →
-      st'.pc = Host.addrOf (k + j + b.length) → Eventually (Host.step) (Done a m0 R) st') :
-    Eventually (Host.step) (Done a m0 R) st := by
+      st'.pc = Host.addrOf (k + j + b.length) → Eventually (step1 Host.exe) (Done a m0 R) st') :
+    Eventually (step1 Host.exe) (Done a m0 R) st := by
   obtain ⟨hwf, hm⟩ := h.env g (ret := 0)
   refine exec_at (infix_of hin hne hp) hx hwf nofun hpc hm fun st' hm' hpc' ↦ ?_
   obtain ⟨h', hd, hkr⟩ := h.block g hm' hk
@@ -218,8 +218,8 @@ theorem branch (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m
     (hok : OkAl st.data ok) {R : Option (Unit × TState)} (hnone : ok = false → R = none)
     (cont : ∀ st', ok = true → At m0 st'.data → st'.data.dmem = st.data.dmem →
       (∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp], reg st'.data r = reg st.data r) →
-      st'.pc = Host.addrOf (k + j + b.length) → Eventually (Host.step) (Done a m0 R) st') :
-    Eventually (Host.step) (Done a m0 R) st :=
+      st'.pc = Host.addrOf (k + j + b.length) → Eventually (step1 Host.exe) (Done a m0 R) st') :
+    Eventually (step1 Host.exe) (Done a m0 R) st :=
   branchAt hp g hin hne (exit_test b hb).1 (exit_test b hb).2 h hpc hok hnone cont
 
 end

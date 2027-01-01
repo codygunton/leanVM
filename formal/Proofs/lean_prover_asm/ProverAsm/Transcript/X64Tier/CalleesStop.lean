@@ -37,7 +37,7 @@ theorem grind_stop_of_runtime {kg kd kn kc kr kf : Nat}
     {σ : RtState} {T : Nat} {p wp : BitVec 64} {sc} {sponge} {proof} {openings} {h} {m0}
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off)
     (hpre : GrindPre rt Sg tb cell σ T p wp sc sponge proof openings h m0) :
-    Eventually (Host.step) (fun s =>
+    Eventually (step1 Host.exe) (fun s =>
       Grind.Ret ⟨⟨rt, Sg, σ, sponge, proof, openings, h, m0⟩, tb, cell, T, p, wp, sc⟩ s ∨
       Grind.ReserveStopAtG ⟨⟨rt, Sg, σ, sponge, proof, openings, h, m0⟩, tb, cell, T, p, wp, sc⟩ kg kr kf s)
       ⟨m0, Host.addrOf kg⟩ := by

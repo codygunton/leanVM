@@ -142,7 +142,7 @@ theorem region_of {c : Cut2} {g : Nat → BitVec 64} {d : MachineData} {r j n : 
 theorem aN_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {j : Nat} (hj : j < 18) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (aN j) (fun g d => AFacts rt σ0 m0 (rA j cbP) [] g d ∧ True) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 (aNM j)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (aNM j)
       (fun g d => AMal rt σ0 m0 (rA j cbP) [] 105 (nameLen j) g d ∧ True) g' st') st := by
   have hS : 2064 ≤ S := by omega
   have hc := chkN_ok j hj
@@ -178,7 +178,7 @@ of `aNB j`. -/
 theorem aNM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {j : Nat} (hj : j < 18)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (aNM j) (fun g d => AMal rt σ0 m0 (rA j cbP) [] 105 (nameLen j) g d ∧ True) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (aNB j)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (aNB j)
       (fun g d => AFacts rt σ0 m0 (rA j cbP) [(g 105, nameLen j)] g d ∧ True) g' st') st := by
   have hc := chkNM_ok j hj
   unfold chkNM at hc
@@ -213,7 +213,7 @@ theorem aNM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
 theorem aNB_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {j : Nat} (hj : j < 18) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (aNB j) (fun g d => AFacts rt σ0 m0 (rA j cbP) [(g 105, nameLen j)] g d ∧ True) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 (aNC j) (fun g d =>
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (aNC j) (fun g d =>
       AFacts rt σ0 m0 (rA j cbP) [(g 105, nameLen j)] g d ∧ BytesAt d.dmem (g 105) (nameBytes j)) g' st') st := by
   have hS : 2064 ≤ S := by omega
   have hc := chkNB_ok j hj
@@ -272,7 +272,7 @@ theorem aNC_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (aNC j) (fun g d =>
       AFacts rt σ0 m0 (rA j cbP) [(g 105, nameLen j)] g d ∧ BytesAt d.dmem (g 105) (nameBytes j)) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 (nxt j)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (nxt j)
       (fun g d => AFacts rt σ0 m0 (rA (j + 1) cbP) [] g d ∧ True) g' st') st := by
   have hc := chkNC_ok j hj
   unfold chkNC at hc
@@ -336,7 +336,7 @@ theorem names_from (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 20
     (hcpy : MemcpySpec rt Sm) (hSm : Sm + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) :
     ∀ n j, 18 - j = n → j < 18 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtT k S σ0 m0 (aN j) (fun g d => AFacts rt σ0 m0 (rA j cbP) [] g d ∧ True) g st →
-      Eventually (Host.step) (fun st' => Stp st' ∨
+      Eventually (step1 Host.exe) (fun st' => Stp st' ∨
         ∃ g', AtT k S σ0 m0 (aF1 0) (fun g d => AFacts rt σ0 m0 (rA 18 cbP) [] g d ∧ True) g' st') st
   | 0, j, hn, hj, _, _, _ => absurd hn (by omega)
   | n + 1, j, hn, hj, g, st, hA => by

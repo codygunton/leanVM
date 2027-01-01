@@ -77,7 +77,7 @@ theorem fromBEnd (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpe
     (hSx : concatFormsStack Sx 0 + 2064 ≤ S) (hpair : PairTo Stp rt Sq) (hSq : Sq + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g st) :
-    Eventually (Host.step) (Done Stp rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 m0) st := by
   have hS : 2064 ≤ S := by omega
   refine Eventually.bind (phaseC (Stp := Stp) hp hmal hset hSr hkf hSk' hpre hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
@@ -102,7 +102,7 @@ cells written), in a state with `TablesPreI`, the run reaches phase B's exit `bE
 def PhaseBRest (Stp : MachineState → Prop) (k : Nat) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ0 m0 (g : Nat → BitVec 64) (st : MachineState), TablesPreI rt S σ0 m0 →
     AtT k S σ0 m0 (kH 0) (FS rt σ0 m0 (rBK 0) [] [(120, 32)] (fun _ => True) 12) g st →
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g' st') st
 
 /-- **Phases A and B**: from `tables`' entry, in a state with `TablesPreI`, the run reaches phase B's exit `bEnd` or a
@@ -115,7 +115,7 @@ theorem toBEnd (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec
     (hSo : keccakLimbStack So + 2064 ≤ S) (hprod : ProdTo Stp rt Sp) (hSp : Sp + 2064 ≤ S) (hmem : MemoryTo Stp rt Sy)
     (hSy : memoryStack Sy 1 + 2064 ≤ S) (hvc : ValueColumnSpec Sv) (hSv : Sv + 2064 ≤ S) (hfree : FreeSpec rt Sr)
     (hB : PhaseBRest Stp k rt S) (hpre : TablesPreI rt S σ0 m0) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => Stp st ∨ ∃ g, AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g st) ⟨m0, Host.addrOf k⟩ := by
   have hS : 2064 ≤ S := by omega
   refine Eventually.bind (phaseA hp hmal hSr hcpy hSr hfmt hSf hhint hSh hpre) fun st h => ?_

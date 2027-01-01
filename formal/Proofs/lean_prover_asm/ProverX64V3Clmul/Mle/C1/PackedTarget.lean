@@ -28,7 +28,7 @@ def C102Packed [Host] : Prop :=
     Placed MultilinearFillEqDoubling.code k → half = 4 * B → q < B → NoWrap O (48 * half) →
     st.pc = Host.addrOf (k + 64) →
     ProverX64V3Clmul.Mle.FillDbl.BlockInv old rk O half B q d0 st.data →
-    Eventually (Host.step) (fun s =>
+    Eventually (step1 Host.exe) (fun s =>
       (if q + 1 < B then s.pc = Host.addrOf (k + 64) else s.pc = Host.addrOf (k + 160)) ∧
       ProverX64V3Clmul.Mle.FillDbl.BlockInv old rk O half B (q + 1) d0 s.data ∧
       ∀ j : Fin 4, let i := 4 * q + j.val

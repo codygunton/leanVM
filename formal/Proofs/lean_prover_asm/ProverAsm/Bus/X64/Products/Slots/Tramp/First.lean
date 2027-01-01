@@ -143,7 +143,7 @@ theorem first_b9 (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks
     (hok : OutsOk y tasks W val out outs Q) (hT : MemOk (3 * tc.m3) S σ m dT) {st : MachineState}
     (h : FirstAt tc S y val out c m dT st) (hpc : st.pc = Host.addrOf (k + tc.o 9))
     (hlt : c.start + 1 < c.stop) :
-    Eventually (Host.step) (LoopAt tc k S y val out c m dT (c.start + 1)) st := by
+    Eventually (step1 Host.exe) (LoopAt tc k S y val out c m dT (c.start + 1)) st := by
   obtain ⟨hwf, hm⟩ := h.match hx hok hT
   refine exec_at (blk_at hp (i := 9) (by decide)) tc.r9 hwf (fun _ h ↦ by cases h) hpc hm
     fun st1 hm1 hpc1 ↦ .done _ ?_
@@ -174,7 +174,7 @@ theorem first_b6 (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks
     (hok : OutsOk y tasks W val out outs Q) (hT : MemOk (3 * tc.m3) S σ m dT) {st : MachineState}
     (h : FirstAt tc S y val out c m dT st) (hpc : st.pc = Host.addrOf (k + tc.o 6))
     (heq : c.start + 1 = c.stop) :
-    Eventually (Host.step) (EpiAt tc k S y val out c m dT) st := by
+    Eventually (step1 Host.exe) (EpiAt tc k S y val out c m dT) st := by
   obtain ⟨hwf, hm⟩ := h.match hx hok hT
   refine exec_at (blk_at hp (i := 6) (by decide)) tc.r6 hwf (fun _ h ↦ by cases h) hpc hm
     fun st1 hm1 hpc1 ↦ .done _ ?_

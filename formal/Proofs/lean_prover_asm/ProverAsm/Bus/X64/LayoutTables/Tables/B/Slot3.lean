@@ -32,7 +32,7 @@ theorem slot3_step (hp : Placed code k) {Sv Sr Sf Sp Sm Sd : Nat} (hvc : ValueCo
     (hprod : ProdTo Stp rt Sp) (hSp : Sp + 2064 ≤ S) (hmem : MemoryTo Stp rt Sm) (hSm : memoryStack Sm 1 + 2064 ≤ S)
     (hdrop : DropFormsSpec rt Sd) (hSd : Sd + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 (slotH 3) (GFacts rt σ0 m0 12 (rBQ 3) []) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 vM
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 vM
         (FM rt σ0 m0 (rBK 0) [] [] 120 32 (fun _ => True) 12) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨rsp, rdi, rsi, rdx, ok, cv, a0, b0, un⟩ := sH3_ok

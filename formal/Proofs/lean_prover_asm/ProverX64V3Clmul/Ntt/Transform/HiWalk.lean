@@ -103,7 +103,7 @@ theorem inl_enter [Host] {k : Nat} (hk : NativeRustcX64.Placed AdditiveNttF64Tra
     {B e : BitVec 64} (hnw : NoWrap B 632) (hm : Mapped st.data.dmem B 632) (hpc : st.pc = Host.addrOf (k + 1356))
     (hsp : rspOf st.data = B + 8#64) (he : WordAt st.data.dmem (B + BitVec.ofNat 64 176) 8 e.toNat)
     (h14 : 0 < (reg st.data .r14).toNat) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 1362) ∧ s.data.dmem = st.data.dmem ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1362) ∧ s.data.dmem = st.data.dmem ∧
       rspOf s.data = B + 8#64 ∧ s.data.df = st.data.df ∧ reg s.data .rbx = e ∧ reg s.data .r15 = BitVec.ofNat 64 0 ∧
       ∀ r ∈ [Reg64.rbp, .r12, .r13, .r14], reg s.data r = reg st.data r) st := by
   have hwf : (Env.ofMachine st.data [(B, 632)]).WF :=

@@ -278,7 +278,7 @@ theorem XHead.tabOff (h : AppendCallPre rt S Sw Sd C m) (r : XHead rt S C m dS �
 `free`'s contract `FreeSpec` at the call's stack, the pinned code, placed at `K0`, frees `dst` and the tasks (each unless its capacity
 is `0`) and reaches `.LBB507_105` (`AtXDropped`). -/
 theorem append_xdrop (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) (hfree : FreeSpec rt S) {st : MachineState}
-    (hs : AtXCleared K0 rt S C m st) : Eventually (Host.step) (AtXDropped K0 rt S C m) st := by
+    (hs : AtXCleared K0 rt S C m st) : Eventually (step1 Host.exe) (AtXDropped K0 rt S C m) st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, d95, hfew, r, hk, hm, hx⟩ := hs
   have hx' := hx
   obtain ⟨⟨hpc, hrsp, hdf, hrbx, hk2, hs2, -⟩, hr14⟩ := hx'

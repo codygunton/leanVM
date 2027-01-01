@@ -99,7 +99,7 @@ theorem eo_topo (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {tb : BitVec 
     (hRd : ∀ m : MachineData, Kept st.data.dmem m.dmem →
       SameOutside st.data.dmem m.dmem (fun q ↦ eoK.Stk (eoCtx rt c X) q ∨ q = X.it) →
       rspOf m = (eoCtx rt c X).base + 8#64 → Rd σc m) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ σ1 T d1,
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ σ1 T d1,
       TopoHead eoK (eoCtx rt c X) σc line G st.data σ1 T d1 ∧
       (AtInlU eoK k (eoCtx rt c (withT X T)) eoRs d1 st' ∨
         AtPoolU eoK eoRs k (eoCtx rt c (withT X T)) 259 ((hs.length + 1023) / 1024) d1 st')) st := by

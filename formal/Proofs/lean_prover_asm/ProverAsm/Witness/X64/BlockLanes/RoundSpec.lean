@@ -98,7 +98,7 @@ theorem blRound_tail (hp : Placed code k) {m d3 : MachineData} {st u : BitVec 64
     (hk3 : Kept m.dmem d3.dmem) (hhead : BHeadOk d3 st u U 0)
     (hU3 : ∀ j < 12800, WordBytes d3.dmem (u + BitVec.ofNat 64 (8 * j)) (U j).toBitVec)
     (h14 : reg d3 .r14 = reg m .r12) (h13 : reg d3 .r13 = st) (hdf3 : d3.df = false) :
-    Eventually (Host.step) (fun s7 ↦ s7.pc = Host.addrOf (k + bRoundEnd) ∧
+    Eventually (step1 Host.exe) (fun s7 ↦ s7.pc = Host.addrOf (k + bRoundEnd) ∧
       reg s7.data .r14 = reg m .r12 ∧
       (∀ r, r ∉ bChiRegs → r ∉ iotaRegs → reg s7.data r = reg d3 r) ∧ s7.data.df = false ∧
       BufIs s7.data.dmem u 12800 U ∧
@@ -183,7 +183,7 @@ theorem blRound_tail (hp : Placed code k) {m d3 : MachineData} {st u : BitVec 64
 /-- **To `linear`'s return**: from a round's start, `u` becomes the linear map of the state. -/
 theorem blRound_head (hp : Placed code k) (hlin : LinearSpec) {m : MachineData} {st u : BitVec 64}
     (h : BRoundIn m st u) :
-    Eventually (Host.step) (fun s2 ↦ s2.pc = Host.addrOf (k + bCallRet) ∧
+    Eventually (step1 Host.exe) (fun s2 ↦ s2.pc = Host.addrOf (k + bCallRet) ∧
       BAfterLinear m s2.data st u) ⟨m, Host.addrOf (k + 460)⟩ := by
   obtain ⟨hF, hBle, hBm, hu, h13, hstM, hstNw, huM, huNw, hap, hFB, hlt, hdf⟩ := h
   -- The frame `f`, the stack below it.

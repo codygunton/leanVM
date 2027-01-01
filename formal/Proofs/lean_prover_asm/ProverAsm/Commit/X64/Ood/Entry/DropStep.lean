@@ -114,7 +114,7 @@ theorem drop_quiet_live (hp : Placed code k) (hdrop : DropTraceSpecNoStop rt Sd)
     (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
     (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
     (hlive : ∀ b ∈ traceBlocks m.dmem (frameAt m 536), b ∈ σ.live) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σ',
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σ',
       Quiet (lendRt rt (traceBlocks m.dmem (frameAt m 536))) S (lend σ (traceBlocks m.dmem (frameAt m 536))) [] noVec m
         σ' st.data ∧
       rt.Inv σ' st.data.dmem ∧ st.data.df = false ∧ (∀ r, calleeSaved r = true → reg st.data r = reg m r) ∧
@@ -248,7 +248,7 @@ theorem drop_quiet (hp : Placed code k) (hdrop : DropTraceSpecNoStop rt Sd) (hSd
     (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
     (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
     (hlive : ∀ b ∈ traceBlocks m.dmem (frameAt m 536), b ∈ σ.live) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σ',
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σ',
       Quiet (lendRt rt (traceBlocks m.dmem (frameAt m 536))) S (lend σ (traceBlocks m.dmem (frameAt m 536))) [] noVec m
         σ' st.data ∧
       rt.Inv σ' st.data.dmem ∧ st.data.df = false ∧ ∀ r, calleeSaved r = true → reg st.data r = reg m r)

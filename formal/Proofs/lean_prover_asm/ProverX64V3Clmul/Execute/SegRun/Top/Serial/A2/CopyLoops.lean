@@ -137,9 +137,9 @@ theorem ao_cond [Kraken.Labels] {E : Env} {c : Bool} (hN : E.vars 224 = BitVec.o
 theorem ao_step (hX : X.Ok) (C : Cp X b sp N v xb) (hs : Str X sp N) (hi : i < N) (hA : X.At ao xb (CpQ b v i (AoP b
     sp w i)) g st)
     (kN : i + 1 < N → ∀ g' st', X.At ao xb (CpQ b v (i + 1) (AoP b sp w (i + 1))) g' st' →
-      Eventually (Host.step) R st')
-    (kB : i + 1 = N → ∀ g' st', X.At bj xb (CpQ b v N (BjP b w)) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st')
+    (kB : i + 1 = N → ∀ g' st', X.At bj xb (CpQ b v N (BjP b w)) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hgs, -, -, -, hw, G⟩ := hA.p
   have hN : g 224 = BitVec.ofNat 64 N := (hgs 224 rfl).trans hs.cnt
   have hcopy := fun {st' : MachineState} (hm : Match (ao.envAt X.c.k g st.data) wAo.S0 st'.data) ↦
@@ -159,9 +159,9 @@ theorem ao_step (hX : X.Ok) (C : Cp X b sp N v xb) (hs : Str X sp N) (hi : i < N
 
 /-- **The cursors one at a time** (1244 to 1251). -/
 theorem ao_walk (hX : X.Ok) (C : Cp X b sp N v xb) (hs : Str X sp N)
-    (kB : ∀ g' st', X.At bj xb (CpQ b v N (BjP b w)) g' st' → Eventually (Host.step) R st') :
+    (kB : ∀ g' st', X.At bj xb (CpQ b v N (BjP b w)) g' st' → Eventually (step1 Host.exe) R st') :
     ∀ (u i : Nat) (g : Nat → BitVec 64) (st : MachineState), i + (u + 1) = N →
-      X.At ao xb (CpQ b v i (AoP b sp w i)) g st → Eventually (Host.step) R st := by
+      X.At ao xb (CpQ b v i (AoP b sp w i)) g st → Eventually (step1 Host.exe) R st := by
   intro u
   induction u with
   | zero => exact fun i g st hi hA ↦ ao_step hX C hs (by omega) hA (fun h ↦ absurd h (by omega)) fun _ ↦ kB
@@ -187,9 +187,9 @@ theorem aq_step (hX : X.Ok) (C : Cp X b sp N v xb) (hs : Str X sp N) (hi : i + 4
     rest 4 N ≤ N)
     (hnx : i + 4 ≠ N - rest 4 N → i + 8 ≤ N) (hA : X.At aq xb (CpQ b v i (AqP b sp w N i)) g st)
     (kN : i + 4 ≠ N - rest 4 N → ∀ g' st', X.At aq xb (CpQ b v (i + 4) (AqP b sp w N (i + 4))) g' st' →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (kL : i + 4 = N - rest 4 N → ∀ g' st', X.At ao xb (CpQ b v (i + 4) (AoP b sp w (i + 4))) g' st' →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have h64 : N - rest 4 N < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.sub_le _ _) (C.n64 hX)
   obtain ⟨hgs, -, -, -, hw, h234, G⟩ := hA.p
   have hsp : g 223 = sp := (hgs 223 rfl).trans hs.ptr
@@ -212,12 +212,12 @@ theorem aq_step (hX : X.Ok) (C : Cp X b sp N v xb) (hs : Str X sp N) (hi : i + 4
 
 /-- **The cursors from 1226 to 1251.** -/
 theorem aq_walk (hX : X.Ok) (C : Cp X b sp N v xb) (hs : Str X sp N)
-    (kB : ∀ g' st', X.At bj xb (CpQ b v N (BjP b w)) g' st' → Eventually (Host.step) R st') :
+    (kB : ∀ g' st', X.At bj xb (CpQ b v N (BjP b w)) g' st' → Eventually (step1 Host.exe) R st') :
     ∀ (u i : Nat) (g : Nat → BitVec 64) (st : MachineState), i + 4 * (u + 1) = N - rest 4 N →
-      X.At aq xb (CpQ b v i (AqP b sp w N i)) g st → Eventually (Host.step) R st := by
+      X.At aq xb (CpQ b v i (AqP b sp w N i)) g st → Eventually (step1 Host.exe) R st := by
   have hr := rest4_spec C.pos
   have last : ∀ i, i + 4 = N - rest 4 N → ∀ g' st', X.At ao xb (CpQ b v (i + 4) (AoP b sp w (i + 4))) g' st' →
-      Eventually (Host.step) R st' := fun i hi g' st' hA ↦
+      Eventually (step1 Host.exe) R st' := fun i hi g' st' hA ↦
     ao_walk hX C hs kB (N - (i + 4) - 1) (i + 4) g' st' (by omega) hA
   intro u
   induction u with

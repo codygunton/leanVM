@@ -95,7 +95,7 @@ theorem rq_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
     {ℓ pp : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) rq (Pq rt σ S m0 rq (PRQ L ℓ m0 sizes xs A cur B e c pp)) g st
         (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) lp (Pq rt σ S m0 lp (PLP L (ℓ - 1) m0 sizes xs A
         (cur.filter (qP sizes cur pp)) (keySort sizes (cur.filter fun x => !qP sizes cur pp x) ++ B) e c))
         g st (rtRel σ.own)) ∨

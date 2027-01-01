@@ -30,8 +30,8 @@ attribute [local instance high] instLabelsOfHost
 /-- **A call through `l`'s GOT slot that meets the precondition `P` at the callee's entry**, and returns with `Q`. -/
 def CallAt (l : Label) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
   ∃ (k : Nat) (m a : MachineData), Host.prog[k]? = some (gotCall l) ∧ SlotBound m l ∧ StackOk m 8 ∧
-    Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) ∧ P a ∧
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ Q a st.data)
+    step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) ∧ P a ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ Q a st.data)
       ⟨m, Host.addrOf k⟩
 
 /-- The state before a call: the arguments in RDI, RSI and RDX. -/
@@ -71,7 +71,7 @@ theorem call_at {l : Label} {P : MachineData → Prop} {Q : MachineData → Mach
   have hs : StackOk (mArg rdi rsi rdx) 8 := ProverX64V3Clmul.Runtime.StackOk.mono hr.1 (by decide)
   have he := edge_callData hd hslot hs
   have h := got_call hspec hd hslot hs
-  have ha : Host.step ⟨mArg rdi rsi rdx, Host.addrOf k⟩ (fun st ↦ st.data = callData (mArg rdi rsi rdx) (Host.addrOf (k + 1)).toBitVec) :=
+  have ha : step1 Host.exe ⟨mArg rdi rsi rdx, Host.addrOf k⟩ (fun st ↦ st.data = callData (mArg rdi rsi rdx) (Host.addrOf (k + 1)).toBitVec) :=
     (got_enter hd hslot hs _).2 rfl
   exact ⟨k, _, _, hd, hslot, hs, ha, hP k _ he, h.2 _ ha (hP k _ he)⟩
 
@@ -232,7 +232,7 @@ theorem log10_call : CallAt "log10" (fun a => StackOk a 64 ∧ 0 < a.zmms.zmm0.t
   have hslot : SlotBound mLog "log10" := (hr.2.2.2.2.1.1 "log10" (by decide)).1
   have hs : StackOk mLog 8 := ProverX64V3Clmul.Runtime.StackOk.mono hr.1 (by decide)
   have hc := (edge_callData hd hslot hs).rtPre hr
-  have ha : Host.step ⟨mLog, Host.addrOf k⟩ (fun st ↦ st.data = callData mLog (Host.addrOf (k + 1)).toBitVec) :=
+  have ha : step1 Host.exe ⟨mLog, Host.addrOf k⟩ (fun st ↦ st.data = callData mLog (Host.addrOf (k + 1)).toBitVec) :=
     (got_enter hd hslot hs _).2 rfl
   have hz : (callData mLog (Host.addrOf (k + 1)).toBitVec).zmms.zmm0 = 1#512 := by
     rw [show (callData mLog (Host.addrOf (k + 1)).toBitVec).zmms = logZ from callData_zmms _ _ _]; rfl

@@ -108,7 +108,7 @@ theorem combined (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
     (h : LayerCarry m a tr first claim committed inputs 12 d)
     (hfirst : first.point.size = inst.size - 4 + 1)
     (hmod : run s inst values m = (keccakOpen (reg m .rsi).toNat inst first claim committed inputs).run tr) :
-    Eventually (Host.step) (Goal a s inst values m) ⟨d, Host.addrOf (k + b41Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s inst values m) ⟨d, Host.addrOf (k + b41Offset)⟩ := by
   let E := frontEnv m d (argRest m) (Host.addrOf (k + (b41Offset + b41.length))).toBitVec
   have hwf : E.WF := frontWfArgs hpre h.frame
   have hm : Match E argsS d := frontMatchArgs h.frame

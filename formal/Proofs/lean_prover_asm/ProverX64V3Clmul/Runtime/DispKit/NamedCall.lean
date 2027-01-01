@@ -22,7 +22,7 @@ open NativeRustcX64
 
 /-- **From `st`, with at most one call named.** `Call`: the callee's entry. `Back s e g`: the return `e` of the call at `s`, with the data `g`. `Stp`: the stops inside the call. `X o`: the end; `o` is the named call; `none`: no call is named. -/
 def NamedCall [Host] {γ : Type} (Call Stp : MachineState → Prop) (Back : MachineState → MachineState → γ → Prop) (X : Option (MachineState × MachineState × γ) → MachineState → Prop) (st : MachineState) : Prop :=
-  Eventually (Host.step) (fun s ↦ X none s ∨ Call s ∧ Eventually (Host.step) (fun e ↦ Stp e ∨ ∃ g, Back s e g ∧ Eventually (Host.step) (X (some (s, e, g))) e) s) st
+  Eventually (step1 Host.exe) (fun s ↦ X none s ∨ Call s ∧ Eventually (step1 Host.exe) (fun e ↦ Stp e ∨ ∃ g, Back s e g ∧ Eventually (step1 Host.exe) (X (some (s, e, g))) e) s) st
 
 end
 
@@ -32,13 +32,13 @@ variable [Host] {γ γ' : Type} {Call Call' Stp P Q : MachineState → Prop} {Ba
   {X' : Option (MachineState × MachineState × γ') → MachineState → Prop} {st : MachineState}
 
 /-- With no call named. -/
-theorem NamedCall.none (h : Eventually (Host.step) (X Option.none) st) : NamedCall Call Stp Back X st := h.mono fun _ ↦ .inl
+theorem NamedCall.none (h : Eventually (step1 Host.exe) (X Option.none) st) : NamedCall Call Stp Back X st := h.mono fun _ ↦ .inl
 
 /-- Steps before it. -/
-theorem NamedCall.pre (h : Eventually (Host.step) P st) (hP : ∀ s, P s → NamedCall Call Stp Back X s) : NamedCall Call Stp Back X st := h.bind hP
+theorem NamedCall.pre (h : Eventually (step1 Host.exe) P st) (hP : ∀ s, P s → NamedCall Call Stp Back X s) : NamedCall Call Stp Back X st := h.bind hP
 
 /-- **Steps after it.** -/
-theorem NamedCall.bind (h : NamedCall Call Stp Back X st) (h0 : ∀ s, X Option.none s → NamedCall Call Stp Back Y s) (h1 : ∀ c s, X (some c) s → Eventually (Host.step) (Y (some c)) s) : NamedCall Call Stp Back Y st :=
+theorem NamedCall.bind (h : NamedCall Call Stp Back X st) (h0 : ∀ s, X Option.none s → NamedCall Call Stp Back Y s) (h1 : ∀ c s, X (some c) s → Eventually (step1 Host.exe) (Y (some c)) s) : NamedCall Call Stp Back Y st :=
   Eventually.bind h fun s hs ↦ hs.elim (h0 s) fun ⟨hc, h⟩ ↦ .done _ (.inr ⟨hc, h.mono fun _ he ↦ he.imp_right fun ⟨g, hb, hx⟩ ↦ ⟨g, hb, hx.bind (h1 _)⟩⟩)
 
 /-- Other facts of the call and of the end. -/
@@ -51,7 +51,7 @@ theorem NamedCall.map (h : NamedCall Call Stp Back X st) (h0 : ∀ s, X Option.n
 theorem NamedCall.mono (h : NamedCall Call Stp Back X st) (hX : ∀ o s, X o s → Y o s) : NamedCall Call Stp Back Y st := h.map (hX _) (fun _ h ↦ h) fun _ _ g hb ↦ ⟨g, hb, hX _⟩
 
 /-- **What each run comes to, with the call forgotten.** -/
-theorem NamedCall.eventually (h : NamedCall Call Stp Back X st) (h0 : ∀ s, X Option.none s → Q s) (hS : ∀ s, Stp s → Q s) (hX : ∀ s e g q, Back s e g → X (some (s, e, g)) q → Q q) : Eventually (Host.step) Q st :=
+theorem NamedCall.eventually (h : NamedCall Call Stp Back X st) (h0 : ∀ s, X Option.none s → Q s) (hS : ∀ s, Stp s → Q s) (hX : ∀ s e g q, Back s e g → X (some (s, e, g)) q → Q q) : Eventually (step1 Host.exe) Q st :=
   Eventually.bind h fun s hs ↦ hs.elim (fun h ↦ .done _ (h0 s h)) fun ⟨_, h⟩ ↦ h.bind fun e he ↦ he.elim (fun h ↦ .done _ (hS e h)) fun ⟨g, hb, hx⟩ ↦ hx.mono fun q ↦ hX s e g q hb
 
 end

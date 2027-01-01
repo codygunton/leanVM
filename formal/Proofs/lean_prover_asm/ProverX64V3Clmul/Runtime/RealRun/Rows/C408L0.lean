@@ -37,7 +37,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims; look for a premise that hides in it (an existence, a disjunction):
 
-- claim Eventually (step1 exe) (fun entry => entry.pc = label! rowsLabel ∧ reg entry.data rdi = frameAt m 256 ∧ Eventually (step1 exe) (fun st => AtStop st ∨ st.pc = addrOf (k + 3293) ∧ rspOf st.data = rspOf m ∧ RowsPost rt  …
+- claim Eventually (_root_.step1 exe) (fun entry => entry.pc = label! rowsLabel ∧ reg entry.data rdi = frameAt m 256 ∧ Eventually (_root_.step1 exe) (fun st => AtStop st ∨ st.pc = addrOf (k + 3293) ∧ rspOf st.data = rspOf m ∧ RowsPost rt  …
 
 `RtPre rt (S + 8) σ m`: the row takes `S + 8 = libStackW2`. `UsizeAt`/`UsizeAt#2`: the frame words at 664 and 560 are the pointer and the length of the stack; the check is that they are mapped, and `KsAt` that the scalars at the pointer are mapped.
 -/

@@ -264,7 +264,7 @@ theorem copy_outR (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hcpy : Memcpy
 /-- **The copy out**: from `c306` to the tile's end (`c30`) with the whole tile in the output. -/
 theorem copy_out {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec rt x.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g st (rtRel x.Rel)) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel)) st :=
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel)) st :=
   (copy_outR (C := X64.Conf.all) hp hx hcpy.toCallR hA ⟨fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩).monoR
     fun _ ⟨g', h, _⟩ ↦ ⟨g', h⟩
 

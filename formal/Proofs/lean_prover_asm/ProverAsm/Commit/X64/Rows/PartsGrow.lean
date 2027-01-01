@@ -45,7 +45,7 @@ theorem tl_step (hp : Placed code k) (hres : ReserveSpecFor pcsReserveSym 48 8 t
     (hW : ArmPre rt S σ0 N n ps xs w m0)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) tl (AtTl rt σ0 m0 N deep n ps cap i parts r) g st
       (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => (∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) psh
+    Eventually (step1 Host.exe) (fun st' => (∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) psh
         (AtPsh rt σ0 m0 N deep n ps cap i parts r) g st' (rtRel σ0.own)) ∨
       (∃ cap g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) rsv (AtRsv rt σ0 m0 N deep n ps cap i parts r) g st'
         (rtRel σ0.own)) ∨ AtStop st') st := by
@@ -157,7 +157,7 @@ sym_walk wRsv := run code jtQ cutsQ rsv.i rsv.S
 theorem rsv_step (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n ps xs w m0)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) rsv (AtRsv rt σ0 m0 N deep n ps cap i parts r) g st
       (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) psh
+    Eventually (step1 Host.exe) (fun st' => ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) psh
         (AtPsh rt σ0 m0 N deep n ps cap i parts r) g st' (rtRel σ0.own)) st := by
   have hC := hW.ctx hS
   have hc : Std1 rsv = true := by decide +kernel
@@ -189,7 +189,7 @@ def AllParts (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineDat
 theorem hd_run (hp : Placed code k) (hres : ReserveSpecFor pcsReserveSym 48 8 true rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : ArmPre rt S σ0 N n ps xs w m0) (hls : N - deep < 64) : ∀ f cap i parts g st, ps.length ≤ i + f →
       At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) hd (AtHd rt σ0 m0 N deep n ps cap i parts) g st (rtRel σ0.own) →
-      Eventually (Host.step) (fun st' => AtStop st' ∨ AllParts k rt S σ0 m0 N deep n ps st') st
+      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ AllParts k rt S σ0 m0 N deep n ps st') st
   | 0, cap, i, parts, g, st, hf, hA => by
     have := hA.p.2.1.lt
     omega
@@ -198,7 +198,7 @@ theorem hd_run (hp : Placed code k) (hres : ReserveSpecFor pcsReserveSym 48 8 tr
     -- the store of a part, and the runs after it
     have hpsh : ∀ cap r g st, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) psh
         (AtPsh rt σ0 m0 N deep n ps cap i parts r) g st (rtRel σ0.own) →
-        Eventually (Host.step) (fun st' => AtStop st' ∨ AllParts k rt S σ0 m0 N deep n ps st') st :=
+        Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ AllParts k rt S σ0 m0 N deep n ps st') st :=
       fun cap r g st h => by
         have h0 := h.p.run.pos
         refine (psh_step hp hS hW h).bind fun st1 h1 => ?_
@@ -207,7 +207,7 @@ theorem hd_run (hp : Placed code k) (hres : ReserveSpecFor pcsReserveSym 48 8 tr
         · exact hd_run hp hres hSr hW hls f cap (i + r) parts g st1 (by omega) h1
     have htl : ∀ r g st, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) tl
         (AtTl rt σ0 m0 N deep n ps cap i parts r) g st (rtRel σ0.own) →
-        Eventually (Host.step) (fun st' => AtStop st' ∨ AllParts k rt S σ0 m0 N deep n ps st') st :=
+        Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ AllParts k rt S σ0 m0 N deep n ps st') st :=
       fun r g st h => by
         refine (tl_step hp hres hSr hW h).bind fun st1 h1 => ?_
         rcases h1 with ⟨g, h1⟩ | ⟨cap, g, h1⟩ | h1
@@ -224,10 +224,10 @@ theorem hd_run (hp : Placed code k) (hres : ReserveSpecFor pcsReserveSym 48 8 tr
 theorem parts_run (hp : Placed code k) (hmal : MallocSpec rt Sr)
     (hres : ReserveSpecFor pcsReserveSym 48 8 true rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : ArmPre rt S σ0 N n ps xs w m0) (hls : N - deep < 64) (h : Filled1 k rt S σ0 m0 N deep n ps st) :
-    Eventually (Host.step) (fun st' => AtStop st' ∨ AllParts k rt S σ0 m0 N deep n ps st') st := by
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ AllParts k rt S σ0 m0 N deep n ps st') st := by
   have hS : 608 ≤ S := by omega
   have hpv : ∀ st, Pv' k rt S σ0 m0 N deep n ps st →
-      Eventually (Host.step) (fun st' => AtStop st' ∨ AllParts k rt S σ0 m0 N deep n ps st') st := fun st h => by
+      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ AllParts k rt S σ0 m0 N deep n ps st') st := fun st h => by
     refine (pv_step hp hS hW h).bind fun st1 h1 => ?_
     rcases h1 with h1 | ⟨r, g, h1⟩
     · exact .done _ (.inl h1)
@@ -261,7 +261,7 @@ def JobReady (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineDat
 /-- **The job's words**: directives 1368 to 1386. -/
 theorem dn_step (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n ps xs w m0)
     (h : AllParts k rt S σ0 m0 N deep n ps st) :
-    Eventually (Host.step) (JobReady k rt S σ0 m0 N deep n ps) st := by
+    Eventually (step1 Host.exe) (JobReady k rt S σ0 m0 N deep n ps) st := by
   obtain ⟨cap, parts, g, hA⟩ := h
   have hC := hW.ctx hS
   have hc : Std1 dn = true := by decide +kernel

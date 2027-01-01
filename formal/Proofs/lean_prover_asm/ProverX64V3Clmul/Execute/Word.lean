@@ -277,7 +277,7 @@ theorem ret_done {F : Nat} {rest : List (BitVec 64 × Nat)} {ro : List Nat} {m :
 /-- **In the table**: the cell's word. -/
 theorem word_in (hp : Placed code k) {pg : BitVec 64} {m : MachineData} (h : WordPre pg m)
     (hin : pageOf m < (reg m .rdx).toNat) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ WordPost pg m st.data)
       ⟨m, Host.addrOf (k + 0)⟩ := by
   have P := h.page hin
@@ -344,7 +344,7 @@ theorem word_in (hp : Placed code k) {pg : BitVec 64} {m : MachineData} (h : Wor
 /-- **Past the table**: zero. -/
 theorem word_out (hp : Placed code k) {pg : BitVec 64} {m : MachineData} (h : WordPre pg m)
     (hout : ¬ pageOf m < (reg m .rdx).toNat) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ WordPost pg m st.data)
       ⟨m, Host.addrOf (k + 0)⟩ := by
   let env : Env := { frameEnv m m 0 [(reg m .rdi, 24), (addrOf unwrittenConst, 24)] with

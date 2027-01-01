@@ -48,7 +48,7 @@ theorem step_bcast128 {dst : AvxDst .W256} {src : AvxRegOrMem .W128}
     (hk : [Kraken.Directive.instr (.avx .W64 .W256 (.vbroadcasti128 dst src))].IsInfixAt Host.prog k) (hwf : env.WFRo)
     (hm : Match env S m) {a b : Sym} (hr : S.readV src = some [a, b])
     (hw : S.writeV dst [a, b, a, b] = some S') :
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env S' st.data)
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env S' st.data)
       ⟨m, Host.addrOf k⟩ := by
   refine Eventually.step1 (Host.eventually_of_interpE (env := env) hk ?_)
   simp only [Directive.interp, Instr.interp, AvxOperation.interp]
@@ -92,7 +92,7 @@ theorem c940_step (hp : Placed code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hA : At2 k m0 8 Out H c940 P g st rel) (h87 : g 87 = addrOf ".LCPI325_0")
     (hP : ∀ st' : MachineState, Match (c940.envAt k g st.data) S941 st'.data → P' g st'.data) :
-    Eventually (Host.step) (fun st' => At2 k m0 8 Out H c941 P' g st' rel) st := by
+    Eventually (step1 Host.exe) (fun st' => At2 k m0 8 Out H c941 P' g st' rel) st := by
   rcases st with ⟨d, pc⟩
   have e : pc = Host.addrOf (k + 940) := hA.pc
   subst e

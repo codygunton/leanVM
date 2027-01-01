@@ -160,7 +160,7 @@ theorem back23 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 m0) (hS : 
     (hM : Mid rt S σ0 R m0 σ L st.data) (hpc : st.pc = Host.addrOf (k + 23))
     (h0 : reg st.data .rax = 0 → L.Perm (old m0))
     (h1 : reg st.data .rax ≠ 0 → L.Perm (wordsBlk (reg st.data .rax) (reg m0 .rcx).toNat)) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine wstep (Ws := [(reg m0 .rdi, 24)]) (Rs := rds) (j := 0) hp w23 (env_wf he hS hM.body) hpc
     (by decide +kernel) rfl ⟨rfl, rfl, rfl, rfl, trivial⟩ ⟨hM.fr.rsp, hM.rbx.trans (BitVec.add_zero _).symm, trivial⟩
     ⟨rfl, rfl, trivial⟩ (slots_known hM.body.at_) trivial trivial [(1, 0, 24)] (by decide +kernel)
@@ -187,7 +187,7 @@ theorem back33 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 m0) (hS : 
     (hM : Mid rt S σ0 R m0 σ L st.data) (hpc : st.pc = Host.addrOf (k + 33))
     (h0 : reg st.data .rax = 0 → L.Perm (old m0))
     (h1 : reg st.data .rax ≠ 0 → L.Perm (wordsBlk (reg st.data .rax) (reg m0 .rcx).toNat)) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine wstep (Ws := [(reg m0 .rdi, 24)]) (Rs := rds) (j := 0) hp w33 (env_wf he hS hM.body) hpc
     (by decide +kernel) rfl ⟨rfl, rfl, rfl, rfl, trivial⟩ ⟨hM.fr.rsp, hM.rbx.trans (BitVec.add_zero _).symm, trivial⟩
     ⟨rfl, rfl, trivial⟩ (slots_known hM.body.at_) trivial trivial [(1, 0, 24)] (by decide +kernel)
@@ -228,7 +228,7 @@ theorem mid_call (he : Ent rt S σ0 m0) (hS : 32 + S0 ≤ S) {m1 m2 : MachineDat
 /-- **`malloc`'s call**: there is no old block. -/
 theorem at30 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (he : Ent rt S σ0 m0) (hS : 32 + S0 ≤ S)
     (hR : σ0.live.Perm (old m0 ++ R)) (h0 : old m0 = []) (hM : Mid rt S σ0 R m0 σ [] st.data)
-    (hpc : st.pc = Host.addrOf (k + 30)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 30)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 32 ≤ S := by omega
   have hn := he.pos
   refine wstep (Ws := [(reg m0 .rdi, 24)]) (Rs := rds) (j := 33) hp w30 (env_wf he hS' hM.body) hpc
@@ -259,7 +259,7 @@ theorem at30 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (he :
 theorem at17 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hrea : ReallocSpec rt S0) (he : Ent rt S σ0 m0)
     (hS : 32 + S0 ≤ S) (hR : σ0.live.Perm (old m0 ++ R)) (hM : Mid rt S σ0 R m0 σ (old m0) st.data)
     (hsi : reg st.data .rsi = reg m0 .rsi) (hdx : reg st.data .rdx = reg m0 .rdx)
-    (hpc : st.pc = Host.addrOf (k + 17)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 17)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 32 ≤ S := by omega
   have hn := he.pos
   refine wstep (Ws := [(reg m0 .rdi, 24)]) (Rs := rds) (j := 23) hp w17 (env_wf he hS' hM.body) hpc
@@ -329,7 +329,7 @@ theorem size_big [Kraken.Labels] {env : Env} {x y s n : Sym} (hs : (n.eval env).
 
 /-- **The entry**: the size's check. -/
 theorem at0 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hrea : ReallocSpec rt S0) (he : Ent rt S σ0 m0)
-    (hS : 32 + S0 ≤ S) : Eventually (Host.step) (Goal rt S σ0 m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    (hS : 32 + S0 ≤ S) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 32 ≤ S := by omega
   obtain ⟨R, hR⟩ := he.ok.2.1
   have hB0 : Body rt σ0 (old m0) (Wr S m0) R m0 σ0 (old m0) m0 := Body.start he.pre hR

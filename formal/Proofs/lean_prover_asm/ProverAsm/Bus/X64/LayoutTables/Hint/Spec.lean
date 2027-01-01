@@ -90,7 +90,7 @@ theorem inner_pre (h : ColumnsHintPre p q m) (hsp : rspOf d1 = fb 48 m)
 /-- **To the call's return.** -/
 theorem call_step {ki : Nat} (hp : Placed code k)
     (hpi : Placed ProverX64V3Clmul.Verifier.KeccakColumnsClosure2SizeHint2.code ki) (h : ColumnsHintPre p q m) :
-    Eventually (Host.step) (fun st => ∃ g, At2 k m 48 (OutS 72 48 m) NoH c1 (PO m) g st)
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m 48 (OutS 72 48 m) NoH c1 (PO m) g st)
       ⟨m, Host.addrOf k⟩ := by
   have hG := geoO h
   have h1 := hG.stack.1
@@ -188,7 +188,7 @@ theorem call_step {ki : Nat} (hp : Placed code k)
 /-- **To the return.** -/
 theorem ret_step (hp : Placed code k) (h : ColumnsHintPre p q m) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m 48 (OutS 72 48 m) NoH c1 (PO m) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ColumnsHintPost m st.data) st := by
   have hG := geoO h
   obtain ⟨⟨g18, g19, g20⟩, hdf, hsame⟩ := hA.p

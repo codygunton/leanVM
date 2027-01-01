@@ -39,29 +39,29 @@ def zeroedWrapperRequestAt : Prop :=
     -- `Witness::prove`: the pads
     (NativeRustcX64.Placed ProverX64V3Clmul.KeccakGkr.WitnessProve.code k → ∀ st : MachineState, Frame st.data 0 →
       (st.pc = Host.addrOf (k + 1945) →
-        Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 1953) ∨ RequestAt k 1965 8 st.data st') st) ∧
-      (st.pc = Host.addrOf (k + 1954) → Eventually (Host.step) (RequestAt k 1965 8 st.data) st)) ∧
+        Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 1953) ∨ RequestAt k 1965 8 st.data st') st) ∧
+      (st.pc = Host.addrOf (k + 1954) → Eventually (step1 Host.exe) (RequestAt k 1965 8 st.data) st)) ∧
     (NativeRustcX64.Placed ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code k →
       -- the WHIR prover: `vec![0; 1 << n]`, from the three places that set R13
       (∀ st : MachineState, Frame st.data 1920 →
-        (st.pc = Host.addrOf (k + 4863) → Eventually (Host.step) (fun st' ↦
+        (st.pc = Host.addrOf (k + 4863) → Eventually (step1 Host.exe) (fun st' ↦
           st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1150" ∨ st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1340" ∨
             RequestAt k 4888 1 st.data st') st) ∧
-        (st.pc = Host.addrOf (k + 7035) → Eventually (Host.step) (fun st' ↦
+        (st.pc = Host.addrOf (k + 7035) → Eventually (step1 Host.exe) (fun st' ↦
           st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1340" ∨ RequestAt k 4888 1 st.data st' ∨ st'.pc = Host.addrOf (k + 7037)) st) ∧
-        (st.pc = Host.addrOf (k + 7525) → Eventually (Host.step) (fun st' ↦
+        (st.pc = Host.addrOf (k + 7525) → Eventually (step1 Host.exe) (fun st' ↦
           st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1340" ∨ RequestAt k 4888 1 st.data st') st)) ∧
       -- the same call, by the fourth way, from the function's entry
       (∀ {rt : Runtime} {S : Nat} {σ₀ : RtState}, StandardSpec rt S → ∀ {t : Nat → MachineState}, Trace t → ∀ {i : Nat},
         (t i).pc = Kraken.label! ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.entryLabel → WhirEntry rt S σ₀ (t i).data →
         ∃ p, i ≤ p ∧ (t p).pc = Host.addrOf (k + 10) ∧ ∀ {n : Nat} {σ : RtState}, WhirRun rt S k (t i).data t p σ₀ n σ → (t n).pc = Host.addrOf (k + 4636) →
           2 ≤ (reg (t n).data .r10).toNat →
-          Eventually (Host.step) (fun st' ↦
+          Eventually (step1 Host.exe) (fun st' ↦
             st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1521" ∨ st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_741" ∨ AtStop st' ∨
             st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1312" ∨ st'.pc = Kraken.label! rustAllocLabel ∨
             st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1340" ∨ ∃ m' : MachineData, RequestAt k 4888 1 m' st') (t n)) ∧
       -- the WHIR prover: `vec![0; len]`
-      (∀ st : MachineState, Frame st.data 464 → st.pc = Host.addrOf (k + 5111) → Eventually (Host.step) (fun st' ↦
+      (∀ st : MachineState, Frame st.data 464 → st.pc = Host.addrOf (k + 5111) → Eventually (step1 Host.exe) (fun st' ↦
           st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1429" ∨ st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_874" ∨
             RequestAt k 5120 1 st.data st') st))
 

@@ -95,7 +95,7 @@ theorem runCalls_pool {W : BitVec 64 → Prop} {tp : Bool} {μ : ChainKind} {md 
   clear hc hw
   refine CanIn.mono ?_ fun _ _ (h : ∃ q, C ++ [⟨m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q] <+ _ ∧ _) ↦ ⟨m, (List.sublist_append_left _ _).trans h.choose_spec.1, ⟨p1.base, hown⟩, h⟩
   -- from a state after which each run comes to the first call's return
-  have back : ∀ {D : List MachineState} {a : MachineState}, Eventually (Host.step) (fun r ↦ (r.pc = retOf m ∧ rspOf r.data = rspOf m + 8#64 ∧
+  have back : ∀ {D : List MachineState} {a : MachineState}, Eventually (step1 Host.exe) (fun r ↦ (r.pc = retOf m ∧ rspOf r.data = rspOf m + 8#64 ∧
       ExecuteOncePost ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) b.rt (S + segRunFrame + frameSize) σ0 (Hm m0.dmem) program true m r.data ∧ PoolOf W r.data.dmem) ∨ G r) a →
       CanIn μ a0 D a (fun L ↦ RunReturnedIn namedLeg (WayStopOf md Et Ep b tb off) (MidPoolOf W PagesOf kp b.rt tb off b.S (b.S - 1024) b.σ₀ σ0 b.m0 m0 (Hm m0.dmem) x program bl0 x.rho (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) Block b tb off S k ke (Hm m0.dmem) x program y es bl0 σ0 m0 m L (D ++ [a])) := fun {D a} h ↦ by
     refine .next h fun r he k0 k1 ↦ ?_

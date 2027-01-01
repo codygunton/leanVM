@@ -73,7 +73,7 @@ variable [Host] {k : Nat}
 /-- **A block between vector registers** runs to its end and changes them only. -/
 theorem vec_block {code : List Directive} (hp : NativeRustcX64.Placed code k) {i : Nat} :
     ∀ {n : Nat} (_ : vecBlock code i n = true) {st : MachineState} (_ : st.pc = Host.addrOf (k + i)),
-      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + (i + n)) ∧
+      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + (i + n)) ∧
         ∃ z, st'.data = { st.data with zmms := z }) st := by
   intro n
   induction n with
@@ -105,7 +105,7 @@ theorem affinity_run (hp : NativeRustcX64.Placed code k) {st : MachineState}
     (h18 : Rd st.data.dmem (Kraken.label! ".LCPI584_18").toBitVec 1)
     (h9 : Rd st.data.dmem (Kraken.label! ".LCPI584_9").toBitVec 32)
     (hal : (Kraken.label! ".LCPI584_9").toBitVec.toNat % 32 = 0) (hpc : st.pc = Host.addrOf (k + 557)) :
-    Eventually (Host.step) (fun st' ↦ Kp [.rax, .r14] st.data st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Kp [.rax, .r14] st.data st'.data ∧
       (st'.pc = Host.addrOf (k + 546) ∨ (st'.pc = Host.addrOf (k + 612) ∧ 1 ≤ (reg st'.data .r14).toNat ∧
         (reg st'.data .r14).toNat < 2 ^ 64))) st := by
   refine ro_walk hp wMask (by decide +kernel) [.rax, .r14] (by decide +kernel) hpc

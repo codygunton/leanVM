@@ -126,7 +126,7 @@ theorem Call.at842v {P : (Nat → BitVec 64) → MachineData → Prop} {rel : Op
 theorem Call.s820r (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
     (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) {s : MachineState}
     (h : c.AtM k it c820r (fun _ => True) s) :
-    Eventually (Host.step) (c.AtM k it c842 fun _ => True) s := by
+    Eventually (step1 Host.exe) (c.AtM k it c842 fun _ => True) s := by
   obtain ⟨g, σ, ls, hA, hL, hR⟩ := h
   exact At2.walk (cuts := mCuts) (jt := jt) hk hA w820r ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ =>
     .done _ (Call.midEdge hp hit hin hs hc hcp rfl rfl rfl rfl hA hL hR hm hpc w820r_0 (by decide +kernel) trivial),
@@ -136,7 +136,7 @@ theorem Call.s820r (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transf
 theorem Call.s841 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
     (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) {s : MachineState}
     (h : c.AtM k it c841 (fun _ => True) s) :
-    Eventually (Host.step) (c.AtM k it c842 fun _ => True) s := by
+    Eventually (step1 Host.exe) (c.AtM k it c842 fun _ => True) s := by
   obtain ⟨g, σ, ls, hA, hL, hR⟩ := h
   exact At2.walk (cuts := mCuts) (jt := jt) hk hA w841 ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ =>
     .done _ (Call.midEdge hp hit hin hs hc hcp rfl rfl rfl rfl hA hL hR hm hpc w841_0 (by decide +kernel) trivial),

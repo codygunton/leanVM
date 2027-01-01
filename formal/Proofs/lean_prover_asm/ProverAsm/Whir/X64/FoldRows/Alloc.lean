@@ -144,7 +144,7 @@ theorem vInv_nil [Kraken.Labels] {d : MachineData} (hrt : RtAt rt σ0 m0 σ0 d) 
 theorem c5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 176 ≤ S)
     (hpre : FoldRowsPre rt S σ0 rows w r m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c5 (PC5 rt σ0 m0 rows.length w) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) vs (PVs rt σ0 m0 rows w r) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 rows.length w) g' st' (rtRel σ0.own)) st := by
   have hS : 176 ≤ S := by omega
@@ -243,7 +243,7 @@ theorem c5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 176 �
 theorem pm_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 rows.length w) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) vs (PVs rt σ0 m0 rows w r) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, h24, hc0, hlt, σ1, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial⟩ ?_

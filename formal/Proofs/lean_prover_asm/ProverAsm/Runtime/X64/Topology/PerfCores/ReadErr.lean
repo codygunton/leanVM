@@ -37,7 +37,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 : RtState} {tb : BitVec 64} {
   {st : MachineState}
 
 theorem e524_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (h : BufOnly rt S k σ0 tb R m0 524 st) :
-    Eventually (Host.step) (BufOnly rt S k σ0 tb R m0 526) st := by
+    Eventually (step1 Host.exe) (BufOnly rt S k σ0 tb R m0 526) st := by
   obtain ⟨cap, p, hpc, σ, hC⟩ := h
   exact Cr.step0 (j := 0) (ex' := [(112, cap), (120, p)]) hp wNone he hS hC hpc (by decide +kernel)
     ⟨hC.fr.rsp, trivial⟩ trivial [] (by decide +kernel) rfl (fun _ h ↦ h)
@@ -46,7 +46,7 @@ theorem e524_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (
 
 theorem e511_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : BufOnly rt S k σ0 tb R m0 511 st) (hd : IoErrOk (reg st.data .rdx)) :
-    Eventually (Host.step) (BufOnly rt S k σ0 tb R m0 526) st := by
+    Eventually (step1 Host.exe) (BufOnly rt S k σ0 tb R m0 526) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "close" ∈ topoLibcSyms := by simp [topoLibcSyms]
   obtain ⟨cap, p, hpc, σ, hC⟩ := h
@@ -56,7 +56,7 @@ theorem e511_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (he
   -- The call, from either of the walk's two calls.
   have call : ∀ st1 : MachineState, Cr rt S σ0 tb R m0 0 σ (bufBlk p cap.toNat) [(112, cap), (120, p)] st1.data →
       st1.pc = Kraken.label! "close" ∧ retOf st1.data = Host.addrOf (k + 524) →
-      Eventually (Host.step) (BufOnly rt S k σ0 tb R m0 526) st1 := fun st1 hC1 hpc1 ↦ by
+      Eventually (step1 Host.exe) (BufOnly rt S k σ0 tb R m0 526) st1 := fun st1 hC1 hpc1 ↦ by
     refine Eventually.bind (Spec.apply (hcl σ) hpc1.1 (hC1.callPre he hS)) fun st2 ⟨g1, g2, g3⟩ ↦ ?_
     obtain ⟨σ', ef⟩ := g3.eff
     exact e524_run hp he hS1 ⟨cap, p, g1.trans hpc1.2, σ', hC1.call he hS ef g2 (.refl _) (fun _ h ↦ h.elim)

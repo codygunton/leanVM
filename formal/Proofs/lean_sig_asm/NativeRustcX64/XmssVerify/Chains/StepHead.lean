@@ -43,7 +43,7 @@ theorem seg_b24 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (hZ : BytesAt m.dmem (r.off 1136) (List.replicate 200 0))
     (hBpa : BytesAt m.dmem (r.off 1336) PA) (hval : BytesAt m.dmem (r.off 1104) V)
     (cont : StepCont r x E i j (PA ++ V) R) :
-    Eventually (Host.step) R ⟨m, r.pc b24Offset⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, r.pc b24Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b33Offset).toBitVec
   have hm := match_withLit (match_frameS hpre hK.1 (ret := (r.pc b33Offset).toBitVec)
     (k := [(.rbp, .lit 22), (.r15, .lit 22), (.r13, .ptr 0 1336), (.r12, .label "memcpy")])
@@ -111,7 +111,7 @@ theorem seg_b15 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (hZ : BytesAt m.dmem (r.off 1136) (List.replicate 344 0))
     (hadr : BytesAt m.dmem (r.off 282) A) (hval : BytesAt m.dmem (r.off 1104) V)
     (cont : StepCont r x E i j (r.pp ++ A ++ V) R) :
-    Eventually (Host.step) R ⟨m, r.pc b15Offset⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, r.pc b15Offset⟩ := by
   have h1472 : BytesAt m.dmem (r.off 1472) ((List.range 8).map (byteOf (BitVec.ofNat 64 0))) := by
     rw [bytes_zero]
     have := BytesAt.slice hZ 336 8
@@ -187,7 +187,7 @@ theorem seg_b14 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     {v : List UInt8} (hv : v.length = 20) {R : MachineState → Prop} {m : MachineData}
     (hK : Keep r x E i m) (hR : Regs r m j) (hval : BytesAt m.dmem (r.off 240) v)
     (cont : StepCont r x E i j (r.pp ++ adrs 0 r.e i.toUInt32 j.toUInt32 ++ v) R) :
-    Eventually (Host.step) R ⟨m, r.pc b14Offset⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, r.pc b14Offset⟩ := by
   obtain ⟨hbx, hbp, h12, h13, h15⟩ := hR
   have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b15Offset).toBitVec
   have hm := match_frameS hpre hK.1 (ret := (r.pc b15Offset).toBitVec)

@@ -465,9 +465,9 @@ include hK hX C hs
 
 theorem u_step (hi : i + 4 ≤ N) (hA : X.At K.U xb (CpQ b v i (K.PU b sp i)) g st)
     (kN : i + 4 ≠ N → ∀ g' st', X.At K.U xb (CpQ b v (i + 4) (K.PU b sp (i + 4))) g' st' →
-      Eventually (Host.step) R st') (hnx : i + 4 ≠ N → i + 8 ≤ N)
-    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') (hnx : i + 4 ≠ N → i + 8 ≤ N)
+    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hgs, -, -, -, G⟩ := hA.p
   have hN : g K.cnt = BitVec.ofNat 64 N := (hgs _ hK.fcnt).trans hs.cnt
   have h64 := C.n64 hX
@@ -489,9 +489,9 @@ theorem u_step (hi : i + 4 ≤ N) (hA : X.At K.U xb (CpQ b v i (K.PU b sp i)) g 
     obtain ⟨g', h'⟩ := hK.euj.next0 hX hA hK.u2.rs hK.j0 (P := fun _ ↦ True) hm hpc hl (he ▸ hF) fun _ _ ↦ trivial
     exact kJ g' st' h'
 
-theorem u_walk (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (Host.step) R st') :
+theorem u_walk (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
     ∀ (m i : Nat) (g : Nat → BitVec 64) (st : MachineState), i + 4 * (m + 1) = N →
-      X.At K.U xb (CpQ b v i (K.PU b sp i)) g st → Eventually (Host.step) R st := by
+      X.At K.U xb (CpQ b v i (K.PU b sp i)) g st → Eventually (step1 Host.exe) R st := by
   intro m
   induction m with
   | zero => exact fun i g st hi hA ↦ u_step hK hX C hs (by omega) hA (fun h ↦ absurd (by omega) h) (by omega) kJ
@@ -500,8 +500,8 @@ theorem u_walk (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' �
 
 /-- **After the loop by one**: the end, or the loop by four. -/
 theorem e_walk (hf : f < N) (hA : X.At K.E xb (CpQ b v (f + (N - f) % 4) (K.PE f (f + (N - f) % 4))) g st)
-    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hgs, -, -, hF, h1, h2⟩ := hA.p
   have hN : g K.cnt = BitVec.ofNat 64 N := (hgs _ hK.fcnt).trans hs.cnt
   have hE0 : K.E.rs = baseRs ++ [] := by rw [hK.e0.1, List.append_nil]
@@ -526,9 +526,9 @@ theorem e_walk (hf : f < N) (hA : X.At K.E xb (CpQ b v (f + (N - f) % 4) (K.PE f
 
 theorem o_step (hf : f < N) (hj : j < (N - f) % 4) (hA : X.At K.O xb (CpQ b v (f + j) (K.PO b sp N f j)) g st)
     (kN : j + 1 < (N - f) % 4 → ∀ g' st', X.At K.O xb (CpQ b v (f + (j + 1)) (K.PO b sp N f (j + 1))) g' st' →
-      Eventually (Host.step) R st')
-    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st')
+    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hgs, -, -, -, ⟨h1, h2, h3, h4, h5⟩, h6, h7⟩ := hA.p
   have hb : g K.b = b := (hgs _ hK.fb).trans hs.blk
   have hcopy := fun {st' : MachineState} (hm : Match (K.O.envAt X.c.k g st.data) K.So st'.data) ↦
@@ -567,9 +567,9 @@ theorem o_step (hf : f < N) (hj : j < (N - f) % 4) (hA : X.At K.O xb (CpQ b v (f
     exact e_walk hK hX C hs hf h' kJ
 
 theorem o_walk (hf : f < N)
-    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (Host.step) R st') :
+    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
     ∀ (m j : Nat) (g : Nat → BitVec 64) (st : MachineState), j + (m + 1) = (N - f) % 4 →
-      X.At K.O xb (CpQ b v (f + j) (K.PO b sp N f j)) g st → Eventually (Host.step) R st := by
+      X.At K.O xb (CpQ b v (f + j) (K.PO b sp N f j)) g st → Eventually (step1 Host.exe) R st := by
   intro m
   induction m with
   | zero => exact fun j g st hj hA ↦ o_step hK hX C hs hf (by omega) hA (fun h ↦ absurd h (by omega)) kJ
@@ -578,8 +578,8 @@ theorem o_walk (hf : f < N)
 
 /-- **The last cursors**, from cursor `f`. -/
 theorem t_walk (hf : f < N) (hA : X.At K.T xb (CpQ b v f fun g ↦ g K.ti = BitVec.ofNat 64 f) g st)
-    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hgs, -, -, hF, h1⟩ := hA.p
   have hN : g K.cnt = BitVec.ofNat 64 N := (hgs _ hK.fcnt).trans hs.cnt
   have hb : g K.b = b := (hgs _ hK.fb).trans hs.blk
@@ -627,9 +627,9 @@ theorem t_walk (hf : f < N) (hA : X.At K.T xb (CpQ b v f fun g ↦ g K.ti = BitV
 theorem q_step (hi : i + 4 ≤ N - rest 4 N) (hr : 1 ≤ rest 4 N ∧ rest 4 N ≤ N)
     (hnx : i + 4 ≠ N - rest 4 N → i + 8 ≤ N) (hA : X.At K.Q xb (CpQ b v i (K.PQ b sp N i)) g st)
     (kN : i + 4 ≠ N - rest 4 N → ∀ g' st', X.At K.Q xb (CpQ b v (i + 4) (K.PQ b sp N (i + 4))) g' st' →
-      Eventually (Host.step) R st')
-    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st')
+    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨-, -, -, -, h1, G⟩ := hA.p
   have h64 : N - rest 4 N < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.sub_le _ _) (C.n64 hX)
   have hcopy := fun {st' : MachineState} (hm : Match (K.Q.envAt X.c.k g st.data) K.Sq st'.data) ↦
@@ -650,9 +650,9 @@ theorem q_step (hi : i + 4 ≤ N - rest 4 N) (hr : 1 ≤ rest 4 N ∧ rest 4 N �
       fun g' h ↦ h.trans (he ▸ h1)
     exact t_walk hK hX C hs (by omega) h' kJ
 
-theorem q_walk (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (Host.step) R st') :
+theorem q_walk (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
     ∀ (m i : Nat) (g : Nat → BitVec 64) (st : MachineState), i + 4 * (m + 1) = N - rest 4 N →
-      X.At K.Q xb (CpQ b v i (K.PQ b sp N i)) g st → Eventually (Host.step) R st := by
+      X.At K.Q xb (CpQ b v i (K.PQ b sp N i)) g st → Eventually (step1 Host.exe) R st := by
   have hr := rest4_spec C.pos
   intro m
   induction m with
@@ -665,8 +665,8 @@ theorem q_walk (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' �
 /-- **The fours from cursor `i`**, more than four being left. -/
 theorem qe_walk (hi : i + 5 ≤ N) (h4 : (N - rest 4 N - i) % 4 = 0)
     (hA : X.At K.QE xb (CpQ b v i fun g ↦ g K.ti = BitVec.ofNat 64 i) g st)
-    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hgs, -, -, hF, h1⟩ := hA.p
   have hN : g K.cnt = BitVec.ofNat 64 N := (hgs _ hK.fcnt).trans hs.cnt
   have h64 := C.n64 hX
@@ -687,9 +687,9 @@ theorem qe_walk (hi : i + 5 ≤ N) (h4 : (N - rest 4 N - i) % 4 = 0)
 theorem v_step (hi : i + 16 ≤ N - rest 16 N) (hr : 1 ≤ rest 16 N ∧ rest 16 N ≤ 16 ∧ rest 16 N ≤ N)
     (hnx : i + 16 ≠ N - rest 16 N → i + 32 ≤ N) (hA : X.At K.V xb (CpQ b v i (K.PV b sp N i)) g st)
     (kN : i + 16 ≠ N - rest 16 N → ∀ g' st', X.At K.V xb (CpQ b v (i + 16) (K.PV b sp N (i + 16))) g' st' →
-      Eventually (Host.step) R st')
-    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st')
+    (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨-, -, -, -, ⟨h1, h2⟩, G⟩ := hA.p
   have h64 : N - rest 16 N < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.sub_le _ _) (C.n64 hX)
   have hcopy := fun {T : SState} {st' : MachineState} (hT : Sto T 16) (hw : writesWithin T [(14, 0, 8 * 16)] = true)
@@ -724,9 +724,9 @@ theorem v_step (hi : i + 16 ≤ N - rest 16 N) (hr : 1 ≤ rest 16 N ∧ rest 16
       fun g' h ↦ h.trans (he ▸ h1)
     exact qe_walk hK hX C hs (by omega) (by omega) h' kJ
 
-theorem v_walk (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (Host.step) R st') :
+theorem v_walk (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
     ∀ (m i : Nat) (g : Nat → BitVec 64) (st : MachineState), i + 16 * (m + 1) = N - rest 16 N →
-      X.At K.V xb (CpQ b v i (K.PV b sp N i)) g st → Eventually (Host.step) R st := by
+      X.At K.V xb (CpQ b v i (K.PV b sp N i)) g st → Eventually (step1 Host.exe) R st := by
   have hr := rest16_spec C.pos
   have hr' : 1 ≤ rest 16 N ∧ rest 16 N ≤ 16 ∧ rest 16 N ≤ N := ⟨hr.1, hr.2.1, hr.2.2.1⟩
   intro m
@@ -740,8 +740,8 @@ omit C
 
 /-- **The copy**: from `malloc`'s return to `J`; the run stops without a block. -/
 theorem copy_walk (hR : ∀ st', AllocAbort st' → R st') (C : b ≠ 0#64 → Cp X b sp N v xb) (hA : X.At K.M xb Q g st)
-    (kJ : b ≠ 0#64 → ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (kJ : b ≠ 0#64 → ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hA' := At2.withRet hA hK.mf K.mret
   have hgs := hA.p.1
   have hM0 : (K.M.withRet K.mret).rs = baseRs ++ [] := by rw [List.append_nil]; exact hK.m0

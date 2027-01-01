@@ -101,8 +101,8 @@ include h hp
 theorem tail_b16 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b16Offset))
     (hA : AtB15 a s layout cs m0 st.data) (hodd : cs.size % 2 = 1) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b20Offset) → AtB20 a s layout cs m0 st'.data →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hn := h.n_le
   have hc := hA.cb
   have hok := hc.ok
@@ -142,7 +142,7 @@ theorem tail_b16 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
   have hb19 : ∀ (st2 : MachineState), st2.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b19Offset) → CB a s cs m0 st2.data →
       (reg st2.data .r13).toNat = placedOf layout cs (cs.size - 1) →
       (reg st2.data .rcx).toNat = bitAt layout cs (cs.size - 1) →
-      Eventually (Host.step) R st2 := by
+      Eventually (step1 Host.exe) R st2 := by
     intro st2 hpc2 hc2 hbx hcx
     refine h.cbRun hp b19_in_code (List.cons_ne_nil _ _) hpc2 hc2 run_b19 (by decide +kernel) rfl
       (by decide +kernel) fun st3 hc3 _ hm3 hpc3 ↦ ?_
@@ -200,8 +200,8 @@ theorem tail_b16 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
 theorem tail_b15 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b15Offset))
     (hA : AtB15 a s layout cs m0 st.data) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b20Offset) → AtB20 a s layout cs m0 st'.data →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   refine h.cbRun hp b15_in_code (List.cons_ne_nil _ _) hpc hA.cb run_b15 (by decide +kernel) rfl
     (by decide +kernel) fun st1 hc1 _ hm1 hpc1 ↦ ?_
   have hk1 : ∀ r ∈ [Reg64.rax, .rcx, .r13], reg st1.data r = reg st.data r :=

@@ -162,7 +162,7 @@ theorem shl5_toNat {x : BitVec 64} (h : x.toNat ≤ 2 ^ 20) :
 
 /-- **From the entry**: up to 128 entries of scratch to `ds`, above to `ma`. -/
 theorem entry_step (hp : Placed code k) (hS : 4176 ≤ S) (hpre : Pre rt S σ0 xs m0) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 4176 (Out σ0 S m0) Hp ds (PDs rt σ0 m0 xs) g st (rtRel σ0.own)) ∨
       (∃ g, At2 k m0 4176 (Out σ0 S m0) Hp ma (PMa rt σ0 m0 xs) g st (rtRel σ0.own)))
       ⟨m0, Host.addrOf k⟩ := by

@@ -210,7 +210,7 @@ runtime's memory `σ.own`, and `LeftBy`. -/
 def ReturnsWarm (I : Image) (rt : Runtime) (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop)
     (P : PoolSt) (entry : Label) (stackSize unit : Nat) (buf : BitVec 64) (cap : Nat) (initState : MachineData)
     (retAddr : Int64) (post : MachineData → Prop) : Prop :=
-  Eventually (Host.step)
+  Eventually (step1 Host.exe)
     (fun st ↦
       (st.pc = retAddr ∧ rspOf st.data = rspOf initState + 8#64 ∧ post st.data ∧
         Saved initState st.data ∧ st.data.df = false ∧

@@ -143,7 +143,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {bl : List Region}
 theorem p525_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hM : HeldM c bl M)
     (hT : TabIn bl M ctrl t tm) (hG : ProbeG g1 e p s v ctrl t n g) (hS : Seen t s n)
     (hA : AtD k c D p525 (PAft c g0 bl M) g st) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (tm s = none ∧ ∃ g', ProbeG g1 e p s v ctrl t n g' ∧ AtD k c D c612 (PAft c g0 bl M) g' st') ∨
       (Seen t s (n + 1) ∧ ∃ g', ProbeG g1 e p s v ctrl t (n + 1) g' ∧
         AtD k c D p525 (PAft c g0 bl M) g' st') ∨

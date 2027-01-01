@@ -182,7 +182,7 @@ to the middle word. -/
 theorem x_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ sizes l r sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) x (PX rt σ sizes l r m0) g st) :
-    Eventually (Host.step) (fun st' => Done Stp rt S σ sizes l r m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ sizes l r m0 st' ∨
       ∃ g', At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) o (PO rt σ sizes l r m0) g' st') st := by
   obtain ⟨a, b, a', b', hdf, hinv, hF, hB, e19, e20, e21, e22, e23, hW⟩ := hA.p
   obtain ⟨ha, hb, hab, hFM⟩ := id hF
@@ -296,7 +296,7 @@ returns. -/
 theorem o_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ sizes l r sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) o (PO rt σ sizes l r m0) g st) :
-    Eventually (Host.step) (Done Stp rt S σ sizes l r m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ sizes l r m0) st := by
   obtain ⟨hodd, hdf, hinv, a, b, a', b', hF, hB, e19, e20, e21, e22, e23, hW⟩ := hA.p
   obtain ⟨ha, hb, hab, hFM⟩ := id hF
   obtain ⟨ha', hb', hab', hBM⟩ := id hB
@@ -412,7 +412,7 @@ theorem o_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ siz
 theorem loop_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ sizes l r sp m0) :
     ∀ d i g st, l.length - i = d →
       At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lh (PL rt σ sizes l r m0 i) g st →
-      Eventually (Host.step) (fun st' =>
+      Eventually (step1 Host.exe) (fun st' =>
         ∃ g', At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) x (PX rt σ sizes l r m0) g' st') st
   | d, i, g, st, hd, hA => by
     refine Eventually.bind (lh_step hp hS hpre hA) fun st1 ⟨_, hB⟩ => ?_

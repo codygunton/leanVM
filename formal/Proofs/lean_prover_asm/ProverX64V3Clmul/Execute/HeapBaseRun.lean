@@ -363,7 +363,7 @@ theorem written_ret (H : HeapCore rt S σ0 h t tb m0) {rest : List (BitVec 64 ×
 /-- **The entry, the cell covered**: the walk to 38, the word in `K`, or the return with `NotInK`;
 past `used` and past the table contradict `HeapEnt`. -/
 theorem entry_step (hp : Placed code k) (H : HeapEnt rt S σ0 pp pg x y1 y2 h t tb m0) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 38) ∧ y1 = 0 ∧ y2 = 0 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 38) ∧ y1 = 0 ∧ y2 = 0 ∧
       ∃ d, Pushed m0 d ∧ Base m0 x d st) ∨ (Ret m0 st ∧ ¬ (y1 = 0 ∧ y2 = 0) ∧
         NotKOut st.data.dmem (reg m0 .rdi) x y1 y2 (reg m0 .rcx) (reg m0 .r8)))
       ⟨m0, Host.addrOf (k + 0)⟩ := by
@@ -525,7 +525,7 @@ to 38 with it; the other leaves contradict the cell past `used` and the word's z
 theorem un_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0)
     (hused : wordOf m0.dmem (reg m0 .rsi + 736#64) 8 ≤ cellOf m0)
     (hz : ∀ i < 3, WordAt m0.dmem (addrOf constLabel + BitVec.ofNat 64 (8 * i)) 8 0) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 38) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 38) ∧
       ∃ d, Pushed m0 d ∧ Base m0 0 d st) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hwf := H.un_wf
   have hcl : cellOf m0 < 2 ^ 64 := by unfold cellOf; omega

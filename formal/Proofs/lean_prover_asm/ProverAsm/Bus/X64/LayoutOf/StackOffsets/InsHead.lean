@@ -55,7 +55,7 @@ theorem slice_loads {c : Cut2} {i : Nat} {L : List Nat}
 /-- **The outer loop's head**: `tmp`, then its bounds check. -/
 theorem h_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
     (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) h (PH rt σ sizes xs m0) g st) :
-    Eventually (Host.step) (fun st' => Done Stp rt S σ sizes xs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ sizes xs m0 st' ∨
       ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) h2 (PH2 rt σ sizes xs m0) g' st' ∧
         g' 19 = g 19) st := by
   obtain ⟨⟨hdf, hinv, h18⟩, i, L, hO, hv⟩ := hA.p
@@ -108,7 +108,7 @@ theorem h_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : Pre rt
 /-- **After `tmp`'s check**: `v[i - 1]`, its bounds check, then the sizes' words. -/
 theorem h2_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
     (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) h2 (PH2 rt σ sizes xs m0) g st) :
-    Eventually (Host.step) (fun st' => Done Stp rt S σ sizes xs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ sizes xs m0 st' ∨
       ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) c (PC rt σ sizes xs sp m0) g' st' ∧
         g' 19 = g 19) st := by
   obtain ⟨⟨hdf, hinv, h18⟩, i, L, hO, hv, h22, htmp, h33⟩ := hA.p

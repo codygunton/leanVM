@@ -54,7 +54,7 @@ theorem publish_to_entry_back_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bo
           ProverX64V3Clmul.Shim.CpuProve.AtCall (fun d ↦ ∃ T, TopologyAt T d) m bl (ebl ++ kbl) mx ∧ ExecEntry b.rt (publishVocab tb off σ m m.dmem).topoed tb off (b.S - 1024) x program bl (withPages e P) ks ebl kbl x.rho σ1 H1 mx ∧
           BlocksAt (OwnBlocks σ (Hm m.dmem)) m (b.S - 1024) σ1 H1 (ebl ++ kbl) mx ∧
           ∀ u, LateError (OwnBlocks σ (Hm m.dmem)) m b.rt (b.S - 1024) σ1 H1 (withPages e P) ebl kbl mx u →
-            Eventually (Host.step) (CpuLateReturn ((publishVocab tb off σ m m.dmem).topoIf tp) b.rt b.S σ (Hm m.dmem) x program e ks m) u) st)
+            Eventually (step1 Host.exe) (CpuLateReturn ((publishVocab tb off σ m m.dmem).topoIf tp) b.rt b.S σ (Hm m.dmem) x program e ks m) u) st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
   have hsh := A.shared
   have b1 := B.build
@@ -74,7 +74,7 @@ theorem publish_to_entry_back_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bo
           ProverX64V3Clmul.Shim.CpuProve.AtCall (fun d ↦ ∃ T, TopologyAt T d) m bl (ebl ++ kbl) mx ∧ ExecEntry b.rt (publishVocab tb off σ m m.dmem).topoed tb off (b.S - 1024) x program bl (withPages e P) ks ebl kbl x.rho σ1 H1 mx ∧
           BlocksAt (OwnBlocks σ (Hm m.dmem)) m (b.S - 1024) σ1 H1 (ebl ++ kbl) mx ∧
           ∀ u, LateError (OwnBlocks σ (Hm m.dmem)) m b.rt (b.S - 1024) σ1 H1 (withPages e P) ebl kbl mx u →
-            Eventually (Host.step) (CpuLateReturn ((publishVocab tb off σ m m.dmem).topoIf tp) b.rt b.S σ (Hm m.dmem) x program e ks m) u)
+            Eventually (step1 Host.exe) (CpuLateReturn ((publishVocab tb off σ m m.dmem).topoIf tp) b.rt b.S σ (Hm m.dmem) x program e ks m) u)
     hp h.rate hpre ⟨ExecVocab.topoIf_entry (tabled_start h.shared.1) hT, h.shared.2⟩ hin hsh.hole (fun q hq ↦ hsh.live q (.inl hq)) (fun _ ↦ .inl) (fun _ ↦ .inr) (fun _ ↦ rfl)
     (fun ⟨P, hP⟩ ↦ ⟨P, hP⟩) (fun _ _ _ _ _ hl ↦ hl) hW0 hcall hW1 hW2 hW3 hcall' (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpw (lateCallees_runs e ks x) hone hSo)
     (fun P σ1 H1 ebl kbl mx g1 g2 g3 g4 g5 g6 g7 g8 ↦ .done _ fun hnew ↦ ?_) hmc hS) fun st hst ↦ hst.imp_right fun ⟨P, ebl, kbl, g1, g2, g3⟩ ↦ ?_
@@ -135,7 +135,7 @@ theorem publish_to_entry_back [ProverAsm.Model.End.Repr.CallShape] {tr tr' : Mac
           ProverX64V3Clmul.Shim.CpuProve.AtCall (fun d ↦ ∃ T, TopologyAt T d) m bl (ebl ++ kbl) mx ∧ ExecEntry b.rt (publishVocab tb off σ m m.dmem).topoed tb off (b.S - 1024) x program bl (withPages e P) ks ebl kbl x.rho σ1 H1 mx ∧
           BlocksAt (OwnBlocks σ (Hm m.dmem)) m (b.S - 1024) σ1 H1 (ebl ++ kbl) mx ∧
           ∀ u, LateError (OwnBlocks σ (Hm m.dmem)) m b.rt (b.S - 1024) σ1 H1 (withPages e P) ebl kbl mx u →
-            Eventually (Host.step) (CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m) u) st)
+            Eventually (step1 Host.exe) (CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m) u) st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ :=
   publish_to_entry_back_from (tp := false) K B hp hpw hN A h nofun hone hW0 hcall hW1 hW2 hW3 hcall' hmc hSo hpl hml hrl
 
@@ -145,7 +145,7 @@ theorem execution_range_error [ProverAsm.Model.End.Repr.CallShape] {Bs : HeapBlo
     (he : SharedEntry (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (b.S - 1024) σ1 H x program bl e ks ebl kbl x.rho mx)
     (hkb : BlocksAt Bs m (b.S - 1024) σ1 H (ebl ++ kbl) mx) (hu : e.unconstrainedReads = []) (hA : At69 mx d) (hL : LayoutOfFragPre b.rt (execStack b + 8) σ1 proveLayoutOfLoc d)
     (hpc : s.pc = Host.addrOf (cd + 112)) (hE : LayoutOfFragErr b.rt (execStack b + 8) σ1 proveLayoutOfLoc d s.data) :
-    Eventually (Host.step) (LateError Bs m b.rt (b.S - 1024) σ1 H e ebl kbl mx) s := by
+    Eventually (step1 Host.exe) (LateError Bs m b.rt (b.S - 1024) σ1 H e ebl kbl mx) s := by
   have h1 := B.build
   have hP : hF.P = 2936 := rfl
   have hS : b.S - 1024 = execStack b + hF.P + 8 := by

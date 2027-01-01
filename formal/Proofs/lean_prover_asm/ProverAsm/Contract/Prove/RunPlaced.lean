@@ -58,7 +58,7 @@ theorem Built2656.toOod_run {S0 Sw Sf T off : Nat} {σ : RtState} {pool wp cell 
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hbc : BcmpSpecDf S0) (hfree : FreeSpec rt Sf)
     (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S) (hSf : Sf + 56 ≤ S) (htb : sc.tbs 0 = tb)
     (hoff : sc.off = off) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (cd + 3748) ∧ OodDoneAt rt S σ T pool wp cell sc iv pi msg m st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (cd + 2656)⟩ := by
   obtain ⟨_, hp⟩ := K.dropTrace
@@ -112,7 +112,7 @@ theorem WarmStartAt.stage_run (K : RunCode cd)
     (hh : Keeps σ 1 pool wp (coldScratch tb off line) a hold m)
     (hlt : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m),
       b ∉ traceBlocks m.dmem (Statement.Commit.off (proveBuildLoc.exec m) 56)) :
-    Eventually (Host.step) (fun st ↦ ColdEndStop (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ st ∨
+    Eventually (step1 Host.exe) (fun st ↦ ColdEndStop (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ st ∨
       (st.pc = Host.addrOf (cd + 2656) ∧ ∃ Q σ' p wp' sc W,
         EndAt rt S σ σ' n p wp' tb off sc a W Q iv pi w hold (traceBlocks st.data.dmem (frameAt st.data 536)) m
           st.data ∧
@@ -132,7 +132,7 @@ theorem WarmStart.stage_run {T : Nat} {sc : Scratches} (K : RunCode cd)
     (hrate : 1 ≤ (reg m .r13).toNat ∧ (reg m .r13).toNat ≤ 4) (hh : Keeps σ T pool wp sc a hold m)
     (hlt : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m),
       b ∉ traceBlocks m.dmem (Statement.Commit.off (proveBuildLoc.exec m) 56)) :
-    Eventually (Host.step) (fun st ↦ FailStop st ∨
+    Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨
       (st.pc = Host.addrOf (cd + 2656) ∧ ∃ Q σ' lines W,
         EndAt rt S σ σ' T pool wp tb off { sc with lines := lines } a W Q iv pi w hold
           (traceBlocks st.data.dmem (frameAt st.data 536)) m st.data ∧
@@ -165,7 +165,7 @@ theorem FrontErr.ret_run {H : HoldSet} {Sf : Nat} (K : RunCode k)
       (C.layoutOf (C.logBytecode program) (C.logMemLen e.mem) (C.rowCounts e.trace)).shape.mu =
         (proveLayoutOfLoc.layoutRs d).shape.mu) (hu : e.unconstrainedReads = []) {st : MachineState}
     (hE : FrontErr H C rt S k σ x program e ks ebl kbl ρ mx st) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf mx ∧ rspOf st'.data = rspOf mx + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf mx ∧ rspOf st'.data = rspOf mx + 8#64 ∧
       HoleKept mx st'.data ∧ ProveExecutionFreedPost C rt (S + hF.P + 8) σ x program e ks ebl kbl ρ mx st'.data)
       st :=
   let ⟨_, hp2⟩ := K.dropTrace
@@ -195,7 +195,7 @@ theorem cpu_prove_to_execution_run [CallShape] {cd So : Nat} (K : RunCode cd) {R
     (hone : ExecuteOnceShared (readyVocab tb cell off σs ms) callRepr R XR rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       AtExecution C XR rt tb cell off σs ms H0 σ0 m0 S Sc x program bl ρ st ∨
       (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' H',
         CallPost rt S σ0 σ' (fun p ↦ InRange (reg m0 .rdi) 296 p ∨ HeldMem σ0 H0 p)
@@ -240,7 +240,7 @@ theorem prove_to_execution_run {cd : Nat} (K : RunCode cd) {Trace Block : Type} 
         (fun p ↦ callMine b.S m p ∨ HeldMem σ (sharedMem tb (withTables M m.dmem) t) p) σ m)
     (hmc : MemcpySpec b.rt Sc) (hfree' : FreeSpec b.rt Sc) (hSo : So + 672 ≤ Sc)
     (hS : Sc + 1024 ≤ b.S) :
-    Eventually (Host.step) (fun st ↦ (∃ σ program bl m, StartProgram x program ∧
+    Eventually (step1 Host.exe) (fun st ↦ (∃ σ program bl m, StartProgram x program ∧
         CpuProvePreGot ProverAsm.Model.End.Repr.shimRepr b.rt b.S σ x program bl x.rho m ∧
         SharedCall ProverAsm.Model.End.Repr.shimRepr tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M m.dmem) t) b.S σ
           program bl m ∧ CallerPlaces b.S σ m ∧

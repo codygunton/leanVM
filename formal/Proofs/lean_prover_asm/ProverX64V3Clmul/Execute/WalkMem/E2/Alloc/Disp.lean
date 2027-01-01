@@ -104,7 +104,7 @@ theorem disp_step (hpl : Placed ExecuteMem.code k) (H : HintPre c s L i n hp sp 
     (ht1 : 1 ≤ hintTag h) (ht4 : hintTag h ≤ 4) {ptr size : Nat}
     (hptr : WordAt m.dmem (hintAt hp i + 4#64) 4 ptr)
     (hsz : WordAt m.dmem (hintAt hp i + 8#64) 4 size) :
-    Eventually (Host.step) (AtDisp k m (hintTag h) ptr size) ⟨m, Host.addrOf (k + 270)⟩ := by
+    Eventually (step1 Host.exe) (AtDisp k m (hintTag h) ptr size) ⟨m, Host.addrOf (k + 270)⟩ := by
   set t := hintTag h with htd
   set env := c.env m (dispEx hp i) [5, 6] 0 with henv
   have hr5 : env.regions[5]? = some (hintAt hp i, 40) := rfl

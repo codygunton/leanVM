@@ -80,7 +80,7 @@ variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq
 theorem c474_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {p0 p : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 c474 (QB R fullPairs index identity eq values m0 p0 p Fc474) g st) :
-    Eventually (Host.step) (PairEnd (k := k) (S := S) R fullPairs index identity eq values m0 p0 p g) st := by
+    Eventually (step1 Host.exe) (PairEnd (k := k) (S := S) R fullPairs index identity eq values m0 p0 p g) st := by
   obtain ⟨hK, hsz, hlo, h20, h21, hF, hacc⟩ := hA.p.2
   have hp56 := pos_small hI hK
   have hl := pair_loads hI hS rfl hA hsz hlo h20 h21

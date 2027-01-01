@@ -68,7 +68,7 @@ theorem dir_run (hp : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolCl
     {post : MachineState → Prop}
     (h : (Directive.interp d s ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩
       (fun s' ↦ .done ⟨s', Host.addrOf (k + i + 1)⟩) (fun a s' ↦ .done ⟨s', a⟩)).All post) :
-    Eventually (Host.step) post ⟨s, Host.addrOf (k + i)⟩ :=
+    Eventually (step1 Host.exe) post ⟨s, Host.addrOf (k + i)⟩ :=
   Host.eventually_of_interp (placed_infix hp hi) h
 
 /-- What a step of the test leaves, at directive `j`. -/
@@ -122,7 +122,7 @@ variable {A : BitVec 64} {s : MachineData}
 theorem quiet_walk (hp : NativeRustcX64.Placed code k) {i j : Nat} {cs : List (SBool × Bool)} {S : SState}
     (hw : run code jumpTargets [j] i frameS = some [⟨cs, S, .at j⟩]) (hq : QuietS S)
     (hr : s.regs.get64 .rsp = A + 8#64) (hm : Mapped s.dmem A 744) (hn : NoWrap A 744) :
-    Eventually (Host.step) (At k j s) ⟨s, Host.addrOf (k + i)⟩ := by
+    Eventually (step1 Host.exe) (At k j s) ⟨s, Host.addrOf (k + i)⟩ := by
   let env : Env := Env.ofMachine s [(A, 744)] (fun _ ↦ 0) 0
   have hwf : env.WFRo := (Env.wf_of (env := env) ⟨⟨hm, hn⟩, trivial⟩ (List.pairwise_singleton _ _)).toWFRo
   have h0 : Match env frameS s := match_ofMachine ⟨rfl, trivial⟩ ⟨hr.trans (ptr8_eval env).symm, trivial⟩ trivial trivial trivial
@@ -137,17 +137,17 @@ theorem quiet_walk (hp : NativeRustcX64.Placed code k) {i j : Nat} {cs : List (S
 /-- **The zero-byte test**: directives `164` to `175`. -/
 theorem zero_test (hp : NativeRustcX64.Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 164))
     (hr : rspOf st.data = A + 8#64) (hm : Mapped st.data.dmem A 744) (hn : NoWrap A 744)
-    (hmask : Mapped st.data.dmem (addrOf nulMask) 16) : Eventually (Host.step) (At k 176 st.data) st := by
+    (hmask : Mapped st.data.dmem (addrOf nulMask) 16) : Eventually (step1 Host.exe) (At k 176 st.data) st := by
   -- one step more
-  have next : ∀ {i j : Nat} {st0 : MachineState}, Eventually (Host.step) (At k i st.data) st0 →
-      (∀ s, Quiet st.data s → Eventually (Host.step) (At k j s) ⟨s, Host.addrOf (k + i)⟩) →
-      Eventually (Host.step) (At k j st.data) st0 := fun h hs ↦ h.bind fun st' ⟨hpc', hq⟩ ↦ by
+  have next : ∀ {i j : Nat} {st0 : MachineState}, Eventually (step1 Host.exe) (At k i st.data) st0 →
+      (∀ s, Quiet st.data s → Eventually (step1 Host.exe) (At k j s) ⟨s, Host.addrOf (k + i)⟩) →
+      Eventually (step1 Host.exe) (At k j st.data) st0 := fun h hs ↦ h.bind fun st' ⟨hpc', hq⟩ ↦ by
     obtain ⟨d, pc⟩ := st'
     obtain rfl : pc = _ := hpc'
     exact (hs d hq).mono fun _ h' ↦ ⟨h'.1, hq.trans h'.2⟩
   have hrs : ∀ s, Quiet st.data s → s.regs.get64 .rsp = A + 8#64 := fun s hq ↦ (hq.regs .rsp nofun nofun).trans hr
   have hms : ∀ s, Quiet st.data s → Mapped s.dmem A 744 := fun s hq i hi ↦ by rw [hq.mem]; exact hm i hi
-  have h164 : Eventually (Host.step) (At k 165 st.data) st := by
+  have h164 : Eventually (step1 Host.exe) (At k 165 st.data) st := by
     obtain ⟨d, pc⟩ := st
     obtain rfl : pc = _ := hpc
     exact dir_run hp (i := 164) rfl (at_zmms _)

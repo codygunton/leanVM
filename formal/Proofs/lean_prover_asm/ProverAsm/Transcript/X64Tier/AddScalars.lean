@@ -74,7 +74,7 @@ theorem poly_spec_model (hp : Placed ProverX64V3Clmul.Whir.WhirRecursiveProverWi
     (hSa : addScalarStack Sa + 8 ≤ S) (hSS : S ≤ grindStack S' + 8)
     (h1 : PolyPre rt S S' tb cell σ T p wp sc sponge proof openings h xs ps m)
     (ps0 : ProverState) (hfs : Holds ps0.fs sponge) (hpr : ps0.proof = proof) (hop : ps0.openings = openings) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 7698) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 7698) ∧
       PolyPost rt S S' tb cell σ T p wp sc sponge proof openings h xs ps m st.data ∧
       Holds (ps0.addScalars keccakF1600 xs).fs (xs.foldl observed sponge) ∧
       (ps0.addScalars keccakF1600 xs).proof = proof ++ scalarsBytes xs ∧

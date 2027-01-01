@@ -347,8 +347,8 @@ theorem publish_run [CallShape] {k kx ke So : Nat} (hp : Placed ProverX64V3Clmul
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30)
     (hmc : MemcpySpec rt Sc) (hSo : So + 672 ≤ Sc) (hSf : hF.P + 8 ≤ Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ P ebl kbl σ H, e.mem.pages ≤ P ∧ AtPublished k rt (publishVocab tb off σ0 m0 m0.dmem) bl (withPages e P) ks ebl kbl m0 σ H st ∧
-        (e.unconstrainedReads = [] → Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (ke + 69) ∧ ∃ mx σ1 H1, ExecutionArgs m0 mx ∧ At69 mx st'.data ∧
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ P ebl kbl σ H, e.mem.pages ≤ P ∧ AtPublished k rt (publishVocab tb off σ0 m0 m0.dmem) bl (withPages e P) ks ebl kbl m0 σ H st ∧
+        (e.unconstrainedReads = [] → Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (ke + 69) ∧ ∃ mx σ1 H1, ExecutionArgs m0 mx ∧ At69 mx st'.data ∧
           ExecEntry rt (publishVocab tb off σ0 m0 m0.dmem).topoed tb off Sc x program bl (withPages e P) ks ebl kbl ρ σ1 H1 mx) st))
       ⟨m0, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
   obtain ⟨C, hC, hrun⟩ := callees_one e ks

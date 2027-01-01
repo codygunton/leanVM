@@ -51,7 +51,7 @@ section
 variable [H : Host] {A : List Int64} {Fs : List (List Directive)} {P : MachineState → Prop} {s : MachineState}
 
 /-- **A run at `exitHost A` steps from no address of `A`.** -/
-theorem run_of_exitHost (h : Eventually (@Host.step (exitHost A)) P s) : Eventually (fun st next ↦ st.pc ∉ A ∧ Host.step st next) P s :=
+theorem run_of_exitHost (h : Eventually (@Host.step (exitHost A)) P s) : Eventually (fun st next ↦ st.pc ∉ A ∧ step1 Host.exe st next) P s :=
   eventually_shut h
 
 theorem Clear.placed (h : Clear Fs A) {F : List Directive} {k : Nat} (hF : F ∈ Fs) (hp : Placed F k) : @Placed (exitHost A) F k :=
@@ -70,7 +70,7 @@ variable {rt : Runtime} {S Sr : Nat} {l : Sizes} {secs : List (FlatSec Instr Con
 /-- **`layout_of` returns with its contract, or stops at a failed allocation, and it steps from no address of `A` before.** `hL`: the library's contracts at the host with no code at `A`. `h0` to `h3`: the stacks, as in `LayoutCall`. -/
 theorem layoutOf_first (C : LayoutCode) (E : LayoutSecs l secs p q v) (hA : Clear layoutBodies A) (hL : @LayoutLib (exitHost A) rt Sr) (h0 : 176 ≤ Sr) (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S)
     {σ : RtState} {logBc logMem : Nat} {rows : Vector Nat 6} {m : MachineData} (hm : LayoutOfFormatPre rt S σ logBc logMem rows m) :
-    Eventually (fun st next ↦ st.pc ∉ A ∧ Host.step st next)
+    Eventually (fun st next ↦ st.pc ∉ A ∧ step1 Host.exe st next)
       (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LayoutOfPost rt S σ logBc logMem rows m st.data) ∨ AllocAbort st) ⟨m, Kraken.label! layoutOfLabel⟩ := by
   have hE : @LayoutSecs (@instLabelsOfHost (exitHost A)) l secs p q v := by
     rw [mask_inst]

@@ -88,7 +88,7 @@ variable [Host] {rt : Runtime} {T k : Nat} {σ : RtState} {x : ProverAsm.Stateme
   {H : BitVec 64 → Prop} {m : MachineData} {Block : Type} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog} {e : Nat → MachineState}
 
 /-- What each run comes to, each execution has among its states. -/
-private theorem met_of_ends {Q : MachineState → Prop} {P : List MachineState → Prop} {s : MachineState} (ht : Trace e) (h0 : e 0 = s) (h : Eventually (Host.step) Q s) (hP : ∀ L f, f ∈ L → Q f → P L) : ∃ n, Met e P n := by
+private theorem met_of_ends {Q : MachineState → Prop} {P : List MachineState → Prop} {s : MachineState} (ht : Trace e) (h0 : e 0 = s) (h : Eventually (step1 Host.exe) Q s) (hP : ∀ L f, f ∈ L → Q f → P L) : ∃ n, Met e P n := by
   subst h0
   exact CanEach.met (i := 0) (.next h fun q hq _ _ ↦ .pure fun L hL ↦ hP L q (hL.subset (List.mem_append_right _ (List.mem_singleton_self q))) hq) ht
 

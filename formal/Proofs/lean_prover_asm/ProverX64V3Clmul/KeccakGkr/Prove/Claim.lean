@@ -201,7 +201,7 @@ theorem c199_step_df (hp : Placed WitnessProve.code k) (he : Entry c)
     (hfd : ∀ r, Spec (Kraken.label! fillDblSym) (FillDblPre r) (fun m m' ↦ FillDblPost r m m' ∧ m'.df = m.df))
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r0, r1, c2, c3, c4, c5, cW⟩ := w199_ok
@@ -397,7 +397,7 @@ theorem c199_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hfd : ∀ r, Spec (Kraken.label! fillDblSym) (FillDblPre r) (FillDblPost r)) (hdk : DfKept)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g' st' (rtRel (RelC c))) st :=
   c199_step_df hp he (fun r m hm ↦ ((hfd r m hm).dfKept hdk).mono fun _ h ↦ ⟨h.1.1, h.1.2.1, h.1.2.2, h.2⟩) hA
 

@@ -229,7 +229,7 @@ theorem tab_al (hpre : FoldRowsPre rt S σ0 rows w r m0) {c : Cut2}
 theorem ih_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ih (PIh rt σ0 m0 rows w r) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ib (PIb rt σ0 m0 rows w r) g' st' (rtRel σ0.own) ∧ g' 26 = g 26 ∧ g' 41 = g 41) ∨
       ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ihh (PIhh rt σ0 m0 rows w r) g' st' (rtRel σ0.own) ∧ g' 26 = g 26 ∧ g' 41 = g 41) st := by
   obtain ⟨hdf, h24, hlt, h30, h31, h34, c, t, hcn, ht, hLw, h29, h26, h41, h40, h42, h43, h44, h45,
@@ -316,7 +316,7 @@ theorem ih_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (
 theorem ihh_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ihh (PIhh rt σ0 m0 rows w r) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ib (PIb rt σ0 m0 rows w r) g' st' (rtRel σ0.own) ∧ g' 26 = g 26 ∧ g' 41 = g 41) st := by
   obtain ⟨c, t, hBs, h41, hyes, h48, e50, e51, e54⟩ := hA.p
   have hBs' := hBs

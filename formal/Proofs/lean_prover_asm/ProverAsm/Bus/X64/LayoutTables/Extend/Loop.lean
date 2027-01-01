@@ -170,7 +170,7 @@ theorem head_step (hp : Placed code k) (hcl : Clone.CloneSubtreeTo Stp rt Sr) (h
     (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0) {i : Nat}
     (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP W rt σ0 b l fs m0 i) g st
         (rtRel (σX σ0 b).own)) :
-    Eventually (Host.step) (fun st' => Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       (i + 1 < fs.length ∧
         ∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP W rt σ0 b l fs m0 (i + 1)) g' st'
             (rtRel (σX σ0 b).own)) ∨
@@ -219,7 +219,7 @@ sym_walk wCl := run code (jumpTable code) cuts cl.i cl.S
 theorem cl_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
     {i : Nat} (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) cl (ClP W rt σ0 b l fs m0 i) g st
         (rtRel (σX σ0 b).own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (i + 1 < fs.length ∧
         ∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP W rt σ0 b l fs m0 (i + 1)) g' st'
             (rtRel (σX σ0 b).own)) ∨
@@ -255,7 +255,7 @@ theorem loop (hp : Placed code k) (hcl : Clone.CloneSubtreeTo Stp rt Sr) (hS : s
     ∀ j i g st, fs.length - i = j →
       At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP W rt σ0 b l fs m0 i) g st
           (rtRel (σX σ0 b).own) →
-      Eventually (Host.step) (fun st' => Stp st' ∨
+      Eventually (step1 Host.exe) (fun st' => Stp st' ∨
         ∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP W rt σ0 b l fs m0) g' st'
             (rtRel (σX σ0 b).own)) st := by
   intro j

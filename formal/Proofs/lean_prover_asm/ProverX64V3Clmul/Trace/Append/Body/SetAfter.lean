@@ -30,7 +30,7 @@ theorem AtSOpen.release {KT : Nat} (hdr : ClaimDrains rt Sd C.cell C.off) (h : A
     ∃ (σT : RtState) (d0 : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat)
       (st : MachineState) (σ : RtState) (hc : VecHdr) (cp : Nat → BitVec 64) (dp : BitVec 64) (dJ : DataMem),
       SOpened K0 rt S Sd C m σT d0 m0 σL hv l st σ hc cp dp dJ o.data ∧
-      Eventually (Host.step) (fun s' ↦ s'.pc = Kraken.label! ".LRowSetAppend_311" ∧
+      Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Kraken.label! ".LRowSetAppend_311" ∧
         ∃ s σ2 l2, SDispatched K0 rt Sd C hv l σ cp dp o.data s σ2 l2 ∧ XRelW C.p C.F s.data.dmem s'.data) o := by
   obtain ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, w, hev⟩ := AtSOpen.dispatch (Sw := Sw) hdr h hcode hpT h56 hbud ho
   exact ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, w, hev.bind fun s ⟨hvs, σ2, l2, dd⟩ ↦

@@ -157,36 +157,36 @@ first turn stores that size there, and `SpawnTurn` is false. The stop may be any
 def SpawnTurn [Host] (rt : Runtime) (Sc : Nat) (off : Nat) (k : Nat) (tb : BitVec 64) : Prop :=
   ∀ σ c P T m p wp, ClosurePre rt Sc σ c P T m → SpawnReady Sc σ c P tb m → ∀ i, 1 ≤ i → i < T → ∀ σ1 tbs st,
     st.pc = Host.addrOf (k + 126) → SpawnInv rt Sc σ c P tb off T m p wp i σ1 tbs st.data →
-    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + 123) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 123) ∧
       ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) ∨ AtStop st') st
 
 /-- **One turn of the thread loop, its ends in `E`**: `SpawnTurn` with `E` for the stop entries. -/
 def SpawnTurnOr [Host] (rt : Runtime) (Sc off k : Nat) (tb : BitVec 64) (E : MachineState → Prop) : Prop :=
   ∀ σ c P T m p wp, ClosurePre rt Sc σ c P T m → SpawnReady Sc σ c P tb m → ∀ i, 1 ≤ i → i < T → ∀ σ1 tbs st,
     st.pc = Host.addrOf (k + 126) → SpawnInv rt Sc σ c P tb off T m p wp i σ1 tbs st.data →
-    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + 123) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 123) ∧
       ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) ∨ E st') st
 
 /-- **`SpawnTurnOr` at one entry `m` of the closure**, and one pool. -/
 def SpawnTurnAt [Host] (rt : Runtime) (Sc off k : Nat) (tb : BitVec 64) (E : MachineState → Prop) (σ : RtState) (c P : BitVec 64) (T : Nat)
     (m : MachineData) (p wp : BitVec 64) : Prop :=
   ∀ i, 1 ≤ i → i < T → ∀ σ1 tbs st, st.pc = Host.addrOf (k + 126) → SpawnInv rt Sc σ c P tb off T m p wp i σ1 tbs st.data →
-    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + 123) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 123) ∧
       ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) ∨ E st') st
 
 /-- **`SpawnTurnThen` at one entry `m` of the closure**, and one pool. -/
 def SpawnTurnThenAt [Host] (rt : Runtime) (Sc off k : Nat) (tb : BitVec 64) (E : MachineState → Prop) (σ : RtState) (c P : BitVec 64) (T : Nat)
     (m : MachineData) (p wp : BitVec 64) : Prop :=
   ∀ i, 1 ≤ i → i < T → ∀ σ1 tbs st, st.pc = Host.addrOf (k + 126) → SpawnInv rt Sc σ c P tb off T m p wp i σ1 tbs st.data →
-    (∀ st', (st'.pc = Host.addrOf (k + 123) ∧ ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) → Eventually (Host.step) E st') →
-    Eventually (Host.step) E st
+    (∀ st', (st'.pc = Host.addrOf (k + 123) ∧ ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) → Eventually (step1 Host.exe) E st') →
+    Eventually (step1 Host.exe) E st
 
 /-- **One turn of the thread loop with what follows it**: if each state after the turn leads to `E`, the turn does. -/
 def SpawnTurnThen [Host] (rt : Runtime) (Sc off k : Nat) (tb : BitVec 64) (E : MachineState → Prop) : Prop :=
   ∀ σ c P T m p wp, ClosurePre rt Sc σ c P T m → SpawnReady Sc σ c P tb m → ∀ i, 1 ≤ i → i < T → ∀ σ1 tbs st,
     st.pc = Host.addrOf (k + 126) → SpawnInv rt Sc σ c P tb off T m p wp i σ1 tbs st.data →
-    (∀ st', (st'.pc = Host.addrOf (k + 123) ∧ ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) → Eventually (Host.step) E st') →
-    Eventually (Host.step) E st
+    (∀ st', (st'.pc = Host.addrOf (k + 123) ∧ ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) → Eventually (step1 Host.exe) E st') →
+    Eventually (step1 Host.exe) E st
 
 end
 
@@ -337,7 +337,7 @@ variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {σ : RtState} {c P tb : Bit
 /-- **`TOPOLOGY` still holds the count at the capacity overflow**: written were only the frame and the closure's data word. -/
 theorem cap_at (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P T m) (hE : ClosureEnds T P E) (hT : threadCap ≤ T)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 25)) (hr : rspOf st.data = fb m + 8#64) (hk : Kept m.dmem st.data.dmem)
-    (hs : SameOutside m.dmem st.data.dmem (fun q ↦ InRange (fb m) 744 q ∨ InRange c 8 q)) : Eventually (Host.step) E st := by
+    (hs : SameOutside m.dmem st.data.dmem (fun q ↦ InRange (fb m) 744 q ∨ InRange c 8 q)) : Eventually (step1 Host.exe) E st := by
   have h8 := site8 h.rtp hr (kept_off hk)
   refine StopSite.stop_call_to (d' := 26) hp s25 hpc h8 fun lf hlf ↦ ?_
   obtain rfl := List.mem_singleton.mp hlf
@@ -367,7 +367,7 @@ theorem cap_at (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P 
 
 /-- **From the entry to `malloc(24 T)`.** -/
 theorem to_malloc_many (hp : NativeRustcX64.Placed code k) (hE : ClosureEnds T P E) (h : ClosurePre rt Sc σ c P T m) :
-    Eventually (Host.step) (Reach E k "malloc" 35 fun d ↦ Inv rt Sc σ c P T m σ d ∧ rspOf d = fb m ∧
+    Eventually (step1 Host.exe) (Reach E k "malloc" 35 fun d ↦ Inv rt Sc σ c P T m σ d ∧ rspOf d = fb m ∧
       reg d .rdi = BitVec.ofNat 64 (24 * T) ∧ reg d .r14 = BitVec.ofNat 64 (24 * T) ∧
       reg d .r15 = BitVec.ofNat 64 T ∧ T < 2 ^ 59) ⟨m, Host.addrOf (k + 0)⟩ := by
   obtain ⟨p, q, hwp, hwq, hw0, rfl, hT1⟩ := h.topo
@@ -431,7 +431,7 @@ theorem to_posix_many (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocSto
     (hT : T < 2 ^ 59) {σ1 : RtState} {w : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 35))
     (hr : rspOf st.data = fb m + 8#64) (hi : Inv rt Sc σ c P T m σ1 st.data) (hb : Blk σ m σ1 st.data w (24 * T))
     (hax : reg st.data .rax = w) (h15 : reg st.data .r15 = BitVec.ofNat 64 T) :
-    Eventually (Host.step) (Reach E k "posix_memalign" 94 fun d ↦ Inv rt Sc σ c P T m σ1 d ∧ rspOf d = fb m ∧
+    Eventually (step1 Host.exe) (Reach E k "posix_memalign" 94 fun d ↦ Inv rt Sc σ c P T m σ1 d ∧ rspOf d = fb m ∧
       reg d .rdi = fb m + BitVec.ofNat 64 248 ∧ reg d .rsi = 128#64 ∧ reg d .rdx = 640#64 ∧ reg d .rbx = w ∧
       reg d .r14 = BitVec.ofNat 64 T ∧ reg d .r15 = BitVec.ofNat 64 T ∧ Blk σ m σ1 d w (24 * T) ∧
       ∀ j < T, RowNew d.dmem w j) st := by
@@ -515,7 +515,7 @@ theorem to_tls (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st �
     (hout : WordAt st.data.dmem (fb m + BitVec.ofNat 64 248) 8 p.toNat) (hbx : reg st.data .rbx = w)
     (h14 : reg st.data .r14 = BitVec.ofNat 64 T) (h15 : reg st.data .r15 = BitVec.ofNat 64 T)
     (hrow : ∀ j < T, RowNew st.data.dmem w j) (hal : p.toNat % 128 = 0) (tbs : Nat → BitVec 64) (off : Nat) :
-    Eventually (Host.step) (fun st' ↦ E st' ∨ (st'.pc = Host.addrOf (k + 114) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ (st'.pc = Host.addrOf (k + 114) ∧
       rspOf st'.data = fb m + 8#64 ∧ Inv rt Sc σ c P T m σ2 st'.data ∧
       WordAt st'.data.dmem (fb m + BitVec.ofNat 64 136) 8 p.toNat ∧
       PoolMade σ m σ2 st'.data.dmem p w T 1 tbs off)) st := by
@@ -537,7 +537,7 @@ theorem to_tls (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st �
     · exact known_word (x := T) hi.w40 (by decide) rfl
     · exact known_word (x := p.toNat) hout (by decide) ((ptr0_eval env 1).trans (ofNat_toNat64 p).symm)
   have hstop : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 670) → rspOf st'.data = fb m + 8#64 →
-      Kept st.data.dmem st'.data.dmem → Eventually (Host.step) E st' := fun st' e1 e2 e3 ↦
+      Kept st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) E st' := fun st' e1 e2 e3 ↦
     (alloc_at (j' := 674) hp h.rtp s670 rfl e1 e2 fun q ho hq ↦ e3 q (hi.fr.off q ho hq)).mono fun _ ↦ hA _
   have htest : (SBool.cmp .ult .W64 (.var 0) (.lit 2)).eval env = false := by
     show CmpOp.apply .ult .W64 (BitVec.ofNat 64 T) (BitVec.ofNat 64 2) = false
@@ -604,7 +604,7 @@ theorem to_loop (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P
     (hr : rspOf st.data = fb m + 8#64) (hi : Inv rt Sc σ c P T m σ2 st.data)
     (h136 : WordAt st.data.dmem (fb m + BitVec.ofNat 64 136) 8 p.toNat)
     (hmade : PoolMade σ m σ2 st.data.dmem p w T 1 tbs off) (hnb : NewFromRt σ σ2 m) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 126) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 126) ∧
       ∃ σ3, SpawnInv rt Sc σ c P tb off T m p w 1 σ3 σ3.tls st'.data) st := by
   have h1 := h.rtp.1.1
   let env : Env := Env.ofMachine st.data [(fb m, 744)] (fun _ ↦ 0) (Host.addrOf (k + 116)).toBitVec
@@ -725,7 +725,7 @@ theorem to_loop (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P
 theorem loop_test (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) σ m) (hT : T < 2 ^ 59) {i : Nat}
     (hiT : i ≤ T) {σ1 : RtState} {p w : BitVec 64} {tbs : Nat → BitVec 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 123)) (hi : SpawnInv rt Sc σ c P tb off T m p w i σ1 tbs st.data) :
-    Eventually (Host.step) (fun st' ↦ SpawnInv rt Sc σ c P tb off T m p w i σ1 tbs st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ SpawnInv rt Sc σ c P tb off T m p w i σ1 tbs st'.data ∧
       ((i = T ∧ st'.pc = Host.addrOf (k + 616)) ∨ (i < T ∧ st'.pc = Host.addrOf (k + 126)))) st := by
   let env : Env := Env.ofMachine st.data [(fb m, 744)] (fun _ ↦ 0) 0
   have hwf : env.WFRo := frame_wf h hi.fr.off _
@@ -756,7 +756,7 @@ theorem spawn_loop (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ 
     {p w : BitVec 64} (hturn : SpawnTurnAt rt Sc off k tb E σ c P T m p w) :
     ∀ (f i : Nat), 1 ≤ i → i + f + 1 = T → ∀ σ1 tbs (st : MachineState), st.pc = Host.addrOf (k + 126) →
       SpawnInv rt Sc σ c P tb off T m p w i σ1 tbs st.data →
-      Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + 616) ∧
+      Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 616) ∧
         ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p w T σ2 tbs' st'.data) ∨ E st') st := by
   intro f
   induction f with
@@ -782,9 +782,9 @@ theorem spawn_loop (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ 
 /-- **The loop with what follows it**, from its head with `f + 1` threads left to start. -/
 theorem spawn_loop_then (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P T m) (hT : T < 2 ^ 59)
     (hs : SpawnReady Sc σ c P tb m) (hturn : SpawnTurnThen rt Sc off k tb E) {p w : BitVec 64}
-    (hX : ∀ st', (st'.pc = Host.addrOf (k + 616) ∧ ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p w T σ2 tbs' st'.data) → Eventually (Host.step) E st') :
+    (hX : ∀ st', (st'.pc = Host.addrOf (k + 616) ∧ ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p w T σ2 tbs' st'.data) → Eventually (step1 Host.exe) E st') :
     ∀ (f i : Nat), 1 ≤ i → i + f + 1 = T → ∀ σ1 tbs (st : MachineState), st.pc = Host.addrOf (k + 126) →
-      SpawnInv rt Sc σ c P tb off T m p w i σ1 tbs st.data → Eventually (Host.step) E st := by
+      SpawnInv rt Sc σ c P tb off T m p w i σ1 tbs st.data → Eventually (step1 Host.exe) E st := by
   intro f
   induction f with
   | zero =>
@@ -816,7 +816,7 @@ theorem SpawnInv.usable {i : Nat} {σ1 : RtState} {p w : BitVec 64} {tbs : Nat �
 theorem finish_many (hp : NativeRustcX64.Placed code k) (hT2 : 2 ≤ T) (h : ClosurePre rt Sc σ c P T m)
     (hs : SpawnReady Sc σ c P tb m) {σ1 : RtState} {p w : BitVec 64} {tbs : Nat → BitVec 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 616)) (hi : SpawnInv rt Sc σ c P tb off T m p w T σ1 tbs st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ClosurePostT rt Sc σ c P tb off T m st'.data) st := by
   have h1 := h.rtp.1.1
   have h2 := h.rtp.1.2.1
@@ -905,7 +905,7 @@ theorem finish_many (hp : NativeRustcX64.Placed code k) (hT2 : 2 ≤ T) (h : Clo
 theorem closure_to_loop (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (hpos : PosixMemalignSpec rt Sc)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr")
     (hT2 : 2 ≤ T) {σ : RtState} {c P : BitVec 64} (hE : ClosureEnds T P E) {m : MachineData} (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m) :
-    Eventually (Host.step) (fun st ↦ (T < 2 ^ 59 ∧ st.pc = Host.addrOf (k + 126) ∧ ∃ p σ1 tbs wp, SpawnInv rt Sc σ c P tb off T m p wp 1 σ1 tbs st.data) ∨ E st)
+    Eventually (step1 Host.exe) (fun st ↦ (T < 2 ^ 59 ∧ st.pc = Host.addrOf (k + 126) ∧ ∃ p σ1 tbs wp, SpawnInv rt Sc σ c P tb off T m p wp 1 σ1 tbs st.data) ∨ E st)
       ⟨m, Kraken.label! poolOnceClosureLabel⟩ := by
   rw [show poolOnceClosureLabel = entryLabel from rfl, hp.label entry_at, entry_zero]
   refine Eventually.bind (to_malloc_many hp hE h) fun st1 hst1 ↦ ?_
@@ -944,7 +944,7 @@ theorem closure_many_at (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec r
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hT2 : 2 ≤ T) {σ : RtState} {c P : BitVec 64} (hE : ClosureEnds T P E)
     {m : MachineData} (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
     (hturn : ∀ p wp, SpawnTurnAt rt Sc off k tb E σ c P T m p wp) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ClosurePostT rt Sc σ c P tb off T m st.data) ∨ E st)
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ClosurePostT rt Sc σ c P tb off T m st.data) ∨ E st)
       ⟨m, Kraken.label! poolOnceClosureLabel⟩ := by
   refine Eventually.bind (closure_to_loop (off := off) hp hmal hpos htls hplt hT2 hE h hs) fun st6 h6 ↦ ?_
   rcases h6 with ⟨hT, hpc6, p, σ3, tbs, wp, hi6⟩ | hs'
@@ -961,7 +961,7 @@ theorem closure_many_at (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec r
 theorem closure_many_or (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (hpos : PosixMemalignSpec rt Sc)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hturn : SpawnTurnOr rt Sc off k tb E)
     (hT2 : 2 ≤ T) (σ : RtState) (c P : BitVec 64) (hE : ClosureEnds T P E) :
-    Fmt.SpecOr (Host.step) E (Kraken.label! poolOnceClosureLabel) (fun m ↦ ClosurePre rt Sc σ c P T m ∧ SpawnReady Sc σ c P tb m)
+    Fmt.SpecOr (step1 Host.exe) E (Kraken.label! poolOnceClosureLabel) (fun m ↦ ClosurePre rt Sc σ c P T m ∧ SpawnReady Sc σ c P tb m)
       (ClosurePostT rt Sc σ c P tb off T) := fun m ⟨h, hs⟩ ↦
   closure_many_at hp hmal hpos htls hplt hT2 hE h hs fun p wp ↦ hturn σ c P T m p wp h hs
 
@@ -969,8 +969,8 @@ theorem closure_many_or (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec r
 theorem closure_many_then (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (hpos : PosixMemalignSpec rt Sc)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hturn : SpawnTurnThen rt Sc off k tb E)
     (hT2 : 2 ≤ T) {σ : RtState} {c P : BitVec 64} (hE : ClosureEnds T P E) {m : MachineData} (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
-    (hX : ∀ st', (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ ClosurePostT rt Sc σ c P tb off T m st'.data) → Eventually (Host.step) E st') :
-    Eventually (Host.step) E ⟨m, Kraken.label! poolOnceClosureLabel⟩ := by
+    (hX : ∀ st', (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ ClosurePostT rt Sc σ c P tb off T m st'.data) → Eventually (step1 Host.exe) E st') :
+    Eventually (step1 Host.exe) E ⟨m, Kraken.label! poolOnceClosureLabel⟩ := by
   refine Eventually.bind (closure_to_loop (off := off) hp hmal hpos htls hplt hT2 hE h hs) fun st6 h6 ↦ ?_
   rcases h6 with ⟨hT, hpc6, p, σ3, tbs, wp, hi6⟩ | hs'
   swap

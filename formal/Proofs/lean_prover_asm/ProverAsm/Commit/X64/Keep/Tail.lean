@@ -350,7 +350,7 @@ theorem memcpy_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       J os j σ lines st2.data → CopyAt m0 st2.data.dmem →
       (∀ r a, FreshK σ0 σ m0 r s1.data → InRange r.1 r.2 a → st2.data.dmem.get? a = s1.data.dmem.get? a) →
       P' (gC σv [] [] (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) B P' g' s
+    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) B P' g' s
       (relK σ0 T sc m0))
       s1 := by
   have hS8 : 8 ≤ S := by omega
@@ -454,7 +454,7 @@ theorem memcpy_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     (h48 : (g 48).toNat = 0) (h38 : (g 38).toNat = 0)
     (ht : ∀ x : Bool, (cT.envAt k g st.data).load 0 528 1 = BitVec.ofNat 64 (if x = true then 1 else 0) →
       t = if x = true then 1 else 0) :
-    Eventually (Host.step) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC
+    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC
       (PC rt σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0)) s1 := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨hdf, hG, -, hfl, v43, -, -, -, -, -, -, -, -, -, -, -, -, hal, -, hres⟩ := hA.p
@@ -497,7 +497,7 @@ theorem cT_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec rt Sm) (hJF : JFrame σ0 T sc m0 J) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT (PT rt σ0 T pool wp cell sc m0 msg J) g st
       (relK σ0 T sc m0)) :
-    Eventually (Host.step) (fun s =>
+    Eventually (step1 Host.exe) (fun s =>
       (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g' s
         (relK σ0 T sc m0) ∧
         g' 48 = g 48) ∨
@@ -619,7 +619,7 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cFr (PFr rt σ0 T pool wp cell sc m0 J) g st
       (relK σ0 T sc m0)) :
-    Eventually (Host.step) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cF
+    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cF
       (PF rt σ0 T pool wp cell sc m0 J) g' s (relK σ0 T sc m0)) st := by
   have hS8 : 8 ≤ S := by omega
   have hF := h.2.2.1
@@ -750,7 +750,7 @@ theorem cF_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec rt Sm) (hJF : JFrame σ0 T sc m0 J) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cF (PF rt σ0 T pool wp cell sc m0 J) g st
       (relK σ0 T sc m0)) :
-    Eventually (Host.step) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC2
+    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC2
       (PC2 rt σ0 T pool wp cell sc m0 J) g' s (relK σ0 T sc m0)) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨hdf, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hJ, -⟩ := hA.p

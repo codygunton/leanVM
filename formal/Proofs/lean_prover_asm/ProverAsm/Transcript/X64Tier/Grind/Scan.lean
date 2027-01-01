@@ -106,7 +106,7 @@ theorem fn_call (hFN : FirstNonceSpec) {A B : Cut2} (hArs : A.rs = rsW)
     (hrsi : S.reg .rsi = some (.var 30)) (hr8 : S.reg .r8 = some (.lit 131071)) {t : Nat}
     (hrdx : reg st1.data .rdx = BitVec.ofNat 64 ((512 * n + t) * 64))
     (hrcx : reg st1.data .rcx = BitVec.ofNat 64 ((512 * n + t) * 64 + 64)) :
-    Eventually (Host.step) (fun st2 => ∃ g', At2 k c.m0 672 (Out c) NoH B
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k c.m0 672 (Out c) NoH B
       (fun g' d => Pl c n g' d ∧ (∀ j, j < 36 → g' j = g j) ∧
         g' = gC [] res [] (A.envAt k g st.data) d ∧ FnOut c (512 * n + t) d) g' st2 (rtRel c.R0)) st1 := by
   have hP' := hP
@@ -268,7 +268,7 @@ theorem scan_call (hFN : FirstNonceSpec) {n : Nat} {g : Nat → BitVec 64} {st :
     (hm : Match (scan.envAt k g st.data) wScan.S2 st1.data) (hlt : (g 36).toNat < 512)
     (hpc : Stop.Ok (scan.envAt k g st.data) k st1
       (.call "_RNvNtCs98BHyqgxN8V_20keccak256_x86v3clmul5lanes11first_nonce" 140)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 => ∃ g', At2 k c.m0 672 (Out c) NoH afterScan (Pa c n) g' st2 (rtRel c.R0) ∧ g' 36 = g 36) st1 := by
   obtain ⟨hP, -, hno⟩ := hA.p
   have h33 := hP.2.2.2.2.2.2.2.1
@@ -314,10 +314,10 @@ abbrev σNext : List (Nat × Sym) := [(36, .bin .add .W64 (.var 36) (.lit 1))]
 theorem after_scan (hp : Placed code k) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH afterScan (Pa c n) g st (rtRel c.R0)) {R : MachineState → Prop}
     (kS : ∀ g' st', (g' 36).toNat = (g 36).toNat + 1 →
-      At2 k c.m0 672 (Out c) NoH scan (Ps c n) g' st' (rtRel c.R0) → Eventually (Host.step) R st')
+      At2 k c.m0 672 (Out c) NoH scan (Ps c n) g' st' (rtRel c.R0) → Eventually (step1 Host.exe) R st')
     (kJ : ∀ g' st', At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g' st' (rtRel c.R0) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hP, hlt, hno, htag⟩ := hA.p
   have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
     rw [← hA.fixed.base, BitVec.add_sub_cancel]
@@ -406,9 +406,9 @@ theorem after_scan (hp : Placed code k) {n : Nat} {g : Nat → BitVec 64} {st : 
 
 /-- **The scan**: from task `i` (ghost 36) to the join, by induction on the tasks left. -/
 theorem scan_spec (hp : Placed code k) (hFN : FirstNonceSpec) {n : Nat} {R : MachineState → Prop}
-    (kJ : ∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0) → Eventually (Host.step) R st) :
+    (kJ : ∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st) :
     ∀ (m : Nat) (g : Nat → BitVec 64) (st : MachineState), 512 - (g 36).toNat = m →
-      At2 k c.m0 672 (Out c) NoH scan (Ps c n) g st (rtRel c.R0) → Eventually (Host.step) R st := by
+      At2 k c.m0 672 (Out c) NoH scan (Ps c n) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st := by
   intro m
   induction m using Nat.strong_induction_on with
   | _ m IH =>
@@ -461,10 +461,10 @@ theorem scan_spec (hp : Placed code k) (hFN : FirstNonceSpec) {n : Nat} {R : Mac
 
 /-- **The window on one thread**: from the scan's first task to the join. -/
 theorem scan_window (hp : Placed code k) (hFN : FirstNonceSpec) {n : Nat} {R : MachineState → Prop}
-    (kJ : ∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0) → Eventually (Host.step) R st)
+    (kJ : ∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH scan (fun g d => Pl c n g d ∧ g 36 = 0#64) g st (rtRel c.R0)) :
-    Eventually (Host.step) R st := by
+    Eventually (step1 Host.exe) R st := by
   have h0 : (g 36).toNat = 0 := by rw [hA.p.2]; rfl
   exact scan_spec he hp hFN kJ _ g st rfl
     { hA with p := ⟨hA.p.1, by omega, fun j hj => absurd hj (by omega)⟩ }

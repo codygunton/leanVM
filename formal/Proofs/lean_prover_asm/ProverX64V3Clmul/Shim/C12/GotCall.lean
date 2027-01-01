@@ -35,7 +35,7 @@ theorem rsp_callData (m : MachineData) (ra : BitVec 64) : rspOf (callData m ra) 
 /-- One instruction, run from its address: the step's postcondition holds exactly when the effects' does. -/
 theorem step1_iff_of_interp {k : Nat} {i : Instr} {p : Program}
     (hdp : (.instr i :: p).IsInfixAt Host.prog k) {post : MachineState → Prop} {s : MachineData} :
-    Host.step ⟨s, Host.addrOf k⟩ post ↔
+    step1 Host.exe ⟨s, Host.addrOf k⟩ post ↔
       (Directive.interp (.instr i) s ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
         (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All post := by
   refine ⟨fun hh => ?_, fun h => step1_of_interp hdp h⟩
@@ -56,7 +56,7 @@ theorem got_enter {k : Nat} {l : Label} {m : MachineData}
     (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))))
     (hslot : SlotBound m l) (hs : StackOk m 8) (post : MachineState → Prop) :
-    Host.step ⟨m, Host.addrOf k⟩ post ↔
+    step1 Host.exe ⟨m, Host.addrOf k⟩ post ↔
       post ⟨callData m (Host.addrOf (k + 1)).toBitVec, Kraken.label! l⟩ := by
   obtain ⟨i, hi, hv⟩ := ProverAsm.Runtime.LibcWitness.loadInt_word hslot
   obtain ⟨j, hj⟩ := ProverAsm.Bus.X64.Flush.loadInt_some (slot_mapped (S := 0) hs)
@@ -82,10 +82,10 @@ theorem got_call {k : Nat} {l : Label} {m : MachineData}
     (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))))
     (hslot : SlotBound m l) (hs : StackOk m 8) :
-    Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! l ∧
+    step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! l ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
-    ∀ a, Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) → P a →
-      Eventually (Host.step)
+    ∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) → P a →
+      Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ Q a st.data)
         ⟨m, Host.addrOf k⟩ := by
   have hret : retOf (callData m (Host.addrOf (k + 1)).toBitVec) = Host.addrOf (k + 1) := by

@@ -86,7 +86,7 @@ theorem pass {i j : Nat} {S1 : SState} (hp : NativeRustcX64.Placed code k) (he :
     (hlim : ([⟨[], S1, .at j⟩] : List Leaf).all (fun lf ↦ writesWithin lf.S []) = true)
     (h1 : S1.reg .rsp = some (.ptr 0 8)) (h2 : keepsAll cs S1 = true)
     (cont : ∀ st1 : MachineState, St S 8 m0 st1.data → st1.pc = Host.addrOf (k + j) →
-      Eventually (Host.step) (Goal S m0) st1) : Eventually (Host.step) (Goal S m0) st := by
+      Eventually (step1 Host.exe) (Goal S m0) st1) : Eventually (step1 Host.exe) (Goal S m0) st := by
   refine wstep (Ws := []) (Rs := [((Kraken.label! sipInitLabel).toBitVec, 32)]) (j := 0) hp hw (env_wf he hS h.kept)
     hpc rfl rfl ⟨rfl, rfl, trivial⟩ ⟨h.fr.rsp, trivial⟩ ⟨rfl, trivial⟩ (fun _ h ↦ nomatch h) trivial trivial [] hlim
     fun lf hlf st1 hh hk hs ↦ ?_
@@ -97,7 +97,7 @@ theorem pass {i j : Nat} {S1 : SState} (hp : NativeRustcX64.Placed code k) (he :
 
 /-- The end: the hash in RAX, and the return. -/
 theorem at71 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 96 ≤ S) (h : St S 8 m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + 71)) : Eventually (Host.step) (Goal S m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 71)) : Eventually (step1 Host.exe) (Goal S m0) st := by
   refine wstep (Ws := []) (Rs := [((Kraken.label! sipInitLabel).toBitVec, 32)]) (j := 0) hp w71 (env_wf he hS h.kept)
     hpc (by decide +kernel) rfl ⟨rfl, rfl, trivial⟩ ⟨h.fr.rsp, trivial⟩ ⟨rfl, trivial⟩ (fun _ h ↦ nomatch h) trivial
     trivial [] (by decide +kernel) fun lf hlf st1 hh hk hs ↦ ?_
@@ -108,7 +108,7 @@ theorem at71 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 96 ≤ S)
 
 /-- **From the second `write`'s return**: the last rounds. -/
 theorem at25 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 96 ≤ S) (h : St S 8 m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + 25)) : Eventually (Host.step) (Goal S m0) st :=
+    (hpc : st.pc = Host.addrOf (k + 25)) : Eventually (step1 Host.exe) (Goal S m0) st :=
   pass hp he hS w25 h hpc (by decide +kernel) rfl (by decide +kernel) fun _ h1 hpc1 ↦
   pass hp he hS w42 h1 hpc1 (by decide +kernel) rfl (by decide +kernel) fun _ h2 hpc2 ↦
   pass hp he hS w57 h2 hpc2 (by decide +kernel) rfl (by decide +kernel) fun _ h3 hpc3 ↦ at71 hp he hS h3 hpc3
@@ -120,8 +120,8 @@ theorem call_write (hw : SipWriteSpec S0) (he : Ent S m0) (hS : 96 + S0 ≤ S) (
     (hdx : (reg st.data .rdx).toNat = n) (hm : ReadOk S0 st.data a n)
     (hoff : ∀ i < n, ¬ InRange (fr 96 m0 + BitVec.ofNat 64 16) 72 (a + BitVec.ofNat 64 i))
     (cont : ∀ st1 : MachineState, St S 8 m0 st1.data → st1.pc = Host.addrOf (k + j) →
-      reg st1.data .rbx = reg st.data .rbx → Eventually (Host.step) (Goal S m0) st1) :
-    Eventually (Host.step) (Goal S m0) st := by
+      reg st1.data .rbx = reg st.data .rbx → Eventually (step1 Host.exe) (Goal S m0) st1) :
+    Eventually (step1 Host.exe) (Goal S m0) st := by
   have hS' : 96 ≤ S := by omega
   have hr := h.fr.rsp0
   have hself := frame_read (S' := S0) (o := 16) (n := 72) he.stack (stackAt_of_kept he.stack h.kept) hr hS (by decide) (by decide) (by decide)
@@ -152,7 +152,7 @@ theorem call_write (hw : SipWriteSpec S0) (he : Ent S m0) (hS : 96 + S0 ≤ S) (
 /-- **From the first `write`'s return**: the byte `0xFF` that ends the string. -/
 theorem at20 (hp : NativeRustcX64.Placed code k) (hw : SipWriteSpec S0) (he : Ent S m0) (hS : 96 + S0 ≤ S) (h : St S 8 m0 st.data)
     (hbx : reg st.data .rbx = fr 96 m0 + BitVec.ofNat 64 16) (hpc : st.pc = Host.addrOf (k + 20)) :
-    Eventually (Host.step) (Goal S m0) st := by
+    Eventually (step1 Host.exe) (Goal S m0) st := by
   have hS' : 96 ≤ S := by omega
   refine wstep (Ws := []) (Rs := [((Kraken.label! sipInitLabel).toBitVec, 32)]) (j := 25) hp w20
     (env_wf he hS' h.kept) hpc (by decide +kernel) rfl ⟨rfl, rfl, trivial⟩ ⟨h.fr.rsp, hbx, trivial⟩ ⟨rfl, trivial⟩
@@ -176,7 +176,7 @@ theorem at20 (hp : NativeRustcX64.Placed code k) (hw : SipWriteSpec S0) (he : En
 
 /-- **The entry**: the hasher's start, and the string's `write`. -/
 theorem at0 (hp : NativeRustcX64.Placed code k) (hw : SipWriteSpec S0) (he : Ent S m0) (hS : 96 + S0 ≤ S) :
-    Eventually (Host.step) (Goal S m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (step1 Host.exe) (Goal S m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 96 ≤ S := by omega
   have hk0 : Kept m0.dmem m0.dmem := fun _ h ↦ h
   refine wstep (Ws := []) (Rs := [((Kraken.label! sipInitLabel).toBitVec, 32)]) (j := 20) hp w0

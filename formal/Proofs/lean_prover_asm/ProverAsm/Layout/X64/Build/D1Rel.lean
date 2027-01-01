@@ -94,7 +94,7 @@ theorem rel_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.add
     (h12 : Apart pool 640 (addrOf globalPanicCountLabel) 8)
     (hlk : WordAt st.data.dmem (F + BitVec.ofNat 64 120) 8 (pool + BitVec.ofNat 64 536).toNat)
         (hv : XVals pool st.data.dmem) :
-    Eventually (Host.step) (RelEnd k pool F base (reg st.data .r14) st.data.dmem) st := by
+    Eventually (step1 Host.exe) (RelEnd k pool F base (reg st.data .r14) st.data.dmem) st := by
   let env : Env := { Env.ofMachine st.data [(F, 2888), (pool, 640), (addrOf globalPanicCountLabel,
       8)] with roRegions := [2] }
   have hwf : env.WFRo := by

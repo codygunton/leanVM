@@ -51,7 +51,7 @@ theorem AtFin.finish_run (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : En
     (htls : TlsGetAddrSpec c.rt z.Sap (P.tbs 0)) (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec c.rt z.Sap) {Sf : Nat} (hfreeO : FreeSpec c.rt Sf)
     (hSf : Sf + 80 ≤ z.Sap) (hfreeT : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hcpyT : MemcpySpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + WalkMem.walkFrame)) :
-    Eventually (Host.step) (fun st' ↦ FailStop (¬ yp.2.2.size ≤ yp.2.1.steps) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ FailStop (¬ yp.2.2.size ≤ yp.2.1.steps) st' ∨
       (∃ w, Dispatch (segMachine c.plan) p (Pass.bs n c.threads) yp (some w) ∧
         ∃ i es' bl' buf σ' tb', AgainAt c i w es' bl' buf σ' tb' st' ∧ PoolAt c σ' tb' (bl' ++ buf) st'.data.dmem) ∨
       AtRet c st') st := by

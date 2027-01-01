@@ -101,7 +101,7 @@ theorem entry5_vwE (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.
     (hm : Match (entry5.envAt c.k g s.data) wEntry5.S1 s1.data)
     (hc : (SBool.cmp .ult .W64 (.var 41) (.load 6 0 8)).eval (entry5.envAt c.k g s.data) = false)
     (hpc : Stop.Ok (entry5.envAt c.k g s.data) c.k s1 (.call Callees.VecWith.f192VecSym 492)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c vwE (PVwE c) (gC σEntry51_vwE [] vwM (entry5.envAt c.k g s.data) s2.data) s2) s1 := by
   obtain ⟨o, names, prog, byPc, w, k, ke, kv, j, es, hk, hidx, hle, hj, hes, hlead, hwk, h87, h92,
     h84, h85, h39, h38, hkv, h41, h40, hNS, h95, h97, h96, h96a, hcap, hbody, hG⟩ := hA.p

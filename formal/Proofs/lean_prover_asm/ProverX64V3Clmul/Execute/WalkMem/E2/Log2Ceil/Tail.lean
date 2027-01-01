@@ -92,7 +92,7 @@ theorem put_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2359)) (hI : HintInv c s L m h s1 st.data)
     (hrbp : reg st.data .rbp = c.ma) (h13 : reg st.data .r13 = BitVec.ofNat 64 a)
     (h14 : reg st.data .r14 = BitVec.ofNat 64 (ofK (g ^ mu)).c0.lane.toNat) :
-    Eventually (Host.step) (EndAt c k s L m (s1.mem.put a (ofK (g ^ mu)))) st := by
+    Eventually (step1 Host.exe) (EndAt c k s L m (s1.mem.put a (ofK (g ^ mu)))) st := by
   obtain ⟨hon, hstep, kl, hr, hsame, -⟩ := hI
   have Hh := hon.held
   have ha32 : a < 2 ^ 32 := by unfold maxCells at ha; omega
@@ -116,7 +116,7 @@ theorem put_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
   have key : ∀ st1 : MachineState, Match env w2359.S0 st1.data →
       ((st1.pc = Host.addrOf (k + putL.iL) ∧ a < s1.mem.used) ∨
         (st1.pc = Host.addrOf (k + putL.iG) ∧ s1.mem.used ≤ a)) →
-      Eventually (Host.step) (EndAt c k s L m (s1.mem.put a v)) st1 := by
+      Eventually (step1 Host.exe) (EndAt c k s L m (s1.mem.put a v)) st1 := by
     rintro ⟨d1, pc1⟩ hm1 hi
     obtain ⟨hon1, kl1, hst1⟩ := hon.leaf hwf hm1 hrsp1 hww hff
     have hv : WordE d1.dmem (c.slot putL.q) v := by
@@ -140,12 +140,12 @@ theorem put_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
         ⟨hr, hsame.1, hsame.2.1, hsame.2.2.1, hsame.2.2.2⟩, fun _ _ ↦ rfl, fun _ _ _ ↦ rfl⟩
     have hput1 : ∀ {i : Nat}, (i = putL.iL ∧ a < s1.mem.used) ∨
         (i = putL.iG ∧ s1.mem.used ≤ a) →
-        Eventually (Host.step) (PutPost c k true s L m putL d1 s1 a v)
+        Eventually (step1 Host.exe) (PutPost c k true s L m putL d1 s1 a v)
           ⟨d1, Host.addrOf (k + i)⟩ := fun hi' ↦
       hputc k hpl c hG hC hSp putL true putL_walks.toPutLookWalks s s1 L m d1 hPS a v ha
         hrbx hr13 (fun h ↦ absurd h (by decide)) hv hv hr14 (by rw [e1]; rfl) (by rw [e2]; rfl) _
         (hi'.imp_right fun h ↦ ⟨h.1, h.2, putL_walks⟩)
-    have hrun : Eventually (Host.step) (PutPost c k true s L m putL d1 s1 a v) ⟨d1, pc1⟩ := by
+    have hrun : Eventually (step1 Host.exe) (PutPost c k true s L m putL d1 s1 a v) ⟨d1, pc1⟩ := by
       rcases hi with ⟨h, hlt⟩ | ⟨h, hge⟩
       · simp only at h; rw [h]; exact hput1 (.inl ⟨rfl, hlt⟩)
       · simp only at h; rw [h]; exact hput1 (.inr ⟨rfl, hge⟩)
@@ -175,7 +175,7 @@ theorem tail_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
     {dst nbits floor : Nat} (H : HintPre c s L i n hp sp (.log2Ceil bits dst nbits floor) sid m)
     {x0 : Mem GPow} {b : Nat} {st : MachineState}
     (hT : AtTail c k s L m x0 (hintAt hp i) b nbits st) :
-    Eventually (Host.step) (EndAt c k s L m (tailRes x0 s.r.fp dst b nbits floor)) st := by
+    Eventually (step1 Host.exe) (EndAt c k s L m (tailRes x0 s.r.fp dst b nbits floor)) st := by
   have hF : log2CeilFields m.dmem (hintAt hp i) bits dst nbits floor := H.hint.1
   have hnb : nbits ≤ 128 := H.wf
   obtain ⟨hpc, ⟨s1, rfl, hI, hrbp⟩, hdx, hax, hr14⟩ := hT

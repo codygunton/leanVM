@@ -178,7 +178,7 @@ theorem dispatch_381_of (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc 
     (hlink : ∀ r Hq L d, c.fr.RtNow (plainView r Hq) L d → c.fr.Keeps d → Sh'.At r d.dmem Hq →
       HeldLinkOf (PoolOf W) Sh' (readyVocab tb cell off σs ms) rt (InRegions (proveImage.writable ++ proveImage.cells tb)) r d Hq)
     (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ bl E ph, PlanParts R c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) E
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ bl E ph, PlanParts R c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) E
       (EoDone c nc hs ctrl N (postG g) E) ph ∧ PlanDone k c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) st' ∧
         ∃ T < 2 ^ 64, TopologyAt T st'.data.dmem) st := by
   have hP : PTls c nc hs ctrl N tb g st.data := hA.p
@@ -405,7 +405,7 @@ theorem dispatch_381_at (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc 
     (hlink : ∀ r Hq L d, c.fr.RtNow (plainView r Hq) L d → c.fr.Keeps d → Sh'.At r d.dmem Hq →
       HeldLink Sh' (readyVocab tb cell off σs ms) rt (InRegions (proveImage.writable ++ proveImage.cells tb)) r d Hq)
     (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ bl E ph, PlanParts R c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) E
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ bl E ph, PlanParts R c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) E
       (EoDone c nc hs ctrl N (postG g) E) ph ∧ PlanDone k c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) st' ∧
         ∃ T < 2 ^ 64, TopologyAt T st'.data.dmem) st :=
   dispatch_381_of (W := fun _ ↦ True) hp' he he2 hl hvn hdk (fun hu ↦ ⟨fun hS hs hc ↦ ((hset.pool hu).run hS hs hc).of_true⟩) (fun _ _ _ _ _ _ _ ↦ trivial) hset hw hcs hSt hSp htopo hpool hf hI hR hRm hRg hM hcnt hro hvt hSd hbud hst hd hL hcl
@@ -420,7 +420,7 @@ theorem dispatch_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs 
     (hlink : ∀ r Hq L d, c.fr.RtNow (plainView r Hq) L d → c.fr.Keeps d → Sh'.At r d.dmem Hq →
       HeldLink Sh' (readyVocab tb cell off σs ms) rt (InRegions (proveImage.writable ++ proveImage.cells tb)) r d Hq)
     (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ bl E ph, PlanParts R c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) E
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ bl E ph, PlanParts R c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) E
       (EoDone c nc hs ctrl N (postG g) E) ph ∧ PlanDone k c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) st' ∧
         ∃ T < 2 ^ 64, TopologyAt T st'.data.dmem) st := by
   obtain ⟨w, hs, hw⟩ := hset.exists_at

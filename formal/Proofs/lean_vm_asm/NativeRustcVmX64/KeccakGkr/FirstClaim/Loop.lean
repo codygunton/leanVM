@@ -199,7 +199,7 @@ private theorem kmul_local (h : PreOk inst segment outputWeights m0)
     (hdst : calleeSaved dst = true) (hcs : ∀ r ∈ rs, calleeSaved r = true)
     (he : exec block localS = some (after block localS, .call NativeRustcVmX64.Vm.Kmul.entryLabel))
     (hok : CallOk (after block localS) a b dst rs) :
-    Eventually (Host.step) (fun u ↦
+    Eventually (step1 Host.exe) (fun u ↦
       u.pc = Host.addrOf (offt + block.length) ∧ Body m0 u.data ∧
       reg u.data .rax = (kmul (UInt64.ofBitVec (a.eval (frameEnv m0 st.data 1328 [] (fun _ ↦ 0)
           (Host.addrOf (offt + block.length)).toBitVec)))
@@ -265,7 +265,7 @@ private theorem inner_mul (q : InnerKind) (hp : Placed code k)
     (hi : base + j < 1600) (hbit : outBit + j < 64)
     (hpc : st.pc = Host.addrOf (k + q.loadOffset))
     (hI : InnerInv q m0 row base outBit len j scale st.data) :
-    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + q.storeOffset) ∧
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + q.storeOffset) ∧
       InnerMul q m0 row base outBit len j scale st.data s'.data) st := by
   let i := base + j
   let cell := off (wA m0) (24 * i)
@@ -425,7 +425,7 @@ private theorem inner_step (q : InnerKind) (hp : Placed code k)
     (hsize : row.size = 1600) (hbase : base + len ≤ 1600) (hbit : outBit + len ≤ 64) (hj : j < len)
     (hpc : st.pc = Host.addrOf (k + q.loadOffset))
     (hI : InnerInv q m0 row base outBit len j scale st.data) :
-    Eventually (Host.step) (fun s' ↦ InnerKeeps m0 st.data.dmem s'.data.dmem ∧
+    Eventually (step1 Host.exe) (fun s' ↦ InnerKeeps m0 st.data.dmem s'.data.dmem ∧
       ((j + 1 < len ∧ s'.pc = Host.addrOf (k + q.loadOffset) ∧
         InnerInv q m0 row base outBit len (j + 1) scale s'.data) ∨
        (j + 1 = len ∧ s'.pc = Host.addrOf (k + q.exitOffset) ∧
@@ -534,7 +534,7 @@ private theorem run_window (q : InnerKind) (hp : Placed code k)
     {row : Array EW} {base outBit len : Nat} {scale : EW} {st : MachineState}
     (hsize : row.size = 1600) (hbase : base + len ≤ 1600) (hbit : outBit + len ≤ 64) (hlen : 0 < len)
     (hpc : st.pc = Host.addrOf (k + q.loadOffset)) (hI : InnerInv q m0 row base outBit len 0 scale st.data) :
-    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + q.exitOffset) ∧
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + q.exitOffset) ∧
       InnerDone q m0 row base outBit len scale st.data s'.data) st :=
   loop (fun n s ↦ ∃ j, n = len - j ∧ j < len ∧ s.pc = Host.addrOf (k + q.loadOffset) ∧
       InnerInv q m0 row base outBit len j scale s.data ∧ InnerKeeps m0 st.data.dmem s.data.dmem)
@@ -554,7 +554,7 @@ theorem firstWindow (hp : Placed code k) (hpre : FirstClaimPre inst segment outp
     {row : Array EW} {base outBit len : Nat} {scale : EW} {st : MachineState}
     (hsize : row.size = 1600) (hbase : base + len ≤ 1600) (hbit : outBit + len ≤ 64) (hlen : 0 < len)
     (hpc : st.pc = Host.addrOf (k + b8Offset)) (hI : InnerInv .first m0 row base outBit len 0 scale st.data) :
-    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + b12Offset) ∧
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b12Offset) ∧
       InnerDone .first m0 row base outBit len scale st.data s'.data) st :=
   run_window .first hp hpre hmul hsize hbase hbit hlen hpc hI
 
@@ -564,7 +564,7 @@ theorem secondWindow (hp : Placed code k) (hpre : FirstClaimPre inst segment out
     {row : Array EW} {base outBit len : Nat} {scale : EW} {st : MachineState}
     (hsize : row.size = 1600) (hbase : base + len ≤ 1600) (hbit : outBit + len ≤ 64) (hlen : 0 < len)
     (hpc : st.pc = Host.addrOf (k + b16Offset)) (hI : InnerInv .second m0 row base outBit len 0 scale st.data) :
-    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + b20Offset) ∧
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b20Offset) ∧
       InnerDone .second m0 row base outBit len scale st.data s'.data) st :=
   run_window .second hp hpre hmul hsize hbase hbit hlen hpc hI
 

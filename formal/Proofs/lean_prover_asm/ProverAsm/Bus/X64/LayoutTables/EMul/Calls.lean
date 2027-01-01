@@ -112,7 +112,7 @@ theorem fresh_out (hpre : EMulPre S x y m0) (hS : 128 ≤ S) {g' : Nat → BitVe
 /-- **From `c1` to `c2`**: product 2. -/
 theorem c1_step (hp : Placed code k) (hc : ClmulSpec Sc) (hpre : EMulPre S x y m0) (hS : Sc + 128 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 128 (Out S m0) NoH c1 (PAt S m0 x y 1) g st) :
-    Eventually (Host.step) (fun st => ∃ g, At2 k m0 128 (Out S m0) NoH c2 (PAt S m0 x y 2) g st) st := by
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 128 (Out S m0) NoH c2 (PAt S m0 x y 2) g st) st := by
   obtain ⟨⟨hdf, hsame⟩, hl, hpr⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w1 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -128,7 +128,7 @@ theorem c1_step (hp : Placed code k) (hc : ClmulSpec Sc) (hpre : EMulPre S x y m
 /-- **From `c2` to `c3`**: product 3. -/
 theorem c2_step (hp : Placed code k) (hc : ClmulSpec Sc) (hpre : EMulPre S x y m0) (hS : Sc + 128 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 128 (Out S m0) NoH c2 (PAt S m0 x y 2) g st) :
-    Eventually (Host.step) (fun st => ∃ g, At2 k m0 128 (Out S m0) NoH c3 (PAt S m0 x y 3) g st) st := by
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 128 (Out S m0) NoH c3 (PAt S m0 x y 3) g st) st := by
   obtain ⟨⟨hdf, hsame⟩, hl, hpr⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w2 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -144,7 +144,7 @@ theorem c2_step (hp : Placed code k) (hc : ClmulSpec Sc) (hpre : EMulPre S x y m
 /-- **From `c3` to `c4`**: product 4. -/
 theorem c3_step (hp : Placed code k) (hc : ClmulSpec Sc) (hpre : EMulPre S x y m0) (hS : Sc + 128 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 128 (Out S m0) NoH c3 (PAt S m0 x y 3) g st) :
-    Eventually (Host.step) (fun st => ∃ g, At2 k m0 128 (Out S m0) NoH c4 (PAt S m0 x y 4) g st) st := by
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 128 (Out S m0) NoH c4 (PAt S m0 x y 4) g st) st := by
   obtain ⟨⟨hdf, hsame⟩, hl, hpr⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w3 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -161,7 +161,7 @@ theorem c3_step (hp : Placed code k) (hc : ClmulSpec Sc) (hpre : EMulPre S x y m
 /-- **From `c4` to `c5`**: product 5. -/
 theorem c4_step (hp : Placed code k) (hc : ClmulSpec Sc) (hpre : EMulPre S x y m0) (hS : Sc + 128 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 128 (Out S m0) NoH c4 (PAt S m0 x y 4) g st) :
-    Eventually (Host.step) (fun st => ∃ g, At2 k m0 128 (Out S m0) NoH c5 (PAt S m0 x y 5) g st) st := by
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 128 (Out S m0) NoH c5 (PAt S m0 x y 5) g st) st := by
   obtain ⟨⟨hdf, hsame⟩, hl, hpr⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w4 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -178,7 +178,7 @@ theorem c4_step (hp : Placed code k) (hc : ClmulSpec Sc) (hpre : EMulPre S x y m
 /-- **From `c5` to `c6`**: product 6. -/
 theorem c5_step (hp : Placed code k) (hc : ClmulSpec Sc) (hpre : EMulPre S x y m0) (hS : Sc + 128 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 128 (Out S m0) NoH c5 (PAt S m0 x y 5) g st) :
-    Eventually (Host.step) (fun st => ∃ g, At2 k m0 128 (Out S m0) NoH c6 (PAt S m0 x y 6) g st) st := by
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 128 (Out S m0) NoH c6 (PAt S m0 x y 6) g st) st := by
   obtain ⟨⟨hdf, hsame⟩, hl, hpr⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w5 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩

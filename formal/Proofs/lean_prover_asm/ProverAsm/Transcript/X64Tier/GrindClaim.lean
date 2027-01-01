@@ -349,8 +349,8 @@ theorem head_walk (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineStat
       (g 18).toNat < (g 19).toNat → (g 18).toNat < c.b →
       Stop.Ok (head.envAt k g st.data) k st1
         (.call "_RNvNtCs98BHyqgxN8V_20keccak256_x86v3clmul5lanes11first_nonce" 38) →
-      Eventually (Host.step) (Done c) st1) :
-    Eventually (Host.step) (Done c) st := by
+      Eventually (step1 Host.exe) (Done c) st1) :
+    Eventually (step1 Host.exe) (Done c) st := by
   obtain ⟨hL, hI⟩ := hA.p
   have hld := loads c hL.mem hL.best hL.ctx hI (Host.addrOf (k + head.ret)).toBitVec
   have hb64 := wordAt_lt (c.bestAt hL.mem)
@@ -493,7 +493,7 @@ theorem head_call (hFN : FirstNonceSpec) {g : Nat → BitVec 64} {st : MachineSt
     (hltb : (g 18).toNat < c.b)
     (hpc : Stop.Ok (head.envAt k g st.data) k st1
       (.call "_RNvNtCs98BHyqgxN8V_20keccak256_x86v3clmul5lanes11first_nonce" 38)) :
-    Eventually (Host.step) (fun st2 => ∃ g', At2 k c.m0 64 (Out c) NoH after (Pa c) g' st2 ∧
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k c.m0 64 (Out c) NoH after (Pa c) g' st2 ∧
       g' 19 = g 19 ∧ g' 18 = g 18) st1 := by
   obtain ⟨hL, hI⟩ := hA.p
   obtain ⟨-, -, -, l4, -, -, l7, l8, l9⟩ :=
@@ -609,9 +609,9 @@ def σNext : List (Nat × Sym) := [(18, .bin .add .W64 (.var 18) (.lit 1))]
 task by the `lock cmpxchg` and the closure returns. -/
 theorem after_spec (hp : Placed code k) {n : Nat}
     (IH : ∀ g st, (g 19).toNat - (g 18).toNat < n → At2 k c.m0 64 (Out c) NoH head (Ph c) g st →
-      Eventually (Host.step) (Done c) st)
+      Eventually (step1 Host.exe) (Done c) st)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 64 (Out c) NoH after (Pa c) g st)
-    (hn : (g 19).toNat - (g 18).toNat = n) : Eventually (Host.step) (Done c) st := by
+    (hn : (g 19).toNat - (g 18).toNat = n) : Eventually (step1 Host.exe) (Done c) st := by
   obtain ⟨hB, hI, hlo, hlt, hltb, hscan, htag⟩ := hA.p
   have hb64 := wordAt_lt (c.bestAt hB.mem)
   refine At2.walk hp hA wAfter ⟨trivial, trivial, trivial⟩ ⟨?_, ?_, trivial⟩
@@ -713,7 +713,7 @@ theorem after_spec (hp : Placed code k) {n : Nat}
 tasks left. -/
 theorem loop_spec (hp : Placed code k) (hFN : FirstNonceSpec) : ∀ n (g : Nat → BitVec 64)
     (st : MachineState), (g 19).toNat - (g 18).toNat = n →
-    At2 k c.m0 64 (Out c) NoH head (Ph c) g st → Eventually (Host.step) (Done c) st := by
+    At2 k c.m0 64 (Out c) NoH head (Ph c) g st → Eventually (step1 Host.exe) (Done c) st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n IH =>
@@ -873,7 +873,7 @@ theorem loop_of {g g' : Nat → BitVec 64} {d : MachineData} (hL : Loop c g d) (
 /-- **From `head0`** to the loop's head, its regions found from `ctx` and the inner environment. -/
 theorem head_of_head0 (hp : Placed code k) (hFN : FirstNonceSpec) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 64 (Out c) NoH head0 (Loop c) g st) :
-    Eventually (Host.step) (Done c) st := by
+    Eventually (step1 Host.exe) (Done c) st := by
   have hL := hA.p
   obtain ⟨-, -, e3, e4, -, e6, e7, e8, -⟩ := c.envAt hL.mem
   have hf : rspOf c.m0 - BitVec.ofNat 64 64 = g 17 := hA.fixed.base_eq.symm
@@ -979,7 +979,7 @@ theorem head_of_head0 (hp : Placed code k) (hFN : FirstNonceSpec) {g : Nat → B
 
 /-- **The entry**: from the call, the head of the loop with the first task. -/
 theorem entry_spec (hp : Placed code k) (hFN : FirstNonceSpec) :
-    Eventually (Host.step) (Done c) ⟨c.m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (Done c) ⟨c.m0, Host.addrOf k⟩ := by
   have hg17 : rspOf c.m0 - BitVec.ofNat 64 64 = entryG c.m0 64 [] 17 := by
     rw [entryG_low (by decide)]; rfl
   have hg5 : entryG c.m0 64 [] 5 = c.data := by

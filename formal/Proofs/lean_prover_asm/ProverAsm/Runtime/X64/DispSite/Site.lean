@@ -78,7 +78,7 @@ structure JobTo [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T :
         J q → m.dmem.get? q = s.dmem.get? q) →
     (∀ q, (m.dmem.get? q).isSome = (s.dmem.get? q).isSome) →
     (∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off job cell σ l 0 m slot (fun _ ↦ False) stop stk mem) J R W) →
-    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' l', JobEnd rt T wp sc Sd l σ Wr End m st.data.dmem σ' l') ∧
       Woken T wp σ.thr m.dmem st.data.dmem) o
 
@@ -207,7 +207,7 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     {Wr : BitVec 64 → Prop}
     {stop : MachineState → Prop} (hst : StopsOk stop)
     (hJ : JobTo C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W End Wr stop s) :
-    Eventually (Host.step) (fun st ↦ stop st ∨ ∃ m, WaitEnd C k rt T pool wp sc F l σ Sd J End Wr s o.data.dmem m
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ ∃ m, WaitEnd C k rt T pool wp sc F l σ Sd J End Wr s o.data.dmem m
         st) o := by
   have hT := P.two
   obtain ⟨rt₀, E⟩ := P.entry

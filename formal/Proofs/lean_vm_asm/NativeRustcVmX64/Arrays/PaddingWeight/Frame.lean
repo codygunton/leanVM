@@ -99,8 +99,8 @@ theorem call_mul [Host] (hmul : MulSpec) {m st : MachineData} {c : MachineState}
     (hx : EWAt c.data.dmem (sc m a) x) (hy : EWAt c.data.dmem (sc m b) y)
     {Q : MachineState → Prop}
     (cont : ∀ t : MachineState, t.pc = next → Fr m t.data → EWAt t.data.dmem dst (x * y) →
-      Saved c.data t.data → CallKeeps m dst c.data.dmem t.data.dmem → Eventually (Host.step) Q t) :
-    Eventually (Host.step) Q c := by
+      Saved c.data t.data → CallKeeps m dst c.data.dmem t.data.dmem → Eventually (step1 Host.exe) Q t) :
+    Eventually (step1 Host.exe) Q c := by
   have hframe := offStack_frame hS frame_le ho.1.2 ho.2 (F := 192)
   obtain ⟨hk, hsp, hw⟩ := hf
   have hR : rspOf c.data = fb m := by

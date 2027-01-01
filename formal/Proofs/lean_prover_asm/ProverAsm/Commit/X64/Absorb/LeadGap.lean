@@ -61,7 +61,7 @@ theorem liftO_of {tr : MachineState → (MachineState → Prop) → Prop} (h : L
   fun s P hs ↦ h s P (Kraken.Effects.AllAcc.mono (fun _ hq ↦ leadRd_of_leadRdO hq) (fun _ hq ↦ hq) hs)
 
 /-- `step1` takes every step. -/
-theorem liftO_step1 : LiftO S m0 (Host.step) := liftO_of liftL_step1
+theorem liftO_step1 : LiftO S m0 (step1 Host.exe) := liftO_of liftL_step1
 
 /-- The gap cuts the header's region of a cut whose regions are the frame, the builder and `memcpy`'s slot. -/
 theorem headGap_fits {k : Nat} {A : Cut2} {g : Nat → BitVec 64} {d : MachineData} (hreg : A.regions g =

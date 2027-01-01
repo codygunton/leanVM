@@ -86,7 +86,7 @@ def GClosureSpec [Host] (rt : Runtime) (Sc : Nat) : Prop :=
 /-- **The closure's contract with its stops**: in `Stp`, or at `unwrap_failed` when `T` is `0`, which the closure takes for `None`. -/
 def GClosureTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (Sc : Nat) : Prop :=
   ∀ σ c T m, GClosurePre rt Sc σ c T m →
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ GClosurePost rt Sc σ c T m st.data) ∨
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ GClosurePost rt Sc σ c T m st.data) ∨
       (T = 0 ∧ AtStop st) ∨ Stp st) ⟨m, Kraken.label! gPowInitLabel⟩
 
 /-- The state at entry: region 0 the frame (the push, the locals, the return slot of `spec_from_iter`'s calls, the

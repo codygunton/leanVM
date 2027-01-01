@@ -137,10 +137,10 @@ theorem mid_b33 (h : Parts a s layout target coefficients point slices cs z valu
     (hp : Placed code k) {i : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b33Offset))
     (hM : Done a s layout target cs value m0 i st.data) {R : MachineState → Prop}
     (cont1 : ∀ st', st'.pc = Host.addrOf (k + b34Offset) →
-      Tgt a s layout target cs value m0 (i + 1) st'.data → Eventually (Host.step) R st')
+      Tgt a s layout target cs value m0 (i + 1) st'.data → Eventually (step1 Host.exe) R st')
     (cont2 : ∀ st', st'.pc = Host.addrOf (k + b39Offset) →
-      Acc a s layout target cs value m0 cs.size st'.data → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Acc a s layout target cs value m0 cs.size st'.data → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hok := hM.acc.ok
   have hn := h.n_le
   have hi := hM.hi

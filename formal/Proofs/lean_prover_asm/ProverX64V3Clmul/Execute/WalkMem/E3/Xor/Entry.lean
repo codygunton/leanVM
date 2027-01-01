@@ -96,18 +96,18 @@ theorem xor_entry (hpl : Placed ExecuteMem.code k) {op : Op} (h : OpPre c s L op
     {a b cc : Nat} (hf : opsFields m.dmem (c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc)) a b cc)
     {R : MachineState → Prop}
     (hA : ∀ st : MachineState, st.pc = Host.addrOf (k + 3297) → EntSt c s L m st.data →
-      maxCells ≤ s.r.fp + a → Eventually (Host.step) R st)
+      maxCells ≤ s.r.fp + a → Eventually (step1 Host.exe) R st)
     (hB : ∀ st : MachineState, st.pc = Host.addrOf (k + 3316) → EntSt c s L m st.data →
-      s.r.fp + a < maxCells → maxCells ≤ s.r.fp + b → Eventually (Host.step) R st)
+      s.r.fp + a < maxCells → maxCells ≤ s.r.fp + b → Eventually (step1 Host.exe) R st)
     (hC : ∀ st : MachineState, st.pc = Host.addrOf (k + 3333) → EntSt c s L m st.data →
       s.r.fp + a < maxCells → s.r.fp + b < maxCells → maxCells ≤ s.r.fp + cc →
-      Eventually (Host.step) R st)
+      Eventually (step1 Host.exe) R st)
     (hgo : ∀ st : MachineState, st.pc = Host.addrOf (k + 3342) → EntSt c s L m st.data →
       s.r.fp + a < maxCells → s.r.fp + b < maxCells → s.r.fp + cc < maxCells →
       reg st.data .r14 = BitVec.ofNat 64 (s.r.fp + a) →
       reg st.data .r13 = BitVec.ofNat 64 (s.r.fp + b) →
-      reg st.data .r8 = BitVec.ofNat 64 (s.r.fp + cc) → Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + 3290)⟩ := by
+      reg st.data .r8 = BitVec.ofNat 64 (s.r.fp + cc) → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 3290)⟩ := by
   -- The op's fields and the dispatch's registers.
   obtain ⟨-, -, -, -, -, -, h9, hbx, h8, -, -⟩ := h.regs
   have hr9 : reg m .r9 = BitVec.ofNat 64 a := reg_of_word h9 hf.1

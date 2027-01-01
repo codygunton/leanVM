@@ -502,7 +502,7 @@ theorem tag_of {pc : Nat} (hr : r.Ok rt S) (hpc : pc < r.prog.length) {env : Env
 to `valid0`; the failed bounds checks are dead. -/
 theorem st_step (hr : r.Ok rt S) (hS : fsz ≤ S) {pc : Nat} {g : Nat → BitVec 64}
     {s : MachineState} (hA : r.At S st (Pst rt r pc) g s) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s' ↦ r.In S nx (Pnx rt r pc) s' ∨ r.In S valid0 (PValid0 rt r) s') s := by
   have hpre := hr.2
   obtain ⟨lv, hw, hall⟩ := st_ok
@@ -605,7 +605,7 @@ theorem st_step (hr : r.Ok rt S) (hS : fsz ≤ S) {pc : Nat} {g : Nat → BitVec
 /-- **The dispatch** of instruction `pc + 1` through `.LJTI188_0`: to its arm. -/
 theorem nx_step (hr : r.Ok rt S) (hS : fsz ≤ S) {pc : Nat} {g : Nat → BitVec 64}
     {s : MachineState} (hA : r.At S nx (Pnx rt r pc) g s) :
-    Eventually (Host.step) (fun s' ↦ ∃ j', r.In S (arm j') (PArm rt r (pc + 1) j') s') s := by
+    Eventually (step1 Host.exe) (fun s' ↦ ∃ j', r.In S (arm j') (PArm rt r (pc + 1) j') s') s := by
   have hpre := hr.2
   obtain ⟨h32, j, hcore⟩ := hA.p
   have hcore' := hcore

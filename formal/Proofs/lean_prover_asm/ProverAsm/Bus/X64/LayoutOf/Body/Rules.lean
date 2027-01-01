@@ -94,7 +94,7 @@ theorem AtB.alloc (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A 
     (hin : ∀ d2, ∀ b ∈ bx g, b ∈ bx' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2))
     (hP : ∀ d2 d, let g' := gC σs [(.rax, j)] [] (A.envAt k g st.data) d2
       (g' j ≠ 0 → Al8 (g' j)) → P g d → P' g' d) :
-    Eventually (Host.step) (fun st2 ↦ ∃ g', AtB k nb rt S σ0 m0 B (fun g ↦ mal (g j) sz ++ bx' g) P' g' st2) st1 :=
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtB k nb rt S σ0 m0 B (fun g ↦ mal (g j) sz ++ bx' g) P' g' st2) st1 :=
         by
   have hr1 : (reg st1.data .rdi).toNat = sz := by
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]

@@ -323,7 +323,7 @@ variable [Host] {k : Nat}
 /-- **A turn of the pair loop** `b5`: `point[i]`, `point[i + 1]` copied. -/
 theorem stepPair (hp : Placed code k) {m0 : MachineData} (hF : Facts m0)
     {i : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b5Offset)) (hI : Pair m0 i st.data) :
-    Eventually (Host.step) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b6Offset) ∧ Copy m0 (E m0) s.data ∧
+    Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b6Offset) ∧ Copy m0 (E m0) s.data ∧
         reg s.data .r10 = BitVec.ofNat 64 (E m0)) ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b5Offset) ∧ Pair m0 (i + 2) s.data)) st := by
   have hlt := hI.lt
@@ -402,7 +402,7 @@ theorem stepPair (hp : Placed code k) {m0 : MachineData} (hF : Facts m0)
 theorem odd (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) (hfit : nn m0 ≤ 66)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b7Offset)) (hc : Copy m0 (len m0 - 1) st.data)
     (hl : 1 ≤ len m0) (hr10 : reg st.data .r10 = BitVec.ofNat 64 (len m0 - 1)) :
-    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b8Offset) ∧ Ready m0 s.data) st := by
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b8Offset) ∧ Ready m0 s.data) st := by
   have hlen := hF.len64
   have hon := hF.onw
   have hS := hF.stack
@@ -477,7 +477,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
         EWsAt st.data.dmem (out m0) (stackPoint ⟨(reg m0 .rdi).toNat, (reg m0 .rsi).toNat⟩
           (slice m0 (reg m0 .rdx) (reg m0 .rcx)) (reg m0 .r8).toNat).toList
       else reg st.data .rax = 0#64) :
-    Eventually (Host.step) (Post m0) st := by
+    Eventually (step1 Host.exe) (Post m0) st := by
   have hS := hF.stack
   have h48 : 48 ≤ S := by decide
   refine exec_at (infix_of b10_in_code (by simp [b10]) hp) run_b10
@@ -505,7 +505,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
 theorem tail (hp : Placed code k)
     (hsel : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost)
     {m0 : MachineData} (hF : Facts m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b8Offset))
-    (hR : Ready m0 st.data) : Eventually (Host.step) (Post m0) st := by
+    (hR : Ready m0 st.data) : Eventually (step1 Host.exe) (Post m0) st := by
   have hS := hF.stack
   have h48 : 48 ≤ S := by decide
   have hS64 := S_eq
@@ -630,7 +630,7 @@ theorem copyAll (hp : Placed code k)
     (hsel : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost)
     {m0 : MachineData} (hF : Facts m0) (hfit : nn m0 ≤ 66) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b2Offset)) (hc : Copy m0 0 st.data) (hl : 1 ≤ len m0) :
-    Eventually (Host.step) (Post m0) st := by
+    Eventually (step1 Host.exe) (Post m0) st := by
   have hS := hF.stack
   have h48 : 48 ≤ S := by decide
   have hlen := hF.len64

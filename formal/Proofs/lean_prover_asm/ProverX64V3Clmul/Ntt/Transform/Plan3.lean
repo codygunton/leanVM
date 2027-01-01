@@ -194,7 +194,7 @@ variable [Host] {k : Nat} {c : Call}
 the way. -/
 theorem Pre.s157 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c157 c.P157 g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s => (∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c180 c.P180 g' s) ∨
         ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c430 c.P430 g' s) st := by
   obtain ⟨_, _, -, -, -, hrcx, hsN, hN63, -⟩ := hp.args
@@ -308,7 +308,7 @@ theorem Pre.win_load (h : Pre c) {A : Cut2} (hAl : BaseLike A) {P : (Nat → Bit
 /-- **From `c180` to `c196r`**, with the window's rows, and its length in R8. No stop is on the way. -/
 theorem Pre.s180r (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c180 c.P180 g st) :
-    Eventually (Host.step) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196r c.P196r g' s) st := by
+    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196r c.P196r g' s) st := by
   obtain ⟨_, _, -, -, hwin, -⟩ := hp.args
   have hn0 := hp.num_pos
   have hLlt : c.a.windowRows * c.a.numNtts < 2 ^ 64 := hwin.2.1.1
@@ -342,7 +342,7 @@ theorem Pre.s180r (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
   have go : ∀ {S : SState} {s : MachineState} {q : Nat}, Match E S s.data → s.pc = Host.addrOf (k + c196r.i) →
       edgeOk2 [(28, .var q), (39, .load 1 8 8)] c180 c196r 7 S limF = true →
       g1 q = BitVec.ofNat 64 (c.a.windowRows * c.a.numNtts / c.a.numNtts) →
-      Eventually (Host.step) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196r c.P196r g' s) s := by
+      Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196r c.P196r g' s) s := by
     intro S s q hm hpc hok hq
     have hlk : ∀ j ∈ [20, 21, 22, 23, 24, 25, 26, 27, 29],
         List.lookup j [(28, Sym.var q), (39, Sym.load 1 8 8)] = none := by
@@ -398,7 +398,7 @@ theorem Pre.s180r (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
 passes, with `Call.P430`. No stop is on the way. -/
 theorem Pre.s106_196r (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c106 c.P106 g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s => (∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196r c.P196r g' s) ∨
         ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c430 c.P430 g' s) st :=
   (hp.s106 hk hA).bind fun _ ⟨_, h140⟩ => (hp.s140 hk h140).bind fun _ ⟨_, h157⟩ =>

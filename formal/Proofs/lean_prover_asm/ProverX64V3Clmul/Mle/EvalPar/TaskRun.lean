@@ -110,11 +110,11 @@ theorem task_split (hp : Placed code k) (he : Ent rt S Sc σ X lines m0 table pt
     (hfresh : NewLiveIn σ σc X.T lines linesc [(p, 192 * w8Of pt), (hi, 24 * hOf pt), (sl, 128 * X.T)])
     {R : MachineState → Prop}
     (inline : ∀ st' σc dz, AtGo 333 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st' →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (pool : ∀ st' σc dz, 2 ≤ table.length / 2 ^ lvOf pt → 2 ≤ X.T →
       AtGo 220 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st' →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
   unfold stackNeed at hS
   have hFnw := hb0.fb_noWrap
@@ -292,11 +292,11 @@ theorem task_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
     {p hi sl : BitVec 64} {st : MachineState}
     (h : AtTls k rt S σ X lines m0 σc linesc pt table.length p hi sl st) {R : MachineState → Prop}
     (inline : ∀ st' σc dz, AtGo 333 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st' →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (pool : ∀ st' σc dz, 2 ≤ table.length / 2 ^ lvOf pt → 2 ≤ X.T →
       AtGo 220 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st' →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
   unfold stackNeed at hS
   have hFnw := hb0.fb_noWrap

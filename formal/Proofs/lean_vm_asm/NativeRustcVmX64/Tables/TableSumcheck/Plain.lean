@@ -62,8 +62,8 @@ theorem plain (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
       (SumcheckPlainPre a s x) (SumcheckPlainPost a s x))
     {d : MachineData} (hb : Bd m0 1008 N slots (outs m0) 40 d) (H : St0 a s heights m0 d)
     (cont : ∀ xs c s1 d', Sc a s heights m0 xs c s1 d' →
-      Eventually (Host.step) (Goal a s heights bus m0) ⟨d', Host.addrOf (k + b4Offset)⟩) :
-    Eventually (Host.step) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + b2Offset)⟩ := by
+      Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨d', Host.addrOf (k + b4Offset)⟩) :
+    Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + b2Offset)⟩ := by
   have hS := Pre.stack h
   have hH := Pre.hts h
   have hn30 : nR heights ≤ 30 := foldl_max_le heights (hH.1.trans NativeVm.Math.Tables.tablesW_size) hH.2.1

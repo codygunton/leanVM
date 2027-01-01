@@ -144,7 +144,7 @@ theorem release_spec {k : Nat} (hp : Placed code k) {F p it : BitVec 64} {st : M
     (hG : Apart F 672 (addrOf globalPanicCountLabel) 8)
     (hPG : Apart p poolBytes (addrOf globalPanicCountLabel) 8)
     (hpc : st.pc = Host.addrOf (k + 213)) (hrsp : rspOf st.data = F) (hr12 : reg st.data .r12 = p) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 259) ∧ rspOf st'.data = F ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 259) ∧ rspOf st'.data = F ∧
       reg st'.data .r14 = it ∧ reg st'.data .r15 = reg st.data .r15 ∧
       reg st'.data .rbp = reg st.data .rbp ∧ st'.data.df = st.data.df ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange p poolBytes) ∧

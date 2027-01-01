@@ -192,7 +192,7 @@ theorem bit_loop (hp : Placed code k) (W : Walks code jt cuts L) (hA : ProbeAt L
         (32 * ((pos + (BitVec.ofNat 32 R).ctz.toNat) &&& t.mask)) →
       R ≠ 0 → R < 2 ^ 16 → BitInv t c pos R j0 →
       GrpIn (st.data.zmms.get512 .mm2) t.ctrl pos →
-      Eventually (Host.step) (fun st' ↦
+      Eventually (step1 Host.exe) (fun st' ↦
         (∃ j, (List.range 16).find? (t.hit c pos) = some j ∧
           Hit L k ctrl st0 ((pos + j) &&& t.mask) st') ∨
         ((List.range 16).find? (t.hit c pos) = none ∧
@@ -299,7 +299,7 @@ theorem group_loop (hp : Placed code k) (W : Walks code jt cuts L)
       SameX L st0 st.data → (reg st.data .rsi).toNat &&& t.mask = pos →
       (reg st.data .rdx).toNat = stride % 2 ^ 64 →
       (∃ n < fuel, HasEmpty t.ctrl (stepPos t.mask n pos stride)) →
-      Eventually (Host.step) (fun st' ↦
+      Eventually (step1 Host.exe) (fun st' ↦
         (∃ i, t.probe c fuel pos stride = some i ∧ Hit L k ctrl st0 i st') ∨
         (t.probe c fuel pos stride = none ∧ Miss L k st0 st')) st
   | 0, _, _, _, _, _, _, _, ⟨_, h, _⟩ => absurd h (Nat.not_lt_zero _)
@@ -351,7 +351,7 @@ theorem group_loop (hp : Placed code k) (W : Walks code jt cuts L)
         (List.range 16).find? (t.hit c pos) = none → ¬ HasEmpty t.ctrl pos →
         reg st'.data .rsi = 16#64 + (reg st.data .rdx + BitVec.ofNat 64 pos) →
         reg st'.data .rdx = 16#64 + reg st.data .rdx →
-        Eventually (Host.step) (fun st' ↦
+        Eventually (step1 Host.exe) (fun st' ↦
           (∃ i, t.probe c (fuel + 1) pos stride = some i ∧ Hit L k ctrl st0 i st') ∨
           (t.probe c (fuel + 1) pos stride = none ∧ Miss L k st0 st')) st' := by
       intro st' hpc' hs' hf hne hrsi' hrdx'

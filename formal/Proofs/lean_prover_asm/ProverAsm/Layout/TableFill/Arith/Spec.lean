@@ -54,7 +54,7 @@ theorem atHeadF {c : Call} (he : Entry c) (hk : c.kind = .arith false) (hS : (O 
     {Sr : Nat}
     (hSr : Sr + 8176 ≤ c.S) (hmc : MemcpySpec c.rt Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb) (hplt : PltJmp "__tls_get_addr")
     :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => ∃ y σc, AtHead fn k c (rspOf c.m0 - BitVec.ofNat 64 fn.fsz + 8#64) y σc st) ⟨c.m0, Host.addrOf k⟩ := by
   have hO : (O false).fsz = 8176 := rfl
   refine (toHeadF he hk hS hp (self_off he hk)).bind fun st1 ⟨_, h1⟩ => ?_
@@ -72,7 +72,7 @@ theorem runF {c : Call} {Stp : MachineState → Prop} (hst : FillStop c.a.trace 
     (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt c.rt.budget)
     (hD : FillClaimAt c.rt Sd (.arith false) Stp)
     (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) :
-    Eventually (Host.step) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
         ∨ Stp st)
       ⟨c.m0, Host.addrOf k⟩ := by
   exact (atHeadF he hk hS hp hSr hmc htls hplt).bind fun st1 ⟨_, _, A⟩ =>
@@ -83,7 +83,7 @@ theorem atHeadT {c : Call} (he : Entry c) (hk : c.kind = .arith true) (hS : (O t
     {Sr : Nat}
     (hSr : Sr + 8176 ≤ c.S) (hmc : MemcpySpec c.rt Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb) (hplt : PltJmp "__tls_get_addr")
     :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => ∃ y σc, AtHead fn k c (rspOf c.m0 - BitVec.ofNat 64 fn.fsz + 8#64) y σc st) ⟨c.m0, Host.addrOf k⟩ := by
   have hO : (O true).fsz = 8176 := rfl
   refine (toHeadT he hk hS hp (self_off he hk)).bind fun st1 ⟨_, h1⟩ => ?_
@@ -101,7 +101,7 @@ theorem runT {c : Call} {Stp : MachineState → Prop} (hst : FillStop c.a.trace 
     (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt c.rt.budget)
     (hD : FillClaimAt c.rt Sd (.arith true) Stp)
     (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) :
-    Eventually (Host.step) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
         ∨ Stp st)
       ⟨c.m0, Host.addrOf k⟩ := by
   exact (atHeadT he hk hS hp hSr hmc htls hplt).bind fun st1 ⟨_, _, A⟩ =>

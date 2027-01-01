@@ -59,9 +59,9 @@ theorem readSizes (hp : Placed code k)
       TStateAt st.data.dmem (reg m0 .rdi) a s' → s'.roots.size = 0 →
       LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L → L.stackLog ≤ 30 →
       (L.placement memory0).variableCount ≤ 30 → 9 ≤ L.tableLogHeights.getD opKeccak 0 → WordsAt m0.dmem (reg m0 .rcx) (pubE m0).toList →
-      Eventually (Host.step) (Done a m0 ((walkCommit (progOf m0 (reg m0 .rsi) (reg m0 .rdx))
+      Eventually (step1 Host.exe) (Done a m0 ((walkCommit (progOf m0 (reg m0 .rsi) (reg m0 .rdx))
         (pubE m0) L rate).run s')) st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (Done a m0 ((verifyExecution (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) (pubE m0)).run s))
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have g := geo_of hpre

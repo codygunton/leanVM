@@ -74,7 +74,7 @@ theorem blk_step (hp : Placed code k) (h : MemoryColsPre rt S H σ0 bP bL lP lL 
     (hcv : (A.dirty ++ []).all (covered [] [] A B) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 224 S σ0 m0 A (fun g d => HMal rt σ0 m0 224 P r (padF g) j sz g d) g st)
     (hbd : ∀ d, ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g d)).toNat < q.2) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtF k 224 S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 224 S σ0 m0 B
       (fun g d => Held rt σ0 m0 224 P r (padF g ++ [(g j, sz)]) g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) hw ⟨by rw [← hret]; rfl, trivial, trivial⟩
     ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (TakesAlloc.of_alloc _ (.inl hpc.1))),
@@ -102,7 +102,7 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 224 
     (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
     (hpad : ∀ d2, padF (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) = padF g)
     (hQ : ∀ d2, P g → Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
-    Eventually (Host.step) (fun st' => ∃ g', AtF k 224 S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 224 S σ0 m0 B
       (fun g d => HMal rt σ0 m0 224 Q r (padF g) j sz g d) g' st') st := by
   have hS : 224 ≤ S := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) hw ⟨by rw [← hret]; rfl, trivial⟩
@@ -175,7 +175,7 @@ theorem node_step (hp : Placed code k) (h : MemoryColsPre rt S H σ0 bP bL lP lL
     {c : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 224 S σ0 m0 A (fun g d => Held rt σ0 m0 224 (fun g => PC cs m0 g ∧ (g 40).toNat = c) r
       [(g 50, 544), (g 51, 8), (g 52, 544)] g d) g st) :
-    Eventually (Host.step) (fun st' => ∃ y l b s g', PadOk [(l, 544), (b, 8)] ∧
+    Eventually (step1 Host.exe) (fun st' => ∃ y l b s g', PadOk [(l, 544), (b, 8)] ∧
       AtF k 224 S σ0 m0 B (Own rt σ0 m0 (PN cs m0 y l) ([(y, 544)] ++ ([(l, 544), (b, 8)] ++ s.blocks r))
         (XN m0 r s l b c)) g' st') st := by
   have hC := ctxK h hS
@@ -241,7 +241,7 @@ theorem free_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 224 
     {c : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 224 S σ0 m0 A (Own rt σ0 m0 (PN cs m0 y l) ([(y, 544)] ++ ([(l, 544), (b, 8)] ++ s.blocks r))
       (XN m0 r s l b c)) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtF k 224 S σ0 m0 B (Own rt σ0 m0 (PN cs m0 y l)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 224 S σ0 m0 B (Own rt σ0 m0 (PN cs m0 y l)
       ([(l, 544), (b, 8)] ++ s.blocks r) (XN m0 r s l b c)) g' st') st := by
   have hS : 224 ≤ S := by omega
   have hstd := regsK h hS hA hAs hA.p.2.1.1
@@ -272,7 +272,7 @@ theorem form_step (hp : Placed code k) (h : MemoryColsPre rt S H σ0 bP bL lP lL
     (hpk : PadOk [(l, 544), (b, 8)]) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 224 S σ0 m0 A (Own rt σ0 m0 (PN cs m0 y l) ([(l, 544), (b, 8)] ++ s.blocks (rK fs))
       (XN m0 (rK fs) s l b c)) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtF k 224 S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 224 S σ0 m0 B
       (Held rt σ0 m0 224 (PC cs m0) (rK ((fs.map fun q => (ρ q.1, q.2)) ++ [(o, col c 0)])) []) g' st') st := by
   have hC := ctxK h hS
   have hstd := regsK h hS hA hAs hA.p.2.1.1

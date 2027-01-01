@@ -27,7 +27,7 @@ open ProverAsm.Model.Orch (Execution Blocks)
 def EarlyExit [Host] (exits : List Int64) (st : MachineState) : Prop := st.pc ∈ exits ∨ AtStop st ∨ AtAllocFailure st
 
 /-- **A guarded step**: one from a state that is no `EarlyExit`. -/
-def Guarded [Host] (exits : List Int64) (st : MachineState) (next : MachineState → Prop) : Prop := ¬ EarlyExit exits st ∧ Host.step st next
+def Guarded [Host] (exits : List Int64) (st : MachineState) (next : MachineState → Prop) : Prop := ¬ EarlyExit exits st ∧ step1 Host.exe st next
 
 end
 
@@ -46,7 +46,7 @@ theorem eventually_first {step : MachineState → (MachineState → Prop) → Pr
 variable [Host]
 
 /-- **Each run is guarded up to the first exit or stop.** -/
-theorem eventually_guarded {P : MachineState → Prop} {s : MachineState} (exits : List Int64) (h : Eventually (Host.step) P s) :
+theorem eventually_guarded {P : MachineState → Prop} {s : MachineState} (exits : List Int64) (h : Eventually (step1 Host.exe) P s) :
     Eventually (Guarded exits) (fun st ↦ P st ∨ EarlyExit exits st) s := eventually_first h
 
 /-! ## The published run -/
@@ -56,8 +56,8 @@ before: no return of this call, no arrival at 23 or 67, no stop. From 23 it goes
 property, and nothing here excludes it. -/
 theorem publish_run_guarded {Block : Type} {rt : Runtime} {tb : BitVec 64} {off Sc kp ke ρ : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
     {bl : List HeapBlock} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {σ0 : RtState} {m0 : MachineData} {Stp : MachineState → Prop} {s : MachineState}
-    (h : Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ P ebl kbl σ H, e.mem.pages ≤ P ∧ AtPublished kp rt (publishVocab tb off σ0 m0 m0.dmem) bl (withPages e P) ks ebl kbl m0 σ H st ∧
-      (e.unconstrainedReads = [] → Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (ke + 69) ∧ ∃ mx σ1 H1, ExecutionArgs m0 mx ∧
+    (h : Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ P ebl kbl σ H, e.mem.pages ≤ P ∧ AtPublished kp rt (publishVocab tb off σ0 m0 m0.dmem) bl (withPages e P) ks ebl kbl m0 σ H st ∧
+      (e.unconstrainedReads = [] → Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (ke + 69) ∧ ∃ mx σ1 H1, ExecutionArgs m0 mx ∧
         ProverX64V3Clmul.Shim.ProveExec.At69 mx st'.data ∧
         ExecEntry rt (publishVocab tb off σ0 m0 m0.dmem).topoed tb off Sc x program bl (withPages e P) ks ebl kbl ρ σ1 H1 mx) st)) s) :
     Eventually (Guarded [retOf m0, Host.addrOf (kp + 23), Host.addrOf (kp + 67)]) (fun st ↦ (Stp st ∨ ∃ P ebl kbl σ H, e.mem.pages ≤ P ∧

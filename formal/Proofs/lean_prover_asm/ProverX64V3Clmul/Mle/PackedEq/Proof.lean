@@ -601,7 +601,7 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
         ¬ InRange p (192 * (2 ^ r.length / 8)) q) →
       (2 ≤ X.T → CallSince X.T X.p X.wp [] σ lines m0.dmem σc lc st.data.dmem) →
       NewLiveIn σ σc X.T lines lc [(buf, N), (p, 192 * (2 ^ r.length / 8))] →
-      Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         PackedEqPost rt S σ X lines D r m0 st.data) ∨ (AtStop st ∧ Stp st)) st := by
     intro st σc p lc hpcx hspx hr14x hrbxx hraxx hr15x hrbpx hdfx Fx hhkx hfrx houtx hblkx hpx hbufx
       hlivex hdispx hshx hnlx hnlpx hsix hnewx
@@ -1101,7 +1101,7 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
     · exact hfull6 (.inl he)
   have stop6 : ∀ (st : MachineState), Match env6 wPost.S0 st.data ∨ Match env6 wPost.S1 st.data →
       st.pc = Host.addrOf (k + 97) → ((reg m6 .rax).setWidth 32 = 0 → env6.load 0 16 8 = 0) →
-      Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         PackedEqPost rt S σ X lines D r m0 st.data) ∨ (AtStop st ∧ Stp st)) st := fun st hm hpc hz ↦ by
     have hsp : reg st.data .rsp = F + 8#64 := by
       rcases hm with hm | hm

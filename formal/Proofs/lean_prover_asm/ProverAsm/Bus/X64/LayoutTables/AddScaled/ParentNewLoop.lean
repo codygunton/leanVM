@@ -207,7 +207,7 @@ theorem regs_cov {A B : Cut2} {d D : MachineData} {σ : List (Nat × Sym)} {lim 
 theorem us8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us8
       (PSp rt S σ0 m0 f g tf tg false (CNew 0 fun _ _ _ _ => True)) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) un0
+    Eventually (step1 Host.exe) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) un0
       (PSp rt S σ0 m0 f g tf tg false (CNew 0 (EQ 0 false))) g'' st' (rtRel σ0.own) ∧ μ .un0 g'' < μ (.us 8) g') st :=
           by
   have hc : Std0 us8 = true := by decide +kernel

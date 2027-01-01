@@ -169,7 +169,7 @@ variable [Host] {z : Pm} {k : Nat} {T : List Blk} {D : DataMem} {bl : List Blk} 
 theorem ent_step (r : Rd z k T D bl Q) (hck : entCk A N L q = true) (hR : Dep js R) (h1 : noG σN js = true)
     (h2 : noG (σL q) js = true) (hA : AtF z k A (fun _ ↦ bl) (fun g d ↦ ((R g ∧ (g 40).toNat = rem.length) ∧
       Nx D T rem g) ∧ Q d) g st) :
-    Eventually (Host.step) (fun st2 ↦ ∃ t rem', rem = t :: rem' ∧
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ t rem', rem = t :: rem' ∧
       ((t.2 = 0 ∧ ∃ g', AtF z k L (fun _ ↦ bl) (fun g d ↦ (R g ∧ (g 40).toNat = rem'.length ∧ Flg g ∧
         Cl D T (g 50) 0 (g 51).toNat rem') ∧ Q d) g' st2) ∨
       (t.2 ≠ 0 ∧ ∃ g', AtF z k N (fun _ ↦ bl) (fun g d ↦ ((R g ∧ (g 40).toNat = rem'.length ∧
@@ -240,7 +240,7 @@ theorem ent_step (r : Rd z k T D bl Q) (hck : entCk A N L q = true) (hR : Dep js
 theorem parse (r : Rd z k T D bl Q) (hck : parCk M O1 O2 N = true) (ht0 : t.2 ≠ 0) (htk : TermOk t) (hR : Dep js R)
     (h1 : ∀ σ ∈ [σ0, σ1, σ2, σ3], noG σ js = true) (h2 : noG [(59, ldS)] js = true)
     (hA : AtF z k M (fun _ ↦ bl) (fun g d ↦ (R g ∧ En D T t g) ∧ Q d) g st) :
-    Eventually (Host.step) (fun st2 ↦ ∃ g', AtF z k N (fun _ ↦ bl) (fun g d ↦ (R g ∧ Cw t g) ∧ Q d) g' st2)
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtF z k N (fun _ ↦ bl) (fun g d ↦ (R g ∧ Cw t g) ∧ Q d) g' st2)
       st := by
   simp only [parCk, Bool.and_eq_true] at hck
   obtain ⟨⟨hd, hm1⟩, hm2⟩ := hck

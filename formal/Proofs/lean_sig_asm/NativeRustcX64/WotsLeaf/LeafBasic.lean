@@ -138,7 +138,7 @@ returns to the caller, RSP 8 above the entry's, with the output's bytes, no byte
 the output and the stack area, the entry's callee-saved registers and mapped bytes. -/
 theorem epilogueO (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre)
     (m : MachineData) (hF : r.FrameO m) {bs : List UInt8} (hbs : BytesAt m.dmem r.outPtr bs) :
-    Eventually (Host.step) (r.Done bs)
+    Eventually (step1 Host.exe) (r.Done bs)
       ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b40Offset)⟩ := by
   have hk := Sphincs.WotsLeaf.b40_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hF0 := r.frame0_ok hpre hF.2.2.2

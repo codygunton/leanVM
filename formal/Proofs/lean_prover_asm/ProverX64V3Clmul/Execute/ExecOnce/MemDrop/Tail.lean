@@ -62,8 +62,8 @@ theorem Cx.vfree {off : Nat} (hoff : off + 16 ≤ memBytes) {bt bc : List Direct
     (pc : st.pc = Host.addrOf kt)
     (cont : ∀ st', Tail mF rt S σ (memFree hm y) m0 mp (d ++ h.block size) st' →
       st'.data.regs.get64 .rbx = C.a → st'.pc = Host.addrOf (kc + bc.length) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   refine T.test hkt hxt (C.wfT T 0) (C.mT T rbx 0) rfl hmt ⟨hrt.trans tS_rsp.symm, by rw [tS_rsp]; rfl⟩
     pc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have rbx1 : st1.data.regs.get64 .rbx = C.a := by
@@ -113,8 +113,8 @@ theorem Cx.full_nil (h0 : hm.t.mask = 0) : (lview hm.t).fullList = [] := by
 theorem Cx.tbl_end (h0 : hm.t.mask ≠ 0) {R : MachineState → Prop} (D : Dn C st)
     (cont : ∀ st', Tail mF rt S σ (memFree hm y) m0 mp (preR hm y) st' →
       st'.data.regs.get64 .rbx = C.a → st'.pc = Host.addrOf (k + b17Offset) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hmem, he, hnw⟩ := C.tb L h0
   have hml := C.mask_lt L
   -- The table's block is smaller than the address space: it is apart from the `Mem`.
@@ -182,8 +182,8 @@ theorem Cx.links {R : MachineState → Prop}
     (pc : st.pc = Host.addrOf (k + b6Offset))
     (cont : ∀ st', Tail mF rt S σ (memFree hm y) m0 mp (preR hm y) st' →
       st'.data.regs.get64 .rbx = C.a → st'.pc = Host.addrOf (k + b17Offset) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨lvh, L⟩ := C.lf
   have hml := C.mask_lt L
   have hlen := C.len_lt L
@@ -225,7 +225,7 @@ theorem Cx.links {R : MachineState → Prop}
       ((TE m0 st6.data C.a 0).load 1 720 8)) (BitVec.ofNat 64 0) = _
     rw [hci, and_self_eq0, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hil]
   simp only [PcOk, hc7] at hpc7
-  have toEnd : ∀ st', Dn C st' → Eventually (Host.step) R st' :=
+  have toEnd : ∀ st', Dn C st' → Eventually (step1 Host.exe) R st' :=
     fun st' D ↦ C.tbl_end L h0 D cont
   by_cases hi0 : hm.t.items = 0
   · simp only [hi0, decide_true, ↓reduceIte, C.hp.label label_13_at, label_13_eq] at hpc7

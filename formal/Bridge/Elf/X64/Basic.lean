@@ -42,7 +42,7 @@ inevitably reaches the return address `retOf m`, with RSP 8 above its value in `
 `m'` with `Q m m'`. -/
 def Spec [Host] (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (Host.step)
+  ∀ m, P m → Eventually (step1 Host.exe)
     (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ⟨m, entry⟩
 
 /-- The registers the System V ABI asks a function to preserve besides RSP: RBX, RBP, R12 to
@@ -126,7 +126,7 @@ callee's postcondition relates to it. -/
 theorem Spec.apply {entry : Int64} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (h : Spec entry P Q) {s : MachineState}
     (hpc : s.pc = entry) (hP : P s.data) :
-    Eventually (Host.step) (fun st ↦ st.pc = retOf s.data ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf s.data ∧
       rspOf st.data = rspOf s.data + 8#64 ∧ Q s.data st.data) s := by
   obtain ⟨m, pc⟩ := s
   subst hpc
@@ -135,15 +135,15 @@ theorem Spec.apply {entry : Int64} {P : MachineData → Prop}
 /-- Sequencing: what inevitably reaches `p`, from where each state of `p` inevitably reaches `q`,
 inevitably reaches `q`. -/
 theorem Eventually.bind {p q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (Host.step) p s)
-    (k : ∀ s', p s' → Eventually (Host.step) q s') :
-    Eventually (Host.step) q s :=
+    (h : Eventually (step1 Host.exe) p s)
+    (k : ∀ s', p s' → Eventually (step1 Host.exe) q s') :
+    Eventually (step1 Host.exe) q s :=
   eventually_trans _ p q s h k
 
 /-- Weakening the goal. -/
 theorem Eventually.mono {p q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (Host.step) p s) (k : ∀ s', p s' → q s') :
-    Eventually (Host.step) q s :=
+    (h : Eventually (step1 Host.exe) p s) (k : ∀ s', p s' → q s') :
+    Eventually (step1 Host.exe) q s :=
   eventually_weaken _ p q s k h
 
 /-! ## Labels -/

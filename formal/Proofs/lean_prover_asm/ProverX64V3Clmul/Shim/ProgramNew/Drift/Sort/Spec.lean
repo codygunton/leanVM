@@ -39,11 +39,11 @@ theorem run_made (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ ea
     {Sq Lq : Nat} (hSq : Sq + F ≤ S) (hqs32 : QsSpecLe rt Sq Lq 32)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) hd (Pq rt σ S m0 hd (PHd m0 xs eager)) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 xs eager)) g' st' ∧ g' 23 = g 23) st := by
   have short : ∀ {g1 : Nat → BitVec 64} {s : MachineState}, g1 23 = g 23 →
       At2 k m0 F (Out σ S m0) (Hv m0) sh (Pq rt σ S m0 sh (PSh m0 xs eager)) g1 s →
-      Eventually (Host.step) (fun st' =>
+      Eventually (step1 Host.exe) (fun st' =>
         ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 xs eager)) g' st' ∧
           g' 23 = g 23) s := by
     intro g1 s e1 h
@@ -65,14 +65,14 @@ theorem merge_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ e
     {Sq L : Nat} (hSq : Sq + F ≤ S) (hqs : eager = false → QsSpec rt Sq L) (hL : 28 ≤ L)
     (hcpy : MemcpySpec rt (S - F)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) mh2 (Pq rt σ S m0 mh2 (PMh2 m0 xs eager)) g st) :
-    Eventually (Host.step) (MergeOut rt S σ eager xs m0 k g) st := by
+    Eventually (step1 Host.exe) (MergeOut rt S σ eager xs m0 k g) st := by
   have hcp : ∀ {s : MachineState} {g' : Nat → BitVec 64}, KeepM g g' →
       At2 k m0 F (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 xs eager)) g' s →
-      Eventually (Host.step) (MergeOut rt S σ eager xs m0 k g) s := fun e h =>
+      Eventually (step1 Host.exe) (MergeOut rt S σ eager xs m0 k g) s := fun e h =>
     (cp_run hp hS hpre hcpy h).mono fun _ => MergeOut.keep e
   have hqr : ∀ {s : MachineState} {g' : Nat → BitVec 64}, KeepM g g' →
       At2 k m0 F (Out σ S m0) (Hv m0) qr (Pq rt σ S m0 qr (PQr m0 xs eager)) g' s →
-      Eventually (Host.step) (MergeOut rt S σ eager xs m0 k g) s := fun e1 h => by
+      Eventually (step1 Host.exe) (MergeOut rt S σ eager xs m0 k g) s := fun e1 h => by
     refine Eventually.bind (qr_step hp hS hpre h) fun s h => ?_
     rcases h with ⟨g2, h, e2⟩ | h
     · exact hcp (KeepM.trans e1 e2) h
@@ -98,7 +98,7 @@ theorem mh_loop (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
     (hcpy : MemcpySpec rt (S - F)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, (g 26).toNat = n →
       At2 k m0 F (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 xs eager)) g st →
-      Eventually (Host.step) (fun st' =>
+      Eventually (step1 Host.exe) (fun st' =>
         ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 xs eager)) g' st' ∧
           g' 23 = g 23) st := by
   intro n
@@ -128,7 +128,7 @@ theorem ps_loop (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
     (hcpy : MemcpySpec rt (S - F)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, xs.length - (g 23).toNat = n →
       At2 k m0 F (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 xs eager)) g st →
-      Eventually (Host.step) (DoneD rt S σ xs m0) st := by
+      Eventually (step1 Host.exe) (DoneD rt S σ xs m0) st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -137,12 +137,12 @@ theorem ps_loop (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
     have hps : ∀ {g' : Nat → BitVec 64} {s : MachineState}, (g 23).toNat < (g' 23).toNat →
         (g' 23).toNat ≤ xs.length →
         At2 k m0 F (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 xs eager)) g' s →
-        Eventually (Host.step) (DoneD rt S σ xs m0) s := fun h1 h2 h => ih _ (by omega) rfl h
+        Eventually (step1 Host.exe) (DoneD rt S σ xs m0) s := fun h1 h2 h => ih _ (by omega) rfl h
     -- the merge loop, then such a push
     have hmh : ∀ {g' : Nat → BitVec 64} {s : MachineState}, (g 23).toNat < (g' 23).toNat →
         (g' 23).toNat ≤ xs.length →
         At2 k m0 F (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 xs eager)) g' s →
-        Eventually (Host.step) (DoneD rt S σ xs m0) s := fun h1 h2 h =>
+        Eventually (step1 Host.exe) (DoneD rt S σ xs m0) s := fun h1 h2 h =>
       Eventually.bind (mh_loop hp hS hpre hSq hqs hL hcpy _ rfl h) fun _ ⟨g'', h, e⟩ =>
         hps (by rw [e]; exact h1) (by rw [e]; exact h2) h
     refine Eventually.bind (ps_step hp hS hpre hqsS hL hA) fun s h => ?_

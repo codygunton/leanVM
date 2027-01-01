@@ -597,7 +597,7 @@ theorem fill_two : ∃ B Sw s, FillMet (wrt B) Sw (B + 124480) cellJ tbP offJ 2 
     exact absurd (((hE.ready.1.2.1 (Nat.le_refl 2)).pool.2.1).2.symm.trans hu.2) (by decide)
 
 /-- **The clause on the fills applies there.** -/
-theorem fill_two_returns : ∃ s, TopologyAt 2 s.data.dmem ∧ ¬ PoolUninit s.data.dmem ∧ Eventually (Host.step) (fun e ↦ (e.pc = retOf s.data ∧ rspOf e.data = rspOf s.data + 8#64 ∧
+theorem fill_two_returns : ∃ s, TopologyAt 2 s.data.dmem ∧ ¬ PoolUninit s.data.dmem ∧ Eventually (step1 Host.exe) (fun e ↦ (e.pc = retOf s.data ∧ rspOf e.data = rspOf s.data + 8#64 ∧
     WordAt e.data.dmem (tbP + addrOf inTaskDtpoffLabel) 1 0 ∧ ∃ σ T p wp sc, Wave0.Runtime.PoolPlacement σ T p wp cellJ sc e.data.dmem) ∨ AtStop e) s := by
   obtain ⟨_, _, s, h, h1, h2⟩ := fill_two
   exact ⟨s, h1, h2, h.run fun _ _ ↦ p05_tableFillReturn_fixed⟩

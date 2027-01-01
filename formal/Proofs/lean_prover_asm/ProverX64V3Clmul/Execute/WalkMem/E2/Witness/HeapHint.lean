@@ -73,7 +73,7 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
   obtain ⟨name, ptr, lo, len, rfl⟩ : ∃ name ptr lo len, h = .witnessHeap name ptr lo len := by
     cases h <;> simp [hintTag] at ht
     exact ⟨_, _, _, _, rfl⟩
-  show Eventually (Host.step) (HintPost c k s L (.witnessHeap name ptr lo len) sid m)
+  show Eventually (step1 Host.exe) (HintPost c k s L (.witnessHeap name ptr lo len) sid m)
     ⟨m, Host.addrOf (k + 628)⟩
   have hon := H.on
   have hnw := hon.frame_noWrap
@@ -172,7 +172,7 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
         On c { s with σ := σ', mem := x', hm := hm', tb := tb' } L st2.data →
         Step c s { s with σ := σ', mem := x', hm := hm', tb := tb' } [] m st2.data →
         R hm' st2.data → KeepsLocals c true m st2.data → SavedRegs st1.data st2.data →
-        Eventually (Host.step) (HintPost c k s L (.witnessHeap name ptr lo len) sid m) st2) →
+        Eventually (step1 Host.exe) (HintPost c k s L (.witnessHeap name ptr lo len) sid m) st2) →
       (∀ m', (match heapBase s.mem (s.r.fp + ptr) with
           | .ok (kk, x') => MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x'
               (InRange (c.slot 2560) 48) []
@@ -184,7 +184,7 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
                 ft ≠ 2 ^ 32 - 1 ∧ ft = SegWalk.faultTag e) st1.data m') →
         MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' (InRange (c.slot 2560) 48) [] R
           st1.data m') →
-      Eventually (Host.step) (HintPost c k s L (.witnessHeap name ptr lo len) sid m) st1 := by
+      Eventually (step1 Host.exe) (HintPost c k s L (.witnessHeap name ptr lo len) sid m) st1 := by
     intro x' R cont hQ
     refine hon.memCall_leaf hwf hm1 hrspA hwwA hffA hpc1 ((hH s.σ s.hm s.mem s.tb).at _)
       (fun hP ↦ ⟨by rw [hrsi1]; exact hP, by rw [hrsi1, hrdi1]; exact hout,

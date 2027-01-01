@@ -600,7 +600,7 @@ theorem build_together : ∃ B Sw k, BuildMet (wrt B) Sw (B + 124488) k tbP cell
   exact ⟨B, Sw, k, code_at_prover hl, hk, premises_at_prover hl hrc hdk h2 (Nat.le_refl _), 1, 0, 0, _, rfl, rfl, hB, hP, hτ⟩
 
 /-- **The clause on the build applies there**: the build reaches 2656 with the pool placed and `IN_TASK` clear, or it is at a stop. -/
-theorem build_runs : ∃ k, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧ Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 2656) ∧
+theorem build_runs : ∃ k, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧ Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 2656) ∧
     WordAt st.data.dmem (tbP + addrOf inTaskDtpoffLabel) 1 0 ∧ ∃ σ T p wp sc, Wave0.Runtime.PoolPlacement σ T p wp cellJ sc st.data.dmem) ∨ AtStop st) ⟨buildJ, Host.addrOf (k + 118)⟩ := by
   obtain ⟨_, _, k, h⟩ := build_together
   obtain ⟨T, p, wp, sc, hr⟩ := h.run fun _ ↦ p05_buildProgress_fixed

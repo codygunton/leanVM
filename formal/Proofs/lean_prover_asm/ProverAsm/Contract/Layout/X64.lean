@@ -38,7 +38,7 @@ inevitably reaches `ok` in a state `m'` with `Qok m m'`, `err` in a state `m'` w
 entry. -/
 def Fragment2OrStop [Host] (start ok err : Int64) (P : MachineData → Prop)
     (Qok Qerr : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (Host.step)
+  ∀ m, P m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = ok ∧ Qok m st.data) ∨ (st.pc = err ∧ Qerr m st.data) ∨ AtStop st) ⟨m, start⟩
 
 /-- **What a fragment that calls the runtime leaves**, from `m` with the runtime at `σ` to `m'` with it at

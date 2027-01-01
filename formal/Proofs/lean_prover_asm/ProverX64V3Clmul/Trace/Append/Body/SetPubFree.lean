@@ -52,7 +52,7 @@ theorem set_start_pub {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Pla
     {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat} {st1 : MachineState}
     (h1 : SetStartAt K0 rt S C m m0 σL l st1)
     (hfr : 2 ≤ C.T → LockFree C m0.dmem ∧ EntryClosed C m0.dmem ∧ ResultFree C m0.dmem) :
-    Eventually (Host.step) (fun st' ↦ (∃ σT d0 hv σ, SLoopEndAt rt S C m σT d0 m0 σL hv l ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0 hv σ, SLoopEndAt rt S C m σT d0 m0 σL hv l ∧
       (SInline K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st' ∨
         SPool K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st') ∧
       (2 ≤ C.T → PoolWayFreeNew rt C m σ l st'.data.dmem)) ∨ Stp st') st1 := by

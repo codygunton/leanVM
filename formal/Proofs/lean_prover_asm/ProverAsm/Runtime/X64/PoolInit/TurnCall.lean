@@ -85,7 +85,7 @@ theorem turn_malloc (hmal : MallocSpec rt Sc) (h : ClosurePre rt Sc σ c P T m) 
     (h0 : 0 < N) (hN : N < 2 ^ 64) {st : MachineState} (hpc : st.pc = Kraken.label! "malloc")
     (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R st.data) (hr : rspOf st.data = fb m)
     (hdi : reg st.data .rdi = BitVec.ofNat 64 N) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf st.data ∧ rspOf st'.data = fb m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf st.data ∧ rspOf st'.data = fb m + 8#64 ∧
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) ∧
       (∀ q, InRange (fb m) 744 q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       (∀ q, InBlks Bs q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧

@@ -134,7 +134,7 @@ theorem low16_ofNat {n : Nat} (h : n < 2 ^ 16) : (low .W16 (BitVec.ofNat 64 n)).
 theorem b_step (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 112 ≤ S)
     (hpre : TasksNextPre rt S σ shapes groups it m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ S 112 m0 []) NoH B (PB rt σ shapes groups it m0) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st := by
+    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st := by
   obtain ⟨hdf, hrt, idx, hi, hit, hrest, h20, h21, h25⟩ := hA.p
   have hlen : groups.length = shapes.length := hit.2.2.2.2.2.2.2.2.2.1
   have hgi : idx < groups.length := hlen ▸ hi
@@ -176,7 +176,7 @@ theorem b_step (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS :
       R1.eval env1 = BitVec.ofNat 64 (rows - 1) → rows = taskRows n κ → n' + 1 = stepsOf κ rows → 0 < rows →
       (n' + 1) * rows < 2 ^ 64 → gOf σc env1 40 = BitVec.ofNat 64 (rows - 1) →
       gOf σc env1 41 = BitVec.ofNat 64 (n' + 1) →
-      Eventually (Host.step) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
+      Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
     intro Sy st' σc R K R1 rows n' hm hpc hok hcov u1 u2 w56 w64 w72 w80 w88 w96 hR hK hR1 hrows hn' h0 hlt g40 g41
     have hwl := edgeOk2_within hok
     obtain ⟨hit', hrest'⟩ := new_front hpre hS hreg rfl hA1.wf hm hwl hi hit hrest u1 u2 w56 w64 w72 w80 w88 w96

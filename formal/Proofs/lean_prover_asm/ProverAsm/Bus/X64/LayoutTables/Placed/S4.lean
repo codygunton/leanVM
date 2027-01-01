@@ -57,7 +57,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 theorem tm1_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb m0) (hS : 384 ≤ S) {c : Nat}
     {es : List (Nat × Nat)} {i : Nat} (s : Bool) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 (cTM1 s) (HM1 rt σ0 place fb tb m0 c es i s) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 (cTN1 s)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 (cTN1 s)
       (fun g d => Held rt (σT σ0 tb) m0 384 (GI place c es i s) (rP (recI place fb (kOf m0) c es i s)) [(g 50, 16)]
         g d ∧ XR m0 True 280 d) g' st') st := by
   cases s
@@ -116,7 +116,7 @@ theorem tn1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 384 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 (cTN1 s) (fun g d => Held rt (σT σ0 tb) m0 384 (GI place c es i s)
       (rP (recI place fb (kOf m0) c es i s)) [(g 50, 16)] g d ∧ XR m0 True 280 d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtP k S σ0 tb m0 (cTM2 s)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtP k S σ0 tb m0 (cTM2 s)
       (fun g d => HMal rt (σT σ0 tb) m0 384 (GK2 place c es i s) (rP (recI place fb (kOf m0) c es i s))
         [(g 50, 16)] 51 544 g d ∧ XR m0 True 280 d) g' st') st := by
   have hf := place_lt h c
@@ -141,7 +141,7 @@ theorem tm2_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb 
     {es : List (Nat × Nat)} {i : Nat} (s : Bool) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 (cTM2 s) (fun g d => HMal rt (σT σ0 tb) m0 384 (GK2 place c es i s)
       (rP (recI place fb (kOf m0) c es i s)) [(g 50, 16)] 51 544 g d ∧ XR m0 True 280 d) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 (cTN2 s)
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 (cTN2 s)
       (fun g d => Held rt (σT σ0 tb) m0 384 (GK2 place c es i s) (rP (recI place fb (kOf m0) c es i s))
         [(g 50, 16), (g 51, 544)] g d ∧ XR m0 True 280 d) g' st') st := by
   have hA' : AtP k S σ0 tb m0 (cTM2 s) (fun g' d => HMal rt (σT σ0 tb) m0 384 (GK2 place c es i s)

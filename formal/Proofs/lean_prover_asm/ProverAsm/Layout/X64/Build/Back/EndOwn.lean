@@ -86,7 +86,7 @@ theorem own_free (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBui
     (hrs : B.rs.length ≤ pB (σB { B := B, call := some "free" } lf.S) [] A B)
     (ho : ∀ p ∈ σB { B := B, call := some "free" } lf.S, 264 ≤ p.1)
     (hl : lf.Holds (A.envAt cd g st.data) cd st1) (hrdi : reg st1.data .rdi = y.1) (hy0 : 0 < y.2) :
-    Eventually (Host.step) (fun st2 ↦ ∃ g', AtT cd m0 B (fun g' d ↦ EndG Q rt S σ0 T pool wp cell sc a cd tb m0
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT cd m0 B (fun g' d ↦ EndG Q rt S σ0 T pool wp cell sc a cd tb m0
         (fun _ ↦ ys) g' d ∧
       ∀ j < 264, g' j = g j) g' st2) st1 := by
   have hS8 : 8 ≤ S := by omega

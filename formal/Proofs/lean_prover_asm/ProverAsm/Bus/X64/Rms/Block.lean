@@ -292,7 +292,7 @@ theorem small_pos (hI : Inp S R fullPairs identity eq values index m0) {p : Nat}
 theorem k142_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 k142 (QK R fullPairs index identity eq values m0) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtR k S m0 h0
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtR k S m0 h0
       (QH R fullPairs index identity eq values m0 (g 60).toNat (g 60).toNat) g' st' ∧ g' 42 = g 42) st := by
   have hR := hA.p.2
   have hB := hR.lb
@@ -406,7 +406,7 @@ theorem pair_alias (hI : Inp S R fullPairs identity eq values index m0) {c : Cut
 theorem h0_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 736 ≤ S)
     {p0 p : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 h0 (QH R fullPairs index identity eq values m0 p0 p) g st) :
-    Eventually (Host.step) (Head0 (k := k) (S := S) R fullPairs index identity eq values m0 p0 p g) st := by
+    Eventually (step1 Host.exe) (Head0 (k := k) (S := S) R fullPairs index identity eq values m0 p0 p g) st := by
   have hS' : 728 ≤ S := by omega
   obtain ⟨hK, hacc⟩ := hA.p.2
   have hR := hK.run

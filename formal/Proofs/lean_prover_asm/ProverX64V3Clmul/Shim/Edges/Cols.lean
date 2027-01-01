@@ -74,7 +74,7 @@ theorem cols_free (he : EntryBase c x R) (hr : RunOk PR c x r) (hfree : FreeSpec
     (hok : callOk2 [] [] [] (lColsHead L st) (lColsFreed L st) 7 S [(0, 0, 8)] [] [] = true)
     (hcv : ((lColsHead L st).dirty ++ [(0, 0, 8)] ++ []).all
       (covered [] (exOf [] []) (lColsHead L st) (lColsFreed L st)) = true) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ At2 c.k c.m0 frameSize c.Out NoH (lColsFreed L st) (PColsFreed C c x r st i) g s2 (rtRel c.σ₀.own))
       s1 := by
   obtain ⟨hp, h43⟩ := hA.p

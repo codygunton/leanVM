@@ -58,7 +58,7 @@ theorem entry_ood_placed {ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) (hdf : m1.df = false) :
-    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
       OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AllocStopIf (ShortRun T proof m0) s)
       ⟨m1, Host.addrOf (k + 3673)⟩ := by
   have hb : closedStack S0 = max S0 24 + 2024 := (closed_budget S0).2.2.2.2.2.2.2

@@ -135,7 +135,7 @@ variable [Host] {c : Call} {k : Nat}
 /-- **A word**: from the word loop's head for lane `l` and word `w`, the machine reaches the latch
 with the word's run written. -/
 theorem word_spec (hp : Placed code k) (h : c.Ok) {l w : Nat} {d : MachineData} (hi : c.WordInv l w d) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + latchAt) ∧ c.Latch l w st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + latchAt) ∧ c.Latch l w st.data)
       ⟨d, Host.addrOf (k + wordAt)⟩ := by
   have hb := hi.base
   have hl := hi.hl; have hw := hi.hw
@@ -485,10 +485,10 @@ variable [Host] {c : Call} {k : Nat}
 head for the next lane, or the return. -/
 theorem back_spec (hp : Placed code k) (h : c.Ok) {l w : Nat} {d : MachineData} (hl : c.Latch l w d)
     (ihw : w + 1 < 8 → ∀ d', c.WordInv l (w + 1) d' →
-      Eventually (Host.step) c.Post ⟨d', Host.addrOf (k + wordAt)⟩)
+      Eventually (step1 Host.exe) c.Post ⟨d', Host.addrOf (k + wordAt)⟩)
     (ihl : w = 7 → l + 1 < 25 → ∀ d', c.LaneInv (l + 1) d' →
-      Eventually (Host.step) c.Post ⟨d', Host.addrOf (k + laneAt)⟩) :
-    Eventually (Host.step) c.Post ⟨d, Host.addrOf (k + latchAt)⟩ := by
+      Eventually (step1 Host.exe) c.Post ⟨d', Host.addrOf (k + laneAt)⟩) :
+    Eventually (step1 Host.exe) c.Post ⟨d, Host.addrOf (k + latchAt)⟩ := by
   have hb := hl.base
   have hwf : (bEnv c d).WFRo := h.pRegions_wf hb.kept
   have hlt := hl.hl; have hwt := hl.hw
@@ -559,7 +559,7 @@ theorem back_spec (hp : Placed code k) (h : c.Ok) {l w : Nat} {d : MachineData} 
 /-- **The loops**, by induction on the words left. -/
 theorem loop (hp : Placed code k) (h : c.Ok) :
     ∀ n l w d, 8 * l + w + n = 199 → c.WordInv l w d →
-      Eventually (Host.step) c.Post ⟨d, Host.addrOf (k + wordAt)⟩ := by
+      Eventually (step1 Host.exe) c.Post ⟨d, Host.addrOf (k + wordAt)⟩ := by
   intro n
   induction n with
   | zero =>

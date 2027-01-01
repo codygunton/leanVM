@@ -115,14 +115,14 @@ theorem PSt.memCall {s : LS} {m : MachineData}
     (hQ : ∀ m', Q m' →
       MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' (fun _ ↦ False) [] ret' st1.data m')
     (hbaby : BabyBlocksPos) {R : MachineState → Prop}
-    (hstop : ∀ st, Stp st → Eventually (Host.step) R st)
+    (hstop : ∀ st, Stp st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) →
       ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
       PSt c s0 L m0 o3 mode { s with σ := σ', mem := x', hm := hm', tb := tb' } st2.data →
       ret' hm' st2.data → SavedRegs st1.data st2.data →
       (∀ p, InRange c.R walkFrame p → st2.data.dmem.get? p = m.dmem.get? p) →
-      Eventually (Host.step) R st2) :
-    Eventually (Host.step) R st1 := by
+      Eventually (step1 Host.exe) R st2) :
+    Eventually (step1 Host.exe) R st1 := by
   have hnw := h.on.frame_noWrap
   refine h.on.memCall_leaf (k := k) hwf hm1 hrsp1 hw (hl := false) (by decide) hpc hspec hP
     (ret' := fun x'' eb hm' m' ↦ x'' = x' ∧ eb = [] ∧ ret' hm' m')

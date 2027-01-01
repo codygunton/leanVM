@@ -112,7 +112,7 @@ variable [Host] {k S n : Nat} {rt : Runtime} {σ : RtState} {base : BitVec 64}
 but the calls' stack. -/
 theorem pad_loop (hp : NativeRustcX64.Placed peCode k) (hspec : MemsetSpec rt S) : ∀ (r t : Nat) (st : MachineState), t + 1 + r = (n + 65535) / 65536 →
     65536 * t < n → st.pc = Host.addrOf (k + 1186) → PadAt rt S σ base n st.data → reg st.data .r15 = BitVec.ofNat 64 t →
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 1552) ∧ rspOf s.data = rspOf st.data ∧ PadAt rt S σ base n s.data ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1552) ∧ rspOf s.data = rspOf st.data ∧ PadAt rt S σ base n s.data ∧
       (∀ i, 8 * (65536 * t) ≤ i → i < 8 * n → s.data.dmem.get? (base + BitVec.ofNat 64 i) = some 0) ∧ Kept st.data.dmem s.data.dmem ∧
       SameOutside st.data.dmem s.data.dmem (fun q => (∃ i, 8 * (65536 * t) ≤ i ∧ i < 8 * n ∧ q = base + BitVec.ofNat 64 i) ∨ scratchRet st.data (S + 8) q) ∧
       ∀ r ∈ [Reg64.rbx, .r12, .r13], s.data.regs.get64 r = st.data.regs.get64 r) st := by
@@ -200,7 +200,7 @@ theorem pad_loop (hp : NativeRustcX64.Placed peCode k) (hspec : MemsetSpec rt S)
 theorem pad_inline (hp : NativeRustcX64.Placed peCode k) (hspec : MemsetSpec rt S) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 1178)) (hF : FrameOk st.data)
     (hO : FrameOff σ st.data) (I : PadMem rt S σ base n st.data) (h0 : 0 < n)
     (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 320#64) 8 (rspOf st.data + 2192#64).toNat) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 1552) ∧ rspOf s.data = rspOf st.data ∧ PadMem rt S σ base n s.data ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1552) ∧ rspOf s.data = rspOf st.data ∧ PadMem rt S σ base n s.data ∧
       Mapped s.data.dmem base (8 * n) ∧ (∀ i < 8 * n, s.data.dmem.get? (base + BitVec.ofNat 64 i) = some 0) ∧ Kept st.data.dmem s.data.dmem ∧
       SameOutside st.data.dmem s.data.dmem fun q => (∃ i < 8 * n, q = base + BitVec.ofNat 64 i) ∨ scratchRet st.data (S + 8) q) st := by
   have hfm : "memset" ∈ runtimeSyms := by decide

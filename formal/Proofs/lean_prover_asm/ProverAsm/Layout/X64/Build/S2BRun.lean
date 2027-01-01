@@ -37,7 +37,7 @@ theorem wins_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
     (hS8 : 8 ≤ S) :
     ∀ n j, j + n = 12 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV j) (XWin σs m0 a (16 * j)) g st →
-      Eventually (Host.step) (fun st2 =>
+      Eventually (step1 Host.exe) (fun st2 =>
         ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st2) st := by
   intro n
   induction n with
@@ -56,7 +56,7 @@ theorem join_wins (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hal : RustAllocSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st2) ∨ Stp st2) st := by
   refine (c907_step hp h hS8 hSr hal w907G_ok (atB_c907 h hS8 hA)).bind fun s1 ⟨g1, hA1⟩ => ?_
   refine (c916_step (Stp := Stp) hp h hS8 w916G_ok hA1).bind fun s2 h2 => ?_

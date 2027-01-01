@@ -87,7 +87,7 @@ theorem fin_add (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
     (hok : callOk2 [] [] [] A cX 21 Sy lim [(0, 0, 16), (0, 128, 152), (0, 176, 200)] [] = true)
     (hcv : (A.dirty ++ lim ++ [(0, 0, 16), (0, 128, 152), (0, 176, 200)]).all
       (coveredP [] (exOf [] []) A cX 21) = true) :
-    Eventually (Host.step) (fun st2 => AtR k S σ0 m0 cX (PX rt σ0 m0 (L.add G))
+    Eventually (step1 Host.exe) (fun st2 => AtR k S σ0 m0 cX (PX rt σ0 m0 (L.add G))
       (gC [] [] [] (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
   have hC := ctx h hS
   have hstd := stdK h hcp hC hA hAs hgk

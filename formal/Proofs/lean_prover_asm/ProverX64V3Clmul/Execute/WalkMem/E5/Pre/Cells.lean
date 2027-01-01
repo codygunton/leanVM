@@ -249,8 +249,8 @@ theorem cell_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
     (herr : ∀ st', OpPost c k s L (.keccak mo tail b8 cap out xs fl) m0 st' → R st')
     (hnext : ∀ st' : MachineState, st'.pc = Host.addrOf (k + cellNext j) →
       CellLoop c s L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out (j + 1) st'.data →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   set offs := keccakOffsets mo tail b8 cap out xs with hoffs
   obtain ⟨S0, S1, S2, hw, hl0, hl1, hl2⟩ := cell_walk hj
   have hon := hL.run.on
@@ -294,7 +294,7 @@ theorem cell_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
         frameFree true [] [(0, 0, 8), (0, of + 8, of + 12)] = true) →
       run ExecuteMem.code jt cuts i1 (handlerS [] [] [] []) = some lv →
       lv.all (exitLeafOk oo []) = true → S1.reg .rdx = some (.reg .rdx) →
-      c.PcIs (SegWalk.u32Arg st1.data .rdx) → Eventually (Host.step) R st1 := by
+      c.PcIs (SegWalk.u32Arg st1.data .rdx) → Eventually (step1 Host.exe) R st1 := by
     intro st1 oo of i0 i1 S1 cuts lv hon1 hks1 hst1 hrsi hpc1 he hoo hof hap hfo hw1 hl1 hw2 hl2 hdx1
       hpcI
     refine (oom_exitAt hpl hS hbaby hoo hof hap hfo hw1 hl1 hw2 hl2 hon1 hpc1 hrsi

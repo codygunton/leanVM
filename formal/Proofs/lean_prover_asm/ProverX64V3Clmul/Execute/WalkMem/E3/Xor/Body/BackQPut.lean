@@ -85,7 +85,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.grow_step (hpl : Placed Execu
       SG.reg .rsp = some (.ptr 0 0) ∧ SG.reg .rdi = some (.ptr 2 0) ∧ SG.reg .rsi = some (.reg r) ∧
       ∀ x ∈ r :: rs, SG.reg x = some (.reg x))
     (hqR : SR.mem = [] ∧ SR.reg .rsp = some (.ptr 0 8) ∧ ∀ x ∈ r :: rs, SR.reg x = some (.reg x))
-    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
+    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + i1) →
       ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
       On c { s with σ := σ', mem := s.mem.ensure a, hm := hm', tb := tb' } L st.data →
@@ -93,8 +93,8 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.grow_step (hpl : Placed Execu
       a < (s.mem.ensure a).used → reg st.data r = BitVec.ofNat 64 a →
       (∀ x ∈ rs, reg st.data x = reg m x) →
       (∀ p, InRange c.R walkFrame p → st.data.dmem.get? p = m.dmem.get? p) →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + iG)⟩ := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + iG)⟩ := by
   have hwfG : (c.env m [] [] (Host.addrOf (k + jG)).toBitVec).WFRo :=
     h.env_wf (by simp) (by simp) (by simp)
   have hmG : Match (c.env m [] [] (Host.addrOf (k + jG)).toBitVec) E2.putS0 m :=
@@ -155,7 +155,7 @@ theorem qput_after (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
         ⟨[(usedGtS (.reg .rbp), false)], Sl, .at 6335⟩])
     (hq0 : Sl.mem = [] ∧ Sl.reg .rsp = some (.ptr 0 8) ∧ Sl.reg .rbp = some (.reg .rbp) ∧
       ∀ x ∈ [Reg64.r12, .r13, .r14, .r15], Sl.reg x = some (.reg x)) :
-    Eventually (Host.step) (BackPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + i0)⟩ := by
+    Eventually (step1 Host.exe) (BackPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + i0)⟩ := by
   have hon := hx.on
   have H := hon.held
   have hnwF := hon.frame_noWrap
@@ -174,7 +174,7 @@ theorem qput_after (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
         s'.hk = s.hk → s'.mem = s.mem.ensure (s0.r.fp + a) → s0.r.fp + a < s'.mem.used →
       (∀ x ∈ [Reg64.rbp, .r12, .r13, .r14, .r15], reg st.data x = reg m x) →
       (∀ p, InRange c.R walkFrame p → st.data.dmem.get? p = m.dmem.get? p) →
-      Eventually (Host.step) (BackPost c k s0 L m0 false a b cc) st := by
+      Eventually (step1 Host.exe) (BackPost c k s0 L m0 false a b cc) st := by
     intro st s' hpc hx' hs hmem hlt hrs hfr
     have keep : ∀ {o : Nat} {v : Nat}, o + 8 + 8 ≤ frameBytes → WordAt m.dmem (c.slot o) 8 v →
         WordAt st.data.dmem (c.slot o) 8 v := fun hle hw ↦

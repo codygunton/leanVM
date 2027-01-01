@@ -186,7 +186,7 @@ theorem check_call [Host] {k j o : Nat} {st : MachineState} {R : MachineState �
     (cont : ∀ mc st', st'.pc = Host.addrOf (k + j + ds.length) → Body m0 st'.data →
       Match (checkEnv m0 st.data rest (Host.addrOf (k + j + ds.length)).toBitVec) T mc →
       CheckKeep m0 [o] st.data st'.data → Saved mc st'.data → SlotAt m0 st'.data o v →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   refine exec_at hplace hexec hwf (fun _ _ ↦ rfl) hpc hmatch fun call hm hpc' ↦ ?_
   have hbc := hb.frameBlock hst hwf hm hmid fun w h ↦ ⟨(hw w h).1, (hw w h).2.trans (by decide)⟩
   have hkeep := check_write_ret hst hwf hm hw

@@ -161,7 +161,7 @@ row; the blocks are those that the claims kept (`SlotReal`). -/
 theorem folds_dispatch (hd : DrainSpecMachine rt S cell off) (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stp) (hp : Placed code k)
     (hpn : Placed Field.BitFoldNew.code kn) (hj : JobIn k y rt S S' R stp job J m.dmem)
     (hJ : ∀ stk mem, JobPlace y (dispOf rt S T tbs off job cell σ lines 0 m slot priv stp stk mem) J) (hhu : HoleUnmapped m.dmem) :
-    Eventually (Host.step) (fun st ↦ stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ γ, SlotReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stp (fun _ ↦ 0) m.dmem) False False Slots.none (outW y) (foldsQ y) γ st.data.dmem) ∧
       ∀ t < y.gs.length, ∃ T N, FoldAt st.data.dmem (y.outA t) (y.row t) T N) o := by
   refine (ClaimRunSlots.dispatch hd hA (folds_claims hp hpn hj) (folds_use hj) (fun stk mem ↦ ?_) hhu fun h ↦ h.elim).mono fun st h ↦

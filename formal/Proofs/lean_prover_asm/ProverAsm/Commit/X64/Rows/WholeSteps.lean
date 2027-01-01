@@ -109,7 +109,7 @@ sym_walk wArg := run code jtW cutsW arg.i arg.S
 
 /-- **From the entry to the test of the size.** The dimension is the codeword's, and the tag is 0. -/
 theorem arg_step (hp : Placed code k) (hW : Whole rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) :
-    Eventually (Host.step) (fun st => AtStop st ∨ ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) siz
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) siz
       (Allocd rt σ0 m0 [] [] (fixS n ps.length)) g st (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ := by
   have hC := hW.ctx hS
   have hA := arg_at (k := k) hW.toArmPre hS
@@ -156,7 +156,7 @@ theorem siz_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 
     (hW : Whole rt S σ0 N n ps xs w m0)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) siz (Allocd rt σ0 m0 [] [] (fixS n ps.length)) g st
       (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) post
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) post
       (AllocdPost rt σ0 m0 [] [] ((21, BitVec.ofNat 64 ps.length) :: fixL n ps.length xs.length w) 24
         (8 * (n * ps.length))) g' st' (rtRel σ0.own)) st := by
   have hS : 608 ≤ S := by omega
@@ -298,7 +298,7 @@ theorem post_step (hp : Placed code k) (hW : Whole rt S σ0 N n ps xs w m0) (hS 
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) post
       (AllocdPost rt σ0 m0 [] [] ((21, BitVec.ofNat 64 ps.length) :: fixL n ps.length xs.length w) 24
         (8 * (n * ps.length))) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) lp
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) lp
       (AtHead rt σ0 m0 n ps xs.length w 0) g' st' (rtRel σ0.own)) st := by
   have hC := hW.ctx hS
   have hc : Std post = true := by decide +kernel

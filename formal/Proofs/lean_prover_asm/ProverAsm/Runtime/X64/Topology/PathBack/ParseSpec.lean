@@ -46,7 +46,7 @@ theorem start (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (
     (hdx : (reg st.data .rdx).toNat = n) (hax : (reg st.data .rax).toNat = lbe F R n (bts m0.dmem p))
     (hcx : reg st.data .rcx = p + reg st.data .rax) (hsi : reg st.data .rsi = 0#64)
     (h9 : reg st.data .r9 = -reg st.data .rax) (h11 : (reg st.data .r11).toNat = n) :
-    Eventually (Host.step) (Goal S p n F R m0) st :=
+    Eventually (step1 Host.exe) (Goal S p n F R m0) st :=
   at27 hp hP hS n st hpc
     { i := h.i
       rsp := h.rsp
@@ -71,7 +71,7 @@ theorem start_leaf (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R 
     (q2 : L.reg .rdi = some (.reg .rdi)) (q3 : L.reg .r8 = some (.load q 0 8)) (q4 : L.reg .rdx = some (.load q 8 8))
     (q5 : L.reg .rax = some v) (q6 : L.reg .rcx = some (.bin .add .W64 (.load q 0 8) v))
     (q7 : L.reg .rsi = some (.lit 0)) (q8 : L.reg .r9 = some (.un .neg .W64 v))
-    (q9 : L.reg .r11 = some (.load q 8 8)) : Eventually (Host.step) (Goal S p n F R m0) st1 := by
+    (q9 : L.reg .r11 = some (.load q 8 8)) : Eventually (step1 Host.exe) (Goal S p n F R m0) st1 := by
   obtain ⟨hc1, hc2⟩ := comps_at hP hS h.i
   have w0 : (Sym.load q 0 8).eval E = p := by
     rw [hE.load hq (v := p.toNat) (by
@@ -94,7 +94,7 @@ theorem start_leaf (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R 
 theorem dot (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) (hF : F < 2) (hR : R = 0)
     {st : MachineState} (h : Pre S m0 st.data) (hdx : reg st.data .rdx = p) (hcx : (reg st.data .rcx).toNat = 0)
     (hpc : n = 1 ∧ st.pc = Host.addrOf (k + 64) ∨ 1 < n ∧ st.pc = Host.addrOf (k + 81)) :
-    Eventually (Host.step) (Goal S p n F R m0) st := by
+    Eventually (step1 Host.exe) (Goal S p n F R m0) st := by
   have hn := n_lt hP
   have hbody := hP.body
   have hl : lbe F R n (bts m0.dmem p) =
@@ -180,7 +180,7 @@ theorem dot (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS
 theorem at9 (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) (hF : F < 256) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 9)) (h : Pre S m0 st.data) (hdx : (reg st.data .rdx).toNat = F)
     (hax : (reg st.data .rax).toNat = R) (hcx : (reg st.data .rcx).toNat = (if F < 2 then 1 else 0) * R) :
-    Eventually (Host.step) (Goal S p n F R m0) st := by
+    Eventually (step1 Host.exe) (Goal S p n F R m0) st := by
   have hn := n_lt hP
   have hbody := hP.body
   have hR := hP.root
@@ -263,7 +263,7 @@ def frontBit : Sym := .ite (.cmp .ult .W8 (.un (.zext .W8) .W32 (.load 2 56 1)) 
 
 /-- **The function's run.** -/
 theorem run_ok (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) :
-    Eventually (Host.step) (Goal S p n F R m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (step1 Host.exe) (Goal S p n F R m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hF : F < 256 := by
     rw [← hP.comps.front.2]
     exact wordOf_lt_pow _ _ 1

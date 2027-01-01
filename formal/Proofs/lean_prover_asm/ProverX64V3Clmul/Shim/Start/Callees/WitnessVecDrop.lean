@@ -434,10 +434,10 @@ theorem WC.o3 {j : Nat} (T : Tail pF rt S σ bl m0 mp (bl.take (pre m0 a (j + 1)
     (l24 : LW m0 st.data.dmem 24 (bn m0 a)) (hj : j < bn m0 a)
     (hpc : st.pc = Host.addrOf (k + b3Offset)) {R : MachineState → Prop}
     (next : ∀ st', OAt rt S σ a bl m0 mp (j + 1) st' → st'.pc = Host.addrOf (k + b4Offset) →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (done : ∀ st', EAt rt S σ a bl m0 mp st' → st'.pc = Host.addrOf (k + b17Offset) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hrsp, hr13, hkbp⟩ := wq3_regs
   refine T.test (C.inc b3_in_code (List.cons_ne_nil _ _)) (wq3_exit ▸ wq3.run) (wf0 (ret := 0) (C.frmOk T))
     (m_n T.rsp 0) rfl wq3_mem ⟨hrsp.trans (by decide), by decide⟩ hpc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
@@ -470,10 +470,10 @@ theorem WC.o14 {j : Nat}
     (l24 : LW m0 st.data.dmem 24 (bn m0 a)) (hj : j < bn m0 a)
     (hpc : st.pc = Host.addrOf (k + b14Offset)) {R : MachineState → Prop}
     (next : ∀ st', OAt rt S σ a bl m0 mp (j + 1) st' → st'.pc = Host.addrOf (k + b4Offset) →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (done : ∀ st', EAt rt S σ a bl m0 mp st' → st'.pc = Host.addrOf (k + b17Offset) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hle : (cpos m0 a j (cn m0 a j)).length ≤ (pre m0 a (bn m0 a)).length := by
     have h1 : cpos m0 a j (cn m0 a j) <+: pre m0 a (j + 1) := by
       rw [← cpos_end]; exact List.prefix_append _ _
@@ -533,10 +533,10 @@ theorem WC.o6 {j : Nat}
     (l24 : LW m0 st.data.dmem 24 (bn m0 a)) (hj : j < bn m0 a)
     (hpc : st.pc = Host.addrOf (k + b6Offset)) {R : MachineState → Prop}
     (next : ∀ st', OAt rt S σ a bl m0 mp (j + 1) st' → st'.pc = Host.addrOf (k + b4Offset) →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (done : ∀ st', EAt rt S σ a bl m0 mp st' → st'.pc = Host.addrOf (k + b17Offset) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hle0 : (cpos m0 a j 0).length ≤ (pre m0 a (bn m0 a)).length := by
     have h1 : cpos m0 a j 0 <+: pre m0 a (j + 1) := by
       rw [← cpos_end]
@@ -626,10 +626,10 @@ the last. -/
 theorem WC.ostep {j : Nat} (O : OAt rt S σ a bl m0 mp j st) (hpc : st.pc = Host.addrOf (k + b4Offset))
     {R : MachineState → Prop}
     (next : ∀ st', OAt rt S σ a bl m0 mp (j + 1) st' → st'.pc = Host.addrOf (k + b4Offset) →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (done : ∀ st', EAt rt S σ a bl m0 mp st' → st'.pc = Host.addrOf (k + b17Offset) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hj := O.lt
   have T := O.tail
   have hle : (pre m0 a j).length ≤ (pre m0 a (bn m0 a)).length :=
@@ -682,8 +682,8 @@ theorem WC.ostep {j : Nat} (O : OAt rt S σ a bl m0 mp j st) (hpc : st.pc = Host
 /-- **The outer loop**, from element `j` on: at the end, `b17`. -/
 theorem WC.outer : ∀ N j st, bn m0 a - j = N → OAt rt S σ a bl m0 mp j st →
     st.pc = Host.addrOf (k + b4Offset) → ∀ {R : MachineState → Prop},
-    (∀ st', EAt rt S σ a bl m0 mp st' → st'.pc = Host.addrOf (k + b17Offset) → Eventually (Host.step) R st') →
-    Eventually (Host.step) R st := by
+    (∀ st', EAt rt S σ a bl m0 mp st' → st'.pc = Host.addrOf (k + b17Offset) → Eventually (step1 Host.exe) R st') →
+    Eventually (step1 Host.exe) R st := by
   intro N
   induction N using Nat.strong_induction_on with
   | _ N ih =>
@@ -693,7 +693,7 @@ theorem WC.outer : ∀ N j st, bn m0 a - j = N → OAt rt S σ a bl m0 mp j st �
 
 /-- **The end** (`b17` to `b19`): the outer buffer freed by a tail call of `free`, or the return. -/
 theorem WC.s_end (E' : EAt rt S σ a bl m0 mp st) (hpc : st.pc = Host.addrOf (k + b17Offset)) :
-    Eventually (Host.step) (Done pF rt S σ bl m0) st := by
+    Eventually (step1 Host.exe) (Done pF rt S σ bl m0) st := by
   have T := E'.tail
   have hao : (a, 24) ∈ [(a, 24)] := List.mem_singleton_self _
   have hwf := wf2 (ret := 0) (a := (a, 24)) (b := got) (C.frmOk T)
@@ -740,7 +740,7 @@ theorem witness_run (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192Vec4.code k) 
     (V : Pre pF rt S σ [(a, 24)] bl m0) (hdi : reg m0 .rdi = a)
     (haddrs : bl.map (·.1) = witnessVecFree m0.dmem a) (hok : WitnessVecOk m0.dmem a)
     (hpos : ∀ b ∈ bl, 0 < b.2) (hreads : ∀ r ∈ witnessVecReads m0.dmem a, ∃ b ∈ bl, Within r.1 r.2 b.1 b.2) :
-    Eventually (Host.step) (Done pF rt S σ bl m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
+    Eventually (step1 Host.exe) (Done pF rt S σ bl m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hk0 : Left σ bl [] m0 (⟨m0, 0⟩ : MachineState).data.dmem := Left.of_kept fun _ h ↦ h
   have hao : (a, 24) ∈ [(a, 24)] := List.mem_singleton_self _
   have hwf : (E m0 m0 [(a, 24)] 0).WF :=

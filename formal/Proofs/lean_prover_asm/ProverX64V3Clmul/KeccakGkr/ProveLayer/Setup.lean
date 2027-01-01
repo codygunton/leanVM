@@ -199,7 +199,7 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
     (hpc : st.pc = Host.addrOf (k + 2474)) (hdx : reg st.data .rdx = BitVec.ofNat 64 (128 * T))
     (h12 : reg st.data .r12 = BitVec.ofNat 64 T)
     (hsum : reg st.data .r15 + reg st.data .r14 = BitVec.ofNat 64 T) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2498) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2498) ∧
       ∃ p σ', LSt c 16 X [(0, 16), (11472, 11480), (112, 120), (208, 216)] st.data σ' st'.data ∧
         SlotStart c.base p T st'.data ∧ σ'.live = (p, 128 * T) :: σ.live ∧ SameThreads σ σ' ∧
         (∀ q, InRange p (128 * T) q → ¬ X q ∧ ¬ skipK.Stk c q ∧ ((st.data.dmem.get? q).isSome → σ.own q)) ∧
@@ -334,7 +334,7 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
 theorem setup_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : PosixMemalignSpec c.rt Si)
     {st : MachineState} (h : LSt c 16 X [(0, 16)] st.data σ st.data)
     (H : SetupPre c X q W lg wr nr nw T st.data) (hpc : st.pc = Host.addrOf (k + 2425)) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2498) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2498) ∧
       ∃ p σ', SetupOut c X W lg wr nr nw T st.data σ p σ' st'.data)) st := by
   have hstop : hErr ∈ stopEntries := by decide +kernel
   obtain ⟨perf, eff, hperf, heff, hTT, hT1⟩ := TopologyAt.counts H.topo.1

@@ -94,7 +94,7 @@ variable [Host] {k : Nat} {c : Call}
 theorem c883_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c883 (P883 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c903 (P903 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r1, rdi1, wl1, wm1⟩ := w883_call
@@ -167,7 +167,7 @@ theorem c910X0_regions [Kraken.Labels] (g : Nat → BitVec 64) :
 `memset`'s GOT slot (ghost `127`) a region. -/
 theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c903 (P903 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c910 (PSum c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r0, wl1, wm1⟩ := w903_ok

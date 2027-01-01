@@ -86,7 +86,7 @@ theorem powers_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.add
     (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (hbp : reg st.data .rbp = 2305843009213693951#64)
     (hcx : reg st.data .rcx = 9223372036854775808#64) (hspec : MallocSpec rt S) :
     let n := (reg st.data .rsi).toNat
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 176) ∨ s.pc = Host.addrOf (k + 191) ∨
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 176) ∨ s.pc = Host.addrOf (k + 191) ∨
       s.pc = Host.addrOf (k + 187) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧ 0 < n ∧ n < 2 ^ 61 ∧
         ∃ σ' c, Allocated rt S σ σ' c s.data (reg s.data .rax) (8 * n) (MallocAligned (8 * n))) st := by
   intro n
@@ -103,7 +103,7 @@ theorem copy_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrO
     (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) {src : BitVec 64}
     (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 192#64) 8 src.toNat) (hm : Mapped st.data.dmem src 296) (hn : NoWrap src 296)
     (ha : Apart (rspOf st.data) 2208 src 296) (hoff : ∀ q, InRange src 296 q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q) (hspec : MemcpySpec rt S) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 2632) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2632) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
       BytesAt s.data.dmem (rspOf st.data + 480#64) (NativeRustcX64.bytesOf st.data.dmem src 296) ∧
       Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (fun q =>
         InRange (rspOf st.data + 448#64) 8 q ∨ InRange (rspOf st.data + 480#64) 296 q ∨ scratchRet st.data (S + 8) q) ∧

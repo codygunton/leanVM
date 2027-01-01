@@ -30,7 +30,7 @@ theorem alloc_of_walk [Host] {code : List Directive} {k : Nat} (hp : Placed code
     (hv : BitVec.ofNat 64 v ≠ 0)
     (hpc : st.pc = Host.addrOf (k + i)) (hmap : Mapped st.data.dmem (reg st.data .rsp - 8#64) 8)
     (hnw : NoWrap (reg st.data .rsp - 8#64) 8) {R : MachineState → Prop} (hR : ∀ st, AllocStop st → R st) :
-    Eventually (Host.step) R st := by
+    Eventually (step1 Host.exe) R st := by
   let env : Env := Env.ofMachine st.data [(reg st.data .rsp - 8#64, 8)] (fun _ ↦ 0)
     (Host.addrOf (k + j)).toBitVec
   have hwf : env.WFRo := Env.wf_of_ro ⟨⟨hmap, hnw⟩, trivial⟩ fun q q' _ _ _ _ _ hne h1 h2 ↦ by

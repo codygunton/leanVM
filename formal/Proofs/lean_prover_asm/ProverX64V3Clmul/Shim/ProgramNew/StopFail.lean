@@ -40,14 +40,14 @@ variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop} {H : (Na
 theorem herr_fail (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ProgramNew.code k) (hA : At2 k m0 fsz Out H A P g st rel)
     (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hrsp : Sy.reg .rsp = some (.ptr 0 8)) (h14 : reg st'.data .r14 ≠ 0)
-    (hpc : Stop.Ok (A.envAt k g st.data) k st' (.out ".LProgramNew_348")) : Eventually (Host.step) FailStop st' :=
+    (hpc : Stop.Ok (A.envAt k g st.data) k st' (.out ".LProgramNew_348")) : Eventually (step1 Host.exe) FailStop st' :=
   stop_call_fail hp wSite348 rfl (v := .reg .r14) (by decide +kernel) (hpc.trans (hp.label label348)) (leaf_site hA h0 hn hm hrsp) h14
 
 /-- **A leaf at directive 21** with RDI not `0`. -/
 theorem ent_fail (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ProgramNew.code k) (hA : At2 k m0 fsz Out H A P g st rel)
     (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hrsp : Sy.reg .rsp = some (.ptr 0 8)) (hdi : reg st'.data .rdi ≠ 0)
-    (hpc : st'.pc = Host.addrOf (k + 21)) : Eventually (Host.step) FailStop st' :=
+    (hpc : st'.pc = Host.addrOf (k + 21)) : Eventually (step1 Host.exe) FailStop st' :=
   stop_call_fail hp wSite21 rfl (v := .reg .rdi) (by decide +kernel) hpc (leaf_site hA h0 hn hm hrsp) hdi
 
 end

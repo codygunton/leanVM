@@ -48,9 +48,9 @@ theorem putP_step [ObPin] (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed cod
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 704) w) (hcur : EvCur F l.length st.data)
     {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp ∧ ¬ BareMerge F.c) st' → R st')
     (kL : ∀ (m' : Mem GPow) (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m' g' st' →
-      EvCur F l.length st'.data → Eventually (Host.step) R st')
-    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   putCell_step hp hL hK h hlt hput hg hcx hbx w1 w2 hcur (kL _)
     (fun _ _ h1 hl hx1 q hcur1 ↦ putSpread_step C D hp hL hK h1 (hput.linked hl) hk hx1 q hcur1 hR kL kF)
     fun _ _ h1 _ hno hx1 q hcur1 ↦ putConflict_step C D hp hL hK h1 hno hlt hk hx1 q hcur1 hR kF
@@ -64,9 +64,9 @@ theorem putB_all [ObPin] (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 800) w) (hcur : EvCur F l.length st.data)
     {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp ∧ ¬ BareMerge F.c) st' → R st')
     (kL : ∀ (m' : Mem GPow) (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m' g' st' →
-      EvCur F l.length st'.data → Eventually (Host.step) R st')
-    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   putB_step hp hL hK h hlt hput hg hcx hx w1 w2 hcur
     (fun _ _ h1 hax hcur1 ↦ linkOk_step hp hL h1 hax hcur1 (kL _))
     (fun _ _ h1 hl hx1 q hcur1 ↦ spreadB_step C D hp hL hK h1 (hput.linked hl) hk hx1 q hcur1 hR kL kF)
@@ -81,9 +81,9 @@ theorem putA_all [ObPin] (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 800) w) (hcur : EvCur F l.length st.data)
     {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp ∧ ¬ BareMerge F.c) st' → R st')
     (kL : ∀ (m' : Mem GPow) (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m' g' st' →
-      EvCur F l.length st'.data → Eventually (Host.step) R st')
-    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   putA_step hp hL hK h hlt hput hg hcx hx w1 w2 hcur
     (fun _ _ h1 hax hcur1 ↦ linkOk_step hp hL h1 hax hcur1 (kL _))
     (fun _ _ h1 hl hx1 q hcur1 ↦ spreadA_step C D hp hL hK h1 (hput.linked hl) hk hx1 q hcur1 hR kL kF)
@@ -95,9 +95,9 @@ theorem evP_step [ObPin] (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code
     (hr : EvReg F.c (l.length + 1) (g 46) st.data) (h13 : reg st.data .r13 = g 46 + 8#64)
     {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp ∧ ¬ BareMerge F.c) st' → R st')
     (kL : ∀ (m' : Mem GPow) (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m' g' st' →
-      EvCur F l.length st'.data → Eventually (Host.step) R st')
-    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have put : EvSkip F a false → EvPutOf F (.put a w) m m a w := fun hs s' gs w' gj a1 a2 ↦
     replay_put (hs s' gs w' gj a1 a2)
   refine readP_step hp hL h hv hr h13 (kL m) (fun g1 st1 h1 hu ha hs hx w1 w2 hcur ↦ ?_)
@@ -114,9 +114,9 @@ theorem linkB_step [ObPin] (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed co
     (hdx : reg st.data .rdx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 b)) (hk : EvLk m a b st.data)
     (hcur : EvCur F l.length st.data) {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp ∧ ¬ BareMerge F.c) st' → R st')
     (kL : ∀ (m' : Mem GPow) (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m' g' st' →
-      EvCur F l.length st'.data → Eventually (Host.step) R st')
-    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   refine readB_step hp hL h hna hbu ha sa sb hg hdx hk hcur (fun g1 st1 h1 hrp hax hbx hcur1 ↦ ?_)
     (fun g1 st1 h1 hu hput hx w1 w2 hcur1 ↦ ?_) fun g1 st1 h1 hlt hput hg hcx hx w1 w2 hcur1 ↦ ?_
   · exact linkCall_step C hp hL hK h1 hrp ha hb hax hbx hcur1 hR (kL _)
@@ -130,9 +130,9 @@ theorem evL_step [ObPin] (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code
     (hr : EvReg F.c (l.length + 1) (g 46) st.data) (h13 : reg st.data .r13 = g 46 + 8#64)
     {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp ∧ ¬ BareMerge F.c) st' → R st')
     (kL : ∀ (m' : Mem GPow) (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m' g' st' →
-      EvCur F l.length st'.data → Eventually (Host.step) R st')
-    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   refine readL_step hp hL h hv hr h13 (fun g1 st1 h1 hua hub ha hb sa sb hax hbx hcur ↦ ?_)
     (fun g1 st1 h1 hua hbu ha hb sa sb hg hdx hk hcur ↦ ?_) (fun g1 st1 h1 hau ha hb sa sb hg hdx hk hcur ↦ ?_)
     (fun g1 st1 h1 hau ha hb hne hs hg hdx h8 hk hcur ↦ ?_) kF
@@ -162,9 +162,9 @@ theorem ev_step [ObPin] (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code 
     (hr : EvReg F.c (l.length + 1) (g 46) st.data) (h13 : reg st.data .r13 = g 46 + 8#64)
     {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp ∧ ¬ BareMerge F.c) st' → R st')
     (kL : ∀ (m' : Mem GPow) (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m' g' st' →
-      EvCur F l.length st'.data → Eventually (Host.step) R st')
-    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   match v with
   | .put _ _ => evP_step C D hp hL hK h hv hr h13 hR kL kF
   | .link _ _ => evL_step C D hp hL hK h hv hr h13 hR kL kF

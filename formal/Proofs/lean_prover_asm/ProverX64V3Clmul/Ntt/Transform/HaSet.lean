@@ -68,7 +68,7 @@ theorem hand_setup (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {
     (hw24 : WordAt st.data.dmem (win + BitVec.ofNat 64 24) 8 first) (hdx : 0 < (reg st.data .rdx).toNat)
     (hN : N ≤ (reg st.data .rdx).toNat) (h63 : N ≤ 63) (hn : 0 < n) (hlen : len < 2 ^ 64) (hfirst : first < 2 ^ 64)
     (hch : n * 2 ^ handLog T N < 2 ^ 64) (hmod : len % (n * 2 ^ handLog T N) = 0) :
-    Eventually (Host.step) (HandTls k B (len / (n * 2 ^ handLog T N))
+    Eventually (step1 Host.exe) (HandTls k B (len / (n * 2 ^ handLog T N))
       (hoWords B w sd (reg st.data .r13) (handLog T N) n len first) st.data) st := by
   obtain ⟨perf, eff, t0, t8, t16, rfl, t1⟩ := ht
   generalize hlr : handLog (perf + eff) N = lr at hch hmod ⊢
@@ -243,7 +243,7 @@ theorem flag_run (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {cu
     {T : Nat} (hwf : (hfEnv B it tb st.data).WFRo) (hpc : st.pc = Host.addrOf (k + start))
     (hsp : rspOf st.data = B + 8#64) (hax : reg st.data .rax = tb) (he : it = tb + addrOf inTaskDtpoffLabel)
     (h0 : st.data.dmem.get? it = some 0) (ht : TopologyAt T st.data.dmem) (hT : T < 2 ^ 60) :
-    Eventually (Host.step) (fun s => ∃ lf, good lf = true ∧ Match (hfEnv B it tb st.data) lf.S s.data ∧
+    Eventually (step1 Host.exe) (fun s => ∃ lf, good lf = true ∧ Match (hfEnv B it tb st.data) lf.S s.data ∧
       Stop.Ok (hfEnv B it tb st.data) k s lf.stop ∧
       (∀ b, (oneB, b) ∈ lf.conds → decide ((reg st.data .r14).toNat < 2) = b) ∧
       ∀ b, (soloB, b) ∈ lf.conds → decide (T = 1) = b) st := by
@@ -311,7 +311,7 @@ theorem hand_flag (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {s
     {T : Nat} (hwf : (hfEnv B it tb st.data).WFRo) (hpc : st.pc = Host.addrOf (k + 1231))
     (hsp : rspOf st.data = B + 8#64) (hax : reg st.data .rax = tb) (he : it = tb + addrOf inTaskDtpoffLabel)
     (h0 : st.data.dmem.get? it = some 0) (ht : TopologyAt T st.data.dmem) (hT : T < 2 ^ 60) :
-    Eventually (Host.step) (fun st' => HandFlag B it st.data st'.data ∧
+    Eventually (step1 Host.exe) (fun st' => HandFlag B it st.data st'.data ∧
       ((st'.pc = Host.addrOf (k + 1246) ∧ 2 ≤ (reg st.data .r14).toNat ∧ 2 ≤ T) ∨
         (st'.pc = Host.addrOf (k + 1356) ∧ ((reg st.data .r14).toNat < 2 ∨ T = 1)))) st := by
   have hr0 : (hfEnv B it tb st.data).regions[0]? = some (B, 632) := rfl

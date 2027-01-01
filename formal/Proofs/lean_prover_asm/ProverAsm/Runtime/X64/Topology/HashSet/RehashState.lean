@@ -279,8 +279,8 @@ theorem walkB (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
     (hd : (lv.all fun lf ↦ decide (lf.S.reg .rsp = some (.ptr 0 (d : Int)))) = true) {P : MachineState → Prop}
     (cont : ∀ lf ∈ lv, ∀ st1, lf.Holds (envB m0 st.data Rs (Host.addrOf (k + j)).toBitVec) k st1 →
       Base rt S σ0 R ctrl t m0 σ L ex d st1.data →
-      (∀ p, ¬ scratchRet m0 S p → st1.data.dmem.get? p = st.data.dmem.get? p) → Eventually (Host.step) P st1) :
-    Eventually (Host.step) P st := by
+      (∀ p, ¬ scratchRet m0 S p → st1.data.dmem.get? p = st.data.dmem.get? p) → Eventually (step1 Host.exe) P st1) :
+    Eventually (step1 Host.exe) P st := by
   subst hrs
   have hsz : ∀ rs : List Blk, RegionsOk (rs.map (·.2)) rs := fun rs ↦ by
     induction rs with
@@ -317,7 +317,7 @@ theorem Ent.table_big [Kraken.Labels] (he : Ent rt S σ0 ctrl t m0) (h : 2 ^ 57 
 /-- **The overflow's panic**: a stop, with a large block. -/
 theorem at94 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
     (h : Base rt S σ0 R ctrl t m0 σ L ex 8 st.data) (hex : aboveOk 8 128 ex pu = true)
-    (hw : ∃ b ∈ L, 2 ^ 61 ≤ b.2) (hpc : st.pc = Host.addrOf (k + 94)) : Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
+    (hw : ∃ b ∈ L, 2 ^ 61 ≤ b.2) (hpc : st.pc = Host.addrOf (k + 94)) : Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
   refine walkB hp he hS h hex (Rs := []) (fun _ h ↦ nomatch h) rfl (j := 99) (d := 0) w94 hpc (by decide +kernel)
     trivial trivial (fun _ h ↦ nomatch h) trivial trivial (by decide +kernel) (by decide +kernel)
     fun lf hlf st1 hh hB1 _ ↦ ?_
@@ -329,7 +329,7 @@ theorem at94 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (
 /-- **A failed allocation**: a stop. -/
 theorem at402 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
     (h : Base rt S σ0 R ctrl t m0 σ L ex 8 st.data) (hex : aboveOk 8 128 ex pu = true)
-    (hpc : st.pc = Host.addrOf (k + 402)) : Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 402)) : Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
   refine walkB hp he hS h hex (Rs := []) (fun _ h ↦ nomatch h) rfl (j := 406) (d := 0) w402 hpc (by decide +kernel)
     trivial trivial (fun _ h ↦ nomatch h) trivial trivial (by decide +kernel) (by decide +kernel)
     fun lf hlf st1 hh _ _ ↦ ?_

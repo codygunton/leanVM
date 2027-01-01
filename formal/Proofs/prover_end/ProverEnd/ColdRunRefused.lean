@@ -42,7 +42,7 @@ theorem published_of_cold_refused [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Pr
     {t : Option ProverX64V3Clmul.Hints.GPowHdr} (P : ColdPremises b x R M tb cell off Sw cd t)
     {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno : BitVec 64} (hL : HrkLibc Q b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem)
     {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : LeanVM.Semantics.Execution x.prog} (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (Host.step) (fun st ↦ PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex) st ∨
+    Eventually (step1 Host.exe) (fun st ↦ PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex) st ∨
       (∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) st) ∧ RunsBy Host.exe (AtCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨_, _, _, _, _, E⟩ := P.secs
   exact prove_published_of_execute_refused P.list P.more P.prove P.execution P.link E P.exec P.objects P.runtime P.df P.getenv hL hmask P.tables P.stack P.worker P.legal P.kept P.valid
@@ -55,7 +55,7 @@ theorem cold_run_refused {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw cd, ColdPre
       (ProverAsm.Witness.PlaceCells.startOf ProverAsm.Witness.Place.All.cellsAt scratchDtpoffLabel) Sw cd none ∧
     ∀ {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno : BitVec 64}, HrkLibc Q b.rt.budget eno V → PathMaskAt b.m0.dmem →
       ∃ (ex : LeanVM.Semantics.Execution wInput.prog) (hex : Exec.execute wInput.prog wInput.input wInput.adv = .ok ex),
-        ∀ {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)), Eventually (Host.step) (fun st ↦ PublishedEnd C₀ b tbP (tbP + addrOf workerIdDtpoffLabel)
+        ∀ {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)), Eventually (step1 Host.exe) (fun st ↦ PublishedEnd C₀ b tbP (tbP + addrOf workerIdDtpoffLabel)
           (ProverAsm.Witness.PlaceCells.startOf ProverAsm.Witness.Place.All.cellsAt scratchDtpoffLabel) cd (b.rt.budget + 5896) (callMem tbP M none) wInput (replayFactsOf hex) st ∨
           (∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) st) ∧
             RunsBy Host.exe (AtCpuProve b tbP (tbP + addrOf workerIdDtpoffLabel) (ProverAsm.Witness.PlaceCells.startOf ProverAsm.Witness.Place.All.cellsAt scratchDtpoffLabel) (callMem tbP M none) wInput) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by

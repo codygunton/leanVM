@@ -176,7 +176,7 @@ theorem head_exit {g : Nat → BitVec 64} {st st' : MachineState} {S : SState} {
 smaller. -/
 theorem head_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 0 NoOut Hh head (Ph m0) g st) :
-    Eventually (Host.step) (fun st' => Done m0 st' ∨ ∃ g',
+    Eventually (step1 Host.exe) (fun st' => Done m0 st' ∨ ∃ g',
       At2 k m0 0 NoOut Hh head (Ph m0) g' st' ∧
         (g' 3).toNat - (g' 18).toNat < (g 3).toNat - (g 18).toNat) st := by
   obtain ⟨hd, hlt, h20⟩ := hA.p
@@ -275,7 +275,7 @@ theorem memset_byte_spec (hp : Placed code k) (hwf : (entry.envAt k (entryG m0 0
     (hd : Dst m0 (entryG m0 0 []))
     (hmod : (BitVec.setWidth 8 (m0.regs.get64 .rdx) ||| BitVec.setWidth 8 (m0.regs.get64 .rdi)) &&&
       7#8 ≠ 0#8) :
-    Eventually (Host.step) (Done m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (Done m0) ⟨m0, Host.addrOf k⟩ := by
   have hA := At2.entry2 (Out := NoOut) (H := NoH) (P := Pe m0) (rest := []) (labs := [])
     (lw := []) (ret := 0) hwf (fun w hw => by cases hw) (fun r b n hr i hi h => h) hd
   refine At2.walk hp hA (cuts := [10, 24]) (jt := jumpTable code) wEntry

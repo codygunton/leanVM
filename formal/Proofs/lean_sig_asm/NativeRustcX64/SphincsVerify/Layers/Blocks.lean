@@ -94,7 +94,7 @@ theorem tag_block (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j
     (hkeep : keepsRegs [.rsp, .rbx, .r12, .r13, .r14, .r15, .rbp] (fS []) S' = true)
     (hmem : S'.mem = []) {m : MachineData} (hF : r.Frame m) {t : UInt8}
     {rest : List UInt8} (hbyte : BytesAt m.dmem (r.off 9944) (t :: rest)) :
-    Eventually (Host.step) (fun st ↦ st.data.dmem = m.dmem ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.data.dmem = m.dmem ∧
       (∀ x ∈ [Reg64.rsp, .rbx, .r12, .r13, .r14, .r15, .rbp], st.data.regs.get64 x = m.regs.get64 x) ∧
       (t = 1 → st.pc = r.pc jn) ∧ (t ≠ 1 → st.pc = r.pc jf)) ⟨m, r.pc jd⟩ := by
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
@@ -130,7 +130,7 @@ theorem cmp_block (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j
     (hmem : S'.mem = []) {m : MachineData} (hF : r.Frame m) {a b : UInt8}
     (hX : low .W8 (X.eval (r.env m (fun _ ↦ 0) 0)) = BitVec.ofNat 8 a.toNat)
     (hY : low .W8 (Y.eval (r.env m (fun _ ↦ 0) 0)) = BitVec.ofNat 8 b.toNat) :
-    Eventually (Host.step) (fun st ↦ st.data.dmem = m.dmem ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.data.dmem = m.dmem ∧
       (∀ x ∈ [Reg64.rsp, .rbx, .r12, .r13, .r14, .r15, .rbp], st.data.regs.get64 x = m.regs.get64 x) ∧
       (a = b → st.pc = r.pc jn) ∧ (a ≠ b → st.pc = r.pc jf)) ⟨m, r.pc jd⟩ := by
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0

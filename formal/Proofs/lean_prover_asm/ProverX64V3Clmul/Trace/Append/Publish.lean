@@ -291,7 +291,7 @@ theorem pub_head {k : Nat} (hp : Placed pubSeg k) {rt : Runtime} {S Sw Sd : Nat}
     {F it cell : BitVec 64} {T w0 : Nat} {σ : RtState} {n C : Nat} {dp : BitVec 64} {d0 : DataMem}
     (hy : PHyp rt S Sw Sd F it cell T w0 σ d0) {st : MachineState}
     (h : PStart k F it n C dp d0 st) :
-    Eventually (Host.step) (fun st' ↦ P25 k F it n C dp T d0 st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ P25 k F it n C dp T d0 st' ∨
       PInline F it n C dp T d0 st') st := by
   obtain ⟨hpc, hrsp, hdf, hr12, hr13, hC64, hrax, hd0, hn⟩ := h
   have hF := hy.frame
@@ -462,7 +462,7 @@ theorem pub_lock {k : Nat} (hp : Placed pubSeg k) {rt : Runtime} {S Sw Sd : Nat}
     {F it cell : BitVec 64} {T w0 : Nat} {σ : RtState} {n C : Nat} {dp p wp : BitVec 64}
     {d0 : DataMem} (hy : PHyp rt S Sw Sd F it cell T w0 σ d0) (hpp : PPool S F it cell p wp T σ d0)
     {st : MachineState} (h : P25 k F it n C dp T d0 st) :
-    Eventually (Host.step) (fun st' ↦ PWake0 F it n C dp p wp T d0 st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ PWake0 F it n C dp p wp T d0 st') st := by
   obtain ⟨hpc, hn2, hT2, hrsp, hdf, hfr, hit1, hk0, hs0⟩ := h
   have hF := hy.frame
   have hpub := hy.pub
@@ -754,7 +754,7 @@ theorem wake0 {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F it : BitVec 64
     (hpool : Mapped st.data.dmem p poolBytes ∧ NoWrap p poolBytes)
     (hgot : WordAt st.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat ∧
       NoWrap (gotAddr "syscall") 8) :
-    Eventually (Host.step) (WHead kw F p wp T Sw 0 st.data.dmem) st := by
+    Eventually (step1 Host.exe) (WHead kw F p wp T Sw 0 st.data.dmem) st := by
   obtain ⟨hpc, hT2, ⟨hrsp, hdf, -⟩, hr13, hrbx, -, hw576⟩ := h
   let env : Env := { Env.ofMachine st.data [(p, poolBytes), (gotAddr "syscall", 8)] with roRegions := [0, 1] }
   have hwf : env.WFRo := Env.wf_of_ro (env := env) ⟨hpool, ⟨hgot.1.1, hgot.2⟩, trivial⟩
@@ -798,7 +798,7 @@ variable [Host]
 parked and started, to its wake. -/
 theorem wake_head {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : BitVec 64} {T t : Nat}
     {d1 : DataMem} (hc : WCtx S Sw F p wp T d1) {st : MachineState} (h : WHead kw F p wp T Sw t d1 st) :
-    Eventually (Host.step) (fun st' ↦ WHead kw F p wp T Sw (t + 1) d1 st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ WHead kw F p wp T Sw (t + 1) d1 st' ∨
       WPark kw F p wp T Sw t d1 st' ∨ WDone F p wp T Sw d1 st') st := by
   obtain ⟨hpc, ht, hrsp, hdf, hr12, hrbx, hr14, hr13, hr15, hwk⟩ := h
   have hst : ∀ q, wakeSt F Sw q → ¬ InRange wp (workerBytes * T) q := fun q hq hin ↦
@@ -876,7 +876,7 @@ futex wake (`FutexWakeSpec`); to the next worker or past the last. -/
 theorem wake_park {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : BitVec 64} {T t : Nat}
     {d1 : DataMem} (hc : WCtx S Sw F p wp T d1) (hwake : FutexWakeSpec Sw) {st : MachineState}
     (h : WPark kw F p wp T Sw t d1 st) :
-    Eventually (Host.step) (fun st' ↦ WHead kw F p wp T Sw (t + 1) d1 st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ WHead kw F p wp T Sw (t + 1) d1 st' ∨
       WDone F p wp T Sw d1 st') st := by
   obtain ⟨hpc, ht, hrsp, hdf, hr12, hrbx, hr14, hr13, hr15, hwk, honce⟩ := h
   have hF := hc.frame
@@ -1022,7 +1022,7 @@ theorem wake_park {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
 theorem wake_loop {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : BitVec 64} {T : Nat}
     {d1 : DataMem} (hc : WCtx S Sw F p wp T d1) (hwake : FutexWakeSpec Sw) :
     ∀ m t, T - t = m → ∀ st, WHead kw F p wp T Sw t d1 st →
-      Eventually (Host.step) (WDone F p wp T Sw d1) st := by
+      Eventually (step1 Host.exe) (WDone F p wp T Sw d1) st := by
   intro m
   induction m using Nat.strong_induction_on with
   | _ m ih =>
@@ -1114,7 +1114,7 @@ theorem pub_call {k : Nat} (hp : Placed pubSeg k) {rt : Runtime} {S Sw Sd : Nat}
     {d0 : DataMem} (hy : PHyp rt S Sw Sd F it cell T w0 σ d0) (hpp : PPool S F it cell p wp T σ d0)
     {m1 : MachineData} (hpa : PAt F it n C dp d0 (InRange p poolBytes) m1) (hj : PJob p (slot F 96) n m1.dmem)
     {st : MachineState} (h : WDone F p wp T Sw m1.dmem st) :
-    Eventually (Host.step) (PCall k Sd rt σ F it cell n C dp p wp T w0 Sw d0) st := by
+    Eventually (step1 Host.exe) (PCall k Sd rt σ F it cell n C dp p wp T w0 Sw d0) st := by
   obtain ⟨harr, hc⟩ := wctx_of (Sw := Sw) hy hpp hpa
   obtain ⟨hpc, hrsp, hdf, hr13, hwk⟩ := h
   obtain ⟨-, -, hfr, hit1, hk01, hs01⟩ := hpa
@@ -1232,7 +1232,7 @@ theorem pub_spec {k kw : Nat} (hp : Placed pubSeg k) (hpw : Placed wakeSeg kw) {
     {d0 : DataMem} (hy : PHyp rt S Sw Sd F it cell T w0 σ d0)
     (hpool : 2 ≤ T → ∃ p wp, PPool S F it cell p wp T σ d0) (hwake : FutexWakeSpec Sw)
     {st : MachineState} (h : PStart k F it n C dp d0 st) :
-    Eventually (Host.step) (fun st' ↦ (∃ p wp, PCall k Sd rt σ F it cell n C dp p wp T w0 Sw d0 st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ p wp, PCall k Sd rt σ F it cell n C dp p wp T w0 Sw d0 st') ∨
       PInline F it n C dp T d0 st') st := by
   refine Eventually.bind (pub_head hp hy h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
@@ -1315,7 +1315,7 @@ theorem set_publish {k kp kw : Nat} (hps : Placed setTab.seg k) (hpp : Placed pu
     {X : RCtx} {cell : BitVec 64} {T w0 n : Nat} (hy : RHyp S X.F K X.hb)
     (he : PubEntry S Sw Sd X.F X.tls cell T w0 X.σ0 K m0.dmem) (hn : WordAt X.d0 (slot X.F 72) 8 n)
     (hwake : FutexWakeSpec Sw) {p : BitVec 64} {st : MachineState} (h : CDone k rt S m0 K X p st) :
-    Eventually (Host.step) (fun st' ↦ ∃ σ hc cp, CState rt S m0 K X σ hc cp p (chunksOf X.E) st.data.dmem ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ hc cp, CState rt S m0 K X σ hc cp p (chunksOf X.E) st.data.dmem ∧
       ((∃ p' wp, PCall kp Sd rt σ X.F X.tls cell n (chunksOf X.E) p p' wp T w0 Sw st.data.dmem st') ∨
         PInline X.F X.tls n (chunksOf X.E) p T st.data.dmem st')) st := by
   obtain ⟨hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, -, hr12, -⟩ := h
@@ -1349,7 +1349,7 @@ theorem set_drain {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell : BitVec 64}
     (htls : TlsScratch σ T tbs off lines st.data.dmem)
     (hoff : ∀ q, L.J .srow q ∨ scratchRet st.data (Sd + drainFrame) q → OffRt σ T tbs off lines q)
     (hJ : ∀ q, scratchRet st.data (Sd + drainFrame) q → ¬ L.J .srow q) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (kp + 68) ∧ reg st'.data .rsp = F ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (kp + 68) ∧ reg st'.data .rsp = F ∧
       AppendPost .srow L.chunkPtr L.bytes L.pos L.n Sd σ T lines st.data st'.data) ∨ AtStop st') st := by
   obtain ⟨hpc, hret, hrsp, -, hpre, hrt, -⟩ := h
   rw [← hL, ← hLn] at hpre

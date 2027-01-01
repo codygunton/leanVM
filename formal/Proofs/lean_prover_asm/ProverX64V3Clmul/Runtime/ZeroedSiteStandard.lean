@@ -71,7 +71,7 @@ or the machine reaches a stop entry. -/
 theorem standard_return {rt : Runtime} {S : Nat} (hspec : StandardSpec rt S) {s : MachineState}
     {σ : RtState} {dim : Nat} (hpc : s.pc = Kraken.label! standardLabel)
     (hpre : StandardPre rt S σ dim s.data) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf s.data ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s.data ∧
       rspOf st.data = rspOf s.data + 8#64 ∧
       SavedOff (fun p ↦ σ.own p ∨ False) s.data st.data) ∨ AtStop st) s := by
   obtain ⟨m, pc⟩ := s
@@ -86,7 +86,7 @@ frame mapped. -/
 theorem whir_to_standard (hp : Placed code k) (hf : Frame st.data 2880)
     (hal : (rspOf st.data + BitVec.ofNat 64 2864) &&& BitVec.ofNat 64 15 = 0)
     (hpc : st.pc = Host.addrOf (k + 4636)) :
-    Eventually (Host.step) (fun st1 ↦
+    Eventually (step1 Host.exe) (fun st1 ↦
       st1.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1521" ∨
       st1.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_741" ∨
       (st1.pc = Kraken.label! standardLabel ∧ retOf st1.data = Host.addrOf (k + 4655) ∧
@@ -113,7 +113,7 @@ theorem whir_site_shift_via_standard {rt : Runtime} {S : Nat} (hspec : StandardS
       Mapped st1.data.dmem (rspOf st.data - BitVec.ofNat 64 8) (2880 + 8) →
       ∃ (σ : RtState) (dim : Nat), StandardPre rt S σ dim st1.data ∧
         ∀ x < 2880 + 8, ¬ σ.own (rspOf st.data - BitVec.ofNat 64 8 + BitVec.ofNat 64 x)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1521" ∨
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_741" ∨ AtStop st' ∨
       st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1312" ∨

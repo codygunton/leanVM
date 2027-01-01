@@ -88,7 +88,7 @@ theorem ext_pushE (h : SHyp c)
     (hm : Match (ext.envAt c.k g s.data) wExt.S0 s1.data)
     (hpc : Stop.Ok (ext.envAt c.k g s.data) c.k s1
       (.call ProverX64V3Clmul.Field.Gf264x3F192PushMut.entryLabel 512)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c pushE (PPushE c) (gC σExt0_pushE [] pushEM (ext.envAt c.k g s.data) s2.data)
         s2) s1 := by
   obtain ⟨o, names, prog, byPc, w, k, ke, kv, j, len, lens, es, hLE, hlens, hkvl, h41, h40, h97,

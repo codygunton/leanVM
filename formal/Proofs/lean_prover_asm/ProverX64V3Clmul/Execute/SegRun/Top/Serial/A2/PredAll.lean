@@ -100,7 +100,7 @@ theorem bm_step (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hb1 : (b1,
     (C : g 243 ≠ 0#64 → Pd X (g 243) pa pd m k cu dc xb ∧ (b1, 8 * N) ≠ (g 243, 8 * m))
     (hA : X.At bm xb (PdK (g 243) b1 w N m v) g st)
     (kC : g 243 ≠ 0#64 → ∀ g' st', X.At cmp xb (PdQ (g 243) b1 w N m v (pv k cu dc) m fun _ ↦ True) g' st' →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hA' := At2.withRet hA free_Bm 5036
   obtain ⟨hgs, -, -, hK⟩ := hA.p
   have hnz : ∀ {c : Bool}, (SBool.cmp .eq .W64 (.bin .and .W64 (.var 243) (.var 243)) (.lit 0)).eval
@@ -151,7 +151,7 @@ theorem pred_walk (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hmal : M
     (hm : m = min lc ld) (h60 : m < 2 ^ 60) (hC : ∀ b xb', 0 < m → (b, 8 * m) ∈ xb' → Pd X b pa pd m k cu dc xb')
     (hA : X.At bj [(b1, 8 * N)] (CpQ b1 v N (BjP b1 w)) g st)
     (kC : ∀ b nb g' st', Snd b m nb → X.At cmp (nb ++ [(b1, 8 * N)]) (PdQ b b1 w N m v (pv k cu dc) m fun _ ↦ True) g' st' →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hA' := At2.withRet hA free_Bj 1274
   obtain ⟨hgs, -, -, hF, hb1, hw⟩ := hA.p
   have eM := min_eval (E := (bj.withRet 1274).envAt X.c.k g st.data) ((hgs 209 rfl).trans h209)

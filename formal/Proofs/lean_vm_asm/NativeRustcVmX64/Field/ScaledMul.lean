@@ -176,7 +176,7 @@ private theorem frame_rsp_at (m : MachineData) :
 variable [Host] {k : Nat}
 
 private theorem enter (hp : Placed code k) {m : MachineData} (h : ScaledMulPre m) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧ Inv m 0 st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧ Inv m 0 st.data)
       ⟨m, Host.addrOf (k + b0Offset)⟩ := by
   obtain ⟨hst, -, -, -, -, ha, hao⟩ := h
   let env := Env.ofMachine m [(stackBelow m 24, 32), (reg m .rdx, 24)]
@@ -221,7 +221,7 @@ private theorem ptr_succ (m : MachineData) (j : Nat) :
 private theorem loop_step (hp : Placed code k) {m0 : MachineData} (h : ScaledMulPre m0)
     {j : Nat} (hj : j < 11) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (hI : Inv m0 j st.data) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Host.addrOf (k + if j + 1 = 11 then b2Offset else b1Offset) ∧ Inv m0 (j + 1) st'.data)
       st := by
   have hsub : 1536 * j + 35328 ≤ scaledBytes := by rw [scaledBytes_val]; omega
@@ -292,7 +292,7 @@ private theorem loop_step (hp : Placed code k) {m0 : MachineData} (h : ScaledMul
 
 private theorem finish (hp : Placed code k) {m0 : MachineData} (h : ScaledMulPre m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b2Offset)) (hI : Inv m0 11 st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ ScaledMulPost m0 st'.data) st := by
   let env := Env.ofMachine st.data [(stackBelow m0 24, 32), (reg m0 .rdi, 24)]
   have ho : Readable st.data (reg m0 .rdi) 24 :=
@@ -344,7 +344,7 @@ private theorem iterate (hp : Placed code k) {m0 : MachineData} (h : ScaledMulPr
     (remaining : Nat) (j : Nat) (hn : j + remaining = 11) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + if j = 11 then b2Offset else b1Offset))
     (hI : Inv m0 j st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ ScaledMulPost m0 st'.data) st := by
   induction remaining generalizing j st with
   | zero =>

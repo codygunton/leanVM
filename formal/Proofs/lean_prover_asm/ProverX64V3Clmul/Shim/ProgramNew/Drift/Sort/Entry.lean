@@ -87,7 +87,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {xs : Lis
 
 /-- **From the entry to `hd`**: the division, then the loop's first run, the stack empty. -/
 theorem entry_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 F (Out σ S m0) (Hv m0) hd (Pq rt σ S m0 hd (PHd m0 xs eager)) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hb := pre_base hpre

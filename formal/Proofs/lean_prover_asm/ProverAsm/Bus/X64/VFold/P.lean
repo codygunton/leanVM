@@ -34,22 +34,22 @@ variable [Host] {k fsz : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
 
 theorem p54_step (hp : Placed code k) (hA : At2 k m0 fsz Out H p54 P g st) :
-    Eventually (Host.step) AtStop st :=
+    Eventually (step1 Host.exe) AtStop st :=
   At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wP54 ⟨rfl, trivial⟩
     ⟨fun _ ⟨_, _, hpc⟩ => .done _ ⟨_, by simp [stopEntries], hpc.1⟩, trivial⟩
 
 theorem p37_step (hp : Placed code k) (hA : At2 k m0 fsz Out H p37 P g st) :
-    Eventually (Host.step) AtStop st :=
+    Eventually (step1 Host.exe) AtStop st :=
   At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wP37 ⟨rfl, trivial⟩
     ⟨fun _ ⟨_, _, hpc⟩ => .done _ ⟨_, by simp [stopEntries], hpc.1⟩, trivial⟩
 
 theorem p64_step (hp : Placed code k) (hA : At2 k m0 fsz Out H p64 P g st) :
-    Eventually (Host.step) AtStop st :=
+    Eventually (step1 Host.exe) AtStop st :=
   At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wP64 ⟨rfl, trivial⟩
     ⟨fun _ ⟨_, _, hpc⟩ => .done _ ⟨_, by simp [stopEntries], hpc.1⟩, trivial⟩
 
 theorem p12_step (hp : Placed code k) (hA : At2 k m0 fsz Out H p12 P g st) :
-    Eventually (Host.step) AtStop st :=
+    Eventually (step1 Host.exe) AtStop st :=
   At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wP12 ⟨rfl, trivial⟩
     ⟨fun _ ⟨_, _, hpc⟩ => .done _ ⟨_, by simp [stopEntries], hpc.1⟩, trivial⟩
 

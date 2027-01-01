@@ -179,7 +179,7 @@ theorem c_sc [Kraken.Labels] {E : Env} {W : List T} (hW : ElemsAt TripleAt 24 E.
 /-- **From the merge's loop**: one step from each end, then the loop again, or after `h` steps its end. -/
 theorem mg_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP k S xs m0 mg (PMg rt σ xs m0) g st) :
-    Eventually (Host.step) (Next k S rt σ xs m0 10 g st.data) st := by
+    Eventually (step1 Host.exe) (Next k S rt σ xs m0 10 g st.data) st := by
   obtain ⟨⟨hdf, hinv⟩, W, kk, a, b, p, q, V, ⟨hWl, hWlp, hWls, hWrp, hWrs, hW⟩, hkh,
     ⟨ha, hpp, hb, hq, hD, hT, hVl, hVt, hVd, hV⟩, g31, g30, g33, g32, g34, g35, g36⟩ := hA.p
   have hlb := len_bound hpre

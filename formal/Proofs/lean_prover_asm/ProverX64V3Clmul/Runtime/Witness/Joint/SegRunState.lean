@@ -100,7 +100,7 @@ def SegOncePre [Host] (rt : Runtime) (tb : BitVec 64) (off S0 S : Nat) (x : Prov
 theorem SegOncePre.runs [Host] {Stp : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {off S0 S T : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {σ0 r : RtState}
     {H0 R H1 : BitVec 64 → Prop} {m0 d : MachineData} {bl : List ProverAsm.Statement.TranscriptTier.Region} {tab : Option Hints.GPowHdr} (h : SegOncePre rt tb off S0 S x program σ0 H0 m0 R r H1 T bl tab d)
     (hs : SegRunAtOnce Stp rt tb off S0 S x program σ0 H0 m0) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf d ∧ rspOf st.data = rspOf d + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf d ∧ rspOf st.data = rspOf d + 8#64 ∧
       SegRunPostShared (fixedKit R rowsHeld) (publishVocab tb off σ0 m0 m0.dmem) rt S r H1 (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog T
         (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1) [] bl d st.data) ∨ Stp st)
       ⟨d, Kraken.label! segRunLabel⟩ :=
@@ -115,7 +115,7 @@ theorem p06_seg_state : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x :
     ExecPremises k ks ke km Sw σ x program bl tb off S0 H m0 m1 y es ∧ Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ t j = ⟨c.m0, Host.addrOf c.k⟩ ∧ c.k = ks ∧
       (CallLib c tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) ∧ LaunchLib c off 7440 ∧ ProverX64V3Clmul.DispKit.SetupStops OnceStop c.rt tb off ∧ SegRun.Top.Leave.StartPre c ∧
         Contracts c.rt 1312 tb (tb + addrOf workerIdDtpoffLabel) off ∧ 1312 ≤ c.S ∧ SegRun.Top.PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem ∧ LoopBy c.x0 ∧ ShortBy c.x0) ∧
-      Eventually (Host.step) (fun st ↦ (∃ c', SegRun.Top.Serial.Calls c tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) 7440 c' ∧ SegRun.Top.AtRet c' st) ∨ OnceStop st) (t j) ∧
+      Eventually (step1 Host.exe) (fun st ↦ (∃ c', SegRun.Top.Serial.Calls c tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) 7440 c' ∧ SegRun.Top.AtRet c' st) ∨ OnceStop st) (t j) ∧
       SegOncePre ((wrt 1312).withBudget 1312) tb off S0 8000 x program σ H m0 R r H1 T bl1 tab (t j).data := by
   obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m0, m1, y, es, t0, j0, T, E, ⟨f1, f2, f3, f4⟩, -, -, -, hpre, hheap, hrsp, hT⟩ := once_ready
   obtain ⟨wb, t, j, r, tab, ht, h0, h⟩ := seg_call_built E.once E.seg E.walk E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4 true
@@ -161,7 +161,7 @@ theorem p06_walk_state : ∃ (_ : Host) (k : Nat) (t : Nat → MachineState) (j 
     NativeRustcX64.Placed ExecuteExecuteOnce.code k ∧ Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ t j = ⟨(t j).data, Kraken.label! ExecuteMem.entryLabel⟩ ∧
       (WalkMem.WalkMemSpecIn c.K c.rt c.S ∧ WalkMem.WalkIn .never c.x0 ∧ ∃ r, ProverAsm.Model.Execute.walk c.plan .never c.x0.2.2 c.x0.1 c.x0.2.1 = .ok r) ∧
       WalkMem.WalkMemPre c.K c.rt c.S σ c.plan c.prog c.x0 [] .never bl tab (t j).data ∧
-      Eventually (Host.step) (fun st ↦ (st.pc = retOf (t j).data ∧ rspOf st.data = rspOf (t j).data + 8#64 ∧
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf (t j).data ∧ rspOf st.data = rspOf (t j).data + 8#64 ∧
         WalkMem.WalkMemPost c.K c.rt c.S σ c.plan c.prog c.x0 [] .never bl (t j).data st.data) ∨ ProverX64V3Clmul.Runtime.AllocAbort st) (t j) := by
   obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m0, m1, y, es, t0, j0, T, E, ⟨f1, f2, f3, f4⟩, -, -, -, hpre, hheap, hrsp, hT⟩ := once_ready
   obtain ⟨wb, t, j, r, tab, ht, h0, h⟩ := seg_call_built E.once E.seg E.walk E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4 false

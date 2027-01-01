@@ -223,7 +223,7 @@ def P09 [Host] : Prop :=
     -- Prove's call reaches, which this text covers. `Entry` is main's `Handoff.Entry`, the same words as the frozen one; below it
     -- `LinkOk` (`ImageLink`) and `TraceAt` say less and `PoolPlaces` says more than at `eb503720c489` (DECISION.md, Appendix 3).
     Entry rt S σ tb tlsOff x pi img steps hold a m → Calls rt S Sr Ss Sd Si tb tlsOff →
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       -- B: the same window and stops, on the places of one execution (`BuildPlaces`); form B also has the case that the execution
       -- never reaches 118 (`EarlyBack`, `LateBack`, `RunStop`).
       (st.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m st.data) ∨ BuildStop k m st)
@@ -244,13 +244,13 @@ def BuildReturn [Host] (prepared : Bool) : Prop :=
     -- `rt.budget + 51888` bytes, more than `FinishStacks.fillClaim` asks (`P10Gaps` names the difference).
     FinishStacks rt S Sr Sd Si S2 Sm → MemcpySpec rt Sm → (prepared = true → ProgramPowersAt σ m.dmem) →
     Placed Execute.TraceTraceTrace.code drop → Sr + 56 ≤ S →
-    Eventually (Host.step) (fun cut ↦ BuildStop k m cut ∨
+    Eventually (step1 Host.exe) (fun cut ↦ BuildStop k m cut ∨
       (cut.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m cut.data ∧
-        Eventually (Host.step) (fun joined ↦ BuildStop k m joined ∨
+        Eventually (step1 Host.exe) (fun joined ↦ BuildStop k m joined ∨
           (joined.pc = Host.addrOf (k + 2009) ∧
             ProverAsm.Statement.Commit.KsAt joined.data.dmem (stateBase cut.data)
               (keccakInputsOf a.blocks (shape a).n).toList ∧
-            Eventually (Host.step) (fun stop ↦ BuildStop k m stop ∨
+            Eventually (step1 Host.exe) (fun stop ↦ BuildStop k m stop ∨
               (stop.pc = Host.addrOf (k + 2656) ∧ ∃ σb T pool wp sc chunk w,
                 0 < chunk ∧
                 ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w ∧
@@ -263,7 +263,7 @@ def BuildReturn [Host] (prepared : Bool) : Prop :=
                 (prepared = true → ProgramPowersAt σb stop.data.dmem ∧ TablesBuilt stop.data.dmem) ∧
                 LendOff σb S T pool wp (tb + addrOf workerIdDtpoffLabel) sc w.q.toList freed stop.data ∧
                 Regions σb stop.data S ((proveBuildLoc.trace m, 224) :: freed) ∧
-                Eventually (Host.step) (fun ret ↦ AllocationStop ret ∨
+                Eventually (step1 Host.exe) (fun ret ↦ AllocationStop ret ∨
                   (ret.pc = Host.addrOf (k + 2658) ∧ ∃ σd,
                     σd.live = freed.foldl List.erase σb.live ∧
                     PacketAt rt S σd tb tlsOff x pi a hold [] m cut.data T pool wp sc w ret.data ∧
@@ -465,7 +465,7 @@ private theorem coldLibsDf_of {Sr Sd S2 Sm Si : Nat} (B : ColdLibs rt S Sr Sd S2
 /-- **The frozen P.09 at one entry**, from the run after 118 and the clauses that the frozen text does not give (`P09Gaps`). -/
 theorem p09_frozen_at (_hk : Placed Prove.CpuProveExecution.code k) (_hcodes : CodePlaced windowCode)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (C : Calls rt S Sr Ss Sd Si tb tlsOff) (G : P09Gaps rt S Sr Sd Si k σ tb tlsOff a m) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m st.data) ∨ BuildStop k m st)
       ⟨m, Host.addrOf (k + 118)⟩ := by
   obtain ⟨S2, h1, h2, h3⟩ := G.worker
@@ -493,7 +493,7 @@ theorem p10_frozen_at {drop : Nat} (_hk : Placed Prove.CpuProveExecution.code k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (C : Calls rt S Sr Ss Sd Si tb tlsOff)
     (K : FinishStacks rt S Sr Sd Si S2 Sm) (hcpyM : MemcpySpec rt Sm) (hpow : ProgramPowersAt σ m.dmem)
     (_hdrop : Placed Execute.TraceTraceTrace.code drop) (_hSr : Sr + 56 ≤ S) (G : P10Gaps rt S Sd Si k σ tb tlsOff a m) :
-    Eventually (Host.step) (PacketCuts rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
+    Eventually (step1 Host.exe) (PacketCuts rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
   have B := libs_of_calls C hcpyM G.setupMin K.memoryCopy K.workerBudget K.claim K.linear G.fillClaim G.fillWorker K.fillDrain K.fillLib K.fillInit
   have W : WideImage S σ tb tlsOff m := {
     link := G.imageLink

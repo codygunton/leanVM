@@ -136,7 +136,7 @@ def ExecuteOncePost [Kraken.Labels] (V : ExecVocab) (R : OnceRel Trace Block) (X
 /-- `SpecOrAlloc` with the stops `Stp` in the place of `AtAllocFailure`. -/
 def SpecOrStop [Host] (Stp : MachineState → Prop) (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (Host.step)
+  ∀ m, P m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ Stp st) ⟨m, entry⟩
 
 /-- **`execute_once`'s contract** for its calls in the run from `m0`, with the stops `Stp`: the call returns with the

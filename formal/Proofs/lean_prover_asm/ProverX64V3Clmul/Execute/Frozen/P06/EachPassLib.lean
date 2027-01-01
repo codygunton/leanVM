@@ -56,7 +56,7 @@ theorem segRun_each_lib [WalkMem.SitesLaw] {U : Prop} {S0 k : Nat} (hr : Trace r
   have R : Turns G (fun s ↦ LoopBy s ∧ ShortBy s) Stop := turns_of_joins_at hL J (fun _ h ↦ h) fun h ↦ (stops h).2
   have hG : ∀ {c}, G c → PassLib c := fun h ↦ .of_join h.1.2.1.join h.1.2.1.merge.memcpy h.1.2.1.drop
   -- the head at the model's state
-  have head : Eventually (Host.step) (fun st ↦ Stop st ∨ ∃ c, G c ∧ (LoopBy s ∧ ShortBy s) ∧ Face44 c s st) ⟨e.m0, Host.addrOf e.k⟩ := by
+  have head : Eventually (step1 Host.exe) (fun st ↦ Stop st ∨ ∃ c, G c ∧ (LoopBy s ∧ ShortBy s) ∧ Face44 c s st) ⟨e.m0, Host.addrOf e.k⟩ := by
     induction hn with
     | first =>
       exact (segRun_head L.join.lib.placed hpre L.join.lib.layout hc hS L.finish.tls.symm hpool).mono fun st ⟨σ, h, _⟩ ↦

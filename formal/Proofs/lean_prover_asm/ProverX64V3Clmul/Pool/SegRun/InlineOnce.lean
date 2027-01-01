@@ -35,7 +35,7 @@ theorem cell_inline (L : LoneLib rt (F.tbs 0)) (hop : NativeRustcX64.Placed Prov
     (hnj : ids → ∀ q, Num (F.tbs 0) q → ¬ J q)
     {stop : MachineState → Prop} (hrun : ∀ m, InlIn F k n m → ClaimRunOnce O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N stop m.dmem ∧
       OnceUse F.T n J O (fun _ ↦ Rd) W Q m.dmem) {m : MachineData} (I : InlIn F k n m) :
-    Eventually (Host.step) (fun st ↦ stop st ∨ InlOut F rt (cellJob n J Rd Wr W O) (CellOut F n O Q) m st) ⟨m, Kraken.label! segTrampoline⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ InlOut F rt (cellJob n J Rd Wr W O) (CellOut F n O Q) m st) ⟨m, Kraken.label! segTrampoline⟩ := by
   obtain ⟨hwalk, hU⟩ := hrun m I
   have hF := h.stack.frame
   have hsd := h.stack.sd

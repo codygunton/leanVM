@@ -29,8 +29,8 @@ variable [Host] {c : SC}
 
 /-- **Phase A**: from the entry, the eight `area` checks, to `a39`. -/
 theorem phaseA (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (k : ∀ g s, AtS c a39 (PA c 8 8) g s → Eventually (Host.step) Q s) :
-    Eventually (Host.step) Q ⟨c.m0, Host.addrOf c.k⟩ := by
+    (k : ∀ g s, AtS c a39 (PA c 8 8) g s → Eventually (step1 Host.exe) Q s) :
+    Eventually (step1 Host.exe) Q ⟨c.m0, Host.addrOf c.k⟩ := by
   have hE := entry_at h
   have hA : AtS c entry (PA c 0 0) (gE c) ⟨c.m0, Host.addrOf c.k⟩ :=
     { hE with p := ⟨hE.p, fun j hj ↦ absurd hj (Nat.not_lt_zero _),
@@ -45,8 +45,8 @@ theorem toC56 (h : SHyp c) (hp : Placed code c.k)
     (hfg : ProverAsm.Runtime.X64.FinishGrow.FgSpec ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym c.rt c.S 16)
     (hu8 : FromUtf8Spec c.S) (hS : 88 ≤ c.S)
     {Q : MachineState → Prop} (hF : ∀ st, Final c st → Q st)
-    (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (Host.step) Q s) :
-    Eventually (Host.step) Q ⟨c.m0, Host.addrOf c.k⟩ :=
+    (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) Q s) :
+    Eventually (step1 Host.exe) Q ⟨c.m0, Host.addrOf c.k⟩ :=
   phaseA h hp (phaseB h hp hfg hu8 hS kC fun g s hA ↦ (retS_final h hp g s hA).mono hF)
 
 end

@@ -181,7 +181,7 @@ theorem kcall {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤
       (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2) =
         (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       P' (gC σ [] [] (A.envAt k g st.data) d2) d2) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) B P' g' st2 ∧ g' 22 = g 22) st1 := by
   obtain ⟨-, -, -, h3, -⟩ := regions_base (k := k) (c := A) (by rw [hc]; rfl) g st.data
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -277,7 +277,7 @@ theorem kcall {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤
 theorem mc_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S)
     (hk : VerticalProductsSpec Sk) (hSk : Sk + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) mc (Pmc S cur m0) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) k1 (Pk1 S cur m0) g' st' ∧ g' 22 = g 22)
       st := by
   have hP := hA.p
@@ -325,7 +325,7 @@ theorem mc_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S
 theorem k1_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S)
     (hk : VerticalProductsSpec Sk) (hSk : Sk + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) k1 (Pk1 S cur m0) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) k2 (Pk2 S cur m0) g' st' ∧ g' 22 = g 22)
       st := by
   have hP := hA.p

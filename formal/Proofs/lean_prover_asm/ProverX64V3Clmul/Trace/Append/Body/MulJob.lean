@@ -86,7 +86,7 @@ theorem tab_to_jobR {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {Y :
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (Host.step) (fun st' ↦ MJobR Y k rt S m0 K X st' ∨ Stp st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ MJobR Y k rt S m0 K X st' ∨ Stp st') st := by
   refine Eventually.bind (tab_resizeR (Stp := Stp) hR hfail hT.seg hT.rsv hmal hres hy hx hi h) fun st1 h1 ↦ ?_
   rcases h1 with ⟨σ, hc, cp, hs, hrsp, hdf, hr12, ⟨hpc, h0, hrbp, hr13⟩ | ⟨hpc, h0, hrax, hr13⟩⟩ | h1
   · refine (copy_specR (Stp := Stp) hC hT.seg hT.fail2 hmal hy
@@ -102,7 +102,7 @@ theorem tab_to_job {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} (hR :
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (Host.step) (fun st' ↦ MJob k rt S m0 K X st' ∨ Stp st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ MJob k rt S m0 K X st' ∨ Stp st') st :=
   (tab_to_jobR (Stp := Stp) (hR.as hM) (tab_copyOk hC).as hT (hR.failStops (Stp := Stp) hT.fail) hmal hres hy hx hi h).mono fun _ h' ↦ h'.imp_left fun
     ⟨hpc, σ, hc, cp, dp, h1, h2, h3, h4, h5, h6, h7⟩ ↦ ⟨hpc, σ, hc, cp, dp, h1, h2, h3, h4, h5, h6, h7 rfl⟩
 
@@ -111,7 +111,7 @@ theorem mul_to_job {Stp : MachineState → Prop} [AllocEnds Stp] {K0 : Nat} (hco
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts mulTab X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart (K0 + b141Offset) X st) :
-    Eventually (Host.step) (fun st' ↦ MJob (K0 + b141Offset) rt S m0 K X st' ∨ Stp st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ MJob (K0 + b141Offset) rt S m0 K X st' ∨ Stp st') st :=
   tab_to_job (Stp := Stp) mulTab_rszOk mulMalOk mulTab_copyOk (mulTab_at hcode) hmal hres hy hx hi h
 
 /-- **A table's job's words**: from the job to `IN_TASK`'s test (directive 214), R12 kept, for a table's code `seg` whose walk
@@ -120,7 +120,7 @@ theorem tab_job_words {seg : List Directive}
     (hW : run seg (jumpTable seg) [214] 203 frS = run mulTab.seg (jumpTable mulTab.seg) [214] 203 frS)
     {k : Nat} (hp : Placed seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {st : MachineState} (h : MJob k rt S m0 K X st) :
-    Eventually (Host.step) (MJobW k rt S m0 K X) st := by
+    Eventually (step1 Host.exe) (MJobW k rt S m0 K X) st := by
   obtain ⟨hpc, σ, hc, cp, dp, hs, hd, hrsp, hdf, hrax, hr13, hr12⟩ := h
   have hF := hy.frame
   have hC64 : chunksOf X.E < 2 ^ 64 := by
@@ -189,7 +189,7 @@ theorem tab_job_words {seg : List Directive}
 /-- **`MUL`'s job's words** (`tab_job_words` at the `MUL` table's code). -/
 theorem mul_job_words {k : Nat} (hp : Placed mulTab.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {st : MachineState} (h : MJob k rt S m0 K X st) :
-    Eventually (Host.step) (MJobW k rt S m0 K X) st :=
+    Eventually (step1 Host.exe) (MJobW k rt S m0 K X) st :=
   tab_job_words rfl hp hy h
 
 end

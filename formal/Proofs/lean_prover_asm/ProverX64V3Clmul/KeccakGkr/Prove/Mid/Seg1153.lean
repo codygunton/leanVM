@@ -174,7 +174,7 @@ theorem free_leaf (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     (hB0 : B.rs[0]? = some (17, 2016)) (hBlen : B.rs.length ≤ 8) (hBal : B.aliases = [])
     (hBbd : B.bounds = [alignFact 0 16]) (h0 : g ci ≠ 0)
     (hsub : ∀ b ∈ baseBlF c g, b ∈ rest c g) :
-    Eventually (Host.step) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B (PF rest c) g st2 (rtRel (RelC c))) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B (PF rest c) g st2 (rtRel (RelC c))) st1 := by
   obtain ⟨hF, hR⟩ := hA.p
   have hcap : capBl (g pi) (g ci) sz = [(g pi, sz * (g ci).toNat)] := capBl_ne h0
   rw [hbl, hcap, List.singleton_append] at hR
@@ -202,7 +202,7 @@ theorem cap_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeS
     (hok1 : callOk2 [] [] [] A B 8 S1 lim0 [cstk] [] = true)
     (hcv1 : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) A B) = true)
     (hB : B.rs = rs0 ∧ B.aliases = [] ∧ B.bounds = [alignFact 0 16]) :
-    Eventually (Host.step) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH B (PF rest c) g st' (rtRel (RelC c))) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH B (PF rest c) g st' (rtRel (RelC c))) st := by
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hE.rs]; rfl
   have hB0 : B.rs[0]? = some (17, 2016) := by rw [hB.1]; rfl
   have hBl : B.rs.length ≤ 8 := by rw [hB.1, rs0_eq]; decide
@@ -272,7 +272,7 @@ theorem enter_fold (he : Entry c) {A : Cut2} {PA : (Nat → BitVec 64) → Machi
 /-- **The folds' loop's entry** (`c1153`): no fold, to `c1178`; or the first, at `c1165`. -/
 theorem c1153_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1153 (P1153 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st' (rtRel (RelC c))) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st' (rtRel (RelC c))) ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hFK, tns, hF, hR⟩ := hA.p
   obtain ⟨w0, w1⟩ := ww1153
@@ -333,7 +333,7 @@ theorem c1153_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 theorem c1165_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1171 (P1171 c) g st' (rtRel (RelC c))) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1171 (P1171 c) g st' (rtRel (RelC c))) st := by
   obtain ⟨hFK, tns, j, hF, hj, h124, h123, hR⟩ := hA.p
   obtain ⟨hl0, hl8, -, -⟩ := fold_load hA hF hj h124
   have hnc64 := (hF.hdr j hj).1.1
@@ -366,7 +366,7 @@ theorem c1165_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Fre
 theorem c1171_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1171 (P1171 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1177 (P1177 c) g st' (rtRel (RelC c))) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1177 (P1177 c) g st' (rtRel (RelC c))) st := by
   obtain ⟨hFK, tns, j, hF, hj, h124, h123, hR⟩ := hA.p
   obtain ⟨-, -, hl24, hl32⟩ := fold_load hA hF hj h124
   have hnc64 := (hF.hdr j hj).2.2.1.1
@@ -401,7 +401,7 @@ theorem c1171_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Fre
 (`c1165`), one fold fewer left (ghost `123`). -/
 theorem c1177_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1177 (P1177 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st' (rtRel (RelC c))) ∨
       ∃ g', (g' 123).toNat + 1 = (g 123).toNat ∧
         At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g' st' (rtRel (RelC c))) st := by
@@ -484,7 +484,7 @@ theorem c1177_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 theorem fold_round (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st' (rtRel (RelC c))) ∨
       ∃ g', (g' 123).toNat + 1 = (g 123).toNat ∧
         At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g' st' (rtRel (RelC c))) st :=
@@ -495,7 +495,7 @@ theorem fold_round (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Fre
 theorem fold_loop (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S) :
     ∀ n : Nat, ∀ {g : Nat → BitVec 64} {st : MachineState}, (g 123).toNat ≤ n →
       At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g st (rtRel (RelC c)) →
-      Eventually (Host.step) (fun st' ↦
+      Eventually (step1 Host.exe) (fun st' ↦
         ∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st' (rtRel (RelC c))) st := by
   intro n
   induction n with
@@ -516,7 +516,7 @@ theorem fold_loop (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Free
 theorem folds_freed (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1153 (P1153 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st' (rtRel (RelC c))) st :=
   (c1153_step hp he hA).bind fun _ h ↦ h.elim (fun h ↦ .done _ h) fun ⟨_, h⟩ ↦
     fold_loop hp he hfree _ le_rfl h
@@ -528,7 +528,7 @@ theorem folds_freed (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Fr
 theorem bufs_freed (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       At2 k c.m0 2008 (Out c) NoH c1203 (PF baseBlF c) g st' (rtRel (RelC c))) st := by
   obtain ⟨-, -, -, m78, m84, m91, m97, -⟩ := wmuF
   obtain ⟨-, -, c78, c84, c91, c97⟩ := wcF
@@ -557,7 +557,7 @@ theorem bufs_freed (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Fre
 theorem c1203_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1203 (PF baseBlF c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1215 (P1215 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hF, hR⟩ := hA.p
   obtain ⟨wW, wr, wd⟩ := ww1203
@@ -606,7 +606,7 @@ theorem c1203_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mall
 theorem c1215_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1215 (P1215 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1222 (P1222 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hF, hres⟩ := hA.p
   obtain ⟨wW, wr, wd, ws, wx, wr0⟩ := ww1215
@@ -704,7 +704,7 @@ theorem c1215_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry 
 /-- **The `AtInstance` stored** (`c1222` to `c1239`): `P1239`. -/
 theorem c1222_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1222 (P1222 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1239 (P1239 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hF, hne, hR, hbw⟩ := hA.p
   obtain ⟨-, -, -, -, -, -, -, -, -, m22⟩ := wmuF
@@ -749,7 +749,7 @@ theorem c1222_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 theorem seg_1153_1239 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     (hmal : MallocSpec c.rt c.S) (hmc : MemcpySpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1153 (P1153 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1239 (P1239 c) g' st' (rtRel (RelC c))) st :=
   (folds_freed hp he hfree hA).bind fun _ ⟨_, h⟩ ↦ (bufs_freed hp he hfree h).bind fun _ h ↦
     (c1203_step hp he hmal h).bind fun _ ⟨_, h⟩ ↦ (c1215_step hp he hmc h).bind fun _ h ↦

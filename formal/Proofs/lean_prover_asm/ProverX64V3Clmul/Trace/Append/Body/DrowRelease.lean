@@ -55,7 +55,7 @@ variable [Host] {D : DrowTab} {P : DrowPool D} {k : Nat} {p F : BitVec 64}
 result mutex and its poison byte `0`, no payload, `GLOBAL_PANIC_COUNT` `0`. Every side exit's test fails, so the release ends
 at the dispatch's end (`D.lEnd`) with its writes. -/
 theorem drow_relSel (hX : P.Ok) (hp : Placed code k) {st : MachineState} (h : DOut P k p F st) (hv : XVals p st.data.dmem) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Kraken.label! D.lEnd ∧ XRelW p F st.data.dmem st'.data) st := by
   have w1 := hX.wRel
   rw [wMRel, Option.map_some] at w1

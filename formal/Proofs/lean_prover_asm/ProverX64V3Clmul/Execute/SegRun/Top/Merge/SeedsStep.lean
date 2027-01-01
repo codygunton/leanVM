@@ -244,8 +244,8 @@ theorem seeds0_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c
     (k : ∀ (ctrl : BitVec 64) (T : RawTable Nat Cell) (mm : Mem GPow) (hd : MemHdrs)
       (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cScan (SeedAt c s t yp p n j es' bl own tb lines
-        ctrl T mm hd (ScanQ ctrl T mm 0 0 0)) g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        ctrl T mm hd (ScanQ ctrl T mm 0 0 0)) g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hR := regions_of hg (C := cSeeds0) (rest := [outR, (46, 16)]) rfl
   have hreg0 : (cSeeds0.regions g)[0]? = some (c.R - 8#64, 2456) := by rw [hR]; rfl
   have hreg13 : (cSeeds0.regions g)[13]? = some (g 45, 584) := by rw [hR]; rfl
@@ -337,14 +337,14 @@ theorem scan_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c i
       ctrl T mm hd (ScanQ ctrl T mm G j0 v)) g st c.rel) (hKR : KitRoOff c) {R : MachineState → Prop}
     (kE : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cHeld0 (HeldP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (Host.step) R st')
+        g' st' c.rel → Eventually (step1 Host.exe) R st')
     (kB : ∀ (i : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cBucket (SeedAt c s t yp p n j es' bl own tb lines
-        ctrl T mm hd (BucketQ ctrl T mm G j0 v i)) g' st' c.rel → Eventually (Host.step) R st')
+        ctrl T mm hd (BucketQ ctrl T mm G j0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st')
     (kG : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cGroup (SeedAt c s t yp p n j es' bl own tb lines
-        ctrl T mm hd (GroupQ ctrl T mm G j0 v)) g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        ctrl T mm hd (GroupQ ctrl T mm G j0 v)) g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hS, F, h936, hSc'⟩ := id hA.p
   have hSc : Scan T mm ctrl g G j0 v v := hSc'
   clear hSc'
@@ -435,11 +435,11 @@ theorem group_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c 
       ctrl T mm hd (GroupQ ctrl T mm G j0 v)) g st c.rel) (hKR : KitRoOff c) {R : MachineState → Prop}
     (kB : ∀ (i : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cBucket (SeedAt c s t yp p n j es' bl own tb lines
-        ctrl T mm hd (BucketQ ctrl T mm (G + 1) 0 v i)) g' st' c.rel → Eventually (Host.step) R st')
+        ctrl T mm hd (BucketQ ctrl T mm (G + 1) 0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st')
     (kG : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cGroup (SeedAt c s t yp p n j es' bl own tb lines
-        ctrl T mm hd (GroupQ ctrl T mm (G + 1) 0 v)) g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        ctrl T mm hd (GroupQ ctrl T mm (G + 1) 0 v)) g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hS, F, -, hSc, hv, hz, h46⟩ := id hA.p
   obtain ⟨-, -, -, h176, σ, ab, hH, -⟩ := id hS
   obtain ⟨hnx, -⟩ := (hSc.it hv).next F.tab.shape hz
@@ -542,14 +542,14 @@ theorem bucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c
       ctrl T mm hd (BucketQ ctrl T mm G j0 v i)) g st c.rel) {R : MachineState → Prop}
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState),
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA (SFailP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (Host.step) R st')
+        g' st' c.rel → Eventually (step1 Host.exe) R st')
     (kS : ∀ (j1 : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cScan (SeedAt c s t yp p n j es' bl own tb lines
-        ctrl T mm hd (ScanQ ctrl T mm G j1 (v + 1))) g' st' c.rel → Eventually (Host.step) R st')
+        ctrl T mm hd (ScanQ ctrl T mm G j1 (v + 1))) g' st' c.rel → Eventually (step1 Host.exe) R st')
     (kP : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cPage (SeedAt c s t yp p n j es' bl own tb lines
-        ctrl T mm hd (PageQ ctrl T mm hd G j0 v i)) g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        ctrl T mm hd (PageQ ctrl T mm hd G j0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hS, F, -, hSc, B⟩ := id hA.p
   obtain ⟨-, -, -, h176, σ, ab, hH, -⟩ := id hS
   obtain ⟨-, hi, hf, -⟩ := B.facts hSc
@@ -580,7 +580,7 @@ theorem bucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c
       Match (cBucket.envAt c.k g st.data) S st'.data → S.mem = [] →
       st'.pc = Host.addrOf (c.k + 4339) → edgeOk2 [] cBucket cFailA 14 S Serial.writable = true →
       memCell mm (T.key i) = Cell.unwritten → Cell.unwritten ≠ T.val i →
-      Eventually (Host.step) R st' := fun hm hmem hpc hok hpa hne ↦
+      Eventually (step1 Host.exe) R st' := fun hm hmem hpc hok hpa hne ↦
     kF g _ (plain_next (B := cFailA) hL hg hA hm hmem rfl rfl rfl rfl hpc hok wBucket_cov.1 hS
       fun hdm hdf ↦ ⟨hS.move rfl rfl hdm hdf, F.bad i hi hf (by rw [hpa]; exact hne)⟩)
   refine At2.walk hp hA wBucket
@@ -686,8 +686,8 @@ theorem page_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c i
       ctrl T mm hd (PageQ ctrl T mm hd G j0 v i)) g st c.rel) {R : MachineState → Prop}
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCell (SeedAt c s t yp p n j es' bl own tb lines
-        ctrl T mm hd (CellQ ctrl T mm hd G j0 v i)) g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        ctrl T mm hd (CellQ ctrl T mm hd G j0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hS, F, -, hSc, B, hlt, hbx, -, h47⟩ := id hA.p
   obtain ⟨-, -, -, h176, σ, ab, hH, -⟩ := id hS
   obtain ⟨-, hi, -, -⟩ := B.facts hSc
@@ -751,11 +751,11 @@ theorem cell_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c i
       ctrl T mm hd (CellQ ctrl T mm hd G j0 v i)) g st c.rel) {R : MachineState → Prop}
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState),
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA (SFailP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (Host.step) R st')
+        g' st' c.rel → Eventually (step1 Host.exe) R st')
     (kS : ∀ (j1 : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cScan (SeedAt c s t yp p n j es' bl own tb lines
-        ctrl T mm hd (ScanQ ctrl T mm G j1 (v + 1))) g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        ctrl T mm hd (ScanQ ctrl T mm G j1 (v + 1))) g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hS, F, -, hSc, B, hlt, h47⟩ := id hA.p
   obtain ⟨-, hi, hf, -⟩ := B.facts hSc
   have hb14 : (cCell.envAt c.k g st.data).base 14 = g 46 :=
@@ -772,7 +772,7 @@ theorem cell_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c i
   have fail : ∀ {S : SState} {st' : MachineState},
       Match (cCell.envAt c.k g st.data) S st'.data → S.mem = [] →
       st'.pc = Host.addrOf (c.k + 4339) → edgeOk2 [] cCell cFailA 14 S Serial.writable = true →
-      mm.cells (T.key i) ≠ T.val i → Eventually (Host.step) R st' :=
+      mm.cells (T.key i) ≠ T.val i → Eventually (step1 Host.exe) R st' :=
     fun hm hmem hpc hok hne ↦
     kF g _ (plain_next (B := cFailA) hL hg hA hm hmem rfl rfl rfl rfl hpc hok wCell_cov.1 hS
       fun hdm hdf ↦ ⟨hS.move rfl rfl hdm hdf, F.bad i hi hf (by rw [hmc]; exact hne)⟩)
@@ -813,11 +813,11 @@ theorem groups_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoO
     {R : MachineState → Prop}
     (kB : ∀ (G i j0 : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cBucket (SeedAt c s t yp p n j es' bl own tb lines
-        ctrl T mm hd (BucketQ ctrl T mm G j0 v i)) g' st' c.rel → Eventually (Host.step) R st') :
+        ctrl T mm hd (BucketQ ctrl T mm G j0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st') :
     ∀ (N G j0 : Nat) (g : Nat → BitVec 64) (st : MachineState), T.mask < 16 * G + N →
       BaseG c it g →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cGroup (SeedAt c s t yp p n j es' bl own tb lines
-        ctrl T mm hd (GroupQ ctrl T mm G j0 v)) g st c.rel → Eventually (Host.step) R st := by
+        ctrl T mm hd (GroupQ ctrl T mm G j0 v)) g st c.rel → Eventually (step1 Host.exe) R st := by
   intro N
   induction N with
   | zero =>
@@ -835,14 +835,14 @@ theorem scan_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff
     {R : MachineState → Prop}
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState),
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA (SFailP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (Host.step) R st')
+        g' st' c.rel → Eventually (step1 Host.exe) R st')
     (kE : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cHeld0 (HeldP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (Host.step) R st') :
+        g' st' c.rel → Eventually (step1 Host.exe) R st') :
     ∀ (N v G j0 : Nat) (g : Nat → BitVec 64) (st : MachineState), T.fullList.length ≤ v + N →
       BaseG c it g →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cScan (SeedAt c s t yp p n j es' bl own tb lines
-        ctrl T mm hd (ScanQ ctrl T mm G j0 v)) g st c.rel → Eventually (Host.step) R st := by
+        ctrl T mm hd (ScanQ ctrl T mm G j0 v)) g st c.rel → Eventually (step1 Host.exe) R st := by
   intro N
   induction N with
   | zero =>
@@ -857,12 +857,12 @@ theorem scan_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff
     have kS : ∀ (G j1 : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
         At2 c.k c.m0 Serial.frameSize (Out c) NoH cScan (SeedAt c s t yp p n j es' bl own tb lines
           ctrl T mm hd (ScanQ ctrl T mm G j1 (v + 1))) g' st' c.rel →
-        Eventually (Host.step) R st' := fun G j1 g' st' hg' h ↦
+        Eventually (step1 Host.exe) R st' := fun G j1 g' st' hg' h ↦
       ih (v + 1) G j1 g' st' (by omega) hg' h
     have kB : ∀ (G i j0 : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
         At2 c.k c.m0 Serial.frameSize (Out c) NoH cBucket (SeedAt c s t yp p n j es' bl own tb lines
           ctrl T mm hd (BucketQ ctrl T mm G j0 v i)) g' st' c.rel →
-        Eventually (Host.step) R st' := fun G i j0 g' st' hg' h ↦
+        Eventually (step1 Host.exe) R st' := fun G i j0 g' st' hg' h ↦
       bucket_step hp hL hg' h kF (kS G) fun g2 st2 hg2 h2 ↦
         page_step hp hL hg2 h2 fun g3 st3 hg3 h3 ↦ cell_step hp hL hg3 h3 kF (kS G)
     exact scan_step hp hL hg hA hKR kE (fun i g' st' hg' h ↦ kB G i j0 g' st' hg' h)
@@ -890,11 +890,11 @@ theorem seeds_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOf
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSeedsIn
       (SeedsP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
     (kA : ∀ (σ : RtState) (ab : List Region) (st' : MachineState),
-      FailA c s t yp p n j es' bl own ab σ tb st' → Eventually (Host.step) R st')
+      FailA c s t yp p n j es' bl own ab σ tb st' → Eventually (step1 Host.exe) R st')
     (kE : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cHeld0 (HeldP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨g', hg', hA'⟩ := seeds_in hL hKR hg hA
   refine seeds0_step hp hL hg' hA' fun ctrl T mm hd g2 st2 hg2 h2 ↦
     scan_walk hp hL hKR (fun g3 st3 h3 ↦ ?_) kE T.fullList.length 0 0 0 g2 st2 (by omega) hg2 h2

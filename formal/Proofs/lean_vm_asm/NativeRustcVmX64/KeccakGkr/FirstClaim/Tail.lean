@@ -75,7 +75,7 @@ private theorem extend (h : PreOk inst segment outputWeights m0) {st : MachineSt
       BufEWAt st'.data.dmem (off (fbA m0) 552) 30 (xs ++ ys) →
       NativeRustcVm.SameOutside st.data.dmem st'.data.dmem
         (fun q ↦ NativeRustcVm.InRange (off (fbA m0) 552) 728 q ∨ Low m0 q) →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hsp : rspOf st.data = fbA m0 := by rw [hf.sp, off_zero]
   have hn := nums h
   have := hn.r1; have := hn.r2
@@ -113,7 +113,7 @@ theorem tail (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeigh
     (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
     (hset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b25Offset)) (hI : MDone m0 inst outputWeights st.data) :
-    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + b30Offset) ∧
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b30Offset) ∧
       PDone m0 inst segment outputWeights s'.data) st := by
   have h := preOk hpre
   have hn := nums h

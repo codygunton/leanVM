@@ -171,10 +171,10 @@ theorem tail_at (hx : Ok x) {st : MachineState} (h : TailAt k x st) :
 /-- **`from_committed` after the tasks.** -/
 theorem tail_run (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S') (hfs : FreeSpec x.rt x.S')
     (hbl : BlockLanesSpec x.rt x.S') {st : MachineState} (h : TailAt k x st) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
       TailPost x st'.data) ∨ AtStop st') st := by
   have tail : ∀ {g st}, At2 k x.m0 224 x.Out Hn t362 (P362 x) g st (rtRel x.own) →
-      Eventually (Host.step) (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
+      Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
         TailPost x st'.data) ∨ AtStop st') st := fun hA ↦
     (t362_step hp hx hms hA).bind fun _ ⟨_, h1⟩ ↦ (t366_step hp hx h1).bind fun _ h2 ↦ h2.elim (fun h ↦ .done _ (.inr h))
       fun ⟨_, h2⟩ ↦ (t368_step hp hx hfs h2).bind fun _ ⟨_, h3⟩ ↦ (t416_exit hp hx h3).mono fun _ h ↦ .inl h

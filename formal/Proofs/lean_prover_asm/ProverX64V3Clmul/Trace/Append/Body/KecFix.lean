@@ -140,7 +140,7 @@ theorem kecFixAs : XFixAs kecFC kecEndSeg kecColdSeg kecFixRelabel 160 := by
 theorem kec_fix_run {k k' : Nat} (hp : Placed kecEndSeg k) (hp' : Placed kecColdSeg k') {F rs hb ptr it : BitVec 64}
     {E start Cn : Nat} {st : MachineState} (h : XClG F rs hb ptr it 160 E start Cn st.data.dmem)
     (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) :
-    Eventually (Host.step) (XJEndR kecFC k F rs hb ptr it E start Cn st.data.dmem (reg st.data .r14)) st :=
+    Eventually (step1 Host.exe) (XJEndR kecFC k F rs hb ptr it E start Cn st.data.dmem (reg st.data .r14)) st :=
   xf_runR hp hp' kecFixAs h ((kecF.view_reg st.data .r14).trans rfl) hpc ((kecF.view_rsp st.data).trans hrsp) hdf
 
 end

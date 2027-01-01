@@ -195,8 +195,8 @@ theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     (hval : BytesAt m.dmem (r.off 240) e)
     (cont : ∀ m', r.Frame m' → KeepRest r x (E ++ e) m' → Fixed r m' →
       Run.RegIs m' .rax (BitVec.ofNat 64 (i + 1)) →
-      Eventually (Host.step) R ⟨m', if i + 1 = 80 then r.pc b45Offset else r.pc b12Offset⟩) :
-    Eventually (Host.step) R ⟨m, r.pc b11Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', if i + 1 = 80 then r.pc b45Offset else r.pc b12Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc b11Offset⟩ := by
   obtain ⟨m0, w0⟩ := r.frame_mapped hpre hF.2.2.2 (a := 0) (n := 2736) (by decide)
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF.2.2.2 (a := 2736 + 20 * i) (n := 20) (by omega)
   have hwf : (Env.ofMachine m [(r.off 0, 2736), (r.off (2736 + 20 * i), 20)]).WF :=
@@ -267,11 +267,11 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     (hf : Fixed r m) (hax : Run.RegIs m .rax (BitVec.ofNat 64 i))
     (c11 : 2 < (x.getD i 0).toNat → ∀ m', r.Frame m' → KeepRest r x E m' → ChainSp r i m' →
       Fixed r m' → BytesAt m'.dmem (r.off 240) (r.sig.chainValues.getD i []) →
-      Eventually (Host.step) R ⟨m', r.pc b11Offset⟩)
+      Eventually (step1 Host.exe) R ⟨m', r.pc b11Offset⟩)
     (c14 : (x.getD i 0).toNat ≤ 2 → ∀ m', Keep r x E i m' → Regs r m' (x.getD i 0).toNat →
       BytesAt m'.dmem (r.off 240) (r.sig.chainValues.getD i []) →
-      Eventually (Host.step) R ⟨m', r.pc b14Offset⟩) :
-    Eventually (Host.step) R ⟨m, r.pc b12Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', r.pc b14Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc b12Offset⟩ := by
   have hv := length_value r hi
   have hval := value_at hK.1 hi
   generalize r.sig.chainValues.getD i [] = v at hv hval c11 c14

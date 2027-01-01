@@ -89,7 +89,7 @@ theorem step_div {w : Width} (hw : w = .W32 ∨ w = .W64) {r : Reg64} {k : Nat}
     (hrdx : low w (m.regs.get64 .rdx) = 0) (hb : low w (m.regs.get64 r) ≠ 0) {i j : Nat}
     (hq : env.vars i = udivW w (m.regs.get64 .rax) (m.regs.get64 r))
     (hrm : env.vars j = umodW w (m.regs.get64 .rax) (m.regs.get64 r)) :
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data)
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data)
       ⟨m, Host.addrOf k⟩ :=
   (step_divAcc (Rd := fun _ => False) (Wr := fun _ => False) hw hk hm hrdx hb hq hrm).step1
 
@@ -133,7 +133,7 @@ facts of its bytes. -/
 theorem step_divb {r : Reg64} {k : Nat} (hk : [divbDir r].IsInfixAt Host.prog k)
     (hm : Match env S m) (hb : m.regs.get (.low r .W8) ≠ 0)
     (hq : (m.regs.get (.low .rax .W16)).toNat / (m.regs.get (.low r .W8)).toNat < 256) :
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 1) ∧
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧
       Match env ((S.setReg .rax none).setFlags unknownFlags) st.data ∧
       (st.data.regs.get64 .rax).setWidth 8 =
         BitVec.ofNat 8 ((m.regs.get (.low .rax .W16)).toNat / (m.regs.get (.low r .W8)).toNat) ∧
@@ -186,7 +186,7 @@ theorem step_divw {r : Reg64} {k : Nat} (hk : [divwDir r].IsInfixAt Host.prog k)
       (BitVec.ofNat 16 (divwN (m.regs.get64 .rax) (m.regs.get64 .rdx) / (low .W16 (m.regs.get64 r)).toNat)))
     (hrm : env.vars j = (m.regs.get64 .rdx).replaceLow
       (BitVec.ofNat 16 (divwN (m.regs.get64 .rax) (m.regs.get64 .rdx) % (low .W16 (m.regs.get64 r)).toNat))) :
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data)
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data)
       ⟨m, Host.addrOf k⟩ := by
   apply Host.eventually_of_interp hk
   simp only [Directive.interp, Instr.interp, Operation.interp, RegOrMem.interp, Kraken.Effects.All, get_low]
@@ -211,7 +211,7 @@ theorem step_divRM {w : Width} (hw : w = .W32 ∨ w = .W64) {o : RegOrMem w} {k 
     (hrdx : low w (m.regs.get64 .rdx) = 0) (hb : low w (v.eval env) ≠ 0) {i j : Nat}
     (hq : env.vars i = udivW w (m.regs.get64 .rax) (v.eval env))
     (hrm : env.vars j = umodW w (m.regs.get64 .rax) (v.eval env)) :
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data)
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data)
       ⟨m, Host.addrOf k⟩ := by
   apply Host.eventually_of_interp hk
   refine Kraken.Effects.AllAcc.all (Rd := env.Rd) (Wr := env.Wr) ?_

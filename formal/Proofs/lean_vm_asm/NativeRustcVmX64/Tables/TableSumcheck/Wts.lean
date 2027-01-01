@@ -83,8 +83,8 @@ theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
     (hsz : xs.size = nR heights) {d : MachineData} (K : Kp a s1 heights m0 c d)
     (hpt : NativeRustcVm.EWsAt d.dmem (off (fb m0) 240) xs.toList.reverse)
     (cont : ∀ d', Wt a s1 heights bus m0 xs c d' →
-      Eventually (Host.step) (Goal a s heights bus m0) ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.TableSumcheck.b8Offset)⟩) :
-    Eventually (Host.step) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableSumcheck.b7Offset)⟩ := by
+      Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.TableSumcheck.b8Offset)⟩) :
+    Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableSumcheck.b7Offset)⟩ := by
   have hS := Pre.stack h
   have hH := Pre.hts h
   have hn30 : nR heights ≤ 30 := foldl_max_le heights (hH.1.trans NativeVm.Math.Tables.tablesW_size) hH.2.1

@@ -47,7 +47,7 @@ result at `216` of the frame of a call from `m0`, and the image in memory, retur
 def EnvLookupSite [Host] (rt : Runtime) (S off : Nat) : Prop :=
   ∀ Sh, LockShared Sh → ∀ (σ : RtState) (d m0 : MachineData), EnvVarCall (plainRt rt Sh) S σ d → reg d .rsi = addrOf profKeyLabel →
     rspOf d = rspOf m0 - BitVec.ofNat 64 frameSize → reg d .rdi = rspOf d + 216#64 → FileAt proveImage d.dmem → LoaderAt proveImage off d →
-    Eventually (Host.step) (fun st ↦ st.pc = retOf d ∧ rspOf st.data = rspOf d + 8#64 ∧ st.data.df = false ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf d ∧ rspOf st.data = rspOf d + 8#64 ∧ st.data.df = false ∧
       (∃ σ', RtPost (plainRt rt Sh) S σ σ' (InRange (reg d .rdi) 32) d st.data ∧ NoGift σ σ' d ∧ σ'.live = σ.live ∧ HoleKept d st.data) ∧
       WordAt st.data.dmem (reg d .rdi) 8 1 ∧ WordAt st.data.dmem (reg d .rdi + 8#64) 8 (2 ^ 64 - 1)) ⟨d, Kraken.label! envInnerLabel⟩
 

@@ -189,7 +189,7 @@ theorem and_self_W64 (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by
 /-- **From the entry to `malloc`'s return**, `8 count` bytes asked for. -/
 theorem edgeE (h : CallPre rt N σ sp pf os ph D m0) (hSm : Sm + frameSize ≤ N) (hp : Placed code k)
     (hmal : MallocSpec rt Sm) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k m0 frameSize (OutQ N σ m0) NoH mC (PM rt Sm N σ sp D m0) g' st' (rtRel σ.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hN : frameSize ≤ N := by omega
@@ -372,7 +372,7 @@ theorem edgeE (h : CallPre rt N σ sp pf os ph D m0) (hSm : Sm + frameSize ≤ N
 theorem edgeM (h : CallPre rt N σ sp pf os ph D m0) (hN : frameSize ≤ N) (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (OutQ N σ m0) NoH mC (PM rt Sm N σ sp D m0) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st' ↦ AllocStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AllocStop st' ∨
       ∃ g', At2 k m0 frameSize (OutQ N σ m0) Hh hO (PO rt Sm N σ sp pf D m0) g' st' (rtRel σ.own)) st := by
   obtain ⟨hlab, hmal, h41, h42, hfs⟩ := hA.p
   have hvars : (mC.envAt k g st.data).vars = g := rfl

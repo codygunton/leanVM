@@ -186,7 +186,7 @@ theorem exit_post {A : Cut2} {g : Nat → BitVec 64} {st st' : MachineState} {Sy
     (hex : exitOk 0 A.toCut Sy (.var 16) [] = true)
     (hv : OptIs (reg st'.data .rax) (reg st'.data .rdx)
       (valueColumnRs (reg m0 .rdi).toNat (reg m0 .rsi).toNat (reg m0 .rdx).toNat)) :
-    Eventually (Host.step) (Post S m0) st' := by
+    Eventually (step1 Host.exe) (Post S m0) st' := by
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc hex
   have hw : writesWithin Sy [] = true := by
     simp only [exitOk, Bool.and_eq_true] at hex
@@ -208,7 +208,7 @@ theorem arm_ret {A : Cut2} {g : Nat → BitVec 64} {st st' : MachineState} {Sy :
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k g st.data))) {n : Nat}
     (hr : retOk A Sy n = true) (hn : n < 2 ^ 64)
     (hv : valueColumnRs (reg m0 .rdi).toNat (reg m0 .rsi).toNat (reg m0 .rdx).toNat = some n) :
-    Eventually (Host.step) (Post S m0) st' := by
+    Eventually (step1 Host.exe) (Post S m0) st' := by
   simp only [retOk, Bool.and_eq_true, beq_iff_eq] at hr
   obtain ⟨⟨hex, hax⟩, hdx⟩ := hr
   refine exit_post hA hm hpc hex ?_
@@ -303,7 +303,7 @@ theorem vc_of {g : Nat → BitVec 64} {x : Nat × Nat × Nat} {n : Nat} (hx : Ar
 /-- **The arm at directive 26.** -/
 theorem arm26 {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k)
     (hA : At2 k m0 0 NoOut NoH (tgt 26) (PM m0) g st) {x : Nat × Nat × Nat} (hxl : x ∈ [(42, 48, 2), (42, 50, 0)])
-    (hx : Args m0 g x) : Eventually (Host.step) (Post S m0) st := by
+    (hx : Args m0 g x) : Eventually (step1 Host.exe) (Post S m0) st := by
   rcases List.mem_cons.mp hxl with rfl | h
   · refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w26
         ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
@@ -324,7 +324,7 @@ theorem arm26 {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k)
 /-- **The arm at directive 44.** -/
 theorem arm44 {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k)
     (hA : At2 k m0 0 NoOut NoH (tgt 44) (PM m0) g st) {x : Nat × Nat × Nat} (hxl : x ∈ [(50, 58, 0)])
-    (hx : Args m0 g x) : Eventually (Host.step) (Post S m0) st := by
+    (hx : Args m0 g x) : Eventually (step1 Host.exe) (Post S m0) st := by
   obtain rfl := List.mem_singleton.mp hxl
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w44 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => (arm_refute hx hc rfl (by decide +kernel)).elim,
@@ -334,7 +334,7 @@ theorem arm44 {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k)
 /-- **The arm at directive 60.** -/
 theorem arm60 {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k)
     (hA : At2 k m0 0 NoOut NoH (tgt 60) (PM m0) g st) {x : Nat × Nat × Nat} (hxl : x ∈ [(58, 62, 0)])
-    (hx : Args m0 g x) : Eventually (Host.step) (Post S m0) st := by
+    (hx : Args m0 g x) : Eventually (step1 Host.exe) (Post S m0) st := by
   obtain rfl := List.mem_singleton.mp hxl
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w60 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => (arm_refute hx hc rfl (by decide +kernel)).elim,
@@ -344,7 +344,7 @@ theorem arm60 {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k)
 /-- **The arm at directive 68.** -/
 theorem arm68 {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k)
     (hA : At2 k m0 0 NoOut NoH (tgt 68) (PM m0) g st) {x : Nat × Nat × Nat} (hxl : x ∈ [(62, 70, 0)])
-    (hx : Args m0 g x) : Eventually (Host.step) (Post S m0) st := by
+    (hx : Args m0 g x) : Eventually (step1 Host.exe) (Post S m0) st := by
   obtain rfl := List.mem_singleton.mp hxl
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w68 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => (arm_refute hx hc rfl (by decide +kernel)).elim,
@@ -354,7 +354,7 @@ theorem arm68 {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k)
 /-- **The arm at directive 36.** -/
 theorem arm36 {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k)
     (hA : At2 k m0 0 NoOut NoH (tgt 36) (PM m0) g st) {x : Nat × Nat × Nat} (hxl : x ∈ [(70, 78, 0)])
-    (hx : Args m0 g x) : Eventually (Host.step) (Post S m0) st := by
+    (hx : Args m0 g x) : Eventually (step1 Host.exe) (Post S m0) st := by
   obtain rfl := List.mem_singleton.mp hxl
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w36 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => (arm_refute hx hc rfl (by decide +kernel)).elim,
@@ -364,7 +364,7 @@ theorem arm36 {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k)
 /-- **The arm at directive 52.** -/
 theorem arm52 {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k)
     (hA : At2 k m0 0 NoOut NoH (tgt 52) (PM m0) g st) {x : Nat × Nat × Nat} (hxl : x ∈ [(78, 82, 0)])
-    (hx : Args m0 g x) : Eventually (Host.step) (Post S m0) st := by
+    (hx : Args m0 g x) : Eventually (step1 Host.exe) (Post S m0) st := by
   obtain rfl := List.mem_singleton.mp hxl
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w52 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => (arm_refute hx hc rfl (by decide +kernel)).elim,
@@ -374,7 +374,7 @@ theorem arm52 {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k)
 /-- **The arm at directive 76.** -/
 theorem arm76 {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k)
     (hA : At2 k m0 0 NoOut NoH (tgt 76) (PM m0) g st) {x : Nat × Nat × Nat} (hxl : x ∈ [(80, 82, 0)])
-    (hx : Args m0 g x) : Eventually (Host.step) (Post S m0) st := by
+    (hx : Args m0 g x) : Eventually (step1 Host.exe) (Post S m0) st := by
   obtain rfl := List.mem_singleton.mp hxl
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w76 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => (arm_refute hx hc rfl (by decide +kernel)).elim,
@@ -402,7 +402,7 @@ theorem from_mem {x : Nat × Nat × Nat} (h : x ∈ valueWordsRs) : x.1 ∈ [42,
 theorem c22_step (hp : Placed code k) (hpre : ValueColumnPre S m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 0 NoOut NoH c22 (PM m0) g st)
     {x : Nat × Nat × Nat} (hxl : x ∈ valueWordsRs) (hx : Args m0 g x) (h19 : g 19 = BitVec.ofNat 64 (x.1 - 42)) :
-    Eventually (Host.step) (Post S m0) st := by
+    Eventually (step1 Host.exe) (Post S m0) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w22 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hb : (c22.envAt k g st.data).base 1 = jtA := hA.m.labels ".LJTI1183_0" 1 rfl
@@ -452,7 +452,7 @@ theorem to22 (hp : Placed code k) (hpre : ValueColumnPre S m0) {st' : MachineSta
     {Sy : SState} (hm : Match (entry.envAt k (g0 m0) m0) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + 22))
     (he : edgeOk2 σ22 entry c22 2 Sy [] = true)
     (hxl : ((reg m0 .rdi).toNat, (reg m0 .rsi).toNat, (reg m0 .rdx).toNat) ∈ valueWordsRs) :
-    Eventually (Host.step) (Post S m0) st' := by
+    Eventually (step1 Host.exe) (Post S m0) st' := by
   have hA := entry_at (k := k) hpre
   have h19 : gOf σ22 (entry.envAt k (g0 m0) m0) 19 = BitVec.ofNat 64 ((reg m0 .rdi).toNat - 42) :=
     sub42 (x := g0 m0 5) (by rw [g0_5]) (from_mem hxl)
@@ -486,7 +486,7 @@ theorem valueColumn_spec (hp : Placed code k) : ValueColumnSpec S := by
   intro m0 hpre
   have hl : Kraken.label! valueColumnLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  show Eventually (Host.step) (Post S m0) ⟨m0, Host.addrOf k⟩
+  show Eventually (step1 Host.exe) (Post S m0) ⟨m0, Host.addrOf k⟩
   have hA := entry_at (k := k) hpre
   have hargs := hpre.2.1
   have hx := args0 (m0 := m0)

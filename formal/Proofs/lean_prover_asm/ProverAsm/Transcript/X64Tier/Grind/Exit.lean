@@ -199,7 +199,7 @@ include he
 AL `0`, the return, as `GrindPost`'s found case says. -/
 theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R)) :
-    Eventually (Host.step) (Ret c) st := by
+    Eventually (step1 Host.exe) (Ret c) st := by
   obtain ⟨⟨σ', pv, lines', mid, h41⟩, h40, h38⟩ := hA.p
   have hg5 : g 5 = c.ps := hA.fixed.regs .rdi
   have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by

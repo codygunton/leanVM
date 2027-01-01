@@ -239,7 +239,7 @@ theorem threads_lt (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveB
 theorem choose_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c2382 P g st) (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba) :
-    Eventually (Host.step) (fun st' ↦ ∃ w g', AtT cd m0 c2421 (I5 rt S σ0 T pool wp cell sc a tb m0 g
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ w g', AtT cd m0 c2421 (I5 rt S σ0 T pool wp cell sc a tb m0 g
         st.data wins b l σ ba 0) g'
       st' ∧
       G5 wins ba w g') st := by
@@ -314,7 +314,7 @@ theorem count_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
     (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (hA : AtT cd m0 c2421 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st) (G : G5 wins ba w g) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', AtT cd m0 c2447 (I5 rt S σ0 T pool wp cell sc a tb m0 g0
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2447 (I5 rt S σ0 T pool wp cell sc a tb m0 g0
         dS wins b l σ ba 0) g' st' ∧
       G5 wins ba w g' ∧ g' 277 = BitVec.ofNat 64 (nTsk (lenOf wins 4) w)) st := by
   have hn := C.small
@@ -387,7 +387,7 @@ theorem part_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (hA : AtT cd m0 c2447 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st) (G : G5 wins ba w g)
     (hN : g 277 = BitVec.ofNat 64 (nTsk (lenOf wins 4) w)) :
-    Eventually (Host.step) (fun st' ↦ Pub5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w
+    Eventually (step1 Host.exe) (fun st' ↦ Pub5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w
         st' ∨
       (∃ g', Head5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w 0 g' st') ∨ End5 rt S σ0 T pool wp cell sc
           a cd tb m0 g0 dS wins b l σ

@@ -83,7 +83,7 @@ theorem inner_free (he : EntryBase c x R) (hr : RunOk PR c x r) (hfree : FreeSpe
     (hok : callOk2 [] [] [] (lInnerHead L st) (lInnerCol L st) 8 S [(0, 0, 8)] [] [] = true)
     (hcv : ((lInnerHead L st).dirty ++ [(0, 0, 8)] ++ []).all
       (covered [] (exOf [] []) (lInnerHead L st) (lInnerCol L st)) = true) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ At2 c.k c.m0 frameSize c.Out NoH (lInnerCol L st) (PCol C c x r st i j) g s2 (rtRel c.σ₀.own)) s1 := by
   obtain ⟨hp, hcol⟩ := hA.p
   have hi := hp.lt

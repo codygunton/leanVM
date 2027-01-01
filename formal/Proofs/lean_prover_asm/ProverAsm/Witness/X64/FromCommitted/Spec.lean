@@ -37,7 +37,7 @@ def DispatchSite [Host] (k : Nat) (rt : Runtime) (cell : BitVec 64) (off S1 : Na
   ∀ (c : Fn) (σ1 : RtState) (ext sv : BitVec 64) (st : MachineState), c.rt = rt → c.cell = cell → c.sc.off = off →
     c.Pre → S1 + 224 ≤ c.S → 2 ≤ c.w → 2 ≤ c.T →
     st.pc = Host.addrOf (k + 213) → AtTasks c σ1 ext sv st.data →
-      Eventually (Host.step) (fun st' ↦ AtStop st' ∨ st'.pc = Host.addrOf (k + 331) ∧
+      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ st'.pc = Host.addrOf (k + 331) ∧
         ∃ σ2 l2, Ran c σ1 σ2 l2 S1 ext st.data st'.data) st
 
 end
@@ -59,7 +59,7 @@ theorem tasks_lone (hp : Placed code k) (hc : c.Pre) (hS : S1 + 984 ≤ c.S) (h1
     (hcl : FcClaims c.rt S1 S2) (L : LoneLib c.rt (c.sc.tbs 0))
     (hA : At2 k c.m 224 c.head.x.Out (Head.Hx c.head) Head.h323 (Head.PEnd c.head) g st (rtRel c.head.x.own))
     (h : AtTasks c σ1 (g 33) (g 34) st.data) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ st'.pc = Host.addrOf (k + 331) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ st'.pc = Host.addrOf (k + 331) ∧
       ∃ σ2 l2, Ran c σ1 σ2 l2 (S1 + 8) (g 33) st.data st'.data) st := by
   obtain ⟨⟨⟨⟨hB, h36, h30, hdf⟩, -⟩, -⟩, h42⟩ := hA.p
   obtain ⟨-, a1, a2, b0, b1, b2, b3, b4⟩ := Head.chk_323
@@ -129,7 +129,7 @@ theorem fromCommitted_spec (hp : Placed code k) (hl : Kraken.label! fromCommitte
   rw [hl]
   -- from the state after the tasks to the return
   have fin : ∀ {σ1 ext sv s S0} {st' : MachineState}, S0 + 224 ≤ S → AtTasks c σ1 ext sv s → st'.pc = Host.addrOf (k + 331) →
-      (∃ σ2 l2, Ran c σ1 σ2 l2 S0 ext s st'.data) → Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      (∃ σ2 l2, Ran c σ1 σ2 l2 S0 ext s st'.data) → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         FromCommittedPost rt S σ T pool wp cell sc sh instances col m st.data) ∨ AtStop st) st' := fun {σ1 ext sv s S0 st'} h0 h hpc ⟨σ2, l2, r⟩ ↦ by
     have ht := h.after hc h0 r
     refine (Tail.tail_run hp (ht.ok hc hy) hms hfs hbl (ht.tailAt hpc)).mono fun st'' hf ↦ hf.imp_left fun ⟨e1, e2, e3⟩ ↦ ⟨?_, e2, ?_⟩

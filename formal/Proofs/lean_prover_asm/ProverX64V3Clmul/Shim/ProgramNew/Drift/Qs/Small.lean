@@ -43,7 +43,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {xs : List Ent} {rm : Li
 theorem ss_run (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hk : xs.length ≤ (reg m0 .rcx).toNat)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) ss (Pq rt σ S m0 ss (SsQ xs m0)) g st) :
-    Eventually (Host.step) (Done rt S σ xs m0) st := by
+    Eventually (step1 Host.exe) (Done rt S σ xs m0) st := by
   obtain ⟨-, -, -, -, -, A, cur, B, hperm, hsl, e20, h21, h32⟩ := hA.p
   have e17 := Kit.base17 hA
   have e18 := got18 hA rfl rfl
@@ -66,7 +66,7 @@ theorem ss_run (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) 
       hk.v i (by rwa [hperm.length_eq] at hi) (.inr (Nat.zero_le _))
   have fin : ∀ {s : MachineState}, (∃ g',
         At2 k m0 F (Out σ S m0) (Hv m0) bm (Pq rt σ S m0 bm (PBm m0 xs A cur B)) g' s) →
-      Eventually (Host.step) (Done rt S σ xs m0) s := fun ⟨_, h⟩ =>
+      Eventually (step1 Host.exe) (Done rt S σ xs m0) s := fun ⟨_, h⟩ =>
     Eventually.bind (bm_run hp hb hS h) fun _ ⟨_, h⟩ => x_run hp hb hS h
   refine At2.walk hp hA (cuts := cutsS) (jt := jumpTable code) wSs ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩

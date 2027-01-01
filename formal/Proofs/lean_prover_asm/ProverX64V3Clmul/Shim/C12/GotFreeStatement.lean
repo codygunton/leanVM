@@ -21,10 +21,10 @@ def freeGotReturn [Host] (rt : Runtime) (S k n : Nat) (σ : RtState) (m : Machin
     Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "free")) .after_current_instruction, none⟩)))) →
     SlotBound m "free" → StackOk m 8 →
-    Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "free" ∧
+    step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "free" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
-    (∀ a, Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
-      (FreePre rt S σ n a ∧ a.df = false) → Eventually (Host.step)
+    (∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
+      (FreePre rt S σ n a ∧ a.df = false) → Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (FreePost rt S σ n a st.data ∧ st.data.df = false))
         ⟨m, Host.addrOf k⟩)
 
@@ -33,12 +33,12 @@ def reallocGotReturn [Host] (rt : Runtime) (S k n : Nat) (σ : RtState) (m : Mac
     Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "realloc")) .after_current_instruction, none⟩)))) →
     SlotBound m "realloc" → StackOk m 8 →
-    Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "realloc" ∧
+    step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "realloc" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
-    (∀ a, Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
+    (∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
       (RtPre rt S σ a ∧ (reg a .rdi, n) ∈ σ.live ∧ Mapped a.dmem (reg a .rdi) n ∧
         NoWrap (reg a .rdi) n ∧ (∀ i < n, ¬ scratchRet a S (reg a .rdi + BitVec.ofNat 64 i)) ∧
-        0 < (reg a .rsi).toNat ∧ a.df = false) → Eventually (Host.step)
+        0 < (reg a .rsi).toNat ∧ a.df = false) → Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (let p := reg a .rdi; let q := reg st.data .rax; let bytes := (reg a .rsi).toNat
           st.data.df = false ∧ HoleKept a st.data ∧ ∃ σ',
             (q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) a st.data ∧ σ'.live = σ.live) ∨

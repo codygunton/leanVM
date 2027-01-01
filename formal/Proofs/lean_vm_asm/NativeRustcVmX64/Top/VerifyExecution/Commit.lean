@@ -71,7 +71,7 @@ theorem callOod (hp : Placed code k)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L) (hsl : L.stackLog ≤ 30)
     (h14 : (reg st.data .r14).toNat = L.stackLog)
     {program : NativeVm.Model.Program} {P : Vector UInt64 4} (cont : TablesCont k a m0 program P L rate) :
-    Eventually (Host.step) (Done a m0 ((walkOod program P L rate).run s)) st := by
+    Eventually (step1 Host.exe) (Done a m0 ((walkOod program P L rate).run s)) st := by
   refine callBlock hp g h b4_in_code (by simp [b4]) exit_b4 ok_b4.1 (by decide) (by decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
   obtain ⟨-, hrdi, hrsi, hrdx, hk⟩ := ok_b4
@@ -142,7 +142,7 @@ theorem callCommit (hp : Placed code k)
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size = 0)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L) (hsl : L.stackLog ≤ 30)
     {program : NativeVm.Model.Program} {P : Vector UInt64 4} (cont : TablesCont k a m0 program P L rate) :
-    Eventually (Host.step) (Done a m0 ((walkCommit program P L rate).run s)) st := by
+    Eventually (step1 Host.exe) (Done a m0 ((walkCommit program P L rate).run s)) st := by
   refine callBlock hp g h b2_in_code (by simp [b2]) exit_b2 ok_b2.1 (by decide) (by decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
   obtain ⟨-, hw48, hrdi, hrsi, hrdx', hrcx, hr13, hr14', hrbp⟩ := ok_b2

@@ -71,7 +71,7 @@ theorem find_stage (hp : Placed code k) (W : Walks code jt cuts c.L) (G : c.Geo)
     (hrsi : reg st.data .rsi = BitVec.ofNat 64 (foldHash32 x)) (hrdx : reg st.data .rdx = 0#64)
     (h2 : H2At (st.data.zmms.get512 .mm0) (HashTable.h2 (foldHash32 x)).toNat)
     (h1 : H2At (st.data.zmms.get512 .mm1) 0xFF) :
-    Eventually (Host.step) (fun st' ↦ st'.data.dmem = st.data.dmem ∧ Body c x y r9 st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.data.dmem = st.data.dmem ∧ Body c x y r9 st'.data ∧
       TabRegs c ctrl g x st'.data ∧
       ((∃ i ≤ g.mask, g.Full i ∧ g.key i = x ∧ st'.pc = Host.addrOf (k + c.L.hit) ∧
           reg st'.data c.L.bR = ctrl - BitVec.ofNat 64 (32 * i)) ∨
@@ -124,7 +124,7 @@ theorem room_stage {Stp : MachineState → Prop} (hal : ∀ st, Runtime.AllocAbo
     (hreh : LinksRehashKept c.rt c.S)
     (st : MachineState) (H : LH c σ st.data.dmem ctrl g mp lvh) (B : Body c x y r9 st.data)
     (T : TabRegs c ctrl g x st.data) (hpc : st.pc = Host.addrOf (k + c.L.miss)) :
-    Eventually (Host.step) (fun st' ↦ (∃ σ' ctrl' g' lvh',
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ σ' ctrl' g' lvh',
       LStep c σ (lb ctrl g lvh) σ' (lb ctrl' g' lvh') st.data st'.data ∧
       LH c σ' st'.data.dmem ctrl' g' mp lvh' ∧ 0 < g'.growth ∧ Body c x y r9 st'.data ∧
       TabRegs c ctrl' g' x st'.data ∧ st'.pc = Host.addrOf (k + c.L.slot)) ∨ Stp st') st := by

@@ -99,7 +99,7 @@ theorem h670_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : NmH c
     (hT : TabIn bl M ctrl t tm) (h62 : g1 62 = ctrl) (h63 : g1 63 = BitVec.ofNat 64 t.mask) {v : Nat}
     (hv : ∀ d, M d → WordAt d (e + BitVec.ofNat 64 16) 8 v)
     (hA : AtD k c D h670 (P670 c g0 g1 bl M e p s) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', ProbeG g1 e p s v ctrl t 0 g' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', ProbeG g1 e p s v ctrl t 0 g' ∧
       AtD k c D p525 (PAft c g0 bl M) g' st') st := by
   have hP : P670 c g0 g1 bl M e p s g st.data := hA.p
   have hf : hfS.eval (h670.envAt k g st.data) = BitVec.ofNat 64 (strFoldHash s) :=

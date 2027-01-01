@@ -140,7 +140,7 @@ variable [Host] {k S Sc kb ka kf kr kl N0 : Nat} {c : Call} {x : RbArgs} {O : Bi
 /-- **The head's call of `__tls_get_addr`** (583), `B` the frame's base. -/
 theorem run_call (hk : NativeRustcX64.Placed code k) {B : BitVec 64} {st : MachineState}
     (hwf : (tcEnv k 585 B st.data).WFRo) (hpc : st.pc = Host.addrOf (k + 583)) (hsp : rspOf st.data = B + 8#64) :
-    Eventually (Host.step) (TlsAt k 585 B st.data) st :=
+    Eventually (step1 Host.exe) (TlsAt k 585 B st.data) st :=
   walk_then hk wCallRun hwf ⟨rfl, trivial⟩ hpc (tc_match hsp)
     ⟨fun _ ⟨hm, _, hpc'⟩ => .done _ (tlsAt_of (by decide +kernel) hwf hm hpc'), trivial⟩
 
@@ -151,7 +151,7 @@ theorem run_flag (hk : NativeRustcX64.Placed code k) {B : BitVec 64} {st : Machi
     (hsp : rspOf st.data = B + 8#64) (hax : reg st.data .rax = tb) (he : it = tb + addrOf inTaskDtpoffLabel)
     (h0 : st.data.dmem.get? it = some 0) (ht : TopologyAt T st.data.dmem) (hT : T < 2 ^ 60)
     (hL : WordAt st.data.dmem (B + BitVec.ofNat 64 24) 8 L) (h63 : L ≤ 63) :
-    Eventually (Host.step) (fun s => RunFlag B it (2 ^ L / 8) st.data s.data ∧
+    Eventually (step1 Host.exe) (fun s => RunFlag B it (2 ^ L / 8) st.data s.data ∧
       ((s.pc = Host.addrOf (k + 605) ∧ 2 ≤ T) ∨ s.pc = Host.addrOf (k + 717))) st := by
   have hT0 : 1 ≤ T := by
     obtain ⟨_, _, -, -, -, rfl, h1⟩ := ht
@@ -230,7 +230,7 @@ theorem run_flag (hk : NativeRustcX64.Placed code k) {B : BitVec 64} {st : Machi
 theorem run_join (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (hT : 2 ≤ c.T) (A : ArgOk c O)
     {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {s0 : MachineData} {st : MachineState}
     (h : Joined runSite c k O Q s0 st) {v : BitVec 64} (hv : WordAt c.m0.dmem (c.fr 616) 8 v.toNat) :
-    Eventually (Host.step) (fun s => Released c.pool st.data.dmem s.data.dmem ∧
+    Eventually (step1 Host.exe) (fun s => Released c.pool st.data.dmem s.data.dmem ∧
       s.pc = Host.addrOf (k + 724) ∧ rspOf s.data = c.fbase + 8#64 ∧
       s.data.df = false ∧ reg s.data .rbp = v ∧ reg s.data .r12 = reg s0 .r12 ∧ reg s.data .r14 = reg s0 .r14) st := by
   refine (join_run (rv := runRv) (stop := 724) hk wRunJoin (by decide +kernel) (h.joEnv_wf hp hT A) h.pc h.rsp h.pool
@@ -244,7 +244,7 @@ theorem run_join (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (hT : 
 /-- **`IN_TASK` is cleared** (724 to 729). -/
 theorem run_clear (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (hi : TaskOk c) (hO : OutOk c x.Out)
     {d0 : MachineData} {st : MachineState} (h : RunAt c x k d0 st) :
-    Eventually (Host.step) (RunEnd c x k d0) st := by
+    Eventually (step1 Host.exe) (RunEnd c x k d0) st := by
   have hB : c.fbase.toNat + 616 ≤ 2 ^ 64 := hp.fr_nw
   have l64 : (ceEnv c.fbase c.it st.data).load 0 64 8 = c.it := by
     rw [ProverX64V3Clmul.Trace.eval_load (env := ceEnv c.fbase c.it st.data) (r := 0) (off := 64) h.task,
@@ -275,7 +275,7 @@ theorem run_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (h
     (hlib : LoneLib c.rt (c.sc.tbs 0)) (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 583)) (hm : st.data.dmem = c.m0.dmem) (hsp : rspOf st.data = c.fbase + 8#64)
     (hdf : st.data.df = false) (hw : RunPre c x st.data) :
-    Eventually (Host.step) (fun s => AtStop s ∨ RunEnd c x k st.data s) st := by
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨ RunEnd c x k st.data s) st := by
   have L0 : c.Rec x.Out c.σ c.sc.lines st.data.dmem := by
     rw [hm]
     exact Call.Rec.base hp
@@ -316,7 +316,7 @@ theorem run_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (h
         rcases hw with rfl | rfl | rfl | rfl <;> simp only <;> omega
     exact ⟨go (.inl rfl) T1.task, go (.inr rfl) w15⟩
   have clear : ∀ s, RunAt c x k st.data s →
-      Eventually (Host.step) (fun s => AtStop s ∨ RunEnd c x k st.data s) s := fun s h =>
+      Eventually (step1 Host.exe) (fun s => AtStop s ∨ RunEnd c x k st.data s) s := fun s h =>
     (run_clear hk hp hi hO h).mono fun _ => .inr
   rcases hdst with ⟨hpc1, hT⟩ | hpc1
   · -- the pool

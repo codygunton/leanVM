@@ -45,7 +45,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 theorem e0_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 304 ≤ S)
     (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S σ0 m0 e0 (HB rt σ0 m0 (PE m0)) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtF k 304 S σ0 m0 e1
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 304 S σ0 m0 e1
       (fun g d => HMal rt σ0 m0 304 (PE m0) (rB [] [] []) [(g 50, 24)] 51 544 g d) g' st') st := by
   have hS : 304 ≤ S := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wE0 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -60,7 +60,7 @@ theorem e1_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S σ0 m0 e1
       (fun g d => HMal rt σ0 m0 304 (PE m0) (rB [] [] []) [(g 50, 24)] 51 544 g d) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S σ0 m0 e2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S σ0 m0 e2
       (fun g d => Held rt σ0 m0 304 (PE m0) (rB [] [] []) [(g 50, 24), (g 51, 544)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wE1 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -163,7 +163,7 @@ theorem e2_held (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) (hS : 304 ≤
 theorem e2_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) (hS : 304 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtF k 304 S σ0 m0 e2
       (fun g d => Held rt σ0 m0 304 (PE m0) (rB [] [] []) [(g 50, 24), (g 51, 544)] g d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtF k 304 S σ0 m0 e3 (Held rt σ0 m0 304 (PO m0) (r1 m0) []) g' st')
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 304 S σ0 m0 e3 (Held rt σ0 m0 304 (PO m0) (r1 m0) []) g' st')
       st := by
   have hbl : BlkIn 8 e2 g [(g 50, 24), (g 51, 544)] :=
     mk_blkIn (rs0 := rs0) (bl := [(50, 24), (51, 544)]) rfl rfl (by decide) (by decide) fun x hx => hx
@@ -255,7 +255,7 @@ theorem e3_step (hp : Placed code k) (hcat : ConcatFormsTo Stp rt Sr) (hSc : con
     (hops : Wide Stp ∨ ops.length + 1 < 2 ^ 32)
     (h : BytecodePre rt S 0 σ0 bP bL lP lL ops so m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S σ0 m0 e3 (Held rt σ0 m0 304 (PO m0) (r1 m0) []) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S σ0 m0 c1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S σ0 m0 c1
       (Held rt σ0 m0 304 (PO m0) (r2 m0 ops) []) g' st') st := by
   have hS : 304 ≤ S := by omega
   have hC := ctxB h hS
@@ -455,7 +455,7 @@ theorem c1_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 3
     (hA : AtF k 304 S (σC σ0 so) m0 c1 (Own rt (σC σ0 so) m0 (PC p1 ops so)
       ([t1].flatMap formBlocks ++ ([(p1, 24)] ++ (so.blocks ++ sh.blocks)))
       fun d => FormSliceAt d.dmem p1 [cstB m0] [t1] ∧ XO m0 ops so sh d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtF k 304 S (σC σ0 so) m0 c2 (Own rt (σC σ0 so) m0 (PC p1 ops so)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 304 S (σC σ0 so) m0 c2 (Own rt (σC σ0 so) m0 (PC p1 ops so)
       ([(p1, 24)] ++ (so.blocks ++ sh.blocks)) (XO m0 ops so sh)) g' st') st := by
   have hS : 304 ≤ S := by omega
   have hstd := regsC h hS hA (by decide)
@@ -477,7 +477,7 @@ theorem c2_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 304 �
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S (σC σ0 so) m0 c2 (Own rt (σC σ0 so) m0 (PC p1 ops so)
       ([(p1, 24)] ++ (so.blocks ++ sh.blocks)) (XO m0 ops so sh)) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtF k 304 S (σC σ0 so) m0 c3 (Own rt (σC σ0 so) m0 (PC p1 ops so)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 304 S (σC σ0 so) m0 c3 (Own rt (σC σ0 so) m0 (PC p1 ops so)
       (so.blocks ++ sh.blocks) (XO m0 ops so sh)) g' st') st := by
   have hS : 304 ≤ S := by omega
   have hstd := regsC h hS hA (by decide)
@@ -495,7 +495,7 @@ theorem c3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 3
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S (σC σ0 so) m0 c3 (Own rt (σC σ0 so) m0 (PC p1 ops so)
       (so.blocks ++ sh.blocks) (XO m0 ops so sh)) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtF k 304 S (σC σ0 so) m0 c4 (Own rt (σC σ0 so) m0 (PC p1 ops so)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 304 S (σC σ0 so) m0 c4 (Own rt (σC σ0 so) m0 (PC p1 ops so)
       ([(so.buf.ptr, 24 * so.buf.cap)] ++ sh.blocks) (XS m0 ops sh)) g' st') st := by
   have hS : 304 ≤ S := by omega
   have hstd := regsC h hS hA (by decide)
@@ -524,7 +524,7 @@ theorem c4_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 304 �
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S (σC σ0 so) m0 c4 (Own rt (σC σ0 so) m0 (PC p1 ops so)
       ([(so.buf.ptr, 24 * so.buf.cap)] ++ sh.blocks) (XS m0 ops sh)) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtF k 304 S (σC σ0 so) m0 d0 (Own rt (σC σ0 so) m0 (PC p1 ops so)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 304 S (σC σ0 so) m0 d0 (Own rt (σC σ0 so) m0 (PC p1 ops so)
       sh.blocks (XS m0 ops sh)) g' st') st := by
   have hS : 304 ≤ S := by omega
   have hstd := regsC h hS hA (by decide)

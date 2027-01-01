@@ -68,15 +68,15 @@ theorem probe (hpl : Placed ExecuteMem.code k) {iT iL iM iF iW iP : Nat} {cT cL 
     (hkey : reg st.data kR = y) {R : MachineState → Prop}
     (miss : ∀ st' : MachineState, st'.pc = Host.addrOf (k + iM) → PSt c s0 L m0 o3 mode s st'.data →
       st'.data.dmem = st.data.dmem → (∀ r ∈ ks, reg st'.data r = reg st.data r) →
-      s.mem.g.index.find (kOf y) = none → Eventually (Host.step) R st')
+      s.mem.g.index.find (kOf y) = none → Eventually (step1 Host.exe) R st')
     (found : ∀ (st' : MachineState) (e : Nat),
       (st'.pc = Host.addrOf (k + iF) ∧ e < 268435456 ∨
         st'.pc = Host.addrOf (k + iW) ∧ 268435456 ≤ e) →
       PSt c s0 L m0 o3 mode s st'.data → st'.data.dmem = st.data.dmem →
       (∀ r ∈ ks, reg st'.data r = reg st.data r) → reg st'.data exR = BitVec.ofNat 64 e →
       (∀ p ∈ xs, ∀ v, WordAt st.data.dmem (c.slot p.2) 8 v → reg st'.data p.1 = BitVec.ofNat 64 v) →
-      s.mem.g.index.find (kOf y) = some e → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      s.mem.g.index.find (kOf y) = some e → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨⟨l1mem, l1rsp, l1keep⟩, l1ex, l1xs⟩ := hL1
   obtain ⟨⟨l2mem, l2rsp, l2keep⟩, l2ex, l2xs⟩ := hL2
   refine idx_probe hpl (I := PSt c s0 L m0 o3 mode s) (fun P ↦ P.on)

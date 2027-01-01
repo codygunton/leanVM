@@ -114,7 +114,7 @@ theorem Call.InlAt.lone (H : c.PassEnv it k S) (P : NumPlaced ks kl k0 k1 k2 kt)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hSc : Sc + 624 ≤ c.S)
     {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c728 (c.InlAt Sc it) g s (rtRel c.σ.own)) :
-    Eventually (Host.step) (fun st => AtStop st ∨ ∃ ev tb stream σ e,
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ ev tb stream σ e,
       c.LaneRet it k S ev tb stream σ (g 83) s.data.dmem e st) s := by
   have hp := H.pre
   have hs := H.pub
@@ -161,7 +161,7 @@ theorem Call.InlAt.lone (H : c.PassEnv it k S) (P : NumPlaced ks kl k0 k1 k2 kt)
 theorem Call.LaneRet.tail {s st : MachineState} (h : c.LaneRet it k S ev tb stream σ (g 83) s.data.dmem e st)
     (H : c.PassEnv it k S)
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c728 (c.InlAt Sc it) g s (rtRel c.σ.own)) :
-    Eventually (Host.step) (c.Tail k it c.a.start 3) st := by
+    Eventually (step1 Host.exe) (c.Tail k it c.a.start 3) st := by
   have hp := H.pre
   have hS := H.stack
   have L := h.late
@@ -205,7 +205,7 @@ theorem Call.LaneRet.tail {s st : MachineState} (h : c.LaneRet it k S ev tb stre
 /-- **The first pass on the inline path, from 728 to its end** (452), for a lane-major message. -/
 theorem Call.InlAt.tail (H : c.PassEnv it k S) (hSc : Sc + 624 ≤ c.S) {s : MachineState}
     (hA : c.Lands k c728 (c.InlAt Sc it) s) :
-    Eventually (Host.step) (fun st => AtStop st ∨ c.Tail k it c.a.start 3 st) s := by
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ c.Tail k it c.a.start 3 st) s := by
   obtain ⟨g, hA⟩ := hA
   obtain ⟨kg, hkg⟩ := H.run
   obtain ⟨kr, hkr⟩ := H.register
@@ -221,7 +221,7 @@ theorem Call.InlAt.tail (H : c.PassEnv it k S) (hSc : Sc + 624 ≤ c.S) {s : Mac
 theorem Call.lanes_pass (H : c.PassEnv it k S) (hSc : Sc + 624 ≤ c.S) {tb : BitVec 64}
     (he : it = tb + addrOf inTaskDtpoffLabel) {s0 s : MachineState}
     (hA : c.AfterTls k Sc tb s0 s) (hb : WordAt s.data.dmem it 1 0) :
-    Eventually (Host.step) (fun st => AtStop st ∨ c.Tail k it c.a.start 3 st) s := by
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ c.Tail k it c.a.start 3 st) s := by
   refine (Call.to_dispatch H.pre H.code H.itOk H.arg hSc he hA hb).bind fun s1 h1 => ?_
   rcases h1 with h1 | ⟨g, h1⟩
   · exact Call.InlAt.tail H hSc h1

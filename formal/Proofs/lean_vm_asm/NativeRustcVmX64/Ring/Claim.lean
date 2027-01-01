@@ -169,7 +169,7 @@ private theorem finishClaim (hp : Placed code k) {m0 : MachineData} (h : RingCla
     (hs4' : SameOutside m0.dmem st4.data.dmem (InRange (stackBelow m0 ringClaimWeightStack) ringClaimWeightStack))
     {Q W : EW} (hEq4 : EWAt st4.data.dmem (off (stackBelow m0 144) 72) Q)
     (hw4 : OptEWAt st4.data.dmem (off (stackBelow m0 144) 40) (some W)) :
-    Eventually (Host.step) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       OptEWAt st.data.dmem (reg m0 .rdi) (some (Q * W)) ∧
       Changes m0 st.data ringClaimWeightStack (reg m0 .rdi) 32 ∧ Saved m0 st.data) st4 := by
   have hpre := h

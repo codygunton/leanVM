@@ -163,7 +163,7 @@ theorem fail_run (S : TSite c σ me lv tb F K) {st : MachineState} (D : TRun c �
     (hK : ∀ p, K p ↔ KeptB c (hg.blocks t) p) {Q : MachineState → Prop}
     (cont : ∀ st2 σ2, st2.pc = Host.addrOf (c.k + 4843) → TRun c σ (X3 c) me F σ2 st2.data →
       FalseAt c st2.data.dmem → GPowAt st2.data.dmem (c.ma + 48#64) hg t →
-      Eventually (Host.step) Q st2) : Eventually (Host.step) Q st := by
+      Eventually (step1 Host.exe) Q st2) : Eventually (step1 Host.exe) Q st := by
   have hL := S.layout
   have hso := S.sofar
   have p5 : ds ++ [(bp, nb)] ++ hc.block 8 ++ hd.block 8 ++ ha.block 48 <+: F := ⟨buf, hF.symm⟩
@@ -258,7 +258,7 @@ theorem fail_run (S : TSite c σ me lv tb F K) {st : MachineState} (D : TRun c �
   have fin : ∀ st7 σ7, st7.pc = Host.addrOf (c.k + 4843) →
       TRun c σ (X3 c) me (ds ++ [(bp, nb)] ++ hc.block 8 ++ hd.block 8 ++ ha.block 48 ++ buf) σ7
         st7.data → (∀ p, K p → st7.data.dmem.get? p = st6.data.dmem.get? p) →
-      Eventually (Host.step) Q st7 := fun st7 σ7 hpc7 D7 hk7 ↦ by
+      Eventually (step1 Host.exe) Q st7 := fun st7 σ7 hpc7 D7 hk7 ↦ by
     have kk : ∀ p, K p → st7.data.dmem.get? p = st2.data.dmem.get? p := fun p hp ↦
       (hk7 p hp).trans ((hk6 p hp).trans ((hk5 p hp).trans ((hk4 p hp).trans (k3 p hp))))
     rw [← hF] at D7

@@ -579,7 +579,7 @@ end
 /-- **`Pieces.entry`**: the prologue, from `WalkMemPre` to the loop's head. -/
 @[expose] public def EntryOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (k : Nat) : Prop :=
   ∀ σ plan prog x es stop bl tb m, WalkIn stop x → WalkMemPre K rt S σ plan prog x es stop bl tb m →
-    Eventually (Host.step) (fun st ↦ ProverX64V3Clmul.Runtime.AllocAbort st ∨ ∃ (c : Ctx) (L : Nat),
+    Eventually (step1 Host.exe) (fun st ↦ ProverX64V3Clmul.Runtime.AllocAbort st ∨ ∃ (c : Ctx) (L : Nat),
       c.K = K ∧ c.rt = rt ∧ c.S = S ∧ c.m0 = m ∧ c.plan = plan ∧ c.prog = prog ∧ c.stop = stop ∧
       HeadSt k c ⟨σ, x, es, bl, tb⟩ L x.2.1.steps st) ⟨m, Host.addrOf k⟩
 

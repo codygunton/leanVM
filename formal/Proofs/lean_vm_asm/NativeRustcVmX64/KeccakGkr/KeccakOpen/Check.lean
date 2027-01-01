@@ -66,7 +66,7 @@ private theorem compare_check [Host] {m0 : MachineData} {k : Nat} {st : MachineS
     (hu : SlotAt m0 st.data 296 u) (hv : SlotAt m0 st.data 320 v)
     (hx : reg st.data .rbp = x.c0.toBitVec ∧ reg st.data .r13 = x.c1.toBitVec)
     (hx2 : frameWord m0 st.data 176 x.c2.toBitVec) :
-    Eventually (Host.step) (fun d ↦ d.pc = Host.addrOf (k + b36Offset) ∧ Body m0 d.data ∧
+    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b36Offset) ∧ Body m0 d.data ∧
       OkAl d.data (u + v == x) ∧ d.data.dmem = st.data.dmem) st := by
   have hwf := frame_only_wf hst hb.fr.kept (ret := 0) (vs := fun _ ↦ 0)
   refine exec_at (infix_of b46_in_code (by simp [b46]) hp) check_run46 hwf nofun hpc
@@ -101,7 +101,7 @@ private theorem local_call [Host] {m0 : MachineData} {k j o : Nat} {st : Machine
       Match (checkEnv m0 st.data [] (Host.addrOf (k + j + ds.length)).toBitVec) T mc →
       CheckKeep m0 [o] st.data st'.data → Saved mc st'.data → SlotAt m0 st'.data o v →
       (reg st'.data .rbp = x.c0.toBitVec ∧ reg st'.data .r13 = x.c1.toBitVec) →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨hm, hw, hr⟩ := hshape
   refine check_call hst hb hS hplace hpc hexec hm hw (frame_only_wf hst hb.fr.kept) (check_match hb)
     hspec ho (fun _ hm ↦ arg_loc hm (hr (.rdi, loc o) (by simp))) hpre
@@ -123,7 +123,7 @@ theorem check_run (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b37Offset))
     (hI : CheckInput a inst first claim iw x m0 st.data) :
-    Eventually (Host.step) (fun d ↦ d.pc = Host.addrOf (k + b36Offset) ∧ Body m0 d.data ∧
+    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b36Offset) ∧ Body m0 d.data ∧
       OkAl d.data (x.check inst first claim iw == x.value) ∧
       TStateAt d.data.dmem (tA m0) a x.state ∧ KeccakOutAt d.data.dmem (oA m0) x.pt x.sl) st := by
   let m := mleInst x inst claim

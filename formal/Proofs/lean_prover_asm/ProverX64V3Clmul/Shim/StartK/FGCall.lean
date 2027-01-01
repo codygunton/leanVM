@@ -91,7 +91,7 @@ theorem plain_call (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
       (∀ a, c.Held a → ¬ InFrame c a → ¬ T a → ¬ InLim (A.envAt c.k g s.data) lim a →
         d2.dmem.get? a = s.data.dmem.get? a) →
       Qc σ s1.data d2 → P' (gC σs res resM (A.envAt c.k g s.data) d2) d2) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c B P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2) s1 := by
   obtain ⟨hb1, hk1, hsame⟩ := leaf_base h h.got hrs hA hm hw hlim hb
   have hb1c := hb1
@@ -165,7 +165,7 @@ theorem call_stepT (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
       (RtNow c.rc σ' s2.data.dmem → SameThreads c.σ₀ σ' → (TodoOk c.rc σ todo s1.data.dmem s1.data.dmem →
           TodoOk c.rc σ' todo s1.data.dmem s2.data.dmem) → KeptRel (rtRel c.σ₀.own) c.m0.dmem s2.data.dmem →
         P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2.data)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c B P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2) s1 := by
   refine At2.call hA hm hpc hspec hPc hi (Rc := Rc c σ G s1.data) hok fun s2 hq ↦ ?_
   obtain ⟨σ', W, hpost, hW, hown, hlive, hP'⟩ := hQ s2 hq
@@ -251,7 +251,7 @@ theorem plain_callT (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
       (∀ a, c.Held a → ¬ InFrame c a → ¬ T a → ¬ InLim (A.envAt c.k g s.data) lim a →
         d2.dmem.get? a = s.data.dmem.get? a) →
       Qc σ s1.data d2 → P' (gC σs res resM (A.envAt c.k g s.data) d2) d2) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c B P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2) s1 := by
   obtain ⟨hb1, hk1, hsame⟩ := leaf_base h h.got hrs hA hm hw hlim hb
   have hb1c := hb1

@@ -103,7 +103,7 @@ private theorem col_scale [Host] (hp : Placed code k) (h : In m0 ba b v) {i : Na
     (hax : reg st.data .rax = BitVec.ofNat 64 (3 * (v.cs[i]'ha.ilt).column))
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b16Offset) → A16 m0 ba b v i pl st'.data →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   let j := (ws v (xpt m0) i).size
   have hf := ha.outer.base.fr
   have wf := h.wf0 hf (ret := 0)
@@ -165,10 +165,10 @@ theorem col_head [Host] (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st : 
     (hpc : st.pc = Host.addrOf (k + b11Offset)) (ha : Mid m0 ba b v i i st.data)
     {R : MachineState → Prop}
     (hskip : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b10Offset) →
-      Mid m0 ba b v i (i + 1) st'.data → Eventually (Host.step) R st')
+      Mid m0 ba b v i (i + 1) st'.data → Eventually (step1 Host.exe) R st')
     (hcol : ∀ st' : MachineState, ∀ pl, st'.pc = Host.addrOf (k + b16Offset) →
-      A16 m0 ba b v i pl st'.data → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      A16 m0 ba b v i pl st'.data → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hf := ha.outer.base.fr
   have hcl := h.claimAt hf ha.ilt
   let col := v.cs[i]'ha.ilt |>.column

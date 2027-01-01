@@ -241,7 +241,7 @@ theorem put_frees (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S) {
     (w968 : WordAt st.data.dmem (c.slot 968) 8 cap)
     (w448 : WordAt st.data.dmem (c.slot 448) 8 pw.toNat)
     (w48 : WordAt st.data.dmem (c.slot 48) 8 cb.toNat) :
-    Eventually (Host.step) (fun st' ↦ ErrOut c k s0 L m0 ft st' ∨ FailStop c.Wide st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ErrOut c k s0 L m0 ft st' ∨ FailStop c.Wide st') st := by
   have hnw := hon.frame_noWrap
   have hfS : "free" ∈ runtimeSyms := by simp [runtimeSyms]
   have hn4 := hn.2
@@ -408,11 +408,11 @@ theorem put_body (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     (hgo : ∀ (st' : MachineState) (s' : LS),
       (st'.pc = Host.addrOf (k + 6411) ∧ i + 1 < n ∨ st'.pc = Host.addrOf (k + 6538) ∧ i + 1 = n) →
       PutAt c s0 L m0 md sP base n ws fills (i + 1) cb pw pv cap s' st'.data →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (herr : ∀ (st' : MachineState) (f : Fault), E5.placedWrite base ws sP.mem n = .error f →
-      ErrOut c k s0 L m0 (SegWalk.faultTag f) st' → Eventually (Host.step) R st')
-    (hF : ∀ f, E5.placedWrite base ws sP.mem n = .error f → F) (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      ErrOut c k s0 L m0 (SegWalk.faultTag f) st' → Eventually (step1 Host.exe) R st')
+    (hF : ∀ f, E5.placedWrite base ws sP.mem n = .error f → F) (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hR := h.run
   have hon := hR.on
   have H := hon.held
@@ -520,7 +520,7 @@ theorem put_body (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
   have hput := fun i' hi' ↦ E2.put_cellG k hpl c hG hC hSp putP false putP_walks.toPutCore
     putP_walks.tail s s L st1.data st1.data hPS (base + i) v ha hrdx' hrdx' (fun _ ↦ hrbp') hv hv
     he0 he8 he16 i' hi'
-  have hP : Eventually (Host.step)
+  have hP : Eventually (step1 Host.exe)
       (E2.PutPostF c k false s L st1.data putP putP.eo putP.tE st1.data s (base + i) v) st1 := by
     rcases hX with ⟨hs1, hc⟩ | ⟨hs1, hc⟩
     · rw [hs1] at hpc1
@@ -649,7 +649,7 @@ theorem put_body (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     (E4.Deref.Modes.usedLe_eval hu2 hrdxB hu264 (by omega)).trans (decide_eq_false (by omega))
   have hbump : ∀ (up : Bool) (ip : Nat), st2.pc = Host.addrOf (k + ip) →
       walkOk [6411, 6538, 6532] ip (sBump n i) (bumpPOk up n i) = true →
-      Eventually (Host.step) R st2 := by
+      Eventually (step1 Host.exe) R st2 := by
     intro up ip hpcB hwk
     obtain ⟨lvB, hwB, hokB⟩ := walkOk_spec hwk
     have hokB' : ∀ lf ∈ lvB, bumpPOk up n i lf = true := fun lf hlf ↦
@@ -813,13 +813,13 @@ theorem put_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     {cap : Nat} {R : MachineState → Prop} {F : Prop}
     (hgo : ∀ (st' : MachineState) (s' : LS), st'.pc = Host.addrOf (k + 6538) →
       PutAt c s0 L m0 md sP base n ws fills n cb pw pv cap s' st'.data →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (herr : ∀ (st' : MachineState) (f : Fault), E5.placedWrite base ws sP.mem n = .error f →
-      ErrOut c k s0 L m0 (SegWalk.faultTag f) st' → Eventually (Host.step) R st')
-    (hF : ∀ f, E5.placedWrite base ws sP.mem n = .error f → F) (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (Host.step) R st') :
+      ErrOut c k s0 L m0 (SegWalk.faultTag f) st' → Eventually (step1 Host.exe) R st')
+    (hF : ∀ f, E5.placedWrite base ws sP.mem n = .error f → F) (hstop : ∀ st', FailStop (F ∧ c.Wide) st' → Eventually (step1 Host.exe) R st') :
     ∀ d i, n - i = d + 1 → ∀ {s : LS} {st : MachineState}, st.pc = Host.addrOf (k + 6411) →
       PutAt c s0 L m0 md sP base n ws fills i cb pw pv cap s st.data →
-      Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st := by
   intro d
   induction d with
   | zero =>

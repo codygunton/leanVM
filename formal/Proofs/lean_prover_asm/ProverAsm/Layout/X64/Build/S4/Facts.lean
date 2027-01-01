@@ -174,7 +174,7 @@ theorem SG.free (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuild
     (hyl : ∀ q, InRange y.1 y.2 q → LooseF σ0 T sc fr' m0 q) (hsub : ∀ b ∈ fr', b ∈ a.taken) (hfr : ∀ b ∈ fr, b ∈ fr')
     (hy0 : y ∈ σ0.live → y ∉ sc.blocks T → y ∈ fr')
     (hline : ∀ i < T, y ≠ lineBlock (l i)) (hne : y ∉ blocksE g ba bP) :
-    Eventually (Host.step) (fun st2 ↦ ∃ g', AtT cd m0 B (fun g' d ↦ ∃ σ2, SG cold Q rt S σ0 T pool wp cell sc a cd
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT cd m0 B (fun g' d ↦ ∃ σ2, SG cold Q rt S σ0 T pool wp cell sc a cd
         tb m0
         t
         fr' wins bP l ba σ2 g' d ∧

@@ -111,7 +111,7 @@ theorem clmul_step (hc : ClmulSpec Sc) (hpre : FromIterPre rt S σ0 x s ps n m0)
         Hp σ0 m0 (gC σ res [] (A.envAt k g st.data) d) a ∨ Out σ0 S m0 a ∨ Unm m0 a)
     (hP : ∀ st2 : MachineState, ClmulPost Sc st1.data st2.data → HoleKept st1.data st2.data →
       P' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 => At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) B P' (gC σ res [] (A.envAt k g st.data) st2.data) st2 (rtRel σ0.own)) st1 := by
   have hS : 96 ≤ S := by omega
   have hB := hpre.base

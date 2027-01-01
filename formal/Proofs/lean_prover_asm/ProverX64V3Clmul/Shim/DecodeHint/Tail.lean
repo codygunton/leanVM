@@ -403,7 +403,7 @@ theorem free_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
     {s : Nat} (hout : StatusRHintAt st'.data.dmem (reg m0 .rdi) (.error s)) {orc : List Bool}
     (hdec : ProverAsm.Model.Shim.Consumes
       (ProverAsm.Model.Shim.decodeHint (recOf (w m0)) names arms) orc (.error s)) :
-    Eventually (Host.step) (Done rt S σ0 names arms m0) st' := by
+    Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st' := by
   have hpf := pre_fpre hpre
   obtain ⟨hrsp, hret, hrt', hpost⟩ := tail_post hpre hS hA hH hreg hm hok hL hL' hrt
   have hrt0 := hpf.2.1

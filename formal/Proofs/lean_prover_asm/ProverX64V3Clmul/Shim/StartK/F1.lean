@@ -204,7 +204,7 @@ theorem tw_vw_leaf (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.
       (∀ j < rest.length, pcOf (rest.getD j []) < 2 ^ 64) →
       ((sv σs 68).eval (tw.envAt c.k g s.data)).toNat = runLen rest ∧
         ((sv σs 60).eval (tw.envAt c.k g s.data)).toNat = rest.length - runLen rest) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c vw4 (PVw4 c) (gC σs [] vwM (tw.envAt c.k g s.data) s2.data) s2) s1 := by
   obtain ⟨o, names, prog, m, lists, arms, rest, hlead, hF, hR, hne, h60, h62, h63, h64, h66, h65,
     hpre⟩ := hA.p
@@ -287,7 +287,7 @@ theorem tw_vw_leaf (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.
 /-- **The count's two ends** at `vec_with::<RHint>`: `tw_loop`'s continuation, from `vw4`'s. -/
 theorem tw_vw (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.rhintSym 8 40 c.rt c.S)
     {Q : MachineState → Prop} {x : BitVec 64}
-    (kVw4 : ∀ g s, AtS c vw4 (PVw4 c) g s → g 61 = x → Eventually (Host.step) Q s) :
+    (kVw4 : ∀ g s, AtS c vw4 (PVw4 c) g s → g 61 = x → Eventually (step1 Host.exe) Q s) :
     ∀ g s, AtS c tw (PTw c) g s → g 61 = x → ∀ s1 : MachineState,
       (Match (tw.envAt c.k g s.data) wTw.S1 s1.data ∧
         CondsOk (tw.envAt c.k g s.data) [(SBool.cmp .ult .W64 (.var 60) (.var 66), false),
@@ -300,7 +300,7 @@ theorem tw_vw (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.rhint
           ((SBool.cmp .eq .W64 (.load 6 0 8) (.var 62)).not, false)] ∧
         Stop.Ok (tw.envAt c.k g s.data) c.k s1
           (.call "_RINvCs4d0hOShpCcT_17leanvm_prover_pin8vec_withNtCsd8h9mZOP97a_3isa5RHintEB2_" 365)) →
-      Eventually (Host.step) Q s1 := by
+      Eventually (step1 Host.exe) Q s1 := by
   intro g s hA hx s1 hleaf
   have henv : (tw.envAt c.k g s.data).vars = g := rfl
   rcases hleaf with ⟨hm, hc, hpc⟩ | ⟨hm, hc, hpc⟩

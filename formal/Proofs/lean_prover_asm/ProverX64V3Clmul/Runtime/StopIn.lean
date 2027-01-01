@@ -35,7 +35,7 @@ instance [Kraken.Labels] : AllocEnds AtStop := ⟨fun h ↦ ProverX64V3Clmul.Shi
 stops in `Stp`. -/
 def ReserveStopFew [Host] (Stp : MachineState → Prop) (few : Nat → Prop) (sym : Label) (size align : Nat) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h m, ReservePreFor size align true rt S σ h m → h.cap.toNat ≤ (reg m .rsi).toNat + (reg m .rdx).toNat →
-    few ((reg m .rsi).toNat + (reg m .rdx).toNat) → Eventually (Host.step)
+    few ((reg m .rsi).toNat + (reg m .rdx).toNat) → Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ReservePostFor size align rt S σ h m st.data) ∨ Stp st) ⟨m, Kraken.label! sym⟩
 
 /-- **`ReserveStopFew`** for less than `2 ^ 52` elements. -/
@@ -44,7 +44,7 @@ def ReserveStopFor [Host] (Stp : MachineState → Prop) (sym : Label) (size alig
 
 /-- **`grow_one`'s copy `sym`**, for a list that `GrowFits`: it returns with its postcondition, or stops in `Stp`. -/
 def GrowOneStopFor [Host] (Stp : MachineState → Prop) (sym : Label) (size align : Nat) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h m, GrowOnePreFor size rt S σ h m → GrowFits size h → Eventually (Host.step)
+  ∀ σ h m, GrowOnePreFor size rt S σ h m → GrowFits size h → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ GrowOnePostFor size align rt S σ h m st.data) ∨ Stp st) ⟨m, Kraken.label! sym⟩
 
 end

@@ -37,7 +37,7 @@ theorem fill_dispatch [Host] {k : Nat} (hp : Placed Closure0Closure02.code k) {r
     (happ : ∀ p, FillR y p → ¬ y.Out p)
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (fillJob y vt) cell σ lines 0 m slot priv stop stk mem) (FillJ y) (fun _ ↦ FillR y)
       (fillW y)) :
-    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (fillJob y vt) 0 (fillEff fieldMul y) (LateFree σ wp T tbs) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by
   have h0 := fill_confined fieldMul (cell := cell) hinv.ok fun i hi ↦ ⟨(hcell i hi).1, fun h ↦ (hcell i hi).2 (.inl h)⟩

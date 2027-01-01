@@ -31,7 +31,7 @@ variable [Host] (k : Nat) (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb : Bit
 /-- **`format_inner`'s call** (`name_call` proves it): it returns to `138` with the name, `n` bytes at `q`, none of them zero, a `String` at `224`
 of the frame whose block the turn holds, and leaves the frame's number, the callee-saved registers and the kept statics. -/
 def NameCall : Prop :=
-  ∀ i σ1 tbs R st, AtFormat k rt Sc σ c P tb off T m p wp i σ1 tbs R st → Eventually (Host.step) (fun st' ↦ E st' ∨
+  ∀ i σ1 tbs R st, AtFormat k rt Sc σ c P tb off T m p wp i σ1 tbs R st → Eventually (step1 Host.exe) (fun st' ↦ E st' ∨
     (st'.pc = Host.addrOf (k + 138) ∧ rspOf st'.data = fb m + 8#64 ∧ reg st'.data .r13 = BitVec.ofNat 64 i ∧
       reg st'.data .r14 = fb m + BitVec.ofNat 64 248 ∧ WordAt st'.data.dmem (fb m + BitVec.ofNat 64 48) 8 i ∧
       StdVals 0 tb st'.data.dmem ∧ ∃ σ2 R' q cap n, VecAt st'.data.dmem (fb m + BitVec.ofNat 64 224) q cap n ∧ n + 1 < 2 ^ 63 ∧
@@ -91,7 +91,7 @@ theorem from_id (H : FirstHalf k rt Sc σ c P tb off T m p wp E) (h : ClosurePre
     (h14 : reg st.data .r14 = fb m + BitVec.ofNat 64 248) (hv : reg st.data .r8 = BitVec.ofNat 64 spawnDefaultStack)
     (hmin : WordAt st.data.dmem (addrOf spawnMinLabel) 8 (spawnDefaultStack + 1))
     (a : NameAt rt Sc σ c P tb off T m p wp i σ1 tbs [(q, cap)] R (nameWords i cap q n) D st.data) :
-    Eventually (Host.step) (fun st' ↦ E st' ∨ Prepared k rt Sc σ c P tb off T m p wp i tbs st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ Prepared k rt Sc σ c P tb off T m p wp i tbs st') st := by
   refine Eventually.bind (draw_id H.placed H.ids H.stack h hs nameWords_os hpc hr h14 hv (by decide) hmin a) fun st1 h1 ↦ ?_
   rcases h1 with h1 | a1
   · exact .done _ (.inl h1)
@@ -108,7 +108,7 @@ theorem from_id (H : FirstHalf k rt Sc σ c P tb off T m p wp E) (h : ClosurePre
 theorem turn_first (H : FirstHalf k rt Sc σ c P tb off T m p wp E) (h : ClosurePre rt Sc σ c P T m)
     (hs : SpawnReady Sc σ c P tb m) (hi1 : i + 1 < 2 ^ 64) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 126))
     (hi : SpawnInv rt Sc σ c P tb off T m p wp i σ1 tbs st.data) :
-    Eventually (Host.step) (fun st' ↦ E st' ∨ Prepared k rt Sc σ c P tb off T m p wp i tbs st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ Prepared k rt Sc σ c P tb off T m p wp i tbs st') st := by
   refine Eventually.bind (to_format H.placed h hs (by omega) hpc hi) fun st1 a1 ↦ ?_
   refine Eventually.bind (H.name i σ1 tbs _ st1 a1) fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨hpc2, hr2, h132, h142, h48, hv2, σ2, R2, q, cap, n, hvec, hn63, hnz, hi2⟩

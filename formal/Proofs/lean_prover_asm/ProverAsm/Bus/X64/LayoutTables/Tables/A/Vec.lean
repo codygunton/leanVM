@@ -163,7 +163,7 @@ abbrev rH1 : ARecs := { rCb with ws := hintWs }
 theorem aH1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 aH1 (fun g d => AFacts rt σ0 m0 rH1 [] g d ∧ True) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtT k S σ0 m0 aM1 (fun g d => AMal rt σ0 m0 rH1 [] 104 3288 g d ∧ True) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine walkA hp hpre hS hA vec_hH1 vec_hdH1 vec_hlH1 (ws := hintW) (fun w hw => .inr (.inr (hint_known hA vec_hH1
@@ -182,7 +182,7 @@ theorem aH1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 region 53 of `aB1`. -/
 theorem aM1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 aM1 (fun g d => AMal rt σ0 m0 rH1 [] 104 3288 g d ∧ True) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 aB1
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 aB1
       (fun g d => AFacts rt σ0 m0 rH1 [(g 104, 3288)] g d ∧ (g 104).toNat % 8 = 0) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wAM1 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_,
@@ -211,7 +211,7 @@ omit [TakesAlloc Stp] in
 theorem aB1_step (hp : Placed code k) (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 aB1 (fun g d => AFacts rt σ0 m0 rH1 [(g 104, 3288)] g d ∧ (g 104).toNat % 8 = 0) g st) :
-    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 aH2
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 aH2
       (fun g' d => AFacts rt σ0 m0 { rCb with ws := [] ++ hintWs } [(g 104, 3288)] g' d ∧
         g' 104 = g 104 ∧ (g' 104).toNat % 8 = 0) g' st') st := by
   have hS : 2064 ≤ S := by unfold columnsHintStack at hSh; omega
@@ -246,7 +246,7 @@ theorem aH2_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
     {st : MachineState}
     (hA : AtT k S σ0 m0 aH2 (fun g' d => AFacts rt σ0 m0 { rCb with ws := [] ++ hintWs } [(g 104, 3288)] g' d ∧
         (g' 104).toNat % 8 = 0) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 (aN 0)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (aN 0)
       (fun g' d => AFacts rt σ0 m0 rN0 [] g' d ∧ True) g' st') st := by
   refine walkA hp hpre hS hA vec_hH2 (by decide +kernel) (by decide +kernel) (ws := hintW)
     (fun w hw => .inr (.inr (hint_known hA vec_hH2 (fun q hq => by simp [hintWs] at hq ⊢; simpa using hq) w hw)))

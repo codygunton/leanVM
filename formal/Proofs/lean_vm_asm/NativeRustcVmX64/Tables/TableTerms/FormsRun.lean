@@ -122,8 +122,8 @@ theorem eval_forms (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       ((forms.getD i #[]).getD 0 #[] |>.evaluate xs)
       ((forms.getD i #[]).getD 1 #[] |>.evaluate xs)
       ((forms.getD i #[]).getD 2 #[] |>.evaluate xs) d' →
-      Eventually (Host.step) Q ⟨d', Host.addrOf (k + b7Offset)⟩) :
-    Eventually (Host.step) Q ⟨d, Host.addrOf (k + b4Offset)⟩ := by
+      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b7Offset)⟩) :
+    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b4Offset)⟩ := by
   have hi' : i < forms.size := by rw [forms_size h]; exact hi
   have hxs : xs.size = (tb i).width := NativeRustcVm.Sumcheck.readScalars_size H.rs
   have getForm : ∀ {data : MachineData} {o : Nat}, Bd m0 272 N slots (outs m0) o data →

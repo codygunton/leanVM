@@ -216,8 +216,8 @@ theorem LoopP.St.item_blk [ObPin] {bl : List Region} {σ : RtState} {tb : Option
 
 /-- **The item** (`2848`): the probe next if its key is the segment's own (`kP`), else its `Vec`'s free (`kM`). -/
 theorem LoopP.Item.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c) (hP : P.Ok d0)
-    (h : P.Item d0 v G j0 x st) (kP : ∀ st', P.Probe d0 v G j0 x st' → Eventually (Host.step) R st')
-    (kM : ∀ st', P.Moved d0 v G j0 x st' → Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+    (h : P.Item d0 v G j0 x st) (kP : ∀ st', P.Probe d0 v G j0 x st' → Eventually (step1 Host.exe) R st')
+    (kM : ∀ st', P.Moved d0 v G j0 x st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨bl, σ, tb, hS, hsame, hW, h88⟩ := id h.at'
   obtain ⟨it, mctrl, m, hm64, F⟩ := hS.facts hL
   have hsc := h.scan
@@ -295,7 +295,7 @@ theorem LoopP.Item.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK :
   -- an item that is not the segment's own
   have skip : ∀ {S : SState} {st' : MachineState}, ItemW S → Match E S st'.data →
       st'.pc = Host.addrOf (P.c.k + 2968) → ¬ ownOf P.seg (P.T.key x) = true →
-      Eventually (Host.step) R st' := fun {S st'} hS hm hpc ho ↦ by
+      Eventually (step1 Host.exe) R st' := fun {S st'} hS hm hpc ho ↦ by
     obtain ⟨⟨bl', σ', tb', h1, h2, h3, h4⟩, h5, h6⟩ := leaf hm hS hpc
     have e : P.mem (v + 1) = P.mem v := by
       unfold LoopP.mem
@@ -304,7 +304,7 @@ theorem LoopP.Item.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK :
   -- one that is
   have own : ∀ {S : SState} {st' : MachineState}, ItemO S → Match E S st'.data →
       st'.pc = Host.addrOf (P.c.k + 2882) → ownOf P.seg (P.T.key x) = true →
-      Eventually (Host.step) R st' := fun {S st'} hS hm hpc ho ↦ by
+      Eventually (step1 Host.exe) R st' := fun {S st'} hS hm hpc ho ↦ by
     obtain ⟨hSw, hr, hv0, h656⟩ := hS
     obtain ⟨h1, h2, h3⟩ := leaf hm hSw hpc
     simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true] at hr
@@ -395,8 +395,8 @@ theorem LoopP.Item.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK :
 /-- **The item's `Vec` freed** (`2968` to `2822`): the head, one more item done. -/
 theorem LoopP.Moved.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
     (hfree : FreeSpec P.c.rt (P.c.S + walkFrame)) (hP : P.Ok d0) (h : P.Moved d0 v G j0 x st)
-    (kH : ∀ st', P.Head d0 (v + 1) G j0 st' → Eventually (Host.step) R st') : Eventually
-        (Host.step) R st := by
+    (kH : ∀ st', P.Head d0 (v + 1) G j0 st' → Eventually (step1 Host.exe) R st') : Eventually
+        (step1 Host.exe) R st := by
   obtain ⟨bl, σ, tb, hS, hsame, hW, h88⟩ := id h.at'
   obtain ⟨it, mctrl, m, hm64, F⟩ := hS.facts hL
   have hsc := h.scan

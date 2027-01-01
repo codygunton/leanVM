@@ -61,7 +61,7 @@ and the tasks (each unless its capacity is `0`; the `XOR` table's code, `setDrop
 (`AtSDropped`): `tab_drop_at` for the `SET` table, at the loop's start `m0` and for the lines `l`. -/
 theorem append_sdrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S)
     {m0 : MachineData} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hs : AtSCleared K0 rt S C m m0 l st) :
-    Eventually (Host.step) (AtSDropped K0 rt S C m m0 l) st := by
+    Eventually (step1 Host.exe) (AtSDropped K0 rt S C m m0 l) st := by
   obtain ⟨σT, dT, σL, hv, σ, hc, cp, dp, dJ, md, d311, hE, r, hk, hm, hx⟩ := hs
   have e43 : K0 + b381Offset + setFC.iEnd = K0 + b387Offset + 2 := by
     have : b381Offset + setFC.iEnd = b387Offset + 2 := by decide
@@ -85,7 +85,7 @@ theorem SInline.next (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
     (hE : SLoopEndAt rt S C m σT dT m0 σL hv l) {T : Nat} {σ : RtState} {st : MachineState}
     (hs : SInline K0 rt S m (setKr C m) (tblCtx C .set σT dT) T σ st)
     (hfr : 2 ≤ C.T → LockFree C m0.dmem ∧ EntryClosed C m0.dmem ∧ ResultFree C m0.dmem) :
-    Eventually (Host.step) (fun st' ↦ ∃ σF, NextAt .set .deref (K0 + b391Offset) rt S C m σF l st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σF, NextAt .set .deref (K0 + b391Offset) rt S C m σF l st') st :=
   (hs.clear hcode h.toAppendCallPre hE).bind fun _ h1 ↦ (append_sdrop hcode h hfree h1).mono fun _ h2 ↦
     AtTDroppedAt.next h h2 (fun _ hq ↦ hq) (by decide) hfr
 
@@ -96,7 +96,7 @@ test (`SPool`, an end cut), with two threads or more `PoolWayNew` at the job's r
 theorem set_end_drop {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S)
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (hfree : FreeSpec rt S) (h : AppendCallSite rt S Sw Sd C m)
     {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL l st) :
-    Eventually (Host.step) (fun st' ↦ AtSDropped K0 rt S C m m0 l st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtSDropped K0 rt S C m m0 l st' ∨
       (∃ σT d0 σ, SPool K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st' ∧
         (2 ≤ C.T → PoolWayNew rt C m σ l st'.data.dmem)) ∨ Stp st') st := by
   refine (set_end_clear (Stp := Stp) hcode hmal hres h hE).bind fun st1 h1 ↦ ?_

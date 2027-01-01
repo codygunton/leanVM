@@ -86,7 +86,7 @@ theorem a_mal (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (h : FlushesArith
     (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
     (hpad : ∀ d2, padF (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) = padF g)
     {Q : (Nat → BitVec 64) → Prop} (hP : ∀ d2, P g → Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 => ∃ g', AtA k S σ0 m0 B (fun g' d => HMal rt σ0 m0 688 Q r (padF g') j sz g' d) g' st2) st1 := by
   have hC := ctx h (by omega)
   have hstd := (std_cut h hC hA hAs).regsOk

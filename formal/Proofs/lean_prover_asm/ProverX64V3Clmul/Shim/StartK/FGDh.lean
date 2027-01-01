@@ -183,8 +183,8 @@ theorem dhErr_fields {g : Nat → BitVec 64} {s : MachineState}
 /-- **`decode_hint`'s failure**: the list dropped (`drop_glue::<Vec<RHint>>`), then `errMap`. -/
 theorem dhErr_step (h : SHyp c) (hp : Placed code c.k) (hdrop : RHintVecDropSpec c.rt c.S)
     {Q : MachineState → Prop}
-    (kMap : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c dhErr (PDhErr c) g s → Eventually (Host.step) Q s := by
+    (kMap : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c dhErr (PDhErr c) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   obtain ⟨o, sv, acc, hlead, h29, hlt, hb, htab, h76, h75, hbody⟩ := hA.p
   have hrs : dhErr.rs.take 6 = baseRs := rfl

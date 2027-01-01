@@ -147,8 +147,8 @@ or to 182 with the first `4 ⌊T/4⌋`. -/
 theorem zero4_loop (hp : Placed code k) {sl : BitVec 64} {T : Nat} {d0 : DataMem} {vbp v12 : BitVec 64}
     (g : ZGeo m0 sl T d0) {R : MachineState → Prop}
     (exit : ∀ i st n, (i = 193 ∧ n = T ∨ i = 182 ∧ n = 4 * (T / 4)) → ZOut i k m0 sl T d0 vbp v12 n st →
-      Eventually (Host.step) R st) :
-    ∀ n j, 4 * (T / 4) - 4 * j = n → ∀ st, Z4 k m0 sl T d0 vbp v12 j st → Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st) :
+    ∀ n j, 4 * (T / 4) - 4 * j = n → ∀ st, Z4 k m0 sl T d0 vbp v12 j st → Eventually (step1 Host.exe) R st := by
   have hT := g.T57
   intro n
   induction n using Nat.strong_induction_on with
@@ -278,8 +278,8 @@ structure Z1 (k : Nat) (m0 : MachineData) (sl : BitVec 64) (T : Nat) (d0 : DataM
 /-- **The one-at-a-time loop** runs to directive 193 with every tag clear. -/
 theorem zero1_loop (hp : Placed code k) {sl : BitVec 64} {T : Nat} {d0 : DataMem} {vbp v12 : BitVec 64}
     (g : ZGeo m0 sl T d0) {R : MachineState → Prop}
-    (exit : ∀ st, ZOut 193 k m0 sl T d0 vbp v12 T st → Eventually (Host.step) R st) :
-    ∀ n i, T % 4 - i = n → ∀ st, Z1 k m0 sl T d0 vbp v12 i st → Eventually (Host.step) R st := by
+    (exit : ∀ st, ZOut 193 k m0 sl T d0 vbp v12 T st → Eventually (step1 Host.exe) R st) :
+    ∀ n i, T % 4 - i = n → ∀ st, Z1 k m0 sl T d0 vbp v12 i st → Eventually (step1 Host.exe) R st := by
   have hT := g.T57
   intro n
   induction n using Nat.strong_induction_on with

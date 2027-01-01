@@ -253,7 +253,7 @@ theorem back_seg_fault_fact [CallShape] {L : Prop} {Block : Type} {e : ExecError
     (hseg : SegRunInAnd (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
         CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl ∧ TightAt R plan x.prog s.2.1.streams m1) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       OnceFactPost ((onceVocab tb cell off σs ms w0).whole.topoIf tp) TopologySet (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program true
         m st'.data) ∨ Stp st' ∨ (¬ L ∧ LostAt k e m st')) st := by
   obtain ⟨d0, pb, bl1, hd0, -, ⟨hk, hvk, g, P, st0, B0, F, rest, n1, n2, n3, hA, hm, hd, hrt, hb, rfl, hB, hN, hrest⟩, ⟨hpc, hret⟩, hpre, hsh⟩ := hc
@@ -328,7 +328,7 @@ theorem back_seg_fault_tight_from [CallShape] {L : Prop} {Block : Type} {e : Exe
     (hseg : SegRunInAnd (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
         CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl ∧ TightAt R plan x.prog s.2.1.streams m1) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost ((onceVocab tb cell off σs ms w0).whole.topoIf tp) (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program true
         m st'.data) ∨ Stp st' ∨ (¬ L ∧ LostAt k e m st')) st :=
   (back_seg_fault_fact (tp := tp) hpl h hsp hv hO hP hC hf hout htop hT h2 hlv hlb b1 hc hfree hfs hSf hkr hkm hseg).mono fun _ ↦ Or.imp_left fun ⟨a1, a2, a3⟩ ↦ ⟨a1, a2, a3.post⟩
@@ -353,7 +353,7 @@ theorem back_seg_fault_tight [CallShape] {L : Prop} {Block : Type} {e : ExecErro
     (hseg : SegRunInAnd (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
         CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl ∧ TightAt R plan x.prog s.2.1.streams m1) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program true
         m st'.data) ∨ Stp st' ∨ (¬ L ∧ LostAt k e m st')) st :=
   back_seg_fault_tight_from (tp := false) hpl h hsp hv hO hP hC hf hout htop nofun h2 hlv hlb b1 hc hfree hfs hSf hkr hkm hseg
@@ -378,7 +378,7 @@ theorem back_seg_fault [CallShape] {L : Prop} {Block : Type} {e : ExecError} {m1
     (hseg : SegRunInAnd (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
         CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program true
         m st'.data) ∨ Stp st' ∨ (¬ L ∧ LostAt k e m st')) st :=
   back_seg_fault_tight hpl h hsp hv hO hP hC hf hout htop h2 hlv hlb b1 hc hfree hfs hSf hkr hkm
@@ -400,7 +400,7 @@ theorem back_walk_fault_fact [CallShape] {L : Prop} {Dw : (BitVec 64 → Prop) �
     (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km) (hwalk : ∀ R, WalkMemInFew (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp R rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       OnceFactPost ((onceVocab tb cell off σs ms w0).whole.topoIf tp) TopologySet (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program false
         m st'.data) ∨ Stp st' ∨ (¬ L ∧ LostAt k e m st')) st := by
   obtain ⟨d0, pb, bl1, hd0, -, ⟨hk, hvk, g, P, st0, B0, F, rest, n1, n2, n3, hA, hm, hd, hrt, hb, rfl, hB, hN, hrest⟩, ⟨hpc, hret⟩, -, hpre, hti⟩ := hc
@@ -469,7 +469,7 @@ theorem back_walk_fault_from [CallShape] {L : Prop} {Dw : (BitVec 64 → Prop) �
     (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km) (hwalk : ∀ R, WalkMemInFew (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp R rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost ((onceVocab tb cell off σs ms w0).whole.topoIf tp) (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program false
         m st'.data) ∨ Stp st' ∨ (¬ L ∧ LostAt k e m st')) st :=
   (back_walk_fault_fact (tp := tp) hpl h hsp hv hO hP hC hf hout htop hT h2 hlv hlb b1 hc hfree hfs hSf hkr hkm hwalk).mono fun _ ↦ Or.imp_left fun ⟨a1, a2, a3⟩ ↦ ⟨a1, a2, a3.post⟩
@@ -492,7 +492,7 @@ theorem back_walk_fault [CallShape] {L : Prop} {Dw : (BitVec 64 → Prop) → Li
     (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km) (hwalk : ∀ R, WalkMemInFew (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp R rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program false
         m st'.data) ∨ Stp st' ∨ (¬ L ∧ LostAt k e m st')) st :=
   back_walk_fault_from (tp := false) hpl h hsp hv hO hP hC hf hout htop hT h2 hlv hlb b1 hc hfree hfs hSf hkr hkm hwalk
@@ -520,7 +520,7 @@ theorem once_known_fault_fact [CallShape] {Ln : Prop} {Block : Type} {n St Sp Sd
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
         CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl ∧ TightAt R plan x.prog s.2.1.streams m1) (hwalk : ∀ R, WalkMemInFew (fun d a b ↦ Ln → WalkMem.LanesOnErr d a b) Stp R rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       OnceFactPost ((onceVocab tb cell off σs ms w0).whole.topoIf tp) (TopologyIfFrame program) (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program seg
         m st.data) ∨ Stp st ∨ (¬ Ln ∧ LostAt k e m st)) ⟨m, Host.addrOf k⟩ := by
   rcases hf with ⟨m1, hf⟩ | ⟨hl, rfl⟩
@@ -574,7 +574,7 @@ theorem once_known_fault_tight_from [CallShape] {Ln : Prop} {Block : Type} {n St
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
         CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl ∧ TightAt R plan x.prog s.2.1.streams m1) (hwalk : ∀ R, WalkMemInFew (fun d a b ↦ Ln → WalkMem.LanesOnErr d a b) Stp R rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ExecuteOncePost ((onceVocab tb cell off σs ms w0).whole.topoIf tp) (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program seg
         m st.data) ∨ Stp st ∨ (¬ Ln ∧ LostAt k e m st)) ⟨m, Host.addrOf k⟩ :=
   (once_known_fault_fact (tp := tp) hpl h hsp hv hf hO hCl hC hLab hP hlive hvec hal hset hcs hst hD hX hXO hI hfmt hnew hshort htls L hte henv hvi hfree hfs hSf hkr hkm hseg hwalk).mono fun _ ↦ Or.imp_left fun ⟨a1, a2, a3⟩ ↦ ⟨a1, a2, a3.post⟩
@@ -603,7 +603,7 @@ theorem once_known_fault_tight_uninit [CallShape] {Ln : Prop} {Block : Type} {n 
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
         CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl ∧ TightAt R plan x.prog s.2.1.streams m1) (hwalk : ∀ R, WalkMemInFew (fun d a b ↦ Ln → WalkMem.LanesOnErr d a b) Stp R rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program seg
         m st.data) ∨ Stp st ∨ (¬ Ln ∧ LostAt k e m st)) ⟨m, Host.addrOf k⟩ :=
   once_known_fault_tight_from (tp := false) hpl h hsp hv hf hO hCl hC hLab hP hlive hvec hal (.of_stops hset) hcs hst hD hX hXO hI hfmt hnew hshort htls L hte henv hvi hfree hfs hSf hkr hkm hseg hwalk
@@ -631,7 +631,7 @@ theorem once_known_fault_tight [CallShape] {Ln : Prop} {Block : Type} {n St Sp S
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
         CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl ∧ TightAt R plan x.prog s.2.1.streams m1) (hwalk : ∀ R, WalkMemInFew (fun d a b ↦ Ln → WalkMem.LanesOnErr d a b) Stp R rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program seg
         m st.data) ∨ Stp st ∨ (¬ Ln ∧ LostAt k e m st)) ⟨m, Host.addrOf k⟩ :=
   once_known_fault_tight_uninit hpl h hsp hv hf hO hCl hC hLab hP hlive hvec hset.alloc (fun _ ↦ hset) hcs hst hD hX hXO hI hfmt hnew hshort htls L hte henv hvi hfree hfs hSf hkr hkm hseg hwalk
@@ -660,7 +660,7 @@ theorem once_known_fault [CallShape] {Ln : Prop} {Block : Type} {n St Sp Sd : Na
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
         CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m (· ∈ onceBuf m)) S T r t m1 R bl) (hwalk : ∀ R, WalkMemInAnd (fun d a b ↦ Ln → WalkMem.LanesOnErr d a b) Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program seg
         m st.data) ∨ Stp st ∨ (¬ Ln ∧ LostAt k e m st)) ⟨m, Host.addrOf k⟩ :=
   once_known_fault_tight hpl h hsp hv hf hO hCl hC hLab hP hlive hvec hset hcs hst hD hX hXO hI hfmt hnew (fun Sh ↦ .of_alloc (hnew Sh) hal) htls L hte henv hvi hfree hfs hSf hkr hkm

@@ -38,7 +38,7 @@ theorem published_of_cold [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.
     {t : Option ProverX64V3Clmul.Hints.GPowHdr} (P : ColdPremises b x R M tb cell off Sw cd t)
     (hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : LeanVM.Semantics.Execution x.prog} (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (Host.step) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨_, _, _, _, _, E⟩ := P.secs
   exact prove_published_of_execute P.list P.more P.prove P.execution P.link E P.exec P.objects P.tables P.runtime P.df P.getenv hrk P.stack P.worker P.legal P.kept
     P.valid P.rate hex
@@ -50,7 +50,7 @@ theorem cold_run {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw cd, ColdPremises b 
       (ProverAsm.Witness.PlaceCells.startOf ProverAsm.Witness.Place.All.cellsAt scratchDtpoffLabel) Sw cd none ∧
     (RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tbP)) tbP →
       ∃ (ex : LeanVM.Semantics.Execution wInput.prog) (hex : Exec.execute wInput.prog wInput.input wInput.adv = .ok ex),
-        ∀ {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)), Eventually (Host.step) (PublishedEnd C₀ b tbP (tbP + addrOf workerIdDtpoffLabel)
+        ∀ {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)), Eventually (step1 Host.exe) (PublishedEnd C₀ b tbP (tbP + addrOf workerIdDtpoffLabel)
           (ProverAsm.Witness.PlaceCells.startOf ProverAsm.Witness.Place.All.cellsAt scratchDtpoffLabel) cd (b.rt.budget + 5896) (callMem tbP M none) wInput
           (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩) := by
   obtain ⟨b, R, M, Sw, cd, P, -, -⟩ := cold_premises hs

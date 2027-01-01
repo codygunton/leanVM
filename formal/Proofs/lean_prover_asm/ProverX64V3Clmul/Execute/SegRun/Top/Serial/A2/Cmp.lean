@@ -59,8 +59,8 @@ theorem free_nil : σFree a2Fx [] = true := rfl
 /-- **A block of the function's at ghost 269 freed** (1541 to 1545). -/
 theorem d184_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) {B : Region}
     (hA : X.At d184 [B] (fun g _ ↦ g 269 = B.1) g st)
-    (kP : ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (kP : ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hA' := At2.withRet hA free_D184 1545
   obtain ⟨-, -, -, h269⟩ := hA.p
   refine At2.walkRet hX.placed hA free_D184 wD184 1545 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -72,8 +72,8 @@ theorem d184_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) {B :
 /-- **The starts differ** (1653 to 1545). -/
 theorem dc_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (hN : X.g0 224 = BitVec.ofNat 64 N) (h0 : 0 < N)
     (h60 : N < 2 ^ 60) (hA : X.At dc [(b1, 8 * N)] (fun g _ ↦ g 227 = b1) g st)
-    (kP : ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (kP : ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hgs, -, -, h227⟩ := hA.p
   have e : (SBool.not (.cmp .eq .W64 (.var 224) (.lit 0))).eval (dc.envAt X.c.k g st.data) = true := by
     show (!CmpOp.apply .eq .W64 (g 224) (BitVec.ofNat 64 0)) = true
@@ -108,7 +108,7 @@ theorem free_snd (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) {A B 
     (hpc : Stop.Ok (A.envAt X.c.k g st.data) X.c.k st1 (.call "free" B.i))
     (hok : callOk2 [] [] [] A B 13 T [(0, 0, 2400)] [] [] = true)
     (hcv : (A.dirty ++ [(0, 0, 2400)] ++ []).all (covered [] (exOf [] []) A B) = true) (h227 : g 227 = b1) :
-    Eventually (Host.step) (fun st2 ↦ ∃ g', X.At B [(b1, 8 * N)] (fun g _ ↦ g 227 = b1) g' st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', X.At B [(b1, 8 * N)] (fun g _ ↦ g 227 = b1) g' st2) st1 := by
   obtain ⟨-, -, ⟨σ, hS⟩, -⟩ := hA.p
   have hne : (b1, 8 * N) ≠ (b, 8 * m) := fun e ↦ by
     have := hS.nodup
@@ -128,9 +128,9 @@ theorem free_snd (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) {A B 
 /-- **After `bcmp`** (1354): to 1363 when the cursors are equal, else to 1653. -/
 theorem bc_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (hN : X.g0 224 = BitVec.ofNat 64 N) (h0 : 0 < N)
     (h60 : N < 2 ^ 60) (hA : X.At bc [(b, 8 * m), (b1, 8 * N)] (BcQ b b1 N v pw) g st)
-    (kS : (∀ i < N, v i = pw i) → ∀ g' st', X.At f2 [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st')
+    (kS : (∀ i < N, v i = pw i) → ∀ g' st', X.At f2 [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st')
     (kD : ¬ (∀ i < N, v i = pw i) → ∀ g' st', X.At dc [(b1, 8 * N)] (fun g _ ↦ g 227 = b1) g' st' →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨hgs, -, -, h243, h227, hiff⟩ := hA.p
   have eN : g 224 = BitVec.ofNat 64 N := (hgs 224 rfl).trans hN
   have hnz : ∀ r, (SBool.cmp .eq .W64 (.bin .and .W64 (.var 224) (.var 224)) (.lit 0)).eval
@@ -185,7 +185,7 @@ theorem cmp_bcmp (hX : X.Ok) (hbc : BcmpSpecDf (X.c.S + walkFrame)) (W : CmpW X 
     (hA : X.At cmp [(b, 8 * N), (b1, 8 * N)] (PdQ b b1 w N N v pw N fun _ ↦ True) g st) {st1 : MachineState}
     (hm : Match ((cmp.withRet 1354).envAt X.c.k g st.data) wCmp.S2 st1.data)
     (hpc : Stop.Ok ((cmp.withRet 1354).envAt X.c.k g st.data) X.c.k st1 (.call "bcmp" 1354)) :
-    Eventually (Host.step) (fun st2 ↦ ∃ g', X.At bc [(b, 8 * N), (b1, 8 * N)] (BcQ b b1 N v pw) g' st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', X.At bc [(b, 8 * N), (b1, 8 * N)] (BcQ b b1 N v pw) g' st2) st1 := by
   have hA' := At2.withRet hA free_Cmp 1354
   obtain ⟨hgs, -, -, hF, hK, -⟩ := hA.p
   -- `bcmp`'s arguments
@@ -229,9 +229,9 @@ theorem cmp_bcmp (hX : X.Ok) (hbc : BcmpSpecDf (X.c.S + walkFrame)) (W : CmpW X 
 theorem cmp_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (hbc : BcmpSpecDf (X.c.S + walkFrame))
     (W : CmpW X k f n f' n' N) (h60 : m < 2 ^ 60) (hnb : Snd b m nb)
     (hA : X.At cmp (nb ++ [(b1, 8 * N)]) (PdQ b b1 (pair32 f n) N m v pw m fun _ ↦ True) g st)
-    (kS : StEq f n f' n' N m v pw → ∀ g' st', X.At f2 [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st')
-    (kD : ¬ StEq f n f' n' N m v pw → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (kS : StEq f n f' n' N m v pw → ∀ g' st', X.At f2 [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st')
+    (kD : ¬ StEq f n f' n' N m v pw → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hgs, -, -, hF, hK, -⟩ := hA.p
   have eN : g 224 = BitVec.ofNat 64 N := (hgs 224 rfl).trans W.cnt
   have hlt := W.lt
@@ -271,7 +271,7 @@ theorem cmp_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (hbc 
     have hD : ¬ StEq f n f' n' N m v pw := fun h' ↦ h h'.1
     -- a leaf at 1653 without a second block
     have go0 : ∀ {st' : MachineState}, m = 0 → Match ((cmp.withRet 1653).envAt X.c.k g st.data) wCmp.S0 st'.data →
-        st'.pc = Host.addrOf (X.c.k + 1653) → Eventually (Host.step) R st' := fun h0 hm hpc ↦ by
+        st'.pc = Host.addrOf (X.c.k + 1653) → Eventually (step1 Host.exe) R st' := fun h0 hm hpc ↦ by
       have hnb' : nb = [] := hnb.elim (fun h ↦ h.2) fun h ↦ absurd h.1 (by omega)
       subst hnb'
       exact dc_walk hX hfree W.cnt W.pos hlt (Px.next0 (B := dc) (ws0 := []) (Q' := fun g _ ↦ g 227 = b1) hX hA' rfl rfl rfl
@@ -280,7 +280,7 @@ theorem cmp_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (hbc 
     -- the second block freed
     have go1 : ∀ {st1 : MachineState}, m ≠ 0 → Match ((cmp.withRet 1653).envAt X.c.k g st.data) wCmp.S1 st1.data →
         Stop.Ok ((cmp.withRet 1653).envAt X.c.k g st.data) X.c.k st1 (.call "free" 1653) →
-        Eventually (Host.step) R st1 := fun h0 hm hpc ↦ by
+        Eventually (step1 Host.exe) R st1 := fun h0 hm hpc ↦ by
       have hnb' : nb = [(b, 8 * m)] := hnb.elim (fun h ↦ absurd h.1 h0) fun h ↦ h.2
       subst hnb'
       exact (free_snd (B := dc) hX hfree hA' rfl rfl rfl rfl hm ok_Cmp_1653.2.2.2.2.1 cmp_regs.2.1 hK.blk hpc

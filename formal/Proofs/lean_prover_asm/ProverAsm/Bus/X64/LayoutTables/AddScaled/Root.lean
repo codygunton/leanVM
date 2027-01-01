@@ -146,7 +146,7 @@ theorem to_er {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S) (hpre 
     (hok : callOk2 σ28 [(.rax, 39)] [] A er 6 Sy [(0, 0, 8)] [] [] = true)
     (hcov : (A.dirty ++ [(0, 0, 8)] ++ []).all (covered σ28 (exOf [(.rax, 39)] []) A er) = true)
     (hcd : cRoot.eval (A.envAt k g' st.data) = true) {p : Pos} (hr : rank .er < rank p) :
-    Eventually (Host.step) (fun st2 => ∃ g'',
+    Eventually (step1 Host.exe) (fun st2 => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er (PEr rt σ0 m0 f g tf tg false) g'' st2 (rtRel σ0.own) ∧
         μ .er g'' < μ p g') st' := by
   have hS : 368 ≤ S := by omega
@@ -266,7 +266,7 @@ theorem to_er {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S) (hpre 
 theorem kc3_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) kc3 (PCl rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er (PEr rt σ0 m0 f g tf tg false) g'' st'
           (rtRel σ0.own) ∧
         μ .er g'' < μ .kc3 g') ∨
@@ -299,7 +299,7 @@ theorem kc3_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
 theorem k0_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) k0 (PK0 rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er (PEr rt σ0 m0 f g tf tg false) g'' st'
           (rtRel σ0.own) ∧
         μ .er g'' < μ .k0 g') ∨

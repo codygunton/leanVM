@@ -67,7 +67,7 @@ theorem g17_of {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
 /-- **The task loop's head.** -/
 theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH head (Ph x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step) (HeadEnd (k := k) x (g 22).toNat) st := by
+    Eventually (step1 Host.exe) (HeadEnd (k := k) x (g 22).toNat) st := by
   obtain ⟨⟨f20, f21, f81⟩, ⟨ht1, ht2, f22, f23⟩, hrt, hmem, hdf⟩ := hA.p
   set t := (g 22).toNat with ht
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
@@ -215,7 +215,7 @@ theorem ro_head' : ∀ r < head.rs.length, r ∉ head.ro → r = 0 := by decide
 /-- **A task's end**: the next task's head, or the claim's `ret`. -/
 theorem tend_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH tend (Pt x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', At2 k x.m0 fsz x.Out NoH head (Ph x) g' st' (rtRel x.σ0.own) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 fsz x.Out NoH head (Ph x) g' st' (rtRel x.σ0.own) ∧
       (g' 22).toNat = (g 22).toNat + 1) ∨ ClaimEnd x st') st := by
   obtain ⟨⟨f20, f21, f81⟩, ht1, ht2, hrt, hmem, hdf⟩ := hA.p
   set t := (g 22).toNat with ht

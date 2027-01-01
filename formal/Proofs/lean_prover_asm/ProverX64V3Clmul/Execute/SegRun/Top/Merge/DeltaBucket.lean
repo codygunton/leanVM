@@ -253,16 +253,16 @@ theorem dbucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG 
     (kN : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaNext
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held (passed T (v + 1))
-          (DNextQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (Host.step) R st')
+          (DNextQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st')
     (kS : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaSub
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held (passed T v)
-          (DSubQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (Host.step) R st')
+          (DSubQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st')
     (kP : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaPage
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held (passed T v)
-          (DPageQ T mm held ctrl hd G j0 v i)) g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+          (DPageQ T mm held ctrl hd G j0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hD := hA.p
   have F := hD.facts
   obtain ⟨hSc, B⟩ := id hD.cut
@@ -313,7 +313,7 @@ theorem dbucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG 
       Match (cDeltaBucket.envAt c.k g st.data) S st'.data → S.mem = [] →
       st'.pc = Host.addrOf (c.k + cDeltaSub.i) →
       edgeOk2 wDeltaBucket_σ0 cDeltaBucket cDeltaSub 14 S Serial.writable = true →
-      inRange held (T.key i) = false → mm.used ≤ T.key i → Eventually (Host.step) R st' :=
+      inRange held (T.key i) = false → mm.used ≤ T.key i → Eventually (step1 Host.exe) R st' :=
     fun hm hmem hpc hok hin hge ↦ by
     have hSc' : DScan T mm held ctrl (gOf wDeltaBucket_σ0 (cDeltaBucket.envAt c.k g st.data))
         G j0 v := hSc.congr rfl rfl rfl rfl
@@ -330,7 +330,7 @@ theorem dbucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG 
       Match (cDeltaBucket.envAt c.k g st.data) S st'.data → S.mem = [] →
       st'.pc = Host.addrOf (c.k + cDeltaPage.i) →
       edgeOk2 wDeltaBucket_σ1 cDeltaBucket cDeltaPage 14 S Serial.writable = true →
-      inRange held (T.key i) = false → T.key i < mm.used → Eventually (Host.step) R st' :=
+      inRange held (T.key i) = false → T.key i < mm.used → Eventually (step1 Host.exe) R st' :=
     fun hm hmem hpc hok hin hlt ↦ by
     have hpg : T.key i / pageCells < mm.pages :=
       Nat.div_lt_of_lt_mul (Nat.lt_of_lt_of_le hlt F.usedLe)
@@ -426,8 +426,8 @@ theorem dpage_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c 
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaCell
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
-          (DCellQ T mm held ctrl hd G j0 v i)) g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+          (DCellQ T mm held ctrl hd G j0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hD := hA.p
   have F := hD.facts
   obtain ⟨hSc, B, hin, hlt, h88, h47⟩ := id hD.cut
@@ -478,8 +478,8 @@ theorem dcell_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c 
     (kS : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaSub
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
-          (DSubQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+          (DSubQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hD := hA.p
   have F := hD.facts
   obtain ⟨hSc, B, hin, hlt, h47⟩ := id hD.cut

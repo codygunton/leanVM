@@ -155,7 +155,7 @@ theorem seed_heap [CallShape] {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : Ma
       x program bl seg m) :
     ∃ G : BitVec 64 → Prop, (∀ q, G q → HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 q) ∧
       ∃ wb : List HeapBlock, WitnessIn callRepr m.dmem (reg m .rdx).toNat program.decoded.witness wb ∧
-      Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
+      Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
         EndAtOf (rt.withBudget Sl) (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wb
           (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
           x.prog (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
@@ -301,7 +301,7 @@ theorem call_cuts_tight [WalkMem.SitesLaw] {Stop : MachineState → Prop} {Sl Sw
       (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G S T r t st.data R bl ∧
         TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) S T k ke ks true r t st) :
     ∃ c, RunCallTight (rt.withBudget Sl) tb off S ks x program m c ∧ st = ⟨c.m0, Host.addrOf c.k⟩ ∧ (c.E.writes c.m0 (addrOf poolLabel) → PoolUninit m0.dmem) ∧
-      Eventually (Host.step) (fun st ↦ AtRet c st ∨ AllocAbort st ∨ ∃ s t yp p n, LoopBy s ∧ DispatchCuts Stop off c s t yp p n st) st := by
+      Eventually (step1 Host.exe) (fun st ↦ AtRet c st ∨ AllocAbort st ∨ ∃ s t yp p n, LoopBy s ∧ DispatchCuts Stop off c s t yp p n st) st := by
   obtain ⟨c, hc, hst, hcold, hpool⟩ := call_tight hks hcode hx loaded hRC hdk h1 h2 h3 hG hr h
   have C := hc.1
   obtain ⟨Sc', L, F⟩ := C.libs
@@ -328,7 +328,7 @@ theorem call_cuts [WalkMem.SitesLaw] {Stop : MachineState → Prop} {Sl Sw Sc k 
       (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G S T r t st.data R bl ∧
         TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams st.data) S T k ke ks true r t st) :
     ∃ c, RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ st = ⟨c.m0, Host.addrOf c.k⟩ ∧ (c.E.writes c.m0 (addrOf poolLabel) → PoolUninit m0.dmem) ∧
-      Eventually (Host.step) (fun st ↦ AtRet c st ∨ AllocAbort st ∨ ∃ s t yp p n, LoopBy s ∧ DispatchCuts Stop off c s t yp p n st) st :=
+      Eventually (step1 Host.exe) (fun st ↦ AtRet c st ∨ AllocAbort st ∨ ∃ s t yp p n, LoopBy s ∧ DispatchCuts Stop off c s t yp p n st) st :=
   (call_cuts_tight hks hcode hx loaded hsp hv hser hRC hdk h1 h2 h3 j1 j2 hG hr h).imp fun _ h ↦ ⟨h.1.1, h.2⟩
 
 end
@@ -345,7 +345,7 @@ theorem past_of_own {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt t
     (I : LegalCall b x R tb cell off M t) (hv : ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex) {program : ProverAsm.Model.Shim.Program} {bl0 bl : List HeapBlock}
     {σ0 : RtState} {m0 m : MachineData} {seg : Bool} (A : OwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x program bl0 σ0 m0 bl seg m)
     (hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! executeOnceLabel⟩) :
-    Eventually (Host.step) (fun st ↦ (AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ∨
+    Eventually (step1 Host.exe) (fun st ↦ (AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ∨
       PastSeedTight b tb off S k ks ke x program σ0 seg m st) ⟨m, Kraken.label! executeOnceLabel⟩ := by
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
   obtain ⟨-, -, -, ⟨_, hvar⟩, ⟨_, hget⟩⟩ := execFns_of_listPlaced hl hm
@@ -400,7 +400,7 @@ theorem prove_to_segcuts_ends_or {E' : MachineState → Prop} {Et Ep : MachineSt
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (Host.step) (fun st ↦ SegCutEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x st ∨ E' st ∧ RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ SegCutEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x st ∨ E' st ∧ RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
   have run := prove_to_own (C₀ := C₀) hl hm hp hcd L hlk hxo B I hMx hρ (Sp := fun st ↦ AllocAbort st ∨ E' st) hstart
   obtain rfl := I.cellEq
   refine (eventually_runsBy (R := AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) (fun _ h ↦ .inl h) run).bind fun st ⟨h, hr⟩ ↦ ?_
@@ -408,7 +408,7 @@ theorem prove_to_segcuts_ends_or {E' : MachineState → Prop} {Et Ep : MachineSt
   rotate_left
   · exact .done _ (.inl (.final h hr))
   · exact .done _ (h.elim (fun h ↦ .inl (.startup h hr)) fun h ↦ .inr ⟨h, hr⟩)
-  suffices h : Eventually (Host.step) (SegCutEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) st from h.mono fun _ ↦ .inl
+  suffices h : Eventually (step1 Host.exe) (SegCutEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) st from h.mono fun _ ↦ .inl
   obtain ⟨m, pc⟩ := st
   obtain rfl : pc = Kraken.label! executeOnceLabel := hpc
   have hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! executeOnceLabel⟩ := hr.mono fun _ h ↦ h.elim
@@ -441,7 +441,7 @@ theorem prove_to_segcuts_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (Host.step) (SegCutEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (SegCutEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_to_segcuts_ends_or (E' := fun _ ↦ False) (C₀ := C₀) hN hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex).mono
     fun _ h ↦ h.resolve_right (·.1)
 
@@ -462,7 +462,7 @@ theorem prove_to_segcuts
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (Host.step) (SegCutEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (SegCutEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_to_segcuts_ends .wide hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex
 
 end

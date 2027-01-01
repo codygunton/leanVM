@@ -140,7 +140,7 @@ it was. -/
 theorem head_call (hp : Placed code k) (hspec : Spec (Kraken.Labels.label! ksq) (fun _ => True) (KPost sq))
     (hlow : 80 ≤ (rspOf m0).toNat) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (Out m0) NoH head (Ph sq m0) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 16 (Out m0) NoH post (Pc sq m0) g' st' ∧
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 16 (Out m0) NoH post (Pc sq m0) g' st' ∧
       g' 19 = g 19) st := by
   refine At2.walk hp hA (cuts := [5]) (jt := jumpTable code) wHead ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
@@ -240,7 +240,7 @@ def σ2 : List (Nat × Sym) := [(18, .var 20), (19, .bin .sub .W32 (.var 19) (.l
 /-- **After the call**: the head again with a smaller count, or the exit. -/
 theorem post_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (Out m0) NoH post (Pc sq m0) g st) :
-    Eventually (Host.step) (fun st' => Done sq m0 st' ∨ ∃ g',
+    Eventually (step1 Host.exe) (fun st' => Done sq m0 st' ∨ ∃ g',
       At2 k m0 16 (Out m0) NoH head (Ph sq m0) g' st' ∧ (g' 19).toNat < (g 19).toNat) st := by
   obtain ⟨hlt, i, hi, h19, h20⟩ := hA.p
   refine At2.walk hp hA (cuts := [5]) (jt := jumpTable code) wPost ⟨trivial, trivial, trivial⟩ ?_
@@ -284,7 +284,7 @@ theorem kinv2sq_spec (hp : Placed code k)
     (hspec : Spec (Kraken.Labels.label! ksq) (fun _ => True) (KPost sq))
     (hlow : 80 ≤ (rspOf m0).toNat) (hn : cnt m0 ≠ 0)
     (hwf : (entry.envAt k (entryG m0 16 []) m0).WFRo) :
-    Eventually (Host.step) (Done sq m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (Done sq m0) ⟨m0, Host.addrOf k⟩ := by
   have hlowg : ∀ j < 18, entryG m0 16 [] j = fixedG m0 16 j := fun j hj => entryG_low hj
   have hg17 : entryG m0 16 [] 17 = rspOf m0 - BitVec.ofNat 64 16 := by
     rw [hlowg 17 (by decide)]

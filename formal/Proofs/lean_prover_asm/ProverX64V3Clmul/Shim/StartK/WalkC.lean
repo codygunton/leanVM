@@ -132,8 +132,8 @@ theorem low32_four {d : DataMem} {a x : BitVec 64}
 /-- **`c56`'s walk**: `vec_with::<Op>` for the instructions' count, its return at `vR`. -/
 theorem stepC56 (h : SHyp c) (hp : Placed code c.k)
     (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.opSym 8 48 c.rt c.S) {Q : MachineState → Prop}
-    (kV : ∀ g s, AtS c vR (PVR c) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c c56 (PC56 c) g s → Eventually (Host.step) Q s := by
+    (kV : ∀ g s, AtS c vR (PVR c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   obtain ⟨hb, hN, hg⟩ := hA.p
   have henv : (c56.envAt c.k g s.data).vars = g := rfl
@@ -240,10 +240,10 @@ theorem vr_ops0 (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState} {new : L
 
 /-- **`vR`'s walk**: `ALLOC_FAILED` to `errNames`; no instruction to `c63`; else to `l59`. -/
 theorem stepVR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kE : ∀ g s, AtS c errNames (PErrNames c) g s → Eventually (Host.step) Q s)
-    (kC : ∀ g s, AtS c c63 (PC63 c) g s → Eventually (Host.step) Q s)
-    (kL : ∀ g s, AtS c l59 (PL59 c 0 []) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c vR (PVR c) g s → Eventually (Host.step) Q s := by
+    (kE : ∀ g s, AtS c errNames (PErrNames c) g s → Eventually (step1 Host.exe) Q s)
+    (kC : ∀ g s, AtS c c63 (PC63 c) g s → Eventually (step1 Host.exe) Q s)
+    (kL : ∀ g s, AtS c l59 (PL59 c 0 []) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c vR (PVR c) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   have hrs : vR.rs.take 6 = baseRs := rfl
   obtain ⟨new, hb, hN, hg, hv⟩ := hA.p
@@ -426,8 +426,8 @@ theorem stepL59 (h : SHyp c) (hp : Placed code c.k)
     (hdo : ∃ kd, Placed ProverX64V3Clmul.Prove.LeanvmProverPinDecodeOp.code kd ∧
       Kraken.label! "_RNvCs4d0hOShpCcT_17leanvm_prover_pin9decode_op" = Host.addrOf kd)
     (hS : 88 ≤ c.S) {Q : MachineState → Prop} {j : Nat} {ps : List Op}
-    (kD : ∀ g s, AtS c dR (PDR c j ps) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c l59 (PL59 c j ps) g s → Eventually (Host.step) Q s := by
+    (kD : ∀ g s, AtS c dR (PDR c j ps) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c l59 (PL59 c j ps) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   have hrs : l59.rs.take 6 = baseRs := rfl
   obtain ⟨hj, hJ, h123, h124⟩ := hA.p
@@ -720,9 +720,9 @@ theorem oslot_facts {g : Nat → BitVec 64} {d : MachineData} {j : Nat}
 bytes copied, to `x80`. -/
 theorem stepDR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} {j : Nat}
     {ps : List Op}
-    (kE : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (Host.step) Q s)
-    (kX : ∀ g s, AtS c x80 (PX80 c j ps) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c dR (PDR c j ps) g s → Eventually (Host.step) Q s := by
+    (kE : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (step1 Host.exe) Q s)
+    (kX : ∀ g s, AtS c x80 (PX80 c j ps) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c dR (PDR c j ps) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   have hrs : dR.rs.take 6 = baseRs := rfl
   obtain ⟨⟨hj, hJ, h123, h124⟩, hj', hst⟩ := hA.p
@@ -1015,9 +1015,9 @@ theorem x80_ops (h : SHyp c) {j : Nat} {ps : List Op} {op : Op} {g : Nat → Bit
 `l59`. -/
 theorem stepX80 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} {j : Nat}
     {ps : List Op}
-    (kC : ∀ g s, AtS c c63 (PC63 c) g s → Eventually (Host.step) Q s)
-    (kL : ∀ ps' g s, AtS c l59 (PL59 c (j + 1) ps') g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c x80 (PX80 c j ps) g s → Eventually (Host.step) Q s := by
+    (kC : ∀ g s, AtS c c63 (PC63 c) g s → Eventually (step1 Host.exe) Q s)
+    (kL : ∀ ps' g s, AtS c l59 (PL59 c (j + 1) ps') g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c x80 (PX80 c j ps) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   have hrs : x80.rs.take 6 = baseRs := rfl
   obtain ⟨⟨hj, hJ, h123, h124⟩, _hj2, op, hd, hop⟩ := hA.p

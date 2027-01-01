@@ -154,7 +154,7 @@ variable [Host] {V : ℕ → BitVec 64} {k0 : ℕ}
 theorem bodies_ok (hp : Placed code k0) (hc : BodiesOk) {r zs : ℕ} (hr : r < 5) (hzs : zs < 16) {block : ℕ → BitVec 64} (hV : PacksV V block r zs) {W : List Write} (hW : ∀ w ∈ W, Carried w)
     {st1 : MachineState} (hpc : st1.pc = Host.addrOf (k0 + 402)) (hB : BlockAt V block st1.data) (hA : AtCut slay ⟨(bodyT r zs 0 0 (embPos r zs 0)).regs ++ [], bodyW r zs 0 ++ W, []⟩ V st1.data)
     (hvec : ∀ q ∈ embedT.vregs, VecOk (slay.env st1.data (bodyV V (words block (embPos r zs 0)))) q.2 (st1.data.zmms.get512 q.1)) :
-    ∀ k < 20, Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k0 + 575) ∧
+    ∀ k < 20, Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k0 + 575) ∧
       AtCut slay ⟨(bodyT r zs (k / 4) (k % 4 + 1) (embPos r zs k)).regs, bodyW r zs (k / 4) ++ (packsK k ++ W), []⟩ V st'.data ∧ Keeps slay V st1.data st'.data) st1 := by
   intro k
   induction k with
@@ -182,7 +182,7 @@ theorem bodies_ok (hp : Placed code k0) (hc : BodiesOk) {r zs : ℕ} (hr : r < 5
 theorem fresh_ok (hp : Placed code k0) (hc : BodiesOk) {T N : CutT} {i r zs : ℕ} (hr : r < 5) (hzs : zs < 16) (hhead : headB N i r zs = true) (hstart : StartOk T) (hdr : ∀ w ∈ hdrL, w ∈ hdrW T)
     (hNw : ∀ w ∈ N.words, w ∈ T.words) (hNr : ∀ p ∈ N.regs, T.regs.lookup p.1 = some p.2) (hNv : N.vregs = []) (hW : ∀ w ∈ freshW T r zs, w ∈ T.words ∧ Carried w)
     {block : ℕ → BitVec 64} (hV : PacksV V block r zs) {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + i)) (hB : BlockAt V block st.data) (hA : AtCut slay T V st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k0 + b90Offset) ∧ ∃ Te, End90 T Te r zs 0 ∧ AtCut slay Te V st'.data ∧ Keeps slay V st.data st'.data) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k0 + b90Offset) ∧ ∃ Te, End90 T Te r zs 0 ∧ AtCut slay Te V st'.data ∧ Keeps slay V st.data st'.data) st := by
   have hN : AtCut slay N V st.data := AtCut.sub hA (fun p hp ↦ hA.reg (hNr p hp)) hNw fun p hp ↦ by rw [hNv] at hp; exact absurd hp List.not_mem_nil
   refine (carry_ok hp hhead hpc hN (W := freshW T r zs) (R := []) (AtCut.bytes hA (fun w hw ↦ (hW w hw).1) fun w hw ↦ (hW w hw).2.head) fun p hp ↦ absurd hp List.not_mem_nil).bind
     fun st1 ⟨hpc1, ⟨lf1, _, hP1, hm1⟩, hA1, hK1⟩ ↦ ?_
@@ -220,7 +220,7 @@ theorem fresh_ok (hp : Placed code k0) (hc : BodiesOk) {T N : CutT} {i r zs : �
 /-- **From `b124` after group `0` to the prologue of group `1`.** -/
 theorem mid_ok (hp : Placed code k0) {T : CutT} {r zs : ℕ} (hmid : midB r zs = true) (hstart : StartOk T) (hNw : ∀ w ∈ (N124 r zs 0).words, w ∈ T.words) (hNr : ∀ p ∈ baseR, T.regs.lookup p.1 = some p.2)
     (hW : ∀ w ∈ oldW T r zs, w ∈ T.words ∧ carryB [(0, 8, 8)] w = true) {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + b124Offset)) (hA : AtCut slay T V st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k0 + b90Offset) ∧ ∃ Te, End90 T Te r zs 1 ∧ AtCut slay Te V st'.data ∧ Keeps slay V st.data st'.data) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k0 + b90Offset) ∧ ∃ Te, End90 T Te r zs 1 ∧ AtCut slay Te V st'.data ∧ Keeps slay V st.data st'.data) st := by
   have hN : AtCut slay (N124 r zs 0) V st.data := AtCut.sub hA (fun p hp ↦ hA.reg (hNr p hp)) hNw fun p hp ↦ absurd hp List.not_mem_nil
   rw [b124_eq] at hpc
   refine (carry_ok hp hmid hpc hN (W := oldW T r zs) (R := []) (AtCut.bytes hA (fun w hw ↦ (hW w hw).1) fun w hw ↦ (hW w hw).2) fun p hp ↦ absurd hp List.not_mem_nil).mono
@@ -238,7 +238,7 @@ theorem mid_ok (hp : Placed code k0) {T : CutT} {r zs : ℕ} (hmid : midB r zs =
 /-- **From `b124` after the last group to `b127`.** -/
 theorem end_ok (hp : Placed code k0) {T : CutT} (hend : endB = true) (hstart : StartOk T) (hNw : ∀ w ∈ (N124 4 15 1).words, w ∈ T.words) (hNr : ∀ p ∈ baseR, T.regs.lookup p.1 = some p.2)
     (hW : ∀ w ∈ oldW T 4 15, w ∈ T.words ∧ carryB [(0, 8, 8)] w = true) {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + b124Offset)) (hA : AtCut slay T V st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k0 + b127Offset) ∧ ∃ Te, End127 T Te ∧ AtCut slay Te V st'.data ∧ Keeps slay V st.data st'.data) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k0 + b127Offset) ∧ ∃ Te, End127 T Te ∧ AtCut slay Te V st'.data ∧ Keeps slay V st.data st'.data) st := by
   have hN : AtCut slay (N124 4 15 1) V st.data := AtCut.sub hA (fun p hp ↦ hA.reg (hNr p hp)) hNw fun p hp ↦ absurd hp List.not_mem_nil
   rw [b124_eq] at hpc
   refine (carry_ok hp hend hpc hN (W := oldW T 4 15) (R := []) (AtCut.bytes hA (fun w hw ↦ (hW w hw).1) fun w hw ↦ (hW w hw).2) fun p hp ↦ absurd hp List.not_mem_nil).mono

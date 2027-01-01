@@ -200,7 +200,7 @@ theorem md_at (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {A 
 /-- **From the entry**: below 8 to `md`; from 8 the first call, to `k1`. -/
 theorem e_step (hp : Placed code k) (hrec : Median3LtS Stp rt S' N) (hS' : S' + 64 ≤ S)
     (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hN : (reg m0 .rcx).toNat < 8 * N) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ c v xs.length) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 64 (Out σ S m0) NoH k1 (PK1 rt σ v xs.length m0) g st (rtRel σ.own)) ∨ Stp st)
       ⟨m0, Host.addrOf k⟩ := by

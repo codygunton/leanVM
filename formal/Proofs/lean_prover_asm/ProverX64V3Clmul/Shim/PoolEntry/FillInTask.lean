@@ -98,7 +98,7 @@ theorem tableFillReturn_stops (h : Wave0.Runtime.P05TableFillReturn rt S Sw Sf S
     (hpre : TableFillPre rt Sf σ T p wp cell tb sc kind a m) (hP : Wave0.Runtime.PoolPlacement σ T p wp cell sc m.dmem) (hi : i < a.windows.length) (hh : a.windows[i].2 = a.height)
     (hj : j < (((kind.fill (a.ctx kind) a.out).getD i #[]).toList.flatMap K.toBytes).length) (he : off a.windows[i].1 j = tb + addrOf inTaskDtpoffLabel)
     (hne : (((kind.fill (a.ctx kind) a.out).getD i #[]).toList.flatMap K.toBytes)[j] ≠ 0) :
-    Eventually (Host.step) AtStop ⟨m, Kraken.label! v.fill⟩ :=
+    Eventually (step1 Host.exe) AtStop ⟨m, Kraken.label! v.fill⟩ :=
   (h h1 h2 h3 h4 h5 h6 h7 v kind hk hD σ T p wp sc a ht ho m ⟨hpre, hP⟩).mono fun _ h ↦
     h.resolve_left fun ⟨_, _, _, _, _, _, hit, _, _, hw⟩ ↦ hne (inTask_column (hw i hi hh) hj he hit)
 

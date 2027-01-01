@@ -230,7 +230,7 @@ def BackOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     reg st.data .r14 = BitVec.ofNat 64 (s0.r.fp + a) →
     reg st.data .r13 = BitVec.ofNat 64 (s0.r.fp + b) →
     reg st.data .r8 = BitVec.ofNat 64 (s0.r.fp + cc) →
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ s, ReadsAt k s0 a s st' ∧ AtReads c s0 L m0 isXor a b cc s st'.data) ∨
       XErr c k s0 L m0 isXor a b cc st' ∨ FailStop (OpFails c s0 (arithOp isXor a b cc) ∧ c.Wide) st') st
 
@@ -239,7 +239,7 @@ def ReadsOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L (isXor : Bool) a b cc m0 s (st : MachineState),
     c.K = K → c.rt = rt → c.S = S → On c s0 L m0 → ReadsAt k s0 a s st →
     AtReads c s0 L m0 isXor a b cc s st.data →
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + 5484) ∧ ∃ s', AtValue c s0 L m0 isXor a b cc s.mem s' st'.data) ∨
       AllocAbort st') st
 
@@ -247,7 +247,7 @@ def ReadsOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
 def ValueOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L (isXor : Bool) a b cc m0 x1 s m,
     c.K = K → c.rt = rt → c.S = S → On c s0 L m0 → AtValue c s0 L m0 isXor a b cc x1 s m →
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + 5549) ∧ ∃ s', AtPut c s0 L m0 isXor a b cc x1 s' st'.data) ∨
       AllocAbort st') ⟨m, Host.addrOf (k + 5484)⟩
 
@@ -255,7 +255,7 @@ def ValueOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
 def PutOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L (isXor : Bool) a b cc m0 x1 s m,
     c.K = K → c.rt = rt → c.S = S → On c s0 L m0 → AtPut c s0 L m0 isXor a b cc x1 s m →
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + 5590) ∧ ∃ s', AtBump c s0 L m0 isXor a b cc x1 s' st'.data) ∨
       XErr c k s0 L m0 isXor a b cc st' ∨ FailStop (OpFails c s0 (arithOp isXor a b cc) ∧ c.Wide) st') ⟨m, Host.addrOf (k + 5549)⟩
 
@@ -264,7 +264,7 @@ def RowOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L (isXor : Bool) a b cc m0 x1 s m,
     c.K = K → c.rt = rt → c.S = S → OpPre c s0 L (arithOp isXor a b cc) m0 →
     AtBump c s0 L m0 isXor a b cc x1 s m →
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       RowPost c k s0 L m0 isXor a b cc s.mem st' ∨ AllocAbort st') ⟨m, Host.addrOf (k + 5590)⟩
 
 end

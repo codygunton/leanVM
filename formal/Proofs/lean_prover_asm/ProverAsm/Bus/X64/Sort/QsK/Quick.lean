@@ -28,7 +28,7 @@ variable [Host] {rt : Runtime} {k : Nat} {s : Shape}
 def SsStep (C : Code s) (rt : Runtime) (k Ss : Nat) : Prop :=
   ∀ S L σ xs m0 g st, Ss ≤ S → Pre C.Le rt S L σ xs m0 →
     AtK s k S σ xs m0 (ss s) (PSs C.Le rt S σ xs m0) g st →
-    Eventually (Host.step) (DoneP PairAt 16 C.Le rt S σ xs m0) st
+    Eventually (step1 Host.exe) (DoneP PairAt 16 C.Le rt S σ xs m0) st
 
 /-- **A monomorph meets its contract** for limits at most `L`, with `Sm + Sh + Ss + F (L + 1)` bytes of stack, given
 `median3_rec`'s with `Sm`, `heapsort`'s with `Sh` and the small sort's step with `Ss`. -/

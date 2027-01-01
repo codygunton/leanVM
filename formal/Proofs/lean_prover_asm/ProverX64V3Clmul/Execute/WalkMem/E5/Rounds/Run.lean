@@ -398,7 +398,7 @@ theorem exit_next (hpre : RoundsPre m0 a) {g : Nat → BitVec 64} {st st' : Mach
 /-- **From each cut**, the next one, a round further, or after the loop. -/
 theorem node_step (hp : Placed code k) (hpre : RoundsPre m0 a) (j : Nat) (g : Nat → BitVec 64)
     (st : MachineState) (hA : At k m0 8 (node j) Xr (Fact a df j) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', At k m0 8 post Xr (PostFact a df) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At k m0 8 post Xr (PostFact a df) g' st') ∨
       ∃ j' g', At k m0 8 (node j') Xr (Fact a df j') g' st' ∧ 24 - j' < 24 - j) st := by
   have hj := hA.p.1
   obtain ⟨kk, rfl | rfl⟩ := Nat.even_or_odd' j
@@ -463,7 +463,7 @@ theorem post_out {g : Nat → BitVec 64} {st : MachineState}
 /-- **`walk::<Mem>`'s inlined `keccak_f`**: from directive 4237 in `RoundsPre`, the machine
 reaches directive 4718 in `RoundsPost`. -/
 theorem rounds_run (hp : Placed code k) (hpre : RoundsPre m0 a) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 4718) ∧ RoundsPost m0 a st)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 4718) ∧ RoundsPost m0 a st)
       ⟨m0, Host.addrOf (k + 4237)⟩ := by
   have hA := pre_at (k := k) hpre
   refine At.walk hp hA runE ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩

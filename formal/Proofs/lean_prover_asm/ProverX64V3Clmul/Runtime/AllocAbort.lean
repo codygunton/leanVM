@@ -24,7 +24,7 @@ def AllocAbort [Kraken.Labels] (st : MachineState) : Prop := AtAllocFailure st �
 /-- **A contract whose run returns or reaches `AllocAbort`**: from `entry`, in any state `m` satisfying `P`, the machine inevitably returns as in `Spec`
 or reaches `AllocAbort`. -/
 def SpecOrAbort [Host] (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (Host.step)
+  ∀ m, P m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AllocAbort st) ⟨m, entry⟩
 
 end

@@ -154,7 +154,7 @@ omit [TakesAlloc Stp] in
 theorem entry_step (hp : Placed code k) (hres : Wide Stp → VerifierReserveSpec rt Sr 24) (hSr : Sr + 96 ≤ S)
     (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
     (hfit : Wide Stp ∨ l + fs.length ≤ b.cap) :
-    Eventually (Host.step) (fun st => Stp st ∨
+    Eventually (step1 Host.exe) (fun st => Stp st ∨
       (∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) res (ResP (Wide Stp) rt σ0 b l fs m0) g st
           (rtRel (σX σ0 b).own)) ∨
       (∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP (Wide Stp) rt σ0 b l fs m0 0) g st
@@ -263,7 +263,7 @@ theorem res_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts hs
     (hC : Ctx 96 S [] (σX σ0 b) m0)
     (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) res (ResP W rt σ0 b l fs m0) g st
         (rtRel (σX σ0 b).own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP W rt σ0 b l fs m0 0) g st
           (rtRel (σX σ0 b).own)) ∨
       ∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP W rt σ0 b l fs m0) g st

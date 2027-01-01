@@ -129,8 +129,8 @@ theorem step1In_writes (h : step1In Host.exe Rd Wr st P) :
   step1Acc_iff.mp (step1Acc_frame (step1Acc_iff.mpr h))
 
 /-- **An atomic access changes only its word**, on every host. -/
-theorem atomicAt_writes {a : BitVec 64 × Nat} (ha : AtomicAt Host.exe [a] st) (h : Host.step st P) :
-    Host.step st fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem (InRange a.1 a.2) := by
+theorem atomicAt_writes {a : BitVec 64 × Nat} (ha : AtomicAt Host.exe [a] st) (h : step1 Host.exe st P) :
+    step1 Host.exe st fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem (InRange a.1 a.2) := by
   obtain ⟨m, pc⟩ := st
   obtain ⟨k, i, sz, hk, hsz, hpc, x, hx, hf⟩ := ha
   rw [List.mem_singleton.mp hx] at hf
@@ -225,8 +225,8 @@ theorem AtomicWrite.at [Kraken.Labels] {exe : Executable} {a : BitVec 64 × Nat}
 
 /-- **An atomic access that is no write changes no memory**, on every host. -/
 theorem atomicAt_load {a : BitVec 64 × Nat} (ha : AtomicAt Host.exe [a] st) (hn : ¬ AtomicWrite Host.exe a st)
-    (h : Host.step st P) :
-    Host.step st fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem fun _ ↦ False := by
+    (h : step1 Host.exe st P) :
+    step1 Host.exe st fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem fun _ ↦ False := by
   obtain ⟨m, pc⟩ := st
   obtain ⟨k, i, sz, hk, hsz, hpc, x, hx, hf⟩ := ha
   rw [List.mem_singleton.mp hx] at hf

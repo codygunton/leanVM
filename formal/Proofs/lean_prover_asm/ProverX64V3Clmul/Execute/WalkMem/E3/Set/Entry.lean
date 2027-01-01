@@ -135,11 +135,11 @@ or at the lookup (3673, `a < used`). -/
 theorem set_entry (hpl : Placed ExecuteMem.code k) (h : OpPre c s L (.set o kv) m)
     {R : MachineState → Prop}
     (hoom : ∀ st : MachineState, st.pc = Host.addrOf (k + 3653) → On c s L st.data →
-      st.data.dmem = m.dmem → maxCells ≤ s.r.fp + o → Eventually (Host.step) R st)
+      st.data.dmem = m.dmem → maxCells ≤ s.r.fp + o → Eventually (step1 Host.exe) R st)
     (hgo : ∀ st : MachineState, (st.pc = Host.addrOf (k + 6716) ∧ s.mem.used ≤ s.r.fp + o ∨
       st.pc = Host.addrOf (k + 3673) ∧ s.r.fp + o < s.mem.used) →
-      EntSt c s L m (s.r.fp + o) kv st.data → Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + 3490)⟩ := by
+      EntSt c s L m (s.r.fp + o) kv st.data → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 3490)⟩ := by
   -- The op's fields and the dispatch's registers.
   have hf : setFields m.dmem (c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc)) o kv := h.fields
   obtain ⟨-, -, -, -, -, -, h9, hbx, -, hbp, h14⟩ := h.regs

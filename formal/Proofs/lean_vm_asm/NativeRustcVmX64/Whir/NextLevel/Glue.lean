@@ -35,7 +35,7 @@ private theorem glueEnter (hp : Placed code k) (c : PrefixInput a s level w m)
     (h : Batched a m w ood v qs lam bt t st.data) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.GlueLevel.entryLabel →
       retOf st'.data = Host.addrOf (k + b18Offset) → GlueCall a m w ood qs v lam bt t st'.data →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have ctx := c.tailCtx
   let ret := (Host.addrOf (k + b18Offset)).toBitVec
   let env := envNL m st.data [] ret
@@ -109,7 +109,7 @@ theorem glueTail (hp : Placed code k) (c : PrefixInput a s level w m)
     {t : TState} {st : MachineState} (pc : st.pc = Host.addrOf (k + b17Offset))
     (h : Batched a m w ood v qs lam bt t st.data)
     (hrun : prefixRun m s level w alphas = some (glueLevel w lam ood v qs bt, t)) :
-    Eventually (Host.step) (PrefixGoal a s level w alphas m) st := by
+    Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st := by
   refine glueEnter hp c pc h fun st1 pc1 ret1 h1 ↦ ?_
   have ctx := c.tailCtx
   have hl : 256 + glueLevelStack ≤ nextLevelStack := by decide
@@ -171,7 +171,7 @@ theorem finishNext (hp : Placed code k)
     (hpre : NextLevelPre a s level w alphas m) {st : MachineState} {t : TState}
     (pc : st.pc = Host.addrOf (k + b12Offset))
     (h : AfterSqueeze a s level w alphas m ood v qs lam t st.data) :
-    Eventually (Host.step) (PrefixGoal a s level w alphas m) st := by
+    Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st := by
   have c := PrefixInput.of_pre hpre
   obtain ⟨_, _, _, _, _, _, _, _, hstart, halphas, hfold, _⟩ := hpre
   exact openings hp c hqo pc h fun _ _ _ pc14 opened eq ↦

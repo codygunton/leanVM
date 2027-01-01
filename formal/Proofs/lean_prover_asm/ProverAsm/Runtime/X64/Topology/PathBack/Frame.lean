@@ -531,8 +531,8 @@ theorem In.walk (hp : NativeRustcX64.Placed code k) (F : Fn S f lo G rs m0) {st 
       E.mem0.get? (E.base w.r + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval E) i))
     (hlim : ∀ E, EnvOf E st.data (regsOf f m0 Os Rs) → ∀ p, InLim E lim p → G p) {R : MachineState → Prop}
     (cont : ∀ lf ∈ lv, ∀ E st', EnvOf E st.data (regsOf f m0 Os Rs) → lf.Holds E k st' → In S f G rs kp m0 st'.data →
-      SameOutside st.data.dmem st'.data.dmem (InLim E ((0, 0, lo) :: lim)) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      SameOutside st.data.dmem st'.data.dmem (InLim E ((0, 0, lo) :: lim)) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   subst hro
   have hE : EnvOf (envOf f m0 st.data (Host.addrOf (k + j)).toBitVec Os Rs) st.data (regsOf f m0 Os Rs) :=
     ⟨rfl, rfl, fun _ ↦ rfl, env_wf F h.kept ho hap hx⟩

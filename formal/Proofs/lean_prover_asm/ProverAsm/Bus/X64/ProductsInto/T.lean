@@ -70,7 +70,7 @@ theorem out_end_beq {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) {i : Nat
 /-- **The tail's head**: the return, or the row's body. -/
 theorem t_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) t (Pt S cur m0) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) b (Pb S cur m0) g' st' ∧ g' 27 = g 27) ∨
         Done S cur m0 st') st := by
   have hP := hA.p

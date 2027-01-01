@@ -70,7 +70,7 @@ variable [Host] {rt : Runtime} {k S : Nat} {σ : RtState} {m m' : MachineData}
 
 /-- **A call of a function that returns `0`.** -/
 theorem zero_run (hdf : DfKept) {l : Label} (hp : NativeRustcX64.Placed (zeroCode l) k) (h : CallPre rt S σ m) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ st'.data.dmem = m.dmem ∧ Saved m st'.data ∧ reg st'.data .rax = 0#64 ∧ st'.data.df = false) ⟨m, Kraken.label! l⟩ :=
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ st'.data.dmem = m.dmem ∧ Saved m st'.data ∧ reg st'.data .rax = 0#64 ∧ st'.data.df = false) ⟨m, Kraken.label! l⟩ :=
   fn_run (b := .label l :: zeroB) hdf hp rfl (show exec zeroB (init []) = _ from e_zeroB) rfl rfl rfl (by decide) h
 
 /-- A run that keeps the memory and the callee-saved registers meets the return of a call that std does not repeat. -/
@@ -79,7 +79,7 @@ theorem once_ok (h : CallPre rt S σ m) {G : BitVec 64 → Prop} (hd : m'.dmem =
 
 /-- `open64` returns `3`. -/
 theorem openAny_run (hdf : DfKept) (hp : NativeRustcX64.Placed openAnyCode k) (h : CallPre rt S σ m) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ st'.data.dmem = m.dmem ∧ Saved m st'.data ∧ reg st'.data .rax = 3#64 ∧ st'.data.df = false) ⟨m, Kraken.label! "open64"⟩ :=
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ st'.data.dmem = m.dmem ∧ Saved m st'.data ∧ reg st'.data .rax = 3#64 ∧ st'.data.df = false) ⟨m, Kraken.label! "open64"⟩ :=
   fn_run (b := .label "open64" :: op3) hdf hp rfl (show exec op3 (init []) = _ from e_op3) rfl rfl rfl (by decide) h
 
 omit [Host] in
@@ -89,7 +89,7 @@ private theorem three_ne {x : BitVec 64} (h : x = 3#64) : x.setWidth 32 ≠ -1#3
 
 /-- **`TopoLibc`** for the kernel's functions. -/
 theorem topoLibc_of (hdf : DfKept) {N : Names} (hp : KernelPlaced N) (S : Nat) (e : BitVec 64) : TopoLibc rt S e := by
-  have z : ∀ {l : Label}, l ∈ zeroLabels → ∀ {σ : RtState} {m : MachineData}, CallPre rt S σ m → Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ st'.data.dmem = m.dmem ∧
+  have z : ∀ {l : Label}, l ∈ zeroLabels → ∀ {σ : RtState} {m : MachineData}, CallPre rt S σ m → Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ st'.data.dmem = m.dmem ∧
       Saved m st'.data ∧ reg st'.data .rax = 0#64 ∧ st'.data.df = false) ⟨m, Kraken.label! l⟩ := fun hl _ _ h ↦ by
     obtain ⟨_, hz⟩ := hp.zero _ hl
     exact zero_run hdf hz h

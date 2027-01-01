@@ -150,7 +150,7 @@ theorem col_zero (hp : Placed code k) (h : PreOk m0 ws) {x : Nat} (hx : x < 5) {
     (hrbp : reg st.data .rbp = gA m0) (hrbx : reg st.data .rbx = oA m0)
     (hg : ElemsAt st.data.dmem (gA m0) (gF ws) 1600)
     (hcol : ElemsAt st.data.dmem (cA m0) (cF ws) (64 * x)) :
-    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + colOff x) ∧
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + colOff x) ∧
       ColHead m0 ws x 0 s'.data) st := by
   obtain ⟨S, hS, hok⟩ := z_exec hx
   simp only [Bool.and_eq_true, beq_iff_eq] at hok
@@ -167,7 +167,7 @@ theorem col_zero (hp : Placed code k) (h : PreOk m0 ws) {x : Nat} (hx : x < 5) {
 /-- **A turn of column `x`'s loop**. -/
 theorem col_step (hp : Placed code k) (h : PreOk m0 ws) {x z : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + colOff x)) (hI : ColHead m0 ws x z st.data) :
-    Eventually (Host.step) (fun s' ↦ (z + 1 < 64 ∧ s'.pc = Host.addrOf (k + colOff x) ∧
+    Eventually (step1 Host.exe) (fun s' ↦ (z + 1 < 64 ∧ s'.pc = Host.addrOf (k + colOff x) ∧
       ColHead m0 ws x (z + 1) s'.data) ∨ (z + 1 = 64 ∧ s'.pc = Host.addrOf (k + zeroOff (x + 1)) ∧
       Ctx m0 s'.data ∧ reg s'.data .rbp = gA m0 ∧ reg s'.data .rbx = oA m0 ∧
       ElemsAt s'.data.dmem (gA m0) (gF ws) 1600 ∧
@@ -300,7 +300,7 @@ theorem col_step (hp : Placed code k) (h : PreOk m0 ws) {x z : Nat} {st : Machin
 /-- **Column `x`'s loop**. -/
 theorem col_loop (hp : Placed code k) (h : PreOk m0 ws) {x : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + colOff x)) (hI : ColHead m0 ws x 0 st.data) :
-    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + zeroOff (x + 1)) ∧
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + zeroOff (x + 1)) ∧
       Ctx m0 s'.data ∧ reg s'.data .rbp = gA m0 ∧ reg s'.data .rbx = oA m0 ∧
       ElemsAt s'.data.dmem (gA m0) (gF ws) 1600 ∧
       ElemsAt s'.data.dmem (cA m0) (cF ws) (64 * x + 64)) st :=
@@ -315,7 +315,7 @@ theorem col_loop (hp : Placed code k) (h : PreOk m0 ws) {x : Nat} {st : MachineS
 /-- **The columns**: from `g` complete to the columns complete. -/
 theorem columns (hp : Placed code k) (h : PreOk m0 ws) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b5Offset)) (hI : GDone m0 ws st.data) :
-    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b15Offset) ∧ CDone m0 ws s'.data) st :=
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b15Offset) ∧ CDone m0 ws s'.data) st :=
   loop (Q := fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b15Offset) ∧ CDone m0 ws s'.data)
     (fun n st ↦ ∃ x, n = 5 - x ∧ x < 5 ∧ st.pc = Host.addrOf (k + zeroOff x) ∧
       Ctx m0 st.data ∧ reg st.data .rbp = gA m0 ∧ reg st.data .rbx = oA m0 ∧

@@ -243,7 +243,7 @@ theorem kec_to_job {Stp : MachineState → Prop} [AllocEnds Stp] {K0 : Nat} (hco
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts kecTab X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart (K0 + b663Offset) X st) :
-    Eventually (Host.step) (fun st' ↦ MJobR kecLay (K0 + b663Offset) rt S m0 K X st' ∨ Stp st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ MJobR kecLay (K0 + b663Offset) rt S m0 K X st' ∨ Stp st') st :=
   have hT := kecTab_at hcode
   tab_to_jobR (Stp := Stp) kecRszAs kecCopyAs hT (kecFailStops (Stp := Stp) hT.fail) hmal hres hy hx hi h
 

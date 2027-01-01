@@ -77,7 +77,7 @@ theorem tag_ok {E : Env} (h : E.load 0 216 8 = 18446744073709551615#64)
 /-- **`Ok(true)` of `segments::run`** (1230 to 1320). -/
 theorem okTrue_seg (hp : Placed code k) (he : Entry c) (hX : XOff c X R) (hr : ResTrue c st.data.dmem)
     (hA : AtX k c X c1230 (PG c X Lr K g0 d1 bl) g st) :
-    Eventually (Host.step) (AtX k c X c1320 (PG c X Lr K g0 d1 bl) g) st := by
+    Eventually (step1 Host.exe) (AtX k c X c1320 (PG c X Lr K g0 d1 bl) g) st := by
   obtain ⟨h1, h2⟩ := res_loads hr rfl hA
   refine At2.walk hp hA wv1230 ⟨trivial, rfl, trivial, trivial, rfl, trivial⟩ ⟨fun st' ⟨_, hc, _⟩ ↦ (val_true h2 hc.2.1).elim,
     fun st' ⟨_, hc, _⟩ ↦ (val_true h2 hc.2.1).elim, fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_,
@@ -88,7 +88,7 @@ theorem okTrue_seg (hp : Placed code k) (he : Entry c) (hX : XOff c X R) (hr : R
 /-- **`Ok(true)` of `walk::<Mem>`** (1250 to 1320). -/
 theorem okTrue_walk (hp : Placed code k) (he : Entry c) (hX : XOff c X R)
     (ht : WordAt st.data.dmem (c.fr.base + BitVec.ofNat 64 216) 8 (2 ^ 64 - 1)) (hA : AtX k c X c1250 (PG c X Lr K g0 d1 bl) g st) :
-    Eventually (Host.step) (AtX k c X c1320 (PG c X Lr K g0 d1 bl) g) st := by
+    Eventually (step1 Host.exe) (AtX k c X c1320 (PG c X Lr K g0 d1 bl) g) st := by
   have h1 := tag_load ht rfl hA
   refine At2.walk hp hA wv1250 ⟨trivial, trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_,
     fun st' ⟨_, hc, _⟩ ↦ (tag_ok h1 hc.2.1).elim, fun st' ⟨_, hc, _⟩ ↦ (tag_ok h1 hc.2.1).elim, trivial⟩
@@ -120,13 +120,13 @@ theorem once_ok (Block : Type) (hp : Placed code k) (he : Entry c) (hl : EoLabs 
     (hrt : RtX c X Lr σ1 ((hm.blocks y ++ hs.block 40 ++ hc.block 4 ++ rowSetBlocks rh ++ hk.block lanesBytes) ++ rest) st.data)
     {B : Cut2} (hB : B = c1230 ∧ WordAt st.data.dmem (c.fr.base + BitVec.ofNat 64 224) 1 1 ∨ B = c1250) (hA : AtX k c X B (PG c X Lr (KRun c R) g0 st.data
       ((hm.blocks y ++ hs.block 40 ++ hc.block 4 ++ rowSetBlocks rh ++ hk.block lanesBytes) ++ rest)) g0 st) :
-    Eventually (Host.step) (OkRet Block c X R Lr (hk.block lanesBytes) hm y r pcs rh hc es st.data) st := by
+    Eventually (step1 Host.exe) (OkRet Block c X R Lr (hk.block lanesBytes) hm y r pcs rh hc es st.data) st := by
   have hpm := endBlk_perm (hm := hm) (y := y) (hs := hs) (hc := hc) (hk := hk) (rh := rh) (n1 := n1) (n2 := n2) (n3 := n3)
     hrest hg
   have hA' : AtX k c X B (PG c X Lr (KRun c R) g0 st.data (endBlk hm y hs g0 n1 n2 n3 rh hc (hk.block lanesBytes))) g0 st :=
     ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born,
       ⟨hA.p.df, hA.p.rt.imp fun _ h ↦ h.perm hpm, hA.p.ghosts, fun _ _ ↦ rfl⟩⟩
-  have h1 : Eventually (Host.step) (AtX k c X c1320 (PG c X Lr (KRun c R) g0 st.data
+  have h1 : Eventually (step1 Host.exe) (AtX k c X c1320 (PG c X Lr (KRun c R) g0 st.data
       (endBlk hm y hs g0 n1 n2 n3 rh hc (hk.block lanesBytes))) g0) st := by
     rcases hB with ⟨rfl, hv⟩ | rfl
     · exact okTrue_seg hp he hX ⟨ht, hv⟩ hA'

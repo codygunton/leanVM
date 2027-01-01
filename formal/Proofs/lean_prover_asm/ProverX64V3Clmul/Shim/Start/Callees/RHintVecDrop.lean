@@ -204,8 +204,8 @@ theorem elems (hph : Placed ProverX64V3Clmul.Isa.IsaRHintRHint.code kh)
     (hpc : st.pc = Host.addrOf L.kC) {R : MachineState → Prop}
     (done : ∀ st', Tail vF rt S σ bl m0 mp (Dk m0.dmem (bp m0.dmem a) bl (bn m0.dmem a)) st' →
       (∀ r ∈ L.ks, st'.data.regs.get64 r = kv r) →
-      st'.pc = Host.addrOf (L.kC + L.bC.length + L.bD.length) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      st'.pc = Host.addrOf (L.kC + L.bC.length + L.bD.length) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hw : ∀ i, L.w (bp m0.dmem a) i = el (bp m0.dmem a) i := fun i ↦ by simp only [CLoop.w, hsz]
   have hn : bn m0.dmem a < 2 ^ 64 := fieldOf_lt _ _ _
   -- The buffer's block, and element `i` in it.
@@ -345,7 +345,7 @@ theorem vLoop_ok (hp : Placed code k) : (vLoop k).Ok vF where
 theorem vec_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHintRHint.code kh)
     (hfree : FreeSpec rt Sf) (hSf : Sf + 8 ≤ S) (V : Pre vF rt S σ (objsV a) bl m0)
     (B : VOk m0 a bl) (hdi : reg m0 .rdi = a) :
-    Eventually (Host.step) (Done vF rt S σ bl m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
+    Eventually (step1 Host.exe) (Done vF rt S σ bl m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hk0 : Left σ bl [] m0 (⟨m0, 0⟩ : MachineState).data.dmem := Left.of_kept fun _ h ↦ h
   have hao : (a, 24) ∈ objsV a := List.mem_cons_self
   have hwf : (FE vF m0 m0 [(a, 24)] 0).WF :=
@@ -378,7 +378,7 @@ theorem vec_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
   have fin : ∀ st, Tail vF rt S σ bl m0 st1.data (Dk m0.dmem (bp m0.dmem a) bl (bn m0.dmem a)) st →
       st.data.regs.get64 .r14 = a → st.data.regs.get64 .rbx = bp m0.dmem a →
       (∀ r ∈ rest2, st.data.regs.get64 r = m0.regs.get64 r) →
-      st.pc = Host.addrOf (k + b4Offset) → Eventually (Host.step) (Done vF rt S σ bl m0) st := by
+      st.pc = Host.addrOf (k + b4Offset) → Eventually (step1 Host.exe) (Done vF rt S σ bl m0) st := by
     intro st T h14' hbx' hr' hpc
     have hkT := T.kept P
     have hwf4 : (FE vF m0 st.data [(a, 24)] 0).WF :=
@@ -535,7 +535,7 @@ theorem opt_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
     (hfree : FreeSpec rt Sf) (hSf : Sf + 8 ≤ S) (V : Pre vF rt S σ (objsV a) bl m0)
     (hnone : fieldOf m0.dmem a 0 = 2 ^ 64 - 1 → bl = [])
     (hsome : fieldOf m0.dmem a 0 ≠ 2 ^ 64 - 1 → VOk m0 a bl) (hdi : reg m0 .rdi = a) :
-    Eventually (Host.step) (Done vF rt S σ bl m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
+    Eventually (step1 Host.exe) (Done vF rt S σ bl m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hk0 : Left σ bl [] m0 (⟨m0, 0⟩ : MachineState).data.dmem := Left.of_kept fun _ h ↦ h
   have hao : (a, 24) ∈ objsV a := List.mem_cons_self
   have hwf : (FE vF m0 m0 [(a, 24)] 0).WF :=
@@ -592,7 +592,7 @@ theorem opt_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
       st.data.regs.get64 .r15 = BitVec.ofNat 64 (fieldOf m0.dmem a 0) →
       st.data.regs.get64 .rbx = bp m0.dmem a →
       (∀ r ∈ rest2, st.data.regs.get64 r = m0.regs.get64 r) →
-      st.pc = Host.addrOf (k + b5Offset) → Eventually (Host.step) (Done vF rt S σ bl m0) st := by
+      st.pc = Host.addrOf (k + b5Offset) → Eventually (step1 Host.exe) (Done vF rt S σ bl m0) st := by
     intro st T h15' hbx' hr' hpc
     have hkT := T.kept P
     refine T.test (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) (oq5_exit ▸ oq5.run)

@@ -374,7 +374,7 @@ theorem parts_last (hp : Placed code k) (h : SFix rt C) {Sa : Nat} (pf : PFix C 
     (hpc : st.pc = Host.addrOf (k + 4654)) (hrsp : reg st.data .rsp = C.R)
     (hrax : reg st.data .rax = BitVec.ofNat 64 j) (hrbx : reg st.data .rbx = pp)
     (hm : PMem rt C σ hh pp j st.data.dmem) :
-    Eventually (Host.step) (fun st' ↦ st'.data.df = st.data.df ∧ st'.pc = Host.addrOf (k + 4663) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.data.df = st.data.df ∧ st'.pc = Host.addrOf (k + 4663) ∧
       reg st'.data .rsp = C.R ∧ reg st'.data .rbx = pp ∧
       PMem rt C σ hh pp (j + 1) st'.data.dmem) st := by
   have hs := hm.sm
@@ -507,7 +507,7 @@ count (`parts_last`), the direction flag kept. -/
 theorem parts_pairs (hp : Placed code k) (h : SFix rt C) {Sa : Nat} (pf : PFix C Sa) {σ : RtState}
     {hh : VecHdr} {pp : BitVec 64} :
     ∀ n i (st : MachineState), i + n = C.L / 2 → 0 < n → PairsAt k rt C σ hh pp i st →
-      Eventually (Host.step) (fun st' ↦ st'.data.df = st.data.df ∧ FillEnd k rt C σ hh pp st') st
+      Eventually (step1 Host.exe) (fun st' ↦ st'.data.df = st.data.df ∧ FillEnd k rt C σ hh pp st') st
   | 0, _, _, _, h0, _ => absurd h0 (Nat.lt_irrefl 0)
   | n + 1, i, st, hin, _, ⟨hpc, hrsp, hrax, hrbx, hrcx, hrdx, hrsi, hm⟩ => by
     have hs := hm.sm
@@ -671,7 +671,7 @@ outputs or more, the last entry alone for one (`parts_last`). -/
 theorem parts_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) (h : SFix rt C) {Sa : Nat} (pf : PFix C Sa)
     (halloc : RustAllocSpec rt Sa) (hL0 : 0 < C.L) {st : MachineState}
     (hd : StepsDone k rt C st) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       (st'.data.df = false ∧ ∃ σ hh pp, C.StepsAl hh ∧ FillEnd k rt C σ hh pp st')) st := by
   obtain ⟨hpc, hrsp, hdf, σ, hh, hs, hsal⟩ := hd
   have hF := h.frame

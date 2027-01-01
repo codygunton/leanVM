@@ -191,7 +191,7 @@ prover's ELF host exists, a checked section labelled `l@PLT` that decodes as
 `jmpq *slot(%rip)` will discharge it. -/
 def PltJmp [Host] (l : Label) : Prop :=
   ∀ m : MachineData, WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat →
-    Eventually (Host.step) (fun st ↦ st = ⟨m, Kraken.label! l⟩)
+    Eventually (step1 Host.exe) (fun st ↦ st = ⟨m, Kraken.label! l⟩)
       ⟨m, Kraken.label! (l ++ "@PLT")⟩
 
 /-- **The runtime's state in memory `d`**: its invariant holds for `σ`, the live blocks are apart
@@ -346,7 +346,7 @@ inevitably either returns as in `Spec` (to `retOf m`, with RSP 8 above, in a sta
 `Q m m'`) or reaches a stop entry. -/
 def SpecOrStop [Host] (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (Host.step)
+  ∀ m, P m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtStop st)
     ⟨m, entry⟩
 
@@ -354,7 +354,7 @@ def SpecOrStop [Host] (entry : Int64) (P : MachineData → Prop)
 of `Stp`. A state of `Stp` that is at no stop entry (`AtStop`) does not count as an end of the run. -/
 def SpecOrStopIn [Host] (Stp : MachineState → Prop) (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (Host.step)
+  ∀ m, P m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨
       (AtStop st ∧ Stp st))
     ⟨m, entry⟩

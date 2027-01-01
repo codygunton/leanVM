@@ -111,7 +111,7 @@ theorem SizePre.small (h : SizePre p len w m) : 24 * len ≤ 2 ^ 64 := by
 theorem run1 (hp : Placed code k) (h : SizePre p len w m) : ∀ (n : Nat) (d : MachineData), Keep m d → reg d .r9 = w →
     0 < n → n ≤ len → reg d .rax = BitVec.ofNat 64 n →
     reg d .rcx = p + BitVec.ofNat 64 (24 * (len - n)) + BitVec.ofNat 64 8 →
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 2950) ∧ Post w m st.data)
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 2950) ∧ Post w m st.data)
       ⟨d, Host.addrOf (k + 2941)⟩ := by
   have hs := h.small
   intro n
@@ -153,7 +153,7 @@ theorem run1 (hp : Placed code k) (h : SizePre p len w m) : ∀ (n : Nat) (d : M
 /-- **From 2933**, `D` entries done. -/
 theorem run464 (hp : Placed code k) (h : SizePre p len w m) {d : MachineData} (hd : Com p len w m d) {D : Nat}
     (hdx : reg d .rdx = BitVec.ofNat 64 D) (hD : D < len) :
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 2950) ∧ Post w m st.data)
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 2950) ∧ Post w m st.data)
       ⟨d, Host.addrOf (k + 2933)⟩ := by
   have hwf : (c464.envAt k (gD d (p + BitVec.ofNat 64 (24 * 0)) p len w) d).WFRo := cut_wf h hd.keep (by omega)
   have hM : Match (c464.envAt k (gD d (p + BitVec.ofNat 64 (24 * 0)) p len w) d) c464.S d :=
@@ -183,7 +183,7 @@ theorem run4 (hp : Placed code k) (h : SizePre p len w m) {D : Nat} (hD : D < le
     Com p len w m d → reg d .rdx = BitVec.ofNat 64 D → 0 < t → 4 * t ≤ D →
     reg d .rsi + BitVec.ofNat 64 (4 * t) = BitVec.ofNat 64 0 → reg d .rdi = p + BitVec.ofNat 64 (24 * (D - 4 * t)) →
     (∀ env : Env, VecOk env permS (d.zmms.get512 .mm1)) →
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 2950) ∧ Post w m st.data)
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 2950) ∧ Post w m st.data)
       ⟨d, Host.addrOf (k + 2907)⟩ := by
   have hs := h.small
   intro t
@@ -243,7 +243,7 @@ theorem run4 (hp : Placed code k) (h : SizePre p len w m) {D : Nat} (hD : D < le
 /-- **From 2891**, `D0` entries done, a multiple of four, with five or more left. -/
 theorem run461 (hp : Placed code k) (h : SizePre p len w m) {d : MachineData} (hd : Com p len w m d) {D0 : Nat}
     (hdx : reg d .rdx = BitVec.ofNat 64 D0) (hD : D0 + 5 ≤ len) (h4 : D0 % 4 = 0) :
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 2950) ∧ Post w m st.data)
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 2950) ∧ Post w m st.data)
       ⟨d, Host.addrOf (k + 2891)⟩ := by
   have hs := h.small
   have hwf : (c461.envAt k (gD d (p + BitVec.ofNat 64 (24 * 0)) p len w) d).WFRo := cut_wf h hd.keep (by omega)
@@ -292,7 +292,7 @@ theorem run16 (hp : Placed code k) (h : SizePre p len w m) {D : Nat} (hD : D < l
     (h4 : D % 16 = 0) : ∀ (t : Nat) (d : MachineData),
     Com p len w m d → reg d .rdx = BitVec.ofNat 64 D → reg d .rsi = BitVec.ofNat 64 (len - D) → 0 < t → 16 * t ≤ D →
     reg d .r8 = BitVec.ofNat 64 (16 * t + (len - D)) → reg d .rdi = p + BitVec.ofNat 64 (24 * (D - 16 * t)) →
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 2950) ∧ Post w m st.data)
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 2950) ∧ Post w m st.data)
       ⟨d, Host.addrOf (k + 2806)⟩ := by
   have hs := h.small
   intro t
@@ -355,7 +355,7 @@ theorem run16 (hp : Placed code k) (h : SizePre p len w m) {D : Nat} (hD : D < l
 
 /-- **From 2790**, seventeen entries or more. -/
 theorem runB (hp : Placed code k) (h : SizePre p len w m) {d : MachineData} (hd : Com p len w m d) (hl : 17 ≤ len) :
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 2950) ∧ Post w m st.data)
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 2950) ∧ Post w m st.data)
       ⟨d, Host.addrOf (k + 2790)⟩ := by
   have hs := h.small
   have hwf : (cB.envAt k (gD d (p + BitVec.ofNat 64 (24 * 0)) p len w) d).WFRo := cut_wf h hd.keep (by omega)
@@ -394,7 +394,7 @@ theorem runB (hp : Placed code k) (h : SizePre p len w m) {d : MachineData} (hd 
 
 /-- **`Witness::committed_size`'s code meets its contract**, from 2658 to 2950 of `prove_execution` placed at `k`. -/
 theorem size_spec (hp : Placed code k) (h : SizePre p len w m) :
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 2950) ∧ Post w m st.data)
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 2950) ∧ Post w m st.data)
       ⟨m, Host.addrOf (k + 2658)⟩ := by
   have hs := h.small
   have hK := Keep.refl m

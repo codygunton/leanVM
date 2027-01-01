@@ -158,7 +158,7 @@ theorem atHdr {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) (hj 
       ∃ σ' : RtState,
         On c (sb.withChunk σ' e D.j o' cp) L m' ∧
         Step c sb (sb.withChunk σ' e D.j o' cp) [] m m' ∧ KeepsLocals c false m m') :
-    Eventually (Host.step) (fun st ↦ PushOut c k D s0 L m0 m e sb.mem st ∨ AllocAbort st)
+    Eventually (step1 Host.exe) (fun st ↦ PushOut c k D s0 L m0 m e sb.mem st ∨ AllocAbort st)
       ⟨x, Host.addrOf (k + D.iH)⟩ := by
   have hon := hb.on
   have H := hon.held

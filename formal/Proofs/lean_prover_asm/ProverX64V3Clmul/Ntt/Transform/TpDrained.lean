@@ -52,7 +52,7 @@ theorem Call.PoolT.transposed (hk : NativeRustcX64.Placed AdditiveNttF64Transfor
     (ht : c.ScratchTls it) (hS : S + drainFrame + 624 ≤ c.S) (hroom : c.rt.budget + 304 ≤ S)
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c305 (c.PoolT Sc it) g s (rtRel c.σ.own)) :
-    Eventually (Host.step) (fun st => AtStop st ∨ ∃ σ m, c.Transposed it k S σ s.data.dmem m st) s := by
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ σ m, c.Transposed it k S σ s.data.dmem m st) s := by
   obtain ⟨σ, hl, h⟩ := Call.PoolT.site hp hSc hsh hs hv.vt hA
   have hJ := Call.PoolT.job hp hA
   have hrl := hA.p.1.plan.noLanes

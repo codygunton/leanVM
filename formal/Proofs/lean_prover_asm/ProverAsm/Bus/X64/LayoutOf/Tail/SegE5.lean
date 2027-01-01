@@ -111,7 +111,7 @@ theorem newK : ∀ j < 6, newG [] [] (cpR j) = true := by decide +kernel
 theorem step715 (e : TailEnv Stp rt S Sc σ0 m0 k) (hcp : MemcpySpec rt Sc) (hP : Keeps 42 bl P) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e715 j) (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl)
       (fun g d ↦ lnT (j + 1) ≤ c ∧ RdE rows lb lm P hT q cT p c j pv g d) g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e722 j)
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e722 j)
       (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl) (fun g d ↦ CpE rows lb lm P hT q cT p c j bl g d ∧ g 127 = pv)
         g' st1) ∨ Stp st1) st := by
   obtain ⟨n1, n2, n3, n4⟩ := ln_succ j hj
@@ -228,7 +228,7 @@ theorem step715 (e : TailEnv Stp rt S Sc σ0 m0 k) (hcp : MemcpySpec rt Sc) (hP 
 theorem step722 (e : TailEnv Stp rt S Sc σ0 m0 k) (hfr : FreeSpec rt Sc) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e722 j) (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl)
       (fun g d ↦ CpE rows lb lm P hT q cT p c j bl g d ∧ g 127 = pv) g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e726 j)
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e726 j)
       (fun _ ↦ hdB hT q cT p c bl) (CpE rows lb lm P hT q cT p c j bl) g' st1) ∨ Stp st1) st := by
   obtain ⟨⟨d0, -, -, h130, hr, -⟩, h127⟩ := hA.facts
   obtain ⟨n1, n2, n3, n4⟩ := ln_succ j hj
@@ -281,7 +281,7 @@ theorem loop_test {env : Env} {b : Bool} (h : cLpE.eval env = b) (hj : j < 6) (h
 theorem step726 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e726 j) (fun _ ↦ hdB hT q cT p c bl)
       (CpE rows lb lm P hT q cT p c j bl) g st) :
-    Eventually (Host.step) (fun st1 ↦
+    Eventually (step1 Host.exe) (fun st1 ↦
       (j < 5 ∧ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e622 (j + 1)) (fun _ ↦ hdB hT q cT p c bl)
         (fun g d ↦ HdE rows lb lm P hT q cT p c (j + 1) g d ∧ g 123 = off q (104 * (j + 1))) g' st1) ∨
       (j = 5 ∧ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] e741 (fun _ ↦ hdB hT q cT p c bl)
@@ -353,7 +353,7 @@ theorem sizes_step (e : TailEnv Stp rt S Sc σ0 m0 k) (C : CalE Stp rt Sc) (hP :
     (htau : ∀ g d, P g d → ∀ i < 6, (g (70 + i)).toNat = kaT rows i) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e622 j) (fun _ ↦ hdB hT q cT p c bl)
       (fun g d ↦ HdE rows lb lm P hT q cT p c j g d ∧ g 123 = off q (104 * j)) g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ p c, (j < 5 ∧ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e622 (j + 1))
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ p c, (j < 5 ∧ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e622 (j + 1))
         (fun _ ↦ hdB hT q cT p c bl)
         (fun g d ↦ HdE rows lb lm P hT q cT p c (j + 1) g d ∧ g 123 = off q (104 * (j + 1))) g' st1) ∨
       (j = 5 ∧ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] e741 (fun _ ↦ hdB hT q cT p c bl)
@@ -382,7 +382,7 @@ theorem sizes_run (e : TailEnv Stp rt S Sc σ0 m0 k) (C : CalE Stp rt Sc) (hP : 
     ∀ (x j : Nat) (p : BitVec 64) (c : Nat) (g : Nat → BitVec 64) (st : MachineState), j + x = 5 →
       AtO (lz rt S σ0 m0) k (nbT []) [1] (e622 j) (fun _ ↦ hdB hT q cT p c bl)
         (fun g d ↦ HdE rows lb lm P hT q cT p c j g d ∧ g 123 = off q (104 * j)) g st →
-      Eventually (Host.step) (fun st1 ↦ (∃ p c g', AtO (lz rt S σ0 m0) k (nbT []) [1] e741
+      Eventually (step1 Host.exe) (fun st1 ↦ (∃ p c g', AtO (lz rt S σ0 m0) k (nbT []) [1] e741
         (fun _ ↦ hdB hT q cT p c bl) (HdE rows lb lm P hT q cT p c 6) g' st1) ∨ Stp st1) st := by
   intro x
   induction x with

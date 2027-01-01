@@ -118,7 +118,7 @@ theorem tblWord_eq {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) {i : Nat}
 theorem b_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) (hmul : TailMulEq)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) b (Pb S cur m0) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) t (Pt S cur m0) g' st' ∧
         (g' 27).toNat = (g 27).toNat + 1) st := by
   have hP := hA.p

@@ -286,8 +286,8 @@ theorem run_none {ds : List Directive} {K : Nat} {S' : SState} {x : Exit}
     (cont : ∀ st', (∀ r v, S'.reg r = some v → reg st'.data r = v.eval (Env.ofMachine st.data [])) →
       st'.data.dmem = st.data.dmem →
       PcOk (Env.ofMachine st.data []) x (Host.addrOf (K + ds.length)) st' →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   exec_at hk hx (Env.wf_nil st.data) (fun l h ↦ absurd h (hnc l)) hpc (match_nil st.data)
     fun st' hm hp ↦ cont st' (fun r v h ↦ hm.regs r v h) (hm.dmem_eq (Env.wf_nil st.data) hmem) hp
 

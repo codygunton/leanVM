@@ -217,7 +217,7 @@ theorem ret_leaf (he : Entry rt S σ0 m0) (hS : 80 ≤ S) (hM : M rt S σ0 m0 8 
     (hB : Body rt σ0 [] (Wr S (wsN m0) m0) σ0.live m0 σ [(q, len m0 + 1)] st.data)
     (hpc : st.pc = Int64.ofBitVec ((Sym.load 0 80 8).eval (env 80 (wsN m0) [] rsN m0 (fun _ ↦ 0) 0 m)))
     (hd : Sy.reg .rsp = some (.ptr 0 88)) (hpo : HashSet.poppedOk pu Sy = true) (hn : len m0 + 1 < 2 ^ 63)
-    (hr : Res m0 q st.data.dmem) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    (hr : Res m0 q st.data.dmem) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   obtain ⟨h1, h2, h3⟩ := hM.retn (he.fn hS) hm hB (.refl _) (.refl _) (fun p hp ↦ inBlks_single.mp hp) hpc hd hpo rfl
     (by decide +kernel)
   exact .done _ (.inl ⟨h1, h2, σ, q, h3, hn, hr⟩)
@@ -226,7 +226,7 @@ theorem ret_leaf (he : Entry rt S σ0 m0) (hS : 80 ≤ S) (hM : M rt S σ0 m0 8 
 theorem from76 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 m0) (hS : 80 ≤ S) (hn : len m0 + 1 < 2 ^ 63)
     (hpc : st.pc = Host.addrOf (k + 76)) (hax : reg st.data .rax = q) (hdx : (reg st.data .rdx).toNat = len m0 + 1)
     (hz : st.data.dmem.get? (q + BitVec.ofNat 64 (len m0)) = some 0)
-    (hM : M rt S σ0 m0 8 σ [(q, len m0 + 1)] kr st.data) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    (hM : M rt S σ0 m0 8 σ [(q, len m0 + 1)] kr st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine (he.fn hS).step (vars := fun _ ↦ 0) (ret := 0) hp hM.body wins_nil w76 ⟨trivial, trivial⟩ hpc
     (cutN_ok he hS hM.body (body_ok hM)) [(0, 0, 8), (1, 0, 32)] lim_ok (by decide +kernel)
     ⟨fun st' hh hB hs ↦ ?_, trivial⟩
@@ -247,8 +247,8 @@ theorem from76 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 m0) (hS 
 
 /-- A call that stops at a failed allocation only. -/
 private theorem call_alloc {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {st : MachineState}
-    (h : X64.Fmt.SpecOr (Host.step) AllocStop entry P Q) (hpc : st.pc = entry) (hp : P st.data) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
+    (h : X64.Fmt.SpecOr (step1 Host.exe) AllocStop entry P Q) (hpc : st.pc = entry) (hp : P st.data) :
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
       Q st.data st'.data) ∨ TopoStop st') st :=
   (ProverAsm.Runtime.Spawn.call_orR h hpc hp).mono fun _ h ↦ h.imp_right AllocStop.topo
 
@@ -256,7 +256,7 @@ private theorem call_alloc {entry : Int64} {P : MachineData → Prop} {Q : Machi
 theorem from70 (hp : NativeRustcX64.Placed code k) (hcs : CStrFromVecSpec rt S0) (he : Entry rt S σ0 m0) (hS : 80 + S0 ≤ S)
     (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 70))
     (hM : M rt S σ0 m0 8 σ [(q, len m0 + 1)] [(.r12, q)] st.data) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 80 ≤ S := by omega
   have hf := he.fn hS'
   obtain ⟨rbp, rbx, r14, r15, r12, -⟩ := hM.kr
@@ -298,7 +298,7 @@ theorem from70 (hp : NativeRustcX64.Placed code k) (hcs : CStrFromVecSpec rt S0)
 theorem from82 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 m0) (hS : 80 ≤ S) (hn : len m0 + 1 < 2 ^ 63)
     (hpc : st.pc = Host.addrOf (k + 80) ∨ st.pc = Host.addrOf (k + 82))
     (hM : M rt S σ0 m0 8 σ [(q, len m0 + 1)] [(.r12, q)] st.data) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   obtain ⟨-, -, -, r15, r12, -⟩ := hM.kr
   rcases hpc with hpc | hpc
   · refine (he.fn hS).step (vars := fun _ ↦ 0) (ret := 0) hp hM.body wins_nil w80 ⟨trivial, trivial⟩ hpc
@@ -324,7 +324,7 @@ theorem from82 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 m0) (hS 
 theorem from24 (hp : NativeRustcX64.Placed code k) (hcs : CStrFromVecSpec rt S0) (he : Entry rt S σ0 m0) (hS : 80 + S0 ≤ S)
     (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 24))
     (hM : M rt S σ0 m0 8 σ [(q, len m0 + 1)] [(.r12, q), (.r13, reg m0 .rsi)] st.data) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   obtain ⟨rbp, rbx, r14, r15, r12, r13, -⟩ := hM.kr
   have hk := hM.body.kept
   refine Eventually.bind (scan hp (p := reg m0 .rsi) (n := len m0) ⟨congrArg BitVec.toNat r14,
@@ -341,7 +341,7 @@ theorem from24 (hp : NativeRustcX64.Placed code k) (hcs : CStrFromVecSpec rt S0)
 theorem from17 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt S0) (hcs : CStrFromVecSpec rt S0) (he : Entry rt S σ0 m0)
     (hS : 80 + S0 ≤ S) (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 17))
     (hM : M rt S σ0 m0 8 σ (if reg st.data .rax = 0 then [] else [(reg st.data .rax, len m0 + 1)])
-      [(.r13, reg m0 .rsi)] st.data) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+      [(.r13, reg m0 .rsi)] st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hS' : 80 ≤ S := by omega
   have hf := he.fn hS'
   obtain ⟨rbp, rbx, r14, r15, r13, -⟩ := hM.kr

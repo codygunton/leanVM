@@ -164,7 +164,7 @@ def ExecutorFirst [Host] (c : Call) : Prop :=
     ExecuteWithSharedBy c.Clean ColdStop (publishVocab c.tb c.tlsOff c.σ c.m c.m.dmem) (shimRepr.only (· = c.program)) C (ProverAsm.Contract.Prove.pagedReprOf Unit PagesExact) (c.rt.withBudget c.lib) (c.S - 1024) c.x Z c.σ c.m
 
 /-- **`memcpy` passes no exit.** -/
-def MemcpyFirst [Host] (c : Call) : Prop := Shim.CpuProve.MemcpyBy (Host.step) (c.S - 1024) → Shim.CpuProve.MemcpyBy c.Clean (c.S - 1024)
+def MemcpyFirst [Host] (c : Call) : Prop := Shim.CpuProve.MemcpyBy (step1 Host.exe) (c.S - 1024) → Shim.CpuProve.MemcpyBy c.Clean (c.S - 1024)
 
 /-- **The call of `layout_of` from `prove_execution` passes no exit**: what the text's `LayoutOfSpec` says of it by steps of the machine holds by steps that pass none. -/
 def LayoutFirst [Host] (c : Call) : Prop :=

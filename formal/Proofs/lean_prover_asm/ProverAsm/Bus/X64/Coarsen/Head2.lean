@@ -98,7 +98,7 @@ theorem pos_eq (hpre : CoarsenPre rt S σ0 ones m0) {j : Nat} (hj : j ≤ ones.l
 theorem h2_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h2 (PH2 rt σ0 m0 ones) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Done rt S σ0 ones m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 ones m0 st' ∨
       At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l2 (PL2 rt σ0 m0 ones) g st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, j, hj, hpos, hv⟩ := hA.p
   have hk' : ∀ {st' : MachineState} {Sy : SState}, Match (h2.envAt k g st.data) Sy st'.data →

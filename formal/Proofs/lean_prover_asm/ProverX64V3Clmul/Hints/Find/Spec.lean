@@ -47,7 +47,7 @@ theorem finish (hp : Placed code k) {rt : Runtime} (hC : (seqCfg rt).Ok) {S : Na
     (hat : AtRet k m0 (reg m0 .rdx) (reg m0 .r13) r st) (hlt : ∀ v, r = some v → v < 2 ^ 64)
     (hr : t.findBelow ⟨UInt64.ofBitVec (reg m0 .rsi)⟩ (reg m0 .rdx).toNat =
       r.filter (· < (reg m0 .rdx).toNat)) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       ∃ σ' tb', GPowPost rt (S + findFrame) σ σ' (reg m0 .rdi) h h t t (TableMem tb') tb tb' m0
         st'.data ∧ DlogTableAt σ' st'.data.dmem tb' ∧ TableStep tb tb' ∧
         OffTable tb' ((reg m0 .rdi, gpowBytes) :: h.blocks t) ∧

@@ -20,7 +20,7 @@ open ProverAsm.Statement (AtAllocFailure)
 @[expose] public section
 
 /-- **One step can lead from `a` to `b`**: `b` is in each set that the step surely reaches. -/
-def StepTo (exe : Executable) (a b : MachineState) : Prop := ∀ Q : MachineState → Prop, step1 exe a Q → Q b
+def StepTo (exe : Executable) (a b : MachineState) : Prop := ∀ Q : MachineState → Prop, _root_.step1 exe a Q → Q b
 
 /-- **A run can lead from `a` to `b`.** -/
 inductive RunTo (exe : Executable) : MachineState → MachineState → Prop
@@ -54,7 +54,7 @@ theorem all_meet {Q : MachineState → Prop} {e : Effects} (h : e.All Q) :
 
 /-- **A run that surely ends in `Q` ends there in a state that it can lead to.** -/
 theorem eventually_runTo {exe : Executable} {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (step1 exe) Q s) : Eventually (step1 exe) (fun st ↦ Q st ∧ RunTo exe s st) s := by
+    (h : Eventually (_root_.step1 exe) Q s) : Eventually (_root_.step1 exe) (fun st ↦ Q st ∧ RunTo exe s st) s := by
   induction h with
   | done s hq => exact .done _ ⟨hq, .refl s⟩
   | step s mid hs _ ih =>

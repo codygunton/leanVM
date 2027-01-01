@@ -112,7 +112,7 @@ theorem Call.Entry.clear_after (E : c.Entry it) (hSc : Sc + 624 ≤ c.S) {d : Da
 /-- **From the entry through the setup.** -/
 theorem Call.Parts.start (H : c.Parts Ss k Sc St Sg Sr) (E : c.Entry it)
     (he : it = c.sc.tbs 0 + addrOf inTaskDtpoffLabel) :
-    Eventually (Host.step) (c.Started k Sc it) ⟨c.m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (c.Started k Sc it) ⟨c.m0, Host.addrOf k⟩ := by
   have hk := H.code
   have hp := E.pre
   refine (Pre.entry_step hk hp).bind fun s1 ⟨_, h1⟩ => (Pre.s66 hp hk h1).bind fun s2 ⟨_, h2⟩ =>
@@ -128,7 +128,7 @@ theorem Call.Parts.start (H : c.Parts Ss k Sc St Sg Sr) (E : c.Entry it)
 /-- **From the setup to the deep pass's dispatch, or to 1160**, or a stop. -/
 theorem Call.Parts.mid (H : c.Parts Ss k Sc St Sg Sr) (E : c.Entry it)
     (he : it = c.sc.tbs 0 + addrOf inTaskDtpoffLabel) {s : MachineState} (h : c.Started k Sc it s) :
-    Eventually (Host.step) (fun st => AtStop st ∨ c.MidEnd k it st) s := by
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ c.MidEnd k it st) s := by
   obtain ⟨kt, hkt⟩ := H.tile
   obtain ⟨S1, hS, hF⟩ : ∃ S1, S1 + 624 ≤ c.S ∧ FnSpec c.rt S1 c.cell (c.sc.tbs 0) c.sc.off := by
     obtain ⟨_, h1⟩ := H.replicate
@@ -151,7 +151,7 @@ theorem Call.Parts.hand {Bad : BitVec 64 → Prop} (H : c.Parts Ss k Sc St Sg Sr
     (hBad : ∀ q, Bad q → InHole q) (hsink : SinkSpec c.rt Ss c.a.sink c.j c.J c.H) (hst : c.j.Steps)
     (hC : c.j.Composes c.J c.H) (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q)
     (he : it = c.sc.tbs 0 + addrOf inTaskDtpoffLabel) {s : MachineState} (h : c.AtM k it c1160m c.NoDeep s) :
-    Eventually (Host.step) (fun st => AtStop st ∨ c.Returned st) s := by
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ c.Returned st) s := by
   have hk := H.code
   obtain ⟨kh, hkh⟩ := H.handOver
   have hv := E.vt _ handVt_mem
@@ -180,7 +180,7 @@ theorem Call.Parts.deep {Bad : BitVec 64 → Prop} (H : c.Parts Ss k Sc St Sg Sr
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q)
     (he : it = c.sc.tbs 0 + addrOf inTaskDtpoffLabel) (hO : c.DeepOpen k it) {s : MachineState}
     (h : c.AtM k it c1021 c.Deep s) (hE : c.DeepEnv s.data.dmem) :
-    Eventually (Host.step) (fun st => AtStop st ∨ c.Returned st) s := by
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ c.Returned st) s := by
   have hk := H.code
   have h1 := H.claimStack
   have hv := E.vt _ deepVt_mem
@@ -217,7 +217,7 @@ theorem transform_once {Bad : BitVec 64 → Prop} {rt : Runtime} {S : Nat} {cell
   have hfs : fsz ≤ S := Nat.le_trans (Nat.le_add_left _ _) H.tlsStack
   have E : c.Entry c.inTask := .of_clauses ⟨hpre, hfs, hm.argSource, hm.argResult⟩ hD hI hm
   have hH : c.Parts Ss k Sc St Sg Sr := H
-  have run : Eventually (Host.step) (fun st => AtStop st ∨ c.Returned st) ⟨c.m0, Host.addrOf k⟩ := by
+  have run : Eventually (step1 Host.exe) (fun st => AtStop st ∨ c.Returned st) ⟨c.m0, Host.addrOf k⟩ := by
     refine (hH.start E rfl).bind fun s1 h1 => (hH.mid E rfl h1).bind fun s2 h2 => ?_
     rcases h2 with h2 | h2 | ⟨h2, h3⟩
     · exact .done _ (.inl h2)

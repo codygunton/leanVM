@@ -348,7 +348,7 @@ theorem Call.InlT.to438 {kt : Nat} (hk : NativeRustcX64.Placed AdditiveNttF64Tra
     (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (ht : c.ScratchTls it) (hc : c.CallerOff it)
     (hS : tlmStack S' + 624 ≤ c.S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c424 (c.InlT Sc it) g s (rtRel c.σ.own)) :
-    Eventually (Host.step) (fun s' => AtStop s' ∨ ∃ σ st, c.InlinedT k S' σ s.data st ∧
+    Eventually (step1 Host.exe) (fun s' => AtStop s' ∨ ∃ σ st, c.InlinedT k S' σ s.data st ∧
       ((c.a.start < planDeepStart c.T c.a.N c.a.numNtts c.a.start ∧ c.LandsR k c.RtGone c438t (c.TiledAt it) s') ∨
         (planDeepStart c.T c.a.N c.a.numNtts c.a.start ≤ c.a.start ∧ c.LandsR k c.RtGone c820t (c.TiledAt it) s')) ∧
       Kept st.data.dmem s'.data.dmem ∧ SameOutside st.data.dmem s'.data.dmem (c.WD it)) s := by

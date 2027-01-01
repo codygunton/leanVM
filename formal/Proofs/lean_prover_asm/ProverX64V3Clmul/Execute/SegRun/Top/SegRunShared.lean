@@ -27,7 +27,7 @@ variable [Host] {c : Ctx} {σ : RtState} {bl eb : List Region} {tb : Option GPow
 
 /-- **The epilogue** (4843): to the caller, with no change of memory. -/
 theorem ret_leave (hp : Placed code c.k) (hL : Layout c) (h : Ret c σ bl eb tb st) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf c.m0 ∧ rspOf st'.data = rspOf c.m0 + 8#64 ∧ st'.data.dmem = st.data.dmem ∧ st'.data.df = false ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf c.m0 ∧ rspOf st'.data = rspOf c.m0 + 8#64 ∧ st'.data.dmem = st.data.dmem ∧ st'.data.df = false ∧
       ∀ r, calleeSaved r = true → st'.data.regs.get64 r = c.m0.regs.get64 r) st := by
   have hb := h.base
   have B := hb.sofar.toBase (bl := []) rfl hb.at'.2 hb.df (fun x hx ↦ absurd hx List.not_mem_nil)
@@ -90,10 +90,10 @@ variable [Host] {cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData
 
 /-- **`segments::run` returns with `SegRunPostShared`** and with the fact `Y` of the memory, the result's place and the steps' `Vec`, or stops. `hrun`: its run to the epilogue, in some context of the family `G`; `hG`: each one starts with the
 ready state of the call `e`, and has its code and its facts; `hW` to `hk`: the call's entry (`ready_start`, `tabled`). -/
-theorem segRun_shared_and {Y : DataMem → BitVec 64 → BitVec 64 → Prop} (hrun : Eventually (Host.step) (fun st' ↦ (∃ c, G c ∧ AtRet c st' ∧ Y st'.data.dmem c.res c.la) ∨ Stop st') s0)
+theorem segRun_shared_and {Y : DataMem → BitVec 64 → BitVec 64 → Prop} (hrun : Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G c ∧ AtRet c st' ∧ Y st'.data.dmem c.res c.la) ∨ Stop st') s0)
     (hG : ∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c ∧ ReadsOff c) (hL : Layout e)
     (hla : LiveApart e.σ0 e.m0.dmem) (hbl : ∀ b ∈ e.bl0, b ∈ e.σ0.live) (hW : ∀ q, e.E.writes e.m0 q → HeldMem e.σ0 H q) (hT : ∀ q, TableMem e.tb0 q → HeldMem e.σ0 H q)
-    (hk : TablesKept w e.σ0 e.m0.dmem H) : Eventually (Host.step) (fun st' ↦ (st'.pc = retOf e.m0 ∧ rspOf st'.data = rspOf e.m0 + 8#64 ∧
+    (hk : TablesKept w e.σ0 e.m0.dmem H) : Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf e.m0 ∧ rspOf st'.data = rspOf e.m0 + 8#64 ∧
       SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 st'.data ∧ Y st'.data.dmem (reg e.m0 .rdi) (reg e.m0 .r8)) ∨ Stop st') s0 :=
   hrun.bind fun st1 h1 ↦ by
     rcases h1 with ⟨c, hc, ⟨σ, bl, eb, tb, hR, hA⟩, hY⟩ | h1
@@ -114,10 +114,10 @@ theorem segRun_shared_and {Y : DataMem → BitVec 64 → BitVec 64 → Prop} (hr
 
 /-- **`segments::run` returns with `SegRunPostShared`**, or stops. `hrun`: its run to the epilogue, in some context of the family `G`; `hG`: each one starts with the
 ready state of the call `e`, and has its code and its facts; `hW` to `hk`: the call's entry (`ready_start`, `tabled`). -/
-theorem segRun_shared (hrun : Eventually (Host.step) (fun st' ↦ (∃ c, G c ∧ AtRet c st') ∨ Stop st') s0)
+theorem segRun_shared (hrun : Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G c ∧ AtRet c st') ∨ Stop st') s0)
     (hG : ∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c ∧ ReadsOff c) (hL : Layout e)
     (hla : LiveApart e.σ0 e.m0.dmem) (hbl : ∀ b ∈ e.bl0, b ∈ e.σ0.live) (hW : ∀ q, e.E.writes e.m0 q → HeldMem e.σ0 H q) (hT : ∀ q, TableMem e.tb0 q → HeldMem e.σ0 H q)
-    (hk : TablesKept w e.σ0 e.m0.dmem H) : Eventually (Host.step) (fun st' ↦ (st'.pc = retOf e.m0 ∧ rspOf st'.data = rspOf e.m0 + 8#64 ∧
+    (hk : TablesKept w e.σ0 e.m0.dmem H) : Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf e.m0 ∧ rspOf st'.data = rspOf e.m0 + 8#64 ∧
       SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 st'.data) ∨ Stop st') s0 :=
   (segRun_shared_and (Y := fun _ _ _ ↦ True) (hrun.mono fun _ h ↦ h.imp_left fun ⟨c, h1, h2⟩ ↦ ⟨c, h1, h2, trivial⟩) hG hL hla hbl hW hT hk).mono
     fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1⟩

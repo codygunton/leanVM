@@ -145,7 +145,7 @@ theorem ploop_ghosts {cj w : Nat} {ns : List FNode} {g g' : Nat → BitVec 64} {
 /-- **From `chunk` to `H`**: the empty map, no word consumed. -/
 theorem chunk_to_H (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S chunk (PChunk rt r cj) g st) :
-    Eventually (Host.step) (r.In S H (PH rt r cj (loW cj))) st := by
+    Eventually (step1 Host.exe) (r.In S H (PH rt r cj (loW cj))) st := by
   obtain ⟨hb, hcj, h67, h68⟩ := hA.p
   obtain ⟨hn0, hn⟩ := n_bounds hb
   have hlo := lo_lt hcj
@@ -190,7 +190,7 @@ theorem chunk_to_H (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → Bit
 /-- **`H`**: the block's end (`coll`), or a word left (`W`). -/
 theorem H_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S H (PH rt r cj w) g st) :
-    Eventually (Host.step) (fun st' ↦ r.In S coll (PColl rt r cj) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ r.In S coll (PColl rt r cj) st' ∨
       (w < hiW r.prog.length cj ∧ r.In S W (PW rt r cj w) st')) st := by
   obtain ⟨ns, hP⟩ := hA.p
   have hP0 := hP
@@ -253,7 +253,7 @@ theorem W_next {g : Nat → BitVec 64} {d : MachineData} :
 /-- **`W`**: a zero word, then the block's end (`coll`) or the next word (`W`); a key (`K`). -/
 theorem W_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S W (PW rt r cj w) g st) :
-    Eventually (Host.step) (fun st' ↦ r.In S coll (PColl rt r cj) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ r.In S coll (PColl rt r cj) st' ∨
       r.In S W (PW rt r cj (w + 1)) st' ∨ r.In S K (PK rt r cj (w + 1)) st') st := by
   obtain ⟨ns, hP, hw⟩ := hA.p
   have hP0 := hP
@@ -327,15 +327,15 @@ theorem chunk_step_of [Host] {rt : Runtime} {S : Nat} (hins : InsertStep rt S) (
     ChunkStep rt S := by
   intro r hr cj g st hA
   have key : ∀ b w, hiW r.prog.length cj - w ≤ b →
-      (∀ g st, r.At S W (PW rt r cj w) g st → Eventually (Host.step)
+      (∀ g st, r.At S W (PW rt r cj w) g st → Eventually (step1 Host.exe)
         (fun st ↦ PnStop st ∨ r.In S coll (PColl rt r cj) st) st) ∧
-      (∀ g st, r.At S H (PH rt r cj w) g st → Eventually (Host.step)
+      (∀ g st, r.At S H (PH rt r cj w) g st → Eventually (step1 Host.exe)
         (fun st ↦ PnStop st ∨ r.In S coll (PColl rt r cj) st) st) := by
     intro b
     induction b with
     | zero =>
       intro w hb
-      have hW : ∀ g st, r.At S W (PW rt r cj w) g st → Eventually (Host.step)
+      have hW : ∀ g st, r.At S W (PW rt r cj w) g st → Eventually (step1 Host.exe)
           (fun st ↦ PnStop st ∨ r.In S coll (PColl rt r cj) st) st := by
         intro g st hA
         obtain ⟨-, -, hw⟩ := hA.p
@@ -346,7 +346,7 @@ theorem chunk_step_of [Host] {rt : Runtime} {S : Nat} (hins : InsertStep rt S) (
       · exact hW g1 st1 hW1
     | succ b ih =>
       intro w hb
-      have hW : ∀ g st, r.At S W (PW rt r cj w) g st → Eventually (Host.step)
+      have hW : ∀ g st, r.At S W (PW rt r cj w) g st → Eventually (step1 Host.exe)
           (fun st ↦ PnStop st ∨ r.In S coll (PColl rt r cj) st) st := by
         intro g st hA
         obtain ⟨-, -, hw⟩ := hA.p

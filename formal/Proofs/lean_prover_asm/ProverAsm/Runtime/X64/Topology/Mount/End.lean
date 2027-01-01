@@ -99,7 +99,7 @@ theorem Res.call {S' : Nat} {tk gv' : List Blk} (h : Res m0 gv st.data.dmem) (he
 theorem Fm.free (h : Fm rt S σ0 R m0 0 σ L ex st.data) (c : Cx Rt M S S0 k σ0 tb e R m0)
     (hpc : st.pc = Kraken.label! "free" ∧ retOf st.data = Host.addrOf (k + j)) {p : BitVec 64}
     {n : Nat} (hdi : reg st.data .rdi = p) (hL : L.Perm ([(p, n)] ++ L')) (hks : keptOk ex = true) :
-    Eventually (Host.step) (fun st' ↦ ∃ σ', Bk rt S k σ0 R m0 ex j NoG L' st.data σ' L' st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', Bk rt S k σ0 R m0 ex j NoG L' st.data σ' L' st' ∧
       ∀ gv, Res m0 gv st.data.dmem → (∀ b ∈ gv, b ∈ L') → Res m0 gv st'.data.dmem) st := by
   have hm : (p, n) ∈ L := hL.mem_iff.mpr (List.mem_append_left _ (List.mem_singleton_self _))
   have hl := h.body.at_.2.1.2.2 _ (h.body.mem_live hm)
@@ -133,7 +133,7 @@ theorem goal_of (c : Cx Rt M S S0 k σ0 tb e R m0) (hB : Body rt σ0 [] (WrF S m
 /-- **From `742`**: the return. -/
 theorem end742 (c : Cx Rt M S S0 k σ0 tb e R m0) (h : Fm rt S σ0 R m0 8 σ gv ex st.data)
     (hr : Res m0 gv st.data.dmem) (hpc : st.pc = Host.addrOf (k + 742)) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine Fm.step0 (ex' := []) (j := 0) c.hp w742 c.he c.hS' h hpc rfl [] (by decide +kernel) rfl
     (fun _ h ↦ nomatch h) rfl ⟨fun st1 l ↦ ?_, trivial⟩
   obtain ⟨g1, g2, g3, g4⟩ := h.fr.back l.hm rfl (by decide +kernel) rfl saved_all l.pc
@@ -142,7 +142,7 @@ theorem end742 (c : Cx Rt M S S0 k σ0 tb e R m0) (h : Fm rt S σ0 R m0 8 σ gv 
 /-- **From `740`**: the file is closed. -/
 theorem end740 (c : Cx Rt M S S0 k σ0 tb e R m0) (h : Fm rt S σ0 R m0 8 σ gv ex st.data)
     (hr : Res m0 gv st.data.dmem) (hpc : st.pc = Host.addrOf (k + 740)) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hcl : "close" ∈ topoLibcSyms := by decide +kernel
   refine Fm.stepS (ex' := []) (j := 742) c.hp w740 c.he c.hS' h
     ⟨c.he.img_win h.body.kept (slot_img hcl) (Nat.succ_pos 7), c.he.libc_word h.body hcl⟩ hpc rfl [(0, 0, 8)]
@@ -156,7 +156,7 @@ theorem end740 (c : Cx Rt M S S0 k σ0 tb e R m0) (h : Fm rt S σ0 R m0 8 σ gv 
 /-- **From `736`**: the read buffer, at RBX, is freed. -/
 theorem end736 (c : Cx Rt M S S0 k σ0 tb e R m0) {B : BitVec 64} (h : Fm rt S σ0 R m0 8 σ L ex st.data)
     (hL : L.Perm ([(B, 8192)] ++ gv)) (hbx : reg st.data .rbx = B) (hr : Res m0 gv st.data.dmem)
-    (hpc : st.pc = Host.addrOf (k + 736)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 736)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hg : ∀ b ∈ gv, b ∈ L := fun b hb ↦ hL.mem_iff.mpr (List.mem_append_right _ hb)
   refine Fm.stepS (ex' := []) (j := 740) c.hp w736 c.he c.hS' h (h.rt_slot c.he (by simp [runtimeSyms])) hpc rfl
     [(0, 0, 8)] (by decide +kernel) rfl (fun _ h ↦ nomatch h) rfl ⟨fun st1 l ↦ ?_, trivial⟩
@@ -167,7 +167,7 @@ theorem end736 (c : Cx Rt M S S0 k σ0 tb e R m0) {B : BitVec 64} (h : Fm rt S �
 /-- **From `750`**: the same, its address in the frame. -/
 theorem end750 (c : Cx Rt M S S0 k σ0 tb e R m0) {B : BitVec 64} (h : Fm rt S σ0 R m0 8 σ L [(528, B)] st.data)
     (hL : L.Perm ([(B, 8192)] ++ gv)) (hr : Res m0 gv st.data.dmem) (hpc : st.pc = Host.addrOf (k + 750)) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hg : ∀ b ∈ gv, b ∈ L := fun b hb ↦ hL.mem_iff.mpr (List.mem_append_right _ hb)
   refine Fm.stepS (ex' := []) (j := 740) c.hp w750 c.he c.hS' h (h.rt_slot c.he (by simp [runtimeSyms])) hpc rfl
     [(0, 0, 8)] (by decide +kernel) rfl (fun _ h ↦ nomatch h) rfl ⟨fun st1 l ↦ ?_, trivial⟩
@@ -179,7 +179,7 @@ theorem end750 (c : Cx Rt M S S0 k σ0 tb e R m0) {B : BitVec 64} (h : Fm rt S �
 theorem end733 (c : Cx Rt M S S0 k σ0 tb e R m0) {B p : BitVec 64} {cap : Nat}
     (h : Fm rt S σ0 R m0 8 σ L [(512, p)] st.data) (hL : L.Perm ([(p, cap)] ++ ([(B, 8192)] ++ gv)))
     (hbx : reg st.data .rbx = B) (hr : Res m0 gv st.data.dmem) (hpc : st.pc = Host.addrOf (k + 733)) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hg' : ∀ b ∈ gv, b ∈ [(B, 8192)] ++ gv := fun b hb ↦ List.mem_append_right _ hb
   have hg : ∀ b ∈ gv, b ∈ L := fun b hb ↦ hL.mem_iff.mpr (List.mem_append_right _ (hg' b hb))
   refine Fm.stepS (ex' := []) (j := 736) c.hp w733 c.he c.hS' h (h.rt_slot c.he (by simp [runtimeSyms])) hpc rfl
@@ -237,7 +237,7 @@ theorem cap_ne {w : W} (hw : w.Ok) {ex : List (Nat × BitVec 64)} {m : MachineDa
 /-- **From `727`**: none. -/
 theorem end727 (c : Cx Rt M S S0 k σ0 tb e R m0) {w : W} (hw : w.Ok)
     (h : Fm rt S σ0 R m0 8 σ w.L (ex ++ core m0 w) st.data) (hpc : st.pc = Host.addrOf (k + 727)) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine Fm.step (ex' := [(512, w.p)]) (j := 0) c.hp w727 c.he c.hS' h [(reg m0 .rdi, 40)] [] hpc rfl rfl
     ⟨rfl, rfl, trivial⟩ (fun r hr ↦ by
       rw [List.append_nil, List.mem_singleton] at hr
@@ -256,7 +256,7 @@ theorem end727 (c : Cx Rt M S S0 k σ0 tb e R m0) {w : W} (hw : w.Ok)
 /-- **From `743`**: the file has ended. -/
 theorem end743 (c : Cx Rt M S S0 k σ0 tb e R m0) {w : W} (hw : w.Ok)
     (h : Fm rt S σ0 R m0 8 σ w.L (ex ++ core m0 w) st.data) (hpc : st.pc = Host.addrOf (k + 743)) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   have hsl := h.rt_slot c.he (l := "free") (by simp [runtimeSyms])
   refine Fm.step (ex' := [(528, w.B)]) (j := 750) c.hp w743 c.he c.hS' h [(reg m0 .rdi, 40)] [(gotAddr "free", 8)] hpc
     rfl rfl ⟨rfl, rfl, rfl, trivial⟩ (fun r hr ↦ by
@@ -282,7 +282,7 @@ theorem end743 (c : Cx Rt M S S0 k σ0 tb e R m0) {w : W} (hw : w.Ok)
 /-- **From `95`**: the file is not open; the error at RBX is dropped. -/
 theorem end95 (c : Cx Rt M S S0 k σ0 tb e R m0) (h : Fm rt S σ0 R m0 8 σ [] ex st.data)
     (h14 : reg st.data .r14 = reg m0 .rdi) (hbx : IoErrOk (reg st.data .rbx)) (hpc : st.pc = Host.addrOf (k + 95)) :
-    Eventually (Host.step) (Goal rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine Fm.step (ex' := []) (j := 0) c.hp w95 c.he c.hS' h [(reg m0 .rdi, 40)] [] hpc rfl rfl
     ⟨rfl, rfl, trivial⟩ (fun r hr ↦ by
       rw [List.append_nil, List.mem_singleton] at hr

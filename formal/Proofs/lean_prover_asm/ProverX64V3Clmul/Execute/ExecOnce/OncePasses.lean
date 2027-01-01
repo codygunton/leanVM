@@ -45,7 +45,7 @@ theorem once_passes_in [CallShape] {μ : ChainKind} {ws : Bool} {md : SegRun.Top
     (hstp : ∀ q, Stp q → Runs Host.exe b0 q → Sp q) (hmd : md.Ok x.adv) (j1 : ∀ st, md.Stops JoinStop st → Stp st) {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
     (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl true m) :
-    Eventually (Host.step) (fun q ↦ Stp q ∨ ∃ c, RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
+    Eventually (step1 Host.exe) (fun q ↦ Stp q ∨ ∃ c, RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
       SegWayIn μ ws b0 Stp Sp off c (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
           program true m st'.data) q) ⟨m, Kraken.label! executeOnceLabel⟩ :=
@@ -64,7 +64,7 @@ theorem once_passes [CallShape] {ws : Bool} {md : SegRun.Top.SegMode} {Stp Sp Cs
     (hstp : ∀ q, Stp q → Runs Host.exe b0 q → Sp q) (hmd : md.Ok x.adv) (j1 : ∀ st, md.Stops JoinStop st → Stp st) {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
     (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl true m) :
-    Eventually (Host.step) (fun q ↦ Stp q ∨ ∃ c, RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
+    Eventually (step1 Host.exe) (fun q ↦ Stp q ∨ ∃ c, RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
       SegWayOf ws b0 Stp Sp off c (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
           program true m st'.data) q) ⟨m, Kraken.label! executeOnceLabel⟩ :=

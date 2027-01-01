@@ -40,7 +40,7 @@ abbrev Elem (sz : Nat) (v : BitVec 64) (len : Nat) (p : BitVec 64) : Prop := Run
 `median3_spec` makes, with `Stp` a stop entry (`AtStop`, `SpecLt`) or nothing (`median3_spec_nostop`). -/
 def SpecLtS [Host] (Stp : MachineState → Prop) {α : Type} (l : Label) (rt : Runtime) (S : Nat)
     (At : DataMem → BitVec 64 → α → Prop) (sz N : Nat) : Prop :=
-  ∀ σ xs v m, Median3Pre rt S σ At sz xs v m ∧ (reg m .rcx).toNat < N → Eventually (Host.step)
+  ∀ σ xs v m, Median3Pre rt S σ At sz xs v m ∧ (reg m .rcx).toNat < N → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Median3Post rt S σ sz xs.length v m st.data) ∨
       Stp st) ⟨m, Kraken.label! l⟩
 

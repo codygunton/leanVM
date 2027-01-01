@@ -59,7 +59,7 @@ the base. -/
 theorem head_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 144 ≤ S)
     (hpre0 : ProdPre rt S σ0 m0)
     (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       (At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqC (PSqC rt σ0 m0) g' st' (rtRel σ0.own) ∨
         At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) mulR (PM rt σ0 m0) g' st' (rtRel σ0.own)) ∧ ctr g' = ctr g) st :=
             by
@@ -156,7 +156,7 @@ theorem head_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 144 ≤ 
 theorem sqC_step (hp : Placed code k) (hsq : ESquareSpec Sr) (hSr : Sr + 144 ≤ S)
     (hpre0 : ProdPre rt S σ0 m0)
     (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqC (PSqC rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqR (PSq rt σ0 m0) g' st' (rtRel σ0.own) ∧ ctr g' = ctr g) st := by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
@@ -225,7 +225,7 @@ theorem sqC_step (hp : Placed code k) (hsq : ESquareSpec Sr) (hSr : Sr + 144 ≤
 /-- **The product copied to the accumulator.** -/
 theorem mulR_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 ≤ S)
     (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) mulR (PM rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqC (PSqC rt σ0 m0) g' st' (rtRel σ0.own) ∧ ctr g' = ctr g) st := by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
@@ -250,7 +250,7 @@ accumulator `gpow(n)`, anything else back to the head with half the counter. -/
 theorem sqR_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 ≤ S)
     (hpre0 : ProdPre rt S σ0 m0)
     (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqR (PSq rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g' st' (rtRel σ0.own) ∧
           ctr g' = ctr g / 2) st := by
@@ -325,7 +325,7 @@ theorem sqR_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
 theorem loop (hp : Placed code k) (hmal : MallocSpec rt Sr) (hmul : EMulSpec Sr) (hsq : ESquareSpec Sr)
     (hSr : Sr + 144 ≤ S) (hpre0 : ProdPre rt S σ0 m0) (c : Nat) :
     ∀ g st, At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g st (rtRel σ0.own) → ctr g = c →
-      Eventually (Host.step)
+      Eventually (step1 Host.exe)
         (fun st' => ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st' (rtRel σ0.own)) st :=
             by
   induction c using Nat.strong_induction_on with
@@ -334,7 +334,7 @@ theorem loop (hp : Placed code k) (hmal : MallocSpec rt Sr) (hmul : EMulSpec Sr)
   have hS : 144 ≤ S := by omega
   -- the square, then the head again or the end
   have turn : ∀ g st, ctr g = c → At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqC (PSqC rt σ0 m0) g st (rtRel σ0.own) →
-      Eventually (Host.step)
+      Eventually (step1 Host.exe)
         (fun st' => ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st' (rtRel σ0.own)) st :=
     fun g2 st2 hc2 hA2 =>
       Eventually.bind (sqC_step hp hsq hSr hpre0 hA2) fun st3 ⟨g3, hA3, hc3⟩ =>

@@ -405,7 +405,7 @@ def TransformRunIn (Stp : MachineState → Prop) (rtC rt rt' : Runtime) (S Sr Ss
     (H : DataMem → List (BitVec 64 × Nat)) (J : JRel) : Prop :=
   ∀ (b w : Nat) (buf ev tb : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : MachineData),
     CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b w buf ev tb σ lines d → rtC.Inv σ d.dmem →
-    Eventually (Host.step) (fun s ↦ (s.pc = retOf d ∧ rspOf s.data = rspOf d + 8#64 ∧
+    Eventually (step1 Host.exe) (fun s ↦ (s.pc = retOf d ∧ rspOf s.data = rspOf d + 8#64 ∧
       TransformPost rt' Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j H d s.data ∧
         HoleKept d s.data) ∨ Stp s) ⟨d, Kraken.label! transformLabel⟩
 
@@ -434,7 +434,7 @@ theorem cL_call_room {rt' : Runtime} (hw : Weaker rt rt') (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st
       (relK σ0 T sc m0)) :
-    Eventually (Host.step) (fun s => s.pc = Kraken.label! transformLabel ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Kraken.label! transformLabel ∧
       retOf s.data = Host.addrOf (k + 3568) ∧ ∃ b w buf ev tb σ lines,
         CallAt rt' S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b w buf ev tb σ lines s.data ∧
           rt.Inv σ s.data.dmem) st := by
@@ -457,7 +457,7 @@ theorem cL_call (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st
       (relK σ0 T sc m0)) :
-    Eventually (Host.step) (fun s => s.pc = Kraken.label! transformLabel ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Kraken.label! transformLabel ∧
       retOf s.data = Host.addrOf (k + 3568) ∧ ∃ b w buf ev tb σ lines,
         CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b w buf ev tb σ lines s.data) st :=
   (cL_call_room .rfl hp h hSr hJF hJR hA).mono fun _ ⟨h1, h2, b, w, buf, ev, tb, σ, lines, hc, _⟩ =>
@@ -479,7 +479,7 @@ theorem cL_stepIn {Stp : MachineState → Prop} {rtC rt' : Runtime} (hw : Weaker
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rtC σ0 T pool wp cell sc m0 J) g st
       (relK σ0 T sc m0)) :
-    Eventually (Host.step) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT
+    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT
       (PT rt' σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0) ∧ (g' 48).toNat + 1 = (g 48).toNat) ∨ Stp s)
         st := by
   obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw0, hwb, -, -, -, -, -, -, -, -, hal, -⟩ := hA.p

@@ -89,7 +89,7 @@ theorem exit_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
     {st : MachineState}
     (hA : AtT k S σ0 m0 (aF4' 29) (fun g d =>
       AFacts rt σ0 m0 rX [] g d ∧ True) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 bA (GFacts rt σ0 m0 0 rB0 []) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 bA (GFacts rt σ0 m0 0 rB0 []) g' st') st := by
   have hc := chkExit_ok
   unfold chkExit at hc
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.contains_iff_mem, List.all_eq_true, and_assoc] at hc
@@ -197,7 +197,7 @@ stack), `memcpy` (`Sm`), `format_inner` (`Sf`) and the names' chain's `size_hint
 theorem phaseA (hp : Placed code k) {Sm Sf : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hcpy : MemcpySpec rt Sm) (hSm : Sm + 2064 ≤ S) (hfmt : FormatTo Stp rt Sf) (hSf : Sf + 2064 ≤ S)
     (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => Stp st ∨ ∃ g, AtT k S σ0 m0 bA (GFacts rt σ0 m0 0 rB0 []) g st) ⟨m0, Host.addrOf k⟩ := by
   have hS : 2064 ≤ S := by omega
   refine Eventually.bind (entA_step hp hpre hS) fun st ⟨g, hA⟩ => ?_

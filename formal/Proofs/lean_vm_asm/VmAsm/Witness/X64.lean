@@ -329,7 +329,7 @@ public theorem theorems_apply : True := by
   obtain ⟨hP, bytes, bytecode, pub, a, s, r, ⟨h1, h2, h3, h4, h5, h6, h7⟩, -, -⟩ :=
     hypotheses_hold_together
   have t := VmAsm.X64.theorems_hold
-  have _ : Eventually (Host.step) _ _ :=
+  have _ : Eventually (step1 Host.exe) _ _ :=
     t.verifyCorrect hP bytes bytecode pub a s r h1 h2 h3 h4 h5 h6 h7
   have ⟨_, _⟩ := t.verifyConfined hP bytes bytecode pub a s r h1 h2 h3 h4 h5 h6 h7
   trivial

@@ -148,7 +148,7 @@ theorem LX.InsG.spec (h : X.InsG i s n st) {E : Env} (h0 : E.mem0 = st.data.dmem
 
 /-- **From `2914`** to the probe's first group. -/
 theorem LX.Miss.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.Miss s st)
-    (k : ∀ st', X.InsG 2916 s 0 st' → Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+    (k : ∀ st', X.InsG 2916 s 0 st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hax := h.rg.rax
   have hcx := h.rg.rcx
   obtain ⟨hA, K⟩ := at_lk0 hL h.inn.mask_lt (h.inn.facts hL hX h.at')
@@ -170,9 +170,9 @@ theorem LX.Miss.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : 
 
 /-- **A group of the insert's probe** (`2916`, `2990`): the slot (`kS`), or the next group (`kN`). -/
 theorem LX.InsG.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hi : i = 2916 ∧ n = 0 ∨ i = 2990)
-    (h : X.InsG i s n st) (kS : ∀ v st', X.InsS 2924 s v st' → Eventually (Host.step) R st')
-    (kN : ∀ st', X.InsG 2990 s (n + 1) st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (h : X.InsG i s n st) (kS : ∀ v st', X.InsS 2924 s v st' → Eventually (step1 Host.exe) R st')
+    (kN : ∀ st', X.InsG 2990 s (n + 1) st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hax := h.ins.rax
   have hcx := h.ins.rcx
   have hw := h.ins.inn.grp hL hX (probeAt_le s.g (foldHash32 X.key) n)
@@ -275,8 +275,8 @@ theorem LX.InsG.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hi :
 
 /-- **The probe for the slot**, from a group. -/
 theorem LX.slot_probe (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S)
-    (kS : ∀ v st', X.InsS 2924 s v st' → Eventually (Host.step) R st') : ∀ N n i st, s.g.mask + 1 - n < N →
-    i = 2916 ∧ n = 0 ∨ i = 2990 → X.InsG i s n st → Eventually (Host.step) R st := by
+    (kS : ∀ v st', X.InsS 2924 s v st' → Eventually (step1 Host.exe) R st') : ∀ N n i st, s.g.mask + 1 - n < N →
+    i = 2916 ∧ n = 0 ∨ i = 2990 → X.InsG i s n st → Eventually (step1 Host.exe) R st := by
   intro N
   induction N with
   | zero => exact fun _ _ _ h ↦ absurd h (Nat.not_lt_zero _)
@@ -305,8 +305,8 @@ theorem LX.InsS.cut (hL : Layout X.c) (hX : X.S) (h : X.InsS i s v st) :
 the first group's first special byte (`kF`, `3006`). -/
 theorem LX.InsS.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.InsS 2924 s v st)
     (kW : ∀ I st', X.InsW s I st' → R st')
-    (kF : ∀ st', X.Ins 3006 s st' → s.g.Full v → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (kF : ∀ st', X.Ins 3006 s st' → s.g.Full v → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hA, K⟩ := h.cut hL hX
   set g := lkG X.c X.it st.data.dmem X.o s.ctrl s.g.mask (gh st.data [(46, s.ctrl + BitVec.ofNat 64 v),
       (78, st.data.regs.get64 .rbp), (79, st.data.regs.get64 .rdx)])
@@ -333,7 +333,7 @@ theorem LX.InsS.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : 
 
 /-- **The first group's first special byte's control byte** (`3009`). -/
 theorem LX.InsS.step2 (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.InsS 3009 s v st)
-    (kW : ∀ I st', X.InsW s I st' → R st') : Eventually (Host.step) R st := by
+    (kW : ∀ I st', X.InsW s I st' → R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨hA, K⟩ := h.cut hL hX
   set g := lkG X.c X.it st.data.dmem X.o s.ctrl s.g.mask (gh st.data [(46, s.ctrl + BitVec.ofNat 64 v),
       (78, st.data.regs.get64 .rbp), (79, st.data.regs.get64 .rdx)])
@@ -355,7 +355,7 @@ theorem LX.InsS.step2 (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h :
 /-- **The first group** (`3006`), the probe's slot `v` full: its first special byte is the slot. -/
 theorem LX.Ins.first (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.Ins 3006 s st)
     (hsl : s.g.findInsertSlot (foldHash32 X.key) = some (s.g.fixup v)) (hf : s.g.Full v)
-    (k : ∀ I st', X.InsS 3009 s I st' → Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+    (k : ∀ I st', X.InsS 3009 s I st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hax := h.rax
   have hcx := h.rcx
   have hw := h.inn.grp hL hX (Nat.zero_le s.g.mask)
@@ -400,7 +400,7 @@ theorem LX.Ins.first (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : 
 
 /-- **`find_insert_slot`** (`2914` to `2928`). -/
 theorem LX.slot_walk (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.Miss s st)
-    (kW : ∀ I st', X.InsW s I st' → R st') : Eventually (Host.step) R st :=
+    (kW : ∀ I st', X.InsW s I st' → R st') : Eventually (step1 Host.exe) R st :=
   h.step hp hL hX fun st1 h1 ↦ LX.slot_probe hp hL hX (fun v st2 h2 ↦ h2.step hp hL hX kW fun st3 h3 hf ↦
     h3.first hp hL hX h2.slot hf fun _ st4 h4 ↦ h4.step2 hp hL hX kW) (s.g.mask + 2) 0 2916 st1 (by omega)
     (.inl ⟨rfl, rfl⟩) h1

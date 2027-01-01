@@ -472,7 +472,7 @@ theorem Ctx.end_free (hF : FreeSpec rt S) {st' : MachineState}
       σ' hp)
     (hrdi : reg st'.data .rdi = h.openings.ptr) (hcap : h.openings.cap ≠ 0)
     (hdf : st'.data.df = false) :
-    Eventually (Host.step) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       IntoProofPost rt S σ0 proof O h m0 st.data) ∨ AtStop st) st' := by
   let blk : Region := (h.openings.ptr, vecSize * h.openings.cap.toNat)
   have hblk : blk ∈ h.openings.block vecSize := by

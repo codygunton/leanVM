@@ -42,7 +42,7 @@ abbrev NextI (cold : Option Nat) (k : Nat) (rt : Runtime) (S : Nat) (σs : RtSta
 theorem seed_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (t : Nat) :
     ∀ n e st, e < n → AtI cold k rt S σs T sc a tb m0 c436 (Sd t e) st →
-      Eventually (Host.step) (AtI cold k rt S σs T sc a tb m0 c466 (Seeded t)) st := by
+      Eventually (step1 Host.exe) (AtI cold k rt S σs T sc a tb m0 c466 (Seeded t)) st := by
   intro n
   induction n with
   | zero => intro e st he; omega
@@ -62,7 +62,7 @@ theorem seed_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
 theorem unr_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (t : Nat) :
     ∀ n j st, 4096 - j < n → AtI cold k rt S σs T sc a tb m0 c501 (Unr t j) st →
-      Eventually (Host.step) (NextI cold k rt S σs T sc a tb m0 t) st := by
+      Eventually (step1 Host.exe) (NextI cold k rt S σs T sc a tb m0 t) st := by
   intro n
   induction n with
   | zero => intro j st hj; omega
@@ -79,7 +79,7 @@ theorem unr_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
 theorem rem_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (t : Nat) :
     ∀ n j st, 4 - j < n → AtI cold k rt S σs T sc a tb m0 c479 (Rem t j) st →
-      Eventually (Host.step) (NextI cold k rt S σs T sc a tb m0 t) st := by
+      Eventually (step1 Host.exe) (NextI cold k rt S σs T sc a tb m0 t) st := by
   intro n
   induction n with
   | zero => intro j st hj; omega
@@ -96,10 +96,10 @@ theorem rem_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
 /-- **A task** from the tasks' loop's head: its seed, then its chunk's words. -/
 theorem task_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t : Nat} {st : MachineState} (hA : AtI cold k rt S σs T sc a tb m0 c377 (TaskAt t) st) :
-    Eventually (Host.step) (NextI cold k rt S σs T sc a tb m0 t) st := by
+    Eventually (step1 Host.exe) (NextI cold k rt S σs T sc a tb m0 t) st := by
   obtain ⟨g, hA⟩ := hA
   have fill : ∀ s, AtI cold k rt S σs T sc a tb m0 c466 (Seeded t) s →
-      Eventually (Host.step) (NextI cold k rt S σs T sc a tb m0 t) s := fun s ⟨g, hA⟩ =>
+      Eventually (step1 Host.exe) (NextI cold k rt S σs T sc a tb m0 t) s := fun s ⟨g, hA⟩ =>
     (c466_step hp h hS8 hA).bind fun s hs => by
       rcases hs with hs | hs | hs | hs
       · exact rem_run hp h hS8 t _ _ s (Nat.lt_succ_self _) hs
@@ -115,7 +115,7 @@ theorem task_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
 theorem tasks_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) :
     ∀ n t st, 2 ^ 64 - t < n → AtI cold k rt S σs T sc a tb m0 c377 (TaskAt t) st →
-      Eventually (Host.step)
+      Eventually (step1 Host.exe)
         (AtI cold k rt S σs T sc a tb m0 c339 (fun g d => Done g d (nOf g))) st := by
   intro n
   induction n with
@@ -145,7 +145,7 @@ theorem inline_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377 (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d
     ∧ g 93 = 0) g st) :
-    Eventually (Host.step) (fun st2 => ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
       (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Done g d (nOf g)) g st2) st :=
   tasks_run hp h hS8 _ 0 st (Nat.lt_succ_self _) ⟨g, { hA with p := ⟨hA.p.1, taskAt_zero hA.p.2⟩ }⟩
 

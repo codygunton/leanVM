@@ -87,12 +87,12 @@ theorem formatInner_specV {tr : Steps} [TakesV tr] {σ : RtState} {ps : List Fmt
 omit [View] in
 /-- **`format_inner` meets its contract** in the program's own run, with the stop `FStop`. -/
 theorem formatInner_specS (hp : FmtPlaced) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0)
-    (hS : S0 + 400 ≤ S) (hS' : 416 ≤ S) : FormatInnerSpecS (Host.step) rt S :=
+    (hS : S0 + 400 ≤ S) (hS' : 416 ≤ S) : FormatInnerSpecS (step1 Host.exe) rt S :=
   fun σ _ _ _ m hm ↦
     letI : View := ⟨fun _ ↦ True, fun _ ↦ True, fun _ ↦ True, fun _ ↦ True, fun _ _ ↦ trivial, fun _ _ ↦ trivial,
       fun _ _ _ _ _ ↦ trivial⟩
-    haveI : TakesV (Host.step) := ⟨fun _ _ h ↦ Kraken.Effects.AllAcc.all h⟩
-    have hlib : LibV (Host.step) rt S0 σ.live :=
+    haveI : TakesV (step1 Host.exe) := ⟨fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h⟩
+    have hlib : LibV (step1 Host.exe) rt S0 σ.live :=
       { malloc := fun σ m h ↦ hmal σ m h.1
         realloc := fun σ n0 m h ↦ hre σ n0 m h.1
         memcpy := fun m h ↦ hmc m h.1 }
@@ -105,7 +105,7 @@ capacity overflow needs more. -/
 theorem formatInner_alloc (hp : FmtPlaced) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0)
     (hS : S0 + 400 ≤ S) (hS' : 416 ≤ S) (σ : RtState) (ps : List FmtPiece) (args : List FmtArg)
     (ts : List (List UInt8)) (h1 : (fmtTemplate ps).length ≤ 2 ^ 60) (h2 : (fmtText ps ts).length ≤ 2 ^ 60) :
-    SpecOr (Host.step) AllocStop (Kraken.label! fmtInnerLabel) (FormatInnerPre rt S σ ps args ts)
+    SpecOr (step1 Host.exe) AllocStop (Kraken.label! fmtInnerLabel) (FormatInnerPre rt S σ ps args ts)
       (FormatInnerPost rt S σ (fmtText ps ts)) := fun m hm ↦
   (formatInner_specS hp hmal hre hmc hS hS' σ ps args ts m hm).monoR fun _ h ↦
     h.imp_right (·.2 ⟨h1, h2⟩)

@@ -53,13 +53,13 @@ variable [Host] {S k : Nat} {p : BitVec 64} {n f0 h0 : Nat} {m0 : MachineData} {
 theorem start (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (hpc : st.pc = Host.addrOf (k + 132))
     (hL : Loc S p n m0 st.data 1 0) (h8 : reg st.data .r8 = BitVec.ofNat 64 2) (hax : reg st.data .rax = p)
     (h9 : (reg st.data .r9).toNat = n) (hdx : (reg st.data .rdx).toNat = n) :
-    Eventually (Host.step) (Goal S p n m0) st := by
+    Eventually (step1 Host.exe) (Goal S p n m0) st := by
   have p0 : p + BitVec.ofNat 64 0 = p := BitVec.add_zero p
   have hn := n_lt h
   have go : ∀ {Rs : List (BitVec 64 × Nat)} {E : Env} {L : SState} {st' : MachineState},
       EnvOf E st.data (regsOf 32 m0 (Os m0) Rs) → Match E L st'.data → In S 32 (NextG m0) rs kp m0 st'.data →
       startChk L = true → (reg st'.data .r9).toNat = n → st'.pc = Host.addrOf (k + 105) →
-      Eventually (Host.step) (Goal S p n m0) st' := fun {Rs E L st'} hE hm hI hc h9' hpc' ↦ by
+      Eventually (step1 Host.exe) (Goal S p n m0) st' := fun {Rs E L st'} hE hm hI hc h9' hpc' ↦ by
     simp only [startChk, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
     obtain ⟨⟨⟨⟨⟨c1, c2⟩, c3⟩, c4⟩, c5⟩, c6⟩ := hc
     refine loopB hp h n 0 st' (Nat.sub_le _ _) hpc' ⟨.at_ hE hm hI c1
@@ -143,7 +143,7 @@ theorem start (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (
 theorem head (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (hpc : st.pc = Host.addrOf (k + 24))
     (hL : Loc S p n m0 st.data f0 0) (h8 : reg st.data .r8 = BitVec.ofNat 64 2)
     (h10 : reg st.data .r10 = BitVec.ofNat 64 f0) (hh : WordAt st.data.dmem (reg m0 .rsi + 58#64) 1 h0) :
-    Eventually (Host.step) (Goal S p n m0) st := by
+    Eventually (step1 Host.exe) (Goal S p n m0) st := by
   have p0 : p + BitVec.ofNat 64 0 = p := BitVec.add_zero p
   have hn := n_lt h
   have c0 : reg m0 .rsi + BitVec.ofNat 64 0 = reg m0 .rsi := BitVec.add_zero _

@@ -116,8 +116,8 @@ theorem walk (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 (bufBlk p ca
     (hlo : limOk 96 [24, 8] lim = true) (hsub : ∀ q ∈ ex', q ∈ ex) (hms : missOk 96 (kept 96 pu ex') lim = true)
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', Lf rt S σ0 (bufBlk p cap) v R m0 96 pu σ L ex' (ienv 96 m0 v (ys ++ xs) st.data
-      (Host.addrOf (k + j)).toBitVec) st.data lim k lf st' → Eventually (Host.step) Q st') lv) :
-    Eventually (Host.step) Q st := by
+      (Host.addrOf (k + j)).toBitVec) st.data lim k lf st' → Eventually (step1 Host.exe) Q st') lv) :
+    Eventually (step1 Host.exe) Q st := by
   subst hxz
   have hcpy : ("memcpy" : Label) ∈ runtimeSyms := by simp [runtimeSyms]
   refine St.step hp hw he hS hC j (ys ++ xs) rfl (fun r hr ↦ ?_) hpc hj hr ⟨rfl, trivial⟩ (fun w hw ↦ ?_) lim hlim
@@ -179,7 +179,7 @@ theorem len_eval {S1 : SState} {m' : MachineData} {Ys : List Blk} {ret : BitVec 
 theorem from58 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 (bufBlk p cap) v [] R m0) (hS : 96 ≤ S)
     (hM : Md rt S σ0 v p cap len R m0 σ p1 cap1 st.data) (hroom : len + (reg st.data .rbx).toNat ≤ cap1)
     (hpc : st.pc = Host.addrOf (k + 58)) :
-    Eventually (Host.step) (Goal rt S σ0 v p cap len m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st := by
   refine walk hp he hS hM.st 0 [] rfl (fun _ h ↦ nomatch h) w58 hpc rfl hM.regs (fun _ h ↦ nomatch h) [(1, 16, 24)]
     (by decide +kernel) rfl (fun _ h ↦ h) rfl ⟨fun st' f ↦ ?_, trivial⟩
   obtain ⟨g1, g2, g3⟩ := f.ret he hM.st.fr rfl (by decide +kernel) (by decide +kernel) saved_all (.refl _)
@@ -204,7 +204,7 @@ theorem from58 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 (bufBlk p 
 theorem from52 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt Sl) (he : Ent rt S σ0 (bufBlk p cap) v [] R m0)
     (hS : 96 + Sl ≤ S) (hM : Md rt S σ0 v p cap len R m0 σ p1 cap1 st.data) (hn : (reg st.data .rbx).toNat ≠ 0)
     (hroom : len + (reg st.data .rbx).toNat ≤ cap1) (hpc : st.pc = Host.addrOf (k + 52)) :
-    Eventually (Host.step) (Goal rt S σ0 v p cap len m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st := by
   have hS' : 96 ≤ S := by omega
   refine walk hp he hS' hM.st 58 [] rfl (fun _ h ↦ nomatch h) w52 hpc rfl hM.regs (fun _ h ↦ nomatch h) [(0, 0, 8)]
     (by decide +kernel) rfl (fun _ h ↦ h) rfl ⟨fun st1 f ↦ ?_, trivial⟩
@@ -283,7 +283,7 @@ theorem from83 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt Sl) (hr
     (he : Ent rt S σ0 (bufBlk p cap) v [] R m0) (hS : 96 + Sl ≤ S) (hSr : 96 + Sr ≤ S)
     (hM : Md rt S σ0 v p cap len R m0 σ p cap st.data) (hroom : cap < len + (reg st.data .rbx).toNat)
     (h32 : (reg st.data .rbx).toNat ≤ 32)
-    (hpc : st.pc = Host.addrOf (k + 83)) : Eventually (Host.step) (Goal rt S σ0 v p cap len m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 83)) : Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st := by
   have hS' : 96 ≤ S := by omega
   have hle := hM.vec.2.2.2
   refine walk hp he hS' hM.st 90 [] rfl (fun _ h ↦ nomatch h) w83 hpc rfl hM.regs (fun _ h ↦ nomatch h) [(0, 0, 8)]
@@ -349,13 +349,13 @@ theorem failed (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX
     (hpc : st.pc = Host.addrOf (k + 26))
     (again : ∀ st', st'.pc = Host.addrOf (k + 17) → Lp rt S σ0 v p cap len R m0 8 σ st'.data →
       OwnSame σ st.data st'.data → Interrupted st.data.dmem e →
-      Eventually (Host.step) (Goal rt S σ0 v p cap len m0) st') :
-    Eventually (Host.step) (Goal rt S σ0 v p cap len m0) st := by
+      Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st') :
+    Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st := by
   -- What follows once `OS_FUNCTIONS` is std's table.
   have from30 : ∀ st', st'.pc = Host.addrOf (k + 30) → Lp rt S σ0 v p cap len R m0 8 σ st'.data →
       OwnSame σ st.data st'.data → WordAt st'.data.dmem osf 8 (la hrkOsTable).toNat →
       reg st'.data .rbx = ((BitVec.ofNat 64 (wordOf st.data.dmem e 4)).setWidth 32).signExtend 64 →
-      Eventually (Host.step) (Goal rt S σ0 v p cap len m0) st' := fun st1 hpc1 hL1 ho1 hosf hbx ↦ by
+      Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st' := fun st1 hpc1 hL1 ho1 hosf hbx ↦ by
     refine walk hp he hS hL1.st 34 [] rfl (fun _ h ↦ nomatch h) w30 hpc1 rfl hL1.regs (fun w hw ↦ ?_) [(0, 0, 8)]
       (by decide +kernel) rfl (fun _ h ↦ h) rfl ⟨fun st2 f ↦ ?_, trivial⟩
     · rw [List.mem_singleton] at hw
@@ -415,7 +415,7 @@ theorem failed (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX
 theorem entry (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 (bufBlk p cap) (reg m0 .rsi) [] R m0) (hS : 96 ≤ S)
     (hv : VecAt m0.dmem (reg m0 .rsi) p cap len) {Q : MachineState → Prop}
     (cont : ∀ st, Lp rt S σ0 (reg m0 .rsi) p cap len R m0 8 σ0 st.data → st.pc = Host.addrOf (k + 17) →
-      Eventually (Host.step) Q st) : Eventually (Host.step) Q ⟨m0, Host.addrOf (k + 0)⟩ := by
+      Eventually (step1 Host.exe) Q st) : Eventually (step1 Host.exe) Q ⟨m0, Host.addrOf (k + 0)⟩ := by
   refine St.enter (pu := pu) hp wEntry he hS 0 (ys) rfl (fun r hr ↦ ?_) rfl
     ⟨(BitVec.sub_add_cancel _ _).symm, (BitVec.add_zero _).symm, trivial⟩ ⟨rfl, trivial⟩
     (fun w hw ↦ ?_) [(0, 8, 96)] (by decide +kernel) rfl ⟨fun st f ↦ ?_, trivial⟩
@@ -439,7 +439,7 @@ theorem loop (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64
     (hcpy : MemcpySpec rt Sl) (hres : ReserveStdSpec rt Sr) (he : Ent rt S σ0 (bufBlk p cap) v [] R m0)
     (hS : 96 + Sl ≤ S) (hSr : 96 + Sr ≤ S) : ∀ n σ (st : MachineState), Rt.Left σ st.data.dmem n →
       Lp rt S σ0 v p cap len R m0 8 σ st.data → st.pc = Host.addrOf (k + 17) →
-      Eventually (Host.step) (Goal rt S σ0 v p cap len m0) st := by
+      Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st := by
   have hS' : 96 ≤ S := by omega
   intro n
   induction n using Nat.strongRecOn with

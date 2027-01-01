@@ -65,7 +65,7 @@ def ProveExecutionFrom [Host] (K : DataMem → Prop) (Stp : MachineState → Pro
     C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) →
     ∀ m, ProveExecutionFreedPre PR XR rt S σ x program bl e ks ebl kbl ρ m ∧ FromEntry σ0 m0 σ m ∧ AtCall K m0 bl
       (ebl ++ kbl) m →
-      Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         ProveExecutionFreedPost C rt S σ x program e ks ebl kbl ρ m st.data) ∨ Stp st)
         ⟨m, Kraken.label! proveExecutionLabel⟩
 
@@ -94,7 +94,7 @@ def ProveExecutionFromAnd [Host] (K : DataMem → Prop) (B : List HeapBlock → 
     C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) →
     B ebl kbl → ∀ m, ProveExecutionFreedPre PR XR rt S σ x program bl e ks ebl kbl ρ m ∧ FromEntry σ0 m0 σ m ∧
         ExecutionCall σ0 S0 m0 σ (ebl ++ kbl) m ∧ AtCall K m0 bl (ebl ++ kbl) m →
-      Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         ProveExecutionFreedPost C rt S σ x program e ks ebl kbl ρ m st.data ∧ G) ∨ Stp st)
         ⟨m, Kraken.label! proveExecutionLabel⟩
 
@@ -402,7 +402,7 @@ theorem okRunFreed_step_and {rt0 : Runtime} {K : DataMem → Prop} {B : List Hea
     (hS : Sc + frameSize ≤ S) (hpre : CpuProvePreGot PR rt0 S σ0 x program bl (reg m0 .r9).toNat m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP K B XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH (tail 67)
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH (tail 67)
       (fun g d ↦ FinP C rt σ0 m0 x program g d ∧ G) g' st' (rtRel σ0.own)) ∨ Stp st') st :=
   okRunFreed_step_in (walks_exe hp) hK hpe hS hpre hA
 
@@ -413,7 +413,7 @@ theorem okRunFreed_step {K : DataMem → Prop} {B : List HeapBlock → List Heap
     (hS : Sc + frameSize ≤ S) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP K B XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH (tail 67)
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH (tail 67)
       (FinP C rt σ0 m0 x program) g' st' (rtRel σ0.own)) ∨ Stp st') st :=
   (okRunFreed_step_and (G := True) hp hK (fun σ e ks ebl kbl hr _ m h ↦
     (hpe σ e ks ebl kbl hr m ⟨h.1, h.2.1, h.2.2.2⟩).mono fun _ h ↦ h.imp_left fun ⟨a, b, c⟩ ↦ ⟨a, b, c, trivial⟩) hS hpre hA).mono
@@ -430,7 +430,7 @@ theorem cpu_prove_freed_from [Host] {Trace Block : Type} {k : Nat} (hp : Placed 
     {Stp : MachineState → Prop} (hex : ExecuteWithFrom K S Stp σ0 m0 PR C XR rt Sc x)
     (hpe : ProveExecutionFrom K Stp σ0 m0 PR C XR rt Sc x program bl ρ) (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc)
     (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       CpuProvePostM C rt S σ0 x program ρ m0 st.data) ∨ Stp st) ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   have hρ : (reg m0 .r9).toNat = ρ := hpre.2.2.2.2.2.2.2.2.2.1
   subst hρ

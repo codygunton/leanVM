@@ -62,7 +62,7 @@ theorem pool_test_run {K : Nat} {seg : List Directive} (hp : Placed seg K) {S0 S
     (hmem : S1.mem = []) (hrsp : S1.reg .rsp = some (.reg .rsp)) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
     (w : PoolWayNew rt C m σ l d) {st : MachineState} (hpc : st.pc = Host.addrOf (K + 0))
     (hd : st.data.dmem = d) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (K + 3) ∧ st'.data.dmem = d ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (K + 3) ∧ st'.data.dmem = d ∧
       reg st'.data .rsp = reg st.data .rsp ∧ st'.data.df = st.data.df) st := by
   subst hd
   obtain ⟨hmS, -⟩ := poolStatic h hT w
@@ -90,7 +90,7 @@ RSP and DF kept. -/
 theorem set_pool_test {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
     (w : PoolWayNew rt C m σ l d) {st : MachineState} (hpc : st.pc = Host.addrOf (K0 + b309Offset + 0))
     (hd : st.data.dmem = d) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (K0 + b310Offset) ∧ st'.data.dmem = d ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (K0 + b310Offset) ∧ st'.data.dmem = d ∧
       reg st'.data .rsp = reg st.data .rsp ∧ st'.data.df = st.data.df) st :=
   (pool_test_run (spoolSeg_placed hcode) wSPool rfl rfl h hT w hpc hd).mono fun _ h ↦
     ⟨h.1.trans (by rw [Nat.add_assoc K0 b309Offset 3, slock_eq]), h.2⟩

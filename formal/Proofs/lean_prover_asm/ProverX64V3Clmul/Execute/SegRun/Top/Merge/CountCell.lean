@@ -145,8 +145,8 @@ theorem CountSt.windowW [ObPin] (hL : Layout c) {A B : Cut2} (h : CountSt c x A 
 theorem cpage_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x (evJ 3526) q g st)
     (hP : CountPut c x G j0 v y m0 q.m st.data) {R : MachineState → Prop}
     (kC : ∀ (N : Nat) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x cCountCell q g' st' →
-      CountCellAt x G j0 v y N m0 q.m g' st'.data → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      CountCellAt x G j0 v y N m0 q.m g' st'.data → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hB, hmem, hN, hbx, h13, h88⟩ := hP
   obtain ⟨hget, hy, hf⟩ := hB.facts
   obtain ⟨w0, w32, w40, w44⟩ := h.tab.entry y hy hf
@@ -253,10 +253,10 @@ theorem cpage_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage
 theorem ccell_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x cCountCell q g st)
     (hC : CountCellAt x G j0 v y N m0 q.m g st.data) (hI : ItemsPut x m0 v) {R : MachineState → Prop}
     (kE : ∀ (q' : CountObj) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x (evJ 3551) q' g' st' →
-      ItemsPut x q'.m x.items.length → Eventually (Host.step) R st')
+      ItemsPut x q'.m x.items.length → Eventually (step1 Host.exe) R st')
     (kT : ∀ (j1 : Nat) (q' : CountObj) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x (evJ 3496) q' g' st' →
-      CountScan x st'.data G j1 (v + 1) → ItemsPut x q'.m (v + 1) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      CountScan x st'.data G j1 (v + 1) → ItemsPut x q'.m (v + 1) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hB, hmem, hN, h13, a, hwa, h46⟩ := hC
   obtain ⟨hget, hy, hf⟩ := hB.facts
   have hk32 := h.key_lt hy hf

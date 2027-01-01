@@ -187,8 +187,8 @@ theorem box_call (hL : L.Ok) (hfree : FreeSpec rt S) {rBox rCap : Reg64}
     (I : InSlot L rt S σ buf q len bl m0 mp i rBox rCap s d st) (hpc : st.pc = Host.addrOf kc)
     (hBd : (s.box, s.nBox) ∉ d) (hpf : d ++ (v.buf, v.n) :: r <+: upTo bl len)
     (cont : ∀ st', st'.pc = Host.addrOf (kc + bc.length) →
-      InSlot L rt S σ buf q len bl m0 mp i rBox rCap s (d ++ vb v) st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      InSlot L rt S σ buf q len bl m0 mp i rBox rCap s (d ++ vb v) st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hl, hp'⟩ := V.pfx_call hpf
   have hdv : (Sym.load 2 (o + 8) 8).eval
       (bEnv L m0 q i s.box st.data (Host.addrOf (kc + bc.length)).toBitVec) = v.buf :=
@@ -217,7 +217,7 @@ theorem box_phase (hL : L.Ok) (hfree : FreeSpec rt S) {rBox rCap : Reg64}
     (hv : VecAt m0.dmem (s.box + 30016#64) o v)
     (I : InSlot L rt S σ buf q len bl m0 mp i rBox rCap s d st) (hpc : st.pc = Host.addrOf kt)
     (hBd : (s.box, s.nBox) ∉ d) (hpf : v.cap ≠ 0 → d ++ (v.buf, v.n) :: r <+: upTo bl len) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (kc + bc.length) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (kc + bc.length) ∧
       InSlot L rt S σ buf q len bl m0 mp i rBox rCap s (d ++ vb v) st') st := by
   have hm := I.match_b 0
   refine I.1.test hkt hxt (V.wf_b hL I.1.il hB (I.1.toTail.kept P) I.1.pfx hBd 0) hm rfl hmt hlt hpc
@@ -309,7 +309,7 @@ theorem slot_spec (hL : L.Ok) (hW : 24 ≤ L.W) (hfree : FreeSpec rt S) {xs : Na
     -- The slot.
     (hxs : (xs i).At m0.dmem (sb L q i))
     (B : Body L rt S σ buf q len bl m0 mp i (upTo bl i) st) (hpc : st.pc = Host.addrOf kH) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf kN ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf kN ∧
       Body L rt S σ buf q len bl m0 mp i (upTo bl (i + 1)) st') st := by
   have hil := B.il
   obtain ⟨hw0, hw8, hw16, hsome⟩ := hxs
@@ -359,7 +359,7 @@ theorem slot_spec (hL : L.Ok) (hW : 24 ≤ L.W) (hfree : FreeSpec rt S) {xs : Na
     ⟨B2, (reg_kept hmAS hmm2 hcA.1 hcA.2).trans hrcap1, by rw [hmm2.regs _ _ hbA]; exact hbox⟩
   rw [cap_test (B1.load_box V P hB hBU (o := 0) (by omega) hv1.1
     (env := bEnv L m0 q i (xs i).box st1.data 0) rfl rfl)] at hpc2
-  have ph1 : Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf kT2 ∧
+  have ph1 : Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf kT2 ∧
       InSlot L rt S σ buf q len bl m0 mp i rBox rCap (xs i) (upTo bl i ++ vb (xs i).v1) st') st2 := by
     by_cases hc1 : (xs i).v1.cap = 0
     · rw [show ((xs i).v1.cap != 0) = false by simp [hc1]] at hpc2

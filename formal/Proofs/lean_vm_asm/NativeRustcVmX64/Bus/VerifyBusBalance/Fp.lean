@@ -41,8 +41,8 @@ theorem indexCall (h : VerifyBusBalancePre a s0 L m0)
         NativeRustcVm.InRange (loc m0 o) 24 q ∨ NativeRustcVm.InRange (loc m0 112) 24 q) →
       Kept st.data.dmem m2.dmem →
       (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (Host.step) R ⟨m2, next⟩) :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R ⟨m2, next⟩) :
+    Eventually (step1 Host.exe) R st := by
   have hS := pre_stack h
   have hle : 7168 - 80 + indexMleFromStack ≤ NN := le_index
   have hn : (min j pt.size).toUInt64.toBitVec.toNat = min j pt.size := toNat_u64 (by omega)
@@ -187,8 +187,8 @@ theorem fp_spec {k : Nat} (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
     {w pt tv mem : Array EW} {beta mf bf share : EW} {bp : Array EW} {bv : EW} {s : TState} {d : MachineData}
     (A : AtFp a s0 L m0 w pt tv mem beta mf bf share bp bv s d)
     (cont : ∀ d', AtPush a s0 L m0 w beta pt tv mem mf bf share bp bv s d' →
-      Eventually (Host.step) (Goal a s0 L m0) ⟨d', Host.addrOf (k + b42Offset)⟩) :
-    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b39Offset)⟩ := by
+      Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d', Host.addrOf (k + b42Offset)⟩) :
+    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b39Offset)⟩ := by
   have hS := pre_stack h
   have hbn := (pre_bus h).2.1
   have hbcap : 145648 ≤ busBytes := by rw [busBytes_eq]; decide

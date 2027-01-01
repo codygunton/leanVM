@@ -53,10 +53,26 @@ public instance [Host] : Kraken.Layout Host.prog := Host.layout
 /-- The laid out program. -/
 @[expose] public def Host.exe [Host] : Executable := Host.prog.toExecutable
 
-/-- A step of the laid out program in the thread whose FS base is `Host.tp`: it claims nothing of a state with another base. No step changes the base
-(`step1_fsBase`), so a run that starts with it is one of `step1` (`eventually_of_stepAt`). -/
-@[expose] public def Host.step [Host] (s : MachineState) (post : @Post MachineState) : Prop :=
-  stepAt Host.tp Host.exe s post
+/-- **A step in the thread whose FS base is `Host.tp`**: as Kraken's `step1`, but it claims nothing of a state with another base. No step changes the
+base (`step1_fsBase`), so a run that starts with it is a run of Kraken's (`eventually_of_step1At`). In the namespaces below, `step1` is this one;
+Kraken's is `_root_.step1`. -/
+public abbrev NativeRustcX64.step1 [Host] (exe : Executable) : MachineState → (MachineState → Prop) → Prop := step1At Host.tp exe
+
+/-- A step of the laid out program in the run's thread. -/
+public abbrev Host.step [Host] : MachineState → (MachineState → Prop) → Prop := step1At Host.tp Host.exe
+
+namespace ProverAsm export NativeRustcX64 (step1) end ProverAsm
+namespace ProverX64V3Clmul export NativeRustcX64 (step1) end ProverX64V3Clmul
+namespace NativeRustcVmX64 export NativeRustcX64 (step1) end NativeRustcVmX64
+namespace Deployment export NativeRustcX64 (step1) end Deployment
+namespace ProverEnd export NativeRustcX64 (step1) end ProverEnd
+namespace Frozen export NativeRustcX64 (step1) end Frozen
+namespace ProverFVDraft export NativeRustcX64 (step1) end ProverFVDraft
+namespace SphincsAsm export NativeRustcX64 (step1) end SphincsAsm
+namespace XmssAsm export NativeRustcX64 (step1) end XmssAsm
+namespace VmAsm export NativeRustcX64 (step1) end VmAsm
+namespace Wave0 export NativeRustcX64 (step1) end Wave0
+namespace NativeRustcProverX64 export NativeRustcX64 (step1) end NativeRustcProverX64
 
 /-- The address of the program's `k`th directive. -/
 @[expose] public def Host.addrOf [Host] (k : Nat) : Int64 := Host.exe.addrOf k

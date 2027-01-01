@@ -23,7 +23,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims; look for a premise that hides in it (an existence, a disjunction):
 
-- claim Eventually (step1 exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ReservePostFor 1 1 rt S σ h m st.data ∨ AllocStop st) { data := m, pc := label! reserveSym }
+- claim Eventually (_root_.step1 exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ReservePostFor 1 1 rt S σ h m st.data ∨ AllocStop st) { data := m, pc := label! reserveSym }
 
 `h`: the vector's header read from the memory at RDI (`rawVecAtB`, not written yet).
 -/

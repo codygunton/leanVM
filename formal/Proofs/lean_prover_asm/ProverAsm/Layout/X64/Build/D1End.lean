@@ -86,7 +86,7 @@ theorem rel_core (hp : Placed code k) {Sd : Nat} (hSd : Sd + drainFrame + 8 ≤ 
     (hgn : NoWrap (addrOf globalPanicCountLabel) 8)
     (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) {m : MachineData}
     (hq : Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem m st) :
-    Eventually (Host.step) (fun st' ↦ ∃ σ1 lines1, AtDone k rt S σ T pool wp cell sc a m0 σ' base n o st' σ1 lines1) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ1 lines1, AtDone k rt S σ T pool wp cell sc a m0 σ' base n o st' σ1 lines1) st := by
   obtain ⟨⟨hrspm, hrdi, hvm, hW⟩, hpc, hrsp, hr13, hr15, hdf, hr14, ⟨j, hwait⟩, ⟨σ1, lines1, hend⟩, hwoken⟩ := hq
   have L : CallSince T pool wp a.taken σ sc.lines mE.dmem σ' sc.lines o.data.dmem := by rw [ed]; exact h.since
   have hd128 : drainFrame = 128 := rfl
@@ -455,7 +455,7 @@ theorem d1_run (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0
     (hpre : BuildPreAt .none rt₀ S σ T pool wp cell tb sc proveBuildLoc a m0) {Sd : Nat}
     (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame)
     (hT : 2 ≤ T) (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) :
-    Eventually (Host.step) (fun st ↦ ∃ σ1 lines1, AtDone k rt S σ T pool wp cell sc a m0 σ' base n o st σ1 lines1) o := by
+    Eventually (step1 Host.exe) (fun st ↦ ∃ σ1 lines1, AtDone k rt S σ T pool wp cell sc a m0 σ' base n o st σ1 lines1) o := by
   refine Eventually.bind (d1_dispatch hp hpT hpre hd h40 hSd hbud hT h) fun st hq ↦ ?_
   have E := hpre.entryOk (v := (gPowersVtableLabel, gPowersTrampoline)) List.mem_cons_self
   have ed := entryM_dmem m0

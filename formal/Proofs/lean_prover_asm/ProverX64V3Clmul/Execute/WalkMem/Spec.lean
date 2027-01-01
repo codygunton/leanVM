@@ -31,13 +31,13 @@ open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec)
 /-- **The loop's ends**: `Pieces`' `entry`, `exit` and `err`, for each `W`. -/
 structure EndPieces [Host] (W : Prop) (K : MemWalkKit) (rt : Runtime) (S : Nat) (k : Nat) : Prop where
   entry : ∀ σ plan prog x es stop bl tb m, WalkIn stop x → WalkMemPre K rt S σ plan prog x es stop bl tb m →
-    Eventually (Host.step) (fun st ↦ ProverX64V3Clmul.Runtime.AllocAbort st ∨ ∃ (c : Ctx) (L : Nat),
+    Eventually (step1 Host.exe) (fun st ↦ ProverX64V3Clmul.Runtime.AllocAbort st ∨ ∃ (c : Ctx) (L : Nat),
       c.K = K ∧ c.rt = rt ∧ c.S = S ∧ c.m0 = m ∧ c.plan = plan ∧ c.prog = prog ∧ c.stop = stop ∧
       HeadSt k c ⟨σ, x, es, bl, tb⟩ L x.2.1.steps st) ⟨m, Host.addrOf k⟩
   exit : ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ExitSt k c a L st →
-    Eventually (Host.step) (fun st ↦ Ret c a st ∨ WStop W c a st) st
+    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st
   err : ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ErrSt k c a L st →
-    Eventually (Host.step) (fun st ↦ Ret c a st ∨ WStop W c a st) st
+    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st
 
 /-- **The loop's own code**, from its ends. -/
 theorem pieces_of_ends [Host] {K : MemWalkKit} {rt : Runtime} {S k : Nat}

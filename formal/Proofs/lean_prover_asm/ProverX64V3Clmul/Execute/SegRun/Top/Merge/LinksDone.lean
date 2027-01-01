@@ -179,18 +179,18 @@ theorem LoopP.loop [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitI
     (hrs : ReserveAlloc coreReserveSym 4 4 P.c.rt (P.c.S + walkFrame)) (hcp : MemcpySpec P.c.rt (P.c.S + walkFrame))
     (hP : P.Ok d0) (kS : ∀ st', AllocAbort st' → R st')
     (kE : ∀ v bl σ tb st', (lview P.T).fullList.length ≤ v → P.St 3022 bl σ tb [] (P.mem v) st' →
-      Eventually (Host.step) R st') :
+      Eventually (step1 Host.exe) R st') :
     (∀ (N v G j0 : Nat) (st : MachineState), (lview P.T).fullList.length ≤ v + N → P.Head d0 v G j0 st →
-      Eventually (Host.step) R st) ∧
-    ∀ (v G j0 x : Nat) (st : MachineState), P.Item d0 v G j0 x st → Eventually (Host.step) R st := by
-  have item : ∀ {v : Nat}, (∀ G j0 st', P.Head d0 (v + 1) G j0 st' → Eventually (Host.step) R st') →
-      ∀ (G j0 x : Nat) (st : MachineState), P.Item d0 v G j0 x st → Eventually (Host.step) R st :=
+      Eventually (step1 Host.exe) R st) ∧
+    ∀ (v G j0 x : Nat) (st : MachineState), P.Item d0 v G j0 x st → Eventually (step1 Host.exe) R st := by
+  have item : ∀ {v : Nat}, (∀ G j0 st', P.Head d0 (v + 1) G j0 st' → Eventually (step1 Host.exe) R st') →
+      ∀ (G j0 x : Nat) (st : MachineState), P.Item d0 v G j0 x st → Eventually (step1 Host.exe) R st :=
     fun {v} kH G j0 x st h ↦ by
-      have moved : ∀ st', P.Moved d0 v G j0 x st' → Eventually (Host.step) R st' := fun st' h' ↦
+      have moved : ∀ st', P.Moved d0 v G j0 x st' → Eventually (step1 Host.exe) R st' := fun st' h' ↦
         h'.step hp hL hK hfree hP (kH G j0)
       exact h.step hp hL hK hP (fun st' h' ↦ h'.step hp hL hK htb0 hr hrs hcp hP kS moved) moved
   have head : ∀ (N v G j0 : Nat) (st : MachineState), (lview P.T).fullList.length ≤ v + N → P.Head d0 v G j0 st →
-      Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st := by
     intro N
     induction N with
     | zero =>

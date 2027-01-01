@@ -43,7 +43,7 @@ theorem plan_ready_abort (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc
     (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget + 656 ≤ Sd) (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcode : OnceCode)
     (hs1 : (s.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 s.data) ∨
       ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t s) :
-    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
       At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st') s :=
   plan_ready hp' he he2 hS hA R0 E hHq hrt hk hH hM hG hro hvt hSd (by omega) allocAbort_ok hd hL (once_claim hcode hbud fun _ h ↦ h) hs1
 
@@ -54,7 +54,7 @@ theorem plan_381_abort (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc h
     (R0 : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (hHq : ∀ q, H q → Hq q) (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data)
     (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N)) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c)
     (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget + 656 ≤ Sd) (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcode : OnceCode) :
-    Eventually (Host.step) (fun st' ↦ At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st' ∨ AllocAbort st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st' ∨ AllocAbort st' ∨
       SetupStopIn rt tb off st st') st :=
   abort_stops fun _ hset ha ↦ plan_381 hp' he he2 hvn hdk hset ha hSt hSp htopo hpool hA R0 hHq hrt hk hH hM hG hro hvt hSd (by omega) allocAbort_ok hd hL
     (once_claim hcode hbud fun _ h ↦ h)

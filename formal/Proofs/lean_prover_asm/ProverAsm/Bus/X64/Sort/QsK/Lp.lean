@@ -268,7 +268,7 @@ theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
     (hheap : UnstableSpec C.lH rt S PairAt 16 n0 n1 C.Le)
     (hm3 : Median3Spec C.lM rt S' PairAt 16)
     (hA : AtK s k S σ xs m0 (lp s) (PLp PairAt 16 C.Le rt S L σ xs m0) g st) :
-    Eventually (Host.step) (LpNext s C.Le rt S L σ xs m0 k (g 21)) st := by
+    Eventually (step1 Host.exe) (LpNext s C.Le rt S L σ xs m0 k (g 21)) st := by
   have hS : s.F ≤ S := by omega
   obtain ⟨hdf, h33, ⟨hL1, hL2⟩, σc, pre, cur, hrt, hv, hperm, hdone, e20, e21, hanc⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wLp
@@ -447,7 +447,7 @@ theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
 decremented. -/
 theorem m3_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
     (hp : Placed C.code k) (hA : AtK s k S σ xs m0 (m3 s) (PM3 PairAt 16 C.Le rt S L σ xs m0) g st) :
-    Eventually (Host.step) (PivNext s C.Le rt S L σ xs m0 k (g 21)) st := by
+    Eventually (step1 Host.exe) (PivNext s C.Le rt S L σ xs m0 k (g 21)) st := by
   obtain ⟨⟨hdf, h33, ⟨hL1, hL2⟩, σc, pre, cur, hrt, hloop⟩, hz, i, hi, e28⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wM3
   have hlb := len_bound hpre

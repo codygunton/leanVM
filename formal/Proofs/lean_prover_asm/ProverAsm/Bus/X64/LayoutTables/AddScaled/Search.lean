@@ -75,7 +75,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem sn_step (hp : Placed code k)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sn 544) (PSn rt σ0 m0 f g tf tg) g' st
         (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sk 544 0) (PSk rt σ0 m0 f g tf tg 0) g'' st'
           (rtRel σ0.own) ∧
         μ (.sk 0) g'' < μ .sn g') st := by
@@ -113,7 +113,7 @@ theorem sn_step (hp : Placed code k)
 down. -/
 theorem sd_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) sd (PSd rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sn 544) (PSn rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ .sn g'' < μ .sd g') st := by
   obtain ⟨t, h, kk, kb, m, c, T, H, ctx, nd, hl, ⟨σ, xs, hG, hW, hCl, hSp, hH, hAr, hlen, hPS, hn, h30⟩,

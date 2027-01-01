@@ -35,8 +35,8 @@ variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p
 
 /-- A call of a function that may stop. -/
 theorem call_or_stop {E : MachineState → Prop} {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (h : Fmt.SpecOr (Host.step) E entry P Q) {s : MachineState} (hpc : s.pc = entry) (hP : P s.data) :
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf s.data ∧ rspOf st.data = rspOf s.data + 8#64 ∧
+    (h : Fmt.SpecOr (step1 Host.exe) E entry P Q) {s : MachineState} (hpc : s.pc = entry) (hP : P s.data) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s.data ∧ rspOf st.data = rspOf s.data + 8#64 ∧
       Q s.data st.data) ∨ E st) s := by
   obtain ⟨m, pc⟩ := s
   subst hpc
@@ -62,7 +62,7 @@ theorem turn_getenv (hget : Getenv0UnsetSpec rt Sc minStackKey) (h : ClosurePre 
     (hdi : reg st.data .rdi = fb m + BitVec.ofNat 64 56) (hsi : reg st.data .rsi = fb m + BitVec.ofNat 64 248)
     (hkey : BytesAt st.data.dmem (fb m + BitVec.ofNat 64 248) minStackKey)
     (a : NameAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R L D st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf st.data ∧ rspOf st'.data = fb m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf st.data ∧ rspOf st'.data = fb m + 8#64 ∧
       ∃ σ2 R', NameAt rt Sc σ c P tb off T m p wp i σ2 tbs Bs R' L D st'.data ∧
         WordAt st'.data.dmem (fb m + BitVec.ofNat 64 56) 8 (2 ^ 64 - 1)) st := by
   have hi0 : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs ([] ++ Bs) R st.data := a.turn
@@ -110,7 +110,7 @@ theorem read_min (hp : NativeRustcX64.Placed code k) (hget : Getenv0UnsetSpec rt
     (hL : ∀ x ∈ L, x.1 ∈ nameOs) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 153))
     (hr : rspOf st.data = fb m + 8#64) (h14 : reg st.data .r14 = fb m + BitVec.ofNat 64 248)
     (a : NameAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R L D st.data) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + 227) ∧ rspOf st'.data = fb m + 8#64 ∧
         reg st'.data .r8 = BitVec.ofNat 64 spawnDefaultStack ∧
         ∃ σ2 R', NameAt rt Sc σ c P tb off T m p wp i σ2 tbs Bs R' L D st'.data)) st := by

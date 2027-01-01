@@ -58,7 +58,7 @@ theorem absorb_spec (hp : Placed code k)
     (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m : MachineData} (hpre : UpdatePre m0) {c : Nat} {Hc : List UInt8}
     (hfu : Full m0 c Hc m) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b8Offset) ∧ Absorbed m0 c Hc st.data)
       ⟨m, Host.addrOf (k + NativeRustcX64.Common.Update.b7Offset)⟩ := by
   have g := geo_of hpre

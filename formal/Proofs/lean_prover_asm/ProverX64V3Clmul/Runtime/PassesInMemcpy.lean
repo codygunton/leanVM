@@ -63,7 +63,7 @@ private theorem pass_placed {i : Nat} (h : i < passSpec.codeFns.length) : ∃ k,
 
 /-- The step of a function that is one jump. -/
 private theorem jump_step [Host] {l l' : Label} {k : Nat} (hp : Placed (jumpFn l l') k) (m : MachineData) :
-    Host.step ⟨m, Kraken.label! l⟩ (· = ⟨m, Kraken.label! l'⟩) := by
+    step1 Host.exe ⟨m, Kraken.label! l⟩ (· = ⟨m, Kraken.label! l'⟩) := by
   have h1 : Host.addrOf (k + 1) = Kraken.label! l := (ProverAsm.Runtime.addrOf_label (hp.1.getElem?_of (i := 0) rfl rfl)).trans (hp.label (j := 0) rfl).symm
   rw [← h1]
   have ht : ∀ a b : Int64, a + (b - a) = b := fun a b ↦ by rw [Int64.add_comm, Int64.sub_add_cancel]

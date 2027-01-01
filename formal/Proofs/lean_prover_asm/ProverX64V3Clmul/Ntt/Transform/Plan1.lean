@@ -338,7 +338,7 @@ theorem Call.upd66 {g : Nat → BitVec 64} {st : MachineState} {j : Nat} {x : Bi
 (1544, 1549, 1911) are refuted, so no stop is on the way. -/
 theorem Pre.s66 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c66 c.P66 g st) :
-    Eventually (Host.step) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c106 c.P106 g' s) st := by
+    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c106 c.P106 g' s) st := by
   obtain ⟨f44, f45, f48, f49⟩ := plan_free
   have hA1 : At2 k c.m0 fsz c.Out (fun _ _ => False) c66 c.P66 (g66 g) st :=
     Call.upd66 (Call.upd66 (Call.upd66 (Call.upd66 hA (by decide) f44) (by decide) f45) (by decide) f48) (by decide) f49
@@ -356,7 +356,7 @@ theorem Pre.s66 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform
   have go : ∀ {S : SState} {s : MachineState} {v : Sym}, Match E S s.data → s.pc = Host.addrOf (k + c106.i) →
       edgeOk2 (σ106 S) c66 c106 7 S limF = true → σ106 S = [(22, v)] →
       (v.eval E).toNat = planDeep c.a.N c.a.numNtts c.a.start →
-      Eventually (Host.step) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c106 c.P106 g' s) s :=
+      Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c106 c.P106 g' s) s :=
     fun hm hpc hok hσ hv => .done _ (hp.e106 hA1 hm hpc hok hσ hv)
   -- `num_ntts` above the L2 budget
   have hl2 : 2 ^ 17 < c.a.numNtts → ¬ c.a.N - c.a.start ≤ planFit (2 ^ 18) c.a.numNtts →

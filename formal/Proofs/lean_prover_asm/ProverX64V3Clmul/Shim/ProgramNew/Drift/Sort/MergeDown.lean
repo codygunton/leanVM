@@ -164,7 +164,7 @@ copied (`mf`). -/
 theorem md_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     (hcpy : MemcpySpec rt (S - F)) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 xs eager n)) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ n' < n, ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 xs eager n')) g' st' ∧
         KeepM g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 xs eager)) g' st' ∧ KeepM g g')) st := by
@@ -187,7 +187,7 @@ theorem md_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
       writesWithin Sy limO = true → StackKept Sy = true →
       (ltC.eval (md.envAt k g st.data) = true ∧ OutFrom 3 Sy = true ∨
         ltC.eval (md.envAt k g st.data) = false ∧ OutFrom 2 Sy = true) →
-      Eventually (Host.step) (fun st' =>
+      Eventually (step1 Host.exe) (fun st' =>
         ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 xs eager)) g' st' ∧ KeepM g g') s := by
     intro Sy s hm hpc hok hcall hw hs hc
     obtain ⟨W, A, G, V, B, N, R, rs, ds, h, -, -, e12, ebp, -⟩ := md_mem hb hS hA hm hw hs hc
@@ -241,7 +241,7 @@ theorem md_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eage
     (hcpy : MemcpySpec rt (S - F)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 F (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 xs eager n)) g st →
-      Eventually (Host.step) (fun st' =>
+      Eventually (step1 Host.exe) (fun st' =>
         ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 xs eager)) g' st' ∧ KeepM g g') st := by
   intro n
   induction n using Nat.strong_induction_on with

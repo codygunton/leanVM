@@ -35,7 +35,7 @@ def cold_setup : Prop :=
     c.R.toNat % 16 = 0 → Si ≤ c.S + WalkMem.walkFrame → 8 ≤ c.S + WalkMem.walkFrame → WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0 →
     WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat → ∀ {st : MachineState}, st.pc = Host.addrOf (k + 2006) →
     reg st.data .rsp = c.R → st.data.df = false → st.data.dmem = d →
-    Eventually (Host.step) (fun st' ↦ ColdStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ ColdStop st' ∨
       (st'.pc = Host.addrOf (k + 2028) ∧ reg st'.data .rsp = c.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         (∀ o < 2448, st'.data.dmem.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)) ∧
         ∃ σ' p wp, PoolHome c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) st'.data.dmem ∧ σ'.tls 0 = tb ∧
@@ -72,7 +72,7 @@ def seg_dispatch : Prop :=
     ∀ {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop},
     (2 ≤ F.T → ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → F.JobRuns rt (segJob n J Rd Wr W) 16 e End) → ∀ {st : MachineState},
     st.pc = Host.addrOf (k + 2006) → reg st.data .rsp = F.R → st.data.df = false → st.data.dmem = F.d →
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (st'.pc = Host.addrOf (k + 2019) ∧ F.T < 2 ∧ reg st'.data .rsp = F.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         Kept F.d st'.data.dmem ∧ SameOutside F.d st'.data.dmem (InRange F.it 1)) ∨
       (st'.pc = Host.addrOf (k + 2131) ∧ 2 ≤ F.T ∧ SegOut F rt (segJob n J Rd Wr W) End (reg st.data .rbx) st'.data)) st
@@ -104,7 +104,7 @@ def finish_to_append : Prop :=
     ClaimDrains rt F.Sd F.cell F.off → 208 ≤ F.Sd → rt.budget ≤ F.Sd → ReserveSpecFor coreReserveSym 200 8 true rt F.Sr → MemcpySpec rt F.Sm →
     RustAllocSpec rt F.Sa → F.FinPre rt → F.FixPre sb → F.CntPre rs → F.SrcPcs → ∀ {st : MachineState}, st.pc = Host.addrOf (k + 3625) →
     reg st.data .rsp = F.R → st.data.df = false → st.data.dmem = F.d →
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
         (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.Called k rt σ2 l2 m2 σ' pp st'.data ∧
         AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st

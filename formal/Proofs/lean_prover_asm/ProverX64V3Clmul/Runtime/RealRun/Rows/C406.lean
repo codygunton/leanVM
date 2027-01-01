@@ -39,7 +39,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims; look for a premise that hides in it (an existence, a disjunction):
 
-- claim Eventually (step1 exe) (fun sel => c.MidEnd k c.inTask sel ∧ Eventually (step1 exe) (fun st => AtStop st ∨ c.Returned st ∧ ExactPlanAt c.T c.a (reg c.m0 rdi) st.data.dmem) sel) mid
+- claim Eventually (_root_.step1 exe) (fun sel => c.MidEnd k c.inTask sel ∧ Eventually (_root_.step1 exe) (fun st => AtStop st ∨ c.Returned st ∧ ExactPlanAt c.T c.a (reg c.m0 rdi) st.data.dmem) sel) mid
 
 `AtM` is the state at `mid`: no check yet.
 -/

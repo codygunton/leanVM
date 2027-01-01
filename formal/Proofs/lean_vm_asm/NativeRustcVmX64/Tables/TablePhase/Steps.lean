@@ -56,8 +56,8 @@ theorem blk (h : TablePhasePre a s L bus m0) {o o' : Nat} {st : MachineState} (f
         (NativeRustcVm.InRange (stackBelow m0 176) 176) →
       PcOk (frameEnv m0 st.data 176 [] (fun _ ↦ 0) (Host.addrOf (kk + ds.length)).toBitVec) x
         (Host.addrOf (kk + ds.length)) st' →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hwf := wfF h fr (vars := fun _ ↦ 0) (ret := (Host.addrOf (kk + ds.length)).toBitVec)
   refine exec_at hk hx hwf (fun _ _ ↦ rfl) hpc (matchF fr) fun st' hm hpc' ↦ ?_
   obtain ⟨fr', hs⟩ := fr.block0 (pre_parts h).1 N_ge hwf hm hmid slots_le h0
@@ -70,7 +70,7 @@ theorem exit4 {k : Nat} (hp : Placed code k) (h : TablePhasePre a s L bus m0) {s
     (hev : ∀ x s', (tablePhase L bus).run s = some (x, s') →
       TableEvalsAt st.data.dmem (reg m0 .rcx) x)
     (hnx : NextAt st.data.dmem (reg m0 .rdi) a ((tablePhase L bus).run s)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       TablePhasePost a s L bus m0 st'.data) st := by
   have hwf := wfF h fr (vars := fun _ ↦ 0) (ret := 0)
   obtain ⟨hepi, hmem, hrax⟩ := after_eq run_b4 ▸ ok_b4

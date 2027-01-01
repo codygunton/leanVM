@@ -199,7 +199,7 @@ theorem ret_err [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c 
     (hb : WordAt m.dmem (c.R + BitVec.ofNat 64 1032) 8 b.toNat)
     (hcx : st.data.regs.get64 .rcx = a) (hax : st.data.regs.get64 .rax =
       UnOp.apply (.zext .W8) .W32 (UnOp.apply (.bytes 0 1) .W64 b)) :
-    Eventually (Host.step) (fun st' ↦ AtRetPin c st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtRetPin c st') st := by
   have hres := hW.res
   rw [hw] at hres
   obtain ⟨bl', eb, rfl, he, hi, ht, hG, hm, y, hk, n, hM, hV, hbl⟩ := hres

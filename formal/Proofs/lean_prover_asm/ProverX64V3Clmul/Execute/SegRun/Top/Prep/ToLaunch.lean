@@ -33,7 +33,7 @@ theorem ready_toLaunch [Host] {rt : Runtime} {c : Ctx} {s t yp : WalkState GPow}
     (hown : OwnSpecA c.rt (c.S + WalkMem.walkFrame - ownFrame)) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame)) (hN : GPowNewSpecA c.rt (c.S + WalkMem.walkFrame - gpowNewFrame))
     (hR : Ready c s t yp p n es' bl own σ tb st) (hP : PoolAt c σ tb (bl ++ own) st.data.dmem) :
-    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
       ∃ (bl' own' : List Region) (σ' : RtState) (it bp ob : BitVec 64) (hm : MemHdrs) (pg : Nat → BitVec 64),
         Launch c s t yp p n es' bl' own' σ' tb st' ∧ PoolAt c σ' tb (bl' ++ own') st'.data.dmem ∧
         FxOk c (fxOf σ st.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp (c.es0 ++ es') bl ∧

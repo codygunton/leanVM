@@ -117,7 +117,7 @@ private theorem iterWeight (hp : Placed code k) (h : P m0)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     (h64 : pN m0 < 64) {b : Nat} {acc : EW × Nat} (hb : b < 2 ^ hN m0) {st : MachineState}
     (hat : At m0 224 NE k b5Offset (rsE m0) wr t5 (vv m0 (s5 m0 b acc)) (IM m0 acc) st) :
-    Eventually (Host.step) (At m0 224 NE k b6Offset (rsE m0) wr t5 (vv m0 (s5 m0 b acc))
+    Eventually (step1 Host.exe) (At m0 224 NE k b6Offset (rsE m0) wr t5 (vv m0 (s5 m0 b acc))
       (fun m ↦ IM m0 acc m ∧ EWAt m.dmem (fW m0) (wt m0 b))) st := by
   have hL := lay h
   have hhN : hN m0 < 64 := by have : hN m0 = pN m0 - lowN m0 := rfl; omega
@@ -181,7 +181,7 @@ theorem iterA (hp : Placed code k) (h : P m0)
     (h64 : pN m0 < 64) {b : Nat} {acc : EW × Nat} (hb : b < 2 ^ hN m0) (hacc : acc.2 ≤ wN m0)
     {st : MachineState}
     (hat : At m0 224 NE k b5Offset (rsE m0) wr t5 (vv m0 (s5 m0 b acc)) (IM m0 acc) st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (At m0 224 NE k b7Offset (rsE m0) wr t5 (vv m0 (s5 m0 b acc)) (I7 m0 b acc)) st := by
   refine (iterWeight hp h hef h64 hb hat).bind fun st1 h1 ↦ ?_
   have hL := lay h
@@ -331,7 +331,7 @@ private theorem iterMul (hp : Placed code k) (h : P m0)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {b : Nat} {acc : EW × Nat} {v : EW} {n : Nat} (hv : bv m0 acc = some (v, n)) {st : MachineState}
     (hat : At m0 224 NE k b8Offset (rsE m0) wr t5 (vv m0 (s5 m0 b acc)) (I7 m0 b acc) st) :
-    Eventually (Host.step) (At m0 224 NE k b9Offset (rsE m0) wr t8
+    Eventually (step1 Host.exe) (At m0 224 NE k b9Offset (rsE m0) wr t8
       (vv m0 {s5 m0 b acc with nb := BitVec.ofNat 64 (b + 1)})
       (fun m ↦ IM m0 (acc.1 + wt m0 b * v, n) m ∧ EWAt m.dmem (fM m0) (wt m0 b * v))) st := by
   obtain ⟨-, -, hsp8, -, -⟩ := COk.spec f_b8
@@ -386,7 +386,7 @@ theorem iterB (hp : Placed code k) (h : P m0)
     (h64 : pN m0 < 64) {b : Nat} {acc : EW × Nat} (hb : b < 2 ^ hN m0)
     (hres : resE m0 = rest (prg m0) (lowW m0) (hpt m0) b acc) {st : MachineState}
     (hat : At m0 224 NE k b7Offset (rsE m0) wr t5 (vv m0 (s5 m0 b acc)) (I7 m0 b acc) st) :
-    Eventually (Host.step) (fun st' ↦ Goal m0 st' ∨ ∃ acc' : EW × Nat,
+    Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨ ∃ acc' : EW × Nat,
       acc'.2 ≤ wN m0 ∧ resE m0 = rest (prg m0) (lowW m0) (hpt m0) (b + 1) acc' ∧
       At m0 224 NE k (if b + 1 < 2 ^ hN m0 then b5Offset else b10Offset) (rsE m0) wr t5
         (vv m0 (s5 m0 (b + 1) acc')) (IM m0 acc') st') st := by

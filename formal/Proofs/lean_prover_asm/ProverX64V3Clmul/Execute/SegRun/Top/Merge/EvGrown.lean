@@ -65,7 +65,7 @@ theorem EvM.growCall [ObPin] (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : 
     {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp ∧ ¬ BareMerge F.c) st' → R st')
     (kJ : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvM F (evJ r) [] (v :: l) m (m.grow k) g' st' →
       reg st'.data X = BitVec.ofNat 64 k → FrameC F.c st.data.dmem st'.data.dmem → EvCur F l.length st'.data →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   refine At2.walk hp h.at2 hwk ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   refine h.memCall hL hK (r' := 0) (W := fun _ ↦ False) (ret := fun mo' eb _ ↦ mo' = m.grow k ∧ eb = []) hm hmem e13 e14
     hcur hrsp hpc (List.mem_singleton_self _) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) hok hcov
@@ -123,7 +123,7 @@ theorem growP_step [ObPin] (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : La
       k < (m.grow k).used → EvPutOf F v m (m.grow k) k w → PgAt k g' →
       reg st'.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 k) → reg st'.data .rbx = BitVec.ofNat 64 k →
       WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 448) w → WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 704) w →
-      EvCur F l.length st'.data → Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨esi, edi, ersp, ebx, e12, e13, e14, emem, -⟩ := wB3406_f0
   refine EvM.growCall C hp hL hK h wB3406 emem ersp edi rfl esi ebx
     e13 e14 wB3406_0_3411.1 wB3406_0_3411.2 hk hu hx hcur
@@ -153,7 +153,7 @@ theorem growB_step [ObPin] (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : La
       k < (m.grow k).used → EvPutOf F v m (m.grow k) k w → PgAt k g' →
       reg st'.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 k) → reg st'.data .r12 = BitVec.ofNat 64 k →
       WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 528) w → WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 800) w →
-      EvCur F l.length st'.data → Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨esi, edi, ersp, ebx, e12, e13, e14, emem, -⟩ := wB3432_f0
   refine EvM.growCall C hp hL hK h wB3432 emem ersp edi rfl esi e12
     e13 e14 wB3432_0_3437.1 wB3432_0_3437.2 hk hu hx hcur
@@ -183,7 +183,7 @@ theorem growA_step [ObPin] (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : La
       k < (m.grow k).used → EvPutOf F v m (m.grow k) k w → PgAt k g' →
       reg st'.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 k) → reg st'.data .rbx = BitVec.ofNat 64 k →
       WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 528) w → WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 800) w →
-      EvCur F l.length st'.data → Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨esi, edi, ersp, ebx, e12, e13, e14, emem, -⟩ := wB3444_f0
   refine EvM.growCall C hp hL hK h wB3444 emem ersp edi rfl esi ebx
     e13 e14 wB3444_0_3449.1 wB3444_0_3449.2 hk hu hx hcur

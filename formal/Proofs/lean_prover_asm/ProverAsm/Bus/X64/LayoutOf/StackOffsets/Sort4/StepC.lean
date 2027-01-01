@@ -65,7 +65,7 @@ theorem sizes_lt [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (j : Nat)
 /-- **From `b` to `c`.** -/
 theorem c_step (hp : Placed code k) (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 56 NoOut NoH b (PB rt σ xs) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 56 NoOut NoH c (PC rt σ sizes xs) g' st') st := by
   obtain ⟨hdf, hinv, hbase⟩ := hA.p
   obtain ⟨hL, hZ, hx, h2⟩ := reads_b (k := k) (c := b) hpre hS (at_fr hA frameCut_b) hA.fixed rfl

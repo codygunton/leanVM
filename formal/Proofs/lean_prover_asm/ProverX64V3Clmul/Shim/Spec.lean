@@ -21,7 +21,7 @@ satisfying `P`, the machine inevitably returns as in `Spec` or reaches an alloca
 entry (`AtAllocFailure`). -/
 def SpecOrAlloc [Host] (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (Host.step)
+  ∀ m, P m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtAllocFailure st)
     ⟨m, entry⟩
 

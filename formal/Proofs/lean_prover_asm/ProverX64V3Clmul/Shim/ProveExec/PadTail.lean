@@ -123,7 +123,7 @@ theorem pad_task (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrO
     (hfr : Apart (rspOf st.data) 2208 it 1) (hap : Apart it 1 (addrOf topologyLabel) 20) (hnt : NoWrap (addrOf topologyLabel) 20)
     (hw : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 128#64) 8 it.toNat) (h0 : ProverAsm.Runtime.WordAt st.data.dmem it 1 0)
     (hT : TopologyAt T st.data.dmem) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 1057) ∧ (∀ r ∈ cutRegs, reg s.data r = reg st.data r) ∧ s.data.df = st.data.df ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1057) ∧ (∀ r ∈ cutRegs, reg s.data r = reg st.data r) ∧ s.data.df = st.data.df ∧
       Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (InRange it 1) ∧ ProverAsm.Runtime.WordAt s.data.dmem it 1 1) st := by
   have hm := topo_map hT
   obtain ⟨_, _, -, -, hv, -⟩ := hT
@@ -183,7 +183,7 @@ theorem pad_task (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrO
 /-- **From 1057 to an end**: nothing is written. -/
 theorem pad_count (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 1057)) (h14 : (reg st.data .r14).toNat = n) (hn : 8 * n ≤ 2 ^ 64)
     (hT : TopologyAt T st.data.dmem) (hT' : T < 2 ^ 64) (hnt : NoWrap (addrOf topologyLabel) 20) :
-    Eventually (Host.step) (fun s => s.data.dmem = st.data.dmem ∧ s.data.df = st.data.df ∧ (∀ r ∈ cutRegs, reg s.data r = reg st.data r) ∧
+    Eventually (step1 Host.exe) (fun s => s.data.dmem = st.data.dmem ∧ s.data.df = st.data.df ∧ (∀ r ∈ cutRegs, reg s.data r = reg st.data r) ∧
       PadEnd k n T s) st := by
   obtain ⟨S1, x1, hx1, rfl, hm1, hk1, hbx1⟩ := blk1057
   refine blkE hp hx1 (by decide) (by decide) nofun (Env.wf_nil _ (fun _ => 0) 0) (match_nil _ 0) hpc fun s1 M1 hpc1 => ?_
@@ -209,7 +209,7 @@ theorem pad_count (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
   -- at 1175: no word, or the inline loop
   have fin : ∀ {s : MachineState}, s.pc = Host.addrOf (k + 1175) → s.data.dmem = st.data.dmem → s.data.df = st.data.df →
       (∀ r ∈ cutRegs, s.data.regs.get64 r = st.data.regs.get64 r) → (reg s.data .rbx).toNat = (n + 65535) / 65536 → (n ≤ 65536 ∨ T = 1) →
-      Eventually (Host.step) (fun s => s.data.dmem = st.data.dmem ∧ s.data.df = st.data.df ∧ (∀ r ∈ cutRegs, reg s.data r = reg st.data r) ∧
+      Eventually (step1 Host.exe) (fun s => s.data.dmem = st.data.dmem ∧ s.data.df = st.data.df ∧ (∀ r ∈ cutRegs, reg s.data r = reg st.data r) ∧
         PadEnd k n T s) s := fun {s} hpcs hd hdf hr hb hsm => by
     obtain ⟨S3, x3, hx3, rfl, hm3, hk3⟩ := blk1175
     refine blkE hp hx3 (by decide) (by decide) nofun (Env.wf_nil _ (fun _ => 0) 0) (match_nil _ 0) hpcs fun s3 M3 hpc3 => ?_
@@ -285,7 +285,7 @@ theorem pad_tail (hp : NativeRustcX64.Placed peCode k) (hspec : MemsetSpec rt S)
       ¬ InRange (addrOf topologyLabel) 20 it) (hig : ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ it)
     (hT : TopologyAt T st.data.dmem) (hT' : T < 2 ^ 64) (hnt : NoWrap (addrOf topologyLabel) 20)
     (htf : ∀ q, InRange (addrOf topologyLabel) 20 q → ¬ InRange (rspOf st.data) 2208 q) :
-    Eventually (Host.step) (fun s => rspOf s.data = rspOf st.data ∧ ProverAsm.Runtime.WordAt s.data.dmem it 1 1 ∧
+    Eventually (step1 Host.exe) (fun s => rspOf s.data = rspOf st.data ∧ ProverAsm.Runtime.WordAt s.data.dmem it 1 1 ∧
       (s.pc = Host.addrOf (k + 1552) ∧ (n ≤ 65536 ∨ T = 1) ∧ RtPre rt (S + 8) σ s.data ∧ s.data.df = false ∧
           (∀ i < 8 * n, s.data.dmem.get? (base + BitVec.ofNat 64 i) = some 0) ∨
         s.pc = Host.addrOf (k + 1066) ∧ 65536 < n ∧ 2 ≤ T ∧ PadMem rt S σ base n s.data)) st := by

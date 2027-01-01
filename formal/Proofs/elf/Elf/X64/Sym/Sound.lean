@@ -179,7 +179,7 @@ theorem stepD_ok_ro {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsIn
     {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
     (h : stepD d S = some (S', x))
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf k.succ).toBitVec) :
-    Eventually (Host.step) (fun st => Match env S' st.data ∧
+    Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧
       PcOk env x (Host.addrOf k.succ) st) ⟨m, Host.addrOf k⟩ :=
   (stepD_okE hdp hwf hm h hret).step1
 
@@ -187,7 +187,7 @@ theorem stepD_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfix
     {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WF) (hm : Match env S m)
     (h : stepD d S = some (S', x))
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf k.succ).toBitVec) :
-    Eventually (Host.step) (fun st => Match env S' st.data ∧
+    Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧
       PcOk env x (Host.addrOf k.succ) st) ⟨m, Host.addrOf k⟩ :=
   stepD_ok_ro hdp hwf.toWFRo hm h hret
 
@@ -215,7 +215,7 @@ theorem stepCallVal_okE {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).
 theorem stepCallVal_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
     {S S' : SState} {v : Sym} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
     (h : stepCallVal d S = some (S', v)) (hret : env.ret = (Host.addrOf k.succ).toBitVec) :
-    Eventually (Host.step) (fun st => Match env S' st.data ∧
+    Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧
       st.pc = Int64.ofBitVec (v.eval env) ∧ retOf st.data = Host.addrOf k.succ) ⟨m, Host.addrOf k⟩ :=
   (stepCallVal_okE hdp hwf hm h hret).step1
 
@@ -242,7 +242,7 @@ theorem stepJmpVal_okE {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).I
 theorem stepJmpVal_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
     {S : SState} {v : Sym} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
     (h : stepJmpVal d S = some v) :
-    Eventually (Host.step) (fun st => Match env S st.data ∧
+    Eventually (step1 Host.exe) (fun st => Match env S st.data ∧
       st.pc = Int64.ofBitVec (v.eval env)) ⟨m, Host.addrOf k⟩ :=
   (stepJmpVal_okE hdp hwf hm h).step1
 
@@ -274,7 +274,7 @@ theorem stepCmpxchg_okE {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).
 theorem stepCmpxchg_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
     {S St Sf : SState} {c : SBool} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
     (h : stepCmpxchg d S = some (St, Sf, c)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       ((Match env St st.data ∧ c.eval env = true) ∨ (Match env Sf st.data ∧ c.eval env = false)) ∧
         st.pc = Host.addrOf k.succ) ⟨m, Host.addrOf k⟩ :=
   (stepCmpxchg_okE hdp hwf hm h).step1
@@ -321,7 +321,7 @@ theorem exec_sound_ro {ds : List Directive} {k : Nat} (hk : ds.IsInfixAt Host.pr
     {S S' : SState} {x : Exit} (hx : exec ds S = some (S', x)) (hwf : env.WFRo)
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     {m : MachineData} (hm : Match env S m) :
-    Eventually (Host.step) (fun st => Match env S' st.data ∧
+    Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧
       PcOk env x (Host.addrOf (k + ds.length)) st) ⟨m, Host.addrOf k⟩ :=
   (exec_soundE hk hx hwf hret hm).step1
 
@@ -333,7 +333,7 @@ theorem exec_sound {ds : List Directive} {k : Nat} (hk : ds.IsInfixAt Host.prog 
     {S S' : SState} {x : Exit} (hx : exec ds S = some (S', x)) (hwf : env.WF)
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     {m : MachineData} (hm : Match env S m) :
-    Eventually (Host.step) (fun st => Match env S' st.data ∧
+    Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧
       PcOk env x (Host.addrOf (k + ds.length)) st) ⟨m, Host.addrOf k⟩ :=
   exec_sound_ro hk hx hwf.toWFRo hret hm
 

@@ -478,7 +478,7 @@ theorem allocated_of_same {d m m' : MachineData} {σ σ' : RtState} {p : BitVec 
 theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Done rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hreg : (post.envAt k g st.data).regions = frameRs m0 := post_regions hA
   obtain ⟨hdf, hhk, σ1, ⟨hinv1, hla1, hgs1, hown1⟩, hcase⟩ := hA.p
   have hS0 := hpre.1.1
@@ -550,7 +550,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) 
     (hS : Sp + 16 ≤ S) (hpre : RtPre rt S σ0 m0) (hpos : 0 < (reg m0 .rdi).toNat)
     (hdf : m0.df = false) {j : Nat}
     (hj : (reg m0 .rsi).toNat = 2 ^ j) :
-    Eventually (Host.step) (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
   have hS16 : 16 ≤ S := by omega
   have hA := entry_at (k := k) hpre hdf hS16
   have hreg : (entry.envAt k (g0 m0) m0).regions = frameRs m0 := entry_regions m0

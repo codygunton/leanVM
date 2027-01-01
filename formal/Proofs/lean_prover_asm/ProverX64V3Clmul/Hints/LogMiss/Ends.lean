@@ -104,8 +104,8 @@ theorem entry (hp : Placed code k) (C : Ctx c) {R : MachineState → Prop}
       reg st.data .rbx = c.a → reg st.data .r12 = reg c.m0 .r12 → reg st.data .r13 = reg c.m0 .r13 →
       st.data.df = false → Carry c c.σ0 c.h0 c.t0 c.tb0 st.data →
       Mapped st.data.dmem c.F 56 → (∀ q, ¬ InRange c.F 48 q → st.data.dmem.get? q = c.m0.dmem.get? q) →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨c.m0, Kraken.label! gpowLogMissLabel⟩ := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨c.m0, Kraken.label! gpowLogMissLabel⟩ := by
   have hT := C.T48
   have hT' := C.T
   have htop := C.top
@@ -225,8 +225,8 @@ theorem callFind (C : Ctx c) (hfind : FindSpec c.rt (c.S + 32))
     (cr : Carry c c.σ0 c.h0 c.t0 c.tb0 st.data)
     (hag : ∀ q, ¬ InRange c.F 48 q → st.data.dmem.get? q = c.m0.dmem.get? q)
     (cont : ∀ st' σ' tb', At k c σ' c.h0 c.t0 tb' b1Offset st' →
-      OptU32 st'.data (c.t0.findBelow c.x c.bound) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      OptU32 st'.data (c.t0.findBelow c.x c.bound) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hn1, hn2, hn3⟩ := callee_stk C hrsp
   have hT := C.T
   have htop := C.top
@@ -280,8 +280,8 @@ theorem exit15 (hp : Placed code k) (C : Ctx c) {σ : RtState} {h : GPowHdr}
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = c.m0.regs.get64 r) →
       st'.data.dmem = st.data.dmem → st'.data.df = false →
       reg st'.data .rax = reg st.data .rax → reg st'.data .rdx = reg st.data .rdx →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hwf : (stkEnv c st.data 0).WF := stk_wf C hst.cr.kept
   have hm : Match (stkEnv c st.data 0) stkS st.data := by
     refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
@@ -328,10 +328,10 @@ theorem flag (hp : Placed code k) (C : Ctx c) {σ : RtState} {h : GPowHdr}
     {t : GPow} {tb : Option GPowHdr} {R : MachineState → Prop} {st : MachineState}
     {r : Option Nat} (hst : At k c σ h t tb b1Offset st) (hopt : OptU32 st.data r)
     (hnone : ∀ st', At k c σ h t tb b15Offset st' → r = none → (reg st'.data .rax).setWidth 32 = 0 →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (hsome : ∀ v, r = some v → ∀ st', At k c σ h t tb b2Offset st' →
-      (reg st'.data .rdx).setWidth 32 = BitVec.ofNat 32 v → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      (reg st'.data .rdx).setWidth 32 = BitVec.ofNat 32 v → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hwf : (Env.ofMachine st.data []).WF := Env.wf_of trivial .nil
   refine FindProof.run_block (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) p1.run hwf
     (fun _ h ↦ by rw [p1_exit] at h; cases h) hst.pc

@@ -173,7 +173,7 @@ theorem net_at {E : Env} {r n o : Nat} {b : BitVec 64} (hsl : Slc m0 A cur B E.m
 /-- **From `s8` to `n1`**: the first half's network. -/
 theorem s8_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 F (Out σ S m0) (Hv m0) s8 (Pq rt σ S m0 s8 (PS8 m0 xs A cur B)) g st) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 F (Out σ S m0) (Hv m0) n1 (Pq rt σ S m0 n1 (PN1 m0 xs A cur B)) g' st') st := by
   obtain ⟨-, -, -, -, -, hsm, h8, hsl⟩ := hA.p
   have e17 := Kit.base17 hA
@@ -251,7 +251,7 @@ theorem s8_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
 network. -/
 theorem n1_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 F (Out σ S m0) (Hv m0) n1 (Pq rt σ S m0 n1 (PN1 m0 xs A cur B)) g st) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 F (Out σ S m0) (Hv m0) n2 (Pq rt σ S m0 n2 (PN2 m0 xs A cur B)) g' st') st := by
   obtain ⟨-, -, -, -, -, hsm, h8, hsl, e23, p0, p1, p2, p3, hM, e25, e26, e27, e28⟩ := hA.p
   have e17 := Kit.base17 hA
@@ -360,7 +360,7 @@ theorem n1_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
 /-- **From `n2` to `bm`**: the entries copied, each half's first four sorted; then the insertions. -/
 theorem n2_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 F (Out σ S m0) (Hv m0) n2 (Pq rt σ S m0 n2 (PN2 m0 xs A cur B)) g st) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 F (Out σ S m0) (Hv m0) bm (Pq rt σ S m0 bm (PBm m0 xs A cur B)) g' st') st := by
   obtain ⟨-, -, -, -, -, hsm, h8, hsl, e24, ⟨p0, p1, p2, p3, hR, hP, hp2, e30, e31, e32, e33, hp3, e28⟩, q0, q1, q2,
     q3, hN, e34, e35, e36, e37⟩ := hA.p
@@ -448,7 +448,7 @@ theorem n2_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
 /-- **From `s8` to `bm`.** -/
 theorem s8_run (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 F (Out σ S m0) (Hv m0) s8 (Pq rt σ S m0 s8 (PS8 m0 xs A cur B)) g st) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 F (Out σ S m0) (Hv m0) bm (Pq rt σ S m0 bm (PBm m0 xs A cur B)) g' st') st :=
   Eventually.bind (s8_step hp hb hS hA) fun _ ⟨_, h⟩ =>
     Eventually.bind (n1_step hp hb hS h) fun _ ⟨_, h⟩ => n2_step hp hb hS h

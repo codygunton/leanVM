@@ -130,7 +130,7 @@ theorem Ok.stopLeaf (hp : Placed code k) (hx : Ok x) {H : (Nat → BitVec 64) �
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hr0 : c.rs[0]? = some (17, fsz + 8)) {S : SState}
     (hm : Match (c.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8)) {i : Nat}
-    (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) : Eventually (Host.step) AtStop st' := by
+    (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) : Eventually (step1 Host.exe) AtStop st' := by
   have h17 : g 17 = x.fb := by
     have := hA.fixed.base
     simp only [Ctx.fb, Ctx.rsp0]

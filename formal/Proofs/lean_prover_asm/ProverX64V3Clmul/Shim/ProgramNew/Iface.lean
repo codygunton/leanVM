@@ -232,7 +232,7 @@ def In (c : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (st : Machi
 /-- From cut `c` with the facts `P`, the machine inevitably reaches `R`. -/
 def Reach (c : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (R : MachineState → Prop) :
     Prop :=
-  ∀ g st, r.At S c P g st → Eventually (Host.step) R st
+  ∀ g st, r.At S c P g st → Eventually (step1 Host.exe) R st
 
 /-- **The end**: `ProgramNewSpec`'s return, or a stop entry. -/
 def Done (st : MachineState) : Prop :=
@@ -341,7 +341,7 @@ variable [Host] (rt : Runtime) (S : Nat)
 
 /-- **P0**: from the entry to the first instruction's arm, or to `err` (no instruction). -/
 def EntryStep : Prop :=
-  ∀ r : Run, r.Ok rt S → Eventually (Host.step)
+  ∀ r : Run, r.Ok rt S → Eventually (step1 Host.exe)
     (fun st ↦ PnStop st ∨ (∃ j, r.In S (arm j) (PArm rt r 0 j) st) ∨ r.In S err (PErr rt r) st)
     ⟨r.m0, Host.addrOf r.k⟩
 

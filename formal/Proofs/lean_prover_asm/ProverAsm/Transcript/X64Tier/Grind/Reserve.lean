@@ -125,8 +125,8 @@ has it (`W` the stops). -/
 def HCallG (W : MachineState → Prop) (c : Call) (k : Nat) : Prop :=
   ∀ (σ1 : RtState) (m : MachineData), retOf m = Host.addrOf (k + 499) → reg m .rdx = 24#64 →
     reg m .rdi = c.ps + BitVec.ofNat 64 proofOff → ReservePreFor 1 1 false c.rt c.S σ1 c.h.proof m →
-    (∀ st2, RetCaseG c σ1 m st2 → Eventually (Host.step) (Ret c) st2) →
-    Eventually (Host.step) (fun s => Ret c s ∨ W s) ⟨m, Kraken.Labels.label! reserveSym⟩
+    (∀ st2, RetCaseG c σ1 m st2 → Eventually (step1 Host.exe) (Ret c) st2) →
+    Eventually (step1 Host.exe) (fun s => Ret c s ∨ W s) ⟨m, Kraken.Labels.label! reserveSym⟩
 
 /-- `ReserveSpec`: the stops are `AtStop`. -/
 theorem HCallG.of_spec {c : Call} {k : Nat} (hR : ReserveSpec c.rt c.S) : HCallG AtStop c k :=
@@ -605,8 +605,8 @@ theorem reserve_call {x : UInt64} {g : Nat → BitVec 64}
 /-- **From `grown`**: the proof's length reloaded, to `push`, memory as it was. -/
 theorem grown_push (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) (HIt c) grown (Pr c x) g st (rtRel c.R)) {R : MachineState → Prop}
-    (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R) → Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+    (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R) → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨⟨σ', pv, lines', mid⟩, hx⟩ := hA.p
   have hg5 : g 5 = c.ps := hA.fixed.regs .rdi
   have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
@@ -632,12 +632,12 @@ return of `grind` (the call returned to `grown` and the walk went on to `push`, 
 (`hH`). -/
 theorem reserve_leaf (hp : Placed code k) {W : MachineState → Prop} (hH : HCallG W c k) {x : UInt64}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g st (rtRel c.R0))
-    (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R) → Eventually (Host.step) (Ret c) st)
+    (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R) → Eventually (step1 Host.exe) (Ret c) st)
     (st1 : MachineState) (hl : Leaf.Holds (ground.envAt k g st.data) k
       ⟨[(.or (.cmp .ult .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23))
           (.cmp .eq .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23)), true)],
         wGround.S0, .call reserveSym 499⟩ st1) :
-    Eventually (Host.step) (DoneW W c) st1 := by
+    Eventually (step1 Host.exe) (DoneW W c) st1 := by
   have hpcl : st1.pc = Kraken.label! reserveSym := hl.2.2.1
   obtain ⟨σ1, hpre, hret, hrdx, hrdi, hcont⟩ := reserve_call he hA hl
   obtain ⟨d, p⟩ := st1

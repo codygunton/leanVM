@@ -248,7 +248,7 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S)
     (hrsp : S.reg .rsp = some (.ptr 0 0))
     (hm : Match (head.envAt k (gD x g) st.data) S st1.data)
     (hpc : Stop.Ok (head.envAt k (gD x g) st.data) k st1 (.call registerLbl 365)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c365 (PT x) g' st2 (rtRel x.Rel)) st1 := by
   have hA' := head_gD hA
   obtain ⟨hHG, hlo, hhi, hdone, hmo, hrt, hdf⟩ := hA'.p

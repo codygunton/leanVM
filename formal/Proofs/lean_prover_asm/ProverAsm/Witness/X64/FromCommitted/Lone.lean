@@ -138,7 +138,7 @@ theorem AtTasks.dispatchRt (h : AtTasks c σ1 ext sv s) (hc : c.Pre) {σ2 : RtSt
 theorem AtTasks.lone_run (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hw : 0 < c.w) (hS : S1 + 984 ≤ c.S) (h1 : S2 + 1500 ≤ S1)
     (h2 : Keccak.linearStack ≤ S2) (h3 : 680 ≤ S2) (E : Entered c ext sv s e) {vt : BitVec 64}
     (hrun : (c.env ext sv).Claims c.rt S1 1 c.sc.tbs vt c.cell AtStop) (L : LoneLib c.rt (c.sc.tbs 0)) :
-    Eventually (Host.step) (fun st ↦ AtStop st ∨ st.pc = retOf e ∧ ∃ σ2 l2, Ran c σ1 σ2 l2 (S1 + 8) ext s st.data)
+    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = retOf e ∧ ∃ σ2 l2, Ran c σ1 σ2 l2 (S1 + 8) ext s st.data)
       ⟨e, (forEachJob fromCommittedTrampoline (c.env ext sv).data vt c.w).entry⟩ := by
   have h224 : 224 ≤ c.S := by omega
   obtain ⟨f1, f2, f3⟩ := hc.fr_nat h224

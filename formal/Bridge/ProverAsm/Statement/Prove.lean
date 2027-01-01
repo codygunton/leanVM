@@ -220,7 +220,7 @@ allocation failure. -/
 def Returns [Host] (entry : Label) (stackSize unit : Nat) (own : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64)
     (post : MachineData → Prop) : Prop :=
-  Eventually (Host.step)
+  Eventually (step1 Host.exe)
     (fun st ↦
       (st.pc = retAddr ∧ rspOf st.data = rspOf initState + 8#64 ∧ post st.data ∧
         Saved initState st.data ∧ st.data.df = false ∧

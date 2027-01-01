@@ -129,7 +129,7 @@ variable [Host]
 RBX and RBP. -/
 theorem fields_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees)
     (hpre : r.Pre) {m : MachineData} (hL : AfterLoop r (hdigest r) m) :
-    Eventually (Host.step) (fun st ↦ st.pc = r.pc b33Offset ∧ Fielded r st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b33Offset ∧ Fielded r st.data)
       ⟨m, r.pc b32Offset⟩ := by
   obtain ⟨hK, hD, hLv⟩ := hL
   refine Run.frameCall r hp hpre b32_in_code (j' := b33Offset) b32_next run_b32 (by decide) rfl
@@ -179,7 +179,7 @@ theorem fields_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc :
 /-- **`b33`**: the tree's and the leaf's words, the FORS loop's registers: `AtFors` at `b34`. -/
 theorem setup_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     {m : MachineData} (hFd : Fielded r m) :
-    Eventually (Host.step) (fun st ↦ st.pc = r.pc b34Offset ∧ r.AtFors st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b34Offset ∧ r.AtFors st.data)
       ⟨m, r.pc b33Offset⟩ := by
   obtain ⟨hK, w112, hLv, hrbx, hrbp, h12⟩ := hFd
   refine Run.frameFall r hp hpre b33_in_code (j' := b34Offset) b33_next (by decide) run_b33

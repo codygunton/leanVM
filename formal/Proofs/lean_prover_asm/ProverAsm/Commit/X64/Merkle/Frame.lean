@@ -53,7 +53,7 @@ theorem stop_leaf [Host] {k : Nat} (hp : Placed code k) {m0 : MachineData} {Out 
     (h0 : c.rs[0]? = some (17, 616)) {i : Nat} (hpc : st'.pc = Host.addrOf (k + i))
     {cs : List (SBool × Bool)} {S' : SState} {l : Label}
     (hw : run code (jumpTable code) [] i stopS = some [⟨cs, S', .call l (i + 1)⟩])
-    (hl : l ∈ stopEntries) : Eventually (Host.step) AtStop st' := by
+    (hl : l ∈ stopEntries) : Eventually (step1 Host.exe) AtStop st' := by
   have hbE : (c.envAt k g st.data).regions[0]? = some (g 17, 616) := by
     show (c.regions g)[0]? = _
     rw [Cut.regions_get, h0]; rfl

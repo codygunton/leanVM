@@ -73,7 +73,7 @@ def ExecuteWithFactBy [Host] (tc : MachineState → (MachineState → Prop) → 
 /-- **`ExecuteWithShared` with the fact `Q` at the return.** -/
 def ExecuteWithFact [Host] (Stp : MachineState → Prop) (V : ExecVocab) (Q : DataMem → Prop) (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input)
     (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) : Prop :=
-  ExecuteWithFactBy (Host.step) Stp V Q PR C XR rt S x Z σ0 m0
+  ExecuteWithFactBy (step1 Host.exe) Stp V Q PR C XR rt S x Z σ0 m0
 
 end
 

@@ -128,7 +128,7 @@ theorem mem_pair (hpair : PairTo Stp rt Sr) (hfew : Few Stp R.lP R.lL)
     (hwo : WriteOk 2 [] A [(0, 0, F)] = true) (hlo : LimOk A [(0, 0, F)] = true)
     (hun : (([(op, 24), (oP, 24), (oL, 24)] : List (Nat × Nat)).all fun q => untouched Sy 0 q.1 q.2) = true)
     (hwd : (addrWr (op + 24)).all (hasWord A Sy) = true) :
-    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ t0 g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ t0 g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R
       ([t0, tA].flatMap formBlocks) fun d => FormSliceAt d.dmem (frB F m0 + BitVec.ofNat 64 op) [f0, fA] [t0, tA])
         g' st2) st1 := by
   have hstd : RegsOk F 2 σ0 S m0 A g := (hAc.std hA fun i hi => by
@@ -211,7 +211,7 @@ theorem slice_drop (hdrop : DropFormsSpec rt Sr) (hO : R.Ok σ0 S m0) (hC : Ctx 
     (hop : op + 24 * fs.length ≤ F + 8) (hn : 0 < fs.length)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 op))
     (hrsi : (reg st1.data .rsi).toNat = fs.length) (hun : untouched Sy 0 op (24 * fs.length) = true) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 => ∃ g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R [] fun _ => True) g' st2) st1 := by
   have hstd : StdCut F 2 [] R.xs (R.X σ0) S m0 A g := hAc.std hA hO.slot
   refine tail_drop hdrop hO hC hSr hAc hBc hBp hA hm hpc hok hcv hrsp (Bl' := []) (by simp) hn (.inl ⟨op, h8, hop, rfl⟩)

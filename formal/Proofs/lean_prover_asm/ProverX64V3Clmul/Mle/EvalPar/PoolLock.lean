@@ -93,7 +93,7 @@ theorem pool_lock (hp : Placed code k) (hb0 : Base rt S Sc σ X lines m0)
     (he : Ent rt S Sc σ X lines m0 table pt) {σc : RtState}
     {linesc : Nat → BitVec 64 × Nat} {p hi sl : BitVec 64} {dz : DataMem} {st : MachineState}
     (hT : 2 ≤ X.T) (h : AtGo 220 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st) :
-    Eventually (Host.step) (AtOpen k S m0 X dz (fb m0 + BitVec.ofNat 64 184)
+    Eventually (step1 Host.exe) (AtOpen k S m0 X dz (fb m0 + BitVec.ofNat 64 184)
       (table.length / 2 ^ lvOf pt)) st := by
   obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
   unfold stackNeed at hS

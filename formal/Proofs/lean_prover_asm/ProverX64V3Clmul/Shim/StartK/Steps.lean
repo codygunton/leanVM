@@ -402,7 +402,7 @@ theorem give_callL (h : SHyp c) {A B : Cut2}
         d'.get? (r.1 + BitVec.ofNat 64 i) = s.data.dmem.get? (r.1 + BitVec.ofNat 64 i)) →
       (∀ b ∈ σ.live, b ∉ G → ProverX64V3Clmul.Shim.FreshB c.rc b → ∀ i < b.2,
         d'.get? (b.1 + BitVec.ofNat 64 i) = s.data.dmem.get? (b.1 + BitVec.ofNat 64 i)) → L' d' σ') :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c B P' (gOf sg (A.envAt c.k g s.data)) s2) s1 := by
   obtain ⟨hb1, hk1, hsame⟩ := leaf_base h h.got hrs hA hm hw hlim hb0 hrsS
   obtain ⟨hdf1, ⟨σ, hn1, ht1, hlf1, hth⟩, hR1, hH1, hag1⟩ := hb1
@@ -540,7 +540,7 @@ theorem give_call (h : SHyp c) {A B : Cut2}
     (hrsS : ∀ r ∈ rs, r ∈ staticsIn c.m0.dmem := by intro _ hr; exact hr)
     (hL : ∀ σ σ', L σ → (∀ b ∈ σ'.live, b ∈ σ.live) → (∀ b ∈ σ.live, b ∉ G → b ∈ σ'.live) →
       (∀ b ∈ G, b ∉ c.σ₀.live) → L σ' := by exact fun _ _ ↦ LiveFrom.gives) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c B P' (gOf sg (A.envAt c.k g s.data)) s2) s1 :=
   give_callL h hrs hlab hA6 hA (fun _ ↦ L) hb0 hm hpc hi hw hlim hrsp hok hcv hBlen hal hbd hG hnd hsub hspec hPc hP hrsS
     fun σ σ' _ h1 h2 h3 h4 _ _ _ ↦ hL σ σ' h1 h2 h3 h4

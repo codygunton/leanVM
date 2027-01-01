@@ -236,7 +236,7 @@ theorem guard_run {S K iG : Nat} {seg : List Directive} (hp : Placed seg K) {s G
     (hgs : L.gs + 8 ≤ 168)
     (lockOff : ∀ q, InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q → ¬ InRange (slot C.F L.gs) 8 q)
     (hs : s = guardS L.pr := by rfl) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (K + iG) ∧ GuardedL C L.guard mL st'.data) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (K + iG) ∧ GuardedL C L.guard mL st'.data) ∨
       (st'.pc = Kraken.label! lp ∧ GuardPanicking st.data) ∨ (st'.pc = Kraken.label! lq ∧ GuardPoisoned C st.data)) st := by
   subst hs
   have hsp : reg st.data .rsp = C.F := (x.rsp.trans hspL)
@@ -280,7 +280,7 @@ with `AppendCallSite`, the pinned code, placed at `K0`, stores the guard, finds 
 and the mutex not poisoned (its byte at `C.p + 540` `0` at the entry), and reaches the window (`AtXGuarded`). The panicking
 (`.LBB507_87`) and poisoned (`.LBB507_88`) paths are not reached. No contract is called. -/
 theorem append_xguard {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
-    (hs : AtXLocked K0 rt S C m st) : Eventually (Host.step) (AtXGuarded K0 rt S C m) st := by
+    (hs : AtXLocked K0 rt S C m st) : Eventually (step1 Host.exe) (AtXGuarded K0 rt S C m) st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, mL, hpc, hn, hT, r, x⟩ := hs
   have hP := h.toAppendCallPre
   have hp : Placed xguardSeg (K0 + b52Offset) := xguardSeg_placed hcode

@@ -820,7 +820,7 @@ theorem first_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2} {t
     (hok : callOk2 [] [(.rax, 69)] [] A B 9 S lim0 [cstk] [] = true)
     (hcv : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [(.rax, 69)] []) A B) = true)
     (hw : ProverAsm.Model.KeccakGkr.slotW (wM c t) (sOf g) = true) :
-    Eventually (Host.step) (fun st2 ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH B (PAm c t) g' st2 (rtRel (RelC c)))
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH B (PAm c t) g' st2 (rtRel (RelC c)))
       st1 := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl

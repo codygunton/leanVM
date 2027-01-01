@@ -146,7 +146,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} 
 /-- **From the merge's end**: the odd element, the ends' check, the return with the slice sorted. -/
 theorem od_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP k S xs m0 od (POd rt σ xs m0) g st) :
-    Eventually (Host.step) (Next k S rt σ xs m0 11 g st.data) st := by
+    Eventually (step1 Host.exe) (Next k S rt σ xs m0 11 g st.data) st := by
   obtain ⟨⟨hdf, hinv⟩, h1, W, a, b, p, q, V, ⟨hWl, hWlp, hWls, hWrp, hWrs, hW⟩, hE, g38, g37, g40, g39, g41⟩ :=
     hA.p
   have hlb := len_bound hpre

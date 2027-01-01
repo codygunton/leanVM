@@ -158,7 +158,7 @@ theorem fresh_arg (he : Entry c) {seg : Bool} (hs : SegArg c seg) {g' : Nat → 
 theorem env_call (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (henv : EnvLookupP c)
     (hD : ∀ a n, c.fr.Area a n → ∀ i < n, ¬ D (a + BitVec.ofNat 64 i)) (hM : HeldM c bl M)
     (hA : AtD k c D c1153 (PMem c g0 bl M u h pt pg n used cells) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j < 171, g' j = g j) ∧ (g' 171).toNat = 1 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j < 171, g' j = g j) ∧ (g' 171).toNat = 1 ∧
       (g' 172).toNat = 2 ^ 64 - 1 ∧ AtD k c D c1193 (PMem c g0 bl M u h pt pg n used cells) g' st') st := by
   have hP : PMem c g0 bl M u h pt pg n used cells g st.data := hA.p
   obtain ⟨hok, -, -⟩ := ok_c1153
@@ -258,7 +258,7 @@ theorem env_call (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (henv : Env
 /-- **The tag's test** (1193 to 1202): the profile's leaf (1291) is dead. -/
 theorem env_tag (hp : Placed code k) (he : Entry c) {seg : Bool} (hs : SegArg c seg) (hM : HeldM c bl M)
     (h171 : (g 171).toNat = 1) (hA : AtD k c D c1193 (PMem c g0 bl M u h pt pg n used cells) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j < 173, g' j = g j) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j < 173, g' j = g j) ∧
       AtD k c D c1202 (PMem c g0 bl M u h pt pg n used cells) g' st') st := by
   have hfx := hA.fixed
   refine At2.walk hp hA wv1193 ⟨trivial, trivial, trivial⟩
@@ -292,7 +292,7 @@ theorem env_niche (hp : Placed code k) (he : Entry c) {seg : Bool} (hs : SegArg 
     (hD : ∀ a n, c.fr.Area a n → ∀ i < n, ¬ D (a + BitVec.ofNat 64 i)) (hM : HeldM c bl M)
     (h171 : (g 171).toNat = 1) (h172 : (g 172).toNat = 2 ^ 64 - 1)
     (hA : AtD k c D c1202 (PMem c g0 bl M u h pt pg n used cells) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j < 173, g' j = g j) ∧ (g' 175).toNat = seg.toNat ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j < 173, g' j = g j) ∧ (g' 175).toNat = seg.toNat ∧
       AtD k c D c1216 (PMem c g0 bl M u h pt pg n used cells) g' st') st := by
   refine At2.walk hp hA wv1202 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ ↦ (dead_tag (E := c1202.envAt k g st.data) h171 hc.1).elim, fun st' ⟨hm, _, hpc⟩ ↦ ?_,
@@ -328,7 +328,7 @@ theorem env_niche (hp : Placed code k) (he : Entry c) {seg : Bool} (hs : SegArg 
 theorem env_run (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (henv : EnvLookupP c) {seg : Bool}
     (hs : SegArg c seg) (hD : ∀ a n, c.fr.Area a n → ∀ i < n, ¬ D (a + BitVec.ofNat 64 i)) (hM : HeldM c bl M)
     (hA : AtD k c D c1153 (PMem c g0 bl M u h pt pg n used cells) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j < 171, g' j = g j) ∧ (g' 175).toNat = seg.toNat ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j < 171, g' j = g j) ∧ (g' 175).toNat = seg.toNat ∧
       AtD k c D c1216 (PMem c g0 bl M u h pt pg n used cells) g' st') st :=
   (env_call hp he hl henv hD hM hA).bind fun _ ⟨_, k1, t1, t2, h1⟩ ↦
     (env_tag hp he hs hM t1 h1).bind fun _ ⟨_, k2, h2⟩ ↦

@@ -97,7 +97,7 @@ theorem scalarStep (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scal
       (∀ {off : Nat} {bs : List UInt8}, l ≤ off → off + bs.length ≤ F + 8 →
         NativeRustcVm.BytesAt d.data.dmem (fbOf m0 + BitVec.ofNat 64 off) bs →
         NativeRustcVm.BytesAt d'.data.dmem (fbOf m0 + BitVec.ofNat 64 off) bs) →
-      Eventually (Host.step) Q d') : Eventually (Host.step) Q d := by
+      Eventually (step1 Host.exe) Q d') : Eventually (step1 Host.exe) Q d := by
   have hS := hpre.1
   have hle : F + kmulStack ≤ N := by decide
   refine exec_at (hd.trans hp.1 hne) hr hwf (fun _ _ ↦ by rwa [Nat.add_assoc, hn]) hpc hm fun mc hm' hpc' ↦ ?_
@@ -141,7 +141,7 @@ set_option maxHeartbeats 1500000 in
 theorem sumTurn (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) (hn : (basisOf m0 (wn m0)).size ≤ 32) {d : MachineState} {t : Nat}
     (hpc : d.pc = Host.addrOf (k + b48Offset)) (h : LoopInv m0 t d.data) :
-    Eventually (Host.step) (fun s ↦
+    Eventually (step1 Host.exe) (fun s ↦
       (s.pc = Host.addrOf (k + b48Offset) ∧ LoopInv m0 (t + 1) s.data) ∨
         (s.pc = Host.addrOf (k + b52Offset) ∧ Done m0 s.data)) d := by
   have hF : F ≤ N := by decide

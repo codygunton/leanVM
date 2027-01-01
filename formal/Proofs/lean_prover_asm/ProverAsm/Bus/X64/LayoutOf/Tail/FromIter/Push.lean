@@ -136,7 +136,7 @@ theorem one_flag : CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BitVec.ofNat 64 1)
 theorem s481 (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hlt : cs.length < cap)
     (hA : AtF z k c481 (fun _ ↦ (q, 32 * cap) :: rest) (fun g d ↦ (((R g ∧ Bf q cap cs.length g) ∧ Rm D T rem g) ∧
       Cw t g) ∧ Bq q cs Qr d) g st) :
-    Eventually (Host.step) (fun st2 ↦ ∃ g', AtF z k c349 (fun _ ↦ (q, 32 * cap) :: rest)
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtF z k c349 (fun _ ↦ (q, 32 * cap) :: rest)
       (fun g d ↦ ((R g ∧ Bf q cap (cs.length + 1) g) ∧ (g 40).toNat = rem.length ∧ Flg g ∧
         Cl D T (g 50) 0 (g 51).toNat rem) ∧ Bq q (cs ++ [coordTerm t]) Qr d) g' st2) st := by
   have ck := k481
@@ -172,7 +172,7 @@ theorem grow (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hre : ReallocSpec z.rt Sr
     (h4 : 4 ≤ cap) (hb : cap < 4096) (hcl : cs.length ≤ cap)
     (hA : AtF z k c457 (fun _ ↦ (q, 32 * cap) :: rest) (fun g d ↦ (((R g ∧ Bf q cap cs.length g) ∧ Rm D T rem g) ∧
       Cw t g) ∧ Bq q cs Qr d) g st) :
-    Eventually (Host.step) (fun st2 ↦ (∃ p g', Al8 p ∧ AtF z k c481 (fun _ ↦ (p, 32 * (2 * cap)) :: rest)
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ p g', Al8 p ∧ AtF z k c481 (fun _ ↦ (p, 32 * (2 * cap)) :: rest)
       (fun g d ↦ (((R g ∧ Bf p (2 * cap) cs.length g) ∧ Rm D T rem g) ∧ Cw t g) ∧ Bq p cs Qr d) g' st2) ∨
       AllocStop st2) st := by
   have rb : Rd z k T D ((q, 32 * cap) :: rest) (Bq q cs Qr) := r.buf (by omega) hcl
@@ -260,7 +260,7 @@ theorem push (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hre : ReallocSpec z.rt Sr
     (h4 : 4 ≤ cap) (hb : cs.length < 4096) (hcl : cs.length ≤ cap) (hal : Al8 q)
     (hA : AtF z k c453 (fun _ ↦ (q, 32 * cap) :: rest) (fun g d ↦ (((R g ∧ Bf q cap cs.length g) ∧ Rm D T rem g) ∧
       Cw t g) ∧ Bq q cs Qr d) g st) :
-    Eventually (Host.step) (fun st2 ↦ (∃ p cap' g', Al8 p ∧ 4 ≤ cap' ∧ cs.length + 1 ≤ cap' ∧
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ p cap' g', Al8 p ∧ 4 ≤ cap' ∧ cs.length + 1 ≤ cap' ∧
       AtF z k c349 (fun _ ↦ (p, 32 * cap') :: rest) (fun g d ↦ ((R g ∧ Bf p cap' (cs.length + 1) g) ∧
         (g 40).toNat = rem.length ∧ Flg g ∧ Cl D T (g 50) 0 (g 51).toNat rem) ∧ Bq p (cs ++ [coordTerm t]) Qr d) g'
           st2) ∨ AllocStop st2) st := by

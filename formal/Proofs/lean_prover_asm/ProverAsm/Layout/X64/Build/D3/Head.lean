@@ -139,7 +139,7 @@ theorem head_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.ad
     (h0 : WordAt st.data.dmem it 1 0) {perf eff : Nat} (hp0 : WordAt st.data.dmem (addrOf topologyLabel) 8 perf)
     (hp8 : WordAt st.data.dmem (addrOf topologyLabel + BitVec.ofNat 64 8) 8 eff)
     (hp16 : WordAt st.data.dmem (addrOf topologyLabel + BitVec.ofNat 64 16) 4 0) :
-    Eventually (Host.step) (HeadEnd k F it perf eff st.data) st := by
+    Eventually (step1 Host.exe) (HeadEnd k F it perf eff st.data) st := by
   let env : Env := { Env.ofMachine st.data [(F, 2888), (it, 1), (addrOf topologyLabel, 20)] with roRegions := [2] }
   have n1 : NoWrap it 1 := by unfold NoWrap; have := it.isLt; omega
   have a01 : Apart F 2888 it 1 := by
@@ -295,7 +295,7 @@ theorem head_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.ad
 theorem inl_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2003)) (hrsp : rspOf st.data =
     F)
     (hfm : Mapped st.data.dmem (F - 8#64) 2896) (hfn : NoWrap (F - 8#64) 2896) :
-    Eventually (Host.step) (InlEnd k F st.data) st := by
+    Eventually (step1 Host.exe) (InlEnd k F st.data) st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 2896)] (fun _ ↦ 0) (Host.addrOf (k + 2009)).toBitVec
   have hwf : env.WFRo := Env.WF.toWFRo (Env.wf_of ⟨⟨hfm, hfn⟩, trivial⟩ (List.pairwise_singleton _ _))
   have h88 : F - 8#64 + BitVec.ofNat 64 8 = F := BitVec.sub_add_cancel ..

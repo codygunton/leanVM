@@ -93,8 +93,8 @@ private theorem memset_after {d d' : MachineData} {j : Nat} (h : P m a s)
     hT.frame hsv.2 (fun q hq ↦ h.frame_misses (hsub q hq)) hW, hsv⟩
 
 private theorem start_at {st : MachineState} {pc : Int64} {R : MachineState → Prop}
-    (e : st.pc = pc) (h : Eventually (Host.step) R ⟨st.data, pc⟩) :
-    Eventually (Host.step) R st := by
+    (e : st.pc = pc) (h : Eventually (step1 Host.exe) R ⟨st.data, pc⟩) :
+    Eventually (step1 Host.exe) R st := by
   cases st with
   | mk d p => cases e; exact h
 
@@ -126,7 +126,7 @@ private theorem sample_at (h : P m a s) (hs : SampleSpec) {bb : List Directive} 
     (hexec : exec bb sampleS = some (after bb sampleS, .call NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel))
     (hargs : SampleArgs (after bb sampleS) o) (ho : 8 ≤ o) (hf : o + 192 ≤ 416)
     {d : MachineData} {t : TState} (hc : Ctx m 8 d) (hb : Bases m d) (ht : TStateAt d.dmem (tr m) a t) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (i + bb.length) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (i + bb.length) ∧
       Ctx m 8 st.data ∧ Bases m st.data ∧ SameOutside d.dmem st.data.dmem (SamplesWrites m o) ∧
       ∃ xs t', (sampleChallenges 8).run t = some (xs, t') ∧
         TStateAt st.data.dmem (tr m) a t' ∧ arr st.data (off (fb m) o) ringWidth = xs)
@@ -220,7 +220,7 @@ private theorem finish (h : P m a s) (hp : Placed code k)
     (hG : arr st.data (off (fb m) 224) ringWidth = g)
     (hrf : (sampleChallenges 8).run s = some (f, tf))
     (hrg : (sampleChallenges 8).run tf = some (g, tg)) :
-    Eventually (Host.step) (fun fin ↦ fin.pc = retOf m ∧ rspOf fin.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun fin ↦ fin.pc = retOf m ∧ rspOf fin.data = rspOf m + 8#64 ∧
       RingSwitchPost a s m fin.data) st := by
   have hwf := out_wf (ret := (Host.addrOf (k + b4Offset + b4.length)).toBitVec) h hc
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) exit_b4 hwf (fun _ _ ↦ rfl)

@@ -38,8 +38,8 @@ theorem os_err (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX
     (hos : WordAt st.data.dmem (la hrkOsFunctions) 8 (la hrkOsTable).toNat)
     (hbad : x.setWidth 32 ≠ 4#32 → NoDevice V e m0)
     (cont : ∀ st', st'.pc = Host.addrOf (k + 137) → Mid rt S σ0 m0 σ st'.data → Quiet σ st.data st'.data →
-      SameR st.data st'.data → x.setWidth 32 = 4#32 → Eventually (Host.step) (GoalR N V e rt S σ0 m0 k) st') :
-    Eventually (Host.step) (GoalR N V e rt S σ0 m0 k) st := by
+      SameR st.data st'.data → x.setWidth 32 = 4#32 → Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st') :
+    Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st := by
   have hS' : 112 ≤ S := Nat.le_trans (Nat.le_add_right 112 S0) hS
   refine mwalk he hS' hp hM.toBody none (fun _ h ↦ nomatch h) w129 133 [(0, 0, 64)] rfl rfl hpc (body_ok hM.toBody)
     trivial (fun w hw i hi ↦ ?_) fun lf hlf st1 h hk hs ↦ ?_
@@ -88,8 +88,8 @@ theorem read_err (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRust
     (hbad : (∀ i < 4, σ.own (e + BitVec.ofNat 64 i)) → ¬ Interrupted st.data.dmem e → NoDevice V e m0)
     (cont : ∀ st', st'.pc = Host.addrOf (k + 137) → Mid rt S σ0 m0 σ st'.data → Quiet σ st.data st'.data →
       SameR st.data st'.data → Interrupted st'.data.dmem e → (∀ i < 4, σ.own (e + BitVec.ofNat 64 i)) →
-      Eventually (Host.step) (GoalR N V e rt S σ0 m0 k) st') :
-    Eventually (Host.step) (GoalR N V e rt S σ0 m0 k) st := by
+      Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st') :
+    Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st := by
   have hS' : 112 ≤ S := Nat.le_trans (Nat.le_add_right 112 S0) hS
   -- The call of `__errno_location`.
   refine mwalk he hS' hp hM.toBody none (fun _ h ↦ nomatch h) w122 124 [(0, 0, 64)] rfl rfl hpc (body_ok hM.toBody)
@@ -108,7 +108,7 @@ theorem read_err (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRust
       Quiet σ st2.data st3.data → SameR st2.data st3.data →
       WordAt st3.data.dmem (la hrkOsFunctions) 8 (la hrkOsTable).toNat →
       reg st3.data .r15 = ((((envAt m0 st2.data (Host.addrOf (k + 0)).toBitVec (some e)).load 12 0 4).setWidth
-        32).signExtend 64).setWidth 64 → Eventually (Host.step) (GoalR N V e rt S σ0 m0 k) st3 :=
+        32).signExtend 64).setWidth 64 → Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st3 :=
     fun st3 hpc3 hM3 hq3 hr3 hos h15 ↦ by
       refine os_err he hS hp hi hpc3 hM3 ((hr2.trans hr3).buf hB) h15 hos
         (fun hne ↦ hbad hown.2.2 fun hin ↦ hne ?_) fun st4 hpc4 hM4 hq4 hr4 hx4 ↦ ?_
@@ -170,7 +170,7 @@ theorem read_loop (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRus
     (hw : WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack F e) (a : Nat) :
     ∀ (q : Nat) (σ : RtState) (st : MachineState), (reg st.data .rbx).toNat ≤ a → I σ st.data.dmem q →
       st.pc = Host.addrOf (k + 137) → Mid rt S σ0 m0 σ st.data → Buf m0 st.data →
-      Eventually (Host.step) (E q F) st := by
+      Eventually (step1 Host.exe) (E q F) st := by
   have hS' : 112 ≤ S := Nat.le_trans (Nat.le_add_right 112 S0) hS
   induction a using Nat.strongRecOn with
   | ind a iha =>

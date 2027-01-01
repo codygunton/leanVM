@@ -183,7 +183,7 @@ theorem foldGroupSpecR_of (hh : HeadSpec tr Rd Wr N k S) (ht : TailSpec tr Rd Wr
   · exact .done _ (.inr hstop)
 
 /-- The plain contract from the one under any `tr`. -/
-theorem foldGroupSpec_of (h : FoldGroupSpecR (Host.step) (fun _ ↦ True) (fun _ ↦ True) N S) : FoldGroupSpec N S :=
+theorem foldGroupSpec_of (h : FoldGroupSpecR (step1 Host.exe) (fun _ ↦ True) (fun _ ↦ True) N S) : FoldGroupSpec N S :=
   fun ws cs n slots start out m0 hpre ↦ h ws cs n slots start out m0
     ⟨.plain, fun _ _ _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ ⟨trivial, trivial⟩⟩ hpre
 

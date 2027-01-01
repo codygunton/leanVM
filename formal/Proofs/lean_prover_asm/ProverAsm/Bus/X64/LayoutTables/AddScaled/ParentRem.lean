@@ -165,7 +165,7 @@ theorem child_cov {A B : Cut2} {d D : MachineData} {σ : List (Nat × Sym)} {lim
 /-- **The remainder's edge loaded** (`uh0`): its child (123), on to its relink (`uh1`). -/
 theorem uh0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uh0 (PUh0 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uh1 (PUh1 rt S σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ .uh1 g'' < μ .uh0 g') st := by
   have hc : Std0 uh0 = true := by decide +kernel
@@ -227,7 +227,7 @@ theorem uh0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 last relinked, to the value's update (`v`). -/
 theorem uh1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uh1 (PUh1 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uh0 (PUh0 rt S σ0 m0 f g tf tg) g'' st'
           (rtRel σ0.own) ∧
         μ .uh0 g'' < μ .uh1 g') ∨

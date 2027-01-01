@@ -100,7 +100,7 @@ four-lane or scalar loop, each further. -/
 theorem v_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 sizes) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 sizes) g' st' (rtRel σ0.own) ∧
         (g 29).toNat / 8 < (g' 29).toNat / 8) ∨
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t4 (PT4 rt σ0 m0 sizes) g' st' (rtRel σ0.own) ∧

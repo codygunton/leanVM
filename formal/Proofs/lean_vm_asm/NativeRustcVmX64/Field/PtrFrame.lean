@@ -215,7 +215,7 @@ theorem exec_at_ptr {E : Env} {ds : List Directive} {j : Nat} {S S' : SState} {x
     (hret : ∀ l, x = .call l → E.ret = (Host.addrOf (j + ds.length)).toBitVec)
     (hpc : st.pc = Host.addrOf j) (hm : Match E S st.data)
     (cont : ∀ st', Match E S' st'.data → PcOk E x (Host.addrOf (j + ds.length)) st' →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨m, pc⟩ := st
   cases hpc
   exact exec_then_ro hk hr hwf hret hm cont
@@ -289,8 +289,8 @@ theorem Live.invoke (g : Geo m0 F N) {st : MachineState}
     (hQ : ∀ m m', Q m m' → SameOutside m.dmem m'.dmem (InRange (stackBelow m C) C) ∧ Saved m m')
     {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = next → Q st.data st'.data → Live m0 st'.data F N 8 used slots →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   call_then hpc hspec (h.1.stackOk g hC) fun st' hpc' hsp hq ↦
     cont st' hpc' hq (h.afterCall g hC hsp (hQ _ _ hq).2 (hQ _ _ hq).1)
 

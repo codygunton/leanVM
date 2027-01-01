@@ -79,7 +79,7 @@ variable [Host] {rt : Runtime} {R : Nat → Runtime} {tb : BitVec 64} {Rd Wr : B
 theorem RoomLib.segEnd (L : RoomLib rt R tb) {σ₀ : RtState} {C a r : Nat}
     {G : (BitVec 64 → Prop) → MachineState → Prop} (hI : (R r).Inv σ₀ st.data.dmem) (hr : alignedRoom C + a ≤ r)
     (h : RoomEnd (rt.at σ₀) tb C Rd Wr G st) :
-    Eventually (Host.step) (fun st' => ∃ fr σ', G fr st' ∧ (R a).Inv σ' st'.data.dmem) st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ fr σ', G fr st' ∧ (R a).Inv σ' st'.data.dmem) st := by
   have hw : ∀ r, Weaker (R r) (rt.at σ₀) := L.weak
   have ha : a ≤ r := by omega
   rcases h with h | ⟨S, σ, n, ⟨hb, e⟩, hpc, hpre, hdf, -, hpost⟩ | h | ⟨k, n, hk, hn, he, en, S, σ, ⟨hb, e⟩, hpc, hpre,
@@ -166,7 +166,7 @@ theorem LocalJob.lone_room_from (J : LocalJob D True A R W Q n B) (L : RoomLib D
     (hwalk : RoomWalk D A R W Q n Ok C c m0) (a : Nat) :
     ∀ (j i : Nat) (γ : Ghost) (st : MachineState) (r : Nat), i + j + 1 = n c → Ok c m0 i (γ.tok c.worker) st →
       Lone D W c m0 [] γ st.data.dmem → (Rm r).Inv γ.rt st.data.dmem → (j + 1) * alignedRoom C + a ≤ r →
-      Eventually (Host.step) (fun st' => ∃ γ' bs, Ok c m0 (n c) (γ'.tok c.worker) st' ∧
+      Eventually (step1 Host.exe) (fun st' => ∃ γ' bs, Ok c m0 (n c) (γ'.tok c.worker) st' ∧
         Lone D W c m0 bs γ' st'.data.dmem ∧ Q c bs st'.data.dmem ∧ (Rm a).Inv γ'.rt st'.data.dmem) st := by
   intro j
   induction j with
@@ -213,7 +213,7 @@ theorem LocalJob.lone_room (J : LocalJob D True A R W Q n B) (hT : D.T = 1) (L :
     (hm : m0.dmem = D.mem) {T : Nat} (h0 : 0 < T) (ht : TlsScratch D.σ T D.tbs D.off D.lines D.mem)
     (hoff : ∀ w < T, w ≠ 0 → ∀ q, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q →
       ¬ W c q ∧ ¬ scratchRet m0 D.S q) {a : Nat} (hroom : (Rm (n c * alignedRoom C + a)).Inv D.σ D.mem) :
-    Eventually (Host.step) (fun st => LoneEnd D T W Q c m0 st ∧ ∃ σ', (Rm a).Inv σ' st.data.dmem)
+    Eventually (step1 Host.exe) (fun st => LoneEnd D T W Q c m0 st ∧ ∃ σ', (Rm a).Inv σ' st.data.dmem)
       ⟨m0, D.job.entry⟩ := by
   have hw : c.worker = 0 := by
     have := hc.2.2

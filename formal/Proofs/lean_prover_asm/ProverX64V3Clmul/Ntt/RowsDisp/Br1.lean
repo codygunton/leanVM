@@ -87,7 +87,7 @@ theorem br1_join (hk : NativeRustcX64.Placed code k) (hp : Pre br1Site c) (hT : 
     {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {s0 : MachineData} {st : MachineState}
     (h : Joined br1Site c k O Q s0 st) {v : BitVec 64} (hv : WordAt c.m0.dmem (c.fr 616) 8 v.toNat)
     {w : BitVec 64} (h13 : WordAt s0.dmem (c.fr 24) 8 w.toNat) :
-    Eventually (Host.step) (fun s => Released c.pool st.data.dmem s.data.dmem ∧
+    Eventually (step1 Host.exe) (fun s => Released c.pool st.data.dmem s.data.dmem ∧
       s.pc = Host.addrOf (k + 1526) ∧ rspOf s.data = c.fbase + 8#64 ∧
       s.data.df = false ∧ reg s.data .rbx = reg s0 .rbx ∧ reg s.data .rbp = v ∧ reg s.data .r13 = w ∧
       reg s.data .r14 = reg s0 .r14 ∧ reg s.data .r15 = BitVec.ofNat 64 (wordOf s0.dmem (c.fr 16) 8)) st := by
@@ -110,7 +110,7 @@ theorem br1_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre br1Site c) (h
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 1386))
     (hm : st.data.dmem = c.m0.dmem) (hsp : rspOf st.data = c.fbase + 8#64) (hdf : st.data.df = false)
     (hn : (reg st.data .r12).toNat = c.n) (hw : Br1Pre c st.data) :
-    Eventually (Host.step) (fun s => AtStop s ∨ Br1At c x k 1528 0 st.data s) st := by
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨ Br1At c x k 1528 0 st.data s) st := by
   have L0 : c.Rec x.Out c.σ c.sc.lines st.data.dmem := by
     rw [hm]
     exact Call.Rec.base hp
@@ -135,7 +135,7 @@ theorem br1_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre br1Site c) (h
         have := ho.2.2 w hw
         omega, fun _ hw => absurd hw List.not_mem_nil⟩
   have clear : ∀ s, Br1At c x k 1526 1 st.data s →
-      Eventually (Host.step) (fun s => AtStop s ∨ Br1At c x k 1528 0 st.data s) s := fun s h =>
+      Eventually (step1 Host.exe) (fun s => AtStop s ∨ Br1At c x k 1528 0 st.data s) s := fun s h =>
     (clear_run hk (rs := [.rbp, .r13, .r14, .r15]) wBr1Clear (by decide +kernel) hp hi hO all_stable h.pc h.rsp h.rbx
       h.ended).mono fun _ ⟨b1, b2, b3, b4, b5, b6⟩ =>
         .inr ⟨b1, b2, b3.trans h.df, b4, fun r hr => (b5 r hr).trans (h.regs r hr), b6⟩

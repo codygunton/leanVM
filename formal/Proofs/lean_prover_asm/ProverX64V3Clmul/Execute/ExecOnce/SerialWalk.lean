@@ -69,7 +69,7 @@ structure WalkCall [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtStat
   pre : WalkMemPre K rt S σ plan prog s es stop bl tb st.data
   bounds : WalkIn stop s
   model : ∃ r, ProverAsm.Model.Execute.walk plan stop s.2.2 s.1 s.2.1 = .ok r
-  returns : Eventually (Host.step) (WalkDone K rt S σ plan prog s es stop bl st.data) st
+  returns : Eventually (step1 Host.exe) (WalkDone K rt S σ plan prog s es stop bl st.data) st
 
 /-- **The first call of `walk::<Mem>`** in the call of `execute_once` with the flag `seg`: `ke`, `ks`, `k` are the places of `walk::<Mem>`, `segments::run` and `execute_once`. With
 segments it is `segments::run`'s call, with `Stop::First` and the stack `S`; without, `execute_once`'s, with no stop. -/
@@ -179,7 +179,7 @@ theorem prove_to_walk_ends_or {E' : MachineState → Prop} {Et Ep : MachineState
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (Host.step) (fun st ↦ FirstWalkEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x st ∨ E' st ∧ RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ FirstWalkEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x st ∨ E' st ∧ RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨-, c2, -⟩ := execCode_of_listPlaced hl
   have e1 : SegRun.workerFrame = 2096 := rfl
   have e2 : WalkMem.walkFrame = 2688 := rfl
@@ -190,7 +190,7 @@ theorem prove_to_walk_ends_or {E' : MachineState → Prop} {Et Ep : MachineState
   rcases h with h | h
   swap
   · exact .done _ (.inr h)
-  suffices h : Eventually (Host.step) (FirstWalkEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) st from h.mono fun _ ↦ .inl
+  suffices h : Eventually (step1 Host.exe) (FirstWalkEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) st from h.mono fun _ ↦ .inl
   cases h with
   | final a1 a2 => exact .done _ (.final a1 a2)
   | startup a1 a2 => exact .done _ (.startup a1 a2)
@@ -247,7 +247,7 @@ theorem prove_to_walk_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (Host.step) (FirstWalkEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (FirstWalkEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_to_walk_ends_or (E' := fun _ ↦ False) (C₀ := C₀) hN hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex).mono
     fun _ h ↦ h.resolve_right (·.1)
 
@@ -269,7 +269,7 @@ theorem prove_to_walk
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (Host.step) (FirstWalkEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (FirstWalkEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_to_walk_ends .wide hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex
 
 end

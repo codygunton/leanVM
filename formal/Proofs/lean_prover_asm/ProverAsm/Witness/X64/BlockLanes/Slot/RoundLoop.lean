@@ -258,7 +258,7 @@ memory written only there, the registers but RAX and RCX and the direction flag 
 head while `c + 64 < B`. -/
 public theorem rloop_iter (hp : Placed code k) {A Sv : BitVec 64} {B : Nat} (c : Nat)
     (m : MachineData) (h : RLoopOk m A Sv B c) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       Copied m.dmem st.data.dmem (A + BitVec.ofNat 64 c) (Sv + BitVec.ofNat 64 c) 64 ∧
       SameOutside m.dmem st.data.dmem (InRange (A + BitVec.ofNat 64 c) 64) ∧
       Kept m.dmem st.data.dmem ∧

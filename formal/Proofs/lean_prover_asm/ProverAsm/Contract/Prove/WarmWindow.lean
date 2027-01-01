@@ -46,7 +46,7 @@ theorem build_cut {cell : BitVec 64} (h : BuildPreAt none rt S σ T pool wp cell
     (hms : MemsetSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) :
-    Eventually (Host.step) (fun st ↦ (∃ g, AtT cd m c1856
+    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtT cd m c1856
       (S3.PD none rt S σ T pool wp cell sc a cd tb m) g st) ∨ FailStop st)
       ⟨m, Host.addrOf (cd + 118)⟩ := by
   have hl : ProverAsm.Statement.Keccak.linearStack = 40984 := rfl
@@ -72,7 +72,7 @@ theorem WarmStart.cut (F : WarmStart rt S σ tb tlsOff prog img steps a T pool w
     (hms : MemsetSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) tlsOff) (hbud : rt.budget + 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) :
-    Eventually (Host.step) (fun st ↦ (∃ g, AtT cd m c1856
+    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtT cd m c1856
       (S3.PD none rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a m) cd tb m) g st) ∨ FailStop st)
       ⟨m, Host.addrOf (cd + 118)⟩ := by
   have hf := stopFacts_of_run F.rows F.layout F.admitted hspan
@@ -93,7 +93,7 @@ theorem WarmStart.window (F : WarmStart rt S σ tb tlsOff prog img steps a T poo
     (hms : MemsetSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) tlsOff) (hbud : rt.budget + 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (cd + 1856) ∧ ∃ σw,
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (cd + 1856) ∧ ∃ σw,
       StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m st.data) ∨ FailStop st)
       ⟨m, Host.addrOf (cd + 118)⟩ := by
   refine (F.cut hspan hp hpT hpJ hpA hc hpad hmal hcal hre hpos hfree hms htls hplt hd hbud hSd).mono fun st hx ↦ ?_

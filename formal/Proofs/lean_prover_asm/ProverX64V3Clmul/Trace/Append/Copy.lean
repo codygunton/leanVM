@@ -606,7 +606,7 @@ variable [Host]
 theorem v16_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} {i : Nat}
     {st : MachineState} (h : C113 k rt S m0 K X p i st) :
-    Eventually (Host.step) (fun st' ↦ C113 k rt S m0 K X p (i + 16) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ C113 k rt S m0 K X p (i + 16) st' ∨
       C162 k rt S m0 K X p (stopAt 16 (chunksOf X.E)) st' ∨
       C152 k rt S m0 K X p (stopAt 16 (chunksOf X.E)) st') st := by
   obtain ⟨hi16, hle, hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, hrbp, hr12, hrdi, hrsi, hrcx, hrdx⟩ := h
@@ -691,7 +691,7 @@ theorem v16_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} 
 theorem v4_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} {i : Nat}
     {st : MachineState} (h : C152 k rt S m0 K X p i st) :
-    Eventually (Host.step) (fun st' ↦ C152 k rt S m0 K X p (i + 4) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ C152 k rt S m0 K X p (i + 4) st' ∨
       C162 k rt S m0 K X p (stopAt 4 (chunksOf X.E)) st') st := by
   obtain ⟨hi4, hle, hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, hrbp, hr12, hrdx, hrsi, hrcx⟩ := h
   have hC62 := lt64_of_cs hcs
@@ -753,7 +753,7 @@ theorem v4_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
 theorem s4_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} {i : Nat}
     {st : MachineState} (h : C190 k rt S m0 K X p i st) :
-    Eventually (Host.step) (fun st' ↦ C190 k rt S m0 K X p (i + 4) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ C190 k rt S m0 K X p (i + 4) st' ∨
       CDone k rt S m0 K X p st') st := by
   obtain ⟨hiC, h4, hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, hrbp, hr12, hrdx, hrcx⟩ := h
   have hC62 := lt64_of_cs hcs
@@ -809,7 +809,7 @@ theorem s4_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
 theorem rem_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} {i : Nat}
     {st : MachineState} (h : C162 k rt S m0 K X p i st) :
-    Eventually (Host.step) (fun st' ↦ C190 k rt S m0 K X p i st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ C190 k rt S m0 K X p i st' ∨
       C175 k rt S m0 K X p i 0 st') st := by
   obtain ⟨hiC, hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, hrbp, hr12, hrcx⟩ := h
   have hC62 := lt64_of_cs hcs
@@ -882,7 +882,7 @@ theorem rem_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} 
 theorem s1_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} {i0 t : Nat}
     {st : MachineState} (h : C175 k rt S m0 K X p i0 t st) :
-    Eventually (Host.step) (fun st' ↦ C175 k rt S m0 K X p i0 (t + 1) st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ C175 k rt S m0 K X p i0 (t + 1) st' ∨
       CDone k rt S m0 K X p st' ∨
       C190 k rt S m0 K X p (i0 + (chunksOf X.E - i0) % 4) st') st := by
   obtain ⟨hiC, ht, hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, hrbp, hr12, hrsi, hr8, hrdi, hrdx, hrcx⟩ := h
@@ -971,7 +971,7 @@ theorem s1_spec {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
 theorem fail_stop2 {Stp : MachineState → Prop} [AllocEnds Stp] (hC : T.CopyOk) {k : Nat} (hp : Placed T.fail2 k) {F : BitVec 64}
     {st : MachineState} (hpc : st.pc = Kraken.label! T.lFail2) (hrsp : reg st.data .rsp = F)
     (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) :
-    Eventually (Host.step) Stp st := by
+    Eventually (step1 Host.exe) Stp st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + 4)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm0 : Match env frS st.data := by
@@ -988,7 +988,7 @@ the buffer to the loop of 16, of 4, or `.LBB507_248`; or, the allocation failing
 theorem dst_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Placed T.fail2 k3) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) {st : MachineState} (h : ADone k rt S m0 K X st) :
-    Eventually (Host.step) (fun st' ↦ ∃ p, C113 k rt S m0 K X p 0 st' ∨ C152 k rt S m0 K X p 0 st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ p, C113 k rt S m0 K X p 0 st' ∨ C152 k rt S m0 K X p 0 st' ∨
       C162 k rt S m0 K X p 0 st' ∨ Stp st') st := by
   obtain ⟨hpc, hC0, σ, hc, cp, hs, hrsp, hdf, hrbp, hr13, hr12⟩ := h
   have hF := hy.frame
@@ -1188,7 +1188,7 @@ theorem dst_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k3 : Nat} (hC 
 theorem s4_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} :
     ∀ n i, chunksOf X.E - i = n → ∀ st, C190 k rt S m0 K X p i st →
-      Eventually (Host.step) (CDone k rt S m0 K X p) st := by
+      Eventually (step1 Host.exe) (CDone k rt S m0 K X p) st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -1202,7 +1202,7 @@ theorem s4_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
 theorem s1_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} {i0 : Nat} :
     ∀ n t, (chunksOf X.E - i0) % 4 - t = n → ∀ st, C175 k rt S m0 K X p i0 t st →
-      Eventually (Host.step) (fun st' ↦ CDone k rt S m0 K X p st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ CDone k rt S m0 K X p st' ∨
         C190 k rt S m0 K X p (i0 + (chunksOf X.E - i0) % 4) st') st := by
   intro n
   induction n with
@@ -1219,7 +1219,7 @@ theorem s1_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
 theorem v4_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} :
     ∀ n i, stopAt 4 (chunksOf X.E) - i = n → ∀ st, C152 k rt S m0 K X p i st →
-      Eventually (Host.step) (C162 k rt S m0 K X p (stopAt 4 (chunksOf X.E))) st := by
+      Eventually (step1 Host.exe) (C162 k rt S m0 K X p (stopAt 4 (chunksOf X.E))) st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -1233,7 +1233,7 @@ theorem v4_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {
 theorem v16_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} :
     ∀ n i, stopAt 16 (chunksOf X.E) - i = n → ∀ st, C113 k rt S m0 K X p i st →
-      Eventually (Host.step) (fun st' ↦ C162 k rt S m0 K X p (stopAt 16 (chunksOf X.E)) st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ C162 k rt S m0 K X p (stopAt 16 (chunksOf X.E)) st' ∨
         C152 k rt S m0 K X p (stopAt 16 (chunksOf X.E)) st') st := by
   intro n
   induction n using Nat.strong_induction_on with
@@ -1249,7 +1249,7 @@ theorem v16_loop {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} 
 theorem rem_done {k : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) {p : BitVec 64} {i : Nat}
     {st : MachineState} (h : C162 k rt S m0 K X p i st) :
-    Eventually (Host.step) (CDone k rt S m0 K X p) st := by
+    Eventually (step1 Host.exe) (CDone k rt S m0 K X p) st := by
   refine Eventually.bind (rem_spec hC hp hy h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
   · exact s4_loop hC hp hy _ i rfl st1 h1
@@ -1264,9 +1264,9 @@ a live block of `8 C` bytes holding chunk `c`'s pointer at `8 c`, at the job (`C
 theorem copy_spec_in {Stp : MachineState → Prop} [AllocEnds Stp] {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Placed T.fail2 k3) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) {st : MachineState} (h : ADone k rt S m0 K X st) :
-    Eventually (Host.step) (fun st' ↦ (∃ p, CDone k rt S m0 K X p st') ∨ Stp st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ p, CDone k rt S m0 K X p st') ∨ Stp st') st := by
   refine Eventually.bind (dst_spec (Stp := Stp) hC hp hp3 hmal hy h) fun st1 ⟨p, h1⟩ ↦ ?_
-  have lift : ∀ st', CDone k rt S m0 K X p st' → Eventually (Host.step)
+  have lift : ∀ st', CDone k rt S m0 K X p st' → Eventually (step1 Host.exe)
       (fun st' ↦ (∃ p, CDone k rt S m0 K X p st') ∨ Stp st') st' := fun st' h' ↦ .done _ (.inl ⟨p, h'⟩)
   rcases h1 with h1 | h1 | h1 | h1
   · refine Eventually.bind (v16_loop hC hp hy _ 0 rfl st1 h1) fun st2 h2 ↦ ?_
@@ -1284,7 +1284,7 @@ theorem copy_spec_in {Stp : MachineState → Prop} [AllocEnds Stp] {k k3 : Nat} 
 theorem copy_spec {k k3 : Nat} (hC : T.CopyOk) (hp : Placed T.seg k) (hp3 : Placed T.fail2 k3) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) {st : MachineState} (h : ADone k rt S m0 K X st) :
-    Eventually (Host.step) (fun st' ↦ (∃ p, CDone k rt S m0 K X p st') ∨ AtStop st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ p, CDone k rt S m0 K X p st') ∨ AtStop st') st :=
   copy_spec_in (Stp := AtStop) hC hp hp3 hmal hy h
 end
 

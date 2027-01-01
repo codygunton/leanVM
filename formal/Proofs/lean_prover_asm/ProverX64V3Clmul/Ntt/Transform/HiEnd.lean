@@ -53,7 +53,7 @@ theorem Call.HandSet.inlined (hk : NativeRustcX64.Placed AdditiveNttF64Transform
     (hsink : SinkSpec c.rt Ss c.a.sink c.j c.J c.H) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) {st0 : MachineState}
     (h : c.HandSet Ss it ls σ st0.data) (hpc : st0.pc = Host.addrOf (k + 1356)) :
-    Eventually (Host.step) (fun st => AtStop st ∨ st.pc = Host.addrOf (k + 1414) ∧
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ st.pc = Host.addrOf (k + 1414) ∧
       WordAt st.data.dmem (c.fbase + BitVec.ofNat 64 8) 8 it.toNat ∧ ∃ σ' bs, c.EndAt it false bs ls σ' st.data)
       st0 := by
   refine (h.inline hk hp hP hs hin hv hSs hsink hst hC hfr hpc).mono fun st h' => h'.imp_right fun ⟨hpc', X⟩ => ?_

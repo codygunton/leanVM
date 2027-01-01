@@ -122,8 +122,8 @@ private theorem check_mul [Host] (hpre : VerifyLayerPre a s c m)
       (∀ t, TStateAt st.data.dmem (tA m) a t → TStateAt d'.dmem (tA m) a t) →
       (∀ j n, 8 ≤ j → j + n ≤ 3920 → (j + n ≤ o ∨ o + 24 ≤ j) → FrSame m st.data.dmem d'.dmem j n) →
       (∀ p : Array EW, EWsAt st.data.dmem (sliceAddr m) p.toList → 161280 + 24 * p.size ≤ 168960 →
-        EWsAt d'.dmem (sliceAddr m) p.toList) → Eventually (Host.step) (Goal a s c m) ⟨d', next⟩) :
-    Eventually (Host.step) (Goal a s c m) st := by
+        EWsAt d'.dmem (sliceAddr m) p.toList) → Eventually (step1 Host.exe) (Goal a s c m) ⟨d', next⟩) :
+    Eventually (step1 Host.exe) (Goal a s c m) st := by
   have hn : 3920 + ewMulStack ≤ verifyLayerStack := by decide
   have hW := front_outs hpre
   have hpre' : EWMulPre st.data := by
@@ -174,7 +174,7 @@ private abbrev ModelCheck (s : TState) (c : KeccakClaimW) (m : MachineData) (ch 
 private abbrev CheckCont (k : Nat) (m : MachineData) (a : NativeRustcVm.Region) (s ss : TState)
     (c : KeccakClaimW) (ch : EW) (pt lp t : Array EW) :=
   ∀ d', C5 m a c ch pt lp t ss d' → runL s c m = rest6 ch pt lp t ss →
-    Eventually (Host.step) (Goal a s c m) ⟨d', Host.addrOf (k + b64Offset)⟩
+    Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b64Offset)⟩
 
 private theorem compare_limb (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     {d : MachineData} {b : List Directive} {i j : Nat} (hb : Body m (wFront m) 8 d) (hv : ValueRegs t d)
@@ -186,8 +186,8 @@ private theorem compare_limb (hp : Placed code k) (hpre : VerifyLayerPre a s c m
     (hl : WordAt d.dmem (backLoc m l) x) (hr : WordAt d.dmem (backLoc m r) y)
     (bad : (x == y) = false → runL s c m = none)
     (good : ∀ d', Body m (wFront m) 8 d' → ValueRegs t d' → d'.dmem = d.dmem → (x == y) = true →
-      Eventually (Host.step) (Goal a s c m) ⟨d', Host.addrOf (k + j)⟩) :
-    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + i)⟩ := by
+      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + j)⟩) :
+    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + i)⟩ := by
   have hs := pre_stack hpre
   refine back_block (geo_of hpre) hs hb (blk hp hi hne) he hmid (by rw [hem]; rfl)
     fun st hm hpc hb' ↦ ?_
@@ -210,7 +210,7 @@ private theorem compare_final (hp : Placed code k) (hpre : VerifyLayerPre a s c 
       (sumE (keccakInstanceWeights ch) * t.getD 0 0 +
         (sumE (keccakInstanceWeights ch) + t.getD 1 0) * t.getD 2 0)))
     (hrun : ModelCheck s c m ch v pt lp t ss) (cont : CheckCont k m a s ss c ch pt lp t) :
-    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b61Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b61Offset)⟩ := by
   let z := keccakLocalDot (laneEq lp) (sliceEq lp) c.weights *
     (sumE (keccakInstanceWeights ch) * t.getD 0 0 + (sumE (keccakInstanceWeights ch) + t.getD 1 0) * t.getD 2 0)
   have he := words (show EWAt d.dmem (backLoc m 384) z from hout)
@@ -239,7 +239,7 @@ private theorem last_product (hp : Placed code k) (hpre : VerifyLayerPre a s c m
     (one : EWAt d.dmem (backLoc m 408) (sumE (keccakInstanceWeights ch) * t.getD 0 0))
     (two : EWAt d.dmem (backLoc m 72) ((sumE (keccakInstanceWeights ch) + t.getD 1 0) * t.getD 2 0))
     (hrun : ModelCheck s c m ch v pt lp t ss) (cont : CheckCont k m a s ss c ch pt lp t) :
-    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b60Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b60Offset)⟩ := by
   have ho := words one
   have ht' := words two
   have hS := pre_stack hpre
@@ -282,7 +282,7 @@ private theorem second_product (hp : Placed code k) (hpre : VerifyLayerPre a s c
     (dotAt : EWAt d.dmem (backLoc m 360) (keccakLocalDot (laneEq lp) (sliceEq lp) c.weights))
     (one : EWAt d.dmem (backLoc m 408) (sumE (keccakInstanceWeights ch) * t.getD 0 0))
     (hrun : ModelCheck s c m ch v pt lp t ss) (cont : CheckCont k m a s ss c ch pt lp t) :
-    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b59Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b59Offset)⟩ := by
   have hk := words h.back.kappa
   have hS := pre_stack hpre
   refine back_block (o := 0) (geo_of hpre) hS hb (blk hp b59_in_code (by simp [b59])) e59
@@ -320,8 +320,8 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     {d : MachineData} (h : DotDone m a c ch pt lp t v ss d)
     (hrun : runL s c m = (if checkB c (sumE (keccakInstanceWeights ch)) lp t v then rest6 ch pt lp t ss else none))
     (cont : ∀ d', C5 m a c ch pt lp t ss d' → runL s c m = rest6 ch pt lp t ss →
-      Eventually (Host.step) (Goal a s c m) ⟨d', Host.addrOf (k + b64Offset)⟩) :
-    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b58Offset)⟩ := by
+      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b64Offset)⟩) :
+    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b58Offset)⟩ := by
   have he := values h.live.values h.live.tsz
   have h0 := words he.1
   have h1 := words he.2.1

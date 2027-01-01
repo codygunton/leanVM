@@ -302,7 +302,7 @@ theorem refused_walk (hp : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelP
     (hR : ∀ r ∈ Rs, ReadOnly Sc σ c P tb m r ∧ ∀ q, InRange r.1 r.2 q → ¬ InRange (addrOf hrkOsFunctions) 8 q)
     (hm : Match env S st.data) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {sz : List Nat} (hsz : Us.map (·.2) = sz)
     (hok : ∀ lf ∈ lv, refusedOk sz lf.S.mem = true) :
-    Eventually (Host.step) (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧ Refused rt Sc σ c P tb m σ1 Bs R st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧ Refused rt Sc σ c P tb m σ1 Bs R st'.data ∧
       SameOutside st.data.dmem st'.data.dmem (RefusedW m Us)) st := by
   have hwf : env.WFRo := hi.wf h he hr hd hro hU hUU hR
   refine (walk_df hp hw hwf hret hpc hm).mono fun st' ⟨lf, hlf, hh, hdf⟩ ↦ ?_

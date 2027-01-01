@@ -49,7 +49,7 @@ abbrev NameFormatPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m
 /-- **`format_inner(out, template, args)`** (RDI, RSI, RDX) for `parallel-{i}`, the argument at `a`: a new `String`, of
 capacity `c` above `0`, with no zero byte. -/
 def NameFormatSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ i a, SpecOr (Host.step) AllocStop (Kraken.label! fmtInnerLabel) (NameFormatPre rt S σ i a)
+  ∀ σ i a, SpecOr (step1 Host.exe) AllocStop (Kraken.label! fmtInnerLabel) (NameFormatPre rt S σ i a)
     (NameFormatPost rt S σ)
 
 end

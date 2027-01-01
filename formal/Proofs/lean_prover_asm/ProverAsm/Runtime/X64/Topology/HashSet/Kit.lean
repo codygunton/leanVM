@@ -493,8 +493,8 @@ theorem wstep {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts :
     (cont : ∀ lf ∈ lv, ∀ st', lf.Holds (wenv F m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec) k st' →
       Kept st.data.dmem st'.data.dmem →
       SameOutside st.data.dmem st'.data.dmem
-        (InLim (wenv F m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec) lim) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        (InLim (wenv F m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec) lim) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   subst hro
   refine walk_run hp hw hwf (retsTo_ok hj rfl) hpc ?_ lim (fun lf hlf ↦ List.all_eq_true.mp hlim lf hlf) cont
   exact { match_ofMachine_ro hsz hr hl hb ha with known := hk }

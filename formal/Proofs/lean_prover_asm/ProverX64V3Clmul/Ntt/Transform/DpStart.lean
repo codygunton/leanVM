@@ -196,7 +196,7 @@ theorem Call.AtM.deepSet (hk : NativeRustcX64.Placed AdditiveNttF64Transform.cod
     (hSc : Sc + 624 ≤ c.S) {tb : BitVec 64} (htls : TlsGetAddrSpec c.rt Sc tb) (hplt : PltJmp "__tls_get_addr")
     (he : it = tb + addrOf inTaskDtpoffLabel) {st : MachineState} (h : c.AtM k it c1021 c.Deep st)
     (hE : c.DeepEnv st.data.dmem) :
-    Eventually (Host.step) (fun s => ∃ σ ls, c.DeepSet it ls σ s.data ∧
+    Eventually (step1 Host.exe) (fun s => ∃ σ ls, c.DeepSet it ls σ s.data ∧
       ((s.pc = Host.addrOf (k + 1036) ∧ 2 ≤ c.a.windowRows / 2 ^ c.a.blockLog c.T ∧ 2 ≤ c.T) ∨
         (s.pc = Host.addrOf (k + 1149) ∧ (c.a.windowRows / 2 ^ c.a.blockLog c.T < 2 ∨ c.T = 1)))) st := by
   obtain ⟨g, σ, ls, hA, L0, hrows⟩ := h

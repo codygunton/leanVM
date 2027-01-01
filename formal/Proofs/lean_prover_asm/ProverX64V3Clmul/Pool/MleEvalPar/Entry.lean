@@ -573,7 +573,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
     (hoff : ∀ p, scratchRet m S p → ¬ σ.own p ∧ GotApart p 1)
     (hJ : ∀ p, scratchRet m S p → ¬ InRange y.data 16 p ∧ ¬ InRange (addrOf mleTlsIndex) 16 p)
     (hrt : RtAt rt σ m.dmem) (hdf : m.df = false) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧
       rspOf st.data = fb m + 16#64 ∧ reg st.data .rbx = reg m .rdx ∧
       reg st.data .r15 = reg m .rsi ∧ reg st.data .r14 = y.data ∧ reg st.data .r12 = y.s ∧
       reg st.data .rax = tb ∧ MemOk S σ (fun _ ↦ False) m st.data.dmem ∧ st.data.df = false ∧

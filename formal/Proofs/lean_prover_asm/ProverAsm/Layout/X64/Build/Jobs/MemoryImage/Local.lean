@@ -106,7 +106,7 @@ theorem memoryImage_dispatch [Host] {k : Nat} (hp : NativeRustcX64.Placed code k
     mem')
       (MemoryImageJ y mem gpow cells) (fun _ q ↦ InRegions (memoryImageReads y mem gpow) q ∨ CallGot q)
           (wordsW y.cols 1024 cells)) :
-    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (memoryImageJob y.data vt cells) 0 (wordsEff y.cols 1024 cells (memVal mem gpow))
           (LateFree σ wp T tbs) rt σ tbs
         off lines m { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by

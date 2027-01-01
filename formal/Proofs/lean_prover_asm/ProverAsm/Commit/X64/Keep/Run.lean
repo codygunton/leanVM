@@ -112,7 +112,7 @@ theorem windows_runIn {Stp : MachineState → Prop} {R : Nat → Runtime} (hw : 
     ∀ {g : Nat → BitVec 64} {st : MachineState}, (g 48).toNat = n →
       At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL (R n) σ0 T pool wp cell sc m0 J) g st
         (relK σ0 T sc m0) →
-      Eventually (Host.step) (fun s =>
+      Eventually (step1 Host.exe) (fun s =>
         ((∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cFr (PFr (R 0) σ0 T pool wp cell sc m0 J) g' s
           (relK σ0 T sc m0)) ∨
         ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC
@@ -148,7 +148,7 @@ theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell 
     ∀ {g : Nat → BitVec 64} {st : MachineState}, (g 48).toNat = n →
       At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st
         (relK σ0 T sc m0) →
-      Eventually (Host.step) (fun s =>
+      Eventually (step1 Host.exe) (fun s =>
         ((∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cFr (PFr rt σ0 T pool wp cell sc m0 J) g' s
           (relK σ0 T sc m0)) ∨
         ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC
@@ -190,7 +190,7 @@ theorem keep_to_windows (hp : Placed code k) {rt1 : Runtime} {F : Prop}
     (h : CommitPre rt1 S σ0 T pool wp cell sc proveCommitLoc msg m0) {lanes : Nat}
     (hc : KeepCallees rt1 rt F S lanes m0)
     {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J) :
-    Eventually (Host.step) (fun s => (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
+    Eventually (step1 Host.exe) (fun s => (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
       ∃ g, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 (J pin)) g s
         (relK σ0 T sc m0)) ∨ KeepStop F m0 s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   obtain ⟨rt2, rt3, Sn, Sd, Sa, hw1, hw2, hw3, ⟨hSn, hnew⟩, ⟨hSd, hstd⟩, hSa, hmal⟩ := hc
@@ -198,14 +198,14 @@ theorem keep_to_windows (hp : Placed code k) {rt1 : Runtime} {F : Prop}
   have h2 := h.weak hw1
   have h3 := h2.weak hw2
   have h4 := h3.weak hw3
-  have stop : ∀ s, KeepStop F m0 s → Eventually (Host.step) (fun s =>
+  have stop : ∀ s, KeepStop F m0 s → Eventually (step1 Host.exe) (fun s =>
       (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
         ∃ g, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 (J pin)) g s
           (relK σ0 T sc m0)) ∨ KeepStop F m0 s) s :=
     fun s hs => .done _ (.inr hs)
   -- `cP` to `cL`, through `malloc` and the pins
   have rP : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP
-      (PP rt3 σ0 T pool wp cell sc lanes m0) g st (rtRel σ0.own) → Eventually (Host.step) (fun s =>
+      (PP rt3 σ0 T pool wp cell sc lanes m0) g st (rtRel σ0.own) → Eventually (step1 Host.exe) (fun s =>
         (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
           ∃ g, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 (J pin)) g s
             (relK σ0 T sc m0)) ∨ KeepStop F m0 s) st := fun g st hA =>
@@ -213,7 +213,7 @@ theorem keep_to_windows (hp : Placed code k) {rt1 : Runtime} {F : Prop}
       (stop s)
   -- `cS` to `cP`: the shape and the plan
   have rS : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cS
-      (PS rt3 σ0 T pool wp cell sc lanes m0) g st (rtRel σ0.own) → Eventually (Host.step) (fun s =>
+      (PS rt3 σ0 T pool wp cell sc lanes m0) g st (rtRel σ0.own) → Eventually (step1 Host.exe) (fun s =>
         (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
           ∃ g, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 (J pin)) g s
             (relK σ0 T sc m0)) ∨ KeepStop F m0 s) st := fun g st hA => by
@@ -258,11 +258,11 @@ theorem keep_runF {E : Bool → Prop} (hp : Placed code k)
       TransformRun rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧
       SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧ SinkFoot σ0 T sc m0 msg j (J pin) ∧
       SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H (J pin)) :
-    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
       CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) ∨ AtStop s)
       ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hS : 8 ≤ S := by omega
-  have stop : ∀ s, AtStop s → Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
+  have stop : ∀ s, AtStop s → Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
       CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) ∨ AtStop s) s :=
     fun s hs => .done _ (.inr hs)
   -- the windows to the stop
@@ -290,7 +290,7 @@ theorem keep_to_call (hp : Placed code k) {rt1 rt2 : Runtime} {F : Prop} (hw : W
       SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧
       ∀ b w buf ev tb σ lines d, CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (J pin) b w buf ev tb σ lines d →
         Q d) :
-    Eventually (Host.step) (fun s => (s.pc = Kraken.label! transformLabel ∧
+    Eventually (step1 Host.exe) (fun s => (s.pc = Kraken.label! transformLabel ∧
       retOf s.data = Host.addrOf (k + 3568) ∧ Q s.data ∧ ∃ σ, rt2.Inv σ s.data.dmem) ∨ KeepStop F m0 s)
         ⟨m0, Host.addrOf (k + 3267)⟩ :=
   (keep_to_windows hp h hc fun pin σ d hps => hJ pin σ d (hps.weak hw)).bind fun _ hs => hs.elim

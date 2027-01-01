@@ -194,7 +194,7 @@ private theorem execTail (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
       SameOutside st.data.dmem st'.data.dmem (fun q ↦
         InRange (fb m0) 2048 q ∨ InRange (off (reg m0 .rdx) lo) (hi - lo) q) →
       PcOk (envTL m0 st.data (Host.addrOf (k+bo+b.length)).toBitVec) e (Host.addrOf (k+bo+b.length)) st' →
-      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
+      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hwf := wfS h hf.frame.kept (Host.addrOf (k+bo+b.length)).toBitVec
   refine exec_at (hin.trans hp.1 hne) hr hwf (fun _ _ ↦ rfl) hpc (match_sS hf hd.regs.rbx _)
     fun st' hh' hpc' ↦ ?_
@@ -249,8 +249,8 @@ private theorem mleCall (h : GkrStepPre a s0 g0 m0) (hmle : Spec (Kraken.Labels.
     (cont : ∀ d', FR m0 24 d' → TailData a m0 d' xs h0 h1 h2 y s →
       EWAt d'.dmem (off (fb m0) 80) (multilinearEval zl y) →
       (∀ prev, 24 * prev.length ≤ 1592 → EWsAt st.data.dmem (reg m0 .rdx) prev → EWsAt d'.dmem (reg m0 .rdx) prev) →
-      Eventually (Host.step) Q ⟨d', next⟩) :
-    Eventually (Host.step) Q st := by
+      Eventually (step1 Host.exe) Q ⟨d', next⟩) :
+    Eventually (step1 Host.exe) Q st := by
   have e1 : reg st.data .rdi = off (fb m0) 80 :=
     (hm.regs _ _ (hr (.rdi, .ptr 0 80) (by simp [mleRegs]))).trans (eval_ptr0 80)
   have e2 : reg st.data .rdx = off (fb m0) p :=
@@ -306,8 +306,8 @@ private theorem runMles (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     (hrun : run0 s0 g0 m0 = some
       (⟨#[multilinearEval h0 y, multilinearEval h1 y, multilinearEval h2 y], y ++ xs⟩, s))
     (cont : ∀ xs y vs s d, AtCp a s0 g0 m0 xs y vs s d →
-      Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b23Offset)⟩) :
-    Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b19Offset)⟩ := by
+      Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b23Offset)⟩) :
+    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b19Offset)⟩ := by
   have hsz {zl : Array EW} (hz : zl.size = 2 ^ (reg m0 .rsi).toNat) : zl.size ≤ 4 := by
     rcases hg.step with h | h <;> rw [hz, h] <;> decide
   let v0 := multilinearEval h0 y
@@ -373,9 +373,9 @@ theorem tl_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     (hmle : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
     (cont : ∀ xs y vs s d, AtCp a s0 g0 m0 xs y vs s d →
-      Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b23Offset)⟩)
+      Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b23Offset)⟩)
     {d : MachineData} (htl : AtTl a s0 g0 m0 xs h0 h1 h2 s d) :
-    Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b18Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b18Offset)⟩ := by
   have hg : Geometry m0 xs h0 h1 h2 := ⟨pre_step h, htl.size, htl.z0, htl.z1, htl.z2⟩
   have ha : ChildArrays m0 d xs h0 h1 h2 := ⟨htl.hxs, htl.k0, htl.k1, htl.k2⟩
   have hstep : (reg m0 .rsi).toNat ≤ 2 := by rcases hg.step with h | h <;> omega

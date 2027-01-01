@@ -28,8 +28,8 @@ section
 variable [Host]
 
 /-- **No run from `J` surely comes to `Q`.** -/
-theorem never {J Q : MachineState → Prop} (hJ : ∀ s, J s → ∀ P, Host.step s P → ∃ s', J s' ∧ P s') (hQ : ∀ s, J s → ¬ Q s) {s : MachineState} (hs : J s) :
-    ¬ Eventually (Host.step) Q s := fun h ↦ by
+theorem never {J Q : MachineState → Prop} (hJ : ∀ s, J s → ∀ P, step1 Host.exe s P → ∃ s', J s' ∧ P s') (hQ : ∀ s, J s → ¬ Q s) {s : MachineState} (hs : J s) :
+    ¬ Eventually (step1 Host.exe) Q s := fun h ↦ by
   induction h with
   | done s h => exact hQ s hs h
   | step s mid h1 _ ih =>
@@ -37,7 +37,7 @@ theorem never {J Q : MachineState → Prop} (hJ : ∀ s, J s → ∀ P, Host.ste
     exact ih s' h3 h2
 
 /-- **At an address with no directive the step changes nothing.** -/
-theorem out_stays {s : MachineState} (h : Host.exe.directivesAtAddress s.pc = []) {P : MachineState → Prop} (hs : Host.step s P) : P s := by
+theorem out_stays {s : MachineState} (h : Host.exe.directivesAtAddress s.pc = []) {P : MachineState → Prop} (hs : step1 Host.exe s P) : P s := by
   unfold step1 Executable.step at hs
   rw [h] at hs
   exact hs
@@ -91,7 +91,7 @@ variable [Host] {k : Nat}
 
 /-- **A directive of positive size, run from its address, is one step**: what the step surely reaches, its semantics does. -/
 theorem interp_of_step1 {d : Directive} (hd : Host.prog[k]? = some d) (hz : 0 < Host.layout.size k) {post : MachineState → Prop} {s : MachineData}
-    (h : Host.step ⟨s, Host.addrOf k⟩ post) :
+    (h : step1 Host.exe ⟨s, Host.addrOf k⟩ post) :
     (Directive.interp d s ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ (fun s' ↦ .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' ↦ .done ⟨s', a⟩)).All post := by
   have hsucc := Host.addrOf_succ hd
   obtain ⟨n, hsize⟩ : ∃ n, Host.layout.size k = n + 1 := ⟨_, (Nat.succ_pred_eq_of_pos hz).symm⟩
@@ -125,7 +125,7 @@ theorem zero_label {l : Label} (h : Host.prog[k]? = some (.label l)) : Host.addr
 
 /-- **`unwrap_failed` never comes back** where `panic_fmt` is `ud2`: no run from it surely comes to an address `a` that is none of the two functions'. -/
 theorem unwrap_never {kp : Nat} {a : Int64} (hp : NativeRustcX64.Placed uCode k) (hq : NativeRustcX64.Placed panicCode kp) (ha : ∀ i ≤ 19, a ≠ Host.addrOf (k + i)) (ha' : a ≠ Host.addrOf kp)
-    {s : MachineState} (hs : s.pc = Kraken.label! unwrapFailedLabel) : ¬ Eventually (Host.step) (fun st ↦ st.pc = a) s := by
+    {s : MachineState} (hs : s.pc = Kraken.label! unwrapFailedLabel) : ¬ Eventually (step1 Host.exe) (fun st ↦ st.pc = a) s := by
   have h0 : Host.addrOf (k + 0 + 1) = Host.addrOf (k + 0) := zero_label (hp.1.getElem?_of (show uCode[0]? = some (.label unwrapFailedLabel) by decide +kernel) rfl)
   have hq0 : Host.addrOf (kp + 0 + 1) = Host.addrOf (kp + 0) := zero_label (hq.1.getElem?_of (show panicCode[0]? = some (.label panicFmtLabel) from rfl) rfl)
   have hlp : Kraken.label! panicFmtLabel = Host.addrOf kp := hq.label (j := 0) rfl

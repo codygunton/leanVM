@@ -120,7 +120,7 @@ theorem Cr.stepSlot {l : Label} {cuts : List Nat} {i j : Nat} {lv : List Leaf} (
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st',
       CrLeaf rt S σ0 tb R m0 σ L ex' (cenv m0 [] [(gotAddr l, 8)] st.data (Host.addrOf (k + j)).toBitVec) k lf st' →
-        Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st :=
+        Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st :=
   Cr.step hp hw he hS hC [] [(gotAddr l, 8)] hpc hj rfl ⟨rfl, rfl, trivial⟩ (fun r hr ↦ by
       rw [List.nil_append, List.mem_singleton] at hr; subst hr
       exact slot_win he.pre hC.body.at_ hl) .nil (fun _ h ↦ nomatch h) ⟨hC.fr.rsp, trivial⟩ ⟨rfl, trivial⟩
@@ -136,7 +136,7 @@ theorem Cr.stepC {cuts : List Nat} {i : Nat} {lv : List Leaf} (hp : NativeRustcX
     (hms : missOk (kept ex') [] = true) {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st',
       CrLeaf rt S σ0 tb R m0 σ L ex' (cenv m0 [] constR st.data (Host.addrOf (k + 0)).toBitVec) k lf st' →
-        Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st := by
+        Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st := by
   have a0 : (Kraken.label! ".LCPI584_0").toBitVec.toNat % 2 ^ 4 = 0 := he.img.2.2.2.2.1 _ (by simp [topoAligned16])
   have a1 : (Kraken.label! ".LCPI584_1").toBitVec.toNat % 2 ^ 4 = 0 := he.img.2.2.2.2.1 _ (by simp [topoAligned16])
   refine Cr.step hp hw he hS hC [] constR hpc hj rfl ⟨rfl, rfl, rfl, trivial⟩ (fun r hr ↦ ?_) .nil
@@ -162,7 +162,7 @@ theorem Cr.utf8 (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (he : Ent rt S σ0 t
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 328) (hsi : reg st.data .rsi = p + BitVec.ofNat 64 o)
     (hdx : (reg st.data .rdx).toNat = n) (hsub : ∀ x ∈ ex', x ∈ ex) (hks : keptOk ex' = true)
     (hms : missOk (kept ex') [(0, 328, 328 + 24)] = true) :
-    Eventually (Host.step) (fun st' ↦ Back rt S k σ0 tb R m0 ex' j L st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Back rt S k σ0 tb R m0 ex' j L st' ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧
       ∃ w, WordAt st'.data.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 328) 8 w ∧ (w = 1 ∨
         WordAt st'.data.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 336) 8 (p + BitVec.ofNat 64 o).toNat ∧
@@ -224,7 +224,7 @@ theorem Cr.bcmpAny (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (he : Ent rt S σ
     (hS : fsz + S' ≤ S) (hpc : st.pc = Kraken.label! "bcmp" ∧ retOf st.data = Host.addrOf (k + j))
     (hdi : Rd st.data.dmem (reg st.data .rdi) (reg st.data .rdx).toNat)
     (hsi : Rd st.data.dmem (reg st.data .rsi) (reg st.data .rdx).toNat) (hks : keptOk ex = true) :
-    Eventually (Host.step) (fun st' ↦ Back rt S k σ0 tb R m0 ex j L st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Back rt S k σ0 tb R m0 ex j L st' ∧
       ∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) st := by
   have hcp := h.callPre he hS
   refine (hb.call_keeps hpc.1 ⟨hcp.1.1, hdi.1, hsi.1, hdi.2, hsi.2⟩ h.fr.df).mono
@@ -237,7 +237,7 @@ theorem Cr.cpy (h : Cr rt S σ0 tb R m0 0 σ ((q, n) :: L) ex st.data) (he : Ent
     (hS : fsz + S' ≤ S) (hpc : st.pc = Kraken.label! "memcpy" ∧ retOf st.data = Host.addrOf (k + j)) (h0 : 0 < n)
     (hb : ∀ b ∈ bufBlk p cap, b ∈ L) (hn : o + n ≤ cap) (hdi : reg st.data .rdi = q)
     (hsi : reg st.data .rsi = p + BitVec.ofNat 64 o) (hdx : (reg st.data .rdx).toNat = n) (hks : keptOk ex = true) :
-    Eventually (Host.step) (fun st' ↦ Back rt S k σ0 tb R m0 ex j ((q, n) :: L) st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Back rt S k σ0 tb R m0 ex j ((q, n) :: L) st' ∧
       ∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) st := by
   have hok := h.callOk he hS (tk := (q, n) :: L) (L' := []) (by rw [List.append_nil])
   have hst := hok.1.1.1

@@ -415,7 +415,7 @@ variable [Host] {k : Nat} {c : Call}
 theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hopen : OpenKSpec c.rt (c.S - 32) c.X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c2032 (P2032 c pl) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       At2 k c.m0 2008 (OutT c) NoH c2046 (fun g d ↦ PD c pl (dropBl g) d) g st' (rtRel (RelC c)) ∨ AtStop st') st := by
   obtain ⟨hdf, h30, h31, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, heq, he0,
     he1, hs, hs0, hs1, hcw, hc0, hc1, hbw, hb0, hb1, hcont⟩ := hA.p

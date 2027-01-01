@@ -49,8 +49,8 @@ def PassAt [Host] (Stop : MachineState → Prop) (off : Nat) (e : Ctx) (s : Walk
   ∃ c', Later e c' ∧ (∃ tls cell Sd S, CallLib c' tls cell off Sd ∧ LaunchLib c' off S) ∧ LoopBy s ∧ Face44 c' s st ∧
     (∀ (t v : WalkState GPow) (p : Prediction Arg) (n : Nat), Walk (execInterp c'.plan) .first s (.ok (true, t)) →
       prep (execDriver (T := GPow) c'.plan) c'.threads t (.ready p n v) →
-      Eventually (Host.step) (fun st' ↦ Stop st' ∨ DispatchCuts Stop off c' s t ((execDriver c'.plan).prepare v (reach p n)) p n st') st) ∧
-    (LastPass c' s → Eventually (Host.step) (fun st' ↦ Stop st' ∨ ∃ c, Later e c ∧ AtRet c st') st)
+      Eventually (step1 Host.exe) (fun st' ↦ Stop st' ∨ DispatchCuts Stop off c' s t ((execDriver c'.plan).prepare v (reach p n)) p n st') st) ∧
+    (LastPass c' s → Eventually (step1 Host.exe) (fun st' ↦ Stop st' ∨ ∃ c, Later e c ∧ AtRet c st') st)
 
 end
 
@@ -61,7 +61,7 @@ variable [Host] {G : Ctx → Prop} {I : WalkState GPow → Prop} {Stop : Machine
 
 /-- **One pass by the model's**: back at the loop's head, at the state that the model's pass gives; or the epilogue, where the model's pass does not go on; or a stop. The call may be another one of `G` then. -/
 theorem pass_model (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ {c}, G c → PassKeeps c I) (hc : G c) (hs : I s) (h : Face44 c s st) :
-    Eventually (Host.step) (fun st' ↦ Stop st' ∨ (∃ c', G c' ∧ AtRet c' st' ∧ LastPass c' s) ∨ ∃ c' y w, G c' ∧ Walk (execInterp c'.plan) .first s (.ok (true, y)) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Stop st' ∨ (∃ c', G c' ∧ AtRet c' st' ∧ LastPass c' s) ∨ ∃ c' y w, G c' ∧ Walk (execInterp c'.plan) .first s (.ok (true, y)) ∧
       body (execDriver c'.plan) (segMachine c'.plan) c'.threads y (.cont w) ∧ I w ∧ Face44 c' w st') st := by
   refine (R.serial hc hs h).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨y, w, es', bl, σ, tb, hw, hq, h1⟩ | h1 | h1
@@ -83,14 +83,14 @@ The premises are those of `segRun_libs`. -/
 theorem segRun_pass {S0 n : Nat} (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : SetupStops Stop e.rt tls off) (L : CallLib e tls cell off Sd) (F : LaunchLib e off S)
     (hpre : Leave.StartPre e) (hc : Contracts e.rt S0 tls cell off) (hS : S0 ≤ e.S) (hpool : PoolRest e e.σ0 e.tb0 e.bl0 e.m0.dmem) (hx : LoopBy e.x0) (hx' : ShortBy e.x0)
     (hn : PassHead e.plan e.threads e.x0 n s) :
-    Eventually (Host.step) (fun st ↦ Stop st ∨ PassAt Stop off e s st) ⟨e.m0, Host.addrOf e.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ Stop st ∨ PassAt Stop off e s st) ⟨e.m0, Host.addrOf e.k⟩ := by
   have so := Leave.Sofar.entry hpre
   have J : Joins (Calls e tls cell off Sd S) (fun s ↦ LoopBy s ∧ ShortBy s) Stop :=
     joins_libs (I := fun s ↦ LoopBy s ∧ ShortBy s) so.apart (fun _ hb ↦ so.live_of_lv hb) (fun _ h ↦ h.1) h1 h2
   have R : Turns (Calls e tls cell off Sd S) (fun s ↦ LoopBy s ∧ ShortBy s) Stop := turns_of_joins (fun h ↦ h.2.1) J (fun _ h ↦ h) fun st h ↦ h1 st (.inl h)
   have hG : ∀ {c}, Calls e tls cell off Sd S c → PassLib c := fun h ↦ .of_join h.2.1.join h.2.1.merge.memcpy h.2.1.drop
   -- the head at the model's state
-  have head : Eventually (Host.step) (fun st ↦ Stop st ∨ ∃ c, Calls e tls cell off Sd S c ∧ (LoopBy s ∧ ShortBy s) ∧ Face44 c s st) ⟨e.m0, Host.addrOf e.k⟩ := by
+  have head : Eventually (step1 Host.exe) (fun st ↦ Stop st ∨ ∃ c, Calls e tls cell off Sd S c ∧ (LoopBy s ∧ ShortBy s) ∧ Face44 c s st) ⟨e.m0, Host.addrOf e.k⟩ := by
     induction hn with
     | first =>
       exact (segRun_head L.join.lib.placed hpre L.join.lib.layout hc hS L.finish.tls.symm hpool).mono fun st ⟨σ, h, _⟩ ↦

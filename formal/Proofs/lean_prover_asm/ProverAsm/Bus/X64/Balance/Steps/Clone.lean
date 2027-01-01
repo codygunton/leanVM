@@ -65,7 +65,7 @@ theorem e1923_1924 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
         ws := some [⟨0, 0, 8, .retAddr⟩], args := [(.rdi, .var 32), (.rsi, .var 31)] }) lf = true)
     {st1 : MachineState} (hl : lf.Holds (c1923.envAt k g st.data) k st1)
     (hstop : lf.stop = .call rustAllocLabel 1924) :
-    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1924
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1924
       (BaseB rt S σ0 m0 a c1924 Q1924) g' st2 (rtRel σ0.own)) st1 := by
   have hS : fsz ≤ S := by omega
   have hσ := leafOk_call_sigma rfl hok
@@ -190,7 +190,7 @@ theorem e_copy (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : 
       StateB rt σ0 m0 a σ' L st2.data → Moved st.data.dmem (g js) st2.data.dmem (g jd) (g jn).toNat →
       (∀ q, InBlk L' q → st2.data.dmem.get? q = st.data.dmem.get? q) →
       Q' σ' L (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
       (BaseB rt S σ0 m0 a c.B Q') (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2 (rtRel σ0.own) ∨ AtStop st2)
         st1 := by
   have hS : fsz ≤ S := by omega
@@ -330,7 +330,7 @@ theorem e1930_1931 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcp
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1930 (BaseB rt S σ0 m0 a c1930 Q1930) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1930 (.callTo copyCall) lf = true) {st1 : MachineState}
     (hl : lf.Holds (c1930.envAt k g st.data) k st1) (hstop : lf.stop = .call "memcpy" 1931) :
-    Eventually (Host.step) (fun st2 => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1931
+    Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1931
       (BaseB rt S σ0 m0 a c1931 Q1931) g' st2 (rtRel σ0.own)) ∨ AtStop st2) st1 := by
   have hσ := leafOk_call_sigma (c := copyCall) rfl hok
   have hd : ((.rdi, .var 33) : Reg64 × Sym) ∈ copyCall.args := List.mem_cons_self
@@ -423,7 +423,7 @@ theorem step_c1923 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hral : RustAllocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1923 (BaseB rt S σ0 m0 a c1923 Q1923) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => ∃ g,
+    Eventually (step1 Host.exe) (fun st => ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1924 (BaseB rt S σ0 m0 a c1924 Q1924) g st (rtRel σ0.own)) st := by
   have hw := w1923_ok
   rw [w1923] at hw
@@ -437,7 +437,7 @@ theorem step_c1923 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 theorem step_c1924 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1924 (BaseB rt S σ0 m0 a c1924 Q1924) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => AtStop st ∨ ∃ g,
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1930 (BaseB rt S σ0 m0 a c1930 Q1930) g st (rtRel σ0.own)) st := by
   have hw := w1924_ok
   rw [w1924] at hw
@@ -455,7 +455,7 @@ theorem step_c1930 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1930 (BaseB rt S σ0 m0 a c1930 Q1930) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => (∃ g,
+    Eventually (step1 Host.exe) (fun st => (∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1931 (BaseB rt S σ0 m0 a c1931 Q1931) g st (rtRel σ0.own)) ∨
       AtStop st) st := by
   have hw := w1930_ok
@@ -470,7 +470,7 @@ theorem step_c1930 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 theorem step_c1931 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1931 (BaseB rt S σ0 m0 a c1931 Q1931) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st => ∃ g,
+    Eventually (step1 Host.exe) (fun st => ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1936 (BaseB rt S σ0 m0 a c1936 Q1936) g st (rtRel σ0.own)) st := by
   have hw := w1931_ok
   rw [w1931] at hw

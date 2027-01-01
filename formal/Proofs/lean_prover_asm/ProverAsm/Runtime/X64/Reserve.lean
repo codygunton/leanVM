@@ -1258,7 +1258,7 @@ theorem reserve_he_relabel [Host] (ρ : Label → Label) {k : Nat}
     (hfg : FgSpecQ (ρ FinishGrow.fgSym) rt Sf size align) (hhe : ρ handleErrorSym = handleErrorSym)
     (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr)
     (m0 : MachineData) (hpre : ReservePreFor size align true rt S σ0 h m0) :
-    Eventually (Host.step) (fun st => (st.pc = retOf m0 ∧
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧
       rspOf st.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st.data) ∨
       ResStop size align h m0 st) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
   reserve_heR (gs := []) (C := Conf.all) ρ hp hfg.toR hhe hS hsize h0 σ0 h m0 hpre .all
@@ -1275,7 +1275,7 @@ theorem reserve_alloc_relabel [Host] (ρ : Label → Label) {k : Nat}
     (hB1 : (reg m0 .rsi).toNat + (reg m0 .rdx).toNat < 2 ^ 64)
     (hB2 : size * newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size + align ≤
       2 ^ 63) :
-    Eventually (Host.step) (fun st => (st.pc = retOf m0 ∧
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧
       rspOf st.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st.data) ∨
       (AtHandleError st ∧ reg st.data .rdi ≠ 0)) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
   (reserve_he_relabel ρ hp hfg hhe hS hsize h0 σ0 h m0 hpre).mono fun _ hs => hs.imp_right
@@ -1290,7 +1290,7 @@ theorem reserve_cap_relabel [Host] (ρ : Label → Label) {k : Nat}
     (hB1 : (reg m0 .rsi).toNat + (reg m0 .rdx).toNat < 2 ^ 64)
     (hB2 : size * newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size + align ≤
       2 ^ 63) :
-    Eventually (Host.step) (fun st => (st.pc = retOf m0 ∧
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧
       rspOf st.data = rspOf m0 + 8#64 ∧ GrownPost size align rt S σ0 h
         (fun c => (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ c ∧
           c ≤ newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size) (reg m0 .rsi).toNat m0 st.data) ∨
@@ -1306,7 +1306,7 @@ theorem reserve_ovf_relabel [Host] (ρ : Label → Label) {k : Nat}
     (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr)
     (m0 : MachineData) (hpre : ReservePreFor size align true rt S σ0 h m0)
     (hov : 2 ^ 64 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat) :
-    Eventually (Host.step) (fun st => (st.pc = retOf m0 ∧
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧
       rspOf st.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st.data) ∨
       (AtHandleError st ∧ reg st.data .rdi = 0)) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
   (reserve_he_relabel ρ hp hfg hhe hS hsize h0 σ0 h m0 hpre).mono fun _ hs => hs.imp_right

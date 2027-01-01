@@ -71,7 +71,7 @@ theorem div_step {A B : Cut2} {wd : Width} (hwd : wd = .W32 ∨ wd = .W64)
     (hrdx : low wd (reg st.data .rdx) = 0) (hrbp : low wd (reg st.data .rbp) ≠ 0)
     (hq : udivW wd (reg st.data .rax) (reg st.data .rbp) = BitVec.ofNat 64 (rows.length / (2 * w)))
     (hrm : umodW wd (reg st.data .rax) (reg st.data .rbp) = BitVec.ofNat 64 (rows.length % (2 * w))) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) B (PQ rt σ0 m0 rows.length w c32) g' st' (rtRel σ0.own)) st := by
   obtain ⟨-, -, -, -, -, -, hlen', -, hw0, hw2, -⟩ := pre_parts hpre
   have hnlt : rows.length < 2 ^ 64 := by rw [← hlen']; exact (reg m0 .rdx).isLt

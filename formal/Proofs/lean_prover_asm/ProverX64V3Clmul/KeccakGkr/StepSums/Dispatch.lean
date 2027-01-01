@@ -144,7 +144,7 @@ theorem dispatch (hd : ClaimDrains rt S cell off) (hp : Placed code k) (hL : L =
     (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp))
     (hA : DispatchAt rt S T tbs off (job y) cell σ lines wp o m slot priv out J₀ I AtStop) (hinv : Inv y m.dmem)
     (hs : ∀ stk mem, SiteBytes y (dispOf rt S T tbs off (job y) cell σ lines 0 m slot priv AtStop stk mem)) :
-    Eventually (Host.step) (fun st ↦ AtStop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (job y) 0 y.eff (LateFree σ wp T tbs) rt σ tbs off lines m { m with dmem := st.data.dmem } σ' lines') ∧
       Woken T wp σ.thr m.dmem st.data.dmem ∧
       ∀ q, InRange y.buf (24 * y.N) q → st.data.dmem.get? q = (tasksRun y.task y.tasks m.dmem).get? q) o := by
@@ -207,7 +207,7 @@ theorem dispatch_sums (hd : ClaimDrains rt S cell off) (hp : Placed code k) (hL 
     (hA : DispatchAt rt S T tbs off (job y) cell σ lines wp o m slot priv out J₀ I AtStop) (hinv : Inv y m.dmem)
     (hs : ∀ stk mem, SiteBytes y (dispOf rt S T tbs off (job y) cell σ lines 0 m slot priv AtStop stk mem))
     (hz : ∀ q, InRange y.buf (24 * y.N) q → m.dmem.get? q = some 0) :
-    Eventually (Host.step) (fun st ↦ AtStop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (job y) 0 y.eff (LateFree σ wp T tbs) rt σ tbs off lines m { m with dmem := st.data.dmem } σ' lines') ∧
       Woken T wp σ.thr m.dmem st.data.dmem ∧
       y.sums.size = y.N ∧ ∀ e < y.N, F192At (fun _ ↦ True) st.data.dmem (y.elA e) (y.sums.getD e 0)) o := by

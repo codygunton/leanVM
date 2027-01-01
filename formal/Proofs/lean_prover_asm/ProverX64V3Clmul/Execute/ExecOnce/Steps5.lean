@@ -77,7 +77,7 @@ the dispatch's head (`tlsC`) with its result `tb` in RAX. -/
 theorem tls_step (hp : Placed code k) (he : Entry c) {tb : BitVec 64}
     (htls : TlsGetAddrSpec c.rt c.S tb) (hplt : PltJmp "__tls_get_addr") (hidx : TlsIdx c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c p231 (P231 c nc hs ctrl N) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', AtC k c tlsC (PTls c nc hs ctrl N tb) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c tlsC (PTls c nc hs ctrl N tb) g' st') st := by
   have hP : P231 c nc hs ctrl N g st.data := hA.p
   obtain ⟨hrsp, hrdi⟩ := tls_call
   set E := p231.envAt k g st.data with hE

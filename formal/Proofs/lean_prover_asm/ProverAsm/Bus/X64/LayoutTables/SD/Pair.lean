@@ -219,7 +219,7 @@ theorem blk8_step (hp : Placed code k) (hpair : PairTo Stp rt Sr) (hSr : Sr + 12
     (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk8
       (Allocd rt σ0 m0 (old bP bL) (bsI 8) (mvFix m0)) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => (∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
+    Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
       retp (Paired rt Sr σ0 m0 bP bL lP lL) g' st' (rtRel (RelP σ0 bP bL))) ∨ Stp st') st := by
   have hc : Std blk8 = true := by decide +kernel
   have hd : DirtyOk 128 blk8 = true := by decide +kernel

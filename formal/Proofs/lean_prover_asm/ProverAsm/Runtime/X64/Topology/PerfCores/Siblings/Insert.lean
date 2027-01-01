@@ -103,7 +103,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 σ : RtState} {tb : BitVec 64
 /-- **The slot's bucket is not full**, from `2546`. -/
 theorem e2546_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hroom : 1 ≤ t.growth)
     (h : Sl rt S σ0 tb R m0 P K ctrl t st.data) (hpc : st.pc = Host.addrOf (k + 2546)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2551) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2551) ∧
       Em rt S σ0 tb R m0 P K ctrl t st'.data) st := by
   obtain ⟨⟨σ, s, hH, hsm, hsf⟩, hk, hdx⟩ := h
   have hb : t.mask ≠ 0 := by have := mask_pos hH.ok hroom; omega
@@ -185,7 +185,7 @@ theorem e2546_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) 
 /-- **The key's string goes into its bucket**, from `2551`. -/
 theorem e2551_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hroom : 1 ≤ t.growth)
     (h : Em rt S σ0 tb R m0 P K ctrl t st.data) (hpc : st.pc = Host.addrOf (k + 2551)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2572) ∧ Dn rt S σ0 tb R m0 P K st'.data) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2572) ∧ Dn rt S σ0 tb R m0 P K st'.data) st := by
   obtain ⟨⟨σ, i, hH, him, hif⟩, hk, hdx, hax⟩ := h
   have hb : t.mask ≠ 0 := by have := mask_pos hH.ok hroom; omega
   have hlt := hH.lt hb
@@ -432,7 +432,7 @@ theorem e2551_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) 
 /-- **The string is there**, from `2538`: the key's block goes back to `free`. -/
 theorem e2538_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : Fd rt S σ0 tb R m0 P K ctrl t st.data) (hpc : st.pc = Host.addrOf (k + 2538)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2572) ∧ Dn rt S σ0 tb R m0 P K st'.data) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2572) ∧ Dn rt S σ0 tb R m0 P K st'.data) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "free" ∈ runtimeSyms := by simp [runtimeSyms]
   obtain ⟨⟨σ, hH⟩, hbp, h14⟩ := h
@@ -473,7 +473,7 @@ theorem insert_run (hp : NativeRustcX64.Placed code k) (hcmp : BcmpSpecDf S') (h
     (hH : Hs rt S σ0 tb R m0 8 σ ctrl t (K.L P) (rex P K) st.data) (hbx : reg st.data .rbx = K.ks)
     (hbp : reg st.data .rbp = K.l) (h14 : reg st.data .r14 = P.q + BitVec.ofNat 64 (8 * K.i))
     (hpc : st.pc = Host.addrOf (k + 2465)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2572) ∧ Dn rt S σ0 tb R m0 P K st'.data) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2572) ∧ Dn rt S σ0 tb R m0 P K st'.data) st := by
   have hS1 : fsz ≤ S := by omega
   refine Eventually.bind (probe_run hp hcmp he hS hroom hH hbx hbp h14 hpc) fun st1 h1 ↦ ?_
   rcases h1 with ⟨g1, h1⟩ | ⟨g1, h1⟩

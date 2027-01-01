@@ -59,7 +59,7 @@ theorem g_memoryL (hmem : MemoryTo Stp rt Sr) {H : Nat} (hSr : memoryStack Sr H 
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
       gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl)
     (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel)) :
-    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 n { r0 with fl := some (f.memory fA cnt vs), fs := memVals ov vs } []) g' st2) st1 := by
   have hb0 := frame_region (d := st.data) hA hA0
   have hreg : ∀ (r : Reg64) (o : Nat), Sy.reg r = some (.ptr 0 o) →
@@ -181,7 +181,7 @@ theorem g_dropFormsL (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre
     (hrsi : (reg st1.data .rsi).toNat = fs.length) (hrec2 : ∀ q ∈ r0.recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
       gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl) :
-    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 n r0 []) g' st2)
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 n r0 []) g' st2)
       st1 := by
   have hb0 := frame_region (d := st.data) hA hA0
   have hrdi1 : reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o := by

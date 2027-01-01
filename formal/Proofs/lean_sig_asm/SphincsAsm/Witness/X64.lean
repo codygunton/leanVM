@@ -445,17 +445,17 @@ theorem theorems_apply : True := by
     ⟨pk3, msg3, sig3, s3, r3, c0, c1, c2, c3, c4, c5, c6, c7⟩,
     ⟨s4, r4, e, d1, d2, d3⟩⟩ := hypotheses_hold_together
   have t := SphincsAsm.X64.theorems_hold
-  have h1 : Eventually (Host.step) _ _ :=
+  have h1 : Eventually (step1 Host.exe) _ _ :=
     t.verifyCorrect hV hMc hMs hK hU hF hH hW hT pk1 msg1 sig1 s1 r1 a1 a2 a3 a4 a5 a6 a7
   have ⟨_, h2⟩ := t.verifyConfined hV hMc hMs hK hU hF hH hW hT pk1 msg1 sig1 s1 r1 a1 a2 a3 a4 a5 a6 a7
-  have h3 : Eventually (Host.step) _ _ :=
+  have h3 : Eventually (step1 Host.exe) _ _ :=
     t.wrapperBoolCorrect hB hV hMc hMs hK hU hF hH hW hT pk2 msg2 sig2 s2 r2 b1 b2 b3 b4 b5 b6 b7
   have ⟨_, h4⟩ := t.wrapperBoolConfined hB hV hMc hMs hK hU hF hH hW hT pk2 msg2 sig2 s2 r2 b1 b2 b3 b4 b5 b6 b7
-  have h5 : Eventually (Host.step) _ _ :=
+  have h5 : Eventually (step1 Host.exe) _ _ :=
     t.wrapperCheckedValidCorrect hC hV hMc hMs hK hU hF hH hW hT pk3 msg3 sig3 s3 r3 c0 c1 c2 c3 c4 c5 c6 c7
   have ⟨_, h6⟩ := t.wrapperCheckedValidConfined hC hV hMc hMs hK hU hF hH hW hT pk3 msg3 sig3 s3 r3 c0 c1 c2 c3 c4 c5 c6 c7
   have ⟨_, h7⟩ := t.wrapperCheckedInvalid hC s4 r4 e d1 d2 d3
-  have h8 : Eventually (Host.step) _ _ := t.wrapperCheckedInvalidCorrect hC s4 r4 e d1 d2 d3
+  have h8 : Eventually (step1 Host.exe) _ _ := t.wrapperCheckedInvalidCorrect hC s4 r4 e d1 d2 d3
   trivial
 
 end SphincsAsm.Witness.X64

@@ -202,7 +202,7 @@ theorem cold_pool {Gs : MachineState → Prop} (hp : Placed code k) {s back s' :
     (P : PastLAt (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a (tb + addrOf inTaskDtpoffLabel) m0
       (coldScratch tb off line).lines [] (fun _ ↦ False) σ st.data)
     (hpc : st.pc = Host.addrOf (k + s)) (hrsp : rspOf st.data = rspOf m0) (hdf : st.data.df = false) :
-    Eventually (Host.step) (fun e ↦ Gs e ∨ (e.pc = Host.addrOf (k + s') ∧
+    Eventually (step1 Host.exe) (fun e ↦ Gs e ∨ (e.pc = Host.addrOf (k + s') ∧
       ∃ m σ' p wp', ColdEnd rt Si σ tb off line n (rspOf m0) (PlAt tb off) st.data m e.data σ' p wp')) st :=
   (cold_pool_call hp hok hup hl hi hc h hn hlt h8 hSi P hpc hrsp hdf).eventually (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ ↦ .inl)
     fun _ _ _ _ _ ⟨_, _, σ', p, wp, _, h1, _, h2⟩ ↦ .inr ⟨h1, _, σ', p, wp, h2⟩

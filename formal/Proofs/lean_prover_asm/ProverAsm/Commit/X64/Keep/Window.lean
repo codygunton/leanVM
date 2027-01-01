@@ -372,7 +372,7 @@ theorem cP_step {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed cod
       {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP (PP rt σ0 T pool wp cell sc lanes m0) g st
       (rtRel σ0.own)) :
-    Eventually (Host.step) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cM
+    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cM
       (PM rt' F σ0 T pool wp cell sc lanes m0) g' s (rtRel σ0.own)) ∨ KeepStop F m0 s) st := by
   obtain ⟨hLρ, h57, hρ1, hrw8, hrw64, -, h22⟩ := plan_vals h
   obtain ⟨⟨⟨hdf, hG, σ, hrt, np, up, ups, ev, tb, hbk, hnk, hap⟩, v34⟩, v44, hfl⟩ := hA.p
@@ -511,7 +511,7 @@ theorem cM_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool w
     {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cM (PM rt F σ0 T pool wp cell sc lanes m0) g st
       (rtRel σ0.own)) :
-    Eventually (Host.step) (fun s => (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
+    Eventually (step1 Host.exe) (fun s => (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
       ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 (J pin)) g' s
         (relK σ0 T sc m0)) ∨
       KeepStop F m0 s) st := by
@@ -552,7 +552,7 @@ theorem cM_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool w
   have hnext : ∀ {Sy : SState} {s : MachineState}, g 42 ≠ 0#64 →
       Match (cM.envAt k g1 st.data) Sy s.data → s.pc = Host.addrOf (k + cL.i) →
       edgeOk2 σL cM cL 4 Sy limM = true → writesWithin Sy limM = true →
-      Eventually (Host.step) (fun s => (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
+      Eventually (step1 Host.exe) (fun s => (∃ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) ∧
         ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 (J pin)) g' s
           (relK σ0 T sc m0)) ∨
         KeepStop F m0 s) s := by

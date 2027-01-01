@@ -133,7 +133,7 @@ theorem leave (he : Entry m0) {m : MachineData} (h : St m0 m) {Rs : List (BitVec
     (hsp : S.reg .rsp = some (.ptr 0 8)) (hk : (rgs.all fun r ↦ S.reg r == some (.reg r)) = true)
     (hr : (reg st.data .rax = 0#64 ∧ Free m0 (reg m0 .rdx).toNat) ∨
       (reg st.data .rax = 1#64 ∧ Hit m0 (reg st.data .rdx) ∧ Free m0 (reg st.data .rdx).toNat)) :
-    Eventually (Host.step) (Goal m0) st := by
+    Eventually (step1 Host.exe) (Goal m0) st := by
   have hret : WordAt m.dmem (rspOf m0 + BitVec.ofNat 64 0) 8 (retOf m0).toBitVec.toNat := by
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, h.mem]
     exact he.ret
@@ -181,7 +181,7 @@ theorem hit_of (he : Entry m0) {m : MachineData} (h : St m0 m) {a x : BitVec 64}
 theorem from63 (hp : NativeRustcX64.Placed code k) (he : Entry m0) {st : MachineState} (h : St m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 63)) (hx : Hit m0 (reg st.data .rcx))
     (hf : Free m0 (reg st.data .rcx).toNat) :
-    Eventually (Host.step) (Goal m0) st := by
+    Eventually (step1 Host.exe) (Goal m0) st := by
   refine ro_walk hp w63 (regs_ok he h (.inl rfl)) (cut_match he h 0 .rcx) hpc (by decide +kernel)
     ⟨fun st' hm _ hs hd ↦ ?_, trivial⟩
   exact leave he h hm hd hs (by decide +kernel) (by decide +kernel) (.inr ⟨regV hm .rax (.lit 1), by
@@ -199,7 +199,7 @@ theorem from53 (hp : NativeRustcX64.Placed code k) (he : Entry m0) (o : Nat) : �
     reg st.data .r8 = BitVec.ofNat 64 o → o + (reg st.data .rdx).toNat = (reg m0 .rdx).toNat →
     (reg st.data .rcx).toNat < (reg st.data .rdx).toNat → reg st.data .rax = 0#64 →
     Free m0 (o + (reg st.data .rcx).toNat) →
-    (reg st.data .rdx).toNat - (reg st.data .rcx).toNat = d → Eventually (Host.step) (Goal m0) st := by
+    (reg st.data .rdx).toNat - (reg st.data .rcx).toNat = d → Eventually (step1 Host.exe) (Goal m0) st := by
   intro d
   induction d using Nat.strongRecOn with
   | ind d ih =>
@@ -254,7 +254,7 @@ theorem from53 (hp : NativeRustcX64.Placed code k) (he : Entry m0) (o : Nat) : �
 theorem from42 (hp : NativeRustcX64.Placed code k) (he : Entry m0) {st : MachineState} (h : St m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 42)) (hsi : reg st.data .rsi = reg m0 .rsi) (hdx : reg st.data .rdx = reg m0 .rdx)
     (h8 : (reg st.data .r8).toNat ≤ (reg m0 .rdx).toNat) (hf : Free m0 (reg st.data .r8).toNat) :
-    Eventually (Host.step) (Goal m0) st := by
+    Eventually (step1 Host.exe) (Goal m0) st := by
   refine ro_walk hp w42 (regs_ok he h (.inl rfl)) (cut_match he h 0 .rcx) hpc (by decide +kernel)
     ⟨fun st' hm hc hs hd ↦ ?_, fun st' hm hc hs hd ↦ ?_, trivial⟩
   · have hne : reg st.data .rdx ≠ reg st.data .r8 := of_ne (of_not_t hc.1)
@@ -326,7 +326,7 @@ theorem from16 (hp : NativeRustcX64.Placed code k) (he : Entry m0) : ∀ (d : Na
     St m0 st.data → st.pc = Host.addrOf (k + 16) → reg st.data .rsi = reg m0 .rsi → reg st.data .rdx = reg m0 .rdx →
     (reg st.data .rax).toNat = (reg m0 .rdx).toNat - 16 → (reg st.data .r8).toNat + 16 ≤ (reg m0 .rdx).toNat →
     Const m0 st.data → Free m0 (reg st.data .r8).toNat →
-    (reg m0 .rdx).toNat - (reg st.data .r8).toNat = d → Eventually (Host.step) (Goal m0) st := by
+    (reg m0 .rdx).toNat - (reg st.data .r8).toNat = d → Eventually (step1 Host.exe) (Goal m0) st := by
   intro d
   induction d using Nat.strongRecOn with
   | ind d ih =>
@@ -397,7 +397,7 @@ theorem from33 (hp : NativeRustcX64.Placed code k) (he : Entry m0) : ∀ (d : Na
     St m0 st.data → st.pc = Host.addrOf (k + 33) → reg st.data .rsi = reg m0 .rsi → reg st.data .rdx = reg m0 .rdx →
     (reg st.data .r8).toNat ≤ 7 → (reg st.data .rcx).toNat < (reg st.data .r8).toNat →
     Free m0 (reg st.data .rcx).toNat → (reg st.data .r8).toNat - (reg st.data .rcx).toNat = d →
-    Eventually (Host.step) (Goal m0) st := by
+    Eventually (step1 Host.exe) (Goal m0) st := by
   intro d
   induction d using Nat.strongRecOn with
   | ind d ih =>
@@ -494,7 +494,7 @@ theorem to_aligned (x : BitVec 64) :
 
 /-- **The entry.** -/
 theorem from0 (hp : NativeRustcX64.Placed code k) (he : Entry m0) :
-    Eventually (Host.step) (Goal m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (step1 Host.exe) (Goal m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have h : St m0 m0 := ⟨rfl, rfl, fun _ _ ↦ rfl, rfl⟩
   refine ro_walk (st := ⟨m0, Host.addrOf (k + 0)⟩) hp wEntry (regs_ok he h (.inl rfl)) (cut_match he h 0 .rcx) rfl
     (by decide +kernel)

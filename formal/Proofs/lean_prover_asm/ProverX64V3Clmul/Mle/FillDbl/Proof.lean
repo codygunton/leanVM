@@ -269,7 +269,7 @@ variable [Host] {k : Nat} {r : List E} {m0 : MachineData}
 /-- **`.LBB758_2`**: after level `i`, the next level's head, or, after the last, the return. -/
 theorem next_step (hp : Placed code k) (hpre : FillDblPre r m0) {i : Nat} (hi : i < r.length)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 22)) (hL : LevelAt r m0 i (i + 1) st.data) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + 27) ∧ i + 1 < r.length ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 27) ∧ i + 1 < r.length ∧
       LevelAt r m0 (i + 1) (i + 1) st'.data) ∨ Final r m0 st') st := by
   have hn := length_lt hpre.nwO
   have hnwR := hpre.nwR
@@ -353,7 +353,7 @@ theorem next_step (hp : Placed code k) (hpre : FillDblPre r m0) {i : Nat} (hi : 
 theorem levels (hp : Placed code k) (hpre : FillDblPre r m0) :
     ∀ (e i : Nat) (st : MachineState), e = r.length - i → i < r.length →
       st.pc = Host.addrOf (k + 27) → LevelAt r m0 i i st.data →
-      Eventually (Host.step) (Final r m0) st := by
+      Eventually (step1 Host.exe) (Final r m0) st := by
   intro e
   induction e with
   | zero => intro i st he hi; omega

@@ -54,7 +54,7 @@ theorem σS_keep {j : Nat} (hj : j < 28 ∨ 31 < j) : ∀ q ∈ σS, q.1 ≠ j :
 theorem edgeS (h : CallPre rt N σ sp pf os ph m0) (hN : frameSize ≤ N) (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out N σ m0) NoH sC (PS rt Sm N σ sp m0) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k m0 frameSize (Out N σ m0) (Hh m0) hC (PH rt Sm N σ sp m0) g' st' (rtRel σ.own)) st := by
   obtain ⟨hlab, hmal, hne, hfs⟩ := hA.p
   have hvars : (sC.envAt k g st.data).vars = g := rfl
@@ -115,7 +115,7 @@ theorem edgeH (h : CallPre rt N σ sp pf os ph m0) (hSm : Sm + frameSize ≤ N)
     (hD : DuplexSpec) (hND : duplexStack + frameSize ≤ N) (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out N σ m0) (Hh m0) hC (PH rt Sm N σ sp m0) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st' ↦ Done rt N σ sp pf os ph m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Done rt N σ sp pf os ph m0 st' ∨
       (∃ g', At2 k m0 frameSize (Out N σ m0) (Hh m0) hC (PH rt Sm N σ sp m0) g' st' (rtRel σ.own) ∧
         (g' 28).toNat < (g 28).toNat) ∨
       ∃ g', At2 k m0 frameSize (Out N σ m0) (Hh m0) dC (PD rt Sm N σ sp m0) g' st' (rtRel σ.own) ∧
@@ -506,7 +506,7 @@ theorem edgeH (h : CallPre rt N σ sp pf os ph m0) (hSm : Sm + frameSize ≤ N)
 theorem edgeD (h : CallPre rt N σ sp pf os ph m0) (hSm : Sm + frameSize ≤ N)
     (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out N σ m0) (Hh m0) dC (PD rt Sm N σ sp m0) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st' ↦ Done rt N σ sp pf os ph m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Done rt N σ sp pf os ph m0 st' ∨
       ∃ g', At2 k m0 frameSize (Out N σ m0) (Hh m0) hC (PH rt Sm N σ sp m0) g' st' (rtRel σ.own) ∧
         (g' 28).toNat < (g 28).toNat) st := by
   have hN : frameSize ≤ N := by omega
@@ -671,7 +671,7 @@ theorem loop_spec (h : CallPre rt N σ sp pf os ph m0) (hSm : Sm + frameSize ≤
     (hD : DuplexSpec) (hND : duplexStack + frameSize ≤ N) (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out N σ m0) (Hh m0) hC (PH rt Sm N σ sp m0) g st (rtRel σ.own)) :
-    Eventually (Host.step) (Done rt N σ sp pf os ph m0) st := by
+    Eventually (step1 Host.exe) (Done rt N σ sp pf os ph m0) st := by
   refine Cfg.spec2 nodeL (fun _ ↦ Hh m0) (factL rt Sm N σ sp m0) μL (fun j g st h' ↦ ?_)
     (j := 0) hA
   match j, h' with
@@ -696,7 +696,7 @@ theorem sampleVec_runTo {rt0 : Runtime} {Full : Prop} (hw : ProverAsm.Contract.C
     (hp : Placed code k) (hmal : 0 < nOf m0 → ProverAsm.Contract.Commit.Room.MallocTo rt0 rt Full Sm (24 * nOf m0))
     (hD : DuplexSpec) (hSm : Sm + frameSize ≤ N) (hND : duplexStack + frameSize ≤ N)
     (h0 : CallPre rt0 N σ sp pf os ph m0) :
-    Eventually (Host.step) (fun st ↦ Done rt N σ sp pf os ph m0 st ∨
+    Eventually (step1 Host.exe) (fun st ↦ Done rt N σ sp pf os ph m0 st ∨
       (Full ∧ AllocStop st)) ⟨m0, Kraken.label! sampleVecSym⟩ := by
   have hN : frameSize ≤ N := by omega
   have h := h0.weak hw
@@ -715,7 +715,7 @@ theorem sampleVec_runTo {rt0 : Runtime} {Full : Prop} (hw : ProverAsm.Contract.C
 below it. -/
 theorem sampleVec_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hD : DuplexSpec)
     (hSm : Sm + frameSize ≤ N) (hND : duplexStack + frameSize ≤ N) (h : CallPre rt N σ sp pf os ph m0) :
-    Eventually (Host.step) (fun st ↦ Done rt N σ sp pf os ph m0 st ∨ AllocStop st)
+    Eventually (step1 Host.exe) (fun st ↦ Done rt N σ sp pf os ph m0 st ∨ AllocStop st)
       ⟨m0, Kraken.label! sampleVecSym⟩ :=
   (sampleVec_runTo ProverAsm.Contract.Commit.Room.Weaker.rfl hp
     (fun hn ↦ ProverAsm.Contract.Commit.Room.mallocTo_of hmal (by omega)) hD hSm hND h).mono fun _ h ↦

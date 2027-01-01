@@ -62,7 +62,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {x s : K} 
 theorem blk_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
     (hpre : FromIterPre rt S σ0 x s ps n m0)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) blk (PBlk rt σ0 x s ps n m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Done Stp rt S σ0 x s n m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 x s n m0 st' ∨
       ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c2 (PC2 rt σ0 x s ps n m0) g' st' (rtRel σ0.own)) st := by
   have hS : 96 ≤ S := by omega
   have hB := hpre.base

@@ -64,7 +64,7 @@ theorem step1 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
     (hS : 608 + Sc Srt ≤ S) (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cA (fact (R (left nl 1 g)) F σ0 m0 nl rw dw lw 1)
       g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 1 g st.data) st := by
+    Eventually (step1 Host.exe) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 1 g st.data) st := by
   obtain ⟨σr, hcm, hn0⟩ := hA.p
   have hW := words_of hpre hA
   obtain ⟨hd8, hr8, hl8⟩ := hW.shl

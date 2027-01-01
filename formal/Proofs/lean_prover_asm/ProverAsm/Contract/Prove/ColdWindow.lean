@@ -66,7 +66,7 @@ include E
 theorem Cx.EnvW.win1552 {rt₀ : Runtime} {σ1 : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {a1 : BuildArgs}
     {m1 : MachineData} {s : MachineState} (St : c.Started rt₀ σ1 T p wp sc a1 m1) (hL : a1.LanesHeld)
     (hP : PoolPlaced σ1 T p wp c.cell sc m1.dmem) (hpl : 2 ≤ T → PoolPlaces σ1 T p wp c.cell sc m1.dmem)
-    (hA : D2.EndAt none c.rt c.S σ1 T p wp c.cell sc a1 c.cd c.tb m1 s) : Eventually (Host.step) c.WinAt s := by
+    (hA : D2.EndAt none c.rt c.S σ1 T p wp c.cell sc a1 c.cd c.tb m1 s) : Eventually (step1 Host.exe) c.WinAt s := by
   obtain ⟨i, rfl | rfl⟩ := St.args
   swap
   · exact absurd rfl hL
@@ -79,13 +79,13 @@ theorem Cx.EnvW.win1552 {rt₀ : Runtime} {σ1 : RtState} {T : Nat} {p wp : BitV
   exact .inr ⟨h2.pc, .inr ⟨rt₀, σ1, T, p, wp, sc, _, m1, σw, St, hL, W⟩⟩
 
 /-- **From 1038 with a pool.** -/
-theorem Cx.EnvW.moved {s : MachineState} (h : c.Warm1038 s) : Eventually (Host.step) c.WinAt s := by
+theorem Cx.EnvW.moved {s : MachineState} (h : c.Warm1038 s) : Eventually (step1 Host.exe) c.WinAt s := by
   obtain ⟨rt₀, σ1, T, p, wp, sc, a1, m1, g, St, hL, -, hP, hpl, hA⟩ := h
   exact (D2.d2_run E.main E.padTail St.pre E.sr E.memset (St.off.symm ▸ E.drain) E.budget E.drainS hA).bind
     fun s1 h1 ↦ E.win1552 St hL hP hpl h1
 
 /-- **From 1038 with no pool.** -/
-theorem Cx.EnvW.unmoved {s : MachineState} (h : c.Cold1038 s) : Eventually (Host.step) c.WinAt s := by
+theorem Cx.EnvW.unmoved {s : MachineState} (h : c.Cold1038 s) : Eventually (step1 Host.exe) c.WinAt s := by
   obtain ⟨g, hA⟩ := h
   have : StopOk c.Stp (onFoot c.a c.m0) := E.stopOk (argFoot c.a c.m0)
   have h := E.start.buildPre
@@ -105,10 +105,10 @@ theorem Cx.EnvW.unmoved {s : MachineState} (h : c.Cold1038 s) : Eventually (Host
           fun _ ↦ W.line_live rfl, W, K⟩⟩ E.held W.placed W.places h1
 
 /-- **118 to 1856 with no pool at 118** and two threads or more. -/
-theorem Cx.EnvW.window (H : c.Head Sr Ss) : Eventually (Host.step) c.WinAt ⟨c.m0, Host.addrOf (c.cd + 118)⟩ := by
+theorem Cx.EnvW.window (H : c.Head Sr Ss) : Eventually (step1 Host.exe) c.WinAt ⟨c.m0, Host.addrOf (c.cd + 118)⟩ := by
   have hb := E.budget
   have : ∀ m, StopOk c.Stp (onFoot c.a m) := fun m ↦ E.stopOk (argFoot c.a m)
-  have h0 : Eventually (Host.step) c.First ⟨c.m0, Host.addrOf (c.cd + 118)⟩ :=
+  have h0 : Eventually (step1 Host.exe) c.First ⟨c.m0, Host.addrOf (c.cd + 118)⟩ :=
     cold_1038 (fun _ h ↦ h) E.main E.gPowers E.start E.reads E.link E.cold E.up E.threads E.si8 E.si E.drain
       (by omega) E.drainS (by omega) E.sr H.ss H.malloc H.tls H.plt H.alloc E.free H.reserve H.sort
   refine h0.bind fun s hs ↦ ?_
@@ -139,7 +139,7 @@ theorem coldCx_window
     (hms : MemsetSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hdk : ProverX64V3Clmul.DispKit.PoolInitEnds rt Si tb off)
     (hdr : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off) (hbud : rt.budget + 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (_hinit : PoolInitSpec rt Si tb off) (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) :
-    Eventually (Host.step) { coldCx rt S Si off n cd σ tb pool wp line prog img steps a m with
+    Eventually (step1 Host.exe) { coldCx rt S Si off n cd σ tb pool wp line prog img steps a m with
       Stp := ColdEndStop (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ }.WinAt
       ⟨m, Host.addrOf (cd + 118)⟩ := by
   have hf := stopFacts_of_run F.rows F.layout F.admitted hspan

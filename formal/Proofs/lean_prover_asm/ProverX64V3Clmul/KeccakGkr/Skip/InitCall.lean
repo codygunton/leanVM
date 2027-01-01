@@ -32,7 +32,7 @@ theorem label_5_eq (hp : Placed code k) :
 theorem slice_fail_call (hp : Placed code k) {F : BitVec 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b158Offset)) (hrsp : rspOf st.data = F)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (Host.step) AtStop st := by
+    Eventually (step1 Host.exe) AtStop st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 33896)] (fun _ ↦ 0)
     (Host.addrOf (k + b158Offset + b158.length)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hfrM, show NoWrap (F - 8#64) 33896 by unfold NoWrap; omega⟩,
@@ -128,7 +128,7 @@ theorem weights_call (hp : Placed code k) {F run initS W : BitVec 64} {n : Nat} 
     (hapR : Apart (F - 8#64) 33896 run 24) (hapI : Apart (F - 8#64) 33896 initS 16)
     (hgot : WordAt st.data.dmem (gotAddr "malloc") 8 (Kraken.label! "malloc").toBitVec.toNat)
     (hgotN : NoWrap (gotAddr "malloc") 8) (hapG : Apart (F - 8#64) 33896 (gotAddr "malloc") 8) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ (1600 ≤ n ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (1600 ≤ n ∧
       st'.pc = Kraken.label! "malloc" ∧ retOf st'.data = Host.addrOf (k + b9Offset) ∧
       rspOf st'.data = F - 8#64 ∧ reg st'.data .rdi = 12800#64 ∧ reg st'.data .rbx = W ∧
       (∀ r, r ≠ .rax → r ≠ .rbx → r ≠ .rcx → r ≠ .rdx → r ≠ .rdi → r ≠ .rsp →
@@ -317,7 +317,7 @@ theorem hdr_call {blk : List Directive} {kb o : Nat} {S' : SState}
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
     (hgot : WordAt st.data.dmem (gotAddr "malloc") 8 (Kraken.label! "malloc").toBitVec.toNat)
     (hgotN : NoWrap (gotAddr "malloc") 8) (hapG : Apart (F - 8#64) 33896 (gotAddr "malloc") 8) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Kraken.label! "malloc" ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! "malloc" ∧
       retOf st'.data = Host.addrOf (kb + blk.length) ∧ rspOf st'.data = F - 8#64 ∧
       reg st'.data .rdi = 12800#64 ∧
       (∀ r, r ≠ .rdi → r ≠ .rsp → reg st'.data r = reg st.data r) ∧

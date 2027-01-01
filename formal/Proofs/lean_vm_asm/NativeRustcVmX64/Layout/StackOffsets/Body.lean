@@ -179,8 +179,8 @@ theorem run0 {ds : List Directive} {kk : Nat} {Sy0 Sy1 : SState} {x : Exit} {st 
     (hok : MidOk 928 o' slots Sy1 = true)
     (cont : ∀ st', Match (frameEnv m0 st.data 928 [] (fun _ ↦ 0) ret) Sy1 st'.data →
       PcOk (frameEnv m0 st.data 928 [] (fun _ ↦ 0) ret) x (Host.addrOf (kk + ds.length)) st' →
-      B m0 o' st'.data → Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st := by
+      B m0 o' st'.data → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := ret) hb hst (by decide)
   exact exec_at hk hx hwf hret hpc hm fun st' hm' hpc' ↦
     cont st' hm' hpc' (hb.of_block0 hst (by decide) hm' hok slots_le)
@@ -200,8 +200,8 @@ theorem run1 {ds : List Directive} {kk : Nat} {Sy0 Sy1 : SState} {x : Exit} {st 
     (cont : ∀ st', Match (frameEnv m0 st.data 928 [(a, l)] (fun _ ↦ 0) 0) Sy1 st'.data →
       PcOk (frameEnv m0 st.data 928 [(a, l)] (fun _ ↦ 0) 0) x (Host.addrOf (kk + ds.length)) st' →
       (frameEnv m0 st.data 928 [(a, l)] (fun _ ↦ 0) 0).WF →
-      B m0 o' st'.data → Eventually (Host.step) Q st') :
-    Eventually (Host.step) Q st := by
+      B m0 o' st'.data → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   have hwf := fr_wf1 (vars := fun _ ↦ 0) (ret := 0) hb hst (by decide) hma hna hap
   exact exec_at hk hx hwf hret hpc hm fun st' hm' hpc' ↦
     cont st' hm' hpc' hwf (hb.of_block hst (by decide) hwf hm' hok slots_le (by

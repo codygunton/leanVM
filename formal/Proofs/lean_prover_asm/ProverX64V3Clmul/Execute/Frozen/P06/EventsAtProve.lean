@@ -129,7 +129,7 @@ variable [Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {L 
 
 /-- **The first clause gives its conclusion at this state.** -/
 theorem WalkMeets.goes {stop : ProverAsm.Model.Execute.Stop} (h : WalkMeets rt L c x stop st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off) :
-    ∃ σ es bl, Eventually (Host.step) (fun st' ↦ AllocationAbort st' ∨ st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧ WalkMem.WalkMemPost c.K rt c.S σ c.plan c.prog x es stop bl st.data st'.data) st := by
+    ∃ σ es bl, Eventually (step1 Host.exe) (fun st' ↦ AllocationAbort st' ∨ st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧ WalkMem.WalkMemPost c.K rt c.S σ c.plan c.prog x es stop bl st.data st'.data) st := by
   obtain ⟨rfl, h1, ⟨k, hk, hpc⟩, ⟨b, m, r, ks, hw⟩, hin, σ, es, bl, tb, hpre⟩ := h
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = Host.addrOf k := hpc
@@ -138,16 +138,16 @@ theorem WalkMeets.goes {stop : ProverAsm.Model.Execute.Stop} (h : WalkMeets rt L
 /-- **The second clause gives its conclusion at this state**, where the model's pass has a dispatch. -/
 theorem HeadMeets.goes (h : HeadMeets rt L tls c s st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off)
     (hw : Walk (execDriver c.plan).toInterp .first s (.ok (true, t))) (hp : prep (execDriver c.plan) c.threads t (.ready p n v)) :
-    Eventually (Host.step) (fun st ↦ AllocationAbort st ∨
+    Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
       ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) st :=
   (p06_eventsFixed hRC hF hdk).2.1 c s t v p n st h.rt h.thread h.room h.code h.call h.bounds h.start hw hp
 
 /-- **The third clause gives its conclusion at this state**, where the segments all run. -/
 theorem JoinMeets.goes {s' : WalkState GPow} {gs : List SegOut} (h : JoinMeets rt L Sw tls cell off kl c s t yp p n st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off)
     (hrun : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs))) :
-    ∃ (es : List Emit) (ob : BitVec 64) (σ : RtState), Eventually (Host.step) (Joined s t yp p n es ob gs c) st ∨
-      Eventually (Host.step) (fun warm ↦ (AllocationAbort warm ∨ NamedSetupStop rt tls off kl StartRefused st warm) ∨
-        ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (Host.step) (Joined s t yp p n es ob gs (c.rebase σ1 pn)) warm) st := by
+    ∃ (es : List Emit) (ob : BitVec 64) (σ : RtState), Eventually (step1 Host.exe) (Joined s t yp p n es ob gs c) st ∨
+      Eventually (step1 Host.exe) (fun warm ↦ (AllocationAbort warm ∨ NamedSetupStop rt tls off kl StartRefused st warm) ∨
+        ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (Joined s t yp p n es ob gs (c.rebase σ1 pn)) warm) st := by
   obtain ⟨h1, h2, h3, ⟨kw, h4⟩, h5, h6, h7, h8, es, bl, own, σ, tb, ob, h9, h10⟩ := h
   have g := (p06_eventsFixed hRC hF hdk).2.2 c kw s t yp p n es bl own σ tb st ob s' gs h1 h2 h3 h4 h5 h6 h7 h8 h9 hrun
   rcases h10 with ⟨P, l, W⟩ | ⟨⟨I, line, Sd, W⟩, hC⟩

@@ -120,8 +120,8 @@ theorem publish_to_entry [CallShape] {rt : Runtime} {S ρ k kx : Nat} {σs σ0 :
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30)
     (hmc : MemcpySpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ P ebl kbl σ H, N e P ∧ AtPublished k rt (publishVocab tb off σ0 m0 m0.dmem) bl (withPages e P) ks ebl kbl m0 σ H st ∧
-        Eventually (Host.step) (fun st' ↦ ∃ mx σ1 H1, st' = ⟨mx, Kraken.label! proveExecutionLabel⟩ ∧ ExecutionArgs m0 mx ∧
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ P ebl kbl σ H, N e P ∧ AtPublished k rt (publishVocab tb off σ0 m0 m0.dmem) bl (withPages e P) ks ebl kbl m0 σ H st ∧
+        Eventually (step1 Host.exe) (fun st' ↦ ∃ mx σ1 H1, st' = ⟨mx, Kraken.label! proveExecutionLabel⟩ ∧ ExecutionArgs m0 mx ∧
           SharedEntry (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 Sc σ1 H1 x program bl (withPages e P) ks ebl kbl ρ mx ∧
           ProverX64V3Clmul.Shim.CpuProve.AtCall (fun d ↦ ∃ T, TopologyAt T d) m0 bl (ebl ++ kbl) mx ∧
           ExecEntry rt (publishVocab tb off σ0 m0 m0.dmem).topoed tb off Sc x program bl (withPages e P) ks ebl kbl ρ σ1 H1 mx) st)
@@ -169,7 +169,7 @@ theorem entry_to_build_to [CallShape] {Stp : MachineState → Prop} (hpe : Place
     (hc : ProverX64V3Clmul.Shim.CpuProve.AtCall (fun d ↦ ∃ T, TopologyAt T d) m bl (ebl ++ kbl) mx)
     (E : ExecEntry b.rt (publishVocab tb off σ m m.dmem).topoed tb off (execStack b + hF.P + 8) x program bl e ks ebl kbl x.rho σL HL mx) (hn : (ebl ++ kbl).Nodup) (hu : e.unconstrainedReads = []) (hA : At69 mx d)
     (hlo : ∀ r, ProverX64V3Clmul.DispKit.CallOrStop Stp (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d r) (LayoutBack b.rt (execStack b) d r)) :
-    Eventually (Host.step) (fun next ↦
+    Eventually (step1 Host.exe) (fun next ↦
       (next.pc = Host.addrOf (ke + 118) ∧ ∃ σB a, AtBuildStart b.rt tb off (execStack b) program bl e ks ebl kbl x.rho σ m σL d σB HL a next.data) ∨
       (next.pc = Host.addrOf (ke + 112) ∧ LayoutOfFragErr b.rt (execStack b + 8) σL proveLayoutOfLoc d next.data) ∨ Stp next)
       ⟨d, Host.addrOf (ke + 69)⟩ :=
@@ -240,7 +240,7 @@ theorem publish_placed_leg [CallShape] {tr tr' : MachineState → (MachineState 
           (next.pc = Host.addrOf (ke + 118) ∧ ∃ σB a, AtBuildStart b.rt tb off (execStack b) program bl (withPages e P) ks ebl kbl x.rho σ m σL st'.data σB HL a next.data) ∨
           (next.pc = Host.addrOf (ke + 112) ∧ LayoutOfFragErr b.rt (execStack b + 8) σL proveLayoutOfLoc st'.data next.data) ∨ Ly st'.data next) st') st))
       ⟨m, Kraken.label! cpuProveLabel⟩ :=
-  publish_placed_by (tc₃ := fun _ ↦ Host.step) hN hp hpe hpath A hs (fun _ hr ↦ ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpx hr once hSo) hW0 hcall hW1 hW2 hW3 hcall' hhead hW hW' hcall₃ hpl hml hrl hpow hlen hmc hS hlo
+  publish_placed_by (tc₃ := fun _ ↦ step1 Host.exe) hN hp hpe hpath A hs (fun _ hr ↦ ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpx hr once hSo) hW0 hcall hW1 hW2 hW3 hcall' hhead hW hW' hcall₃ hpl hml hrl hpow hlen hmc hS hlo
 
 /-- **The publication in the call of Prove**, with the stops `Ly d` of `layout_of` at its call from the state `d` at 69: `cpu::prove`'s entry to 23 with the run in `P` pages, for a `P` that `N` allows; from there, if each read of the run was written, to 69; and from
 there to the build's start at 118, to the range error at 112, or to such a stop. `once` is `execute_once`'s contract in this call. -/
@@ -254,15 +254,15 @@ theorem publish_placed_to [CallShape] {Ly : MachineData → MachineState → Pro
     (hpow : e.mem.len = 2 ^ e.mem.len.log2) (hlen : program.decoded.prog.length = 2 ^ program.decoded.prog.length.log2)
     (hmc : MemcpySpec b.rt (b.S - 1024)) (hSo : So + 672 ≤ b.S - 1024) (hS : 3968 ≤ b.S)
     (hlo : ∀ d r, ProverX64V3Clmul.DispKit.CallOrStop (Ly d) (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d r) (LayoutBack b.rt (execStack b) d r)) :
-    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ P, N e P ∧ ∃ ebl kbl σO HO,
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ P, N e P ∧ ∃ ebl kbl σO HO,
       AtPublished kp b.rt (publishVocab tb off σ m m.dmem) bl (withPages e P) ks ebl kbl m σO HO st ∧
-      (e.unconstrainedReads = [] → Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (ke + 69) ∧ ∃ σL HL,
+      (e.unconstrainedReads = [] → Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (ke + 69) ∧ ∃ σL HL,
         AtLayoutCall b.rt (publishVocab tb off σ m m.dmem).topoed (execStack b) program bl (withPages e P) ks ebl kbl m σL HL st'.data ∧
-        Eventually (Host.step) (fun next ↦
+        Eventually (step1 Host.exe) (fun next ↦
           (next.pc = Host.addrOf (ke + 118) ∧ ∃ σB a, AtBuildStart b.rt tb off (execStack b) program bl (withPages e P) ks ebl kbl x.rho σ m σL st'.data σB HL a next.data) ∨
           (next.pc = Host.addrOf (ke + 112) ∧ LayoutOfFragErr b.rt (execStack b + 8) σL proveLayoutOfLoc st'.data next.data) ∨ Ly st'.data next) st') st))
       ⟨m, Kraken.label! cpuProveLabel⟩ :=
-  publish_placed_leg (tr₃ := fun _ ↦ Host.step) hN hp hpx hpe hpath A hs once (walks_exe hp) callsIn_exe (walks_exe hp) (walks_exe hp) (walks_exe hp) callsIn_exe (fun h hu ↦ ProverX64V3Clmul.Shim.ProveExec.head_ok hpe h hu)
+  publish_placed_leg (tr₃ := fun _ ↦ step1 Host.exe) hN hp hpx hpe hpath A hs once (walks_exe hp) callsIn_exe (walks_exe hp) (walks_exe hp) (walks_exe hp) callsIn_exe (fun h hu ↦ ProverX64V3Clmul.Shim.ProveExec.head_ok hpe h hu)
     (fun _ _ ↦ walks_exe hpe) (fun _ ↦ walks_exe hpe) (fun _ ↦ callsIn_exe) hpl hml hrl hpow hlen hmc hSo hS hlo
 
 /-- **The publication in the call of Prove**: `cpu::prove`'s entry to 23 with the run in `P` pages, for a `P` that `N` allows; from there, if each read of the run was written, to 69; and from there to
@@ -276,11 +276,11 @@ theorem publish_placed [CallShape] {kp kx : Nat} {N : Execution (EntryTypes RunT
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30)
     (hpow : e.mem.len = 2 ^ e.mem.len.log2) (hlen : program.decoded.prog.length = 2 ^ program.decoded.prog.length.log2)
     (hmc : MemcpySpec b.rt (b.S - 1024)) (hSo : So + 672 ≤ b.S - 1024) (hS : 3968 ≤ b.S) :
-    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ P, N e P ∧ ∃ ebl kbl σO HO,
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ P, N e P ∧ ∃ ebl kbl σO HO,
       AtPublished kp b.rt (publishVocab tb off σ m m.dmem) bl (withPages e P) ks ebl kbl m σO HO st ∧
-      (e.unconstrainedReads = [] → Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (ke + 69) ∧ ∃ σL HL,
+      (e.unconstrainedReads = [] → Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (ke + 69) ∧ ∃ σL HL,
         AtLayoutCall b.rt (publishVocab tb off σ m m.dmem).topoed (execStack b) program bl (withPages e P) ks ebl kbl m σL HL st'.data ∧
-        Eventually (Host.step) (fun next ↦
+        Eventually (step1 Host.exe) (fun next ↦
           (next.pc = Host.addrOf (ke + 118) ∧ ∃ σB a, AtBuildStart b.rt tb off (execStack b) program bl (withPages e P) ks ebl kbl x.rho σ m σL st'.data σB HL a next.data) ∨
           (next.pc = Host.addrOf (ke + 112) ∧ LayoutOfFragErr b.rt (execStack b + 8) σL proveLayoutOfLoc st'.data next.data) ∨ LayoutStopAlloc b.rt (execStack b) ke st'.data next) st') st))
       ⟨m, Kraken.label! cpuProveLabel⟩ :=

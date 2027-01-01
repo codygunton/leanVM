@@ -43,7 +43,7 @@ abbrev StepIn : Type :=
 
 /-- **`s'` is an outcome of every step from `s`**: of the relation `tr`, whatever its sets, and of the plain step. -/
 def StepsTo (exe : Executable) (tr : StepIn) (s s' : MachineState) : Prop :=
-  (∀ Rd Wr P, tr Rd Wr s P → P s') ∧ ∀ P, step1 exe s P → P s'
+  (∀ Rd Wr P, tr Rd Wr s P → P s') ∧ ∀ P, _root_.step1 exe s P → P s'
 
 /-- **Every step from `s` may write `q`**: the write set of each step of `tr` from `s` has the byte `q`. -/
 def Grants (tr : StepIn) (q : BitVec 64) (s : MachineState) : Prop := ∀ Rd Wr P, tr Rd Wr s P → Wr q

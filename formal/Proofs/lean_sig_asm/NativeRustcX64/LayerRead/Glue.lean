@@ -420,8 +420,8 @@ theorem cond_step {ds : List Directive} {k : Nat} {S S' : SState} {c : SBool} {l
     (hx : exec ds S = some (S', .cond c l)) (hwf : env.WF) (hpc : st.pc = Host.addrOf k)
     (hm : Match env S st.data) (hc : c.eval env = false)
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + ds.length) →
-      Match env ((exec ds S).getD (S, .fall)).1 st'.data → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      Match env ((exec ds S).getD (S, .fall)).1 st'.data → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   exec_at hk hx hwf (fun _ h => nomatch h) hpc hm fun st' hm' hpc' => cont st'
     (by simpa only [PcOk, hc, Bool.false_eq_true, ite_false] using hpc') (by rw [hx]; exact hm')
 
@@ -432,8 +432,8 @@ theorem fall_step {ds : List Directive} {k : Nat} {S S' : SState}
     (hx : exec ds S = some (S', .fall)) (hwf : env.WF) (hpc : st.pc = Host.addrOf k)
     (hm : Match env S st.data)
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + ds.length) →
-      Match env ((exec ds S).getD (S, .fall)).1 st'.data → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      Match env ((exec ds S).getD (S, .fall)).1 st'.data → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   exec_at hk hx hwf (fun _ h => nomatch h) hpc hm fun st' hm' hpc' =>
     cont st' hpc' (by rw [hx]; exact hm')
 
@@ -445,8 +445,8 @@ theorem call_step {ds : List Directive} {k : Nat} {S S' : SState} {l : Label}
     (hret : env.ret = (Host.addrOf (k + ds.length)).toBitVec) (hpc : st.pc = Host.addrOf k)
     (hm : Match env S st.data)
     (cont : ∀ st' : MachineState, PcOk env (.call l) (Host.addrOf (k + ds.length)) st' →
-      Match env ((exec ds S).getD (S, .fall)).1 st'.data → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      Match env ((exec ds S).getD (S, .fall)).1 st'.data → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   exec_at hk hx hwf (fun _ _ => hret) hpc hm fun st' hm' hpc' =>
     cont st' hpc' (by rw [hx]; exact hm')
 

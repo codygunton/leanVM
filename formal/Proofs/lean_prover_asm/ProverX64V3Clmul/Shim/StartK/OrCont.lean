@@ -22,8 +22,8 @@ open ProverX64V3Clmul.Shim.Start
 /-- **`RandomState::new` with its continuation**, for the calls from memory that agrees with `d0` on what `hashmap_random_keys` only reads. -/
 def RandomStateCont [Host] (Q : MachineState → Prop) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) (d0 : DataMem) : Prop :=
   ∀ σ m, KeysCallPre rt S SM tb σ m → AgreeOn d0 m.dmem hrkReads →
-    (∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → KeysCallPost rt S SM tb σ m r.data → Eventually (Host.step) Q r) →
-      Eventually (Host.step) Q ⟨m, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩
+    (∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → KeysCallPost rt S SM tb σ m r.data → Eventually (step1 Host.exe) Q r) →
+      Eventually (step1 Host.exe) Q ⟨m, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩
 
 end
 

@@ -187,7 +187,7 @@ theorem leaf_run {F : Nat} {ds : List Directive} {j n o : Nat} {S S' : SState}
     (hm : Match (Transcript.frameEnv m0 st.data F rest vars) S st.data)
     {Q : MachineData → Prop}
     (hQ : ∀ d : MachineData, Match (Transcript.frameEnv m0 st.data F rest vars) S' d → Q d) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s ↦ s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ Q s.data ∧ Saved m0 s.data)
       st := by
   have hwf := Transcript.frame_wf (m0 := m0) (d := st.data) (F := F) (rest := rest)
@@ -221,7 +221,7 @@ theorem leaf_ret {ds : List Directive} {j n : Nat} {S S' : SState}
     (hQ : ∀ d : MachineData, (∀ r v, S'.reg r = some v →
         reg d r = v.eval (Transcript.frameEnv m0 st.data 0 rest vars)) →
       d.dmem = st.data.dmem → Q d) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s ↦ s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ Q s.data ∧ Saved m0 s.data)
       st := by
   have hf : Transcript.Frame m0 0 [] 0 st.data := Transcript.Frame.of_saved hs hsp hret
@@ -248,7 +248,7 @@ theorem leaf_retS {ds : List Directive} {j n : Nat} {S' : SState} (hk : ds.IsInf
     (hQ : ∀ d : MachineData, (∀ r v, S'.reg r = some v →
         reg d r = v.eval (Transcript.frameEnv m0 st.data 0 [])) →
       d.dmem = st.data.dmem → Q d) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s ↦ s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ Q s.data ∧ Saved m0 s.data)
       st :=
   leaf_ret hk hx hepi hmem hst hpc hs hsp hret (by simp) (List.pairwise_singleton _ _)

@@ -69,7 +69,7 @@ variable [Host] {k S n : Nat} {identity : List (Nat × Nat)} {values : Array E} 
 theorem h7_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH h7 (fun g d => Bs S n m0 g d ∧ Q7 n identity values r base m0 g d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH h8 (fun g d => Bs S n m0 g d ∧ Q8 n identity values r base m0 g d) g' st' ∧
       (g' 33).toNat + 4 ≤ (g 33).toNat) st := by
   obtain ⟨hB, hb1, kk, hk, h33, h32, hdone, hit⟩ := hA.p

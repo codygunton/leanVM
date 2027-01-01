@@ -357,7 +357,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem uj0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uj0
       (PSp rt S σ0 m0 f g tf tg true (CHLink ((g' 150).toNat + (g' 121).toNat) EJ0)) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uj1
         (PSp rt S σ0 m0 f g tf tg true (CHLink ((g'' 150).toNat + (g'' 121).toNat) EJ1)) g'' st' (rtRel σ0.own) ∧
         μ .uj1 g'' < μ .uj0 g') st := by
@@ -416,7 +416,7 @@ relinked, one level up (`u`) or to the new root (`rp0`). -/
 theorem uj1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uj1
       (PSp rt S σ0 m0 f g tf tg true (CHLink ((g' 150).toNat + (g' 121).toNat) EJ1)) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uj0
         (PSp rt S σ0 m0 f g tf tg true (CHLink ((g'' 150).toNat + (g'' 121).toNat) EJ0)) g'' st' (rtRel σ0.own) ∧
         μ .uj0 g'' < μ .uj1 g') ∨
@@ -623,7 +623,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem uk0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uk0
       (PSp rt S σ0 m0 f g tf tg true (CHLink (g' 150).toNat EQd)) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uk 0)
         (PSp rt S σ0 m0 f g tf tg true (CHLink ((g'' 150).toNat + 0) (EQm 0))) g'' st' (rtRel σ0.own) ∧
         μ (.uk 0) g'' < μ .uk0 g') st := by
@@ -698,7 +698,7 @@ theorem uk_mid (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
       (PSp rt S σ0 m0 f g tf tg true (CHLink ((g' 150).toNat + m) (EQm m))) g' st (rtRel σ0.own))
     {q : Pos} (hq : ∀ g'', loc q g'' = climbM q g'' (5 * upC (g'' 150) + (2 - m))) (hcq : climbAt q = 4)
     (hrq : rank q = 71) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) B
         (PSp rt S σ0 m0 f g tf tg true (CHLink ((g'' 150).toNat + (m + 1)) (EQm (m + 1)))) g'' st' (rtRel σ0.own) ∧
         μ q g'' < μ (.uk m) g') st := by
@@ -770,7 +770,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem uk0'_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uk 0)
       (PSp rt S σ0 m0 f g tf tg true (CHLink ((g' 150).toNat + 0) (EQm 0))) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uk 1)
         (PSp rt S σ0 m0 f g tf tg true (CHLink ((g'' 150).toNat + (0 + 1)) (EQm (0 + 1)))) g'' st' (rtRel σ0.own) ∧
         μ (.uk 1) g'' < μ (.uk 0) g') st :=
@@ -791,7 +791,7 @@ theorem uk0'_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m
 theorem uk1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uk 1)
       (PSp rt S σ0 m0 f g tf tg true (CHLink ((g' 150).toNat + 1) (EQm 1))) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uk 2)
         (PSp rt S σ0 m0 f g tf tg true (CHLink ((g'' 150).toNat + (1 + 1)) (EQm (1 + 1)))) g'' st' (rtRel σ0.own) ∧
         μ (.uk 2) g'' < μ (.uk 1) g') st :=
@@ -816,7 +816,7 @@ theorem uk1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 theorem uk2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uk 2)
       (PSp rt S σ0 m0 f g tf tg true (CHLink ((g' 150).toNat + 2) (EQm 2))) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uk4
         (PSp rt S σ0 m0 f g tf tg true (CHLink ((g'' 150).toNat + (2 + 1)) (EQm (2 + 1)))) g'' st' (rtRel σ0.own) ∧
         μ .uk4 g'' < μ (.uk 2) g') st :=
@@ -840,7 +840,7 @@ to the new root (`rp0`). -/
 theorem uk4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uk4
       (PSp rt S σ0 m0 f g tf tg true (CHLink ((g' 150).toNat + 3) (EQm 3))) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uk0
         (PSp rt S σ0 m0 f g tf tg true (CHLink (g'' 150).toNat EQd)) g'' st' (rtRel σ0.own) ∧ μ .uk0 g'' < μ .uk4 g') ∨
       (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) u (PU rt S σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧

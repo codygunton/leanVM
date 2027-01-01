@@ -95,7 +95,7 @@ theorem named_call (hnamed : NamedTo Stp rt Sr) (hSr : namedStack Sr + 2064 ≤ 
     (hrec : ∀ q ∈ r.recs, q.1 + q.2 ≤ o ∨ o + 24 ≤ q.1) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072)
     (hcp : r.cpo = none := by rfl)
     (hsz : Wide Stp ∨ ∀ s ∈ rs, s.utf8ByteSize < 2 ^ 63 := by exact .inr (by decide +kernel)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 n { r with named := true } []) g' st')
       st1 := by
   have hS : 2064 ≤ S := by unfold namedStack at hSr; omega
@@ -151,7 +151,7 @@ omit [TakesAlloc Stp] in
 theorem gF_step (hp : Placed code k) (hnamed : NamedTo Stp rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gF (GFacts rt σ0 m0 0 {} []) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gN (GFacts rt σ0 m0 0 { named := true } []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGF ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact named_call hnamed hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl (jumpTab hpre)

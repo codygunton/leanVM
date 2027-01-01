@@ -166,7 +166,7 @@ theorem mergeM_length : (mergeM sizes l r).length = (l ++ r).length := by
 
 /-- **From the entry to the loop's head**, nothing taken. -/
 theorem entry_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ sizes l r sp m0) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lh (PL rt σ sizes l r m0 0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hpre hS
@@ -326,7 +326,7 @@ theorem lb_regions [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {g 
 theorem lh_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ sizes l r sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     {i : Nat} (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lh (PL rt σ sizes l r m0 i) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lb (PLs rt σ sizes l r sp m0 i) g' st')
       st := by
   obtain ⟨hi, a, b, a', b', ⟨hdf, hinv, hF, hB, e19, e20, e21, e22, e23, hW⟩, hC⟩ := hA.p
@@ -507,7 +507,7 @@ theorem lb_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ si
     {g : Nat → BitVec 64} {st : MachineState}
     {i : Nat}
     (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lb (PLs rt σ sizes l r sp m0 i) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) lh (PL rt σ sizes l r m0 (i + 1)) g'
         st') ∨
       ∃ g', At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) x (PX rt σ sizes l r m0) g' st') st := by

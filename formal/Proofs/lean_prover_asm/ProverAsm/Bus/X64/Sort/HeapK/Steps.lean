@@ -224,7 +224,7 @@ theorem align_sw (h : Hyp C rt S σ xs m0 k) {B : Cut2} {g' : Nat → BitVec 64}
 
 /-- **From the entry**: the loop's head, `len + len / 2` turns left. -/
 theorem entry_step (h : Hyp C rt S σ xs m0 k) :
-    Eventually (Host.step) (fun st => ∃ g, AtH s k S xs m0 (top s) (PTop s rt σ At le xs m0) g st)
+    Eventually (step1 Host.exe) (fun st => ∃ g, AtH s k S xs m0 (top s) (PTop s rt σ At le xs m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA : AtH s k S xs m0 (entry s) (fun _ d => d.df = false) (g0 m0 s.F) ⟨m0, Host.addrOf k⟩ :=
     entry_at h.pre h.hS
@@ -251,7 +251,7 @@ theorem entry_step (h : Hyp C rt S σ xs m0 k) :
 /-- **A turn starts**: the return (none: `len ≥ 1`), the next turn, a sift that builds the heap, or a swap. -/
 theorem top_step (h : Hyp C rt S σ xs m0 k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtH s k S xs m0 (top s) (PTop s rt σ At le xs m0) g st) :
-    Eventually (Host.step) (Next s rt S σ At le xs m0 k 0 g st) st := by
+    Eventually (step1 Host.exe) (Next s rt S σ At le xs m0 k 0 g st) st := by
   obtain ⟨L, c, hb, hc1, hc2, h18, hE⟩ := hA.p
   obtain ⟨S0, S1, S2, S3, hw, -, ok1, ok2, ok3, ok3'⟩ := C.wTop
   have hn := h.len_lt

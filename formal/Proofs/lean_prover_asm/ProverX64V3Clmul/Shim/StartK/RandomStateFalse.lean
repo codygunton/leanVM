@@ -42,22 +42,22 @@ theorem all_false {e : Effects} (h : e.All fun _ ↦ False) : False := by
   | _ => exact h
 
 /-- A run surely ends in no empty set. -/
-theorem no_end [Host] {s : MachineState} (h : Eventually (Host.step) (fun _ ↦ False) s) : False := by
+theorem no_end [Host] {s : MachineState} (h : Eventually (step1 Host.exe) (fun _ ↦ False) s) : False := by
   induction h with
   | done _ h => exact h
   | step _ _ hs _ ih => exact all_false (all_mono ih hs)
 
 /-- **Of two sure ends one is met first**, and from there the run surely comes to the other. -/
-theorem met_first [Host] {P Q : MachineState → Prop} {s : MachineState} (h : Eventually (Host.step) P s) (h' : Eventually (Host.step) Q s) :
-    ∃ x, (P x ∧ Eventually (Host.step) Q x) ∨ (Q x ∧ Eventually (Host.step) P x) := by
+theorem met_first [Host] {P Q : MachineState → Prop} {s : MachineState} (h : Eventually (step1 Host.exe) P s) (h' : Eventually (step1 Host.exe) Q s) :
+    ∃ x, (P x ∧ Eventually (step1 Host.exe) Q x) ∨ (Q x ∧ Eventually (step1 Host.exe) P x) := by
   by_contra hx
-  have hx : ∀ x, ¬ ((P x ∧ Eventually (Host.step) Q x) ∨ (Q x ∧ Eventually (Host.step) P x)) := fun x h ↦ hx ⟨x, h⟩
+  have hx : ∀ x, ¬ ((P x ∧ Eventually (step1 Host.exe) Q x) ∨ (Q x ∧ Eventually (step1 Host.exe) P x)) := fun x h ↦ hx ⟨x, h⟩
   -- no run ends, so none is there
-  have none : Eventually (Host.step) (fun _ ↦ False) s := by
+  have none : Eventually (step1 Host.exe) (fun _ ↦ False) s := by
     induction h with
     | done s hp => exact (hx s (.inl ⟨hp, h'⟩)).elim
     | step s mid hs hm ih =>
-      refine .step s (fun x ↦ mid x ∧ ∀ R : MachineState → Prop, Host.step s R → R x) (ProverX64V3Clmul.DispKit.all_meet hs) fun x ⟨h1, h2⟩ ↦ ih x h1 ?_
+      refine .step s (fun x ↦ mid x ∧ ∀ R : MachineState → Prop, step1 Host.exe s R → R x) (ProverX64V3Clmul.DispKit.all_meet hs) fun x ⟨h1, h2⟩ ↦ ih x h1 ?_
       cases h' with
       | done _ hq => exact (hx s (.inr ⟨hq, .step s mid hs hm⟩)).elim
       | step _ mid' hs' hm' => exact hm' x (h2 _ hs')
@@ -70,7 +70,7 @@ variable [Host] {rt : Runtime} {S : Nat} {SM : BitVec 64 → Prop} {tb : BitVec 
 theorem c2_bad {k : Nat} (hp : Placed code k) (F : Pre rt S SM tb σ0 m0) (hS : 16 ≤ S) (hnd : ¬KeysDrawn tb m0.dmem)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (KOut σ0 S tb m0) NoH c2 (P2 rt σ0 tb m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k m0 16 (KOut σ0 S tb m0) NoH cX (PX rt σ0 tb m0) g' st' (rtRel σ0.own)) st := by
   have he := he2 (k := k) (d := st.data) (c := c2) rfl (base17 hA) hA.p.2.1
   refine At2.walk hp hA (cuts := [15]) (jt := jumpTable code) wC2 ⟨trivial, trivial, trivial⟩
@@ -108,7 +108,7 @@ theorem cX_bad {k Sh kl kn kd kc : Nat} (hp : Placed code k)
     (hpd : Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd) (hpo : Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
     (h832 : 832 ≤ Sh) (hSh : Sh + 16 ≤ S) (F : Pre rt S SM tb σ0 m0) (hb : BadCall m0.dmem) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (KOut σ0 S tb m0) NoH cX (PX rt σ0 tb m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Kraken.label! unwrapFailedLabel) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! unwrapFailedLabel) st := by
   have hS : 16 ≤ S := by omega
   have h17 := base17 hA
   have he := he1 (k := k) (d := st.data) (c := cX) (tb := tb) rfl h17
@@ -161,7 +161,7 @@ theorem random_bad {k St kl kn kd kc : Nat} (hp : Placed code k)
     (hpd : Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd) (hpo : Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
     (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr") (hSt : St + 16 ≤ S) (h848 : 848 ≤ S)
     (F : Pre rt S SM tb σ0 m0) (hnd : ¬KeysDrawn tb m0.dmem) (hb : BadCall m0.dmem) :
-    Eventually (Host.step) (fun st ↦ st.pc = Kraken.label! unwrapFailedLabel) ⟨m0, Kraken.label! entryLabel⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! unwrapFailedLabel) ⟨m0, Kraken.label! entryLabel⟩ := by
   have hS : 16 ≤ S := by omega
   rw [hp.label (j := 0) rfl]
   refine (entry_step hp htls hplt hSt F).bind fun s1 ⟨_, h1⟩ ↦ (c1_step hp F hS h1).bind fun s2 ⟨_, h2⟩ ↦
@@ -187,8 +187,8 @@ theorem not_randomStateSpec [Host] {rt : Runtime} {S : Nat} {SM : BitVec 64 → 
     (hpd : Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd) (hpo : Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
     (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr") (hSt : St + 16 ≤ S) (h848 : 848 ≤ S)
     (hdf : m.df = false) (hrt : RtPre rt S σ m) (hk : KeysPre SM tb σ m S) (hnd : ¬KeysDrawn tb m.dmem) (hb : BadCall m.dmem)
-    (hu : ∀ st : MachineState, st.pc = Kraken.label! unwrapFailedLabel → ¬ Eventually (Host.step) (fun st' ↦ st'.pc = retOf m) st)
-    (hr : ∀ st : MachineState, st.pc = retOf m → ¬ Eventually (Host.step) (fun st' ↦ st'.pc = Kraken.label! unwrapFailedLabel) st) :
+    (hu : ∀ st : MachineState, st.pc = Kraken.label! unwrapFailedLabel → ¬ Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m) st)
+    (hr : ∀ st : MachineState, st.pc = retOf m → ¬ Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! unwrapFailedLabel) st) :
     ¬ RandomStateSpec rt S SM tb := fun h ↦ by
   obtain ⟨x, hx⟩ := RandomNew.met_first ((h σ m ⟨hdf, hrt, hk⟩).mono fun _ h ↦ h.1)
     (RandomNew.random_bad hp hpl hpn hpd hpo htls hplt hSt h848 ⟨hdf, hrt, hk⟩ hnd hb)

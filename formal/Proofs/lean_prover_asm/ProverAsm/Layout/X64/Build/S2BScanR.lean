@@ -207,7 +207,7 @@ theorem cB_reserve (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBu
       ((cB n).dirty ++ [(0, 1352, 1368)])).all (covered (σB (eR (n + 1)) lf.S)
         (exOf [] [(0, 1352, 167), (0, 1360, 166)]) (cB n) (cRv (n + 1))) = true)
     (hw1 : wordsIn lf.S 0 1352 (.var 167) = true) (hw2 : wordsIn lf.S 0 1360 (.var 166) = true) :
-    Eventually (Host.step) (fun st2 =>
+    Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cRv (n + 1)) (XRv σs m0 a (n + 1)) g st2) ∨ Stp st2)
       st1 := by
   set env := (cB n).envAt k g st.data with henv

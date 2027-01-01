@@ -49,7 +49,7 @@ theorem jump_head (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
     (hv : ∀ b, rO = some b → v = b ∧ b < maxCells)
     (hrax : (reg st.data .rax).setWidth 32 = if rO.isSome then 1 else 0)
     (hrbx : reg st.data .rbx = BitVec.ofNat 64 pcN) (hrbp : reg st.data .rbp = c.ma) :
-    Eventually (Host.step) (OpPost c k s0 L (.jump oc od of) m0) st := by
+    Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st := by
   have hon := P.on
   have hop := H.op
   have hmc : maxCells = 268435456 := rfl
@@ -144,7 +144,7 @@ theorem log_f (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt 
     (hsame : s.r = s0.r ∧ s.ks = s0.ks ∧ s.es = s0.es ++ [emitOf c.prog s0.mem s0.r (.jump oc od of)])
     (hd : (xJ s0 oc od of).gLogBelow (dJ s0 oc od) c.plan.prog.size = (some pcN, s.mem))
     (hpcN : pcN < c.plan.prog.size) (hrbx : reg st.data .rbx = BitVec.ofNat 64 pcN) :
-    Eventually (Host.step) (OpPost c k s0 L (.jump oc od of) m0) st := by
+    Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st := by
   have hon := P.on
   have hco := hon.held.co
   set co := idxOf s.hm.gh s.mem.g with hcoDef
@@ -268,7 +268,7 @@ theorem log_d (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt 
     (hsame : s.r = s0.r ∧ s.ks = s0.ks ∧ s.es = s0.es ++ [emitOf c.prog s0.mem s0.r (.jump oc od of)])
     (hmem : s.mem = xJ s0 oc od of)
     (hrbp : reg st.data .rbp = BitVec.ofNat 64 (dJ s0 oc od).lane.toNat) :
-    Eventually (Host.step) (OpPost c k s0 L (.jump oc od of) m0) st := by
+    Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st := by
   have hon := P.on
   have hco := hon.held.co
   set co := idxOf s.hm.gh s.mem.g with hcoDef
@@ -337,7 +337,7 @@ theorem log_d (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt 
       Step c s0 s' [] m0 st'.data → KeepsSlots c m0 st'.data →
       st'.pc = Host.addrOf (k + 7872) → ∀ x' : Mem GPow,
       (xJ s0 oc od of).gLogBelow (dJ s0 oc od) c.plan.prog.size = (none, x') →
-      Eventually (Host.step) (OpPost c k s0 L (.jump oc od of) m0) st' :=
+      Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st' :=
     fun hon' hst' hk' hpc' _ hlog ↦ jerr hpl hS hbaby H.pre.on hon' hst' hk' n1_leaves.1
       n1_leaves.2 jN1r n1r_leaves hpc' (by rw [hrun, bind_error (gLogOr_none hlog)])
   have hl : ∀ {bd : Nat}, (xJ s0 oc od of).gLogBelow (dJ s0 oc od) bd = s.mem.gLogBelow (kOf y) bd :=

@@ -50,7 +50,7 @@ structure JobAt [Host] (C : SiteC) (rt : Runtime) (S Sd : Nat) (σ0 : RtState) (
     DispatchAt rt Sd T sc.tbs sc.off job cell σ l wp o m slot (fun _ ↦ False) out J₀ I stop → (∀ q, J q →
         m.dmem.get? q = s.dmem.get? q) →
     (∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off job cell σ l 0 m slot (fun _ ↦ False) stop stk mem) J R W) →
-    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' l', DrainEnd Sd T job 0 eff (LateFree σ wp T sc.tbs) rt σ sc.tbs sc.off l m
           { m with dmem := st.data.dmem } σ' l') ∧
       Woken T wp σ.thr m.dmem st.data.dmem) o
@@ -162,7 +162,7 @@ theorem disp_run (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
         {Wr : BitVec 64 → Prop}
     {stop : MachineState → Prop} (hst : StopsOk stop) (hent : job.entry = entry)
     (hJ : JobAt C rt S Sd σ0 T pool wp cell sc m0 F l σ job J R Wc eff Wr stop s) :
-    Eventually (Host.step) (fun st ↦ stop st ∨ ∃ m,
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ ∃ m,
         WaitEnd C k rt T pool wp sc F l σ Sd job J eff s o.data.dmem m st) o := by
   have E := h.ok
   have hF : F.toNat + C.fsz ≤ 2 ^ 64 := h.top

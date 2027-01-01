@@ -210,7 +210,7 @@ theorem stageA (hp : Placed code k)
     (hseed : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Seed.entryLabel) SeedPre SeedPost)
     {a : NativeRustcVm.Region} {bytes : List UInt8} {m0 : MachineData}
     (hpre : VerifyPre a bytes m0) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b1Offset) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b1Offset) ∧
       SA m0 st.data (seedOf m0)) ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b0Offset)⟩ := by
   obtain ⟨hst, hrod, hhdr, hn32, hq0, hlen, hbytes, hinA, hend, ⟨haM, haN⟩, ⟨hpM, hpN⟩,
     ⟨hpubM, hpubN⟩, ⟨hwM, hwN⟩, hdis, hdis', hapR, hgot⟩ := hpre
@@ -399,7 +399,7 @@ private theorem stageCopy (hp : Placed code k)
     {a : NativeRustcVm.Region} {bytes : List UInt8} {m0 : MachineData}
     (hpre : VerifyPre a bytes m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (h : SA m0 st.data (seedOf m0)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Host.addrOf (k + b2Offset) ∧ SA m0 st'.data (tOf m0)) st := by
   have hst := hpre.1
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hgot⟩ := hpre
@@ -526,7 +526,7 @@ theorem stageB1 (hp : Placed code k)
     {a : NativeRustcVm.Region} {bytes : List UInt8} {m0 : MachineData}
     (hpre : VerifyPre a bytes m0) {st2 : MachineState}
     (hpc2 : st2.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b2Offset)) (hSA : SA m0 st2.data (tOf m0)) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyExecution.entryLabel ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyExecution.entryLabel ∧
       retOf st.data = Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b2Offset + b2.length)) ∧
       SB0 a bytes m0 st.data) st2 := by
   obtain ⟨hst, hrod, hhdr, hn32, hq0, hlen, hbytes, hinA, hend, ⟨haM, haN⟩, ⟨hpM, hpN⟩,
@@ -785,7 +785,7 @@ theorem stageB2
     (hpc3 : st3.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyExecution.entryLabel ∧
       retOf st3.data = Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b2Offset + b2.length))
     (h0 : SB0 a bytes m0 st3.data) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b3Offset) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Verify.b3Offset) ∧
       SB a bytes m0 st.data) st3 := by
   have hpre3 := pre3 hpre h0
   obtain ⟨hst, hrod, hhdr, hn32, hq0, hlen, hbytes, hinA, hend, ⟨haM, haN⟩, ⟨hpM, hpN⟩,

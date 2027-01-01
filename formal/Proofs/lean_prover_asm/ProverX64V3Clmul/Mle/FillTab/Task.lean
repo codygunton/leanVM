@@ -63,11 +63,11 @@ theorem task_spec (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
     (h : AtTask k rt S σ X lines r m0 σc linesc lo hi R st)
     (inline : ∀ st',
       AtDisp 271 k rt S σ X lines r m0 σc linesc lo hi R st.data.dmem st' →
-      Eventually (Host.step) (Goal rt S σ X lines r m0) st')
+      Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st')
     (pool : ∀ st', 2 ≤ (layout m0 lo hi R r).tasks → 2 ≤ X.T →
       AtDisp 159 k rt S σ X lines r m0 σc linesc lo hi R st.data.dmem st' →
-      Eventually (Host.step) (Goal rt S σ X lines r m0) st') :
-    Eventually (Host.step) (Goal rt S σ X lines r m0) st := by
+      Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st') :
+    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)

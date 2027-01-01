@@ -208,7 +208,7 @@ theorem pushed_ins (h : SHyp c) (hins : HintsInsertSpec c.H c.rt c.S)
       (pushed.envAt c.k g s.data) = false)
     (hpc : Stop.Ok (pushed.envAt c.k g s.data) c.k s1
       (.call ProverX64V3Clmul.Isa.IsaRHintInsert.entryLabel 412)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c ins (PIns c) (gC σPushed1_ins [] insM (pushed.envAt c.k g s.data) s2.data)
         s2) s1 := by
   obtain ⟨o, names, prog, m, lists, arms, rest, acc, hR, hne, h60, h62, h77, hpos, hle, h72, h73,
@@ -592,9 +592,9 @@ theorem pushed_ins (h : SHyp c) (hins : HintsInsertSpec c.H c.rt c.S)
 `ins`. -/
 theorem pushed_step (h : SHyp c) (hp : Placed code c.k) (hins : HintsInsertSpec c.H c.rt c.S)
     {Q : MachineState → Prop}
-    (kHint : ∀ g s, AtS c hint (PHint c) g s → Eventually (Host.step) Q s)
-    (kIns : ∀ g s, AtS c ins (PIns c) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c pushed (PPushed c) g s → Eventually (Host.step) Q s := by
+    (kHint : ∀ g s, AtS c hint (PHint c) g s → Eventually (step1 Host.exe) Q s)
+    (kIns : ∀ g s, AtS c ins (PIns c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c pushed (PPushed c) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   refine At2.walk hp hA wPushed ⟨trivial, rfl, trivial⟩
     ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ kHint _ s1 (pushed_hint h hA hm hc.1 hpc),

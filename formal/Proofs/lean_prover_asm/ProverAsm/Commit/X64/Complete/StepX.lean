@@ -213,7 +213,7 @@ model's state with the arrival), R9 the counter's old value (ghost 44), the othe
 (`Call.arrivePin`). -/
 theorem cX_xadd (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx cX c.PX g st) :
-    Host.step st (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx cXa ({ c with pin := c.arrivePin g } : Call).PA g' s ∧
+    step1 Host.exe st (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx cXa ({ c with pin := c.arrivePin g } : Call).PA g' s ∧
       ∀ j, j ≠ 44 → g' j = g j) := by
   obtain ⟨⟨⟨hdf, h42, fuel, stc, hG, h23, h24, -, hM, hF⟩, h31, h32, h33, h40, h41, h34, h35, h36⟩, h37, h38,
     hidx, h39⟩ := hA.p
@@ -491,7 +491,7 @@ theorem cXa_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
 /-- **The unit's arrival, after its `lock xadd`** (`cXa_stepR`). -/
 theorem cXa_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx cXa c.PA g st) :
-    Eventually (Host.step) (fun s => (c.Done s ∧ (g 44).toNat + (g 38).toNat ≠ (g 31).toNat) ∨
+    Eventually (step1 Host.exe) (fun s => (c.Done s ∧ (g 44).toNat + (g 38).toNat ≠ (g 31).toNat) ∨
       (∃ g', At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g' s ∧ g' 21 = g 24 ∧
         g' 22 = BinOp.apply .sub .W64 (g 33) (g 41) ∧ g' 20 = g 31 ∧ (g 31).toNat = 1024 ∧
         (g 44).toNat + (g 38).toNat = (g 31).toNat) ∨

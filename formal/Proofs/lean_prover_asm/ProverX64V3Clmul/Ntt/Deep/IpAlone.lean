@@ -133,13 +133,13 @@ structure Turns [Host] {Loc : Type} (D : Disp) (x : IpArgs) (k ka kf : Nat) (P :
     (Bad : BitVec 64 → Prop) (B : DataMem) (c : Claim) (m0 : MachineData) (Z : MachineState → Prop)
     (F : Nat → Nat → Ghost → MachineState → Prop) : Prop where
   own : ∀ i e γ st, (i < c.stop ∧ e < 5) ∨ (i = c.stop ∧ e < 1) → IpBd k ka kf D x i c m0 e (γ.tok c.worker) st →
-    Alone D x k ka kf P B c m0 i γ st.data.dmem → F i e γ st → Eventually (Host.step) (fun s => Z s ∨
+    Alone D x k ka kf P B c m0 i γ st.data.dmem → F i e γ st → Eventually (step1 Host.exe) (fun s => Z s ∨
       ∃ fr, OwnNext D (aloneParts D P) (ipTramp D x k ka kf (aloneParts D P)) Bad c m0 i e γ st (aloneS D) fr none s ∧
         ∀ γ', GhostOk D.rt D.T γ' s.data.dmem → F i (e + 1) γ' s) st
   call : ∀ i γ m1, Alone D x k ka kf P B c m0 i γ m1.dmem →
     EntOk (ipTramp D x k ka kf (aloneParts D P)) c m0 i γ m1 → IpFrm k D x c m0 i m1 (γ.tok c.worker) m1.dmem →
     SinkCallAt D.rt P.S P.sink P.J P.H γ.rt (P.first + i * 2 ^ P.k) (P.blk (P.first + i * 2 ^ P.k)) m1 →
-    F i 5 γ ⟨m1, P.sink.entry⟩ → Eventually (Host.step) (fun st' => Z st' ∨
+    F i 5 γ ⟨m1, P.sink.entry⟩ → Eventually (step1 Host.exe) (fun st' => Z st' ∨
       ∃ γ', IpBd k ka kf D x (i + 1) c m0 0 (γ'.tok c.worker) st' ∧
         Alone D x k ka kf P B c m0 (i + 1) γ' st'.data.dmem ∧ F (i + 1) 0 γ' st') ⟨m1, P.sink.entry⟩
 
@@ -337,7 +337,7 @@ variable {Z : MachineState → Prop} {F : Nat → Nat → Ghost → MachineState
 theorem Turns.block (h : IpRun D x k ka kf kr N0 P Bad c m0) (H : Turns D x k ka kf P Bad B c m0 Z F)
     (hi : i < c.stop) : ∀ (n e : Nat) (γ : Ghost) (st : MachineState), e + n = 4 →
     IpBd k ka kf D x i c m0 e (γ.tok c.worker) st → Alone D x k ka kf P B c m0 i γ st.data.dmem → F i e γ st →
-    Eventually (Host.step) (fun st' => Z st' ∨ ∃ γ', IpBd k ka kf D x (i + 1) c m0 0 (γ'.tok c.worker) st' ∧
+    Eventually (step1 Host.exe) (fun st' => Z st' ∨ ∃ γ', IpBd k ka kf D x (i + 1) c m0 0 (γ'.tok c.worker) st' ∧
       Alone D x k ka kf P B c m0 (i + 1) γ' st'.data.dmem ∧ F (i + 1) 0 γ' st') st := by
   intro n
   induction n with
@@ -374,7 +374,7 @@ theorem Turns.block (h : IpRun D x k ka kf kr N0 P Bad c m0) (H : Turns D x k ka
 theorem Turns.rest (h : IpRun D x k ka kf kr N0 P Bad c m0) (H : Turns D x k ka kf P Bad B c m0 Z F) :
     ∀ (n i : Nat) (γ : Ghost) (st : MachineState), i + n = c.stop → IpBd k ka kf D x i c m0 0 (γ.tok c.worker) st →
     Alone D x k ka kf P B c m0 i γ st.data.dmem → F i 0 γ st →
-    Eventually (Host.step) (fun st' => Z st' ∨ ∃ γ', IpFin D c m0 (γ'.tok c.worker) st' ∧
+    Eventually (step1 Host.exe) (fun st' => Z st' ∨ ∃ γ', IpFin D c m0 (γ'.tok c.worker) st' ∧
       Alone D x k ka kf P B c m0 c.stop γ' st'.data.dmem ∧ F c.stop 1 γ' st') st := by
   intro n
   induction n with
@@ -405,7 +405,7 @@ theorem Turns.run (h : IpRun D x k ka kf kr N0 P Bad c m0) (H : Turns D x k ka k
     (hid : D.idsOk → WordAt m0.dmem (D.idAt c.worker) 8 c.worker) (hm : m0.dmem = D.mem) (hinv : P.j.Inv D.mem)
     (hready : ∀ t < c.stop, BlockReady P.j P.first P.k P.blk t D.mem)
     (hB : ∀ q, JobByte P.J P.H D.mem q → D.mem.get? q = B.get? q) (hF : F 0 0 (entGhost D) ⟨m0, D.job.entry⟩) :
-    Eventually (Host.step) (fun st => Z st ∨ ∃ γ, IpFin D c m0 (γ.tok c.worker) st ∧
+    Eventually (step1 Host.exe) (fun st => Z st ∨ ∃ γ, IpFin D c m0 (γ.tok c.worker) st ∧
       Alone D x k ka kf P B c m0 c.stop γ st.data.dmem ∧ F c.stop 1 γ st) ⟨m0, D.job.entry⟩ := by
   have t := h.ok
   have E := h.site.entryOk
@@ -458,7 +458,7 @@ theorem ip_alone (h : IpRun D x k ka kf kr N0 P Bad c m0)
     (hid : D.idsOk → WordAt m0.dmem (D.idAt c.worker) 8 c.worker) (hm : m0.dmem = D.mem) (hinv : P.j.Inv D.mem)
     (hready : ∀ t < c.stop, BlockReady P.j P.first P.k P.blk t D.mem)
     (hB : ∀ q, JobByte P.J P.H D.mem q → D.mem.get? q = B.get? q) :
-    Eventually (Host.step) (fun st => AtStop st ∨ ∃ γ, IpFin D c m0 (γ.tok c.worker) st ∧
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ γ, IpFin D c m0 (γ.tok c.worker) st ∧
       Alone D x k ka kf P B c m0 c.stop γ st.data.dmem) ⟨m0, D.job.entry⟩ := by
   exact ((turns_stop h).run h hpre hid hm hinv hready hB trivial).monoR fun _ hs => hs.imp_right fun ⟨γ, h1, h2, _⟩ =>
     ⟨γ, h1, h2⟩

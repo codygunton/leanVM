@@ -393,7 +393,7 @@ theorem tail_pair (hpair : PairTo Stp rt Sr) (hfew : Few Stp R.lP R.lL)
     (hfL : FormsAt st1.data.dmem (frB F m0 + BitVec.ofNat 64 oL) R.pull sL) (hkm : KeptMine σA S m0 st1.data)
     {X' : MachineData → Prop} (hX' : ∀ d2 : MachineData, Agree st1.data.dmem d2.dmem (Br ++ gA) →
       Same st1.data.dmem d2.dmem (frB F m0) (frB F m0) (F + 8) → X' d2) :
-    Eventually (Host.step) (fun st2 => Stp st2 ∨
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨
       ∃ g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R (Br ++ gA) X') g' st2) st1 := by
   have hAx := at_tail hP hO hC hAc hA
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf

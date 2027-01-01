@@ -29,7 +29,7 @@ variable {m0 : MachineData} [Host] {k : Nat}
 theorem tail10 (hp : Placed code k) (h : P m0) {acc : EW × Nat} (hacc : acc.2 ≤ wN m0)
     (hres : resE m0 = rest (prg m0) (lowW m0) (hpt m0) (2 ^ hN m0) acc) {st : MachineState}
     (hat : At m0 224 NE k b10Offset (rsE m0) wr t5 (vv m0 (s5 m0 (2 ^ hN m0) acc)) (IM m0 acc) st) :
-    Eventually (Host.step) (Goal m0) st := by
+    Eventually (step1 Host.exe) (Goal m0) st := by
   have hL := lay h
   have hacc' := acc_lt h hacc
   have hfin : resE m0 = fin (prg m0) acc := by
@@ -77,7 +77,7 @@ theorem loop (hp : Placed code k) (h : P m0)
     ∀ n b (acc : EW × Nat) (st : MachineState), 2 ^ hN m0 - b = n → b < 2 ^ hN m0 →
       acc.2 ≤ wN m0 → resE m0 = rest (prg m0) (lowW m0) (hpt m0) b acc →
       At m0 224 NE k b5Offset (rsE m0) wr t5 (vv m0 (s5 m0 b acc)) (IM m0 acc) st →
-      Eventually (Host.step) (Goal m0) st := by
+      Eventually (step1 Host.exe) (Goal m0) st := by
   intro n
   induction n using Nat.strongRecOn with
   | ind n ih =>

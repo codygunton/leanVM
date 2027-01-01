@@ -138,7 +138,7 @@ theorem uq4_fresh (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {
 /-- **The four edges loaded** (`uq0`): child 113 (126), on to its relink (`uq 0`). -/
 theorem uq0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uq0 (PUq0 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq 0) (PUq rt S σ0 m0 f g tf tg 0) g'' st' (rtRel σ0.own) ∧
         μ (.uq 0) g'' < μ .uq0 g') st := by
   have hc : Std0 uq0 = true := by decide +kernel
@@ -213,7 +213,7 @@ theorem uq_mid (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
         (rtRel σ0.own))
     {q : Pos} (hq : ∀ g'', loc q g'' = climbM q g'' (5 * upC (g'' 113) + (2 - j))) (hcq : climbAt q = 22)
     (hrq : rank q = rank (.uq j)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) B (PUq rt S σ0 m0 f g tf tg (j + 1)) g'' st'
           (rtRel σ0.own) ∧
         μ q g'' < μ (.uq j) g') st := by
@@ -284,7 +284,7 @@ theorem uq_mid (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
 theorem uq0'_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq 0) (PUq rt S σ0 m0 f g tf tg 0) g' st
         (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq 1) (PUq rt S σ0 m0 f g tf tg 1) g'' st' (rtRel σ0.own) ∧
         μ (.uq 1) g'' < μ (.uq 0) g') st :=
   uq_mid hp hpre hS (j := 0) (by decide) (σ := σUqm 0) (x := .un .trunc .W16 (.var 113)) wUq0'
@@ -299,7 +299,7 @@ theorem uq0'_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m
 theorem uq1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq 1) (PUq rt S σ0 m0 f g tf tg 1) g' st
         (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq 2) (PUq rt S σ0 m0 f g tf tg 2) g'' st' (rtRel σ0.own) ∧
         μ (.uq 2) g'' < μ (.uq 1) g') st :=
   uq_mid hp hpre hS (j := 1) (by decide) (σ := σUqm 1)
@@ -316,7 +316,7 @@ theorem uq1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 theorem uq2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq 2) (PUq rt S σ0 m0 f g tf tg 2) g' st
         (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uq4 (PUq rt S σ0 m0 f g tf tg 3) g'' st' (rtRel σ0.own) ∧
         μ .uq4 g'' < μ (.uq 2) g') st :=
   uq_mid hp hpre hS (j := 2) (by decide) (σ := σUq4)
@@ -336,7 +336,7 @@ theorem uq2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 update (`v`). -/
 theorem uq4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uq4 (PUq rt S σ0 m0 f g tf tg 3) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uq0 (PUq0 rt S σ0 m0 f g tf tg) g'' st'
           (rtRel σ0.own) ∧
         μ .uq0 g'' < μ .uq4 g') ∨

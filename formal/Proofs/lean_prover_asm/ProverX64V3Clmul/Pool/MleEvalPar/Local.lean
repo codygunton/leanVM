@@ -42,7 +42,7 @@ def MleDrain [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Pr
     (∀ stk mem, JobOk (dispOf rt S y.T tbs off (mleJob y vt) cell σ lines 0 m slot priv stop stk mem) (MleJob y)
       (fun _ ↦ MleR y) (slotW (mleV y))) →
     (∀ w < y.T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) →
-    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S y.T (mleJob y vt) 0 (mleEff (mleEv y) y) (LateFree σ wp y.T tbs) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken y.T wp σ.thr m.dmem st.data.dmem) o
 
@@ -202,7 +202,7 @@ theorem mle_dispatch (hp : Placed code k) {kE : Nat} (hpE : Placed ProverX64V3Cl
     (hJ : ∀ stk mem, JobOk (dispOf rt S y.T tbs off (mleJob y vt) cell σ lines 0 m slot priv stop stk mem) (MleJob y)
       (fun _ ↦ MleR y) (slotW (mleV y)))
     (hnw : ∀ w < y.T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
-    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S y.T (mleJob y vt) 0 (mleEff (mleEv y) y) (LateFree σ wp y.T tbs) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken y.T wp σ.thr m.dmem st.data.dmem) o :=
   (mle_run hp hpE hb hS' hS tbs vt cell stop).dispatch hd hA (mle_folds hinv.ok hcell fun _ ↦ mleR_notSlot hinv) hJ hnw hinv

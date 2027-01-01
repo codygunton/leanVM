@@ -52,7 +52,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims; look for a premise that hides in it (an existence, a disjunction):
 
-- claim Eventually (step1 exe) (fun st => AtStop st ∨ st.pc = addrOf (k + 3568) ∧ rspOf st.data = rspOf m + 8#64 ∧ TransformPost rt Sr σ T pool wp cell { tbs := sc.tbs, off := sc.off, lines := lines } (keepArgs m0 msg b w buf) (readJobP cx σ0 T sc lanes m0 msg pin a) …
+- claim Eventually (_root_.step1 exe) (fun st => AtStop st ∨ st.pc = addrOf (k + 3568) ∧ rspOf st.data = rspOf m + 8#64 ∧ TransformPost rt Sr σ T pool wp cell { tbs := sc.tbs, off := sc.off, lines := lines } (keepArgs m0 msg b w buf) (readJobP cx σ0 T sc lanes m0 msg pin a) …
 
 `retOf`: the return address at `transform`'s RSP is the address after the call at 3567 (directive 3568).
 -/

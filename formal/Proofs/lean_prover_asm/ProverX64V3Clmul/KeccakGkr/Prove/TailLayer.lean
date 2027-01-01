@@ -41,7 +41,7 @@ code offset `576`, the old claim's blocks to free, or a stop. -/
 theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hpl : ProveLayerSpec c.rt c.S c.X pl) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       At2 k c.m0 2008 (OutT c) NoH c2002
         (LoopB c pl fun g ↦ vecBl (g 70) (g 71) ++ vecBl (g 72) (g 73)) g st' (rtRel (RelC c)) ∨ AtStop st') st := by
   obtain ⟨⟨hdf, h30, h31, -, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc, hmv,

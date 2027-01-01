@@ -130,7 +130,7 @@ variable [Host] {r : Run}
 word at `152`, level `0`. -/
 theorem start (hp : Placed code r.k) (hpre : r.Pre) {leaf : List UInt8} {m : MachineData}
     (h : r.AtFold leaf m) :
-    Eventually (Host.step) (fun st ↦ st.pc = r.pc b53Offset ∧ AtLevel r 0 leaf st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b53Offset ∧ AtLevel r 0 leaf st.data)
       ⟨m, r.pc b51Offset⟩ := by
   obtain ⟨hl, hF, hI, hC, hleaf⟩ := h
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
@@ -174,7 +174,7 @@ theorem start (hp : Placed code r.k) (hpre : r.Pre) {leaf : List UInt8} {m : Mac
 /-- **`b53` and `memset`**: from the loop head at level `z` to `b54`. -/
 theorem head (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur : List UInt8}
     {m : MachineData} (h : AtLevel r z cur m) :
-    Eventually (Host.step) (fun st ↦ st.pc = r.pc b54Offset ∧ AtHead r z cur st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b54Offset ∧ AtHead r z cur st.data)
       ⟨m, r.pc b53Offset⟩ := by
   obtain ⟨hz, hcl, hF, hK, hr12, hr13, hH⟩ := h
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) (r.pc (b53Offset + b53.length)).toBitVec

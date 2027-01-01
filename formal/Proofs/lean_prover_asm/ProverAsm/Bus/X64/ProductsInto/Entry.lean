@@ -128,7 +128,7 @@ def σF : List (Nat × Sym) := [(20, rspF), (21, .bin .sub .W64 rspF (.lit 8))]
 
 /-- **From the entry to the realignment.** -/
 theorem entry_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 48 (Out S m0) (Hout cur m0) f (Base S cur m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hpre (by omega)

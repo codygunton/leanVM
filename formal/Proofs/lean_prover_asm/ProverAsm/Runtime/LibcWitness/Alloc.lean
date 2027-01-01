@@ -77,7 +77,7 @@ theorem ret1 (hp : Placed (libcOf N) k) {i : Nat} {b : List Directive} (hb : (bl
     (hsp : reg st.data .rsp = rspOf m)
     (hslot : ∀ i < 8, st.data.dmem.get? (rspOf m + BitVec.ofNat 64 i) =
       m.dmem.get? (rspOf m + BitVec.ofNat 64 i)) :
-    Eventually (Host.step) (fun st' => st'.pc = retOf m ∧
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧
       rspOf st'.data = rspOf m + 8#64 ∧ st'.data.dmem = st.data.dmem ∧
       reg st'.data .rax = reg st.data .rax ∧ Saved st.data st'.data) st :=
   ret_then (blk hp hb hne) hx hrsp hrax hmem hk hpc hstk hsp hslot
@@ -87,8 +87,8 @@ theorem disp (hp : Placed (libcOf N) k) {st : MachineState} (hpc : st.pc = Host.
     {md : Nat} (hmd : (reg st.data .r8).toNat = md) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + off (dispTarget md)) → KeepR st.data st'.data →
       reg st'.data .rax = reg st.data .rax → st'.data.dmem = st.data.dmem →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hc : ∀ (env : Env) (c : Nat), env.regs .r8 = reg st.data .r8 → c < 2 ^ 64 →
       (SBool.cmp .eq .W64 (.reg .r8) (.lit c)).eval env = decide (md = c) := by
     intro env c he hc
@@ -178,7 +178,7 @@ theorem malloc_bump (hp : Placed (libcOf N) k) {σ : RtState} {m : MachineData} 
     (hpos : 0 < (reg m .rdi).toNat) {st0 : MachineState} (hpc0 : st0.pc = Host.addrOf (k + off 22))
     (hd0 : st0.data.dmem = m.dmem) (hs0 : Saved m st0.data)
     (hsp0 : reg st0.data .rsp = rspOf m) (hdi0 : reg st0.data .rdi = reg m .rdi) :
-    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ∃ σ', Allocated (wrt B) S σ σ' m st.data (reg st.data .rax) (reg m .rdi).toNat
         (MallocAligned (reg m .rdi).toNat) ∧ ∀ h, HeapInv σ m.dmem h → h + (reg m .rdi).toNat ≤ 0x1fffffe0 →
           reg st.data .rax ≠ 0 ∧ HeapInv σ' st.data.dmem (bumpNext h (reg m .rdi).toNat)) st0 := by
@@ -237,7 +237,7 @@ theorem malloc_fits (hp : Placed (libcOf N) k) (hdf : DfKept) (σ : RtState) : S
   have hvl : v < 2 ^ 64 := by rw [← hv.2]; exact wordOf_lt_pow _ _ 8
   -- Each way out of the test goes on at the bump word.
   have go : ∀ st0 : MachineState, st0.pc = Host.addrOf (k + off 22) → st0.data.dmem = m.dmem → Saved m st0.data → reg st0.data .rsp = rspOf m →
-      reg st0.data .rdi = reg m .rdi → ¬ Cached m.dmem v (reg m .rdi).toNat → Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧
+      reg st0.data .rdi = reg m .rdi → ¬ Cached m.dmem v (reg m .rdi).toNat → Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧
         rspOf st.data = rspOf m + 8#64 ∧ (∃ σ', Allocated (wrt B) S σ σ' m st.data (reg st.data .rax) (reg m .rdi).toNat
           (MallocAligned (reg m .rdi).toNat) ∧ ∀ h, HeapInv σ m.dmem h → h + (reg m .rdi).toNat ≤ 0x1fffffe0 →
             reg st.data .rax ≠ 0 ∧ (¬ (17 ≤ (reg m .rdi).toNat ∧ (reg m .rdi).toNat ≤ 24) →

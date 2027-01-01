@@ -75,8 +75,8 @@ theorem cmpgtAt_ok (hp : Placed code k) {i : Nat} {S S' : SState} (h : cmpgtAt c
     (hwf : env.WFRo) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data)
     {R : MachineState → Prop}
     (cont : ∀ st', Match env S' st'.data → st'.pc = Host.addrOf (k + (i + 1)) →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   unfold cmpgtAt at h
   split at h
   · rename_i w dst src1 src2 hd

@@ -133,7 +133,7 @@ theorem rtIn0 (hpre : DropPre rt S σ0 up ups cnt fp n m0) :
 /-- **From the entry to `dA`**: `free` of the flags' buffer when it is not empty. -/
 theorem dentry_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hSr : Sr + 48 ≤ S)
     (hpre : DropPre rt S σ0 up ups cnt fp n m0) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => ∃ g, AtR k m0 48 σ0 S (Xd ups cnt fp n) dA (PdA rt σ0 m0 ups cnt fp n) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 48 ≤ S := by omega

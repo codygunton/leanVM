@@ -242,7 +242,7 @@ theorem step_c1094 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : 
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1094 s)
       (BaseE rt S σ0 m0 a [7] (c1094 s) (WQB a s (Q1094 a s))) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1105 s)
         (BaseE rt S σ0 m0 a [] (c1105 s) (WQB a s (Q1105 a m0 s))) g' st' (rtRel σ0.own)) st := by
   obtain ⟨l1, l2, hrun, hw, hc⟩ := walk1094 s hs
@@ -545,7 +545,7 @@ theorem step_c1119 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : 
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1119 s)
       (BaseE rt S σ0 m0 a [] (c1119 s) (WQB a s (Q1119 a m0 s))) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1105 s)
         (BaseE rt S σ0 m0 a [] (c1105 s) (WQB a s (Q1105 a m0 s))) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1138 s)
@@ -601,7 +601,7 @@ theorem step_c1105 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : 
     (hs : s < 3) (hw : ∀ b ∈ sideBs a s, b.coords.length ≤ 16) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1105 s)
       (BaseE rt S σ0 m0 a [] (c1105 s) (WQB a s (Q1105 a m0 s))) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1109 s)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1109 s)
         (BaseE rt S σ0 m0 a [] (c1109 s) (WQB a s (Q1109 a m0 s))) g' st' (rtRel σ0.own)) st := by
   obtain ⟨l1, l2, hrun, hw', hc⟩ := walk1105 s hs
   simp only [walkB, leavesOk, w1105chk, List.length_cons, List.length_nil, beq_self_eq_true, Bool.true_and,

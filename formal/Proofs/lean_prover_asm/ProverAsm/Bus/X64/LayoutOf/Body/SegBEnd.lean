@@ -212,7 +212,7 @@ theorem fw_of {d : DataMem} (hG : GhB rows lb lm g) (h3' : (g 3).toNat = lm) (hP
 theorem step294 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0)
     (hA : AtB k 13 rt S σ0 m0 b294 (fun g ↦ [(g 86, 32 * (g 85).toNat), (g 81, 32 * (g 80).toNat), (g 42, 48)])
       (fun g d ↦ GhB rows lb lm g ∧ BcP lb g d ∧ BcQ lb g d) g st) :
-    Eventually (Host.step) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 d305 bxF
+    Eventually (step1 Host.exe) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 d305 bxF
       (fun g d ↦ Fw rows lb lm (hbP g) (hbQ g) g d) g st) st := by
   obtain ⟨-, -, h3, -⟩ := C.lbE hA
   obtain ⟨σ, H⟩ := hA.p
@@ -268,7 +268,7 @@ theorem step294 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0)
 theorem frame_run (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hst : ∀ st, AllocStop st → Stp st)
     (hmal : MallocSpec rt Sr) (hgr : GrowTo Stp rt Sr) (hbc : BcTo Stp rt Sr) (hSr : Sr + fsz ≤ S)
     (hA : AtB k 13 rt S σ0 m0 a90 (fun g ↦ [(g 42, 48)]) (fun g _ ↦ Al8 (g 41) ∧ Taus rows g) g st) :
-    Eventually (Host.step) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 d305 bxF
+    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 d305 bxF
       (fun g d ↦ Fw rows lb lm (hbP g) (hbQ g) g d) g st) ∨ Stp st) st := by
   refine Eventually.bind (step090 hp C hgr hSr hA) fun st h ↦ h.elim (fun ⟨g, hA⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   refine Eventually.bind (step103 hp C hst hmal hSr hA) fun st h ↦ h.elim (fun ⟨g, hA⟩ ↦ ?_) fun h ↦ .done _ (.inr h)

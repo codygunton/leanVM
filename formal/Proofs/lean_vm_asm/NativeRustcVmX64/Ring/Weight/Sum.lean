@@ -70,7 +70,7 @@ private theorem sumLoop (hp : Placed code k) (h : RingWeightPre m) (hz : nR m = 
     (hpc : st.pc = Host.addrOf (k + b5Offset)) (hc : Ctx m 8 st.data)
     (ho : localWord m st.data 128 (out m)) (hcoef : reg st.data .r12 = cPtr m)
     (hidx : reg st.data .rax = BitVec.ofNat 64 (48 * i))
-    (ha : total st.data = T m (2 * i)) : Eventually (Host.step) (Goal m) st := by
+    (ha : total st.data = T m (2 * i)) : Eventually (step1 Host.exe) (Goal m) st := by
   let rs := [(off (cPtr m) (48 * i), 48)]
   let env := E m st.data rs 0
   have hrd := h.2.2.2.2.1.1
@@ -141,7 +141,7 @@ termination_by 32 - i
 theorem sumPath (hp : Placed code k) (h : RingWeightPre m) (hzero : nR m = 0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b4Offset)) (hc : Ctx m 8 st.data)
     (ho : localWord m st.data 128 (out m)) (hcoef : reg st.data .r12 = cPtr m) :
-    Eventually (Host.step) (Goal m) st := by
+    Eventually (step1 Host.exe) (Goal m) st := by
   have hwf := wfBare (ret := 0) h hc
   refine exec_at (placed hp b4_in_code) run_b4 hwf nofun hpc (stkMatch hc) fun st' hm hpc' ↦ ?_
   have hc' : Ctx m 8 st'.data := blockLow h hc hwf hm (by decide +kernel) (noWrites rfl)

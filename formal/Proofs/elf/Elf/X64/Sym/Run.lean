@@ -49,8 +49,8 @@ theorem exec_then {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} {m 
     (hwf : env.WF) (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     (hm : Match env S m)
     (cont : ∀ st, Match env S' st.data → PcOk env x (Host.addrOf (k + ds.length)) st →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf k⟩ :=
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ :=
   eventually_trans _ _ _ _ (exec_sound hk hx hwf hret hm) fun st h => cont st h.1 h.2
 
 /-- `exec_then` under `Env.WFRo`. -/
@@ -59,8 +59,8 @@ theorem exec_then_ro {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} 
     (hwf : env.WFRo) (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     (hm : Match env S m)
     (cont : ∀ st, Match env S' st.data → PcOk env x (Host.addrOf (k + ds.length)) st →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf k⟩ :=
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ :=
   eventually_trans _ _ _ _ (exec_sound_ro hk hx hwf hret hm) fun st h => cont st h.1 h.2
 
 /-- `exec_then` from a machine state at the block's address. -/
@@ -69,8 +69,8 @@ theorem exec_at {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} {st :
     (hwf : env.WF) (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     (hpc : st.pc = Host.addrOf k) (hm : Match env S st.data)
     (cont : ∀ st', Match env S' st'.data → PcOk env x (Host.addrOf (k + ds.length)) st' →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨m, pc⟩ := st
   cases hpc
   exact exec_then hk hx hwf hret hm cont
@@ -81,8 +81,8 @@ theorem call_then {l : Label} {next : Int64} {st : MachineState} {P : MachineDat
     {Q : MachineData → MachineData → Prop} {R : MachineState → Prop}
     (hpc : PcOk env (.call l) next st) (hspec : Spec (Kraken.Labels.label! l) P Q) (hP : P st.data)
     (cont : ∀ st', st'.pc = next → rspOf st'.data = rspOf st.data + 8#64 → Q st.data st'.data →
-      Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   Eventually.bind (Spec.apply hspec hpc.1 hP) fun st' h => cont st' (h.1.trans hpc.2) h.2.1 h.2.2
 
 end

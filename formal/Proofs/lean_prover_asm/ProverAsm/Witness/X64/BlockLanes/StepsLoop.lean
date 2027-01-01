@@ -96,7 +96,7 @@ theorem Ok.segs_24 (hx : Ok x) : min (24 / x.depth + 1) x.q = (24 - 1) / x.depth
 start, else the latch. -/
 theorem c590_step (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpec x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hs x) (c590 x.tag) (P590 x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k x.m0 48 x.Out (Hs x) (c452 x.tag) (P617 x) g' st' (rtRel x.σ0.own) ∧ rnd g' = rnd g) ∨
         ∃ g', At2 k x.m0 48 x.Out (Hs x) (c617 x.tag) (P617 x) g' st' (rtRel x.σ0.own) ∧ rnd g' = rnd g) st := by
   obtain ⟨hpl, h40, h41⟩ := hA.p
@@ -240,7 +240,7 @@ theorem c590_step (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpec x.S') {g :
 /-- **After a segment's `lanes` call**: to the latch. -/
 theorem c617_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c617 x.tag) (P617 x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step) (fun st' ↦ ∃ g',
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g',
       At2 k x.m0 48 x.Out (Hs x) (c452 x.tag) (P617 x) g' st' (rtRel x.σ0.own) ∧ rnd g' = rnd g) st := by
   obtain ⟨⟨hbuf, h23, h24, h27, hrt⟩, hr1, hrl, hstu, hseg, hsd, hsg⟩ := hA.p
   have hB := hbuf.1.1
@@ -303,7 +303,7 @@ theorem SlotDone.all {d : DataMem} (h : SlotDone x (x.last + 1) d) : SlotDone x 
 /-- **The latch**: after the last round, to the frees; else the next round. -/
 theorem c452_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c452 x.tag) (P617 x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k x.m0 48 x.Out (Hs x) (c618 x.tag) (P618 x) g' st' (rtRel x.σ0.own)) ∨
         ∃ g', At2 k x.m0 48 x.Out (Hs x) (c460 x.tag) (P460 x) g' st' (rtRel x.σ0.own) ∧
           rnd g' = rnd g + 1) st := by

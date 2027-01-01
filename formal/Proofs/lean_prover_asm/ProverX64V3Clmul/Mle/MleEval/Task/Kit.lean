@@ -247,7 +247,7 @@ theorem alloc_at_frame (hp : Placed code k) (hst : StackOk m0 160) {i j : Nat} {
     (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩])
     (hl : l ∈ allocFailureEntries) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hrsp : reg st.data .rsp = fb m0 + 8#64) (hk : Mapped st.data.dmem (fb m0) 168) {R : MachineState → Prop}
-    (hR : ∀ st, AtAllocFailure st → R st) : Eventually (Host.step) R st := by
+    (hR : ∀ st, AtAllocFailure st → R st) : Eventually (step1 Host.exe) R st := by
   have hfnw := ProverX64V3Clmul.Calib.frame_noWrap hst
   refine PackedEq.entry_of_walk hp hw hpc ?_ ?_ fun st h ↦ hR st ⟨l, hl, h⟩ <;>
     rw [hrsp, BitVec.add_sub_cancel]

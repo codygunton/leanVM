@@ -35,7 +35,7 @@ theorem Ctx.step (hR : ReserveSpec rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Pl
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) (node j) (fact rt σ0 proof O h m0 j) g st
       (rtRel (RtR σ0 h))) :
-    Eventually (Host.step) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ j' g',
+    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ j' g',
       At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) (node j') (fact rt σ0 proof O h m0 j') g' st'
         (rtRel (RtR σ0 h)) ∧
         μ O h j' g' st'.data < μ O h j g st.data) st := by
@@ -72,7 +72,7 @@ theorem Ctx.step (hR : ReserveSpec rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Pl
 
 /-- **The function from its entry.** -/
 theorem Ctx.run (hR : ReserveSpec rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) :
-    Eventually (Host.step) (Done rt S σ0 proof O h m0) ⟨m0, Host.addrOf k⟩ :=
+    Eventually (step1 Host.exe) (Done rt S σ0 proof O h m0) ⟨m0, Host.addrOf k⟩ :=
   (hc.fromEntry hp).bind fun _ ⟨_, hA⟩ =>
     Cfg.spec2 node (fun _ => Hp S σ0 h m0) (fact rt σ0 proof O h m0) (μ O h)
       (hc.step hR hF hp) (j := 0) hA

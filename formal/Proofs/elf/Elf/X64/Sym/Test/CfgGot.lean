@@ -216,7 +216,7 @@ theorem entry_call (hp : Placed code k)
     (hgot : GotAt m0 80 [] [callee]) (hstack : StackOk m0 80)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (Out m0) NoH entry (Pe m0) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 16 (Out m0) NoH post (Pc' sq m0) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 16 (Out m0) NoH post (Pc' sq m0) g' st') st := by
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wEntry ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   intro st1 ⟨hm, hc, hpc⟩
@@ -255,13 +255,13 @@ theorem entry_call (hp : Placed code k)
 /-- **The call, the callee may stop**: from the entry, through the GOT slot, the callee's contract
 reaches the cut after the call or `Stp`. -/
 theorem entry_callS {Stp : MachineState → Prop} (hp : Placed code k)
-    (hspec : ∀ m, True → Eventually (Host.step) (fun st ↦
+    (hspec : ∀ m, True → Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ KPost sq m st.data) ∨ Stp st)
       ⟨m, Kraken.Labels.label! callee⟩)
     (hgot : GotAt m0 80 [] [callee]) (hstack : StackOk m0 80)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (Out m0) NoH entry (Pe m0) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => (∃ g', At2 k m0 16 (Out m0) NoH post (Pc' sq m0) g' st') ∨ Stp st') st := by
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wEntry ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
@@ -333,7 +333,7 @@ theorem dirty_inrange {g : Nat → BitVec 64} {st : MachineState}
 /-- **After the call**: the exit, the low byte of RAX the test of the callee's result. -/
 theorem post_exit (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (Out m0) NoH post (Pc' sq m0) g st) :
-    Eventually (Host.step) (Done sq m0) st := by
+    Eventually (step1 Host.exe) (Done sq m0) st := by
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPost ⟨trivial, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   intro st' ⟨hm, hc, hpc⟩
@@ -354,7 +354,7 @@ theorem post_exit (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineStat
 theorem wrapper_bool_spec (hp : Placed code k)
     (hspec : Spec (Kraken.Labels.label! callee) (fun _ => True) (KPost sq))
     (hgot : GotAt m0 80 [] [callee]) (hstack : StackOk m0 80) :
-    Eventually (Host.step) (Done sq m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (Done sq m0) ⟨m0, Host.addrOf k⟩ := by
   have hwf := wf_entry (k := k) hgot hstack
   have hP : Pe m0 (entryG m0 16 (gotLabs [callee])) m0 :=
     ⟨by rw [entryG_low (by decide)]; exact fixedG_reg m0 16 .rdi, (entry_ghosts m0).2⟩
@@ -376,7 +376,7 @@ wrapper returns as before or the machine reaches a stop entry. -/
 theorem wrapper_bool_stop_spec (hp : Placed code k)
     (hspec : ProverAsm.Runtime.SpecOrStop (Kraken.Labels.label! callee) (fun _ => True) (KPost sq))
     (hgot : GotAt m0 80 [] [callee]) (hstack : StackOk m0 80) :
-    Eventually (Host.step) (fun st => Done sq m0 st ∨ ProverAsm.Runtime.AtStop st)
+    Eventually (step1 Host.exe) (fun st => Done sq m0 st ∨ ProverAsm.Runtime.AtStop st)
       ⟨m0, Host.addrOf k⟩ := by
   have hwf := wf_entry (k := k) hgot hstack
   have hP : Pe m0 (entryG m0 16 (gotLabs [callee])) m0 :=

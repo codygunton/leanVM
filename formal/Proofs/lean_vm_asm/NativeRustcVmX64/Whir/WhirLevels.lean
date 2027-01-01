@@ -45,7 +45,7 @@ theorem whirLevels_spec (hp : Placed code k0)
   let I : Nat → MachineState → Prop := fun n st ↦ ∃ kk s' w, n = levels.length - kk ∧
     st.pc = Host.addrOf (k0 + NativeRustcVmX64.Vm.WhirLevels.b1Offset) ∧ Head a s levels b claim m0 kk s' w st.data
   have hloop : ∀ {n : Nat} {st : MachineState}, I n st →
-      Eventually (Host.step) (Goal a s levels b claim m0) st := by
+      Eventually (step1 Host.exe) (Goal a s levels b claim m0) st := by
     refine Sym.loop I fun n st ⟨kk, s', w, hn, hpc, hh⟩ ↦ ?_
     refine Eventually.bind (fold_step hp hfr c hpc hh) fun st1 h1 ↦ ?_
     rcases h1 with h1 | ⟨hpc1, s1, w1, rs1, hm1⟩

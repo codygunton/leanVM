@@ -187,7 +187,7 @@ theorem Pub.view [Kraken.Labels] (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 2 ≤ X
 opens the dispatch. -/
 theorem pool_lock (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 2 ≤ X.T) {σ1 : RtState}
     {st : MachineState} (hA : AtGo 68 k rt X σ1 st) :
-    Eventually (Host.step) (AtOpen k rt X σ1) st := by
+    Eventually (step1 Host.exe) (AtOpen k rt X σ1) st := by
   obtain ⟨hfb, h1, h2, hFmap, hFnw⟩ := h.geo hS
   set d := st.data.dmem with hd
   have hpm : ∀ q, PoolMem X.pool X.wp X.T X.m0.dmem q → d.get? q = X.m0.dmem.get? q :=

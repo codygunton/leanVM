@@ -86,7 +86,7 @@ private theorem leaf_keeps (he : Entry c) {A : Cut2} {more : List (Nat × Nat)} 
 /-- **From 1216 to the call of `walk::<Mem>`**, the flag clear (`h175`); and the state at 1241 with the walk's leaf from it to the call. -/
 theorem to_walk (hp : Placed code k) (he : Entry c) (h175 : g 175 = 0#64) (hM : HeldM c bl M)
     (hA : AtD k c D c1216 (PMem c g0 bl M u h pt pg n used cells) g st) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = Kraken.label! ExecuteMem.entryLabel ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Kraken.label! ExecuteMem.entryLabel ∧
       retOf st'.data = Host.addrOf (k + 1250)) ∧ SegIn c st.data st'.data ∧
       (reg st'.data .r9 = c.fr.base + 88#64 ∧ WordAt st'.data.dmem (c.fr.base + 88#64) 4 0) ∧
       ∃ (st1 : MachineState) (g1 : Nat → BitVec 64), (∀ j, g1 j = g j) ∧
@@ -99,7 +99,7 @@ theorem to_walk (hp : Placed code k) (he : Entry c) (h175 : g 175 = 0#64) (hM : 
   have next : ∀ {S : SState} {st1 : MachineState}, Match (c1216.envAt k g st.data) S st1.data →
       st1.pc = Host.addrOf (k + 1241) →
       (edgeOk2 [] c1216 c1241 12 S (lim0 ++ []) = true ∧ writesWithin S (limF ++ []) = true) →
-      writesWithin S [(0, 0, 8), (0, 88, 92)] = true → Eventually (Host.step) (fun st' ↦
+      writesWithin S [(0, 0, 8), (0, 88, 92)] = true → Eventually (step1 Host.exe) (fun st' ↦
         (st'.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf st'.data = Host.addrOf (k + 1250)) ∧
           SegIn c st.data st'.data ∧
           (reg st'.data .r9 = c.fr.base + 88#64 ∧ WordAt st'.data.dmem (c.fr.base + 88#64) 4 0) ∧

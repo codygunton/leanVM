@@ -107,7 +107,7 @@ tables' blocks nor the parts' (`set_linesOff`), and what the next table's entry 
 theorem AtSOpen.next {KT : Nat} (hdr : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure03.code KT)
     (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtSOpen K0 rt S C m o) :
-    Eventually (Host.step) (fun stD ↦ ∃ (σF : RtState) (l2 : Nat → BitVec 64 × Nat),
+    Eventually (step1 Host.exe) (fun stD ↦ ∃ (σF : RtState) (l2 : Nat → BitVec 64 × Nat),
       NextAt .set .deref (K0 + b391Offset) rt S C m σF l2 stD) o := by
   obtain ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, w, hev⟩ :=
     AtSOpen.dropped (Sw := Sw) hdr h hfree hcode hpT h56 hbud ho

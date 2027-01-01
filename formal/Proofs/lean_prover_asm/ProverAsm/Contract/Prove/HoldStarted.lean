@@ -75,15 +75,15 @@ def FinalK [Host] {Trace Block : Type} (C : Callees (EntryTypes Trace Block)) (b
 /-- **`start`'s contract at the call that the run from `b` makes**, with the stops `S`: it returns as `StartSpecK` says, or it is in `S`. Nothing is asked of another call. -/
 def StartEnds [Host] (S : MachineState → Prop) (PR : ProgramRepr) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (x : Input) (R : BitVec 64 → Prop) : Prop :=
   ∀ m, AtStart b m → StartPreK b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x R b.buf b.cap m →
-    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       StartPostK PR b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x m st.data) ∨ S st) ⟨m, Kraken.label! startLabel⟩
 
 /-- **`start`'s contract at that call, with what follows its return**: if from each state in which it can return the run comes to `Q`, then from its entry too. A set `Q` that is made from one given
 execution can say what this execution met inside the call; `StartEnds` forgets it at the return. -/
 def StartCont [Host] (Q : MachineState → Prop) (PR : ProgramRepr) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (x : Input) (R : BitVec 64 → Prop) : Prop :=
   ∀ m, AtStart b m → StartPreK b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x R b.buf b.cap m →
-    (∀ r, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → StartPostK PR b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x m r.data → Eventually (Host.step) Q r) →
-    Eventually (Host.step) Q ⟨m, Kraken.label! startLabel⟩
+    (∀ r, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → StartPostK PR b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x m r.data → Eventually (step1 Host.exe) Q r) →
+    Eventually (step1 Host.exe) Q ⟨m, Kraken.label! startLabel⟩
 
 /-- What the cut after `start`'s call says: the output's two words are `0`, and `start`'s post-state since the call
 `m1`. -/
@@ -295,7 +295,7 @@ theorem to_start {PR : ProgramRepr} (he : EntryHyp b x R)
     (hpath : addrOf hrkPathError ≠ 0) (hh : HoleUnmapped b.m0.dmem) (hrnd : RandomStatics b.m0.dmem)
     (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8))
     (hout : ∀ q, InRegions (gPowBlocks b.m0.dmem) q → ¬ InRange b.outp 32 q) :
-    Eventually (Host.step) (fun st ↦ ∃ m, st = ⟨m, Kraken.label! startLabel⟩ ∧ AtStart b m ∧ StartPreK b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x R b.buf b.cap m ∧
+    Eventually (step1 Host.exe) (fun st ↦ ∃ m, st = ⟨m, Kraken.label! startLabel⟩ ∧ AtStart b m ∧ StartPreK b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x R b.buf b.cap m ∧
       ∀ r, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → StartPostK PR b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x m r.data → ∃ g m1, AtStart b m1 ∧ KeptRel (rtRel b.σ₀.own) b.m0.dmem m1.dmem ∧
       At2 b.k b.m0 frameSize (outK b tb) NoH started (QLeaves PR b tb x m1) g r (rtRel b.σ₀.own)) ⟨b.m0, Host.addrOf b.k⟩ := by
   have he' := he.toEntryBase
@@ -450,8 +450,8 @@ theorem entry_started_cont {Q : MachineState → Prop} {PR : ProgramRepr} (he : 
     (hout : ∀ q, InRegions (gPowBlocks b.m0.dmem) q → ¬ InRange b.outp 32 q)
     -- what follows `start`'s return
     (hk : ∀ st, (∃ g m1, AtStart b m1 ∧ KeptRel (rtRel b.σ₀.own) b.m0.dmem m1.dmem ∧
-      At2 b.k b.m0 frameSize (outK b tb) NoH started (QLeaves PR b tb x m1) g st (rtRel b.σ₀.own)) → Eventually (Host.step) Q st) :
-    Eventually (Host.step) Q ⟨b.m0, Host.addrOf b.k⟩ :=
+      At2 b.k b.m0 frameSize (outK b tb) NoH started (QLeaves PR b tb x m1) g st (rtRel b.σ₀.own)) → Eventually (step1 Host.exe) Q st) :
+    Eventually (step1 Host.exe) Q ⟨b.m0, Host.addrOf b.k⟩ :=
   (to_start he himg hp hpath hh hrnd hstk hout).bind fun _ ⟨m, e, hat, hpre, h⟩ ↦ e ▸ hstart m hat hpre fun r h1 h2 h3 ↦ hk r (h r h1 h2 h3)
 
 /-- **From the entry to `start`'s return**: the cut after the call, with what `start` left since the call's state `m1`
@@ -464,7 +464,7 @@ theorem entry_started {S : MachineState → Prop} {PR : ProgramRepr} (he : Entry
     (hpath : addrOf hrkPathError ≠ 0) (hh : HoleUnmapped b.m0.dmem) (hrnd : RandomStatics b.m0.dmem)
     (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8))
     (hout : ∀ q, InRegions (gPowBlocks b.m0.dmem) q → ¬ InRange b.outp 32 q) :
-    Eventually (Host.step) (fun st ↦ (∃ g m1, AtStart b m1 ∧ KeptRel (rtRel b.σ₀.own) b.m0.dmem m1.dmem ∧
+    Eventually (step1 Host.exe) (fun st ↦ (∃ g m1, AtStart b m1 ∧ KeptRel (rtRel b.σ₀.own) b.m0.dmem m1.dmem ∧
       At2 b.k b.m0 frameSize (outK b tb) NoH started (QLeaves PR b tb x m1) g st (rtRel b.σ₀.own)) ∨
         S st) ⟨b.m0, Host.addrOf b.k⟩ := by
   refine entry_started_cont he himg hp (fun m hat hpre hk ↦ (hstart m hat hpre).bind fun r h ↦ ?_) hpath hh hrnd hstk hout fun _ h ↦ .done _ (.inl h)
@@ -1134,7 +1134,7 @@ theorem started_to_call {Trace Block : Type} {PR : ProgramRepr} {C : Callees (En
       ∀ σ2 m2, StartPost PR x b.outp b.res σ2 m2 σ' d → StartPost PR' x b.outp b.res σ2 m2 σ' d)
     (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8)) (hfree : FreeSpec b.rt b.S)
     {st : MachineState} (hst : StartReturned PR b tb x st) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
       ∃ PR' σ program bl, G PR' σ.live ∧ StartProgram x program ∧ CpuProvePreGot PR' b.rt b.S σ x program bl x.rho st.data ∧
         SharedCall PR' tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧
         ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧ OffFrame b σ.live ∧
@@ -1188,7 +1188,7 @@ theorem prove_to_cpu_call {S : MachineState → Prop} {Trace Block : Type} {PR :
     (hsw : ∀ σ1 m1 σ' d, StartPost PR x b.outp b.res σ1 m1 σ' d → LiveApart σ' d → ∃ PR', ProgramDropSpec PR' b.rt b.S ∧ G PR' σ'.live ∧
       ∀ σ2 m2, StartPost PR x b.outp b.res σ2 m2 σ' d → StartPost PR' x b.outp b.res σ2 m2 σ' d)
     (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8)) (hfree : FreeSpec b.rt b.S) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
       ∃ PR' σ program bl, G PR' σ.live ∧ StartProgram x program ∧ CpuProvePreGot PR' b.rt b.S σ x program bl x.rho st.data ∧
         SharedCall PR' tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧
         ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧ OffFrame b σ.live ∧
@@ -1218,7 +1218,7 @@ theorem prove_to_cpu_prove_blocks {S : MachineState → Prop} {Trace Block : Typ
     (hsw : ∀ σ1 m1 σ' d, StartPost PR x b.outp b.res σ1 m1 σ' d → LiveApart σ' d → ∃ PR', ProgramDropSpec PR' b.rt b.S ∧ G PR' σ'.live ∧
       ∀ σ2 m2, StartPost PR x b.outp b.res σ2 m2 σ' d → StartPost PR' x b.outp b.res σ2 m2 σ' d)
     (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8)) (hfree : FreeSpec b.rt b.S) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
       ∃ PR' σ program bl, G PR' σ.live ∧ StartProgram x program ∧ CpuProvePreGot PR' b.rt b.S σ x program bl x.rho st.data ∧
         SharedCall PR' tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧
         ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧ OffFrame b σ.live ∧
@@ -1245,7 +1245,7 @@ theorem prove_to_cpu_prove_in {S : MachineState → Prop} {Trace Block : Type} {
     (hsw : ∀ σ1 m1 σ' d, StartPost PR x b.outp b.res σ1 m1 σ' d → LiveApart σ' d → ∃ PR', ProgramDropSpec PR' b.rt b.S ∧ G PR' σ'.live ∧
       ∀ σ2 m2, StartPost PR x b.outp b.res σ2 m2 σ' d → StartPost PR' x b.outp b.res σ2 m2 σ' d)
     (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8)) (hfree : FreeSpec b.rt b.S) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
       ∃ PR' σ program bl, G PR' σ.live ∧ StartProgram x program ∧ CpuProvePreGot PR' b.rt b.S σ x program bl x.rho st.data ∧
         SharedCall PR' tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧
         ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧ OffFrame b σ.live ∧
@@ -1269,7 +1269,7 @@ theorem prove_to_cpu_prove_kept {S : MachineState → Prop} {Trace Block : Type}
     (hkeys : ∀ p, M p → ¬ InRange (keysCell tb) 24 p) (hRm : ∀ p, R p → (b.m0.dmem.get? p).isSome)
     (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8)) (hfree : FreeSpec b.rt b.S)
     (hdrop : ProgramDropSpec PR b.rt b.S) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
       ∃ σ program bl, StartProgram x program ∧ CpuProvePreGot PR b.rt b.S σ x program bl x.rho st.data ∧
         SharedCall PR tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧
         ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧ OffFrame b σ.live ∧
@@ -1302,7 +1302,7 @@ theorem prove_to_cpu_prove_k {Trace Block : Type} {PR : ProgramRepr} {C : Callee
     (hkeys : ∀ p, M p → ¬ InRange (keysCell tb) 24 p) (hRm : ∀ p, R p → (b.m0.dmem.get? p).isSome)
     (hstk : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8)) (hfree : FreeSpec b.rt b.S)
     (hdrop : ProgramDropSpec PR b.rt b.S) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! cpuProveLabel ∧
       ∃ σ program bl, StartProgram x program ∧ CpuProvePreGot PR b.rt b.S σ x program bl x.rho st.data ∧
         SharedCall PR tb cell off b.σ₀ b.m0 (sharedMem tb (withTables M st.data.dmem) t) b.S σ program bl st.data ∧
         ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧ OffFrame b σ.live ∧

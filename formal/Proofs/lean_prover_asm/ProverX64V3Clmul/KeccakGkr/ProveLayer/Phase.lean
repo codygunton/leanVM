@@ -129,7 +129,7 @@ theorem tail_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
     (h208 : WordAt st.data.dmem (c.base + BitVec.ofNat 64 208) 8 p.toNat)
     (h12 : reg st.data .r12 = BitVec.ofNat 64 T) (h13 : reg st.data .r13 = p)
     (W : TailWords c X G gcap s bin σ st.data.dmem) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2952) ∧ ∃ Z σ',
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2952) ∧ ∃ Z σ',
       TailOut c X G gcap (mBlocks pl 0 T ++ [(p, 128 * T)]) s (mTotal pl tv 0 T fun _ _ ↦ 0#64) bin σ st.data Z σ' st'.data)) st := by
   have hSi : Sp + 8 ≤ c.S := by omega
   have hgc := W.gcap0

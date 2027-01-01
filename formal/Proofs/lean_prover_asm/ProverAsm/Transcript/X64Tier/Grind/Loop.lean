@@ -80,19 +80,19 @@ the return (`kRet`, with every batch missing); else `first_nonce` on the window'
 batch (`kC`). -/
 theorem join_spec (hp : Placed code k) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0)) {R : MachineState → Prop}
-    (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c (n + 1)) g st (rtRel c.R0) → Eventually (Host.step) R st)
+    (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c (n + 1)) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st)
     (kRet : (∀ b < 512 * 1024, batchHits (tmplOf c.sponge) (posOf c.sponge)
         (grindMask Whir.queryGrindingBits) b = false) →
       ∀ st', Leaf.Holds (joinW.envAt k g st.data) k
         ⟨[(.cmp .eq .W64 (.bin .sub .W64 (.var 32) (.lit 1)) (.lit 0), true),
           (.cmp .eq .W64 (.load 0 88 8) (.lit 18446744073709551615), true)], wJoinW.S0,
-          .ret (.var 16)⟩ st' → Eventually (Host.step) R st')
+          .ret (.var 16)⟩ st' → Eventually (step1 Host.exe) R st')
     (kC : ∀ i, (List.range 512).find? (winPred c n) = some i →
       ∀ st', Leaf.Holds (joinW.envAt k g st.data) k
         ⟨[(.cmp .eq .W64 (.load 0 88 8) (.lit 18446744073709551615), false)], wJoinW.S2,
           .call "_RNvNtCs98BHyqgxN8V_20keccak256_x86v3clmul5lanes11first_nonce" 275⟩ st' →
-        Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hP, hbest⟩ := hA.p
   have hP' := hP
   obtain ⟨hfs, hdf, htm, hpos, h34, hn, h32, h33, hno, -⟩ := hP'
@@ -220,7 +220,7 @@ theorem join_call (hFN : FirstNonceSpec) {n : Nat} {g : Nat → BitVec 64} {st :
     (hl : Leaf.Holds (joinW.envAt k g st.data) k
       ⟨[(.cmp .eq .W64 (.load 0 88 8) (.lit 18446744073709551615), false)], wJoinW.S2,
         .call "_RNvNtCs98BHyqgxN8V_20keccak256_x86v3clmul5lanes11first_nonce" 275⟩ st1) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st2 => ∃ g' x, At2 k c.m0 672 (Out c) NoH afterBatch (Pb c n i x) g' st2 (rtRel c.R0)) st1 := by
   obtain ⟨hm, -, hpc⟩ := hl
   obtain ⟨hP, hbest⟩ := hA.p
@@ -285,20 +285,20 @@ theorem join_call (hFN : FirstNonceSpec) {n : Nat} {g : Nat → BitVec 64} {st :
 loop (`kJ`, `join_spec`). -/
 theorem loop_spec (hp : Placed code k) (hFN : FirstNonceSpec) {R : MachineState → Prop}
     (kD : ∀ n g st, At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st (rtRel c.R0) →
-      (∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0) → Eventually (Host.step) R st) →
-      Eventually (Host.step) R st)
+      (∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st) →
+      Eventually (step1 Host.exe) R st)
     (kJ : ∀ n g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0) →
-      (∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c (n + 1)) g st (rtRel c.R0) → Eventually (Host.step) R st) →
-      Eventually (Host.step) R st) :
-    ∀ n g st, At2 k c.m0 672 (Out c) NoH win (Pw c n) g st (rtRel c.R0) → Eventually (Host.step) R st := by
+      (∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c (n + 1)) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st) →
+      Eventually (step1 Host.exe) R st) :
+    ∀ n g st, At2 k c.m0 672 (Out c) NoH win (Pw c n) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st := by
   suffices h : ∀ m n g st, 1024 - n = m → At2 k c.m0 672 (Out c) NoH win (Pw c n) g st (rtRel c.R0) →
-      Eventually (Host.step) R st from fun n g st => h _ n g st rfl
+      Eventually (step1 Host.exe) R st from fun n g st => h _ n g st rfl
   intro m
   induction m using Nat.strong_induction_on with
   | _ m IH =>
   intro n g st hm hA
   have hn := hA.p.1.2.2.2.2.2.1
-  have kN : ∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0) → Eventually (Host.step) R st :=
+  have kN : ∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st :=
     fun g st hJ => kJ n g st hJ fun g' st' hW => IH _ (by have := hW.p.1.2.2.2.2.2.1; omega) _ g' st' rfl hW
   exact win_spec he hp hA (fun g st hS => scan_window he hp hFN kN hS) fun g st hD => kD n g st hD kN
 

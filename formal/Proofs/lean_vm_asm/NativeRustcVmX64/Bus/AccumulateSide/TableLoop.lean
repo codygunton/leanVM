@@ -26,7 +26,7 @@ theorem tableLoop (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hpw : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PaddingWeight.entryLabel) PaddingWeightPre PaddingWeightPost)
     (hev : ∀ f, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
     {j : Nat} (hj : j < bl.length) {m : MachineData} (hst : TableAt h j m) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k+b26Offset) ∧ TableDone h st.data)
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k+b26Offset) ∧ TableDone h st.data)
       ⟨m, Host.addrOf (k+b13Offset)⟩ := by
   refine turnA hp h hee hj hst fun m1 h1 hx1 hG1 ↦ ?_
   refine turnB hp h hbf hj h1 hx1 hG1 fun m2 h2 hx2 hfb2 hG2 ↦ ?_

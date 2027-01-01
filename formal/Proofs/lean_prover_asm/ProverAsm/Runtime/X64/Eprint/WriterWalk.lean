@@ -292,8 +292,8 @@ theorem WriterBase.walk [Host] {rt : Runtime} {S B : Nat} {fl : List (Nat × Nat
     {R : MachineState → Prop}
     (cont : ∀ lf ∈ lv, ∀ st', lf.Holds (envS B m0 ws rs st.data vs (Host.addrOf (k + j)).toBitVec) k st' →
       SameOutside st.data.dmem st'.data.dmem (StepW B fl ws wl m0) →
-      (OsStep st.data.dmem st'.data.dmem → Run rt σ σ (StepW B fl ws wl m0) st.data st'.data) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      (OsStep st.data.dmem st'.data.dmem → Run rt σ σ (StepW B fl ws wl m0) st.data st'.data) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   subst hszs
   have hwf := H.envS_wf hB h hws hrs (vs := vs) (ret := (Host.addrOf (k + j)).toBitVec)
   have hl : (((ws ++ rs).map (·.2)).length - ws.length) = rs.length := by

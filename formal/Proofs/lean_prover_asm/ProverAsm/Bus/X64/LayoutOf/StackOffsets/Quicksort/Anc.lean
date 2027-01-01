@@ -86,7 +86,7 @@ theorem an_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
     {ℓ pp : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) an (Pq rt σ S m0 an (PAN L ℓ m0 sizes xs A cur B e c pp))
       g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ a g, At2 k m0 128 (Out σ S m0) (Hv m0) an1
         (Pq rt σ S m0 an1 (PAN1 L ℓ m0 sizes xs A cur B e c sp pp a)) g st (rtRel σ.own)) ∨ Stp st) st := by
   obtain ⟨-, -, hreg, -, ⟨hlf, hℓ0, hpv, e28, e24, h0⟩⟩ := hA.p
@@ -183,7 +183,7 @@ theorem an1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S
     {ℓ pp a : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) an1
       (Pq rt σ S m0 an1 (PAN1 L ℓ m0 sizes xs A cur B e c sp pp a)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) eq0
         (Pq rt σ S m0 eq0 (PEQ0 L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) ∨
       (∃ t g, At2 k m0 128 (Out σ S m0) (Hv m0) a0

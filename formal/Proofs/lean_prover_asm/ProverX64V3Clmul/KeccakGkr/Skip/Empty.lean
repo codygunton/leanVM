@@ -81,7 +81,7 @@ theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mal
     (hsl : ∀ p, InRange slot 32 p → ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p)
     (hslG : GotApart slot 32) (hstop : WordAt st.data.dmem (F + 248#64) 8 stop)
     (hdf : st.data.df = false) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ 1600 ≤ n ∧ ∃ (σ' : RtState) (pl : Place),
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ 1600 ≤ n ∧ ∃ (σ' : RtState) (pl : Place),
       st'.pc = (if (reg st.data .r14).toNat < stop then Host.addrOf (k + b43Offset)
         else Host.addrOf (k + b135Offset)) ∧
       rspOf st'.data = F ∧ reg st'.data .rdi = reg st.data .r14 ∧

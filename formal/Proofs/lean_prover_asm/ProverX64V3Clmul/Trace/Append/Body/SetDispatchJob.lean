@@ -129,7 +129,7 @@ theorem AtSOpen.dispatch {KT : Nat} (hdr : ClaimDrains rt Sd C.cell C.off) (h : 
     ∃ (σT : RtState) (d0 : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat)
       (st : MachineState) (σ : RtState) (hc : VecHdr) (cp : Nat → BitVec 64) (dp : BitVec 64) (dJ : DataMem),
       SOpened K0 rt S Sd C m σT d0 m0 σL hv l st σ hc cp dp dJ o.data ∧
-      Eventually (Host.step) (fun s ↦ XVals C.p s.data.dmem ∧
+      Eventually (step1 Host.exe) (fun s ↦ XVals C.p s.data.dmem ∧
         ∃ σ2 l2, SDispatched K0 rt Sd C hv l σ cp dp o.data s σ2 l2) o := by
   obtain ⟨σT, d0, m0, σL, hv, l, σ, st, mL, hE, hs, wf, hd, hrspL, hdfL, hpc, h2, x⟩ := ho
   have hT : 2 ≤ C.T := hs.2.2.1

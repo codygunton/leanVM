@@ -111,7 +111,7 @@ theorem update_out_seed {m m' : MachineData} (h0 : Run.RegIs m .rdi (r.off 1560)
 theorem stage3 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {m : MachineData} (hF : r.Frame m) (hR : r.LeafR x E m)
     (hH : Keccak.HasherHolds (bytesOf m.dmem (r.off 1560) 344) []) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b45Offset) ∧ r.Frame st.data ∧
         r.LeafR x E st.data ∧
         Keccak.HasherHolds (bytesOf st.data.dmem (r.off 1560) 344) r.seed)

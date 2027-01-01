@@ -68,7 +68,7 @@ theorem table_step (e : TailEnv Stp rt S Sc σ0 m0 k) (C : CalD Stp rt Sc) (hrow
     (htau : Taus rows g0) (ht : t < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (c442 t) (fun _ ↦ tblB q hP hQ hC hR ++ bl)
       (TblP rows lb lm q t t g0 hP hQ hC hR) g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ hP' hQ' hC' hR' g', AtO (lz rt S σ0 m0) k 9 [1] (endC t)
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ hP' hQ' hC' hR' g', AtO (lz rt S σ0 m0) k 9 [1] (endC t)
       (fun _ ↦ tblB q hP' hQ' hC' hR' ++ bl) (TblP rows lb lm q (t + 1) (t + 1) g0 hP' hQ' hC' hR') g' st1) ∨ Stp st1)
         st := by
   refine Eventually.bind (step442 e hrows C.ext htau ht hA) fun st1 h1 ↦ ?_
@@ -113,7 +113,7 @@ theorem tables_loop (e : TailEnv Stp rt S Sc σ0 m0 k) (C : CalD Stp rt Sc) (hro
         t + x = 5 →
       AtO (lz rt S σ0 m0) k (nbT []) [1] (c442 t) (fun _ ↦ tblB q hP hQ hC hR ++ bl)
         (TblP rows lb lm q t t g0 hP hQ hC hR) g st →
-      Eventually (Host.step) (fun st1 ↦ (∃ hP' hQ' hC' hR' g', AtO (lz rt S σ0 m0) k 9 [1] s573
+      Eventually (step1 Host.exe) (fun st1 ↦ (∃ hP' hQ' hC' hR' g', AtO (lz rt S σ0 m0) k 9 [1] s573
         (fun _ ↦ tblB q hP' hQ' hC' hR' ++ bl) (TblP rows lb lm q 6 6 g0 hP' hQ' hC' hR') g' st1) ∨ Stp st1) st := by
   intro x
   induction x with
@@ -133,7 +133,7 @@ theorem tables_loop (e : TailEnv Stp rt S Sc σ0 m0 k) (C : CalD Stp rt Sc) (hro
 theorem step573 (e : TailEnv Stp rt S Sc σ0 m0 k) (C : CalD Stp rt Sc)
     (hA : AtO (lz rt S σ0 m0) k 9 [1] s573 (fun _ ↦ tblB q hP hQ hC hR ++ bl) (TblP rows lb lm q 6 6 g0 hP hQ hC hR) g
       st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k 9 [1] c584 (fun _ ↦ hP ++ hQ ++ hC ++ bl)
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k 9 [1] c584 (fun _ ↦ hP ++ hQ ++ hC ++ bl)
       (EndP rows lb lm g0 hP hQ hC) g' st1) ∨ Stp st1) st := by
   have hF := hA.facts
   obtain rfl : hR = [] := by
@@ -191,7 +191,7 @@ theorem step573 (e : TailEnv Stp rt S Sc σ0 m0 k) (C : CalD Stp rt Sc)
 theorem step416 (e : TailEnv Stp rt S Sc σ0 m0 k) {hp B : List Blk}
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] c416 (fun _ ↦ [(q, 288)] ++ hp ++ bxF g0)
       (PrsP (FwK rows lb lm g0) hp B q) g st) :
-    Eventually (Host.step) (fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (c442 0)
+    Eventually (step1 Host.exe) (fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (c442 0)
       (fun _ ↦ tblB q (hbP g0 ++ [(g0 44, 160)]) (hbQ g0 ++ [(g0 47, 160)]) [] hp ++ [(g0 42, 48)])
       (TblP rows lb lm q 0 0 g0 (hbP g0 ++ [(g0 44, 160)]) (hbQ g0 ++ [(g0 47, 160)]) [] hp) g' st1) st := by
   obtain ⟨-, σh, Hh⟩ := hA.p
@@ -252,7 +252,7 @@ theorem tables_run (e : TailEnv Stp rt S Sc σ0 m0 k) (C : CalD Stp rt Sc) (hrow
     (htau : Taus rows g0) {hp B : List Blk}
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] c416 (fun _ ↦ [(q, 288)] ++ hp ++ bxF g0)
       (PrsP (FwK rows lb lm g0) hp B q) g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ hP hQ hC g', AtO (lz rt S σ0 m0) k 9 [1] c584
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ hP hQ hC g', AtO (lz rt S σ0 m0) k 9 [1] c584
       (fun _ ↦ hP ++ hQ ++ hC ++ [(g0 42, 48)]) (EndP rows lb lm g0 hP hQ hC) g' st1) ∨ Stp st1) st := by
   refine Eventually.bind (step416 e hA) fun st1 ⟨g1, h1⟩ ↦ ?_
   refine Eventually.bind (tables_loop e C hrows htau 5 0 _ _ _ _ g1 st1 rfl h1) fun st2 h2 ↦ ?_

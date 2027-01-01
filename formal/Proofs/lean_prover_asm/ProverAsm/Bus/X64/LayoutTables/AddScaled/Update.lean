@@ -49,7 +49,7 @@ omit [TakesAlloc Stp] in
 /-- **The product added in**: the next entry `o1`, or the return. -/
 theorem v2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) v2 (PV2 rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Done Stp rt S σ0 f g tf m0 st' ∨ ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 f g tf m0 st' ∨ ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) o1 (PO1 rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ .o1 g'' < μ .v2 g') st := by
   have hS' : 368 ≤ S := by unfold addScaledStack at hS; omega

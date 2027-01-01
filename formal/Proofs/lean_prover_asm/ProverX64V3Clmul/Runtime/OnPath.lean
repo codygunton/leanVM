@@ -37,12 +37,12 @@ def OnPath [Host] : MachineState → List MachineState → MachineState → Prop
 /-- **From the end of each path from `b` through `C` and `a` each run comes to a state to which the path can be continued, with `P`**, a fact of the list of its named states that stays when more of them are named. -/
 def Can [Host] (b : MachineState) (C : List MachineState) (a : MachineState) (P : List MachineState → Prop) : Prop :=
   ∀ l st, OnPath b l st → C ++ [a] <+ b :: l →
-    Eventually (Host.step) (fun st' ↦ ∃ l', OnPath b l' st' ∧ b :: l <+ b :: l' ∧ ∀ L, b :: l' <+ L → P L) st
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ l', OnPath b l' st' ∧ b :: l <+ b :: l' ∧ ∀ L, b :: l' <+ L → P L) st
 
 /-- **A run from `a` to `st` with every state of it in `l`**: each state of `l` is one step after the state before it, or the same state named again. -/
 def Steps [Host] : MachineState → List MachineState → MachineState → Prop
   | a, [], st => a = st
-  | a, q :: l, st => (a = q ∨ (∃ Q, Host.step a Q) ∧ StepTo Host.exe a q) ∧ Steps q l st
+  | a, q :: l, st => (a = q ∨ (∃ Q, step1 Host.exe a Q) ∧ StepTo Host.exe a q) ∧ Steps q l st
 
 /-- **What a chain on the path `L` says of the next state `q` that it names** after the states `D`, for the set `Stop` of the stops that may stand in its place. -/
 abbrev LegRead := List MachineState → (MachineState → Prop) → List MachineState → MachineState → Prop
@@ -125,8 +125,8 @@ theorem OnPath.steps (h : OnPath a l st) : ∃ l', Steps a l' st ∧ l <+ l' := 
     exact ⟨l1 ++ [q] ++ l2, h1.append h2, by simpa using (List.nil_sublist l1).append (h3.cons_cons q)⟩
 
 /-- **A run from `a` that has come to `c`** met `Q` on its way, or it meets `Q` from `c` on. -/
-theorem _root_.NativeRustcX64.Eventually.along (h : Eventually (Host.step) Q a) (hr : Runs Host.exe a c) :
-    (∃ q, Q q ∧ Runs Host.exe a q ∧ Runs Host.exe q c) ∨ Eventually (Host.step) Q c := by
+theorem _root_.NativeRustcX64.Eventually.along (h : Eventually (step1 Host.exe) Q a) (hr : Runs Host.exe a c) :
+    (∃ q, Q q ∧ Runs Host.exe a q ∧ Runs Host.exe q c) ∨ Eventually (step1 Host.exe) Q c := by
   induction hr with
   | refl a => exact .inr h
   | @step a a' c h1 h2 h3 h4 ih =>
@@ -152,8 +152,8 @@ theorem OnPath.snoc (h : OnPath a l st) (hr : Runs Host.exe st c) : OnPath a (l 
   | cons b l ih => exact ⟨h.1, ih h.2⟩
 
 /-- One more state after the first one. -/
-private theorem insert_head (h : OnPath a l st) (hq : Eventually (Host.step) Q a) :
-    (∃ q l', OnPath a l' st ∧ l <+ l' ∧ [q] <+ l' ∧ Q q) ∨ Eventually (Host.step) Q st := by
+private theorem insert_head (h : OnPath a l st) (hq : Eventually (step1 Host.exe) Q a) :
+    (∃ q l', OnPath a l' st ∧ l <+ l' ∧ [q] <+ l' ∧ Q q) ∨ Eventually (step1 Host.exe) Q st := by
   induction l generalizing a with
   | nil => exact (hq.along h).imp_left fun ⟨q, k1, k2, k3⟩ ↦ ⟨q, [q], ⟨k2, k3⟩, List.nil_sublist _, .refl _, k1⟩
   | cons b l ih =>
@@ -162,8 +162,8 @@ private theorem insert_head (h : OnPath a l st) (hq : Eventually (Host.step) Q a
     · exact (ih h.2 hb).imp_left fun ⟨q, l', k1, k2, k3, k4⟩ ↦ ⟨q, b :: l', ⟨h.1, k1⟩, .cons_cons _ k2, .cons _ k3, k4⟩
 
 /-- One more state after `C` and `a`. -/
-private theorem insert_after (h : OnPath b l st) (hc : C ++ [a] <+ b :: l) (hq : Eventually (Host.step) Q a) :
-    (∃ q l', OnPath b l' st ∧ b :: l <+ b :: l' ∧ C ++ [a, q] <+ b :: l' ∧ Q q) ∨ Eventually (Host.step) Q st := by
+private theorem insert_after (h : OnPath b l st) (hc : C ++ [a] <+ b :: l) (hq : Eventually (step1 Host.exe) Q a) :
+    (∃ q l', OnPath b l' st ∧ b :: l <+ b :: l' ∧ C ++ [a, q] <+ b :: l' ∧ Q q) ∨ Eventually (step1 Host.exe) Q st := by
   induction l generalizing b C with
   | nil =>
     match C, hc with
@@ -173,7 +173,7 @@ private theorem insert_after (h : OnPath b l st) (hc : C ++ [a] <+ b :: l) (hq :
     | c :: C, hc => simp at hc
   | cons d l ih =>
     have skip : ∀ {C : List MachineState}, C ++ [a] <+ d :: l → (∃ q l', OnPath b l' st ∧ b :: d :: l <+ b :: l' ∧ b :: (C ++ [a, q]) <+ b :: l' ∧ Q q) ∨
-        Eventually (Host.step) Q st := fun hc ↦
+        Eventually (step1 Host.exe) Q st := fun hc ↦
       (ih h.2 hc).imp_left fun ⟨q, l', k1, k2, k3, k4⟩ ↦ ⟨q, d :: l', ⟨h.1, k1⟩, .cons_cons _ k2, .cons_cons _ k3, k4⟩
     generalize e : C ++ [a] = D at hc
     cases hc with
@@ -200,10 +200,10 @@ theorem Can.and (h : Can b C a P) (h' : Can b C a P') : Can b C a (fun L ↦ P L
     ⟨l2, j1, k2.trans j2, fun L hL ↦ ⟨k3 L (j2.trans hL), j3 L hL⟩⟩
 
 /-- **One more state on the path**, after `a`: one with `Q`, and the path goes on from it. -/
-theorem Can.next (h : Eventually (Host.step) Q a) (k : ∀ q, Q q → Runs Host.exe b a → Runs Host.exe a q → Can b (C ++ [a]) q P) : Can b C a P := fun l st hl hc ↦ by
+theorem Can.next (h : Eventually (step1 Host.exe) Q a) (k : ∀ q, Q q → Runs Host.exe b a → Runs Host.exe a q → Can b (C ++ [a]) q P) : Can b C a P := fun l st hl hc ↦ by
   have hba := (hl.mem (hc.subset (List.mem_append_right _ (List.mem_singleton_self a)))).1
   have go : ∀ q l' st', OnPath b l' st' → b :: l <+ b :: l' → C ++ [a, q] <+ b :: l' → Q q ∧ Runs Host.exe a q →
-      Eventually (Host.step) (fun st' ↦ ∃ l', OnPath b l' st' ∧ b :: l <+ b :: l' ∧ ∀ L, b :: l' <+ L → P L) st' := fun q l' st' h1 h2 h3 h4 ↦
+      Eventually (step1 Host.exe) (fun st' ↦ ∃ l', OnPath b l' st' ∧ b :: l <+ b :: l' ∧ ∀ L, b :: l' <+ L → P L) st' := fun q l' st' h1 h2 h3 h4 ↦
     (k q h4.1 hba h4.2 l' st' h1 (by rwa [List.append_assoc])).mono fun _ ⟨l2, j1, j2, j3⟩ ↦ ⟨l2, j1, h2.trans j2, j3⟩
   rcases insert_after hl hc (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h) with ⟨q, l', h1, h2, h3, h4⟩ | hq
   · exact go q l' st h1 h2 h3 h4
@@ -212,11 +212,11 @@ theorem Can.next (h : Eventually (Host.step) Q a) (k : ∀ q, Q q → Runs Host.
     simpa using this
 
 /-- **Each run from `b` comes to a state `st` for which there is a path from `b` to `st` with `P`.** -/
-theorem Can.path (h : Can b [] b P) : Eventually (Host.step) (fun st ↦ ∃ l, OnPath b l st ∧ P (b :: l)) b :=
+theorem Can.path (h : Can b [] b P) : Eventually (step1 Host.exe) (fun st ↦ ∃ l, OnPath b l st ∧ P (b :: l)) b :=
   (h [] b (.refl b) (.refl _)).mono fun _ ⟨l, k1, _, k3⟩ ↦ ⟨l, k1, k3 _ (.refl _)⟩
 
 /-- **Each run from `b` comes to a state `st` for which there is a path from `b` to `st` with `P`**, given by all its states. It need not be the way of that run. -/
-theorem Can.steps (h : Can b [] b P) : Eventually (Host.step) (fun st ↦ ∃ l, Steps b l st ∧ P (b :: l)) b :=
+theorem Can.steps (h : Can b [] b P) : Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps b l st ∧ P (b :: l)) b :=
   (h [] b (.refl b) (.refl _)).mono fun _ ⟨_, k1, _, k3⟩ ↦ k1.steps.imp fun _ ⟨h1, h2⟩ ↦ ⟨h1, k3 _ (h2.cons_cons _)⟩
 
 end

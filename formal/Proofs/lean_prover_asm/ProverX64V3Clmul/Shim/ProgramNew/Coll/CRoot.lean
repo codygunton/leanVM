@@ -84,7 +84,7 @@ theorem rx_walk : ∀ j < 7, ∃ Sy, run code jt cuts (rx j).i (rx j).S = some [
 /-- **The descent by eight, a load in the middle**: `rx j` to `rx (j + 1)`, `j < 7`. -/
 theorem rx_mid (hr : r.Ok rt S) (hS : fsz ≤ S) {j : Nat} (hj : j < 7) {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S (rx j) (PRx rt r cj j) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', r.At S (rx (j + 1)) (PRx rt r cj (j + 1)) g' st' ∧
+    Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S (rx (j + 1)) (PRx rt r cj (j + 1)) g' st' ∧
       g' 82 = g 82) st := by
   obtain ⟨Sy, hw, hok, hww, hcov, hbA, hrs⟩ := rx_walk j hj
   obtain ⟨t, hh, D, live, hcs, hd1, hdv, h8, hND⟩ := hA.p
@@ -140,7 +140,7 @@ theorem vg_none {σ : List (Nat × Sym)} (h : (σ.map (·.1)).all (fun j => !vec
 eight. -/
 theorem rd_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S rd (PRd rt r cj) g st) :
-    Eventually (Host.step) (fun st' => (∃ g', r.At S rd (PRd rt r cj) g' st' ∧
+    Eventually (step1 Host.exe) (fun st' => (∃ g', r.At S rd (PRd rt r cj) g' st' ∧
       (g' 82).toNat - (g' 83).toNat < (g 82).toNat - (g 83).toNat) ∨
       (∃ g', r.At S Coll.rt (PRt rt r cj) g' st') ∨ (∃ g', r.At S (rx 0) (PRx rt r cj 0) g' st')) st := by
   obtain ⟨t, hh, D, live, hcs, hd1, h70, hlt, h82, hND⟩ := hA.p
@@ -207,7 +207,7 @@ theorem rd_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : 
 /-- **The descent by eight, its last load**: eight more, or the first leaf. -/
 theorem rx7_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S (rx 7) (PRx rt r cj 7) g st) :
-    Eventually (Host.step) (fun st' => (∃ g', r.At S (rx 0) (PRx rt r cj 0) g' st' ∧
+    Eventually (step1 Host.exe) (fun st' => (∃ g', r.At S (rx 0) (PRx rt r cj 0) g' st' ∧
       (g' 82).toNat < (g 82).toNat) ∨ (∃ g', r.At S Coll.rt (PRt rt r cj) g' st')) st := by
   obtain ⟨t, hh, D, live, hcs, hd1, hdv, h8, hND⟩ := hA.p
   have hrr : (g 82).toNat - 7 = ((g 82).toNat - 8) + 1 := by omega
@@ -244,13 +244,13 @@ theorem rx7_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st :
 /-- **The descent by eight, to the first leaf.** -/
 theorem rx_run (hr : r.Ok rt S) (hS : fsz ≤ S) : ∀ n, ∀ g st, (g 82).toNat = n →
     r.At S (rx 0) (PRx rt r cj 0) g st →
-    Eventually (Host.step) (fun st' => ∃ g', r.At S Coll.rt (PRt rt r cj) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S Coll.rt (PRt rt r cj) g' st') st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
     intro g st hn hA
     have key : ∀ m j, j + m = 7 → ∀ g1 st1, r.At S (rx j) (PRx rt r cj j) g1 st1 → g1 82 = g 82 →
-        Eventually (Host.step) (fun st' => ∃ g', r.At S Coll.rt (PRt rt r cj) g' st') st1 := by
+        Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S Coll.rt (PRt rt r cj) g' st') st1 := by
       intro m
       induction m with
       | zero =>

@@ -49,11 +49,11 @@ theorem build_copy (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf 
     (hoff : ∀ q, InRange (reg st.data .rdi) (reg st.data .rdx).toNat q ∨
       InRange (reg st.data .rsi) (reg st.data .rdx).toNat q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q)
     (hspec : MemcpySpec rt S) :
-    Host.step st (fun callee =>
+    step1 Host.exe st (fun callee =>
       CallEdge k 2632 "memcpy" st callee ∧ StackOk callee.data S ∧ MemcpyPre callee.data ∧
       reg callee.data .rdi = reg st.data .rdi ∧ reg callee.data .rsi = reg st.data .rsi ∧
       (reg callee.data .rdx).toNat = (reg st.data .rdx).toNat ∧
-      Eventually (Host.step) (fun st' =>
+      Eventually (step1 Host.exe) (fun st' =>
         st'.pc = Host.addrOf (k + 2632) ∧ rspOf st'.data = rspOf st.data ∧ st'.data.df = false ∧
         reg st'.data .rax = reg st.data .rdi ∧
         BytesAt st'.data.dmem (reg st.data .rdi)
@@ -94,9 +94,9 @@ theorem page_free {n : Nat} (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Hos
     (hl : (reg st.data .rdi, n) ∈ σ.live) (hm : Mapped st.data.dmem (reg st.data .rdi) n)
     (hw : NoWrap (reg st.data .rdi) n)
     (hoff : ∀ q, InRange (reg st.data .rdi) n q → ¬ scratchRet st.data (S + 8) q) (hspec : FreeSpec rt S) :
-    Host.step st (fun callee =>
+    step1 Host.exe st (fun callee =>
       CallEdge k 2643 "free" st callee ∧ reg callee.data .rdi = reg st.data .rdi ∧ FreePre rt S σ n callee.data ∧
-      Eventually (Host.step) (fun st' => st'.pc = Host.addrOf (k + 2643) ∧
+      Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 2643) ∧
         rspOf st'.data = rspOf st.data ∧ st'.data.df = false ∧ FreePost rt S σ n callee.data st'.data) callee) := by
   refine step1_mono (reg_edge hp free_ok hrt.1 h12 hpc) fun c e => ?_
   have ed : reg c.data .rdi = reg st.data .rdi := e.args .rdi (by simp)

@@ -63,7 +63,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 : RtState} {tb : BitVec 64} {
 theorem e1555_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (hb : reg st.data .rbp = P) (hpc : st.pc = Host.addrOf (k +
     1555)) :
-    Eventually (Host.step) (Miss rt S k σ0 tb R m0 u v.i) st := by
+    Eventually (step1 Host.exe) (Miss rt S k σ0 tb R m0 u v.i) st := by
   obtain ⟨σ, hC⟩ := h.1.pv.cr
   refine Eventually.bind (Cr.freeIf (L' := pL C P D Q u.B) (ex' := pW C P E D Q N u.ws) hp w1555 hfr he hS hC hpc
     mnt_perm (fun _ ↦ mnt_cap h.1.mt.cap h.1.r14) (fun _ ↦ h.1.pv.ld (by simp)) rfl rfl rfl [.r15, .rbp] (by decide)
@@ -85,7 +85,7 @@ theorem e1537_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     (ht : WordAt st.data.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 328) 1 0 ∨
       (WordAt st.data.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 328) 1 1 ∧
         ∃ x : BitVec 64, IoErrOk x ∧ WordAt st.data.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 336) 8 x.toNat))
-    (hpc : st.pc = Host.addrOf (k + 1537)) : Eventually (Host.step) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
+    (hpc : st.pc = Host.addrOf (k + 1537)) : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
   refine h.1.pv.go0 hp w1537 he (by omega) hpc 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
     ⟨fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_,
       fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, trivial⟩
@@ -112,7 +112,7 @@ theorem e1537_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
 theorem e1530_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (hb : reg st.data .rbp = P)
     (h13 : reg st.data .r13 = E) (hle : E.toNat + v.rl.toNat ≤ C.toNat) (hpc : st.pc = Host.addrOf (k + 1530)) :
-    Eventually (Host.step) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
+    Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
   have hC := C.isLt
   have e1 : (v.rl + E).toNat ≤ C.toNat := by rw [nadd (by omega)]; omega
   have ev : ∀ ret, (Sym.bin .add .W64 (.reg .rbx) (.reg .r13)).eval (cenv m0 [] [] st.data ret) = v.rl + E := fun ret ↦
@@ -134,7 +134,7 @@ theorem e1530_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
 theorem e1520_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data)
     (h13 : reg st.data .r13 = E) (h0 : 0 < v.rl.toNat) (hle : E.toNat + v.rl.toNat ≤ C.toNat)
-    (hpc : st.pc = Host.addrOf (k + 1520)) : Eventually (Host.step) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
+    (hpc : st.pc = Host.addrOf (k + 1520)) : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
   refine h.1.pv.goS hp w1520 he (by omega) hpc (.inl (by simp [runtimeSyms])) 1527 (by decide +kernel) [(0, 0, 8)]
     (by decide +kernel) rfl (by decide +kernel) ⟨fun st1 h1 ↦ ?_, trivial⟩
   have hv := h1.pv rfl 0 rfl
@@ -168,7 +168,7 @@ theorem e1561_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h13 : reg st.data .r13 = E)
     (hlt : C.toNat < E.toNat + v.rl.toNat) (hpc : st.pc = Host.addrOf (k + 1561)) :
-    Eventually (Host.step) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
+    Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
   have hle := h.1.pv.le
   refine h.1.pv.go0 hp w1561 he (by omega) hpc 1568 (by decide +kernel) [(0, 0, 8)] (by decide +kernel) rfl
     (by decide +kernel) ⟨fun st1 h1 ↦ ?_, trivial⟩
@@ -190,7 +190,7 @@ theorem e1561_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
 theorem e1514_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h13 : reg st.data .r13 = E) (hax : reg st.data .rax = C)
-    (hpc : st.pc = Host.addrOf (k + 1514)) : Eventually (Host.step) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
+    (hpc : st.pc = Host.addrOf (k + 1514)) : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
   have hle := h.1.pv.le
   have es : ∀ ret, ((Sym.bin .sub .W64 (.reg .rax) (.reg .r13)).eval (cenv m0 [] [] st.data ret)).toNat =
       C.toNat - E.toNat := fun ret ↦ by
@@ -227,7 +227,7 @@ theorem e1509_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h13 : reg st.data .r13 = E) (hax : reg st.data .rax = C)
     (hlt : E.toNat < C.toNat) (hpc : st.pc = Host.addrOf (k + 1509)) :
-    Eventually (Host.step) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
+    Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
   have hC := C.isLt
   have e1 : (E + BitVec.ofNat 64 1).toNat ≤ C.toNat := by rw [ninc (by omega)]; exact hlt
   have ev : ∀ Ws ret, (Sym.bin .add .W64 (.reg .r13) (.lit 1)).eval (cenv m0 Ws [] st.data ret) =
@@ -244,7 +244,7 @@ theorem e1509_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
 theorem e1504_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h13 : reg st.data .r13 = E) (hax : reg st.data .rax = C)
-    (hpc : st.pc = Host.addrOf (k + 1504)) : Eventually (Host.step) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
+    (hpc : st.pc = Host.addrOf (k + 1504)) : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
   have hle := h.1.pv.le
   refine h.1.pv.go0 hp w1504 he (by omega) hpc 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
     ⟨fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, trivial⟩
@@ -278,7 +278,7 @@ theorem e1504_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
 theorem e1477_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P E D Q N st.data) (h13 : reg st.data .r13 = E) (h0 : 0 < E.toNat)
-    (hpc : st.pc = Host.addrOf (k + 1477)) : Eventually (Host.step) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
+    (hpc : st.pc = Host.addrOf (k + 1477)) : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
   have hle := h.1.pv.le
   have hE : BitVec.ofNat 64 (E.toNat - 1) = E + 18446744073709551615#64 := by
     apply BitVec.eq_of_toNat_eq
@@ -340,7 +340,7 @@ theorem e1468_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P 0#64 D Q N st.data) (h13 : reg st.data .r13 = 0#64) (hb : reg st.data .rbp = P)
     (hK : v.K.toNat ≤ C.toNat) (hpc : st.pc = Host.addrOf (k + 1468)) :
-    Eventually (Host.step) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
+    Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
   have h0 := h.1.mt.pos
   refine h.1.pv.goS hp w1468 he (by omega) hpc (.inl (by simp [runtimeSyms])) 1474 (by decide +kernel) [(0, 0, 8)]
     (by decide +kernel) rfl (by decide +kernel) ⟨fun st1 h1 ↦ ?_, trivial⟩
@@ -376,7 +376,7 @@ theorem e1468_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
 theorem e1570_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : JB rt S σ0 tb R m0 u v 8 C P 0#64 D Q N st.data) (hK : C.toNat < v.K.toNat)
-    (hpc : st.pc = Host.addrOf (k + 1570)) : Eventually (Host.step) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
+    (hpc : st.pc = Host.addrOf (k + 1570)) : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u v.i) st := by
   have hz : (0#64).toNat = 0 := rfl
   refine h.1.pv.go0 hp w1570 he (by omega) hpc 1577 (by decide +kernel) [(0, 0, 8)] (by decide +kernel) rfl
     (by decide +kernel) ⟨fun st1 h1 ↦ ?_, trivial⟩

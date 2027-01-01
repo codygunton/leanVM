@@ -281,7 +281,7 @@ theorem rel_run {K : Nat} {seg : List Directive} (hp : Placed seg K) {cuts : Lis
     (hw : run seg (jumpTable seg) cuts 0 s = some lv) (hc : ∀ lf ∈ lv, RelCheck pr gs l lf) {st : MachineState}
     (h : RelMem gs p F st.data.dmem) (hdf : st.data.df = false) (hv : XVals p st.data.dmem) (hpc : st.pc = Host.addrOf K)
     (hm : Match (relEnv gs p F st.data) s st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Kraken.label! l ∧ XRelL pr p F st.data.dmem st'.data) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! l ∧ XRelL pr p F st.data.dmem st'.data) st := by
   refine walk_cases hp hw h.wf (fun lf hlf ↦ ?_) (hpc.trans (by rw [Nat.add_zero])) hm fun lf hlf st' ⟨hm', hcs, hpc'⟩ ↦ ?_
   · have := (hc lf hlf).1
     cases hs : lf.stop <;> rw [hs] at this <;> trivial
@@ -318,7 +318,7 @@ payload and `resume_unwind`'s call next (directive 45, `.LBB507_65`), both with 
 other exits: the mutex contended (`.LBB507_90`), a panicking thread (`.LBB507_91`, `.LBB507_665`, `.LBB507_667`), the mutex
 poisoned (`.LBB507_92`), a waiter on the dispatch lock (`.LBB507_94`). -/
 theorem xrel_run (hp : Placed code k) {st : MachineState} (h : XOut k p F st) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = Kraken.label! ".LRowSetAppend_95" ∧ XRelW p F st.data.dmem st'.data) ∨
       (st'.pc = Host.addrOf (k + b62Offset + 45) ∧ XRelW p F st.data.dmem st'.data) ∨
       st'.pc = Kraken.label! ".LRowSetAppend_90" ∨ st'.pc = Kraken.label! ".LRowSetAppend_91" ∨
@@ -358,7 +358,7 @@ variable [Host] {k : Nat} {p F : BitVec 64}
 /-- **The release with the bytes it tests known** (`XVals`): the dispatch lock `1`, the result mutex and its poison byte `0`, no
 payload, `GLOBAL_PANIC_COUNT` `0`. Every side exit's test fails, so the release ends at `.LBB507_95` with its writes. -/
 theorem xrel_sel (hp : Placed code k) {st : MachineState} (h : XOut k p F st) (hv : XVals p st.data.dmem) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Kraken.label! ".LRowSetAppend_95" ∧ XRelW p F st.data.dmem st'.data) st :=
   rel_run (xrelSeg_placed hp) wXRel (by decide +kernel)
     ⟨h.frameM, h.frameNw, h.gpcM, h.gpcNw, h.poolM, h.poolNw, h.apF, h.apG⟩ h.df hv h.pc

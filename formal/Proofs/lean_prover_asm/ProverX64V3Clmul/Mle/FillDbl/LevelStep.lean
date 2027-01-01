@@ -415,7 +415,7 @@ variable [Host] {k : Nat} {r : List E} {m0 : MachineData} {i : Nat}
 /-- **One level.** -/
 theorem level_step (hp : Placed code k) (hpre : FillDblPre r m0) (hi : i < r.length)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 27)) (hL : LevelAt r m0 i i st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 22) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 22) ∧
       LevelEnd r m0 i st.data st'.data) st := by
   have hn := length_lt hpre.nwO
   have hnwF := frame_noWrap hpre.stack

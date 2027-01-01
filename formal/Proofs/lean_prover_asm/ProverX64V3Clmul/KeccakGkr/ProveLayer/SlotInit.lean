@@ -281,7 +281,7 @@ theorem eight_loop (hp : Placed code k) (hs : SlotStart b p T m0) (f : Nat) :
       SlotsUpTo b p T m0 (8 * j) st.data → reg st.data .rcx = BitVec.ofNat 64 (8 * j) →
       reg st.data .rdx = p + BitVec.ofNat 64 (128 * (8 * j)) + BitVec.ofInt 64 904 →
       reg st.data .rsi = BitVec.ofNat 64 (8 * (T / 8)) → reg st.data .rax = BitVec.ofNat 64 (T % 8) →
-      Eventually (Host.step) (AfterEight k b p T m0) st := by
+      Eventually (step1 Host.exe) (AfterEight k b p T m0) st := by
   have hT57 := hs.T57
   have hN := hs.slots.2
   have hN' := hN
@@ -369,7 +369,7 @@ theorem rest_loop (hp : Placed code k) (hs : SlotStart b p T m0) {B : Nat} (hB :
       SlotsUpTo b p T m0 (B + i) st.data →
       reg st.data .rcx = p + BitVec.ofNat 64 (128 * B + 8) →
       reg st.data .rdx = BitVec.ofNat 64 (128 * i) → reg st.data .rax = BitVec.ofNat 64 (128 * (T % 8)) →
-      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2544) ∧
+      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2544) ∧
         SlotsUpTo b p T m0 T st'.data) st := by
   have hT57 := hs.T57
   have hN := hs.slots.2
@@ -445,12 +445,12 @@ theorem rest_loop (hp : Placed code k) (hs : SlotStart b p T m0) {B : Nat} (hB :
 /-- **Every slot emptied**: from `2498` to the setup of the job's environment (`2544`). -/
 theorem slots_empty (hp : Placed code k) {st : MachineState} (hs : SlotStart b p T st.data)
     (hpc : st.pc = Host.addrOf (k + 2498)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2544) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2544) ∧
       SlotsUpTo b p T st.data T st'.data) st := by
   have hT57 := hs.T57
   have hN' := hs.slots.2
   unfold NoWrap at hN'
-  suffices h : Eventually (Host.step) (AfterEight k b p T st.data) st by
+  suffices h : Eventually (step1 Host.exe) (AfterEight k b p T st.data) st by
     refine Eventually.bind h fun s1 h1 ↦ ?_
     rcases h1 with h1 | ⟨B, hB, hpos, hpc1, hu, hcx, hax⟩
     · exact .done _ h1
@@ -547,7 +547,7 @@ theorem slots_empty (hp : Placed code k) {st : MachineState} (hs : SlotStart b p
 /-- **The slots' initialization**: from `2498`, the slots allocated, to the dispatch's head. -/
 theorem slot_init (hp : Placed code k) {st : MachineState} (hs : SlotStart b p T st.data)
     (hpc : st.pc = Host.addrOf (k + 2498)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + skipK.head) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + skipK.head) ∧
       SlotEnd b p T st.data st'.data) st := by
   refine Eventually.bind (slots_empty hp hs hpc) fun s1 ⟨hpc1, hu⟩ ↦ ?_
   let env : Env := Env.ofMachine s1.data [(b, 74480)]

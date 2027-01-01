@@ -106,7 +106,7 @@ theorem a_stateDerived (hsd : StateDerivedTo Stp rt Sr) (hSr : Sr + 688 ≤ S) (
       q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : RecsIn 688 { r0 with fs := fs0 })
     (hP : ∀ d2, P (gC [] [] [] (A.envAt k g st.data) d2)) :
-    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
       (Held rt σ0 m0 688 P { r0 with fl := some (({} : FlushesRs).stateDerived pc fp fP fF), fs := fs0 } []) g' st2)
       st1 := by
   have hC := ctx h (by omega)

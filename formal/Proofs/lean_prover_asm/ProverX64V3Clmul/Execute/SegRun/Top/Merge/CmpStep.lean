@@ -395,7 +395,7 @@ theorem cmp_call [ObPin] (hL : Layout c) (hbc : BcmpSpecDf (c.S + WalkMem.walkFr
     (h8 : WordAt st.data.dmem (g 45 + 8#64) 8 (g 51).toNat)
     (h16 : WordAt st.data.dmem (g 45 + 16#64) 8 (g 52).toNat)
     (hcl : (g 52).toNat = min p.at2.cursors.length p.dcur.length) :
-    Eventually (Host.step) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cBcmp
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cBcmp
       (BcmpP c s t yp p n j es' bl own tb lines) g st2 c.rel) st1 := by
   obtain ⟨hrspS, hrdiS, hrsiS, hrdxS⟩ := wCmp_callRegs
   obtain ⟨-, hdf, σ, ab, bb, hbb, hH, hAE, -, -, -, h176, hBF⟩ := id hA.p
@@ -514,10 +514,10 @@ theorem cmp_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
       g st c.rel) {R : MachineState → Prop}
     (kF : ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailB
-      (FailBP c s t yp p n j es' bl own tb lines) g st' c.rel → Eventually (Host.step) R st')
+      (FailBP c s t yp p n j es' bl own tb lines) g st' c.rel → Eventually (step1 Host.exe) R st')
     (kB : ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cBcmp
-      (BcmpP c s t yp p n j es' bl own tb lines) g st' c.rel → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      (BcmpP c s t yp p n j es' bl own tb lines) g st' c.rel → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨v, h276, h280, h8, h16, cF, cN, cL⟩ := cmp_facts hg hA
   obtain ⟨-, -, _, _, _, -, -, -, -, -, -, h176, -⟩ := id hA.p
   refine At2.walk hp hA wCmp ⟨trivial, trivial, trivial, rfl, trivial⟩

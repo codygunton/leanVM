@@ -114,7 +114,7 @@ variable [Host] {k : Nat}
 theorem start5 (hp : Placed code k) (h : P m0)
     (hks : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldEqKernelScaled.entryLabel)
       EqKernelScaledPre EqKernelScaledPost) :
-    Eventually (Host.step) (fun st ↦ Goal m0 st ∨ (pN m0 < 64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ Goal m0 st ∨ (pN m0 < 64 ∧
       At m0 224 NE k b5Offset (rsE m0) wr t5 (vv m0 (s5 m0 0 (0, programHeader)))
         (I5 m0 0 (0, programHeader)) st)) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hL := lay h

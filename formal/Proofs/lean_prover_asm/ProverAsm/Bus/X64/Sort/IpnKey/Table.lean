@@ -76,7 +76,7 @@ abbrev Next (C : ScanElem α sz) (k S : Nat) (rt : Runtime) (σ : RtState) (xs :
 theorem scan_cut_step (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le 127) (hp : Placed Cd.code k)
     (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S) {n : Nat} (hn : n < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP C k S xs m0 (node C tail n) (fact C rt σ xs m0 tfact n) g st) :
-    Eventually (Host.step) (NextS Stp C k S rt σ xs m0 tail tfact tμ (μ tμ n g st.data)) st := by
+    Eventually (step1 Host.exe) (NextS Stp C k S rt σ xs m0 tail tfact tμ (μ tμ n g st.data)) st := by
   have h20 : ∀ g' : Nat → BitVec 64, (g' 20).toNat < 2 ^ 64 := fun g' => (g' 20).isLt
   have toScan : ∀ (down : Bool) (g' : Nat → BitVec 64) (st' : MachineState),
       AtP C k S xs m0 (scanCut C.H down) (PScan C rt σ xs m0 down) g' st' →
@@ -86,7 +86,7 @@ theorem scan_cut_step (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le 127) (hp : Pl
         (scan_node (tail := tail) (C := C) (rt := rt) (σ := σ) (xs := xs) (m0 := m0) (tfact := tfact) down).2]
       exact h
   have scan : ∀ down, AtP C k S xs m0 (scanCut C.H down) (PScan C rt σ xs m0 down) g st →
-      Eventually (Host.step) (NextS Stp C k S rt σ xs m0 tail tfact tμ (2 ^ 69 + (2 ^ 64 - (g 20).toNat))) st :=
+      Eventually (step1 Host.exe) (NextS Stp C k S rt σ xs m0 tail tfact tμ (2 ^ 69 + (2 ^ 64 - (g 20).toNat))) st :=
     fun down hA => Eventually.mono (scan_step hq hp hpre hS hA) fun st' h => by
       rcases h with h | ⟨g', h, hl⟩ | ⟨g', h⟩
       · exact .inl h
@@ -102,8 +102,8 @@ theorem scan_cut_step (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le 127) (hp : Pl
 /-- **From the entry to the table**: given each node's step, the function's end. -/
 theorem table_spec (hp : Placed Cd.code k) (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S)
     (hstep : ∀ n g st, AtP C k S xs m0 (node C tail n) (fact C rt σ xs m0 tfact n) g st →
-      Eventually (Host.step) (NextS Stp C k S rt σ xs m0 tail tfact tμ (μ tμ n g st.data)) st) :
-    Eventually (Host.step) (DonePS Stp C rt S σ xs m0) ⟨m0, Host.addrOf k⟩ :=
+      Eventually (step1 Host.exe) (NextS Stp C k S rt σ xs m0 tail tfact tμ (μ tμ n g st.data)) st) :
+    Eventually (step1 Host.exe) (DonePS Stp C rt S σ xs m0) ⟨m0, Host.addrOf k⟩ :=
   Eventually.bind (entry_step (Cd := Cd) hp hpre hS) fun _ ⟨_, hA⟩ =>
     Cfg.spec2 (node C tail) (fun _ => Hs m0 sz xs.length) (fact C rt σ xs m0 tfact) (μ tμ) hstep (j := 0) hA
 

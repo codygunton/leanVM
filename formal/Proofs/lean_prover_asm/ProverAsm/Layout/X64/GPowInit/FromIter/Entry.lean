@@ -165,7 +165,7 @@ theorem it_loads (hpre : FromIterPre rt S σ0 x s ps n m0) :
 
 /-- **From the entry to `a`**, `n` positive and the first term `Some`. -/
 theorem entry_step (hp : Placed code k) (hpre : FromIterPre rt S σ0 x s ps n m0) (hS : 96 ≤ S) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) a (PA rt σ0 x ps n m0) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ0.own)

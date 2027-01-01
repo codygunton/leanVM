@@ -92,7 +92,7 @@ theorem pages_loop (hp : NativeRustcX64.Placed peCode k) (hspec : FreeSpec rt S)
     (∀ j (hj : j < ps.length), ProverAsm.Runtime.WordAt st.data.dmem (b + BitVec.ofNat 64 (8 * (i + j))) 8 ps[j].toNat) →
     ((b, cap) :: ps.map fun p => (p, N)).Nodup →
     (∀ x ∈ (b, cap) :: ps.map fun p => (p, N), x ∈ σ.live ∧ ∀ q, InRange x.1 x.2 q → ¬ scratchRet st.data (S + 8) q) →
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 2645) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧ reg s.data .rbx = b ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2645) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧ reg s.data .rbx = b ∧
       reg s.data .r12 = addrOf "free" ∧ reg s.data .rbp = reg st.data .rbp ∧
       ∃ σ', RtPre rt (S + 8) σ' s.data ∧ σ'.live = (ps.map fun p => (p, N)).foldl List.erase σ.live ∧
         ∀ q, (st.data.dmem.get? q).isSome → ¬ σ.own q → ¬ scratchRet st.data (S + 8) q → (∀ p ∈ ps, ¬ InRange p N q) →

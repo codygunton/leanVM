@@ -40,7 +40,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sa : Nat} {σ : RtState} {sponge : S
 /-- **`add_root` at its call** (2825 to 2829). -/
 theorem root_spec (hp : Placed code k) (hA : AddRootSpec rt Sa) (hSa : addRootStack Sa + 8 ≤ S)
     (hm0 : RootPre rt S σ sponge proof openings h root ps m) :
-    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 2829) ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 2829) ∧
       RootPost rt S σ sponge proof openings h root ps m st.data) ∨ AtStop st) ⟨m, Host.addrOf (k + 2825)⟩ := by
   have h1 := hm0.toSiteAt
   obtain ⟨hSN, n2, n3⟩ := h1.nums

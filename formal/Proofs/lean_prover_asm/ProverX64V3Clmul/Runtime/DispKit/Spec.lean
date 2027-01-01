@@ -171,7 +171,7 @@ variable [Host]
 `Stp` (`specOrStop_iff`). -/
 def CallOrStop (Stp : MachineState → Prop) (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (Host.step)
+  ∀ m, P m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ Stp st)
     ⟨m, entry⟩
 
@@ -186,7 +186,7 @@ def PubSpecK {code : List Directive} {K : DispSite} (D : DispCode code K) (k : N
   Placed code k → Sd + drainFrame + 8 ≤ c.S → Sw + 8 ≤ c.S → FutexWakeSpec Sw →
   ∀ (lines : Nat → BitVec 64 × Nat) (σc : RtState) (st : MachineState),
     AtHeadK K k c σc lines n st →
-    Eventually (Host.step) (fun st' ↦ AtDrain K k c n Sd st.data st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd st.data st' ∨
       AtInl K k c D.rs st.data st') st
 
 /-- **A dispatch**: from the head, under `drain`'s contract on the published job (`Sd` bytes of
@@ -219,7 +219,7 @@ def DispSpecKIn (Stp : MachineState → Prop) {code : List Directive} {K : DispS
     (∀ st', AtTramp K k c n st.data st' → PreI σc lines st'.data) →
     (n = 0 → Val σc lines σc lines st.data st.data) →
     AtHeadK K k c σc lines n st →
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ σ' lines', AtDoneK K k c σc lines Bf Val st.data σ' lines' st') st
 
 /-- **A dispatch**, its calls' stops any stop entry: `DispSpecKIn AtStop`. -/
@@ -248,7 +248,7 @@ def DispSpecPoolKIn (Stp : MachineState → Prop) {code : List Directive} {K : D
         Bf c.rt σc c.X.T c.X.tbs c.X.off lines Val m m') →
     (∀ st', AtDrain K k c n Sd st.data st' → PreD σc lines st'.data) →
     AtHeadK K k c σc lines n st →
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       (∃ σ' lines', AtDoneK K k c σc lines Bf Val st.data σ' lines' st') ∨
       AtInl K k c D.rs st.data st') st
 
@@ -278,7 +278,7 @@ theorem DispWake.step {R : WakeRegs} (Wk : DispWake code R) (hp : Placed code k)
     (hok : setupOk R pR lim kr Wk.sysR Wk.head lv = true) (hkr : krOk R pR kr = true) {Sw : Nat}
     (hSw : Sw + 8 ≤ c.S) (hwake : FutexWakeSpec Sw) {v : Reg64 → BitVec 64} {st : MachineState}
     (h : AtLockK K k c pR lim kr wake0 n sh.data v st) :
-    Eventually (Host.step) (AtWokenK K k c pR kr Wk.done n sh.data v) st := by
+    Eventually (step1 Host.exe) (AtWokenK K k c pR kr Wk.done n sh.data v) st := by
   cases Wk with
   | got Wc => exact wake_stepG hp hh hT hsl Wc hw hok hkr hSw hwake h
   | viaReg Wc => exact wake_stepR hp hh hT hsl Wc hw hok hkr hSw hwake h
@@ -298,7 +298,7 @@ theorem pool_drain (D : DispCode code K) (hp : Placed code k)
     (hh : AtHeadK K k c σc lines n sh)
     {Sd Sw : Nat} (hSd : Sd + drainFrame + 8 ≤ c.S) (hSw : Sw + 8 ≤ c.S) (hwake : FutexWakeSpec Sw)
     {st : MachineState} (h : AtPool D.H k c n sh.data st) :
-    Eventually (Host.step) (fun st' ↦ AtDrain K k c n Sd sh.data st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd sh.data st' ∧
       reg st'.data D.pR = c.X.p ∧
       (D.cSet = true → reg st'.data D.cR = BitVec.ofNat 64 9223372036854775808)) st := by
   have hv : ∀ r ∈ D.rs, lockV (fun r ↦ reg st.data r) D.cR D.cSet K.lockRegs
@@ -443,7 +443,7 @@ theorem pool_done {Stp : MachineState → Prop} (D : DispCode code K) (hp : Plac
     (hpre : ∀ st', AtDrain K k c n Sd sh.data st' → PreD σc lines st'.data) {md : MachineState}
     (hd : AtDrain K k c n Sd sh.data md) (hpR : reg md.data D.pR = c.X.p)
     (hcR : D.cSet = true → reg md.data D.cR = BitVec.ofNat 64 9223372036854775808) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ σ' lines', AtDoneK K k c σc lines Bf Val sh.data σ' lines' st') md := by
   have hI := hh.inv
   have hT := hd.T2
@@ -521,7 +521,7 @@ theorem inl_done {Stp : MachineState → Prop} (D : DispCode code K) (I : InlCod
     (hpre : ∀ st', AtTramp K k c n sh.data st' → PreI σc lines st'.data)
     (hempty : n = 0 → Val σc lines σc lines sh.data sh.data) {st : MachineState}
     (h : AtInl K k c D.rs sh.data st) :
-    Eventually (Host.step) (fun st' ↦ Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ σ' lines', AtDoneK K k c σc lines Bf Val sh.data σ' lines' st') st := by
   have hI := hh.inv
   have hsl := D.okSl

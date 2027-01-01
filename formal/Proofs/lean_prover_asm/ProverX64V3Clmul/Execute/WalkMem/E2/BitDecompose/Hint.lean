@@ -39,7 +39,7 @@ bit `0`. -/
 theorem start_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {x0 : Mem GPow} {v : E}
     {bb nbits : Nat} (hbb : bb + nbits ≤ maxCells) {st : MachineState}
     (hA : AtStart c k s L m x0 v bb nbits st) :
-    Eventually (Host.step) (fun st' ↦ AtLoop c k s L m x0 v bb nbits 0 st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtLoop c k s L m x0 v bb nbits 0 st' ∨
       EndAt c k s L m (putEach x0 bb nbits (bitOf v)) st') st := by
   obtain ⟨hpc, s1, hon, hstep, kl, hx0, hr, hsame, h112, h120, h96, hrbx, hrdx⟩ := hA
   have hbb32 : bb < 2 ^ 32 := by unfold maxCells at hbb; omega
@@ -122,7 +122,7 @@ theorem hintOk_bitDecompose {K : MemWalkKit} {rt : Runtime} {S : Nat}
   · refine (get_step hpl H hA hpc0 hlt).bind fun st1 h1 ↦ ?_
     rcases h1 with hstop | hG1
     · exact .done _ (.inr hstop)
-    have hbits : Eventually (Host.step)
+    have hbits : Eventually (step1 Host.exe)
         (BitsOut c k s L m (s.mem.word (s.r.fp + value)) bits nbits) st1 := by
       cases bits with
       | stack off => exact stack_step hpl hE hbaby H.on rfl hG1

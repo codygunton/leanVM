@@ -227,7 +227,7 @@ abbrev PushExit1 (c : Call) (k : Nat) (g : Nat → BitVec 64) (st' : MachineStat
 /-- **From a push of table `1`'s slot** (`c584`). -/
 theorem c584_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (PushExit1 c k g) st := by
+    Eventually (step1 Host.exe) (PushExit1 c k g) st := by
   have hP := hA.p
   have hv : (c584.envAt k g st.data).vars = g := rfl
   have hd0 : TblDone c 0 g st.data := hP.prior 0 (by decide)
@@ -251,7 +251,7 @@ theorem c584_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 /-- **From `c564`**, after `realloc`: its failure's stop, or the push into the new block (`c584`). -/
 theorem c564_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c564 (P564 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g) st := by
   obtain ⟨wm0, r1⟩ := w564_ok
   refine At2.walk hp hA w564s ⟨trivial, trivial, trivial⟩

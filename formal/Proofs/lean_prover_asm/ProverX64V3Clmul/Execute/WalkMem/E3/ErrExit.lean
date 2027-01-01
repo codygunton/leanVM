@@ -167,7 +167,7 @@ theorem ErrStagedE.of_leaf {m m' : MachineData} (h : On c s L m) {ret : BitVec 6
 it staged at `760` at 8113, the loop still at `s`, the locals kept. -/
 theorem stage_8094 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On c s L st.data)
     (hpc : st.pc = Host.addrOf (k + 8094)) {d0 : DataMem} (hE : ErrStagedE c d0 472 st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 8113) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 8113) ∧
       On c s L st'.data ∧ KeepsLocals c true st.data st'.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 st.data →
         Step c s0 s eb0 m0 st'.data) ∧ ErrStagedE c d0 760 st'.data) st := by
@@ -207,7 +207,7 @@ theorem exit_8113 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On c
     {f : Nat → Option UInt8} {pc t : Nat} {eb : List Region}
     (hnew : NewErrAt d0 (c.slot 144) f pc eb) (ht : WordAt d0 (c.slot 144 + 24#64) 4 t)
     (h5 : t ≠ 5) (hpcI : c.PcIs pc) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 7658) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 7658) ∧
       On c s L st'.data ∧ KeepsLocals c true st.data st'.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 st.data →
         Step c s0 s eb0 m0 st'.data) ∧ ErrFor c st'.data.dmem eb t) st := by

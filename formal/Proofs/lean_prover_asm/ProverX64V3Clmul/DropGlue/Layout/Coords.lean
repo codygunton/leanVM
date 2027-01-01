@@ -200,9 +200,9 @@ include hp V P
 theorem next_spec {R : MachineState → Prop} {e : BitVec 64} {n : Nat} (I : LoopAt rt S σ bl m0 mp v d e n st)
     (hn : n < 2 ^ 64) (hpc : st.pc = Host.addrOf (k + 18))
     (c0 : n = 0 → ∀ st', Tail cF rt S σ bl m0 mp d st' → st'.data.regs.get64 .rbx = pOf m0 v →
-      st'.data.regs.get64 .r14 = v → st'.pc = Host.addrOf (k + 29) → Eventually (Host.step) R st')
+      st'.data.regs.get64 .r14 = v → st'.pc = Host.addrOf (k + 29) → Eventually (step1 Host.exe) R st')
     (c1 : 0 < n → ∀ st', LoopAt rt S σ bl m0 mp v d (off e 32) (n - 1) st' → st'.pc = Host.addrOf (k + 23) →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨hlen, -, -, -, l29, -, -, -, -, -, -, hnext, -⟩ := cBlocks
   obtain ⟨S', x, hx, rfl, hmem, hsame, h13', h15'⟩ := hnext
   have hm := match_n I.tail 0
@@ -245,9 +245,9 @@ theorem elem_match (B : Tail cF rt S σ bl m0 mp d st) {e : BitVec 64}
 theorem tag_spec {R : MachineState → Prop} {e : BitVec 64} {n : Nat} (I : LoopAt rt S σ bl m0 mp v d e n st)
     (E : ElemAt bl m0 v d e) (hpc : st.pc = Host.addrOf (k + 23))
     (c0 : wordOf m0.dmem e 4 < 6 → ∀ st', LoopAt rt S σ bl m0 mp v d e n st' → st'.pc = Host.addrOf (k + 18) →
-      Eventually (Host.step) R st')
+      Eventually (step1 Host.exe) R st')
     (c1 : 6 ≤ wordOf m0.dmem e 4 → ∀ st', LoopAt rt S σ bl m0 mp v d e n st' → st'.pc = Host.addrOf (k + 26) →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨hlen, -, l18, -, -, -, -, -, htest, -⟩ := cBlocks
   obtain ⟨S1, x1, hx1, rfl, hmem1, hsame1⟩ := htest
   have hm := elem_match I.tail I.r15 0
@@ -277,7 +277,7 @@ theorem call_spec {R : MachineState → Prop} {e : BitVec 64} {n : Nat} {b1 r : 
     (hcallee : CallSpec rt (S - 64) cs') (hR : VecR m0.dmem (off e 8) cs' b1) (hpfx : d ++ b1 ++ r <+: bl)
     (hpc : st.pc = Host.addrOf (k + 26))
     (cont : ∀ st', LoopAt rt S σ bl m0 mp v (d ++ b1) e n st' → st'.pc = Host.addrOf (k + 18) →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨hlen, -, l18, -, -, -, -, -, -, hcall, hjmp, -⟩ := cBlocks
   have hBd : (pOf m0 v, 32 * fieldOf m0.dmem v 0) ∉ d := fun h ↦ E.not (List.mem_append_left _ h)
   have E0 : ElemAt bl m0 v d e := ⟨E.mem, hBd, E.within⟩
@@ -316,7 +316,7 @@ theorem loop_spec (hle : cs.length ≤ fieldOf m0.dmem v 0) :
     (∀ cs', Coord.sum cs' ∈ rest → 64 ≤ S ∧ CallSpec rt (S - 64) cs') →
     bl = d ++ (kr ++ vecBuf m0.dmem 32 v) → CoordsR m0.dmem (off (pOf m0 v) (32 * i)) rest kr →
     LoopAt rt S σ bl m0 mp v d (off (pOf m0 v) (32 * i)) (rest.length - 1) st → st.pc = Host.addrOf (k + 23) →
-    Eventually (Host.step) (LoopDone k rt S σ bl m0 mp v) st := by
+    Eventually (step1 Host.exe) (LoopDone k rt S σ bl m0 mp v) st := by
   have hcs : cs.length < 2 ^ 64 := Nat.lt_of_le_of_lt hle (fieldOf_lt _ _ _)
   intro rest
   induction rest with
@@ -334,7 +334,7 @@ theorem loop_spec (hle : cs.length ≤ fieldOf m0.dmem v 0) :
     ⟨hB, notin_of_pfx hpfx V.nodup (by simp), within_add (V.blk hB).2.2 (by omega) (by decide)⟩
   -- the move on, from the element done
   have next : ∀ st5, LoopAt rt S σ bl m0 mp v (d ++ b1) (off (pOf m0 v) (32 * i)) rest.length st5 →
-      st5.pc = Host.addrOf (k + 18) → Eventually (Host.step) (LoopDone k rt S σ bl m0 mp v) st5 := by
+      st5.pc = Host.addrOf (k + 18) → Eventually (step1 Host.exe) (LoopDone k rt S σ bl m0 mp v) st5 := by
     intro st5 I5 hpc5
     refine next_spec hp V P I5 (by omega) hpc5 (fun h0 st6 B6 hbx h14 hpc6 ↦ ?_) fun h0 st6 I6 hpc6 ↦ ?_
     · rw [List.length_eq_zero_iff.mp h0] at hrest
@@ -365,7 +365,7 @@ theorem setup_spec {R : MachineState → Prop} {n : Nat} (B : Tail cF rt S σ bl
     (hbx : st.data.regs.get64 .rbx = pOf m0 v) (h14 : st.data.regs.get64 .r14 = v)
     (hbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 n) (hn : 0 < n) (hpc : st.pc = Host.addrOf (k + 13))
     (cont : ∀ st', LoopAt rt S σ bl m0 mp v d (pOf m0 v) (n - 1) st' → st'.pc = Host.addrOf (k + 23) →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨hlen, -, -, l23, -, -, -, hset, -⟩ := cBlocks
   obtain ⟨S2, x2, hx2, rfl, hmem2, hsame2, h132, h152⟩ := hset
   have hm := match_n B 0
@@ -382,7 +382,7 @@ theorem setup_spec {R : MachineState → Prop} {n : Nat} (B : Tail cF rt S σ bl
 
 /-- **The buffer** (`29`): a tail call of `free`, or the return. -/
 theorem end_spec (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (hst : LoopDone k rt S σ bl m0 mp v st) :
-    Eventually (Host.step) (Done cF rt S σ bl m0) st := by
+    Eventually (step1 Host.exe) (Done cF rt S σ bl m0) st := by
   obtain ⟨hlen, -, -, -, -, l41, -, -, -, -, -, -, htest, hfr, hret⟩ := cBlocks
   obtain ⟨hpc, d, hbl, B, hbx, h14⟩ := hst
   have ho : (v, 24) ∈ [((v, 24) : Blk)] := List.mem_singleton_self _
@@ -424,7 +424,7 @@ theorem entry_spec (hp : Placed cCode k) (V : Pre cF rt S σ [(reg m0 .rdi, 24)]
     (cont : ∀ st, Pushed cF rt S σ m0 st.data → Tail cF rt S σ bl m0 st.data [] st →
       st.data.regs.get64 .rbx = pOf m0 (reg m0 .rdi) → st.data.regs.get64 .r14 = reg m0 .rdi →
       st.data.regs.get64 .rbp = BitVec.ofNat 64 n → st.pc = Host.addrOf (k + if n = 0 then 29 else 13) →
-      Eventually (Host.step) R st) : Eventually (Host.step) R ⟨m0, Host.addrOf k⟩ := by
+      Eventually (step1 Host.exe) R st) : Eventually (step1 Host.exe) R ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hlen, -, -, -, l29, -, hent, -⟩ := cBlocks
   have ho : (reg m0 .rdi, 24) ∈ [((reg m0 .rdi, 24) : Blk)] := List.mem_singleton_self _
   have hk0 : Left σ bl [] m0 m0.dmem := Left.of_kept fun _ h ↦ h
@@ -461,7 +461,7 @@ theorem body_spec (hp : Placed cCode k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S
     (P : Pushed cF rt S σ m0 mp) (B : Tail cF rt S σ bl m0 mp [] st) (hbx : st.data.regs.get64 .rbx = pOf m0 v)
     (h14 : st.data.regs.get64 .r14 = v) (hbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 cs.length)
     (hR : VecR m0.dmem v cs bl) (hpc : st.pc = Host.addrOf (k + if cs.length = 0 then 29 else 13)) :
-    Eventually (Host.step) (Done cF rt S σ bl m0) st := by
+    Eventually (step1 Host.exe) (Done cF rt S σ bl m0) st := by
   obtain ⟨-, hle, kids, hbl, hC⟩ := hR
   by_cases h0 : cs.length = 0
   · -- no element
@@ -482,7 +482,7 @@ theorem coordsDrop_step (hp : Placed cCode k) (hfree : FreeSpec rt Sf) (hSf : Sf
   have hl : Kraken.label! cEntry = Host.addrOf k := hp.label (j := 0) cBlocks.2.1
   rw [hl]
   subst hdi
-  have hD : Eventually (Host.step) (Done cF rt S σ bl m0) ⟨m0, Host.addrOf k⟩ :=
+  have hD : Eventually (step1 Host.exe) (Done cF rt S σ bl m0) ⟨m0, Host.addrOf k⟩ :=
     entry_spec hp V hR.1 fun st1 P B1 hbx h14 hbp hpc1 ↦
       body_spec hp hfree hSf hrec V P B1 hbx h14 hbp hR hpc1
   exact hD.mono fun st hd ↦ ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2⟩

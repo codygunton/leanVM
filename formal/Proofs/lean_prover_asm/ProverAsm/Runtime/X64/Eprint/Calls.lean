@@ -56,18 +56,18 @@ structure Keeps [Host] (rt : Runtime) (Cm : Hrk.CallRel) (U : AskRel) (I : RtSta
   start : ∀ {σ : RtState} {d : DataMem}, rt.Inv σ d → ∀ n, ∃ n', I σ d n' ∧ ∀ F st, E n' F st → E n F st
   frame : ∀ {σ : RtState} {m m' : MachineData} {n : Nat}, I σ m.dmem n → (∀ p, σ.own p → m'.dmem.get? p = m.dmem.get? p) → I σ m'.dmem n
   down : ∀ {σ σ' : RtState} {d d' : DataMem} {n : Nat} {F : Kept} {st : MachineState}, U σ d σ' d' → I σ d n →
-    (∀ n' < n, I σ' d' n' → Eventually (Host.step) (E n' F) st) → Eventually (Host.step) (D n F) st
+    (∀ n' < n, I σ' d' n' → Eventually (step1 Host.exe) (E n' F) st) → Eventually (step1 Host.exe) (D n F) st
   call : ∀ {n : Nat} {F : Kept} {st : MachineState} {P : MachineState → Prop}, st.pc = Kraken.label! "write" → reg st.data .rdi = 2#64 →
     (rspOf st.data).toNat + 8 < top → Cm st (fun r ↦ r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ P r) →
     (∀ r, r.pc = retOf st.data → rspOf r.data = rspOf st.data + 8#64 ∧ P r → ∀ Y : Kept → MachineState → Prop,
       (∀ F st, E n F st → Y F st) → (FailedIntr e r.data → ∀ F st, D n F st → Y F st) →
-        Eventually (Host.step) (Y (F.add st.data r.data)) r) → Eventually (Host.step) (E n F) st
+        Eventually (step1 Host.exe) (Y (F.add st.data r.data)) r) → Eventually (step1 Host.exe) (E n F) st
 
 /-- **A contract of the function `l` for the ends `E`**: from `P` the run comes to `E n F` if it does so from each return with `Q`. -/
 def Through [Host] (E : Nat → Kept → MachineState → Prop) (l : Label) (P : MachineData → Prop) (Q : Kept → MachineData → MachineData → Prop) :
     Prop :=
-  ∀ m, P m → ∀ n F, (∀ n' F' r, F.Le F' → BackFrom m r → Q F' m r.data → Eventually (Host.step) (E n' F') r) →
-    Eventually (Host.step) (E n F) ⟨m, Kraken.label! l⟩
+  ∀ m, P m → ∀ n F, (∀ n' F' r, F.Le F' → BackFrom m r → Q F' m r.data → Eventually (step1 Host.exe) (E n' F') r) →
+    Eventually (step1 Host.exe) (E n F) ⟨m, Kraken.label! l⟩
 
 /-- **The writer for `stderr` at `a`**, but its error and the borrow flag. -/
 structure WriterBase [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (m : MachineData) : Prop where

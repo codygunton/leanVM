@@ -22,7 +22,7 @@ public section
 dispatch's end and the frees, to `.LBB507_105` (`AtXDropped`). -/
 theorem xinline_dropped [Host] {K0 S Sw Sd : Nat} {rt : Runtime} {C : CallG} {m : MachineData}
     (hcode : Placed code K0) (hfree : FreeSpec rt S) (h : AppendCallSite rt S Sw Sd C m)
-    {st : MachineState} (hs : AtXInline rt S C m st) : Eventually (Host.step) (AtXDropped K0 rt S C m) st := by
+    {st : MachineState} (hs : AtXInline rt S C m st) : Eventually (step1 Host.exe) (AtXDropped K0 rt S C m) st := by
   have hP := h.toAppendCallPre
   refine (append_xinline hcode hP hs).bind fun s1 h1 ↦ ?_
   refine Eventually.bind ?_ fun s2 h2 ↦ (append_xclear hcode hP h2).bind fun s3 h3 ↦ append_xdrop hcode hP hfree h3

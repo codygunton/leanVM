@@ -65,25 +65,25 @@ private def refusedGrow [Host] (kr kf : Nat) (m : MachineState) : Prop :=
   0 < (reg m.data .rcx).toNat ∧ (reg m.data .rcx).toNat < 2 ^ 63 ∧
   let n := reg m.data .rcx
   let fresh := reg m.data .rsi = 0
-  Eventually (Host.step) (fun entered =>
+  Eventually (step1 Host.exe) (fun entered =>
     entered.pc = (if fresh then Kraken.label! "malloc" else Kraken.label! "realloc") ∧
     (if fresh then reg entered.data .rdi = n else
       reg entered.data .rdi = reg m.data .rdx ∧ reg entered.data .rsi = n) ∧
     retOf entered.data = Host.addrOf (kf + (if fresh then 28 else 18)) ∧
-    Eventually (Host.step) (fun returned =>
+    Eventually (step1 Host.exe) (fun returned =>
       returned.pc = retOf entered.data ∧ reg returned.data .rax = 0 ∧
       rspOf returned.data = rspOf entered.data + 8#64 ∧
-      Eventually (Host.step) (rawVecStopAt 1) returned) entered) m
+      Eventually (step1 Host.exe) (rawVecStopAt 1) returned) entered) m
 
 private def reserveStopFrom [Host] (kr kf : Nat) (h : ProverAsm.Statement.TranscriptTier.VecHdr)
     (m : MachineState) : Prop :=
   let n := newProofCap (reg m.data .rsi).toNat h.cap.toNat (reg m.data .rdx).toNat
-  Eventually (Host.step) (fun s =>
+  Eventually (step1 Host.exe) (fun s =>
     (2 ^ 64 ≤ bytesRequested m.data ∧ s.pc = Host.addrOf (kr + 28) ∧
-      Eventually (Host.step) (rawVecStopAt 0) s) ∨
+      Eventually (step1 Host.exe) (rawVecStopAt 0) s) ∨
     (bytesRequested m.data < 2 ^ 64 ∧ 2 ^ 63 ≤ n ∧ s.pc = Host.addrOf kf ∧
       reg s.data .rcx = BitVec.ofNat 64 n ∧ retOf s.data = Host.addrOf (kr + 19) ∧
-      Eventually (Host.step) (rawVecStopAt 0) s) ∨
+      Eventually (step1 Host.exe) (rawVecStopAt 0) s) ∨
     (bytesRequested m.data < 2 ^ 64 ∧ n < 2 ^ 63 ∧ reg s.data .rcx = BitVec.ofNat 64 n ∧
       refusedGrow kr kf s)) m
 
@@ -100,14 +100,14 @@ def C307ReserveProvenance [Host] : Prop :=
     MallocSpec rt Sr → ReallocSpec rt Sr → Sr + 80 ≤ S →
     ProverAsm.Statement.RawVec.ReservePreFor 1 1 false rt S σ h m →
     let n := newProofCap (reg m .rsi).toNat h.cap.toNat (reg m .rdx).toNat
-    Eventually (Host.step) (fun s =>
+    Eventually (step1 Host.exe) (fun s =>
       (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
         ProverAsm.Statement.RawVec.ReservePostFor 1 1 rt S σ h m s.data) ∨
       (2 ^ 64 ≤ bytesRequested m ∧ s.pc = Host.addrOf (kr + 28) ∧
-        Eventually (Host.step) (rawVecStopAt 0) s) ∨
+        Eventually (step1 Host.exe) (rawVecStopAt 0) s) ∨
       (bytesRequested m < 2 ^ 64 ∧ 2 ^ 63 ≤ n ∧ s.pc = Host.addrOf kf ∧
         reg s.data .rcx = BitVec.ofNat 64 n ∧ retOf s.data = Host.addrOf (kr + 19) ∧
-        Eventually (Host.step) (rawVecStopAt 0) s) ∨
+        Eventually (step1 Host.exe) (rawVecStopAt 0) s) ∨
       (bytesRequested m < 2 ^ 64 ∧ n < 2 ^ 63 ∧ reg s.data .rcx = BitVec.ofNat 64 n ∧
         refusedGrow kr kf s)) ⟨m, Host.addrOf kr⟩
 
@@ -149,7 +149,7 @@ def C307HandoffProvenance [Host] : Prop :=
     GrindSpec rt Sg tb cell off → sc.tbs 0 = tb → sc.off = off → S ≤ grindStack Sg + 8 →
     (∀ x, observeStack + 16 ≤ S → SitePre rt S σ sponge bytes openings heap x ps m →
       GrindReady rt Sg tb cell σ T p wp sc sponge bytes openings heap ps whirSite.frame m →
-      Eventually (Host.step) (fun s =>
+      Eventually (step1 Host.exe) (fun s =>
         (s.pc = Host.addrOf (k + 3210) ∧
           GrindBack rt S Sg tb cell σ T p wp sc sponge bytes openings heap x ps m s.data) ∨
         (atWhirReserve kr ks ka kg true s ∧ ∃ h,
@@ -157,7 +157,7 @@ def C307HandoffProvenance [Host] : Prop :=
         ⟨m, Host.addrOf (k + 3193)⟩) ∧
     (∀ xs, addScalarStack Sa + 8 ≤ S →
       PolyPre rt S Sg tb cell σ T p wp sc sponge bytes openings heap xs ps m →
-      Eventually (Host.step) (fun s =>
+      Eventually (step1 Host.exe) (fun s =>
         (s.pc = Host.addrOf (k + 7698) ∧
           PolyPost rt S Sg tb cell σ T p wp sc sponge bytes openings heap xs ps m s.data) ∨
         (atWhirReserve kr ks ka kg false s ∧ ∃ h,
@@ -181,7 +181,7 @@ private theorem all_exists {P : MachineState → Prop} :
   | _ => exact fun h => h.elim
 
 private theorem not_eventually_false [Host] {s : MachineState} :
-    ¬ Eventually (Host.step) (fun _ => False) s := by
+    ¬ Eventually (step1 Host.exe) (fun _ => False) s := by
   intro h
   induction h with
   | done _ h => exact h
@@ -206,8 +206,8 @@ private theorem stop_of_cases {h : VecHdr} {s : MachineState}
   have hrcx : (reg t.data .rcx).toNat = newCapOf (reg s.data .rsi).toNat h.cap.toNat (reg s.data .rdx).toNat := by
     rw [h2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   refine ⟨h1, h3, by omega, by omega, hR.mono fun e ⟨hE, hret⟩ => ?_⟩
-  have hret' : Eventually (Host.step) (fun r => r.pc = retOf e.data ∧ reg r.data .rax = 0 ∧
-      rspOf r.data = rspOf e.data + 8#64 ∧ Eventually (Host.step) (rawVecStopAt 1) r) e :=
+  have hret' : Eventually (step1 Host.exe) (fun r => r.pc = retOf e.data ∧ reg r.data .rax = 0 ∧
+      rspOf r.data = rspOf e.data + 8#64 ∧ Eventually (step1 Host.exe) (rawVecStopAt 1) r) e :=
     hret.mono fun _ ⟨r1, r2, r3⟩ => by
       rcases r3 with ⟨r0, rs⟩ | ⟨-, rf⟩
       · exact ⟨r1, r0, r2, rs⟩
@@ -224,10 +224,10 @@ private theorem stop_of_cases {h : VecHdr} {s : MachineState}
 next level, by `hDecided`. -/
 private theorem frozen_of_handoff
     (hDecided : ∀ (h : VecHdr) (K : MachineState → Prop) (s : MachineState),
-      ReserveCases kr kf h K s → ReserveCases kr kf h (fun _ => False) s ∨ Eventually (Host.step) K s)
+      ReserveCases kr kf h K s → ReserveCases kr kf h (fun _ => False) s ∨ Eventually (step1 Host.exe) K s)
     {AR AR' Q : MachineState → Prop} (hAR : ∀ s, AR s → AR' s) :
     ∀ (n : Nat) (s : MachineState), HandoffN kr kf AR Q n s →
-      Eventually (Host.step) (fun s => Q s ∨ (AR' s ∧ ∃ h,
+      Eventually (step1 Host.exe) (fun s => Q s ∨ (AR' s ∧ ∃ h,
         ProverAsm.Statement.RawVec.RawVecAt s.data.dmem (reg s.data .rdi) h ∧ reserveStopFrom kr kf h s)) s
   | 0, _, hq => .done _ (.inl hq)
   | _ + 1, _, .inl hq => .done _ (.inl hq)
@@ -256,7 +256,7 @@ def C307HandoffProvenanceRoom [Host] : Prop :=
     GrindSpec rt Sg tb cell off → sc.tbs 0 = tb → sc.off = off → S ≤ grindStack Sg + 8 →
     (∀ x, observeStack + 16 ≤ S → SitePre rt S σ sponge bytes openings heap x ps m →
       GrindReady rt Sg tb cell σ T p wp sc sponge bytes openings heap ps whirSite.frame m →
-      Eventually (Host.step) (fun s =>
+      Eventually (step1 Host.exe) (fun s =>
         (s.pc = Host.addrOf (k + 3210) ∧
           GrindBack rt S Sg tb cell σ T p wp sc sponge bytes openings heap x ps m s.data) ∨
         (atWhirReserve kr ks ka kg true s ∧ ∃ h,
@@ -264,7 +264,7 @@ def C307HandoffProvenanceRoom [Host] : Prop :=
         ⟨m, Host.addrOf (k + 3193)⟩) ∧
     (∀ xs, addScalarStack Sa + 8 ≤ S →
       PolyPre rt S Sg tb cell σ T p wp sc sponge bytes openings heap xs ps m →
-      Eventually (Host.step) (fun s =>
+      Eventually (step1 Host.exe) (fun s =>
         (s.pc = Host.addrOf (k + 7698) ∧
           PolyPost rt S Sg tb cell σ T p wp sc sponge bytes openings heap xs ps m s.data) ∨
         (atWhirReserve kr ks ka kg false s ∧ ∃ h,
@@ -277,7 +277,7 @@ theorem handoffProvenanceRoom [Host]
     -- end has at each reserve entry the block arm going on to the next call (`HandoffN`). This hypothesis fixes at
     -- the entry whether the allocator's return is null on every path or every path goes on.
     (hDecided : ∀ (kr kf : Nat) (h : VecHdr) (K : MachineState → Prop) (s : MachineState),
-      ReserveCases kr kf h K s → ReserveCases kr kf h (fun _ => False) s ∨ Eventually (Host.step) K s) :
+      ReserveCases kr kf h K s → ReserveCases kr kf h (fun _ => False) s ∨ Eventually (step1 Host.exe) K s) :
     C307HandoffProvenanceRoom := by
   intro k kr kf ks ka kg ko kd kn kc rt S Sg Sa Sr Sw tb cell off σ T p wp sc sponge bytes openings heap ps m
     hp hpr hpf hps hpa hpg hpo hpd hpn hpc hC hS0 hSw hcl hA hB hS hSa _ _ _ _ _ htb hoff hSS
@@ -309,7 +309,7 @@ theorem handoffProvenance_frozen [Host]
     GrindSpec rt Sg tb cell off → sc.tbs 0 = tb → sc.off = off → S ≤ grindStack Sg + 8 →
       Sr + 136 ≤ S ∧ Sr + 80 ≤ Sa)
     (hDecided : ∀ (kr kf : Nat) (h : VecHdr) (K : MachineState → Prop) (s : MachineState),
-      ReserveCases kr kf h K s → ReserveCases kr kf h (fun _ => False) s ∨ Eventually (Host.step) K s) :
+      ReserveCases kr kf h K s → ReserveCases kr kf h (fun _ => False) s ∨ Eventually (step1 Host.exe) K s) :
     C307HandoffProvenance := by
   intro k kr kf ks ka kg ko kd kn kc rt S Sg Sa Sr Sw tb cell off σ T p wp sc sponge bytes openings heap ps m
     hp hpr hpf hps hpa hpg hpo hpd hpn hpc hC hS0 hSw hcl hA hB hRP hO hSe hAd hG htb hoff hSS

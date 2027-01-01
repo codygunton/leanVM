@@ -137,7 +137,7 @@ theorem fresh_out (hpre : ESquarePre S x m0) (hS : 48 ≤ S) {g' : Nat → BitVe
 
 /-- **From the entry to the last load.** -/
 theorem entry_step (hp : Placed code k) (hpre : ESquarePre S x m0) (hS : 48 ≤ S) :
-    Eventually (Host.step) (fun st => ∃ g, At2 k m0 48 NoOut NoH ld (PLd S k m0) g st)
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 NoOut NoH ld (PLd S k m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := At2.entry2b (k := k) (Out := NoOut) (H := NoH) (P := fun _ d => d.df = m0.df)
     (entry_wf hpre hS) (entry_words hpre) (fun _ _ _ _ _ _ h => h) (entry_bounds hpre) rfl

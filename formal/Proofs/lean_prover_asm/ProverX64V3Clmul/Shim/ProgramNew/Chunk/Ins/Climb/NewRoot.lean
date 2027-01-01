@@ -131,7 +131,7 @@ theorem pnrx_leaf (hr : r.Ok rt S) (hS : fsz ≤ S) {c : Cut2}
 /-- **`NR` to `NC`**: the middle entry's capacity stored on the frame. -/
 theorem nr_nc (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S NR (PNR rt r cj w) g st) :
-    Eventually (Host.step) (r.In S NC (PNRx rt r cj w [])) st := by
+    Eventually (step1 Host.exe) (r.In S NC (PNRx rt r cj w [])) st := by
   refine At2.walk hr.1 hA (cuts := ccuts) (jt := jt) wNR ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine .done _ ⟨_, hA.next (B := NC) hm hpc (σ := []) (p := 13) (lim := [(0, 0, fsz)]) ok_NRC
@@ -144,7 +144,7 @@ theorem nr_nc (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVec
 theorem nc_nm (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
     (hmal : MallocSpec rt Sc) {cj w : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S NC (PNRx rt r cj w []) g st) :
-    Eventually (Host.step) (r.In S NM (PNM rt r cj w)) st := by
+    Eventually (step1 Host.exe) (r.In S NM (PNM rt r cj w)) st := by
   obtain ⟨ns, nL, nR, nT, v, hB, hl, he, hat, hT, hTa, hTv, hTh, hL, hLa, hLh, h9070, hR, hRa, hRh,
     hRp, h9569, hmid⟩ := hA.p
   have hb := hB.1

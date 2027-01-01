@@ -395,7 +395,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem ui2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ui2
       (PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true true true true true EU2)) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ui4
         (PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true true true true true EU4)) g'' st' (rtRel σ0.own) ∧
         μ (.ui 4) g'' < μ (.ui 2) g') st := by
@@ -434,7 +434,7 @@ theorem ui2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 theorem ui3_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ui3
       (PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true true true false false EU3)) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ui4
         (PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true true true true true EU4)) g'' st' (rtRel σ0.own) ∧
         μ (.ui 4) g'' < μ (.ui 3) g') st := by
@@ -520,7 +520,7 @@ theorem ui0_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ui0
       (PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true false false false false EU0)) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ui1
         (PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true true false true false EU1)) g'' st' (rtRel σ0.own) ∧
         μ (.ui 1) g'' < μ (.ui 0) g') st := by
@@ -714,7 +714,7 @@ theorem ui1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ui1
       (PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true true false true false EU1)) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => ∃ g'',
+    Eventually (step1 Host.exe) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ui2
         (PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true true true true true EU2)) g'' st' (rtRel σ0.own) ∧
         μ (.ui 2) g'' < μ (.ui 1) g') st := by

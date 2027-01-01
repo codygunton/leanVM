@@ -44,8 +44,8 @@ include C
 theorem C0.s_b1 (T : Tail hF rt S σ (cb m0 a) m0 mp [] st) (h13 : st.data.regs.get64 .r13 = a)
     (h0 : fieldOf m0.dmem a 0 ≠ 0) (hpc : st.pc = Host.addrOf (k + b1Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp (b0s m0 a) st' → st'.data.regs.get64 .r13 = a →
-      st'.pc = Host.addrOf (k + b2Offset) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      st'.pc = Host.addrOf (k + b2Offset) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hv : b0s m0 a = [(BitVec.ofNat 64 (fieldOf m0.dmem a 1), 48 * fieldOf m0.dmem a 0)] := by
     simp [b0s, vecBlock, h0]
   have hp : [] ++ (BitVec.ofNat 64 (fieldOf m0.dmem a 1), 48 * fieldOf m0.dmem a 0) :: [] <+: cb m0 a := by
@@ -73,8 +73,8 @@ theorem C0.skip {d : List Blk} (T : Tail hF rt S σ (cb m0 a) m0 mp d st) (h13 :
     (hc : c.eval (E m0 st.data [(a, 128)] 0) = true) (hl : Kraken.label! l = Host.addrOf (k + kn))
     (hpc : st.pc = Host.addrOf (k + kt)) {R : MachineState → Prop}
     (cont : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp d st' → st'.data.regs.get64 .r13 = a →
-      st'.pc = Host.addrOf (k + kn) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      st'.pc = Host.addrOf (k + kn) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hm := m_p T.rsp 0 h13
   refine T.test (hk.trans C.hp.1 hne) hx (wf1 (ret := 0) (a := (a, 128)) (C.frmOk T) (C.pArea T)) hm rfl
     hmem ⟨hreg .rsp (by simp), by decide⟩ hpc fun st1 T1 hm1 _ hpc1 ↦ ?_
@@ -93,7 +93,7 @@ capacity zero, no block left; the return. -/
 theorem C0.s_end (T : Tail hF rt S σ (cb m0 a) m0 mp (cb m0 a) st) (h13 : st.data.regs.get64 .r13 = a)
     (h3 : fieldOf m0.dmem a 3 = 0) (h5 : fieldOf m0.dmem a 5 = 0) (h6 : fieldOf m0.dmem a 6 = 0)
     (hpc : st.pc = Host.addrOf (k + b25Offset)) :
-    Eventually (Host.step) (Done hF rt S σ (cb m0 a) m0) st := by
+    Eventually (step1 Host.exe) (Done hF rt S σ (cb m0 a) m0) st := by
   have hq := q25_34_regs
   have hc5 : (tz 40).eval (E m0 st.data [(a, 128)] 0) = true := by
     show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((E m0 st.data [(a, 128)] 0).load 1 40 8)
@@ -134,8 +134,8 @@ theorem Cx.bucket_end (T : Tail hF rt S σ (cb m0 a) m0 mp
       (pre m0 a t ++ ups (rbk m0 a t) (vlen m0 a t)) st) (K : Bk m0 a t g B st)
     (hpc : st.pc = Host.addrOf (k + b20Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp (pre m0 a (t + 1)) st' →
-      Bk m0 a t g B st' → st'.pc = Host.addrOf (k + b6Offset) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Bk m0 a t g B st' → st'.pc = Host.addrOf (k + b6Offset) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have ht := K.ht
   have hd : pre m0 a t ++ ups (rbk m0 a t) (vlen m0 a t) <+: pre m0 a (itm m0 a) := pfx_el ht le_rfl
   refine C.run T b20_in_code (List.cons_ne_nil _ _) (q20_exit ▸ q20.run) (fun _ h ↦ by cases h)
@@ -187,8 +187,8 @@ theorem Cx.buckets (T : Tail hF rt S σ (cb m0 a) m0 mp (pre m0 a t) st)
     (hpc : st.pc = Host.addrOf (k + b7Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp (pre m0 a (itm m0 a)) st' →
       LW m0 st'.data.dmem 8 a.toNat → LW m0 st'.data.dmem 24 (msk m0 a) →
-      st'.pc = Host.addrOf (k + b23Offset) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      st'.pc = Host.addrOf (k + b23Offset) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨N, hN⟩ : ∃ N, itm m0 a - t = N := ⟨_, rfl⟩
   induction N using Nat.strong_induction_on generalizing t g B st with
   | _ N ih =>
@@ -196,7 +196,7 @@ theorem Cx.buckets (T : Tail hF rt S σ (cb m0 a) m0 mp (pre m0 a t) st)
   refine scan_to10 C T I (pre_le ht.le) hrcx hpc fun st1 g1 B1 T1 I1 h40 hB1 hpc1 ↦ ?_
   have after : ∀ st2, Tail hF rt S σ (cb m0 a) m0 mp
       (pre m0 a t ++ ups (rbk m0 a t) (vlen m0 a t)) st2 → Bk m0 a t g1 B1 st2 →
-      st2.pc = Host.addrOf (k + b20Offset) → Eventually (Host.step) R st2 :=
+      st2.pc = Host.addrOf (k + b20Offset) → Eventually (step1 Host.exe) R st2 :=
     fun st2 T2 K2 hpc2 ↦ C.bucket_end T2 K2 hpc2 fun st3 T3 K3 hpc3 ↦
       scan_b6 C T3 K3.scan K3.hB K3.l40 hpc3 (fun st4 T4 h8 h24 hl hpc4 ↦ by
         rw [hl] at T4; exact cont st4 T4 h8 h24 hpc4)
@@ -215,8 +215,8 @@ theorem Cx.tbl_end (T : Tail hF rt S σ (cb m0 a) m0 mp (pre m0 a (itm m0 a)) st
     (h8 : LW m0 st.data.dmem 8 a.toNat) (h24 : LW m0 st.data.dmem 24 (msk m0 a))
     (hpc : st.pc = Host.addrOf (k + b23Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp (cb m0 a) st' → st'.data.regs.get64 .r13 = a →
-      st'.pc = Host.addrOf (k + b25Offset) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      st'.pc = Host.addrOf (k + b25Offset) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨ret, hret⟩ : ∃ ret, ret = (Host.addrOf (k + b24Offset + b24.length)).toBitVec := ⟨_, rfl⟩
   have hwf := wf2 (ret := ret) (a := (a, 128)) (b := got) (C.frmOk T) (C.pArea T) (C.gotArea T) C.p_got
   have hm := m_t T.rsp ret h8 fun _ hi ↦ C.got_byte T hi
@@ -256,8 +256,8 @@ theorem Cx.s_b4 (hi0 : itm m0 a ≠ 0) (T : Tail hF rt S σ (cb m0 a) m0 mp (b0s
     (hitm : (st.data.regs.get64 .rcx).toNat = itm m0 a) (hpc : st.pc = Host.addrOf (k + b4Offset))
     {R : MachineState → Prop}
     (cont : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp (cb m0 a) st' → st'.data.regs.get64 .r13 = a →
-      st'.pc = Host.addrOf (k + b25Offset) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      st'.pc = Host.addrOf (k + b25Offset) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hal := C.grp_al (g := 0) (by omega)
   rw [grp0] at hal
   have hwf := wf2 (ret := 0) (a := (a, 128)) (b := (ctl m0 a, 16)) (C.frmOk T)
@@ -317,8 +317,8 @@ theorem C0.tz_hint {d : List Blk} (T : Tail hF rt S σ (cb m0 a) m0 mp d st) {o 
 theorem C0.s_hints (T : Tail hF rt S σ (cb m0 a) m0 mp (b0s m0 a) st) (h13 : st.data.regs.get64 .r13 = a)
     (hpc : st.pc = Host.addrOf (k + b2Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp (cb m0 a) st' → st'.data.regs.get64 .r13 = a →
-      st'.pc = Host.addrOf (k + b25Offset) → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      st'.pc = Host.addrOf (k + b25Offset) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hm := m_p T.rsp 0 h13
   refine T.test (b2_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q2_exit ▸ q2.run)
     (wf1 (ret := 0) (a := (a, 128)) (C.frmOk T) (C.pArea T)) hm rfl q2_mem ⟨q2_regs.1, rfl⟩ hpc
@@ -407,7 +407,7 @@ theorem comp_spec (hp : Placed code k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
   -- From `b2` on.
   have rest : ∀ st', Tail hF rt S σ (cb m0 a) m0 st1.data (b0s m0 a) st' →
       st'.data.regs.get64 .r13 = a → st'.pc = Host.addrOf (k + b2Offset) →
-      Eventually (Host.step) (Done hF rt S σ (cb m0 a) m0) st' :=
+      Eventually (step1 Host.exe) (Done hF rt S σ (cb m0 a) m0) st' :=
     fun st2 T2 h2 hpc2 ↦ C.s_hints T2 h2 hpc2 fun st3 T3 h13' hpc3 ↦ C.s_end T3 h13' h3 h5 h6 hpc3
   by_cases h0 : fieldOf m0.dmem a 0 = 0
   · simp only [h0, decide_true, ↓reduceIte, hp.label label_2_at, label_2_eq] at hpc1

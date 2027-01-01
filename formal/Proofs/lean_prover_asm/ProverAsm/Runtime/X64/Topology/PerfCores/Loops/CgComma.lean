@@ -40,7 +40,7 @@ theorem cgShort_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : M
     (hB : reg st.data .rcx + reg st.data .r8 = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .r8 = C0 + BitVec.ofNat 64 i0) (hL : reg st.data .rdx = C0 + BitVec.ofNat 64 n)
     (hpc : st.pc = Host.addrOf (k + 272)) :
-    Eventually (Host.step) (fun st' ↦ Kp [.r8] st.data st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Kp [.r8] st.data st'.data ∧
       ((st'.pc = Host.addrOf (k + 278) ∧ reg st'.data .r8 = C0 + BitVec.ofNat 64 n) ∨
         (st'.pc = Host.addrOf (k + 339) ∧ ∃ j < n, reg st'.data .r8 = C0 + BitVec.ofNat 64 j))) st := by
   refine loop (fun μ s ↦ Kp [.r8] st.data s.data ∧ ∃ i, i < n ∧ μ = n - i ∧
@@ -92,7 +92,7 @@ theorem cgHead_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : Ma
     (hB : reg st.data .rcx + reg st.data .r8 = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .r8 = C0 + BitVec.ofNat 64 i0) (hL : reg st.data .rsi = C0 + BitVec.ofNat 64 n)
     (hpc : st.pc = Host.addrOf (k + 292)) :
-    Eventually (Host.step) (fun st' ↦ Kp [.r8] st.data st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Kp [.r8] st.data st'.data ∧
       ((st'.pc = Host.addrOf (k + 298) ∧ reg st'.data .r8 = C0 + BitVec.ofNat 64 n) ∨
         (st'.pc = Host.addrOf (k + 339) ∧ ∃ j < n, reg st'.data .r8 = C0 + BitVec.ofNat 64 j))) st := by
   refine loop (fun μ s ↦ Kp [.r8] st.data s.data ∧ ∃ i, i < n ∧ μ = n - i ∧
@@ -144,7 +144,7 @@ theorem cgTail_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : Ma
     (hB : reg st.data .rcx + reg st.data .r8 = A + BitVec.ofNat 64 i0)
     (hC : reg st.data .r8 = C0 + BitVec.ofNat 64 i0) (hL : reg st.data .rdx = C0 + BitVec.ofNat 64 n)
     (hpc : st.pc = Host.addrOf (k + 330)) :
-    Eventually (Host.step) (fun st' ↦ Kp [.r8] st.data st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Kp [.r8] st.data st'.data ∧
       ((st'.pc = Host.addrOf (k + 336) ∧ reg st'.data .r8 = C0 + BitVec.ofNat 64 n) ∨
         (st'.pc = Host.addrOf (k + 337) ∧ ∃ j < n, reg st'.data .r8 = C0 + BitVec.ofNat 64 j))) st := by
   refine loop (fun μ s ↦ Kp [.r8] st.data s.data ∧ ∃ i, i < n ∧ μ = n - i ∧
@@ -196,7 +196,7 @@ theorem cgVec_run [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {st : Mac
       ".LCPI584_2").toBitVec 16)
     (hL : (reg st.data .r8).toNat = n - 16)
     (hi : (reg st.data .rsi).toNat ≤ n - 16) (hpc : st.pc = Host.addrOf (k + 305)) :
-    Eventually (Host.step) (fun st' ↦ Kp [.rsi, .r9, .r10] st.data st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Kp [.rsi, .r9, .r10] st.data st'.data ∧
       st'.pc = Host.addrOf (k + 319) ∧ (reg st'.data .rsi).toNat ≤ n) st := by
   refine loop (fun μ s ↦ Kp [.rsi, .r9, .r10] st.data s.data ∧ μ = n - (reg s.data .rsi).toNat ∧
       (reg s.data .rsi).toNat ≤ n - 16 ∧ s.pc = Host.addrOf (k + 305)) ?_ ⟨Kp.refl _, rfl, hi, hpc⟩

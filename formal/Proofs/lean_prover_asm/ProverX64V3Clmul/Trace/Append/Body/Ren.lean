@@ -165,8 +165,8 @@ def WalksAs (ρi : RegRen) (code : List Directive) (i : Nat) (S0 : SState) (Ls :
   ∀ {env : Env} {k : Nat}, Placed code k → env.WFRo → AllOf (fun l ↦ l.2.stop.RetOk env k) Ls → ∀ {st : MachineState},
     st.pc = Host.addrOf (k + i) → Match env S0 (ρi.view st.data) → ∀ {R : MachineState → Prop},
     AllOf (fun l ↦ ∀ st', Match env l.2.plain.S (l.1.view st'.data) ∧ CondsOk env l.2.conds ∧
-      l.2.stop.Ok env k { st' with data := l.1.view st'.data } → Eventually (Host.step) R st') Ls →
-    Eventually (Host.step) R st
+      l.2.stop.Ok env k { st' with data := l.1.view st'.data } → Eventually (step1 Host.exe) R st') Ls →
+    Eventually (step1 Host.exe) R st
 
 /-- `WalksAs` with one renaming `ρo` at all the leaves. -/
 def WalkAs (ρi ρo : RegRen) (code : List Directive) (i : Nat) (S0 : SState) (Ls : List Leaf) : Prop :=
@@ -396,8 +396,8 @@ theorem WalkAs.cases {ρi ρo : RegRen} {code : List Directive} {i : Nat} {S0 : 
     (hret : ∀ lf ∈ Ls, lf.stop.RetOk env k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hm : Match env S0 (ρi.view st.data)) {R : MachineState → Prop}
     (cont : ∀ lf ∈ Ls, ∀ st', Match env lf.plain.S (ρo.view st'.data) ∧ CondsOk env lf.conds ∧
-      lf.stop.Ok env k { st' with data := ρo.view st'.data } → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      lf.stop.Ok env k { st' with data := ρo.view st'.data } → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   h hp hwf (allOf_of_mem fun l hl ↦ by obtain ⟨lf, hlf, rfl⟩ := List.mem_map.mp hl; exact hret lf hlf) hpc hm
     (allOf_of_mem fun l hl ↦ by obtain ⟨lf, hlf, rfl⟩ := List.mem_map.mp hl; exact cont lf hlf)
 
@@ -427,10 +427,10 @@ theorem WalksAs.only {ρi : RegRen} {code : List Directive} {i : Nat} {S0 : SSta
   intro env k hp hwf hret st hpc hm R cont
   have key : ∀ {Ls Ls' : List (RegRen × Leaf)}, OnlyOf Ls Ls' → AllOf (fun l ↦ l.2.stop.RetOk env k) Ls' →
       AllOf (fun l ↦ ∀ st', Match env l.2.plain.S (l.1.view st'.data) ∧ CondsOk env l.2.conds ∧
-        l.2.stop.Ok env k { st' with data := l.1.view st'.data } → Eventually (Host.step) R st') Ls' →
+        l.2.stop.Ok env k { st' with data := l.1.view st'.data } → Eventually (step1 Host.exe) R st') Ls' →
       AllOf (fun l ↦ l.2.stop.RetOk env k) Ls ∧
       AllOf (fun l ↦ ∀ st', Match env l.2.plain.S (l.1.view st'.data) ∧ CondsOk env l.2.conds ∧
-        l.2.stop.Ok env k { st' with data := l.1.view st'.data } → Eventually (Host.step) R st') Ls := by
+        l.2.stop.Ok env k { st' with data := l.1.view st'.data } → Eventually (step1 Host.exe) R st') Ls := by
     intro Ls
     induction Ls with
     | nil => intro Ls' _ _ _; exact ⟨trivial, trivial⟩
@@ -441,7 +441,7 @@ theorem WalksAs.only {ρi : RegRen} {code : List Directive} {i : Nat} {S0 : SSta
         obtain ⟨r1, c1⟩ := ih h3 hr.2 hc.2
         have hr1 : l'.2.plain.stop.RetOk env k := hr.1
         have hc1 : ∀ st', Match env l'.2.plain.S (l'.1.view st'.data) ∧ CondsOk env l'.2.plain.conds ∧
-          l'.2.plain.stop.Ok env k { st' with data := l'.1.view st'.data } → Eventually (Host.step) R st' := hc.1
+          l'.2.plain.stop.Ok env k { st' with data := l'.1.view st'.data } → Eventually (step1 Host.exe) R st' := hc.1
         rw [h2] at hr1
         rw [h1, h2] at hc1
         refine ⟨⟨hr1, r1⟩, ⟨fun st' ⟨g1, g2⟩ ↦ hc1 st' ⟨?_, g2⟩, c1⟩⟩
@@ -473,8 +473,8 @@ theorem WalksAs.of_ren {ρi : RegRen} {code : List Directive} {jt : List (Nat ×
   have key : ∀ {Ls : List (RegRen × Leaf)} {Ls' : List Leaf}, LeavesAs ρi Ls Ls' →
       AllOf (fun l ↦ l.2.stop.RetOk (env0.ren ρi) k) Ls →
       AllOf (fun l ↦ ∀ st', Match (env0.ren ρi) l.2.plain.S (l.1.view st'.data) ∧ CondsOk (env0.ren ρi) l.2.conds ∧
-        l.2.stop.Ok (env0.ren ρi) k { st' with data := l.1.view st'.data } → Eventually (Host.step) R st') Ls →
-      ∀ lf' ∈ Ls', lf'.stop.RetOk env0 k ∧ ∀ st', lf'.Holds env0 k st' → Eventually (Host.step) R st' := by
+        l.2.stop.Ok (env0.ren ρi) k { st' with data := l.1.view st'.data } → Eventually (step1 Host.exe) R st') Ls →
+      ∀ lf' ∈ Ls', lf'.stop.RetOk env0 k ∧ ∀ st', lf'.Holds env0 k st' → Eventually (step1 Host.exe) R st' := by
     intro Ls
     induction Ls with
     | nil => intro Ls' h _ _ lf' hlf'; cases Ls' with

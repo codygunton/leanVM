@@ -70,12 +70,12 @@ structure Opened (k : Nat) (m m1 : MachineData) : Prop where
 
 /-- A step of the witness's code. -/
 theorem stepAny {P : MachineState → Prop} {s : MachineState} (h : step1In Host.exe (fun _ ↦ True) (fun _ ↦ True) s P) :
-    Host.step s P := allIn_all h
+    step1 Host.exe s P := allIn_all h
 
 /-- **`Once::call` on the word `3`**: the word set to `1`, then the closure's entry. -/
 theorem once_begin (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} (σ : RtState) (f : Int64) (m : MachineData)
     (hpm : OncePre rt S σ f m) (hw : WordAt m.dmem (reg m .rdi) 4 3) :
-    Eventually (Host.step) (fun st ↦ ∃ m1, st = ⟨m1, f⟩ ∧ OnceCallback rt S σ m m1 ∧ WordAt m1.dmem (reg m .rdi) 4 1 ∧
+    Eventually (step1 Host.exe) (fun st ↦ ∃ m1, st = ⟨m1, f⟩ ∧ OnceCallback rt S σ m m1 ∧ WordAt m1.dmem (reg m .rdi) 4 1 ∧
       Opened k m m1) ⟨m, Kraken.label! onceCallLabel⟩ := by
   obtain ⟨hpre, hdf0, ha16, -, hnw, hown, hga, hf, hnwf, -⟩ := hpm
   have hwm : Mapped m.dmem (reg m .rdi) 4 := hw.1
@@ -89,7 +89,7 @@ theorem once_begin (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {rt : Runt
     trivial trivial trivial
   have hlw : env0.load 0 0 4 = BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi) 4) :=
     load4_of_wordAt (by rw [Env.ofMachine_mem0, hb0]; exact ⟨hwm, rfl⟩)
-  suffices h : Eventually (Host.step) (fun st ↦ ∃ m1, st = ⟨m1, f⟩ ∧ rspOf m1 = rspOf m - 16#64 ∧ reg m1 .rdi = reg m .rsi ∧
+  suffices h : Eventually (step1 Host.exe) (fun st ↦ ∃ m1, st = ⟨m1, f⟩ ∧ rspOf m1 = rspOf m - 16#64 ∧ reg m1 .rdi = reg m .rsi ∧
       (∀ g, calleeSaved g = true → m1.regs.get64 g = m.regs.get64 g) ∧
       m1.dmem = put (put (put4 m.dmem (reg m .rdi) 1) (rspOf m - 8#64) (reg m .rdi)) (rspOf m - 8#64 - 8#64)
         (Host.addrOf (k + off 60 + 1)).toBitVec) ⟨m, Host.addrOf (k + off 57)⟩ by
@@ -226,7 +226,7 @@ theorem once_end (hp : NativeRustcX64.Placed libc k) {m m1 m2 : MachineData} (o 
     (hs : ∀ g, calleeSaved g = true → m2.regs.get64 g = m1.regs.get64 g)
     (hf : ∀ p, InRange (rspOf m1) ((rspOf m - rspOf m1).toNat + 8) p → m2.dmem.get? p = m1.dmem.get? p)
     (hw : Mapped m2.dmem (reg m .rdi) 4) :
-    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       (∀ g, calleeSaved g = true → st.data.regs.get64 g = m.regs.get64 g) ∧ st.data.df = m2.df ∧
       st.data.dmem = put4 m2.dmem (reg m .rdi) 0) ⟨m2, retOf m1⟩ := by
   obtain ⟨h1, h2⟩ := o.top
@@ -270,7 +270,7 @@ theorem once_end (hp : NativeRustcX64.Placed libc k) {m m1 m2 : MachineData} (o 
 /-- **`Once::call` on the word `0`**: it returns at once. -/
 theorem once_done (hp : NativeRustcX64.Placed libc k) {rt : Runtime} {S : Nat} (σ : RtState) (f : Int64) (m : MachineData)
     (hpm : OncePre rt S σ f m) (h0 : WordAt m.dmem (reg m .rdi) 4 0) :
-    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ st.data.dmem = m.dmem ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ st.data.dmem = m.dmem ∧
       Saved m st.data) ⟨m, Kraken.label! onceCallLabel⟩ := by
   obtain ⟨hpre, hdf0, ha16, hw, hnw, hown, hga, hf, hnwf, -⟩ := hpm
   have hstk0 := stackOk_zero hpre.1
@@ -306,7 +306,7 @@ theorem once_done (hp : NativeRustcX64.Placed libc k) {rt : Runtime} {S : Nat} (
 /-- `once_end` as the pool's move: from a state with `OnceEndIn` in the open call. -/
 theorem once_end_in (hp : NativeRustcX64.Placed libc k) {o : OnceRun} (ho : Opened k o.m o.m1)
     {Rd Wr : BitVec 64 → Prop} {st : MachineState} {post : MachineState → Prop} (h : OnceEndIn Rd Wr o st post) :
-    Eventually (Host.step) post st := by
+    Eventually (step1 Host.exe) post st := by
   obtain ⟨hpc, hr, hs, hdf, hf, hw, -, -, hpost⟩ := h
   obtain ⟨m2, pc⟩ := st
   dsimp only at hpc hr hs hdf hf hw hpost
@@ -323,7 +323,7 @@ theorem once_end_in (hp : NativeRustcX64.Placed libc k) {o : OnceRun} (ho : Open
 /-- `once_done` as the pool's move. -/
 theorem once_done_ret (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} (σ : RtState)
     (f : Int64) (m : MachineData) (hpm : OncePre rt S σ f m) (h0 : WordAt m.dmem (reg m .rdi) 4 0) :
-    Eventually (Host.step) (RetOf (fun m m' ↦ (∀ g, calleeSaved g = true → m'.regs.get64 g = m.regs.get64 g) ∧
+    Eventually (step1 Host.exe) (RetOf (fun m m' ↦ (∀ g, calleeSaved g = true → m'.regs.get64 g = m.regs.get64 g) ∧
       m'.df = false ∧ Kept m.dmem m'.dmem ∧ SameOutside m.dmem m'.dmem (scratch m (S + onceFrame)) ∧ HoleKept m m') m)
       ⟨m, Kraken.label! onceCallLabel⟩ :=
   ((once_done hp σ f m hpm h0).dfKept hdf).mono fun _ ⟨⟨e1, e2, e3, e4⟩, e5⟩ ↦ ⟨e1, e2, e4.1, e5.trans hpm.2.1,
@@ -332,9 +332,9 @@ theorem once_done_ret (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {rt : R
 /-- **`Once::call`'s run**, for every runtime, given the closure's run from the word `3`. -/
 theorem onceCall_run (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} (Stp : MachineState → Prop) (σ : RtState) (f : Int64)
     (Q : MachineData → MachineData → MachineData → Prop) (m : MachineData) (hpm : OncePre rt S σ f m)
-    (hcl : WordAt m.dmem (reg m .rdi) 4 3 → ∀ m1, OnceCallback rt S σ m m1 → Eventually (Host.step)
+    (hcl : WordAt m.dmem (reg m .rdi) 4 3 → ∀ m1, OnceCallback rt S σ m m1 → Eventually (step1 Host.exe)
       (fun st ↦ RetOf (fun m1 m2 ↦ OnceReturn σ m m1 m2 ∧ Q m m1 m2) m1 st ∨ (AtStop st ∧ Stp st)) ⟨m1, f⟩) :
-    Eventually (Host.step) (fun st ↦ RetOf (OncePost rt S σ Q) m st ∨ (AtStop st ∧ Stp st)) ⟨m, Kraken.label! onceCallLabel⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ RetOf (OncePost rt S σ Q) m st ∨ (AtStop st ∧ Stp st)) ⟨m, Kraken.label! onceCallLabel⟩ := by
   rcases id hpm.2.2.2.1 with h3 | h0
   · refine (once_begin hp hdf σ f m hpm h3).bind ?_
     rintro _ ⟨m1, rfl, hcb, h1, o⟩

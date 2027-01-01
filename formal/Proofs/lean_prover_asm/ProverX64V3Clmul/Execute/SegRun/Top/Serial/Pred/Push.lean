@@ -390,9 +390,9 @@ theorem ap_step [Host] {c : Ctx} {X : PredX} {o : Nat} {a : List Arg} {σ : RtSt
     (hM : PredM c X) {R : MachineState → Prop} (h : AtP c X ap o a σ g st) (hA : ArgG k2 r g)
     (hlt : a.length < (g 150).toNat)
     (hoff : predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = some (some (o, k2, r)))
-    (ke : ∀ a' σ' g' st', AtE c X pe a' σ' g' st' → Eventually (Host.step) R st')
-    (kl : ∀ a' σ' g' st', o + 1 < X.f1.length → AtP c X pl (o + 1) a' σ' g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (ke : ∀ a' σ' g' st', AtE c X pe a' σ' g' st' → Eventually (step1 Host.exe) R st')
+    (kl : ∀ a' σ' g' st', o + 1 < X.f1.length → AtP c X pl (o + 1) a' σ' g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hargs := predTo_push h.loop.args hoff
   have hlast := ev_last (E := ap.envAt c.k g st.data) h.loop.ghosts.f1Len h.loop.g156
     (Nat.lt_of_le_of_lt hM.f1Low (by decide)) h.loop.oLt
@@ -485,9 +485,9 @@ theorem ag_step [Host] {c : Ctx} {X : PredX} {o : Nat} {a : List Arg} {σ : RtSt
     {R : MachineState → Prop} (h : AtP c X ag o a σ g st) (hA : ArgG k2 r g)
     (hoff : predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = some (some (o, k2, r)))
     (kf : ∀ st', AllocAbort st' → R st')
-    (ke : ∀ a' σ' g' st', AtE c X pe a' σ' g' st' → Eventually (Host.step) R st')
-    (kl : ∀ a' σ' g' st', o + 1 < X.f1.length → AtP c X pl (o + 1) a' σ' g' st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (ke : ∀ a' σ' g' st', AtE c X pe a' σ' g' st' → Eventually (step1 Host.exe) R st')
+    (kl : ∀ a' σ' g' st', o + 1 < X.f1.length → AtP c X pl (o + 1) a' σ' g' st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have h' : AtP c X ag' o a σ g st := ⟨h.held.ret 985 (by decide +kernel), h.loop⟩
   have hlen : a.length < 2 ^ 64 := by
     have := predTo_len h.loop.args

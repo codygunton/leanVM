@@ -63,11 +63,11 @@ def C102ScalarFrobenius [Host] : Prop :=
     invHintFrobenius.IsInfixAt ProverX64V3Clmul.Execute.ExecuteMem.code i →
     mulBacksolveFrobenius.IsInfixAt ProverX64V3Clmul.Execute.ExecuteMem.code j →
     ((reg m .r15 = a.c0 ∧ reg m .rbx = a.c1 ∧ reg m .r14 = a.c2) →
-      Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + i + invHintFrobenius.length) ∧
+      Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + i + invHintFrobenius.length) ∧
         st.data.dmem = m.dmem ∧ frobeniusFactors a st.data (reg st.data .rax) (reg st.data .rbx))
         ⟨m, Host.addrOf (k + i)⟩) ∧
     ((reg m .rdi = a.c0 ∧ reg m .rax = a.c1 ∧ reg m .rsi = a.c2) →
-      Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + j + mulBacksolveFrobenius.length) ∧
+      Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + j + mulBacksolveFrobenius.length) ∧
         st.data.dmem = m.dmem ∧ frobeniusFactors a st.data (reg st.data .rdx) (reg st.data .rax))
         ⟨m, Host.addrOf (k + j)⟩)
 
@@ -79,7 +79,7 @@ def C102SegmentFrobenius [Host] : Prop :=
     Placed ProverX64V3Clmul.Execute.SegmentsSegment.code k →
     segInvHintFrobenius.IsInfixAt ProverX64V3Clmul.Execute.SegmentsSegment.code i →
     reg m .r13 = a.c0 → reg m .r14 = a.c1 → reg m .r12 = a.c2 →
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + i + segInvHintFrobenius.length) ∧
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + i + segInvHintFrobenius.length) ∧
       st.data.dmem = m.dmem ∧ frobeniusFactors a st.data (reg st.data .rax) (reg st.data .r14))
       ⟨m, Host.addrOf (k + i)⟩
 

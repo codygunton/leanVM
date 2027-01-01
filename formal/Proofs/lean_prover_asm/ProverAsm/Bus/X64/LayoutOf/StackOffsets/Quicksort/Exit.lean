@@ -49,7 +49,7 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat} 
 theorem x_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st (rtRel σ.own)) :
-    Eventually (Host.step) (Done Stp rt S σ sizes xs m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ sizes xs m0) st := by
   obtain ⟨hdf, hinv, hreg, -, hv⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨-, -, hn, -⟩ := pre_parts hpre

@@ -172,7 +172,7 @@ theorem res_call {rt' : Runtime} {Stp : MachineState → Prop} {B : Nat → Prop
     (hm : Match (cJ.envAt k g st.data) S' st1.data)
     (hpc : st1.pc = Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.reserveSym)
     (hret : retOf st1.data = Host.addrOf (k + 7231)) :
-    Eventually (Host.step) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cR
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cR
       (PR rt' S σ0 T pool wp cell sc sponge proof buf cap0 stack m0)
       (gC [] [] [] (cJ.envAt k g st.data) st2.data) st2 (rl1 σ0 T sc buf cap0) ∨ Stp st2) st1 := by
   obtain ⟨hst, hw, hok, -, rdi, rsi, rdx, rsp, hful⟩ := hlf
@@ -739,8 +739,8 @@ theorem cR_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     {R : MachineState → Prop}
     (hW : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
       (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl1 σ0 T sc buf cap0) → Eventually
-        (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wR ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hF := h.2.2.1
   obtain ⟨σ, lines, p, zcap, zp, pv, hroom, hlimbs, hdf⟩ := hA.p

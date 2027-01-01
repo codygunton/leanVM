@@ -178,7 +178,7 @@ theorem Ctx.row_lt (C : Ctx rt S σ0 lb lm rows m0) {i : Nat} (hi : i < 6) : row
 
 /-- To the first `malloc`'s return. -/
 theorem stepE (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S) :
-    Eventually (Host.step) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 a14 (fun g ↦ mal (g 40) 48 ++ [])
+    Eventually (step1 Host.exe) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 a14 (fun g ↦ mal (g 40) 48 ++ [])
       (fun g _ ↦ AlM 40 g) g st) ⟨m0, Host.addrOf k⟩ := by
   have hA := C.atEntry (k := k) (cs := csA) (als := alsA) (bx := fun _ ↦ []) (P := fun _ _ ↦ True) csA_ok 14
     (fun _ ↦ trivial) rfl
@@ -190,7 +190,7 @@ theorem stepE (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hmal : Mall
 /-- The test of its result. -/
 theorem step14 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k 13 rt S σ0 m0 a14 (fun g ↦ mal (g 40) 48 ++ []) (fun g _ ↦ AlM 40 g) g st) :
-    Eventually (Host.step) (fun st ↦ AllocStop st ∨ ∃ g, AtB k 13 rt S σ0 m0 a16 (fun _ ↦ [])
+    Eventually (step1 Host.exe) (fun st ↦ AllocStop st ∨ ∃ g, AtB k 13 rt S σ0 m0 a16 (fun _ ↦ [])
         (fun _ _ ↦ True) g st)
       st := by
   refine At2.walk hp hA (cuts := [16, 26, 48, 90]) (jt := jumpTable code) w14 ⟨rfl, trivial, trivial⟩
@@ -206,7 +206,7 @@ theorem step14 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) {g : Nat �
 /-- The four row counts less one, in `ymm0`. -/
 theorem step16 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k 13 rt S σ0 m0 a16 (fun _ ↦ []) (fun _ _ ↦ True) g st) :
-    Eventually (Host.step) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 a26 (fun _ ↦ []) (P26 rows) g st) st := by
+    Eventually (step1 Host.exe) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 a26 (fun _ ↦ []) (P26 rows) g st) st := by
   refine At2.walk hp hA (cuts := [16, 26, 48, 90]) (jt := jumpTable code) w16 ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, AtB.edge (B := a26) (σs := σ16) C hA hm hpc ok16 ck16 fun σ H ↦
       H.move .rfl fun _ _ j hj ↦ ?_⟩, trivial⟩
@@ -222,7 +222,7 @@ theorem step16 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) {g : Nat �
 /-- The leading zeros. -/
 theorem step26 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k 13 rt S σ0 m0 a26 (fun _ ↦ []) (P26 rows) g st) :
-    Eventually (Host.step) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 a48 (fun _ ↦ []) (P48 rows) g st) st := by
+    Eventually (step1 Host.exe) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 a48 (fun _ ↦ []) (P48 rows) g st) st := by
   obtain ⟨s, pc⟩ := st
   obtain rfl : pc = Host.addrOf (k + 26) := hA.pc
   have hT : s.zmms.get (w := .W256) (.ymm .mm1) = nibT := nibT_of (hA.m.getV (w := .W256) (r := .ymm .mm1) rfl)
@@ -258,7 +258,7 @@ theorem step26 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) {g : Nat �
 /-- `taus`, and the second `malloc`. -/
 theorem step48 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtB k 13 rt S σ0 m0 a48 (fun _ ↦ []) (P48 rows) g st) :
-    Eventually (Host.step) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 a88 (fun g ↦ mal (g 41) 96 ++ [])
+    Eventually (step1 Host.exe) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 a88 (fun g ↦ mal (g 41) 96 ++ [])
       (fun g _ ↦ AlM 41 g ∧ g 42 = g 40 ∧ Taus rows g) g st) st := by
   refine At2.walk hp hA (cuts := [16, 26, 48, 90]) (jt := jumpTable code) w48 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -309,7 +309,7 @@ theorem step48 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hmal : Mal
 /-- The test of its result; the heights' buffer is closed. -/
 theorem step88 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k 13 rt S σ0 m0 a88 (fun g ↦ mal (g 41) 96 ++ []) (fun g _ ↦ AlM 41 g ∧ g 42 = g 40 ∧ Taus rows g) g st) :
-    Eventually (Host.step) (fun st ↦ AllocStop st ∨ ∃ g, AtB k 13 rt S σ0 m0 a90 (fun g ↦ [(g 42, 48)])
+    Eventually (step1 Host.exe) (fun st ↦ AllocStop st ∨ ∃ g, AtB k 13 rt S σ0 m0 a90 (fun g ↦ [(g 42, 48)])
       (fun g _ ↦ Al8 (g 41) ∧ Taus rows g) g st) st := by
   refine At2.walk hp hA (cuts := [16, 26, 48, 90]) (jt := jumpTable code) w88 ⟨rfl, trivial, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ (.inl (allocStop_of hm hpc (.inl rfl))),
@@ -325,7 +325,7 @@ theorem step88 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) {g : Nat �
 /-- **The prologue and the tables' heights.** -/
 theorem heights_run (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hmal : MallocSpec rt Sr)
     (hSr : Sr + fsz ≤ S) :
-    Eventually (Host.step) (fun st ↦ AllocStop st ∨ ∃ g, AtB k 13 rt S σ0 m0 a90 (fun g ↦ [(g 42, 48)])
+    Eventually (step1 Host.exe) (fun st ↦ AllocStop st ∨ ∃ g, AtB k 13 rt S σ0 m0 a90 (fun g ↦ [(g 42, 48)])
       (fun g _ ↦ Al8 (g 41) ∧ Taus rows g) g st) ⟨m0, Host.addrOf k⟩ := by
   refine Eventually.bind (stepE hp C hmal hSr) fun st ⟨g, hA⟩ ↦ ?_
   refine Eventually.bind (step14 hp C hA) fun st h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun ⟨g, hA⟩ ↦ ?_

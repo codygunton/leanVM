@@ -229,7 +229,7 @@ theorem g_bytecode (hbc : BytecodeTo Stp rt Sr) (hSr : bytecodeStack Sr 0 + 2064
       gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl)
     (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel))
     (hsmall : Wide Stp ∨ ops.length + 1 < 2 ^ 32 := by exact .inr (by decide +kernel)) :
-    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 n { r0 with fl := some (f.bytecode pc cnt op ops) } []) g' st2) st1 := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   have hb0 := frame_region (d := st.data) hA hA0

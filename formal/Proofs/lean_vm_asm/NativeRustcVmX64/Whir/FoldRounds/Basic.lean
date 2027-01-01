@@ -158,7 +158,7 @@ private theorem head_at (h : FoldRoundsPre a s w m) {ret : BitVec 64} {d : Machi
 /-- The bounded resize does not reject: the machine reaches the call to the actual
 plain sumcheck with the current claim and the appended alpha slice. -/
 theorem enter (hp : Placed code k) (h : FoldRoundsPre a s w m) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel ∧
       retOf st.data = Host.addrOf (k + b4Offset) ∧ HeadAt m w st.data)
       ⟨m, Kraken.Labels.label! entryLabel⟩ := by

@@ -267,7 +267,7 @@ theorem execution_late_error_causes [CallShape] {Bs : HeapBlock → Prop} {Lc : 
     (he : SharedEntry (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (b.S - 1024) σ1 H x program bl e ks ebl kbl x.rho mx)
     (hc : ProverX64V3Clmul.Shim.CpuProve.AtCall (fun d ↦ ∃ T, TopologyAt T d) m bl (ebl ++ kbl) mx) (hkb : BlocksAt Bs m (b.S - 1024) σ1 H (ebl ++ kbl) mx) :
     ∃ (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
-      Eventually (Host.step) (fun st' ↦
+      Eventually (step1 Host.exe) (fun st' ↦
         (st'.pc = Host.addrOf (cd + 118) ∧ ∃ d σ', At69 mx d ∧ Runs Host.exe ⟨mx, Host.addrOf cd⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧
           At118At cold b.rt (warmHold σ1 tb T pool wp sc mx.dmem) mx (execStack b + 8) σ1 T pool wp cell tb sc mx d σ' st'.data) ∨
         LateError Bs m b.rt (b.S - 1024) σ1 H e ebl kbl mx st' ∨
@@ -365,7 +365,7 @@ theorem execution_late_error [CallShape] {Bs : HeapBlock → Prop} (K : RunCode 
     (he : SharedEntry (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (b.S - 1024) σ1 H x program bl e ks ebl kbl x.rho mx)
     (hc : ProverX64V3Clmul.Shim.CpuProve.AtCall (fun d ↦ ∃ T, TopologyAt T d) m bl (ebl ++ kbl) mx) (hkb : BlocksAt Bs m (b.S - 1024) σ1 H (ebl ++ kbl) mx) :
     ∃ (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
-      Eventually (Host.step) (fun st' ↦
+      Eventually (step1 Host.exe) (fun st' ↦
         (st'.pc = Host.addrOf (cd + 118) ∧ ∃ d σ', At69 mx d ∧
           At118At cold b.rt (warmHold σ1 tb T pool wp sc mx.dmem) mx (execStack b + 8) σ1 T pool wp cell tb sc mx d σ' st'.data) ∨
         LateError Bs m b.rt (b.S - 1024) σ1 H e ebl kbl mx st' ∨

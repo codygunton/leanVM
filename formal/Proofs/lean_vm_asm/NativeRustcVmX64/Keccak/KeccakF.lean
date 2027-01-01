@@ -34,7 +34,7 @@ theorem keccakF_spec {k : Nat} (hp : Placed Vm.KeccakF.code k)
   intro m0 hpre
   rw [show Kraken.label! NativeRustcVmX64.Vm.KeccakF.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.KeccakF.b0Offset) from hp.label NativeRustcVmX64.Vm.KeccakF.entry_at]
   refine Eventually.bind (KeccakF.prologue_step hp hmemcpy hpre) fun st₁ ⟨hA₁, hpc₁⟩ => ?_
-  have hloop := Sym.loop (tr := Host.step)
+  have hloop := Sym.loop (tr := step1 Host.exe)
     (Q := fun st => KeccakF.At m0 24 st.data ∧ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.KeccakF.b3Offset))
     (fun n st => ∃ i, n = 24 - i ∧ i < 24 ∧ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.KeccakF.b2Offset) ∧ KeccakF.At m0 i st.data)
     (fun n st ⟨i, hn, hi, hpc, hA⟩ => by

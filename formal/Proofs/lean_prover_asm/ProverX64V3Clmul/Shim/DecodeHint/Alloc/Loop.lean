@@ -98,7 +98,7 @@ theorem sz_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arms 
     (hS : frameSize ≤ S) (hfree : FreeSpec rt Sf) (hSf : Sf + frameSize ≤ S) :
     ∀ (N : Nat) (g : Nat → BitVec 64) (st : MachineState), 8 * w m0 4 - (g 47).toNat = N →
       At2 k m0 frameSize (OutD σ0 S m0) (HU m0) szLoop (SzP rt S σ0 arms m0) g st (rtRel σ0.own) →
-      Eventually (Host.step) (Done rt S σ0 names arms m0) st := by
+      Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
   intro N
   induction N using Nat.strong_induction_on with
   | _ N ih =>
@@ -249,7 +249,7 @@ theorem cp_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arms 
     (hS : frameSize ≤ S) (hfree : FreeSpec rt Sf) (hSf : Sf + frameSize ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (OutD σ0 S m0) (HU m0) vwCp (CpP rt S σ0 arms m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Done rt S σ0 names arms m0) st := by
+    Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
   obtain ⟨hdf, ⟨hK, hn, hle, harm⟩, h45, h46, σ1, c, p, l, hrt, hng, hvec, hc0, hl0, hcase⟩ := hA.p
   have hreg : (vwCp.envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
   have hR : ∀ o, o % 8 = 0 → o < 88 →

@@ -67,7 +67,7 @@ variable [Host] {k S Sc : Nat} {m0 : MachineData} {x y : E}
 /-- **From `c6` to the return**: `x * y` at `out`. -/
 theorem c6_step (hp : Placed code k) (hpre : EMulPre S x y m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 128 (Out S m0) NoH c6 (PAt S m0 x y 6) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ EMulPost S x y m0 st.data) st := by
   obtain ⟨⟨hdf, hsame⟩, hl, hpr⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w6 ⟨trivial, trivial⟩ ?_

@@ -281,7 +281,7 @@ theorem dead_false {env : Env} {c : SBool × Bool} (hc : c.1.eval env = c.2) (h 
 theorem step (hp : Placed code k) (C : z.Ok) (hz : z.F = 912) {d : DataMem} (hT : TreeAt d (g 96) (lfG g) (kvOf kap))
     (hK : Arr8 d (g 90) kap) (hk : KapOk kap) (hv : Vals kap g) (hc : c < 210) {p q : Pt} {ws : List Write}
     (hck : stepCk c p q ws = true) (h : Lp z k L Q kap g d c p st) :
-    Eventually (Host.step) (fun st1 ↦ Lp z k L Q kap g d c q st1 ∧
+    Eventually (step1 Host.exe) (fun st1 ↦ Lp z k L Q kap g d c q st1 ∧
       AtO z k 8 [1] (pC q ws) (fun _ ↦ L) (fun _ ↦ Q) g st1) st := by
   unfold stepCk at hck
   split at hck
@@ -377,7 +377,7 @@ theorem pl_new (hk : KapOk kap) (hv : Vals kap g) (hlt : ∀ i < 108, (kvOf kap 
 theorem chain (hp : Placed code k) (C : z.Ok) (hz : z.F = 912) {d : DataMem} (hT : TreeAt d (g 96) (lfG g) (kvOf kap))
     (hK : Arr8 d (g 90) kap) (hk : KapOk kap) (hv : Vals kap g) (hlt : ∀ i < 108, (kvOf kap i).2 < 2 ^ 64)
     (hc : c < 210) : ∀ (l : List Pt) (p : Pt) (st : MachineState), chainCk c p l = true → Lp z k L Q kap g d c p st →
-      Eventually (Host.step) (Lp z k L Q kap g d (c + 1) (hd (c + 1))) st
+      Eventually (step1 Host.exe) (Lp z k L Q kap g d (c + 1) (hd (c + 1))) st
   | [], p, st, hck, h => (step hp C hz hT hK hk hv hc hck h).mono fun st1 ⟨h1, h2⟩ ↦ ⟨h1.at0, h1.same, fun c' hc' ↦ by
       by_cases e : c' = c
       · subst e
@@ -392,7 +392,7 @@ theorem chain (hp : Placed code k) (C : z.Ok) (hz : z.F = 912) {d : DataMem} (hT
 theorem rounds (hp : Placed code k) (C : z.Ok) (hz : z.F = 912) {d : DataMem} (hT : TreeAt d (g 96) (lfG g) (kvOf kap))
     (hK : Arr8 d (g 90) kap) (hk : KapOk kap) (hv : Vals kap g) (hlt : ∀ i < 108, (kvOf kap i).2 < 2 ^ 64) :
     ∀ (n c : Nat) (st : MachineState), c + n = 210 → Lp z k L Q kap g d c (hd c) st →
-      Eventually (Host.step) (Lp z k L Q kap g d 210 (hd 210)) st
+      Eventually (step1 Host.exe) (Lp z k L Q kap g d 210 (hd 210)) st
   | 0, c, st, hn, h => .done _ (by rwa [show c = 210 from hn] at h)
   | n + 1, c, st, hn, h => Eventually.bind (chain hp C hz hT hK hk hv hlt (by omega) (path c) (hd c) st
       (ckR c (by omega)) h) fun st1 h1 ↦ rounds hp C hz hT hK hk hv hlt n (c + 1) st1 (by omega) h1

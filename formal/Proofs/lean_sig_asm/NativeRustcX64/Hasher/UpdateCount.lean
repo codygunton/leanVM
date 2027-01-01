@@ -71,7 +71,7 @@ variable [Host] {k : Nat}
 /-- **Counting the copied bytes**: to `.LUpdate_5` after the turn, or to the absorption. -/
 theorem count_spec (hp : Placed code k) {m0 m : MachineData} (hpre : UpdatePre m0) {c : Nat}
     {Hc : List UInt8} (hcp : Copied m0 c Hc m) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => (st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b2Offset) ∧ Mid m0 c (takeN m0 c Hc) st.data) ∨
         (st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b7Offset) ∧ Full m0 c Hc st.data))
       ⟨m, Host.addrOf (k + NativeRustcX64.Common.Update.b6Offset)⟩ := by

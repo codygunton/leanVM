@@ -197,8 +197,8 @@ theorem entry_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     (cont : ∀ root st, RootOk s m0 root → E a s Q m0 root st.data →
       (st.pc = Host.addrOf (k + b4Offset) ∧ nQ m0 ≠ 0 ∨
         st.pc = Host.addrOf (k + b10Offset) ∧ nQ m0 = 0) →
-      Eventually (Host.step) (Goal a s Q m0) st) :
-    Eventually (Host.step) (Goal a s Q m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
+      Eventually (step1 Host.exe) (Goal a s Q m0) st) :
+    Eventually (step1 Host.exe) (Goal a s Q m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have L := lay hpre
   have hst := pre_stack hpre
   have hts := pre_ts hpre

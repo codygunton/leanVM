@@ -161,7 +161,7 @@ theorem entry_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {g : Nat → Bit
 
 /-- **From the entry to `pre`.** -/
 theorem entry_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 112 (Out σ0 S m0) noH pre (PP rt σ0 m0 P c) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hA0 := entry_at (k := k) hpre hS

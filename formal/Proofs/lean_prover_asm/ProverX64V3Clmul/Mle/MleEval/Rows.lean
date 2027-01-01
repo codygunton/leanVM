@@ -174,7 +174,7 @@ variable [Host] {k : Nat} {X : RowCtx} {m1 : MachineData}
 /-- **One chunk**: from `L22` after `c` chunks, `L22` after `c + 1`, or past the last 129. -/
 theorem dot_step (hp : Placed code k) (hpre : RowPre X m1) {h c : Nat} {st : MachineState}
     (D : DotAt k X m1 h c st) :
-    Eventually (Host.step) (fun st' ↦ DotAt k X m1 h (c + 1) st' ∨ AtFold k X m1 h st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ DotAt k X m1 h (c + 1) st' ∨ AtFold k X m1 h st') st := by
   obtain ⟨hpc, B, hrcx, hr12, hr15, hr9, hr10, hlt, hc, hacc, hrows⟩ := D
   have hP := hpre.hP
   have hwnw : X.wp.toNat + 192 * X.W8 ≤ 2 ^ 64 := hpre.wpNW
@@ -342,7 +342,7 @@ theorem dot_step (hp : Placed code k) (hpre : RowPre X m1) {h c : Nat} {st : Mac
 /-- **The chunk loop**: from `L22` after `c` chunks, 129. -/
 theorem dot_run (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} :
     ∀ (e c : Nat) (st : MachineState), e = X.W8 - c → DotAt k X m1 h c st →
-      Eventually (Host.step) (AtFold k X m1 h) st := by
+      Eventually (step1 Host.exe) (AtFold k X m1 h) st := by
   intro e
   induction e with
   | zero => intro c st he D; have := D.clt; omega

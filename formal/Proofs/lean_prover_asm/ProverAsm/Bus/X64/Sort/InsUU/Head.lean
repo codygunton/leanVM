@@ -52,7 +52,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List (Na
 
 /-- **From the entry**: the outer loop's head at step `1`. -/
 theorem entry_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 0 (Out S m0) (Hs m0 xs.length) h (PH rt σ xs m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hpre (Nat.zero_le S)
@@ -118,7 +118,7 @@ theorem post_sorted {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop
 /-- **The outer loop's head**: not below, the next step or the return; below, the inner loop at `i`. -/
 theorem h_step (hp : Placed code k) (hpre : Pre rt S σ xs m0)
     (hA : At2 k m0 0 (Out S m0) (Hs m0 xs.length) h (PH rt σ xs m0) g st) :
-    Eventually (Host.step) (fun st' => DoneU rt S σ xs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => DoneU rt S σ xs m0 st' ∨
       (∃ g', At2 k m0 0 (Out S m0) (Hs m0 xs.length) h (PH rt σ xs m0) g' st' ∧
         (g 20).toNat < (g' 20).toNat) ∨
       ∃ g', At2 k m0 0 (Out S m0) (Hs m0 xs.length) InsUU.i (PI rt σ xs m0) g' st' ∧ g' 20 = g 20) st := by

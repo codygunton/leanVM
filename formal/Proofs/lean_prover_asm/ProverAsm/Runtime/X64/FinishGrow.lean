@@ -1451,7 +1451,7 @@ theorem post_err (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) {regs : List (
 the call of `realloc`. The `posix_memalign` paths and the dangling block need a size below `8`. -/
 theorem entry_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (hre : ReallocSpec rt Sr)
     (hS : Sr + 80 ≤ S) (hpre : FgPreAl rt S size σ0 m0) :
-    Eventually (Host.step) (fun st' => Done rt S size σ0 m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done rt S size σ0 m0 st' ∨
       (∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH mal (MalP rt σ0 size m0) g' st') ∨
       (∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH postR (PostP rt σ0 S size m0) g' st' (rtRel (Rls σ0 size m0))))
       ⟨m0, Host.addrOf k⟩ := by
@@ -1482,7 +1482,7 @@ theorem entry_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (hre :
 theorem mal_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (hmal : MallocSpec rt Sr)
     (hS : Sr + 80 ≤ S) (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH mal (MalP rt σ0 size m0) g st) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH postM (PostP rt σ0 S size m0) g' st' (rtRel (Rls σ0 size m0)))
       st := by
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
@@ -1494,7 +1494,7 @@ theorem mal_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (hmal : 
 theorem postR_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
     (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH postR (PostP rt σ0 S size m0) g st (rtRel (Rls σ0 size m0))) :
-    Eventually (Host.step) (Done rt S size σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
     (run_relabel (jtDirect_jumpTable code noJmpVal_code) wPostR rfl) ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (post_ok hpre hS hA hm hpc hc.1 (by decide +kernel)
@@ -1506,7 +1506,7 @@ theorem postR_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (hS : 
 theorem postM_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
     (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH postM (PostP rt σ0 S size m0) g st (rtRel (Rls σ0 size m0))) :
-    Eventually (Host.step) (Done rt S size σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
     (run_relabel (jtDirect_jumpTable code noJmpVal_code) wPostM rfl) ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (post_ok hpre hS hA hm hpc hc.1 (by decide +kernel)

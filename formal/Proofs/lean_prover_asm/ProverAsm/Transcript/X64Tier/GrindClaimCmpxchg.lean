@@ -81,7 +81,7 @@ theorem step_of_op {w : Width} {op : Operation w} {ds : List Directive} {k : Nat
     {post : MachineState → Prop}
     (h : (op.interp ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ m
       (fun m' => .done ⟨m', Host.addrOf (k + 1)⟩) (fun a m' => .done ⟨m', a⟩)).All post) :
-    Eventually (Host.step) post ⟨m, Host.addrOf k⟩ :=
+    Eventually (step1 Host.exe) post ⟨m, Host.addrOf k⟩ :=
   Host.eventually_of_interp hk h
 
 /-- **The directive `lock cmpxchg src, a`** at directive `i` of code placed at `k`: from a state
@@ -91,7 +91,7 @@ theorem cmpxchgEq_step {code ds : List Directive} {k i : Nat} (hp : Placed code 
     (hd : code.drop i = .instr (.regular .W64 .W64 (.lock (.cmpxchg src) a)) :: ds)
     {S S' : SState} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
     (h : cmpxchgEq S src a = some S') :
-    Eventually (Host.step) (fun st => Match env S' st.data ∧ st.pc = Host.addrOf (k + i + 1))
+    Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧ st.pc = Host.addrOf (k + i + 1))
       ⟨m, Host.addrOf (k + i)⟩ :=
   step_of_op (List.IsInfixAt.trans ⟨[], by rw [hd, List.append_nil]⟩ hp.1 (List.cons_ne_nil _ _))
     (ok_cmpxchgEq ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ hwf hm h)

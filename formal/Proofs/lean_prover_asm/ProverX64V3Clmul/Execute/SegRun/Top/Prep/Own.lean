@@ -482,7 +482,7 @@ theorem own_step (hL : Layout c)
       st2.data.df = false →
       P' (gC [] [] [(0, 1032, 50), (0, 1040, 51)] (cReady.envAt c.k g st.data) st2.data)
         st2.data) :
-    Eventually (Host.step) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cOwn P'
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cOwn P'
       (gC [] [] [(0, 1032, 50), (0, 1040, 51)] (cReady.envAt c.k g st.data) st2.data) st2 c.rel ∨
       AllocAbort st2) st1 := by
   set E := cReady.envAt c.k g st.data

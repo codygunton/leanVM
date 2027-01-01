@@ -86,10 +86,10 @@ theorem PSt.err (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.r
     (hprog : WordAt st0.data.dmem (c.slot q) 8 c.ph.program.toNat)
     {f : ProverAsm.Model.Execute.Fault}
     (hrun : runOp c.plan s0.ks s0.mem s0.r (.deref o1 o2 o3 mode) = .error f)
-    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (Host.step) R st)
-    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (Host.step) R st)
+    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (step1 Host.exe) R st)
+    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st)
     (htf : t = SegWalk.faultTag f := by rfl) :
-    Eventually (Host.step) R st1 := by
+    Eventually (step1 Host.exe) R st1 := by
   refine (err_exit hpl hS hbaby hL ht5 htb ht hw2 hlv P.on hm1 hpc1 hprog).bind ?_
   rintro st (⟨hpc3, kl, s', eb, hon, hstep, herrAt, hfresh, -⟩ | hst)
   · exact herr st ⟨fun p hp ↦ (kl p (.inl hp)).trans (P.keeps p (.inl hp)), hpc3, s', eb, f, hon,
@@ -110,10 +110,10 @@ theorem PSt.errWalk (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec
     (hprog : WordAt st.data.dmem (c.slot q) 8 c.ph.program.toNat)
     {f : ProverAsm.Model.Execute.Fault}
     (hrun : runOp c.plan s0.ks s0.mem s0.r (.deref o1 o2 o3 mode) = .error f)
-    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (Host.step) R st)
-    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (Host.step) R st)
+    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (step1 Host.exe) R st)
+    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st)
     (htf : t = SegWalk.faultTag f := by rfl) :
-    Eventually (Host.step) R st := by
+    Eventually (step1 Host.exe) R st := by
   set env := c.env st.data [] [] (Host.addrOf (k + i1)).toBitVec with henv
   have hwf : env.WFRo := P.on.env_wf (by simp) (by simp) (by simp)
   have hm : Match env sNone st.data :=
@@ -127,10 +127,10 @@ theorem PSt.oom (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.r
     (hbaby : BabyBlocksPos) {s : LS} {st : MachineState} (P : PSt c s0 L m0 o3 mode s st.data)
     (hpc : st.pc = Host.addrOf (k + 4842)) {f : ProverAsm.Model.Execute.Fault}
     (hrun : runOp c.plan s0.ks s0.mem s0.r (.deref o1 o2 o3 mode) = .error f)
-    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (Host.step) R st)
-    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (Host.step) R st)
+    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (step1 Host.exe) R st)
+    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st)
     (htf : 6 = SegWalk.faultTag f := by rfl) :
-    Eventually (Host.step) R st :=
+    Eventually (step1 Host.exe) R st :=
   P.errWalk hpl hS hbaby oom_leaves.1 oom_leaves.2.1 (by decide) (by decide) (by decide)
     (al := false) pOomA3Ret oom_leaves.2.2 hpc (P.iter0.keep P.keeps).2.2.2.2.2.1 hrun hstop herr htf
 
@@ -139,10 +139,10 @@ theorem PSt.wild2 (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
     (hbaby : BabyBlocksPos) {s : LS} {st : MachineState} (P : PSt c s0 L m0 o3 mode s st.data)
     (hpc : st.pc = Host.addrOf (k + 7833)) {f : ProverAsm.Model.Execute.Fault}
     (hrun : runOp c.plan s0.ks s0.mem s0.r (.deref o1 o2 o3 mode) = .error f)
-    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (Host.step) R st)
-    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (Host.step) R st)
+    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (step1 Host.exe) R st)
+    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st)
     (htf : 1 = SegWalk.faultTag f := by rfl) :
-    Eventually (Host.step) R st :=
+    Eventually (step1 Host.exe) R st :=
   P.errWalk hpl hS hbaby wild2_leaves.1 wild2_leaves.2.1 (by decide) (by decide) (by decide)
     (al := false) pWild2Ret wild2_leaves.2.2 hpc
     (P.on.slot (w := (40, 8, c.ph.program.toNat)) (by simp [slotWords])) hrun hstop herr htf
@@ -213,11 +213,11 @@ theorem a3_check (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
     (hpc : st.pc = Host.addrOf (k + 4837)) {a2 : Nat}
     (hA : derefA2 (mReadOf s0 o1) (pOf s0 o1) pAddr o2 = .ok (a2, s.mem)) (ha2 : a2 < maxCells)
     (h14 : reg st.data .r14 = BitVec.ofNat 64 a2) (hbx : reg st.data .rbx = BitVec.ofNat 64 o3)
-    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (Host.step) R st)
-    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (Host.step) R st)
+    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (step1 Host.exe) R st)
+    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st)
     (hmode : ∀ st : MachineState, st.pc = Host.addrOf (k + 4854) → ∀ s a2,
-      AtMode c s0 L m0 o1 o2 o3 mode a2 s st.data → Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+      AtMode c s0 L m0 o1 o2 o3 mode a2 s st.data → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨-, ho3, -, hfp⟩ := H.fields
   set env := c.env st.data [] [] 0 with henv
   have hwf : env.WFRo := P.on.env_wf (by simp) (by simp) (by simp)
@@ -252,11 +252,11 @@ theorem prod_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
       s.mem.gLogOr (pAddr * g ^ o2) maxCells (.wildPointer (pOf s0 o1)))
     (hbx : reg st.data .rbx = reg m0 .rbx) (h10 : reg st.data .r10 = BitVec.ofNat 64 o3)
     (hbp : reg st.data .rbp = pAddr.lane.toBitVec)
-    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (Host.step) R st)
-    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (Host.step) R st)
+    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (step1 Host.exe) R st)
+    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st)
     (hmode : ∀ st : MachineState, st.pc = Host.addrOf (k + 4854) → ∀ s a2,
-      AtMode c s0 L m0 o1 o2 o3 mode a2 s st.data → Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+      AtMode c s0 L m0 o1 o2 o3 mode a2 s st.data → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨ho2, ho3, hrbx, hfp⟩ := H.fields
   have hmc : maxCells = 268435456 := rfl
   refine pow_entry hpl P hpc ho2 (by rw [hbx]; exact hrbx) fun st1 hpc1 P1 hd1 hcx1 hk1 ↦ ?_
@@ -383,11 +383,11 @@ theorem a2_check (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
     (hlog : (mReadOf s0 o1).gLogBelow pAddr maxCells = (some b, s.mem)) (hb : b < maxCells)
     (hdx : (reg st.data .rdx).toNat % 2 ^ 32 = b) (hbx : reg st.data .rbx = reg m0 .rbx)
     (h10 : reg st.data .r10 = BitVec.ofNat 64 o3) (hbp : reg st.data .rbp = pAddr.lane.toBitVec)
-    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (Host.step) R st)
-    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (Host.step) R st)
+    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (step1 Host.exe) R st)
+    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st)
     (hmode : ∀ st : MachineState, st.pc = Host.addrOf (k + 4854) → ∀ s a2,
-      AtMode c s0 L m0 o1 o2 o3 mode a2 s st.data → Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+      AtMode c s0 L m0 o1 o2 o3 mode a2 s st.data → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨ho2, ho3, hrbx, hfp⟩ := H.fields
   have hmc : maxCells = 268435456 := rfl
   set env := c.env st.data [] [] 0 with henv
@@ -438,11 +438,11 @@ theorem prefix_log (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec 
     (hlm : MemLogMissSpec c.rt c.S) (hbaby : BabyBlocksPos)
     (h0 : OpPre c s0 L (.deref o1 o2 o3 mode) m0) {s : LS} {st : MachineState}
     (A : AtPtr c s0 L m0 o1 o3 mode s st.data) (hpc : st.pc = Host.addrOf (k + 3451))
-    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (Host.step) R st)
-    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (Host.step) R st)
+    {R : MachineState → Prop} (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (step1 Host.exe) R st)
+    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st)
     (hmode : ∀ st : MachineState, st.pc = Host.addrOf (k + 4854) → ∀ s a2,
-      AtMode c s0 L m0 o1 o2 o3 mode a2 s st.data → Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+      AtMode c s0 L m0 o1 o2 o3 mode a2 s st.data → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   have P := A.pst
   have K' : PKeep c s0 m0 o1 st.data := ⟨A.r13, A.r1⟩
   set p := pOf s0 o1 with hpd

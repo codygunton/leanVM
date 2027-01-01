@@ -19,12 +19,12 @@ open NativeRustcX64
 of the closure may use: from the closure's return at `u` the run comes to ANY `E'` to which it comes from the return of `Once::call`. So the walk of the closure can go on past its own return, with what it knows by then. -/
 @[expose] public def OnceCallContSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ (E : MachineState → Prop) (σ : RtState) (f : Int64) (m : MachineData), OncePre rt S σ f m →
-    (∀ v, v.pc = retOf m → rspOf v.data = rspOf m + 8#64 → OnceStatePost rt S σ (fun _ _ _ ↦ False) m v.data → Eventually (Host.step) E v) →
+    (∀ v, v.pc = retOf m → rspOf v.data = rspOf m + 8#64 → OnceStatePost rt S σ (fun _ _ _ ↦ False) m v.data → Eventually (step1 Host.exe) E v) →
     (∀ m1, OnceStateCallback rt S σ m m1 →
       (∀ u : MachineState, u.pc = retOf m1 → rspOf u.data = rspOf m1 + 8#64 → (∃ w, OnceStateReturn σ w m m1 u.data) → ∀ E' : MachineState → Prop,
-        (∀ v, v.pc = retOf m → rspOf v.data = rspOf m + 8#64 → OnceStatePost rt S σ (fun _ a c ↦ a = m1 ∧ c = u.data) m v.data → Eventually (Host.step) E' v) → Eventually (Host.step) E' u) →
-      Eventually (Host.step) E ⟨m1, f⟩) →
-    Eventually (Host.step) E ⟨m, Kraken.label! onceCallLabel⟩
+        (∀ v, v.pc = retOf m → rspOf v.data = rspOf m + 8#64 → OnceStatePost rt S σ (fun _ a c ↦ a = m1 ∧ c = u.data) m v.data → Eventually (step1 Host.exe) E' v) → Eventually (step1 Host.exe) E' u) →
+      Eventually (step1 Host.exe) E ⟨m1, f⟩) →
+    Eventually (step1 Host.exe) E ⟨m, Kraken.label! onceCallLabel⟩
 
 namespace OnceWalk
 

@@ -450,8 +450,8 @@ theorem Frame.call [Host] {l : Label} {P : MachineData → Prop}
     (hQ : ∀ m', Q st1.data m' → Saved st1.data m' ∧ SameOutside st1.data.dmem m'.dmem
       (fun p ↦ InAny outs p ∨ InRange (stackBelow m0 F) L p ∨ InRange (stackBelow st1.data N) N p))
     (cont : ∀ st2 : MachineState, st2.pc = next → Frame m0 F S slots outs st2.data →
-      Q st1.data st2.data → Eventually (Host.step) R st2) :
-    Eventually (Host.step) R st1 := by
+      Q st1.data st2.data → Eventually (step1 Host.exe) R st2) :
+    Eventually (step1 Host.exe) R st1 := by
   have hS1 := hS.1
   have hS2 := hS.2.1
   have hr0 := (rspOf m0).isLt

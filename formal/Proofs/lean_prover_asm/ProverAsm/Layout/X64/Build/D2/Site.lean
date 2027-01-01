@@ -225,7 +225,7 @@ theorem pub_at {i : Nat} (hok : SiteB (site2At i)) (hp : Placed code k)
     sc.off) (hbud : rt.budget + 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hA : AtT k m0 c1066 (TailT none rt S σ0 T pool wp cell sc a k tb m0 0) g st)
     (h0 : 0 < (g 183).toNat) :
-    Eventually (Host.step) (EndAt none rt S σ0 T pool wp cell sc a k tb m0) ⟨st.data, Host.addrOf (k + i)⟩ := by
+    Eventually (step1 Host.exe) (EndAt none rt S σ0 T pool wp cell sc a k tb m0) ⟨st.data, Host.addrOf (k + i)⟩ := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨σ, P, hlv, K⟩ := hA.p.open
   have h94 : 0 < 8 * (g 94).toNat := by obtain ⟨_, -, h2, -⟩ := hA.p.word h0; omega
@@ -297,7 +297,7 @@ theorem pub_step (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Witness.Spl
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T) (hd : DrainSpecMachine rt Sd
     cell sc.off) (hbud : rt.budget + 48 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
     (hA : AtT k m0 c1066 (TailT none rt S σ0 T pool wp cell sc a k tb m0 0) g st) (h0 : 0 < (g 183).toNat) :
-    Eventually (Host.step) (EndAt none rt S σ0 T pool wp cell sc a k tb m0) st := by
+    Eventually (step1 Host.exe) (EndAt none rt S σ0 T pool wp cell sc a k tb m0) st := by
   have hx := pub_at (i := 1066) site2_ok hp hpT h hT hd hbud hSd hA h0
   rwa [show (⟨st.data, Host.addrOf (k + 1066)⟩ : MachineState) = st from by
     rw [← show st.pc = Host.addrOf (k + 1066) from hA.pc]] at hx
@@ -310,7 +310,7 @@ theorem d2_run (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Witness.Split
     (hbud : rt.budget + 48 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038 (PE rt S σ0 T pool wp cell sc a k tb
     (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (Host.step) (EndAt none rt S σ0 T pool wp cell sc a k tb m0) st :=
+    Eventually (step1 Host.exe) (EndAt none rt S σ0 T pool wp cell sc a k tb m0) st :=
   Eventually.bind (start_step hp h hSr hms hA) fun _ hs ↦ hs.elim (fun ⟨hT, _, h0, hA⟩ ↦ pub_step hp hpT h hT hd hbud
       hSd hA h0) fun hx ↦ .done _ hx
 

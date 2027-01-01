@@ -135,7 +135,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {bl : List Region}
 /-- **381's step**: the empty `Vec`s and `stream_of` set, to 407; the capacity's overflow (405) dead. -/
 theorem post_step (hp : Placed code k) (he : Entry c) (h43 : g0 43 = BitVec.ofNat 64 K)
     (hf : 4 * K ≤ 2 ^ 63 - 4) (hM : HeldM c bl M) (hA : AtD k c D post (PAft c g0 bl M) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', AtD k c D al4 (PAft c g0 bl M) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtD k c D al4 (PAft c g0 bl M) g' st') st := by
   have hP : PAft c g0 bl M g st.data := hA.p
   refine At2.walk hp hA wk381 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_, trivial⟩
@@ -158,7 +158,7 @@ theorem post_step (hp : Placed code k) (he : Entry c) (h43 : g0 43 = BitVec.ofNa
 theorem al4_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : MallocSpec c.rt c.S)
     (h43 : g0 43 = BitVec.ofNat 64 K) (hf : 4 * K ≤ 2 ^ 63 - 4) (hM : HeldM c bl M)
     (hA : AtD k c D al4 (PAft c g0 bl M) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', AtD k c D p451 (PHs c g0 bl M K) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtD k c D p451 (PHs c g0 bl M K) g' st') ∨
       ∃ g', AtD k c D hsRet (PHsRet c g0 bl M K) g' st') st := by
   have hP : PAft c g0 bl M g st.data := hA.p
   obtain ⟨hk1, hk0⟩ := ok_al4
@@ -255,7 +255,7 @@ theorem al4_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : Mal
 /-- **414's step**: null, `handle_error`'s stop; a block, to 451 with capacity `K`. -/
 theorem hsRet_step (hp : Placed code k) (he : Entry c) (h43 : g0 43 = BitVec.ofNat 64 K) (hM : HeldM c bl M)
     (hA : AtD k c D hsRet (PHsRet c g0 bl M K) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', AtD k c D p451 (PHs c g0 bl M K) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtD k c D p451 (PHs c g0 bl M K) g' st') ∨
       AllocAbort st') st := by
   have hP : PHsRet c g0 bl M K g st.data := hA.p
   have hrs : hsRet.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
@@ -293,7 +293,7 @@ theorem hsRet_step (hp : Placed code k) (he : Entry c) (h43 : g0 43 = BitVec.ofN
 theorem post_p451 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : MallocSpec c.rt c.S)
     (h43 : g0 43 = BitVec.ofNat 64 K) (hf : 4 * K ≤ 2 ^ 63 - 4) (hM : HeldM c bl M)
     (hA : AtD k c D post (PAft c g0 bl M) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', AtD k c D p451 (PHs c g0 bl M K) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtD k c D p451 (PHs c g0 bl M K) g' st') ∨
       AllocAbort st') st :=
   (post_step hp he h43 hf hM hA).bind fun _ ⟨_, h1⟩ ↦
     (al4_step hp he hl hmal h43 hf hM h1).bind fun _ h ↦ h.elim (fun h2 ↦ .done _ (.inl h2))

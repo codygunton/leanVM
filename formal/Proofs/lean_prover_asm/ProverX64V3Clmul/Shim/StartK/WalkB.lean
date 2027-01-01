@@ -96,7 +96,7 @@ theorem b39_fg (h : SHyp c) (hfg : ProverAsm.Runtime.X64.FinishGrow.FgSpec Prove
     (hc : CondsOk (a39.envAt c.k g s.data) [((SBool.cmp .eq .W64 (.var 108) (.lit 0)).not, true)])
     (hpc : Stop.Ok (a39.envAt c.k g s.data) c.k s1
       (.call ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym 321)) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c fgR (PFgR c) (gC [] [] fgM (a39.envAt c.k g s.data) s2.data) s2) s1 := by
   have hrs : a39.rs.take 6 = baseRs := rfl
   obtain ⟨hb, hg⟩ := hA.p
@@ -222,11 +222,11 @@ theorem b39_fg (h : SHyp c) (hfg : ProverAsm.Runtime.X64.FinishGrow.FgSpec Prove
 
 /-- **`a39`'s walk**: no name, to `c56`; else `finish_grow`, to `fgR`. -/
 theorem stepB39 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (Host.step) Q s)
-    (kF : ∀ g s, AtS c fgR (PFgR c) g s → Eventually (Host.step) Q s)
+    (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) Q s)
+    (kF : ∀ g s, AtS c fgR (PFgR c) g s → Eventually (step1 Host.exe) Q s)
     (hfg : ProverAsm.Runtime.X64.FinishGrow.FgSpec ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym
       c.rt c.S 16) :
-    ∀ g s, AtS c a39 (PA c 8 8) g s → Eventually (Host.step) Q s := by
+    ∀ g s, AtS c a39 (PA c 8 8) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   have hrs : a39.rs.take 6 = baseRs := rfl
   have henv : (a39.envAt c.k g s.data).vars = g := rfl
@@ -269,9 +269,9 @@ theorem shl3 {n : Nat} (hn : n < 2 ^ 32) :
 
 /-- **`fgR`'s walk**: the error to `retS`, `ALLOC_FAILED`; the block to `x43`, no name stored. -/
 theorem stepFgR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kX : ∀ g s, AtS c x43 (PL44 c 0) g s → Eventually (Host.step) Q s)
-    (kR : ∀ g s, AtS c retS (PRet c) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c fgR (PFgR c) g s → Eventually (Host.step) Q s := by
+    (kX : ∀ g s, AtS c x43 (PL44 c 0) g s → Eventually (step1 Host.exe) Q s)
+    (kR : ∀ g s, AtS c retS (PRet c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c fgR (PFgR c) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   have hrs : fgR.rs.take 6 = baseRs := rfl
   obtain ⟨hn0, hg, new, hb, hres⟩ := hA.p
@@ -439,8 +439,8 @@ theorem into_l44 (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
 
 /-- **`x43`'s walk**: the buffer's pointer, in two halves, a word; to `l44`. -/
 theorem stepX43 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} {j : Nat}
-    (kL : ∀ g s, AtS c l44 (PL44 c j) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c x43 (PL44 c j) g s → Eventually (Host.step) Q s := by
+    (kL : ∀ g s, AtS c l44 (PL44 c j) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c x43 (PL44 c j) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   have hrs : x43.rs.take 6 = baseRs := rfl
   obtain ⟨hj, hb, hN, h123, hg⟩ := hA.p
@@ -547,8 +547,8 @@ theorem GA.congr {g g' : Nat → BitVec 64} (hg : GA c 8 8 g)
 `from_utf8` on its bytes, to `u8R`. -/
 theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS : 88 ≤ c.S)
     {Q : MachineState → Prop} {j : Nat}
-    (kU : ∀ g s, AtS c u8R (PU8R c j) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c l44 (PL44 c j) g s → Eventually (Host.step) Q s := by
+    (kU : ∀ g s, AtS c u8R (PU8R c j) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c l44 (PL44 c j) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   have hrs : l44.rs.take 6 = baseRs := rfl
   obtain ⟨hj, hb, hN, h123, hg⟩ := hA.p
@@ -837,8 +837,8 @@ def σS : List (Nat × Sym) := [(127, .bin .add .W64 (.var 31) (.var 121))]
 /-- **`u8R`'s walk**: `from_utf8`'s `Ok` (its error dead), room for the name (`grow_one` dead), to
 `s48`. -/
 theorem stepU8R (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} {j : Nat}
-    (kS : ∀ g s, AtS c s48 (PU8R c j) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c u8R (PU8R c j) g s → Eventually (Host.step) Q s := by
+    (kS : ∀ g s, AtS c s48 (PU8R c j) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c u8R (PU8R c j) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   have hrs : u8R.rs.take 6 = baseRs := rfl
   obtain ⟨hj, hb, hN, h129, h133, h130, h131, h132, hg⟩ := hA.p
@@ -1012,9 +1012,9 @@ theorem s48_store (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState} {j : N
 /-- **`s48`'s walk**: name `j`'s `&str` stored at slot `j`; to `l44` at `j + 1`, or past the last
 name, every byte used (the other side dead), to `c56`. -/
 theorem stepS48 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} {j : Nat}
-    (kL : ∀ g s, AtS c l44 (PL44 c (j + 1)) g s → Eventually (Host.step) Q s)
-    (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c s48 (PU8R c j) g s → Eventually (Host.step) Q s := by
+    (kL : ∀ g s, AtS c l44 (PL44 c (j + 1)) g s → Eventually (step1 Host.exe) Q s)
+    (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c s48 (PU8R c j) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   obtain ⟨hj, hb, hN, h129, h133, -, -, -, hg⟩ := hA.p
   obtain ⟨h30, h2, h120, h121, h122, h124, hat, hin⟩ := hN
@@ -1087,9 +1087,9 @@ theorem stepS48 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} 
 /-- **The names' loop from name `j`**, `k` names left: each name's walk (`l44`, `u8R`, `s48`), to
 `c56` past the last. -/
 theorem loopB (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS : 88 ≤ c.S)
-    {Q : MachineState → Prop} (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (Host.step) Q s) :
+    {Q : MachineState → Prop} (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) Q s) :
     ∀ k j, c.A.names.length - j = k → ∀ g s, AtS c l44 (PL44 c j) g s →
-      Eventually (Host.step) Q s := by
+      Eventually (step1 Host.exe) Q s := by
   intro k
   induction k with
   | zero => exact fun j hk g s hA ↦ absurd hA.p.1 (by omega)
@@ -1103,9 +1103,9 @@ theorem phaseB (h : SHyp c) (hp : Placed code c.k)
     (hfg : ProverAsm.Runtime.X64.FinishGrow.FgSpec ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym
       c.rt c.S 16)
     (hu8 : FromUtf8Spec c.S) (hS : 88 ≤ c.S) {Q : MachineState → Prop}
-    (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (Host.step) Q s)
-    (kR : ∀ g s, AtS c retS (PRet c) g s → Eventually (Host.step) Q s) :
-    ∀ g s, AtS c a39 (PA c 8 8) g s → Eventually (Host.step) Q s :=
+    (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) Q s)
+    (kR : ∀ g s, AtS c retS (PRet c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c a39 (PA c 8 8) g s → Eventually (step1 Host.exe) Q s :=
   stepB39 h hp kC (stepFgR h hp (stepX43 h hp (loopB h hp hu8 hS kC _ 0 rfl)) kR) hfg
 
 end

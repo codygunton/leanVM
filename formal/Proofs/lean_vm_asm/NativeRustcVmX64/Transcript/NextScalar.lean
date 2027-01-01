@@ -73,7 +73,7 @@ theorem nextScalar_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
   -- `b3`: the tag `0` stored, then the `ret`; the model's `none`.
   have finish_none : ∀ st : MachineState, st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TStateNextScalar.b3Offset) →
       Same m0 st.data → nextScalar.run s = none →
-      Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧
+      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
         rspOf st'.data = rspOf m0 + 8#64 ∧ NextScalarPost a s m0 st'.data) st := by
     intro st hpc hK hr
     have hwf : (Env.ofMachine st.data [(o, 32)]).WF :=

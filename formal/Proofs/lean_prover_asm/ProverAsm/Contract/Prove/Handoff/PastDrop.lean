@@ -59,8 +59,8 @@ variable [Host] {Ep : MachineState → Prop} {rt : Runtime} {S k : Nat} {tb : Bi
 theorem LateCutsOf.past {σ : RtState} {M : BitVec 64 → Prop} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {st : MachineState}
     (h : LateCutsOf Ep rt S k σ M tb tlsOff x pi hold a m st) (hr : Runs Host.exe ⟨m, Host.addrOf (k + 118)⟩ st)
     (hN : ∀ {cut σd T pool wp sc w d}, DropAt rt S σ M tb tlsOff x pi hold a m cut σd T pool wp sc w d →
-      Eventually (Host.step) (N σd T pool wp sc w d) ⟨d, Host.addrOf (k + 2658)⟩) :
-    Eventually (Host.step) (PastDrop Ep N rt S k σ M tb tlsOff x pi hold a m) st := by
+      Eventually (step1 Host.exe) (N σd T pool wp sc w d) ⟨d, Host.addrOf (k + 2658)⟩) :
+    Eventually (step1 Host.exe) (PastDrop Ep N rt S k σ M tb tlsOff x pi hold a m) st := by
   rcases h with h | ⟨-, h⟩
   · exact .done _ (.inl h)
   refine (reached h).bind fun joined ⟨h, r1⟩ ↦ ?_
@@ -87,8 +87,8 @@ theorem fromEntry_past {Block : Type} {cold : Option Nat} {C : ProverAsm.Model.O
       (RetainedFromOf Ep Z σ0 m0 rt (S + 8) k · tb tlsOff x (reg mx .r8) · · ·) st)
     (hN : ∀ {σ hold a m M cut σd T pool wp sc w d}, Entry rt (S + 8) σ tb tlsOff x (reg mx .r8) img steps hold a m → BuildRest (S + 8) σ tb tlsOff a m →
       DropAt rt (S + 8) σ M tb tlsOff x (reg mx .r8) hold a m cut σd T pool wp sc w d →
-      Eventually (Host.step) (N σd T pool wp sc w d) ⟨d, Host.addrOf (k + 2658)⟩) :
-    Eventually (Host.step) (FromEntry cold C rt S k σ1 T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx
+      Eventually (step1 Host.exe) (N σd T pool wp sc w d) ⟨d, Host.addrOf (k + 2658)⟩) :
+    Eventually (step1 Host.exe) (FromEntry cold C rt S k σ1 T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx
       (PastFrom Ep N Z σ0 m0 rt (S + 8) k · tb tlsOff x (reg mx .r8) · · ·)) st := by
   cases h with
   | build d m1 σ' a runs at_ entry cut =>

@@ -235,7 +235,7 @@ theorem next_step {A : Cut2} {S79 S38 : SState} {v1 v2 v3 : Sym} {PA : (Nat → 
     (hPA : ∀ d, PA g d → OpenP base hb xs ys h1 hc h2 g d ∧ g 47 = off (g 40) 32 ∧
       WOk (offsetCoord base c) (g 48) (v1.eval (A.envAt k g st.data)) (v2.eval (A.envAt k g st.data))
         (v3.eval (A.envAt k g st.data)) hc d) :
-    Eventually (Host.step) (fun st1 ↦ (ys = [] ∧ ∃ g', AtO (pm rt S σ m hb r0) k 5 [1] c79 (fun _ ↦ hb)
+    Eventually (step1 Host.exe) (fun st1 ↦ (ys = [] ∧ ∃ g', AtO (pm rt S σ m hb r0) k 5 [1] c79 (fun _ ↦ hb)
         (EndP base hb (xs ++ [c])) g' st1) ∨
       ∃ c' ys', ys = c' :: ys' ∧ ∃ g', AtO (pm rt S σ m hb r0) k 5 [1] c38 (fun _ ↦ hb)
         (HeadP base hb (xs ++ [c]) c' ys' (h1 ++ hc) h2) g' st1) st := by

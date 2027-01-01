@@ -79,8 +79,8 @@ private theorem scales_head (h : Parts a s layout target coefficients point slic
         ((scalesOf s layout cs).toList[0]'(by rw [length_scalesOf]; unfold cntOf; omega)) →
       reg st'.data .rsi = off (scA m0) 8 → (reg st'.data .rax).toNat = 3 * cntOf layout cs →
       reg st'.data .r15 = off (scA m0) 32 → reg st'.data .r14 = off (clA m0) 8 →
-      (reg st'.data .rbp).toNat = cs.size → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      (reg st'.data .rbp).toNat = cs.size → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hn := h.n_le
   have hp' := placedOf_le_self (layout := layout) (cs := cs) cs.size
   have hc : 2 ≤ cntOf layout cs ∧ cntOf layout cs ≤ 162 := by unfold cntOf; omega
@@ -170,10 +170,10 @@ theorem first_b24 (h : Parts a s layout target coefficients point slices cs z va
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b24Offset))
     (hA : AtB24 a s layout cs m0 st.data) {R : MachineState → Prop}
     (cont1 : ∀ st', st'.pc = Host.addrOf (k + b34Offset) →
-      Tgt a s layout target cs value m0 0 st'.data → Eventually (Host.step) R st')
+      Tgt a s layout target cs value m0 0 st'.data → Eventually (step1 Host.exe) R st')
     (cont2 : ∀ st', st'.pc = Host.addrOf (k + b39Offset) →
-      Acc a s layout target cs value m0 cs.size st'.data → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      Acc a s layout target cs value m0 cs.size st'.data → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   refine scales_head h hp hpc hA fun st1 hpc1 hok1 hout1 hf1 hw1 e_si e_ax e_15 e_14 e_bp ↦ ?_
   have hn := h.n_le
   have hp' := placedOf_le_self (layout := layout) (cs := cs) cs.size

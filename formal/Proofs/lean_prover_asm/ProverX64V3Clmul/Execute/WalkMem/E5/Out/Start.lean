@@ -144,8 +144,8 @@ theorem start_step (hpl : Placed ExecuteMem.code k) {mo : Vector Nat 4} {tail b8
       LoopAt c s0 L m0 s (LeanVM.Semantics.keccakF1600 lanes) fl.outOdd
         (E5.Pre.rcOf s0.mem (keccakOffsets mo tail b8 cap out xs) s0.r.fp) fl.written (s0.r.fp + out)
         (keccakFill fl (readLimbs s0.mem (keccakOffsets mo tail b8 cap out xs) s0.r.fp)).lane.toNat
-        0 s st'.data → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+        0 s st'.data → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   set offs := keccakOffsets mo tail b8 cap out xs with hoffs
   set ys := LeanVM.Semantics.keccakF1600 lanes with hys
   have hP := hD.done

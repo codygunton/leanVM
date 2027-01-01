@@ -225,7 +225,7 @@ theorem SegEnd.mono [Host] {rt : Runtime} {tb : BitVec 64} {on : Option OnceRun}
   · exact .inl (hG _ _ _ h)
   · refine .inr (.inl ⟨a, ha, fun q hi ↦ ⟨hS q (hq q hi).1, fun ho ↦ (hq q hi).2 (hW q (hq q hi).1 ho)⟩, hat, ?_⟩)
     rcases h with ⟨h1, h⟩ | h
-    · exact .inl ⟨fun q hi ↦ ⟨fun ho ↦ (h1 q hi).1 (hR q (hq q hi).1 ho), shut q (h1 q hi).2⟩, step1_mono h fun st' h ↦ hG _ _ _ h⟩
+    · exact .inl ⟨fun q hi ↦ ⟨fun ho ↦ (h1 q hi).1 (hR q (hq q hi).1 ho), shut q (h1 q hi).2⟩, Cfg.all_mono (fun st' h ↦ hG _ _ _ h) h⟩
     · exact .inr (allIn_mono (fun _ h ↦ h) (fun _ h ↦ h) (fun st' h ↦ hG _ _ _ h) _ h)
   · exact .inr (.inr (.inl ⟨S, σ, n, hb, h1, h2, h3, h4, fun st' h ↦ hG _ _ _ (h5 st' h)⟩))
   · exact .inr (.inr (.inr (.inl ⟨S, σ, n, hb, h1, h2, h3, h4, h5, h6, h7, h8, h9, fun st' h ↦ hG _ _ _ (h10 st' h)⟩)))

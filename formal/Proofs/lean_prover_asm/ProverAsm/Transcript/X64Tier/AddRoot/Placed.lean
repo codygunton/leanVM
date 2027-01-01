@@ -43,7 +43,7 @@ theorem add_root_in_placed [Host] {k kd kr kf : Nat}
       ProverAsm.Contract.Commit.Room.ReallocTo rt rt' Full Sr n) (hS : Sr + 80 ≤ S) (sponge : Sponge)
     (openings : List (List UInt8)) (root : LeanVM.Protocol.Digest256) (m0 : MachineData)
     (hpre : AddRootPre rt S σ sponge proof openings h root m0) :
-    Eventually (Host.step) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       AddRootPost rt' S σ sponge proof openings h root m0 st.data ∧
       ∃ n, WordAt st.data.dmem (reg m0 .rdi + BitVec.ofNat 64 proofOff) 8 n ∧
         n ≤ ProverAsm.Runtime.X64.Reserve.newCap proof.length 32 h.proof.cap.toNat 1) ∨

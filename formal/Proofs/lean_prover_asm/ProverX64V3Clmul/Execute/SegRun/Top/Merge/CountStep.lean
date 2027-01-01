@@ -174,10 +174,10 @@ theorem CountSt.bucket [ObPin] (hL : Layout c) {A : Cut2} (h : CountSt c x A q g
 theorem ctest_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x (evJ 3496) q g st)
     (hS : CountScan x st.data G j0 v) {R : MachineState → Prop}
     (kB : ∀ (y : Nat) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x cCountBucket q g' st' →
-      CountBkt x st'.data G j0 v y → g' 46 = bucketAt x.ctrl y → Eventually (Host.step) R st')
+      CountBkt x st'.data G j0 v y → g' 46 = bucketAt x.ctrl y → Eventually (step1 Host.exe) R st')
     (kG : ∀ (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x cCountGroup q g' st' →
       g' 46 = reg st'.data .r12 → CountScan x st'.data G j0 v → fullBits (oview x.T) G >>> j0 <<< j0 = 0 →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨⟨m0, r1, r2, r3, r4, r5⟩, m1, s1, s2, s3, s4⟩ := wTJ3496_regs
   refine At2.walk hp h.at2 wTJ3496 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
@@ -204,10 +204,10 @@ theorem cgroup_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImag
     (h46 : g 46 = reg st.data .r12) (hS : CountScan x st.data G j0 v)
     (hz : fullBits (oview x.T) G >>> j0 <<< j0 = 0) {R : MachineState → Prop}
     (kB : ∀ (y : Nat) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x cCountBucket q g' st' →
-      CountBkt x st'.data (G + 1) 0 v y → g' 46 = bucketAt x.ctrl y → Eventually (Host.step) R st')
+      CountBkt x st'.data (G + 1) 0 v y → g' 46 = bucketAt x.ctrl y → Eventually (step1 Host.exe) R st')
     (kG : ∀ (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x cCountGroup q g' st' →
       g' 46 = reg st'.data .r12 → CountScan x st'.data (G + 1) 0 v → fullBits (oview x.T) (G + 1) >>> 0 <<< 0 = 0 →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hF := h.tab.tab
   have hnx : 16 * (G + 1) + 16 ≤ x.T.mask + 1 := (hS.it.next hF.shape hz).1
   have hb14 : (cCountGroup.envAt c.k g st.data).base 14 = g 46 :=
@@ -252,10 +252,10 @@ theorem cgroup_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImag
 /-- **Past the groups without a full bucket**, to the next bucket: by induction on the groups left. -/
 theorem cgroups_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) {R : MachineState → Prop}
     (kB : ∀ (G j0 y : Nat) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x cCountBucket q g' st' →
-      CountBkt x st'.data G j0 v y → g' 46 = bucketAt x.ctrl y → Eventually (Host.step) R st') :
+      CountBkt x st'.data G j0 v y → g' 46 = bucketAt x.ctrl y → Eventually (step1 Host.exe) R st') :
     ∀ (N G j0 : Nat) (g : Nat → BitVec 64) (st : MachineState), x.T.mask < 16 * G + N →
       CountSt c x cCountGroup q g st → g 46 = reg st.data .r12 → CountScan x st.data G j0 v →
-      fullBits (oview x.T) G >>> j0 <<< j0 = 0 → Eventually (Host.step) R st := by
+      fullBits (oview x.T) G >>> j0 <<< j0 = 0 → Eventually (step1 Host.exe) R st := by
   intro N
   induction N with
   | zero =>

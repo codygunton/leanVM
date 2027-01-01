@@ -71,15 +71,15 @@ structure DropG (hc hd ha : VecHdr) (fb : List Region) (g : Nat → BitVec 64) :
 theorem drop_walk (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + walkFrame)) {hc hd ha : VecHdr} {fb : List Region} (hg : DropG hc hd ha fb g)
     (h : PHeld c it w es bl (hc.block 8 ++ (hd.block 8 ++ (ha.block 48 ++ fb))) tb σ dr0 g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ σ', PHeld c it w es bl fb tb σ' dr4 g st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', PHeld c it w es bl fb tb σ' dr4 g st') st := by
   -- 1573: the arguments freed
   have k3 : ∀ {σ st}, PHeld c it w es bl fb tb σ dr3 g st →
-      Eventually (Host.step) (fun st' ↦ ∃ σ', PHeld c it w es bl fb tb σ' dr4 g st') st := fun {σ st} h ↦ by
+      Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', PHeld c it w es bl fb tb σ' dr4 g st') st := fun {σ st} h ↦ by
     refine At2.walk hp h.at2 wDr3 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
     exact .done _ ⟨σ, (h.plain (B := dr4) hpre hL rfl hm rfl rfl rfl hpc limA_fr (by decide) dr3_ok.1 dr3_ok.2).1⟩
   -- 1564: the arguments
   have k2b : ∀ {σ st}, PHeld c it w es bl (ha.block 48 ++ fb) tb σ dr2b g st →
-      Eventually (Host.step) (fun st' ↦ ∃ σ', PHeld c it w es bl fb tb σ' dr4 g st') st := fun {σ st} h ↦ by
+      Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', PHeld c it w es bl fb tb σ' dr4 g st') st := fun {σ st} h ↦ by
     refine At2.walk hp h.at2 wDr2b ⟨trivial, rfl, trivial⟩
       ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st1 ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
     · have h0 := cap_zero (v := ha) hg.g214 hc'.1
@@ -90,12 +90,12 @@ theorem drop_walk (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c)
         (by decide) hpc rfl rfl rfl dr2b_ok.2.1 dr2b_ok.2.2.2).bind fun st2 ⟨σ', h2, _⟩ ↦ k3 h2
   -- 1563: the steps freed
   have k2 : ∀ {σ st}, PHeld c it w es bl (ha.block 48 ++ fb) tb σ dr2 g st →
-      Eventually (Host.step) (fun st' ↦ ∃ σ', PHeld c it w es bl fb tb σ' dr4 g st') st := fun {σ st} h ↦ by
+      Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', PHeld c it w es bl fb tb σ' dr4 g st') st := fun {σ st} h ↦ by
     refine At2.walk hp h.at2 wDr2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
     exact k2b (h.plain (B := dr2b) hpre hL rfl hm rfl rfl rfl hpc limA_fr (by decide) dr2_ok.1 dr2_ok.2).1
   -- 1551: the steps
   have k1 : ∀ {σ st}, PHeld c it w es bl (hd.block 8 ++ (ha.block 48 ++ fb)) tb σ dr1 g st →
-      Eventually (Host.step) (fun st' ↦ ∃ σ', PHeld c it w es bl fb tb σ' dr4 g st') st := fun {σ st} h ↦ by
+      Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', PHeld c it w es bl fb tb σ' dr4 g st') st := fun {σ st} h ↦ by
     refine At2.walk hp h.at2 wDr1 ⟨trivial, rfl, trivial⟩
       ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st1 ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
     · have h0 := cap_zero (v := hd) hg.g211 hc'.1
@@ -131,7 +131,7 @@ theorem frame_bytes {d : DataMem} {o n v : Nat} (h : WordAt d (c.R + BitVec.ofNa
 theorem drop_pred (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + walkFrame)) {v : WalkState GPow} {es' : List ProverAsm.Model.Trace.Emit}
     (h : DropPred c v es' bl own σ tb st) (hE : ContE c v es') (hP : PoolAt c σ tb (bl ++ own) st.data.dmem) :
-    Eventually (Host.step) (fun st' ↦ ∃ σ' fb, AgainAt c 1589 v es' bl fb σ' tb st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ' fb, AgainAt c 1589 v es' bl fb σ' tb st' ∧
       PoolAt c σ' tb (bl ++ fb) st'.data.dmem) st := by
   obtain ⟨it, hsl⟩ := h.slots
   obtain ⟨p, hc, hd, ha, fb, hPr, hAr, hown, f, hf, hf0, hf1⟩ := h.pred

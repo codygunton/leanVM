@@ -273,7 +273,7 @@ theorem pad_task (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k
     (hw : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 128#64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
     (h0 : ProverAsm.Runtime.WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) (hm : Mapped st.data.dmem (addrOf topologyLabel) 20) {v : Nat}
     (hv : ProverAsm.Runtime.WordAt st.data.dmem (addrOf topologyLabel + 16#64) 4 v) (hv4 : v < 2 ^ 32) :
-    Eventually (Host.step) (fun s => (v = 0 → s.pc = Host.addrOf (k + 1057)) ∧ (v ≠ 0 → s.pc = Host.addrOf (k + 1464)) ∧
+    Eventually (step1 Host.exe) (fun s => (v = 0 → s.pc = Host.addrOf (k + 1057)) ∧ (v ≠ 0 → s.pc = Host.addrOf (k + 1464)) ∧
       (∀ r ∈ cutRegs, reg s.data r = reg st.data r) ∧ s.data.df = st.data.df ∧ Kept st.data.dmem s.data.dmem ∧
       SameOutside st.data.dmem s.data.dmem (InRange (tb + addrOf inTaskDtpoffLabel) 1) ∧
       ProverAsm.Runtime.WordAt s.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 1) st := by
@@ -340,7 +340,7 @@ theorem pad_task (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k
 /-- **From 1057 to an end**: nothing is written. -/
 theorem pad_count (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k + 1057)) (h14 : (reg st.data .r14).toNat = n) (hn : 8 * n ≤ 2 ^ 64)
     (hT : TopologyAt T st.data.dmem) (hT' : T < 2 ^ 64) (hnt : NoWrap (addrOf topologyLabel) 20) :
-    Eventually (Host.step) (fun s => s.data.dmem = st.data.dmem ∧ s.data.df = st.data.df ∧ (∀ r ∈ cutRegs, reg s.data r = reg st.data r) ∧
+    Eventually (step1 Host.exe) (fun s => s.data.dmem = st.data.dmem ∧ s.data.df = st.data.df ∧ (∀ r ∈ cutRegs, reg s.data r = reg st.data r) ∧
       PadEnd k n T s) st := by
   obtain ⟨S1, x1, hx1, rfl, hm1, hk1, hbx1⟩ := c3
   refine blkE hp hx1 (by decide) (by decide) nofun (Env.wf_nil _ (fun _ => 0) 0) (match_nil _ 0) hpc fun s1 M1 hpc1 => ?_
@@ -366,7 +366,7 @@ theorem pad_count (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (
   -- at 1175: no word, or the inline loop
   have fin : ∀ {s : MachineState}, s.pc = Host.addrOf (k + 1175) → s.data.dmem = st.data.dmem → s.data.df = st.data.df →
       (∀ r ∈ cutRegs, s.data.regs.get64 r = st.data.regs.get64 r) → (reg s.data .rbx).toNat = (n + 65535) / 65536 → (n ≤ 65536 ∨ T = 1) →
-      Eventually (Host.step) (fun s => s.data.dmem = st.data.dmem ∧ s.data.df = st.data.df ∧ (∀ r ∈ cutRegs, reg s.data r = reg st.data r) ∧
+      Eventually (step1 Host.exe) (fun s => s.data.dmem = st.data.dmem ∧ s.data.df = st.data.df ∧ (∀ r ∈ cutRegs, reg s.data r = reg st.data r) ∧
         PadEnd k n T s) s := fun {s} hpcs hd hdf hr hb hsm => by
     obtain ⟨S3, x3, hx3, rfl, hm3, hk3⟩ := c5
     refine blkE hp hx3 (by decide) (by decide) nofun (Env.wf_nil _ (fun _ => 0) 0) (match_nil _ 0) hpcs fun s3 M3 hpc3 => ?_
@@ -498,7 +498,7 @@ theorem pad_warm (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k
     (hown : ¬ σ.own (tb + addrOf inTaskDtpoffLabel))
     (hw : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 128#64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
     (h0 : ProverAsm.Runtime.WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) (hT : TopologyAt T st.data.dmem) (hT' : T < 2 ^ 64) :
-    Eventually (Host.step) (PadDone k rt S tb base n σ st.data σ T) st := by
+    Eventually (step1 Host.exe) (PadDone k rt S tb base n σ st.data σ T) st := by
   have hreg : (addrOf topologyLabel, 24) ∈ imageRegions I tb := Obj.region (setupObj_in hI topology_obj)
   have hri : (tb + addrOf inTaskDtpoffLabel, 1) ∈ imageRegions I tb := Obj.region (setupObj_in hI inTask_mem)
   have hnt : NoWrap (addrOf topologyLabel) 20 := ProverX64V3Clmul.DispKit.noWrap_le (hl.noWrap hreg) (show 20 ≤ 24 by decide)
@@ -585,7 +585,7 @@ theorem pad_setup {Stp : MachineState → Prop} {off : Nat} (hdk : ProverX64V3Cl
     (hset : SetupStops Stp rt tb off) (hspec : TopologyInitSpec rt S tb) (hS : 8 ≤ S) (hbS : rt.budget ≤ S) (hp : NativeRustcX64.Placed pe k)
     (hl : ImageLink I tb) (hI : setupImage.Sub I) (hpc : st.pc = Host.addrOf (k + 1464)) (hrt : RtPre rt (S + 8) σ st.data)
     (hal : (rspOf st.data).toNat % 16 = 0) (hdf : st.data.df = false) (hC : PadCold I rt S σ tb off line st.data) :
-    Eventually (Host.step) (fun s => Stp s ∨ ∃ σ' T, T < 2 ^ 64 ∧ s.pc = Host.addrOf (k + 1057) ∧
+    Eventually (step1 Host.exe) (fun s => Stp s ∨ ∃ σ' T, T < 2 ^ 64 ∧ s.pc = Host.addrOf (k + 1057) ∧
       rspOf s.data = rspOf st.data ∧
       s.data.df = false ∧ (∀ r ∈ setupRegs, reg s.data r = reg st.data r) ∧ RtAt rt σ' s.data.dmem ∧ TopologyAt T s.data.dmem ∧
       SetupKept (S + 8) σ σ' tb (.static (topologyLabel, 24) :: topoObjs) st.data s.data) st := by
@@ -689,7 +689,7 @@ theorem pad_cold {Stp : MachineState → Prop} {off : Nat} (hdk : ProverX64V3Clm
     (hI : setupImage.Sub I) (hoff : PadOff σ tb base n st.data) (hC : PadCold I rt S σ tb off line st.data)
     (hw : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 128#64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
     (h0 : ProverAsm.Runtime.WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) :
-    Eventually (Host.step) (fun s => Stp s ∨
+    Eventually (step1 Host.exe) (fun s => Stp s ∨
       ∃ σ' T, T < 2 ^ 64 ∧ PadDone k rt S tb base n σ st.data σ' T s) st := by
   have hreg : (addrOf topologyLabel, 24) ∈ imageRegions I tb := Obj.region (setupObj_in hI topology_obj)
   have hri : (tb + addrOf inTaskDtpoffLabel, 1) ∈ imageRegions I tb := Obj.region (setupObj_in hI inTask_mem)
@@ -732,9 +732,9 @@ theorem pad_cold {Stp : MachineState → Prop} {off : Nat} (hdk : ProverX64V3Clm
 hold together at 1186 on each route to 1178. -/
 theorem pad_first (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k + 1178)) (h : PadAt rt S σ base n st.data) (h0 : 0 < n)
     (hbx : (reg st.data .rbx).toNat = (n + 65535) / 65536) (hspec : MemsetSpec rt S) :
-    Eventually (Host.step) (fun callee => callee.pc = Kraken.label! "memset" ∧ retOf callee.data = Host.addrOf (k + 1226) ∧
+    Eventually (step1 Host.exe) (fun callee => callee.pc = Kraken.label! "memset" ∧ retOf callee.data = Host.addrOf (k + 1226) ∧
       reg callee.data .rdi = base ∧ (reg callee.data .rdx).toNat = 8 * min 65536 n ∧
-      Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 1226) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
+      Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1226) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
         BytesAt s.data.dmem base (List.replicate (8 * min 65536 n) 0)) callee) st := by
   have hmem : "memset" ∈ runtimeSyms := by decide
   obtain ⟨hg, hgn, -⟩ := h.rt.2.2.2.2.1.1 _ hmem

@@ -46,7 +46,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 /-- **After `malloc(544)`**: a null block ends at `handle_alloc_error`; a block is the leaf. -/
 theorem post2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 ≤ S)
     (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g' st' (rtRel σ0.own)) st := by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
@@ -107,7 +107,7 @@ omit [TakesAlloc Stp] in
 /-- **The leaf and the `Form` stored, and the return.** -/
 theorem blk2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 ≤ S)
     (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (Done Stp rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 m0) st := by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, hn0, h21, h22, hkey, hval, σ2, hrt, hnb1, hnb2, hl⟩ := hA.p
@@ -247,7 +247,7 @@ theorem prod_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hmul : EMulSpec 
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inr h)
   have post2_on : ∀ st, (∃ g, At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g st (rtRel σ0.own)) →
-      Eventually (Host.step) (Done Stp rt S σ0 m0) st := fun st ⟨g, hA⟩ => by
+      Eventually (step1 Host.exe) (Done Stp rt S σ0 m0) st := fun st ⟨g, hA⟩ => by
     refine Eventually.bind (post2_step (Stp := Stp) hp hpre hS hA) fun st h => ?_
     obtain h | ⟨g, hA⟩ := h
     · exact .done _ (.inr h)

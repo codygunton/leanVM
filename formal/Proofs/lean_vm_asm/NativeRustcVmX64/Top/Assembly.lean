@@ -65,7 +65,7 @@ theorem asm_correct (hP : VmAsm.Statement.X64.AllPlaced)
     (hgot : GotAt m leanvmVerifyStack
       ((entryRegions (ctxOf m) a bytes.length (Model.prepare bytecode).length).map
         (fun r ↦ (r.addr, r.size)) ++ rodataAreas) ["memcpy", "memset"]) :
-    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       reg st.data .rax = (if Checks a bytes.length (Model.prepare bytecode).length
         then verdictWord bytes bytecode pub else 0).toBitVec ∧
       NativeRustcVm.SameOutside m.dmem st.data.dmem

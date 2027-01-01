@@ -72,10 +72,10 @@ def AroundOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   KeccakCallees rt S →
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s L op m, c.K = K → c.rt = rt → c.S = S →
     opTag op = 5 → OpPre c s L op m →
-    Eventually (Host.step) (fun st ↦ OpPost c k s L op m st ∨
+    Eventually (step1 Host.exe) (fun st ↦ OpPost c k s L op m st ∨
       (st.pc = Host.addrOf (k + 4237) ∧ ∃ a : KeccakState, RoundsPre st.data a ∧
         ∀ st' : MachineState, st'.pc = Host.addrOf (k + 4718) → RoundsPost st.data a st' →
-          Eventually (Host.step) (OpPost c k s L op m) st'))
+          Eventually (step1 Host.exe) (OpPost c k s L op m) st'))
       ⟨m, Host.addrOf (k + 3497)⟩
 
 /-- **`KECCAK`'s handler meets `OpOk 5`**, from the handler around its inlined `keccak_f` and its

@@ -42,7 +42,7 @@ def P05InlineSegmentEntry [Host] (rt : Runtime) (tb cell : BitVec 64) (off : Nat
     F.PassCtx rt → F.T < 2 → WordAt F.d (F.R + 72#64) 8 n →
     st.pc = Host.addrOf (k + 2019) → rspOf st.data = F.R → st.data.df = false →
     Kept F.d st.data.dmem → SameOutside F.d st.data.dmem (InRange F.it 1) →
-    Eventually (Host.step) (fun callee =>
+    Eventually (step1 Host.exe) (fun callee =>
       CallEdge k 2023 ProverX64V3Clmul.Pool.SegRun.segTrampoline st callee ∧
       reg callee.data .rdi = F.R + 448#64 ∧ reg callee.data .rsi = 0 ∧
       reg callee.data .rdx = BitVec.ofNat 64 n ∧ reg callee.data .rbx = reg st.data .rbx ∧
@@ -59,7 +59,7 @@ def P05InlineSegmentExit [Host] (rt : Runtime) (tb cell : BitVec 64) (off : Nat)
     rspOf st.data = F.R → st.data.df = false → st.data.dmem = F.d →
     WordAt st.data.dmem (F.R + 64#64) 8 F.it.toNat →
     WordAt st.data.dmem F.it 1 1 →
-    Eventually (Host.step) (fun last =>
+    Eventually (step1 Host.exe) (fun last =>
       last.pc = Host.addrOf (k + 2131) ∧ rspOf last.data = F.R ∧ last.data.df = false ∧
       reg last.data .rbx = reg st.data .rbx ∧ WordAt last.data.dmem F.it 1 0 ∧
       Kept st.data.dmem last.data.dmem ∧ SameOutside st.data.dmem last.data.dmem (InRange F.it 1)) st

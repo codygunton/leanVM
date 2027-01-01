@@ -71,7 +71,7 @@ theorem kl_pg (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi n : Nat} (hn : n < 11) 
     (hok : okNF pi n = true) {c91 c92 c95 : BitVec 64} {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S (KL pi n) (QI rt r cj w (vecBlock 2 c91.toNat c92.toNat) 0 (· = c95) 89 n
       pi (insF pi n) (ENF c91 c92 c95)) g st) :
-    Eventually (Host.step) (r.In S PG (PPG rt r cj w)) st := by
+    Eventually (step1 Host.exe) (r.In S PG (PPG rt r cj w)) st := by
   simp only [okNF, Bool.and_eq_true] at hok
   obtain ⟨l, hw, hP⟩ := m1_spec hok.2
   simp only [Bool.and_eq_true] at hP

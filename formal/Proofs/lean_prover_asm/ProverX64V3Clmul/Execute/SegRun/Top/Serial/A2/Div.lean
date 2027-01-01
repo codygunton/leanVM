@@ -128,8 +128,8 @@ theorem divStep {env : Env} {S : SState} {st' : MachineState} {w : Width} (hw : 
     (hi : env.vars i = BitVec.ofNat 64 (x / s)) (hj : env.vars j = BitVec.ofNat 64 (x % s))
     {R : MachineState → Prop}
     (cont : ∀ s', s'.pc = Host.addrOf (k + (d + 1)) → Match env (afterDiv i j S) s'.data →
-      Eventually (Host.step) R s') :
-    Eventually (Host.step) R st' := by
+      Eventually (step1 Host.exe) R s') :
+    Eventually (step1 Host.exe) R st' := by
   obtain ⟨dd, pc⟩ := st'
   simp only at hpc
   subst hpc
@@ -221,8 +221,8 @@ theorem divStepG {env : Env} {S : SState} {st' : MachineState} {w : Width} (hw :
     (hj : env.vars j = BitVec.ofNat 64 (y.toNat % (env.vars 201).toNat))
     {R : MachineState → Prop}
     (cont : ∀ s', s'.pc = Host.addrOf (k + (d + 1)) → Match env (afterDiv i j S) s'.data →
-      Eventually (Host.step) R s') :
-    Eventually (Host.step) R st' :=
+      Eventually (step1 Host.exe) R s') :
+    Eventually (step1 Host.exe) R st' :=
   divStep hw hp hc hpc hm hrax hrdx hr8 hx hsv
     (Nat.pos_of_ne_zero fun h => hs (BitVec.eq_of_toNat_eq (by simpa using h))) hi hj cont
 
@@ -266,8 +266,8 @@ theorem bl_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bl P g st rel) (hs
     (hH : ∀ g' j x a, 283 ≤ j → j ≤ 286 → (H (setG g' j x) a ↔ H g' a))
     (hP : ∀ g' j x d, 283 ≤ j → j ≤ 286 → P g' d → P (setG g' j x) d) {R : MachineState → Prop}
     (cont : At2 k m0 fsz Out H bl P (blG g) st rel → ∀ lf ∈ blTail, ∀ st',
-      lf.Holds (bl.envAt k (blG g) st.data) k st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      lf.Holds (bl.envAt k (blG g) st.data) k st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hA1 : At2 k m0 fsz Out H bl P (blG g) st rel := At2.divG hA bl_free hH hP _ _
   have c := cont hA1
   generalize hE : bl.envAt k (blG g) st.data = env at c
@@ -301,7 +301,7 @@ theorem bl_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bl P g st rel) (hs
       ∀ {L1 L2 : List Leaf}, run code jt stopsD 1614 (afterDiv 285 286 S1) = some L1 →
       run code jt stopsD 1644 (afterDiv 285 286 S1) = some L2 →
       AllOf (fun lf => lf.stop.RetOk env k) L1 → AllOf (fun lf => lf.stop.RetOk env k) L2 →
-      (∀ lf ∈ L1, lf ∈ blTail) → (∀ lf ∈ L2, lf ∈ blTail) → Eventually (Host.step) R s2 := by
+      (∀ lf ∈ L1, lf ∈ blTail) → (∀ lf ∈ L2, lf ∈ blTail) → Eventually (step1 Host.exe) R s2 := by
     intro S S1 d0 c0 c1 s2 hw hpc hm ra rd r8 L1 L2 h1 h2 t1 t2 m1 m2
     refine walk_then hp hw hwf ⟨trivial, trivial, trivial⟩ hpc hm
       ⟨fun s3 ⟨hm3, _, hpc3⟩ => ?_, fun s3 ⟨hm3, hc3, hpc3⟩ => ?_, trivial⟩
@@ -387,14 +387,14 @@ theorem last32 {env : Env} (hp : Placed code k) (hwf : env.WFRo) {y : BitVec 64}
     (y4 : (Sym.bin .mul .W64 (.var 203) (.var 201)).eval env = y)
     (v285 : env.vars 285 = BitVec.ofNat 64 (y.toNat / (env.vars 201).toNat))
     (v286 : env.vars 286 = BitVec.ofNat 64 (y.toNat % (env.vars 201).toNat)) {Tl : List Leaf} {R : MachineState → Prop}
-    (c : ∀ lf ∈ Tl, ∀ st', lf.Holds env k st' → Eventually (Host.step) R st') {S : SState} {s : MachineState}
+    (c : ∀ lf ∈ Tl, ∀ st', lf.Holds env k st' → Eventually (step1 Host.exe) R st') {S : SState} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + 1702)) (hm : Match env S s.data)
     (ra : S.reg .rax = some (.un .trunc .W32 (.bin .mul .W64 (.var 203) (.var 201)))) (rd : S.reg .rdx = some (.lit 0))
     (r8 : S.reg .r8 = some (.var 201))
     (ht : CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BinOp.apply .or .W64
       ((Sym.bin .mul .W64 (.var 203) (.var 201)).eval env) (env.vars 201)) (BitVec.ofNat 64 32)) (BitVec.ofNat 64 0) = true)
     {L : List Leaf} (hw : run code jt stopsD 1703 (afterDiv 285 286 S) = some L)
-    (t : AllOf (fun lf => lf.stop.RetOk env k) L) (m : ∀ lf ∈ L, lf ∈ Tl) : Eventually (Host.step) R s := by
+    (t : AllOf (fun lf => lf.stop.RetOk env k) L) (m : ∀ lf ∈ L, lf ∈ Tl) : Eventually (step1 Host.exe) R s := by
   rw [y4] at ht
   obtain ⟨hy, h201⟩ := lt32_of_cond ht
   refine divStepG (Or.inl rfl) (d := 1702) hp code1702 hpc hm ra rd r8 (y := y)
@@ -408,11 +408,11 @@ theorem last64 {env : Env} (hp : Placed code k) (hwf : env.WFRo) {y : BitVec 64}
     (y4 : (Sym.bin .mul .W64 (.var 203) (.var 201)).eval env = y)
     (v285 : env.vars 285 = BitVec.ofNat 64 (y.toNat / (env.vars 201).toNat))
     (v286 : env.vars 286 = BitVec.ofNat 64 (y.toNat % (env.vars 201).toNat)) {Tl : List Leaf} {R : MachineState → Prop}
-    (c : ∀ lf ∈ Tl, ∀ st', lf.Holds env k st' → Eventually (Host.step) R st') {S : SState} {s : MachineState}
+    (c : ∀ lf ∈ Tl, ∀ st', lf.Holds env k st' → Eventually (step1 Host.exe) R st') {S : SState} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + 1696)) (hm : Match env S s.data)
     (ra : S.reg .rax = some (.bin .mul .W64 (.var 203) (.var 201))) (rd : S.reg .rdx = some (.lit 0))
     (r8 : S.reg .r8 = some (.var 201)) {L : List Leaf} (hw : run code jt stopsD 1697 (afterDiv 285 286 S) = some L)
-    (t : AllOf (fun lf => lf.stop.RetOk env k) L) (m : ∀ lf ∈ L, lf ∈ Tl) : Eventually (Host.step) R s := by
+    (t : AllOf (fun lf => lf.stop.RetOk env k) L) (m : ∀ lf ∈ L, lf ∈ Tl) : Eventually (step1 Host.exe) R s := by
   refine divStepG (Or.inr rfl) (d := 1696) hp code1696 hpc hm ra rd r8 (y := y) (by rw [low64_toNat, y4])
     (low64_toNat _) hs' v285 v286 fun s4 hpc4 hm4 => ?_
   exact walk_cases hp hw hwf (fun _ h => mem_of_allOf t h) hpc4 hm4 fun lf hlf => c lf (m lf hlf)
@@ -425,8 +425,8 @@ theorem bz_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bz P g st rel) (hs
     (hH : ∀ g' j x a, 283 ≤ j → j ≤ 286 → (H (setG g' j x) a ↔ H g' a))
     (hP : ∀ g' j x d, 283 ≤ j → j ≤ 286 → P g' d → P (setG g' j x) d) {R : MachineState → Prop}
     (cont : At2 k m0 fsz Out H bz P (bzG g) st rel → ∀ lf ∈ bzTail, ∀ st',
-      lf.Holds (bz.envAt k (bzG g) st.data) k st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      lf.Holds (bz.envAt k (bzG g) st.data) k st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have h1 : At2 k m0 fsz Out H bz P (bzG g) st rel := At2.divG hA bz_free hH hP _ _
   have c := cont h1
   generalize hE : bz.envAt k (bzG g) st.data = env at c
@@ -494,8 +494,8 @@ theorem bzE_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bzE P g st rel) (
     (hH : ∀ g' j x a, 283 ≤ j → j ≤ 286 → (H (setG g' j x) a ↔ H g' a))
     (hP : ∀ g' j x d, 283 ≤ j → j ≤ 286 → P g' d → P (setG g' j x) d) {R : MachineState → Prop}
     (cont : At2 k m0 fsz Out H bzE P (bzG g) st rel → ∀ lf ∈ beTail, ∀ st',
-      lf.Holds (bzE.envAt k (bzG g) st.data) k st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+      lf.Holds (bzE.envAt k (bzG g) st.data) k st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have h1 : At2 k m0 fsz Out H bzE P (bzG g) st rel := At2.divG hA bzE_free hH hP _ _
   have c := cont h1
   generalize hE : bzE.envAt k (bzG g) st.data = env at c

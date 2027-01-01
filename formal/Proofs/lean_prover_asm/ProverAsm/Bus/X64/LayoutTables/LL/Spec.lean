@@ -228,7 +228,7 @@ theorem entry_opts (h : LayoutLimbPre rt S σ0 e o miss m0) :
 `malloc(8)` to `aM1`. The ghosts hold `V`. -/
 theorem entry_step (hp : Placed code k) {Sm : Nat} (hmal : MallocSpec rt Sm) (hSm : Sm + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (e.or miss = o.or miss ∧ ∃ g, AtLL k S σ0 m0 kP
         (fun g d => Held rt σ0 m0 544 (PL m0 (V e o (reg m0 .r9).toNat miss)) (rL []) [] g d) g st) ∨
       (e.or miss = none ∧ (o.or miss).isSome ∧ ∃ g, AtLL k S σ0 m0 (bP false)
@@ -372,7 +372,7 @@ theorem prodF_eq {g : Nat → BitVec 64} {i j v : Nat} (h : MM i j v g) :
 theorem an3V (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {F : FormRs} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 aN3 (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL [(168, F)]) [(g 52, 16)] g d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtLL k S σ0 m0 aM4
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtLL k S σ0 m0 aM4
       (fun g d => HMal rt σ0 m0 544 (PL m0 (fun g => P g ∧ MM 55 56 25 g)) (rL [(168, F)]) [(g 52, 16)] 53 544 g d)
       g' st') st := by
   have h22 := hA.p.2.1.1
@@ -391,7 +391,7 @@ theorem an3V (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr
 theorem bn1tV (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {F1 F2 : FormRs} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 (bN1 true) (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL (aFs F1 F2)) [(g 54, 16)] g d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtLL k S σ0 m0 (bM2 true)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtLL k S σ0 m0 (bM2 true)
       (fun g d => HMal rt σ0 m0 544 (PL m0 (fun g => P g ∧ MM 58 59 26 g)) (rL (aFs F1 F2)) [(g 54, 16)] 57 544 g d)
       g' st') st := by
   have h22 := hA.p.2.1.1
@@ -412,7 +412,7 @@ theorem bn1tV (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : S
 theorem bn1fV (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 (bN1 false) (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL ([])) [(g 54, 16)] g d) g st) :
-    Eventually (Host.step) (fun st' => ∃ g', AtLL k S σ0 m0 (bM2 false)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtLL k S σ0 m0 (bM2 false)
       (fun g d => HMal rt σ0 m0 544 (PL m0 (fun g => P g ∧ MM 58 59 26 g)) (rL ([])) [(g 54, 16)] 57 544 g d)
       g' st') st := by
   have h22 := hA.p.2.1.1
@@ -448,7 +448,7 @@ theorem bpath (hp : Placed code k) {Sm Sa Si : Nat} (hmal : MallocSpec rt Sm) (h
     (hSi : Si + 544 ≤ S) (h72 : 72 ≤ Si) (h : LayoutLimbPre rt S σ0 e o miss m0) {flag y : Nat}
     (hy : o.or miss = some y) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 (bP false) (fun g d => Held rt σ0 m0 544 (PL m0 (V e o flag miss)) (rL []) [] g d) g st) :
-    Eventually (Host.step) (Done Stp rt S σ0 (({} : FormRs).add (prod flag y 0)) m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 (({} : FormRs).add (prod flag y 0)) m0) st := by
   have hS : 544 ≤ S := by omega
   refine Eventually.bind (bpf_step hp hmal hSm h V_pk hA) fun st1 ⟨g1, hA1⟩ => ?_
   refine Eventually.bind (bm1f_step (Stp := Stp) hp h hS hA1 (hmal_p hA1.p).1) fun st2 hx => ?_
@@ -474,7 +474,7 @@ theorem apath (hp : Placed code k) {Sm Sa Si : Nat} (hmal : MallocSpec rt Sm) (h
     (hSi : Si + 544 ≤ S) (h72 : 72 ≤ Si) (h : LayoutLimbPre rt S σ0 e o miss m0) {flag x : Nat}
     (hx : e.or miss = some x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 aM1 (fun g d => HMal rt σ0 m0 544 (PL m0 (V e o flag miss)) (rL []) [] 50 8 g d) g st) :
-    Eventually (Host.step) (Done Stp rt S σ0 (FormRs.sum
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 (FormRs.sum
       ([some (col x 0), some (prod flag x 0), (o.or miss).map (prod flag · 0)].filterMap id)) m0) st := by
   have hS : 544 ≤ S := by omega
   refine Eventually.bind (am1_step (Stp := Stp) hp h hS hA (hmal_p hA.p).1) fun st1 hx1 => ?_

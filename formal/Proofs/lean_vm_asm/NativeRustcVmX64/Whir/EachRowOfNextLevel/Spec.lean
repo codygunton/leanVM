@@ -30,7 +30,7 @@ theorem eachRowNext_spec (hp : Placed code k)
   have c := ctx hpre
   rw [hp.label NativeRustcVmX64.Vm.EachRowOfNextLevel.entry_at]
   have loop : ∀ n j d acc, (qsOf m0).size - j = n → Inv rows m0 j d acc →
-      Eventually (Host.step) (Done rows m0) ⟨d, Host.addrOf (k + b3Offset)⟩ := by
+      Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b3Offset)⟩ := by
     intro n
     induction n using Nat.strongRecOn with
     | ind n ih =>

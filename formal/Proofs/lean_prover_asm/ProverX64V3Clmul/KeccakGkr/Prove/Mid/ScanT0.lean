@@ -36,7 +36,7 @@ variable [Host] {k : Nat} {c : Call}
 theorem I361 (hp : Placed WitnessProve.code k) (he : Entry c) (hre : ReallocSpec c.rt c.S)
     (m : Nat) : ∀ {g : Nat → BitVec 64} {st : MachineState}, 32 - tOf g ≤ m →
       At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g st (rtRel (RelC c)) →
-      Eventually (Host.step) (PushExit0 c k g) st := by
+      Eventually (step1 Host.exe) (PushExit0 c k g) st := by
   induction m with
   | zero =>
     intro g st hm hA
@@ -63,7 +63,7 @@ theorem I361 (hp : Placed WitnessProve.code k) (he : Entry c) (hre : ReallocSpec
 theorem L347 (hp : Placed WitnessProve.code k) (he : Entry c) (hre : ReallocSpec c.rt c.S)
     (n : Nat) : ∀ {g : Nat → BitVec 64} {st : MachineState}, nSlots c 0 - sOf g ≤ n →
       At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g st (rtRel (RelC c)) →
-      Eventually (Host.step) (Exit0 c k) st := by
+      Eventually (step1 Host.exe) (Exit0 c k) st := by
   induction n with
   | zero =>
     intro g st hn hA
@@ -85,7 +85,7 @@ theorem I298 (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec
     (hre : ReallocSpec c.rt c.S) (m : Nat) :
     ∀ {g : Nat → BitVec 64} {st : MachineState}, 32 - tOf g ≤ m →
       At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g st (rtRel (RelC c)) →
-      Eventually (Host.step) (fun st' ↦ Exit0 c k st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ Exit0 c k st' ∨
         ∃ g', At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1) st := by
   induction m with
   | zero =>
@@ -114,7 +114,7 @@ theorem L289 (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec
     (hre : ReallocSpec c.rt c.S) (n : Nat) :
     ∀ {g : Nat → BitVec 64} {st : MachineState}, nSlots c 0 - sOf g ≤ n →
       At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g st (rtRel (RelC c)) →
-      Eventually (Host.step) (Exit0 c k) st := by
+      Eventually (step1 Host.exe) (Exit0 c k) st := by
   induction n with
   | zero =>
     intro g st hn hA
@@ -137,7 +137,7 @@ table `0`'s groups (`c616`) or the groups built (`c702`). -/
 theorem T0 (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     (hre : ReallocSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (Exit0 c k) st :=
+    Eventually (step1 Host.exe) (Exit0 c k) st :=
   L289 hp he hmal hre _ le_rfl hA
 
 end

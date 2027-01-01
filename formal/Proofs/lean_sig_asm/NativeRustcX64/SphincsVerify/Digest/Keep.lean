@@ -174,9 +174,9 @@ variable [Host]
 /-- From one block's start in a state `P` to another's, then on. -/
 theorem Run.stage (r : Run) {j : Nat} {P : MachineData → Prop} {s : MachineState}
     {R : MachineState → Prop}
-    (h : Eventually (Host.step) (fun st ↦ st.pc = r.pc j ∧ P st.data) s)
-    (k : ∀ m, P m → Eventually (Host.step) R ⟨m, r.pc j⟩) :
-    Eventually (Host.step) R s :=
+    (h : Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc j ∧ P st.data) s)
+    (k : ∀ m, P m → Eventually (step1 Host.exe) R ⟨m, r.pc j⟩) :
+    Eventually (step1 Host.exe) R s :=
   Eventually.bind h fun ⟨m, pc⟩ ⟨hpc, hP⟩ ↦ by
     simp only at hpc
     subst hpc
@@ -195,8 +195,8 @@ theorem Run.frameCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hp
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc j').toBitVec) S' m₁ → r.AtCall m₁ →
       r.Inputs m₁ → KB r S' m m₁ → P m₁ ∧
       ∀ m₂, rspOf m₂ = rspOf m₁ + 8#64 → Q m₁ m₂ →
-        Eventually (Host.step) R ⟨m₂, r.pc j'⟩) :
-    Eventually (Host.step) R ⟨m, r.pc j⟩ := by
+        Eventually (step1 Host.exe) R ⟨m₂, r.pc j'⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc j⟩ := by
   have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc j').toBitVec
   have hk' := hb.trans hp.1 (by rintro rfl; cases hx)
   refine exec_then hk' hx hwf
@@ -223,8 +223,8 @@ theorem Run.frameFall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hp
     (hrsp : S'.reg .rsp = some (.ptr 0 0)) {m : MachineData} (hK : Keep r m)
     (hk : KnownOK r m 0 k) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) 0) S' m₁ → Keep r m₁ → KB r S' m m₁ →
-      Eventually (Host.step) R ⟨m₁, r.pc j'⟩) :
-    Eventually (Host.step) R ⟨m, r.pc j⟩ := by
+      Eventually (step1 Host.exe) R ⟨m₁, r.pc j'⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc j⟩ := by
   have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) 0
   have hk' := hb.trans hp.1 hne
   refine exec_then hk' hx hwf (fun _ h ↦ nomatch h) (Run.frame_match r hpre hK.1 hk)

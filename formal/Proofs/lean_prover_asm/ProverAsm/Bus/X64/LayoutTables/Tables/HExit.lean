@@ -68,7 +68,7 @@ omit [TakesAlloc Stp] in
 /-- **From `h347` to the return**: the result holds `tablesRs`. -/
 theorem h347_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 h347 (P347 rt σ0 m0) g st) :
-    Eventually (Host.step) (Done Stp rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 m0) st := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨⟨h24, h25, hn0, h8, ⟨hdf, ⟨h22, h22a⟩, σ, s, hrt, hperm, hnb, ht⟩, hby⟩, h26⟩ := hA.p
   have hstd : Std0 h347 = true := by decide
@@ -298,7 +298,7 @@ theorem h347_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
 theorem phaseH (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 h343 (HFacts rt σ0 m0 280 []) g st) :
-    Eventually (Host.step) (Done Stp rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 m0) st := by
   have hS : 2064 ≤ S := by omega
   refine Eventually.bind (h343_step hp hmal hSr hpre hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (hMal_step (Stp := Stp) hp hset hSr hpre hA) fun st h => ?_

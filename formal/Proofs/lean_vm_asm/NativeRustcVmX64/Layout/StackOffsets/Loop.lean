@@ -98,7 +98,7 @@ variable [Host] {k : Nat}
 theorem sorted (hp : Placed code k)
     (hsort : Spec (Kraken.label! NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.entryLabel) InsertionSortPre InsertionSortPost)
     (hpre : StackOffsetsPre m0) {st : MachineState} (h : At13 k m0 st) :
-    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b18Offset) ∧ Loop m0 0 s.data) st := by
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b18Offset) ∧ Loop m0 0 s.data) st := by
   obtain ⟨hpc, hR⟩ := h
   have hst : StackOk m0 944 := hpre.1
   have hn : n m0 ≤ 108 := hpre.2.1

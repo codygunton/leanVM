@@ -66,7 +66,7 @@ theorem dropped_final1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) {g : Nat → BitVec 64}
     {st : MachineState} {todo : List HeapBlock}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lDropped L1 false) (LF C c x r false todo) g st (rtRel c.σ₀.own)) :
-    Eventually (Host.step) (Final C c x) st := by
+    Eventually (step1 Host.exe) (Final C c x) st := by
   refine At2.walk hp hA wDropped1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl ?_), trivial⟩
   refine exit_final he hr hA rfl rfl rfl (by decide) hm hA.p.df hpc (by heavy_decide) hA.p.len
     hA.p.fpc hA.p.lt ?_ fun bs h ↦ (hA.p.bytes bs h).2
@@ -83,7 +83,7 @@ theorem dropped_ended2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) {g : Nat → BitVec 64}
     {st : MachineState} {todo : List HeapBlock}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lDropped L2 true) (LF C c x r true todo) g st (rtRel c.σ₀.own)) :
-    Eventually (Host.step) (Ended C c x r) st := by
+    Eventually (step1 Host.exe) (Ended C c x r) st := by
   refine At2.walk hp hA wDropped2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
   have hst : status st'.data = (r.W C c x).status := by
     have hs := hA.p.status
@@ -271,7 +271,7 @@ theorem wfreed_call (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hok : callOk2 [] [] [] (lWfreed L st) (lDropped L st) 6 S [(0, 0, 8)] [] [] = true)
     (hcv : ((lWfreed L st).dirty ++ [(0, 0, 8)] ++ []).all
       (covered [] (exOf [] []) (lWfreed L st) (lDropped L st)) = true) :
-    Eventually (Host.step) (fun s2 ↦ ∃ g', At2 c.k c.m0 frameSize c.Out NoH (lDropped L st)
+    Eventually (step1 Host.exe) (fun s2 ↦ ∃ g', At2 c.k c.m0 frameSize c.Out NoH (lDropped L st)
       (LF C c x r st []) g' s2 (rtRel c.σ₀.own)) s1 := by
   have hA0 : (lWfreed L st).rs[0]? = some (17, frameSize + 8) := rfl
   have hrs : (lWfreed L st).rs.take 6 = baseRs := rfl
@@ -384,7 +384,7 @@ theorem wfreed_final1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k)
     (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lWfreed L1 false) (LF C c x r false r.bl) g s (rtRel c.σ₀.own)) :
-    Eventually (Host.step) (Final C c x) s := by
+    Eventually (step1 Host.exe) (Final C c x) s := by
   refine At2.walk hp hA wWfreed1 ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact (wfreed_call he hr hdrop hA hm hpc rfl (by heavy_decide) (by heavy_decide)
     (by heavy_decide) (by heavy_decide) (by heavy_decide)).bind fun _ ⟨_, h⟩ ↦
@@ -395,7 +395,7 @@ theorem wfreed_ended2 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k)
     (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lWfreed L2 true) (LF C c x r true r.bl) g s (rtRel c.σ₀.own)) :
-    Eventually (Host.step) (Ended C c x r) s := by
+    Eventually (step1 Host.exe) (Ended C c x r) s := by
   refine At2.walk hp hA wWfreed2 ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact (wfreed_call he hr hdrop hA hm hpc rfl (by heavy_decide) (by heavy_decide)
     (by heavy_decide) (by heavy_decide) (by heavy_decide)).bind fun _ ⟨_, h⟩ ↦

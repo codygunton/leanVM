@@ -97,7 +97,7 @@ theorem c10r_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hli
 /-- **After a level of the climb** (`c10r_stepR`). -/
 theorem c10r_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g st) :
-    Eventually (Host.step) (fun s =>
+    Eventually (step1 Host.exe) (fun s =>
       (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g' ∧ (g' 29).toNat < (g 29).toNat) ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g' s ∧ Keep g g') st :=
   c10r_stepR lift_step1 hk hp hA

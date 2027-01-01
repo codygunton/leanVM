@@ -122,7 +122,7 @@ theorem LoneLib.segEnd_run (L : LoneLib rt tb) {k : Nat} (hp : NativeRustcX64.Pl
     (ho : ∀ o, on = some o → OpenAt k rt o st.data.dmem ∧
       ∀ q, InRange (reg o.m .rdi) 4 q → ¬ Wr q ∧ ¬ σ₀.own q)
     (h : SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st G) :
-    Eventually (Host.step) (fun st' ↦ ∃ fr on', G fr on' st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ fr on', G fr on' st' ∧
       (∀ q, K q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       ∀ o, on' = some o → OpenAt k rt o st'.data.dmem ∧
         ∃ σ', rt.Inv σ' st'.data.dmem ∧ ∀ q, InRange (reg o.m .rdi) 4 q → ¬ σ'.own q) st := by
@@ -139,7 +139,7 @@ theorem LoneLib.segEnd_run (L : LoneLib rt tb) {k : Nat} (hp : NativeRustcX64.Pl
   have lib : ∀ {G' : (BitVec 64 → Prop) → MachineState → Prop},
       (FreeIn (rt.at σ₀) Rd Wr st G' ∨ ReallocIn (rt.at σ₀) Rd Wr st G' ∨
         RtCallIn (rt.at σ₀) tb Rd Wr st (G' fun _ ↦ False)) → (∀ fr st', G' fr st' → G fr on st') →
-      Eventually (Host.step) (fun st' ↦ ∃ fr on', G fr on' st' ∧
+      Eventually (step1 Host.exe) (fun st' ↦ ∃ fr on', G fr on' st' ∧
         (∀ q, K q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
         ∀ o, on' = some o → OpenAt k rt o st'.data.dmem ∧
           ∃ σ', rt.Inv σ' st'.data.dmem ∧ ∀ q, InRange (reg o.m .rdi) 4 q → ¬ σ'.own q) st := by
@@ -156,7 +156,7 @@ theorem LoneLib.segEnd_run (L : LoneLib rt tb) {k : Nat} (hp : NativeRustcX64.Pl
   · exact .done _ ⟨_, _, h, wr _ fun _ _ ↦ rfl⟩
   · exact .step _ _ (atomicAt_writes hat h) fun st' ⟨h1, h2⟩ ↦ .done _ ⟨_, _, h1, stay _ _ h2
       (fun q hq ↦ .inr (haS q hq).1) fun o e q hq hq' ↦ (hcl q hq').2.2 o e hq⟩
-  · exact .step _ _ (Kraken.Effects.AllAcc.all (step1Acc_iff.mpr (step1In_writes h))) fun st' ⟨h1, h2⟩ ↦
+  · exact .step _ _ (Kraken.Effects.AllAcc.step1 (step1Acc_iff.mpr (step1In_writes h))) fun st' ⟨h1, h2⟩ ↦
       .done _ ⟨_, _, h1, wr _ h2⟩
   · exact lib (G' := fun fr ↦ G fr on) (.inl h) fun _ _ h ↦ h
   · exact lib (G' := fun fr ↦ G fr on) (.inr (.inl h)) fun _ _ h ↦ h
@@ -253,7 +253,7 @@ theorem claim_run (L : LoneLib D.rt (D.tbs 0)) (hown : OwnFixed D.rt)
     (hp : NativeRustcX64.Placed OnceCall.code k) (hT : 0 < D.T) (hs : Safe D Post Inv fp)
     (hF : ∀ q, F q → D.Local q ∧ ¬ D.Stk 0 q ∧ ¬ InRange (D.idAt 0) 8 q) {M : DataMem} :
     ∀ (n : Nat) (x : X) (C : Conf) (r : Running), Inv x C → Alone k D F M C r → r.left = n →
-      Eventually (Host.step) (fun st ↦ LoneBack D F Inv M C.next r.m0 st ∨ D.stop st) r.st := by
+      Eventually (step1 Host.exe) (fun st ↦ LoneBack D F Inv M C.next r.m0 st ∨ D.stop st) r.st := by
   intro n
   induction n with
   | zero =>
@@ -336,7 +336,7 @@ theorem next_run (L : LoneLib D.rt (D.tbs 0)) (hown : OwnFixed D.rt)
     (hc : ClaimPre D.S D.job D.cell (fun _ ↦ True) (fun _ ↦ False) (fun _ _ ↦ True) ⟨C.next, n, 0⟩ m0)
     (hst : rspOf m0 = D.stk 0) (hid : D.idsOk → WordAt m0.dmem (D.idAt 0) 8 0)
     (hm : SameOutside d m0.dmem D.Local) (hk : Kept d m0.dmem) :
-    Eventually (Host.step) (fun st ↦ LoneBack D F Inv m0.dmem n m0 st ∨ D.stop st) ⟨m0, D.job.entry⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ LoneBack D F Inv m0.dmem n m0 st ∨ D.stop st) ⟨m0, D.job.entry⟩ := by
   obtain ⟨hI, ht, rfl, hl⟩ := hC
   have hv : D.View C.mem m0.dmem := fun q ↦ ⟨fun hq ↦ hm q hq, fun hq ↦ hk q (hl q (.inl hq)).1⟩
   obtain ⟨j, hj⟩ := hs.start x C ⟨C.next, n, 0⟩ m0 hI (ht 0) ⟨hlt, hle, hT⟩ rfl hc hst hid hv

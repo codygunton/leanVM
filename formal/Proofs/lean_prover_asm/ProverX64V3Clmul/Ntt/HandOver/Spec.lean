@@ -67,7 +67,7 @@ end CCtx.Ok
 theorem exit_step (h : x.Ok) (hp : Placed code k) {mf : DataMem} (hpush : x.Pushed mf)
     (hret : ∀ j < 8, mf.get? (rspOf x.m0 + BitVec.ofNat 64 j) = x.m0.dmem.get? (rspOf x.m0 + BitVec.ofNat 64 j))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 64)) (he : Exit (x.loopCtx mf) st.data) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧ Final x st'.data)) st := by
   have hl := h.loop mf
   have hFn := hl.frNw
@@ -77,7 +77,7 @@ theorem exit_step (h : x.Ok) (hp : Placed code k) {mf : DataMem} (hpush : x.Push
     hfr
   have hj : ∀ j, rspOf x.m0 + BitVec.ofNat 64 j = x.F + BitVec.ofNat 64 (32 + j) := fun j ↦ by
     rw [CCtx.Ok.F_add32]; exact Sym.addr_add x.F 32 j
-  refine (exit_walk (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.all h) hp
+  refine (exit_walk (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h) hp
     CCtx.Ok.F_add32 hFn (fun i hi ↦ acc.kept _ (hl.frSafe i hi).not_rtMem (hl.frSafe i hi).2.2.1) hpc ersp hsv
     (hpush.of_agree fun i h1 h2 ↦ hfr i h1 (by omega))
     (fun j h8 ↦ by rw [hj, hfr (32 + j) (by omega) (by omega), ← hj]; exact hret j h8)
@@ -89,14 +89,14 @@ theorem exit_step (h : x.Ok) (hp : Placed code k) {mf : DataMem} (hpush : x.Push
 
 /-- **The entry**: the pushes, then the claim's tasks, then the exit. -/
 theorem entry_step (h : x.Ok) (hp : Placed code k) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧ Final x st'.data)) ⟨x.m0, Host.addrOf (k + 0)⟩ := by
   have hs : (reg x.m0 .rsi).toNat = x.c.start := h.pre.2.1
   have he : (reg x.m0 .rdx).toNat = x.c.stop := h.pre.2.2.1
   have hlt := h.claim.1
   have hF := (h.loop x.m0.dmem).frNw
   have hmem : (x.env, 8) ∈ x.rs := List.mem_cons_self
-  refine (entry_walk (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.all h) hp
+  refine (entry_walk (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h) hp
     (env := x.env) (e := x.e) CCtx.Ok.F_add32 hF (fun i hi ↦ (h.stack_safe (h.frame_stack hi)).2.2.1)
     ((h.loop x.m0.dmem).rs_mapped_at (fun _ _ hp ↦ hp) hmem) (h.nw _ hmem)
     (fun i hi hin ↦ h.stackJ _ (h.frame_stack hi) (.inl ⟨(x.env, 8), hmem, hin⟩)) h.pre.1 h.inv.1.1 (by omega)
@@ -162,7 +162,7 @@ theorem handOver_spec (hp : Placed code k) {rt : Runtime} {S Ss : Nat} {cell : B
       fun p hp ha ↦ hA p ha hp
   have h : CCtx.Ok x := CCtx.Ok.mk hlr hdh hdf hfh hss hnw hrsJ (sinkSpecR_of_sinkSpec hsink) hsteps hseq hHR hc
     hpre.1.1 hpre.1.2.1 hpre.1.2.2.1 hpre.1.2.2.2.1 hpre.1.2.2.2.2 hpre.2
-  show Eventually (Host.step) _ { data := m, pc := vtEntry handOverVtableLabel }
+  show Eventually (step1 Host.exe) _ { data := m, pc := vtEntry handOverVtableLabel }
   rw [vtEntry_eq, hp.label code_0]
   refine (entry_step h hp).mono fun _ h' ↦ ?_
   rcases h' with hs | ⟨hpc, hrsp, hf⟩

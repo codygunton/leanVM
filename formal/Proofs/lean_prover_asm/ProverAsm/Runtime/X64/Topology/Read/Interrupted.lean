@@ -56,7 +56,7 @@ theorem intr_ok [Host] {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ru
     (cont : ∀ st', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → st'.data.dmem = st.data.dmem →
       (∀ r, r ≠ .rsp → r ≠ .rax → reg st'.data r = reg st.data r) → st'.data.df = st.data.df →
       ((reg st'.data .rax).setWidth 8 = 0#8 ↔ (reg st.data .rdi).setWidth 32 ≠ 4#32) →
-      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
+      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   obtain ⟨hmap, hw⟩ := ret_word hs
   refine ro_walk (rs := [(rspOf st.data, 8)]) hp wIntr (fun r hr ↦ ?_)
     (ro_match rfl ⟨(BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial fun _ h ↦ nomatch h)

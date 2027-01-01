@@ -75,7 +75,7 @@ theorem commit_ood_placed {kN kK kS kI kG kF kD ka kv kx kg kh km kt kr ke kp kl
     (hcal : CallocSpec rt S0) (hmc : MemcpySpec rt S0) (hms : MemsetSpec rt S0) (hSD : max S0 invStack + 6656 ≤ S)
     (hSt : St + 8 ≤ S) (htr : TransformSpecOnce InHole rt St Ss cell tb off)
     (hopen : Keep.KeepOpen rt S Ss 4 σ0 T pool wp cell sc msg m0) :
-    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
       OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hb : closedStack S0 = max S0 24 + 2024 := (closed_budget S0).2.2.2.2.2.2.2
   have hi : S0 ≤ max S0 invStack := Nat.le_max_left _ _

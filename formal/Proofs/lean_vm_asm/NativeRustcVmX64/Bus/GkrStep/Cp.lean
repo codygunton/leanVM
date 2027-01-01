@@ -389,7 +389,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : 
 private theorem copy_done (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineData}
     (cs : CopyS a m0 xs y vs s xs.size d)
     (hrun : run0 s0 g0 m0 = some (⟨vs, y ++ xs⟩, s)) :
-    Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b34Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b34Offset)⟩ := by
   have hwf := wf0 h cs.fr.frame.kept 0
   obtain ⟨hmid, hmem, hax⟩ := ok_b34
   refine exec_then (infix_of b34_in_code (by simp [b34]) hp) exit_b34 hwf nofun (match_head cs.fr 0)
@@ -419,7 +419,7 @@ private theorem copy_done (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : 
 
 private theorem copy_pair (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineData} {i : Nat}
     (cs : CopyLoop a m0 xs y vs s i d) (hi : 2 * i + 2 ≤ 2 * (xs.size / 2)) :
-    Eventually (Host.step) (fun st ↦
+    Eventually (step1 Host.exe) (fun st ↦
       (i + 1 = xs.size / 2 ∧ st.pc = Host.addrOf (k + b32Offset) ∧ CopyLoop a m0 xs y vs s (i+1) st.data) ∨
       (i + 1 < xs.size / 2 ∧ st.pc = Host.addrOf (k + b31Offset) ∧ CopyLoop a m0 xs y vs s (i+1) st.data))
         ⟨d, Host.addrOf (k + b31Offset)⟩ := by
@@ -494,7 +494,7 @@ private theorem copy_pair (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : 
 
 private theorem copy_loop (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineData}
     (hs : 2 ≤ xs.size) (cs : CopyLoop a m0 xs y vs s 0 d) :
-    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + b32Offset) ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b32Offset) ∧
       CopyLoop a m0 xs y vs s (xs.size / 2) st.data) ⟨d, Host.addrOf (k + b31Offset)⟩ := by
   refine loop (I := fun m st ↦ ∃ i, m = xs.size / 2 - i ∧ 2*i + 2 ≤ 2 * (xs.size / 2) ∧
     st.pc = Host.addrOf (k + b31Offset) ∧ CopyLoop a m0 xs y vs s i st.data)
@@ -508,7 +508,7 @@ private theorem copy_last (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     {d : MachineData} {i : Nat} (cs : CopyS a m0 xs y vs s i d) (hi : i+1 = xs.size)
     (hax : reg d .rax = BitVec.ofNat 64 (3 * stepN m0)) (hcx : reg d .rcx = BitVec.ofNat 64 i)
     (hrun : run0 s0 g0 m0 = some (⟨vs, y ++ xs⟩, s)) :
-    Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b33Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b33Offset)⟩ := by
   have hsize := cs.size
   have hs := pre_step h
   change stepN m0 = 1 ∨ stepN m0 = 2 at hs
@@ -566,7 +566,7 @@ private theorem keep_restrict {S : SState} {rs rs' : List Reg64} (hk : Keeps S r
 
 private theorem copy_body (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineData}
     (cs : CopyS a m0 xs y vs s 0 d) (hrun : run0 s0 g0 m0 = some (⟨vs, y ++ xs⟩, s)) :
-    Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b25Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b25Offset)⟩ := by
   have hsize := cs.size
   have hstep := pre_step h
   change stepN m0 = 1 ∨ stepN m0 = 2 at hstep
@@ -678,7 +678,7 @@ private theorem prefix_block {d d' : MachineData} {S : SState} {lo hi : Nat}
 /-- Write the exact new point, preserving the already evaluated values and transcript. -/
 theorem cp_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineData}
     (atCp : AtCp a s0 g0 m0 xs y vs s d) :
-    Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b23Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b23Offset)⟩ := by
   have hsize : xs.size + stepN m0 ≤ 63 := atCp.size
   have hys : y.size = stepN m0 := atCp.ysz
   have hv := atCp.vsz

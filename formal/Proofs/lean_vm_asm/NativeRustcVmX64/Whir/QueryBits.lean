@@ -256,7 +256,7 @@ private theorem finish {m : MachineData} (hpre : QueryBitsPre m) {S : SState} {v
     {st : MachineState} (hm : Match (envOf m) S st.data)
     {nx : Int64} (hpc : PcOk (envOf m) (.ret (.load 0 0 8)) nx st) (hf : finOk S v = true)
     (hv : v.eval (envOf m) = (qv (challenge m) (reg m .rsi).toNat).toBitVec) :
-    Eventually (Host.step) (Done m) st := by
+    Eventually (step1 Host.exe) (Done m) st := by
   simp only [finOk, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at hf
   obtain ⟨⟨⟨hax, hk⟩, hmem⟩, hsp⟩ := hf
   have hwf := env_wf hpre
@@ -278,10 +278,10 @@ private theorem flow (hp : Placed code k) {b : List Directive} {j : Nat} (hb : b
     (hm : Match (envOf m) S st.data)
     (cont : ∀ st', Match (envOf m) (after b S) st'.data →
       PcOk (envOf m) x (Host.addrOf (k + j + b.length)) st' →
-        Eventually (Host.step) (Done m) st')
+        Eventually (step1 Host.exe) (Done m) st')
     (hne : b ≠ [] := by decide)
     (hc : ∀ l, x ≠ .call l := by intro l h; cases h) :
-    Eventually (Host.step) (Done m) st :=
+    Eventually (step1 Host.exe) (Done m) st :=
   exec_at (inf hp hb hne) hx hwf (fun l h ↦ False.elim (hc l h)) hpc hm
     (fun st' hm' hc' ↦ cont st' (after_eq hx ▸ hm') hc')
 

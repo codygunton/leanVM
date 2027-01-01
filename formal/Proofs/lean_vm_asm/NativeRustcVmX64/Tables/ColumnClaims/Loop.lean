@@ -41,7 +41,7 @@ private theorem advance_step {R : Regs} {t j : Nat} {pc next : Int64} {lEnd : La
     {Q : MachineState → Prop}
     (cont : ∀ st', LoopAt ev cs m0 R t (j + 1) st'.data →
       st'.pc = (if j + 1 = cnt ev t then Kraken.Labels.label! lEnd else next) →
-      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
+      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   let env := Env.ofMachine st.data []
   have hcnt := cnt_le hpre ht
   have hax : (nextValue R).eval env = valAddr m0 t + BitVec.ofNat 64 (24 * (j + 1)) := by
@@ -86,19 +86,19 @@ theorem table_loop {R : Regs} {t : Nat} {lLoop lPush lAdv lEnd lFail : Label}
     (hpush : ∀ xs, Spec (Kraken.Labels.label! Vm.PushClaim.entryLabel) (PushClaimPre xs) (PushClaimPost xs))
     (hpre : TableColumnClaimsPre ev cs m0) (ht : t < 6)
     (hfail : ∀ st, st.pc = Kraken.Labels.label! lFail → Bd m0 st.data → ¬Fits ev cs →
-      Eventually (Host.step) (Goal ev cs m0) st)
+      Eventually (step1 Host.exe) (Goal ev cs m0) st)
     (hdone : ∀ st, st.pc = Kraken.Labels.label! lEnd → LoopAt ev cs m0 R t (cnt ev t) st.data →
-      Eventually (Host.step) (Goal ev cs m0) st)
+      Eventually (step1 Host.exe) (Goal ev cs m0) st)
     {st0 : MachineState} (hpc0 : st0.pc = Kraken.Labels.label! lLoop)
     (hL0 : LoopAt ev cs m0 R t 0 st0.data) (hn : 0 < cnt ev t) :
-    Eventually (Host.step) (Goal ev cs m0) st0 := by
+    Eventually (step1 Host.exe) (Goal ev cs m0) st0 := by
   refine Sym.loop (fun c st ↦ st.pc = Kraken.Labels.label! lLoop ∧ ∃ j, j < cnt ev t ∧ cnt ev t - j = c ∧
     LoopAt ev cs m0 R t j st.data) (fun c st ⟨hpc, j, hj, hc, hL⟩ ↦ ?_) ⟨hpc0, 0, hn, rfl, hL0⟩
   let P := fun st ↦ Goal ev cs m0 st ∨ ∃ c' < c,
     st.pc = Kraken.Labels.label! lLoop ∧ ∃ j', j' < cnt ev t ∧ cnt ev t - j' = c' ∧ LoopAt ev cs m0 R t j' st.data
   have adv : ∀ st, st.pc = Kraken.Labels.label! lAdv → Cursor ev m0 R t j st.data →
       ClaimsWAt st.data.dmem (reg m0 .rsi) (cs ++ (pre ev t (j + 1)).toArray) →
-      Eventually (Host.step) P st := by
+      Eventually (step1 Host.exe) P st := by
     intro st' hp cur cl
     refine advance_step code.advance hpre ht hj hp cur cl fun st'' hl hp' ↦ ?_
     by_cases h : j + 1 = cnt ev t
@@ -108,7 +108,7 @@ theorem table_loop {R : Regs} {t : Nat} {lLoop lPush lAdv lEnd lFail : Label}
     · rw [ite_eq_right h] at hp'
       exact .done _ (Or.inr ⟨cnt ev t - (j + 1), by omega, hp', j + 1, by omega, rfl, hl⟩)
   have real : ∀ st, st.pc = Kraken.Labels.label! lPush → LoopAt ev cs m0 R t j st.data →
-      isVirtualColumn (base t + j) = false → Eventually (Host.step) P st := by
+      isVirtualColumn (base t + j) = false → Eventually (step1 Host.exe) P st := by
     intro st' hp hl hreal
     refine push_step code.push hpush hpre ht hj hreal hp hl fun st'' hp' cur result ↦ ?_
     refine code.check.run (Env.wf_nil _) (fun _ h ↦ by cases h) (match_nil _) hp'

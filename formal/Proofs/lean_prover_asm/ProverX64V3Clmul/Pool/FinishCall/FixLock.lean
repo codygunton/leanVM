@@ -32,7 +32,7 @@ theorem pub_head {k : Nat} (hp : Placed code k) {S : Nat} {R : BitVec 64} {n T :
     (hfm : Mapped st.data.dmem (R - 8#64) 2456) (htopo : TopologyAt T st.data.dmem)
     (hTnw : NoWrap (addrOf topologyLabel) topoBytes)
     (hTap : Apart (R - 8#64) 2456 (addrOf topologyLabel) topoBytes) (hT64 : T < 2 ^ 64) :
-    Eventually (Host.step) (fun st' ↦ ((st'.pc = Host.addrOf (k + 3735) ∧ 2 ≤ n ∧ 2 ≤ T) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ ((st'.pc = Host.addrOf (k + 3735) ∧ 2 ≤ n ∧ 2 ≤ T) ∨
       (st'.pc = Host.addrOf (k + 3839) ∧ (n < 2 ∨ T < 2))) ∧ st'.data.dmem = st.data.dmem ∧
       reg st'.data .rsp = R ∧ st'.data.df = st.data.df ∧
       ∀ r ∈ pubKeep, reg st'.data r = reg st.data r) st := by
@@ -92,7 +92,7 @@ theorem inline_call (hp : NativeRustcX64.Placed code k) {S : Nat} {R : BitVec 64
     (hw : w < 2 ^ 64) {st : MachineState} (hfm : Mapped st.data.dmem (R - 8#64) 2456) (hpc : st.pc = Host.addrOf (k + 3839))
     (hrsp : reg st.data .rsp = R) (hrbx : reg st.data .rbx = BitVec.ofNat 64 n) (hr14 : reg st.data .r14 = BitVec.ofNat 64 M)
     (hr15 : reg st.data .r15 = BitVec.ofNat 64 w) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (M < w ∧ st'.pc = Host.addrOf (k + 3847) ∧ reg st'.data .rsp = R ∧ st'.data.df = st.data.df ∧ st'.data.dmem = st.data.dmem) ∨
       (w ≤ M ∧ st'.pc = Kraken.label! finishFixupsTrampoline ∧ rspOf st'.data = R - 8#64 ∧ retOf st'.data = Host.addrOf (k + 3847) ∧
         reg st'.data .rdi = R + BitVec.ofNat 64 704 ∧ reg st'.data .rsi = 0#64 ∧ reg st'.data .rdx = BitVec.ofNat 64 n ∧

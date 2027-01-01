@@ -141,7 +141,7 @@ theorem slot_spec (V : Sums2Pre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L r
     (B : Body L rt S σ p p lenBV.toNat (fun i ↦ sums2Blocks (xs i)) m0 mp i
       (upTo (fun i ↦ sums2Blocks (xs i)) i) st)
     (hpc : st.pc = Host.addrOf (k + b4Offset)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
       Body L rt S σ p p lenBV.toNat (fun i ↦ sums2Blocks (xs i)) m0 mp i
         (upTo (fun i ↦ sums2Blocks (xs i)) (i + 1)) st') st := by
   have hL := l_ok
@@ -180,7 +180,7 @@ theorem tail (V : Sums2Pre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S �
     (hp : Placed code k) (hfree : FreeSpec rt S) {st : MachineState}
     (T : Tail L rt S σ p m0 mp (upTo (fun i ↦ sums2Blocks (xs i)) lenBV.toNat) st)
     (hpc : st.pc = Host.addrOf (k + b7Offset)) :
-    Eventually (Host.step) (Done L rt S σ cap0 p lenBV.toNat nOut (fun i ↦ sums2Blocks (xs i)) m0) st :=
+    Eventually (step1 Host.exe) (Done L rt S σ cap0 p lenBV.toNat nOut (fun i ↦ sums2Blocks (xs i)) m0) st :=
   tail_spec V.toPre P l_ok hfree (b7_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q7_exit ▸ q7.run)
     q7_mem q7_regs (by rw [hp.label label_6_at, label_6_eq])
     (by rw [Nat.add_assoc, b7_next]; exact b8_in_code.trans hp.1 (List.cons_ne_nil _ _))

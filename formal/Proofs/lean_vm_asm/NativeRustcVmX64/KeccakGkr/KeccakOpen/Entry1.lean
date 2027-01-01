@@ -252,7 +252,7 @@ private theorem claim_match (hI : Challenge a s inst m0 d) {ret : BitVec 64} :
 theorem mul_input (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b1Offset)) (hI : Challenge a s inst m0 st.data) :
-    Eventually (Host.step) (fun u ↦ u.pc = Host.addrOf (k + b2Offset) ∧ BeforeBatch a s inst claim m0 u.data) st := by
+    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b2Offset) ∧ BeforeBatch a s inst claim m0 u.data) st := by
   let e := claimEnv m0 st.data (Host.addrOf (k + b1Offset + b1.length)).toBitVec
   have hc : claimRegion m0 ∈ reads a inst m0 := by simp [claimRegion, reads]
   have hcom : ewsRegion (reg m0 .r9) 1 ∈ reads a inst m0 := by simp [reads]
@@ -366,7 +366,7 @@ theorem mul_input (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
 theorem mul_batch (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b2Offset)) (hI : BeforeBatch a s inst claim m0 st.data) :
-    Eventually (Host.step) (fun u ↦ u.pc = Host.addrOf (k + b3Offset) ∧ Batched a s inst claim m0 u.data) st := by
+    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b3Offset) ∧ Batched a s inst claim m0 u.data) st := by
   let e := frameEnv m0 st.data F [] (fun _ ↦ 0) (Host.addrOf (k + b2Offset + b2.length)).toBitVec
   have hwf : e.WF := frame_only_wf h.stack hI.body.fr.kept
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 hwf (fun _ _ ↦ rfl) hpc

@@ -97,7 +97,7 @@ theorem push_stageM (hp : Placed MemLink.code k)
     (WL : Walks MemLink.code (jumpTable MemLink.code) memCuts h.L) (P : c.Pre)
     (hreh : LinksRehashKept c.rt c.S) (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 c.rt c.S)
     (hlen : (x1.links x.toNat).length ≤ 2 ^ 59) (st : MachineState) (hA : AtM c h k h.hash x y x1 st) :
-    Eventually (Host.step) (fun st' ↦ (∃ σ2 h2, MB c σ2 h2 { x1 with
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ σ2 h2, MB c σ2 h2 { x1 with
           links := fun k ↦ if k = x.toNat then x1.links x.toNat ++ [y.toNat] else x1.links k }
           st'.data.dmem ∧
         Body (c.lctx h.L) x y foldC st'.data ∧
@@ -178,7 +178,7 @@ theorem half_stageM (hp : Placed MemLink.code k)
     (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 c.rt c.S) (hlen : (x1.links x.toNat).length ≤ 2 ^ 59)
     (hlk : x1.used ≤ x.toNat → ∀ c', ∀ p ∈ x1.links c', p ≤ x.toNat) (st : MachineState)
     (hdi : h.ent = true → reg st.data .rdi = c.ma) (hA : AtM c h k h.cov x y x1 st) :
-    Eventually (Host.step) (fun st' ↦ (∃ σ2 h2, MB c σ2 h2 (x1.linkTo x.toNat y.toNat)
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ σ2 h2, MB c σ2 h2 (x1.linkTo x.toNat y.toNat)
           st'.data.dmem ∧ Body (c.lctx h.L) x y foldC st'.data ∧
         (h.L.last = false → reg st'.data .r14 = c.ma) ∧ st'.pc = Host.addrOf (k + h.L.fin)) ∨
       AllocAbort st') st := by
@@ -195,7 +195,7 @@ theorem half_stageM (hp : Placed MemLink.code k)
 /-- **The entry**: the saved registers pushed, the arguments moved. -/
 theorem entry_stageM (hp : Placed MemLink.code k) (P : c.Pre)
     (hx : x.toNat = u32Arg c.m0 .rsi) (hy : y.toNat = u32Arg c.m0 .rdx) :
-    Eventually (Host.step) (fun st' ↦ AtM c mhalfA k 12 x y c.x st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtM c mhalfA k 12 x y c.x st' ∧
       reg st'.data .rdi = c.ma) ⟨c.m0, Host.addrOf (k + 0)⟩ := by
   have hT := P.S_le
   have htop := P.top
@@ -328,7 +328,7 @@ theorem mov_stage (hp : Placed MemLink.code k) (P : c.Pre) {σ1 : RtState} {h1 :
     (st : MachineState) (B : MB c σ1 h1 x1 st.data.dmem)
     (Rg : Body (c.lctx memA) x y foldC st.data) (h14 : reg st.data .r14 = c.ma)
     (hpc : st.pc = Host.addrOf (k + 122)) :
-    Eventually (Host.step) (AtM c mhalfB k 123 y x x1) st := by
+    Eventually (step1 Host.exe) (AtM c mhalfB k 123 y x x1) st := by
   let env := lenv c.F c.ma 768 st.data [] []
   have hwf : env.WFRo := lenv_wf (B.base P) (by simp) (fun i hi ↦ absurd hi (by simp))
   have hm : Match env (bodyS 768 [] []) st.data := match_body (rs := []) (noSelf := false) trivial
@@ -352,7 +352,7 @@ theorem exit_stageM (hp : Placed MemLink.code k) (P : c.Pre) {σ1 : RtState} {h1
     (st : MachineState) (B : MB c σ1 h1 x1 st.data.dmem) (hrsp : rspOf st.data = c.F + 8#64)
     (hdf : st.data.df = false) (hlt : ∀ c', ∀ p ∈ x1.links c', p < x1.used)
     (hpc : st.pc = Host.addrOf (k + 230)) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf c.m0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf c.m0 ∧
       rspOf st'.data = rspOf c.m0 + 8#64 ∧ MemCallPost c.rt (c.S + 64) c.σ c.ma c.hm c.x c.tb x1
         (fun _ ↦ False) [] (fun _ _ ↦ True) c.m0 st'.data) st := by
   have hT := P.S_le

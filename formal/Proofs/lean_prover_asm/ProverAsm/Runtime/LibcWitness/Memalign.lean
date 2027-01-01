@@ -85,7 +85,7 @@ theorem memalign_fail (hp : Placed (libcOf N) k) {σ : RtState} {m : MachineData
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 45)) (hd : st.data.dmem = m.dmem) (hs : Saved m st.data)
     (hsp : reg st.data .rsp = rspOf m) (hno : ∀ h, HeapInv σ m.dmem h → (reg m .rsi).toNat ≤ 4096 →
       0x1fffffe0 < h + ((reg m .rdx).toNat + 4224)) :
-    Eventually (Host.step) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ∃ σ', MemalignEnd B S σ σ' m st'.data ∧ MemalignRoom σ σ' m st'.data) st := by
   refine run0 hp (i := 45) rfl (by simp [pm4]) e_pm4 (fun _ h => nomatch h) hpc fun st1 hm1 hpc1 => ?_
   simp only [PcOk] at hpc1
@@ -103,7 +103,7 @@ theorem memalign_tail (hp : Placed (libcOf N) k) {σ σ' : RtState} {m : Machine
     (hsp : reg st.data .rsp = rspOf m) (hax : reg st.data .rax = q) (hr9 : reg st.data .r9 = reg m .rdi)
     (hal : q.toNat % (reg m .rsi).toNat = 0) (hroom : ∀ h, HeapInv σ m.dmem h → ∃ h', HeapInv σ' st.data.dmem h' ∧
       h' ≤ h + ((reg m .rdx).toNat + 4224)) :
-    Eventually (Host.step) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ∃ σ', MemalignEnd B S σ σ' m st'.data ∧ MemalignRoom σ σ' m st'.data) st := by
   obtain ⟨hpre, -, hmo, hno, hout, hga, -⟩ := hm
   have hstk0 := stackOk_zero hpre.1
@@ -187,7 +187,7 @@ theorem memalign_pal (hp : Placed (libcOf N) k) {σ : RtState} {m : MachineData}
     (hm : PosixMemalignPre (wrt B) S σ m) (hbig : 16 < (reg m .rsi).toNat) {st0 : MachineState}
     (hpc0 : st0.pc = Host.addrOf (k + off 79)) (hd0 : st0.data.dmem = m.dmem) (hs0 : Saved m st0.data)
     (hr0 : ∀ r ∈ [Reg64.rsp, .rdi, .rsi, .rdx], reg st0.data r = reg m r) :
-    Eventually (Host.step) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ∃ σ', MemalignEnd B S σ σ' m st'.data ∧ MemalignRoom σ σ' m st'.data) st0 := by
   obtain ⟨hpre, ⟨ka, -, ha⟩, -, -, -, -, hpos⟩ := id hm
   obtain ⟨h, hi⟩ := hpre.2.1

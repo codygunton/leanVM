@@ -109,7 +109,7 @@ theorem call_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {A :
     (hborn : (List.range' 7 (c.B.rs.length - 7)).all c.B.born.contains = true) {bx : List (Sym × Nat)}
     (hbd : c.B.bounds = alignF ++ bx)
     {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
-    (hspec : ∀ σ m, Pc σ m → Eventually (Host.step) (fun st ↦
+    (hspec : ∀ σ m, Pc σ m → Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc σ m st.data) ∨ AtStop st) ⟨m, Kraken.Labels.label! l⟩)
     (hPc : ∀ σ L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A entryB g L → Q σ L g st.data →
       RtPre rt Sr σ st1.data → st1.data.df = false → Pc σ st1.data)
@@ -134,7 +134,7 @@ theorem call_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {A :
           BitVec.ofInt 64 q.2.2) ∧
       (∀ q ∈ bx, (q.1.eval (c.B.envAt k (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       Q' σ' L (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
       (BaseB rt S σ0 m0 a c.B Q') (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2 (rtRel σ0.own) ∨ AtStop st2)
         st1 := by
   have hS : fsz ≤ S := by omega

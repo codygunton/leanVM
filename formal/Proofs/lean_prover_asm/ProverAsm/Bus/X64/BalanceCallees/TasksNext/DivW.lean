@@ -32,7 +32,7 @@ theorem step_divw {r : Reg64} {k : Nat} (hk : [divDir .W16 r].IsInfixAt Host.pro
       (BitVec.ofNat 16 ((low .W16 (m.regs.get64 .rax)).toNat / (low .W16 (m.regs.get64 r)).toNat)))
     (hj : env.vars j = (m.regs.get64 .rdx).replaceLow
       (BitVec.ofNat 16 ((low .W16 (m.regs.get64 .rax)).toNat % (low .W16 (m.regs.get64 r)).toNat))) :
-    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data)
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data)
       ⟨m, Host.addrOf k⟩ := by
   apply Host.eventually_of_interp hk
   simp only [Directive.interp, Instr.interp, Operation.interp, RegOrMem.interp, Kraken.Effects.All, get_low, hrdx]

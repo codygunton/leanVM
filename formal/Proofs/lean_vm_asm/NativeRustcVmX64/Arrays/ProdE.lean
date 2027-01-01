@@ -46,7 +46,7 @@ private theorem finish (hp : Placed code k) {m : MachineData} {s : MachineState}
     (hS : StackOk m prodEStack) (hO : EWResultOk m prodEStack)
     (hpc : s.pc = Host.addrOf (k + b3Offset)) (hb : Body m 112 prodEStack slots (out m) 24 s.data)
     (hbx : reg s.data .rbx = out m) (ha : EWAt s.data.dmem (fb m + 16#64) (acc m (len m))) :
-    Eventually (Host.step) (Post m) s := by
+    Eventually (step1 Host.exe) (Post m) s := by
   have hF : 112 ≤ prodEStack := by decide
   let e := Env.ofMachine s.data [(fb m, 120), (out m, 24)]
   have hwf : e.WF := wf_two (stackOk_mono hS hF) hb.kept
@@ -81,7 +81,7 @@ private theorem turn (hp : Placed code k)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} {i : Nat} {s : MachineState} (hpre : ProdEPre m)
     (hpc : s.pc = Host.addrOf (k + b1Offset)) (hI : Inv m i s.data) :
-    Eventually (Host.step) (fun s' ↦ Post m s' ∨
+    Eventually (step1 Host.exe) (fun s' ↦ Post m s' ∨
       (s'.pc = Host.addrOf (k + b1Offset) ∧ Inv m (i + 1) s'.data)) s := by
   obtain ⟨hS, _, hn, hR, hO, hRA⟩ := hpre
   have hF : 112 + ewMulStack ≤ prodEStack := Nat.le_refl _

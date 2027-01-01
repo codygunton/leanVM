@@ -350,7 +350,7 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
     (hlim : writesWithin S [(0, 0, 672)] = true)
     (hrdi : S.reg .rdi = some (.label inTaskTlsIndexLabel)) (hrsp : S.reg .rsp = some (.ptr 0 0))
     (hfw : ∀ j < 200, findWrite 0 (424 + j) S.mem = tmplW p j) :
-    Eventually (Host.step) (fun st2 => ∃ g', At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g' st2 (rtRel c.R0))
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g' st2 (rtRel c.R0))
       st1 := by
   obtain ⟨⟨hfs, hdf, hstk⟩, hp4, s, hcp, hsp, hns⟩ := hA.p
   rw [hp] at hp4 hsp
@@ -564,8 +564,8 @@ theorem join0_spec (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.cod
     (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_addr")
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH join0 (Pj0 c) g st) {R : MachineState → Prop}
-    (kT : ∀ g st, At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g st (rtRel c.R0) → Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+    (kT : ∀ g st, At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   have hc4 := hA.p.2.1
   have hsh := shl_two hc4
   refine At2.walk hp hA wJoin0 (by simp [AllOf, Stop.RetOk])
@@ -734,8 +734,8 @@ include he
 theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g st (rtRel c.R0)) {R : MachineState → Prop}
-    (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c 0) g st (rtRel c.R0) → Eventually (Host.step) R st) :
-    Eventually (Host.step) R st := by
+    (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c 0) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hfs, hdf, htm, hpos, h31, hold, σ', hrt⟩ := hA.p
   have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
     rw [← hA.fixed.base, BitVec.add_sub_cancel]
@@ -871,8 +871,8 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
 theorem entry_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k) (hD : DuplexSpec)
     (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_addr")
     {R : MachineState → Prop}
-    (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c 0) g st (rtRel c.R0) → Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨c.m0, Host.addrOf k⟩ :=
+    (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c 0) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨c.m0, Host.addrOf k⟩ :=
   entry_join he hp hD fun _ _ hA => join0_spec he hp hT hplt hA fun _ _ hA => tls_win he hp hA kW
 end
 

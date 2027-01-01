@@ -50,7 +50,7 @@ theorem step1848 (e : TailEnv Stp rt S Sc σ0 m0 k) (hfr : FreeSpec rt Sc)
     (hrows : Words6At m0.dmem (reg m0 .rcx) rows) (htau : Taus rows g0) (hk : KapOk (kapL rows lb lm))
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] c1848 (B1848 (hP ++ hQ ++ hC ++ [(g0 42, 48)]))
       (P1848 (EndP rows lb lm g0 hP hQ hC) (kapL rows lb lm)) g st) :
-    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] e1890
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] e1890
       (fun _ ↦ (g' 97, 5040) :: (hP ++ hQ ++ hC)) (LayV rows lb lm hP hQ hC) g' st1) ∨ Stp st1) st := by
   have hA := hA.cst
   refine At2.walk e.hp hA (cuts := []) (jt := J) (shape1 sh1848) ⟨rfl, trivial⟩ ⟨fun st1 hh ↦ ?_, trivial⟩
@@ -179,7 +179,7 @@ theorem layout_post (C : (lz rt S σ0 m0).Ok) {σ : RtState} {d : MachineData} {
 theorem step1890 (e : TailEnv Stp rt S Sc σ0 m0 k) (hk : KapOk (kapL rows lb lm))
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] e1890 (fun _ ↦ (g 97, 5040) :: (hP ++ hQ ++ hC))
       (LayV rows lb lm hP hQ hC) g st) :
-    Eventually (Host.step) (fun st1 ↦ st1.pc = retOf m0 ∧ rspOf st1.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = retOf m0 ∧ rspOf st1.data = rspOf m0 + 8#64 ∧
       LayoutOfPost rt S σ0 lb lm rows m0 st1.data) st := by
   refine At2.walk e.hp hA (cuts := []) (jt := J) (shape1 sh1890) ⟨trivial, trivial⟩ ⟨fun st1 hh ↦ .done _ ?_, trivial⟩
   obtain ⟨hm, hpc⟩ := holds_get hh
@@ -216,7 +216,7 @@ theorem end_run (e : TailEnv Stp rt S Sc σ0 m0 k) (hfr : FreeSpec rt Sc)
     (hrows : Words6At m0.dmem (reg m0 .rcx) rows) (htau : Taus rows g0) (hk : KapOk (kapL rows lb lm))
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] c1848 (B1848 (hP ++ hQ ++ hC ++ [(g0 42, 48)]))
       (P1848 (EndP rows lb lm g0 hP hQ hC) (kapL rows lb lm)) g st) :
-    Eventually (Host.step) (fun st1 ↦ (st1.pc = retOf m0 ∧ rspOf st1.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st1 ↦ (st1.pc = retOf m0 ∧ rspOf st1.data = rspOf m0 + 8#64 ∧
       LayoutOfPost rt S σ0 lb lm rows m0 st1.data) ∨ Stp st1) st := by
   refine Eventually.bind (step1848 e hfr hrows htau hk hA) fun st1 h1 ↦ ?_
   rcases h1 with ⟨g1, h1⟩ | h1

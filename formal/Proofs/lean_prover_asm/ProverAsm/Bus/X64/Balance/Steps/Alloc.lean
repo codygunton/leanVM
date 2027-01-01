@@ -167,7 +167,7 @@ theorem alloc_stepE (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {A 
           BitVec.ofInt 64 q.2.2) ∧
       (∀ q ∈ bx, (q.1.eval (c.B.envAt k (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       Q' σ1 (got (reg st2.data .rax) n ++ L) (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
       (BaseE rt S σ0 m0 a XB c.B Q') (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2 (rtRel σ0.own)) st1 := by
   have hS : fsz ≤ S := by omega
   obtain ⟨hlim, hlow, hex, hrsp⟩ := leafOk_call_low hok
@@ -246,7 +246,7 @@ theorem alloc_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {A 
           BitVec.ofInt 64 q.2.2) ∧
       (∀ q ∈ bx, (q.1.eval (c.B.envAt k (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       Q' σ1 (got (reg st2.data .rax) n ++ L) (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (Host.step) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
       (BaseB rt S σ0 m0 a c.B Q') (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2 (rtRel σ0.own)) st1 :=
   alloc_stepE (XA := []) (XB := []) h hSr hA hrsA hlabA hok (List.all_eq_true.mpr fun _ _ => rfl) hl hstop
       (Nat.le_of_eq hp7.symm) hcp

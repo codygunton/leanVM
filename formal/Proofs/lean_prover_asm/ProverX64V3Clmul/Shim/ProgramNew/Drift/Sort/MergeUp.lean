@@ -188,7 +188,7 @@ copied (`mf`). -/
 theorem mu_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     (hcpy : MemcpySpec rt (S - F)) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) mu (Pq rt σ S m0 mu (PMu m0 xs eager n)) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ n' < n, ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mu (Pq rt σ S m0 mu (PMu m0 xs eager n')) g' st' ∧
         KeepM g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 xs eager)) g' st' ∧ KeepM g g')) st := by
@@ -211,7 +211,7 @@ theorem mu_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
       writesWithin Sy limO = true → StackKept Sy = true →
       (ltC.eval (mu.envAt k g st.data) = true ∧ OutFrom 2 Sy = true ∨
         ltC.eval (mu.envAt k g st.data) = false ∧ OutFrom 3 Sy = true) →
-      Eventually (Host.step) (fun st' =>
+      Eventually (step1 Host.exe) (fun st' =>
         ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 xs eager)) g' st' ∧ KeepM g g') s := by
     intro Sy s hm hpc hok hcall hw hs hc
     obtain ⟨W, A, G, V, B, N, R, rs, ds, o, h, -, -, esi, e66, e65⟩ := mu_mem hb hS hA hm hw hs hc
@@ -269,7 +269,7 @@ theorem mu_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eage
     (hcpy : MemcpySpec rt (S - F)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 F (Out σ S m0) (Hv m0) mu (Pq rt σ S m0 mu (PMu m0 xs eager n)) g st →
-      Eventually (Host.step) (fun st' =>
+      Eventually (step1 Host.exe) (fun st' =>
         ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 xs eager)) g' st' ∧ KeepM g g') st := by
   intro n
   induction n using Nat.strong_induction_on with
@@ -285,7 +285,7 @@ longer, else from the end. -/
 theorem mc_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) mc (Pq rt σ S m0 mc (PMc m0 xs eager)) g st) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ n g', At2 k m0 F (Out σ S m0) (Hv m0) mu (Pq rt σ S m0 mu (PMu m0 xs eager n)) g' st' ∧ KeepM g g') ∨
       (∃ n g', At2 k m0 F (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 xs eager n)) g' st' ∧
         KeepM g g')) st := by
@@ -423,10 +423,10 @@ theorem MergeOut.keep {g g1 : Nat → BitVec 64} (e : KeepM g g1) {st : MachineS
 theorem cp_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     (hcpy : MemcpySpec rt (S - F)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 xs eager)) g st) :
-    Eventually (Host.step) (MergeOut rt S σ eager xs m0 k g) st := by
+    Eventually (step1 Host.exe) (MergeOut rt S σ eager xs m0 k g) st := by
   have hmf : ∀ {s : MachineState} {g1 : Nat → BitVec 64}, KeepM g g1 →
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 xs eager)) g' s ∧ KeepM g1 g') →
-      Eventually (Host.step) (MergeOut rt S σ eager xs m0 k g) s := fun e1 ⟨_, h, e2⟩ =>
+      Eventually (step1 Host.exe) (MergeOut rt S σ eager xs m0 k g) s := fun e1 ⟨_, h, e2⟩ =>
     (mf_step hp hS hpre h).mono fun _ h => MergeOut.keep (e1.trans e2) h
   refine Eventually.bind (cp_step hp hS hpre hcpy hA) fun s h => ?_
   rcases h with ⟨g1, h, e1⟩ | h | h

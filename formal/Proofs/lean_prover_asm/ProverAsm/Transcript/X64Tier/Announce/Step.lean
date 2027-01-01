@@ -130,7 +130,7 @@ theorem append_step (hp : Placed code k) (hb : Base rt n σ0 m0) (hR : VRegs m0 
     (hmid : PushMidRt (callOf rt n σ sponge proof pv R0 d0) n s' 24 σ1 pv1 st.data)
     (hpc : st.pc = Host.addrOf (k + s.iW)) (hdf : st.data.df = false) (hr : RegsHold m0 v (rspR :: s.regsW) st.data)
     (hsi : reg st.data .rsi = BitVec.ofNat 64 proof.length) (hh : HoleKept d0 st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + s.iN) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + s.iN) ∧
       After rt n σ0 m0 v s' (proof ++ (sizeE (v s.val)).toBytes) s.regsN st'.data) st := by
   obtain ⟨-, hval, -, -, hsW, hsN, hws⟩ := Site.wf_spec hwf
   have hnw := hb.noWrap
@@ -315,7 +315,7 @@ theorem store_step (hp : Placed code k) (hRS : ReserveGrowSpec rt Sr) (hlen : pr
     (ok : SiteOk s T1 T2 TR TW) (hwf : s.wf = true) (hw : WordsHold m0 v s.words m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + s.i)) (hst : St rt n σ0 m0 σ sponge proof pv st.data)
     (hr : RegsHold m0 v (rspR :: s.regs) st.data) (hg : sponge.ground = none) (hn : sponge.pending.length = s.n) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + s.iN) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + s.iN) ∧
       After rt n σ0 m0 v (observed sponge (sizeE (v s.val))) (proof ++ (sizeE (v s.val)).toBytes) s.regsN st'.data) ∨
       AllocStop st') st := by
   obtain ⟨R0, hR⟩ := vregs_exists m0

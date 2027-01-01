@@ -96,7 +96,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : NovelEvalPre m0) 
     (hv : v = if (reg m0 .rdx).toNat ≤ foldedCap then
       some (novelEval (slice m0 (reg m0 .rsi) (reg m0 .rdx))
         (wordSlice m0 (reg m0 .rcx) (reg m0 .r8).toNat)) else none) :
-    Eventually (Host.step) (Post m0) st := by
+    Eventually (step1 Host.exe) (Post m0) st := by
   obtain ⟨hS, hcs, hwh, hout, _⟩ := hpre
   have hF : F ≤ novelEvalStack := by decide
   have hrd : Readable st.data (reg m0 .rdi) 8 := Readable.keep (Readable.mono hout.1 (by omega)) hfr.kept
@@ -152,7 +152,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : NovelEvalPre m0) 
 /-- **The sum stored** (`b52`), then the tag and the epilogue. -/
 theorem store (hp : Placed code k) {m0 : MachineData} (hpre : NovelEvalPre m0) (hc : cnt m0 ≤ 32)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.NovelEval.b52Offset)) (hD : Done m0 st.data) :
-    Eventually (Host.step) (Post m0) st := by
+    Eventually (step1 Host.exe) (Post m0) st := by
   have hpre' := hpre
   obtain ⟨hS, hcs, hwh, hout, _⟩ := hpre'
   have hF : F ≤ novelEvalStack := by decide
@@ -312,7 +312,7 @@ theorem from47 (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLa
     {d : MachineState} (hpc : d.pc = Host.addrOf (k + b47Offset)) (hf : NFrame m0 d.data)
     (ho : OutPtr m0 d.data) (hb : BasisAt m0 d.data)
     (hcount : reg d.data .rbp = BitVec.ofNat 64 (lenOf m0)) (hcs : reg d.data .r14 = reg m0 .rsi) :
-    Eventually (Host.step) (fun d' ↦ d'.pc = Host.addrOf (k + b52Offset) ∧ Done m0 d'.data) d := by
+    Eventually (step1 Host.exe) (fun d' ↦ d'.pc = Host.addrOf (k + b52Offset) ∧ Done m0 d'.data) d := by
   have hS := hpre.1
   have hF : F ≤ N := by decide
   have hwf := hf.wf (vars := fun _ ↦ 0) (ret := 0) hS hF
@@ -348,7 +348,7 @@ theorem from47 (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLa
       by rw [acc_zero]; exact ⟨hm.regs .r15 _ rfl, hm.regs .r13 _ rfl, hm.regs .rbp _ rfl⟩, hl⟩
   have hpc48 : d'.pc = Host.addrOf (k + b48Offset) := by
     simpa only [PcOk, Nat.add_assoc, show b47Offset + b47.length = b48Offset by decide +kernel] using hpc'
-  refine Sym.loop (tr := Host.step)
+  refine Sym.loop (tr := step1 Host.exe)
     (fun n (s : MachineState) ↦ ∃ t, n = lenOf m0 - t ∧ s.pc = Host.addrOf (k + b48Offset) ∧ LoopInv m0 t s.data)
     ?_ (n := lenOf m0) (s := d') ⟨0, by simp, hpc48, h0⟩
   intro n s hs
@@ -359,7 +359,7 @@ theorem from47 (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLa
 
 theorem runSum (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) {d : MachineState} (h : Ready m0 k d) :
-    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + b52Offset) ∧ Done m0 s.data) d := by
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b52Offset) ∧ Done m0 s.data) d := by
   rcases h with ⟨n, hn, hcntPos, hs, hpc, hb, _⟩ | ⟨hs, h⟩
   · have hf := asFrame (n := n) hb rfl rfl
     have hbn := basisBnd hn hs hb rfl

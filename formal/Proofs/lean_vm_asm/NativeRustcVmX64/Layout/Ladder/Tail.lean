@@ -223,7 +223,7 @@ variable [Host] {k : Nat}
 theorem tail (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
     (hadm : Whir.Admissible (reg m .rsi).toNat (reg m .rdx).toNat) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b9Offset)) (hR9 : R9 m st.data) :
-    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       LadderPost m st'.data) st := by
   have hpre' := hpre
   obtain ⟨hst, hR, ⟨hOm, hOn⟩, hOS, hOR⟩ := hpre'
@@ -269,7 +269,7 @@ theorem tail (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
       (3 < nOf μ → (v3.eval (envM m st.data)).toNat = qAt μ r 3) →
       (4 < nOf μ → (v4.eval (envM m st.data)).toNat = qAt μ r 4) →
       (5 < nOf μ → (v5.eval (envM m st.data)).toNat = qAt μ r 5) →
-      Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧
+      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧
         rspOf st'.data = rspOf m + 8#64 ∧ LadderPost m st'.data) st' :=
     fun hm' hE hpc' h3 h4 h5 ↦ by
       obtain ⟨hpost, hrsp⟩ := finish hpre hadm hR9 hwf hm' hE h3 h4 h5
@@ -286,7 +286,7 @@ theorem tail (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
       (3 < nOf μ → (v3.eval (envM m st.data)).toNat = qAt μ r 3) →
       (4 < nOf μ → (v4.eval (envM m st.data)).toNat = qAt μ r 4) →
       (5 < nOf μ → (v5.eval (envM m st.data)).toNat = qAt μ r 5) →
-      Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧
+      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧
         rspOf st'.data = rspOf m + 8#64 ∧ LadderPost m st'.data) st' := by
     intro S S' v3 v4 v5 st' hx15 hx16 hE hpc' hm' h3 h4 h5
     refine exec_at (infix_of b15_in_code (by simp [b15]) hp) hx15 hwf nofun hpc' hm'
@@ -304,10 +304,10 @@ theorem tail (hp : Placed code k) {m : MachineData} (hpre : LadderPre m)
   -- `b12` from `b9`, for `n ≥ 4`.
   have at12 : 3 < nOf μ → ∀ {R : MachineState → Prop},
       (nOf μ = 4 → ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b12Offset + b12.length) →
-        Match (envM m st.data) B12 st'.data → Eventually (Host.step) R st') →
+        Match (envM m st.data) B12 st'.data → Eventually (step1 Host.exe) R st') →
       (4 < nOf μ → ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.Ladder.b17Offset) → Match (envM m st.data) B12 st'.data →
-        Eventually (Host.step) R st') →
-      Eventually (Host.step) R s9 := by
+        Eventually (step1 Host.exe) R st') →
+      Eventually (step1 Host.exe) R s9 := by
     intro h3 R k4 k5
     have c9 : (!CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 (nOf μ))
         (BitVec.ofNat 64 18446744073709551615)) (BitVec.ofNat 64 2)) = true := by

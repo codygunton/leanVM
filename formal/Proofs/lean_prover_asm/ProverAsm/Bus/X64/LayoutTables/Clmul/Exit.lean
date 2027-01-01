@@ -108,8 +108,8 @@ theorem clmul_specR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (h
 
 /-- **`verifier::field::clmul` meets its contract**, with 48 bytes of stack. -/
 theorem clmul_spec (hp : Placed code k) (hS : 48 ≤ S) : ClmulSpec S := fun m0 hpre =>
-  clmul_specR (Rd := fun _ => True) (Wr := fun _ => True) (tr := Host.step)
-    (fun _ _ h => Kraken.Effects.AllAcc.all h) hp hS m0
+  clmul_specR (Rd := fun _ => True) (Wr := fun _ => True) (tr := step1 Host.exe)
+    (fun _ _ h => Kraken.Effects.AllAcc.step1 h) hp hS m0
     ⟨hpre, fun _ _ => ⟨trivial, trivial⟩, fun _ _ _ _ => trivial⟩
 
 end

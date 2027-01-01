@@ -153,7 +153,7 @@ theorem run_free [Host] {k : Nat} {rt : Runtime} {S : Nat} (hp : Placed code k) 
     {P : Prop} [Decidable P] (hc : c.eval (freeEnv R st.data (Host.addrOf (k + pc1)).toBitVec) = decide P)
     {p : BitVec 64} {n : Nat} (hrdi : rdiS.eval (freeEnv R st.data (Host.addrOf (k + pc1)).toBitVec) = p)
     (hl : ¬ P → (p, n) ∈ σ.live) :
-    Eventually (Host.step) (fun st' ↦ AtR k pc1 R st' ∧ ((P ∧ st'.data.dmem = st.data.dmem) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtR k pc1 R st' ∧ ((P ∧ st'.data.dmem = st.data.dmem) ∨
       (¬ P ∧ ∃ σ1, XFree rt S R σ st.data.dmem σ1 st'.data.dmem (p, n)))) st := by
   have hlo := h.lo
   have hhi := h.hi
@@ -224,7 +224,7 @@ freed, unless there is no output; the rest is what the append left (`LeftOff`). 
 theorem finish_frees [Host] {k : Nat} (hp : Placed code k) (hfree : FreeSpec rt F.Sap) (hF : F.FixOut rt σ1 l1 m1)
     (hC : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b) (cl : F.Called k rt σ2 l2 m2 σ' pp m) {st : MachineState}
     (r : AppendRetOff rt F.Sap (F.callG m2 l2 σ' pp) m σ l st) :
-    Eventually (Host.step) (fun st' ↦ AtR k 4679 F.R st' ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtR k 4679 F.R st' ∧
       ∃ σE, F.LeftOff rt l2 m2 σ' pp m (F.freed pp b) (fun _ ↦ False) σE l st'.data.dmem) st := by
   obtain ⟨d1, dS, hh, H⟩ := cl.here
   have h := H.pre

@@ -43,7 +43,7 @@ theorem callTables (hp : Placed code k)
     (hcl : ClaimsWAt st.data.dmem (off (reg m0 .r8) workClaimsOff) bus.claims) (hcs : bus.claims.size = 5)
     {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood)
     (cont : KeccakCont k a m0 bus L rate ood) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (Done a m0 ((walkTables (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) P L rate ood bus).run s)) st := by
   have hN : tablePhaseStack ≤ 17568 := by decide
   refine callBlock hp g h b8_in_code (by simp [b8]) exit_b8 ok_b8.1 (by decide) (by decide) hpc

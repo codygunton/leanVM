@@ -57,7 +57,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Pr
 
 /-- The walk's run in the machine's steps. -/
 theorem LeafTo.steps (h : LeafTo k A g st.data R) (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st rel) :
-    Eventually (Host.step) R st := by
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨lv, hw, hret, hR⟩ := h
   exact At2.walk hp hA hw hret (allOf_of_forall fun lf hlf st' hl ↦ .done _ (mem_of_allOf hR hlf st' hl))
 

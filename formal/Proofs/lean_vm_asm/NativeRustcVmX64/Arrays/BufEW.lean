@@ -207,7 +207,7 @@ theorem finish {bb : List Directive} {kb : Nat} {S : SState} {v : Sym}
       keepsRegs endS S others = true)
     {m0 : MachineData} (hpre : BufEWExtendPre N m0) {s : MachineState}
     (hpc : s.pc = Host.addrOf kb) (hF : Frame N m0 s.data) :
-    Eventually (Host.step) (fun s' ↦ s'.pc = retOf m0 ∧ rspOf s'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = retOf m0 ∧ rspOf s'.data = rspOf m0 + 8#64 ∧
       reg s'.data .rax = v.eval (frameEnv m0 s.data 8) ∧ s'.data.dmem = s.data.dmem ∧
       Saved m0 s'.data) s := by
   obtain ⟨hax, hbx, hsp, hmem, hkeep⟩ := hf
@@ -264,7 +264,7 @@ theorem step (R : Runs N b0 b1 b2 b3 b4 b5 b6 b7 k k1 k2 k3 k4 k5 k6 k7 l2 l3 l5
       S0 S7a S1 S2 S3 S4 S7 S7')
     {m0 : MachineData} (hpre : BufEWExtendPre N m0) {j : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf k2) (hI : Inv N m0 j s.data) :
-    Eventually (Host.step) (fun s' ↦ Post N m0 s' ∨
+    Eventually (step1 Host.exe) (fun s' ↦ Post N m0 s' ∨
       (s'.pc = Host.addrOf k2 ∧ Inv N m0 (j + 1) s'.data)) s := by
   have hS : StackOk m0 8 := hpre.1
   obtain ⟨-, hc, ⟨hmB, hnB⟩, ⟨hmS, hnS⟩, hap, hoB, hoS⟩ := hpre

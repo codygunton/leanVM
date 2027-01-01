@@ -227,7 +227,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 parent and the new node regions. -/
 theorem us1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us1 (PUs1 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us2 (PUn rt S σ0 m0 f g tf tg) g'' st'
           (rtRel σ0.own) ∧
         μ (.us 2) g'' < μ (.us 1) g') st := by
@@ -289,7 +289,7 @@ omit [TakesAlloc Stp] in
 length check holds. -/
 theorem us2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us2 (PUn rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' => Stp st' ∨
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us3
         (PSp rt S σ0 m0 f g tf tg false CHead) g'' st' (rtRel σ0.own) ∧ μ (.us 3) g'' < μ (.us 2) g') st := by
   have hC := ctx hpre hS

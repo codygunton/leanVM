@@ -7,7 +7,7 @@ public import Elf.X64.Sym.Basic
 
 `Kraken.Effects.AllAcc Rd Wr post`: Kraken's `Effects.All post` with the accesses that Kraken's
 semantics asks for checked, every read (`require_read_access`) of bytes of `Rd` and every write
-(`require_write_access`) of bytes of `Wr`; `Sym.step1Acc Rd Wr exe` is `step1 exe` with that check.
+(`require_write_access`) of bytes of `Wr`; `Sym.step1Acc Rd Wr exe` is `_root_.step1 exe` with that check.
 They are the runtime contracts' `AllIn` and `step1In` (`Elf.X64.Sym.WalkIn`), here without the
 runtime's statement.
 
@@ -168,10 +168,15 @@ theorem _root_.Eventually.monoR {σ : Type} {R : σ → (σ → Prop) → Prop} 
     (h : Eventually R p s) (k : ∀ s', p s' → q s') : Eventually R q s :=
   eventually_weaken _ p q s k h
 
+/-- A confined step is a step, in each thread. -/
+theorem _root_.Kraken.Effects.AllAcc.step1 {exe : Executable} {tp : UInt64} {P : MachineState → Prop} {s : MachineState}
+    (h : (exe.step s .done).AllAcc Rd Wr P) : step1At tp exe s P :=
+  fun _ ↦ Kraken.Effects.AllAcc.all h
+
 /-- A run whose accesses are in `Rd` and `Wr` is a run, in each thread. -/
 theorem _root_.Eventually.step1 {exe : Executable} {tp : UInt64} {P : MachineState → Prop} {s : MachineState}
-    (h : Eventually (step1Acc Rd Wr exe) P s) : Eventually (stepAt tp exe) P s :=
-  Eventually.of_imp (show ∀ s Q, step1Acc Rd Wr exe s Q → stepAt tp exe s Q from fun _ _ h _ => Kraken.Effects.AllAcc.all h) h
+    (h : Eventually (step1Acc Rd Wr exe) P s) : Eventually (_root_.step1At tp exe) P s :=
+  Eventually.of_imp (show ∀ s Q, step1Acc Rd Wr exe s Q → _root_.step1At tp exe s Q from fun _ _ h _ => Kraken.Effects.AllAcc.all h) h
 
 /-- A run whose accesses are in `Rd` and `Wr` has them in larger sets. -/
 theorem _root_.Eventually.accMono {Rd' Wr' : BitVec 64 → Prop} (hRd : ∀ q, Rd q → Rd' q)

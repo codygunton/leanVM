@@ -250,7 +250,7 @@ theorem fin13 (hp : Placed code k) (h : InsDPre ps m0) {st : MachineState}
     (hW : NativeRustcVm.WordsAt st.data.dmem (reg m0 .rdi) (insD ps (xW m0)))
     (hso : NativeRustcVm.SameOutside m0.dmem st.data.dmem (fun q ↦
       NativeRustcVm.InRange (reg m0 .rdi) 1808 q ∨ NativeRustcVm.InRange (stackBelow m0 48) 48 q)) :
-    Eventually (Host.step) (Goal ps m0) st := by
+    Eventually (step1 Host.exe) (Goal ps m0) st := by
   have hwf := wf0 h hf
   refine exec_at (infix_of b13_in_code (by simp [b13]) hp) exit_b13 hwf nofun hpc (match_reg hf)
     fun st' hm' hpc' => ?_
@@ -270,7 +270,7 @@ theorem at12 (hp : Placed code k) (h : InsDPre ps m0) {st : MachineState}
     (h8 : reg st.data .r8 = BitVec.ofNat 64 i)
     (hins : insD ps (xW m0) = ps.take i ++ xW m0 :: ps.drop i)
     (harr : ArrAt st.data.dmem (reg m0 .rdi) (shifted ps i)) :
-    Eventually (Host.step) (Goal ps m0) st := by
+    Eventually (step1 Host.exe) (Goal ps m0) st := by
   have hlt := pre_lt h
   have hnw := pre_nw h
   have hle : 8 * i + 8 ≤ 1808 := by omega
@@ -375,7 +375,7 @@ theorem loop11 (hp : Placed code k) (h : InsDPre ps m0) {i T : Nat}
     (hins : insD ps (xW m0) = ps.take i ++ xW m0 :: ps.drop i) :
     ∀ (j : Nat) {st : MachineState},
       st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TranscriptInsD.b11Offset) →
-      L6 ps m0 i T j st.data → Eventually (Host.step) (Goal ps m0) st := by
+      L6 ps m0 i T j st.data → Eventually (step1 Host.exe) (Goal ps m0) st := by
   intro j st hpc hI
   refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TranscriptInsD.b11Offset) ∧
     ∃ j, j = n ∧ L6 ps m0 i T j st.data) (fun n st ⟨hpc, j, hjn, hI⟩ ↦ ?_) ⟨hpc, j, rfl, hI⟩
@@ -555,7 +555,7 @@ theorem at10 (hp : Placed code k) (h : InsDPre ps m0) {st : MachineState}
     (hTop : reg st.data .r9 = BitVec.ofNat 64 T)
     (hins : insD ps (xW m0) = ps.take i ++ xW m0 :: ps.drop i)
     (harr : ArrAt st.data.dmem (reg m0 .rdi) (shifted ps T)) :
-    Eventually (Host.step) (Goal ps m0) st := by
+    Eventually (step1 Host.exe) (Goal ps m0) st := by
   have hlt := pre_lt h
   refine exec_at (infix_of b10_in_code (by simp [b10]) hp) exit_b10 (wf0 h hc.frame) nofun hpc
     (match_reg hc.frame) fun st' hm' hpc' => ?_
@@ -594,7 +594,7 @@ theorem at9 (hp : Placed code k) (h : InsDPre ps m0) {st : MachineState}
     (hAfter : reg st.data .r11 = BitVec.ofNat 64 (i + 1)) (hTop : reg st.data .r9 = BitVec.ofNat 64 T)
     (hins : insD ps (xW m0) = ps.take i ++ xW m0 :: ps.drop i)
     (harr : ArrAt st.data.dmem (reg m0 .rdi) (shifted ps T)) :
-    Eventually (Host.step) (Goal ps m0) st := by
+    Eventually (step1 Host.exe) (Goal ps m0) st := by
   have hlt := pre_lt h
   refine exec_at (infix_of b9_in_code (by simp [b9]) hp) exit_b9 (wf0 h hc.frame) nofun hpc
     (match_reg hc.frame) fun st' hm' hpc' => ?_
@@ -623,7 +623,7 @@ theorem at8 (hp : Placed code k) (h : InsDPre ps m0) {st : MachineState}
     (hAfter : reg st.data .r11 = BitVec.ofNat 64 (i + 1))
     (hins : insD ps (xW m0) = ps.take i ++ xW m0 :: ps.drop i)
     (harr : ArrAt st.data.dmem (reg m0 .rdi) (shifted ps ps.length)) :
-    Eventually (Host.step) (Goal ps m0) st := by
+    Eventually (step1 Host.exe) (Goal ps m0) st := by
   have hlt := pre_lt h
   have hnw := pre_nw h
   set n := ps.length with hn
@@ -683,7 +683,7 @@ theorem at7 (hp : Placed code k) (h : InsDPre ps m0) {st : MachineState}
     (h8 : reg st.data .r8 = BitVec.ofNat 64 i) (hCount : reg st.data .r10 = BitVec.ofNat 64 ps.length)
     (hins : insD ps (xW m0) = ps.take i ++ xW m0 :: ps.drop i)
     (harr : ArrAt st.data.dmem (reg m0 .rdi) (shifted ps ps.length)) :
-    Eventually (Host.step) (Goal ps m0) st := by
+    Eventually (step1 Host.exe) (Goal ps m0) st := by
   have hlt := pre_lt h
   refine exec_at (infix_of b7_in_code (by simp [b7]) hp) exit_b7 (wf0 h hc.frame) nofun hpc
     (match_reg hc.frame) fun st' hm' hpc' => ?_
@@ -719,7 +719,7 @@ theorem at6 (hp : Placed code k) (h : InsDPre ps m0) {st : MachineState}
     (h8 : reg st.data .r8 = BitVec.ofNat 64 i)
     (hins : insD ps (xW m0) = ps.take i ++ xW m0 :: ps.drop i)
     (harr : ArrAt st.data.dmem (reg m0 .rdi) (shifted ps ps.length)) :
-    Eventually (Host.step) (Goal ps m0) st := by
+    Eventually (step1 Host.exe) (Goal ps m0) st := by
   have hlt := pre_lt h
   refine exec_at (infix_of b6_in_code (by simp [b6]) hp) exit_b6 (wf0 h hc.frame) nofun hpc
     (match_reg hc.frame) fun st' hm' hpc' => ?_
@@ -759,7 +759,7 @@ structure L7 (ps : List UInt64) (m0 : MachineData) (k : Nat) (d : MachineData) :
 theorem scan (hp : Placed code k) (h : InsDPre ps m0) :
     ∀ (j : Nat) {st : MachineState},
       st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TranscriptInsD.b2Offset) →
-      L7 ps m0 j st.data → Eventually (Host.step) (Goal ps m0) st := by
+      L7 ps m0 j st.data → Eventually (step1 Host.exe) (Goal ps m0) st := by
   intro j st hpc hI
   refine Sym.loop (fun m st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TranscriptInsD.b2Offset) ∧
     ∃ j, m = ps.length - j ∧ L7 ps m0 j st.data) (fun m st ⟨hpc, j, hjm, hI⟩ ↦ ?_)

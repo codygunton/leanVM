@@ -45,7 +45,7 @@ theorem add_scalar_stop {k kr kf Sr : Nat} (hp : Placed code k)
     (hr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
     (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) {c : Call} (he : Entry c)
     (hD : DuplexSpec) (hmal : MallocSpec c.rt Sr) (hre : ReallocSpec c.rt Sr) (hS : Sr + 80 ≤ c.S) :
-    Eventually (Host.step) (fun st => Ret c st ∨ ReserveStopAt c k kr kf st)
+    Eventually (step1 Host.exe) (fun st => Ret c st ∨ ReserveStopAt c k kr kf st)
       ⟨c.m0, Host.addrOf k⟩ := by
   refine entry_spec hp he hD (W := ReserveStopAt c k kr kf) ?_
   intro m hret hrdx hrdi hpre K
@@ -62,7 +62,7 @@ theorem add_scalar_stop_spec {k kr kf Sr : Nat} (hp : Placed code k)
     (hD : DuplexSpec) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S)
     (σ : RtState) (sponge : Sponge) (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap)
     (x : E) (m0 : MachineData) (hpre : AddScalarPre rt S σ sponge proof openings h x m0) :
-    Eventually (Host.step) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         AddScalarPost rt S σ sponge proof openings h x m0 st.data) ∨
       ReserveStopAt ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, x⟩ k kr kf st)

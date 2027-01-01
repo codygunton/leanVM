@@ -174,7 +174,7 @@ theorem inline_run (hk : NativeRustcX64.Placed code k) {start mid ret o : Nat} {
     (hnR : nR ∈ Open.callee) {B : BitVec 64} {st : MachineState}
     (hwf : (tcEnv k ret B st.data).WFRo) (hpc : st.pc = Host.addrOf (k + start)) (hsp : rspOf st.data = B + 8#64)
     (hn : (reg st.data nR).toNat ≠ 0) :
-    Eventually (Host.step) (fun s => s.pc = Kraken.label! l ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Kraken.label! l ∧
       retOf s.data = Host.addrOf (k + ret) ∧ rspOf s.data = B ∧ reg s.data .rdi = B + BitVec.ofNat 64 o ∧
       reg s.data .rsi = 0 ∧ reg s.data .rdx = reg st.data nR ∧ (∀ r ∈ Open.callee, reg s.data r = reg st.data r) ∧
       s.data.df = st.data.df ∧ Kept st.data.dmem s.data.dmem ∧
@@ -288,8 +288,8 @@ theorem pool_end {st : MachineState} (R : Armed X c O σ ls st.data) (hk : Nativ
       (∀ q, slot q → scratchRet c.m0 c.S q) → ∀ stk mem D, D = c.disp X S σ ls m slot stk mem → EntryAt D →
       BarFix D → ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem → LocalJob D True False Rs W Q n (B D))
     {P : MachineState → Prop} (join : ∀ s2, Joined X c k O Q st.data s2 →
-      Eventually (Host.step) (fun s => Released c.pool s2.data.dmem s.data.dmem ∧ P s) s2) :
-    Eventually (Host.step) (fun s => AtStop s ∨ (P s ∧ Ended X c O G 1 s.data.dmem ∧
+      Eventually (step1 Host.exe) (fun s => Released c.pool s2.data.dmem s.data.dmem ∧ P s) s2) :
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨ (P s ∧ Ended X c O G 1 s.data.dmem ∧
       ∀ i, 8 ≤ i → i < 616 → (∀ w ∈ X.wr, i < w.1 ∨ w.1 + w.2 ≤ i) →
         s.data.dmem.get? (c.fr i) = st.data.dmem.get? (c.fr i))) st := by
   have hS0 : PoolSite X c ls σ st.data := R.record.poolSite hp hi hO (fun q hq => ⟨hr.ro hT q hq, hr.vt q hq⟩) hT R.rsp
@@ -326,9 +326,9 @@ theorem lone_end {d1 : MachineData} {s : MachineState} (R : Armed X c O σ ls d1
     (hG : ∀ d bs, Q ⟨0, c.n, 0⟩ bs d → G d)
     (claim : c.Rec O σ ls s.data.dmem → (∀ q, c.Reads X O q → s.data.dmem.get? q = c.m0.dmem.get? q) →
       ClaimPre S (X.job c) c.cell (fun _ => True) (fun _ => False) (fun _ _ => True) ⟨0, c.n, 0⟩ s.data →
-      Eventually (Host.step) (fun st => AtStop st ∨ LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off (X.job c) c.cell σ
+      Eventually (step1 Host.exe) (fun st => AtStop st ∨ LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off (X.job c) c.cell σ
         ls s.data) c.T W Q ⟨0, c.n, 0⟩ s.data st) s) :
-    Eventually (Host.step) (fun st => AtStop st ∨ ((st.pc = retOf s.data ∧ rspOf st.data = c.fbase + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ((st.pc = retOf s.data ∧ rspOf st.data = c.fbase + 8#64 ∧
       st.data.df = false ∧ ∀ r, calleeSaved r = true → reg st.data r = reg s.data r) ∧
       Ended X c O G 1 st.data.dmem ∧
       ∀ i, 8 ≤ i → i < 616 → st.data.dmem.get? (c.fr i) = d1.dmem.get? (c.fr i))) s := by
@@ -397,7 +397,7 @@ theorem clear_of (hk : NativeRustcX64.Placed code k) {start stop : Nat} {S0 S1 :
     (hGs : ∀ d d', G d → (∀ q, O q → d'.get? q = d.get? q) → G d') {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + start)) (hm0 : Match (ceEnv c.fbase c.it st.data) S0 st.data)
     (h : Ended X c O G 1 st.data.dmem) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + stop) ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + stop) ∧
       Match (ceEnv c.fbase c.it st.data) S1 s.data ∧ SameOutside st.data.dmem s.data.dmem (InRange c.it 1) ∧
       Ended X c O G 0 s.data.dmem) st := by
   obtain ⟨σ', ls', L⟩ := h.record
@@ -450,7 +450,7 @@ theorem clear_run (hk : NativeRustcX64.Placed code k) {start stop : Nat} {r : Re
     (hGs : ∀ d d', G d → (∀ q, O q → d'.get? q = d.get? q) → G d') {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + start)) (hsp : rspOf st.data = c.fbase + 8#64) (hr : reg st.data r = c.it)
     (h : Ended X c O G 1 st.data.dmem) :
-    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + stop) ∧ rspOf s.data = c.fbase + 8#64 ∧
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + stop) ∧ rspOf s.data = c.fbase + 8#64 ∧
       s.data.df = st.data.df ∧ reg s.data r = c.it ∧ (∀ y ∈ rs, reg s.data y = reg st.data y) ∧
       Ended X c O G 0 s.data.dmem) st := by
   have hm0 : Match (ceEnv c.fbase c.it st.data) (ceS r) st.data := by

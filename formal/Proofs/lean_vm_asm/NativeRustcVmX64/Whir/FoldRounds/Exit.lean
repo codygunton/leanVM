@@ -101,7 +101,7 @@ theorem exit (hp : Placed code k) (h : FoldRoundsPre a s w m) {st : MachineState
     (hpc : st.pc = Host.addrOf (k + b4Offset)) (hf : Frame m 96 slots 8 st.data)
     (hrbx : reg st.data .rbx = pA m) (x : Option EW)
     (hx : OptEWAt st.data.dmem (outA m) x) :
-    Eventually (Host.step) (Returned m st.data x) st := by
+    Eventually (step1 Host.exe) (Returned m st.data x) st := by
   have hwf := wf h hf
   have hret := hf.load_ret (rest := [(pA m, 24)]) (ret := 0) (vars := fun _ ↦ 0)
     h.1.1 (Nat.le_add_right 96 sumcheckPlainStack)

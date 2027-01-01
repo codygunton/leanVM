@@ -544,7 +544,7 @@ theorem exit_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineD
     (fr : FR m0 24 d) (hal : OkAl d (run0 s0 g0 m0).isSome)
     (hok : ∀ g' s', run0 s0 g0 m0 = some (g', s') →
       TStateAt d.dmem (reg m0 .rdi) a s' ∧ GkrStateWAt d.dmem (reg m0 .rdx) g') :
-    Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b29Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b29Offset)⟩ := by
   have hwf := wf0 h fr.frame.kept 0
   obtain ⟨hepi, hmem, hrax⟩ := ok_b29
   refine fr.exit (pre_stack h) N_ge (infix_of b29_in_code (by simp [b29]) hp) exit_b29 hwf rfl
@@ -567,7 +567,7 @@ theorem exit_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineD
 /-- The failed branch clears EAX before entering the epilogue. -/
 theorem fail_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0) {d : MachineData}
     (fr : FR m0 24 d) (hr : run0 s0 g0 m0 = none) :
-    Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b28Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b28Offset)⟩ := by
   have hwf := wf0 h fr.frame.kept 0
   obtain ⟨hok, hmem, hax⟩ := ok_b28
   refine exec_then (infix_of b28_in_code (by simp [b28]) hp) exit_b28 hwf nofun

@@ -115,7 +115,7 @@ theorem tbl_entry {t : Tbl} {seg : List Directive} {k : Nat} (hp : Placed seg k)
     (hwP : WordAt st.data.dmem (slot C.F 152) 8 (C.Q t).P)
     (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = C.F) (hdf : st.data.df = false)
     (hrbx : reg st.data .rbx = C.sf) (hr14 : reg st.data .r14 = (C.Q t).pp) (hrp : t.rPart = .r14) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       TOut t k rt S st.data σF st.data.dmem C.F (PartsBytes t.H (C.Q t)) (fun _ ↦ False) [] (C.Q t) (C.start t) C.it C.sf 0
         st' ∨
       TEnd t k rt S st.data σF st.data.dmem C.F (PartsBytes t.H (C.Q t)) (fun _ ↦ False) [] (C.Q t) (C.start t) C.it C.sf

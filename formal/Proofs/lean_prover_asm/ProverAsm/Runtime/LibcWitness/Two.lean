@@ -594,9 +594,9 @@ theorem open2 : QuietOpen Host.exe (wrt 64) 512 2 wE σ2 (fun _ ↦ False) (fun 
 theorem wait2 : QuietWait Host.exe pE (fun _ ↦ False) m (SiteJ pE m) (sa 15) (SiteI pE m) := site_wait (by decide) m_rbx m_r12 m_ret
 
 /-- **From the setup's return to the opening store.** -/
-theorem site_head : Eventually (Host.step) (fun st ↦ st = ⟨o, sa 7⟩) ⟨End.e, sa 0⟩ := by
+theorem site_head : Eventually (step1 Host.exe) (fun st ↦ st = ⟨o, sa 7⟩) ⟨End.e, sa 0⟩ := by
   have nx : ∀ {s : MachineData} {k : Nat} {s' : MachineData}, step1In Host.exe (fun _ ↦ True) (fun _ ↦ True) ⟨s, sa k⟩ (fun st ↦ st = ⟨s', sa (k + 1)⟩) →
-      Eventually (Host.step) (fun st ↦ st = ⟨o, sa 7⟩) ⟨s', sa (k + 1)⟩ → Eventually (Host.step) (fun st ↦ st = ⟨o, sa 7⟩) ⟨s, sa k⟩ :=
+      Eventually (step1 Host.exe) (fun st ↦ st = ⟨o, sa 7⟩) ⟨s', sa (k + 1)⟩ → Eventually (step1 Host.exe) (fun st ↦ st = ⟨o, sa 7⟩) ⟨s, sa k⟩ :=
     fun h h' ↦ .step _ _ (allIn_all h) fun _ e ↦ e ▸ h'
   have km : ∀ {d : DataMem} (A : Nat), Kept End.e.dmem d → A + 8 ≤ 0x40001000 → Mapped d (BitVec.ofNat 64 A) 8 := fun A hk hA i hi ↦
     hk _ (End.kept _ (by rw [ofN (by omega)]; omega))

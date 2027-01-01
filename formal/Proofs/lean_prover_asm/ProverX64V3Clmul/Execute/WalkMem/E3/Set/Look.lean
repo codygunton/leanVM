@@ -164,7 +164,7 @@ theorem set_look (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
     (h : SetSt c s L m0 a kv s' m) (hlt : a < s'.mem.used) {R : MachineState → Prop}
     (hconf : ∀ st : MachineState, st.pc = Host.addrOf (k + 6689) → SetSt c s L m0 a kv s' st.data →
       (s'.mem.cells a).state = .written ∧ (s'.mem.cells a).word ≠ kv →
-      Eventually (Host.step) R st)
+      Eventually (step1 Host.exe) R st)
     (hstore : ∀ st : MachineState, st.pc = Host.addrOf (k + 3703) →
       SetSt c s L m0 a kv { s' with mem := (s'.mem.setCell a
         ({ s'.mem.cells a with word := kv, state := .written } : Cell)) } st.data →
@@ -173,8 +173,8 @@ theorem set_look (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
         decide ((s'.mem.cells a).state = .linked) →
       reg st.data .r12 = BitVec.ofNat 64 (a / pageCells) →
       reg st.data .r13 = BitVec.ofNat 64 (a % pageCells) →
-      Eventually (Host.step) R st) :
-    Eventually (Host.step) R ⟨m, Host.addrOf (k + 3673)⟩ := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 3673)⟩ := by
   have H := h.on.held
   have hpg : a < pageCells * s'.mem.pages := Nat.lt_of_lt_of_le hlt H.mem.mem.usedLe
   have hpgi : a / pageCells < s'.mem.pages := by
@@ -244,7 +244,7 @@ theorem set_look (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
   have conf : ∀ st : MachineState, ∀ S ∈ [wLook.S2, wLook.S3, wLook.S4],
       Match (c.env m (cellEx s'.hm a) [5] 0) S st.data → st.pc = Host.addrOf (k + 6689) →
       (s'.mem.cells a).state = .written → (s'.mem.cells a).word ≠ kv →
-      Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st := by
     intro st S hS hm1 hpc1 hw hne
     obtain ⟨hmem, hrsp, h15', hbx, hbp, h14⟩ := look_conf S hS
     have hd : st.data.dmem = m.dmem := hm1.dmem_eq_ro hwf hmem
@@ -264,7 +264,7 @@ theorem set_look (hpl : Placed ExecuteMem.code k) {m0 m : MachineData} {a : Nat}
   have store : ∀ st : MachineState, Match (c.env m (cellEx s'.hm a) [5] 0) wLook.S1 st.data →
       st.pc = Host.addrOf (k + 3703) →
       ¬ ((s'.mem.cells a).state = .written ∧ (s'.mem.cells a).word ≠ kv) →
-      Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st := by
     intro st1 hm1 hpc1 hnc
     obtain ⟨hw, h0, h8, h16, hcnt, hst2, hrsp, h15', hbx, hbp, h14, hrcx⟩ := look_store
     have hb6r : (c.env m (cellEx s'.hm a) [5] 0).regions[6]? = some (cellAddr s'.hm.pg a, 32) :=

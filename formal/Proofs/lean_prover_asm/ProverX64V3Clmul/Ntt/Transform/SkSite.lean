@@ -141,7 +141,7 @@ theorem Call.SinkAt.handed (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H) {s : MachineState}
     (h : c.SinkAt X it ls σ s.data) (ht : c.TrampAt X it k S Ss ls σ s.data.dmem Bad)
     (hpc : s.pc = Host.addrOf (k + X.start)) :
-    Eventually (Host.step) (fun st => AtStop st ∨ ∃ m σ' ls' bs, c.Handed X it k S ls σ s.data.dmem m σ' ls' bs st)
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ m σ' ls' bs, c.Handed X it k S ls σ s.data.dmem m σ' ls' bs st)
       s := by
   obtain ⟨Loc, steps, l0, L, W, hlin, hready, hwords, hreal⟩ := hP.2.2.2.2.2.2.2.2.2.1
   have SO : ∀ {P : SinkParts Loc}, P.j = c.j → P.J = c.J → P.H = c.H →

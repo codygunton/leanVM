@@ -218,7 +218,7 @@ theorem walkS (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ p n a e x 
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st' : MachineState, lf.Holds (envS k j m0 st.data) k st' →
       Kept st.data.dmem st'.data.dmem → SameOutside st.data.dmem st'.data.dmem (InLim (envS k j m0 st.data) lim) →
-      Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st := by
+      Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st := by
   refine wstep hp hw (env_wf he hS hk0) hpc hj rfl ⟨rfl, rfl, rfl, rfl, trivial⟩ hr ⟨rfl, rfl, trivial⟩ (fun w hw ↦ ?_)
     trivial ⟨al_bound rfl he.pool.1.2, trivial⟩ lim hlim fun lf hlf ↦ mem_of_allOf cont hlf
   rcases List.mem_append.mp hw with hw | hw
@@ -333,7 +333,7 @@ theorem ra_same (he : Entry rt S σ p n a e x m0) {d : Nat} {ex : List (Nat × B
 theorem from165 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ p n a e x m0) (hS : 128 ≤ S) {st : MachineState}
     (hM : Mid S m0 8 (exs m0 n a) st.data) (hdi : reg st.data .rdi = reg m0 .rdi) (h15 : reg st.data .r15 = 0#64)
     (hax : reg st.data .rax = p) (hno : NoSep m0.dmem p x a e) (hpc : st.pc = Host.addrOf (k + 165)) :
-    Eventually (Host.step) (Goal rt S σ p n a e x m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ p n a e x m0) st := by
   refine walkS hp he hS hM.kept hM.same 0 w165 hpc rfl
     ⟨hM.frame.rsp, hM.rbp, hdi.trans (BitVec.add_zero _).symm, h15, trivial⟩
     (slots_known hM (by simp [exs]) (by simp [exs])) [(1, 40, 48), (1, 65, 66)] (by decide +kernel)
@@ -361,7 +361,7 @@ theorem from138 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ p n a e 
     (h14 : reg st.data .r14 = BitVec.ofNat 64 i) (h15 : reg st.data .r15 = BitVec.ofNat 64 (i + 1))
     (hax : (reg st.data .rax).setWidth 32 = 0) (hx : m0.dmem.get? (p + BitVec.ofNat 64 i) = some x)
     (hno : NoSep m0.dmem p x (i + 1) e) (hpc : st.pc = Host.addrOf (k + 138)) :
-    Eventually (Host.step) (Goal rt S σ p n a e x m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ p n a e x m0) st := by
   have hlt := he.lt
   have hen := he.en
   refine walkS (kn := slots2) hp he hS hM.kept hM.same 0
@@ -435,7 +435,7 @@ theorem from119 (hp : NativeRustcX64.Placed code k) (hcmp : BcmpSpecDf S0) (he :
     (h11 : reg st.data .r11 = BitVec.ofNat 64 n)
     (h12 : reg st.data .r12 = BitVec.ofNat 64 (i - a)) (hx : m0.dmem.get? (p + BitVec.ofNat 64 i) = some x)
     (hno : NoSep m0.dmem p x (i + 1) e) (hpc : st.pc = Host.addrOf (k + 119)) :
-    Eventually (Host.step) (Goal rt S σ p n a e x m0) st := by
+    Eventually (step1 Host.exe) (Goal rt S σ p n a e x m0) st := by
   have hS' : 128 ≤ S := by omega
   have hlt := he.lt
   have hen := he.en
@@ -519,7 +519,7 @@ theorem from119 (hp : NativeRustcX64.Placed code k) (hcmp : BcmpSpecDf S0) (he :
 /-- **The entry**: from the search on, by its end. -/
 theorem from0 (hp : NativeRustcX64.Placed code k) (hcmp : BcmpSpecDf S0) (he : Entry rt S σ p n a e x m0)
     (hS : 128 + S0 ≤ S) :
-    Eventually (Host.step) (Goal rt S σ p n a e x m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (step1 Host.exe) (Goal rt S σ p n a e x m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 128 ≤ S := by omega
   have hlt := he.lt
   have hen := he.en

@@ -374,7 +374,7 @@ theorem loop1 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff c X
     ∀ fuel i g st, n - 1 - i ≤ fuel → i + 1 < n → g 240 = BitVec.ofNat 64 (n - 1) → g 266 = BitVec.ofNat 64 i →
       (g 267).toNat = pm bc (i + 1) → g 268 = g 183 + BitVec.ofNat 64 (4 * (i + 1)) →
       AtX k c X (born12 c2846) (PG c X Lr K g0 d1 bl) g st →
-      Eventually (Host.step) (MaxDone k c X K Lr bl g0 d1 n bc) st := by
+      Eventually (step1 Host.exe) (MaxDone k c X K Lr bl g0 d1 n bc) st := by
   obtain ⟨-, -, -, -, -, -, -, o1, o2⟩ := mx_edges3
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, w⟩ := mx_writes
   obtain ⟨-, -, -, -, -, -, -, -, x1, x2⟩ := cutX_mx
@@ -426,7 +426,7 @@ theorem loop4 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff c X
       g 261 = BitVec.ofNat 64 ((n - 1) / 4 * 4) → g 262 = BitVec.ofNat 64 i →
       max (mx (g 263)) (mx (g 264)) = pm bc (i + 1) → g 265 = g 183 + BitVec.ofNat 64 (4 * (i + 1)) →
       AtX k c X (born12 c2833) (PG c X Lr K g0 d1 bl) g st →
-      Eventually (Host.step) (MaxDone k c X K Lr bl g0 d1 n bc) st := by
+      Eventually (step1 Host.exe) (MaxDone k c X K Lr bl g0 d1 n bc) st := by
   obtain ⟨-, -, -, o1, o2, o3, o4, -⟩ := mx_edges3
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, w1, w2, -⟩ := mx_writes
   obtain ⟨-, -, -, -, -, -, x1, x2, x3, x4⟩ := cutX_mx
@@ -491,7 +491,7 @@ theorem loop32 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff c 
       g 241 = BitVec.ofNat 64 (n - 1 + 2 ^ 62) → g 242 = BitVec.ofNat 64 ((n - 1) / 32 * 32) → g 243 = BitVec.ofNat 64 i →
       pm (fun j ↦ mx (g (244 + j))) 16 = pm bc (i + 1) → g 260 = g 183 + BitVec.ofNat 64 (4 * (i + 1)) →
       AtX k c X (born12 c2805) (PG c X Lr K g0 d1 bl) g st →
-      Eventually (Host.step) (MaxDone k c X K Lr bl g0 d1 n bc) st := by
+      Eventually (step1 Host.exe) (MaxDone k c X K Lr bl g0 d1 n bc) st := by
   obtain ⟨o1, o2, o3, o4⟩ := mx_edges2
   obtain ⟨o5, o6, o7, -⟩ := mx_edges3
   obtain ⟨-, -, -, -, -, -, w1, w2, w3, w4, w5, w6, -⟩ := mx_writes
@@ -627,7 +627,7 @@ theorem loop32 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff c 
 theorem max_run (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff c X R) (hC : CtH g0 d1.dmem bl n bc)
     (h185 : g0 185 = BitVec.ofNat 64 18446744073709551615)
     (hA : AtX k c X c1320 (PG c X Lr (KRun c R) g0 d1 bl) g st) :
-    Eventually (Host.step) (MaxDone k c X (KRun c R) Lr bl g0 d1 n bc) st := by
+    Eventually (step1 Host.exe) (MaxDone k c X (KRun c R) Lr bl g0 d1 n bc) st := by
   obtain ⟨o1, o2, o3, o4, o5, o6⟩ := mx_edges1
   obtain ⟨w1, w2, w3, w4, w5, w6, -⟩ := mx_writes
   obtain ⟨x0, x1, x2, -, -, -, x3, -, x4, x5⟩ := cutX_mx

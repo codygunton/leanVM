@@ -251,7 +251,7 @@ theorem PHeld.call (hpre : EntryPre c) (hL : Layout c) {bs : List Region} {own' 
     (h64 : (lim.all fun q ↦ decide (q.2.2 ≤ 72 ∨ 80 ≤ q.2.1)) = true) {l : Label} {i' : Nat}
     (hpc : Stop.Ok (A.envAt c.k g st.data) c.k st1 (.call l i')) {Stp : MachineState → Prop}
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
-    (hspec : ∀ m, Pc m → Eventually (Host.step) (fun s ↦
+    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun s ↦
       (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ Qc m s.data) ∨ Stp s)
       ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data)
     (hi : B.i = i') (hBr : B.rs = baseRs) (hBa : B.aliases = []) (hBb : B.bounds = spillAligned ++ [])
@@ -264,7 +264,7 @@ theorem PHeld.call (hpre : EntryPre c) (hL : Layout c) {bs : List Region} {own' 
     (hQ : ∀ st2 : MachineState, Qc st1.data st2.data → ∃ σ',
       RtPostRel c.rt (c.S + walkFrame) σ σ' G (InRegions bs) st1.data st2.data ∧ st2.data.df = false ∧
         PCore c w es bl (own' st2.data) tb σ' st2.data.dmem ∧ Same c σ σ' bs st1.data.dmem st2.data.dmem) :
-    Eventually (Host.step) (fun st2 ↦ (∃ σ',
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ σ',
       PHeld c it w es bl (own' st2.data) tb σ' B (gC σs res resM (A.envAt c.k g st.data) st2.data) st2 ∧
         Qc st1.data st2.data ∧ Same c σ σ' bs st.data.dmem st2.data.dmem) ∨ Stp st2) st1 := by
   have hra' : A.rs = baseRs ++ [] := by rw [hra, List.append_nil]
@@ -341,7 +341,7 @@ theorem PHeld.free (hpre : EntryPre c) (hL : Layout c) (hfree : FreeSpec c.rt (c
     {σs : List (Nat × Sym)} (hσ : (σs.all fun q ↦ decide (45 ≤ q.1)) = true)
     (hok : callOk2 σs [] [] A B 13 S lim [] [] = true)
     (hcv : (A.dirty ++ lim).all (covered σs [] A B) = true) :
-    Eventually (Host.step) (fun st2 ↦ ∃ σ',
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ σ',
       PHeld c it w es bl (L1 ++ L2) tb σ' B (gC σs [] [] (A.envAt c.k g st.data) st2.data) st2 ∧
         Same c σ σ' [(x, n)] st.data.dmem st2.data.dmem) st1 := by
   have hra' : A.rs = baseRs ++ [] := by rw [hra, List.append_nil]
@@ -444,7 +444,7 @@ theorem PHeld.freeVec (hpre : EntryPre c) (hL : Layout c) (hfree : FreeSpec c.rt
     (hpc : Stop.Ok (A.envAt c.k g st.data) c.k st1 (.call "free" B.i)) (hBr : B.rs = baseRs)
     (hBa : B.aliases = []) (hBb : B.bounds = spillAligned ++ [])
     (hok : callOk2 [] [] [] A B 13 S lim [] [] = true) (hcv : (A.dirty ++ lim).all (covered [] [] A B) = true) :
-    Eventually (Host.step) (fun st2 ↦ ∃ σ', PHeld c it w es bl (L1 ++ L2) tb σ' B g st2 ∧
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ σ', PHeld c it w es bl (L1 ++ L2) tb σ' B g st2 ∧
       Same c σ σ' (v.block n) st.data.dmem st2.data.dmem) st1 := by
   rw [block_one hv] at h ⊢
   exact h.free hpre hL hfree hra hm hrsp hlim h64 hpc ((hm.regs .rdi _ hrdi).trans hj) rfl hBr hBa hBb rfl hok hcv

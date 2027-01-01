@@ -156,7 +156,7 @@ theorem loop_run (hd : NativeRustcX64.Placed ParallelDrain.code k) (ho : NativeR
       Calls k x D.job D.T v w r st → (r = 57 ∨ r = 93 ∧ reg st.data .rbp = 1) → Idle D (Fme D.m) Inv y C d →
       C.next = v → SameOutside d st.data.dmem D.Local → Kept d st.data.dmem →
       (∀ q, Kp D q → st.data.dmem.get? q = D.mem.get? q) →
-      Eventually (Host.step) (fun st' ↦ Done D Post x st' ∨ D.stop st') st := by
+      Eventually (step1 Host.exe) (fun st' ↦ Done D Post x st' ∨ D.stop st') st := by
   have h1 := E.ok.1
   have h2 := E.ok.2.1
   unfold drainFrame at h1
@@ -256,7 +256,7 @@ theorem entry_run (hd : NativeRustcX64.Placed ParallelDrain.code k) (ho : Native
     (hso : SameOutside D.mem x.dmem D.Local) (hk : Kept D.mem x.dmem)
     (hkp : ∀ q, Kp D q → x.dmem.get? q = D.mem.get? q)
     (hrt : ∀ d, SameOutside D.mem d D.Local → Kept D.mem d → RtAt D.rt D.σ d) :
-    Eventually (Host.step) (fun st ↦ Done D Post x st ∨ D.stop st) ⟨x, Kraken.label! drainLabel⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ Done D Post x st ∨ D.stop st) ⟨x, Kraken.label! drainLabel⟩ := by
   obtain ⟨y, C, hI, hn⟩ := idle_init (F := Fme D.m) hs hl
   have hT : 0 < D.T := Nat.lt_of_le_of_lt (Nat.zero_le _) hpre.2.2.2.2.2.2.2.1
   have hfm : ∀ d, Kept D.mem d → Frm x d := fun d h ↦ by
@@ -339,7 +339,7 @@ theorem drain_alone (hd : NativeRustcX64.Placed ParallelDrain.code k) (ho : Nati
       D.SlotsOk ∧ ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot),
         Safe D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem S T stk m j M d →
           ∀ σ' d', Late rt T wp tbs γ.rt d σ' d' → Post { γ with rt := σ' } d') Inv fp) :
-    Eventually (Host.step) (fun st ↦ stop st ∨
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨
       st.pc = out ∧ I st ∧ Waited (reg m .rdi) 0 st.data.dmem ∧ ∃ γ : Ghost, RtAt rt γ.rt st.data.dmem ∧
         ∀ σ' d', Late rt T wp tbs γ.rt st.data.dmem σ' d' → Post { γ with rt := σ' } d') o := by
   subst htb

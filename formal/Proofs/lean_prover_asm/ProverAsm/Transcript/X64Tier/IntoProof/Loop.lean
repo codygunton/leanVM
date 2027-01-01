@@ -135,7 +135,7 @@ include hc
 
 /-- **The prologue**: from the entry, the machine reaches `c1` with no opening started. -/
 theorem Ctx.fromEntry {k : Nat} (hp : Placed code k) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c1 (F1 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)))
       ⟨m0, Host.addrOf k⟩ := by
   have hA := (hc.at_entry (k := k)).toRel (rel := rtRel (RtR σ0 h))
@@ -218,7 +218,7 @@ theorem Ctx.r14_facts {c j : Nat} (hcN : c < O.length) (hj : 0 < j) (hjl : j ≤
 /-- **From `c1`**: to `c3`, the opening done or none started, or to `c6`, its next byte. -/
 theorem Ctx.from1 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c1 (F1 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 1 g' st'.data < μ O h 0 g st.data) ∨
       (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
@@ -334,7 +334,7 @@ theorem Ctx.from1 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
 /-- **From `c3`**: to `c10`, every opening appended, or to `c3b`, the header below. -/
 theorem Ctx.from3 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c10 (F10 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 6 g' st'.data < μ O h 1 g st.data) ∨
       (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3b (F3b rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
@@ -407,7 +407,7 @@ theorem Ctx.from3 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
 /-- **From `c3b`**: to `c3`, the opening empty, or to `c6`, its first byte. -/
 theorem Ctx.from3b {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3b (F3b rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
-    Eventually (Host.step) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
       (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 1 g' st'.data < μ O h 2 g st.data) ∨
       (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧

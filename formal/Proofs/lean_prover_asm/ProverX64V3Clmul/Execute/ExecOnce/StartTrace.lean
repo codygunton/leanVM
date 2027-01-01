@@ -46,7 +46,7 @@ theorem entry_on_start {G : Nat → Prop} (hp : Placed ProverX64V3Clmul.Prove.Le
     -- `t'` is one execution from Prove's entry. `hstart`: `start`'s contract at the call that Prove makes, on `t'`. It allows a refusal.
     (ht : Trace t') (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩) (hstart : StartOnTrace t' Refused shimRepr b tb x R)
     (hG : ∀ k, Refused k → G k) (hA : ∀ k, AllocAbort (t' k) → G k)
-    (h : ∀ r, StartReturned shimRepr b tb x r → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ r → Eventually (Host.step) (Later t' 0 G) r) : ∃ k, G k := by
+    (h : ∀ r, StartReturned shimRepr b tb x r → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ r → Eventually (step1 Host.exe) (Later t' 0 G) r) : ∃ k, G k := by
   have := (later_of_eventually ht (entry_started_cont I.hyp I.image hp (hstart G hG hA) L.path I.hole I.ready.random I.live (fun q hq hx ↦
     I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))) fun r hr ↦ later_at ht h0 (h r hr))) 0 (Nat.le_refl _) h0
   exact this.imp fun _ h ↦ h.2

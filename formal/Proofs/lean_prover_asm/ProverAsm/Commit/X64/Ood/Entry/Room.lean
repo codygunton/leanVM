@@ -118,7 +118,7 @@ theorem ood_room {kv kx kg kh km kt kr kp kf kd : Nat}
     (hbig : ¬ SmallTable msg.length n) (hn26 : n < 26) (hT0 : 0 < T) (hT : FewThreads T)
     (hN : newCap proof.length 24 cap 1 ≤ B) (hB : B < 2 ^ 63)
     (h : OodPre (R (sampleRoom n T B + a)) S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap msg m0) :
-    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
       OodEnd (R a) S σ0 T pool wp cell sc sponge proof buf cap msg m0 s.data) ∨ (Full ∧ AllocStop s))
       ⟨m0, Host.addrOf (k + 3677)⟩ := by
   obtain ⟨-, -, -, -, -, -, -, hb⟩ := closed_budget S0
@@ -191,7 +191,7 @@ theorem entry_ood_room {ka kv kx kg kh km kt kr kp kf kd : Nat}
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : Keep.CommitEnd (R (oodRoom proof.length pv.cap.toNat n T + a)) S σ0 T pool wp cell sc msg m0 m1)
     (hdf : m1.df = false) :
-    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
       OodStop (R a) S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ (Full ∧ AllocStop s))
       ⟨m1, Host.addrOf (k + 3673)⟩ := by
   obtain ⟨-, -, -, -, -, -, -, hb⟩ := closed_budget S0

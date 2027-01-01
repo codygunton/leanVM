@@ -101,9 +101,9 @@ private theorem squeeze_pre (h : GkrStepPre a s0 g0 m0) {d : MachineData} (fr : 
 theorem pre_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (cont : ∀ d, AtPE a s0 g0 m0 d → Eventually (Host.step) (Goal a s0 g0 m0)
+    (cont : ∀ d, AtPE a s0 g0 m0 d → Eventually (step1 Host.exe) (Goal a s0 g0 m0)
       ⟨d, Host.addrOf (k + b2Offset)⟩) :
-    Eventually (Host.step) (Goal a s0 g0 m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   let t := reg m0 .rdi
   let p := reg m0 .rdx
   let cb := off (fb m0) 1712

@@ -93,7 +93,7 @@ variable [Host] {C : CallG}
 `_302` with the lock busy. -/
 theorem set_lock {K0 : Nat} (hcode : Placed code K0) {st : MachineState} (hpc : st.pc = Host.addrOf (K0 + b310Offset + 0))
     (hwf : (lockEnv C st.data).WFRo) (hL0 : (lockEnv C st.data).load 0 0 8 = C.p) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (K0 + b311Offset) ∧ LockedG C setLay st.data st'.data) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (K0 + b311Offset) ∧ LockedG C setLay st.data st'.data) ∨
       (st'.pc = Kraken.label! ".LRowSetAppend_302" ∧ LockContended C st.data)) st := by
   obtain ⟨S0, S1, hw, hl⟩ := setLockCode
   refine (lock_run (slockSeg_placed hcode) hw hl hpc hwf hL0).mono fun st' h ↦ ?_
@@ -107,7 +107,7 @@ theorem set_guard {S K0 : Nat} (hcode : Placed code K0) (hF : FrameFit S C.F) {m
     (x : LockedG C setLay mL st.data) (hpc : st.pc = Host.addrOf (K0 + b311Offset + 0)) (hwf : (guardEnv C st.data).WFRo)
     (hspL : reg mL .rsp = C.F)
     (lockOff : ∀ q, InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q → ¬ InRange (slot C.F 160) 8 q) :
-    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (K0 + b313Offset) ∧ GuardedG C 160 mL st'.data) ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (K0 + b313Offset) ∧ GuardedG C 160 mL st'.data) ∨
       (st'.pc = Kraken.label! ".LRowSetAppend_303" ∧ GuardPanicking st.data) ∨
       (st'.pc = Kraken.label! ".LRowSetAppend_304" ∧ GuardPoisoned C st.data)) st := by
   obtain ⟨G0, G1, hw, hl⟩ := setGuardCode

@@ -127,7 +127,7 @@ theorem mv_mal (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F 
     (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
     (hpad : ∀ d2, padF (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) = padF g)
     {Q : (Nat → BitVec 64) → Prop} (hP : ∀ d2, P g → Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
-    Eventually (Host.step) (fun st2 => ∃ g', AtF k F S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtF k F S σ0 m0 B
       (fun g' d => HMal rt σ0 m0 F Q (rF hz fs) (padF g') j sz g' d ∧ Occ F m0 o d) g' st2) st1 := by
   obtain ⟨hF, hX⟩ := leaf_mv hC hA hA.p.1 hstd (hbl _ fun _ h => h) hm (callOk2_within hok) hwo id hmv
     (fun q hq => ⟨hfr q hq, hfr q hq⟩) (fun _ _ h => h)
@@ -268,7 +268,7 @@ theorem mv_add (hadd : FormAddTo Stp rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : form
     (hrec : ∀ q ∈ rest, q.1 + 24 ≤ F + 8 ∧ ∀ w ∈ [(od, 24), (os, 24), (ox, 24)], q.1 + 24 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hbd : ∀ d2, ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gC [] [] [] (A.envAt k g st.data) d2) d2)).toNat < q.2)
     (hg : ∀ d2, gC [] [] [] (A.envAt k g st.data) d2 = g := by exact fun _ => rfl) :
-    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B
       (fun g d => Held rt σ0 m0 F P (rF hz (rest ++ [(od, f.add f2)])) [] g d ∧ Occ F m0 od d) g' st2) st1 := by
   have hwi := callOk2_within hok
   have hkm := keptMine_leaf hC hA hAd hm hwi hlo
@@ -363,7 +363,7 @@ theorem mv_add0 (hadd : FormAddTo Stp rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : for
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 od))
     (hrsi : Sy.reg .rsi = some (.ptr 0 os)) (hrdx : Sy.reg .rdx = some (.ptr 0 ox))
     (hg : ∀ d2, gC [] [] [] (A.envAt k g st.data) d2 = g := by exact fun _ => rfl) :
-    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B
       (fun g d => Held rt σ0 m0 F P (rF hz [(od, (({} : FormRs)).add f2)]) [] g d ∧ Occ F m0 od d) g' st2) st1 := by
   have hwi := callOk2_within hok
   have hkm := keptMine_leaf hC hA hAd hm hwi hlo
@@ -449,7 +449,7 @@ theorem mv_prod (hprod : ProdTo Stp rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + 
     (hrsi : (reg st1.data .rsi).toNat = a) (hrdx : (reg st1.data .rdx).toNat = b) (hrcx : (reg st1.data .rcx).toNat = e)
     (hrec : ∀ q ∈ fs, q.1 + 24 ≤ F + 8 ∧ (q.1 + 24 ≤ o ∨ o + 24 ≤ q.1)) {Q : (Nat → BitVec 64) → Prop}
     (hQ : ∀ d2, P g → Q (gC σs [] [] (A.envAt k g st.data) d2)) :
-    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B
+    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtF k F S σ0 m0 B
       (fun g d => Held rt σ0 m0 F Q (rF hz (fs ++ [(o, prod a b e)])) [] g d ∧ Occ F m0 oc d) g' st2) st1 := by
   have hwi := callOk2_within hok
   have hkm := keptMine_leaf hC hA hAd hm hwi hlo

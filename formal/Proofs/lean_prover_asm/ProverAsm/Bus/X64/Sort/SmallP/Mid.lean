@@ -113,7 +113,7 @@ theorem grp_ins (hpre : Pre rt S σ xs m0) (h8 : 8 ≤ xs.length) :
 `4`, or, at `8` elements, the merge, or the right half's insertion. -/
 theorem q2_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP k S xs m0 q2 (PQ2 rt σ xs m0) g st) :
-    Eventually (Host.step) (Next k S rt σ xs m0 2 g st.data) st := by
+    Eventually (step1 Host.exe) (Next k S rt σ xs m0 2 g st.data) st := by
   obtain ⟨⟨⟨hdf, hinv⟩, hv, h8⟩, hsc3, h24, h29, h25, h26, h27, h28⟩ := hA.p
   have hlb := len_bound hpre
   have hh : hl xs = xs.length / 2 := rfl
@@ -269,7 +269,7 @@ theorem take_one {l : List T} (h : 0 < l.length) : l.take 1 = [l.getD 0 default]
 `3` elements, the merge or the right half's insertion. -/
 theorem s2_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP k S xs m0 s2 (PS2 rt σ xs m0) g st) :
-    Eventually (Host.step) (Next k S rt σ xs m0 3 g st.data) st := by
+    Eventually (step1 Host.exe) (Next k S rt σ xs m0 3 g st.data) st := by
   obtain ⟨⟨hdf, hinv⟩, hv, h2, h8⟩ := hA.p
   have hlb := len_bound hpre
   have hh : hl xs = xs.length / 2 := rfl

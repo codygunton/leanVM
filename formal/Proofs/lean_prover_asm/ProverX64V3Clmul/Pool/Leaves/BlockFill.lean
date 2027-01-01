@@ -153,7 +153,7 @@ theorem block_blkAt {d : DataMem} (hr : x.y.ReadsAt d) {g : Nat → BitVec 64} {
 /-- **A block's head**: `fill`, then `filled`, or a stop entry. -/
 theorem block_step (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH block (Pb x) g st (rtRel x.σ0.own)) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH filled (Pf x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
   obtain ⟨ci, j, hC, hrt, hst, hdf⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h

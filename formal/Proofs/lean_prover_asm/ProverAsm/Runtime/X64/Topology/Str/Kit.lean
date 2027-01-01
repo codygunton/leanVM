@@ -107,8 +107,8 @@ theorem ro_walk [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)
     (hm : Match (roEnv st.data rs) S st.data) (hpc : st.pc = Host.addrOf (k + i)) (hq : lv.all quiet = true)
     {R : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', Match (roEnv st.data rs) lf.S st'.data → CondsOk (roEnv st.data rs) lf.conds →
-      lf.stop.Ok (roEnv st.data rs) k st' → st'.data.dmem = st.data.dmem → Eventually (Host.step) R st') lv) :
-    Eventually (Host.step) R st := by
+      lf.stop.Ok (roEnv st.data rs) k st' → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) R st') lv) :
+    Eventually (step1 Host.exe) R st := by
   refine walk_cases hp hw (ro_wf hwf) (fun lf hlf ↦ ?_) hpc hm fun lf hlf st' ⟨h1, h2, h3⟩ ↦
     mem_of_allOf cont hlf st' h1 h2 h3 (h1.dmem_eq_ro (ro_wf hwf) ?_)
   · have := List.all_eq_true.mp hq lf hlf
@@ -162,8 +162,8 @@ theorem ro_walk_all [Host] {code : List Directive} {k : Nat} {jt : List (Nat × 
     (hm : Match (roEnv st.data rs) S st.data) (hpc : st.pc = Host.addrOf (k + i)) (hq : lv.all quiet = true)
     (hP : lv.all P = true) {R : MachineState → Prop}
     (cont : ∀ lf, P lf = true → ∀ st', Match (roEnv st.data rs) lf.S st'.data → CondsOk (roEnv st.data rs) lf.conds →
-      lf.stop.Ok (roEnv st.data rs) k st' → st'.data.dmem = st.data.dmem → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st :=
+      lf.stop.Ok (roEnv st.data rs) k st' → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
   ro_walk hp hw hwf hm hpc hq (allOf_of_forall fun lf hlf st' h1 h2 h3 h4 ↦
     cont lf (List.all_eq_true.mp hP lf hlf) st' h1 h2 h3 h4)
 

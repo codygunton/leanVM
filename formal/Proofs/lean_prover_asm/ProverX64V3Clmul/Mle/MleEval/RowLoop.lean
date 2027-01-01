@@ -63,7 +63,7 @@ variable [Host] {k : Nat} {X : RowCtx} {m1 : MachineData}
 
 /-- **A row's start**: the sums zero, `L22` after no chunk. -/
 theorem row_start (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : MachineState}
-    (A : AtL21 k X m1 h st) : Eventually (Host.step) (DotAt k X m1 h 0) st := by
+    (A : AtL21 k X m1 h st) : Eventually (step1 Host.exe) (DotAt k X m1 h 0) st := by
   obtain ⟨hpc, B, hrcx, hr12, hr15, hlt, hrows⟩ := A
   set d := st.data
   let env : Env := Env.ofMachine d [] (fun _ ↦ 0) 0
@@ -103,7 +103,7 @@ theorem row_start (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : Mach
 /-- **A row's end**: its value stored, `L21` for the next row or `L24` past the last. -/
 theorem row_end (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : MachineState}
     (F : AtFold k X m1 h st) :
-    Eventually (Host.step) (fun st' ↦ AtL21 k X m1 (h + 1) st' ∨ AtL24 k X m1 st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtL21 k X m1 (h + 1) st' ∨ AtL24 k X m1 st') st := by
   obtain ⟨hpc, B, hrcx, hr12, hr15, hlt, hacc, hrows⟩ := F
   have hP := hpre.hP
   have hW := hpre.hW
@@ -159,7 +159,7 @@ theorem row_end (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : Machin
     rwa [rowTail_eq] at this
   have hlT : rowTailProg.length = 18 := by decide
   refine eventually_trans _ _ _ _ (eventually_of_directives hkT
-    (Q := Eventually (Host.step) _) ?_) fun _ h ↦ h
+    (Q := Eventually (step1 Host.exe) _) ?_) fun _ h ↦ h
   rw [hlT, sizesFrom_eq_ofFn]
   refine rowTail_spec _ d1 _ _ _ (u.d0.lane 64 0) (u.d1.lane 64 0) (u.d0.lane 64 1) (u.d1.lane 64 1)
     (u.d2.lane 64 0) (u.d2.lane 64 1) ?_ ?_ ?_ ?_ ?_ fun regs z sf hregs2 hz2 hxx hr11 ↦ ?_
@@ -352,7 +352,7 @@ theorem row_end (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : Machin
 /-- **Every row**: from `L21` after `h` rows, `L24` with all `R`. -/
 theorem rows_run (hp : Placed code k) (hpre : RowPre X m1) :
     ∀ (e h : Nat) (st : MachineState), e = X.R - h → AtL21 k X m1 h st →
-      Eventually (Host.step) (AtL24 k X m1) st := by
+      Eventually (step1 Host.exe) (AtL24 k X m1) st := by
   intro e
   induction e with
   | zero => intro h st he A; have := A.lt; omega

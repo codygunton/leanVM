@@ -45,7 +45,7 @@ variable [Host]
 /-- **The tables' loop**, from the tables' block (`AtB49`) to the return's block (`AtB127`). -/
 def TablesLoop (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) : Prop :=
   ∀ σ B P T st, AtB49 k rt S σ0 dim m0 σ B P T st →
-    Eventually (Host.step) (fun s => ∃ σ', AtB127 k rt S σ0 dim m0 σ' B P T s) st
+    Eventually (step1 Host.exe) (fun s => ∃ σ', AtB127 k rt S σ0 dim m0 σ' B P T s) st
 
 end
 
@@ -74,13 +74,13 @@ theorem standard_run {rt1 rt2 rt3 rt4 : Runtime} {F : Prop} (w1 : Weaker rt1 rt2
     (hSi : invStack ≤ Sc) (hm1 : MallocTo rt1 rt2 F Sc (8 * dim)) (hm2 : MallocTo rt2 rt3 F Sc (8 * nOf dim))
     (hm3 : MallocTo rt3 rt4 F Sc (6144 * dim)) (hmc : MemcpySpec rt4 Sc) (hms : MemsetSpec rt4 Sc)
     (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (hfree : FreeSpec rt4 S) (hf : FrobEntry σ0 S m0) :
-    Eventually (Host.step) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       StandardPost rt4 S σ0 dim m0 st.data ∧ StandardCaps dim m0 st.data) ∨ (AtStop st ∧ F ∧ AllocStop st))
       ⟨m0, Kraken.label! standardLabel⟩ := by
   have c2 := c.weak w1
   have c3 := c2.weak w2
   have c4 := c3.weak w3
-  have stop : ∀ {s}, AtStop s ∧ F ∧ AllocStop s → Eventually (Host.step) (fun st => (st.pc = retOf m0 ∧
+  have stop : ∀ {s}, AtStop s ∧ F ∧ AllocStop s → Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧
       rspOf st.data = rspOf m0 + 8#64 ∧ StandardPost rt4 S σ0 dim m0 st.data ∧ StandardCaps dim m0 st.data) ∨
         (AtStop st ∧ F ∧ AllocStop st)) s :=
     fun h => .done _ (.inr h)

@@ -58,7 +58,7 @@ theorem padTail_dispatch [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {r
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (padTailJob data vt n) cell σ lines 0 m slot priv stop stk mem)
     (PadTailJ data e v base n)
       (fun _ q ↦ InRegions (padTailReads data e v) q ∨ CallGot q) (wordsW [base] fillChunk n)) :
-    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (padTailJob data vt n) 0 (wordsEff [base] fillChunk n zero) (LateFree σ wp T tbs) rt σ
           tbs off
         lines m { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by

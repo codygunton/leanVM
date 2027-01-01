@@ -88,7 +88,7 @@ variable [Host] {k : Nat}
 /-- **The stop call** (1266): from a state there whose 8 bytes below RSP are data memory, the run is at a stop. -/
 theorem stop_site (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 1266))
     (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
-    Eventually (Host.step) AtStop st :=
+    Eventually (step1 Host.exe) AtStop st :=
   stop_call hp wStop (fun lf hlf => by
     simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
 
@@ -99,7 +99,7 @@ theorem stop_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → P
     (hA : At2 k m0 8 Out H A P g st rel)
     (hrs : A.rs[0]? = some (17, 2888 + 8)) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) (hpc : st'.pc = Host.addrOf (k + 1266)) :
-    Eventually (Host.step) AtStop st' :=
+    Eventually (step1 Host.exe) AtStop st' :=
   hA.stop_leaf (Fragment.region0 (size := 2888) hA hrs st.data) (by decide) hm hrsp (fun _ => stop_site hp) hpc
 
 variable {rt : Runtime} {S Sl : Nat} {σ0 : RtState}
@@ -115,7 +115,7 @@ theorem start_call_in {tc tr : MachineState → (MachineState → Prop) → Prop
       Eventually tc (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         LayoutOfPost rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
           (proveLayoutOfLoc.rows m0) m st.data) ∨ Stp st) ⟨m, Kraken.label! layoutOfLabel⟩)
-    (hstop : ¬ PowLens m0 → ∀ st, Eventually (Host.step) AtStop st → Eventually tr Stp st) {st : MachineState}
+    (hstop : ¬ PowLens m0 → ∀ st, Eventually (step1 Host.exe) AtStop st → Eventually tr Stp st) {st : MachineState}
     (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st (rtRel σ0.own)) :
     Eventually tr (fun st2 => (∃ g, At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL
       (PL rt S σ0 m0) g st2 (rtRel σ0.own)) ∨ Stp st2) st := by
@@ -313,12 +313,12 @@ theorem start_call {Stp : MachineState → Prop} (hp : Placed code k) (h : Layou
     (hSl : Sl + 8 ≤ S)
     (hlo : ∀ m, LayoutOfPre rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
         (proveLayoutOfLoc.rows m0) m ∧ LayoutCalled k m0 m →
-      Eventually (Host.step) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      Eventually (step1 Host.exe) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         LayoutOfPost rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
           (proveLayoutOfLoc.rows m0) m st.data) ∨ Stp st) ⟨m, Kraken.label! layoutOfLabel⟩)
     (hstop : ¬ PowLens m0 → ∀ st, AtStop st → Stp st) {st : MachineState}
     (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st2 => (∃ g, At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL
+    Eventually (step1 Host.exe) (fun st2 => (∃ g, At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL
       (PL rt S σ0 m0) g st2 (rtRel σ0.own)) ∨ Stp st2) st :=
   start_call_in hp (walks_exe hp) callsIn_exe h hSl hlo (fun h _ hs => hs.mono (hstop h)) hA
 

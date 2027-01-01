@@ -127,7 +127,7 @@ theorem dispatch_src (hd : DrainSpecMachine rt S cell off)
     (hn : y.winLen ≤ 2 ^ 64) (hm : Mapped m.dmem y.w y.winLen) (hstop : ∀ st, AtStop st → stop st)
     (hS : ∀ stk mem, ProverAsm.Runtime.Placed S T stk σ m mem →
       SrcSite (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) y N0) :
-    Eventually (Host.step) (fun st => stop st ∨ st.pc = out ∧ I st ∧
+    Eventually (step1 Host.exe) (fun st => stop st ∨ st.pc = out ∧ I st ∧
       (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T job 0 y.eff (CellsLate σ wp T tbs off) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o :=

@@ -43,7 +43,7 @@ theorem basisWEval_spec (hp : Placed code k)
   obtain ⟨v, h⟩ := in_of_pre hpre
   rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.BasisWEval.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.BasisWEval.b0Offset) from hp.label NativeRustcVmX64.Vm.BasisWEval.entry_at]
   have hend : ∀ st : MachineState, st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BasisWEval.b22Offset) → End m0 ba b v st.data →
-      Eventually (Host.step) (Goal m0 b) st :=
+      Eventually (step1 Host.exe) (Goal m0 b) st :=
     fun st hpc he ↦ ood_scale hp h hpc he fun st' hpc' ha hs ↦ finish hp h heq hmul hpc' ha hs
   exact entry hp h hpl fun st hpc ha ↦ ring_call hp h hrcw hpc ha fun st' hpc' ha' ↦
     first hp h hmul hpc' ha' (fun st'' hpc'' hm ↦ loop_run hp h hcw hmul hend rfl hpc'' hm) hend

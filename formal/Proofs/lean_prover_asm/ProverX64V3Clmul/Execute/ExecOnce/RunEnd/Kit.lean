@@ -565,7 +565,7 @@ theorem call_core (he : Entry c) (hl : EoLabs c) (hX : XOff c X R) {g0 : Nat →
         Spec (Kraken.label! l) Pc Qc ∧ Pc st1.data ∧ ∀ m', Qc st1.data m' → m'.df = false ∧
           HoleKept st1.data m' ∧ ∃ σ'', RtPostRel Lr.rt c.S σ' σ'' (InBlocks fb) (InBlocks fb) st1.data m' ∧
             σ''.live = eraseAll fb σ'.live) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ AtX k c X B (PX c X R Lr g0 d1 bl') (gOf σ (A.envAt k g st.data)) st') st1 := by
   have hgn : ∀ j < 233, gOf σ (A.envAt k g st.data) j = g j := fun j hj ↦ new_ghosts hσ _ hj
   obtain ⟨σ', hrt⟩ := hP1.rt
@@ -640,7 +640,7 @@ theorem call_X (he : Entry c) (hl : EoLabs c) (hX : XOff c X R) {g0 : Nat → Bi
         Spec (Kraken.label! l) Pc Qc ∧ Pc st1.data ∧ ∀ m', Qc st1.data m' → m'.df = false ∧
           HoleKept st1.data m' ∧ ∃ σ'', RtPostRel Lr.rt c.S σ' σ'' (InBlocks fb) (InBlocks fb) st1.data m' ∧
             σ''.live = eraseAll fb σ'.live) :
-    Eventually (Host.step)
+    Eventually (step1 Host.exe)
       (fun st' ↦ AtX k c X B (PX c X R Lr g0 d1 bl') (gOf σ (A.envAt k g st.data)) st') st1 := by
   exact call_core he hl hX hT hB hlen hdB haB hσ hA hm hpc hi hok
     (PG.leaf he hX hA hm hW (slot_lim he hX hT hA) fun j hj ↦ new_ghosts hσ _ hj) hclim hrsp hbd hwin hcall
@@ -703,7 +703,7 @@ theorem drop_call (he : Entry c) (hl : EoLabs c) (hX : XOff c X R) {g0 : Nat →
         Spec (Kraken.label! l) Pc Qc ∧ Pc st1.data ∧ ∀ m', Qc st1.data m' → m'.df = false ∧
           HoleKept st1.data m' ∧ ∃ σ'', RtPostRel Lr.rt c.S σ' σ'' (InBlocks fb) (InBlocks fb) st1.data m' ∧
             σ''.live = eraseAll fb σ'.live) :
-    Eventually (Host.step) (fun st' ↦ AtX k c X B (PX c X R Lr g0 d1 bl') g st') st1 := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtX k c X B (PX c X R Lr g0 d1 bl') g st') st1 := by
   have hg : gOf [] (A.envAt k g st.data) = g := funext fun _ ↦ rfl
   obtain ⟨mB, hB⟩ := hN.rs
   have h := call_X he hl hX hT.cutX hB hN.len hN.dirty hN.aliases (σ := []) rfl hA hm hpc hi hok hW hclim hrsp

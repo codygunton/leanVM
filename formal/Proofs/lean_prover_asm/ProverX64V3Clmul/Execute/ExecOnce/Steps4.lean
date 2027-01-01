@@ -109,7 +109,7 @@ theorem trunc32_toNat {m : Nat} (hm : m < 2 ^ 32) :
 theorem bkt_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.length)
     (he2 : Entry2 c nc hs ctrl N) {t G b : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c bkt (PBkt c nc hs ctrl N t G b) g st) :
-    Eventually (Host.step) (fun st' ↦ ∃ g', AtC k c put (PPut c nc hs ctrl N t G b) g' st')
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c put (PPut c nc hs ctrl N t G b) g' st')
       st := by
   obtain ⟨hL, hb16, htl, hmask, hbit, h38, h39⟩ := hA.p
   set E := bkt.envAt k g st.data
@@ -401,7 +401,7 @@ theorem put_leaf (he : Entry c) (he2 : Entry2 c nc hs ctrl N) {t G b : Nat} {g :
 `malloc(56 ⌈h / 1024⌉)`'s return at `mr2`. -/
 theorem put_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hmal : MallocSpec c.rt c.S) {t G b : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c put (PPut c nc hs ctrl N t G b) g st) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', AtC k c item (PItem c nc hs ctrl N (t + 1) G (b + 1)) g' st') ∨
       ∃ g', AtC k c mr2 (PMr2 c nc hs ctrl N) g' st') st := by
   have hP : PPut c nc hs ctrl N t G b g st.data := hA.p
@@ -614,7 +614,7 @@ theorem put_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
 /-- **`mr2`'s step**: a block, on to `p231`; null, `handle_error`'s stop. -/
 theorem mr2_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c mr2 (PMr2 c nc hs ctrl N) g st) :
-    Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c p231 (P231 c nc hs ctrl N) g' st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c p231 (P231 c nc hs ctrl N) g' st') ∨
       AllocAbort st') st := by
   have hM : PMr2 c nc hs ctrl N g st.data := hA.p
   refine At2.walk hp hA wMr2 ⟨rfl, trivial, trivial⟩

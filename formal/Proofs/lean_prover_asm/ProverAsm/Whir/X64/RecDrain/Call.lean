@@ -132,7 +132,7 @@ theorem pre_step (hp : Placed code k)
     (htls : TlsGetAddrSpec rt Sr tb) (hcell : P.cell = tb + dtpA) (hSr : Sr + 112 ≤ S)
     (hpre : Pre rt S P c σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH pre (PP rt σ0 m0 P c) g st (rtRel σ0.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 112 (Out σ0 S m0) noH post (PC rt σ0 m0 P c) g' st' (rtRel σ0.own)) st := by
   have hS : 112 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre

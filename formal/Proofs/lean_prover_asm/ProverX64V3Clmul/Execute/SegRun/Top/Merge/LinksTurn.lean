@@ -269,8 +269,8 @@ theorem LoopP.St.free [ObPin] (hL : Layout P.c) (hK : KitImage P.c) (hfree : Fre
     (kF : ∀ σ' st2, P.St r bl σ' tb (l1 ++ l2) mo st2 →
       (∀ u < 2448, st2.data.dmem.get? (P.c.R + BitVec.ofNat 64 u) = st.data.dmem.get? (P.c.R + BitVec.ofNat 64 u)) →
       (∀ q, InRegions (l1 ++ l2) q → st2.data.dmem.get? q = st.data.dmem.get? q) →
-      (∀ q, calleeSaved q = true → reg st2.data q = reg st1.data q) → Eventually (Host.step) R st2) :
-    Eventually (Host.step) R st1 := by
+      (∀ q, calleeSaved q = true → reg st2.data q = reg st1.data q) → Eventually (step1 Host.exe) R st2) :
+    Eventually (step1 Host.exe) R st1 := by
   have hso := h.env.base.sofar
   have hbx : b ∈ l1 ++ b :: l2 := List.mem_append_right _ List.mem_cons_self
   have hbσ : b ∈ σ.live := hso.live_of_lv (List.mem_append_right _ (List.mem_append_right _ hbx))
@@ -389,9 +389,9 @@ theorem LoopP.At.item [ObPin] (hL : Layout P.c) (hK : KitImage P.c) (h : P.At d0
 
 /-- **The next group** (`2829`), to itself or an item. -/
 theorem LoopP.Group.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c) (hP : P.Ok d0)
-    (h : P.Group d0 v G j0 st) (kI : ∀ G j0 x st', P.Item d0 v G j0 x st' → Eventually (Host.step) R st')
-    (kG : ∀ st', 16 * (G + 1) + 16 ≤ P.T.mask + 1 → P.Group d0 v (G + 1) 0 st' → Eventually (Host.step) R st') :
-    Eventually (Host.step) R st := by
+    (h : P.Group d0 v G j0 st) (kI : ∀ G j0 x st', P.Item d0 v G j0 x st' → Eventually (step1 Host.exe) R st')
+    (kG : ∀ st', 16 * (G + 1) + 16 ≤ P.T.mask + 1 → P.Group d0 v (G + 1) 0 st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨bl, σ, tb, hS, hsame, hW, h88⟩ := id h.at'
   obtain ⟨it, mctrl, m, hm64, F⟩ := hS.facts hL
   have hsc := h.scan
@@ -447,9 +447,9 @@ theorem LoopP.Group.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK 
 
 /-- **Past the groups without a full bucket**, to the next item. -/
 theorem LoopP.Group.walk [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c) (hP : P.Ok d0)
-    (kI : ∀ G j0 x st', P.Item d0 v G j0 x st' → Eventually (Host.step) R st') :
+    (kI : ∀ G j0 x st', P.Item d0 v G j0 x st' → Eventually (step1 Host.exe) R st') :
     ∀ (N G j0 : Nat) (st : MachineState), P.T.mask < 16 * G + N → P.Group d0 v G j0 st →
-      Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st := by
   intro N
   induction N with
   | zero =>
@@ -460,9 +460,9 @@ theorem LoopP.Group.walk [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK 
 /-- **The head** (`2822`): the next item (`kI`), or the table freed after the last (`kE`, `3022`). -/
 theorem LoopP.Head.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
     (hfree : FreeSpec P.c.rt (P.c.S + walkFrame)) (hP : P.Ok d0) (h : P.Head d0 v G j0 st)
-    (kI : ∀ G j0 x st', P.Item d0 v G j0 x st' → Eventually (Host.step) R st')
+    (kI : ∀ G j0 x st', P.Item d0 v G j0 x st' → Eventually (step1 Host.exe) R st')
     (kE : (lview P.T).fullList.length ≤ v → ∀ bl σ tb st', P.St 3022 bl σ tb [] (P.mem v) st' →
-      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨bl, σ, tb, hS, hsame, hW, h88⟩ := id h.at'
   obtain ⟨it, mctrl, m, hm64, F⟩ := hS.facts hL
   have hsc := h.scan

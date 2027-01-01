@@ -64,7 +64,7 @@ variable [Host] {k : Nat} {c : Call}
 theorem c702_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c724 (P724 c) g' st' (rtRel (RelC c))) ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c731 (P731 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
@@ -145,7 +145,7 @@ theorem c702_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
 the run. -/
 theorem c724_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c724 (P724 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c731 (P731 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r0, wm1, wl1⟩ := w724_ok
@@ -196,7 +196,7 @@ theorem c731_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (htls : TlsGetAddrSpec c.rt c.S c.X.tb) (hplt : PltJmp "__tls_get_addr")
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c731 (P731 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c745 (P745 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r1, rdi1, wl1, wm1⟩ := w731_ok
@@ -261,7 +261,7 @@ theorem c731_step (hp : Placed WitnessProve.code k) (he : Entry c)
 address. -/
 theorem c745_step (he : Entry c) (hp : Placed WitnessProve.code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c745 (P745 c) g st (rtRel (RelC c))) :
-    Eventually (Host.step) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c746 (P746 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   let env := c745.envAt k g st.data

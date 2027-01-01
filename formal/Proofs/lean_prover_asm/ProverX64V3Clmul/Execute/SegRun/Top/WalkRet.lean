@@ -263,7 +263,7 @@ theorem At2.walkRet {code : List Directive} {jt : List (Nat × Nat)} {cuts : Lis
     (hret : AllOf (fun lf ↦ CondsOk ((A.withRet r).envAt k g st.data) lf.conds →
       lf.stop.RetOk ((A.withRet r).envAt k g st.data) k) lv) {R : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds ((A.withRet r).envAt k g st.data) k st' →
-      Eventually (Host.step) R st') lv) : Eventually (Host.step) R st := by
+      Eventually (step1 Host.exe) R st') lv) : Eventually (step1 Host.exe) R st := by
   have hA' := hA.withRet hS r
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = Host.addrOf (k + A.i) := hA'.pc

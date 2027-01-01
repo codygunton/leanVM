@@ -59,7 +59,7 @@ variable [Host]
 /-- **A contract whose run returns or stops in `Stp`.** -/
 def CallTo (Stp : MachineState → Prop) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) :
     Prop :=
-  ∀ m, P m → Eventually (Host.step)
+  ∀ m, P m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ Stp st) ⟨m, entry⟩
 
 /-- `ColSpec` with the stops `Stp`. -/

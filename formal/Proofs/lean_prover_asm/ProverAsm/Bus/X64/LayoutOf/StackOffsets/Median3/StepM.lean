@@ -99,7 +99,7 @@ theorem size_mine [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0)
 theorem md_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : Median3Pre rt S σ sizes xs v c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ c v xs.length) g st (rtRel σ.own)) :
-    Eventually (Host.step) (fun st' =>
+    Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 64 (Out σ S m0) NoH ms (PMs rt σ c v xs.length sizes.length) g' st' (rtRel σ.own)) st := by
   obtain ⟨hdf, hinv, e18, e19, e20, e21⟩ := id hA.p
   obtain ⟨ia, hia, ha⟩ := e19

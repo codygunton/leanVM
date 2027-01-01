@@ -42,14 +42,14 @@ end
 /-- **`sample_vec`'s contract at a call site**, with `N` bytes of stack: it returns as `CallPost`, or
 stops at a failed allocation. -/
 def CallSpec [Host] (rt : Runtime) (N : Nat) : Prop :=
-  ∀ σ sp pf os h m, CallPre rt N σ sp pf os h m → Eventually (Host.step)
+  ∀ σ sp pf os h m, CallPre rt N σ sp pf os h m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ CallPost rt N σ sp pf os h m st.data) ∨ AllocStop st)
     ⟨m, Kraken.label! sampleVecSym⟩
 
 /-- **`sample_vec`'s contract at a call site from the runtime `rt` to `rt'`**, for a `Vec` of `n` challenges: it returns
 as `CallPost`, or stops as `Stp` says. -/
 def CallSpecIn [Host] (Stp : MachineState → Prop) (rt rt' : Runtime) (N n : Nat) : Prop :=
-  ∀ σ sp pf os h m, (reg m .rdx).toNat = n → CallPre rt N σ sp pf os h m → Eventually (Host.step)
+  ∀ σ sp pf os h m, (reg m .rdx).toNat = n → CallPre rt N σ sp pf os h m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ CallPost rt' N σ sp pf os h m st.data) ∨ Stp st)
     ⟨m, Kraken.label! sampleVecSym⟩
 
