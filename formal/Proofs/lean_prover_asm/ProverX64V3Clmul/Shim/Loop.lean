@@ -119,6 +119,7 @@ structure ColAt (r : Run) (i j : Nat) (g : Nat → BitVec 64) : Prop where
 section
 variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input}
   {R : BitVec 64 → Prop} {r : Run}
+variable {O : BitVec 64 → Prop} [Ctx.OutOk c O]
 
 /-- The drop loops' facts across an edge that keeps the ghosts below `40` and from `47`. -/
 theorem LF.mono {st : Bool} {todo todo' : List HeapBlock} {g g' : Nat → BitVec 64}
@@ -242,7 +243,7 @@ six regions are `A`'s. -/
 theorem fresh2_blk (he : EntryBase c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out H A P g s (rtRel c.σ₀.own))
+    (hA : At2 c.k c.m0 frameSize O H A P g s (rtRel c.σ₀.own))
     (hb6 : ∀ r < 6, (B.regions g')[r]? = (A.envAt c.k g s.data).regions[r]?)
     (hborn : ∀ r, 6 ≤ r → r < B.rs.length → r ∈ B.born) {σ : RtState} {todo : List HeapBlock}
     {dh : DataMem} {d : MachineData} (hn : RtNow c σ d.dmem) (ht : TodoOk c σ todo dh d.dmem)
@@ -251,7 +252,7 @@ theorem fresh2_blk (he : EntryBase c x R) {A B : Cut2} (hrs : A.rs.take 6 = base
       (loc r).2 + n ≤ (loc r).1.2 ∧ b = (loc r).1.1 + BitVec.ofNat 64 (loc r).2)
     (hdist : ∀ r r2, 6 ≤ r → 6 ≤ r2 → r < B.rs.length → r2 < B.rs.length → r ≠ r2 →
       (loc r).1 ≠ (loc r2).1)
-    {p : Nat} (hp : 6 ≤ p) : Fresh2 c.m0 d c.Out B g' p := by
+    {p : Nat} (hp : 6 ≤ p) : Fresh2 c.m0 d O B g' p := by
   intro r hr b n hb
   obtain ⟨hn0, hbl, hfit, rfl⟩ := hloc r (by omega) b n hb
   obtain ⟨hlive, hfr, -⟩ := ht.2 _ hbl
@@ -285,7 +286,7 @@ theorem fresh2_blk (he : EntryBase c x R) {A B : Cut2} (hrs : A.rs.take 6 = base
     exact ProverAsm.Runtime.LibcWitness.apart_of_disjoint hnwr h2.2.1 h2.1
       fun i hi j hj ↦ h2.2.2 i (by omega) j hj
   · rcases hfresh i hi with h | h
-    · exact .inl (.inl h)
+    · exact .inl (Ctx.OutOk.own h)
     · exact .inr (Option.isNone_iff_eq_none.mp h)
 
 end
