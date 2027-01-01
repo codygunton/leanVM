@@ -85,12 +85,16 @@ end
 
 variable {a : BuildArgs} {m : MachineData}
 
-/-- **The arguments depend on `argFoot` only.** -/
-theorem at_foot (h : a.AtStart proveBuildLoc m m.dmem) (d : DataMem)
-    (hd : ∀ q, argFoot a m q → d.get? q = m.dmem.get? q) :
-    a.AtStart proveBuildLoc m d := by
+/-- **The arguments but the layout depend on `argRegions` only**: the execution, the program and the steps, not the
+layout's 208 bytes and blocks. -/
+theorem heap_foot (h : a.AtStart proveBuildLoc m m.dmem) (d : DataMem)
+    (hd : ∀ q, InRegions (argRegions a m) q → d.get? q = m.dmem.get? q) :
+    ExecAt d (proveBuildLoc.exec m) a ∧ ProgAt d (proveBuildLoc.program m) a.prog ∧
+      (Mapped d (proveBuildLoc.blocks m) 24 ∧ UsizeAt d (off (proveBuildLoc.blocks m) 16) a.blocks.size ∧
+        a.blocks.size ≤ 2 ^ 57 ∧ (a.LanesHeld → BlocksAt d (proveBuildLoc.blocks m) a.blocksBuf a.blocks)) ∧
+      (a.LanesHeld → UsizeAt d (proveBuildLoc.blocks m) a.blocksCap) := by
   have reg : ∀ {r : BitVec 64 × Nat}, r ∈ argRegions a m → Agree m.dmem d r.1 r.2 := fun hr ↦
-    Agree.of hd fun _ hi ↦ .inl ⟨_, hr, inRange_offset hi⟩
+    Agree.of hd fun _ hi ↦ ⟨_, hr, inRange_offset hi⟩
   have ex : Agree m.dmem d (proveBuildLoc.exec m) 296 :=
     reg (r := (proveBuildLoc.exec m, 296)) (by simp [argRegions, buildReads])
   have bl : Agree m.dmem d (proveBuildLoc.blocks m) 24 :=
@@ -99,7 +103,7 @@ theorem at_foot (h : a.AtStart proveBuildLoc m m.dmem) (d : DataMem)
     reg (r := (proveBuildLoc.program m, 24)) (by simp [argRegions, buildReads])
   have tk : ∀ {r : BitVec 64 × Nat}, r ∈ a.taken → Agree m.dmem d r.1 r.2 := fun hr ↦
     reg (List.mem_append_right _ (List.mem_append_left _ hr))
-  obtain ⟨⟨e1, e2, e3, e4, e5, e6, e7, e8⟩, ⟨p, p1, p2⟩, ⟨b0, b1, b2, b3⟩, c, l⟩ := h
+  obtain ⟨⟨e1, e2, e3, e4, e5, e6, e7, e8⟩, ⟨p, p1, p2⟩, ⟨b0, b1, b2, b3⟩, c, -⟩ := h
   refine ⟨⟨cellsAt_agree e1 (fun i hi ↦ ex i (by omega)) (fun i hi ↦ ?_) (fun p hp ↦ ?_),
       Agree.usizeAt e2 fun i hi ↦ ex i (by omega), Agree.usizeAt e3 (ex.sub (by decide)),
       Agree.usizeAt e4 (ex.sub (by decide)), Agree.usizeAt e5 (ex.sub (by decide)), (e6.congr fun q hq ↦ ?_).1,
@@ -107,7 +111,7 @@ theorem at_foot (h : a.AtStart proveBuildLoc m m.dmem) (d : DataMem)
     ⟨p, vecAt_agree p1 pr, fun i hi ↦ opAt_agree (p2 i hi) ?_⟩,
     ⟨fun i hi ↦ by rw [bl i hi]; exact b0 i hi, Agree.usizeAt b1 (bl.sub (by decide)), b2, fun hL ↦
       ⟨vecAt_agree (b3 hL).1 bl, fun x hx s hs ↦ Agree.wordAt ((b3 hL).2 x hx s hs) ?_⟩⟩,
-    fun hL ↦ Agree.usizeAt (c hL) fun i hi ↦ bl i (by omega), layoutAt_move l (fun i hi ↦ ?_) fun q hq ↦ ?_⟩
+    fun hL ↦ Agree.usizeAt (c hL) fun i hi ↦ bl i (by omega)⟩
   · have hc := vecAt_cap e1.2.2.1 e2
     refine tk (r := (a.pagesBuf, 8 * a.pagesCap)) ?_ i (by dsimp only; omega)
     unfold BuildArgs.taken
@@ -120,7 +124,7 @@ theorem at_foot (h : a.AtStart proveBuildLoc m m.dmem) (d : DataMem)
   · rcases hq with hq | ⟨r, hr, hq⟩
     · obtain ⟨i, hi, rfl⟩ := range_offset hq
       exact ex.sub (o := 56) (k := 224) (by decide) i hi
-    · exact hd q (.inl ⟨r, List.mem_append_right _ (List.mem_append_right _ hr), hq⟩)
+    · exact hd q ⟨r, List.mem_append_right _ (List.mem_append_right _ hr), hq⟩
   · obtain ⟨_, -, q1, q2, -⟩ := p1
     have hb := reg (r := (BitVec.ofNat 64 (wordOf m.dmem (off (proveBuildLoc.program m) 8) 8),
       48 * wordOf m.dmem (off (proveBuildLoc.program m) 16) 8)) (by simp [argRegions, buildReads])
@@ -133,11 +137,18 @@ theorem at_foot (h : a.AtStart proveBuildLoc m m.dmem) (d : DataMem)
       rw [ite_eq_right (by omega : ¬ a.blocksCap = 0)]
       simp
     exact hb.sub (by omega)
-  · exact hd _ (.inr (.inl (inRange_offset hi)))
-  · exact hd q (.inr (.inr hq))
+
+/-- **The arguments depend on `argFoot` only.** -/
+theorem at_foot (h : a.AtStart proveBuildLoc m m.dmem) (d : DataMem)
+    (hd : ∀ q, argFoot a m q → d.get? q = m.dmem.get? q) :
+    a.AtStart proveBuildLoc m d :=
+  let ⟨e, p, b, c⟩ := heap_foot h d fun q hq ↦ hd q (.inl hq)
+  ⟨e, p, b, c, layoutAt_move h.2.2.2.2 (fun _ hi ↦ hd _ (.inr (.inl (inRange_offset hi)))) fun q hq ↦
+    hd q (.inr (.inr hq))⟩
 
 end
 
+#guard_axioms heap_foot
 #guard_axioms at_foot
 
 end ProverAsm.Contract.Prove.EntryImage
