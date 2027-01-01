@@ -14,16 +14,21 @@ The rest of `d₀` is whatever the idle pool and the library left, and the facts
 
 - `rtAt`, `live`, `threads`, `own`, `kept`, `hole`: the runtime's state `σ'` at `d₀` (LibraryView; the ruling of
   1 Jan: one clause of `LibModel`, `RtViews`, drafted in `drafts/live/RTVIEWS-DRAFT.md`, not yet in Design);
+- `rseq`: thread 0's `rseq` area (`Rseq` at `L.tp 0`, which the kernel writes at any moment) is the runtime's or
+  unmapped at `o` (LibraryView: Design's `LibCalls.own` holds each thread's `rseq` area);
 - `idle`: each byte an idle pool touches, or static it writes, is one it may write late (`LateFree`), the runtime's,
   or the generation or `Pool::entry` (the layout; the ruling of 1 Jan: an obligation of the end theorem on `L`,
   proved with `L` fixed by the setup's real layout);
 - `woken`, `ids`: the workers' array changed only as `Woken` allows and each started worker holds its number
   (`Start.once_mem`);
-- `cover`: every byte of `o`'s memory that is mapped, not the runtime's and neither an idle byte nor a static is
-  thread 0's (`Mine L H`; layout: thread 0's stack, thread-locals, `errno`, the image and its blocks are all that is
-  left, the rseq area and the other threads' bytes being idle or the runtime's);
+- `cover`: every byte of `o`'s memory that is mapped, not the runtime's, neither an idle byte nor a static, and not
+  in thread 0's `rseq` area is thread 0's (`Mine L H`, which leaves the `rseq` area out by its definition; layout:
+  thread 0's stack, thread-locals, `errno`, the image and its blocks are all that is left, the other threads' bytes
+  being idle or the runtime's);
 - `keep`: the bytes the site's opening keeps (`OpenKeep`) and the word above its return address are thread 0's or
-  the generation;
+  the generation. It has no `rseq` gap: no instruction of the program reads the `rseq` area, so no site keeps a byte
+  of it, and `Mine`'s exemption is what `keep` needs. Nor have `gen` and `entry`: both words lie in the `Pool`, a
+  heap block, off every thread's `rseq` area;
 - `gen`, `entry`: the generation and `Pool::entry` are as at `o` (thread 0 is their only writer between two
   dispatches: a worker reads the generation, and a closed entry word is only read).
 -/
@@ -44,11 +49,13 @@ structure IdleView [Host] (rt : Runtime) (S T : Nat) (wp : BitVec 64) (tbs : Nat
   own : ∀ q, σ'.own q → σ.own q ∨ (o.data.dmem.get? q).isNone
   kept : KeptOff σ.own o.data.dmem d₀
   hole : ∀ q, InHole q → (o.data.dmem.get? q).isNone → (d₀.get? q).isNone
+  rseq : ∀ q, Rseq (L.tp 0) q → σ.own q ∨ (o.data.dmem.get? q).isNone
   idle : ∀ q, IdleBytes L q ∨ L.statics q →
     LateFree σ wp T tbs q ∨ σ.own q ∨ InRange (reg m .rdi) 8 q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q
   woken : Woken T wp σ.thr o.data.dmem d₀
   ids : WorkerIdsSet T wp tbs o.data.dmem → WorkerIdsSet T wp tbs d₀
-  cover : ∀ q, ¬ (IdleBytes L q ∨ L.statics q ∨ σ.own q ∨ (o.data.dmem.get? q).isNone) → X64.Mine L H q
+  cover : ∀ q, ¬ (IdleBytes L q ∨ L.statics q ∨ σ.own q ∨ (o.data.dmem.get? q).isNone) → ¬ Rseq (L.tp 0) q →
+    X64.Mine L H q
   keep : ∀ q, OpenKeep S slot priv m q ∨ InRange (rspOf m + 8#64) 8 q → X64.Mine L H q ∨ InRange (reg m .rdi) 8 q
   gen : ∀ q, InRange (reg m .rdi) 8 q → d₀.get? q = o.data.dmem.get? q
   entry : ∀ q, InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q → d₀.get? q = o.data.dmem.get? q
@@ -76,7 +83,8 @@ theorem repl_next_opening [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVe
         { m with dmem := lateView S T wp priv o m d₀ } slot priv out J I stop := by
   have hsame : SameOutside o.data.dmem d₀ fun q ↦
       IdleBytes L q ∨ L.statics q ∨ σ.own q ∨ (o.data.dmem.get? q).isNone :=
-    fun q hq ↦ hag q (V.cover q hq)
+    fun q hq ↦ hag q (V.cover q hq fun hr ↦ hq ((V.rseq q hr).elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦
+      .inr (.inr (.inr h))))
   have hK : ∀ q, OpenKeep S slot priv m q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q ∨
       InRange (rspOf m + 8#64) 8 q → d₀.get? q = o.data.dmem.get? q := by
     rintro q (hq | hq | hq)
