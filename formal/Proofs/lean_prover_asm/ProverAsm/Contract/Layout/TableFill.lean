@@ -89,7 +89,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   align : (rspOf c.m0).toNat % 16 = 8
   rtPre : RtPre c.rt c.S c.σ c.m0
   ready : PoolAtStart c.cold c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem
-  shared : SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc [] c.m0
+  shared : SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc [] c.m0 []
   scr : ∀ q, InRegions (c.sc.regions c.T) q → ¬ scratchRet c.m0 c.S q
   panicNw : NoWrap (addrOf globalPanicCountLabel) 8
   -- `IN_TASK`

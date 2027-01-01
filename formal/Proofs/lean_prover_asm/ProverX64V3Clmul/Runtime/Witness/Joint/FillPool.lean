@@ -85,8 +85,8 @@ theorem rtPre_move {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData} (h 
   obtain ⟨b1, b2, b3⟩ := RtAt.of_keep (d' := d') ⟨h1, h2, h4⟩ hk ho hg
   exact ⟨⟨a1, a2, fun i hi ↦ hk _ (a3 i hi)⟩, b1, b2, h3, b3, h5⟩
 
-theorem shared_move {σ : RtState} {S T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {rs : List (BitVec 64 × Nat)} {m : MachineData} (hT : T = 1) (h : SharedApart σ S p wp T cell sc rs m) :
-    SharedApart σ S p wp T cell sc rs { m with dmem := d' } := by
+theorem shared_move {σ : RtState} {S T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {rs ro : List (BitVec 64 × Nat)} {m : MachineData} (hT : T = 1) (h : SharedApart σ S p wp T cell sc rs m ro) :
+    SharedApart σ S p wp T cell sc rs { m with dmem := d' } ro := by
   have h1 : ¬ 2 ≤ T := by omega
   obtain ⟨-, a1, a2, a3, -, -⟩ := h
   exact ⟨fun _ hq ↦ absurd hq.1 h1, a1, a2, fun q hq ↦ a3 q (disp_one hT hq), fun h ↦ absurd h h1, fun h ↦ absurd h h1⟩
