@@ -774,7 +774,7 @@ theorem entry_stepR (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S)
 return after it. -/
 theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
     (hS : Sp + 16 ≤ S) (hpre : RtPre rt S σ0 m0) (hpos : 0 < (reg m0 .rdi).toNat)
-    (hdf : m0.df = false) {j : Nat}
+    (hdf : CallRule m0) {j : Nat}
     (hj : (reg m0 .rsi).toNat = 2 ^ j) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ :=
   (entry_stepR hp hmal hpm hS hpre hpos hdf hj).mono fun _ h ↦ h.1
