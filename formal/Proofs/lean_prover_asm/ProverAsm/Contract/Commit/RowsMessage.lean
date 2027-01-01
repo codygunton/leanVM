@@ -216,9 +216,10 @@ structure WithMessagePre [Kraken.Labels] (StpS : MachineState → Prop) (Bad : B
   inputs : ∀ q, InRegions (a.regions (reg m .rsi) ev tb ++ tableRegions runLayersTables ++ withMessageRo a) q → ¬ JobByte J H m.dmem q ∧ ¬ j.Fresh q
   cells : ∀ i < T, ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q → ¬ JobByte J H m.dmem q ∧ ¬ j.Fresh q
   got : ∀ l ∈ runtimeSyms, ∀ q, InRange (gotAddr l) 8 q → ¬ j.Fresh q
-  jobGot : ∀ q, J q → GotApart q 1 ∧ ¬ σ.own q
+  jobGot : ∀ q, J q → GotApart q 1 ∧ ¬ σ.own q ∧ ∀ i < T, ¬ InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q
   fresh : ∀ q, RtMem σ T sc.lines m.dmem q → j.Fresh q
   same : ∀ d d', j.Same d d' → ∀ q, ¬ J q → ¬ j.Fresh q → ¬ (∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) → d.get? q = d'.get? q
+  trans : ∀ d d' d'', j.Same d d' → j.Same d' d'' → j.Same d d''
   heap : HeapReads J H ∧ HeapPre S σ T sc.tbs sc.off sc.lines H m
   admissible : SinkAdmissibleOnceTo StpS Bad (dispatchRo T) exe rt Ss T a.enc j J H
 
