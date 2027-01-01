@@ -116,7 +116,6 @@ structure CallKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
   mem : SameOutside m0.dmem m.dmem fun p ↦ DispatchMem S σ pool wp T sc m0 p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRegions ((ps, proverStateBytes) :: blocks) p
   old : ∀ b ∈ own, b ∈ σ.live → b ∈ blocks ∨ b ∈ sc.blocks T
   offLines : ∀ b ∈ own, b ∉ ({ sc with lines := lines' } : Scratches).blocks T
-  hole : HoleKept m0 m
   own : OwnOk S m0 σ' own
 
 /-- `CallKept` for the recursive prover's call `a`, in its body. -/
