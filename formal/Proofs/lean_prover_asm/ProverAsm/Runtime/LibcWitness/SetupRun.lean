@@ -386,14 +386,13 @@ theorem step_state {e : Executable} {st : MachineState} {Q : MachineState → Pr
 
 /-- A run that must reach `Q` reaches a state of it, if it starts with the thread's base. -/
 theorem reached {e : Executable} {st : MachineState} {Q : MachineState → Prop} (hb : st.data.fsBase = Host.tp) (h : Eventually (step1 e) Q st) : ∃ st', Q st' := by
-  obtain h := eventually_of_step1At h hb
-  clear hb
-  suffices h : ∃ st', Q st' ∧ st'.data.fsBase = Host.tp from h.imp fun _ h ↦ h.1
-  induction h with
-  | done s hs => exact ⟨s, hs⟩
-  | step s Q' hs _ ih =>
-    obtain ⟨s', hs'⟩ := step_state hs
-    exact ih s' hs'
+  have key : ∀ {s P}, Eventually (_root_.step1 e) P s → ∃ s', P s' := fun h ↦ by
+    induction h with
+    | done s hs => exact ⟨s, hs⟩
+    | step s Q' hs _ ih =>
+      obtain ⟨s', hs'⟩ := step_state hs
+      exact ih s' hs'
+  exact (key (eventually_of_step1At h hb)).imp fun _ h ↦ h.1
 
 /-- **The contract's post for two threads holds of a real end**: some memory `m'` that the setup leaves from `mS` meets it, with `COUNTER`
 at `2`. -/

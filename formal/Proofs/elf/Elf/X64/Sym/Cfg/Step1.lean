@@ -41,6 +41,7 @@ class StepRel (exe : outParam Executable) (R : MachineState → (MachineState �
 instance (exe : Executable) : StepRel exe (_root_.step1 exe) := ⟨id, fun h hi ↦ all_mono hi h⟩
 instance (tp : UInt64) (exe : Executable) : StepRel exe (step1At tp exe) := ⟨fun h _ ↦ h, fun h hi ht ↦ all_mono hi (h ht)⟩
 
+omit [Host] in
 /-- A step's postcondition weakens. -/
 theorem step1_mono {R : MachineState → (MachineState → Prop) → Prop} {exe : Executable} [StepRel exe R] {s : MachineState} {p q : MachineState → Prop} (hs : R s p)
     (h : ∀ s, p s → q s) : R s q :=

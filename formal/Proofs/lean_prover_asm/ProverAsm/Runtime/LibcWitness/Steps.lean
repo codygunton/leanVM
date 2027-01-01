@@ -198,10 +198,10 @@ variable [Host] {Rd Wr : BitVec 64 → Prop} {post : MachineState → Prop} {s :
 
 /-- `lea e, r`. -/
 theorem lea_step {r : Reg64} {e : AddrExpr} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 (.lea (.low r .W64) e))))
-    {v : BitVec 64} (hv : ∀ p, (@AddrExpr.interp _ ⟨.W64⟩ e s.regs p).zeroExtend 64 = v)
+    {v : BitVec 64} (hv : ∀ p, operandAddr .W64 { e with seg := none } s.regs s.fsBase p = v)
     (h : post ⟨{ s with regs := s.regs.set64 r v }, Host.addrOf (k + 1)⟩) : step1In Host.exe Rd Wr ⟨s, Host.addrOf k⟩ post := by
   refine step1In_at hd ?_
-  have hv' := hv ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
+  have hv' : (@AddrExpr.interp _ ⟨.W64⟩ e s.regs ⟨Host.addrOf k, Host.addrOf (k + 1)⟩).zeroExtend 64 = v := hv _
   simp only [Instr.interp, Kraken.X64.Operation.interp, AllIn]
   exact hv' ▸ h
 
