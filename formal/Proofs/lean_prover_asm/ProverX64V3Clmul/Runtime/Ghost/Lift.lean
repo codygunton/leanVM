@@ -245,7 +245,7 @@ theorem ghost_free {S' : Nat} (hb : rt.budget ≤ S') (σ : RtState) (n : Nat) :
 theorem ghost_start {st : MachineState} (hb : ∀ q, GBase S R W X m q → (st.data.dmem.get? q).isSome) (hh : ∀ q, GBase S R W X m q → ¬ InHole q)
     (hgot : ∀ l ∈ runtimeSyms, WordAt st.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8)
     (hgp : runtimeSyms.Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8)
-    (hH : ∀ b ∈ H, Mapped st.data.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
+    (hH : ∀ b ∈ H, Mapped st.data.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
     (hHp : H.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hHo : ∀ q, InWords H q → ¬ InHole q ∧ ¬ GBase S R W X m q) (hHg : ∀ b ∈ H, GotApart b.1 b.2) :
     ∃ (g : DataMem) (σ : RtState), Sim S tb R W X m ⟨{ st.data with dmem := g }, st.pc⟩ st ([] ++ H) ∧ RtAt (ghostRt rt S tb R W X m) σ g ∧ σ.live = H ∧
       ∀ q, GBase S R W X m q ∨ InWords H q → g.get? q = st.data.dmem.get? q := by
