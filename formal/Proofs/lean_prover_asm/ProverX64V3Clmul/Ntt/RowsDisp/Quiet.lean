@@ -15,8 +15,7 @@ and may load words of its frame (`PubSite.slots`), which nobody writes. `PubSite
 `QuietWait`, from the check of the code (`PubSite.Ok.wait`); `PubSite.Ok.at_out` the registers at `out`.
 
 `DrainEntry.dispatchAt`: with the wait and the claims' stops, the site meets `DispatchAt`: all that the pool's contract
-asks beside the job's own code. The claims may reach any stop entry (`stopsOk_atStop`): the scratch's allocation can
-fail, and the site raises a claim's panic again.
+asks beside the job's own code. The claims have the stops `Stp`, with `StopsOk`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.RowsDisp
@@ -24,7 +23,7 @@ namespace ProverX64V3Clmul.Ntt.RowsDisp
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
-open ProverX64V3Clmul.Ntt.Transform (stopsOk_atStop po_add po_in po_off)
+open ProverX64V3Clmul.Ntt.Transform (po_add po_in po_off)
 
 set_option Elab.async false
 
@@ -128,14 +127,14 @@ theorem slots_since {m md : MachineData} {S S' : Nat} {job : Job} {stk : Nat →
     · exact hpb (.inl (.inr (.inr (.inr (.inl h)))))
 
 /-- **What the site shows of its call of `drain`**: every premise of the pool's contract but the job's `Safe`, for
-claims of `S` bytes of stack that may reach any stop entry. -/
+claims of `S` bytes of stack with the stops `Stp`. -/
 theorem DrainEntry.dispatchAt {m0 m : MachineData} {o : MachineState} {S : Nat}
     (E : DrainEntry X c k S ls σ m0 o m) (hk : NativeRustcX64.Placed code k) (hX : X.Ok)
     (hp : Pre X c) (hS : S + drainFrame + 608 ≤ c.S)
-    (h : PoolSite X c ls σ m0) :
+    (h : PoolSite X c ls σ m0) {Stp : MachineState → Prop} (hStp : StopsOk Stp) :
     DispatchAt c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls c.wp o m (X.waitCtx c.pool m).Slot
       (fun _ => False) (Host.addrOf (k + X.ret + X.out)) (c.poJ X k S σ.thr o.data)
-      (Quiet.Inv (X.waitCtx c.pool m) (k + X.ret) X.waitTable) AtStop := by
+      (Quiet.Inv (X.waitCtx c.pool m) (k + X.ret) X.waitTable) Stp := by
   have hB : c.fbase.toNat + 616 ≤ 2 ^ 64 := hp.fr_nw
   have hsp : (X.waitCtx c.pool m).sp = c.fbase + 8#64 := by
     show rspOf m + 8#64 = _
@@ -197,7 +196,7 @@ theorem DrainEntry.dispatchAt {m0 m : MachineData} {o : MachineState} {S : Nat}
     quiet := by
       rw [E.rdi]
       exact hq
-    stops := stopsOk_atStop
+    stops := hStp
     slots := fun _ _ => slots_since h.two hp.entry (E.mem.since h hX hp) hSO fun q hq => hKm q (hKS q hq).1
     pool := fun _ _ => barFix_of_since (sc := c.sc) h.two hp.entry (E.mem.since h hX hp) hSO }
 

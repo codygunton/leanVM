@@ -3,19 +3,21 @@ module
 public import ProverAsm.Commit.X64.Keep.StackBudget
 public import ProverAsm.Commit.X64.TrustedFields
 public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Ntt.Transform.WholeParts
+public import ProverX64V3Clmul.Runtime.AllocAbort
 import ProverAsm.Heavy
 
 /-!
 # The commitment's fields with the runtime's contracts of the end statements
 
-Four fields of the trusted `Commit.X64.Theorems` publish jobs: `transform`, `rows`, `commit` and `ood`. A claim of such
+Four of the commitment's contracts publish jobs: `transform` (`TransformSpecOnceTo` at `AllocAbort`, whose precondition is
+the proof side's) and the trusted `RowsSpec`, `CommitSpec` and `OodSpec`. A claim of such
 a job calls the C library, so it needs more stack than the library's `S0`. `Contracts rt S0` has `drain`'s contract for
 claims of `S0` bytes only. `RuntimeContracts rt S0 Sw` has it for each stack from `S0` to the workers' `Sw`, and
 `RuntimeOk S0 Sw`, a premise of the end statements, gives it.
 
-- `TheoremsSw`: the record with `RuntimeContracts` in these four fields, and with the workers' stack `workers` in its
-  frames. It is the text that `Theorems` is to have. This module changes nothing that is trusted.
-- `TheoremsSw.of_old`: the old record gives the new one.
+- `TheoremsSw`: the record of the commitment's contracts, with `RuntimeContracts` in these four fields, and with the
+  workers' stack `workers` in its frames. This module changes nothing that is trusted.
 - `TheoremsSw.of_runtime`: what a caller gets from it at the entry of an end statement (`RuntimeOk`).
 - `claim_drains`: `drain`'s contract at the stack of each claim of `transform`, `replicate` and `mle_eval_par`.
 - `dispatch_room`: the caller's stack has the claims' stack below each dispatch.
@@ -46,15 +48,16 @@ structure FramesSw extends Frames where
   /-- The stack that a worker gives a claim. -/
   workers : Nat
 
-/-- **The record with `RuntimeContracts` in the fields that dispatch.** `twiddle`, `standard` and `runLayers` are as in
-`Theorems`. -/
+/-- **The commitment's contracts, with `RuntimeContracts` in the fields that dispatch.** `transform`'s contract is
+`TransformSpecOnceTo` with the stops `AllocAbort` for it and for the sink, the claims' stacks in the hole (`InHole`). -/
 structure TheoremsSw (placed : ∀ [Host], Prop) (F : FramesSw) (commitAt oodAt : ∀ [Host], Int64 × Int64)
     (commitLoc : CommitLoc) (oodLoc : OodLoc) : Prop where
   twiddle : ∀ [Host], placed → TwiddleSpec
   standard : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → StandardSpec rt F.standard
   runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → RunLayersSpec rt F.runLayers
   transform : ∀ [Host] rt tb cell, placed → RuntimeContracts rt F.rt F.workers tb cell F.scratchOff →
-    TransformSpec rt F.transform F.sink cell tb F.scratchOff
+    ProverX64V3Clmul.Ntt.Transform.TransformSpecOnceTo ProverX64V3Clmul.Runtime.AllocAbort
+      ProverX64V3Clmul.Runtime.AllocAbort InHole rt F.transform F.sink cell tb F.scratchOff
   rows : ∀ [Host] rt tb cell, placed → RuntimeContracts rt F.rt F.workers tb cell F.scratchOff →
     RowsSpec rt F.rows cell tb F.scratchOff
   commit : ∀ [Host] rt tb cell, placed → RuntimeContracts rt F.rt F.workers tb cell F.scratchOff →
@@ -84,17 +87,6 @@ section
 variable {placed : ∀ [Host], Prop} {F : FramesSw} {commitAt oodAt : ∀ [Host], Int64 × Int64} {commitLoc : CommitLoc}
   {oodLoc : OodLoc}
 
-/-- **The old record gives the new one**: `RuntimeContracts` has `Contracts` as its first part. -/
-theorem TheoremsSw.of_old (h : Theorems placed F.toFrames commitAt oodAt commitLoc oodLoc) :
-    TheoremsSw placed F commitAt oodAt commitLoc oodLoc where
-  twiddle := h.twiddle
-  standard := h.standard
-  runLayers := h.runLayers
-  transform rt tb cell hp hc := h.transform rt tb cell hp hc.1
-  rows rt tb cell hp hc := h.rows rt tb cell hp hc.1
-  commit rt tb cell hp hc := h.commit rt tb cell hp hc.1
-  ood rt tb cell hp hc := h.ood rt tb cell hp hc.1
-
 /-- **What a caller gets at the entry of an end statement**, from `RuntimeOk` at the record's two stacks: the runtime
 with
 its precondition, and, if its `SCRATCH` is at the record's offset, the contracts of the four fields. `RuntimeOk` does
@@ -102,7 +94,8 @@ not say that the offset is the record's. -/
 theorem TheoremsSw.of_runtime [Host] (h : TheoremsSw placed F commitAt oodAt commitLoc oodLoc) (hp : placed)
     {m : MachineData} {own : BitVec 64 → Prop} (hR : ProverAsm.Statement.RuntimeOk F.rt F.workers m own) :
     ∃ (rt : Runtime) (σ : RtState) (tb cell : BitVec 64) (off : Nat), RtPre rt F.rt σ m ∧ own = σ.own ∧
-      (off = F.scratchOff → TransformSpec rt F.transform F.sink cell tb off ∧ RowsSpec rt F.rows cell tb off ∧
+      (off = F.scratchOff → ProverX64V3Clmul.Ntt.Transform.TransformSpecOnceTo ProverX64V3Clmul.Runtime.AllocAbort
+          ProverX64V3Clmul.Runtime.AllocAbort InHole rt F.transform F.sink cell tb off ∧ RowsSpec rt F.rows cell tb off ∧
         CommitSpec rt F.commit cell tb off commitAt.1 commitAt.2 commitLoc ∧
           OodSpec rt F.ood cell tb off oodAt.1 oodAt.2 oodLoc) := by
   obtain ⟨rt, σ, tb, cell, off, hc, hpre, hown⟩ := hR
@@ -171,7 +164,6 @@ theorem ood_new [Host] (hP : CodePlaced commitCode) {k : Nat}
 
 end
 
-#guard_axioms TheoremsSw.of_old
 #guard_axioms TheoremsSw.of_runtime
 #guard_axioms claim_drains
 #guard_axioms dispatch_room

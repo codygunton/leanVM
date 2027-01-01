@@ -10,7 +10,7 @@ import ProverX64V3Clmul.Field.Inv
 import ProverAsm.Heavy
 
 /-!
-# The field `commit` of the trusted `Commit.X64.Theorems`, with the premises that it misses
+# The trusted `CommitSpec`, with the premises that it misses
 
 `commit_field` holds for the placed code (`CodePlaced commitCode`) and `RuntimeContracts`, which has `drain`'s contract
 at each stack up to the workers' `Sw` and `Once::call`'s. The trusted `Contracts` has `drain`'s contract at `S0` only.
@@ -111,6 +111,30 @@ allocation fails,
 where `F` lets it, or if the start's sizes are not `Sized`: `log_n < 16`, or a window of `2^63` bytes or more
 (`KeepStop`). So with `F` false and `Sized`, the call is reached. The premises on the runtime are contracts of the C
 library. `drain` and the pool's initializers are not among them. -/
+theorem commit_to_transformAtTo {StpS : MachineState → Prop} (hsink : ∀ kf,
+      NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf → ∀ st, ClaimNull (Once.boxCalls kf) st → StpS st)
+    (hP : CodePlaced commitCode) {k : Nat}
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {R : Nat → Runtime} {F : Prop}
+      {a : Nat}
+    (hR : Rooms R F S0) (hw : Weaker (R a) rt) (hb : rt.budget ≤ S0) (hmc : MemcpySpec rt S0) (hms : MemsetSpec rt S0)
+    (hcal : CallocSpec rt S0) (hfree : ∀ a, FreeSpec (R a) S0) {S : Nat} (hS : commitStack S0 ≤ S) {σ0 : RtState}
+    {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m : MachineData}
+    (h : CommitPre (R (commitRoom m + a)) S σ0 T pool wp cell sc proveCommitLoc msg m)
+    (ho : KeepTls S σ0 T pool wp cell sc msg m) (hI : ImageSource S σ0 T cell sc m) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Kraken.label! transformLabel ∧
+      retOf s.data = Host.addrOf (k + 3568) ∧
+        TransformCallTo StpS rt (transformStack S0) (sinkStack S0) 4 σ0 T pool wp cell sc msg m s.data ∧
+          ∃ σ, (R a).Inv σ s.data.dmem) ∨ KeepStop F m s)
+      ⟨m, Host.addrOf (k + 3267)⟩ := by
+  obtain ⟨hs, -, -, he⟩ := commit_fits hb (Nat.le_refl _) hS
+  have hr1 := he.runtime
+  obtain ⟨_, hkf⟩ := (Absorb.AbsorbCode.of_placed (hP.mono (List.subset_append_left _ _))).onceClosure
+  have hc := keepCallees_placed hP hR hb a (MemcpySpec.weak hw hmc) (MemsetSpec.weak hw hms) hfree hS (h.weak ((hR.weak (Nat.le_add_left _ _)).trans hw))
+  exact transform_premises_at_commit hp hw hc he.transform (by decide) (by decide) h ho
+    ((keepOpen_named hkf (hP.mono (List.subset_append_left _ _)) hcal hms hmc hb hs.absorb ((h.weak hc.weaker).weak hw)
+      (by omega) hI).imp_right fun h => h.mono (hsink _ hkf))
+
+/-- `commit_to_transformAtTo` with each stop entry as a stop of the sink. -/
 theorem commit_to_transformAt (hP : CodePlaced commitCode) {k : Nat}
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {R : Nat → Runtime} {F : Prop}
       {a : Nat}
@@ -123,13 +147,8 @@ theorem commit_to_transformAt (hP : CodePlaced commitCode) {k : Nat}
       retOf s.data = Host.addrOf (k + 3568) ∧
         TransformCall rt (transformStack S0) (sinkStack S0) 4 σ0 T pool wp cell sc msg m s.data ∧
           ∃ σ, (R a).Inv σ s.data.dmem) ∨ KeepStop F m s)
-      ⟨m, Host.addrOf (k + 3267)⟩ := by
-  obtain ⟨hs, -, -, he⟩ := commit_fits hb (Nat.le_refl _) hS
-  have hr1 := he.runtime
-  have hc := keepCallees_placed hP hR hb a (MemcpySpec.weak hw hmc) (MemsetSpec.weak hw hms) hfree hS (h.weak ((hR.weak (Nat.le_add_left _ _)).trans hw))
-  exact transform_premises_at_commit hp hw hc he.transform (by decide) (by decide) h ho
-    (keepOpen_image (hP.mono (List.subset_append_left _ _)) hcal hms hmc hb hs.absorb ((h.weak hc.weaker).weak hw)
-      (by omega) hI)
+      ⟨m, Host.addrOf (k + 3267)⟩ :=
+  commit_to_transformAtTo (fun _ _ _ h => (h.alloc Once.boxCalls_exits).atStop) hP hp hR hw hb hmc hms hcal hfree hS h ho hI
 
 /-- **The commitment's run to its first call of `transform`** at one runtime, whose allocations can always fail
 (`commit_to_transformAt`): `transform`'s entry with `TransformCall`, or a stop. -/
@@ -162,6 +181,7 @@ end
 
 end
 
+#guard_axioms commit_to_transformAtTo
 #guard_axioms commit_to_transformAt
 #guard_axioms commit_to_transform
 #guard_axioms commit_field

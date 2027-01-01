@@ -52,6 +52,7 @@ structure RbJob [Host] (X : PubSite) (c : Call) (x : RbArgs) (kb ka kf kr kl N0 
   tls : TlsIndexAt c.m0.dmem (addrOf scratchTlsIndexLabel)
   dtp : ScratchDtpoff c.sc.off
   cxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0
+  small : x.need < 2 ^ 55
 
 end
 
@@ -67,7 +68,8 @@ theorem DrainEntry.rbAt (E : DrainEntry X c k S ls σ m0 o m) (h : PoolSite X c 
     (hb : ∀ q, c.Reads X x.Out q → m0.dmem.get? q = c.m0.dmem.get? q) (hrt : c.rt.budget + 448 ≤ S)
     (hN0 : c.rt.budget + N0 + 368 ≤ S) (hF : 504 ≤ S) {slot : BitVec 64 → Prop} (hsl : ∀ q,
     slot q → scratchRet c.m0 c.S q)
-    {stk : Nat → BitVec 64} {mem : DataMem} {D : Disp} (hD : D = c.disp X S σ ls m slot stk mem) (EA : EntryAt D)
+    {stk : Nat → BitVec 64} {mem : DataMem} {D : Disp} (hD : D = c.disp X S σ ls m slot stk mem
+      (ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf))) (EA : EntryAt D)
     (hB : BarFix D) (P : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) : RbAt D x kb ka kf kr kl N0 := by
   have use := fun q hq => E.bytes (q := q) h hX hp hS hO hr hD EA P hq
   have same : ∀ q, InRegions x.rs q → D.mem.get? q = c.m0.dmem.get? q := fun q hq =>
@@ -115,20 +117,23 @@ theorem DrainEntry.rbAt (E : DrainEntry X c k S ls σ m0 o m) (h : PoolSite X c 
     cells := by rw [hD]; exact E.cells
     tls := tlsIndex_agree J.tls fun q hq => same q ⟨_, hidx, hq⟩
     dtp := by rw [hD]; exact J.dtp
-    cxa := J.cxa }
+    cxa := J.cxa
+    small := J.small }
 
 /-- **The closure's site at its entry**, for the claim of all tasks in this thread. -/
 theorem RbJob.lone (J : RbJob X c x kb ka kf kr kl N0) (L : c.Rec x.Out σ ls e.dmem) (hp : Pre X c) (hO : OutOk c x.Out)
     (hr : OutRo c X x.Out) (hS : S + 1368 ≤ c.S) (hsp : rspOf e = c.fbase)
     (hb : ∀ q, c.Reads X x.Out q → e.dmem.get? q = c.m0.dmem.get? q) (hrt : c.rt.budget + 448 ≤ S)
     (hN0 : c.rt.budget + N0 + 368 ≤ S) (hF : 504 ≤ S) :
-    RbAt (loneDisp c.rt S c.sc.tbs c.sc.off (X.job c) c.cell σ ls e) x kb ka kf kr kl N0 := by
+    RbAt (loneDisp c.rt S c.sc.tbs c.sc.off (X.job c) c.cell σ ls e
+      (ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf))) x kb ka kf kr kl N0 := by
   have R0 := L.toCore.loneRoom hp hS hsp
   have hstk : ∀ q, ¬ scratchRet c.m0 c.S q → ¬ LoneStk S e q := fun q hq hx => hq (hp.lone_stk hS hsp hx)
   have same : ∀ q, InRegions x.rs q → e.dmem.get? q = c.m0.dmem.get? q := fun q hq => hb q (J.reads q hq)
   have hidx : (addrOf scratchTlsIndexLabel, 16) ∈ x.rs := List.mem_append_left _ (by simp)
   have use : ∀ q, c.Reads X x.Out q ∨ x.Out q → _ := fun q hq => by
-    refine L.toCore.lone_byte (q := q) (job := X.job c) hp hS hsp ?_ ?_ ?_ ?_ ?_
+    refine L.toCore.lone_byte (q := q) (job := X.job c)
+      (stop := ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf)) hp hS hsp ?_ ?_ ?_ ?_ ?_
     · rcases hq with (hq | hq) | hq
       · right
         rw [hsp]
@@ -195,7 +200,8 @@ theorem RbJob.lone (J : RbJob X c x kb ka kf kr kl N0) (L : c.Rec x.Out σ ls e.
     cells := R0.got
     tls := tlsIndex_agree J.tls fun q hq => same q ⟨_, hidx, hq⟩
     dtp := J.dtp
-    cxa := J.cxa }
+    cxa := J.cxa
+    small := J.small }
 
 end
 

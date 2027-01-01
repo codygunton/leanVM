@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 /-!
 # The relocated objects and the statics' first bytes that no list of an image has
 
-The held text `P02M` of the frozen `P02` (`docs/ai/prover-fv/drafts/w1l-cuttables/held/src/ProverAsm/Held/P02OnMain.lean`, lines 213-510) lists, from the held `proverRelro`, `proverStaticTargets` and `proverData`,
+The held text `P02M` of the frozen `P02` lists, from the held `proverRelro`, `proverStaticTargets` and `proverData`,
 what `proveImageAll` and `execOnly` do not have:
 
 - `targetBytes`, `targetWords`, `targetJumps`: the plain bytes, the words that the loader fills with an address, and the relative jump tables of the held relocated tables. `targetImage` is these three as one `Image`, so that main\'s `imageOk` is the test.

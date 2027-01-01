@@ -28,6 +28,9 @@ def needs (name check : String) : Premise := Premise.notChecked name s!"needs {c
 /-- A contract: a premise over all states, which no run decides. -/
 def contract (name : String) : Premise := Premise.notChecked name "a contract over all states: no run decides it"
 
+/-- A premise that holds by the row's choice of the stop or of a ghost: `how` says which. -/
+def byChoice (key how : String) : Premise := { name := key, check := fun _ ↦ (.holds, s!"holds by the row's choice: {how}") }
+
 /-- A premise of the model alone (a runtime ghost, a Lean proof), which no record holds. -/
 def model (name why : String) : Premise := Premise.notChecked name why
 

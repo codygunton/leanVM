@@ -49,15 +49,16 @@ structure Call.OverAt [Kraken.Labels] (c : Call) (it : BitVec 64) (ls : Nat → 
   saved : ∀ y ∈ [(Reg64.rbx, 576), (.r12, 584), (.r13, 592), (.r14, 600), (.r15, 608), (.rbp, 616)],
     WordAt m.dmem (c.fr y.2) 8 (reg c.m0 y.1).toNat
   res : WordAt m.dmem (c.fr 528) 8 (reg c.m0 .rdi).toNat
-  plan : ∃ maxG < 2 ^ 64, ∀ y ∈ [(32, c.a.N), (72, c.a.numNtts), (136, c.a.start),
-    (64, planDeepStart c.T c.a.N c.a.numNtts c.a.start), (168, maxG)], WordAt m.dmem (c.fr y.1) 8 y.2
+  plan : planFit (2 ^ 17) c.a.numNtts < 2 ^ 64 ∧
+    ∀ y ∈ [(32, c.a.N), (72, c.a.numNtts), (136, c.a.start), (64, c.ds), (168, planFit (2 ^ 17) c.a.numNtts)],
+      WordAt m.dmem (c.fr y.1) 8 y.2
 
 end
 
 public section
 
 section
-variable [Host] {k : Nat} {c : Call} {it : BitVec 64} {σ : RtState} {ls : Nat → BitVec 64 × Nat} {d : DataMem}
+variable [Host] {Stp StpS : MachineState → Prop} {k : Nat} {c : Call} {it : BitVec 64} {σ : RtState} {ls : Nat → BitVec 64 × Nat} {d : DataMem}
   {m : MachineData} {Bad : BitVec 64 → Prop} {Sc Ss : Nat}
 
 /-! ## The record -/
@@ -275,7 +276,7 @@ theorem Call.LateM.poolSite {X : PubSite} (h : c.LateM it σ ls m.dmem) (hX : X.
 
 /-- **The job's bytes are the entry's** in the record's memory. -/
 theorem Call.LateM.job_byte (h : c.LateM it σ ls d) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hso : c.SinkOff it) (hC : c.j.Composes c.J c.H) {q : BitVec 64} (hq : JobByte c.J c.H c.m0.dmem q) :
     d.get? q = c.m0.dmem.get? q := by
   have hjo := hP.2.2.2.2.2.2.1
@@ -308,7 +309,7 @@ theorem Call.LateM.job_byte (h : c.LateM it σ ls d) (hp : Pre c)
 
 /-- **At 1246 with two threads or more** the setup is a site of the dispatch. -/
 theorem Call.HandSet.at1246 (h : c.HandSet Ss it ls σ m) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hsh : c.OffShared it) (hin : c.InlShared it) (hs : c.PubShared it) (hv : c.VtOff it handOverVtableLabel)
     (hT : 2 ≤ c.T) : c.HandAt Ss it ls σ m :=
   ⟨h, h.late.poolSite handSite_ok hp hsh hin hs hv
@@ -331,7 +332,7 @@ theorem Call.OverAt.log (h : c.OverAt it ls σ m) : c.a.blockLog c.T = handLog c
 
 /-- **From directive 1160 to the dispatch or the inline loop**, `Sc` bytes of stack for `__tls_get_addr`. -/
 theorem Call.OverAt.start (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hit : c.ItOk it) (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (hc : c.CallerOff it)
     (hcp : c.CallerPool it) (hti : c.InTaskTls it) (hso : c.SinkOff it) (hC : c.j.Composes c.J c.H)
     (hSc : Sc + 624 ≤ c.S) {tb : BitVec 64} (htls : TlsGetAddrSpec c.rt Sc tb) (hplt : PltJmp "__tls_get_addr")
@@ -415,7 +416,7 @@ theorem Call.OverAt.start (hk : NativeRustcX64.Placed AdditiveNttF64Transform.co
       · show _ ≤ _ ∨ _ ≤ _
         have : c.fbase.toNat + 632 ≤ c.a.win.toNat ∨ c.a.win.toNat + 33 ≤ c.fbase.toNat := aFW
         omega
-  obtain ⟨maxG, hG, hplan⟩ := h.plan
+  obtain ⟨hG, hplan⟩ := h.plan
   rw [show c.a.blockLog c.T = handLog c.T c.a.N from hbl] at hch htasks hlen
   have z : ∀ a : BitVec 64, a + BitVec.ofNat 64 0 = a := BitVec.add_zero
   refine (hand_setup (B := c.fbase) (win := c.a.win) (w := c.a.w) (sd := c.a.sink.data) (T := c.T) (N := c.a.N)
@@ -508,7 +509,7 @@ theorem Call.OverAt.start (hk : NativeRustcX64.Placed AdditiveNttF64Transform.co
       -, -, hv, -⟩ := hp.pre
     exact hv
   refine ⟨F.rsp, F.df.trans hdf2, (congrArg BitVec.toNat F.tasks).trans ht14, F.itw, ?_, ⟨⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
-    ?_, ?_, ?_, ?_⟩, fun r hr l hl => ?_, fun q hq => ?_⟩, L3, ?_, fun q hq => ?_, fun y hy => ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_⟩, fun r hr l hl => ?_, fun q hq => ?_⟩, L3, ?_, fun q hq => ?_, fun y hy => ?_, ?_, h.over, ?_⟩
   · rw [F.rbp, sv2 .rbp rfl]
     exact (congrArg (fun x : BitVec 64 => x.toNat % 256) H.rbp).trans h.flag
   · exact new (o := 176) (List.mem_of_getElem? (i := 12) rfl) (by decide) (BitVec.isLt _)
@@ -586,7 +587,7 @@ theorem Call.OverAt.start (hk : NativeRustcX64.Placed AdditiveNttF64Transform.co
     revert y
     decide
   · exact oldW (by decide) h.res
-  · refine ⟨_, maxG, hds, hdN, hG, fun y hy => oldW ?_ (hplan y hy)⟩
+  · refine ⟨hG, fun y hy => oldW ?_ (hplan y hy)⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
     rcases hy with rfl | rfl | rfl | rfl | rfl <;> simp
 

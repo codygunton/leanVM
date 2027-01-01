@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.CallImage
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.HrkCalls
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.P05Conclusion
 public import ProverAsm.Model.Segments.EventsFit
 public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
@@ -11,9 +12,9 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 
 /-!
-# P.05 and P.09/P.10 (form B) on a record: one call of Prove
+# P.05 and P.09/P.10 on a record: one call of Prove
 
-`pool_at_run_masked` (P.05, `Execute/ExecOnce/RowsMasked.lean`) and `BuildEach` (P.09 and P.10, form B: the statement of
+`pool_at_run_masked` (P.05, `Execute/ExecOnce/RowsMasked.lean`) and `BuildEach` (P.09 and P.10: the statement of
 `prove_build_each`, `Shim/P0910/BuildStatement.lean`) take the same premises at Prove's call; `BuildEach` adds the placements of
 `execute_once`, `segments::run` and `execute`'s memory walk, `md.Ok x.adv`, and the execution `r` itself.
 
@@ -87,8 +88,7 @@ def callKeys : List (String × String) := [("ListPlaced", "hl"), ("MorePlaced", 
 /-- The premises that the two share, at the stop `call`, by P.09's names; `B`: the name of the library's premise. -/
 def proveCallPremises (B : String) : List Premise := contractsOf s!"{B}.contracts" ++ [
   stackLe s!"{B}.contracts.Contracts.RuntimeFits" (fun _ ↦ callBudget) fun _ ↦ callS + 5136 + 2896,
-  atHost "call" s!"{B}.contracts.Contracts.eq_cell" (fun h s ↦ letI : Host := h; mappedAtB s (s.tbs 0 + addrOf workerIdDtpoffLabel) 8)
-    (fun h s ↦ letI : Host := h; s!"cell = {(s.tbs 0 + addrOf workerIdDtpoffLabel).toNat} is not mapped") "cell := the thread's WORKER_ID, by the program's DTPOFF",
+  eqCellK s!"{B}.contracts.Contracts.eq_cell",
   placedPremise "Placed" ProverX64V3Clmul.Prove.LeanvmProverProve.code, codeAt proveSym "call",
   placedPremise "Placed#2" ProverX64V3Clmul.Prove.CpuProveExecution.code, codeAt "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu15prove_execution" "call",
   atHost "call" "ListPlaced" (fun h _ ↦ letI : Host := h; proverFunctions.all fun F ↦ placedB F.2)
@@ -118,15 +118,16 @@ def proveCallPremises (B : String) : List Premise := contractsOf s!"{B}.contract
   onInput "execute" fun _ D ↦ (LeanVM.Prover.Exec.execute D.x.prog D.x.input D.x.adv).isOk,
   .notChecked "ReplayParts" "a statement on the model: of the statement's executor alone; ProverEnd.replay_of_execute proves it, with Rp, of each of its runs"]
 
-/-- **P.05**, `pool_at_run_masked`: its premises on the state at the call. The states that its conclusion speaks of (the keys `c1:…`) are not checked here. -/
+/-- **P.05**, `pool_at_run_masked`: its premises on the state at the call, and the hypotheses of its conclusion `c1` (`P05Conclusion.lean`):
+checked at the calls that the run makes to POOL's setup, the Once call and drain, else not checked with the reason. -/
 def p05 : Row where
   id := "P.05:pool_at_run_masked"
   thm := "ProverX64V3Clmul.Execute.ExecOnce.pool_at_run_masked"
   work := ["P.05"]
-  stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
-  premises := (proveCallPremises "B").map (Premise.renameTo callKeys)
+  stops := { id := "call", sym := some proveSym, directive := some 0 } :: p05ConclusionStops
+  premises := (proveCallPremises "B").map (Premise.renameTo callKeys) ++ p05ConclusionKeys
 
-/-- **P.09/P.10** (form B), `BuildEach`.
+/-- **P.09/P.10**, `BuildEach`.
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
 1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
@@ -143,6 +144,7 @@ def p0910 : Row where
     .notChecked "HrkCallsOn.read" "a contract over all states: checked call by call on the run by the `+ HrkCallsOn.` premises",
     .notChecked "HrkCallsOn.open64" "a contract over all states: checked call by call on the run by the `+ HrkCallsOn.` premises",
     pathMaskPremise "call" "PathMaskAt",
+    atStop "call" "CallRule" callRuleB fun s ↦ s!"rsp {s.reg .rsp}, df {s.df}",
     placedPremise "Placed#3" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code, codeAt "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute12execute_once" "call",
     placedPremise "Placed#4" ProverX64V3Clmul.Execute.SegmentsRun.code, codeAt "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments3run" "call",
     placedPremise "Placed#5" ProverX64V3Clmul.Execute.ExecuteMem.code, codeAt "_RINvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4walkNtB2_3MemEB6_" "call",

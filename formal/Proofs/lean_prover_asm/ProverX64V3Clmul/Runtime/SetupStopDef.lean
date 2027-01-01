@@ -8,8 +8,12 @@ import ProverAsm.Heavy
 /-!
 # The stops of `POOL`'s setup (x86-64)
 
-`SetupStop`: an end of one of the two setups that a run of it reaches; `ColdStop`: an allocation failure, or a `SetupStop`;
-`poolInit_cold`: `POOL`'s setup with the stops `ColdStop`.
+The contracts of `TOPOLOGY`'s and `POOL`'s setups (`TopologyInitSpec`, `PoolInitSpec`) permit named ends, a stop at any entry of `stopEntries` and so a panic among them
+(`TopologyInitEnd`, `PoolInitEnd`). So a run that calls a setup can end in one more way than at a failed allocation:
+
+- `SetupStop`: the machine is at an end of one of the two setups that a run of it reaches;
+- `ColdStop`: an allocation failure, or a `SetupStop`. It is the stop set of a dispatch in a process with no pool. With the two statics initialized,
+  the stop set is `AtAllocFailure`.
 -/
 
 namespace ProverX64V3Clmul.DispKit
@@ -68,10 +72,6 @@ theorem callOrStop_cold {P : MachineData → Prop} {Q : MachineData → MachineD
 /-- **`POOL`'s setup, its ends in `ColdStop`.** -/
 theorem PoolInitEnds.cold {rt : Runtime} {S off : Nat} {tb : BitVec 64} (h : PoolInitEnds rt S tb off) : PoolInitIn ColdStop rt S tb off := fun σ T m hm ↦
   (eventually_runTo (h σ T m hm)).mono fun _ hr ↦ hr.1.imp_right fun hs ↦ .inr (.inr ⟨m, hr.2, hs⟩)
-
-/-- **The same from `PoolInitSpec`.** -/
-theorem poolInit_cold (hdk : DfKept) {rt : Runtime} {S off : Nat} {tb : BitVec 64} (h : PoolInitSpec rt S tb off) :
-    PoolInitIn ColdStop rt S tb off := (PoolInitEnds.of_spec hdk h).cold
 
 end
 

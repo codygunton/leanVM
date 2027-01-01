@@ -32,7 +32,7 @@ def outW (y : Lay) (c : Claim) (q : BitVec 64) : Prop := ∃ t, c.start ≤ t �
 def foldsQ (y : Lay) (c : Claim) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop := FoldsAt y c.start (c.stop - c.start) bs d
 
 /-- **The job's memory at the dispatch's start** `e`, and where it lies: `J` the job's bytes, `R` those that a claim reads. -/
-structure JobIn [Host] (k : Nat) (y : Lay) (rt : Runtime) (S S' : Nat) (R : BitVec 64 → Prop) (stp : MachineState → Prop) (job : Job) (J : BitVec 64 → Prop)
+structure JobIn [Host] (k : Nat) (y : Lay) (rt : Runtime) (S S' : Nat) (R : BitVec 64 → Prop) (job : Job) (J : BitVec 64 → Prop)
     (e : DataMem) : Prop where
   data : job.data = y.e
   entry : job.entry = Host.addrOf (k + 0)
@@ -43,7 +43,6 @@ structure JobIn [Host] (k : Nat) (y : Lay) (rt : Runtime) (S S' : Nat) (R : BitV
   outNw : NoWrap y.buf (56 * y.gs.length)
   read : ∀ q, R q → J q ∧ ∀ t < y.gs.length, ¬ InRange (y.outA t) 56 q
   out : ∀ t < y.gs.length, ∀ q, InRange (y.outA t) 56 q → J q ∧ ¬ HeapGot q
-  stops : ∀ st, AtStop st → stp st
 
 end
 
@@ -85,7 +84,8 @@ theorem Lay.In.agree {y : Lay} {R R' : BitVec 64 → Prop} {d d' : DataMem} (h :
       hw.of_agree fun i hi ↦ by rw [add_off]; exact hd _ (h5 _ (by omega))
     exact ⟨w (by decide) h1, w (by decide) h2, w (by decide) h3, h4, fun i hi ↦ hR _ (h5 i hi)⟩
   entMap t ht i hi := by rw [hd _ ((h.ent t ht).2.2.2.2 i hi)]; exact h.entMap t ht i hi
-  ne := h.ne
+  count := h.count
+  one := h.one
   slots t ht := ⟨(h.slots t ht).1, fun c hc ↦ ⟨((h.slots t ht).2 c hc).1.of_agree fun i hi ↦ hd _ (((h.slots t ht).2 c hc).2 i hi), fun i hi ↦ hR _ (((h.slots t ht).2 c hc).2 i hi)⟩⟩
   fit := h.fit
   wt := ⟨h.wt.1, fun i hi o ho ↦ ⟨(hd _ (h.wt.2 i hi o ho).2).trans (h.wt.2 i hi o ho).1, hR _ (h.wt.2 i hi o ho).2⟩⟩
@@ -95,7 +95,7 @@ variable [Host] {k kn : Nat} {y : Lay} {rt : Runtime} {S S' T : Nat} {R : BitVec
   {tbs : Nat → BitVec 64} {cell : BitVec 64}
 
 /-- **The claims share nothing.** -/
-theorem folds_use (hj : JobIn k y rt S S' R stp job J e) : SlotUse T job.tasks J Slots.none (fun _ ↦ R) (outW y) (foldsQ y) e where
+theorem folds_use (hj : JobIn k y rt S S' R job J e) : SlotUse T job.tasks J Slots.none (fun _ ↦ R) (outW y) (foldsQ y) e where
   apart c c' hc hc' ha q hW h := by
     obtain ⟨t, h1, h2, h3⟩ := hW
     have hn := hj.tasks
@@ -116,7 +116,8 @@ theorem folds_use (hj : JobIn k y rt S S' R stp job J e) : SlotUse T job.tasks J
   init _ _ := ⟨rfl, trivial⟩
 
 /-- **Each claim's confined walk**, with its groups' `BitFold`s. -/
-theorem folds_claims (hp : Placed code k) (hpn : Placed Field.BitFoldNew.code kn) (hj : JobIn k y rt S S' R stp job J e) :
+theorem folds_claims (hp : Placed code k) (hpn : Placed Field.BitFoldNew.code kn) (hst : ∀ s, ClaimNull (foldCalls k kn) s → stp s)
+    (hj : JobIn k y rt S S' R job J e) :
     ClaimRunSlots rt S T tbs False job cell J Slots.none (fun _ ↦ R) (outW y) (foldsQ y) (fun c ↦ y.segsN c.start (c.stop - c.start)) stp e := by
   intro c hc m ks hpre hg _ hJ he _ _
   obtain ⟨p1, p2, p3, p4, p5, p6, -, -, -, p10⟩ := hpre
@@ -141,10 +142,9 @@ theorem folds_claims (hp : Placed code k) (hpn : Placed Field.BitFoldNew.code kn
         exact hg.2 _ hs l hl i hi (BitFold.start_in (by decide))
     wstk := fun q hq hs ↦ p6 q hs (wout q hq).1
     outNw := hj.outNw
-    out := fun t h1 h2 ↦ ⟨fun i hi ↦ hJ _ (hj.out t (by have : t < c.stop := h2; omega) _ (inRange_of_lt _ hi)).1, fun i hi ↦ ⟨t, h1, h2, inRange_of_lt _ hi⟩⟩
-    stops := hj.stops }
+    out := fun t h1 h2 ↦ ⟨fun i hi ↦ hJ _ (hj.out t (by have : t < c.stop := h2; omega) _ (inRange_of_lt _ hi)).1, fun i hi ↦ ⟨t, h1, h2, inRange_of_lt _ hi⟩⟩ }
   rw [Slots.wr_none, hj.entry]
-  refine AllocGo.mono (fun _ _ _ ↦ ⟨fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil⟩) (fun bs st h ↦ ?_) _ _ _ (claim_go hx hp hpn)
+  refine AllocGo.mono (fun _ _ _ ↦ ⟨fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil⟩) (fun bs st h ↦ ?_) _ _ _ (claim_go hx hp hpn hst)
   exact ⟨h.pc, h.rsp, h.regs, h.df, by rw [Slots.done_none]; exact h.folds, fun _ h ↦ absurd h List.not_mem_nil⟩
 
 variable {off : Nat} {wp : BitVec 64} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop}
@@ -159,12 +159,12 @@ variable {off : Nat} {wp : BitVec 64} {σ : RtState} {lines : Nat → BitVec 64 
 /-- **The folds' dispatch**: a claim stops, or the site is at `out` in a state of `I`, the wait over, and group `t`'s place in the output holds the `BitFold` of the group's
 row; the blocks are those that the claims kept (`SlotReal`). -/
 theorem folds_dispatch (hd : DrainSpecMachine rt S cell off) (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stp) (hp : Placed code k)
-    (hpn : Placed Field.BitFoldNew.code kn) (hj : JobIn k y rt S S' R stp job J m.dmem)
+    (hpn : Placed Field.BitFoldNew.code kn) (hst : ∀ s, ClaimNull (foldCalls k kn) s → stp s) (hj : JobIn k y rt S S' R job J m.dmem)
     (hJ : ∀ stk mem, JobPlace y (dispOf rt S T tbs off job cell σ lines 0 m slot priv stp stk mem) J) (hhu : HoleUnmapped m.dmem) :
     Eventually (step1 Host.exe) (fun st ↦ stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ γ, SlotReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stp (fun _ ↦ 0) m.dmem) False False Slots.none (outW y) (foldsQ y) γ st.data.dmem) ∧
       ∀ t < y.gs.length, ∃ T N, FoldAt st.data.dmem (y.outA t) (y.row t) T N) o := by
-  refine (ClaimRunSlots.dispatch hd hA (folds_claims hp hpn hj) (folds_use hj) (fun stk mem ↦ ?_) hhu fun h ↦ h.elim).mono fun st h ↦
+  refine (ClaimRunSlots.dispatch hd hA (folds_claims hp hpn hst hj) (folds_use hj) (fun stk mem ↦ ?_) hhu fun h ↦ h.elim).mono fun st h ↦
     h.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦ ⟨h1, h2, h3, ⟨γ, h4⟩, fun t ht ↦ ?_⟩
   · obtain ⟨P1, P2, P3⟩ := hJ stk mem
     have hn := hj.tasks

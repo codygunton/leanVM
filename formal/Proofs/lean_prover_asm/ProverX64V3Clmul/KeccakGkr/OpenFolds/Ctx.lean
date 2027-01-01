@@ -75,7 +75,8 @@ def row (t : Nat) : Array E := ProverAsm.Model.KeccakGkr.groupRow y.wt (y.sl t)
 def el (t i : Nat) : E := y.wt.getD (64 * y.slot t (i / 64) + i % 64) 0
 def elA (t i : Nat) : BitVec 64 := y.wp + BitVec.ofNat 64 (24 * (64 * y.slot t (i / 64) + i % 64))
 
-/-- **The job's memory in `d`**, all of it among the bytes `R`. -/
+/-- **The job's memory in `d`**, all of it among the bytes `R`. The groups are `step_groups`': the single window `0`, and 1, 2, 4 or 8 slots each,
+all of them among the weights. -/
 structure In (R : BitVec 64 → Prop) (d : DataMem) : Prop where
   words : ∀ p ∈ y.ws, WordAt d (p.1 + BitVec.ofNat 64 p.2.1) 8 p.2.2
   obj : ∀ r ∈ y.objs, NoWrap r.1 r.2 ∧ ∀ i < r.2, R (r.1 + BitVec.ofNat 64 i)
@@ -83,14 +84,24 @@ structure In (R : BitVec 64 → Prop) (d : DataMem) : Prop where
   ent : ∀ t < y.gs.length, WordAt d (y.ent t + BitVec.ofNat 64 0) 8 (y.gs.getD t (0, [])).1 ∧ WordAt d (y.ent t + BitVec.ofNat 64 8) 8 (y.sp t).toNat ∧
     WordAt d (y.ent t + BitVec.ofNat 64 16) 8 (y.sl t).length ∧ NoWrap (y.ent t) 24 ∧ ∀ i < 24, R (y.ent t + BitVec.ofNat 64 i)
   entMap : ∀ t < y.gs.length, Mapped d (y.ent t) 24
-  ne : ∀ t < y.gs.length, 0 < (y.sl t).length
+  count : ∀ t < y.gs.length, (y.sl t).length ∈ [1, 2, 4, 8]
+  one : ∀ t < y.gs.length, (y.gs.getD t (0, [])).1 = 0
   slots : ∀ t < y.gs.length, NoWrap (y.sp t) (8 * (y.sl t).length) ∧ ∀ c < (y.sl t).length, WordAt d (y.sp t + BitVec.ofNat 64 (8 * c)) 8 (y.slot t c) ∧
     ∀ i < 8, R (y.sp t + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 i)
   fit : ∀ t < y.gs.length, ∀ c < (y.sl t).length, 64 * y.slot t c + 64 ≤ y.wt.size
   wt : NoWrap y.wp (24 * y.wt.size) ∧ ∀ i < y.wt.size, ∀ o < 24, d.get? (y.wp + BitVec.ofNat 64 (24 * i + o)) = some (eB (y.wt.getD i 0) o) ∧
     R (y.wp + BitVec.ofNat 64 (24 * i + o))
 
+theorem In.ne {y : Lay} {R : BitVec 64 → Prop} {d : DataMem} (h : y.In R d) {t : Nat} (ht : t < y.gs.length) : 0 < (y.sl t).length ∧ (y.sl t).length ≤ 8 := by
+  have := h.count t ht
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at this
+  omega
+
 end Lay
+
+/-- **The calls whose failures are the claim's only stops**: the row's vector, its growth, and the two blocks of `BitFold::new`, placed at `kn`. -/
+def foldCalls [Host] (k kn : Nat) : List LibSite :=
+  .c "malloc" (Host.addrOf (k + 51)) VecExit :: .c "realloc" (Host.addrOf (k + 141)) VecExit :: BitFold.nullCalls kn
 
 /-- One claim of the job, entered at `m0`, on the groups `start` to `stop`. -/
 structure Ctx where
@@ -152,7 +163,6 @@ structure Ctx.Ok [Kraken.Labels] (x : Ctx) : Prop where
   wstk : ∀ q, x.W q → ¬ scratchRet x.m0 x.S q
   outNw : NoWrap x.y.buf (56 * x.y.gs.length)
   out : ∀ t, x.start ≤ t → t < x.stop → Mapped x.m0.dmem (x.y.outA t) 56 ∧ ∀ i < 56, x.W (x.y.outA t + BitVec.ofNat 64 i)
-  stops : ∀ st, AtStop st → x.stp st
 
 /-- **The memory that the body keeps**: the claim's stack is data memory, the bytes that the claim only reads and the return address are as at the
 entry, and the frame has its words, `l` those that the place in the body adds. -/
@@ -426,21 +436,6 @@ theorem stored {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Na
     (hm : Match (wenv m ((x.B, 216) :: rs) ro ret) S m') {o : Nat} {v : Sym} {a : BitVec 64} (ho : o + 8 ≤ 216) (hf : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v, i))
     (e : v.eval (wenv m ((x.B, 216) :: rs) ro ret) = a) : WordAt m'.dmem (x.B + BitVec.ofNat 64 o) 8 a.toNat :=
   LibcWitness.wordAt_of_write hm (r := 0) (b := x.B) (sz := 216) rfl ho hf (by rw [e]; exact Nat.mod_eq_of_lt (by have := a.isLt; simpa using this))
-
-/-- **A failed check stops the run.** -/
-theorem panic (hx : x.Ok) (hp : Placed code k) {i r : Nat} {l : List (Nat × BitVec 64)} {cs : List (SBool × Bool)} {S : SState} {g : Label} {st : MachineState}
-    (h : At x k i l st) (hw : run code jt [] i frS = some [⟨cs, S, .call g r⟩]) (hg : g ∈ stopEntries) : Eventually (x.w.tr bs) x.stp st := by
-  refine (winsRo hx h.mem (rs := []) (fun _ h ↦ absurd h List.not_mem_nil) rfl).walk hp hw (ret := (Host.addrOf (k + r)).toBitVec) h.pc
-    (match_ofMachine_ro (ro := []) ⟨rfl, trivial⟩ ⟨frame_known h.rsp, trivial⟩ trivial trivial trivial) ⟨rfl, trivial⟩
-    ⟨fun st1 ⟨_, _, h⟩ ↦ .done _ (hx.stops _ ⟨g, hg, h.1⟩), trivial⟩
-
-/-- A failed allocation, or one too large, stops the run. -/
-theorem panicErr (hx : x.Ok) (hp : Placed code k) {i r : Nat} {l : List (Nat × BitVec 64)} {cs : List (SBool × Bool)} {S : SState} {g : Label} {st : MachineState}
-    (h : At x k i l st) (hw : run code jt [] i sErr = some [⟨cs, S, .call g r⟩]) (hg : g ∈ stopEntries) : Eventually (x.w.tr bs) x.stp st := by
-  refine (winsRo hx h.mem (rs := []) (fun _ h ↦ absurd h List.not_mem_nil) rfl).walk hp hw (ret := (Host.addrOf (k + r)).toBitVec) h.pc
-    (match_ofMachine_ro (ro := []) ⟨rfl, trivial⟩ ⟨frame_known h.rsp, trivial⟩ trivial trivial
-      ⟨(h.mem.load (v := x.B + BitVec.ofNat 64 32) (by simp [Ctx.base])).trans rfl, trivial⟩) ⟨rfl, trivial⟩
-    ⟨fun st1 ⟨_, _, h⟩ ↦ .done _ (hx.stops _ ⟨g, hg, h.1⟩), trivial⟩
 
 /-! ## Segments -/
 

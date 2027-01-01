@@ -26,6 +26,15 @@ section
 variable [Host] {S0 : Nat} {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
 
+/-- `keepOpen_image` with the stop of the sink named: that of `calloc`'s call in the closure at `kf`. -/
+theorem keepOpen_named {kf : Nat} (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf)
+    (hk : Absorb.CodePlaced Absorb.absorbCode)
+    (hcal : CallocSpec rt S0) (hms : MemsetSpec rt S0) (hmc : MemcpySpec rt S0) (hb : rt.budget ≤ S0)
+    (hSs : Absorb.absorbStack S0 ≤ Ss) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    (hI : ImageSource S σ0 T cell sc m0) :
+    KeepOpenTo (ClaimNull (Once.boxCalls kf)) rt S Ss 4 σ0 T pool wp cell sc msg m0 :=
+  ⟨hI, keepSink_named hpf hk hcal hms hmc hb hSs h hS (hI.readImage h)⟩
+
 /-- **What `commit_keeping`'s proof leaves open** (`KeepOpen`), from the same premises, with the sink's read-only memory
 from the loaded image (`ImageSource`). `CommitPre` does not give it. -/
 theorem keepOpen_image (hk : Absorb.CodePlaced Absorb.absorbCode)

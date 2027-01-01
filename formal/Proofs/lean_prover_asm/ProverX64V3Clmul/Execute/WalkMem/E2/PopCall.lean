@@ -245,7 +245,7 @@ theorem pop_call (hpop : Spec (Kraken.Labels.label! popLabel) Pop.PopPre Pop.Pop
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) → ∀ s' : LS,
       On c s' L st2.data → Step c s s' [] m st2.data → s'.mem = s.mem →
       s'.r = (s.withStream sid { st with next := st.next + 1 }).r →
-      s'.ks = s.ks ∧ s'.es = s.es ∧ s'.rh = s.rh ∧ s'.hk = s.hk →
+      s'.ks = s.ks ∧ s'.es = s.es ∧ s'.rh = s.rh ∧ s'.hk = s.hk → s'.hs = s.hs →
       KeepsLocals c hl m st2.data → SavedRegs st1.data st2.data →
       (∀ p, InRange c.R walkFrame p → ¬ InRange (c.slot oo) 24 p →
         st2.data.dmem.get? p = st1.data.dmem.get? p) →
@@ -433,7 +433,7 @@ theorem pop_call (hpop : Spec (Kraken.Labels.label! popLabel) Pop.PopPre Pop.Pop
       (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp))))))))))
   have hrd2 : ∀ p, c.K.reads p → st2.data.dmem.get? p = st1.data.dmem.get? p := fun p hp ↦
     (hstep.reads_kept h hon2 hp).trans (hrd1 p hp).symm
-  refine cont st2 hpc2 s' hon2 hstep rfl rfl ⟨rfl, rfl, rfl, rfl⟩ kl ⟨hQsv.1, fun _ h ↦ (h trivial).elim⟩ frameKeep hQok hQlen
+  refine cont st2 hpc2 s' hon2 hstep rfl rfl ⟨rfl, rfl, rfl, rfl⟩ rfl kl ⟨hQsv.1, fun _ h ↦ (h trivial).elim⟩ frameKeep hQok hQlen
     ⟨hd, hQptr, hnwP, fun v hv ↦ ⟨wordE_of_reads (hvals v hv).2 hrd2 (hvals v hv).1,
       (hvals v hv).2⟩⟩
 

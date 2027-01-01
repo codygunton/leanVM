@@ -13,13 +13,13 @@ import ProverAsm.Heavy
 /-!
 # The premises of `fail_no_build` hold together on one host (x86-64)
 
-`fail_no_build` has two premises on the library's own steps: `LibraryNoBuild`, its contracts at the host where the code of the build is data, and `RandomNoBuild`, the same for the requests for random bytes.
+`fail_no_build` has two premises on the library's own steps: `LibraryNoBuildDf`, its contracts at the host where the code of the build is data, and `RandomNoBuild`, the same for the requests for random bytes.
 
 - `closed_placed`: the code of a cold setup is placed at that host for `ColdLib.host2`: no function of it has a label in common with the build;
-- **`library_no_build`**: so the model library has its contracts there, and `LibraryNoBuild` holds, with the stacks of the library's contracts at the first host;
+- **`library_no_build`**: so the model library has its contracts there, and `LibraryNoBuildDf` holds, with the stacks of the library's contracts at the first host;
 - **`cold_no_build`**: all premises of `fail_no_build` hold together, with no premise, at a first call on an input on which the executor fails (`FaultInput.fInput`).
 
-**It is a consistency example on a model library**, with the limits of `Witness/ColdCall.lean`. No real library is shown to have `LibraryNoBuild`.
+**It is a consistency example on a model library**, with the limits of `Witness/ColdCall.lean`. No real library is shown to have `LibraryNoBuildDf`.
 -/
 
 namespace ProverAsm.Witness.ColdCall
@@ -89,7 +89,7 @@ theorem closed_placed (hb : BuildPlaced ke k1 k2 k3 k4 k5) : ∃ k, @ColdPlaced 
 
 /-- **The model library makes no build**: it has its contracts at the first host, and at the host where the code of the build is data, with the same stacks. -/
 theorem library_no_build (hb : BuildPlaced ke k1 k2 k3 k4 k5) {Sl : Nat} (hs : Sl ≤ 400) (off : Nat) : ∃ B Sw, B = Sl + 1312 ∧ B + 51888 ≤ Sw ∧
-    RuntimeContracts (wrt B) B Sw tbP (tbP + addrOf workerIdDtpoffLabel) off ∧ LibraryNoBuild ke k1 k2 k3 k4 k5 (wrt B) Sw tbP off := by
+    RuntimeContracts (wrt B) B Sw tbP (tbP + addrOf workerIdDtpoffLabel) off ∧ LibraryNoBuildDf ke k1 k2 k3 k4 k5 (wrt B) Sw tbP off := by
   obtain ⟨Sc, B, Sw, h1, h2, h3, h4, h5, h6, h7⟩ := budgets_fit (Sl := Sl) (lib := 0) (by omega)
   obtain ⟨_, hp⟩ := cold_placed
   obtain ⟨_, hq⟩ := closed_placed hb
@@ -98,7 +98,8 @@ theorem library_no_build (hb : BuildPlaced ke k1 k2 k3 k4 k5) {Sl : Nat} (hs : S
   have r2 := (@cold_contracts_at (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ hq (by rw [e]; exact current2) (by rw [e]; exact topology_wrap2) (by rw [e]; exact pool_ne2) _ _ _ _ _ h1 h2 h3 h5 h6 h7 off).2.1
   obtain ⟨_, hg⟩ := lib_shut hb getenv_in (by decide +kernel)
   rw [congrFun (congrArg (@addrOf) e) workerIdDtpoffLabel] at r2
-  exact ⟨B, Sw, h6, h5, r1, r2, @getenv_anyHost (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ hg _ _⟩
+  exact ⟨B, Sw, h6, h5, r1, ⟨r2, @getenv_anyHost (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ hg _ _⟩,
+    @ProverX64V3Clmul.DispKit.LibDf.of_contracts (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ dfKept2.mask r2⟩
 
 /-- The model library answers each request for random bytes at the closed host. -/
 theorem hrkCalls_shut (hb : BuildPlaced ke k1 k2 k3 k4 k5) (B S : Nat) : @HrkCalls (closedHost (buildFns ke k1 k2 k3 k4 k5)) (wrt B) S bumpW seenE :=
@@ -109,7 +110,7 @@ end
 /-- **The premises of `fail_no_build` hold together**, with no premise: those at Prove's entry (`EntryPremises`), on an input on which the executor fails, and the two on the library's own steps. -/
 theorem cold_no_build {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k ks kw T k1 k2 k3 k4 k5,
     EntryPremises b fInput R M tbP (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) Sw S Sc ke kp k ks kw none T bumpW seenE ∧ fInput.execution = .error (0, .outOfMemory) ∧ BuildPlaced ke k1 k2 k3 k4 k5 ∧
-      LibraryNoBuild ke k1 k2 k3 k4 k5 b.rt Sw tbP (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) ∧ RandomNoBuild ke k1 k2 k3 k4 k5 T b.rt bumpW seenE := by
+      LibraryNoBuildDf ke k1 k2 k3 k4 k5 b.rt Sw tbP (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) ∧ RandomNoBuild ke k1 k2 k3 k4 k5 T b.rt bumpW seenE := by
   obtain ⟨ke, k1, k2, k3, k4, k5, hb⟩ := buildPlaced_of_list list2
   obtain ⟨B, Sw, hB, hSw, hR, lib⟩ := library_no_build hb hs (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel)
   obtain ⟨k, hk⟩ := prove2
@@ -118,7 +119,7 @@ theorem cold_no_build {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k k
   obtain ⟨_, h3⟩ := walk_of_list list2
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
   obtain ⟨hI, hO, hM⟩ := premisesFault (B := B) hostFacts2 hX hk
-  obtain ⟨Sc, hL, c1, c2, c3⟩ := proveLibrary_of_stacks (T := 130160) hR dfKept2 (show max (B + 128448) (2 * B + 9936) ≤ 130160 by omega) hSw
+  obtain ⟨Sc, hL, c1, c2, c3⟩ := proveLibraryDf_of_stacks (T := 130160) hR (.of_contracts dfKept2 hR) (show max (B + 128448) (2 * B + 9936) ≤ 130160 by omega) hSw
   obtain ⟨T, hT, hT0⟩ := exists_trace ⟨(bFault k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).m0, Host.addrOf k⟩
   have hr := randomNoBuild_of_calls hT (hrkCalls_shut hb B B)
   exact ⟨bFault k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), _, _, Sw, _, Sc, ke, _, _, _, _, T, k1, k2, k3, k4, k5, {
@@ -152,7 +153,7 @@ theorem cold_no_build {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k k
 
 /-- They are the premises of `fail_no_build`. -/
 example {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R M : BitVec 64 → Prop} {tb eno : BitVec 64} {off Sw S Sc ke kp k ks kw k1 k2 k3 k4 k5 pc : Nat} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {T : Nat → MachineState} {V : Hrk.Seen}
-    {f : LeanVM.Prover.Exec.Fault} (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) (hx : x.execution = .error (pc, f)) (hb : BuildPlaced ke k1 k2 k3 k4 k5) (lib : LibraryNoBuild ke k1 k2 k3 k4 k5 b.rt Sw tb off)
+    {f : LeanVM.Prover.Exec.Fault} (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) (hx : x.execution = .error (pc, f)) (hb : BuildPlaced ke k1 k2 k3 k4 k5) (lib : LibraryNoBuildDf ke k1 k2 k3 k4 k5 b.rt Sw tb off)
     (hL : RandomNoBuild ke k1 k2 k3 k4 k5 T b.rt eno V) :=
   fail_no_build h.list h.more h.prove hb h.link h.exec h.objects h.library lib h.claimStack h.workerStack h.callerStack h.legal h.kept h.valid h.rate hx h.trace h.entry hL h.mask h.tables
 

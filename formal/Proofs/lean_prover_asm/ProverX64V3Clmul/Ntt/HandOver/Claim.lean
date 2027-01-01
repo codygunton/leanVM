@@ -64,7 +64,6 @@ structure CCtx.Ok [Host] (x : CCtx) : Prop where
   ss : x.Ss + 32 ≤ x.S
   nw : ∀ r ∈ x.rs, NoWrap r.1 r.2
   rsJ : ∀ p, InRegions x.rs p → ¬ x.J p
-  sink : SinkSpecR x.rt x.Ss x.s x.j x.J x.H
   steps : x.j.Steps
   seq : SinkSeq x.j x.J x.H (InRange x.w (8 * (x.held * x.numNtts)))
   heapReads : HeapReads x.J x.H
@@ -161,7 +160,6 @@ theorem loop (mf : DataMem) : (x.loopCtx mf).Ok where
   fh := h.fh
   nw := h.nw
   rsJ := h.rsJ
-  sink := h.sink
   steps := h.steps
   seq := h.seq
   heapReads := h.heapReads

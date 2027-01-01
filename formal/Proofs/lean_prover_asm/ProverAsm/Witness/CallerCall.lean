@@ -592,7 +592,7 @@ structure CallPremises (L : CallShape) [Host] (rt : Runtime) (T Sw k cd : Nat) (
   link : BuildRunLink
   secs : ∃ szs secs p q v, LayoutSecs szs secs p q v
   runtime : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off
-  df : DfKept
+  df : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off
   getenv : GetenvDbgProfSpec rt rt.budget
   stack : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T
   worker : rt.budget + 51888 ≤ Sw
@@ -648,7 +648,7 @@ theorem call_premises [End] {L : CallShape} {ws : List Nat} {bl : List HeapBlock
       link := build_run_link hostFacts2 windows2
       secs := layout_secs hostFacts2
       runtime := hR
-      df := dfKept2
+      df := .of_contracts dfKept2 hR
       getenv := getenv2 _ _
       stack := by decide
       worker := hSw

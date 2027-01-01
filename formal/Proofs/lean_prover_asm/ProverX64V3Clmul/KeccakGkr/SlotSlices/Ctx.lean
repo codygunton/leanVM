@@ -8,6 +8,7 @@ public import Elf.X64.Sym.Cfg.Frame
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SlotSlicesClosure0Closure1
 public import ProverAsm.Runtime.LibcWitness.Steps
 public import ProverAsm.Runtime.X64.CallRule
+public import ProverAsm.Runtime.X64.ClaimEnds
 public meta import Elf.X64.Sym.WalkCmd
 import ProverAsm.Heavy
 import ProverAsm.Runtime.X64.CallRuleTac
@@ -22,7 +23,7 @@ slot by `WORKER_ID`, allocates the slot's vector of `64 slots` unreduced sums at
 - `Ctx.env`, `Regs`: a walk's environment: region 0 is the frame with the slot of a call's return address, `5384` bytes from `Ctx.B`; the
   others are bytes that the claim only reads (`Ctx.Fix`), its slot, or its vector.
 - `Mem`: the memory of the body that every step keeps: the fixed bytes, the saved registers, the return address, the claim's end.
-- `Ctx.panic`: a failed check stops the run. `Ctx.memset`: a call of `memset` inside a segment.
+- `sliceCalls`: the call whose failure is the claim's only stop. `Ctx.memset`: a call of `memset` inside a segment.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotSlices
@@ -125,8 +126,11 @@ structure Ctx.Ok [Kraken.Labels] (x : Ctx) : Prop where
   wstk : ∀ q, x.W q → ¬ scratchRet x.m0 x.S q
   slot : Mapped x.m0.dmem x.sl 24 ∧ NoWrap x.sl 24 ∧ ∀ i < 24, x.W (x.sl + BitVec.ofNat 64 i)
   pos : 0 < x.slots
-  small : x.slots < 2 ^ 64
-  stops : ∀ st, AtStop st → x.stp st
+  small : x.slots < 3002399751580331
+  worker : x.w < x.T
+
+/-- **The call whose failure is the claim's only stop**: `malloc` of the slot's vector. -/
+def sliceCalls [Host] (k : Nat) : List LibSite := [.c "malloc" (Host.addrOf (k + 526)) VecExit]
 
 /-- The saved registers' places in the frame. -/
 def savedW : List (Nat × Reg64) := [(5328, .rbx), (5336, .r12), (5344, .r13), (5352, .r14), (5360, .r15), (5368, .rbp)]
@@ -185,6 +189,9 @@ theorem B_toNat : x.B.toNat = (rspOf x.m0).toNat - 5376 ∧ x.S ≤ (rspOf x.m0)
   unfold Ctx.B
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
+
+/-- The count of the slots is a word. -/
+theorem slots_lt : x.slots < 2 ^ 64 := Nat.lt_trans hx.small (by decide)
 
 theorem lo_toNat : (rspOf x.m0 - BitVec.ofNat 64 x.S).toNat = (rspOf x.m0).toNat - x.S := by
   obtain ⟨-, h1, h2, -⟩ := hx.B_toNat
@@ -330,6 +337,15 @@ theorem Ctx.Ok.stk0 (hx : x.Ok) {q : BitVec 64} (hq : scratchRet x.m0 x.S q) : (
 /-! ## Values -/
 
 omit [Kraken.Labels] in
+theorem ofNat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : BitVec.ofNat 64 a = BitVec.ofNat 64 b) : a = b := by
+  have := congrArg BitVec.toNat h
+  rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
+
+/-- `testq a, a` found zero. -/
+theorem test_zero {env : Env} {a : Sym} (h : (SBool.cmp .eq .W64 (.bin .and .W64 a a) (.lit 0)).eval env = true) : a.eval env = 0 := by
+  simpa [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply] using h
+
+omit [Kraken.Labels] in
 theorem ptr0 (a : BitVec 64) : a + BitVec.ofInt 64 0 = a := by simp
 
 /-- A symbolic load of a word that memory holds. -/
@@ -374,16 +390,16 @@ theorem Regs.wf (hx : x.Ok) {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro
       | zero => cases hb'; exact (hf _ (List.mem_of_getElem? (i := i) hb)).symm
       | succ j => exact ((h.ro i _ hb).resolve_left hnr).2 j _ (fun e ↦ hne (by omega)) hb'
 
-/-- **A walk inside a segment.** -/
-theorem Regs.walk (hx : x.Ok) (hp : Placed code k) {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf}
+/-- **A walk of the claim's code**, by the steps of any relation `tr` that has the code's own steps on the segment's bytes. -/
+theorem Regs.walkR {tr : MachineState → (MachineState → Prop) → Prop} (hl : ∀ s P, step1Acc (x.rd bs) (x.wr bs) Host.exe s P → tr s P) (hx : x.Ok) (hp : Placed code k) {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf}
     {jt' : List (Nat × Nat)} (hw : run code jt' cuts i S = some lv) {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {st : MachineState}
     (h : Regs x bs st.data.dmem rs ro) (hpc : st.pc = Host.addrOf (k + i)) (hm : Match (x.env st.data rs ro ret) S st.data)
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (x.env st.data rs ro ret) k) lv) {P : MachineState → Prop}
-    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (x.env st.data rs ro ret) k st' → Eventually (x.tr bs) P st') lv) : Eventually (x.tr bs) P st := by
+    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (x.env st.data rs ro ret) k st' → Eventually tr P st') lv) : Eventually tr P st := by
   obtain ⟨m, pc⟩ := st
   simp only at hpc
   subst hpc
-  refine eventually_trans _ _ _ _ (Eventually.of_imp (fun _ _ h ↦ .inl h) (run_reachesIn (Rd := x.rd bs) (Wr := x.wr bs) hp hw (h.wf hx)
+  refine eventually_trans _ _ _ _ (Eventually.of_imp (fun s P h ↦ hl s P (step1Acc_iff.mpr h)) (run_reachesIn (Rd := x.rd bs) (Wr := x.wr bs) hp hw (h.wf hx)
     (fun _ h ↦ mem_of_allOf hret h) hm (fun r b n hb i hi ↦ ?_) fun r b n hb hr i hi ↦ ?_)) fun st ⟨lf, hlf, h⟩ ↦ mem_of_allOf cont hlf st h
   · rcases List.mem_cons.mp (List.mem_of_getElem? hb) with e | e
     · cases e; exact .inr (.inr (.inl (hx.fr_stk (inRange_ofNat hi (by decide)))))
@@ -391,6 +407,14 @@ theorem Regs.walk (hx : x.Ok) (hp : Placed code k) {cuts : List Nat} {i : Nat} {
   · cases r with
     | zero => cases hb; exact .inr (.inl (hx.fr_stk (inRange_ofNat hi (by decide))))
     | succ j => exact ((h.ro j _ hb).resolve_left hr).1 i hi |>.1
+
+/-- **A walk inside a segment.** -/
+theorem Regs.walk (hx : x.Ok) (hp : Placed code k) {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf}
+    {jt' : List (Nat × Nat)} (hw : run code jt' cuts i S = some lv) {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {st : MachineState}
+    (h : Regs x bs st.data.dmem rs ro) (hpc : st.pc = Host.addrOf (k + i)) (hm : Match (x.env st.data rs ro ret) S st.data)
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk (x.env st.data rs ro ret) k) lv) {P : MachineState → Prop}
+    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (x.env st.data rs ro ret) k st' → Eventually (x.tr bs) P st') lv) : Eventually (x.tr bs) P st :=
+  h.walkR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hx hp hw hpc hm hret cont
 
 omit [Host] in
 /-- A region's written range, as addresses. -/
@@ -499,15 +523,6 @@ theorem Regs.word (hx : x.Ok) {m m' : MachineData} {rs : List (BitVec 64 × Nat)
 
 theorem frame_known {m : MachineData} (h : rspOf m = x.B + 8#64) {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} :
     m.regs.get64 .rsp = (Sym.ptr 0 8).eval (x.env m rs ro ret) := h
-
-/-- **A failed check stops the run**: a walk from a cut to one call of a stop entry. -/
-theorem Ctx.Ok.panic (hx : x.Ok) (hp : Placed code k) {i r : Nat} {cs : List (SBool × Bool)} {S : SState} {l : Label}
-    (hw : run code jt [] i frS = some [⟨cs, S, .call l r⟩]) (hl : l ∈ stopEntries) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
-    (hrsp : rspOf st.data = x.B + 8#64) (hf : Mapped st.data.dmem x.B 5384) : Eventually (x.tr bs) x.stp st := by
-  have hr : Regs x bs st.data.dmem [] [] := ⟨hf, fun _ h ↦ absurd h List.not_mem_nil, List.not_mem_nil, fun i r h ↦ by simp at h⟩
-  exact hr.walk hx hp hw (ret := (Host.addrOf (k + r)).toBitVec) hpc
-    (match_ofMachine_ro (ro := []) ⟨rfl, trivial⟩ ⟨frame_known hrsp, trivial⟩ trivial trivial trivial) ⟨rfl, trivial⟩
-    ⟨fun st1 ⟨_, _, h⟩ ↦ .done _ (hx.stops _ ⟨l, hl, h.1⟩), trivial⟩
 
 /-- **A call of `memset`** of `n` bytes at `p`, taken inside a segment. -/
 theorem Ctx.Ok.memset (hx : x.Ok) {st : MachineState} {p : BitVec 64} {n : Nat} (hpc : st.pc = Kraken.label! "memset") (hrsp : rspOf st.data = x.B)

@@ -134,7 +134,7 @@ theorem AbsorbCode.absorb_spec {S0 : Nat} (hcal : CallocSpec rt S0) (hms : Memse
   obtain ⟨_, hph⟩ := h.hashMany
   obtain ⟨_, hpf⟩ := h.keccakF
   obtain ⟨_, hpm⟩ := h.complete
-  exact absorb_spec_stack hp hpi hpc hpl hph hpf hpm (h.onceCall_spec _) hcal hms hmc
+  exact (absorb_spec_stack hp hpi hpc hpl hph hpf hpm (h.onceCall_spec _) hcal hms hmc).spec
 
 end
 

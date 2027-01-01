@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 /-!
 # `LinkedPlaces` of the frozen text, on numbers
 
-The four fields of `LinkedPlaces` (`docs/ai/prover-fv/drafts/proof-b/LinkedPlaces/LinkedPlaces-1r4.patch`) on the tables `pinnedRelro` (the held `proverRelro`) and `pinnedData` (the held `proverData`), for the addresses `A` of a layout, in numbers:
+The four fields of `LinkedPlaces` on the tables `pinnedRelro` (the held `proverRelro`) and `pinnedData` (the held `proverData`), for the addresses `A` of a layout, in numbers:
 `near` (the sign-extended low 32 bits of the distance of a target from its table are the distance), `placed` (off 0, a multiple of the alignment, ends below `2 ^ 64`), `apart` (two tables of different labels share no byte), `statics` (off 0).
 
 The alignment is the OLD `tableAlign` (`formal/Bridge/ProverAsm/Statement/Tables.lean` of the held tree `e584b425c5`, ported word for word as `tableAlignOld`): it has 8 for ten relocated tables where main has 1.

@@ -382,6 +382,8 @@ def BrBd [Host] (k ka kf : Nat) (D : Disp) (x : BrArgs) (c : Claim) (m0 : Machin
 /-- **What the dispatch of the job gives**: the pool's facts at the entry, the places of the closure and of its callees,
 the job's arguments, its regions, and the contract of `run_layers`.
 
+- `stop`: the dispatch may stop where the growth of the scratch was refused.
+- `small`: a task asks for so few lines that their layout does not overflow.
 - `bytes`: a byte that the claims read, or a byte of the output's parts, is shared data memory, off the runtime's, the
   pool's and the scratches' cells.
 - `outNw`, `outOff`, `outApart`: the output's parts are apart from each other and from what the claims read.
@@ -389,7 +391,8 @@ the job's arguments, its regions, and the contract of `run_layers`.
   source). -/
 structure BrAt [Host] (D : Disp) (x : BrArgs) (k ka kf kr N0 : Nat) : Prop where
   entryOk : LocalJob.EntryOk D
-  stop : ∀ st, AtStop st → D.stop st
+  stop : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st
+  small : x.need < 2 ^ 55
   code : NativeRustcX64.Placed x.v.code k
   reserve : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka
   grow : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf

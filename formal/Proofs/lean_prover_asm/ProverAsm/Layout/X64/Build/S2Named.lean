@@ -141,10 +141,10 @@ theorem build_1038C [StopOkC G Stp a] {ka kt : Nat} (hG : MallocsIn G k) (hGr : 
     s2_named hG hGr hp h hSr hSs hmal hal hfree hres hsort hA.wide339
 
 /-- **`split_stack` from `c339` to `c1038`, every stop named for the build's stage**: a run from `c339` comes to
-`c1038`, or to a `StageStop` of `buildStage k ka` from `s0` with its cause (a failed `malloc` or `__rust_alloc` of the
+`c1038`, or to a `StageStop` of `buildStage calls k ka` from `s0` with its cause (a failed `malloc` or `__rust_alloc` of the
 build, or an end of a callee of the build's), or to a state that no run from `s0` reaches. `StopFacts` refutes the
 panics; the reserve's and the sort's contracts are with their own ends (`ReserveE`, `SortE`). -/
-theorem s2_stage (s0 : MachineState) (hf : StopFacts a) {ka : Nat} (hp : Placed code k)
+theorem s2_stage {calls : List LibSite} (s0 : MachineState) (hf : StopFacts a) {ka : Nat} (hp : Placed code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S)
     (hmal : MallocSpec rt Sr) (hal : RustAllocStageSpec rt Sr ka) (hfree : FreeSpec rt Sr)
@@ -153,13 +153,13 @@ theorem s2_stage (s0 : MachineState) (hf : StopFacts a) {ka : Nat} (hp : Placed 
     (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun e => (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038
       (PEAt cold rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
-        StageStop (buildStage k ka) s0 e ∨ ¬ ProverX64V3Clmul.DispKit.Runs Host.exe s0 e) st :=
-  haveI := named_stopOkC (G := buildStage k ka) (a := a) s0 hf
-  s2_named (G := buildStage k ka) (ka := ka)
-    (Stp := fun e => StageStop (buildStage k ka) s0 e ∨ ¬ ProverX64V3Clmul.DispKit.Runs Host.exe s0 e)
+        StageStop (buildStage calls k ka) s0 e ∨ ¬ ProverX64V3Clmul.DispKit.Runs Host.exe s0 e) st :=
+  haveI := named_stopOkC (G := buildStage calls k ka) (a := a) s0 hf
+  s2_named (G := buildStage calls k ka) (ka := ka)
+    (Stp := fun e => StageStop (buildStage calls k ka) s0 e ∨ ¬ ProverX64V3Clmul.DispKit.Runs Host.exe s0 e)
     (fun _ hd => buildStage_malloc hd) buildStage_rustAlloc hp h hSr hSs hmal hal hfree
-    (ReserveS.of_sub (G := buildStage k ka) (a := a) reserveSub_mem hres)
-    (SortS.of_sub (G := buildStage k ka) (a := a) sortSub_mem hsort) hA
+    (ReserveS.of_sub (G := buildStage calls k ka) (a := a) reserveSub_mem hres)
+    (SortS.of_sub (G := buildStage calls k ka) (a := a) sortSub_mem hsort) hA
 
 end
 

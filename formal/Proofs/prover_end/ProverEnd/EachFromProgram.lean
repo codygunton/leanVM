@@ -35,7 +35,7 @@ that its binary meets these premises is an assumption of its own.
 
 **Not said**: that a call returns a proof. Nothing is said after 2658. That no earlier state is at the same address. A stop inside a setup, in `layout_of` or inside `segments::run` names its call by a possible run. The six fills on the way to 2658 are not named, and nothing is said of a later call.
 
-**Two premises that a real process does not meet today.** `DfKept` is false in a process that holds glibc 2.44, and `ListPlaced` is false for the release build: the theorems say nothing of them.
+**A premise that the release does not meet today.** `ListPlaced` is true of the linked test file of P.02 and false of the released library, which is another build (another allocator, compiler and link step). The theorems say nothing of the release.
 -/
 
 namespace ProverEnd
@@ -66,7 +66,7 @@ theorem each_execution_from_program_on (shape : CallShape)
     -- The linked file.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
+    (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
     (_hrule : CallRule m)
     -- The state at the call, and the program is the input's.
@@ -75,7 +75,7 @@ theorem each_execution_from_program_on (shape : CallShape)
     (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩) :
     ∃ n, Met e (@ProgramCallEnd shape _ Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n := by
   let := shape
-  obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC (.of_contracts hdk hRC) hT hSw
+  obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hT hSw
   exact program_call_trace hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv ht h0 fun hx ↦ ⟨replayFactsOf hx, replayParts_of_execute hx _⟩
 
 /-- **The same for a program with function ranges and source lines.**
@@ -86,7 +86,7 @@ theorem each_execution_from_caller
     -- The linked file.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
+    (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
     (hrule : CallRule m)
     -- The state at the call, and the program is the input's.
@@ -104,7 +104,7 @@ theorem each_execution_from_program
     -- The linked file.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
+    (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
     (hrule : CallRule m)
     -- The state at the call, and the program is the input's.

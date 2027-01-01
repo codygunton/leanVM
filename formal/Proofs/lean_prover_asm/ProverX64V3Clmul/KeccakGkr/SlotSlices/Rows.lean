@@ -10,8 +10,8 @@ import ProverAsm.Heavy
 # `slot_slices`' task: the sums as `F192`s, and their products with the high weight
 
 - `rows_loop`: 16 passes that interleave the three limbs of the word buffer into 64 sums of 24 bytes (`sumB`).
-- `mul_loop`: 64 passes, each adding to one unreduced sum of the slot the product of the high weight and a sum (`prodW`), or a stop if the high
-  table has no such entry.
+- `mul_loop`: 64 passes, each adding to one unreduced sum of the slot the product of the high weight and a sum (`prodW`); the high table has the
+  entry, so the bounds check passes.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotSlices
@@ -94,12 +94,6 @@ end
 
 sym_walk w414 := run code jt [414, 437] 414 rowS
 sym_walk w454 := run code jt [454, 497, 585] 454 mulS
-/-- The start of a pass, up to its bounds check: the high table's `Vec`. -/
-@[expose] public def mulP : SState := (initRo [0] [24]).withAlias (.reg .rax) 0 0
-
-sym_walk p454 := run code jt [585, 458] 454 mulP
-sym_walk x585 := run code jt [] 585 frS
-
 public section
 
 theorem row_ok : wordsOk w414.S0.mem 1 96 rowF = true := by heavy_decide
@@ -377,27 +371,6 @@ theorem MulAt.word {n v o : Nat} {ap b : BitVec 64} {s0 st : MachineState} {L : 
   obtain ⟨u, hu, e⟩ := addr_of_range ((Sym.inRange_iff hap).1 hq).1 ((Sym.inRange_iff hap).1 hq).2
   exact hoff u hu (by rw [← e]; exact inRange_ofNat (by omega) (by omega))
 
-/-- **A pass past the end of the high table** stops the run. -/
-theorem mul_panic (hx : x.Ok) (hp : Placed code k) {sums hb old : Nat → UInt8} {hv ha ap : BitVec 64} {hl c : Nat} {s0 st : MachineState}
-    (h0 : MulIn x bs sums hb old hv ha ap hl c s0) {j : Nat} (h : MulAt x k sums hb old ap c s0 454 j st) (hc : ¬ c < hl) : Eventually (x.tr bs) x.stp st := by
-  have hW : Wins x bs st.data.dmem [(hv, 24)] [0] := ⟨fun r hr ↦ by cases List.mem_singleton.1 hr; exact h0.vec.kept h.stp.kept, fun i r hi ↦ .inl (by
-    have := (List.getElem?_eq_some_iff.1 hi).1
-    simp only [List.length_cons, List.length_nil] at this
-    simp; omega)⟩
-  have m0 : Match (wenv st.data [(hv, 24)] [0]) (initRo [0] [24]) st.data := match_ofMachine_ro ⟨rfl, trivial⟩ trivial trivial trivial trivial
-  have len := MulAt.word h.stp h0.acc.noWrap h0.off1 (o := 16) (by decide) (by decide) h0.len
-  refine hW.walk hp p454 (ret := 0) h.pc (m0.withAlias (x := .reg .rax) (r := 0) (o := 0) (((h.stp.regs .rax rfl).trans h0.rax).trans (ptr0 _).symm))
-    ⟨trivial, trivial, trivial⟩ ⟨fun s' ⟨h1, _, h3⟩ ↦ ?_, fun s' ⟨_, c1, _⟩ ↦ ?_, trivial⟩
-  · exact hx.panic hp x585 (by simp [stopEntries]) h3 ((h1.regs .rsp (.reg .rsp) (by decide +kernel)).trans ((h.stp.regs .rsp rfl).trans h0.rsp))
-      fun i hi ↦ h1.kept_ro hW.wf _ (h.stp.kept _ (h0.fr.mapped i hi))
-  · exfalso
-    have e2 : (Sym.load 0 16 8).eval (wenv st.data [(hv, 24)] [0]) = BitVec.ofNat 64 hl := ld rfl len
-    have e1 : (Sym.reg .rbx).eval (wenv st.data [(hv, 24)] [0]) = BitVec.ofNat 64 c := (h.stp.regs .rbx rfl).trans h0.rbx
-    have := c1.1
-    simp only [SBool.eval, e1, e2, CmpOp.apply, low_W64, BitVec.ult_eq_decide, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h0.lt, Nat.mod_eq_of_lt h0.hlt] at this
-    simp at this
-    omega
-
 /-- **A pass of the products' loop.** -/
 theorem mul_step (hp : Placed code k) {sums hb old : Nat → UInt8} {hv ha ap : BitVec 64} {hl c : Nat} {s0 st : MachineState}
     (h0 : MulIn x bs sums hb old hv ha ap hl c s0) (hc : c < hl) {j : Nat} (hj : j < 64) (h : MulAt x k sums hb old ap c s0 454 j st) :
@@ -547,15 +520,13 @@ theorem mul_step (hp : Placed code k) {sums hb old : Nat → UInt8} {hv ha ap : 
     rw [ite_eq_left e]
     exact e ▸ fin s' _ h1 h3
 
-/-- **The products' loop**, or a stop. -/
-theorem mul_loop (hx : x.Ok) (hp : Placed code k) {sums hb old : Nat → UInt8} {hv ha ap : BitVec 64} {hl c : Nat} {s0 : MachineState}
-    (h0 : MulIn x bs sums hb old hv ha ap hl c s0) (hpc : s0.pc = Host.addrOf (k + 454)) (hrcx : reg s0.data .rcx = BitVec.ofNat 64 3072)
+/-- **The products' loop.** -/
+theorem mul_loop (hp : Placed code k) {sums hb old : Nat → UInt8} {hv ha ap : BitVec 64} {hl c : Nat} {s0 : MachineState}
+    (h0 : MulIn x bs sums hb old hv ha ap hl c s0) (hc : c < hl) (hpc : s0.pc = Host.addrOf (k + 454)) (hrcx : reg s0.data .rcx = BitVec.ofNat 64 3072)
     (hrdx : reg s0.data .rdx = x.B + BitVec.ofNat 64 208) (hrdi : reg s0.data .rdi = 0) :
-    Eventually (x.tr bs) (fun st ↦ x.stp st ∨ MulAt x k sums hb old ap c s0 497 64 st) s0 := by
+    Eventually (x.tr bs) (MulAt x k sums hb old ap c s0 497 64) s0 := by
   have h1 : MulAt x k sums hb old ap c s0 454 0 s0 := ⟨hpc, .refl _, hrcx, hrdx, hrdi, fun i hi ↦ by rw [h0.val i hi]; simp⟩
-  by_cases hc : c < hl
-  · exact Eventually.monoR (iter (N := 64) (fun _ _ hj h ↦ mul_step hp h0 hc hj h) 63 0 s0 rfl h1) fun _ h ↦ .inr h
-  · exact Eventually.monoR (mul_panic hx hp h0 h1 hc) fun _ h ↦ .inl h
+  exact iter (N := 64) (fun _ _ hj h ↦ mul_step hp h0 hc hj h) 63 0 s0 rfl h1
 
 end
 

@@ -8,7 +8,7 @@ import ProverEnd.Published
 
 `cold_keys` (`Joint/ColdKeys.lean`) has every premise of `prove_published_of_execute` together on `ColdLib.host2` at a
 first call, `RandomStateMasked` among them; the facts on the replay come from the execution (`replayFactsOf`,
-`replayParts_of_execute`) and the stacks from the library's budget (`proveLibrary_of_stacks`). So both theorems apply
+`replayParts_of_execute`) and the stacks from the library's budget (`proveLibraryDf_of_stacks`). So both theorems apply
 there with no premise left:
 
 - `pool_at_run_masked`: its first conclusion, the pool's parts at each stack from the runtime's budget to the workers';
@@ -43,8 +43,8 @@ example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : P
   obtain ⟨b, R, M, Sw, cd, P, hrk, -, -⟩ := cold_keys (Sl := 400) (Nat.le_refl _)
   obtain ⟨_, _, _, _, _, E⟩ := P.secs
   obtain ⟨_, hex⟩ := P.halts
-  obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks P.runtime P.df P.stack P.worker
-  exact ⟨b, Sw, (pool_at_run_masked (C₀ := C₀) P.list P.more P.prove P.execution P.link E P.exec P.objects P.tables B.toDf
+  obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks P.runtime P.df P.stack P.worker
+  exact ⟨b, Sw, (pool_at_run_masked (C₀ := C₀) P.list P.more P.prove P.execution P.link E P.exec P.objects P.tables B
     P.getenv h1 h2 h3 P.legal P.kept P.valid P.rate hrk hex (replayFactsOf hex) (replayParts_of_execute hex _)).1⟩
 
 /-- **`prove_published_of_execute` on `host2`**: all its premises hold, the random keys among them, so Prove's run from

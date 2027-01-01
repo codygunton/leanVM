@@ -114,6 +114,19 @@ theorem new_specAt [Host] {k : Nat} (hp : Placed code k) (hent : Kraken.label! n
   (new_specVia (Stp := fun _ => False) hp hent hS hR.via hkf a σ0 rw' dw lw m0 hpre).mono fun _ h => h.imp_right fun h =>
     h.elim (fun h => ⟨h.1, .inr h.2⟩) fun h => h.elim (fun ⟨_, _, _, _, hF, _, hs⟩ => ⟨hs.atStop, .inl ⟨hF, hs⟩⟩) False.elim
 
+/-- **The first call of `keccak_f`**: with a zero block before the data, the run reaches it (`KeccakAt`) or a failed allocation, or stops at an
+assertion that the arguments do not meet, from the allocator's contracts alone. -/
+theorem new_keccak [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Srt nl rw dw lw : Nat} {σ0 : RtState} {m0 : MachineData}
+    (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) (hmal : MallocSpec rt Srt) (hcal : CallocSpec rt Srt) (hz : 0 < zbOf dw lw) :
+    Eventually (_root_.step1 Host.exe) (fun st => KeccakAt k st ∨ FailStop st ∨ (AtStop st ∧ ¬ NewArgs nl rw dw lw)) ⟨m0, Host.addrOf k⟩ :=
+  (step0_cA (R := fun _ => rt) (F := True) (G := fun _ _ => True) (Stp := fun _ => False) hp hpre hS (Rooms.const hmal hcal).via
+    (entry_at (k := k) hpre hS).toRel).bind fun st' h =>
+    have stop : ∀ {s}, AtStop s ∧ NewStop True nl rw dw lw s → KeccakAt k s ∨ FailStop s ∨ (AtStop s ∧ ¬ NewArgs nl rw dw lw) :=
+      fun h => .inr (h.2.imp And.right fun hn => ⟨h.1, hn⟩)
+    h.elim (fun h => h.elim (fun h => .done _ (stop h)) fun ⟨_, h⟩ =>
+      (step1_call (R := fun _ => rt) (G := fun _ _ => True) (lanes := 4) hp hpre hS h).mono fun _ h =>
+        h.elim stop fun h => h.elim (fun h => absurd h.1 (by omega)) fun h => .inl h.1) False.elim
+
 /-- **`MerkleBuilder::new` meets its contract.** -/
 theorem new_specT [Host] {k : Nat} (hp : Placed code k) (hent : Kraken.label! newLabel = Host.addrOf k)
     {rt : Runtime} {S Srt lanes : Nat} (hS : 608 + Sc Srt ≤ S) (hmal : MallocSpec rt Srt)
@@ -131,5 +144,6 @@ end
 #guard_axioms new_specVia
 #guard_axioms new_specAt
 #guard_axioms new_spec
+#guard_axioms new_keccak
 
 end ProverAsm.Commit.X64.Merkle

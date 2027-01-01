@@ -27,20 +27,20 @@ open NativeRustcX64 ProverAsm.Runtime
 @[expose] public section
 
 def rowC6_03 : Row :=
-  { id := "C6.03", thm := "Deployment.Executor.FinishMemoryFixup", work := ["C6.03"], stops := [{ id := "s", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 3625 }]
+  { id := "C6.03", thm := "Deployment.Executor.FinishMemoryFixup", work := ["C6.03"], stops := [{ id := "segments_run@3625#1", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 3625 }]
     premises := List.flatten [
-      [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" "s" ProverX64V3Clmul.Execute.SegmentsRun.code],
-      [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed#2" "s" ProverX64V3Clmul.Execute.ExecuteRunClosure02.code],
+      [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" "segments_run@3625#1" ProverX64V3Clmul.Execute.SegmentsRun.code],
+      [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed#2" "segments_run@3625#1" ProverX64V3Clmul.Execute.ExecuteRunClosure02.code],
       [.notChecked "ClaimDrains" "a contract over all states"],
       [.notChecked "le" "free: Sd, a stack of the model, chosen by the row"],
       [.notChecked "le#2" "free: rt.budget and Sd, chosen by the row"],
-      Fin.keysP "s" "FinPre." Fin.finPreKeys ["stack", "pool", "steps", "rows", "blks", "bytes"] Fin.finGhosts,
-      Fin.keysP "s" "FixPre." Fin.fixKeys ["wIt", "outLow", "segs", "jtNw", "jt", "apart", "reads", "still", "low", "pool", "vt", "vtNw", "vtOff"] Fin.finGhosts,
-      [atStop "s" "pc" (fun _ ↦ true) (fun _ ↦ "") "the stop is at directive 3625 of segments::run, by its request"],
-      [atStop "s" "reg" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "R := rsp, chosen"],
-      [atStop "s" "df" dfB fun _ ↦ "df is set"],
-      [atStop "s" "dmem" (fun _ ↦ true) (fun _ ↦ "") "d := the stop's memory, chosen"],
-      Fin.keysP "s" "" Fin.fixSums ["forall", "forall#2"] Fin.finGhosts ] }
+      Fin.keysP "segments_run@3625#1" "FinPre." Fin.finPreKeys ["stack", "pool", "steps", "rows", "blks", "bytes"] Fin.finGhosts,
+      Fin.keysP "segments_run@3625#1" "FixPre." Fin.fixKeys ["wIt", "outLow", "segs", "jtNw", "jt", "apart", "reads", "still", "low", "pool", "vt", "vtNw", "vtOff"] Fin.finGhosts,
+      [atStop "segments_run@3625#1" "pc" (fun _ ↦ true) (fun _ ↦ "") "the stop is at directive 3625 of segments::run, by its request"],
+      [atStop "segments_run@3625#1" "reg" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "R := rsp, chosen"],
+      [atStop "segments_run@3625#1" "df" dfB fun _ ↦ "df is set"],
+      [atStop "segments_run@3625#1" "dmem" (fun _ ↦ true) (fun _ ↦ "") "d := the stop's memory, chosen"],
+      Fin.keysP "segments_run@3625#1" "" Fin.fixSums ["forall", "forall#2"] Fin.finGhosts ] }
 
 end
 

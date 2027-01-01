@@ -12,7 +12,7 @@ public import ProverX64V3Clmul.Pool.FinishCall.Window
 - `At3`: the state at 1856, as S3 leaves it.
 - `End3`: the state at 2009: the runtime at `σ1` and the workers' lines at `l1`, the column `witness::run`'s, every
 other byte that the build may use as at 1856, but `IN_TASK`, which is set, and the frame's bytes `wr3`.
-- `run_site`: from the one to the other, or to a stop (`FailStop`, where the allocator fails), on both paths: the
+- `run_site`: from the one to the other, or to a stop (a claim's `calloc` failed, `runCalls`), on both paths: the
 dispatch (`Disp.site_run`), and the claim of all tasks on the build's own thread (`ClaimRunAlloc.lone`).
 -/
 
@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64
 open ProverAsm.Layout.X64.Build.Disp
-open ProverAsm.Witness.X64.Tramp.Run (RunEnv run_claim)
+open ProverAsm.Witness.X64.Tramp.Run (RunEnv run_claim runCalls runCalls_exits)
 
 @[expose] public section
 
@@ -248,10 +248,20 @@ theorem at3_head (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     PastLAt cold rt S σ0 T pool wp cell sc a it m0 l fr Ex σ st.data ∧ RunOk S σ0 T pool wp cell sc m0 l σ S'' Sd e
         st.data
 
-/-- **D3's dispatch**, with the pool ready: from the test of `POOL` or from the instruction after it (the code goes on
+/-- **D3's dispatch opens** at `o`, with the job's facts `RunOk`; the run comes to the end of the wait (`JoinAt`) and from there to `Q`, or to a stop where a `calloc` of
+a claim failed (`runCalls kR`). `s1` is the state at the test of `POOL`. -/
+@[expose] def Open3 (i k kR : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : BuildArgs)
+    (m0 : MachineData) (l : Nat → BitVec 64 × Nat) (σ : RtState) (S'' Sd : Nat) (e : RunEnv) (Q : MachineState → Prop) (o : MachineState) : Prop :=
+  ∃ s1, ProverAsm.Runtime.X64.DispSite.AtOpen (site3At i) k rt σ0 T pool wp cell sc (entryM m0) a.taken (rspOf m0) l σ s1 o ∧
+    (reg s1 .rbx).toNat = e.nBlocks ∧ RunOk S σ0 T pool wp cell sc m0 l σ S'' Sd e s1 ∧
+    Eventually (step1 Host.exe) (fun w ↦ ClaimNull (runCalls kR) w ∨ ProverAsm.Runtime.X64.DispSite.JoinAt (site3At i) k rt T pool wp sc (rspOf m0) l σ Sd
+      (forEachJob runTrampoline e.data (addrOf runVtableLabel) e.nBlocks) e.J e.eff (InRange e.col (8 * (e.slots * e.n))) s1 o w ∧
+      Eventually (step1 Host.exe) Q w) o
+
+/-- **D3's dispatch with the opening and the end of its wait**, with the pool ready: from the test of `POOL` or from the instruction after it (the code goes on
 at `i`) to S4's
 start, or to a stop where the allocator fails. `s1` is the state at the test, `s` the one at S3's end. -/
-theorem disp_2009 {i : Nat} (hok : SiteB (site3At i)) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
+theorem disp_visits {i : Nat} (hok : SiteB (site3At i)) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     {kR kL kLin S'' Sd perf eff : Nat}
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
@@ -263,8 +273,8 @@ theorem disp_2009 {i : Nat} (hok : SiteB (site3At i)) (hp : Placed ProverX64V3Cl
     (A : At3 none k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog
         padLen s) {s1 : MachineState}
     (H : HeadEnd k (rspOf m0) (tb + addrOf inTaskDtpoffLabel) perf eff s.data s1) :
-    Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨ ∃ σ1 l1, End3 none k rt S σ0 T pool wp cell sc a
-        (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col nInputs nLog s.data σ1 l1 st)
+    Eventually (step1 Host.exe) (Open3 i k kR rt S σ0 T pool wp cell sc a m0 l σ S'' Sd (env3 (rspOf m0) inp col pad nInputs nLog padLen) fun st ↦
+      ∃ σ1 l1, End3 none k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col nInputs nLog s.data σ1 l1 st)
       ⟨s1.data, Host.addrOf (k + i)⟩ := by
   have hS8 : 8 ≤ S := by omega
   have hF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
@@ -273,7 +283,7 @@ theorem disp_2009 {i : Nat} (hok : SiteB (site3At i)) (hp : Placed ProverX64V3Cl
     h.frame.inFrag_iff.2 (by have := (frame_iff h).1 hq; omega)
   have hitF : ¬ InRange (rspOf m0) 2888 (tb + addrOf inTaskDtpoffLabel) := fun hq ↦ it_notFrag h hS8 (hfr hq)
   obtain ⟨P, K⟩ := head_facts h hS8 hS hlin A H
-  generalize he : env3 (rspOf m0) inp col pad nInputs nLog padLen = e at K
+  generalize he : env3 (rspOf m0) inp col pad nInputs nLog padLen = e at K ⊢
   have hdata : e.data = rspOf m0 + 928#64 := by subst he; rfl
   have hslots : e.slots = 50 := by subst he; rfl
   have hen : e.n = 2 ^ nLog := by subst he; rfl
@@ -315,12 +325,12 @@ theorem disp_2009 {i : Nat} (hok : SiteB (site3At i)) (hp : Placed ProverX64V3Cl
   have capB : ∀ i < 8, InRange (rspOf m0) 2888 (rspOf m0 + 2192#64 + BitVec.ofNat 64 i) := fun i hi ↦ by
     rw [show rspOf m0 + 2192#64 + BitVec.ofNat 64 i = _ from add_ofNat_add _ 2192 i]
     exact inR _ (by omega)
-  refine (site_run hok hp h hT (tr := runTrampoline)
+  refine (site_visits hok hp h hT (tr := runTrampoline)
     (show (runVtableLabel, runTrampoline) ∈ buildJobVtables from by decide) (s := ⟨s1.data,
         Host.addrOf (k + i)⟩) P rfl H.rsp (H.df.trans A.df) (Sd := Sd)
-    (by show Sd + 128 + 8 ≤ S; omega) (by omega) failStop_ok rfl
-    (run_jobAt hpR hpL hpLin K hdata hslots hrbx hColL hbud hd (hhu.of_kept P.hole))).mono fun st hst ↦
-        hst.imp_right fun ⟨σ1, l1, E⟩ ↦ ?_
+    (by show Sd + 128 + 8 ≤ S; omega) (by omega) (claimNull_ok runCalls_exits) rfl
+    (run_jobAt hpR hpL hpLin K hdata hslots hrbx hColL hbud hd (hhu.of_kept P.hole))).mono fun o ⟨O, ho⟩ ↦ ⟨s1.data, O, hrbx, K, ho.mono fun w hw ↦ hw.imp_right
+    fun ⟨hw, hs⟩ ↦ ⟨hw, hs.mono fun st ⟨σ1, l1, E⟩ ↦ ?_⟩⟩
   have hline := E.lines fun i hi q hq hx ↦ (word_firm h hi (.inl hq)).2 (loose_mono P.sub (hColL q hx))
   have frw : ∀ {q}, (∀ w ∈ wr3, ¬ InRange (rspOf m0 + BitVec.ofNat 64 w.1) w.2 q) → ¬ FrW (site3At i) (rspOf m0) q :=
       fun hw ⟨x, hx, hin⟩ ↦
@@ -368,12 +378,33 @@ theorem disp_2009 {i : Nat} (hok : SiteB (site3At i)) (hp : Placed ProverX64V3Cl
     obtain ⟨m, m', hend, hag, hhole, hst'⟩ := E.ends
     rw [hst' q hqJ, run_column K hend hag (hhole q hqJ) hq, hin1, hshape, hcole]
 
-/-- **D3**, from S3's end to S4's start, or to a stop where the allocator fails, or, with no pool, to the test of
+/-- **D3's dispatch**, with the pool ready: from the test of `POOL` or from the instruction after it (the code goes on
+at `i`) to S4's
+start, or to a stop where the allocator fails. `s1` is the state at the test, `s` the one at S3's end. -/
+theorem disp_2009 {i : Nat} (hok : SiteB (site3At i)) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
+    {kR kL kLin S'' Sd perf eff : Nat}
+    (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
+    (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
+    (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
+    (hbud : rt.budget ≤ S'') (hS : S'' + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
+    (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S'' + 1328)
+    (hd : DrainSpecMachine rt Sd cell sc.off) (hhu : HoleUnmapped m0.dmem)
+    (A : At3 none k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog
+        padLen s) {s1 : MachineState}
+    (H : HeadEnd k (rspOf m0) (tb + addrOf inTaskDtpoffLabel) perf eff s.data s1) :
+    Eventually (step1 Host.exe) (fun st ↦ ClaimNull (runCalls kR) st ∨ ∃ σ1 l1, End3 none k rt S σ0 T pool wp cell sc a
+        (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col nInputs nLog s.data σ1 l1 st)
+      ⟨s1.data, Host.addrOf (k + i)⟩ :=
+  (disp_visits hok hp hpR hpL hpLin h hT hbud hS hSd hlin hd hhu A H).bind fun _ ⟨_, _, _, _, h⟩ ↦ h.bind fun _ h ↦
+    h.elim (fun h ↦ .done _ (.inl h)) fun h ↦ h.2.mono fun _ h ↦ .inr h
+
+/-- **D3 by its call or its dispatch**: to the inline call (2008) or to the opening (`Open3`), and from there as `run_site_at` says; from S3's end to S4's start, or to a stop where the allocator fails, or, with no pool, to the test of
 `POOL`. `S''` bytes of stack serve the C
 library's calls of a claim, `Sd`
 bytes a claim; the hole is unmapped at the start; `kR`, `kL` and `kLin` place the trampoline, its closure `lanes` and
 `positions::linear`. -/
-theorem run_site_at (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kR kL kLin S'' Sd : Nat}
+theorem run_visits (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kR kL kLin S'' Sd : Nat}
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc
@@ -384,11 +415,13 @@ theorem run_site_at (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
     (A : At3 cold k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog
         padLen
     s) :
-    Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨ (∃ σ1 l1, End3 cold k rt S σ0 T pool wp cell sc a
-        (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ
-      inp col nInputs nLog s.data σ1 l1 st) ∨ cold ≠ none ∧ Test3 cold k rt S σ0 T pool wp cell sc a
-          (tb + addrOf inTaskDtpoffLabel)
-        m0 l fr Ex σ S'' Sd (env3 (rspOf m0) inp col pad nInputs nLog padLen) s.data st) s := by
+    Eventually (step1 Host.exe) (fun v ↦
+      ((∃ s1, (reg s1 .rbx).toNat = 2 ^ nLog / 512 ∧ InlAt k (rspOf m0) s1 v) ∧
+        Eventually (step1 Host.exe) (fun st ↦ ClaimNull (runCalls kR) st ∨ ∃ σ1 l1, End3 cold k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col nInputs nLog s.data σ1 l1 st) v) ∨
+      Open3 1892 k kR rt S σ0 T pool wp cell sc a m0 l σ S'' Sd (env3 (rspOf m0) inp col pad nInputs nLog padLen)
+        (fun st ↦ ∃ σ1 l1, End3 cold k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col nInputs nLog s.data σ1 l1 st) v ∨
+      cold ≠ none ∧ Test3 cold k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel)
+        m0 l fr Ex σ S'' Sd (env3 (rspOf m0) inp col pad nInputs nLog padLen) s.data v) s := by
   have hS8 : 8 ≤ S := by omega
   have hF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
   have hself : InRange (tb + addrOf inTaskDtpoffLabel) 1 (tb + addrOf inTaskDtpoffLabel) := by unfold InRange; simp
@@ -396,7 +429,7 @@ theorem run_site_at (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
     h.frame.inFrag_iff.2 (by have := (frame_iff h).1 hq; omega)
   have hitF : ¬ InRange (rspOf m0) 2888 (tb + addrOf inTaskDtpoffLabel) := fun hq ↦ it_notFrag h hS8 (hfr hq)
   refine (at3_head hp h hS8 hS hlin A).bind fun s1 ⟨perf, eff, hTT, H, P, K⟩ ↦ ?_
-  generalize he : env3 (rspOf m0) inp col pad nInputs nLog padLen = e at K
+  generalize he : env3 (rspOf m0) inp col pad nInputs nLog padLen = e at K ⊢
   have hdata : e.data = rspOf m0 + 928#64 := by subst he; rfl
   have hslots : e.slots = 50 := by subst he; rfl
   have hen : e.n = 2 ^ nLog := by subst he; rfl
@@ -445,8 +478,8 @@ theorem run_site_at (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
   · -- the trampoline on the build's own thread
     have h8 : 8 ≤ (rspOf m0).toNat := h.frame.1
     have e1 : (rspOf m0 - 8#64).toNat = (rspOf m0).toNat - 8 := Fragment.sub_toNat (n := 8) h8
-    refine (inl_run (F := rspOf m0) hp hpc H.rsp (fun i hi ↦ (P.inFrag h hS8 (h.frame.inFrag_iff.2 ?_)).2.2)
-      (by unfold NoWrap; rw [e1]; omega)).bind fun s2 I ↦ ?_
+    refine (inl_visits (F := rspOf m0) hp hpc H.rsp (fun i hi ↦ (P.inFrag h hS8 (h.frame.inFrag_iff.2 ?_)).2.2)
+      (by unfold NoWrap; rw [e1]; omega)).mono fun v ⟨hv, hrun⟩ ↦ .inl ⟨⟨s1.data, by rw [hrbx, hnb], hv⟩, hrun.bind fun s2 I ↦ ?_⟩
     · rw [toNat_add_ofNat _ _ (by rw [e1]; omega), e1]; omega
     have P2 := P.entered h hS8 I.kept I.same
     have j2 : ∀ {q}, JobByte S σ0 T pool wp cell sc m0 l σ s1.data q → s2.data.dmem.get? q = s1.data.dmem.get? q :=
@@ -470,7 +503,7 @@ theorem run_site_at (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
       omega
     have C := run_claim (T := 1) (tbs := sc.tbs) (ids := False) (vt := addrOf runVtableLabel) (cell := cell) hpR hpL
         hpLin K2.ok hbud
-      (fun p hp ↦ (K2.byte p hp).1.off.2.1) (stop := FailStop) (fun _ hx ↦ hx)
+      (fun p hp ↦ (K2.byte p hp).1.off.2.1) (stop := ClaimNull (runCalls kR)) (fun _ hx ↦ hx)
     have hW : ∀ c q, blocksW (bufsRanges e.bufs) c q → e.J q ∧ InRange e.col (8 * (e.slots * e.n)) q := fun c q hq ↦
         K2.writes hq
     rw [hent]
@@ -499,7 +532,7 @@ theorem run_site_at (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
         st.data.dmem.get? q = s1.data.dmem.get? q := fun hj hc ↦ ((hby _ (jb2 hj)).2 fun hx ↦ hc (hW _ _ hx).2).trans
             (j2 hj)
     obtain ⟨bs, _, _, ⟨-, hQ⟩, -⟩ := F.run
-    refine .inl ⟨σ1, l1, ?_, ?_, F.df, ?_, ?_, ?_, P3, hlv, hitW (keep hitJ hitC),
+    refine ⟨σ1, l1, ?_, ?_, F.df, ?_, ?_, ?_, P3, hlv, hitW (keep hitJ hitC),
       H.cap.of_agree fun i hi ↦ keep (hfrB (capB i hi)) (hfrC (capB i hi)), fun q hj ↦ (hby q (jb2 (jb hj))).1,
           fun q hj hc hi hw ↦ ?_,
       fun q hq ↦ ?_⟩
@@ -527,11 +560,38 @@ theorem run_site_at (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
     have hT : 2 ≤ T := by
       have : perf + eff = T := hTT
       omega
-    have hx := disp_2009 (i := 1892) site3_ok hp hpR hpL hpLin h hT hbud hS hSd hlin hd hhu A H
-    rw [show (⟨s1.data, Host.addrOf (k + 1892)⟩ : MachineState) = s1 from by rw [← hpc]] at hx
-    exact hx.mono fun _ hx ↦ hx.imp_right .inl
+    have hx := disp_visits (i := 1892) site3_ok hp hpR hpL hpLin h hT hbud hS hSd hlin hd hhu A H
+    rw [show (⟨s1.data, Host.addrOf (k + 1892)⟩ : MachineState) = s1 from by rw [← hpc], he] at hx
+    exact hx.mono fun _ hx ↦ .inr (.inl hx)
 
-/-- **D3 with the pool ready**, from S3's end to S4's start, or to a stop where the allocator fails. -/
+/-- **D3**, from S3's end to S4's start, or to a stop where the allocator fails, or, with no pool, to the test of
+`POOL`. `S''` bytes of stack serve the C
+library's calls of a claim, `Sd`
+bytes a claim; the hole is unmapped at the start; `kR`, `kL` and `kLin` place the trampoline, its closure `lanes` and
+`positions::linear`. -/
+theorem run_site_at (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kR kL kLin S'' Sd : Nat}
+    (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
+    (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc
+    proveBuildLoc a m0)
+    (hbud : rt.budget ≤ S'') (hS : S'' + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S) (hlin : ProverAsm.Statement.Keccak.linearStack
+    ≤ S'' + 1328)
+    (hd : DrainSpecMachine rt Sd cell sc.off) (L : LoneLib rt (sc.tbs 0)) (hhu : HoleUnmapped m0.dmem)
+    (A : At3 cold k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog
+        padLen
+    s) :
+    Eventually (step1 Host.exe) (fun st ↦ ClaimNull (runCalls kR) st ∨ (∃ σ1 l1, End3 cold k rt S σ0 T pool wp cell sc a
+        (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ
+      inp col nInputs nLog s.data σ1 l1 st) ∨ cold ≠ none ∧ Test3 cold k rt S σ0 T pool wp cell sc a
+          (tb + addrOf inTaskDtpoffLabel)
+        m0 l fr Ex σ S'' Sd (env3 (rspOf m0) inp col pad nInputs nLog padLen) s.data st) s :=
+  (run_visits hp hpR hpL hpLin h hbud hS hSd hlin hd L hhu A).bind fun _ hv ↦ by
+    rcases hv with ⟨-, h⟩ | ⟨_, _, _, _, h⟩ | h
+    · exact h.mono fun _ h ↦ h.imp_right .inl
+    · exact h.bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun h ↦ h.2.mono fun _ h ↦ .inr (.inl h)
+    · exact .done _ (.inr (.inr h))
+
+/-- **D3 with the pool ready**, from S3's end to S4's start, or to a stop where a `calloc` of a claim failed (`runCalls`). -/
 theorem run_site (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kR kL kLin S'' Sd : Nat}
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
@@ -543,7 +603,7 @@ theorem run_site (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {
     (A : At3 none k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog
         padLen
     s) :
-    Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨ ∃ σ1 l1, End3 none k rt S σ0 T pool wp cell sc a
+    Eventually (step1 Host.exe) (fun st ↦ ClaimNull (runCalls kR) st ∨ ∃ σ1 l1, End3 none k rt S σ0 T pool wp cell sc a
         (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ
       inp col nInputs nLog s.data σ1 l1 st) s :=
   (run_site_at hp hpR hpL hpLin h hbud hS hSd hlin hd L hhu A).mono fun _ hx ↦
@@ -552,6 +612,7 @@ theorem run_site (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {
 end
 
 #guard_axioms at3_head
+#guard_axioms run_visits
 #guard_axioms run_site
 
 end ProverAsm.Layout.X64.Build.D3

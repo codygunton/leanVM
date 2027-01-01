@@ -6,7 +6,7 @@ import ProverX64V3Clmul.Runtime.Threads.Start.Count
 # The start's run, piece by piece (threads, a thread's start)
 
 `start_safe` composes the start's pieces at the run level, as `drain_safe_rd` composes `drain`'s. The pieces are of
-two kinds (`HANDOFF.md`, worker `ThreadStart11`'s finding):
+two kinds:
 
 - **runs of steps within the rely** (`Eventually` of `StepP`): the frame segments, the accesses, and the library calls
   that leave the library's state as it was (`TlsCalls`, `MemCalls`). `spos_upto` takes one from a position

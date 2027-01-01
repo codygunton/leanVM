@@ -146,7 +146,7 @@ theorem c620_state : ∃ (_ : Host) (rt : Runtime) (tb : BitVec 64) (off S0 Sw S
   obtain ⟨t, ht, h0⟩ := trace_exists ⟨_, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩
   obtain ⟨j, -, hpc, hj⟩ := (to_with_call (Te := 8000 + segRunFrame + frameSize + 672) P E (by decide)).along_trace ht h0
   refine ⟨_, (wrt 1312).withBudget 1312, _, _, _, Sw, 7440, 8000, _, kw, _, _, _, _, _, _, t, j, ⟨hw, ⟨k, E.once⟩, ⟨ks, E.seg⟩, ⟨km, E.spread⟩, hvar, hget, E.code, E.segCode, E.extra⟩,
-    ⟨E.start, E.loaded, E.made, E.valid, P.reads⟩, ⟨E.runtime.withBudget, .of_contracts P.df E.runtime.withBudget, P.getenv⟩, ⟨by decide, E.worker, by decide, Nat.le_refl _⟩,
+    ⟨E.start, E.loaded, E.made, E.valid, P.reads⟩, ⟨E.runtime.withBudget, .of_contracts ProverAsm.Witness.ColdLib.dfKept2 E.runtime.withBudget, P.getenv⟩, ⟨by decide, E.worker, by decide, Nat.le_refl _⟩,
     ⟨m1, y, es, E.serial, C, hC _⟩, ht, h0, ?_, hj⟩
   rw [← hpc]
 

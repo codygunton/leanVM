@@ -1,0 +1,203 @@
+import ProverX64V3Clmul.Runtime.Threads.Design.X64
+import ProverAsm.P02CertSrc.LibPart
+import Elf.X64.HostExt
+import ProverAsm.P02CertSrc.FrozenPlaced
+import ProverAsm.Runtime.LibcWitness.NoReturn
+
+/-!
+# The thread model's fixed premises on P.02's host (threads)
+
+The thread model (`Design/*`, `DrainEnds`, `StartSafe`, the `Start/*` and `Pool/*` lemmas) takes fixed premises about
+the real machine. This file puts them on P.02's host: `mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX`, the
+certified layout of the linked file (`fs` the functions, `ts` the tables, `Xs` the other sections of the image) with the
+C library in its gap (`LibAddrs imps wk E lib`, `P02CertSrc/LibPart.lean`). Here it is stated for every `fs ts X lib`
+of that form; `ProverAsm/P03/Threads.lean` takes the certificate's own `fs ts Xs` (it needs the linked file), and the
+recorded process's `lib` is `ProverAsm/P03Rec/Library.lean`'s (it needs the recording).
+
+| premise | instantiated how | status |
+|---|---|---|
+| `hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []` (`NoCodeAt lib`) | any `lib` with a place at a label of a section of the host | **FALSE**: `not_noCodeAt_import` (a library entry, `syscall` among them: `StartLibs.sys`), `not_noCodeAt_sec` / P03's `stub_hlib` (the image's stub `__tls_get_addr@PLT`: `StartLibs.tlsLib`) |
+| `lib` apart from the program's segments (`LibOffSecs`) | `lib := InSecs libSecs`, the library's sections | proved: `libCode_apart`, from the layout's check alone |
+| `lib (label! "__tls_get_addr@PLT")` (`StartLibs.tlsLib`, `TlsCalls`, `SiteLib`) with `LibOffSecs` | the stub is a section of the image (`Code.stubSec ∈ Xs`) | **FALSE** together: `not_lib_of_image`, P03's `stub_not_lib`. The way out: key the TLS call at the library's `__tls_get_addr`, the stub a program step |
+| `LibModel rt Call L.errnoOff` (`LibContracts`) | `libApart`, `startApart`: the recorded host's `lib_apart`, `start_apart` (`P03Rec/Library.lean`) | the two apart clauses proved (recorded host); the contract clauses OPEN: trusted of glibc, no `Call : LibCalls G` defined (no model of the library's state `G`) |
+| `OwnApart Call (ThreadsOwn L)` | — | OPEN: no `Call`, no `L` |
+| `ThreadsAt lib Call Spawn L S0` | — | OPEN: no `S0`, `Spawn` or `L`; the threads' stacks, blocks and `fs` bases are the recorded process's (the real-run kit, branch `realrun-kit`), not the certificate's |
+| `HostImage` | the host's directives | a definition, instantiated by the host; at P.02's host it holds the library's placeholder sections too (`LibPart`: one byte per function), not only the program's image |
+| `PoolLayout` (`p`, `wp`, `T`, `record`, `tls`, `stack`, `errnoOff`, `statics`), `IdleBytes L` | — | OPEN: the pool's heap addresses, the threads' blocks and stacks and `errnoOff` are the recorded process's (not in the certificate); `statics` is named by labels (`startStatics`, the GOT slots of `threadSyms`) but no definition of `L.statics` from them exists; no `tp` field |
+| `hlib` over the program's part only (`LibOffSecs progSecs lib`) WITH the sequential contracts (`MemcpySpec`, `MemsetSpec`, `MemSpecs`, the allocator's, `RuntimeContracts`) on one host | P.02's host with a library part `lib` | the first proved for every `lib` (`libCode_apart`); the contracts hold vacuously at most where `lib` is the recorded placeholders (`spec_data_sec`); with glibc's code as `lib` (which `LibAddrs` allows, its code being free) they are OPEN: no `lib` with the library's code exists (the library's constant bytes: `Runtime.Fixes`, `Runtime/X64/CallRule.lean`), and the contracts are trusted or lane B's |
+
+**The two on one host.** A host without the library's code makes `hlib` true and the contracts false (a step at a
+directive-free place stays put). P.02's host has the library's sections, so `hlib` as `NoCodeAt lib` is false there
+(`not_noCodeAt_import`), and as `LibOffSecs`, over the program's sections, it holds (`libCode_apart`). The contracts then
+rest on what code `lib` carries: with the recorded placeholders they fail (`spec_data_sec`, given a state of the
+precondition that returns elsewhere); with glibc's code they are the open obligation.
+-/
+
+namespace ProverAsm.Threads.Instance
+
+open NativeRustc.ElfWitness NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Runtime.X64 ProverAsm.Runtime
+open ProverAsm.P02CertSrc
+
+/-! ## `hlib` -/
+
+/-- **The premise `hlib`** of the thread proofs (`Start/*`, `Pool/*`): at no place of the library does the host have a
+directive. -/
+def NoCodeAt [Host] (lib : Int64 → Prop) : Prop := ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []
+
+theorem takeWhile_dropWhile_ne_nil {α : Type} (f : α → Int64) (a : Int64) {w : List α} {x : α} (hx : x ∈ w)
+    (hxa : f x = a) : (w.dropWhile fun z ↦ decide (f z ≠ a)).takeWhile (fun z ↦ decide (f z = a)) ≠ [] := by
+  induction w with
+  | nil => simp at hx
+  | cons y ys ih =>
+    by_cases hy : f y = a
+    · simp [hy]
+    · rw [List.dropWhile_cons_of_pos (by simpa using hy)]
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact absurd hxa hy
+      · exact ih hx
+
+/-- **At the address of each directive the host has a directive.** -/
+theorem dirs_ne_nil [Host] {i : Nat} (hi : i < Host.prog.length) :
+    Host.exe.directivesAtAddress (Host.addrOf i) ≠ [] := by
+  have hw := Kraken.Executable.getElem?_withAddresses_eq (e := Host.exe) i
+  rw [Host.exe_getElem?, List.getElem?_eq_getElem hi, Option.map_some, Option.map_some] at hw
+  intro h
+  unfold Kraken.Executable.directivesAtAddress at h
+  exact takeWhile_dropWhile_ne_nil (w := Host.exe.withAddresses) (fun z ↦ z.addr) (Host.addrOf i)
+    (List.mem_of_getElem? hw) rfl (List.map_eq_nil_iff.mp h)
+
+/-- **A label of a placed function has a directive at its address.** -/
+theorem placed_label_dirs [Host] {F : List Directive} {k j : Nat} {l : Label} (hP : Placed F k)
+    (hj : F[j]? = some (.label l)) : Host.exe.directivesAtAddress (Kraken.label! l) ≠ [] := by
+  rw [hP.label hj]
+  apply dirs_ne_nil
+  have hjl := (List.getElem?_eq_some_iff.mp hj).1
+  obtain ⟨t, ht⟩ := hP.1
+  have : (Host.prog.drop k).length = F.length + t.length := by rw [← ht, List.length_append]
+  rw [List.length_drop] at this
+  omega
+
+theorem not_noCodeAt [Host] {F : List Directive} {k j : Nat} {l : Label} (hP : Placed F k)
+    (hj : F[j]? = some (.label l)) {lib : Int64 → Prop} (hl : lib (Kraken.label! l)) : ¬ NoCodeAt lib :=
+  fun h ↦ placed_label_dirs hP hj (h _ hl)
+
+/-- **`hlib` is false at a label of any section of an extended host**, for every `lib` with a place there. -/
+theorem not_noCodeAt_sec {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
+    (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
+    {j : Nat} {l : Label} (hj : s.prog[j]? = some (.label l)) :
+    letI : Host := mkX64HostExt spec lay X hX
+    ∀ lib : Int64 → Prop, lib (Kraken.label! l) → ¬ NoCodeAt lib := by
+  let : Host := mkX64HostExt spec lay X hX
+  obtain ⟨k, hP, -⟩ := X64ElfLayout.structuralOkExt_addrOf hX hs
+  exact fun _ hl ↦ not_noCodeAt hP hj hl
+
+/-- **`hlib` is false at each function of the C library in P.02's host**: an import `l` that the loader's list `E`
+binds (`syscall`, which `StartLibs.sys` and `Pool/Off`'s `hsys` put among the library's places, is one) is a label of
+a section of `lib`, so the host has directives at its address. -/
+theorem not_noCodeAt_import {fs : List FnAt} {ts : List TabAt} {X lib : List (FlatSec Instr ConstExpr)}
+    {imps wk : List Kraken.Label} {E : List (Kraken.Label × Option Nat)}
+    (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (X ++ lib) = true) (h : LibAddrs imps wk E lib) {l : Label}
+    {a : Nat} (hE : (l, some a) ∈ E) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX
+    ∀ p : Int64 → Prop, p (Kraken.label! l) → ¬ NoCodeAt p := by
+  obtain ⟨⟨l', hl', e1⟩, -⟩ := codeTab_entry h.own (h.here l a hE)
+  obtain rfl := labelKey_inj e1
+  obtain ⟨s, hs, hl⟩ := List.mem_flatMap.mp hl'
+  obtain ⟨d, hd, hdl⟩ := List.mem_filterMap.mp hl
+  obtain ⟨j, hj⟩ := List.getElem?_of_mem hd
+  cases d <;> simp only [labelOf, reduceCtorEq, Option.some.injEq] at hdl
+  subst hdl
+  have hs' : s ∈ (layOf fs ts).rawSectionsExt (specOf fs ts) (X ++ lib) := by
+    rw [raw_gap]
+    exact List.mem_append_right _ hs
+  exact not_noCodeAt_sec hX hs' hj
+
+/-! ## The library's code apart from the program's -/
+
+/-- The address `pc` is a byte of one of the sections `ss`. -/
+def InSecs (ss : List (FlatSec Instr ConstExpr)) (pc : Int64) : Prop :=
+  ∃ s ∈ ss, s.vaddr ≤ pc.toBitVec.toNat ∧ pc.toBitVec.toNat < s.vaddr + s.byteLen
+
+/-- **The places `lib` are apart from the sections `ss`** (the coming premise, with `ss` the program's sections). -/
+def LibOffSecs (ss : List (FlatSec Instr ConstExpr)) (lib : Int64 → Prop) : Prop := ∀ pc, lib pc → ¬ InSecs ss pc
+
+/-- **The library's sections are apart from the program's** in P.02's host, by the layout's check alone
+(`structuralOkExt_pairwise`): `lib := InSecs lib` meets `LibOffSecs`. -/
+theorem libCode_apart {fs : List FnAt} {ts : List TabAt} {X lib : List (FlatSec Instr ConstExpr)}
+    (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (X ++ lib) = true) :
+    LibOffSecs (fs.map fnSec ++ (ts.map tabSec ++ X)) (InSecs lib) := by
+  have hp := X64ElfLayout.structuralOkExt_pairwise hX
+  rw [raw_gap, List.pairwise_append] at hp
+  rintro pc ⟨t, ht, t1, t2⟩ ⟨s, hs, s1, s2⟩
+  rcases hp.2.2 s hs t ht with h | h <;> omega
+
+/-- **A section of the program that begins with a label has it among its bytes**: so no `lib` apart from the
+program's sections (`LibOffSecs`) has a place at that label. -/
+theorem not_lib_of_image {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
+    (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
+    {l : Label} {rest : Program} (hp : s.prog = .label l :: rest) (hb : 0 < s.byteLen) (hv : s.vaddr < 2 ^ 64)
+    {ss : List (FlatSec Instr ConstExpr)} (hss : s ∈ ss) :
+    letI : Host := mkX64HostExt spec lay X hX
+    ∀ lib : Int64 → Prop, LibOffSecs ss lib → ¬ lib (Kraken.label! l) := by
+  intro lib hoff hl
+  refine hoff _ hl ⟨s, hss, ?_⟩
+  rw [X64ElfLayout.structuralOkExt_label hX hs hp, Int64.toBitVec_ofNat', BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv]
+  omega
+
+/-! ## The sequential contracts need the library's code -/
+
+/-- **A data block does not step**: at a directive `.byteArray bs` with bytes, Kraken's step ends in `unimplemented`. -/
+theorem stuck_of_data [Host] {k : Nat} {bs : ByteArray} (hd : Host.prog[k]? = some (.byteArray bs))
+    (hz : 0 < Host.layout.size k) (hb : 0 < bs.size) {s : MachineData} {P : MachineState → Prop} :
+    ¬ step1 Host.exe ⟨s, Host.addrOf k⟩ P := fun h ↦ by
+  have := LibcWitness.interp_of_step1 hd hz h
+  simp [Directive.interp, ByteArray.isEmpty, Nat.pos_iff_ne_zero.mp hb, Kraken.Effects.All] at this
+
+/-- **A contract at a data block holds only of states that return where they start**: no run from it takes a step,
+so `Spec`'s `Eventually` holds only at once. -/
+theorem spec_at_data [Host] {k : Nat} {bs : ByteArray} (hd : Host.prog[k]? = some (.byteArray bs))
+    (hz : 0 < Host.layout.size k) (hb : 0 < bs.size) {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+    (h : Spec (Host.addrOf k) P Q) {m : MachineData} (hm : P m) : retOf m = Host.addrOf k := by
+  cases h m hm with
+  | done _ h => exact h.1.symm
+  | step _ mid h1 _ => exact absurd h1 (stuck_of_data hd hz hb)
+
+/-- **A library function whose section has only a data block after its label meets no contract but vacuously**, in
+an extended host: each state of the precondition has its return address at the function's entry. So P.02's host
+with the recorded library's placeholders (`P03Rec/Library.lean`'s `body`, one byte `0xcc` per function) meets
+`MemcpySpec`, `MemsetSpec` and the other contracts of `RuntimeContracts` only if their preconditions hold of no
+state that returns elsewhere: the contracts need the library's code in the host. -/
+theorem spec_data_sec {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
+    (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
+    {j : Nat} {l : Label} {bs : ByteArray} (hj : s.prog[j]? = some (.label l))
+    (hj1 : s.prog[j + 1]? = some (.byteArray bs)) (hn : j + 1 < s.dirSizes.length) (hb : 0 < bs.size) :
+    letI : Host := mkX64HostExt spec lay X hX
+    ∀ (P : MachineData → Prop) (Q : MachineData → MachineData → Prop), Spec (Kraken.label! l) P Q →
+      ∀ m, P m → retOf m = Kraken.label! l := by
+  let : Host := mkX64HostExt spec lay X hX
+  obtain ⟨k, hP, -, hsz⟩ := X64ElfLayout.structuralOkExt_addrOf_size hX hs
+  have hl1 := (List.getElem?_eq_some_iff.mp hj1).1
+  have hget : ∀ i, i < s.prog.length → Host.prog[k + i]? = s.prog[i]? := by
+    obtain ⟨t, ht⟩ := hP.1
+    intro i hi
+    rw [← List.getElem?_drop, ← ht, List.getElem?_append_left hi]
+  have h0 : Host.layout.size (k + j) = 0 := by
+    rw [hsz j (by omega) (by omega), (List.getElem?_eq_some_iff.mp hj).2]
+    rfl
+  have h1 : Host.layout.size (k + (j + 1)) = bs.size := by
+    rw [hsz (j + 1) hl1 hn, (List.getElem?_eq_some_iff.mp hj1).2]
+    rfl
+  have ha : Kraken.label! l = Host.addrOf (k + (j + 1)) := by
+    rw [hP.label hj, ← Nat.add_assoc, Host.addrOf_succ ((hget j (by omega)).trans hj), h0]
+    simp
+  intro P Q h m hm
+  rw [ha] at h ⊢
+  exact spec_at_data ((hget (j + 1) hl1).trans hj1) (h1 ▸ hb) hb h hm
+
+#guard_axioms not_noCodeAt_sec
+#guard_axioms not_noCodeAt_import
+#guard_axioms libCode_apart
+#guard_axioms not_lib_of_image
+#guard_axioms spec_data_sec
+
+end ProverAsm.Threads.Instance

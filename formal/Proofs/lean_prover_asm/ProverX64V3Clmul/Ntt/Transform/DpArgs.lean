@@ -79,7 +79,7 @@ public structure Call.IpByte [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop w
 public section
 
 section
-variable [Kraken.Labels] {c : Call} {ev tb : BitVec 64}
+variable [Kraken.Labels] {StpS : MachineState → Prop} {c : Call} {ev tb : BitVec 64}
 
 /-- The window is one of the job's regions. -/
 theorem Call.ip_win : winRegion c.a.w c.a.numNtts c.a.windowRows ∈ (c.ipArgs ev tb).rs := by
@@ -99,6 +99,31 @@ theorem deep_sub (hp : Pre c) (hlt : c.ds < c.a.N) : c.a.N - c.ds ≤ c.a.blockL
   dsimp only
   rw [ite_eq_left ⟨h0, hlt⟩]
   exact Nat.le_max_left _ _
+
+/-- **A task's rows take less than `2 ^ 55` lines**: a task of the deep pass has at most `2 ^ 18` rows, of at most 4096
+words. -/
+theorem ip_need (hp : Pre c) (hlt : c.ds < c.a.N) (hn : c.a.numNtts ≤ 4096) : (c.ipArgs ev tb).need < 2 ^ 55 := by
+  have h0 : 0 < c.ds := by
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, h1, -⟩ := hp.pre
+    have hle : c.a.start ≤ c.ds := by
+      unfold Call.ds planDeepStart
+      exact Nat.le_max_right _ _
+    omega
+  have a := ProverAsm.Commit.X64.Keep.planFit_lt (w := 2 ^ 18) (rw := c.a.numNtts) (by decide)
+  have b := ProverAsm.Commit.X64.Keep.planFit_lt (w := 2 ^ 17) (rw := c.a.numNtts) (by decide)
+  have h1 : c.a.N - c.ds ≤ 18 := by
+    unfold Call.ds planDeepStart
+    dsimp only
+    split <;> omega
+  have h2 : c.a.blockLog c.T ≤ 18 := by
+    unfold TransformArgs.blockLog chosenLog
+    dsimp only
+    rw [ite_eq_left ⟨h0, hlt⟩]
+    exact Nat.max_le.mpr ⟨h1, Nat.le_trans (Nat.min_le_left _ _) (by omega)⟩
+  have h3 : c.a.numNtts * 2 ^ c.a.blockLog c.T ≤ 4096 * 2 ^ 18 :=
+    Nat.mul_le_mul hn (Nat.pow_le_pow_right (by decide) h2)
+  show (c.a.numNtts * 2 ^ c.a.blockLog c.T + 7) / 8 < 2 ^ 55
+  omega
 
 /-- **The job's shape.** -/
 theorem Pre.ip_shape (hp : Pre c) (hlt : c.ds < c.a.N) : (c.ipArgs ev tb).Shape := by
@@ -177,7 +202,7 @@ theorem Call.ip_blk (hp : Pre c) (hlt : c.ds < c.a.N) {d : DataMem} (hr : c.Rows
 
 /-- The job's bytes are in no GOT slot. -/
 theorem job_got {exe : Executable} {Ss : Nat} {Bad : BitVec 64 → Prop}
-    (hP : TransformPreOnce Bad exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0) {q : BitVec 64}
+    (hP : TransformPreOnceTo StpS Bad exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0) {q : BitVec 64}
     (hq : c.J q) : GotApart q 1 := by
   have S0 : SinkStart (siteParts Unit Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T) c.blk)
       c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0 := .of_pre hP
@@ -186,7 +211,8 @@ theorem job_got {exe : Executable} {Ss : Nat} {Bad : BitVec 64 → Prop}
 end
 
 section
-variable [Host] {c : Call} {it ev tb : BitVec 64} {Loc : Type} {D : Disp} {P : SinkParts Loc} {Bad : BitVec 64 → Prop}
+variable [Host] {Stp StpS : MachineState → Prop} {c : Call} {it ev tb : BitVec 64} {Loc : Type} {D : Disp}
+  {P : SinkParts Loc} {Bad : BitVec 64 → Prop}
   {Ss k ka kf kr N0 : Nat}
 
 /-- A region of the frame does not wrap around. -/
@@ -227,7 +253,7 @@ theorem Pre.ip_nw (hp : Pre c) (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N
 
 /-- **The inputs are as at the entry** in each state that `transform` reaches. -/
 theorem Call.LateM.ip_in {σ : RtState} {ls : Nat → BitVec 64 × Nat} {d : DataMem} (L : c.LateM it σ ls d) (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hi : c.InlShared it) (hso : c.SinkOff it) (ht : c.ScratchTls it)
     (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N) (hb : ∀ q, (c.ipArgs ev tb).R q → c.IpByte q) {q : BitVec 64}
     (hq : InRegions (c.ipIn ev tb) q) : d.get? q = c.m0.dmem.get? q := by
@@ -281,7 +307,7 @@ theorem Call.LateM.ip_in {σ : RtState} {ls : Nat → BitVec 64 × Nat} {d : Dat
 - `hin`, `he`, `hr`, `hH`: the dispatch's memory has the inputs and the job's heap of the entry, the job's words in the
   frame, and the window's rows before the deep layers. -/
 theorem Call.ip_at (hp : Pre c)
-    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hP : TransformPreOnceTo StpS Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
     (hlt : c.ds < c.a.N) (hw0 : c.a.w ≠ 0) (ht : c.ScratchTls it)
     (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N)
     (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.DeepDeepPassClosure0.code k)
@@ -289,7 +315,9 @@ theorem Call.ip_at (hp : Pre c)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hL : ProverX64V3Clmul.Ntt.GatheredRun.RunLayersWide N0) (E : LocalJob.EntryOk D) (B : BarFix D)
-    (hstop : ∀ st, AtStop st → D.stop st) (hrt : D.rt = c.rt) (hT : D.T ≤ c.T) (htb : D.tbs = c.sc.tbs)
+    (hnl : c.a.numNtts ≤ 4096)
+    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st)
+    (hrt : D.rt = c.rt) (hT : D.T ≤ c.T) (htb : D.tbs = c.sc.tbs)
     (hof : D.off = c.sc.off) (hj1 : D.job.entry = vtEntry deepInPlaceVtableLabel)
     (hj2 : D.job.data = c.fr 128) (hj3 : D.job.tasks = c.a.windowRows / 2 ^ c.a.blockLog c.T)
     (hPS : P.S = Ss) (hPs : P.sink = c.a.sink) (hPj : P.j = c.j)
@@ -320,7 +348,8 @@ theorem Call.ip_at (hp : Pre c)
   exact
     { entryOk := E
       bar := B
-      stop := hstop
+      small := ip_need hp hlt hnl
+      null := hnull
       code := hk
       reserve := hka
       grow := hkf

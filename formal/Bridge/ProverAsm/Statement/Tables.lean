@@ -70,7 +70,7 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI615_15",
       ".LCPI114_0", ".LCPI656_0", ".LCPI664_0", ".LCPI667_0", ".LCPI668_1", ".LCPI670_0", ".LCPI672_0",
       ".LCPI677_0", ".LCPI685_8", ".LCPI686_0", ".LCPI687_0", ".LCPI690_1", ".LCPI693_0", ".LCPI720_1",
-      ".LCPI723_1", ".LCPI764_1",
+      ".LCPI723_1", ".LCPI764_1", ".LCPI739_0", ".LCPI740_0",
       ".LCPI223_0", ".LCPI227_0", ".LCPI253_0", ".LCPI254_0", ".LCPI259_0", ".LCPI325_0",
       ".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3", ".LCPI420_3", ".LCPI420_4", ".LCPI420_5", ".LCPI426_0"] then 16 else 1
 

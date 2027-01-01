@@ -19,14 +19,14 @@ open ProverAsm.P02CertSrc.Frozen (CallSite)
 
 @[expose] public section
 
-/-- P.03. Date: 31 December 2026; approved by the project's coordinator.
+/-- **P.03: the loaded process.**
 
 **What it says.** The file `bs` is the program (`P02Fixed`), and the process `run`, stopped before the first instruction of the entry `e`, has loaded it: the code, the read-only tables and the relocated words are the file's at the load base and can not be written; the statics
 and the calling thread's thread-locals have their first values; each import's slot has the address in the code of a library to which the import is bound; there is one thread; the call came from the site that `P02Fixed` has; nothing is mapped in the hole from `2 ^ 62` to `2 ^ 63`.
 
-**Why the text fixed first is replaced.** It is false for this file: it asks that `.symtab` has 1,029 names that only the assembler knows, and it has the old checker.
+**Names that only the assembler knows** are not asked for: the file's `.symtab` lacks 1,029 of them.
 
-**Weaker than that text:** nothing is said of the return and its status, nor of the code bytes at the return.
+**Not said:** anything of the return and its status, or of the code bytes at the return.
 
 **What no recording can show**, and the text does not say: that the process's run is the model's run from the state of the model, and that the installed C library meets the contracts that the other rows assume.
 

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.X64.BuildStage
+public import ProverAsm.Runtime.X64.ClaimEnds
 public import ProverAsm.Contract.Commit.Merkle
 public import ProverAsm.Contract.Layout.Build
 public import Bridge.ProverAsm.Statement.Commit.X64
@@ -19,10 +20,10 @@ import ProverAsm.Heavy
 
 - Its one `malloc` is the window's buffer (3496), before a `raw_vec::handle_error` (3487, `VecExit`).
 - `new`, `standard` and `finish` stop only where one of their own allocations fails (`newStage`, `standardStage`, `finishStage`).
-- The transcript's reserve has no named end yet (`SubSite.none`), nor has `transform`. `transform` has no allocation of its own: its stops
-  are those of its claims, on the caller's thread or on a worker (`claimsSub`), and a claim's panic that it raises again.
-- `commitPlaces` is the same stage with the end of `transform` that is proved now: the entry of a stop that a run from its call reaches
-  (`SubSite.place`). It names the callee, not the cause.
+- The transcript's reserve has no named end yet (`SubSite.none`).
+- `transform` has no allocation of its own. Its stops are those of a refused allocation of `calls` in its claims, on the caller's thread or on
+  a worker (`ClaimNull calls`).
+- `commitPlaces` is the same stage with any stop entry inside `transform` (`SubSite.place`). It names the callee, not the cause.
 
 The code from 2656 to 3673 calls `free`, `memcpy`, `duplex` and the trace's drop too. They have no stop. Two calls of `syscall` (2788 and
 3464) are on paths that no run with a ready `TOPOLOGY` takes. `commit_calls` is the list of the calls between the two directives, read from
@@ -43,7 +44,9 @@ def commitMallocs : List Nat := [3496]
 
 /-- **The stage of calls of the C library's allocations** at the placement `k`, each with its function and its directive, before a
 `raw_vec::handle_error`. Each call returns to the next directive. -/
-def allocStage [Host] (k : Nat) (calls : List (Label × Nat)) : Stage := ⟨calls.map fun c ↦ LibSite.c c.1 (Host.addrOf (k + (c.2 + 1))) VecExit, []⟩
+def allocStage [Host] (k : Nat) (calls : List (Label × Nat)) : Stage where
+  libs := calls.map fun c ↦ LibSite.c c.1 (Host.addrOf (k + (c.2 + 1))) VecExit
+  subs := []
 
 /-- `MerkleBuilder::new`'s allocations: the nodes, the counters' outer box, a level's counters, the top level's counters. -/
 def newAllocs : List (Label × Nat) := [("malloc", 39), ("malloc", 127), ("calloc", 189), ("calloc", 153)]
@@ -70,8 +73,9 @@ def commitWith [Host] (T : SubSite) (cd kn ks kf : Nat) : Stage where
     SubSite.stage ProverAsm.Statement.Commit.X64.standardLabel (standardStage ks), T,
     SubSite.stage ProverAsm.Contract.Commit.Merkle.finishLabel (finishStage kf)]
 
-/-- **The commitment's stage.** -/
-def commitStage [Host] : (cd kn ks kf : Nat) → Stage := commitWith (SubSite.none ProverAsm.Statement.Commit.X64.transformLabel)
+/-- **The commitment's stage**, `calls` the allocations of `transform`'s claims. -/
+def commitStage [Host] (calls : List LibSite) : (cd kn ks kf : Nat) → Stage :=
+  commitWith (SubSite.place ProverAsm.Statement.Commit.X64.transformLabel (ClaimNull calls))
 
 /-- **The commitment's stage with the place of `transform`'s stops**: inside `transform` any stop entry. -/
 def commitPlaces [Host] : (cd kn ks kf : Nat) → Stage := commitWith (SubSite.place ProverAsm.Statement.Commit.X64.transformLabel AtStop)
@@ -133,7 +137,8 @@ theorem commitWith_finish : SubSite.stage ProverAsm.Contract.Commit.Merkle.finis
   simp only [commitWith, List.mem_cons, true_or, or_true]
 
 /-- **A named stop of the stage is one of `commitPlaces`.** -/
-theorem StageStop.places {s0 st : MachineState} (h : StageStop (commitStage cd kn ks kf) s0 st) : StageStop (commitPlaces cd kn ks kf) s0 st := by
+theorem StageStop.places {calls : List LibSite} (hc : AllocExits calls) {s0 st : MachineState} (h : StageStop (commitStage calls cd kn ks kf) s0 st) :
+    StageStop (commitPlaces cd kn ks kf) s0 st := by
   cases h with
   | lib mem at_ ans => exact .lib mem at_ ans
   | sub mem call entry ends =>
@@ -142,8 +147,9 @@ theorem StageStop.places {s0 st : MachineState} (h : StageStop (commitStage cd k
     · exact ends.elim
     · exact .sub commitWith_new call entry ends
     · exact .sub commitWith_standard call entry ends
-    · exact ends.elim
+    · exact .sub commitWith_transform call entry ⟨ends.1, (ends.2.alloc hc).atStop⟩
     · exact .sub commitWith_finish call entry ends
+  | claim mem => exact absurd mem List.not_mem_nil
 
 end
 

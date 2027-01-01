@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E3.Jump.Body
 # `walk::<Mem>`'s `Jump` handler (x86-64): the three reads
 
 Each read is `On.read_cell` (the ensure, the store, `grow_one`, the push; `ReadWalks`) then the
-word's `K` test (`k_test`, its `NotInK` error the model's `runOp_jump_errC`, `_errD`, `_errF`):
+word's `K` test (`k_branch`, its `NotInK` error the model's `runOp_jump_errC`, `_errD`, `_errF`):
 
 - `read_c`: from the reads' entry (3806, `ReadSt`) to `d`'s ensure (3854, `AtD`);
 - `read_d`: from `AtD` to `f`'s ensure (3901, `AtF`);
@@ -24,6 +24,7 @@ open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec)
 open ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail (reg_kept reg_ma)
 open ProverAsm.Model.Execute (Op maxCells Mem)
+open ProverX64V3Clmul.Runtime (FailStop)
 
 /-- A register or a pair in one of the reads' literal lists. -/
 local macro "mem_tac" : tactic =>
@@ -33,16 +34,19 @@ local macro "mem_tac" : tactic =>
 
 variable [Host] {k : Nat} {c : Ctx} {s0 : LS} {L : Nat} {m0 : MachineData}
 
-/-- **`c`'s read** (3806 to 3854): from `ReadSt`, `d`'s ensure (`AtD`), the error exit (`NotInK`)
-or a stop. -/
-theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
-    (hgo : ReadsGrowOneSpec c.rt c.S) (hS : ExecErrorNewAllocSpec c.rt c.S) (hbaby : BabyBlocksPos)
+/-- **`c`'s read**, to `R`: the next cut, a stop of the read, or the block of its `NotInK` fault (7359), where the word is not in `K`. -/
+theorem read_c_to {R : MachineState → Prop} (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
+    (hgo : ReadsGrowOneSpec c.rt c.S) (hbaby : BabyBlocksPos)
     {oc od of : Nat} (hpre : OpPre c s0 L (.jump oc od of) m0) {m : MachineData}
     (hR : ReadSt c s0 L m0 oc od of m)
+    (hstop : ∀ st, FailStop ((∃ f, ProverAsm.Model.Execute.runOp c.plan s0.ks s0.mem s0.r (.jump oc od of) = .error f) ∧ c.Wide) st → R st)
+    (bad : ∀ (st : MachineState) (s : LS), st.pc = Host.addrOf (k + 7359) → On c s L st.data → Step c s0 s [] m0 st.data → KeepsSlots c m0 st.data →
+      (∀ n, WordAt m0.dmem (c.slot 1640) 8 n → WordAt st.data.dmem (c.slot 1640) 8 n) →
+      ¬ InK (s0.mem.read (s0.r.fp + oc)).1 → Eventually (step1 Host.exe) R st)
     (cont : ∀ (st : MachineState) (s : LS), st.pc = Host.addrOf (k + 3854) →
       AtD c s0 L m0 oc od of s st.data →
-      Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st) :
-    Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0)
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R
       ⟨m, Host.addrOf (k + 3806)⟩ := by
   have hon := hR.on
   have hnw := hon.frame_noWrap
@@ -78,7 +82,7 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   refine hon.read_cell hpl hg hgo hbaby ha32 hcnt hsz haS (r := .r15) (by decide) (rs := rsC)
     (by decide) wU1 hm0 wG1 wJ1 ensC wR1 (rdC _ wR1).1 (fun h hu ↦ E4.Deref.cntS_eval h hu)
     (fun h hu hv hv32 ↦ E4.Deref.maxS_eval h hu hv hv32) wO1 pushC.1 wP1 pushC.2 ?_
-    (fun st h ↦ .done _ (.inr h)) ?_
+    (fun st h ↦ .done _ (hstop st h)) ?_
   · -- The push's slot: `ac`, R14 through the store and the ensure.
     intro hm' m1' S m1 m' ex ret hlS hmS hrs _ _ hk _
     have hsR := (store _ wR1 S hlS).1
@@ -107,6 +111,8 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     hR.count hfr hfr1 hfa
   have v112 := word_through (o := 112) hb0 hnw (lim := limC) (by decide) (by decide) (by decide)
     hR.w112 hfr hfr1 hfa
+  have vR : ∀ n, WordAt m0.dmem (c.slot 1640) 8 n → WordAt st'.data.dmem (c.slot 1640) 8 n := fun n hn ↦
+    word_through (o := 1640) hb0 hnw (lim := limC) (by decide) (by decide) (by decide) (hR.rowsW n hn) hfr hfr1 hfa
   have v96 := spill_through hmS (o := 96) (by decide) (hsW (104, .load 6 0 8) (by mem_tac)) hnw hfa l0
     (s0.mem.cells a).word.c0.lane.toNat_lt
   have v48 := spill_through hmS (o := 48) (by decide) (hsW (56, .load 6 24 4) (by mem_tac)) hnw hfa
@@ -121,14 +127,13 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   have hst' : Step c s0 s' [] m0 st'.data := Step.trans h0 hon hR.step hstep
   have hk' : KeepsSlots c m0 st'.data := fun p hp ↦ (hkeep p hp).trans (hk0 p hp)
   rw [show st' = ⟨st'.data, Host.addrOf (k + 3850)⟩ from by rw [← hpc']]
-  refine (k_test hpl hS hbaby h0 hon' hst' hk' hmK wK1 ⟨k1m, k1r' (.rsp, .ptr 0 8) (by simp)⟩ wE1
-    (errCalls _ (by simp)) wE1r errRet1 (f := .notInK (s0.mem.read (s0.r.fp + oc)).1) (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
+  refine k_branch hpl h0 hon' hst' hk' hmK wK1 ⟨k1m, k1r' (.rsp, .ptr 0 8) (by simp)⟩ (fun st1 hpc1 hc hd1 hon1 hst1 hk1 ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_
   · -- Not in `K`.
     have h1 := hc.1
     change (!(SBool.eval _ _)) = true at h1
     rw [hzE] at h1
-    refine runOp_jump_errC c.plan s0.ks s0.mem s0.r oc od of hop.lt.1 hop.lt.2.1 hop.lt.2.2 ?_
-    rw [← ha, read_word]
+    refine bad st1 s' hpc1 hon1 hst1 hk1 (fun n hn ↦ hd1 ▸ vR n hn) ?_
+    rw [read_word]
     rintro ⟨e1, e2⟩
     simp [e1, e2] at h1
   · -- In `K`: `AtD`.
@@ -140,22 +145,39 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
       have := of_decide_eq_true (by simpa using h1)
       exact ⟨this.2, this.1⟩
     refine cont st1 s' hpc1 ⟨⟨hon1, hst1, hk1, hd1 ▸ v20, hd1 ▸ v1232, hd1 ▸ v1264,
-      ⟨hr, hks, hes, hrh, hhk⟩⟩, hop, hmem, hkc, ?_, ?_,
+      ⟨hr, hks, hes, hrh, hhk⟩, fun n hn ↦ hd1 ▸ vR n hn⟩, hop, hmem, hkc, ?_, ?_,
       (reg_kept hm1 (k1r' (.rbx, .reg .rbx) (by mem_tac))).trans rbx',
       reg_ma hm1 (k1r' (.rdi, .ptr 2 0) (by mem_tac)), hd1 ▸ v112⟩
     · rw [read_word, hd1]; exact v96
     · rw [read_count, hd1]; exact v48
 
-/-- **`d`'s read** (3854 to 3901): from `AtD`, `f`'s ensure (`AtF`), the error exit (`NotInK`) or
-a stop. -/
-theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
+/-- **`c`'s read** (3806 to 3854): from `ReadSt`, `d`'s ensure (`AtD`), the error exit (`NotInK`)
+or a stop. -/
+theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (hgo : ReadsGrowOneSpec c.rt c.S) (hS : ExecErrorNewAllocSpec c.rt c.S) (hbaby : BabyBlocksPos)
-    {oc od of : Nat} (h0 : On c s0 L m0) {s : LS} {m : MachineData}
-    (hA : AtD c s0 L m0 oc od of s m)
-    (cont : ∀ (st : MachineState) (s' : LS), st.pc = Host.addrOf (k + 3901) →
-      AtF c s0 L m0 oc od of s' st.data →
+    {oc od of : Nat} (hpre : OpPre c s0 L (.jump oc od of) m0) {m : MachineData}
+    (hR : ReadSt c s0 L m0 oc od of m)
+    (cont : ∀ (st : MachineState) (s : LS), st.pc = Host.addrOf (k + 3854) →
+      AtD c s0 L m0 oc od of s st.data →
       Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st) :
     Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0)
+      ⟨m, Host.addrOf (k + 3806)⟩ :=
+  read_c_to hpl hg hgo hbaby hpre hR (fun _ h ↦ .inr h) (fun _ _ hpc hon1 hst1 hk1 _ hn ↦ k_err hpl hS hbaby hpre.on wE1 (errCalls _ (by simp)) wE1r errRet1
+    (runOp_jump_errC c.plan s0.ks s0.mem s0.r oc od of hR.lt.1 hR.lt.2.1 hR.lt.2.2 hn) hpc hon1 hst1 hk1) cont
+
+/-- **`d`'s read**, to `R`: the next cut, a stop of the read, or the block of its `NotInK` fault (7375), where the word is not in `K`. -/
+theorem read_d_to {R : MachineState → Prop} (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
+    (hgo : ReadsGrowOneSpec c.rt c.S) (hbaby : BabyBlocksPos)
+    {oc od of : Nat} (h0 : On c s0 L m0) {s : LS} {m : MachineData}
+    (hA : AtD c s0 L m0 oc od of s m)
+    (hstop : ∀ st, FailStop ((∃ f, ProverAsm.Model.Execute.runOp c.plan s0.ks s0.mem s0.r (.jump oc od of) = .error f) ∧ c.Wide) st → R st)
+    (bad : ∀ (st : MachineState) (s : LS), st.pc = Host.addrOf (k + 7375) → On c s L st.data → Step c s0 s [] m0 st.data → KeepsSlots c m0 st.data →
+      (∀ n, WordAt m0.dmem (c.slot 1640) 8 n → WordAt st.data.dmem (c.slot 1640) 8 n) →
+      ¬ InK (readD s0.mem (s0.r.fp + oc) (s0.r.fp + od)).1 → Eventually (step1 Host.exe) R st)
+    (cont : ∀ (st : MachineState) (s' : LS), st.pc = Host.addrOf (k + 3901) →
+      AtF c s0 L m0 oc od of s' st.data →
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R
       ⟨m, Host.addrOf (k + 3854)⟩ := by
   have hon := hA.run.on
   have hnw := hon.frame_noWrap
@@ -184,7 +206,7 @@ theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   refine hon.read_cell hpl hg hgo hbaby ha32 hcnt hsz haS (r := .r15) (by decide) (rs := rsD)
     (by decide) wU2 (hon.sMa_match hA.rdi) wG2 wJ2 ensD wR2 (rdD _ wR2).1
     (fun h hu ↦ E4.Deref.cntS_eval h hu) (fun h hu hv hv32 ↦ E4.Deref.maxS_eval h hu hv hv32) wO2
-    pushD.1 wP2 pushD.2 ?_ (fun st h ↦ .done _ (.inr h)) ?_
+    pushD.1 wP2 pushD.2 ?_ (fun st h ↦ .done _ (hstop st h)) ?_
   · -- The push's slot: `ad`, RBX through the store and the ensure.
     intro hm' m1' S m1 m' ex ret hlS hmS hrs _ _ hk _
     have hsR := (store _ wR2 S hlS).1
@@ -206,6 +228,8 @@ theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
       limD.all (fun q ↦ q.1 == 0 && (decide (o + 8 + n ≤ q.2.1) || decide (q.2.2 ≤ o + 8))) = true →
       WordAt m.dmem (c.slot o) n v → WordAt st'.data.dmem (c.slot o) n v :=
     fun hle hn hd hW ↦ word_through hb0 hnw hle hn hd hW hfr hfr1 hfa
+  have vR : ∀ n, WordAt m0.dmem (c.slot 1640) 8 n → WordAt st'.data.dmem (c.slot 1640) 8 n := fun n hn ↦
+    thr (o := 1640) (by decide) (by decide) (by decide) (hA.run.rowsW n hn)
   have v20 := thr (o := 20) (by decide) (by decide) (by decide) hA.run.pc
   have v1232 := thr (o := 1232) (by decide) (by decide) (by decide) hA.run.steps
   have v1264 := thr (o := 1264) (by decide) (by decide) (by decide) hA.run.count
@@ -228,13 +252,12 @@ theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     show ((s0.mem.read (s0.r.fp + oc)).2.2.read a).1 = _
     rw [← hA.mem, read_word]
   rw [show st' = ⟨st'.data, Host.addrOf (k + 3897)⟩ from by rw [← hpc']]
-  refine (k_test hpl hS hbaby h0 hon' hst' hk' hmK wK2 ⟨k2m, k2r' (.rsp, .ptr 0 8) (by simp)⟩ wE2
-    (errCalls _ (by simp)) wE2r errRet2 (f := .notInK (readD s0.mem (s0.r.fp + oc) a).1) (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
+  refine k_branch hpl h0 hon' hst' hk' hmK wK2 ⟨k2m, k2r' (.rsp, .ptr 0 8) (by simp)⟩ (fun st1 hpc1 hc hd1 hon1 hst1 hk1 ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_
   · -- Not in `K`.
     have h1 := hc.1
     change (!(SBool.eval _ _)) = true at h1
     rw [hzE] at h1
-    refine runOp_jump_errD c.plan s0.ks s0.mem s0.r oc od of hop.lt.1 hop.lt.2.1 hop.lt.2.2 hA.kc ?_
+    refine bad st1 s' hpc1 hon1 hst1 hk1 (fun n hn ↦ hd1 ▸ vR n hn) ?_
     rw [hrd]
     rintro ⟨e1, e2⟩
     simp [e1, e2] at h1
@@ -248,22 +271,39 @@ theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
       exact ⟨this.2, this.1⟩
     obtain ⟨sr, sks, ses, srh, shk⟩ := hA.run.same
     refine cont st1 s' hpc1 ⟨⟨hon1, hst1, hk1, hd1 ▸ v20, hd1 ▸ v1232, hd1 ▸ v1264,
-      ⟨hr.trans sr, hks.trans sks, hes.trans ses, hrh.trans srh, hhk.trans shk⟩⟩, hop,
+      ⟨hr.trans sr, hks.trans sks, hes.trans ses, hrh.trans srh, hhk.trans shk⟩, fun n hn ↦ hd1 ▸ vR n hn⟩, hop,
       hmem.trans (by rw [hA.mem]), hA.kc, hkd, hd1 ▸ v96, hd1 ▸ v48, ?_, ?_, hd1 ▸ v112⟩
     · show WordAt _ _ _ ((s0.mem.read (s0.r.fp + oc)).2.2.read a).2.1
       rw [← hA.mem, read_count, hd1]; exact v448
     · rw [hrd]; exact (reg_kept hm1 (k2r' (.rbp, .reg .rbp) (by mem_tac))).trans rbp'
 
-/-- **`f`'s read** (3901 to 3949): from `AtF`, the chunk test (`AtRow`), the error exit
-(`NotInK`) or a stop. -/
-theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
+/-- **`d`'s read** (3854 to 3901): from `AtD`, `f`'s ensure (`AtF`), the error exit (`NotInK`) or
+a stop. -/
+theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (hgo : ReadsGrowOneSpec c.rt c.S) (hS : ExecErrorNewAllocSpec c.rt c.S) (hbaby : BabyBlocksPos)
     {oc od of : Nat} (h0 : On c s0 L m0) {s : LS} {m : MachineData}
-    (hA : AtF c s0 L m0 oc od of s m)
-    (cont : ∀ (st : MachineState) (s' : LS), st.pc = Host.addrOf (k + 3949) →
-      AtRow c s0 L m0 oc od of s' st.data →
+    (hA : AtD c s0 L m0 oc od of s m)
+    (cont : ∀ (st : MachineState) (s' : LS), st.pc = Host.addrOf (k + 3901) →
+      AtF c s0 L m0 oc od of s' st.data →
       Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st) :
     Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0)
+      ⟨m, Host.addrOf (k + 3854)⟩ :=
+  read_d_to hpl hg hgo hbaby h0 hA (fun _ h ↦ .inr h) (fun _ _ hpc hon1 hst1 hk1 _ hn ↦ k_err hpl hS hbaby h0 wE2 (errCalls _ (by simp)) wE2r errRet2
+    (runOp_jump_errD c.plan s0.ks s0.mem s0.r oc od of hA.op.lt.1 hA.op.lt.2.1 hA.op.lt.2.2 hA.kc hn) hpc hon1 hst1 hk1) cont
+
+/-- **`f`'s read**, to `R`: the next cut, a stop of the read, or the block of its `NotInK` fault (7470), where the word is not in `K`. -/
+theorem read_f_to {R : MachineState → Prop} (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
+    (hgo : ReadsGrowOneSpec c.rt c.S) (hbaby : BabyBlocksPos)
+    {oc od of : Nat} (h0 : On c s0 L m0) {s : LS} {m : MachineData}
+    (hA : AtF c s0 L m0 oc od of s m)
+    (hstop : ∀ st, FailStop ((∃ f, ProverAsm.Model.Execute.runOp c.plan s0.ks s0.mem s0.r (.jump oc od of) = .error f) ∧ c.Wide) st → R st)
+    (bad : ∀ (st : MachineState) (s : LS), st.pc = Host.addrOf (k + 7470) → On c s L st.data → Step c s0 s [] m0 st.data → KeepsSlots c m0 st.data →
+      (∀ n, WordAt m0.dmem (c.slot 1640) 8 n → WordAt st.data.dmem (c.slot 1640) 8 n) →
+      ¬ InK (readF s0.mem (s0.r.fp + oc) (s0.r.fp + od) (s0.r.fp + of)).1 → Eventually (step1 Host.exe) R st)
+    (cont : ∀ (st : MachineState) (s' : LS), st.pc = Host.addrOf (k + 3949) →
+      AtRow c s0 L m0 oc od of s' st.data →
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R
       ⟨m, Host.addrOf (k + 3901)⟩ := by
   have hon := hA.run.on
   have hnw := hon.frame_noWrap
@@ -299,7 +339,7 @@ theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
   refine hon.read_cell hpl hg hgo hbaby ha32 hcnt hsz haS (r := .r15) (by decide) (rs := rsF)
     (by decide) wU3 hm0 wG3 wJ3 ensF wR3 (rdF _ wR3).1
     (fun h hu ↦ E3.Set.cntS_eval h hu) (fun h hu hv hv32 ↦ E3.Set.maxS_eval h hu hv hv32) wO3
-    pushF.1 wP3 pushF.2 ?_ (fun st h ↦ .done _ (.inr h)) ?_
+    pushF.1 wP3 pushF.2 ?_ (fun st h ↦ .done _ (hstop st h)) ?_
   · -- The push's slot: `af`, at `112(%rsp)` through the store and the ensure.
     intro hm' m1' S m1 m' ex ret hlS hmS hrs hfr hl hk hf
     have hW := word_through (o := 112) (lim := limF) rfl hnw (by decide) (by decide) (by decide)
@@ -324,6 +364,8 @@ theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
       limF.all (fun q ↦ q.1 == 0 && (decide (o + 8 + n ≤ q.2.1) || decide (q.2.2 ≤ o + 8))) = true →
       WordAt m.dmem (c.slot o) n v → WordAt st'.data.dmem (c.slot o) n v :=
     fun hle hn hd hW ↦ word_through hb0 hnw hle hn hd hW hfr hfr1 hfa
+  have vR : ∀ n, WordAt m0.dmem (c.slot 1640) 8 n → WordAt st'.data.dmem (c.slot 1640) 8 n := fun n hn ↦
+    thr (o := 1640) (by decide) (by decide) (by decide) (hA.run.rowsW n hn)
   have v20 := thr (o := 20) (by decide) (by decide) (by decide) hA.run.pc
   have v1232 := thr (o := 1232) (by decide) (by decide) (by decide) hA.run.steps
   have v1264 := thr (o := 1264) (by decide) (by decide) (by decide) hA.run.count
@@ -346,14 +388,12 @@ theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     show ((readD s0.mem (s0.r.fp + oc) (s0.r.fp + od)).2.2.read a).1 = _
     rw [← hA.mem, read_word]
   rw [show st' = ⟨st'.data, Host.addrOf (k + 3945)⟩ from by rw [← hpc']]
-  refine (k_test hpl hS hbaby h0 hon' hst' hk' hmK wK3 ⟨k3m, k3r' (.rsp, .ptr 0 8) (by simp)⟩ wE3
-    (errCalls _ (by simp)) wE3r errRet3 (f := .notInK (readF s0.mem (s0.r.fp + oc) (s0.r.fp + od) a).1) (fun hc ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_)
+  refine k_branch hpl h0 hon' hst' hk' hmK wK3 ⟨k3m, k3r' (.rsp, .ptr 0 8) (by simp)⟩ (fun st1 hpc1 hc hd1 hon1 hst1 hk1 ↦ ?_) fun st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1 ↦ ?_
   · -- Not in `K`.
     have h1 := hc.1
     change (!(SBool.eval _ _)) = true at h1
     rw [hzE] at h1
-    refine runOp_jump_errF c.plan s0.ks s0.mem s0.r oc od of hop.lt.1 hop.lt.2.1 hop.lt.2.2 hA.kc
-      hA.kd ?_
+    refine bad st1 s' hpc1 hon1 hst1 hk1 (fun n hn ↦ hd1 ▸ vR n hn) ?_
     rw [hrd]
     rintro ⟨e1, e2⟩
     simp [e1, e2] at h1
@@ -367,13 +407,27 @@ theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
       exact ⟨this.2, this.1⟩
     obtain ⟨sr, sks, ses, srh, shk⟩ := hA.run.same
     refine cont st1 s' hpc1 ⟨⟨hon1, hst1, hk1, hd1 ▸ v20, hd1 ▸ v1232, hd1 ▸ v1264,
-      ⟨hr.trans sr, hks.trans sks, hes.trans ses, hrh.trans srh, hhk.trans shk⟩⟩, hop,
+      ⟨hr.trans sr, hks.trans sks, hes.trans ses, hrh.trans srh, hhk.trans shk⟩, fun n hn ↦ hd1 ▸ vR n hn⟩, hop,
       hmem.trans (by rw [hA.mem]), hA.kc, hA.kd, hkf, hd1 ▸ v96, hd1 ▸ v48, hd1 ▸ v448, ?_, ?_, ?_⟩
     · exact (reg_kept hm1 (k3r' (.rbp, .reg .rbp) (by mem_tac))).trans (rbp'.trans hA.rbp)
     · rw [hrd, hd1]; exact v128
     · show reg _ _ = BitVec.ofNat 64 ((readD s0.mem (s0.r.fp + oc) (s0.r.fp + od)).2.2.read a).2.1
       rw [← hA.mem, read_count]
       exact (reg_kept hm1 (k3r' (.r12, .reg .r12) (by mem_tac))).trans r12'
+
+/-- **`f`'s read** (3901 to 3949): from `AtF`, the chunk test (`AtRow`), the error exit
+(`NotInK`) or a stop. -/
+theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
+    (hgo : ReadsGrowOneSpec c.rt c.S) (hS : ExecErrorNewAllocSpec c.rt c.S) (hbaby : BabyBlocksPos)
+    {oc od of : Nat} (h0 : On c s0 L m0) {s : LS} {m : MachineData}
+    (hA : AtF c s0 L m0 oc od of s m)
+    (cont : ∀ (st : MachineState) (s' : LS), st.pc = Host.addrOf (k + 3949) →
+      AtRow c s0 L m0 oc od of s' st.data →
+      Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st) :
+    Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0)
+      ⟨m, Host.addrOf (k + 3901)⟩ :=
+  read_f_to hpl hg hgo hbaby h0 hA (fun _ h ↦ .inr h) (fun _ _ hpc hon1 hst1 hk1 _ hn ↦ k_err hpl hS hbaby h0 wE3 (errCalls _ (by simp)) wE3r errRet3
+    (runOp_jump_errF c.plan s0.ks s0.mem s0.r oc od of hA.op.lt.1 hA.op.lt.2.1 hA.op.lt.2.2 hA.kc hA.kd hn) hpc hon1 hst1 hk1) cont
 
 end
 

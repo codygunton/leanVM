@@ -121,7 +121,7 @@ theorem Ok.slotRound (hx : Ok x) {b : BitVec 64} (hb : x.sl = some b) {r : Nat} 
   have e := (hx.slotSome hb).2.2.2.2 r
   refine ⟨hnw, by rw [e, toNat_add_ofNat _ _ (by omega)], fun i hi ↦ ⟨b, hb, ?_⟩⟩
   rw [e, BitVec.add_assoc, ← BitVec.ofNat_add]
-  exact inRange_add (by omega)
+  exact Tramp.Run.inRange_add (by omega)
 
 /-- A byte of the slot's extent is data memory at a cut. -/
 theorem Ok.slotIn (hx : Ok x) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
@@ -165,7 +165,7 @@ theorem Ok.gotMemcpy (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hrsp
   refine ⟨bytesAt_of_word hgot.1, hgot.2.1, ?_, fun a haa ↦ ?_⟩
   · rw [hrsp]
     exact apart_of_ne (by decide) (by omega) fun i hi j hj e ↦
-      hx.gotOffStack hm hi (hx.fabS (n := x.S' + 8) (Nat.le_refl _) (inRange_add (i := j) (by omega))) e.symm
+      hx.gotOffStack hm hi (hx.fabS (n := x.S' + 8) (Nat.le_refl _) (Tramp.Run.inRange_add (i := j) (by omega))) e.symm
   · obtain ⟨h0, h⟩ := ha a haa
     refine apart_of_ne (by decide) h0 fun i hi j hj e ↦ ?_
     rcases h j hj with h' | h' | ⟨c, hc, h'⟩
@@ -184,7 +184,7 @@ theorem Ok.blockApart (hx : Ok x) {g : Nat → BitVec 64} {d : DataMem} (hrt : L
 /-- The `S' + 1256` bytes from `S' + 8` below the frame are on the stack. -/
 theorem Ok.belowFr (hx : Ok x) {i : Nat} (hi : i < x.S' + 1256) :
     scratchRet x.m0 x.S (x.fr - BitVec.ofNat 64 (x.S' + 8) + BitVec.ofNat 64 i) :=
-  hx.fabS (n := x.S' + 8) (Nat.le_refl _) (inRange_add (by omega))
+  hx.fabS (n := x.S' + 8) (Nat.le_refl _) (Tramp.Run.inRange_add (by omega))
 
 /-- The library's fixed bytes are in place, and none of them is in the slot, on the stack or in one of the function's blocks. -/
 theorem Ok.dataOk (hx : Ok x) {g : Nat → BitVec 64} {d : DataMem} (hrt : Live x g d) {W : BitVec 64 → Prop}
@@ -217,9 +217,9 @@ theorem Ok.z0Ok (hx : Ok x) {b : BitVec 64} (hb : x.sl = some b) {g : Nat → Bi
     apart_of_ne (by omega) (by decide) fun i hi j hj e ↦
       (hx.slotOff (hDin j hj)).1 (e ▸ hx.belowFr hi),
     apart_of_ne (by omega) (by decide) fun i hi j hj e ↦
-      (hx.blockApart hrt st_mem (inRange_add hj)).2 (e ▸ hx.belowFr hi),
+      (hx.blockApart hrt st_mem (Tramp.Run.inRange_add hj)).2 (e ▸ hx.belowFr hi),
     apart_of_ne (by decide) (by decide) fun i hi j hj e ↦
-      (hx.blockApart hrt st_mem (inRange_add hj)).1 (e ▸ hDin i hi),
+      (hx.blockApart hrt st_mem (Tramp.Run.inRange_add hj)).1 (e ▸ hDin i hi),
     hx.gotMemcpy hrsp hrt fun a ha ↦ ?_, hdf⟩
   · have := frameWordAt hA rfl h21 (o := 32) (v := .var 28) (by decide)
     rw [← hD0]; exact this
@@ -285,7 +285,7 @@ theorem c382_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.rt x.S')
       BufIs st.data.dmem c 12800 f → BufIs st'.data.dmem c 12800 f := fun hc f hf j hj ↦
     (hf j hj).of_sameOutside h.same fun i hi _ hw ↦ by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add] at hw
-      have ha := hx.blockApart hrt hc (inRange_add (n := stateBytes) (i := 8 * j + i)
+      have ha := hx.blockApart hrt hc (Tramp.Run.inRange_add (n := stateBytes) (i := 8 * j + i)
         (by unfold stateBytes; omega))
       exact (hsub _ hw).elim ha.1 ha.2
   refine At2.ofPiece (B := c420 true) (H' := Hs x) (P' := P420 x) (W := Z0W x.S' x.fr (x.D 0)) hA hpc rfl

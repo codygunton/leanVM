@@ -301,7 +301,7 @@ theorem loop (hp : Placed code k) (hin : StageIn m0 F box blk wb sb block) :
 /-- **`SkipBlock::run` from `b51` to `b127`.** -/
 theorem stageSpec (hp : Placed code k) : StageSpec k := by
   intro st F box blk wb sb block hpc hin
-  refine (chain_init hp hin hpc).bind fun st1 h1 ↦ (loop hp hin 79 0 rfl st1 h1).mono fun st' h ↦ .inr ?_
+  refine (chain_init hp hin hpc).bind fun st1 h1 ↦ (loop hp hin 79 0 rfl st1 h1).mono fun st' h ↦ ?_
   obtain ⟨hpc', hrsp, hr15, hacc, hs, hkd, hrbp, hdf⟩ := h
   refine ⟨hpc', hrsp, hr15, hrbp, hdf, ?_, hkd, hs⟩
   rw [run_eq_pre]

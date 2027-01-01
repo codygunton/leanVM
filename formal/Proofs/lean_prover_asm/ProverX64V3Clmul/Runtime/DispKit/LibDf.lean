@@ -16,12 +16,12 @@ allocator, `syscall`, `__tls_get_addr`, `__cxa_thread_atexit_impl`, `drain` and 
 the proofs use do not state it at the return: those of `bcmp`, of `TOPOLOGY`'s setup and of `POOL`'s setup. `LibDf` is that
 statement, for these three labels alone. It says nothing of the instructions in between.
 
-**`LibDf` is an assumption on the process.** Nothing here shows it for glibc or another real library. The three targets on
-the prover's run (`P05.Target.p05`, `P06.Target`'s two, `P08.Target.p08ExecutionPublication`) take it, or its part on `bcmp`. Other end theorems still
-take `DfKept`.
+**`LibDf` is an assumption on the process.** Nothing here shows it for glibc or another real library. The end theorems on the prover's run take
+it, or its parts. None takes `DfKept`, that no step of the process changes the flag: glibc's `memcpy` has a path with `std`, so `DfKept` is false
+of a process with glibc. Only the fixed texts that are kept as a record have it (`Frozen`), and nothing is built on them.
 
-- `LibDf.of_kept`: from the three contracts, on a host where every step keeps the flag (`DfKept`).
-- `LibDf.of_contracts`: the same from the end theorems' `RuntimeContracts`.
+- `LibDf.of_kept`: from the three contracts, on a model host where every step keeps the flag (`DfKept`).
+- `LibDf.of_contracts`: the same from the end theorems' `RuntimeContracts`. Both are for the consistency examples.
 - `LibDf.up`, `LibDf.withBudget`: with more stack; for the runtime with another budget. The end theorems take it at the library's own budget, the
 proofs below them use it at larger ones.
 -/
@@ -70,8 +70,8 @@ theorem LibDf.of_kept (hk : DfKept) (hb : BcmpSpec S) (ht : TopologyInitSpec rt 
   topology := .of_kept hk ht
   pool := .of_spec hk hp
 
-/-- **`LibDf` asks for no more than the end theorems do today**: their contracts, at the same runtime, budget, thread block and
-offset, with `DfKept`, give it. -/
+/-- **`LibDf` on a model host**: the end theorems' contracts, at the same runtime, budget, thread block and offset, give it where every step keeps
+the flag. -/
 theorem LibDf.of_contracts {Sw : Nat} {cell : BitVec 64} (hk : DfKept) (h : RuntimeContracts rt S Sw tb cell off) :
     LibDf rt S tb off := by
   obtain ⟨⟨-, -, -, -, -, hb, -, -, -, -, -, -, -, -, -, -, ht, hp, -, -⟩, -⟩ := h

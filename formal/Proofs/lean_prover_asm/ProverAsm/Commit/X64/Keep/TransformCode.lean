@@ -25,7 +25,8 @@ namespace ProverAsm.Commit.X64.Keep
 
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Contract.Commit (TransformSpecOnce)
-open ProverX64V3Clmul.Ntt.Transform (WholeParts transform_once)
+open ProverX64V3Clmul.Ntt.Transform (WholeParts TransformStops TransformSpecOnceTo transform_once transform_onceTo)
+open ProverX64V3Clmul.Runtime.ReservePcsSeg (growCalls)
 
 public section
 
@@ -88,11 +89,21 @@ theorem transform_code (hC : CommitCode) (hR : RuntimeContracts rt S0 Sw tb cell
   let ⟨_, hk⟩ := hC.transform
   transform_once (fun _ h => h) (transform_parts hC hk hR hb hbc hSw)
 
+/-- **`transform`'s contract at the commitment's stacks, with its stops named**: the sink's refused allocations `calls`, and a refused
+`posix_memalign` of `finish_grow`, placed at `kg`. -/
+theorem transform_named {kg : Nat} (hkg : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kg)
+    {calls : List LibSite} (hc : AllocExits calls) (hC : CommitCode) (hR : RuntimeContracts rt S0 Sw tb cell off)
+    (hb : rt.budget = S0) (hbc : BcmpSpecDf S0) (hSw : jobStack S0 ≤ Sw) :
+    TransformSpecOnceTo (ClaimNull (growCalls kg ++ calls)) (ClaimNull calls) InHole rt (transformStack S0) (sinkStack S0) cell tb off :=
+  let ⟨_, hk⟩ := hC.transform
+  transform_onceTo (.named hkg hc) (fun _ h => h) (transform_parts hC hk hR hb hbc hSw)
+
 end
 
 end
 
 #guard_axioms transform_parts
+#guard_axioms transform_named
 #guard_axioms transform_code
 
 end ProverAsm.Commit.X64.Keep
