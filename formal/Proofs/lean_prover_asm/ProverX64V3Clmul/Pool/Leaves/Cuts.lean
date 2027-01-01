@@ -456,8 +456,8 @@ whose register `r` is `.var j`. -/
 def σOf (S : SState) (rs : List (Reg64 × Nat)) : List (Nat × Sym) :=
   rs.map fun q => (q.2, (S.reg q.1).getD (.lit 0))
 
-/-- The cuts the walks stop at: the cuts above and the heads of the panics' blocks
-(`Leaves.Stops.stopSites`). -/
+/-- The cuts the walks stop at: the cuts above and the heads of the blocks that call a panic (`slice_index_fail`: 422, 425, 430;
+`assert_failed`: 439; `panic_bounds_check`: 447, 451, 455, 464, 467), which no claim reaches. -/
 def cuts : List Nat :=
   [21, 24, 26, 33, 70, 85, 112, 125, 127, 137, 161, 169, 188, 195, 215, 222, 229, 250, 269, 280, 290,
     313, 335, 345, 356, 380, 402, 422, 425, 430, 439, 447, 451, 455, 464, 467]
