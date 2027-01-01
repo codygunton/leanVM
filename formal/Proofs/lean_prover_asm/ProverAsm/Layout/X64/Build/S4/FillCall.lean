@@ -382,7 +382,7 @@ theorem slice_dead [Kraken.Labels] {env : Env} (ht : t < 6) (h : (env.vars 222).
     omega
 
 /-- **To the call of table `t`'s fill** (2076). -/
-theorem fill_walk (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem fill_walk (hp : PlacedBut 2656 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hτ : TausFit a.layout) (hS8 : 8 ≤ S) (ht : t < 6)
     (hA : AtT cd m0 (cPd t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a)
     (RowS σ0 T sc m0 t (freed1 a)))
@@ -510,7 +510,7 @@ theorem AtFill.ret (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
 end
 
 /-- **`fill`** (2076 to 2113). -/
-theorem fill_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem fill_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hst : PanicOk Stp a) (hτ : TausFit a.layout) (hSf : Sf + 8 ≤ S)
     (hfs : TableFill.FillsSpecOn rt Sf cell tb sc.off Stp) (ht : t < 6)
     (hA : AtT cd m0 (cPd t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a)
