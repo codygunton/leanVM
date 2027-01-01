@@ -229,20 +229,20 @@ theorem eqEval_joint : ∃ (k : Nat) (m : MachineData), Placed ProverX64V3Clmul.
 
 open ProverAsm.Contract.Commit.MleEvalPar in
 /-- **The returns of C1.05 and C1.06 on the joint host**: the contracts hold, one state meets their preconditions, and its threads and sizes are
-those for which a stop is a failed allocation. -/
+those for which a stop is a named failed allocation. -/
 theorem returns_joint : ∃ (km kt kr ke kp kl kf kd kj : Nat) (m : MachineData), MlePremises km kt kr ke kp kl kf kd kj ∧
-    MleEvalSpecAlloc (wrt 64) (ProverX64V3Clmul.Mle.MleEval.evalStack (calleeStack 64)) WarmProve.cellW EntryProve.tbP (startOf cellsAt scratchDtpoffLabel) ∧
+    MleEvalSpecNamed (failStage (evalCalls ke kp kf)) (wrt 64) (ProverX64V3Clmul.Mle.MleEval.evalStack (calleeStack 64)) WarmProve.cellW EntryProve.tbP (startOf cellsAt scratchDtpoffLabel) ∧
     MleEvalPre (wrt 64) (ProverX64V3Clmul.Mle.MleEval.evalStack (calleeStack 64)) sT 2 LibcWitness.Two.pE LibcWitness.Two.wE WarmProve.cellW scJ
       (Commit.zs 8) pt3 m ∧
-    MleEvalParSpecAlloc (wrt 64) (closedStack 64) WarmProve.cellW EntryProve.tbP (startOf cellsAt scratchDtpoffLabel) ∧
+    MleEvalParSpecNamed (failStage (evalParCalls km ke kp kf)) (wrt 64) (closedStack 64) WarmProve.cellW EntryProve.tbP (startOf cellsAt scratchDtpoffLabel) ∧
     MleEvalParPre (wrt 64) (closedStack 64) sT 2 LibcWitness.Two.pE LibcWitness.Two.wE WarmProve.cellW scJ (Commit.zs 8) pt3 m ∧
     FewThreads 2 ∧ (Commit.zs 8).length = 2 ^ pt3.length ∧ ParFits (Commit.zs 8).length pt3.length := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, h⟩ := mle_premises
   exact ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, _, h,
-    mleEval_alloc_libc h.eval h.packed h.ladder h.fill h.doubling h.job h.fits h.malloc h.memalign h.free h.tls h.plt h.drain (Nat.le_refl _),
+    mleEval_named_libc h.eval h.packed h.ladder h.fill h.doubling h.job h.fits h.malloc h.memalign h.free h.tls h.plt h.drain (Nat.le_refl _),
     mleEval_pre_two factsS threadsS (by decide),
-    mleEvalPar_alloc_libc h.evalPar h.rows h.row h.eval h.packed h.ladder h.fill h.doubling h.job h.fits h.malloc h.memalign h.free h.tls h.plt
+    mleEvalPar_named_libc h.evalPar h.rows h.row h.eval h.packed h.ladder h.fill h.doubling h.job h.fits h.malloc h.memalign h.free h.tls h.plt
       h.drain (Nat.le_refl _),
     mleEvalPar_pre_two factsS threadsS (by decide), by unfold FewThreads; decide, by decide, args_fit⟩
 

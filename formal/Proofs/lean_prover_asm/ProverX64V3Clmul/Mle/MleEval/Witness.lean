@@ -14,7 +14,7 @@ the pool of one thread `0x4000`, `scr`):
 - `mleEval_pre3`: `MleEvalPre` of a table of `8 = 2^3` words (`tbl`, the first words of
   `standard(1)`'s tables at `0x12000`) at the point of three zero scalars (`0x53000`), with
   `6136` bytes of stack (`FROBENIUS`'s region, from `0x81000`), so `mle_eval`'s path through
-  `packed_eq` (`pathC`) and `mleEval_spec`'s stack (`evalStack 160 ≤ 6136`); `livePos_σ`;
+  `packed_eq` (`pathC`) and `mleEval_specIn`'s stack (`evalStack 160 ≤ 6136`); `livePos_σ`;
 - `dispParts3`: the dispatch's parts (`DispParts`) of that state, through `MleEvalPre.parts`;
 - `packedEqPre3`: `packed_eq`'s precondition at its call from that state (`PackedEq.pre_of_call`),
   the frame `160` bytes below the entry's RSP, the `Vec` at its offset `72`;
@@ -143,7 +143,7 @@ theorem dispParts3 : ∃ rs ts ro, DispParts rt SW σ 1 0x4000 0x5000 0x6000 scr
   ⟨_, _, _, mleEval_pre3.parts⟩
 
 /-- **`mle_eval`'s contract applies**: the state takes the path through `packed_eq` with the stack
-`mleEval_spec` asks for `Sc = 160`, from a state whose live blocks have a byte. -/
+`mleEval_specIn` asks for `Sc = 160`, from a state whose live blocks have a byte. -/
 theorem spec_applies : evalStack 160 ≤ SW ∧ 3 ≤ (reg sW .r8).toNat ∧ LivePos σ ∧
     MleEvalPre rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0, 0] sW :=
   ⟨by decide +kernel, by decide +kernel, livePos_σ, mleEval_pre3⟩
