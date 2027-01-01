@@ -104,9 +104,9 @@ theorem t_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S 
     have hM := mem_dirty hpre hS rfl hA hB hm (by decide +kernel)
     have hs := same_dirty hpre hS rfl hA hB hm (by decide +kernel)
     obtain ⟨e1, e2, e3, -⟩ := hA.exit hm hpc (lim := dirtyB) (by decide +kernel)
-    refine .done _ (.inr (.inl ⟨e1, e2, post_of hpre hM ((hm.df).trans hB.df) ?_ ?_
+    refine .done _ (.inr ⟨e1, e2, post_of hpre hM ((hm.df).trans hB.df) ?_ ?_
       (fun j hj _ => (hP.rows.frame hs (fun a h ho => out_not_scratch0 hpre ho h) hpre) j hj
-        (.inl (by omega))) e3⟩))
+        (.inl (by omega))) e3⟩)
     · rw [show reg st'.data .rax = _ from hm.regs .rax (.var 3) rfl]; exact h3r
     · rw [show reg st'.data .rdx = _ from hm.regs .rdx (.var 2) rfl]
       show (g 2).toNat = _

@@ -1,7 +1,7 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.Host
 import ProverX64V3Clmul.Runtime.Witness.Joint.MlePre
 import ProverX64V3Clmul.Runtime.Witness.Joint.OodPre
-import ProverAsm.Commit.X64.Ood.Placed
+import ProverAsm.Commit.X64.Ood.Named
 
 /-!
 # C1.04, C1.05, C1.06 and C1.07's sample on the joint host
@@ -10,10 +10,10 @@ These theorems take the placed code of the evaluators and their callees, contrac
 with its PLT entry, and `drain`'s at a claim's stack. On `hostS` all of them hold at the runtime `wrt 64` and 64 bytes
 for its functions, so each contract holds there:
 
-- C1.04 (`fillTab_spec_libc`, `packedEq_spec_libc`): `fill_eq_table` and `packed_eq`, for a dispatch of the pool of two
+- C1.04 (`fillTab_named_libc`, `packedEq_named_libc`): `fill_eq_table` and `packed_eq`, for a dispatch of the pool of two
   threads (`mleDisp` with the scratches `scW`);
-- C1.05 (`mleEval_spec_libc`): `mle_eval`; C1.06 (`mleEvalPar_spec_libc`): `mle_eval_par`;
-- C1.07, the sample (`ood_spec_libc`): `ood_sample` in `prove_execution`, with 65536 bytes of stack.
+- C1.05 (`mleEval_named_libc`): `mle_eval`; C1.06 (`mleEvalPar_named_libc`): `mle_eval_par`;
+- C1.07, the sample (`ood_named_libc`): `ood_sample` in `prove_execution`, with 65536 bytes of stack.
 
 The contracts are the theorems' conclusions. Each example also has a state on `hostS` that meets the contract's
 precondition with the same stack (`MlePre.lean`, `OodPre.lean`). None of them is shown to be a state of a run.
@@ -75,44 +75,50 @@ abbrev scJ : ProverAsm.Statement.Commit.X64.Scratches := WarmProve.scW (startOf 
 
 /-- **C1.04 (fill) on the joint host**, with a call of one scalar. -/
 theorem c104_fill_joint : ∃ (km kt kr ke kp kl kf kd kj : Nat) (m : MachineData), MlePremises km kt kr ke kp kl kf kd kj ∧
-    ProverX64V3Clmul.Mle.FillTab.FillTabSpec (wrt 64) (calleeStack 64) dispJ ∧
+    (∀ S σ lines r, SpecNamed (failStage (ProverX64V3Clmul.Mle.fillCalls kf)) (FewThreads dispJ.T)
+      (Kraken.label! ProverX64V3Clmul.Field.MultilinearFillEqTable.entryLabel)
+      (ProverX64V3Clmul.Mle.FillTab.FillTabPre (wrt 64) S (calleeStack 64) σ dispJ lines r)
+      (ProverX64V3Clmul.Mle.FillTab.FillTabPost (wrt 64) S σ dispJ lines r)) ∧
     ProverX64V3Clmul.Mle.FillTab.FillTabPre (wrt 64) 65536 (calleeStack 64) sT dispJ scJ.lines [0] m := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, h⟩ := mle_premises
-  exact ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, _, h, fillTab_spec_libc h.fill h.doubling h.job h.fits h.malloc h.free h.tls h.plt h.drain
+  exact ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, _, h, fillTab_named_libc h.fill h.doubling h.job h.fits h.malloc h.free h.tls h.plt h.drain
     WarmProve.tb_eq.symm rfl rfl,
     TwoState.fillTab_pre_two factsS threadsS (Nat.le_refl _) (by decide) (by decide)⟩
 
 /-- **C1.04 on the joint host**, with a call of three scalars. -/
 theorem c104_joint : ∃ (km kt kr ke kp kl kf kd kj : Nat) (m : MachineData), MlePremises km kt kr ke kp kl kf kd kj ∧
-    ProverX64V3Clmul.Mle.PackedEq.PackedEqSpec (wrt 64) (calleeStack 64) dispJ ∧
+    (∀ S σ lines D r, SpecNamed (failStage (ProverX64V3Clmul.Mle.packedCalls kp ++ ProverX64V3Clmul.Mle.fillCalls kf)) (FewThreads dispJ.T)
+      (Kraken.label! ProverX64V3Clmul.Field.MultilinearPackedEq.entryLabel)
+      (ProverX64V3Clmul.Mle.PackedEq.PackedEqPre (wrt 64) S (calleeStack 64) σ dispJ lines D r)
+      (ProverX64V3Clmul.Mle.PackedEq.PackedEqPost (wrt 64) S σ dispJ lines D r)) ∧
     ProverX64V3Clmul.Mle.PackedEq.PackedEqPre (wrt 64) 65536 (calleeStack 64) sT dispJ scJ.lines (dispJ.W scJ.lines m.dmem) pt3 m := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, h⟩ := mle_premises
-  exact ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, _, h, packedEq_spec_libc h.packed h.fill h.doubling h.job h.fits h.malloc h.memalign h.free h.tls
+  exact ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, _, h, packedEq_named_libc h.packed h.fill h.doubling h.job h.fits h.malloc h.memalign h.free h.tls
     h.plt h.drain WarmProve.tb_eq.symm rfl rfl,
     TwoState.packedEq_pre_two factsS threadsS (Nat.le_refl _) (by decide) (by decide)⟩
 
 /-- **C1.05 on the joint host**, with a call: a table of eight words, a point of three scalars. -/
 theorem c105_joint : ∃ (km kt kr ke kp kl kf kd kj : Nat) (m : MachineData), MlePremises km kt kr ke kp kl kf kd kj ∧
-    ProverAsm.Contract.Commit.MleEvalPar.MleEvalSpec (wrt 64) (ProverX64V3Clmul.Mle.MleEval.evalStack (calleeStack 64)) WarmProve.cellW
+    ProverAsm.Contract.Commit.MleEvalPar.MleEvalSpecNamed (failStage (evalCalls ke kp kf)) (wrt 64) (ProverX64V3Clmul.Mle.MleEval.evalStack (calleeStack 64)) WarmProve.cellW
       EntryProve.tbP (startOf cellsAt scratchDtpoffLabel) ∧
     ProverAsm.Contract.Commit.MleEvalPar.MleEvalPre (wrt 64) (ProverX64V3Clmul.Mle.MleEval.evalStack (calleeStack 64)) sT 2 LibcWitness.Two.pE
       LibcWitness.Two.wE WarmProve.cellW scJ (Commit.zs 8) pt3 m := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, h⟩ := mle_premises
-  exact ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, _, h, mleEval_spec_libc h.eval h.packed h.ladder h.fill h.doubling h.job h.fits h.malloc
+  exact ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, _, h, mleEval_named_libc h.eval h.packed h.ladder h.fill h.doubling h.job h.fits h.malloc
     h.memalign h.free h.tls h.plt h.drain (Nat.le_refl _),
     TwoState.mleEval_pre_two factsS threadsS (by decide)⟩
 
 /-- **C1.06 on the joint host**, with the same call. -/
 theorem c106_joint : ∃ (km kt kr ke kp kl kf kd kj : Nat) (m : MachineData), MlePremises km kt kr ke kp kl kf kd kj ∧
-    ProverAsm.Contract.Commit.MleEvalPar.MleEvalParSpec (wrt 64) (closedStack 64) WarmProve.cellW EntryProve.tbP (startOf cellsAt scratchDtpoffLabel) ∧
+    ProverAsm.Contract.Commit.MleEvalPar.MleEvalParSpecNamed (failStage (evalParCalls km ke kp kf)) (wrt 64) (closedStack 64) WarmProve.cellW EntryProve.tbP (startOf cellsAt scratchDtpoffLabel) ∧
     ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre (wrt 64) (closedStack 64) sT 2 LibcWitness.Two.pE LibcWitness.Two.wE
       WarmProve.cellW scJ (Commit.zs 8) pt3 m := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, h⟩ := mle_premises
-  exact ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, _, h, mleEvalPar_spec_libc h.evalPar h.rows h.row h.eval h.packed h.ladder h.fill h.doubling h.job
+  exact ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, _, h, mleEvalPar_named_libc h.evalPar h.rows h.row h.eval h.packed h.ladder h.fill h.doubling h.job
     h.fits h.malloc h.memalign h.free h.tls h.plt h.drain (Nat.le_refl _),
     TwoState.mleEvalPar_pre_two factsS threadsS (by decide)⟩
 
@@ -121,8 +127,10 @@ theorem c107_sample_joint : ∃ (km kt kr ke kp kl kf kd kj k kv kx kg kh : Nat)
     Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧ Placed ProverX64V3Clmul.Transcript.ProverStateSampleVec.code kv ∧
     Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kx ∧ Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kg ∧
     Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kh ∧
-    ProverAsm.Statement.Commit.X64.OodSpec (wrt 64) 65536 WarmProve.cellW EntryProve.tbP (startOf cellsAt scratchDtpoffLabel)
-      (Host.addrOf (k + 3677)) (Host.addrOf (k + 3748)) ProverAsm.Statement.Commit.X64.proveOodLoc ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 3748) ∨
+      StopIf (ProverAsm.Commit.X64.Ood.oodStage (failStage (evalParCalls km ke kp kf))) (([] : List UInt8).length < 2 ^ 61 ∧ FewThreads 2 ∧
+        ProverAsm.Contract.Commit.MleEvalPar.ParFits (Commit.zs 8).length (ProverAsm.Statement.Commit.X64.proveOodLoc.logN m))
+        ⟨m, Host.addrOf (k + 3677)⟩ st) ⟨m, Host.addrOf (k + 3677)⟩ ∧
     ProverAsm.Statement.Commit.X64.OodPre (wrt 64) 65536 sT 2 LibcWitness.Two.pE LibcWitness.Two.wE WarmProve.cellW scJ
       ProverAsm.Statement.Commit.X64.proveOodLoc spongeZ [] qT 64 (Commit.zs 8) m := by
   obtain ⟨_⟩ := WarmProve.end_exists
@@ -132,10 +140,11 @@ theorem c107_sample_joint : ∃ (km kt kr ke kp kl kf kd kj k kv kx kg kh : Nat)
   obtain ⟨kx, hx⟩ := placedS_Transcript_FiatShamirStateDuplex
   obtain ⟨kg, hg⟩ := placedS_Runtime_ReserveFiatShamir
   obtain ⟨kh, hh⟩ := placedS_Runtime_FinishGrowFiatShamir
+  have hpre := TwoState.ood_pre_two factsS threadsS (S := 65536) (Nat.le_refl _)
   exact ⟨km, kt, kr, ke, kp, kl, kf, kd, kj, k, kv, kx, kg, kh, _, h, hk, hv, hx, hg, hh,
-    ProverAsm.Commit.X64.Ood.ood_spec_libc (Sr := 65528) hk hv hx hg hh h.evalPar h.rows h.row h.eval h.packed h.ladder h.fill h.doubling h.job
-      h.fits h.malloc h.realloc h.memalign h.free h.tls h.plt h.drain (by rw [(closed_budget 64).2.2.2.2.2.2.2]; decide) (by decide) (by decide),
-    TwoState.ood_pre_two factsS threadsS (Nat.le_refl _)⟩
+    (ProverAsm.Commit.X64.Ood.ood_named_libc (Sr := 65528) hk hv hx hg hh h.evalPar h.rows h.row h.eval h.packed h.ladder h.fill h.doubling h.job
+      h.fits h.malloc h.realloc h.memalign h.free h.tls h.plt h.drain (by rw [(closed_budget 64).2.2.2.2.2.2.2]; decide) (by decide) (by decide)
+      _ _ _ _ _ _ _ _ _ _ WarmProve.tb_eq.symm rfl _ hpre).mono fun _ h ↦ h.imp_left And.left, hpre⟩
 
 #guard_axioms c104_fill_joint
 #guard_axioms c104_joint
