@@ -95,7 +95,9 @@ def rowC5_03 : Row :=
       atStop s_f "pre.AbsorbPre.lt" (fun s ↦ decide (8 * (s.reg .rcx).toNat < 2 ^ 63)) argsText,
       atHost s_f "pre.AbsorbPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s c503S absorbTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
       claimOnceK s_f "pre.AbsorbPre.ClaimOnceVtableAt",
-      .notChecked "pre.AbsorbPre.Regions" "open: Regions σ m S ((reg m rdx, 8 * xs.length) :: builderRegions (reg m rdi",
+      regionsK s_f "pre.AbsorbPre.Regions" c503S (fun _ s ↦
+        let v := bviewAt (·.reg .rdi) s
+        (s.reg .rdx, 8 * (ksOf s (s.reg .rdx) (s.reg .rcx).toNat).length) :: builderRegions (s.reg .rdi) v.np v.up v.ups v.fp v.st),
       onceErrnoK s_f "pre.AbsorbPre.OnceErrnoOk" (·.reg .rdi) 304 c503S,
       errnoNotOwnedK s_f "pre.AbsorbPre.forall#2",
 { codeAt (symOf (ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code)) s_f with name := "+ the code of placement 1 in memory" },
