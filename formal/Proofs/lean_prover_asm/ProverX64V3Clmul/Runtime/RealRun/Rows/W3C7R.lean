@@ -95,6 +95,11 @@ def buildCallsK (K stop : String) : List Premise := contractsOf s!"{K}.contracts
   atHost stop s!"{K}.cxa" (fun h _ ↦ letI : Host := h; decide ((Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0))
     (fun _ _ ↦ "__cxa_thread_atexit_impl's label is 0") "the label of the record's host"]
 
+/-- `buildCallsK` as the premises tool keys `BuildCalls` now: the library on a lone claim's thread (`LoneLib`) is one contract, `K.lone`. -/
+def buildCallsLoneK (K stop : String) : List Premise :=
+  (buildCallsK K stop).filter (!·.name.startsWith s!"{K}.lone.") ++
+    [.notChecked s!"{K}.lone" "a contract over all states (LoneLib: the C library on a lone claim's thread)"]
+
 /-- A check on the layout `a.layout` at the stop `stop`, as `BuildPre`'s check decodes it (`layoutOf` at `2432(%rsp)`). -/
 def onLayout (key stop : String) (f : Stop → ProverAsm.Model.Layout.LayoutRs → Bool) (vals : Stop → ProverAsm.Model.Layout.LayoutRs → String) : Premise :=
   { name := key, stops := [stop], check := fun c ↦ c.at stop fun s ↦
@@ -143,6 +148,31 @@ def cutK (K stop : String) (d : Nat) : List Premise := [
   .notChecked s!"{K}.born" "needs the cut's ghosts g: its born regions",
   .notChecked s!"{K}.p" "needs the cut's ghosts g and the segment's model (buffers, windows, the runtime along the fragment)"]
 
+/-- `gPowBlocks m.dmem` (`Build/X64.lean`): `TABLES`' two buffers when it is built (its `Once` word `0`). -/
+def gPowBlocksOf [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+  let a := addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel
+  if wordVal s (a + 48#64) 4 = 0 then (List.range 2).map fun k ↦ (BitVec.ofNat 64 (wordVal s (off a (24 * k + 8)) 8), 8 * wordVal s (off a (24 * k)) 8)
+  else []
+
+/-- **`PoolPlaced (s.σP R) T pool wp cell sc m.dmem`** (`Contract/Prove/BuildReady.lean`) by its parts, the pool's ghosts of `Pool.lean`: `Shared`
+is `DispatchReads` (`poolRanges`, `dispatchRanges`, `GLOBAL_PANIC_COUNT`) or `WorkerMem` (`workerRanges`); `TlsByte` a worker's `SCRATCH` cell or
+its words (`wordRanges`). -/
+def poolPlacedParts [Kraken.Labels] (R : Rec) (s : Stop) : List (String × Bool) :=
+  let T := s.threadCount; let scr := s.scratches.regions T
+  let shared := poolRanges s ++ dispatchRanges s ++ [panicRange] ++ workerRanges R s
+  let ids := (List.range T).map fun w ↦ (s.tbs w + addrOf workerIdDtpoffLabel, 8)
+  [("scratch", regionsApartB shared scr),
+   ("starts", decide (T < 2) || regionsApartB (startRanges R s) ids && (ids.drop 1).all fun r ↦ noWrapB r.1 r.2),
+   ("tables", (List.range T).all fun i ↦
+     regionsApartB ((scratchCell (s.tbs i) scratchOff, scratchCellBytes) :: wordRanges s i) [(addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel, 56)]),
+   ("buffers", regionsApartB (gPowBlocksOf s) (shared ++ scr))]
+
+/-- The premise `PoolPlaced.part` at the stop `stop`. -/
+def poolPlacedK (stop : String) : List Premise :=
+  ["scratch", "starts", "tables", "buffers"].map fun part ↦
+    onPool s!"PoolPlaced.{part}" stop false (fun h R s ↦ letI : Host := h; ((poolPlacedParts R s).lookup part).getD false)
+      fun h _ s ↦ letI : Host := h; [(s!"{part}: TABLES' blocks {gPowBlocksOf s}", false)]
+
 /-- The stops of a fill row for the tables `ts`: the build's start, then for each `t` the cut `cPd t` (2076, the arrival `t + 1`) and the callee's
 entry. -/
 def fillStopsR (ts : List Nat) : List StopReq :=
@@ -161,14 +191,10 @@ def fillRowR (id thm : String) (ts : List Nat) (tkeys : List Premise) (sf : Stri
     .notChecked sf "free: Sf, the fill's stack (Sf + 8 ≤ S)",
     .notChecked "FillStack.le" "free: Sf and rt.budget, the model's stacks (rt.budget + 72464 ≤ Sf)",
     .notChecked "FillStack.exists" "free: Sf, Sw and rt.budget, the model's stacks (a drain stack Sd ≤ Sw for each kind's jobs)"] ++
-    buildCallsK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ [
+    buildCallsLoneK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ [
     onLayout "TausFit" "build" (fun _ L ↦ (List.range 6).all fun t ↦ decide (L.taus.toList.getD t 0 < 64)) fun _ L ↦ s!"taus = {L.taus.toList}",
-    .notChecked "PoolPlaced.scratch" "needs poolPlacedB: the shared words off the workers' scratches (no check of PoolPlaced yet)",
-    .notChecked "PoolPlaced.starts" "needs poolPlacedB: StartApart of the workers' starts (no check of PoolPlaced yet)",
-    .notChecked "PoolPlaced.tables" "needs poolPlacedB: the threads' TLS bytes off TABLES (no check of PoolPlaced yet)",
-    .notChecked "PoolPlaced.buffers" "needs poolPlacedB: the g_powers blocks off the shared words and the scratches (no check of PoolPlaced yet)",
     ⟨"tbs", [], fun _ ↦ (.holds, "tb := sc.tbs 0, as BuildPre's check takes it")⟩] ++
-    buildPreK "build" ++ cutK "AtT" s!"pd{ts.headD 0}" 2076 ++
+    poolPlacedK "build" ++ buildPreK "build" ++ cutK "AtT" s!"pd{ts.headD 0}" 2076 ++
     (ts.drop 1).map (fun t ↦ atHost s!"pd{t}" s!"+ t = {t}: the cut cPd {t} at 2076" (fun h s ↦ letI : Host := h; match @placeOf h proveCode with
       | some k => decide (s.pc = (Host.addrOf (k + 2076)).toBitVec.toNat) | none => false) fun _ s ↦ s!"pc = {s.pc}") ++
     ts.map fun t ↦ retIsAt s!"entry{t}" s!"+ [conclusion] t = {t}, FillCallAt" proveCode 2113
@@ -183,7 +209,7 @@ def w3C702At339 : Row := Row.gid {
   thm := "DeploymentDraft.C7_02.FirstPowersAt339"
   work := ["C7.02"]
   stops := [atD "build" proveCode 118]
-  premises := placedK ++ buildCallsK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ buildPreK "build" }
+  premises := placedK ++ buildCallsLoneK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ buildPreK "build" }
 
 /-- **C7.03, carve and pad** (`CarveAndPad`): `BuildPre` at 118, the cut `c1038` (`AtB … (PE …)`), the first arrival after it. -/
 def w3C703 : Row := Row.gid {
@@ -191,7 +217,7 @@ def w3C703 : Row := Row.gid {
   thm := "DeploymentDraft.C7_03.CarveAndPad"
   work := ["C7.03"]
   stops := [atD "build" proveCode 118, afterD "pad" proveCode 1038 "build"]
-  premises := placedK ++ buildCallsK "BuildCalls" "build" ++ buildStackK "build" ++ buildPreK "build" ++ cutK "AtB" "pad" 1038 }
+  premises := placedK ++ buildCallsLoneK "BuildCalls" "build" ++ buildStackK "build" ++ buildPreK "build" ++ cutK "AtB" "pad" 1038 }
 
 /-- **C7.03, the allocated windows** (`AllocatedWindows`): `BuildPre` at 118, the cut `c339` (`AtB … (PF …)`). -/
 def w3C703Windows : Row := Row.gid {
@@ -199,7 +225,7 @@ def w3C703Windows : Row := Row.gid {
   thm := "DeploymentDraft.C7_03.AllocatedWindows"
   work := ["C7.03"]
   stops := [atD "build" proveCode 118, afterD "split" proveCode 339 "build"]
-  premises := placedK ++ buildCallsK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ buildPreK "build" ++
+  premises := placedK ++ buildCallsLoneK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ buildPreK "build" ++
     cutK "AtB" "split" 339 ++ [
     { name := "+ AtB.p: RSP at 339 is the build's (m₀ at 118)", stops := ["build", "split"], check := fun c ↦ c.at "build" fun s ↦ c.at "split" fun s' ↦
         (verdictOf (s'.reg .rsp == s.reg .rsp) s!"rsp {s'.reg .rsp} and {s.reg .rsp}", "") },
@@ -214,7 +240,7 @@ def w3C704 : Row := Row.gid {
   thm := "DeploymentDraft.C7_04.StatePrefixReturn"
   work := ["C7.04"]
   stops := [atD "build" proveCode 118, afterD "carved" proveCode 1552 "build"]
-  premises := placedK ++ buildCallsK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ buildPreK "build" ++
+  premises := placedK ++ buildCallsLoneK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ buildPreK "build" ++
     cutK "AtT" "carved" 1552 }
 
 /-- **C7.05, the ARITH fills** (`ArithFillAtBuildCall`), `t = 0` (XOR) by key, `t = 1` (MUL) by place. -/

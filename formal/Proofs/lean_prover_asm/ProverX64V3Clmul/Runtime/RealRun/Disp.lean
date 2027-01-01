@@ -204,7 +204,7 @@ theorem fixed_in (hf : fits s.dataRegions = true) {q : BitVec 64} (h : (s.disp R
   · exact .inl (.inr (.inr (.inl h)))
   · exact .inr (workRo_in hf h)
 
-theorem bar_in (hf : fits s.dataRegions = true) {q : BitVec 64} (h : (s.disp R).Bar s.data.dmem q) : InRegions (dBar R s) q := by
+theorem dBar_in (hf : fits s.dataRegions = true) {q : BitVec 64} (h : (s.disp R).Bar s.data.dmem q) : InRegions (dBar R s) q := by
   unfold dBar
   simp only [inRegions_append]
   rcases h with h | ⟨i, hi, hT, h0, ho, h⟩ | ⟨hT, h⟩
@@ -323,7 +323,7 @@ theorem dispAt_of (hf : fits s.dataRegions = true) (h : dispAtB R s = true) :
   · intro i hi q hq
     exact dispCellsApart_of hf fun r hr hq' ↦ regionsApart_of h29 q ⟨_, cm hi, hq⟩ ⟨r, hr, hq'⟩
   · intro q hq i hi hc
-    exact regionsApart_of h30 q (bar_in hf hq) ⟨_, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, hc⟩
+    exact regionsApart_of h30 q (dBar_in hf hq) ⟨_, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, hc⟩
   · intro hT hl
     exact regionsApart_of (h31.resolve_left (by show ¬ s.threadCount < 2; have : 2 ≤ s.threadCount := hT; omega)) _ (late_in hl) ⟨_, itm, by rw [disp_it]; exact itS⟩
 

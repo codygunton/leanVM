@@ -127,6 +127,22 @@ theorem hkHead_run {u : MachineState} (hu : HkEntry k fb u) :
     ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_hkat hnw hu.mapped hs rfl hq, hs.regs .rbx _ rfl, hs.regs .r12 _ rfl,
       hs.regs .r13 _ rfl, hs.regs .r14 _ rfl, hs.regs .r15 _ rfl⟩, trivial⟩
 
+/-- **The prologue's saved words** (0 → 9): RBX, R12 to R15 and RBP at the entry pushed to the frame's words at 56
+to 96, the words `HkRet` restores them from. -/
+theorem hkHead_saved {u : MachineState} (hu : HkEntry k fb u) :
+    Eventually (FAcc fb 112) (fun st ↦ HkAt k fb 9 st ∧
+      WordAt st.data.dmem (fb + BitVec.ofNat 64 56) 8 (reg u.data .rbx).toNat ∧
+      WordAt st.data.dmem (fb + BitVec.ofNat 64 64) 8 (reg u.data .r12).toNat ∧
+      WordAt st.data.dmem (fb + BitVec.ofNat 64 72) 8 (reg u.data .r13).toNat ∧
+      WordAt st.data.dmem (fb + BitVec.ofNat 64 80) 8 (reg u.data .r14).toNat ∧
+      WordAt st.data.dmem (fb + BitVec.ofNat 64 88) 8 (reg u.data .r15).toNat ∧
+      WordAt st.data.dmem (fb + BitVec.ofNat 64 96) 8 (reg u.data .rbp).toNat) u :=
+  fwalk (ret := 0) hp hkHead hnw hu.pc hu.mapped (hkEntry_match hu.rsp 0) ⟨trivial, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_hkat hnw hu.mapped hs rfl hq, leaf_word_reg hs (by omega) (by decide),
+      leaf_word_reg hs (by omega) (by decide), leaf_word_reg hs (by omega) (by decide),
+      leaf_word_reg hs (by omega) (by decide), leaf_word_reg hs (by omega) (by decide),
+      leaf_word_reg hs (by omega) (by decide)⟩, trivial⟩
+
 /-- **After the closure's hooks** (10): to `__tls_get_addr` (13), RDI `SPAWN_HOOKS`' `tls_index`. -/
 theorem hkRead_run {u : MachineState} (hu : HkAt k fb 10 u) :
     Eventually (FAcc fb 112) (fun st ↦ HkAt k fb 13 st ∧ Saved u.data st.data ∧
