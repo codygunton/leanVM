@@ -5,7 +5,7 @@ public import ProverAsm.Bus.X64.Balance.Leaves.Reads
 public import ProverAsm.Bus.X64.Balance.Leaves.Code
 public import ProverAsm.Bus.X64.Balance.Leaves.Written
 public import ProverAsm.Bus.X64.Balance.Leaves.Run
-public import ProverAsm.Bus.X64.Balance.CutRows
+public import ProverAsm.Bus.X64.Balance.Keep
 import ProverAsm.Bus.X64.Balance.Steps.Scan
 import ProverAsm.Heavy
 
@@ -19,7 +19,11 @@ namespace ProverAsm.Bus.X64.Balance.Leaves
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol.Verifier
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
-open ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Bus.Balance ProverAsm.Contract.Bus.Rows ProverAsm.Bus.X64.Balance.CutState ProverAsm.Whir.Rec.Kit ProverAsm.Model.Bus.Leaves
+open ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Bus.Balance ProverAsm.Contract.Bus.Rows ProverAsm.Bus.X64.Balance.CutState ProverAsm.Whir.Rec.Kit
+open ProverAsm.Model.Bus.Leaves hiding off
+open ProverAsm.Model.Bus.Stages (BusState)
+open ProverX64V3Clmul.Pool.Leaves
+open LeanVM.Protocol.Compile (Sponge)
 open ProverAsm.Contract.Bus.BalanceCallees ProverAsm.Contract.Bus.Callees
 
 @[expose] public section
@@ -43,7 +47,7 @@ def heldIns (c : Call) (B : Blk) (G : Grp) (ts : BitVec 64 × Nat) (s : BusState
 def colIns (c : Call) : List (BitVec 64 × Nat) := (List.range (colsOfCall c).length).map fun i ↦ ((colBufsOf c).getD i 0, 8 * ((colsOfCall c).getD i []).length)
 
 /-- The constants that the job reads. -/
-def constIns [Kraken.Labels] : List (BitVec 64 × Nat) := (addrOf BalanceCallees.oneLabel, 24) :: tableRegions leavesRodata
+def constIns [Kraken.Labels] : List (BitVec 64 × Nat) := (addrOf ProverAsm.Contract.Bus.BalanceCallees.oneLabel, 24) :: tableRegions leavesRodata
 
 /-- **The job of the dispatch**, at the cut's objects. -/
 def jobOf [Kraken.Labels] (c : Call) (B : Blk) (V : Lev) (G : Grp) (ts : BitVec 64 × Nat) (s : BusState) : LeavesJob where
@@ -71,17 +75,19 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : Call} {F : Fix} {B : Blk} {V : Lev} {G : Grp} {ts : BitVec 64 × Nat} {s : BusState} {sp : Sponge} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {m : MachineData} {d : DataMem} {q : BitVec 64} {own : List (BitVec 64 × Nat)} {δ : Nat}
+variable [Host] {c : Call} {F : Fix} {B : Blk} {V : Lev} {G : Grp} {ts : BitVec 64 × Nat} {s : BusState} {sp : Sponge} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {m : MachineData} {d : DataMem} {q : BitVec 64} {own : List (BitVec 64 × Nat)} {δ : Nat}
 
 /-! ## The constants -/
 
+omit [Host] in
 theorem leavesRodata_sub : ∀ t ∈ leavesRodata, t ∈ balanceRodata := by
   intro t ht
   simp only [leavesRodata, productsIntoRodata, leafFillRodata, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at ht
-  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [balanceRodata, productsRodata, gkrRodata, productsIntoRodata, ProverAsm.Contract.Bus.Callees.oneLabel, ProverAsm.Statement.Bus.oneLabel]
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [balanceRodata, productsRodata, gkrRodata, productsIntoRodata, ProverAsm.Statement.Bus.oneLabel]
 
+omit [Host] in
 theorem one_sub : (ProverAsm.Contract.Bus.BalanceCallees.oneLabel, (1 : E).toBytes) ∈ balanceRodata := by
-  have e : (1 : E).toBytes = ProverAsm.Statement.wordsLE [1, 0, 0] := by decide +kernel
+  have e : (1 : E).toBytes = wordsLE [1, 0, 0] := by decide +kernel
   rw [e]
   simp [balanceRodata, productsRodata, ProverAsm.Contract.Bus.BalanceCallees.oneLabel, ProverAsm.Statement.Bus.oneLabel]
 
@@ -93,22 +99,15 @@ theorem const_at (hE : AtEntry c) (h : Body c σ' lines own δ m) {t : Label × 
 
 /-! ## Regions -/
 
-omit [Kraken.Labels] in
-theorem off_bf {m0 : MachineData} (a b : Nat) : off (bf m0 a) b = bf m0 (a + b) := by unfold off bf; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-
-omit [Kraken.Labels] in
+omit [Host] in
 theorem off_off (a : BitVec 64) (x y : Nat) : off (off a x) y = off a (x + y) := by unfold off; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-theorem bf_nat (hE : AtEntry c) (hS : 2456 ≤ c.S) {o : Nat} (ho : o ≤ 2456) : (bf c.m0 o).toNat = (rspOf c.m0).toNat - 2456 + o := by
-  have h1 := hE.home.rsp
-  have h2 : (rspOf c.m0 - 2456#64).toNat = (rspOf c.m0).toNat - 2456 := hE.home.sub hS
-  rw [bf, BitVec.toNat_add, h2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (b := 2 ^ 64) (by omega), Nat.mod_eq_of_lt (by omega)]
-
-omit [Kraken.Labels] in
+omit [Host] in
 theorem frame_mem {r : BitVec 64 × Nat} (h : r ∈ frameIns c) : ∃ o n, r = (bf c.m0 o, n) ∧ 272 ≤ o ∧ o + n ≤ 2408 := by
   simp only [frameIns, List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, _, rfl, by decide, by decide⟩
 
+omit [Host] in
 /-- The bytes of a held buffer are in a held block. -/
 theorem held_block {p : BitVec 64} {n : Nat} (h : Held own p n) (hq : InRange p n q) : ∃ b ∈ own, InRange b.1 b.2 q := by
   rcases h with rfl | ⟨b, hb, rfl, hn⟩
@@ -136,8 +135,9 @@ theorem pubCols_length (hE : AtEntry c) : (pubCols c.a).length = 16 ∧ ∀ k < 
 theorem cols_length (hE : AtEntry c) : (colsOfCall c).length = c.a.cols.length + 16 := by rw [colsOfCall, List.length_append, (pubCols_length hE).1]
 
 /-- The blocks of the cut's buffers that the job reads. -/
-private abbrev ReadBlocks (c : Call) (B : Blk) (G : Grp) (ts : BitVec 64 × Nat) (s : BusState) : List (BitVec 64 × Nat) := B.blocks c.a s ++ (G.blocks (groupsM c.a s) ++ vb 24 ts)
+@[expose] def ReadBlocks (c : Call) (B : Blk) (G : Grp) (ts : BitVec 64 × Nat) (s : BusState) : List (BitVec 64 × Nat) := B.blocks c.a s ++ (G.blocks (groupsM c.a s) ++ vb 24 ts)
 
+omit [Host] in
 theorem group_get {g : Nat} (h : g < (groupsM c.a s).length) : (groupsM c.a s).getD g [] = (groupsM c.a s)[g] := by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h, Option.getD_some]
 
 theorem heldIns_held (hE : AtEntry c) (hA : AtTasks c F B V G ts s sp σ' lines m) {r : BitVec 64 × Nat} (hr : r ∈ heldIns c B G ts s) : Held (ReadBlocks c B G ts s) r.1 r.2 := by
@@ -148,24 +148,24 @@ theorem heldIns_held (hE : AtEntry c) (hA : AtTasks c F B V G ts s sp σ' lines 
   rcases List.mem_append.mp hr with hr | hr
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl
-    · exact held_vb (fun x hx ↦ List.mem_append_right _ (List.mem_append_right _ hx)) hA.tasks.1.le
-    · exact held_vb (fun x hx ↦ inG (List.mem_append_left _ (List.mem_append_right _ hx))) hA.groups.groups.1.le
+    · exact held_vb (b := ts) (fun x hx ↦ List.mem_append_right _ (List.mem_append_right _ hx)) hA.tasks.1.le
+    · exact held_vb (b := G.buf) (fun x hx ↦ inG (List.mem_append_left _ (List.mem_append_right _ hx))) hA.groups.groups.1.le
     · exact held_vb (b := (B.cols, c.a.cols.length + 16)) (fun x hx ↦ List.mem_append_left _ (List.mem_append_left _ hx)) (cols_length hE).le
   · obtain ⟨g, hg, hr⟩ := List.mem_flatMap.mp hr
     have hg := List.mem_range.mp hg
     have hL := hA.groups.each g hg
     rcases List.mem_cons.mp hr with rfl | hr
-    · refine held_vb (fun x hx ↦ inL hg (List.mem_append_left _ hx)) ?_
+    · refine held_vb (b := G.bufs g) (fun x hx ↦ inL hg (List.mem_append_left _ hx)) ?_
       rw [group_get hg]
       exact hL.1.le
     · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
       have hj := List.mem_range.mp hj
-      refine held_vb (fun x hx ↦ inL hg (List.mem_append_right _ (List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, hx⟩))) ?_
+      refine held_vb (b := G.terms g j) (fun x hx ↦ inL hg (List.mem_append_right _ (List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, hx⟩))) ?_
       rw [group_get hg] at hj ⊢
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
       exact (hL.2.2 j hj).2.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lenOf_pos (a : BalanceArgs) (s : BusState) (l : Nat) : 0 < lenOf a s l := by
   unfold lenOf sideLen
   split
@@ -178,7 +178,7 @@ theorem lenOf_pos (a : BalanceArgs) (s : BusState) (l : Nat) : 0 < lenOf a s l :
       have := Nat.two_pow_pos b.kappa
       omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem level_size (a : BalanceArgs) (s : BusState) {l : Nat} (hl : l < 3) (s' : Nat) : lenOf a s s' / 4 ^ l ≤ (levelAt (levels0 a s) l s').size ∧ 0 < (levelAt (levels0 a s) l s').size := by
   have := lenOf_pos a s s'
   rcases (show l = 0 ∨ l = 1 ∨ l = 2 by omega) with rfl | rfl | rfl <;> simp only [levelAt, levels0, Array.size_replicate] <;> omega
@@ -237,21 +237,23 @@ theorem levels_apart (hA : AtTasks c F B V G ts s sp σ' lines m) {l s1 l' s2 : 
 
 /-! ## The columns' words -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The bytes that a fact of an input names are input bytes**: the fact holds in each memory with the same inputs, so none of its bytes may change. -/
 theorem in_inputs {d : DataMem} {I : BitVec 64 → Prop} {a : BitVec 64} {bs : List UInt8} (h : ∀ d', (∀ p, I p → d'.get? p = d.get? p) → BytesAt d' a bs) {i : Nat} (hi : i < bs.length) : I (a + BitVec.ofNat 64 i) := by
   by_contra hn
   have h1 := h (d.insert (a + BitVec.ofNat 64 i) (bs[i] + 1)) (fun p hp ↦ by
-    rw [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert, Std.ExtHashMap.get?_eq_getElem?, if_neg]
+    rw [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert, Std.ExtHashMap.get?_eq_getElem?, ite_eq_right]
     intro e
     exact hn (eq_of_beq e ▸ hp)) i hi
   rw [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert_self, Option.some.injEq] at h1
   generalize bs[i] = x at h1
-  have h2 : (1 : UInt8) = 0 := by
-    have := congrArg (· - x) h1
-    simpa [UInt8.add_comm, UInt8.add_sub_cancel] using this
-  exact absurd h2 (by decide)
+  have h2 := congrArg UInt8.toNat h1
+  rw [UInt8.toNat_add] at h2
+  have := x.toNat_lt
+  have e1 : (1 : UInt8).toNat = 1 := rfl
+  omega
 
+omit [Host] in
 theorem ks_inputs {d : DataMem} {I : BitVec 64 → Prop} {a : BitVec 64} {xs : List K} (h : ∀ d', (∀ p, I p → d'.get? p = d.get? p) → KsAt d' a xs) {i : Nat} (hi : i < 8 * xs.length) : I (a + BitVec.ofNat 64 i) :=
   in_inputs (bs := xs.flatMap K.toBytes) (fun d' h' ↦ (h d' h').2) (by rw [length_flatMap K_length]; exact hi)
 
@@ -285,7 +287,7 @@ theorem col_inputs (hE : AtEntry c) {i : Nat} (hi : i < (colsOfCall c).length) {
 /-! ## Where the job's bytes are -/
 
 /-- **A byte that the job reads**: in the frame's objects, in a held buffer, or a byte that the call only reads. -/
-theorem input_cases (hE : AtEntry c) (hS : 2456 ≤ c.S) (hg : ∀ q, c.a.inputs q → GotApart q 1) (hA : AtTasks c F B V G ts s sp σ' lines m) (hq : (jobOf c B V G ts s).inputs q) :
+theorem input_cases (hE : AtEntry c) (hS : 2456 ≤ c.S) (hA : AtTasks c F B V G ts s sp σ' lines m) (hq : (jobOf c B V G ts s).inputs q) :
     ((rspOf c.m0).toNat - 2456 + 272 ≤ q.toNat ∧ q.toNat < (rspOf c.m0).toNat - 48) ∨ InRegions (ReadBlocks c B G ts s) q ∨ RoByte c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.heap.blocks (balancePs c.m0) c.m0 q := by
   have h1 := hE.home.rsp
   rcases inRegions_app.mp hq with hq | hq
@@ -298,7 +300,7 @@ theorem input_cases (hE : AtEntry c) (hS : 2456 ≤ c.S) (hg : ∀ q, c.a.inputs
       · exact .inr (.inl (held_block (heldIns_held hE hA hr) hin))
     · obtain ⟨r, hr, hin⟩ := hq
       obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
-      refine .inr (.inr (input_ro hE hg ?_))
+      refine .inr (.inr (input_ro hE ?_))
       have := col_inputs hE (List.mem_range.mp hi) hin
       rwa [off, BarFix.at_off] at this
   · refine .inr (.inr (roByte_of hE.home (roAt_entry hE) ?_))
@@ -308,13 +310,16 @@ theorem input_cases (hE : AtEntry c) (hS : 2456 ≤ c.S) (hg : ∀ q, c.a.inputs
     · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
       exact ⟨_, const_region (leavesRodata_sub t ht), hin⟩
 
+omit [Host] in
 theorem readBlocks_own {x : BitVec 64 × Nat} (hx : x ∈ ReadBlocks c B G ts s) : x ∈ c.a.ps.heap.blocks ++ F.blocks c.a ++ (B.blocks c.a s ++ levBlocks V (levels0 c.a s) ++ G.blocks (groupsM c.a s) ++ vb 24 ts) := by
   simp only [ReadBlocks, List.mem_append] at hx ⊢
-  tauto
+  rcases hx with hx | hx | hx
+  exacts [.inr (.inl (.inl (.inl hx))), .inr (.inl (.inr hx)), .inr (.inr hx)]
 
+omit [Host] in
 theorem levBlocks_own {x : BitVec 64 × Nat} (hx : x ∈ levBlocks V (levels0 c.a s)) : x ∈ c.a.ps.heap.blocks ++ F.blocks c.a ++ (B.blocks c.a s ++ levBlocks V (levels0 c.a s) ++ G.blocks (groupsM c.a s) ++ vb 24 ts) := by
   simp only [List.mem_append]
-  tauto
+  exact .inr (.inl (.inl (.inr hx)))
 
 theorem out_block (hA : AtTasks c F B V G ts s sp σ' lines m) (hq : (jobOf c B V G ts s).Out q) : InRegions (levBlocks V (levels0 c.a s)) q := by
   obtain ⟨l, hl, s', hs, hin⟩ := hq
@@ -322,11 +327,11 @@ theorem out_block (hA : AtTasks c F B V G ts s sp σ' lines m) (hq : (jobOf c B 
   exact ⟨_, hn, Nat.lt_of_lt_of_le hin hle⟩
 
 /-- **The job writes none of the bytes that it reads.** -/
-theorem out_input (hE : AtEntry c) (hS : 2456 ≤ c.S) (hg : ∀ q, c.a.inputs q → GotApart q 1) (hA : AtTasks c F B V G ts s sp σ' lines m) (ho : (jobOf c B V G ts s).Out q) : ¬ (jobOf c B V G ts s).inputs q := by
+theorem out_input (hE : AtEntry c) (hS : 2456 ≤ c.S) (hA : AtTasks c F B V G ts s sp σ' lines m) (ho : (jobOf c B V G ts s).Out q) : ¬ (jobOf c B V G ts s).inputs q := by
   intro hq
   obtain ⟨b, hb, hin⟩ := out_block hA ho
   have hbo := levBlocks_own (F := F) (B := B) (G := G) (ts := ts) hb
-  rcases input_cases hE hS hg hA hq with h | ⟨b', hb', hin'⟩ | h
+  rcases input_cases hE hS hA hq with h | ⟨b', hb', hin'⟩ | h
   · exact hA.base.body.call.own_stk hE.home hbo hin (hE.home.stkR.mpr (by omega))
   · have hp := (List.pairwise_append.mp hA.base.body.call.own.apart).2.1
     obtain ⟨p1, p2, p3⟩ := List.pairwise_append.mp hp
@@ -348,9 +353,9 @@ theorem jobOf_reads (hE : AtEntry c) (hS : 2456 ≤ c.S) (hA : AtTasks c F B V G
   have b := hA.base.body
   have fr : ∀ {o n}, (bf c.m0 o, n) ∈ frameIns c → Eqs m.dmem d (bf c.m0 o) n := fun h ↦ hd _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ h)))
   have hl : ∀ {p n}, (p, n) ∈ heldIns c B G ts s → Eqs m.dmem d p n := fun h ↦ hd _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h)))
-  have wrap : ∀ {p n}, (p, n) ∈ heldIns c B G ts s → NoWrap p n := fun h ↦ by
+  have wrap : ∀ {p : BitVec 64} {n : Nat}, (p, n) ∈ heldIns c B G ts s → NoWrap p n := fun {p n} h ↦ by
     rcases heldIns_held hE hA h with h | ⟨x, hx, h⟩
-    · have h : _ = 0 := h
+    · have h : n = 0 := h
       unfold NoWrap; rw [h]; exact Nat.le_of_lt (BitVec.isLt _)
     · exact (held_region b (.inr ⟨x, readBlocks_own hx, h⟩)).2
   have us : ∀ {o v : Nat}, FW c m o v → v < 2 ^ 64 → UsizeAt m.dmem (bf c.m0 o) v := fun h hv ↦ ProverAsm.Bus.X64.usizeAt_of_wordAt h hv
@@ -372,8 +377,8 @@ theorem jobOf_reads (hE : AtEntry c) (hS : 2456 ≤ c.S) (hA : AtTasks c F B V G
   obtain ⟨⟨_, -, g8, g16, -⟩, -⟩ := hA.groups.groups.1
   obtain ⟨⟨_, -, c8, c16, -⟩, -⟩ := hA.blocks.cols
   have hcl := cols_length hE
-  refine ⟨(fr f0).usize (us hA.env (BitVec.isLt _)), ((fr f1).mono (by decide)).usize (us k0 (BitVec.isLt _)), ((fr f1).sub (by decide)).usize (by rw [off_bf]; exact us k1 (BitVec.isLt _)),
-    ((fr f1).sub (by decide)).usize (by rw [off_bf]; exact us k2 (BitVec.isLt _)), ((fr f1).sub (by decide)).usize (by rw [off_bf]; exact us k3 (BitVec.isLt _)),
+  refine ⟨(fr f0).usize (us hA.env (BitVec.isLt _)), ((fr f1).mono (by decide)).usize (us k0 (BitVec.isLt _)), ((fr f1).sub (by decide)).usize (by rw [bf_off]; exact us k1 (BitVec.isLt _)),
+    ((fr f1).sub (by decide)).usize (by rw [bf_off]; exact us k2 (BitVec.isLt _)), ((fr f1).sub (by decide)).usize (by rw [bf_off]; exact us k3 (BitVec.isLt _)),
     fw (by decide), fw (by decide), fw (by decide), fw (by decide), fw (by decide), fw (by decide), ((fr f2).sub (by decide)).usize t8, ((fr f2).sub (by decide)).usize t16, wrap t0, fun i hi ↦ ?_,
     ((fr f3).sub (by decide)).usize g8, ((fr f3).sub (by decide)).usize g16, wrap g0, fun g hg ↦ ?_, ((fr f4).sub (by decide)).usize c8,
     ((fr f4).sub (by decide)).usize (by rw [show (jobOf c B V G ts s).cols.length = c.a.cols.length + 16 from hcl]; exact c16), ?_, fun l hl' s' hs' ↦ ?_, ?_, fun t ht ↦ ?_⟩
@@ -401,20 +406,20 @@ theorem jobOf_reads (hE : AtEntry c) (hS : 2456 ≤ c.S) (hA : AtTasks c F B V G
     simp only [ec] at he
     exact ⟨((hl c0).sub (by omega)).usize e1, ((hl c0).sub (by omega)).usize e2, e3, e4, he.ks e5⟩
   · refine ((fr f5).sub (by omega)).usize ?_
-    rw [off_bf, ← Nat.add_assoc]
+    rw [bf_off, ← Nat.add_assoc]
     exact us (hA.table l hl' s' hs') (BitVec.isLt _)
-  · refine (hd (addrOf BalanceCallees.oneLabel, 24) (List.mem_append_right _ List.mem_cons_self)).bytes (by rw [eBytes_length]) (const_at hE b one_sub)
+  · refine (hd (addrOf ProverAsm.Contract.Bus.BalanceCallees.oneLabel, 24) (List.mem_append_right _ List.mem_cons_self)).bytes (by rw [eBytes_length]) (const_at hE b one_sub)
   · exact (hd _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_map_of_mem ht)))).bytes (Nat.le_refl _) (const_at hE b (leavesRodata_sub t ht))
 
 /-! ## The model's facts -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sides_offsets (a : BalanceArgs) (s : BusState) : ∀ (l : Nat) (hl : l < (sidesM a s).length), (sidesM a s)[l].2.1.offsets = (stackOffsets (kappas (sidesM a s)[l])).1 := by
   intro l hl
   have hl3 : l < 3 := hl
   rcases (show l = 0 ∨ l = 1 ∨ l = 2 by omega) with rfl | rfl | rfl <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem allCols_eq (c : Call) : allCols c.a = ((colsOfCall c).map List.toArray).toArray := by
   unfold allCols colsOfCall BalanceArgs.colsA pubCols
   apply Array.ext'
@@ -505,13 +510,13 @@ theorem ins_wrap (hE : AtEntry c) (hS : 2456 ≤ c.S) (hA : AtTasks c F B V G ts
       exact const (leavesRodata_sub t ht)
 
 /-- **The job's invariant**, in each memory with the bytes that the job reads, its own bytes data memory. -/
-theorem jobOf_inv (hE : AtEntry c) (hS : 2456 ≤ c.S) (hg : ∀ q, c.a.inputs q → GotApart q 1) (hA : AtTasks c F B V G ts s sp σ' lines m) (hd : ∀ q, (jobOf c B V G ts s).inputs q → d.get? q = m.dmem.get? q)
+theorem jobOf_inv (hE : AtEntry c) (hS : 2456 ≤ c.S) (hA : AtTasks c F B V G ts s sp σ' lines m) (hd : ∀ q, (jobOf c B V G ts s).inputs q → d.get? q = m.dmem.get? q)
     (hm : ∀ q, LeavesJ (jobOf c B V G ts s) q → (d.get? q).isSome) : LeavesInv (jobOf c B V G ts s) d := by
   have reads : ∀ d : DataMem, (∀ q, (jobOf c B V G ts s).inputs q → d.get? q = m.dmem.get? q) → (jobOf c B V G ts s).ReadsAt d := fun d hd ↦
     jobOf_reads hE hS hA fun r hr i hi ↦ hd _ ⟨r, hr, inRange_lt' hi⟩
   have cin : ∀ r ∈ constIns, ∀ i < r.2, (jobOf c B V G ts s).inputs (r.1 + BitVec.ofNat 64 i) := fun r hr i hi ↦ ⟨r, List.mem_append_right _ hr, inRange_lt' hi⟩
   have wrap := ins_wrap hE hS hA
-  refine ⟨reads d hd, fun d' h' ↦ reads d' fun q hq ↦ (h' q hq).trans (hd q hq), fun r hr ↦ ⟨fun i hi ↦ hm _ (.inl ⟨r, hr, inRange_lt' hi⟩), wrap r hr⟩, fun p hp ↦ out_input hE hS hg hA hp, cin _ List.mem_cons_self,
+  refine ⟨reads d hd, fun d' h' ↦ reads d' fun q hq ↦ (h' q hq).trans (hd q hq), fun r hr ↦ ⟨fun i hi ↦ hm _ (.inl ⟨r, hr, inRange_lt' hi⟩), wrap r hr⟩, fun p hp ↦ out_input hE hS hA hp, cin _ List.mem_cons_self,
     wrap _ (List.mem_append_right _ List.mem_cons_self), fun t ht ↦ ⟨wrap _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_map_of_mem ht))), (hE.call.inputs.tables t (leavesRodata_sub t ht)).1.2, cin _ (List.mem_cons_of_mem _ (List.mem_map_of_mem ht))⟩,
     buildLeaves_tasksFit (sidesM c.a s) c.a.cols.length (sides_offsets c.a s), fun grp hg' blk hb ↦ ?_, fun l hl s' hs' ↦ ?_⟩
   · have := (group_reads hE hg' blk hb).1.2.1
@@ -535,7 +540,7 @@ theorem jobOf_inv (hE : AtEntry c) (hS : 2456 ≤ c.S) (hg : ∀ q, c.a.inputs q
   W := leavesW (jobOf c B V G ts s)
   Wr := (jobOf c B V G ts s).Out
 
-theorem jobOf_use (hE : AtEntry c) (hS : 2456 ≤ c.S) (hg : ∀ q, c.a.inputs q → GotApart q 1) (hA : AtTasks c F B V G ts s sp σ' lines m) :
+theorem jobOf_use (hE : AtEntry c) (hS : 2456 ≤ c.S) (hA : AtTasks c F B V G ts s sp σ' lines m) :
     JobUse c.S 2456 c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.heap.blocks (balancePs c.m0) (c.a.ps.heap.blocks ++ F.blocks c.a ++ (B.blocks c.a s ++ levBlocks V (levels0 c.a s) ++ G.blocks (groupsM c.a s) ++ vb 24 ts)) c.m0 site.frW
       (workOf c B V G ts s) := by
   have h1 := hE.home.rsp
@@ -543,7 +548,7 @@ theorem jobOf_use (hE : AtEntry c) (hS : 2456 ≤ c.S) (hg : ∀ q, c.a.inputs q
   have slot_nat : ∀ {x : Nat × Nat}, x ∈ site.frW → (slot c.m0 2456 x.1).toNat = (rspOf c.m0).toNat - 2456 + x.1 ∧ x.1 + x.2 ≤ 40 := fun {x} hx ↦ by
     have hb : x.1 + x.2 ≤ 40 := by revert x; decide
     exact ⟨bf_nat hE hS (by omega), hb⟩
-  have own : ∀ {x}, x ∈ (c.a.ps.heap.blocks ++ F.blocks c.a ++ (B.blocks c.a s ++ levBlocks V (levels0 c.a s) ++ G.blocks (groupsM c.a s) ++ vb 24 ts)) → InRange x.1 x.2 q →
+  have own : ∀ {q x}, x ∈ (c.a.ps.heap.blocks ++ F.blocks c.a ++ (B.blocks c.a s ++ levBlocks V (levels0 c.a s) ++ G.blocks (groupsM c.a s) ++ vb 24 ts)) → InRange x.1 x.2 q →
       Mine c.S (balancePs c.m0) (c.a.ps.heap.blocks ++ F.blocks c.a ++ (B.blocks c.a s ++ levBlocks V (levels0 c.a s) ++ G.blocks (groupsM c.a s) ++ vb 24 ts)) c.m0 q ∧
         ¬ ((rspOf c.m0).toNat - c.S ≤ q.toNat ∧ q.toNat < (rspOf c.m0).toNat - 2456) ∧ ∀ x ∈ site.frW, ¬ InRange (slot c.m0 2456 x.1) x.2 q := fun {q x} hx hin ↦ by
     have hs := fun hq ↦ b.own_stk hE.home hx hin (hE.home.stkR.mpr hq)
@@ -553,7 +558,7 @@ theorem jobOf_use (hE : AtEntry c) (hS : 2456 ≤ c.S) (hg : ∀ q, c.a.inputs q
     exact hs (by omega)
   refine ⟨fun q hq ↦ ?_, fun q hq ↦ ?_⟩
   · rcases hq with hq | hq
-    · rcases input_cases hE hS hg hA hq with h | ⟨x, hx, hin⟩ | h
+    · rcases input_cases hE hS hA hq with h | ⟨x, hx, hin⟩ | h
       · refine .inl ⟨.inl ⟨hE.home.stk.mpr (by omega), fun hx ↦ ?_⟩, by omega, fun y hy hx ↦ ?_⟩
         · have := (hE.home.pushes (by omega)).mp hx
           omega
@@ -567,15 +572,15 @@ theorem jobOf_use (hE : AtEntry c) (hS : 2456 ≤ c.S) (hg : ∀ q, c.a.inputs q
   · obtain ⟨x, hx, hin⟩ := out_block hA hq
     exact ⟨x, levBlocks_own hx, hin⟩
 
-theorem workOf_ok (hE : AtEntry c) (hS : 2456 ≤ c.S) (hg : ∀ q, c.a.inputs q → GotApart q 1) (hA : AtTasks c F B V G ts s sp σ' lines m) : (workOf c B V G ts s).Ok c.cell m := by
+theorem workOf_ok (hE : AtEntry c) (hS : 2456 ≤ c.S) (hA : AtTasks c F B V G ts s sp σ' lines m) : (workOf c B V G ts s).Ok c.cell m := by
   have h1 := hE.home.rsp
-  have U := jobOf_use hE hS hg hA
+  have U := jobOf_use hE hS hA
   have use := fun {q} (hq : (workOf c B V G ts s).J q) ↦ use_byte (Sr := 0) hE.home hA.base.body.call (by omega) (by omega) (by decide) U hq
   have hmap : ∀ q, LeavesJ (jobOf c B V G ts s) q → (m.dmem.get? q).isSome := fun q hq ↦ (use hq).1
-  have inv := jobOf_inv hE hS hg hA (fun _ _ ↦ rfl) hmap
+  have inv := jobOf_inv hE hS hA (fun _ _ ↦ rfl) hmap
   have hf := levelsFit_of inv
   have hcell : ∀ i < 8, ¬ LeavesJ (jobOf c B V G ts s) (c.cell + BitVec.ofNat 64 i) := fun i hi hq ↦ (use hq).2.1 (.inl (.inr (.inr (.inr (.inl (inRange_lt' hi))))))
-  refine ⟨?_, fun x x' hx q hw ↦ ⟨fun hw' ↦ ?_, out_input hE hS hg hA (w_out hw)⟩, fun _ hq ↦ .inl hq, fun _ _ hw ↦ ⟨.inr (w_out hw), w_out hw⟩, fun d hd hm ↦ jobOf_inv hE hS hg hA hd hm, ?_⟩
+  refine ⟨?_, fun x x' hx q hw ↦ ⟨fun hw' ↦ ?_, out_input hE hS hA (w_out hw)⟩, fun _ hq ↦ .inl hq, fun _ _ hw ↦ ⟨.inr (w_out hw), w_out hw⟩, fun d hd hm ↦ jobOf_inv hE hS hA hd hm, ?_⟩
   · obtain ⟨g1, g2, g3⟩ := leaves_confined hf (cell := c.cell) fun i hi hq ↦ hcell i hi (.inr hq)
     exact ⟨g1, fun x d d' h p hp ↦ g2 x d d' (fun p hp ↦ h p (.inr (hp.resolve_left id))) p hp, fun x i hi ↦ ⟨(g3 x i hi).1, fun hq ↦ hcell i hi (.inl hq)⟩⟩
   · have := leaves_raceFree hf jobOf_apart (fun l hl s1 hs1 l' hl' s2 hs2 hne ↦ levels_apart hA hl hs1 hl' hs2 hne) ⟨x.start, x.stop, 0⟩ ⟨x'.start, x'.stop, 1⟩ ⟨Nat.zero_ne_one, hx⟩ q hw (.inr hw')

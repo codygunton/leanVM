@@ -256,9 +256,8 @@ theorem honest_sizes {L : Layout} {cols : Array (Array K)} (h : ProverAsm.Contra
       · cases hL
   refine ⟨hsz, fun c hc ↦ ?_, ?_, hmemL.2.2⟩
   · have := ProverAsm.Model.Witness.Columns.size_colsOf t.memory _ L.tableLogHeights hmem hbc hc
-    have e := hmemL.1
-    rw [← e] at this
-    exact this
+    simp only [buildWitness]
+    rw [this, hmemL.1]
   · show L.bytecode.length = 2 ^ busBits * 2 ^ L.logBytecode
     rw [hmemL.2.1, hlen, hlog, Nat.pow_add, Nat.mul_comm]
     rfl

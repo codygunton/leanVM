@@ -47,12 +47,13 @@ theorem roAt_of (hr : RegionsRo σ m0 S rw ts) (hs : RodataSafe σ pool wp T m0.
   · rcases inRegions_app.mp hx with hx | ⟨b, hb', hin'⟩
     · exact hc q hx hq
     · obtain ⟨r, h, hin⟩ := hq
-      exact not_both_of_apart (hr.2.2 r h b (hb b hb')) (hr.1.1 b (hb b hb')).1.1 (hr.2.1 r h).1.1 hin' hin
+      exact not_both_of_apart (hr.2.2 r h b (hb b hb')) (hr.2.1 r h).1.1 (hr.1.1 b (hb b hb')).1.1 hin hin'
 
 end
 
 variable [Kraken.Labels] {c : Call} {q : BitVec 64}
 
+omit [Kraken.Labels] in
 theorem regs_sub : ∀ r ∈ (balancePs c.m0, proverStateBytes) :: c.a.ps.heap.blocks, r ∈ (reg c.m0 .rdi, 120) :: c.a.ps.regions (balancePs c.m0) := fun _ hr ↦ List.mem_cons_of_mem _ hr
 
 /-- **What the call only reads is off all writes, and off the pool and its threads.** -/
@@ -61,14 +62,14 @@ theorem roAt_entry (h : AtEntry c) : RoAt c.S c.σ c.T c.pool c.wp c.tb c.cell c
   have htb := h.call.tbs
   rw [htb] at hro hsc hsh
   refine roAt_append (RoAt.sub (ts := tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++
-    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), jumpTableRegion pushTermsJT pushTermsArms, jumpTableRegion accumulateFormJT accumulateFormArms])
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), ProverAsm.Contract.Bus.jumpTableRegion ProverAsm.Contract.Bus.pushTermsJT ProverAsm.Contract.Bus.pushTermsArms, ProverAsm.Contract.Bus.jumpTableRegion ProverAsm.Contract.Bus.accumulateFormJT ProverAsm.Contract.Bus.accumulateFormArms])
     (roAt_of hro hrs (fun q h1 h2 ↦ hsc q h1 (inRegions_app.mpr (.inr h2))) (fun r hr ↦ List.mem_append_left _ (List.mem_cons_of_mem _ (regs_sub r hr))) fun q hq ↦ ⟨fun hx ↦ ?_, ?_⟩)
     fun r hr ↦ List.mem_append_left _ hr) (roAt_of h.call.vtables.1 h.call.vtables.2.1 h.call.vtables.2.2 (fun r hr ↦ List.mem_cons_of_mem _ (regs_sub r hr)) fun q hq ↦ h.call.vtablesOff q hq)
   · exact (hsh q hx).2.2.2 (inRegions_app.mpr (.inr (inRegions_app.mpr (.inr hq))))
   · rintro rfl
     obtain ⟨r, hr, hin⟩ := hq
     have htask : (c.tb + addrOf inTaskDtpoffLabel, 1) ∈ (off (rspOf c.m0) 8, 64) :: ((reg c.m0 .rdi, 120) :: c.a.ps.regions (balancePs c.m0)) ++ [(c.tb + addrOf inTaskDtpoffLabel, 1)] := List.mem_append_right _ (List.mem_singleton_self _)
-    exact not_both_of_apart (hro.2.2 r hr _ htask) (hro.1.1 _ htask).1.1 (hro.2.1 r hr).1.1 (inRange_self (by decide)) hin
+    exact not_both_of_apart (hro.2.2 r hr _ htask) (hro.2.1 r hr).1.1 (hro.1.1 _ htask).1.1 hin (inRange_self (show 0 < 1 by decide))
 
 /-- **Where `IN_TASK` is.** -/
 theorem taskOff_entry (h : AtEntry c) : TaskOff c.T c.pool c.wp c.tb c.cell c.m0 := by
@@ -83,11 +84,11 @@ theorem taskOff_entry (h : AtEntry c) : TaskOff c.T c.pool c.wp c.tb c.cell c.m0
   · exact h.call.pre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.1
 
 /-- **The inputs are only read.** -/
-theorem input_ro (h : AtEntry c) (hg : ∀ q, c.a.inputs q → GotApart q 1) (hq : c.a.inputs q) : RoByte c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.heap.blocks (balancePs c.m0) c.m0 q := by
+theorem input_ro (h : AtEntry c) (hq : c.a.inputs q) : RoByte c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.heap.blocks (balancePs c.m0) c.m0 q := by
   obtain ⟨h1, h2, h3, h4⟩ := h.call.inputs.apart q hq
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hin⟩ := h.call.pre
   obtain ⟨hp, ht⟩ := h.call.inputsOff q hq
-  exact ⟨h4, h3, hg q hq, h2, fun hx ↦ (inRegions_app.mp hx).elim (hin q hq).2.2.1 fun ⟨r, hr, hx⟩ ↦ h1 ⟨r, List.mem_cons_of_mem _ (regs_sub r hr), hx⟩, hp, ht⟩
+  exact ⟨h4, h3, h.call.inputsGot q hq, h2, fun hx ↦ (inRegions_app.mp hx).elim (hin q hq).2.2.1 fun ⟨r, hr, hx⟩ ↦ h1 ⟨r, List.mem_cons_of_mem _ (regs_sub r hr), hx⟩, hp, ht⟩
 
 end
 
