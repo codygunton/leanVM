@@ -48,8 +48,8 @@ theorem errno_pairs (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
 thread-local words', the record's and the handle's, and off the box, the closure's data, the workers' array, the name
 and the image's words). -/
 theorem factsOff_errno (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
-    FactsOff L i tb box tp dp p wp np nl num (InRange ((L.tls i).1 + L.errnoOff) 4) := by
-  obtain ⟨ht, hrec, htp⟩ := errno_pairs hw
+    FactsOff L i box tp dp p wp np nl num (InRange ((L.tls i).1 + L.errnoOff) 4) := by
+  obtain ⟨-, hrec, htp⟩ := errno_pairs hw
   have hm : [((L.tls i).1 + L.errnoOff, 4)] ∈ startBlocks L i tb tp wp num :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
   have hr : ∀ q, InRange ((L.tls i).1 + L.errnoOff) 4 q →
@@ -57,8 +57,7 @@ theorem factsOff_errno (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
         ¬ InRange np (nameCopy nl) q ∧ ¬ StartImage q :=
     hw.reads [((L.tls i).1 + L.errnoOff, 4)] hm ((L.tls i).1 + L.errnoOff, 4) List.mem_cons_self
   exact
-    { tls := ht
-      box := fun q hq he ↦ (hr q he).1 hq
+    { box := fun q hq he ↦ (hr q he).1 hq
       dp := fun q hq he ↦ (hr q he).2.1 hq
       workers := fun q hq he ↦ (hr q he).2.2.1 hq
       handle := hrec (wp + BitVec.ofNat 64 (workerBytes * num + workerThread), 8) List.mem_cons_self
@@ -164,9 +163,13 @@ theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
     have hw := common.image.2.2.2 currentTlsIndexLabel (by simp [threadTlsIndexes])
     rw [hw.2]
     simp
-  exact StartAt.at15 hpl (common_trX hX hoff common htls hmap3 hcnt3) hpc1 (hrsp1.trans rsp)
+  have hXt := (errno_pairs hwa).1
+  have htm : ∀ w ∈ startTlsWords, Mapped s1.data.dmem (blockOf (L.tls i).1 (addrOf w.1)) w.2 := fun w hw ↦
+    mp_tr (common.tlsMap w hw).1 (by have := (common.tlsMap w hw).2; unfold NoWrap at this; omega)
+      fun q hq ↦ hoff q (ko_tls (htls w hw q hq)) (hXt w hw q hq)
+  exact StartAt.at15 hpl (common_trX hX hoff common htm hmap3 hcnt3) hpc1 (hrsp1.trans rsp)
     ((hsv1 .rbp rfl).trans rbp) ((hsv1 .rbx rfl).trans rbx) ((hsv1 .r15 rfl).trans r15) hrax hdf1
-    (box_trX hX hoff boxW) (fresh_trX hX hoff htls tls) (record_trX hX hoff record) hc1
+    (box_trX hX hoff boxW) (fresh_trX hoff htls hXt tls) (record_trX hX hoff record) hc1
 
 end
 

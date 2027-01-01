@@ -79,6 +79,12 @@ def FreshTls [Kraken.Labels] (d : DataMem) (tb : BitVec 64) : Prop :=
     WordAt d (blockOf tb (addrOf spawnHooksDtpoffLabel)) 8 0 ∧
     WordAt d (blockOf tb (addrOf spawnHooksDtpoffLabel) + 8#64) 1 1
 
+/-- **A new thread's `SPAWN_HOOKS`** (`FreshTls`' last two words), what a worker's start keeps of its fresh
+thread-locals after it has set its `ID`: the word `0` (no hooks) and its state byte `1`. -/
+def HooksTls [Kraken.Labels] (d : DataMem) (tb : BitVec 64) : Prop :=
+  WordAt d (blockOf tb (addrOf spawnHooksDtpoffLabel)) 8 0 ∧
+    WordAt d (blockOf tb (addrOf spawnHooksDtpoffLabel) + 8#64) 1 1
+
 /-- The thread-local words a worker's start touches, each its `@DTPOFF` label and its size: `CURRENT`, `ID`,
 `SPAWN_HOOKS` (its word and its state byte), `WORKER_ID` and `IN_TASK`. -/
 def startTlsWords : List (Label × Nat) :=
@@ -342,7 +348,9 @@ stage has `StartCommon`; the stages so far:
 - `at15` (stage `3`): back from `__tls_get_addr`, at `CURRENT`'s test (15), RAX the thread's block `tb`, the rest as at
   `at14`;
 - `at85` (stage `4`): at the id's store (85, `ID` still `0`), R14 the block, RAX `ID`'s address, the rest as at
-  `at15`. -/
+  `at15`;
+- `at86` (stage `5`): after the id's store, at `DTORS`' load (86), of the fresh thread-locals `SPAWN_HOOKS` only
+  (`HooksTls`), the rest as at `at85` but RAX. -/
 inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) :
     Nat → MachineState → DataMem → Prop
   | entry {st : MachineState} {d : DataMem} (common : StartCommon rt sp tb tp p wp np nl st.data.dmem)
@@ -381,6 +389,13 @@ inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (n
       (boxW : StartBox st.data.dmem box tp dp p num) (tls : FreshTls st.data.dmem tb)
       (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (2 + c)) :
       StartAt rt sp tb box tp dp p wp np num nl c 4 st d
+  | at86 {st : MachineState} {d : DataMem} {k : Nat} (code : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
+      (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (k + 86))
+      (rsp : rspOf st.data = sp - 80#64 + 8#64) (rbp : reg st.data .rbp = sp - 80#64 + 72#64)
+      (rbx : reg st.data .rbx = box) (r14 : reg st.data .r14 = tb) (r15 : reg st.data .r15 = tp)
+      (df : st.data.df = false) (boxW : StartBox st.data.dmem box tp dp p num) (hooks : HooksTls st.data.dmem tb)
+      (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (2 + c)) :
+      StartAt rt sp tb box tp dp p wp np num nl c 5 st d
 
 /-- **A worker in its start, at one of its places** (`StartAt` of some stage). -/
 def StartMid [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) (st : MachineState)
@@ -429,7 +444,7 @@ library's state in `Lg` at each moment, is at `StartSafeAt` at `M`. -/
 def StartSafe (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (Lg : G → Prop)
     (R : DataMem → DataMem → Prop) (F : BitVec 64 → Prop) : Prop :=
   ThreadsAt lib Call Spawn L S0 → LibModel rt Call lib L.errnoOff → OwnApart Call (ThreadsOwn L) →
-  ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → r.Fair → (∀ k, Lg (r.s k).lib) →
+  ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → (∀ k, Lg (r.s k).lib) →
   ∀ i n M (t0 : Thr MachineState) (sp box tp dp p wp np : BitVec 64) (x0 num nl : Nat) (o : Nat → Nat), n ≤ M →
     StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num) →
     (∀ q, StartWr L i box tp wp num q → ¬ F q) → x0 + 3 < 2 ^ 63 → (addrOf dtorsKeyLabel).toNat % 8 = 0 →

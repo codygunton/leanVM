@@ -1332,6 +1332,42 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     `box`/`dp`/workers/`tp + 16`/name/`StartImage` across blocks, internal and row-checked; apartness within one
     block PROVED from the offsets), 24 …, each stage an `Advance` with a `StartAt` constructor, `startStages` bumped;
     (2) `start_safe` (C1), `#print axioms`, `Start.once_mem`, `Start.once_buf`.
+- **Worker `ThreadStart16`** (all `Start/*`, `Pool/*`, the row and `realrun` built before each commit; `all` not run):
+  - **A1/P3 of the fatal end** (3de3fb28b4, plan owner's ruling (b)): `FatalStop`'s and `ProcAbort`'s docstrings say
+    that `lib` must not hold a place of the program (std's `abort_internal`, asm 402869) and that it comes from
+    `Host.lib`; `ProcAbort` reads the return slot off the stored state (the library's own call wrote it).
+    `scripts/abort-scan.sh` (mutation-tested): 402869 is the pin's only reference to `abort`. `.Ltmp` labels are
+    not ingested (`RustcIngest/Core.lean` drops them), so no clause names `.Ltmp24692`.
+  - **Stage 3** (4c0d58ccd1): `StartAt.at15` (back from the TLS call, RAX the block) and `at85` (the id's store, `ID`
+    still `0`); `at14` states RDI (`CURRENT`'s `tls_index`, from `inc_run`); `startStages` 5. `Stage3.lean`:
+    `adv_at15` (15 → 85: `CURRENT` and `ID` of a new thread are `0`).
+  - **`StartWordsApart`** (4c0d58ccd1, Main's conditions): `cells` (`startTlsCells`: SPAWN_HOOKS 16, WORKER_ID, IN_TASK,
+    the image's cells; `WordsApart.lean`'s `cells_of_setup` discharges it from `ImageLink.cellsApart` with
+    `setupImage.Sub I`), `std` (CURRENT and ID, in no image's cells: restricted pairwise), `blocks` (Pairwise over
+    `startBlocks`: TLS words, record handle+Once, DTORS, errno word, ArcInner `tp` 40), `reads` (each stored region
+    off box, dp, workers, name, `StartImage`). Within-block pairs proved: `rec_once_apart`, `count_words_apart`. The
+    errno word's offset and the `@DTPOFF` offsets are the layout's (not constants): apart by the premise. Row: the
+    four clauses hold on keccak (worker 1) and recursion (workers 1, 7); the errno word not checked (`L` free).
+  - **Stage 2 given the TLS call** (28064d5995): `Stage2.lean`'s `adv_at14` takes `TlsCallRun` (the call as
+    `TlsCalls` at glibc's `__tls_get_addr` will give it: a `StepP` run from the site to 15, writes the call's stack
+    and the errno word, RAX the block plus the `tls_index`'s offset, kept bytes off the call's stack and the errno word
+    unchanged). `factsOff_errno`; Stage0's transports generalized (`FactsOff`, `common_trX`, …). To discharge
+    `TlsCallRun` after `PltJmp` lands: `PltJmp` has no access footprint (the stub's jmp must be a `StepA` reading the
+    GOT slot within `StartRd`), the stub's place must be a `StartPlace`, and `__tls_get_addr`'s GOT slot must be in
+    `StartImage` (not in `threadSyms` now).
+  - **Merge** of fork main 6c1dcf93c8 (2c01b415da): LibContracts keeps `lib`, mem at `rt.loose`; Pool/Off's
+    `startEnd_ends` has the fatal end. No calling-rule port was needed in `Start/*`.
+  - **Stage 4 and `r.Fair`** (the commit after b5972fab73): `StartAt.at86` (`HooksTls`: SPAWN_HOOKS' two words),
+    `startStages` 6; `Stage4.lean`'s `adv_at85` (the id's store), `factsOff_tls` (a TLS word off every other block's
+    region), `id_apart`. `FactsOff` no longer has the TLS words (`common_trX`'s `htm`, `fresh_trX`'s `hXt`).
+    `StartSafe` drops `r.Fair` (Main's ruling: no stage uses it), the row's `Fair.*` keys with it.
+  - **Do not touch `StartHyp`**: ThreadPool20 changes `StartHyp.wr` (only over an `X` holding all or none of
+    `DTORS`' 8 bytes) in a-threads3 after a-thstart lands; merge it. No Start callsite splits the word.
+  - **Left, in order**: `DTORS`' load at 86 (`dtors_stepA`: a run-level
+    `dtors_upto` like `rmw_upto`, the word read on the view; at29 must carry the key read, nonzero, held by `DTORS` at
+    some moment, for `DtorsLive`), `key2_run`; then 29 (`pthread_setspecific`, `got_lib` + `start_cut` +
+    `call_upto`), 30 `spec_run` (97 refused), 35 `cur35_run` (needs `std`), …, 90 `lazy_init`; then the shim, hooks,
+    loop head, `initialize`, `Once::call`, `StartEnd.ready`; `start_safe`, `once_mem`, `once_buf`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
