@@ -120,6 +120,28 @@ theorem eventually_stepP_ok {tp : BitVec 64} {K W Rd Wr W' : BitVec 64 → Prop}
         (fun d₁ d₂ e₁ e₂ hR h₁ h₂ hag ↦ hy.wr Wr hW d₁ d₂ e₁ e₂ hR h₁ h₂ fun q hq ↦ (hag q (.inr hq)).symm)
         hwl hF hl hs.1, hok _ hs.2⟩ ih
 
+/-- **A read-only access of kept bytes from places `Ok₀` is a run of the start's steps from places `Ok`**, for any
+`F` (`ro_stepAt` with places: the box's reads, the handle's words, the GOT slots, the closure's data). -/
+theorem ro_stepP {tp : BitVec 64} {K W Rd W' : BitVec 64 → Prop} {Ok₀ Ok : Int64 → Prop}
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hy : StartHyp Call Lg R tp K W)
+    (hK : ∀ q, Rd q → K q) (hok : ∀ pc, Ok₀ pc → Ok pc) {Q : MachineState → Prop} {s : MachineState}
+    (h : Eventually (fun s P ↦ Sym.step1Acc Rd (fun _ ↦ False) Host.exe s P ∧ Ok₀ s.pc) Q s) :
+    Eventually (StepP lib Call Spawn tb F W' Rd R Lg Ok) Q s :=
+  eventually_stepP_ok (wl := []) hlib hy (fun q hq ↦ hq.elim (hK q) False.elim) (fun _ h ↦ h.elim)
+    (fun _ h ↦ h.elim) (fun _ _ h ↦ h) hok h
+
+/-- **An access of a word the thread alone writes and `R` keeps, from places `Ok₀`, is a run of the start's steps from
+places `Ok`** (`word_stepAt` with places: the thread-locals, the record's `Once` word): it reads and writes only the
+`n` bytes at `a`, kept (`K`), the thread's to write (`W`), none of `F`. -/
+theorem word_stepP {tp : BitVec 64} {K W W' : BitVec 64 → Prop} {a : BitVec 64} {n : Nat} {Ok₀ Ok : Int64 → Prop}
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hy : StartHyp Call Lg R tp K W)
+    (hK : ∀ q, InRange a n q → K q) (hW : ∀ q, InRange a n q → W q) (hF : ∀ q, F q → ¬ InRange a n q)
+    (hok : ∀ pc, Ok₀ pc → Ok pc) {Q : MachineState → Prop} {s : MachineState}
+    (h : Eventually (fun s P ↦ Sym.step1Acc (InRange a n) (InRange a n) Host.exe s P ∧ Ok₀ s.pc) Q s) :
+    Eventually (StepP lib Call Spawn tb F W' (InRange a n) R Lg Ok) Q s :=
+  eventually_stepP_ok (wl := DrainWalk.bytesOf a n) hlib hy (fun q hq ↦ hK q (hq.elim id id)) hW
+    (fun _ h ↦ DrainWalk.mem_bytesOf h) hF hok h
+
 /-- A larger `W`, `Rd` and `Ok`, a smaller `F`. -/
 theorem StepP.mono {F₁ W W' Rd Rd' : BitVec 64 → Prop} {Ok Ok' : Int64 → Prop} {s : MachineState}
     {P : MachineState → Prop} (hF : ∀ q, F₁ q → F q) (hW : ∀ q, W q → W' q) (hRd : ∀ q, Rd q → Rd' q)
@@ -345,6 +367,68 @@ theorem count_keep {tp : BitVec 64} {o : Nat → Nat} {M : Nat} (hc : CountOn r 
       exact DrainWalk.wordAt_tr ih' fun x hx ↦ (hq₂ (a + e) (by omega) (by omega) hIS).1 _
         ⟨hF₂ _ (LibcWitness.inRange_ofNat hx (by decide)), hown _ _ (LibcWitness.inRange_ofNat hx (by decide))⟩
     · exact hk.2.2 hIS v ih'
+
+include hsys hsp hg in
+/-- **The count's `lock` step in the run, up to `M`** (`RmwStep` of `code` at `j`, the count's word at `a`, `rb` less
+`po`; `step_upto` with `rmw_mem` and `count_keep`): thread `i`, standing at the step at the fresh moment `m` with the
+count on its view its own `x` references plus the others' `o m`, runs at `M` from a place of `Ok`, or took the step
+at some `m' < M`. Then it stands at the step's end (`mid`) at `m' + 1`; the memory `d` the step found (its view,
+the store buffer being empty) held `x + o m'` in the word, the word on its view after is `v`'s value on `d`, the
+others' references did not change at the step, the flags are the step's on `d`, and no other byte changed. -/
+theorem rmw_upto (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep : Lift.KeepOn r i F R n n M) {code : List Directive}
+    {k j : Nat} {rb : Reg64} {po : Int} {v : Sym} (hp : Placed code k) {as ow op e}
+    (hc : code[j]? = some (.instr (.regular as ow (.lock op e)))) (hrs : RmwStep code j rb po v) {a : BitVec 64}
+    {W Rd : BitVec 64 → Prop} {Ok : Int64 → Prop} {s : MachineState} {mid : MachineState → Prop}
+    (hs : StepP lib Call Spawn tb F W Rd R Lg Ok s mid) (hpc : s.pc = Host.addrOf (k + j))
+    (hb : reg s.data rb = a + BitVec.ofInt 64 po) (hnw : NoWrap a 8) (hmapR : ∀ d, R s.data.dmem d → Mapped d a 8)
+    {m : Nat} (hps : SPos r i n tb F Rd R s m) (hmM : m ≤ M) (hnr : Lift.NoReadOn r i F W n m M) {o : Nat → Nat}
+    (hcnt : CountOn r i F a o n M) (hown : ∀ k q, InRange a 8 q → ¬ Call.own (r.s (k + 1)).lib q) {x : Nat}
+    (hx : WordAt ((r.s m).view (arch lib Call Spawn) i) a 8 (x + o m)) :
+    RunsOk r i n F Rd Ok M ∨ ∃ m' s', m ≤ m' ∧ m' < M ∧ mid s' ∧ SPos r i n tb F Rd R s' (m' + 1) ∧
+      o (m' + 1) = o m' ∧ ∃ d : DataMem, WordAt d a 8 (x + o m') ∧
+      WordAt ((r.s (m' + 1)).view (arch lib Call Spawn) i) a 8
+        (v.eval (envF a 8 { s.data with dmem := d } 0)).toNat ∧
+      Sym.FlagsOk (envF a 8 { s.data with dmem := d } 0) (nextOf code j (rmwAt rb po)).flags s'.data.status ∧
+      SameOutside d ((r.s (m' + 1)).view (arch lib Call Spawn) i) (InRange a 8) := by
+  obtain ⟨⟨⟨hn, hq, t, ht, htb, hr, hat⟩, hfr, ha⟩, hrd⟩ := hps
+  have hk' : Lift.KeepOn r i F R n m (m + (M - m)) := by
+    rw [show m + (M - m) = M by omega]; exact hkeep.mono hn (Nat.le_refl _)
+  have hnr' : Lift.NoReadOn r i F W n m (m + (M - m)) := by rw [show m + (M - m) = M by omega]; exact hnr
+  rcases Lift.step_upto hsys hsp r i htr n n (fun k _ ↦ hg k) hs.1 (M - m) m t hn hfr hq ht htb hr hat hk' hnr' with
+    ⟨hte, hate, hqM, haM, hrM, -⟩ |
+      ⟨m', hm', hm'M, hIS, hno', hq1, ha1, hr1, htm, hatm, l, m₁, hl, -, hm₁, hag₁, heq₁⟩
+  · rw [show m + (M - m) = M by omega] at hte hate hqM haM hrM
+    exact .inl ⟨DrainWalk.runs_of hsys hsp r i n hg hqM (ha.trans haM) hte htb hr hate hs.1, hrd.trans hrM, t, hte,
+      by rw [at_pc hate]; exact hs.2⟩
+  -- the count before the step: the others' moves only, over the wait
+  have hxm : WordAt ((r.s m').view (arch lib Call Spawn) i) a 8 (x + o m') := by
+    have h := count_keep r i n hcnt (F₂ := InRange a 8) (fun _ h ↦ h) hown hn x hx (m' - m) (by omega)
+      (hq1.mono (by omega)) fun j h1 h2 hj ↦ absurd hj (hno' j h1 (by omega))
+    rwa [show m + (m' - m) = m' by omega] at h
+  -- the step itself, on memory
+  have hregs : ∀ g, reg t.st.data g = reg s.data g := fun g ↦ by
+    have h := congrArg (fun st : MachineState ↦ reg st.data g) hatm.1
+    exact h
+  obtain ⟨hb0, hb1, l', hl', -, -, hfl, hw, hso⟩ := rmw_mem hsys hsp hlib hp hc hrs hIS.2 htm hr
+    ((at_pc hatm).trans hpc) ((hregs rb).trans hb) (hmapR _ hatm.2) hnw
+  obtain rfl : l = l' := congrArg Thr.st (Option.some.inj (hl.symm.trans hl'))
+  have hv0 : (r.s m').view (arch lib Call Spawn) i = (r.s m').mem := by simp [Sys.view, Arch.view, hb0]
+  have hv1 : (r.s (m' + 1)).view (arch lib Call Spawn) i = (r.s (m' + 1)).mem := by
+    simp [Sys.view, Arch.view, hb1]
+  have hde : { t.st.data with dmem := (r.s m').mem } = { s.data with dmem := (r.s m').mem } := by
+    have := congrArg (fun st : MachineState ↦ st.data) hatm.1
+    rwa [hv0] at this
+  rw [hde] at hw hfl
+  refine .inr ⟨m', ⟨m₁, l.pc⟩, hm', by omega, hm₁,
+    ⟨⟨⟨by omega, hq1, _, hl, htb, hr, Lift.at_end hag₁ heq₁⟩, Lift.Fresh.step (by omega) hIS, ha.trans ha1⟩,
+      hrd.trans hr1⟩, ((hcnt m' (by omega) (by omega) (hq1.mono (by omega))).2.1 hIS), (r.s m').mem,
+    by rw [← hv0]; exact hxm, by rw [hv1]; exact hw, ?_, by rw [hv1]; exact hso⟩
+  have hst := congrArg MachineData.status heq₁
+  simp only at hst
+  show Sym.FlagsOk _ _ m₁.status
+  rw [← hst]
+  exact hfl
 
 end
 
