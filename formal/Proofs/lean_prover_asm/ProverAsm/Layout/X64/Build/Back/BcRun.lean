@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.Fences
 public import ProverAsm.Layout.X64.Build.Back.BcFacts
 public import ProverAsm.Layout.X64.Build.Back.EndRun
 
@@ -236,7 +237,7 @@ theorem threads_lt (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveB
     omega
 
 /-- **The chunk is chosen** (2382 to 2421). -/
-theorem choose_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem choose_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c2382 P g st) (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ w g', AtT cd m0 c2421 (I5 rt S σ0 T pool wp cell sc a tb m0 g
@@ -281,7 +282,7 @@ theorem choose_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T po
     omega
   obtain ⟨g1, hA1, q1, q2, e1⟩ := set2 hA0 (by decide) (by decide +kernel) (BitVec.ofNat 64 (lenOf wins 4 / (32 * T)))
       (BitVec.ofNat 64 (lenOf wins 4 % (32 * T)))
-  refine AtT.divWalk hp hA1 c1_ok div2409 div2404 (hlen (e1 173 (by decide) (by decide))) (hthr e1) (by omega) (by
+  refine AtT.divWalkB hp hA1 c1_ok div2409 div2404 (hlen (e1 173 (by decide) (by decide))) (hthr e1) (by omega) (by
       omega)
     (fun c hc ↦ ?_) (by omega) q1 q2 fun _ _ lf hc hlf st' hl ↦ ?_
   · obtain rfl := Option.some.inj hc
@@ -310,7 +311,7 @@ theorem G5.keep (G : G5 wins ba w g) (h1 : g' 274 = g 274) (h2 : g' 275 = g 275)
   ⟨fun h ↦ h1.trans (G.ptr h), h2.trans G.len, h3.trans G.chunk, G.pos, G.le⟩
 
 /-- **The tasks are counted** (2421 to 2447). -/
-theorem count_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem count_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (hA : AtT cd m0 c2421 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st) (G : G5 wins ba w g) :
@@ -324,7 +325,7 @@ theorem count_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
     (BitVec.ofNat 64 ((lenOf wins 4 + w - 1) % w))
   have G1 : G5 wins ba w g1 := G.keep (e1 _ (by decide) (by decide)) (e1 _ (by decide) (by decide))
       (e1 _ (by decide) (by decide))
-  refine AtT.divWalk hp hA1 c2_ok div2445 div2439 (sum_eval G1.len G1.chunk h0 (by omega)) G1.chunk (by omega) (by
+  refine AtT.divWalkB hp hA1 c2_ok div2445 div2439 (sum_eval G1.len G1.chunk h0 (by omega)) G1.chunk (by omega) (by
       omega) (fun _ hc ↦ nomatch hc) (by omega) q1 q2
     fun s hsm lf hc hlf st' hl ↦ ?_
   simp only [chkT, Bool.and_eq_true] at hc
@@ -382,7 +383,7 @@ theorem count_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
   ∃ g, AtT cd m0 c2581J (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba (lenOf wins 4)) g st
 
 /-- **To the publication, to the first task, or to the end** (2447). -/
-theorem part_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem part_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (hA : AtT cd m0 c2447 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st) (G : G5 wins ba w g)
@@ -403,7 +404,7 @@ theorem part_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
       eq_eval (E := c2447.envAt cd g st.data) (x := .var 276) (y := sumS) G.chunk hsum (by omega) (by omega),
       ← Bool.decide_or, decide_eq_decide]
     omega
-  refine AtT.walk hp hA c3_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA c3_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   simp only [chkP5, Bool.or_eq_true, Bool.and_eq_true] at hc
   obtain ⟨ho, hx⟩ := hc
   have hed := leaf5 hlf

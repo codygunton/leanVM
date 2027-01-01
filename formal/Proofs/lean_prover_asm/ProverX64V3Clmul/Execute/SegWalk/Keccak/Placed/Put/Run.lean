@@ -383,22 +383,35 @@ theorem start_head (hp : KOn ρ k c la) (hR : ReadsOff c.toHCtx ((la, 24) :: row
 
 /-! ## `PutSpec` -/
 
-/-- **The placed write's put** (7929 to 8125, K10): `put_counted` of each cell with
-`place_value`'s word, the bounds panic of `r[17 + j]` and the page table's bound dead. -/
-theorem put_spec (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) :
-    PutSpec ρ k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes cc base w s m P0 sd _ hA hrm
+/-- **Before the first counted write** (7965): `place_value`'s words `ws` at RAX, the machine `s0` after the prior words' reads. -/
+@[expose] def PutAt (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) (lanes : KeccakState) (cc : Fin 8) (base : Nat) (w : List Nat × UInt64)
+    (s : SegMem GPow) (j : Nat) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 7965) ∧ ∃ σ h tb hk' cp pp hv,
+    HeadW c la hk ks lanes cc base (placedWords lanes cc base s) (putV w base (getRun (outs cc base) s).2 (placedFills cc base s) j)
+      (wrun base (wv (placedWords lanes cc base s)) (getRun (outs cc base) s).2 j) j σ h tb hk' cp pp hv st.data
+
+/-- **The put's start** (7929 to 7965). -/
+theorem put_start (hp : KOn ρ k c la) {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {s : SegMem GPow}
+    (P0 : Pre c mo tail b8 cap out x flags la hk ks) (hA : AtPlaced c la hk ks lanes cc base w s m) (hrm : SegWalk.Room ρ (getRun (outs cc base) s).2 1 4) :
+    Eventually ρ.tr (fun st ↦ PutAt k c la hk ks lanes cc base w s 0 st ∨ ρ.Stp st) ⟨m, Host.addrOf (k + 7929)⟩ := by
   obtain ⟨σ1, h1, tb1, hk', cp, pp, hv, M, hdrs, hcells, hrbp, hrbx, hvec, hwords, room,
     hroom, hrw, hpl⟩ := hA
+  exact (start_head hp P0.readsOff P0.toOpPre P0.frameW (hrm.mono le_rfl (by decide)) M hdrs hcells hrbp hrbx hvec hwords (placedWords_length lanes cc base s)
+    hroom hrw hpl).monoR fun st h ↦ h.imp_left fun ⟨hpc, W⟩ ↦ ⟨hpc, σ1, h1, tb1, hk', cp, pp, hv, W⟩
+
+/-- **The put from the loop's head** (7965 to 8125): the bounds panic of `r[17 + j]` and the page table's bound dead. -/
+theorem put_loop (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {s : SegMem GPow}
+    (P0 : Pre c mo tail b8 cap out x flags la hk ks) (sd : Side c) (room : Placed.Room (getRun (outs cc base) s).2) (hwl : w.1.length = 17)
+    (hrm : SegWalk.Room ρ (getRun (outs cc base) s).2 1 4) {st : MachineState} (hH : PutAt k c la hk ks lanes cc base w s 0 st) :
+    Eventually ρ.tr (fun st ↦ (st.pc = Host.addrOf (k + 8125) ∧
+          AtPut c la hk ks lanes cc
+            (putV w base (getRun (outs cc base) s).2 (placedFills cc base s) (placedCells cc))
+            (putRun ((outs cc base).zip (placedWords lanes cc base s)) (getRun (outs cc base) s).2)
+            st.data) ∨ ρ.Stp st) st := by
+  obtain ⟨hpc, σ1, h1, tb1, hk', cp, pp, hv, W⟩ := hH
   rw [putRun_placed]
   set s0 := (getRun (outs cc base) s).2 with hs0
   set ws := placedWords lanes cc base s with hws
-  have hlen : ws.length = placedCells cc := placedWords_length lanes cc base s
-  refine (start_head hp P0.readsOff P0.toOpPre P0.frameW (hrm.mono le_rfl (by decide)) M hdrs hcells hrbp hrbx hvec hwords hlen
-    hroom hrw hpl).bindR fun st h ↦ ?_
-  rcases h with ⟨hpc, W⟩ | h
-  swap
-  · exact .done _ (.inr h)
   refine PutEach.loop (n := placedCells cc)
     (fun j st ↦ st.pc = Host.addrOf (k + 7965) ∧ ∃ σ h tb,
       HeadW c la hk ks lanes cc base ws (putV w base s0 (placedFills cc base s) j)
@@ -409,12 +422,20 @@ theorem put_spec (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) :
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
-  refine (iter hp Cl P0 sd room.fit room.nbump hrm W hrw.len).monoR fun st' h' ↦ ?_
+  refine (iter hp Cl P0 sd room.fit room.nbump hrm W hwl).monoR fun st' h' ↦ ?_
   rcases h' with ⟨-, hpc', σ', h', tb', W'⟩ | ⟨heq, hpc', hput⟩ | hstop
   · exact .inl ⟨hpc', σ', h', tb', W'⟩
   · rw [heq] at hput
     exact .inr (.inl ⟨hpc', hput⟩)
   · exact .inr (.inr hstop)
+
+/-- **The placed write's put** (7929 to 8125, K10): `put_counted` of each cell with
+`place_value`'s word. -/
+theorem put_spec (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) :
+    PutSpec ρ k c la hk ks := fun _ _ _ _ _ _ _ _ _ _ _ _ _ P0 sd _ hA hrm ↦ by
+  have room := hA.choose_spec.choose_spec.choose_spec.choose_spec.choose_spec.choose_spec.choose_spec.2.2.2.2.2.2.2.1
+  have hrw := hA.choose_spec.choose_spec.choose_spec.choose_spec.choose_spec.choose_spec.choose_spec.2.2.2.2.2.2.2.2.2.1
+  exact (put_start hp P0 hA hrm).bindR fun st h ↦ h.elim (put_loop hp Cl P0 sd room hrw.len hrm) fun h ↦ .done _ (.inr h)
 
 end
 

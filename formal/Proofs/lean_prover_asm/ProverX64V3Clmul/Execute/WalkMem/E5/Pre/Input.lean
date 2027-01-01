@@ -221,7 +221,11 @@ theorem call_leafQ {env : Env} {l : Label} {i : Nat} {st : MachineState}
 
 /-! ## `keccak_input` -/
 
-/-- **`keccak_input`** (4151, `ReadLoop … 17`): its `Err`, `{closure#20}` and the error exit
+/-- **At the call of `keccak_input`** (4164): the memory `d` of the reads' end, RSI the flags, the reads' low limbs at `144(%rsp)`. -/
+def InAt (c : Ctx) (k : Nat) (fl : KeccakFlags) (limbs : List (LeanVM.Parameters.K × LeanVM.Parameters.K)) (d : DataMem) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 4164) ∧ st.data.dmem = d ∧ FlagsArg (reg st.data .rsi) fl ∧ LimbsAt st.data.dmem (c.slot 144) limbs
+
+/-- **`keccak_input`** (4151, `ReadLoop … 17`, over its call at 4164, `InAt`): its `Err`, `{closure#20}` and the error exit
 (`OpPost`'s error branch); its `Ok`, on to 4217 (the `Vec<Lanes>` with room) or 4214 (full) at
 `InputDone`; or a stop. -/
 theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.S)
@@ -230,13 +234,15 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
     {s0 : LS} {m0 : MachineData} (h0 : On c s0 L m0) {s : LS} {st : MachineState}
     (hL : ReadLoop c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out 17 s st.data)
     (hpc : st.pc = Host.addrOf (k + 4151)) {R : MachineState → Prop}
-    (herr : ∀ st', OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0 st' → R st')
+    (herr : ∀ st', OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0 st' →
+      keccakInputOf fl (readLimbs s0.mem (keccakOffsets mo tail b8 cap out xs) s0.r.fp) = none → R st')
     (hgo : ∀ (st' : MachineState) (s' : LS) (lanes : KeccakState),
       (st'.pc = Host.addrOf (k + 4217) ∧ s0.ks.size ≠ s0.hk.cap.toNat ∨
         st'.pc = Host.addrOf (k + 4214) ∧ s0.ks.size = s0.hk.cap.toNat) →
       InputDone c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out lanes s' st'.data →
       Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    Eventually (step1 Host.exe) (fun b ↦ InAt c k fl (readLimbs s0.mem (keccakOffsets mo tail b8 cap out xs) s0.r.fp) st.data.dmem b ∧
+      Eventually (step1 Host.exe) R b) st := by
   set offs := keccakOffsets mo tail b8 cap out xs with hoffs
   have hon := hL.on
   have hnw := hon.frame_noWrap
@@ -264,7 +270,31 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
   have hslot : ∀ o, (Sym.ptr 0 ((o + 8 : Nat) : Int)).eval env = c.slot o := fun o ↦
     (eval_ptr hb0 (o + 8)).trans (slot_eq c o)
   obtain ⟨hww1, hff1, hrsp1, hrdi1, hrdx1, hrsi1⟩ := in_leaf
-  refine walk_then hpl in_eq hwf ⟨rfl, trivial⟩ hpc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
+  have hent := hL.ent
+  have hfe : FlagsArg (inFlagsS.eval env) fl := by
+    have w44 := wordAt_low (n := 1) (m := 3) hent.w1344
+    have w48 := wordAt_low (n := 1) (m := 3) hent.w1348
+    exact inFlags_arg (slot_load (o := 1416) hent.flags) (slot_load (o := 1344) w44)
+      (Nat.mod_lt _ (by decide)) (slot_load (o := 1348) w48) (Nat.mod_lt _ (by decide))
+      (slot_load (o := 1296) hL.pb)
+  have hlimbs0 : LimbsAt st.data.dmem (c.slot 144) (readLimbs s0.mem offs s0.r.fp) := by
+    intro cc hc
+    have hc' : cc < (readsAll s0.mem (kcells offs s0.r.fp)).1.length := by
+      simpa [readLimbs] using hc
+    have hg : (readsAll s0.mem ((kcells offs s0.r.fp).take 17)).1[cc]? =
+        some ((readsAll s0.mem (kcells offs s0.r.fp)).1[cc]) := by
+      rw [htake]; exact List.getElem?_eq_getElem hc'
+    have hcc : cc < 17 := by omega
+    rw [slot_off, slot_off]
+    simp only [readLimbs, List.getElem_map]
+    exact ⟨hL.lo cc _ hg,
+      by rw [show 144 + (16 * cc + 8) = 152 + 16 * cc by omega]
+         exact hL.hi cc _ hg⟩
+  obtain ⟨Sc, hwc, hwk, hmc, hsic⟩ := in_cut
+  refine walk_then hpl hwc hwf ⟨trivial, trivial⟩ hpc hm ⟨fun b ⟨hmb, _, hpcb⟩ ↦ .done _ ⟨?_, ?_⟩, trivial⟩
+  · have hd : b.data.dmem = st.data.dmem := hmb.dmem_eq_ro hwf hmc
+    exact ⟨hpcb, hd, by rw [show reg b.data .rsi = inFlagsS.eval env from hmb.regs .rsi _ hsic]; exact hfe, by rw [hd]; exact hlimbs0⟩
+  refine walk_then hpl hwk hwf ⟨rfl, trivial⟩ hpcb hmb ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   have hk1 : Kept st.data.dmem st1.data.dmem := hm1.kept_ro hwf
   have hs1 : SameOutside st.data.dmem st1.data.dmem (limW env [(0, 0, 8)]) :=
     hm1.sameOutside_within hwf hww1
@@ -284,27 +314,16 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
   have P := hon.memCallPre hrsp hdf1 hk1 hs1 (fun p hp ↦ ⟨(hok1 p hp).1.1, (hok1 p hp).1.2.1⟩)
   have hout : OutOk s.σ st1.data c.S (reg st1.data .rdi) inputBytes := by
     rw [hrdi]; exact hon.slotOut hrsp hk1 (o := 464) (n := inputBytes) (by decide) (by decide)
-  have hent := hL.ent
   have hflags : FlagsArg (reg st1.data .rsi) fl := by
     rw [show reg st1.data .rsi = inFlagsS.eval env from hm1.regs .rsi _ hrsi1]
-    have w44 := wordAt_low (n := 1) (m := 3) hent.w1344
-    have w48 := wordAt_low (n := 1) (m := 3) hent.w1348
-    exact inFlags_arg (slot_load (o := 1416) hent.flags) (slot_load (o := 1344) w44)
-      (Nat.mod_lt _ (by decide)) (slot_load (o := 1348) w48) (Nat.mod_lt _ (by decide))
-      (slot_load (o := 1296) hL.pb)
+    exact hfe
   have hlimbs : LimbsAt st1.data.dmem (reg st1.data .rdx) (readLimbs s0.mem offs s0.r.fp) := by
+    rw [hrdx]
     intro cc hc
-    have hc' : cc < (readsAll s0.mem (kcells offs s0.r.fp)).1.length := by
-      simpa [readLimbs] using hc
-    have hg : (readsAll s0.mem ((kcells offs s0.r.fp).take 17)).1[cc]? =
-        some ((readsAll s0.mem (kcells offs s0.r.fp)).1[cc]) := by
-      rw [htake]; exact List.getElem?_eq_getElem hc'
-    have hcc : cc < 17 := by omega
-    rw [hrdx, slot_off, slot_off]
-    simp only [readLimbs, List.getElem_map]
-    exact ⟨keep1 (by omega) (by decide) (hL.lo cc _ hg),
-      by rw [show 144 + (16 * cc + 8) = 152 + 16 * cc by omega]
-         exact keep1 (by omega) (by decide) (hL.hi cc _ hg)⟩
+    have hcc : cc < 17 := by simpa [readLimbs, hrl] using hc
+    have h := hlimbs0 cc hc
+    rw [slot_off, slot_off] at h ⊢
+    exact ⟨keep1 (by omega) (by decide) h.1, keep1 (by omega) (by decide) h.2⟩
   have hap : Apart (reg st1.data .rdx) (16 * 17) (reg st1.data .rdi) inputBytes := by
     rw [hrdx, hrdi]
     unfold Apart
@@ -544,7 +563,7 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
       by rw [hcellA]; unfold Apart; rw [hto, hstk4]; omega,
       by rw [hrsi4]; exact fun d' hd' ↦ SegWalk.SitesAt.of_foot hsites fun q hq ↦ hd' q (hsoff q hq).2,
       by rw [hrsi4]; exact hsoff, H4.errConstsAt hrsp4⟩
-    (fun st5 hpc5 hrsp5 hQ ↦ ?_) fun st' h ↦ .done _ (herr st' (.inr ((h.imp (hon3.wide hk4 hs4 (fun p hp ↦ (hok4 p hp).1.2.1) hrsi4)).with ⟨_, hrun⟩)))
+    (fun st5 hpc5 hrsp5 hQ ↦ ?_) fun st' h ↦ .done _ (herr st' (.inr ((h.imp (hon3.wide hk4 hs4 (fun p hp ↦ (hok4 p hp).1.2.1) hrsi4)).with ⟨_, hrun⟩)) hnone)
   -- Back from `{closure#20}` (7923): the loop's state with the runtime's, the error at `1680`.
   obtain ⟨hdf5, σ5, eb, f, hrp5, hno5, hnew5, hf8, hswap5, hhand5, hhk5⟩ := hQ
   have hrsp5' : rspOf st5.data = c.R := by rw [hrsp5, hrsp4]; exact BitVec.sub_add_cancel _ _
@@ -569,14 +588,14 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
     (bd := []) (fun _ h ↦ absurd h List.not_mem_nil) hwE hlvE).mono ?_
   rintro st6 (⟨hpc6, hon6, kl6, hlift, herrAt⟩ | hstop6)
   · refine herr st6 (.inl ⟨fun p hp ↦ ?_,
-      .inr (.inr ⟨hpc6, _, eb6, .keccakInput, hon6, hlift hst5, herrAt, hfresh, hrun⟩)⟩)
+      .inr (.inr ⟨hpc6, _, eb6, .keccakInput, hon6, hlift hst5, herrAt, hfresh, hrun⟩)⟩) hnone
     have e5 : st5.data.dmem.get? p = st4.data.dmem.get? p :=
       hkeep5 p (local_inFrame (hl := false) hnw (.inl hp)) fun hin ↦
         (hon3.slot_spill (o := 1680) (n := errBytes) (by decide) (by decide) (by decide)
           (by rw [hrdi4] at hin; exact hin)).2.2 hp
     exact (kl6 p (.inl hp)).trans (e5.trans ((hs4 p fun hw ↦ (hok4 p hw).2 (.inl hp)).trans
       ((hkl3 p (.inl hp)).trans ((kl12 p hp).trans (hL.keeps p hp)))))
-  · exact herr st6 (.inr (hstop6.with ⟨_, hrun⟩))
+  · exact herr st6 (.inr (hstop6.with ⟨_, hrun⟩)) hnone
 
 end
 
