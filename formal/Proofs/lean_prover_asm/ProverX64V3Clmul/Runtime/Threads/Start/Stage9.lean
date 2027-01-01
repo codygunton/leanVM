@@ -111,8 +111,8 @@ theorem got_upto_st (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlib : LibOffProg lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
-    {tb sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
-    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    {tb sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat} {Kp : BitVec 64 → Prop}
+    (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M)
@@ -132,7 +132,8 @@ theorem got_upto_st (hsys : lib (Kraken.label! "syscall"))
     (hrt : ∀ l ∈ startRtSyms, WordAt s1.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat)
     (hgnw : ∀ l ∈ threadSyms ++ startRtSyms, NoWrap (gotAddr l) 8)
     (hp1 : SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s1 m1) (hm1M : m1 ≤ M) {v : Nat}
-    (hc1 : WordAt ((r.s m1).view (arch lib Call Spawn) i) tp 8 (v + o m1)) :
+    (hc1 : WordAt ((r.s m1).view (arch lib Call Spawn) i) tp 8 (v + o m1))
+    (hKi : KeptIn L i box tp dp p wp np nl num Kp := by exact KeptIn.b) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
       ∃ m2 s2, m1 ≤ m2 ∧ m2 ≤ M ∧ CallEnd k j b nF oF (Kraken.label! l) s1 s2 ∧
         SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s2 m2 ∧
@@ -142,6 +143,8 @@ theorem got_upto_st (hsys : lib (Kraken.label! "syscall"))
         ∀ j, m1 ≤ j → j < m2 → StandsAt r i Inv j := by
   have hoffF : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange b nF q := fun q hq hf ↦
     hap q hq.2 (hfr q hf)
+  have hgI : ∀ q, InRange (gotAddr l) 8 q → StartImage q := fun q hq ↦
+    (List.mem_append.1 hls).elim (fun h ↦ .inl ⟨_, h, hq⟩) fun h ↦ .inr (.inl ⟨_, h, hq⟩)
   have hslot : WordAt s1.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat :=
     (List.mem_append.1 hls).elim (himg.1 _) (hrt _)
   have hgn := hgnw _ hls
@@ -151,14 +154,13 @@ theorem got_upto_st (hsys : lib (Kraken.label! "syscall"))
   have hapG : Apart b nF (gotAddr l) 8 :=
     apart_of_not (by decide) hn0 fun j hj ↦ hoffF _ (hgK _ (inRange_ofNat hj (by decide)))
   have hwc := got_callOk (Ok := Ok₀) hpl hw hcl ho8 hpc hrsp hmf hnwf hslot hslot.1 hgn hapG hok hj
-  have hKf : ∀ q, InRange b nF q → StartKeptB L i box tp dp p wp np nl num q := fun q hq ↦
-    .inl (hstk q (hfr q hq))
+  have hKf : ∀ q, InRange b nF q → Kp q := fun q hq ↦ hKi.stk q (hstk q (hfr q hq))
   exact frun_upto_st hsys hsp hy hap hfr hG hcnt hown
     (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h)
-        (fun q h ↦ .inl (h.elim (hKf q) fun h ↦ (hgK q h).1)) (fun _ h ↦ h))
+        (fun q h ↦ .inl (hKi.sub q (h.elim (hKf q) fun h ↦ hKi.img q (hgI q h)))) (fun _ h ↦ h))
       (eventually_stepP_ok (W' := fun _ ↦ False) (wl := allAddrs) (Ok := StartPlace lib) hlib
         (fun _ h ↦ CodePc.prog (hcode _ h)) hy
-        (fun q hq ↦ hq.elim (fun h ↦ h.elim (hKf q) fun h ↦ (hgK q h).1) (hKf q))
+        (fun q hq ↦ hq.elim (fun h ↦ h.elim (hKf q) fun h ↦ hKi.img q (hgI q h)) (hKf q))
         (fun q hq ↦ .inl (hstk q (hfr q hq)))
         (DtorsWhole.apart fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq)) (fun q _ ↦ Site.mem_allAddrs q)
         (fun q hq hin ↦ hq.elim (fun hF ↦ hFW q (.inl (hstk q (hfr q hin))) hF) (· hin))
@@ -265,18 +267,145 @@ theorem siteOk_of {L : PoolLayout} {i : Nat} {rt : Runtime} {sp b : BitVec 64} {
         rw [hdeep]; have := hstack.align; unfold startDepth startFrames at *; bv_omega
       df := hdf }
 
+/-- **A library call at a frame of the start, for the bytes `Kp` the others keep over its span, from the callee's
+entry to the view after its return.** At `s2`, the entry of `l` (a state of the guard's `Inv`) that the call
+instruction at `j` of the code placed at `k` reached from the site `s1` (`CallEnd`, the frame the `nF` bytes at `b`,
+RSP `b + oF`, `e` bytes below `sp`), at a position at `m2`, the library's step given (`hstep`, with library states
+where `Kx` holds from `m2` on, its named writes `Wn` in the start's stack or the thread's `errno` word, its return `Qp`
+keeping the callee-saved registers, the direction flag clear and the stack mapped): the start runs at `M`, or at
+`m3 + 1` it stands on its view at `j + 1`, where the bytes of `Kp` off the stack and the `errno` word, and the stack's
+bytes outside the call's stack and `Wn`, are as at `s1`, the stack, the count and `DTORS` mapped, the count as at `m2`
+and `DTORS` still set if it was set at `m2`. The call's contract may ask `Lw` of the library's state where it starts
+(`call_upto_w`: a live key, `hw` while the thread waits at the call); the thread stood at the call, a state of `Inv`,
+from `m2` to `m3`, not stepping before its step at `m3`, and a guarantee `Q` of the call's contract holds of the run's
+library states around it and of the thread's state after it, which is `s3` on the view. -/
+theorem lcall_upto_k (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
+    {sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat} {Kp : BitVec 64 → Prop}
+    (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
+    (hstk : StartStackIn L i rt sp) (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
+    (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num)
+    {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M)
+    (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
+    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    {k j : Nat} {l : Label} (hl : lib (Kraken.label! l))
+    {b : BitVec 64} {nF oF e : Nat} (hfr : ∀ q, InRange b nF q → StackReg rt sp q) (hnwf : NoWrap b nF)
+    (ho8 : 8 ≤ oF) (hon : oF ≤ nF) (he2 : e + 8 ≤ startFrames) (hal : e % 16 = 8)
+    {s1 : MachineState} (hrsp : rspOf s1.data = b + BitVec.ofNat 64 oF)
+    (hdeep : rspOf s1.data = sp - BitVec.ofNat 64 e)
+    (hstack : StartStack s1.data.dmem rt sp) (hdf : s1.data.df = false)
+    (hD1 : Mapped s1.data.dmem (addrOf dtorsKeyLabel) 8)
+    {s2 : MachineState} {m2 : Nat} (hce : CallEnd k j b nF oF (Kraken.label! l) s1 s2) (hinv2 : Inv s2)
+    (hp2 : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s2 m2) (hm2M : m2 ≤ M)
+    (hc2 : WordAt ((r.s m2).view (arch lib Call Spawn) i) tp 8 (2 + o m2))
+    {Kx : G → Prop} (hKx : ∀ k', m2 ≤ k' → Kx (r.s k').lib)
+    {Wn : BitVec 64 → Prop} (hWn : ∀ q, Wn q → StackReg rt sp q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q)
+    {Qp : MachineData → Prop}
+    (hQp : ∀ m', Qp m' → (∀ r, calleeSaved r = true → reg m' r = reg s1.data r) ∧ m'.df = false ∧
+      ∀ q, StkOf L i q → (s1.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome)
+    {Lw : G → Prop}
+    (hstep : SiteOk L i rt b nF oF s1 →
+      Lift.StepAt lib Call Spawn (L.tls i).1 (callF F L i rt s1.data Wn) R (fun g ↦ (Lg g ∧ Kx g) ∧ Lw g) s2
+        (LibBack k j rt.budget s1.data (StkOf L i) Wn Qp) ∧
+      Lift.AtomAt lib Call (L.tls i).1 (callW L i box) (StartRd L i box tp dp p wp np nl num) R
+        (fun g ↦ Lg g ∧ Kx g) s2)
+    (hw : ∀ k', m2 ≤ k' → k' ≤ M → (∀ j', m2 ≤ j' → j' < k' → ¬ Lift.IS r i j') → Lw (r.s k').lib)
+    (hKi : KeptIn L i box tp dp p wp np nl num Kp := by exact KeptIn.b) :
+    RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
+      ∃ m3 s3, m2 ≤ m3 ∧ m3 < M ∧ LibBack k j rt.budget s1.data (StkOf L i) Wn Qp s3 ∧
+        SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R
+          (view s3 ((r.s (m3 + 1)).view (arch lib Call Spawn) i)) (m3 + 1) ∧
+        (∀ q, Kp q → StartOff L i box tp dp p wp np nl num q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q →
+          ((r.s (m3 + 1)).view (arch lib Call Spawn) i).get? q = s1.data.dmem.get? q) ∧
+        (∀ q, StkOf L i q → ¬ callStk s1.data rt.budget q → ¬ Wn q →
+          ((r.s (m3 + 1)).view (arch lib Call Spawn) i).get? q = s1.data.dmem.get? q) ∧
+        Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (sp - BitVec.ofNat 64 (startDepth rt))
+          (startDepth rt + 8) ∧
+        WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) tp 8 (2 + o (m3 + 1)) ∧
+        (¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
+          ¬ WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
+        Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 ∧
+        (∀ j', m2 ≤ j' → j' ≤ m3 → StandsAt r i Inv j') ∧ (∀ j', m2 ≤ j' → j' < m3 → ¬ Lift.IS r i j') ∧
+        Lift.IS r i m3 ∧ ∀ Q : G → G → MachineState → Prop,
+          (∀ g d, (Lg g ∧ Kx g) → Lw g → R s2.data.dmem d → Call.call (L.tls i).1 g (view s2 d) (Q g)) →
+          ∃ l, Q (r.s m3).lib (r.s (m3 + 1)).lib l ∧
+            view l ((r.s (m3 + 1)).view (arch lib Call Spawn) i) =
+              view s3 ((r.s (m3 + 1)).view (arch lib Call Spawn) i) ∧
+            ∀ q, ¬ Call.own (r.s (m3 + 1)).lib q →
+              ((r.s (m3 + 1)).view (arch lib Call Spawn) i).get? q = l.data.dmem.get? q := by
+  have hnw := hstack.noWrap
+  unfold NoWrap at hnw
+  have hcs : ∀ q, callStk s1.data rt.budget q → StackReg rt sp q := fun q hq ↦ callStk_regE hstack he2 hdeep hq
+  have hoffF : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange b nF q := fun q hq hf ↦
+    hap q hq.2 (hfr q hf)
+  -- the site
+  have hsite : SiteOk L i rt b nF oF s1 :=
+    siteOk_of hstk hstack hfr hnwf ho8 hon hrsp hdeep he2 hal hdf
+  -- the library's step, at its entry (RSP `e + 8` below `sp`): a state of the guard
+  have hl2 : lib s2.pc := hce.1 ▸ hl
+  have hF₂ : ∀ q, F q → callF F L i rt s1.data Wn q := fun _ h ↦ .inl h
+  rcases call_upto_w (Lg := fun g ↦ Lg g ∧ Kx g) (Lw := Lw) hsys hsp r i n hy.trans hF₂ hy.keep
+      (fun g hg q hq ↦ hy.not_own hg.1 hq) (hstep hsite).1 (hstep hsite).2 (place_lib hl2) hinv2
+      (fun _ g hg d₁ d₂ d₃ ↦ hy.lib g d₁ d₂ d₃ hg.1)
+      hp2 hm2M ((hG.mono hp2.1.1.1 (Nat.le_refl _)).and fun k' hk _ ↦ hKx k' hk)
+      (hnr.mono hp2.1.1.1 (Nat.le_refl _)) hw with
+    hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hq3, hK3, hmp3, hst3, hno3, hIS3, hlp3⟩
+  · exact .inl hrun
+  have hnm2 : n ≤ m2 := hp2.1.1.1
+  have hq3n := hp3.1.1.2.1
+  have hp3v := SPos.toView hy.refl hp3
+  obtain ⟨⟨⟨-, -, -, -, -, -, -, hR2⟩, -, -⟩, -⟩ := hp2
+  obtain ⟨⟨⟨-, -, -, -, -, -, -, hR3⟩, -, -⟩, -⟩ := hp3
+  have hoffE : ∀ q, KO L i box tp dp p wp np nl num q → ¬ callStk s1.data rt.budget q := fun q hq hc ↦
+    hap q hq.2 (hcs q hc)
+  have hoff3 : ∀ q, Kp q → StartOff L i box tp dp p wp np nl num q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q →
+      ((r.s (m3 + 1)).view (arch lib Call Spawn) i).get? q = s1.data.dmem.get? q := fun q hK hO he ↦ by
+    have hq : KO L i box tp dp p wp np nl num q := ⟨hKi.sub q hK, hO⟩
+    rw [hK3 q hK (.inr ⟨hoffE q hq, he, fun hw ↦ (hWn q hw).elim (hap q hO) he⟩), hy.keep _ _ hR2 q hK,
+      hce.2.2.2.2.2.1 q (hoffF q hq)]
+  have hstk3 : ∀ q, StkOf L i q → ¬ callStk s1.data rt.budget q → ¬ Wn q →
+      ((r.s (m3 + 1)).view (arch lib Call Spawn) i).get? q = s1.data.dmem.get? q := fun q hq hc hwn ↦ by
+    rw [hy.keep _ _ hR3 q (hKi.stk q hq)]
+    exact hback.mem q hq hc hwn
+  have hmap3 : Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (sp - BitVec.ofNat 64 (startDepth rt))
+      (startDepth rt + 8) := fun j hj ↦ by
+    have hq := inRange_ofNat (a := sp - BitVec.ofNat 64 (startDepth rt)) hj (by omega)
+    rw [hy.keep _ _ hR3 _ (hKi.stk _ (hstk _ hq))]
+    exact (hQp _ hback.post).2.2 _ (hstk _ hq) (hstack.mapped j hj)
+  have hc3 : WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) tp 8 (2 + o (m3 + 1)) := by
+    have h := count_keep r i n hcnt (F₂ := callF F L i rt s1.data Wn)
+      (fun q hq ↦ .inr ⟨fun hc ↦ hap q (off_tp (in_wide hq (by decide))) (hcs q hc),
+        fun he ↦ (errno_pairs hwa).2.2 q he (in_wide hq (by decide)),
+        fun hw ↦ (hWn q hw).elim (hap q (off_tp (in_wide hq (by decide))))
+          fun he ↦ (errno_pairs hwa).2.2 q he (in_wide hq (by decide))⟩) hown hnm2 2 hc2 (m3 + 1 - m2)
+      (by omega)
+    rw [show m2 + (m3 + 1 - m2) = m3 + 1 by omega] at h
+    exact h hq3n hq3
+  have hd3 : ¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
+      ¬ WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 := fun hd2 ↦ by
+    have h := dtors_keep r i n hy hG (F₂ := callF F L i rt s1.data Wn)
+      (fun q hq ↦ .inr ⟨fun hc ↦ hap _ (off_dtors hq) (hcs q hc),
+        (dtors_apart hwa).2.1 _ hq,
+        fun hw ↦ (hWn q hw).elim (hap _ (off_dtors hq)) ((dtors_apart hwa).2.1 _ hq)⟩) hnm2 hd2 (m3 + 1 - m2)
+      (by omega)
+    rw [show m2 + (m3 + 1 - m2) = m3 + 1 by omega] at h
+    exact h hq3n hq3 fun j h1 h2 ↦ hst3 j h1 (by omega)
+  have hD3 : Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 := fun j hj ↦ by
+    have hq := inRange_ofNat (a := addrOf dtorsKeyLabel) hj (by decide)
+    refine hmp3 _ (fun d d' hd h ↦ hy.mapped d d' hd _ (.inl hq) h)
+      (fun g hg ↦ hy.not_own_mapped hg.1 (.inl hq))
+      (.inr ⟨fun hc ↦ hap _ (off_dtors hq) (hcs _ hc),
+        (dtors_apart hwa).2.1 _ hq,
+        fun hw ↦ (hWn _ hw).elim (hap _ (off_dtors hq)) ((dtors_apart hwa).2.1 _ hq)⟩) ?_
+    refine hy.mapped _ _ hR2 _ (.inl hq) ?_
+    rw [hce.2.2.2.2.2.1 _ fun hf ↦ hap _ (off_dtors hq) (hfr _ hf)]
+    exact hD1 j hj
+  exact .inr ⟨m3, s3, by omega, hm3M, hback, hp3v, hoff3, hstk3, hmap3, hc3, hd3, hD3, hst3, hno3, hIS3, hlp3 hl2⟩
+
 /-- **A library call at a frame of the start before the box's free, from the callee's entry to the view after its
-return.** At `s2`, the entry of `l` (a place of the library other than `free`'s) that the call instruction at `j` of
-the code placed at `k` reached from the site `s1` (`CallEnd`, the frame the `nF` bytes at `b`, RSP `b + oF`, `e` bytes
-below `sp`), at a position at `m2`, the library's step given (`hstep`, with library states where `Kx` holds from `m2`
-on, its named writes `Wn` in the start's stack or the thread's `errno` word, its return `Qp` keeping the callee-saved
-registers, the direction flag clear and the stack mapped): the start runs at `M`, or at `m3 + 1` it stands on its view
-at `j + 1`, where the kept bytes off the stack and the `errno` word, and the stack's bytes outside the call's stack and
-`Wn`, are as at `s1`, the stack, the count and `DTORS` mapped, the count as at `m2` and `DTORS` still set if it was set
-at `m2`. The call's contract may ask `Lw` of the library's state where it starts (`call_upto_w`: a live key, `hw`
-while the thread waits at the call); the thread stood at the call, a state of `Inv`, from `m2` to `m3`, not stepping
-before its step at `m3`, and a guarantee `Q` of the call's contract holds of the run's library states around it and
-of the thread's state after it, which is `s3` on the view. -/
+return** (`lcall_upto_k` for the bytes kept while the box is live, `StartKeptB`, the callee's entry a state of the
+guard by `InvOk`: a place of the library other than `free`'s, RSP in the 160 bytes below `sp`). -/
 theorem lcall_upto_w (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
@@ -333,74 +462,11 @@ theorem lcall_upto_w (hsys : lib (Kraken.label! "syscall"))
               ((r.s (m3 + 1)).view (arch lib Call Spawn) i).get? q = l.data.dmem.get? q := by
   have hnw := hstack.noWrap
   unfold NoWrap at hnw
-  have he2 : e + 8 ≤ startFrames := by unfold startFrames; omega
-  have hcs : ∀ q, callStk s1.data rt.budget q → StackReg rt sp q := fun q hq ↦ callStk_regE hstack he2 hdeep hq
-  have hoffF : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange b nF q := fun q hq hf ↦
-    hap q hq.2 (hfr q hf)
-  -- the site
-  have hsite : SiteOk L i rt b nF oF s1 :=
-    siteOk_of hstk hstack hfr hnwf ho8 hon hrsp hdeep he2 hal hdf
-  -- the library's step, at its entry (RSP `e + 8` below `sp`): a state of the guard
-  have hl2 : lib s2.pc := hce.1 ▸ hl
-  have hinv2 : Inv s2 := hI.call s2 hl2 (by rw [hce.1]; exact hlf) (by
+  have hinv2 : Inv s2 := hI.call s2 (hce.1 ▸ hl) (by rw [hce.1]; exact hlf) (by
     rw [hce.2.2.1, hdeep]; unfold startDepth startFrames at hnw; unfold InRange; bv_omega)
-  have hF₂ : ∀ q, F q → callF F L i rt s1.data Wn q := fun _ h ↦ .inl h
-  rcases call_upto_w (Lg := fun g ↦ Lg g ∧ Kx g) (Lw := Lw) hsys hsp r i n hy.trans hF₂ hy.keep
-      (fun g hg q hq ↦ hy.not_own hg.1 hq) (hstep hsite).1 (hstep hsite).2 (place_lib hl2) hinv2
-      (fun _ g hg d₁ d₂ d₃ ↦ hy.lib g d₁ d₂ d₃ hg.1)
-      hp2 hm2M ((hG.mono hp2.1.1.1 (Nat.le_refl _)).and fun k' hk _ ↦ hKx k' hk)
-      (hnr.mono hp2.1.1.1 (Nat.le_refl _)) hw with
-    hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hq3, hK3, hmp3, hst3, hno3, hIS3, hlp3⟩
-  · exact .inl hrun
-  have hnm2 : n ≤ m2 := hp2.1.1.1
-  have hq3n := hp3.1.1.2.1
-  have hp3v := SPos.toView hy.refl hp3
-  obtain ⟨⟨⟨-, -, -, -, -, -, -, hR2⟩, -, -⟩, -⟩ := hp2
-  obtain ⟨⟨⟨-, -, -, -, -, -, -, hR3⟩, -, -⟩, -⟩ := hp3
-  have hoffE : ∀ q, KO L i box tp dp p wp np nl num q → ¬ callStk s1.data rt.budget q := fun q hq hc ↦
-    hap q hq.2 (hcs q hc)
-  have hoff3 : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q →
-      ((r.s (m3 + 1)).view (arch lib Call Spawn) i).get? q = s1.data.dmem.get? q := fun q hq he ↦ by
-    rw [hK3 q hq.1 (.inr ⟨hoffE q hq, he, fun hw ↦ (hWn q hw).elim (hap q hq.2) he⟩), hy.keep _ _ hR2 q hq.1,
-      hce.2.2.2.2.2.1 q (hoffF q hq)]
-  have hstk3 : ∀ q, StkOf L i q → ¬ callStk s1.data rt.budget q → ¬ Wn q →
-      ((r.s (m3 + 1)).view (arch lib Call Spawn) i).get? q = s1.data.dmem.get? q := fun q hq hc hwn ↦ by
-    rw [hy.keep _ _ hR3 q (.inl hq)]
-    exact hback.mem q hq hc hwn
-  have hmap3 : Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (sp - BitVec.ofNat 64 (startDepth rt))
-      (startDepth rt + 8) := fun j hj ↦ by
-    have hq := inRange_ofNat (a := sp - BitVec.ofNat 64 (startDepth rt)) hj (by omega)
-    rw [hy.keep _ _ hR3 _ (.inl (hstk _ hq))]
-    exact (hQp _ hback.post).2.2 _ (hstk _ hq) (hstack.mapped j hj)
-  have hc3 : WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) tp 8 (2 + o (m3 + 1)) := by
-    have h := count_keep r i n hcnt (F₂ := callF F L i rt s1.data Wn)
-      (fun q hq ↦ .inr ⟨fun hc ↦ hap q (off_tp (in_wide hq (by decide))) (hcs q hc),
-        fun he ↦ (errno_pairs hwa).2.2 q he (in_wide hq (by decide)),
-        fun hw ↦ (hWn q hw).elim (hap q (off_tp (in_wide hq (by decide))))
-          fun he ↦ (errno_pairs hwa).2.2 q he (in_wide hq (by decide))⟩) hown hnm2 2 hc2 (m3 + 1 - m2)
-      (by omega)
-    rw [show m2 + (m3 + 1 - m2) = m3 + 1 by omega] at h
-    exact h hq3n hq3
-  have hd3 : ¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
-      ¬ WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 := fun hd2 ↦ by
-    have h := dtors_keep r i n hy hG (F₂ := callF F L i rt s1.data Wn)
-      (fun q hq ↦ .inr ⟨fun hc ↦ hap _ (off_dtors hq) (hcs q hc),
-        (dtors_apart hwa).2.1 _ hq,
-        fun hw ↦ (hWn q hw).elim (hap _ (off_dtors hq)) ((dtors_apart hwa).2.1 _ hq)⟩) hnm2 hd2 (m3 + 1 - m2)
-      (by omega)
-    rw [show m2 + (m3 + 1 - m2) = m3 + 1 by omega] at h
-    exact h hq3n hq3 fun j h1 h2 ↦ hst3 j h1 (by omega)
-  have hD3 : Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 := fun j hj ↦ by
-    have hq := inRange_ofNat (a := addrOf dtorsKeyLabel) hj (by decide)
-    refine hmp3 _ (fun d d' hd h ↦ hy.mapped d d' hd _ (.inl hq) h)
-      (fun g hg ↦ hy.not_own_mapped hg.1 (.inl hq))
-      (.inr ⟨fun hc ↦ hap _ (off_dtors hq) (hcs _ hc),
-        (dtors_apart hwa).2.1 _ hq,
-        fun hw ↦ (hWn _ hw).elim (hap _ (off_dtors hq)) ((dtors_apart hwa).2.1 _ hq)⟩) ?_
-    refine hy.mapped _ _ hR2 _ (.inl hq) ?_
-    rw [hce.2.2.2.2.2.1 _ fun hf ↦ hap _ (off_dtors hq) (hfr _ hf)]
-    exact hD1 j hj
-  exact .inr ⟨m3, s3, by omega, hm3M, hback, hp3v, hoff3, hstk3, hmap3, hc3, hd3, hD3, hst3, hno3, hIS3, hlp3 hl2⟩
+  exact (lcall_upto_k hsys hsp hy hstk hap hwa hG hcnt hnr hown hl hfr hnwf ho8 hon
+    (by unfold startFrames; omega) hal hrsp hdeep hstack hdf hD1 hce hinv2 hp2 hm2M hc2 hKx hWn hQp hstep
+    hw).imp_right fun ⟨m3, s3, h1, h2, h3, h4, h5, rest⟩ ↦ ⟨m3, s3, h1, h2, h3, h4, fun q hq ↦ h5 q hq.1 hq.2, rest⟩
 
 /-- **A library call at a frame of the start before the box's free, from the callee's entry to the view after its
 return** (`lcall_upto_w` asking nothing more of the library's state). -/
