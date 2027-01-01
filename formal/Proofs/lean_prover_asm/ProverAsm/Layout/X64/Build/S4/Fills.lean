@@ -53,7 +53,7 @@ structure FillsCode [Host] : Prop where
     ∃ k, Placed ProverX64V3Clmul.Witness.TableNCommittedColumns4.code k
 
 /-- **The fragment's tables' fills** (2009 to 2126) for the placed code. -/
-theorem fills_run_of [Host] {cd : Nat} (hp : NativeRustcX64.Sym.PlacedBut 2656 code cd) (hc : FillsCode) (Stp : MachineState → Prop) {rt : Runtime}
+theorem fills_run_of [Host] {cd : Nat} (hp : Placed code cd) (hc : FillsCode) (Stp : MachineState → Prop) {rt : Runtime}
     {S Sr Sc Sd Sf T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
     (hSr : Sr + 72464 ≤ Sf) (hSc : Sc + 520 ≤ S) (hSd : 72464 + Sd + drainFrame ≤ Sf) (hSf : Sf + 8 ≤ S)
     (hSs : FillTramp.Set.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hSe : FillTramp.Deref.O.fsz + 56 + rt.budget + 16 ≤ Sd)
@@ -66,7 +66,7 @@ theorem fills_run_of [Host] {cd : Nat} (hp : NativeRustcX64.Sym.PlacedBut 2656 c
   obtain ⟨⟨_, pS⟩, ⟨_, pD⟩, ⟨_, pJ⟩, ⟨_, pK⟩, ⟨_, pA⟩, ⟨_, tS⟩, ⟨_, tD⟩, ⟨_, tJ⟩, ⟨_, tA⟩, ⟨_, tK⟩, ⟨_, pP⟩,
     ⟨_, pC⟩, ⟨_, pI⟩, ⟨_, pF⟩,
     ⟨⟨_, q1⟩, ⟨_, q2⟩, ⟨_, q3⟩, ⟨_, q4⟩, ⟨_, q5⟩⟩, ⟨_, n1⟩, ⟨_, n2⟩, ⟨_, n3⟩, ⟨_, n4⟩, ⟨_, n5⟩⟩ := hc
-  exact fills_run hp (by omega) hSf hfree (nCommitted_spec n1 n2 n3 n4 n5) (Sp := Sc + 512) (by omega)
+  exact fills_run hp.but (by omega) hSf hfree (nCommitted_spec n1 n2 n3 n4 n5) (Sp := Sc + 512) (by omega)
       (paddingSpec q1 q2 q3 q4 q5 hcal (Nat.le_refl _))
     ((fills_spec pS pD pJ pK pA tS tD tJ tA pC pI pF hSr hSd hSs hSe hSj hSa hmc htls hplt hmem hdr
       (keccak_claim tK pC pP hSk hSp hSl)).on Stp)

@@ -68,7 +68,7 @@ theorem site_null (hp : PlacedBut 2010 code cd)
         (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s) :
     Eventually (step1 Host.exe) (fun st ↦ ClaimNull (runCalls kR) st ∨ JoinedAt none rt S σ0 T pool wp cell sc a cd tb m0 g s st) s := by
   obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h hL (by omega) hA
-  exact (D3.run_site hp hpR hpL hpLin h hbud hS2 hSd hlin hd Lo h.hole h3).mono fun _ hy ↦
+  exact (D3.run_siteB hp hpR hpL hpLin h hbud hS2 hSd hlin hd Lo h.hole h3).mono fun _ hy ↦
     hy.imp_right fun ⟨σ1, l1, he⟩ ↦ ⟨L, σ, σ1, l1, hA, hR, hV, h3, he⟩
 
 /-- `site_null` with a failed allocation's stop in `Stp`. -/

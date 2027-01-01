@@ -595,7 +595,7 @@ theorem run_site_at (hp : PlacedBut 2010 ProverX64V3Clmul.Prove.CpuProveExecutio
     · exact .done _ (.inr (.inr h))
 
 /-- **D3 with the pool ready**, from S3's end to S4's start, or to a stop where a `calloc` of a claim failed (`runCalls`). -/
-theorem run_site (hp : PlacedBut 2010 ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kR kL kLin S'' Sd : Nat}
+theorem run_siteB (hp : PlacedBut 2010 ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kR kL kLin S'' Sd : Nat}
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc
@@ -611,6 +611,23 @@ theorem run_site (hp : PlacedBut 2010 ProverX64V3Clmul.Prove.CpuProveExecution.c
       inp col nInputs nLog s.data σ1 l1 st) s :=
   (run_site_at hp hpR hpL hpLin h hbud hS hSd hlin hd L hhu A).mono fun _ hx ↦
     hx.imp_right fun hx ↦ hx.resolve_right fun hx ↦ hx.1 rfl
+
+/-- `run_siteB` where the function is placed. -/
+theorem run_site (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kR kL kLin S'' Sd : Nat}
+    (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
+    (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc
+    proveBuildLoc a m0)
+    (hbud : rt.budget ≤ S'') (hS : S'' + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S) (hlin : ProverAsm.Statement.Keccak.linearStack
+    ≤ S'' + 1328)
+    (hd : DrainSpecMachine rt Sd cell sc.off) (L : LoneLib rt (sc.tbs 0)) (hhu : HoleUnmapped m0.dmem)
+    (A : At3 none k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog
+        padLen
+    s) :
+    Eventually (step1 Host.exe) (fun st ↦ ClaimNull (runCalls kR) st ∨ ∃ σ1 l1, End3 none k rt S σ0 T pool wp cell sc a
+        (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ
+      inp col nInputs nLog s.data σ1 l1 st) s :=
+  run_siteB hp.but hpR hpL hpLin h hbud hS hSd hlin hd L hhu A
 
 end
 
