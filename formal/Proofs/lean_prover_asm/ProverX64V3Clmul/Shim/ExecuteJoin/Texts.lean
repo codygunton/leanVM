@@ -47,7 +47,7 @@ open ProverAsm.Model.Trace (Emit)
 open ProverAsm.Runtime.Hrk (HrkCallsOn PathMaskAt Seen)
 open ProverAsm.Runtime.Spawn (StartRefused)
 open ProverAsm.Statement.TranscriptTier (InRegions)
-open ProverX64V3Clmul.DispKit (BackFrom LibDf NamedSetupStop SetupConditions Trace)
+open ProverX64V3Clmul.DispKit (BackFrom LibDf NamedSetupStop SetupConditions SetupStopIn Trace)
 open ProverX64V3Clmul.Execute.ExecOnce (ExecLink execImage ExecLoaded ExecOnlyAt KeptByte KeptState serialExec)
 open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 open ProverX64V3Clmul.Runtime (AllocAbort)
@@ -69,8 +69,7 @@ def coreFrame : Nat := 48
 
 - `n`: the bytes of stack below the return address. `Sw`: the stack that a worker gives a job.
 - `rt`, `σ`: the runtime and its state; `tb`, `off`: the thread's block of thread-local storage and the place of `SCRATCH` in it.
-- `M`, `t`, `pool`: what an earlier call keeps, that is the kept memory, `bounded_dlog`'s `TABLE` and the pool.
-- `kl`: the place of the closure that makes the pool's threads. -/
+- `M`, `t`, `pool`: what an earlier call keeps, that is the kept memory, `bounded_dlog`'s `TABLE` and the pool. -/
 structure Call where
   n : Nat
   Sw : Nat
@@ -86,7 +85,6 @@ structure Call where
   M : BitVec 64 → Prop
   t : Option GPowHdr
   pool : PoolSt
-  kl : Nat
 
 namespace Call
 
@@ -116,7 +114,7 @@ structure Room (c : Call) : Prop where
 
 - What a caller sees to: `input` to `inputHole`, `room`. They are the premises of the end statement, with more stack named, and with the call's objects off what the process keeps.
 - What the process has: `run` to `pool`. An earlier call leaves these (`Kept`).
-- What the host and the linked file give: `contracts` to `setups`.
+- What the host and the linked file give: `contracts` to `fits`.
 
 `profile`: `DBG_PROF` is not set, an approved limit of the statement. `fits`: no instruction's hints look at more than `2 ^ 30 - 8` cells; `ValidInput` does not give it. -/
 structure Legal [Host] (c : Call) : Prop where
@@ -149,20 +147,28 @@ structure Legal [Host] (c : Call) : Prop where
   tables : addrOf Build.X64.gPowTablesLabel ≠ 0
   mask : PathMaskAt c.m.dmem
   fits : eventsFit c.x.adv = true
-  setups : PoolUninit c.m.dmem → SetupConditions c.rt c.tb c.off c.kl StartRefused c.start
 
 end Call
 
 section
 variable [Host] (c : Call)
 
+/-- **A stop inside a setup of the thread pool that the run from `s0` makes**, for a call that finds no pool: an end of `TopologyInitEnd` while std and the prover count the processors, or an end of `PoolInitEnd` while the threads are made. -/
+def PoolEnd (s0 st : MachineState) : Prop := PoolUninit c.m.dmem ∧ SetupStopIn c.rt c.tb c.off s0 st
+
+/-- **The same stop under the conditions on the system** (`SetupConditions`: few processors, thread ids left, a small memory): then it is at an end with a name of its own, and no size is too large. -/
+def PoolEndNamed (s0 st : MachineState) : Prop := PoolUninit c.m.dmem ∧ ∃ kl, NamedSetupStop c.rt c.tb c.off kl StartRefused s0 st
+
 /-- **The ends of an execution `r` of the call `c` that are no return**, at the place `j`:
 
 - a failed allocation, at an entry that ends the process;
-- only for a call that finds no pool: a stop inside a setup that this call makes, at an end with a name;
+- a stop in `E`, which is `PoolEnd` or `PoolEndNamed`;
 - a request for random bytes in `start` that does not give them. `V`: the calls that count as requests; `e`: the address of `errno`. -/
-def NamedEnd (r : Nat → MachineState) (V : Seen) (e : BitVec 64) (j : Nat) : Prop :=
-  AllocAbort (r j) ∨ (PoolUninit c.m.dmem ∧ NamedSetupStop c.rt c.tb c.off c.kl StartRefused c.start (r j)) ∨ RandomBytesEnd r V e 0 j
+def EndWith (E : Call → MachineState → MachineState → Prop) (r : Nat → MachineState) (V : Seen) (e : BitVec 64) (j : Nat) : Prop :=
+  AllocAbort (r j) ∨ E c c.start (r j) ∨ RandomBytesEnd r V e 0 j
+
+/-- **The ends of an execution that are no return.** -/
+abbrev NamedEnd (r : Nat → MachineState) (V : Seen) (e : BitVec 64) (j : Nat) : Prop := EndWith c PoolEnd r V e j
 
 /-! ## What the process keeps -/
 
@@ -174,13 +180,15 @@ def Free (q : BitVec 64) : Prop := c.σ.own q ∨ (c.m.dmem.get? q).isNone ∨ H
 - `run`, `state`: the runtime's state, and the state that a later call needs;
 - `own`: the runtime owns what it owned at the entry, memory that was not mapped there, or memory that was kept, as a block that the pool gave back;
 - `blocks`: each block that was live at the entry and had none of the kept memory is live, and has no kept byte. The caller's own blocks are such, so the caller may free them. The pool may free a block of its own;
-- `fresh`: each other live block is of such memory. -/
+- `fresh`: each other live block is of such memory;
+- `grow`: each kept byte was kept before the call, or is of such memory. -/
 structure Kept (σ : RtState) (M : BitVec 64 → Prop) (t : Option GPowHdr) (d : MachineData) : Prop where
   run : RtAt c.rt σ d.dmem
   state : KeptState σ c.tb c.off M t d
   own : ∀ q, σ.own q → Free c q
   blocks : ∀ b ∈ c.σ.live, ¬ Meets (fun p ↦ c.M p ∨ TableMem c.t p) b → b ∈ σ.live ∧ ∀ q, InRange b.1 b.2 q → ¬ KeptByte σ c.tb M t q
   fresh : ∀ b ∈ σ.live, b ∈ c.σ.live ∨ ∀ q, InRange b.1 b.2 q → Free c q
+  grow : ∀ q, KeptByte σ c.tb M t q → KeptByte c.σ c.tb c.M c.t q ∨ Free c q
 
 /-- **The memory that the call may change**: the output's words 2 and 3, its buffer, the stack, the runtime's memory, the prover's statics, the calling thread's thread-locals, the pool, and memory that was not mapped. -/
 def Frame (q : BitVec 64) : Prop := RetFrame c.n 8 c.σ.own (ReturnW c.σ c.tb c.pool c.m.dmem) c.buf c.cap c.m q
@@ -370,12 +378,10 @@ def StartedRefused : Prop := ∀ (c : Call) (k : Nat) (m1 : MachineData) (st : M
 def ToExecuteWith : Prop := ∀ (c : Call) (k ke : Nat) σ M t p bl (m2 : MachineData), AllPlaced → Placed Execute.ExecuteExecute.code ke → c.Legal → AtExecute c k σ M t p bl m2 →
   Eventually (step1 Host.exe) (AtExecuteWith c ke σ M t p bl m2) ⟨m2, Kraken.label! executeCoreLabel⟩
 
-/-- **`execute_with` at that call**: it returns the executor's result `run`; or an allocation fails; or, only where the pool is not set up, a setup that this call makes stops at an end with a name. -/
-def ExecuteWithEnds : Prop := ∀ (c : Call) (k ke : Nat) σ M t p bl (m2 m : MachineData) (run : Run), AllPlaced → c.Legal → AtExecute c k σ M t p bl m2 →
-  AtExecuteWith c ke σ M t p bl m2 ⟨m, Kraken.label! executeWithLabel⟩ → Ran c.x p run →
-  (PoolUninit m2.dmem → SetupConditions c.rt c.tb c.off c.kl StartRefused ⟨m, Kraken.label! executeWithLabel⟩) →
-  Eventually (step1 Host.exe) (fun st ↦ (BackFrom m st ∧ WithBack c σ M t p m2 m run st.data) ∨ AllocAbort st ∨
-    (PoolUninit m2.dmem ∧ NamedSetupStop c.rt c.tb c.off c.kl StartRefused ⟨m, Kraken.label! executeWithLabel⟩ st)) ⟨m, Kraken.label! executeWithLabel⟩
+/-- **`execute_with` at that call**, for a call with `P` and the stops `E`: it returns the executor's result `run`; or an allocation fails; or, only where the pool is not set up, a setup that this call makes stops. -/
+def ExecuteWithEnds (P : Call → Prop) (E : Call → MachineState → MachineState → Prop) : Prop := ∀ (c : Call) (k ke : Nat) σ M t p bl (m2 m : MachineData) (run : Run), AllPlaced → c.Legal → P c → AtExecute c k σ M t p bl m2 →
+  AtExecuteWith c ke σ M t p bl m2 ⟨m, Kraken.label! executeWithLabel⟩ → Ran c.x p run → ProverX64V3Clmul.DispKit.Runs Host.exe c.start ⟨m, Kraken.label! executeWithLabel⟩ →
+  Eventually (step1 Host.exe) (fun st ↦ (BackFrom m st ∧ WithBack c σ M t p m2 m run st.data) ∨ AllocAbort st ∨ E c c.start st) ⟨m, Kraken.label! executeWithLabel⟩
 
 /-- **The code of `cpu::execute::execute` from `execute_with`'s return to its own**: it frees the lanes' buffer. -/
 def FromExecuteWith : Prop := ∀ (c : Call) (k ke : Nat) σ M t p bl (m2 m : MachineData) (run : Run) (st : MachineState), AllPlaced → Placed Execute.ExecuteExecute.code ke → c.Legal →
@@ -394,10 +400,16 @@ def FaultReturns : Prop := ∀ (c : Call) (k : Nat) σ M t p bl (m2 : MachineDat
 
 /-! ## The return of the entry -/
 
-/-- **Each execution from a legal entry of `leanvm_prover_execute` comes to an end with a name, or returns**, and at this one return all of this holds: the outcome of the end statement, the way that the execution came there (`Way`: the cause of the
-status, the words written), and `Returned` (the registers, the flag, the memory that is not changed, and the state that a later call needs). -/
-def EntryReturn : Prop := ∀ c : Call, AllPlaced → c.Legal → ∀ (r : Nat → MachineState) (V : Seen) (e : BitVec 64), Trace r → HrkCallsOn r c.rt c.rt.budget e V → r 0 = c.start →
-  ∃ j, NamedEnd c r V e j ∨ (BackFrom c.m (r j) ∧ ExecuteOutcome c.x (reg c.m .rsi) c.buf c.cap (r j).data.dmem (status (r j).data) ∧ Way c r j ∧ Returned c (r j).data)
+/-- **Each execution from a legal entry of `leanvm_prover_execute`, for a call with `P`, comes to an end with a name, or returns**, and at this one return all of this holds: the outcome of the end statement, the way that the execution came there (`Way`: the
+cause of the status, the words written), and `Returned` (the registers, the flag, the memory that is not changed, and the state that a later call needs). -/
+def EntryReturnWith (P : Call → Prop) (E : Call → MachineState → MachineState → Prop) : Prop := ∀ c : Call, AllPlaced → c.Legal → P c → ∀ (r : Nat → MachineState) (V : Seen) (e : BitVec 64), Trace r → HrkCallsOn r c.rt c.rt.budget e V →
+  r 0 = c.start → ∃ j, EndWith c E r V e j ∨ (BackFrom c.m (r j) ∧ ExecuteOutcome c.x (reg c.m .rsi) c.buf c.cap (r j).data.dmem (status (r j).data) ∧ Way c r j ∧ Returned c (r j).data)
+
+/-- **The return of the entry**, for each legal call. -/
+abbrev EntryReturn : Prop := EntryReturnWith (fun _ ↦ True) PoolEnd
+
+/-- The conditions on the system for the setups that the call makes, if it finds no pool. -/
+def SetupsSmall (c : Call) : Prop := PoolUninit c.m.dmem → ∃ kl, SetupConditions c.rt c.tb c.off kl StartRefused c.start
 
 end
 

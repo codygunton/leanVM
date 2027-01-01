@@ -1,15 +1,14 @@
 import ProverX64V3Clmul.Shim.ExecuteJoin.ExecuteWith
-import NativeRustcX64.Hasher.Bytes
 import ProverAsm.Heavy
 
 /-!
 # The return of `leanvm_prover_execute`, from its pieces (x86-64)
 
 **`entry_return`**: `EntryReturn`, from eight pieces of `Texts.lean`. They are its only premises. The ninth, `execute_with` itself, is proved (`executeWith_ends`).
-**`executeCorrect_of`**: the end statement of the entry with its ends by name (`ExecuteCorrectNamed`), from `EntryReturn`. `EntryReturn.part`: each row that speaks of the return.
+`EntryReturn.part`: each row that speaks of the return. The end statement is in `Closed.lean`.
 
 The steps that the join adds, all proved here: the executor's result exists for each input (`ran_total`) and is the statement's (`ran_outcome`, `ran_fault`); what the run of a piece comes to, the execution `r` comes to (`Eventually.along_trace`); a
-stop inside a setup of a later call is one of the run from the entry (`setupStop_earlier`); a pool that was set up at the entry is set up at the call (`pool_still`).
+stop inside a setup of a later call is one of the run from the entry (`setupStop_earlier`); a pool that was set up at the entry is set up at the call (`pool_still`). Both are in `ExecuteWith.lean`.
 -/
 
 namespace ProverX64V3Clmul.Shim.ExecuteJoin
@@ -48,19 +47,6 @@ theorem randomEnd_earlier {V : Seen} {e : BitVec 64} {p q k : Nat} (h : RandomBy
   | refused o s => exact .refused ⟨Nat.le_trans hq o.1, o.2⟩ s
   | endless o s => exact .endless (Nat.le_trans hq o) s
   | unanswered o s => exact .unanswered ⟨Nat.le_trans hq o.1, o.2⟩ s
-
-/-- **A named stop inside a setup of a later call** is one of the run from the earlier state. -/
-theorem setupStop_earlier {rt : Runtime} {tb : BitVec 64} {off kl : Nat} {W : MachineState → Prop} {s0 s1 st : MachineState} (h : NamedSetupStop rt tb off kl W s1 st) (hr : Runs Host.exe s0 s1) :
-    NamedSetupStop rt tb off kl W s0 st :=
-  h.imp (fun ⟨S, h1, h2, σ, h3, m, h4, h5, h6⟩ ↦ ⟨S, h1, h2, σ, h3, m, h4, hr.trans h5, h6⟩)
-    fun ⟨S, h1, h2, σ, T, h3, m, h4, h5, h6⟩ ↦ ⟨S, h1, h2, σ, T, h3.earlier hr, m, h4, hr.trans h5, h6⟩
-
-/-- **A pool that the call found set up is set up** at the call of `cpu::execute::execute`. -/
-theorem pool_still {c : Call} {k : Nat} {σ : RtState} {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {p : ProverAsm.Model.Shim.Program} {bl : List ProverAsm.Model.End.HeapBlock} {m2 : MachineData}
-    (h : AtExecute c k σ M t p bl m2) (hu : PoolUninit m2.dmem) : PoolUninit c.m.dmem := by
-  by_contra hn
-  obtain ⟨_, _, hv, -⟩ := vocab_iff.1 h.memory.shared.1
-  exact (hv.thr.2 hn).2 hu
 
 end
 
@@ -167,10 +153,10 @@ theorem outcome_fault [Host] (h : c.Legal) {p : ProverAsm.Model.Shim.Program} (h
 
 end
 
-/-- **The return of `leanvm_prover_execute`**, from its pieces. -/
-theorem entry_return [Host] (h1 : EntryToStart) (h2 : StartEndsFrom) (h3 : StartedOk) (h4 : StartedRefused) (h5 : ToExecuteWith) (h6 : FromExecuteWith)
-    (h7 : SuccessReturns) (h8 : FaultReturns) : EntryReturn := by
-  intro c hl hc r V e hr hH h0
+/-- **The return of `leanvm_prover_execute`** for the calls with `P` and the stops `E`, from its pieces. -/
+theorem entry_return_with [Host] {P : Call → Prop} {E : Call → MachineState → MachineState → Prop} (h1 : EntryToStart) (h2 : StartEndsFrom) (h3 : StartedOk) (h4 : StartedRefused) (h5 : ToExecuteWith) (hw : ExecuteWithEnds P E) (h6 : FromExecuteWith)
+    (h7 : SuccessReturns) (h8 : FaultReturns) : EntryReturnWith P E := by
+  intro c hl hc hP r V e hr hH h0
   obtain ⟨k, hk⟩ := placed_at hl.1 9 (b := 5) rfl rfl
   obtain ⟨ke, hke⟩ := placed_at hl.1 2 (b := 7) rfl rfl
   have at_ : ∀ {i : Nat} {st : MachineState}, r i = st → ∀ {P}, Eventually (step1 Host.exe) P st → ∃ j, i ≤ j ∧ P (r j) := fun hi _ h ↦ h.along_trace hr hi
@@ -196,12 +182,10 @@ theorem entry_return [Host] (h1 : EntryToStart) (h2 : StartEndsFrom) (h3 : Start
   have hto : Runs Host.exe c.start ⟨(r i3).data, Kraken.label! executeWithLabel⟩ := by
     rw [← h0, ← e3]
     exact runs_trace hr 0 (Nat.zero_le _)
-  obtain ⟨j3, l4, ⟨b3, p3⟩ | b3 | ⟨u3, b3⟩⟩ := at_ e3 (executeWith_ends c k ke σ M t p bl _ _ run hl hc a2 a3' hrun fun hu ↦
-    have H := hc.setups (pool_still a2 hu)
-    ⟨H.system.later hto, H.parts⟩)
+  obtain ⟨j3, l4, ⟨b3, p3⟩ | b3 | b3⟩ := at_ e3 (hw c k ke σ M t p bl _ _ run hl hc hP a2 a3' hrun hto)
   rotate_left
   · exact ⟨j3, .inl (.inl b3)⟩
-  · exact ⟨j3, .inl (.inr (.inl ⟨pool_still a2 u3, setupStop_earlier b3 hto⟩))⟩
+  · exact ⟨j3, .inl (.inr (.inl b3))⟩
   obtain ⟨j2, l5, b2, p2⟩ := at_ rfl (h6 c k ke σ M t p bl _ _ run _ hl hke hc a2 a3' b3 p3)
   obtain ⟨_, _, ebl, -, -, hres⟩ := id p2
   have l6 : i2 ≤ j2 := Nat.le_trans l3 (Nat.le_trans l4 l5)
@@ -214,42 +198,13 @@ theorem entry_return [Host] (h1 : EntryToStart) (h2 : StartEndsFrom) (h3 : Start
     obtain ⟨j, l7, d1, d2, d3, d4⟩ := at_ rfl (h8 c k σ M t p bl _ e' _ hl hk hc a2 hrun b2 p2)
     exact ⟨j, .inr ⟨d1, outcome_fault hc a2.made hrun d2 d3, .faulted ⟨l6, l7⟩ c1 b2 a2.made hrun hres d2 d3, d4⟩⟩
 
-/-! ## The end statement -/
+/-- **The return of `leanvm_prover_execute`**, from eight pieces. -/
+theorem entry_return [Host] (h1 : EntryToStart) (h2 : StartEndsFrom) (h3 : StartedOk) (h4 : StartedRefused) (h5 : ToExecuteWith) (h6 : FromExecuteWith) (h7 : SuccessReturns) (h8 : FaultReturns) : EntryReturn :=
+  entry_return_with h1 h2 h3 h4 h5 executeWith_ends h6 h7 h8
 
-/-- **Functional correctness of `leanvm_prover_execute`, with the ends by name**: the text of `ProverAsm.Statement.ExecuteCorrect`, but for these points.
-
-- The ends that are no return are those of `NamedEnd`, not each state at an entry for a failed allocation.
-- It speaks of each execution, as `start` can ask for random bytes for ever.
-- The premises are `Call.Legal`. The old text has no premise on the loaded image and on the state of the process, and without these the code can do anything.
-- The prover's statics, the calling thread's thread-locals and the pool may change too (`ReturnW`); the C library may give memory back to the system. -/
-def ExecuteCorrectNamed : Prop :=
-  ∀ [Host] (c : Call) (retAddr : Int64), AllPlaced → c.Legal → BytesAt c.m.dmem (rspOf c.m) (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec retAddr.toBitVec)) →
-    ∀ (r : Nat → MachineState) (V : Seen) (e : BitVec 64), Trace r → HrkCallsOn r c.rt c.rt.budget e V → r 0 = ⟨c.m, Kraken.label! executeLabel⟩ →
-    ∃ j, NamedEnd c r V e j ∨
-      ((r j).pc = retAddr ∧ rspOf (r j).data = rspOf c.m + 8#64 ∧ ExecuteOutcome c.x (reg c.m .rsi) c.buf c.cap (r j).data.dmem (status (r j).data) ∧
-        (∀ g, calleeSaved g = true → reg (r j).data g = reg c.m g) ∧ (r j).data.df = false ∧
-        (∀ p, (c.m.dmem.get? p).isSome → ¬ c.σ.own p → ¬ c.pool.mem c.σ c.m.dmem p → ((r j).data.dmem.get? p).isSome) ∧
-        SameOutside c.m.dmem (r j).data.dmem (fun p ↦ OutRegion (reg c.m .rsi) c.buf c.cap 8 p ∨ InRange (rspOf c.m - BitVec.ofNat 64 c.n) c.n p ∨ c.σ.own p ∨
-          ReturnW c.σ c.tb c.pool c.m.dmem p ∨ (c.m.dmem.get? p).isNone))
-
-/-- The return address is the word at RSP. -/
-theorem retOf_of_bytes {m : MachineData} {ra : Int64} (h : BytesAt m.dmem (rspOf m) (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec ra.toBitVec))) : retOf m = ra := by
-  have hload : Mem.loadInt m.dmem (rspOf m) 8 = some (ra.toBitVec.toNat : Int) := by
-    have h1 := Sym.loadInt_of_get? m.dmem (rspOf m) 8 (fun i ↦ Sym.byteOf ra.toBitVec i) (by
-      intro i hi
-      have hb := h i (by simp [LeanVM.Protocol.KeccakHash.wordBytes, hi])
-      simpa only [Hasher.wordBytes_ofBitVec, List.getElem_map, List.getElem_range] using hb)
-    have h2 := Sym.ofBytes_byteOf ra.toBitVec 0 8
-    simp only [Nat.zero_add, Nat.mul_zero, Nat.pow_zero, Nat.div_one, Nat.mod_eq_of_lt ra.toBitVec.isLt] at h2
-    rw [h1, h2]
-  rw [retOf_of_loadInt hload, Int64.ofBitVec_toBitVec]
-
-/-- **`ExecuteCorrectNamed` from the return.** -/
-theorem executeCorrect_of (h : ∀ [Host], EntryReturn) : ExecuteCorrectNamed := by
-  intro _ c ra hl hc hra r V e hr hH h0
-  obtain ⟨j, h1 | ⟨⟨h1, h2⟩, h3, -, h4⟩⟩ := h c hl hc r V e hr hH h0
-  · exact ⟨j, .inl h1⟩
-  · exact ⟨j, .inr ⟨h1.trans (retOf_of_bytes hra), h2, h3, h4.saved, h4.df, h4.mapped, h4.frame⟩⟩
+/-- **The same under the conditions on the system**, from the same pieces: a stop in a setup of the pool is at an end with a name of its own. -/
+theorem entry_return_named [Host] (h1 : EntryToStart) (h2 : StartEndsFrom) (h3 : StartedOk) (h4 : StartedRefused) (h5 : ToExecuteWith) (h6 : FromExecuteWith) (h7 : SuccessReturns) (h8 : FaultReturns) :
+    EntryReturnWith SetupsSmall PoolEndNamed := entry_return_with h1 h2 h3 h4 h5 executeWith_ends_named h6 h7 h8
 
 /-! ## The rows that the return gives -/
 
@@ -260,11 +215,11 @@ def ReturnsWith [Host] (Q : Call → (Nat → MachineState) → Nat → Prop) : 
 /-- Each part of the return. -/
 theorem EntryReturn.part [Host] {Q : Call → (Nat → MachineState) → Nat → Prop} (h : EntryReturn)
     (hQ : ∀ c r j, ExecuteOutcome c.x (reg c.m .rsi) c.buf c.cap (r j).data.dmem (status (r j).data) → Way c r j → Returned c (r j).data → Q c r j) : ReturnsWith Q := fun c hl hc r V e hr hH h0 ↦
-  have ⟨j, h⟩ := h c hl hc r V e hr hH h0
+  have ⟨j, h⟩ := h c hl hc trivial r V e hr hH h0
   ⟨j, h.imp_right fun ⟨h1, h2, h3, h4⟩ ↦ ⟨h1, hQ c r j h2 h3 h4⟩⟩
 
 end ProverX64V3Clmul.Shim.ExecuteJoin
 
 #guard_axioms ProverX64V3Clmul.Shim.ExecuteJoin.entry_return
-#guard_axioms ProverX64V3Clmul.Shim.ExecuteJoin.executeCorrect_of
+#guard_axioms ProverX64V3Clmul.Shim.ExecuteJoin.entry_return_named
 #guard_axioms ProverX64V3Clmul.Shim.ExecuteJoin.EntryReturn.part
