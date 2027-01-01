@@ -24,6 +24,10 @@ open ProverAsm.Statement.TranscriptTier (Region)
 /-- The run's blocks at the head: the accumulators' and the `AtInstance`'s with the seams'. -/
 def valBl [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) : List Region := (g 131, 128 * c.X.T) :: blk1239 c g
 
+/-- The two words that only the inline path writes: the accumulator's value's address (code `24`) and a constant's (code `72`). -/
+def InlW [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
+  InRange (c.base + BitVec.ofNat 64 40) 8 q ∨ InRange (c.base + BitVec.ofNat 64 88) 8 q
+
 /-- **The value dispatch's end** from the head `st0` (the run there with the lines `lines`, the runtime `σc`): memory changed only where a dispatch
 writes, in the accumulators, where a late worker may write and in the runtime's memory; `TOPOLOGY`'s count in its slot; the accumulators' values
 combining to `accM`. -/
@@ -33,7 +37,7 @@ structure ValueEnd [Host] (k : Nat) (c : Call) (g : Nat → BitVec 64) (st0 : Ma
   rsp : rspOf st.data = c.base + 16#64
   kept : KeptOff (RtMem σc c.X.T lines st0.data.dmem) st0.data.dmem st.data.dmem
   same : SameOutside st0.data.dmem st.data.dmem fun q ↦ DispW kitK3 c st0.data q ∨ InRange (g 131) (128 * c.X.T) q ∨
-    (2 ≤ c.X.T ∧ LateFree σc c.X.wp c.X.T c.X.tbs q) ∨ RtMem σc c.X.T lines st0.data.dmem q
+    (2 ≤ c.X.T ∧ LateFree σc c.X.wp c.X.T c.X.tbs q) ∨ RtMem σc c.X.T lines st0.data.dmem q ∨ InlW c q
   slot : WordAt st.data.dmem (c.base + BitVec.ofNat 64 72) 8 (g 128).toNat
   away : Away k c c1406 (P1394 c) g st0 (fun q ↦ False ∨ InRange c.base 2008 q) lines' (valBl c g) σ' st.data
   acc : combine uxor uzero c.X.T (decT (g 131) c.X.T st.data.dmem) = accM c
@@ -288,7 +292,7 @@ theorem value_pool (hp : Placed WitnessProve.code k) (he : Entry c) (hI : Worker
     · exact .inl hx
     · exact .inr (.inl hx)
     · exact .inr (.inr (.inl ⟨hT, hx⟩))
-    · exact .inr (.inr (.inr hx))
+    · exact .inr (.inr (.inr (.inl hx)))
   · -- the slot of `TOPOLOGY`'s count
     have h72 : WordAt (valueView k c σc Sd o.data).dmem (c.base + BitVec.ofNat 64 72) 8 (reg st0.data .rbx).toNat :=
       OF.memV.keep.slots (72, 8, .kept .rbx) (by simp [kitK3])

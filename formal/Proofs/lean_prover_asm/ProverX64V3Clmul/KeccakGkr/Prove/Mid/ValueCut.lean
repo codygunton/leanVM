@@ -21,7 +21,8 @@ open ProverAsm.Statement.TranscriptTier (Region)
 
 /-- A word of `c1529`: one of the head's, in the frame off the site's slots or in a region past it, or `TOPOLOGY`'s count in its slot. -/
 def endWordOk (w : Write) : Bool :=
-  (decide (w ∈ c1406.words) && ((decide (w.r = 0 ∧ 16 ≤ w.off ∧ w.off + w.n ≤ 2016 ∧ (w.off + w.n ≤ 32 ∨ 40 ≤ w.off) ∧ (w.off + w.n ≤ 72 ∨ 80 ≤ w.off))) ||
+  (decide (w ∈ c1406.words) && ((decide (w.r = 0 ∧ 16 ≤ w.off ∧ w.off + w.n ≤ 2016 ∧ (w.off + w.n ≤ 32 ∨ 48 ≤ w.off) ∧ (w.off + w.n ≤ 72 ∨ 80 ≤ w.off) ∧
+      (w.off + w.n ≤ 88 ∨ 96 ≤ w.off))) ||
     (decide (w.r ≠ 0) && match c1406.rs[w.r]? with
       | some p => decide (w.off + w.n ≤ p.2)
       | none => false))) || decide (w = ⟨0, 72, 8, .var 128⟩)
@@ -44,8 +45,8 @@ theorem ValueEnd.cut (he : Entry c) {st0 : MachineState} (hA : At2 k c.m0 2008 (
   obtain ⟨b1, b2, b3, b4, hn, hS0⟩ := he.rsp_toNat
   have hap := hB.run.2.2
   have hv : ∀ o < 2016, (c.base + BitVec.ofNat 64 o).toNat = c.base.toNat + o := fun o ho ↦ toNat_add_ofNat _ _ (by omega)
-  have hfr : ∀ i, 16 ≤ i → i < 2016 → (i < 32 ∨ 40 ≤ i) → (i < 72 ∨ 80 ≤ i) →
-      st.data.dmem.get? (c.base + BitVec.ofNat 64 i) = st0.data.dmem.get? (c.base + BitVec.ofNat 64 i) := fun i h1 h2 h3 h4 ↦ by
+  have hfr : ∀ i, 16 ≤ i → i < 2016 → (i < 32 ∨ 48 ≤ i) → (i < 72 ∨ 80 ≤ i) → (i < 88 ∨ 96 ≤ i) →
+      st.data.dmem.get? (c.base + BitVec.ofNat 64 i) = st0.data.dmem.get? (c.base + BitVec.ofNat 64 i) := fun i h1 h2 h3 h4 h5 ↦ by
     have hst := he.frame_stack (i := i) h2
     refine E.same _ fun hx ↦ ?_
     have hno := off_disp (K := kitK3) hr (hr.stackX _ (.inl hst)) (KeccakGkr.Frame.not_own he.rt hr.frame (fun _ hp ↦ (he.oldLine_off hp).1) hst)
@@ -57,24 +58,30 @@ theorem ValueEnd.cut (he : Entry c) {st0 : MachineState} (hA : At2 k c.m0 2008 (
         · change ¬ InRange (c.base + BitVec.ofNat 64 72) 8 _
           rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hv _ (by decide)]; omega), hv _ (by decide), hv i h2]; omega)
       (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hv i h2]; omega)
-    rcases hx with hx | hx | hx
+    rcases hx with hx | hx | hx | hx | hx
     · exact hno (.inl hx)
     · exact he.block_not_stack hr (b := (g 131, 128 * c.X.T)) List.mem_cons_self hx hst
-    · exact hno (.inr hx)
+    · exact hno (.inr (.inl hx))
+    · exact hno (.inr (.inr hx))
+    · rcases hx with hx | hx <;>
+        rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hv _ (by decide)]; omega), hv _ (by decide), hv i h2] at hx <;> omega
   have hbl : AgreeBl (blk1239 c g) st0.data.dmem st.data.dmem := fun b hb i hi ↦ by
     have hb' : b ∈ valBl c g := List.mem_cons_of_mem _ hb
     have hin := inRange_of_lt b.1 hi
     have hno := (jobByte_block (K := kitK3) he slotsIn3 hr hb' hin).disp
     refine E.same _ fun hx ↦ ?_
-    rcases hx with hx | hx | hx
+    rcases hx with hx | hx | hx | hx | hx
     · exact hno (.inl hx)
     · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart ((List.pairwise_cons.mp hap).1 b hb) hB.nw (hr.blockNw hb') hin hx
-    · exact hno (.inr hx)
+    · exact hno (.inr (.inl hx))
+    · exact hno (.inr (.inr hx))
+    · refine he.block_not_stack hr hb' hin ?_
+      rcases hx with hx | hx <;> obtain ⟨j, hj, e⟩ := eq_add_of_inRange hx <;> rw [e, add_add_ofNat] <;> exact he.frame_stack (by omega)
   have hdf := E.away.df
   have hmu : AgreeOn st0.data.dmem st.data.dmem (BitVec.ofNat 64 (fr c 1560)) (24 * (firstM c).mu.length) := fun i hi ↦ by
     rw [show (firstM c).mu.length = 16 from muM_length he] at hi
     rw [ofNat_fr, add_add_ofNat]
-    exact hfr _ (by omega) (by omega) (.inr (by omega)) (.inr (by omega))
+    exact hfr _ (by omega) (by omega) (.inr (by omega)) (.inr (by omega)) (.inr (by omega))
   have hP : P1529 c g st.data := {
     k := hB.k.keep (hbl.of_sub fun b hb ↦ by simp [blk1239, hb]) hmu hdf
     ai := hB.ai.keep hbl
@@ -120,9 +127,9 @@ theorem ValueEnd.cut (he : Entry c) {st0 : MachineState} (hA : At2 k c.m0 2008 (
       rw [hbase, hvals w h1]
       refine Eq.trans ?_ hkn
       rcases Bool.or_eq_true_iff.mp hok with hok | hok
-      · obtain ⟨h0, o1, o2, o3, o4⟩ := of_decide_eq_true hok
+      · obtain ⟨h0, o1, o2, o3, o4, o5⟩ := of_decide_eq_true hok
         rw [h0, hbase0]
-        exact hfr _ (by omega) (by omega) (by omega) (by omega)
+        exact hfr _ (by omega) (by omega) (by omega) (by omega) (by omega)
       · obtain ⟨h0, h4⟩ := Bool.and_eq_true_iff.mp hok
         have h0 := of_decide_eq_true h0
         split at h4
