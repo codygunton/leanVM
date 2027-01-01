@@ -25,7 +25,7 @@ open LeanVM.Semantics (LeanIsaInstruction)
 
 /-! ## A row's counts among its fields -/
 
-theorem reads_length : ∀ (cs : List Nat) (mc : Nat → Nat), (readCountsN cs mc).length = cs.length
+public theorem reads_length : ∀ (cs : List Nat) (mc : Nat → Nat), (readCountsN cs mc).length = cs.length
   | [], _ => rfl
   | c :: cs, mc => by simp only [readCountsN, List.length_cons, reads_length cs]
 
@@ -35,9 +35,9 @@ theorem opCounts_le {op : ProverAsm.Model.Execute.Op} {ins : LeanIsaInstruction}
     | exact h.elim
     | exact Nat.le_refl _
 
-theorem tableOf_lt (ins : LeanIsaInstruction) : tableOf ins < 6 := by cases ins <;> simp [tableOf]
+public theorem tableOf_lt (ins : LeanIsaInstruction) : tableOf ins < 6 := by cases ins <;> simp [tableOf]
 
-theorem countOff_le {ins : LeanIsaInstruction} {i : Nat} (h : i < countsOf ins) :
+public theorem countOff_le {ins : LeanIsaInstruction} {i : Nat} (h : i < countsOf ins) :
     countOff (tableOf ins) i + 4 ≤ rowBytes.getD (tableOf ins) 0 := by
   have h30 : LeanVM.Protocol.Verifier.keccakCounts = 30 := rfl
   cases ins <;> simp only [countsOf, h30] at h <;> simp [tableOf, countOff, rowBytes] <;> omega
@@ -49,7 +49,7 @@ theorem countOff_apart {ins : LeanIsaInstruction} {i i' : Nat} (h : i < countsOf
   cases ins <;> simp only [countsOf, h30] at h h' <;> simp [tableOf, countOff] <;> omega
 
 /-- A row's count `i` is a field of it. -/
-theorem rowFields_count {e : Emit} {cs : List Nat} {br i : Nat} (hl : cs.length = countsOf e.ins)
+public theorem rowFields_count {e : Emit} {cs : List Nat} {br i : Nat} (hl : cs.length = countsOf e.ins)
     (hi : i < countsOf e.ins) : (countOff (tableOf e.ins) i, 4, cs.getD i 0) ∈ rowFields e cs br := by
   rw [← hl] at hi
   unfold rowFields
@@ -128,6 +128,48 @@ theorem filter_cells (rs : List PassRow) (t : Nat) :
 
 public section
 
+section
+variable {plan : Plan} {prog : LeanVM.Semantics.LeanIsaProgram} (hM : InsMatch plan prog) {rs : List PassRow}
+  (hcells : ∀ r ∈ rs, ∃ (i : Nat) (hi : i < plan.prog.size), r.emit.ins = ProverAsm.Model.Trace.insAt prog i ∧
+    r.emit.cells.length ≤ opCounts plan.prog[i]) {own : Nat → Bool}
+include hM hcells
+
+/-- **The row that a fixup names**: it is at the fixup's index in its table, and has the fixup's cell, not the segment's own, at the fixup's place. -/
+theorem fixup_row : ∀ f ∈ ((rs.map fun r ↦ (tableOf r.emit.ins, r.emit.cells)).foldl (layRow own) ([], fun _ ↦ 0)).1,
+    ∃ r ∈ rs, tableOf r.emit.ins = f.table ∧ (rs.filter fun r ↦ tableOf r.emit.ins = f.table)[f.row]? = some r ∧
+      r.emit.cells[f.field]? = some f.cell ∧ own f.cell = false ∧ f.field < countsOf r.emit.ins := fun f hf ↦ by
+  obtain ⟨-, s2, -⟩ := layRows_spec own (rs.map fun r ↦ (tableOf r.emit.ins, r.emit.cells))
+  simp only [filter_cells] at s2
+  obtain ⟨y, h1, h2, h3⟩ := (s2 f).1 hf
+  rw [List.getElem?_map, Option.map_eq_some_iff] at h1
+  obtain ⟨r, h1, rfl⟩ := h1
+  have hm := List.mem_filter.1 (List.mem_of_getElem? h1)
+  obtain ⟨i, hi, e, h⟩ := hcells r hm.1
+  have hlen : r.emit.cells.length ≤ countsOf r.emit.ins := by
+    rw [e]
+    exact h.trans (opCounts_le (hM i hi))
+  exact ⟨r, hm.1, by simpa using hm.2, h1, h2, h3, Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.1 h2).1 hlen⟩
+
+/-- **The fixups' counts are at places that share no byte.** -/
+theorem fixup_off : ((rs.map fun r ↦ (tableOf r.emit.ins, r.emit.cells)).foldl (layRow own) ([], fun _ ↦ 0)).1.Pairwise fun f f' ↦
+    FixPlace.Off ⟨f.table, f.row, countOff f.table f.field⟩ ⟨f'.table, f'.row, countOff f'.table f'.field⟩ := by
+  refine (layRows_spec own (rs.map fun r ↦ (tableOf r.emit.ins, r.emit.cells))).2.2.imp_of_mem fun {f f'} hf hf' hne ↦ ?_
+  obtain ⟨r, -, ht, h1, -, -, h2⟩ := fixup_row hM hcells f hf
+  obtain ⟨r', -, ht', h1', -, -, h2'⟩ := fixup_row hM hcells f' hf'
+  unfold FixPlace.Off
+  dsimp only
+  by_cases e1 : f.table = f'.table
+  · by_cases e2 : f.row = f'.row
+    · have e3 : f.field ≠ f'.field := fun e ↦ hne ⟨e1, e2, e⟩
+      rw [← e1, ← e2, h1] at h1'
+      cases h1'
+      rw [← e1, ← ht]
+      exact .inr (.inr (countOff_apart h2 h2' e3))
+    · exact .inr (.inl e2)
+  · exact .inl e1
+
+end
+
 /-- **A segment's rows after its fixups**: each table's rows' fields are those of the rows made serial by `D`. -/
 theorem rowsFixed {plan : Plan} {prog : LeanVM.Semantics.LeanIsaProgram} (hM : InsMatch plan prog)
     {rs : List PassRow}
@@ -143,24 +185,12 @@ theorem rowsFixed {plan : Plan} {prog : LeanVM.Semantics.LeanIsaProgram} (hM : I
         fun f ↦ (FixPlace.addr rh ⟨f.table, f.row, countOff f.table f.field⟩, D f.cell % 2 ^ 32)).foldl
           (fun d x ↦ rmw32 x.1 x.2 d) d)
       (rowAddr (tableHdr rh j) (rowBytes.getD j 0) i + BitVec.ofNat 64 f.1) f.2.1 f.2.2 := by
-  have hlen : ∀ r ∈ rs, r.emit.cells.length ≤ countsOf r.emit.ins := fun r hr ↦ by
-    obtain ⟨i, hi, e, h⟩ := hcells r hr
-    rw [e]
-    exact h.trans (opCounts_le (hM i hi))
-  obtain ⟨-, s2, s3⟩ := layRows_spec own (rs.map fun r ↦ (tableOf r.emit.ins, r.emit.cells))
+  have key := fixup_row hM hcells (own := own)
+  have off := fixup_off hM hcells (own := own)
+  obtain ⟨-, s2, -⟩ := layRows_spec own (rs.map fun r ↦ (tableOf r.emit.ins, r.emit.cells))
   simp only [filter_cells] at s2
   generalize ((rs.map fun r ↦ (tableOf r.emit.ins, r.emit.cells)).foldl (layRow own) ([], fun _ ↦ 0)).1 = X
-    at s2 s3 ⊢
-  -- the row that a fixup names
-  have key : ∀ f ∈ X, ∃ r ∈ rs, tableOf r.emit.ins = f.table ∧
-      (rs.filter fun r ↦ tableOf r.emit.ins = f.table)[f.row]? = some r ∧ r.emit.cells[f.field]? = some f.cell ∧
-      own f.cell = false ∧ f.field < countsOf r.emit.ins := fun f hf ↦ by
-    obtain ⟨y, h1, h2, h3⟩ := (s2 f).1 hf
-    rw [List.getElem?_map, Option.map_eq_some_iff] at h1
-    obtain ⟨r, h1, rfl⟩ := h1
-    have hm := List.mem_filter.1 (List.mem_of_getElem? h1)
-    exact ⟨r, hm.1, by simpa using hm.2, h1, h2, h3,
-      Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.1 h2).1 (hlen r hm.1)⟩
+    at s2 key off ⊢
   have hmap : (X.map fun f ↦ (FixPlace.addr rh ⟨f.table, f.row, countOff f.table f.field⟩, D f.cell % 2 ^ 32)) =
       (X.map fun f ↦ ((⟨f.table, f.row, countOff f.table f.field⟩ : FixPlace), D f.cell % 2 ^ 32)).map
         fun x ↦ (x.1.addr rh, x.2) := by
@@ -182,20 +212,7 @@ theorem rowsFixed {plan : Plan} {prog : LeanVM.Semantics.LeanIsaProgram} (hM : I
     rw [ht, hflen]
     exact (List.getElem?_eq_some_iff.1 h1).1
   · rw [List.pairwise_map]
-    refine s3.imp_of_mem fun {f f'} hf hf' hne ↦ ?_
-    obtain ⟨r, -, ht, h1, -, -, h2⟩ := key f hf
-    obtain ⟨r', -, ht', h1', -, -, h2'⟩ := key f' hf'
-    unfold FixPlace.Off
-    dsimp only
-    by_cases e1 : f.table = f'.table
-    · by_cases e2 : f.row = f'.row
-      · have e3 : f.field ≠ f'.field := fun e ↦ hne ⟨e1, e2, e⟩
-        rw [← e1, ← e2, h1] at h1'
-        cases h1'
-        rw [← e1, ← ht]
-        exact .inr (.inr (countOff_apart h2 h2' e3))
-      · exact .inr (.inl e2)
-    · exact .inl e1
+    exact off
   · intro j hj i fs' hi
     rw [List.filter_map, List.map_map, List.getElem?_map, Option.map_eq_some_iff] at hi
     obtain ⟨r, hr, rfl⟩ := hi

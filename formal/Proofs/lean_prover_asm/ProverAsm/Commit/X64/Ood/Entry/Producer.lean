@@ -72,16 +72,16 @@ variable [Host] {rt : Runtime} {S Sx : Nat} {σ0 : RtState} {T : Nat} {pool wp c
   {sc : Scratches} {msg : List K} {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p : BitVec 64}
   {m0 m1 : MachineData} {k : Nat}
 
-/-- **The producer of `OodPre`, from the runtime `rt` to `rt'`**: from `commit_keeping`'s stop to `ood_sample`'s start,
-the proof's capacity there as `Cap` says. The run stops only where `add_root` does (`Stp`). -/
-theorem ood_entryIn {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat → Prop}
+/-- **`ood_entryIn` with the message's address**: `ood_sample`'s stack is the commitment's message. -/
+theorem ood_entry_msgIn {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat → Prop}
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hwk : ProverAsm.Contract.Commit.Room.Weaker rt rt')
     (hAR : AddRootSpecHIn Stp Cap rt rt' Sx proof ⟨pv, ⟨0, p⟩, []⟩)
     (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) (hdf : m1.df = false) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
-      AtOodHeld rt' S σ0 T pool wp cell sc msg sponge proof pv m0 s.data ∧
+      (AtOodHeld rt' S σ0 T pool wp cell sc msg sponge proof pv m0 s.data ∧
+        proveOodLoc.stack s.data = proveCommitLoc.msg m0) ∧
       ∃ n, WordAt s.data.dmem (frameAt m0 960 + BitVec.ofNat 64 240) 8 n ∧ Cap n) ∨ Stp s)
       ⟨m1, Host.addrOf (k + 3673)⟩ := by
   have hS : 8 ≤ S := by omega
@@ -123,7 +123,7 @@ theorem ood_entryIn {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat →
       c.get_slot hRt hS e h1 h3 (ProverAsm.Transcript.X64Tier.inRange_add _ hi))
   have h120 := hword 120 _ (by decide) (by decide) w120
   have h136 := hkeep 136 (by decide) (by decide) fun s hs => (commitSlots_ok s hs).2.2.1
-  exact ⟨σ2, lines, pv'.ptr, pv'.cap.toNat, oodPre_of_after haft hS h e hdf3
+  refine ⟨⟨σ2, lines, pv'.ptr, pv'.cap.toNat, oodPre_of_after haft hS h e hdf3
     ((hcs .rbp rfl).trans (hbp2.trans hbp)) ((hcs .r13 rfl).trans (h132.trans h13))
     ((hcs .r14 rfl).trans (h142.trans h14))
     (hkeep 1696 (by decide) (by decide) fun s hs => (commitSlots_ok s hs).2.2.2)
@@ -131,7 +131,22 @@ theorem ood_entryIn {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat →
     (rootObserved_ground e.ground _) hps (root_inTask h hSx e c a hpost (c.inTask hS h e)), haft,
     root_hole hRt hS e hhc a hhole, ⟨h120, h136⟩,
     hdat.step (fun i hi => hframe 2720 168 (by decide) (by decide) _
-      (ProverAsm.Transcript.X64Tier.inRange_add _ hi)) fun r h0 hr _ => hmade r h0 hr⟩
+      (ProverAsm.Transcript.X64Tier.inRange_add _ hi)) fun r h0 hr _ => hmade r h0 hr⟩, ?_⟩
+  exact congrArg (BitVec.ofNat 64) (hword 160 _ (by decide) (by decide) w160)
+
+/-- **The producer of `OodPre`, from the runtime `rt` to `rt'`**: from `commit_keeping`'s stop to `ood_sample`'s start,
+the proof's capacity there as `Cap` says. The run stops only where `add_root` does (`Stp`). -/
+theorem ood_entryIn {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat → Prop}
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hwk : ProverAsm.Contract.Commit.Room.Weaker rt rt')
+    (hAR : AddRootSpecHIn Stp Cap rt rt' Sx proof ⟨pv, ⟨0, p⟩, []⟩)
+    (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
+    (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) (hdf : m1.df = false) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
+      AtOodHeld rt' S σ0 T pool wp cell sc msg sponge proof pv m0 s.data ∧
+      ∃ n, WordAt s.data.dmem (frameAt m0 960 + BitVec.ofNat 64 240) 8 n ∧ Cap n) ∨ Stp s)
+      ⟨m1, Host.addrOf (k + 3673)⟩ :=
+  (ood_entry_msgIn hp hwk hAR hSx h e hq hdf).mono fun _ hs => hs.imp_left fun ⟨h1, h2, h3⟩ => ⟨h1, h2.1, h3⟩
 
 /-- The goal of `ood_entry`: 3677 with `OodPre`. -/
 abbrev OodAt (k : Nat) (rt : Runtime) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K)
@@ -361,6 +376,7 @@ end
 
 end
 
+#guard_axioms ood_entry_msgIn
 #guard_axioms ood_entryIn
 #guard_axioms ood_entry_gen
 #guard_axioms ood_entry
