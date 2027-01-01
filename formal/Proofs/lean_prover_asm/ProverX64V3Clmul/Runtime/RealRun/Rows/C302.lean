@@ -79,7 +79,7 @@ def rowC302 : Row :=
   let c_p := symOf (ProverX64V3Clmul.Prove.CpuProveExecution.code)
   let s_p := s!"{c_p}@2950"
   let call : StopReq := { id := "call", sym := some "leanvm_prover_prove", directive := some 0 }
-  { id := "C3.02", thm := "Deployment.C3.C302InitAnnounce", work := ["C3.02"]
+  { id := "C3.02", thm := "Deployment.C3.C302InitAnnounce", draft := true, work := ["C3.02"]
     stops := [call, { id := s_p, sym := some c_p, directive := some 2950 }]
     premises := [
       placedPremise "Placed" (ProverX64V3Clmul.Prove.CpuProveExecution.code),
