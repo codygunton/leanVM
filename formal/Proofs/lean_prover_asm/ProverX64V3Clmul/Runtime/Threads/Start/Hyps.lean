@@ -99,7 +99,7 @@ theorem StartHyp.not_own [Kraken.Labels] {G : Type} {Call : LibCalls G} {Lg : G 
     {g : G} (hg : Lg g) {q : BitVec 64} (hq : K q) : ¬ Call.own g q := fun ho ↦ by
   have h := hy.lib g ∅ ∅ ((∅ : DataMem).insert q 0) hg (hy.refl _) fun q' hq' ↦ by
     have hne : q ≠ q' := fun e ↦ hq' (e ▸ ho)
-    simp [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert, hne]
+    simp [Std.ExtHashMap.get?_eq_getElem?, hne]
   have := hy.keep _ _ h q hq
   simp at this
 
