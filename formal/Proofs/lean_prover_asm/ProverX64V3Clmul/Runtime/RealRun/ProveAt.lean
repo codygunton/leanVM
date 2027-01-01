@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.BuildState
 public import ProverX64V3Clmul.Runtime.RealRun.Disp
 public import ProverX64V3Clmul.Runtime.RealRun.GatheredClaim
+public import ProverX64V3Clmul.Runtime.RealRun.CutState
 public import ProverX64V3Clmul.Runtime.RealRun.Transcript
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Cb
 public import ProverX64V3Clmul.KeccakGkr.Prove.Facts
@@ -12,7 +13,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Facts
 
 `proveCall R s rt v`: the call at the stop, all its ghosts read from the record:
 
-- `σ`, `X`, `lines`: `Stop.σP`, `Stop.disp`, `Stop.scratches.lines`. `S + 2000`: the mapped stack below RSP; `Sc`: 2208 bytes.
+- The stop is `Stop.quiet`: the other threads' stacks are the runtime's, as at the later cuts (`CutState.lean`). `σ`, `X`, `lines`: `Stop.σP`, `Stop.disp`, `Stop.scratches.lines`. `S + 2000`: the mapped stack below RSP; `Sc`: 2208 bytes.
 - `w`: the witness at RSI, its extents' words those in memory; `committed`: the R8 words at RCX; `output`: the claim at R9; `sp`, `pf`, `os`, `h`: the `ProverState` at RDX (`psOf`).
 - `Rd`: the bytes of `proveRd`: the objects at RSI and R9, the heap blocks that they point to, the committed column, the constants and the vtables.
 
@@ -182,7 +183,7 @@ def proveNeedsRecords : List String := ["disp", "there", "stackX", "objX", "rdX"
 /-- **The field `p` of `ProvePre`** at the stop `id`. -/
 def provePremise (key id p : String) : Premise :=
   { name := key, stops := [id], check := fun c ↦ c.at id fun s ↦ c.onHost fun h ↦ letI : Host := h
-      let t := proveText c.rcd s
+      let s := s.quiet; let t := proveText c.rcd s
       if proveNeedsRecords.contains p && decide (2 ≤ s.threadCount) && !s.startedB then (.notChecked "a worker has not started: its record is not known", t)
       else match psOf s (s.reg .rdx) with
         | none => (.fails s!"no ProverState at {(s.reg .rdx).toNat}", t)

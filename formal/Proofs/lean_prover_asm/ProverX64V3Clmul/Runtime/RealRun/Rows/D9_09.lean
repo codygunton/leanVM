@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9C11Kit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
 public import ProverX64V3Clmul.Runtime.RealRun.ProveAt
+public import ProverX64V3Clmul.Runtime.RealRun.ProveCutAt
 public import ProverX64V3Clmul.Runtime.RealRun.BitFoldAt
 public import ProverX64V3Clmul.Runtime.RealRun.SlotWeightsAt
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
@@ -18,7 +19,9 @@ public import ProverX64V3Clmul.BitFold.Spec
 `ProverFv.Draft.C9.WeightScanAndBitTables` (draft `C9Kernels.lean`, text only): three statements.
 
 - `c1`: `Witness::prove` at its entry (`c.m0`, the stop `entry`): the scan's precondition `Entry c`, by `provePremise` (lemma `provePre_of`), the call record `c` read from the memory there (`proveCall`).
-  The cut at directive 267 (`At2 … c267`, the stop `cut267`) is OPEN: it needs the frame's words there as the ghosts `g`, and the model's values (`P267`).
+  The cut at directive 267 (`At2 … c267`, the stop `cut267`), by `at267Premise` and `p267Premise` (lemma `at267_of`): the ghosts `g` are the words that the cut's own text places in the frame and the registers,
+  the segment's challenges, the first claim, the `eq` table and the committed weights are computed by the model and compared with the memory. The statement is then about the stop with the bytes that the kernel
+  writes as at the entry (`Stop.keepRseq`), and with the other threads' stacks as the runtime's (`Stop.quiet`).
 - `c2`: `BitFold::new` at its entry (`b2`): `NewPre`, by `bitFoldPremise` (lemma `bitFoldPre_of`); `ws` is the words at RSI.
 - `c3`: `slot_weights` at its entry (`b3`): `SwPre`, by `swPremise` (lemma `swPre_of`); the shape's `nLog` and `depth` are RSI and RDX, `first` and `count` R8 and R9, the claim is read at RCX, `X` and `lines` are
   the record's dispatch, `D` its written bytes.
@@ -91,15 +94,15 @@ def rowD9_09 : Row where
     contract "c1:ScanH.MallocSpec",
     contract "c1:ScanH.ReallocSpec",
     contract "c1:ScanH.GrowOneSpecFor",
-    .notChecked "c1:At2.pc" "OPEN: the cut at 267: its ghosts (g) are words of the frame there; no checker of `At2` yet",
-    .notChecked "c1:At2.fixed" "OPEN: the cut at 267: its ghosts (g) are words of the frame there; no checker of `At2` yet",
-    .notChecked "c1:At2.wf" "OPEN: the cut at 267: its ghosts (g) are words of the frame there; no checker of `At2` yet",
-    .notChecked "c1:At2.m" "OPEN: the cut at 267: its ghosts (g) are words of the frame there; no checker of `At2` yet",
-    .notChecked "c1:At2.kept" "OPEN: the cut at 267: its ghosts (g) are words of the frame there; no checker of `At2` yet",
-    .notChecked "c1:At2.frame" "OPEN: the cut at 267: its ghosts (g) are words of the frame there; no checker of `At2` yet",
-    .notChecked "c1:At2.outer" "OPEN: the cut at 267: its ghosts (g) are words of the frame there; no checker of `At2` yet",
-    .notChecked "c1:At2.born" "OPEN: the cut at 267: its ghosts (g) are words of the frame there; no checker of `At2` yet",
-    .notChecked "c1:At2.p" "OPEN: the cut at 267: its ghosts (g) are words of the frame there; no checker of `At2` yet",
+    at267Pc "c1:At2.pc" "entry" "cut267",
+    at267Premise "c1:At2.fixed" "entry" "cut267" "fixed",
+    at267Premise "c1:At2.wf" "entry" "cut267" "wf",
+    at267Premise "c1:At2.m" "entry" "cut267" "m",
+    at267Premise "c1:At2.kept" "entry" "cut267" "kept",
+    at267Premise "c1:At2.frame" "entry" "cut267" "frame",
+    at267Premise "c1:At2.outer" "entry" "cut267" "outer",
+    at267Premise "c1:At2.born" "entry" "cut267" "born",
+    p267Premise "c1:At2.p" "entry" "cut267",
     contract "c2:MallocSpec",
     contract "c2:MemsetSpec",
     contract "c2:MemcpySpec",
