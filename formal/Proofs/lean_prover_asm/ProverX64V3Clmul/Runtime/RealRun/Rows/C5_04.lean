@@ -1,15 +1,14 @@
 module
 
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.StartState
 
 /-!
 # C5.04: `commit_keeping`'s real sink, from its start to `transform`'s call
 
-`ProverFV.Draft.C5.RealSinkEntry`. One stop: directive 3267 of `prove_execution` (the first arrival, `commit_keeping`'s start; the state `m`). The variables are those of `C1.07` and `C5.06`:
+`Deployment.C5.Target.RealSinkEntry`. One stop: directive 3267 of `prove_execution` (the first arrival, `commit_keeping`'s start; the state `m`). The variables are those of `C1.07` and `C5.06`:
 `S = 40000`, `S0 = 2048`; `σ`, `T`, `pool`, `wp`, `cell`, `sc` are of `Pool.lean`; `msg` is read off the frame (`Commit.lean`); `rt` is free; `Sn`, `Sd`, `Sr`, `Ss`, `Sw` are stacks of the model, chosen by the row.
 The claim (`Eventually … TransformCall …`) is the conclusion.
 
-`KeepTls.it` and `KeepTls.indexByte` (`StartByte`) and `ImageSource` (`ImageAt`, `ImageKept`) have no check written yet.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -20,13 +19,13 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 
 def rowC5_04 : Row :=
   let a := proveAt 3267
-  { id := "C5.04", thm := "ProverFV.Draft.C5.RealSinkEntry", work := ["C5.04"], stops := [a]
+  { id := "C5.04", thm := "Deployment.C5.Target.RealSinkEntry", work := ["C5.04"], stops := [a]
     premises := List.flatten [
-      [placedAt "Placed" a.id ProverX64V3Clmul.Prove.CpuProveExecution.code],
+      [ProverX64V3Clmul.Runtime.RealRun.placedAt "Placed" a.id ProverX64V3Clmul.Prove.CpuProveExecution.code],
       [codePlaced],
       commitPrePremises "CommitPre." a.id oodStack,
-      keepTlsPremises a.id,
-      [.notChecked "ImageSource.link" "check not written: ImageAt (the tables' bytes, the link, the apart tables)", .notChecked "ImageSource.run" "check not written: ImageKept (RunOff of the tables and slots)"],
+      Start.keepTls a.id,
+      Start.imageSource a.id,
       [.notChecked "RuntimeContracts.Contracts.RuntimeFits" "free: rt and its budget, a model choice"],
       [atStop a.id "RuntimeContracts.Contracts.eq_cell" (fun _ ↦ true) (fun _ ↦ "") "cell := sc.tbs 0 + dtpoff(WORKER_ID): Stop.workerIdCell, by construction"],
       [.notChecked "RuntimeContracts.Contracts.MemcpySpec" "a contract over all states"],

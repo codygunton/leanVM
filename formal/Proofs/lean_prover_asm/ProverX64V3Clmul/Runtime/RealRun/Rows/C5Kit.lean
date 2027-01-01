@@ -32,13 +32,13 @@ def commitEndStates (e x : String) : List Premise :=
 
 /-- A premise that holds where each of `ps` does: `fails` if one fails, `not checked` if one is. -/
 def allOf (name : String) (ps : List Premise) : Premise :=
-  { name, stops := (ps.flatMap (·.stops)).eraseDups, check := fun c ↦
+  { name, stops := (ps.flatMap (·.stops)).eraseDups, proved := ps.all (·.proved), check := fun c ↦
       let rs := ps.map fun p ↦ (p.name, p.check c)
       match rs.find? fun r ↦ match r.2.1 with | .fails _ => true | _ => false with
       | some r => (r.2.1, s!"{r.1}")
       | none =>
         match rs.find? fun r ↦ match r.2.1 with | .holds => false | _ => true with
-        | some r => (.notChecked s!"{r.1}: not decided", "")
+        | some r => (match r.2.1 with | .notReached ids => .notReached ids | _ => .notChecked s!"{r.1}: not decided", "")
         | none => (.holds, "") }
 
 /-- `CodePlaced commitCode`: each function of the list is placed on the record's host. -/
