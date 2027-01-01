@@ -10,6 +10,8 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Compose
 - `sums_inl`: the sums' dispatch where the site calls the trampoline itself (one task or one thread);
 - `sums_1018_1153`: the dispatch from its head, by either path;
 - `SumsH`: what the stretch needs of the host and of its callees; `sums_883_1239`: the stretch `Sums1239Stmt`.
+
+`Runtime/Witness/Joint/KeccakStretch.lean` shows `SumsH` for a call with two threads. **The conditions are not shown together**: it does not show `Entry` of that call.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -145,7 +147,7 @@ theorem sums_inlPre (he : Entry c) {st0 : MachineState} (hA : At2 k c.m0 2008 (O
     · exact hr.stackX q (.inl (he.out_stack hx).1) hs
   · rcases hq with hq | hq
     · have hb := hbyte (.inr hq)
-      exact ⟨hb.own, hb.got, fun i hi h ↦ hb.shared (hcellS i hi q h)⟩
+      exact ⟨hb.own, hb.got, fun i hi h ↦ hb.shared (.inr (.inr (.inl ⟨i, hi, h⟩)))⟩
     · have hs := hstk (hsR hq)
       exact ⟨hI.stkOwn q hs, hsg hs, fun i hi h ↦ hr.stackX q (.inl ((stk_iff he).mp hs)) (hcellS i hi q h)⟩
 
