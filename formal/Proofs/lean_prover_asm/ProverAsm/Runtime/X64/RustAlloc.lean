@@ -7,6 +7,8 @@ public meta import ProverAsm.Runtime.X64.FinishGrow
 public import ProverAsm.Runtime.LibcWitness.Bcmp
 public import ProverAsm.Heavy
 public import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAlloc
+public import ProverAsm.Runtime.X64.Reach
+public import ProverAsm.Runtime.X64.BuildStage
 import Elf.X64.Sym.Cfg.RtPost
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAlloc
 
@@ -29,6 +31,9 @@ callees' and the one they leave is the return's.
 
 The proof follows `FinishGrow.lean`: the cuts `entry` (the frame of 16 bytes, the GOT slots of
 `malloc` and `posix_memalign`) and `post`, after the call of `posix_memalign`.
+
+`rust_alloc_stage`: `RustAllocStageSpec`, the contract with the cause of a `0` answer: the tail call of `malloc`
+answered `0`, or `posix_memalign` answered a code that is not `0` (`rustAllocStage`, `Stage.FailedIn`).
 -/
 
 namespace ProverAsm.Runtime.X64.RustAlloc
@@ -346,8 +351,9 @@ theorem inLim_ent (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S) {env : Env}
   have hq' := List.all_eq_true.mp hL q hq
   have hsz : q.2.2 ≤ sz := by
     rw [he] at hb
-    rcases q with ⟨_ | r, lo, hi⟩ <;> dsimp only at hq' ⊢ <;> simp [okq] at hq' <;>
-      simp [frameRs] at hb <;> omega
+    rcases q with ⟨_ | r, lo, hi⟩ <;> dsimp only at hq' ⊢ <;> simp [okq] at hq'
+    simp [frameRs] at hb
+    omega
   obtain ⟨hnw, hent⟩ := regions_ent hpre hS he hb
   unfold NoWrap at hnw
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
@@ -363,7 +369,8 @@ theorem inLim_scratch (hS0 : S ≤ (rspOf m0).toNat) (hS : 16 ≤ S) {env : Env}
   have hq' := List.all_eq_true.mp hL q hq
   have h16 := rsp_sub (x := rspOf m0) (n := 16) (by omega)
   rw [he] at hb
-  rcases q with ⟨_ | r, lo, hi⟩ <;> simp at hq' <;> simp [frameRs] at hb
+  rcases q with ⟨_ | r, lo, hi⟩ <;> simp at hq'
+  simp [frameRs] at hb
   obtain ⟨rfl, rfl⟩ := hb
   simp only at h1 h2
   rw [h16] at h1 h2
@@ -474,13 +481,24 @@ theorem allocated_of_same {d m m' : MachineData} {σ σ' : RtState} {p : BitVec 
 
 /-! ## The walks -/
 
-/-- **After `posix_memalign`**: the return, with its block or `0`. -/
-theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S)
+/-- **After `posix_memalign`**: the return, with its block or `0`; a `0` with `Cz`, which a code of
+`posix_memalign` that is not `0` gives at the cut (and which the run on keeps). -/
+theorem post_stepR (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S)
+    {Cz : MachineState → Prop} (hCz : ∀ s s', Cz s → Reaches s s' → Cz s')
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 16 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
+    (hA : At2 k m0 16 (Out σ0 S m0) NoH post
+      (fun g d ↦ PostP rt σ0 S m0 g d ∧ ((g 20).setWidth 32 ≠ 0 → Cz ⟨d, Host.addrOf (k + 19)⟩)) g st
+      (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun s ↦ Done rt S σ0 m0 s ∧ (reg s.data .rax = 0 → Cz s)) st := by
   have hreg : (post.envAt k g st.data).regions = frameRs m0 := post_regions hA
-  obtain ⟨hdf, hhk, σ1, ⟨hinv1, hla1, hgs1, hown1⟩, hcase⟩ := hA.p
+  obtain ⟨⟨hdf, hhk, σ1, ⟨hinv1, hla1, hgs1, hown1⟩, hcase⟩, hcz⟩ := hA.p
+  have hcz0 : (g 20).setWidth 32 ≠ 0 → Cz st := fun h20 ↦ by
+    have hpc0 : st.pc = Host.addrOf (k + 19) := hA.pc
+    have h := hcz h20
+    rcases st with ⟨d, p⟩
+    dsimp only at hpc0
+    subst hpc0
+    exact h
   have hS0 := hpre.1.1
   have hlo := rsp_sub (x := rspOf m0) hS0
   -- the return, either leaf: no write, the frame and the outer memory as `RtPost` allows
@@ -512,10 +530,10 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0)
     · rcases hown1 a ha with h | h
       · exact .inl h
       · exact .inr (.inl h)
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPost ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkReach hp hA (cuts := []) (jt := jumpTable code) wPost ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · -- the failure: RAX `0`
-    intro st' ⟨hm, hc, hpc⟩
+    intro st' ⟨hm, hc, hpc⟩ hr
     obtain ⟨h1, h2, hdf', hpost, -, hhk'⟩ := hret hm hpc (by decide +kernel) rfl
     have hz : cZ.eval (post.envAt k g st.data) = false := by
       have := hc.1
@@ -525,9 +543,9 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0)
     have hrax : reg st'.data .rax = 0 := hm.regs .rax (.lit 0) rfl
     rcases hcase with ⟨h0, -⟩ | ⟨-, hl⟩
     · exact absurd h0 h20
-    exact .done _ ⟨h1, h2, ⟨σ1, hpost, .inl ⟨hrax, hl⟩, hhk'⟩, hdf'⟩
+    exact .done _ ⟨⟨h1, h2, ⟨σ1, hpost, .inl ⟨hrax, hl⟩, hhk'⟩, hdf'⟩, fun _ ↦ hCz _ _ (hcz0 h20) hr⟩
   · -- the block
-    intro st' ⟨hm, hc, hpc⟩
+    intro st' ⟨hm, hc, hpc⟩ _
     obtain ⟨h1, h2, hdf', hpost, hk, hhk'⟩ := hret hm hpc (by decide +kernel) rfl
     have hz : cZ.eval (post.envAt k g st.data) = true := by
       have := hc.1
@@ -537,20 +555,31 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0)
     have hrax : reg st'.data .rax = g 21 := hm.regs .rax (.var 21) rfl
     rcases hcase with ⟨-, hH, hal, hl⟩ | ⟨h0, -⟩
     · have hne : g 21 ≠ 0 := (hla1.2.2 _ (by rw [hl]; exact List.mem_cons_self ..)).2.2.1
-      refine .done _ ⟨h1, h2, ⟨σ1, hpost, .inr ⟨by rw [hrax]; exact hne, ?_, ?_, ?_⟩, hhk'⟩, hdf'⟩
+      refine .done _ ⟨⟨h1, h2, ⟨σ1, hpost, .inr ⟨by rw [hrax]; exact hne, ?_, ?_, ?_⟩, hhk'⟩, hdf'⟩,
+        fun h0 ↦ absurd (hrax.symm.trans h0) hne⟩
       · rw [hrax]
         exact ⟨fun i hi => hk _ (hH.1 i hi), hH.2.1, hH.2.2⟩
       · rw [hrax]; exact hal
       · rw [hrax]; exact hl
     · exact absurd h20 h0
 
+/-- **After `posix_memalign`**: the return, with its block or `0`. -/
+theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 16 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (Done rt S σ0 m0) st :=
+  (post_stepR (Cz := fun _ ↦ True) hp hpre hS (fun _ _ _ _ ↦ trivial) { hA with p := ⟨hA.p, fun _ ↦ trivial⟩ }).mono
+    fun _ h ↦ h.1
+
 /-- **The entry's walk**: the tail call of `malloc`, or the call of `posix_memalign` and the
-return after it. -/
-theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
+return after it; a `0` answered because one of them failed (`rustAllocStage`). -/
+theorem entry_stepR (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
     (hS : Sp + 16 ≤ S) (hpre : RtPre rt S σ0 m0) (hpos : 0 < (reg m0 .rdi).toNat)
     (hdf : m0.df = false) {j : Nat}
     (hj : (reg m0 .rsi).toNat = 2 ^ j) :
-    Eventually (step1 Host.exe) (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ Done rt S σ0 m0 st ∧
+      (reg st.data .rax = 0 → (rustAllocStage k (retOf m0)).FailedIn ⟨m0, Host.addrOf k⟩ st))
+      ⟨m0, Host.addrOf k⟩ := by
   have hS16 : 16 ≤ S := by omega
   have hA := entry_at (k := k) hpre hdf hS16
   have hreg : (entry.envAt k (g0 m0) m0).regions = frameRs m0 := entry_regions m0
@@ -561,10 +590,12 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) 
     Env.base_eq (env := entry.envAt k (g0 m0) m0) (n := 24) (by rw [hreg]; rfl)
   have hv4 : (entry.envAt k (g0 m0) m0).vars 4 = reg m0 .rsi := hA.fixed.regs .rsi
   have hv5 : (entry.envAt k (g0 m0) m0).vars 5 = reg m0 .rdi := hA.fixed.regs .rdi
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wEntry ⟨rfl, trivial, trivial⟩ ?_
+  refine At2.walkReach hp hA (cuts := []) (jt := jumpTable code) wEntry ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · -- the call of `posix_memalign`
-    rintro st1 ⟨hm, -, hpc⟩
+    rintro st1 ⟨hm, -, hpc⟩ hr1
+    have hpc' : st1.pc = Kraken.label! "posix_memalign" ∧ retOf st1.data = Host.addrOf (k + 19) := hpc
+    obtain ⟨hpc1, hpc2⟩ := hpc'
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 16 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
       show (entry.envAt k (g0 m0) m0).base 0 + BitVec.ofInt 64 0 = _
@@ -617,12 +648,17 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) 
     have hb0' : (entry.envAt k (g0 m0) m0).regions[0]? =
         some (rspOf m0 - BitVec.ofNat 64 16, 24) := by rw [hreg]; rfl
     have hnwo : NoWrap (reg st1.data .rdi) 8 := by unfold NoWrap; omega
-    refine Eventually.bind (At2.call hA.toRel hm hpc (hpm σ0) hPre rfl (B := post) (H' := NoH)
-      (P' := PostP rt σ0 S m0) (σ := []) (res := [(.rax, 20)]) (resM := [(0, 8, 21)]) (p := 3)
+    refine Eventually.bind (At2.call hA.toRel hm hpc (Spec.reaches (hpm σ0)) hPre rfl (B := post) (H' := NoH)
+      (P' := fun g d ↦ PostP rt σ0 S m0 g d ∧ ((g 20).setWidth 32 ≠ 0 →
+        AnsweredVia ⟨m0, Host.addrOf k⟩ "posix_memalign" (Host.addrOf (k + 19)) (fun v ↦ v.setWidth 32 ≠ 0)
+          (fun _ _ ↦ True) ⟨d, Host.addrOf (k + 19)⟩))
+      (σ := []) (res := [(.rax, 20)]) (resM := [(0, 8, 21)]) (p := 3)
       (lim := [(0, 0, 16)]) (clim := [(0, 8, 16)]) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sp a ∨ (st1.data.dmem.get? a).isNone)
-      (by decide +kernel) ?_) fun st2 hA2 => post_step hp hpre hS16 hA2
-    rintro st2 ⟨⟨σ', hres, hhk2⟩, hdf2⟩
+      (by decide +kernel) ?_) fun st2 hA2 =>
+        (post_stepR hp hpre hS16 (fun _ _ h h' ↦ h.trans h') hA2).mono fun _ ⟨hd, hc⟩ ↦
+          ⟨hd, fun h0 ↦ ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hc h0⟩⟩
+    rintro st2 ⟨⟨⟨σ', hres, hhk2⟩, hdf2⟩, hrsp2, hR2⟩
     have hhk1 : HoleKept m0 st1.data := HoleKept.of_sameOutside hso1 fun _ h =>
       (inLim_ent hpre hS16 hreg (L := [(0, 0, 16)]) rfl h).1
     have hpost : RtPost rt Sp σ0 σ' (InRange (reg st1.data .rdi) 8) st1.data st2.data := by
@@ -671,6 +707,9 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) 
       · have := hk1 _ he.1
         rw [Option.isNone_iff_eq_none.mp ha] at this
         cases this
+    refine ⟨?_, fun h20 ↦ ⟨⟨st1.data, Kraken.label! "posix_memalign"⟩, ⟨st2.data, retOf st1.data⟩,
+      ⟨by rw [← hpc1]; exact hr1, rfl, hpc2⟩, hR2, hpc2, hrsp2, by rw [← hg20]; exact h20, trivial,
+      by rw [hpc2]; exact .refl _⟩⟩
     · -- `PostP`
       refine ⟨hdf2, hhk1.trans hhk2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.tail, hown2⟩, ?_⟩
       rw [hg20, hg21]
@@ -695,7 +734,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) 
           exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans palign.2 (Nat.dvd_of_mod_eq_zero hal))
       · exact .inr ⟨h0, hlv⟩
   · -- the tail call of `malloc`
-    intro st ⟨hm, hc, hpc⟩
+    intro st ⟨hm, hc, hpc⟩ hr
     have hcA := (cA_spec hc.1).symm
     rw [hv4, hv5] at hcA
     simp only [Bool.not_eq_false', Bool.and_eq_true, decide_eq_true_eq] at hcA
@@ -720,13 +759,23 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) 
     obtain ⟨d, pc⟩ := st
     simp only [Stop.Ok] at hpc
     subst hpc
-    refine Eventually.mono (hmal σ0 d ⟨hPc, hpos', hm.df.trans hdf⟩)
-      fun st' ⟨h1, h2, ⟨σ', hal⟩, hdf'⟩ =>
-      ⟨h1.trans (ProverX64V3Clmul.Runtime.retOf_congr hrsp fun i _ => by rw [hd]), by
-        rw [h2, hrsp], ⟨σ', ?_⟩, hdf'⟩
+    have hret : retOf d = retOf m0 := ProverX64V3Clmul.Runtime.retOf_congr hrsp fun i _ => by rw [hd]
+    refine Eventually.mono (eventually_reaches (hmal σ0 d ⟨hPc, hpos', hm.df.trans hdf⟩))
+      fun st' ⟨⟨h1, h2, ⟨σ', hal⟩, hdf'⟩, hR⟩ =>
+      ⟨⟨h1.trans hret, by rw [h2, hrsp], ⟨σ', ?_⟩, hdf'⟩,
+        fun h0 ↦ ⟨_, List.mem_cons_self, ⟨d, _⟩, st', ⟨hr, rfl, hret⟩, hR, h1.trans hret, h2, h0, trivial, .refl _⟩⟩
     rw [hrdi] at hal
     exact allocated_of_same hd hrsp hsv
       (fun ha => hj ▸ aligned_of_malloc ha (hj ▸ hcA.1) (hj ▸ hcA.2)) hal
+
+/-- **The entry's walk**: the tail call of `malloc`, or the call of `posix_memalign` and the
+return after it. -/
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
+    (hS : Sp + 16 ≤ S) (hpre : RtPre rt S σ0 m0) (hpos : 0 < (reg m0 .rdi).toNat)
+    (hdf : m0.df = false) {j : Nat}
+    (hj : (reg m0 .rsi).toNat = 2 ^ j) :
+    Eventually (step1 Host.exe) (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ :=
+  (entry_stepR hp hmal hpm hS hpre hpos hdf hj).mono fun _ h ↦ h.1
 
 end
 
@@ -739,8 +788,33 @@ theorem rust_alloc_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt
   rw [show Kraken.label! rustAllocLabel = Host.addrOf k from hp.label (j := 0) rfl]
   exact Eventually.mono (entry_step hp hmal hpm hS hpre hpos hdf hj) fun _ h => h
 
+/-- **`__rust_alloc`'s contract with the cause of a failure**, at its placement `ka`: as `RustAllocSpec`, and a `0`
+answer means that its tail call of `malloc` answered `0` or its call of `posix_memalign` a code that is not `0`
+(`rustAllocStage`), between the entry and the return. -/
+@[expose] def RustAllocStageSpec [Host] (rt : Runtime) (S ka : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! rustAllocLabel)
+    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ CallRule m)
+    (fun m m' ↦ ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
+      (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false) ∧
+      (reg m' .rax = 0 → (rustAllocStage ka (retOf m)).FailedIn ⟨m, Kraken.label! rustAllocLabel⟩ ⟨m', retOf m⟩))
+
+/-- **`__rust_alloc` meets `RustAllocStageSpec`**, from `malloc`'s contract with the same stack and
+`posix_memalign`'s with 16 bytes less. -/
+theorem rust_alloc_stage [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sp : Nat}
+    (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp) (hS : Sp + 16 ≤ S) :
+    RustAllocStageSpec rt S k := by
+  rintro σ0 m0 ⟨hpre, hpos, ⟨j, hj⟩, hdf⟩
+  rw [show Kraken.label! rustAllocLabel = Host.addrOf k from hp.label (j := 0) rfl]
+  refine Eventually.mono (entry_stepR hp hmal hpm hS hpre hpos hdf hj) fun st ⟨⟨h1, h2, h3, h4⟩, h5⟩ ↦
+    ⟨h1, h2, ⟨h3, h4⟩, fun h0 ↦ ?_⟩
+  rcases st with ⟨d, p⟩
+  dsimp only at h1 h5 h0 ⊢
+  subst h1
+  exact h5 h0
+
 end
 
 #guard_axioms rust_alloc_spec
+#guard_axioms rust_alloc_stage
 
 end ProverAsm.Runtime.X64.RustAlloc

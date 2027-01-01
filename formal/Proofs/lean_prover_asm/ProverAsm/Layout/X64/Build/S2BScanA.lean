@@ -42,7 +42,7 @@ end
 section
 variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop}
 
 /-- **The start's ghost 41 is the placements' count `210`**: the length word of the layout's `Vec` at `72`. -/
 theorem start_g41 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
@@ -119,7 +119,7 @@ end
 section
 variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop}
 
 omit [Host] in
 /-- What `cA k` asks of its blocks: the allocations' `Vec` buffers. -/
@@ -184,8 +184,6 @@ theorem c829P_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
   refine walkStepB hp hA hw fun lf hl hf st1 hh => ?_
   obtain ⟨hm, -, hpc⟩ := hh
   unfold f829 at hf
-  rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
-  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr h
   · unfold edgeTo atI at hf
     simp only [Bool.and_eq_true, beq_iff_eq] at hf
     obtain ⟨⟨hs, hσ⟩, hpB⟩ := hf
