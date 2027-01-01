@@ -32,7 +32,7 @@ theorem formW_spec (t : Nat) (cv : Sym) :
 /-- **A finished table from its words**: the nine words of `formW t cv` in memory at `b`. -/
 theorem formOk_of_words [Kraken.Labels] {env : Env} {d : DataMem} {b : BitVec 64} {t : Nat} (ht : t < 6)
     {cv : Sym} (h : ∀ w ∈ formW t cv, ∀ i < 8,
-      d.get? (b + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval env) i)) :
+      d.get? (b + BitVec.ofNat 64 (w.off + i)) = some (Sym.byteOf (w.v.eval env) i)) :
     FormOk d b t (cv.eval env) := by
   have hu : ∀ w ∈ formW t cv, UsizeAt d (off b w.off) (w.v.eval env).toNat := fun w hw =>
     usizeAt_of_bytes fun i hi => by rw [addr_add]; exact h w hw i hi
@@ -116,7 +116,7 @@ theorem side_done (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s : Nat}
   have hword : ∀ (keep : Bool) (ws : List Write), wordsChk Sy keep ws = true → ∀ (t : Nat), t < 6 →
       ∀ cv, (∀ w ∈ formW t cv, w ∈ ws) → (keep = true → ∀ w ∈ formW t cv, w ∈ (cZ s 5).words) →
       ∀ w ∈ formW t cv, ∀ i < 8, st'.data.dmem.get? (g (78 + s) + BitVec.ofNat 64 (w.off + i)) =
-        some (byteOf (w.v.eval env) i) := by
+        some (Sym.byteOf (w.v.eval env) i) := by
     intro keep ws hc t ht cv hin hkw w hw i hi
     obtain ⟨hr, hn, -, ho⟩ := formW_spec t cv w hw
     refine word_after hm hc (hin w hw) (by rw [hr]; exact hb8) (by omega) (fun hk i hi => ?_) i (by omega)
@@ -170,7 +170,7 @@ theorem malloc_cM (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : BalanceI
     (hz : zeroOrKeep Sy 9 (24 * wd 5) (24 * wd 5 - 24) = true)
     (hf : wordsChk Sy true (blockW 5) = true ∧ wordsChk Sy false (formW 5 (.ptr 9 0)) = true) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM (s + 1))
-      (PM rt S σ0 m0 a X (s + 1)) g st2 (rtRel σ0.own)) st1 := by
+      (PM rt S σ0 m0 a X (s + 1)) g st2 (rtRel σ0.own) ∧ CallAnswered "malloc" st1 st2 (reg st2.data .rax)) st1 := by
   subst hl
   have hS : fsz ≤ S := by omega
   obtain ⟨hdf, hargs, σ, Lc, Lo, hs, hside, hb16, Lt, hLc, hcur, hal8, hnz, hby⟩ := hA.p
@@ -193,7 +193,7 @@ theorem malloc_cM (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : BalanceI
     (al := MallocAligned 432) (fun d2 hq => by rw [hrdi] at hq; exact hq) hi hok
     (fun q hq => by rw [List.mem_singleton.mp hq]; exact Nat.le_add_right _ _) (by decide)
     (fun _ => fresh2_none (by rw [hcM]; decide))
-    (fun _ q hq => spA_ok (by rw [hcM]; rfl) q (by rwa [hcMa] at hq)) rfl ?_).mono fun _ h => ⟨_, h⟩
+    (fun _ q hq => spA_ok (by rw [hcM]; rfl) q (by rwa [hcMa] at hq)) rfl rfl rfl ?_).mono fun _ ⟨h, ha⟩ => ⟨_, h, ha⟩
   intro st2 σ1 hs2 hX2 hkeep hal hdf2
   have hg2 : ∀ s' < s + 1, gC [(78 + s, .ptr 8 0)] [(.rax, 201)] [] ((cZ s 5).envAt k g st.data) st2.data
       (78 + s') = g (78 + s') := fun s' hs' => by
@@ -258,19 +258,21 @@ theorem edge_cD (halign : ∀ {c : Cut2} {g : Nat → BitVec 64} {d : MachineDat
 theorem step_cZ05 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 0 5) (PZ rt S σ0 m0 a X 0 5) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM 1)
-      (PM rt S σ0 m0 a X 1) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ05 ⟨rfl, trivial⟩
-    ⟨fun _ ⟨hm, _, hpc⟩ => malloc_cM (s := 0) hmal hSr h (by decide) hA hm hpc rfl rfl wZ05_ok wZ05_z wZ05_f, trivial⟩
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM 1)
+      (PM rt S σ0 m0 a X 1) g st2 (rtRel σ0.own) ∧ CallAnswered "malloc" st st2 (reg st2.data .rax)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ05 ⟨rfl, trivial⟩
+    ⟨fun _ ⟨hm, _, hpc⟩ r => (malloc_cM (s := 0) hmal hSr h (by decide) hA hm hpc rfl rfl wZ05_ok wZ05_z wZ05_f).mono
+      fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
 
 /-- Side 1's end, then side 2's `malloc`. -/
 theorem step_cZ15 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 1 5) (PZ rt S σ0 m0 a X 1 5) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM 2)
-      (PM rt S σ0 m0 a X 2) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wZ15 ⟨rfl, trivial⟩
-    ⟨fun _ ⟨hm, _, hpc⟩ => malloc_cM (s := 1) hmal hSr h (by decide) hA hm hpc rfl rfl wZ15_ok wZ15_z wZ15_f, trivial⟩
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM 2)
+      (PM rt S σ0 m0 a X 2) g st2 (rtRel σ0.own) ∧ CallAnswered "malloc" st st2 (reg st2.data .rax)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ15 ⟨rfl, trivial⟩
+    ⟨fun _ ⟨hm, _, hpc⟩ r => (malloc_cM (s := 1) hmal hSr h (by decide) hA hm hpc rfl rfl wZ15_ok wZ15_z wZ15_f).mono
+      fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
 
 /-- **Side 2's end, to the sides loop's head** `cD 0` with `PD`. -/
 theorem step_cZ25 (hp : Placed code k) (halign : ∀ {c : Cut2} {g : Nat → BitVec 64} {d : MachineData},

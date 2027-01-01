@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Forms.Edges
+public import ProverAsm.Bus.X64.Balance.Forms.Ends
 public import ProverAsm.Bus.X64.Balance.Forms.State
 public import ProverAsm.Runtime.X64.CallRule
 
@@ -130,7 +131,7 @@ theorem alloc_step (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
       q.1.eval (B.envAt k (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) =
         (B.envAt k (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
           BitVec.ofInt 64 q.2.2)
-    (hbd : B.bounds = [])
+    (hbd : B.bounds = []) (hB0 : B.rs[0]? = some (17, fsz + 72)) (hBrsp : B.S.reg .rsp = some (.ptr 0 8))
     (hP : ∀ (st2 : MachineState) (σ1 : RtState),
       StateOk rt S σ0 m0 a X σ1 (got (reg st2.data .rax) n ++ L)
         (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data →
@@ -139,7 +140,8 @@ theorem alloc_step (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
       (reg st2.data .rax ≠ 0 → al (reg st2.data .rax)) → st2.data.df = false →
       P' (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) B P'
-      (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2 (rtRel σ0.own)) st1 := by
+      (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2 (rtRel σ0.own) ∧
+        CallAnswered l st1 st2 (reg st2.data .rax)) st1 := by
   have hS : fsz ≤ S := by omega
   simp only [callChk, Bool.and_eq_true, beq_iff_eq] at hok
   obtain ⟨⟨⟨⟨hc, hcov⟩, hl⟩, hrsp⟩, -⟩ := hok
@@ -151,10 +153,16 @@ theorem alloc_step (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
   have hs1 := StateOk.leaf h hS hA hreg hs hm hw hl (g' := g) fun _ _ => rfl
   have hrsp1 := call_rsp hA h0 hm hrsp
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  refine At2.call hA hm hpc hspec (hPc (callee_rtPre h.toBalanceEntry hSr hrsp1 hs1.2.1 hs1.1)
+  refine Eventually.mono (eventually_reaches (At2.call hA hm hpc hspec (hPc (callee_rtPre h.toBalanceEntry hSr hrsp1 hs1.2.1 hs1.1)
       (ProverAsm.Runtime.CallRule.of_sub h.toBalanceEntry.align hrsp1 (by decide) (hm.df.trans hdf))) hi
     (σ := σv) (res := [(.rax, j)]) (resM := []) (p := p) (lim := lim) (clim := []) (cp := [])
-    (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone) hc ?_
+    (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone) hc ?_))
+    fun st2 ⟨hB, hr2⟩ => ⟨hB, st1, .refl _, hpc.1, hpc.2.trans (by rw [hB.pc, hi]), hr2, ?_, rfl⟩
+  swap
+  · rw [hrsp1, show rspOf st2.data = _ from hB.m.regs .rsp (.ptr 0 8) hBrsp]
+    show (B.envAt k _ st2.data).base 0 + BitVec.ofInt 64 8 = _
+    rw [Env.base_eq (region0 hB hB0)]
+    rfl
   intro st2 hq
   obtain ⟨⟨σ1, hpost, hres, -⟩, hdf2⟩ := hQ _ hq
   have hv := gC_gok σv [(.rax, j)] [] (A.envAt k g st.data) st2.data

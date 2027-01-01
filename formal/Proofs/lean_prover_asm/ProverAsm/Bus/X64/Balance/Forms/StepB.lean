@@ -25,6 +25,7 @@ open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 open ProverAsm.Model.Bus.Balance (tableSpans)
 open ProverX64V3Clmul.Bus.LeafProveBalance
+open ProverAsm.Contract.Prove.Cut (RefusedExit)
 open ProverAsm.Commit.X64.Absorb (and_self_apply eq_apply)
 
 @[expose] public section
@@ -163,7 +164,7 @@ theorem blkW00 : blkW 0 0 = spansW ++ (fBaseW ++ claimsW) := by
 theorem spans_words (h : BalanceInputs rt S σ0 a m0) {A : Cut2} (h7 : A.rs[7]? = some (29, 96))
     {g : Nat → BitVec 64} (h29 : g 29 = spansAt m0) {d : MachineData} (hk : InputsKept a m0 d.dmem) {ret : BitVec 64} :
     ∀ w ∈ spansW, ∀ i < w.n, d.dmem.get? ((A.env g d ret).base w.r + BitVec.ofNat 64 (w.off + i)) =
-      some (byteOf (w.v.eval (A.env g d ret)) i) := by
+      some (Sym.byteOf (w.v.eval (A.env g d ret)) i) := by
   intro w hw i hi
   simp only [spansW, List.mem_map, List.mem_range] at hw
   obtain ⟨t, ht, rfl⟩ := hw
@@ -174,7 +175,7 @@ theorem spans_words (h : BalanceInputs rt S σ0 a m0) {A : Cut2} (h7 : A.rs[7]? 
   have hw2 : (tableSpans[t]'(by omega)).2 = wd t := by interval_cases t <;> rfl
   have hu := ((spans_pairs h hk) t (by omega)).2
   rw [hw2] at hu
-  show d.dmem.get? ((A.env g d ret).base 7 + BitVec.ofNat 64 (16 * t + 8 + i)) = some (byteOf (BitVec.ofNat 64 (wd t)) i)
+  show d.dmem.get? ((A.env g d ret).base 7 + BitVec.ofNat 64 (16 * t + 8 + i)) = some (Sym.byteOf (BitVec.ofNat 64 (wd t)) i)
   rw [Env.base_eq hb, h29, show 16 * t + 8 + i = (16 * t + 8) + i from rfl, BitVec.ofNat_add, ← BitVec.add_assoc]
   exact bytes_of_usizeAt hu i hi
 
@@ -211,12 +212,13 @@ theorem null_cB0 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat →
 theorem step_cM0 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM 0) (PM rt S σ0 m0 a X 0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨
-      ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cB 0) (PB rt S σ0 m0 a X 0) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wM0 ⟨trivial, trivial, trivial⟩
-    ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wM0_ok.1) (by decide) hpc).mono
-      fun _ h => .inl h,
-     fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨_, null_cB0 h hS hA hm hpc (nz201 hc fun h1 h0 => by
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨
+      ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cB 0) (PB rt S σ0 m0 a X 0) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wM0 ⟨trivial, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wM0_ok.1) (by decide) hpc
+        (fun h => absurd h (by decide))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 201) rfl).trans (z_of_test hc)⟩,
+     fun _ ⟨hm, hc, hpc⟩ _ => .done _ (.inr ⟨_, null_cB0 h hS hA hm hpc (nz201 hc fun h1 h0 => by
       simp [SBool.eval, Sym.eval, and_self_apply, eq_apply, Cut.envAt, Cut.env, Env.ofMachine] at h1
       exact h1 (by rw [show g 201 = 0 from h0]; rfl))⟩), trivial⟩
 
@@ -261,23 +263,25 @@ theorem nz_test {env : Env}
 theorem step_cM1 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM 1) (PM rt S σ0 m0 a X 1) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨
-      ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cB 1) (PB rt S σ0 m0 a X 1) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wM1 ⟨trivial, trivial, trivial⟩
-    ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wM1_ok.1) (by decide) hpc).mono
-      fun _ h => .inl h,
-     fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨_, null_cBs h hS (.inl rfl) hA hm hpc (nz_test hc) wM1_ok.2⟩), trivial⟩
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨
+      ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cB 1) (PB rt S σ0 m0 a X 1) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wM1 ⟨trivial, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wM1_ok.1) (by decide) hpc
+        (fun h => absurd h (by decide))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 201) rfl).trans (z_of_test hc)⟩,
+     fun _ ⟨hm, hc, hpc⟩ _ => .done _ (.inr ⟨_, null_cBs h hS (.inl rfl) hA hm hpc (nz_test hc) wM1_ok.2⟩), trivial⟩
 
 /-- **Side 2's null test**: from `cM 2`, a panic's stop or `cB 2` with `PB 2`. -/
 theorem step_cM2 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM 2) (PM rt S σ0 m0 a X 2) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨
-      ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cB 2) (PB rt S σ0 m0 a X 2) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wM2 ⟨trivial, trivial, trivial⟩
-    ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wM2_ok.1) (by decide) hpc).mono
-      fun _ h => .inl h,
-     fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨_, null_cBs h hS (.inr rfl) hA hm hpc (nz_test hc) wM2_ok.2⟩), trivial⟩
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨
+      ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cB 2) (PB rt S σ0 m0 a X 2) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wM2 ⟨trivial, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wM2_ok.1) (by decide) hpc
+        (fun h => absurd h (by decide))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 201) rfl).trans (z_of_test hc)⟩,
+     fun _ ⟨hm, hc, hpc⟩ _ => .done _ (.inr ⟨_, null_cBs h hS (.inr rfl) hA hm hpc (nz_test hc) wM2_ok.2⟩), trivial⟩
 
 end
 

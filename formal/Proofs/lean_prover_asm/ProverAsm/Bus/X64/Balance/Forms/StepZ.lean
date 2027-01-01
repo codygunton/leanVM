@@ -18,6 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance
 open ProverX64V3Clmul.Bus.LeafProveBalance
+open ProverAsm.Contract.Prove.Cut (RefusedExit)
 open ProverAsm.Commit.X64.Absorb (and_self_apply eq_apply)
 
 @[expose] public section
@@ -36,6 +37,13 @@ theorem nz_of_not_test [Kraken.Labels] {env : Env} {j : Nat}
   have h1 := hc.1
   simp only [SBool.eval, Sym.eval, and_self_apply, eq_apply, h0] at h1
   simp at h1
+
+/-- **A test's fall-through to the null case**: `test %r, %r` then `jne` not taken, the register (ghost `j`) zero. -/
+theorem z_of_not_test [Kraken.Labels] {env : Env} {j : Nat}
+    (hc : CondsOk env [((SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).not, false)]) :
+    env.vars j = 0 := by
+  have h1 : (env.vars j).toNat = 0 := by simpa [SBool.eval, Sym.eval, and_self_apply, eq_apply] using hc.1
+  exact BitVec.eq_of_toNat_eq (by simpa using h1)
 
 /-- `rsBlk`'s sizes are positive. -/
 theorem rsBlk_pos (s : Nat) : ∀ x ∈ rsBlk s, 0 < x.2 := by
@@ -245,218 +253,236 @@ theorem memset_cZ (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : BalanceI
 theorem step_cA00 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 0 0) (PA rt S σ0 m0 a X 0 0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 0 0) (PZ rt S σ0 m0 a X 0 0) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA00 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 0) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 0 0) (PZ rt S σ0 m0 a X 0 0) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA00 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 0) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA00_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA00_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA00_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA01 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 0 1) (PA rt S σ0 m0 a X 0 1) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 0 1) (PZ rt S σ0 m0 a X 0 1) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA01 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 1) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 0 1) (PZ rt S σ0 m0 a X 0 1) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA01 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 1) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA01_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA01_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA01_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA02 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 0 2) (PA rt S σ0 m0 a X 0 2) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 0 2) (PZ rt S σ0 m0 a X 0 2) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA02 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 2) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 0 2) (PZ rt S σ0 m0 a X 0 2) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA02 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 2) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA02_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA02_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA02_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA03 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 0 3) (PA rt S σ0 m0 a X 0 3) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 0 3) (PZ rt S σ0 m0 a X 0 3) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA03 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 3) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 0 3) (PZ rt S σ0 m0 a X 0 3) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA03 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 3) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA03_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA03_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA03_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA04 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 0 4) (PA rt S σ0 m0 a X 0 4) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 0 4) (PZ rt S σ0 m0 a X 0 4) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA04 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 4) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 0 4) (PZ rt S σ0 m0 a X 0 4) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA04 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 4) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA04_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA04_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA04_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA05 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 0 5) (PA rt S σ0 m0 a X 0 5) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 0 5) (PZ rt S σ0 m0 a X 0 5) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA05 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 5) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 0 5) (PZ rt S σ0 m0 a X 0 5) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA05 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 5) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA05_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA05_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA05_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA10 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 1 0) (PA rt S σ0 m0 a X 1 0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 1 0) (PZ rt S σ0 m0 a X 1 0) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA10 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 0) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 1 0) (PZ rt S σ0 m0 a X 1 0) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA10 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 0) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA10_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA10_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA10_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA11 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 1 1) (PA rt S σ0 m0 a X 1 1) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 1 1) (PZ rt S σ0 m0 a X 1 1) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA11 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 1) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 1 1) (PZ rt S σ0 m0 a X 1 1) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA11 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 1) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA11_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA11_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA11_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA12 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 1 2) (PA rt S σ0 m0 a X 1 2) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 1 2) (PZ rt S σ0 m0 a X 1 2) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA12 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 2) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 1 2) (PZ rt S σ0 m0 a X 1 2) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA12 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 2) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA12_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA12_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA12_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA13 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 1 3) (PA rt S σ0 m0 a X 1 3) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 1 3) (PZ rt S σ0 m0 a X 1 3) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA13 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 3) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 1 3) (PZ rt S σ0 m0 a X 1 3) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA13 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 3) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA13_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA13_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA13_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA14 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 1 4) (PA rt S σ0 m0 a X 1 4) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 1 4) (PZ rt S σ0 m0 a X 1 4) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA14 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 4) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 1 4) (PZ rt S σ0 m0 a X 1 4) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA14 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 4) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA14_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA14_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA14_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA15 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 1 5) (PA rt S σ0 m0 a X 1 5) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 1 5) (PZ rt S σ0 m0 a X 1 5) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA15 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 5) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 1 5) (PZ rt S σ0 m0 a X 1 5) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA15 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 5) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA15_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA15_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA15_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA20 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 2 0) (PA rt S σ0 m0 a X 2 0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 2 0) (PZ rt S σ0 m0 a X 2 0) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA20 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 0) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 2 0) (PZ rt S σ0 m0 a X 2 0) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA20 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 0) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA20_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA20_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA20_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA21 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 2 1) (PA rt S σ0 m0 a X 2 1) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 2 1) (PZ rt S σ0 m0 a X 2 1) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA21 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 1) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 2 1) (PZ rt S σ0 m0 a X 2 1) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA21 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 1) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA21_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA21_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA21_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA22 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 2 2) (PA rt S σ0 m0 a X 2 2) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 2 2) (PZ rt S σ0 m0 a X 2 2) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA22 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 2) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 2 2) (PZ rt S σ0 m0 a X 2 2) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA22 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 2) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA22_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA22_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA22_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA23 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 2 3) (PA rt S σ0 m0 a X 2 3) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 2 3) (PZ rt S σ0 m0 a X 2 3) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA23 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 3) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 2 3) (PZ rt S σ0 m0 a X 2 3) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA23 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 3) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA23_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA23_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA23_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA24 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 2 4) (PA rt S σ0 m0 a X 2 4) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 2 4) (PZ rt S σ0 m0 a X 2 4) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA24 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 4) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 2 4) (PZ rt S σ0 m0 a X 2 4) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA24 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 4) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA24_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA24_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA24_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 theorem step_cA25 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 2 5) (PA rt S σ0 m0 a X 2 5) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
-      (cZ 2 5) (PZ rt S σ0 m0 a X 2 5) g st (rtRel σ0.own)) st :=
-  At2.walk hp hA (cuts := fcuts) (jt := jumpTargets) wA25 ⟨rfl, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ => (memset_cZ (t := 5) hset hSr h (by decide) hA
+    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+      (cZ 2 5) (PZ rt S σ0 m0 a X 2 5) g st2 (rtRel σ0.own)) st :=
+  At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wA25 ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 5) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA25_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using wA25_ok.2) (by decide) hpc).mono
-      fun _ h => .inl h, trivial⟩
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA25_ok.2) (by decide) hpc
+        (fun _ => r15_of hm (by decide +kernel))).mono
+      fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
 end
 
