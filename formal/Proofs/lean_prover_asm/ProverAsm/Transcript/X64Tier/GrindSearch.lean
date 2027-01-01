@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 # The proof-of-work search of the WHIR prover (x86-64)
 
 `grindSearch` proves `C306GrindSearch`. The two call directives come from the blocks of the ingested code that hold them
-(`call_siteA`, `call_siteB`), the contract from `grind_spec_of_runtime`, and the least nonce from the model's search
+(`call_siteA`, `call_siteB`), the contract from `grind_alloc_of_runtime`, and the least nonce from the model's search
 (`searchM_eq`, `firstWith`).
 -/
 
@@ -72,7 +72,7 @@ theorem grindFound_firstWith (sp : Sponge) :
 theorem grindSearch [Host] : C306GrindSearch := by
   intro k kg kd kn kc kr kf rt S0 Sw S tb cell off hk hg hd hn hc hr hf hC hS0 hSw hcl hA hB
   refine ⟨fun i hi => ?_, hg.label (j := 0) rfl,
-    ProverAsm.Transcript.X64Tier.Callees.grind_spec_of_runtime hg hd hn hc hr hf hC hS0 hSw hcl hA hB, fun sp => ?_⟩
+    ProverAsm.Transcript.X64Tier.Callees.grind_alloc_of_runtime hg hd hn hc hr hf hC hS0 hSw hcl hA hB, fun sp => ?_⟩
   · rcases List.mem_cons.mp hi with rfl | hi
     · exact hk.1.getElem?_of (n := k + 3209) call_siteA (Eq.refl _)
     · rw [List.mem_singleton.mp hi]

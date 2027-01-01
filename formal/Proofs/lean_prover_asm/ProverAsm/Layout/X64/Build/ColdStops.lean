@@ -13,7 +13,8 @@ On the cold route the build starts with no pool: `g_powers`' dispatch (D1) sets 
 - `g_powers`' buffer: `malloc` (186) answered `0`, and the run is at `raw_vec::handle_error` (7571);
 - `TOPOLOGY`'s setup: open (`SubSite.none`) until lane B's `TopologyInitEnd` lands;
 - `POOL`'s setup (`⟨poolInitLabel, PoolInitEnd⟩`): a named end of the setup entered on the run;
-- the claims of `g_powers`' dispatch (`claimsSite`, `drain`, 271): open (`False`) until a claims end definition exists.
+
+The claims of `g_powers`' dispatch have no stop.
 
 The panics of the shared dispatch code (177, 1289 to 1394, 7243) are refuted by `StopFacts` (`named_stopOkC`), and
 `drain`'s contract (`DrainSpecMachine`) returns.
@@ -39,21 +40,12 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **The claims of a dispatch**, at `drain`'s call `c`, with the ends `Worker c st`. A claim that fails runs on a
-worker: `raw_vec::handle_error` goes on to `handle_alloc_error`, which aborts on that thread, and only a panic comes
-back to the caller (through `drain`'s `resume_unwind`, which is no named stop). So `Worker c st` is to say that a
-worker of the dispatch entered at `c` stands at a named failed call of its claim, in a state `st` of its own thread, as
-`PoolInitEnd.start` says it of a new thread. That definition is to come from the claims' stage (the callees of the
-dispatch's closure, C7.05 to C7.07 and C12.13) and the thread model of the pool (`Spawn`); until it exists the ends
-are `False`. -/
-def claimsSite (Worker : MachineState → MachineState → Prop) : SubSite := ⟨ProverAsm.Runtime.drainLabel, Worker⟩
-
 /-- **The cold route's stage**, for `prove_execution` placed at `k`: `g_powers`' buffer (`malloc` at 186, returning to
 187, then `handle_error`); `TOPOLOGY`'s setup, open until `TopologyInitEnd` lands; `POOL`'s setup with its named ends
-(`PoolInitEnd`); the claims of `g_powers`' dispatch, open until a claims end definition exists. -/
+(`PoolInitEnd`). -/
 def coldPowersStage [Host] (k : Nat) : Stage where
   libs := [LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit]
-  subs := [SubSite.none topologyInitLabel, ⟨poolInitLabel, PoolInitEnd⟩, claimsSite fun _ _ ↦ False]
+  subs := [SubSite.none topologyInitLabel, ⟨poolInitLabel, PoolInitEnd⟩]
 
 end
 

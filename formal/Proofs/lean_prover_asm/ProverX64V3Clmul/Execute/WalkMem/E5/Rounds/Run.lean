@@ -460,18 +460,42 @@ theorem post_out {g : Nat → BitVec 64} {st : MachineState}
     simp only [List.getElem_map, List.getElem_range]
     exact this
 
+/-- **At the first round** (4303): RSP and the direction flag kept, memory changed only in the frame's ranges `lim0`. -/
+def RoundsHead (m : MachineData) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 4303) ∧ rspOf st.data = rspOf m ∧ st.data.df = m.df ∧ Kept m.dmem st.data.dmem ∧ SameOutside m.dmem st.data.dmem (Wr (rspOf m - 8#64))
+
+theorem head_out {g : Nat → BitVec 64} {st : MachineState} (hA : At k m0 8 (head 0) Xr (Fact a m0.df 0) g st) : RoundsHead (k := k) m0 st := by
+  obtain ⟨-, -, -, -, hdf⟩ := hA.p
+  have h17 : g 17 = rspOf m0 - 8#64 := hA.fixed.base_eq
+  refine ⟨hA.pc, ?_, hdf, hA.kept, hA.frame.mono fun x hx ↦ ?_⟩
+  · show st.data.regs.get64 .rsp = _
+    rw [hA.m.regs .rsp _ (show (head 0).S.reg .rsp = some (.ptr 0 8) from rfl)]
+    show (Sym.ptr 0 ((8 : Nat) : Int)).eval _ = _
+    rw [eval_ptr (b := g 17) (sz := 2696) (frame_regAt (c := head 0) rfl) 8, h17,
+      BitVec.sub_add_cancel]
+  · unfold Xr at hx
+    rw [h17] at hx
+    exact hx
+
 /-- **`walk::<Mem>`'s inlined `keccak_f`**: from directive 4237 in `RoundsPre`, the machine
-reaches directive 4718 in `RoundsPost`. -/
-theorem rounds_run (hp : Placed code k) (hpre : RoundsPre m0 a) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 4718) ∧ RoundsPost m0 a st)
+reaches the first round (4303, `RoundsHead`), and from there directive 4718 in `RoundsPost`. -/
+theorem rounds_cut (hp : Placed code k) (hpre : RoundsPre m0 a) :
+    Eventually (step1 Host.exe) (fun b ↦ RoundsHead (k := k) m0 b ∧
+      Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 4718) ∧ RoundsPost m0 a st) b)
       ⟨m0, Host.addrOf (k + 4237)⟩ := by
   have hA := pre_at (k := k) hpre
   refine At.walk hp hA runE ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have h0 := entry_next hA hm hpc chkE
-  refine (Cfg.spec (node := node) (X := fun _ ↦ Xr) (fact := Fact a m0.df)
-    (μ := fun j _ _ ↦ 24 - j) (j := 0) (node_step hp hpre) h0).mono ?_
+  refine .done _ ⟨head_out h0, (Cfg.spec (node := node) (X := fun _ ↦ Xr) (fact := Fact a m0.df)
+    (μ := fun j _ _ ↦ 24 - j) (j := 0) (node_step hp hpre) h0).mono ?_⟩
   rintro st'' ⟨g', h⟩
   exact post_out h
+
+/-- The run to directive 4718. -/
+theorem rounds_run (hp : Placed code k) (hpre : RoundsPre m0 a) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 4718) ∧ RoundsPost m0 a st)
+      ⟨m0, Host.addrOf (k + 4237)⟩ :=
+  (rounds_cut hp hpre).bind fun _ h ↦ h.2
 
 end
 

@@ -79,7 +79,7 @@ the frame (from the loop's state at `m`, kept above `R` off table `5`), the chun
 room for one more header, the chunk `cp`, RBX the chunks' count, R15 the chunk; the pc, `fp`, the
 staged words and the fill in their slots. The loop's state after the push is `fin`'s
 (`newChunkPushOk`). -/
-theorem atHdrK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emit} {g : Nat → Nat}
+theorem atHdrK {iE : Nat} (hE : RowEnd iE) (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emit} {g : Nat → Nat}
     (hb : KPushRun c s0 L m0 e g s m)
     {n : Nat} (hn : RowsAt m.dmem (tableAddr c 5) (tableHdr s.rh 5) n)
     {x : MachineData} (hrsp : rspOf x = c.R) (hdf : x.df = false)
@@ -113,7 +113,7 @@ theorem atHdrK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emit} {
       ∃ σ' : RtState,
         On c (s.withChunk σ' e 5 o' cp) L m' ∧
         Step c s (s.withChunk σ' e 5 o' cp) [] m m' ∧ KeepsLocals c false m m') :
-    Eventually (step1 Host.exe) (fun st ↦ KPushPost c k s0 L m0 e s st ∨ AllocAbort st)
+    Eventually (step1 Host.exe) (fun st ↦ KPushAt iE c k s0 L m0 e s st ∨ AllocAbort st)
       ⟨x, Host.addrOf (k + 6588)⟩ := by
   have hon := hb.on
   have H := hon.held
@@ -256,7 +256,7 @@ theorem atHdrK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emit} {
     hslot6 (by omega) (by decide) (by omega) (hstW i hi)
   have h176 : cp + BitVec.ofNat 64 (176 * 0) = cp := by simp
   rw [state_eta hpc6']
-  refine krowWalk hpl hon hF6 hdf6 (P := o'.ptr) (Q := cp) (kk := len) (r := 0) (n := n) hk64 hn1
+  refine krowWalk hE hpl hon hF6 hdf6 (P := o'.ptr) (Q := cp) (kk := len) (r := 0) (n := n) hk64 hn1
     (by decide) hnwH (fun i hi ↦ hk6 _ (hmapH i hi)) hfixH (by rw [h176]; exact hnwR)
     (by rw [h176]; exact fun i hi ↦ hk6 _ (hmapR i hi)) (by rw [h176]; exact hfixR)
     (by rw [h176]; exact hHR) hcap6 hcp6 hz6 hcnt6 hpc6 hfp6 hfill6 hbc6 hb.bcLt hst6 hr14_6 hrbx6
@@ -362,7 +362,7 @@ alternatives), at `x` (`M5`'s memory, RSP `R`, the frame above `R` as at `m` but
 table's `RawVecInner` `o'`, of room for one more chunk, its block mapped, not wrapping, apart from
 the fixed regions and the chunk; the row count `n`, RBX the chunks' count, R15 the chunk. The back
 edge with the row pushed (`KPushPost`), or a stop. -/
-theorem hdrFinishK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emit} {g : Nat → Nat}
+theorem hdrFinishK {iE : Nat} (hE : RowEnd iE) (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emit} {g : Nat → Nat}
     (hb : KPushRun c s0 L m0 e g s m) {n : Nat}
     (hn : RowsAt m.dmem (tableAddr c 5) (tableHdr s.rh 5) n) (hmod : n % chunkRows = 0)
     {m1 m2 M5 x : MachineData} (hsl1 : SpillLeaf c s m m1) (hce1 : CallEntry c m1)
@@ -386,7 +386,7 @@ theorem hdrFinishK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emi
       Apart o'.ptr (24 * o'.cap.toNat) (reg m2 .rax) (rowBytes.getD 5 0 * chunkRows))
     (hbx : reg x .rbx = BitVec.ofNat 64 (tableHdr s.rh 5).chunks.length)
     (h15 : reg x .r15 = reg m2 .rax) :
-    Eventually (step1 Host.exe) (fun st ↦ KPushPost c k s0 L m0 e s st ∨ AllocAbort st)
+    Eventually (step1 Host.exe) (fun st ↦ KPushAt iE c k s0 L m0 e s st ∨ AllocAbort st)
       ⟨x, Host.addrOf (k + 6588)⟩ := by
   have hon := hb.on
   have hnw := hon.frame_noWrap
@@ -397,7 +397,7 @@ theorem hdrFinishK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emi
   have hOC := hO.2.2.2
   simp only [hsz] at hk2 hCnw hCap hOC
   have hfpW : WordAt m.dmem (c.slot 92) 4 s0.r.fp := hr ▸ hon.held.fp
-  refine atHdrK hpl h0 hb hn hrsp hdf hk hfk hraw hcnt hlt hO.1 hO.2.1 hO.2.2.1
+  refine atHdrK hE hpl h0 hb hn hrsp hdf hk hfk hraw hcnt hlt hO.1 hO.2.1 hO.2.2.1
     hk2 hCnw (fun r hr ↦ hCap r (List.mem_append_left _ hr)) hOC hbx h15
     (frameKept_slot5 hnw hfk (o := 20) (by decide) (by decide) (by omega) hb.pc)
     (frameKept_slot5 hnw hfk (o := 92) (by decide) (by decide) (by omega) hfpW)
@@ -414,11 +414,11 @@ theorem hdrFinishK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emi
 table's `n` rows a multiple of `CHUNK`, at `KPushRun`; `malloc(CHUNK · 176)`, `grow_one` if the
 chunks' `Vec` is full, the header and the row of the step `e`; the back edge (`KPushPost`), or a
 stop (`malloc`'s null result, `grow_one`'s). -/
-theorem push_newChunkK (hmal : MallocSpec c.rt c.S)
+theorem push_newChunkK {iE : Nat} (hE : RowEnd iE) (hmal : MallocSpec c.rt c.S)
     (hgo : GrowOneAbortFor drowVecGrowOneSym 24 8 c.rt c.S) (hpl : Placed ExecuteMem.code k)
     (h0 : On c s0 L m0) {e : Emit} {g : Nat → Nat} (hb : KPushRun c s0 L m0 e g s m) {n : Nat}
     (hrows : RowsAt m.dmem (c.slot 1648) (tableHdr s0.rh 5) n) (hmod : n % chunkRows = 0) :
-    Eventually (step1 Host.exe) (fun st ↦ KPushPost c k s0 L m0 e s st ∨ AllocAbort st)
+    Eventually (step1 Host.exe) (fun st ↦ KPushAt iE c k s0 L m0 e s st ∨ AllocAbort st)
       ⟨m, Host.addrOf (k + 6575)⟩ := by
   have hon := hb.on
   have H := hon.held
@@ -547,7 +547,7 @@ theorem push_newChunkK (hmal : MallocSpec c.rt c.S)
       unfold LS.regions at hp
       exact ((List.pairwise_append.mp hp).2.2 r hr _ hOb).symm
     rw [state_eta hpcB]
-    exact hdrFinishK hpl h0 hb hn hmod hsl1 hce1 hrdi1' hal hrax hrsp2' hdf2 (M5 := st2.data)
+    exact hdrFinishK hE hpl h0 hb hn hmod hsl1 hce1 hrdi1' hal hrax hrsp2' hdf2 (M5 := st2.data)
       (.inl rfl) hdB (by rw [hdB]; exact hCm) (by rw [hdB]; exact H.fixed_kept hk2)
       (hfrB hdB) (by rw [hdB]; exact hcntW) (rsp_R hmB hrspB) (hmB.df.trans hdf2) (o' := T.outer)
       (by rw [hdB]; exact ⟨hcapW', hptrW⟩) hcapB
@@ -591,7 +591,7 @@ theorem push_newChunkK (hmal : MallocSpec c.rt c.S)
       have h2 := slot_range hnw (o := 1648) (n := 16) (by omega) (by decide) ht
       omega
     rw [state_eta hpc4]
-    exact hdrFinishK hpl h0 hb hn hmod hsl1 hce1 hrdi1' hal hrax hrsp2' hdf2 (M5 := st4.data)
+    exact hdrFinishK hE hpl h0 hb hn hmod hsl1 hce1 hrdi1' hal hrax hrsp2' hdf2 (M5 := st4.data)
       (.inr ⟨sA.data, hsl3, hce3, hrdi3, heq, hpost, hrsp4'⟩) rfl hCm4 hfx4
       (fun p hp ht ↦ hfr4 p hp fun h ↦ ht (inRange_mono (by decide) h))
       hcnt4 hrsp4' hdf4.2 hraw

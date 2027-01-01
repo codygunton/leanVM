@@ -149,13 +149,18 @@ theorem loop_run (hp : KOn ρ k c la)
       · omega
     · exact .done _ (.inr h)
 
-/-- **The prior words** (K9, 7823 to 7929): `PriorSpec`, from `over`'s, `grow_one<Event>`'s and
+/-- **At the call of `place_value`** (7928): the lanes pushed, the rows as at the entry, RSI the two low limbs of the prior words. -/
+@[expose] def AtPrior (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) (lanes : KeccakState) (cc : Fin 8) (base : Nat) (s : SegMem GPow) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 7928) ∧ (∃ hk', Loop.LanesStep c.m0.dmem st.data.dmem la hk hk' ks (ks.push lanes)) ∧ (∃ σ g, RowsAt σ st.data.dmem c.R g c.rs) ∧
+    LimbsAt st.data.dmem (reg st.data .rsi) (priorOf (getRun (outs cc base) s).1)
+
+/-- **The prior words** (K9, 7823 over the call at 7928 to 7929), from `over`'s, `grow_one<Event>`'s and
 `place_value`'s contracts. -/
-theorem prior_spec (hp : KOn ρ k c la) (hO : OverE ρ c.rt c.S)
-    (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym
-      32 8 c.rt c.S)
-    (hPV : PlaceValueE ρ c.rt c.S) : PriorSpec ρ k c la hk ks := by
-  intro mo tail b8 cap out x flags lanes cc base wr s m P sd _ AC hrm
+theorem prior_via (hp : KOn ρ k c la) (hO : OverE ρ c.rt c.S)
+    (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym 32 8 c.rt c.S) (hPV : PlaceValueE ρ c.rt c.S) {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2}
+    {flags : KeccakFlags} {m : MachineData} (P : Pre c mo tail b8 cap out x flags la hk ks) (sd : Side c) (AC : AtCells c la hk ks lanes cc base wr s m) (hrm : SegWalk.Room ρ s 4 1) :
+    Runtime.Via ρ.tr ρ.Stp (AtPrior k c la hk ks lanes cc base s)
+      (fun st ↦ (st.pc = Host.addrOf (k + 7929) ∧ AtPlaced c la hk ks lanes cc base wr s st.data) ∨ ρ.Stp st) ⟨m, Host.addrOf (k + 7823)⟩ := by
   obtain ⟨σ1, h1, tb1, hk', cp, pp, M, hdrs, hcells, hrbp, hlanes, h1320, hroom, hmax, hrw⟩ := AC
   have hn2 := (placedCells_le cc).1
   refine (st0_run (s := s) hp P.readsOff hrm M ⟨hdrs, hcells, hlanes, h1320, limbsAt_nil, hrw⟩ hrbp).bindR
@@ -168,8 +173,19 @@ theorem prior_spec (hp : KOn ρ k c la) (hO : OverE ρ c.rt c.S)
   · obtain ⟨dt', pc'⟩ := st
     simp only at hpc
     subst hpc
-    exact pv_run hp hPV P hroom hrm hmax LA'
-  · exact .done _ (.inr h)
+    have hl : (getRun (outs cc base) s).1 = (getRun ((outs cc base).take (placedCells cc)) s).1 := by rw [take_outs]
+    obtain ⟨σ, h, tb, hk2, M2⟩ := LA'.pat
+    exact (pv_run hp hPV P hroom hrm hmax LA').mono (fun b ⟨hpcb, hd, hr⟩ ↦ ⟨hpcb, ⟨hk2, by rw [hd]; exact M2.lanes⟩, ⟨σ, _, by rw [hd]; exact M2.rows⟩,
+      by rw [hd, hr, hl]; exact LA'.words.prior⟩) fun _ h ↦ h
+  · exact .done _ (.inl h)
+
+/-- **The prior words** (K9, 7823 to 7929): `PriorSpec`, from `over`'s, `grow_one<Event>`'s and
+`place_value`'s contracts. -/
+theorem prior_spec (hp : KOn ρ k c la) (hO : OverE ρ c.rt c.S)
+    (hG : GrowOneE ρ ProverAsm.Statement.RawVec.eventGrowOneSym
+      32 8 c.rt c.S)
+    (hPV : PlaceValueE ρ c.rt c.S) : PriorSpec ρ k c la hk ks :=
+  fun _ _ _ _ _ _ _ _ _ _ _ _ _ P sd _ AC hrm ↦ (prior_via hp hO hG hPV P sd AC hrm).run fun _ h ↦ .inr h
 
 end
 

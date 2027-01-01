@@ -28,6 +28,37 @@ def Whole (st : Builder) (first : Nat) (xs : List K) (fp : Option (BitVec 64 × 
   ∃ b, 8 * xs.length = 2 ^ b * st.leaves.rowBytes ∧ 2 ^ b ∣ first ∧ first + 2 ^ b ≤ st.numLeaves ∧ st.cut ≤ b ∧
     ∀ f, fp = some f → f.2 = st.numLeaves / 2 ^ b
 
+/-- **A block that was absorbed before**: its flag is set. `absorb` checks it after the swap of the flag, and panics. -/
+def Claimed (st : Builder) (first : Nat) (xs : List K) (done : Nat → Bool) : Prop :=
+  ∃ b, 8 * xs.length = 2 ^ b * st.leaves.rowBytes ∧ done (first >>> b) = true
+
+/-- **`absorb`'s contract with its stops**: it returns with its postcondition, or it stops. It stops only in `Stp`, or
+on a block that it does not take: one that is not `Whole`, or one that was absorbed before. -/
+def AbsorbSpecTo [Host] (rt : ProverAsm.Runtime.Runtime) (S lanes : Nat) (Stp : MachineState → Prop) : Prop :=
+  ∀ σ st np up ups fp done first xs m, AbsorbPre rt S lanes σ st np up ups fp done first xs m →
+    Eventually (step1 Host.exe)
+      (fun s ↦ ProverAsm.Runtime.RetOf (AbsorbPost rt S lanes σ st np up ups fp done first xs) m s ∨
+        (ProverAsm.Runtime.AtStop s ∧ (Stp s ∨ ¬ Whole st first xs fp ∨ Claimed st first xs done)))
+      ⟨m, Kraken.label! absorbLabel⟩
+
+/-- The contract with any stop. -/
+theorem AbsorbSpecTo.spec [Host] {rt : ProverAsm.Runtime.Runtime} {S lanes : Nat} {Stp : MachineState → Prop}
+    (h : AbsorbSpecTo rt S lanes Stp) : AbsorbSpec rt S lanes :=
+  fun σ st np up ups fp done first xs m hm ↦
+    (h σ st np up ups fp done first xs m hm).mono fun _ h ↦ h.imp_right And.left
+
+/-- **A block that `absorb` takes**: its run stops only in `Stp`. -/
+theorem AbsorbSpecTo.takes [Host] {rt : ProverAsm.Runtime.Runtime} {S lanes : Nat} {Stp : MachineState → Prop}
+    (h : AbsorbSpecTo rt S lanes Stp) {σ : ProverAsm.Runtime.RtState} {st : Builder} {np up : BitVec 64}
+    {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
+    {m : MachineData} (hm : AbsorbPre rt S lanes σ st np up ups fp done first xs m) (hw : Whole st first xs fp)
+    (hc : ¬ Claimed st first xs done) :
+    Eventually (step1 Host.exe)
+      (fun s ↦ ProverAsm.Runtime.RetOf (AbsorbPost rt S lanes σ st np up ups fp done first xs) m s ∨ Stp s)
+      ⟨m, Kraken.label! absorbLabel⟩ :=
+  (h σ st np up ups fp done first xs m hm).mono fun _ h ↦
+    h.imp_right fun h ↦ h.2.elim id fun h ↦ (h.elim (· hw) hc).elim
+
 /-- The rows' count of a block that passes the checks. -/
 theorem Whole.count {st : Builder} {first : Nat} {xs : List K} {fp : Option (BitVec 64 × Nat)}
     (h : Whole st first xs fp) (h0 : 0 < st.leaves.rowBytes) {n : Nat} (hn : n = 8 * xs.length / st.leaves.rowBytes) :

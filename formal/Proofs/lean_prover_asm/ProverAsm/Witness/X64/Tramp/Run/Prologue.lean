@@ -34,6 +34,10 @@ abbrev g0 [Kraken.Labels] (x : Ctx) : Nat → BitVec 64 := entryG x.m0 48 (gotLa
 abbrev Ctx.tr [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) : MachineState → (MachineState → Prop) → Prop :=
   RunStepIn Host.exe x.rt.loose (AllocRd x.S x.R x.W x.m0 bs) (AllocWr x.S x.W x.m0 bs)
 
+/-- **A step of the claim's code alone** within the same bytes. -/
+abbrev Ctx.code [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) : MachineState → (MachineState → Prop) → Prop :=
+  step1Acc (AllocRd x.S x.R x.W x.m0 bs) (AllocWr x.S x.W x.m0 bs) Host.exe
+
 /-- **What such steps leave**: only the claim's stack, its blocks of the column and the blocks `bs` changed. -/
 abbrev Ctx.Ran (x : Ctx) (bs : List (BitVec 64 × Nat)) (st st' : MachineState) : Prop :=
   ProverAsm.Runtime.Ran x.S x.W x.m0 bs st.data.dmem st'.data.dmem

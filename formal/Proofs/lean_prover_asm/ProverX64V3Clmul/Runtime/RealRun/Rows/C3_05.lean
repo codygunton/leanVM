@@ -15,6 +15,7 @@ The variables, and how each is read from the record:
 - `k : ℕ`: the directive where the code is placed on the record's host (`placeOf`)
 - `rt : Runtime`: the model's runtime: no value; `rt.Inv` is a free predicate
 - `S : ℕ`: the stack of `RtPre`: `libStackW2` (the row has no other value)
+- `q : Prop`: any condition under which the proof is short: free
 - `σ : RtState`: the runtime's state at the stop, as `Stop.σ` chooses it (`rtPreB` prints it)
 - `sponge : Sponge`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
 - `proof : List UInt8`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
@@ -42,7 +43,8 @@ def rowC3_05 : Row :=
     premises := [
       placedPremise "Placed" (ProverX64V3Clmul.Transcript.ProverStateAddRoot.code),
       .notChecked "DuplexSpec" "a contract over all states",
-      .notChecked "ReserveSpec" "a contract over all states",
+      .notChecked "ReserveStop" "a contract over all states",
+      .notChecked "forall" "free: q, any condition; proof",
       psCallPreK s_f "pre.AddRootPre.PsCallPre" (addRootStack libStackW2) (·.reg .rdi)
         (fun h s ↦ letI : Host := h; [(TranscriptTier.rcAddr, TranscriptTier.rcSize), (s.reg .rsi, digestSize)]),
       rcAtK s_f "pre.AddRootPre.RcAt",
