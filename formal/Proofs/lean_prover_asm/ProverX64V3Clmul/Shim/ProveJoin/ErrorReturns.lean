@@ -39,8 +39,8 @@ open ProverX64V3Clmul.Shim.StartK (startWrites StartRefusedAt StartEndlessAt Sta
 
 @[expose] public section
 
-/-- **One execution `r` of a legal call of Prove from `b`** on the input `x`, with the places `kp` of `cpu::prove` and `ke` of `prove_execution`. The fields are the premises of `publication_ends_run`, in its order:
-the pinned code; the linked file; the library and its stacks; the calling convention; the call, first or later; the execution; its requests for random bytes; the replay of the specification's execution. -/
+/-- **One execution `r` of a legal call of Prove from `b`** on the input `x`, with the places `kp` of `cpu::prove` and `ke` of `prove_execution`. The fields are the premises of `publication_ends_run`, in its order, but for the calling convention, which the legal call has:
+the pinned code; the linked file; the library and its stacks; the call, first or later; the execution; its requests for random bytes; the replay of the specification's execution. -/
 structure ProveRun [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (R M : BitVec 64 → Prop) (t : Option GPowHdr) (tb : BitVec 64) (off Sw S Sc kp ke : Nat) (V : Seen) (eno : BitVec 64) : Prop where
   /-- No instruction's hints look at more than `2 ^ 30 - 8` cells. -/
   hints : ProverAsm.Model.Segments.eventsFit x.adv = true
@@ -56,7 +56,7 @@ structure ProveRun [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (R M 
   library : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + ExecOnce.frameSize) tb (tb + addrOf workerIdDtpoffLabel) off
   profile : GetenvDbgProfSpec b.rt b.rt.budget
   room : b.rt.budget + 6128 ≤ Sc ∧ Sc + SegRun.workerFrame ≤ Sw ∧ Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame
-  rule : CallRule b.m0
+  /-- The calling convention (RSP ≡ 8 mod 16, the direction flag clear) is a part of it. -/
   legal : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t
   kept : ∀ q, M q → ¬ InRegions execOnly.readOnly q
   valid : ValidInput x
@@ -208,7 +208,7 @@ theorem prove_errors {r : Nat → MachineState} {Sw S Sc kp ke : Nat} {V : Seen}
   obtain ⟨_, _, _, _, _, E⟩ := P.sections
   have hbuf : ¬ (b.cap ≠ 0 ∧ b.buf.toNat = 0) := fun ⟨h1, h2⟩ ↦ (P.legal.hyp.output.2.2.2.2 h1).1 (BitVec.eq_of_toNat_eq h2)
   have listed : ∀ {n}, ListedStop (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) b tb off (r n) → StopAt r b tb off V eno n := fun h ↦ h.elim .memory .setup
-  rcases publication_ends_run (Block := Unit) P.hints P.listed P.more P.entry P.execution P.core P.link E P.execLink P.objects P.library P.profile P.room.1 P.room.2.1 P.room.2.2 P.rule P.legal P.kept P.valid P.rate
+  rcases publication_ends_run (Block := Unit) P.hints P.listed P.more P.entry P.execution P.core P.link E P.execLink P.objects P.library P.profile P.room.1 P.room.2.1 P.room.2.2 ⟨P.legal.hyp.align, P.legal.hyp.df⟩ P.legal P.kept P.valid P.rate
     P.trace P.start P.random P.mask P.tables P.replay with h | ⟨n, h⟩
   swap
   · exact ⟨n, .inr (.inl (.random h))⟩
