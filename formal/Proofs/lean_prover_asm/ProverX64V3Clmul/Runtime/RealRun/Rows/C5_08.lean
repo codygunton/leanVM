@@ -36,7 +36,7 @@ open NativeRustcX64 ProverAsm.Runtime
 
 def rowC5_08 : Row :=
   let call : StopReq := { id := "call", sym := some proveSym, directive := some 0 }
-  { id := "C5.08", thm := "ProverFV.Draft.C5.JointReturn", work := ["C5.08"], stops := [call]
+  { id := "C5.08", thm := "ProverFV.Draft.C5.JointReturn", draft := true, work := ["C5.08"], stops := [call]
     premises :=
       [ ProverX64V3Clmul.Runtime.RealRun.placedAt "+ JointCall.shim: Placed LeanvmProverProve.code ke" "call" ProverX64V3Clmul.Prove.LeanvmProverProve.code,
         ProverX64V3Clmul.Runtime.RealRun.placedAt "+ JointCall.body: Placed CpuProveExecution.code k" "call" ProverX64V3Clmul.Prove.CpuProveExecution.code,

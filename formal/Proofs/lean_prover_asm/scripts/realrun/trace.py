@@ -116,12 +116,14 @@ class Tracee:
             s.known.add(t)
             for i, a in enumerate(s.slots):
                 if a: s.debug(t, i, a)
-        if ev == EV_CLONE:
-            n = ctypes.c_uint64(); ptrace(0x4201, t, 0, ctypes.addressof(n))
-            if n.value not in s.known: _, st2 = os.waitpid(n.value, WALL); s.arrive(n.value, st2)
-        elif ev: pass
-        elif sig == signal.SIGTRAP: s.queue.append((t, s.cause(t)))
-        else: s.stopped[t] = sig
+        try:
+            if ev == EV_CLONE:
+                n = ctypes.c_uint64(); ptrace(0x4201, t, 0, ctypes.addressof(n))
+                if n.value not in s.known: _, st2 = os.waitpid(n.value, WALL); s.arrive(n.value, st2)
+            elif ev: pass
+            elif sig == signal.SIGTRAP: s.queue.append((t, s.cause(t)))
+            else: s.stopped[t] = sig
+        except ProcessLookupError: s.stopped.pop(t, None)   # the program ends and killed the stopped thread: `waitpid` gives its end
 
     def cause(s, t):
         """The debug register that stopped the thread, or `int3`."""

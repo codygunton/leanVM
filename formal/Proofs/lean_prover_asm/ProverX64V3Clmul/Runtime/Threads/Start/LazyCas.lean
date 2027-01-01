@@ -68,9 +68,9 @@ theorem envD_ok (hnw : NoWrap dtorsAt 8) (hmap : Mapped m.dmem dtorsAt 8) :
 /-- **`lazy_init`'s install of its key** (`lock cmpxchgq %rdi, DTORS(%rip)`, directive 30), from any memory in which
 `DTORS` is data: where it held RAX it now holds RDI, ZF is set and nothing else changed; where not, memory is as it
 was, RAX holds the word, ZF is clear and the other registers are as they were. The direction flag is kept either
-way. -/
+way. It reads and writes `DTORS`' 8 bytes alone. -/
 theorem cas30 (hp : Placed LazyKeyLazyInit.code k) (hnw : NoWrap dtorsAt 8) (hmap : Mapped m.dmem dtorsAt 8) :
-    step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe ⟨m, Host.addrOf (k + 30)⟩ fun st ↦
+    step1Acc (InRange dtorsAt 8) (InRange dtorsAt 8) Host.exe ⟨m, Host.addrOf (k + 30)⟩ fun st ↦
       st.pc = Host.addrOf (k + 30 + 1) ∧ st.data.df = m.df ∧
       ((wordOf m.dmem dtorsAt 8 = (reg m .rax).toNat ∧ st.data.status.zf = true ∧
           (∀ r, reg st.data r = reg m r) ∧ SameOutside m.dmem st.data.dmem (InRange dtorsAt 8) ∧
@@ -95,9 +95,23 @@ theorem cas30 (hp : Placed LazyKeyLazyInit.code k) (hnw : NoWrap dtorsAt 8) (hma
       S.reg r = tCas.reg r → reg st.data r = reg m r := fun S st hs r hr ↦ by
     obtain ⟨v, hv⟩ : ∃ v, tCas.reg r = some v := by cases r <;> exact ⟨_, rfl⟩
     exact (hs.regs r v (hr.trans hv)).trans (hm.regs r v hv).symm
-  refine Kraken.Effects.AllAcc.mono (fun _ _ ↦ trivial) (fun _ _ ↦ trivial)
+  refine Kraken.Effects.AllAcc.mono (fun q hq ↦ ?_) (fun q hq ↦ ?_)
     ((step1Acc_of_interp hk hz (ok_lockCmpxchgFork ⟨Host.addrOf (k + 30), Host.addrOf (k + 30 + 1)⟩
       hwf.toWFRo hm casR_eq)).post ?_)
+  · obtain ⟨r, b, n, hr, i, hi, rfl⟩ := hq
+    match r, hr with
+    | 0, hr =>
+      simp at hr
+      obtain ⟨rfl, rfl⟩ := hr
+      exact ProverAsm.Runtime.LibcWitness.inRange_ofNat hi (by decide)
+    | _ + 1, hr => simp at hr
+  · obtain ⟨r, b, n, hr, -, i, hi, rfl⟩ := hq
+    match r, hr with
+    | 0, hr =>
+      simp at hr
+      obtain ⟨rfl, rfl⟩ := hr
+      exact ProverAsm.Runtime.LibcWitness.inRange_ofNat hi (by decide)
+    | _ + 1, hr => simp at hr
   rintro st ⟨⟨hs, hq⟩ | ⟨hs, hq⟩, hpc⟩
   · rw [hc, beq_iff_eq] at hq
     have hw : wordOf m.dmem dtorsAt 8 = (reg m .rax).toNat := by
