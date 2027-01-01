@@ -108,7 +108,7 @@ theorem adv_at35 (hsys : lib (Kraken.label! "syscall"))
   have hD1 : Mapped s1.data.dmem (addrOf dtorsKeyLabel) 8 := mp_tr common.dtors (by decide) fun q hq ↦
     hso1 q fun hx ↦ (dtors_apart hwa).1 _ hc0 q hx hq
   have common1 := common_trX hX hoff1 common htm hmap1 hcnt1 hD1
-  have boxW1 := box_trX hX hoff1 boxW
+  have boxW1 := box_trX hX hoff1 (tls_box hwa hc0) boxW
   have record1 := record_trX hX hoff1 record
   -- 36: the handle from the box into R15
   have hb36 := ThreadStart.box36_run hpl hpc1 (by rw [hregs1]; exact rbx) boxW1.mapped boxW1.noWrap
@@ -250,12 +250,12 @@ theorem adv_at40 (hsys : lib (Kraken.label! "syscall"))
   have hcur2 : WordAt s2.data.dmem (blockOf tb (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat :=
     wa_tr current (by decide) fun q hq ↦ hoff2 q (ko_tls (htls _ List.mem_cons_self q hq))
   have hreg1 : ∀ g, g ≠ .rax → reg s1.data g = reg s.data g := hregs1
-  rcases hend2 with ⟨hT53, -, hsv2, hdf2⟩ | ⟨hT49, -, hsv2, hrdi2, hrdx2, hrsi2, hdf2⟩
+  rcases hend2 with ⟨hT53, -, hsv2, hdf2, hnul2⟩ | ⟨hT49, -, hsv2, hrdi2, hrdx2, hrsi2, hdf2, hnul2⟩
   · exact .inr (.inr ⟨12, s2, m2, by decide, by omega, hm2M, hp2, StartAt.at53 hpl common2 hT53.pc hT53.rsp
       hT53.rbp (hsv2.1.trans ((hreg1 .rbx (by decide)).trans rbx))
       (hsv2.2.2.2.1.trans ((hreg1 .r14 (by decide)).trans r14))
       (hsv2.2.2.2.2.trans ((hreg1 .r15 (by decide)).trans r15)) (hdf2.trans (hdf1.trans df))
-      (box_tr hoff2 boxW) hooks2 hcur2 (record_tr hoff2 record) hc2 (hd2 (hd1 dtors))⟩)
+      (box_tr hoff2 boxW) hooks2 hcur2 (record_tr hoff2 record) hc2 (hd2 (hd1 dtors)) hnul2⟩)
   · exact .inr (.inr ⟨11, s2, m2, by decide, by omega, hm2M, hp2, StartAt.at49 hpl common2 hT49.pc hT49.rsp
       hT49.rbp (hsv2.1.trans ((hreg1 .rbx (by decide)).trans rbx))
       (hsv2.2.2.2.1.trans ((hreg1 .r14 (by decide)).trans r14))
@@ -263,7 +263,7 @@ theorem adv_at40 (hsys : lib (Kraken.label! "syscall"))
       (hrsi2.trans ((hreg1 .rsi (by decide)).trans rsi))
       (by rw [hrdx2, hrax]; exact copyLen_eq common.handle.pos hnl)
       (hdf2.trans (hdf1.trans df)) (box_tr hoff2 boxW) hooks2 hcur2 (record_tr hoff2 record) hc2
-      (hd2 (hd1 dtors))⟩)
+      (hd2 (hd1 dtors)) hnul2⟩)
 
 end
 
