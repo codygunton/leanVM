@@ -18,7 +18,7 @@ Rust-shaped models describe, stated on them:
 - `gkr::coarsen(ones, 1) -> Vec<Range<usize>>` (the shift folded in): the model's `coarsen` by one level.
 
 Layouts, from the pinned toolchain's `-Zprint-type-sizes` on `lean_vm_core_x86v3clmul` with the tier's flags, which
-lists each type's fields by offset, the discriminants a word (2026-12-22); the variants' indices from the jump table
+lists each type's fields by offset, the discriminants a word; the variants' indices from the jump table
 of `leaf::push_terms` (declaration order); `Option`'s `None` `0`, `Some` `1`:
 
 | value | bytes | fields |

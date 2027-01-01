@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # C12.18: why the growth of a vector failed
 
-`rawVecNullFailureSource` is the corrected text, from `finish_grow`'s contract (`fg_specAl_relabel`). It has the text of `StopCut.FgFailureSource`, whose clause on the runtime's state is empty (it asks for some state with the same blocks); here that state is the
+`rawVecNullFailureSource` follows from `finish_grow`'s contract (`fg_specAl_relabel`). It has the text of `StopCut.FgFailureSource`, whose clause on the runtime's state is empty (it asks for some state with the same blocks); here that state is the
 one after the call.
 -/
 
@@ -17,15 +17,12 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 /-- **C12.18: where `finish_grow` reports a failure, the allocator gave no block.** For each copy of `finish_grow` in the pinned program (`ρ` renames its labels): it returns, and if its result is the error, then the runtime's live blocks are as before the call and
 nothing was given away; and if the asked layout has a valid size, the error's first word, the alignment, is not `0`. `raw_vec::handle_error` takes that word in RDI and reports a failed allocation for it, and a capacity overflow only for `0`.
 
-A corrected text. Approved on 31 December 2026 by the project's coordinator, on delegation from Cody Gunton.
-
-**Reason.** The first text takes a trace of steps that has a call of the allocator with its return. The allocator is outside the program, so no trace has it (`not_observedGotReturn`), and the text holds only because its premises can not be met
+**Why it speaks of `finish_grow`'s return and of no trace.** The allocator is outside the program, so no trace of steps has a call of it with its return (`not_observedGotReturn`). A statement that takes such a trace holds only because its premises can not be met
 (`rawVecNullFailureSource_of_external`).
 
-**Weaker**: the contracts of `malloc` and `realloc` are premises. It speaks of the return of `finish_grow`, not of the state at `handle_error`: not that RSI holds the size there, nor of the call that reached it. The null result is the failure case of the allocator's contract; the call
-itself is not named. `calloc` is not covered.
+**Premises.** The entry of a growth, and the contracts of `malloc` and `realloc`.
 
-**Stronger**: it can be used: its premises are the entry of a growth. It covers the capacity overflow too. -/
+**Limits.** Nothing is said of the state at `handle_error`: not that RSI holds the size there, nor of the call that reached it. The null result is the failure case of the allocator's contract; the call itself is not named. `calloc` is not covered. -/
 def rawVecNullFailureSource : Prop :=
   ∀ [Host] (ρ : Label → Label) {k : Nat} {rt : Runtime} {S Sr size : Nat},
     NativeRustcX64.Placed (ProverX64V3Clmul.Runtime.FinishGrowCore.code.map (relabel ρ)) k → MallocSpec rt Sr → ReallocSpec rt Sr → Sr + 80 ≤ S →

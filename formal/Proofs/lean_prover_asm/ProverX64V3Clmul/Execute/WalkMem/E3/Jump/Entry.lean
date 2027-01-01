@@ -39,6 +39,8 @@ structure ReadSt (c : Ctx) (s : LS) (L : Nat) (m0 : MachineData) (oc od of : Nat
   regs : reg m .r14 = BitVec.ofNat 64 (s.r.fp + oc) ∧ reg m .rbx = BitVec.ofNat 64 (s.r.fp + od) ∧
     reg m .r8 = BitVec.ofNat 64 (s.r.fp + of)
   w112 : WordAt m.dmem (c.slot 112) 8 (s.r.fp + of)
+  /-- The table's row count is the entry's. -/
+  rowsW : ∀ n, WordAt m0.dmem (c.slot 1640) 8 n → WordAt m.dmem (c.slot 1640) 8 n
 
 /-- **The handler's entry**: from `OpPre` of `Jump { oc, od, of }`, the machine reaches the error's
 call for the first cell out of range (3597 `fp + oc`, 3615 `fp + od`, 3795 `fp + of`, `EntSt`), or
@@ -125,7 +127,8 @@ theorem jump_entry (hpl : Placed ExecuteMem.code k) {oc od of : Nat}
     rw [hcE, E1.toNat_ofNat_lt (by unfold maxCells at hcC'; omega)] at hw112
     exact hgo st' hpc' ⟨hon', hkeep, hstep, hcount, ⟨hcA, hcB, hcC'⟩,
       ⟨(hm'.regs .r14 _ h14).trans haE, (hm'.regs .rbx _ hbx1).trans hbE,
-        (hm'.regs .r8 _ h81).trans hcE⟩, hw112⟩
+        (hm'.regs .r8 _ h81).trans hcE⟩, hw112,
+      fun _ hn ↦ h.on.slot_kept hwf hm' hw1 (by simp) (o := 1640) (n := 8) (by decide) (by decide) (by decide) hn⟩
   · -- 3615: `fp + od` out of range.
     have hcB : ¬ s.r.fp + od < maxCells := by simpa using hltB.symm.trans hc.1
     have hcA : s.r.fp + oc < maxCells := by simpa using hltA.symm.trans hc.2.1

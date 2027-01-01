@@ -43,7 +43,7 @@ example (iv publicInput : Digest256) : ∃ k, Placed ProverX64V3Clmul.Whir.WhirR
   obtain ⟨ka, hka⟩ := placed_addScalar
   have hAs : AddScalarSpec (wrt 64) 144 := ProverAsm.Transcript.X64Tier.AddScalar.add_scalar_spec hka (wrt 64) 144
     (ProverAsm.Transcript.X64Tier.Duplex.duplex_spec hd) reserve_144
-  exact ⟨k, hk, hAs, hs, rfl, rfl, Nat.le_refl _, by simp only [addScalarStack, grindStack, duplexStack]; omega,
+  exact ⟨k, hk, hAs, hs.spec, rfl, rfl, Nat.le_refl _, by simp only [addScalarStack, grindStack, duplexStack]; omega,
     holds_new keccakF1600 iv publicInput⟩
 
 end ProverX64V3Clmul.Runtime.Witness.Joint

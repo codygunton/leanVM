@@ -17,7 +17,7 @@ public import Bridge.ProverX64V3Clmul.Code.Whir.WhirFoldLsb
 public import Bridge.ProverAsm.Statement.Build.X64
 
 /-!
-# Wave 3 (C7, C8, C10): the pieces that the rows share
+# C7, C8 and C10 on a record: the pieces that the rows share
 
 - the codes of the functions of the rows, and the stops at their directives: `atD`/`afterD` (W2Kit), `afterDn` (the `n`-th arrival), `atBlock` (a block of
   `recursive_prover_with_prepared_basis`), `callIdx` (the `n`-th direct call of a callee in a function);
