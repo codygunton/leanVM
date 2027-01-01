@@ -64,7 +64,7 @@ theorem win5_len (hf : StopFacts a) {n : Nat} {b : Bufs} {wins : Array Win}
   rfl
 
 /-- **From D2's end**: the words' windows redirected, `q_keccak`'s taken. -/
-theorem first_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem first_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 0) st := by
@@ -88,14 +88,14 @@ theorem first_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool
     ProverX64V3Clmul.Mle.EqEval.load_of_wordAt' (by rw [hbase]; exact v1)
   have h50 : (Sym.bin .shl .W64 (.lit 50) (.var 93)).eval (c1552.envAt cd g st.data) = BitVec.ofNat 64
       (50 * stepsOf a) := fifty_eval h93 hl58
-  refine AtT.walk hp hA first_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA first_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   unfold chkA at hc
   simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hc
   obtain ⟨ho, hc⟩ := hc
   rcases hlf with ⟨i, hs, hi, -, hr⟩ | ⟨t, hs, ht, hok⟩ | ⟨t, l, hs, -⟩
   · have hpc := hl.2.2
     rw [hs] at hpc
-    refine (panic_leaf (a := a) hp hA rfl hl.1 hr hi hpc fun hf ↦ ?_).mono fun _ hx ↦ .inr (.inr hx)
+    refine (panic_leafB (a := a) hp hA rfl hl.1 hr hi hpc fun hf ↦ ?_).mono fun _ hx ↦ .inr (.inr hx)
     rcases hc with ⟨-, hcl⟩ | ⟨-, ⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩ | ⟨⟨hs1, -⟩, -⟩⟩
     · -- the window holds the states
       have hx : CmpOp.apply .ult .W64 ((Sym.load rWin 88 8).eval (c1552.envAt cd g st.data))
@@ -224,7 +224,7 @@ theorem first_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool
     all_goals rw [hs1] at hs; rcases hs with hs | hs <;> cases hs
 
 /-- **Spare slot `k`.** -/
-theorem slot_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem slot_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hk : k < 49)
     (hA : AtT cd m0 (c1781 k) (PW cold rt S σ0 T pool wp cell sc a cd tb m0 (XL a k) k) g st) :
@@ -249,14 +249,14 @@ theorem slot_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool 
     omega
   have hcw : col3 k < nCols := by unfold col3 nCols; split <;> omega
   have hw := List.all_eq_true.1 loop_ok k (List.mem_range.2 hk)
-  refine AtT.walk hp hA hw hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
+  refine AtT.walkB hp hA hw hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   unfold chkL at hc
   simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
   obtain ⟨ho, hc⟩ := hc
   rcases hlf with ⟨i, hs, hi, -, hr⟩ | ⟨t, hs, ht, hok⟩ | ⟨t, l, hs, -⟩
   · have hpc := hl.2.2
     rw [hs] at hpc
-    refine (panic_leaf (a := a) hp hA rfl hl.1 hr hi hpc fun hf ↦ ?_).mono fun _ hx ↦ .inr (.inr hx)
+    refine (panic_leafB (a := a) hp hA rfl hl.1 hr hi hpc fun hf ↦ ?_).mono fun _ hx ↦ .inr (.inr hx)
     rcases hc with ⟨⟨-, hle0⟩, hk14⟩ | ⟨-, ⟨⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩, -⟩ | ⟨⟨hs1, -⟩, -⟩⟩
     · -- there are `14` spare slots
       have hv := (@leCond_eval _ ((c1781 k).envAt cd g st.data) lf rest1 _ hl.2.1 hle0).2 rfl
@@ -365,7 +365,7 @@ states; `X` says more. -/
 /-- No more said. -/
 abbrev noX : RtState → BufAddrs → Bufs → MachineData → Prop := fun _ _ _ _ ↦ True
 
-theorem loop_run (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem loop_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) :
     ∀ n k st, 49 - k < n → AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 k st → Eventually (step1 Host.exe)
         (fun st ↦
@@ -383,7 +383,7 @@ theorem loop_run (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool w
     · exact .done _ (.inr hx)
 
 /-- **S3's windows, run**: from D2's end to 1790, or a stop. -/
-theorem wins_run (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem wins_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtT cd m0 c1790

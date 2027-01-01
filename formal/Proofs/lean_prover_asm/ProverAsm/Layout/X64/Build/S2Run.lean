@@ -237,7 +237,7 @@ theorem XEnd.pe (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuild
 
 /-- **`split_stack` from its allocations' end (`c829`) to `c1038`** (the pad tail's dispatch), or a stop, with the
 scan's leg `hleg` and the windows' allocation `hwl`, from a run `hall` to `c829`. -/
-theorem s2_runL (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem s2_runL (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S) (hfree : FreeSpec rt Sr) (hres : ReserveS Stp rt Sr)
     (hsort : SortS Stp rt Ss) (hleg : ALeg Stp cold rt S σs T pool wp cell tb sc m0 a k)
     (hwl : WLeg Stp cold rt S σs T pool wp cell tb sc m0 a k)
@@ -285,7 +285,7 @@ theorem s2_runL (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
       · exact .done _ (.inr h1)
 
 /-- **`split_stack` from `c339` to `c1038`** (the pad tail's dispatch), or a stop. -/
-theorem s2_run [StopOk Stp a] (hp : Placed code k)
+theorem s2_run [StopOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S)
     (hmal : MallocSpec rt Sr) (hal : RustAllocSpec rt Sr) (hfree : FreeSpec rt Sr) (hres : ReserveS Stp rt Sr)
@@ -310,7 +310,7 @@ theorem s2_run [StopOk Stp a] (hp : Placed code k)
 
 /-- **The build from its start (118) to `c1038`, or to `g_powers`' publication (230)**, or a stop, for a pool that is
 ready or not set up. The publication is reached only with two threads or more and more than `4096` words. -/
-theorem open_1038 [StopOk Stp a] (hp : Placed code k)
+theorem open_1038 [StopOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S)
     (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hal : RustAllocSpec rt
@@ -329,7 +329,7 @@ theorem open_1038 [StopOk Stp a] (hp : Placed code k)
 
 /-- **The build from its start (directive 118) to `c1038`**, or a stop: `g_powers`' dispatch, for each thread count,
 and `split_stack`. -/
-theorem build_1038 [StopOk Stp a] {kt : Nat} (hp : Placed code k)
+theorem build_1038 [StopOk Stp a] {kt : Nat} (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (h : BuildPreAt .none rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S)
     (hmal : MallocSpec rt Sr)

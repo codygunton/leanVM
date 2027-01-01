@@ -49,7 +49,7 @@ theorem X919.cap {σ : RtState} {d : MachineData} (hx : X919 σs m0 a g σ d) (h
   exact ⟨hle, hpb.2.2.1, hpb.2.1⟩
 
 /-- **The loop's head** at pair `t`: `BuildPre`'s `CarveOk` passes its three checks. -/
-theorem cL2_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cL2_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t : Nat}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cL2 (XL2 σs m0 a t) g st) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cW (XW σs m0 a t) g st2)
@@ -200,7 +200,7 @@ theorem cL2_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
       exact hW.keep hwin
 
 /-- **The column's window set** (`cW`), pair `t`: to the next pair, or past the last to `c1038`. -/
-theorem cW_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cW_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr) {t : Nat} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cW (XW σs m0 a t) g st) :
@@ -384,7 +384,7 @@ theorem cW_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
       fun _ h => .inr h
 
 /-- **The placement loop** from pair `t`: to `c1038`. -/
-theorem place_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem place_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr) : ∀ n t, t + n = (placedOrder a.layout.placements).length → ∀ {g : Nat → BitVec 64} {st
         : MachineState},
@@ -403,7 +403,7 @@ theorem place_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
       h2.elim (fun ⟨_, h2⟩ => ih (t + 1) (by omega) h2) fun h => .done _ h
 
 /-- **The windows' last turn** to `c1038`. -/
-theorem cWinV12_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cWinV12_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr) (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g
@@ -454,7 +454,7 @@ theorem cWinV12_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T poo
       cases hrb
 
 /-- **From the join to `c1038`**, with the windows' allocation `hleg`, or a stop. -/
-theorem wins_endL (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem wins_endL (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S)
     (hleg : WLeg Stp cold rt S σs T pool wp cell tb sc m0 a k) (hfree : FreeSpec rt Sr)
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st) :
@@ -466,7 +466,7 @@ theorem wins_endL (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     fun h => .done _ (.inr h)
 
 /-- **From the join to `c1038`**, or a stop (the windows' allocation failed). -/
-theorem wins_end [StopOk Stp a] (hp : Placed code k)
+theorem wins_end [StopOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S)
     (hal : RustAllocSpec rt Sr) (hfree : FreeSpec rt Sr) (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b
