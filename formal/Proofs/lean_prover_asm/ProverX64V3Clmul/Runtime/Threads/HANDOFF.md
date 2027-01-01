@@ -1032,6 +1032,14 @@ the count and `CURRENT` at `n₀`, which come from `WPos` before `n₀`. It is w
   the new clause; from the start's end: `SPos` again at `F := ¬ frame` from `StartEnd.ready` (its steps write the
   frame only).
 
+Done of it (`aa0f2c78ee`): `quiet_in`, `quiet_join`, `quiet_exit` (`Foot.lean`: the step keeps every byte off its
+writes, whatever the buffer holds; the walked segments' is `stepAt_run` with `WA`'s `F`), `ppos_back_cnt` (at 66/195
+the count is the base), `park_start` also gives the count at the parking, `park_back_words` (back from a parking: the
+count as at the parking, `CURRENT` the `Thread` plus 16). Merged fork main `7790d8aef2` (land42) at `3cbce3fbd7`.
+The open question of the design is where the count's address lives: `OffFrom`/`WPos` know `cura` (the `CURRENT`
+word's address) but not the `Thread` `L.record i`; either a parameter (ripples through `WPos`, `JPos`, `OffFrom`) or
+`XAt` phrased as "the count at the `CURRENT` word's value minus 16".
+
 **Left, in Main's order:**
 1. `hpk` by the design above (the words at each parking), then `hOff`/`hPk`/`hpos` assembled per move into
    `pool_feet` (the joint induction's driver: `hpos` at `M = 0` is `wpos_zero`).
