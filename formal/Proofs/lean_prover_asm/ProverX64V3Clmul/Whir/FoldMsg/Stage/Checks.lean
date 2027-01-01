@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Whir.FoldMsg.Stage.Walks
 public import ProverX64V3Clmul.Whir.Slots.Kit
+public import ProverX64V3Clmul.Whir.Slots.Vals
 public import ProverX64V3Clmul.KeccakGkr.RowsSums.Stage
 import all ProverX64V3Clmul.Whir.FoldMsg.Stage.Walks
 
@@ -56,11 +57,10 @@ def gM : List (Nat × Sym) := [(56, add (.var 56) (.lit 48)), (57, add (.var 57)
 def dirtyO (n : Nat) : List (Nat × Nat × Nat) := [(0, 0, 824), (7, 0, n)]
 
 /-- The last pairs, the smaller of two counts. -/
-def minT (h : Bool) : Sym := less (.bin .and .W32 (.bin .shr .W32 (.un .trunc .W32 lenS) (.lit 1)) (.lit 7)) (low7 h)
+def minT (h : Bool) : Sym := mns (.bin .and .W32 (.bin .shr .W32 (.un .trunc .W32 lenS) (.lit 1)) (.lit 7)) (low7 h)
 /-- The blocks end at the block after the one at the ghost `55`. -/
 def lastO : SBool := .not (.cmp .eq .W64 (.var 59) (add (.lit 192) (.var 55)))
 def lastM : SBool := .not (.cmp .eq .W64 (.var 65) (add (.lit 24) (.var 58)))
-def zero (a : Sym) : SBool := .cmp .eq .W64 (.bin .and .W64 a a) (.lit 0)
 
 end
 
@@ -70,7 +70,7 @@ theorem rV (h : Bool) : run code jt cuts (cV h).i (cV h).S = some [⟨[], SV h, 
 theorem rP (h : Bool) : run code jt cuts (cP h).i (cP h).S = some [⟨[], SP h, .at (cO h).i⟩] := by cases h <;> [exact wP0; exact wP1]
 theorem rO (h : Bool) : run code jt cuts (cO h).i (cO h).S = some [⟨[(lastO, true)], SO h, .at (cV h).i⟩, ⟨[(lastO, false)], SO h, .at (cT h).i⟩] := by
   cases h <;> [exact wO0; exact wO1]
-theorem rT (h : Bool) : run code jt cuts (cT h).i (cT h).S = some [⟨[(zero (minT h), true)], ST0 h, .at (cNX h).i⟩, ⟨[(zero (minT h), false)], ST1 h, .at (cS h).i⟩] := by
+theorem rT (h : Bool) : run code jt cuts (cT h).i (cT h).S = some [⟨[(isZero (minT h), true)], ST0 h, .at (cNX h).i⟩, ⟨[(isZero (minT h), false)], ST1 h, .at (cS h).i⟩] := by
   cases h <;> [exact wT0; exact wT1]
 theorem rS (h : Bool) : run code jt cuts (cS h).i (cS h).S = some [⟨[], SS h, .at (cM h).i⟩] := by cases h <;> [exact wS0; exact wS1]
 theorem rM (h : Bool) : run code jt cuts (cM h).i (cM h).S = some [⟨[(lastM, true)], SM h, .at (cS h).i⟩, ⟨[(lastM, false)], SM h, .at (cNX h).i⟩] := by
@@ -118,6 +118,13 @@ theorem outP : ∀ h, ∀ e < 8, ∀ l < 3, acEq 3 (sv (gP h) (200 + 3 * e + l))
 theorem netS : ∀ h, ∀ l < 3, acEq 3 (sv (gS h) (150 + 2 * l)) (net l cl rL (dL 0)) = true ∧
     acEq 3 (sv (gS h) (150 + 2 * l + 1)) (net l ch rL (dL 0)) = true := by decide +kernel
 
+/-- The pair's code has no product the other way round. -/
+theorem turn_id : ∀ h, ∀ j, 150 ≤ j → j < 156 → turn (sv (gS h) j) = sv (gS h) j := by
+  have : ∀ h, ∀ i < 6, turn (sv (gS h) (150 + i)) = sv (gS h) (150 + i) := by decide +kernel
+  intro h j h1 h2
+  obtain ⟨i, rfl⟩ := Nat.exists_eq_add_of_le h1
+  exact this h i (by omega)
+
 /-- **The first inputs' limbs.** -/
 theorem loadV : ∀ h, ∀ e < 8, ∀ l < 3, sv (gV h) (100 + 3 * (2 * e) + l) = .load 6 (48 * e + 8 * l) 8 := by decide +kernel
 theorem loadS : ∀ h, ∀ l < 3, sv (gS h) (100 + l) = .load 6 (8 * l) 8 := by decide +kernel
@@ -133,6 +140,8 @@ theorem storeO : ∀ h, stored (SO h) 7 192 (fun j ↦ oS (j / 3) (j % 3)) = tru
 theorem storeM : ∀ h, ∀ i < 24, (match findWrite 7 i (SM h).mem with | some (v, t) => acEq 4 v (outM h (i / 8)) && t == i % 8 | none => false) = true := by
   decide +kernel
 
+/-- The edges give no ghost below `55`; those into a block's or a pair's code none below `100`. -/
+theorem low55 : ∀ h, ((first h).all (fun p ↦ decide (55 ≤ p.1)) && gO.all (fun p ↦ decide (55 ≤ p.1)) && (gT h).all (fun p ↦ decide (55 ≤ p.1)) && gM.all (fun p ↦ decide (55 ≤ p.1))) = true := by decide +kernel
 theorem lowG : (∀ h, (gV h).all (fun p ↦ decide (100 ≤ p.1)) = true) ∧ (∀ h, (gP h).all (fun p ↦ decide (200 ≤ p.1)) = true) ∧ ∀ h, (gS h).all (fun p ↦ decide (100 ≤ p.1)) = true := by
   decide +kernel
 

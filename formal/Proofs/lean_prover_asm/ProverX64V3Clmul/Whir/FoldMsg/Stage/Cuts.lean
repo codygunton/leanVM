@@ -70,8 +70,7 @@ def lenS : Sym := .bin .sub .W64 (.var 34) (.var 33)
 /-- The blocks of eight pairs of the inputs, and of an output of `k` elements. -/
 def halfS : Sym := .bin .shr .W64 lenS (.lit 4)
 def blocksS (h : Bool) : Sym := .bin .shr .W64 (.var (if h then 9 else 2)) (.lit 3)
-def less (a b : Sym) : Sym := .ite (.cmp .ult .W64 a b) a b
-def minS (h : Bool) : Sym := if h then .ite (.not (.cmp .ult .W64 halfS (blocksS true))) (blocksS true) halfS else less halfS (blocksS false)
+def minS (h : Bool) : Sym := if h then .ite (.not (.cmp .ult .W64 halfS (blocksS true))) (blocksS true) halfS else .ite (.cmp .ult .W64 halfS (blocksS false)) halfS (blocksS false)
 /-- The last pairs, and the same by the length of the inputs. -/
 def low7 (h : Bool) : Sym := .bin .and .W32 (.un .trunc .W32 (if h then .var 9 else .var 2)) (.lit 7)
 def pairR : List (Reg64 × Sym) := [(.r12, .bin .and .W32 (.bin .shr .W32 (.un .trunc .W32 lenS) (.lit 1)) (.lit 7))]
