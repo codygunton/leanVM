@@ -32,7 +32,7 @@ public section
 theorem next_safe [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {shapes : List (Nat × Nat)} {groups : List (List LeafBlock)} {it : TasksIt} {m : MachineData}
     (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 112 ≤ S) (hg : ¬ Bad shapes groups) (hpre : TasksNextPre rt S σ shapes groups it m)
     (hm : Mapped m.dmem it.sp (16 * shapes.length) ∧ Mapped m.dmem it.gp (24 * groups.length)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ (∃ σ', σ'.live = σ.live ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ (∃ σ', σ'.live = σ.live ∧ (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) ∧
       RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) 32 p ∨ InRange (reg m .rsi) 152 p) m st.data) ∧ st.data.df = false ∧ HoleKept m st.data ∧ Gives shapes groups it st.data.dmem (reg m .rdi) (reg m .rsi))
       ⟨m, Kraken.label! tasksNextLabel⟩ := by
   let H : BitVec 64 → Prop := fun p ↦ InHole p ∧ (m.dmem.get? p).isNone
@@ -52,7 +52,9 @@ theorem next_safe [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {shap
     swap
     · exact absurd hs.2 hg
     obtain ⟨σ', e, e3, hn'⟩ := RtPostRel.of_fence hn e3
-    exact ⟨e1, e2, ⟨σ', (congrArg RtState.live e).symm, e3⟩, e4, fun p hq hu ↦ hn' p ⟨hq, hu⟩, e5⟩
+    refine ⟨e1, e2, ⟨σ', (congrArg RtState.live e).symm, fun q hq ↦ ?_, e3⟩, e4, fun p hq hu ↦ hn' p ⟨hq, hu⟩, e5⟩
+    have h1 : (σ.guard H).own q := by rw [e]; exact .inl hq
+    exact h1.imp_right (hn q)
 
 #guard_axioms next_safe
 
