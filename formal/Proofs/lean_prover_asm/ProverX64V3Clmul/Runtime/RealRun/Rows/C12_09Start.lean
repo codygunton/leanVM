@@ -128,7 +128,11 @@ def readyB [Kraken.Labels] (s0 s : Stop) : List (String × Bool) :=
     ("entry", wordAtB s (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8 tp.toNat),
     ("Once", wordAtB s (onceAddr wp num) 4 0),
     ("count", mappedAtB s tp 8 && 2 ≤ wordVal s tp 8 && wordVal s tp 8 - 2 + 1 ≤ wordVal s0 tp 8),
-    ("DTORS", mappedAtB s (addrOf dtorsKeyLabel) 8 && wordVal s (addrOf dtorsKeyLabel) 8 != 0)]
+    ("DTORS", mappedAtB s (addrOf dtorsKeyLabel) 8 && wordVal s (addrOf dtorsKeyLabel) 8 != 0),
+    ("rbx", s.reg .rbx == (Kraken.label! "syscall").toBitVec),
+    ("rbp", s.reg .rbp == (Kraken.label! "__errno_location").toBitVec), ("df", dfB s),
+    ("w16", wordAtB s (s0.reg .rsp - 376#64 + 16#64) 8 (tb + addrOf currentDtpoffLabel).toNat),
+    ("w56", wordAtB s (s0.reg .rsp - 376#64 + 56#64) 8 (3 * num))]
 
 end
 
@@ -202,7 +206,7 @@ def rowC12_09Start : Row where
   premises := [
       .notChecked "ThreadsAt.forall" "a statement on the model: the threads of every state that the run reaches",
       .notChecked "ThreadsAt.forall#2" "free: L (the layout's stacks)",
-      .notChecked "ErrnoCalls" "a statement on the model: the library's calls of __errno_location over all states",
+      .notChecked "LibModel" "a statement on the model: the library's contracts over all states, at the layout's errno offset",
       .notChecked "OwnApart" "a statement on the model: the library's bytes in every state",
       .notChecked "s" "a statement on the model: the run's first state",
       .notChecked "Fair.threads" "a statement on the model: the scheduler over the run",

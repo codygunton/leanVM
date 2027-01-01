@@ -1,0 +1,51 @@
+module
+
+public import Elf.X64.Sym.WalkAcc
+public import Bridge.ProverX64V3Clmul.Code.Runtime.ThreadStart
+public import Bridge.ProverX64V3Clmul.Code.Runtime.LazyKeyLazyInit
+public import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure1Shim
+public import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure1Closure0
+public import Bridge.ProverX64V3Clmul.Code.Runtime.Register
+public import Bridge.ProverX64V3Clmul.Code.Runtime.SpawnHooksDrop
+public import Bridge.ProverX64V3Clmul.Code.Runtime.DropBoxFnOnceSlice
+public import Bridge.ProverX64V3Clmul.Code.Std.GetOrInitClosure0
+public import Bridge.ProverX64V3Clmul.Code.Isa.OnceCall
+public import Bridge.ProverX64V3Clmul.Code.Runtime.ThreadCellInitClosure
+
+/-!
+# The places of a worker's start (threads, a thread's start)
+
+Where a worker stands during its start, before the first generation load: in one of the start's functions
+(`startCodes`, `CodePc`), in the pool loop's head (`HeadPath`), or at a place of the C library. `StartSafeAt`'s
+running case states it (`StartPlace`, `Start/Statement.lean`); the frame walks carry it at each step (`FAcc`,
+`Start/Frame.lean`).
+-/
+
+namespace ProverAsm.Threads.Start
+
+open NativeRustcX64
+
+@[expose] public section
+
+/-- **The functions of a worker's start**, each whole: `thread_start`, `LazyKey::lazy_init`, the shim that calls the
+worker's closure, the spawn hooks, `register`, `SpawnHooks::drop`, `drop_glue<[Box<dyn FnOnce() + Send>]>`,
+`OnceLock<Thread>::initialize`, futex `Once::call` and its `call_once_force` closure. -/
+def startCodes : List (List Directive) :=
+  [ProverX64V3Clmul.Runtime.ThreadStart.code, ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code,
+    ProverX64V3Clmul.Pool.Closure0Closure1Shim.code, ProverX64V3Clmul.Pool.Closure0Closure1Closure0.code,
+    ProverX64V3Clmul.Runtime.Register.code, ProverX64V3Clmul.Runtime.SpawnHooksDrop.code,
+    ProverX64V3Clmul.Runtime.DropBoxFnOnceSlice.code, ProverX64V3Clmul.Std.GetOrInitClosure0.code,
+    ProverX64V3Clmul.Isa.OnceCall.code, ProverX64V3Clmul.Runtime.ThreadCellInitClosure.code]
+
+/-- **The pool loop's directives on a worker's start**: the loop head before the first generation load (`j < 51`)
+and its cold paths (`240 ≤ j ≤ 282`: `CURRENT`'s initialisation, `OnceLock::initialize`'s call, the bounds check).
+None of the loop's other places (55, 66, 195 among them). -/
+def HeadPath (j : Nat) : Prop := j < 51 ∨ (240 ≤ j ∧ j ≤ 282)
+
+/-- **A directive of one of the start's functions** (`startCodes`), placed. -/
+abbrev CodePc [Host] (pc : Int64) : Prop :=
+  ∃ c ∈ startCodes, ∃ k j, Placed c k ∧ j < c.length ∧ pc = Host.addrOf (k + j)
+
+end
+
+end ProverAsm.Threads.Start

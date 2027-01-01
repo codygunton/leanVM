@@ -505,6 +505,31 @@ theorem front_open (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp 
   front_openC (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩) List.mem_cons_self hp h hSr hmal htls
     hplt
 
+omit [StopOk Stp a] in
+/-- **From the build's start (118) to `split_stack`'s start (339)**, for a pool that is ready: every thread count and
+every length, or a stop, with `g_powers`' failed allocation named (`front_openC`). `g_powers`' dispatch (D1) has no
+stop: its claims' contract (`DrainSpecMachine`) answers, with the pool's `drain` or on the build's own thread. -/
+theorem front_runC {G : Stage} [StopOkC G Stp a]
+    (hG : LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit ∈ G.libs) (hp : Placed code k)
+    (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+    (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
+    (htls : TlsGetAddrSpec rt Sr tb)
+    (hplt : PltJmp "__tls_get_addr") {Sd : Nat} (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd)
+        (hSd : Sd + drainFrame + 8 ≤ S)
+    (hbud : rt.budget ≤ Sd + drainFrame) :
+    Eventually (step1 Host.exe) (fun e ↦ (∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F
+      (PF rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
+          Stp e) ⟨m0, Host.addrOf (k + 118)⟩ := by
+  have hS8 : 8 ≤ S := by omega
+  refine (front_openC (Stp := Stp) (cold := none) hG hp h hSr hmal htls hplt).bind fun s hs ↦ ?_
+  rcases hs with (hs | ⟨hT, g, -, hA⟩) | hs
+  · exact .done _ (.inl hs)
+  · have e : (⟨s.data, Host.addrOf (k + 230)⟩ : MachineState) = s :=
+      by rw [show Host.addrOf (k + 230) = s.pc from hA.pc.symm]
+    exact e ▸ (pub_open hp (.inl rfl) h hS8 hT hA).bind fun o ⟨σ', hr, ho, t, R⟩ ↦
+      (d1_run hp hpT h hd h40 hSd hbud hT ho).mono fun e ⟨σ1, lines1, D⟩ ↦ .inl ⟨g, done_front h hS8 hT hr R D hA⟩
+  · exact .done _ (.inr hs)
+
 /-- **From the build's start (118) to `split_stack`'s start (339)**, for a pool that is ready: every thread count and
 every length, or a stop; at 339 the `Layout`'s bytes at `2432(%rsp)` as at the start (`c339F`). -/
 theorem front_runF (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
@@ -515,16 +540,13 @@ theorem front_runF (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Clos
     (hbud : rt.budget ≤ Sd + drainFrame) :
     Eventually (step1 Host.exe) (fun e ↦ (∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F
       (PF rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
-          Stp e) ⟨m0, Host.addrOf (k + 118)⟩ := by
-  have hS8 : 8 ≤ S := by omega
-  refine (front_open (Stp := Stp) (cold := none) hp h hSr hmal htls hplt).bind fun s hs ↦ ?_
-  rcases hs with (hs | ⟨hT, g, -, hA⟩) | hs
-  · exact .done _ (.inl hs)
-  · have e : (⟨s.data, Host.addrOf (k + 230)⟩ : MachineState) = s :=
-      by rw [show Host.addrOf (k + 230) = s.pc from hA.pc.symm]
-    exact e ▸ (pub_open hp (.inl rfl) h hS8 hT hA).bind fun o ⟨σ', hr, ho, t, R⟩ ↦
-      (d1_run hp hpT h hd h40 hSd hbud hT ho).mono fun e ⟨σ1, lines1, D⟩ ↦ .inl ⟨g, done_front h hS8 hT hr R D hA⟩
-  · exact .done _ (.inr hs)
+          Stp e) ⟨m0, Host.addrOf (k + 118)⟩ :=
+  haveI : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩ Stp a :=
+    StopOkC.of_stopOk (fun s hs _ he ↦ by
+      obtain rfl := List.mem_singleton.1 hs
+      exact he) fun _ hd ↦ absurd hd List.not_mem_nil
+  front_runC (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩) List.mem_cons_self hp hpT h hSr hmal
+    htls hplt hd h40 hSd hbud
 
 /-- **From the build's start (118) to `split_stack`'s start (339)**, for a pool that is ready: every thread count and
 every length, or a stop. -/
@@ -547,6 +569,7 @@ end
 #guard_axioms ProverAsm.Layout.X64.Build.front_openC
 #guard_axioms ProverAsm.Layout.X64.Build.front_runF
 #guard_axioms ProverAsm.Layout.X64.Build.front_open
+#guard_axioms ProverAsm.Layout.X64.Build.front_runC
 #guard_axioms ProverAsm.Layout.X64.Build.front_run
 
 end ProverAsm.Layout.X64.Build
