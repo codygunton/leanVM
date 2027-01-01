@@ -73,8 +73,7 @@ def ExtendPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : Args
     LiveSwap σ σ' (a.h.block 24) (h'.block 24) ∧ Moved S σ σ' m m' (a.h.block 24) (h'.block 24) ∧ m'.df = false
 
 /-- **The function's calls that may be refused**: the growth of the vector for the table, for the first element, and for a factor. -/
-def extendStage [Host] (k : Nat) : Stage :=
-  { allocStage k [] with subs := [Std.AllocGlobal2.entryLabel, Field.Gf264x3F192GrowOne3.entryLabel].map growSub }
+def extendStage [Host] (k : Nat) : Stage := allocEnds Whir.BasisExtendTable.code k [Std.AllocGlobal2.entryLabel, Field.Gf264x3F192GrowOne3.entryLabel]
 
 /-- **The contract of `extend_table`**, its code at `k`. -/
 def ExtendSpec [Host] (k : Nat) (rt : Runtime) (S : Nat) : Prop :=
