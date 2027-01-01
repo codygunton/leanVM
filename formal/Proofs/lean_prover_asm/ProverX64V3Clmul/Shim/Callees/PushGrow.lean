@@ -27,14 +27,14 @@ def krowPushMutSym : Label :=
   "_RNvMsG_NtCsgFX3jaOk65H_5alloc3vecINtB5_3VecIBw_NtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace4KrowEE8push_mutBP_"
 
 /-- `push_mut`'s precondition, for elements of `size` bytes, with the runtime at `σ` and `S` bytes
-of stack: the direction flag clear; RDI a `Vec` with capacity and pointer `h` and length `len`, its
+of stack: the calling rule; RDI a `Vec` with capacity and pointer `h` and length `len`, its
 block live and below `2^63` bytes; RSI the element's bytes `e`; the `Vec`, the element, the stack
 and the block pairwise apart; the `Vec` and the element none of the runtime's memory nor of its GOT
 slots. -/
 def PushPre [Kraken.Labels] (size : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr)
     (len : Nat) (e : List UInt8) (m : MachineData) : Prop :=
   let a := reg m .rdi; let x := reg m .rsi
-  m.df = false ∧ RtPre rt S σ m ∧ VecHdrAt m.dmem a h len ∧ size * h.cap.toNat < 2 ^ 63 ∧
+  CallRule m ∧ RtPre rt S σ m ∧ VecHdrAt m.dmem a h len ∧ size * h.cap.toNat < 2 ^ 63 ∧
     BlocksLive σ m.dmem (h.block size) ∧ e.length = size ∧ BytesAt m.dmem x e ∧
     Disjoint ((a, 24) :: (x, size) :: stackRegion m S :: h.block size) ∧
     NotOwned σ [(a, 24), (x, size)] ∧ GotApart a 24 ∧ GotApart x size

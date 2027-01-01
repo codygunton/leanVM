@@ -302,7 +302,7 @@ theorem offs_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hstk : StackTo Stp rt Sc) 
           rw [hrdi, hrsi]
           exact hap0
       refine ⟨⟨hrt, fun i hi ↦ ((hc.rgs _ (.head _)).2.2 _ (inRange_base hi)).1, ⟨?_, fun i hi ↦ ?_⟩, ?_, ?_, ?_,
-        ?_, ?_, ?_, H.df⟩, by rw [hlen]; decide⟩
+        ?_, ?_, ?_, .of (by rw [hsp]; exact e.ok.al) H.df⟩, by rw [hlen]; decide⟩
       · rw [hlen, hrsi]
         exact a1
       · rw [hrsi]

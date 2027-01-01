@@ -159,7 +159,7 @@ def ProveExecutionPre [Kraken.Labels] {Trace Block : Type} (PR : ProgramRepr)
     (m : MachineData) : Prop :=
   let res := reg m .rdi; let pa := reg m .rsi; let ea := reg m .rdx; let v := reg m .rcx
   let pi := reg m .r8
-  RtPre rt S σ m ∧ m.df = false ∧ PR.programAt m.dmem pa program bl ∧
+  RtPre rt S σ m ∧ CallRule m ∧ PR.programAt m.dmem pa program bl ∧
     XR.execAt m.dmem ea e ebl ∧ XR.vecAt m.dmem v ks kbl ∧
     (∀ b ∈ bl ++ ebl ++ kbl, b ∈ σ.live) ∧
     (∀ b ∈ bl ++ ebl ++ kbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧

@@ -1,12 +1,14 @@
 module
 
 public import ProverX64V3Clmul.Shim.OkPath
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
 import all ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 public meta import ProverX64V3Clmul.Shim.Heap
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `leanvm_prover_prove`: the proof's bytes copied
@@ -154,9 +156,15 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     have hc0 : c.cap ≠ 0 := by omega
     obtain ⟨-, -, -, -, hb⟩ := he.output
     exact hk1.getRt (he.notOwn (c.buf, c.cap) (by simp [Ctx.objs]) i (by omega)) ((hb hc0).2.2.1 i (by omega))
-  have hpre : MemcpyPre s1.data ∧ StackOk s1.data c.S ∧ s1.data.df = false := by
+  have hpre : MemcpyPre s1.data ∧ StackOk s1.data c.S ∧ DataRule c.rt (CopyMem c.S s1.data) s1.data := by
     have hstk := (rtpre_of he hn1 hk1 hrsp1).1
-    refine ⟨?_, hstk, hdf1⟩
+    refine ⟨?_, hstk, .of_rt (by call_rule hdf1) (rtpre_of he hn1 hk1 hrsp1) fun q hq ho ↦ ?_⟩
+    rotate_left
+    · rw [hrdi, hrdx] at hq
+      have hi : (q - c.buf).toNat < c.cap := by unfold InRange at hq; omega
+      have := (steady_buf' he hi).calm.1
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+      exact this (hn1.2.2.2 _ ho)
     rw [MemcpyPre, hrdi, hrsi, hrdx]
     refine ⟨StackOk.zero hstk, hbufMap, fun i hi ↦ ?_, by unfold NoWrap at hnwB ⊢; omega, ?_, ?_, ?_⟩
     · have hpos : 0 < bs.length := by omega

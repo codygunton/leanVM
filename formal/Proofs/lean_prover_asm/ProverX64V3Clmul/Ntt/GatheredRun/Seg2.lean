@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.GrowStates
 public import ProverX64V3Clmul.Ntt.GatheredRun.Seg0
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -49,10 +50,10 @@ theorem reg_small {n : Nat} (hn : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n :=
 /-- **From the call of `do_reserve_and_handle` to `posix_memalign`**, or to `handle_error` if the lines do not fit. -/
 theorem reserve_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hN : 640 ≤ D.S)
-    (hg : y.need ≤ 2 ^ 61) (h0 : StackOk m0 D.S) {line : BitVec 64 × Nat} {len : Nat} {st : MachineState}
+    (hg : y.need ≤ 2 ^ 61) (h0 : StackOk m0 D.S) (h16 : (rspOf m0).toNat % 16 = 8) {line : BitVec 64 × Nat} {len : Nat} {st : MachineState}
     (A : AtReserve k y m0 (cellOf D c) line len st)
     (hR : ReservePcsSeg.Room (resOf k m0 (cellOf D c) line (reg st.data)) st.data.dmem) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => X64.Reserve.AtHandleError s ∨ ∃ nc, Nums y line len (reg st.data) nc ∧ 4 ≤ nc.toNat ∧
         ((line.2 = 0 ∧ ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg st.data)) ka kf 98 nc
             (reg st.data .r12) st.data.dmem s) ∨
@@ -86,7 +87,7 @@ theorem reserve_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGloba
     (hka.label reserve_at)) hS (by rw [e1, e2]; omega) (by
       show (BitVec.ofNat 64 line.2).toNat < 2 ^ 63
       rw [e3]
-      omega) hR (acc_of (γ := γ) h0 hN)
+      omega) hR (acc_of (γ := γ) h0 hN h16)
   refine Eventually.monoR hrun fun s h => ?_
   rcases h with h | ⟨nc, h1, _, h3, h4, h5⟩
   · exact .inl h
@@ -166,7 +167,8 @@ theorem asked_call (h : Site D y) (hG : GrowOk D y) {A : Prop} (hA : ¬ A)
       rw [ProverAsm.Runtime.add_ofNat_add]
       exact base_call h hco hS.stk h0 hroom hc hp hr hG2 (by omega) (by omega) (by omega)
   have hrdx : (reg s.data .rdx).toNat = 64 * nc.toNat := hM.rdx
-  refine hc.posix trivial hA hn (Nat.le_refl _) hM.pc ⟨6, by decide, ?_⟩ (by omega) ?_ (fun q hq => ?_)
+  refine hc.posix trivial hA hn (Nat.le_refl _)
+    (.of_sub hS.pre.2.2.2.2.1 (hr.trans (gbase_sub m0)) (by decide) hM.mid.df) hM.pc ⟨6, by decide, ?_⟩ (by omega) ?_ (fun q hq => ?_)
     (fun q hq => ?_) (fun σ' q st' hp _ hax hw _ hal hpc hsp hdf => ?_) fun σ' st' hp _ hax hpc hsp hdf => ?_
   · rw [hM.rsi]
     rfl
@@ -202,7 +204,7 @@ theorem seg2 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     (hco : ClaimOf D.T D.job.tasks c) (r : Rests D y c m0 (γ.tok c.worker) st) (a : AtAlive k D y c m0 st)
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem)
     (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) (hstop : ∀ st, AtStop st → D.stop st) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => D.stop s ∨ SegPost D True A y.W Q n B c m0 2 γ st (fun _ => False) s ∨
         RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) s
           (SegPost D True A y.W Q n B c m0 2 γ st fun _ => False)) st := by
@@ -248,7 +250,7 @@ theorem seg2 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
         fun l hl i hi => hsame _ fun h' => (hff _ (hW _ h')).2.2.2 l hl i hi (BarFix.self _)
     have hR := room_of (k := k) (line := line) (sv := reg s.data) hgs.1.2.2 hs0 (by omega) hj
       (fun i hi => hkept _ (hline.2.2.2.2.2.2.2.2.1 i hi)) hcn hap
-    refine Eventually.monoR (reserve_run hka hkf (by omega) hG.fits hs0 R hR) fun s1 hrun => ?_
+    refine Eventually.monoR (reserve_run hka hkf (by omega) hG.fits hs0 r.pre.2.2.2.2.1 R hR) fun s1 hrun => ?_
     rcases hrun with hrun | ⟨nc, hN, h4, hs1⟩
     · exact .inl (hstop s1 (X64.Reserve.AtHandleError.atStop hrun))
     refine .inr (.inr ?_)

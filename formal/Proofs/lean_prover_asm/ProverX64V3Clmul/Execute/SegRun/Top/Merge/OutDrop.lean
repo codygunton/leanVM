@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.Kit.Walk
 public import ProverX64V3Clmul.Pool.FinishCall.OutDrops
 public import ProverX64V3Clmul.Trace.Append.Body.XDrop
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The drop of a segment worker's output, at the worker's kit (x86-64)
@@ -36,7 +38,7 @@ public section
 /-- **The drop's precondition**: the output's blocks `bl` in the order of the drop, `bl'`. -/
 theorem outDrop_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {reads : BitVec 64 → Prop}
     {entries : DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop} {σ : RtState} {g : SegOut} {bl : List Region}
-    {m : MachineData} (h : RtPre rt S σ m ∧ m.df = false ∧ (∃ x, OutAt m.dmem (reg m .rdi) x g) ∧
+    {m : MachineData} (h : RtPre rt S σ m ∧ CallRule m ∧ (∃ x, OutAt m.dmem (reg m .rdi) x g) ∧
       (SegWalk.Kit.workerKit reads entries).Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64) g.1 g.2.1 g.2.2 bl ∧
       BlocksLive σ m.dmem bl ∧ Disjoint bl ∧ OutPlace σ m S bl) :
     ∃ bl', bl'.Perm bl ∧ InBlocks bl' = InRegions bl ∧ RunVec2Ok m.dmem (reg m .rdi) ∧

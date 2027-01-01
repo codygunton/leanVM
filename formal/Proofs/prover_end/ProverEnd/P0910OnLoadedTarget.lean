@@ -41,7 +41,9 @@ conclusions at 118; `PoolPlaces` says more.
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
 1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
-library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
+library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say.
+
+**The caller** follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). `CallRest` has the same two facts; the premise is stated here so that a reader sees it. -/
 def p09OnLoaded : Prop :=
   ∀ {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file. `_hmask`: the value of the path's constant.
@@ -56,6 +58,7 @@ def p09OnLoaded : Prop :=
       (_hk : b.k = kp)
       -- The loader's rule.
       (_hld : BytesLoaded bs b.m0.dmem)
+      (_hrule : CallRule b.m0)
       -- The process and the call. `hMx`: the memory of an earlier call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
@@ -86,7 +89,9 @@ comparison given there.
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
 1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
-library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
+library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say.
+
+**The caller** follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). `CallRest` has the same two facts; the premise is stated here so that a reader sees it. -/
 def p10OnLoaded : Prop := Deployment.P09.Target.p09OnLoaded
 
 theorem p10OnLoaded_eq : Deployment.P10.Target.p10OnLoaded = ProverAsm.Wave0.Build.P10OnLoaded := rfl

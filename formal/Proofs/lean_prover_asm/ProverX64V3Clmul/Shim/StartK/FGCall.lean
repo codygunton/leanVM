@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.StartK.FGKit
 public import ProverX64V3Clmul.Shim.StartK.KitB
 
@@ -69,7 +70,7 @@ theorem plain_call (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hclim : limOk A clim = true) (hclim0 : ∀ q ∈ clim, q.1 = 0)
     {T : BitVec 64 → Prop} (hT : ∀ a, T a → c.rc.Fresh a) (new : MachineData → List HeapBlock)
     (hPc : ∀ σ, RtNow c.rc σ s1.data.dmem → TodoOk c.rc σ todo s1.data.dmem s1.data.dmem →
-      RtPre c.rt c.S σ s1.data → s1.data.df = false → KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem →
+      RtPre c.rt c.S σ s1.data → CallRule s1.data → KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem →
       rspOf s1.data = c.base →
       (∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) →
       StKept c (staticsIn c.m0.dmem) s1.data.dmem →
@@ -101,7 +102,7 @@ theorem plain_call (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
   have hrsp1 : rspOf s1.data = c.base := by
     rw [show c.base = c.base + BitVec.ofNat 64 0 by simp]
     exact leaf_ptr0 hA0 hA.fixed hm hrsp0
-  obtain ⟨hPc1, hQ⟩ := hPc σ hn ht (rtpre_of h hn hk1 hrsp1) hdf1 hk1 hrsp1 hsame hag1
+  obtain ⟨hPc1, hQ⟩ := hPc σ hn ht (rtpre_of h hn hk1 hrsp1) (by call_rule hdf1) hk1 hrsp1 hsame hag1
   refine call_step h hrs hlab hA hheld hm hpc (todo := []) hn hth hk1 hrsp1 (hspec σ) hPc1 hi
     (G := T) hT hok hB6 hBal hBbd hcv fun s2 hq ↦ ?_
   obtain ⟨hdf2, hH2, σ', W, hrp, hW, hown, hlive, hnd, hnew⟩ := hQ s2.data hq
@@ -229,7 +230,7 @@ theorem plain_callT (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     {T : BitVec 64 → Prop} (hT : ∀ a, T a → c.rc.Fresh a)
     (hTt : ∀ a, InTodo todo a → ¬ T a) (new : MachineData → List HeapBlock)
     (hPc : ∀ σ, RtNow c.rc σ s1.data.dmem → TodoOk c.rc σ todo s1.data.dmem s1.data.dmem →
-      RtPre c.rt c.S σ s1.data → s1.data.df = false → KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem →
+      RtPre c.rt c.S σ s1.data → CallRule s1.data → KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem →
       rspOf s1.data = c.base →
       (∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) →
       StKept c (staticsIn c.m0.dmem) s1.data.dmem →
@@ -261,7 +262,7 @@ theorem plain_callT (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
   have hrsp1 : rspOf s1.data = c.base := by
     rw [show c.base = c.base + BitVec.ofNat 64 0 by simp]
     exact leaf_ptr0 hA0 hA.fixed hm hrsp0
-  obtain ⟨hPc1, hQ⟩ := hPc σ hn ht (rtpre_of h hn hk1 hrsp1) hdf1 hk1 hrsp1 hsame hag1
+  obtain ⟨hPc1, hQ⟩ := hPc σ hn ht (rtpre_of h hn hk1 hrsp1) (by call_rule hdf1) hk1 hrsp1 hsame hag1
   refine call_stepT h hrs hlab hA (own := todo) hheld hm hpc (todo := []) hn ht hth hk1 hrsp1 (hspec σ) hPc1 hi
     (G := T) hT hTt hok hB6 hBal hBbd hcv fun s2 hq ↦ ?_
   obtain ⟨hdf2, hH2, σ', W, hrp, hW, hown, hlive, hnd, hnew⟩ := hQ s2.data hq

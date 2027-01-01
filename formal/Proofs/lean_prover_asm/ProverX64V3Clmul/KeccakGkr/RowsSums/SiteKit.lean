@@ -203,8 +203,15 @@ theorem AtOpen.dispatchAt (h : AtOpen P k rt S T tbs off cell σ lines p wp F J 
     have := Quiet.Frag.of_placed hp 0 code.length
     rwa [List.drop_zero, List.take_length, Nat.add_zero] at this
   have hKS : ∀ q, ¬ (waitCtx p (view P k S T p wp F σ.thr o.data)).Slot q := fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil
+  have hF16 : KO.F.toNat % 16 = 0 := by
+    have h1 := h.pre.2.1
+    have h2 := h.room
+    rw [hsp, BitVec.toNat_sub] at h1
+    show F.toNat % 16 = 0
+    simp only [BitVec.toNat_ofNat] at h1
+    omega
   have hopen := Open.quietOpen_view (K := KO) (σ := σ) (slot := (waitCtx p (view P k S T p wp F σ.thr o.data)).Slot) (priv := fun _ ↦ False) hfrag hK
-    hP.check hP.fixed h.pc hSat rfl rfl h.budget hal (fun q ⟨_, ho, _⟩ ↦ by
+    hP.check hP.fixed h.pc hSat rfl rfl h.budget hal hF16 (fun q ⟨_, ho, _⟩ ↦ by
       rw [show KO.C.rd = [] from hP.rd] at ho
       cases ho)
     (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ by

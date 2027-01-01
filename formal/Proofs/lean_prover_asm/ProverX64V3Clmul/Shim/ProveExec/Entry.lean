@@ -138,7 +138,7 @@ theorem head_ok_of {k : Nat} (hin : (sl pe 0 15).IsInfixAt Host.prog (k + 0)) (h
   refine .done _ ⟨hpc1.trans hl, ?_⟩
   exact
     { rsp := ersp
-      df := hdf1.trans h.run.df
+      df := hdf1.trans h.run.df.df
       kept := hm1.kept hwf
       same := (h.written hm1 hwr1).mono fun q hq ↦ hq.elim id fun hq ↦ absurd hq.1 (by decide)
       words := fun x hx ↦ hm1.bytesAt_write hr0 (by have := h.run.ok.saved x hx; omega) (hsv1 x hx)
@@ -204,7 +204,7 @@ theorem head_err {k k2 Sf : Nat} (hp : Placed (pe.take 69) k) (hp2 : Placed code
       show (0#64 : BitVec 64) = BitVec.ofNat 64 0 from rfl, eq0, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by rw [← h.at_.lanesCap]; exact LibcWitness.wordOf_lt _ _)]
   rw [hcap] at hpc2
-  have hdf : st2.data.df = false := (hdf2.trans hdf1).trans h.run.df
+  have hdf : st2.data.df = false := (hdf2.trans hdf1).trans h.run.df.df
   have hA : AtFree k a m st2 :=
     { rsp := (hm2.regs _ _ hrsp2).trans frm8
       df := hdf

@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanPushG
 public import ProverAsm.Runtime.Word
 public import ProverAsm.Runtime.LibcWitness.Heap
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Witness::prove`'s groups: `grow_one` (x86-64)
@@ -180,7 +182,7 @@ theorem grow_step (he : Entry c)
     fun p hp ↦ scratchRet_of he (by rw [hstkN]; omega) (by rw [hstkN]; omega) hp
   have hgpos : ∀ x ∈ grpBl g, 0 < x.2 := fun x hx ↦ hpos x (hgb x hx)
   have hpre : GrowOnePreFor 24 c.rt c.S σc h st1.data := by
-    refine ⟨hdf1, hr.rtPre he hr1, ?_, hc63, fun x hx ↦ ?_, ?_, fun p hp ho ↦ ?_,
+    refine ⟨(by call_rule hdf1), hr.rtPre he hr1, ?_, hc63, fun x hx ↦ ?_, ?_, fun p hp ho ↦ ?_,
       fun l hl i hi hin ↦ ?_⟩
     · rw [hrdi1]
       refine ⟨hword 104 100 hk100 (by decide) (by decide), ?_⟩

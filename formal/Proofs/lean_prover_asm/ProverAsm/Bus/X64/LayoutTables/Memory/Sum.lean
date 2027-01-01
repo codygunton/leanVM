@@ -110,7 +110,8 @@ theorem mv_edge (hC : Ctx F S [] σ0 m0) {A B : Cut2} {p : Nat} (hBl : B.rs.leng
     (fun q hq => by rw [hBb] at hq; cases hq) ⟨⟨hF.1, hQ hF.2.1, hF.2.2⟩, hX hr0 hA.p.2⟩
 
 /-- **A leaf and `malloc(sz)`**, from `A` to `B`, the records and the sum's `Occ` kept. -/
-theorem mv_mal (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) {A B : Cut2} {p : Nat}
+theorem mv_mal (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+    (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) {A B : Cut2} {p : Nat}
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = []) (hBb : B.bounds = [])
     {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {o : Nat} {f0 : FormRs} (hr0 : (o, f0) ∈ fs)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -132,7 +133,7 @@ theorem mv_mal (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F 
   obtain ⟨hF, hX⟩ := leaf_mv hC hA hA.p.1 hstd (hbl _ fun _ h => h) hm (callOk2_within hok) hwo id hmv
     (fun q hq => ⟨hfr q hq, hfr q hq⟩) (fun _ _ h => h)
   rw [map_id_fs] at hF
-  exact held_mallocX hmal hC hSr hBl hBal hA hstd hm hpc hF
+  exact held_mallocX hmal hC hSr h16 hBl hBal hA hstd hm hpc hF
     (fun s _ => hbl _ fun x hx => List.mem_append_left _ hx) hok hcv hrsp
     (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; exact Nat.mod_eq_of_lt hsz) h8 (recsIn_rF hfr)
     (fun d2 q hq => by rw [hBb] at hq; cases hq) hj hpad (fun d2 => hP d2 hF.2.1) (X := Occ F m0 o)

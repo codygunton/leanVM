@@ -121,7 +121,7 @@ theorem tl_step (hp : Placed code k) (hres : ReserveSpecFor pcsReserveSym 48 8 t
       (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _
         (List.mem_cons_of_mem _ List.mem_cons_self)))) hb0 (by decide) (by decide +kernel)
     rw [show (Sym.var 42).eval (tl.envAt k g st.data) = g 42 from rfl, hcapN] at w42
-    refine Eventually.mono (grow_held hC hSr (l := reserveLbl) (size := 48) (by decide)
+    refine Eventually.mono (grow_held hC hW.al hSr (l := reserveLbl) (size := 48) (by decide)
       (by rw [reserveLbl_eq]; exact hres) hA hc hstd
       (no_reg (by decide)) hR.arm.df hcap0 (p := g 41) (bs := [outB n ps.length g, (g 24, 8 * ps.length)]) hbT hm hpc
       (B := rsv) rfl rfl (o := 152) (by decide) (by decide)

@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Col2
 public import ProverAsm.Bus.X64.LayoutTables.ContractFlushes
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `tables`' phase G: `state_derived`
@@ -83,7 +85,7 @@ theorem stateDerivedPre_of (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ 
   obtain ⟨⟨hvP, -, -⟩, ⟨hvL, -, -⟩⟩ := hfl
   unfold StateDerivedPre
   rw [hrdi, hrcx, hr8]
-  refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt, hdf, hvP, hvL, hcap.1, hcap.2, hfP, hfF,
+  refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt, (by call_rule hdf), hvP, hvL, hcap.1, hcap.2, hfP, hfF,
     fun x hx => ⟨(hbl x hx).1, (hbl x hx).2.1, (hbl x hx).2.2.1⟩, fun r hr => ?_, fun p ⟨r, hr, hp⟩ => ?_, hdis,
     fun c hc' => ?_, fun t ht => hT t (List.mem_append_left _ ht), fun b hb t ht => ?_,
     fun t ht => hTo t (List.mem_append_left _ ht)⟩

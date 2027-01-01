@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.RevCopy
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.Anc
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Sorts
@@ -152,7 +153,7 @@ theorem rec_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
       fun i hi => hk.getRt (VS.ok hpre (Or.inr (inRange_lt hi))).1 (hms i hi),
     by omega, h48, hr8, he, clos_of hpre hkeep, .inr ⟨p, hp, hps, hpR⟩,
     regions_append (callee_regions hpre hS' hd (fun x hx => hrs x (hsub.subset hx)) (hpw.sublist hsub))
-      hsl (fun x hx y hy => hsap x (hrs x (hsub.subset hx)).1 y hy), hdf, ?_⟩
+      hsl (fun x hx y hy => hsap x (hrs x (hsub.subset hx)).1 y hy), by call_rule hdf, ?_⟩
   · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   · have := v_end hpre
     rw [toNat_add_ofNat _ _ (by omega)]

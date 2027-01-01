@@ -2,10 +2,12 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.OpenFolds.Push
 public import ProverAsm.Commit.X64.LeafHash.Digest
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsClosure0
 public meta import ProverX64V3Clmul.KeccakGkr.OpenFolds.Walks
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `step_sums`' folds: the row's loop
@@ -370,7 +372,7 @@ theorem grow (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) (hi : i <
       pc := hc.pc.trans hret, rsp := by rw [hc.rsp, hrsp], df := hc.df, mem := hF.back hx (by simp [taskL]) hrsp hc, rbx := (hc.regs .rbx rfl).trans hrbx, rax := rfl,
       r15 := (hc.regs .r15 rfl).trans hr15, rbp := (hc.regs .rbp rfl).trans hrbp, r14 := (hc.regs .r14 rfl).trans hr14,
       tmp := fun o ho ↦ (frame_back hx hrsp hc (by omega)).trans (hT o ho) }
-  refine .realloc (hx.heapCall hrsp hdf hF.stk) (h3.1.trans (by rw [eG]; exact Int64.ofBitVec_toBitVec _)) hmem hrdi (by rw [hsz]; omega) fun st' bs' hr ↦ ?_
+  refine .realloc (hx.heapCall hrsp (by call_rule hdf) hF.stk) (h3.1.trans (by rw [eG]; exact Int64.ofBitVec_toBitVec _)) hmem hrdi (by rw [hsz]; omega) fun st' bs' hr ↦ ?_
   rw [hsz] at hr
   rcases hr with ⟨h0, hc, -⟩ | ⟨hc, hB, -, hby, rfl⟩
   · exact go_run ((back_step (bs0 := bs0) (d0 := d0) hx hp (bk hc) L.i1 hi (by omega) hjm fun hne ↦ absurd h0 hne).monoR fun _ h ↦

@@ -517,7 +517,7 @@ theorem EndAt.toReturnReady {M : BitVec 64 → Prop} {k Sd : Nat} (E : EndAt rt 
       ⟨m1, Host.addrOf (k + 2656)⟩ := by
   obtain rfl := t.now
   have H := E.state
-  refine (drop_quiet_live hp hdrop hSd H.rt H.frame H.df ⟨_, _, _, t.at_⟩ t.regions t.lend.live).mono
+  refine (drop_quiet_live hp hdrop hSd H.rt H.align H.frame H.df ⟨_, _, _, t.at_⟩ t.regions t.lend.live).mono
     fun st ⟨hpc, σd, Z, hi, hdf, hsav, hlv⟩ ↦ ?_
   have hE := E.drop t Z F hi hdf (hsav .rbp rfl)
   obtain ⟨hW, hR, hseg⟩ := E.dropReady t F htb Z hK.ready

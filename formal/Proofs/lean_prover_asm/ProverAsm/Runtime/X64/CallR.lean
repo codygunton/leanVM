@@ -4,6 +4,9 @@ public import ProverAsm.Runtime.X64.FinishGrow
 public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import Elf.X64.Sym.Cfg.Acc
 public import Elf.X64.Sym.WalkIn
+public import Elf.X64.Sym.AccFrame
+public import ProverAsm.Runtime.RunData
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # Calls into the runtime under any step relation, within given bytes
@@ -18,8 +21,8 @@ stack and the return address, the blocks `B` the call takes (`out` for `posix_me
 those `C.X` counts. `C.X` is a parameter: all of the runtime's memory and the unmapped memory (`rtBytes`), or
 none. The proofs take either.
 
-Under `step1` each contract follows from the one without accesses (`toR`). In a segment `memcpy` is one step
-(`memcpyR_seg`). The other functions have no step of `SegStepIn`: a proof takes their contracts as inputs. A
+Under `step1` each contract follows from the one without accesses (`toR`). The memory functions read the library's fixed bytes,
+so their contracts are at `Conf.fix`, the machine's steps from a memory that has these bytes (`toCallR`). A
 proof that must stop at a call, a segment's end for example, takes the machine at the call's entry with what
 its return gives (`CallAt`).
 
@@ -69,7 +72,7 @@ def PosixMemalignR (rt : Runtime) (S : Nat) : Prop :=
     (fun m ↦ (let out := reg m .rdi; let a := (reg m .rsi).toNat
       RtPre rt S σ m ∧ (∃ k, 3 ≤ k ∧ a = 2 ^ k) ∧ Mapped m.dmem out 8 ∧ NoWrap out 8 ∧
         (∀ i < 8, ¬ σ.own (out + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (out + BitVec.ofNat 64 i)) ∧
-        GotApart out 8 ∧ 0 < (reg m .rdx).toNat ∧ m.df = false) ∧
+        GotApart out 8 ∧ 0 < (reg m .rdx).toNat ∧ CallRule m) ∧
       CallIn C [] σ S [(reg m .rdi, 8)] m)
     (fun m m' ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat; let n := (reg m .rdx).toNat
       (∃ σ', (((reg m' .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64,
@@ -82,20 +85,20 @@ def PosixMemalignR (rt : Runtime) (S : Nat) : Prop :=
 /-- `FreeSpec` under `C.tr`, its block the freed one. -/
 def FreeR (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ n, SpecR C.tr (Kraken.label! "free")
-    (fun m ↦ (FreePre rt S σ n m ∧ m.df = false) ∧ CallIn C [] σ S [(reg m .rdi, n)] m)
+    (fun m ↦ (FreePre rt S σ n m ∧ CallRule m) ∧ CallIn C [] σ S [(reg m .rdi, n)] m)
     (fun m m' ↦ FreePost rt S σ n m m' ∧ m'.df = false)
 
 /-- `CxaThreadAtexitSpec` under `C.tr`, with no block. -/
 def CxaThreadAtexitR (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecR C.tr (Kraken.label! "__cxa_thread_atexit_impl")
-    (fun m ↦ (RtPre rt S σ m ∧ m.df = false ∧ reg m .rdx = addrOf dsoHandleWordLabel) ∧ CallIn C [] σ S [] m)
+    (fun m ↦ (RtPre rt S σ m ∧ CallRule m ∧ reg m .rdx = addrOf dsoHandleWordLabel) ∧ CallIn C [] σ S [] m)
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       HoleKept m m') ∧ m'.df = false)
 
 /-- `TlsGetAddrSpec` under `C.tr`, with no block: it reads its argument's 16 bytes. -/
 def TlsGetAddrR (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   ∀ σ, SpecR C.tr (Kraken.label! "__tls_get_addr")
-    (fun m ↦ (RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧ m.df = false) ∧
+    (fun m ↦ (RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧ CallRule m) ∧
       CallIn C [] σ S [] m ∧ ∀ q, InRange (reg m .rdi) 16 q → C.Rd q)
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧
@@ -104,16 +107,16 @@ def TlsGetAddrR (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
 /-- `MemcpySpec` under `C.tr`: it reads its source and writes its destination. -/
 def MemcpyR (S : Nat) : Prop :=
   SpecR C.tr (Kraken.label! "memcpy")
-    (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false ∧
+    (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ CallRule m ∧
       (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m S q → C.Rd q) ∧
-      ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → C.Wr q)
+      ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratchRet m S q → C.Wr q)
     (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false)
 
 /-- `MemsetSpec` under `C.tr`: it writes its destination. -/
 def MemsetR (S : Nat) : Prop :=
   SpecR C.tr (Kraken.label! "memset")
-    (fun m ↦ MemsetPre m ∧ StackOk m S ∧ m.df = false ∧ (∀ q, scratchRet m S q → C.Rd q) ∧
-      ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → C.Wr q)
+    (fun m ↦ MemsetPre m ∧ StackOk m S ∧ CallRule m ∧ (∀ q, scratchRet m S q → C.Rd q) ∧
+      ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratchRet m S q → C.Wr q)
     (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false)
 
 /-- **`finish_grow`'s contract under `C.tr`** (`FinishGrow.FgSpecQ`), at the copy `sym`, which calls through the
@@ -220,6 +223,17 @@ def Conf.all : Conf where
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
 
+/-- **The machine's steps from a memory with the library's fixed bytes**, which each of them keeps: a step writes no fixed byte. The memory functions read these bytes. -/
+def Conf.fix (rt : Runtime) : Conf where
+  tr s P := rt.DataOk (fun _ ↦ False) s.data.dmem →
+    Eventually (step1 Host.exe) (fun s' ↦ P s' ∧ rt.DataOk (fun _ ↦ False) s'.data.dmem) s
+  Rd _ := True
+  Wr q := ∀ b, ¬ rt.Fixes q b
+  X σ d q := rtBytes σ d q ∧ ∀ b, ¬ rt.Fixes q b
+  lift _ _ h hd := .step _ _ (Kraken.Effects.AllAcc.all (step1Acc_frame h)) fun _ ⟨h1, h2⟩ ↦
+    .done _ ⟨h1, fun p b hp ↦ ⟨(h2 p fun hw ↦ hw b hp).trans (hd p b hp).1, fun h ↦ h⟩⟩
+  back hk ho q h := (Conf.all.back hk ho q h.1).imp_left fun h' ↦ ⟨h', h.2⟩
+
 /-- **A segment's steps** within `Rd` and `Wr` (`SegStepIn`), a call counting the runtime's own bytes `X`. -/
 def Conf.seg (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (X : RtState → DataMem → BitVec 64 → Prop)
     (back : ∀ {σ σ' : RtState} {d d' : DataMem} {B : BitVec 64 → Prop}, KeptOff (fun q ↦ σ.own q ∨ B q) d d' →
@@ -231,17 +245,18 @@ def Conf.seg (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (X : RtState → DataMe
   lift _ _ h := .inl (.inl (step1Acc_iff.mp h))
   back := back
 
-/-- `memcpy` is one step of a segment. -/
-theorem memcpyR_seg {X : RtState → DataMem → BitVec 64 → Prop} {back} (hS : rt.budget ≤ S) :
-    MemcpyR (Conf.seg rt Rd Wr X back) S :=
-  fun _ ⟨h1, h2, h3, h4, h5⟩ ↦ .step _ _
-    (.inl (.inr (.inl (.inl ⟨S, hS, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩)))) fun _ h ↦ .done _ h
+/-- **A run of `Conf.fix` is one of the machine**, from a memory with the fixed bytes; its end has them too. -/
+theorem Conf.fix_run {P : MachineState → Prop} {st : MachineState} (h : Eventually (Conf.fix rt).tr P st)
+    (hd : rt.DataOk (fun _ ↦ False) st.data.dmem) :
+    Eventually (step1 Host.exe) (fun s' ↦ P s' ∧ rt.DataOk (fun _ ↦ False) s'.data.dmem) st := by
+  induction h with
+  | done s h => exact .done _ ⟨h, hd⟩
+  | step s mid h _ ih => exact (h hd).bindR fun s1 hm ↦ ih s1 hm.1 hm.2
 
-/-- `memset` is one step of a segment. -/
-theorem memsetR_seg {X : RtState → DataMem → BitVec 64 → Prop} {back} (hS : rt.budget ≤ S) :
-    MemsetR (Conf.seg rt Rd Wr X back) S :=
-  fun _ ⟨h1, h2, h3, h4, h5⟩ ↦ .step _ _
-    (.inl (.inr (.inl (.inr (.inr (.inl ⟨S, hS, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩)))))) fun _ h ↦ .done _ h
+/-- A contract whose post keeps the fixed bytes, at `Conf.fix`. -/
+theorem _root_.ProverAsm.Runtime.Spec.toFix {l : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : Spec l P Q)
+    (hk : ∀ m m', P m → Q m m' → rt.DataOk (fun _ ↦ False) m'.dmem) : SpecR (Conf.fix rt).tr l P Q := fun m hm ↦
+  .step _ _ (fun _ ↦ (h m hm).mono fun _ h' ↦ ⟨h', hk _ _ hm h'.2.2⟩) fun _ h ↦ .done _ h
 
 /-- Each call's bytes are within all bytes. -/
 theorem CallIn.all {gs : List Label} {σ : RtState} {B : List Region} {m : MachineData} :
@@ -261,11 +276,17 @@ theorem _root_.ProverAsm.Runtime.CxaThreadAtexitSpec.toR (h : CxaThreadAtexitSpe
 theorem _root_.ProverAsm.Runtime.TlsGetAddrSpec.toR {tb : BitVec 64} (h : TlsGetAddrSpec rt S tb) :
     TlsGetAddrR Conf.all rt S tb := fun σ m hm ↦ h σ m hm.1
 
-theorem _root_.ProverAsm.Runtime.MemcpySpec.toCallR (h : MemcpySpec rt S) :
-    MemcpyR Conf.all S := fun m hm ↦ h m ⟨hm.1, hm.2.1, hm.2.2.1⟩
+/-- `memcpy` at `Conf.fix`. -/
+theorem _root_.ProverAsm.Runtime.MemcpySpec.toCallR (h : MemcpySpec rt S) : MemcpyR (Conf.fix rt) S := fun m hm ↦
+  .step _ _ (fun hd ↦ (h m ⟨hm.1, hm.2.1, .of_data hm.2.2.1 fun p b hp ↦ ⟨(hd p b hp).1, fun hw ↦ hm.2.2.2.2 p hw b hp⟩⟩).mono fun _ h' ↦
+    ⟨h', fun p b hp ↦ ⟨(upToScratch_writes (Wr := (Conf.fix rt).Wr) h'.2.2.1 (fun _ hq ↦ hq.2.2.1) (fun q hq ↦ hm.2.2.2.2 q (hq.imp_right ret_of_scratch)) p
+      fun hw ↦ hw b hp).trans (hd p b hp).1, fun h ↦ h⟩⟩) fun _ h ↦ .done _ h
 
-theorem _root_.ProverAsm.Runtime.MemsetSpec.toCallR (h : MemsetSpec rt S) :
-    MemsetR Conf.all S := fun m hm ↦ h m ⟨hm.1, hm.2.1, hm.2.2.1⟩
+/-- `memset` at `Conf.fix`. -/
+theorem _root_.ProverAsm.Runtime.MemsetSpec.toCallR (h : MemsetSpec rt S) : MemsetR (Conf.fix rt) S := fun m hm ↦
+  .step _ _ (fun hd ↦ (h m ⟨hm.1, hm.2.1, .of_data hm.2.2.1 fun p b hp ↦ ⟨(hd p b hp).1, fun hw ↦ hm.2.2.2.2 p hw b hp⟩⟩).mono fun _ h' ↦
+    ⟨h', fun p b hp ↦ ⟨(upToScratch_writes (Wr := (Conf.fix rt).Wr) h'.2.2.1 (fun _ hq ↦ hq.2.2.1) (fun q hq ↦ hm.2.2.2.2 q (hq.imp_right ret_of_scratch)) p
+      fun hw ↦ hw b hp).trans (hd p b hp).1, fun h ↦ h⟩⟩) fun _ h ↦ .done _ h
 
 theorem _root_.ProverAsm.Runtime.X64.FinishGrow.FgSpecQ.toR {gs : List Label} {sym : Label} {size al : Nat}
     (h : FinishGrow.FgSpecQ sym rt S size al) : FgSpecR Conf.all gs sym rt S size al :=

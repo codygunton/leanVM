@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.ReplWalks
 public import ProverX64V3Clmul.Ntt.GatheredRun.SrcGather
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Ntt.GatheredRun.ReplWalks
 import all ProverX64V3Clmul.Ntt.GatheredRun.StreamWalks
 import all ProverX64V3Clmul.Ntt.GatheredRun.CopyWalks
@@ -82,7 +83,7 @@ theorem row_copy (hS : rt.budget ≤ S) (E : GatherEnv d0 x s b R n I S Stk Rd W
     (hdi : reg s1.data .rdi = s + BitVec.ofNat 64 (i * (8 * n)))
     (hsi : reg s1.data .rsi = x + BitVec.ofNat 64 (i * I)) (hdx : (reg s1.data .rdx).toNat = 8 * n)
     (hdf : s1.data.df = false) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun s2 => s2.pc = ret ∧ reg s2.data .rsp = b + 8#64 ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s2 => s2.pc = ret ∧ reg s2.data .rsp = b + 8#64 ∧
       (∀ r, calleeSaved r = true → reg s2.data r = reg s1.data r) ∧ s2.data.df = false ∧
       Filled d0 s2.data.dmem x s b (8 * n) I S (i + 1)) s1 := by
   have h1 := E.low
@@ -110,10 +111,10 @@ theorem row_copy (hS : rt.budget ≤ S) (E : GatherEnv d0 x s b R n I S Stk Rd W
       (s + BitVec.ofNat 64 (i * (8 * n)) + BitVec.ofNat 64 j) := fun j hj h' =>
     (E.sacc _ (hin _ (ProverAsm.Runtime.inRange_ofLt hj))).2 (E.stk _ (call_in h'))
   have hpos : 0 < 8 * n := by omega
-  have hpre : MemcpyPre s1.data ∧ StackOk s1.data S ∧ s1.data.df = false ∧
+  have hpre : MemcpyPre s1.data ∧ StackOk s1.data S ∧ CallRule s1.data ∧
       (∀ p, InRange (reg s1.data .rsi) (reg s1.data .rdx).toNat p ∨ scratchRet s1.data S p → Rd p) ∧
-      ∀ p, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat p ∨ scratch s1.data S p → Wr p := by
-    refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsok (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hsok, hdf,
+      ∀ p, InRange (reg s1.data .rdi) (reg s1.data .rdx).toNat p ∨ scratchRet s1.data S p → Wr p := by
+    refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsok (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hsok, .of (by rw [hsp]; exact E.al) hdf,
       fun p hp => ?_, fun p hp => ?_⟩
     · show Mapped s1.data.dmem (reg s1.data .rdi) (reg s1.data .rdx).toNat
       rw [hdi, hdx]
@@ -146,7 +147,7 @@ theorem row_copy (hS : rt.budget ≤ S) (E : GatherEnv d0 x s b R n I S Stk Rd W
     · rcases hp with hp | hp
       · rw [hdi, hdx] at hp
         exact (E.sacc p (hin p hp)).1
-      · exact (E.facc p (E.stk p (call_in (stkS p (BarFix.toRet hp))))).2
+      · exact (E.facc p (E.stk p (call_in (stkS p hp)))).2
   have hcall := X64.memcpyR_claim (Rd := Rd) (Wr := Wr) hS s1.data hpre
   have es : (⟨s1.data, Kraken.label! "memcpy"⟩ : MachineState) = s1 := by
     show _ = (⟨s1.data, s1.pc⟩ : MachineState)
@@ -171,7 +172,7 @@ theorem repl_row (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64V3C
     (hgot : WordAt d0 (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat) (hgnw : NoWrap (gotAddr "memcpy") 8)
     (hgoff : ∀ q, InRange (gotAddr "memcpy") 8 q → Rd q ∧ ¬ Stk q ∧ ¬ InRange s (R * (8 * n)) q) {i : Nat}
     (hi : i < R) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 245)) (A : RRow d0 x s b R n I S i st.data) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun s2 => s2.pc = Host.addrOf (k + 253) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s2 => s2.pc = Host.addrOf (k + 253) ∧
       RRet d0 x s b R n I S i s2.data) st := by
   obtain ⟨S1, hw, hs, hr⟩ := wRRow_run
   obtain ⟨-, gw, gm⟩ := slots_get hs

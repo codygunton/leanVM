@@ -5,6 +5,7 @@ public import ProverAsm.Layout.X64.Build.PoolStart
 public import ProverAsm.Commit.X64.Keep.Start
 public import ProverAsm.Commit.X64.Finish.DropFacts
 public import ProverAsm.Commit.X64.RegionsRo
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # What the build fragment's cut proofs share
@@ -130,6 +131,16 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.frame
       (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) ++
       [(addrOf gPowTablesLabel, 56)]) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel]) :=
   h.2.2.1
+
+/-- **The calling rule at a call of the build**: RSP is a multiple of 16 at its start, and the call pushed the
+return address. -/
+theorem call_rule_frag (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {d : MachineData}
+    (hrsp : rspOf d = Fragment.fragBase m) (hdf : d.df = false) : CallRule d :=
+  .of (by
+    rw [hrsp, Fragment.fragBase_toNat h.2.2.1.1]
+    have : (rspOf m).toNat % 16 = 0 := h.2.1
+    have := h.2.2.1.1
+    omega) hdf
 
 /-- **`BuildPre`'s scratches are apart from its regions** (`ScratchPre`). -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.scratchPre (h : BuildPreAt cold rt S σ T pool wp cell tb sc

@@ -2,9 +2,11 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.MemNew
 public import ProverX64V3Clmul.Execute.ExecOnce.GPowCopy
+public import ProverAsm.Runtime.X64.CallRule
 import ProverX64V3Clmul.Execute.ExecOnce.Fmt0
 import ProverAsm.Runtime.Hole
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `execute_once` (x86-64): `g` moved into `Mem` (1052 to 1070)
@@ -43,7 +45,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {bl : List Region}
   {g0 g : Nat → BitVec 64} {st : MachineState} {u : Nat} {h : GPowHdr}
 
 /-- **1052's step**: `memcpy` returns with `g` in `Mem` (1070). -/
-theorem c1052_step {rt : Runtime} (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcpy : MemcpySpec rt c.S) (hM : HeldM c bl M)
+theorem c1052_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcpy : MemcpySpec c.rt c.S) (hM : HeldM c bl M)
     (hA : AtD k c D c1052 (PGp c g0 bl M u h) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ g', (∀ j, g' j = g j) ∧
       AtD k c D c1070 (PGm c g0 bl M u h) g' st') st := by
@@ -81,7 +83,7 @@ theorem c1052_step {rt : Runtime} (hp : Placed code k) (he : Entry c) (hl : EoLa
     · obtain ⟨σ', hrt⟩ := hP.rt
       obtain ⟨X, hX, hin⟩ := hin
       exact held_leaf he hrs hA hm (callOk2_within hok) hrt (.inl ⟨X, List.mem_append_left _ hX, hin⟩)
-  have hspec : SpecOrAbort (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m c.S ∧ m.df = false)
+  have hspec : SpecOrAbort (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m c.S ∧ DataRule c.rt (CopyMem c.S m) m)
       (fun m m' ↦ UpToScratch c.S MemcpyPost m m' ∧ m'.df = false) :=
     fun m hm ↦ (hcpy m hm).mono fun _ h ↦ .inl h
   refine (frame_call he hl (A := c1052) (B := c1070) (o := 1544) (n := 648) rfl rfl rfl rfl rfl rfl (by decide)
@@ -94,7 +96,7 @@ theorem c1052_step {rt : Runtime} (hp : Placed code k) (he : Entry c) (hl : EoLa
     have hpre := he.ok.rtPre_call hrt1 hrsp1 hkm
     have h1 := frame_off he (o := 1544) (by decide)
     have h2 := frame_off he (o := 808) (by decide)
-    refine ⟨?_, hpre.1, hdf1⟩
+    refine ⟨?_, hpre.1, .of_rt (by call_rule hdf1) hpre fun q hq ↦ (w4 q (by rw [hdi, hdx] at hq; exact hq)).1⟩
     show StackOk st1.data 0 ∧ Mapped st1.data.dmem (reg st1.data .rdi) (reg st1.data .rdx).toNat ∧
       Mapped st1.data.dmem (reg st1.data .rsi) (reg st1.data .rdx).toNat ∧
       NoWrap (reg st1.data .rdi) (reg st1.data .rdx).toNat ∧ NoWrap (reg st1.data .rsi) (reg st1.data .rdx).toNat ∧

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.Links.Call
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `link` (x86-64): the key found, or room made for it
@@ -148,7 +149,7 @@ theorem room_stage {Stp : MachineState → Prop} (hal : ∀ st, Runtime.AllocAbo
     have hdf1 : st1.data.df = false := hm1.df.trans B.df
     obtain ⟨hs1, H1⟩ := H.keep G hk1 fun p hp ↦ hw1 p fun h ↦ hp (ret_wr G h)
     obtain ⟨hlab, hret⟩ := hpc1
-    have hpre := H1.tablePre G hrsp1 hdf1 hrdi1
+    have hpre := H1.tablePre G hrsp1 (.of (by rw [hrsp1]; exact G.al) hdf1) hrdi1
     have hrun := hreh σ ctrl _ _ st1.data hpre
     rw [show st1 = ⟨st1.data, Kraken.label! linksRehashLabel⟩ from by rw [← hlab]]
     refine hrun.bind fun st2 h2 ↦ ?_

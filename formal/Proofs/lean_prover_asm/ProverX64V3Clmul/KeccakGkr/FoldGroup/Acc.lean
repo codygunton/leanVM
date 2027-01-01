@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Runtime.RegsIn
 public import Elf.X64.Sym.Cfg.Acc
+public import ProverAsm.Runtime.X64.CallR
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # Runs of `fold_group` under any step relation that takes confined steps
@@ -25,7 +27,7 @@ abbrev Lift [Host] (tr : MachineState → (MachineState → Prop) → Prop) (Rd 
 /-- **`memset`'s contract under `tr`**, with `S` bytes of stack: called with its stack within `Rd` and `Wr` and its
 destination within `Wr`. -/
 def MemsetR [Host] (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (S : Nat) : Prop :=
-  SpecR tr (Kraken.label! "memset") (fun m ↦ (MemsetPre m ∧ StackOk m S ∧ m.df = false) ∧
+  SpecR tr (Kraken.label! "memset") (fun m ↦ (MemsetPre m ∧ StackOk m S ∧ CallRule m) ∧
       (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧ ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → Wr q)
     (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false)
 
@@ -38,8 +40,13 @@ omit [Host] in
 /-- The plain step takes every confined one. -/
 theorem Lift.plain [Host] : Lift (step1 Host.exe) Rd Wr := fun _ _ h ↦ h.all
 
-theorem MemsetR.of_spec {rt : Runtime} {S : Nat} (h : MemsetSpec rt S) : MemsetR (step1 Host.exe) Rd Wr S :=
-  fun m hm ↦ h m hm.1
+/-- The machine's steps that keep the library's fixed bytes take every confined step that writes none of them. -/
+theorem Lift.fix {rt : Runtime} (hw : ∀ q, Wr q → ∀ b, ¬ rt.Fixes q b) : Lift (ProverAsm.Runtime.X64.Conf.fix rt).tr Rd Wr := fun s P h ↦
+  (ProverAsm.Runtime.X64.Conf.fix rt).lift s P (h.mono (fun _ _ ↦ trivial) hw)
+
+theorem MemsetR.of_spec {rt : Runtime} {S : Nat} (h : MemsetSpec rt S) (hw : ∀ q, Wr q → ∀ b, ¬ rt.Fixes q b) :
+    MemsetR (ProverAsm.Runtime.X64.Conf.fix rt).tr Rd Wr S := fun m hm ↦
+  h.toCallR m ⟨hm.1.1, hm.1.2.1, hm.1.2.2, fun _ _ ↦ trivial, fun q hq ↦ hw q (hq.elim (hm.2.2 q) fun h ↦ (hm.2.1 q h).2)⟩
 
 /-- **A block** (`exec_at_ro`) under `tr`. -/
 theorem exec_atR {env : Env} {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} {st : MachineState}

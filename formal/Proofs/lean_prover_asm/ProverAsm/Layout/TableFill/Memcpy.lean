@@ -72,7 +72,7 @@ a walk's leaf at the call (RDI region `0`'s `dO`, at least `8`, RSI its `sO`, RD
 apart, RSP the frame's base) whose writes are in the frame and `filled` reaches the cut `B` after it, under `memcpy`'s
 contract with `Sr` bytes of stack. The facts `P'` from the call's return, where the frame's bytes at `dO` are those at
 `sO` and the frame's other bytes those at the call. -/
-theorem frame_memcpy_kept {rt : Runtime} (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hspec : MemcpySpec rt Sr) {A B : Cut2}
+theorem frame_memcpy_kept (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hspec : MemcpySpec c.rt Sr) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A P g st) (hsh : HeadShape O A) (hBsh : HeadShape O B)
     (hBb : B.bounds = []) (hmem : MemAt c st.data) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
@@ -160,9 +160,14 @@ theorem frame_memcpy_kept {rt : Runtime} (hO : OffsOk O c) {Sr : Nat} (hSr : Sr 
       omega
   have hsrcM : Mapped st1.data.dmem (reg st1.data .rsi) (reg st1.data .rdx).toNat := by
     rw [hsrc, hcnt]; exact hmap sO hs
+  -- the destination is in the frame, which the runtime does not own
+  have hdR : ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q → ¬ c.σ.own q := fun q hq =>
+    he.rtPre.2.2.2.1 q (frame_ret he hS (ProverAsm.Commit.X64.inRange_sub (by rwa [hdst, hcnt] at hq)
+      (by rw [hfo dO (by omega)]; omega) (by rw [hfo dO (by omega)]; omega)))
   refine At2.call (B := B) (σ := σ) (res := []) (resM := []) (p := 11) (lim := lim) (clim := [(0, dO, dO + n)])
     (cp := []) (Rc := scratch st1.data Sr) (H' := fun _ _ => False) (P' := P') hA hm hpc hspec
-    ⟨hpre, hrt.1, hmem1.1⟩ rfl hok fun st2 ⟨hup, hdf2⟩ => ?_
+    ⟨hpre, hrt.1, .of_rt (ProverAsm.Runtime.CallRule.of_sub he.align hrsp1 hO.al hmem1.1) hrt hdR⟩ rfl hok
+    fun st2 ⟨hup, hdf2⟩ => ?_
   obtain ⟨hc, hso2, hk2, hsv⟩ := Copied.of_memcpy hup hsrcM hsc
   rw [hdst, hsrc, hcnt] at hc
   rw [hdst, hcnt] at hso2
@@ -263,7 +268,7 @@ theorem frame_memcpy_kept {rt : Runtime} (hO : OffsOk O c) {Sr : Nat} (hSr : Sr 
     · exact ha.elim
 
 /-- **A call of `memcpy` within the frame**, `frame_memcpy_kept` without the frame's other bytes. -/
-theorem frame_memcpy {rt : Runtime} (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hspec : MemcpySpec rt Sr) {A B : Cut2}
+theorem frame_memcpy (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hspec : MemcpySpec c.rt Sr) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A P g st) (hsh : HeadShape O A) (hBsh : HeadShape O B)
     (hBb : B.bounds = []) (hmem : MemAt c st.data) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)

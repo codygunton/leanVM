@@ -121,7 +121,7 @@ theorem p05_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Prop} {cell
       (PublicationEnds r Block PagesOf (TopologyInitEnd AtStop) (PoolStops b tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolBuildAt r b ke tb off x) x ∨
         ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k) := by
   obtain rfl := I.cellEq
-  exact ⟨fun _ ↦ Wave0.Runtime.p05Rest, (publication_ends (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ setupsEnd_entry) hrep).imp_left fun h ↦ h.start_mono fun _ _ _ _ _ _ h ↦
+  exact ⟨fun _ ↦ Wave0.Runtime.p05Rest, (publication_ends (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ setupsEnd_entry) hrep).imp_left fun h ↦ h.start_mono fun _ _ _ _ _ _ h ↦
     ⟨h, h.setup (runCode hl hm hke) B hr fun _ ↦ setupsEnd_entry⟩⟩
 
 end

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.BitFold.EntryStep
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.BitFold.Cuts
 public meta import ProverX64V3Clmul.BitFold.EntryStep
 public meta import Elf.X64.Sym.WalkCmd
@@ -141,16 +142,16 @@ theorem memset_call {K : X64.Conf} {B : BitVec 64 → Prop} (he : Entry c) (hI :
     hm.kept_ro hA.wf _ (hA.wf.mapped 0 _ _ hreg0 i hi)
   have hdstN : (c.base + BitVec.ofNat 64 184).toNat = c.base.toNat + 184 :=
     toNat_add_ofNat _ _ (by omega)
-  have hPc : MemsetPre st1.data ∧ StackOk st1.data c.S ∧ st1.data.df = false ∧ (∀ q, scratchRet st1.data c.S q → K.Rd q) ∧
-      ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratch st1.data c.S q → K.Wr q := by
-    refine ⟨⟨⟨Nat.zero_le _, by rw [hb]; omega, fun i hi => ?_⟩, ?_, ?_, ?_⟩, he.stack_call hb hk1, hm.df.trans hdf,
+  have hPc : MemsetPre st1.data ∧ StackOk st1.data c.S ∧ CallRule st1.data ∧ (∀ q, scratchRet st1.data c.S q → K.Rd q) ∧
+      ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratchRet st1.data c.S q → K.Wr q := by
+    refine ⟨⟨⟨Nat.zero_le _, by rw [hb]; omega, fun i hi => ?_⟩, ?_, ?_, ?_⟩, he.stack_call hb hk1, he.rule hb (hm.df.trans hdf),
       fun q hq ↦ (hI.frame q (he.scratch_sub hb hq)).1, fun q hq ↦ ?_⟩
     rotate_left 4
     · rcases hq with hq | hq
       · rw [hdst, hn] at hq
         obtain ⟨t, -, ht, rfl⟩ := frame_byte_of hfnw (by omega) (by omega) hq
         exact (hI.frame _ (frame_in he (by omega))).2
-      · exact (hI.frame q (he.scratch_sub hb (scratchRet_of_scratch hq))).2
+      · exact (hI.frame q (he.scratch_sub hb hq)).2
     · rw [hb, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact hmapF i (by omega)
     · rw [hdst, hn]

@@ -30,7 +30,7 @@ open ProverAsm.Statement.Build.X64
 open ProverAsm.Statement.RawVec (ReserveSpecFor coreReserveSym)
 open ProverAsm.Contract.Sort (IpnsortHoleSpec)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
-open ProverX64V3Clmul.Runtime (holeRt)
+open ProverX64V3Clmul.Runtime (holeRt memcpy_hole memset_hole)
 open ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.D2 ProverAsm.Layout.X64.Build.S3
     ProverAsm.Layout.X64.Build.Back
 
@@ -144,7 +144,8 @@ theorem build_fragment (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildSta
   build_hole (by have := hs.lib; omega) σ a
     (fun d0 _ _ ha hl' _ hm ↦ (build_run (rt := holeRt rt d0) hc ⟨hs.lib, hs.sort, hs.copy, hs.budget, hs.claim,
     hs.drain,
-    hs.job, hs.linear⟩ (hl d0) hplt hms hcpy hcpyM hm (ha ▸ hτ) (hl' hL)).mono
+    hs.job, hs.linear⟩ (hl d0) hplt (memset_hole hms) (memcpy_hole hcpy)
+      (memcpy_hole hcpyM) hm (ha ▸ hτ) (hl' hL)).mono
       fun _ hx ↦ hx.symm)
 
 end

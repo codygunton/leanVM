@@ -152,7 +152,7 @@ theorem OutAt.spreadEnv [κ.Win] (T : SrcOk X N0) (O : OutAt X t bl buf st) : Sp
   refine ⟨T.win.pos, by rw [group_bytes X]; exact O.bufNw, fun i hi =>
     (A.mem.foot _ (SrcCx.own_wr (.inr (.inl (hg _ (ProverAsm.Runtime.inRange_ofLt hi)))))).1,
     fun q hq => ⟨SrcCx.own_rd (.inr (.inl (hg q hq))), A.mem.off T (.inr (hg q hq))⟩, fun i hi => ?_, fun i hi => ?_,
-    fun i hi q hq => ?_, fun i hi i' hi' hne q hq hq' => ?_, c1, c2, c3, c4, fun q hq => SrcCx.stk_acc hq,
+    fun i hi q hq => ?_, fun i hi i' hi' hne q hq hq' => ?_, c1, c2, fr_al A.mem.pre.2.2.2.2.1, c3, c4, fun q hq => SrcCx.stk_acc hq,
     A.mem.got.1, A.mem.got.2, fun q hq => ⟨(A.mem.shared T (hgR q hq)).2.1, fun h =>
       (A.mem.shared T (hgR q hq)).2.2 (.inr (.inr h))⟩⟩
   · rw [hrow]

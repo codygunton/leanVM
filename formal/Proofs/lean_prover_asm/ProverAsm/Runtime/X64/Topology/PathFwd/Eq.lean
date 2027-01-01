@@ -6,7 +6,9 @@ public import ProverAsm.Runtime.X64.Topology.PathFwd.Contract
 public import ProverAsm.Runtime.X64.Topology.PathFwd.EqWalks
 public import Elf.X64.Frame
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverAsm.Runtime.X64.Topology.PathFwd.EqWalks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `<Component as PartialEq>::eq` meets its contract
@@ -124,7 +126,7 @@ theorem eq_spec (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! eqLabel 
     ⟨h.stk, Nat.le_trans (Nat.le_add_right _ _) hS, Nat.le_refl _, fun _ h ↦ (nomatch h), fun _ h ↦ h.elim⟩
   have F' : Fn S 32 8 NoG rs m0 := F.re (by decide) (by decide)
   have z : ∀ x : BitVec 64, x + BitVec.ofNat 64 0 = x := fun x ↦ BitVec.add_zero x
-  refine In.walk (kp := kp) hp F (st := ⟨m0, _⟩) (.start F h.df) [] (Rs m0) (fun r hr ↦ ?_) .nil (fun _ h ↦ nomatch h)
+  refine In.walk (kp := kp) hp F (st := ⟨m0, _⟩) (.start F h.df.df) [] (Rs m0) (fun r hr ↦ ?_) .nil (fun _ h ↦ nomatch h)
       wEntry 29 []
     (by decide +kernel) ⟨rfl, rfl, rfl, rfl, trivial⟩ rfl hk
     (fun E hE ↦ ⟨((hE.ptr (r := 0) (o := 32) rfl rfl).trans fr_top).symm, (hE.ptr0 (r := 1) rfl).symm,
@@ -165,17 +167,17 @@ theorem eq_spec (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! eqLabel 
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl | rfl | rfl
   · -- other kinds
-    obtain ⟨a, b, c⟩ := early F h.df hE hm hI (by decide +kernel) hpc
+    obtain ⟨a, b, c⟩ := early F h.df.df hE hm hI (by decide +kernel) hpc
     exact .done _ ⟨a, b, c, .inl (al0 hm rfl)⟩
   · -- prefixes: no
     have h1 := of_decide_eq_true ((zero64 k1).symm.trans hc.1)
     omega
   · -- one kind, no name
-    obtain ⟨a, b, c⟩ := early F h.df hE hm hI (by decide +kernel) hpc
+    obtain ⟨a, b, c⟩ := early F h.df.df hE hm hI (by decide +kernel) hpc
     have h1 := of_decide_eq_false (name.symm.trans (nott hc.1))
     exact .done _ ⟨a, b, c, .inr ⟨tags (notf hc.2.2.1), fun h9 ↦ absurd (h9 ▸ rfl) h1⟩⟩
   · -- names of other lengths
-    obtain ⟨a, b, c⟩ := early F h.df hE hm hI (by decide +kernel) hpc
+    obtain ⟨a, b, c⟩ := early F h.df.df hE hm hI (by decide +kernel) hpc
     exact .done _ ⟨a, b, c, .inl (al0 hm rfl)⟩
   · -- names of one length: `bcmp`
     have ht := tags (notf hc.2.2.2.1)
@@ -200,7 +202,7 @@ theorem eq_spec (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! eqLabel 
       unfold BcmpPre
       rw [rdi, rsi, rdx]
       exact ⟨hI1.stack F' rsp hS, oa.1, ob.1, oa.2.1, ob.2.1⟩
-    refine Eventually.bind (hb.call_keeps hpc.1 pre hI1.df) fun st2 ⟨⟨hpc2, hsp2, hv, hs2, hsv2⟩, hd2⟩ ↦ ?_
+    refine Eventually.bind (hb.call_keeps hpc.1 pre (by call_rule hI1.df)) fun st2 ⟨⟨hpc2, hsp2, hv, hs2, hsv2⟩, hd2⟩ ↦ ?_
     have hI2 : In S 32 NoG rs kp m0 st2.data := hI1.call F' rsp hS (G' := NoG)
       ⟨hsv2, hd2.trans hI1.df, fun p hp ↦ hs2 p fun h' ↦ hp (.inl h')⟩ (fun _ h' ↦ h'.elim) (by decide)
     refine Eventually.mono (back hp F' hI2 (hpc2.trans hpc.2) (hsp2.trans (by rw [rsp]))) fun st3 ⟨a, b, c, d⟩ ↦

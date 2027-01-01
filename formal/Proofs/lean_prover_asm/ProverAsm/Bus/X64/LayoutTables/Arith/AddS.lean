@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Arith.Add
 public import ProverAsm.Bus.X64.LayoutTables.Recs.Free
 public import ProverAsm.Bus.X64.LayoutTables.ContractCallees
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `flushes_arith`: `Form::add_scaled` into an accumulator
@@ -304,7 +305,7 @@ theorem a_free (hfree : FreeSpec rt Sr) (hSr : Sr + 688 ≤ S) (h : FlushesArith
     rw [Env.base_eq hrb, BitVec.ofInt_ofNat, BitVec.add_zero]
   exact held_free hfree hC hSr hBl hBal hA hstd hm hpc hF
       (fun _ _ => blkIn_mono hbl fun x hx => List.mem_append_left _ hx) hrb hbp hrdi1 hfo hcv hrsp hrec
-    (fun d2 q hq => by rw [hBb] at hq; cases hq) (fun d2 => hQ d2 hA.p.2.1) hpadF
+    (fun d2 q hq => by rw [hBb] at hq; cases hq) (fun d2 => hQ d2 hA.p.2.1) hpadF (.of h.1.2.2.1 h.1.2.1)
 
 end
 

@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Keep
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Loop
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Inner
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Spec
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Mem::spread` (x86-64): the loop's head, the free and the end of an empty stack
@@ -242,7 +244,7 @@ theorem free_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.S) 
   have hbm : (mh.ptr, 4 * mh.cap.toNat) ∈ th.block 4 ++ mh.block 4 :=
     List.mem_append_right _ (by rw [hblk]; exact List.mem_singleton_self _)
   obtain ⟨hbl, hbpos, -⟩ := I1.tmpLive _ hbm
-  refine free_call_off hfree hpcf hpre I1.df (by rw [hrdi]; exact hbl)
+  refine free_call_off hfree hpcf hpre (by call_rule I1.df) (by rw [hrdi]; exact hbl)
     (fun i hi hs ↦ src_not_stack (hsub.1 _ hs) (I1.src hP (List.mem_append_right _ hbm)
       (by rw [hrdi]; exact inRange_of_lt _ hi)))
     fun st2 σ' hpc2 hrsp2 hsv2 hdf2 hF hl _ ↦ ?_

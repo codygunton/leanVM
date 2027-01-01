@@ -4,6 +4,7 @@ public import ProverAsm.Commit.X64.Keep.RunStable
 public import ProverAsm.Commit.X64.Keep.PubAnchor
 public import ProverAsm.Commit.X64.Absorb.OnceDone
 public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!

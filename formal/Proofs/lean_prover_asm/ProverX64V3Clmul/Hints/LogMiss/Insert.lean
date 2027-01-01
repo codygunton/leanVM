@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.LogMiss.Probe
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `GPow::log_miss`: the insertion (`b12`, `b13`) and the found exponent (`b14`)
@@ -151,7 +153,7 @@ theorem callInsert (hp : Placed code k) (C : Ctx c) (hins : InsertAllocSpec c.rt
     inRange_sub (o := indexOff) (by decide) hq
   have hpre : InsertPre c.rt (c.S + 32) σ h.index t.index st1.data := by
     rw [InsertPre, e_rdi, e_rsi, n_ins]
-    refine ⟨cr.rtpre C e_rsp, hdf1.trans hst.df, by simp only [insertFrame]; have := C.hS; omega,
+    refine ⟨cr.rtpre C e_rsp, (by call_rule hdf1.trans hst.df), by simp only [insertFrame]; have := C.hS; omega,
       cr.gp.2.2.2.1, cr.inv.index_wf,
       ⟨fun b hb ↦ cr.live b (hixb.subset hb), fun i hi ↦ by
           have := cr.a_mapped C (24 + i) (by simp [indexBytes] at hi; omega)

@@ -61,7 +61,7 @@ theorem sums_cell (hs : SiteLay x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (B
 /-- **`drain`'s `Hyp` at `step_sums::<1>`'s site**, its claims from `claimRun1` (which stop at `AtStop`). -/
 theorem sums_hyp1 (hoff : SeqOffLib.Claims lib rt S T (ProverX64V3Clmul.KeccakGkr.StepSums.job y) cell (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y)
       (Bytes y) y.eff (regionsW y.reg y.tasks) (fun _ ↦ RdG y) AtStop)
-    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64)
@@ -88,7 +88,7 @@ entry where `fold_group` panics, by `M`; its steps from `n` kept `F` and met `At
 `i`'s stack, which the claims' `memset` writes). `LibApart` is an OPEN premise, for P.02's certificate. -/
 theorem sums_drain_safe1 (hoff : SeqOffLib.Claims lib rt S T (ProverX64V3Clmul.KeccakGkr.StepSums.job y) cell (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y)
       (Bytes y) y.eff (regionsW y.reg y.tasks) (fun _ ↦ RdG y) AtStop)
-    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64)

@@ -5,7 +5,9 @@ public import ProverAsm.Runtime.RtCuts
 public import ProverAsm.Runtime.ClaimIn
 public import ProverAsm.Commit.X64.Mem
 public import ProverAsm.Runtime.X64.SegCalls
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A claim's segment that ends at a call which keeps the live blocks
@@ -128,7 +130,7 @@ theorem QuietCall.here {st st1 : MachineState} (h : QuietCall D m0 γ st.data.dm
 
 /-- **A segment that ends at `__tls_get_addr`**: `QuietIn`, given the next boundary at each return. -/
 theorem QuietCall.tlsIn {st st1 : MachineState} (h : QuietCall D m0 γ st.data.dmem S st1.data) (hU : U) (hA : ¬ A)
-    (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hpc : st1.pc = Kraken.label! "__tls_get_addr@PLT")
+    (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hcr : CallRule st1.data) (hpc : st1.pc = Kraken.label! "__tls_get_addr@PLT")
     (hm : Mapped st1.data.dmem (reg st1.data .rdi) 16) (hnw : NoWrap (reg st1.data .rdi) 16)
     (hR : ∀ q, InRange (reg st1.data .rdi) 16 q → R c q)
     (hB : ∀ (σ' : RtState) (st' : MachineState), RtPost D.rt S γ.rt σ' (fun _ => False) st1.data st'.data →
@@ -137,27 +139,27 @@ theorem QuietCall.tlsIn {st st1 : MachineState} (h : QuietCall D m0 γ st.data.d
       B c m0 (i + 1) (γ.tok c.worker) st') :
     QuietIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st1
       (SegPost D U A W Q n B c m0 i γ st fun _ => False) :=
-  .inl ⟨S, γ.rt, ⟨hS, rfl⟩, hpc, h.pre, hm, hnw, h.df,
+  .inl ⟨S, γ.rt, ⟨hS, rfl⟩, hpc, h.pre, hm, hnw, hcr,
     fun q hq => hq.elim (fun hq => .inr (.inr (.inr (.inl (h.sub q hq))))) fun hq => .inl (hR q hq),
     fun q hq => .inr (.inl (h.sub q hq)),
     fun st' ⟨h1, h2, ⟨σ', hp, hl, hx, hh⟩, hdf⟩ => h.segPost hU hA hi hp hl hh (hB σ' st' hp hl h1 h2 hdf hx)⟩
 
 /-- **A segment that ends at `__cxa_thread_atexit_impl`**: `QuietIn`, given the next boundary at each return. -/
 theorem QuietCall.cxaIn {st st1 : MachineState} (h : QuietCall D m0 γ st.data.dmem S st1.data) (hU : U) (hA : ¬ A)
-    (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hpc : st1.pc = Kraken.label! "__cxa_thread_atexit_impl")
+    (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hcr : CallRule st1.data) (hpc : st1.pc = Kraken.label! "__cxa_thread_atexit_impl")
     (hdso : reg st1.data .rdx = addrOf dsoHandleWordLabel)
     (hB : ∀ (σ' : RtState) (st' : MachineState), RtPost D.rt S γ.rt σ' (fun _ => False) st1.data st'.data →
       σ'.live = γ.rt.live → st'.pc = retOf st1.data → rspOf st'.data = rspOf st1.data + 8#64 → st'.data.df = false →
       B c m0 (i + 1) (γ.tok c.worker) st') :
     QuietIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st1
       (SegPost D U A W Q n B c m0 i γ st fun _ => False) :=
-  .inr ⟨S, γ.rt, ⟨hS, rfl⟩, hpc, h.pre, h.df, hdso,
+  .inr ⟨S, γ.rt, ⟨hS, rfl⟩, hpc, h.pre, hcr, hdso,
     fun q hq => ⟨.inr (.inr (.inr (.inl (h.sub q hq)))), .inr (.inl (h.sub q hq))⟩,
     fun st' ⟨h1, h2, ⟨σ', hp, hl, hh⟩, hdf⟩ => h.segPost hU hA hi hp hl hh (hB σ' st' hp hl h1 h2 hdf)⟩
 
 /-- The same as `RtCallIn`, given the next boundary at each return. -/
 theorem QuietCall.tls {st st1 : MachineState} (h : QuietCall D m0 γ st.data.dmem S st1.data) (hU : U) (hA : ¬ A)
-    (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hpc : st1.pc = Kraken.label! "__tls_get_addr@PLT")
+    (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hcr : CallRule st1.data) (hpc : st1.pc = Kraken.label! "__tls_get_addr@PLT")
     (hm : Mapped st1.data.dmem (reg st1.data .rdi) 16) (hnw : NoWrap (reg st1.data .rdi) 16)
     (hR : ∀ q, InRange (reg st1.data .rdi) 16 q → R c q)
     (hB : ∀ (σ' : RtState) (st' : MachineState), RtPost D.rt S γ.rt σ' (fun _ => False) st1.data st'.data →
@@ -166,18 +168,18 @@ theorem QuietCall.tls {st st1 : MachineState} (h : QuietCall D m0 γ st.data.dme
       B c m0 (i + 1) (γ.tok c.worker) st') :
     RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st1
       (SegPost D U A W Q n B c m0 i γ st fun _ => False) :=
-  (h.tlsIn hU hA hi hS hpc hm hnw hR hB).call
+  (h.tlsIn hU hA hi hS hcr hpc hm hnw hR hB).call
 
 /-- The same as `RtCallIn`, given the next boundary at each return. -/
 theorem QuietCall.cxa {st st1 : MachineState} (h : QuietCall D m0 γ st.data.dmem S st1.data) (hU : U) (hA : ¬ A)
-    (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hpc : st1.pc = Kraken.label! "__cxa_thread_atexit_impl")
+    (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hcr : CallRule st1.data) (hpc : st1.pc = Kraken.label! "__cxa_thread_atexit_impl")
     (hdso : reg st1.data .rdx = addrOf dsoHandleWordLabel)
     (hB : ∀ (σ' : RtState) (st' : MachineState), RtPost D.rt S γ.rt σ' (fun _ => False) st1.data st'.data →
       σ'.live = γ.rt.live → st'.pc = retOf st1.data → rspOf st'.data = rspOf st1.data + 8#64 → st'.data.df = false →
       B c m0 (i + 1) (γ.tok c.worker) st') :
     RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st1
       (SegPost D U A W Q n B c m0 i γ st fun _ => False) :=
-  (h.cxaIn hU hA hi hS hpc hdso hB).call
+  (h.cxaIn hU hA hi hS hcr hpc hdso hB).call
 
 /-! ## What a return leaves -/
 

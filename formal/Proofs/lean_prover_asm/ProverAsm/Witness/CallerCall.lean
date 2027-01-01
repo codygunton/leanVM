@@ -328,7 +328,7 @@ theorem preQ (hP : Shaped L ws bl) (hF : HostFacts G C) (B : Nat) :
   have no_own : ∀ {q : BitVec 64}, 0x20000000 ≤ q.toNat → ¬ σQ.own q := fun h ho ↦ by
     have := (Two.own2 (own_sub (own_subQ ho))).1
     omega
-  refine ⟨rtQ hF B, rfl, hP.prog _ has_program, fun b hb ↦ live_blocks (hP.sub b hb), fun b hb i hi hs ↦ ?_, slice_nil,
+  refine ⟨rtQ hF B, ⟨show (0x40000008#64).toNat % 16 = 8 by decide, rfl⟩, hP.prog _ has_program, fun b hb ↦ live_blocks (hP.sub b hb), fun b hb i hi hs ↦ ?_, slice_nil,
     ⟨[], fun _ _ ↦ slice_nil, fun _ h ↦ absurd h List.not_mem_nil⟩, rfl, fun j hj ↦ ?_, rfl, fun o ho ↦ ?_,
     ⟨got_objects hF (A := 0x28000500) (by decide) (by decide), got_objects hF (A := 0x28000400) (by decide) (by decide)⟩, show (0x40000008#64).toNat % 16 = 8 by decide⟩
   · have h1 := stack_atQ hs

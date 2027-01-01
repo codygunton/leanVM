@@ -3,8 +3,10 @@ module
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.Base
 public meta import ProverX64V3Clmul.KeccakGkr.ProveLayer.Base
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.SlotInit
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.KeccakGkr.ProveLayer.SlotInit
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `prove_layer`'s set-up of `skip_sums`' dispatch (x86-64)
@@ -247,7 +249,9 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
   have hdx1 : (reg st1.data .rdx).toNat = 128 * T := by
     rw [kr1 .rdx (by simp), hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hfN := h.fr.frame_nw
-  refine posix_memalign_call hpm hpc1 (L1.rtPre hSi) L1.df ⟨7, by decide, by rw [hsi1]; rfl⟩ ?_ ?_ ?_ ?_
+  refine posix_memalign_call hpm hpc1 (L1.rtPre hSi) (.of (by
+      rw [L1.rsp, h.fr.base_add (o := 8) (show 8 < 74480 by decide)]
+      have := h.fr.al; omega) L1.df) ⟨7, by decide, by rw [hsi1]; rfl⟩ ?_ ?_ ?_ ?_
     (by omega) fun st2 σ' hpc2 hrsp2 hsv hdf2 hF hres ↦ ?_
   · rw [hdi1]; intro i hi; rw [add_add_ofNat]; exact (L1.frameAt (by omega)).1
   · rw [hdi1]

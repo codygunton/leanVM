@@ -216,7 +216,7 @@ def SeqOffLib.Claims [Host] (lib : Int64 → Prop) (rt : Runtime) (S T : Nat) (j
     (Inv : DataMem → Prop) (J : BitVec 64 → Prop) (eff : Claim → DataMem → DataMem) (W R : Claim → BitVec 64 → Prop)
     (stop : MachineState → Prop) : Prop :=
   ∀ c, ClaimOf T job.tasks c → ∀ m, ClaimPre S job cell Inv J (fun _ _ ↦ True) c m → GotSeen m S →
-    Eventually (RunStepOff lib Host.exe rt (fun q ↦ R c q ∨ W c q ∨ scratchRet m S q) (fun q ↦ W c q ∨ scratchRet m S q))
+    Eventually (RunStepOff lib Host.exe rt.loose (fun q ↦ R c q ∨ W c q ∨ scratchRet m S q) (fun q ↦ W c q ∨ scratchRet m S q))
       (fun st ↦ RetOf (fun m m' ↦ SameOutside (eff c m.dmem) m'.dmem (scratch m S) ∧ Saved m m' ∧ m'.df = false) m st ∨
         stop st) ⟨m, job.entry⟩
 
@@ -258,7 +258,7 @@ variable {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 
 /-- **`Hyp.claim` at the site**, from the claims' `ClaimRunIn`. -/
 theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : SeqOffLib.Claims lib rt S T job cell Inv J eff W (fun _ ↦ R) stop)
-    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (g : Geo x) (hs : SiteLay x job J R cell S wk T F) {v w r : Nat} {st : MachineState}
     (hC : Calls k x job T v w r st) (hI : DrainWalk.Inv x job st.data.dmem) (hJ : SiteJ Inv J cell wk x S st.data.dmem) :
@@ -334,7 +334,7 @@ theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : SeqOffLib.Claims lib
 
 /-- **`drain`'s `Hyp` at the site.** -/
 theorem site_hyp (sh : Shape T job Inv J R eff W) (hrun : SeqOffLib.Claims lib rt S T job cell Inv J eff W (fun _ ↦ R) stop)
-    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
@@ -406,7 +406,7 @@ view, or in `Stp` (the claims' `stop` weakened before the lift), in every fair r
 have kept `F`. `LibApart` is an OPEN premise, for P.02's certificate. -/
 theorem site_drain_ends (sh : Shape T job Inv J R eff W)
     (hrun : SeqOffLib.Claims lib rt S T job cell Inv J eff W (fun _ ↦ R) stop)
-    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
@@ -441,7 +441,7 @@ the claim's or of thread `i`'s stack, `siteW`, which the claims' library calls w
 for P.02's certificate. -/
 theorem site_drain_safe (sh : Shape T job Inv J R eff W)
     (hrun : SeqOffLib.Claims lib rt S T job cell Inv J eff W (fun _ ↦ R) stop)
-    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
@@ -472,7 +472,7 @@ and thread `i`'s steps write only `WrAt` (with `siteW`) and read only `RdAt` (wi
 the thread's stack). -/
 theorem site_drain_rd (sh : Shape T job Inv J R eff W)
     (hrun : SeqOffLib.Claims lib rt S T job cell Inv J eff W (fun _ ↦ R) stop)
-    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
@@ -507,7 +507,7 @@ counter: `Keep`'s other half, that no thread writes the job after the dispatch's
 is a locked step, which drains its buffer). -/
 theorem site_drain_keep (sh : Shape T job Inv J R eff W)
     (hrun : SeqOffLib.Claims lib rt S T job cell Inv J eff W (fun _ ↦ R) stop)
-    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : LibOffProg lib)
     (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)

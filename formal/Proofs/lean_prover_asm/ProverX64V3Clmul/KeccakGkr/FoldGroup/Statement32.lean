@@ -23,7 +23,7 @@ theorem foldGroupSpecR32 [Host] {tr : MachineState → (MachineState → Prop) �
 
 /-- **`fold_group::<32>`'s contract.** -/
 theorem foldGroupStatement32 [Host] {rt : Runtime} (k S S' : Nat) : FoldGroupStatement rt 32 k S S' :=
-  fun _ hp hS hset ↦ foldGroupSpec_of (foldGroupSpecR32 hp hS (.of_spec hset))
+  fun _ hp hS hset ↦ foldGroupSpec_of (foldGroupSpecR32 hp hS (.of_spec hset fun _ h ↦ h))
 
 end
 

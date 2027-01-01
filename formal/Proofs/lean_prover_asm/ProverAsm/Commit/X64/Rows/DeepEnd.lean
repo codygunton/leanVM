@@ -265,6 +265,7 @@ theorem deep_end {Sr : Nat} {xs : List K} {w out f : BitVec 64} {pt pl : BitVec 
   have hpreT : TailPre k rt S { σ with own := fun q => σ.own q ∨ InRegions [pt, pl] q } σ
       { m0 with dmem := st.data.dmem } out f (n * ps.length) pt pl st :=
     { pc := hj.pc
+      al := hW.al
       mem := rfl
       df := hj.df
       rsp := hj.rsp

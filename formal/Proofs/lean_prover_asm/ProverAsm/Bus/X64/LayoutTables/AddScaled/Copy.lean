@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Clone
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Search
 public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.AddScaled.Clone
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FormAddScaled
@@ -79,8 +80,12 @@ theorem kc2_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr 
   have hsrc1 : ∀ j < 8 * L, st1.data.dmem.get? (kb.ptr + BitVec.ofNat 64 j) =
       m0.dmem.get? (kb.ptr + BitVec.ofNat 64 j) := fun j hj =>
     mine_leaf hC hA (std0_dirty hc) hm (lim := [(0, 0, 8)]) (by decide +kernel) (by decide +kernel) (hsb j hj)
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ st1.data.df = false := by
-    refine ⟨?_, callee_stackOk_rt hC hSr hrsp hk01, hW1.2.1⟩
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ DataRule rt (CopyMem Sr st1.data) st1.data := by
+    refine ⟨?_, callee_stackOk_rt hC hSr hrsp hk01, .of_rt (.of_sub hpre.2.2.1 hrsp (by decide) hW1.2.1)
+      (callee_rtPre_rt hC hSr hrsp hk01 hW1.1) fun q hq ho => by
+      rw [hrdi, hrdx] at hq
+      obtain ⟨i, hi, rfl⟩ := InRange.offset hq
+      exact (hnb.2.2 i hi).2 ho⟩
     simp only [MemcpyPre, hrdi, hrsi, hrdx]
     refine ⟨callee_stackOk_rt hC (by omega) hrsp hk01, hnb.1, fun j hj => by rw [hsrc1 j hj]; exact (hsb j hj).1,
       hnb.2.1, hsnw, apart_of_new (by omega) (fun j hj => (hnb.2.2 j hj).1) (by omega)

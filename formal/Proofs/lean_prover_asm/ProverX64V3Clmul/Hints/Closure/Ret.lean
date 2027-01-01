@@ -66,7 +66,7 @@ theorem ret_step (hp : Placed code k) (C : CCtx c)
     · exact cr.blk_not_stk C hq (by rw [C.stk_iff]; omega)
   have e151 : reg st1.data .r15 = reg st.data .rax := hm1.regs _ _ hr151
   have e141 : reg st1.data .r14 = c.tab := (hm1.regs _ _ (hk1 .r14 (by simp))).trans h14
-  refine memcpy_call C cr1 ersp1 (hdf1.trans hdf) (dst := c.loc) (src := c.cpy) (n := 648)
+  refine memcpy_call C cr1 (hno := fun i hi ↦ cr1.stk_not_own C (by rw [add_off]; exact hfrm _ (by omega))) ersp1 (hdf1.trans hdf) (dst := c.loc) (src := c.cpy) (n := 648)
     ((hm1.regs _ _ hrdi1).trans (ptr_eval (rs := [(gotAddr "memcpy", 8)]) 32))
     ((hm1.regs _ _ hrsi1).trans (ptr_eval (rs := [(gotAddr "memcpy", 8)]) 680))
     (by rw [show reg st1.data .rdx = _ from hm1.regs _ _ hrdx1]; rfl)
@@ -118,7 +118,7 @@ theorem ret_step (hp : Placed code k) (C : CCtx c)
     (hm3.regs _ _ (hk3 .r14 (by simp))).trans ((hsv2 .r14 rfl).trans e141)
   have e153 : reg st3.data .r15 = reg st.data .rax :=
     (hm3.regs _ _ (hk3 .r15 (by simp))).trans ((hsv2 .r15 rfl).trans e151)
-  refine memcpy_call C cr3 ersp3 (hdf3.trans hdf2) (dst := c.tab)
+  refine memcpy_call C cr3 (hno := fun i hi ho ↦ C.g_not_fresh' (inRange_off0 (by simp only [tableBytes]; omega)) (cr3.own_fresh ho)) ersp3 (hdf3.trans hdf2) (dst := c.tab)
     (src := c.loc) (n := 648) ((hm3.regs _ _ hrdi3).trans ((hsv2 .r14 rfl).trans e141))
     ((hm3.regs _ _ hrsi3).trans ((hsv2 .rbx rfl).trans ((hm1.regs _ _ hrbx1).trans
       (ptr_eval (rs := [(gotAddr "memcpy", 8)]) 32))))

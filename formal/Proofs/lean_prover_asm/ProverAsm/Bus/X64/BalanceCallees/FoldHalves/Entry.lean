@@ -1,7 +1,9 @@
 module
 
 public import ProverAsm.Bus.X64.BalanceCallees.FoldHalves.Blk
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `from_iter<F192>`: the entry
@@ -202,7 +204,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 48
     have hrt1 : RtAt rt σ0 m0 σ0 st1.data :=
       rtAt_frame hpre hS hA hstd hm wwCall (by decide) hrt
     have hPc := rtpre_callee (fpre hpre) hSr (by decide) hrsp hk1 hrt1.1 hrt1.got
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, hm.df.trans hdf⟩ rfl
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, (by call_rule hm.df.trans hdf)⟩ rfl
       (σ := σCall) (res := [(.rax, 25)]) (resM := []) (p := 5) (lim := [(0, 0, 48)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
       okCall ?_) fun st2 h => .inr ⟨_, h⟩

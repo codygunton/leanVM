@@ -136,13 +136,13 @@ def StU (m : MachineData) (n : Nat) (st u : BitVec 64) : Prop :=
 
 /-- **At a round's start** (directive `725`, `.LBB206_57`): the frame, its word `40` the state and
 `24` `u`, RBX the state; the two apart from the frame and `linear`'s stack below it; `linear`'s
-tables apart from what is written; the direction flag clear. -/
+tables apart from what is written; the calling rule. -/
 def FcLinearPre (m : MachineData) : Prop :=
   let st := fcPtr m 40; let u := fcPtr m 24
   let W : BitVec 64 → Prop := fun p ↦
     InRange st stateBytes p ∨ InRange u stateBytes p ∨ FcFrameAndBelow m roundStack p
   FcFrameOk m ∧ BelowOk m roundStack ∧ reg m .rbx = st ∧ StU m roundStack st u ∧
-    (∀ t ∈ linearTables, TableOff m.dmem t W) ∧ CallRule m
+    (∀ t ∈ linearTables, TableOff m.dmem t W) ∧ m.df = false
 
 /-- **What the call accesses**: `u`, the frame and `linear`'s stack below it; it only reads the state and `linear`'s tables. -/
 structure FcLinearIn (Rd Wr : BitVec 64 → Prop) (m : MachineData) : Prop where
@@ -175,12 +175,12 @@ variable [Kraken.Labels]
 
 /-- **Before χ** (directive `774`), round `r = R14` (`1 ≤ r ≤ 24`): the frame, its word `40` the
 state, `24` `u`, `224` the state plus `32` and `128` `u` plus `32`; the two apart from each other
-and the frame; the round constants apart from the state; the direction flag clear. -/
+and the frame; the round constants apart from the state; the calling rule. -/
 def FcChiPre (m : MachineData) : Prop :=
   let st := fcPtr m 40; let u := fcPtr m 24; let r := (reg m .r14).toNat
   FcFrameOk m ∧ 1 ≤ r ∧ r ≤ 24 ∧
     frameWord m 224 = (st + 32#64).toNat ∧ frameWord m 128 = (u + 32#64).toNat ∧
-    StU m 0 st u ∧ TableOff m.dmem (rcLabel, rcBytes) (InRange st stateBytes) ∧ CallRule m
+    StU m 0 st u ∧ TableOff m.dmem (rcLabel, rcBytes) (InRange st stateBytes) ∧ m.df = false
 
 /-- **What χ and ι access**: the state; they only read `u`, the frame and the round constants. -/
 structure FcChiIn (Rd Wr : BitVec 64 → Prop) (m : MachineData) : Prop where

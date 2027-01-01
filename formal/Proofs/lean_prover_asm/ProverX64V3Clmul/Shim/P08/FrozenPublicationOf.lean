@@ -164,7 +164,7 @@ def ExecutorFirst [Host] (c : Call) : Prop :=
     ExecuteWithSharedBy c.Clean ColdStop (publishVocab c.tb c.tlsOff c.σ c.m c.m.dmem) (shimRepr.only (· = c.program)) C (ProverAsm.Contract.Prove.pagedReprOf Unit PagesExact) (c.rt.withBudget c.lib) (c.S - 1024) c.x Z c.σ c.m
 
 /-- **`memcpy` passes no exit.** -/
-def MemcpyFirst [Host] (c : Call) : Prop := Shim.CpuProve.MemcpyBy (step1 Host.exe) (c.S - 1024) → Shim.CpuProve.MemcpyBy c.Clean (c.S - 1024)
+def MemcpyFirst [Host] (c : Call) : Prop := Shim.CpuProve.MemcpyBy c.rt (step1 Host.exe) (c.S - 1024) → Shim.CpuProve.MemcpyBy c.rt c.Clean (c.S - 1024)
 
 /-- **The call of `layout_of` from `prove_execution` passes no exit**: what the text's `LayoutOfSpec` says of it by steps of the machine holds by steps that pass none. -/
 def LayoutFirst [Host] (c : Call) : Prop :=
@@ -254,7 +254,7 @@ theorem start_of (H : c.Premises) (h1 : c.ResultApart) (h2 : c.PublicApart) (h3 
       exact ((B.held.held r (List.mem_append_left _ hr)).2 q hx).2.1 b hb hq
   refine ⟨Hm, ?_, .of_callImage B (fun q hf hz ↦ ?_) I.hole ⟨I.link.path, ht.1, ht.2⟩ hx⟩
   · exact {
-      pre := ⟨p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, ⟨p12, hgot⟩, p13⟩
+      pre := ⟨p1, ⟨p13, p2⟩, p3, p4, p5, p6, p7, p8, p9, p10, p11, ⟨p12, hgot⟩, p13⟩
       rate := H.rate
       shared := ⟨readyVocab_today hsh.1 h5, hsh.2⟩
       inputs := ⟨g1, wbl, g2, fun b hb ↦ ⟨(g3 b hb).1, (g3 b hb).2.1, fun i hi ↦ ⟨((g3 b hb).2.2 i hi).1, id⟩⟩⟩
@@ -298,7 +298,11 @@ end
 section
 variable [Host]
 
-/-- **The fixed text of the publication**, from the landed proofs and the named premises. The module's text says of what kind each is. -/
+/-- **The fixed text of the publication**, from the landed proofs and the named premises. The module's text says of what kind each is.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear. The fixed text asks for both in `CpuProvePre`.
+
+**Build nothing on this theorem: use `p08_fixed`.** It only records what the fixed text lacks. A premise of the form `∀ c, c.Premises → …` speaks of each call that the text's premises allow, and can fail for one of them: `h_returnOutside` fails for a call
+that returns to `cpu::prove`'s entry (`not_p08_of_return`). -/
 theorem frozen_p08_of
     -- The linked file.
     (h_stopLabels : LabelsAlone stopLabels)
@@ -361,7 +365,7 @@ theorem frozen_p08_of
         have h2 : Execute.ExecOnce.frameSize = 2896 := rfl
         omega) ⟨m', Kraken.label! ProverAsm.Contract.Prove.executeWithLabel⟩ (fun _ ↦ (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨m', Kraken.label! ProverAsm.Contract.Prove.executeWithLabel⟩))) hser hC σ' H' program' bl' m' hm'
     exact Eventually.monoR (DispKit.eventually_tied h) fun _ ↦ Or.imp_right fun h ↦ h.elim (fun h ↦ .inl h.1) fun h ↦ .inr h.setupStop
-  have hcopy : Shim.CpuProve.MemcpyBy c.Clean (S - 1024) := h_memcpyFirst c H (a7.memcpy.up (show Sr ≤ S - 1024 by
+  have hcopy : Shim.CpuProve.MemcpyBy c.rt c.Clean (S - 1024) := h_memcpyFirst c H (a7.memcpy.up (show Sr ≤ S - 1024 by
     have h1 : Sr ≤ c.lib := Nat.le_max_left _ _
     omega))
   -- the sizes of the run and of the program

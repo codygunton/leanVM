@@ -263,6 +263,10 @@ end
 section
 variable [Host] {rt : Runtime} {Z : BitVec 64 → Prop} {σ0 : RtState} {m0 : MachineData} {S : Nat}
 
+/-- `memcpy`'s contract at `segRt`: its fixed bytes are the runtime's own. -/
+theorem memcpySpec_seg (h : MemcpySpec rt S) : MemcpySpec (segRt rt Z σ0 m0) S :=
+  h.of_inv fun _ d hi ↦ let ⟨⟨r, e, h1, _⟩, _⟩ := hi; ⟨r, d, h1, fun _ hq ↦ ⟨e ▸ .inl hq, rfl⟩⟩
+
 /-- `free`'s contract at `segRt`: it makes no new live block. -/
 theorem freeSpec_seg (h : FreeSpec rt S) : FreeSpec (segRt rt Z σ0 m0) S := fun σ n m ⟨⟨hp, hb⟩, h1⟩ ↦ by
   obtain ⟨hp, hl⟩ := rtPre_watch.mp hp

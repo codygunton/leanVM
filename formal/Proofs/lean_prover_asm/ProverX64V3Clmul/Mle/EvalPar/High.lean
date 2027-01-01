@@ -2,7 +2,9 @@ module
 
 public import ProverX64V3Clmul.Mle.EvalPar.Ent
 public import ProverX64V3Clmul.Mle.FillTab.Inline
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.Mle.EvalPar.Exec
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `mle_eval_par`'s `high` (x86-64)
@@ -227,7 +229,7 @@ theorem high_spec (hp : Placed code k) {Full : Prop} {Stp : MachineState → Pro
   have hpos4 : (reg st4.data .rdi).toNat = 24 * hOf pt := by
     have : 24 * hOf pt < 2 ^ 64 := by omega
     rw [hrdi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt this]
-  refine Eventually.bind (Spec.apply (hmal σc) hpc ⟨hmid4.rtPre hb0 hrsp4' hTc, hpos4, hdf4⟩)
+  refine Eventually.bind (Spec.apply (hmal σc) hpc ⟨hmid4.rtPre hb0 hrsp4' hTc, hpos4, (by call_rule hdf4)⟩)
     fun st5 ⟨hpc5, hrsp5, ⟨⟨σ2, hal⟩, hfull⟩, hdf5⟩ ↦ ?_
   replace hmid4 := hmid4.weak hw
   replace he := he'

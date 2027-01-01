@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Call
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `tables`' phase G: `named(JUMP_COLUMNS)`
@@ -133,7 +135,7 @@ theorem named_call (hnamed : NamedTo Stp rt Sr) (hSr : namedStack Sr + 2064 ≤ 
       exact ⟨(g 22, 624), List.mem_append_right _ (List.mem_append_left _
         (show (g 22, 624) ∈ r.rb g by simp only [GRecs.rb, hbf, ite_true, List.mem_singleton])), inRange_add hi⟩
   · -- `named`'s precondition
-    refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt, hdf, by rw [hrsi]; exact strs_of hpre ht hrod,
+    refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt, (by call_rule hdf), by rw [hrsi]; exact strs_of hpre ht hrod,
       by rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]; show (BitVec.ofNat 64 rs.length).toNat = _
          rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show rs.length < 2 ^ 64 by omega)],
       hrs, h24, fun i hi => ?_,

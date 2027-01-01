@@ -4,6 +4,7 @@ public import ProverAsm.Contract.Prove.HoldStarted
 public import ProverAsm.Contract.Prove.PublishCaller
 public import ProverX64V3Clmul.Execute.ExecOnce.SeedAtRun
 import ProverX64V3Clmul.Shim.EntryImage
+import ProverAsm.Runtime.Mono
 import ProverAsm.Heavy
 
 /-!
@@ -189,7 +190,7 @@ theorem once_of_prove [Host] {PR : ProgramRepr} {V : ExecVocab} {rt : Runtime} {
     exact ⟨g1, wb, g2, g3⟩
   refine (cpu_prove_shared_mid (ι := Empty) (V := V.pin H0) (C := C) (XR := noRun) (Z := callMine S m0) (Stp' := fun i ↦ i.elim) (XR' := fun i ↦ i.elim) hcp hρ hpre'
     ⟨⟨hsh.1, rfl⟩, hsh.2⟩ hin' hu hl (fun _ ↦ .inl) (fun _ ↦ .inr) (fun p ↦ hC p _ _) (fun h ↦ h.elim) (fun i ↦ i.elim)
-    (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hcw (hrun x) (fun σ H p bl' seg m h ↦ .done _ (.inr ?_)) hSo) (fun i ↦ i.elim) hmc hS).mono
+    (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hcw (hrun x) (fun σ H p bl' seg m h ↦ .done _ (.inr ?_)) hSo) (fun i ↦ i.elim) (hmc.of_inv fun σ d h ↦ ⟨σ, d, h.1, fun _ hq ↦ ⟨hq, rfl⟩⟩) hS).mono
       fun _ h ↦ h.elim id fun ⟨i, _⟩ ↦ i.elim
   obtain ⟨g1, g2⟩ := ProverAsm.Model.End.programAt_only.1 h.prog
   have g2 : p = program := g2
