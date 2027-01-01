@@ -76,6 +76,14 @@ theorem new_specAt [Host] {k : Nat} (hp : Placed code k) (hent : Kraken.label! n
   | 6, h, hq => exact (stepC2 (R := fun q => R (q + a)) hp hq hS hR' h).mono fun _ => next
   | _ + 7, h, hq => exact (stepC1 hp hq hS h).mono fun _ h => .inl h
 
+/-- **The first call of `keccak_f`**: with a zero block before the data, the run reaches it (`KeccakAt`) or stops, from the allocator's contracts alone. -/
+theorem new_keccak [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Srt nl rw dw lw : Nat} {σ0 : RtState} {m0 : MachineData}
+    (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) (hmal : MallocSpec rt Srt) (hcal : CallocSpec rt Srt) (hz : 0 < zbOf dw lw) :
+    Eventually (_root_.step1 Host.exe) (fun st => KeccakAt k st ∨ AtStop st) ⟨m0, Host.addrOf k⟩ :=
+  (step0_cA (R := fun _ => rt) (F := True) hp hpre hS (Rooms.const hmal hcal) (entry_at (k := k) hpre hS).toRel).bind fun _ h =>
+    h.elim (fun h => .done _ (.inr h.1)) fun ⟨_, h⟩ => (step1_call (R := fun _ => rt) (lanes := 4) hp hpre hS h).mono fun _ h =>
+      h.elim (fun h => .inr h.1) fun h => h.elim (fun h => absurd h.1 (by omega)) fun h => .inl h.1
+
 /-- **`MerkleBuilder::new` meets its contract.** -/
 theorem new_specT [Host] {k : Nat} (hp : Placed code k) (hent : Kraken.label! newLabel = Host.addrOf k)
     {rt : Runtime} {S Srt lanes : Nat} (hS : 608 + Sc Srt ≤ S) (hmal : MallocSpec rt Srt)
@@ -92,5 +100,6 @@ end
 
 #guard_axioms new_specAt
 #guard_axioms new_spec
+#guard_axioms new_keccak
 
 end ProverAsm.Commit.X64.Merkle

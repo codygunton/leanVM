@@ -59,12 +59,22 @@ theorem region0 {c : Cut2} (hc0 : c.rs = rs0) {g : Nat → BitVec 64} {d : Machi
   rw [Cut.regions_get, hc0]
   rfl
 
-/-- **From `cA`**: a stop entry, `cM` or `cK`. -/
-theorem step1 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (left nl 1 g)) S σ0 nl rw dw lw m0)
-    (hS : 608 + Sc Srt ≤ S) (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) {st : MachineState}
+/-- **At the first call of `keccak_f`**: it returns to directive 83, and its argument is the zeroed state in the frame. -/
+@[expose] def KeccakAt (k : Nat) (st : MachineState) : Prop :=
+  st.pc = Kraken.label! ProverAsm.Statement.Keccak.keccakFSym ∧ retOf st.data = Host.addrOf (k + 83) ∧
+    reg st.data .rdi = rspOf st.data + 136#64 ∧ ProverAsm.Statement.Keccak.KeccakFPre st.data ∧
+    BytesAt st.data.dmem (reg st.data .rdi) (List.replicate 200 0)
+
+/-- **From `cA`**: a stop entry; with no zero block a step of the run; or the first call of `keccak_f` (`KeccakAt`), and from there, with its
+contract, a step of the run. -/
+theorem step1_call (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (left nl 1 g)) S σ0 nl rw dw lw m0)
+    (hS : 608 + Sc Srt ≤ S) {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cA (fact (R (left nl 1 g)) F σ0 m0 nl rw dw lw 1)
       g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 1 g st.data) st := by
+    Eventually (step1 Host.exe) (fun st' => (AtStop st' ∧ NewStop F nl rw dw lw st') ∨
+      (zbOf dw lw = 0 ∧ Next k R F S Srt lanes σ0 m0 nl rw dw lw 1 g st.data st') ∨
+      (KeccakAt k st' ∧ (ProverAsm.Statement.Keccak.KeccakFSpec →
+        Eventually (step1 Host.exe) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 1 g st.data) st'))) st := by
   obtain ⟨σr, hcm, hn0⟩ := hA.p
   have hW := words_of hpre hA
   obtain ⟨hd8, hr8, hl8⟩ := hW.shl
@@ -85,22 +95,22 @@ theorem step1 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
       exact h
     have hF : F := (hn0.resolve_right fun h => h.ne h25).2
     exact (alloc_leaf_of hp wS299 wS_rdi.1 hA h0 (by decide) hm (by decide +kernel) (c := 1)
-      (by decide +kernel) (by decide) hpc).mono fun _ h => .inl (.inr ⟨h.1, .inl ⟨hF, h.2⟩⟩)
+      (by decide +kernel) (by decide) hpc).mono fun _ h => .inl ⟨h.1, .inl ⟨hF, h.2⟩⟩
   · rintro st' ⟨hm, hc, hpc⟩
     refine (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS288 (by simp [stopEntries])).mono fun _ h =>
-      .inl (.inr ⟨h, .inr fun ha => ?_⟩)
+      .inl ⟨h, .inr fun ha => ?_⟩
     have h : c5S.eval (cA.envAt k g st.data) = true := hc.1
     rw [(args_pass hW ha.2.1).1] at h
     exact absurd h (by decide)
   · rintro st' ⟨hm, hc, hpc⟩
     refine (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS288 (by simp [stopEntries])).mono fun _ h =>
-      .inl (.inr ⟨h, .inr fun ha => ?_⟩)
+      .inl ⟨h, .inr fun ha => ?_⟩
     have h : c4S.eval (cA.envAt k g st.data) = true := hc.1
     rw [(args_pass hW ha.2.1).2] at h
     exact absurd h (by decide)
   · rintro st' ⟨hm, hc, hpc⟩
     exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS288 (by simp [stopEntries])).mono fun _ h =>
-      .inl (.inr ⟨h, .inr fun ha => tile_lt (img_val hW ha.2.1) hc.1 ha.2.2⟩)
+      .inl ⟨h, .inr fun ha => tile_lt (img_val hW ha.2.1) hc.1 ha.2.2⟩
   · -- no zero block, `Staged`
     rintro st' ⟨hm, hc, hpc⟩
     have ha := args_of hW hc.2.2.2.2.1 hc.2.2.2.1
@@ -134,9 +144,9 @@ theorem step1 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
         simp [hasher, LeafHasher.new, zbOf, LeanVM.Protocol.KeccakHash.rate, Nat.mul_comm]
       · rw [addr_add, hzb, stateBytes_zero]
         exact zeros_write hm h0 (by decide) (by decide +kernel)
-    exact .done _ (hmu 3 _ _ (by have := W_big; simp only [μ, phase]; simp; omega) st'
+    exact .done _ (.inr (.inl ⟨hzb, hmu 3 _ _ (by have := W_big; simp only [μ, phase]; simp; omega) st'
       (edge_toM hpre hS (c := cA) rfl rfl hA hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel)
-        hcm hn ha hlh) rfl)
+        hcm hn ha hlh) rfl⟩))
   · -- no zero block, `Direct`
     rintro st' ⟨hm, hc, hpc⟩
     have ha := args_of hW hc.2.2.2.1 hc.2.2.1
@@ -164,9 +174,9 @@ theorem step1 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
       · exact usize_write hm h0 (by decide) (v := .lit 0) (by decide +kernel) rfl
       · rw [addr_add, hzb, stateBytes_zero]
         exact zeros_write hm h0 (by decide) (by decide +kernel)
-    exact .done _ (hmu 3 _ _ (by have := W_big; simp only [μ, phase]; simp; omega) st'
+    exact .done _ (.inr (.inl ⟨hzb, hmu 3 _ _ (by have := W_big; simp only [μ, phase]; simp; omega) st'
       (edge_toM hpre hS (c := cA) rfl rfl hA hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel)
-        hcm hn ha hlh) rfl)
+        hcm hn ha hlh) rfl⟩))
   · -- the first `keccak_f`
     rintro st1 ⟨hm, hc, hpc⟩
     have ha := args_of hW hc.2.2.1 hc.2.1
@@ -184,6 +194,8 @@ theorem step1 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
     have hst : BytesAt st1.data.dmem (g 17 + BitVec.ofNat 64 136) (lanesBytes (Vector.replicate 25 0)) := by
       rw [lanesBytes_zero]
       exact zeros_write hm h0 (by decide) (by decide +kernel)
+    obtain ⟨hPc, hrsp, hrdi, -⟩ := keccak_at hpre hS (c := cA) rfl rfl hA hm (by decide +kernel) (by decide +kernel) (by decide +kernel) hcm.df
+    refine .done _ (.inr (.inr ⟨⟨hpc.1, hpc.2, by rw [hrdi, hrsp], hPc, by rw [hrdi, ← lanesBytes_zero]; exact hst⟩, fun hkf => ?_⟩))
     refine (keccak_call hpre hS hkf (c := cA) rfl rfl rfl hA hm hpc (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (σ := σKA) (by decide +kernel) (by decide +kernel) hcm.rtf hcm.df hst
       (P' := fact (R (left nl 1 g)) F σ0 m0 nl rw dw lw 2) fun d2 hf hdf2 hby => ?_).mono fun st2 h =>
@@ -203,6 +215,15 @@ theorem step1 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
       simp
       show 5 * W + ((zbS diffS).eval _).toNat < 6 * W
       omega
+
+/-- **From `cA`**: a stop entry, `cM` or `cK`. -/
+theorem step1 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (left nl 1 g)) S σ0 nl rw dw lw m0)
+    (hS : 608 + Sc Srt ≤ S) (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) {st : MachineState}
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cA (fact (R (left nl 1 g)) F σ0 m0 nl rw dw lw 1)
+      g st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 1 g st.data) st :=
+  (step1_call hp hpre hS hA).bind fun _ h => h.elim (fun h => .done _ (.inl (.inr h)))
+    fun h => h.elim (fun h => .done _ h.2) fun h => h.2 hkf
 
 end
 
