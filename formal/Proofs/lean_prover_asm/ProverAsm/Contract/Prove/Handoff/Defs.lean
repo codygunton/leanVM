@@ -187,8 +187,8 @@ def WindowAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ₀ σ : RtState) (tb :
         Apart p (8 * words) (off q (8 * other.index)) (8 * 2 ^ other.variableCount)
 
 /-- **A failed allocation**, not a capacity that overflows. -/
-def AllocationStop [Kraken.Labels] (st : MachineState) : Prop :=
-  AtAllocFailure st ∧
+def AllocationStop [Host] (st : MachineState) : Prop :=
+  AtAllocFailure st ∧ Host.refuses ∧
     (st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → reg st.data .rdi ≠ 0)
 
 /-- **The stops of the build** from its start `entry`: a failed allocation; or, with no pool at the start and two threads or more, a stop inside the pool's setup that this run

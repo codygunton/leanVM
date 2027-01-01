@@ -109,7 +109,7 @@ within `Rd` and `Wr`, its tables within `Rd`. -/
 `Rd`
 and `Wr`, placed with `frobenius`. -/
 theorem inv_tables_specR {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, NativeRustcX64.Sym.step1Acc Rd Wr Host.exe s P → tr s P) {k kf S : Nat}
+    (hlift : ∀ s P, NativeRustcX64.Sym.step1Acc Rd Wr Host.exe s P → Eventually tr P s) {k kf S : Nat}
     (hp : Placed F64Inv.code k) (hpF : Placed Gf264Frobenius.code kf) : InvTablesSpecR tr Rd Wr S := by
   intro m ⟨hm, hstk, hro⟩
   have hl := ProverAsm.Contract.Commit.Standard.length_frobeniusBytes

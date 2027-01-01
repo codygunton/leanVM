@@ -30,21 +30,21 @@ set_option Elab.async false
 def NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
 /-- At the entry: the labels, the direction flag, memory as at the entry outside the frame. -/
-def PE [Kraken.Labels] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PE [Host] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ d.df = false ∧ SameOutside m0.dmem d.dmem (Frame m0)
 
 /-- Past the length check: the labels, the direction flag, `24 n` in range, and memory changed only
 in the frame. -/
-def PP [Kraken.Labels] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PP [Host] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ d.df = false ∧ nOf m0 < 384307168202282326 ∧ SameOutside m0.dmem d.dmem (Frame m0)
 
 /-- After `malloc`. -/
-def PM [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
+def PM [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ Mal rt S σ m0 (g 21) d
 
 /-- Past `malloc`'s check. -/
-def PX [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
+def PX [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ Mal rt S σ m0 (g 21) d ∧ g 21 ≠ 0
 

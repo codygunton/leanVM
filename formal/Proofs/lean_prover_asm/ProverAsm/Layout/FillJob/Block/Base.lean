@@ -35,13 +35,13 @@ abbrev InFrameB (m0 : MachineData) (frameSize : Nat) (a : BitVec 64) : Prop :=
 /-- **The block's outer memory**: the bytes that are not of the frame region, that the claims do not read at a fixed
 place, that are not of `TABLES`' buffers `tb`, and that are not of a GOT slot off the block's stack, `S` bytes below
 RSP. -/
-def OutB [Kraken.Labels] (S frameSize : Nat) (kind : TableKind) (y : FillEnv) (a : FillArgs)
+def OutB [Host] (S frameSize : Nat) (kind : TableKind) (y : FillEnv) (a : FillArgs)
     (tb : List (BitVec 64 × Nat)) (m0 : MachineData) (p : BitVec 64) : Prop :=
   ¬ InFrameB m0 frameSize p ∧ ¬ FillReads kind y a p ∧ ¬ InRegions tb p ∧ ¬ (CallGot p ∧ ¬ scratch m0 S p)
 
 /-- **A byte that is no outer memory** is a frame byte, one the claims read, one of `TABLES`' buffers or one of
 a GOT slot off the stack. -/
-theorem not_outB [Kraken.Labels] {S frameSize : Nat} {kind : TableKind} {y : FillEnv} {a : FillArgs}
+theorem not_outB [Host] {S frameSize : Nat} {kind : TableKind} {y : FillEnv} {a : FillArgs}
     {tb : List (BitVec 64 × Nat)} {m0 : MachineData} {p : BitVec 64} :
     ¬ OutB S frameSize kind y a tb m0 p ↔ InFrameB m0 frameSize p ∨ FillReads kind y a p ∨ InRegions tb p ∨
       CallGot p ∧ ¬ scratch m0 S p := by

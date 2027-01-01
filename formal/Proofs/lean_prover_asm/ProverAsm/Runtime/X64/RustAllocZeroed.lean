@@ -489,7 +489,7 @@ def Post2P (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData) (g : Nat 
 def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     (∃ σ', Allocated rt S σ0 σ' m0 st.data (reg st.data .rax) (reg m0 .rdi).toNat
-      (fun p ↦ p.toNat % (reg m0 .rsi).toNat = 0) ∧
+      (fun p ↦ p.toNat % (reg m0 .rsi).toNat = 0) Host.refuses ∧
       (reg st.data .rax ≠ 0 →
         BytesAt st.data.dmem (reg st.data .rax) (List.replicate (reg m0 .rdi).toNat 0))) ∧
     st.data.df = false
@@ -499,7 +499,7 @@ from `m`'s only on the scratch stack, and which left the hole alone. -/
 theorem allocated_of_scratch {d m m' : MachineData} {σ σ' : RtState} {p : BitVec 64} {n : Nat}
     {A A' : BitVec 64 → Prop} (hw : SameOutside m.dmem d.dmem (scratch m S))
     (hr : rspOf d = rspOf m) (hs : Saved m d) (hhk : HoleKept m d)
-    (hA : A p → A' p) (h : Allocated rt S σ σ' d m' p n A) : Allocated rt S σ σ' m m' p n A' := by
+    (hA : A p → A' p) (h : Allocated rt S σ σ' d m' p n A Host.refuses) : Allocated rt S σ σ' m m' p n A' Host.refuses := by
   obtain ⟨⟨hsv, hinv, hla, hso, hown, hgs⟩, hres, hhk'⟩ := h
   have hsc : scratch d S = scratch m S := ProverX64V3Clmul.Runtime.scratch_congr hr
   have hk := hs.2

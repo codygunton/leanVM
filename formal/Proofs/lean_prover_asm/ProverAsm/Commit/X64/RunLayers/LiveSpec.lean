@@ -29,7 +29,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`run_layers`' entry with a table of its own dimension `D`**, with `S` bytes of stack and any list of live rows:
 `RunLayersWidePre`, with `RunLayersPre`'s clause for the list. The list is in the rows' order, its rows are in the
@@ -95,7 +95,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {S D : Nat} {ev tb : BitVec 64} {a : RunLayersArgs} {m m' : MachineData}
+variable [Host] {S D : Nat} {ev tb : BitVec 64} {a : RunLayersArgs} {m m' : MachineData}
 
 /-- A call with no list. -/
 theorem RunLayersLivePre.of_wide (P : RunLayersWidePre S D ev tb a m) : RunLayersLivePre S D ev tb a m := by
@@ -115,7 +115,7 @@ theorem RunLayersLivePre.layersGot (P : RunLayersLivePre S D ev tb a m)
   rw [show a.src = some (p, xs) from hs] at h
   exact h.2.2.2.1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- With no list, all rows are right. -/
 theorem RunLayersLivePost.wide (h : a.live = none) (P : RunLayersLivePost S D a m m') : RunLayersWidePost S D a m m' :=
   ⟨fun r hr => P.rows r (by

@@ -258,7 +258,7 @@ variable [Host] {k : Nat} {O : Offs} {tr : MachineState → (MachineState → Pr
 /-- **An iteration**: from the head at `c`, the chunk at `c` copied, then the head at `c + 64` or the tail. -/
 theorem n_iter {code : List Directive} (hp : Placed code k) (hw : WalksOk O code (jumpTable code))
     {A Sv : BitVec 64} {B : Nat} (hl : NOk A Sv B)
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hin : NIn Rd Wr A Sv B) (c : Nat) (d : MachineData)
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hin : NIn Rd Wr A Sv B) (c : Nat) (d : MachineData)
         (hc : c + 64 ≤ B)
     (h : NHead A Sv B c d) :
     Eventually tr (fun st ↦
@@ -304,7 +304,7 @@ theorem n_iter {code : List Directive} (hp : Placed code k) (hw : WalksOk O code
 `Sv`, memory written only there. -/
 theorem ntLoop_spec {code : List Directive} (hp : Placed code k) (hw : WalksOk O code (jumpTable code))
     {A Sv : BitVec 64} {B : Nat} (hl : NOk A Sv B)
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hin : NIn Rd Wr A Sv B) (hB : 0 < B) {d : MachineData}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hin : NIn Rd Wr A Sv B) (hB : 0 < B) {d : MachineData}
         (h : NHead A Sv B 0 d) :
     Eventually tr (fun st ↦ st.pc = Host.addrOf (k + O.i745) ∧
       Copied d.dmem st.data.dmem A Sv B ∧ SameOutside d.dmem st.data.dmem (InRange A B) ∧

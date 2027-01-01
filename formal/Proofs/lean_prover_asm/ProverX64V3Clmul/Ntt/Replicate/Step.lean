@@ -69,7 +69,7 @@ theorem lift_env (hRd : ∀ q, env.Rd q → C.Rd q) (hWr : ∀ q, env.Wr q → C
   C.lift s P (Kraken.Effects.AllAcc.mono hRd hWr hs)
 
 /-- **A block** (`exec_at_ro`) under a step relation. -/
-theorem exec_atE {tr : MachineState → (MachineState → Prop) → Prop} (ht : ∀ s P, step1Env env Host.exe s P → tr s P)
+theorem exec_atE {tr : MachineState → (MachineState → Prop) → Prop} (ht : ∀ s P, step1Env env Host.exe s P → Eventually tr P s)
     {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} {st : MachineState} {Q : MachineState → Prop}
     (hk : ds.IsInfixAt Host.prog k) (hx : exec ds S = some (S', x)) (hwf : env.WFRo)
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
@@ -79,7 +79,7 @@ theorem exec_atE {tr : MachineState → (MachineState → Prop) → Prop} (ht : 
   obtain ⟨m, pc⟩ := st
   simp only at hpc
   subst hpc
-  exact eventually_trans _ _ _ _ (Eventually.of_imp ht (exec_soundE hk hx hwf hret hm)) fun st h ↦ cont st h.1 h.2
+  exact eventually_trans _ _ _ _ (Eventually.of_lift ht (exec_soundE hk hx hwf hret hm)) fun st h ↦ cont st h.1 h.2
 
 end
 

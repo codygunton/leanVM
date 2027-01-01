@@ -78,7 +78,7 @@ theorem q1_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
       (Held rt σ0 m0 688 (GA 15) (rL op []) [(g' 50, 8)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wQ1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 50, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -110,7 +110,7 @@ theorem q2_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
       (Held rt σ0 m0 688 (GA 15) (rL op []) [(g' 50, 8), (g' 51, 544)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wQ2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 51, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -163,7 +163,7 @@ theorem q3_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
       (Held rt σ0 m0 688 (GA 15) (rL op [(40, col (vA 0) 0)]) [(g' 50, 8)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wQ3 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 50, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -195,7 +195,7 @@ theorem q4_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
       (Held rt σ0 m0 688 (GA 15) (rL op [(40, col (vA 0) 0)]) [(g' 50, 8), (g' 51, 544)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wQ4 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 51, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -282,7 +282,7 @@ theorem q5_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
       (Held rt σ0 m0 688 (GA 15) (rL op [(216, sumL 0)]) [(g' 50, 8)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wQ5 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 50, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -314,7 +314,7 @@ theorem q6_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
       (Held rt σ0 m0 688 (GA 15) (rL op [(216, sumL 0)]) [(g' 50, 8), (g' 51, 544)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wQ6 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 51, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -368,7 +368,7 @@ theorem q7_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
       (Held rt σ0 m0 688 (GA 15) (rL op [(216, sumL 0), (40, col (vA 1) 0)]) [(g' 50, 8)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wQ7 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 50, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -403,7 +403,7 @@ theorem q8_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
           by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wQ8 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 51, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -495,7 +495,7 @@ theorem q9_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS :
       (Held rt σ0 m0 688 (GA 15) (rL op [(216, sumL 0), (240, sumL 1)]) [(g' 50, 8)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wQ9 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 50, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -529,7 +529,7 @@ theorem q10_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
       (Held rt σ0 m0 688 (GA 15) (rL op [(216, sumL 0), (240, sumL 1)]) [(g' 50, 8), (g' 51, 544)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wQ10 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 51, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -588,7 +588,7 @@ theorem q11_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
           by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wQ11 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 50, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -624,7 +624,7 @@ theorem q12_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
           [(g' 50, 8), (g' 51, 544)]) g' st') st := by
   have hC := ctx h hS
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wQ12 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 51, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0

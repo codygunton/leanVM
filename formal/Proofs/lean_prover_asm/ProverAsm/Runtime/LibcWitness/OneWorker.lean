@@ -169,7 +169,7 @@ theorem LibOk.step0 (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (h
     (h : RunStepIn Host.exe rt Rd Wr st post) (t : Tr rt Q K d0 st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ post st' ∧ Tr rt Q K d0 st'.data.dmem) st := by
   rcases h with h | h
-  · refine .step _ _ (fun _ ↦ step1In_fr h) fun st' ⟨h1, h2⟩ =>
+  · refine NativeRustcX64.Eventually.bind (.one (step1In_fr h)) fun st' ⟨h1, h2⟩ =>
       .done _ ⟨h1, t.fr hW ⟨fun p hp => h2.1 p fun hw => hp (hWr p hw), h2.2⟩⟩
   · exact L.mem hW hWr h t
 
@@ -228,9 +228,9 @@ theorem LibOk.segEnd {stop : MachineState → Prop} (L : LibOk rt tb Op) (hW : �
       ∀ q, K q → st'.data.dmem.get? q = d0.get? q) st := by
   rcases h with h | ⟨a, -, haS, hat, ⟨-, h⟩ | h⟩ | h | h | h | ⟨-, hwd, -, h⟩ | ⟨o, ho, hwd, -, hal, h⟩ | ⟨-, h⟩ | ⟨-, h, -⟩
   · exact .done _ ⟨_, _, h, hop, t.keep⟩
-  · refine .step _ _ (fun _ ↦ atomicAt_writes hat h) fun st' ⟨h1, h2⟩ => .done _ ⟨_, _, h1, hop, fun q hq => ?_⟩
+  · refine NativeRustcX64.Eventually.bind (.one (atomicAt_writes hat h)) fun st' ⟨h1, h2⟩ => .done _ ⟨_, _, h1, hop, fun q hq => ?_⟩
     exact (h2 q fun hr => (hSh q (haS q hr).1).2 hq).trans (t.keep q hq)
-  · exact .step _ _ (fun _ ↦ step1In_fr h) fun st' ⟨h1, h2⟩ => .done _ ⟨_, _, h1, hop, (t.fr hW h2).keep⟩
+  · exact NativeRustcX64.Eventually.bind (.one (step1In_fr h)) fun st' ⟨h1, h2⟩ => .done _ ⟨_, _, h1, hop, (t.fr hW h2).keep⟩
   · obtain ⟨S, σ, n, -, hpc, hpre, hdf, hrw, hpost⟩ := h
     have hs : ∀ q, scratch st.data S q → Wr q := fun q hq => (hrw q (.inl (scratch_scratchRet hq))).2
     refine (Spec.apply (L.free S σ n) hpc ⟨hpre, hdf⟩).mono fun st' h => ⟨_, _, hpost st' h, hop, fun q hq => ?_⟩
@@ -305,7 +305,7 @@ theorem counts_in {p q : BitVec 64} (h : Counts p q) : InRange p poolBytes q := 
   bv_omega
 
 /-- `drain`'s caller sees no byte of `Kp` that a claim may write or share. -/
-theorem fixed_of_kp [Kraken.Labels] {D : Disp} {q : BitVec 64} (h : Kp D q) : D.Fixed q ∨ D.Barred q := by
+theorem fixed_of_kp [Host] {D : Disp} {q : BitVec 64} (h : Kp D q) : D.Fixed q ∨ D.Barred q := by
   rcases h with (h | ⟨-, w, hw, h⟩) | h | h | h
   · exact .inl (.inl (.inr (.inr h)))
   · exact .inl (.inr (.inr (.inr (.inl ⟨w, hw, h⟩))))
@@ -322,7 +322,7 @@ theorem exists_moved {D : Disp} {C : Conf} (ho : ∀ v, v ≠ 0 → C.thr v = no
     fun _ hv' => by simp [hv']⟩
 
 /-- What the claim of worker `0`, entered at `m0`, leaves at its return. -/
-structure Ended [Kraken.Labels] (D : Disp) (Post : Ghost → DataMem → Prop) (m0 : MachineData) (st : MachineState) : Prop where
+structure Ended [Host] (D : Disp) (Post : Ghost → DataMem → Prop) (m0 : MachineData) (st : MachineState) : Prop where
   pc : st.pc = retOf m0
   rsp : rspOf st.data = rspOf m0 + 8#64
   saved : ∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g

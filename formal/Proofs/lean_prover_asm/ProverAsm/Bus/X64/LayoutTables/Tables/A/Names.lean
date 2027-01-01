@@ -191,7 +191,7 @@ theorem aNM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
   obtain ⟨⟨hok, hw0⟩, hal⟩ := hc
   have hlen := (name_rs j hj).2.2.1
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) hw ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm hal)),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm hal (null_cause g 105, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hnz : g 105 ≠ 0 := fun h0 => by
     have h1 := hc.1

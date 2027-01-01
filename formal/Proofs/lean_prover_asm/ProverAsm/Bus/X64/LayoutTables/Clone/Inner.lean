@@ -38,7 +38,7 @@ def PC [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Na
 /-- After `malloc(640)`: RAX (29) null, or the node's new block. -/
 def Pim [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node) :
     (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => (g 29 = 0 ∧ PC rt σ0 m0 h n (fun _ => []) g d) ∨
+  fun g d => (g 29 = 0 ∧ PC rt σ0 m0 h n (fun _ => []) g d ∧ Host.refuses) ∨
     (g 29 ≠ 0 ∧ PC rt σ0 m0 h n (fun g => [(g 29, 640)]) g d)
 
 /-- At `ib`: the node's block. -/
@@ -299,7 +299,7 @@ theorem im_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ib (Pib rt σ0 m0 h n) g' st' (rtRel σ0.own)) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wIm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel)))
+  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 29, hc, hA.p)))
   · have h0 : g 29 ≠ 0 := fun h => by
       have := (zero_test (.var 29) hc.1).mpr h
       cases this

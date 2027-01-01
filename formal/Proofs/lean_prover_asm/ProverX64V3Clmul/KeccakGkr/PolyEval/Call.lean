@@ -33,15 +33,15 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W : BitVec 64 → Prop} {m m' : MachineData}
+variable [Host] {rt : Runtime} {σ σ' : RtState} {W : BitVec 64 → Prop} {m m' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a range is the range's base plus its offset. -/
 theorem inRange_eq {a p : BitVec 64} {n : Nat} (_h : InRange a n p) :
     p = a + BitVec.ofNat 64 (p - a).toNat := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a mapped range is mapped. -/
 theorem Mapped.of_inRange {d : DataMem} {a p : BitVec 64} {n : Nat} (h : Mapped d a n)
     (hp : InRange a n p) : (d.get? p).isSome = true := by
@@ -57,7 +57,7 @@ theorem Frame.of_same (h : RtAt rt σ m.dmem) (hk : Kept m.dmem m'.dmem)
     fun p hp ↦ hw p fun h' ↦ hp (.inr (.inl h')), fun _ hp ↦ .inl hp,
     GotSlots.of_sameOutside h.2.2 hw hgot, rfl, rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `powers`' frame is in its call's stack. -/
 theorem powersFrame_scratchRet {S : Nat} (hs : StackOk m (S + powersFrame)) {p : BitVec 64}
     (hp : InRange (rspOf m - BitVec.ofNat 64 powersFrame) powersFrame p) :
@@ -69,7 +69,7 @@ theorem powersFrame_scratchRet {S : Nat} (hs : StackOk m (S + powersFrame)) {p :
   rw [scratchRet_iff h1 h2]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `powers`' frame is in its scratch stack. -/
 theorem powersFrame_scratch {S : Nat} (hs : StackOk m (S + powersFrame)) {p : BitVec 64}
     (hp : InRange (rspOf m - BitVec.ofNat 64 powersFrame) powersFrame p) :

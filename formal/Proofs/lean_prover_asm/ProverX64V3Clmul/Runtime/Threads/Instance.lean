@@ -85,9 +85,9 @@ theorem not_noCodeAt [Host] {F : List Directive} {k j : Nat} {l : Label} (hP : P
 theorem not_noCodeAt_sec {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
     (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
     {j : Nat} {l : Label} (hj : s.prog[j]? = some (.label l)) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ lib : Int64 → Prop, lib (Kraken.label! l) → ¬ NoCodeAt lib := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨k, hP, -⟩ := X64ElfLayout.structuralOkExt_addrOf hX hs
   exact fun _ hl ↦ not_noCodeAt hP hj hl
 
@@ -98,7 +98,7 @@ theorem not_noCodeAt_import {fs : List FnAt} {ts : List TabAt} {X lib : List (Fl
     {imps wk : List Kraken.Label} {E : List (Kraken.Label × Option Nat)}
     (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (X ++ lib) = true) (h : LibAddrs imps wk E lib) {l : Label}
     {a : Nat} (hE : (l, some a) ∈ E) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     ∀ p : Int64 → Prop, p (Kraken.label! l) → ¬ NoCodeAt p := by
   obtain ⟨⟨l', hl', e1⟩, -⟩ := codeTab_entry h.own (h.here l a hE)
   obtain rfl := labelKey_inj e1
@@ -137,7 +137,7 @@ theorem not_lib_of_image {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (Fla
     (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
     {l : Label} {rest : Program} (hp : s.prog = .label l :: rest) (hb : 0 < s.byteLen) (hv : s.vaddr < 2 ^ 64)
     {ss : List (FlatSec Instr ConstExpr)} (hss : s ∈ ss) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ lib : Int64 → Prop, LibOffSecs ss lib → ¬ lib (Kraken.label! l) := by
   intro lib hoff hl
   refine hoff _ hl ⟨s, hss, ?_⟩
@@ -171,10 +171,10 @@ theorem spec_data_sec {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSe
     (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
     {j : Nat} {l : Label} {bs : ByteArray} (hj : s.prog[j]? = some (.label l))
     (hj1 : s.prog[j + 1]? = some (.byteArray bs)) (hn : j + 1 < s.dirSizes.length) (hb : 0 < bs.size) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ (P : MachineData → Prop) (Q : MachineData → MachineData → Prop), Spec (Kraken.label! l) P Q →
       ∀ m, P m → retOf m = Kraken.label! l := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨k, hP, -, hsz⟩ := X64ElfLayout.structuralOkExt_addrOf_size hX hs
   have hl1 := (List.getElem?_eq_some_iff.mp hj1).1
   have hget : ∀ i, i < s.prog.length → Host.prog[k + i]? = s.prog[i]? := by

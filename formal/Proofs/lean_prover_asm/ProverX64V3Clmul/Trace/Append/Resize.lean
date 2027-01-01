@@ -206,7 +206,7 @@ an old live block's bytes. -/
 theorem RsRt.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
     {K : BitVec 64 → Prop} {hb : BitVec 64} {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64}
     {n : Nat} {al : BitVec 64 → Prop} (hr : RsRt rt S m0 F K hb σ m.dmem) (hy : RHyp S F K hb)
-    (hrsp : rspOf m = F - 8#64) (ha : Allocated rt S σ σ' m m' p n al) :
+    (hrsp : rspOf m = F - 8#64) (ha : Allocated rt S σ σ' m m' p n al Host.refuses) :
     RsRt rt S m0 F K hb σ' m'.dmem ∧
       (∀ q, ¬ σ.own q → (m.dmem.get? q).isSome → ¬ low F S q → m'.dmem.get? q = m.dmem.get? q) ∧
       (∀ q, InRange (F - 8#64) 176 q → m'.dmem.get? q = m.dmem.get? q) ∧
@@ -529,7 +529,7 @@ theorem AState.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     {X : RCtx} {σ σ' : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {j len : Nat}
     {m m' : MachineData} {p : BitVec 64} {n : Nat} {al : BitVec 64 → Prop}
     (hs : AState rt S m0 K X σ hc cp j len m.dmem) (hy : RHyp S X.F K X.hb)
-    (hrsp : rspOf m = X.F - 8#64) (ha : Allocated rt S σ σ' m m' p n al) :
+    (hrsp : rspOf m = X.F - 8#64) (ha : Allocated rt S σ σ' m m' p n al Host.refuses) :
     AState rt S m0 K X σ' hc cp j len m'.dmem ∧
       (p ≠ 0 → (p, n) ∈ σ'.live ∧ ∀ i < n, ¬ low X.F S (p + BitVec.ofNat 64 i) ∧
         ¬ hdr X.hb (p + BitVec.ofNat 64 i) ∧ ¬ K (p + BitVec.ofNat 64 i) ∧

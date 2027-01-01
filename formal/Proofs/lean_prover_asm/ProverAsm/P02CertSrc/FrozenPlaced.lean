@@ -23,10 +23,10 @@ variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr Const
 /-- **`structuralOkExt_addrOf`, with the layout's size of each directive.** -/
 theorem X64ElfLayout.structuralOkExt_addrOf_size (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr}
     (hs : s ∈ lay.rawSectionsExt spec X) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ k, Placed s.prog k ∧ (∀ j ≤ s.prog.length, Host.addrOf (k + j) = Int64.ofNat (s.vaddr + secOffset s j)) ∧
       ∀ j (hj : j < s.prog.length) (hj' : j < s.dirSizes.length), Host.layout.size (k + j) = directiveBytes s.prog[j] s.dirSizes[j] := by
-  letI host : Host := mkX64HostExt spec lay X hX
+  letI host : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨-, -, -, -, hb, hflat, hnodup⟩ := parts hX
   have hmem : s ∈ lay.sortedSectionsExt spec X := (mem_sortByVaddr _ _).mpr hs
   obtain ⟨m, hm, hsec⟩ := List.mem_iff_getElem.mp hmem

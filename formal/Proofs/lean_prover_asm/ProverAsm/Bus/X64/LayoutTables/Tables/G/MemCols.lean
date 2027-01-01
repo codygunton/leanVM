@@ -194,7 +194,7 @@ theorem gM18_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
     Eventually (step1 Host.exe)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB18 (GFacts rt σ0 m0 14 rBC [(g' 48, 16)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM18 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 48, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0
@@ -247,7 +247,7 @@ theorem gM19_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB19
         (fun g d => GFacts rt σ0 m0 14 rBC [(g 48, 16), (g 49, 544)] g d ∧ Key2 1 2 g) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM19 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 49, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0
@@ -349,7 +349,7 @@ theorem gM20_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
     Eventually (step1 Host.exe)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB20 (GFacts rt σ0 m0 14 rMC1 [(g' 48, 16)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM20 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 48, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0
@@ -402,7 +402,7 @@ theorem gM21_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB21
         (fun g d => GFacts rt σ0 m0 14 rMC1 [(g 48, 16), (g 49, 544)] g d ∧ Key2 1 3 g) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM21 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 49, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0
@@ -504,7 +504,7 @@ theorem gM22_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
     Eventually (step1 Host.exe)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB22 (GFacts rt σ0 m0 14 rMC2 [(g' 48, 16)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM22 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 48, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0
@@ -557,7 +557,7 @@ theorem gM23_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB23
         (fun g d => GFacts rt σ0 m0 14 rMC2 [(g 48, 16), (g 49, 544)] g d ∧ Key2 1 4 g) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM23 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 49, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0

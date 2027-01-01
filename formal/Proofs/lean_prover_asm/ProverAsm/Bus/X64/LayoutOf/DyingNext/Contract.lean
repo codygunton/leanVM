@@ -213,7 +213,7 @@ def dyingNextLabel : Label :=
 /-- `dying_next`'s entry, with the runtime at `σ` and `S` bytes of stack: the result's 24 bytes at
 RDI, the iterator's 72 at RSI in the state `fr`; the tree's live nodes live blocks; the three apart,
 off the stack, none the runtime's; `free`'s GOT slot; the calling rule. -/
-def DyingNextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (fr : Front)
+def DyingNextPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (fr : Front)
     (m : MachineData) : Prop :=
   let out := reg m .rdi; let it := reg m .rsi
   RtPre rt S σ m ∧ Mapped m.dmem it 72 ∧ Mapped m.dmem out 24 ∧ IterAt m.dmem it fr ∧
@@ -225,7 +225,7 @@ the result and the blocks deallocated, which are no longer live (in order, as `f
 the runtime takes none of the iterator or the result; the iterator in the next state, the result
 the step's handle; the direction flag clear; the hole left alone (`HoleKept`: `free` maps no byte of the hole).
 The blocks it gives back may be gone from memory (`RtPostGive`). -/
-def DyingNextPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (fr : Front)
+def DyingNextPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (fr : Front)
     (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let it := reg m .rsi; let s := fr.step
   ∃ σ' : RtState,

@@ -67,7 +67,7 @@ theorem framed_spec {entry : Int64} {P P2 : MachineData → Prop} {Q : MachineDa
 /-- `absorb`'s own steps write only its stack. -/
 theorem liftO_framed {S : Nat} {m0 : MachineData} (hW : ∀ q, scratchRet m0 S q → W q) :
     Absorb.LiftO S m0 (Framed W) := fun _ _ h ↦
-  .step _ _ (Kraken.Effects.AllAcc.step1 (step1Acc_frame h)) fun _ ⟨h1, h2⟩ ↦
+  NativeRustcX64.Eventually.bind (Kraken.Effects.AllAcc.step1 (step1Acc_frame h)) fun _ ⟨h1, h2⟩ ↦
     .done _ ⟨h1, fun q hq ↦ h2 q fun h ↦ hq (hW q h)⟩
 
 /-- **The callees of `absorb` before `complete`, from their contracts**, writing only the block's bytes. -/
@@ -333,7 +333,7 @@ theorem sinkAt1_call {kc ka ki : Nat}
       rw [e]
       exact ProverAsm.Runtime.inRange_add (List.mem_range.mp ht)
     · exact .inl (merkleJ_builder (ctrWords_in ⟨y, hy, hq⟩))
-  refine .step _ _ (fun _ ↦ h4) fun s2 ⟨h5, h6⟩ ↦ .done _ (⟨h5, lone_write h hS hps hfa hI (fun q a1 a2 ↦ ?_)
+  refine NativeRustcX64.Eventually.bind (.one (h4)) fun s2 ⟨h5, h6⟩ ↦ .done _ (⟨h5, lone_write h hS hps hfa hI (fun q a1 a2 ↦ ?_)
     (fun q hq ↦ ?_) (fun q hq ↦ h5.mapped h hS hps ht hq) h5.rep⟩)
   · exact (h6 q fun hq ↦ a2 (hxj q hq)).trans (hk q a1)
   · exact (h6 q fun hy' ↦ hxh q hy' hq).trans (hh1 q hq)

@@ -700,9 +700,8 @@ theorem writable_lim (h : SHyp c) (hgot : GotApart c.res 296 ∧ GotApart c.outp
   · exact writable_res h hgot.1 hi
   · exact writable_outp h hgot.2 (by omega)
 
-omit [Host] in
 /-- **The random statics in memory that keeps their bytes.** -/
-theorem HrkKept.congr [Kraken.Labels] {d1 d2 : DataMem} (h1 : HrkKept c d1)
+theorem HrkKept.congr {d1 d2 : DataMem} (h1 : HrkKept c d1)
     (hw : ∀ a, InRegions (keysRegions c.tb) a → d2.get? a = d1.get? a)
     (hr : ∀ a, InRegions hrkReads a → d2.get? a = d1.get? a) : HrkKept c d2 := by
   obtain ⟨hm, hs, hro, hk⟩ := h1

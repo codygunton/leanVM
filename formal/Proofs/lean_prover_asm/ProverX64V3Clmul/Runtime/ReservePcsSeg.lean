@@ -1125,14 +1125,14 @@ theorem growCalls_exits : AllocExits (growCalls kf) := fun s hs st h => by
   rcases hs with rfl | rfl <;> exact .inr h
 
 /-- The relation `C` with the machine's own confined steps only. -/
-private def steps (C : X64.Conf) : X64.Conf := { C with tr := step1Acc C.Rd C.Wr Host.exe, lift := fun _ _ h => h }
+private def steps (C : X64.Conf) : X64.Conf := { C with tr := step1Acc C.Rd C.Wr Host.exe, lift := fun _ _ h => .single h }
 
 /-- A run of `C`'s own steps to `handle_error` with the alignment in RDI, from a refused request at directive `i`. -/
 private theorem null_of {i : Nat} (hi : i = 98 ∨ i = 66) {st : MachineState} (hpc : st.pc = Host.addrOf (kf + i))
     (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32)
     (h : Eventually (steps C).tr (fun s => AtHandleError s ∧ reg s.data .rdi = 64#64) st) :
     Eventually C.tr (ClaimNull (growCalls kf)) st :=
-  Eventually.of_imp C.lift ((eventually_reachesAcc h).monoR fun _ ⟨⟨h1, h2⟩, hr⟩ =>
+  Eventually.of_lift C.lift ((eventually_reachesAcc h).monoR fun _ ⟨⟨h1, h2⟩, hr⟩ =>
     ⟨⟨"posix_memalign", Host.addrOf (kf + i), fun v => v.setWidth 32 ≠ 0, VecExit, fun _ _ => True⟩, by
       rcases hi with rfl | rfl <;> simp [growCalls], st, hpc, h0, hr, h1, by rw [h2]; decide⟩)
 

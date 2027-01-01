@@ -32,7 +32,7 @@ def ENF (c91 c92 c95 : BitVec 64) (ns : List FNode) (_ : FNode) (g : Nat → Bit
   (∃ y ∈ ns, y.a = g 88) ∧ g 91 = c91 ∧ g 92 = c92 ∧ g 95 = c95
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 /-- **`QI` at the climb knowing the parent**, with the identity map. -/
 theorem pk_qi {cj w h H pi n : Nat} {g : Nat → BitVec 64} {d : MachineData} (hn : n < 11)

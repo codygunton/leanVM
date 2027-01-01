@@ -37,7 +37,7 @@ end
 public section
 
 /-- **A segment's result has its fixups in memory**: the walk's fixups are well formed (`segWalk_fixOk`), and the worker's kit has them (`heapAt_fixups`). -/
-theorem ran_fixups [Kraken.Labels] {reads : BitVec 64 → Prop}
+theorem ran_fixups [Host] {reads : BitVec 64 → Prop}
     {en : DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop} {plan : ProverAsm.Model.Execute.Plan} {s : WalkState GPow} {p : Prediction Arg}
     {bs : List Nat} {i : Nat} {base : BitVec 64} {pg : Nat → BitVec 64} {bl : List Region} {d : DataMem}
     (h : SegRan (SegWalk.Kit.workerKit reads en) plan s p bs i base pg bl d) (hlow : ∀ b ∈ bl, b.1.toNat + b.2 < 2 ^ 64) : SegRanFix plan s p bs i base bl d := by
@@ -138,7 +138,7 @@ theorem Joined.outs {j : SegJob GPow} {σ' : RtState} {l' : Nat → BitVec 64 ×
 
 omit [Host] in
 /-- A byte of the call's stack that is none of its scratch is one of the return address's, which `run`'s frame has at `R + 2440`. -/
-theorem ret_frame [Kraken.Labels] {c : Ctx} {q : BitVec 64} (h : scratchRet c.m0 (c.S + segRunFrame) q) (hn : ¬ scratch c.m0 (c.S + segRunFrame) q) :
+theorem ret_frame [Host] {c : Ctx} {q : BitVec 64} (h : scratchRet c.m0 (c.S + segRunFrame) q) (hn : ¬ scratch c.m0 (c.S + segRunFrame) q) :
     ∃ o, 2440 ≤ o ∧ o < 2448 ∧ q = c.R + BitVec.ofNat 64 o := by
   unfold scratchRet at h
   unfold scratch at hn

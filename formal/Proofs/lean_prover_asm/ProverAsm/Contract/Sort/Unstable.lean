@@ -115,7 +115,7 @@ def AncAt {α : Type} (At : DataMem → BitVec 64 → α → Prop) (Le : α → 
 
 /-- `quicksort`'s entry: `SortPre` from `0` elements; the ancestor pivot at RDX (`AncAt`), when given its `sz` bytes
 apart from the slice, off the stack and none of the runtime's; the limit (ECX) at most `L`. -/
-def QuicksortPre [Kraken.Labels] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
+def QuicksortPre [Host] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
     (At : DataMem → BitVec 64 → α → Prop) (sz : Nat) (Le : α → α → Prop) (L : Nat) (xs : List α)
     (m : MachineData) : Prop :=
   let a := reg m .rdx
@@ -130,7 +130,7 @@ def QuicksortSpec [Host] {α : Type} (l : Label) (rt : Runtime) (S : Nat) (At : 
 
 /-- `median3_rec`'s entry: RDI, RSI, RDX three runs of `n ≥ 1` (RCX) of the elements `xs` at `v`, which end below
 `2^64`, off the stack and none of the runtime's; the direction flag clear. -/
-def Median3Pre [Kraken.Labels] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
+def Median3Pre [Host] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
     (At : DataMem → BitVec 64 → α → Prop) (sz : Nat) (xs : List α) (v : BitVec 64) (m : MachineData) : Prop :=
   let n := (reg m .rcx).toNat
   RtPre rt S σ m ∧ ElemsAt At sz m.dmem v xs ∧ 1 ≤ n ∧
@@ -138,7 +138,7 @@ def Median3Pre [Kraken.Labels] {α : Type} (rt : Runtime) (S : Nat) (σ : RtStat
     v.toNat + sz * xs.length < 2 ^ 64 ∧ Regions σ m S [(v, sz * xs.length)] ∧ m.df = false
 
 /-- `median3_rec`'s return: memory as it was but for the stack, RAX the address of an element of `xs`. -/
-def Median3Post [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sz len : Nat) (v : BitVec 64)
+def Median3Post [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sz len : Nat) (v : BitVec 64)
     (m m' : MachineData) : Prop :=
   RtPost rt S σ σ (fun _ ↦ False) m m' ∧ (∃ i < len, reg m' .rax = off v (sz * i)) ∧ m'.df = false
 
@@ -149,7 +149,7 @@ def Median3Spec [Host] {α : Type} (l : Label) (rt : Runtime) (S : Nat) (At : Da
 
 /-- `sort8_stable`'s entry: the `8` elements `xs` at RDI; the `8 sz` bytes at RSI it writes the sorted elements to,
 the `8 sz` at RDX its scratch; the three apart, off the stack, none of the runtime's; the direction flag clear. -/
-def Sort8Pre [Kraken.Labels] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
+def Sort8Pre [Host] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
     (At : DataMem → BitVec 64 → α → Prop) (sz : Nat) (xs : List α) (m : MachineData) : Prop :=
   let v := reg m .rdi; let dst := reg m .rsi; let scr := reg m .rdx
   RtPre rt S σ m ∧ xs.length = 8 ∧ ElemsAt At sz m.dmem v xs ∧ Mapped m.dmem dst (8 * sz) ∧
@@ -157,7 +157,7 @@ def Sort8Pre [Kraken.Labels] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
 
 /-- `sort8_stable`'s return: memory changes only at RSI and RDX, the `8` elements at RSI a permutation of `xs` sorted
 by `Le`. -/
-def Sort8Post [Kraken.Labels] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
+def Sort8Post [Host] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
     (At : DataMem → BitVec 64 → α → Prop) (sz : Nat) (Le : α → α → Prop) (xs : List α) (m m' : MachineData) :
     Prop :=
   let dst := reg m .rsi; let scr := reg m .rdx

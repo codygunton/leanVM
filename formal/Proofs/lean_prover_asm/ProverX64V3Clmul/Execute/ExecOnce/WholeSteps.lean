@@ -270,13 +270,13 @@ end
 
 /-- `AllocationStop` gives `AllocAbort`: at `handle_error`, RDI is not `0` in both. -/
 theorem allocAbort_of_allocation {st : MachineState} (h : AllocationStop st) : AllocAbort st := by
-  obtain ⟨⟨l, hl, hpc⟩, h0⟩ := h
+  obtain ⟨⟨l, hl, hpc⟩, hr, h0⟩ := h
   simp only [ProverAsm.Statement.allocFailureEntries, List.mem_cons, List.not_mem_nil, or_false] at hl
   rcases hl with rfl | rfl | rfl | rfl
-  · exact .of_alloc hpc
-  · exact ⟨⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc⟩, .inl ⟨_, by simp [ProverAsm.Runtime.abortEntries], hpc⟩⟩
-  · exact ⟨⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc⟩, .inl ⟨_, by simp [ProverAsm.Runtime.abortEntries], hpc⟩⟩
-  · exact .of_raw hpc (h0 hpc)
+  · exact .of_alloc hpc hr
+  · exact ⟨⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc⟩, .inl ⟨_, by simp [ProverAsm.Runtime.abortEntries], hpc⟩, hr⟩
+  · exact ⟨⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc⟩, .inl ⟨_, by simp [ProverAsm.Runtime.abortEntries], hpc⟩, hr⟩
+  · exact .of_raw hpc (h0 hpc) hr
 
 /-- **Outside the two setups, `RunStop` lists only entries of a failed allocation**: with `SegMode.alloc` and `AllocCause`, a state that `RunStop` lists is at the entry of a failed allocation
 (`AllocAbort`), or in `Et` or `Ep` inside a call of a setup. `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here. -/

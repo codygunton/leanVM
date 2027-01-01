@@ -25,9 +25,9 @@ set_option Elab.async false
 
 /-- **After a `malloc` of `n` bytes**, its result the ghost `j`: null, or a new block of `n` bytes among the blocks the
 code is filling. -/
-def HMal [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : Nat) (P : (Nat → BitVec 64) → Prop)
+def HMal [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : Nat) (P : (Nat → BitVec 64) → Prop)
     (r : GRecs) (pad : List (BitVec 64 × Nat)) (j n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  (g j = 0 ∧ Held rt σ0 m0 F P r pad g d) ∨ (g j ≠ 0 ∧ Held rt σ0 m0 F P r (pad ++ [(g j, n)]) g d)
+  (g j = 0 ∧ Held rt σ0 m0 F P r pad g d ∧ Host.refuses) ∨ (g j ≠ 0 ∧ Held rt σ0 m0 F P r (pad ++ [(g j, n)]) g d)
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}

@@ -25,11 +25,11 @@ open NativeRustcX64 NativeRustcX64.Sym
 @[expose] public section
 
 /-- The byte `q` is in the GOT slot of one of the C library's functions that a claim calls inside a segment (`MemCallIn`). -/
-def CallGot [Kraken.Labels] (q : BitVec 64) : Prop :=
+def CallGot [Host] (q : BitVec 64) : Prop :=
   ∃ l ∈ ["memcpy", "memmove", "memset", "bcmp"], InRange (gotAddr l) 8 q
 
 /-- **The runtime's GOT slots as a claim finds them at its entry**: each holds its function, off the claim's stack. -/
-def GotSeen [Kraken.Labels] (m : MachineData) (S : Nat) : Prop :=
+def GotSeen [Host] (m : MachineData) (S : Nat) : Prop :=
   (∀ l ∈ runtimeSyms, WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8) ∧
     ∀ q, scratchRet m S q → GotApart q 1
 
@@ -43,7 +43,7 @@ def ClaimRunIn [Host] (rt : Runtime) (S T : Nat) (job : Job) (cell : BitVec 64) 
 
 /-- **The job's bytes at the call of `drain`**: `J` mapped and off `drain`'s stack, the workers' numbers, the pool's bytes and
 the runtime's state; a claim reads `J` and the GOT slots of `CallGot`, and writes bytes of `J` that the pool's code does not read. -/
-structure JobOk [Kraken.Labels] (D : Disp) (J : BitVec 64 → Prop) (R W : Claim → BitVec 64 → Prop) : Prop where
+structure JobOk [Host] (D : Disp) (J : BitVec 64 → Prop) (R W : Claim → BitVec 64 → Prop) : Prop where
   mapped : ∀ q, J q → (D.m.dmem.get? q).isSome
   off : ∀ q, J q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ D.Barred q ∧ OffRt D.σ D.T D.tbs D.off D.lines q
   reads : ∀ c q, ClaimOf D.T D.job.tasks c → R c q → J q ∨ CallGot q
@@ -61,7 +61,7 @@ structure InB (D : Disp) (R W : Claim → BitVec 64 → Prop) (c : Claim) (m0 : 
 
 /-- **What a dispatch leaves whose claims keep no block**, from the call `m` of `drain` to `m'`, with the runtime at `σ'` and the scratches' lines at `lines'`: `DrainPost`'s
 clauses for these (`DrainEnd.post`), with the state `σ'` named. -/
-structure DrainEnd [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → DataMem) (Free : BitVec 64 → Prop) (rt : Runtime)
+structure DrainEnd [Host] (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → DataMem) (Free : BitVec 64 → Prop) (rt : Runtime)
     (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) (σ' : RtState)
     (lines' : Nat → BitVec 64 × Nat) : Prop where
   run : ∃ cs, Tiles T c job.tasks cs ∧ SameOutside (runClaims eff cs m.dmem) m'.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
@@ -104,7 +104,7 @@ end
 public section
 
 /-- Those slots are the runtime's GOT slots. -/
-theorem CallGot.not_apart [Kraken.Labels] {q : BitVec 64} (h : CallGot q) : ¬ GotApart q 1 := by
+theorem CallGot.not_apart [Host] {q : BitVec 64} (h : CallGot q) : ¬ GotApart q 1 := by
   obtain ⟨l, hl, h⟩ := h
   refine fun ha ↦ ha l ?_ (q - gotAddr l).toNat h ?_
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
@@ -113,21 +113,21 @@ theorem CallGot.not_apart [Kraken.Labels] {q : BitVec 64} (h : CallGot q) : ¬ G
     exact BarFix.self q
 
 /-- They are mapped where the slots hold their functions. -/
-theorem CallGot.mapped [Kraken.Labels] {q : BitVec 64} (h : CallGot q) {σ : RtState} {d : DataMem} (hg : GotSlots σ d) :
+theorem CallGot.mapped [Host] {q : BitVec 64} (h : CallGot q) {σ : RtState} {d : DataMem} (hg : GotSlots σ d) :
     (d.get? q).isSome := by
   obtain ⟨l, hl, h⟩ := h
   refine BarFix.mapped (hg.1 l ?_).1.1 h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
   rcases hl with rfl | rfl | rfl | rfl <;> simp [runtimeSyms]
 
-theorem CallGot.free [Kraken.Labels] {D : Disp} (hB : BarFix D) {q : BitVec 64} (h : CallGot q) : ¬ D.Barred q := by
+theorem CallGot.free [Host] {D : Disp} (hB : BarFix D) {q : BitVec 64} (h : CallGot q) : ¬ D.Barred q := by
   obtain ⟨l, hl, h⟩ := h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
   rcases hl with rfl | rfl | rfl | rfl <;> exact hB.got _ (by simp [runtimeSyms]) (by decide) q h
 
 /-- **The workers' numbers at a dispatch's end**, where they are kept in the array that the dispatch's `Disp` names (`hid`), and the `Pool` names
 that array. -/
-theorem DrainEnd.ids_of [Kraken.Labels] {D : Disp} {d : DataMem}
+theorem DrainEnd.ids_of [Host] {D : Disp} {d : DataMem}
     (hwp : WordAt D.m.dmem (reg D.m .rdi + BitVec.ofNat 64 poolWorkers) 8 D.wp.toNat)
     (hid : WorkerIdsSet D.T D.wp D.tbs D.m.dmem → WorkerIdsSet D.T D.wp D.tbs d) (wp : BitVec 64)
     (hw : WordAt D.m.dmem (reg D.m .rdi + BitVec.ofNat 64 poolWorkers) 8 wp.toNat) :
@@ -135,7 +135,7 @@ theorem DrainEnd.ids_of [Kraken.Labels] {D : Disp} {d : DataMem}
   obtain rfl : wp = D.wp := BitVec.eq_of_toNat_eq (hw.2.symm.trans hwp.2)
   exact hid
 
-theorem DrainEnd.post [Kraken.Labels] {S T : Nat} {job : Job} {c : Nat} {eff : Claim → DataMem → DataMem} {Free : BitVec 64 → Prop} {rt : Runtime}
+theorem DrainEnd.post [Host] {S T : Nat} {job : Job} {c : Nat} {eff : Claim → DataMem → DataMem} {Free : BitVec 64 → Prop} {rt : Runtime}
     {σ σ' : RtState} {tbs : Nat → BitVec 64} {off : Nat} {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} {Keep : Prop}
     (h : DrainEnd S T job c eff Free rt σ tbs off lines m m' σ' lines') :
     DrainPost S T job c eff Eq Free rt σ tbs off lines (fun _ ↦ []) Keep m m' :=
@@ -150,7 +150,7 @@ theorem inRange_ofNat {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n ≤ 2 ^ 6
   omega
 
 /-- A run under `RunStepIn` within `Rd` and `Wr` is one within any larger sets. -/
-theorem runStepIn_mono [Kraken.Labels] {rt : Runtime} {Rd Wr Rd' Wr' : BitVec 64 → Prop} (hRd : ∀ q, Rd q → Rd' q)
+theorem runStepIn_mono [Host] {rt : Runtime} {Rd Wr Rd' Wr' : BitVec 64 → Prop} (hRd : ∀ q, Rd q → Rd' q)
     (hWr : ∀ q, Wr q → Wr' q) {exe : Executable} {st : MachineState} {post : MachineState → Prop}
     (h : RunStepIn exe rt Rd Wr st post) : RunStepIn exe rt Rd' Wr' st post := by
   rcases h with h | ⟨S, h0, h1, h2, h3, h4, h5, h6, h7⟩ | ⟨S, h0, h1, h2, h4, h5, h6, h7⟩ |
@@ -291,7 +291,7 @@ omit [Host] in
 /-- **What a dispatch of such claims leaves** from the real memory at the end of the wait, with the runtime at `γ.rt`: the claims do not use their
 workers' scratches, so the `SCRATCH` cells stay as they were, and only what the pool's threads may write at a late start or while they wait (`LateFree`) is
 left unstated. -/
-theorem drainEnd_late [Kraken.Labels] {γ : Ghost} {m' : MachineData} (hc : Confined eff W R D.cell)
+theorem drainEnd_late [Host] {γ : Ghost} {m' : MachineData} (hc : Confined eff W R D.cell)
     (hap : ∀ c c', ClaimOf D.T D.job.tasks c → ClaimOf D.T D.job.tasks c' → RangesApart c c' → ∀ q, W c q →
       ¬ W c' q ∧ ¬ R c' q)
     (h : LocalReal D False W (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c D.m.dmem).get? q) γ m'.dmem)
@@ -339,7 +339,7 @@ variable [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitVec 64} {job : 
 
 omit [Host] in
 /-- The workers' array is where the `Pool` says. -/
-theorem there_wp [Kraken.Labels] (h : PoolThere S T tbs off cell σ lines job wp m) :
+theorem there_wp [Host] (h : PoolThere S T tbs off cell σ lines job wp m) :
     BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + BitVec.ofNat 64 poolWorkers) 8) = wp := by
   rw [h.array.1.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 

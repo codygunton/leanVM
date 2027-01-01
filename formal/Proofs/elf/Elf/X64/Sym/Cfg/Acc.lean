@@ -27,11 +27,11 @@ theorem inRange_base_add {b : BitVec 64} {n i : Nat} (hi : i < n) : InRange b n 
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
 
-/-- A run under `R₁`, each step of which is one of `R₂`, then a run under `R₂`. -/
+/-- A run under `R₁`, each step of which is a run of `R₂`, then a run under `R₂`. (At an entry of the library the machine's own step stands still, and the host's run has nothing to do: so a run, and not a step.) -/
 theorem _root_.Eventually.thenR {σ : Type} {R₁ R₂ : σ → (σ → Prop) → Prop} {P Q : σ → Prop} {s : σ}
-    (hlift : ∀ s P, R₁ s P → R₂ s P) (h : Eventually R₁ P s) (k : ∀ s', P s' → Eventually R₂ Q s') :
+    (hlift : ∀ s P, R₁ s P → Eventually R₂ P s) (h : Eventually R₁ P s) (k : ∀ s', P s' → Eventually R₂ Q s') :
     Eventually R₂ Q s :=
-  eventually_trans _ _ _ _ (h.of_imp hlift) k
+  eventually_trans _ _ _ _ (h.of_lift hlift) k
 
 /-- Sequencing under any step relation: a run to `P`, then from each state of `P` a run to `Q`. -/
 theorem _root_.Eventually.bindR {σ : Type} {R : σ → (σ → Prop) → Prop} {P Q : σ → Prop} {s : σ}
@@ -210,7 +210,7 @@ theorem At2.walkIn {code : List Directive} {jt : List (Nat × Nat)} {cuts : List
 /-- **A walk from a cut under any step relation `tr`** that takes every step within `Rd` and `Wr`
 (`hlift`), the cut's regions within them (`Cut.In`). -/
 theorem At2.walkR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {code : List Directive}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) {code : List Directive}
     {jt : List (Nat × Nat)} {cuts : List Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st rel)
@@ -227,7 +227,7 @@ theorem At2.walkR {tr : MachineState → (MachineState → Prop) → Prop}
 /-- **A walk under any step relation `tr`** that takes every step within `Rd` and `Wr` (`hlift`),
 from a state `S` describes in `env` (`walk_then`), `env`'s regions within them. -/
 theorem walk_thenR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {code : List Directive}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) {code : List Directive}
     {jt : List (Nat × Nat)} {cuts : List Nat} {env : Env} (hp : Placed code k) {i : Nat} {S : SState}
     {lv : List Leaf} (hw : run code jt cuts i S = some lv) (hwf : env.WFRo)
     (hret : AllOf (fun lf => lf.stop.RetOk env k) lv)
@@ -248,7 +248,7 @@ theorem walk_thenR {tr : MachineState → (MachineState → Prop) → Prop}
 /-- **A block whose only leaf calls `l`** (`panic_walk`), under any step relation `tr` that takes every step
 reading only `Rd` and writing only `Wr`, which hold `env`'s regions. -/
 theorem panic_walkR {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {code : List Directive}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) {code : List Directive}
     {jt : List (Nat × Nat)} {cuts : List Nat} {env : Env} {S : SState} (hp : Placed code k)
     (hwf : env.WFRo) (hS : stFree none S = true) {j r : Nat} {cs : List (SBool × Bool)} {S' : SState}
     {l : Label} (hw : run code jt cuts j S = some [⟨cs, S', .call l r⟩]) {st : MachineState}

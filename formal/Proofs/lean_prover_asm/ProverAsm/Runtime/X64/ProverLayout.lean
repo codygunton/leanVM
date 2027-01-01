@@ -56,7 +56,7 @@ theorem proverCodeOk_of_mem (h : proverFunctions ⊆ spec.codeFns)
 /-- **The linked-file premises of Prove's run, from the one check**: the bodies of `ListPlaced` and `MorePlaced` (the check covers `proverFunctionsMore`, with its last function, the start of a thread),
 `LinkedFacts`, and the body of `LayoutSecs`. -/
 theorem proverLayout_facts (hX : lay.structuralOkExt spec X = true) (h : proverLayoutOk spec lay X = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (∀ f ∈ proverFunctions, ∃ k, NativeRustcX64.Placed f.2 k) ∧
       (∀ f ∈ proverFunctionsMain, ∃ k, NativeRustcX64.Placed f.2 k) ∧
       LinkedFacts proveImageAll execOnly ∧
@@ -68,7 +68,7 @@ theorem proverLayout_facts (hX : lay.structuralOkExt spec X = true) (h : proverL
   obtain ⟨hc, hd⟩ := Bool.and_eq_true_iff.mp h
   obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp hc
   have key : ∀ {F : Program}, (spec.codeFns.any fun g ↦ decide (g.2 = F)) = true →
-      letI : Host := mkX64HostExt spec lay X hX
+      letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
       ∃ k, NativeRustcX64.Placed F k := fun h ↦ by
     obtain ⟨g, hg, e⟩ := List.any_eq_true.mp h
     obtain ⟨k, hk⟩ := placed_of_mem hX hg

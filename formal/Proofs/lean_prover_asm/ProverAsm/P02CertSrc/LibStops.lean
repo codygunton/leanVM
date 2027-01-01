@@ -37,7 +37,7 @@ def LibClosed (fs : List FnAt) (ts : List TabAt) (X lib : List (FlatSec Instr Co
 def LibraryFacts (fs : List FnAt) (ts : List TabAt) (X : List (FlatSec Instr ConstExpr)) (E : List (Kraken.Label × Option Nat))
     (lib : List (FlatSec Instr ConstExpr)) : Prop :=
   ∃ hX : (layOf fs ts).structuralOkExt (specOf fs ts) (X ++ lib) = true,
-    (letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX
+    (letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
      ∀ l a, (l, some a) ∈ E → (ProverAsm.Runtime.addrOf l).toNat = a) ∧
     stopsApart (specOf fs ts) (layOf fs ts) (X ++ lib) = true ∧ endsApart (specOf fs ts) (layOf fs ts) (X ++ lib) = true ∧
     apartOf topoStd [] (specOf fs ts) (layOf fs ts) (X ++ lib) = true ∧ LibClosed fs ts X lib

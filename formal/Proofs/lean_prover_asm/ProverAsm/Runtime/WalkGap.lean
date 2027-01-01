@@ -667,7 +667,7 @@ theorem run_reachesGap (hp : Placed code k) {i : Nat} {S : SState} {lv : List Le
 
 /-- `walk_thenRo` with no access of the gap (`run_reachesGap`). -/
 theorem walk_thenGap {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) {i : Nat} {S : SState}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) {i : Nat} {S : SState}
     {lv : List Leaf} (hw : runGap g code jt cuts i S = some lv) (h : g.Fits env b) (hwf : env.WFRo)
     (hret : AllOf (fun lf => lf.stop.RetOk env k) lv) (hin : g.In Rd Wr env)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data)
@@ -681,7 +681,7 @@ theorem walk_thenGap {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- `Cfg.At2.walkRo` with no access of the gap (`run_reachesGap`). -/
 theorem Cfg.At2.walkGap {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {m0 : MachineData} {fsz : Nat}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) {m0 : MachineData} {fsz : Nat}
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cfg.Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {gh : Nat → BitVec 64} {st : MachineState}
     (hp : Placed code k) {rel : Option (BitVec 64 → Prop)} (hA : Cfg.At2 k m0 fsz Out H A P gh st rel)
@@ -694,7 +694,7 @@ theorem Cfg.At2.walkGap {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- `panic_walkRo` with no access of the gap (`run_reachesGap`). -/
 theorem panic_walkGap {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) (hwf : env.WFRo) {S : SState}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) (hwf : env.WFRo) {S : SState}
     (hS : stFree none S = true) (h : g.Fits env b) {j r : Nat} {cs : List (SBool × Bool)} {S' : SState}
     {l : Label} (hw : runGap g code jt cuts j S = some [⟨cs, S', .call l r⟩]) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + j)) (hm : Match env S st.data) (hin : g.In Rd Wr env) :

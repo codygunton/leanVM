@@ -98,7 +98,7 @@ theorem m1_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S σ0 m0 b1
       (HB rt σ0 m0 fun _ => True) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 50, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0

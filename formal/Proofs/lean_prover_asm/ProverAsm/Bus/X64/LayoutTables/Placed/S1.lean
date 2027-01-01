@@ -323,7 +323,7 @@ theorem m1_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb m
       (fun g d => Held rt (σT σ0 tb) m0 384 (GB place c) (rP [(72, F)]) [(g 50, 16)] g d ∧ XR m0 True 72 d) g' st')
       st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wM1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 50, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -378,7 +378,7 @@ theorem m2_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb m
       (fun g d => Held rt (σT σ0 tb) m0 384 (GK place (kOf m0) c) (rP [(72, F)]) [(g 50, 16), (g 51, 544)] g d ∧
         XR m0 True 72 d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wM2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 51, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0

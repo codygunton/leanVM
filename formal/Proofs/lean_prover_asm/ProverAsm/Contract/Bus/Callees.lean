@@ -150,7 +150,7 @@ wider than the verifier's window; the result's `mu` is not bounded here (`Layout
 At the call the direction flag is clear and RSP is `8` modulo `16`: the frame has a fixed size, and
 `verifier::layout::tables`, which `layout_of` calls, asks both (`TablesPre`). What the code reads of the loaded image is
 in `LayoutOfImageSpec` (`Contract/Prove/LayoutHeld.lean`). -/
-def LayoutOfPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
+def LayoutOfPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 208 ∧ (reg m .rsi).toNat = logBc ∧ (reg m .rdx).toNat = logMem ∧
     Words6At m.dmem (reg m .rcx) rows ∧ Regions σ m S [(reg m .rdi, 208), (reg m .rcx, 48)] ∧
@@ -179,7 +179,7 @@ structure LayoutLeft (σ σ' : RtState) (m m' : MachineData) (a : BitVec 64) (bs
 fresh and live (`Fresh`: none of the runtime's after it, off the stack), so that the caller's code after it may
 take the layout's bytes as its own (`LayoutLeft`); memory changed only in the result, the runtime's memory and the
 stack; the runtime given nothing (`NoGift`). -/
-def LayoutOfPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
+def LayoutOfPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m m' : MachineData) : Prop :=
   ∃ σ' bs, RtPost rt S σ σ' (InRange (reg m .rdi) 208) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
     (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧
@@ -194,7 +194,7 @@ def LayoutOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- `accumulate_form`'s entry state: the runtime at `σ`; the coordinate `c` at RDI, in the bytes `inputs`; `w` at
 RSI; `base` in RDX; the form `f` at RCX, its products' buffer of `cap` entries at `pp`, a live heap block. -/
-def AccumulatePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord) (w : E)
+def AccumulatePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord) (w : E)
     (base : Nat) (f : ProverAsm.Model.Bus.Balance.BusForm) (pp : BitVec 64) (cap : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ Balance.CoordAt m.dmem (reg m .rdi) c ∧
@@ -209,7 +209,7 @@ def AccumulatePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : P
 /-- `accumulate_form`'s return: the form is the model's `accumulateForm`, its products' buffer kept or grown into a
 fresh one; every other live block kept. The runtime does not own the form's 72 bytes or its coefficients' buffer:
 only the old products' buffer may be freed. -/
-def AccumulatePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord)
+def AccumulatePost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord)
     (w : E)
     (base : Nat) (f : ProverAsm.Model.Bus.Balance.BusForm) (pp : BitVec 64) (cap : Nat) (m m' : MachineData) :
     Prop :=
@@ -266,7 +266,7 @@ def pushTermsTable : Label × List UInt8 := (".LCPI383_0", reduceNibbles)
 theorem pushTermsTable_mem : pushTermsTable ∈ balanceRodata := by decide
 
 /-- The read-only data `push_terms` reads: its constant's 16 bytes and its jump table. -/
-def pushTermsRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def pushTermsRodata [Host] : List (BitVec 64 × Nat) :=
   [(addrOf pushTermsTable.1, 16), jumpTableRegion pushTermsJT pushTermsArms]
 
 /-- `push_terms`'s entry state, with `S` bytes of stack for a coordinate of height `0` and `112` more for each level
@@ -276,7 +276,7 @@ coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI; `public` in RDX, each 
 `public + s` below `2^64` (the code adds them in 64 bits; its caller has them from the stacked bytecode's width); the
 terms `ts` at RCX, their buffer of `cap` entries at `tp`, a live heap block; the constant `k` at R8; the read-only
 data `pushTermsRodata` in place, none of the runtime's. -/
-def PushTermsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
+def PushTermsPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   let S' := S + 112 * c.height
@@ -294,7 +294,7 @@ def PushTermsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : Pr
 entries the old one or a fresh one handed out during the call (`Owned`), live; every other live block kept; the
 direction flag clear. The runtime does not own the terms' 24 bytes or the constant's: only the old terms' buffer
 may be freed. -/
-def PushTermsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
+def PushTermsPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
     (m m' : MachineData) : Prop :=
   let r := ProverAsm.Model.Bus.Leaves.pushTerms pub w c (ts, k)
@@ -333,7 +333,7 @@ def leafFillRodata : List (Label × List UInt8) :=
 /-- `fill`'s entry state: the runtime at `σ`; the block `lb` at RDI, its terms at `tp`; `z0` in RSI; the output's
 slots `out` at RDX, RCX; the columns at R8, R9, their words at `cs`. The block, its terms and the columns are in the
 bytes `inputs`, apart from the output. The constants `leafFillRodata` are in memory, aligned, and among `inputs` too, so off the stack, the output and the runtime. The caller follows the calling convention (`CallRule`). -/
-def FillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock)
+def FillPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock)
     (tp : BitVec 64)
     (z0 : Nat) (out : Array (Option E)) (cols : List (List K)) (cs : List (BitVec 64))
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
@@ -348,7 +348,7 @@ def FillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : Prover
 /-- `fill`'s return: the output slice in RAX, RDX (`out.assume_init_mut()`), its slots the model's `fill`; memory
 changed only in the output, the runtime's memory and the stack; the live blocks as they were (`fill_lanes` frees the
 coefficients' `Vec` it allocates); the runtime given nothing (`NoGift`); the hole left alone (`HoleKept`); the direction flag clear. -/
-def FillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock)
+def FillPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock)
     (z0 : Nat)
     (out : Array (Option E)) (cols : List (List K)) (m m' : MachineData) : Prop :=
   ∃ σ', RtPost rt S σ σ' (InRange (reg m .rdx) (24 * out.size)) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧
@@ -377,7 +377,7 @@ def SummandAt (d : DataMem) (a : BitVec 64) (s : ProverAsm.Model.Table.Summand) 
 /-- `message_small`'s entry state: the runtime at `σ`; the result's 48 bytes at RDI;
 the summand `s` at RSI; its state, one `F192x8` a column of its width, at RDX, RCX; `eqr` at R8, R9; `half` and
 `at_one` on the stack. The summand, the state and `eqr` are in the bytes `inputs`, apart from the result. -/
-def MessageSmallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : ProverAsm.Model.Table.Summand)
+def MessageSmallPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : ProverAsm.Model.Table.Summand)
     (state : ProverAsm.Model.Table.State) (eqr : List E) (half : Nat) (atOne : Bool)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   let inp := fun d ↦ SummandAt d (reg m .rsi) s ∧
@@ -391,7 +391,7 @@ def MessageSmallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s :
 
 /-- `message_small`'s return: the model's `messageSmall`, its two scalars at the result; memory changed only in the
 result, the runtime's memory and the stack; every live block kept; the runtime given nothing (`NoGift`). -/
-def MessageSmallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : ProverAsm.Model.Table.Summand)
+def MessageSmallPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : ProverAsm.Model.Table.Summand)
     (state : ProverAsm.Model.Table.State) (eqr : List E) (half : Nat) (atOne : Bool) (m m' : MachineData) :
     Prop :=
   let r := ProverAsm.Model.Table.messageSmall s state eqr.toArray half atOne
@@ -422,7 +422,7 @@ def LayerAt (d : DataMem) (a vp : BitVec 64) (vcap : Nat) (st : Layer) : Prop :=
 
 /-- `leave_groups`' entry state: the runtime at `σ`; the state `st` at RDI, its rows'
 buffer a live heap block (or none); the state apart, off the stack, none of the runtime's. -/
-def LeaveGroupsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer) (vp : BitVec 64)
+def LeaveGroupsPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer) (vp : BitVec 64)
     (vcap : Nat) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ LayerAt m.dmem (reg m .rdi) vp vcap st ∧ (vcap = 0 ∨ (vp, 24 * vcap) ∈ σ.live) ∧
     Regions σ m S [(reg m .rdi, 104)]
@@ -430,7 +430,7 @@ def LeaveGroupsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st :
 /-- `leave_groups`' return: the state is the model's `leaveGroups`, its rows in a buffer of the old one or a fresh
 one; every live block but the old rows' kept; memory changed only in the state, its buffers, the runtime's memory
 and the stack. The runtime does not own the state's 104 bytes: only its old buffers may be freed. -/
-def LeaveGroupsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer) (vp : BitVec 64)
+def LeaveGroupsPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer) (vp : BitVec 64)
     (vcap : Nat) (m m' : MachineData) : Prop :=
   ∃ σ' vp' vcap', RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) 104 p ∨ InRange vp (24 * vcap) p ∨
       ∃ g, BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rdi) 32) 8) = g ∧ InRange g (1536 * st.groups.size) p)
@@ -464,7 +464,7 @@ def flushTables : List (Label × List UInt8) := [(".LCPI404_0", reduceNibbles ++
 `repr(align(32))`; the code moves its sums and totals with `vmovdqa`), its `SplitEq` `eq` at the word `488`, the
 `SplitEq` and its `hi` buffer apart from the message's first 480 bytes (the code zeroes the sums before it reads
 them); the message off the stack; the table of `flushTables` in place, apart from the message. -/
-def FlushPre [Kraken.Labels] (S : Nat) (eq : ProverAsm.Model.Gkr.SplitEq)
+def FlushPre [Host] (S : Nat) (eq : ProverAsm.Model.Gkr.SplitEq)
     (msg : ProverAsm.Model.Gkr.Vertical.Message) (m : MachineData) : Prop :=
   StackOk m S ∧ MessageAt m.dmem (reg m .rdi) msg ∧ (reg m .rdi).toNat % 32 = 0 ∧ msg.block < eq.hi.size ∧
     (∃ e, UsizeAt m.dmem (off (reg m .rdi) 488) e.toNat ∧ SplitEqAt m.dmem e eq ∧ NoWrap e 80 ∧

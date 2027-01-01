@@ -50,7 +50,7 @@ numbers. -/
 theorem execLink_of_layout (hX : lay.structuralOkExt spec X = true) {p t : Label} {a b : Nat}
     (hp : headAddr (lay.rawSectionsExt spec X) p = some a) (ha : 0 < a)
     (ht : headAddr (lay.rawSectionsExt spec X) t = some b) (hb : 0 < b) (h8 : b % 8 = 0) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     addrOf p ≠ 0 ∧ (addrOf t).toNat % 8 = 0 ∧ 0 < (addrOf t).toNat := by
   have e1 := headAddr_addr hX hp
   have e2 := headAddr_addr hX ht
@@ -64,7 +64,7 @@ theorem layoutSecs_of_layout (hX : lay.structuralOkExt spec X = true) {lp lq lv 
     (hp : Span spec lay X lp 0) (hq : Span spec lay X lq 288) (hv : Span spec lay X lv 32)
     (ha : headAddr (lay.rawSectionsExt spec X) lp = some a) (h0 : 0 < a)
     (hb : headAddr (lay.rawSectionsExt spec X) lq = some b) (h0' : 0 < b) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ p q v, flatSecsOk (lay.flatLayoutExt spec X) (lay.sortedSectionsExt spec X) 0 = true ∧
       p ∈ lay.sortedSectionsExt spec X ∧ q ∈ lay.sortedSectionsExt spec X ∧ v ∈ lay.sortedSectionsExt spec X ∧
       Kraken.label! lp = Int64.ofNat p.vaddr ∧ Kraken.label! lq = Int64.ofNat q.vaddr ∧
@@ -85,13 +85,13 @@ theorem objects_of_layout (hX : lay.structuralOkExt spec X = true) {I J : Image}
     (hI : ∀ r ∈ gotRg (I.got ++ I.weak) ++ tlsRg I ++ stRg I, Span spec lay X r.1 (r.2.1 + r.2.2))
     (hr : ∀ l ∈ runtimeSyms, Span spec lay X (gotLabel l) 8)
     (ha : ∀ a ∈ J.aligns, ∃ v, headAddr (lay.rawSectionsExt spec X) a.1 = some v ∧ v % a.2 = 0) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (∀ a ∈ J.aligns, (addrOf a.1).toNat % a.2 = 0) ∧ (∀ r ∈ J.readOnly, NoWrap r.1 r.2) ∧
       (∀ r ∈ J.readOnly, GotApart r.1 r.2) ∧
       (∀ r ∈ J.readOnly, ∀ w ∈ I.writable, ∀ q, InRange r.1 r.2 q → ¬ InRange w.1 w.2 q) ∧
       (∀ r ∈ J.readOnly, ∀ l ∈ I.got ++ I.weak, Apart r.1 r.2 (gotAddr l) 8) ∧
       ∀ l ∈ I.tls, ∀ r ∈ J.readOnly, Apart (addrOf l) 16 r.1 r.2 := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   refine ⟨fun a h ↦ ?_, fun r h ↦ ?_, fun r h ↦ ?_, fun r h w hw q hq ↦ ?_, fun r h l hl ↦ ?_, fun l hl r h ↦ ?_⟩
   · obtain ⟨v, hv, hm⟩ := ha a h
     rw [headAddr_addr hX hv]

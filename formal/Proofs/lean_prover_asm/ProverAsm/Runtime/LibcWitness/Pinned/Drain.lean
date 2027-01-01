@@ -31,7 +31,7 @@ variable [Host] {k kc ks ko kd B : Nat} {N : Names}
 /-- What a claim that runs alone needs of the library. -/
 theorem loneLib_pinned (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
-    (ho : NativeRustcX64.Placed OnceCall.code ko) : LoneLib (wrt B) (BitVec.ofNat 64 tlsBase) :=
+    (ho : NativeRustcX64.Placed OnceCall.code ko) (hR : Host.refuses := by trivial) : LoneLib (wrt B) (BitVec.ofNat 64 tlsBase) :=
   have L := lib_pinned (B := B) hp hno hc hs ho
   ⟨⟨L.memcpy _, L.memmove _, L.memset _, L.bcmp _⟩, L.plt, L.tls _, (L.cxa _).spec, L.memalign _, L.malloc _, L.calloc _,
     L.free _, L.realloc _⟩
@@ -39,7 +39,7 @@ theorem loneLib_pinned (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf 
 /-- **The pinned `drain` meets its contract on a host of one thread**, at every stack and for every job. -/
 theorem drain_code (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
-    (ho : NativeRustcX64.Placed OnceCall.code ko) (hd : NativeRustcX64.Placed ParallelDrain.code kd)
+    (ho : NativeRustcX64.Placed OnceCall.code ko) (hd : NativeRustcX64.Placed ParallelDrain.code kd) (hR : Host.refuses := by trivial)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) {S off : Nat} :
     DrainSpec (wrt B) S (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off := by
   intro T job c σ tbs lines Post slot out priv J I stop μ wp o m hpre hce hrt _ _ hoff P _ hen hex hqo hq _ hsafe
@@ -58,7 +58,7 @@ theorem drain_code (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).a
 not supply `RuntimeContracts` to a theorem about the real process. -/
 theorem runtime_of_setups (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
-    (ho : NativeRustcX64.Placed OnceCall.code ko) (hd : NativeRustcX64.Placed ParallelDrain.code kd)
+    (ho : NativeRustcX64.Placed OnceCall.code ko) (hd : NativeRustcX64.Placed ParallelDrain.code kd) (hR : Host.refuses := by trivial)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) {S off : Nat} (hf : RuntimeFits (wrt B) S)
     (hT : TopologyInitSpec (wrt B) S (BitVec.ofNat 64 tlsBase))
     (hP : PoolInitSpec (wrt B) S (BitVec.ofNat 64 tlsBase) off) (Sw : Nat) :

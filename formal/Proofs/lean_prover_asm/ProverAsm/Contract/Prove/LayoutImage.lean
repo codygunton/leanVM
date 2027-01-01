@@ -154,7 +154,7 @@ def layoutImage : Image where
 /-! ## The condition at a call -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The objects of `I` at a call** from `m`, with the runtime at `σ` and `S` bytes of stack: the linked addresses,
 the bytes, and that each byte is data memory, none of the runtime's, off the call's stack and off the regions `areas`
@@ -170,7 +170,7 @@ end
 end
 
 public section
-variable [Kraken.Labels] {I : Image} {σ σ' : RtState} {S S' : Nat} {areas areas' : List (BitVec 64 × Nat)}
+variable [Host] {I : Image} {σ σ' : RtState} {S S' : Nat} {areas areas' : List (BitVec 64 × Nat)}
   {m m' : MachineData}
 
 theorem mem_fixed_table {t : Label × List UInt8} (ht : t ∈ I.tables) :
@@ -193,13 +193,13 @@ theorem mem_fixed_read {l : Label × Nat} (hl : l ∈ I.reads) : (addrOf l.1, l.
   List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
     (List.mem_append_right _ (List.mem_map.mpr ⟨l, hl, rfl⟩))))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_base {a : BitVec 64} {i n : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
   unfold InRange
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two ranges that do not wrap around and have no byte in common are apart. -/
 theorem apart_of_disjoint {a b : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hb : NoWrap b k) (hn : 0 < n) (hk : 0 < k)
     (h : ∀ q, InRange a n q → ¬ InRange b k q) : Apart a n b k := by
@@ -285,13 +285,13 @@ theorem ImageRead.tables_notOwn (h : ImageRead I σ S areas m) {ts : List (Label
     ∀ t ∈ ts, ∀ i < t.2.length, ¬ σ.own ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := fun _ ht ↦
   h.notOwn (mem_fixed_table (hts ht))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes of a word are a `usize`. -/
 theorem usizeAt_usizes {d : DataMem} {a : BitVec 64} {n : Nat} (hn : n < 2 ^ 64) (h : BytesAt d a (usizes [n])) :
     UsizeAt d a n := ⟨hn, by simpa [usizes] using h⟩
 
 section
-omit [Kraken.Labels]
+omit [Host]
 variable {t : Label × List (Label × Nat)}
 
 theorem slice_read (ht : t ∈ sliceTables) : (t.1, 16 * t.2.length) ∈ layoutImage.reads :=
@@ -327,7 +327,7 @@ theorem ImageRead.refTable (h : ImageRead layoutImage σ S areas m) (hS : StackO
   · have hs := h.file.part (t.1, 16 * i + 8, usizes [t.2[i].2]) (slice_len ht hi)
     exact usizeAt_usizes (hlt _ (List.getElem_mem hi)) hs
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem layoutImage_rodata : clmulRodata ⊆ layoutImage.tables ∧ squareRodata ⊆ layoutImage.tables ∧
     stateDerivedRodata ⊆ layoutImage.tables ∧ flushesRodata ⊆ layoutImage.tables ∧
     flushesArithRodata ⊆ layoutImage.tables ∧ tablesRodata ⊆ layoutImage.tables ∧

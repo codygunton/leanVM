@@ -71,7 +71,7 @@ structure PMem (rt : Runtime) (C : SCtx) (σ : RtState) (hh : VecHdr) (pp : BitV
 `RtPost`'s `LiveMapped` gives every live block `b.1.toNat + b.2 < 2^64`. `RowSet::append`
 reads the parts' end pointer 8 bytes past their array (`PartsFit.ent`), which needs the strict bound. -/
 theorem allocated_end {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64}
-    {n : Nat} {align : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m' p n align) (hp : p ≠ 0) :
+    {n : Nat} {align : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m' p n align Host.refuses) (hp : p ≠ 0) :
     p.toNat + n < 2 ^ 64 := by
   obtain ⟨hpost, ⟨h0, -⟩ | ⟨-, -, -, hl⟩, -⟩ := h
   · exact absurd h0 hp

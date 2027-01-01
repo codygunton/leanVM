@@ -69,7 +69,7 @@ theorem post_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
   have h23 : g 23 = BitVec.ofNat 64 suf.length := hfx (23, BitVec.ofNat 64 suf.length) (by simp [fix])
   have hn' : (g 23).toNat = suf.length := by rw [h23, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPost ⟨trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- a block: the result's buffer
     have hnz : g 27 ≠ 0 := fun h0 => by
       have h1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 27) (.var 27)) (.lit 0)).eval
@@ -113,7 +113,10 @@ theorem post_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
     · rw [hblk]
       exact List.pairwise_singleton _ _
   · -- null: `handle_error`
-    exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel)))
+    refine .done _ (.inl (hpc.call_alloc hm (by decide +kernel) ?_))
+    have h0 : g 27 = 0 := by
+      have := hc.1; simpa [SBool.eval, Sym.eval, eq64, and64] using this
+    exact hcase.elim (·.2.2) fun h => absurd h0 h.1
 
 /-! ## The passes -/
 

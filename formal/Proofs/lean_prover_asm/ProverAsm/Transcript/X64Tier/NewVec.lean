@@ -63,7 +63,7 @@ def Mal [Kraken.Labels] (F B : Nat) (rt : Runtime) (Sm N : Nat) (σ : RtState) (
       reg m1 .rdi = BitVec.ofNat 64 B ∧
       rspOf m1 = rspOf m0 - BitVec.ofNat 64 F ∧ SameOutside m0.dmem m1.dmem (Frame F m0) ∧
       KeptRel (rtRel σ.own) m0.dmem m1.dmem ∧
-      Allocated rt Sm σ σ' m1 m2 buf B (MallocAligned B) ∧
+      Allocated rt Sm σ σ' m1 m2 buf B (MallocAligned B) Host.refuses ∧
       Kept m2.dmem d.dmem ∧ SameOutside m2.dmem d.dmem (W F B N m0 buf) ∧ d.df = false
 
 /-- A range the precondition gives: data memory at the entry, not wrapping, not the runtime's. -/

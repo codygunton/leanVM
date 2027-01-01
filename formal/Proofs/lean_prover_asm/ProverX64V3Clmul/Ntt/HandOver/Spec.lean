@@ -39,7 +39,7 @@ end CCtx
 /-- **After the closure's return**: the calls' effects up to `Same` but for the claim's frame, the
 callee-saved registers and the mapped memory but the runtime's (`RtMem`) kept, the direction flag clear, the kept bytes the
 entry's. -/
-structure Final [Kraken.Labels] (x : CCtx) (m : MachineData) : Prop where
+structure Final [Host] (x : CCtx) (m : MachineData) : Prop where
   acc : ∃ G σ, Acc x.rt (scratch x.m0 x.S) x.σ0 x.T x.lines x.lines x.m0 x.j x.J x.H G σ m.dmem (x.y.E x.c.stop)
   saved : SavedOff (RtMem x.σ0 x.T x.lines x.m0.dmem) x.m0 m
   df : m.df = false
@@ -142,7 +142,7 @@ theorem post_of_final (h : x.Ok) {m' : MachineData} (hf : Final x m') :
 end
 
 /-- The trampoline `handOverVtableLabel`'s vtable holds: the closure. -/
-theorem vtEntry_eq [Kraken.Labels] : vtEntry handOverVtableLabel = Kraken.label!
+theorem vtEntry_eq [Host] : vtEntry handOverVtableLabel = Kraken.label!
     "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64Kj1_NCINvB4_10chunks_mutB13_NCNvMs_NtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6encodeNtNtB2C_8twiddles14AdditiveNttF649hand_over0E0E0E0B2E_" := by
   unfold vtEntry
   congr 1

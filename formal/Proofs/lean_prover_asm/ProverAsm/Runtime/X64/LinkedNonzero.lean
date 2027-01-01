@@ -32,7 +32,7 @@ variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr Const
 /-- **`TABLES` is not at `0`**: `ha` and `h0` are the address of its section in the layout. -/
 theorem gPowTables_ne_zero (hX : lay.structuralOkExt spec X = true) {a : Nat}
     (ha : headAddr (lay.rawSectionsExt spec X) gPowTablesLabel = some a) (h0 : 0 < a) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     addrOf gPowTablesLabel ≠ 0 := by
   have e := headAddr_addr hX ha
   intro h
@@ -44,7 +44,7 @@ theorem gPowTables_ne_zero (hX : lay.structuralOkExt spec X = true) {a : Nat}
 theorem ne_zero_of_header (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr}
     (hm : s ∈ lay.rawSectionsExt spec X) (h0 : s.vaddr = 0) (hb : 0 < s.byteLen) {l : Label}
     (hs : ∀ rest, s.prog ≠ .label l :: rest) (h : Span spec lay X l 1) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     addrOf l ≠ 0 := by
   obtain ⟨t, ht, ⟨rest, hp⟩, hn⟩ := h
   have hne : s ≠ t := fun e ↦ hs rest (e ▸ hp)
@@ -67,7 +67,7 @@ theorem ne_zero_of_header (hX : lay.structuralOkExt spec X = true) {s : FlatSec 
 theorem gPowTables_ne_zero_of_header (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hm : s ∈ X)
     (h0 : s.vaddr = 0) (hb : 0 < s.byteLen) (hs : ∀ rest, s.prog ≠ .label gPowTablesLabel :: rest)
     (h : Span spec lay X gPowTablesLabel 1) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     addrOf gPowTablesLabel ≠ 0 := ne_zero_of_header hX (List.mem_append_right _ hm) h0 hb hs h
 
 end

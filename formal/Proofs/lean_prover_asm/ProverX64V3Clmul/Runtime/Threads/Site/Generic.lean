@@ -46,13 +46,13 @@ structure Shape (T : Nat) (job : Job) (Inv : DataMem → Prop) (J R : BitVec 64 
   tr : ∀ d d', Inv d → (∀ q, R q → d'.get? q = d.get? q) → (∀ q, J q → (d'.get? q).isSome) → Inv d'
 
 /-- The byte `q` is in one of the runtime's GOT slots. -/
-def Got [Kraken.Labels] (q : BitVec 64) : Prop := ∃ l ∈ runtimeSyms, InRange (gotAddr l) 8 q
+def Got [Host] (q : BitVec 64) : Prop := ∃ l ∈ runtimeSyms, InRange (gotAddr l) 8 q
 
 /-- The thread's own: its stack below `drain`'s frame (`S` bytes) and the frame. -/
 def Own (x : MachineData) (S : Nat) (q : BitVec 64) : Prop := InRange (frame x - BitVec.ofNat 64 S) (S + 88) q
 
 /-- **What the claims need of memory** (`drain`'s `J`). -/
-structure SiteJ [Kraken.Labels] (Inv : DataMem → Prop) (J : BitVec 64 → Prop) (cell : BitVec 64) (wk : Nat)
+structure SiteJ [Host] (Inv : DataMem → Prop) (J : BitVec 64 → Prop) (cell : BitVec 64) (wk : Nat)
     (x : MachineData) (S : Nat) (d : DataMem) : Prop where
   inv : Inv d
   cell : WordAt d cell 8 wk
@@ -61,12 +61,12 @@ structure SiteJ [Kraken.Labels] (Inv : DataMem → Prop) (J : BitVec 64 → Prop
   mapped : ∀ q, J q → (d.get? q).isSome
 
 /-- The bytes `drain`'s rely keeps. -/
-def KR [Kraken.Labels] (x : MachineData) (job : Job) (R : BitVec 64 → Prop) (cell : BitVec 64) (S : Nat)
+def KR [Host] (x : MachineData) (job : Job) (R : BitVec 64 → Prop) (cell : BitVec 64) (S : Nat)
     (q : BitVec 64) : Prop :=
   Kd x job q ∨ R q ∨ Own x S q ∨ InRange cell 8 q ∨ Got q
 
 /-- **`drain`'s rely at the site.** -/
-def relyR [Kraken.Labels] (x : MachineData) (job : Job) (J R : BitVec 64 → Prop)
+def relyR [Host] (x : MachineData) (job : Job) (J R : BitVec 64 → Prop)
     (cell : BitVec 64) (S : Nat) (d₁ d₂ : DataMem) : Prop :=
   Ag (KR x job R cell S) (KR x job R cell S) d₁ d₂ ∧ Mapped d₂ (ctrAt x) 8 ∧
     wordOf d₁ (ctrAt x) 8 ≤ wordOf d₂ (ctrAt x) 8 ∧
@@ -76,7 +76,7 @@ def relyR [Kraken.Labels] (x : MachineData) (job : Job) (J R : BitVec 64 → Pro
 def clOf (v w wk : Nat) : Claim := ⟨v, w, wk⟩
 
 /-- **A claim's rely**: `drain`'s, and agreement on the claim's bytes. -/
-def relyC [Kraken.Labels] (x : MachineData) (job : Job) (J R : BitVec 64 → Prop)
+def relyC [Host] (x : MachineData) (job : Job) (J R : BitVec 64 → Prop)
     (W : Claim → BitVec 64 → Prop) (cell : BitVec 64) (S wk v w : Nat) (d₁ d₂ : DataMem) : Prop :=
   relyR x job J R cell S d₁ d₂ ∧ Ag (W (clOf v w wk)) (W (clOf v w wk)) d₁ d₂
 
@@ -88,7 +88,7 @@ def siteW (x : MachineData) (W : Claim → BitVec 64 → Prop) (S wk v w : Nat) 
 /-- **The library states a claim may start its calls from**: the library owns no byte of the job, of what `drain`'s
 rely keeps (`KR`: `drain`'s bytes, what the claims read, the thread's stack and frame, its cell, the GOT slots) or of
 the counter; so the site's relies do not look at the library's bytes. -/
-def siteLg {G : Type} [Kraken.Labels] (Call : LibCalls G) (x : MachineData) (job : Job) (J R : BitVec 64 → Prop)
+def siteLg {G : Type} [Host] (Call : LibCalls G) (x : MachineData) (job : Job) (J R : BitVec 64 → Prop)
     (cell : BitVec 64) (S : Nat) (g : G) : Prop :=
   ∀ q, J q ∨ KR x job R cell S q ∨ InRange (ctrAt x) 8 q → ¬ Call.own g q
 
@@ -105,7 +105,7 @@ def keepF (x : MachineData) (J : BitVec 64 → Prop) (S : Nat) (q : BitVec 64) :
 
 /-- **The site's layout**: the thread's stack and frame, the counter, `WORKER_ID`, the GOT slots, the job's bytes
 and `F` apart where the claims and `drain` need them to be. -/
-structure SiteLay [Kraken.Labels] (x : MachineData) (job : Job) (J R : BitVec 64 → Prop) (cell : BitVec 64)
+structure SiteLay [Host] (x : MachineData) (job : Job) (J R : BitVec 64 → Prop) (cell : BitVec 64)
     (S wk T : Nat) (F : BitVec 64 → Prop) : Prop where
   wk : wk < T
   sle : S ≤ (frame x).toNat
@@ -118,7 +118,7 @@ structure SiteLay [Kraken.Labels] (x : MachineData) (job : Job) (J R : BitVec 64
   fA : ∀ q, F q → ¬ J q ∧ ¬ Own x S q
 
 section
-variable [Kraken.Labels] {x : MachineData} {job : Job} {J R : BitVec 64 → Prop} {Inv : DataMem → Prop}
+variable [Host] {x : MachineData} {job : Job} {J R : BitVec 64 → Prop} {Inv : DataMem → Prop}
   {cell : BitVec 64} {S wk T : Nat} {F : BitVec 64 → Prop}
 
 /-- The layout holds for `keepF`. -/
@@ -127,27 +127,27 @@ theorem SiteLay.keep (hs : SiteLay x job J R cell S wk T F) : SiteLay x job J R 
 
 /-! ## Bytes -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem in_add {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n ≤ 2 ^ 64) : InRange a n (a + BitVec.ofNat 64 i) :=
   ProverAsm.Runtime.inRange_ofNat hi hn
 
 theorem got_of {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : Got (gotAddr l + BitVec.ofNat 64 i) :=
   ⟨l, hl, in_add hi (by decide)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem own_fr (g : Geo x) {q : BitVec 64} (h : InRange (frame x) 88 q) : Own x S q := by
   have := g.low; have := g.top
   unfold Own InRange at *; bv_omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem own_ret {m : MachineData} (hr : rspOf m = frame x) {q : BitVec 64} (h : scratchRet m S q) : Own x S q := by
   unfold Own scratchRet InRange at *; rw [hr] at h; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratch_ret {m : MachineData} {q : BitVec 64} (h : scratch m S q) : scratchRet m S q := by
   unfold scratch scratchRet InRange at *; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fr_not_scr (g : Geo x) (hs : S ≤ (frame x).toNat) {m : MachineData} (hr : rspOf m = frame x) {q : BitVec 64}
     (h : InRange (frame x) 88 q) : ¬ scratch m S q := by
   have := g.low; have := g.top
@@ -165,7 +165,7 @@ theorem SiteJ.tr (sh : ∀ d d', Inv d → (∀ q, R q → d'.get? q = d.get? q)
   got l hl := ⟨(h.got l hl).1.of_agree fun i hi ↦ hK _ (.inr (.inr (got_of hl hi))), (h.got l hl).2⟩
   mapped q hq := hm q (.inl hq) (h.mapped q hq)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two memories written outside `X`, equal on `X`, agree where the old ones did. -/
 theorem ag_out {X : BitVec 64 → Prop} {d₁ d₂ e₁ e₂ : DataMem} (h₁ : SameOutside d₁ e₁ X) (h₂ : SameOutside d₂ e₂ X)
     (hX : ∀ q, X q → e₁.get? q = e₂.get? q) {q : BitVec 64} (hd : d₁.get? q = d₂.get? q) : e₁.get? q = e₂.get? q := by
@@ -173,7 +173,7 @@ theorem ag_out {X : BitVec 64 → Prop} {d₁ d₂ e₁ e₂ : DataMem} (h₁ : 
   · exact hX q h
   · rw [h₁ q h, h₂ q h]; exact hd
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem some_out {X : BitVec 64 → Prop} {d₁ d₂ e₁ e₂ : DataMem} (h₁ : SameOutside d₁ e₁ X) (h₂ : SameOutside d₂ e₂ X)
     (hX : ∀ q, X q → e₁.get? q = e₂.get? q) {q : BitVec 64} (hd : (d₁.get? q).isSome → (d₂.get? q).isSome) :
     (e₁.get? q).isSome → (e₂.get? q).isSome := by

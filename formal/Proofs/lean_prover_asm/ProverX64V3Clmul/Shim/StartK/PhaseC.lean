@@ -253,7 +253,7 @@ theorem byteOf_of_mod {x y : BitVec 64} {t : Nat}
     rw [show 8 * (t + 1) = 8 * t + 8 by omega, Nat.pow_add, Nat.mod_mul_right_div_self]
   rw [e, e, h]
 
-theorem srcB_sound [Kraken.Labels] (env : Env) :
+theorem srcB_sound [Host] (env : Env) :
     ∀ (v : Sym) (t x i : Nat), srcB v t = some (x, i) → byteOf (v.eval env) t = byteOf (env.vars x) i
   | .var y, t, x, i, h => by
     simp only [srcB] at h
@@ -302,7 +302,7 @@ def copiedB (S : SState) (r o n x0 : Nat) : Bool :=
     | some (v, i) => srcB v i == some (x0 + t / 8, t % 8)
     | none => false
 
-theorem copiedB_spec [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem copiedB_spec [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o n x0 : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     (hn : o + n ≤ sz) (h : copiedB S r o n x0 = true) {t : Nat} (ht : t < n) :
     m.dmem.get? (b + BitVec.ofNat 64 (o + t)) = some (byteOf (env.vars (x0 + t / 8)) (t % 8)) := by
@@ -345,11 +345,11 @@ theorem NamesVec.frame {d d' : DataMem} {g : Nat → BitVec 64} {names : List St
     (hN : NamesVec c d g names) (hag : AgreeAt d d' (g 31) (16 * names.length))
     (hR : ∀ p, c.R p → (c.m0.dmem.get? p).isSome → d'.get? p = d.get? p) :
     NamesVec c d' g names := by
-  obtain ⟨h1, h2, h3, h4, hat, hin⟩ := hN
+  obtain ⟨h1, h2, h3, h4, hat, hin, hlt⟩ := hN
   have hf : ∀ i, i < names.length →
       fieldOf d' (g 31 + BitVec.ofNat 64 (16 * i)) 0 = fieldOf d (g 31 + BitVec.ofNat 64 (16 * i)) 0 :=
     fun i hi ↦ (hag.shift (o := 16 * i) (m := 16) (by omega)).field (by omega)
-  refine ⟨h1, h2, h3, h4, NamesAt.frame hat hag fun i hi t ht ↦ ?_, fun i hi t ht ↦ ?_⟩
+  refine ⟨h1, h2, h3, h4, NamesAt.frame hat hag fun i hi t ht ↦ ?_, fun i hi t ht ↦ ?_, hlt⟩
   · obtain ⟨hRt, hmt⟩ := hin i hi t (ProverAsm.Model.Shim.length_toUTF8_toList _ ▸ ht)
     exact hR _ hRt hmt
   · rw [hf i hi]
@@ -366,14 +366,14 @@ end
 /-! ## The cuts' facts -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`vec_with::<Op>`'s result** for `n` instructions in the ghosts `120` to `122`, the blocks
 `new` it handed out: `ALLOC_FAILED` (the capacity word all ones, the status `4` at `24(%rsp)`), or the `Vec` of capacity `n` and length `0`, its pointer the dangling `8` for `n = 0`,
 else a new block of `48 n` bytes. -/
 def VwOps (c : SC) (d : DataMem) (n : Nat) (g : Nat → BitVec 64) (new : List HeapBlock) : Prop :=
   (g 120 = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ BytesAt d (c.base + BitVec.ofNat 64 32) [4, 0, 0, 0] ∧
-      new = []) ∨
+      new = [] ∧ Host.refuses) ∨
     (g 120 = BitVec.ofNat 64 n ∧ g 122 = 0#64 ∧
       ((n = 0 ∧ g 121 = 8#64 ∧ new = []) ∨
         (n ≠ 0 ∧ g 121 ≠ 0#64 ∧ (g 121).toNat % 8 = 0 ∧ 48 * n + 8 ≤ 2 ^ 63 ∧

@@ -487,7 +487,7 @@ theorem HeadA.of_head [ObPin] (hL : Layout c) {s t yp : WalkState GPow} {p : Pre
     (h240 : WordAt m1.dmem (c.R + 240#64) 8 (j + 1)) (hrsp : rspOf m1 = c.R - 8#64)
     {σ' : RtState} {q : BitVec 64} {al : BitVec 64 → Prop}
     (hal : Allocated c.rt (c.S + WalkMem.walkFrame) σ σ' m1 m2 q
-      (8 * min p.at2.cursors.length p.dcur.length) al)
+      (8 * min p.at2.cursors.length p.dcur.length) al Host.refuses)
     {lines : Nat → BitVec 64 × Nat} (hlo : LinesOffLv c.threads lines (bl ++ own))
     (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) :
     ∃ xb, (q = 0 ∧ xb = [] ∨ q ≠ 0 ∧ xb = [(q, 8 * min p.at2.cursors.length p.dcur.length)]) ∧

@@ -415,7 +415,7 @@ theorem RtNow.malloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
     (hthr : SameThreads x.σ0 σ) (hk0 : KeptOff x.σ0.own x.m0.dmem m1.dmem)
     (hhole : ∀ q, InHole q → Unm x.m0 q → (m1.dmem.get? q).isNone)
     (h : ∃ σ', Allocated x.rt S σ σ' m1 m2 (reg m2 .rax) (reg m1 .rdi).toNat
-      (MallocAligned (reg m1 .rdi).toNat)) :
+      (MallocAligned (reg m1 .rdi).toNat) Host.refuses) :
     let n := (reg m1 .rdi).toNat; let p := reg m2 .rax
     ∃ σ', RtPost x.rt S σ σ' (fun _ ↦ False) m1 m2 ∧
       ((p = 0 ∧ RtNow x bs m2.dmem) ∨

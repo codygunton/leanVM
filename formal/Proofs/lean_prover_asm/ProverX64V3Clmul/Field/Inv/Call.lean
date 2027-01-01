@@ -276,7 +276,7 @@ theorem cut_in (hpre : InvPre m0) (hin : InvIn Rd Wr m0) {A : Cut2} (hrs : A.rs 
 
 /-- **A call of `frobenius` on table `j`**: from a walk's call leaf, the callee's contract reaches
 `B`, RAX's ghost `r` the callee's result, given the facts of `B` from that result's. -/
-theorem call_next (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
+theorem call_next (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) {kf : Nat} (hpF : Placed Gf264Frobenius.code kf)
     {A B : Cut2} {la lb : List (Nat × Nat)} {g : Nat → BitVec 64} {st st1 : MachineState}
     {S : SState} {σ : List (Nat × Sym)} {j i r e : Nat} (hj : j < 3)

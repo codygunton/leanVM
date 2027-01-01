@@ -19,7 +19,7 @@ open NativeRustcX64
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {H : HoldSet} {S : Nat} {σ σ' : RtState}
+variable [Host] {rt : Runtime} {H : HoldSet} {S : Nat} {σ σ' : RtState}
   {m m' : MachineData} {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat}
 
 /-- A block that a call hands out holds no byte of `H.F`. -/
@@ -52,8 +52,8 @@ theorem HeldAt.end_erase {b0 : BitVec 64 × Nat} (hF : HeldAt H S σ m) (hk : Ho
   ⟨fun q hq hh ↦ hk q hh (hF.isNone hq hh), fun b hb ↦ hl ▸ (List.mem_erase_of_ne (by rintro rfl; exact hb0 hb)).mpr
     (hF.hid b hb).1, fun b hb ↦ hF.vis b (List.mem_of_mem_erase (hl ▸ hb))⟩
 
-theorem Allocated.hold {align : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m' p n align) (hF : HeldAt H S σ m) :
-    Allocated (rt.hold H) S (σ.hold H) (σ'.hold H) m m' p n align := by
+theorem Allocated.hold {align : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m' p n align Host.refuses) (hF : HeldAt H S σ m) :
+    Allocated (rt.hold H) S (σ.hold H) (σ'.hold H) m m' p n align Host.refuses := by
   obtain ⟨h1, h2, h3⟩ := h
   have hG : ∀ q, H.F q → ¬ (fun _ : BitVec 64 ↦ False) q := fun _ _ h ↦ h
   rcases h2 with ⟨e, hl⟩ | ⟨a, hh, b, hl⟩

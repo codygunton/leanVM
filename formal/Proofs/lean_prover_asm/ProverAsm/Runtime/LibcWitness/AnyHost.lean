@@ -58,10 +58,10 @@ theorem spec_of_strip [h : Host] {entry : Int64} {P : MachineData → Prop} {Q :
     (hs : @Spec (stripZmmsDfHost h) entry P Q) : Spec entry P Q := fun m hm =>
   Eventually.mono (hs.keepZmmsDf m hm) fun _ ⟨h1, h2, h3⟩ => ⟨h1, h2, h3.1⟩
 
-/-- **The 14 contracts hold on each host that places the library, `memcpy` and `memset`.** -/
+/-- **The 14 contracts hold on each host that places the library, `memcpy` and `memset`**, and whose allocator may refuse (`hR`): this one's heap is small. -/
 theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX64.Placed (libcOf N) k)
     (hno : (libcOf N).all noZmmsDf = true) (hc : NativeRustcX64.Placed Common.Memcpy.code kc)
-    (hs : NativeRustcX64.Placed Common.Memset.code ks) : CContracts (wrt B) S (BitVec.ofNat 64 tlsBase) := by
+    (hs : NativeRustcX64.Placed Common.Memset.code ks) (hR : Host.refuses := by trivial) : CContracts (wrt B) S (BitVec.ofNat 64 tlsBase) := by
   have hL : @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h := stripZmmsDfHost_labels h
   have hdf := dfKept_stripZmmsDf h
   have hp' := hp.toStripZmmsDf hno
@@ -78,13 +78,13 @@ theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX
   have tls : @TlsGetAddrSpec (stripZmmsDfHost h) (wrt B) S (BitVec.ofNat 64 tlsBase) :=
     @tlsGetAddr_spec (stripZmmsDfHost h) _ _ _ hp' hdf (wrt B)
   have malloc : @MallocSpec (stripZmmsDfHost h) (wrt B) S :=
-    @malloc_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf
+    @malloc_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf hR
   have calloc : @CallocSpec (stripZmmsDfHost h) (wrt B) S :=
-    @calloc_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf hms
+    @calloc_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf hms hR
   have realloc : @ReallocSpec (stripZmmsDfHost h) (wrt B) S :=
-    @realloc_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf hmc
+    @realloc_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf hmc hR
   have memalign : @PosixMemalignSpec (stripZmmsDfHost h) (wrt B) S :=
-    @posixMemalign_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf
+    @posixMemalign_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf hR
   have free : @FreeSpec (stripZmmsDfHost h) (wrt B) S :=
     @free_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf
   have cxa : @CxaReturnsSpec (stripZmmsDfHost h) (wrt B) S :=

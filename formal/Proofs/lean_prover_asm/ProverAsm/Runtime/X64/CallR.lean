@@ -47,7 +47,7 @@ structure Conf [Host] where
   Rd : BitVec 64 → Prop
   Wr : BitVec 64 → Prop
   X : RtState → DataMem → BitVec 64 → Prop
-  lift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P
+  lift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s
   back : ∀ {σ σ' : RtState} {d d' : DataMem} {B : BitVec 64 → Prop}, KeptOff (fun q ↦ σ.own q ∨ B q) d d' →
     (∀ a, σ'.own a → σ.own a ∨ (d.get? a).isNone ∨ B a) → ∀ q, X σ' d' q → X σ d q ∨ B q
 
@@ -92,7 +92,7 @@ def PosixMemalignR (rt : Runtime) (S : Nat) : Prop :=
           Handed S σ σ' (fun _ ↦ False) m m' q n ∧ q.toNat % a = 0 ∧
           σ'.live = (q, n) :: σ.live) ∨
         ((reg m' .rax).setWidth 32 ≠ 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧
-          σ'.live = σ.live)) ∧ HoleKept m m') ∧ m'.df = false)
+          σ'.live = σ.live ∧ Host.refuses)) ∧ HoleKept m m') ∧ m'.df = false)
 
 /-- `FreeSpec` under `C.tr`, its block the freed one. -/
 def FreeR (rt : Runtime) (S : Nat) : Prop :=
@@ -241,7 +241,7 @@ def Conf.fix (rt : Runtime) : Conf where
   Rd _ := True
   Wr q := ∀ b, ¬ rt.Fixes q b
   X σ d q := rtBytes σ d q ∧ ∀ b, ¬ rt.Fixes q b
-  lift _ _ h hd := .step _ _ (Kraken.Effects.AllAcc.all (step1Acc_frame h)) fun _ ⟨h1, h2⟩ ↦
+  lift _ _ h hd := NativeRustcX64.Eventually.bind (Kraken.Effects.AllAcc.step1 (step1Acc_frame h)) fun _ ⟨h1, h2⟩ ↦
     .done _ ⟨h1, fun p b hp ↦ ⟨(h2 p fun hw ↦ hw b hp).trans (hd p b hp).1, fun h ↦ h⟩⟩
   back hk ho q h := (Conf.all.back hk ho q h.1).imp_left fun h' ↦ ⟨h', h.2⟩
 

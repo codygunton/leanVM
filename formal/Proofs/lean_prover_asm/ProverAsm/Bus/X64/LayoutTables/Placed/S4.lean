@@ -62,7 +62,7 @@ theorem tm1_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb 
         g d ∧ XR m0 True 280 d) g' st') st := by
   cases s
   · refine At2.walk hp hA (cuts := cuts) (jt := jt) wTM1f ⟨rfl, trivial, trivial⟩
-      ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+      ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 50, hc, hA.p))),
         fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
     have hnz : g 50 ≠ 0 := fun h0 => by
       have := (zero_test (.var 50) hc.1).mpr h0
@@ -72,7 +72,7 @@ theorem tm1_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb 
       (fun q hq => nomatch hq)
     exact hB.reP hB.p
   · refine At2.walk hp hA (cuts := cuts) (jt := jt) wTM1t ⟨rfl, trivial, trivial⟩
-      ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+      ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 50, hc, hA.p))),
         fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
     have hnz : g 50 ≠ 0 := fun h0 => by
       have := (zero_test (.var 50) hc.1).mpr h0
@@ -148,7 +148,7 @@ theorem tm2_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb 
       (rP (recI place fb (kOf m0) c es i s)) [(g 50, 16)] 51 544 g' d ∧ XR m0 True 280 d) g st := hA.reP hA.p
   cases s
   · refine At2.walk hp hA' (cuts := cuts) (jt := jt) wTM2f ⟨rfl, trivial, trivial⟩
-      ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+      ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 51, hc, hA.p))),
         fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
     have hnz : g 51 ≠ 0 := fun h0 => by
       have := (zero_test (.var 51) hc.1).mpr h0
@@ -159,7 +159,7 @@ theorem tm2_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb 
       tm2_within.1 (by decide) (fun q hq => nomatch hq)
     exact hB.reP hB.p
   · refine At2.walk hp hA' (cuts := cuts) (jt := jt) wTM2t ⟨rfl, trivial, trivial⟩
-      ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+      ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 51, hc, hA.p))),
         fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
     have hnz : g 51 ≠ 0 := fun h0 => by
       have := (zero_test (.var 51) hc.1).mpr h0

@@ -58,7 +58,7 @@ structure Turn [Host] (X : LoopCx) (N : Nat) : Prop where
   co : ClaimOf X.D.T X.D.job.tasks X.c
 
 /-- In the loop, at the memory `d`. -/
-abbrev In [Kraken.Labels] (X : LoopCx) (d : DataMem) : Prop := Here X.D X.y X.c X.m0 X.γ X.line X.len X.d0 d
+abbrev In [Host] (X : LoopCx) (d : DataMem) : Prop := Here X.D X.y X.c X.m0 X.γ X.line X.len X.d0 d
 
 /-- A run within the claim's footprint. -/
 abbrev Run [Host] (X : LoopCx) (P : MachineState → Prop) (st : MachineState) : Prop :=
@@ -155,7 +155,7 @@ public section
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {env : Env} {a b : Sym} {m n : Nat}
+variable [Host] {env : Env} {a b : Sym} {m n : Nat}
 
 theorem add_ev (ha : a.eval env = BitVec.ofNat 64 m) (hb : b.eval env = BitVec.ofNat 64 n) :
     (Sym.bin .add .W64 a b).eval env = BitVec.ofNat 64 (m + n) := by
@@ -199,7 +199,7 @@ end
 /-! ## A leaf in the loop -/
 
 section
-variable [Kraken.Labels] {m0 : MachineData} {y : GJob} {d m : MachineData} {ret : BitVec 64} {S : SState} {N : Nat}
+variable [Host] {m0 : MachineData} {y : GJob} {d m : MachineData} {ret : BitVec 64} {S : SState} {N : Nat}
   {ws : List (Nat × Sym)}
 
 /-- A register at a leaf. -/

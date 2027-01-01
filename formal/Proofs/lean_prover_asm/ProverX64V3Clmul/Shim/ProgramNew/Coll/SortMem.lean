@@ -94,7 +94,7 @@ theorem elems_keep {d d' : DataMem} {B : BitVec 64} {ys : List Ent} (h : ElemsAt
 /-! ## The blocks' loop across writes in the `Vec`'s buffer -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **At the sort's cuts**: the blocks' loop and the blocks as at `srt` (the entries `es`), the
 buffer holding the entries `ys`. -/
@@ -107,7 +107,7 @@ def SortG (cj : Nat) (es ys : List Ent) (g : Nat → BitVec 64) (d : MachineData
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 /-- **`BlkG` in memory that agrees on the stacked words and `bytecode.blocks`**, the runtime
 there. -/

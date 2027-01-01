@@ -247,7 +247,7 @@ theorem rp2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         μ (.rp 3) g'' < μ (.rp 2) g') st := by
   have hc : Std0 rp2 = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wRp2 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g' 176, hc, hA.p))),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h176 : g' 176 ≠ 0 := fun h0 => by have := (zero_test (.var 176) hcd.1).mpr h0; cases this
   obtain ⟨-, h177, l, kup, r, hU, hK, h175⟩ := hA.p.resolve_left h176

@@ -42,7 +42,7 @@ def NewArgs (nl rw dw lw : Nat) : Prop :=
   (∃ kk, nl = 2 ^ kk ∧ kk ≤ 61) ∧ (1 ≤ dw ∧ dw ≤ rw ∧ rw ≤ lw) ∧ 8 * lw - 136 * ((8 * lw - 8 * dw) / 136) ≤ 16384
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Why `new` stops**: a failed allocation, or arguments that do not meet its assertions. -/
 def NewStop (Full : Prop) (nl rw dw lw : Nat) (st : MachineState) : Prop :=
@@ -56,14 +56,14 @@ variable [Host]
 /-- **`malloc` of `n` bytes from `rt` to `rt'`**, failing only if `Full` holds. -/
 def MallocTo (rt rt' : Runtime) (Full : Prop) (S n : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "malloc") (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi).toNat = n ∧ CallRule m)
-    fun m m' ↦ ((∃ σ', Allocated rt' S σ σ' m m' (reg m' .rax) n (MallocAligned n)) ∧ (reg m' .rax = 0 → Full)) ∧
+    fun m m' ↦ ((∃ σ', Allocated rt' S σ σ' m m' (reg m' .rax) n (MallocAligned n) Host.refuses) ∧ (reg m' .rax = 0 → Full)) ∧
       m'.df = false
 
 /-- **`calloc` of `n` bytes from `rt` to `rt'`**, failing only if `Full` holds. -/
 def CallocTo (rt rt' : Runtime) (Full : Prop) (S n : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "calloc")
     (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi).toNat * (reg m .rsi).toNat = n ∧ CallRule m)
-    fun m m' ↦ ((∃ σ', Allocated rt' S σ σ' m m' (reg m' .rax) n (MallocAligned n) ∧
+    fun m m' ↦ ((∃ σ', Allocated rt' S σ σ' m m' (reg m' .rax) n (MallocAligned n) Host.refuses ∧
       (reg m' .rax ≠ 0 → n < 2 ^ 64 ∧ BytesAt m'.dmem (reg m' .rax) (List.replicate n 0))) ∧
         (reg m' .rax = 0 → Full)) ∧ m'.df = false
 
@@ -80,11 +80,11 @@ def SpecVia (Stp : MachineState → Prop) (e : Int64) (P : MachineData → Prop)
 
 /-- `malloc`'s end, where a null answer has its reason `G` in the state at the call's return. -/
 def MallocEnd (rt : Runtime) (G : MachineState → Prop) (S n : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
-  ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) n (MallocAligned n)) ∧ (reg m' .rax = 0 → G ⟨m', retOf m⟩)) ∧ m'.df = false
+  ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) n (MallocAligned n) Host.refuses) ∧ (reg m' .rax = 0 → G ⟨m', retOf m⟩)) ∧ m'.df = false
 
 /-- `calloc`'s end, as `MallocEnd`. -/
 def CallocEnd (rt : Runtime) (G : MachineState → Prop) (S n : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
-  ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) n (MallocAligned n) ∧
+  ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) n (MallocAligned n) Host.refuses ∧
     (reg m' .rax ≠ 0 → n < 2 ^ 64 ∧ BytesAt m'.dmem (reg m' .rax) (List.replicate n 0))) ∧
       (reg m' .rax = 0 → G ⟨m', retOf m⟩)) ∧ m'.df = false
 
@@ -127,11 +127,11 @@ theorem _root_.ProverAsm.Runtime.MemcpySpec.weak [Host] {rt rt' : Runtime} (hw :
 theorem _root_.ProverAsm.Runtime.MemsetSpec.weak [Host] {rt rt' : Runtime} (hw : Weaker rt rt') {S : Nat} (h : MemsetSpec rt' S) : MemsetSpec rt S :=
   Spec.weaken h (fun _ ⟨a, b, c⟩ ↦ ⟨a, b, c.weaken fun _ _ ↦ hw.fixes⟩) fun _ _ _ h ↦ h
 
-theorem _root_.ProverAsm.Runtime.RtPre.weak [Kraken.Labels] {rt rt' : Runtime} (hw : Weaker rt rt') {S : Nat}
+theorem _root_.ProverAsm.Runtime.RtPre.weak [Host] {rt rt' : Runtime} (hw : Weaker rt rt') {S : Nat}
     {σ : RtState} {m : MachineData}
     (h : RtPre rt S σ m) : RtPre rt' S σ m := ⟨h.1, hw _ _ h.2.1, h.2.2⟩
 
-theorem _root_.ProverAsm.Contract.Commit.Merkle.NewPre.weak [Kraken.Labels] {rt rt' : Runtime} (hw : Weaker rt rt')
+theorem _root_.ProverAsm.Contract.Commit.Merkle.NewPre.weak [Host] {rt rt' : Runtime} (hw : Weaker rt rt')
     {S : Nat} {σ : RtState}
     {nl rw dw lw : Nat} {m : MachineData} (h : NewPre rt S σ nl rw dw lw m) : NewPre rt' S σ nl rw dw lw m :=
   ⟨RtPre.weak hw h.1, h.2⟩

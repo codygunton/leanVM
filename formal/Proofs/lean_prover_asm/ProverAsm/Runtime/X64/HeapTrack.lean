@@ -196,7 +196,7 @@ theorem Heap.st_off (h : Heap rt σb mb St old new txt σ d) (hS : StOk σb mb o
 /-- **`malloc`'s block**, or the null pointer. -/
 theorem Heap.malloc (h : Heap rt σb mb St old new txt σ d) (hS : StOk σb mb old St) {S : Nat} {σ' : RtState}
     {d' : MachineData} {p : BitVec 64} {n : Nat} {al : BitVec 64 → Prop} (hn : 0 < n)
-    (hp : Allocated rt S σ σ' d d' p n al) (hscr : ∀ q, scratch d S q → St q) :
+    (hp : Allocated rt S σ σ' d d' p n al Host.refuses) (hscr : ∀ q, scratch d S q → St q) :
     p = 0 ∧ Heap rt σb mb St old new txt σ' d' ∨
       p ≠ 0 ∧ al p ∧ Heap rt σb mb St old ((p, n) :: new) txt σ' d' ∧ ∀ q, InRange p n q → ¬St q := by
   obtain ⟨hpost, hc, -⟩ := hp

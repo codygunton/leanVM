@@ -33,7 +33,7 @@ variable [Host] {S : Nat} {m0 : MachineData}
 
 /-- A step relation that takes every step reading only `leadRd` and writing only the stack. -/
 abbrev LiftL (S : Nat) (m0 : MachineData) (tr : MachineState → (MachineState → Prop) → Prop) : Prop :=
-  ∀ s P, step1Acc (leadRd S m0) (scratchRet m0 S) Host.exe s P → tr s P
+  ∀ s P, step1Acc (leadRd S m0) (scratchRet m0 S) Host.exe s P → Eventually tr P s
 
 /-- `step1` takes every step. -/
 theorem liftL_step1 : LiftL S m0 (step1 Host.exe) := fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h

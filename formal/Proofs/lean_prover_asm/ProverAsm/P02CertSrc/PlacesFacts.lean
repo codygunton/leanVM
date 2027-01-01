@@ -72,9 +72,9 @@ variable {bs : ByteArray} {fs : List FnAt} {ts : List TabAt} {Xs : List (FlatSec
 
 /-- **`h_places` in main's host.** -/
 theorem places_of_facts (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) :
-    letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
+    letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     Frozen.LinkedPlaces := by
-  let host : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
+  let host : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
   exact linkedPlaces_of_nat (fun l a h ↦ Kraken.Labels.label!_of_label? (label_of_layout hX l a h)) (fun _ _ h ↦ (layoutAddr_at h).2) F.placesOld
 
 end

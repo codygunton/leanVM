@@ -65,7 +65,7 @@ variable [Host] {c : SC}
 theorem retS_final (h : SHyp c) (hp : Placed code c.k) : Ends c retS (PRet c) := by
   intro g s hA
   refine At2.walk hp hA wRetS ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
-  obtain ⟨o, sv, hlead, hg29, hlt, hb⟩ := hA.p
+  obtain ⟨o, sv, ⟨hlead, href⟩, hg29, hlt, hb⟩ := hA.p
   have hrs : retS.rs.take 6 = baseRs := rfl
   have hw : writesWithin wRetS.S0 [(1, 0, 12)] = true := by decide +kernel
   obtain ⟨⟨hdf1, ⟨σ', hn1, -, hlf1, hth⟩, -, hhole1, hag1⟩, -, -⟩ :=
@@ -82,6 +82,8 @@ theorem retS_final (h : SHyp c) (hp : Placed code c.k) : Ends c retS (PRet c) :=
       (by decide +kernel) (by decide) hn1 hth (startPost_of h hr)
       (leaves_of h hn1 (liveTab_of h hn1 hlf1 hag1) ⟨fun r hr ↦ hag1.1 r (tabBlocks_static r hr), hag1.2⟩ hhole1
         fun hne ↦ absurd (hr.niche hcons) hne)
+      fun h4 ↦ href (by
+          have := hr; unfold StartRes at this; rw [hcons] at this; exact this.2.symm.trans h4.2)
   unfold StartRes
   rw [hcons]
   refine ⟨?_, ?_⟩

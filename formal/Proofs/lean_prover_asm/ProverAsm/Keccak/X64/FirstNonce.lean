@@ -60,7 +60,7 @@ theorem to_node {tr : MachineState → (MachineState → Prop) → Prop} {j j' :
 /-- **From a cut of a batch**: the function returns, or the machine reaches the next cut, of
 smaller measure. -/
 theorem node_step {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     (hp : Placed code k) (hst : StackOk m0 firstNonceStack) (j : Nat)
     (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 24 Out0 H0 (node (posOf m0) j) (fact m0 j) g st) :
@@ -95,7 +95,7 @@ theorem node_step {tr : MachineState → (MachineState → Prop) → Prop}
 /-- **`first_nonce`'s run**: from its entry, in a state `FirstNoncePre` describes, the machine
 returns as `FirstNoncePost` says. -/
 theorem firstNonce_run {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     (hp : Placed code k) (hpre : FirstNoncePre m0) :
     Eventually tr (Done m0) ⟨m0, Kraken.label! firstNonceSym⟩ := by
   rw [hp.label entry_label, Nat.add_zero]

@@ -183,7 +183,7 @@ theorem pSegs_round_run (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 6
 /-! ## The call of `complete` in the sink call -/
 
 section
-variable [Kraken.Labels] {Ss Sc S0 : Nat} {m0 m : MachineData} {pin : JPins} {cx : Ctx} {C : Complete.Call}
+variable [Host] {Ss Sc S0 : Nat} {m0 m : MachineData} {pin : JPins} {cx : Ctx} {C : Complete.Call}
 
 /-- The stack of `complete` is in the sink call's. -/
 theorem CallIn.stack (hxC : CallIn Sc S0 m0 pin cx m C) (hSc : Sc + Absorb.fsz ≤ Ss) {q : BitVec 64}
@@ -214,7 +214,7 @@ def roundWr (Ss : Nat) (m0 : MachineData) (pin : JPins) (m : MachineData) (L F n
 
 /-- **What a round reads** before its `lock xadd`, for the group it climbs: what it writes, the counters' outer box, the
 builder's header without its `OnceLock`, the tables, and the GOT slot of `memcpy`. -/
-def roundRd [Kraken.Labels] (Ss : Nat) (m0 : MachineData) (pin : JPins) (m : MachineData) (L F n : Nat)
+def roundRd [Host] (Ss : Nat) (m0 : MachineData) (pin : JPins) (m : MachineData) (L F n : Nat)
     (q : BitVec 64) : Prop :=
   roundWr Ss m0 pin m L F n q ∨ InRange pin.up (16 * pin.ups.length) q ∨ Absorb.headO (frameAt m0 1344) q ∨
     (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memcpy") 8 q

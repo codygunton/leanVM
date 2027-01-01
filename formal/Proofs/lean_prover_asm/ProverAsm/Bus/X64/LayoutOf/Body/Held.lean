@@ -52,7 +52,7 @@ def Mine (m0 : MachineData) (a : BitVec 64) : Prop := InRange (base m0) fsz a �
 def Wr (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop := scratch m0 S a ∨ InRange (reg m0 .rdi) 208 a
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The body's entry**: the contract's precondition, and a stack that holds the frame. -/
 structure Ctx (rt : Runtime) (S : Nat) (σ0 : RtState) (lb lm : Nat) (rows : Vector Nat 6) (m0 : MachineData) :
@@ -119,7 +119,7 @@ theorem apart_no_byte {b b' : Blk} (hw : NoWrap b.1 b.2) (hw' : NoWrap b'.1 b'.2
 
 theorem some_of_not_none {o : Option UInt8} (h : ¬ o.isNone = true) : o.isSome = true := by cases o <;> simp_all
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc lb lm : Nat} {σ0 σ σ2 : RtState} {rows : Vector Nat 6}
+variable [Host] {rt : Runtime} {S Sc lb lm : Nat} {σ0 σ σ2 : RtState} {rows : Vector Nat 6}
   {m0 d d' d2 : MachineData} {bx pad bx' pad' gone came rest : List Blk} {P P' : DataMem → Prop}
   {W : BitVec 64 → Prop}
 

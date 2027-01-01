@@ -40,7 +40,7 @@ abbrev scaleN (n : Nat) : Nat := n + 4611686018427387903
 theorem code20 : ProverX64V3Clmul.Isa.FieldKClosure03.code[20]? = some (divDir .W64 .rsi) := by decide +kernel
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A cut's facts with a ghost set** that the cut's regions do not use, its own facts kept. -/
 theorem pq_setG {rt : Runtime} {σ : RtState} {S : Nat} {m0 : MachineData} {B : Cut2}
@@ -52,7 +52,7 @@ theorem pq_setG {rt : Runtime} {σ : RtState} {S : Nat} {m0 : MachineData} {B : 
     fun r r2 b b2 n n2 hne hr hr2 hb hb2 => h4 r r2 b b2 n n2 hne hr hr2 (by rwa [regions_setG hrs] at hb)
       (by rwa [regions_setG hrs] at hb2), hQ h5⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The dividend as the code computes it. -/
 theorem dividend_eval {E : Env} {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n ≤ 2 ^ 14) :
     BinOp.apply .sub .W64 (BinOp.apply .add .W64 (E.vars 4) (BitVec.ofNat 64 4611686018427387904))

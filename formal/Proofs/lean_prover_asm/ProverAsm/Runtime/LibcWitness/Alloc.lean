@@ -66,6 +66,12 @@ theorem gotSlots_sub [Kraken.Labels] {σ : RtState} {d : DataMem} (h : GotSlots 
     {l : List (BitVec 64 × Nat)} (hl : l.Sublist σ.live) : GotSlots ⟨σ.own, l, σ.tls, σ.thr, σ.arg⟩ d :=
   ⟨h.1, fun b hb => h.2.1 b (hl.subset hb), h.2.2⟩
 
+/-- The reason of a null answer, changed: only a null answer needs the new one. -/
+theorem Allocated.because [Kraken.Labels] {rt : Runtime} {S n : Nat} {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64}
+    {align : BitVec 64 → Prop} {why why' : Prop} (h : Allocated rt S σ σ' m m' p n align why) (hw : p = 0 → why') :
+    Allocated rt S σ σ' m m' p n align why' :=
+  ⟨h.1, h.2.1.imp_left fun ⟨h1, h2, _⟩ ↦ ⟨h1, h2, hw h1⟩, h.2.2⟩
+
 section
 variable [Host] {k B S : Nat} {N : Names}
 
@@ -208,7 +214,7 @@ theorem malloc_bump (hp : Placed (libcOf N) k) {σ : RtState} {m : MachineData} 
   have hd4 : st4.data.dmem = st2.data.dmem := h3.trans hd3
   rw [h4, ha3]
   rcases hres with ⟨h0, hd, h, hi, hno⟩ | ⟨hA, h, hi, hI⟩
-  · refine ⟨σ, ⟨rtPost_same hpre hs4 (hd4.trans hd) _, .inl ⟨h0, rfl⟩, holeKept_of_eq (hd4.trans hd)⟩, fun h' hi' hr => ?_⟩
+  · refine ⟨σ, ⟨rtPost_same hpre hs4 (hd4.trans hd) _, .inl ⟨h0, rfl, trivial⟩, holeKept_of_eq (hd4.trans hd)⟩, fun h' hi' hr => ?_⟩
     have := WordAt.inj hi.bump hi'.bump
     omega
   · rw [← hd4] at hA hI
@@ -400,8 +406,8 @@ theorem malloc_room (hp : Placed (libcOf N) k) (hdf : DfKept) (σ : RtState) : S
     ⟨p1, p2, ⟨⟨σ', h1, fun h i1 i2 => ⟨(h2 h i1 i2).1, (h2 h i1 i2).2.1⟩⟩, h3⟩, h4⟩
 
 /-- **`malloc` meets its contract**, for the witness's runtime. -/
-theorem malloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : MallocSpec (wrt B) S := fun σ m h =>
-  (malloc_room hp hdf σ m ⟨h.1, h.2.1, h.2.2.df⟩).mono fun _ ⟨h1, h2, ⟨⟨σ', h3, _⟩, _⟩, h4⟩ => ⟨h1, h2, ⟨σ', h3⟩, h4⟩
+theorem malloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept) (hR : Host.refuses := by trivial) : MallocSpec (wrt B) S := fun σ m h =>
+  (malloc_room hp hdf σ m ⟨h.1, h.2.1, h.2.2.df⟩).mono fun _ ⟨h1, h2, ⟨⟨σ', h3, _⟩, _⟩, h4⟩ => ⟨h1, h2, ⟨σ', h3.because fun _ ↦ hR⟩, h4⟩
 
 /-- **`free` meets its contract**, for the witness's runtime: the block leaves the live blocks. -/
 theorem free_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : FreeSpec (wrt B) S := by
@@ -485,7 +491,7 @@ theorem calloc_fits (hp : Placed (libcOf N) k) (hdf : DfKept)
     refine Eventually.mono (ret0 hp (i := 36) rfl (by simp [ca5]) e_ca5 rfl rfl rfl (by decide) hpc2
       hstk0 ((Match.reg_eq (match_nil _) hm2 rfl rfl).trans hsp1) hd2)
       fun st3 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, ?_⟩
-    exact ⟨⟨σ, ⟨rtPost_same hpre (hs2.trans h5) h3 _, .inl ⟨by rw [h4, hrax2], rfl⟩, holeKept_of_eq h3⟩,
+    exact ⟨⟨σ, ⟨rtPost_same hpre (hs2.trans h5) h3 _, .inl ⟨by rw [h4, hrax2], rfl, trivial⟩, holeKept_of_eq h3⟩,
       fun h => absurd (by rw [h4, hrax2]) h⟩, fun _ _ hr => absurd hr (by omega)⟩
   rw [ite_eq_right hov] at hpc1
   have hn64 : (reg m .rdi).toNat * (reg m .rsi).toNat < 2 ^ 64 := by omega
@@ -536,7 +542,7 @@ theorem calloc_fits (hp : Placed (libcOf N) k) (hdf : DfKept)
     refine Eventually.mono (ret0 hp (i := 36) rfl (by simp [ca5]) e_ca5 rfl rfl rfl (by decide) hpc5
       hstk0 hsp5 (hd5.trans hd3)) fun st6 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, ?_⟩
     refine ⟨⟨σ, ⟨rtPost_same hpre (hs5.trans h5) h3 _,
-      .inl ⟨by rw [h4, ha5, h0], rfl⟩, holeKept_of_eq h3⟩, fun h => absurd (by rw [h4, ha5, h0]) h⟩, fun h' hi' hr =>
+      .inl ⟨by rw [h4, ha5, h0], rfl, trivial⟩, holeKept_of_eq h3⟩, fun h => absurd (by rw [h4, ha5, h0]) h⟩, fun h' hi' hr =>
         ?_⟩
     rcases hres with ⟨-, -, h, hi, hno⟩ | ⟨hA, -⟩
     · have := WordAt.inj hi.bump hi'.bump
@@ -603,8 +609,8 @@ theorem calloc_fits (hp : Placed (libcOf N) k) (hdf : DfKept)
 
 /-- **`calloc` meets its contract**, for the witness's runtime. -/
 theorem calloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
-    (hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost) : CallocSpec (wrt B) S := fun σ m h =>
-  (calloc_fits hp hdf hmemset σ m ⟨h.1, h.2.1, h.2.2.df⟩).mono fun _ ⟨h1, h2, ⟨h3, _⟩, h4⟩ => ⟨h1, h2, h3, h4⟩
+    (hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost) (hR : Host.refuses := by trivial) : CallocSpec (wrt B) S := fun σ m h =>
+  (calloc_fits hp hdf hmemset σ m ⟨h.1, h.2.1, h.2.2.df⟩).mono fun _ ⟨h1, h2, ⟨⟨σ', h3, h5⟩, _⟩, h4⟩ => ⟨h1, h2, ⟨σ', h3.because fun _ ↦ hR, h5⟩, h4⟩
 
 end
 

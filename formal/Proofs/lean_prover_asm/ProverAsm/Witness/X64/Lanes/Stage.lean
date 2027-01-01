@@ -57,7 +57,7 @@ def NextOk (S : SState) (rc' : Int) (di' lo hi : Nat) : Bool :=
   Transpose.NextOk lanesT S (stageRegs rc' di') stageVregs lo hi
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The constants' regions. -/
 def constRegions : List (BitVec 64 × Nat) := lanesT.constRegions
@@ -81,7 +81,7 @@ public section
 theorem forms_ok (rc : Int) (di : Nat) : Transpose.FormsOk (stageRegs rc di) stageVregs = true := by
   simp [Transpose.FormsOk, stageRegs, stageVregs, mask8Lanes, Transpose.SymOk]
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- YMM9 of a stage's start: the mask in its four lanes. -/
 theorem StageOk.ymm9 {m : MachineData} {rc : Int} {di : Nat} (h : StageOk m rc di) (j : Nat)

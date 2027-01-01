@@ -20,12 +20,12 @@ open NativeRustcX64
 @[expose] public section
 
 /-- **The PC is a failed allocation's label**: `handle_alloc_error`, or `raw_vec::handle_error` with RDI not `0`. -/
-def AllocStop [Kraken.Labels] (st : MachineState) : Prop :=
-  st.pc = Kraken.label! handleAllocErrorLabel ∨ (st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi ≠ 0)
+def AllocStop [Host] (st : MachineState) : Prop :=
+  (st.pc = Kraken.label! handleAllocErrorLabel ∨ (st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi ≠ 0)) ∧ Host.refuses
 
 /-- **A stop entry that satisfies `AllocStop` when `c` holds.** `c` is a bound on the sizes. Without it the PC may be any
 stop entry. -/
-def AllocStopIf [Kraken.Labels] (c : Prop) (st : MachineState) : Prop := AtStop st ∧ (c → AllocStop st)
+def AllocStopIf [Host] (c : Prop) (st : MachineState) : Prop := AtStop st ∧ (c → AllocStop st)
 
 /-- **A contract whose run returns or reaches `AllocStopIf c`**: `SpecOrStop` with `AllocStopIf`. -/
 def SpecOrAllocIf [Host] (c : Prop) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) :
@@ -40,19 +40,19 @@ end
 
 public section
 
-theorem AllocStop.atStop [Kraken.Labels] {st : MachineState} (h : AllocStop st) : AtStop st := by
-  rcases h with h | ⟨h, -⟩
+theorem AllocStop.atStop [Host] {st : MachineState} (h : AllocStop st) : AtStop st := by
+  rcases h.1 with h | ⟨h, -⟩
   · exact ⟨_, by simp [handleAllocErrorLabel, stopEntries], h⟩
   · exact ⟨_, by simp [rawVecHandleErrorLabel, stopEntries], h⟩
 
-theorem AllocStop.to_if [Kraken.Labels] {c : Prop} {st : MachineState} (h : AllocStop st) : AllocStopIf c st :=
+theorem AllocStop.to_if [Host] {c : Prop} {st : MachineState} (h : AllocStop st) : AllocStopIf c st :=
   ⟨h.atStop, fun _ ↦ h⟩
 
-theorem AllocStopIf.weaken [Kraken.Labels] {c c' : Prop} {st : MachineState} (h : AllocStopIf c st) (hc : c' → c) :
+theorem AllocStopIf.weaken [Host] {c c' : Prop} {st : MachineState} (h : AllocStopIf c st) (hc : c' → c) :
     AllocStopIf c' st := ⟨h.1, fun h' ↦ h.2 (hc h')⟩
 
 /-- A stop on a path that `c` excludes. -/
-theorem AllocStopIf.dead [Kraken.Labels] {c : Prop} {st : MachineState} (h : AtStop st) (hc : c → False) :
+theorem AllocStopIf.dead [Host] {c : Prop} {st : MachineState} (h : AtStop st) (hc : c → False) :
     AllocStopIf c st := ⟨h, fun h' ↦ (hc h').elim⟩
 
 theorem SpecOrAllocIf.orStop [Host] {c : Prop} {entry : Int64} {P : MachineData → Prop}

@@ -106,14 +106,14 @@ def newCap (len add cap size : Nat) : Nat :=
 `m0` with the `RawVecInner` `h`: at `handle_error`, with RDI `0` (`CapacityOverflow`) after
 `len + additional` overflowed; else with RDI not `0` (an `AllocError`) whenever the layout of
 `newCap` elements is valid. -/
-def ResStop [Kraken.Labels] (size align : Nat) (h : ProverAsm.Statement.TranscriptTier.VecHdr)
+def ResStop [Host] (size align : Nat) (h : ProverAsm.Statement.TranscriptTier.VecHdr)
     (m0 : MachineData) (st : MachineState) :
     Prop :=
   AtHandleError st ∧
     ((2 ^ 64 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ∧ reg st.data .rdi = 0) ∨
       ((reg m0 .rsi).toNat + (reg m0 .rdx).toNat < 2 ^ 64 ∧
         (size * newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size + align ≤ 2 ^ 63 →
-          reg st.data .rdi ≠ 0)))
+          reg st.data .rdi ≠ 0 ∧ Host.refuses)))
 
 /-- A walk of a copy: the original's leaves, the direct calls' targets renamed (`callName`). -/
 theorem walk_copy {ρ : Label → Label} {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf}
@@ -485,7 +485,7 @@ pointer (ghost 22) the new block, aligned to `al`. -/
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PostQ al rt σ0 S size h m0 g d ∧
     (g 20).toNat ≤ newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size ∧
-    (g 21 = 1#64 → size * (g 20).toNat + al ≤ 2 ^ 63 → g 22 ≠ 0)
+    (g 21 = 1#64 → size * (g 20).toNat + al ≤ 2 ^ 63 → g 22 ≠ 0 ∧ Host.refuses)
 
 omit [Host] in
 /-- A prefix of the bytes. -/
@@ -1069,7 +1069,7 @@ theorem post_tag_stepR {Q : Nat → Prop} (hp : NativeRustcX64.Placed (code.map 
     Eventually C.tr (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrownPost size align rt S σ0 h
         (fun c => (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ c ∧ Q c) (reg m0 .rsi).toNat m0 st'.data) ∨
-      (AtHandleError st' ∧ g 21 = 1#64 ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0))) st := by
+      (AtHandleError st' ∧ g 21 = 1#64 ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0 ∧ Host.refuses))) st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp, -⟩ := pre_parts hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hreg : (post.envAt k g st.data).regions = frameR m0 := cut_regionsR (c := post) rfl hA.fixed
@@ -1219,7 +1219,7 @@ theorem post_stepR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQX align rt σ0 S size h m0) g st (rtRel (RlsR σ0 size h))) :
     Eventually C.tr (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st'.data) ∨
-      (AtHandleError st' ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0))) st :=
+      (AtHandleError st' ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0 ∧ Host.refuses))) st :=
   (post_cap_stepR (Q := fun _ => True) hp hin hhe hpre hS48 hsize hA trivial).monoR fun _ hs =>
     hs.imp_left fun ⟨h1, h2, h3⟩ => ⟨h1, h2, grown_mono (fun _ hc => hc.1) h3⟩
 
@@ -1316,7 +1316,7 @@ theorem reserve_alloc_relabel [Host] (ρ : Label → Label) {k : Nat}
       2 ^ 63) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧
       rspOf st.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st.data) ∨
-      (AtHandleError st ∧ reg st.data .rdi ≠ 0)) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
+      (AtHandleError st ∧ reg st.data .rdi ≠ 0 ∧ Host.refuses)) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
   (reserve_he_relabel ρ hp hfg hhe hS hsize h0 σ0 h m0 hpre).mono fun _ hs => hs.imp_right
     fun ⟨he, hr⟩ => ⟨he, hr.elim (fun ⟨hc, _⟩ => absurd hc (by omega)) fun ⟨_, hr⟩ => hr hB2⟩
 
@@ -1333,7 +1333,7 @@ theorem reserve_cap_relabel [Host] (ρ : Label → Label) {k : Nat}
       rspOf st.data = rspOf m0 + 8#64 ∧ GrownPost size align rt S σ0 h
         (fun c => (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ c ∧
           c ≤ newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size) (reg m0 .rsi).toNat m0 st.data) ∨
-      (AtHandleError st ∧ reg st.data .rdi ≠ 0)) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
+      (AtHandleError st ∧ reg st.data .rdi ≠ 0 ∧ Host.refuses)) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
   (reserve_cap_heR (gs := []) (C := Conf.all) ρ hp hfg.toR hhe hS hsize h0 σ0 h m0 hpre .all).mono fun _ hs =>
     hs.imp_right fun ⟨he, hr⟩ => ⟨he, hr.elim (fun ⟨hc, _⟩ => absurd hc (by omega)) fun ⟨_, hr⟩ => hr hB2⟩
 

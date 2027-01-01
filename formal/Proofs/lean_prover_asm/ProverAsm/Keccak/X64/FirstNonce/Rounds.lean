@@ -119,7 +119,7 @@ theorem base_step_same {c : Cut2} (hc : c.rs = rsM) (hst : StackOk m0 firstNonce
 /-- **An edge to a round cut**: from `A` to `B` after `jB - 1` rounds, the states' lanes at `B`
 checked to be `X`, the rounds of the batch's states. -/
 theorem lanes_step {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     {A B : Cut2} {jA jB : Nat} (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 A (fact m0 jA) g st) (hjB : 1 ≤ jB ∧ jB ≤ 23) (hlt : jA < jB)
     (hAr : A.rs = rsM) (hAd : A.dirty = dirtyM) (hBr : B.rs = rsM) (hBd : B.dirty = dirtyM)
@@ -155,7 +155,7 @@ theorem lanes_step {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **A round edge**: from `A` after `jA - 1` rounds to `B` a round further. -/
 theorem round_step {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     {A B : Cut2} {jA jB : Nat} (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 A (fact m0 jA) g st) (hjA : 1 ≤ jA ∧ jA ≤ 22) (hjB : jB = jA + 1)
     (hAr : A.rs = rsM) (hAd : A.dirty = dirtyM) (hBr : B.rs = rsM) (hBd : B.dirty = dirtyM)
@@ -179,7 +179,7 @@ theorem round_step {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **From a head the mid**: round `2k`. -/
 theorem head_step {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     {k' : Nat} (hk : k' < 11) (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 (head k') (fact m0 (2 * k' + 1)) g st) :
     Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 (mid k') (fact m0 (2 * k' + 2)) g' st' ∧
@@ -192,7 +192,7 @@ theorem head_step {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **From a mid the next head**: round `2k + 1`. -/
 theorem mid_step {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     {k' : Nat} (hk : k' < 10) (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 (mid k') (fact m0 (2 * k' + 2)) g st) :
     Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 (head (k' + 1)) (fact m0 (2 * k' + 3)) g' st' ∧
@@ -204,7 +204,7 @@ theorem mid_step {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **From the last mid the rounds' end**: round 21. -/
 theorem mid10_step {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 (mid 10) (fact m0 22) g st) :
     Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 post (fact m0 23) g' st' ∧
@@ -215,7 +215,7 @@ theorem mid10_step {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **From a batch's head the rounds' head**: the four states, the template with the nonces. -/
 theorem batch_step {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     {p : Nat} (hpp : p = posOf m0) (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 (batch p) (fact m0 0) g st) :
     Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 (head 0) (fact m0 1) g' st' ∧

@@ -142,7 +142,7 @@ end
 /-! ## The claim's effect -/
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- **The columns at the claim's end are its effect**: memory changed only on the claim's stack and in the
 columns, the columns the image's on the claim's blocks, is `wordsEff`'s off the claim's stack. -/

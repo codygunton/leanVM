@@ -240,7 +240,7 @@ theorem structuralOkExt_of_fast (h1 : lay.codeAddrs.length = spec.codeFns.length
 
 /-- **The tree of all labels gives the host's addresses**: the look-up for each check on the file. -/
 theorem addr_fast (hX : lay.structuralOkExt spec X = true) (hA : isTab A (codeTab (lay.rawSectionsExt spec X)) = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ l a, (match A.get (labelKey l) with
       | some e => bif Nat.blt e.2 (2 ^ 64) then some e.2 else none
       | none => none) = some a → (ProverAsm.Runtime.addrOf l).toNat = a := by

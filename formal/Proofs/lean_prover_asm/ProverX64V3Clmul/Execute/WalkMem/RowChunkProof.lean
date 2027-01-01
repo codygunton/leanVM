@@ -649,7 +649,7 @@ kept, the frame above `R` as at the call, the block mapped, not wrapping, apart 
 regions and from the callees' stack. -/
 theorem On.malloc_ret {L : Nat} {m m1 m2 : MachineData} (h : On c s L m) (hsl : SpillLeaf c s m m1)
     (hce : CallEntry c m1) {σ1 : RtState} {n : Nat} {al : BitVec 64 → Prop}
-    (hal : Allocated c.rt c.S s.σ σ1 m1 m2 (reg m2 .rax) n al) (hrax : reg m2 .rax ≠ 0)
+    (hal : Allocated c.rt c.S s.σ σ1 m1 m2 (reg m2 .rax) n al Host.refuses) (hrax : reg m2 .rax ≠ 0)
     (hn : 0 < n) :
     KeptOff s.σ.own m.dmem m2.dmem ∧
       (∀ p, InRange c.R walkFrame p → m2.dmem.get? p = m1.dmem.get? p) ∧
@@ -686,7 +686,7 @@ theorem On.malloc_ret {L : Nat} {m m1 m2 : MachineData} (h : On c s L m) (hsl : 
 `RawVecInner` the grown one `o'`, of capacity `max (2 cap) 4`, its block mapped and not wrapping. -/
 theorem On.grow_ret {L : Nat} {m m1 m2 m3 m5 : MachineData} (h : On c s L m)
     (hsl1 : SpillLeaf c s m m1) {σ1 : RtState} {n : Nat} {al : BitVec 64 → Prop}
-    (hal : Allocated c.rt c.S s.σ σ1 m1 m2 (reg m2 .rax) n al) (hrax : reg m2 .rax ≠ 0)
+    (hal : Allocated c.rt c.S s.σ σ1 m1 m2 (reg m2 .rax) n al Host.refuses) (hrax : reg m2 .rax ≠ 0)
     (hn : 0 < n) (hsl3 : SpillLeaf c s m2 m3)
     (hce3 : CallEntry c m3) {j : Nat} (hrdi3 : reg m3 .rdi = tableAddr c j)
     (hpost : GrowOnePostFor 24 8 c.rt c.S σ1 (tableHdr s.rh j).outer m3 m5) :

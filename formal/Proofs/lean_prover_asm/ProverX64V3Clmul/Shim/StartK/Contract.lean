@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Shim.ProgramNew (tablesRegion)
 /-! ## The read-only data -/
 
 /-- The read-only regions of `StartStatics` besides `Program::new`'s and `KEYS`' `tls_index`. -/
-def startRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def startRo [Host] : List (BitVec 64 × Nat) :=
   [((Kraken.label! hintsJtLabel).toBitVec, 64), ((Kraken.label! ".LJTI18_0").toBitVec, 64),
     ((Kraken.label! ".LJTI18_1").toBitVec, 64),
     ((Kraken.label! ".LJTI12_0").toBitVec, 64),
@@ -45,7 +45,7 @@ def startRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
 /-- **Every region of the data `start` and its callees read**: `startRo`, `TABLES`, its
 initializer's vtable slot, `KEYS`' `tls_index` (which `RandomState::new`'s keys read through), `clmul`'s and
 `keccak_f`'s tables. -/
-def staticRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def staticRegions [Host] : List (BitVec 64 × Nat) :=
   startRo ++ [ProgramNew.tablesRegion, (ProverAsm.Runtime.addrOf Build.X64.gPowInitVtableLabel + 32#64, 8),
       (addrOf keysTlsIndexLabel, 16)] ++
     tableRegions Bus.clmulRodata ++ tableRegions Keccak.keccakFTables
@@ -67,7 +67,7 @@ def StaticsContent [Host] (σ : RtState) (d : DataMem) : Prop :=
 
 /-- **The statics `start` and its callees read in memory `d`**: `staticRegions` and `TABLES`'
 buffers (`gPowBlocks`, none until `TABLES` is built). -/
-abbrev staticsIn [Kraken.Labels] (d : DataMem) : List (BitVec 64 × Nat) :=
+abbrev staticsIn [Host] (d : DataMem) : List (BitVec 64 × Nat) :=
   staticRegions ++ Build.X64.gPowBlocks d
 
 /-- **The read-only data `start` and its callees read**, the runtime at `σ`, apart from the stack
@@ -84,11 +84,11 @@ def StartStatics [Host] (σ : RtState) (d : DataMem) (stk : BitVec 64 × Nat)
     ∀ r ∈ staticsIn d, Mapped d r.1 r.2 ∧ ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)
 
 /-- `TABLES`' region is one of `staticRegions`. -/
-theorem tablesRegion_mem [Kraken.Labels] : ProgramNew.tablesRegion ∈ staticRegions := by
+theorem tablesRegion_mem [Host] : ProgramNew.tablesRegion ∈ staticRegions := by
   simp [staticRegions]
 
 /-- **`TABLES`' buffers** in memory that agrees on `TABLES`' 56 bytes: the same. -/
-theorem gPowBlocks_congr [Kraken.Labels] {d d' : DataMem}
+theorem gPowBlocks_congr [Host] {d d' : DataMem}
     (h : ∀ i < 56, d'.get? (ProgramNew.tablesRegion.1 + BitVec.ofNat 64 i) =
       d.get? (ProgramNew.tablesRegion.1 + BitVec.ofNat 64 i)) :
     Build.X64.gPowBlocks d' = Build.X64.gPowBlocks d := by
@@ -155,16 +155,16 @@ def TlsSlotAt (d : DataMem) (idx slot : BitVec 64) (n : Nat) : Prop :=
 
 /-- `KEYS` of the thread whose block of thread-local storage is at `tb` (24 bytes): its two keys at `0` and `8`, its state
 byte at `16`. -/
-def keysCell [Kraken.Labels] (tb : BitVec 64) : BitVec 64 := tb + addrOf keysDtpoffLabel
+def keysCell [Host] (tb : BitVec 64) : BitVec 64 := tb + addrOf keysDtpoffLabel
 
 /-- What `RandomState::new`'s keys write besides the runtime's memory and the stack: the thread's
 `KEYS` (24 bytes at `keysCell tb`) and the statics `hashmap_random_keys` writes (`hrkWrites`). -/
-def keysRegions [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
+def keysRegions [Host] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
   (keysCell tb, 24) :: hrkWrites
 
 /-- **`KEYS` holds this thread's keys**: its state byte is `1`, so that `RandomState::new` draws none and
 `hashmap_random_keys` does not run. -/
-def KeysDrawn [Kraken.Labels] (tb : BitVec 64) (d : DataMem) : Prop := WordAt d (keysCell tb + 16#64) 1 1
+def KeysDrawn [Host] (tb : BitVec 64) (d : DataMem) : Prop := WordAt d (keysCell tb + 16#64) 1 1
 
 /-- **What `RandomState::new`'s keys need of the statics memory `SM`**, on the thread whose block of
 thread-local storage is at `tb`: `KEYS` reached through its `tls_index` (`TlsSlotAt`), the index not
@@ -193,13 +193,13 @@ def KeysPre [Host] (SM : BitVec 64 → Prop) (tb : BitVec 64) (σ : RtState) (m 
 
 /-- **The statics that `start` writes** on the thread whose block of thread-local storage is at `tb`: `TABLES`, `KEYS`,
 and what `hashmap_random_keys` writes. -/
-def startWrites [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) := tablesRegion :: keysRegions tb
+def startWrites [Host] (tb : BitVec 64) : List (BitVec 64 × Nat) := tablesRegion :: keysRegions tb
 
 /-- **What phase H's `Program::new` needs of a call of `start`** at `m`, the runtime at `σ`, with `S` bytes of stack:
 RSP `8` modulo `16`, the stack off the live blocks, `TABLES` apart from them, from the read-only tables
 `Program::new`'s callees read and from its initializer's vtable slot, and in the statics memory `SM`, which
 `Program::new`'s `g_pow` writes; and the GOT slot of `__errno_location`, which `Once::call` loads. -/
-def TailPre [Kraken.Labels] (SM : BitVec 64 → Prop) (σ : RtState) (m : MachineData) (S : Nat) : Prop :=
+def TailPre [Host] (SM : BitVec 64 → Prop) (σ : RtState) (m : MachineData) (S : Nat) : Prop :=
   (rspOf m).toNat % 16 = 8 ∧
     StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
     (∀ b ∈ σ.live, Apart b.1 b.2 ProgramNew.tablesRegion.1 56) ∧
@@ -230,7 +230,7 @@ def StartPreK [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : Bi
 /-- **What `start` leaves of `TABLES`**, the runtime from `σ` at the call `m` to `σ'` at the return `m'`: built or not
 (`GPowTablesAt`). Built at the call (its `Once` word `0`), its 56 bytes and its two buffers are as they were. Not built
 (the word `3`), it is as it was, or built by this call: the word `0`, its two buffers live and handed out by the call. -/
-def TablesLeft [Kraken.Labels] (S : Nat) (σ σ' : RtState) (m m' : MachineData) : Prop :=
+def TablesLeft [Host] (S : Nat) (σ σ' : RtState) (m m' : MachineData) : Prop :=
   Build.X64.GPowTablesAt σ' m'.dmem ∧
     (WordAt m.dmem (tablesRegion.1 + 48#64) 4 0 →
       AgreeOn m.dmem m'.dmem (tablesRegion :: Build.X64.gPowBlocks m.dmem)) ∧
@@ -248,7 +248,7 @@ the runtime's or not data memory at the call); `TABLES` (`TablesLeft`), after a 
 `res` is not the niche) built, and its two buffers, which outlive the call, none of the blocks the caller drops
 (`startBlocks`); the random statics valid, and unchanged where the
 thread had its keys at the call (`KeysDrawn`); the hole left alone. -/
-def StartLeaves [Kraken.Labels] (S : Nat) (tb : BitVec 64) (σ σ' : RtState) (res : BitVec 64) (m m' : MachineData) : Prop :=
+def StartLeaves [Host] (S : Nat) (tb : BitVec 64) (σ σ' : RtState) (res : BitVec 64) (m m' : MachineData) : Prop :=
   KeepsLive σ σ' ∧
     (∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2,
       σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) ∧
@@ -260,12 +260,13 @@ def StartLeaves [Kraken.Labels] (S : Nat) (tb : BitVec 64) (σ σ' : RtState) (r
 /-- **`start`'s postcondition**: the runtime at some `σ'`, memory changed only in the slot, the output's `length` and
 `fault_pc` (both `0`) and the statics `SM`; the program or the failure's status in the slot (`StartPost`), and what the call
 leaves (`StartLeaves`). A program in the slot has passed `Bytecode::new`'s length check (`StartPost.len`). -/
-def StartPostK [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop)
+def StartPostK [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop)
     (tb : BitVec 64) (σ : RtState) (x : Input) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let outp := reg m .rdx
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (at' outp 16) 16 p ∨ SM p) m m' ∧
     m'.df = false ∧ OutputWritten m'.dmem outp 0 0 ∧ StartPost PR x outp res σ m σ' m'.dmem ∧
-    StartLeaves S tb σ σ' res m m'
+    StartLeaves S tb σ σ' res m m' ∧
+    (fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧ fieldOf m'.dmem res 1 % 2 ^ 32 = ProverAsm.Model.Shim.allocFailed → Host.refuses)
 
 /-- **`start`'s contract**, for a set `SM` that holds the statics it writes: the return, or an allocation failure. The
 entry's call takes it at `SM = InRegions (startWrites tb)`, the exact set. -/
@@ -273,7 +274,7 @@ def StartSpecK [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 6
   ∀ σ x R buf cap, SpecOrAlloc (Kraken.label! startLabel) (StartPreK rt S SM tb σ x R buf cap)
     (StartPostK PR rt S SM tb σ x)
 
-theorem StartPostK.post [Kraken.Labels] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {SM : BitVec 64 → Prop}
+theorem StartPostK.post [Host] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {SM : BitVec 64 → Prop}
     {tb : BitVec 64} {σ : RtState} {x : Input} {m m' : MachineData} (h : StartPostK PR rt S SM tb σ x m m') :
     StartPostM PR rt S SM σ x m m' :=
   let ⟨σ', h1, h2, h3, h4, _⟩ := h; ⟨σ', h1, h2, h3, h4⟩

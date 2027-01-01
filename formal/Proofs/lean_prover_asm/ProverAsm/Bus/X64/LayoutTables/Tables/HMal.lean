@@ -68,7 +68,7 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 206
         (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
         trivial
     exact At2.walk hp hE (cuts := cuts) (jt := jt) wHErr ⟨rfl, trivial⟩
-      ⟨fun st'' ⟨hm, _, hpc'⟩ => .done _ (.inl (hpc'.call_alloc hm (by decide +kernel))),
+      ⟨fun st'' ⟨hm, hc, hpc'⟩ => .done _ (.inl (hpc'.call_alloc hm (by decide +kernel) (null_cause g 23, hc, hcase))),
         trivial⟩
   · -- one element: JUMP has fourteen
     exfalso

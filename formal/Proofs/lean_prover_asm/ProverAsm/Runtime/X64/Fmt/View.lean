@@ -40,7 +40,7 @@ class View [Kraken.Labels] where
 
 /-- `tr` takes the steps that read and write only the view's bytes. -/
 class TakesV [Host] [View] (tr : Steps) : Prop where
-  lift : ∀ s P, step1Acc View.rd View.wr Host.exe s P → tr s P
+  lift : ∀ s P, step1Acc View.rd View.wr Host.exe s P → Eventually tr P s
 
 /-- **The library under `tr`**, with `S` bytes of stack, for a caller whose live blocks are `L` and its buffer: the
 allocator's calls, and `memcpy` into the buffer. -/
@@ -49,14 +49,14 @@ structure LibV [Host] [View] (tr : Steps) (rt : Runtime) (S : Nat) (L : List (Bi
     (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ σ.live = L ∧
       (∀ q, scratchRet m S q → View.stk q) ∧ ∀ q, σ.own q → View.fr q)
     (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+      (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false)
   realloc : ∀ σ n0, SpecR tr (Kraken.label! "realloc")
     (fun m ↦ (RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ Mapped m.dmem (reg m .rdi) n0 ∧
       NoWrap (reg m .rdi) n0 ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
       0 < (reg m .rsi).toNat ∧ CallRule m) ∧ σ.live = (reg m .rdi, n0) :: L ∧
       (∀ q, scratchRet m S q → View.stk q) ∧ (∀ q, σ.own q → View.fr q) ∧ ∀ q, InRange (reg m .rdi) n0 q → View.fr q)
     (fun m m' ↦ let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
-      (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+      (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
         (q ≠ 0 ∧ RtPostRel rt S σ σ' (InRange p n0) (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
           MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
           σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false)

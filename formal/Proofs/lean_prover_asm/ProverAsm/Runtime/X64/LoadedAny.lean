@@ -41,10 +41,10 @@ theorem processAt_any (hX : lay.structuralOkExt spec X = true) {k size top off :
     (h : proverFirstOk spec lay X bs k size top = true) (hoff : layoutAddr spec lay X scratchDtpoffLabel = some off)
     {blk : BitVec 64} (hB : BlockAt blk size top) {σ : RtState} {n unit cap : Nat} {R : BitVec 64 → Prop}
     {buf : BitVec 64} {m : MachineData} (hld : BytesLoaded bs m.dmem) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ProcessHeld proveImageAll execOnly σ (blk + BitVec.ofNat 64 k) n unit R buf cap m →
       ProcessAt proveImageAll execOnly σ (blk + BitVec.ofNat 64 k) off n unit R buf cap m := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   intro L
   have hadr := layoutAddr_host hX
   obtain ⟨hp, h⟩ := Bool.and_eq_true_iff.mp h

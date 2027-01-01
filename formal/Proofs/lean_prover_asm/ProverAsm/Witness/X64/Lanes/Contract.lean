@@ -69,7 +69,7 @@ def fcLanesTables : List Table :=
     (".LCPI211_4", [255, 0], 1)]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A table's address. -/
 def tableAddr (t : Table) : BitVec 64 := (Kraken.label! t.1).toBitVec
@@ -139,7 +139,7 @@ def LanesWr (S : Nat) (col : BitVec 64) (n g mm : Nat) (m : MachineData) (p : Bi
 
 /-- **What it reads**: the state, the column's two words, the block index, the constants, `memcpy`'s GOT slot, and
 what it writes. -/
-def LanesRd [Kraken.Labels] (S : Nat) (cp gp col st : BitVec 64) (n g mm : Nat) (m : MachineData) (p : BitVec 64) :
+def LanesRd [Host] (S : Nat) (cp gp col st : BitVec 64) (n g mm : Nat) (m : MachineData) (p : BitVec 64) :
     Prop :=
   InRange st 102400 p ∨ InRange cp 16 p ∨ InRange gp 8 p ∨ InTables lanesTables p ∨ InRange (gotAddr "memcpy") 8 p ∨
     LanesWr S col n g mm m p
@@ -153,7 +153,7 @@ def LanesSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       (RetOf (LanesPost S col st n g mm) m) ⟨m, Kraken.label! lanesLabel⟩
 
 /-- **What `from_committed`'s closure reads**: the state, the constants, its stack. It writes only its stack. -/
-def FcLanesRd [Kraken.Labels] (S : Nat) (st : BitVec 64) (m : MachineData) (p : BitVec 64) : Prop :=
+def FcLanesRd [Host] (S : Nat) (st : BitVec 64) (m : MachineData) (p : BitVec 64) : Prop :=
   InRange st 102400 p ∨ InTables fcLanesTables p ∨ scratchRet m S p
 
 /-- **`from_committed`'s closure's contract**, its accesses confined to `FcLanesRd` and its stack. -/

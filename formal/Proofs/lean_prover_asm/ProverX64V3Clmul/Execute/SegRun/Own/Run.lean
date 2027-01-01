@@ -130,7 +130,7 @@ variable [Host] {ρ : RunCfg}
 
 theorem malloc (hρ : On ρ c) (σ : RtState) : SpecR ρ.tr (Kraken.label! "malloc")
     (fun m ↦ (RtPre c.rt c.S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ ρ.OnStk c.S m)
-    (fun m m' ↦ (∃ σ', Allocated c.rt c.S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) := by
+    (fun m m' ↦ (∃ σ', Allocated c.rt c.S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false) := by
   have hb := hρ.budget
   rw [hρ.rt] at hb ⊢
   exact hρ.ok.malloc _ hb σ

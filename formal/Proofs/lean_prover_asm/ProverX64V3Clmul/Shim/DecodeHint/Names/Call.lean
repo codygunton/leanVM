@@ -35,7 +35,7 @@ def nameBytes (names : List String) (j : Nat) : List UInt8 := (names.getD j "").
 
 /-- **At a name's read** (`nm i`): DF clear, the runtime at the entry's `σ0`, the index (word `2`)
 below the names' count, RAX `16 ·` the index, RDX the names' slice. -/
-def NmP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (names : List String)
+def NmP [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (names : List String)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RtH rt σ0 m0 σ0 d ∧ w m0 2 < names.length ∧ (g 39).toNat = 16 * w m0 2 ∧
     g 40 = reg m0 .rdx
@@ -44,10 +44,10 @@ def NmP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (names
 `bs`, the runtime from `σ0` to `σ1`: `ALLOC_FAILED` (the capacity all ones, the status the
 pointer's low `u32`, the live blocks unchanged), or `bs` in a new block (none for no byte) at a
 pointer not null, fewer than `2^63` bytes. -/
-def StrOut (S : Nat) (σ0 σ1 : RtState) (m0 d : MachineData) (bs : List UInt8) (c p l : BitVec 64) :
+def StrOut [Host] (S : Nat) (σ0 σ1 : RtState) (m0 d : MachineData) (bs : List UInt8) (c p l : BitVec 64) :
     Prop :=
   (c.toNat = 2 ^ 64 - 1 ∧ p.toNat % 2 ^ 32 = ProverAsm.Model.Shim.allocFailed ∧
-      σ1.live = σ0.live) ∨
+      σ1.live = σ0.live ∧ (bs.length < 2 ^ 63 → Host.refuses)) ∨
     (c.toNat = bs.length ∧ l.toNat = bs.length ∧
       ((bs.length = 0 ∧ p = 1#64 ∧ σ1.live = σ0.live) ∨
         (bs.length ≠ 0 ∧ p ≠ 0 ∧ bs.length < 2 ^ 63 ∧
@@ -56,7 +56,7 @@ def StrOut (S : Nat) (σ0 σ1 : RtState) (m0 d : MachineData) (bs : List UInt8) 
 
 /-- **After `string_of`** (`strRet`): DF clear, the index below the names' count, the runtime at
 some `σ1` given nothing, the result in the ghosts `42` to `44` (`StrOut`). -/
-def StrP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData)
+def StrP [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData)
     (names : List String) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ w m0 2 < names.length ∧ ∃ σ1, RtH rt σ0 m0 σ1 d ∧ NoGift σ0 σ1 m0 ∧
     StrOut S σ0 σ1 m0 d (nameBytes names (w m0 2)) (g 42) (g 43) (g 44)

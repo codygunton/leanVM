@@ -157,7 +157,7 @@ theorem SHyp.reads [Host] {c : SC} (h : SHyp c) :
 /-! ## What the cuts hold -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The live blocks from the entry's**: every block live at the entry still live, every live
 block live at the entry or fresh (`Program::new`'s precondition reads the live set). -/
@@ -211,10 +211,11 @@ the names' bytes). -/
 def NamesVec (c : SC) (d : DataMem) (g : Nat → BitVec 64) (names : List String) : Prop :=
   (g 32).toNat = names.length ∧ (g 30).toNat = c.A.names.length ∧ names.length ≤ (g 30).toNat ∧
     16 * (g 30).toNat < 2 ^ 63 ∧ NamesAt d (g 31) names ∧
-    ∀ j (h : j < names.length), ∀ i < names[j].toUTF8.size,
+    (∀ j (h : j < names.length), ∀ i < names[j].toUTF8.size,
       c.R (BitVec.ofNat 64 (fieldOf d (g 31 + BitVec.ofNat 64 (16 * j)) 0) + BitVec.ofNat 64 i) ∧
         (c.m0.dmem.get? (BitVec.ofNat 64 (fieldOf d (g 31 + BitVec.ofNat 64 (16 * j)) 0) +
-          BitVec.ofNat 64 i)).isSome
+          BitVec.ofNat 64 i)).isSome) ∧
+    ∀ n ∈ names, n.toUTF8.size < 2 ^ 63
 
 /-- The instructions' `Vec<Op>` (ghosts `33` to `35`) holds `prog`, fewer than `2 ^ 32` of them
 (the instructions' `area` check; `Program::new`'s precondition reads it). -/
@@ -284,17 +285,21 @@ def PTail (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     MapHolds c d.dmem c.mapA byPc ∧ WitVec d.dmem g w ∧
     (g 39).toNat = es.length ∧ (g 41).toNat = vs.length
 
+/-- **`start` fails with the status `s`** after the oracle prefix `o`; where `s` is `ALLOC_FAILED`, a request was refused. -/
+def Fails (c : SC) (o : List Bool) (s : Nat) : Prop :=
+  Leads (start c.hd c.ct) o (fail s) ∧ (s = ProverAsm.Model.Shim.allocFailed → Host.refuses)
+
 /-- **At `errMap`** (a failure with the hint map): for some oracle prefix `o` and status `s` (R15,
 ghost `29`), `start` leads to `fail s`; the names', the instructions' and the hint map's blocks
 `start`'s; the hint map's table well formed. -/
 def PErrMap (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
+  ∃ (o : List Bool) (s : Nat), Fails c o s ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
     SBase c (nameOpBlocks g ++ ProverAsm.Model.End.hintsBlocks d.dmem c.mapA) d ∧ HintsTableOk d.dmem c.mapA
 
 /-- **At `errWit`** (a failure with the witness): as `errMap`, and the witness's blocks `wbl`
 `start`'s, the ones its drop frees, covering what it reads. -/
 def PErrWit (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ (o : List Bool) (s : Nat) (wbl : List HeapBlock), Leads (start c.hd c.ct) o (fail s) ∧
+  ∃ (o : List Bool) (s : Nat) (wbl : List HeapBlock), Fails c o s ∧
     (g 29).toNat = s ∧ s < 2 ^ 32 ∧ SBase c (nameOpBlocks g ++ ProverAsm.Model.End.hintsBlocks d.dmem c.mapA ++ wbl) d ∧
     HintsTableOk d.dmem c.mapA ∧ WitnessVecOk d.dmem c.witA ∧
     wbl.map (·.1) = witnessVecFree d.dmem c.witA ∧
@@ -304,19 +309,19 @@ def PErrWit (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 `s` (R15, ghost `29`), `start` leads to `fail s`; the names' and the instructions' buffers
 `start`'s. -/
 def PErrOps (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
+  ∃ (o : List Bool) (s : Nat), Fails c o s ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
     SBase c (nameOpBlocks g) d
 
 /-- **At `errNames`** (a failure with the names' buffer): for some oracle prefix `o` and status `s`
 (R15, ghost `29`), `start` leads to `fail s`; the names' buffer `start`'s. -/
 def PErrNames (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
+  ∃ (o : List Bool) (s : Nat), Fails c o s ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
     SBase c (vecBlock 16 (g 30).toNat (g 31).toNat) d
 
 /-- **At the status's return** (`retS`): for some oracle prefix `o` and status `s` (R15, ghost
 `29`), `start` leads to `fail s`; `start` owns no block. -/
 def PRet (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
+  ∃ (o : List Bool) (s : Nat), Fails c o s ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
     SBase c [] d
 
 end

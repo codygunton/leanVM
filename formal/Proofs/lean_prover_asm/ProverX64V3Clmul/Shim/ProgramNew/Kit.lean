@@ -395,7 +395,7 @@ theorem wordOf_eq {d d' : DataMem} {a : BitVec 64} {n : Nat}
   rw [he i (List.mem_range.mp hi)]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A word of `TABLES`' 56 bytes, in memory that agrees on them. -/
 theorem tables_wordAt {d d' : DataMem}
@@ -511,7 +511,7 @@ end
 
 
 /-- `TABLES`' buffers are live. -/
-theorem gPowBlocks_live [Kraken.Labels] {σ : RtState} {d : DataMem} (h : GPowTablesAt σ d)
+theorem gPowBlocks_live [Host] {σ : RtState} {d : DataMem} (h : GPowTablesAt σ d)
     {t : HeapBlock} (ht : t ∈ gPowBlocks d) : t ∈ σ.live := by
   obtain ⟨-, -, -, -, hst⟩ := h
   unfold gPowBlocks at ht
@@ -547,7 +547,7 @@ theorem pairwise_apart {l : List HeapBlock} (h : l.Pairwise fun x y ↦ Apart x.
       · exact ih h.2 ha' hb'
 
 /-- **The function's blocks are apart from `TABLES`' buffers**: both live, distinct. -/
-theorem nb_tables_apart [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 d : MachineData}
+theorem nb_tables_apart [Host] {rt : Runtime} {σ0 : RtState} {m0 d : MachineData}
     {nb : List HeapBlock} (h : RtIn Tb rt σ0 m0 nb d) :
     ∀ b ∈ nb, ∀ t ∈ gPowBlocks d.dmem, Apart b.1 b.2 t.1 t.2 := by
   obtain ⟨-, σ, hrt, htab, -, -, how, -, hnt, -⟩ := h
@@ -571,7 +571,7 @@ theorem _root_.ProverAsm.Runtime.HoleKept.write {m0 d d' : MachineData} (h : Hol
     exact hnd
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 d d' : MachineData}
+variable [Host] {rt : Runtime} {σ0 : RtState} {m0 d d' : MachineData}
   {nb : List HeapBlock}
 
 /-- **`RtIn` across writes** outside `R`, keeping data memory, where each byte of `R` is the

@@ -232,7 +232,7 @@ theorem malloc_then {rt rt' : Runtime} {G Stp R : MachineState → Prop} {Sm n :
     {st : MachineState} (hpc : PcOk env (.call "malloc") next st) (hmal : MallocVia rt rt' G Stp Sm n)
     (hP : RtPre rt Sm σ st.data ∧ (reg st.data .rdi).toNat = n ∧ CallRule st.data) (hstp : ∀ s, Stp s → Eventually (step1 Host.exe) R s)
     (cont : ∀ s : MachineState, s.pc = next → rspOf s.data = rspOf st.data + 8#64 →
-      (((∃ σ', Allocated rt' Sm σ σ' st.data s.data (reg s.data .rax) n (MallocAligned n)) ∧ (reg s.data .rax = 0 → G s)) ∧ s.data.df = false) →
+      (((∃ σ', Allocated rt' Sm σ σ' st.data s.data (reg s.data .rax) n (MallocAligned n) Host.refuses) ∧ (reg s.data .rax = 0 → G s)) ∧ s.data.df = false) →
       Eventually (step1 Host.exe) R s) : Eventually (step1 Host.exe) R st := by
   obtain ⟨d, pc⟩ := st
   obtain ⟨hl, hret⟩ := hpc

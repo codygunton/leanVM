@@ -44,7 +44,7 @@ theorem powers_alloc (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.a
       Eventually (step1 Host.exe) (fun st' =>
         st'.pc = Host.addrOf (k + 187) ∧ rspOf st'.data = rspOf st.data ∧ st'.data.df = false ∧
         ∃ σ', Allocated rt S σ σ' callee.data st'.data (reg st'.data .rax) (reg st.data .rdi).toNat
-          (MallocAligned (reg st.data .rdi).toNat)) callee) := by
+          (MallocAligned (reg st.data .rdi).toNat) Host.refuses) callee) := by
   refine step1_mono (got_edge (l := "malloc") hp (by decide) (by decide +kernel) malloc_ok hrt hpc) fun c e => ?_
   have hc : reg c.data .rdi = reg st.data .rdi := e.args .rdi (by simp)
   refine ⟨e, e.rtPre hrt, hc, ?_⟩

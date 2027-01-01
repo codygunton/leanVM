@@ -54,7 +54,7 @@ variable [Host] {S : Nat} {m0 : MachineData}
 
 /-- A step relation that takes every step reading only `leadRdO` and writing only the stack. -/
 abbrev LiftO (S : Nat) (m0 : MachineData) (tr : MachineState → (MachineState → Prop) → Prop) : Prop :=
-  ∀ s P, step1Acc (leadRdO S m0) (scratchRet m0 S) Host.exe s P → tr s P
+  ∀ s P, step1Acc (leadRdO S m0) (scratchRet m0 S) Host.exe s P → Eventually tr P s
 
 /-- A step relation that takes the steps reading `leadRd` takes those that do not read the `OnceLock`. -/
 theorem liftO_of {tr : MachineState → (MachineState → Prop) → Prop} (h : LiftL S m0 tr) : LiftO S m0 tr :=

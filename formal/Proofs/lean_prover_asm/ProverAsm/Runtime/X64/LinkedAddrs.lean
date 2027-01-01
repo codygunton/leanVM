@@ -226,7 +226,7 @@ theorem section_lt (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr C
 /-- **A section's label is at the section's address.** -/
 theorem section_addr (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr}
     (hs : s ∈ lay.rawSectionsExt spec X) {l : Label} {rest : Program} (hp : s.prog = .label l :: rest) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (addrOf l).toNat = s.vaddr := by
   have h := X64ElfLayout.structuralOkExt_label hX hs hp
   have hlt := section_lt hX hs
@@ -237,7 +237,7 @@ theorem section_addr (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr
 /-- `headAddr` is the label's address. -/
 theorem headAddr_addr (hX : lay.structuralOkExt spec X = true) {l : Label} {a : Nat}
     (h : headAddr (lay.rawSectionsExt spec X) l = some a) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (addrOf l).toNat = a := by
   obtain ⟨s, hs, hm⟩ := List.exists_of_findSome?_eq_some h
   split at hm
@@ -279,7 +279,7 @@ theorem Span.mono {l : Label} {n k : Nat} (h : Span spec lay X l n) (hk : k ≤ 
 
 /-- **The bytes of a label's section end below `2 ^ 64`.** -/
 theorem span_fits (hX : lay.structuralOkExt spec X = true) {r : Rg} (h : Span spec lay X r.1 (r.2.1 + r.2.2)) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     r.Fits := by
   obtain ⟨s, hs, ⟨_, hp⟩, hn⟩ := h
   have e := section_addr hX hs hp
@@ -289,9 +289,9 @@ theorem span_fits (hX : lay.structuralOkExt spec X = true) {r : Rg} (h : Span sp
   omega
 
 theorem span_noWrap (hX : lay.structuralOkExt spec X = true) {l : Label} {n : Nat} (h : Span spec lay X l n) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     NoWrap (addrOf l) n := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   have := Rg.at_noWrap (span_fits hX (r := (l, 0, n)) (by simpa using h))
   rwa [Rg.at_zero] at this
 
@@ -309,7 +309,7 @@ private theorem pairwise_mem {α : Type _} {R : α → α → Prop} (hsym : ∀ 
 theorem span_off (hX : lay.structuralOkExt spec X = true) {r r' : Rg} (h : Span spec lay X r.1 (r.2.1 + r.2.2))
     (h' : Span spec lay X r'.1 (r'.2.1 + r'.2.2))
     (hn : r.1 ≠ r'.1 ∨ r.2.1 + r.2.2 ≤ r'.2.1 ∨ r'.2.1 + r'.2.2 ≤ r.2.1) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     r.Off r' := by
   by_cases he : r.1 = r'.1
   · have hn := hn.resolve_left fun h ↦ h he
@@ -332,9 +332,9 @@ theorem span_off (hX : lay.structuralOkExt spec X = true) {r r' : Rg} (h : Span 
 /-- **Regions of different labels are pairwise apart.** -/
 theorem regions_pairwise (hX : lay.structuralOkExt spec X = true) {L : List (Label × Nat)}
     (hs : ∀ p ∈ L, Span spec lay X p.1 p.2) (hn : (L.map Prod.fst).Nodup) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (L.map fun p ↦ (addrOf p.1, p.2)).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2 := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   refine List.pairwise_map.mpr ((List.pairwise_map.mp hn).imp_of_mem fun {p p'} hp hp' hne ↦ ?_)
   have h : Span spec lay X p.1 (0 + p.2) := by simpa using hs p hp
   have h' : Span spec lay X p'.1 (0 + p'.2) := by simpa using hs p' hp'
@@ -346,9 +346,9 @@ theorem regions_pairwise (hX : lay.structuralOkExt spec X = true) {L : List (Lab
 theorem regions_apart (hX : lay.structuralOkExt spec X = true) {L L' : List (Label × Nat)}
     (hs : ∀ p ∈ L, Span spec lay X p.1 p.2) (hs' : ∀ p ∈ L', Span spec lay X p.1 p.2)
     (hn : ∀ p ∈ L, ∀ p' ∈ L', p.1 ≠ p'.1) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ r ∈ L.map (fun p ↦ (addrOf p.1, p.2)), ∀ v ∈ L'.map (fun p ↦ (addrOf p.1, p.2)), Apart r.1 r.2 v.1 v.2 := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   intro r hr v hv
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hr
   obtain ⟨p', hp', rfl⟩ := List.mem_map.mp hv
@@ -367,9 +367,9 @@ theorem linkOk_of_layout (hX : lay.structuralOkExt spec X = true) {I : Image} (N
     (hg : ∀ g ∈ I.groups, ∀ r ∈ groupRg g, Span spec lay X r.1 (r.2.1 + r.2.2))
     (hr : ∀ l ∈ runtimeSyms, Span spec lay X (gotLabel l) 8)
     (ha : ∀ a ∈ I.aligns, ∃ v, headAddr (lay.rawSectionsExt spec X) a.1 = some v ∧ v % a.2 = 0) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     LinkOk I := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   have hrt : ∀ g ∈ gotRg runtimeSyms, Span spec lay X g.1 (g.2.1 + g.2.2) := fun g hg ↦ by
     obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hg
     exact hr l hl

@@ -38,7 +38,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The bytes that a claim's code reads and writes in its last segment. -/
-abbrev Rd1 [Kraken.Labels] (D : Disp) (x : RbArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
+abbrev Rd1 [Host] (D : Disp) (x : RbArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
   jRd D True (fun _ => x.R) x.W c m0 γ
 abbrev Wr1 (D : Disp) (x : RbArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
   jWr D True x.W c m0 γ
@@ -47,7 +47,7 @@ abbrev Wr1 (D : Disp) (x : RbArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) :
 def headOf (a : BitVec 64) : Nat := (64 - a.toNat % 64) % 64
 
 /-- **A region that a walk of the last segment only reads**, off the claim's stack. -/
-structure RoReg [Kraken.Labels] (D : Disp) (x : RbArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) (d : DataMem)
+structure RoReg [Host] (D : Disp) (x : RbArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) (d : DataMem)
     (p : BitVec 64 × Nat) : Prop where
   map : Mapped d p.1 p.2
   nw : NoWrap p.1 p.2
@@ -85,13 +85,13 @@ public section
 /-! ## The code's values -/
 
 section
-variable [Kraken.Labels] {env : Env} {a : Sym} {A : BitVec 64}
+variable [Host] {env : Env} {a : Sym} {A : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem headOf_lt (a : BitVec 64) (h8 : a.toNat % 8 = 0) : ∃ h < 8, headOf a = 8 * h ∧ (a.toNat + headOf a) % 64 = 0 :=
   ⟨headOf a / 8, by unfold headOf; omega, by unfold headOf; omega, by unfold headOf; omega⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The low 6 bits cleared. -/
 theorem and_m64 (y : BitVec 64) :
     (y &&& BitVec.ofNat 64 18446744073709551552).toNat = y.toNat - y.toNat % 64 := by
@@ -133,7 +133,7 @@ theorem tailV_eval (ha : a.eval env = A) (h8 : A.toNat % 8 = 0) (hA : A.toNat + 
   rw [headV_eval ha h8 hA]
   exact ProverX64V3Clmul.Ntt.HandOver.sub_ofNat (by unfold headOf; omega) (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The tests and the arguments of a line's second part, for `8 h` bytes in the first one. -/
 theorem part_vals : ∀ h < 8,
     BinOp.apply .and .W64 (BitVec.ofNat 64 (64 - 8 * h)) (BitVec.ofNat 64 64) =
@@ -143,7 +143,7 @@ theorem part_vals : ∀ h < 8,
       BinOp.apply .and .W32 (BitVec.ofNat 64 (64 - 8 * h)) (BitVec.ofNat 64 56) =
         BitVec.ofNat 64 (if h = 0 then 0 else 64 - 8 * h) := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lineW_a {j : Nat} (hj : j < 8) : (lineW j).a = .bin .add .W64 (.reg (lineW j).d) (.reg (lineW j).h) ∨
     (lineW j).a = .bin .add .W64 (.reg (lineW j).h) (.reg (lineW j).d) := by
   match j, hj with

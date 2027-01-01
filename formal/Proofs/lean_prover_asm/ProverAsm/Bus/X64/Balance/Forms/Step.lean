@@ -120,7 +120,7 @@ theorem alloc_step (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     (hPc : RtPre rt Sr σ st1.data → st1.data.df = false → Pc st1.data)
     {n : Nat} (hn : 0 < n) {al : BitVec 64 → Prop}
     (hQ : ∀ d2, Qc st1.data d2 →
-      (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al) ∧ d2.df = false)
+      (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al Host.refuses) ∧ d2.df = false)
     (hi : B.i = i) {σv : List (Nat × Sym)} {j p : Nat} {lim : List (Nat × Nat × Nat)} {args : List (Reg64 × Sym)}
     (hok : callChk σv [(.rax, j)] A B p Sy lim args = true) (hσv : ∀ q ∈ σv, 78 ≤ q.1) (hj : 78 ≤ j)
     (hfr : ∀ st2 : MachineState,

@@ -219,7 +219,7 @@ theorem namesOps_frame {g : Nat → BitVec 64} {d d' : MachineData} {names : Lis
   have hR : ∀ a, c.R a → (c.m0.dmem.get? a).isSome → d'.dmem.get? a = d.dmem.get? a :=
     fun a hr hm ↦ (hb.2.2.1 a hr hm).trans (hb0.2.2.1 a hr hm).symm
   refine ⟨?_, ?_⟩
-  · obtain ⟨h32, h30, hle, hcap, hNA, hNR⟩ := hN
+  · obtain ⟨h32, h30, hle, hcap, hNA, hNR, hNB⟩ := hN
     have hsl : AgreeAt d.dmem d'.dmem (g 31) (16 * names.length) := by
       by_cases hc : (g 30).toNat = 0
       · have : names.length = 0 := by omega
@@ -233,7 +233,7 @@ theorem namesOps_frame {g : Nat → BitVec 64} {d d' : MachineData} {names : Lis
         fieldOf d'.dmem (g 31 + BitVec.ofNat 64 (16 * j)) 0 =
           fieldOf d.dmem (g 31 + BitVec.ofNat 64 (16 * j)) 0 := fun j hj ↦
       (hsl.shift (o := 16 * j) (m := 16) (by omega)).field (by omega)
-    refine ⟨h32, h30, hle, hcap, NamesAt.frame hNA hsl fun j hj i hi ↦ ?_, fun j hj i hi ↦ ?_⟩
+    refine ⟨h32, h30, hle, hcap, NamesAt.frame hNA hsl fun j hj i hi ↦ ?_, fun j hj i hi ↦ ?_, hNB⟩
     · have hx := hNR j hj i (by simpa [ByteArray.length_toList] using hi)
       exact hR _ hx.1 hx.2
     · rw [hf0 j hj]

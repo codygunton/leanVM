@@ -47,7 +47,7 @@ def EH (h H : Nat) (_ : List FNode) (P : FNode) (g : Nat → BitVec 64) : Prop :
   (g 90).toNat = h ∧ (g 70).toNat = H ∧ P.h = h + 1
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **A full parent's split in progress**: the context in `d0`, the parent `P` (`89`) of eleven
 entries, one above the right half; the other nodes' bytes as in `d0`; `P`'s and `N`'s (at `c96`)
@@ -65,7 +65,7 @@ def QF (cj w : Nat) (c91 c92 c95 c96 : BitVec 64) (fP fN : Nat → Option Src) (
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 theorem QF.ghosts {cj w : Nat} {c91 c92 c95 c96 : BitVec 64} {fP fN : Nat → Option Src}
     {mid : Option Nat} {E : List FNode → FNode → (Nat → BitVec 64) → Prop} {g g' : Nat → BitVec 64}
@@ -139,7 +139,7 @@ theorem qf_stack (hr : r.Ok rt S) {cj w : Nat} {c91 c92 c95 c96 : BitVec 64}
 
 omit [Host] in
 /-- The ghosts after a call whose `σ` sets none up to `96`, the result past them. -/
-theorem gC_low [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {env : Env}
+theorem gC_low [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {env : Env}
     {d2 : MachineData} (hσ : ∀ q ∈ σ, 96 < q.1) (hres : ∀ q ∈ res, 96 ≤ q.2) {j : Nat} (hj : j < 96) :
     gC σ res [] env d2 j = env.vars j := by
   have h1 : res.find? (fun q => q.2 == j) = none := by
@@ -164,7 +164,7 @@ theorem clk_fm (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ 
     (hmal : MallocSpec rt Sc) {cj w h H pi : Nat} (hok : okF pi = true) {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S (Clk pi 11) (PK rt r cj w h H pi 11) g st) :
     Eventually (step1 Host.exe) (r.In S (FM pi) fun g' d ↦
-      QF rt r cj w (g 91) (g 92) (g 95) (g' 96) idF noF none (EH h H) g' d) st := by
+      QF rt r cj w (g 91) (g 92) (g 95) (g' 96) idF noF none (EH h H) g' d ∧ (g' 96 = 0 → Host.refuses)) st := by
   simp only [okF, Bool.and_eq_true] at hok
   obtain ⟨l0, l1, hw, hP⟩ := m2_spec hok.1.1.1.1.1.1.1.1.1
   simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hP
@@ -195,7 +195,7 @@ theorem clk_fm (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ 
         (List.mem_append_left _ (node_mem_flat hy)))) (by simp only; omega)⟩
   refine Eventually.bind (malloc_call (A := Clk pi 11) (B := FM pi) (σc := σside pi) (j := 96)
     (p := 13) (n := 464) hr hS hSc hmal hA hb rfl rfl hext hm hpc (by decide) (by decide) hrdi hrsp
-    hww hok2 hcov (by simp [FM, mk, baseRs, pR]) rfl rfl fun d2 hb2 hag => ?_)
+    hww hok2 hcov (by simp [FM, mk, baseRs, pR]) rfl rfl fun d2 hb2 hag hrf => ⟨?_, hrf⟩)
     fun st2 hA2 => .done _ ⟨_, hA2⟩
   let g' := gC (σside pi) [(.rax, 96)] [] ((Clk pi 11).envAt r.k g st.data) d2
   have hg : ∀ j < 96, g' j = g j := fun j hj =>
@@ -221,7 +221,7 @@ theorem clk_fm (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ 
 theorem fm_fb (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi : Nat} (hok : okF pi = true)
     {c91 c92 c95 : BitVec 64} {E : List FNode → FNode → (Nat → BitVec 64) → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : r.At S (FM pi) (fun g' d ↦ QF rt r cj w c91 c92 c95 (g' 96) idF noF none E g' d)
+    (hA : r.At S (FM pi) (fun g' d ↦ QF rt r cj w c91 c92 c95 (g' 96) idF noF none E g' d ∧ (g' 96 = 0 → Host.refuses))
       g st) :
     Eventually (step1 Host.exe) (fun st' ↦ PnStop st' ∨ r.In S (FB pi) (fun g' d ↦ g' 96 ≠ 0 ∧
       QF rt r cj w c91 c92 c95 (g' 96) idF noF none E g' d) st') st := by
@@ -232,19 +232,21 @@ theorem fm_fb (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi : Nat} (hok : okF pi = 
   have hal := atLeaf_sound hl1
   refine At2.walk hr.1 hA hw ⟨by show Stop.RetOk _ _ l0.stop; rw [hs0]; trivial,
     by show Stop.RetOk _ _ l1.stop; rw [hal.stop]; trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `malloc` failed: `handle_alloc_error(8, 464)`
+    have hz : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 96) (g 96)) (BitVec.ofNat 64 0) = true := allOf_mem hc _ hc0
+    rw [Chunk.and64, Chunk.eq64] at hz
     rw [hs0] at hpc
     exact (ProverAsm.Runtime.X64.StopSite.stop_call_alloc hr.1 wSS rfl hpc
-      (ProverAsm.Runtime.X64.StopSite.leaf_site hA (b := g 17) (n := fsz + 8) rfl (by decide) hm hrsp0)).mono fun _ h => .inl (.of_alloc h)
+      (ProverAsm.Runtime.X64.StopSite.leaf_site hA (b := g 17) (n := fsz + 8) rfl (by decide) hm hrsp0) (hA.p.2 (by simpa using hz))).mono fun _ h => .inl (.of_alloc h)
   · rw [hal.stop] at hpc
     have hc96 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 96) (g 96)) (BitVec.ofNat 64 0) =
         false := allOf_mem hc _ hc1
     rw [Chunk.and64, Chunk.eq64] at hc96
     have h96 : g 96 ≠ 0 := fun h => by rw [h] at hc96; exact absurd hc96 (by decide)
     obtain ⟨hs, hk, hdf⟩ := Chunk.leaf_mem hr hS hA rfl hm (.inr rfl) (writesWithin_of_edgeOk2 hal.ok)
-    have hQ := qf_stack hr hA.p hs hk hdf (fun _ h => h) (.inr rfl)
-    obtain ⟨ns, nR, nT, v, d0, P, hcx, -, -, -, e96, hP, hPa, -, hPh, -⟩ := hA.p
+    have hQ := qf_stack hr hA.p.1 hs hk hdf (fun _ h => h) (.inr rfl)
+    obtain ⟨ns, nR, nT, v, d0, P, hcx, -, -, -, e96, hP, hPa, -, hPh, -⟩ := hA.p.1
     have hrt := hcx.base.1.2.2.2.2.2.2.2.2.2.2.2
     have hrt0 := hrt
     obtain ⟨-, σ, -, -, -, -, ⟨hnd, -⟩, -, -⟩ := hrt0

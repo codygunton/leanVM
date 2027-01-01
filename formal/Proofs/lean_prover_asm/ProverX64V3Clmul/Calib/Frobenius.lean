@@ -76,7 +76,7 @@ variable {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → P
     Wr (stackBelow m frobeniusStack + BitVec.ofNat 64 i)) ∧ ∀ i < 2048, Rd (reg m .rsi + BitVec.ofNat 64 i)
 
 /-- **`frobenius` meets its contract under any step relation** that takes the steps within `Rd` and `Wr`. -/
-theorem frobenius_specR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
+theorem frobenius_specR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s)
     (hp : Placed Gf264Frobenius.code k) (flat : Vector UInt64 256) :
     Cfg.SpecR tr (Kraken.label! entryLabel) (fun m => FrobeniusPre flat m ∧ FrobeniusIn Rd Wr m)
       (FrobeniusPost flat) := by

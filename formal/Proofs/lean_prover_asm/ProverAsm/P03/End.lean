@@ -191,7 +191,7 @@ theorem loaded_of_recording {e : Entry} {a site : Nat} (c : FileCert f C ph lk f
     (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (X ++ lib) = true) (he : lk (labelKey e.label) = some a)
     (h : RecOk C ph lk proveImageAll loaderNames r a site size top) (hs : Shows r f run) :
     P03C e f fs ts X lib hX run site r.below size top := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
   have hadr' : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) X l = some a → (addrOf l).toNat = a := own_host hX
   have hlk : layoutAddr (specOf fs ts) (layOf fs ts) X = adrOf lk := funext c.address
   have hadr : ∀ l a, lk (labelKey l) = some a → (addrOf l).toNat = a := fun l a h ↦ hadr' l a ((c.address l).trans h)

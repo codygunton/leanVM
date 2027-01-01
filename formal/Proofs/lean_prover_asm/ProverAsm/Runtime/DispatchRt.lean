@@ -74,7 +74,7 @@ theorem threadBlock_ne_line (a : BitVec 64) (line : BitVec 64 × Nat) :
   omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The threads stay ready to start** (`StartReady`) in memory that keeps what a start writes mapped and the read-only
 words that a worker's start reads (`ThreadRo`). -/
@@ -227,7 +227,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.trans {rt : Runtime}
       hq h
   · exact live_not_both hla hb (hf1 r hr) (fun e ↦ hnf1 (e ▸ hr)) hq h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `q` is `a` plus its offset from `a`. -/
 theorem eq_add_off {a q : BitVec 64} : a + BitVec.ofNat 64 (q - a).toNat = q := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
@@ -319,14 +319,14 @@ theorem PoolReady.reads_mapped {σ : RtState} {T : Nat} {p wp cell : BitVec 64} 
   · exact hm hnp.1 h
   · exact hm (htls i hi).1.2.2.2.2.2.2.2.2.1 h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block of a byte or more holds its first byte. -/
 theorem inRange_self {a : BitVec 64} {n : Nat} (h : 0 < n) : InRange a n a := by
   unfold InRange
   rw [BitVec.sub_self]
   exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A started worker's parker word is in its thread's block. -/
 theorem inRange_parker {d : DataMem} {wp : BitVec 64} {i : Nat} {q : BitVec 64}
     (h : InRange (parkerOf d wp i) 4 q) : InRange (threadOf d wp i) threadBytes q := by
@@ -338,13 +338,13 @@ theorem inRange_parker {d : DataMem} {wp : BitVec 64} {i : Nat} {q : BitVec 64}
   unfold threadParker threadBytes
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block of the pool in `σ` and `d`: it holds a byte of the pool's memory, or it is the record of one of the
 pool's threads (`RtState.thr`), started or not. -/
 def PoolBlock (σ : RtState) (p wp : BitVec 64) (T : Nat) (d : DataMem) (b : BitVec 64 × Nat) : Prop :=
   (∃ q, InRange b.1 b.2 q ∧ PoolMem p wp T d q) ∨ ∃ i, 0 < i ∧ i < T ∧ b = (σ.thr i, threadBytes)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The pool's blocks stay live** in memory that agrees on the workers' array, for a runtime with the same
 threads that keeps every live block of the pool (`PoolBlock`), with two threads or more. -/
 theorem PoolLive.of_agree {σ σ' : RtState} {p wp : BitVec 64} {T : Nat} {d d' : DataMem}
@@ -392,7 +392,7 @@ theorem poolSep_of_ready {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : 
   have hqt := inRange_parker hq
   exact ⟨fun hqp ↦ live_not_both hla hb hp hbp hqt hqp, fun hqw ↦ live_not_both hla hb hw hbw hqt hqw⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A live block none of the pool's** (`PoolLive`'s: the `Pool`, the workers' array, a started worker's thread
 block) holds no byte of the pool's memory: live blocks are apart (`LiveApart`), and a started worker's parker word
 is in its thread's block. -/
@@ -761,7 +761,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.keep {rt : Runtime} {σ
 
 /-! ## The frame off the live blocks -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A frame stays off the live blocks** when every block live at `σ'` and not at `σ` has a byte, does not wrap,
 and holds only bytes of `R`, of which the frame holds none. -/
 theorem _root_.ProverAsm.Runtime.StackOffLive.of_new {σ σ' : RtState} {a : BitVec 64} {n : Nat}

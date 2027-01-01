@@ -121,6 +121,10 @@ theorem _root_.Eventually.beside {P : MachineState → Prop} {s : MachineState} 
     · exact ih s (step1_lib hl h)
     · exact .step _ mid (step_of_off hl h) ih
 
+/-- **One step of the machine is a run beside the library**: at an entry of the library the machine's own step stands still, and the run has nothing to do. -/
+theorem _root_.Eventually.one {P : MachineState → Prop} {s : MachineState} (h : _root_.step1 Host.exe s P) : Eventually (step1 Host.exe) P s :=
+  Eventually.beside (.step _ P h fun _ h ↦ .done _ h)
+
 /-- A step's postcondition weakens. -/
 theorem stepOn_mono {exe : Executable} {P Q : MachineState → Prop} (h : ∀ t, P t → Q t) {s : MachineState} : Host.stepOn exe s P → Host.stepOn exe s Q :=
   Or.imp (fun h' ↦ ⟨h'.1, fun t ht ↦ h t (h'.2 t ht)⟩) fun h' ↦ ⟨h'.1, effects_mono h _ h'.2⟩

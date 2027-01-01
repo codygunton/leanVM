@@ -37,7 +37,7 @@ theorem allocPR (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuild
     (hO : OutOk S σs m0 Out) {l : Label}
     {Pre : RtState → MachineData → Prop} {al : MachineData → BitVec 64 → Prop} {E : MachineData → MachineData → Prop}
     (hspec : ∀ σ, Spec (Kraken.label! l) (Pre σ) (fun m m' => ((∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax)
-        (reg m .rdi).toNat (al m)) ∧
+        (reg m .rdi).toNat (al m) Host.refuses) ∧
       m'.df = false) ∧ E m m'))
     (hAr : A.rs = rsD ++ rA) (hAl : A.labels = labs1) (hAa : A.aliases.lookup inTaskS = some (4,
         0)) (hBr : B.rs = rsD ++ rB)
@@ -151,7 +151,7 @@ theorem allocP (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildL
     (hO : OutOk S σs m0 Out) {l : Label}
     {Pre : RtState → MachineData → Prop} {al : MachineData → BitVec 64 → Prop}
     (hspec : ∀ σ, Spec (Kraken.label! l) (Pre σ) (fun m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax)
-        (reg m .rdi).toNat (al m)) ∧
+        (reg m .rdi).toNat (al m) Host.refuses) ∧
       m'.df = false))
     (hAr : A.rs = rsD ++ rA) (hAl : A.labels = labs1) (hAa : A.aliases.lookup inTaskS = some (4,
         0)) (hBr : B.rs = rsD ++ rB)

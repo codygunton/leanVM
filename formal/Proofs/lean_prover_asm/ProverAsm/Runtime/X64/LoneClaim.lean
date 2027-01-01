@@ -53,7 +53,7 @@ def LoneW (D : Disp) (W : Claim → BitVec 64 → Prop) (c : Claim) (m0 : Machin
 
 /-- **What holds between the segments**, with the ghost state `γ` and the memory `d`: `K` the new blocks that the claim
 keeps. -/
-structure Lone [Kraken.Labels] (D : Disp) (W : Claim → BitVec 64 → Prop) (c : Claim) (m0 : MachineData)
+structure Lone [Host] (D : Disp) (W : Claim → BitVec 64 → Prop) (c : Claim) (m0 : MachineData)
     (K : List (BitVec 64 × Nat)) (γ : Ghost) (d : DataMem) : Prop where
   ghost : GhostOk D.rt D.T γ d
   since : Since D.T (loneGhost D) γ K D.mem d
@@ -62,7 +62,7 @@ structure Lone [Kraken.Labels] (D : Disp) (W : Claim → BitVec 64 → Prop) (c 
 
 /-- **The return of the claim `c`**, entered at `m0`: the callee-saved registers, the claim's fact `Q` with the blocks
 `bs` that it keeps, and the runtime's step for the caller's `T` workers. -/
-structure LoneEnd [Kraken.Labels] (D : Disp) (T : Nat) (W : Claim → BitVec 64 → Prop)
+structure LoneEnd [Host] (D : Disp) (T : Nat) (W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (c : Claim) (m0 : MachineData) (st : MachineState) :
     Prop where
   pc : st.pc = retOf m0
@@ -97,7 +97,7 @@ theorem LoneLib.quiet (L : LoneLib rt tb) {P : MachineState → Prop}
   | done s h => exact .done _ h
   | step s mid h _ ih =>
     rcases h with h | h
-    · exact .step _ _ (Kraken.Effects.AllAcc.step1 (step1Acc_iff.mpr (step1In_writes h))) fun s1 hm => ih s1 hm.1
+    · exact NativeRustcX64.Eventually.bind (Kraken.Effects.AllAcc.step1 (step1Acc_iff.mpr (step1In_writes h))) fun s1 hm => ih s1 hm.1
     · exact (memCall_step1 L.mem h).bindR fun s1 hm => ih s1 hm.1
 
 /-- **The call that ends a segment** is a run of the library's code. -/

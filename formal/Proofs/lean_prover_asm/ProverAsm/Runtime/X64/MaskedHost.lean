@@ -121,7 +121,8 @@ end
         unfold maskAt
         split
         · trivial
-        · exact H.library.off k d' hd' hz he }
+        · exact H.library.off k d' hd' hz he
+      fs := H.library.fs }
   addr_determines_offset j k h := by
     rw [mask_sizeBefore, mask_sizeBefore]
     rw [mask_addr, mask_addr] at h

@@ -310,7 +310,7 @@ theorem At2.walkT [Host] {k : Nat} {m0 : MachineData} {code : List Directive} {j
     {cuts : List Nat} {fsz : Nat} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st)
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st)
     (hin : A.toCut.In Rd Wr g) {lv : List Leaf}
     (hw : run code jt cuts A.i A.S = some lv) {dead live : Leaf → Bool}
     (hchk : lv.all (fun lf => retB A lf.stop && (dead lf || live lf)) = true)

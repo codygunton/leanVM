@@ -41,9 +41,9 @@ theorem st329_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → 
     (hA : At2 k m0 fsz Out H A P g st rel) {b : BitVec 64} {n : Nat}
     (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hrsp : Sy.reg .rsp = some (.ptr 0 8))
-    (hpc : st'.pc = Host.addrOf (k + stopAt)) :
+    (hpc : st'.pc = Host.addrOf (k + stopAt)) (href : Host.refuses) :
     Eventually (step1 Host.exe) PnStop st' :=
-  (ProverAsm.Runtime.X64.StopSite.stop_call_alloc hp wSt rfl hpc (ProverAsm.Runtime.X64.StopSite.leaf_site hA h0 hn hm hrsp)).mono fun _ h => .of_alloc h
+  (ProverAsm.Runtime.X64.StopSite.stop_call_alloc hp wSt rfl hpc (ProverAsm.Runtime.X64.StopSite.leaf_site hA h0 hn hm hrsp) href).mono fun _ h => .of_alloc h
 
 end
 

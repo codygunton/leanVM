@@ -236,7 +236,7 @@ def Rec.extra (R : Rec) : List (FlatSec Instr ConstExpr) :=
 /-- **The host of the record**: the pinned functions, the tables, the GOT and the further sections, when the layout
 passes `structuralOkExt`. -/
 def Rec.host (R : Rec) : Option Host :=
-  if h : R.layout.structuralOkExt R.spec R.extra = true then some (mkX64HostExt R.spec R.layout R.extra h)
+  if h : R.layout.structuralOkExt R.spec R.extra = true then some (mkX64HostExt R.spec R.layout R.extra h (.none _ _) True 0)
   else none
 
 end

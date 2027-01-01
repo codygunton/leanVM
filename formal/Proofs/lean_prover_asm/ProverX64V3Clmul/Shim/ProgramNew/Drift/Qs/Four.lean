@@ -27,7 +27,7 @@ set_option Elab.async false
 /-! ## The network's values -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem oBitT (c : SBool) : (shl5w (.un .trunc .W32 (bitS c))).eval E =
     BitVec.ofNat 64 (32 * if c.eval E = true then 1 else 0) := by

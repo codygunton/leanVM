@@ -51,7 +51,7 @@ def gFrame : Nat := 128
 flag clear, RSP `8` modulo `16`; at RDI the pointer to `c`, whose first word is `T`, `TABLES`' address, 48 bytes of
 data memory. The data word, `c`'s word and `T`'s 48 bytes are apart, off the stack, none of the runtime's and apart
 from its GOT slots; `clmul`'s constants at their labels, none of the runtime's, apart from `c`. -/
-def GClosurePre [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c T : BitVec 64) (m : MachineData) :
+def GClosurePre [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (c T : BitVec 64) (m : MachineData) :
     Prop :=
   RtPre rt (Sc + gFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     UsizeAt m.dmem (reg m .rdi) c.toNat ∧ UsizeAt m.dmem c T.toNat ∧ Mapped m.dmem T 48 ∧
@@ -69,7 +69,7 @@ def VecAt (d : DataMem) (a buf : BitVec 64) (cap : Nat) (xs : List K) : Prop :=
 only in its memory, the scratch stack, `c`'s word and `T`'s 48 bytes; two blocks handed out during the call, newly
 live, their `Vec`s at `T` and `T + 24`: the powers `g^i` and `(g^(2^16))^i`, `i < 2^16`; the hole left alone
 (`HoleKept`, which `Once::call`'s `OnceReturn` needs). -/
-def GClosurePost [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c T : BitVec 64) (m m' : MachineData) :
+def GClosurePost [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (c T : BitVec 64) (m m' : MachineData) :
     Prop :=
   m'.df = false ∧ ∃ σ' p1 cap1 p2 cap2,
     RtPost rt (Sc + gFrame) σ σ' (fun q ↦ InRange c 8 q ∨ InRange T 48 q) m m' ∧ NoGift σ σ' m ∧
@@ -209,7 +209,7 @@ theorem mulByG_asm (a : BitVec 64) :
       BitVec.xor_comm (a <<< 1), show (16#64 ^^^ 8#64 ^^^ 2#64 ||| 1#64) = 27#64 by decide]
 
 /-- `sE` is `mul_by_g` of the word it loads: the product by `g`. -/
-theorem sE_eval [Kraken.Labels] {env : Env} {y : K} (h : env.load 2 524280 8 = W y) : sE.eval env = W (y * g) := by
+theorem sE_eval [Host] {env : Env} {y : K} (h : env.load 2 524280 8 = W y) : sE.eval env = W (y * g) := by
   rw [← ProverAsm.Mle.mulByG_eq]
   show sE.eval env = (y.lane.toBitVec <<< 1) ^^^ (0x1B#64 * (y.lane.toBitVec >>> 63))
   simp only [sE, Sym.eval, h]
@@ -225,7 +225,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 → Prop} {m m' : MachineData}
+variable [Host] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 → Prop} {m m' : MachineData}
 
 /-- **Writes off the runtime**: memory changed only in `W`, none of the runtime's and apart from its GOT slots. -/
 theorem frame_writes (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem) (hgs : GotSlots σ m.dmem)
@@ -360,7 +360,7 @@ theorem inRange_of_num {a p : BitVec 64} {n : Nat} (hnw : a.toNat + n ≤ 2 ^ 64
     (h2 : p.toNat < a.toNat + n) : InRange a n p := (Sym.inRange_iff hnw).2 ⟨h1, h2⟩
 
 /-- A table apart from the stack is not on it. -/
-theorem not_scratchRet_of_apart [Kraken.Labels] {m : MachineData} {S : Nat} {a : BitVec 64} {len : Nat}
+theorem not_scratchRet_of_apart [Host] {m : MachineData} {S : Nat} {a : BitVec 64} {len : Nat}
     (hS : S ≤ (rspOf m).toNat) (htop : (rspOf m).toNat + 8 ≤ 2 ^ 64) (hnw : NoWrap a len)
     (h : Apart a len (ProverAsm.Statement.stackOf m S) (S + 8)) {i : Nat} (hi : i < len) :
     ¬ scratchRet m S (a + BitVec.ofNat 64 i) := fun hs ↦ by

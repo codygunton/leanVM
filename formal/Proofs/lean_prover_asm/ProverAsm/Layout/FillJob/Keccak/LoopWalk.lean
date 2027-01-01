@@ -283,7 +283,7 @@ variable [Host] {k : Nat} {tr : MachineState → (MachineState → Prop) → Pro
 memory written only there, the registers but RDX and RSI and the direction flag kept, back to the
 head while `c + 64 < B`. -/
 public theorem loop_iter (hp : Placed code k) {A Sv : BitVec 64} {B : Nat}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s)
     (hdst : ∀ j < B, Rd (A + BitVec.ofNat 64 j) ∧ Wr (A + BitVec.ofNat 64 j))
     (hsrc : ∀ j < B, Rd (Sv + BitVec.ofNat 64 j)) (c : Nat)
     (m : MachineData) (h : LOk m A Sv B c) :

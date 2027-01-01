@@ -33,7 +33,7 @@ theorem wBlocks_zero (d : DataMem) (p cap : Nat) : wBlocks d p 0 cap = vecBlock 
   simp [wBlocks, elemsBlocks]
 
 /-- An edge's ghost below `n`, its substitution's ghosts all from `n`. -/
-theorem gOf_below [Kraken.Labels] {σ : List (Nat × Sym)} {n : Nat}
+theorem gOf_below [Host] {σ : List (Nat × Sym)} {n : Nat}
     (hσ : σ.all (fun q ↦ decide (n ≤ q.1)) = true) {env : Env} {g : Nat → BitVec 64}
     (henv : env.vars = g) {j : Nat} (hj : j < n) : gOf σ env j = g j := by
   rw [gOf_none (lookup_none fun q hq ↦ ?_), henv]
@@ -97,7 +97,7 @@ end
 
 /-- **Phase G's facts from phase F's** with the witness's empty `Vec` (capacity ghost `69`, buffer
 `70`, length `71`) at ghosts `52` to `54`. -/
-theorem gcore_of_vwOp [Kraken.Labels] {c : SC} {g g' : Nat → BitVec 64} {d : MachineData}
+theorem gcore_of_vwOp [Host] {c : SC} {g g' : Nat → BitVec 64} {d : MachineData}
     {names : List String} {prog : List Op} {m : List (Nat × List RHint)} {lists : Nat}
     (hF : FCore c g d names prog m lists [] (vecBlock 48 (g 69).toNat (g 70).toNat))
     (h1 : ∀ j, 30 ≤ j → j < 36 → g' j = g j) (h52 : g' 52 = g 69) (h53 : g' 53 = g 70)

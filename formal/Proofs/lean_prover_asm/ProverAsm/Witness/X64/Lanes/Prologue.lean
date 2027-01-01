@@ -27,7 +27,7 @@ open ProverAsm.Runtime.LibcWitness (wordAt_of_byteOf)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `.LCPI214_5`'s address. -/
 def lbl5 : BitVec 64 := (Kraken.label! ".LCPI214_5").toBitVec
@@ -63,7 +63,7 @@ theorem sub_add_ofNat {x : BitVec 64} {a b : Nat} (hb : b ≤ a) (ha : a < 2 ^ 6
   omega
 
 /-- YMM9's lanes as a leaf with the mask says them. -/
-theorem ymm9_of_vregs [Kraken.Labels] {env : Env} {x : BitVec 512}
+theorem ymm9_of_vregs [Host] {env : Env} {x : BitVec 512}
     (hv : ∀ j, 64 * j < 512 → lane64 x j = (vlaneAt mask8Lanes j).eval env) :
     ∀ j, 64 * j < 512 → lane64 x j = if j < 4 then BitVec.ofNat 64 mask8 else 0 := by
   intro j hj
@@ -73,7 +73,7 @@ theorem ymm9_of_vregs [Kraken.Labels] {env : Env} {x : BitVec 512}
 
 namespace Call.Ok
 
-variable {c : Call} [Kraken.Labels] (h : c.Ok)
+variable {c : Call} [Host] (h : c.Ok)
 include h
 
 theorem toNat_push : (c.rsp0 - 48#64).toNat = c.rsp0.toNat - 48 := by

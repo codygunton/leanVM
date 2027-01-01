@@ -29,7 +29,7 @@ set_option Elab.async false
 variable {Tb : Prop}
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 σ σ' : RtState} {m0 d1 d2 : MachineData}
+variable [Host] {rt : Runtime} {σ0 σ σ' : RtState} {m0 d1 d2 : MachineData}
   {nb : List HeapBlock}
 
 /-- **`RtIn` after a call** from `d1` (the runtime at `σ`) to `d2` (at `σ'`): the runtime's state
@@ -63,7 +63,7 @@ theorem rtIn_after (hk : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdf : d2.df =
     · exact hnf b hs hb0
     · exact fun i hi => hprov _ ((hnew b hb hs).2 i hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The stacked words across a call** whose memory changes only in the runtime's memory at the
 call, the scratch stack, `TABLES` and what was not data memory, the stacked buffer a live block
 none of whose bytes is any of them. -/

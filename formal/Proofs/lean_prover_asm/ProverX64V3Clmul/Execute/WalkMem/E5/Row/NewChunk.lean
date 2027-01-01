@@ -368,7 +368,7 @@ theorem hdrFinishK {iE : Nat} (hE : RowEnd iE) (hpl : Placed ExecuteMem.code k) 
     {m1 m2 M5 x : MachineData} (hsl1 : SpillLeaf c s m m1) (hce1 : CallEntry c m1)
     (hrdi1 : reg m1 .rdi = BitVec.ofNat 64 (rowBytes.getD 5 0 * chunkRows)) {σ1 : RtState}
     (hal : Allocated c.rt c.S s.σ σ1 m1 m2 (reg m2 .rax) (rowBytes.getD 5 0 * chunkRows)
-      (MallocAligned (rowBytes.getD 5 0 * chunkRows)))
+      (MallocAligned (rowBytes.getD 5 0 * chunkRows)) Host.refuses)
     (hrax : reg m2 .rax ≠ 0) (hrsp2 : rspOf m2 = c.R) (hdf2 : m2.df = false)
     (hM5 : M5 = m2 ∨ ∃ m3 : MachineData, SpillLeaf c s m2 m3 ∧ CallEntry c m3 ∧
       reg m3 .rdi = tableAddr c 5 ∧

@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Shim.Drop.Hints (hF E LW fb fi fiAt ctz32_lo ctzShl lowest
 
 /-- **At the `t`th full bucket**: the scan's state, the mask not zero, the bucket's `Vec`'s buffer
 at frame `16`, the bucket's end at `32`, the full buckets left at `40`. -/
-structure Bk [Kraken.Labels] (m0 : MachineData) (a : BitVec 64) (t g B : Nat) (st : MachineState) :
+structure Bk [Host] (m0 : MachineData) (a : BitVec 64) (t g B : Nat) (st : MachineState) :
     Prop where
   scan : Scan m0 a t g B st
   hB : B ≠ 0
@@ -37,7 +37,7 @@ structure Bk [Kraken.Labels] (m0 : MachineData) (a : BitVec 64) (t g B : Nat) (s
 
 /-- **At the `j`th `RHint` of the `t`th full bucket**: `Bk`, R14 sixteen bytes into it, R12 the
 `RHint`s left. -/
-structure El [Kraken.Labels] (m0 : MachineData) (a : BitVec 64) (t g B j : Nat) (st : MachineState) :
+structure El [Host] (m0 : MachineData) (a : BitVec 64) (t g B j : Nat) (st : MachineState) :
     Prop extends Bk m0 a t g B st where
   hj : j < vlen m0 a t
   r14 : st.data.regs.get64 .r14 = elem m0 a t j + BitVec.ofNat 64 16
@@ -48,7 +48,7 @@ end
 public section
 
 /-- The frame words `Bk` reads. -/
-theorem Bk.keep [Kraken.Labels] {m0 : MachineData} {a : BitVec 64} {t g B : Nat} {st st' : MachineState}
+theorem Bk.keep [Host] {m0 : MachineData} {a : BitVec 64} {t g B : Nat} {st st' : MachineState}
     (K : Bk m0 a t g B st)
     (hr : ∀ r ∈ [Reg64.r15, .r13, .rbp, .rbx], st'.data.regs.get64 r = st.data.regs.get64 r)
     (hw : ∀ off ∈ [8, 16, 24, 32, 40], wordOf st'.data.dmem (fb m0 + BitVec.ofNat 64 off) 8 =

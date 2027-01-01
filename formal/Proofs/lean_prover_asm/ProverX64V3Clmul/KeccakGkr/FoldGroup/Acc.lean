@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
 /-- `tr` takes every step that reads only `Rd` and writes only `Wr`. -/
 abbrev Lift [Host] (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) : Prop :=
-  ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P
+  ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s
 
 /-- **`memset`'s contract under `tr`**, with `S` bytes of stack: called with its stack within `Rd` and `Wr` and its
 destination within `Wr`. -/

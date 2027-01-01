@@ -28,7 +28,7 @@ set_option Elab.async false
 variable {rel : Option (BitVec 64 → Prop)}
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **At the climb knowing the parent**: the context in the memory at hand, the left node `nL` at
 the parent `P`'s edge `pi`, `P` of `n` entries; the split at height `h`, the root's `H`. -/

@@ -94,10 +94,10 @@ theorem layoutAddr_mem {l : Label} {a : Nat} (h : layoutAddr spec lay X l = some
 
 /-- **A label at a stop entry's address is that entry.** -/
 theorem stop_unique (hX : lay.structuralOkExt spec X = true) (h : stopsApart spec lay X = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ s ∈ stopEntries, (layoutAddr spec lay X s).isSome → ∀ l, (layoutAddr spec lay X l).isSome →
       Kraken.label! l = Kraken.label! s → l = s := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   intro s hs hb l ha e
   obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp hb
   obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp ha
@@ -114,9 +114,9 @@ theorem stop_unique (hX : lay.structuralOkExt spec X = true) (h : stopsApart spe
 /-- **Another label is at no stop entry's address**: the premise of `other_entry`. -/
 theorem stop_ne (hX : lay.structuralOkExt spec X = true) (h : stopsApart spec lay X = true) {s l : Label}
     (hs : s ∈ stopEntries) (hi : s ∉ importedStops) (hl : (layoutAddr spec lay X l).isSome) (hne : l ≠ s) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     Kraken.label! l ≠ Kraken.label! s := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   exact fun e ↦ hne (stop_unique hX h s hs (stop_some h hs hi) l hl e)
 where
   stop_some (h : stopsApart spec lay X = true) {s : Label} (hs : s ∈ stopEntries) (hi : s ∉ importedStops) :
@@ -128,9 +128,9 @@ where
 
 /-- `resume_unwind` is at none of the allocation failures' addresses: the premise of `allocAbort_not_resume`. -/
 theorem resume_apart (hX : lay.structuralOkExt spec X = true) (h : stopsApart spec lay X = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ l ∈ allocFailureEntries, Kraken.label! resumeUnwindLabel ≠ Kraken.label! l := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   have key : ∀ l ∈ allocFailureEntries, l ∈ stopEntries ∧ l ∉ importedStops ∧ resumeUnwindLabel ≠ l := by decide +kernel
   exact fun l hl ↦ stop_ne hX h (key l hl).1 (key l hl).2.1
     (stop_ne.stop_some h (by decide +kernel) (by decide +kernel)) (key l hl).2.2
@@ -138,9 +138,9 @@ theorem resume_apart (hX : lay.structuralOkExt spec X = true) (h : stopsApart sp
 /-- `raw_vec::handle_error` is at none of the aborting entries' addresses: the premise of `joinStop_least`. `ha`: the C library's `abort` has an
 address in the layout. -/
 theorem handleError_apart (hX : lay.structuralOkExt spec X = true) (h : stopsApart spec lay X = true) (ha : (layoutAddr spec lay X "abort").isSome) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ l ∈ abortEntries, Kraken.label! rawVecHandleErrorLabel ≠ Kraken.label! l := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   have key : ∀ l ∈ abortEntries, l ∈ stopEntries ∧ (l ∉ importedStops ∨ l = "abort") ∧ l ≠ rawVecHandleErrorLabel := by decide +kernel
   intro l hl
   have hs : (layoutAddr spec lay X l).isSome := (key l hl).2.1.elim (stop_ne.stop_some h (key l hl).1) fun e ↦ e ▸ ha

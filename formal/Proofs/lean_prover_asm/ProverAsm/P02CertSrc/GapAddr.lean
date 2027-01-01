@@ -43,7 +43,7 @@ theorem gap_addr {spec : X64ElfSpec} {lay : X64ElfLayout} {X B Y : List (FlatSec
     (hX : lay.structuralOkExt spec X = true) (hr : lay.rawSectionsExt spec X = B ++ Y) (hA : passOk A 0 (codeTab B) = true)
     (hnew : ∀ e ∈ codeTab Y, A.get e.1 = none) (hn : ((codeTab Y).map (·.1)).Nodup) {l : _root_.Label} {a : Nat}
     (h : (labelKey l, a) ∈ codeTab Y) (ha : a < 2 ^ 64) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (ProverAsm.Runtime.addrOf l).toNat = a := by
   refine labelAt_addr hX (codeTab_at ?_) ha
   have hE : codeTab (B ++ Y) = codeTab B ++ codeTab Y := List.flatMap_append

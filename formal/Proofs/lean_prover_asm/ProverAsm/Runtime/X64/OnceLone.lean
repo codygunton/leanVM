@@ -321,7 +321,7 @@ theorem CellCall.lone (hp : NativeRustcX64.Placed OnceCall.code k) (h0 : OnceLon
   cases hcall with
   | load at_ step =>
     have hst := step fun q hq ↦ (h.out (h0.out (.inr (.inr (.inl hq))))).1
-    refine .step _ _ (Kraken.Effects.AllAcc.step1 (step1Acc_iff.mpr (step1In_writes hst))) fun s1 h1 ↦ .done _ ?_
+    refine NativeRustcX64.Eventually.bind (Kraken.Effects.AllAcc.step1 (step1Acc_iff.mpr (step1In_writes hst))) fun s1 h1 ↦ .done _ ?_
     obtain ⟨hd, h2, h3⟩ := h1.1
     have h' : OnceHere O rt S σ0 W m0 σ bs pub s1.data := ⟨h.body.congr hd, h.live⟩
     rcases hc with hc | ⟨hs, hc⟩

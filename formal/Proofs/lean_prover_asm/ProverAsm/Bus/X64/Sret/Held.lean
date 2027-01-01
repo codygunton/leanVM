@@ -323,7 +323,7 @@ theorem Held.call {m1 : MachineData} (H : Held rt S rsz σ0 m0 bl σ m1) (C : Ct
 
 /-- **`malloc`'s run as an `Eff`**: its block is null or new. -/
 theorem eff_malloc {m1 : MachineData} {sz : Nat}
-    (h : Allocated rt Sc σ σ2 m1 d2 (reg d2 .rax) sz (MallocAligned sz)) (hdf : d2.df = false) :
+    (h : Allocated rt Sc σ σ2 m1 d2 (reg d2 .rax) sz (MallocAligned sz) Host.refuses) (hdf : d2.df = false) :
     Eff rt Sc σ σ2 (if reg d2 .rax = 0 then [] else [(reg d2 .rax, sz)]) m1 d2 := by
   obtain ⟨hpost, hres, hhole⟩ := h
   refine ⟨Frame.of_post hpost, hpost.1.1, hdf, hhole, ?_, fun b hb a ha ↦ ?_⟩

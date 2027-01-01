@@ -257,7 +257,7 @@ theorem layoutAddr_at {X : List (FlatSec Instr ConstExpr)} {l : Label} {a : Nat}
 
 /-- **An address in the prover's part is the host's**, whatever `lib` is. -/
 theorem own_host (hX : lay.structuralOkExt spec (P ++ lib) = true) :
-    letI : Host := mkX64HostExt spec lay (P ++ lib) hX
+    letI : Host := mkX64HostExt spec lay (P ++ lib) hX Lb Rf tp
     ∀ l a, layoutAddr spec lay P l = some a → (addrOf l).toNat = a := by
   intro l a h
   obtain ⟨⟨s, hs, hj⟩, hlt⟩ := layoutAddr_at h
@@ -335,7 +335,7 @@ theorem nameBinding_of_at {f : File} {l : Label} {a : Nat} (h : bindsAt f l a = 
 `lib`, and the host has it at the offset of the one symbol of its name. -/
 theorem tls_of_check (hX : lay.structuralOkExt spec (P ++ lib) = true) {f : File}
     (h : tlsOk f (layoutAddr spec lay P) (secLabels (lay.rawSectionsExt spec P)) (secLabels lib) = true) :
-    letI : Host := mkX64HostExt spec lay (P ++ lib) hX
+    letI : Host := mkX64HostExt spec lay (P ++ lib) hX Lb Rf tp
     ∀ l ∈ secLabels (lay.rawSectionsExt spec (P ++ lib)), isTls l = true →
       l ∉ secLabels lib ∧ (secLabels (lay.rawSectionsExt spec P)).count l = 1 ∧
         ∃ a, TlsBinding f l a ∧ (addrOf l).toNat = a := by
@@ -374,7 +374,7 @@ theorem tls_of_check (hX : lay.structuralOkExt spec (P ++ lib) = true) {f : File
 - a label of `lib` is not in the prover's part, and `.symtab` does not define it. -/
 theorem names_of_check (hX : lay.structuralOkExt spec (P ++ lib) = true) {f : File}
     (h : namesOk f (layoutAddr spec lay P) (lay.rawSectionsExt spec P) lib = true) :
-    letI : Host := mkX64HostExt spec lay (P ++ lib) hX
+    letI : Host := mkX64HostExt spec lay (P ++ lib) hX Lb Rf tp
     (∀ l ∈ secLabels (lay.rawSectionsExt spec P), ∃ a, NameBinding f l a ∧ (addrOf l).toNat = a) ∧
     (∀ c ∈ proveImageAll.locals, ∃ s, f.symtab.filter (fun t ↦ t.name ++ "@DTPOFF" == c.1) = [s] ∧ c.2 ≤ s.size) ∧
     (∀ l ∈ secLabels (lay.rawSectionsExt spec (P ++ lib)), isTls l = true →

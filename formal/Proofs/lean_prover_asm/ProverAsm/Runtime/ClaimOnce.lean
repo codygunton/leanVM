@@ -28,7 +28,7 @@ open NativeRustcX64 NativeRustcX64.Sym
 
 /-- **The claim is at the entry of `Once::call`** at `st`, for the cell `O`, with the closure `f` and `S'` bytes of its stack for the closure: the claim's part of
 `OncePre`. -/
-structure OnceEntry [Kraken.Labels] (O : OnceCell) (rt : Runtime) (S S' : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs : List (BitVec 64 × Nat))
+structure OnceEntry [Host] (O : OnceCell) (rt : Runtime) (S S' : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs : List (BitVec 64 × Nat))
     (f : Int64) (st : MachineState) : Prop where
   pc : st.pc = Kraken.label! onceCallLabel
   budget : rt.budget ≤ S'
@@ -43,7 +43,7 @@ structure OnceEntry [Kraken.Labels] (O : OnceCell) (rt : Runtime) (S S' : Nat) (
 
 /-- **The closure's entry**, in the call `o` that has just begun, in a state `st` whose own bytes are as `o.m1` has them (other claims may have run): the claim's
 part of `OnceCallback`. -/
-structure OnceBegun [Kraken.Labels] (O : OnceCell) (S S' : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs : List (BitVec 64 × Nat))
+structure OnceBegun [Host] (O : OnceCell) (S S' : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs : List (BitVec 64 × Nat))
     (f : Int64) (o : OnceRun) (st st' : MachineState) : Prop where
   size : o.S = S'
   entry : o.m = st.data
@@ -59,7 +59,7 @@ structure OnceBegun [Kraken.Labels] (O : OnceCell) (S S' : Nat) (R W : BitVec 64
   stack : StackOk o.m1 S'
 
 /-- **The initializer's return**, in the open call `o`, with the value built and its blocks `hs` in the claim's hands: the claim's part of `OnceEndIn`. -/
-structure OnceRet [Kraken.Labels] (O : OnceCell) (rt : Runtime) (S : Nat) (m : MachineData) (bs hs : List (BitVec 64 × Nat)) (o : OnceRun)
+structure OnceRet [Host] (O : OnceCell) (rt : Runtime) (S : Nat) (m : MachineData) (bs hs : List (BitVec 64 × Nat)) (o : OnceRun)
     (st : MachineState) : Prop where
   budget : rt.budget ≤ o.S
   pc : st.pc = retOf o.m1
@@ -73,7 +73,7 @@ structure OnceRet [Kraken.Labels] (O : OnceCell) (rt : Runtime) (S : Nat) (m : M
   mine : ∀ b ∈ hs, b ∈ bs
 
 /-- **`Once::call` has published and returned** to `st'`, from the initializer's return at `st`. -/
-structure OncePub [Kraken.Labels] (O : OnceCell) (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs hs : List (BitVec 64 × Nat)) (o : OnceRun)
+structure OncePub [Host] (O : OnceCell) (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs hs : List (BitVec 64 × Nat)) (o : OnceRun)
     (st st' : MachineState) : Prop where
   pc : st'.pc = retOf o.m
   rsp : rspOf st'.data = rspOf o.m + 8#64
@@ -85,7 +85,7 @@ structure OncePub [Kraken.Labels] (O : OnceCell) (S : Nat) (R W : BitVec 64 → 
 
 /-- **The published blocks `hs` are apart from what is the claim's own**, its blocks `bs` among it: data memory in `d`, off the hole
 and the runtime's GOT slots, and none of the job's bytes `O.Z`. The cell's bytes are data memory too. -/
-structure SeenOk [Kraken.Labels] (O : OnceCell) (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs hs : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
+structure SeenOk [Host] (O : OnceCell) (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs hs : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
   off : ∀ q, InWords hs q → ¬ AllocRd S R W m bs q
   hole : ∀ q, InWords hs q → ¬ InHole q
   mapped : ∀ q, InWords hs q → (d.get? q).isSome
@@ -137,7 +137,7 @@ def OnceGo [Host] (O : OnceCell) (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W 
         OnceGo O rt S tb R W m stop End k bs' md' st') st
 
 /-- **The return of claim `c`**, entered at `m`, which keeps the blocks `bs`: its fact `Q`. -/
-def OnceEnd [Kraken.Labels] (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (c : Claim) (m : MachineData) (bs : List (BitVec 64 × Nat))
+def OnceEnd [Host] (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (c : Claim) (m : MachineData) (bs : List (BitVec 64 × Nat))
     (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ (∀ g, calleeSaved g = true → st.data.regs.get64 g = m.regs.get64 g) ∧
     st.data.df = false ∧ Q c bs st.data.dmem
@@ -153,7 +153,7 @@ def ClaimRunOnce [Host] (O : OnceCell) (rt : Runtime) (S T : Nat) (tbs : Nat →
 
 /-- What such a job shows of its bytes and of the cell (`OnceShape`'s fields that do not follow from the pool's facts), `e` the memory at the dispatch's start: the
 claims' bytes are apart, `Q c` reads the claim's bytes and the blocks that it keeps, and the cell is among the job's bytes `J`, off the claims' own. -/
-structure OnceUse [Kraken.Labels] (T n : Nat) (J : BitVec 64 → Prop) (O : OnceCell) (R W : Claim → BitVec 64 → Prop)
+structure OnceUse [Host] (T n : Nat) (J : BitVec 64 → Prop) (O : OnceCell) (R W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (e : DataMem) : Prop where
   apart : ∀ c c', ClaimOf T n c → ClaimOf T n c' → RangesApart c c' → ∀ q, W c q → ¬ W c' q ∧ ¬ R c' q
   frame : ∀ c bs d d', ClaimOf T n c → Q c bs d → (∀ q, R c q ∨ W c q ∨ InWords bs q → d'.get? q = d.get? q) → Q c bs d'

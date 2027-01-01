@@ -48,7 +48,7 @@ handed out. -/
 def PPm (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (v : List E) (ptr : BitVec 64) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ g 20 = ptr ∧ (g 22).toNat = nOf v ∧ 0 < nOf v ∧
-    ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 25 = 0 ∧ σ1.live = σ0.live) ∨
+    ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 25 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨
       (g 25 ≠ 0 ∧ σ1.live = (g 25, 24 * nOf v) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 25) (24 * nOf v) ∧
         (g 25).toNat % 8 = 0))
 

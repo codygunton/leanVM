@@ -360,7 +360,7 @@ theorem ho_call (o : HoAt D x k P Bad) (r : HoSinkRep D P) (hcl : ClaimOf D.T D.
   have hwf : ((hoCtx D x c m0).headEnv k d.data).WFRo := (hoCtx D x c m0).headEnv_wfRo (by decide : 0 < 40) hfm hF hrm
     o.nw fun j hj h ↦ (o.rs _ (inRegions_of_tail h)).1 (hloc _ (hp.frame hS hj))
   have hlift : ∀ s P, step1Acc (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S) Host.exe s P →
-      RunStepIn Host.exe D.rt.loose (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S) s P :=
+      Eventually (RunStepIn Host.exe D.rt.loose (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S)) P s :=
     fun _ _ h ↦ .inl (step1Acc_iff.mp h)
   refine (to_sink (x := hoCtx D x c m0) (t := i) hlift hoCode o.code (o.own hp) o.num hF hfm hw hwf ht hrg.lo hsp hrg.re
     hpc).monoR fun d' h' ↦ ?_
@@ -494,7 +494,7 @@ theorem ho_walk (o : HoAt D x k P Bad) (r : HoSinkRep D P) (hcl : ClaimOf D.T D.
   have hfm : Mapped st.data.dmem (hoF m0) 40 := fun j hj ↦ g.loc _ (hloc _ (hp.frame hS hj))
   have hw : x.Words st.data.dmem := o.words.of_agree g.words
   have hlift : ∀ s P, step1Acc (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S) Host.exe s P →
-      RunStepIn Host.exe D.rt.loose (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S) s P :=
+      Eventually (RunStepIn Host.exe D.rt.loose (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S)) P s :=
     fun _ _ h ↦ .inl (step1Acc_iff.mp h)
   rcases hO with ⟨rfl, hpc, hregs⟩ | ⟨hgt, hpc, hsp, hrg, hpush⟩
   · -- the closure's entry

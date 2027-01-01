@@ -68,9 +68,9 @@ variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr Const
 /-- **A label is at its address in the layout**, at any place of a section. -/
 theorem labelAt_addr (hX : lay.structuralOkExt spec X = true) {l : Label} {a : Nat} (h : LabelAt spec lay X l a)
     (ha : a < 2 ^ 64) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (addrOf l).toNat = a := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨s, hs, j, hj, rfl⟩ := h
   obtain ⟨k, hP, hk⟩ := X64ElfLayout.structuralOkExt_addrOf hX hs
   have hlt := (List.getElem?_eq_some_iff.mp hj).1
@@ -93,7 +93,7 @@ theorem cover_of_span {r : Rg} (h : Span spec lay X r.1 (r.2.1 + r.2.2))
   exact cover_of_section hs (hT s rest hp) (j := 0) (by rw [hp]; rfl) (by omega)
 
 theorem cover_fits (hX : lay.structuralOkExt spec X = true) {r : Rg} (h : Cover spec lay X T r) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     r.Fits := by
   obtain ⟨a, ha, ⟨s, hs, -, -, h2⟩, -⟩ := h
   have := section_lt hX hs
@@ -105,7 +105,7 @@ theorem cover_fits (hX : lay.structuralOkExt spec X = true) {r : Rg} (h : Cover 
 theorem cover_off (hX : lay.structuralOkExt spec X = true) {r r' : Rg} (h : Cover spec lay X T r)
     (h' : Span spec lay X r'.1 (r'.2.1 + r'.2.2)) (hT : ∀ s, T s → ∀ rest, s.prog ≠ .label r'.1 :: rest)
     (h0 : 0 < r'.2.2) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     r.Off r' := by
   obtain ⟨a, ha, ⟨s, hs, hTs, h1, h2⟩, hx⟩ := h
   obtain ⟨u, hu, ⟨rest, hp⟩, hn⟩ := h'
@@ -143,9 +143,9 @@ private theorem mem_group_word {g : List (Label × List UInt8) × List (Label ×
 private theorem at_apart_of_num (hX : lay.structuralOkExt spec X = true) {A : Label → Nat} {r r' : Rg}
     (hr : LabelAt spec lay X r.1 (A r.1)) (hr' : LabelAt spec lay X r'.1 (A r'.1)) (h : A r.1 + r.2.1 + r.2.2 < 2 ^ 64)
     (h' : A r'.1 + r'.2.1 + r'.2.2 < 2 ^ 64) (hn : NumOff A r r') :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     Apart r.at.1 r.at.2 r'.at.1 r'.at.2 := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   have e := labelAt_addr hX hr (by omega)
   have e' := labelAt_addr hX hr' (by omega)
   refine Rg.at_apart (r := r) (r' := r') ?_ ?_ ?_
@@ -163,7 +163,7 @@ private theorem at_apart_of_num (hX : lay.structuralOkExt spec X = true) {A : La
 theorem cover_cover_off (hX : lay.structuralOkExt spec X = true) {U : FlatSec Instr ConstExpr → Prop} {r r' : Rg}
     (h : Cover spec lay X T r) (h' : Cover spec lay X U r') (hTU : ∀ s, T s → ¬ U s) (h0 : 0 < r.2.2)
     (h0' : 0 < r'.2.2) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     r.Off r' := by
   obtain ⟨a, ha, ⟨s, hs, -, -, h2⟩, hx⟩ := h
   obtain ⟨b, hb, ⟨u, hu, -, -, g2⟩, hy⟩ := h'
@@ -191,9 +191,9 @@ theorem cover_cover_off (hX : lay.structuralOkExt spec X = true) {U : FlatSec In
 theorem groupApart_of_num (hX : lay.structuralOkExt spec X = true)
     {g : List (Label × List UInt8) × List (Label × Nat)} {A : Label → Nat}
     (hA : ∀ r ∈ groupRg g, LabelAt spec lay X r.1 (A r.1)) (h : GroupNum A g) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     GroupApart g := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨h0, h1, h2, h3⟩ := h
   have ap : ∀ r ∈ groupRg g, ∀ r' ∈ groupRg g, NumOff A r r' → Apart r.at.1 r.at.2 r'.at.1 r'.at.2 :=
     fun r hr r' hr' h ↦ at_apart_of_num hX (hA r hr) (hA r' hr') (h0 r hr) (h0 r' hr') h
@@ -220,9 +220,9 @@ theorem linkOk_of_cover (hX : lay.structuralOkExt spec X = true) {U : FlatSec In
     (h0 : ∀ s ∈ I.statics, 0 < s.2)
     (ha : ∀ a ∈ I.aligns, ∃ v, LabelAt spec lay X a.1 v ∧ v < 2 ^ 64 ∧ v % a.2 = 0)
     (hg : ∀ g ∈ I.groups, ∃ A : Label → Nat, (∀ r ∈ groupRg g, LabelAt spec lay X r.1 (A r.1)) ∧ GroupNum A g) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     LinkOk I := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   have mg : ∀ {r}, r ∈ gotRg (I.got ++ I.weak) → r ∈ ownRg I := fun h ↦
     List.mem_append_left _ (List.mem_append_left _ h)
   have ms : ∀ {r}, r ∈ stRg I → r ∈ ownRg I := fun h ↦ List.mem_append_left _ (List.mem_append_right _ h)

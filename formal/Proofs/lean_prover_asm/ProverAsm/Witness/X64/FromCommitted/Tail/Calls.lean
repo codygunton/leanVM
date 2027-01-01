@@ -158,7 +158,7 @@ theorem Ok.mallocEff (hx : Ok x) (hA : At2 k x.m0 224 x.Out Hn A P g st (rtRel x
     ∃ σ, RtPre x.rt x.S' σ st1.data ∧ (∀ {b : BitVec 64 × Nat}, b ∈ bs → ∀ p, InRange b.1 b.2 p →
         ¬ Rc x σ (fun _ ↦ False) st1.data p) ∧
       ∀ st2 : MachineState, (∃ σ', Allocated x.rt x.S' σ σ' st1.data st2.data (reg st2.data .rax)
-          (reg st1.data .rdi).toNat (MallocAligned (reg st1.data .rdi).toNat)) →
+          (reg st1.data .rdi).toNat (MallocAligned (reg st1.data .rdi).toNat) Host.refuses) →
         (∀ {B : Cut2} {g' : Nat → BitVec 64} {p : Nat}, CallEff (A.envAt k g st.data) x.Out x.m0 B g' p []
           (Rc x σ (fun _ ↦ False) st1.data) st1.data st2.data (rtRel x.own)) ∧
         SameOutside st1.data.dmem st2.data.dmem (Rc x σ (fun _ ↦ False) st1.data) ∧

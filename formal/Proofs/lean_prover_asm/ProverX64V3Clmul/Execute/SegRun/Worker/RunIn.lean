@@ -147,13 +147,13 @@ theorem frame (hρ : On ρ c) (he : c.Entry) {q : BitVec 64} (h : InRange c.fr.b
 theorem onStk (hρ : On ρ c) (he : c.Entry) {d : MachineData} (hd : rspOf d = c.fr.base) : ρ.OnStk c.S d := fun q hq ↦ hρ.stk q (he.ok.scratch_sub hd hq)
 
 theorem malloc (hρ : On ρ c) (σ : RtState) : ρ.Fn c.S (Kraken.label! "malloc") (fun m ↦ RtPre c.rt c.S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m)
-    (fun m m' ↦ (∃ σ', Allocated c.rt c.S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) := by
+    (fun m m' ↦ (∃ σ', Allocated c.rt c.S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false) := by
   have hb := hρ.budget
   rw [hρ.rt] at hb ⊢
   exact hρ.ok.malloc _ hb σ
 
 theorem calloc (hρ : On ρ c) (σ : RtState) : ρ.Fn c.S (Kraken.label! "calloc")
-    (fun m ↦ RtPre c.rt c.S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m) (fun m m' ↦ CallocPost c.rt c.S σ m m' ∧ m'.df = false) := by
+    (fun m ↦ RtPre c.rt c.S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m) (fun m m' ↦ CallocPost c.rt c.S σ m m' Host.refuses ∧ m'.df = false) := by
   have hb := hρ.budget
   rw [hρ.rt] at hb ⊢
   exact hρ.ok.calloc _ hb σ

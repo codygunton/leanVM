@@ -185,7 +185,7 @@ theorem HideOk.handed {σ σ' : RtState} {m m' : MachineData} {G : BitVec 64 →
   ⟨h.1, h.2.1, fun i hi ↦ ⟨(h.2.2 i hi).1.imp_left And.left, fun h' ↦ h'.elim (h.2.2 i hi).2.1 (hoff _ hb _ (in_at hi)), (h.2.2 i hi).2.2⟩⟩
 
 theorem HideOk.allocated (H : HideOk rt F d0) {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64} {n : Nat} {al : BitVec 64 → Prop}
-    (hpre : RtPre (hideRt rt F d0) S σ m) (h : Allocated rt S (σ.up F) σ' m m' p n al) : ∃ σ'', Allocated (hideRt rt F d0) S σ σ'' m m' p n al := by
+    (hpre : RtPre (hideRt rt F d0) S σ m) (h : Allocated rt S (σ.up F) σ' m m' p n al Host.refuses) : ∃ σ'', Allocated (hideRt rt F d0) S σ σ'' m m' p n al Host.refuses := by
   obtain ⟨h1, h2, h3⟩ := h
   rcases h2 with ⟨h0, hl⟩ | ⟨h0, hh, hal, hl⟩
   · exact ⟨σ'.down F σ.live, (H.post hpre h1 (.inl hl) fun _ h ↦ h.elim).1, .inl ⟨h0, rfl⟩, h3⟩

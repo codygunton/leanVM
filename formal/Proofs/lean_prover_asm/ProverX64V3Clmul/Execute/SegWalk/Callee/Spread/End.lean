@@ -150,7 +150,7 @@ theorem malloc_step (hE : c.E.Ok) (hS : c.E.rt.budget ≤ c.S) {σ : RtState} {s
     (hpc : st.pc = Kraken.label! "malloc") (hpre : RtPre c.rt c.S σ st.data) (h0 : 0 < (reg st.data .rdi).toNat) (hdf : CallRule st.data)
     (hstk : c.E.OnStk c.S st.data)
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → st'.data.df = false →
-      Allocated c.rt c.S σ σ' st.data st'.data (reg st'.data .rax) (reg st.data .rdi).toNat (MallocAligned (reg st.data .rdi).toNat) →
+      Allocated c.rt c.S σ σ' st.data st'.data (reg st'.data .rax) (reg st.data .rdi).toNat (MallocAligned (reg st.data .rdi).toNat) Host.refuses →
       Eventually c.E.tr R st') : Eventually c.E.tr R st := by
   obtain ⟨m, pc⟩ := st
   subst hpc

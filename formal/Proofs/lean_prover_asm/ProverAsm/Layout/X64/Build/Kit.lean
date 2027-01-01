@@ -104,7 +104,7 @@ theorem instrs_mapped {d : DataMem} {x : BitVec 64} {prog : Array ProverAsm.Mode
   rwa [off, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.div_add_mod] at this
 
 /-- The tables and the constants the fragment and its callees read, among `BuildPre`'s regions. -/
-def buildRod [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def buildRod [Host] : List (BitVec 64 × Nat) :=
   ProverAsm.Statement.tableRegions (ProverAsm.Statement.Build.X64.buildTables ++
     ProverAsm.Statement.Build.X64.blockLanesTables ++ ProverAsm.Statement.Build.X64.runRodata ++
     ProverAsm.Statement.Keccak.linearTables ++ ProverAsm.Statement.Build.X64.tableFillTables ++
@@ -112,14 +112,14 @@ def buildRod [Kraken.Labels] : List (BitVec 64 × Nat) :=
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)]
 
 /-- The read-only constants of `buildRod` but the round constants: the tables and `g_powers`' constant. -/
-def buildTabs [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def buildTabs [Host] : List (BitVec 64 × Nat) :=
   ProverAsm.Statement.tableRegions (ProverAsm.Statement.Build.X64.buildTables ++
     ProverAsm.Statement.Build.X64.blockLanesTables ++ ProverAsm.Statement.Build.X64.runRodata ++
     ProverAsm.Statement.Keccak.linearTables ++ ProverAsm.Statement.Build.X64.tableFillTables ++
     ProverAsm.Statement.Build.X64.keccakPaddingTables) ++ [(addrOf gPowersConst, 16)]
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
 
 /-- The enclosing frame. -/
@@ -362,7 +362,7 @@ def LabOk (σ : RtState) (S : Nat) (it : BitVec 64) (m : MachineData) (b : BitVe
   NoWrap b n ∧ Mapped m.dmem b n ∧ RegionsApart [(rspOf m - BitVec.ofNat 64 8, 2896), (it, 1)] [(b, n)] ∧
     ∀ i < n, ¬ σ.own (b + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (b + BitVec.ofNat 64 i)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A region's bytes off `rs`, each, are apart from `rs` as a whole. -/
 theorem regionsApart_of_bytes {rs : List (BitVec 64 × Nat)} {b : BitVec 64} {n : Nat}
     (h : ∀ i < n, ¬ InRegions rs (b + BitVec.ofNat 64 i)) : RegionsApart rs [(b, n)] := by
@@ -450,7 +450,7 @@ theorem lcpi0_ok (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc
       ((Kraken.label! t.1).toBitVec, t.2.length)) hts)
   exact lab_rod h hS (List.mem_append_right _ hrod) (lcpi0_table h).2.1
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_mono {a q : BitVec 64} {n n' : Nat} (h : InRange a n q) (hn : n ≤ n') : InRange a n' q :=
   Nat.lt_of_lt_of_le h hn
 
@@ -506,7 +506,7 @@ end
 /-! ## The start's ghosts and regions -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The ghosts at the start `m`, `IN_TASK` at `it`: the fixed ones; the bases of the execution (18), the `Blocks`
 (19) and `malloc`'s GOT slot (20); the program's length, the frame word `112` (21); `IN_TASK`'s base (56); the GOT
@@ -624,7 +624,7 @@ end
 
 /-- **The frame's aligned slots** (`frameAligned`) at any cut whose region 0 is the frame, from RSP `0` modulo
 `16`. -/
-theorem frameAligned_ok [Kraken.Labels] {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat)
+theorem frameAligned_ok [Host] {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat)
     (hnw : (rspOf m0).toNat + 2888 ≤ 2 ^ 64) (h16 : (rspOf m0).toNat % 16 = 0) {env : Env}
     (h0 : env.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 8, 2896)) :
     ∀ q ∈ frameAligned, (q.1.eval env).toNat < q.2 := by

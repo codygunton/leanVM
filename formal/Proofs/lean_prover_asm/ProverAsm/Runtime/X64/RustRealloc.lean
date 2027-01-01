@@ -659,7 +659,7 @@ def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : Machi
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     (let p := reg m0 .rdi; let n0 := (reg m0 .rsi).toNat; let n := (reg m0 .rcx).toNat
       let q := reg st.data .rax
-      ∃ σ', ((q = 0 ∧ RtPost rt S σ0 σ' (fun _ ↦ False) m0 st.data ∧ σ'.live = σ0.live) ∨
+      ∃ σ', ((q = 0 ∧ RtPost rt S σ0 σ' (fun _ ↦ False) m0 st.data ∧ σ'.live = σ0.live ∧ Host.refuses) ∨
         (q ≠ 0 ∧ RtPostRel rt S σ0 σ' (InRange p n0) (InRange p n0) m0 st.data ∧
           Handed S σ0 σ' (InRange p n0) m0 st.data q n ∧
           q.toNat % (reg m0 .rdx).toNat = 0 ∧

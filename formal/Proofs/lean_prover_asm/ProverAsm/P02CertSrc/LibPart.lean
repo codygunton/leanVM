@@ -101,7 +101,7 @@ theorem gap_of_addrs (hP : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0
 theorem import_addr (hP : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 j n)
     (hnew : imps.all (fun l ↦ newK A (labelKey l)) = true) (h : LibAddrs imps wk E lib)
     (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (X ++ lib) = true) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     ∀ l a, (l, some a) ∈ E → (ProverAsm.Runtime.addrOf l).toNat = a := by
   intro l a hm
   have hc := h.here l a hm

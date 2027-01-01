@@ -63,7 +63,7 @@ theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
     rw [show lm.rs[4]? = none from rfl] at h; cases h
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wLm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel)))
+  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 20, hc, hcase)))
   · have h0 : g 20 ≠ 0 := fun h => by
       have := (zero_test (.var 20) hc.1).mpr h
       cases this

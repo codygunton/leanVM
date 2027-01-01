@@ -103,12 +103,12 @@ theorem Frm.miss (h : Frm S F 0 ex pu m0 m) (h0 : StackOk m0 S) {S' o : Nat} (hS
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S F : Nat} {R W : BitVec 64 → Prop} {m0 : MachineData} {bs : List (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {S F : Nat} {R W : BitVec 64 → Prop} {m0 : MachineData} {bs : List (BitVec 64 × Nat)}
   {ex : List (Nat × BitVec 64)} {pu : List (Reg64 × Nat)} {st : MachineState}
 
 theorem allocRd_stk {q : BitVec 64} (h : scratchRet m0 S q) : AllocRd S R W m0 bs q := .inr (.inr (.inl h))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The state at a call of the allocator** from the frame's base, with `S'` bytes of stack. -/
 theorem heapAt {S' : Nat} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S) (hb : rt.budget ≤ S') (hS : F + S' ≤ S) (hc : CallRule st.data) :
     HeapCall rt S S' m0 st :=

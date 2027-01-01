@@ -92,11 +92,11 @@ in `out` and the runtime's memory (`RtPost`), the runtime owning only what it ow
 data memory; `out` holds the error `1`, the live blocks unchanged (a size with its sign bit set, or
 `malloc` failed), or `0` and the block `q` at `out + 8`: the dangling `1` for size `0`, else a new
 live block of the size, handed out. -/
-def FgB7Post [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+def FgB7Post [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let n := (reg m .rcx).toNat; let q := word m'.dmem (out + 8#64)
   m'.df = false ∧ HoleKept m m' ∧ ∃ σ', RtPost rt S σ σ' (InRange out 24) m m' ∧
     (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone) ∧
-    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live) ∨
+    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live ∧ (n < 2 ^ 63 → Host.refuses)) ∨
       (word m'.dmem out = 0#64 ∧ ((n = 0 ∧ q = 1#64 ∧ σ'.live = σ.live) ∨
         (n ≠ 0 ∧ n < 2 ^ 63 ∧ q ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m m' q n ∧
           σ'.live = (q, n) :: σ.live))))
@@ -117,7 +117,7 @@ def PostP [Host] (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData) (g 
     (d : MachineData) : Prop :=
   d.df = false ∧ HoleKept m0 d ∧ (reg m0 .rcx).toNat ≠ 0 ∧ (reg m0 .rcx).toNat < 2 ^ 63 ∧
     ∃ σ1, OutFrame.RtAt rt σ0 m0 σ1 d ∧
-    ((g 20 = 0 ∧ σ1.live = σ0.live) ∨ (g 20 ≠ 0 ∧
+    ((g 20 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨ (g 20 ≠ 0 ∧
       Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 20) (reg m0 .rcx).toNat ∧
       σ1.live = (g 20, (reg m0 .rcx).toNat) :: σ0.live))
 
@@ -179,7 +179,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hS : 48 ≤ S) (hpre : F
     have hw := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw
     exact .done _ (.inl ⟨h1, h2, hdf', holeKept_ent (Kept.toRel fun _ h => h) hso fun _ h => h, σ0, hpost,
-      fun a h => .inl h, .inl ⟨hw, rfl⟩⟩)
+      fun a h => .inl h, .inl ⟨hw, rfl, fun h => absurd h (Nat.not_lt.mpr hn)⟩⟩)
   · -- no current block: `.LBB43_4`
     intro st' ⟨hm, hc, hpc⟩
     have hn : (reg m0 .rcx).toNat < 2 ^ 63 := by
@@ -322,9 +322,9 @@ theorem postM_step (hp : NativeRustcX64.Placed code k) (hS : 48 ≤ S) (hpre : F
       (lim := [(1, 0, 24)]) (by decide +kernel) (by decide +kernel) hdf hrt
     have hw0 := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw0
-    rcases hcase with ⟨-, hl⟩ | ⟨h0, -⟩
+    rcases hcase with ⟨-, hl, hrf⟩ | ⟨h0, -⟩
     · refine .done _ ⟨h1, h2, hdf', hhk.trans (holeKept_ent hA.kept hso fun _ h => h), σ1, hpost,
-        fun a ha => ?_, .inl ⟨hw0, hl⟩⟩
+        fun a ha => ?_, .inl ⟨hw0, hl, fun _ => hrf⟩⟩
       rcases hrt.2.2.2 a ha with h | h
       · exact .inl h
       · exact .inr h

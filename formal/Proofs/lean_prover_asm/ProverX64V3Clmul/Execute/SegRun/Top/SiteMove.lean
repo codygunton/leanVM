@@ -404,7 +404,7 @@ theorem AtSite.call {m m' : MachineData} (h : AtSite c P σ l tb lv m.dmem) (so 
 /-- **`AtSite` after an allocation** (`Sofar.alloc`'s hypotheses): a block handed out joins the call's. -/
 theorem AtSite.alloc {m m' : MachineData} (h : AtSite c P σ l tb lv m.dmem) (so : Sofar c σ lv tb m.dmem) (hO : ∀ r ∈ objRegions c, NoWrap r.1 r.2)
     {S' : Nat} (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p) {q : BitVec 64} {n : Nat} {al : BitVec 64 → Prop}
-    (ha : Allocated c.rt S' σ σ' m m' q n al) (hw : WordAt m'.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l m.dmem).it.toNat) :
+    (ha : Allocated c.rt S' σ σ' m m' q n al Host.refuses) (hw : WordAt m'.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l m.dmem).it.toNat) :
     (q = 0 → Sofar c σ' lv tb m'.dmem → AtSite c P σ' l tb lv m'.dmem) ∧
       (q ≠ 0 → Sofar c σ' ((q, n) :: lv) tb m'.dmem → AtSite c P σ' l tb ((q, n) :: lv) m'.dmem) := by
   obtain ⟨hpost, hcase, -⟩ := ha

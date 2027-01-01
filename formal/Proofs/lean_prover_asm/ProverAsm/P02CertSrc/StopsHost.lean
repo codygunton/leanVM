@@ -38,11 +38,11 @@ theorem label_in_flat {z : ConstExpr} {l : Label} : ∀ {secs : List (FlatSec In
 
 /-- **A label directive at an index of the host's program**: its section and place, and its address. -/
 theorem label_at_index (hX : lay.structuralOkExt spec X = true) {k : Nat} {l : Label}
-    (h : (mkX64HostExt spec lay X hX).prog[k]? = some (.label l)) :
+    {Lb Rf tp} (h : (mkX64HostExt spec lay X hX Lb Rf tp).prog[k]? = some (.label l)) :
     ∃ s ∈ lay.rawSectionsExt spec X, ∃ j, s.prog[j]? = some (.label l) ∧
-      @Host.addrOf (mkX64HostExt spec lay X hX) k = Int64.ofNat (s.vaddr + secOffset s j) ∧
-      @Kraken.Labels.label! (@instLabelsOfHost (mkX64HostExt spec lay X hX)) l = @Host.addrOf (mkX64HostExt spec lay X hX) k := by
-  let host : _root_.Host := mkX64HostExt spec lay X hX
+      @Host.addrOf (mkX64HostExt spec lay X hX Lb Rf tp) k = Int64.ofNat (s.vaddr + secOffset s j) ∧
+      @Kraken.Labels.label! (@instLabelsOfHost (mkX64HostExt spec lay X hX Lb Rf tp)) l = @Host.addrOf (mkX64HostExt spec lay X hX Lb Rf tp) k := by
+  let host : _root_.Host := mkX64HostExt spec lay X hX Lb Rf tp
   have hnodup : (progLabels host.prog).Nodup := by
     simp only [X64ElfLayout.structuralOkExt, Bool.and_eq_true] at hX
     exact nodup_of_labelKeys (allDistinct_sound hX.2)
@@ -88,9 +88,9 @@ theorem labelsAlone_of_closed {ls : List Label} (hX : lay.structuralOkExt spec X
     (hls : ∀ l ∈ ls, (layoutAddr spec lay X l).isSome)
     (hc : ∀ l ∈ ls, ∀ a, layoutAddr spec lay X l = some a → ∀ e ∈ labelTab (dataSecs spec lay X) ++ codeTab (lay.rawSectionsExt spec X),
       e.2 = a → ∃ l' ∈ ls, labelKey l' = e.1) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     LabelsAlone ls := by
-  let host : _root_.Host := mkX64HostExt spec lay X hX
+  let host : _root_.Host := mkX64HostExt spec lay X hX Lb Rf tp
   refine ⟨fun l hl k l' hk he ↦ ?_, fun l hl ↦ ?_⟩
   · have hsome := hls l hl
     obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp hsome
@@ -130,7 +130,7 @@ theorem labelsAlone_of_closed {ls : List Label} (hX : lay.structuralOkExt spec X
 /-- **The labels `ls` of `L` that the layout has are alone at their addresses in the host**, if `apartOf L imp` holds. -/
 theorem labelsAlone_of_apart {L imp : List Label} (hX : lay.structuralOkExt spec X = true) (hown : ∀ s ∈ lay.rawSectionsExt spec X, ownOk s = true)
     (h : apartOf L imp spec lay X = true) {ls : List Label} (hls : ∀ l ∈ ls, l ∈ L ∧ (layoutAddr spec lay X l).isSome) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     LabelsAlone ls :=
   labelsAlone_of_closed hX hown (fun l hl ↦ (hls l hl).2) fun l hl a ha e he hea ↦ by
     have hall := List.all_eq_true.mp h l (hls l hl).1
@@ -148,14 +148,14 @@ theorem _root_.NativeRustcX64.LabelsAlone.append [Host] {ls ms : List Label} (h 
 /-- **The stop entries `ls` that the layout has are alone at their addresses in the host.** -/
 theorem labelsAlone_of_stopsApart (hX : lay.structuralOkExt spec X = true) (hown : ∀ s ∈ lay.rawSectionsExt spec X, ownOk s = true)
     (h : stopsApart spec lay X = true) {ls : List Label} (hls : ∀ l ∈ ls, l ∈ stopEntries ∧ (layoutAddr spec lay X l).isSome) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     LabelsAlone ls :=
   labelsAlone_of_apart hX hown h hls
 
 /-- **`LabelsAlone poolEnds`**: the three functions of std at which `POOL`'s setup can end are each alone at their address, with an address. -/
 theorem labelsAlone_poolEnds (hX : lay.structuralOkExt spec X = true) (hown : ∀ s ∈ lay.rawSectionsExt spec X, ownOk s = true)
     (h : endsApart spec lay X = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     LabelsAlone poolEnds := by
   refine labelsAlone_of_apart hX hown h fun l hl ↦ ⟨hl, ?_⟩
   have h1 := List.all_eq_true.mp h l hl

@@ -402,7 +402,7 @@ unchanged, or the new block. -/
 def PostP (rt : Runtime) (σ0 : RtState) (S size : Nat) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ nbOf size m0 + 8 ≤ 2 ^ 63 ∧ HoleKept m0 d ∧ ∃ σ1, RtAt rt σ0 size m0 σ1 d ∧
-    ((g 20 = 0 ∧ σ1.live = σ0.live) ∨ (g 20 ≠ 0 ∧ MallocAligned (nbOf size m0) (g 20) ∧
+    ((g 20 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨ (g 20 ≠ 0 ∧ MallocAligned (nbOf size m0) (g 20) ∧
       Handed S σ0 σ1 (InRegions (old size m0)) m0 d (g 20) (nbOf size m0) ∧
       BytesAt d.dmem (g 20)
         (bytesOf m0.dmem (hdr m0).ptr (min (size * (hdr m0).cap.toNat) (nbOf size m0))) ∧
@@ -721,7 +721,7 @@ theorem post_of_alloc (hpre : FgPreKg rt S size σ0 m0) {G Rel : BitVec 64 → P
     (hG : ∀ a, G a → InRegions (old size m0) a) {d1 d2 : MachineData} {σ1 : RtState}
     (hk1 : Kept m0.dmem d1.dmem) (hpost : RtPostRel rt Sr σ0 σ1 G Rel d1 d2) (hdf2 : d2.df = false)
     (hb : nbOf size m0 + 8 ≤ 2 ^ 63) (hh : HoleKept m0 d2) {g : Nat → BitVec 64}
-    (hres : (g 20 = 0 ∧ σ1.live = σ0.live) ∨ (g 20 ≠ 0 ∧ Handed Sr σ0 σ1 G d1 d2 (g 20) (nbOf size m0) ∧
+    (hres : (g 20 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨ (g 20 ≠ 0 ∧ Handed Sr σ0 σ1 G d1 d2 (g 20) (nbOf size m0) ∧
       MallocAligned (nbOf size m0) (g 20) ∧
       BytesAt d2.dmem (g 20)
         (bytesOf m0.dmem (hdr m0).ptr (min (size * (hdr m0).cap.toNat) (nbOf size m0))) ∧

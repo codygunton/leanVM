@@ -58,7 +58,7 @@ only if `Full` holds. -/
 def PosixMemalignTo (rt rt' : Runtime) (Full : Prop) (S align n : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "posix_memalign")
     (fun m ↦ PosixMemalignPre rt S σ m ∧ (reg m .rsi).toNat = align ∧ (reg m .rdx).toNat = n ∧ CallRule m)
-    fun m m' ↦ (PosixMemalignPost rt' S σ m m' ∧
+    fun m m' ↦ (PosixMemalignPost rt' S σ m m' Host.refuses ∧
       ((reg m' .rax).setWidth 32 ≠ 0 ∨ WordAt m'.dmem (reg m .rdi) 8 0 → Full)) ∧ m'.df = false
 
 /-- **`posix_memalign` of `n` bytes at `align` from `rt` to `rt'`, its failure told of by the return state** (as `MallocVia`). With the code `0` the

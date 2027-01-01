@@ -323,7 +323,7 @@ theorem j543_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
   obtain ⟨n4, n6, n7, n15⟩ := jt1At_543 _ h27 ht
   have hnil : blkOf (fldsOf g) = [] := blkOf_nil n4 n6 n7 n15
   exact .done _ ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h) hpost, hng, hrt'.2, orc, .error badInput, hdec,
-    status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, by rw [hblk.1, hnil, List.nil_append]⟩
+    status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, by rw [hblk.1, hnil, List.nil_append], fun h ↦ absurd h (by decide)⟩
 
 /-- **`.LBB18_64`**: a `Vec`'s buffer (`AllocArm`'s sizes, a witness hint's name), freed by the
 tail call of `free` when its capacity is not zero. -/
@@ -373,7 +373,7 @@ theorem j300_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
     obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1, 2]) (lim := []) (by decide) hA hreg hm
       hpc (by decide +kernel) (by decide +kernel) (by decide +kernel) hdf hrt
     exact .done _ ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h) hpost, hng, hrt'.2, orc, .error badInput, hdec,
-      status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, by rw [hblk.1, hnil, List.nil_append]⟩
+      status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, by rw [hblk.1, hnil, List.nil_append], fun h ↦ absurd h (by decide)⟩
 
 /-- **`.LBB18_110`**: `Print`'s label, freed by the tail call of `free` when its capacity is not
 zero. -/
@@ -406,7 +406,7 @@ theorem j514_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
     obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1, 2]) (lim := []) (by decide) hA hreg hm
       hpc (by decide +kernel) (by decide +kernel) (by decide +kernel) hdf hrt
     exact .done _ ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h) hpost, hng, hrt'.2, orc, .error badInput, hdec,
-      status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, by rw [hblk.1, hnil, List.nil_append]⟩
+      status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, by rw [hblk.1, hnil, List.nil_append], fun h ↦ absurd h (by decide)⟩
   · -- the label's buffer: the tail call of `free`
     have h0 : (fldsOf g).w8 ≠ 0 := fun h ↦ by
       have := (hcap (b := false) hc.1).mpr h

@@ -61,9 +61,9 @@ theorem stub_only : Xs.filter P02CertSrc.hasCode = [Code.stubSec] := by
 
 /-- **The stub of `__tls_get_addr` jumps through its slot**, in each host of the certified layout. -/
 theorem plt {lib : List (FlatSec Instr ConstExpr)} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
     PltJmp "__tls_get_addr" := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
   have hs : Code.stubSec ∈ Xs := (List.mem_filter.mp (stub_only ▸ List.mem_singleton_self Code.stubSec)).1
   obtain ⟨k, hP, -⟩ := X64ElfLayout.structuralOkExt_addrOf hX
     (List.mem_append_right ((layOf fs ts).rawSections (specOf fs ts)) (List.mem_append_left lib hs))
@@ -72,11 +72,11 @@ theorem plt {lib : List (FlatSec Instr ConstExpr)} (hX : (layOf fs ts).structura
 /-- **The stub of `__tls_get_addr` is one step**, in each host of the certified layout: the stub is placed, and from a state at its label whose GOT slot holds `v`, one step reads only the slot's 8 bytes, writes
 nothing, and goes to `v` (`plt_step`). -/
 theorem plt_one_step {lib : List (FlatSec Instr ConstExpr)} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
     ∀ {m : MachineData} {v : Nat}, ProverAsm.Runtime.WordAt m.dmem (gotAddr "__tls_get_addr") 8 v →
       NativeRustcX64.Sym.step1Acc (fun q ↦ InRange (gotAddr "__tls_get_addr") 8 q) (fun _ ↦ False) Host.exe ⟨m, Kraken.label! "__tls_get_addr@PLT"⟩
         fun st ↦ st = ⟨m, Int64.ofBitVec (BitVec.ofNat 64 v)⟩ := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
   have hs : Code.stubSec ∈ Xs := (List.mem_filter.mp (stub_only ▸ List.mem_singleton_self Code.stubSec)).1
   obtain ⟨k, hP, -⟩ := X64ElfLayout.structuralOkExt_addrOf hX
     (List.mem_append_right ((layOf fs ts).rawSections (specOf fs ts)) (List.mem_append_left lib hs))
@@ -87,7 +87,7 @@ addresses (`LibAt`), the model's memory is the process's (`ModelOf`, and no addr
 the thread's block, that it owns none of the image's slots and cells and has no live block over a slot. -/
 theorem tlsLd_entry {lib : List (FlatSec Instr ConstExpr)} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) {e : Entry} {run : EntryRun}
     {site size top S' : Nat} (h : P03C e file fs ts Xs lib hX run site 160 size top) {m : MachineData} {σ : RtState} :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
     let tb := run.fsBase - BitVec.ofNat 64 run.image.base
     LibAt run → ModelOf file (staticsAt (layoutAddr (specOf fs ts) (layOf fs ts) Xs) proveImageAll)
         (cellsIn (layoutAddr (specOf fs ts) (layOf fs ts) Xs) 160 proveImageAll) (loaderNames.map gotAddr) (BitVec.ofNat 64 run.image.base)
@@ -97,7 +97,7 @@ theorem tlsLd_entry {lib : List (FlatSec Instr ConstExpr)} (hX : (layOf fs ts).s
       σ.tls 0 = tb → (∀ l ∈ runtimeSyms, ∀ i < 8, ¬ σ.own (gotAddr l + BitVec.ofNat 64 i)) → (∀ b ∈ σ.live, GotApart b.1 b.2) →
       (∀ off, ScratchDtpoff off → ∀ q, InRange (scratchCell tb off) scratchCellBytes q → ¬ σ.own q) →
       ∃ off, ScratchDtpoff off ∧ TlsLdFacts proveImageAll σ 0 off elfWord S' m := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
   intro tb N M hm h1 h2 hsz ht ho hl hsc
   have hadr' := own_host hX
   have hadr : ∀ l a, lk (labelKey l) = some a → addrOf l = BitVec.ofNat 64 a := fun l a h ↦

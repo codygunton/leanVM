@@ -112,7 +112,7 @@ def gotSyms : List Label := ["malloc", "realloc", "posix_memalign", "free", "mem
 /-! ## The contract -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `prove`'s reduction table's label. -/
 def redLabel : Label := ".LCPI220_0"
@@ -259,7 +259,7 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (Sc : Nat)
   vtS : ProveVt Rd m.dmem sumsVt sumsTramp
   vtV : ProveVt Rd m.dmem vVt vTramp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- At the caller's depth `KECCAK_DEPTH = 12`, `slot_log` is `6`: `QKECCAK_SLOTS + QKECCAK_SPARE =
 50 + 14 = 2^6`, so `ProvePre.bws` asks for the `4096` weights `input_weights` returns. -/
 theorem log2Ceil_slots_keccakDepth :

@@ -28,7 +28,7 @@ open LeanVM.Parameters (E)
 @[expose] public section
 
 /-- The state that stands for the runtime's: it owns what the claim, holding the blocks `bs`, does not, but for the function's blocks `bl`. -/
-def cst [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs bl : List (BitVec 64 × Nat)) : RtState where
+def cst [Host] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs bl : List (BitVec 64 × Nat)) : RtState where
   own q := ¬ AllocRd S R W m bs q ∧ ¬ InWords bl q
   live := bl
   tls _ := 0
@@ -36,7 +36,7 @@ def cst [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (
   arg _ := 0
 
 /-- **A claim at the call of `BitFold::new`** on the weights `ws`, in the state `m`, with `S'` bytes of stack for `malloc` and its kind. -/
-structure CallIn [Kraken.Labels] (rt : Runtime) (S S' : Nat) (R W : BitVec 64 → Prop) (m0 : MachineData) (bs : List (BitVec 64 × Nat)) (ws : List E)
+structure CallIn [Host] (rt : Runtime) (S S' : Nat) (R W : BitVec 64 → Prop) (m0 : MachineData) (bs : List (BitVec 64 × Nat)) (ws : List E)
     (m : MachineData) : Prop where
   budget : rt.budget ≤ S'
   stack : StackOk m (newStack S')
@@ -58,7 +58,7 @@ structure CallIn [Kraken.Labels] (rt : Runtime) (S S' : Nat) (R W : BitVec 64 �
 
 /-- **What the claim knows at the return** `st` of such a call: the `BitFold` with its new blocks `T` and `N`, and its own bytes as they were but on
 the function's stack and in the result. -/
-structure CallOut [Kraken.Labels] (S S' : Nat) (R W : BitVec 64 → Prop) (m0 : MachineData) (bs : List (BitVec 64 × Nat)) (ws : List E)
+structure CallOut [Host] (S S' : Nat) (R W : BitVec 64 → Prop) (m0 : MachineData) (bs : List (BitVec 64 × Nat)) (ws : List E)
     (m : MachineData) (st : MachineState) (T N : BitVec 64) : Prop where
   pc : st.pc = retOf m
   rsp : rspOf st.data = rspOf m + 8#64
@@ -77,7 +77,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {S : Nat} {R W : BitVec 64 → Prop} {m0 : MachineData} {bs bs' : List (BitVec 64 × Nat)} {q : BitVec 64}
+variable [Host] {S : Nat} {R W : BitVec 64 → Prop} {m0 : MachineData} {bs bs' : List (BitVec 64 × Nat)} {q : BitVec 64}
 
 theorem _root_.ProverAsm.Runtime.AllocRd.more (hs : ∀ b ∈ bs, b ∈ bs') (h : AllocRd S R W m0 bs q) : AllocRd S R W m0 bs' q := by
   rcases h with h | h | h | h | ⟨b, hb, hq⟩
@@ -87,7 +87,7 @@ theorem _root_.ProverAsm.Runtime.AllocRd.more (hs : ∀ b ∈ bs, b ∈ bs') (h 
   · exact .inr (.inr (.inr (.inl h)))
   · exact .inr (.inr (.inr (.inr ⟨b, hs b hb, hq⟩)))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem _root_.ProverAsm.Runtime.AllocWr.more (hs : ∀ b ∈ bs, b ∈ bs') (h : AllocWr S W m0 bs q) : AllocWr S W m0 bs' q := by
   rcases h with h | h | ⟨b, hb, hq⟩
   · exact .inl h

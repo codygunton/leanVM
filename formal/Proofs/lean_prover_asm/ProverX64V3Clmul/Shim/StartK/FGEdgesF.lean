@@ -206,7 +206,7 @@ theorem l91_errMap (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
     (p := 6) hok hlim hcv (fresh2_none (by decide)) (fun _ hq ↦ (List.not_mem_nil hq).elim)
     (fun _ hq ↦ (List.not_mem_nil hq).elim) fun hb1 hsame ↦ ?_
   have hdm := dmem_nil hsame
-  refine ⟨o, badInput, hlead, by rw [gOf_some rfl]; rfl, by decide, ?_, ?_⟩
+  refine ⟨o, badInput, ⟨hlead, fun h ↦ absurd h (by decide)⟩, by rw [gOf_some rfl]; rfl, by decide, ?_, ?_⟩
   · rw [nameOpBlocks_gOf henv rfl rfl rfl rfl, hdm]
     simpa only [List.append_nil] using hb1
   · rw [hdm]

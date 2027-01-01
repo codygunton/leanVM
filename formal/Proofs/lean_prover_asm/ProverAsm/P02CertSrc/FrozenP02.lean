@@ -193,9 +193,9 @@ private theorem code_mem (F : LinkedFileFacts bs fs ts Xs k top) {g : FnAt} (hg 
 /-- In the certificate's own host each label of the layout is at its address. -/
 theorem main_label (hM : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ (layOf fs ts).rawSectionsExt (specOf fs ts) Xs)
     {j : Nat} {l : Label} (hj : s.prog[j]? = some (.label l)) :
-    letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hM
+    letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hM Lb Rf tp
     Kraken.label! l = Int64.ofNat (s.vaddr + secOffset s j) := by
-  let host : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hM
+  let host : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hM Lb Rf tp
   obtain ⟨m, hP, ha⟩ := X64ElfLayout.structuralOkExt_addrOf hM hs
   exact (hP.label hj).trans (ha j (Nat.le_of_lt (List.getElem?_eq_some_iff.mp hj).1))
 
@@ -275,9 +275,9 @@ theorem placed_of_facts (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOld fs
 
 /-- **A label of the certificate's layout and of the old label table has one address in the two hosts.** -/
 theorem addr_of_facts (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOld fs ts Xs order).structuralOkExt pinnedSpec X = true) {l : Label}
-    (hl : l ∈ secLabels ((layOf fs ts).rawSectionsExt (specOf fs ts) Xs)) (ht : (l, certAddr fs ts Xs l) ∈ (layOld fs ts Xs order).labelTable pinnedSpec) :
+    (hl : l ∈ secLabels ((layOf fs ts).rawSectionsExt (specOf fs ts) Xs)) (ht : (l, certAddr fs ts Xs l) ∈ (layOld fs ts Xs order).labelTable pinnedSpec) {Lb Rf tp} :
     @addrOf (@instLabelsOfHost (OldElf.mkX64HostExt pinnedSpec (layOld fs ts Xs order) X hX)) l =
-      @addrOf (@instLabelsOfHost (mkX64HostExt (specOf fs ts) (layOf fs ts) Xs F.layout.1)) l := by
+      @addrOf (@instLabelsOfHost (mkX64HostExt (specOf fs ts) (layOf fs ts) Xs F.layout.1 Lb Rf tp)) l := by
   obtain ⟨f, hf, -⟩ := F.parse
   obtain ⟨a, ha, e, -⟩ := F.bound hf hl
   obtain ⟨⟨s, hs, j, hj, rfl⟩, -⟩ := layoutAddr_at ha

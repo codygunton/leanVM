@@ -27,7 +27,7 @@ theorem slot_refuted (hs : Shows r f run) {l : Label} (hl : l ∈ loaderNames) {
     (hm : (loadPh f.phdrs).any (inSeg a (a + 8)) = true) (hg : r.words.get a = some w) (hw : w < 2 ^ 64)
     (ha : layoutAddr (specOf fs ts) (layOf fs ts) X (gotLabel l) = some a) (hne : w ≠ (run.bound l).getD 0) :
     ¬ P03C e f fs ts X lib hX run site k size top := fun h ↦ by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
   have h1 := word_at hs rfl hk hm hg hw
   have h2 := (h.slots.1 l (List.mem_append_left _ hl)).2.1
   have e : gotAddr l = BitVec.ofNat 64 a := addr_ofNat (own_host hX) ha

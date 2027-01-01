@@ -64,7 +64,7 @@ variable [Host] {D : Disp} {x : RbArgs} {k ka kf kr kl N0 : Nat} {c : Claim} {m0
 
 omit [Host] in
 /-- **The code's address of a line in the rows built.** -/
-theorem dstV_eval [Kraken.Labels] {env : Env} {b slot : Nat} {w : Sym}
+theorem dstV_eval [Host] {env : Env} {b slot : Nat} {w : Sym}
     (h1 : env.load 0 40 8 = BitVec.ofNat 64 (64 * o)) (h2 : env.load b 0 8 = x.out)
     (h3 : w.eval env = BitVec.ofNat 64 (x.subLen * (x.start i + j)))
     (h4 : env.load 0 slot 8 = BitVec.ofNat 64 ((8 * t + ℓ) * x.n)) :
@@ -456,7 +456,7 @@ theorem row_lines (L : LineIx x c t o i j) : ∀ (n ℓ : Nat) (st : MachineStat
 
 omit [Host] in
 /-- A test of two numbers. -/
-theorem eq_eval [Kraken.Labels] {env : Env} {a b : Sym} {u v : Nat} (ha : a.eval env = BitVec.ofNat 64 u)
+theorem eq_eval [Host] {env : Env} {a b : Sym} {u v : Nat} (ha : a.eval env = BitVec.ofNat 64 u)
     (hb : b.eval env = BitVec.ofNat 64 v) (hu : u < 2 ^ 64) (hv : v < 2 ^ 64) :
     (SBool.cmp .eq .W64 a b).eval env = decide (u = v) := by
   show (low .W64 (a.eval env) == low .W64 (b.eval env)) = _

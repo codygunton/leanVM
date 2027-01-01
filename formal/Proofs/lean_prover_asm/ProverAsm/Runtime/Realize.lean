@@ -197,7 +197,7 @@ theorem allIn_mono {Rd Wr Rd' Wr' : BitVec 64 → Prop} {P Q : MachineState → 
   | require_exec_access _ _ ih => exact ih _ he
   | _ => exact he.elim
 
-theorem RtCallIn.mono [Kraken.Labels] {stop : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
+theorem RtCallIn.mono [Host] {stop : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
     {P P' : MachineState → Prop} (hP : ∀ st', P st' → P' st') (h : RtCallIn rt tb Rd Wr stop st P) : RtCallIn rt tb Rd Wr stop st P' := by
   rcases h with ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ |
     ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩

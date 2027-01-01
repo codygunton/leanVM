@@ -76,7 +76,7 @@ def μ (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) : 
   else (outLenN m0 / 32 - (g 70).toNat) * W m0 - stage m0 j g
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The cuts' facts, without `NoNew`. -/
 def facts (m0 : MachineData) : Nat → (Nat → BitVec 64) → MachineData → Prop

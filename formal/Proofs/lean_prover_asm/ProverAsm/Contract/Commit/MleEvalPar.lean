@@ -43,7 +43,7 @@ def mleValue (table : List K) (point : List E) : E :=
   mleK (Array.ofFn (n := 2 ^ point.length) fun i ↦ table.getD i.val 0) point
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The regions of `mle_eval_par`'s and `mle_eval`'s arguments: the result, the table, the point. -/
 def mleRegions (m : MachineData) (tableLen pointLen : Nat) : List (BitVec 64 × Nat) :=

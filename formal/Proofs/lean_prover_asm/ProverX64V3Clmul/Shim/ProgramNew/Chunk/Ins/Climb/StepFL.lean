@@ -65,7 +65,7 @@ theorem blk_of_nodesN {ns : List FNode} {c : BitVec 64} {n : Nat} {R : List (Bit
     exact hd q1 q2 b1 m1 b2 m2 h1 h2 hne hq1 hq2 this
 
 /-- The node at `c` is none of the nodes, its block the function's and apart from theirs. -/
-theorem base_ne_nodes [Kraken.Labels] {rt : Runtime} {r : Run} {cj : Nat} {ns : List FNode}
+theorem base_ne_nodes [Host] {rt : Runtime} {r : Run} {cj : Nat} {ns : List FNode}
     {ex : List HeapBlock} {g : Nat → BitVec 64} {d : MachineData}
     (hb : BlkG rt r cj (flatBlocks ns ++ ex) g d) {c : BitVec 64} {n : Nat} (hx : (c, n) ∈ ex)
     (hn : 0 < n) : ∀ y ∈ ns, y.a ≠ c := by

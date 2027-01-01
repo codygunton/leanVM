@@ -379,7 +379,7 @@ theorem cP_stepIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → P
     (hz : ∀ s, AtStop s → ¬ Sized m0 → Stp s)
     (hmal : ∀ b ≤ 1, ∀ (σ : RtState) (m : MachineData), (RtPre rt Sr σ m ∧ (reg m .rdi).toNat = 8 * winWords m0 b ∧ CallRule m) ∧
       retOf m = Host.addrOf (k + cM.i) → Eventually (step1 Host.exe) (fun s => (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
-        ((∃ σ', Allocated rt' Sr σ σ' m s.data (reg s.data .rax) (8 * winWords m0 b) (MallocAligned (8 * winWords m0 b))) ∧
+        ((∃ σ', Allocated rt' Sr σ σ' m s.data (reg s.data .rax) (8 * winWords m0 b) (MallocAligned (8 * winWords m0 b)) Host.refuses) ∧
           s.data.df = false) ∧ X m s.data) ∨ Stp s) ⟨m, Kraken.label! "malloc"⟩) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP (PP rt σ0 T pool wp cell sc lanes m0) g st
       (rtRel σ0.own)) :
@@ -449,7 +449,7 @@ theorem cP_stepIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → P
     fun a hw => writes_lim h h0 (by decide) (by decide) hw
   refine (At2.callS (Stp := Stp) (Rc := fun a => σ.own a ∨ scratch s.data Sr a ∨ (s.data.dmem.get? a).isNone)
     (Pc := fun m => (RtPre rt Sr σ m ∧ (reg m .rdi).toNat = 8 * winWords m0 b ∧ CallRule m) ∧ retOf m = Host.addrOf (k + cM.i))
-    (Qc := fun m m' => ((∃ σ', Allocated rt' Sr σ σ' m m' (reg m' .rax) (8 * winWords m0 b) (MallocAligned (8 * winWords m0 b))) ∧
+    (Qc := fun m m' => ((∃ σ', Allocated rt' Sr σ σ' m m' (reg m' .rax) (8 * winWords m0 b) (MallocAligned (8 * winWords m0 b)) Host.refuses) ∧
       m'.df = false) ∧ X m m') hA hm hpc
     (hmal b hble σ) ⟨⟨hpre, hrdi, ProverAsm.Runtime.CallRule.of (rsp_call h hrsp) (hm.df.trans hdf)⟩, hpc.2⟩ rfl hok fun st2 hq => ?_).mono
       fun _ h => h.imp_left fun h => ⟨_, h⟩

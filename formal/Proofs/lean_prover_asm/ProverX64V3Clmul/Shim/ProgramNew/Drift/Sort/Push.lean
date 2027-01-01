@@ -34,7 +34,7 @@ set_option Elab.async false
 /-! ## The stack -/
 
 /-- **The stack after the push**: the run (25) and its depth (49) at the stack's length (26). -/
-theorem stackAt_push [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem stackAt_push [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 792)) (hw : PushW Sy = true) {rs ds : List Nat}
     (h : StackAt env.mem0 b rs ds) (hn : (env.vars 26).toNat = rs.length) (h66 : rs.length < 66) :
     StackAt m.dmem b (rs ++ [(env.vars 25).toNat]) (ds ++ [(env.vars 49).toNat]) := by
@@ -180,7 +180,7 @@ theorem lim_val : ∀ b < 64, (BinOp.apply .xor .W32 (BinOp.apply .add .W32
   decide +kernel
 
 /-- **The final `quicksort`'s limit**, `2 ilog2 (n | 1)`, at most `28` for `n ≤ 2^14`. -/
-theorem limOf_le28 [Kraken.Labels] {E : Env} {n fb : Sym} {N : Nat} (h : (n.eval E).toNat = N)
+theorem limOf_le28 [Host] {E : Env} {n fb : Sym} {N : Nat} (h : (n.eval E).toNat = N)
     (hN : N ≤ 2 ^ 14) : ((limOf n fb).eval E).toNat % 2 ^ 32 ≤ 28 := by
   have hb := bsrS_eval (E := E) (x := .bin .or .W64 n (.lit 1)) (y := fb) (or1_ne n)
   have hx : ((Sym.bin .or .W64 n (.lit 1)).eval E).toNat < 2 ^ 15 := by

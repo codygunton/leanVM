@@ -180,7 +180,7 @@ theorem lk_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 8
   obtain ⟨hlen, hq, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wK ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (.inr (hpc.call_alloc hm (by decide +kernel))))
+  · exact .done _ (.inl (.inr (hpc.call_alloc hm (by decide +kernel) (null_cause g 25, hc, hcase))))
   · have h0 : g 25 ≠ 0 := fun h => by
       have := (zero_test (.var 25) hc.1).mpr h
       cases this

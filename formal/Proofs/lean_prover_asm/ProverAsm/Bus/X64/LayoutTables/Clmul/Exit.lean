@@ -53,7 +53,7 @@ variable [Host] {k S : Nat} {m0 : MachineData}
 variable {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **From the reversal to the return**, under `tr`. -/
-theorem rev_step (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hpre : ClmulPre S m0) (hS : 48 ≤ S)
+theorem rev_step (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hpre : ClmulPre S m0) (hS : 48 ≤ S)
     (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 NoOut NoH rev (PRev S m0) g st) (hin : rev.In Rd Wr g) :
     Eventually tr
@@ -98,7 +98,7 @@ def ClmulSpecR (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr :
 
 /-- **`verifier::field::clmul` meets its contract under any step relation** that takes the steps within `Rd` and `Wr`,
 with 48 bytes of stack. -/
-theorem clmul_specR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) (hS : 48 ≤ S) :
+theorem clmul_specR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) (hS : 48 ≤ S) :
     ClmulSpecR tr Rd Wr S := by
   intro m0 ⟨hpre, hstk, hro⟩
   have hl : Kraken.label! clmulLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl

@@ -196,7 +196,7 @@ theorem pl_step (hR : RsvAt X hm x) (hX : X.Ok) (hT : X.Taken (FreshB X.σ0 hm.p
     norm_num
   refine (Px.callT (B := rc) (P' := CallocP X hm x t n) hX hA' hg rfl rfl rfl rfl hm1 hpc hr1 hT
     (fun _ ↦ C1.own_fresh) (fun _ ↦ C1.none_fresh) ok_Pl_1907.1 ok_Pl_1907.2.1 (Stp := fun _ ↦ False)
-    (Qc := fun m' ↦ CallocPost X.c.rt (X.c.S + walkFrame) σ st1.data m' ∧ m'.df = false)
+    (Qc := fun m' ↦ CallocPost X.c.rt (X.c.S + walkFrame) σ st1.data m' Host.refuses ∧ m'.df = false)
     ((hcalloc σ st1.data ⟨h.rtPre C1.fr hrb, by rw [hsz]; norm_num [Grow.pageBytes], hX.sofar.callRule hX.layout hr1 hdf1⟩).mono fun _ h ↦ .inl h) fun m2 hq ↦ ?_).bind
     fun st2 h2 ↦ h2.elim (kC _ st2) False.elim
   obtain ⟨⟨σ', ⟨hrt, hc, hk⟩, hz⟩, hdf2⟩ := hq

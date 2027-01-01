@@ -47,7 +47,7 @@ theorem stackedBytes_length (prog : List Op) : (stackedBytes prog).length = 128 
   omega
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- The stacked buffer. -/
 abbrev sb (g : Nat → BitVec 64) : HeapBlock := (g 31, 128 * r.prog.length)
@@ -76,7 +76,7 @@ def PBk (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- **At `a1`**: the block null, or held. -/
 def PA1 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   IvG r g d ∧ g 74 = BitVec.ofNat 64 (9 + 128 * r.prog.length) ∧
-    ((g 73 = 0 ∧ RtIn True rt r.σ0 r.m0 [sb r g] d) ∨
+    ((g 73 = 0 ∧ RtIn True rt r.σ0 r.m0 [sb r g] d ∧ Host.refuses) ∨
       (g 73 ≠ 0 ∧ RtIn True rt r.σ0 r.m0 [sb r g, ib r g] d))
 
 /-- **At `mc`**: the block holds the tag and the stacked words' bytes. -/
@@ -95,7 +95,7 @@ def PFr (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- **At `a2`**: `bytecode.blocks`' buffer null, or held. -/
 def PA2 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   IvG r g d ∧ IvW r g ∧ g 64 = BitVec.ofNat 64 (nBlk r.prog.length) ∧
-    ((g 65 = 0 ∧ RtIn True rt r.σ0 r.m0 [sb r g] d) ∨
+    ((g 65 = 0 ∧ RtIn True rt r.σ0 r.m0 [sb r g] d ∧ Host.refuses) ∨
       (g 65 ≠ 0 ∧ RtIn True rt r.σ0 r.m0 [sb r g, (g 65, 24 * nBlk r.prog.length)] d))
 
 end
@@ -118,7 +118,7 @@ theorem eq64 (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = (x == y) := by
 /-! ## Transport -/
 
 /-- `IvG` in memory that agrees on the stacked buffer. -/
-theorem IvG.frame [Kraken.Labels] {r : Run} {g : Nat → BitVec 64} {d d' : MachineData}
+theorem IvG.frame [Host] {r : Run} {g : Nat → BitVec 64} {d d' : MachineData}
     (h : IvG r g d)
     (he : ∀ i < 128 * r.prog.length,
       d'.dmem.get? (g 31 + BitVec.ofNat 64 i) = d.dmem.get? (g 31 + BitVec.ofNat 64 i)) :
@@ -130,7 +130,7 @@ theorem IvG.frame [Kraken.Labels] {r : Run} {g : Nat → BitVec 64} {d d' : Mach
   exact he i (by omega)
 
 /-- `IvG`'s facts hold for ghosts that agree on them. -/
-theorem IvG.ghosts [Kraken.Labels] {r : Run} {g g' : Nat → BitVec 64} {d : MachineData}
+theorem IvG.ghosts [Host] {r : Run} {g g' : Nat → BitVec 64} {d : MachineData}
     (h : IvG r g d) (he : ∀ j ∈ [30, 31, 36, 40, 55], g' j = g j) : IvG r g' d := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, hw, hal⟩ := h
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at he

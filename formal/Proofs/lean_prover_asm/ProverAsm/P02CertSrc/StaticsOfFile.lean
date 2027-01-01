@@ -30,16 +30,16 @@ variable {bs : ByteArray} {fs : List FnAt} {ts : List TabAt} {Xs lib : List (Fla
 
 /-- **`StaticsGot` on the linked file's host.** -/
 theorem LinkedFileFacts.staticsGot (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     StaticsGot :=
-  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
+  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
   (proverLayout_facts hX F.layout.2.1).2.2.1.link.staticsGot proveImageAll_statics
 
 /-- **The same on the host with the C library.** -/
 theorem LinkedFileFacts.staticsGot_lib (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
     StaticsGot :=
-  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
   (proverLayout_facts hX F.layout_lib).2.2.1.link.staticsGot proveImageAll_statics
 
 /-- The label `l` has an address, and the `n` bytes from there do not wrap around. -/
