@@ -651,7 +651,7 @@ theorem Room.keep {σ : RtState} {lines : Nat → BitVec 64 × Nat} {p zcap zp :
     Room rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d' := by
   obtain ⟨hD, hps, hroom, ⟨hmv, hlv⟩, hbo, hpr, ⟨dz, hv, hzc, hzp, hag⟩, hfr, hll, hhole⟩ := h
   have hso : SameOutside d.dmem d'.dmem (fun _ => False) := fun q _ => hs q
-  refine ⟨hD.keep hk hso (fun _ h => h.elim) (fun _ _ _ _ h => h),
+  refine ⟨hD.keep hk hso (fun _ h => h.elim) (fun _ _ _ _ h => h) fun _ _ h => h,
     ProverAsm.Transcript.X64Tier.ProverStateAt.keep hps hk hso (fun _ h => h.elim) fun b hb => ?_, hroom,
     ⟨hmv.imp id fun hh b hb => Handed.keep (hh b hb) hk, hlv⟩, hbo, hpr,
     ⟨dz, hv, hzc, hzp, fun q hq => (hs q).trans (hag q hq)⟩, ⟨Handed.keep hfr.1 hk, hfr.2⟩, hll,
