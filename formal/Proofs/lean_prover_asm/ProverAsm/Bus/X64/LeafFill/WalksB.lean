@@ -43,7 +43,7 @@ theorem eLqE : eOk (sZ) lq le [.out] 9 [] wLq.S0 [] = true := by decide +kernel
 theorem eLqT : eOk (sLqT) lq lt [.out, .rd, .heap] 9 [alignFact 10 32] wLq.S2 [] = true := by decide +kernel
 theorem eLtC : eOk (sLtC) lt lc [.out, .rd, .rd] 9 [] wLt.S0 [] = true := by decide +kernel
 theorem eLtK : eOk (sLtK) lt lk [.out] 9 [] wLt.S1 [] = true := by decide +kernel
-theorem eLtP : eOk (sLtP) lt lp [.out, .rd, .rd, .rd, .rd, .rd] 10 [] wLt.S0 [] = true := by decide +kernel
+theorem eLtP : eOk (sLtP) lt lp [.out, .rd, .rd, .rd, .rd, .rd] 10 [] wLt.S1 [] = true := by decide +kernel
 theorem eLpK : eOk (sLpK wLp.S3) lp lk [.out] 9 [] wLp.S3 [] = true := by decide +kernel
 theorem eLcK : eOk (sLcK) lc lk [.out] 9 [] wLc.S2 [] = true := by decide +kernel
 theorem rAm : wAm.S0.reg .rdi = some (.lit 32) ∧ wAm.S1.reg .rdi = some (.lit 32) := by decide +kernel

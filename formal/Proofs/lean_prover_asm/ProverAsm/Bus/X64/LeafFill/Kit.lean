@@ -111,6 +111,8 @@ structure Ok [Kraken.Labels] (x : Ctx) : Prop where
   ncols : (reg x.m0 .r9).toNat = x.cols.length
   z0lt : x.z0 + 3 < 2 ^ 64
   few : x.T < 96076792050570582
+  /-- The lanes' rows are `n &&& 4092`. -/
+  small : x.N < 4096
   /-- Every row that `fill` reads is in the columns. -/
   cover : ∀ t ∈ x.lb.terms, ∀ i ∈ srcCols t.1, ∀ z < x.n, x.z0 + z < (x.cols.getD i []).length
   /-- The constants. -/
