@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Forms.Edges
-public import ProverAsm.Bus.X64.Balance.Forms.Ends
+public import ProverAsm.Runtime.X64.Reach
 public import ProverAsm.Bus.X64.Balance.Forms.State
 public import ProverAsm.Runtime.X64.CallRule
 

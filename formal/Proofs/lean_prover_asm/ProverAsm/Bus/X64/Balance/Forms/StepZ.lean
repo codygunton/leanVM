@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.Balance.Forms.Ends
 public import ProverAsm.Bus.X64.Balance.Forms.StepA
 
 /-!
