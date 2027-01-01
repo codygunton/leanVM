@@ -94,9 +94,6 @@ theorem arg_own (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hk : CallKept 
   · exact h3 (line_region hi hy)
   · exact h7 ⟨r', List.mem_cons_of_mem _ hr', hy⟩
 
-theorem got_apart (hk : CallKept rt S σ T pool wp tb cell sc f taken a.ps m0 σ' lines own m) {l : Label} (hl : l ∈ runtimeSyms) (hg : GotApart q 1) {i : Nat} (hi : i < 8) : q ≠ gotAddr l + BitVec.ofNat 64 i := fun e ↦
-  hg l hl i hi (by rw [← e]; exact inRange_self (by decide))
-
 end
 
 section
@@ -116,9 +113,10 @@ theorem walk_al (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args
   refine walk_step hpl hw hpc (tmpl_wf H hAr hS hfm hrs hr hp) (Cut2.match_of hregs (fun w hw i hi ↦ ?_) hlab hal (fun p hp ↦ ?_) fun p hp ↦ ?_) hret hs cont
   · have h := (hwords w hw).byte hi
     rw [BitVec.add_assoc, ← BitVec.ofNat_add] at h
-    rw [h]
+    refine h.trans ?_
     unfold Sym.byteOf
     rw [Nat.pow_mul]
+    rfl
   · rw [hv] at hp
     cases hp
   · rw [hbd] at hp
