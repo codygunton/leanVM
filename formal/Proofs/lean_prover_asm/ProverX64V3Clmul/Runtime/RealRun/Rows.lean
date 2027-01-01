@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.Host
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C11_10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1210
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_09Start
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_17_entropy
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_01
@@ -55,16 +56,17 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03_complete
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_05_finish
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C8_03
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_05
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_05
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_06
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_07
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_08
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CPool
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CStackBudget
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CTopology
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CVec
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_05
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_06
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_07
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_08
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_09
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.DfKept
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotAlloc
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
@@ -102,6 +104,7 @@ def rows : List Row := ([
   Rows.c1217destructor,
   Rows.c1210,
   Rows.c1213,
+  Rows.rowC12_09Start,
   Rows.rowC12_12,
   Rows.rowC12_17_entropy,
   Rows.rowC1_01,
@@ -154,17 +157,18 @@ def rows : List Row := ([
   Rows.rowC5_05_finish,
   Rows.rowC8_03,
   Rows.rowC9_05,
-  Rows.rowD9_05,
-  Rows.rowD9_06,
-  Rows.rowD9_07,
-  Rows.rowD9_08,
-  Rows.rowD9_10,
   Rows.rowC1214,
   Rows.rowC1214state,
   Rows.rowC1208,
   Rows.rowC1205Budget,
   Rows.rowC1207,
   Rows.rowC1218Vec,
+  Rows.rowD9_05,
+  Rows.rowD9_06,
+  Rows.rowD9_07,
+  Rows.rowD9_08,
+  Rows.rowD9_09,
+  Rows.rowD9_10,
   Rows.dfKeptRow,
   Rows.mallocRow,
   Rows.memcpyRow,
@@ -174,10 +178,6 @@ def rows : List Row := ([
   Rows.p0910,
   Rows.windowRow,
   Rows.w3C701StackLog,
-  Rows.w3C806,
-  Rows.w3C806Mle,
-  Rows.w3C807,
-  Rows.w3C807Slot,
   Rows.w3C1001,
   Rows.w3C1002,
   Rows.w3C1003,
@@ -216,7 +216,11 @@ def rows : List Row := ([
   Rows.w3C808,
   Rows.w3C809,
   Rows.w3C810Column,
-  Rows.w3C810]).map Rows.Row.named
+  Rows.w3C810,
+  Rows.w3C806,
+  Rows.w3C806Mle,
+  Rows.w3C807,
+  Rows.w3C807Slot]).map Rows.Row.named
 
 end
 

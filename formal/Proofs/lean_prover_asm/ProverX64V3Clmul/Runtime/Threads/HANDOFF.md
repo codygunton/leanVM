@@ -370,4 +370,8 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   be ingested by lane B.
 - `start_safe`: a `StepAt` variant whose library steps depend on `g` (keys live, through `Lg`). It fixes its own
   bytes as `DrainEnds` does (`ThreadsAt`, `ErrnoCalls`, `OwnApart`).
-- The real-run check (recursion: 8 threads).
+- The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`, records
+  `w/lane-a4`): `StartBox`, `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and
+  the seventh worker, and `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight
+  threads: the seventh to start is worker 3) and `keccak` (the first); `plain` has one thread. The thread model's
+  premises are `not checked`. Re-run it on the shared records once they are re-recorded with the fresh image.
