@@ -16,7 +16,7 @@ worker's slot), `b2` finds the claim's range not empty and `b3` takes the slot (
 namespace ProverAsm.Bus.X64.Products.Tramp
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverAsm.Runtime
-open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus LeanVM.Parameters
+open ProverAsm.Runtime.X64 ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus LeanVM.Parameters
 
 @[expose] public section
 
@@ -36,16 +36,16 @@ public section
 
 section
 variable [Kraken.Labels] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {σ : RtState} {c : Claim} {m : MachineData}
+  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
 
 /-- The view's words after `__tls_get_addr` are in place. -/
-theorem Ctx.word_dT (hx : Ctx n S S' y cell tasks P inputs W σ c m) {dT : DataMem}
-    (hT : MemOk n S σ m dT) {a : BitVec 64} {v : Nat} (hw : (a, v) ∈ y.words) : WordAt dT a 8 v :=
+theorem Ctx.word_dT (hx : Ctx n S S' y cell tasks P inputs W O c m) {dT : DataMem}
+    (hT : MemOk n S O m dT) {a : BitVec 64} {v : Nat} (hw : (a, v) ∈ y.words) : WordAt dT a 8 v :=
   (hx.inv.1 _ hw).1.of_agree fun _ hi ↦ hx.JS_dT hT (word_JS hw hi)
 
 /-- The thread's `WORKER_ID` after `__tls_get_addr` is the claim's worker. -/
-theorem Ctx.cell_dT (hx : Ctx n S S' y cell tasks P inputs W σ c m) {dT : DataMem}
-    (hT : MemOk n S σ m dT) : WordAt dT cell 8 c.worker :=
+theorem Ctx.cell_dT (hx : Ctx n S S' y cell tasks P inputs W O c m) {dT : DataMem}
+    (hT : MemOk n S O m dT) : WordAt dT cell 8 c.worker :=
   hx.cw.of_agree fun _ hi ↦ hx.JS_dT hT (.inl (.inr (.inr (.inr (inRange_self_add hi (by decide))))))
 
 /-- The bytes of consecutive words of the view are job bytes. -/
@@ -57,7 +57,7 @@ theorem words_JS {a : BitVec 64} {k : Nat}
   rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at this
 
 /-- The bytes of consecutive words of the view are no slot's. -/
-theorem Ctx.words_notSlots (hx : Ctx n S S' y cell tasks P inputs W σ c m) {a : BitVec 64} {k : Nat}
+theorem Ctx.words_notSlots (hx : Ctx n S S' y cell tasks P inputs W O c m) {a : BitVec 64} {k : Nat}
     (h : ∀ j < k, ∃ v, (a + BitVec.ofNat 64 (8 * j), v) ∈ y.words) {i : Nat} (hi : i < 8 * k) :
     ¬ y.Slots (a + BitVec.ofNat 64 i) := by
   obtain ⟨v, hv⟩ := h (i / 8) (by omega)
@@ -88,8 +88,8 @@ theorem load_of_wordAt {E : Env} {r o : Nat} {a x : BitVec 64} (hb : E.base r = 
   rw [load_eq_wordOf, hb]; exact ofNat_wordOf hw
 
 /-- **`env2` is well formed** at a memory that keeps the entry's mapped memory and its job bytes. -/
-theorem Ctx.env2_wf (hx : Ctx n S S' y cell tasks P inputs W σ c m)
-    {st : MachineData} (hk : KeptOff σ.own m.dmem st.dmem)
+theorem Ctx.env2_wf (hx : Ctx n S S' y cell tasks P inputs W O c m)
+    {st : MachineData} (hk : KeptOff O m.dmem st.dmem)
     (hJ : ∀ p, JS y cell inputs W p → st.dmem.get? p = m.dmem.get? p) (ret : BitVec 64) :
     (env2 n m y c.worker st ret).WFRo := by
   have hmJ : ∀ {a : BitVec 64} {k : Nat}, (∀ i < k, JS y cell inputs W (a + BitVec.ofNat 64 i)) →
@@ -128,8 +128,8 @@ theorem Ctx.env2_wf (hx : Ctx n S S' y cell tasks P inputs W σ c m)
   · exact absurd rfl hne
 
 /-- `b2`'s slot address in `env2`: the worker's slot. -/
-theorem Ctx.env2_sa {tc : TrampCode} (hx : Ctx n S S' y cell tasks P inputs W σ c m) {st : MachineData}
-    (hT : MemOk n S σ m st.dmem) (hstride : y.stride = tc.stride)
+theorem Ctx.env2_sa {tc : TrampCode} (hx : Ctx n S S' y cell tasks P inputs W O c m) {st : MachineData}
+    (hT : MemOk n S O m st.dmem) (hstride : y.stride = tc.stride)
     (hrax : reg st .rax = BitVec.ofNat 64 c.worker) (ret : BitVec 64) :
     tc.sa.eval (env2 n m y c.worker st ret) = y.slot c.worker := by
   have l20 : (env2 n m y c.worker st ret).load 2 0 8 = y.slots := load_of_wordAt (a := y.v) rfl (by
@@ -139,8 +139,8 @@ theorem Ctx.env2_sa {tc : TrampCode} (hx : Ctx n S S' y cell tasks P inputs W σ
   rw [hrax, SlotView.slot, off, hstride, BitVec.mul_comm, ← BitVec.ofNat_mul]
 
 /-- The closures' environment, the word at the closures' word, in `env2`. -/
-theorem Ctx.env2_env (hx : Ctx n S S' y cell tasks P inputs W σ c m) {st : MachineData}
-    (hT : MemOk n S σ m st.dmem) (ret : BitVec 64) :
+theorem Ctx.env2_env (hx : Ctx n S S' y cell tasks P inputs W O c m) {st : MachineData}
+    (hT : MemOk n S O m st.dmem) (ret : BitVec 64) :
     (env2 n m y c.worker st ret).load 3 0 8 = y.env := load_of_wordAt (a := y.rc) rfl (by
   rw [BitVec.add_zero]; exact hx.word_dT hT (a := y.rc) (v := y.env.toNat) (by simp [SlotView.words]))
 
@@ -151,14 +151,14 @@ variable [Host] {tc : TrampCode} {k : Nat}
 
 /-- **`b1`**: from `b1` after `__tls_get_addr`, the worker's chunk is not empty; at `b2`, RAX the
 worker, memory unchanged. -/
-theorem b1_run (hp : Placed tc.code k) {S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-    {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {σ : RtState} {c : Claim} {m : MachineData}
-    (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m) (hcellNW : cell.toNat + 8 ≤ 2 ^ 64)
+theorem b1_run {C : WConf} (hp : Placed tc.code k) {S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
+    {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData} [FrW C S y c m]
+    (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m) (hcellNW : cell.toNat + 8 ≤ 2 ^ 64)
     {tb : BitVec 64} (hcell : tb + addrOf dtpoff = cell) {st : MachineState}
-    (hT : MemOk (3 * tc.m3) S σ m st.data.dmem)
+    (hT : MemOk (3 * tc.m3) S O m st.data.dmem)
     (hpc : st.pc = Host.addrOf (k + tc.o 1)) (hsp : rspOf st.data = fb (3 * tc.m3) m + 8#64)
     (hr12 : reg st.data .r12 = y.v) (hrax : reg st.data .rax = tb) :
-    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Host.addrOf (k + tc.o 2) ∧
+    Eventually C.tr (fun st1 ↦ st1.pc = Host.addrOf (k + tc.o 2) ∧
       st1.data.dmem = st.data.dmem ∧ rspOf st1.data = fb (3 * tc.m3) m + 8#64 ∧
       reg st1.data .r12 = y.v ∧ reg st1.data .rax = BitVec.ofNat 64 c.worker ∧
       (∀ r ∈ [Reg64.rbx, .rbp, .r13, .r14, .r15], reg st1.data r = reg st.data r) ∧
@@ -212,7 +212,7 @@ theorem b1_run (hp : Placed tc.code k) {S S' : Nat} {y : SlotView} {cell : BitVe
         simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
         show reg st.data .rax + addrOf dtpoff = cell + BitVec.ofInt 64 0
         rw [hrax, hcell]; exact (BitVec.add_zero _).symm, trivial⟩
-  refine exec_at_ro (blk_at hp (i := 1) (by decide)) tc.r1 hwf (fun _ h ↦ by cases h) hpc hm
+  refine exec_atW (blk_at hp (i := 1) (by decide)) tc.r1 hwf (fun _ h ↦ by cases h) (hx.env_wIn (by env_wr)) hpc hm
     fun st1 hm1 hpc1 ↦ .done _ ?_
   obtain ⟨hc1, hrax1, hrsp1, hr121, hkeep, hmem⟩ := tc.f1
   have hreg : ∀ r v, (tc.s 1).reg r = some v → reg st1.data r = v.eval E := fun r v h ↦ hm1.regs r v h
@@ -237,15 +237,15 @@ theorem b1_run (hp : Placed tc.code k) {S S' : Nat} {y : SlotView} {cell : BitVe
 
 /-- **`b2` and `b3`**: from `b2`, in `env2`, the claim's range is not empty and the slot is taken;
 the tag's low bit picks `b4` (set) or `b7` (clear). -/
-theorem b23_run (hp : Placed tc.code k) {S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-    {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {σ : RtState} {c : Claim} {m : MachineData}
-    (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m) (hstride : y.stride = tc.stride)
-    {st : MachineState} (hT : MemOk (3 * tc.m3) S σ m st.data.dmem) (ret : BitVec 64)
+theorem b23_run {C : WConf} (hp : Placed tc.code k) {S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
+    {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData} [FrW C S y c m]
+    (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m) (hstride : y.stride = tc.stride)
+    {st : MachineState} (hT : MemOk (3 * tc.m3) S O m st.data.dmem) (ret : BitVec 64)
     (hpc : st.pc = Host.addrOf (k + tc.o 2)) (hsp : rspOf st.data = fb (3 * tc.m3) m + 8#64)
     (hr12 : reg st.data .r12 = y.v) (hr14 : reg st.data .r14 = y.data)
     (hrax : reg st.data .rax = BitVec.ofNat 64 c.worker)
     (hbx : (reg st.data .rbx).toNat = c.stop) (hr15 : (reg st.data .r15).toNat = c.start) :
-    Eventually (step1 Host.exe) (fun st3 ↦ Match (env2 (3 * tc.m3) m y c.worker st.data ret) (tc.s 3) st3.data ∧
+    Eventually C.tr (fun st3 ↦ Match (env2 (3 * tc.m3) m y c.worker st.data ret) (tc.s 3) st3.data ∧
       st3.pc = (if wordOf st.data.dmem (y.slot c.worker) 8 % 2 = 1 then Host.addrOf (k + tc.o 4)
         else Host.addrOf (k + tc.o 7))) st := by
   let n := 3 * tc.m3
@@ -266,7 +266,7 @@ theorem b23_run (hp : Placed tc.code k) {S S' : Nat} {y : SlotView} {cell : BitV
       ⟨by show E.load 1 8 8 = y.rc + BitVec.ofInt 64 0; rw [l18]; exact (BitVec.add_zero _).symm,
         by show tc.sa.eval E = y.slot c.worker + BitVec.ofInt 64 0; rw [hsa]; exact (BitVec.add_zero _).symm,
         trivial⟩
-  refine exec_at_ro (blk_at hp (i := 2) (by decide)) tc.r2 hwf (fun _ h ↦ by cases h) hpc hm
+  refine exec_atW (blk_at hp (i := 2) (by decide)) tc.r2 hwf (fun _ h ↦ by cases h) (hx.env_wIn (by env_wr)) hpc hm
     fun st2 hm2 hpc2 ↦ ?_
   have hc2 : (SBool.not (.cmp .ult .W64 (.reg .r15) (.reg .rbx))).eval E = false := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64]
@@ -274,7 +274,7 @@ theorem b23_run (hp : Placed tc.code k) {S S' : Nat} {y : SlotView} {cell : BitV
     simp only [BitVec.ult, hr15, hbx, hx.claim.1, decide_true, Bool.not_true]
   have hpc2' := pc_cond_false hpc2 hc2
   rw [Nat.add_assoc, tc.next 2 (by simp)] at hpc2'
-  refine exec_at_ro (blk_at hp (i := 3) (by decide)) tc.r3 hwf (fun _ h ↦ by cases h) hpc2' hm2
+  refine exec_atW (blk_at hp (i := 3) (by decide)) tc.r3 hwf (fun _ h ↦ by cases h) (hx.env_wIn (by env_wr)) hpc2' hm2
     fun st3 hm3 hpc3 ↦ .done _ ⟨hm3, ?_⟩
   have hc3 : (SBool.cmp .eq .W8 (.bin .and .W8 (.load 4 0 8) (.lit 1)) (.lit 0)).eval E =
       decide (wordOf st.data.dmem (y.slot c.worker) 8 % 2 = 0) := by

@@ -16,7 +16,7 @@ buffer, `Mid` of `eT (i + 1)`, the frame kept above the return address but for t
 namespace ProverAsm.Bus.X64.Products.Tramp
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverAsm.Runtime
-open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open LeanVM.Parameters
 open ProverAsm.Contract.Commit.Room (SpecVia)
 
@@ -71,44 +71,54 @@ theorem gotAt_of [Kraken.Labels] {m st : MachineData} {S S' : Nat} {areas : List
 
 section
 variable [Kraken.Labels] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {σ : RtState} {c : Claim} {m : MachineData}
+  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
 
-/-- The runtime's precondition at the claim's start. -/
-theorem Ctx.rtPre (hx : Ctx n S S' y cell tasks P inputs W σ c m) {rt : Runtime}
-    (hrt : RtAt rt σ m.dmem) : RtPre rt S σ m :=
-  ⟨hx.st, hrt.1, hrt.2.1, fun p hp ↦ (hx.offRt p (.inr hp)).1, hrt.2.2,
-    fun l hl i hi h ↦ (hx.offRt _ (.inr h)).2 l hl i hi (by simp [InRange])⟩
+/-- The closure's GOT slots at the claim's start, off its stack and off `areas`. -/
+theorem Ctx.gotAt (hx : Ctx n S S' y cell tasks P inputs W O c m) (hg : GotIn O m.dmem) {areas : List (BitVec 64 × Nat)}
+    (ha : ∀ x ∈ areas, NoWrap x.1 x.2 ∧ 0 < x.2 ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRange x.1 x.2 (gotAddr l + BitVec.ofNat 64 i)) :
+    GotAt m S areas ["memcpy", "memset"] := by
+  have h1 := hx.rsp_ge
+  have h2 := hx.rsp_lt
+  have hstk : (rspOf m - BitVec.ofNat 64 S).toNat + (S + 8) ≤ 2 ^ 64 := by rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+  refine ⟨fun l hl ↦ ?_, hg.2⟩
+  have hl' : l ∈ runtimeSyms := (show ["memcpy", "memset"].Sublist runtimeSyms by decide).subset hl
+  obtain ⟨hw, hnw, -⟩ := hg.1 l hl
+  refine ⟨fun i hi ↦ ?_, hnw, apart_symm (apart_of_not_inRange hstk (by omega) (by decide) fun i hi h ↦
+      hx.offGot _ (.inr h) l hl' i hi (by simp [InRange])), fun x hx' ↦
+    apart_symm (apart_of_not_inRange (ha x hx').1 (ha x hx').2.1 (by decide) fun i hi ↦ (ha x hx').2.2 l hl' i hi)⟩
+  simp only [Int.toBytes_length] at hi
+  have hv := Sym.toBytes_setWidth (Kraken.Labels.label! l).toBitVec 8 i hi
+  simp only [BitVec.setWidth_eq] at hv
+  rw [List.getElem?_eq_getElem (by simpa only [Int.toBytes_length] using hi), Option.some.injEq] at hv
+  rw [hw.get? hi, hv, Sym.byteOf, Nat.pow_mul]
 
-/-- A byte of a GOT slot is no job byte. -/
-theorem Ctx.got_notJS (hx : Ctx n S S' y cell tasks P inputs W σ c m) {l : Label} (hl : l ∈ runtimeSyms)
-    {i : Nat} (hi : i < 8) : ¬ JS y cell inputs W (gotAddr l + BitVec.ofNat 64 i) := fun h ↦
-  (hx.offRt _ (.inl h)).2 l hl i hi (by simp [InRange])
-
-theorem Ctx.got_notRet (hx : Ctx n S S' y cell tasks P inputs W σ c m) {l : Label} (hl : l ∈ runtimeSyms)
-    {i : Nat} (hi : i < 8) : ¬ scratchRet m S (gotAddr l + BitVec.ofNat 64 i) := fun h ↦
-  (hx.offRt _ (.inr h)).2 l hl i hi (by simp [InRange])
+/-- A byte of a GOT slot is none that the claim writes. -/
+theorem Ctx.got_off (hx : Ctx n S S' y cell tasks P inputs W O c m) {l : Label} (hl : l ∈ runtimeSyms)
+    {i : Nat} (hi : i < 8) : ¬ ((y.Slots (gotAddr l + BitVec.ofNat 64 i) ∨ W (gotAddr l + BitVec.ofNat 64 i)) ∨
+      scratchRet m S (gotAddr l + BitVec.ofNat 64 i)) := fun h ↦ hx.offGot _ h l hl i hi (by simp [InRange])
 
 end
 
 section
 variable [Host] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {σ : RtState} {c : Claim} {m : MachineData} {Stp : MachineState → Prop}
+  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData} {Stp : MachineState → Prop}
   {val : Nat → List E} {out : Nat → DataMem → DataMem} {outs : Nat → List (BitVec 64 × Nat)}
   {Q : Nat → DataMem → Prop}
+variable {C : WConf} [FrW C S y c m] [OutW C outs c]
 
 /-- **A call of the closure** on task `i`, its buffer at `fb + buf`: at a stop entry, or back at
 the return address with RSP `fb + 8`, the callee-saved registers kept, task `i`'s value at the
 buffer, memory `Mid` of `eT (i + 1)`, the frame from `fb + 8` kept but for the buffer. -/
-theorem task_call {rt : Runtime} {cl : Label} (hcl : SlotTaskSpec Stp rt S' cl y tasks P inputs val outs Q)
-    (hok : OutsOk y tasks W val out outs Q) (hx : Ctx n S S' y cell tasks P inputs W σ c m)
-    (hrt : RtAt rt σ m.dmem) {dT : DataMem} (hT : MemOk n S σ m dT)
+theorem task_call {rt : Runtime} {cl : Label} (hcl : SlotTaskSpec C Stp rt S' cl y tasks P inputs val outs Q)
+    (hok : OutsOk y tasks W val out outs Q) (hx : Ctx n S S' y cell tasks P inputs W O c m)
+    (hrt : GotIn O m.dmem) {dT : DataMem} (hT : MemOk n S O m dT)
     (hdd : rt.DataOk (ClaimW y S W m) dT)
     {st : MachineState} (hpc : st.pc = Kraken.label! cl) (hrsp : rspOf st.data = fb n m)
     {buf : Nat} (hb1 : 8 ≤ buf) (hb2 : buf + 32 * n + 48 ≤ fr n)
     (hrdi : reg st.data .rdi = fb n m + BitVec.ofNat 64 buf) (hrsi : reg st.data .rsi = y.env)
     {i : Nat} (hi1 : c.start ≤ i) (hi2 : i < c.stop) (hrdx : reg st.data .rdx = BitVec.ofNat 64 i)
     (hmid : Mid S y c.worker m (eT out c dT i) st.data.dmem) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf st.data ∧
+    Eventually C.tr (fun st' ↦ (st'.pc = retOf st.data ∧
       rspOf st'.data = fb n m + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧
       EsAt st'.data.dmem (fb n m + BitVec.ofNat 64 buf) (val i) ∧
@@ -127,24 +137,24 @@ theorem task_call {rt : Runtime} {cl : Label} (hcl : SlotTaskSpec Stp rt S' cl y
   have hi64 : i < 2 ^ 64 := by have := hx.rdx; have := (reg m .rdx).isLt; omega
   have hloc := hok.loc
   -- Memory at the call, against the claim's start.
-  have hkept : KeptOff σ.own m.dmem st.data.dmem := fun q hno hq ↦
+  have hkept : KeptOff O m.dmem st.data.dmem := fun q hno hq ↦
     hmid.2 q (eT_kept hloc i q (hT.kept q hno hq))
-  have hsame : ∀ p, ¬ Low m S p → ¬ y.SlotB c.worker p → ¬ W p → ¬ scratch m S p → ¬ σ.own p →
+  have hsame : ∀ p, ¬ Low m S p → ¬ y.SlotB c.worker p → ¬ W p → ¬ scratch m S p → ¬ O p →
       (m.dmem.get? p).isSome → st.data.dmem.get? p = m.dmem.get? p := fun p hl hs hw hsc ho hm ↦ by
     rw [hmid.1 p fun h ↦ h.elim hl hs, eT_same hloc fun j _ hj hw' ↦ hw (hok.inW j (by omega) p hw')]
     exact hT.same p hsc ho hm
   have hJsame : ∀ p, JS y cell inputs W p → ¬ y.Slots p → ¬ W p → st.data.dmem.get? p = m.dmem.get? p :=
     fun p hp hs hw ↦ hsame p (hx.JS_notLow hp) (fun h ↦ hs (hx.slotB_slots h)) hw
-      (fun h ↦ hx.JS_off hp (by rw [scratch_iff hx.st] at h; omega)) (hx.offRt p (.inl hp)).1 (hx.JS_mapped hp)
+      (fun h ↦ hx.JS_off hp (by rw [scratch_iff hx.st] at h; omega)) (hx.offRt p (.inl hp)) (hx.JS_mapped hp)
   -- The callee's stack, inside the trampoline's below its saved registers.
   have hrspN : (rspOf st.data).toNat = (rspOf m).toNat - fr n := by rw [hrsp, hfb]
   have hst : StackOk st.data S' := by
-    have hstk : ∀ j < S' + 8, ¬ σ.own (rspOf st.data - BitVec.ofNat 64 S' + BitVec.ofNat 64 j) ∧
+    have hstk : ∀ j < S' + 8, ¬ O (rspOf st.data - BitVec.ofNat 64 S' + BitVec.ofNat 64 j) ∧
         (m.dmem.get? (rspOf st.data - BitVec.ofNat 64 S' + BitVec.ofNat 64 j)).isSome := fun j hj ↦ by
       have hm := hx.st.2.2 (S - fr n - S' + j) (by omega)
       have hsr : scratchRet m S (rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fr n - S' + j)) :=
         inRange_add_lt (by omega) (by omega)
-      have hof := (hx.offRt _ (.inr hsr)).1
+      have hof := hx.offRt _ (.inr hsr)
       have e := stack_shift (a := rspOf m) (S := S) (F := fr n) (S' := S') (j := j) (by omega) (by omega)
       rw [e] at hm hof
       rw [hrsp]
@@ -210,23 +220,23 @@ theorem task_call {rt : Runtime} {cl : Label} (hcl : SlotTaskSpec Stp rt S' cl y
         exact hbufJS p hpr (.inr (.inl hp))
       · exact (hx.ap p (.inr hp)).2 (hok.inW i hiT p ⟨r, hr, hpr⟩)
     · have hl : ["memcpy", "memset"].Sublist runtimeSyms := by decide
-      have hg := (RtPre.gotAt (hx.rtPre hrt) hl (areas := outs') (by
+      have hg := hx.gotAt hrt (areas := outs') (by
         intro r hr
         rcases List.mem_cons.mp hr with rfl | hr
         · rw [hrdi]
           refine ⟨hbufNW, by omega, fun l hl' j hj h ↦ ?_⟩
-          exact (hx.offRt _ (.inr (by
+          exact hx.offGot _ (.inr (by
             have := (hbufN _).mp h
-            rw [scratchRet_iff hx.st]; omega))).2 l hl' j hj (hin1 _)
+            rw [scratchRet_iff hx.st]; omega)) l hl' j hj (hin1 _)
         · refine ⟨hok.noWrap i hiT r hr, hok.pos i hiT r hr, fun l hl' j hj h ↦ ?_⟩
-          exact (hx.offRt _ (.inl (hWJS _ ⟨r, hr, h⟩))).2 l hl' j hj (hin1 _))).1
+          exact hx.offGot _ (.inl (.inr (hok.inW i hiT _ ⟨r, hr, h⟩))) l hl' j hj (hin1 _))
       refine gotAt_of hg (fun l hl' j hj ↦ ?_) (by rw [hstkN, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega)
         (by rw [hstkN, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega)
       have hlR : l ∈ runtimeSyms := hl.subset hl'
-      have hnJ := hx.got_notJS hlR hj
-      have hnR := hx.got_notRet hlR hj
-      refine hsame _ (fun h ↦ hnR ?_) (fun h ↦ hnJ (hx.slotB_JS h)) (fun h ↦ hnJ (.inr (.inr (.inr h))))
-        (fun h ↦ hnR ?_) ((hrt.2.2.1 l hlR).2.2 j hj) ((hrt.2.2.1 l hlR).1.1 j hj)
+      have hno := hx.got_off hlR hj
+      have hnR := fun h ↦ hno (.inr h)
+      refine hsame _ (fun h ↦ hnR ?_) (fun h ↦ hno (.inl (.inl (hx.slotB_slots h)))) (fun h ↦ hno (.inl (.inr h)))
+        (fun h ↦ hnR ?_) ((hrt.1 l hl').2.2 j hj) ((hrt.1 l hl').1.1 j hj)
       · have := (low_iff hx).mp h; rw [scratchRet_iff hx.st]; omega
       · have := (scratch_iff hx.st).mp h; rw [scratchRet_iff hx.st]; omega
     · intro d' hd'
@@ -235,7 +245,7 @@ theorem task_call {rt : Runtime} {cl : Label} (hcl : SlotTaskSpec Stp rt S' cl y
     · intro r hr
       rcases List.mem_cons.mp hr with rfl | hr
       · refine ⟨fun j hj ↦ hkept _ ?_ ?_, ?_⟩
-        · show ¬ σ.own (reg st.data .rdi + BitVec.ofNat 64 j)
+        · show ¬ O (reg st.data .rdi + BitVec.ofNat 64 j)
           rw [hrdi, BitVec.add_assoc, ← BitVec.ofNat_add]
           exact hx.frame_off (by omega)
         · show (m.dmem.get? (reg st.data .rdi + BitVec.ofNat 64 j)).isSome
@@ -246,7 +256,7 @@ theorem task_call {rt : Runtime} {cl : Label} (hcl : SlotTaskSpec Stp rt S' cl y
           refine ⟨hbufNW, Or.inr ?_⟩
           rw [hstkN, hx.fb_add_toNat (by omega)]
           omega
-      · exact ⟨fun j hj ↦ hkept _ (hx.offRt _ (.inl (hrW r hr j hj))).1 (hx.JS_mapped (hrW r hr j hj)),
+      · exact ⟨fun j hj ↦ hkept _ (hx.offRt _ (.inl (hrW r hr j hj))) (hx.JS_mapped (hrW r hr j hj)),
           hoffJS (hok.noWrap i hiT r hr) (hok.pos i hiT r hr) (hrW r hr)⟩
     · refine List.Pairwise.cons (fun r hr ↦ ?_) (hok.apart i hiT)
       show Apart (reg st.data .rdi) (24 * y.k) r.1 r.2
@@ -278,7 +288,14 @@ theorem task_call {rt : Runtime} {cl : Label} (hcl : SlotTaskSpec Stp rt S' cl y
   have hP : TaskPre S' inputs P outs' st.data ∧ reg st.data .rsi = y.env ∧ (reg st.data .rdx).toNat = i ∧
       TaskData rt S' outs' st.data :=
     ⟨hpre, hrsi, by rw [hrdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hi64], hdr⟩
-  refine Eventually.bind (SpecVia.apply (hcl i hiT) hpc hP) fun st' h ↦ h.elim (fun ⟨hpc', hrsp', hpost⟩ ↦ ?_)
+  have hWr : ∀ p, TaskW S' outs' st.data p → C.Wr p := by
+    rintro p (h | ⟨r, hr, hpr⟩)
+    · exact FrW.stk (y := y) (c := c) p (hretRet p h)
+    · rcases List.mem_cons.mp hr with rfl | hr
+      · rw [hrdi] at hpr
+        exact FrW.stk (y := y) (c := c) p (hlowR p (hbufLow p hpr))
+      · exact OutW.out (outs := outs) (c := c) i hi1 hi2 p ⟨r, hr, hpr⟩
+  refine Eventually.bindR (SpecViaW.apply (hcl i hiT) hpc hP hWr) fun st' h ↦ h.elim (fun ⟨hpc', hrsp', hpost⟩ ↦ ?_)
     fun hs ↦ .done _ (.inr hs)
   obtain ⟨hdf', hsv, hso, ⟨hes, hq⟩⟩ := hpost
   have hscrLow : ∀ p, scratch st.data S' p → Low m S p := fun p h ↦ by

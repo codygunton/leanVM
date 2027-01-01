@@ -12,7 +12,7 @@ public import ProverAsm.Bus.X64.Products.Slots.Tramp.First
 namespace ProverAsm.Bus.X64.Products.Tramp
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverAsm.Runtime
-open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open LeanVM.Parameters
 open ProverX64V3Clmul.Calib (frameEnv frame_add frame_rsp load_ret)
 
@@ -28,15 +28,16 @@ public section
 
 section
 variable [Host] {tc : TrampCode} {k S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {σ : RtState} {c : Claim} {m : MachineData}
+  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
   {val : Nat → List E} {out : Nat → DataMem → DataMem} {outs : Nat → List (BitVec 64 × Nat)}
   {Q : Nat → DataMem → Prop} {dT : DataMem}
+variable {C : WConf} [FrW C S y c m]
 
 /-- **The epilogue**: the slot put back, the saved registers popped, back at the return address. -/
-theorem epi_run (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
-    (hok : OutsOk y tasks W val out outs Q) (hT : MemOk (3 * tc.m3) S σ m dT) {st : MachineState}
+theorem epi_run (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
+    (hok : OutsOk y tasks W val out outs Q) (hT : MemOk (3 * tc.m3) S O m dT) {st : MachineState}
     (h : EpiAt tc k S y val out c m dT st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually C.tr (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg m r) ∧
       (∀ i < 8 + 32 * (3 * tc.m3), st'.data.dmem.get? (y.slot c.worker + BitVec.ofNat 64 i) =
         some ((outBytes (acc y val c dT c.stop)).getD i 0)) ∧
@@ -50,13 +51,13 @@ theorem epi_run (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks 
   have hsl := hx.slot_lt
   have hfr48 : 48 ≤ fr (3 * tc.m3) := by unfold fr; omega
   let env := frameEnv m st.data (fr (3 * tc.m3)) [(y.slot c.worker, 8 + 32 * (3 * tc.m3))]
-  have hkept : KeptOff σ.own m.dmem st.data.dmem := fun q hno hq ↦
+  have hkept : KeptOff O m.dmem st.data.dmem := fun q hno hq ↦
     h.mid.2 q (eT_kept hok.loc _ q (hT.kept q hno hq))
   have Js : ∀ i < 8 + 32 * (3 * tc.m3), JS y cell inputs W (y.slot c.worker + BitVec.ofNat 64 i) := fun i hi ↦
     hx.slotB_JS (hx.slotB_add hi)
   have hwf : env.WF :=
     Env.wf_of ⟨⟨hx.frame_mid hok hT h.mid, hx.frame_noWrap⟩,
-      ⟨fun i hi ↦ hkept _ (hx.offRt _ (.inl (Js i hi))).1 (hx.slot_mapped i hi), hsl⟩, trivial⟩
+      ⟨fun i hi ↦ hkept _ (hx.offRt _ (.inl (Js i hi))) (hx.slot_mapped i hi), hsl⟩, trivial⟩
       (List.pairwise_pair.mpr (hx.frame_apart (by omega) Js))
   have hm : Match env (exitS (3 * tc.m3)) st.data :=
     match_withY (match_ofMachine (m := st.data) (regions := [(fb (3 * tc.m3) m, fr (3 * tc.m3) + 8), (y.slot c.worker, 8 + 32 * (3 * tc.m3))])
@@ -66,7 +67,7 @@ theorem epi_run (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks 
       ⟨by show rspOf st.data = fb (3 * tc.m3) m + BitVec.ofInt 64 8; rw [h.sp]; rfl,
         by show reg st.data .r12 = y.slot c.worker + BitVec.ofInt 64 0; rw [h.r12]; exact (BitVec.add_zero _).symm,
         trivial⟩ trivial trivial trivial) (fun _ ↦ rfl) h.ym
-  refine exec_at (blk_at hp (i := 12) (by decide)) tc.r12 hwf (fun _ h ↦ by cases h) h.pc hm
+  refine exec_atW (blk_at hp (i := 12) (by decide)) tc.r12 hwf.toWFRo (fun _ h ↦ by cases h) (hx.env_wIn (by env_wr)) h.pc hm
     fun st' hm' hpc' ↦ .done _ ?_
   obtain ⟨hrbx, hr12, hr13, hr14, hr15, hrbp, hrsp, htag, hlanes, hwr⟩ := tc.f12
   -- The frame's top, the saved registers and the return address, is as at `dT`.
