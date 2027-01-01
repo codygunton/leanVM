@@ -183,9 +183,11 @@ def startChecks (e g : String) : List Premise :=
       (fun s ↦ s!"count {wordVal s (tpOf s) 8}") "x0 + 1 = the word at tp",
     atHost e "eq_hMod" (fun h _ ↦ letI : Host := h; (addrOf dtorsKeyLabel).toNat % 8 == 0)
       (fun h _ ↦ letI : Host := h; s!"DTORS {(addrOf dtorsKeyLabel).toNat}") "std's DTORS key",
-    atStop e "WordAt" (fun s ↦ mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8))
+    atHost e "WordAt" (fun h s ↦ letI : Host := h; slotBoundB s "syscall")
+      (fun _ _ ↦ "syscall's GOT slot") "the slot holds syscall's address",
+    atStop e "WordAt#2" (fun s ↦ mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8))
       (fun s ↦ s!"tp {(tpOf s).toNat}") "x0 + 1 = the word at tp",
-    atStop e "WordAt#2" (fun s ↦ mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8)
+    atStop e "WordAt#3" (fun s ↦ mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8)
       (fun s ↦ s!"p {(poolOf s).toNat}") "wp = the word at p + 576",
     { name := "+ ready: StartEnd.ready at the first generation load", stops := [e, g]
       check := fun c ↦ c.at e fun s0 ↦ c.at g fun s ↦ c.onHost fun h ↦ letI : Host := h
