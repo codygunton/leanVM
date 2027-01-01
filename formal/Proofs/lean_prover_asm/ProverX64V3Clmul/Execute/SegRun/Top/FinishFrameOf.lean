@@ -39,6 +39,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.StringWriteStr
 public import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne7
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow
+public import ProverX64V3Clmul.Runtime.DispKit.LibDf
 import ProverX64V3Clmul.Execute.SegRun.Top.MergeLibPlaced
 import ProverAsm.Heavy
 
@@ -101,13 +102,13 @@ def ColdSetupAt [Host] (c : SegRun.Top.Ctx) (σ σ1 : RtState) (pn : List Region
 
 /-- **The merge of a pass's segments.** At 2131 all workers of the pass from `s` have joined (`AtRan`), and in the model the segments `gs` succeed and their merge gives `w`. Then the machine reaches `finish` (3625) with
 everything that `finish` asks, or it ends at a refused allocation.
-`LinksBy s` holds at each pass of the loop (`finish_at_join`). -/
+`LinksBy s` holds at each pass of the loop (`finish_at_join`). `LibDf` asks only that `bcmp` and the two setups return with the direction flag clear. It is in the place of `DfKept`, that no step of the process sets the flag, which is false for a C library that copies backwards. -/
 def FinishFrame [Host] (fns : List (Kraken.Label × List Directive)) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (c : SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState)
     (ob : BitVec 64) (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (z : StackParts),
     -- the library, the stack, the placed code
     RuntimeContracts c.rt libcStack workerStack tls cell off → libcStack ≤ c.S →
-    PinnedCalleePlacement fns mergeCode → DfKept → Placed SegmentsRun.code c.k →
+    PinnedCalleePlacement fns mergeCode → DispKit.LibDf c.rt libcStack tls off → Placed SegmentsRun.code c.k →
     -- the call: `c` is the call as it started, or as it goes on after a dispatch that set the pool up
     (∀ q, c.KSreads q → c.K.reads q) →
     (∃ entry : SegRun.Top.Ctx, NoWrap entry.pl 48 ∧
@@ -160,7 +161,7 @@ theorem finishFrame : FinishFrame fns libcStack workerStack tls cell off := by
   have hM : Merge.MergePlaced := .of_codes fun code h ↦ by
     obtain ⟨f, hf, rfl⟩ := List.mem_map.mp (hP.1 (mergeFnCodes_subset h))
     exact hP.2 f hf
-  exact finish_frame_of_pre (mergeLib_placed (S := c.S + WalkMem.walkFrame) hR (by unfold WalkMem.walkFrame; omega) hM (.of_kept hdf hR.1.2.2.2.2.2.1)) hp he hks' hpl hO hA hlk hob hr hm hsi hz
+  exact finish_frame_of_pre (mergeLib_placed (S := c.S + WalkMem.walkFrame) hR (by unfold WalkMem.walkFrame; omega) hM hdf.bcmp) hp he hks' hpl hO hA hlk hob hr hm hsi hz
 
 /-- **At the workers' join (2131) of a dispatch in the run** (`JoinedCut`), for the pass from `s` with the loop's bounds (`LoopBy`), `FinishFrame`'s premises on the state are there: `LinksBy s` from the
 bounds (`SizesBy.links`), and `AtRan`, `SiteIn` and the address of the results from the join. So `finish`'s entry follows, as in `FinishFrame`.
