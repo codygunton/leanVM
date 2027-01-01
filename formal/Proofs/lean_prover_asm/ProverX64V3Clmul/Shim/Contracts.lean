@@ -4,6 +4,7 @@ public import ProverAsm.Model.End.Entry
 public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Shim.Spec
 public import ProverX64V3Clmul.Shim.Start.Statics
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `leanvm_prover_prove`'s callees and entry, as hypotheses
@@ -133,7 +134,7 @@ def CpuProvePreGot [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
     (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat)
     (m : MachineData) : Prop :=
   let res := reg m .rdi; let pa := reg m .rsi; let pi := reg m .r8
-  RtPre rt S σ m ∧ m.df = false ∧ PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
+  RtPre rt S σ m ∧ CallRule m ∧ PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
     (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
     (∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧
@@ -147,7 +148,7 @@ theorem CpuProvePreGot.toPre [Kraken.Labels] {PR : ProgramRepr} {rt : Runtime} {
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} {m : MachineData}
     (h : CpuProvePreGot PR rt S σ x program bl ρ m) : CpuProvePre PR rt S σ x program bl ρ m :=
   have ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
-  ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12.1, h13⟩
+  ⟨h1, h2.df, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12.1, h13⟩
 
 /-- RSP at the entry, `8` off a multiple of 16 (the ABI's). -/
 theorem CpuProvePreGot.align [Kraken.Labels] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {σ : RtState} {x : Input}

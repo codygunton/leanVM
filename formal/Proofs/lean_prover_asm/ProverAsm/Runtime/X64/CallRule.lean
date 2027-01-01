@@ -47,6 +47,13 @@ theorem CallRule.of_sub (h : (rspOf m0).toNat % 16 = 8) (hr : rspOf m = rspOf m0
 theorem CallRule.same (h : CallRule m0) (hr : rspOf m = rspOf m0) (hd : m.df = false) : CallRule m :=
   .sub (n := 0) h (by rw [hr, BitVec.sub_zero]) (by decide) hd
 
+/-- **The rule at a call's entry**, the caller's RSP `R` a multiple of 16: the call pushed the return address. -/
+theorem CallRule.of_push {R : BitVec 64} (h : R.toNat % 16 = 0) (hr : rspOf m = R - 8#64) (hd : m.df = false) : CallRule m := by
+  refine .of ?_ hd
+  rw [hr, BitVec.toNat_sub]
+  simp only [BitVec.toNat_ofNat]
+  omega
+
 /-- The rule from its two parts. -/
 theorem DataRule.of_data (hc : CallRule m) (hd : rt.DataOk W m.dmem) : DataRule rt W m := ⟨hc, hd⟩
 

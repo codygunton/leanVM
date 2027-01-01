@@ -179,8 +179,8 @@ theorem consts_rd (hv : RdN S σ0 a b0 m0 (addrOf strWriteVtLabel) 32)
 /-- **The `Formatter` for a callee**, entered `F` bytes below the entry's RSP. -/
 theorem FCtx.move (h : FCtx rt S σ0 L a b0 f m0) (hr : Run rt σ0 L a b0 m0 σ b d1) (hSf : Sf + F ≤ S)
     (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
-    (hs : ∀ p, Rd S σ0 a b0 m0 p → d1.dmem.get? p = m0.dmem.get? p) : FCtx rt Sf σ L a b f d1 where
-  w := hr.pre h.w hSf hd
+    (hF16 : F % 16 = 0) (hs : ∀ p, Rd S σ0 a b0 m0 p → d1.dmem.get? p = m0.dmem.get? p) : FCtx rt Sf σ L a b f d1 where
+  w := hr.pre h.w hSf hd hF16
   f0 := by
     have := word_rd (o := 0) h.frd (by omega) hs (by rw [BitVec.add_zero]; exact h.f0)
     rwa [BitVec.add_zero] at this
@@ -342,7 +342,7 @@ theorem to_pad {tr : Steps} [TakesV tr]
   have hd := rsp0 (ProverAsm.Commit.X64.Finish.At2.tail_rt hA.toAt2 hm hok).1
   have hdi' : reg st1.data .rdi = reg m0 .rsi := (hm.regs .rdi (.var 4) hdi).trans (hA.fixed.regs .rsi)
   exact wtail hw (Nat.zero_le S) (Nat.le_refl S) hA rfl hm hok rfl hw.run hpc (hpad σ0 b0)
-    { c := by rw [hdi']; exact hpre.c.move hr1 (F := 0) (by omega) hd hsame
+    { c := by rw [hdi']; exact hpre.c.move hr1 (F := 0) (by omega) hd (by decide) hsame
       len := hdx
       bytes := by rw [hsi]; exact bytes_rd hrd hsame hby
       rd := by rw [hsi]; exact hr1.rdN hw (F := 0) (by omega) hd hrd } rfl (Nat.le_max_left _ _)

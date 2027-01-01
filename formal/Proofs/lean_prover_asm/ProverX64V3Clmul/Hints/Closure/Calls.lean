@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Closure.Run
 public import ProverX64V3Clmul.Hints.LogMiss.Index
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `TABLE`'s closure: calls from the frame's base
@@ -124,7 +126,7 @@ theorem memcpy_call (C : CCtx c) {σ : RtState} {B : List Region}
     {st : MachineState} (cr : CCarry c σ B st.data) (hr : rspOf st.data = c.base)
     (hdf : st.data.df = false) {dst src : BitVec 64} {n : Nat} (hrdi : reg st.data .rdi = dst)
     (hrsi : reg st.data .rsi = src) (hrdx : (reg st.data .rdx).toNat = n)
-    (hmd : Mapped st.data.dmem dst n) (hms : Mapped st.data.dmem src n) (hnd : NoWrap dst n)
+    (hmd : Mapped st.data.dmem dst n) (hms : Mapped st.data.dmem src n) (hnd : NoWrap dst n) (hno : ∀ i < n, ¬ σ.own (dst + BitVec.ofNat 64 i))
     (hns : NoWrap src n) (hds : Apart dst n src n) (hdr : Apart dst n c.base 8)
     (hrd : ∀ q, InRange src n q → c.run.Rd st.data.dmem q) (hwr : ∀ q, InRange dst n q → c.run.Wr st.data.dmem q)
     (hdst : c.base.toNat ≤ dst.toNat ∨ dst.toNat + n ≤ (rspOf c.m0).toNat - c.N) {env : Env}
@@ -141,7 +143,10 @@ theorem memcpy_call (C : CCtx c) {σ : RtState} {B : List Region}
     unfold MemcpyPre
     simp only [hrdi, hrsi, hrdx, hr]
     exact ⟨hst0, hmd, hms, hnd, hns, hds, hdr⟩
-  refine Cfg.call_thenR hpc (C.ok.memcpy _ C.budgetS) ⟨⟨⟨hpre, hst, hdf⟩, by rw [hrsi, hrdx]; exact hrd,
+  refine Cfg.call_thenR hpc (C.ok.memcpy _ C.budgetS) ⟨⟨⟨hpre, hst, .of_rt (by call_rule hdf) (cr.rtPre C hr) fun q hq ↦ by
+      rw [hrdi, hrdx] at hq
+      obtain ⟨i, hi, rfl⟩ := inRange_elim hq
+      exact hno i hi⟩, by rw [hrsi, hrdx]; exact hrd,
     by rw [hrdi, hrdx]; exact hwr⟩, C.onStk hr (Nat.le_refl _)⟩ fun st' hpc' hrsp' ⟨hup, hdf'⟩ ↦ ?_
   obtain ⟨⟨dd, hpost, hsod⟩, hk⟩ := hup
   unfold MemcpyPost at hpost

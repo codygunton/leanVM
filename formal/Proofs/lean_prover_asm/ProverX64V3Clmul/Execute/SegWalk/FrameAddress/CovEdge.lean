@@ -169,7 +169,7 @@ theorem cov_at (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q o) {st' : MachineSt
     ok_entryCov.1 (cov_fresh H hh hk hj hsame) (cov_alias H hh hk) (cov_bound H hh hk)
     (fun a ha ↦ .inl (covered_all (σ := σCov) (ex := []) (fun _ _ ↦ rfl) ok_entryCov.2
       (ha.elim (fun h ↦ by rw [List.append_nil] at h; exact h) False.elim)))
-    ⟨gC1_gh H, hsame, hm.df.trans H.on.df⟩
+    ⟨gC1_gh H, hsame, hm.df.trans H.on.df.df⟩
 
 end
 

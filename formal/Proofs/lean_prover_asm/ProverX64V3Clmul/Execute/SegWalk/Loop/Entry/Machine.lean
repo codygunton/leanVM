@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Entry.Held
 public import ProverX64V3Clmul.Execute.SegWalk.Glue
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `walk::<Segment>`'s prologue: the machine at its leaf (x86-64)
@@ -178,7 +180,7 @@ theorem Opened.leaf_segOn (hm : Match (E.env rt stop) wEntry.S0 m') (hrsp : rspO
     fun hb hro ↦ BytesAt.of_agree hb fun i hi ↦ agRB _ (hro i hi)
   refine
     { rt := E.leaf_rt P hS hm hrsp
-      df := hm.df.trans P.df
+      df := (by call_rule hm.df.trans P.df)
       held := SegHeld.agree (E.segHeld P) hk fun p hp ↦ hag p (E.foot_eoff P hp)
       consts := HintsConsts.of_agree P.hints.1 (fun p hp ↦ agRB p (.inl hp)) hN.1 hn' h1 h2
       vtable := ⟨⟨P.hints.2.1.1.of_agree fun i hi ↦ agRB _ (.inr (.inl (inRange_off0 hi))),

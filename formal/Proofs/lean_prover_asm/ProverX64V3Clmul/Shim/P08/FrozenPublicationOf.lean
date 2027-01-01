@@ -164,7 +164,7 @@ def ExecutorFirst [Host] (c : Call) : Prop :=
     ExecuteWithSharedBy c.Clean ColdStop (publishVocab c.tb c.tlsOff c.σ c.m c.m.dmem) (shimRepr.only (· = c.program)) C (ProverAsm.Contract.Prove.pagedReprOf Unit PagesExact) (c.rt.withBudget c.lib) (c.S - 1024) c.x Z c.σ c.m
 
 /-- **`memcpy` passes no exit.** -/
-def MemcpyFirst [Host] (c : Call) : Prop := Shim.CpuProve.MemcpyBy (step1 Host.exe) (c.S - 1024) → Shim.CpuProve.MemcpyBy c.Clean (c.S - 1024)
+def MemcpyFirst [Host] (c : Call) : Prop := Shim.CpuProve.MemcpyBy c.rt (step1 Host.exe) (c.S - 1024) → Shim.CpuProve.MemcpyBy c.rt c.Clean (c.S - 1024)
 
 /-- **The call of `layout_of` from `prove_execution` passes no exit**: what the text's `LayoutOfSpec` says of it by steps of the machine holds by steps that pass none. -/
 def LayoutFirst [Host] (c : Call) : Prop :=
@@ -361,7 +361,7 @@ theorem frozen_p08_of
         have h2 : Execute.ExecOnce.frameSize = 2896 := rfl
         omega) ⟨m', Kraken.label! ProverAsm.Contract.Prove.executeWithLabel⟩ (fun _ ↦ (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨m', Kraken.label! ProverAsm.Contract.Prove.executeWithLabel⟩))) hser hC σ' H' program' bl' m' hm'
     exact Eventually.monoR (DispKit.eventually_tied h) fun _ ↦ Or.imp_right fun h ↦ h.elim (fun h ↦ .inl h.1) fun h ↦ .inr h.setupStop
-  have hcopy : Shim.CpuProve.MemcpyBy c.Clean (S - 1024) := h_memcpyFirst c H (a7.memcpy.up (show Sr ≤ S - 1024 by
+  have hcopy : Shim.CpuProve.MemcpyBy c.rt c.Clean (S - 1024) := h_memcpyFirst c H (a7.memcpy.up (show Sr ≤ S - 1024 by
     have h1 : Sr ≤ c.lib := Nat.le_max_left _ _
     omega))
   -- the sizes of the run and of the program

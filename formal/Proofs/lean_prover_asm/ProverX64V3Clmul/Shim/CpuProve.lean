@@ -1405,13 +1405,13 @@ theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k)
       RunP.imp h.p fun _ _ _ ↦ trivial⟩)
 
 /-- `memcpy`'s contract by steps of `tc`; for the machine's steps it is `MemcpySpec`. -/
-def MemcpyBy (tc : MachineState → (MachineState → Prop) → Prop) (S : Nat) : Prop :=
-  SpecR tc (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false) fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false
+def MemcpyBy (rt : Runtime) (tc : MachineState → (MachineState → Prop) → Prop) (S : Nat) : Prop :=
+  SpecR tc (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ DataRule rt (CopyMem S m) m) fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false
 
 /-- **The call of `memcpy`**: `execute_with`'s result copied from `376(%rsp)` to `672(%rsp)`. The entry's facts may be at a runtime
 `rt0` with weaker invariants than the run's. -/
 theorem afterExec_step_in {tc tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} {rt0 : Runtime} {B : List HeapBlock → List HeapBlock → Prop} (hW : Walks tr code k (jumpTable code) cuts afterExec) (hcall : CallsBy tc tr (Kraken.label! "memcpy") (Host.addrOf (k + 31)) Stp)
-    (hK : FromRuntime σ0 m0 K) (hmc : MemcpyBy tc Sc) (hS : Sc + frameSize ≤ S)
+    (hK : FromRuntime σ0 m0 K) (hmc : MemcpyBy rt tc Sc) (hS : Sc + frameSize ≤ S)
     (hpre : CpuProvePreGot PR rt0 S σ0 x program bl (reg m0 .r9).toNat m0) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH afterExec (RunP K B XR C rt σ0 m0 x program 384) g st (rtRel σ0.own)) :
@@ -1470,9 +1470,14 @@ theorem afterExec_step_in {tc tr : MachineState → (MachineState → Prop) → 
     simp only at h2
     rw [toNat_add_ofNat _ _ (by omega)] at h2
     omega
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sc ∧ st1.data.df = false := by
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sc ∧ DataRule rt (CopyMem Sc st1.data) st1.data := by
     refine ⟨⟨⟨by omega, by rw [hrsp]; omega, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
-      (rtpre_callee hpre.1 hS hrsp hk01 hrt1).1, hm.df.trans hdf⟩
+      (rtpre_callee hpre.1 hS hrsp hk01 hrt1).1, .of_rt (by call_rule hm.df.trans hdf) (rtpre_callee hpre.1 hS hrsp hk01 hrt1) fun q hq ho ↦ ?_⟩
+    rotate_right
+    · rw [hrdi, hrdx] at hq
+      obtain ⟨i, hi, rfl⟩ := hq.offset
+      rw [addr_add] at ho
+      exact not_ent (hrt1.2.2.2 _ ho) (hent _ (by omega))
     · rw [hrsp]
       have := (hframe (o := 0) (n := 8) (by omega) (by omega)).1 i (by omega)
       simpa using this

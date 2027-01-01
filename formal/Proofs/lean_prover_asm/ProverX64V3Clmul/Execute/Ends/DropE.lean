@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.Ends.Drop
 public import ProverX64V3Clmul.Execute.SegWalk.RunIn
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A walk's exits under a run (x86-64): the walks and the frees
@@ -71,7 +73,7 @@ theorem free_call_offE (hE : E.Ok) {σ : RtState} {S n : Nat} (hbud : E.rt.budge
   obtain ⟨m, pc⟩ := st
   simp only at hpc
   subst hpc
-  refine Eventually.bindR (hE.free S hbud σ n m ⟨⟨hpre, hlive, hoff, hdf, hthaw⟩, hstk⟩) fun st' ⟨h1, h2, ⟨σ', hp⟩, h4⟩ ↦ ?_
+  refine Eventually.bindR (hE.free S hbud σ n m ⟨⟨hpre, hlive, hoff, (by call_rule hdf), hthaw⟩, hstk⟩) fun st' ⟨h1, h2, ⟨σ', hp⟩, h4⟩ ↦ ?_
   rcases hp with ⟨⟨h0, -⟩ | ⟨-, hpost, hl⟩, hhk⟩
   · exact absurd h0 (hpre.2.2.1.2.2 _ hlive).2.2.1
   · exact cont st' σ' h1 h2 hpost.regs h4 (ProverX64V3Clmul.KeccakGkr.Frame.of_postRel hpost fun _ h ↦ h) hl hhk

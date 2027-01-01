@@ -438,7 +438,7 @@ theorem index_new_run (hC : C.OkW) (hp : Placed code k) {S : Nat} (hSb : C.rt.bu
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm1.regs _ _ hrdi1]; rfl
   -- `malloc(256)`.
-  refine Cfg.call_thenR hpc1 (hC.malloc S hSb σ) ⟨⟨hpre1, by rw [erdi1]; decide, (by call_rule hdf1.trans hdf)⟩,
+  refine Cfg.call_thenR hpc1 (hC.malloc S hSb σ) ⟨⟨hpre1, by rw [erdi1]; decide, (by call_rule hdf1.trans hdf.df)⟩,
     hstk.below ersp1 le_rfl hS hrtop⟩ fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   rw [erdi1] at hal
   obtain ⟨hpost1, hres, hh12⟩ := hal

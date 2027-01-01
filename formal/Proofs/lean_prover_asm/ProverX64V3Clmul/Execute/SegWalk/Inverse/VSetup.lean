@@ -400,7 +400,7 @@ theorem Pre.entry_at (P : v.Pre) :
   frame := fun _ _ ↦ rfl
   outer _ _ _ hb _ := P.outer rfl P.gE_gh hb
   born r hr := by cases hr
-  p := ⟨P.gE_gh, P.on.df, fun _ _ ↦ rfl, trivial⟩
+  p := ⟨P.gE_gh, P.on.df.df, fun _ _ ↦ rfl, trivial⟩
 
 /-! ## A leaf at a cut -/
 

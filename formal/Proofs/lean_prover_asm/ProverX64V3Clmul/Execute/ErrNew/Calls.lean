@@ -2,10 +2,12 @@ module
 
 public import ProverX64V3Clmul.Execute.ErrNew.Kit
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Execute.ErrNew.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecErrorNew
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `ExecError::new`'s calls and its end (x86-64)
@@ -412,7 +414,7 @@ theorem mal_step (hp : Placed code k) (hE : E.Ok) (hpre : Pre E rt S σ0 m0) (hS
   have hrdi : reg st1.data .rdi = g 25 := hm.regs .rdi (.var 25) rfl
   refine Eventually.bindR (At2.callR hA hm hpc (hmal σ0).spec
     ⟨⟨callee_rtpre hpre hS hrsp hk1 hP1.2.1 hP1.2.2.1,
-      by rw [hrdi]; exact Nat.pos_of_ne_zero fun h ↦ hne (BitVec.eq_of_toNat_eq h), hP1.1⟩,
+      by rw [hrdi]; exact Nat.pos_of_ne_zero fun h ↦ hne (BitVec.eq_of_toNat_eq h), (by call_rule hP1.1)⟩,
       fun q hq ↦ hpre.acc.stk _ (scr_callee hpre hS hrsp hq)⟩ rfl (σ := [])
     (res := [(.rax, 26)]) (resM := []) (p := 4) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a ↦ σ0.own a ∨ scratch st1.data S' a ∨ (st1.data.dmem.get? a).isNone)

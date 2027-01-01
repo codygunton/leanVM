@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Shim.Spec
 public import ProverX64V3Clmul.Execute.Links.Held
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `link` (x86-64): the calls of a push
@@ -189,7 +191,7 @@ theorem tablePre (h : LH c σ m.dmem ctrl g mp lvh) (G : c.Geo) (hrsp : rspOf m 
     List.mem_append_left _ hb
   unfold TablePre
   simp only [hrdi]
-  refine ⟨hdf, h.rtPre G hrsp, hb1, hb2, fun b hb ↦ ⟨h.live b (hbl b hb), (h.blk (hbl b hb)).1,
+  refine ⟨(by call_rule hdf), h.rtPre G hrsp, hb1, hb2, fun b hb ↦ ⟨h.live b (hbl b hb), (h.blk (hbl b hb)).1,
     (h.blk (hbl b hb)).2.1⟩, fun p hp ↦ ?_, ?_, ?_, fun l hl i hi hp ↦
       G.gotSelf l hl i hi (inRange_part G.selfNw G.hdrIn hp), trivial⟩
   · rw [linksPools, List.mem_singleton] at hp

@@ -106,7 +106,7 @@ theorem abandon_next (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q o) {st' : Mac
     show (E0 k c o).base 0 + BitVec.ofInt 64 8 = c.R
     rw [show (E0 k c o).base 0 = c.R - 8#64 by simp [Env.base, hreg]]
     exact BitVec.sub_add_cancel _ _
-  · exact hm.df.trans H.on.df
+  · exact hm.df.trans H.on.df.df
   · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwS hnwF
       (H.frame.seg _ List.mem_cons_self).symm (hseg p hq) hp
   · refine SegStep.of_writes (X := InRange c.sa segBytes) H.on.rt.2.1 H.on.rt.2.2.1

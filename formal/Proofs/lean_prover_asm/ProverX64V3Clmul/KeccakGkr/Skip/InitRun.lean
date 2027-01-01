@@ -314,7 +314,7 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
       exacts [hV p h, .inl h, .inr (hfresh hv0 p h)])
     hpc3 (hret3.trans (by rw [Nat.add_assoc, b17_next])) hrsp3 hj hS hrdi3
     ((hreg3 .rbx (by decide) (by decide)).trans ((hcs2 .rbx rfl).trans hrbx1))
-    (by call_rule (hdf3.trans hdf2) hfr hfrN hWN' hW')).bind fun st4 h4 ↦ ?_
+    (.of_push hal hrsp3 (hdf3.trans hdf2)) hfr hfrN hWN' hW').bind fun st4 h4 ↦ ?_
   rcases h4 with h4 | ⟨σ2, b1, hpc4, hrsp4, hrax4, hcs4, hdf4, hf4, hl4, hfp4, hlive4, hv1, hb1⟩
   · exact .done _ (.inl h4)
   have hv0'' := hv0'.of_frame hl4
@@ -346,7 +346,7 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
     hpc5 (hret5.trans (by rw [Nat.add_assoc, b26_next])) hrsp5 hj hS hrdi5
     ((hreg5 .rbx (by decide) (by decide)).trans ((hcs4 .rbx rfl).trans
       ((hreg3 .rbx (by decide) (by decide)).trans ((hcs2 .rbx rfl).trans hrbx1))))
-    (by call_rule (hdf5.trans hdf4) hfr hfrN hWN' hW')).mono fun st6 h6 ↦ ?_
+    (.of_push hal hrsp5 (hdf5.trans hdf4)) hfr hfrN hWN' hW').mono fun st6 h6 ↦ ?_
   rcases h6 with h6 | ⟨σ3, b2, hpc6, hrsp6, hrax6, hcs6, hdf6, hf6, hl6, hfp6, hlive6, hv2, hb2⟩
   · exact .inl h6
   have hv0₆ := hv0₅.of_frame hl6

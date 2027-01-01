@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Hints.Insert.Place
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `Index::insert`'s entry (x86-64)
@@ -25,7 +26,7 @@ set_option Elab.async false
 /-- `InsertPre` but for the stack the re-insertion's call needs. -/
 def BasePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : IndexHdr) (t : Index)
     (m : MachineData) : Prop :=
-  RtPre rt (S + insertFrame) σ m ∧ m.df = false ∧ IndexAt m.dmem (aOf m) h t ∧ t.WF ∧
+  RtPre rt (S + insertFrame) σ m ∧ CallRule m ∧ IndexAt m.dmem (aOf m) h t ∧ t.WF ∧
     HeapOk σ m (S + insertFrame) (aOf m, indexBytes) (h.blocks t.slots.size) ∧ xOf m ≠ 0 ∧
     ∀ j, ¬ t.Mem (xOf m) j
 

@@ -289,7 +289,7 @@ theorem entry_at (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q ptr cell) :
     · exact out_ga H.toHFrame
     · exact out_lookup H.toHFrame
   born r hr := by cases hr
-  p := ⟨gE_gh H, fun _ ↦ rfl, H.on.df⟩
+  p := ⟨gE_gh H, fun _ ↦ rfl, H.on.df.df⟩
 
 end
 

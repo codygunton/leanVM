@@ -219,7 +219,7 @@ theorem err_at (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c) (hq
         rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)] at h1 h2 <;>
         exact frame_of H.toHFrame (by omega) (by simp only [frameRegBytes]; omega) (by omega))
   have hPc : SegCallPre c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb st1.data :=
-    SegOn.call H.on H.frame H.rsp H.align hr1 (hm.df.trans H.on.df) hk01 hw01
+    SegOn.call H.on H.frame H.rsp H.align hr1 (hm.df.trans H.on.df.df) hk01 hw01
   have hrdi1 : reg st1.data .rdi = c.R + 192#64 := by
     show st1.data.regs.get64 .rdi = _
     rw [hm.regs .rdi _ hrdi]
@@ -253,7 +253,7 @@ theorem err_at (hp : Placed code k) (hR : E.Ok) (hF : E.Full) (hI : HIn E c) (hq
   have key : ErrNewPre c.rt c.S c.σ st1.data := by
     unfold ErrNewPre
     rw [hrdi1, hrcx1, hrsi1]
-    refine ⟨hPc.rt, hPc.df, hPc.align, ⟨hmapE inE, nwE, fun p ⟨r, hr, hin⟩ ho ↦ ?_,
+    refine ⟨hPc.rt, hPc.df.df, hPc.align, ⟨hmapE inE, nwE, fun p ⟨r, hr, hin⟩ ho ↦ ?_,
       fun l hl i hi hin ↦ H.frame.got l hl i hi (inE _ hin), ?_⟩, hmapE inF,
       ⟨hfF.1, ?_, fun i hi ho ↦ (frame_byte H.toHFrame (inF _ (inRange_off0 hi))).2.1 ho⟩, ?_,
       H.toHCore.sitesAt_off st1.data.dmem fun p hp ↦ hw01 p hp,

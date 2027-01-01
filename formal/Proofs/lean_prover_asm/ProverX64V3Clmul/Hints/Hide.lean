@@ -239,10 +239,12 @@ theorem RunCfg.hide_ok [Host] {C : RunCfg} (hC : C.Ok) {F : List (BitVec 64 × N
     · have e : (F ++ σ.live).erase (reg m .rdi, n) = F ++ σ.live.erase (reg m .rdi, n) :=
         List.erase_append_right _ (H.notMem h.1.1.2.1 h.1.1.2.2.1 h.1.2.1)
       exact ⟨σ'.down F (σ.live.erase (reg m .rdi, n)), .inr ⟨h0, (H.post h.1.1 hp (.inl (by rw [hl]; exact e)) hoff).1, rfl⟩, h4⟩
-  memcpy := hC.memcpy
-  memmove := hC.memmove
-  memset := hC.memset
+  memcpy S hS m h := hC.memcpy S hS m ⟨⟨⟨h.1.1.1, h.1.1.2.1, h.1.1.2.2.weaken fix⟩, h.1.2⟩, h.2⟩
+  memmove S hS m h := hC.memmove S hS m ⟨⟨⟨h.1.1.1, h.1.1.2.weaken fix⟩, h.1.2⟩, h.2⟩
+  memset S hS m h := hC.memset S hS m ⟨⟨⟨h.1.1.1, h.1.1.2.1, h.1.1.2.2.weaken fix⟩, h.1.2⟩, h.2⟩
   thaw _ _ h := h
+where
+  fix : ∀ p b, C.rt.Fixes p b → (hideRt C.rt F d0).Fixes p b := fun _ _ h σ d hi ↦ ⟨(h _ d hi.1).1.1, (h _ d hi.1).2⟩
 
 end
 

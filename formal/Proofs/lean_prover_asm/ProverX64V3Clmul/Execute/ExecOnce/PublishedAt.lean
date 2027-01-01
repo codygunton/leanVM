@@ -65,7 +65,7 @@ structure CalleeRuns [CallShape] [Host] (tc : MachineState → (MachineState →
     (σ : RtState) (program : ProverAsm.Model.Shim.Program) (m : MachineData) (y : WalkState GPow) (es : List Emit) : Prop where
   executor : ∀ C : Callees (EntryTypes RunTrace Block), (∀ p, OnceRuns C (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) x p) →
     ExecuteWithSharedBy tc Stp (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) C (pagedReprOf Block PagesOf) b.rt (b.S - 1024) x (fun q ↦ callMine b.S m q ∨ HeldMem σ (Hm m.dmem) q) σ m
-  copy : ProverX64V3Clmul.Shim.CpuProve.MemcpyBy tc (b.S - 1024)
+  copy : ProverX64V3Clmul.Shim.CpuProve.MemcpyBy b.rt tc (b.S - 1024)
   layout : ∀ d g, ReturnsBy tc AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d g) (LayoutBack b.rt (execStack b) d g)
 
 end

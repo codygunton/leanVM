@@ -297,7 +297,7 @@ theorem entry_at (H : PathPre c ptr size nf) :
     · exact out_ga H.toHFrame
     · exact out_lookup H.toHFrame
   born r hr := by cases hr
-  p := ⟨gE_gh H, fun _ ↦ rfl, H.on.df⟩
+  p := ⟨gE_gh H, fun _ ↦ rfl, H.on.df.df⟩
 
 end
 

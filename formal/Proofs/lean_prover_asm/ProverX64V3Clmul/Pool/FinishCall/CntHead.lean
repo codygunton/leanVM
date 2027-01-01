@@ -43,6 +43,7 @@ structure CntSite (rt : Runtime) (S Sa : Nat) (R it cell base rs tot : BitVec 64
     (seg : Nat → BitVec 64) (L P T : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (d : DataMem) : Prop where
   frame : FrameFit S R
+  al : R.toNat % 16 = 0
   sa : Sa ≤ S
   lowOk : ∀ q, stk R S q → (d.get? q).isSome ∧ ¬ σ.own q
   got : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ stk R S (gotAddr l + BitVec.ofNat 64 i)
@@ -341,7 +342,7 @@ theorem cnt_head {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code
       · unfold scratchRet at hq; rw [hrsp1] at hq
         exact h.got l hl i hi (wakeSt_stk hF hsa hq)
     refine call_leaf (env := env) hpc1 (halloc σ)
-      ⟨hpre, by rw [hdi]; omega, ⟨3, by rw [hsi]⟩, (by call_rule hm'.df.trans hdf)⟩ ?_
+      ⟨hpre, by rw [hdi]; omega, ⟨3, by rw [hsi]⟩, (.of_push h.al hrsp1 (hm'.df.trans hdf))⟩ ?_
     rintro st2 hpc2 hrsp2 ⟨⟨σ', hpost, hres, -⟩, hdf2⟩
     rw [hdi] at hres
     obtain ⟨hsv, hinv2, hla2, hso2, hown2, hgs2, hth2⟩ := hpost

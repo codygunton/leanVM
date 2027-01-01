@@ -4,9 +4,11 @@ public import ProverAsm.Runtime.X64.Fmt.InnerCode
 public meta import ProverAsm.Runtime.X64.Fmt.InnerCode
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FormatInner
 public import ProverAsm.Runtime.X64.Fmt.Write
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.Word
 import ProverAsm.Heavy
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `alloc::fmt::format::format_inner` returns a new `String` of the template's text
@@ -683,7 +685,7 @@ private theorem stepM {tr : Steps} [TakesV tr]
         show BitVec.ofNat 64 1 ≠ 0#64
         decide
     refine Eventually.monoR (callV (B := cA) (fun _ h ↦ h) hA rfl hm hpc (.of (hlib.malloc σ0))
-      ⟨⟨rtPre_callee hrt hS (Y := fun _ ↦ False) (fun _ h ↦ h.elim) hd hk1 hs1.rt, by rw [hrdi]; exact hpos, hs1.df⟩,
+      ⟨⟨rtPre_callee hrt hS (Y := fun _ ↦ False) (fun _ h ↦ h.elim) hd hk1 hs1.rt, by rw [hrdi]; exact hpos, (by call_rule hs1.df)⟩,
         rfl, fun p hs ↦ hu.stk p (rtPre_callee_stack hrt hS hd hs).1, fun p hp ↦ hu.fr p (.inl hp)⟩ rfl (σs := [])
       (res := [(.rax, 24)]) (resM := []) (lim := [(0, 0, 80)]) (clim := []) (by decide +kernel) rfl rfl
       (by decide +kernel) (P' := fun g d ↦ g 24 ≠ 0 → WQ rt σ0 m0 M g d) (fun d2 hq ↦ ?_) fun d2 hq ↦ ?_)
@@ -772,7 +774,7 @@ private theorem stepW {tr : Steps} [TakesV tr]
   have w24 := wordAt_at hm hr0 (off := 24) (v := .lit 0) (by decide) (by decide +kernel)
   rw [ha] at w8
   have hW : WPre rt Sf σ σ0.live a ⟨(g 22).toNat, g 24, []⟩ st1.data :=
-    { df := hb1.df
+    { df := (by call_rule hb1.df)
       rt := rtPre_callee hrt hS (Y := fun _ ↦ False) (fun _ h ↦ h.elim) hd hk1 hb1.rt
       str :=
         { capW := w8

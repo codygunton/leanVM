@@ -886,7 +886,7 @@ theorem Perm.env_in (G : Perm ρ F S σ objs all m0) (hρ : ρ.Acc) {m : Machine
 omit V in
 /-- **A call of `free` on a live block** off the callee's stack, not frozen, in the run `ρ` (`free_call_off`). -/
 theorem free_callR {n : Nat} (hfree : FreeFn ρ rt Sf σ n) {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "free")
-    (hpre : RtPre rt Sf σ st.data) (hdf : st.data.df = false) (hlive : (reg st.data .rdi, n) ∈ σ.live)
+    (hpre : RtPre rt Sf σ st.data) (hdf : CallRule st.data) (hlive : (reg st.data .rdi, n) ∈ σ.live)
     (hoff : ∀ i < n, ¬ scratchRet st.data Sf (reg st.data .rdi + BitVec.ofNat 64 i)) (hstk : ρ.OnStk Sf st.data)
     (hfz : ∀ q, InRange (reg st.data .rdi) n q → ¬ ρ.Frozen st.data.dmem q)
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
@@ -896,7 +896,7 @@ theorem free_callR {n : Nat} (hfree : FreeFn ρ rt Sf σ n) {R : MachineState �
   obtain ⟨m, pc⟩ := st
   simp only at hpc
   subst hpc
-  refine Eventually.bindR (hfree m ⟨⟨hpre, hlive, hoff, (by call_rule hdf), hfz⟩, hstk⟩) fun st' ⟨h1, h2, ⟨σ', hp⟩, h4⟩ ↦ ?_
+  refine Eventually.bindR (hfree m ⟨⟨hpre, hlive, hoff, hdf, hfz⟩, hstk⟩) fun st' ⟨h1, h2, ⟨σ', hp⟩, h4⟩ ↦ ?_
   rcases hp with ⟨⟨h0, -⟩ | ⟨-, hpost, hl⟩, hhk⟩
   · exact absurd h0 (hpre.2.2.1.2.2 _ hlive).2.2.1
   · exact cont st' σ' h1 h2 hpost.regs h4 (Frame.of_postRel hpost fun _ h ↦ h) hl hhk
@@ -986,7 +986,7 @@ theorem Tail.callR {ρ : RunCfg} {Sf : Nat} (G : Grant ρ Sf F rt S σ objs all 
       rw [inRange_num hst (by omega)] at hq
       rw [scratch_iff V.T]
       omega
-  refine free_callR (n := b.2) (G.free σ' _) hpc2.1 hpre2 hdf2 (by rw [hrdi2, hlv]; exact hl)
+  refine free_callR (n := b.2) (G.free σ' _) hpc2.1 hpre2 (by call_rule hdf2) (by rw [hrdi2, hlv]; exact hl)
     (fun i hi h ↦ (V.blocks b hb i hi).1 (by rw [hrdi2] at h; exact down _ h)) (fun q hq ↦ G.stk q (down q hq))
     (fun q hq ↦ by rw [hrdi2] at hq; exact G.thaw _ hsame q (.inr (.inr (.inl ⟨b, hb, hq⟩))))
     fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 hk3 ↦ ?_
@@ -1481,7 +1481,7 @@ theorem free_done_memR {ρ : RunCfg} {Sf : Nat} (G : Grant ρ Sf F rt S σ objs 
     rw [scratchRet_iff (by rw [ersp]; omega) (by rw [ersp]; omega), ersp] at h
     rw [scratchRet_iff V.T V.top]
     omega
-  refine free_callR (n := b.2) (G.free σ' _) hpc2 hpre (hdf2.trans B.df)
+  refine free_callR (n := b.2) (G.free σ' _) hpc2 hpre (by call_rule hdf2.trans B.df)
     (by rw [erdi, hl0]; exact mem_eraseAll (V.live b hb) hbd)
     (fun i hi h ↦ (V.blocks b hb i hi).1 (by rw [erdi] at h; exact down _ h)) (fun q hq ↦ G.stk q (down q hq))
     (fun q hq ↦ by rw [erdi] at hq; exact G.thaw _ (callW_of_frame hpfx hf2 fun _ h ↦ h) q (.inr (.inr (.inl ⟨b, hb, hq⟩))))

@@ -48,7 +48,7 @@ theorem Pre.seg (P : r.Pre) : r.Seg r.s anyH r.m := by
 theorem Pre.at (P : r.Pre) : r.At k E r.qE (gE r.c r.isXor r.aa r.ab r.ac r.m)
     ⟨r.m, Host.addrOf (k + 8895)⟩ :=
   entry_at (k := k) (P := r.PF r.qE) (Hp := r.OutU) P.pre.toMid P.hf P.pre.r10 P.pre.aaW P.pre.abW
-    ⟨gE_gh P.pre.toMid, P.on.df, P.seg⟩
+    ⟨gE_gh P.pre.toMid, P.on.df.df, P.seg⟩
 
 /-- **The goal from the entry**, every step chained. -/
 theorem goal (H : r.Hyp ρ k) :

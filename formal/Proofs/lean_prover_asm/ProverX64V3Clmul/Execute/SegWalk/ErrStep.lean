@@ -597,7 +597,7 @@ theorem err_callCore {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E c) (hE :
   have key : ErrNewPre c.rt c.S σ1 st1.data := by
     unfold ErrNewPre
     rw [hrdi1, hrcx1, hrsi]
-    refine ⟨hPc.rt, hPc.df, hPc.align, ⟨hmapE inE, nwE, fun p ⟨r, hr, hin⟩ ho ↦ ?_,
+    refine ⟨hPc.rt, hPc.df.df, hPc.align, ⟨hmapE inE, nwE, fun p ⟨r, hr, hin⟩ ho ↦ ?_,
       fun l hl i hi hin ↦ H.frame.got l hl i hi (inE _ hin), ?_⟩, hmapE inF,
       ⟨hfF.1, ?_, fun i hi ho ↦ hnoF _ (inF _ (inRange_off0 hi)) ho⟩, ?_,
       hsites.1, hsites.2, hcon⟩

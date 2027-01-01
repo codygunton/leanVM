@@ -41,7 +41,7 @@ open ProverAsm.Model.Segments (foldHash)
 /-- **The entry**: an empty table without a block at RDI, `add` in RSI. -/
 structure Ent [Kraken.Labels] (S add : Nat) (W : BitVec 64 → Prop) (m : MachineData) : Prop where
   stack : StackOk m S
-  df : m.df = false
+  df : CallRule m
   got : HeapSeen m S
   own : ∀ q, W q → (m.dmem.get? q).isSome ∧ ¬ scratchRet m S q
   noWrap : NoWrap (reg m .rdi) 32
@@ -254,7 +254,7 @@ theorem call0 (he : Ent S add W m0) (hS' : 112 ≤ S) {lv : List Leaf} (hw : run
   rw [List.mem_singleton] at hlf
   subst hlf
   obtain ⟨hm, -, hpc1⟩ := hh
-  have hf0 : Frm S 112 0 [] pu m0 st1.data := ⟨Fr.start (Ws := []) he.stack hS' (fun _ h ↦ nomatch h) he.df hm hs
+  have hf0 : Frm S 112 0 [] pu m0 st1.data := ⟨Fr.start (Ws := []) he.stack hS' (fun _ h ↦ nomatch h) he.df.df hm hs
     (by decide +kernel) rfl (by decide +kernel) rfl, fun p hp ↦ hk p (hstk p hp)⟩
   have hoff1 : ∀ q, ¬ scratchRet m0 S q → st1.data.dmem.get? q = m0.dmem.get? q := fun q hq ↦ hoff q hq fun _ h ↦ nomatch h
   have hdi : reg st1.data .rdi = fr 112 m0 + BitVec.ofNat 64 32 := (hm.regs .rdi (.ptr 0 32) (by decide +kernel)).trans (eval_ptr (sz := 120) rfl 32)

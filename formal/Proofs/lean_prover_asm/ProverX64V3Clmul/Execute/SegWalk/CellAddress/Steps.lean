@@ -184,7 +184,7 @@ theorem abandon_pw (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q ptr cell) {st' 
       exact lk_bound H (Env.base_eq (by rw [regions_rs (k := k) rfl, hg'.lk]; rfl)))
     (fun a ha ↦ .inl (covered_all (σ := σOne) (ex := []) (fun _ _ ↦ rfl) ok_entryPw.2
       (ha.elim id False.elim)))
-    ⟨hg', hm.df.trans H.on.df, by unfold maxCells; omega, ?_, ?_⟩
+    ⟨hg', hm.df.trans H.on.df.df, by unfold maxCells; omega, ?_, ?_⟩
   · rw [growPow_uncovered hcov, lane_one]
     rfl
   · rw [growPow_uncovered hcov]

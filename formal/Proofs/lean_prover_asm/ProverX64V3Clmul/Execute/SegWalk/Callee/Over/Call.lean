@@ -138,7 +138,7 @@ theorem disjoint4 {a b r e : Region} (ha : NoWrap a.1 a.2) (hb : NoWrap b.1 b.2)
 
 /-- **`reserve_rehash`'s precondition.** -/
 theorem tablePre (h : OH c σ m.dmem ctrl g mp) (G : c.Geo) (hrsp : rspOf m = c.F)
-    (hdf : m.df = false) (hrdi : reg m .rdi = c.hdr) :
+    (hdf : CallRule m) (hrdi : reg m .rdi = c.hdr) :
     TablePre 48 (bytesE encOver) foldHash overRehashPools (fun _ ↦ True) c.rt c.S σ ctrl
       (withVal g (bytesO m.dmem ctrl)) (valMap g (bytesO m.dmem ctrl)) m := by
   obtain ⟨hb1, hb2⟩ := h.tab.bytes
@@ -154,7 +154,7 @@ theorem tablePre (h : OH c σ m.dmem ctrl g mp) (G : c.Geo) (hrsp : rspOf m = c.
   have hpS : ∀ q, InRange (addrOf overRehashPoolLabel) 16 q → c.Core q := fun q hq ↦ .inr (.inr hq)
   unfold TablePre
   simp only [hrdi]
-  refine ⟨(by call_rule hdf), h.rtPre G hrsp, hb1, hb2, fun b hb ↦ ⟨h.live b hb, (h.blk hb).1,
+  refine ⟨hdf, h.rtPre G hrsp, hb1, hb2, fun b hb ↦ ⟨h.live b hb, (h.blk hb).1,
     (h.blk hb).2.1⟩, fun p hp ↦ ?_, ?_, ?_, fun l hl i hi hp ↦
       G.gotSelf l hl i hi (inRange_part G.selfNw (by decide) hp), trivial⟩
   · rw [overRehashPools, List.mem_singleton] at hp

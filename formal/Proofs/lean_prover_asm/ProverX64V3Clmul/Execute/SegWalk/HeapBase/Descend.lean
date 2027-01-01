@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Glue
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # Code on a segment's machine lower on its stack (x86-64)
@@ -97,7 +99,7 @@ theorem SegOn.descend {j : Nat} {m0 m1 : MachineData}
   have hcon : ∀ {a : BitVec 64} {k : Nat}, ConstArea σ m0 (S + j) a k →
       ∀ p, InRange a k p → m1.dmem.get? p = m0.dmem.get? p := fun h ↦ hag h.1 h.2.1
   have hvt := H.vtable.1
-  refine ⟨hrt, hdf, H.held.agree hk hfoot,
+  refine ⟨hrt, (by call_rule hdf), H.held.agree hk hfoot,
     H.consts.of_agree (fun p hp ↦ ?_) hT (by omega) (by omega) (by omega),
     ⟨⟨hvt.1.of_agree fun i hi ↦ hcon H.vtable.2 _ (ProverX64V3Clmul.Hints.inRange_off0 hi), hvt.2⟩,
       hca H.vtable.2⟩, H.constsOff,

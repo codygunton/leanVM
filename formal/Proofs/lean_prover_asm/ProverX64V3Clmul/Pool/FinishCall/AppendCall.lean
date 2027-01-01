@@ -347,7 +347,7 @@ theorem Here.callSite (hpcs : F.SrcPcs) : AppendCallSite rt F.Sap F.Sw F.Sd (F.c
     rdi := H.cm.rdi
     rsi := H.cm.rsi
     rdx := H.cm.rdx
-    df := (by call_rule H.cm.df)
+    df := .of_push hS.align H.cm.rsp H.cm.df
     P64 := show F.L < 2 ^ 64 by omega
     frameLo := by show F.Sap + 8 ≤ (F.R - 224#64).toNat; rw [eF]; omega
     frameHi := by show (F.R - 224#64).toNat + 224 ≤ 2 ^ 64; rw [eF]; omega
