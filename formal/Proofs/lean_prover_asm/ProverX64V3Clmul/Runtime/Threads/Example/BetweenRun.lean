@@ -277,7 +277,7 @@ theorem thr_run_none (k j : Nat) (h0 : j ≠ 0) (h1 : j ≠ 1) : (run.s k).thr j
   | n + 10 => rw [run_s, sts_ge, thr10]; simp [h0, h1]
 
 /-- **No thread stands at a stop at any moment of the run.** -/
-theorem nostop_run (k : Nat) : NoStop Stops (run.s k) := by
+theorem nostop_run (k : Nat) : NoStop (fun st ↦ EndStop exLib st ∨ PanicStop exLib st) (run.s k) := by
   intro i t ht hs
   have hp := stops_pc hs
   by_cases h0 : i = 0

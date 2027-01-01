@@ -305,11 +305,15 @@ theorem rawVec_mem : rawVecHandleErrorLabel ∈ stopLabels := by decide +kernel
 theorem keyFail_mem : Spawn.keyFailLabel ∈ stopLabels := by decide +kernel
 theorem stderr_mem : Spawn.stderrFmtLabel ∈ stopLabels := by decide +kernel
 
-/-- **A thread at a stop of `DrainEnds` stands at `0x100024`.** -/
-theorem stops_pc {st : MachineState} (h : Stops st) : st.pc = A 0x100024 := by
-  rcases h with (((⟨l, hl, e⟩ | ⟨e, -⟩) | (e | ⟨e, -⟩)) | ⟨⟨l, hl, e⟩, -⟩)
+theorem abort_mem : "abort" ∈ stopLabels := by decide +kernel
+
+/-- **A thread at a stop of `DrainEnds` stands at `0x100024`**, whatever the library's places. -/
+theorem stops_pc {lib : Int64 → Prop} {st : MachineState} (h : EndStop lib st ∨ PanicStop lib st) :
+    st.pc = A 0x100024 := by
+  rcases h with ((((⟨l, hl, e⟩ | ⟨e, -⟩) | ⟨e, -⟩) | (e | ⟨e, -⟩)) | ⟨⟨l, hl, e⟩, -⟩)
   · exact e.trans (label_stop (abort_sub l hl))
   · exact e.trans (label_stop rawVec_mem)
+  · exact e.trans (label_stop abort_mem)
   · exact e.trans (label_stop keyFail_mem)
   · exact e.trans (label_stop stderr_mem)
   · exact e.trans (label_stop (List.mem_append_left _ hl))

@@ -139,15 +139,15 @@ abbrev G := WLib Th0
 /-- **The example's library**: the contracts' witness (`sCall`: the allocator's contract, `malloc` handing out
 `mallocAt` when it can), always in order. -/
 noncomputable def C : LibCalls G where
-  call := sCall glibcAlloc rt off
+  call := sCall glibcAlloc rt exLib off
   rd _ := sRd glibcAlloc rt
   wr tb := sWr glibcAlloc rt off tb
   own := WLib.O
   ok _ := True
-  ok_keep tb g st _ h := s_mono glibcAlloc rt off tb g st (fun _ _ hs ↦ ⟨hs, fun _ ↦ trivial⟩) h
-  mono tb g st _ _ hPQ h := s_mono glibcAlloc rt off tb g st hPQ h
-  frame := s_frame glibcAlloc rt off
-  agree := s_agree glibcAlloc rt off
+  ok_keep tb g st _ h := s_mono glibcAlloc rt exLib off tb g st (fun _ _ hs ↦ ⟨hs, fun _ ↦ trivial⟩) h
+  mono tb g st _ _ hPQ h := s_mono glibcAlloc rt exLib off tb g st hPQ h
+  frame := s_frame glibcAlloc rt exLib off
+  agree := s_agree glibcAlloc rt exLib off
   fenced _ _ _ := true
 
 /-- Its live blocks. -/
@@ -174,7 +174,7 @@ theorem call_heap {tb : BitVec 64} {g : G} {st : MachineState} (hs : HeapPc glib
     C.call tb g st P ↔ AllocCallIn rt glibcAlloc C0 off tb WLib.B WLib.K g st P := by
   have hn : ¬ (StartPc st.pc ∧ ¬ MemPc st.pc) := fun h ↦ heap_not_start startApart hs h.1
   have hs' : HeapPc glibcAlloc st.pc ∧ ¬ MemPc st.pc := ⟨hs, not_mem_of startApart (heap_mem hs)⟩
-  show sCall glibcAlloc rt off tb g st P ↔ _
+  show sCall glibcAlloc rt exLib off tb g st P ↔ _
   simp only [sCall, ite_eq_right_of_eq_false _ _ (eq_false hn), ite_eq_left_of_eq_true _ _ (eq_true hs')]
 
 /-- At an entry of the allocator its writes are the contract's. -/
@@ -200,7 +200,7 @@ theorem startPc_of {pc : Int64} (h : StartPc pc) :
 theorem call_stop {tb : BitVec 64} {g : G} {st : MachineState} {P : G → MachineState → Prop} {n : Nat}
     (hn : n = 0x10001e ∨ n = 0x100023) (hp : st.pc = A n) : ¬ C.call tb g st P := by
   intro hc
-  change sCall glibcAlloc rt off tb g st P at hc
+  change sCall glibcAlloc rt exLib off tb g st P at hc
   have hb : n < 0x200000 := by omega
   have ne : ∀ m ∈ ([0x100000, 0x100001, 0x100002, 0x100003, 0x100004, 0x100005, 0x100006, 0x100007, 0x100008,
       0x100009, 0x10000a, 0x10000b, 0x10000c, 0x10000d, 0x10000e, 0x10000f, 0x100010, 0x100011] : List Nat),

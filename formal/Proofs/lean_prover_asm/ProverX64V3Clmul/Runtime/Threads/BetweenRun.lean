@@ -2,6 +2,7 @@ import ProverX64V3Clmul.Runtime.Threads.Between
 import ProverX64V3Clmul.Runtime.Threads.Pool.Self
 import ProverX64V3Clmul.Runtime.Threads.Pool.Loads
 import ProverX64V3Clmul.Runtime.Threads.Atom
+import ProverX64V3Clmul.Runtime.Threads.Pool.NextOpen
 
 /-!
 # Between two dispatches: thread 0's sequential run is its real run
@@ -37,12 +38,6 @@ open ProverAsm.Threads.Lift (StepAt At EndIn Keeps IS QuietAt Quiet)
 
 /-- The bytes thread 0 may not write in the stretch: the idle pool's and the statics its threads write. -/
 def IdleW (L : PoolLayout) (q : BitVec 64) : Prop := IdleBytes L q ∨ L.statics q
-
-/-- **The stops of `DrainEnds`** (its safety clause's set): a named abort, a refused start, or a panic stop. `Ends`'
-keep window after a dispatch's end stops at the first moment a thread stands at one (`Pool.StopBefore`, in
-`Pool/NextOpen.lean`, is the same set). -/
-abbrev Stops [Kraken.Labels] (st : MachineState) : Prop :=
-  (AbortStop st ∨ ProverAsm.Runtime.Spawn.StartRefused st) ∨ PanicStop st
 
 /-- The library's state `g` owns no byte of `M`. -/
 def NoOwn (Call : LibCalls G) (M : BitVec 64 → Prop) (g : G) : Prop := ∀ q, M q → ¬ Call.own g q
@@ -278,7 +273,8 @@ blocks `H`, the pool at `L`:
 - `fair`: the run is fair (`Run.Fair`, the model's two assumptions);
 - `bufs`: at its start each buffer group gives one value per byte (so with empty buffers), which makes thread 0's own
   flushes leave its view (`Pool.self_keeps`);
-- `keep`: up to the next opening, and while no thread has stood at a stop (`Stops`), the other threads keep off
+- `keep`: up to the next opening, and while no thread has stood at a stop (`EndStop`, `PanicStop`: `DrainEnds`' stop
+  set), the other threads keep off
   thread 0's bytes (`KeepMine`): `DrainEnds`'s last clause
   for this dispatch; after the pool's SETUP, which is no dispatch but after which workers start late too, the
   setup's theorem in the thread model owes the same clause, with `H` its post's list, the spawn's blocks left out
@@ -294,7 +290,7 @@ blocks `H`, the pool at `L`:
 structure Between (r : Run (arch lib Call Spawn)) (L : PoolLayout) (H : List (BitVec 64 × Nat)) (n : Nat) : Prop where
   fair : r.Fair
   bufs : Pool.BufsOk (r.s 0)
-  keep : ∀ k, n ≤ k → (∀ j, n ≤ j → j ≤ k → ¬ Opens L (r.s j)) → (∀ j, n ≤ j → j < k → NoStop Stops (r.s j)) →
+  keep : ∀ k, n ≤ k → (∀ j, n ≤ j → j ≤ k → ¬ Opens L (r.s j)) → (∀ j, n ≤ j → j < k → NoStop (fun st ↦ EndStop lib st ∨ PanicStop lib st) (r.s j)) →
     KeepMine lib Call Spawn L H r n k
   closed : ∀ k, n ≤ k → Quiet r 0 (IdleW L) n k → ¬ Opens L (r.s k)
   own : ∀ k, n ≤ k → LibIn Call B L (Held lib Call Spawn r H n (k - n)) (r.s k).lib
@@ -304,7 +300,7 @@ variable {r : Run (arch lib Call Spawn)} {L : PoolLayout} {H₀ : List (BitVec 6
 /-- **The rely in the stretch**: a move that is not thread 0's step keeps thread 0's bytes on its view, while thread
 0 has written no idle byte since `n` and no thread has stood at a stop. -/
 theorem Between.rely (hB : Between lib Call Spawn B r L H₀ n) {k : Nat} (hk : n ≤ k) (hq : Quiet r 0 (IdleW L) n k)
-    (hns : ∀ j, n ≤ j → j < k → NoStop Stops (r.s j)) (hn : ¬ IS r 0 k) {t : Thr MachineState} (ht : (r.s k).thr 0 = some t) (hr : t.mode = .run) :
+    (hns : ∀ j, n ≤ j → j < k → NoStop (fun st ↦ EndStop lib st ∨ PanicStop lib st) (r.s j)) (hn : ¬ IS r 0 k) {t : Thr MachineState} (ht : (r.s k).thr 0 = some t) (hr : t.mode = .run) :
     Keeps (Mine L (Held lib Call Spawn r H₀ n (k - n))) ((r.s k).view (arch lib Call Spawn) 0)
       ((r.s (k + 1)).view (arch lib Call Spawn) 0) := by
   have hno : ∀ j, n ≤ j → j ≤ k → ¬ Opens L (r.s j) := fun j h1 h2 ↦ hB.closed j h1 (hq.mono h2)
@@ -327,11 +323,11 @@ theorem mine_step (hsys : lib (Kraken.label! "syscall"))
     {tb : BitVec 64} {H : List (BitVec 64 × Nat)} {s : MachineState}
     {P : MachineState → List (BitVec 64 × Nat) → Prop} (hs : StepMine lib Call Spawn B tb L H s P)
     {n' : Nat} {t : Thr MachineState} (hn : n ≤ n') (hq : Quiet r 0 (IdleW L) n n')
-    (hns : ∀ j, n ≤ j → j < n' → NoStop Stops (r.s j)) (ht : (r.s n').thr 0 = some t)
+    (hns : ∀ j, n ≤ j → j < n' → NoStop (fun st ↦ EndStop lib st ∨ PanicStop lib st) (r.s j)) (ht : (r.s n').thr 0 = some t)
     (htb : t.tb = tb) (hr : t.mode = .run) (hH : Held lib Call Spawn r H₀ n (n' - n) = H)
     (hat : At (Keeps (Mine L H)) t ((r.s n').view (arch lib Call Spawn) 0) s) :
-    (∃ j, n' ≤ j ∧ Quiet r 0 (IdleW L) n j ∧ ¬ NoStop Stops (r.s j)) ∨
-    ∃ m, n' ≤ m ∧ Quiet r 0 (IdleW L) n (m + 1) ∧ (∀ j, n ≤ j → j < m + 1 → NoStop Stops (r.s j)) ∧
+    (∃ j, n' ≤ j ∧ Quiet r 0 (IdleW L) n j ∧ ¬ NoStop (fun st ↦ EndStop lib st ∨ PanicStop lib st) (r.s j)) ∨
+    ∃ m, n' ≤ m ∧ Quiet r 0 (IdleW L) n (m + 1) ∧ (∀ j, n ≤ j → j < m + 1 → NoStop (fun st ↦ EndStop lib st ∨ PanicStop lib st) (r.s j)) ∧
       ∃ t' s', (r.s (m + 1)).thr 0 = some t' ∧ t'.tb = tb ∧
       t'.mode = .run ∧ P s' (Held lib Call Spawn r H₀ n (m + 1 - n)) ∧
       At (Keeps (Mine L (Held lib Call Spawn r H₀ n (m + 1 - n)))) t' ((r.s (m + 1)).view (arch lib Call Spawn) 0)
@@ -353,7 +349,7 @@ theorem mine_step (hsys : lib (Kraken.label! "syscall"))
   obtain ⟨k, hk, hmin⟩ := Lift.exists_min (P := fun k ↦ n' ≤ k ∧ (IS r 0 k ∨
     (¬ Enabled (arch lib Call Spawn) 0 (r.s k) ∧ (r.s k).buf 0 = []))) K K (Nat.le_refl _) hK
   -- up to `k` thread 0 stands where it stood, holding `H`
-  have stay : ∀ e, n' + e ≤ k → (∀ j, n ≤ j → j < n' + e → NoStop Stops (r.s j)) →
+  have stay : ∀ e, n' + e ≤ k → (∀ j, n ≤ j → j < n' + e → NoStop (fun st ↦ EndStop lib st ∨ PanicStop lib st) (r.s j)) →
       (r.s (n' + e)).thr 0 = some t ∧
       At (Keeps (Mine L H)) t ((r.s (n' + e)).view (arch lib Call Spawn) 0) s ∧ Quiet r 0 (IdleW L) n (n' + e) ∧
       Held lib Call Spawn r H₀ n (n' + e - n) = H := by
@@ -362,7 +358,7 @@ theorem mine_step (hsys : lib (Kraken.label! "syscall"))
     | zero => exact fun _ _ ↦ ⟨ht, hat, hq, hH⟩
     | succ e ihe =>
       intro hek hnse
-      have hnse' : ∀ j, n ≤ j → j < n' + e → NoStop Stops (r.s j) := fun j h1 h2 ↦ hnse j h1 (by omega)
+      have hnse' : ∀ j, n ≤ j → j < n' + e → NoStop (fun st ↦ EndStop lib st ∨ PanicStop lib st) (r.s j) := fun j h1 h2 ↦ hnse j h1 (by omega)
       obtain ⟨htj, hatj, hqj, hHj⟩ := ihe (by omega) hnse'
       have hnot : ¬ IS r 0 (n' + e) := fun h ↦ hmin (n' + e) (by omega) ⟨by omega, .inl h⟩
       have hR := hB.rely (by omega) hqj hnse' hnot htj hr
@@ -372,18 +368,18 @@ theorem mine_step (hsys : lib (Kraken.label! "syscall"))
       rw [show n' + (e + 1) - n = (n' + e - n) + 1 by omega,
         held_succ_not (by rw [show n + (n' + e - n) = n' + e by omega]; exact hnot), hHj]
   -- a first stop in `[n', k]` ends the step there
-  by_cases hst : ∃ j, n' ≤ j ∧ j ≤ k ∧ ¬ NoStop Stops (r.s j)
+  by_cases hst : ∃ j, n' ≤ j ∧ j ≤ k ∧ ¬ NoStop (fun st ↦ EndStop lib st ∨ PanicStop lib st) (r.s j)
   · obtain ⟨j₁, hj₁⟩ := hst
-    obtain ⟨j, ⟨hj1, hj2, hjs⟩, hjmin⟩ := Lift.exists_min (P := fun j ↦ n' ≤ j ∧ j ≤ k ∧ ¬ NoStop Stops (r.s j))
+    obtain ⟨j, ⟨hj1, hj2, hjs⟩, hjmin⟩ := Lift.exists_min (P := fun j ↦ n' ≤ j ∧ j ≤ k ∧ ¬ NoStop (fun st ↦ EndStop lib st ∨ PanicStop lib st) (r.s j))
       j₁ j₁ (Nat.le_refl _) hj₁
-    have hnsj : ∀ j', n ≤ j' → j' < n' + (j - n') → NoStop Stops (r.s j') := fun j' h1 h2 ↦ by
+    have hnsj : ∀ j', n ≤ j' → j' < n' + (j - n') → NoStop (fun st ↦ EndStop lib st ∨ PanicStop lib st) (r.s j') := fun j' h1 h2 ↦ by
       rcases Nat.lt_or_ge j' n' with h | h
       · exact hns j' h1 h
       · exact Classical.byContradiction fun hc ↦ hjmin j' (by omega) ⟨h, by omega, hc⟩
     obtain ⟨-, -, hqj, -⟩ := stay (j - n') (by omega) hnsj
     rw [show n' + (j - n') = j by omega] at hqj
     exact .inl ⟨j, hj1, hqj, hjs⟩
-  have hnsk : ∀ j, n ≤ j → j < k + 1 → NoStop Stops (r.s j) := fun j h1 h2 ↦ by
+  have hnsk : ∀ j, n ≤ j → j < k + 1 → NoStop (fun st ↦ EndStop lib st ∨ PanicStop lib st) (r.s j) := fun j h1 h2 ↦ by
     rcases Nat.lt_or_ge j n' with h | h
     · exact hns j h1 h
     · exact Classical.byContradiction fun hc ↦ hst ⟨j, h, by omega, hc⟩
@@ -426,10 +422,10 @@ theorem runs_mine (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hB : Between lib Call Spawn B r L H₀ n)
     {tb : BitVec 64} {Q : MachineState → List (BitVec 64 × Nat) → Prop} {s : MachineState}
     {H : List (BitVec 64 × Nat)} (h : RunsMine lib Call Spawn B tb L Q s H) :
-    ∀ n' t, n ≤ n' → Quiet r 0 (IdleW L) n n' → (∀ j, n ≤ j → j < n' → NoStop Stops (r.s j)) →
+    ∀ n' t, n ≤ n' → Quiet r 0 (IdleW L) n n' → (∀ j, n ≤ j → j < n' → NoStop (fun st ↦ EndStop lib st ∨ PanicStop lib st) (r.s j)) →
       (r.s n').thr 0 = some t → t.tb = tb → t.mode = .run →
       Held lib Call Spawn r H₀ n (n' - n) = H → At (Keeps (Mine L H)) t ((r.s n').view (arch lib Call Spawn) 0) s →
-      ∃ k, n' ≤ k ∧ Quiet r 0 (IdleW L) n k ∧ (¬ NoStop Stops (r.s k) ∨
+      ∃ k, n' ≤ k ∧ Quiet r 0 (IdleW L) n k ∧ (¬ NoStop (fun st ↦ EndStop lib st ∨ PanicStop lib st) (r.s k) ∨
         ∃ t' s', (r.s k).thr 0 = some t' ∧ t'.tb = tb ∧ t'.mode = .run ∧
         Q s' (Held lib Call Spawn r H₀ n (k - n)) ∧
         At (Keeps (Mine L (Held lib Call Spawn r H₀ n (k - n)))) t' ((r.s k).view (arch lib Call Spawn) 0) s') := by
@@ -457,8 +453,8 @@ starts (`hat`: its registers and place are
 that read only thread 0's bytes and write no idle byte (`RunsMine`, the obligation of the sequential proofs).
 
 Then thread 0 really reaches `Q`, or a thread stands at a stop first: at some `k`, with no opening from `n` to `k`
-and no idle byte written by it since `n`, a thread stands at a stop at some `j ≤ k` (`Pool.StopBefore r n (k + 1)`
-by its definition: the stop set of
+and no idle byte written by it since `n`, a thread stands at a stop at some `j ≤ k` (`Pool.StopBefore r n (k + 1)`:
+the stop set of
 `DrainEnds`, a late worker's refused start included, at which `Ends`' keep window stops, and after which nothing is
 said of any thread), or thread 0 stands where a state `s'` of `Q` stands, holding exactly the blocks `Held r H n (k - n)`, its REAL view
 agreeing with `s'`'s memory on thread 0's bytes. Every other byte is whatever the late workers and the library left,
@@ -485,7 +481,7 @@ theorem between_jobs (hsys : lib (Kraken.label! "syscall"))
     (hat : At (Keeps (Mine L H₀)) t ((r.s n).view (arch lib Call Spawn) 0) s)
     {Q : MachineState → List (BitVec 64 × Nat) → Prop} (h : RunsMine lib Call Spawn B t.tb L Q s H₀) :
     ∃ k, n ≤ k ∧ (∀ j, n ≤ j → j ≤ k → ¬ Opens L (r.s j)) ∧ Quiet r 0 (IdleW L) n k ∧
-      ((∃ j, n ≤ j ∧ j < k + 1 ∧ ¬ NoStop Stops (r.s j)) ∨ ∃ t' s', (r.s k).thr 0 = some t' ∧ t'.tb = t.tb ∧ t'.mode = .run ∧
+      (Pool.StopBefore r n (k + 1) ∨ ∃ t' s', (r.s k).thr 0 = some t' ∧ t'.tb = t.tb ∧ t'.mode = .run ∧
         Q s' (Held lib Call Spawn r H₀ n (k - n)) ∧
         At (Keeps (Mine L (Held lib Call Spawn r H₀ n (k - n)))) t' ((r.s k).view (arch lib Call Spawn) 0) s') := by
   obtain ⟨k, hk, hqk, rest⟩ := runs_mine hsys hsp hB h n t (Nat.le_refl _) (fun _ h1 h2 ↦ absurd h2 (by omega))
@@ -503,7 +499,7 @@ theorem between_jobs_idle (hsys : lib (Kraken.label! "syscall"))
     {t : Thr MachineState} (ht : (r.s n).thr 0 = some t) (hr : t.mode = .run) {s : MachineState}
     (hat : At (Keeps (Mine L H₀)) t ((r.s n).view (arch lib Call Spawn) 0) s)
     {Q : MachineState → List (BitVec 64 × Nat) → Prop} (h : RunsMine lib Call Spawn B t.tb L Q s H₀) :
-    ∃ k, n ≤ k ∧ Idle (r.s k) ∧ ((∃ j, n ≤ j ∧ j < k + 1 ∧ ¬ NoStop Stops (r.s j)) ∨ ∃ t' s', (r.s k).thr 0 = some t' ∧
+    ∃ k, n ≤ k ∧ Idle (r.s k) ∧ (Pool.StopBefore r n (k + 1) ∨ ∃ t' s', (r.s k).thr 0 = some t' ∧
       t'.mode = .run ∧ Q s' (Held lib Call Spawn r H₀ n (k - n)) ∧
       At (Keeps (Mine L (Held lib Call Spawn r H₀ n (k - n)))) t' ((r.s k).view (arch lib Call Spawn) 0) s') := by
   obtain ⟨k, hk, hno, -, rest⟩ := between_jobs hsys hsp hB ht hr hat h

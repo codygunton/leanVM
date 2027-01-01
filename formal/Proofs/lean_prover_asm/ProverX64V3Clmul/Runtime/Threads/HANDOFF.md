@@ -1504,7 +1504,7 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   library's states in `LibIn`: no byte of `Mine L H` nor of `IdleW L` its own, in order, and `LiveHeld B H` (the held
   blocks live in `B`, `LibContracts`' live blocks). `Between.own` asks `LibIn` of every state of the stretch.
 - The keep window stops at the first stop (ThreadPool20's `326bddd194`): `Between.keep` takes no stop since `n`, and
-  `between_jobs` ends at the next opening or with a thread at a stop at some `j ≤ k` (`Pool.StopBefore r n (k + 1)`).
+  `between_jobs` ends at the next opening or with a thread at a stop at some `j ≤ k` (`Pool.StopBefore r n (k + 1)`, on `EndStop`/`PanicStop`).
 - Obligations of `Between.own` (of the end theorem, from `LibModel`):
   - `LiveHeld`: from `AllocCalls` (`malloc`/`calloc`/`realloc`/`posix_memalign` make `B g' p n` by `Handed`, `free`
     needs and removes it), and no other thread frees thread 0's blocks (their `free`s name their own blocks);
