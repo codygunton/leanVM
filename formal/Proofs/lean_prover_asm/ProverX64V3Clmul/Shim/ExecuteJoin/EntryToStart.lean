@@ -235,7 +235,7 @@ theorem entry_to_start : EntryToStart := by
   have hsi : reg st.data .rsi = reg c.m .rdi := hm.regs .rsi (.reg .rdi) (by heavy_decide)
   have hdx : reg st.data .rdx = reg c.m .rsi := hm.regs .rdx (.reg .rsi) (by heavy_decide)
   have hst := hc.start_pre hsp hdi hsi hdx (hm.df.trans hc.df) hk fun q hq ↦ hsame q fun h ↦ hq (hsub q (hfr q h))
-  refine .done _ { pc := hpc, slot := hdi, input := hsi, output := hdx, same := fun q hq ↦ hsame q fun h ↦ hq (hfr q h), pre := hst.1, mask := hst.2
+  refine .done _ { pc := hpc, slot := hdi, input := hsi, output := hdx, same := fun q hq ↦ hsame q fun h ↦ hq (hfr q h), mapped := hk, pre := hst.1, mask := hst.2
                    frame := { rsp := hsp, ret := hret, saved := fun s hs' ↦ ?_, back := fun q hq ↦ hsame q fun h ↦ ?_ } }
   · have word : ∀ (o : Nat) (r : Reg64), o + 8 ≤ 984 → (∀ i < 8, findWrite 0 (o + i) wToStart.S0.mem = some (.reg r, i)) → ProverAsm.Runtime.WordAt st.data.dmem (rspOf c.m - 976#64 + BitVec.ofNat 64 o) 8 (reg c.m r).toNat := fun o r ho hw ↦
       word_written hm (b := rspOf c.m - 976#64) (sz := 984) rfl ho hw (Nat.lt_of_lt_of_eq (BitVec.isLt _) (by decide))

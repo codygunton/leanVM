@@ -267,7 +267,10 @@ def CallsCorrect [Host] (p : Thread) (entry : Int64) : Prop :=
       ∀ (r : Nat → MachineState) (e : BitVec 64), Trace r → r 0 = ⟨m, entry⟩ → KeepsOff p (retOf m) r e →
         ∃ j, NotLeft r j ∧ (End e r j ∨ ∃ K' σ', Returned p K σ a m K' σ' r j ∧ Ready σ' K' (r j).data)
 
-/-- **Functional correctness of `leanvm_prover_execute`**: on each host with the pinned code and its data, and for each thread with a C library that does what its contracts say, each proper call of it is right. -/
+/-- **Functional correctness of `leanvm_prover_execute`**: on each host with the pinned code and its data, and for each thread with a C library that does what its contracts say, each proper call of it is right.
+
+Two things on what it assumes. `Library` is not only the C library: that `drain`, the dispatch to the thread pool, runs each task once and comes back, and that the two setups of the pool do what their contracts say, is assumed here until the theorem on the threads proves it.
+And on today's model of the machine no real process meets `Library`, as the model has no instruction that calls the system; the contracts of the C library are to change for that. -/
 def ExecuteCorrect : Prop := ∀ [Host] (p : Thread), CodeLoaded → Placement p → Library p → CallsCorrect p (Kraken.label! executeLabel)
 
 end ProverAsm.Statement.Closed
