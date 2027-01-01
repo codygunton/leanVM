@@ -90,9 +90,16 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hmapEm : ∀ m, Mapped (r.s m).mem (entryAt L.p) 8) (hmapXm : ∀ m, Mapped (r.s m).mem (exitedAt L.p) 8)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < L.T)
     (hT32 : L.T < 2 ^ 32)
-    (honce : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M < b →
-      ∀ s s', s < s' → s' < M → GenMoves r L.p s → GenMoves r L.p s' →
-        ∃ c, s < c ∧ c ≤ s' ∧ Closed (wordsAt (r.s c).mem L.p).entry)
+    {s e : Nat} (hpre : GenSite r L.p a) (hca : Closed (wordsAt (r.s a).mem L.p).entry)
+    (hone : OpenOnceGen r L.p s e)
+    (hb0g : ∀ M, (∀ m, m < M → Q 0 m → ¬ IS r 0 m →
+        Rq 0 m ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) →
+      ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
+        FootAt r j' m' (WrS r (InD r D th n X AtStop b) (KpD D n b) th n X (regionsW (taskReg cp) (ntask cp))
+            (replStack Smc) wk B Wo j' m')
+          (RdS r (InD r D th n X AtStop b) th n X (replJob env cp) (replR env cp) (regionsW (taskReg cp) (ntask cp))
+              (replStack Smc) wk Ro j' m')) → s ≤ m → m < e →
+        BufIn r 0 m (fun q ↦ ¬ GenByte L.p q))
     (hgs : ¬ Closed (wordsAt (r.s 0).mem L.p).entry → (wordsAt (r.s 0).mem L.p).entry = 0)
     (h0P : PoolAt r L.p L.T 0)
     (hsite : ∀ m, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex (m + 1) → m < b →
@@ -101,9 +108,11 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hent0 : ∀ m, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex (m + 1) → m < b →
       ¬ Q 0 m → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) →
       r.who m = 0 → Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → Entry0At r L.p m)
-    (hlw0 : WordsOff r L.p 0)
-    (hDw0 : ∀ u m q, th u = 0 →
-      WrD r 0 (n u) (X u) (regionsW (taskReg cp) (ntask cp)) (replStack Smc) (wk u) (B u) m q → ¬ WordByte L.p q)
+    (hlF : ∀ m q, FG L.p q → ¬ Call.own (r.s m).lib q)
+    (hDwF : ∀ u m q, D u →
+      WrD r (th u) (n u) (X u) (regionsW (taskReg cp) (ntask cp)) (replStack Smc) (wk u) (B u) m q → ¬ FG L.p q)
+    (hW0g : ∀ m q, a ≤ m → m < b → (m < s ∨ e ≤ m) → Wo0 m q → ¬ GenByte L.p q)
+    (hBog : ∀ j q, 1 ≤ j → j < L.T → Bo j q → ¬ GenByte L.p q)
     (hsiteQ : ∀ M, (∀ m, m < M → Q 0 m → ¬ IS r 0 m →
         Rq 0 m ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) →
       ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
@@ -118,7 +127,6 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hPS0 : ∀ j, 1 ≤ j → j < L.T → ¬ St j →
       ¬ Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) j → ParkStart0 k r L rt j (num j) (sp0 j))
-    (hlw : ∀ j, 1 ≤ j → j < L.T → WordsOff r L.p j)
     (mapF : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80)
     (refused : ∀ j, 1 ≤ j → j < L.T → RefusedOff k r j (OffFs L.p (sp0 j - 376#64) (Bo j)))
     (hb0e : ∀ j, 1 ≤ j → j < L.T → (r.s 0).buf j = [])
@@ -253,8 +261,8 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
       Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) :=
   site_feet hNS hp hlibP hl201 hl205 hsys hsp hst0 hnw hC0 hLA hlibM hspM hpD hT0 hT4 htn hst (repl_room hw le_rfl)
     eDw eW0 eRt eR0
-    eEx eWo eRo h0 hnone hmapG hmapE hmapEm hmapXm hT hT32 honce hgs h0P hsite hent0 hlw0 hDw0 hsiteQ hPF0 hPS0 hlw
-    mapF refused
+    eEx eWo eRo h0 hnone hmapG hmapE hmapEm hmapXm hT hT32 hpre hca hone hb0g hgs h0P hsite hent0 hlF hDwF hW0g hBog
+    hsiteQ hPF0 hPS0 mapF refused
     hb0e hpk hBo x0w
     xF hSt hthr hS hfK hRs hRw hrd hXR hap0 hPA hKb hDw h0S h0A h0C h0U hDS hDA hDC hDU hlib hD hmap hl hc0 hm0 hJs
     hDT hDs hnD hwin (fun u hD ↦ repl_shape (repl_cell (E u hD).hs)) (fun u hD ↦ hoff _ (repl_cell (E u hD).hs)) E hAC

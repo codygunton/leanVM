@@ -145,7 +145,7 @@ worker's parker word (`hWk`), none of them the pool's words (premises of the sit
 those to its buffer. -/
 theorem keep0_open {rt : Runtime} {S Tq : Nat} {wp : BitVec 64} {σ : RtState} {slot priv : BitVec 64 → Prop}
     {o : MachineState} {mc : MachineData} {J : MachineState → Prop} {μ : MachineState → Nat}
-    (hQ : QuietOpen Host.exe rt S Tq wp σ slot priv o mc J μ) {a : Nat} (h : OpenPos r Tq wp priv mc J a m)
+    (hQ : QuietOpen Host.exe rt S Tq wp σ slot priv o mc J μ) (h : OpenPos r priv mc J m)
     (hpc : ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ Kraken.label! drainLabel ∧ ¬ lib t.st.pc) (hIS : IS r 0 m)
     (hlw : ∀ q, WordByte p q → ¬ Call.own (r.s (m + 1)).lib q)
     (hWa : ∀ q, priv q ∨ InRange (rspOf mc) 8 q ∨ InRange (reg mc .rdi) 8 q → ¬ WordByte p q)

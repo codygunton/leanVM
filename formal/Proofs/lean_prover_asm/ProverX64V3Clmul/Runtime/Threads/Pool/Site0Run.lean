@@ -45,11 +45,11 @@ include hsys hsp in
 opening state `o` and takes its step, its buffer naming only the opening's store to `exited`. -/
 theorem open_start {rt : Runtime} {S T : Nat} {wp : BitVec 64} {σ : RtState} {slot priv : BitVec 64 → Prop}
     {o : MachineState} {mc : MachineData} {J : MachineState → Prop} {μ : MachineState → Nat}
-    (hQ : QuietOpen Host.exe rt S T wp σ slot priv o mc J μ) {a m₀ : Nat} {t : Thr MachineState}
+    (hQ : QuietOpen Host.exe rt S T wp σ slot priv o mc J μ) {m₀ : Nat} {t : Thr MachineState}
     (ht : (r.s m₀).thr 0 = some t) (hr : t.mode = .run) (ho : view t.st ((r.s m₀).view (arch lib Call Spawn) 0) = o)
     (hl : ¬ lib t.st.pc) (hIS : IS r 0 m₀)
     (hb : BufIn r 0 m₀ (InRange (reg mc .rdi + BitVec.ofNat 64 poolExited) 8)) :
-    OpenPos r T wp priv mc J a (m₀ + 1) := by
+    OpenPos r priv mc J (m₀ + 1) := by
   have hs := hQ.opens
   rw [← ho] at hs
   obtain ⟨hq, l, hl', hP⟩ := own_step hsys hsp ht hr hl hs hIS
@@ -61,13 +61,13 @@ include hsys hsp in
 not its step, and past the futex wake (`hwake`, a step of the library). -/
 theorem open_upto {rt : Runtime} {S T : Nat} {wp : BitVec 64} {σ : RtState} {slot priv : BitVec 64 → Prop}
     {o : MachineState} {mc : MachineData} {J : MachineState → Prop} {μ : MachineState → Nat}
-    (hQ : QuietOpen Host.exe rt S T wp σ slot priv o mc J μ) {a s N : Nat} (has : a ≤ s)
-    (hs : OpenPos r T wp priv mc J a s)
+    (hQ : QuietOpen Host.exe rt S T wp σ slot priv o mc J μ) {s N : Nat}
+    (hs : OpenPos r priv mc J s)
     (hnd : ∀ m, s ≤ m → m < N → ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ Kraken.label! drainLabel)
-    (hwake : ∀ m, s ≤ m → m < N → OpenPos r T wp priv mc J a m → (∃ t, (r.s m).thr 0 = some t ∧ lib t.st.pc) →
-      (¬ IS r 0 m → ORely r S T wp σ slot priv mc m) → OpenPos r T wp priv mc J a (m + 1))
-    (hR : ∀ m, s ≤ m → m < N → OpenPos r T wp priv mc J a m → ¬ IS r 0 m → ORely r S T wp σ slot priv mc m) :
-    ∀ m, s ≤ m → m ≤ N → OpenPos r T wp priv mc J a m := by
+    (hwake : ∀ m, s ≤ m → m < N → OpenPos r priv mc J m → (∃ t, (r.s m).thr 0 = some t ∧ lib t.st.pc) →
+      (¬ IS r 0 m → ORely r S T wp σ slot priv mc m) → OpenPos r priv mc J (m + 1))
+    (hR : ∀ m, s ≤ m → m < N → OpenPos r priv mc J m → ¬ IS r 0 m → ORely r S T wp σ slot priv mc m) :
+    ∀ m, s ≤ m → m ≤ N → OpenPos r priv mc J m := by
   intro m hsm
   induction m, hsm using Nat.le_induction with
   | base => exact fun _ ↦ hs
@@ -76,7 +76,7 @@ theorem open_upto {rt : Runtime} {S T : Nat} {wp : BitVec 64} {σ : RtState} {sl
     have h := ih (by omega)
     by_cases hlib : ∃ t, (r.s m).thr 0 = some t ∧ lib t.st.pc
     · exact hwake m hsm (by omega) h hlib (hR m hsm (by omega) h)
-    · exact open_next hsys hsp hQ (by omega) h
+    · exact open_next hsys hsp hQ h
         (fun t ht ↦ ⟨hnd m hsm (by omega) t ht, fun hl ↦ hlib ⟨t, ht, hl⟩⟩) (hR m hsm (by omega) h)
 
 omit [Host] in
@@ -118,11 +118,11 @@ theorem wait_upto' {p : BitVec 64} {slot : BitVec 64 → Prop} {mc : MachineData
 `n₀`, standing there at `⟨x, drain⟩` on its view (`SiteEntry.thr`), with `x`'s RSP and RDI the sequential view's
 (`hxm`), and at `e₀` at `drain`'s return (`EndsAt`, not at a stop) to `mc`'s return address (`hret`), its slots as at
 the view, the counts mapped and the entry word open there. -/
-theorem wait_enter {T : Nat} {wp : BitVec 64} {slot priv : BitVec 64 → Prop}
+theorem wait_enter {slot priv : BitVec 64 → Prop}
     {mc : MachineData} {Jo I : MachineState → Prop} {out : Int64}
-    (hQw : QuietWait Host.exe (reg mc .rdi) slot mc Jo out I) {a n₀ e₀ : Nat} {x : MachineData}
+    (hQw : QuietWait Host.exe (reg mc .rdi) slot mc Jo out I) {n₀ e₀ : Nat} {x : MachineData}
     {Rl : DataMem → DataMem → Prop} {J' : DataMem → Prop}
-    (hpos : OpenPos r T wp priv mc Jo a n₀)
+    (hpos : OpenPos r priv mc Jo n₀)
     (hx : ∃ t, (r.s n₀).thr 0 = some t ∧ Lift.At Rl t ((r.s n₀).view (arch lib Call Spawn) 0)
       ⟨x, Kraken.label! drainLabel⟩)
     (hxm : rspOf x = rspOf mc ∧ reg x .rdi = reg mc .rdi) (hret : retOf x = retOf mc)
@@ -384,7 +384,7 @@ theorem site0_pos (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off :
     {Q : Nat → Nat → Prop} {Rq : Nat → Nat → DataMem → DataMem → Prop} {a b s e₀ : Nat}
     (hD0 : D 0) (hth0 : th 0 = 0) (h0u : ∀ u, D u → th u = 0 → u = 0) (hBc : ∀ q, B 0 q → ¬ InRange ctr 8 q)
     (has : a ≤ s) (hsn : s ≤ n 0) (hne : n 0 < e₀)
-    (hs : OpenPos r T wp priv mc Jo a s)
+    (hs : OpenPos r priv mc Jo s)
     (hQ0 : ∀ m, Q 0 m ↔ (s ≤ m ∧ m < n 0) ∨ (e₀ ≤ m ∧ m < b))
     (hRq : ∀ m d d', Rq 0 m d d' → (∃ t, (r.s m).thr 0 = some t ∧ t.mode = .run) →
       (e₀ ≤ m → m < b → BufIn r 0 m (WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) e₀)) →
@@ -415,23 +415,23 @@ theorem site0_pos (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off :
       ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
         FootAt r j' m' (WrS r (InD r D th n X AtStop b) (KpD D n b) th n X W S wk B Wo j' m')
           (RdS r (InD r D th n X AtStop b) th n X job R W S wk Ro j' m')) → Q 0 m →
-        (s ≤ m ∧ m < n 0 ∧ OpenPos r T wp priv mc Jo a m) ∨
+        (s ≤ m ∧ m < n 0 ∧ OpenPos r priv mc Jo m) ∨
         (e₀ ≤ m ∧ m < b ∧ WaitPos r I (WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) e₀) m ∧
           ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ out ∧ ¬ lib t.st.pc) := by
   intro M hR m hmM hF hq
   -- the opening's rely below `m'`, from `Rq`
-  have hRo : ∀ m', m' ≤ m → ∀ m'', s ≤ m'' → m'' < m' → m'' < n 0 → OpenPos r T wp priv mc Jo a m'' →
+  have hRo : ∀ m', m' ≤ m → ∀ m'', s ≤ m'' → m'' < m' → m'' < n 0 → OpenPos r priv mc Jo m'' →
       ¬ IS r 0 m'' → ORely r Ss T wp σ slot priv mc m'' := fun m' hm' m'' g1 g2 g3 hp hn ↦
     (hRq m'' _ _ (hR m'' (by omega) ((hQ0 m'').2 (.inl ⟨g1, g3⟩)) hn)
       (hp.imp fun _ h ↦ ⟨h.1, h.2.1⟩) fun h _ ↦ absurd h (by omega)).1 g1 g3
-  have hwake : ∀ m', s ≤ m' → m' < n 0 → OpenPos r T wp priv mc Jo a m' →
+  have hwake : ∀ m', s ≤ m' → m' < n 0 → OpenPos r priv mc Jo m' →
       (∃ t, (r.s m').thr 0 = some t ∧ lib t.st.pc) →
-      (¬ IS r 0 m' → ORely r Ss T wp σ slot priv mc m') → OpenPos r T wp priv mc Jo a (m' + 1) :=
+      (¬ IS r 0 m' → ORely r Ss T wp σ slot priv mc m') → OpenPos r priv mc Jo (m' + 1) :=
     fun m' g1 g2 hp hlt hr ↦ (open_wake hsys hQo hFx hoff hsps hown hstk (Wo := fun _ ↦ True)
       (Ro := fun _ ↦ True) hp hlt (hnd m' g1 g2) (herr m' g1 g2) hr (fun _ _ _ ↦ trivial)
       (fun _ _ _ _ ↦ trivial) fun _ _ _ _ ↦ trivial).2
   rcases (hQ0 m).1 hq with ⟨h1, h2⟩ | ⟨h1, h2⟩
-  · exact .inl ⟨h1, h2, open_upto hsys hsp hQo has hs (fun m' g1 g2 ↦ hnd m' g1 (by omega))
+  · exact .inl ⟨h1, h2, open_upto hsys hsp hQo hs (fun m' g1 g2 ↦ hnd m' g1 (by omega))
       (fun m' g1 g2 ↦ hwake m' g1 (by omega)) (fun m' g1 g2 ↦ hRo m (Nat.le_refl m) m' g1 g2 (by omega)) m h1
       (Nat.le_refl m)⟩
   · -- the wait: thread 0's buffer at `e₀` from its last move in `drain`
@@ -445,7 +445,7 @@ theorem site0_pos (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off :
       (fun q hw hq ↦ wrAt_ctr hl hw hq) (by omega)
     rw [show e₀ - 1 + 1 = e₀ by omega] at hb
     -- thread 0 at `drain`'s entry, in `OpenPos`, so in its wait where `drain` returns
-    have hpos0 := open_upto hsys hsp hQo has hs (fun m' g1 g2 ↦ hnd m' g1 g2)
+    have hpos0 := open_upto hsys hsp hQo hs (fun m' g1 g2 ↦ hnd m' g1 g2)
       (fun m' g1 g2 ↦ hwake m' g1 g2) (fun m' g1 g2 ↦ hRo m (Nat.le_refl m) m' g1 (by omega) g2) (n 0) hsn
       (Nat.le_refl _)
     obtain ⟨t', ht', hr', he, hns⟩ := hend
@@ -478,8 +478,9 @@ theorem site0_q (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off : B
     (hQw : QuietWait Host.exe (reg mc .rdi) slot mc Jo out I) (hoff : SeqOffLib.Open lib rt Ss mc Jo μ)
     {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
     {Q : Nat → Nat → Prop} {Rq : Nat → Nat → DataMem → DataMem → Prop} {a b s e₀ : Nat}
-    (hD0 : D 0) (hth0 : th 0 = 0) (h0u : ∀ u, D u → th u = 0 → u = 0) (hBc : ∀ q, B 0 q → ¬ InRange ctr 8 q) (has : a ≤ s) (hsn : s ≤ n 0) (hne : n 0 < e₀)
-    (hs : OpenPos r T wp priv mc Jo a s)
+    (hD0 : D 0) (hth0 : th 0 = 0) (h0u : ∀ u, D u → th u = 0 → u = 0) (hBc : ∀ q, B 0 q → ¬ InRange ctr 8 q)
+    (has : a ≤ s) (hsn : s ≤ n 0) (hne : n 0 < e₀)
+    (hs : OpenPos r priv mc Jo s)
     (hQj : ∀ j m, Q j m → j = 0) (hQ0 : ∀ m, Q 0 m ↔ (s ≤ m ∧ m < n 0) ∨ (e₀ ≤ m ∧ m < b))
     (hRq : ∀ m d d', Rq 0 m d d' → (∃ t, (r.s m).thr 0 = some t ∧ t.mode = .run) →
       (e₀ ≤ m → m < b → BufIn r 0 m (WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) e₀)) →
@@ -530,7 +531,7 @@ theorem site0_q (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off : B
     · exact (open_wake hsys hQo hFx hoff hsps hown hstk hpos hlt (hnd m h1 h2) (herr m h1 h2)
         (fun hn ↦ (hRq m _ _ (hR m hmM hq hn) (hpos.imp fun _ h ↦ ⟨h.1, h.2.1⟩)
           fun h _ ↦ absurd h (by omega)).1 h1 h2)
-        (fun _ q h ↦ .inl (hWo m h1 h2 q h))
+        (fun _ q h ↦ .inl (hWo m h1 h2 q (h.openW (by omega))))
         (fun t ht q h ↦ .inl (hWk m h1 h2 t ht q h)) (hRk m h1 h2)).1
     · exact (openPos_foot hsys hsp hQo (by omega) hpos fun t ht ↦ ⟨hnd m h1 h2 t ht, fun hl ↦ hlt ⟨t, ht, hl⟩⟩).mono
         (fun q h ↦ .inl (hWo m h1 h2 q h)) fun q h ↦ hRo m h1 h2 q h
@@ -557,7 +558,7 @@ theorem site0_keep (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off 
     {Q : Nat → Nat → Prop} {Rq : Nat → Nat → DataMem → DataMem → Prop} {a b s e₀ : Nat}
     (hD0 : D 0) (hth0 : th 0 = 0) (h0u : ∀ u, D u → th u = 0 → u = 0) (hBc : ∀ q, B 0 q → ¬ InRange ctr 8 q)
     (has : a ≤ s) (hsn : s ≤ n 0) (hne : n 0 < e₀)
-    (hs : OpenPos r T wp priv mc Jo a s)
+    (hs : OpenPos r priv mc Jo s)
     (hQ0 : ∀ m, Q 0 m ↔ (s ≤ m ∧ m < n 0) ∨ (e₀ ≤ m ∧ m < b))
     (hRq : ∀ m d d', Rq 0 m d d' → (∃ t, (r.s m).thr 0 = some t ∧ t.mode = .run) →
       (e₀ ≤ m → m < b → BufIn r 0 m (WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) e₀)) →
@@ -612,6 +613,61 @@ theorem site0_keep (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off 
     · exact keep0_open hsys hsp hQo hpos (fun t ht ↦ ⟨hnd m h1 h2 t ht, fun hl ↦ hlt ⟨t, ht, hl⟩⟩) hIS (hlw m) hWa
         (hWk m)
   · exact keep0_wait hsys hsp hQw hpos hE hpc hIS (hlw m) (hmapE m)
+
+include hsys hsp in
+/-- **`site_feet`'s `hb0g`: in its opening thread 0's buffer names no byte of the generation** (`site0_pos`: it is in
+`OpenPos`, its buffer `OpenB`, apart from the generation by `openB_gen`, `priv` and the return slot apart from it:
+`hWg`). So a flush of thread 0 there leaves the generation (`site_feet`'s `hmv`). -/
+theorem site0_gen (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off : BitVec 64}
+    (hFx : FutexCalls rt Call off)
+    (hsps : ∀ tb g st g' st' o, Spawn tb g st g' st' o → st.pc ≠ Kraken.label! "syscall") {Ss T : Nat}
+    {wp : BitVec 64} {σ : RtState}
+    {slot priv : BitVec 64 → Prop} {o : MachineState} {mc : MachineData} {Jo I : MachineState → Prop}
+    {μ : MachineState → Nat} {out : Int64} (hQo : QuietOpen Host.exe rt Ss T wp σ slot priv o mc Jo μ)
+    (hQw : QuietWait Host.exe (reg mc .rdi) slot mc Jo out I) (hoff : SeqOffLib.Open lib rt Ss mc Jo μ)
+    {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
+    {Q : Nat → Nat → Prop} {Rq : Nat → Nat → DataMem → DataMem → Prop} {a b s e₀ : Nat}
+    (hD0 : D 0) (hth0 : th 0 = 0) (h0u : ∀ u, D u → th u = 0 → u = 0) (hBc : ∀ q, B 0 q → ¬ InRange ctr 8 q)
+    (has : a ≤ s) (hsn : s ≤ n 0) (hne : n 0 < e₀)
+    (hs : OpenPos r priv mc Jo s)
+    (hQ0 : ∀ m, Q 0 m ↔ (s ≤ m ∧ m < n 0) ∨ (e₀ ≤ m ∧ m < b))
+    (hRq : ∀ m d d', Rq 0 m d d' → (∃ t, (r.s m).thr 0 = some t ∧ t.mode = .run) →
+      (e₀ ≤ m → m < b → BufIn r 0 m (WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) e₀)) →
+      (s ≤ m → m < n 0 → OthersOpen T (reg mc .rdi) wp σ.thr (rspOf mc)
+      (OpenKeep Ss slot priv mc) d d') ∧ (e₀ ≤ m → m < b → OthersWait (reg mc .rdi) slot d d'))
+    (hnd : ∀ m, s ≤ m → m < n 0 → ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ Kraken.label! drainLabel)
+    (hown : ∀ g q, OpenKeep Ss slot priv mc q ∨ InRange (reg mc .rdi) poolBytes q ∨
+      InRange wp (workerBytes * T) q ∨ (∃ i, 0 < i ∧ i < T ∧ InRange (σ.thr i) threadBytes q) ∨
+      InRange (rspOf mc + 8#64) 8 q → ¬ Call.own g q)
+    (hstk : ∀ g q, scratch mc rt.budget q → ¬ Call.own g q)
+    (herr : ∀ m, s ≤ m → m < n 0 → ∀ t, (r.s m).thr 0 = some t → ∀ q, InRange (t.tb + off) 4 q →
+      ¬ OpenKeep Ss slot priv mc q ∧ ¬ InRange wp (workerBytes * T) q)
+    (hnE : ∀ n', n 0 ≤ n' → n' < e₀ → ¬ Ended r 0 (X 0) AtStop n')
+    {Rl : DataMem → DataMem → Prop} {J' : DataMem → Prop}
+    (hx : ∃ t, (r.s (n 0)).thr 0 = some t ∧ Lift.At Rl t ((r.s (n 0)).view (arch lib Call Spawn) 0)
+      ⟨X 0, Kraken.label! drainLabel⟩)
+    (hxm : rspOf (X 0) = rspOf mc ∧ reg (X 0) .rdi = reg mc .rdi) (hret : retOf (X 0) = retOf mc)
+    (hend : ∃ t', (r.s e₀).thr 0 = some t' ∧ t'.mode = .run ∧
+      EndsAt (X 0) J' AtStop t' ((r.s e₀).view (arch lib Call Spawn) 0) ∧ ¬ AtStop t'.st)
+    (hslot : ∀ q, slot q → ((r.s e₀).view (arch lib Call Spawn) 0).get? q = mc.dmem.get? q)
+    (hcnt : ∀ q, Counts (reg mc .rdi) q → (((r.s e₀).view (arch lib Call Spawn) 0).get? q).isSome)
+    (hopen : ∃ k < entryClosed, WordAt ((r.s e₀).view (arch lib Call Spawn) 0)
+      (reg mc .rdi + BitVec.ofNat 64 poolEntry) 8 k)
+    (hIl : ∀ st, I st → ¬ lib st.pc)
+    (hnout : ∀ m, e₀ ≤ m → m < b → ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ out)
+    (hWg : ∀ q, priv q ∨ InRange (rspOf mc) 8 q → ¬ InRange (reg mc .rdi) 8 q) :
+    ∀ M, (∀ m, m < M → Q 0 m → ¬ IS r 0 m →
+        Rq 0 m ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) →
+      ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
+        FootAt r j' m' (WrS r (InD r D th n X AtStop b) (KpD D n b) th n X W S wk B Wo j' m')
+          (RdS r (InD r D th n X AtStop b) th n X job R W S wk Ro j' m')) → s ≤ m → m < n 0 →
+        BufIn r 0 m (fun q ↦ ¬ InRange (reg mc .rdi) 8 q) := by
+  intro M hR m hmM hF h1 h2
+  rcases site0_pos hsys hsp hl hFx hsps hQo hQw hoff hD0 hth0 h0u hBc has hsn hne hs hQ0 hRq hnd hown hstk herr hnE
+      hx hxm hret hend hslot hcnt hopen hIl hnout M hR m hmM hF ((hQ0 m).2 (.inl ⟨h1, h2⟩)) with
+    ⟨-, -, _, -, -, -, hb⟩ | ⟨h1', -⟩
+  · exact hb.mono fun _ h ↦ openB_gen hWg h
+  · exact absurd h1' (by omega)
 
 end
 
