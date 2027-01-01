@@ -941,7 +941,7 @@ call for block `i` from `m0` with the runtime at `σ` is cut into segments (`seg
   live (`stable`'s notion: other claims' steps between the call's entry and its return may regrow their
   scratch lines and take the runtime's memory, so no relation to the entry's runtime state holds in a
   concurrent run), the claim's local state at the start of block `i + 1`. -/
-structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
+structure SinkCodeSteps [Host] (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
     (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat) (blk : Nat → List K)
     (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)) {Loc : Type} (steps : Claim → List (DataMem × Loc → DataMem × Loc))
@@ -1000,7 +1000,7 @@ structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : N
 
 /-- **The sink's code, in the laid out program `exe`, realizes its claims' steps** (`SinkCodeSteps`, for some
 representation, block starts, access sets, segments and boundaries). -/
-def SinkStepsRealized [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
+def SinkStepsRealized [Host] (exe : Executable) (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob)
     (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat) (blk : Nat → List K)
     (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)) {Loc : Type} (steps : Claim → List (DataMem × Loc → DataMem × Loc))
@@ -1024,7 +1024,7 @@ tasks' claims in the states a run invariant covers (`ReadySteps`), its claims sy
 accesses to the aligned words `L` (and `Once` words `O`), and the sink's code realizing those steps call by
 call (`SinkStepsRealized`: in the laid out program `exe`, the sink `sink` of job `j`, with `Ss` bytes of
 stack, on block `i` handed the rows `blk (first + i * 2^k)`). The race-free route allocates no block (`B` empty). -/
-def SinkAdmissible [Kraken.Labels] (exe : Executable) (rt : Runtime) (Ss : Nat) (sink : Sink) (j : SinkJob)
+def SinkAdmissible [Host] (exe : Executable) (rt : Runtime) (Ss : Nat) (sink : Sink) (j : SinkJob)
     (first k : Nat)
     (blk : Nat → List K) (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64)
     (be : Nat → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
@@ -1135,7 +1135,7 @@ pool's `JobSpec` takes them. The memory the runtime could hand out at the entry,
 among it (`RtMem`), is among the sink's `Fresh`: every runtime state of the dispatch hands out only memory
 the runtime owned at the entry, memory unmapped there, or a scratch line, so each sink call gets
 `SinkSpec`'s `Fresh` clause from this one. -/
-def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) (σ : RtState) (T : Nat)
+def TransformPre [Host] (exe : Executable) (rt : Runtime) (S Ss : Nat) (σ : RtState) (T : Nat)
     (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) :

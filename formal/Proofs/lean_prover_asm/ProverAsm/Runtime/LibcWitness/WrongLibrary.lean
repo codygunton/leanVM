@@ -55,7 +55,7 @@ theorem not_malloc_live (hm : RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ Cal
     unfold LiveDisjoint at hla
     rw [h1.2.2.2] at hla
     have hn := (hm.1.2.2.1.2.2 _ hl).2.2.2.2.1
-    exact List.rel_of_pairwise_cons hla hl 0 hm.2.1 0 hn rfl
+    exact absurd (List.rel_of_pairwise_cons hla hl) fun hx ↦ hx 0 hm.2.1 0 hn rfl
 
 /-- **An allocator that refuses without a cause is refused.** -/
 theorem not_malloc_silent (hm : RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) (hb : m.fsBase = Host.tp) (he : Host.library.entry (Kraken.label! "malloc"))

@@ -192,12 +192,12 @@ private theorem frame_memKept {d d₁' d₂ : DataMem} {regions : List (BitVec 6
       rfl
 
 /-- **The frame of a confined run**: a run from `confine m regions` to `Returns` gives the run from
-`m` to `Returns`, when a larger memory keeps `Q`. -/
-theorem returns_of_frame [Host] {m : MachineData} {retAddr : Int64} {stackSize : Nat}
+`m` to `Returns`, when a larger memory keeps `Q`. The confined run is the program's own (`Host.alone`): what a library beside it answers may depend on the memory outside. -/
+theorem returns_of_frame [h : Host] {m : MachineData} {retAddr : Int64} {stackSize : Nat}
     {written : BitVec 64 → Prop} {Q : MachineData → Prop} {regions : List (BitVec 64 × Nat)}
     {entry : Int64}
     (hQ : ∀ (m' : MachineData) (d : DataMem), MemSub d m'.dmem → Q { m' with dmem := d } → Q m')
-    (hev : Eventually (step1 Host.exe)
+    (hev : Eventually (@step1 h.alone (@Host.exe h.alone))
       (fun fin ↦ Returns (confine m regions) retAddr stackSize written Q fin.pc fin.data)
       ⟨confine m regions, entry⟩) :
     Eventually (step1 Host.exe)

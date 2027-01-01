@@ -141,7 +141,7 @@ def LibAt [Kraken.Labels] (run : EntryRun) : Prop :=
   ∀ l ∈ loaderNames, (run.bound l).getD 0 ≠ 0 → addrOf l = BitVec.ofNat 64 ((run.bound l).getD 0) - BitVec.ofNat 64 run.image.base
 
 /-- A slot in the model: it holds the function, or `0` for a weak name. -/
-theorem slot_model (h : P03C e f fs ts X lib hX run site k size top) {Lb Rf tp} :
+theorem slot_model {Lb Rf tp} (h : P03C e f fs ts X lib hX run site k size top) :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     LibAt run → ModelOf f S T (loaderNames.map gotAddr) (BitVec.ofNat 64 run.image.base) blk tp run.initial.state.data.dmem m.dmem →
       ∀ l ∈ loaderNames, (l ∈ proveImageAll.weak ∧ SlotMissing m l) ∨ (SlotBound m l ∧ addrOf l ≠ 0) := by
@@ -170,7 +170,7 @@ private theorem errno_loader : "__errno_location" ∈ loaderNames := by decide +
 
 /-- **The premises of a first call on the image**, from the text of P.03 and the two premises on the model. `tb` is the thread pointer in the model, `blk`
 the start of the thread's block. `off`, that no object is the runtime's, in a live block or the call's, is a fact of the model's state alone. -/
-theorem loaded_model {bs : ByteArray} (hf : NativeRustc.Binary.Elf64.parse bs = .ok f) (h : P03C e f fs ts X lib hX run site k size top) {Lb Rf tp} :
+theorem loaded_model {bs : ByteArray} {Lb Rf tp} (hf : NativeRustc.Binary.Elf64.parse bs = .ok f) (h : P03C e f fs ts X lib hX run site k size top) :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     let tb := run.fsBase - BitVec.ofNat 64 run.image.base
     let blk := run.fsBase - BitVec.ofNat 64 k - BitVec.ofNat 64 run.image.base
@@ -209,7 +209,7 @@ theorem loaded_model {bs : ByteArray} (hf : NativeRustc.Binary.Elf64.parse bs = 
 /-! ## What the route through `__tls_get_addr` takes, for the calling thread at the entry -/
 
 /-- **The runtime's slots**, but that the runtime does not own them and that two are apart. -/
-theorem gotSlots_of_loaded (h : P03C e f fs ts X lib hX run site k size top) {Lb Rf tp} :
+theorem gotSlots_of_loaded {Lb Rf tp} (h : P03C e f fs ts X lib hX run site k size top) :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     ∀ {σ : RtState}, LibAt run →
       ModelOf f S T (loaderNames.map gotAddr) (BitVec.ofNat 64 run.image.base) blk tp run.initial.state.data.dmem m.dmem →
@@ -225,7 +225,7 @@ theorem gotSlots_of_loaded (h : P03C e f fs ts X lib hX run site k size top) {Lb
     omega
 
 /-- **The slot of `__errno_location`**, at the entry's stack: `S'` bytes of it are above the image. -/
-theorem errnoSlot_of_loaded (h : P03C e f fs ts X lib hX run site k size top) {Lb Rf tp} :
+theorem errnoSlot_of_loaded {Lb Rf tp} (h : P03C e f fs ts X lib hX run site k size top) :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     ∀ {S' : Nat}, LibAt run →
       ModelOf f S T (loaderNames.map gotAddr) (BitVec.ofNat 64 run.image.base) blk tp run.initial.state.data.dmem m.dmem →
@@ -259,9 +259,9 @@ theorem hole_of_loaded (h : P03C e f fs ts X lib hX run site k size top)
     omega
 
 /-- **The calling thread's `SCRATCH` is empty.** `hk`: the file's first values are those that a first call asks. -/
-theorem scratch_of_loaded (h : P03C e f fs ts X lib hX run site k size top)
+theorem scratch_of_loaded {Lb Rf tp} (h : P03C e f fs ts X lib hX run site k size top)
     (hk : ProverAsm.Runtime.X64.firstOk f (layoutAddr (specOf fs ts) (layOf fs ts) X) k proveImageAll = true) {off : Nat}
-    (ho : layoutAddr (specOf fs ts) (layOf fs ts) X scratchDtpoffLabel = some off) {Lb Rf tp} :
+    (ho : layoutAddr (specOf fs ts) (layOf fs ts) X scratchDtpoffLabel = some off) :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     ModelOf f (staticsAt (layoutAddr (specOf fs ts) (layOf fs ts) X) proveImageAll)
         (cellsIn (layoutAddr (specOf fs ts) (layOf fs ts) X) k proveImageAll) (loaderNames.map gotAddr) (BitVec.ofNat 64 run.image.base)

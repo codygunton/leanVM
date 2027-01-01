@@ -219,10 +219,10 @@ variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr Const
 
 /-- **`ProcessAt`, the statics' first values and the empty `SCRATCH`**, from the checks on the file, the thread's block,
 the first bytes and what stays for the process. `hoff`: the layout's `@DTPOFF` of `SCRATCH`. -/
-theorem processAt_first (hX : lay.structuralOkExt spec X = true) {k size top off : Nat}
+theorem processAt_first {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {k size top off : Nat}
     (h : proverFirstOk spec lay X bs k size top = true) (hoff : layoutAddr spec lay X scratchDtpoffLabel = some off)
     {blk : BitVec 64} (hB : BlockAt blk size top) {σ : RtState} {n unit cap : Nat} {R : BitVec 64 → Prop}
-    {buf : BitVec 64} {m : MachineData} (hld : BytesLoaded bs m.dmem) (hF : BytesFirst spec lay X bs k blk m.dmem) {Lb Rf tp} :
+    {buf : BitVec 64} {m : MachineData} (hld : BytesLoaded bs m.dmem) (hF : BytesFirst spec lay X bs k blk m.dmem) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ProcessLeft proveImageAll execOnly σ (blk + BitVec.ofNat 64 k) n unit R buf cap m →
       ProcessAt proveImageAll execOnly σ (blk + BitVec.ofNat 64 k) off n unit R buf cap m ∧

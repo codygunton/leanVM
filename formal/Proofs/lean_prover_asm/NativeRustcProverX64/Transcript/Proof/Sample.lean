@@ -385,9 +385,9 @@ theorem sample_confined : SampleConfined := by
 
 /-- `transcript_sample` draws a challenge: `sample_confined` on the whole memory, by the frame of
 a restricted run. -/
-theorem sample_correct : SampleCorrect := fun hSample hKeccakF sponge m retAddr hyps =>
+theorem sample_correct : SampleCorrect := fun {h _ _} hSample hKeccakF sponge m retAddr hyps =>
   returns_of_frame (fun _ _ hsub h ↦ ⟨bytesAt_of_memSub hsub h.1, stateAt_of_memSub hsub h.2⟩)
-    (sample_confined hSample hKeccakF sponge m retAddr hyps).2
+    (@sample_confined h.alone _ _ hSample.alone hKeccakF.alone sponge m retAddr hyps).2
 
 end
 

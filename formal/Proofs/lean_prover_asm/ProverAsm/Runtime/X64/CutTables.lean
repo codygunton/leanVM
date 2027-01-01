@@ -342,8 +342,8 @@ theorem WholeTable.noRelas {al : Label → Nat} {w : (Label × List UInt8) × Na
     simpa using h.quiet r hr n hx (Nat.le_of_ble_eq_true hn)
 
 /-- **Each whole table's label is at the table's address** on the host of the cut layout. -/
-theorem whole_addr (hX : lay.structuralOkExt spec X = true) {w : (Label × List UInt8) × Nat}
-    (h : ∃ t ∈ spec.rodataSecs.zip lay.rodataAddrs, t.1.1 = w.1.1 ∧ t.2 = w.2) {Lb Rf tp} :
+theorem whole_addr {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {w : (Label × List UInt8) × Nat}
+    (h : ∃ t ∈ spec.rodataSecs.zip lay.rodataAddrs, t.1.1 = w.1.1 ∧ t.2 = w.2) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (addrOf w.1.1).toNat = w.2 := by
   obtain ⟨t, ht, e1, e2⟩ := h
@@ -352,8 +352,8 @@ theorem whole_addr (hX : lay.structuralOkExt spec X = true) {w : (Label × List 
     (List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩)))) rfl
 
 /-- **`tablesIn_of_verify` for the whole tables**, from a specification that has them cut. -/
-theorem tablesIn_of_cut {al : Label → Nat} {W : AtAddrs} (hok : verifyX64Elf spec bs lay = .ok ())
-    (hX : lay.structuralOkExt spec X = true) (h : wholesOk al spec lay W = true) {Lb Rf tp} :
+theorem tablesIn_of_cut {al : Label → Nat} {W : AtAddrs} {Lb Rf tp} (hok : verifyX64Elf spec bs lay = .ok ())
+    (hX : lay.structuralOkExt spec X = true) (h : wholesOk al spec lay W = true) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ f, NativeRustc.Binary.Elf64.parse bs = .ok f ∧ TablesIn f (W.map (·.1)) ∧
       ∀ w ∈ W, WholeTable al f w ∧ (addrOf w.1.1).toNat = w.2 := by

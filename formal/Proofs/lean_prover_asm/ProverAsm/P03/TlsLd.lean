@@ -60,7 +60,7 @@ theorem stub_only : Xs.filter P02CertSrc.hasCode = [Code.stubSec] := by
   kernel_rfl
 
 /-- **The stub of `__tls_get_addr` jumps through its slot**, in each host of the certified layout. -/
-theorem plt {lib : List (FlatSec Instr ConstExpr)} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) {Lb Rf tp} :
+theorem plt {lib : List (FlatSec Instr ConstExpr)} {Lb Rf tp} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
     PltJmp "__tls_get_addr" := by
   let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
@@ -71,7 +71,7 @@ theorem plt {lib : List (FlatSec Instr ConstExpr)} (hX : (layOf fs ts).structura
 
 /-- **The stub of `__tls_get_addr` is one step**, in each host of the certified layout: the stub is placed, and from a state at its label whose GOT slot holds `v`, one step reads only the slot's 8 bytes, writes
 nothing, and goes to `v` (`plt_step`). -/
-theorem plt_one_step {lib : List (FlatSec Instr ConstExpr)} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) {Lb Rf tp} :
+theorem plt_one_step {lib : List (FlatSec Instr ConstExpr)} {Lb Rf tp} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
     ∀ {m : MachineData} {v : Nat}, ProverAsm.Runtime.WordAt m.dmem (gotAddr "__tls_get_addr") 8 v →
       NativeRustcX64.Sym.step1Acc (fun q ↦ InRange (gotAddr "__tls_get_addr") 8 q) (fun _ ↦ False) Host.exe ⟨m, Kraken.label! "__tls_get_addr@PLT"⟩
@@ -85,8 +85,8 @@ theorem plt_one_step {lib : List (FlatSec Instr ConstExpr)} (hX : (layOf fs ts).
 /-- **`TlsLdFacts` for the calling thread at the entry `m`.** `module` and `moduleWord` are of the ELF magic. Premises beside `P03C`: the model's library is at the bound
 addresses (`LibAt`), the model's memory is the process's (`ModelOf`, and no address more than it has mapped), and, of the runtime's state `σ`, where it has
 the thread's block, that it owns none of the image's slots and cells and has no live block over a slot. -/
-theorem tlsLd_entry {lib : List (FlatSec Instr ConstExpr)} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) {e : Entry} {run : EntryRun}
-    {site size top S' : Nat} (h : P03C e file fs ts Xs lib hX run site 160 size top) {m : MachineData} {σ : RtState} {Lb Rf tp} :
+theorem tlsLd_entry {lib : List (FlatSec Instr ConstExpr)} {Lb Rf tp} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) {e : Entry} {run : EntryRun}
+    {site size top S' : Nat} (h : P03C e file fs ts Xs lib hX run site 160 size top) {m : MachineData} {σ : RtState} :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
     let tb := run.fsBase - BitVec.ofNat 64 run.image.base
     LibAt run → ModelOf file (staticsAt (layoutAddr (specOf fs ts) (layOf fs ts) Xs) proveImageAll)

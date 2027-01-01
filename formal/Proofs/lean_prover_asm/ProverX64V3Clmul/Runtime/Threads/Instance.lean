@@ -83,8 +83,8 @@ theorem not_noCodeAt [Host] {F : List Directive} {k j : Nat} {l : Label} (hP : P
 
 /-- **`hlib` is false at a label of any section of an extended host**, for every `lib` with a place there. -/
 theorem not_noCodeAt_sec {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
-    (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
-    {j : Nat} {l : Label} (hj : s.prog[j]? = some (.label l)) {Lb Rf tp} :
+    {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
+    {j : Nat} {l : Label} (hj : s.prog[j]? = some (.label l)) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ lib : Int64 → Prop, lib (Kraken.label! l) → ¬ NoCodeAt lib := by
   let : Host := mkX64HostExt spec lay X hX Lb Rf tp
@@ -96,8 +96,8 @@ binds (`syscall`, which `StartLibs.sys` and `Pool/Off`'s `hsys` put among the li
 a section of `lib`, so the host has directives at its address. -/
 theorem not_noCodeAt_import {fs : List FnAt} {ts : List TabAt} {X lib : List (FlatSec Instr ConstExpr)}
     {imps wk : List Kraken.Label} {E : List (Kraken.Label × Option Nat)}
-    (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (X ++ lib) = true) (h : LibAddrs imps wk E lib) {l : Label}
-    {a : Nat} (hE : (l, some a) ∈ E) {Lb Rf tp} :
+    {Lb Rf tp} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (X ++ lib) = true) (h : LibAddrs imps wk E lib) {l : Label}
+    {a : Nat} (hE : (l, some a) ∈ E) :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     ∀ p : Int64 → Prop, p (Kraken.label! l) → ¬ NoCodeAt p := by
   obtain ⟨⟨l', hl', e1⟩, -⟩ := codeTab_entry h.own (h.here l a hE)
@@ -134,9 +134,9 @@ theorem libCode_apart {fs : List FnAt} {ts : List TabAt} {X lib : List (FlatSec 
 /-- **A section of the program that begins with a label has it among its bytes**: so no `lib` apart from the
 program's sections (`LibOffSecs`) has a place at that label. -/
 theorem not_lib_of_image {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
-    (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
+    {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
     {l : Label} {rest : Program} (hp : s.prog = .label l :: rest) (hb : 0 < s.byteLen) (hv : s.vaddr < 2 ^ 64)
-    {ss : List (FlatSec Instr ConstExpr)} (hss : s ∈ ss) {Lb Rf tp} :
+    {ss : List (FlatSec Instr ConstExpr)} (hss : s ∈ ss) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ lib : Int64 → Prop, LibOffSecs ss lib → ¬ lib (Kraken.label! l) := by
   intro lib hoff hl
@@ -168,9 +168,9 @@ with the recorded library's placeholders (`P03Rec/Library.lean`'s `body`, one by
 `MemcpySpec`, `MemsetSpec` and the other contracts of `RuntimeContracts` only if their preconditions hold of no
 state that returns elsewhere: the contracts need the library's code in the host. -/
 theorem spec_data_sec {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
-    (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
+    {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
     {j : Nat} {l : Label} {bs : ByteArray} (hj : s.prog[j]? = some (.label l))
-    (hj1 : s.prog[j + 1]? = some (.byteArray bs)) (hn : j + 1 < s.dirSizes.length) (hb : 0 < bs.size) {Lb Rf tp} :
+    (hj1 : s.prog[j + 1]? = some (.byteArray bs)) (hn : j + 1 < s.dirSizes.length) (hb : 0 < bs.size) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ (P : MachineData → Prop) (Q : MachineData → MachineData → Prop), Spec (Kraken.label! l) P Q →
       ∀ m, P m → retOf m = Kraken.label! l := by

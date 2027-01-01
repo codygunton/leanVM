@@ -56,8 +56,8 @@ theorem Allocated.hold {align : BitVec 64 → Prop} (h : Allocated rt S σ σ' m
     Allocated (rt.hold H) S (σ.hold H) (σ'.hold H) m m' p n align Host.refuses := by
   obtain ⟨h1, h2, h3⟩ := h
   have hG : ∀ q, H.F q → ¬ (fun _ : BitVec 64 ↦ False) q := fun _ _ h ↦ h
-  rcases h2 with ⟨e, hl⟩ | ⟨a, hh, b, hl⟩
-  · exact ⟨RtPostRel.hold h1 hF hG (hF.end_same h3 hl), .inl ⟨e, hold_live_eq hl⟩, h3⟩
+  rcases h2 with ⟨e, hl, hr⟩ | ⟨a, hh, b, hl⟩
+  · exact ⟨RtPostRel.hold h1 hF hG (hF.end_same h3 hl), .inl ⟨e, hold_live_eq hl, hr⟩, h3⟩
   · have ho := hh.off hF hG h3
     exact ⟨RtPostRel.hold h1 hF hG (hF.end_cons h3 ho hl),
       .inr ⟨a, hh.hold hF hG h3, b, hold_live_cons hl (hF.toHeld.not_hidden ho)⟩, h3⟩
@@ -82,8 +82,8 @@ theorem ReallocSpec.hold (h : ReallocSpec rt S) : ReallocSpec (rt.hold H) S :=
     have hG : ∀ q, H.F q → ¬ InRange (reg m .rdi) n0 q := fun _ hq ↦ hF.not_live hb hL hq
     refine (h r n0 m ⟨hr, hb, h1, h2, h3, h4, h5⟩).mono fun _ ⟨a, b, ⟨σ', hA, hh⟩, c⟩ ↦
       ⟨a, b, ⟨σ'.hold H, ?_, hh⟩, c⟩
-    rcases hA with ⟨e, hA, hl⟩ | ⟨e, hA, hH, e1, e2, hl⟩
-    · exact .inl ⟨e, RtPostRel.hold hA hF (fun _ _ h ↦ h) (hF.end_same hh hl), hold_live_eq hl⟩
+    rcases hA with ⟨e, hA, hl, hr⟩ | ⟨e, hA, hH, e1, e2, hl⟩
+    · exact .inl ⟨e, RtPostRel.hold hA hF (fun _ _ h ↦ h) (hF.end_same hh hl), hold_live_eq hl, hr⟩
     · have ho := hH.off hF hG hh
       have hq := hF.toHeld.not_hidden (b := (_, _)) ho
       refine .inr ⟨e, RtPostRel.hold hA hF hG
@@ -105,12 +105,12 @@ theorem PosixMemalignSpec.hold (h : PosixMemalignSpec rt S) : PosixMemalignSpec 
     have h0 : ∀ q, H.F q → ¬ (fun _ : BitVec 64 ↦ False) q := fun _ _ h ↦ h
     refine (h r m ⟨⟨hr, h1, h2, h3, fun i hi ↦ ⟨fun ho ↦ (h4 i hi).1 (.inl ho), (h4 i hi).2⟩, h5, h6⟩, h7⟩).mono
       fun _ ⟨a, b, ⟨σ', hA, hh⟩, c⟩ ↦ ⟨a, b, ⟨σ'.hold H, ?_, hh⟩, c⟩
-    rcases hA with ⟨e, q, hA, hn, hw, hH, e1, hl⟩ | ⟨e, hA, hl⟩
+    rcases hA with ⟨e, q, hA, hn, hw, hH, e1, hl⟩ | ⟨e, hA, hl, hr⟩
     · have ho := hH.off hF h0 hh
       exact .inl ⟨e, q, RtPostRel.hold hA hF hG (hF.end_cons hh ho hl),
         fun p hp ↦ hp.elim (fun hp ↦ (hn p hp).imp_left .inl) fun hp ↦ .inl (.inr hp), hw, hH.hold hF h0 hh, e1,
         hold_live_cons hl (hF.toHeld.not_hidden ho)⟩
-    · exact .inr ⟨e, RtPostRel.hold hA hF h0 (hF.end_same hh hl), hold_live_eq hl⟩
+    · exact .inr ⟨e, RtPostRel.hold hA hF h0 (hF.end_same hh hl), hold_live_eq hl, hr⟩
 
 theorem FreeSpec.hold (h : FreeSpec rt S) : FreeSpec (rt.hold H) S := fun σ n m ⟨⟨hp, hb⟩, h1⟩ ↦ by
   obtain ⟨r, rfl, hr, hF⟩ := hp.unhold

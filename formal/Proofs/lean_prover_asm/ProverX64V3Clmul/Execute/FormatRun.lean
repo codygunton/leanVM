@@ -134,7 +134,7 @@ theorem Good.thaw (hA : At E S σ0 ps xs m0) (hg : Good E S σ0 m0 d) {q : BitVe
 theorem At.takes (hA : At E S σ0 ps xs m0) : @TakesV _ hA.view (Run E S σ0 m0) :=
   letI := hA.view
   ⟨fun _ _ h hg ↦ by
-    have hk := step1_kept (R := _root_.step1 Host.exe) (Kraken.Effects.AllAcc.all h)
+    have hk := step1_kept (Kraken.Effects.AllAcc.all h)
     have h2 := step1Acc_iff.mpr (allIn_and (step1Acc_iff.mp (step1Acc_frame h)) hk)
     refine hA.ok.run _ _ (.step _ _ (Kraken.Effects.AllAcc.mono (fun _ ↦ hg.rd hA) (fun q hq ↦ ?_) h2) fun s' ⟨⟨hp, hs⟩, hk⟩ ↦
       .done _ ⟨hg.write hA hs hk, hp⟩)

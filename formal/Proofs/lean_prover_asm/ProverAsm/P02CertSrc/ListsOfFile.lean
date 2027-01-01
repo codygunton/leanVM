@@ -86,7 +86,7 @@ theorem lib_keys_ne (h : LibAddrs imps wk E lib) {l : Label} (hne : ∀ i ∈ im
 end
 
 /-- **Each pinned function of the two lists is in the program of the linked file's host.** -/
-theorem LinkedFileFacts.lists (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) {Lb Rf tp} :
+theorem LinkedFileFacts.lists (F : LinkedFileFacts bs fs ts Xs k top) {Lb Rf tp} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     ListPlaced ∧ MorePlaced :=
   let h := proverLayout_facts hX F.layout.2.1
@@ -97,7 +97,7 @@ theorem LinkedFileFacts.layout_lib (F : LinkedFileFacts bs fs ts Xs k top) : pro
   proverLayoutOk_append dataSecs_gap F.layout.2.1
 
 /-- **The same on the host with the C library.** -/
-theorem LinkedFileFacts.lists_lib (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) {Lb Rf tp} :
+theorem LinkedFileFacts.lists_lib (F : LinkedFileFacts bs fs ts Xs k top) {Lb Rf tp} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
     ListPlaced ∧ MorePlaced :=
   let h := proverLayout_facts hX F.layout_lib

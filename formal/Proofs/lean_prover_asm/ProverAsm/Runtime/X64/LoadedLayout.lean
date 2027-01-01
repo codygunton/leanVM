@@ -139,7 +139,7 @@ theorem codeTab_at {l : Label} {a : Nat} (h : addrIn (codeTab (lay.rawSectionsEx
   exact ⟨s, hm, j, h1, h3⟩
 
 /-- **The addresses of the layout are the host's.** -/
-theorem layoutAddr_host (hX : lay.structuralOkExt spec X = true) {Lb Rf tp} :
+theorem layoutAddr_host {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ l a, layoutAddr spec lay X l = some a → (addrOf l).toNat = a := by
   intro l a h
@@ -168,8 +168,8 @@ theorem proverFile_layout {bs : ByteArray} (h : proverFileOk spec lay X bs = tru
   (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp h).1).2
 
 /-- **The read-only objects of both images are in memory**, from the one check and the loader's rule. -/
-theorem proverFile_facts (hX : lay.structuralOkExt spec X = true) {bs : ByteArray}
-    (h : proverFileOk spec lay X bs = true) {d : DataMem} (hL : BytesLoaded bs d) {Lb Rf tp} :
+theorem proverFile_facts {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {bs : ByteArray}
+    (h : proverFileOk spec lay X bs = true) {d : DataMem} (hL : BytesLoaded bs d) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     FileAt proveImageAll d ∧ (∀ r ∈ proveImageAll.readOnly, Mapped d r.1 r.2) ∧
       FileAt execOnly d ∧ ∀ r ∈ execOnly.readOnly, Mapped d r.1 r.2 := by

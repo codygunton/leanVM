@@ -637,16 +637,16 @@ def MemCallIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : 
 runtime at some `σ`: its stack and return address are within `Rd` and `Wr`; its accesses to the runtime's memory and to unmapped
 memory, the block it hands out included, are the runtime's (`CallocSpec`'s `RtPost` bounds them), not the claim's. That
 the allocator's own accesses touch no byte of a claim's footprint is trusted (`TCB-runtime.md`). -/
-def CallocIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
+def CallocIn [Host] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
     (post : MachineState → Prop) : Prop :=
   let m := st.data
   ∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "calloc" ∧ RtPre rt S σ m ∧
    0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m ∧
    (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧
-   ∀ st', RetOf (fun m m' ↦ CallocPost rt S σ m m' ∧ m'.df = false) m st' → post st'
+   ∀ st', RetOf (fun m m' ↦ CallocPost rt S σ m m' Host.refuses ∧ m'.df = false) m st' → post st'
 
 /-- **A call of the C library that has a contract and ends by itself**: `MemCallIn` or `CallocIn`. -/
-def LeafCallIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
+def LeafCallIn [Host] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
     (post : MachineState → Prop) : Prop :=
   MemCallIn rt Rd Wr st post ∨ CallocIn rt Rd Wr st post
 
@@ -658,7 +658,7 @@ def RunStepIn [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 
 
 /-- One step of a claim's code that accesses only `Rd` and `Wr`: an instruction (`step1In`), or a
 call of the C library's `memcpy`, `memmove`, `memset`, `bcmp` or `calloc` (`LeafCallIn`). -/
-def step0In [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
+def step0In [Host] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
   step1In exe Rd Wr st post ∨ LeafCallIn rt Rd Wr st post
 
@@ -671,7 +671,7 @@ within `Rd` and `Wr`, and every return `OnceCallSpec` allows (`OncePost`, the ho
 included), or a stop entry, reaches `post`. The closure is the prover's code, whose own steps are
 confined (`step1In`); that `Once::call`'s own code accesses only its region and maps and unmaps no
 memory is trusted (`TCB-runtime.md`). -/
-def OnceCallIn [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
+def OnceCallIn [Host] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
   let m := st.data
   ∃ (S : Nat) (σ : RtState) (f : Int64) (Rc Wc : BitVec 64 → Prop)
@@ -739,7 +739,7 @@ prover's code (`step1In`: the claim's own code, and the code of every function i
 machine proof of its own, which runs inline), or a call, taken as one step, of a function with no
 machine proof (`LeafCallIn`: `memcpy`, `memmove`, `memset`, `bcmp`, `calloc`; `OnceCallIn`: `Once::call`) whose
 contract's region (for `calloc`, only its stack) is within `Rd` and `Wr`. -/
-def SegStepIn [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
+def SegStepIn [Host] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
   step0In exe rt Rd Wr st post ∨ OnceCallIn exe rt Rd Wr st post
 
@@ -756,7 +756,7 @@ return that the contract allows reaches `post`. `__cxa_thread_atexit_impl` can a
 contract names (the 16-byte `tls_index`, the 8-byte `out`, the freed block), are within `Rd` and `Wr`; its
 accesses to the runtime's memory and to unmapped memory are the runtime's, as `calloc`'s (`CallocIn`, the last case). That
 a call accesses only its region is trusted (`TCB-runtime.md`, the x86-TSO item). -/
-def RtCallIn [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 → Prop) (stop : MachineState → Prop)
+def RtCallIn [Host] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 → Prop) (stop : MachineState → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
   let m := st.data
   (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "__tls_get_addr@PLT" ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧
@@ -773,11 +773,11 @@ def RtCallIn [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 
       HoleKept m m') ∧ (reg m' .rax).setWidth 32 = 0#32 ∧ m'.df = false) m st' → post st') ∧ ∀ st', LibAbort st' → stop st') ∨
   (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "posix_memalign" ∧ PosixMemalignPre rt S σ m ∧ CallRule m ∧
     (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧ (∀ q, InRange (reg m .rdi) 8 q → Wr q) ∧
-    ∀ st', RetOf (fun m m' ↦ PosixMemalignPost rt S σ m m' ∧ m'.df = false) m st' → post st') ∨
+    ∀ st', RetOf (fun m m' ↦ PosixMemalignPost rt S σ m m' Host.refuses ∧ m'.df = false) m st' → post st') ∨
   (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "malloc" ∧ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m ∧
     (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) m st' → post st') ∨
+      (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false) m st' → post st') ∨
   CallocIn rt Rd Wr st post
 
 /-- **A call of `free` that ends a segment**: at its entry, as `FreeSpec` asks, its stack and the block within `Rd`
@@ -794,14 +794,14 @@ def FreeIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : Mac
 /-- **A call of `realloc` that ends a segment**, as `free`: at its entry, as `ReallocSpec` asks, its stack and the old
 block within `Rd` and `Wr`; every return the contract allows reaches `post`, which takes the bytes given back: on success
 the old block's that are not in the new one. -/
-def ReallocIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
+def ReallocIn [Host] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
     (post : (BitVec 64 → Prop) → MachineState → Prop) : Prop :=
   let m := st.data; let p := reg m .rdi; let n := (reg m .rsi).toNat
   ∃ S σ n0, rt.Takes S σ ∧ st.pc = Kraken.label! "realloc" ∧ RtPre rt S σ m ∧ (p, n0) ∈ σ.live ∧ Mapped m.dmem p n0 ∧
     NoWrap p n0 ∧ (∀ i < n0, ¬ scratchRet m S (p + BitVec.ofNat 64 i)) ∧ 0 < n ∧ CallRule m ∧
     (∀ q, scratchRet m S q ∨ InRange p n0 q → Rd q ∧ Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ let q := reg m' .rax
-      (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+      (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
         (q ≠ 0 ∧ RtPostRel rt S σ σ' (InRange p n0) (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
           MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
           σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false) m st' →

@@ -40,9 +40,9 @@ theorem raw_gap {fs : List FnAt} {ts : List TabAt} {X Y : List (FlatSec Instr Co
 
 /-- **A label of `Y` has `Y`'s address in the host.** `A` stands for the labels of the other sections `B`, and has none of `Y`'s. -/
 theorem gap_addr {spec : X64ElfSpec} {lay : X64ElfLayout} {X B Y : List (FlatSec Instr ConstExpr)} {A : KTree}
-    (hX : lay.structuralOkExt spec X = true) (hr : lay.rawSectionsExt spec X = B ++ Y) (hA : passOk A 0 (codeTab B) = true)
+    {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (hr : lay.rawSectionsExt spec X = B ++ Y) (hA : passOk A 0 (codeTab B) = true)
     (hnew : ∀ e ∈ codeTab Y, A.get e.1 = none) (hn : ((codeTab Y).map (·.1)).Nodup) {l : _root_.Label} {a : Nat}
-    (h : (labelKey l, a) ∈ codeTab Y) (ha : a < 2 ^ 64) {Lb Rf tp} :
+    (h : (labelKey l, a) ∈ codeTab Y) (ha : a < 2 ^ 64) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (ProverAsm.Runtime.addrOf l).toNat = a := by
   refine labelAt_addr hX (codeTab_at ?_) ha

@@ -208,7 +208,7 @@ end
 
 /-- **An accepted file has the specification's read-only tables at their labels.** -/
 theorem tablesIn_of_verify {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
-    (hok : verifyX64Elf spec bs lay = .ok ()) (hX : lay.structuralOkExt spec X = true) {Lb Rf tp} :
+    {Lb Rf tp} (hok : verifyX64Elf spec bs lay = .ok ()) (hX : lay.structuralOkExt spec X = true) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ f, NativeRustc.Binary.Elf64.parse bs = .ok f ∧ TablesIn f spec.rodataSecs := by
   letI : Host := mkX64HostExt spec lay X hX Lb Rf tp

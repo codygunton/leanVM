@@ -242,7 +242,7 @@ theorem SegEnd.mono [Host] {stop : MachineState → Prop} {rt : Runtime} {tb : B
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨h1, hO _ h2, word _ h3, h4⟩)))))))
 
 /-- A segment's end with a larger set of stops: only the case `__cxa_thread_atexit_impl` names them. -/
-theorem SegEnd.mono_stop [Kraken.Labels] {exe : Executable} {stop stop' : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {on : Option OnceRun}
+theorem SegEnd.mono_stop [Host] {exe : Executable} {stop stop' : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {on : Option OnceRun}
     {Rd Wr oR oW held Sh : BitVec 64 → Prop} {st : MachineState} {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop}
     (hs : ∀ st, stop st → stop' st) (h : SegEnd exe rt tb on Rd Wr oR oW held Sh stop st G) : SegEnd exe rt tb on Rd Wr oR oW held Sh stop' st G :=
   .imp_right (.imp_right (.imp_right (.imp_right (.imp_left (.imp_right (.imp_left

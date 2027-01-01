@@ -35,8 +35,8 @@ open ProverAsm.Runtime ProverAsm.Runtime.X64
 variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
 
 /-- **Each section of the host has the sizes of its `dirSizes`**, and the addresses of `structuralOkExt_addrOf`, at one place `k`. -/
-theorem structuralOkExt_sizes (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr}
-    (hs : s ∈ lay.rawSectionsExt spec X) {Lb Rf tp} :
+theorem structuralOkExt_sizes {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr}
+    (hs : s ∈ lay.rawSectionsExt spec X) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ k, Placed s.prog k ∧ (∀ j ≤ s.prog.length, Host.addrOf (k + j) = Int64.ofNat (s.vaddr + secOffset s j)) ∧
       ∀ j n d, s.dirSizes[j]? = some n → s.prog[j]? = some d → Host.layout.size (k + j) = directiveBytes d n := by

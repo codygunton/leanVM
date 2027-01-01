@@ -30,8 +30,8 @@ public section
 variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
 
 /-- **`TABLES` is not at `0`**: `ha` and `h0` are the address of its section in the layout. -/
-theorem gPowTables_ne_zero (hX : lay.structuralOkExt spec X = true) {a : Nat}
-    (ha : headAddr (lay.rawSectionsExt spec X) gPowTablesLabel = some a) (h0 : 0 < a) {Lb Rf tp} :
+theorem gPowTables_ne_zero {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {a : Nat}
+    (ha : headAddr (lay.rawSectionsExt spec X) gPowTablesLabel = some a) (h0 : 0 < a) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     addrOf gPowTablesLabel ≠ 0 := by
   have e := headAddr_addr hX ha
@@ -41,9 +41,9 @@ theorem gPowTables_ne_zero (hX : lay.structuralOkExt spec X = true) {a : Nat}
 
 /-- **No label is at `0` where the section `s` has the byte at `0`**: `l` begins another section, with at least a byte.
 `hs`: `s` does not begin with `l`. -/
-theorem ne_zero_of_header (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr}
+theorem ne_zero_of_header {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr}
     (hm : s ∈ lay.rawSectionsExt spec X) (h0 : s.vaddr = 0) (hb : 0 < s.byteLen) {l : Label}
-    (hs : ∀ rest, s.prog ≠ .label l :: rest) (h : Span spec lay X l 1) {Lb Rf tp} :
+    (hs : ∀ rest, s.prog ≠ .label l :: rest) (h : Span spec lay X l 1) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     addrOf l ≠ 0 := by
   obtain ⟨t, ht, ⟨rest, hp⟩, hn⟩ := h
@@ -64,9 +64,9 @@ theorem ne_zero_of_header (hX : lay.structuralOkExt spec X = true) {s : FlatSec 
 
 /-- **`TABLES` is not at `0` where `X` has a section at `0`**, such as the ELF header's: `s` with at least a byte. `h`:
 `TABLES` begins a section of `X`. -/
-theorem gPowTables_ne_zero_of_header (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hm : s ∈ X)
+theorem gPowTables_ne_zero_of_header {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hm : s ∈ X)
     (h0 : s.vaddr = 0) (hb : 0 < s.byteLen) (hs : ∀ rest, s.prog ≠ .label gPowTablesLabel :: rest)
-    (h : Span spec lay X gPowTablesLabel 1) {Lb Rf tp} :
+    (h : Span spec lay X gPowTablesLabel 1) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     addrOf gPowTablesLabel ≠ 0 := ne_zero_of_header hX (List.mem_append_right _ hm) h0 hb hs h
 

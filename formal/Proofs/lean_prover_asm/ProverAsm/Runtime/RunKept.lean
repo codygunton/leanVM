@@ -48,13 +48,12 @@ section
 variable [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : MachineState} {P Q : MachineState → Prop}
 
 /-- Two facts of the same step, together. -/
-theorem step1_and {R : MachineState → (MachineState → Prop) → Prop} [i : StepRel Host.exe R] (h : R st P) (hq : R st Q) : R st fun s ↦ P s ∧ Q s :=
-  i.iff.2 fun hg ↦ all_and (i.iff.1 h hg) (i.iff.1 hq hg)
+theorem step1_and (h : _root_.step1 Host.exe st P) (hq : _root_.step1 Host.exe st Q) : _root_.step1 Host.exe st fun s ↦ P s ∧ Q s := all_and h hq
 
-/-- **An instruction keeps data memory**: each byte that was data memory is data memory after it. -/
-theorem step1_kept {R : MachineState → (MachineState → Prop) → Prop} [i : StepRel Host.exe R] (h : R st P) : R st fun s' ↦ Kept st.data.dmem s'.data.dmem :=
-  i.iff.2 fun hg ↦ raw_frame_dmem (m := st.data) (pc := st.pc) (d₂ := st.data.dmem)
-    (NativeRustc.MemFrame.init (NativeRustc.MemSub.refl _)) (i.iff.1 h hg) fun m₁ d' _ hf _ q hq ↦ by
+/-- **An instruction keeps data memory**: each byte that was data memory is data memory after it. It speaks of the machine's own step: an answer of a library beside the program can unmap memory. -/
+theorem step1_kept (h : _root_.step1 Host.exe st P) : _root_.step1 Host.exe st fun s' ↦ Kept st.data.dmem s'.data.dmem :=
+  step1_frame_dmem (m := st.data) (pc := st.pc) (d₂ := st.data.dmem)
+    (NativeRustc.MemFrame.init (NativeRustc.MemSub.refl _)) h fun m₁ d' _ hf _ q hq ↦ by
       have hq : (st.data.dmem.get? q).isSome := hq
       show (d'.get? q).isSome
       cases he : m₁.dmem.get? q with
