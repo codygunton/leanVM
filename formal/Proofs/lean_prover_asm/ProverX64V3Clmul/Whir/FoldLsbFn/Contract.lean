@@ -80,7 +80,7 @@ def FoldLsbPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
       (ptr, 24 * (xs.length / 2)) ∉ ({ sc with lines := lines' } : Scratches).blocks T)
 
 /-- **The function's one call that may be refused**: its `malloc`. -/
-def foldLsbStage [Host] (k : Nat) : Stage := allocStage k [("malloc", 17)]
+def foldLsbStage [Host] (k : Nat) : Stage := allocStage k [("malloc", 18)]
 
 /-- **The contract of `fold_lsb`**, its code at `k`, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its thread-local storage at `tb`, `SCRATCH` at its
 offset `o`. -/
@@ -96,7 +96,7 @@ public section
 theorem FoldLsbSpec.orAbort [Host] {k : Nat} {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {o : Nat} (h : FoldLsbSpec k rt S cell tb o) {σ : RtState} {T : Nat}
     {pool wp : BitVec 64} {sc : Scratches} {xs : List E} {r : E} (h1 : sc.tbs 0 = tb) (h2 : sc.off = o) :
     ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! Whir.WhirFoldLsb.entryLabel) (FoldLsbPre rt S σ T pool wp cell sc xs r) (FoldLsbPost rt S σ T pool wp cell sc xs r) :=
-  (h σ T pool wp sc xs r h1 h2).orAbort (allocStage_ok k [("malloc", 17)] [])
+  (h σ T pool wp sc xs r h1 h2).orAbort (allocStage_ok k [("malloc", 18)] [])
 
 end
 

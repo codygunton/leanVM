@@ -68,7 +68,7 @@ def JoinPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : Args) 
     LiveSwap σ σ' a.blocks new ∧ (∀ b ∈ new, Handed S σ σ' (InRegions a.blocks) m m' b.1 b.2) ∧ m'.df = false
 
 /-- **The function's calls that may be refused**: its `malloc`, and the growth of the new vector. -/
-def joinStage [Host] (k : Nat) : Stage := { allocStage k [("malloc", 118)] with subs := [Std.AllocGlobal2.entryLabel].map growSub }
+def joinStage [Host] (k : Nat) : Stage := { allocStage k [("malloc", 119)] with subs := [Std.AllocGlobal2.entryLabel].map growSub }
 
 /-- **The contract of `from_iter`**, its code at `k`. -/
 def JoinSpec [Host] (k : Nat) (rt : Runtime) (S : Nat) : Prop :=
