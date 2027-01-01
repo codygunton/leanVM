@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Whir.Open.Nums
 public import ProverX64V3Clmul.KeccakGkr.RowsSums.Eval
 public import ProverX64V3Clmul.KeccakGkr.RowsSums.SlotKit
 public import ProverAsm.Runtime.X64.NullFrom
+import Elf.X64.Sym.ReplaceLow
 
 /-!
 # The walk of a function that allocates: an edge from its facts
@@ -25,6 +26,9 @@ open ProverX64V3Clmul.Whir.ChunkWalk (toNat_off)
 /-- **The facts `F` of cut `B` give its regions and its aliases.** -/
 def Good [Host] (x : Fx) (k : Nat) (B : Cut2) (new : List (BitVec 64 × Nat)) (F : (Nat → BitVec 64) → MachineData → Prop) : Prop :=
   ∀ g d, F g d → Hp x new d → Regs x B new g ∧ AliasOk k B g d
+
+/-- The number of index `i` of a list at `b`, as an address. -/
+abbrev at8 (b : BitVec 64) (i : Nat) : BitVec 64 := b + BitVec.ofNat 64 (8 * i)
 
 end
 
@@ -80,12 +84,34 @@ theorem HAt.wroteW {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) {r
     {v : Sym} (hf : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) : WordAt st'.data.dmem (b + BitVec.ofNat 64 o) 8 (v.eval (A.envAt k g st.data)).toNat :=
   ChunkWalk.wordAt_of_bytes fun i hi ↦ by rw [shift_add]; exact HAt.wrote hm hb ho hf i hi
 
+/-- **A known word of a cut that a leaf leaves.** -/
+theorem HAt.known (h : HAt x k A new P g st) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) {w : Write} (hw : w ∈ A.words) (h8 : w.n = 8) {b : BitVec 64} {sz : Nat}
+    (hb : (A.regions g)[w.r]? = some (b, sz)) (ho : w.off + 8 ≤ sz) (hf : ∀ i < 8, findWrite w.r (w.off + i) S.mem = none) :
+    WordAt st'.data.dmem (b + BitVec.ofNat 64 w.off) 8 (w.v.eval (A.envAt k g st.data)).toNat :=
+  ChunkWalk.wordAt_of_bytes fun i hi ↦ by
+    rw [shift_add, hm.mem w.r b sz hb (w.off + i) (by omega), memByte, hf i hi]
+    have := h.at2.m.known w hw i (by omega)
+    rwa [Env.base_eq (show (A.envAt k g st.data).regions[w.r]? = some (b, sz) from hb)] at this
+
 omit [Host] in
 /-- **A load of a cut's region.** -/
 theorem load_reg [Kraken.Labels] {A : Cut2} {g : Nat → BitVec 64} {d : MachineData} {ret b : BitVec 64} {r o sz : Nat} (hb : (A.regions g)[r]? = some (b, sz)) :
     (Sym.load r o 8).eval (A.env g d ret) = BitVec.ofNat 64 (wordOf d.dmem (b + BitVec.ofNat 64 o) 8) := by
   have : (A.env g d ret).base r = b := Env.base_eq hb
   exact load_num (env := A.env g d ret) (by rw [this])
+
+/-- A cut's region, and the alias of an address that is `o` bytes from it. -/
+theorem al {B : Cut2} {g : Nat → BitVec 64} {d : MachineData} {r sz i j : Nat} {b a p : BitVec 64} {o : Int} (hb : (B.regions g)[r]? = some (b, sz)) (ha : a = at8 p j) (hp : b = at8 p i)
+    (ho : (8 * i : Nat) + o = (8 * j : Nat)) : a = (B.envAt k g d).base r + BitVec.ofInt 64 o := by
+  rw [show (B.envAt k g d).base r = b from Env.base_eq hb]
+  exact KeccakGkr.RowsSums.alias_eq ha hp ho
+
+/-- The aliases of a cut, each by its fact. -/
+theorem aliasOk {B : Cut2} {g : Nat → BitVec 64} {d : MachineData}
+    (h : AllOf (fun q : Sym × Nat × Int ↦ q.1.eval (B.envAt k g d) = (B.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2) B.aliases) : AliasOk k B g d := allOf_get h
+
+omit [Host] in
+theorem at8_zero (b : BitVec 64) : b = at8 b 0 := (BitVec.add_zero _).symm
 
 /-! ## A refused allocation, by its call -/
 
@@ -192,6 +218,13 @@ theorem nv_shrv (ha : a.eval E = BitVec.ofNat 64 m) (hb : b.eval E = BitVec.ofNa
   show BinOp.apply .shr .W64 _ (b.eval E) = BinOp.apply .shr .W64 _ (BitVec.ofNat 64 n)
   rw [hb]
 
+/-- A left shift by a number below `64`, as `shlx` makes it. -/
+theorem nv_shlv (ha : a.eval E = BitVec.ofNat 64 m) (hb : b.eval E = BitVec.ofNat 64 n) (hn : n < 64) : (Sym.bin .shl .W64 a b).eval E = BitVec.ofNat 64 (m * 2 ^ n) := by
+  have := KeccakGkr.RowsSums.nv_shl (E := E) ha hn
+  rw [← this]
+  show BinOp.apply .shl .W64 _ (b.eval E) = BinOp.apply .shl .W64 _ (BitVec.ofNat 64 n)
+  rw [hb]
+
 /-- A lane of `vpsrlvq`. -/
 theorem nv_lane (ha : a.eval E = BitVec.ofNat 64 m) (hb : b.eval E = BitVec.ofNat 64 n) (hm : m < 2 ^ 64) (hn : n < 64) :
     (Sym.ite (.cmp .ult .W64 b (.lit 64)) (.bin .shr .W64 a b) (.lit 0)).eval E = BitVec.ofNat 64 (m >>> n) := by
@@ -243,6 +276,15 @@ theorem nv_odd (ha : a.eval E = BitVec.ofNat 64 m) : (SBool.cmp .eq .W8 (.bin .a
   have h1 := KeccakGkr.RowsSums.nv_and (w := .W8) (m := 1) ha (by decide) (by decide)
   have h2 : m &&& 1 = m % 2 := Nat.and_one_is_mod m
   rw [KeccakGkr.RowsSums.nv_eq8 h1 (KeccakGkr.RowsSums.nv_lit 0) (by omega) (by decide), h2]
+
+/-- **Two bytes that `seta` made, both of false conditions**, `or`ed and tested. -/
+theorem nv_over (x y : Sym) {c c' : SBool} (hc : c.eval E = false) (hc' : c'.eval E = false) :
+    (SBool.cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 x (.ite c (.lit 1) (.lit 0))) (.bin .merge .W8 y (.ite c' (.lit 1) (.lit 0)))) (.lit 0)).eval E = true := by
+  show CmpOp.apply .eq .W8 (BinOp.apply .or .W8 (BinOp.apply .merge .W8 (x.eval E) (if c.eval E then 1#64 else 0#64)) (BinOp.apply .merge .W8 (y.eval E) (if c'.eval E then 1#64 else 0#64))) 0#64 = true
+  rw [hc, hc']
+  simp only [CmpOp.apply, BinOp.apply, low, ext, Width.bits, Bool.false_eq_true, ite_false]
+  rw [setWidth_replaceLow, setWidth_replaceLow]
+  decide
 
 /-- A difference of 32 bits. -/
 theorem nv_sub32 (ha : a.eval E = BitVec.ofNat 64 m) (hb : b.eval E = BitVec.ofNat 64 n) :

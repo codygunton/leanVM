@@ -56,9 +56,6 @@ structure Base [Kraken.Labels] (v : Cx) (g : Nat → BitVec 64) : Prop where
   g18 : g 18 = gotAddr "malloc"
   g19 : g 19 = v.p
 
-/-- A number of the positions, and of the block, as an address. -/
-abbrev at8 (b : BitVec 64) (i : Nat) : BitVec 64 := b + BitVec.ofNat 64 (8 * i)
-
 section
 variable [Kraken.Labels]
 
@@ -227,16 +224,6 @@ theorem Ok'.src (hv : Ok' x v) {i k : Nat} {b : BitVec 64} (hb : b = at8 v.q i) 
 theorem elt_eval {E : Env} {g : Nat → BitVec 64} {a i : Nat} {b : BitVec 64} {m : Nat} (ha : g a = b) (hi : g i = BitVec.ofNat 64 m) (hE : E.vars = g := by rfl) :
     (elt a i).eval E = at8 b m := gp8 ha (gv hi hE) hE
 
-/-- A cut's region, and the alias of an address that is `o` bytes from it. -/
-theorem al {B : Cut2} {g : Nat → BitVec 64} {d : MachineData} {r sz i j : Nat} {b a p : BitVec 64} {o : Int} (hb : (B.regions g)[r]? = some (b, sz)) (ha : a = at8 p j) (hp : b = at8 p i)
-    (ho : (8 * i : Nat) + o = (8 * j : Nat)) : a = (B.envAt k g d).base r + BitVec.ofInt 64 o := by
-  rw [show (B.envAt k g d).base r = b from Env.base_eq hb]
-  exact KeccakGkr.RowsSums.alias_eq ha hp ho
-
-/-- The aliases of a cut, each by its fact. -/
-theorem aliasOk {B : Cut2} {g : Nat → BitVec 64} {d : MachineData}
-    (h : AllOf (fun q : Sym × Nat × Int ↦ q.1.eval (B.envAt k g d) = (B.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2) B.aliases) : AliasOk k B g d := allOf_get h
-
 theorem Base.got {g : Nat → BitVec 64} (h : Base v g) (hv : Ok' x v) : In x.Rd (g 18) 8 := by rw [h.g18]; exact hv.got
 
 theorem Base.res {g : Nat → BitVec 64} (h : Base v g) (hv : Ok' x v) : In x.Wr (g 5) 24 := by rw [h.g5]; exact hv.r
@@ -258,9 +245,6 @@ theorem F101.good (hv : Ok' x v) (i : Nat) : Good x k c101 v.new (F101 v i) := f
   exact ⟨(L.cut_shape _ _ _ _ _ _ _ _ _).good hv.F.symm (by decide) hv.ok hp ⟨h.got hv, hv.src h.g25 (by omega) (by decide), trivial⟩ trivial
     ⟨.inr (bl v h.g26 (by omega) (by decide)), trivial⟩ (List.pairwise_singleton _ _) ⟨trivial, trivial⟩,
     aliasOk ⟨al (i := i) rfl (elt_eval h.g3 h.g21) h.g25 (by simp only; omega), al (i := i) rfl (elt_eval h.g19 h.g21) h.g26 (by simp only; omega), trivial⟩⟩
-
-omit [Host] in
-theorem at8_zero (b : BitVec 64) : b = at8 b 0 := (BitVec.add_zero _).symm
 
 theorem F79.good (hv : Ok' x v) : Good x k c79 v.new (F79 v) := fun g d h hp ↦ by
   have := h.n2

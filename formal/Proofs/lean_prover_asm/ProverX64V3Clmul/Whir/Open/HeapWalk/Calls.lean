@@ -217,11 +217,23 @@ abbrev AliasOk (k : Nat) (B : Cut2) (g : Nat → BitVec 64) (d : MachineData) : 
   ∀ q ∈ B.aliases, q.1.eval (B.envAt k g d) = (B.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2
 
 /-- **`malloc`'s result**: null and nothing new, or a new block. -/
-@[expose] def Got (new new' : List (BitVec 64 × Nat)) (p : BitVec 64) (n : Nat) : Prop := (p = 0 ∧ new' = new) ∨ (p ≠ 0 ∧ MallocAligned n p ∧ new' = (p, n) :: new)
+@[expose] def Got (new new' : List (BitVec 64 × Nat)) (p : BitVec 64) (n : Nat) : Prop := (p = 0 ∧ new' = new) ∨ (p ≠ 0 ∧ MallocAligned n p ∧ new' = (p, n) :: new ∧ ∀ c ∈ new, c ≠ (p, n))
+
+omit [Host] in
+/-- A block that came is none of the others. -/
+theorem live_cons_ne {σ : RtState} {d : DataMem} (h : LiveApart σ d) {c : BitVec 64 × Nat} {l : List (BitVec 64 × Nat)} (e : σ.live = c :: l) : ∀ y ∈ l, y ≠ c := fun y hy he ↦ by
+  have h1 := h.2.1
+  unfold LiveDisjoint at h1
+  rw [e] at h1
+  have h2 := (List.pairwise_cons.mp h1).1 y hy
+  have h3 := (h.2.2 c (by rw [e]; exact List.mem_cons_self)).2.2.2.2.1
+  rw [he] at h2
+  unfold Apart at h2
+  omega
 
 omit [Host] in
 theorem Got.sub {new new' : List (BitVec 64 × Nat)} {p : BitVec 64} {n : Nat} (h : Got new new' p n) : ∀ c ∈ new, c ∈ new' := by
-  rcases h with ⟨-, rfl⟩ | ⟨-, -, rfl⟩
+  rcases h with ⟨-, rfl⟩ | ⟨-, -, rfl, -⟩
   · exact fun _ h ↦ h
   · exact fun _ h ↦ List.mem_cons_of_mem _ h
 
@@ -244,11 +256,15 @@ theorem HAt.malloc (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Mat
   obtain ⟨⟨σ', ha⟩, hdf'⟩ := hq
   have ho := hh.malloc hx.st (by omega) ha fun q hq ↦ .inl (LibcWitness.scratch_scratchRet ((hx.low hr hS).1 hq).1)
   have hpost := ha.1
+  have hlc := ha.2.1
   rw [hn] at ho
   have key : ∃ new', Got new new' (reg d2 .rax) n ∧ Heap x.rt x.σ0 x.m0 x.St x.gv new' [] σ' d2 := by
     rcases ho with ⟨e, h⟩ | ⟨e, ha, h, -⟩
     · exact ⟨new, .inl ⟨e, rfl⟩, h⟩
-    · exact ⟨_, .inr ⟨e, ha, rfl⟩, h⟩
+    · refine ⟨_, .inr ⟨e, ha, rfl, fun y hy ↦ ?_⟩, h⟩
+      have hl := (hlc.resolve_left fun h ↦ e h.1).2.2.2
+      rw [hn] at hl
+      exact live_cons_ne h.rtAt.2.1 hl y (hh.mem_live hy)
   obtain ⟨new', hg, hh'⟩ := key
   have hE : Eff x new new' st1.data d2 fun _ ↦ False := Eff.rt hx hr hS hh hdf hpost hh' hdf' (fun _ h ↦ h) hg.sub
   refine ⟨new', hE, ?_⟩

@@ -68,7 +68,7 @@ theorem s0 (hp : Placed code k) (hx : Ok x) (hF : x.F = 64) (hn0 : 0 < v.n) (hn 
     · show In x.Rd (g 18) 8
       rw [hg18]; exact hgot
     · rw [h19]
-      exact Or.imp id (fun ⟨a, al, b⟩ ↦ ⟨a, al 3 (by decide) (by omega), b⟩) hg
+      exact Or.imp id (fun ⟨a, al, b, _⟩ ↦ ⟨a, al 3 (by decide) (by omega), b⟩) hg
 
 /-- **`malloc`'s answer**: it was refused, and the code comes to the failure's entry; or the copy starts. -/
 theorem s17 (hp : Placed code k) (hn0 : 0 < v.n) (hn : 8 * v.n < 2 ^ 64) (hc : v.c < 64) {new : List (BitVec 64 × Nat)}
