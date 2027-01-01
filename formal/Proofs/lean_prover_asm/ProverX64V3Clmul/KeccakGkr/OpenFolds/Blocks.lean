@@ -43,9 +43,10 @@ def Lay.segsN {K : Nat} (y : Lay K) : Nat → Nat → Nat
   | _, 0 => 0
   | t, n + 1 => y.segsN (t + 1) n + y.segs t
 
-/-- **The groups `s` to `s + n - 1` have their `BitFold`s in the output**, with the blocks `bs`. -/
+/-- **The groups `s` to `s + n - 1` have their `BitFold`s in the output**, with the blocks `bs`, none of them empty, no two with a byte in common. -/
 def FoldsAt {K : Nat} (y : Lay K) (s n : Nat) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
-  ∃ tn, bs = y.blks tn s n ∧ (∀ u < n, FoldAt d (y.outA (s + u)) (y.row (s + u)) (tn (s + u)).1 (tn (s + u)).2) ∧ ∀ b ∈ bs, b.1 ≠ 0 ∧ NoWrap b.1 b.2
+  ∃ tn, bs = y.blks tn s n ∧ (∀ u < n, FoldAt d (y.outA (s + u)) (y.row (s + u)) (tn (s + u)).1 (tn (s + u)).2) ∧
+    (∀ b ∈ bs, b.1 ≠ 0 ∧ NoWrap b.1 b.2 ∧ 0 < b.2) ∧ bs.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2
 
 /-- **Between two tasks**: the first `n` groups of the claim are done, and their blocks are data memory off the claim's other bytes. -/
 structure Mids [Kraken.Labels] {K : Nat} (x : Ctx K) (n : Nat) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
@@ -61,6 +62,8 @@ structure Done [Kraken.Labels] {K : Nat} (x : Ctx K) (bs : List (BitVec 64 × Na
   regs : ∀ g, calleeSaved g = true → st.data.regs.get64 g = x.m0.regs.get64 g
   df : st.data.df = false
   folds : FoldsAt x.y x.start (x.stop - x.start) bs st.data.dmem
+  /-- The return address is as the caller left it. -/
+  ret : ∀ i < 8, st.data.dmem.get? (rspOf x.m0 + BitVec.ofNat 64 i) = x.m0.dmem.get? (rspOf x.m0 + BitVec.ofNat 64 i)
 
 end
 
@@ -80,6 +83,26 @@ theorem blks_mem {K : Nat} (y : Lay K) (tn : Nat → BitVec 64 × BitVec 64) (s 
     · subst e; exact ⟨List.mem_cons_of_mem _ List.mem_cons_self, List.mem_cons_self⟩
     · obtain ⟨h1, h2⟩ := blks_mem y tn s (n := n) (u := u) (by omega)
       exact ⟨List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h1), List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h2)⟩
+
+/-- Two blocks of a list that is pairwise related, by their tasks. -/
+theorem blks_pair {K : Nat} (y : Lay K) {R : BitVec 64 × Nat → BitVec 64 × Nat → Prop} {tn : Nat → BitVec 64 × BitVec 64} {s : Nat} : ∀ {n : Nat},
+    (y.blks tn s n).Pairwise R → (∀ u < n, R (y.nB (s + u) (tn (s + u)).2) (y.tB (s + u) (tn (s + u)).1)) ∧
+      ∀ u < n, ∀ v < u, ∀ a b, (a = y.nB (s + u) (tn (s + u)).2 ∨ a = y.tB (s + u) (tn (s + u)).1) →
+        (b = y.nB (s + v) (tn (s + v)).2 ∨ b = y.tB (s + v) (tn (s + v)).1) → R a b
+  | 0, _ => ⟨fun _ h ↦ absurd h (Nat.not_lt_zero _), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
+  | n + 1, h => by
+    obtain ⟨h1, h2⟩ := List.pairwise_cons.1 h
+    obtain ⟨h3, h4⟩ := List.pairwise_cons.1 h2
+    obtain ⟨i1, i2⟩ := blks_pair y h4
+    refine ⟨fun u hu ↦ ?_, fun u hu v hv a b ha hb ↦ ?_⟩
+    · by_cases e : u = n
+      · subst e; exact h1 _ List.mem_cons_self
+      · exact i1 u (by omega)
+    · by_cases e : u = n
+      · subst e
+        have hm : b ∈ y.blks tn s u := hb.elim (fun e ↦ e ▸ (blks_mem y tn s hv).2) fun e ↦ e ▸ (blks_mem y tn s hv).1
+        exact ha.elim (fun e ↦ e ▸ h1 b (List.mem_cons_of_mem _ hm)) fun e ↦ e ▸ h3 b hm
+      · exact i2 u (by omega) v hv a b ha hb
 
 /-- **The done groups in a memory that agrees** on their places in the output and on their blocks. -/
 theorem FoldsAt.agree {K : Nat} {y : Lay K} {s n : Nat} {bs : List (BitVec 64 × Nat)} {d d' : DataMem} (h : FoldsAt y s n bs d)
@@ -113,7 +136,7 @@ omit [Host] in
 theorem Mids.step [Kraken.Labels] (hx : x.Ok) {d0 : DataMem} (h : Mids x n bs d0) (hn : x.start + n < x.stop) {T N : BitVec 64} {d : DataMem}
     (hD : DoneT x bs d0 (x.start + n) T N d) : Mids x (n + 1) (x.y.nB (x.start + n) N :: x.y.tB (x.start + n) T :: bs) d := by
   have hle := hx.le
-  obtain ⟨⟨tn, hbs, h1, h2⟩, h3, h4, h5⟩ := h
+  obtain ⟨⟨tn, hbs, h1, h2, h2'⟩, h3, h4, h5⟩ := h
   have out' : ∀ {q : BitVec 64} {t : Nat}, x.start ≤ t → t < x.stop → InRange (x.y.outA t) 56 q → x.W q := fun {q t} h1 h2 hq ↦ by
     have hw : NoWrap (x.y.outA t) 56 := by
       have := hx.outNw
@@ -136,7 +159,7 @@ theorem Mids.step [Kraken.Labels] (hx : x.Ok) {d0 : DataMem} (h : Mids x n bs d0
   have e2 : ∀ u < n, tn' (x.start + u) = tn (x.start + u) := fun u hu ↦ by simp only [tn']; rw [ite_eq_right (by omega)]
   have hbs' : x.y.nB (x.start + n) N :: x.y.tB (x.start + n) T :: bs = x.y.blks tn' x.start (n + 1) := by
     rw [Lay.blks, e1, blks_congr x.y e2, hbs]
-  refine ⟨⟨tn', hbs', fun u hu ↦ ?_, ?_⟩, ?_, ?_, fun t ht ht' ↦ ?_⟩
+  refine ⟨⟨tn', hbs', fun u hu ↦ ?_, ?_, ?_⟩, ?_, ?_, fun t ht ht' ↦ ?_⟩
   · by_cases e : u = n
     · subst e; rw [e1]; exact hD.fold
     · have hu' : u < n := by omega
@@ -146,10 +169,16 @@ theorem Mids.step [Kraken.Labels] (hx : x.Ok) {d0 : DataMem} (h : Mids x n bs d0
       exact foldAt_move (h1 u hu') (so _ (by omega) (by omega) (by omega)) (sb _ hm.1) (sb _ hm.2)
   · intro b hb
     rcases List.mem_cons.1 hb with rfl | hb
-    · exact ⟨hD.blockN.ne, hD.blockN.noWrap⟩
+    · exact ⟨hD.blockN.ne, hD.blockN.noWrap, hD.blockN.pos⟩
     · rcases List.mem_cons.1 hb with rfl | hb
-      · exact ⟨hD.blockT.ne, hD.blockT.noWrap⟩
+      · exact ⟨hD.blockT.ne, hD.blockT.noWrap, hD.blockT.pos⟩
       · exact h2 b hb
+  · have new : ∀ {bs0 : List (BitVec 64 × Nat)} {p : BitVec 64} {m : Nat}, NewBlock x.S x.R x.W x.m0 bs0 d p m → ∀ b ∈ bs0, 0 < b.2 → Apart p m b.1 b.2 :=
+      fun hB b hb h0 ↦ ProverX64V3Clmul.Trace.apart_of_not_inRange hB.pos h0 fun i hi hin ↦ hB.off _ hin (.inr (.inr (.inr (.inr ⟨b, hb, inRange_of_lt _ hi⟩))))
+    refine List.pairwise_cons.2 ⟨fun b hb ↦ new hD.blockN b hb ?_, List.pairwise_cons.2 ⟨fun b hb ↦ new hD.blockT b hb (h2 b hb).2.2, h2'⟩⟩
+    rcases List.mem_cons.1 hb with rfl | hb
+    · exact hD.blockT.pos
+    · exact (h2 b hb).2.2
   · intro b hb
     rcases List.mem_cons.1 hb with rfl | hb
     · exact hD.blockN.mapped
@@ -205,7 +234,7 @@ theorem claim_of {Head : Nat → MachineState → Prop} {Fin : MachineState → 
   have hlt := hx.lt
   refine go_run (entry.monoR fun s ⟨h, hW⟩ ↦ .inr ?_)
   have := tasks_go hx task (fun bs s h hf ↦ go_end ((fin bs s h hf).monoR fun _ ↦ .inr)) (x.stop - x.start - 1) 0 [] s (by omega) h
-    ⟨⟨fun _ ↦ (0, 0), rfl, fun _ h ↦ absurd h (Nat.not_lt_zero _), fun _ h ↦ absurd h List.not_mem_nil⟩, fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil,
+    ⟨⟨fun _ ↦ (0, 0), rfl, fun _ h ↦ absurd h (Nat.not_lt_zero _), fun _ h ↦ absurd h List.not_mem_nil, .nil⟩, fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil,
       fun t ht ht' i hi ↦ by rw [hW _ ((hx.out t ht ht').2 i hi)]; exact (hx.out t ht ht').1 i hi⟩
   rwa [Nat.add_zero, show x.stop - x.start - 1 + 1 = x.stop - x.start by omega] at this
 

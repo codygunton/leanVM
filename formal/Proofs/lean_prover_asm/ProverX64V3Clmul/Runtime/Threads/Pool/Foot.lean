@@ -4,7 +4,7 @@ import Elf.X64.Sym.WalkIn
 /-!
 # A worker's footprint out of `drain` (threads, step 2)
 
-`site_dispatch`'s `hC` asks, of every thread out of `drain` at a move, a footprint `FootAt` (what its step writes
+The footprint table (`pool_feet`) asks, of every thread out of `drain` at a move, a footprint `FootAt` (what its step writes
 and reads, what its buffer names). A worker in a segment of its loop (`WPos.free`, `WPos.into`) stands at a step
 within `RW` that writes and reads only its loop frame (`WA`), its buffer naming its loop frame and what the paths not
 walked left (`Bo`): `foot_seg`, on the data of those two places. At a load (`WPos.load`) it writes nothing and reads
