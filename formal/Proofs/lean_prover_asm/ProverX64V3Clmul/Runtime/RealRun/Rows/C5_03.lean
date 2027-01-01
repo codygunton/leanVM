@@ -52,7 +52,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 @[expose] public section
 
 /-- `S`: a choice, for the text asks `leafHashStack Sl + fsz ≤ S`. -/
-def c503S : Nat := 40960
+def c503S : Nat := ProverAsm.Commit.X64.Absorb.absorbStack libStackW2
 
 /-- What the row chooses for `So`, `Sl`, `Sh` and `Sm`, the library's stack (`libStackW2`); and for `Sc`, the stack of `complete`'s own row (C5.03:complete). -/
 def c503Sm : Nat := libStackW2

@@ -106,8 +106,8 @@ def rowC1218Io : Row where
      at2 "c2:EprintPre.call" (fun R s ↦ rtPreB R s eprintS && dfB s && decide ((s.reg .rsp).toNat % 16 = 8)) "CallPre fails",
      { name := "c2:EprintPre.rdi", stops := ["eprint"], check := fun c ↦ c.at "eprint" fun s ↦ (.holds, g2 s) },
      { name := "c2:EprintPre.rsi", stops := ["eprint"], check := fun c ↦ c.at "eprint" fun s ↦ (.holds, g2 s) },
-     at2 "c2:EprintPre.free" (fun _ s ↦ stderrFreeB s) "stderr is held",
-     at2 "c2:EprintPre.ids" (fun _ s ↦ eprintIdsB s) "the counter of ids is full",
+     { at2 "c2:EprintPre.free" (fun _ s ↦ stderrFreeB s) "stderr is held" with proved := false },
+     { at2 "c2:EprintPre.ids" (fun _ s ↦ eprintIdsB s) "the counter of ids is full" with proved := false },
      .notChecked "c2:EprintPre.statics" "OPEN: needs Writable on eprintStatics (CallerBytes, apart, GotApart)",
      .notChecked "c2:EprintPre.index" "OPEN: needs CallerBytes of the ID's tls_index and its word 0",
      .notChecked "c2:EprintPre.msg" "OPEN: needs MessageAt (the writer's words and the message's footprint)"]

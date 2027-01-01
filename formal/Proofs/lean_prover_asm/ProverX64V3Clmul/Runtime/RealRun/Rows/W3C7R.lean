@@ -193,7 +193,7 @@ def fillRowR (id thm : String) (ts : List Nat) (tkeys : List Premise) (sf : Stri
     .notChecked "FillStack.exists" "free: Sf, Sw and rt.budget, the model's stacks (a drain stack Sd ≤ Sw for each kind's jobs)"] ++
     buildCallsLoneK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ [
     onLayout "TausFit" "build" (fun _ L ↦ (List.range 6).all fun t ↦ decide (L.taus.toList.getD t 0 < 64)) fun _ L ↦ s!"taus = {L.taus.toList}",
-    ⟨"tbs", [], fun _ ↦ (.holds, "tb := sc.tbs 0, as BuildPre's check takes it")⟩] ++
+    ⟨"tbs", [], fun _ ↦ (.holds, "tb := sc.tbs 0, as BuildPre's check takes it"), true, none⟩] ++
     poolPlacedK "build" ++ buildPreK "build" ++ cutK "AtT" s!"pd{ts.headD 0}" 2076 ++
     (ts.drop 1).map (fun t ↦ atHost s!"pd{t}" s!"+ t = {t}: the cut cPd {t} at 2076" (fun h s ↦ letI : Host := h; match @placeOf h proveCode with
       | some k => decide (s.pc = (Host.addrOf (k + 2076)).toBitVec.toNat) | none => false) fun _ s ↦ s!"pc = {s.pc}") ++
@@ -245,11 +245,11 @@ def w3C704 : Row := Row.gid {
 
 /-- **C7.05, the ARITH fills** (`ArithFillAtBuildCall`), `t = 0` (XOR) by key, `t = 1` (MUL) by place. -/
 def w3C705 : Row := Row.gid (fillRowR "C7.05" "DeploymentDraft.C7_05.ArithFillAtBuildCall" [0, 1]
-  [⟨"lt", [], fun _ ↦ (.holds, "t = 0 (and t = 1 below): the table of the arrival at 2076")⟩] "le")
+  [⟨"lt", [], fun _ ↦ (.holds, "t = 0 (and t = 1 below): the table of the arrival at 2076"), true, none⟩] "le")
 
 /-- **C7.06, SET, DEREF, JUMP** (`SetDerefJumpAtBuildCall`), `t = 2` by key, `t = 3, 4` by place. -/
 def w3C706 : Row := Row.gid (fillRowR "C7.06" "DeploymentDraft.C7_06.SetDerefJumpAtBuildCall" [2, 3, 4]
-  [⟨"le & le#2", [], fun _ ↦ (.holds, "t = 2 (and t = 3, 4 below): the table of the arrival at 2076")⟩] "le#3")
+  [⟨"le & le#2", [], fun _ ↦ (.holds, "t = 2 (and t = 3, 4 below): the table of the arrival at 2076"), true, none⟩] "le#3")
 
 /-- **C7.07, KECCAK** (`KeccakFillAtBuildCall`), `t = 5`. -/
 def w3C707 : Row := Row.gid (fillRowR "C7.07" "DeploymentDraft.C7_07.KeccakFillAtBuildCall" [5] [] "le")
