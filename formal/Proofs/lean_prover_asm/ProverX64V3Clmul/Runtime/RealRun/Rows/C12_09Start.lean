@@ -171,7 +171,8 @@ def startStops (nth : Nat) : List StopReq :=
 
 /-- `StartMid.entry`'s facts at the entry `s` (its `pc` the stop's, RDI the box by `boxOf`), each with its name. -/
 def startEntryB [Host] (s : Stop) : List (String × Bool) :=
-  [("StartBox", startBoxB s), ("FreshTls", freshTlsB s), ("ThreadImage", threadImageB s),
+  [("StartBox", startBoxB s), ("StartBox.noWrap", decide ((boxOf s).toNat + 24 ≤ 2 ^ 64)),
+    ("FreshTls", freshTlsB s), ("ThreadImage", threadImageB s),
     ("syscall", slotBoundB s "syscall"), ("StartStack", startStackB s), ("StartTls", startTlsB s),
     ("StartHandle", startHandleB s), ("StartRecord", startRecordB s),
     ("count", mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8)),
@@ -190,6 +191,20 @@ def stackApartB [Kraken.Labels] (s : Stop) : Bool :=
     (tb + addrOf startIdLabel, 8), (tb + addrOf spawnHooksDtpoffLabel, 9), (tb + addrOf workerIdDtpoffLabel, 8),
     (tb + addrOf inTaskDtpoffLabel, 1)].all apart
 
+/-- **`StartCountApart`'s regions** that the record fixes: the count's 8 bytes at `tp` apart from the kept bytes the
+record fixes (the stack's region below RSP, the box, the closure's data, the workers' array, the record's words, the
+handle's words at `tp + 16`, the name's copied bytes, the thread-local words); the image's words and `L`'s blocks are
+not checked. -/
+def countApartB [Kraken.Labels] (s : Stop) : Bool :=
+  let sp := s.reg .rsp; let D := startFramesR + startBudget
+  let wp := wpOf s; let num := numOf s; let tb := startTb s; let tp := (tpOf s).toNat
+  let apart : BitVec 64 × Nat → Bool := fun (a, n) ↦ a.toNat + n ≤ tp || tp + 8 ≤ a.toNat
+  [(sp - BitVec.ofNat 64 D, D + 8), (boxOf s, 24), (dpOf s, 56), (poolOf s + BitVec.ofNat 64 poolWorkers, 16),
+    (wp + BitVec.ofNat 64 (workerBytes * num + workerThread), 8), (onceAddr wp num, 4), (tpOf s + 16#64, 24),
+    (npOf s, min (nlOf s - 1) 15), (tb + addrOf currentDtpoffLabel, 8),
+    (tb + addrOf startIdLabel, 8), (tb + addrOf spawnHooksDtpoffLabel, 9), (tb + addrOf workerIdDtpoffLabel, 8),
+    (tb + addrOf inTaskDtpoffLabel, 1)].all apart
+
 /-- The premises at the entry `e`, and the `ready` checks at `g`. -/
 def startChecks (e g : String) : List Premise :=
   [{ name := "StartMid", stops := [e],
@@ -200,6 +215,9 @@ def startChecks (e g : String) : List Premise :=
             s!"rt.budget = {startBudget}, c = the word at tp less 1") },
     atHost e "StartStackApart" (fun h s ↦ letI : Host := h; stackApartB s)
       (fun _ s ↦ s!"sp {(s.reg .rsp).toNat}")
+      "L free: the regions the record fixes, the image's words and L's blocks not checked",
+    atHost e "StartCountApart" (fun h s ↦ letI : Host := h; countApartB s)
+      (fun _ s ↦ s!"tp {(tpOf s).toNat}")
       "L free: the regions the record fixes, the image's words and L's blocks not checked",
     atStop e "lt" (fun s ↦ mappedAtB s (tpOf s) 8 && decide (wordVal s (tpOf s) 8 + 2 < 2 ^ 63))
       (fun s ↦ s!"count {wordVal s (tpOf s) 8}") "x0 + 1 = the word at tp",

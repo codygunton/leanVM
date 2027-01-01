@@ -43,60 +43,95 @@ theorem in_sub2 {a q : BitVec 64} {o o' n N : Nat} (h : InRange (a + BitVec.ofNa
   unfold InRange at *; bv_omega
 
 variable [Host] {L : PoolLayout} {i : Nat} {box tp dp p wp np tb : BitVec 64} {nl num : Nat}
-  (hoff : ∀ q, StartOff L i box tp dp p wp np nl num q → d'.get? q = d.get? q)
-include hoff
 
-omit hoff in
+/-- The start's kept bytes off its stack (`StartKept` and `StartOff`), region by region. -/
+abbrev KO (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat) (q : BitVec 64) : Prop :=
+  StartKept L i box tp dp p wp np nl num q ∧ StartOff L i box tp dp p wp np nl num q
+
 theorem off_img {q : BitVec 64} (h : StartImage q) : StartOff L i box tp dp p wp np nl num q :=
   .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))))
 
-omit hoff in
 theorem off_tp {q : BitVec 64} (h : InRange tp 40 q) : StartOff L i box tp dp p wp np nl num q :=
   .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))
 
+theorem ko_img {q : BitVec 64} (h : StartImage q) : KO L i box tp dp p wp np nl num q :=
+  ⟨.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h)))))))), off_img h⟩
+
+theorem ko_tls {q : BitVec 64} (h : InRange (L.tls i).1 (L.tls i).2 q) : KO L i box tp dp p wp np nl num q :=
+  ⟨.inr (.inl h), .inl h⟩
+
+theorem ko_box {q : BitVec 64} (h : InRange box 24 q) : KO L i box tp dp p wp np nl num q :=
+  ⟨.inr (.inr (.inl h)), .inr (.inr (.inl h))⟩
+
+theorem ko_dp {q : BitVec 64} (h : InRange dp 56 q) : KO L i box tp dp p wp np nl num q :=
+  ⟨.inr (.inr (.inr (.inl h))), .inr (.inr (.inr (.inl h)))⟩
+
+theorem ko_workers {q : BitVec 64} (h : InRange (p + BitVec.ofNat 64 poolWorkers) 16 q) :
+    KO L i box tp dp p wp np nl num q :=
+  ⟨.inr (.inr (.inr (.inr (.inl h)))), .inr (.inr (.inr (.inr (.inl h))))⟩
+
+theorem ko_rec {q : BitVec 64} (h : InRange (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8 q) :
+    KO L i box tp dp p wp np nl num q :=
+  ⟨.inr (.inr (.inr (.inr (.inr (.inl h))))), .inr (.inr (.inr (.inr (.inr (.inl h)))))⟩
+
+theorem ko_once {q : BitVec 64} (h : InRange (onceAddr wp num) 4 q) : KO L i box tp dp p wp np nl num q :=
+  ⟨.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))), .inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))⟩
+
+theorem ko_words {q : BitVec 64} (h : InRange (tp + 16#64) 24 q) : KO L i box tp dp p wp np nl num q :=
+  ⟨.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))), off_tp (in_sub (o := 16) h (by decide) (by decide))⟩
+
+theorem ko_np {q : BitVec 64} (h : InRange np (nameCopy nl) q) : KO L i box tp dp p wp np nl num q :=
+  ⟨.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))),
+    .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))))⟩
+
+variable (hoff : ∀ q, KO L i box tp dp p wp np nl num q → d'.get? q = d.get? q)
+include hoff
+
+/-- The facts of every place carried to `d'`, which keeps the kept bytes off the stack (`hoff`), holds the stack
+mapped (`hmap`) and the count's word mapped (`hcnt`: it is not kept). -/
 theorem common_tr {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp p wp np nl d)
-    (htls : StartTlsIn L i tb) (hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8)) :
+    (htls : StartTlsIn L i tb) (hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8))
+    (hcnt : Mapped d' tp 8) :
     StartCommon rt sp tb tp p wp np nl d' where
-  image := ⟨fun l hl ↦ wa_tr (h.image.1 l hl) (by decide) fun q hq ↦ hoff q (off_img (.inl ⟨l, hl, hq⟩)),
+  image := ⟨fun l hl ↦ wa_tr (h.image.1 l hl) (by decide) fun q hq ↦ hoff q (ko_img (.inl ⟨l, hl, hq⟩)),
     wa_tr h.image.2.1 (by decide) fun q hq ↦
-      hoff q (off_img (.inr (.inr (.inl (in_sub (o := 24) hq (by decide) (by decide)))))),
-    wa_tr h.image.2.2.1 (by decide) fun q hq ↦ hoff q (off_img (.inr (.inr (.inr (.inl hq))))),
+      hoff q (ko_img (.inr (.inr (.inl (in_sub (o := 24) hq (by decide) (by decide)))))),
+    wa_tr h.image.2.2.1 (by decide) fun q hq ↦ hoff q (ko_img (.inr (.inr (.inr (.inl hq))))),
     fun l hl ↦ wa_tr (h.image.2.2.2 l hl) (by decide) fun q hq ↦
-      hoff q (off_img (.inr (.inr (.inr (.inr ⟨l, hl, in_sub (o := 8) hq (by decide) (by decide)⟩)))))⟩
-  sys := wa_tr h.sys (by decide) fun q hq ↦ hoff q (off_img (.inr (.inl hq)))
+      hoff q (ko_img (.inr (.inr (.inr (.inr ⟨l, hl, in_sub (o := 8) hq (by decide) (by decide)⟩)))))⟩
+  sys := wa_tr h.sys (by decide) fun q hq ↦ hoff q (ko_img (.inr (.inl hq)))
   stack := ⟨hmap, h.stack.noWrap, h.stack.align⟩
   tlsMap := fun w hw ↦ ⟨mp_tr (h.tlsMap w hw).1 (by have := (h.tlsMap w hw).2; unfold NoWrap at this; omega)
-    fun q hq ↦ hoff q (.inl (htls w hw q hq)), (h.tlsMap w hw).2⟩
+    fun q hq ↦ hoff q (ko_tls (htls w hw q hq)), (h.tlsMap w hw).2⟩
   handle :=
-    { arc := mp_tr h.handle.arc (by decide) fun q hq ↦ hoff q (off_tp hq)
+    { cnt := hcnt
+      words := mp_tr h.handle.words (by decide) fun q hq ↦ hoff q (ko_words hq)
       arcNoWrap := h.handle.arcNoWrap
       align := h.handle.align
-      name := wa_tr h.handle.name (by decide) fun q hq ↦ hoff q (off_tp (in_sub (o := 24) hq (by decide) (by decide)))
-      len := wa_tr h.handle.len (by decide) fun q hq ↦ hoff q (off_tp (in_sub (o := 32) hq (by decide) (by decide)))
+      name := wa_tr h.handle.name (by decide) fun q hq ↦
+        hoff q (ko_words (in_sub2 (o := 16) (o' := 24) hq (by decide) (by decide) (by decide)))
+      len := wa_tr h.handle.len (by decide) fun q hq ↦
+        hoff q (ko_words (in_sub2 (o := 16) (o' := 32) hq (by decide) (by decide) (by decide)))
       pos := h.handle.pos
       bytes := mp_tr h.handle.bytes (by have := h.handle.bytesNoWrap; unfold NoWrap at this; omega) fun q hq ↦
-        hoff q (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hq)))))))))
+        hoff q (ko_np hq)
       bytesNoWrap := h.handle.bytesNoWrap }
-  workers := wa_tr h.workers (by decide) fun q hq ↦ hoff q (.inr (.inr (.inr (.inr (.inl (in_wide hq (by decide)))))))
+  workers := wa_tr h.workers (by decide) fun q hq ↦ hoff q (ko_workers (in_wide hq (by decide)))
 
 theorem box_tr (h : StartBox d box tp dp p num) : StartBox d' box tp dp p num where
-  handle := wa_tr h.handle (by decide) fun q hq ↦ hoff q (.inr (.inr (.inl (in_wide hq (by decide)))))
-  data := wa_tr h.data (by decide) fun q hq ↦ hoff q (.inr (.inr (.inl (in_sub (o := 8) hq (by decide) (by decide)))))
-  vtable := wa_tr h.vtable (by decide) fun q hq ↦
-    hoff q (.inr (.inr (.inl (in_sub (o := 16) hq (by decide) (by decide)))))
-  cap := wa_tr h.cap (by decide) fun q hq ↦ hoff q (.inr (.inr (.inr (.inl (in_wide hq (by decide))))))
-  len := wa_tr h.len (by decide) fun q hq ↦
-    hoff q (.inr (.inr (.inr (.inl (in_sub (o := 16) hq (by decide) (by decide))))))
-  hooks := wa_tr h.hooks (by decide) fun q hq ↦
-    hoff q (.inr (.inr (.inr (.inl (in_sub (o := 24) hq (by decide) (by decide))))))
-  pool := wa_tr h.pool (by decide) fun q hq ↦
-    hoff q (.inr (.inr (.inr (.inl (in_sub (o := 32) hq (by decide) (by decide))))))
-  num := wa_tr h.num (by decide) fun q hq ↦
-    hoff q (.inr (.inr (.inr (.inl (in_sub (o := 40) hq (by decide) (by decide))))))
+  handle := wa_tr h.handle (by decide) fun q hq ↦ hoff q (ko_box (in_wide hq (by decide)))
+  data := wa_tr h.data (by decide) fun q hq ↦ hoff q (ko_box (in_sub (o := 8) hq (by decide) (by decide)))
+  vtable := wa_tr h.vtable (by decide) fun q hq ↦ hoff q (ko_box (in_sub (o := 16) hq (by decide) (by decide)))
+  cap := wa_tr h.cap (by decide) fun q hq ↦ hoff q (ko_dp (in_wide hq (by decide)))
+  len := wa_tr h.len (by decide) fun q hq ↦ hoff q (ko_dp (in_sub (o := 16) hq (by decide) (by decide)))
+  hooks := wa_tr h.hooks (by decide) fun q hq ↦ hoff q (ko_dp (in_sub (o := 24) hq (by decide) (by decide)))
+  pool := wa_tr h.pool (by decide) fun q hq ↦ hoff q (ko_dp (in_sub (o := 32) hq (by decide) (by decide)))
+  num := wa_tr h.num (by decide) fun q hq ↦ hoff q (ko_dp (in_sub (o := 40) hq (by decide) (by decide)))
+  noWrap := h.noWrap
 
 theorem fresh_tr (htls : StartTlsIn L i tb) (h : FreshTls d tb) : FreshTls d' tb := by
   have hin : ∀ w ∈ startTlsWords, ∀ q, InRange (blockOf tb (addrOf w.1)) w.2 q → d'.get? q = d.get? q :=
-    fun w hw q hq ↦ hoff q (.inl (htls w hw q hq))
+    fun w hw q hq ↦ hoff q (ko_tls (htls w hw q hq))
   have h0 : (currentDtpoffLabel, 8) ∈ startTlsWords := List.mem_cons_self
   have h1 : (startIdDtpoffLabel, 8) ∈ startTlsWords := List.mem_cons_of_mem _ List.mem_cons_self
   have h2 : (spawnHooksDtpoffLabel, 9) ∈ startTlsWords :=
@@ -110,10 +145,9 @@ theorem fresh_tr (htls : StartTlsIn L i tb) (h : FreshTls d tb) : FreshTls d' tb
 theorem record_tr (h : StartRecord d p wp num) : StartRecord d' p wp num where
   len := let ⟨n, hw, hn⟩ := h.len
     ⟨n, wa_tr hw (by decide) fun q hq ↦
-      hoff q (.inr (.inr (.inr (.inr (.inl (in_sub2 (o := poolWorkers) hq (by decide) (by decide) (by decide))))))),
-      hn⟩
-  once := wa_tr h.once (by decide) fun q hq ↦ hoff q (.inr (.inr (.inr (.inr (.inr (.inr (.inl hq)))))))
-  handle := mp_tr h.handle (by decide) fun q hq ↦ hoff q (.inr (.inr (.inr (.inr (.inr (.inl hq))))))
+      hoff q (ko_workers (in_sub2 (o := poolWorkers) hq (by decide) (by decide) (by decide))), hn⟩
+  once := wa_tr h.once (by decide) fun q hq ↦ hoff q (ko_once hq)
+  handle := mp_tr h.handle (by decide) fun q hq ↦ hoff q (ko_rec hq)
 
 end
 
@@ -168,8 +202,10 @@ theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
     hrun | ⟨m', s', hm, hm', ⟨⟨hT, -, hrdi, hdf⟩, hso⟩, hp2, hq2, -⟩
   · exact .inl hrun
   refine .inr (.inr ⟨1, s', m', by decide, hm, hm', hp2, ?_⟩)
-  have hoff : ∀ q, StartOff L i box tp dp p wp np nl num q → s'.data.dmem.get? q = s.data.dmem.get? q :=
-    fun q hq ↦ hso q fun hf ↦ hap q hq (hfr q hf)
+  have hoff : ∀ q, KO L i box tp dp p wp np nl num q → s'.data.dmem.get? q = s.data.dmem.get? q :=
+    fun q hq ↦ hso q fun hf ↦ hap q hq.2 (hfr q hf)
+  have hcnt' : Mapped s'.data.dmem tp 8 := mp_tr common.handle.cnt (by decide) fun q hq ↦
+    hso q fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf)
   have hmap' : Mapped s'.data.dmem (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) := fun j hj ↦ by
     by_cases hf : InRange (sp - 80#64) 88 (sp - BitVec.ofNat 64 (startDepth rt) + BitVec.ofNat 64 j)
     · obtain ⟨he, hlt⟩ := eq_add_of_inRange hf
@@ -181,7 +217,7 @@ theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
       (m' - m) (by omega)
     rw [show m + (m' - m) = m' by omega] at h
     exact h hp2.1.1.2.1 hq2
-  exact StartAt.at8 hpl (common_tr hoff common htls hmap') hT.pc hT.rsp hT.rbp (hrdi.trans rdi) (hdf.trans df)
+  exact StartAt.at8 hpl (common_tr hoff common htls hmap' hcnt') hT.pc hT.rsp hT.rbp (hrdi.trans rdi) (hdf.trans df)
     (box_tr hoff boxW) (fresh_tr hoff htls tls) (record_tr hoff record) hcount
 
 end

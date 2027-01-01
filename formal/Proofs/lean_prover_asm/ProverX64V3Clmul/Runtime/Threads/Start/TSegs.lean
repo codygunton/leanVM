@@ -114,13 +114,13 @@ theorem inc_run {u : MachineState} (hu : TAt k fb 10 u) :
       (TAt k fb 99 st ∧ (u.data.status.sf ≠ u.data.status.of ∨ u.data.status.zf = true)) ∨
       (TAt k fb 14 st ∧ (u.data.status.sf = u.data.status.of ∧ u.data.status.zf = false) ∧
         reg st.data .rbx = reg u.data .rdi ∧ reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13 ∧
-        reg st.data .r14 = reg u.data .r14 ∧ reg st.data .r15 = reg u.data .r15)) u :=
+        reg st.data .r14 = reg u.data .r14 ∧ reg st.data .r15 = reg u.data .r15 ∧ st.data.df = u.data.df)) u :=
   fwalk (ret := 0) hp wInc hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
         simpa [SBool.eval, envT, Env.ofMachine] using hc.1⟩),
       fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
         simpa [SBool.eval, envT, Env.ofMachine] using hc.1, hs.regs .rbx _ rfl, hs.regs .r12 _ rfl, hs.regs .r13 _ rfl,
-        hs.regs .r14 _ rfl, hs.regs .r15 _ rfl⟩), trivial⟩
+        hs.regs .r14 _ rfl, hs.regs .r15 _ rfl, hs.df⟩), trivial⟩
 
 /-- **After `CURRENT`'s load** (16): where it was set (ZF clear) to the abort at 104, else to the thread's block
 (18, `__tls_get_addr`'s result in R14). -/
