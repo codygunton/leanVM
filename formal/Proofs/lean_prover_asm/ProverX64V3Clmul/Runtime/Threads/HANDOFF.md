@@ -832,6 +832,59 @@ not tracked), its place deciding which, and named clauses K1 to K7 and `Thread0O
 5. Instantiating the footprint table `Wf` for every place (`wpos_foot`, `off_footAt`, `ret_foot`, `foot_in_drain`,
    thread 0's) into `feet_starts`' `hC`/`hA` in one theorem over the run.
 
+## Step 2, twenty-third part (worker `ThreadPool22`, branch `a-threads3`; the changed modules built, not `all`)
+
+The design stays `drafts/live/POOL-INV.md` on Lucy (updated: the plan owner's points on buffers at moment 0, the
+box, and K3's lines in the pinned assembly).
+
+**Done:**
+- **Merge of fork main `30c2ed7bb7`** (`25a5fb0b28`): `Threads/Instance.lean` and KeccakGkr; `fix-place-index`
+  changed nothing.
+- **The footprint table as one theorem** (`6e013fd97f`, `Pool/Table.lean`): `pool_feet`, every thread within
+  `PoolWf` at every move, up to the first stop `Ms` (from it, every byte).
+  - A worker's footprint is the union of its places' (`WorkerFoot`: frame, `Bo`, entry word, `exited`, `drain`'s
+    `Dw`). Its place comes from `WPos` (`hpos`, `wpos_upto`'s) and its footprint from `wpos_foot` (which now takes
+    the two mappings at `m`, not all of `WorkerHyp`), `off_footAt` (the run's start, a worker not in its start:
+    `hOff`), the new `off_foot_park` (from a parking: only `OffHyp.park`, `OffPark`), `hret` (`ret_foot`'s) and
+    `drain`'s phase (`In'`, with `hA`/`hB`).
+  - A worker in its start at moment 0 (`StartIn`) keeps its start's footprint until it first comes back to its loop.
+    `start_quiet_to` gives its steps quiet given its rely up to the move, by `worker_off_start_to` on `StartOffTo`
+    (`Pool/Off.lean`: `StartOff` up to `N`; `startPcOff_to`; the unbounded forms are corollaries).
+  - `feet_starts` takes the start's rely as `StartRl K tp Kb`, with bytes `Kb` kept at each move.
+  - Thread 0 is within `W0` (`h0F`: `Site0`/`JointSite` in a dispatch, `Thread0Off` outside).
+- **Merge of a-thstart `ac3ec78f79`** (`27098a03ad`), the plan owner's point 2 on the box: `StartKept` has no box,
+  and `StartSafe` asks `BoxOn`/`BoxNotLib`. `startIn_of_safe` takes the rely with `BoxKb` (the box while
+  `BoxLive`). `StartFeet` drops the lemmas that `feet_starts` and `pool_feet` supersede (`startOff_of_moves`,
+  `start_quiet`, `start_keepOn`, `start_countOn`, `startSafeAt_of_noEnd`, `quiet_of_startSafeAt`).
+- **K2 and K7** (`ff03a905a9`, `Pool/ParkL.lean`): `parkInv_of` gives `ParkInv` from three things:
+  - the parking bytes mapped at 0 and staying mapped (`StaysMapped` on `ParkMapB`, K2; the sources are in its
+    docstring);
+  - `CURRENT` at the parking, kept from there on (`wordAt_from`);
+  - the count's balance along the parking path (`ParkCount`: a base `x ≥ 2` plus the clone `ParkHeld` holds
+    between 83 and 89).
+- **The layout apartness as one obligation** (`ffd0f71161`, `Pool/Table.lean`): `PoolApart L p sp Bo K tp box`
+  sits beside `ParkLayAt` and `Thread0Off` (a). `hapW_of`, `hapS_of` and `hapA_of` derive from it `pool_feet`'s
+  `hapW` and `parkRun_of`'s `hapS`/`hapA` before the first stop.
+- **K3 in the pinned assembly** (POOL-INV, plan owner's point 3): the `JoinHandle`'s drop in `pool()` (239181-239190),
+  the array entry (233778-233790), `unpark` without a clone (28206-28223), the worker's `CURRENT` (406639, 406695,
+  406745), line numbers of `Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s`.
+- Row drafts (`drafts/targets/C12PoolRow.lean`, `drafts/live/C12-POOL-ROW-DRAFT.lean`, G): comments only.
+
+**Left, named (none reaches a row):**
+1. `ParkCount`'s proof (walk the parking path: `step83`, `step89`; the others keep the count, K3) and
+   `StaysMapped` (from `OwnApart`, the live blocks of `AllocCalls`, no `munmap` of a stack; the program's stores
+   write values).
+2. `CURRENT` kept from the parking on (`hkc`): needs a footprint of worker `i` after its start, apart from its
+   `CURRENT` (the table's `Bo i` holds `StartWr i`, which holds the whole thread-local block).
+3. **Finding**: `ParkHyp`'s `frame`/`arr` are asked at every moment, but the table holds only before the first stop.
+   To use `parkRun_of` with `pool_feet`, `ParkHyp` should ask them up to the first stop.
+4. The table's premises that are invariants up to the move: `hpos` (`wpos_upto` with the pool's invariant, whose
+   `WorkerHyp` needs `OffHyp` up to the move, not for every `M`), `hret` (`ret_foot` in the window), `h0F`, and
+   `hA`/`hB` (`site_keeps`' parts for `drain` and thread 0's site).
+5. As before: K1 `DtorsOnce`, `OnceClean`, `Thread0Writes`, `Thread0Off` (a), `ParkLayAt`, `PoolApart`, and the
+   apartness of `drain`'s writes and of thread 0's footprint from the starts' kept bytes (`hDw`, `h0S`, `h0A`).
+6. a-thstart `567ca33459` (Atom.lean: bounded `step_upto_le`/`run_upto_le`, `step_upto2`) is not merged here yet.
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):
