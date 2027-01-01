@@ -1,0 +1,189 @@
+import ProverX64V3Clmul.Runtime.Threads.Start.Safe
+import ProverX64V3Clmul.Runtime.Threads.Start.TSegs
+import ProverX64V3Clmul.Runtime.Threads.Start.Access
+
+/-!
+# The start's first stage: `thread_start`'s prologue (threads, a thread's start)
+
+`adv_entry`: from `thread_start`'s entry (`StartAt.entry`, stage `0`), the prologue (`head_run`, a walk on the 88
+bytes of the frame at `sp - 80`) brings the thread to directive 8 (`StartAt.at8`, stage `1`), or it runs at `M`.
+The frame lies in the start's stack region, which holds none of the start's bytes off the stack (`StartStackApart`),
+so the walk, which writes only the frame, keeps all of them on the thread's own memory (`common_tr`, `box_tr`,
+`fresh_tr`, `record_tr`); the count on the view moves only by the others (`count_keep`, the walk's steps keeping
+every byte outside the frame).
+-/
+
+namespace ProverAsm.Threads.Start
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
+open ProverAsm.Runtime.LibcWitness (inRange_ofNat eq_add_of_inRange)
+
+/-! ## Facts of memory carried where it did not change -/
+
+section
+variable {d d' : DataMem}
+
+theorem wa_tr {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) (hn : n ≤ 2 ^ 64)
+    (hd : ∀ q, InRange a n q → d'.get? q = d.get? q) : WordAt d' a n v :=
+  DrainWalk.wordAt_tr h fun _ hi ↦ hd _ (inRange_ofNat hi hn)
+
+theorem mp_tr {a : BitVec 64} {n : Nat} (h : Mapped d a n) (hn : n ≤ 2 ^ 64)
+    (hd : ∀ q, InRange a n q → d'.get? q = d.get? q) : Mapped d' a n :=
+  fun i hi ↦ by rw [hd _ (inRange_ofNat hi hn)]; exact h i hi
+
+theorem in_wide {a q : BitVec 64} {n N : Nat} (h : InRange a n q) (hN : n ≤ N) : InRange a N q := by
+  unfold InRange at *; omega
+
+theorem in_sub {a q : BitVec 64} {o n N : Nat} (h : InRange (a + BitVec.ofNat 64 o) n q) (hon : o + n ≤ N)
+    (hN : N < 2 ^ 64) : InRange a N q := by
+  unfold InRange at *; bv_omega
+
+theorem in_sub2 {a q : BitVec 64} {o o' n N : Nat} (h : InRange (a + BitVec.ofNat 64 o') n q) (ho : o ≤ o')
+    (hon : o' + n ≤ o + N) (hN : o + N < 2 ^ 64) : InRange (a + BitVec.ofNat 64 o) N q := by
+  unfold InRange at *; bv_omega
+
+variable [Host] {L : PoolLayout} {i : Nat} {box tp dp p wp np tb : BitVec 64} {nl num : Nat}
+  (hoff : ∀ q, StartOff L i box tp dp p wp np nl num q → d'.get? q = d.get? q)
+include hoff
+
+omit hoff in
+theorem off_img {q : BitVec 64} (h : StartImage q) : StartOff L i box tp dp p wp np nl num q :=
+  .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))))
+
+omit hoff in
+theorem off_tp {q : BitVec 64} (h : InRange tp 40 q) : StartOff L i box tp dp p wp np nl num q :=
+  .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))
+
+theorem common_tr {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp p wp np nl d)
+    (htls : StartTlsIn L i tb) (hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8)) :
+    StartCommon rt sp tb tp p wp np nl d' where
+  image := ⟨fun l hl ↦ wa_tr (h.image.1 l hl) (by decide) fun q hq ↦ hoff q (off_img (.inl ⟨l, hl, hq⟩)),
+    wa_tr h.image.2.1 (by decide) fun q hq ↦
+      hoff q (off_img (.inr (.inr (.inl (in_sub (o := 24) hq (by decide) (by decide)))))),
+    wa_tr h.image.2.2.1 (by decide) fun q hq ↦ hoff q (off_img (.inr (.inr (.inr (.inl hq))))),
+    fun l hl ↦ wa_tr (h.image.2.2.2 l hl) (by decide) fun q hq ↦
+      hoff q (off_img (.inr (.inr (.inr (.inr ⟨l, hl, in_sub (o := 8) hq (by decide) (by decide)⟩)))))⟩
+  sys := wa_tr h.sys (by decide) fun q hq ↦ hoff q (off_img (.inr (.inl hq)))
+  stack := ⟨hmap, h.stack.noWrap, h.stack.align⟩
+  tlsMap := fun w hw ↦ ⟨mp_tr (h.tlsMap w hw).1 (by have := (h.tlsMap w hw).2; unfold NoWrap at this; omega)
+    fun q hq ↦ hoff q (.inl (htls w hw q hq)), (h.tlsMap w hw).2⟩
+  handle :=
+    { arc := mp_tr h.handle.arc (by decide) fun q hq ↦ hoff q (off_tp hq)
+      arcNoWrap := h.handle.arcNoWrap
+      align := h.handle.align
+      name := wa_tr h.handle.name (by decide) fun q hq ↦ hoff q (off_tp (in_sub (o := 24) hq (by decide) (by decide)))
+      len := wa_tr h.handle.len (by decide) fun q hq ↦ hoff q (off_tp (in_sub (o := 32) hq (by decide) (by decide)))
+      pos := h.handle.pos
+      bytes := mp_tr h.handle.bytes (by have := h.handle.bytesNoWrap; unfold NoWrap at this; omega) fun q hq ↦
+        hoff q (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hq)))))))))
+      bytesNoWrap := h.handle.bytesNoWrap }
+  workers := wa_tr h.workers (by decide) fun q hq ↦ hoff q (.inr (.inr (.inr (.inr (.inl (in_wide hq (by decide)))))))
+
+theorem box_tr (h : StartBox d box tp dp p num) : StartBox d' box tp dp p num where
+  handle := wa_tr h.handle (by decide) fun q hq ↦ hoff q (.inr (.inr (.inl (in_wide hq (by decide)))))
+  data := wa_tr h.data (by decide) fun q hq ↦ hoff q (.inr (.inr (.inl (in_sub (o := 8) hq (by decide) (by decide)))))
+  vtable := wa_tr h.vtable (by decide) fun q hq ↦
+    hoff q (.inr (.inr (.inl (in_sub (o := 16) hq (by decide) (by decide)))))
+  cap := wa_tr h.cap (by decide) fun q hq ↦ hoff q (.inr (.inr (.inr (.inl (in_wide hq (by decide))))))
+  len := wa_tr h.len (by decide) fun q hq ↦
+    hoff q (.inr (.inr (.inr (.inl (in_sub (o := 16) hq (by decide) (by decide))))))
+  hooks := wa_tr h.hooks (by decide) fun q hq ↦
+    hoff q (.inr (.inr (.inr (.inl (in_sub (o := 24) hq (by decide) (by decide))))))
+  pool := wa_tr h.pool (by decide) fun q hq ↦
+    hoff q (.inr (.inr (.inr (.inl (in_sub (o := 32) hq (by decide) (by decide))))))
+  num := wa_tr h.num (by decide) fun q hq ↦
+    hoff q (.inr (.inr (.inr (.inl (in_sub (o := 40) hq (by decide) (by decide))))))
+
+theorem fresh_tr (htls : StartTlsIn L i tb) (h : FreshTls d tb) : FreshTls d' tb := by
+  have hin : ∀ w ∈ startTlsWords, ∀ q, InRange (blockOf tb (addrOf w.1)) w.2 q → d'.get? q = d.get? q :=
+    fun w hw q hq ↦ hoff q (.inl (htls w hw q hq))
+  have h0 : (currentDtpoffLabel, 8) ∈ startTlsWords := List.mem_cons_self
+  have h1 : (startIdDtpoffLabel, 8) ∈ startTlsWords := List.mem_cons_of_mem _ List.mem_cons_self
+  have h2 : (spawnHooksDtpoffLabel, 9) ∈ startTlsWords :=
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  exact ⟨wa_tr h.1 (by decide) (hin (currentDtpoffLabel, 8) h0),
+    wa_tr h.2.1 (by decide) (hin (startIdDtpoffLabel, 8) h1),
+    wa_tr h.2.2.1 (by decide) fun q hq ↦ hin (spawnHooksDtpoffLabel, 9) h2 q (in_wide hq (by decide)),
+    wa_tr h.2.2.2 (by decide) fun q hq ↦
+      hin (spawnHooksDtpoffLabel, 9) h2 q (in_sub (o := 8) hq (by decide) (by decide))⟩
+
+theorem record_tr (h : StartRecord d p wp num) : StartRecord d' p wp num where
+  len := let ⟨n, hw, hn⟩ := h.len
+    ⟨n, wa_tr hw (by decide) fun q hq ↦
+      hoff q (.inr (.inr (.inr (.inr (.inl (in_sub2 (o := poolWorkers) hq (by decide) (by decide) (by decide))))))),
+      hn⟩
+  once := wa_tr h.once (by decide) fun q hq ↦ hoff q (.inr (.inr (.inr (.inr (.inr (.inr (.inl hq)))))))
+  handle := mp_tr h.handle (by decide) fun q hq ↦ hoff q (.inr (.inr (.inr (.inr (.inr (.inl hq))))))
+
+end
+
+/-! ## The prologue -/
+
+section
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+  {R : DataMem → DataMem → Prop} {Lg : G → Prop} {F : BitVec 64 → Prop}
+
+/-- **Stage `0` advances**: from `thread_start`'s entry, the prologue to directive 8 (stage `1`), or the start runs
+at `M`. -/
+theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    {r : Run (arch lib Call Spawn)} {i n : Nat} (hg : ∀ k, Lg (r.s k).lib) {L : PoolLayout} {rt : Runtime}
+    {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M k : Nat}
+    (hpl : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
+    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hkeep : Lift.KeepOn r i F R n n M)
+    (hcnt : CountOn r i F tp o n M) (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
+    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) R rt sp box tp dp p wp np x0 num nl o M 0 := by
+  intro s m hmM hp hs
+  cases hs with
+  | entry common pc rsp rdi df boxW tls record count =>
+  have hnw := common.stack.noWrap
+  unfold NoWrap at hnw
+  have hD : 80 ≤ startDepth rt := by unfold startDepth startFrames; omega
+  have hfb : ∀ j < 88, InRange (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8)
+      (sp - 80#64 + BitVec.ofNat 64 j) := by
+    intro j hj
+    unfold InRange
+    bv_omega
+  have hfr : ∀ q, InRange (sp - 80#64) 88 q →
+      InRange (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) q := fun q hq ↦ by
+    obtain ⟨he, hlt⟩ := eq_add_of_inRange hq
+    rw [he]; exact hfb _ hlt
+  have hnwf : (sp - 80#64).toNat + 88 ≤ 2 ^ 64 := by bv_omega
+  have hmf : Mapped s.data.dmem (sp - 80#64) 88 := fun j hj ↦ by
+    obtain ⟨he, hlt⟩ := eq_add_of_inRange (hfb j hj)
+    rw [he]; exact common.stack.mapped _ hlt
+  have hpc0 : s.pc = Host.addrOf (k + 0) :=
+    pc.trans (hpl.label (by decide +kernel :
+      ProverX64V3Clmul.Runtime.ThreadStart.code[0]? = some (.label threadStartLabel)))
+  have hu : ThreadStart.TEntry k (sp - 80#64) s :=
+    ⟨hpc0, by rw [rsp]; exact (BitVec.sub_add_cancel sp 80#64).symm, hmf⟩
+  have hw := eventually_keepOk (ThreadStart.head_run hpl hnwf hu)
+  rcases frame_keep hsys hsp r i n hg hlib hy hkeep (b := sp - 80#64) (len := 88)
+      (fun q hq ↦ hstk q (hfr q hq)) (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF)
+      (Ok := StartPlace lib) (fun _ h ↦ .inr (.inl h)) hw hp hmM with
+    hrun | ⟨m', s', hm, hm', ⟨⟨hT, -, hrdi, hdf⟩, hso⟩, hp2, hq2, -⟩
+  · exact .inl hrun
+  refine .inr (.inr ⟨1, s', m', by decide, hm, hm', hp2, ?_⟩)
+  have hoff : ∀ q, StartOff L i box tp dp p wp np nl num q → s'.data.dmem.get? q = s.data.dmem.get? q :=
+    fun q hq ↦ hso q fun hf ↦ hap q hq (hfr q hf)
+  have hmap' : Mapped s'.data.dmem (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) := fun j hj ↦ by
+    by_cases hf : InRange (sp - 80#64) 88 (sp - BitVec.ofNat 64 (startDepth rt) + BitVec.ofNat 64 j)
+    · obtain ⟨he, hlt⟩ := eq_add_of_inRange hf
+      rw [he]; exact hT.mapped _ hlt
+    · rw [hso _ hf]; exact common.stack.mapped j hj
+  have hcount : WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (1 + o m') := by
+    have h := count_keep r i n hcnt (F₂ := fun q ↦ F q ∨ ¬ InRange (sp - 80#64) 88 q)
+      (fun q hq ↦ .inr fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf)) hown hp.1.1.1 1 count
+      (m' - m) (by omega)
+    rw [show m + (m' - m) = m' by omega] at h
+    exact h hp2.1.1.2.1 hq2
+  exact StartAt.at8 hpl (common_tr hoff common htls hmap') hT.pc hT.rsp hT.rbp (hrdi.trans rdi) (hdf.trans df)
+    (box_tr hoff boxW) (fresh_tr hoff htls tls) (record_tr hoff record) hcount
+
+end
+
+end ProverAsm.Threads.Start
