@@ -130,8 +130,13 @@ theorem LoopRt.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ : Rt
   exact
     { since := .of_agree (fun q hn hm ↦ l.kept q (fun ho ↦ hn (.inl (.inl ho))) hm) (fun q hq ↦ .inl ((l.ownL q hq).imp_right .inl))
         (fun w hw _ hq ↦ .inl (.inr (.inr ⟨w, hw, hq⟩))) l.threads (PoolAt.array (h.pool hT).pool).2
-        fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (by decide)))
-          fun hq ↦ .inr (.inl hq)⟩
+        (fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (by decide)))
+          fun hq ↦ .inr (.inl hq)⟩)
+        -- The workers' `WORKER_ID` words: data memory, not the runtime's, off the stack (`SharedApart`).
+        fun q ⟨i, _, hi, hq⟩ ↦ by
+          rw [(E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hq
+          have h' := E.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hq⟩))
+          exact same (PoolReady.tlsByte E.ready hi (.inr (.inl hq))).1 h'.2.1 h'.1
       live := fun b hb _ _ ↦ l.liveL b hb
       new := fun b hb hn q hq ↦ .inl ((l.growL b hb hn q hq).imp_right .inl)
       workers := (h.pool hT).pool.2.2.2.2.2.2.2.1.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)

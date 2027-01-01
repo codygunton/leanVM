@@ -246,11 +246,12 @@ theorem Call.EndAt.toReturn (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
   · rw [q2, ← top, po_off]
   have rSub : ∀ {q}, InRange (reg c.m0 .rdi) 41 q → InRange (reg c.m0 .rdi) 48 q := fun hq =>
     Nat.lt_of_lt_of_le hq (by decide)
-  have R2 : c.LateRt (c.HandW it) σ ls s2.data.dmem := R.write q5 q6 fun q hq => by
+  have R2 : c.LateRt (c.HandW it) σ ls s2.data.dmem := R.write q5 q6 (fun q hq => by
     have hq := rSub hq
     obtain ⟨-, -, o3, o4⟩ := hp.res_off hq
     exact ⟨rGone hq, o3, (hp.regs_free hit hin hs hc (.inl (rR hq))).2.1,
-      fun hT hx => o4 (.inl (.inl ⟨hT, .inr (.inl hx)⟩)), .inr (.inr (.inr hq))⟩
+      fun hT hx => o4 (.inl (.inl ⟨hT, .inr (.inl hx)⟩)), .inr (.inr (.inr hq))⟩)
+    fun q hq => c.not_idMem (hp.res_off (rSub hq)).2.2.2
   have hfix : ∀ q, PoolFixed c.T c.wp c.cell q → ¬ c.HandW it q := fun q hq => hp.fixed_offH hP hsh hin hq
   have ready := R2.ready hp (fun hT => (h.words hT).keep fun q hq => q6 q fun hx =>
     (hp.res_off (rSub hx)).2.2.2 (.inl (.inl ⟨hT, .inl hq⟩))) hfix

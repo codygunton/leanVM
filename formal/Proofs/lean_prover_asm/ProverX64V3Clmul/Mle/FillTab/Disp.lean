@@ -24,13 +24,16 @@ open NativeRustcX64
 
 public section
 
+variable [Kraken.Labels]
+
 /-- `CallSince` for a longer list of blocks that the function may give back. -/
 theorem CallSince.mono_rs {T : Nat} {pool wp : BitVec 64} {rs rs' : List (BitVec 64 × Nat)} {σ σ1 : RtState} {l l1 : Nat → BitVec 64 × Nat}
     {d d1 : DataMem} (h : CallSince T pool wp rs σ l d σ1 l1 d1) (hs : ∀ r ∈ rs, r ∈ rs') : CallSince T pool wp rs' σ l d σ1 l1 d1 :=
   have hl : ∀ q, Loose σ T l rs d q → Loose σ T l rs' d q := fun _ hq ↦ hq.imp_right fun ⟨r, hr, hin⟩ ↦ ⟨r, hs r hr, hin⟩
   ⟨fun q hn hm ↦ h.kept q (fun hq ↦ hn (hl q hq)) hm, fun q hq ↦ hl q (h.own q hq), fun w hw q hq ↦ hl q (h.lines w hw q hq),
-    h.threads, h.workers, h.started⟩
+    h.threads, h.workers, h.started, h.ids⟩
 
+omit [Kraken.Labels] in
 /-- With no block given back, what is loose is what the runtime may change. -/
 theorem Loose.rtMem {T : Nat} {σ : RtState} {l : Nat → BitVec 64 × Nat} {d : DataMem} {q : BitVec 64} (h : Loose σ T l [] d q) :
     RtMem σ T l d q :=
@@ -39,9 +42,10 @@ theorem Loose.rtMem {T : Nat} {σ : RtState} {l : Nat → BitVec 64 × Nat} {d :
 /-- `CallSince.write` for a step that may unmap memory of the runtime's. -/
 theorem CallSince.write_off {T : Nat} {pool wp : BitVec 64} {rs : List (BitVec 64 × Nat)} {σ : RtState} {l : Nat → BitVec 64 × Nat}
     {d d1 : DataMem} (hk : KeptOff (Loose σ T l rs d) d d1) (hnw : NoWrap wp (workerBytes * T))
-    (ha : ∀ q, InRange (pool + BitVec.ofNat 64 poolWorkers) 8 q ∨ InRange wp (workerBytes * T) q → d1.get? q = d.get? q) :
+    (ha : ∀ q, InRange (pool + BitVec.ofNat 64 poolWorkers) 8 q ∨ InRange wp (workerBytes * T) q → d1.get? q = d.get? q)
+    (hid : ∀ q, IdMem T σ.tls q → d1.get? q = d.get? q) :
     CallSince T pool wp rs σ l d σ l d1 :=
-  .of_agree hk (fun _ h ↦ .inl (.inl h)) (fun w hw _ h ↦ .inl (.inr (.inr ⟨w, hw, h⟩))) ⟨rfl, rfl⟩ hnw ha
+  .of_agree hk (fun _ h ↦ .inl (.inl h)) (fun w hw _ h ↦ .inl (.inr (.inr ⟨w, hw, h⟩))) ⟨rfl, rfl⟩ hnw ha hid
 
 /-- `CallSince` to another runtime state and other lines at the same memory. -/
 theorem CallSince.at_end {T : Nat} {pool wp : BitVec 64} {rs : List (BitVec 64 × Nat)} {σ σ1 σ2 : RtState}
@@ -49,21 +53,23 @@ theorem CallSince.at_end {T : Nat} {pool wp : BitVec 64} {rs : List (BitVec 64 �
     (ho : ∀ q, σ2.own q → Loose σ T l rs d q)
     (hl : ∀ w < T, ∀ q, InRange (lineBlock (l2 w)).1 (lineBlock (l2 w)).2 q → Loose σ T l rs d q) (ht : SameThreads σ σ2) :
     CallSince T pool wp rs σ l d σ2 l2 d1 :=
-  ⟨h.kept, ho, hl, ht, h.workers, h.started⟩
+  ⟨h.kept, ho, hl, ht, h.workers, h.started, h.ids⟩
 
 /-- `CallSince` to a later memory with the same bytes in the workers' array, where what is kept from the start is known (`hk`): the step may
 unmap a block that the function was given since. -/
 theorem CallSince.step_to {T : Nat} {pool wp : BitVec 64} {rs : List (BitVec 64 × Nat)} {σ σ1 : RtState} {l l1 : Nat → BitVec 64 × Nat}
     {d d1 d2 : DataMem} (h : CallSince T pool wp rs σ l d σ1 l1 d1) (hk : KeptOff (Loose σ T l rs d) d d2)
     (hnw : NoWrap wp (workerBytes * T))
-    (ha : ∀ q, InRange (pool + BitVec.ofNat 64 poolWorkers) 8 q ∨ InRange wp (workerBytes * T) q → d2.get? q = d1.get? q) :
+    (ha : ∀ q, InRange (pool + BitVec.ofNat 64 poolWorkers) 8 q ∨ InRange wp (workerBytes * T) q → d2.get? q = d1.get? q)
+    (hid : ∀ q, IdMem T σ.tls q → d2.get? q = d1.get? q) :
     CallSince T pool wp rs σ l d σ1 l1 d2 := by
   -- With every byte among the blocks that may be given back, the step's own clause on what it keeps is empty.
   have all : ∀ q, Loose σ1 T l1 (rs ++ [(0#64, 2 ^ 64)]) d1 q := fun q ↦
     .inr ⟨_, List.mem_append_right _ (List.mem_singleton_self _), (q - 0#64).isLt⟩
   have s : CallSince T pool wp (rs ++ [(0#64, 2 ^ 64)]) σ l d σ1 l1 d2 := (h.mono_rs fun r hr ↦ List.mem_append_left _ hr).trans
-    (.of_agree (fun q hn _ ↦ absurd (all q) hn) (fun q _ ↦ all q) (fun _ _ q _ ↦ all q) ⟨rfl, rfl⟩ hnw ha)
-  exact ⟨hk, h.own, h.lines, h.threads, s.workers, s.started⟩
+    (.of_agree (fun q hn _ ↦ absurd (all q) hn) (fun q _ ↦ all q) (fun _ _ q _ ↦ all q) ⟨rfl, rfl⟩ hnw ha
+      fun q hq ↦ hid q (h.threads.1 ▸ hq))
+  exact ⟨hk, h.own, h.lines, h.threads, s.workers, s.started, s.ids⟩
 
 end
 
@@ -300,6 +306,13 @@ theorem Disp.shared_of_workers {X : Disp} {lines : Nat → BitVec 64 × Nat} {d 
 theorem DispAt.it_poolW {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : DataMem} (h : DispAt X σ lines d) :
     ¬ X.PoolW d X.it := fun hq ↦ hq.2.elim (h.pool hq.1).itApart (h.itLate hq.1)
 
+/-- The workers' `WORKER_ID` words, in the blocks the runtime's state names, are shared. -/
+theorem DispAt.shared_of_id {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} (h : DispAt X σ lines d)
+    {q : BitVec 64} (hq : IdMem X.T σ.tls q) : X.Shared lines d' q := by
+  obtain ⟨i, -, hi, hq⟩ := hq
+  rw [(h.tls i hi).2.2.2.2.1] at hq
+  exact Disp.shared_of_thread hi (.inl hq)
+
 /-- `CallSince` across a run (a `Frame`) that keeps the shared bytes. -/
 theorem DispAt.since_frame {X : Disp} {rt : Runtime} {rs : List (BitVec 64 × Nat)} {σ σ' : RtState} {lines : Nat → BitVec 64 × Nat}
     {W G : BitVec 64 → Prop} {m m' : MachineData} (h : DispAt X σ lines m.dmem) (hT : 2 ≤ X.T) (hf : KeccakGkr.Frame rt σ σ' W G m m')
@@ -308,13 +321,13 @@ theorem DispAt.since_frame {X : Disp} {rt : Runtime} {rs : List (BitVec 64 × Na
   .of_agree (fun q hn hm ↦ hf.1 q (fun h ↦ hn (h.elim (fun h ↦ .inl (.inl h)) (hG q))) hm)
     (fun q hq ↦ (hf.2.2.2.2.1 q hq).elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim (fun h ↦ .inl (.inr (.inl h))) (hG q))
     (fun w hw _ h ↦ .inl (.inr (.inr ⟨w, hw, h⟩))) hf.2.2.2.2.2.2 (PoolAt.array (h.pool hT).pool).2
-    fun q hq ↦ hag q (Disp.shared_of_workers hT hq)
+    (fun q hq ↦ hag q (Disp.shared_of_workers hT hq)) fun q hq ↦ hag q (h.shared_of_id hq)
 
 /-- `CallSince` across writes that keep the shared bytes. -/
 theorem DispAt.since_write {X : Disp} {rs : List (BitVec 64 × Nat)} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d d' : DataMem}
     (h : DispAt X σ lines d) (hT : 2 ≤ X.T) (hk : Kept d d') (hag : ∀ q, X.Shared lines d q → d'.get? q = d.get? q) :
     CallSince X.T X.p X.wp rs σ lines d σ lines d' :=
-  .write hk (PoolAt.array (h.pool hT).pool).2 fun q hq ↦ hag q (Disp.shared_of_workers hT hq)
+  .write hk (PoolAt.array (h.pool hT).pool).2 (fun q hq ↦ hag q (Disp.shared_of_workers hT hq)) fun q hq ↦ hag q (h.shared_of_id hq)
 
 /-- The threads' words are shared: a worker's thread writes them at any time. -/
 theorem Disp.shared_of_thread {X : Disp} {lines : Nat → BitVec 64 × Nat} {d : DataMem} {i : Nat} (hi : i < X.T)

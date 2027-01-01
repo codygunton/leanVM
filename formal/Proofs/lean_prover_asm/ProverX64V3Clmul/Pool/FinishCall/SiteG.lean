@@ -103,12 +103,12 @@ end
 
 public section
 
-theorem callSince_mono {T : Nat} {p wp : BitVec 64} {σ σ' : RtState} {l l' : Nat → BitVec 64 × Nat} {d d' : DataMem}
+theorem callSince_mono [Kraken.Labels] {T : Nat} {p wp : BitVec 64} {σ σ' : RtState} {l l' : Nat → BitVec 64 × Nat} {d d' : DataMem}
     {rs : List (BitVec 64 × Nat)} (h : CallSince T p wp [] σ l d σ' l' d') : CallSince T p wp rs σ l d σ' l' d' := by
   have hl : ∀ {q}, Loose σ T l [] d q → Loose σ T l rs d q := fun h ↦
     h.elim .inl fun ⟨r, hr, _⟩ ↦ absurd hr List.not_mem_nil
   exact ⟨h.kept.mono fun _ ↦ hl, fun q hq ↦ hl (h.own q hq), fun w hw q hq ↦ hl (h.lines w hw q hq), h.threads, h.workers,
-    h.started⟩
+    h.started, h.ids⟩
 
 /-- A scratch survives where its cell's bytes are the same and its lines stay mapped. -/
 theorem scratchAt_keep {d d' : DataMem} {cell : BitVec 64} {line : BitVec 64 × Nat} (h : ScratchAt d cell line)
@@ -152,7 +152,7 @@ theorem live_mapped (h : LiveApart σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ.l
   have := (h.2.2 b hb).1 _ hq
   rwa [addr_of_sub'] at this
 
-theorem RtReach.rtMem (h : RtReach T p wp σ l d σ' l' d') {q : BitVec 64} (hq : RtMem σ' T l' d' q) :
+theorem RtReach.rtMem [Kraken.Labels] (h : RtReach T p wp σ l d σ' l' d') {q : BitVec 64} (hq : RtMem σ' T l' d' q) :
     RtMem σ T l d q := by
   rcases hq with ho | hu | ⟨i, hi, hl⟩
   · exact h.own q ho

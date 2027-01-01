@@ -160,7 +160,7 @@ theorem passShared_of (hp : Pre c) (hm : c.Mem) : c.PassShared c.inTask := by
   have hPR : PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem := hp.pre.2.2.2.1
   exact {
     ro := fun hT q hq => by
-      obtain ⟨p1, p2⟩ := (hPR.2.2.2 hT).2.2 q hq
+      obtain ⟨p1, p2⟩ := (hPR.2.2.2.1 hT).2.2 q hq
       exact ⟨p1, p2⟩
     table := ⟨hm.table.1, fun i hi => by
       have h := hm.table.2 i hi
@@ -174,16 +174,21 @@ theorem passShared_of (hp : Pre c) (hm : c.Mem) : c.PassShared c.inTask := by
     pool := fun q hq => (R q hq).1.pool
     window := fun q hq => (R q hq).1.window }
 
-/-- `IN_TASK`'s byte is none of the bytes that a dispatch reads, and the scratches are off the stack. -/
-theorem offShared_of (hD : DispatchOff c.S c.σ c.T c.pool c.wp c.sc c.m0) (hm : c.Mem) : c.OffShared c.inTask := by
+/-- `IN_TASK`'s byte is none of the bytes that a dispatch reads and no worker's `WORKER_ID` (which the pool's threads write,
+`PoolReady`), and the scratches are off the stack. -/
+theorem offShared_of (hp : Pre c) (hD : DispatchOff c.S c.σ c.T c.pool c.wp c.sc c.m0) (hm : c.Mem) : c.OffShared c.inTask := by
   have cell : ∀ i < c.T, ∀ q, InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q →
       InRegions (c.sc.regions c.T) q := fun i hi q hq =>
     ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
-  refine ⟨fun q hq he => ?_, fun i hi q hq => hD.scr q (cell i hi q hq)⟩
-  subst he
-  rcases hq with hq | ⟨i, hi, hq⟩
-  · exact hm.inTask.pool (.inl hq)
-  · exact hm.inTask.scr (cell i hi _ hq)
+  refine ⟨fun q hq he => ?_, fun i hi q hq => hD.scr q (cell i hi q hq), fun q hq he => ?_⟩
+  · subst he
+    rcases hq with hq | ⟨i, hi, hq⟩
+    · exact hm.inTask.pool (.inl hq)
+    · exact hm.inTask.scr (cell i hi _ hq)
+  · obtain ⟨i, h0, hi, hq⟩ := hq
+    have hPR : PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem := hp.pre.2.2.2.1
+    subst he
+    exact (hPR.2.2.2.1 (by omega)).1 (.inr ⟨i, h0, hi, hq⟩)
 
 /-- `IN_TASK`'s `tls_index` is in place, and none of the bytes that may differ after the transpose. -/
 theorem inTaskTls_of (hp : Pre c) (hm : c.Mem) : c.InTaskTls c.inTask := by
@@ -203,7 +208,7 @@ theorem Call.Entry.of_clauses (hp : Pre c) (hD : DispatchOff c.S c.σ c.T c.pool
   pre := hp
   itOk := itOk_of_mem hp hm
   arg q hq := ⟨(hm.arg q hq).own, (hm.arg q hq).stack⟩
-  offShared := offShared_of hD hm
+  offShared := offShared_of hp hD hm
   pub := ⟨hD.scr, hm.itRo, vtOff_of hm runVt_mem⟩
   tp := ⟨vtOff_of hm tlmVt_mem, fun q hw hq => (hm.ro _ (vtable_ro tlmVt_mem) q hq).1.window hw⟩
   inl := inlShared_of_mem hm

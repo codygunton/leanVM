@@ -115,7 +115,7 @@ theorem plan_end (hM : PlanMem s.dmem e ls hp) {m : MachineData} (hwp : BitVec.o
     (∃ σ' l', JobEnd rt T wp sc Sd l σ (e.Slots 0 e.tasks) (fun _ d σ' l' ↦ PlanEnd s.dmem e ls hp T σ l d σ' l') m d σ' l') ∧
       Woken T wp σ.thr m.dmem d := by
   subst hwp
-  obtain ⟨⟨cs, gs, l', ht, hQ, hdis, hU, hst, hnew, hhole, hkept, -, hso⟩, hw⟩ := h
+  obtain ⟨⟨cs, gs, l', ht, hQ, hdis, hU, hst, hnew, hhole, hkept, -, hso⟩, hw, -⟩ := h
   obtain ⟨hl1, hl2⟩ := hU id
   have hcof : ∀ c ∈ cs, ClaimOf T e.tasks c := fun c hc ↦ tiles_of ht c hc
   refine ⟨⟨γ.rt, l', hst, hhole, hkept, fun q hq hn ↦ ?_, ?_⟩, hw⟩
