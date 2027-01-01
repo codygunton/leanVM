@@ -74,7 +74,7 @@ abbrev tr [Host] : MachineState → (MachineState → Prop) → Prop := RunStepI
 
 /-- **An instruction within `Rd` and `Wr` is a step of the block.** -/
 theorem lift [Host] (s : MachineState) (P : MachineState → Prop) (h : step1Acc (B.Rd sh) (B.Wr sh) Host.exe s P) :
-    B.tr sh s P := .inl (step1Acc_iff.mp h)
+    Eventually (B.tr sh) P s := .single (.inl (step1Acc_iff.mp h))
 
 /-- What the block's stops hold. -/
 abbrev Stops [Host] : Prop := FillStop B.a.trace B.a.prog B.Stp

@@ -85,7 +85,7 @@ abbrev Rd [Host] (p : BitVec 64) : Prop := x.toT.Rd p
 abbrev tr [Host] : MachineState → (MachineState → Prop) → Prop := x.toT.tr
 
 /-- An instruction that accesses only what a step of the claim may is a step of the claim. -/
-theorem lift [Host] (s : MachineState) (P : MachineState → Prop) (h : step1Acc x.Rd x.Wr Host.exe s P) : x.tr s P :=
+theorem lift [Host] (s : MachineState) (P : MachineState → Prop) (h : step1Acc x.Rd x.Wr Host.exe s P) : Eventually x.tr P s :=
   x.toT.lift s P h
 
 end Ctx
