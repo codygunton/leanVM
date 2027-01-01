@@ -29,6 +29,9 @@ def RdiIs (S' : SState) (m : MachineData) (v : Nat) : Prop :=
 /-- `fill_eq_table`'s allocations: `malloc` of `low` and of `high`. -/
 def fillCalls [Host] (k : Nat) : List (Label × Int64) := [("malloc", Host.addrOf (k + 36)), ("malloc", Host.addrOf (k + 62))]
 
+/-- `eq_table`'s own allocation: `malloc` of the table. -/
+def eqTabCalls [Host] (k : Nat) : List (Label × Int64) := [("malloc", Host.addrOf (k + 21))]
+
 /-- `packed_eq`'s allocations: `malloc` of the table and `posix_memalign` of the weights. -/
 def packedCalls [Host] (k : Nat) : List (Label × Int64) := [("malloc", Host.addrOf (k + 14)), ("posix_memalign", Host.addrOf (k + 34))]
 
