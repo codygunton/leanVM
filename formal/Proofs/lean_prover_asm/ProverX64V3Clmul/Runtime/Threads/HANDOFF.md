@@ -411,13 +411,7 @@ blocks and `ok` (its contract does not say).
 
 **Left, in order** (internal premises, none in an end statement):
 1. `hC` for thread 0 (`site_dispatch`):
-   - the futex wake (`syscall`, not a `StepAt`): `FootAt` from `FutexCalls`: reads `libRd rt futexRd` (the call's
-     stack and the 8 bytes above its return address), writes `libWr` with the `errno` word at `tb + off`, the library's
-     state kept (`FutexWakeIn`'s post `g' = g`). Steps at `syscall`: `exec` is impossible (`direct`), `sleep` needs
-     `wait` (none with RDX `129`), `spurious`/`resume` need another mode; `execD` and `wake` go by `Moves`' library
-     branch (`LibEntries` over `Call.wr ∨ own`): build `Call.call … Q` from the `LibCallAt` premises that `Moves`' own
-     call gives (as `stepAt_lib`'s `hlc`), with `Q` the frame (`RetOf`'s `SameOutside`). A premise: no `Spawn` at
-     `syscall`.
+   - the futex wake: DONE (`foot_wake`, `Pool/Site0.lean`; premise: no `Spawn` at `syscall`).
    - thread 0's position through `[a, b)`: before the opening's store to the entry word (the store to `exited`
      pending; its buffer only the counter's and `exited`'s zero entries); then `QuietOpen`'s `J` on its view (its own
      steps keep it: the post of `step1In`, with the rely `Eq` as at the workers' loads; the others' moves keep it by

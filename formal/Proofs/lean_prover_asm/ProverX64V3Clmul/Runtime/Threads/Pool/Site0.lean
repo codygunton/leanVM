@@ -20,11 +20,14 @@ on the site's own state, whatever the other threads write.
   generation and the parker words of started workers, and writes only `priv`, the return slot of `drain`'s call, the
   generation and those parker words;
 - `foot_wait`: thread 0 in a state of `QuietWait`'s `I` on its view, not at its `out`: it reads only its slots and the
-  pool's counts, and writes only the entry word.
+  pool's counts, and writes only the entry word;
+- `foot_wake` (`wake_moves`, `wake_keeps`): a thread at the futex wake (a `syscall` with `FutexWakeArgs`, no `StepAt`)
+  reads only the call's stack and the 8 bytes above its return address and writes only `libWr` with its `errno`
+  word (`FutexCalls`), its buffer empty; the library's state stays.
 
-What stays for `hC` at a site (HANDOFF): the futex wake (a `syscall`, no `StepAt`: `FutexCalls` gives its reads and
-writes); thread 0's position through the window (`J` on its view kept by the others' moves: `QuietOpen.others`
-under `OthersOpen`, `QuietWait.others` under `OthersWait`, discharged from the others' footprints); its buffer (the
+What stays for `hC` at a site (HANDOFF): thread 0's position through the window (`J` on its view kept by the others'
+moves: `QuietOpen.others` under `OthersOpen`, `QuietWait.others` under `OthersWait`, discharged from the others'
+footprints); its buffer (the
 opening's stores to `exited` and the entry word until the bump drains them; after `drain`, `drain`'s writes until the
 close drains them).
 -/
@@ -120,6 +123,117 @@ theorem foot_open {rt : Runtime} {S T : Nat} {wp : BitVec 64} {σ : RtState} {sl
       · exact ⟨.inr (.inr (.inr ⟨i, h0, hi, hw, hq⟩)), .inr (.inr (.inr (.inr (.inr (.inr ⟨i, h0, hi, hw, hq⟩)))))⟩
     exact (foot_in hsys hsp ht hr hl hs hb hBW fun q hq ↦ hWW q (hin q hq).1).mono (fun _ h ↦ h) fun q hq ↦ (hin q hq).2
   · exact absurd (hpc ▸ hsys) hl
+
+include hsys in
+/-- **A futex wake's move** (`FutexCalls`, a `syscall` with `FutexWakeArgs`): the library's state stays, and memory
+changes only in the call's writes and the library's bytes. -/
+theorem wake_moves {rt : Runtime} {off : BitVec 64} (hF : FutexCalls rt Call off) {tb : BitVec 64} {g₀ g : G}
+    {st : MachineState} {d : DataMem} {l : MachineState} {es : List Ent}
+    (hpc : st.pc = Kraken.label! "syscall") (hargs : FutexWakeArgs (view st d).data)
+    (hmv : Moves (arch lib Call Spawn) tb g₀ (st, d) g (l, es)) :
+    g = g₀ ∧ SameOutside d (es.foldl Ent.apply d)
+      (fun q ↦ Call.wr tb g₀ (view st d) q ∨ Call.own g₀ q ∨ Call.own g q) := by
+  obtain ⟨h1, h2⟩ := hmv
+  have hpc' : (view st d).pc = Kraken.label! "syscall" := hpc
+  obtain ⟨-, -, hiff, -⟩ := (hF tb g₀ (view st d) hpc').1 hargs
+  rcases h1 with ⟨hl, hk⟩ | ⟨hnl, -⟩
+  · have hW := (hiff _).1 hk
+    have h0 : Call.call tb g₀ (view st d) fun g' _ ↦ g' = g₀ :=
+      (hiff _).2 ⟨hW.1, hW.2.1, hW.2.2.1, hW.2.2.2.1, hW.2.2.2.2.1, hW.2.2.2.2.2.1, hW.2.2.2.2.2.2.1,
+        fun _ _ hr ↦ hr.2.2.2.2.2.2.1⟩
+    refine h2 (fun g' x ↦ g' = g₀ ∧ SameOutside d (x.2.foldl Ent.apply d)
+      (fun q ↦ Call.wr tb g₀ (view st d) q ∨ Call.own g₀ q ∨ Call.own g' q)) (.inl ⟨hl, ?_⟩)
+    refine Call.mono _ _ _ _ _ (fun g' st' h es hes ↦ ⟨h.1, ?_⟩) (Call.frame _ _ _ _ h0)
+    rw [hes.1]
+    exact h.2
+  · exact absurd hpc (fun h ↦ hnl (h ▸ hsys))
+
+include hsys in
+/-- **A futex wake keeps what its call does not write**: a step of thread `i` at `syscall` with `FutexWakeArgs`, its
+buffer empty and no `Spawn` there, leaves its buffer empty and keeps on its view every byte off `Wr` (which holds the
+call's writes) and off the library's bytes after it. -/
+theorem wake_keeps {rt : Runtime} {off : BitVec 64} (hF : FutexCalls rt Call off) {S S' : Sys MachineState DataMem Ent G}
+    {i : Nat} {t : Thr MachineState} {Wr : BitVec 64 → Prop} (h : Step (arch lib Call Spawn) i S S')
+    (ht : S.thr i = some t) (hr : t.mode = .run) (hpc : t.st.pc = Kraken.label! "syscall")
+    (hargs : FutexWakeArgs (view t.st S.mem).data) (hb : S.buf i = [])
+    (hsp0 : ∀ g l o, ¬ Spawn t.tb S.lib (view t.st S.mem) g l o)
+    (hW : ∀ q, Call.wr t.tb S.lib (view t.st S.mem) q → Wr q) :
+    S'.buf i = [] ∧ Lift.Keeps (fun q ↦ ¬ Wr q ∧ ¬ Call.own S'.lib q) (S.view (arch lib Call Spawn) i)
+      (S'.view (arch lib Call Spawn) i) := by
+  have hv : S.view (arch lib Call Spawn) i = S.mem := by simp [Sys.view, hb, Arch.view]
+  cases h with
+  | exec ht' _ _ _ _ hnd _ _ =>
+    rw [ht] at ht'; cases ht'
+    exact absurd (.inr hpc) hnd
+  | execD ht' _ _ _ _ _ hm hvw =>
+    rw [ht] at ht'; cases ht'
+    obtain ⟨hg, hso⟩ := wake_moves hsys hF hpc hargs hm
+    refine ⟨by simp [Sys.set], fun q hq ↦ ?_⟩
+    simp only [Sys.view, Sys.set, ↓reduceIte, List.flatten_nil, hb]
+    rw [← hvw]
+    refine hso q fun hq' ↦ ?_
+    rcases hq' with h | h | h
+    · exact hq.1 (hW q h)
+    · subst hg; exact hq.2 h
+    · exact hq.2 h
+  | sleep ht' _ _ hw _ =>
+    rw [ht] at ht'; cases ht'
+    have h129 := hargs.2.1
+    simp only [arch] at hw
+    split at hw
+    · rename_i hc
+      obtain ⟨-, -, h128 | h137, -⟩ := hc
+      · have : (reg t.st.data .rdx).toNat = 128 := by rw [h128]; rfl
+        exact absurd (this.symm.trans h129) (by decide)
+      · have : (reg t.st.data .rdx).toNat = 137 := by rw [h137]; rfl
+        exact absurd (this.symm.trans h129) (by decide)
+    · exact absurd hw (by simp)
+  | wake _ ht' _ _ _ hm hvw _ _ =>
+    rw [ht] at ht'; cases ht'
+    obtain ⟨hg, hso⟩ := wake_moves hsys hF hpc hargs hm
+    refine ⟨hb, fun q hq ↦ ?_⟩
+    simp only [Sys.view, hb, List.flatten_nil, Arch.view, List.foldl_nil]
+    rw [← hvw]
+    refine hso q fun hq' ↦ ?_
+    rcases hq' with h | h | h
+    · exact hq.1 (hW q h)
+    · subst hg; exact hq.2 h
+    · exact hq.2 h
+  | spurious ht' hm =>
+    rw [ht] at ht'; cases ht'
+    rw [hr] at hm; cases hm
+  | resume ht' hm =>
+    rw [ht] at ht'; cases ht'
+    rw [hr] at hm; cases hm
+  | spawn _ ht' _ _ _ hs =>
+    rw [ht] at ht'; cases ht'
+    exact absurd hs.1 (hsp0 _ _ _)
+
+include hsys in
+/-- **Thread `i` at a futex wake is within its footprint** (`FutexCalls`): it reads only the call's stack and the 8
+bytes above its return address (`libRd rt futexRd`), writes only `Wo` (which holds `libWr` with its `errno` word),
+and its buffer is empty; no `Spawn` at `syscall`. -/
+theorem foot_wake {rt : Runtime} {off : BitVec 64} (hF : FutexCalls rt Call off) {i m : Nat} {t : Thr MachineState}
+    {Wo : BitVec 64 → Prop} (ht : (r.s m).thr i = some t) (hr : t.mode = .run)
+    (hpc : t.st.pc = Kraken.label! "syscall")
+    (hargs : FutexWakeArgs (view t.st ((r.s m).view (arch lib Call Spawn) i)).data) (hb : (r.s m).buf i = [])
+    (hsp0 : ∀ g l o, ¬ Spawn t.tb (r.s m).lib (view t.st (r.s m).mem) g l o)
+    (hWo : ∀ q, libWr rt (fun _ ↦ InRange (t.tb + off) 4) (view t.st ((r.s m).view (arch lib Call Spawn) i)).data q →
+      Wo q) :
+    FootAt r i m Wo (libRd rt futexRd (view t.st ((r.s m).view (arch lib Call Spawn) i)).data) := by
+  have hv : (r.s m).view (arch lib Call Spawn) i = (r.s m).mem := by simp [Sys.view, hb, Arch.view]
+  have hpc' : (view t.st ((r.s m).view (arch lib Call Spawn) i)).pc = Kraken.label! "syscall" := hpc
+  obtain ⟨hrd, hwr, -⟩ := (hF t.tb (r.s m).lib _ hpc').1 hargs
+  refine ⟨fun hIS ↦ ?_, fun _ t' ht' q hq ↦ ?_, fun e he ↦ by rw [hb] at he; cases he⟩
+  · rw [hv] at hargs hwr hWo
+    obtain ⟨hb', hk⟩ := wake_keeps hsys hF hIS.2 ht hr hpc hargs hb hsp0 (Wr := Wo) fun q hq ↦ hWo q (by
+      rw [hwr] at hq; exact hq)
+    refine ⟨fun q hq ↦ hk q hq, fun e he ↦ ?_⟩
+    rw [hb'] at he; cases he
+  · obtain rfl := Option.some.inj (ht.symm.trans ht')
+    rcases hq with ⟨-, hq⟩ | ⟨hnl, -⟩
+    · rw [hrd] at hq; exact hq
+    · exact absurd (hpc ▸ hsys) hnl
 
 include hsys hsp in
 /-- **Thread 0 in its wait after `drain` is within its footprint**: in a state of `QuietWait`'s `I` on its view, not
