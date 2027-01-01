@@ -97,6 +97,29 @@ theorem eventually_stepP_start {tp : BitVec 64} {K W Rd Wr W' : BitVec 64 → Pr
       (fun d₁ d₂ e₁ e₂ hR h₁ h₂ hag ↦ hy.wr Wr hW d₁ d₂ e₁ e₂ hR h₁ h₂ fun q hq ↦ (hag q (.inr hq)).symm)
       hwl hF hl hacc, hpc ▸ hok j hjl hjc⟩ ih
 
+/-- **A walk of kept bytes whose steps stand at places `Ok₀` is a run of the start's steps from places `Ok`**
+(`FAcc`, `HAcc`, `OAcc`, `CAcc` runs; `eventually_stepP_start` for `step1AccPc`): its steps read only `Rd` and write
+only `Wr`, which `R` keeps (`K`), `Wr` written by the thread alone (`W`), none of `F`. A step needs a directive at its
+place, so none is at a place of the library. -/
+theorem eventually_stepP_ok {tp : BitVec 64} {K W Rd Wr W' : BitVec 64 → Prop} {wl : List (BitVec 64)}
+    {Ok₀ Ok : Int64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hy : StartHyp Call Lg R tp K W) (hK : ∀ q, Rd q ∨ Wr q → K q) (hW : ∀ q, Wr q → W q)
+    (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) (hok : ∀ pc, Ok₀ pc → Ok pc)
+    {Q : MachineState → Prop} {s : MachineState}
+    (h : Eventually (fun s P ↦ Sym.step1Acc Rd Wr Host.exe s P ∧ Ok₀ s.pc) Q s) :
+    Eventually (StepP lib Call Spawn tb F W' Rd R Lg Ok) Q s := by
+  induction h with
+  | done s hq => exact .done s hq
+  | step s mid hs _ ih =>
+    by_cases hl : lib s.pc
+    · have h1 := hs.1
+      unfold Sym.step1Acc Executable.step at h1
+      rw [hlib _ hl] at h1
+      exact ih s h1
+    · exact .step s mid ⟨Lift.stepA_of_acc (fun d₁ d₂ hR q hq ↦ (hy.keep d₁ d₂ hR q (hK q hq)).symm)
+        (fun d₁ d₂ e₁ e₂ hR h₁ h₂ hag ↦ hy.wr Wr hW d₁ d₂ e₁ e₂ hR h₁ h₂ fun q hq ↦ (hag q (.inr hq)).symm)
+        hwl hF hl hs.1, hok _ hs.2⟩ ih
+
 /-- A larger `W`, `Rd` and `Ok`, a smaller `F`. -/
 theorem StepP.mono {F₁ W W' Rd Rd' : BitVec 64 → Prop} {Ok Ok' : Int64 → Prop} {s : MachineState}
     {P : MachineState → Prop} (hF : ∀ q, F₁ q → F q) (hW : ∀ q, W q → W' q) (hRd : ∀ q, Rd q → Rd' q)
@@ -205,6 +228,29 @@ theorem call_upto (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep 
       (m' - m - 1) (by omega) fun j h1 h2 ↦ hno' j h1 (by omega)
     rw [show m + (m' - m - 1) + 1 = m' by omega] at hc
     exact hK _ _ hc q hqK
+
+include hsys hsp hg in
+/-- **A walk on a frame of the thread's stack, up to `M`** (`spos_upto` of `eventually_stepP_ok`): a walk whose steps
+read and write only the `len` bytes at `b`, in the thread's stack (none of `F`), each at a place of `Ok₀` (`FAcc`,
+`HAcc`, `OAcc`'s frame), from a position of the start reading within `StartRd`: the start runs at `M` from a place of
+`Ok`, or it reached the walk's end at a fresh moment up to `M`. -/
+theorem frame_upto {L : PoolLayout} {box tp dp p wp np : BitVec 64} {nl num : Nat}
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    {M : Nat} (hkeep : Lift.KeepOn r i F R n n M) {b : BitVec 64} {len : Nat}
+    (hst : ∀ q, InRange b len q → StkOf L i q) (hF : ∀ q, F q → ¬ InRange b len q) {Ok₀ Ok : Int64 → Prop}
+    (hok : ∀ pc, Ok₀ pc → Ok pc) {Q : MachineState → Prop} {s : MachineState} {m : Nat}
+    (h : Eventually (fun s P ↦ Sym.step1Acc (InRange b len) (InRange b len) Host.exe s P ∧ Ok₀ s.pc) Q s)
+    (hp : SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M) :
+    RunsOk r i n F (StartRd L i box tp dp p wp np nl num) Ok M ∨
+      ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ Q s' ∧ SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s' m' :=
+  spos_upto hsys hsp r i n hg hy.trans hkeep
+    (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h) (fun q h ↦ stk_rd (hst q h))
+        (fun _ h ↦ h))
+      (eventually_stepP_ok (W' := fun _ ↦ False) (wl := (List.range (2 ^ 64)).map (BitVec.ofNat 64)) hlib hy
+        (fun q hq ↦ .inl (hst q (hq.elim id id))) (fun q hq ↦ .inl (hst q hq))
+        (fun q _ ↦ List.mem_map.2 ⟨q.toNat, List.mem_range.2 q.isLt, by simp⟩) hF hok h))
+    hp hmM Lift.noReadOn_none
 
 /-- **The handle's count along the start** (`CountOn`): from `a` to `a + e`, the count on thread `i`'s view is its own
 `v` references plus the others' `o`, as long as thread `i`'s steps keep the count's 8 bytes (`F₂`, none of them the
