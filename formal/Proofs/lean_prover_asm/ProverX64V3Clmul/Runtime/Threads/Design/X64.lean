@@ -20,21 +20,23 @@ Not trusted, not used (`Run.lean`). The machine of a thread (`arch`):
   and `clone` reach memory by locked instructions or full barriers in the kernel) are taken only on an empty buffer
   and write memory at once.
 - **Streaming stores** (`vmovntdq`): their entries are marked `nt`. An entry may land before an older one when either
-  is a streaming store (`pass`), so a later plain store can become visible before an older streaming one: weakly
-  ordered, SDM vol. 3A, 9.2.2. `sfence` appends a marker entry (`fence`) that nothing passes and that passes
-  nothing; it does not hold the thread back, so later loads run early. `mfence` and locked instructions drain the
-  whole buffer, streaming stores included: Intel SDM vol. 3A, 8.2.2; AMD64 APM vol. 2, 7.1.3 ("Locked
-  Instructions"). By APM vol. 2, 7.1.2 write-combining writes may pass other writes, so a job's `sfence` after its
-  streaming stores stays the job's obligation; on `drain`'s exit path (directive 104) no lock follows the last job.
+  is a streaming store and the two name no common byte (`pass`), so a later plain store can become visible before
+  an older streaming one: weakly ordered, SDM vol. 3A, 9.2.2. A core's own stores to one byte keep program order
+  (Ex86, POPL 2022, for Intel; APM vol. 2, 7.1.1, 7.1.2 and 7.5.2, for AMD). `sfence` appends a marker entry (`fence`)
+  that nothing passes and that passes nothing; it does not hold the thread back, so later loads run early. `mfence`
+  and locked instructions drain the whole buffer, streaming stores included: Intel SDM vol. 3A, 8.2.2; AMD64 APM
+  vol. 2, 7.1.3 ("Locked Instructions"). By APM vol. 2, 7.1.2 write-combining writes may pass other writes, so a
+  job's `sfence` after its streaming stores stays the job's obligation; on `drain`'s exit path (directive 104) no
+  lock follows the last job.
 - **A library call** (`lib`) is one step of its contract at the thread's OWN thread pointer (`Call tb`), from its
   view and the library's state: it may start with the thread's own writes still buffered. Its writes are one group,
   one entry per byte, by ANY list of bytes that turns the view into the call's end and touches only its footprint
   `wr`, the library's bytes and the bytes it changed, each marked streaming or not (`LibEntries`: glibc's large
-  `memcpy`, `memmove` and `memset` store by streaming stores, which may pass the caller's older stores); a call that
-  drains is the case where they reach memory at once, which flushes can give. A call that leaves no streaming store
-  unfenced at its return (`LibCalls.fenced`; `MemCalls` and `OthersFenced` say which) marks its streaming entries
-  `fence` too: they may still pass the caller's older entries, but no later entry passes them, as glibc's `sfence`
-  after its last `vmovntdq` orders them (SDM vol. 3A, 11.10).
+  `memcpy`, `memmove` and `memset` store by streaming stores, which may pass the caller's older stores to other
+  bytes); a call that drains is the case where they reach memory at once, which flushes can give. A call that leaves
+  no streaming store unfenced at its return (`LibCalls.fenced`; `MemCalls` and `OthersFenced` say which) marks its
+  streaming entries `fence` too: they may still pass the caller's older entries on other bytes, but no later entry
+  passes them, as glibc's `sfence` after its last `vmovntdq` orders them (SDM vol. 3A, 11.10).
 - **The C library's private state** (`Sys.lib`: its live blocks, its pthread keys, whether it is in order) is a
   component of the process's state of its own, not bytes: the library's calls read and change it one after another,
   in the run's order (glibc's locks and atomics, trusted: the calls are linearizable). The bytes the library owns in
@@ -88,11 +90,16 @@ structure Ent where
   fence : Bool
 
 /-- **`e` may reach memory before the older entry `a`** of an older step: one of them is a streaming store, `a` is
-no `fence` entry, and `e` is no fence marker (a `fence` entry with bytes is streaming and passes as one). Their bytes
-may overlap: no manual sentence found orders a streaming and a plain store to one byte, so the model lets them land
-in either order (more behaviour than the machine may have). -/
+no `fence` entry, `e` is no fence marker (a `fence` entry with bytes is streaming and passes as one), and the two
+name no common byte: a core's own stores to one byte reach memory in program order, streaming or not, since a later
+read of the byte by the same core must return the last store in program order. Intel: Ex86 (Raad, Maranget and
+Vafeiadis, POPL 2022, Fig. 2, p. 22:10: plain and streaming store pairs are ordered iff on the same location; not in
+Intel's SDM). AMD: APM vol. 2 rev. 3.43, 7.1.2 (fourth bullet, p. 188), 7.1.1 (p. 187), and for a streaming store
+then any store 7.1.2 (p. 188) and 7.5.2 (pp. 203-204, Table 7-4 note h). "No common byte" extends "same location"
+to partial overlaps; the model excludes mixed-size accesses. -/
 def Ent.Pass (a e : Ent) : Prop :=
-  a.fence = false ∧ (e.fence = false ∨ e.nt = true) ∧ (a.nt = true ∨ e.nt = true)
+  a.fence = false ∧ (e.fence = false ∨ e.nt = true) ∧ (a.nt = true ∨ e.nt = true) ∧
+    ∀ x ∈ a.bytes, ∀ y ∈ e.bytes, x.1 ≠ y.1
 
 /-- `sfence`'s marker. -/
 def fenceEnt : Ent := ⟨[], false, true⟩
@@ -579,19 +586,25 @@ def DrainEnds (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int6
     Ends (arch lib Call Spawn) AbortStop AbortStop S0 (fun l ↦ l.pc = out)
       (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Keep lib Call Spawn L) (Opens L) (fun l ↦ l.pc ∈ A)
 
-/-- **Checked on `arch` itself**: a later plain store may land before an older streaming store (M1)... -/
-theorem plain_passes_nt (b b' : List (BitVec 64 × Option UInt8)) :
+/-- **Checked on `arch` itself**: a later plain store to other bytes may land before an older streaming store
+(M1)... -/
+theorem plain_passes_nt (b b' : List (BitVec 64 × Option UInt8)) (hd : ∀ x ∈ b, ∀ y ∈ b', x.1 ≠ y.1) :
     (arch lib Call Spawn).pass ⟨b, true, false⟩ ⟨b', false, false⟩ :=
-  ⟨rfl, .inl rfl, .inl rfl⟩
+  ⟨rfl, .inl rfl, .inl rfl, hd⟩
+
+/-- ... but not one to a byte of it. -/
+theorem same_byte_keeps (a e : Ent) {x y : BitVec 64 × Option UInt8} (hx : x ∈ a.bytes) (hy : y ∈ e.bytes)
+    (h : x.1 = y.1) : ¬ (arch lib Call Spawn).pass a e :=
+  fun hp ↦ hp.2.2.2 x hx y hy h
 
 /-- ... but no entry passes an `sfence`'s marker, and the marker passes nothing (M2). -/
 theorem fence_holds (e : Ent) : ¬ (arch lib Call Spawn).pass fenceEnt e ∧ ¬ (arch lib Call Spawn).pass e fenceEnt :=
   ⟨fun h ↦ absurd h.1 (by decide), fun h ↦ by rcases h.2.1 with h | h <;> exact absurd h (by decide)⟩
 
-/-- A fenced call's streaming store passes an older plain store ... -/
-theorem fenced_passes (b b' : List (BitVec 64 × Option UInt8)) :
+/-- A fenced call's streaming store passes an older plain store to other bytes ... -/
+theorem fenced_passes (b b' : List (BitVec 64 × Option UInt8)) (hd : ∀ x ∈ b, ∀ y ∈ b', x.1 ≠ y.1) :
     (arch lib Call Spawn).pass ⟨b, false, false⟩ ⟨b', true, true⟩ :=
-  ⟨rfl, .inr rfl, .inr rfl⟩
+  ⟨rfl, .inr rfl, .inr rfl, hd⟩
 
 /-- ... but no later entry passes it. -/
 theorem fenced_holds (b : List (BitVec 64 × Option UInt8)) (e : Ent) :
@@ -601,7 +614,7 @@ theorem fenced_holds (b : List (BitVec 64 × Option UInt8)) (e : Ent) :
 /-- Two plain stores of two steps keep their order. -/
 theorem plain_keeps (b b' : List (BitVec 64 × Option UInt8)) :
     ¬ (arch lib Call Spawn).pass ⟨b, false, false⟩ ⟨b', false, false⟩ :=
-  fun h ↦ by rcases h.2.2 with h | h <;> cases h
+  fun h ↦ by rcases h.2.2.1 with h | h <;> cases h
 
 omit [Host] in
 /-- `Opens` is no trivial choice: with `Pool::entry` closed, a state is not at an opening, so `Keep` must hold there. -/

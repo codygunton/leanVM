@@ -21,17 +21,18 @@ claim (`CutOrStop`), and at the stop or later a stop entry (`StopEntry`).
   meets them is not shown.
 - *Runtime:* the library's contracts and stacks (`ProveLibraryDf`, with `LibDf`: only `bcmp` and the two setups return with the direction flag
   clear), `getenv` of
-  `DBG_PROF` (`GetenvDbgProfSpec`), the three stack bounds `h1`–`h3`, the tables' label at a nonzero address (`hT0`), and the random keys for
-  memory with the 16 bytes of the path's constant at `.LCPI1124_0` (`RandomStateMasked`, open: a contract of the library that no proof
-  discharges), which has no end for a refused request for random bytes. `start`'s contract at every call (`StartSpecAlloc`) is not a premise:
-  from memory without those bytes the pinned code panics (`RandomStateFalse.not_randomStateSpec`).
+  `DBG_PROF` (`GetenvDbgProfSpec`), the three stack bounds `h1`–`h3`, the tables' label at a nonzero address (`hT0`), the contracts of the five
+  functions that `start` asks for random bytes, on the execution `r` (`HrkCallsOn`: what holds if a call returns; not that it returns, nor that
+  it succeeds), and the 16 bytes of the path's constant at `.LCPI1124_0` at the entry (`PathMaskAt`). No contract of `start` is a premise.
 - *Earlier ends and the caller:* the legal call of the shim (`LegalCall`), the memory of an earlier call off the executor's read-only objects
   (`hMx`), a valid input with rate 1 to 4, the statement's executor halts on it, with its replay's facts (`ReplayFacts`, `ReplayParts`), and
   `md.Ok x.adv` (nothing for `md = .any`; `eventsFit` for `md = .alloc`).
 
 **Ends that the frozen text has not.** In the case that `r` is at no state at 118 with `BuildStart`: Prove's return before `cpu::prove`'s call
 (`EarlyBack`; status 4 where the callees have no run), its return with status 18 (`LateBack`), and the stops that `RunStop` lists (`start`,
-`execute_once`, `segments::run`, `layout_of`, `TOPOLOGY`'s setup). That case does not exclude a state at 118 with `Entry` alone.
+`execute_once`, `segments::run`, `layout_of`, `TOPOLOGY`'s setup). That case does not exclude a state at 118 with `Entry` alone. And, again
+with no state of `r` at 118 with `BuildStart` (`BuildOrStartEnd`): `start` got no random bytes, as the system refused them (`StartRefusedAt`),
+or they are asked again for ever (`StartEndlessAt`), or a request has no answer (`StartBlockedAt`).
 
 **Three constants whose meaning changed** since the frozen base `eb503720c489`; the frozen words have today's meaning here, and `Entry` is a
 conclusion (in `BuildStart`):
@@ -52,13 +53,13 @@ open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Trace)
-open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
+open ProverAsm.Runtime.Hrk (HrkCallsOn PathMaskAt Seen)
 
 @[expose] public section
 
 /-- **One execution of Prove comes to the build's start, and from there to the window and to the packet**; or it is at no state at 118 with
-`BuildStart`, and Prove returned or it is at a listed state (`BuildOrEnd`). The text of `prove_build_each` with `RandomStateMasked` in place of
-`start`'s contract, the one statement of `P09` and `P10`. -/
+`BuildStart`, and Prove returned, or it is at a listed state, or `start` got no random bytes (`BuildOrStartEnd`). The text of `prove_build_on`,
+the one statement of `P09` and `P10`. -/
 def BuildEach [Host] : Prop :=
   ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
     {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
@@ -77,13 +78,13 @@ def BuildEach [Host] : Prop :=
     (_h1 : b.rt.budget + 6128 ≤ Sc) (_h2 : Sc + SegRun.workerFrame ≤ Sw) (_h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (_I : LegalCall b x R tb cell off M t) (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
-    -- The random keys, for memory with the path's constant. There is no end for a refused request for random bytes.
-    (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     -- The statement's executor halts, with the facts on its replay.
     (_hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (_hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from the entry, which goes on as long as the machine can step.
-    {r : Nat → MachineState} (_hr : Trace r) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩),
-    BuildOrEnd md C₀ b tb off cd M t x Rp r
+    {r : Nat → MachineState} (_hr : Trace r) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    -- The five functions for random bytes: what holds if a call returns. Not that it returns, nor that it succeeds. `_hmask`: 16 bytes of a constant are as in the file.
+    {V : Seen} {e : BitVec 64} (_hL : HrkCallsOn r b.rt b.rt.budget e V) (_hmask : PathMaskAt b.m0.dmem),
+    BuildOrStartEnd md C₀ b tb off cd M t x Rp V e r
 
 /-- **P.09, form B**: from the build's start at 118, the window at 1856, or a stop of the build before the window (`BuildEach`). -/
 def P09 [Host] : Prop := BuildEach
