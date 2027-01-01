@@ -56,7 +56,7 @@ theorem mqP_pstep_ready (hL : Layout p base uptr N cut Arena Free)
 end
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss Sc : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim}
   {i : Nat} {m : MachineData} {M M' : DataMem} {γ : Ghost} {s : DataMem × (Claim → RLoc)}
 
@@ -205,7 +205,8 @@ theorem RunJob.publish (hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m
 model's step is the publication (`pubStep`). For a call that is past the initializer the model takes no step.
 
 - `hRd`, `hWr`: the footprint is the call's stack and the box of the `OnceLock` (16 bytes).
-- `hsh`, `hquiet`: the word is shared, and while the call is open no other claim reads it plainly. -/
+- `hsh`, `hquiet`: the word is shared, and while the call is open no other claim reads it plainly.
+- `hnull`: the stops hold that of `calloc`'s call when it gave no block. The sink's segments make no other stop. -/
 theorem run_seg4 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
     (h4 : RunAt4 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki kk w c i m γ on st s)
     (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a)
@@ -215,7 +216,7 @@ theorem run_seg4 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
     {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop}
     (hRd : ∀ q, scratchRet m Ss q ∨ InRange (lockAt m0) 16 q → Rd q)
     (hWr : ∀ q, scratchRet m Ss q ∨ InRange (lockAt m0) 16 q → Wr q)
-    (hsh : ∀ q, InRange (lockWord m0) 4 q → Sh q ∧ ¬oW q)
+    (hsh : ∀ q, InRange (lockWord m0) 4 q → Sh q ∧ ¬oW q) (hnull : ∀ st, ClaimNull (Once.boxCalls kk) st → Stp st)
     (hquiet : on ≠ none → ∀ q, InRange (lockWord m0) 4 q → ¬oR q)
     (hG : ∀ on' s' z, (z = s ∧ on = none ∨ z = liftStep c (pubStep cx σ0 T sc lanes m0 pin a w i) s ∧ on ≠ none) →
       RunPast rt Ss σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ on' s' z →
@@ -223,7 +224,7 @@ theorem run_seg4 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
       (on ≠ none → (reg st.data .rax, cx.G0) ∈ merkleHeap (frameAt m0 1344) s'.data.dmem) →
       G (fun _ ↦ False) on' s') :
     Eventually (RunStepIn Host.exe rt.loose Rd Wr)
-      (fun st₁ ↦ AtStop st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh st₁ G) st := by
+      (fun st₁ ↦ Stp st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh st₁ G) st := by
   rcases h4 with hP | ⟨o, hon, hJ, hop, hoc, hbk, hbx, hdf, hup, hgb⟩
   · exact .done _ (.inr (.inl (hG on st s (.inl ⟨rfl, hP.shut⟩) hP
       claimMove_refl fun h ↦ absurd hP.shut h)))
@@ -261,7 +262,7 @@ theorem run_seg4 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
     hWr q (hback q hq)).monoR fun z hz ↦ ?_
   rcases hz with hz | hz
   swap
-  · exact .inl hz
+  · exact .inl (hnull _ hz)
   have hB := hgb hz.block
   -- the word stays RUNNING up to the closure's return
   have hwr : WordKept (lockWord m0) st.data.dmem z.data.dmem := fun q hq ↦ hz.same q fun h ↦ box_off_word h hq

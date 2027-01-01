@@ -13,9 +13,9 @@ label after it, its `out`. The other workers may still run claims. The site hold
 and reads no slot of its frame. `PubSite.Ok.quiet` is the contract's `QuietWait`, from the check of the code
 (`PubSite.Ok.wait`); `PubSite.Ok.at_out` the registers at `out`.
 
-`DrainEntry.dispatchAt`: with the wait and the claims' stops, the site meets `DispatchAt`: all that the pool's contract
-asks beside the job's own code. The claims may reach any stop entry (`stopsOk_atStop`): the scratch's allocation can
-fail, and the site raises a claim's panic again.
+`DrainEntry.dispatchStop`: with the wait and the claims' stops, the site meets `DispatchAt`: all that the pool's contract
+asks beside the job's own code. The claims' stops are in any set that the contract allows (`StopsOk`).
+`DrainEntry.dispatchAt` is the case of any stop entry (`stopsOk_atStop`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -81,14 +81,14 @@ section
 variable [Host] {k : Nat} {X : PubSite} {c : Call} {it : BitVec 64} {ls : Nat → BitVec 64 × Nat} {σ : RtState}
 
 /-- **What the site shows of its call of `drain`**: every premise of the pool's contract but the job's `Safe`, for
-claims of `S` bytes of stack that may reach any stop entry. -/
-theorem DrainEntry.dispatchAt {m0 m : MachineData} {o : MachineState} {S : Nat}
+claims of `S` bytes of stack whose stops are in `stop`. -/
+theorem DrainEntry.dispatchStop {stop : MachineState → Prop} (hstop : StopsOk stop) {m0 m : MachineData} {o : MachineState} {S : Nat}
     (E : DrainEntry X c it k S ls σ m0.dmem o m) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hX : X.Ok)
     (hp : Pre c) (hs : c.PubShared it) (hv : c.VtOff it X.vtl) (hS : S + drainFrame + 624 ≤ c.S)
     (h : PoolSite X c it ls σ m0) :
     DispatchAt c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls c.wp o m (X.waitCtx c.pool m).Slot
       (fun _ => False) (Host.addrOf (k + X.ret + X.out)) (c.poJ X k S σ.thr o.data)
-      (Quiet.Inv (X.waitCtx c.pool m) (k + X.ret) X.waitTable) AtStop := by
+      (Quiet.Inv (X.waitCtx c.pool m) (k + X.ret) X.waitTable) stop := by
   have hKS : ∀ q, ¬ (X.waitCtx c.pool m).Slot q := fun q ⟨_, ho, _⟩ => absurd ho List.not_mem_nil
   have hnw : c.pool.toNat + 640 ≤ 2 ^ 64 := (ProverX64V3Clmul.Runtime.PoolAt.bytes h.pool.pool).2
   have hne : X.pR ≠ .rsp := fun e => by
@@ -122,9 +122,19 @@ theorem DrainEntry.dispatchAt {m0 m : MachineData} {o : MachineState} {S : Nat}
     quiet := by
       rw [E.rdi]
       exact hq
-    stops := stopsOk_atStop
+    stops := hstop
     slots := fun _ _ q hq => hq.elim (fun h => (hKS q h).elim) False.elim
     pool := fun _ _ => barFix_of_since (sc := c.sc) h.two (hp.entryAt hX.vt h.two hs hv) (E.mem.since h hX hp hs) hSO }
+
+/-- **The same for claims that may reach any stop entry.** -/
+theorem DrainEntry.dispatchAt {m0 m : MachineData} {o : MachineState} {S : Nat}
+    (E : DrainEntry X c it k S ls σ m0.dmem o m) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hX : X.Ok)
+    (hp : Pre c) (hs : c.PubShared it) (hv : c.VtOff it X.vtl) (hS : S + drainFrame + 624 ≤ c.S)
+    (h : PoolSite X c it ls σ m0) :
+    DispatchAt c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls c.wp o m (X.waitCtx c.pool m).Slot
+      (fun _ => False) (Host.addrOf (k + X.ret + X.out)) (c.poJ X k S σ.thr o.data)
+      (Quiet.Inv (X.waitCtx c.pool m) (k + X.ret) X.waitTable) AtStop :=
+  E.dispatchStop stopsOk_atStop hk hX hp hs hv hS h
 
 end
 
@@ -132,6 +142,7 @@ end
 
 #guard_axioms PubSite.Ok.quiet
 #guard_axioms PubSite.Ok.at_out
+#guard_axioms DrainEntry.dispatchStop
 #guard_axioms DrainEntry.dispatchAt
 
 end ProverX64V3Clmul.Ntt.Transform

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.X64.Tramp.Fc.Kit
+public import ProverAsm.Runtime.LibcWitness.Pool
 public import ProverAsm.Witness.X64.Tramp.Fc.Gather
 public meta import ProverAsm.Witness.X64.Tramp.Fc.Walks
 
@@ -91,12 +92,11 @@ theorem slotAlias {c : Cut2} (hrs : c.rs = rs10) {g : Nat → BitVec 64} (h30 : 
   rw [← shl4, ← h30]
   rfl
 
-/-- **The gather**: from `c52`, `gather_spec` reaches `c120` with the task's inputs gathered, or a
-stop entry. -/
+/-- **The gather**: from `c52`, `gather_spec` reaches `c120` with the task's inputs gathered. -/
 theorem c52_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c52 (P52 x) g st (rtRel x.Oth)) :
     Eventually (x.tr [(g 32, 102400)])
-      (fun st' ↦ At2 k x.m0 48 x.Out (Hh x) c120 (P120 x) g st' (rtRel x.Oth) ∨ AtStop st') st := by
+      (fun st' ↦ At2 k x.m0 48 x.Out (Hh x) c120 (P120 x) g st' (rtRel x.Oth)) st := by
   obtain ⟨hb, ht, hext, hdf, h30, h32, hmap, hnw, hrt, h39⟩ := hA.p
   have f20 := hb.1.1
   have htw : (g 25).toNat < x.written := by have := ht.2.1; have := hx.inside; omega
@@ -141,6 +141,8 @@ theorem c52_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       rbx := (hA.m.regs .rbx (.var 25) rfl).trans (by
         show g 25 = _; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
       t := hn
+      lenLe := hx.lenLe
+      lenLt := LibcWitness.WordAt.lt64 (hws (x.c + 8#64, x.len) (by simp [Ctx.ws, fromCommittedWords]))
       inpMap := hmap
       inpNoWrap := hnw
       colMap := fun j hj ↦ hA.kept.off _ (fun h ↦ h (.inl (hx.colOff _ (Run.inRange_add hj)).2)) (hx.colMapped j hj)
@@ -176,9 +178,8 @@ theorem c52_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
   have hpc := hA.pc
   simp only at hpc hrsp
   subst hpc
-  refine (toRun (gather_spec hp hg0 hin)).monoR fun st' h ↦ ?_
-  rcases h with ⟨hpc', hcells, hsame, hregs, hkept, hdf'⟩ | h
-  · refine .inl (hA'.ofPiece (B := c120) hpc' rfl rfl rfl (fun _ h ↦ h) (fun _ h ↦ h) hkept hsame
+  refine (toRun (gather_spec hp hg0 hin)).monoR fun st' ⟨hpc', hcells, hsame, hregs, hkept, hdf'⟩ ↦ ?_
+  · refine (hA'.ofPiece (B := c120) hpc' rfl rfl rfl (fun _ h ↦ h) (fun _ h ↦ h) hkept hsame
       (fun a h ↦ .inr (.inr (.inl (.inr (blk a h)))))
       (fun p hp ↦ ?_) (fun w hw ↦ ⟨c120_words_sub w hw, eval_avoids (env := c120.envAt k g st'.data) (env' := c52s.envAt k g d)
         (fun _ _ ↦ rfl) _
@@ -209,7 +210,6 @@ theorem c52_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
     · exact hext.frame hx (Nat.le_of_lt ht.2.1) hsame fun a h hin ↦ (hx.blockOff (blk a h)).2.2.1 hin
     · exact hrt
     · exact inputs_of_cells hcells hn fun j hj ↦ hx.colSame hA rfl rfl f20 hH hj
-  · exact .inr h
 
 end
 

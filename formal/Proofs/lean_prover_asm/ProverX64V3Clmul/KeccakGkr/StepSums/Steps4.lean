@@ -209,7 +209,8 @@ public section
 
 variable [Host] {L : Lay} {x : Ctx} {k : Nat} {tr : MachineState → (MachineState → Prop) → Prop}
 
-/-- **`fold_group::<N>` on a block**, from its call to its return. -/
+/-- **`fold_group::<N>` on a block**, from its call to its return: it does not stop, as the group's slots are columns of `committed`
+(`JobEnv.slots`). -/
 theorem foldE (h : Ok L x) (hl : Lift tr x.Rd x.Wr) {t G b N : Nat} (hN : N ∈ FoldGroup.chunkCounts) (hF : FoldGroupSpecR tr x.Rd x.Wr N x.Sf)
     {A : Cut2} {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k x.m0 (fsz L) (x.Out L) noH A (PC x N t G b) g st)
     {ex : List (Nat × Nat)} (hrs : A.rs = rsB L ++ ex)
@@ -220,7 +221,7 @@ theorem foldE (h : Ok L x) (hl : Lift tr x.Rd x.Wr) {t G b N : Nat} (hN : N ∈ 
     (h8 : N ≠ 8 → reg st1.data .r8 = g 46)
     (ha : Base x g st1.data → rspOf st1.data = g 17 → (rspOf st1.data).toNat + 24 ≤ 2 ^ 64 →
       FoldArgs N (x.y.grp G).2 (512 * t + 64 * b) (g 17 + BitVec.ofNat 64 (128 + L.d)) st1.data) :
-    Eventually tr (fun st' ↦ (∃ g', At2 k x.m0 (fsz L) (x.Out L) noH (cRet L i) (PR L x t G b) g' st') ∨ AtStop st') st1 := by
+    Eventually tr (fun st' ↦ ∃ g', At2 k x.m0 (fsz L) (x.Out L) noH (cRet L i) (PR L x t G b) g' st') st1 := by
   obtain ⟨⟨hI, g56, g57, hbuf⟩, g59, hlen⟩ := hA.p
   have hB := hI.toBase
   have hf := hA.fixed
@@ -255,9 +256,9 @@ theorem foldE (h : Ok L x) (hl : Lift tr x.Rd x.Wr) {t G b N : Nat} (hN : N ∈ 
   subst hpc1
   refine Eventually.bindR (hF _ _ _ _ _ _ m1 hcf hpre) fun st2 hst2 ↦ ?_
   rcases hst2 with ⟨hpc2, hsp2, hpo⟩ | hstop
-  · refine .done _ (.inl ⟨_, callRes (B := cRet L i) (P' := PR L x t G b) h hA hB hrs hex hm (Qc := FoldGroupPost N x.Sf
+  · refine .done _ ⟨_, callRes (B := cRet L i) (P' := PR L x t G b) h hA hB hrs hex hm (Qc := FoldGroupPost N x.Sf
       (x.y.row (x.y.grp G)).toList x.y.committed.toList x.y.n (x.y.grp G).2 (512 * t + 64 * b) (g 17 + BitVec.ofNat 64 (128 + L.d)))
-      (fun m2 hq ↦ ⟨hq.2.1, hq.2.2.1, hq.2.2.2⟩) rfl hok rfl rfl rfl (fun _ _ _ ↦ rfl) (fun st3 hq hB3 hb3 ↦ ?_) (hpc2.trans hret) hsp2 hpo⟩)
+      (fun m2 hq ↦ ⟨hq.2.1, hq.2.2.1, hq.2.2.2⟩) rfl hok rfl rfl rfl (fun _ _ _ ↦ rfl) (fun st3 hq hB3 hb3 ↦ ?_) (hpc2.trans hret) hsp2 hpo⟩
     refine ⟨⟨hI.step hB3 fun _ _ _ ↦ rfl, g56, g57, buffer_congr hb3 hbuf⟩, ?_⟩
     have ho := hq.1
     have eN : ProverAsm.Model.KeccakGkr.groupChunks (x.y.grp G).2.length = N := by
@@ -266,7 +267,14 @@ theorem foldE (h : Ok L x) (hl : Lift tr x.Rd x.Wr) {t G b N : Nat} (hN : N ∈ 
     have := ho q hq'
     rw [Layout.foldV, eN]
     exact this
-  · exact .done _ (.inr hstop)
+  · -- the block's words are in the slot's column
+    obtain ⟨-, s, hs, hlt⟩ := hstop
+    have hsl := h.env.slots _ (h.grp_mem hI.hG).1 s hs
+    have ht := (h.t_lt hI.toAtT).2.1
+    have hb8 := hI.hb
+    rw [Array.length_toList] at hlt
+    rw [Nat.succ_mul] at hsl
+    omega
 
 /-- A word of a leaf's frame. -/
 theorem args_word {A : Cut2} {S : SState} {rs : List (Reg64 × Sym)} {ws : List Write} (h : argsOk A S rs ws = true)
@@ -301,10 +309,10 @@ theorem in144 (h : Ok L x) {g : Nat → BitVec 64} {d : MachineData} (hf : Fixed
 
 include C
 
-/-- **A block's fold**: from its start to the calls' join, or a stop. -/
+/-- **A block's fold**: from its start to the calls' join. -/
 theorem s115 (hp : Placed code k) (h : Ok L x) (hl : Lift tr x.Rd x.Wr) (hF : ∀ N ∈ FoldGroup.chunkCounts, FoldGroupSpecR tr x.Rd x.Wr N x.Sf)
     {t G b : Nat} {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 (fsz L) (x.Out L) noH (c115 L) (P115 x t G b) g st) :
-    Eventually tr (fun st' ↦ (∃ g', At2 k x.m0 (fsz L) (x.Out L) noH (c164 L) (PR L x t G b) g' st') ∨ AtStop st') st := by
+    Eventually tr (fun st' ↦ ∃ g', At2 k x.m0 (fsz L) (x.Out L) noH (c164 L) (PR L x t G b) g' st') st := by
   obtain ⟨hI, g56, g57, hbuf⟩ := hA.p
   have hB := hI.toBase
   obtain ⟨sl1, sl2, sl3⟩ := h.slotB hI.hG
@@ -330,7 +338,7 @@ theorem s115 (hp : Placed code k) (h : Ok L x) (hl : Lift tr x.Rd x.Wr) (hF : �
   have join : ∀ {i : Nat} {S : SState} {g1 : Nat → BitVec 64} {st1 : MachineState},
       run code C.jt (cuts L) (cRet L i).i (cRet L i).S = some [⟨[], S, .at L.r64⟩] → EdgeOk [] (cRet L i) (c164 L) S (limF L) (limF L) →
       writesWithin S [] = true → At2 k x.m0 (fsz L) (x.Out L) noH (cRet L i) (PR L x t G b) g1 st1 →
-      Eventually tr (fun st' ↦ (∃ g', At2 k x.m0 (fsz L) (x.Out L) noH (c164 L) (PR L x t G b) g' st') ∨ AtStop st') st1 := by
+      Eventually tr (fun st' ↦ ∃ g', At2 k x.m0 (fsz L) (x.Out L) noH (c164 L) (PR L x t G b) g' st') st1 := by
     intro i S g1 st1 hw hok hq h1
     obtain ⟨⟨hI1, h56, h57, hb1⟩, ho⟩ := h1.p
     refine At2.walkR hl hp h1 (h.cutIn0 h1.fixed hI1.toBase rfl rfl) hw ⟨trivial, trivial⟩ ⟨?_, trivial⟩
@@ -338,8 +346,8 @@ theorem s115 (hp : Placed code k) (h : Ok L x) (hl : Lift tr x.Rd x.Wr) (hF : �
     have hs : ∀ q, st2.data.dmem.get? q = st1.data.dmem.get? q := fun q ↦ hm.sameOutside_within h1.wf hq q fun ⟨_, h, _⟩ ↦ by cases h
     obtain ⟨hB', hb⟩ := leafF h (g' := gOf [] ((cRet L i).envAt k g1 st1.data)) h1 hI1.toBase (ex := []) (List.append_nil _).symm hm (frame_le L).1
       (edge_lim hok.1) fun _ _ _ ↦ rfl
-    exact .done _ (.inl ⟨_, edge (B := c164 L) h1 hm hpc hok (fun _ h ↦ .inl h) (fresh2_none (Nat.le_refl _)) (by rintro q ⟨⟩) rfl
-      ⟨⟨hI1.step hB' fun _ _ _ ↦ rfl, h56, h57, buffer_congr hb hb1⟩, fun q hq i hi ↦ (hs _).trans (ho q hq i hi)⟩⟩)
+    exact .done _ ⟨_, edge (B := c164 L) h1 hm hpc hok (fun _ h ↦ .inl h) (fresh2_none (Nat.le_refl _)) (by rintro q ⟨⟩) rfl
+      ⟨⟨hI1.step hB' fun _ _ _ ↦ rfl, h56, h57, buffer_congr hb hb1⟩, fun q hq i hi ↦ (hs _).trans (ho q hq i hi)⟩⟩
   -- the arguments that a call has in the frame and in registers
   have regs : ∀ {A : Cut2} {S : SState} {rs : List (Reg64 × Sym)} {ws : List Write} {g1 : Nat → BitVec 64} {d d1 : MachineData},
       argsOk A S (foldArgs ++ rs) ws = true → Match (A.envAt k g1 d) S d1 →
@@ -394,7 +402,7 @@ theorem s115 (hp : Placed code k) (h : Ok L x) (hl : Lift tr x.Rd x.Wr) (hF : �
     · have := args_word C.a144 hm2 (o := 8) (v := .ptr 0 (128 + L.d : Nat)) (by simp)
       rw [(hout (A := c144 L) (ex := [(46, 8)]) rfl).1, (hout (A := c144 L) (ex := [(46, 8)]) rfl).2, ← hr] at this
       exact hr ▸ this
-    · exact h3.elim (fun ⟨g3, h4⟩ ↦ join C.w153 C.ok_w153 C.q153 h4) fun hs ↦ .done _ (.inr hs)
+    · exact h3.elim fun g3 h4 ↦ join C.w153 C.ok_w153 C.q153 h4
   · -- two slots
     rintro st1 ⟨hm, hc, hpc⟩
     have hn : (x.y.grp G).2.length = 2 := of_decide_eq_true (hcnt (by decide) hc.1).symm
@@ -412,7 +420,7 @@ theorem s115 (hp : Placed code k) (h : Ok L x) (hl : Lift tr x.Rd x.Wr) (hF : �
     · have := args_word C.a135 hm2 (o := 8) (v := .ptr 0 (128 + L.d : Nat)) (by simp)
       rw [(hout (A := c135 L) (ex := []) (List.append_nil _).symm).1, (hout (A := c135 L) (ex := []) (List.append_nil _).symm).2, ← hr] at this
       exact hr ▸ this
-    · exact h3.elim (fun ⟨g3, h4⟩ ↦ join C.w142 C.ok_w142 C.q142 h4) fun hs ↦ .done _ (.inr hs)
+    · exact h3.elim fun g3 h4 ↦ join C.w142 C.ok_w142 C.q142 h4
   · -- eight slots
     rintro st1 ⟨hm, hc, hpc⟩
     have h1' : (x.y.grp G).2.length ≠ 1 := of_decide_eq_false (hcnt (by decide) hc.2.2.1).symm
@@ -459,7 +467,7 @@ theorem s115 (hp : Placed code k) (h : Ok L x) (hl : Lift tr x.Rd x.Wr) (hF : �
     · have := args_word C.a127 hm2 (o := 8) (v := .ptr 0 (128 + L.d : Nat)) (by simp)
       rw [(hout (A := c127 L) (ex := []) (List.append_nil _).symm).1, (hout (A := c127 L) (ex := []) (List.append_nil _).symm).2, ← hr] at this
       exact hr ▸ this
-    · exact h3.elim (fun ⟨g3, h4⟩ ↦ join C.w133 C.ok_w133 C.q133 h4) fun hs ↦ .done _ (.inr hs)
+    · exact h3.elim fun g3 h4 ↦ join C.w133 C.ok_w133 C.q133 h4
 
 end
 

@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.StepSums.Dispatch
 public import ProverAsm.Runtime.OpenSite
 public import ProverAsm.Runtime.QuietKit
+public import ProverAsm.Runtime.X64.NoStop
 public import ProverAsm.Heavy
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenOpen
 
@@ -169,11 +170,13 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {cell : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {p wp F : BitVec 64} {y : Layout} {o : MachineState}
 
-/-- **The site is a dispatch** for the pool's contract, from its opening to the end of its wait. -/
-theorem AtOpen.dispatchAt (h : AtOpen k rt S T tbs off cell σ lines p wp F y o) (hp : Placed code k) :
+/-- **The site is a dispatch** for the pool's contract, from its opening to the end of its wait, for any set of stops `Stp` that a
+dispatch may have. -/
+theorem AtOpen.dispatchAtTo {Stp : MachineState → Prop} (hStp : StopsOk Stp) (h : AtOpen k rt S T tbs off cell σ lines p wp F y o)
+    (hp : Placed code k) :
     DispatchAt rt S T tbs off (job y) cell σ lines wp o (view k S T p wp F σ.thr o.data) (waitCtx p (view k S T p wp F σ.thr o.data)).Slot
       (fun _ ↦ False) (Host.addrOf (k + 631)) (JO k S T p wp F σ.thr o.data)
-      (Quiet.Inv (waitCtx p (view k S T p wp F σ.thr o.data)) (k + 614) waitTable) AtStop := by
+      (Quiet.Inv (waitCtx p (view k S T p wp F σ.thr o.data)) (k + 614) waitTable) Stp := by
   let KO := openCtx S T p wp F σ.thr o.data
   have hvr := Open.viewRegs_get (K := KO) (fin := openFin) o.data.regs
   have hdi : reg (view k S T p wp F σ.thr o.data) .rdi = p := hvr.1
@@ -254,16 +257,23 @@ theorem AtOpen.dispatchAt (h : AtOpen k rt S T tbs off cell σ lines p wp F y o)
       exact sums_quiet hp (Open.saved_of (K := KO.seen openFin (Host.addrOf (k + 614)) o.data) (by
         show (reg (view k S T p wp F σ.thr o.data) .rdi).toNat % 128 = 0
         rw [hdi]; exact hal) hvr.1 hvr.2.1) hKok (hmr .r15 (.lit 9223372036854775808) (by simp [Open.callee]) open_bit) hret
-    stops := ⟨fun _ h ↦ h, .inr fun _ h ↦ ⟨resumeUnwindLabel, by decide +kernel, h⟩⟩
+    stops := hStp
     slots := fun _ _ q hq ↦ hq.elim (fun h ↦ (hKS q h).elim) False.elim
-    pool := fun stk mem ↦ h.bar _ hKS stk mem }
+    pool := fun stk mem ↦ (h.bar _ hKS stk mem).setStop }
 
-/-- **The sums' dispatch at the site in `open`**: from the opening, the machine stops, or it is past the wait (directive 631) with the frame, the
+/-- `AtOpen.dispatchAtTo` with each stop entry as a stop. -/
+theorem AtOpen.dispatchAt (h : AtOpen k rt S T tbs off cell σ lines p wp F y o) (hp : Placed code k) :
+    DispatchAt rt S T tbs off (job y) cell σ lines wp o (view k S T p wp F σ.thr o.data) (waitCtx p (view k S T p wp F σ.thr o.data)).Slot
+      (fun _ ↦ False) (Host.addrOf (k + 631)) (JO k S T p wp F σ.thr o.data)
+      (Quiet.Inv (waitCtx p (view k S T p wp F σ.thr o.data)) (k + 614) waitTable) AtStop :=
+  h.dispatchAtTo stopsOk_all hp
+
+/-- **The sums' dispatch at the site in `open`**: from the opening, the machine gets past the wait (directive 631) with the frame, the
 pool's register and the buffer the model's `stepSums`; memory and the pool are as `DrainEnd` and `Woken` say. -/
 theorem AtOpen.sums (h : AtOpen k rt S T tbs off cell σ lines p wp F y o) (hp : Placed code k) {kT : Nat}
     (hpT : Placed OpenStepSumsClosure03.code kT) (hF : FoldsPlaced) (hd : ClaimDrains rt S cell off) (hS : stackRoom L1 rt.budget S) (hK : y.K = 1)
     (htr : OpenStepSumsClosure03.code[0]? = some (.label y.tramp)) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = Host.addrOf (k + 631) ∧ reg st.data .rsp = F ∧ reg st.data .r12 = p ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 631) ∧ reg st.data .rsp = F ∧ reg st.data .r12 = p ∧
       st.data.df = false ∧ (∃ j, Waited p j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (job y) 0 y.eff (LateFree σ wp T tbs) rt σ tbs off lines (view k S T p wp F σ.thr o.data)
         { view k S T p wp F σ.thr o.data with dmem := st.data.dmem } σ' lines') ∧
@@ -273,8 +283,9 @@ theorem AtOpen.sums (h : AtOpen k rt S T tbs off cell σ lines p wp F y o) (hp :
   have hdi : reg (view k S T p wp F σ.thr o.data) .rdi = p := hvr.1
   have hsp : rspOf (view k S T p wp F σ.thr o.data) = F - 8#64 := hvr.2.1
   have hKS : ∀ q, ¬ (waitCtx p (view k S T p wp F σ.thr o.data)).Slot q := fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil
-  refine (dispatch_sums StepSums.K1.tramp hd hpT (.inl rfl) hF hS y hK htr (h.dispatchAt hp) h.inv (fun stk mem ↦ h.bytes _ hKS stk mem) h.zero).mono
-    fun st hst ↦ hst.imp_right fun ⟨hpc, hI, hw, hE, hwk, hsz, hsum⟩ ↦ ?_
+  refine (dispatch_sums StepSums.K1.tramp hd hpT (.inl rfl) hF hS y hK htr (h.dispatchAtTo stopsOk_none hp) h.inv
+    (fun stk mem ↦ ⟨(h.bytes _ hKS stk mem).off, (h.bytes _ hKS stk mem).fixed⟩) h.zero).mono
+    fun st hst ↦ hst.elim False.elim fun ⟨hpc, hI, hw, hE, hwk, hsz, hsum⟩ ↦ ?_
   obtain ⟨e1, e2, e3⟩ := sums_out hp hI hpc
   have hpR : reg (view k S T p wp F σ.thr o.data) .r12 = p := by
     refine (hvr.2.2 .r12 (by simp [Open.callee])).trans ?_
@@ -291,7 +302,7 @@ end
 #guard_axioms open_check
 #guard_axioms sums_quiet
 #guard_axioms sums_out
-#guard_axioms AtOpen.dispatchAt
+#guard_axioms AtOpen.dispatchAtTo
 #guard_axioms AtOpen.sums
 
 end ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen

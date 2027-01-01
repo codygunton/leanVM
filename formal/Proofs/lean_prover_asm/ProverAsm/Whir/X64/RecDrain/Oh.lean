@@ -85,12 +85,12 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : RtState}
   {m0 : MachineData}
 
-/-- **A chunk's first row**: a panic, or the chunk's first row at `.LBB677_8` (a value in the slot)
-or at `.LBB677_15` (none). -/
+/-- **A chunk's first row**, at `.LBB677_8` (a value in the slot) or at `.LBB677_15` (none): the chunk's
+bounds checks do not fail, as it is a range of `p`'s rows and `eq` is at least as long. -/
 theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 112 (Out σ0 S m0) noH h8 (P8 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30) ∨
       ∃ g', At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30) st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, hLp, hcur⟩ := hA.p
@@ -144,6 +144,12 @@ theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
       rfl
     · rw [show chunkHi P.p.length t = P.eq.length by omega]
       simp
+  -- the chunk's end is not before its start
+  have hj : (SBool.cmp .ult .W64 hiS loS).eval E0 = false := by
+    show CmpOp.apply .ult .W64 (hiS.eval E0) (loS.eval E0) = false
+    rw [hhi, loS_eval' h30, ult64, decide_eq_false_iff_not, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
+      Nat.mod_eq_of_lt (by omega)]
+    omega
   have htag : (SBool.cmp .eq .W8 (.bin .and .W8 (.var 35) (.lit 1)) (.lit 0)).eval E0 =
       decide ((g 35).toNat % 2 = 0) := tag_eval (g 35)
   -- the edge to either inner loop
@@ -198,18 +204,18 @@ theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
       rfl
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wOh
     ⟨rfl, trivial, trivial, trivial, trivial, rfl, trivial, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_,
-    fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨_, _, hpc⟩ => ?_,
+  refine ⟨fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_,
+    fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_,
     fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_,
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · exact absurd (hj.symm.trans hcd.1) Bool.false_ne_true
   · exact absurd (hq.symm.trans hcd.1) Bool.false_ne_true
   · exact absurd (hz.symm.trans hcd.2.1) Bool.false_ne_true
   · exact absurd (hz.symm.trans hcd.2.1) Bool.false_ne_true
   · -- no value in the slot: `.LBB677_15`
     have h0 : (g 35).toNat % 2 = 0 := of_decide_eq_true (htag.symm.trans hcd.2.2.2.1)
     have hk : KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-    refine .done _ (.inr (.inr ⟨_, hA.next (B := h15) hm hpc (σ := σR) (p := 10) (lim := [])
+    refine .done _ (.inr ⟨_, hA.next (B := h15) hm hpc (σ := σR) (p := 10) (lim := [])
       (by decide +kernel)
       (fresh_rows hpre hS hk (by decide +kernel) rfl rfl rfl ((gO 17 rfl).trans h17)
         ((gO 5 rfl).trans h5) ((gO 18 rfl).trans h18) hb' hi
@@ -219,8 +225,8 @@ theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         fun h => h.elim)
       ⟨⟨(df_leaf hm).trans hdf, ⟨σ1, rtAt_lim hpre hS hA hc hb hm (lim := []) (by decide +kernel)
-          (by decide) hrt, hlive⟩, hb'⟩, t, 0, hLp', hRw', hRowB', cur_none hcur h0, hAcc', trivial⟩, rfl⟩))
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+          (by decide) hrt, hlive⟩, hb'⟩, t, 0, hLp', hRw', hRowB', cur_none hcur h0, hAcc', trivial⟩, rfl⟩)
+  · exact absurd (hj.symm.trans hcd.1) Bool.false_ne_true
   · exact absurd (hq.symm.trans hcd.1) Bool.false_ne_true
   · exact absurd (hz.symm.trans hcd.2.1) Bool.false_ne_true
   · exact absurd (hz.symm.trans hcd.2.1) Bool.false_ne_true
@@ -231,7 +237,7 @@ theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
       obtain ⟨c35, c36, c37, c38⟩ := hcx
       exact ⟨by rw [gO 35 rfl]; exact c35, (gO 36 rfl).trans c36, (gO 37 rfl).trans c37, (gO 38 rfl).trans c38⟩
     have hk : KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-    refine .done _ (.inr (.inl ⟨_, hA.next (B := h8) hm hpc (σ := σR) (p := 10) (lim := [])
+    refine .done _ (.inl ⟨_, hA.next (B := h8) hm hpc (σ := σR) (p := 10) (lim := [])
       (by decide +kernel)
       (fresh_rows hpre hS hk (by decide +kernel) rfl rfl rfl ((gO 17 rfl).trans h17)
         ((gO 5 rfl).trans h5) ((gO 18 rfl).trans h18) hb' hi
@@ -241,7 +247,7 @@ theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         fun h => h.elim)
       ⟨⟨(df_leaf hm).trans hdf, ⟨σ1, rtAt_lim hpre hS hA hc hb hm (lim := []) (by decide +kernel)
-          (by decide) hrt, hlive⟩, hb'⟩, t, 0, hLp', hRw', hRowB', ⟨x, hx, hcx'⟩, hAcc', trivial⟩, rfl⟩))
+          (by decide) hrt, hlive⟩, hb'⟩, t, 0, hLp', hRw', hRowB', ⟨x, hx, hcx'⟩, hAcc', trivial⟩, rfl⟩)
 
 end
 
