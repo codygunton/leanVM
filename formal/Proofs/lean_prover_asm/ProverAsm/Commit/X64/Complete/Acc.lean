@@ -82,11 +82,13 @@ theorem lift_step0InN {rt : Runtime} {Nd Rd Wr : BitVec 64 → Prop} (hRd : ∀ 
     (hWr : ∀ q, nodeWr c Nd q → Wr q) : LiftN c Nd (step0In Host.exe rt Rd Wr) :=
   fun _ _ h ↦ .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h))
 
-/-- `hash_many_from_state_uninit`'s confined contract is its contract under `step0In` within such sets. -/
-theorem _root_.ProverAsm.Keccak.X64.HashManySpecIn.toN {rt : Runtime} {Nd Rd Wr : BitVec 64 → Prop}
+/-- `hash_many_from_state_uninit`'s confined contract is its contract under `step0In` within such sets, for calls
+whose fixed bytes are those of a runtime `rtD` that fixes each byte the step's runtime `rt` does (`hfix`). -/
+theorem _root_.ProverAsm.Keccak.X64.HashManySpecIn.toN {rt rtD : Runtime} {Nd Rd Wr : BitVec 64 → Prop}
+    (hfix : ∀ p b, rt.Fixes p b → rtD.Fixes p b)
     (hRd : ∀ q, nodeRd c Nd q → Rd q) (hWr : ∀ q, nodeWr c Nd q → Wr q) (hb : rt.budget ≤ c.S0)
-    (h : HashManySpecIn c.S0) : HashManyN rt c Nd (step0In Host.exe rt Rd Wr) :=
-  fun m ⟨hm, h1, h2⟩ ↦ h.specR hb m ⟨hm, fun q hq ↦ hRd q (h1 q hq), fun q hq ↦ hWr q (h2 q hq)⟩
+    (h : HashManySpecIn c.S0) : HashManyN rtD c Nd (step0In Host.exe rt Rd Wr) :=
+  fun m ⟨hm, h1, h2⟩ ↦ h.specR hb m ⟨⟨hm.1.weaken hfix, hm.2⟩, fun q hq ↦ hRd q (h1 q hq), fun q hq ↦ hWr q (h2 q hq)⟩
 
 /-- A step relation `tr` that takes every step reading only `completeRd c` and writing only `completeWr c`. -/
 abbrev Lift (c : Call) (tr : MachineState → (MachineState → Prop) → Prop) : Prop :=

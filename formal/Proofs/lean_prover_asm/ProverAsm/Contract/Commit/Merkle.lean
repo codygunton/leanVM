@@ -318,16 +318,19 @@ def OnceInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-! ## `MerkleBuilder::complete(&self, level, first, n)` -/
 
-/-- `complete`'s entry state: the direction flag clear (it calls the Keccak code); the builder in state `st` at
+/-- `complete`'s entry state: the calling rule, with `rt`'s fixed bytes in place and none of them on its stack or in
+the builder's buffers, the bytes it and `hash_many_from_state_uninit` may write (`DataRule`); the builder in state `st` at
 RDI, its 328 bytes data memory, its regions apart and off the stack, its nodes' buffer a `Vec`'s size
 (`NodesBound`); `level`, `first`, `n` in RSI, RDX, RCX: an aligned power-of-two group of nodes of a level the
 tree keeps, every group `complete` climbs written and the counts it adds into below `2^64` (`CompleteOk`:
 `complete`'s safety contract, which `absorb` meets from the units' `Stage`); the tables of `absorbTables` in
 place, apart from the builder's regions, and `memcpy`'s GOT slot, which `hash_many_from_state_uninit` reads. -/
-def CompletePre [Kraken.Labels] (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+def CompletePre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (level first n : Nat) (m : MachineData) : Prop :=
   let rs := builderRegions (reg m .rdi) np up ups fp st
-  StackOk m S ∧ m.df = false ∧ BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧
+  StackOk m S ∧
+    DataRule rt (fun p ↦ scratchRet m S p ∨ InRegions (builderRegions (reg m .rdi) np up ups none st).tail p) m ∧
+    BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧
     Mapped m.dmem (reg m .rdi) builderBytes ∧ NodesBound st ∧
     (∀ r ∈ rs, OffStack m S r.1 r.2) ∧ rs.Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
     (reg m .rsi).toNat = level ∧ (reg m .rdx).toNat = first ∧ (reg m .rcx).toNat = n ∧
@@ -346,10 +349,10 @@ def CompletePost (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List 
     SameOutside m.dmem m'.dmem (fun p ↦ scratch m S p ∨
       BuilderWrites (reg m .rdi) np up ups (Builder.complete keccakF1600 64 st level first n) p) ∧ Saved m m'
 
-/-- **`complete`'s contract.** -/
-def CompleteSpec [Host] (S lanes : Nat) : Prop :=
+/-- **`complete`'s contract**, its calls of `hash_many_from_state_uninit` at the runtime `rt`. -/
+def CompleteSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
   ∀ st np up ups fp level first n, SpecOrStop (Kraken.label! completeLabel)
-    (CompletePre S lanes st np up ups fp level first n) (CompletePost S lanes st np up ups fp level first n)
+    (CompletePre rt S lanes st np up ups fp level first n) (CompletePost S lanes st np up ups fp level first n)
 
 /-! ## `MerkleBuilder::finish(self) -> CutTree` -/
 
@@ -371,7 +374,7 @@ blocks of the sizes `builderRegions` gives, which `finish` takes, its flags some
 from its GOT slots (`Regions`), which `realloc` and `free` are called through. -/
 def FinishPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ m.df = false ∧ BuilderAt m.dmem (reg m .rsi) lanes st np up ups fp ∧
+  RtPre rt S σ m ∧ CallRule m ∧ BuilderAt m.dmem (reg m .rsi) lanes st np up ups fp ∧
     Mapped m.dmem (reg m .rsi) builderBytes ∧ Mapped m.dmem (reg m .rdi) cutTreeBytes ∧
     Regions σ m S ((reg m .rdi, cutTreeBytes) :: builderRegions (reg m .rsi) np up ups fp st) ∧
     (∀ r ∈ (builderRegions (reg m .rsi) np up ups fp st).tail, 0 < r.2 → r ∈ σ.live) ∧
@@ -431,7 +434,7 @@ structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (lanes : Nat) : Prop
   new : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → ProverAsm.Statement.Keccak.KeccakFSpec →
     NewSpec rt F.new lanes
   absorb : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → AbsorbSpec rt F.absorb lanes
-  complete : ∀ [Host], placed → CompleteSpec F.complete lanes
+  complete : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → CompleteSpec rt F.complete lanes
   finish : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → FinishSpec rt F.finish lanes
 
 end ProverAsm.Contract.Commit.Merkle

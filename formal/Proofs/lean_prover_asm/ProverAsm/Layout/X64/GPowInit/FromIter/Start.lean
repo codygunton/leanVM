@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Layout.X64.GPowInit.FromIter.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.FieldKFromIter
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `spec_from_iter`: the first product and the block
@@ -183,7 +184,7 @@ theorem c1_step (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + 96 �
   have hrt1 := ProverAsm.Bus.X64.Coarsen.rtAt_leaf (lim := [(0, 0, 96)]) hB hS hA rfl rfl hm (by decide +kernel)
     (by decide +kernel) hrt
   have hPc := ProverAsm.Bus.X64.Coarsen.callee_rtPre_rt hB hSc hrsp hk0 hrt1
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; decide, (hm.df).trans hdf⟩ rfl
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; decide, ProverAsm.Runtime.CallRule.of_sub hpre.2.2.1 hrsp (by decide) ((hm.df).trans hdf)⟩ rfl
     (σ := []) (res := [(.rax, 25)]) (resM := []) (p := 3) (lim := [(0, 0, 96)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sc a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩

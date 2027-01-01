@@ -142,13 +142,14 @@ theorem free_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hfr
     rw [inRange_iff hnwx] at hq
     obtain ⟨j, hj, rfl⟩ := addr_of_range hq.1 hq.2
     exact (hsrcx j hj).1
-  have hpre : FreePre rt Sr σ x.2 st1.data ∧ st1.data.df = false :=
+  have hpre : FreePre rt Sr σ x.2 st1.data ∧ ProverAsm.Runtime.CallRule st1.data :=
     ⟨⟨callee_rtPre h.toBalanceEntry hSr hrsp1 hs1.2.1 hs1.1, .inr ⟨by rw [hrdi]; exact hlivex,
       by rw [hrdi]; exact hmapx,
       by rw [hrdi]; exact hnwx, fun i hi hs => by
         rw [hrdi] at hs
         have hs' := (callee_stack h.toBalanceEntry hSr hrsp1 hs).1
-        exact not_src (stack_entry h hs').1 (stack_entry h hs').2 (hsrcx i hi).1⟩⟩, hm.df.trans hdf⟩
+        exact not_src (stack_entry h hs').1 (stack_entry h hs').2 (hsrcx i hi).1⟩⟩,
+      ProverAsm.Runtime.CallRule.of_sub h.toBalanceEntry.align hrsp1 (by decide) (hm.df.trans hdf)⟩
   have he : callEntry (A.envAt k g st.data) lf.stop = some (Kraken.Labels.label! "free") := by
     rw [hstop]; rfl
   refine (Balance.At2.callStep (Stp := fun _ => False) hA hok hl he

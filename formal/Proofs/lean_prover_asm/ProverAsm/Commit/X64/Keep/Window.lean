@@ -436,7 +436,7 @@ theorem cP_step {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed cod
   have hn1 : NttKe σ0 m0 ev tb σ s.data := hnk.same h hS8 hrt hk0 (Kept.off hkw) (fun _ h => h) hs1
     fun a hw => writes_lim h h0 (by decide) (by decide) hw
   refine (At2.call (Rc := fun a => σ.own a ∨ scratch s.data Sr a ∨ (s.data.dmem.get? a).isNone) hA hm hpc
-    (hmal b hble σ) ⟨hpre, hrdi, hm.df.trans hdf⟩ rfl hok fun st2 hq => ?_).mono fun _ h => .inl ⟨_, h⟩
+    (hmal b hble σ) ⟨hpre, hrdi, ProverAsm.Runtime.CallRule.of (rsp_call h hrsp) (hm.df.trans hdf)⟩ rfl hok fun st2 hq => ?_).mono fun _ h => .inl ⟨_, h⟩
   obtain ⟨⟨⟨σ', hpost, hal⟩, hfull⟩, hdf2⟩ := hq
   replace h := h.weak hw
   replace hrt1 := hrt1.weak hw

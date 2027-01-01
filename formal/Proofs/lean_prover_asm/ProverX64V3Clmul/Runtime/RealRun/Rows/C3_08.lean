@@ -42,7 +42,8 @@ def rowC3_08 : Row :=
       placedPremise "Placed" (ProverX64V3Clmul.Transcript.ProverStateIntoProof.code),
       .notChecked "ReserveSpec" "a contract over all states",
       .notChecked "FreeSpec" "a contract over all states",
-      .notChecked "pre.IntoProofPre.PsCallPre" "open: PsCallPre rt (intoProofStack S) σ (reg m rsi) sponge proof openings h ",
+      psCallPreK s_f "pre.IntoProofPre.PsCallPre" (intoProofStack libStackW2) (·.reg .rsi)
+        (fun _ s ↦ [(s.reg .rdi, vecSize)]),
       atStop s_f "pre.IntoProofPre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rdi)) (vecSize)) fun s ↦ s!"rsp {s.reg .rsp}",
       atHost s_f "pre.IntoProofPre.GotApart" (fun h s ↦ letI : Host := h; gotApartB ((s.reg .rdi)) (vecSize)) fun _ s ↦ s!"rsp {s.reg .rsp}",
 { codeAt (symOf (ProverX64V3Clmul.Transcript.ProverStateIntoProof.code)) s_f with name := "+ the code of placement 1 in memory" }] }

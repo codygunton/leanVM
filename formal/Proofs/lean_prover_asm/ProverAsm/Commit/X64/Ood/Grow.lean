@@ -255,7 +255,7 @@ theorem res_call {rt' : Runtime} {Stp : MachineState → Prop} {B : Nat → Prop
   have hob : ∀ b ∈ (heap0 buf cap p).proof.block 1, b = (buf, cap) := fun b hb => mem_proofBlock hb hc63
   -- `do_reserve_and_handle`'s precondition
   have hpre : ReservePreFor 1 1 false rt Sr σ (heap0 buf cap p).proof st1.data := by
-    refine ⟨hm.df.trans hdf, callee_rtPreL h hSr hrsp hk hrt, ?_, ?_,
+    refine ⟨ProverAsm.Runtime.CallRule.of (by rw [hrsp, hfb]; have := h.2.1; omega) (hm.df.trans hdf), callee_rtPreL h hSr hrsp hk hrt, ?_, ?_,
       hps.2.1.2.1, (fun h => nomatch h), ?_, ?_, ?_⟩
     · show RawVecAt _ (reg st1.data .rdi) _
       rw [hrdi]

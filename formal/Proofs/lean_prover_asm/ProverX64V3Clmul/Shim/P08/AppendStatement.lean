@@ -33,7 +33,9 @@ surrogates. P.04 supplies placement, stack and memory callees; P.05 supplies
 `AtSite` and the joined claim contract (including inline claims). The
 `Left` result and the live lanes survive the outputs' drops. `AtStop` is the
 existing body's scoped alternative, not a returning receipt or a classification
-of the cause of a stop. No-segment and empty-table publication is P.08b. -/
+of the cause of a stop. No-segment and empty-table publication is P.08b.
+
+`DfKept`, a premise of the fixed text, is not here: the proof does not use it, and it is false for a C library that copies backwards. -/
 def P08AppendCountFixup [Host] : Prop :=
   ∀ (c : Execute.SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es' : List Emit)
     (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState)
@@ -47,7 +49,7 @@ def P08AppendCountFixup [Host] : Prop :=
     Placed Execute.TraceRowsClosure0.code kd → Placed Execute.TraceRowsClosure03.code ks →
     Placed Execute.TraceRowsClosure02.code kk → Placed DropGlue.RunVec2.oCode ko →
     Placed DropGlue.RowSet.rsCode kr → Placed DropGlue.Seg.sCode kg →
-    DfKept → ClaimDrains c.rt P.Sd P.cell P.off → 208 ≤ P.Sd → c.rt.budget ≤ P.Sd →
+    ClaimDrains c.rt P.Sd P.cell P.off → 208 ≤ P.Sd → c.rt.budget ≤ P.Sd →
     ReserveSpecFor coreReserveSym 200 8 true c.rt z.Sr → MemcpySpec c.rt z.Sm → RustAllocSpec c.rt z.Sa →
     GrowOneSpecFor eventGrowOneSym 32 8 c.rt z.Sap → MallocSpec c.rt z.Sap →
     ReserveSpecFor coreReserveSym 24 8 true c.rt z.Sap → TlsGetAddrSpec c.rt z.Sap (P.tbs 0) →

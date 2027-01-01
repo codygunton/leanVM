@@ -47,7 +47,7 @@ variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {n
   {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {m0 : MachineData}
 
 theorem fpre_rt (h : FinishPre rt S lanes σ0 st np up ups fp m0) : RtPre rt S σ0 m0 := h.1
-theorem fpre_df (h : FinishPre rt S lanes σ0 st np up ups fp m0) : m0.df = false := h.2.1
+theorem fpre_df (h : FinishPre rt S lanes σ0 st np up ups fp m0) : m0.df = false := h.2.1.df
 theorem fpre_b (h : FinishPre rt S lanes σ0 st np up ups fp m0) :
     BuilderAt m0.dmem (reg m0 .rsi) lanes st np up ups fp := h.2.2.1
 theorem fpre_pmap (h : FinishPre rt S lanes σ0 st np up ups fp m0) :

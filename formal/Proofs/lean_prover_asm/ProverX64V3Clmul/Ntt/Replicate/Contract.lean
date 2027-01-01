@@ -128,7 +128,7 @@ from what is read and from each other. -/
 def ReplPre [Kraken.Labels] (S : Nat) (c : Capture) (m : MachineData) : Prop :=
   let n := replStack S; let lo := (reg m .rsi).toNat; let hi := (reg m .rdx).toNat
   let stk := (stackBelow m n, n + 8); let win := (c.dst, c.winBytes)
-  StackOk m n ∧ m.df = false ∧ CaptureAt m.dmem (reg m .rdi) c ∧
+  StackOk m n ∧ ProverAsm.Runtime.CallRule m ∧ CaptureAt m.dmem (reg m .rdi) c ∧
     0 < c.replicas ∧ (lo < hi → hi ≤ c.chunks * c.replicas) ∧
     Mapped m.dmem c.dst c.winBytes ∧ NoWrap c.dst c.winBytes ∧
     (c.inPlace = true ∧ c.msg = c.dst ∨

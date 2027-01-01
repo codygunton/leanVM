@@ -169,7 +169,7 @@ theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ 
         obtain ⟨hm', ho⟩ := stack_ok hpre (callee_stack hpre hSr hrsp h).1
         rcases (hnb1.2.2 i hi).1 with h' | h'
         · exact ho h'
-        · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm'; cases hm'⟩⟩⟩, (Coarsen.df_leaf hm).trans hdf⟩ rfl
+        · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm'; cases hm'⟩⟩⟩, ProverAsm.Runtime.CallRule.sub hpre.2.2.2.2.2.2.2.2.2 hrsp (by decide) ((Coarsen.df_leaf hm).trans hdf)⟩ rfl
     (σ := σEX) (res := []) (resM := []) (p := 10) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ InRange (reg st1.data .rdi) (8 * sizes.length) a ∨
       (st1.data.dmem.get? a).isNone)

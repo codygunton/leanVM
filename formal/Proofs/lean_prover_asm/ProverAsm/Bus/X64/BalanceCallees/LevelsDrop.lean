@@ -10,6 +10,7 @@ public meta import ProverX64V3Clmul.Shim.Callees.Frame
 public import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192Enumerate
 import Elf.X64.Sym.Cfg.RtPost
 public meta import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192Enumerate
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `drop_glue` of `build_leaves`' `levels`
@@ -69,7 +70,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 theorem fpre_of {σ : RtState} {m0 : MachineData} (h : LevelsDropPre rt S σ m0) : FPre rt S σ objs m0 := by
   obtain ⟨hrt, hdf, hmap, -, ⟨hr, -⟩⟩ := h
   obtain ⟨⟨hnw, hap⟩, hown, hgot⟩ := hr _ List.mem_cons_self
-  refine ⟨hdf, hrt, fun o ho => ?_, List.pairwise_singleton _ _⟩
+  refine ⟨(ProverAsm.Runtime.CallRule.df hdf), hrt, fun o ho => ?_, List.pairwise_singleton _ _⟩
   simp only [objAddrs, objs, List.map_cons, List.map_nil, List.mem_singleton] at ho
   subst ho
   exact ⟨hmap, hnw, hap, hown, hgot⟩
@@ -110,7 +111,7 @@ theorem levelsDrop_spec (hp : Placed code k) (hS : 40 ≤ S) : LevelsDropSpec rt
       exact ⟨hinv, hla, ProverAsm.Runtime.RtTail.refl hg, fun _ h => .inl h⟩
     obtain ⟨h1, h2, h3, -, hpost, -⟩ :=
       exit_rt_rt hf (oldOk_nil S objs m0) hS hA (entry_regions 40 objs 0 [1] m0) hm hpc exit_ok exit_lim
-        exit_lim' hpre.2.1 hrt
+        exit_lim' (ProverAsm.Runtime.CallRule.df hpre.2.1) hrt
     refine .done _ (.inl ⟨h1, h2, hpost.mono_rt fun a h => ?_, h3⟩)
     rcases h with (⟨j, hj, -⟩ | ⟨r, hr, -⟩)
     · cases hj

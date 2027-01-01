@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.X64.Linear.Spec
 public import ProverAsm.Witness.X64.Tramp.Round.Iota
 public meta import ProverAsm.Witness.X64.Tramp.Round.Walks
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A round of `block`'s loop (item 3)
@@ -267,7 +268,7 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpecIn) : RoundSp
   have hdiA : reg s.data .rdi = st := hm.regs .rdi _ hAdi
   have hsiA : reg s.data .rsi = u := hm.regs .rsi _ hAsi
   have h13A : reg s.data .r13 = reg m .rbx := hm.regs .r13 _ hA13
-  have hdfA : s.data.df = false := hm.df.trans hdf
+  have hdfA : s.data.df = false := hm.df.trans (ProverAsm.Runtime.CallRule.df hdf)
   -- What is not written stays.
   have hnotA : ∀ p, (InRange st 102400 p ∨ InRange u 102400 p ∨ FrameAndBelow m roundStack p →
       False) → ¬ InRange (rspOf m - BitVec.ofNat 64 8) 8 p := fun p hp h ↦

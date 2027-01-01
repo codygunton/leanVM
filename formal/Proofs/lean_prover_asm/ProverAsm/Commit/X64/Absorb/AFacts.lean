@@ -144,7 +144,7 @@ COMPLETE and memory has no `BuilderAt`. -/
 structure AbsorbPreL (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (first : Nat) (xs : List K) (m : MachineData) : Prop where
   run : RtPre rt S σ m
-  df : m.df = false
+  df : CallRule m
   pow : ∃ k, st.numLeaves = 2 ^ k ∧ k ≤ 62
   row : UsizeAt m.dmem (off (reg m .rdi) 8) st.leaves.rowBytes
   leavesU : UsizeAt m.dmem (off (reg m .rdi) 312) st.numLeaves
@@ -161,7 +161,7 @@ structure AbsorbPreL (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np 
 theorem AbsorbPreW.lead (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
     AbsorbPreL rt S σ0 st np up ups fp first xs m0 := by
   obtain ⟨-, hK, -, hl, -, -, -, -, hN, hc, -⟩ := apre_b h
-  exact ⟨apre_rt h, apre_df h, hK, hl.1, hN, hc, apre_pmap h, (apre_flags h).1, apre_leaf h, apre_first h,
+  exact ⟨apre_rt h, ProverAsm.Runtime.CallRule.of h.2.2.1 (apre_df h), hK, hl.1, hN, hc, apre_pmap h, (apre_flags h).1, apre_leaf h, apre_first h,
     apre_firstN h, apre_len h, apre_lenB h, apre_regions h⟩
 
 /-- The nodes' buffer is a live heap block, below `2^63` bytes (`LiveMapped`). -/
