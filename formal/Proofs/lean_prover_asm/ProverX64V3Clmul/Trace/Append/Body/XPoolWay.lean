@@ -399,7 +399,8 @@ theorem XHead.wayOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL mW
     wordOf_congr fun j hj ↦ poolW (by unfold poolWorkers; omega) (by unfold poolWorkers; omega)
       (NativeRustcX64.Sym.Cfg.inRange_base_add hj)
   have ds : CallSince C.T C.p C.wp C.regs σ' C.lines md.dmem σ2 l2 dout :=
-    CallSince.dispatch hE.step hE.saved.2 hw fun i hi hs ↦ Woken.started hwk arrEq hi hs
+    CallSince.dispatch hE.step hE.saved.2 hw (fun i hi hs ↦ Woken.started hwk arrEq hi hs)
+      (w1.toPoolWay.dispatchIds hrdi hE.ids)
   exact
     { since := w1.since.trans ds
       live := fun b hb hnl hnr ↦ hlive2 b (w1.live b hb hnl hnr) hnl

@@ -56,6 +56,16 @@ structure PoolWayNew (rt : Runtime) (C : CallG) (m : MachineData) (σ : RtState)
     extends PoolWay rt C m σ lines d where
   new : ∀ b ∈ σ.live, b ∉ C.σ.live → ∀ q, InRange b.1 b.2 q → Loose C.σ C.T C.lines C.regs m.dmem q
 
+/-- **The workers' numbers across a dispatch** whose end keeps them for the array that the `Pool` at `RDI` names
+(`DrainEnd.ids`), in the blocks that the runtime's state names. -/
+theorem PoolWay.dispatchIds {rt : Runtime} {C : CallG} {m md : MachineData} {σ : RtState} {l : Nat → BitVec 64 × Nat}
+    (w : PoolWay rt C m σ l md.dmem) (hrdi : reg md .rdi = C.p) {d' : DataMem}
+    (hD : ∀ wp : BitVec 64, WordAt md.dmem (reg md .rdi + BitVec.ofNat 64 poolWorkers) 8 wp.toNat →
+      WorkerIdsSet C.T wp C.tbs md.dmem → WorkerIdsSet C.T wp C.tbs d') :
+    WorkerIdsSet C.T C.wp σ.tls md.dmem → WorkerIdsSet C.T C.wp σ.tls d' := fun hw ↦
+  have e : ∀ i < C.T, σ.tls i = C.tbs i := fun i hi ↦ (w.tls i hi).2.2.2.2.1
+  (hD C.wp (by rw [hrdi]; exact w.workers) (hw.congr_tbs e)).congr_tbs fun i hi ↦ (e i hi).symm
+
 /-- **The places of the job's bytes `J`** at the sequential view `md` of `drain`'s call, of them `Wr` those that a claim
 writes: data memory, off `drain`'s stack, the runtime's state, the scratches and the bytes that the site keeps for itself
 (`priv`), and none of the pool's or its threads' bytes at the entry `m`; a written byte is also none of the vtable's slot, of
@@ -136,7 +146,7 @@ theorem LoopRt.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ : Rt
         fun q ⟨i, _, hi, hq⟩ ↦ by
           rw [(E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hq
           have h' := E.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hq⟩))
-          exact same (PoolReady.tlsByte E.ready hi (.inr (.inl hq))).1 h'.2.1 h'.1
+          exact same ((E.ready.1.2.2.2.1 i hi).2.2.2.2.2.1 q (.inl hq)).1 h'.2.1 h'.1
       live := fun b hb _ _ ↦ l.liveL b hb
       new := fun b hb hn q hq ↦ .inl ((l.growL b hb hn q hq).imp_right .inl)
       workers := (h.pool hT).pool.2.2.2.2.2.2.2.1.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)

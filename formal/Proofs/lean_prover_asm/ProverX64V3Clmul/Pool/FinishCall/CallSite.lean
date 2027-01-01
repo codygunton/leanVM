@@ -194,6 +194,17 @@ theorem FinPre.pool_clean (h : F.FinPre rt) (hT : 2 ≤ F.T) {q : BitVec 64} (hq
   exact h.clean (E.poolBytes_mapped hT (.inl (.inl hq))) h1 h2 (fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_left _ hr, hin⟩)
     fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_right _ hr, hin⟩
 
+/-- A worker's `WORKER_ID` is none that the passes or the call write. -/
+theorem FinPre.id_clean (h : F.FinPre rt) {q : BitVec 64} (hq : IdMem F.T F.tbs q) :
+    F.Old q ∧ ¬ InRange F.sv 24 q ∧ ¬ stk F.R F.S q ∧ ¬ InRange F.it 1 q := by
+  obtain ⟨i, h0, hi, hx⟩ := hq
+  have hT : 2 ≤ F.T := by omega
+  have E := h.pool.entry .xor
+  have hb : PoolBytes F.σ F.T F.p F.wp F.cell F.tbs F.d q := .inr (.inl ⟨i, hi, .inr hx⟩)
+  obtain ⟨h1, h2, -, h4⟩ := E.shared.2.2.2.1 q hb
+  exact h.clean (E.poolBytes_mapped hT hb) h1 h2 (fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_left _ hr, hin⟩)
+    fun ⟨r, hr, hin⟩ ↦ h4 ⟨r, List.mem_append_right _ hr, hin⟩
+
 /-- **The words that only the threads read are as at `L567`.** -/
 theorem Here.ro (hT : 2 ≤ F.T) {q : BitVec 64} (hq : ThreadRo q) : m1.dmem.get? q = F.d.get? q := by
   have E := H.pre.pool.entry .xor
@@ -219,11 +230,14 @@ theorem Here.since (hT : 2 ≤ F.T) : CallSince F.T F.p F.wp F.rs0 F.σ F.lines 
     · exact .inr ⟨r, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hr))), h⟩
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hanw, -, -⟩ := ((H.pre.pool.entry .xor).ready.1.2.1 hT).pool
   refine (callSince_mono (H.after.reach.pool hT).1).trans (.of_agree (fun q hn hm ↦ ?_) (fun q hq ↦ born (H.cm.sm.own q hq))
-    (fun w hw _ h ↦ .inl (.inr (.inr ⟨w, hw, h⟩))) H.cm.sm.threads hanw fun q hq ↦ ?_)
+    (fun w hw _ h ↦ .inl (.inr (.inr ⟨w, hw, h⟩))) H.cm.sm.threads hanw (fun q hq ↦ ?_) fun q ⟨i, h0, hi, hx⟩ ↦ ?_)
   · exact H.cm.kept q (H.cm.sm.kept q (fun hb ↦ hn (born hb)) (H.k1 q hm))
   · have hq' : PoolMem F.p F.wp F.T F.d q := ⟨hT, hq.elim (fun h ↦ .inl (BarFix.sub h (show poolWorkers + 8 ≤ poolBytes by
       decide) (by decide))) (fun h ↦ .inr (.inl h))⟩
     obtain ⟨c1, c2, c3, c4⟩ := H.pre.pool_clean hT hq'
+    exact H.same2 c1 c2 c3 c4
+  · rw [← H.after.reach.threads.1, ((H.pre.pool.entry .xor).ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+    obtain ⟨c1, c2, c3, c4⟩ := H.pre.id_clean ⟨i, h0, hi, hx⟩
     exact H.same2 c1 c2 c3 c4
 
 theorem Here.idle (hT : 2 ≤ F.T) : PoolIdle F.p F.wp F.T m1.dmem :=

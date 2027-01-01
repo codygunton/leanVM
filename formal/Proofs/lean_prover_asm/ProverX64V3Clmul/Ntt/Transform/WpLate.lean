@@ -184,6 +184,7 @@ theorem Call.LateP.since (h : c.LateP it σ ls d) (hp : Pre c) (hsh : c.OffShare
     exact (h.words hT).2.2.2.1.2.trans (hPR.1.2.1 hT).words.2.2.2.1.2.symm
   started := fun _ hi hw => (h.core.woken hT).started
     (fun q hq => h.core.mem q (hp.fixed_off hsh hin (.inr (.inr ⟨hT, hq⟩)))) hi hw
+  ids := fun _ => h.core.ids_tls hp
 
 /-- **A site's first directive between two passes**, its registers and `IN_TASK`'s address given. -/
 theorem Call.LateP.poolSite {X : PubSite} {m : MachineData} (h : c.LateP it σ ls m.dmem) (hX : X.Ok) (hp : Pre c)

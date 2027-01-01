@@ -41,6 +41,7 @@ private theorem callSince_unhole (hn : ∀ q, HoleFree d0 q → (d.get? q).isNon
   threads := h.threads
   workers := h.workers
   started := h.started
+  ids := h.ids
 
 private theorem rtReach_unhole (hn : ∀ q, HoleFree d0 q → (d.get? q).isNone) (h : RtReach T p wp (withHole σ d0) lines d (withHole σ' d0) lines' d') : RtReach T p wp σ lines d σ' lines' d' where
   kept q hq hm := h.kept q (fun h ↦ hq (rtMem_unhole hn h)) hm

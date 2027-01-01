@@ -91,7 +91,7 @@ end
 
 public section
 
-theorem Disp.Started.of_since {X : Disp} {rs : List (BitVec 64 × Nat)} {σ σ' : RtState} {l l' : Nat → BitVec 64 × Nat} {d d' : DataMem}
+theorem Disp.Started.of_since [Kraken.Labels] {X : Disp} {rs : List (BitVec 64 × Nat)} {σ σ' : RtState} {l l' : Nat → BitVec 64 × Nat} {d d' : DataMem}
     (L : CallSince X.T X.p X.wp rs σ l d σ' l' d') (ht : σ.thr = X.thr) : X.Started d d' := fun i hi hs ↦
   (L.started i hi hs).imp_right fun ⟨h0, h⟩ ↦ ⟨h0, h.trans (congrFun ht i)⟩
 
@@ -306,6 +306,12 @@ theorem Disp.shared_of_workers {X : Disp} {lines : Nat → BitVec 64 × Nat} {d 
 theorem DispAt.it_poolW {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : DataMem} (h : DispAt X σ lines d) :
     ¬ X.PoolW d X.it := fun hq ↦ hq.2.elim (h.pool hq.1).itApart (h.itLate hq.1)
 
+/-- The threads' words are shared: a worker's thread writes them at any time. -/
+theorem Disp.shared_of_thread {X : Disp} {lines : Nat → BitVec 64 × Nat} {d : DataMem} {i : Nat} (hi : i < X.T)
+    {q : BitVec 64} (h : ThreadWord X.tbs i q) : X.Shared lines d q :=
+  .inr (.inr (.inr (.inr (.inr (.inr (.inl (h.elim (fun h ↦ .inl ⟨i, hi, .inr h⟩)
+    fun ⟨h0, h⟩ ↦ .inr ⟨by omega, .inl ⟨i, h0, hi, .inr h⟩⟩)))))))
+
 /-- The workers' `WORKER_ID` words, in the blocks the runtime's state names, are shared. -/
 theorem DispAt.shared_of_id {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} (h : DispAt X σ lines d)
     {q : BitVec 64} (hq : IdMem X.T σ.tls q) : X.Shared lines d' q := by
@@ -328,12 +334,6 @@ theorem DispAt.since_write {X : Disp} {rs : List (BitVec 64 × Nat)} {σ : RtSta
     (h : DispAt X σ lines d) (hT : 2 ≤ X.T) (hk : Kept d d') (hag : ∀ q, X.Shared lines d q → d'.get? q = d.get? q) :
     CallSince X.T X.p X.wp rs σ lines d σ lines d' :=
   .write hk (PoolAt.array (h.pool hT).pool).2 (fun q hq ↦ hag q (Disp.shared_of_workers hT hq)) fun q hq ↦ hag q (h.shared_of_id hq)
-
-/-- The threads' words are shared: a worker's thread writes them at any time. -/
-theorem Disp.shared_of_thread {X : Disp} {lines : Nat → BitVec 64 × Nat} {d : DataMem} {i : Nat} (hi : i < X.T)
-    {q : BitVec 64} (h : ThreadWord X.tbs i q) : X.Shared lines d q :=
-  .inr (.inr (.inr (.inr (.inr (.inr (.inl (h.elim (fun h ↦ .inl ⟨i, hi, .inr h⟩)
-    fun ⟨h0, h⟩ ↦ .inr ⟨by omega, .inl ⟨i, h0, hi, .inr h⟩⟩)))))))
 
 /-- **The dispatch's shared memory survives** a change of memory that keeps the shared bytes, to a
 runtime state with the same threads that owns none of them, keeps the threads' words mapped and

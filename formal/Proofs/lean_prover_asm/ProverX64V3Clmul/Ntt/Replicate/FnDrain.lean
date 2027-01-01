@@ -37,13 +37,15 @@ theorem RInv.drain {σ1 σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {m m'
     (hstep : RtStep rt X.T X.sc.tbs X.sc.off σ1 X.sc.lines σ' lines' m m')
     (hnl : NewLiveIn σ1 σ' X.T X.sc.lines lines' []) (hk : KeptOff (RtMem σ1 X.T X.sc.lines m.dmem) m.dmem m'.dmem)
     (hh : HoleKept m m') (hw : Woken X.T X.wp σ1.thr m.dmem m'.dmem)
-    (hsame : ∀ q, ¬ X.Chg q → m'.dmem.get? q = m.dmem.get? q) : RInv rt X σ' lines' m'.dmem := by
+    (hsame : ∀ q, ¬ X.Chg q → m'.dmem.get? q = m.dmem.get? q)
+    (hids : WorkerIdsSet X.T X.wp X.sc.tbs m.dmem → WorkerIdsSet X.T X.wp X.sc.tbs m'.dmem) : RInv rt X σ' lines' m'.dmem := by
   obtain ⟨hrt, htls, hnewl, hlive, hown, hnewlive, hthr⟩ := hstep
   refine ⟨fun q hn hq ↦ hk q (fun hr ↦ hn (hi.loose hr)) (hi.kept q hn hq), fun q hq ↦ (hsame q hq).trans
       (hi.same q hq), hrt,
     fun b hb hnb ↦ hlive b (hi.live b hb hnb) hnb, fun q ho ↦ hi.loose (hown q ho), htls,
     fun i hi' q hq ↦ hi.loose (hnewl i hi' q hq), fun b hb hnb q hq ↦ ?_, fun b hb hc ↦ ?_,
-    ⟨hthr.1.trans hi.threads.1, hthr.2.trans hi.threads.2⟩, fun p hp hn ↦ hh p hp (hi.hole p hp hn), fun hT ↦ ?_⟩
+    ⟨hthr.1.trans hi.threads.1, hthr.2.trans hi.threads.2⟩, fun p hp hn ↦ hh p hp (hi.hole p hp hn), fun hT ↦ ?_,
+    hids hi.ids⟩
   · by_cases hb1 : b ∈ σ1.live
     · exact hi.newLive b hb1 hnb q hq
     · exact hi.loose (hnewlive b hb hb1 q hq)

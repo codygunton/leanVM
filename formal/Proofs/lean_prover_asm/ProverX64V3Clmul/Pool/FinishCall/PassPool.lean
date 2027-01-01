@@ -123,6 +123,7 @@ structure JobStep (rt : Runtime) (j : PassJob) (m : MachineData) (d : DataMem) (
   kept : KeptOff (RtMem F.σ F.T F.lines m.dmem) m.dmem d
   same : ∀ q, ¬ scratchRet m (F.Sd + drainFrame) q → ¬ (InRange (F.p + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts F.p q) →
     ¬ LateFree F.σ F.wp F.T F.tbs q → ¬ RtMem F.σ F.T F.lines F.d q → ¬ j.Wr q → d.get? q = m.dmem.get? q
+  ids : WorkerIdsSet F.T F.wp F.tbs m.dmem → WorkerIdsSet F.T F.wp F.tbs d
 
 /-- **The end of a job whose tasks have the effects `f`** and allocate nothing: but for what the pool's code, the threads and the runtime write, memory is
 the `n` tasks run in order from the view's; the workers' lines are the same. -/
@@ -232,6 +233,26 @@ theorem Pub.arr (P : F.Pub j lo e d) (h : F.PassCtx rt) (hT : 2 ≤ F.T) {q : Bi
   have hc := h.pool_clean hT ⟨hT, .inr (.inl hq)⟩
   exact P.near.same q fun hn ↦ hn.elim hc.2.1 fun hn ↦ hn.elim hc.2.2 fun hn ↦ h.arr_not_pool hT hq hn.2
 
+/-- The `Pool` still names the workers' array. -/
+theorem Pub.wp (P : F.Pub j lo e d) (h : F.PassCtx rt) (hT : 2 ≤ F.T) :
+    WordAt d (F.p + BitVec.ofNat 64 poolWorkers) 8 F.wp.toNat :=
+  (PoolAt.workers (h.poolPre hT).pool).1.of_agree fun i hi ↦ by
+    rw [ProverAsm.Runtime.add_ofNat_add_ofNat]
+    exact P.pool _ (by unfold poolWorkers poolBytes; omega) (by unfold PubOff poolWorkers; omega)
+
+/-- **A pass writes no worker's `WORKER_ID`** (`SharedApart`, `PoolReady`). -/
+theorem Pub.idSame (P : F.Pub j lo e d) (h : F.PassCtx rt) (hT : 2 ≤ F.T) :
+    ∀ q, IdMem F.T F.σ.tls q → d.get? q = F.d.get? q := fun q ⟨i, h0, hi, hq⟩ ↦ by
+  obtain ⟨_, E⟩ := h.ex hT
+  rw [(E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hq
+  refine P.near.same q fun hn ↦ ?_
+  have hlate : LateMem F.σ F.T F.tbs q := .inr ⟨i, h0, hi, hq⟩
+  rcases hn with hn | hn | hn
+  · exact (E.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hq⟩))).1 (h.stack.low q hn)
+  · obtain rfl := BarFix.one hn
+    exact (E.ready.2.2.2.1 hT).1 hlate
+  · exact (E.ready.2.2.1 hT q hlate).1 hn.2
+
 /-- **From the pass's start to the published job**: the pass gave the runtime nothing, and no worker's thread started. -/
 theorem Pub.since (P : F.Pub j lo e d) (h : F.PassCtx rt) (hT : 2 ≤ F.T) (hid : ∀ q, IdMem F.T F.σ.tls q → d.get? q = F.d.get? q) :
     CallSince F.T F.p F.wp [] F.σ F.lines F.d F.σ F.lines d := by
@@ -321,7 +342,7 @@ theorem Pub.jobOk (P : F.Pub j lo e d) (h : F.PassCtx rt) (hx : F.JobPreWide j) 
     JobOk (dispOf rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines 0 m slot (fun _ ↦ False) stop stk' mem) j.J
       (fun _ ↦ j.Rd) j.W := by
   have E := hx.entry h hT
-  have L : CallSince F.T F.p F.wp [] F.σ F.lines F.d F.σ F.lines m.dmem := hd ▸ P.since h hT
+  have L : CallSince F.T F.p F.wp [] F.σ F.lines F.d F.σ F.lines m.dmem := hd ▸ P.since h hT (P.idSame h hT)
   refine ⟨fun q hq ↦ by rw [hd]; exact P.near.kept q (hx.job_off h hq).1, fun q hq ↦ ?_, fun _ q _ hq ↦ .inl (hx.rd q hq), fun c q hc hq ↦ ?_⟩
   · have ho := (hx.job_off h hq).2
     obtain ⟨h1, h2⟩ := free_byte (sc := F.sc) (job := F.jobOf j) (S' := F.Sd) (c0 := 0) (stk := stk') (mem := mem) (slot := slot) (stop := stop)
@@ -397,7 +418,8 @@ theorem Pub.effect {m : MachineData} {σ' : RtState} {l' : Nat → BitVec 64 × 
     · exact h2 hq
     · exact h3 hq
     · exact h4 (P.near.rtMem hq.1)
-  refine ⟨⟨hE.step, hE.saved.2, fun q h1 h2 h3 h4 h5 ↦ (h q h1 h2 h3 h4).trans (hoff _ q h5)⟩, fun i hi ↦ ?_, h⟩
+  refine ⟨⟨hE.step, hE.saved.2, fun q h1 h2 h3 h4 h5 ↦ (h q h1 h2 h3 h4).trans (hoff _ q h5),
+    hE.ids F.wp (hrdi ▸ P.wp h0 hT)⟩, fun i hi ↦ ?_, h⟩
   refine line_of_cell ((P.near.tls h0) i hi).1 (hE.step.2.1 i hi).1 fun q hq ↦ ?_
   obtain ⟨o1, o2, o3⟩ := h0.cell_off hT hi hq
   have hpool : InRange F.p poolBytes q → False := fun hin ↦ o2 (.inl (.inl ⟨hT, .inl hin⟩))
@@ -473,18 +495,8 @@ theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
   clear_value m
   have hDP := hP1.drainPre h hx hT rfl hrspm hrdi hdfm
   have E := hx.entry h hT
-  -- The workers' numbers: a pass writes no worker's `WORKER_ID` (`SharedApart`, `PoolReady`).
-  have hid : ∀ q, IdMem F.T F.σ.tls q → m.dmem.get? q = F.d.get? q := fun q ⟨i, h0, hi, hq⟩ ↦ by
-    rw [(E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hq
-    refine hP1.near.same q fun hn ↦ ?_
-    have hlate : LateMem F.σ F.T F.tbs q := .inr ⟨i, h0, hi, hq⟩
-    rcases hn with hn | hn | hn
-    · exact (E.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hq⟩))).1 (h.stack.low q hn)
-    · obtain rfl := BarFix.one hn
-      exact (E.ready.2.2.2.1 hT).1 hlate
-    · exact (E.ready.2.2.1 hT q hlate).1 hn.2
-  have hL := hP1.since h hT hid
-  have hL0 := P0.since h hT
+  have hL := hP1.since h hT (hP1.idSame h hT)
+  have hL0 := P0.since h hT (P0.idSame h hT)
   let K := waitCtx F.p m
   have hKS : ∀ q, ¬ K.Slot q := fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil
   have hSO : SiteOn F.m0 m F.S0 F.Sd F.p K.Slot (fun _ ↦ False) := hP1.siteOn h hx hT rfl hrspm hrdi hdfm hKS
@@ -690,8 +702,12 @@ theorem pool_release (U : UnlockCode) (hU : U.lo = lo) (hp : NativeRustcX64.Plac
     rw [ProverAsm.Runtime.add_ofNat_add_ofNat]
     exact hpb _ (by unfold poolWorkers poolBytes; omega) (by unfold poolWorkers; omega)
   have hsince : CallSince F.T F.p F.wp [] F.σ F.lines F.d σ' l' st4.data.dmem := by
-    refine ((P.since h hT).trans (CallSince.dispatch hE.step hE.kept (wordOf_congr hwords) fun i hi ho ↦ hwoken.started hentry0 hi ho)).trans
-      (.write hk4 hanw fun q hq ↦ ?_)
+    have e : ∀ i < F.T, F.σ.tls i = F.tbs i := fun i hi ↦ (E.ready.1.2.2.2.1 i hi).2.2.2.2.1
+    refine ((P.since h hT (P.idSame h hT)).trans (CallSince.dispatch hE.step hE.kept (wordOf_congr hwords)
+      (fun i hi ho ↦ hwoken.started hentry0 hi ho)
+      fun hw ↦ (hE.ids (hw.congr_tbs e)).congr_tbs fun i hi ↦ (e i hi).symm)).trans
+      (.write hk4 hanw (fun q hq ↦ ?_) fun q ⟨i, h0, hi, hx⟩ ↦
+        hs4 q (hlateP (.inr ⟨i, h0, hi, by rw [← e i hi, hthr2.1]; exact hx⟩)))
     rcases hq with hq | hq
     · have e : q = F.p + BitVec.ofNat 64 (poolWorkers + (q - (F.p + BitVec.ofNat 64 poolWorkers)).toNat) := by
         rw [← ProverAsm.Runtime.add_ofNat_add_ofNat, BarFix.at_off]
