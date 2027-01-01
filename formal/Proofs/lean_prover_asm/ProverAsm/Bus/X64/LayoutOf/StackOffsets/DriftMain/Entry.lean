@@ -118,7 +118,7 @@ theorem entry_at (hpre : Pre rt S σ0 sizes xs sp c m0) (hS : 4160 ≤ S) :
       exact ⟨⟨hfg hmal, hfg hfree⟩, hmf⟩
   refine At2.entry2 hwf
     (entryGot_words (rest := []) (syms := syms) (ret := 34) (fun _ hl _ hi => hgot.byte hl hi))
-    (fun r b n hr i hi => ?_) hpre.1.2.2.2.2.2.2.2
+    (fun r b n hr i hi => ?_) hpre.1.2.2.2.2.2.2.2.df
   have hr' : (entry.envAt k (g0 m0) m0).regions[r]? = some (b, n) := hr
   rw [entry_regions] at hr'
   match r, hr' with
@@ -171,7 +171,7 @@ theorem entry_step
       (∃ g, At2 k m0 4160 (Out σ0 S m0) Hp ma (PMa rt σ0 m0 xs) g st (rtRel σ0.own)) ∨ Stp st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ0.own)
-  have hdf : m0.df = false := hpre.1.2.2.2.2.2.2.2
+  have hdf : m0.df = false := hpre.1.2.2.2.2.2.2.2.df
   have hrt0 := pre_rt hpre
   have hrtA : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1, rfl, rfl⟩, fun a h => .inl h⟩
   have hn : (g0 m0 4).toNat = xs.length := by

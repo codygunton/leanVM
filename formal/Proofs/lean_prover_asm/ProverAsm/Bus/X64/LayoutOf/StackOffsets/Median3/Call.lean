@@ -208,7 +208,7 @@ theorem callee_pre [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0
     (hruns : ∀ p ∈ [reg d .rdi, reg d .rsi, reg d .rdx], RunAt v xs.length (reg d .rcx).toNat p)
     (hr8 : reg d .r8 = reg m0 .r8) : Median3Pre rt S' σ sizes xs v c sp d := by
   refine ⟨callee_rtPre hpre hS' hd hk0 hkeep hinv, src_of hpre hkeep, (pre_parts hpre).2.2.1, hq, hruns,
-    ?_, sizes_of hpre hkeep, ?_, hdf⟩
+    ?_, sizes_of hpre hkeep, ?_, ProverAsm.Runtime.CallRule.sub hpre.2.2.2.2.2.2.2.2 hd (by decide) hdf⟩
   · rw [hr8]; exact clos_of hpre hkeep
   · rw [hr8]; exact callee_regions hpre hS' hd
 

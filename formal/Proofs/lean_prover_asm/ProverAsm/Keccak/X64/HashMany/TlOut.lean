@@ -114,7 +114,7 @@ theorem out_before {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0)
     omega
 
 /-- **The digests of `G + 1` groups in `out`**: from `tlC`, the loop and the block after it. -/
-theorem tl_out {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem tl_out {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g st) :
     ∃ G, G < outLenN m0 / 128 ∧ GroupAt m0 g G ∧ Eventually tr (fun st' =>

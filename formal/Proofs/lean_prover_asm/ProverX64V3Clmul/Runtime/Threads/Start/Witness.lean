@@ -415,15 +415,17 @@ theorem start_ret (hS : StartApart A) {rt : Runtime} {g : WLib Th} {st : Machine
   have hkeep : st.pc ≠ Kraken.label! A.free → retG A g st = g := fun hne ↦ by simp only [retG, hne, ite_false]
   have hrax : st.pc ≠ Kraken.label! "pthread_key_create" → st.pc ≠ Kraken.label! A.posixMemalign →
       reg (retSt A st).data .rax = 0#64 := fun h1 h2 ↦ by simp only [retSt, retWith_rax, h1, h2, or_self, ite_false]
-  have hlive : LiveKept WLib.B WLib.K (fun _ ↦ False) g g := ⟨fun _ _ h ↦ h, fun _ h _ ↦ h⟩
+  have hlive : LiveKept WLib.B WLib.K (fun _ ↦ False) g g ∧ ∀ q, (C0 (Th := Th)).own g q → (C0 (Th := Th)).own g q :=
+    ⟨⟨fun _ _ h ↦ h, fun _ h _ ↦ h⟩, fun _ h ↦ h⟩
   dsimp only [StartCallIn] at h
   rcases h with h | h | h | h | h | h <;> have hpc := h.1
   · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart)]; exact hlive)
   · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart)]; exact hlive)
   · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart)]; exact hlive)
   · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart)]; exact hlive)
-  · refine libCallAt_ret h ⟨?_, ?_⟩
+  · refine libCallAt_ret h ⟨?_, ?_, ?_⟩
     · rw [hkeep (by rw [hpc]; apart)]; exact ⟨fun _ _ h ↦ h, fun _ h _ ↦ h⟩
+    · rw [hkeep (by rw [hpc]; apart)]; exact fun _ h ↦ h
     · rw [hrax (by rw [hpc]; apart) (by rw [hpc]; apart)]; decide
   · refine libCallAt_ret h ⟨?_, fun h0 ↦ ?_⟩
     · rw [hkeep (by rw [hpc]; apart)]; exact hlive
@@ -442,7 +444,7 @@ theorem alloc_ret (hS : StartApart A) {rt : Runtime} {g : WLib Th} {st : Machine
   · have hg : retG A g st = g.free (reg st.data .rdi) := by simp only [retG, hpc, ite_true]
     refine libCallAt_ret h ?_
     rw [hg]
-    exact ⟨⟨fun p n hB hp ↦ ⟨hB, hp⟩, fun _ hk ↦ hk⟩, fun _ n hB ↦ ⟨fun _ h ↦ h.2 rfl,
+    exact ⟨⟨fun p n hB hp ↦ ⟨hB, hp⟩, fun _ hk ↦ hk⟩, fun _ h ↦ .inl h, fun _ n hB ↦ ⟨fun _ h ↦ h.2 rfl,
       fun i hi ↦ .inr ⟨n, hB, i, hi, rfl⟩⟩⟩
   · refine libCallAt_ret h ?_
     rw [hkeep (by rw [hpc]; apart)]

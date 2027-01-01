@@ -409,7 +409,7 @@ theorem len_facts {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) 
 
 /-- **From the tail's head**: to word 0 of the tail's loop, or to the partial word's head when the
 tail has no whole word. -/
-theorem tail_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem tail_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
@@ -603,7 +603,7 @@ theorem word_lane {rt : ProverAsm.Runtime.Runtime} {c : Nat} (hpre : HashManyPre
 
 /-- **A word of the tail's loop**, given its walk's closed checks: to the next word, or to the
 partial word's head after the last. -/
-theorem word_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem word_step {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     {c : Nat} (hp : Placed code k) (hpre : HashManyPre rt S m0) {lv : List Leaf}
     (hw : walkC c = some lv) (hok : iterOk c lv = true)
     (hA : At2 k m0 48 (Out S m0) (outH m0) (twC c) (TwP c m0) g st) (hn : NoNew m0 st.data) :

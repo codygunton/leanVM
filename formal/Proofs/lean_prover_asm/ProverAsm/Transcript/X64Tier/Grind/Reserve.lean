@@ -229,7 +229,7 @@ theorem reserve_call {x : UInt64} {g : Nat → BitVec 64}
     simpa only [PsHeap.blocks, List.append_assoc] using he.ps.2.2.2.2.2.2
   -- `do_reserve_and_handle`'s precondition.
   have hpre : ReservePreFor 1 1 false c.rt c.S σ1 c.h.proof st1.data := by
-    refine ⟨hm.df.trans hdf, ⟨stackOk_at_rt he hrsp1 hk01, hrt1.1.1, hrt1.1.2.1,
+    refine ⟨ProverAsm.Runtime.CallRule.of_sub he.align hrsp1 (by decide) (hm.df.trans hdf), ⟨stackOk_at_rt he hrsp1 hk01, hrt1.1.1, hrt1.1.2.1,
       fun q h => stkNO q (callee_stk he hrsp1 h), hrt1.1.2.2,
       fun l hl i hi h => he.gotOff l hl i hi (callee_stk he hrsp1 h)⟩, ?_, ?_, hvec1.2.1, nofun,
       ?_, ?_, ?_⟩

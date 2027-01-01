@@ -193,7 +193,7 @@ theorem PreC.frame_leafX (hp : PreC c) {P : (Nat → BitVec 64) → MachineData 
 omit [Host] in
 /-- A call's precondition does not read its pin. -/
 theorem PreC.repin [Kraken.Labels] (hp : PreC c) (q : Builder → Prop) : PreC { c with pin := q } :=
-  ⟨hp.stackOk, hp.df, hp.b, hp.pmap, hp.nodesBound, hp.offRs, hp.pw, hp.tables, hp.apartTables, hp.got,
+  ⟨hp.stackOk, hp.data, hp.b, hp.pmap, hp.nodesBound, hp.offRs, hp.pw, hp.tables, hp.apartTables, hp.got,
     hp.stack⟩
 
 /-- **A round lowers the rounds left**: at the `lock xadd`, two per level from `level + h` to the root are fewer

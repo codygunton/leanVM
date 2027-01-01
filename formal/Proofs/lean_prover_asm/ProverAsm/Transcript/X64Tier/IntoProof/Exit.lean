@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Transcript.X64Tier.IntoProof.Grow
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `into_proof`: its ends
@@ -491,13 +492,14 @@ theorem Ctx.end_free (hF : FreeSpec rt S) {st' : MachineState}
     · exact hof hm
     · exact hos (mem_freedTo hm)⟩)
   obtain ⟨hpre, hscr⟩ := hc.rtPre_of (o := 0) (by omega) (by rw [hrsp]; simp) freed_blocks hH
-  have hfp : FreePre rt S σ' blk.2 st'.data ∧ st'.data.df = false :=
+  have hfp : FreePre rt S σ' blk.2 st'.data ∧ ProverAsm.Runtime.CallRule st'.data :=
     ⟨⟨hpre, .inr ⟨by rw [hrdi]; exact hlive, by rw [hrdi]; exact (hH.apart.2.2 blk hlive).1,
       by
         rw [hrdi]
         exact ⟨hnw, fun j hj hs => (hc.open_bytes ⟨blk, hblk, inRange_self_add _ hj (by
           have := hnw; unfold NoWrap at this; omega)⟩ (i := 0)).2.1
-            (hc.scratchRet_ours (o := 0) (by omega) (by rw [hrsp]; simp) hs)⟩⟩⟩, hdf⟩
+            (hc.scratchRet_ours (o := 0) (by omega) (by rw [hrsp]; simp) hs)⟩⟩⟩,
+    ProverAsm.Runtime.CallRule.of (by rw [hrsp]; exact hc.al) hdf⟩
   -- bytes of the result's header and block: not `free`'s to change
   have hbin : ∀ p, InRange blk.1 blk.2 p → ¬Ours S m0 p ∧ ¬OwnSrc σ0 h m0 [] p := fun p hin =>
     ⟨(hc.open_bytes ⟨blk, hblk, hin⟩ (i := 0)).2.1, (hc.open_bytes ⟨blk, hblk, hin⟩ (i := 0)).1⟩

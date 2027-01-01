@@ -156,7 +156,7 @@ theorem e1659_1660 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hra
   have hborn : (List.range' 7 (c1660.rs.length - 7)).all c1660.born.contains = true := by decide
   have hbd : c1660.bounds = alignF ++ [] := (List.append_nil _).symm
   refine (alloc_stepB h hSr hA hrsA hlabA hok hl hstop rfl rfl hrs hpos hborn hbd
-    (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ m.df = false)
+    (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ ProverAsm.Runtime.CallRule m)
     (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)
     (fun σ => hral σ) (fun _ h1 h2 => ⟨h1, by rw [hrdi]; omega, ⟨3, by rw [hrsi]⟩, h2⟩) (n := 24 * w) (by omega)

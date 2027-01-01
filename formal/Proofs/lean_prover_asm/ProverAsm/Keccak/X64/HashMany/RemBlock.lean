@@ -287,7 +287,7 @@ theorem pw_window {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) 
 /-- **A call of `keccak_f`** on the frame's lanes (offset `1472`), at a cut of the frame and the
 return address's slot: after it, at `B`, the lanes' ghosts (`100` to `124`) those of
 `keccakF1600 s`, the memory outside the frame and the callee's stack as before. -/
-theorem kf_call {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem kf_call {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hpre : HashManyPre rt S m0) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {r : Nat}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hArs : A.rs = pwRs)
@@ -673,7 +673,7 @@ theorem to_pw {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {A B
 /-! ## The loop's steps -/
 
 /-- **From the loop's head to its call**: block `b`'s words XORed into the lanes. -/
-theorem bk_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem bk_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) bC (BP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
@@ -721,7 +721,7 @@ theorem bk_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (Machine
     exact hl q hq
 
 /-- **The loop's call**: `keccak_f` on the lanes, to after it. -/
-theorem kp_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem kp_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) kP (KPP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
@@ -755,7 +755,7 @@ theorem kp_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (Machine
   omega
 
 /-- **After the loop's call**: to the next block's head while one is left, else to the tail's. -/
-theorem kc_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem kc_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) kC (KCP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
