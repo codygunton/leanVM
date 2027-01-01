@@ -62,7 +62,7 @@ def bL : Buf := ⟨2, 0x21000⟩
 
 /-- The entry state. -/
 def m : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rsp, rdi := UInt64.ofBitVec fl, rsi := 0x11000, rdx := 0x12000 }, dmem := dm }
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rsp, rdi := UInt64.ofBitVec fl, rsi := 0x11000, rdx := 0x12000 }, dmem := dm }
 
 theorem usize (i : Nat) (h : i < ents.length) {n : Nat} (hb : ents[i].2.2 = w n) (hn : n < 2 ^ 64) :
     UsizeAt dm ents[i].1 n :=

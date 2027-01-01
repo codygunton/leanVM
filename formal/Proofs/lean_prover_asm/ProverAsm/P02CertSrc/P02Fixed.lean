@@ -32,7 +32,7 @@ that name in the file.
 namespace ProverAsm.P02CertSrc
 
 open NativeRustc.Binary.Elf64 NativeRustc.ElfWitness NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Runtime ProverAsm.Runtime.X64
-open Frozen (Entry CallSite pinnedSpec)
+open ProverAsm.P02CertSrc.Frozen (Entry CallSite pinnedSpec)
 
 @[expose] public section
 

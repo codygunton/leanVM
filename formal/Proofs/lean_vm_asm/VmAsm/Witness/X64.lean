@@ -144,7 +144,7 @@ private theorem holdsAt_storeRegions {rs : List Segment}
         (by exact Or.symm hxy)
 
 private def memory : DataMem := storeRegions regions
-private def state : MachineData := { regs := { rsp := rsp, rdi := ctx }, dmem := memory }
+private def state : MachineData := { fsBase := 0, regs := { rsp := rsp, rdi := ctx }, dmem := memory }
 
 private theorem inBounds {x : Segment} (hx : x ∈ regions) : x.1.toNat + x.2.length ≤ 2 ^ 64 :=
   of_decide_eq_true (List.all_eq_true.mp bounded (span x) (List.mem_map_of_mem hx))

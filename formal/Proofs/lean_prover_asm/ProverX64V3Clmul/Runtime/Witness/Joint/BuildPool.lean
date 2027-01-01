@@ -59,10 +59,10 @@ variable [Kraken.Labels] (G C : Label → Nat)
 @[irreducible] def dK : DataMem := storeAll (dO G C) entsK
 
 /-- The state at 118. -/
-def mK : MachineData := { regs := sB.regs, dmem := dK G C }
+def mK : MachineData := { fsBase := 0, regs := sB.regs, dmem := dK G C }
 
 /-- A state at the entry of the function whose frame this is. -/
-def mE : MachineData := { regs := { rsp := 0x100B48, rsi := 0x300000 }, dmem := dK G C }
+def mE : MachineData := { fsBase := 0, regs := { rsp := 0x100B48, rsi := 0x300000 }, dmem := dK G C }
 
 /-- The scratch of the one worker. -/
 abbrev scK : Scratches := ⟨fun _ ↦ tbP, C scratchDtpoffLabel, fun _ ↦ scratchEmpty⟩

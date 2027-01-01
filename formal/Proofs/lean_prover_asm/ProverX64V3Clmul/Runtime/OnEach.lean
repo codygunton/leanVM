@@ -30,7 +30,7 @@ open scoped List
 /-- **A trace from `a` to `st`**: `l` has the states after `a`, each one step after the state before it, and no other state. -/
 def Trail [Host] : MachineState → List MachineState → MachineState → Prop
   | a, [], st => a = st
-  | a, q :: l, st => ((∃ Q, step1 Host.exe a Q) ∧ StepTo Host.exe a q) ∧ Trail q l st
+  | a, q :: l, st => ((∃ Q, _root_.step1 Host.exe a Q) ∧ StepTo Host.exe a q) ∧ Trail q l st
 
 /-- **`M` names the states of the trace `T`**: all of them, in their order, and some more than once in one place. -/
 inductive Names : List MachineState → List MachineState → Prop
@@ -41,7 +41,7 @@ inductive Names : List MachineState → List MachineState → Prop
 /-- **Each trace that goes on from `st`, with the states `T` before it, comes to `P`** of its own states and the state where it is then. It is `Eventually` on states with their history. -/
 inductive OnEach [Host] (P : List MachineState → MachineState → Prop) : List MachineState → MachineState → Prop
   | done {T : List MachineState} {st : MachineState} : P T st → OnEach P T st
-  | step {T : List MachineState} {st : MachineState} (mid : MachineState → Prop) : step1 Host.exe st mid → (∀ q, mid q → OnEach P (T ++ [q]) q) → OnEach P T st
+  | step {T : List MachineState} {st : MachineState} (mid : MachineState → Prop) : _root_.step1 Host.exe st mid → (∀ q, mid q → OnEach P (T ++ [q]) q) → OnEach P T st
 
 /-- **Each trace from `b` comes to a state up to which its own states have `P`**: `P` holds of the list of them, where some may be named more than once in one place. -/
 def EachTrace [Host] (b : MachineState) (P : List MachineState → Prop) : Prop := OnEach (fun T st ↦ Trail b T st ∧ ∃ M, Names (b :: T) M ∧ P M) [] b
@@ -138,16 +138,23 @@ private theorem Steps.suffix {u v : List MachineState} (h : Steps b l st) (e : b
     | q :: l, e => exact ih h.2 e
 
 /-- A run with its states `l` met `Q` at one of them, or it meets `Q` from its end on. -/
-private theorem Steps.met (h : Steps a l st) (hq : Eventually (step1 Host.exe) Q a) : (∃ q ∈ a :: l, Q q) ∨ Eventually (step1 Host.exe) Q st := by
+private theorem Steps.met_raw (h : Steps a l st) (hq : Eventually (_root_.step1 Host.exe) Q a) :
+    (∃ q ∈ a :: l, Q q) ∨ Eventually (_root_.step1 Host.exe) Q st := by
   induction l generalizing a with
   | nil => obtain rfl : a = st := h; exact .inr hq
   | cons d l ih =>
-    have go : Eventually (step1 Host.exe) Q d → _ := fun hd ↦ (ih h.2 hd).imp_left fun ⟨q, h1, h2⟩ ↦ (⟨q, List.mem_cons_of_mem a h1, h2⟩ : ∃ q ∈ a :: d :: l, Q q)
+    have go : Eventually (_root_.step1 Host.exe) Q d → _ := fun hd ↦ (ih h.2 hd).imp_left fun ⟨q, h1, h2⟩ ↦ (⟨q, List.mem_cons_of_mem a h1, h2⟩ : ∃ q ∈ a :: d :: l, Q q)
     rcases h.1 with rfl | hs
     · exact go hq
     · cases hq with
       | done _ hq => exact .inl ⟨a, List.mem_cons_self, hq⟩
       | step _ mid h1 h2 => exact go (h2 _ (hs.2 mid h1))
+
+private theorem Steps.met (h : Steps a l st) (hq : Eventually (step1 Host.exe) Q a) : (∃ q ∈ a :: l, Q q) ∨ Eventually (step1 Host.exe) Q st := by
+  by_cases hb : a.data.fsBase = Host.tp
+  · exact (h.met_raw (eventually_of_step1At hq hb)).imp (fun ⟨q, h1, h2⟩ ↦ ⟨q, h1, h2.1⟩) fun h ↦ (eventually_step1At h).mono fun _ h ↦ h.1
+  · have hr : Runs Host.exe a st := (h.onPath.mem List.mem_cons_self).2
+    exact .inr (.step _ (fun _ ↦ False) (fun h ↦ absurd ((runs_base hr).symm.trans h) hb) fun _ h ↦ h.elim)
 
 section
 variable {R R' : List MachineState → MachineState → Prop} {T : List MachineState}
@@ -163,8 +170,11 @@ theorem OnEach.bind (h : OnEach R T st) (hp : ∀ T st, R T st → OnEach R' T s
   | step mid h _ ih => exact .step mid h ih
 
 /-- **The history costs nothing**: what each run comes to, each trace comes to, with its own states. -/
-theorem _root_.NativeRustcX64.Eventually.onEach (h : Eventually (step1 Host.exe) Q st) (hT : Trail b T st) :
+theorem _root_.NativeRustcX64.Eventually.onEach (hb : st.data.fsBase = Host.tp) (h : Eventually (step1 Host.exe) Q st) (hT : Trail b T st) :
     OnEach (fun T' st' ↦ Trail b T' st' ∧ Q st' ∧ ∃ r, T' = T ++ r) T st := by
+  refine OnEach.mono (R := fun T' st' ↦ Trail b T' st' ∧ (Q st' ∧ st'.data.fsBase = Host.tp) ∧ ∃ r, T' = T ++ r) ?_ fun _ _ h ↦ ⟨h.1, h.2.1.1, h.2.2⟩
+  replace h := eventually_of_step1At h hb
+  clear hb
   induction h generalizing T with
   | done s hq => exact .done ⟨hT, hq, [], (List.append_nil T).symm⟩
   | step s mid hs _ ih =>
@@ -175,7 +185,7 @@ theorem _root_.NativeRustcX64.Eventually.onEach (h : Eventually (step1 Host.exe)
 theorem OnEach.eventually (h : OnEach R T st) : Eventually (step1 Host.exe) (fun st' ↦ ∃ T', R T' st') st := by
   induction h with
   | done h => exact .done _ ⟨_, h⟩
-  | step mid h _ ih => exact .step _ mid h ih
+  | step mid h _ ih => exact .step _ mid (fun _ ↦ h) ih
 
 /-- The traces themselves. -/
 theorem OnEach.trace (h : OnEach R T st) (hT : Trail b T st) : OnEach (fun T' st' ↦ Trail b T' st' ∧ R T' st') T st := by
@@ -213,7 +223,7 @@ theorem CanEach.and (h : CanEach b C a P) (h' : CanEach b C a P') : CanEach b C 
     ⟨M2, j1, k2.trans j2, fun L hL ↦ ⟨k3 L (j2.trans hL), j3 L hL⟩⟩
 
 /-- **One more state on the path**, after `a`: one with `Q`, and the path goes on from it. -/
-theorem CanEach.next (h : Eventually (step1 Host.exe) Q a) (k : ∀ q, Q q → Runs Host.exe b a → Runs Host.exe a q → CanEach b (C ++ [a]) q P) : CanEach b C a P := fun T M st hT hM hc ↦ by
+theorem CanEach.next (hb : b.data.fsBase = Host.tp) (h : Eventually (step1 Host.exe) Q a) (k : ∀ q, Q q → Runs Host.exe b a → Runs Host.exe a q → CanEach b (C ++ [a]) q P) : CanEach b C a P := fun T M st hT hM hc ↦ by
   obtain ⟨u, v, rfl, h1, h2⟩ := List.append_sublist_iff.1 hc
   obtain ⟨v1, v, rfl⟩ := List.append_of_mem (List.singleton_sublist.1 h2)
   obtain ⟨l, e, hl⟩ := hM.steps hT
@@ -229,7 +239,7 @@ theorem CanEach.next (h : Eventually (step1 Host.exe) Q a) (k : ∀ q, Q q → R
     · exact k q h3 hba h4 T _ st hT hM (by simpa using hu.append (List.Sublist.cons_cons a (List.singleton_sublist.2 hq)))
   rcases hs.met (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h) with ⟨q, hq, h3, h4⟩ | hq
   · exact here q hq h3 h4
-  · refine (hq.onEach hT).bind fun T' q ⟨hT', ⟨h3, h4⟩, r, e'⟩ ↦ ?_
+  · refine (hq.onEach ((runs_base hT.runs).trans hb) hT).bind fun T' q ⟨hT', ⟨h3, h4⟩, r, e'⟩ ↦ ?_
     subst e'
     rcases List.eq_nil_or_concat' r with rfl | ⟨r, d, rfl⟩
     · rw [List.append_nil] at hT' ⊢
@@ -269,10 +279,10 @@ theorem CanIn.and (h : CanIn μ b C a P) (h' : CanIn μ b C a P') : CanIn μ b C
   · exact CanEach.and h h'
 
 /-- **One more state on the path**, after `a`: one with `Q`, and the path goes on from it. -/
-theorem CanIn.next (h : Eventually (step1 Host.exe) Q a) (k : ∀ q, Q q → Runs Host.exe b a → Runs Host.exe a q → CanIn μ b (C ++ [a]) q P) : CanIn μ b C a P := by
+theorem CanIn.next (hb : b.data.fsBase = Host.tp) (h : Eventually (step1 Host.exe) Q a) (k : ∀ q, Q q → Runs Host.exe b a → Runs Host.exe a q → CanIn μ b (C ++ [a]) q P) : CanIn μ b C a P := by
   cases μ
   · exact Can.next h k
-  · exact CanEach.next h k
+  · exact CanEach.next hb h k
 
 /-- **On each trace from `b`** there is a state up to which the trace's own states have `P`, or the trace has not come so far and goes on to one. -/
 theorem CanIn.each (h : CanIn .each b [] b P) : EachTrace b P :=

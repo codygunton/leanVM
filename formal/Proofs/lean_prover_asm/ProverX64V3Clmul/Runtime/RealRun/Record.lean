@@ -135,6 +135,7 @@ def Thread.status (t : Thread) : StatusFlags :=
 
 /-- The thread's state over the data memory `rs`. -/
 noncomputable def Thread.data (t : Thread) (rs : List Region) : MachineData where
+  fsBase := 0
   regs := t.regs
   zmms := t.zmms
   status := t.status

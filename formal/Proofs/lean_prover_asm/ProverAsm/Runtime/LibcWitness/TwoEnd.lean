@@ -54,11 +54,11 @@ theorem all_may {P : MachineState → Prop} {e : Effects} (h : e.All P) : ∃ s,
 /-- **A run of the host**: each step an outcome that the instruction can have. -/
 inductive Runs : MachineState → MachineState → Prop
   | refl (s : MachineState) : Runs s s
-  | step {s s' s'' : MachineState} (h : ∀ P, step1 Host.exe s P → P s') (h' : Runs s' s'') : Runs s s''
+  | step {s s' s'' : MachineState} (h : ∀ P, _root_.step1 Host.exe s P → P s') (h' : Runs s' s'') : Runs s s''
 
 omit [End] [Plc] in
 /-- What a run must reach, some run reaches. -/
-theorem runs_of {P : MachineState → Prop} {s : MachineState} (h : Eventually (step1 Host.exe) P s) : ∃ s', Runs s s' ∧ P s' := by
+theorem runs_of {P : MachineState → Prop} {s : MachineState} (h : Eventually (_root_.step1 Host.exe) P s) : ∃ s', Runs s s' ∧ P s' := by
   induction h with
   | done s h => exact ⟨s, .refl s, h⟩
   | step s mid h _ ih =>

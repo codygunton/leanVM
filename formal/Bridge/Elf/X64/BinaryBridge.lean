@@ -597,6 +597,7 @@ theorem verifyX64Elf_bytes {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64
 def mkX64Host (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk spec = true) :
     Host where
   prog := lay.flatProg spec
+  tp := 0
   layout := (lay.flatLayout spec).toLayout _
   addr_determines_offset := by
     rw [Sizes.toLayout_apply]

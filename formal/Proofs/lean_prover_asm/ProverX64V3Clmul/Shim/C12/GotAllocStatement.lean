@@ -21,9 +21,9 @@ def mallocGotReturn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (m : Machin
     Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "malloc")) .after_current_instruction, none⟩)))) →
     SlotBound m "malloc" → StackOk m 8 →
-    step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "malloc" ∧
+    _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "malloc" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
-    (∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
+    (∀ a, _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
       (RtPre rt S σ a ∧ 0 < (reg a .rdi).toNat ∧ a.df = false) → Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ ((∃ σ', Allocated rt S σ σ' a st.data (reg st.data .rax) (reg a .rdi).toNat
             (MallocAligned (reg a .rdi).toNat)) ∧ st.data.df = false))
@@ -34,9 +34,9 @@ def callocGotReturn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (m : Machin
     Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "calloc")) .after_current_instruction, none⟩)))) →
     SlotBound m "calloc" → StackOk m 8 →
-    step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "calloc" ∧
+    _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "calloc" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
-    (∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
+    (∀ a, _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
       (RtPre rt S σ a ∧ 0 < (reg a .rdi).toNat * (reg a .rsi).toNat ∧ a.df = false) → Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (CallocPost rt S σ a st.data ∧ st.data.df = false))
         ⟨m, Host.addrOf k⟩)
@@ -46,9 +46,9 @@ def posix_memalignGotReturn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (m 
     Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "posix_memalign")) .after_current_instruction, none⟩)))) →
     SlotBound m "posix_memalign" → StackOk m 8 →
-    step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "posix_memalign" ∧
+    _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "posix_memalign" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
-    (∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
+    (∀ a, _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
       (PosixMemalignPre rt S σ a ∧ a.df = false) → Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (PosixMemalignPost rt S σ a st.data ∧ st.data.df = false))
         ⟨m, Host.addrOf k⟩)

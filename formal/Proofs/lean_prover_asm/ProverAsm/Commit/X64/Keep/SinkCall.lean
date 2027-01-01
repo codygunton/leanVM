@@ -331,7 +331,7 @@ theorem sinkAt1_call {kc ka ki : Nat}
       rw [e]
       exact ProverAsm.Runtime.inRange_add (List.mem_range.mp ht)
     · exact .inl (merkleJ_builder (ctrWords_in ⟨y, hy, hq⟩))
-  refine .step _ _ h4 fun s2 ⟨h5, h6⟩ ↦ .done _ (⟨h5, lone_write h hS hps hfa hI (fun q a1 a2 ↦ ?_)
+  refine .step _ _ (fun _ ↦ h4) fun s2 ⟨h5, h6⟩ ↦ .done _ (⟨h5, lone_write h hS hps hfa hI (fun q a1 a2 ↦ ?_)
     (fun q hq ↦ ?_) (fun q hq ↦ h5.mapped h hS hps ht hq) h5.rep⟩)
   · exact (h6 q fun hq ↦ a2 (hxj q hq)).trans (hk q a1)
   · exact (h6 q fun hy' ↦ hxh q hy' hq).trans (hh1 q hq)

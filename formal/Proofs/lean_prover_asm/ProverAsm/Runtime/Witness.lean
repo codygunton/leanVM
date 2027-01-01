@@ -223,6 +223,7 @@ def mem : DataMem :=
 
 /-- RDI and RSI point to the two buffers, RDX is `4`. -/
 def m0 : MachineData where
+  fsBase := 0
   regs := { rsp := 0x1100, rdi := 0x1000, rsi := 0x1008, rdx := 4 }
   dmem := mem
 

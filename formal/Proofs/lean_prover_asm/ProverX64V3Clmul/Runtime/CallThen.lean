@@ -36,16 +36,16 @@ public section
 variable [Host] {t : Nat → MachineState} {p : Nat} {G : Nat → Prop} {st : MachineState} {P : MachineState → Prop}
 
 /-- **A contract by which the call returns gives the one for a given execution.** -/
-theorem _root_.NativeRustcX64.Eventually.callThen (h : Eventually (step1 Host.exe) P st) (ht : Trace t) (hP : ∀ r, P r → BackFrom st.data r) : CallThen t st P := fun i hi ↦ by
-  obtain ⟨j, h1, h2⟩ := h.along_trace ht hi
+theorem _root_.NativeRustcX64.Eventually.callThen (h : Eventually (step1 Host.exe) P st) (ht : Trace t) (hb0 : (t 0).data.fsBase = Host.tp) (hP : ∀ r, P r → BackFrom st.data r) : CallThen t st P := fun i hi ↦ by
+  obtain ⟨j, h1, h2⟩ := h.along_trace ht hb0 hi
   refine .inl ⟨j, Nat.lt_of_le_of_ne h1 fun h ↦ ?_, h2⟩
   have h3 := (hP _ h2).2
   rw [← h, hi] at h3
   bv_omega
 
 /-- **A call that may block, in a walk of one given execution.** `hc`: what follows its return. `hb`: the end for a call with no return. -/
-theorem call_later (ht : Trace t) (h : CallThen t st P) (hc : ∀ r, P r → Eventually (step1 Host.exe) (Later t p G) r) (hb : ∀ i, p ≤ i → t i = st → (∀ j, i < j → ¬ BackFrom st.data (t j)) → G i) : Later t p G st := fun i hp hi ↦
-  (h i hi).elim (fun ⟨j, h1, h2⟩ ↦ let ⟨k, h3, h4⟩ := later_of_eventually ht (hc _ h2) j (Nat.le_trans hp (Nat.le_of_lt h1)) rfl; ⟨k, Nat.le_trans (Nat.le_of_lt h1) h3, h4⟩)
+theorem call_later (ht : Trace t) (hb0 : (t 0).data.fsBase = Host.tp) (h : CallThen t st P) (hc : ∀ r, P r → Eventually (step1 Host.exe) (Later t p G) r) (hb : ∀ i, p ≤ i → t i = st → (∀ j, i < j → ¬ BackFrom st.data (t j)) → G i) : Later t p G st := fun i hp hi ↦
+  (h i hi).elim (fun ⟨j, h1, h2⟩ ↦ let ⟨k, h3, h4⟩ := later_of_eventually ht hb0 (hc _ h2) j (Nat.le_trans hp (Nat.le_of_lt h1)) rfl; ⟨k, Nat.le_trans (Nat.le_of_lt h1) h3, h4⟩)
     fun h ↦ ⟨i, Nat.le_refl _, hb i hp hi h⟩
 
 end

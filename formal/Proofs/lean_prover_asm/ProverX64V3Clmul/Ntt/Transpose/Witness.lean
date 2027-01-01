@@ -92,7 +92,7 @@ theorem rtWord (i : Nat) (hi : i < ents.length) (n v : Nat) (hn : n ≤ ents[i].
 
 /-- The entry state: RDI the word holding the closure's address, the tasks `[0, 2)`. -/
 def mW : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspW, rdi := 0x1000, rsi := 0, rdx := 2 }, dmem := dW }
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspW, rdi := 0x1000, rsi := 0, rdx := 2 }, dmem := dW }
 
 theorem gotAddr_dW : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) :=
   by decide +kernel

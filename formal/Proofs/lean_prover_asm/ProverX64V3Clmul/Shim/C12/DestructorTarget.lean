@@ -22,7 +22,7 @@ def destructorTailReturn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (m : M
   CxaThreadAtexitSpec rt S → CxaThreadAtexitLinked →
   Host.prog[k]? = some (.instr (.regular .W64 .W64
     (.jmp (.mem ⟨some .rip, none,
-      .sub (.label (gotLabel "__cxa_thread_atexit_impl")) .after_current_instruction⟩)))) →
+      .sub (.label (gotLabel "__cxa_thread_atexit_impl")) .after_current_instruction, none⟩)))) →
   SlotBound m "__cxa_thread_atexit_impl" → RtPre rt S σ m → m.df = false → reg m .rdx = addrOf dsoHandleWordLabel →
   Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧
     rspOf st.data = rspOf m + 8#64 ∧ st.data.df = false ∧

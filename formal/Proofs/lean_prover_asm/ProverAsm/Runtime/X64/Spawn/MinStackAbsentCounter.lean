@@ -27,6 +27,7 @@ def RustMinStackAbsent [Host] (S : Nat) : Prop :=
 /-- A host with no code. -/
 @[reducible] def emptyHost : Host where
   prog := []
+  tp := 0
   layout := { start := 0, instrSize := fun _ ↦ 1, instrSize_pos := fun _ ↦ by decide, alignSize := fun _ ↦ 0 }
   addr_determines_offset := by
     intro j k _
@@ -59,7 +60,7 @@ def cells : List (BitVec 64 × UInt8) :=
 
 /-- A state with the stack and the key mapped. -/
 def m0 : MachineData :=
-  { regs := { rsp := 8, rdi := 64 }, dmem := Std.ExtHashMap.ofList cells }
+  { fsBase := 0, regs := { rsp := 8, rdi := 64 }, dmem := Std.ExtHashMap.ofList cells }
 
 theorem m0_get {k : BitVec 64} {v : UInt8} (h : (k, v) ∈ cells) : m0.dmem.get? k = some v := by
   have hp : List.Pairwise (fun a b ↦ (a.fst == b.fst) = false) cells := by decide +kernel

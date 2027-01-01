@@ -52,7 +52,7 @@ def Spawn.StartRefused [Kraken.Labels] (st : MachineState) : Prop :=
 /-- **A possible run from `a` to `b`**: each state before `b` can step, and the next one is among the results of its step, whatever the machine leaves open. -/
 inductive Reaches [Host] : MachineState → MachineState → Prop
   | refl (a : MachineState) : Reaches a a
-  | step {a b c : MachineState} : (∃ Q, step1 Host.exe a Q) → (∀ Q : MachineState → Prop, step1 Host.exe a Q → Q b) → Reaches b c → Reaches a c
+  | step {a b c : MachineState} : (∃ Q, _root_.step1 Host.exe a Q) → (∀ Q : MachineState → Prop, _root_.step1 Host.exe a Q → Q b) → Reaches b c → Reaches a c
 
 /-- **A possible run from `s0` calls the C library's function `l`**, from the call that returns to `e`: at `c`. -/
 def CallsAt [Host] (s0 : MachineState) (l : Label) (e : Int64) (c : MachineState) : Prop :=

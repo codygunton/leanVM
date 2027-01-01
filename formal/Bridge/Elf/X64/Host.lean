@@ -45,8 +45,8 @@ public class Host where
   /-- Two directives at the same address have the same offset in the executable. -/
   addr_determines_offset : ∀ j k, (layout.apply prog).addrOf j = (layout.apply prog).addrOf k →
     (layout.apply prog).sizeBefore j = (layout.apply prog).sizeBefore k
-  /-- The base of FS, the thread pointer, in the thread that runs the program. -/
-  tp : UInt64 := 0
+  /-- The base of FS, the thread pointer, in the thread that runs the program. No default: a host made from another one must say that it keeps it. -/
+  tp : UInt64
 
 public instance [Host] : Kraken.Layout Host.prog := Host.layout
 

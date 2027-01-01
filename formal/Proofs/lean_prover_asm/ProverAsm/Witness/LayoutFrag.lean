@@ -62,7 +62,7 @@ theorem holdL (i : Nat) (h : i < entsL.length) : HoldsAt dmL entsL[i].1 entsL[i]
 
 /-- The entry state of the `layout_of` fragment: `program` in RSI, the result in R14. -/
 def sL : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspL, rsi := UInt64.ofBitVec progL, r14 := UInt64.ofBitVec resL },
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspL, rsi := UInt64.ofBitVec progL, r14 := UInt64.ofBitVec resL },
     dmem := dmL }
 
 theorem rsp_sL : rspOf sL = rspL := rfl

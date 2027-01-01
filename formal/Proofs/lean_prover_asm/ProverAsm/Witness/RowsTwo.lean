@@ -166,7 +166,7 @@ def cR (G C : Label → Nat) (S : Nat) : Call where
   cell := cellW
   sc := scW C
   n := 2
-  m0 := { regs := { rsp := 0x20100008 }, dmem := dR G C }
+  m0 := { fsBase := 0, regs := { rsp := 0x20100008 }, dmem := dR G C }
 
 /-- **The state at the dispatch.** -/
 def mR (G C : Label → Nat) : MachineData where

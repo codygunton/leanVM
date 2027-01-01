@@ -37,7 +37,7 @@ theorem vS_eq (m : MachineData) {j : Nat} (hj : j < 8) :
 theorem bytes_of_wordAt [Kraken.Labels] {d : DataMem} {a : BitVec 64} {x : Nat}
     (h : ProverAsm.Runtime.WordAt d a 8 x) {i : Nat} (hi : i < 8) :
     d.get? (a + BitVec.ofNat 64 i) = some (byteOf (BitVec.ofNat 64 x) i) := by
-  let env : Env := Env.ofMachine ({ dmem := d } : MachineData) [(a, 8)]
+  let env : Env := Env.ofMachine ({ fsBase := 0, dmem := d } : MachineData) [(a, 8)]
   have hb : env.base 0 = a := rfl
   have h1 : env.load 0 0 8 = BitVec.ofNat 64 x := load_of_wordAt (by
     rw [hb, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact h)

@@ -146,13 +146,13 @@ private def d8 : DataMem := storeBytes d7 (0x9bb0 : BitVec 64) (Int.toBytes 8 (K
 private def dm : DataMem := storeBytes d8 (0x9ba0 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "xmss_verify").toBitVec.toInt)
 
 /-- Entry state of `xmss_verify` and `xmss_verify_bool`. -/
-private def sv : MachineData := { regs := { rsp := rsp, rdi := pk, rsi := msg, rdx := sig }, dmem := dm }
+private def sv : MachineData := { fsBase := 0, regs := { rsp := rsp, rdi := pk, rsi := msg, rdx := sig }, dmem := dm }
 /-- Entry state of `xmss_verify_checked` with valid arguments. -/
 private def sc : MachineData :=
-  { regs := { rsp := rsp, rdi := pk, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 2264 }, dmem := dm }
+  { fsBase := 0, regs := { rsp := rsp, rdi := pk, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 2264 }, dmem := dm }
 /-- Entry state of `xmss_verify_checked` with a null public key. -/
 private def si : MachineData :=
-  { regs := { rsp := rsp, rdi := 0, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 2264 }, dmem := dm }
+  { fsBase := 0, regs := { rsp := rsp, rdi := 0, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 2264 }, dmem := dm }
 
 private theorem rcLen : roundConstsBytes.length = 192 := by decide +kernel
 

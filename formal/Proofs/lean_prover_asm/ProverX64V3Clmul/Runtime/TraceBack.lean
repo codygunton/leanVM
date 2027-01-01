@@ -48,12 +48,12 @@ private theorem all_least {P : MachineState → Prop} {e : Effects} (h : e.All P
 variable [Host] {tc : MachineState → (MachineState → Prop) → Prop} {On P : MachineState → Prop} {s : MachineState}
 
 /-- **`Eventually` from the executions**: each execution from `s` has a place with `P`, and its states before that place are in `On`. `htc`: from a state in `On`, a step of the machine is a step of `tc`. -/
-theorem eventually_of_traces (htc : ∀ st Q, On st → step1 Host.exe st Q → tc st Q) (h : ∀ t, Trace t → t 0 = s → ∃ j, P (t j) ∧ ∀ n < j, On (t n)) : Eventually tc P s := by
+theorem eventually_of_traces (htc : ∀ st Q, On st → _root_.step1 Host.exe st Q → tc st Q) (h : ∀ t, Trace t → t 0 = s → ∃ j, P (t j) ∧ ∀ n < j, On (t n)) : Eventually tc P s := by
   classical
   by_contra hs
   -- each state has a next one; from a state in `On` where `Eventually` fails, one where it fails
-  have next : ∀ st, ∃ st', (((∃ Q, step1 Host.exe st Q) ∧ StepTo Host.exe st st') ∨ ((¬ ∃ Q, step1 Host.exe st Q) ∧ st' = st)) ∧ (¬ Eventually tc P st → On st → ¬ Eventually tc P st') := fun st ↦ by
-    by_cases hq : ∃ Q, step1 Host.exe st Q
+  have next : ∀ st, ∃ st', (((∃ Q, _root_.step1 Host.exe st Q) ∧ StepTo Host.exe st st') ∨ ((¬ ∃ Q, _root_.step1 Host.exe st Q) ∧ st' = st)) ∧ (¬ Eventually tc P st → On st → ¬ Eventually tc P st') := fun st ↦ by
+    by_cases hq : ∃ Q, _root_.step1 Host.exe st Q
     swap
     · exact ⟨st, .inr ⟨hq, rfl⟩, fun hb _ ↦ hb⟩
     obtain ⟨Q, hQ⟩ := id hq
@@ -74,8 +74,8 @@ theorem eventually_of_traces (htc : ∀ st Q, On st → step1 Host.exe st Q → 
 /-- **From each state there is an execution.** -/
 theorem trace_exists (s : MachineState) : ∃ t, Trace t ∧ t 0 = s := by
   classical
-  have next : ∀ st, ∃ st', ((∃ Q, step1 Host.exe st Q) ∧ StepTo Host.exe st st') ∨ ((¬ ∃ Q, step1 Host.exe st Q) ∧ st' = st) := fun st ↦ by
-    by_cases hq : ∃ Q, step1 Host.exe st Q
+  have next : ∀ st, ∃ st', ((∃ Q, _root_.step1 Host.exe st Q) ∧ StepTo Host.exe st st') ∨ ((¬ ∃ Q, _root_.step1 Host.exe st Q) ∧ st' = st) := fun st ↦ by
+    by_cases hq : ∃ Q, _root_.step1 Host.exe st Q
     · obtain ⟨Q, hQ⟩ := id hq
       obtain ⟨st', h⟩ := all_next hQ
       exact ⟨st', .inl ⟨hq, h⟩⟩
@@ -84,9 +84,9 @@ theorem trace_exists (s : MachineState) : ∃ t, Trace t ∧ t 0 = s := by
   exact ⟨fun n ↦ Nat.rec s (fun _ st ↦ f st) n, fun n ↦ hf _, rfl⟩
 
 /-- **`Eventually P` is: each execution comes to `P`.** -/
-theorem eventually_iff_traces : Eventually (step1 Host.exe) P s ↔ ∀ t, Trace t → t 0 = s → ∃ j, P (t j) :=
-  ⟨fun h _ ht h0 ↦ let ⟨j, _, hj⟩ := h.along_trace ht h0; ⟨j, hj⟩,
-    fun h ↦ eventually_of_traces (On := fun _ ↦ True) (fun _ _ _ ↦ id) fun t ht h0 ↦ let ⟨j, hj⟩ := h t ht h0; ⟨j, hj, fun _ _ ↦ trivial⟩⟩
+theorem eventually_iff_traces (hb : s.data.fsBase = Host.tp) : Eventually (step1 Host.exe) P s ↔ ∀ t, Trace t → t 0 = s → ∃ j, P (t j) :=
+  ⟨fun h _ ht h0 ↦ let ⟨j, _, hj⟩ := h.along_trace ht (h0 ▸ hb) h0; ⟨j, hj⟩,
+    fun h ↦ eventually_of_traces (On := fun _ ↦ True) (fun _ _ _ h _ ↦ h) fun t ht h0 ↦ let ⟨j, hj⟩ := h t ht h0; ⟨j, hj, fun _ _ ↦ trivial⟩⟩
 
 end
 

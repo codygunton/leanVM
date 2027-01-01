@@ -67,7 +67,7 @@ theorem gotSlotsT : GotSlots σT dmT :=
 
 /-- The entry state of both calls: the result at RDI, the return address at RSP. -/
 def sT (rsi rdx : UInt64) : MachineData :=
-  { regs := { rsp := 0x700008, rdi := 0x100000, rsi := rsi, rdx := rdx }, dmem := dmT }
+  { fsBase := 0, regs := { rsp := 0x700008, rdi := 0x100000, rsi := rsi, rdx := rdx }, dmem := dmT }
 
 theorem rspT (rsi rdx : UInt64) : rspOf (sT rsi rdx) = 0x700008 := rfl
 

@@ -27,7 +27,7 @@ open ProverAsm.Model.Orch (Execution Blocks)
 def EarlyExit [Host] (exits : List Int64) (st : MachineState) : Prop := st.pc ∈ exits ∨ AtStop st ∨ AtAllocFailure st
 
 /-- **A guarded step**: one from a state that is no `EarlyExit`. -/
-def Guarded [Host] (exits : List Int64) (st : MachineState) (next : MachineState → Prop) : Prop := ¬ EarlyExit exits st ∧ step1 Host.exe st next
+def Guarded [Host] (exits : List Int64) (st : MachineState) (next : MachineState → Prop) : Prop := ¬ EarlyExit exits st ∧ _root_.step1 Host.exe st next
 
 end
 

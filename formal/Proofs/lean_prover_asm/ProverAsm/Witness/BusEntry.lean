@@ -663,7 +663,7 @@ theorem frobeniusAtE (m : MachineData) (hd : m.dmem = dmE) (hs : Apart 0x85000 6
 def aP : ProductsArgs := ⟨4, fun _ ↦ P16, fun _ ↦ leaves9, fun t ↦ lbufs t.val, psE⟩
 
 def sP : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspP, rdi := UInt64.ofBitVec resA, rsi := UInt64.ofBitVec lvA,
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspP, rdi := UInt64.ofBitVec resA, rsi := UInt64.ofBitVec lvA,
               rdx := UInt64.ofBitVec psA },
     dmem := dmE }
 
@@ -721,7 +721,7 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := 
 def aT : TableArgs := ⟨six, (List.range 6).map tbufs, zeta4, psE⟩
 
 def sT : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspT, rdi := UInt64.ofBitVec tresA, rsi := UInt64.ofBitVec inA,
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspT, rdi := UInt64.ofBitVec tresA, rsi := UInt64.ofBitVec inA,
               rdx := UInt64.ofBitVec zA, rcx := 4, r8 := UInt64.ofBitVec psA },
     dmem := dmE }
 
@@ -892,7 +892,7 @@ def aB : BalanceArgs :=
   ⟨Lb, List.replicate 5 [], colBufsB, fun p ↦ InRegions (inEnts.map fun e ↦ (e.1, e.2.1)) p, psE⟩
 
 def sB : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspB, rdi := UInt64.ofBitVec resB, rsi := UInt64.ofBitVec pushA,
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspB, rdi := UInt64.ofBitVec resB, rsi := UInt64.ofBitVec pushA,
               rdx := 3, rcx := UInt64.ofBitVec pullA, r8 := 3, r9 := 0 },
     dmem := dmE }
 

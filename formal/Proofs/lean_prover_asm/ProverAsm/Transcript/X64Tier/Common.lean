@@ -422,7 +422,7 @@ theorem wordAt_of_bytes [Kraken.Labels] {d : DataMem} {a w : BitVec 64}
     (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf w i)) :
     ProverAsm.Runtime.WordAt d a 8 w.toNat := by
   refine ⟨fun i hi => by rw [h i hi]; rfl, ?_⟩
-  let env : Env := Env.ofMachine ({ dmem := d } : MachineData) [(a, 8)]
+  let env : Env := Env.ofMachine ({ fsBase := 0, dmem := d } : MachineData) [(a, 8)]
   have hb : env.base 0 = a := rfl
   have := load_toNat_wordOf env 0 0
   rw [hb, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this

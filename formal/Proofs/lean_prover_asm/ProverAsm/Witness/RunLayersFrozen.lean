@@ -38,7 +38,7 @@ def dW : DataMem := storeAll dm topEnts
 
 /-- The state: `sRl`'s registers but RSP, and that memory. -/
 def mW : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspW, rdi := UInt64.ofBitVec nttP, rsi := 0x20000, rdx := 2,
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspW, rdi := UInt64.ofBitVec nttP, rsi := 0x20000, rdx := 2,
               rcx := 0, r8 := 0, r9 := 1 },
     dmem := dW }
 
