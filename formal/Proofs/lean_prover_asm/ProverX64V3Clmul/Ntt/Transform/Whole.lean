@@ -125,10 +125,10 @@ theorem Call.Parts.start (H : c.Parts Ss k Sc St Sg Sr) (E : c.Entry it)
       (E.clear_after H.tlsStack (h5.frame rfl rfl))).mono fun _ h => h.imp_right .inl
   · exact (Pre.s430 hp hk h3).mono fun _ h4 => .inr (.inr h4)
 
-/-- **From the setup to the deep pass's dispatch, or to 1160**, or a stop. -/
-theorem Call.Parts.mid (H : c.Parts Ss k Sc St Sg Sr) (E : c.Entry it)
+/-- **From the start of `transform` to 842**, where the gathered layers and the replication are done, or a stop. -/
+theorem Call.Parts.mid842 (H : c.Parts Ss k Sc St Sg Sr) (E : c.Entry it)
     (he : it = c.sc.tbs 0 + addrOf inTaskDtpoffLabel) {s : MachineState} (h : c.Started k Sc it s) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ c.MidEnd k it st) s := by
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ c.AtM k it c842 (fun _ => True) st) s := by
   obtain ⟨kt, hkt⟩ := H.tile
   obtain ⟨S1, hS, hF⟩ : ∃ S1, S1 + 624 ≤ c.S ∧ FnSpec c.rt S1 c.cell (c.sc.tbs 0) c.sc.off := by
     obtain ⟨_, h1⟩ := H.replicate
@@ -140,10 +140,19 @@ theorem Call.Parts.mid (H : c.Parts Ss k Sc St Sg Sr) (E : c.Entry it)
   refine ((H.env E he).transpose_land hkt H.tlm H.tlmStack H.tlsStack H.tls E.tp h).bind fun s1 h1 => ?_
   rcases h1 with h1 | h1 | ⟨hds, h1⟩
   · exact .done _ (.inl h1)
-  · exact (Call.s820r_1021 E.pre H.code E.itOk E.arg E.offShared E.inl E.pub E.caller E.callerPool
+  · exact (Call.s820r E.pre H.code E.itOk E.inl E.pub E.caller E.callerPool
       (h1.atM E.pre E.itOk E.inl E.pub E.caller E.callerPool)).mono fun _ => .inr
-  · exact (Call.s820_1021 E.pre H.code E.itOk E.arg E.offShared E.inl E.pub E.caller E.callerPool E.mid hS hF he hds
-      h1).mono fun _ => .inr
+  · exact (Call.s820t E.pre H.code E.itOk E.arg E.offShared E.pub E.inl E.caller E.callerPool E.mid hS hF he hds
+      h1).bind fun _ h2 => (Call.s841 E.pre H.code E.itOk E.inl E.pub E.caller E.callerPool h2).mono fun _ => .inr
+
+/-- **From the setup to the deep pass's dispatch, or to 1160**, or a stop. -/
+theorem Call.Parts.mid (H : c.Parts Ss k Sc St Sg Sr) (E : c.Entry it)
+    (he : it = c.sc.tbs 0 + addrOf inTaskDtpoffLabel) {s : MachineState} (h : c.Started k Sc it s) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ c.MidEnd k it st) s := by
+  refine (H.mid842 E he h).bind fun s1 h1 => ?_
+  rcases h1 with h1 | h1
+  · exact .done _ (.inl h1)
+  · exact (Call.s842_1021 E.pre H.code E.itOk E.arg E.offShared E.inl E.pub E.caller E.callerPool h1).mono fun _ => .inr
 
 /-- **`hand_over`**, from 1160 with every layer done, to the return, or a stop. -/
 theorem Call.Parts.hand {Bad : BitVec 64 → Prop} (H : c.Parts Ss k Sc St Sg Sr) (E : c.Entry it)
