@@ -117,8 +117,10 @@ column `col` at R8, R9, at least `25 · 2^n_log` words (the Rust's `assert!`); t
 block below `2^63` (`Extent::new`); the result's 88 bytes mapped; the read-only data (`fromCommittedTables`),
 the round constants, the job's vtable; the `tls_index` at `inTaskTlsIndexLabel` (offset `0`) and `IN_TASK`
 at `sc.tbs 0 + addrOf inTaskDtpoffLabel` clear (`for_each` panics when it is set). The arguments, `IN_TASK`'s
-byte, the tables, the vtable, the round constants and the `tls_index` apart, off the stack, none of the
-runtime's (`Regions`); none of them a scratch's (`ScratchPre`); the panic counter apart (`PanicFree`); the
+byte, the tables, the vtable and the `tls_index` off the stack, none of the runtime's, and apart, but two of
+those that no code writes (the tables, the vtable, the `tls_index`) may share bytes (`RegionsRo`: the linker
+merges equal constants, as `.LCPI206_4`, `.LCPI207_4` and `.LCPI209_4`, and the swap masks; each still holds
+its bytes at its label); none of them a scratch's (`ScratchPre`); the panic counter apart (`PanicFree`); the
 read-only data none of the runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a
 dispatch reads apart from what the call writes (`SharedApart`), but what no code writes (the tables, the vtable, the
 `tls_index`, `ro`) may share bytes with what a worker's start only reads (`ThreadRo`), as in `OodPre`: the linker can
@@ -131,6 +133,7 @@ def FromCommittedPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T 
   let rs := fromCommittedRegions m col ++ tableRegions fromCommittedTables ++
     vtableRegions (dispatchVtables fromCommittedVtables) ++
     [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+  let rw := fromCommittedRegions m col ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
   let ro := tableRegions fromCommittedTables ++ vtableRegions (dispatchVtables fromCommittedVtables) ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel]
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
@@ -143,7 +146,7 @@ def FromCommittedPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T 
     VtablesAt m.dmem fromCommittedVtables ∧ ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
-    Regions σ m S rs ∧ ScratchPre T sc rs ∧ PanicFree S (rs ++ sc.regions T) m ∧
+    RegionsRo σ m S rw ro ∧ ScratchPre T sc rs ∧ PanicFree S (rs ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions fromCommittedTables ++
       vtableRegions (dispatchVtables fromCommittedVtables) ++
       [(ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
