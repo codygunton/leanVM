@@ -717,6 +717,33 @@ visible; stops halt threads). Records on pfv-a `~/prover-fv/inputs/records/{kecc
 4. CLAIMS-ENDS.md part 4, items 1 to 4 (lane A): `EndsAt`/`EndedT` with `Stp ⊆ AtStop`; `site_hyp` with library calls, on `SeqOffLib.Claims`; `DrainEndsTo Stp`; `StartEnd.refused` as an end (`Spawn.StartRefused` in `Stp`; `RefusedOff` covers the pool side).
 5. After lane B's callrule-land on main: merge, then port to the full calling rule (`drafts/live/CALLRULE-PORT.md`, gate `pfv-callrule`).
 
+## Step 2, twentieth part (worker `ThreadPool19`, branch `a-threads3`; the Threads modules built, not `all`)
+
+**Done:**
+- **`IdleView.cover`, thread 0's rseq area** (`52ac331a7c`, `Pool/NextOpen.lean`). `cover` now leaves out `Rseq (L.tp 0)`, as `Mine` does. A new field `rseq` says the area is the runtime's or unmapped at `o` (LibraryView: the thread model's `LibCalls.own` holds every rseq area). `keep`, `gen` and `entry` have no such gap: no site keeps an rseq byte, and both words lie in the `Pool`.
+- **The stop set of `drain`'s end** (`e3764dd0f6`). This follows the plan owner's ruling on CLAIMS-ENDS item 3: no `DrainEndsTo`, so `DrainEnds` keeps its fixed set.
+  - `EndsAt`, `EndedT` and `Ended` take a stop set `Stp`.
+  - `Stp` reads the place and the registers only (`DrainWalk.NoMem`).
+  - A claim's sequential stop set is weakened to `Stp` before the lift (`hst : ∀ s, stop s → Stp s`, with `hNM`). `stp_of_at` carries a claim's stop over to the thread's own state.
+  - `SafeAt`, `SafeFoot`, `SafeRd`, the `site_*`/`repl_*` theorems, `entry_rd`, `site_dispatch` and `InD` all take `Stp`.
+  - `noMem_atStop`, `noMem_abortStop`, `abortStop_atStop`: a site weakened to `AbortStop` meets the pool's invariant, which runs up to the first stop entry.
+  - The pool's worker positions (`WPos`, `JPos`, `WorkerHyp`, `WLater`, the replicate window) keep `AtStop`.
+  - **Cannot be weakened to `AbortStop`: `step_sums::<1>`** (`Site/StepSums.lean`). Its claims stop at `AtStop` (`fold_group` panics, `claimRun1`), so it stays at `Stp := AtStop`.
+- **A start that does not reach its loop ends the dispatch** (`c6382a86b5`, `Pool/Off.lean`: `startEnd_ends`, `noMem_startRefused`). Item 4 of the same part.
+- **Merge of fork main `ec4af1d7d1`** (callrule-land, `6c1dcf93c8`).
+  - This branch's `SeqOffLib.Claims` is kept, and main's `MemCalls rt.loose` is taken.
+  - `SeqOffLib.Claims` walks `RunStepOff` at `rt.loose`, as main's `ClaimRunIn` walks `RunStepIn`.
+  - The gate asks one line, `entry …Pool.SeqOffLib.Open syscall`, now in `pfv-callrule.tsv`.
+- **`Bo i := PoolBo`, and `StartOff` at 0** (next commit). `offHyp_poolBo` is `offHyp_of` at `PoolBo`. The parking path's accesses lie in it at every generation, because `ParkBo` does not read `w64`. `startOff_zero` gives `StartOff` at 0 from `StartSafe`'s conclusion from 0, and `startOff_end0` gives it from a `StartEndAt` at 0.
+
+**Left:**
+1. **`OffHyp.start` from `WorkerAt`**: three pieces are still needed.
+   - `StartSafe`'s conclusion at 0 for every `M`. `StartSafe` asks `KeepOn … 0 0 M` and `CountOn` of the others, that is, the pool's rely up to `M`.
+   - On the parking path, `¬ Back … 0`. `PT.back195` cannot hold at `PPos … 0 0` (it needs a load before moment 0). `PT.back66` can: a worker at 66 at moment 0 belongs in `WorkerLoopAt`, so the row's `WorkerParkAt` should exclude it. `PPos.seg` at a place of the way back is not checked.
+   - `ParkPool` from the layout.
+2. **`site_hyp` for claims with allocator calls** (`LocalJob`, `SinkParts`). Today's `site_hyp` is already on `SeqOffLib.Claims` with `MemCalls`, but its read set `R` is constant. `LocalJob`'s claims call `calloc`, `free` and `realloc` (`RtCallIn`, `FreeIn`, `ReallocIn`) under a ghost state. That needs lifting each allocator call to a `StepAt` of the thread model (from `AllocCalls`), as `stepAt_mem` does for the memory calls. Not started.
+3. `IdleView`'s fields, **FixesOff**, and item 5 (the cause in the run's history) as before.
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):
