@@ -245,10 +245,27 @@ theorem not_wrAt_of {i n : Nat} {x : MachineData} {Wc : Nat → Nat → BitVec 6
   · exact hc h
   · exact hw v w h
 
+/-- **`drain`, safe up to the move after a step of it, keeps the bytes `K` on the thread's view there**, `K` no byte
+`drain` writes at that step (`WrAt`) nor one the library owns after it: `SafeRd` up to `m + 1` gives `FootOn` up to
+there, `drain` not having ended up to `m`. -/
+theorem keep_of_safeRd {i n m : Nat} {x : MachineData} {job : Job} {J' : DataMem → Prop}
+    {Wc Rdc : Nat → Nat → BitVec 64 → Prop} {F : BitVec 64 → Prop}
+    (hsafe : SafeRd r i n (F := F) x job J' Stp Wc Rdc (m + 1)) (hnm : n ≤ m)
+    (hne : ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i x Stp n') (hIS : IS r i m) {K : BitVec 64 → Prop}
+    (hKW : ∀ q, K q → ¬ WrAt r i n x Wc m q) (hKl : ∀ q, K q → ¬ Call.own (r.s (m + 1)).lib q) :
+    Lift.Keeps K ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) := by
+  have hfoot : FootOn r i n x Wc n (m + 1) := by
+    rcases hsafe with ⟨-, hf, -⟩ | ⟨n'', b1, -, -, -, hf, -, -, t', ht', hr', he⟩
+    · exact hf
+    · rcases Nat.lt_or_ge n'' (m + 1) with h | h
+      · exact absurd (ended_of ht' hr' he) (hne n'' b1 (by omega))
+      · exact fun j g1 g2 ↦ hf j g1 (by omega)
+  exact fun q hq ↦ (hfoot m hnm (Nat.lt_succ_self m) hIS).1 q ⟨hKW q hq, hKl q hq⟩
+
 /-- **A thread's `drain` from a dispatch window keeps the bytes `K` on its view at each of its steps before it has
 ended**, `K` no byte `drain` writes (`WrAt`: its frame, the counter, its claims' bytes) nor one the library owns:
 `SafeRd` up to the step's next moment, inside the window since `drain` ends before `b` (`hend`), gives `FootOn`
-there. `WorkerHyp.drainW`'s clause, with `K` the loop frame's two words (`FWordByte`). -/
+there (`keep_of_safeRd`). `WorkerHyp.drainW`'s clause, with `K` the loop frame's two words (`FWordByte`). -/
 theorem drainW_of_window {i n b : Nat} {x : MachineData} {job : Job} {J' : DataMem → Prop}
     {Wc Rdc : Nat → Nat → BitVec 64 → Prop} {F : BitVec 64 → Prop}
     (hsafe : ∀ M, n ≤ M → M ≤ b → SafeRd r i n (F := F) x job J' Stp Wc Rdc M)
@@ -259,13 +276,7 @@ theorem drainW_of_window {i n b : Nat} {x : MachineData} {job : Job} {J' : DataM
   intro m h1 h2 hIS q hq
   obtain ⟨n', a1, a2, a3⟩ := hend
   have hmb : m < b := Nat.lt_of_not_le fun h ↦ h2 n' a1 (by omega) a3
-  have hfoot : FootOn r i n x Wc n (m + 1) := by
-    rcases hsafe (m + 1) (by omega) hmb with ⟨-, hf, -⟩ | ⟨n'', b1, -, -, -, hf, -, -, t', ht', hr', he⟩
-    · exact hf
-    · rcases Nat.lt_or_ge n'' (m + 1) with h | h
-      · exact absurd (ended_of ht' hr' he) (h2 n'' b1 (by omega))
-      · exact fun j g1 g2 ↦ hf j g1 (by omega)
-  exact (hfoot m h1 (Nat.lt_succ_self m) hIS).1 q ⟨hKW m q hq, hKl (m + 1) q hq⟩
+  exact keep_of_safeRd (hsafe (m + 1) (by omega) hmb) h1 h2 hIS (fun q hq ↦ hKW m q hq) (hKl (m + 1)) q hq
 
 /-- **No worker is joined where a site's wait has ended**: `exited` is the entry word's joins, so by the balance no
 worker is joined. -/

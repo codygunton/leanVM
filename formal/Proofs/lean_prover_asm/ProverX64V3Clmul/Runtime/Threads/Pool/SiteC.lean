@@ -67,7 +67,10 @@ theorem worker_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed C
   · exact absurd (hdr h) hnin
   · obtain ⟨t, ht, hr, hw⟩ := h
     obtain ⟨hDi, ha, hBc, e, hne, hem, hnE, hstill⟩ := hret ⟨t, ht, hr, hw⟩
-    exact (ret_foot hsys hsp hl hp hl205 hnw hDi hBc ha hne hem hmb hnE hF hstill ht hr hw hmX hXW).mono
+    have hin : InD r D n X AtStop b i (e - 1) := ⟨hDi, by omega, by omega, fun n' g1 g2 ↦ hnE n' g1 (by omega)⟩
+    have hfd := (hF i (e - 1) (by omega) (by omega)).mono (Wr' := WrD r i (n i) (X i) W S (wk i) (B i) (e - 1))
+      (fun q h ↦ h.elim (fun h ↦ h.2) fun h ↦ absurd hin h.1) fun _ h ↦ h
+    exact (ret_foot hsys hsp hl hp hl205 hnw hDi hBc hne hem hmb hfd hstill ht hr hw hmX hXW).mono
       (fun _ h ↦ h) hXR
   · exact absurd h hst
   · exact (hoff h).mono (fun _ h ↦ .inl h) fun _ h ↦ h
