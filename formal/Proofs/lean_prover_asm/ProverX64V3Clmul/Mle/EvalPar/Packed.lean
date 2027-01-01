@@ -102,7 +102,7 @@ theorem packed_call {Stp : MachineState → Prop} (hPE : PackedEqIn Stp rt rt' S
   have hpc : pc = Kraken.label! Field.MultilinearPackedEq.entryLabel := h.pc
   subst hpc
   exact Eventually.bind (hPE (S - 304) σ sc.lines _ d hpre') fun st' h' ↦
-    h'.elim (fun ⟨h1, h2, h3⟩ ↦ cont st' (h1.trans h.ret) h2 h3) fun hs ↦ .done _ (hR _ hs.2)
+    h'.elim (fun ⟨h1, h2, h3⟩ ↦ cont st' (h1.trans h.ret) h2 h3) fun hs ↦ .done _ (hR _ hs)
 
 end
 

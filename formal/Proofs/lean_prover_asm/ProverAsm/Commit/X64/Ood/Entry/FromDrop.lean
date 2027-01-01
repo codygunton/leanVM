@@ -266,14 +266,12 @@ variable [Host] {rt : Runtime} {S Sd Sr : Nat} {σ : RtState} {T : Nat} {pool wp
 start. -/
 def lateSlots : List (Nat × Nat) := (192, 32) :: (initSlots ++ announceSlots)
 
-/-- **From 2656 to the commitment, with the frame**: `drop_commit`, and each byte of the frame off `lateSlots` is as at
+/-- **From 2656 to the commitment, with the frame and the stops `Stp` of the proof's growth**: `drop_commit`, and each byte of the frame off `lateSlots` is as at
 2656. -/
-theorem drop_commit_frame (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kd kr kf : Nat}
+theorem drop_commit_to {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kd : Nat}
     (hd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd)
-    (hr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
-    (hf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) (hmal : MallocSpec rt Sr)
-    (hre : ReallocSpec rt Sr) (hdrop : DropTraceSpecNoStop rt Sd) (hSd : Sd + 8 ≤ S)
-    (hSx : ProverAsm.Statement.TranscriptTier.duplexStack + 16 ≤ S) (hSr : Sr + 96 ≤ S)
+    (hRS : ProverAsm.Runtime.X64.ReserveFs.ReserveFull Stp rt Sr) (hdrop : DropTraceSpecNoStop rt Sd) (hSd : Sd + 8 ≤ S)
+    (hSx : ProverAsm.Statement.TranscriptTier.duplexStack + 16 ≤ S) (hSr : Sr + 16 ≤ S)
     (h : CommitPre rt S σ T pool wp cell sc startLoc msg m) (e : OodStart S σ T pool wp cell sc msg m)
     (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
     (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
@@ -289,7 +287,7 @@ theorem drop_commit_frame (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.
       OodEntry S σ' T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m))
         (announcedBytes (sizesOf m)) pv 8 st.data ∧
       ∀ o, 8 ≤ o ∧ o < 2888 → (∀ s ∈ lateSlots, o < s.1 ∨ s.1 + s.2 ≤ o) →
-        st.data.dmem.get? (frameAt m o) = m.dmem.get? (frameAt m o)) ∨ AllocStop st) ⟨m, Host.addrOf (k + 2656)⟩ := by
+        st.data.dmem.get? (frameAt m o) = m.dmem.get? (frameAt m o)) ∨ Stp st) ⟨m, Host.addrOf (k + 2656)⟩ := by
   have hS : 8 ≤ S := by omega
   have hRt := h.2.2.2.1
   have hstk := hRt.1
@@ -356,7 +354,7 @@ theorem drop_commit_frame (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.
       · rw [hiv2, h9] at hr
         rw [hrsp]
         exact hl.apart r hr
-  refine (start_commit hp hd hr hf hmal hre hSx hSr hi h2 e2).mono fun st hs => hs.imp_left ?_
+  refine (start_commit hp hd hRS hSx hSr hi h2 e2).mono fun st hs => hs.imp_left ?_
   rintro ⟨hpc, σ', pv, hq, hc, ho⟩
   rw [hsz2, hsz1] at ho
   have hw : frameWord st.data 1832 = frameWord m 1832 :=
@@ -375,6 +373,32 @@ theorem drop_commit_frame (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.
   rw [show frameAt m2 o = frameAt m o by unfold frameAt; rw [hrsp]] at r1
   rw [show frameAt m1 o = frameAt m o by unfold frameAt; rw [a1.rsp]] at r2
   exact r1.trans (r2.trans r3)
+
+/-- **From 2656 to the commitment, with the frame**: `drop_commit`, and each byte of the frame off `lateSlots` is as at
+2656. -/
+theorem drop_commit_frame (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kd kr kf : Nat}
+    (hd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd)
+    (hr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
+    (hf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) (hmal : MallocSpec rt Sr)
+    (hre : ReallocSpec rt Sr) (hdrop : DropTraceSpecNoStop rt Sd) (hSd : Sd + 8 ≤ S)
+    (hSx : ProverAsm.Statement.TranscriptTier.duplexStack + 16 ≤ S) (hSr : Sr + 96 ≤ S)
+    (h : CommitPre rt S σ T pool wp cell sc startLoc msg m) (e : OodStart S σ T pool wp cell sc msg m)
+    (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
+    (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
+    (hb : LendOff σ S T pool wp cell sc msg (traceBlocks m.dmem (frameAt m 536)) m)
+    (hl : LateIn S σ (traceBlocks m.dmem (frameAt m 536)) iv pi p len w m) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧ ∃ σ1 m1 σ' pv,
+      rspOf m1 = rspOf m ∧ (∀ r, calleeSaved r = true → reg m1 r = reg m r) ∧
+      proveCommitLoc.msg st.data = proveCommitLoc.msg m ∧
+      (Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ' st.data ∧
+        ∀ q, InRegions (pv.block 1) q → Lent σ m (traceBlocks m.dmem (frameAt m 536)) q) ∧
+      StartPost rt S σ1 iv pi m1 st.data σ' pv ∧
+      CommitPre rt S σ' T pool wp cell sc proveCommitLoc msg st.data ∧
+      OodEntry S σ' T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m))
+        (announcedBytes (sizesOf m)) pv 8 st.data ∧
+      ∀ o, 8 ≤ o ∧ o < 2888 → (∀ s ∈ lateSlots, o < s.1 ∨ s.1 + s.2 ≤ o) →
+        st.data.dmem.get? (frameAt m o) = m.dmem.get? (frameAt m o)) ∨ AllocStop st) ⟨m, Host.addrOf (k + 2656)⟩ :=
+  drop_commit_to hp hd (ProverAsm.Runtime.X64.ReserveFs.reserve_grow_spec hr hf hmal hre (Nat.le_refl _)).full hdrop hSd hSx (by omega) h e htr hreg hb hl
 
 /-- **From 2656 to the commitment.** `m1` is the state at 2950: the transcript's part of the result speaks of it. The
 announced sizes are the frame's words at 2656, and the message's address is as there: `witness_msgNe` says at 2656 that
@@ -407,6 +431,7 @@ end
 
 end
 
+#guard_axioms drop_commit_to
 #guard_axioms drop_commit_frame
 #guard_axioms drop_commit
 

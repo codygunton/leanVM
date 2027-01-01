@@ -29,10 +29,9 @@ def rowC5_07 : Row :=
         atStop c.id "le" (fun _ ↦ decide (4096 + 8 ≤ oodStack)) (fun _ ↦ "") "Sr = 4096, S = 40000",
         atStop c.id "le#2" (fun _ ↦ decide (ProverAsm.Statement.TranscriptTier.duplexStack + 8 ≤ oodStack)) (fun _ ↦ "") "S = 40000",
         .notChecked "CallSpec" "a contract over all states",
-        .notChecked "MleEvalParSpecIn" "a contract over all states",
+        .notChecked "MleEvalParSpecNamed" "a contract over all states",
         .notChecked "DuplexSpec" "a contract over all states",
-        .notChecked "ReserveStop" "a contract over all states",
-        .notChecked "forall" "free: q, any condition; proof" ] ++
+        .notChecked "ReserveGrowSpec" "a contract over all states" ] ++
       (commitPrePremises "CommitPre." a.id oodStack ++ oodEntryPremises "OodEntry." a.id oodStack).map End.onQuiet ++
       [ End.atOodHeld a.id c.id oodStack ((oodPrePremises "AtOodHeld.OodPre." c.id oodStack).map End.onQuiet) ] ++
       (oodPrePremises "+ AtOodHeld.OodPre." c.id oodStack).map End.onQuiet ++
