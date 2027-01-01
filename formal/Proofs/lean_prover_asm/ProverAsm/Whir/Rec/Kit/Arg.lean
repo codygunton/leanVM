@@ -100,10 +100,10 @@ variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp t
 
 /-- **The environment of a template with the frame and one more region** is well formed. -/
 theorem frame2_wf (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 8) (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines own st.data)
-    (hS : F + 8 ≤ S) {b : BitVec 64} (hA : A.regions g = [(rspOf m0 - BitVec.ofNat 64 (F + 8), F + 16 + 8), (b, n)]) (h0 : 0 < n) (hm : Mapped st.data.dmem b n) (hw : NoWrap b n)
+    (hS : F + 8 ≤ S) (hF : F % 16 = 8) {b : BitVec 64} (hA : A.regions g = [(rspOf m0 - BitVec.ofNat 64 (F + 8), F + 16 + 8), (b, n)]) (h0 : 0 < n) (hm : Mapped st.data.dmem b n) (hw : NoWrap b n)
     (hoff : ∀ q, InRange b n q → ¬ scratchRet m0 S q ∧ ¬ InRange (off (rspOf m0) 8) 8 q) : (A.envAt k g st.data).WFRo := by
   let A0 : Cut2 := { i := 0, rs := [(17, F + 16 + 8)], regs := [], words := [] }
-  have hwf := frame_wf (k := k) (A := A0) (g := fun _ ↦ rspOf m0 - BitVec.ofNat 64 (F + 8)) H hAr h hS ⟨rfl, rfl, rfl, rfl, rfl, fun _ hw ↦ absurd hw List.not_mem_nil⟩ rfl
+  have hwf := frame_wf (k := k) (A := A0) (g := fun _ ↦ rspOf m0 - BitVec.ofNat 64 (F + 8)) H hAr h hS ⟨rfl, rfl, hF, ⟨[], rfl, fun _ h ↦ absurd h List.not_mem_nil⟩, rfl, rfl, fun _ hw ↦ absurd hw List.not_mem_nil⟩ rfl
   have hb : (A0.envAt k (fun _ ↦ rspOf m0 - BitVec.ofNat 64 (F + 8)) st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 (F + 8), F + 16 + 8) := rfl
   have hw0 := hwf.noWrap 0 _ _ hb
   have h1 := H.rsp

@@ -142,11 +142,13 @@ theorem lastSent_ground (h : lastSent π levels start l = some s) (hl : levels[l
 /-- The variables left after the folds of the levels `0` to `l`. -/
 def muAfter (μ : Nat) (levels : List Whir.Level) (l : Nat) : Nat := μ - ((levels.take (l + 1)).map (·.fold)).sum
 
-/-- The checks of one level, `l`, of a ladder on `2^μ` scalars. -/
-def levelOk (μ : Nat) (levels : List Whir.Level) (l : Nat) : Bool :=
-  Nat.blt 0 (muAfter μ levels l) && levels[l]?.all fun level ↦ Nat.blt 0 level.fold && Nat.ble level.queries 1000 && Nat.ble level.logInvRate 24
+theorem muAfter_eq (μ : Nat) (levels : List Whir.Level) (l : Nat) : muAfter μ levels l = μ - ((levels.take (l + 1)).map (·.fold)).sum := by rw [muAfter]
 
-theorem ladder_table : ((List.range 31).all fun μ ↦ (List.range 5).all fun ρ ↦ (List.range ((Whir.ladder μ ρ).getD []).length).all (levelOk μ ((Whir.ladder μ ρ).getD []))) = true := by
+/-- The checks of one level, `l`, of a ladder on `2^μ` scalars at the rate `2^-ρ`. -/
+def levelOk (ρ μ : Nat) (levels : List Whir.Level) (l : Nat) : Bool :=
+  Nat.blt 0 (muAfter μ levels l) && levels[l]?.all fun level ↦ Nat.blt 0 level.fold && Nat.blt 0 level.queries && Nat.ble level.queries 1000 && Nat.ble ρ level.logInvRate && Nat.ble level.logInvRate 24
+
+theorem ladder_table : ((List.range 31).all fun μ ↦ (List.range 5).all fun ρ ↦ (List.range ((Whir.ladder μ ρ).getD []).length).all (levelOk ρ μ ((Whir.ladder μ ρ).getD []))) = true := by
   decide +kernel
 
 theorem ladder_some {μ ρ : Nat} (h : Whir.ladder μ ρ = some levels) : μ < 31 ∧ ρ < 5 := by
@@ -160,7 +162,7 @@ theorem ladder_some {μ ρ : Nat} (h : Whir.ladder μ ρ = some levels) : μ < 3
 
 /-- **The sizes of level `l`** of an admissible ladder. -/
 theorem ladder_sizes {μ ρ : Nat} (h : Whir.ladder μ ρ = some levels) (hl : levels[l]? = some level) :
-    0 < muAfter μ levels l ∧ 0 < level.fold ∧ level.queries ≤ 1000 ∧ level.logInvRate ≤ 24 := by
+    0 < muAfter μ levels l ∧ 0 < level.fold ∧ 0 < level.queries ∧ level.queries ≤ 1000 ∧ ρ ≤ level.logInvRate ∧ level.logInvRate ≤ 24 := by
   obtain ⟨h1, h2⟩ := ladder_some h
   have ht := List.all_eq_true.mp (List.all_eq_true.mp ladder_table μ (List.mem_range.mpr h1)) ρ (List.mem_range.mpr h2)
   rw [h, Option.getD_some] at ht
