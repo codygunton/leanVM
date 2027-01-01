@@ -957,16 +957,28 @@ box, and K3's lines in the pinned assembly).
     so `OwnApart`). Layout: `ParkLay.cur`, `ParkPool.curap`; `PoolApart.cnt`, `PoolApart.cur` with `hapC_of` and
     `hapCur_of`.
 
+- **The joint induction over time, the parking half** (`5372c8ab3f`, `acc52349fc`, `c939366826`, and the commit of
+  `offPark_at`). A horizon `N` on what comes from the others' footprints:
+  - `ParkHyp`, `ParkRun`/`ParkPool`: the others' moves at `m` (`frame`, `kc`, `kcur`) for `m < N`, the array word
+    at `m` (kept by the moves before `m`) for `m ≤ N`. `OffHyp`, `OffPark`, `OffBuf` (`m ≤ N`), `WorkerHyp.off`,
+    `ParkBack`, `JoinsBounded` carry `N`; every lemma down to `poolInv_run_gen` takes the moment below `N`.
+  - A worker's own step at `N` needs no move of the others at `N`: `ppos_quiet`, `ppos_quiet_run`, `park_quiet`
+    (quiet up to `m ≤ N`); `off_quiet`, `off_footAt`, `off_foot_park` hold up to `N`.
+  - `pool_feet` now asks `hOff` and `hPk` **per move**: at the horizon `M` from the footprints below `M`, used at the
+    move `M`. So the table no longer needs the parkings' premises at every moment.
+  - `offPark_at` (`ParkL`): `hPk`'s `OffPark … T N` from the footprints below `N` (`parkRun_of` with `hf` below `N`),
+    the layout (`ParkLayAt`, `hapS`/`hapA`/`hapC`/`hapCur`, which `hapS_of`… give from `PoolApart`), K2 (`hI`) and,
+    per parking, the count's base and `CURRENT`'s value there (`hpk`).
+
 **Left, in Main's order:**
-1. `pool_feet`'s `hpos` and the cycle `pool_feet` ↔ `OffPark` (the joint induction over time). The design found:
-   `wpos_step` at `m` uses `WorkerHyp`'s fields only at `m` (`frame m`, `mapF m`/`m + 1`, `mapG m`, `mapE m`, `drain`
-   up to `m + 1`, `off` at `m`, `drainW` at `m`), and `park_run` up to `m` uses `ParkHyp`'s footprint fields (`frame`,
-   `arr`, `kc`, `kcur`) only below `m + 1`. So: (a) give `ParkHyp`, `OffHyp`, `OffPark`, `OffBuf` a horizon `N`
-   (those four fields, and `off`, asked for `m < N`; `park_run` and the `worker_off*`/`*_buf` lemmas for `m < N`);
-   (b) slice `WorkerHyp` to one moment (`WorkerAt m`) for `wpos_step`/`ready_*`, with `WorkerHyp → ∀ m, WorkerAt m`;
-   (c) in `pool_feet`, take `hpos` from `wpos_upto` with the horizon `M`, all premises up to `M` built from the
-   footprints below `M` (`parkRun_of` with `hapS_of`, `hapA_of`, `hapC_of`, `hapCur_of`). Consumers to touch:
-   `Off`, `OffPool`, `ParkL`, `Table`, `Position`, `Joins` (`W.off`), `SiteC`, `WRegs` (`OffFrom`'s `ParkHyp`).
+1. The joint induction, the rest:
+   - `hOff`'s `OffHyp … M`: `OffHyp.frame` and the start's frame (`worker_off_start`, `start_buf`, `StartOffTo`) still
+     ask every moment; give them the horizon as `ParkHyp.frame`, then an `offHyp_at` as `offPark_at`.
+   - `hpos`: `wpos_upto` with `M ≤ N` needs `WorkerHyp … N` (its `frame` and `drain` still ask every moment: horizon
+     them as `off`), `OffBuf … N` (from `off_foot`), `JoinsBounded … N` and `PoolAt` up to `M` (`poolInv_run_gen`
+     with `N := M`, its `ParkBack … M` from `parkBack_of_off`).
+   - `hpk`'s per-parking facts: the count's base (K7's) and `CURRENT`'s value at each parking, from the start's store
+     at 35 and the loop's and `drain`'s footprints off `CURRENT` between parkings (the start line gives the store).
 2. `hret`, `hA`/`hB`, `h0F`: site facts (`ret_foot` in the window; `drain_safe`, `site_keeps`; `Site0`/`JointSite`,
    `Thread0Off`), given at replicate's site (items 7–12).
 3. Replicate's items 7–12 (`DRAIN-ENDS.md` §1), then POOL's setup in the thread model.

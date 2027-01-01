@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.StartFeet
 import ProverX64V3Clmul.Runtime.Threads.Pool.Mapped
+import ProverX64V3Clmul.Runtime.Threads.Pool.Table
 
 /-!
 # The parking path's premises at the pool's layout `L` (threads, step 2: POOL-INV items (b) and (c))
@@ -244,6 +245,56 @@ theorem parkRun_of {k : Nat} {L : PoolLayout} {rt : Runtime} {i n₀ N : Nat} {f
     mPark := I.mPark
     mErrno := I.mErrno
     stk := I.stk }
+
+/-- **`pool_feet`'s `hPk` at the horizon `N`, from the footprints below it** (the joint induction's step for the
+parkings): worker `i` of the pool's layout `L` (its loop RSP `sp0 - 376`, `CURRENT` in its block, `q56` three times
+its number), at each parking (`hpk`) running with its block, the count's base and `CURRENT` there (K7 and `CURRENT`'s
+value at a parking), the path's writes in `Bo`; the rest as `parkRun_of`, with the footprints `hf` only below `N`. -/
+theorem offPark_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N : Nat} {sp0 : BitVec 64}
+    {Bo : BitVec 64 → Prop}
+    (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib) (hsys : lib (Kraken.label! "syscall"))
+    (herr : lib (Kraken.label! "__errno_location"))
+    (hne : Kraken.label! "__errno_location" ≠ Kraken.label! "syscall")
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (hns : ∀ tb g st g' st' o, Spawn tb g st g' st' o →
+      st.pc ≠ Kraken.label! "syscall" ∧ st.pc ≠ Kraken.label! "__errno_location")
+    (stops : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels)
+    (hLM : LibModel rt Call lib L.errnoOff) (hOA : OwnApart Call (ThreadsOwn L)) (hok : ∀ m, Call.ok (r.s m).lib)
+    (hiT : i < L.T) (hY : ParkLayAt L rt i num sp0) (h0 : BufsOk (r.s 0)) (hthr0 : ((r.s 0).thr i).isSome)
+    {Wf : Nat → Nat → BitVec 64 → Prop} (hf : ∀ j m, m < N → FootAt r j m (Wf j m) (fun _ ↦ True))
+    (hapS : ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i → ∀ q, InRange (L.stack i).1 (L.stack i).2 q → ¬ Wf j m q)
+    (hapA : ∀ j m, NoStopBefore r L.T (m + 1) → ∀ q, InRange (L.p + BitVec.ofNat 64 576) 8 q → ¬ Wf j m q)
+    (hlibA : ∀ m q, InRange (L.p + BitVec.ofNat 64 576) 8 q → ¬ Call.own (r.s (m + 1)).lib q)
+    (harr0 : WordAt (Vw r i 0) (L.p + BitVec.ofNat 64 576) 8 L.wp.toNat)
+    (hapC : ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i → ∀ q, InRange (L.record i) 8 q → ¬ Wf j m q)
+    (hcown : ∀ m q, InRange (L.record i) 8 q → ¬ Call.own (r.s m).lib q)
+    (hapCur : ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i →
+      ∀ q, InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ Wf j m q)
+    (hcT : ∀ q, InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q →
+      InRange (L.tls i).1 (L.tls i).2 q)
+    (hI : ∀ w64, ParkInv Call r i ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
+      BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff L.T)
+    (hpk : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ →
+      ParkAt k (sp0 - 376#64) L.p (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num))
+        t₀.st (Vw r i n₀) →
+      t₀.mode = .run ∧ t₀.tb = (L.tls i).1 ∧ (∃ x, WordAt (Vw r i n₀) (L.record i) 8 x ∧ 2 ≤ x ∧ x + 2 < 2 ^ 63) ∧
+        WordAt (Vw r i n₀) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (L.record i + 16#64).toNat)
+    (hBo : ∀ q, ParkWr ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
+      BitVec.ofNat 64 (3 * num), 0#64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff q → Bo q) :
+    OffPark (Call := Call) k r L.p (sp0 - 376#64) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel))
+      (BitVec.ofNat 64 (3 * num)) i Bo L.T N := by
+  intro n₀ t₀ ht hpark
+  obtain ⟨hr, htb, hcnt, hc0⟩ := hpk n₀ t₀ ht hpark
+  have hY' : ParkLay ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
+      BitVec.ofNat 64 (3 * num), reg t₀.st.data .r13⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff (L.stack i) := by
+    unfold ParkLayAt at hY
+    exact ⟨hY.nwP, hY.nwS, hY.stack, hY.pool, hY.aFlag, hY.aCura, hY.aCount, hY.aPark, hY.aErrno, hY.palign,
+      hY.cur2, hY.al, hY.cnt, hY.cur⟩
+  rw [htb]
+  exact ⟨hr, rt, L.record i, L.wp, L.errnoOff, _,
+    parkHyp_of (parkPool_at (parkRun_of hp hlib hsys herr hne hsp hns stops hLM hOA hok hiT hY' h0 hthr0 hf hapS
+      hapA hlibA harr0 hapC hcown hcnt hc0 hapCur hcT (hI _)) hY),
+    fun _ h ↦ .inl h, fun _ h ↦ .inr (.inl h), fun q h ↦ (offFp_out q h).imp id (hBo q)⟩
 
 end
 
