@@ -23,7 +23,7 @@ structure RepDone (R : RepAt) (D : SumData) (c rep : Nat) (m0 : MachineData) (S 
   saved : ∀ r, calleeSaved r = true → st.data.regs.get64 r = m0.regs.get64 r
   df : st.data.df = false
   kept : Kept m0.dmem st.data.dmem
-  same : ∀ q, ¬ repOwn R D q → ¬ scratch m0 S q → (m0.dmem.get? q).isSome → st.data.dmem.get? q = m0.dmem.get? q
+  same : ∀ q, ¬ repOwn R D q → ¬ scratchRet m0 S q → st.data.dmem.get? q = m0.dmem.get? q
   tile : TW R (tw (tileAfter D c rep)) (48 * D.rows) st.data.dmem
 
 end
@@ -63,20 +63,12 @@ theorem runReplica_run (hp : Placed code k) (hl : ∀ s P, step1Acc (Cx R D m0 S
   · rename_i a hs
     rw [hs] at hpc
     obtain ⟨e1, e2, e3, e4, e5⟩ := leave (x := Cx R D m0 S) h4 hm hpc hk
-    refine .done _ ⟨e1, e2, e3, e4, by rw [e5]; exact h4.kept, fun q hq hsc hm0 ↦ ?_, ?_⟩
-    · rw [e5]
-      refine h4.frame q fun hf ↦ ?_
-      rcases hf with hf | hf | (hf | ⟨f1, f2⟩) | hf
-      · exact hsc (h'.limF hsA h4.fixed hf)
-      · exact hf
-      · exact hq hf
-      · exact hsc ((h'.scr q).2 ⟨f1, by show q.toNat < (rspOf m0).toNat; have : q.toNat + (L (pd b)).F < (rspOf m0).toNat := f2; omega⟩)
-      · rw [show m0.dmem.get? q = none from Option.isNone_iff_eq_none.mp hf] at hm0; cases hm0
-    · rw [e5]
-      have e : tw (tileAfter D c rep) = wSt D c rep D.k := by
-        unfold tileAfter
-        rw [runReplica_eq _ _ _ _ _ _ _ (by rw [Array.size_replicate]) hN.plan]
-      rw [e]; exact h4.p.p
+    refine .done _ ⟨e1, e2, e3, e4, by rw [e5]; exact h4.kept, fun q hq hsc ↦ by rw [e5]; exact h4.p.off q hq hsc, ?_⟩
+    rw [e5]
+    have e : tw (tileAfter D c rep) = wSt D c rep D.k := by
+      unfold tileAfter
+      rw [runReplica_eq _ _ _ _ _ _ _ (by rw [Array.size_replicate]) hN.plan]
+    rw [e]; exact h4.p.p
   · cases hk
 
 end
