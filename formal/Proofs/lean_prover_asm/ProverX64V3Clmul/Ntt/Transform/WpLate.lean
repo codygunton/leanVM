@@ -158,9 +158,9 @@ theorem Call.PassShared.ro_far (h : c.PassShared it) (hp : Pre c) (hs : c.PubSha
 theorem Call.LateP.write (h : c.LateP it σ ls d) (hp : Pre c) (hit : c.ItOk it) (hin : c.InlShared it)
     (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) (hk : Kept d d')
     (hw : SameOutside d d' (c.WD it)) : c.LateP it σ ls d' :=
-  ⟨h.core.write hk hw fun _ hq =>
+  ⟨h.core.write hk hw (fun _ hq =>
     have hQ := (hp.wd_quiet hit hin hs hc hcp hq).1
-    ⟨hQ.gone, hQ.got, hQ.scr, hQ.array, hQ.late⟩,
+    ⟨hQ.gone, hQ.got, hQ.scr, hQ.array, hQ.late⟩) fun _ hq => (hp.wd_quiet hit hin hs hc hcp hq).1.ids,
     fun hT => (h.words hT).keep fun q hq => hw q fun hx =>
       (hp.wd_quiet hit hin hs hc hcp hx).2 (.inl (.inl ⟨hT, .inl hq⟩)), h.new⟩
 
@@ -184,6 +184,7 @@ theorem Call.LateP.since (h : c.LateP it σ ls d) (hp : Pre c) (hsh : c.OffShare
     exact (h.words hT).2.2.2.1.2.trans (hPR.1.2.1 hT).words.2.2.2.1.2.symm
   started := fun _ hi hw => (h.core.woken hT).started
     (fun q hq => h.core.mem q (hp.fixed_off hsh hin (.inr (.inr ⟨hT, hq⟩)))) hi hw
+  ids := fun _ => h.core.ids_tls hp
 
 /-- **A site's first directive between two passes**, its registers and `IN_TASK`'s address given. -/
 theorem Call.LateP.poolSite {X : PubSite} {m : MachineData} (h : c.LateP it σ ls m.dmem) (hX : X.Ok) (hp : Pre c)

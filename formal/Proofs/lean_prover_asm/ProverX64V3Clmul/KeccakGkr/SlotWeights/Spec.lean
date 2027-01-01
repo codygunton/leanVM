@@ -259,7 +259,8 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     w0, w8, w16, fun e he ↦ ?_, hL.bne, hL.bal, ?_, fun i hi ↦ ?_, fun b hb hpos hnl ↦ ?_, l', ?_, hR1.born,
     fun i hi p hp hin ↦ ?_, fun hT ↦ since_give (hR1.since hT) hf2
       (fun q hq ↦ .inl ((hR1.blocks _ List.mem_cons_self).2 q (by rw [hrdi1] at hq; exact hq)))
-      (PoolAt.array (hR1.disp.pool hT).pool).2 fun q hq ↦ hf2.2.2.2.1 q (hnS q (Mle.FillTab.Disp.shared_of_workers hT hq))⟩
+      (PoolAt.array (hR1.disp.pool hT).pool).2 (fun q hq ↦ hf2.2.2.2.1 q (hnS q (Mle.FillTab.Disp.shared_of_workers hT hq)))
+      fun q hq ↦ hf2.2.2.2.1 q (hnS q (hR1.disp.shared_of_id hq))⟩
   · -- The entries: kept by the end's walk and by `free`.
     have he' : e < lenOf sh := he
     obtain ⟨hmapo, hnwo, hoa, hborno⟩ := hL.out_sub (e := e) (n := 24) (by omega) (by omega)

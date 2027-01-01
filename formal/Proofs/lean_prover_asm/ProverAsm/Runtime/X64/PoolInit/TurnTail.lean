@@ -205,8 +205,17 @@ theorem TurnAt.step_new {W : BitVec 64 → Prop} (h : ClosurePre rt Sc σ c P T 
       · obtain ⟨r, hr, hin⟩ := h3
         exact (hs.std r hr).2.2 l hl j hj hin
       · exact h3.1.1.elim hg.2.1 (not_isNone_of_isSome hg.1)
-  refine hi.change hdf hf hh (fun q hq ↦ hw q fun hq' ↦ ?_) (fun q hq ↦ ?_) ⟨rfl, rfl⟩
-    (hi.threads.write_off fun j h0 hj q hq ↦ hw q fun hq' ↦ ?_) hi.live (fun _ h ↦ h) fun q hq ↦ absurd hq not_inBlks_nil
+  -- the threads' words and scratches are off what the turn writes
+  have hko : ∀ j, 0 < j → j < i → ∀ q, ThreadWord σ1.tls j q ∨ InRange (scratchCell (σ1.tls j) off) scratchCellBytes q →
+      d'.dmem.get? q = d.dmem.get? q := fun j h0 hj q hq ↦ hw q fun hq' ↦ by
+    rcases hW q hq' with h3 | h3
+    · obtain ⟨-, h4, h5⟩ := turnW_mine h hs h3
+      exact (hi.threads.mine j h0 hj q hq).1.elim h5 (not_isNone_of_isSome h4)
+    · rw [hi.tls] at hq
+      exact h3.2.2 j h0 hj hq
+  refine hi.change hdf hf hh (fun q hq ↦ hw q fun hq' ↦ ?_) (fun q hq ↦ ?_) ⟨rfl, rfl⟩ (hi.threads.write_off hko) hi.live
+    (fun _ h ↦ h) (fun q hq ↦ absurd hq not_inBlks_nil) fun j h0 hj q hq ↦
+      hko j h0 hj q (.inl ((word_of h0).mpr (.inl (by rw [hi.tls]; exact hq))))
   · obtain ⟨-, h1, h2⟩ := keep_mine h hq
     rcases hW q hq' with (⟨-, h3⟩ | h3) | h3
     · obtain ⟨o, ho, hq⟩ := hq
@@ -221,11 +230,6 @@ theorem TurnAt.step_new {W : BitVec 64 → Prop} (h : ClosurePre rt Sc σ c P T 
     · obtain ⟨-, h4, h5⟩ := turnW_mine h hs h3
       exact hn.1.elim h5 (not_isNone_of_isSome h4)
     · exact h3.2.1 hq
-  · rcases hW q hq' with h3 | h3
-    · obtain ⟨-, h4, h5⟩ := turnW_mine h hs h3
-      exact (hi.threads.mine j h0 hj q hq).1.elim h5 (not_isNone_of_isSome h4)
-    · rw [hi.tls] at hq
-      exact h3.2.2 j h0 hj hq
 
 omit [Host] in
 /-- A count other than `1`, with one reference dropped, is not `0`. -/

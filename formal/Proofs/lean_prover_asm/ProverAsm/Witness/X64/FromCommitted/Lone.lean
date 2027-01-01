@@ -105,7 +105,8 @@ variable [Host] {c : Fn} {σ1 : RtState} {ext sv : BitVec 64} {s e : MachineData
 pool uses; the runtime's step is stated from a memory `d` with the bytes of `s`. -/
 theorem AtTasks.dispatchRt (h : AtTasks c σ1 ext sv s) (hc : c.Pre) {σ2 : RtState} {l2 : Nat → BitVec 64 × Nat} {m st : MachineData}
     (hk : Kept s.dmem m.dmem) (hr : RtStep c.rt c.T c.sc.tbs c.sc.off σ1 c.sc.lines σ2 l2 m st)
-    (hsame : ∀ q, PoolMem c.pool c.wp c.T s.dmem q ∨ PoolFixed c.T c.wp c.cell q → st.dmem.get? q = s.dmem.get? q) :
+    (hsame : ∀ q, PoolMem c.pool c.wp c.T s.dmem q ∨ PoolFixed c.T c.wp c.cell q → st.dmem.get? q = s.dmem.get? q)
+    (hid : ∀ q, IdMem c.T c.sc.tbs q → st.dmem.get? q = s.dmem.get? q) :
     DispatchRt c.rt σ1 σ2 c.pool c.wp c.cell c.T c.sc [] l2 s st := by
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := hr
   have hP := h.past.rt.2.2.1
@@ -121,7 +122,8 @@ theorem AtTasks.dispatchRt (h : AtTasks c σ1 ext sv s) (hc : c.Pre) {σ2 : RtSt
   have hready : PoolReady σ2 c.T c.pool c.wp c.cell { c.sc with lines := l2 } st.dmem := by
     refine PoolReady.carry (sc := c.sc) (lines' := l2) hP g7 g1.2.1 g1.2.2 g2 (fun b hb ⟨q, hq, hm⟩ ↦ g4 b hb (line hq (h.past.pool (.inl hm))))
       (fun i h0 hi ↦ ?_) (fun hT ↦ (hP.1.2.1 hT).words.keep fun q hq ↦ hsame q (.inl ⟨hT, .inl hq⟩)) (fun q hq ↦ hsame q (.inr hq))
-      fun hT ↦ Woken.of_kept fun q hq ↦ hsame q (.inl ⟨hT, .inr (.inl hq)⟩)
+      (fun hT ↦ Woken.of_kept fun q hq ↦ hsame q (.inl ⟨hT, .inr (.inl hq)⟩))
+      fun hw ↦ hw.of_same (fun hT q hq ↦ hsame q (.inl ⟨hT, .inr (.inl hq)⟩)) hid
     have hl := ((hP.1.2.2.2.2.2.2.1 (by omega)).2.2.2 i h0 hi).1
     have hpos := (h.past.rt.1.2.1.2.2 _ hl).2.2.2.2.1
     have hin : InRange (σ1.thr i) threadBytes (σ1.thr i + BitVec.ofNat 64 0) := Tramp.Run.inRange_add hpos
@@ -265,11 +267,21 @@ theorem AtTasks.lone_run (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hw : 0 < c.w
       rw [Sym.inRange_iff (by omega)] at hx
       rw [Sym.inRange_iff (by rw [e1]; omega), e1]; omega
   have e8 : (c.fr + 8#64).toNat = c.fr.toNat + 8 := f3 (o := 8) (by decide)
-  refine ⟨σ2, l2, h.dispatchRt hc E.kept ⟨g1, g2, g3, g4, g5, g6, g7⟩ fun q hq ↦ hsame q fun hx ↦ ?_, hnew,
+  refine ⟨σ2, l2, h.dispatchRt hc E.kept ⟨g1, g2, g3, g4, g5, g6, g7⟩ (fun q hq ↦ hsame q fun hx ↦ ?_)
+    (fun q hq ↦ hsame q fun hx ↦ ?_), hnew,
     fun q hq hm ↦ hkept q (fun hx ↦ hq (rt hx)) (E.kept q hm), fun q hq hn ↦ hhole q hq ?_, hsame.mono fun q hq ↦ ?_, fun q _ hq ↦ ?_,
     by rw [F.rsp, E.rsp, h.rsp], (F.regs .r15 rfl).trans E.r15, F.df⟩
   · -- the pool's bytes
     have hp := h.past.pool hq
+    rcases hx with hx | hx | hx | hx
+    · exact hc.rt_pool (h.block hc (Fn.ext_mem (sv := sv) hw) hx).2.2 hp
+    · exact (hc.reads hp).1 (stkE hx).1
+    · exact (hc.reads hp).2.2.2.1 ⟨_, List.mem_flatMap.mpr ⟨0, List.mem_range.mpr h0, List.mem_cons_self⟩, hx⟩
+    · exact hc.rt_pool (h.past.rtMem hx) hp
+  · -- a worker's `WORKER_ID`: a worker's byte (`WorkerMem`)
+    obtain ⟨i, -, hi, hi'⟩ := hq
+    have hp : DispatchReads c.pool c.wp c.T c.cell c.m.dmem q ∨ WorkerMem c.σ c.wp c.T c.sc.tbs c.m.dmem q :=
+      .inr (.inl ⟨i, hi, .inr hi'⟩)
     rcases hx with hx | hx | hx | hx
     · exact hc.rt_pool (h.block hc (Fn.ext_mem (sv := sv) hw) hx).2.2 hp
     · exact (hc.reads hp).1 (stkE hx).1

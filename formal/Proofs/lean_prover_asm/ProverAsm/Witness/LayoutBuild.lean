@@ -575,7 +575,7 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
   refine ⟨⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, fun h ↦ absurd h (by decide),
     ⟨mapped_of (holdB 9 (by decide)) 8 (by decide), (word0B 9 (by decide) 8 (by decide)).trans (by decide)⟩,
     tlsScratchB, by decide, by unfold NoWrap; decide, fun h ↦ absurd h (by decide), ?_, ?_⟩, cellsGotB,
-    fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide)⟩
+    fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun i h0 hi _ ↦ absurd hi (by omega)⟩
   · rw [addr_topology]
     exact ⟨mapped_of (holdB 2 (by decide)) 8 (by decide), (word0B 2 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]

@@ -376,6 +376,16 @@ theorem wr_arr (h : X.Pre rt) (hT : 2 ≤ X.T) {q : BitVec 64} (hq : InRange X.w
   · exact not_inRange_of_apart PP.workers (ProverX64V3Clmul.Runtime.PoolAt.bytes PP.pool).2
       (ProverX64V3Clmul.Runtime.PoolAt.array PP.pool).2 hq hx
 
+/-- The run writes no worker's `WORKER_ID`. -/
+theorem wr_not_id (h : X.Pre rt) {q : BitVec 64} (hq : IdMem X.T X.sc.tbs q) : ¬ X.Wr q := by
+  obtain ⟨i, h0, hi, hx⟩ := hq
+  obtain ⟨h1, -, -, h4⟩ := h.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hx⟩))
+  rintro (hw | hw | hw | ⟨hT, hw⟩)
+  · exact h1 (Trace.scratchRet_of_scratch hw)
+  · exact h.sh.itPool (hw ▸ .inr (.inl ⟨i, hi, .inr hx⟩))
+  · exact h4 ⟨_, List.mem_append_right _ win_mem, hw⟩
+  · exact (h.ready.2.2.1 hT q (.inr ⟨i, h0, hi, hx⟩)).1 hw
+
 /-- What the dispatch reads of the job's vtable, and the pool's bytes, as the pool's lemmas take them. -/
 theorem entryOk (h : X.Pre rt) :
     EntryOk rt X.S X.σ X.T X.pool X.wp X.cell X.sc [] (addrOf replicateVtableLabel) X.m0 where
@@ -424,6 +434,8 @@ structure RInv [Kraken.Labels] (rt : Runtime) (X : RX) (σc : RtState) (lc : Nat
   threads : SameThreads X.σ σc
   hole : ∀ p, InHole p → (X.m0.dmem.get? p).isNone → (d.get? p).isNone
   woken : 2 ≤ X.T → Woken X.T X.wp X.σ.thr X.m0.dmem d
+  /-- Each started worker holds its number (`PoolReady` asks it at the next dispatch). -/
+  ids : WorkerIdsSet X.T X.wp X.sc.tbs d
 
 end
 
@@ -449,6 +461,7 @@ theorem start (h : X.Pre rt) : RInv rt X X.σ X.sc.lines X.m0.dmem where
   threads := ⟨rfl, rfl⟩
   hole := fun _ _ h ↦ h
   woken := fun _ ↦ Woken.of_kept fun _ _ ↦ rfl
+  ids := h.ready.2.2.2.2
 
 /-- What the runtime may change later, it could change at the entry. -/
 theorem loose (hi : RInv rt X σc lc d) {q : BitVec 64} (hq : RtMem σc X.T lc d q) : X.Rt q := by
@@ -487,6 +500,7 @@ theorem writes (h : X.Pre rt) (hi : RInv rt X σc lc d) (hk : Kept d d')
     rw [hs p fun hw ↦ ProverAsm.Runtime.not_none_of_some (h.wr_byte hw).1 hn]
     exact hi.hole p hp hn
   woken := fun hT ↦ (hi.woken hT).trans (Woken.of_kept fun q hq ↦ hs q (h.wr_arr hT hq))
+  ids := hi.ids.of_same (fun hT q hq ↦ hs q (h.wr_arr hT hq)) fun q hq ↦ hs q (h.wr_not_id hq)
 
 /-- **Across a runtime call that gives the runtime nothing** (`__tls_get_addr`'s `RtPost` with no `G`) whose stack is
 the entry's, the live blocks the same. -/
@@ -505,6 +519,14 @@ theorem rtPost (h : X.Pre rt) {σ1 : RtState} {m m' : MachineData}
       · exact h3 (Trace.scratchRet_of_scratch (hsc q hc))
       · exact hc
       · exact ProverAsm.Runtime.not_none_of_some h2 hc
+  -- the workers' array and their `WORKER_ID`s are kept
+  have arr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q := fun hT q hq ↦ by
+    have hr : DispatchReads X.pool X.wp X.T X.cell X.m0.dmem q := .inl ⟨hT, .inr (.inl hq)⟩
+    exact same q (fun ho ↦ h.reads_not_rt hr (hi.own q ho)) (hi.kept q (h.reads_not_rt hr) (h.reads_some hr))
+        (h.reads hr).1
+  have ids : ∀ q, IdMem X.T X.sc.tbs q → m'.dmem.get? q = m.dmem.get? q := fun q ⟨i, _, hi', hx⟩ ↦
+    have t := (hi.tls i hi').2.2.2.2.2.1 q (.inl hx)
+    same q t.2.1 t.1 (h.shared.2.2.2.1 q (.inr (.inl ⟨i, hi', .inr hx⟩))).1
   have nown : ∀ q, ¬ σc.own q → (m.dmem.get? q).isSome → ¬ σ1.own q := fun q h1 h2 ho ↦ by
     rcases hown q ho with ho | hu | hf
     · exact h1 ho
@@ -513,7 +535,8 @@ theorem rtPost (h : X.Pre rt) {σ1 : RtState} {m m' : MachineData}
   refine ⟨fun q hn hq ↦ hk q (fun ho ↦ hn (hi.own q ho)) (hi.kept q hn hq), fun q hq ↦ ?_, ⟨hinv, hla, hgot⟩,
     fun b hb hne ↦ by rw [hlive]; exact hi.live b hb hne, fun q hq ↦ ?_, fun i hi' ↦ ?_,
     hi.newLines, fun b hb ↦ by rw [hlive] at hb; exact hi.newLive b hb, ?_,
-    ⟨hthr.1.trans hi.threads.1, hthr.2.trans hi.threads.2⟩, fun p hp hn ↦ hhole p hp (hi.hole p hp hn), fun hT ↦ ?_⟩
+    ⟨hthr.1.trans hi.threads.1, hthr.2.trans hi.threads.2⟩, fun p hp hn ↦ hhole p hp (hi.hole p hp hn),
+    fun hT ↦ (hi.woken hT).trans (Woken.of_kept (arr hT)), hi.ids.of_same arr ids⟩
   · refine (hso q fun hc ↦ ?_).trans (hi.same q hq)
     rcases hc with ho | hs | hf | hu
     · exact hq (.inr (.inl (hi.own q ho)))
@@ -541,10 +564,6 @@ theorem rtPost (h : X.Pre rt) {σ1 : RtState} {m m' : MachineData}
   · intro b hb hc
     rw [hlive] at hb
     exact hi.newIn b hb hc
-  · refine (hi.woken hT).trans (Woken.of_kept fun q hq ↦ ?_)
-    have hr : DispatchReads X.pool X.wp X.T X.cell X.m0.dmem q := .inl ⟨hT, .inr (.inl hq)⟩
-    exact same q (fun ho ↦ h.reads_not_rt hr (hi.own q ho)) (hi.kept q (h.reads_not_rt hr) (h.reads_some hr))
-        (h.reads hr).1
 
 /-- **From the entry**, as the pool's lemmas take it: the workers' array and its pointer as the invariant says. -/
 theorem since (h : X.Pre rt) (hi : RInv rt X σc lc d) (hT : 2 ≤ X.T)
@@ -558,6 +577,7 @@ theorem since (h : X.Pre rt) (hi : RInv rt X σc lc d) (hT : 2 ≤ X.T)
   workers := wordOf_congr hw
   started := fun _ hi' ho ↦ (hi.woken hT).started
     (fun q hq ↦ hi.same q (h.fixed_not_chg (.inr (.inr ⟨hT, hq⟩)))) hi' ho
+  ids := fun _ ↦ hi.ids.congr_tbs fun i hi' ↦ ((h.ready.1.2.2.2.1 i hi').2.2.2.2.1).symm
 
 /-- **The pool is ready for the next dispatch**, if its words are those of a pool between two dispatches. -/
 theorem ready (h : X.Pre rt) (hi : RInv rt X σc lc d) (hw : 2 ≤ X.T → PoolWords X.pool X.wp X.T d) :
@@ -565,7 +585,7 @@ theorem ready (h : X.Pre rt) (hi : RInv rt X σc lc d) (hw : 2 ≤ X.T → PoolW
   refine PoolReady.carry h.ready hi.threads hi.rtAt.2.1 hi.rtAt.2.2 hi.tls
       (fun b hb ⟨q, hq, hm⟩ ↦ hi.live b hb fun i hi' e ↦ ?_)
     (fun i h0 hi' ↦ hi.live _ ?_ fun j _ ↦ threadBlock_ne_line _ _) hw
-    (fun q hq ↦ hi.same q (h.fixed_not_chg hq)) hi.woken
+    (fun q hq ↦ hi.same q (h.fixed_not_chg hq)) hi.woken fun _ ↦ hi.ids
   · rw [e] at hq
     exact (h.reads (.inl hm)).2.2.2 ⟨_, List.mem_append_left _ (RX.Pre.line_mem hi'), hq⟩
   · exact ((h.ready.1.2.2.2.2.2.2.1 (by omega)).2.2.2 i h0 hi').1

@@ -145,7 +145,8 @@ theorem ReadyOff.step_random (h : ReadyOff σ tb cell off M m) (hs : HeapSeg Z �
     unfold Still at hin2
     rw [← gPowBlocks_same hgp] at hin2
     refine ⟨T, pool, wp, sc, htb, hof, ProverAsm.Runtime.PoolReady.of_agree_lines hp hthr hla (fun i hi q hq => ?_)
-      (fun q hq _ => ?_) (fun i hi h0 hl => ?_) (fun b hb hx => ?_) (fun q hq ho => ?_) (fun b hb => ?_),
+      (fun q hq _ => ?_) (fun i hi h0 hl => ?_) (fun b hb hx => ?_) (fun q hq ho => ?_) (fun b hb => ?_)
+      (fun q ⟨i, _, hi, hx⟩ => hM q (htls i hi q (.inr (.inl hx)))),
       fun h2 => (hpl h2).of_mem hthr fun p => (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp,
       fun p hx => hin2 p ?_⟩
     · rw [hM q (htls i hi q (.inr hq))]

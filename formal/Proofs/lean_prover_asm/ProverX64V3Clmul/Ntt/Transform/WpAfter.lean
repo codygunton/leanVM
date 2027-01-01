@@ -110,7 +110,7 @@ theorem Call.WGathered.late (h : c.WGathered it k S s inP ev tb stream σ ls s0.
       ⟨r7.1.trans L.core.threads.1, r7.2.trans L.core.threads.2⟩,
       fun b hb hne => r4 b (L.core.live b hb hne) fun i hi => L.core.old_ne hp hb hne hi, fun b hb hnb p hx => ?_,
       fun p hg hm => P.saved.2 p (fun hx => hg (rtm p hx)) (E.mem.kept p (L.core.kept p hg hm)),
-      fun p hp0 hu => P.hole p hp0 ?_, fun q hq => ?_, fun _ => ?_⟩
+      fun p hp0 hu => P.hole p hp0 ?_, fun q hq => ?_, fun _ => ?_, P.ids c.wp E.there.array.1 E.there.vals⟩
     · by_cases hl : b ∈ σ.live
       · exact L.core.fresh b hl hnb p hx
       · exact rtm p (r6 b hb hl p hx)
@@ -134,7 +134,8 @@ theorem Call.WGathered.late (h : c.WGathered it k S s inP ev tb stream σ ls s0.
     · have hw := h.woken
       rw [L.core.threads.2] at hw
       exact (L.core.woken hT).trans ((Woken.of_kept fun q hq => E.mem.arr hS0 hX hp hs hq).trans hw)
-  exact ⟨σ', ls', core.write hrel.kept (W' := InRange c.pool poolBytes) hrel.far fun _ hq => hp.pool_quiet hS0 hq,
+  exact ⟨σ', ls', core.write hrel.kept (W' := InRange c.pool poolBytes) hrel.far (fun _ hq => hp.pool_quiet hS0 hq)
+      fun _ hq => hp.pool_not_id hT hq,
     fun _ => (h.same hp hl).words E hS0 hX hp hs hS (fun _ hq hx => (hp.window_off hin hx).1 hq) h.waited hrel,
     newLive_trans L.new P.new⟩
 

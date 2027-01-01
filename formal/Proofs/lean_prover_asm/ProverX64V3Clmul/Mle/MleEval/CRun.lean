@@ -116,7 +116,8 @@ theorem CRun.step (C : CRun rt S σ X L0 m0 σc Lc m) {W G : BitVec 64 → Prop}
   exact ⟨hfr, hlive, C.newLines, C.disp.of_frame F hag (fun q hg hs ↦ (hsh q hs).2 hg) hth hlines hnew,
     fun hT ↦ FillTab.since_next ((C.since hT).step_to
       (hfr.1.mono fun q hq ↦ .inl (hq.elim .inl FillTab.gf_iff.mp)) (ProverX64V3Clmul.Runtime.PoolAt.array (C.disp.pool hT).pool).2
-      fun q hq ↦ hag q (Disp.shared_of_workers hT hq)) hfr
+      (fun q hq ↦ hag q (Disp.shared_of_workers hT hq))
+      fun q hq ↦ hag q (C.disp.shared_of_id ((C.since hT).threads.1 ▸ hq))) hfr
       fun i hi q hq ↦ FillTab.gf_iff.mpr (C.newLines i hi q hq), C.hole.trans hhk⟩
 
 /-- **A region of the entry, apart from the result, is the entry's** during the run. -/

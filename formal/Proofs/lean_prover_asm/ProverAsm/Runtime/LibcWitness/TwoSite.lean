@@ -48,6 +48,7 @@ structure Aft [End] (σ' : RtState) (d' : DataMem) : Prop where
   fresh : ∀ b ∈ σ'.live, b ∈ σ2.live ∨ ∀ q, InRange b.1 b.2 q → ¬ Prog q
   shut : ∃ v, entryClosed ≤ v ∧ WordAt d' 0x10000180#64 8 v
   woken : WordAt d' (onceAddr wE 1) 4 0 → threadOf d' wE 1 = recA
+  ids : WorkerIdsSet 2 wE tbE d'
 
 /-- **The job's words at the end**: each claim's word and the shared value hold null or a live block that the dispatch allocated, no block twice; the
 `Once` word is COMPLETE. -/
@@ -167,7 +168,7 @@ theorem Aft.poolPre (h : Aft σ' d') : PoolPre pE wE 2 (tbE 0 + addrOf inTaskDtp
 theorem Aft.ready (h : Aft σ' d') : PoolReady σ' 2 pE wE widCell scE d' := by
   have t : ∀ {A n v : Nat}, WordAt m.dmem (BitVec.ofNat 64 A) n v → (∀ i < n, Keep (A + i)) → A + n < 2 ^ 64 → WordAt d' (BitVec.ofNat 64 A) n v := h.word
   refine ⟨⟨?_, fun _ ↦ h.poolPre, ?_, h.tls, rfl, by rw [widCell_eq]; unfold NoWrap; decide, fun _ ↦ ?_, ?_, h.poolPre.pool.2.2.2.2.2.2.2.2.2.2.2.2⟩, cellsGot2,
-    fun _ q hq ↦ lateOff2 (by decide) q (h.lateMem hq), fun _ ↦ ⟨fun hq ↦ ?_, fun i h0 hi ↦ ?_, fun q hq ↦ ⟨fun h' ↦ ?_, fun h' ↦ ?_⟩⟩⟩
+    fun _ q hq ↦ lateOff2 (by decide) q (h.lateMem hq), fun _ ↦ ⟨fun hq ↦ ?_, fun i h0 hi ↦ ?_, fun q hq ↦ ⟨fun h' ↦ ?_, fun h' ↦ ?_⟩⟩, h.ids⟩
   · obtain ⟨p, e, w1, w2, w3, r⟩ := topo2
     unfold TopologyAt
     rw [host_topo] at w1 w2 w3 ⊢
@@ -250,7 +251,7 @@ theorem post_after [End] [Plc] {γ : Ghost} {M : DataMem} (h : Post γ M) {j : N
   have wJ : ∀ {A n v : Nat}, WordAt M (BitVec.ofNat 64 A) n v → 0x9000 ≤ A ∧ A + n ≤ 0x9020 → WordAt d' (BitVec.ofNat 64 A) n v := fun hw hA ↦
     hw.of_agree fun i hi ↦ eJ _ (by rw [ofN (by omega)]; omega)
   refine ⟨⟨hl.rt, thr', fun q hq ↦ ?_, fun q hq ↦ hl.kept q (h11 q (pr hq)).2 (mapD q hq), fun q hq ho ↦ ?_, fun b hb ↦ hl.live ▸ h9 b hb, fun b hb ↦ ?_,
-    ⟨entryClosed + j, Nat.le_add_right _ _, ?_⟩, fun hw ↦ ?_⟩, cs, p, h1, fun c hc ↦ ?_, wJ (A := 0x9010) h3 (by decide), wJ (A := 0x9018) h4 (by decide), fun a ↦ ?_, h6⟩
+    ⟨entryClosed + j, Nat.le_add_right _ _, ?_⟩, fun hw ↦ ?_, hl.ids fun i _ hi hw ↦ absurd ((show i = 1 by omega) ▸ hw) on1⟩, cs, p, h1, fun c hc ↦ ?_, wJ (A := 0x9010) h3 (by decide), wJ (A := 0x9018) h4 (by decide), fun a ↦ ?_, h6⟩
   · have hq' := hq
     unfold Keep at hq'
     exact (eL q (prog_of (by omega)) fun h ↦ by have := free2 h; omega).trans ((eM q (by omega) (by omega) (by omega)).trans (eK q (.inl hq)))
@@ -419,7 +420,10 @@ theorem late_open : WordAt opened.data.dmem 0x10000428#64 8 0 ∧ ∃ σ' d', La
   have hc : WordAt opened.data.dmem (BitVec.ofNat 64 (0x10000350 + 216)) 8 0 := ow (A := 0x10000428) (old (stw (b := 952) End.st.cu) (by decide) (by decide)) (by decide)
   have h1 : WordAt opened.data.dmem (onceAddr wE 1) 4 3 := ow (A := 0x10000330) (once2 (i := 1) (by decide)) (by decide)
   obtain ⟨σ', d', hl, -, -, c1, c2, c3, -⟩ := late_start (tbs := tbE) (w := 0x10000310) hrt hhp (thr_word hhp ⟨rfl, rfl⟩) (by decide) hc (by decide)
-    (by rw [live_eq2]; simp [workerBytes]) fun h ↦ absurd (WordAt.eq h h1) (by decide)
+    (by rw [live_eq2]; simp [workerBytes]) (fun h ↦ absurd (WordAt.eq h h1) (by decide))
+    ⟨fun l hl i hi h ↦ by have := gotAddr_bounds hl hi; have := idR (i := 1) (by decide) h; omega, fun q hq ↦ by
+      have := idR (i := 1) (by decide) hq
+      exact ⟨put_kept _ _ _ q (sm_kept q (End.kept q (by omega))), fun h ↦ by have := own2 h; omega, by omega, by omega⟩⟩
   have t1 : σ'.tls 1 = 0x10000390#64 := by rw [hl.threads.1]; decide
   have t2 : σ'.thr 1 = recA := by rw [hl.threads.2]; decide
   rw [t1, t2] at c1
@@ -463,6 +467,10 @@ theorem late_after {σ : RtState} {d : DataMem} (h : Done σ d) (hc : WordAt d 0
   obtain ⟨b, hb⟩ := h.1.1
   obtain ⟨σ', d', hl, -, -, c1, c2, c3, -⟩ := late_start (tbs := tbE) (w := 0x10000310) h.1 hb (thr_word hb A.thr) (by decide) hc (by decide)
     (A.live _ (by rw [live_eq2]; simp [workerBytes])) hn
+    ⟨fun l hl i hi h ↦ by have := gotAddr_bounds hl hi; have := idR (i := 1) (by decide) h; omega, fun q hq ↦ by
+      have := idR (i := 1) (by decide) hq
+      have hp : Prog q := prog_of (.inr (.inr (.inr (.inl (by omega)))))
+      exact ⟨A.map q hp, A.own q hp, by omega, by omega⟩⟩
   have B := h.2 σ' d' hl
   have t1 : σ'.tls 1 = 0x10000390#64 := by rw [B.1.thr.1]; decide
   have t2 : σ'.thr 1 = recA := by rw [B.1.thr.2]; decide

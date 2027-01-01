@@ -220,7 +220,8 @@ theorem ReadyState.rewrite {σ0 : RtState} (h : ReadyState σ tb cell off M d)
     have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun h2 q hq ↦
       hMs q (hin q (.inl ⟨h2, .inr (.inl hq)⟩))
     refine ⟨T, pool, wp, sc, htb, hoff, ProverAsm.Runtime.PoolReady.of_agree hp ⟨rfl, rfl⟩ hla (fun p _ h ↦ hk p h)
-      (fun q hq _ ↦ ?_) (fun _ hb ↦ hb) (fun _ hb ↦ hb) fun _ ho ↦ .inl ho,
+      (fun q hq _ ↦ ?_) (fun _ hb ↦ hb) (fun _ hb ↦ hb) (fun _ ho ↦ .inl ho)
+      (fun q ⟨i, _, hi, hx⟩ ↦ hMs q (hin q (.inr (.inr (.inl ⟨i, hi, .inl hx⟩))))),
       fun h2 ↦ (hpl' h2).of_mem ⟨rfl, rfl⟩ fun p ↦ (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp, fun p hx ↦ ?_⟩
     · rcases hq with (h' | h' | h' | h' | h') | ⟨i, hi, h'⟩
       · exact hMs q (hin q (.inl h'))

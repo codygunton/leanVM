@@ -130,10 +130,11 @@ theorem since_base {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
       (fun i hi q hq => by
         rw [hsafe q (tls_safe hpre hmore hi (.inr hq))]; exact (PoolReady.tlsByte hP hi (.inr hq)).1)
       (fun q hq _ => hreads q hq) (fun _ _ _ hb => hsub _ hb) (fun b hb _ => hsub b hb)
-      (fun q _ ho => hrt.2 q ho) fun b hb => by
+      (fun q _ ho => hrt.2 q ho) (fun b hb => by
         by_cases hb0 : b ∈ σ0.live
         · exact .inl hb0
-        · exact .inr fun i hi q hq hin => (tls_safe hpre hmore hi hq).rt (hbytes b (hnew b hb hb0) q hin)
+        · exact .inr fun i hi q hq hin => (tls_safe hpre hmore hi hq).rt (hbytes b (hnew b hb hb0) q hin))
+      fun q ⟨_, _, hi, hx⟩ => hsafe q (tls_safe hpre hmore hi (.inr (.inl hx)))
   refine ⟨σ, hlive, ⟨hrt.1, fun b hb _ _ => hsub b hb, hP', fun q hq => ?_,
     fun i hi q hq => .inl (.inr (.inr ⟨i, hi, hq⟩)), fun b hb hn q hq => .inl (hbytes b (hnew b hb hn) q hq),
     fun q hq => (hrt.2 q hq).imp_right .inl, hrt.threads⟩, ?_, ?_, hnl⟩
@@ -350,6 +351,13 @@ theorem deep_end {Sr : Nat} {xs : List K} {w out f : BitVec 64} {pt pl : BitVec 
         exact hnl _ (hsubl _ hf) ((hpre.2.2.2.1.1.2.2.2.2.2.2.1 (by omega)).2.2.2 i h0 hi).1)
       (fun b hb _ hf => hnf hf hb) (fun i hi _ hb => hlinesOk i hi hb)
       (fun b hb hn => absurd ((hmem b).mp hb).2.2 hn) hown'
+      -- a worker's `WORKER_ID` is a thread's byte, safe
+      fun q ⟨_, _, hi, hx⟩ hbad => by
+        have hsf := tls_safe hpre hmore hi (.inr (.inl hx))
+        rcases hbad with h | h | h
+        · exact hsf.stack (hscr q h)
+        · exact hsf.res h
+        · exact hsafeB q hsf h
   have hS' := hs.step (W' := InRange (reg m0 .rdi) 24) (bs' := [(out, 8 * (n * ps.length))]) hrt0 hpre.2.2.2.1 rfl hD
     (fun q hq hm => hR.saved.kept.off q (fun h => hq (h.imp .inl id)) hm)
     (hsame.mono fun q hq => by

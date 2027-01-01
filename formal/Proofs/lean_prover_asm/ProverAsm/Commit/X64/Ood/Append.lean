@@ -461,7 +461,7 @@ theorem cW_run (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
     exact hkF 960 (240 + i) (by omega) (by omega)
   -- the runtime and the pool: the walk writes none of their memory
   have hDs : DispatchRt rt σ0 σ pool wp cell T sc [(buf, cap0)] lines m0 s.data := by
-    refine hD.keep hk hs (fun q hw => ?_) fun l hl i hi hw => ?_
+    refine hD.keep hk hs (fun q hw => ?_) (fun l hl i hi hw => ?_) fun q hq hw => ?_
     · rcases hWc q hw with h' | h' | h'
       · have hfr := hWF q (.inl h')
         obtain ⟨hmq, ho, -, -, hsc⟩ := frame_facts h hS8 hfr
@@ -491,6 +491,12 @@ theorem cW_run (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
       · exact hF.gotApart l hl i hi (hWF _ (.inl h'))
       · exact hF.gotApart l hl i hi (hWF _ (.inr h'))
       · exact hD.1.2.2.2.1 _ hbl.1 l hl i hi (hψ _ h')
+    · -- a worker's `WORKER_ID`: off the frame, and in no live block
+      obtain ⟨i, -, hi, hin⟩ := id hq
+      rcases hWc q hw with h' | h' | h'
+      · exact Fragment.idMem_offFrag hF hq (hWF q (.inl h'))
+      · exact Fragment.idMem_offFrag hF hq (hWF q (.inr h'))
+      · exact (hD.2.2.1.1.2.2.2.1 i hi).2.2.2.2.2.2 q (.inr (.inl hin)) _ hbl.1 (hψ q h')
   -- the two blocks by their words
   have hcb : claimBlockOf m0 s.data.dmem = (BitVec.ofNat 64 ptr', 24 * cap') := by
     have h8 : UsizeAt s.data.dmem (off (frameAt m0 2360) 8) ptr' :=

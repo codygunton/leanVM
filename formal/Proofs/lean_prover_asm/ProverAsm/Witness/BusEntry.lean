@@ -510,7 +510,7 @@ theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
     tlsScratchE, by decide, by unfold NoWrap; decide, fun h ↦ absurd h (by decide), ?_, ?_⟩,
     ProverAsm.Witness.Commit.cellsGot_one (g := 0x91000) (cell := 0x6000) (c := sc) workerCellE (by decide) (by decide +kernel)
       (by decide) (by decide) (by decide) (.inr (by decide)),
-    fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide)⟩
+    fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun i h0 hi _ ↦ absurd hi (by omega)⟩
   · rw [addrE_topology]
     exact ⟨mapped_of (holdE 0 (by decide)) 8 (by decide), (word0E 0 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addrE_topology]

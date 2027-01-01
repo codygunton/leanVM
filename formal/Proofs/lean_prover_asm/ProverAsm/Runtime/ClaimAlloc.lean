@@ -1119,7 +1119,7 @@ theorem ClaimRunAlloc.dispatch (hd : DrainSpecMachine rt S cell off)
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
     exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, drainEnd_late (m' := { m with dmem := st.data.dmem })
       (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) hc hap hγ
-      (fun _ _ ↦ rfl) hA.pre.2.2.2.2.2.2.2.2⟩, hγ.2⟩
+      (fun _ _ ↦ rfl) hA.pre.2.2.2.2.2.2.2.2 hA.there.array.1⟩, hγ.2.1⟩
 
 #guard_axioms ClaimRunSlots.slotJob
 #guard_axioms ClaimRunAlloc.localJob

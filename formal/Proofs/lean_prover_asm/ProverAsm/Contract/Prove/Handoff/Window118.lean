@@ -91,7 +91,7 @@ theorem ReadyState.workersOff (h : ReadyState σ tb (tb + addrOf workerIdDtpoffL
   intro T pool wp sc _ ho hr i i0 hi q hq ⟨r, hm, hx⟩
   have h2 : 2 ≤ T := by omega
   rcases h.pool with hc | ⟨T', p', wp', sc', e1, e2, h3, h5, h4⟩
-  · exact absurd (hc.threads 1 Nat.one_pos) ((hr.2.2.2 h2).2.1 1 Nat.one_pos h2)
+  · exact absurd (hc.threads 1 Nat.one_pos) ((hr.2.2.2.1 h2).2.1 1 Nat.one_pos h2)
   obtain ⟨rfl, rfl, rfl, eo, hs⟩ := PoolNames.unique hr ho (⟨e1, e2, h3, h5, h4⟩ : PoolNames σ tb _ tlsOff M d T' p' wp' sc') h2
   have hq' : TlsByte sc' i q := by
     unfold TlsByte ThreadWord at hq ⊢

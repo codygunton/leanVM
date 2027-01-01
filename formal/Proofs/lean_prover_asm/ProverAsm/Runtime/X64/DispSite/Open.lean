@@ -128,7 +128,7 @@ theorem Pt.ro_pool (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s rs)
   intro hin
   rcases hq with hq | hq | hq | hq
   · exact (PP.statics q hin).1 hq
-  · exact ((E.ready.2.2.2 P.two).2.2 q hq).1 hin
+  · exact ((E.ready.2.2.2.1 P.two).2.2 q hq).1 hin
   · exact P.vt q hq (.inl (.inl hin))
   · exact (PP.statics q hin).2 hq
 
@@ -217,12 +217,17 @@ theorem at_open (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k)
         (BarFix.self _)
     tls := ProverX64V3Clmul.Mle.FillTab.TlsScratch.of_sameOutside P.tls R.kept hW fun i hi q hq hin ↦
         (hWo q hin).2.2 i hi (.inl hq)
-    since := P.since.trans (CallSince.write R.kept hanw fun q hq ↦ by
+    since := P.since.trans (CallSince.write R.kept hanw (fun q hq ↦ by
       rcases hq with hq | hq
       · obtain ⟨i, hi, rfl⟩ := inRange_eq hq
         rw [add_ofNat_add]
         exact R.words _ (by unfold poolWorkers; omega) (by unfold poolWorkers; omega)
       · exact keep q (fun hx ↦ not_both_of_apart PP.workers hpnw hanw hx hq) fun hx ↦ (pb (P.arr_in hq)).1 (hWf hx))
+      fun q ⟨i, h0, hi, hx⟩ ↦ by
+        -- a worker's `WORKER_ID`: late memory, off the pool, and a byte of the pool's threads, off the stack
+        rw [(P.tls i hi).2.2.2.2.1] at hx
+        exact keep q (E.ready.2.2.1 hT q (Or.inr ⟨i, h0, hi, hx⟩)).1 fun hy ↦
+          (pb (.inr (.inl ⟨i, hi, .inr hx⟩))).1 (hWf hy))
     fixed := fun q hq ↦ (keep q (np hq) fun hx ↦ P.ro_stk hq (hWf hx)).trans (P.ro q hq)
     workers := wP (by decide) (by unfold poolWorkers; omega) hidle.workers
     len := wP (by decide) (by unfold poolWorkersLen; omega) hidle.len

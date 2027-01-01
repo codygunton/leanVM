@@ -32,7 +32,7 @@ theorem ReadyCtx.poolOf (K : ReadyCtx cell off σs ms e c H M) (so : Sofar c σ 
   rcases K.mode with ⟨hm, -⟩ | ⟨hc, hT⟩
   · exact h.step fun q hq ↦ K.ready.same so (.inr (stat_ready (l := (poolLabel, 16)) (by decide +kernel) hq)) (hm q (.inr (.inl ⟨(poolLabel, 16), by decide +kernel, hq⟩)))
   · rcases A.pool hr with ⟨P0, l, hP, -, -⟩ | ⟨I, off', line, C, -⟩
-    · have h1 := (hP.ready.2.2.2 hT).2.1 1 Nat.one_pos hT
+    · have h1 := (hP.ready.2.2.2.1 hT).2.1 1 Nat.one_pos hT
       rw [so.threads.1] at h1
       exact absurd (hc.threads 1 Nat.one_pos) h1
     · exact .of_uninit C.cold.once

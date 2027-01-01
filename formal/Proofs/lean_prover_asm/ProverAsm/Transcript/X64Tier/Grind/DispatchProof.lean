@@ -445,8 +445,15 @@ theorem dispatch_spec_ns {kc kf : Nat} (hp : Placed code k) (hc : Placed FiatSha
       exact hj5 _ (by omega) (by unfold Join.FreeOff; omega)
   have hwp5 := p5 (by decide) hwp
   have own0 : ∀ q, σ'.own q → RtMem σ T sc.lines d0 q := fun q hq ↦ rtMem0 q (hown q hq)
+  -- The workers' numbers: kept to the view (`Pub.since`), by the drain (`DrainEnd.ids`), and by the release, off the pool.
+  have etb : ∀ i < T, σ.tls i = sc.tbs i := fun i hi ↦ (h.ready.1.2.2.2.1 i hi).2.2.2.2.1
+  have hids5 : WorkerIdsSet T wp σ.tls d0 → WorkerIdsSet T wp σ.tls M5 := fun h0 ↦
+    have h2' : WorkerIdsSet T wp sc.tbs M2 := hend.ids wp hDA.there.array.1 ((hL.ids h0).congr_tbs etb)
+    (h2'.of_same (fun _ q hq ↦ hs25 q (hanp q hq)) fun q hq ↦
+      hs25 q fun hp' ↦ (late_off h (Or.inl (Or.inr hq))).2.1 hp').congr_tbs fun i hi ↦ (etb i hi).symm
   have hL5 : CallSince T p wp [] σ sc.lines d0 σ' lines' M5 := ⟨fun q hn hq ↦ hkoff q (fun h' ↦ hn (.inl h')) hq, fun q hq ↦ .inl (own0 q hq),
-    fun i hi q hq ↦ .inl (rtMem0 q (hln i hi q hq)), hthr, hwp5.2.trans hwp.2.symm, fun i hi ho ↦ hwkn.started hentry0 hi ho⟩
+    fun i hi q hq ↦ .inl (rtMem0 q (hln i hi q hq)), hthr, hwp5.2.trans hwp.2.symm, fun i hi ho ↦ hwkn.started hentry0 hi ho,
+    hids5⟩
   -- The runtime's state after the release, and the pool ready again.
   have hpown : ∀ q, InRange p poolBytes q → ¬ σ'.own q := fun q hq ho ↦
     (rdO q (.inl (.inl ⟨hT, .inl hq⟩)) (mapped_of hpb.1 hq)).2 (own0 q ho)

@@ -876,7 +876,7 @@ theorem poolReady : PoolReady σ 1 0x4000 0x5000 0x6000 scr dm := by
     (word0 7 (by decide) 8 (by decide)).trans (by decide)⟩, tlsScratch, by decide,
     by unfold NoWrap; decide, fun h ↦ absurd h (by decide), ?_, ?_⟩,
     cellsGot_one (cell := 0x6000) (c := sc) workerCell (by decide) gotAddr_dm (by decide) (by decide) (by decide) (.inl (by decide)),
-    fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide)⟩
+    fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun i h0 hi _ ↦ absurd hi (by omega)⟩
   · rw [addr_topology]
     exact ⟨mapped_of (hold 0 (by decide)) 8 (by decide), (word0 0 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]

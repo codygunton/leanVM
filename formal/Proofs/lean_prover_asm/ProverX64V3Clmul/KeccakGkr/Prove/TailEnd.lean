@@ -102,7 +102,8 @@ theorem RunT.stackCall (he : Entry c) (h : RunT c lines bl sp' pf' pv σc d)
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
     psAt_keep h.ps hsame (fun p hp ↦ ⟨fun hin ↦ ?_, fun hin ↦ ?_⟩) (psAt_live h.ps), h.pvFrom,
     fun hT ↦ since_give (h.since hT) hf (fun _ h ↦ h.elim) (ProverX64V3Clmul.Runtime.PoolAt.array (h.disp.pool hT).pool).2
-      fun q hq ↦ hsame q fun hc ↦ hnS q hc (Disp.shared_of_workers hT hq)⟩
+      (fun q hq ↦ hsame q fun hc ↦ hnS q hc (Disp.shared_of_workers hT hq))
+      fun q hq ↦ hsame q fun hc ↦ hnS q hc (h.disp.shared_of_id hq)⟩
   · rcases hp with hp | hp | hp | hp
     · exact he.ps_not_prov hin (h.born (.inl hp))
     · exact (he.psBytes_off (.inl hin)).1 (he.scratch_call hr hp)
