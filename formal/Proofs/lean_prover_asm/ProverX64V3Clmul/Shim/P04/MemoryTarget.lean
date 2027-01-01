@@ -2,11 +2,10 @@ import ProverX64V3Clmul.Shim.P04.Memory
 import ProverAsm.Heavy
 
 /-!
-# P.04 (memory): the fixed text against the landed one
+# P.04 (memory): the statement and the theorem that proves it
 
-`p04_memory`, with its four parts, is the fixed text of the row, word for word; `CallEdge` in it is the landed
-definition, which has the fixed text's words. It is `Wave0.Runtime.P04Memory` by definition (`p04_memory_eq`), so the
-landed theorem proves it (`p04_memory_holds`).
+`p04_memory`, with its four parts, is the statement `Wave0.Runtime.P04Memory`, written out but for `CallEdge`. It is that
+statement by definition (`p04_memory_eq`), so its theorem proves it (`p04_memory_holds`).
 -/
 
 namespace Deployment.P04.Target
@@ -18,7 +17,7 @@ open Wave0.Runtime (CallEdge)
 /-- P.04 first powers allocation at `cpu::prove_execution` directive 186.
 The real build frame holds the lookup span at RSP+160, derived at S1 from
 `BuildArgs.run.span`. The positive branch puts `8*n` in RDI. Applying the
-approved libc contract must actually return at directive 187 with the owned
+libc contract must actually return at directive 187 with the owned
 block or a null allocation (not a generic stop). Source: `Build/{Cuts,S1}`,
 `Runtime.Alloc.MallocSpec`. -/
 def P04PowersAlloc [Host] (rt : Runtime) (S : Nat) : Prop :=

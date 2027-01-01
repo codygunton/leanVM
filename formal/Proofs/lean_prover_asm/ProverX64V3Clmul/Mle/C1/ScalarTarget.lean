@@ -7,9 +7,9 @@ import ProverX64V3Clmul.Mle.C1.Scalar
 import ProverAsm.Heavy
 
 /-!
-# C1.02 (scalar)'s fixed text against `c102Scalar`
+# C1.02 (scalar): the statement and the theorem that proves it
 
-`Deployment.C1.Target.C102Scalar` is the fixed text of C1.02 (scalar), under its file's imports and opens. It is
+`Deployment.C1.Target.C102Scalar` is the statement of C1.02 (scalar), written out. It is
 `Deployment.C1.C102Scalar` by definition (`c102_scalar_eq`), so `c102Scalar` proves it.
 -/
 
@@ -36,10 +36,10 @@ def C102Scalar [Host] : Prop :=
       ⟨m, Host.addrOf (k + 20)⟩
 
 
-/-- The fixed text is the statement that `ProverX64V3Clmul.Mle.C1.c102Scalar` proves. -/
+/-- It is the statement that `ProverX64V3Clmul.Mle.C1.c102Scalar` proves. -/
 theorem c102_scalar_eq [Host] : Deployment.C1.Target.C102Scalar = Deployment.C1.C102Scalar := rfl
 
-/-- **`eq_eval`'s product**, in its fixed text. -/
+/-- **`eq_eval`'s product** (C1.02, scalar). -/
 theorem c102Scalar [Host] : Deployment.C1.Target.C102Scalar := ProverX64V3Clmul.Mle.C1.c102Scalar
 
 #guard_axioms c102_scalar_eq

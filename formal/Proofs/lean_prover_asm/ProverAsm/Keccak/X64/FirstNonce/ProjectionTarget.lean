@@ -16,9 +16,9 @@ import ProverAsm.Keccak.X64.FirstNonce.Projection
 import ProverAsm.Heavy
 
 /-!
-# C2.02's fixed text against `nonceProjection`
+# C2.02: the statement and the theorem that proves it
 
-`Deployment.C2.Target.C202NonceProjection` is the fixed text of C2.02, under its file's imports and opens. It is
+`Deployment.C2.Target.C202NonceProjection` is the statement of C2.02, written out. It is
 `Deployment.C2.C202NonceProjection` by definition (`c202_eq`), so `nonceProjection` proves it.
 -/
 
@@ -48,10 +48,10 @@ def C202NonceProjection [Host] : Prop :=
       firstOf g' = firstOf g ∧
       ∀ lane : Fin 4, g' (testG lane.val) = (tested m0 (firstOf g) lane.val).toBitVec) st
 
-/-- The fixed text is the statement that `Deployment.C2.nonceProjection` proves. -/
+/-- It is the statement that `Deployment.C2.nonceProjection` proves. -/
 theorem c202_eq [Host] : Deployment.C2.Target.C202NonceProjection = Deployment.C2.C202NonceProjection := rfl
 
-/-- **From the rounds' end to the test**, in C2.02's fixed text. -/
+/-- **From the rounds' end to the test** (C2.02). -/
 theorem nonceProjection [Host] : Deployment.C2.Target.C202NonceProjection := Deployment.C2.nonceProjection
 
 #guard_axioms c202_eq

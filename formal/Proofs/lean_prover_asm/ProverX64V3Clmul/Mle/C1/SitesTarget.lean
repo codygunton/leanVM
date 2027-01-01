@@ -9,9 +9,9 @@ import ProverX64V3Clmul.Mle.C1.Sites
 import ProverAsm.Heavy
 
 /-!
-# C1.08's fixed text against `c108FieldSites`
+# C1.08: the statement and the theorem that proves it
 
-`Deployment.C1.Target.C108FieldSites` is the fixed text of C1.08, under its file's imports and opens. It is
+`Deployment.C1.Target.C108FieldSites` is the statement of C1.08, written out. It is
 `Deployment.C1.C108FieldSites` by definition (`c108_field_sites_eq`), so `c108FieldSites` proves it.
 -/
 
@@ -44,11 +44,11 @@ def C108FieldSites [Host] (ke kd km kp : Nat) : Prop :=
   ((MultilinearFillEqDoubling.code.drop 64).take 96).IsInfixAt Host.prog (kd + 64) ∧
   ((FieldPowers.code.drop 85).take 10).IsInfixAt Host.prog (kp + 85)
 
-/-- The fixed text is the statement that `Deployment.C1.c108FieldSites` proves. -/
+/-- It is the statement that `Deployment.C1.c108FieldSites` proves. -/
 theorem c108_field_sites_eq [Host] (ke kd km kp : Nat) :
     Deployment.C1.Target.C108FieldSites ke kd km kp = Deployment.C1.C108FieldSites ke kd km kp := rfl
 
-/-- **The field sites**, in their fixed text. -/
+/-- **The field sites** (C1.08). -/
 theorem c108FieldSites [Host] (ke kd km kp : Nat) : Deployment.C1.Target.C108FieldSites ke kd km kp :=
   Deployment.C1.c108FieldSites ke kd km kp
 
