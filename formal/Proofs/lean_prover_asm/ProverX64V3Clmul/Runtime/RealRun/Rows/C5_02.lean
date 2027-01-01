@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderNew
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import ProverAsm.Contract.Commit.Merkle
+public import ProverAsm.Commit.X64.Merkle.Frame
 
 /-!
 # C5.02: 
@@ -36,6 +37,9 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 
 @[expose] public section
 
+/-- `S`: `608 + Sc Srt` for `Srt = libStackW2`, the stack that `malloc` and `calloc` are given. -/
+def c502S : Nat := 608 + ProverAsm.Commit.X64.Merkle.Sc libStackW2
+
 def rowC5_02 : Row :=
   let c_f := symOf (ProverX64V3Clmul.Commit.MerkleBuilderNew.code)
   let s_f := c_f
@@ -43,17 +47,20 @@ def rowC5_02 : Row :=
     stops := [{ id := s_f, sym := some c_f }]
     premises := [
       placedPremise "Placed" (ProverX64V3Clmul.Commit.MerkleBuilderNew.code),
-      .notChecked "label!" "open: label! newLabel = addrOf k",
-      .notChecked "le" "free: the stacks of the model (S, Sc, Srt): chosen, no run fixes them",
+      atHost s_f "label!" (fun h _ ↦ letI : Host := h
+          match placeOf (ProverX64V3Clmul.Commit.MerkleBuilderNew.code) with
+          | some k => decide (Kraken.label! newLabel = Host.addrOf k)
+          | none => false) (fun _ s ↦ s!"pc = {s.pc}") "k: where the code is placed",
+      atStop s_f "le" (fun _ ↦ decide (608 + ProverAsm.Commit.X64.Merkle.Sc libStackW2 ≤ c502S)) argsText s!"Srt = {libStackW2}, S = {c502S}",
       .notChecked "MallocSpec" "a contract over all states",
       .notChecked "CallocSpec" "a contract over all states",
       .notChecked "KeccakFSpec" "a contract over all states",
-      rtPreK s_f "NewPre.RtPre",
+      rtPreK s_f "NewPre.RtPre" 0 c502S,
       dfK s_f "NewPre.df",
       atStop s_f "NewPre.eq_hMod" (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 8)) fun s ↦ s!"rsp {s.reg .rsp}",
       atStop s_f "NewPre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rdi)) (builderBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
-      atHost s_f "NewPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s (libStackW2) keccakFTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
-      regionsK s_f "NewPre.Regions" (libStackW2) (fun h s ↦ letI : Host := h; (((s.reg .rdi), builderBytes) :: tableRegions keccakFTables)),
+      atHost s_f "NewPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s c502S keccakFTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
+      regionsK s_f "NewPre.Regions" c502S (fun h s ↦ letI : Host := h; (((s.reg .rdi), builderBytes) :: tableRegions keccakFTables)),
       atStop s_f "NewPre.toNat" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: numLeaves := (reg m rsi).toNat",
       atStop s_f "NewPre.toNat#2" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: rowWords := (reg m rdx).toNat",
       atStop s_f "NewPre.toNat#3" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: dataWords := (reg m rcx).toNat",

@@ -208,9 +208,9 @@ def rowC9_05 : Row :=
     premises := [
       placedPremise "Placed" ProverX64V3Clmul.KeccakGkr.WitnessLayer.code,
       codeAt e e,
-      ⟨"le", [], fun _ ↦ (.holds, "S = 16")⟩,
+      { name := "le", stops := [], check := fun _ ↦ (.holds, "S = 16") },
       atStop e "LayerPre.StackOk" (fun s ↦ stackB s S) regs "S = 16",
-      ⟨"LayerPre.reg", [e], fun c ↦ c.at e fun _ ↦ (.holds, "w = rdi")⟩,
+      { name := "LayerPre.reg", stops := [e], check := fun c ↦ c.at e fun _ ↦ (.holds, "w = rdi") },
       atStop e "LayerPre.lt" (fun s ↦ decide ((s.reg .rdx).toNat < (s.reg .rdx).toNat + 1)) regs
         "bound = rdx + 1: the text lets bound exceed V.written (padded blocks have g ≥ written)",
       atStop e "LayerPre.WitAt" (fun s ↦ witAtB s (s.reg .rdi)) regs "V = the witness read at rdi",

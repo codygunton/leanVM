@@ -49,21 +49,21 @@ def inputGhosts (D : InputDec) : String :=
 
 /-- A check on the input decoded from RDI's words at `call` (`decodeInput`). -/
 def onInput (name : String) (f : Stop → InputDec → Bool) : Premise :=
-  ⟨name, ["call"], fun c ↦ c.at "call" fun s ↦
+  { name := name, stops := ["call"], check := fun c ↦ c.at "call" fun s ↦
     match decodeInput s (s.reg .rdi) with
     | .error e => (.fails s!"rdi = {(s.reg .rdi).toNat}: {e}", "")
-    | .ok D => (verdictOf (f s D) s!"rdi = {(s.reg .rdi).toNat}, {inputGhosts D}", inputGhosts D)⟩
+    | .ok D => (verdictOf (f s D) s!"rdi = {(s.reg .rdi).toNat}, {inputGhosts D}", inputGhosts D) }
 
 /-- The parts of `callParts` that `sel` takes: the text of a failure names the parts. -/
 def onCallParts (name : String) (sel : String → Bool) : Premise :=
-  ⟨name, ["call"], fun c ↦ c.at "call" fun s ↦ c.onHost fun h ↦ letI : Host := h
+  { name := name, stops := ["call"], check := fun c ↦ c.at "call" fun s ↦ c.onHost fun h ↦ letI : Host := h
     match decodeInput s (s.reg .rdi) with
     | .error e => (.fails s!"rdi = {(s.reg .rdi).toNat}: {e}", "")
     | .ok D =>
       let g := s!"b.S = {callStack s}, buf = {(outBuf s).1.toNat}, cap = {(outBuf s).2}, tb = {(s.tbs 0).toNat}, M: the own thread-locals, t = none, {(s.liveBV.getD []).length} live blocks"
       match (callParts c.rcd s D).filter fun p ↦ sel p.1 && !p.2 () with
       | [] => (.holds, g)
-      | bad => (.fails (", ".intercalate (bad.map (·.1))), g)⟩
+      | bad => (.fails (", ".intercalate (bad.map (·.1))), g) }
 
 /-- The library's stack `b.rt.budget`: chosen, as `libStack` of the other rows. -/
 def callBudget : Nat := 2048
