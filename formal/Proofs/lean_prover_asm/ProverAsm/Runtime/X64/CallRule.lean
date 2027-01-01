@@ -54,6 +54,12 @@ theorem CallRule.of_push {R : BitVec 64} (h : R.toNat % 16 = 0) (hr : rspOf m = 
   simp only [BitVec.toNat_ofNat]
   omega
 
+/-- The RSP of a function's body, `n` bytes below its entry's with its return address counted in, is a multiple of 16. -/
+theorem body_align {x : BitVec 64} {n : Nat} (h : x.toNat % 16 = 8) (hn : n % 16 = 0) : (x - BitVec.ofNat 64 n + 8#64).toNat % 16 = 0 := by
+  rw [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
+  simp only [BitVec.toNat_ofNat]
+  omega
+
 /-- The rule from its two parts. -/
 theorem DataRule.of_data (hc : CallRule m) (hd : rt.DataOk W m.dmem) : DataRule rt W m := ⟨hc, hd⟩
 

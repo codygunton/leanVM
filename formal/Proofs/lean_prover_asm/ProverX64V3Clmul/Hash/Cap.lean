@@ -3,9 +3,11 @@ module
 public import ProverX64V3Clmul.Hash.Cap.Facts
 public import ProverX64V3Clmul.Runtime.Ghost.Fns
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Hash.Cap.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fallible_with_capacity` meets `FallibleFor`, x86v3clmul
@@ -244,7 +246,7 @@ theorem bk_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0
     have hrdi : (reg st1.data .rdi).toNat = nbN (reg m0 .rsi).toNat (g 20).toNat := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi tS rfl]
       exact ht
-    refine Eventually.monoR (At2.callR hA hm hpc (hmal σ0).spec ⟨⟨hPc, by rw [hrdi]; omega, hp1.1⟩, onStk_at hU h (by omega) hrsp⟩
+    refine Eventually.monoR (At2.callR hA hm hpc (hmal σ0).spec ⟨⟨hPc, by rw [hrdi]; omega, (by call_rule hp1.1)⟩, onStk_at hU h (by omega) hrsp⟩
       rfl (σ := []) (res := [(.rax, 21)]) (resM := []) (p := 4) (lim := [(0, 0, 64)]) (clim := [])
       (cp := []) (Rc := fun a ↦ σ0.own a ∨ scratch st1.data Sc a ∨ False ∨ (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 h2 ↦ .inr ⟨_, h2⟩

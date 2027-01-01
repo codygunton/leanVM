@@ -273,7 +273,7 @@ theorem seg0 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     have hin : y.R (addrOf scratchTlsIndexLabel + BitVec.ofNat 64 i) :=
       .inl ⟨(addrOf scratchTlsIndexLabel, 16), y.tls_reads, ProverAsm.Runtime.inRange_ofLt hi⟩
     refine (hq.same _ fun h' => (h.bytes _ (.inl hin)).1 (hloc _ h')).trans (r.mem _ (.inl hin))
-  refine hq.tls trivial hA hn (Nat.le_refl _) hP.pc ?_ ?_ (fun q hq => ?_) fun σ' st' hp hl h1 h2 h3 h4 => ?_
+  refine hq.tls trivial hA hn (Nat.le_refl _) (.of_sub (n := 512) r.pre.2.2.2.2.1 (hP.rsp.trans ((hfr 0).trans (fr_zero m0))) (by decide) (hP.df.trans (by rw [hd]; exact r.pre.2.2.2.2.2.2.2.2.2))) hP.pc ?_ ?_ (fun q hq => ?_) fun σ' st' hp hl h1 h2 h3 h4 => ?_
   · rw [hP.rdi]
     exact fun i hi => by rw [htls i hi]; exact h.tls.1 i hi
   · rw [hP.rdi]

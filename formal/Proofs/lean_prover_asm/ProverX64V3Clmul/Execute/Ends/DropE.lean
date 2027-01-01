@@ -137,7 +137,7 @@ theorem Dropping.free_leafE (hE : E.Ok) (hrt : rt = E.rt) (hbud : E.rt.budget �
     rw [scratchRet_iff (by rw [hrsp1, hR8]; omega) (by rw [hrsp1, hR8]; omega), hrsp1, hR8] at hq
     rw [scratchRet_iff (by rw [B.rsp]; omega) (by rw [B.rsp]; omega), B.rsp]
     omega
-  refine free_call_offE (n := b.2) hE hbud (fun q hq ↦ hstk q (hin8 q hq)) hpcf hpre2 (by call_rule hm.df.trans D.df) (by rw [hrdi1]; exact hlive)
+  refine free_call_offE (n := b.2) hE hbud (fun q hq ↦ hstk q (hin8 q hq)) hpcf hpre2 (.of_push B.al hrsp1 (hm.df.trans D.df)) (by rw [hrdi1]; exact hlive)
     (fun i hi hs ↦ B.block_off hbl (by rw [hrdi1]; exact inRange_off0 hi) (hin8 _ hs)) (by rw [hrdi1]; exact hthaw _ hso)
     fun st' σ'' hpc' hrsp' hsv hdf' hf hl' hhk ↦
       cont st' σ'' (hpc'.trans hpc.2) ⟨?_, hdf', ?_, ?_, D.xw⟩ hsv

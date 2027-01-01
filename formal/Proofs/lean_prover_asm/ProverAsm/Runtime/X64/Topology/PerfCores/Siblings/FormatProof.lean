@@ -79,7 +79,7 @@ theorem cpu_text_le {i : Nat} (hi : i < 2 ^ 64) :
 /-- **The path's contract**, from `format_inner`'s code: it returns, or an allocation failed. -/
 theorem cpu_format_spec [Host] {rt : Runtime} {S S0 : Nat} (hp : X64.Fmt.FmtPlaced) (hmal : MallocSpec rt S0)
     (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hS : S0 + 400 ≤ S) (hS' : 416 ≤ S) : CpuFormatSpec rt S := by
-  rintro σ i a m ⟨⟨⟨h1, h2, -⟩, -, -⟩, ⟨h3, h4⟩, h5, h6, ⟨h7, h8, h9⟩, ⟨h10, h10'⟩, h11⟩
+  rintro σ i a m ⟨⟨⟨h1, h2, h16⟩, -, -⟩, ⟨h3, h4⟩, h5, h6, ⟨h7, h8, h9⟩, ⟨h10, h10'⟩, h11⟩
   have hst := h1.1
   have hsn : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8) := by
     unfold NoWrap
@@ -90,7 +90,7 @@ theorem cpu_format_spec [Host] {rt : Runtime} {S S0 : Nat} (hp : X64.Fmt.FmtPlac
   have ea : BitVec.ofNat 64 a.toNat = a := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hd : BytesAt m.dmem (addrOf fmtDigitsLabel) fmtDigits := h10
   have hpre : FormatInnerPre rt S σ cpuPieces [.usize a.toNat] [(displayUsize i).toUTF8.toList] m := by
-    refine ⟨h1, (by call_rule h2), h5, by decide +kernel, by decide +kernel, rfl, by rw [cpuPieces_template]; exact h6,
+    refine ⟨h1, .of h16 h2, h5, by decide +kernel, by decide +kernel, rfl, by rw [cpuPieces_template]; exact h6,
       ⟨h7, ⟨cpuDisplayLabel, List.mem_singleton_self _, h8⟩, ⟨i, by rw [ea]; exact h9, rfl⟩, trivial⟩, ⟨hd, h10'⟩,
       ⟨h3.1, h3.2.1, fun p hp ↦ ?_, h4, apart_of_off (by decide) (by omega) h3.2.1 hsn fun j hj ↦ (h3.2.2 j hj).2⟩,
       fun r hr ↦ ?_⟩

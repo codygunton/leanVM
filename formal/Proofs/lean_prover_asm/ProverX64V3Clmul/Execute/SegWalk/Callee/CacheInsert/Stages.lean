@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.CacheInsert.Run
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The cache's insert (x86-64): the entry, the growth, the exit
@@ -141,7 +143,7 @@ theorem Sta.growPre (A : Amb E.rt (S + 48) σ0 ctrl0 mask0 m0) (hg : g.mask = ma
   have hPb := P.bytes' A hm.mid
   unfold TablePre
   simp only [hrdi]
-  refine ⟨hdf, ProverX64V3Clmul.Shim.Callees.rtpre_callee hF (Sf := S) (fsz := 48) le_rfl (by decide) hrsp hm.mid.kept
+  refine ⟨(by call_rule hdf), ProverX64V3Clmul.Shim.Callees.rtpre_callee hF (Sf := S) (fsz := 48) le_rfl (by decide) hrsp hm.mid.kept
     hm.mid.inv hm.mid.got, hm.tbl.tab, h.tbl.rep, hg ▸ hm.mid.blk, fun p hp ↦ ?_, ?_, ?_, A.got, trivial⟩
   · obtain rfl := List.mem_singleton.1 hp
     exact ⟨hPb, P.align⟩
