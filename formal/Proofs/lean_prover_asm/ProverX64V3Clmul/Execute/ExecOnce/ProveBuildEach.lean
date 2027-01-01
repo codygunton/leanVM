@@ -151,7 +151,7 @@ private theorem buildStop_on {Ep : MachineState → Prop} {rt : Runtime} {r : Na
   h.imp_right fun ⟨h1, h2, Si, h3, σ, T, h⟩ ↦ ⟨h1, h2, Si, h3, σ, T, h.1.on, h.2⟩
 
 /-- **A stop of the build at the place `i` of `r` has a stop entry at `i` or later**, in the build's own run. -/
-private theorem stopAt_of {rt : Runtime} {r : Nat → MachineState} {i1 i : Nat} (hr : Trace r) (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb tlsOff) (hs : r i1 = ⟨m, Host.addrOf (cd + 118)⟩) (hle : i1 ≤ i)
+theorem stopAt_of {rt : Runtime} {r : Nat → MachineState} {i1 i : Nat} (hr : Trace r) (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb tlsOff) (hs : r i1 = ⟨m, Host.addrOf (cd + 118)⟩) (hle : i1 ≤ i)
     (h : BuildStopOf (OrOff (PoolOwn r rt tb tlsOff) r) rt cd tb tlsOff m (r i)) : StopAt r rt cd tb tlsOff m i := by
   replace h := buildStop_on h
   refine ⟨h, ?_⟩
