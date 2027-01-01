@@ -11,15 +11,17 @@ import ProverAsm.Heavy
 `ProductsCall` and `TableCall` hold of the entry states of `BusEntry.lean`, one thread, three trees of depth 4 and six small tables. So the premises on the state of C8.04, C8.05, C8.09 and C8.10 do not contradict each
 other.
 
-**`BalanceCall` has no such example.** Its premise `HonestBus` asks for the layout and the columns of the witness of an execution, and `BusEntry.lean`'s layout `Lb` has five empty columns. All its other parts hold of that
-state (`balance_call_of`). The columns of the smallest execution do not fit a state that the kernel can check. The states of two recorded runs at this call have the layout and the columns of their witnesses
-(`RealRun/Rows/C8State.lean`), which is a comparison by a program and no theorem.
+**`BalanceCall` has no such example.** Its premise `HonestBus` asks for the layout and the columns of the witness of an execution, and `BusEntry.lean`'s layout `Lb` has five empty columns. Of that state
+there is the precondition (`BusEntry.balance_pre`). No state with an execution's columns was made for the kernel: the least recorded one has 75776 words. The recorded runs of `RealRun/Rows/C8State.lean` have at this call
+the layout and the columns of their witnesses. That is a comparison by a program and no theorem.
 -/
 
 namespace ProverAsm.Witness.BusRows
 
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
-open ProverAsm.Contract.Bus.Rows ProverAsm.Contract.Bus.Balance ProverAsm.Witness.BusEntry
+open ProverAsm.Contract.Bus.Rows ProverAsm.Contract.Bus.Balance ProverAsm.Witness.BusEntry ProverAsm.Witness.Commit
+
+attribute [local instance high] labelsE
 
 public section
 
