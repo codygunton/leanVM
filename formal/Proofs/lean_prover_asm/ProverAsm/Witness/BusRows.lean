@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 other.
 
 **`BalanceCall` has no such example.** Its premise `HonestBus` asks for the layout and the columns of the witness of an execution, and `BusEntry.lean`'s layout `Lb` has five empty columns. Of that state
-there is the precondition (`BusEntry.balance_pre`) and the clauses on the pool's threads and the bytecode (`balance_off`). No state with an execution's columns was made for the kernel: the least recorded one has 75776 words. The recorded runs of `RealRun/Rows/C8State.lean` have at this call
+there is the precondition (`BusEntry.balance_pre`) and the clauses on the pool's threads, the bytecode and the hole (`balance_off`). No state with an execution's columns was made for the kernel: the least recorded one has 75776 words. The recorded runs of `RealRun/Rows/C8State.lean` have at this call
 the layout and the columns of their witnesses. That is a comparison by a program and no theorem.
 -/
 
@@ -45,11 +45,24 @@ theorem threadsOffE (rs : List (BitVec 64 × Nat)) (h : ∀ r ∈ scr.regions 1 
   · rw [he]
     simp [InRange]
 
-/-- **The last three clauses of `BalanceCall` hold** of the entry state of `prove_balance`. -/
+/-- **The hole is unmapped**: every region ends below `2 ^ 62`. -/
+theorem holeE : HoleUnmapped dmE := fun q hq ↦ by
+  have hl : ∀ e ∈ entsE, e.1.toNat + e.2.1 ≤ 2 ^ 62 := by decide +kernel
+  rw [dmE_eq, get?_storeAll_out q entsE {} fun e he i hi he' ↦ ?_]
+  · simp
+  have hr := hl e he
+  rw [entsE_len e he] at hi
+  have e1 : (e.1 + BitVec.ofNat 64 i).toNat = e.1.toNat + i := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show i < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)]
+  have := hq.1
+  rw [← he', e1] at this
+  omega
+
+/-- **The last four clauses of `BalanceCall` hold** of the entry state of `prove_balance`. -/
 theorem balance_off : ThreadsOff σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr aB.inputs sB.dmem ∧
     ThreadsOff σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr (InRegions (vtableRegions (dispatchVtables (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables)))) sB.dmem ∧
-    BitVec.ofNat 64 (stackArg sB 4) ≠ 0 ∧ (BitVec.ofNat 64 (stackArg sB 4)).toNat % 8 = 0 :=
-  ⟨threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)), threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)), by rw [stackArg4]; decide⟩
+    (BitVec.ofNat 64 (stackArg sB 4) ≠ 0 ∧ (BitVec.ofNat 64 (stackArg sB 4)).toNat % 8 = 0) ∧ HoleUnmapped sB.dmem :=
+  ⟨threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)), threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)), by rw [stackArg4]; decide, holeE⟩
 
 end
 
