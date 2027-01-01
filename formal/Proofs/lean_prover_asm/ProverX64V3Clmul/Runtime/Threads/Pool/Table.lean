@@ -301,7 +301,8 @@ theorem pool_feet {r : Run (arch lib Call Spawn)} {k T : Nat} {p : BitVec 64}
     (hmapE : ∀ j m, 1 ≤ j → j < T → Mapped (Vw r j m) (p + BitVec.ofNat 64 256) 8)
     -- the paths not walked
     (hOff : ∀ M, (∀ j' m', m' < M → FootAt r j' m' (PoolWf r T p sp Bo Dw W0 j' m') (fun _ ↦ True)) →
-      ∀ j, 1 ≤ j → j < T → ¬ St j → ∃ F', OffHyp (Call := Call) k r p (sp j) (cura j) (q56 j) j (Bo j) F' T M)
+      ∀ j, 1 ≤ j → j < T → ¬ St j →
+        ∃ F', OffHyp (Call := Call) k r p (sp j) (cura j) (q56 j) j (Bo j) F' T M (M + 1))
     (hPk : ∀ M, (∀ j' m', m' < M → FootAt r j' m' (PoolWf r T p sp Bo Dw W0 j' m') (fun _ ↦ True)) →
       ∀ j, 1 ≤ j → j < T → OffPark (Call := Call) k r p (sp j) (cura j) (q56 j) j (Bo j) T M)
     -- the starts
@@ -395,7 +396,7 @@ theorem pool_feet {r : Run (arch lib Call Spawn)} {k T : Nat} {p : BitVec 64}
       obtain ⟨F', H⟩ := hOff m hg j hj hjT hs
       exact hW (Wr := fun q ↦ InRange (wframe (sp j)) 80 q ∨ Bo j q) (fun q hq ↦ hq.elim .inl fun h ↦ .inr (.inl h))
         (off_footAt (Wo := fun q ↦ InRange (wframe (sp j)) 80 q ∨ Bo j q) (Ro := fun _ ↦ True) H (fun _ h ↦ h)
-          (fun ⟨n₀, h1, h2⟩ ↦ hst n₀ h1 h2) hm (Nat.le_refl m) (fun _ _ _ _ _ ↦ trivial)
+          (fun ⟨n₀, h1, h2⟩ ↦ hst n₀ h1 h2) hm (Nat.le_refl m) (Nat.lt_succ_self m) (fun _ _ _ _ _ ↦ trivial)
           ⟨0, Nat.zero_le _, .inl ⟨rfl, hW0⟩, hnb⟩)
     · exact hW (Wr := fun q ↦ InRange (wframe (sp j)) 80 q ∨ Bo j q) (fun q hq ↦ hq.elim .inl fun h ↦ .inr (.inl h))
         (off_foot_park (hPk m hg j hj hjT) hle ht₀ hw hR h64 hb hnb (fun m' _ h ↦ hst m' h) hm (Nat.le_refl m))
