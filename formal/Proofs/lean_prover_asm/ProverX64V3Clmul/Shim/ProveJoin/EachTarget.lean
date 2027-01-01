@@ -7,9 +7,11 @@ import ProverAsm.Heavy
 # C5.08 on each execution: the text
 
 `PacketReturn`: each execution of `leanvm_prover_prove` from a legal entry goes through the cuts of the commitment, in their order, to the packet at 3748 of `prove_execution`; or, after the last cut that it passed, it is at an end with a name.
-**It is a statement with no proof here.** `packetEach_of` (`PiecesTarget.lean`) is a weaker form, from open pieces.
+**It is a statement with no proof here.**
 
 **An end excuses only its own part of the run.** Up to 2656 the ends are those of `FrontEnd`; from 2656 on each part has its one stage, and the failed call is one of a possible run from the state of `r` at the part's start. So a stop of the build is no excuse after 2656, and nothing is one after 3748.
+
+**`2 ^ 56` threads or more.** `mle_eval_par` can then stop at an overflow of a capacity. So after 3673 a stop entry is an end for such a count (`StopIf`); nothing in the premises bounds the count.
 
 **An end counts only inside the call** (`NotLeft`): no place before it is at the return address of the call, at whatever RSP.
 
@@ -44,9 +46,6 @@ variable [Host]
 def PoolOf (c : PacketCall) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (built : MachineState) : Prop :=
   (∀ T0, TopologyAt T0 c.b.m0.dmem → T = T0) ∧ (¬ PoolUninit c.b.m0.dmem → SameThreads c.b.σ₀ σ) ∧
     (T = 1 ∨ 2 ≤ T ∧ PoolAt pool wp T built.data.dmem ∧ (PoolUninit c.b.m0.dmem → ∀ i, 0 < i → i < T → c.b.σ₀.tls i = 0 ∧ σ.tls i ≠ 0) ∧ (¬ PoolUninit c.b.m0.dmem → PoolAt pool wp T c.b.m0.dmem))
-
-/-- The eight-byte words of `prove_execution`'s frame that the code after 3748 needs as they were at 2656, by their offset from RSP. -/
-def keptWords : List Nat := [224, 920, 1696, 1832, 1840, 1848, 1856, 1864, 1872, 1880, 1888]
 
 /-- **The packet at 3748**, in the state `st`: the claim, the point, the proof and the `ProverData` (`OodStop`), the committed words still at their address, and the 168 bytes of the `ProverData` as they were at 3677, in the state `rooted`.
 
@@ -85,7 +84,7 @@ def ToPacket (c : PacketCall) (G : Stage) (e : BitVec 64) (r : Nat → MachineSt
       Next r E t fun t' ↦ BackFrom (r t).data (r t') ∧
       -- the result of the commitment: 3673
       Next r E t' fun q ↦ (r q).pc = Host.addrOf (c.cd + 3673) ∧ CommitEnd c.b.rt S σ' T pool wp cell sc msg commit (r q).data ∧
-      let E := fun j ↦ ends ∧ StageStop (oodCallStage c.kh c.kv (SubSite.stage mleEvalParLabel G)) (r q) (r j)
+      let E := fun j ↦ ends ∧ StopIf (oodCallStage c.kh c.kv (SubSite.stage mleEvalParLabel G)) (FewThreads T) (r q) (r j)
       -- the root in the transcript: 3677
       Next r E q fun a ↦ (r a).pc = Host.addrOf (c.cd + 3677) ∧ AtOodHeld c.b.rt S σ' T pool wp cell sc msg sponge proof pv commit (r a).data ∧
       let point := (sampledN (rootObserved sponge (commitRoot commit msg)) c.W.layout.stackLog).1
@@ -100,13 +99,6 @@ def ToPacket (c : PacketCall) (G : Stage) (e : BitVec 64) (r : Nat → MachineSt
       Next r E v' fun z ↦ Packet c σ' T pool wp sc msg sponge proof (r b).data commit (r a).data (r z)
 
 /-! ## The text -/
-
-/-- The places of the four functions whose allocations `evalParCalls` names: `mle_eval_par`, `mle_eval`, `packed_eq` and `fill_eq_table`. -/
-structure EvalPlaces (km ke kp kf : Nat) : Prop where
-  par : Placed ProverX64V3Clmul.Field.MultilinearMleEvalPar.code km
-  eval : Placed ProverX64V3Clmul.Field.MultilinearMleEval.code ke
-  packed : Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp
-  fill : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf
 
 /-- `r` is an execution of the call `c`. -/
 abbrev PacketCall.Runs (c : PacketCall) (e : BitVec 64) (r : Nat → MachineState) : Prop := RunToExit c.b c.Sw c.S c.tb c.off e r
