@@ -55,7 +55,7 @@ def divR : List (Reg64 × Sym) := spR 13 ++ [(.rsi, .ptr 4 0), (.rcx, .ptr 3 0),
 
 /-- **Before a division** of the length by the width, of 64 or 32 bits; and after it. -/
 def cD (b : Bool) : Cut2 :=
-  L.cutL (if b then 39 else 34) [] loc (divR ++ [(.rax, if b then .un .trunc .W32 (.var 25) else .var 25), (.rdx, .lit 0)]) [] (blockW 13)
+  L.cutL (if b then 39 else 34) [] loc (divR ++ [(.rax, .var 25), (.rdx, .lit 0)]) [] (blockW 13)
 def cQ (b : Bool) : Cut2 := L.cutL (if b then 40 else 35) [] loc (divR ++ [(.rax, .var 60), (.rdx, .var 61)]) [] (blockW 13)
 
 /-- **The block is one of the count's.** -/
@@ -180,7 +180,7 @@ def segR : List (Reg64 × Sym) := [(.r13, .var 84), (.r14, .var 83), (.r11, .var
 /-- **Before the division** of the segment's place by the low factor's length, and after it. -/
 def cSD (b : Bool) : Cut2 :=
   L.cutL (if b then 627 else 622) [] loc (spR 13 ++ segR ++ [(.rax, .var 47), (.rdx, .lit 0)]) [] (segW 13)
-def cSQ (b : Bool) : Cut2 := L.cutL (if b then 628 else 623) [] loc (spR 13 ++ segR ++ [(.rax, .var 48), (.rdx, .var 49)]) [] (segW 13)
+def cSQ (b : Bool) : Cut2 := L.cutL (if b then 628 else 623) [] loc (spR 13 ++ segR ++ [(.rax, .var 60), (.rdx, .var 61)]) [] (segW 13)
 
 /-- **The segment's row and its place in it.** -/
 def cSC : Cut2 :=

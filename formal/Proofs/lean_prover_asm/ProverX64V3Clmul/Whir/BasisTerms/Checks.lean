@@ -111,7 +111,7 @@ def σBS : List (Nat × Sym) :=
     (73, .load 14 8 8), (70, .load 13 0 8), (72, .load 14 0 8), (132, .load 15 8 8), (133, .load 16 8 8), (74, .load 15 0 8), (75, .load 16 0 8)]
 def σSD0 : List (Nat × Sym) := [(47, add (.var 84) (.var 80))]
 def σSD1 : List (Nat × Sym) := [(47, add (.var 84) (.var 80))]
-def σSRC : List (Nat × Sym) := [(45, add (.var 72) (mul (x3 (.var 48)) 8))]
+def σSRC : List (Nat × Sym) := [(45, add (.var 72) (mul (x3 (.var 60)) 8)), (48, .var 60), (49, .var 61)]
 def σSC0 : List (Nat × Sym) :=
   [(88, .load 13 8 8), (87, .load 13 0 8),
     (85, .ite (.not (.cmp .ult .W64 (.bin .sub .W64 (.var 83) (.var 84)) (.bin .sub .W64 (.var 71) (.var 49)))) (.bin .sub .W64 (.var 71) (.var 49)) (.bin .sub .W64 (.var 83) (.var 84))),
