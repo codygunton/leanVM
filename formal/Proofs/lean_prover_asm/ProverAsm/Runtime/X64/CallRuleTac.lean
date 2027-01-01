@@ -82,6 +82,12 @@ partial def collectCallFacts (p ty : Expr) (fuel : Nat) : StateRefT CallFacts Me
       collectCallFacts p ty' (fuel - 1)
 
 private def decideMod' (n d : Expr) : MetaM Expr := do
+  let val (e : Expr) : MetaM Expr := do
+    match ← getNatValue? (← withAtLeastTransparency .default (whnf e)) with
+    | some v => return mkNatLit v
+    | none => return e
+  let n ← val n
+  let d ← val d
   let t ← mkEq (← mkAppM ``HMod.hMod #[n, mkNatLit 16]) (← mkAppM ``HMod.hMod #[d, mkNatLit 16])
   let v ← mkDecideProof t
   unless (← withAtLeastTransparency .default <| whnf (← mkDecide t)).isConstOf ``Bool.true do throwError "not a multiple"

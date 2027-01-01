@@ -2,10 +2,12 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.LoopNew
 public import ProverX64V3Clmul.Execute.ExecOnce.LoopKit
+public import ProverAsm.Runtime.X64.CallRule
 import ProverX64V3Clmul.Execute.ExecOnce.LoopIds
 import ProverX64V3Clmul.Execute.ExecOnce.Steps4
 import ProverAsm.Runtime.DispatchRt
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `execute_once` (x86-64): a new name's pushes, the states between them
@@ -225,7 +227,7 @@ theorem grow_pre (he : Entry c) (hrt : c.fr.RtNow σ' (x.block size ++ rest) d1)
     split
     · exact List.Pairwise.nil
     · exact List.pairwise_singleton _ _
-  refine ⟨⟨hdf, he.ok.rtPre_call hrt hd hk, ?_, hlt, fun b hb ↦ ?_, ⟨fun r hr ↦ ?_, ?_⟩, fun a ha ↦ ?_,
+  refine ⟨⟨(by call_rule hdf), he.ok.rtPre_call hrt hd hk, ?_, hlt, fun b hb ↦ ?_, ⟨fun r hr ↦ ?_, ?_⟩, fun a ha ↦ ?_,
     fun l hl i hi hin ↦ ?_⟩, hcap⟩
   · rw [hdi]
     refine ⟨w0, ?_⟩
