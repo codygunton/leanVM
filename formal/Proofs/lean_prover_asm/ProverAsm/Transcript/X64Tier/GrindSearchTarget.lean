@@ -8,9 +8,9 @@ import ProverAsm.Transcript.X64Tier.GrindSearch
 import ProverAsm.Heavy
 
 /-!
-# C3.06's fixed text against `grindSearch`
+# C3.06: the statement and the theorem that proves it
 
-`Deployment.C3.Target.C306GrindSearch` is the fixed text of C3.06, under its file's imports and opens. It is
+`Deployment.C3.Target.C306GrindSearch` is the statement of C3.06, written out. It is
 `Deployment.C3.C306GrindSearch` up to its own `grindCall` and `match`, so `Deployment.C3.grindSearch` proves it. The
 two `match`es are different auxiliary definitions; `rfl` between the statements times out, because it unfolds
 `grindFound`'s search, so the proof generalizes the search and splits on its result instead.
@@ -26,7 +26,7 @@ open ProverX64V3Clmul
 private def grindCall : Directive :=
   .instr (.regular .W64 .W64 (.call (.rel (.sub (.label grindSym) .after_current_instruction))))
 
-/-- C3.06. `GrindAllocSpec` is `GrindSpec` where the only stop, for a proof shorter than `2^61` bytes, is a failed allocation. The first text had `GrindSpec`, with any stop.
+/-- C3.06. `GrindAllocSpec` is `GrindSpec` where the only stop, for a proof shorter than `2^61` bytes, is a failed allocation.
 `Spec/Prover/Run.lean` and the v14 WHIR code: the two actual callq sites,
 3209 and 7697, reach the same placed 17-bit grind body. C12.13 supplies the same
 `RuntimeContracts` (TLS, drain and counters); P.03 supplies read-only statics, actual
@@ -55,7 +55,7 @@ def C306GrindSearch [Host] : Prop :=
       | some x => ∃ n < 1024 * 512 * 64,
           x = LeanVM.Prover.nonceOf n ∧ passes n = true ∧ ∀ i < n, passes i = false
 
-/-- **The proof-of-work search of the WHIR prover**, in C3.06's fixed text. -/
+/-- **The proof-of-work search of the WHIR prover** (C3.06). -/
 theorem grindSearch [Host] : Deployment.C3.Target.C306GrindSearch := by
   intro k kg kd kn kc kr kf rt S0 Sw S tb cell off hk hg hd hn hc hr hf hC hS0 hSw hcl hA hB
   obtain ⟨hcall, hlabel, hspec, hfound⟩ :=

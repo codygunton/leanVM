@@ -14,7 +14,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.BabyBlocks
 `OutOfMemory`), or `heap_base::<Mem>` into `2560(%rsp)` (back at `652`): its error (`7182`,
 `ExecError::new` on its fault, `fault_exitT`), or its exponent `k` and the run `k + lo` past
 `MAX_CELLS` (`661`, `OutOfMemory`), or the pop and the values from `671` (`pop_run`), lifted to
-`HintPost` by the model (`runHint_witnessHeap`).
+`HintPost` by the model (`runHint_witnessHeap`). `heap_to` is the part before the pop.
 
 The callees are hypotheses: `Mem`'s grow, conflict and spread (`WalkMem/Callees.lean`),
 `ExecError::new`, `heap_base::<Mem>` (`MemHeapBaseSpec`) and `Stream::pop`'s success
@@ -24,6 +24,7 @@ The callees are hypotheses: `Mem`'s grow, conflict and spread (`WalkMem/Callees.
 namespace ProverX64V3Clmul.Execute.WalkMem.E2.Witness
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open ProverX64V3Clmul.Runtime (FailStop)
 open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec u32Arg)
 open ProverAsm.Model.Execute (RHint Mem Fault maxCells putRun runHint popStream heapBase)
@@ -61,20 +62,20 @@ theorem post_of_fault {s1 : LS} {m1 m2 : MachineData} (hon : On c s L m) (hon1 :
     (htf : ft = SegWalk.faultTag f := by rfl) : HintPost c k s L hint sid m st :=
   (EndAt.of_fault hon hon1 h1 kl1 hsame h hd hr (f := f) htf).post (by rw [hrun]; rfl)
 
-/-- **`WitnessHeap`'s handler** (`RHint`'s tag `7`), given the callees' contracts. -/
-theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
-    (hG : MemGrowSpec rt S) (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S)
-    (hE : ExecErrorNewAllocSpec rt S) (hH : MemHeapBaseSpec rt S)
-    (hpop : Spec (Kraken.Labels.label! SegWalk.popLabel) Pop.PopPre Pop.PopPost)
-    (hPS : Pop.popFrame ≤ S) (hfail : SegWalk.PopFailHoleOk rt S) : HintOk K rt S 7 := by
+/-- **The destination's run is within `MAX_CELLS`**: the pointer's cell, `heap_base`'s exponent, and the run from it. -/
+def RunFits (s : LS) (ptr lo len : Nat) : Prop :=
+  s.r.fp + ptr < maxCells ∧ ∃ kk y, heapBase s.mem (s.r.fp + ptr) = .ok (kk, y) ∧ kk + lo + len ≤ maxCells
+
+/-- **To the pop**: from the entry, any `Q` that each stop, each error exit before the pop (the run does not fit) and `PopReady` at `671`
+give. -/
+theorem heap_to (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.rt c.S) (hH : MemHeapBaseSpec c.rt c.S)
+    {name : String} {ptr lo len : Nat} (H : HintPre c s L i n hp sp (.witnessHeap name ptr lo len) sid m) {Q : MachineState → Prop}
+    (hStop : ∀ st, FailStop ((∃ f, runHint s.mem s.r (.witnessHeap name ptr lo len) sid = .error f) ∧ c.Wide) st → Q st)
+    (hErr' : ¬ RunFits s ptr lo len → ∀ st, HintPost c k s L (.witnessHeap name ptr lo len) sid m st → Q st)
+    (hPop : ∀ kk y (s1 : LS) st, s.r.fp + ptr < maxCells → heapBase s.mem (s.r.fp + ptr) = .ok (kk, y) → kk + lo + len ≤ maxCells →
+      s1.mem = y → s1.r = s.r ∧ s1.hs = s.hs → PopReady c k L 671 s s1 m (kk + lo) st → Eventually (step1 Host.exe) Q st) :
+    Eventually (step1 Host.exe) Q ⟨m, Host.addrOf (k + 628)⟩ := by
   have hbaby := babyBlocksPos
-  intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
-  subst hK hrt hS
-  obtain ⟨name, ptr, lo, len, rfl⟩ : ∃ name ptr lo len, h = .witnessHeap name ptr lo len := by
-    cases h <;> simp [hintTag] at ht
-    exact ⟨_, _, _, _, rfl⟩
-  show Eventually (step1 Host.exe) (HintPost c k s L (.witnessHeap name ptr lo len) sid m)
-    ⟨m, Host.addrOf (k + 628)⟩
   have hon := H.on
   have hnw := hon.frame_noWrap
   have hF : witnessHeapFields m.dmem (hintAt hp i) ptr lo len := H.hint.1
@@ -126,13 +127,14 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
       simp [show ¬ (s.r.fp + ptr < maxCells) by omega]
     obtain ⟨hmemE, hrdiE, hrcxE, hrsiE, hrspE, hwwE, hffE, hdxE⟩ := hErr_leaf
     obtain ⟨hcopy, hwwR, hrspR⟩ := hErrRet_leaf
+    have hno : ¬ RunFits s ptr lo len := fun h ↦ absurd h.1 (by omega)
     refine (oom_exit hpl hE hbaby hErr ⟨hmemE, hrdiE, hrcxE, hrsiE, hrspE, hwwE, hffE, hdxE⟩ hErrRet
       ⟨hcopy, hwwR, hrspR⟩ hon1 hpc1 (by
         have h72 : WordAt st1.data.dmem (c.slot 72) 8 c.ph.program.toNat := by
           rw [hd1]; exact H.iter.2.2.2.2.2.1
         show (c.env st1.data [] [] _).load 0 80 8 = _
         rw [E3.slot_load h72]
-        simp)).mono fun st hf ↦
+        simp)).mono fun st hf ↦ hErr' hno st <|
       post_of_fault hon hon1 (quiet hon hd1) (fun p _ ↦ by rw [hd1]) ⟨rfl, rfl⟩ hf rfl rfl hrun
   -- `heap_base::<Mem>(2560(%rsp), m, fp + ptr, ..)`.
   have hlt : s.r.fp + ptr < maxCells := by
@@ -172,7 +174,7 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
         On c { s with σ := σ', mem := x', hm := hm', tb := tb' } L st2.data →
         Step c s { s with σ := σ', mem := x', hm := hm', tb := tb' } [] m st2.data →
         R hm' st2.data → KeepsLocals c true m st2.data → SavedRegs st1.data st2.data →
-        Eventually (step1 Host.exe) (HintPost c k s L (.witnessHeap name ptr lo len) sid m) st2) →
+        Eventually (step1 Host.exe) Q st2) →
       (∀ m', (match heapBase s.mem (s.r.fp + ptr) with
           | .ok (kk, x') => MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x'
               (InRange (c.slot 2560) 48) []
@@ -184,7 +186,7 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
                 ft ≠ 2 ^ 32 - 1 ∧ ft = SegWalk.faultTag e) st1.data m') →
         MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' (InRange (c.slot 2560) 48) [] R
           st1.data m') →
-      Eventually (step1 Host.exe) (HintPost c k s L (.witnessHeap name ptr lo len) sid m) st1 := by
+      Eventually (step1 Host.exe) Q st1 := by
     intro x' R cont hQ
     refine hon.memCall_leaf hwf hm1 hrspA hwwA hffA hpc1 ((hH s.σ s.hm s.mem s.tb).at _)
       (fun hP ↦ ⟨by rw [hrsi1]; exact hP, by rw [hrsi1, hrdi1]; exact hout,
@@ -194,7 +196,7 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
         dsimp only at hq
         rw [hu32, hrsi1, hrdi1] at hq
         exact hq)).ret_mono fun _ _ hr ↦ ⟨rfl, rfl, hr⟩⟩)
-      hWc hbaby (fun st h ↦ .done _ (.inr h))
+      hWc hbaby (fun st h ↦ .done _ (hStop st h))
       fun st2 hpc2 _ _ σ' hm' tb' hon2 hstep2 hret hkeep hsv hfr _ ↦ by
         obtain ⟨rfl, rfl, hret⟩ := hret
         exact cont st2 hpc2 σ' hm' tb' hon2 hstep2 hret (hkeep.trans fun p hp ↦
@@ -256,7 +258,8 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
         (fun m1 hm1' ↦ hon3.slot_kept hwfF hm1' hwwF (by simp) (by decide) (by decide)
           (by decide) (by rw [hd3]; exact hft)) hft5 (fun _ _ h ↦ absurd h List.not_mem_nil) hwF
         hlvF fun _ hm ↦ hon3.pcIs_dx hm hdxF).mono
-        fun st hf ↦ post_of_fault hon hon2 hstep2 kl2 ⟨rfl, rfl⟩ hf hd3.symm hr3.symm hrun htf
+        fun st hf ↦ hErr' (fun ⟨_, _, _, h, _⟩ ↦ by rw [hhb] at h; cases h) st
+          (post_of_fault hon hon2 hstep2 kl2 ⟨rfl, rfl⟩ hf hd3.symm hr3.symm hrun htf)
     all_goals
       have h' : (popErrC 2560).eval (c.env st2.data (hintEx hp i) [5] 0) = false := hn3
       rw [hc] at h'
@@ -312,15 +315,7 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
       have hrbp3 : reg st3.data .rbp = c.ma := (hm3.regs .rbp _ hrbpL).trans ((eval_ptr
         (c.env_base_fixed st2.data _ [5] _ (j := 2) rfl) 0).trans (BitVec.add_zero _))
       have hr153 : reg st3.data .r15 = BitVec.ofNat 64 (kk + lo) := (hm3.regs .r15 _ hr15L).trans hB
-      cases hps : popStream s.r.streams sid len with
-      | error f =>
-        exact pop_fail hpl hE hfail popH poppedH faultH (by decide) (by decide) (by decide) (by decide) H hpc3 hon3 hstep3 kl3 rfl rfl
-          hrbx3 hr143 hrbp3 hF.2.2 (H.sidIn rfl) hps (hrunE (by simp only [hle, ↓reduceIte, hps]))
-      | ok p =>
-        obtain ⟨vs, streams'⟩ := p
-        exact pop_run hpl hG hC hSp hpop hPS popH poppedH loopH (by decide) (by decide)
-          (by decide) H hpc3 hon3 hstep3 kl3 ⟨rfl, rfl, rfl, rfl⟩ hrbx3 hr143 hrbp3 hr153 hF.2.2
-          hle hps (hrunE (by simp only [hle, ↓reduceIte, hps]))
+      exact hPop kk y { s with σ := σ', mem := y, hm := hm', tb := tb' } st3 hlt hhb hle rfl ⟨rfl, rfl⟩ ⟨hpc3, hon3, hstep3, kl3, ⟨rfl, rfl, rfl, rfl⟩, hrbx3, hr143, hrbp3, hr153⟩
     · -- `661`: the run past `MAX_CELLS`.
       have h' : (SBool.cmp .ult .W64 (.bin .add .W64 (.bin .add .W64 (.load 0 2572 4)
           (.load 5 8 4)) (.load 5 12 4)) (.lit 268435457)).eval env2 = false := hg3
@@ -334,9 +329,37 @@ theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
         ⟨hcopy, hwwR, hrspR⟩ hon3 hpc3 (by
           show (c.env st3.data [] [] _).load 0 48 8 = _
           rw [E3.slot_load (o := 40) (hprog hon3)]
-          simp)).mono fun st hf ↦
+          simp)).mono fun st hf ↦ hErr' (fun ⟨_, _, _, h, h'⟩ ↦ by rw [hhb] at h; cases h; omega) st <|
         post_of_fault hon hon2 hstep2 kl2 ⟨rfl, rfl⟩ hf hd3.symm hr3.symm (f := .outOfMemory)
           (hrunE (by simp only [show ¬ (kk + lo + len ≤ maxCells) by omega, ↓reduceIte]))
+
+/-- **`WitnessHeap`'s handler** (`RHint`'s tag `7`), given the callees' contracts. -/
+theorem hintOk_witnessHeap {K : MemWalkKit} {rt : Runtime} {S : Nat}
+    (hG : MemGrowSpec rt S) (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S)
+    (hE : ExecErrorNewAllocSpec rt S) (hH : MemHeapBaseSpec rt S)
+    (hpop : Spec (Kraken.Labels.label! SegWalk.popLabel) Pop.PopPre Pop.PopPost)
+    (hPS : Pop.popFrame ≤ S) (hfail : SegWalk.PopFailHoleOk rt S) : HintOk K rt S 7 := by
+  intro k hpl c s L i n hp sp h sid m hK hrt hS ht H
+  subst hK hrt hS
+  obtain ⟨name, ptr, lo, len, rfl⟩ : ∃ name ptr lo len, h = .witnessHeap name ptr lo len := by
+    cases h <;> simp [hintTag] at ht
+    exact ⟨_, _, _, _, rfl⟩
+  have hF : witnessHeapFields m.dmem (hintAt hp i) ptr lo len := H.hint.1
+  refine heap_to hpl hE hH H (fun st h ↦ .inr h) (fun _ st h ↦ h) fun kk y s1 st0 hlt hhb hle hy ⟨hr, _⟩ h0 ↦ ?_
+  have hrun : runHint s.mem s.r (.witnessHeap name ptr lo len) sid = match popStream s.r.streams sid len with
+      | .error e => .error e
+      | .ok (vs, streams) => (putRun y (kk + lo) vs).map (·, { s.r with streams }) := by
+    rw [runHint_witnessHeap, if_pos_eq' hlt, hhb]
+    simp only [hle, ↓reduceIte]
+    rfl
+  cases hps : popStream s.r.streams sid len with
+  | error f =>
+    exact pop_fail hpl hE hfail popH poppedH faultH (by decide) (by decide) (by decide) (by decide) H h0 hF.2.2 (by rw [hr]; exact H.sidIn rfl)
+      (by rw [hr]; exact hps) (by rw [hrun, hps])
+  | ok p =>
+    obtain ⟨vs, streams'⟩ := p
+    exact pop_run hpl hG hC hSp hpop hPS popH poppedH loopH (by decide) (by decide) (by decide) H h0 hF.2.2 hle (by rw [hr]; exact hps)
+      (by rw [hrun, hps, hy, hr])
 
 #guard_axioms hintOk_witnessHeap
 

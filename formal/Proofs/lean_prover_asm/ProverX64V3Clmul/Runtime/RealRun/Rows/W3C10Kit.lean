@@ -10,7 +10,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.HrkCalls
 public import ProverX64V3Clmul.Runtime.RealRun.Pages
 
 /-!
-# Wave 3, C10: the opening's data layouts read off a record
+# C10: the opening's data layouts read off a record
 
 The ghosts of the C10 statements that are data in memory are read off it: a `Vec`'s buffer and length at its address, a claim's point,
 offset and value, the `RingSwitchOpen`'s claim, point and slices, the `ProverState`'s sponge, proof and openings (`psOf`), a

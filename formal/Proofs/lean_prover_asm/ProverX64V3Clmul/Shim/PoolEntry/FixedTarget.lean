@@ -5,10 +5,9 @@ import ProverX64V3Clmul.Runtime.Witness.Joint.FillTwo
 import ProverAsm.Heavy
 
 /-!
-# P.05: the approved text against the landed one
+# P.05: the statement and the theorem that proves it
 
-`p05` is the text of the row, with the corrections approved on 31 December 2026. It is `Frozen.P05.P05Fixed` by definition (`p05_eq`), so the landed theorem proves it (`p05_holds`). The text that was fixed first is `Frozen.P05.P05`
-(`FrozenText.lean`).
+`p05` is the text of the row. It is `Frozen.P05.P05Fixed` by definition (`p05_eq`), so its theorem proves it (`p05_holds`).
 -/
 
 namespace Deployment.P05.Target
@@ -17,32 +16,28 @@ open NativeRustcX64
 open ProverAsm.Statement ProverAsm.Runtime
 open Wave0.Runtime Frozen.P05
 
-/-- **P.05: the pool's setup, its waits, and its state where each part of the prover returns.** This is the corrected text. The project's coordinator approved it on 31 December 2026, by delegation from the maintainer.
+/-- **P.05: the pool's setup, its waits, and its state where each part of the prover returns.**
 
-**The reason.** Two clauses of the text that was fixed first can not be proved. The one on the return of a table's fill lets a window hold the caller's `IN_TASK` byte, and then asks for two values of it. The one on the build's progress
-lacks facts on its state, on the stacks and on the placed code that the proof needs. And no clause spoke of a build that starts with no pool.
+**Premises of single clauses, and why.**
 
-**Where it is weaker than the first text**, that is, it has more premises:
+- `P05TableFillReturnFixed`: the state at the call has `Entry`, which keeps each window off the caller's `IN_TASK` byte. A window over it would ask for two values of that byte. Beside it: `ClaimStack`, and `keccak_f` is placed (`FillBodiesMore`).
+- `P05BuildProgressFixed`: the facts on its state, on the stacks and on the placed code that the proof needs. `TausFit`, the exponent of each table's height is below 64; `S + 2728 ≤ Sw`, `ClaimStack`, `13696 ≤ Ss` and `S + 512 ≤ Sp`; the
+  placed functions (`BuildBodiesMore`). Its state has `BuildPreHeld`, so the buffer of `bytecode_count` can be at a multiple of 4, and the read-only data can share bytes.
+- `P05DispatchFixed`, `P05BuildEntryFrozen`, `BuildColdSetupTight` and `P05FreshPlacementFrozen`: `ImageLink`, which lets a linker merge equal constants.
+- `Wave0.Runtime.P05ClaimLib` and `P05DispatchFixed`: `LibDf`, or its part on `POOL`'s setup. Only `bcmp` and the two setups are asked to return with the direction flag clear. That no step of the process sets it (`DfKept`) is not
+  asked: it is false for a C library that copies backwards.
+- `P05DispatchFixed`, `P05AppendReturnFixed` and `P05BuildProgressFixed`: the segments' claims, the functions that grow a `Vec` and `block_lanes_into` stop only at a failed allocation. The placed code gives this (`reserve_core_if`, `event_abort`,
+  `ReserveS.of_placed`, `BlockLanesS.of_placed`; for the claims `segRun_libs`).
 
-- `P05TableFillReturnFixed`: `Entry` for the state at the call, in place of `TableFillPre`; `ClaimStack`; `keccak_f` is placed (`FillBodiesMore`);
-- **the claims and the callees that stop only at a failed allocation**, where the first text has contracts with any stop entry: the segments' claims in `P05DispatchFixed`, the functions that grow a `Vec` in `P05DispatchDf`, `P05AppendReturnFixed` and
-  `P05BuildProgressFixed`, and there `block_lanes_into`. The placed code gives them (`reserve_core_if`, `event_abort`, `ReserveS.of_placed`, `BlockLanesS.of_placed`; for the claims `segRun_libs`);
-- `P05BuildProgressFixed`: `TausFit`, the exponent of each table's height is below 64; `S + 2728 ≤ Sw`, `ClaimStack`, `13696 ≤ Ss` and `S + 512 ≤ Sp`; twelve more functions are placed (`BuildBodiesMore`).
+`P05BuildNoPool` is the build that starts with no pool and sets it up itself.
 
-**Where it is stronger**, that is, it asks less or says more:
+**The ends of a run that does not return.**
 
-- `P05BuildProgressFixed`: `BuildPreHeld` in place of `BuildPre`, so the buffer of `bytecode_count` can be at a multiple of 4, and the read-only data can share bytes; and the premises that the proof does not use are gone, among them
-  `P05TableFillReturn` and the contracts of three jobs that nobody has proved;
-- `P05DispatchFixed`, `P05BuildEntryFrozen`, `BuildColdSetupTight` and `P05FreshPlacementFrozen`: today's `ImageLink`, which lets a linker merge equal constants;
-- `Wave0.Runtime.P05ClaimLib` and `P05DispatchFixed`: `LibDf`, or its part on `POOL`'s setup, in the place of `DfKept`. Only `bcmp` and the two setups are asked to return with the direction flag clear. `DfKept`, that no step of the process sets it, is false for a C library that copies backwards. Changed on 31 December 2026;
-- `P05BuildNoPool` is new: the build that sets the pool up itself;
-- the ends of a run that does not return, in place of any stop entry (`AtStop`, `ColdStop`, `SetupStop`). `P05TableFillReturnFixed`: a stop only where a row of the trace is not one of its table. `P05DispatchFixed` and `BuildColdSetupTight`: the named ends of `POOL`'s setup
-  (`PoolInitEnd`), and in the dispatches a failed allocation in a claim. `P05AppendReturnFixed`, `P05BuildProgressFixed` and the way of `finish` in `P05DispatchFixed`: a failed allocation. Past a fact of the inputs there is more: in `finish` a
-  capacity overflow where the lanes' list does not fit (`LanesFit`), in the build any stop entry where `StopFacts` fails. `WarmStart.build` has `StopFacts` and the right rows for the prover's own call.
-
-**The ends that are not narrowed.** `P05Setup` repeats the contracts of `POOL`'s and `TOPOLOGY`'s setups that are premises here (`RuntimeContracts`), with the ends that these contracts have.
-
-Neither text gives the other. The other clauses are those of the first text, word for word.
+- `P05DispatchFixed` and `BuildColdSetupTight`: the named ends of `POOL`'s setup (`PoolInitEnd`), and in the dispatches a failed allocation in a claim. In `finish` also a capacity overflow, only where the lanes' list does not fit (`LanesFit`).
+- `P05AppendReturnFixed`: a failed allocation.
+- `P05BuildProgressFixed`: a failed allocation; any stop entry only where `StopFacts` fails.
+- `P05TableFillReturnFixed`: a stop only where a row of the trace is not one of its table. `WarmStart.build` has `StopFacts` and the right rows for the prover's own call.
+- `P05Setup` repeats the contracts of `POOL`'s and `TOPOLOGY`'s setups that are premises here (`RuntimeContracts`), with the ends that these contracts have.
 
 **Examples.** On one model host with the pinned code, all premises hold together at one state: of the clause on the build with one thread (`build_together`), and of the clause on the fills with one thread (`fill_together`) and with a pool
 of two (`fill_two`). **No example is shown for `P05BuildNoPool`**, the clause without a pool, and `SetupConditions` in it is shown for no process.

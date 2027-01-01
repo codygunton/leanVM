@@ -32,15 +32,15 @@ surrogates. P.04 supplies placement, stack and memory callees; P.05 supplies
 `AtSite` and the joined claim contract (including inline claims). The
 `Left` result and the live lanes survive the outputs' drops. No-segment and empty-table publication is P.08b.
 
-`Stp` is any stop set that has the failed allocations (`AllocEnds`) and the stops of the three growing callees in bounds; the fixed text has `AtStop` in its place. The bounds are proved here: the append
+`Stp` is any stop set that has the failed allocations (`AllocEnds`) and the stops of the three growing callees in bounds. The bounds are proved here: the append
 calls them only with lists that fit. For the lanes' list that is so if the run before the dispatch has at most as many Keccak states as steps, which each run from the program's start has. So
 `reserve_core_if` and `event_abort` prove the callees' contracts for `Stp := FailStop (¬ yp.2.2.size ≤ yp.2.1.steps)`: then the end is a failed allocation, and for such a run no capacity overflow.
 
-`DfKept`, a premise of the fixed text, is not here: the proof does not use it, and it is false for a C library that copies backwards.
+That no step of the process sets the direction flag (`DfKept`) is no premise: the proof does not use it, and it is false for a C library that copies backwards.
 
-`EntryHeld c` is in the place of the fixed text's `SegRunPre` of `c`. `SegRunPre` holds of the context of the call's entry only. After a dispatch that set the pool up, the context is
+**Why `EntryHeld c` and not `SegRunPre` of `c`.** `SegRunPre` holds of the context of the call's entry only. After a dispatch that set the pool up, the context is
 `c.rebase σ1 pn`, whose blocks `pn` were not there at the entry, and `SegRunPre` is false of it. `EntryHeld` follows from `SegRunPre` (`entryHeld_of_pre`) and a setup keeps it
-(`EntryHeld.rebase`), so this text says more. -/
+(`EntryHeld.rebase`). -/
 def P08AppendCountFixup [Host] : Prop :=
   ∀ (c : Execute.SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es' : List Emit)
     (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState)

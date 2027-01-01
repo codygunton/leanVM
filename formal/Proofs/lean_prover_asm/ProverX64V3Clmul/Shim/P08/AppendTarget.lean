@@ -2,10 +2,10 @@ import ProverX64V3Clmul.Shim.P08.Append
 import ProverAsm.Heavy
 
 /-!
-# P.08: the fixed text against the landed one
+# P.08, the nonempty finish: the statement and the theorem that proves it
 
-`p08AppendCountFixup` is the fixed text of the row, word for word but for the premise `DfKept`, which is gone, and the stops, which are named in the place of `AtStop`. `Wave0.P08AppendCountFixup`, the same
-for any set of stops with the failed allocations, proves it (`p08AppendCountFixup_holds`).
+`p08AppendCountFixup` is `Wave0.P08AppendCountFixup` at the set of its stops, written out. That theorem holds for any set of stops with the failed allocations, and proves it
+(`p08AppendCountFixup_holds`).
 -/
 
 namespace Deployment.P08.Target
@@ -31,14 +31,14 @@ surrogates. P.04 supplies placement, stack and memory callees; P.05 supplies
 `Left` result and the live lanes survive the outputs' drops. No-segment and empty-table publication is P.08b.
 
 The only other end is a failed allocation (`AllocAbort`). Only where the run before the dispatch has more Keccak states than steps, which no run from the program's start has, it can be any allocation failure's entry (`FailStop`), so
-also a capacity overflow. The three callees that grow a `Vec` have the same stops by premise, for lists in bounds: `reserve_core_if` and `event_abort` prove that from the placed code, and the bounds are proved here. The fixed text has
-`AtStop` in the place of these stops. `Wave0.P08AppendCountFixup` says the same of any set of stops with the failed allocations.
+also a capacity overflow. The three callees that grow a `Vec` have the same stops by premise, for lists in bounds: `reserve_core_if` and `event_abort` prove that from the placed code, and the bounds are proved here.
+`Wave0.P08AppendCountFixup` says the same of any set of stops with the failed allocations.
 
-`DfKept`, a premise of the fixed text, is not here: the proof does not use it, and it is false for a C library that copies backwards.
+That no step of the process sets the direction flag (`DfKept`) is no premise: the proof does not use it, and it is false for a C library that copies backwards.
 
-`EntryHeld c` is in the place of the fixed text's `SegRunPre` of `c`. `SegRunPre` holds of the context of the call's entry only. After a dispatch that set the pool up, the context is
+**Why `EntryHeld c` and not `SegRunPre` of `c`.** `SegRunPre` holds of the context of the call's entry only. After a dispatch that set the pool up, the context is
 `c.rebase σ1 pn`, whose blocks `pn` were not there at the entry, and `SegRunPre` is false of it. `EntryHeld` follows from `SegRunPre` (`entryHeld_of_pre`) and a setup keeps it
-(`EntryHeld.rebase`), so this text says more. -/
+(`EntryHeld.rebase`). -/
 def p08AppendCountFixup [Host] : Prop :=
   ∀ (c : Execute.SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es' : List Emit)
     (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState)
