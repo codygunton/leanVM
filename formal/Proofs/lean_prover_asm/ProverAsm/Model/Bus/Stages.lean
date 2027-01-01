@@ -191,10 +191,10 @@ theorem layers_step (j : Nat) (s : GkrState) :
   | 0 => simp only [gkrLayersA, ↓reduceIte, script_ret_bind, stepHeight, Nat.zero_sub]
   | 1 => rfl
   | n + 2 =>
-    rw [if_neg (by omega), gkrLayersA]
+    rw [ite_eq_right (by omega), gkrLayersA]
     by_cases h : n % 2 = 1
-    · rw [if_pos h, stepHeight, if_pos (by omega)]; rfl
-    · rw [if_neg h, stepHeight, if_neg (by omega)]; rfl
+    · rw [ite_eq_left h, stepHeight, ite_eq_left (by omega)]; rfl
+    · rw [ite_eq_right h, stepHeight, ite_eq_right (by omega)]; rfl
 
 /-- **The specification's product walk is `gkrAt j` and then the rest of the walk.** -/
 theorem gkrA_at (j : Nat) : gkrA D A₀ A₁ A₂ =
@@ -219,14 +219,14 @@ theorem gkrA_roundsAt {j : Nat} (hj : leftAt D j ≠ 0) (r : Nat) : gkrA D A₀ 
       (gkrLayersA A₀ A₁ A₂ (leftAt D (j + 1)) s).bind fun s ↦ .ret ((A₂.getD D #[]).getD 0 0, s.point, s.values) := by
   rw [gkrA_at A₀ A₁ A₂ D j, gkrRoundsAt, script_bind_assoc]
   refine congrArg _ (funext fun s ↦ ?_)
-  rw [layers_step, script_bind_assoc, gkrNext, if_neg hj, step_split _ _ _ _ r, script_bind_assoc]
+  rw [layers_step, script_bind_assoc, gkrNext, ite_eq_right hj, step_split _ _ _ _ r, script_bind_assoc]
 
 /-- The levels left: all at the start; an odd depth's single level goes first, then two a step. -/
 theorem leftAt_succ (j : Nat) : leftAt D (j + 1) = 2 * ((D + 1) / 2 - (j + 1)) := by
   induction j with
   | zero => rw [leftAt, leftAt, stepHeight]; rcases Nat.mod_two_eq_zero_or_one D with h | h <;> simp only [h, ↓reduceIte, Nat.zero_ne_one] <;> omega
   | succ j ih =>
-    rw [leftAt, ih, stepHeight, if_neg (by omega)]
+    rw [leftAt, ih, stepHeight, ite_eq_right (by omega)]
     omega
 
 /-- **The walk has `⌈D / 2⌉` steps.** -/
