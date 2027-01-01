@@ -1,7 +1,4 @@
-import ProverX64V3Clmul.Runtime.Threads.Pool.ReplFeet
-import ProverX64V3Clmul.Runtime.Threads.Pool.ReplSite
-import ProverX64V3Clmul.Runtime.Threads.Pool.NextOpen
-import ProverX64V3Clmul.Runtime.Threads.Pool.Openings
+import ProverX64V3Clmul.Runtime.Threads.Pool.SiteForm
 import ProverX64V3Clmul.Runtime.Threads.Site.StepSums
 import ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen
 
@@ -36,12 +33,9 @@ The counter's room (`site_feet`'s `hroom`) is no site premise: the proof takes i
 (`CounterRoom`), at most one fetch past the tasks per thread and at most `5 T + 1` drains in the window
 (`drains_card`'s count).
 
-- `openVisits`, `SiteRow`, `SiteRow.Ok`: a site's row, read from its code. The directives the opening's checker visits
-  (`SiteRow.visits`, the checker's own ways, `Open.ok`) are the one output with two uses: each is near an instruction
-  (the opening's states off the library, `SeqOffLib.Open` as a row) and the only lock on the generation among them is
-  the tail's (`OpenOnceGen`). Also the opening's tail and the wait off the library;
-- `PoolAtOpen`, `SiteAtOpen`: the two halves of a site's state at its opening, the pool's (the window gives it) and the
-  function's (the site gives it);
+The site form (`SiteRow`, `PoolAtOpen`, `SiteAtOpen`) and the one adapter for the landed sites (`Open.dispatchAt_of`)
+are `Pool/SiteForm.lean`'s.
+
 - `repl_window`: `replicate`'s site (`SourceReplicate`, opening 95); `sums_window`: `step_sums::<1>` in `open`
   (`OpenOpen`, opening 601), a site inside a long function with its own frame and five dispatches.
 -/
@@ -51,127 +45,6 @@ namespace ProverAsm.Threads.Pool
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 ProverX64V3Clmul.Pool
 open ProverAsm.Threads.Site ProverAsm.Threads.DrainWalk ProverAsm.Threads.Start
 open ProverAsm.Threads.Lift (IS)
-
-/-! ## A site's row of code -/
-
-/-- A locked instruction on `(%pR)`, the pool's base with no displacement: the generation (`lockGen` at `pR`). -/
-def lockGenR (pR : Reg64) : Directive → Bool
-  | .instr (.regular _ _ (.lock _ a)) => decide (a = { base := some (.reg pR), idx := none, disp := .int64 0 })
-  | _ => false
-
-/-- **The directives the opening's checker visits** from `(i, s)` within `n` steps: `Open.ok`'s ways, each directive
-on them (with repeats), up to `drain`'s call or the loop's cut. -/
-def openVisits (C : Open.Cert) (fin : Open.Vals) (f : List Directive) (h : Open.St) :
-    Nat → Nat × Open.St → List Nat
-  | 0, _ => []
-  | n + 1, (i, s) =>
-    if i = C.head ∧ s.ph ≠ .loop then [i]
-    else i :: match Open.step C fin f i s with
-      | .next l => l.flatMap (openVisits C fin f h n)
-      | _ => []
-
-/-- **A dispatch site's row**, read from its code: the function's code, the store of `0` to the entry word (`o`,
-`QuietOpen`'s opening; the opening's tail starts at `o - 2`), the pool's register, the directive after `drain`'s call
-(`ret`), the wait's length (`n`), the site's slots and the registers of known value at the wait (as SiteEnds'
-`waitChecks`), the opening checker's certificate `C`, the slots holding the pool (`ps`) and its bound `M` (as the
-site's `open_check`). -/
-structure SiteRow where
-  code : List Directive
-  o : Nat
-  pR : Reg64
-  ret : Nat
-  n : Nat
-  offs : List Nat
-  kn : List (Reg64 × Nat)
-  C : Open.Cert
-  ps : List Nat
-  M : Nat
-
-/-- The opening checker's state at the opening. -/
-def SiteRow.start (P : SiteRow) : Open.St := Open.openSt P.pR P.ps P.C
-
-/-- The checker's state at the wake loop's cut. -/
-def SiteRow.head (P : SiteRow) : Open.St := Open.cutOf P.C P.code P.M P.o P.start
-
-/-- The callee-saved registers at `drain`'s call. -/
-def SiteRow.fin (P : SiteRow) : Open.Vals := Open.finalsOf P.C P.code P.M [] P.head
-
-/-- **The directives the opening's checker visits**: the opening, the ways from it and from the loop's cut. -/
-def SiteRow.visits (P : SiteRow) : List Nat :=
-  P.o :: ((match Open.opening P.code P.o P.start with
-    | some s₁ => openVisits P.C P.fin P.code P.head P.M (P.o + 1, s₁)
-    | none => []) ++ openVisits P.C P.fin P.code P.head P.M (P.C.head, P.head))
-
-/-- The directive past the wait. -/
-def SiteRow.out (P : SiteRow) : Nat := P.ret + P.n
-
-/-- The checker's states of the wait. -/
-def SiteRow.table (P : SiteRow) : List (Nat × Quiet.AS) :=
-  Quiet.table P.pR P.offs ((P.code.drop P.ret).take (P.n + 1)) P.n (Quiet.start P.kn)
-
-/-- **A site's row checks**, one `decide` per site: the opening's tail at `o - 2` (`OpeningShape`); each directive the
-opening's checker visits within two directives of an instruction (`SeqOffLib.Open`'s row), and no locked instruction
-on the generation among them but the tail's at `o + 1` (`OpenOnceGen`'s row, `repl_lockGen` at any site); each state
-of the wait within two directives of an instruction (`site0_q`'s `hIl`, `repl_wait_notLib` at any site). -/
-def SiteRow.Ok (P : SiteRow) : Bool :=
-  decide (OpeningShape P.code (P.o - 2) P.pR) &&
-    P.visits.all (fun i ↦ instrNear P.code i &&
-      (!lockGenR P.pR (P.code[i]?.getD (.label "")) || i == P.o + 1)) &&
-    P.table.all fun x ↦ instrNear P.code (P.ret + x.1)
-
-/-! ## The site's state at its opening, in two halves -/
-
-/-- **The job's bytes apart from the dispatch's**: off `drain`'s stack, the numbers, the barred bytes and the runtime,
-and the bytes its claims write (`Z`) none that the pool fixes (`SiteBytes` at any job). -/
-structure JobBytes [Kraken.Labels] (J Z : BitVec 64 → Prop) (D : Disp) : Prop where
-  off : ∀ q, J q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ D.Barred q ∧ OffRt D.σ D.T D.tbs D.off D.lines q
-  fixed : ∀ q, Z q → ¬ D.Fixed q
-
-/-- **The pool's half of a site's state at its opening** `o`, with `m` the sequential view of `drain`'s call: the
-pool's and the runtime's state, which the window theorem gives (from `WinStart`, `WinSetup` and the `Late` change to
-the real opening), not the site: the entry word closed and `exited` `0` at `o`, the runtime and the pool's blocks
-there, the array's words, the pool not wrapping, the dispatcher's cell and the cells' GOT, and at `m` the runtime, the
-scratches, `drain`'s stack off the runtime, `PoolThere`, `BarFix` and the job's bytes apart (`JobBytes`). These are
-the 14 fields of the landed kits' `AtOpen` that are not the function's. -/
-structure PoolAtOpen [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (cell : BitVec 64)
-    (σ : RtState) (lines : Nat → BitVec 64 × Nat) (p wp : BitVec 64) (job : Job) (J Z : BitVec 64 → Prop)
-    (o : MachineState) (m : MachineData) : Prop where
-  shut : ∃ v, entryClosed ≤ v ∧ WordAt o.data.dmem (p + BitVec.ofNat 64 poolEntry) 8 v
-  exited : WordAt o.data.dmem (p + BitVec.ofNat 64 poolExited) 8 0
-  rtO : RtAt rt σ o.data.dmem
-  live : PoolLive σ p wp T o.data.dmem
-  array : WordAt o.data.dmem (p + BitVec.ofNat 64 poolWorkers) 8 wp.toNat ∧
-    WordAt o.data.dmem (p + BitVec.ofNat 64 poolWorkersLen) 8 T
-  poolN : NoWrap p poolBytes ∧ NoWrap wp (workerBytes * T) ∧ Apart p poolBytes wp (workerBytes * T)
-  cellEq : cell = tbs 0 + addrOf workerIdDtpoffLabel
-  cells : CellsGot T tbs off
-  rtAt : RtAt rt σ m.dmem
-  tls : TlsScratch σ T tbs off lines m.dmem
-  loc : ∀ q, scratchRet m (S + drainFrame) q → OffRt σ T tbs off lines q ∧ GotApart q 1
-  there : PoolThere S T tbs off cell σ lines job wp m
-  bar : ∀ slot, (∀ q, ¬ slot q) → ∀ stk mem,
-    BarFix (dispOf rt S T tbs off job cell σ lines 0 m slot (fun _ ↦ False) AtStop stk mem)
-  bytes : ∀ slot, (∀ q, ¬ slot q) → ∀ stk mem,
-    JobBytes J Z (dispOf rt S T tbs off job cell σ lines 0 m slot (fun _ ↦ False) AtStop stk mem)
-
-/-- **The function's half of a site's state at its opening** `o` (the row's `o`), with `m` the sequential view of
-`drain`'s call: what the site's sequential proof up to its opening gives. Its place, its frame `F` in RSP and room
-below it, the pool `p` in the row's register, DF clear, the runtime's budget within the claims' stack, room on the
-counter (`CounterRoom`), `drain`'s precondition at `m`, its stack and frame mapped, and the job's memory at `m`
-(`JobAt`). These are the 12 fields of the landed kits' `AtOpen` that are the function's. -/
-structure SiteAtOpen [Host] (P : SiteRow) (k : Nat) (rt : Runtime) (S T : Nat) (cell p F : BitVec 64) (job : Job)
-    (JobAt : DataMem → Prop) (o : MachineState) (m : MachineData) : Prop where
-  pc : o.pc = Host.addrOf (k + P.o)
-  rsp : reg o.data .rsp = F
-  pool : reg o.data P.pR = p
-  df : o.data.df = false
-  room : S + drainFrame + 8 ≤ F.toNat
-  budget : rt.budget ≤ S + drainFrame
-  tasks : CounterRoom T job.tasks 0
-  pre : DrainPre S T job cell 0 0 m
-  stk : ∀ q, InRange (F - 8#64 - BitVec.ofNat 64 (S + drainFrame)) (S + drainFrame + 8) q → (o.data.dmem.get? q).isSome
-  top : ∀ q, InRange F 8 q → (o.data.dmem.get? q).isSome
-  jobAt : JobAt m.dmem
 
 /-! ## The premises -/
 
@@ -399,6 +272,9 @@ def sumsRow : SiteRow :=
 
 theorem sumsRow_ok : sumsRow.Ok = true := by decide +kernel
 
+/-- `replicate`'s kit checks (`ReplicateFn`'s `open_check`, `open_fixed`, `open_pool`, `open_bit`, `wait_check`). -/
+theorem replRow_kit : replRow.KitOk = true := by decide +kernel
+
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
@@ -409,11 +285,9 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 
 open ProverX64V3Clmul.Ntt.ReplicateFn in
 open ProverX64V3Clmul.Ntt.Replicate (Capture replStack) in
-/-- **The window theorem at `replicate`'s site.** What the site's landed theorems give: the row (`replRow_ok`), the
-job's `Shape` at each cell (`repl_shape`). What they do not give, each a premise here:
-- `hsite`: the site's dispatch theorem in the site form. `replicate`'s kit (`ReplicateFn.AtOpen`, `RX.Pre`) builds
-  `DispatchAt` inside `pool_dispatch` (`Ntt/Replicate/FnDispatch.lean`, `hDA`) through the opening checker
-  (`Open.quietOpen_view`), so the one adapter `Open.dispatchAt_of` gives it, from the same landed checks;
+/-- **The window theorem at `replicate`'s site.** What the site's landed theorems give: the row (`replRow_ok`), its
+dispatch theorem in the site form (the one adapter `Open.dispatchAt_of` on the landed kit's checks, `replRow_kit`),
+the job's `Shape` at each cell (`repl_shape`). What they do not give, each a premise here and nothing else:
 - `hS0`: the function's half at the sequential opening (its proof up to 95: `RX.Pre`, `ReplicateFn.AtOpen`, with
   `Pub.replInv` for the job's invariant);
 - `hoff`: the claims' confined run, by the job's checks (`repl_site_feet`'s `hoff`);
@@ -421,34 +295,33 @@ job's `Shape` at each cell (`repl_shape`). What they do not give, each a premise
 theorem repl_window (hW : WindowThm lib Call Spawn) (C : WinCode lib k kD) (Lb : WinLib lib Call Spawn rt Bl Img Th)
     (U : WinSetup lib Call Spawn r L rt k sp0 num Bo K Kb box Bl Img Th)
     (V : WinStart lib Call Spawn r L rt k sp0 num Bo K Kb St w)
-    {kS : Nat} (hp : Placed ProverX64V3Clmul.Ntt.SourceReplicate.code kS)
-    {Smc : Nat} {env : BitVec 64} {cp : Capture} {Bv : Nat → UInt8} {F : BitVec 64} {Z : BitVec 64 → Prop}
-    {vw : RtState → MachineState → MachineData} {J₀ : RtState → MachineState → MachineState → Prop}
-    {stop : MachineState → Prop}
-    (hsite : ∀ σ lines o,
-      PoolAtOpen rt (replStack Smc) L.T tbs off cell σ lines L.p L.wp (replJob env cp) (replJ env cp) Z o (vw σ o) →
-      SiteAtOpen replRow kS rt (replStack Smc) L.T cell L.p F (replJob env cp) (ReplInv env cp Bv) o (vw σ o) →
-      DispatchAt rt (replStack Smc) L.T tbs off (replJob env cp) cell σ lines L.wp o (vw σ o)
-        (waitCtx L.p (vw σ o)).Slot (fun _ ↦ False) (Host.addrOf (kS + replRow.out)) (J₀ σ o)
-        (Quiet.Inv ⟨L.p, vw σ o, replRow.pR, replRow.offs⟩ (kS + replRow.ret) replRow.table) stop)
+    {kS : Nat} (hp : Placed ProverX64V3Clmul.Ntt.SourceReplicate.code kS) (off : Nat)
+    {Smc : Nat} {env : BitVec 64} {cp : Capture} {Bv : Nat → UInt8} {F : BitVec 64}
     (hoff : ∀ cl, (∀ i < 8, ¬ InRange cp.dst cp.winBytes (cl + BitVec.ofNat 64 i)) →
       SeqOffLib.Claims lib rt (replStack Smc) L.T (replJob env cp) cl (ReplInv env cp Bv) (replJ env cp)
-        (regionsEff (task cp Bv) (ntask cp)) (regionsW (taskReg cp) (ntask cp)) (fun _ ↦ replR env cp) stop)
+        (regionsEff (task cp Bv) (ntask cp)) (regionsW (taskReg cp) (ntask cp)) (fun _ ↦ replR env cp) AtStop)
     {σ σ' : RtState} {o : MachineState}
-    (hS0 : SiteAtOpen replRow kS rt (replStack Smc) L.T cell L.p F (replJob env cp) (ReplInv env cp Bv) o (vw σ o))
+    (hS0 : SiteAtOpen replRow kS rt (replStack Smc) L.T cell L.p F (replJob env cp) (ReplInv env cp Bv) o
+      (replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data))
     (hws : w ≤ s₀)
-    (A : Arrive lib Call Spawn r L H w s₀ rt (replStack Smc) tbs (waitCtx L.p (vw σ o)).Slot (fun _ ↦ False) σ σ' o
-      (vw σ o)) :
+    (A : Arrive lib Call Spawn r L H w s₀ rt (replStack Smc) tbs
+      (replRow.waitCtx L.p (replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data)).Slot (fun _ ↦ False) σ σ' o
+      (replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data)) :
     WinEnd lib Call Spawn r L rt k sp0 num Bo K Kb H w s₀ (Host.addrOf (kS + replRow.out))
-      (Quiet.Inv ⟨L.p, vw σ o, replRow.pR, replRow.offs⟩ (kS + replRow.ret) replRow.table)
-      (ClaimsPost L.T (replJob env cp) (replJ env cp) (regionsEff (task cp Bv) (ntask cp)) (vw σ o)) := by
+      (Quiet.Inv (replRow.waitCtx L.p (replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data)) (kS + replRow.ret)
+        replRow.table)
+      (ClaimsPost L.T (replJob env cp) (replJ env cp) (regionsEff (task cp Bv) (ntask cp))
+        (replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data)) := by
   have hcell : ∀ cl, (∀ q, InRange cl 8 q → ¬ replJ env cp q ∧ ¬ replR env cp q) →
       ∀ i < 8, ¬ InRange cp.dst cp.winBytes (cl + BitVec.ofNat 64 i) :=
     fun cl hcl i hi h ↦ (hcl _ (in_add hi (by decide))).1 (win_J h)
   exact hW r L rt k kD sp0 num Bo K Kb box Bl Img Th tbs off cell C Lb U w St V replRow kS hp replRow_ok
-    (replStack Smc) F (replJob env cp) (replJ env cp) (replR env cp) Z (ReplInv env cp Bv) (ReplInv env cp Bv)
-    (regionsEff (task cp Bv) (ntask cp)) (regionsW (taskReg cp) (ntask cp)) vw (fun m ↦ (waitCtx L.p m).Slot)
-    (fun _ ↦ False) J₀ stop hsite
+    (replStack Smc) F (replJob env cp) (replJ env cp) (replR env cp) (fun _ ↦ False) (ReplInv env cp Bv)
+    (ReplInv env cp Bv)
+    (regionsEff (task cp Bv) (ntask cp)) (regionsW (taskReg cp) (ntask cp))
+    (fun σ o ↦ replRow.view kS (replStack Smc) L.T L.p L.wp F σ.thr o.data) (fun m ↦ (replRow.waitCtx L.p m).Slot)
+    (fun _ ↦ False) (fun σ o ↦ replRow.JO kS (replStack Smc) L.T L.p L.wp F σ.thr o.data) AtStop
+    (fun _ _ _ hP hS ↦ Open.dispatchAt_of stopsOk_all replRow_kit hp hP hS)
     ⟨fun _ h ↦ h, fun cl hcl ↦ ⟨repl_shape (hcell cl hcl), hoff cl (hcell cl hcl)⟩⟩ σ o hS0 H s₀ σ' hws A
 
 open ProverX64V3Clmul.KeccakGkr.StepSums (Layout Bytes RdG) in
