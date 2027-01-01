@@ -71,7 +71,9 @@ plus it is `WORKER_ID`'s word at `0x6000`), the others (`IN_TASK`'s `@DTPOFF` am
   label? l := some <| if l ∈ gotLabels then Int64.ofNat (0x6500 + 8 * gotLabels.idxOf l) else if l = topologyLabel then 0x2000 else if l = poolLabel then 0x3000
     else if l = Statement.TranscriptTier.grindVtableLabel then 0x6100
     else if l = Statement.TranscriptTier.panicCountLabel then 0x6200
-    else if l = inTaskTlsIndexLabel ∨ l = scratchTlsIndexLabel then 0x6300
+    else if l = inTaskTlsIndexLabel ∨ l = scratchTlsIndexLabel ∨ l = workerIdTlsIndexLabel then 0x6300
+    else if l ∈ openJobTables.map (·.1) then 0x6800
+    else if l ∈ openJumps.flatMap (fun j ↦ j.1 :: j.2) then 0x6900
     else if l = scratchDtpoffLabel then 0x30C00
     else if l ∈ runtimeSyms then 0x1000
     else if l = workerIdDtpoffLabel then -0x400
@@ -261,7 +263,10 @@ def groups : List (List Ent) := [
     vtEnts 0xE0000 vtW,
   -- 17: the fragments' results, a query `0`, a `RingSwitchOpen`'s 32 bytes, its offset `0`.
   [(aOut, 248, z 248), (aWts, 4608, z 4608), (aStates, 24, z 24), (aQ, 8, w 0), (aRB, 24, z 24),
-    (off aRB 24, 8, w 0)],
+    (off aRB 24, 8, w 0),
+    -- the jobs' two constants, merged at `0x6800`; their two jump tables, merged at `0x6900` with their targets
+    -- (every entry `0`)
+    (0x6800, 16, ProverAsm.Statement.Commit.X64.reduceShuffleBytes), (0x6900, 16, z 16)],
   -- 18: the rest of the `Committed` whose `ProverData` is at `aData`: the out-of-domain claim,
   -- `μ` and `ρ`; its point; the
   -- codeword's unused words.
@@ -317,7 +322,7 @@ def layGroups : List (List (BitVec 64 × Nat)) := [
   termsLay (off aLanes 24),
   (List.range 113).map fun i ↦ (tableAddr i, (tbl i).2.length),
   [(0x6100, 48), (0x6200, 8), (tlsW, 16), (tbW, 1), (0x6500, 104)] ++ vtLay 0xE0000 vtW.length,
-  [(aOut, 248), (aWts, 4608), (aStates, 24), (aQ, 8), (aRB, 24), (off aRB 24, 8)],
+  [(aOut, 248), (aWts, 4608), (aStates, 24), (aQ, 8), (aRB, 24), (off aRB 24, 8), (0x6800, 16), (0x6900, 16)],
   [(off aData 168, 8), (off (off aData 168) 8, 8), (off (off aData 168) 16, 8), (off (off aData 168) 24, 8),
     (off (off aData 168) 32, 24), (off aData 224, 8), (off aData 232, 8), (aZ, 384), (off aData 56, 16)],
   (List.range 35).map fun i ↦ (arrAddr i, (arr i).2.length),
@@ -373,7 +378,7 @@ theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   all_goals try exact vtEnts_len _ _ _ ‹_›
   all_goals simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_flatMap_E,
     length_flatMap_digest, length_nttTables, nttEvals_len, cutNodes_len, length_spongeBytes, length_gotBytes,
-        length_queriesBytes, stackW_len, slices0, zW,
+        length_queriesBytes, stackW_len, slices0, zW, ProverAsm.Statement.Commit.X64.reduceShuffleBytes,
     List.length_append, List.length_replicate, List.length_cons, List.length_nil, E.toBytes, K.toBytes]
 
 theorem lay_eq : groups.map (·.map fun e ↦ (e.1, e.2.1)) = layGroups := rfl
@@ -923,6 +928,64 @@ theorem calleesPre_of (m : MachineData) (hd : m.dmem = dm) (hs : 0x10000 ≤ (st
     CalleesPre S0 σ0 1 0x4000 0x5000 tbW 0x6000 ts rs m :=
   calleesPre_at m hd hs ts (tablesAt_of m hd hs _ hts) rs (apartTables_of _ hts rs hrs) hrs hgr hro
 
+/-- `RegionsRo` of written regions `rs` and read-only ones `ro`, off the stack and the GOT, `rs` pairwise apart and
+apart from `ro`. -/
+theorem regionsRo_of (m : MachineData) (S : Nat) (rs ro : List (BitVec 64 × Nat))
+    (h1 : ∀ r ∈ rs ++ ro, ProverAsm.Witness.Commit.OffStackD m S r.1 r.2)
+    (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)
+    (h3 : ∀ r ∈ rs ++ ro, r.1.toNat + r.2 ≤ 0x6500 ∨ 0x6568 ≤ r.1.toNat)
+    (h4 : ∀ t ∈ ro, ∀ r ∈ rs, t.1.toNat + t.2 ≤ r.1.toNat ∨ r.1.toNat + r.2 ≤ t.1.toNat) :
+    RegionsRo σ0 m S rs ro :=
+  ⟨regions_of m S rs (fun r hr ↦ h1 r (List.mem_append_left _ hr)) h2 (fun r hr ↦ h3 r (List.mem_append_left _ hr)),
+    fun r hr ↦ ⟨h1 r (List.mem_append_right _ hr), fun _ _ h ↦ h,
+      ProverAsm.Witness.Commit.gotApart_at (g := 0x6500) (by decide +kernel) (h1 r (List.mem_append_right _ hr)).1
+        (by decide) (h3 r (List.mem_append_right _ hr)).symm⟩, h4⟩
+
+/-- A `tls_index` at `tlsW` (`IN_TASK`'s, `SCRATCH`'s and `WORKER_ID`'s): mapped, offset `0`. -/
+theorem tlsIndexW (l : Label) (hl : addrOf l = tlsW) : ProverAsm.Statement.TlsIndexAt dm (addrOf l) := by
+  have ht : HoldsAt dm tlsW (z 16) := hold 16 (by decide) 2 (by decide)
+  rw [hl]
+  exact ⟨mapped_of ht 16 (by decide), noWrap_of (by decide),
+    ⟨ProverAsm.Witness.Commit.mapped_at ht 8 8 (by decide),
+      (ProverAsm.Witness.Commit.wordOf_at ht 8 8 (by decide)).trans (by decide)⟩⟩
+
+/-- The jobs' constants at `0x6800`, merged. -/
+theorem jobTablesAt (m : MachineData) (hd : m.dmem = dm) (hs : 0x6810 ≤ (stackOf m S0).toNat) :
+    TablesAt m S0 openJobTables := by
+  have h : HoldsAt dm 0x6800 ProverAsm.Statement.Commit.X64.reduceShuffleBytes := hold 17 (by decide) 6 (by decide)
+  have hl : ProverAsm.Statement.Commit.X64.reduceShuffleBytes.length = 16 := rfl
+  have h1 : (0x6800 : BitVec 64).toNat = 26624 := rfl
+  have hs' : (0x6800 : BitVec 64).toNat + ProverAsm.Statement.Commit.X64.reduceShuffleBytes.length ≤
+      (stackOf m S0).toNat := by rw [h1, hl]; exact hs
+  intro t ht
+  simp only [openJobTables, List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl <;> exact tableAt_of hd h (by decide) (by decide) hs' (by decide)
+
+/-- The jobs' jump tables at `0x6900`, merged, their targets there too: every entry `0`. -/
+theorem jumpsW : ∀ j ∈ openJumps, JumpTab dm j.1 j.2.length fun i ↦ j.2.getD i "" := by
+  have h : HoldsAt dm 0x6900 (z 16) := hold 17 (by decide) 7 (by decide)
+  intro j hj i hi
+  simp only [openJumps, List.mem_cons, List.not_mem_nil, or_false] at hj
+  have hi4 : i < 4 := by rcases hj with rfl | rfl <;> exact hi
+  have ha : (Kraken.label! j.1).toBitVec = (0x6900 : BitVec 64) := by rcases hj with rfl | rfl <;> decide
+  have ht : (Kraken.label! (j.2.getD i "")).toBitVec = (0x6900 : BitVec 64) := by
+    obtain rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := by omega
+    all_goals rcases hj with rfl | rfl <;> decide
+  refine ⟨0, ?_, by rw [ha, ht]; decide⟩
+  rw [ha]
+  obtain rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := by omega
+  all_goals exact ⟨ProverAsm.Witness.Commit.mapped_at h _ 4 (by decide),
+    (ProverAsm.Witness.Commit.wordOf_at h _ 4 (by decide)).trans (by decide)⟩
+
+/-- `openRo` is data memory. -/
+theorem openRo_mapped : ∀ r ∈ openRo, Mapped dm r.1 r.2 := by
+  intro r hr
+  have : r = (0x6800, 16) ∨ r = (0x6900, 16) ∨ r = (tlsW, 16) := by revert r; decide
+  rcases this with rfl | rfl | rfl
+  · exact mapped_of (hold 17 (by decide) 6 (by decide)) 16 (by decide)
+  · exact mapped_of (hold 17 (by decide) 7 (by decide)) 16 (by decide)
+  · exact mapped_of (hold 16 (by decide) 2 (by decide)) 16 (by decide)
+
 set_option maxHeartbeats 1000000 in
 /-- **`open_batch_mixed_whir_stacked`'s entry hypotheses hold together.** -/
 theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW oa mO := by
@@ -937,8 +1000,10 @@ theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW oa mO := by
     (ProverAsm.Witness.Commit.wordOf_at hs 8 8 (by decide)).trans (by decide), ringAt, by decide, by decide,
     by decide, rfl, by decide, mapped_of hs 16 (by decide), fun _ h ↦ List.mem_append_left _ h,
     fun b hb ↦ by rw [show mO.dmem = dm from rfl, taken_eq] at hb; exact hb, by decide, ?_, ?_,
-    sharedApart_w S0 mO rfl _ (by decide +kernel) (by decide +kernel)⟩
-  · exact regions_of mO S0 _ (by decide) (by decide) (by decide)
+    sharedApart_w S0 mO rfl _ (by decide +kernel) (by decide +kernel), jobTablesAt mO rfl (by decide), jumpsW,
+    tlsIndexW _ (by decide), tlsIndexW _ (by decide), rodataSafe_of _ (by decide) openRo_mapped,
+    scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide⟩
+  · exact regionsRo_of mO S0 _ _ (by decide) (by decide) (by decide) (by decide)
   · exact scratchPre _ (by decide +kernel)
 
 /-! ## `recursive_prover_with_prepared_basis` -/

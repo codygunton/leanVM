@@ -1229,7 +1229,14 @@ out, so a `Fresh` of that memory alone (`TransformPre`) can avoid them. Among `t
 obligations toward the sink's contract: each call hands the sink its block's finished rows (its `Pre`), in the
 window or the calling worker's scratch line, off the calling worker's stack, none of the runtime's, apart from
 its GOT slots and from `J` (`SinkSpec`'s rows clauses); the pool's trampoline gives the stack, `J` and `H`
-clauses from its own (`ClaimPre`, `OffRt`, `JobHeap`). -/
+clauses from its own (`ClaimPre`, `OffRt`, `JobHeap`).
+
+**Not provable as written, not to be used.** `TransformPre` does not say facts that the code needs (the proof side's
+`TransformMore`: `IN_TASK`'s and `SCRATCH`'s `tls_index`es, the jump table `.LJTI627_0`, the job's bytes off what the
+pool uses, and more), and it asks for the sink's code between the threads as `SinkAdmissible`, which the Merkle sink
+does not meet (the proof side's `SinkAdmissibleOnce` splits the initializer's call). Its users: the field `transform`
+of `Theorems` and of the proof side's `TheoremsSw` (`ProverAsm.Commit.X64.TheoremsSw.of_runtime`). No proof gives it;
+the commitment's proof takes `TransformSpecOnce InHole`. It is to be repaired in a change of its own. -/
 def TransformSpec [Host] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J H, sc.tbs 0 = tb → sc.off = off →
     SinkSpec rt Ss a.sink j J H →

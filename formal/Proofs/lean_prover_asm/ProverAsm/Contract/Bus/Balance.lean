@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Bus.Equiv
+public import ProverAsm.Contract.Bus.JumpTable
 public import ProverAsm.Model.Bus.Balance.Equiv
 
 /-!
@@ -192,11 +193,27 @@ framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); 
 apart from the regions, its constants, the round constants and the scratches (`PanicFree`); its
 constants in place (`RodataPre`); they, the counter and the round constants none of the runtime's or the pool's
 (`RodataSafe`); the vtables of the jobs it and its callees publish (`balanceVtables`, `gkrVtables`, `mleEvalVtables`,
-`fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the runtime's. -/
+`fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the runtime's.
+
+What its dispatches and callees need besides, as `OodPre` states it (`prove_products_with` needs `ProductsPre`,
+`mle_eval_par` `MleEvalParPre`): the thread's `tls_index` at `inTaskTlsIndexLabel` and the one at
+`workerIdTlsIndexLabel` (`TlsIndexAt`), and its `IN_TASK` at `sc.tbs 0 + addrOf inTaskDtpoffLabel` clear (directive
+2457 reaches it through `__tls_get_addr`); the jump tables of `push_terms` and `accumulate_form` (`JumpTab`). The
+written regions (`rw`: the stack arguments, the result, the `ProverState`'s regions, `IN_TASK`'s byte) are apart, off
+the stack, none of the runtime's; what no code writes (`ro`: the `tls_index`es, the constants, the round constants, the
+jump tables) is off the stack, none of the runtime's or the pool's, and apart from `rw`, but may share bytes
+(`RegionsRo`, `RodataSafe`). The workers' scratches are apart from both and off the stack. The pool's memory and the
+statics a dispatch reads are safe from the call's writes (`SharedApart`): without it `TOPOLOGY` or `POOL` could lie in
+the call's own frame (2408 bytes, directive 7), which the call overwrites before directives 2463 and 2473 read them. -/
 def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   let rs := (reg m .rdi, 120) :: a.ps.regions ps
+  let rw := (off (rspOf m) 8, 64) :: rs ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
+  let ro := ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
+    ProverAsm.Statement.tableRegions balanceRodata ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+      jumpTableRegion pushTermsJT pushTermsArms, jumpTableRegion accumulateFormJT accumulateFormArms]
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem
       (reg m .rdi) 120 ∧
     Mapped m.dmem (off (rspOf m) 8) 64 ∧
@@ -209,6 +226,13 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     PanicFree S (rs ++ ProverAsm.Statement.tableRegions balanceRodata ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++ sc.regions T) m ∧
     ProverAsm.Statement.RodataSafe σ pool wp T m.dmem (ProverAsm.Statement.tableRegions balanceRodata ++ busShared) ∧
+    RegionsRo σ m S rw ro ∧ ProverAsm.Statement.RodataSafe σ pool wp T m.dmem ro ∧ ScratchPre T sc (rw ++ ro) ∧
+    (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧ SharedApart σ S pool wp T cell sc (rw ++ ro) m ro ∧
+    ProverAsm.Statement.TlsIndexAt m.dmem (addrOf inTaskTlsIndexLabel) ∧
+    ProverAsm.Statement.TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
+    JumpTab m.dmem pushTermsJT pushTermsArms.length (fun i ↦ pushTermsArms.getD i "") ∧
+    JumpTab m.dmem accumulateFormJT accumulateFormArms.length (fun i ↦ accumulateFormArms.getD i "") ∧
     ∀ p, a.inputs p → ¬ InRegions rs p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧
       ¬ scratch m S p ∧ (m.dmem.get? p).isSome
 
