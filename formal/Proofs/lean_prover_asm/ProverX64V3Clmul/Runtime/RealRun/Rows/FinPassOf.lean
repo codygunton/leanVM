@@ -118,14 +118,12 @@ theorem fx_good_chunk {j : Nat} (hj : j < L s) {x : BitVec 64 × Nat} (hg : FxGo
 
 theorem segOf_fx {j : Nat} {x : BitVec 64 × Nat} (hx : x ∈ (segOf s j).fx.toList) : FxGood (tabsOf s j) x := by
   unfold segOf at hx
-  dsimp only at hx
   split at hx
   · simp at hx
   · split at hx
     · simp at hx
     · simp at hx
-    · simp only at hx
-      exact fixFold_good _ _ _ _ x hx
+    · exact fixFold_good _ _ _ _ x hx
 
 variable {Rc : Rec}
 

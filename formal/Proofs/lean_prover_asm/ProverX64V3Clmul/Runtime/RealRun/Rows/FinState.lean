@@ -139,24 +139,46 @@ def fixFold (tabs : Array (Array (Nat × Nat × BitVec 64))) (f : Nat → UInt8)
 def tabsOf (s : Stop) (j : Nat) : Array (Array (Nat × Nat × BitVec 64)) :=
   (Tbl.all.map fun tb ↦ ((chunksOfOut s tb j).map fun c ↦ (c.src.toNat, c.cl, c.ent)).toArray).toArray
 
+/-- Output `j`'s fixups' number and its overlay's mask. -/
+def segN (s : Stop) (j : Nat) : Nat := wordVal s (out s j + 328#64) 8
+def segMask (s : Stop) (j : Nat) : Nat := wordVal s (out s j + 416#64) 8
+
+def segWords (s : Stop) (j : Nat) : List Blk := [(out s j + 320#64, 16), (out s j + 408#64, 32)] ++ Tbl.all.map fun tb ↦ (cpA s tb j, 16)
+
+/-- The bytes that output `j`'s decoding reads. -/
+def segReads (s : Stop) (j : Nat) : List Blk :=
+  let o := out s j; let fp := wb s (o + 320#64); let n := segN s j; let ctrl := wb s (o + 408#64); let mask := segMask s j
+  segWords s j ++ [(fp, 12 * n)] ++ (if 0 < mask then [(ctrl, mask + 16), (ctrl - BitVec.ofNat 64 (48 * (mask + 1)), 48 * (mask + 1))] else []) ++
+    (tabsOf s j).toList.flatMap fun a ↦ a.toList.map fun x ↦ (x.2.2, 16)
+
+def segSizeOk (s : Stop) (j : Nat) : Bool := decide (segN s j < 2 ^ 28 ∧ segMask s j < 2 ^ 28)
+
+def segBytes (s : Stop) (j : Nat) : Option (Nat → UInt8) := if segN s j = 0 then some (fun _ ↦ 0) else getB s (wb s (out s j + 320#64)) (12 * segN s j)
+
+def segTab (s : Stop) (j : Nat) : Option ((Nat → UInt8) × (Nat → UInt8)) :=
+  let ctrl := wb s (out s j + 408#64); let mask := segMask s j
+  if mask = 0 then some ((fun _ ↦ 0), (fun _ ↦ 0)) else (getB s ctrl (mask + 16)).bind fun c ↦ (getB s (ctrl - BitVec.ofNat 64 (48 * (mask + 1))) (48 * (mask + 1))).map (c, ·)
+
+def segMi (s : Stop) (j : Nat) (c b : Nat → UInt8) : Std.HashMap Nat (Nat × Nat) × Bool :=
+  if segMask s j = 0 then (∅, true) else overlayOf c b (segMask s j)
+
+/-- The fixups of output `j`, decoded from the bytes `f`, the overlay `c`, `b`. -/
+def segFix (s : Stop) (j : Nat) (f c b : Nat → UInt8) : Array (BitVec 64 × Nat) × Bool × Nat := fixFold (tabsOf s j) f (segMi s j c b).1 (segN s j)
+
+def segFull (s : Stop) (j : Nat) (f c b : Nat → UInt8) : SegB :=
+  let o := out s j; let fp := wb s (o + 320#64); let n := segN s j; let mask := segMask s j; let items := wordVal s (o + 432#64) 8
+  let mi := segMi s j c b
+  let bad := [("the words", !(segWords s j).all fun r ↦ mappedAtB s r.1 r.2), ("fpLow", !decide (fp.toNat + 12 * n < 2 ^ 64)), ("Rep.full: a key is in two buckets", !mi.2),
+    ("Rep.reach", !mi.1.toList.all fun kv ↦ reachB c b mask kv.1), ("Rep.items", decide (items = 0) && !mi.1.isEmpty)].filterMap fun p ↦ if p.2 then some p.1 else none
+  let r := segFix s j f c b
+  ⟨bad ++ (if r.2.2 = 0 then [] else [s!"{r.2.2} of {n} fixups (the row's chunk and length, the field, the table, or the cell in the overlay)"]), r.1, r.2.1, segReads s j⟩
+
 def segOf (s : Stop) (j : Nat) : SegB :=
-  let o := out s j; let fp := wb s (o + 320#64); let n := wordVal s (o + 328#64) 8; let ctrl := wb s (o + 408#64); let mask := wordVal s (o + 416#64) 8; let items := wordVal s (o + 432#64) 8
-  let words := [(o + 320#64, 16), (o + 408#64, 32)] ++ Tbl.all.map fun tb ↦ (cpA s tb j, 16)
-  let tabs := tabsOf s j
-  let buckets := ctrl - BitVec.ofNat 64 (48 * (mask + 1))
-  let reads := words ++ [(fp, 12 * n)] ++ (if 0 < mask then [(ctrl, mask + 16), (buckets, 48 * (mask + 1))] else []) ++ tabs.toList.flatMap fun a ↦ a.toList.map fun x ↦ (x.2.2, 16)
-  if !decide (n < 2 ^ 28 ∧ mask < 2 ^ 28) then ⟨["the fixups' or the overlay's size"], #[], false, reads⟩ else
-  let z : Nat → UInt8 := fun _ ↦ 0
-  let tab := if mask = 0 then some (z, z) else (getB s ctrl (mask + 16)).bind fun c ↦ (getB s buckets (48 * (mask + 1))).map (c, ·)
-  match (if n = 0 then some z else getB s fp (12 * n)), tab with
-  | none, _ => ⟨["the fixups' bytes"], #[], false, reads⟩
-  | _, none => ⟨["the overlay's bytes"], #[], false, reads⟩
-  | some f, some (c, b) =>
-    let mi : Std.HashMap Nat (Nat × Nat) × Bool := if mask = 0 then (∅, true) else overlayOf c b mask
-    let bad := [("the words", !words.all fun r ↦ mappedAtB s r.1 r.2), ("fpLow", !decide (fp.toNat + 12 * n < 2 ^ 64)), ("Rep.full: a key is in two buckets", !mi.2),
-      ("Rep.reach", !mi.1.toList.all fun kv ↦ reachB c b mask kv.1), ("Rep.items", decide (items = 0) && !mi.1.isEmpty)].filterMap fun p ↦ if p.2 then some p.1 else none
-    let r := fixFold tabs f mi.1 n
-    ⟨bad ++ (if r.2.2 = 0 then [] else [s!"{r.2.2} of {n} fixups (the row's chunk and length, the field, the table, or the cell in the overlay)"]), r.1, r.2.1, reads⟩
+  if !segSizeOk s j then ⟨["the fixups' or the overlay's size"], #[], false, segReads s j⟩ else
+  match segBytes s j, segTab s j with
+  | none, _ => ⟨["the fixups' bytes"], #[], false, segReads s j⟩
+  | _, none => ⟨["the overlay's bytes"], #[], false, segReads s j⟩
+  | some f, some (c, b) => segFull s j f c b
 
 def segs (s : Stop) : List SegB := (List.range (L s)).map (segOf s)
 
@@ -256,11 +278,14 @@ def blksParts (s : Stop) : Parts :=
     ("vecNw", fun _ ↦ all fun tb ↦ (List.range (L s)).all fun j ↦ noWrapB (wb s (cpA s tb j)) (24 * nc s tb j + 8)), ("rsB", fun _ ↦ held ((List.range (L s)).flatMap fun j ↦ Tbl.all.map fun tb ↦ (cpA s tb j, 16))),
     ("vecB", fun _ ↦ held (cs.map fun c ↦ (c.ent, 16))), ("srcB", fun _ ↦ held (cs.map Chunk.rowsR)), ("offsB", fun _ ↦ held (cs.map fun c ↦ (seg s c.j, 4 * ol s c.j)))]
 
+/-- The words that `RowSet::append` reads: a name and the regions. -/
+def readsOf (s : Stop) : List (String × List Blk) :=
+  [("the RowSet", [(rows s, 192)]), ("its chunks' pointers", Tbl.all.flatMap fun tb ↦ (List.range (c0 s tb)).map fun c ↦ (centry (hc0 s tb).ptr c + 8#64, 8)), ("the vtables' slots", Tbl.all.map vtSlot), ("the tls_index", [tlsR]),
+    ("the statics", staticsR), ("WORKER_ID", [(s.workerIdCell, 8)]), ("the chunks' Vecs", (chunks s).map fun c ↦ (c.ent, 16)), ("the outputs", [(base s, 584 * L s)])]
+
 def bytesParts (Rc : Rec) (s : Stop) : Parts :=
   let cs := chunks s; let cov := passCov s cs; let cell : Blk := (s.workerIdCell, 8); let vts := Tbl.all.map vtSlot
-  let reads : List (String × List Blk) := [("the RowSet", [(rows s, 192)]), ("its chunks' pointers", Tbl.all.flatMap fun tb ↦ (List.range (c0 s tb)).map fun c ↦ (centry (hc0 s tb).ptr c + 8#64, 8)), ("the vtables' slots", vts), ("the tls_index", [tlsR]),
-    ("the statics", staticsR), ("WORKER_ID", [cell]), ("the chunks' Vecs", cs.map fun c ↦ (c.ent, 16)), ("the outputs", [(base s, 584 * L s)])]
-  reads.flatMap (fun x ↦ [(s!"reads, {x.1}: Firm", fun _ ↦ firmB Rc s x.2), (s!"reads, {x.1}: no pass writes them", fun _ ↦ sepB x.2 cov)]) ++
+  (readsOf s).flatMap (fun x ↦ [(s!"reads, {x.1}: Firm", fun _ ↦ firmB Rc s x.2), (s!"reads, {x.1}: no pass writes them", fun _ ↦ sepB x.2 cov)]) ++
   [("srcs", fun _ ↦ firmB Rc s (cs.flatMap fun c ↦ [c.rowsR, (seg s c.j, 4 * ol s c.j)])), ("pcKeep: no count is in a pc", fun _ ↦ (segs s).all (·.pcOk)), ("pcKeep: the chunks are apart", fun _ ↦ sepSelfB (cs.map Chunk.rowsR)),
     ("pcKeep: the counts are in no row", fun _ ↦ sepB (cs.map Chunk.rowsR) (cntR s)), ("noLive", fun _ ↦ sepB ([(rows s, 192), (it s, 1), cell, tlsR] ++ vts ++ staticsR) (liveL s)), ("hdrApart", fun _ ↦ sepB [(rows s, 192)] ([cell, tlsR] ++ vts ++ staticsR)),
     ("vt, vtNw", fun _ ↦ Tbl.all.all fun tb ↦ wordAtB s (vtSlot tb).1 8 (Kraken.label! tb.kind.trampoline).toBitVec.toNat && noWrapB tb.vt (vtableCall + 8)), ("xtlsNw, xtlsOff", fun _ ↦ noWrapB tlsR.1 16 && wordAtB s (tlsR.1 + 8#64) 8 0)]
@@ -372,7 +397,7 @@ def finGhosts : String := "F: the frame's words (FinState.lean); σ: Stop.σP, t
 def free (k why : String) : Premise := .notChecked k s!"free: {why}"
 
 /-- The keys whose check has a lemma (). -/
-def provedKeys : List String := ["FinPre.stack", "FinPre.rows", "FinPre.blks", "FinPre.steps"]
+def provedKeys : List String := ["FinPre.stack", "FinPre.rows", "FinPre.blks"]
 
 def keysP (id pre : String) (ks : ∀ [Kraken.Labels], List (String × (Rec → Stop → Parts))) (names : List String) (ghosts : String) : List Premise :=
   names.map fun k ↦ { name := pre ++ k, stops := [id], proved := provedKeys.contains (pre ++ k), check := fun c ↦ c.at id fun _ ↦ c.onHost fun h ↦ letI : Host := h

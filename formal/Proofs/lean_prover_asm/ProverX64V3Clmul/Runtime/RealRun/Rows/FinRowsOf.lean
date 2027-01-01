@@ -49,6 +49,9 @@ theorem mapped_off3 {d : DataMem} {a : BitVec 64} {n o o' o'' k : Nat} (h : Mapp
     Mapped d (a + BitVec.ofNat 64 o + BitVec.ofNat 64 o' + BitVec.ofNat 64 o'') k :=
   mapped_sub (mapped_off2 (k := o'' + k) h (by omega) : Mapped d (a + BitVec.ofNat 64 o + BitVec.ofNat 64 o') (o'' + k)) (by omega)
 
+theorem rowsBefore_zero (Q : ProverX64V3Clmul.Trace.Append.Parts) (p : Nat) : Q.rowsBefore p 0 = ((List.range p).map Q.partRows).sum :=
+  rfl
+
 /-- **`rowsParts` gives `FinRows`** of `finOf Rc s`. -/
 theorem rows_of (h : ∀ p ∈ rowsParts s, p.2 () = true) : (finOf Rc s).FinRows := by
   simp only [rowsParts, List.forall_mem_cons, List.forall_mem_nil, and_true] at h
@@ -100,8 +103,7 @@ theorem rows_of (h : ∀ p ∈ rowsParts s, p.2 () = true) : (finOf Rc s).FinRow
   · exact wordAt_wb hf (mapped_pre (hv hj hc) (by omega))
   · exact of_decide_eq_true (List.all_eq_true.mp h6 tb (mem_all tb))
   · have := of_decide_eq_true (List.all_eq_true.mp h7 tb (mem_all tb))
-    unfold Parts.rowsBefore
-    simp only [List.range_zero, List.map_nil, List.sum_nil, Nat.add_zero]
+    rw [rowsBefore_zero]
     exact this
 
 end

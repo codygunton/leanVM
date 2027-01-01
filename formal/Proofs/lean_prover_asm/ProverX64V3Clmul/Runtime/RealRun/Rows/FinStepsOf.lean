@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.FinPassOf
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.FinPcOf
 
 /-!
 # `FinPre.steps`, from the checks of `stepsParts`
@@ -18,13 +18,6 @@ open ProverAsm.Statement.Commit (off)
 open ProverX64V3Clmul.Runtime.RealRun.Rows.Append (Blk wb liveL)
 
 public section
-
-/-- A nonempty region of the second list of `sepB` does not wrap around. -/
-theorem sepB_nw_right {rs ts : List Blk} (h : sepB rs ts = true) {t : Blk} (ht : t ∈ ts) (hp : 0 < t.2) : NoWrap t.1 t.2 := by
-  obtain ⟨i1, -⟩ := sepGo_of h
-  have m : (t, false) ∈ ((rs.map (·, true) ++ ts.map (·, false)).filter fun x ↦ decide (0 < x.1.2)).mergeSort fun x y ↦ decide (x.1.1.toNat ≤ y.1.1.toNat) :=
-    (List.mergeSort_perm _ _).mem_iff.mpr (List.mem_filter.mpr ⟨List.mem_append_right _ (List.mem_map.mpr ⟨t, ht, rfl⟩), decide_eq_true hp⟩)
-  exact noWrap_of (i1 _ m).1
 
 /-- The `n` bytes that `bytesRead` reads, where they are mapped, are there. -/
 theorem bytesRead_at {s : Stop} {a : BitVec 64} {n : Nat} (hm : mappedAtB s a n = true) : BytesAt s.data.dmem a (bytesRead s a n) := by
