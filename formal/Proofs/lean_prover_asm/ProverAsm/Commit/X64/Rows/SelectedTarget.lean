@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Rows.L0Handoff
 public import ProverAsm.Contract.Prove.LayoutPlaced
 public import ProverAsm.Runtime.X64.BcmpDf
+public import ProverAsm.Runtime.X64.OnceState
 import ProverAsm.Commit.X64.Rows.L0Enter
 import ProverAsm.Commit.X64.Rows.L0Groups
 import ProverAsm.Commit.X64.Rows.SelectedBody
@@ -79,15 +80,14 @@ def SelectedRowsBody [Host] : Prop :=
     let nLanes := w.length / rows
     let rw := rowWordsOf nLanes
     let lane := laneMsg w nLanes rw rows
-    ∀ m, (ProverAsm.Statement.Whir.ProverDataAt m.dmem packet b logN ρ w ∧
+    ProverAsm.Runtime.SpecOr (fun st => ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) (Kraken.label! rowsLabel)
+      (fun m => ProverAsm.Statement.Whir.ProverDataAt m.dmem packet b logN ρ w ∧
         L0RowsBacking m.dmem packet T N ρ rw nLanes ∧
         0 < nLanes ∧ nLanes ≤ rw ∧ w.length = nLanes * rows ∧ L0RowsMsg m.dmem packet w msg ∧
         reg m .rdx = packet ∧ reg m .rsi = off packet 72 ∧
         RowsPre rt S σ T pool wp cell sc N ρ rw lane msg positions m ∧
-        ProverAsm.Commit.X64.Rows.RowsMore S σ T pool wp sc N rw positions m) →
-      Eventually (step1 Host.exe) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-        RowsPost rt S σ T pool wp cell sc N ρ rw lane positions m st.data) ∨ ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st)
-        ⟨m, Kraken.label! rowsLabel⟩
+        ProverAsm.Commit.X64.Rows.RowsMore S σ T pool wp sc N rw positions m)
+      (RowsPost rt S σ T pool wp cell sc N ρ rw lane positions)
 
 /-- C4.08, caller composition: use the producer and selected-row body on one placed run from the
 group return at 3283 to the L0 `rows` return at 3293. The rows are those of the committed witness `w`;
