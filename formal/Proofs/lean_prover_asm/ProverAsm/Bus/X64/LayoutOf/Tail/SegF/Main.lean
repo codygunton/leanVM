@@ -352,7 +352,7 @@ theorem find_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt
           unfold bfB
           rw [hcap]
           exact .head _
-      refine ⟨⟨H.df, H.rtPre e.ok hsp e.hS, by rw [hrdi]; exact p1, ?_, p2, (fun h ↦ nomatch h), by rw [hrdi]; exact p3,
+      refine ⟨⟨.of (by rw [hsp]; exact e.ok.al) H.df, H.rtPre e.ok hsp e.hS, by rw [hrdi]; exact p1, ?_, p2, (fun h ↦ nomatch h), by rw [hrdi]; exact p3,
         by rw [hrdi]; exact p4, by rw [hrdi]; exact p5⟩, hrcx⟩
       rw [hrsi]
       show i + 1 ≤ (BitVec.ofNat 64 (i + 1)).toNat

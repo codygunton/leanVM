@@ -9,7 +9,9 @@ public import ProverX64V3Clmul.Hints.RunKit
 public import ProverX64V3Clmul.Calib.Run
 public meta import ProverX64V3Clmul.Calib.Run
 public import Bridge.ProverX64V3Clmul.Code.Execute.IndexNew
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.IndexNew
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Index::new` (x86-64)
@@ -436,7 +438,7 @@ theorem index_new_run (hC : C.OkW) (hp : Placed code k) {S : Nat} (hSb : C.rt.bu
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm1.regs _ _ hrdi1]; rfl
   -- `malloc(256)`.
-  refine Cfg.call_thenR hpc1 (hC.malloc S hSb σ) ⟨⟨hpre1, by rw [erdi1]; decide, hdf1.trans hdf⟩,
+  refine Cfg.call_thenR hpc1 (hC.malloc S hSb σ) ⟨⟨hpre1, by rw [erdi1]; decide, (by call_rule hdf1.trans hdf.df)⟩,
     hstk.below ersp1 le_rfl hS hrtop⟩ fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   rw [erdi1] at hal
   obtain ⟨hpost1, hres, hh12⟩ := hal
@@ -615,7 +617,7 @@ theorem index_new_run (hC : C.OkW) (hp : Placed code k) {S : Nat} (hSb : C.rt.bu
         simp [Sym.eval, byteOf]
   -- `calloc(16, 1)`.
   refine Cfg.call_thenR hpc4 (hC.calloc S hSb σ1) ⟨⟨hpre4, by rw [erdi4, ersi4]; decide,
-    hdf4.trans (hdf3.trans hdf2)⟩, hstk.below ersp4 le_rfl hS hrtop⟩
+    (by call_rule hdf4.trans (hdf3.trans hdf2))⟩, hstk.below ersp4 le_rfl hS hrtop⟩
     fun st5 hpc5 hrsp5 ⟨hcp, hdf5⟩ ↦ ?_
   obtain ⟨σ2, ⟨hpost2, hres2, hh45⟩, hzero⟩ := hcp
   rw [erdi4, ersi4] at hres2 hzero

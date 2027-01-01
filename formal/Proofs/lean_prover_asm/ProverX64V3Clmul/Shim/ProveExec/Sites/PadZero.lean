@@ -62,6 +62,7 @@ theorem pad_step [Host] (rt : Runtime) (S : Nat) :
   refine Eventually.bind (pad_div hp (by omega) ht I1 hpc1) fun s2 ⟨I2, hpc2⟩ => ?_
   refine Eventually.bind (pad_args hp hnw' ht h16 hb I2 hpc2) fun s3 ⟨hpc3, hd, hdf3, hr3, hbp3, hdi, hsi, hdx, hsv⟩ => ?_
   have hst3 : StackOk s3.data (S + 8) := StackOk.of_same hst hr3 (by rw [hd]; exact fun _ h => h)
+  have hrt3 : RtPre rt (S + 8) σ s3.data := RtPre.of_same (W := fun _ => False) hrt hr3 (by rw [hd]; exact fun _ h => h) (fun q _ => by rw [hd]) (fun _ h => h.elim) fun _ _ _ _ h => h
   refine .step _ _ (reg_edge hp memset_ok hst3 hbp3 hpc3) fun c e => .done _ ?_
   have hsz : size < 2 ^ 64 := by omega
   have h0 : 0 < size := by omega
@@ -94,7 +95,10 @@ theorem pad_step [Host] (rt : Runtime) (S : Nat) :
     exact ⟨StackOk.mono (e.stack hst3) (Nat.zero_le _), fun i hi => e.kept _ (hmapd i hi), hnwd,
       slot_apart hst3 h0 hnwd hso⟩
   refine ⟨⟨e.pc, by rw [e.rsp, hr3], e.ret, e.df.trans hdf3⟩, e.stack hst3, hpre, ed, by rw [es]; rfl, en, ?_⟩
-  refine (e.ret_of hspec ⟨hpre, e.stack hst3, e.df.trans hdf3⟩).mono fun s ⟨h1, h2, h3, h4⟩ => ?_
+  refine (e.ret_of hspec ⟨hpre, e.stack hst3, .of_rt (.of_push h16 (by rw [e.rsp, hr3]) (e.df.trans hdf3)) (e.rtPre hrt3) fun q hq => (hoff q (by
+      rw [ed, en] at hq
+      have h := hin _ hq
+      rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at h)).2⟩).mono fun s ⟨h1, h2, h3, h4⟩ => ?_
   obtain ⟨⟨d, ⟨-, h, hso', hsd⟩, hsc⟩, hkp⟩ := id h3
   have hin3 : ∀ q, scratch c.data S q → scratchRet s3.data (S + 8) q := fun q hx => e.scratch_in hst3 (by
     unfold scratch InRange at hx

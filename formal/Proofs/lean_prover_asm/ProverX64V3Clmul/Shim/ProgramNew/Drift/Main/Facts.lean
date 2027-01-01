@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Contract
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Sort
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Runtime.Hole
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `driftsort_main`: the memory its cuts share
@@ -37,7 +38,7 @@ set_option Elab.async false
 /-- **`driftsort_main`'s precondition**, the slice as entries. -/
 def Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Ent) (m : MachineData) : Prop :=
   let v := reg m .rdi
-  RtPre rt S σ m ∧ m.df = false ∧ (reg m .rsi).toNat = xs.length ∧ 0 < xs.length ∧ xs.length ≤ 2 ^ 14 ∧
+  RtPre rt S σ m ∧ CallRule m ∧ (reg m .rsi).toNat = xs.length ∧ 0 < xs.length ∧ xs.length ≤ 2 ^ 14 ∧
     ElemsAt EntAt 32 m.dmem v xs ∧ CallerObjs σ m S [(v, 32 * xs.length)] ∧ GotApart v (32 * xs.length) ∧
     v.toNat + 32 * xs.length < 2 ^ 64
 

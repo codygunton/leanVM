@@ -449,8 +449,8 @@ theorem Ok.sroundOk (hx : Ok x) {b : BitVec 64} (hb : x.sl = some b) {g : Nat �
         exact .inl (hx.frS (by omega)) }
 
 /-- **A round with a slot** by `slotRound_spec`: round `r`'s `u` is the model's image. -/
-theorem c460_stepS {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.Keccak.LinearSpec)
-    (hcpy : MemcpySpec rt x.S') {b : BitVec 64} (hb : x.sl = some b) {g : Nat → BitVec 64} {st : MachineState}
+theorem c460_stepS (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.Keccak.LinearSpec)
+    (hcpy : MemcpySpec x.rt x.S') {b : BitVec 64} (hb : x.sl = some b) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c460 true) (P460 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k x.m0 48 x.Out (Hs x) (c590 true) (P590 x) g' st' (rtRel x.σ0.own) ∧
@@ -468,7 +468,20 @@ theorem c460_stepS {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hlin : Prove
     obtain ⟨d, pc⟩ := st
     exact congrArg (fun q ↦ (⟨d, q⟩ : MachineState)) hA.pc
   rw [hst]
-  refine (slotRound_spec hp hlin hcpy hs).mono fun st' ⟨hpc, h⟩ ↦ ?_
+  have hdat : x.rt.DataOk (Slot.SRoundW x.S' (g 23) (g 24) (rspOf st.data) (x.D (rnd g))) st.data.dmem := hx.dataOk hrt fun p hp ↦ by
+    have hR : blRoundStack ≤ x.S' + 8 := hs.big
+    rw [hrsp] at hp
+    rcases hp with (hw | hw | hw) | (hw | hw | hw)
+    · exact .inr (.inr ⟨_, st_mem, hw⟩)
+    · exact .inr (.inr ⟨_, u_mem, hw⟩)
+    · exact .inr (.inl (hx.belowS hR hw))
+    · obtain ⟨j, hj, rfl⟩ := Tramp.eq_add_of_inRange hw
+      exact .inl (hDin j hj)
+    · exact .inr (.inl (hx.belowS (Nat.le_refl _) hw))
+    · obtain ⟨o, ho', rfl⟩ := Tramp.eq_add_of_inRange hw
+      rw [show (80#64 : BitVec 64) = BitVec.ofNat 64 80 from rfl, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact .inr (.inl (hx.frS (by omega)))
+  refine (slotRound_spec hp hlin hcpy hs hdat).mono fun st' ⟨hpc, h⟩ ↦ ?_
   have h80 : x.fr + 80#64 = g 21 + BitVec.ofNat 64 88 := by
     rw [h21, show (88 : Nat) = 8 + 80 from rfl, BitVec.ofNat_add, ← BitVec.add_assoc,
       BitVec.sub_add_cancel]
@@ -530,8 +543,8 @@ theorem c460_stepS {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hlin : Prove
       exact hw
 
 /-- **A round**: the state and `u` after it, the slot's round stored if there is a slot. -/
-theorem c460_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.Keccak.LinearSpec)
-    (hcpy : x.tag = true → MemcpySpec rt x.S') {g : Nat → BitVec 64} {st : MachineState}
+theorem c460_step (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.Keccak.LinearSpec)
+    (hcpy : x.tag = true → MemcpySpec x.rt x.S') {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c460 x.tag) (P460 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k x.m0 48 x.Out (Hs x) (c590 x.tag) (P590 x) g' st' (rtRel x.σ0.own) ∧

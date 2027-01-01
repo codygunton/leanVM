@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Hash.Cuts
 public import ProverX64V3Clmul.Runtime.Ghost.Fns
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Bridge.ProverAsm.Statement.Runtime.Libc
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # hashbrown's `reserve_rehash` copies, x86v3clmul: the call and its entry facts
@@ -126,7 +128,7 @@ def Clean (c : Ctx C) (b : BitVec 64) (n : Nat) : Prop :=
 /-- **The entry's facts**, `TablePre` by name. -/
 structure Entry [Kraken.Labels] (c : Ctx C) : Prop where
   ok : C.Ok
-  df : c.m0.df = false
+  df : CallRule c.m0
   stack : StackOk c.m0 c.n
   inv : c.rt.Inv c.σ c.m0.dmem
   liveApart : LiveApart c.σ c.m0.dmem
@@ -151,7 +153,7 @@ theorem Entry.of [Kraken.Labels] {c : Ctx C} (ok : C.Ok)
     (h : TablePre C.esz (bytesE C.enc) C.hash C.pools (fun _ ↦ True) c.rt c.n c.σ c.ctrl c.t c.mp c.m0)
     (stk : c.E.OnStk c.n c.m0) (hin : TblIn c.E c.σ c.n C.esz C.pools c.ctrl c.t.mask c.m0) : Entry c :=
   let ⟨hdf, ⟨hs, hi, hl, hscr, hgot, hgo⟩, htab, hrep, hlive, hpool, hdisj, hown, hhg, _⟩ := h
-  ⟨ok, hdf, hs, hi, hl, hscr, hgot, hgo, htab.toAt, hrep, hlive, hpool, hdisj, hown, hhg, stk, hin.hdr, hin.pools, hin.thaw⟩
+  ⟨ok, (by call_rule hdf.df), hs, hi, hl, hscr, hgot, hgo, htab.toAt, hrep, hlive, hpool, hdisj, hown, hhg, stk, hin.hdr, hin.pools, hin.thaw⟩
 
 end
 

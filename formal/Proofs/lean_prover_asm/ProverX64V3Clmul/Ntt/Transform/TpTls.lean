@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Ntt.Transform.TpLate
 public import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Ntt.Transform.TpAfter
@@ -239,7 +240,7 @@ theorem Call.s438t (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transf
   refine Eventually.mono (At2.call (B := c439t) (H' := fun _ _ => False)
     (P' := fun g d => (c.TiledAt it g d ∧ g 47 = g 30) ∧ ∃ σ2, c.Late it σ2 ls d.dmem) hA hm hpc
     (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ)
-    ⟨hpre, by rw [hdi]; exact hmap, by rw [hdi]; exact inw, hm.df.trans hT.df⟩ rfl
+    ⟨hpre, by rw [hdi]; exact hmap, by rw [hdi]; exact inw, by call_rule (hm.df.trans hT.df)⟩ rfl
     (Rc := fun a => σ.own a ∨ scratch st1.data Sc a ∨ (fun _ => False) a ∨ (st1.data.dmem.get? a).isNone) w438t_0
     fun st2 ⟨⟨σ2, hpost, hlive, hrax, hhk⟩, hdf2⟩ => ?_)
     fun s2 hB => ⟨_, hB.p.2.choose, ls, { hB with p := hB.p.1 }, hB.p.2.choose_spec⟩

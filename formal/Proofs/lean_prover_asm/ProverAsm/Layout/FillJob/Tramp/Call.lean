@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Layout.FillJob.Tramp.Head
 public import ProverAsm.Witness.X64.Tramp.Stream
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The fills' trampolines: the calls of `memcpy`
@@ -28,12 +30,12 @@ variable [Host] {O : Offs} {x : Ctx} {k : Nat}
 stack holds `memcpy`'s. -/
 theorem memcpy_specTr {S : Nat} (hb : x.rt.budget ≤ S) :
     SpecR x.tr (Kraken.Labels.label! "memcpy")
-      (fun m ↦ (MemcpyPre m ∧ StackOk m S ∧ m.df = false) ∧
+      (fun m ↦ (MemcpyPre m ∧ StackOk m S ∧ CallRule m) ∧
         (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m S q → x.Rd q) ∧
         ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → x.Wr q)
       (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) :=
   fun _ ⟨⟨h1, h2, h3⟩, h4, h5⟩ ↦
-    .step _ _ (.inr (.inl ⟨S, hb, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩)) fun _ h ↦ .done _ h
+    .step _ _ (.inr (.inl ⟨S, hb, rfl, h1, h2, ProverAsm.Runtime.DataRule.loose h3, h4, h5, fun _ h ↦ h⟩)) fun _ h ↦ .done _ h
 
 /-- `memcpy`'s scratch at a call lies in the outer stack. -/
 theorem Ok.calleeLow (hx : Ok O x) {m1 : MachineData} (hr : rspOf m1 = x.fr O) {a : BitVec 64}
@@ -110,7 +112,11 @@ theorem Ok.memcpyCall (hx : Ok O x) (hspec : x.rt.budget ≤ x.Sm) {A B : Cut2}
       (fun st2 ↦ At2 k x.m0 O.fsz (x.Out O) NoH B P' (gOf σ (A.envAt k g st.data)) st2) st1 := by
   have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have h0A : (A.envAt k g st.data).regions[0]? = some (x.fr O, O.fsz + 8) := hA0
-  refine At2.callR hA hm hpc (memcpy_specTr hspec) ⟨⟨hpre, hx.calleeStack hrsp hk1, hdf⟩,
+  have hcr : CallRule st1.data := .of (by
+    rw [hrsp, hx.fr_toNat]; have := hx.align; have := hx.fsz16; have := hx.big
+    have : x.S ≤ x.rsp0.toNat := hx.stack.1
+    omega) hdf
+  refine At2.callR hA hm hpc (memcpy_specTr hspec) ⟨⟨hpre, hx.calleeStack hrsp hk1, hcr⟩,
       fun q h ↦ h.elim (hsR q) fun h ↦ .inr (.inr (hx.calleeRet hrsp h)),
       fun q h ↦ h.elim (hdR q) fun h ↦ .inr (hx.lowStack (hx.calleeLow hrsp h))⟩ hi (σ := σ) (res := []) (resM := [])
     (p := p) (lim := lim) (clim := clim) (cp := [])

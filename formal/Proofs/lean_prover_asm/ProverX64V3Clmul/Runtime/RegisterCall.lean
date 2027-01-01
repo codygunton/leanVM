@@ -137,7 +137,7 @@ theorem register_call (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S : Na
   have hret : retOf st2.data = retOf m := retOf_congr hrsp2 fun j hj ↦ hso _ fun h ↦ by
     unfold InRange at h
     bv_omega
-  exact .done _ ⟨hpc2, hpre, hrsp2, hret, hsv, hso, hm2.df.trans hdf, hm2.regs .rdx _ hrdx⟩
+  exact .done _ ⟨hpc2, hpre, hrsp2, hret, hsv, hso, hm2.df.trans hdf.df, hm2.regs .rdx _ hrdx⟩
 
 end
 

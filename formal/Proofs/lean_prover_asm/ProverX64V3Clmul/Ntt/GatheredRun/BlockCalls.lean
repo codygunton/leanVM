@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.BlockMem
 public import ProverX64V3Clmul.Ntt.GatheredRun.BlockWalks
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Ntt.GatheredRun.StreamWalks
 import all ProverX64V3Clmul.Ntt.GatheredRun.BlockWalks
 import ProverAsm.Heavy
@@ -62,7 +63,7 @@ abbrev In [Kraken.Labels] (X : LoopCx) (d : DataMem) : Prop := Here X.D X.y X.c 
 
 /-- A run within the claim's footprint. -/
 abbrev Run [Host] (X : LoopCx) (P : MachineState → Prop) (st : MachineState) : Prop :=
-  Eventually (RunStepIn Host.exe X.D.rt (jRd X.D True (fun _ => X.y.R) X.y.W X.c X.m0 X.γ)
+  Eventually (RunStepIn Host.exe X.D.rt.loose (jRd X.D True (fun _ => X.y.R) X.y.W X.c X.m0 X.γ)
     (jWr X.D True X.y.W X.c X.m0 X.γ)) P st
 
 /-- The bytes that a part of the loop changes. -/

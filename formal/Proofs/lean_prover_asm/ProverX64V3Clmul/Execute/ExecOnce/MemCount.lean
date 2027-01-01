@@ -1,11 +1,13 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.MemPutSteps
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Execute.ExecOnce.Walks6
 import ProverX64V3Clmul.Execute.ExecOnce.LoopMove
 import ProverX64V3Clmul.Execute.ExecOnce.LoopNew
 import ProverX64V3Clmul.Execute.ExecOnce.Steps3
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `execute_once` (x86-64): `Run::new`'s `bytecode_count` (1137 to 1153)
@@ -136,7 +138,7 @@ theorem c1137_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcal : C
       hP.s.same (frame_same (wl := []) he hrs hA hP.toPAft hm k1w fun q hq ↦ by cases hq) fun X hX a ha ↦
         held_leaf he hrs hA hm hW hrt (.inl ⟨X, List.mem_append_left _ hX, ha⟩)
     refine (At2.call (B := c1145) (P' := PCntR c g0 bl M u h pt pg n used cells nc) (H' := fun g a ↦ heap c g a ∨ D a)
-      hA hm hpc (hcal σ') ⟨hpre, by rw [hnn]; omega, hdf1⟩ rfl (σ := []) (res := [(.rax, 168)]) (resM := [])
+      hA hm hpc (hcal σ') ⟨hpre, by rw [hnn]; omega, (by call_rule hdf1)⟩ rfl (σ := []) (res := [(.rax, 168)]) (resM := [])
       (p := 12) (lim := lim0) (clim := []) (cp := []) (Rc := c.fr.rtFoot σ' st1.data fun _ ↦ False)
       k1 fun st2 hq ↦ ?_).mono fun st2 hB ↦ .inr ⟨_, fun j hj ↦ ?_, hB⟩
     · obtain ⟨⟨σ'', ⟨hpost, hcase, hh⟩, hzero⟩, hdf2⟩ := hq

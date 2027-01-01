@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.DecodeHint.Alloc.LoopKit
 public meta import ProverX64V3Clmul.Shim.DecodeHint.Cuts
 public meta import Elf.X64.Sym.WalkCmd
@@ -128,7 +129,7 @@ theorem e108_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
         ((hblk _ (inRange_lt hi)).imp_right .inl) h1 h2
     refine Eventually.bind (At2.call hA hm hpc (hfree σ1 n) ⟨⟨hRt, .inr ⟨(by rw [hrdi1, hlv]; exact List.mem_cons_self ..),
         (by rw [hrdi1]; exact fun i hi ↦ hk _ (hH.1 i hi)), (by rw [hrdi1]; exact ⟨hH.2.1, hoffS⟩)⟩⟩,
-        (hm.df).trans hdf⟩ rfl (B := freed) (σ := []) (res := [])
+        by call_rule (hm.df).trans hdf⟩ rfl (B := freed) (σ := []) (res := [])
       (resM := []) (p := 8) (lim := [(0, 0, 8), (1, 0, 8)]) (clim := []) (cp := [])
       (Rc := fun a ↦ σ1.own a ∨ scratch st1.data Sf a ∨ InRange p n a ∨ (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 h ↦ freed_final hp hpre hS h

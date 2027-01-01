@@ -2,7 +2,9 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.Body.Entry
 public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `layout_of`'s body: rules for its calls and its blocks
@@ -100,7 +102,7 @@ theorem AtB.alloc (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A 
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
     exact Nat.mod_eq_of_lt (by omega)
   refine (AtB.call (Stp := fun _ ↦ False) C hA hm hpc (fun σ ↦ Spec.to (hmal σ)) hok hck hSr
-    (fun σ H hrt _ ↦ ⟨hrt, by omega, H.df⟩) (bx' := fun g ↦ mal (g j) sz ++ bx' g) (P' := P')
+    (fun σ H hrt _ ↦ ⟨hrt, by omega, (by call_rule H.df)⟩) (bx' := fun g ↦ mal (g j) sz ++ bx' g) (P' := P')
     fun σ d2 H hsp hq ↦ ?_).mono fun _ h ↦ h.elim id False.elim
   obtain ⟨⟨σ2, hpost, hres, hhole⟩, hdf⟩ := hq
   rw [hr1] at hres

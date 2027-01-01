@@ -4,9 +4,11 @@ public import ProverAsm.Runtime.X64.Fmt.InnerCode
 public meta import ProverAsm.Runtime.X64.Fmt.InnerCode
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FormatInner
 public import ProverAsm.Runtime.X64.Fmt.Write
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.Word
 import ProverAsm.Heavy
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `alloc::fmt::format::format_inner` returns a new `String` of the template's text
@@ -642,7 +644,7 @@ private theorem stepK {tr : Steps} [TakesV tr]
 
 /-- **The buffer**: `malloc`, unless the capacity is `0`. -/
 private theorem stepM {tr : Steps} [TakesV tr]
-    (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 80 ≤ S) (hlib : LibV tr rt Sf σ0.live)
+    (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hr0 : CallRule m0) (hS : Sf + 80 ≤ S) (hlib : LibV tr rt Sf σ0.live)
     {rs : List (BitVec 64 × Nat)} (hu : FmtUse S σ0 m0 rs)
     (hA : AtI k m0 σ0 S cM (fun g d ↦ Sc rt σ0 m0 g d ∧ ((g 22).toNat ≤ 2 * M ∧ M < 2 ^ 62)) g st) :
     Eventually tr (fun st' ↦ (∃ g', AtI k m0 σ0 S cW (WQ rt σ0 m0 M) g' st') ∨ FStop M n st') st := by
@@ -683,7 +685,7 @@ private theorem stepM {tr : Steps} [TakesV tr]
         show BitVec.ofNat 64 1 ≠ 0#64
         decide
     refine Eventually.monoR (callV (B := cA) (fun _ h ↦ h) hA rfl hm hpc (.of (hlib.malloc σ0))
-      ⟨⟨rtPre_callee hrt hS (Y := fun _ ↦ False) (fun _ h ↦ h.elim) hd hk1 hs1.rt, by rw [hrdi]; exact hpos, hs1.df⟩,
+      ⟨⟨rtPre_callee hrt hS (Y := fun _ ↦ False) (fun _ h ↦ h.elim) hd hk1 hs1.rt, by rw [hrdi]; exact hpos, (hr0.sub hd (by decide) hs1.df)⟩,
         rfl, fun p hs ↦ hu.stk p (rtPre_callee_stack hrt hS hd hs).1, fun p hp ↦ hu.fr p (.inl hp)⟩ rfl (σs := [])
       (res := [(.rax, 24)]) (resM := []) (lim := [(0, 0, 80)]) (clim := []) (by decide +kernel) rfl rfl
       (by decide +kernel) (P' := fun g d ↦ g 24 ≠ 0 → WQ rt σ0 m0 M g d) (fun d2 hq ↦ ?_) fun d2 hq ↦ ?_)
@@ -737,7 +739,7 @@ private structure Rds [Kraken.Labels] [View] (S : Nat) (σ0 : RtState) (m0 : Mac
 
 /-- **The call of `write`** on the `String` on the frame. -/
 private theorem stepW {tr : Steps} [TakesV tr]
-    (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hS : Sf + 80 ≤ S) (hr : Rds S σ0 m0 M ps xs ts)
+    (hp : NativeRustcX64.Placed code k) (hrt : RtPre rt S σ0 m0) (hr0 : CallRule m0) (hS : Sf + 80 ≤ S) (hr : Rds S σ0 m0 M ps xs ts)
     {rs : List (BitVec 64 × Nat)} (hu : FmtUse S σ0 m0 rs) (hwr : ∀ σ a b, WSpec tr writeSym rt Sf σ σ0.live a b
       (fmtText ps ts) (WritePre rt Sf σ σ0.live a b ps xs ts))
     (hA : AtI k m0 σ0 S cW (WQ rt σ0 m0 M) g st) :
@@ -772,7 +774,7 @@ private theorem stepW {tr : Steps} [TakesV tr]
   have w24 := wordAt_at hm hr0 (off := 24) (v := .lit 0) (by decide) (by decide +kernel)
   rw [ha] at w8
   have hW : WPre rt Sf σ σ0.live a ⟨(g 22).toNat, g 24, []⟩ st1.data :=
-    { df := hb1.df
+    { df := (by call_rule hb1.df)
       rt := rtPre_callee hrt hS (Y := fun _ ↦ False) (fun _ h ↦ h.elim) hd hk1 hb1.rt
       str :=
         { capW := w8
@@ -997,7 +999,7 @@ public theorem inner_spec {tr : Steps} [TakesV tr]
   have hA : AtI k m0 σ0 S cE (fun _ d ↦ d.df = false) (entryG m0 80 [(gotLabel "malloc", 8)]) ⟨m0, Host.addrOf k⟩ := by
     refine entryV (rest := [(5, 24), (4, 1)]) (labs := [(gotLabel "malloc", 8)]) (lw := [⟨3, 0, 8, .label "malloc"⟩])
       (ret := 0) (ro := [2, 3]) (rs0 := [(reg m0 .rdi, 24), (reg m0 .rsi, 1), (gotAddr "malloc", 8)]) hrt hF
-      (fun _ h ↦ h.elim) hu.stk hrs ?_ ?_ ?_ ?_ hdf
+      (fun _ h ↦ h.elim) hu.stk hrs ?_ ?_ ?_ ?_ hdf.df
     · intro x hx
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl
@@ -1054,7 +1056,7 @@ public theorem inner_spec {tr : Steps} [TakesV tr]
       rw [hb3, Nat.zero_add]
       exact ProverAsm.Bus.X64.LayoutTables.GotSlots.byte hrt.2.2.2.2.1 hmc hi
   have hs0 : ∀ g : Nat → BitVec 64, g 29 = reg m0 .rsi → Sc rt σ0 m0 g m0 := fun g h ↦
-    ⟨hdf, ⟨⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, rfl, rfl⟩, fun _ h ↦ .inl h⟩, HoleKept.refl m0, h⟩
+    ⟨hdf.df, ⟨⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, rfl, rfl⟩, fun _ h ↦ .inl h⟩, HoleKept.refl m0, h⟩
   have hq : (Sym.ptr 2 0).eval (cE.envAt k (entryG m0 80 [(gotLabel "malloc", 8)]) m0) = reg m0 .rsi := by
     show (cE.envAt k (entryG m0 80 [(gotLabel "malloc", 8)]) m0).base 2 + BitVec.ofInt 64 0 = _
     rw [hb2]
@@ -1078,7 +1080,7 @@ public theorem inner_spec {tr : Steps} [TakesV tr]
   have fin : ∀ {g : Nat → BitVec 64} {st : MachineState}, AtI k m0 σ0 S cW (WQ rt σ0 m0 (fmtTemplate ps).length) g st →
       Eventually tr (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
         FormatInnerPost rt S σ0 (fmtText ps ts) m0 st'.data) ∨ FStop (fmtTemplate ps).length (fmtText ps ts).length st') st := fun h ↦
-    Eventually.bindR (stepW hp hrt hS hR hu hwr h) fun _ h ↦ by
+    Eventually.bindR (stepW hp hrt hdf hS hR hu hwr h) fun _ h ↦ by
       rcases h with ⟨_, h⟩ | h
       · exact Eventually.monoR (stepC hp hrt hF o4 (fun p h ↦ ⟨(hres p h).1, (hres p h).2.1⟩) h) fun _ ↦ .inl
       · exact .done _ (.inr h)
@@ -1097,7 +1099,7 @@ public theorem inner_spec {tr : Steps} [TakesV tr]
     · show Tl S σ0 m0 _ (p :: ps') ((Sym.ptr 2 0).eval (cE.envAt k (entryG m0 80 [(gotLabel "malloc", 8)]) m0)) 0#64
       rw [hq]
       exact hR.tl
-    · refine Eventually.bindR (stepM (n := (fmtText (p :: ps') ts).length) hp hrt hSm hlib hu h) fun _ h ↦ ?_
+    · refine Eventually.bindR (stepM (n := (fmtText (p :: ps') ts).length) hp hrt hdf hSm hlib hu h) fun _ h ↦ ?_
       rcases h with ⟨_, h⟩ | h
       · exact fin h
       · exact .done _ (.inr h)

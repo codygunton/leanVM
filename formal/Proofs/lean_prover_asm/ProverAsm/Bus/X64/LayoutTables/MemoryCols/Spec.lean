@@ -224,7 +224,7 @@ theorem w_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 22
       (TailP rt σ0 m0 (rwK m0 bP bL lP lL fA tA cs) [] fun _ => True) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wW ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3⟩ := w_regs
-  exact slice_drop (A := w) (B := x) (p := 1) (op := 24) hdrop (rwK_ok h) (ctxK h (by omega)) hSr
+  exact slice_drop (A := w) (B := x) (p := 1) (op := 24) hdrop (rwK_ok h) (ctxK h (by omega)) hSr ⟨h.1.2.2.1, by decide⟩
     ⟨.inl rfl, rfl, rfl, rfl⟩ ⟨.inl rfl, rfl, rfl, rfl⟩ (by decide) hA hm hpc w_call (by decide +kernel) (by decide)
     (by simp) (by simp) hr1 hr2
     (by rw [show reg st1.data .rsi = _ from hm.regs .rsi _ hr3]; rfl) w_un

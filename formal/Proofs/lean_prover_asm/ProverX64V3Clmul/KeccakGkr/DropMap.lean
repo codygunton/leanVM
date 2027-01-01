@@ -205,6 +205,7 @@ theorem l_ok : L.Ok where
   bufAt := by decide
   cap := by decide
   pos := by decide
+  al := by decide
 
 end
 

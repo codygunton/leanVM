@@ -374,10 +374,10 @@ theorem AllocGo.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) : �
       Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ ∃ σ' bs', LoneAt rt S σ0 W cs K m0 σ' bs' st'.data ∧ End bs' st') st
   | 0, bs, σ, st, h, hg => by
     rw [AllocGo] at hg
-    exact (L.quiet hg).monoR fun st1 h1 ↦ h1.imp_right fun ⟨hr, he⟩ ↦ ⟨σ, bs, h.ran h0 hr, he⟩
+    exact (L.quiet (run_data hg (.of_inv h.body.at_.1 fun q hq ↦ (h.rd h0 (hq.elim id (fun h ↦ h.elim (fun h ↦ .inr (.inl h)) fun h ↦ h.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inr (.inr (.inr h)))))).2))).monoR fun st1 h1 ↦ h1.imp_right fun ⟨hr, he⟩ ↦ ⟨σ, bs, h.ran h0 hr, he⟩
   | k + 1, bs, σ, st, h, hg => by
     rw [AllocGo] at hg
-    refine (L.quiet hg).bindR fun st1 h1 ↦ ?_
+    refine (L.quiet (run_data hg (.of_inv h.body.at_.1 fun q hq ↦ (h.rd h0 (hq.elim id (fun h ↦ h.elim (fun h ↦ .inr (.inl h)) fun h ↦ h.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inr (.inr (.inr h)))))).2))).bindR fun st1 h1 ↦ ?_
     rcases h1 with h1 | ⟨hr, hc⟩
     · exact .done _ (.inl h1)
     · exact (AllocCall.lone L h0 (h.ran h0 hr) hc).bindR fun st2 ⟨σ', bs', h2, h3⟩ ↦ AllocGo.lone L h0 k bs' σ' st2 h2 h3.2

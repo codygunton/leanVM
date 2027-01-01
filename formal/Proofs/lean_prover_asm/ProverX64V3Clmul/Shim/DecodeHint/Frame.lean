@@ -308,7 +308,7 @@ theorem entry_at (h : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ 
       ⟨m0, Host.addrOf k⟩ (rtRel σ0.own) := by
   have h0 : At2 k m0 frameSize (OutD σ0 S m0) NoH entry0 (fun _ d ↦ d.df = false) (gE m0)
       ⟨m0, Host.addrOf k⟩ (rtRel σ0.own) :=
-    (At2.entry2 (entry_wf h hS) (entry_words h) (entry_out h hS) h.1.1).toRel
+    (At2.entry2 (entry_wf h hS) (entry_words h) (entry_out h hS) h.1.1.df).toRel
   refine ⟨h0.pc, h0.fixed, h0.wf, ?_, h0.kept, h0.frame, h0.outer, h0.born, h0.p⟩
   exact { regs := h0.m.regs, flags := h0.m.flags, regions := h0.m.regions, mem := h0.m.mem,
           labels := h0.m.labels, bounds := h0.m.bounds, aliases := h0.m.aliases,

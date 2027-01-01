@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CmpStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadRun
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.SeedsP
 public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Frees
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `merge`'s head in `segments::run` (x86-64): `free(B)`, from `cBcmp` to the seeds' check
@@ -305,12 +306,12 @@ theorem bcmp_free [ObPin] (hL : Layout c) (hfree : FreeSpec c.rt (c.S + WalkMem.
     rw [hb0, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
   have hrdi1 : reg st1.data .rdi = g 73 := hm.regs .rdi _ hrdiS
   have hPc : FreePre c.rt (c.S + WalkMem.walkFrame) σ (8 * (g 52).toNat) st1.data ∧
-      st1.data.df = false :=
+      CallRule st1.data :=
     ⟨freePre_live (hso1.rtPre_callee hrsp1) (by
       rw [show st1.data.regs.get64 .rdi = _ from hrdi1]; exact hbσ) (by
       rw [show st1.data.regs.get64 .rdi = _ from hrdi1]
       exact fun i hi hs ↦ (hso1.live_safe hbσ (inRange_off0 hi)).2
-        (scratchRet_of_scratch (c.call_scratch (c.callStk_of_scratchRet hrsp1 hs)))), hdf1⟩
+        (scratchRet_of_scratch (c.call_scratch (c.callStk_of_scratchRet hrsp1 hs)))), hso1.callRule hL hrsp1 hdf1⟩
   -- the template's regions: data memory, neither the runtime's, on the callee's stack nor `B`'s
   have hmapped : ∀ (r : Nat) (b : BitVec 64) (N : Nat),
       (cBcmp.envAt c.k g st.data).regions[r]? = some (b, N) →

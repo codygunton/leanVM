@@ -4,6 +4,7 @@ public import ProverAsm.Contract.Layout.FillStops
 public import ProverAsm.Layout.Jobs.WordsEff
 public import ProverAsm.Runtime.ClaimIn
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The fills' jobs: the shared kit
@@ -244,7 +245,7 @@ def FillBlockIn [Host] (rt : Runtime) (S : Nat) (kind : TableKind) (k hd tl fram
     (keep : List (Nat × Nat)) (regs : List Reg64) (FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop) :
     Prop :=
   ∀ y a tb t m Stp, FillStop a.trace a.prog Stp → FillBlockPre S frameSize bufOff kind FrameAt y a tb t m →
-    Eventually (RunStepIn Host.exe rt (fun p ↦ FillRd kind y a tb p ∨ BlockStk S frameSize m p)
+    Eventually (RunStepIn Host.exe rt.loose (fun p ↦ FillRd kind y a tb p ∨ BlockStk S frameSize m p)
         (BlockStk S frameSize m))
       (fun st ↦ (st.pc = Host.addrOf (k + tl) ∧ FillBlockPost S frameSize bufOff keep regs kind a t m st.data) ∨
         Stp st) ⟨m, Host.addrOf (k + hd)⟩

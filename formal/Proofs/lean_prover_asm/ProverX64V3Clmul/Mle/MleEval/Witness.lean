@@ -231,7 +231,7 @@ theorem foldPre1 : FoldLadder.FoldPre rt SW 160 σF cF [] 0x12000 1 1 sF := by
           ← BitVec.ofNat_add, show 16 + (i - 16) = i by omega]] at this
   exact {
     rt := rtPre_F
-    df := rfl
+    df := ⟨by decide +kernel, rfl⟩
     hS := by decide +kernel
     hSc := by decide +kernel
     capW := (word_ent 11 (by decide +kernel) 1 (by decide +kernel) (by decide +kernel) : WordAt dm 0x10018 8 1)

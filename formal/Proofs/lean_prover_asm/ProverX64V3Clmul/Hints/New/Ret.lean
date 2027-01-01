@@ -55,7 +55,7 @@ theorem copy_ret (hp : Placed code k) (C : NCtx c)
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl <;> (dsimp only; omega)))
     · exact ag1 q (.inr hq) (cr.avoid C hq (by decide))
-  refine memcpy_call C cr1 ersp1 (hdf1.trans hdf) (dst := c.out) (src := c.loc) (n := 648)
+  refine memcpy_call C cr1 (hno := fun i hi ↦ cr1.out_not_own C (inRange_off0 hi)) ersp1 (hdf1.trans hdf) (dst := c.out) (src := c.loc) (n := 648)
     ((hm1.regs _ _ hrdi1).trans hrbx)
     ((hm1.regs _ _ hrsi1).trans (ptr_eval 128))
     (by rw [show reg st1.data .rdx = _ from hm1.regs _ _ hrdx1]; rfl)

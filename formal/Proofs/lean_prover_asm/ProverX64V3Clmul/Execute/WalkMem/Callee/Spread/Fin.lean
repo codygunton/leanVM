@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Leaf
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Mem::spread` (x86-64): across a call, and the end
@@ -106,7 +108,7 @@ theorem fin_tail (hP : c.Pre) (hfree : FreeSpec c.rt c.S) {st : MachineState}
   have hsub := hP.within (m := st.data) (by rw [hrsp]; omega) (by rw [hrsp])
   have hpre := h.rtPre hP (by rw [hrsp]; omega) (by rw [hrsp]) hsub.1
   obtain ⟨hbl, -, -⟩ := h.tmpLive _ hb
-  refine free_call_off hfree hpc hpre h.df hbl
+  refine free_call_off hfree hpc hpre (by call_rule h.df) hbl
     (fun i hi hs ↦ src_not_stack (hsub.1 _ hs) (h.src hP (List.mem_append_right _ hb) (inRange_of_lt _ hi)))
     fun st' σ' hpc' hrsp' hsv' hdf' hF hl _ ↦ ?_
   have h' := h.free hP hsub.1 hsub.2 hb ⟨⟨hsv', hF.1⟩, hF.2⟩ hl hdf'

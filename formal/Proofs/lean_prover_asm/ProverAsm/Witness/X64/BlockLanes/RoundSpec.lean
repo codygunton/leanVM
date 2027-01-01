@@ -370,7 +370,7 @@ public theorem blRound_spec (hp : Placed code k) (hlin : LinearSpec) : BlRoundSp
   have hBt : (rspOf m - BitVec.ofNat 64 blRoundStack).toNat = (rspOf m).toNat - 40992 :=
     toNat_sub_ofNat hBle
   refine (blRound_head hp hlin ⟨hF, hBle, hBm, hu, h13, hstM, hstNw, huM, huNw, hap, hFB, hlt,
-    (ProverAsm.Runtime.CallRule.df hdf)⟩).bind fun s2 ⟨hpc2, h2⟩ ↦ ?_
+    hdf⟩).bind fun s2 ⟨hpc2, h2⟩ ↦ ?_
   have hmapA : Mapped m.dmem (rspOf m - BitVec.ofNat 64 8) 1256 := fun i hi ↦ by
     by_cases hi8 : i < 8
     · rw [addr_eq (b := rspOf m - BitVec.ofNat 64 blRoundStack) (y := 40984 + i) (by omega) (by omega)]

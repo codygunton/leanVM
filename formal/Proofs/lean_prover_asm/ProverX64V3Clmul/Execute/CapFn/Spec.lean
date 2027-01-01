@@ -6,9 +6,11 @@ public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.PlanCallees
 public import ProverX64V3Clmul.Execute.CapFn.Values
 public import ProverX64V3Clmul.Execute.CapFn.Walks
 public import ProverAsm.Runtime.X64.Topology.HashSet.Values
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 -- The walks' states, whose registers and writes the proofs read.
 import all ProverX64V3Clmul.Execute.CapFn.Walks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fallible_with_capacity` in a claim, x86v3clmul
@@ -34,7 +36,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 data memory off the stack; a capacity of 1 to `2^34` for entries of at most 64 bytes. It takes no block. -/
 structure CapPre [Kraken.Labels] (S : Nat) (_R W : BitVec 64 → Prop) (cs : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   stack : StackOk m S
-  df : m.df = false
+  df : CallRule m
   got : HeapSeen m S
   noWrap : NoWrap (reg m .rdi) 32
   out : ∀ q, InRange (reg m .rdi) 32 q → W q
@@ -210,7 +212,7 @@ theorem at64 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AllocAbort st 
         exact hB.off _ (hblk j (by omega)) (allocRd_stk hq)
       · obtain ⟨j, hj, rfl⟩ := inRange_off hq
         exact .inr (.inr ⟨_, List.mem_singleton_self _, hblk j (by omega)⟩)
-    refine goMemset hf1 h.stack hbu hS (by decide +kernel) hpc1.1 hrng fun st2 hpc2 hreg hf2 hfill hk2 hoff2 ↦ ?_
+    refine goMemset hf1 h.stack hbu hS (by call_rule hf1.fm.df) (by decide +kernel) hpc1.1 hrng fun st2 hpc2 hreg hf2 hfill hk2 hoff2 ↦ ?_
     have hthru : ∀ q, ¬ scratchRet m0 S q → ¬ InRange (reg st.data .rax) (nbN (reg m0 .rsi).toNat n) q →
         st2.data.dmem.get? q = st.data.dmem.get? q := fun q h1 h2 ↦ by
       refine (hoff2 q h1 fun w hw hq ↦ h2 ?_).trans (hoff q h1 fun _ h ↦ nomatch h)
@@ -281,7 +283,7 @@ theorem at34 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AllocAbort st 
     have hf1 := hb.frm.next (Ws := []) h.stack hS' (fun _ h ↦ nomatch h) hm hk hs (b := 8) rfl (by decide +kernel) (d' := 0) rfl
     have hdi : (reg st1.data .rdi).toNat = nbN (reg m0 .rsi).toNat n :=
       (congrArg BitVec.toNat (hm.regs .rdi (tS (.reg .rsi) (.reg .r13)) rfl)).trans et
-    refine goMalloc hf1 h.stack hbu hS (by decide +kernel) hpc1.1 (by omega) fun st2 bs' hpc2 hreg hf2 hsame hr ↦ ?_
+    refine goMalloc hf1 h.stack hbu hS (by call_rule hf1.fm.df) (by decide +kernel) hpc1.1 (by omega) fun st2 bs' hpc2 hreg hf2 hsame hr ↦ ?_
     rw [hdi] at hr
     refine at64 hp hstop h hbu hS ⟨hf2, fun q hq ↦ ?_, ?_⟩ hn ?_ ?_ ?_ hr (hpc2.trans hpc1.2)
     · refine (hsame q ?_ (h.offStack hq)).trans ((hoff q (h.offStack hq) fun _ h ↦ nomatch h).trans (hb.same q hq))
@@ -314,7 +316,7 @@ theorem capFn (hp : NativeRustcX64.Placed code k) (hS : rt.budget + 64 ≤ S) (h
     exact ((eval_ptr (sz := 72) rfl 64).trans (BitVec.sub_add_cancel _ _)).symm
   have body : ∀ {S1 : SState}, Match (wenv 64 m0 [] [] m0 (Host.addrOf (k + 0)).toBitVec) S1 st1.data →
       S1.reg .rsp = some (.ptr 0 8) → pushedOk 64 pu S1 = true → S1.reg .rbx = some (.reg .rdi) → Body S W m0 st1.data :=
-    fun hm h1 h2 h3 ↦ ⟨⟨Fr.start (Ws := []) h.stack hS' (fun _ h ↦ nomatch h) h.df hm hs (by decide +kernel) h1 h2 rfl,
+    fun hm h1 h2 h3 ↦ ⟨⟨Fr.start (Ws := []) h.stack hS' (fun _ h ↦ nomatch h) h.df.df hm hs (by decide +kernel) h1 h2 rfl,
       fun p hp ↦ hk p (hstk p hp)⟩, fun q hq ↦ hoff q (h.offStack hq) (fun _ h ↦ nomatch h), hm.regs .rbx _ h3⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl

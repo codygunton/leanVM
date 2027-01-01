@@ -1,10 +1,12 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.SlotSlices.Fill
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SlotSlicesClosure0Closure1
 public meta import ProverX64V3Clmul.KeccakGkr.SlotSlices.Run
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `slot_slices`' claims: the whole walk
@@ -86,7 +88,7 @@ theorem seg0 (hx : x.Ok) (hp : Placed code k) {P : MachineState → Prop}
   have hoff : ∀ q, ¬ scratchRet x.m0 x.S q → st1.data.dmem.get? q = x.m0.dmem.get? q := fun q hq ↦ hr.same_off hx h1 (by decide +kernel) hq
   have lt : ∀ v : BitVec 64, v.toNat % 256 ^ 8 = v.toNat := fun v ↦ Nat.mod_eq_of_lt (by have := v.isLt; simpa using this)
   refine hP st1 (hr.ran hx h1 (lim := [(0, 0, 5376)]) (by decide +kernel) rfl) h3.1 h3.2 ((h1.regs .rsp (.ptr 0 0) (by decide +kernel)).trans (ptr0 _))
-    (h1.df.trans hx.df) ⟨fun i hi ↦ h1.kept_ro hwf _ (hfr i hi), fun q hq ↦ h1.kept_ro hwf _ (hx.stk0 hq), fun q hq ↦ hoff q (hx.fix q hq).1,
+    (h1.df.trans hx.df.df) ⟨fun i hi ↦ h1.kept_ro hwf _ (hfr i hi), fun q hq ↦ h1.kept_ro hwf _ (hx.stk0 hq), fun q hq ↦ hoff q (hx.fix q hq).1,
       fun q hq ↦ ?_, fun i hi ↦ ?_, ?_⟩ (fun q hq ↦ hoff q (hx.wstk q hq)) (h1.regs .rdi (.label workerIdTlsIndexLabel) (by decide +kernel))
     ((h1.regs .rbx (.ptr 1 0) (by decide +kernel)).trans (ptr0 _)) ((h1.regs .r14 (.reg .rsi) (by decide +kernel)).trans ?_) ?_
   · exact LibcWitness.wordAt_of_write h1 r0 (o := q.1) (n := 8) (by revert q; decide) (v := .reg q.2) (by revert q; decide +kernel) (lt _)
@@ -325,7 +327,7 @@ theorem claim_go (hx : x.Ok) (hp : Placed code k) {δ : Nat → Nat → UInt8} (
     fun d hd q hq ↦ hd q (hx.slot_off hq).1
   rw [AllocGo]
   refine seg0 hx hp fun st1 hran hpc hret hrsp hdf hmem hown hrdi hrbx hr14 hr15 ↦ .inr ⟨hran, ?_⟩
-  refine .tls (hx.heapCall hrsp hdf hmem.stk) hpc (by rw [hrdi]; exact hx.idx.2.1) (by rw [hrdi]; exact hx.idx.1) fun st2 hc hrax ↦ ?_
+  refine .tls (hx.heapCall hrsp (by call_rule hdf) hmem.stk) hpc (by rw [hrdi]; exact hx.idx.2.1) (by rw [hrdi]; exact hx.idx.1) fun st2 hc hrax ↦ ?_
   obtain ⟨m2, w2, -⟩ := hmem.back hx hrsp hc
   have own2 : ∀ q, x.W q → st2.data.dmem.get? q = x.m0.dmem.get? q := fun q hq ↦ (w2 q hq).trans (hown q hq)
   refine ⟨hMid _ _ (hslot' _ own2), ?_⟩
@@ -346,7 +348,7 @@ theorem claim_go (hx : x.Ok) (hp : Placed code k) {δ : Nat → Nat → UInt8} (
     have hpos := hx.pos
     have hle : x.len = 3072 * x.slots := rfl
     have elen : (reg st4.data .rdi).toNat = x.len := by rw [rdi4, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-    refine .malloc (hx.heapCall hrsp4 hdf4 hmem4.stk) hpc4 (by rw [elen]; omega) fun st5 bs' hc5 hres ↦ ?_
+    refine .malloc (hx.heapCall hrsp4 (by call_rule hdf4) hmem4.stk) hpc4 (by rw [elen]; omega) fun st5 bs' hc5 hres ↦ ?_
     obtain ⟨m5, w5, f5⟩ := hmem4.back hx hrsp4 hc5
     have own5 : ∀ q, x.W q → st5.data.dmem.get? q = x.m0.dmem.get? q := fun q hq ↦ (w5 q hq).trans (hown4 q hq)
     refine ⟨hMid _ _ (hslot' _ own5), ?_⟩

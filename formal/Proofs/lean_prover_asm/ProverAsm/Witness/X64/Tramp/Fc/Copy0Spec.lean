@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.Tramp.Fc.Copy0Loop
 public import ProverAsm.Witness.X64.Tramp.Fc.RoundCopy
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # Round `0`'s stream copy into the slot
@@ -50,6 +51,8 @@ structure Z0Ok (S : Nat) (m : MachineData) (F u D : BitVec 64) : Prop where
   dU : Apart D 102400 u 102400
   got : GotAt m (S + 8) [(F, 1408), (D, 102400)] ["memcpy"]
   df : m.df = false
+  /-- The frame is 16-byte aligned: `memcpy` is called from 8 bytes below it. -/
+  al : F.toNat % 16 = 0
 
 /-- What round `0`'s copy writes: the destination, the stack below the frame and the return
 address. -/
@@ -173,7 +176,7 @@ variable [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {k : Nat}
 /-- **The copy to the first `memcpy`'s return.** -/
 public theorem z_part1 (hp : Placed code k) {S : Nat} (hcpy : rt.budget ≤ S)
     {m : MachineData} {F u D : BitVec 64} (h : Z0Ok S m F u D) (hin : CopyIn Rd Wr S F u D) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + z1Ret) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + z1Ret) ∧
       Z1Done S m st.data F u D) ⟨m, Host.addrOf (k + z0At)⟩ := by
   let env := z1T.env m (rRegions F) (fun _ ↦ 0) (Host.addrOf (k + z1Ret)).toBitVec
   have hwf : env.WFRo := z_wf h (T := z1T) rfl _ _ (m' := m) (Kept.refl _)
@@ -236,10 +239,10 @@ public theorem z_part1 (hp : Placed code k) {S : Nat} (hcpy : rt.budget ≤ S)
     rw [toNat_FS hs, BitVec.toNat_sub, toNat_F8 h8, BitVec.toNat_ofNat]
     have := F.isLt
     omega
-  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S ∧ st1.data.df = false := by
+  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S ∧ CallRule st1.data := by
     refine ⟨⟨⟨by omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
       ⟨by rw [e_rsp, toNat_F8 h8]; omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩,
-      hm1.df.trans h.df⟩
+      .of (by rw [e_rsp, toNat_F8 h8]; have := h.al; omega) (hm1.df.trans h.df)⟩
     · rw [e_rsp, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       have := h.frame (S + i) (by omega)
       rw [hFS, show F - 8#64 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S + i) =
@@ -345,7 +348,7 @@ variable [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {k : Nat}
 /-- **From the first `memcpy`'s return to the loop's exit.** -/
 public theorem z_part2 (hp : Placed code k) {S : Nat} {m d : MachineData} {F u D : BitVec 64}
     (h : Z0Ok S m F u D) (hin : CopyIn Rd Wr S F u D) (h1 : Z1Done S m d F u D) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + zlOut) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + zlOut) ∧
       Z2Done S m st.data F u D) ⟨d, Host.addrOf (k + z1Ret)⟩ := by
   have hdnw : D.toNat + 102400 ≤ 2 ^ 64 := h.dstNW
   have hunw : u.toNat + 102400 ≤ 2 ^ 64 := h.srcNW
@@ -461,7 +464,7 @@ public theorem z_part2 (hp : Placed code k) {S : Nat} {m d : MachineData} {F u D
 /-- **From the loop's exit to the second `memcpy`'s return.** -/
 public theorem z_part3 (hp : Placed code k) {S : Nat} (hcpy : rt.budget ≤ S) {m d : MachineData}
     {F u D : BitVec 64} (h : Z0Ok S m F u D) (hin : CopyIn Rd Wr S F u D) (h2 : Z2Done S m d F u D) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + z2Ret) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + z2Ret) ∧
       Z0Post S m st.data F u D) ⟨d, Host.addrOf (k + zlOut)⟩ := by
   have hs := h.stack
   have ht := h.top
@@ -597,10 +600,10 @@ public theorem z_part3 (hp : Placed code k) {S : Nat} (hcpy : rt.budget ≤ S) {
       · rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
       · rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
   have ho : o + tl = 102400 := by omega
-  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S ∧ st1.data.df = false := by
+  have hpre : MemcpyPre st1.data ∧ StackOk st1.data S ∧ CallRule st1.data := by
     refine ⟨⟨⟨by omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
       ⟨by rw [e_rsp, toNat_F8 h8]; omega, by rw [e_rsp, toNat_F8 h8]; omega, fun i hi ↦ ?_⟩,
-      hm1.df.trans h2.df⟩
+      .of (by rw [e_rsp, toNat_F8 h8]; have := h.al; omega) (hm1.df.trans h2.df)⟩
     · rw [e_rsp, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       have := h.frame (S + i) (by omega)
       rw [hFS, show F - 8#64 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S + i) =
@@ -699,7 +702,7 @@ public theorem z_part3 (hp : Placed code k) {S : Nat} (hcpy : rt.budget ≤ S) {
 with the slot's round `0` at `D` holding `u`'s 102400 bytes (`Z0Post`). -/
 public theorem copy0_spec (hp : Placed code k) {S : Nat} (hcpy : rt.budget ≤ S) {m : MachineData}
     {F u D : BitVec 64} (h : Z0Ok S m F u D) (hin : CopyIn Rd Wr S F u D) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + z2Ret) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + z2Ret) ∧
       Z0Post S m st.data F u D) ⟨m, Host.addrOf (k + z0At)⟩ :=
   (z_part1 hp hcpy h hin).bindR fun st1 ⟨hpc1, h1⟩ ↦ by
     obtain ⟨d1, pc1⟩ := st1

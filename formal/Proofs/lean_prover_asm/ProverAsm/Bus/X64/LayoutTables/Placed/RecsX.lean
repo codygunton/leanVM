@@ -321,7 +321,8 @@ theorem held_callX {l : Label} {Pc : RtState → GShape → MachineData → Prop
 /-- **`malloc(sz)` from a cut `A` to `B`**, its result the ghost `j` at `B`: `HMal`. The size is RDI's value at the
 call; `B` keeps `A`'s first `p` regions, those of `A` from `N` on blocks the code is filling or the records'. The
 blocks the code is filling are named by ghosts the call keeps (`padF`, `hpad`). -/
-theorem held_mallocX (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) {A B : Cut2} {p : Nat}
+theorem held_mallocX (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S)
+    (h16 : (rspOf m0).toNat % 16 = 8 ∧ F % 16 = 0) {A B : Cut2} {p : Nat}
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = [])
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r : GRecs}
     {pad : List (BitVec 64 × Nat)} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
@@ -354,7 +355,7 @@ theorem held_mallocX (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : S
     rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
     exact (hstd.ptr 0).trans (BitVec.add_zero _)
   refine Eventually.mono (At2.call hA hm hpc (hmal σ)
-    ⟨callee_rtPre_rt hC hSr hrsp1 hk0 hrt, by rw [hrdi]; omega, hdf⟩ rfl
+    ⟨callee_rtPre_rt hC hSr hrsp1 hk0 hrt, by rw [hrdi]; omega, .of_sub h16.1 hrsp1 h16.2 hdf⟩ rfl
     (σ := σs) (res := [(.rax, j)]) (resM := []) (p := p) (lim := lim) (clim := [])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (H' := Hp σ0 m0) (P' := fun g' d => (HMal rt σ0 m0 F Q r (padF g') j sz g' d ∧ X d)) hok ?_) fun st2 h => ⟨_, h⟩

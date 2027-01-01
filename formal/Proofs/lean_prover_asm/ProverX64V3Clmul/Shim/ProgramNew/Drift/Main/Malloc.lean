@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.ProgramNew.Stops
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Main.Entry
 
@@ -155,7 +156,7 @@ theorem ma_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 4176 
   have hv1 := v_leaf hpre hS hA rfl hm (lim := [(0, 0, 4176)]) (by decide +kernel) (by decide) rfl hv
   refine Eventually.mono (At2.call hA hm hpc (hmal σ0)
     ⟨callee_rtPre hpre hSr hrsp hk0 hrt1, by rw [hrdi]; omega,
-      (ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf⟩ rfl
+      by call_rule (ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf⟩ rfl
     (σ := []) (res := [(.rax, 23)]) (resM := []) (p := 3) (lim := [(0, 0, 4176)]) (clim := [])
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩

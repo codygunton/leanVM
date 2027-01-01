@@ -2,9 +2,11 @@ module
 
 public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Siblings.State
+public import ProverAsm.Runtime.X64.CallRule
 import all Kraken.X64.Semantics
 -- The walks' states, whose registers and writes the proofs read.
 import all ProverAsm.Runtime.X64.Topology.PerfCores.Siblings.Walks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The insert into the set: the probe
@@ -669,7 +671,7 @@ theorem e2486_run (hp : NativeRustcX64.Placed code k) (hcmp : BcmpSpecDf S') (he
     refine Eventually.bind (hcmp.call_keeps h1.pc.1 (by
       unfold BcmpPre
       simp only [adi, asi, adx]
-      exact ⟨hcp.1.1, r1.1, r2.1, r1.2, r2.2⟩) hcp.2.1) fun st2 ⟨⟨g1, g2, _, g4, g5⟩, g6⟩ ↦ ?_
+      exact ⟨hcp.1.1, r1.1, r2.1, r1.2, r2.2⟩) (by call_rule hcp.2.1)) fun st2 ⟨⟨g1, g2, _, g4, g5⟩, g6⟩ ↦ ?_
     have hH2 := hH1.quiet he hS (eff_scratch hcp ⟨g4, g5⟩ (g6.trans hcp.2.1)) g2
       (os := 192 :: 240 :: 304 :: 312 :: 712 :: 720 :: 728 :: 736 :: osP) rfl (by decide +kernel)
     have hr2 : ∀ r ∈ [Reg64.rbp, .r12, .r13, .r14, .r15, .rbx], reg st2.data r = reg st.data r := fun r hr ↦

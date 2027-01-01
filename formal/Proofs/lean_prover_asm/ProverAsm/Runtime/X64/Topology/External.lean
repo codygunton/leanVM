@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import ProverAsm.Runtime.X64.Topology.Out
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # What `TOPOLOGY`'s setup takes of the C library and the kernel

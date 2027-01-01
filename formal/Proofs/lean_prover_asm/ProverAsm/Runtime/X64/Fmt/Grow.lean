@@ -2,10 +2,12 @@ module
 
 public import ProverAsm.Runtime.X64.Fmt.Str
 public import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow
 public meta import ProverAsm.Runtime.X64.Fmt.Kit
 import ProverAsm.Heavy
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `finish_grow` of `alloc` (`finish_growB7_`), by its cuts
@@ -77,7 +79,7 @@ blocks, off the stack; a positive size in RCX, no less than the text; `out`'s 24
 runtime's, off its GOT slots, off the stack and off the buffer. -/
 structure GrowPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf)
     (m : MachineData) : Prop where
-  df : m.df = false
+  df : CallRule m
   rt : RtPre rt S σ m
   cap : (reg m .rsi).toNat = b.cap
   ptr : reg m .rdx = b.ptr
@@ -215,7 +217,7 @@ theorem entry_at (hpre : GrowPre rt S σ0 L b m0) (hF : 48 ≤ S) :
     (ret := 17) (ro := gotRo 1 2) (rs0 := [(reg m0 .rdi, 24), (gotAddr "malloc", 8), (gotAddr "realloc", 8)])
     hpre.rt hF hpre.off hpre.stk (entry_regs (by decide)) ?_ ?_ ?_
     (entryGot_words (rest := [(5, 24)]) (syms := ["malloc", "realloc"]) (ret := 17) (k := k) fun l hl i hi ↦ ?_)
-    hpre.df
+    hpre.df.df
   · intro x hx
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl
@@ -378,7 +380,7 @@ theorem entry_step {tr : Steps} [TakesV tr]
       (res := [(.rax, 20)]) (resM := []) (lim := [(0, 0, 48)]) (clim := []) (by decide +kernel) rfl rfl
       (by decide +kernel) (P' := PostP rt σ0 L b m0) (fun d2 hq ↦ ?_) fun d2 hq ↦ ?_)
       fun st2 h ↦ .inr (.inr (h.imp_left fun h ↦ ⟨_, h⟩))
-    · refine ⟨⟨hRt, by rw [hrdi]; exact hmem, ?_, ?_, ?_, by rw [hrsi]; exact hpre.pos, hm.df.trans hA.p⟩, ?_,
+    · refine ⟨⟨hRt, by rw [hrdi]; exact hmem, ?_, ?_, ?_, by rw [hrsi]; exact hpre.pos, (by call_rule hm.df.trans hA.p)⟩, ?_,
         fun p hs ↦ hpre.stk p (ProverAsm.Bus.X64.LayoutTables.rtPre_callee_stack hpre.rt hS hd hs).1,
         fun p hp ↦ hpre.fr p (.inl hp), fun p hp ↦ hpre.fr p (.inr (.inr (by rw [hrdi] at hp; exact hp)))⟩
       · rw [hrdi]
@@ -456,7 +458,7 @@ theorem mal_step {tr : Steps} [TakesV tr]
     have hd := rsp_leaf hA.toAt2 rfl hm rfl
     have hrdi : reg st1.data .rdi = reg m0 .rcx := (hm.regs .rdi (.var 2) rfl).trans hg2
     refine Eventually.monoR (callV (B := postM) (fun _ h ↦ h) hA rfl hm hpc (.of (hlib.malloc σ0))
-      ⟨⟨rtPre_callee hpre.rt hS hpre.off hd hk1 hrt1, by rw [hrdi]; exact hpos, hm.df.trans hdf⟩,
+      ⟨⟨rtPre_callee hpre.rt hS hpre.off hd hk1 hrt1, by rw [hrdi]; exact hpos, (by call_rule hm.df.trans hdf)⟩,
         (hpre.live.resolve_right fun h ↦ h.1 hz).2.symm,
         fun p hs ↦ hpre.stk p (ProverAsm.Bus.X64.LayoutTables.rtPre_callee_stack hpre.rt hS hd hs).1,
         fun p hp ↦ hpre.fr p (.inl hp)⟩ rfl (σs := [])

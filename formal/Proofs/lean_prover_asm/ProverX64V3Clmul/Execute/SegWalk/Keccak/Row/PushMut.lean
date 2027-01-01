@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Callees
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Row.Push
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.PushCert
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Run
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), `row(5)`: the new chunk's `push_mut`
@@ -152,7 +154,7 @@ theorem mret_pm (hU : Under ρ k r.ctx) (P : r.Loc) (hTr : r.T = keccakT) (hrl :
     have hyS : ∀ y ∈ r.xT.outer.block 24,
         Apart y.1 y.2 (r.c.R - 8#64 - BitVec.ofNat 64 r.c.S) (r.c.S + 16) :=
       fun y hy ↦ P.off.stack y (mem_ob (List.mem_append_left _ hy))
-    refine ⟨hm.df.trans hdf, hRP, by rw [hrdi1]; exact hTa1.outer, hTa1.cap,
+    refine ⟨.of_push P.align hr1 (hm.df.trans hdf), hRP, by rw [hrdi1]; exact hTa1.outer, hTa1.cap,
       fun y hy ↦ ⟨H1.mem_live (hblk y hy), (H1.blk (hblk y hy)).1, (H1.blk (hblk y hy)).2.1⟩,
       by simp [NativeRustcX64.bytesOf], by rw [hrsi1]; exact bytesAt_bytesOf hmapX, ⟨fun x hx ↦ ?_, ?_⟩,
       fun p ⟨q, hq, hin⟩ ho ↦ ?_, fun l hl i hi hin ↦ ?_, fun l hl i hi hin ↦ ?_⟩

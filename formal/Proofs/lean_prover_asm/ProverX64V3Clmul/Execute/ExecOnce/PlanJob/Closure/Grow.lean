@@ -2,8 +2,10 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Closure.Loop
 public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverAsm.Runtime.X64.CallRule
 -- The walk's state at the stop, whose RDI the proof reads.
 import all ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Closure.Walks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Plan::new::{closure#0}` (x86-64): the ids' growth
@@ -73,7 +75,7 @@ theorem go_grow (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) {
       · rfl, rfl, rfl⟩
   have hmem : (g 43, 4 * (g 44).toNat) ∈ cur := hC1.perm.mem_iff.mpr (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
   have hpos := hI.pos
-  refine go_call (.realloc (hA.heap (CC.ok he) (show 0 < frameSize by decide) hbud hk1 hsp hC1.df) hpc.1 hmem hdi (by omega) fun st2 bs' hres ↦ ?_)
+  refine go_call (.realloc (hA.heap (CC.ok he) (show 0 < frameSize by decide) hbud hk1 hsp (by call_rule hC1.df)) hpc.1 hmem hdi (by omega) fun st2 bs' hres ↦ ?_)
   obtain ⟨g1, g2, g3⟩ := hgg st2.data
   have hat : ∀ {cs' rest : List Region} {X : BitVec 64 → Prop}, CallBack (c.S + frameSize) c.S c.R c.W c.m0 rest X st' st2 →
       Framed (c.S + frameSize) c.R c.W c.m0 rest c.S (fun _ ↦ False) st'.data st'.data.dmem cs' st2.data.dmem → BaseG c (gC σRealloc [(.rax, 47)] [] (grow.envAt k g st.data) st2.data) →

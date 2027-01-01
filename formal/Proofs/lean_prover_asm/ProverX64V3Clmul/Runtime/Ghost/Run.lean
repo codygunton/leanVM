@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.Ghost.Step
 public import Elf.X64.Sym.WalkIn
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -196,8 +197,8 @@ variable [Kraken.Labels] {rt : Runtime} {exe : Executable} {Rd₀ Wr₀ Rd Wr : 
 
 /-- **A call of `memcpy`, `memmove`, `memset` or `bcmp` from the other memory.** The contracts leave the scratch stack
 arbitrary, so each return from `d₂` is matched with the return from the first memory that has its scratch bytes. -/
-theorem MemCallIn.pair (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ st.data.dmem d₂) (h : MemCallIn rt Rd₀ Wr₀ st post) :
-    MemCallIn rt Rd Wr ⟨{ st.data with dmem := d₂ }, st.pc⟩ (Back Rd₀ Wr₀ Rd Wr d₀ d₂₀ post) := by
+theorem MemCallIn.pair (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ st.data.dmem d₂) (h : MemCallIn rt.loose Rd₀ Wr₀ st post) :
+    MemCallIn rt.loose Rd Wr ⟨{ st.data with dmem := d₂ }, st.pc⟩ (Back Rd₀ Wr₀ Rd Wr d₀ d₂₀ post) := by
   rcases h with ⟨S, hS, hpc, ⟨s0, md, ms, h1, h2, h3, h4⟩, hs, hdf, hr, hw, hp⟩ | ⟨S, hS, hpc, ⟨hs, md, ms, h1, h2, h3⟩, hdf, hr, hw, hp⟩ |
     ⟨S, hS, hpc, ⟨s0, md, h1, h2⟩, hs, hdf, hr, hw, hp⟩ | ⟨S, hS, hpc, ⟨hs, ma, mb, h1, h2⟩, hdf, hr, hw, hp⟩
   · have hms : ∀ q, InRange (reg st.data .rdi) (reg st.data .rdx).toNat q ∨ scratch st.data S q → (st.data.dmem.get? q).isSome :=
@@ -207,7 +208,7 @@ theorem MemCallIn.pair (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ st.data.dmem
     have hr' := fun q hq ↦ Or.elim hq (hr₁ q) (hst q)
     have hw' := fun q hq ↦ hf.wrIn q (hw q hq) (hf.dom q ▸ hms q hq)
     refine .inl ⟨S, hS, hpc, ⟨stackOk_pair hf (Nat.zero_le S) hst s0, mapped_wr hf (fun q hq ↦ hw' q (.inl hq)) md,
-      mapped_rd hf hr₁ ms, h1, h2, h3, h4⟩, stackOk_pair hf (Nat.le_refl S) hst hs, hdf, hr', hw', ?_⟩
+      mapped_rd hf hr₁ ms, h1, h2, h3, h4⟩, stackOk_pair hf (Nat.le_refl S) hst hs, .loose hdf.call, hr', hw', ?_⟩
     rintro st' ⟨hpc', hrsp, hu, hdf'⟩
     rw [retOf_pair hf hst] at hpc'
     have hu' : UpToScratch S (FillPost (reg st.data .rdi) (reg st.data .rdx).toNat
@@ -222,7 +223,7 @@ theorem MemCallIn.pair (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ st.data.dmem
     have hr' := fun q hq ↦ Or.elim hq (hr₁ q) (hst q)
     have hw' := fun q hq ↦ hf.wrIn q (hw q hq) (hf.dom q ▸ hms q hq)
     refine .inr (.inl ⟨S, hS, hpc, ⟨stackOk_pair hf (Nat.le_refl S) hst hs, mapped_wr hf (fun q hq ↦ hw' q (.inl hq)) md,
-      mapped_rd hf hr₁ ms, h1, h2, h3⟩, hdf, hr', hw', ?_⟩)
+      mapped_rd hf hr₁ ms, h1, h2, h3⟩, .loose hdf.call, hr', hw', ?_⟩)
     rintro st' ⟨hpc', hrsp, hu, hdf'⟩
     rw [retOf_pair hf hst] at hpc'
     have hu' : UpToScratch S (FillPost (reg st.data .rdi) (reg st.data .rdx).toNat
@@ -235,7 +236,7 @@ theorem MemCallIn.pair (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ st.data.dmem
     have hst := rd_of hf (a := rspOf st.data - BitVec.ofNat 64 S) (n := S + 8) hr hs.2.2
     have hw' := fun q hq ↦ hf.wrIn q (hw q hq) (hf.dom q ▸ hms q hq)
     refine .inr (.inr (.inl ⟨S, hS, hpc, ⟨stackOk_pair hf (Nat.zero_le S) hst s0, mapped_wr hf (fun q hq ↦ hw' q (.inl hq)) md, h1, h2⟩,
-      stackOk_pair hf (Nat.le_refl S) hst hs, hdf, hst, hw', ?_⟩))
+      stackOk_pair hf (Nat.le_refl S) hst hs, .loose hdf.call, hst, hw', ?_⟩))
     rintro st' ⟨hpc', hrsp, hu, hdf'⟩
     rw [retOf_pair hf hst] at hpc'
     obtain ⟨e, he, hq⟩ := fill_back (bs := List.replicate (reg st.data .rdx).toNat (UInt8.ofNat (reg st.data .rsi).toNat)) hf
@@ -259,14 +260,14 @@ theorem MemCallIn.pair (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ st.data.dmem
     · exact (splice_out h).symm ▸ hq
 
 /-- **One step of a segment from the other memory.** -/
-theorem RunStepIn.pair (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ st.data.dmem d₂) (h : RunStepIn exe rt Rd₀ Wr₀ st post) :
-    RunStepIn exe rt Rd Wr ⟨{ st.data with dmem := d₂ }, st.pc⟩ (Back Rd₀ Wr₀ Rd Wr d₀ d₂₀ post) :=
+theorem RunStepIn.pair (hf : MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ st.data.dmem d₂) (h : RunStepIn exe rt.loose Rd₀ Wr₀ st post) :
+    RunStepIn exe rt.loose Rd Wr ⟨{ st.data with dmem := d₂ }, st.pc⟩ (Back Rd₀ Wr₀ Rd Wr d₀ d₂₀ post) :=
   h.imp (fun h ↦ step1Acc_iff.mp (step1Acc_ghost hf (step1Acc_iff.mpr h))) (MemCallIn.pair hf)
 
 /-- **A segment from the other memory.** -/
-theorem eventually_pair (h : Eventually (RunStepIn exe rt Rd₀ Wr₀) post st) :
+theorem eventually_pair (h : Eventually (RunStepIn exe rt.loose Rd₀ Wr₀) post st) :
     ∀ d₂, MemPair Rd₀ Wr₀ Rd Wr d₀ d₂₀ st.data.dmem d₂ →
-      Eventually (RunStepIn exe rt Rd Wr) (Back Rd₀ Wr₀ Rd Wr d₀ d₂₀ post) ⟨{ st.data with dmem := d₂ }, st.pc⟩ := by
+      Eventually (RunStepIn exe rt.loose Rd Wr) (Back Rd₀ Wr₀ Rd Wr d₀ d₂₀ post) ⟨{ st.data with dmem := d₂ }, st.pc⟩ := by
   induction h with
   | done s hq => exact fun d₂ hf ↦ .done _ ⟨s.data.dmem, hf, hq⟩
   | step s mid hs _ ih =>
@@ -279,10 +280,10 @@ that the run on `g` ends with, and the real memory
 - off `Wr` is as it was, as `g'` is;
 - at each byte is `g'`'s, or as it was where `g'` is as `g` was: the run writes the same bytes on both. -/
 theorem segment_on {Q : MachineState → Prop} {g : DataMem}
-    (h : Eventually (RunStepIn exe rt Rd Wr) Q ⟨{ st.data with dmem := g }, st.pc⟩)
+    (h : Eventually (RunStepIn exe rt.loose Rd Wr) Q ⟨{ st.data with dmem := g }, st.pc⟩)
     (hr : ∀ q, Rd q → st.data.dmem.get? q = g.get? q)
     (hw : ∀ q, Wr q → (g.get? q).isSome → (st.data.dmem.get? q).isSome) :
-    Eventually (RunStepIn exe rt Rd Wr) (fun st' ↦ ∃ g', Q ⟨{ st'.data with dmem := g' }, st'.pc⟩ ∧
+    Eventually (RunStepIn exe rt.loose Rd Wr) (fun st' ↦ ∃ g', Q ⟨{ st'.data with dmem := g' }, st'.pc⟩ ∧
       (∀ q, Rd q → st'.data.dmem.get? q = g'.get? q) ∧
       (∀ q, ¬ Wr q → g'.get? q = g.get? q ∧ st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       ∀ q, st'.data.dmem.get? q = g'.get? q ∨
@@ -325,7 +326,7 @@ theorem segment_of_seq {I Q : MachineState → Prop} {g : DataMem}
     (h : Eventually (step1 exe) Q ⟨{ st.data with dmem := g }, st.pc⟩) (hI : I ⟨{ st.data with dmem := g }, st.pc⟩)
     (hacc : ∀ s, I s → ¬ Q s → step1In exe Rd Wr s I) (hr : ∀ q, Rd q → st.data.dmem.get? q = g.get? q)
     (hw : ∀ q, Wr q → (g.get? q).isSome → (st.data.dmem.get? q).isSome) :
-    Eventually (RunStepIn exe rt Rd Wr) (fun st' ↦ ∃ g', (Q ⟨{ st'.data with dmem := g' }, st'.pc⟩ ∧
+    Eventually (RunStepIn exe rt.loose Rd Wr) (fun st' ↦ ∃ g', (Q ⟨{ st'.data with dmem := g' }, st'.pc⟩ ∧
       I ⟨{ st'.data with dmem := g' }, st'.pc⟩) ∧ (∀ q, Rd q → st'.data.dmem.get? q = g'.get? q) ∧
       (∀ q, ¬ Wr q → g'.get? q = g.get? q ∧ st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       ∀ q, st'.data.dmem.get? q = g'.get? q ∨

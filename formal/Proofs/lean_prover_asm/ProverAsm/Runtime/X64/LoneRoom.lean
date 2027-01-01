@@ -5,6 +5,7 @@ public import ProverAsm.Runtime.X64.SegCalls
 public import ProverAsm.Runtime.RunKept
 public import ProverAsm.Runtime.SlotJob
 public import ProverAsm.Contract.Commit.RoomRealloc
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -137,7 +138,7 @@ of the ghost state, to the end of the segment (`RoomEnd`). No stop is among the 
       (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q) →
     (∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) →
     (∀ b ∈ γ.rt.live, b ∉ D.σ.live → ∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.mem q) →
-    Eventually (RunStepIn Host.exe D.rt (jRd D True R W c m0 γ) (jWr D True W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True R W c m0 γ) (jWr D True W c m0 γ))
       (RoomEnd (D.rt.at γ.rt) (D.tbs c.worker) C (jRd D True R W c m0 γ) (jWr D True W c m0 γ)
         (SegPost D True A W Q n Ok c m0 i γ st)) st
 
@@ -148,17 +149,6 @@ theorem segPost_imp {U : Prop} {i : Nat}
     (h : SegPost D U A W Q n B c m0 i γ st fr st') : SegPost D U A W Q n B' c m0 i γ st fr st' :=
   let ⟨γ', bs, h1, h2⟩ := h
   ⟨γ', bs, hB _ h1, h2⟩
-
-/-- The claim's footprint is none of the runtime's memory. -/
-theorem Lone.unown (h : Lone D W c m0 K γ d) (J : LocalJob D True A R W Q n B) (E : LocalJob.EntryOk D)
-    (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) {q : BitVec 64}
-    (hq : jWr D True W c m0 γ q) : ¬ γ.rt.own q := fun ho => by
-  have hs := h.since.own q ho
-  rcases LocalJob.jWr_cases hq with hq | hq | ⟨-, hq⟩ | ⟨b, hb, hq⟩
-  · exact (J.bytes c q hc (.inr hq)).2.2.1 (src_iff.1 hs)
-  · exact E.loc_src (LocalJob.scratch_local hsp hc hq) hs
-  · exact E.cell_src hc.2.2 hq hs
-  · exact (SlotJob.live_plain h.ghost (h.ghost.2.1 _ hc.2.2 b hb) hq).2.1 ho
 
 /-- The run from boundary `i`, by the segments left. -/
 theorem LocalJob.lone_room_from (J : LocalJob D True A R W Q n B) (L : RoomLib D.rt Rm (D.tbs c.worker))
@@ -172,9 +162,9 @@ theorem LocalJob.lone_room_from (J : LocalJob D True A R W Q n B) (L : RoomLib D
   induction j with
   | zero =>
     intro i γ st r hi hB h hI hr
-    refine (L.lone.quiet (run_kept (hwalk i γ st (by omega) hB h.ghost (fun q h1 h2 => ?_)
+    refine (L.lone.quiet (run_kept (run_data (hwalk i γ st (by omega) hB h.ghost (fun q h1 h2 => ?_)
       (fun q hq => h.tok hc.2.2 hq)
-      fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)))).bindR fun s ⟨hs, hso, _⟩ => ?_
+      fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) (.of_inv h.ghost.1.1 fun _ => h.unread J E hc hsp)))).bindR fun s ⟨hs, hso, _⟩ => ?_
     · exact ⟨h.since.kept q (fun hx => h2 (src_iff.1 hx)) h1, fun ho => h2 (src_iff.1 (h.since.own q ho)),
         fun hg => h2 (h.gone q hg)⟩
     have hI' : (Rm r).Inv γ.rt s.data.dmem := (Rm r).inv_frame _ _ _ hI fun q ho =>
@@ -187,9 +177,9 @@ theorem LocalJob.lone_room_from (J : LocalJob D True A R W Q n B) (L : RoomLib D
     exact ⟨γ', bs, h1, h2, h3, L.room a _ _ _ hr' h2.ghost.1.1⟩
   | succ j ih =>
     intro i γ st r hi hB h hI hr
-    refine (L.lone.quiet (run_kept (hwalk i γ st (by omega) hB h.ghost (fun q h1 h2 => ?_)
+    refine (L.lone.quiet (run_kept (run_data (hwalk i γ st (by omega) hB h.ghost (fun q h1 h2 => ?_)
       (fun q hq => h.tok hc.2.2 hq)
-      fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)))).bindR fun s ⟨hs, hso, _⟩ => ?_
+      fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) (.of_inv h.ghost.1.1 fun _ => h.unread J E hc hsp)))).bindR fun s ⟨hs, hso, _⟩ => ?_
     · exact ⟨h.since.kept q (fun hx => h2 (src_iff.1 hx)) h1, fun ho => h2 (src_iff.1 (h.since.own q ho)),
         fun hg => h2 (h.gone q hg)⟩
     have hI' : (Rm r).Inv γ.rt s.data.dmem := (Rm r).inv_frame _ _ _ hI fun q ho =>

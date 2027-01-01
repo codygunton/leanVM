@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Kit
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -204,7 +205,7 @@ theorem _root_.ProverAsm.Runtime.CallBack.framed [Kraken.Labels] {S S' : Nat} {R
 
 /-- **At a call of the allocator**, from the frame's base. -/
 theorem Fun.At.heap (hA : x.At k cur A P g st) (h : x.Ok old) (hF : 0 < x.F) {rt : Runtime} (hbud : rt.budget ≤ x.S) {st1 : MachineState}
-    (hk1 : Kept st.data.dmem st1.data.dmem) (hsp : rspOf st1.data = x.base) (hdf : st1.data.df = false) :
+    (hk1 : Kept st.data.dmem st1.data.dmem) (hsp : rspOf st1.data = x.base) (hdf : CallRule st1.data) :
     HeapCall rt (x.S + x.F) x.S x.m0 st1 := by
   obtain ⟨hso, hsr⟩ := h.stack hsp hF fun q hq hmq ↦ hk1 _ (hA.mapped hq hmq)
   exact ⟨hbud, hso, hsr, hdf⟩

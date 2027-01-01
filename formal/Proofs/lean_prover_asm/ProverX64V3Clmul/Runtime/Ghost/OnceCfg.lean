@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.Ghost.OnceStep
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.QuietKit
 import Elf.X64.Sym.AccFrame
 import ProverAsm.Heavy
@@ -220,13 +221,13 @@ theorem once_ok (hO : O.Ok S R W m) (hh : ∀ q, GBase S R W O.B m q → ¬ InHo
   free S' hS σ n m₁ h := OnceStep.one fun md hm ↦ .inr (.free (σ := σ) (n := n) hS h.2 rfl
     (by rw [OnceCell.ghostRt_mode]; exact ⟨h.1.1, h.1.2.1, h.1.2.2.2.1⟩) (notH hm h.1.1 h.1.2.1 h.1.2.2.2.2)
     (by rw [OnceCell.ghostRt_mode]; exact fun _ h ↦ h))
-  memcpy S' hS m₁ h := OnceStep.one fun md hm ↦ .inl (.inr (.inl ⟨S', hS, rfl, h.1.1.1, h.1.1.2.1, h.1.1.2.2,
+  memcpy S' hS m₁ h := OnceStep.one fun md hm ↦ .inl (.inr (.inl ⟨S', hS, rfl, h.1.1.1, h.1.1.2.1, .loose h.1.1.2.2.call,
     fun q hq ↦ hm.rd (hq.elim (h.1.2.1 q) fun hq ↦ stk_rd (h.2 q hq)), fun q hq ↦ hm.wr (hq.elim (h.1.2.2 q) fun hq ↦
       stk_wr hh (h.2 q (Nat.lt_of_lt_of_le hq (Nat.le_add_right _ _)))), fun _ h ↦ h⟩))
-  memmove S' hS m₁ h := OnceStep.one fun md hm ↦ .inl (.inr (.inr (.inl ⟨S', hS, rfl, h.1.1.1, h.1.1.2,
+  memmove S' hS m₁ h := OnceStep.one fun md hm ↦ .inl (.inr (.inr (.inl ⟨S', hS, rfl, h.1.1.1, .loose h.1.1.2.call,
     fun q hq ↦ hm.rd (hq.elim (h.1.2.1 q) fun hq ↦ stk_rd (h.2 q hq)), fun q hq ↦ hm.wr (hq.elim (h.1.2.2 q) fun hq ↦
       stk_wr hh (h.2 q (Nat.lt_of_lt_of_le hq (Nat.le_add_right _ _)))), fun _ h ↦ h⟩)))
-  memset S' hS m₁ h := OnceStep.one fun md hm ↦ .inl (.inr (.inr (.inr (.inl ⟨S', hS, rfl, h.1.1.1, h.1.1.2.1, h.1.1.2.2,
+  memset S' hS m₁ h := OnceStep.one fun md hm ↦ .inl (.inr (.inr (.inr (.inl ⟨S', hS, rfl, h.1.1.1, h.1.1.2.1, .loose h.1.1.2.2.call,
     fun q hq ↦ hm.rd (stk_rd (h.2 q hq)), fun q hq ↦ hm.wr (hq.elim (h.1.2 q) fun hq ↦
       stk_wr hh (h.2 q (Nat.lt_of_lt_of_le hq (Nat.le_add_right _ _)))), fun _ h ↦ h⟩))))
 where

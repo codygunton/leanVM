@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.RunAlloc
 public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -221,7 +222,7 @@ theorem run_seg4 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
       ClaimMove c.worker γ γ st.data.dmem s'.data.dmem (fun q ↦ scratchRet m Ss q ∨ InRange (lockAt m0) 20 q) →
       (on ≠ none → (reg st.data .rax, cx.G0) ∈ merkleHeap (frameAt m0 1344) s'.data.dmem) →
       G (fun _ ↦ False) on' s') :
-    Eventually (RunStepIn Host.exe rt Rd Wr)
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr)
       (fun st₁ ↦ AtStop st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh st₁ G) st := by
   rcases h4 with hP | ⟨o, hon, hJ, hop, hoc, hbk, hbx, hdf, hup, hgb⟩
   · exact .done _ (.inr (.inl (hG on st s (.inl ⟨rfl, hP.shut⟩) hP

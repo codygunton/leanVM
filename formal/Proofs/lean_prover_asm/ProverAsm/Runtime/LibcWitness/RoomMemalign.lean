@@ -23,7 +23,7 @@ theorem memalignTo_room [Host] {k B S : Nat} {N : Names} (hp : NativeRustcX64.Pl
     PosixMemalignTo (wrtR B (alignedRoom n + a)) (wrtR B a) False S (2 ^ j) n := fun σ m ⟨h1, h2, h3, h4⟩ => by
   obtain ⟨h, hi, hr⟩ := h1.1.2.1
   have ha : (reg m .rsi).toNat ≤ 4096 := h2 ▸ (Nat.pow_le_pow_right (by decide) hj : 2 ^ j ≤ 2 ^ 12)
-  refine (memalign_room (B := B) (S := S) hp hdf σ m ⟨⟨RtPre.weak (wrtR_wrt _ _) h1.1, h1.2⟩, h4⟩).mono
+  refine (memalign_room (B := B) (S := S) hp hdf σ m ⟨⟨RtPre.weak (wrtR_wrt _ _) h1.1, h1.2⟩, h4.df⟩).mono
     fun _ ⟨p1, p2, ⟨σ', ⟨hc, hh⟩, hR⟩, p3⟩ => ?_
   obtain ⟨h0, h', hi', hle⟩ := hR h hi ha (by rw [h3]; unfold alignedRoom at hr; omega)
   obtain ⟨-, q, hq, hP, hg, hw, hH, hal, hl⟩ := hc.resolve_right fun hx => hx.1 h0

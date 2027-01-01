@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transpose.CopyRest
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
@@ -262,20 +263,24 @@ theorem copy_outR (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hcpy : Memcpy
       ⟨g', h', e.trans (e3.trans (e2.trans e1))⟩
 
 /-- **The copy out**: from `c306` to the tile's end (`c30`) with the whole tile in the output. -/
-theorem copy_out {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec rt x.S) {g : Nat → BitVec 64}
+theorem copy_out (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hcpy : MemcpySpec x.rt x.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel)) st :=
-  (copy_outR (C := X64.Conf.all) hp hx hcpy.toCallR hA ⟨fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩).monoR
-    fun _ ⟨g', h, _⟩ ↦ ⟨g', h⟩
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel)) st := by
+  obtain ⟨⟨hHG, -, hlo, hhi, -⟩, l, len, hIn, -⟩ := id hA.p
+  have e : (g 30).toNat = x.t := hHG.2.2.2.2.2.2
+  refine (hIn.run (copy_outR hp hx hcpy.toCallR hA
+    ⟨fun _ _ ↦ trivial, fun q h b hb ↦ ?_, h16⟩)).monoR fun _ ⟨g', h, _⟩ ↦ ⟨g', h⟩
+  refine h.elim (fun h ↦ hx.stackNotOwn h) (fun h ↦ ?_) (hb _ _ hx.rtPre.2.1).1
+  exact (hx.regions _ List.mem_cons_self q (OutTile.out hx (e ▸ hlo) (e ▸ hhi) h)).2.1
 
 /-- **The copy out, confined**: a claim's steps, each `memcpy` one of them, read only `CopyRd` and write only `CopyWr`,
 the tile in the output and the call's stack. -/
-theorem copy_outIn (hp : Placed code k) (hx : Ok x) (hb : x.rt.budget ≤ x.S) {g : Nat → BitVec 64}
+theorem copy_outIn (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hb : x.rt.budget ≤ x.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g st (rtRel x.Rel)) :
-    Eventually (RunStepIn Host.exe x.rt (CopyRd x (g 54)) (CopyWr x))
+    Eventually (RunStepIn Host.exe x.rt.loose (CopyRd x (g 54)) (CopyWr x))
       (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel) ∧ g' 54 = g 54) st :=
   copy_outR (C := X64.Conf.claim x.rt (CopyRd x (g 54)) (CopyWr x)) hp hx (ProverAsm.Runtime.X64.memcpyR_claim hb) hA
-    ⟨fun _ h ↦ h, fun _ h ↦ h⟩
+    ⟨fun _ h ↦ h, fun _ h ↦ h, h16⟩
 
 end
 

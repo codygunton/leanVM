@@ -4,9 +4,11 @@ public import ProverX64V3Clmul.Execute.SegRun.Args.Seeds.Reserve
 public import ProverX64V3Clmul.Execute.SegRun.Frame
 public import ProverX64V3Clmul.Hash.Cap
 public import ProverX64V3Clmul.Runtime.AllocAbortOf
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
 -- The walks' states, whose registers and writes the proofs read.
 import all ProverX64V3Clmul.Execute.SegRun.Args.Seeds.Walks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The seeds' `reserve_rehash` in a run `ρ`, x86v3clmul
@@ -243,7 +245,7 @@ theorem seedsReserve_run {k k' S : Nat} (hρ : ρ.Ok) (hp : NativeRustcX64.Place
       omega
     · exact nomatch h
   have hpre : FalliblePre ρ.rt S σ st1.data := by
-    refine ⟨hc0.frm.fm.df, hf.rtPre_call hrt1 hb1 hk1, ?_, hc0.rdi ▸ hnwO, fun q hq ↦ ?_, fun l hl i hi hq ↦ ?_, by omega⟩
+    refine ⟨(by call_rule hc0.frm.fm.df), hf.rtPre_call hrt1 hb1 hk1, ?_, hc0.rdi ▸ hnwO, fun q hq ↦ ?_, fun l hl i hi hq ↦ ?_, by omega⟩
     · rw [hc0.rdi]
       intro i hi
       rw [addr_add]

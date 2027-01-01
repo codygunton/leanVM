@@ -188,7 +188,7 @@ section
 variable [Host] {c : Ctx} {σ : RtState} {lv eb : List Region} {tb : Option GPowHdr} {m : MachineData}
 
 /-- **The drop of the error at `R + 528`.** -/
-theorem AtFree.drop (D : EvDrops c) (h : AtFree c σ lv eb tb m) (hdi : reg m .rdi = c.R + BitVec.ofNat 64 528)
+theorem AtFree.drop (hL : Layout c) (D : EvDrops c) (h : AtFree c σ lv eb tb m) (hdi : reg m .rdi = c.R + BitVec.ofNat 64 528)
     {f : Nat → Option UInt8} {pc : Nat} (he : NewErrAt m.dmem (c.R + BitVec.ofNat 64 528) f pc eb)
     (hf : ∀ i < 4, f i = some 0) :
     FreeRun c σ eb ProverX64V3Clmul.Execute.ExecuteExecErrorResult2.entryLabel m := by
@@ -203,7 +203,7 @@ theorem AtFree.drop (D : EvDrops c) (h : AtFree c σ lv eb tb m) (hdi : reg m .r
   refine (D.drop σ eb m ⟨trivial, ?_⟩).mono fun st' ⟨h1, h2, ⟨σ', hp, hl, hd⟩, hh⟩ ↦
     ⟨h1, h2, hd, σ', hp, fun b ↦ ?_, hh⟩
   · rw [hdi]
-    refine ⟨h.sofar.rtPre_callee h.rsp, h.df, fun q hq ↦ ?_, fun q hq ↦ ?_, (execFree_err he hf).symm, hnd,
+    refine ⟨h.sofar.rtPre_callee h.rsp, h.sofar.callRule hL h.rsp h.df, fun q hq ↦ ?_, fun q hq ↦ ?_, (execFree_err he hf).symm, hnd,
       fun b hb ↦ ⟨hbσ b hb, (h.sofar.apart.2.2 b (hbσ b hb)).2.2.2.2.1⟩, fun b hb i hi ↦ ?_,
       fun r hr ↦ absurd hr List.not_mem_nil⟩
     · obtain rfl := List.mem_singleton.mp hq
@@ -226,11 +226,11 @@ theorem AtFree.drop (D : EvDrops c) (h : AtFree c σ lv eb tb m) (hdi : reg m .r
       · exact absurd hx List.not_mem_nil
 
 /-- **`free` of the error's block.** -/
-theorem AtFree.free (D : EvDrops c) {b : Region} (h : AtFree c σ lv [b] tb m) (hdi : reg m .rdi = b.1) :
+theorem AtFree.free (hL : Layout c) (D : EvDrops c) {b : Region} (h : AtFree c σ lv [b] tb m) (hdi : reg m .rdi = b.1) :
     FreeRun c σ [b] "free" m := by
   have hbσ : b ∈ σ.live := h.sofar.live_of_lv (h.sub b (List.mem_singleton_self _))
   obtain ⟨b1, b2, b3, -⟩ := h.sofar.apart.2.2 b hbσ
-  refine (D.free σ b.2 m ⟨⟨h.sofar.rtPre_callee h.rsp, .inr ?_⟩, h.df⟩).mono fun st' ⟨h1, h2, ⟨σ', hc, hh⟩, hd⟩ ↦ ?_
+  refine (D.free σ b.2 m ⟨⟨h.sofar.rtPre_callee h.rsp, .inr ?_⟩, h.sofar.callRule hL h.rsp h.df⟩).mono fun st' ⟨h1, h2, ⟨σ', hc, hh⟩, hd⟩ ↦ ?_
   · rw [hdi]
     exact ⟨hbσ, b1, b2, fun i hi hs ↦ (h.sofar.live_safe hbσ (inRange_off0 hi)).2
       (scratchRet_of_scratch (c.call_scratch (c.callStk_of_scratchRet h.rsp hs)))⟩
@@ -296,7 +296,7 @@ theorem putSpreadErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : La
     ((hm1.regs .rdi _ rdi).trans (eval_ptr h0 536)).trans (frame_add F.c 528)
   refine h.freeCall hL hK hm1 hws rsp hpc1 (B := evJ 3166) rfl rfl rfl (bd := evAligned) rfl (evAligned_ok hL h.base)
     (fun hA ↦ ⟨(sc_at hA rfl).1, sc_saved hA rfl hL⟩) wB3152_1_3166.1 wB3152_1_3166.2
-    (fun hat ↦ hat.drop D hdi he1 hf) fun st2 h2 hsv _ ↦ ?_
+    (fun hat ↦ hat.drop hL D hdi he1 hf) fun st2 h2 hsv _ ↦ ?_
   have hbx : reg st2.data .rbx = BitVec.ofNat 64 cap := ((hsv .rbx rfl).trans (hm1.regs .rbx _ rbx)).trans eC
   obtain ⟨-, -, -, -, -, -, hw3⟩ := wJ3166_f0
   refine At2.walk hp h2.at2 wJ3166 ⟨trivial, trivial, trivial⟩ ⟨fun st3 ⟨_, hc3, _⟩ ↦ ?_, fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_,
@@ -360,7 +360,7 @@ theorem putConflictErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : 
     ((hm2.regs .rdi _ qdi).trans (eval_ptr h1r 536)).trans (frame_add F.c 528)
   refine h1.freeCall hL hK hm2 hw2 qsp hpc2 (B := evJ 4794) rfl rfl rfl (bd := evAligned) rfl (evAligned_ok hL h1.base)
     (fun hA ↦ ⟨(sc_at hA rfl).1, sc_saved hA rfl hL⟩) wB4781_0_4794.1 wB4781_0_4794.2
-    (fun hat ↦ hat.drop D hdi he2 hf) fun st3 h3 _ _ ↦ ?_
+    (fun hat ↦ hat.drop hL D hdi he2 hf) fun st3 h3 _ _ ↦ ?_
   obtain ⟨-, -, -, -, -, -, hw3⟩ := wJ4794_f0
   exact At2.walk hp h3.at2 wJ4794 ⟨trivial, trivial⟩ ⟨fun st4 ⟨hm4, _, hpc4⟩ ↦
     kF _ _ (h3.toFail hL hno (rest := []) rfl hm4 hw3 hpc4 wJ4794_0_4339.1 wJ4794_0_4339.2), trivial⟩
@@ -440,7 +440,7 @@ theorem linkErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout 
       (hm2.regs .rdi _ qdi).trans (frame_load (Env.base_eq h0) (o := 496) hptr)
     refine h1.freeCall hL hK hm2 hw2 qsp hpc2 (B := evB 4370 4339) rfl rfl rfl (bd := evAligned) rfl
       (evAligned_ok hL h1.base) (fun hA ↦ ⟨(sc_at hA rfl).1, sc_saved hA rfl hL⟩) wB4364_1_4370.1 wB4364_1_4370.2
-      (fun hat ↦ hat.free D hdi) fun st3 h3 _ hfr ↦ fin h3 (WordAt.of_agree htag fun x hx ↦ ?_)
+      (fun hat ↦ hat.free hL D hdi) fun st3 h3 _ hfr ↦ fin h3 (WordAt.of_agree htag fun x hx ↦ ?_)
     obtain ⟨_, _, _, hE⟩ := h1.ev
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact (hfr (284 + x) (by omega)).trans

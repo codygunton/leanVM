@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftMain.Sort
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `driftsort_main`'s contract
@@ -101,7 +103,7 @@ theorem rd_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 4160 �
       · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'
     refine Eventually.mono (At2.call hA hm hpc (hfree σ (8 * rN xs.length))
       ⟨⟨callee_rtPre hpre hSr hrsp hk0 hrt1, .inr ⟨by rw [hrdi, hl]; simp, by rw [hrdi]; exact hnb1.1,
-        by rw [hrdi]; exact hnb1.2.1, by rw [hrdi]; exact hoff⟩⟩, (Coarsen.df_leaf hm).trans hdf⟩ rfl
+        by rw [hrdi]; exact hnb1.2.1, by rw [hrdi]; exact hoff⟩⟩, (by call_rule (Coarsen.df_leaf hm).trans hdf)⟩ rfl
       (σ := []) (res := []) (resM := []) (p := 3) (lim := [(0, 0, 4160)]) (clim := []) (cp := [])
       (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRange (reg st1.data .rdi) (8 * rN xs.length) a ∨
         (st1.data.dmem.get? a).isNone)

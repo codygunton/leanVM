@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Hints.Insert.GrowCall
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Index::insert`'s growth: the last slots and `calloc` (x86-64)
@@ -240,7 +242,7 @@ theorem cal_edge (hC : C.OkW) (hac : InsIn C S m0) (hSb : C.rt.budget ≤ S) {g 
       (l14C.envAt k g st.data).base 1 + BitVec.ofNat 64 0 from (BitVec.add_zero _).symm] at h
     rw [load_of_wordAt h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   refine Eventually.monoR (At2.callR hA hm hpc (hC.calloc S hSb σc)
-    ⟨⟨hpre1, by rw [hrdi, hrsi]; omega, hm.df.trans z.gc.df⟩,
+    ⟨⟨hpre1, by rw [hrdi, hrsi]; omega, (by call_rule hm.df.trans z.gc.df)⟩,
       hac.stk.below hr1 (Nat.le_refl _) z.gc.pre.1.1.1 z.gc.pre.1.1.2.1⟩ rfl (σ := σC)
     (res := [(.rax, 33)]) (resM := []) (p := 5) (lim := limCal) (clim := []) (cp := [])
     (H' := HG S σ m0 hc t) (P' := PC C.rt S σ hc t m0)

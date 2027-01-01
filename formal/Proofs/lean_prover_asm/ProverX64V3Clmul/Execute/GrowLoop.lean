@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Runtime.GrowOneAbort
 public import ProverX64V3Clmul.Execute.GrowOneAlloc
 public import ProverX64V3Clmul.Execute.GrowStep
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Mem::grow`'s loop and contract (x86-64)
@@ -208,7 +210,7 @@ theorem head_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0) (hcallo
     unfold pageBytes
     norm_num
   refine call_leaf (env := headEnv k m0 st.data) hpc (hcalloc σ)
-    ⟨h.rtPre c1.fr hr1, by rw [hn]; decide, hdf1⟩
+    ⟨h.rtPre c1.fr hr1, by rw [hn]; decide, (by call_rule hdf1)⟩
     fun st2 hpc2 hrsp2 ⟨⟨σ', hal, hz⟩, hdf2⟩ ↦ .done _ ?_
   have hreg : ∀ r, calleeSaved r = true → reg st2.data r = reg st.data r := fun r hr ↦
     (hal.1.1.1 r hr).trans (hsv1.1 r hr)
@@ -260,7 +262,7 @@ theorem Carry.growOnePre (h : GrowPre rt S σ0 h0 len0 m0) {d : MachineData}
   unfold growFrame memBytes at *
   unfold GrowOnePreFor
   rw [hrdi]
-  refine ⟨hdf, h.rtPre c.fr hr, c.hdr, c.cap, c.live, disjoint_cons2
+  refine ⟨(by call_rule hdf), h.rtPre c.fr hr, c.hdr, c.cap, c.live, disjoint_cons2
     (show NoWrap (reg m0 .rdi) 16 by unfold NoWrap; omega)
     (by unfold stackRegion NoWrap; dsimp only; rw [hsr]; omega) (fun b hb ↦ (c.live b hb).2.2)
     (show Apart (reg m0 .rdi) 16 (rspOf d - BitVec.ofNat 64 S) (S + 8) by unfold Apart; rw [hsr]; omega)

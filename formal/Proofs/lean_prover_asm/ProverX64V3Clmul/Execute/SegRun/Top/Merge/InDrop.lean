@@ -199,6 +199,7 @@ the call's too, neither the outputs' block nor an output's, none holding the kit
 structure DropSite [Host] (c : Ctx) (L : Nat) (ob : BitVec 64) (obl : Nat → List Region)
     (xb lv : List Region) (σ : RtState) (tb : Option GPowHdr) (d : DataMem) : Prop where
   sofar : Sofar c σ lv tb d
+  align : (rspOf c.m0).toNat % 16 = 8
   env : RunEnv c σ tb d
   block : (ob, outBytes * L) ∈ lv
   low : ob.toNat + outBytes * L < 2 ^ 64
@@ -213,12 +214,13 @@ structure DropSite [Host] (c : Ctx) (L : Nat) (ob : BitVec 64) (obl : Nat → Li
 /-- **The drops' site from the outputs held** (`OutsHeld`), the blocks `xb` freed first. -/
 theorem DropSite.of_held [Host] {c : Ctx} {yp : WalkState GPow} {L : Nat} {ob : BitVec 64}
     {obl : Nat → List Region} {own xb lv : List Region} {σ : RtState} {tb : Option GPowHdr}
-    {d : DataMem} (hs : Sofar c σ lv tb d) (he : RunEnv c σ tb d) (hown : ∀ b ∈ own, b ∈ lv)
+    {d : DataMem} (hs : Sofar c σ lv tb d) (hal : (rspOf c.m0).toNat % 16 = 8) (he : RunEnv c σ tb d) (hown : ∀ b ∈ own, b ∈ lv)
     (hob : (ob, outBytes * L) ∈ own) (hO : OutsHeld c yp own ob obl L d) (hx : ∀ b ∈ xb, b ∈ lv)
     (hxo : ∀ b ∈ xb, b ∉ own)
     (hxk : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → ¬ InRegions xb q) :
     DropSite c L ob obl xb lv σ tb d where
   sofar := hs
+  align := hal
   env := he
   block := hown _ hob
   low := (hs.apart.2.2 _ (hs.live_of_lv (hown _ hob))).2.2.2.2.2
@@ -556,7 +558,7 @@ theorem Dropped.dropW (hX : DropSite c L ob obl xb lv σ tb d) (hW : Below W)
         cases hm
       · exact hX.block_off hbs (hob p hp) h
   have hc := hdrop σ' g (obl i) st1.data (by
-    refine ⟨hpre, hdf, ?_, ?_, hliv, hX.one hi, hpl⟩ <;> rw [hrdi]
+    refine ⟨hpre, .of_push (by have := hX.align; have := hs.toNats; omega) hrsp1 hdf, ?_, ?_, hliv, hX.one hi, hpl⟩ <;> rw [hrdi]
     · exact ⟨x, outAt_keep hi hH hO hag⟩
     · exact heap_keep hi hH hag)
   have est : (⟨st1.data, Kraken.label! ExecuteRunVec2.entryLabel⟩ : MachineState) = st1 :=
@@ -1265,11 +1267,11 @@ variable {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
   {pg : Nat → BitVec 64} {w : WalkState GPow}
 
 /-- **The drops' site at `Ran`**, no block freed before them. -/
-theorem ran_site (hR : Ran c s t yp p n es' bl own σ tb st)
+theorem ran_site (hL : Layout c) (hR : Ran c s t yp p n es' bl own σ tb st)
     (hS : RanSegs c yp p n ob pg obl own st.data.dmem)
     (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem) :
     DropSite c (segmentCount n c.threads) ob obl [] (bl ++ own) σ tb st.data.dmem :=
-  ⟨hR.base.sofar, hK.keep.env.1, List.mem_append_right _ hS.1, hS.2.2.1,
+  ⟨hR.base.sofar, hL.align, hK.keep.env.1, List.mem_append_right _ hS.1, hS.2.2.1,
     fun i hi _ hb ↦ List.mem_append_right _ (hS.2.1 i hi hb), hK.fresh, hK.apart, hK.kitOff,
     fun _ h ↦ (List.not_mem_nil h).elim, fun _ h ↦ (List.not_mem_nil h).elim,
     fun _ _ ⟨_, h, _⟩ ↦ List.not_mem_nil h⟩
@@ -1407,7 +1409,7 @@ contract. -/
 theorem headInDrop (hp : Placed code c.k) (hL : Layout c)
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame)) : HeadInDrop c := by
   intro s t yp p n es' bl own σ tb st ob pg obl w hR hsi hbx hS hK hobj hex
-  have hX := ran_site hR hS hK
+  have hX := ran_site hL hR hS hK
   have houts := ran_outs hS
   -- the first `None`
   obtain ⟨j, hj, hn⟩ := hex

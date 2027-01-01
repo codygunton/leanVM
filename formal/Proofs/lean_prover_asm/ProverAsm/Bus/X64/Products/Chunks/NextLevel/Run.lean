@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Products.Chunks.NextLevel.Walks
 public import ProverAsm.Bus.X64.Products.Chunks.FoldScalar.Step
 public import ProverAsm.Model.Gkr.Products.Levels
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `next_level`'s trampoline: a claim's context, its frame, its prologue and epilogue (x86-64)
@@ -45,6 +46,7 @@ structure Hyp [Kraken.Labels] (rt : Runtime) (σ : RtState) (T : Nat) (tbs : Nat
     (a h cp : BitVec 64) (cur : List E) (inputs : BitVec 64 → Prop) (cl : Claim) (m : MachineData) :
     Prop where
   st : StackOk m S
+  al : (rspOf m).toNat % 16 = 8
   hSpi : Spi + 12376 ≤ S
   hSm : Sm + 12376 ≤ S
   rdi : reg m .rdi = y.data

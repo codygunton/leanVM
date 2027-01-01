@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ClimbU
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.AddScaled.InsCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FormAddScaled
@@ -403,9 +404,10 @@ theorem uf0_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
         ¬scratchRet m0 S (p.addr + BitVec.ofNat 64 x) := fun x hx =>
       ⟨hk1 _ (worldM_byte hpre hS hk0 hWM (.inr ⟨_, hpb, Clone.inRange_add (by omega)⟩)).1,
         hsr _ (.inl (Clone.inRange_add (by omega)))⟩
-    have hPc : MemmovePre Sr st1.data ∧ st1.data.df = false :=
+    have hPc : MemmovePre Sr st1.data ∧ DataRule rt (CopyMem Sr st1.data) st1.data :=
       ⟨memmove_pre hpre hS hSr hk01 hrsp hnw544 hwb1 (by omega) (by omega) (by omega) (by omega) hrdi hrsi hrdx,
-        (df_leaf hm).trans hdf0⟩
+        world_rule hpre hS hSr hWM hk0 hpb (by decide) hrsp ((df_leaf hm).trans hdf0) (by omega) hrdi hrdx hs1
+        (fun _ h => .inl h)⟩
     refine Eventually.mono (At2.call hA hm hpc hmm hPc rfl (B := uf1) (σ := σUf1) (res := []) (resM := []) (p := 6)
       (lim := limUf0) (clim := []) (cp := [])
       (Rc := fun q => scratch st1.data Sr q ∨ InRange (off p.addr (32 + 24 * i)) (24 * (p.keys.length - i)) q)
@@ -542,9 +544,10 @@ theorem uf1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
       ¬scratchRet m0 S (p.addr + BitVec.ofNat 64 x) := fun x hx =>
     ⟨(hk.trans hk1) _ (worldM_byte hpre hS hk0 hWM (.inr ⟨_, hpb, Clone.inRange_add (by omega)⟩)).1,
       hsr _ (.inl (Clone.inRange_add (by omega)))⟩
-  have hPc : MemmovePre Sr st1.data ∧ st1.data.df = false :=
+  have hPc : MemmovePre Sr st1.data ∧ DataRule rt (CopyMem Sr st1.data) st1.data :=
     ⟨memmove_pre hpre hS hSr hk01 hrsp hnw544 hwb1 (by omega) (by omega) (by omega) (by omega) hrdi hrsi hrdx,
-      (df_leaf hm).trans hdf⟩
+      world_rule hpre hS hSr hWM hk0 hpb (by decide) hrsp ((df_leaf hm).trans hdf) (by omega) hrdi hrdx (hs0.trans hs1)
+        (fun _ h => h.elim (fun h => h.elim (fun h => .inr ⟨_, hpb, h⟩) .inl) .inl)⟩
   refine Eventually.mono (At2.call hA hm hpc hmm hPc rfl (B := uf2) (σ := []) (res := []) (resM := []) (p := 6)
     (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun q => scratch st1.data Sr q ∨ InRange (off p.addr (296 + 24 * i)) (24 * (p.keys.length - i)) q)

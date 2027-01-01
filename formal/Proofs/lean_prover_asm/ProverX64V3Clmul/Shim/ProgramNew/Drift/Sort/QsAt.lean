@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Sort.MergeHd
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `drift::sort`'s calls of `quicksort` on a window
@@ -74,7 +76,7 @@ theorem qs_at (hb : Base rt S σ xs [] m0) (hS : F ≤ S) (h14 : xs.length ≤ 2
   have hPc : QsPre rt Sq σ L M st1.data := by
     have hMv := (Kit.elems_split (Kit.elems_split hv).1).2
     rw [off] at hMv
-    refine ⟨Kit.callee_rtPre hb hSq hrsp hk01 hkeep1 hinv1, (ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf,
+    refine ⟨Kit.callee_rtPre hb hSq hrsp hk01 hkeep1 hinv1, (by call_rule (ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf),
       by rw [hrdi]; exact hMv, by rw [hrsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)],
       by omega, by rw [hrdx, hrcx]; exact fun i hi => hk01 _ (hb.2.2.2.1 i hi),
       by rw [hrcx]; exact hMk, hr8, .inl ⟨hr9, ?_⟩, by rw [hrdi, toNat_add_ofNat _ _ (by omega)]; omega⟩

@@ -1060,7 +1060,7 @@ private theorem stepX {tr : Steps} [TakesV tr]
   refine wcall (B := cY f) e.w hS hA rfl rfl hm hw48 hrsp hr hpc (hpad σ0 b0) (Nat.le_refl _) (Nat.le_max_left _ _)
     { c := by
         rw [hdi]
-        exact hc.move hr1 hS hd fun q hq ↦ rd_leaf e.w e.F hA rfl rfl hm hw48 hq
+        exact hc.move hr1 hS hd (by decide) fun q hq ↦ rd_leaf e.w e.F hA rfl rfl hm hw48 hq
       rsi := hm.regs .rsi _ hrsi
       len := by
         rw [show reg st1.data .r9 = _ from hm.regs .r9 _ hr9, ht]

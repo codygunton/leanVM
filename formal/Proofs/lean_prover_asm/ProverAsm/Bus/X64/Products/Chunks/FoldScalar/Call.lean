@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Chunks.FoldScalar.Task
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `fold_scalar`'s trampoline: the window's call (x86-64)
@@ -54,7 +55,7 @@ theorem call_pre (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows ide
     (hrdi : reg m4 .rdi = e) (hrsi : reg m4 .rsi = BitVec.ofNat 64 (t * R))
     (hrdx : reg m4 .rdx = off y.dst (24 * (y.chunk t).1))
     (hrcx : reg m4 .rcx = BitVec.ofNat 64 (min (y.len - y.width * t) y.width)) :
-    FoldWindowPre S' identity values r (t * R) (min R (fullRows - t * R)) inputs m4 := by
+    FoldWindowPre rt S' identity values r (t * R) (min R (fullRows - t * R)) inputs m4 := by
   have hF := hx.valsFit
   have hinv := hx.inv
   have hnwD : y.dst.toNat + 24 * y.len < 2 ^ 64 := hinv.2.2.1
@@ -155,7 +156,10 @@ theorem call_pre (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows ide
   unfold FoldWindowPre TaskPre
   rw [hrdx]
   refine ⟨⟨hdf, hst4, ?_, ⟨hTables, hRA⟩, hgot, ?_, ?_, List.pairwise_singleton _ _, ?_⟩, ?_, ?_, ?_,
-    hx.vsz, hx.sorted, ?_⟩
+    hx.vsz, hx.sorted, ?_,
+    .of_inv (.of (by rw [hrsp, h32]; have := hx.al; omega) hdf) hrtpre.2.1 fun q hq ho ↦ hq.elim
+      (fun h ↦ hrtpre.2.2.2.1 q h ho)
+      fun h ↦ (hoff q (.inl (.inl (.inl (hchJ q h))))).1 ho⟩
   · rw [hrsp, h32]
     have := hx.al
     omega

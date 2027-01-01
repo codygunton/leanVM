@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Pool.MleEvalPar.Head
 public import ProverX64V3Clmul.Pool.MleEvalPar.Eval
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `mle_eval_par`'s dispatch from the pool's one contract (x86-64)
@@ -113,7 +115,7 @@ theorem mle_run (hp : Placed code k) {kE : Nat} (hpE : Placed ProverX64V3Clmul.F
   obtain ⟨hstk1, hscr1⟩ := call_stack hS hst hat.rsp fun p hp ↦ hk1 _ (LocalJob.mapped_at hst.2.2 hp)
   refine ⟨⟨fun q hq ↦ hat.same q fun h ↦ hq (.inr (hfrS q h)), hk1⟩, S', ⟨hb, hat.pc, hstk1, hscr1,
     fun q hq ↦ .inr (.inr (.inr (.inr (hat.rdi ▸ hq)))), by rw [hat.rdi]; exact fun i hi ↦ hk1 _ (hinv.tls_mapped i hi),
-    by rw [hat.rdi]; exact hinv.tls_noWrap, hat.df.trans hdf⟩, fun st' d' hback hag hJd ↦ ?_⟩
+    by rw [hat.rdi]; exact hinv.tls_noWrap, (by call_rule hat.df.trans hdf)⟩, fun st' d' hback hag hJd ↦ ?_⟩
   -- The callee's stack is below the frame's words.
   have habove : ∀ o, 8 ≤ o → o < 160 → ¬ scratch st1.data S' (fb m + BitVec.ofNat 64 o) := fun o ho1 ho2 h ↦ by
     unfold scratch InRange at h

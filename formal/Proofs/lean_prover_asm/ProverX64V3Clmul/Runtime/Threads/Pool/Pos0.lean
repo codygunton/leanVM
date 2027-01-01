@@ -1,4 +1,6 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.Site0
+import ProverX64V3Clmul.Runtime.Threads.Pool.Run
+import ProverAsm.Runtime.OnceOwner
 
 /-!
 # Where thread 0 stands at a dispatch site, out of `drain` (threads, step 2)
@@ -14,8 +16,10 @@ the others do to its view (`OthersOpen`, `OthersWait`): that is thread 0's rely 
 - `OpenPos`, `open_next`: thread 0 in `J` on its view, its buffer naming only the opening's stores to `exited` and the
   entry word and what it wrote since the window's start (`OpenW`), stays so at the next moment, unless it stands at
   `drain`'s entry or at the futex wake;
-- `WaitPos`, `wait_next`: thread 0 in `I` on its view, its buffer naming only `E` (what `drain` left in it) and the
-  entry word, stays so at the next moment unless it stands at its `out`;
+- `WaitPos`, `wait_next`: thread 0 in `I` on its view, its buffer naming only `E` (what `drain` left in it), stays so
+  at the next moment unless it stands at its `out`: its access to the entry word is a locked one, which drains its
+  buffer (`direct_empty`), or a `mov` load, which writes nothing (`load_in`); `wait_words`: so it has no entry on the
+  pool's words there, `E` apart from them;
 - `openPos_foot`, `waitPos_foot`: their footprints (`foot_open`, `foot_wait`).
 -/
 
@@ -128,36 +132,122 @@ theorem openPos_foot {rt : Runtime} {S T : Nat} {wp : BitVec 64} {σ : RtState} 
 
 /-! ## From `drain`'s return to the wait's end -/
 
+omit [Host] in
+/-- **A read's check does not look at `Wr`**: a read of bytes of `Rd` followed by `ok`. -/
+theorem allIn_read {Rd Wr Wr' : BitVec 64 → Prop} {P : MachineState → Prop} {A : BitVec 64} {n : UInt64}
+    {ok : Unit → Effects} (hok : AllIn Rd Wr P (ok ()) → AllIn Rd Wr' P (ok ()))
+    (h : AllIn Rd Wr P (Kraken.require_access Kraken.Effects.require_read_access A n ok)) :
+    AllIn Rd Wr' P (Kraken.require_access Kraken.Effects.require_read_access A n ok) := by
+  unfold Kraken.require_access at h ⊢
+  dsimp only at h ⊢
+  split <;> split at h <;> simp only [AllIn] at h ⊢ <;>
+    first | contradiction | exact ⟨h.1, hok h.2⟩ | exact ⟨h.1, h.2.1, hok h.2.2⟩
+
+open Kraken.X64 (Operation) in
+/-- **A `mov` load writes no byte**: a step within `Rd` and `Wr` from the load at `st` is one within `Rd` and no byte. -/
+theorem load_in {st : MachineState} {k : Nat} {i : Instr} {sz : Nat}
+    (hk : Host.exe.program[k]? = some { directive := .instr i, size := sz }) (hsz : 0 < sz)
+    (hpc : Host.exe.addrOf k = st.pc) (hi : IsLoad i) {Rd Wr : BitVec 64 → Prop} {P : MachineState → Prop}
+    (h : step1In Host.exe Rd Wr st P) : step1In Host.exe Rd (fun _ ↦ False) st P := by
+  obtain ⟨m, pc⟩ := st
+  rw [Host.exe_getElem?] at hk
+  obtain ⟨d, hd, hd'⟩ := Option.map_eq_some_iff.mp hk
+  obtain ⟨rfl, rfl⟩ := Kraken.Sized.mk.inj hd'
+  dsimp only at hpc
+  subst hpc
+  have hz : ∀ ret : Int64 → MachineData → Effects,
+      Directives.interp (Host.exe.directivesAtAddress (Host.addrOf k)) m (Host.addrOf k) ret =
+        Directives.interp [{directive := .instr i, size := Host.layout.size k}] m (Host.addrOf k) ret := fun ret ↦
+    Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog)
+      (Host.directivesAtAddress_addrOf hd hsz) m ret
+  replace h : AllIn Rd Wr P (Directives.interp (Host.exe.directivesAtAddress (Host.addrOf k)) m (Host.addrOf k)
+    (fun pc s => .done ⟨s, pc⟩)) := h
+  show AllIn Rd (fun _ ↦ False) P (Directives.interp (Host.exe.directivesAtAddress (Host.addrOf k)) m
+    (Host.addrOf k) (fun pc s => .done ⟨s, pc⟩))
+  rw [hz] at h ⊢
+  simp only [Directives.interp, Directive.interp] at h ⊢
+  cases i with
+  | avx _ _ _ => exact hi.elim
+  | regular _ ow op =>
+    cases op with
+    | mov dst src =>
+      cases dst with
+      | mem _ => cases src <;> exact hi.elim
+      | reg _ =>
+        cases src with
+        | imm _ => exact hi.elim
+        | regOrMem rm =>
+          cases rm with
+          | reg _ => exact hi.elim
+          | mem _ =>
+            simp only [Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp, MachineData.set] at h ⊢
+            unfold MachineData.load at h ⊢
+            refine allIn_read (fun h' ↦ ?_) h
+            revert h'
+            generalize Mem.loadInt m.dmem _ ow.bytes = o
+            cases o <;> exact id
+    | _ => exact hi.elim
+
+omit [Host] in
+/-- **An atomic form that is no load is a locked access** (a `lock`-prefixed instruction or an `xchg`). -/
+theorem locked_of_form [Kraken.Labels] {i : Instr} {regs : Reg64s} {p : Std.Rco Int64} {a : BitVec 64} {w : Nat}
+    (hf : AtomicForm i regs p a w) (hn : ¬ IsLoad i) : Locked i regs p a w := by
+  unfold AtomicForm at hf
+  split at hf
+  · exact hf
+  · exact hf
+  · exact absurd trivial hn
+  · exact hf.elim
+
 /-- **Thread 0 in its wait at `m`**: running, its own state on its view in `I`, its buffer naming only `E` (what
-`drain` left in it) and the entry word. -/
-def WaitPos (r : Run (arch lib Call Spawn)) (p : BitVec 64) (I : MachineState → Prop) (E : BitVec 64 → Prop)
-    (m : Nat) : Prop :=
+`drain` left in it). -/
+def WaitPos (r : Run (arch lib Call Spawn)) (I : MachineState → Prop) (E : BitVec 64 → Prop) (m : Nat) : Prop :=
   ∃ t, (r.s m).thr 0 = some t ∧ t.mode = .run ∧ I (view t.st ((r.s m).view (arch lib Call Spawn) 0)) ∧
-    BufIn r 0 m fun q ↦ E q ∨ InRange (p + BitVec.ofNat 64 poolEntry) 8 q
+    BufIn r 0 m E
+
+/-- **A buffer naming only bytes apart from the pool's words has no entry on them.** -/
+theorem wordEnts_nil {j m : Nat} {E : BitVec 64 → Prop} (hb : BufIn r j m E) {p : BitVec 64}
+    (hE : ∀ q, E q → ¬ WordByte p q) : wordEnts p ((r.s m).buf j) = [] := by
+  refine List.eq_nil_iff_forall_not_mem.2 fun e he ↦ ?_
+  obtain ⟨hmem, hw⟩ := List.mem_filter.1 he
+  obtain ⟨x, hx, hxq⟩ : OnWords p e := by simpa using hw
+  exact hE _ (hb e hmem x hx) hxq
+
+/-- **In its wait thread 0 has no entry on the pool's words** (`others_wait`'s `hw0`), `E` apart from them. -/
+theorem wait_words {I : MachineState → Prop} {E : BitVec 64 → Prop} {m : Nat} (h : WaitPos r I E m)
+    {p : BitVec 64} (hE : ∀ q, E q → ¬ WordByte p q) : wordEnts p ((r.s m).buf 0) = [] :=
+  let ⟨_, _, _, _, hb⟩ := h
+  wordEnts_nil hb hE
 
 include hsys hsp in
 /-- **Thread 0 stays in its wait**: in `WaitPos` at `m`, not at its `out` and at no place of the library, it is in
 `WaitPos` at `m + 1` when, if the move is not its step, the others keep its view as `OthersWait` says (its rely). -/
 theorem wait_next {p : BitVec 64} {slot : BitVec 64 → Prop} {mc : MachineData} {J : MachineState → Prop}
     {out : Int64} {I : MachineState → Prop} (hQ : QuietWait Host.exe p slot mc J out I) {E : BitVec 64 → Prop}
-    {m : Nat} (h : WaitPos r p I E m)
+    {m : Nat} (h : WaitPos r I E m)
     (hpc : ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ out ∧ ¬ lib t.st.pc)
     (hR : ¬ IS r 0 m → OthersWait p slot ((r.s m).view (arch lib Call Spawn) 0)
       ((r.s (m + 1)).view (arch lib Call Spawn) 0)) :
-    WaitPos r p I E (m + 1) := by
+    WaitPos r I E (m + 1) := by
   obtain ⟨t, ht, hr, hI, hb⟩ := h
   by_cases hIS : IS r 0 m
   · obtain ⟨hout, hl⟩ := hpc t ht
-    have hstep : ∀ {Rd Wr : BitVec 64 → Prop} {P : MachineState → Prop},
-        step1In Host.exe Rd Wr (view t.st ((r.s m).view (arch lib Call Spawn) 0)) P → (∀ s, P s → I s) →
-        (∀ q, Wr q → InRange (p + BitVec.ofNat 64 poolEntry) 8 q) → WaitPos r p I E (m + 1) := fun hs hPI hWr ↦ by
+    have hstep : ∀ {Rd : BitVec 64 → Prop} {P : MachineState → Prop},
+        step1In Host.exe Rd (fun _ ↦ False) (view t.st ((r.s m).view (arch lib Call Spawn) 0)) P →
+        (∀ s, P s → I s) → WaitPos r I E (m + 1) := fun hs hPI ↦ by
       obtain ⟨hq, l, hl', hP⟩ := own_step hsys hsp ht hr hl hs hIS
       exact ⟨_, hl', hr, hPI _ hP, bufIn_next hb fun _ e he ↦ (hq.2 e he).imp id fun h y hy ↦
-        .inr (hWr _ (Classical.byContradiction (h y hy)))⟩
-    rcases hQ.quiet _ hI with ⟨hpc', -⟩ | hs | ⟨-, hs⟩
+        (Classical.byContradiction (h y hy)).elim⟩
+    rcases hQ.quiet _ hI with ⟨hpc', -⟩ | hs | ⟨⟨k, i, sz, hk, hsz, hpc', a, -, hf⟩, hs⟩
     · exact absurd hpc' hout
-    · exact hstep hs (fun _ h ↦ h) fun _ h ↦ h.elim
-    · exact hstep hs (fun _ h ↦ h.1) fun _ h ↦ h
+    · exact hstep hs fun _ h ↦ h
+    · by_cases hld : IsLoad i
+      · exact hstep (load_in hk hsz hpc' hld hs) fun _ h ↦ h.1
+      · obtain ⟨-, l, hl', hP⟩ := own_step hsys hsp ht hr hl hs hIS
+        have hfl : FlushAt Host.exe t.st := ⟨k, i, sz, hk, hsz, hpc', .inl ⟨a.1, a.2, locked_of_form hf hld⟩⟩
+        have he : (r.s (m + 1)).buf 0 = [] :=
+          direct_empty (Call := Call) hsp ht hr hl (fun h ↦ hl (h ▸ hsys)) hfl hIS.2
+        exact ⟨_, hl', hr, hP.1, fun e he' ↦ by simp [he] at he'⟩
   · have ht' := (Lift.not_step_keeps r hIS).2 t ht hr
     exact ⟨t, ht', hr, hQ.others (view t.st ((r.s m).view (arch lib Call Spawn) 0)) _ hI (hR hIS),
       bufIn_next hb fun h ↦ absurd h hIS⟩
@@ -167,11 +257,11 @@ include hsys hsp in
 library, it reads only its slots and the pool's counts and writes only `E` and the entry word. -/
 theorem waitPos_foot {p : BitVec 64} {slot : BitVec 64 → Prop} {mc : MachineData} {J : MachineState → Prop}
     {out : Int64} {I : MachineState → Prop} (hQ : QuietWait Host.exe p slot mc J out I) {E : BitVec 64 → Prop}
-    {m : Nat} (h : WaitPos r p I E m)
+    {m : Nat} (h : WaitPos r I E m)
     (hpc : ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ out ∧ ¬ lib t.st.pc) :
     FootAt r 0 m (fun q ↦ E q ∨ InRange (p + BitVec.ofNat 64 poolEntry) 8 q) (fun q ↦ slot q ∨ Counts p q) := by
   obtain ⟨t, ht, hr, hI, hb⟩ := h
-  exact foot_wait hsys hsp hQ ht hr (hpc t ht).2 (hpc t ht).1 hI hb (fun _ h ↦ h) fun _ h ↦ .inr h
+  exact foot_wait hsys hsp hQ ht hr (hpc t ht).2 (hpc t ht).1 hI hb (fun _ h ↦ .inl h) fun _ h ↦ .inr h
 
 end
 

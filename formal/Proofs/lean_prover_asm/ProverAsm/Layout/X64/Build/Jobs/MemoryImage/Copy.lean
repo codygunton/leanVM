@@ -399,7 +399,9 @@ theorem Ok.memcpyCall (hx : Ok x) (hW : Runs x tr Rd Wr) (hS' : x.S' + 480 ≤ x
   have hlimq : ∀ q ∈ lim, q.1 = 0 ∧ q.2.2 ≤ 480 := fun q hq ↦ by
     have := List.all_eq_true.mp hlim q hq
     simpa only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] using this
-  refine At2.callR hA hm hpc hW.memcpy ⟨hpre, hstk, hdf, fun q hq ↦ hq.elim (hsRd q) fun hq ↦
+  have hcr : CallRule st1.data := .of (by rw [hrsp, hf]; have := hx.align; omega) hdf
+  refine At2.callR hA hm hpc hW.memcpy ⟨hpre, hstk,
+      ⟨hcr, h1, fun q hq ↦ Or.elim hq (fun h ↦ .inl (hdW q h)) fun h ↦ .inr (hscR q h)⟩, fun q hq ↦ hq.elim (hsRd q) fun hq ↦
       (hW.stack q (hscR q hq)).1,
     fun q hq ↦ hq.elim (hdWr q) fun hq ↦ (hW.stack q (hx.below_scratchRet (hlow q hq))).2⟩ hi (σ := σ) (res := [])
         (resM := []) (p := p) (lim := lim)
