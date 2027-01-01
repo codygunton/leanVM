@@ -146,6 +146,20 @@ theorem direct_bufs (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib 
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hs.1) hl
 
+/-- A draining step of thread `i` leaves its buffer empty. -/
+theorem direct_empty (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    {S S' : Sys MachineState DataMem Ent G} {i : Nat} {t : Thr MachineState} (ht : S.thr i = some t)
+    (hr : t.mode = .run) (hl : ¬ lib t.st.pc) (hns : t.st.pc ≠ Kraken.label! "syscall") (hd : FlushAt Host.exe t.st)
+    (h : Step (arch lib Call Spawn) i S S') : S'.buf i = [] := by
+  cases h with
+  | exec ht' _ _ _ _ hnd _ _ => rw [ht] at ht'; cases ht'; exact absurd (.inl hd) hnd
+  | execD ht' _ _ _ hb _ _ _ => rw [ht] at ht'; cases ht'; simp [Sys.set]
+  | sleep ht' _ _ hw => rw [ht] at ht'; cases ht'; simp [arch, hns] at hw
+  | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
+  | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
+  | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
+  | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hs.1) hl
+
 /-- **The pool's invariant at moment `m` of a run**, with the history status of the workers. -/
 abbrev PoolAt (r : Run (arch lib Call Spawn)) (p : BitVec 64) (T m : Nat) : Prop :=
   PoolInv (fun j ↦ JoinedH r p j m) T p (r.s m)
@@ -244,9 +258,9 @@ theorem wordsSame_of_quietAt {r : Run (arch lib Call Spawn)} {p : BitVec 64} {m 
   have e1 : (r.s (m + 1)).view (arch lib Call Spawn) i = (r.s (m + 1)).mem := by simp [Sys.view, Arch.view, h1]
   rw [e0, e1] at hk
   exact ⟨show wordOf _ (entryAt p) 8 = wordOf _ (entryAt p) 8 from
-      wordOf_tr fun n hn ↦ hk _ (.inl (in_lt hn (by decide))),
+      wordOf_tr fun n hn ↦ hk _ ⟨.inl (in_lt hn (by decide)), hlw _ (.inl (in_lt hn (by decide)))⟩,
     show wordOf _ (exitedAt p) 8 = wordOf _ (exitedAt p) 8 from
-      wordOf_tr fun n hn ↦ hk _ (.inr (in_lt hn (by decide)))⟩
+      wordOf_tr fun n hn ↦ hk _ ⟨.inr (in_lt hn (by decide)), hlw _ (.inr (in_lt hn (by decide)))⟩⟩
 
 /-- **The pool's two words are no library bytes** on thread `i`'s view, at every moment: the pool is the program's
 memory, not the C library's (an internal premise of the pool line, from the site's layout). -/
