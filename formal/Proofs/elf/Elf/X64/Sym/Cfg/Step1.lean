@@ -33,19 +33,24 @@ theorem all_mono {p q : MachineState → Prop} (h : ∀ s, p s → q s) {e : Eff
   | require_exec_access _ _ ih => exact ih ()
   | _ => exact id
 
-/-- A step relation of `exe`: Kraken's `step1`, or the one of a thread (`step1At`). The facts on one instruction hold for both. -/
-class StepRel (exe : outParam Executable) (R : MachineState → (MachineState → Prop) → Prop) : Prop where
-  lift : ∀ {s P}, _root_.step1 exe s P → R s P
-  mono : ∀ {s P Q}, R s P → (∀ s, P s → Q s) → R s Q
+/-- A step relation of `exe`: Kraken's `step1`, or the one of a thread (`step1At`), which is Kraken's from the states of `guard`. The facts on one
+instruction hold for both. -/
+class StepRel (exe : outParam Executable) (R : MachineState → (MachineState → Prop) → Prop) where
+  guard : MachineState → Prop
+  iff : ∀ {s P}, R s P ↔ (guard s → _root_.step1 exe s P)
 
-instance (exe : Executable) : StepRel exe (_root_.step1 exe) := ⟨id, fun h hi ↦ all_mono hi h⟩
-instance (tp : UInt64) (exe : Executable) : StepRel exe (step1At tp exe) := ⟨fun h _ ↦ h, fun h hi ht ↦ all_mono hi (h ht)⟩
+instance (exe : Executable) : StepRel exe (_root_.step1 exe) := ⟨fun _ ↦ True, ⟨fun h _ ↦ h, fun h ↦ h trivial⟩⟩
+instance (tp : UInt64) (exe : Executable) : StepRel exe (step1At tp exe) := ⟨fun s ↦ s.data.fsBase = tp, .rfl⟩
+
+omit [Host] in
+theorem StepRel.lift {exe : Executable} {R : MachineState → (MachineState → Prop) → Prop} [StepRel exe R] {s : MachineState} {P : MachineState → Prop}
+    (h : _root_.step1 exe s P) : R s P := (StepRel.iff (exe := exe)).2 fun _ ↦ h
 
 omit [Host] in
 /-- A step's postcondition weakens. -/
 theorem step1_mono {R : MachineState → (MachineState → Prop) → Prop} {exe : Executable} [StepRel exe R] {s : MachineState} {p q : MachineState → Prop} (hs : R s p)
     (h : ∀ s, p s → q s) : R s q :=
-  StepRel.mono hs h
+  (StepRel.iff (exe := exe)).2 fun hg ↦ all_mono h ((StepRel.iff (exe := exe)).1 hs hg)
 
 /-- An instruction has a positive size. -/
 theorem instr_size_pos {k : Nat} {i : Instr} (hd : Host.prog[k]? = some (.instr i)) : 0 < Host.layout.size k := by

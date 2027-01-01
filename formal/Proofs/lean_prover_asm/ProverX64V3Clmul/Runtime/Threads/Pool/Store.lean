@@ -148,7 +148,7 @@ theorem store_stepS {j : Nat} {r : Reg64} {d : Int64} (hj : Host.prog[j]? = some
   refine stepS_of_interp hj (Sym.instr_size_pos hj) ?_
   simp only [storeZero, Directive.interp, Instr.interp, AllS, Kraken.X64.Operation.interp, Operand.interp,
     MachineData.set, MachineData.store, Kraken.require_access]
-  simp only [operandAddr, MachineData.linear, MachineData.linearAt] at ha ⊢
+  have ha : @MachineData.linear _ ⟨.W64⟩ s { base := some (.reg r), idx := none, disp := .int64 d } ⟨Host.addrOf j, Host.addrOf (j + 1)⟩ = a := ha
   rw [ha]
   have h8 : (a.toFin.castSucc : Nat) + (UInt64.ofNat Width.W64.bytes).toNat ≤ UInt64.size := by
     simpa [Width.bytes, UInt64.size] using hnw

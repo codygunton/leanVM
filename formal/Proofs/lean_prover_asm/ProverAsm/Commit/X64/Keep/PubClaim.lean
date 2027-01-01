@@ -285,7 +285,7 @@ theorem claim_sinkAt2 {ka : Nat} (hpa : NativeRustcX64.Placed ProverX64V3Clmul.C
       (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka { m with dmem := D } sx)
     (hrep : ClaimRep cx σ0 T sc lanes m0 pin w s (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) sx)
     (hso : SameOutside D sx.data.dmem (scratchRet m Ss)) :
-    step1 Host.exe sx (SinkAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m ·
+    _root_.step1 Host.exe sx (SinkAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m ·
       (claimStep cx σ0 T sc lanes m0 pin a c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) s)) := by
   -- the call's precondition in the memory `D`, from the runtime state `σ₀`
   obtain ⟨σ, hpre0⟩ := h0.callPre h hS hps hfa

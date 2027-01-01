@@ -47,7 +47,7 @@ def exprLabels : ConstExpr → List Label
 
 /-- By pattern, so that Lean refuses this definition if `AddrExpr` gets a field. -/
 def addrLabels : AddrExpr → List Label
-  | ⟨_, _, d⟩ => exprLabels d
+  | ⟨_, _, d, _⟩ => exprLabels d
 
 def rmLabels {w : Width} : RegOrMem w → List Label
   | .reg _ => []
@@ -68,7 +68,7 @@ def relLabels : RelRegOrMem → List Label
 
 /-- The labels in the operands, for each form. -/
 def operationLabels {w : Width} : Operation w → List Label
-  | .mov d s | .add d s | .adc d s | .sub d s | .sbb d s | .cmp d s | .test d s | .and d s | .or d s | .xor d s
+  | .mov d s | .movbe d s | .add d s | .adc d s | .sub d s | .sbb d s | .cmp d s | .test d s | .and d s | .or d s | .xor d s
   | .bt d s | .bts d s | .btr d s | .btc d s => rmLabels d ++ opdLabels s
   | .movsx d s | .movzx d s => rmLabels d ++ rmLabels s
   | .push s => opdLabels s
@@ -86,7 +86,7 @@ def operationLabels {w : Width} : Operation w → List Label
   | .rorx _ s e => rmLabels s ++ exprLabels e
   | .jcc _ l | .jrcxz l | .loop _ l => [l]
   | .jmp t | .call t => relLabels t
-  | .cbw | .movs _ | .stos _ | .bswap _ | .cld | .std | .ret | .nop | .ud2 | .pause | .fence _ => []
+  | .cbw | .movs _ | .stos _ | .bswap _ | .cld | .std | .ret | .nop | .ud2 | .pause | .endbr64 | .fence _ => []
 
 /-- **The labels in the operands of an instruction.** -/
 def instrLabels : Instr → List Label

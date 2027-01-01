@@ -103,7 +103,7 @@ abbrev RunSegAt (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ0 : RtState) (T : Nat) (sc
     (s s' : DataMem × (Claim → RLoc)) (tb : BitVec 64) (oR oW held Sh : BitVec 64 → Prop) : Prop :=
   Eventually (RunStepIn Host.exe rt (runRd Ss σ0 m0 msg pin cx w c i m b s) (runWr Ss σ0 m0 msg pin cx w c i m b s))
     (fun st₁ ↦ AtStop st₁ ∨ (5 ≤ b ∧ b + 1 < 71 ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
-      step1 Host.exe st₁ (RunCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ on · s')) ∨
+      _root_.step1 Host.exe st₁ (RunCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ on · s')) ∨
       SegEnd Host.exe (rt.at γ.rt) tb on (runRd Ss σ0 m0 msg pin cx w c i m b s)
         (runWr Ss σ0 m0 msg pin cx w c i m b s) oR oW held Sh st₁
         (RunEnd rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m b γ st.data.dmem (reg st.data .rax) s s')) st
@@ -345,11 +345,11 @@ theorem seg_named (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
     (h : RunCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m b γ on st s) {P Q : MachineState → Prop}
     (hr : Eventually (RunStepIn Host.exe rt Rd (runWr Ss σ0 m0 msg pin cx w c i m b s))
       (fun st₁ ↦ AtStop st₁ ∨ (5 ≤ b ∧ b + 1 < 71 ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
-        step1 Host.exe st₁ P) ∨ Q st₁) st) :
+        _root_.step1 Host.exe st₁ P) ∨ Q st₁) st) :
     Eventually (RunStepIn Host.exe rt Rd (runWr Ss σ0 m0 msg pin cx w c i m b s))
       (fun st₁ ↦ AtStop st₁ ∨ (5 ≤ b ∧ b + 1 < 71 ∧ ∃ x ∈ sinkL m0 (ctrWords m0 pin) st.data.dmem,
         AtomicAt Host.exe [x] st₁ ∧
-        step1 Host.exe st₁ fun st' ↦ P st' ∧ GhostStep c.worker γ γ st.data.dmem st'.data.dmem ∧
+        _root_.step1 Host.exe st₁ fun st' ↦ P st' ∧ GhostStep c.worker γ γ st.data.dmem st'.data.dmem ∧
           SameOutside st.data.dmem st'.data.dmem fun q ↦
             runWr Ss σ0 m0 msg pin cx w c i m b s q ∨ InRange x.1 x.2 q) ∨ Q st₁) st := by
   refine (run_kept hr).monoR fun st₁ ⟨hst, hw, hk⟩ ↦ hst.imp_right (Or.imp_left fun ⟨hb, h1, ha, hp⟩ ↦ ⟨hb, h1, ?_⟩)
@@ -446,7 +446,7 @@ theorem runCallK_seg {Base : BitVec 64 × Nat → Prop} {H0 : List (BitVec 64 ×
         (liftStep c)) s) :
     Eventually (RunStepIn Host.exe rt (runRd Ss σ0 m0 msg pin cx w c i m b s) (runWr Ss σ0 m0 msg pin cx w c i m b s))
       (fun st₁ ↦ AtStop st₁ ∨ (b + 1 < 71 ∧ ∃ x ∈ sinkL m0 (ctrWords m0 pin) st.data.dmem, AtomicAt Host.exe [x] st₁ ∧
-        step1 Host.exe st₁ fun st' ↦
+        _root_.step1 Host.exe st₁ fun st' ↦
           RunCallK Base H0 rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ on st' s' ∧
           GhostStep c.worker γ γ st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem fun q ↦
             runWr Ss σ0 m0 msg pin cx w c i m b s q ∨ InRange x.1 x.2 q) ∨

@@ -1389,7 +1389,17 @@ instance memFrame_sim {d₀ d₂₀ : DataMem} : MemSim (fun _ => True) (fun _ =
   load hf _ hl := loadInt_mono hf.sub hl
   store hf _ hl v := storeInt_frame hf hl v
 
-/-- Single-step data-memory framing for x86-64 `step1`. -/
+/-- Single-step data-memory framing for Kraken's `step1`. -/
+theorem raw_frame_dmem [Host] {d₀ d₂₀ : DataMem} {m : MachineData} {pc : Int64}
+    {d₂ : DataMem} {P Q : MachineState → Prop}
+    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    (hstep : _root_.step1 Host.exe ⟨m, pc⟩ P)
+    (hPQ : ∀ m₁ d₂' pc', MemFrame d₀ d₂₀ m₁.dmem d₂' → P ⟨m₁, pc'⟩ →
+      Q ⟨{ m₁ with dmem := d₂' }, pc'⟩) :
+    _root_.step1 Host.exe ⟨{ m with dmem := d₂ }, pc⟩ Q :=
+  Kraken.Effects.AllAcc.all (step1Acc_sim hf (Kraken.Effects.AllAcc.of_all hstep) hPQ)
+
+/-- Single-step data-memory framing for a step of the run's thread. -/
 theorem step1_frame_dmem [Host] {d₀ d₂₀ : DataMem} {m : MachineData} {pc : Int64}
     {d₂ : DataMem} {P Q : MachineState → Prop}
     (hf : MemFrame d₀ d₂₀ m.dmem d₂)
@@ -1397,7 +1407,7 @@ theorem step1_frame_dmem [Host] {d₀ d₂₀ : DataMem} {m : MachineData} {pc :
     (hPQ : ∀ m₁ d₂' pc', MemFrame d₀ d₂₀ m₁.dmem d₂' → P ⟨m₁, pc'⟩ →
       Q ⟨{ m₁ with dmem := d₂' }, pc'⟩) :
     step1 Host.exe ⟨{ m with dmem := d₂ }, pc⟩ Q :=
-  fun ht ↦ Kraken.Effects.AllAcc.all (step1Acc_sim hf (Kraken.Effects.AllAcc.of_all (hstep ht)) hPQ)
+  fun ht ↦ raw_frame_dmem hf (hstep ht) hPQ
 
 /-- **Multi-step data-memory framing for x86-64 `Host`**: any execution that terminates in a
 sub-memory `m.dmem ⊆ d₂` terminates identically in `d₂`, preserving every byte outside
