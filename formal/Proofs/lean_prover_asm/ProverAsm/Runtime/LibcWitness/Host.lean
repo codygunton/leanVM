@@ -34,29 +34,31 @@ open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Runtime
 direction flag. -/
 theorem dfKept_of_all [h : Host] (hall : h.prog.all noZmmsDf = true) : DfKept := by
   have e : stripZmmsDfHost h = h := by
-    obtain ⟨prog, layout, had⟩ := h
+    obtain ⟨prog, layout, had, L⟩ := h
     change prog.all noZmmsDf = true at hall
-    have hp : stripProg zmmsDfKeep ⟨prog, layout, had⟩ = prog := by
+    have hp : stripProg zmmsDfKeep ⟨prog, layout, had, L⟩ = prog := by
       apply List.ext_getElem?
       intro i
-      rw [stripProg, List.getElem?_map, @Host.exe_getElem? ⟨prog, layout, had⟩ i]
+      rw [stripProg, List.getElem?_map, @Host.exe_getElem? ⟨prog, layout, had, L⟩ i]
       cases hd : prog[i]? with
       | none => rfl
       | some d =>
         have hno : noZmmsDf d = true := List.all_eq_true.mp hall d (List.mem_of_getElem? hd)
         simp [stripWith, zmmsDfKeep, hno]
-    have hl : ∀ q (_ : q = prog), HEq (stripLayout ⟨prog, layout, had⟩ q) layout := by
+    have hl : ∀ q (_ : q = prog), HEq (stripLayout ⟨prog, layout, had, L⟩ q) layout := by
       intro q hq
       subst hq
       cases layout
       rfl
-    have mk : ∀ {p p' : Program} {l : Kraken.Layout p} {l' : Kraken.Layout p'} {a a'},
-        p = p' → HEq l l' → (Host.mk p l a : Host) = Host.mk p' l' a' := by
-      intro p p' l l' a a' hpp hll
+    have mk : ∀ {p p' : Program} {l : Kraken.Layout p} {l' : Kraken.Layout p'} {a a'} {x : HostLib p l} {x' : HostLib p' l'},
+        p = p' → HEq l l' → x.entry = x'.entry → x.ans = x'.ans → Host.mk p l a x = Host.mk p' l' a' x' := by
+      rintro p p' l l' a a' ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ hpp hll h1 h2
       subst hpp
       cases hll
+      cases h1
+      cases h2
       rfl
-    exact mk hp (hl _ hp)
+    exact mk hp (hl _ hp) rfl rfl
   exact e ▸ dfKept_stripZmmsDf h
 
 /-- `lea d(b), r`, `mov r, d(b)`, `mov d(b), r`, `mov $i, r` and `call l`, 64 bits wide. -/
@@ -97,7 +99,7 @@ R13, R14 and R15 the job's data, vtable and number of tasks. It resets the count
   .instr (stI .rbx 528 .r15), .instr (leaI .rdi .rbx 0), .instr (stI .rbx 256 .rcx), .instr (callI drainLabel), .instr (leaI .rax .r12 0),
   .instr (.regular .W64 .W64 (.lock (.xadd (.low .rax .W64)) ⟨some (.reg .rbx), none, .int64 256⟩)), .label "libcw_site_wait",
   .instr (ldI .rcx .rbx 384), .instr (.regular .W64 .W64 (.cmp (.reg (.low .rax .W64)) (.regOrMem (.reg (.low .rcx .W64))))),
-  .instr (.regular .W64 .W64 (.jcc .nz "libcw_site_wait")), .instr retI]
+  .instr (.regular .W64 .W64 (.jcc .nz "libcw_site_wait")), .instr (.regular .W64 .W64 .ud2)]
 
 def siteFn : List Directive := .label "libcw_site" :: siteCode
 

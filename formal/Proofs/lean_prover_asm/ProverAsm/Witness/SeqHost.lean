@@ -70,6 +70,7 @@ theorem seq_total (p : Program) : (seqSizes.apply p).sizeBefore (seqSizes.apply 
 def seqHost (p : Program) (hb : bytes p < 2 ^ 64) : Host where
   prog := p
   layout := seqSizes.toLayout p
+  library := .none _ _
   addr_determines_offset := by
     rw [Sizes.toLayout_apply]
     intro j k h

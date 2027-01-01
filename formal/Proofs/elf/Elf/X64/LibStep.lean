@@ -66,20 +66,43 @@ variable [Host] (L : Lib)
 @[expose] def _root_.HostLib.step (s : MachineState) (Q : MachineState → Prop) : Prop :=
   (L.entry s.pc ∧ ∀ t, L.ans s t → Q t) ∨ (¬ L.entry s.pc ∧ step1 Host.exe s Q)
 
-theorem interp_zero [Labels] : ∀ (ds : List (Kraken.Sized Directive)) (s : MachineData) (pc : Int64) (ret : Int64 → MachineData → Effects),
-    (∀ sd ∈ ds, sd.size = 0) → (∀ sd ∈ ds, ∃ k, Host.prog[k]? = some sd.directive ∧ Host.layout.size k = sd.size) →
-      Directives.interp ds s pc ret = ret pc s := by
+/-- A step at a place with nothing but data and directives of no size stands still, if there is one. -/
+theorem interp_data [Labels] {Q : MachineState → Prop} : ∀ (ds : List (Kraken.Sized Directive)) (s : MachineData) (pc : Int64) (ret : Int64 → MachineData → Effects),
+    (∀ sd ∈ ds, ∃ k, Host.prog[k]? = some sd.directive ∧ Host.layout.size k = sd.size ∧ (0 < sd.size → IsData sd.directive)) →
+      (Directives.interp ds s pc ret).All Q → (ret pc s).All Q := by
   intro ds
   induction ds with
-  | nil => intros; rfl
+  | nil => exact fun _ _ _ _ h ↦ h
   | cons sd ds ih =>
-    intro s pc ret h0 hk
-    obtain ⟨k, hd, hs⟩ := hk sd List.mem_cons_self
-    have hz : sd.size = 0 := h0 sd List.mem_cons_self
-    have e : pc + Int64.ofNat sd.size = pc := by rw [hz]; exact Int64.add_zero pc
-    unfold Directives.interp
-    rw [e, inert_of_size_zero hd (hs.trans hz) _ ⟨_, _⟩ rfl]
-    exact ih s pc ret (fun x hx ↦ h0 x (List.mem_cons_of_mem _ hx)) fun x hx ↦ hk x (List.mem_cons_of_mem _ hx)
+    intro s pc ret hk h
+    obtain ⟨k, hd, hs, hdata⟩ := hk sd List.mem_cons_self
+    unfold Directives.interp at h
+    by_cases hz : sd.size = 0
+    · have e : pc + Int64.ofNat sd.size = pc := by rw [hz]; exact Int64.add_zero pc
+      rw [e, inert_of_size_zero hd (hs.trans hz) _ ⟨_, _⟩ rfl] at h
+      exact ih s pc ret (fun x hx ↦ hk x (List.mem_cons_of_mem _ hx)) h
+    · have hpos := Nat.pos_of_ne_zero hz
+      have hdt := hdata hpos
+      rw [← hs] at hpos
+      unfold Kraken.Layout.size at hpos
+      rw [hd] at hpos
+      revert h hdt hpos
+      cases sd.directive with
+      | byteArray b =>
+        intro h hpos _
+        have hb : b.isEmpty = false := by
+          simp only [ByteArray.isEmpty, beq_eq_false_iff_ne, ne_eq]
+          exact Nat.ne_of_gt hpos
+        simp only [Directive.interp, hb, Bool.false_eq_true, ↓reduceIte] at h
+        exact h.elim
+      | word n c =>
+        intro h hpos _
+        have hb : (n == 0) = false := by
+          simp only [beq_eq_false_iff_ne, ne_eq]
+          exact Nat.ne_of_gt hpos
+        simp only [Directive.interp, hb, Bool.false_eq_true, ↓reduceIte] at h
+        exact h.elim
+      | _ => exact fun _ _ h ↦ h.elim
 
 /-- At an entry of the library the program's own step stands still. -/
 theorem step1_lib {s : MachineState} {Q : MachineState → Prop} (hl : L.entry s.pc) (h : step1 Host.exe s Q) : Q s := by
@@ -112,10 +135,9 @@ theorem step1_lib {s : MachineState} {Q : MachineState → Prop} (hl : L.entry s
     exact ⟨k, hd, rfl, h2⟩
   unfold step1 Executable.step at h
   dsimp only at h
-  rw [interp_zero _ _ _ _ (fun sd hsd ↦ ?_) fun sd hsd ↦ let ⟨k, h1, h2, _⟩ := key sd hsd; ⟨k, h1, h2⟩] at h
-  · exact h
-  · obtain ⟨k, -, h2, h3⟩ := key sd hsd
-    refine Classical.byContradiction fun hn ↦ L.off k (by omega) (by show L.entry (Host.addrOf k); rw [h3]; exact hl)
+  exact interp_data _ _ _ _ (fun sd hsd ↦ by
+    obtain ⟨k, h1, h2, h3⟩ := key sd hsd
+    exact ⟨k, h1, h2, fun hz ↦ L.off k _ h1 (h2 ▸ hz) (by show L.entry (Host.addrOf k); rw [h3]; exact hl)⟩) h
 
 /-- **A run of the program is a run beside the library.** -/
 theorem toLib {P : MachineState → Prop} {s : MachineState} (h : Eventually (step1 Host.exe) P s) : Eventually L.step P s := by
@@ -155,68 +177,48 @@ theorem all_meet : ∀ e : Effects, (∃ Q, e.All Q) → ∃ b, ∀ Q : MachineS
   | require_exec_access _ _ ih => exact fun h ↦ ih () h
   | _ => exact fun ⟨_, h⟩ ↦ h.elim
 
-/-- A possible run. -/
-inductive RunTo (e : Executable) : MachineState → MachineState → Prop
-  | refl (a) : RunTo e a a
-  | step {a b c} : (∀ Q : MachineState → Prop, step1 e a Q → Q b) → RunTo e b c → RunTo e a c
+/-- The host's run cannot go on from `u`: it has nothing there, or nothing that runs. -/
+@[expose] def Dead (H : Host) (u : MachineState) : Prop := ∀ Q : MachineState → Prop, step1 (@Host.exe H) u Q → step1 (@Host.exe H) u (· = u)
 
-theorem run_to {e : Executable} {Z : MachineState → Prop} {s : MachineState} (h : Eventually (step1 e) Z s) : ∃ t, RunTo e s t ∧ Z t := by
+theorem dead_done {H : Host} {Z : MachineState → Prop} {u : MachineState} (hu : Dead H u) (h : Eventually (step1 (@Host.exe H)) Z u) : Z u := by
+  have key : ∀ v, Eventually (step1 (@Host.exe H)) Z v → v = u → Z u := by
+    intro v hv
+    induction hv with
+    | done _ h => exact fun e ↦ e ▸ h
+    | step v mid hm _ ih =>
+      intro e
+      subst e
+      obtain ⟨w, h1, h2⟩ := run_live (e := @Host.exe H) (P := fun w ↦ mid w ∧ w = v) (.step _ _ (all_and _ hm (hu _ hm)) fun _ h ↦ .done _ h)
+      exact ih w h1 h2
+  exact key u h rfl
+
+/-- **One end for all goals** at whose states the run ends. -/
+theorem one_end {H : Host} {Z : MachineState → Prop} {s : MachineState} (hZ : ∀ u, Z u → Dead H u) (h : Eventually (step1 (@Host.exe H)) Z s) :
+    ∃ t, ∀ Z' : MachineState → Prop, (∀ u, Z' u → Dead H u) → Eventually (step1 (@Host.exe H)) Z' s → Z' t := by
   induction h with
-  | done s h => exact ⟨s, .refl s, h⟩
+  | done s h => exact ⟨s, fun _ _ h' ↦ dead_done (hZ _ h) h'⟩
   | step s mid hm _ ih =>
     obtain ⟨b, hb⟩ := all_meet _ ⟨mid, hm⟩
-    obtain ⟨t, h1, h2⟩ := ih b (hb mid hm)
-    exact ⟨t, .step hb h1, h2⟩
+    obtain ⟨t, ht⟩ := ih b (hb mid hm)
+    refine ⟨t, fun Z' hZ' h' ↦ ht Z' hZ' ?_⟩
+    cases h' with
+    | done _ h => exact (hb _ (hZ' _ h _ hm) : b = s) ▸ .done _ h
+    | step _ mid' hm' hrest => exact hrest _ (hb mid' hm')
 
-section
-variable {H : Host} {s : MachineState} (h0 : (@Host.exe H).directivesAtAddress (retOf s.data) = [])
-include h0
-
-/-- The run stands still once it is back, where the host has nothing at the return address. -/
-theorem still {u : MachineState} (hb : Back s u) : step1 (@Host.exe H) u fun v ↦ v = u := by
-  unfold step1 Executable.step
-  rw [hb.1, h0]
-  show (⟨u.data, retOf s.data⟩ : MachineState) = u
-  rw [← hb.1]
-
-theorem stay {Z : MachineState → Prop} {u : MachineState} (hu : Eventually (step1 (@Host.exe H)) Z u) (hb : Back s u) : Z u := by
-  induction hu with
-  | done _ h => exact h
-  | step u mid hm _ ih =>
-    have : mid u := by
-      unfold step1 Executable.step at hm
-      rw [hb.1, h0] at hm
-      have e : (⟨u.data, retOf s.data⟩ : MachineState) = u := by rw [← hb.1]
-      rw [← e]
-      exact hm
-    exact ih u this hb
-
-theorem run_on {Q : MachineState → Prop} {a b : MachineState} (hr : RunTo (@Host.exe H) a b) :
-    Eventually (step1 (@Host.exe H)) (fun t ↦ Back s t ∧ Q t) a → Eventually (step1 (@Host.exe H)) (fun t ↦ Back s t ∧ Q t) b := by
-  induction hr with
-  | refl => exact id
-  | step hs _ ih =>
-    intro h
-    refine ih ?_
-    cases h with
-    | done _ h => exact .done _ ((hs _ (still h0 h.1)) ▸ h)
-    | step _ mid hm hrest => exact hrest _ (hs mid hm)
-
-/-- **One answer meets each contract at once**: where the host has nothing at the return address, there is a state in each set that holds every return of the run from `s`. -/
-theorem one_answer : ∃ t, ∀ Q : MachineState → Prop, Eventually (step1 (@Host.exe H)) (fun t ↦ Back s t ∧ Q t) s → Q t := by
+/-- **One answer meets each contract at once**, where the host's run ends at the return. -/
+theorem one_answer {H : Host} {s : MachineState} (h0 : ∀ u, Back s u → Dead H u) :
+    ∃ t, ∀ Q : MachineState → Prop, Eventually (step1 (@Host.exe H)) (fun t ↦ Back s t ∧ Q t) s → Q t := by
   by_cases h : ∃ Q : MachineState → Prop, Eventually (step1 (@Host.exe H)) (fun t ↦ Back s t ∧ Q t) s
   · obtain ⟨Q, hQ⟩ := h
-    obtain ⟨t, hr, hb, -⟩ := run_to hQ
-    exact ⟨t, fun Q' h' ↦ (stay h0 (run_on h0 hr h') hb).2⟩
+    obtain ⟨t, ht⟩ := one_end (fun u hu ↦ h0 u hu.1) hQ
+    exact ⟨t, fun Q' h' ↦ (ht _ (fun u hu ↦ h0 u hu.1) h').2⟩
   · exact ⟨s, fun Q h' ↦ absurd ⟨Q, h'⟩ h⟩
 
-end
-
-/-- **The library that other hosts run**, beside the program of `K`, at the entries `E`: for a call entered at `s` the host `H s`, with nothing at the call's return address. An answer is a
+/-- **The library that other hosts run**, beside the program of `K`, at the entries `E`: for a call entered at `s` the host `H s`, whose run ends at the call's return. An answer is a
 state that is in each set that holds every return of that host's run. -/
 @[expose, implicit_reducible] def ofHost (K : Host) (H : MachineState → Host) (E : Int64 → Prop)
-    (off : ∀ k, 0 < @Kraken.Layout.size _ _ (@Host.prog K) (@Host.layout K) k → ¬ E (@Host.addrOf K k))
-    (away : ∀ s, E s.pc → ¬ E (retOf s.data) → (@Host.exe (H s)).directivesAtAddress (retOf s.data) = []) : @Lib K :=
+    (off : ∀ k d, (@Host.prog K)[k]? = some d → 0 < @Kraken.Layout.size _ _ (@Host.prog K) (@Host.layout K) k → E (@Host.addrOf K k) → IsData d)
+    (away : ∀ s, E s.pc → ¬ E (retOf s.data) → ∀ u, Back s u → Dead (H s) u) : @Lib K :=
   @HostLib.mk (@Host.prog K) (@Host.layout K) E (fun s t ↦ ∀ Q : MachineState → Prop, Eventually (step1 (@Host.exe (H s))) (fun u ↦ Back s u ∧ Q u) s → Q t)
     (fun s h h' ↦ one_answer (away s h h')) off
 

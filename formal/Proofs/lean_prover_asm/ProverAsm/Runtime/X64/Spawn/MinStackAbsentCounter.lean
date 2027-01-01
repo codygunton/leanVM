@@ -28,6 +28,7 @@ def RustMinStackAbsent [Host] (S : Nat) : Prop :=
 @[reducible] def emptyHost : Host where
   prog := []
   layout := { start := 0, instrSize := fun _ ↦ 1, instrSize_pos := fun _ ↦ by decide, alignSize := fun _ ↦ 0 }
+  library := .none _ _
   addr_determines_offset := by
     intro j k _
     simp [Kraken.Executable.sizeBefore, Kraken.Layout.apply]

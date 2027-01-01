@@ -31,6 +31,7 @@ theorem tsize (n : Nat) : (Kraken.Layout.apply tprog tlay).sizeBefore n = 0 := b
 @[reducible] def tlsHost : Host where
   prog := tprog
   layout := tlay
+  library := .none _ _
   addr_determines_offset := fun j k _ ↦ by rw [tsize, tsize]
 
 /-- The text as fixed (draft C12.06). -/

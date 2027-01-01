@@ -151,6 +151,7 @@ def bytesWith (h : Host) (p : Program) : Nat :=
 @[instance_reducible] def thenHost (h : Host) (q : Program) (hb : bytesWith h (h.prog ++ q) < 2 ^ 64) : Host where
   prog := h.prog ++ q
   layout := stripLayout h (h.prog ++ q)
+  library := .none _ _
   addr_determines_offset _ _ e := offset_of_addr hb e
 
 section

@@ -50,6 +50,11 @@ end
 
 end NativeRustcX64
 
+/-- Bytes that the machine does not run. -/
+@[expose] public def IsData : Directive → Prop
+  | .byteArray _ | .word _ _ => True
+  | _ => False
+
 /-- **The C library beside a program, as abstract steps.** The library has no code in the program. A call entered at one of its entries is one step, to any of its answers.
 What the answers are is a premise of each theorem that uses a contract of the library. -/
 public structure HostLib (p : Program) (l : Kraken.Layout p) where
@@ -59,15 +64,15 @@ public structure HostLib (p : Program) (l : Kraken.Layout p) where
   ans : MachineState → MachineState → Prop
   /-- A call has an answer, if it does not return to an entry of the library: without this, a contract that no call can meet would be true. -/
   live : ∀ s, entry s.pc → ¬ entry (NativeRustcX64.retOf s.data) → ∃ t, ans s t
-  /-- No directive of the program that has bytes is at an entry. -/
-  off : ∀ k, 0 < l.size k → ¬ entry ((l.apply p).addrOf k)
+  /-- The program has no code at an entry: what has bytes there is data, which the machine does not run. An import's label stands before the bytes of the library's section. -/
+  off : ∀ k d, p[k]? = some d → 0 < l.size k → entry ((l.apply p).addrOf k) → IsData d
 
 /-- No library: the program is all there is. -/
 @[expose] public def HostLib.none (p : Program) (l : Kraken.Layout p) : HostLib p l where
   entry _ := False
   ans _ _ := False
   live _ h := h.elim
-  off _ _ h := h
+  off _ _ _ _ h := h.elim
 
 /-- A program and its layout, in which two directives at the same address are at the same offset, and the C library beside it. -/
 public class Host where

@@ -1549,10 +1549,15 @@ sizes, and labels. -/
     exact h.addr_determines_offset j k haddr
   library :=
     { h.library with
-      off := fun k hk => by
+      off := fun k d hd hk he => by
         rw [stripLayout_size] at hk
-        rw [apply_strip, addrOf_map_stripSized]
-        exact h.library.off k hk }
+        rw [apply_strip, addrOf_map_stripSized] at he
+        rw [stripProg_getElem?] at hd
+        obtain ⟨d', hd', rfl⟩ := Option.map_eq_some_iff.1 hd
+        unfold stripWith
+        split
+        · exact h.library.off k d' hd' hk he
+        · trivial }
 
 /-- Strip every AVX/`cld`/`std` instruction from a Kraken `Host` (`stripHost zmmsDfKeep`). -/
 @[expose, reducible] def stripZmmsDfHost (h : Host) : Host := stripHost zmmsDfKeep h

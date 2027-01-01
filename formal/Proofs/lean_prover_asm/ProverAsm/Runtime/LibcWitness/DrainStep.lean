@@ -63,7 +63,8 @@ theorem drainSpecR_iff [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64} : 
 section
 variable [Host] (L : Lib)
 
-/-- **`drain`'s step, its answer at the end of the site's wait.** At the call that the site reaches from its opening. -/
+/-- **`drain`'s step, its answer at the end of the site's wait.** At the call that the site reaches from its opening. **It asks too much of one call**: two dispatches with two
+ends `out` leave no answer (`DrainAnswer.lean`, `two_outs`). `DrainOutAt` there is the form that an answer meets. -/
 def DrainOut (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (T : Nat) (job : Job) (c : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
     (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop) (out : Int64)
