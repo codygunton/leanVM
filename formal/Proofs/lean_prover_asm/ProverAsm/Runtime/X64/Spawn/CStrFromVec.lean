@@ -7,8 +7,10 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Runtime.X64.Spawn.Kit
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 import all Elf.X64.Sym.Basic
 import all Kraken.X64.Semantics
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `CString::_from_vec_unchecked` meets its contract
@@ -400,7 +402,7 @@ theorem back11 {tr : Steps} [Takes rt tr]
     have hok := hf.callOk hB hrsp hS (by decide) hd (tk := bufBlk p cap) (L' := []) (.of_eq (List.append_nil _).symm)
     have hcb := hB.blk hf.pre hf.take_off hrsp hS hL
     refine Eventually.bindR (lib_apply rt (hre σ0 cap) hpc'.1 (by
-      refine ⟨hok.1.1, ?_, ?_, ?_, ?_, by rw [hrsi]; omega, hd⟩ <;> rw [hrdi]
+      refine ⟨hok.1.1, ?_, ?_, ?_, ?_, by rw [hrsi]; omega, (by call_rule hd)⟩ <;> rw [hrdi]
       · exact hl
       · exact hcb.1
       · exact hnw

@@ -4,6 +4,7 @@ public import ProverAsm.Contract.Bus.TableInputs
 public import ProverAsm.Bus.X64.Sret.Cut
 public import ProverAsm.Bus.X64.Sret.Prod
 public import ProverAsm.Bus.X64.TableInputs.Scaled.Cuts
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Bus.X64.LayoutTables.Kit
 import ProverAsm.Bus.X64.LayoutTables.Heap
 
@@ -139,10 +140,20 @@ theorem mapped_append {d : DataMem} {a : BitVec 64} {n o : Nat} (h : Mapped d a 
   · have := h' (i - o) (by omega)
     rwa [add_ofNat, show o + (i - o) = i by omega] at this
 
+omit [Host] in
+/-- RSP at the calls: the frame has a multiple of 16 bytes. -/
+theorem base_align (h : StackOk m0 S) (hS : fsz ≤ S) (ha : (rspOf m0).toNat % 16 = 8) : (base fsz m0).toNat % 16 = 8 :=
+    by
+  have h1 := h.1
+  have h2 : fsz % 16 = 0 := by decide
+  unfold base
+  rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by omega)]
+  omega
+
 /-- **The entry's state.** -/
 theorem ctx_of (hS : fsz ≤ S) (h : ScaledPre rt S σ0 f w cp pp m0) : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0 := by
   obtain ⟨hrt, hdf, hmap, ⟨⟨⟨c1, a0, a8, a16, -⟩, hcs⟩, ⟨⟨c2, b0, b8, b16, -⟩, hps⟩, hc⟩, hw, ht, -, hro⟩ := h
-  refine ⟨hrt, hdf, hS, by decide, hmap, hro, fun r hr ↦ ?_⟩
+  refine ⟨hrt, hdf.df, base_align hrt.1 hS hdf.align, hS, by decide, hmap, hro, fun r hr ↦ ?_⟩
   simp only [ros, scaledReads, Statement.tableRegions, scaledTables, List.map_cons, List.map_nil, List.cons_append,
     List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl

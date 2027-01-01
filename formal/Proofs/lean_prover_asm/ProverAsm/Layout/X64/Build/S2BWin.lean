@@ -332,7 +332,7 @@ theorem c907_stepR (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
       rw [← hpc1]
       exact hR
     refine (allocBR h hSr (outP_ok h hS8) (l := rustAllocLabel)
-      (Pre := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ m.df = false)
+      (Pre := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ CallRule m)
       (al := fun m p => p.toNat % (reg m .rsi).toNat = 0) hal (B := c916) (xs := rsC) (ys := rsC) (dx := [])
           (ax := alC) c907_rs c907_dirty
       rfl c907_alookup c907_dirtyIn c916_rs c916_bounds c916_aliases rfl (res := 173) (by decide) (lf := lf)

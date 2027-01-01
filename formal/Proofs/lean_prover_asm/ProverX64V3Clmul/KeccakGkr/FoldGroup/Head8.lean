@@ -277,7 +277,7 @@ theorem stepA {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : 
       ⟨hlen, htop24, hr8, hr9, hout⟩, hslot, hmask, hgot, hgotN, houtM, houtN, houtAp, hrd, hargD, houtS⟩,
       hpc1, (rsp_ptr8 hm1 hrsp1).trans (by rw [hb0]), ?_, hfits, hregs, ?_,
       fun a ha ↦ (hm1.get?_mem0_ro hwf fun hw ↦ ha (hwrIn a hw)), hkept hm1,
-      by rw [hdf1]; exact hdf⟩)
+      by rw [hdf1]; exact hdf.df⟩)
     · have := hm1.regs .rcx _ hrcx1
       exact this.trans hidx
     · intro q hq

@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Entry.Held
 public import ProverX64V3Clmul.Execute.SegWalk.Glue
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `walk::<Segment>`'s prologue: the machine at its leaf (x86-64)

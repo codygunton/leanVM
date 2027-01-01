@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Runtime.Ghost.Rt
 public import ProverX64V3Clmul.Runtime.Ghost.Bound
 public import ProverX64V3Clmul.Runtime.Ghost.Step
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The allocator's calls of a ghost run (x86-64)
@@ -44,16 +46,16 @@ inductive GAlloc [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W 
     (g : MachineState) (mid : MachineState → Prop) : Prop where
   | malloc {S' : Nat} {σ : RtState} (budget : rt.budget ≤ S') (sub : ∀ q, scratchRet g.data S' q → scratchRet m S q)
       (pc : g.pc = Kraken.label! "malloc")
-      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ 0 < (reg g.data .rdi).toNat ∧ g.data.df = false)
+      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ 0 < (reg g.data .rdi).toNat ∧ CallRule g.data)
       (back : ∀ st', RetOf (fun m₁ m' ↦ (∃ σ', Allocated (ghostRt rt S tb R W X m) S' σ σ' m₁ m' (reg m' .rax) (reg m₁ .rdi).toNat
         (MallocAligned (reg m₁ .rdi).toNat)) ∧ m'.df = false) g.data st' → mid st')
   | calloc {S' : Nat} {σ : RtState} (budget : rt.budget ≤ S') (sub : ∀ q, scratchRet g.data S' q → scratchRet m S q)
       (pc : g.pc = Kraken.label! "calloc")
-      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ 0 < (reg g.data .rdi).toNat * (reg g.data .rsi).toNat ∧ g.data.df = false)
+      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ 0 < (reg g.data .rdi).toNat * (reg g.data .rsi).toNat ∧ CallRule g.data)
       (back : ∀ st', RetOf (fun m₁ m' ↦ CallocPost (ghostRt rt S tb R W X m) S' σ m₁ m' ∧ m'.df = false) g.data st' → mid st')
   | realloc {S' : Nat} {σ : RtState} {n0 : Nat} (budget : rt.budget ≤ S') (sub : ∀ q, scratchRet g.data S' q → scratchRet m S q)
       (pc : g.pc = Kraken.label! "realloc")
-      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ (reg g.data .rdi, n0) ∈ σ.live ∧ 0 < (reg g.data .rsi).toNat ∧ g.data.df = false) (own : (reg g.data .rdi, n0) ∉ H)
+      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ (reg g.data .rdi, n0) ∈ σ.live ∧ 0 < (reg g.data .rsi).toNat ∧ CallRule g.data) (own : (reg g.data .rdi, n0) ∉ H)
       (back : ∀ st', RetOf (fun m₁ m' ↦ let p := reg m₁ .rdi; let n := (reg m₁ .rsi).toNat; let q := reg m' .rax
         (∃ σ', ((q = 0 ∧ RtPost (ghostRt rt S tb R W X m) S' σ σ' (fun _ ↦ False) m₁ m' ∧ σ'.live = σ.live) ∨
           (q ≠ 0 ∧ RtPostRel (ghostRt rt S tb R W X m) S' σ σ' (InRange p n0) (InRange p n0) m₁ m' ∧
@@ -61,7 +63,7 @@ inductive GAlloc [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W 
             σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m₁ m') ∧ m'.df = false) g.data st' → mid st')
   | free {S' : Nat} {σ : RtState} {n : Nat} (budget : rt.budget ≤ S') (sub : ∀ q, scratchRet g.data S' q → scratchRet m S q)
       (pc : g.pc = Kraken.label! "free")
-      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ (reg g.data .rdi, n) ∈ σ.live ∧ g.data.df = false) (own : (reg g.data .rdi, n) ∉ H)
+      (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ (reg g.data .rdi, n) ∈ σ.live ∧ CallRule g.data) (own : (reg g.data .rdi, n) ∉ H)
       (back : ∀ st', RetOf (fun m₁ m' ↦ FreePost (ghostRt rt S tb R W X m) S' σ n m₁ m' ∧ m'.df = false) g.data st' → mid st')
 
 end
@@ -354,7 +356,7 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
       exact not_both (live_apart hpre.2.2.1.2.1 _ hb _ hl fun e ↦ hn (e ▸ hb')) (Nat.le_of_lt (hpre.2.2.1.2.2 b hb).2.2.2.2.2)
         (Nat.le_of_lt (hpre.2.2.1.2.2 b' hl).2.2.2.2.2) hq hq'
   have call : ∀ {S' σ}, rt.budget ≤ S' → (∀ q, scratchRet gd S' q → scratchRet m S q) → RtPre (ghostRt rt S tb R W X m) S' σ gd →
-      gd.df = false → HeapCall rt S S' m ⟨{ gd with dmem := d }, gpc⟩ := fun hb hsub hpre hdf ↦
+      CallRule gd → HeapCall rt S S' m ⟨{ gd with dmem := d }, gpc⟩ := fun hb hsub hpre hdf ↦
     ⟨hb, ⟨hpre.1.1, hpre.1.2.1, fun i hi ↦ by
       have h1 : d.get? (rspOf gd - BitVec.ofNat 64 _ + BitVec.ofNat 64 i) = gd.dmem.get? _ :=
         hs.rd _ (.inr (.inr (.inl (hsub _ (range_at _ hi)))))

@@ -258,7 +258,7 @@ theorem tail_ret {k k2 Sf : Nat} (hp : Placed (pe.take 69) k) (hp2 : Placed code
     exact
       { ok := h.run.ok
         pre := hpre
-        df := hA.df
+        df := .of h.run.df.align hA.df
         obj := fun o ho ↦ by
           obtain ⟨hm, hn, hs, hg⟩ := h.run.obj o (hos o ho)
           exact ⟨fun i hi ↦ hf.kept_at (hm i hi) (hs i hi).1 fun h ↦ h, hn,

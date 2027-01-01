@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Push
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Swap
 public import ProverAsm.Heavy
@@ -243,7 +244,7 @@ theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
     have hentry : ∀ t < 24, g 85 + BitVec.ofNat 64 t = xn.1 + BitVec.ofNat 64 (96 + 24 * i + t) :=
       fun t _ => he85 t
     have hpreG : GrowOnePreFor 2 rt Sc σ h0 st1.data := by
-      refine ⟨hrtA1.1, rtPre_call hpre hSc hrtA1.2.1 hk1 hrsp, ?_, ?_, ?_, ⟨?_, ?_⟩, ?_, ?_⟩
+      refine ⟨by call_rule hrtA1.1, rtPre_call hpre hSc hrtA1.2.1 hk1 hrsp, ?_, ?_, ?_, ⟨?_, ?_⟩, ?_, ?_⟩
       · rw [hrdi]
         refine ⟨?_, ?_⟩
         · have := ProverAsm.Bus.X64.wordAt_of_usizeAt a2'

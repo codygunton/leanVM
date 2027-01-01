@@ -186,7 +186,7 @@ theorem not_randomStateSpec [Host] {rt : Runtime} {S : Nat} {SM : BitVec 64 → 
     (hpl : Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code kl) (hpn : Placed ProverX64V3Clmul.Isa.ErrorError.code kn)
     (hpd : Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd) (hpo : Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
     (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr") (hSt : St + 16 ≤ S) (h848 : 848 ≤ S)
-    (hdf : m.df = false) (hrt : RtPre rt S σ m) (hk : KeysPre SM tb σ m S) (hnd : ¬KeysDrawn tb m.dmem) (hb : BadCall m.dmem)
+    (hdf : CallRule m) (hrt : RtPre rt S σ m) (hk : KeysPre SM tb σ m S) (hnd : ¬KeysDrawn tb m.dmem) (hb : BadCall m.dmem)
     (hu : ∀ st : MachineState, st.pc = Kraken.label! unwrapFailedLabel → ¬ Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m) st)
     (hr : ∀ st : MachineState, st.pc = retOf m → ¬ Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! unwrapFailedLabel) st) :
     ¬ RandomStateSpec rt S SM tb := fun h ↦ by

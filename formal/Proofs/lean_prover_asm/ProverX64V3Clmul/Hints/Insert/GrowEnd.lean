@@ -2,7 +2,9 @@ module
 
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Insert.GrowLoop
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Index::insert` past half full, and `Index::insert` (x86-64)
@@ -107,7 +109,7 @@ theorem kfree_edge (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hSb :
   have hIS : Apart (aOf m0) 56 hc.slots (16 * t.slots.size) := by
     unfold Apart; have := G.a_sl; omega
   refine Eventually.monoR (At2.callR hA hm hpc (hC.free S hSb σc (16 * t.slots.size))
-    ⟨⟨hpre1, by rw [hrdi]; exact hlive.1, by rw [hrdi]; exact gc_free_off gc1 hr1 hmS, hm.df.trans r.gc.df,
+    ⟨⟨hpre1, by rw [hrdi]; exact hlive.1, by rw [hrdi]; exact gc_free_off gc1 hr1 hmS, (by call_rule hm.df.trans r.gc.df),
         fun q _ ↦ hC.thaw _ q⟩,
       hac.stk.below hr1 (Nat.le_refl _) gc1.pre.1.1.1 gc1.pre.1.1.2.1⟩ rfl (σ := [])
     (res := []) (resM := []) (p := 5) (lim := lim0) (clim := []) (cp := [])

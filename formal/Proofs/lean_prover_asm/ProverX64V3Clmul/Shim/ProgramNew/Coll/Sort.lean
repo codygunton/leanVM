@@ -4,9 +4,11 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Coll.SortMove
 public import ProverAsm.Bus.X64.Sort.Kit
 public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Coll.SortCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Program::new`'s sort (`SortStep`)
@@ -607,7 +609,7 @@ theorem srt_step {Sd : Nat} (hdrift : DriftsortBcFail rt Sd) (hSd : Sd + fsz ≤
       have : List.length ∘ entBytes = fun _ ↦ 32 := funext entBytes_length
       simp [List.length_flatten, this, Nat.mul_comm]
     have hPc : DriftsortBcPre rt Sd σ1 (es.map entBytes) st1.data := by
-      refine ⟨rtPre_call hr.2 hSd hrtA hk0 hrsp, hdf1, ?_, by rw [List.length_map]; omega,
+      refine ⟨rtPre_call hr.2 hSd hrtA hk0 hrsp, (by call_rule hdf1), ?_, by rw [List.length_map]; omega,
         by rw [List.length_map]; exact hL, fun e he' => ?_, by rw [hrdi]; exact hbytes,
         fun q hq => ?_, by rw [hrdi, List.length_map]; exact hrtA.got.2.1 _ hxl,
         by rw [hrdi, List.length_map]; exact (hrtA.2.1.1.2.2 _ hxl).2.2.2.2.2⟩

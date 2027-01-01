@@ -6,8 +6,10 @@ public import ProverAsm.Whir.X64.Ring.Stops
 public import ProverAsm.Bus.X64.LayoutTables.Leaf
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Commit.X64.Digests
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverAsm.Whir.X64.Ring.Walks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The ring switch's claims phase, step by step
@@ -333,7 +335,7 @@ theorem c0_call (hp : Placed code k)
   subst hd
   have hS8 : 8 ≤ S := by omega
   have hoff := ringOut_off h hS8 hA
-  obtain ⟨hRt, -, hdf, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
+  obtain ⟨hRt, h16, hdf, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
   have hstk : StackOk m0 S := hRt.1
   obtain ⟨hok, hcov, hwr, hrspS, hrdiS⟩ := w0_malloc_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA w0 ⟨rfl, trivial⟩ ⟨fun st1 hh => ?_, trivial⟩
@@ -355,7 +357,8 @@ theorem c0_call (hp : Placed code k)
       ∀ i < n, InRegions (ringOut b point.length m0) (a + BitVec.ofNat 64 i) := fun r a n hr i hi =>
     inRegions_out ⟨(a, n), List.mem_of_getElem? (by rw [c0_env_regions] at hr; exact hr),
       inRange_add (a := a) hi⟩
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; decide, hm.df.trans hdf⟩ rfl (σ := [])
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; decide,
+    .of (by rw [hrsp, Fragment.fragBase_toNat hF.1]; have : (rspOf m0).toNat % 16 = 0 := h16; have := hF.1; omega) (hm.df.trans hdf)⟩ rfl (σ := [])
     (res := [(.rax, 26)]) (resM := []) (p := 5) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) hok ?_)
     fun st2 h => ⟨_, h⟩
@@ -600,7 +603,7 @@ theorem cN_call (hp : Placed code k)
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cT
       (PB rt σ0 sc m0 fun _ => []) g' st2 (rtRel σ0.own)) st := by
-  obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -, -, htm, htnw, hto⟩ := h
+  obtain ⟨hRt, h16, -, -, -, -, -, -, -, -, -, -, hF, -, -, htm, htnw, hto⟩ := h
   have hS8 : 8 ≤ S := by omega
   have hstk : StackOk m0 S := hRt.1
   obtain ⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, -⟩ := hA.p
@@ -621,7 +624,7 @@ theorem cN_call (hp : Placed code k)
     ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ1
   refine Eventually.mono (At2.call hA hm hpc hspec ⟨hPc,
       by rw [hrdi]; exact fun i hi => hk1.getRt (hto i hi) (htm i hi),
-    by rw [hrdi]; exact htnw, hm.df.trans hdf⟩ rfl (σ := []) (res := []) (resM := []) (p := 6) (lim := limT)
+    by rw [hrdi]; exact htnw, .of (by rw [hrsp, Fragment.fragBase_toNat hF.1]; have : (rspOf m0).toNat % 16 = 0 := h16; have := hF.1; omega) (hm.df.trans hdf)⟩ rfl (σ := []) (res := []) (resM := []) (p := 6) (lim := limT)
     (clim := []) (cp := []) (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     hok ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ2, hpost, hlive, _⟩, hdf2⟩
@@ -653,7 +656,7 @@ theorem cT_call (hp : Placed code k)
   have harg := arg_walk (k := k) h hS8 hslA
   have hfs : (rspOf m0).toNat + 18008 ≤ b.slices.toNat ∨ b.slices.toNat + 24 * sHat.length ≤ (rspOf m0).toNat - 8 :=
     arg_apart h hS8 (List.mem_append_left _ hslA) (show 0 < 24 * sHat.length by rw [h.2.2.2.2.2.2.2.2.1]; decide)
-  obtain ⟨hRt, -, -, -, -, -, -, ⟨-, -, -, ⟨⟨cap, h24, h32, -, -, hcap, -⟩, hsl⟩⟩, hlen, -, -, -, hF, -⟩ := h
+  obtain ⟨hRt, h16, -, -, -, -, -, ⟨-, -, -, ⟨⟨cap, h24, h32, -, -, hcap, -⟩, hsl⟩⟩, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0 ++ ringRodata) m0 [] := hF
   have hstk : StackOk m0 S := hRt.1
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
@@ -735,7 +738,9 @@ theorem cT_call (hp : Placed code k)
     · unfold NoWrap; rw [hdN]; omega
     · unfold Apart; rw [hdN]; omega
     · unfold Apart; rw [hdN, Fragment.fragBase_toNat hR8]; omega
-  refine Eventually.mono (At2.call hA hm hpc hmc ⟨hPm, hPc.1, hm.df.trans hdf⟩ rfl (σ := []) (res := [])
+  refine Eventually.mono (At2.call hA hm hpc hmc ⟨hPm, hPc.1, .of_rt (.of (by rw [hrsp, Fragment.fragBase_toNat hF.1]; have : (rspOf m0).toNat % 16 = 0 := h16; have := hF.1; omega) (hm.df.trans hdf)) hPc
+      fun q hq => hF.not_own hstk hS8 (X := fun _ => False) (fun _ h => h.elim)
+      (fun a h => (hrt1.2.2.2.1 a h).imp_right .inl) (hF.inFrag_slot (o := 10280) (n := 1536) (by omega) (by rwa [hrdi, hrdx] at hq))⟩ rfl (σ := []) (res := [])
     (resM := []) (p := 6) (lim := dirtyC) (clim := [(0, 10288, 11824)]) (cp := [])
     (Rc := fun a => False ∨ scratch st1.data Sr a) hok ?_) fun st2 h => .inl ⟨_, h⟩
   rintro st2 ⟨⟨⟨d, ⟨-, hbytes, hsod, hsvd⟩, hsc⟩, hk2⟩, hdf2⟩
@@ -784,7 +789,7 @@ theorem cS_call (hp : Placed code k)
       ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cJ
         (PJ rt σ0 sc m0 sHat point) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hg22, hg23, h24n⟩ := point_ghosts h hA.p.1.2.1
-  obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
+  obtain ⟨hRt, h16, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   have hlenB : (sHat.flatMap E.toBytes).length = 1536 := by
     rw [ProverAsm.Bus.X64.LayoutTables.esBytes_length, hlen]
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
@@ -834,7 +839,8 @@ theorem cS_call (hp : Placed code k)
     rw [show reg st1.data .rdi = _ from hm.regs _ _ hrdiS, sz24_eval hg23, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt h24n]
   have hcp1 := slot_walk hF hoff hA rfl hfresh (o := 10280) hlenB (by omega) hm (by decide) hwr hcp
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ1) ⟨hPc, by rw [hrdi]; omega, hm.df.trans hdf⟩ rfl (σ := [])
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ1) ⟨hPc, by rw [hrdi]; omega,
+    .of (by rw [hrsp, Fragment.fragBase_toNat hF.1]; have : (rspOf m0).toNat % 16 = 0 := h16; have := hF.1; omega) (hm.df.trans hdf)⟩ rfl (σ := [])
     (res := [(.rax, 27)]) (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) hok ?_)
     fun st2 h => .inl ⟨_, h⟩
@@ -906,7 +912,7 @@ theorem cP_call (hp : Placed code k)
   have hS8 : 8 ≤ S := by omega
   have harg := arg_walk (k := k) h hS8 (a := b.point) (xs := point) (by simp [RingLoc.args])
   obtain ⟨hg22, hg23, h24n⟩ := point_ghosts h hA.p.1.1.2.1
-  obtain ⟨hRt, -, -, -, -, -, -, ⟨-, -, ⟨-, hpt⟩, -⟩, hlen, -, -, -, hF, -⟩ := h
+  obtain ⟨hRt, h16, -, -, -, -, -, ⟨-, -, ⟨-, hpt⟩, -⟩, hlen, -, -, -, hF, -⟩ := h
   have hlenB : (sHat.flatMap E.toBytes).length = 1536 := by
     rw [ProverAsm.Bus.X64.LayoutTables.esBytes_length, hlen]
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
@@ -970,7 +976,10 @@ theorem cP_call (hp : Placed code k)
       rw [inRange_iff hF.noWrap]
       rw [inRange_iff hnw8] at h2
       omega
-  refine Eventually.mono (At2.call hA hm hpc hmc ⟨hPm, hPc.1, hm.df.trans hdf⟩ rfl (σ := []) (res := [])
+  refine Eventually.mono (At2.call hA hm hpc hmc ⟨hPm, hPc.1, .of_rt (.of (by rw [hrsp, Fragment.fragBase_toNat hF.1]; have : (rspOf m0).toNat % 16 = 0 := h16; have := hF.1; omega) (hm.df.trans hdf)) hPc fun q hq => by
+      rw [hrdi, hrdx] at hq
+      obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hfc.2.2.2.1 hq
+      exact hPc.2.2.1.1 _ hfc.1 i hi⟩ rfl (σ := []) (res := [])
     (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a => InRange (g 27) (24 * point.length) a ∨ scratch st1.data Sr a) hok ?_) fun st2 h => .inl ⟨_, h⟩
   rintro st2 ⟨⟨⟨d, ⟨-, hbytes, hsod, hsvd⟩, hsc⟩, hk2⟩, hdf2⟩
@@ -1038,7 +1047,7 @@ theorem cJ_call (hp : Placed code k)
       (PJ rt σ0 sc m0 sHat point) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cK (PK rt σ0 sc m0 sHat point) g' st' (rtRel σ0.own)) st := by
-  obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
+  obtain ⟨hRt, h16, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   have hS8 : 8 ≤ S := by omega
   have hstk : StackOk m0 S := hRt.1
@@ -1095,7 +1104,9 @@ theorem cJ_call (hp : Placed code k)
     · unfold NoWrap; rw [hsN]; omega
     · unfold Apart; rw [hdN, hsN]; omega
     · unfold Apart; rw [hdN, Fragment.fragBase_toNat hR8]; omega
-  refine Eventually.mono (At2.call hA hm hpc hmc ⟨hPm, hPc.1, hm.df.trans hdf⟩ rfl (σ := []) (res := [])
+  refine Eventually.mono (At2.call hA hm hpc hmc ⟨hPm, hPc.1, .of_rt (.of (by rw [hrsp, Fragment.fragBase_toNat hF.1]; have : (rspOf m0).toNat % 16 = 0 := h16; have := hF.1; omega) (hm.df.trans hdf)) hPc
+      fun q hq => hF.not_own hstk hS8 (X := fun _ => False) (fun _ h => h.elim)
+      (fun a h => (hrt1.2.2.2.1 a h).imp_right .inl) (hF.inFrag_slot (o := 5248) (n := 1536) (by omega) (by rwa [hrdi, hrdx] at hq))⟩ rfl (σ := []) (res := [])
     (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := [(0, 5256, 6792)]) (cp := [])
     (Rc := fun a => False ∨ scratch st1.data Sr a) hok ?_) fun st2 h => ⟨_, h⟩
   rintro st2 ⟨⟨⟨d, ⟨-, hbytes, hsod, hsvd⟩, hsc⟩, hk2⟩, hdf2⟩
@@ -1144,7 +1155,7 @@ theorem cK_call (hp : Placed code k)
       (PK rt σ0 sc m0 sHat point) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cB (PC rt σ0 sc m0 sHat point) g' st' (rtRel σ0.own)) st := by
-  obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
+  obtain ⟨hRt, h16, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   have hS8 : 8 ≤ S := by omega
   have hstk : StackOk m0 S := hRt.1
@@ -1240,7 +1251,8 @@ theorem cK_call (hp : Placed code k)
       rw [inRange_iff hF.noWrap]
       rw [inRange_iff hnw8] at h2
       omega
-  refine Eventually.mono (At2.call hA hm hpc hmc ⟨hPm, hPc.1, hm.df.trans hdf⟩ rfl (σ := []) (res := [])
+  refine Eventually.mono (At2.call hA hm hpc hmc ⟨hPm, hPc.1, .of_rt (.of (by rw [hrsp, Fragment.fragBase_toNat hF.1]; have : (rspOf m0).toNat % 16 = 0 := h16; have := hF.1; omega) (hm.df.trans hdf)) hPc fun q hq =>
+      (hS5 q (hdst q (by rwa [hrdi, hrdx] at hq))).1⟩ rfl (σ := []) (res := [])
     (resM := []) (p := 6) (lim := limK) (clim := [(5, 24, 1560)]) (cp := [])
     (Rc := fun a => False ∨ scratch st1.data Sr a) hok ?_) fun st2 h => ⟨_, h⟩
   rintro st2 ⟨⟨⟨d, ⟨-, hbytes, hsod, hsvd⟩, hsc⟩, hk2⟩, hdf2⟩

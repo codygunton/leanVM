@@ -7,7 +7,9 @@ public meta import ProverAsm.Runtime.X64.RustAlloc
 public import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAllocZeroed
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAllocZeroed
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `__rust_alloc_zeroed` (x86-64)
@@ -564,7 +566,7 @@ theorem post2_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0
     exact ⟨by rw [hd]; exact hH.1, hH.2⟩
 
 /-- **After `posix_memalign`**: the return of `0`, or `memset` of the block and the return. -/
-theorem post_step (hp : NativeRustcX64.Placed code k) (hms : MemsetSpec rt Sp) (hS : Sp + 32 ≤ S)
+theorem post_step (hp : NativeRustcX64.Placed code k) (hrule : CallRule m0) (hms : MemsetSpec rt Sp) (hS : Sp + 32 ≤ S)
     (hpre : RtPre rt S σ0 m0) (hn : 0 < (reg m0 .rdi).toNat) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
@@ -614,9 +616,9 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hms : MemsetSpec rt Sp) (
         (g 22 + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat + 8) :=
       fun i hi h => handed_not_stack hpre hH hi h.1 h.2
     have hnw : NoWrap (g 22) (reg m0 .rdi).toNat := hH.2.1
-    have hPc : (fun m ↦ MemsetPre m ∧ StackOk m Sp ∧ m.df = false) st1.data := by
+    have hPc : (fun m ↦ MemsetPre m ∧ StackOk m Sp ∧ DataRule rt (CopyMem Sp m) m) st1.data := by
       refine ⟨⟨stackOk_callee hpre (n := 0) (by omega) hrsp hst, ?_, ?_, ?_⟩,
-        stackOk_callee hpre (by omega) hrsp hst, hm.df.trans hdf⟩
+        stackOk_callee hpre (by omega) hrsp hst, ?data⟩
       · rw [hrdi, hrdx]; exact fun i hi => hk1 _ (hH.1 i hi)
       · rw [hrdi, hrdx]; exact hnw
       · rw [hrdi, hrdx]
@@ -631,6 +633,20 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hms : MemsetSpec rt Sp) (
           · exact ⟨(rspOf m0).toNat - 32 - (g 22).toNat, by omega, by omega, by omega⟩
         obtain ⟨i, hi, hi1, hi2⟩ := this
         exact hbs i hi (by rw [toNat_off hnw hi]; omega)
+      case data =>
+        refine .of_inv (hrule.sub hrsp (by decide) (hm.df.trans hdf)) (rt.inv_frame σ1 _ _ hinv1 fun q ho => hso1 q fun h => ?_) fun q hq ho => ?_
+        · have he := inLim_ent hpre hS32 hreg (L := [(0, 0, 32)]) rfl h
+          exact (by have h1 := (hown1 q ho).resolve_left fun h => he.2 (.inl h); have h2 := he.1; unfold Unm at h1; rw [Option.isNone_iff_eq_none.mp h1] at h2; cases h2)
+        · rcases hq with hq | hq
+          · rw [hrdi, hrdx] at hq
+            obtain ⟨i, hi, rfl⟩ := byte_of_inRange hnw hq
+            exact hH.2.2 i hi |>.2.1 ho
+          · have hr : (rspOf st1.data).toNat = (rspOf m0).toNat - 32 := by rw [hrsp, h32]
+            have hb := rsp_sub (x := rspOf st1.data) (n := Sp) (by omega)
+            unfold scratchRet InRange at hq
+            rw [BitVec.toNat_sub, hb, hr] at hq
+            have hs := stack_ok hpre (a := q) (by omega) (by omega)
+            exact (by have h1 := (hown1 q ho).resolve_left hs.2; have h2 := hs.1; unfold Unm at h1; rw [Option.isNone_iff_eq_none.mp h1] at h2; cases h2)
     -- what `memset` writes: the block and its scratch stack
     have hRc : ∀ a, (InRange (g 22) (reg m0 .rdi).toNat a ∨ scratch st1.data Sp a) → Out σ0 S m0 a ∨ Unm m0 a := by
       rintro a (ha | ha)
@@ -754,11 +770,11 @@ theorem scratch_ret {m : MachineData} {S : Nat} {a : BitVec 64} (h : scratch m S
 follows it. -/
 theorem entry_step (hp : NativeRustcX64.Placed code k) (hcal : CallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
     (hms : MemsetSpec rt Sp) (hS : Sp + 32 ≤ S) (hpre : RtPre rt S σ0 m0)
-    (hn : 0 < (reg m0 .rdi).toNat) (hdf : m0.df = false) {j : Nat} (hj : (reg m0 .rsi).toNat = 2 ^ j)
+    (hn : 0 < (reg m0 .rdi).toNat) (hdf : CallRule m0) {j : Nat} (hj : (reg m0 .rsi).toNat = 2 ^ j)
     (h16 : (reg m0 .rsi).toNat ≤ (reg m0 .rdi).toNat → (reg m0 .rsi).toNat ≤ 16) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
   have hS32 : 32 ≤ S := by omega
-  have hA := entry_at (k := k) hpre hdf hS32
+  have hA := entry_at (k := k) hpre hdf.df hS32
   have hreg : (entry.envAt k (g0 m0) m0).regions = frameRs m0 := entry_regions m0
   obtain ⟨⟨hS0, hS1, -⟩, hinv0, -, -, hgs0, hoff⟩ := id hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
@@ -811,7 +827,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hcal : CallocSpec rt S) 
     obtain ⟨d, pc⟩ := st
     simp only [Stop.Ok] at hpc
     subst hpc
-    refine Eventually.mono (hcal σ0 d ⟨hPc, by rw [hnp]; exact hn, hm.df.trans hdf⟩)
+    refine Eventually.mono (hcal σ0 d ⟨hPc, by rw [hnp]; exact hn, (by call_rule hm.df.trans hdf.df)⟩)
       fun st' ⟨h1, h2, ⟨σ', hal, hz⟩, hdf'⟩ =>
         ⟨h1.trans (ProverX64V3Clmul.Runtime.retOf_congr hrsp hret), by rw [h2, hrsp], ⟨σ', ?_, ?_⟩,
           hdf'⟩
@@ -854,9 +870,9 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hcal : CallocSpec rt S) 
         (reg st1.data .rdi + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat - 16 := fun i hi => by
       rw [toNat_add_ofNat _ _ (by omega), hout']
       omega
-    have hPre : PosixMemalignPre rt Sp σ0 st1.data ∧ st1.data.df = false := by
+    have hPre : PosixMemalignPre rt Sp σ0 st1.data ∧ CallRule st1.data := by
       refine ⟨⟨hPc, by rw [hrsi]; exact palign.1, fun i hi => ?_, by unfold NoWrap; omega,
-        fun i hi => ⟨?_, ?_⟩, fun l hl i hi hin => ?_, by rw [hrdx]; exact hn⟩, hm.df.trans hdf⟩
+        fun i hi => ⟨?_, ?_⟩, fun l hl i hi hin => ?_, by rw [hrdx]; exact hn⟩, (by call_rule hm.df.trans hdf.df)⟩
       · exact hk1 _ (stack_ok hpre (a := reg st1.data .rdi + BitVec.ofNat 64 i)
           (by have := hob i hi; omega) (by have := hob i hi; omega)).1
       · exact (stack_ok hpre (a := reg st1.data .rdi + BitVec.ofNat 64 i) (by have := hob i hi; omega)
@@ -880,7 +896,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hcal : CallocSpec rt S) 
       (P' := PostP rt σ0 S m0) (σ := []) (res := [(.rax, 21)]) (resM := [(0, 8, 22)]) (p := 4)
       (lim := [(0, 0, 32)]) (clim := [(0, 8, 16)]) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sp a ∨ (st1.data.dmem.get? a).isNone)
-      (by decide +kernel) ?_) fun st2 hA2 => post_step hp hms hS hpre hn hA2
+      (by decide +kernel) ?_) fun st2 hA2 => post_step hp hdf hms hS hpre hn hA2
     rintro st2 ⟨⟨σ', hres, hhk2⟩, hdf2⟩
     have hhk1 : HoleKept m0 st1.data := HoleKept.of_sameOutside hso1 fun _ h =>
       (inLim_ent hpre hS32 hreg (L := [(0, 0, 32)]) rfl h).1

@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Runtime.X64.Fmt.View
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The `String` that `format!`'s functions write
@@ -76,7 +78,7 @@ structure Run [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 6
 and the return address; the stack, the header, and what the runtime owns or takes with the buffer, in the view. -/
 structure WPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (m : MachineData) : Prop where
-  df : m.df = false
+  df : CallRule m
   rt : RtPre rt S σ m
   str : StrAt σ L a b m.dmem
   off : ∀ p, GX a b p → ¬scratchRet m S p
@@ -195,7 +197,7 @@ theorem WPre.stk_kept (h : WPre rt S σ0 L a b0 m0) (hk : KeptRel (rtRel (Rl σ0
   hk.getRt (fun h' ↦ h.old_off (old_of_rl h') hs) (mapped_of_scratchRet h.rt.1 hs)
 
 theorem WPre.run (h : WPre rt S σ0 L a b0 m0) : Run rt σ0 L a b0 m0 σ0 b0 m0 where
-  df := h.df
+  df := h.df.df
   rt := ⟨⟨⟨h.rt.2.1, h.rt.2.2.1, h.rt.2.2.2.2.1⟩, rfl, rfl⟩, fun _ hp ↦ .inl hp⟩
   str := h.str
   buf := fun _ hp ↦ .inr (.inr hp)
@@ -251,8 +253,8 @@ theorem Run.trans (h1 : Run rt σ0 L a b0 m0 σ1 b1 m1) (h2 : Run rt σ1 L a b1 
 
 /-- **A callee's precondition**, entered `F` bytes below the entry's RSP. -/
 theorem Run.pre (h : WPre rt S σ0 L a b0 m0) (hr : Run rt σ0 L a b0 m0 σ b d1) (hSf : Sf + F ≤ S)
-    (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F) : WPre rt Sf σ L a b d1 where
-  df := hr.df
+    (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F) (hF16 : F % 16 = 0 := by decide) : WPre rt Sf σ L a b d1 where
+  df := (by call_rule hr.df)
   rt := rtPre_callee h.rt hSf (fun p hp ↦ h.off p (.inr hp)) hd hr.kept hr.rt
   str := hr.str
   off := fun p hp hs ↦ by

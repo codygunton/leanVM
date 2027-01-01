@@ -164,7 +164,7 @@ theorem ret_run (hp : Placed code c.k) (hL : Layout c)
       rspOf st'.data = rspOf c.m0 + 8#64 ∧ SegRunPost c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads
         c.x0 c.es0 c.bl0 c.m0 st'.data) st := by
   have hb := h.base
-  have B := hb.sofar.toBase (bl := []) rfl hb.at'.2 hb.df (fun x hx ↦ absurd hx List.not_mem_nil)
+  have B := hb.sofar.toBase (bl := []) hL.align rfl hb.at'.2 hb.df (fun x hx ↦ absurd hx List.not_mem_nil)
     List.nodup_nil
   have D := B.dropping (EW := Ends.NoX)
   have hwf := D.wf B (ex := []) (ret := (Host.addrOf (c.k + 0)).toBitVec) (by simp) (by simp) (by simp)

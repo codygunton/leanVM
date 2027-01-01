@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Steps45
 public import ProverAsm.Witness.X64.Tramp.Round.Words
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The segment worker (x86-64): output `c` written (node 46)
@@ -310,9 +311,11 @@ theorem slot_step (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) (hp : Placed code
     rw [show SegRun.slot c.E.base cc + 8#64 = SegRun.slot c.E.base cc + BitVec.ofNat 64 8 from rfl,
       sN 8 (by decide)]
     unfold outBytes at *; omega
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data c.S ∧ st1.data.df = false := by
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data c.S ∧ DataRule c.rt (CopyMem c.S st1.data) st1.data := by
     refine ⟨⟨⟨Nat.zero_le _, hpre.1.2.1, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, hpre.1,
-      hm.df.trans hdf⟩
+      .of_rt (.of (by rw [hrsp1]; exact he.base_al) (hm.df.trans hdf)) hpre fun q hq ho ↦ by
+        rw [hdst, hlen] at hq
+        exact slot_not_heapish he h1 h2 (dstIn hq) (hrt1.own q ho)⟩
     · rw [hrsp1, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact hmapF i (by simp only [frameSize]; omega)
     · rw [hdst, hlen]; intro i hi; rw [dstE]; exact hmapS _ (by unfold outBytes; omega)

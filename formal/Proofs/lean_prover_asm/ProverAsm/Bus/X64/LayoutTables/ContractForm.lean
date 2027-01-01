@@ -241,7 +241,7 @@ def namedStack (Sr : Nat) : Nat := Sr + 80
 section
 variable [Kraken.Labels]
 
-/-- `named(columns)`'s precondition: `RtPre`, the direction flag clear; RDI the 24 bytes of the result
+/-- `named(columns)`'s precondition: `RtPre`, the calling rule; RDI the 24 bytes of the result
 `Vec<String>`, neither the runtime's nor on the stack, apart from the GOT slots; RSI and RDX the slice of the names
 `cs` (`&str`s at `pc`), at least one (the code calls `malloc(24 · n)` with no test of `n` and tests its copy loop
 at the bottom, `incq %r14; cmpq %r14, 8(%rsp); jne .LBB1190_2`, so it copies a first name whatever `n`), at most

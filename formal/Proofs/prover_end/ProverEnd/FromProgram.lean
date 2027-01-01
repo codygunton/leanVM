@@ -37,7 +37,8 @@ variable [Host] {rt : Runtime} {T k : Nat} {σ : RtState} {x : ProverAsm.Stateme
   {H : BitVec 64 → Prop} {m : MachineData} {Block : Type} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
 /-- **`cpu::prove` from its entry to the cuts of `prove_execution`'s build**, or to a stop, for a caller that has the program of `x` in memory, on an input for which the statement's executor halts.
-`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process. -/
+`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_from_program_of_execute_libDf
     -- The placed code: `cpu::prove` at `k`, `prove_execution` at `cd`.
     (hl : ListPlaced) (hm : MorePlaced) (hk : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -46,6 +47,7 @@ theorem prove_from_program_of_execute_libDf
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : LibDf rt rt.budget tb off) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (_hrule : CallRule m)
     -- The state at the call, and the program is the input's.
     (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts.
@@ -54,7 +56,8 @@ theorem prove_from_program_of_execute_libDf
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hT hSw
   exact prove_from_program hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv hρ hex (replayFactsOf hex) (replayParts_of_execute hex _)
 
-/-- `prove_from_program_of_execute_libDf`, on a host where every step keeps the direction flag. -/
+/-- `prove_from_program_of_execute_libDf`, on a host where every step keeps the direction flag.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem prove_from_program_of_execute
     -- The placed code: `cpu::prove` at `k`, `prove_execution` at `cd`.
     (hl : ListPlaced) (hm : MorePlaced) (hk : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -63,12 +66,13 @@ theorem prove_from_program_of_execute
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (hrule : CallRule m)
     -- The state at the call, and the program is the input's.
     (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (ProgramEnd Block (progCtx k rt T σ m) tb (tb + addrOf workerIdDtpoffLabel) off cd (rt.budget + 5896) (fun _ ↦ H) x (replayFactsOf hex)) ⟨m, Host.addrOf k⟩ :=
-  prove_from_program_of_execute_libDf hl hm hk hcd L E hRC (.of_contracts hdk hRC) hge hT hSw I hP hsp hv hρ hex
+  prove_from_program_of_execute_libDf hl hm hk hcd L E hRC (.of_contracts hdk hRC) hge hT hSw hrule I hP hsp hv hρ hex
 
 end
 

@@ -5,6 +5,8 @@ public import ProverAsm.Model.Hints.Equiv
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
 public import ProverX64V3Clmul.Execute.SegWalk.Locals
 public import ProverX64V3Clmul.Execute.SegWalk.Op
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # Code on a segment's machine after a step (x86-64)

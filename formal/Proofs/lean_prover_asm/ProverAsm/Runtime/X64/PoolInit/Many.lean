@@ -2,8 +2,10 @@ module
 
 public import ProverAsm.Runtime.X64.PoolInit.Array
 public import ProverAsm.Runtime.X64.PoolInit.Made
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Runtime.X64.PoolInit.Walks
 import ProverAsm.Runtime.X64.StopSite
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `POOL`'s closure with two threads or more (x86-64)
@@ -644,7 +646,7 @@ theorem to_loop (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P
       rw [hdi1]
       exact fun t ht ↦ hi1.fr.off _ (fun h ↦ hs.idxOff _ (inRange_ofNat ht (by omega)) (.inl (.inr (.inr (.inl h)))))
         (hs.idxMap t ht),
-      by rw [hdi1]; exact hs.idxNw, hi1.df⟩) fun st2 ⟨hpc2, hr2, ⟨σ3, hpost, hlive, hax, hh2⟩, hdf2⟩ ↦ ?_
+      by rw [hdi1]; exact hs.idxNw, (by call_rule hi1.df)⟩) fun st2 ⟨hpc2, hr2, ⟨σ3, hpost, hlive, hax, hh2⟩, hdf2⟩ ↦ ?_
   have hret : retOf st1.data = Host.addrOf (k + 116) := hh.2.2.2
   rw [hret] at hpc2
   rw [hr1] at hr2
@@ -914,7 +916,7 @@ theorem closure_to_loop (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec r
   refine Eventually.bind (to_malloc_many hp hE h) fun st1 hst1 ↦ ?_
   rcases hst1 with hs' | ⟨hpc1, hret1, hi1, hr1, hdi1, -, h151, hT⟩
   · exact .done _ (.inr hs')
-  refine Eventually.bind (malloc_step hp hE.alloc hmal h.rtp (N := 24 * T) (by omega) (by omega) hpc1 hret1 hi1 hr1 hdi1)
+  refine Eventually.bind (malloc_step hp hE.alloc hmal h.rtp h.al (N := 24 * T) (by omega) (by omega) hpc1 hret1 hi1 hr1 hdi1)
     fun st2 hst2 ↦ ?_
   rcases hst2 with hs' | ⟨hpc2, hr2, σ1, hi2, hbw, hl1, hsv⟩
   · exact .done _ (.inr hs')
@@ -922,7 +924,7 @@ theorem closure_to_loop (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec r
     fun st3 hst3 ↦ ?_
   rcases hst3 with hs' | ⟨hpc3, hret3, hi3, hr3, hdi3, hsi3, hdx3, hbx3, h143, h153, hbw3, hrow3⟩
   · exact .done _ (.inr hs')
-  refine Eventually.bind (posix_step hp hE.alloc hpos h.rtp hpc3 hret3 hi3 hr3 hdi3 hsi3 hdx3) fun st4 hst4 ↦ ?_
+  refine Eventually.bind (posix_step hp hE.alloc hpos h.rtp h.al hpc3 hret3 hi3 hr3 hdi3 hsi3 hdx3) fun st4 hst4 ↦ ?_
   rcases hst4 with hs' | ⟨hpc4, hr4, σ2, p, hi4, hpost, hng, hhd, hl2, hout, hal⟩
   · exact .done _ (.inr hs')
   obtain ⟨hbw4, hag⟩ := hbw3.call h.rtp hr3 hpost hng fun q hq ↦ fb_sr h.rtp (by decide) (by decide) hq

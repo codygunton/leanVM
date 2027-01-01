@@ -225,7 +225,13 @@ theorem scr {q : BitVec 64} (h1 : C.F.toNat - (S + 8) ≤ q.toNat) (h2 : q.toNat
   rw [KeccakGkr.scratchRet_iff (by omega) (by omega)]
   omega
 
-theorem frameFit : FrameFit S C.F := ⟨h.frameLo, by have := h.frameHi; omega⟩
+theorem frameFit : FrameFit S C.F := ⟨h.frameLo, by
+    have h1 := h.df.align
+    have h2 : (rspOf m).toNat = C.F.toNat + 216 := by
+      have := h.frameHi
+      show (reg m .rsp).toNat = _
+      rw [h.rsp, slot, toNat_addN (by omega)]
+    omega, by have := h.frameHi; omega⟩
 
 theorem eF : (C.F - 8#64).toNat = C.F.toNat - 8 := by
   have hlo := h.frameLo
@@ -452,7 +458,7 @@ theorem Body.append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : Mac
           rdi := h.rdi
           rsi := h.rsi
           rdx := h.rdx
-          df := h.df
+          df := h.df.df
           len := h.len .xor
           P64 := h.P64
           frameNw := by

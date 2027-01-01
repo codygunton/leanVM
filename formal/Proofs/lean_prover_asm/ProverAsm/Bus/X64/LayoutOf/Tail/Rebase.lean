@@ -36,7 +36,7 @@ public section
 variable [Host] {rt : Runtime} {S lb lm : Nat} {σ0 σ : RtState} {rows : Vector Nat 6} {m0 : MachineData}
 
 theorem _root_.ProverAsm.Bus.X64.LayoutOf.Body.Ctx.ok (C : Ctx rt S σ0 lb lm rows m0) : (lz rt S σ0 m0).Ok := by
-  refine ⟨C.rtPre, C.hS, C.pre.1.2.2.2.2.2.2.2.2.2.1, .rfl, fun a ha ↦ ?_, fun a ha ↦ (inRegions_nil ha).elim⟩
+  refine ⟨C.rtPre, C.hS, C.pre.1.2.2.2.2.2.2.2.2.2.1, Fn.base_align C.rtPre.1 C.hS C.pre.1.2.2.2.2.2.2.2.2.2.2 (by show 912 % 16 = 0; decide), .rfl, fun a ha ↦ ?_, fun a ha ↦ (inRegions_nil ha).elim⟩
   have ha' := inRegions_one.mp ha
   obtain ⟨h1, h2, h3⟩ := C.res_byte ha'
   refine ⟨h1, ?_, fun h ↦ ?_, h3⟩

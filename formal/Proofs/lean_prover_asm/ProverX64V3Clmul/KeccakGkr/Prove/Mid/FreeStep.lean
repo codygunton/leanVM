@@ -7,6 +7,8 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Seams
 public import ProverX64V3Clmul.KeccakGkr.Prove.Steps
 public import ProverAsm.Heavy
 public import NativeRustcX64.Hasher.Bytes
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Witness::prove`'s `free` of one of the run's blocks, as a step between cuts (x86-64)
@@ -98,7 +100,7 @@ theorem free_stepM (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
   refine (At2.call hA hm hpc (hfree σc b.2) ⟨⟨hpre, .inr ⟨hlive, hbm, hbw, by
       show ∀ i < _, ¬scratchRet st1.data c.S (st1.data.regs.get64 .rdi + BitVec.ofNat 64 i)
       rw [show st1.data.regs.get64 .rdi = _ from hrdi]
-      exact free_off he hr1 (b := b) fun p hp ↦ he.block_not_stack hr1run List.mem_cons_self hp⟩⟩, hdf1⟩ rfl
+      exact free_off he hr1 (b := b) fun p hp ↦ he.block_not_stack hr1run List.mem_cons_self hp⟩⟩, (by call_rule hdf1)⟩ rfl
     (σ := []) (res := []) (resM := []) (p := pB) (lim := lim0) (clim := [cstk]) (cp := [])
     (Rc := RcOf c env) hok fun st2 hq ↦ ?_).mono fun _ h ↦ h
   obtain ⟨⟨σ2, hcase⟩, hdf2⟩ := hq

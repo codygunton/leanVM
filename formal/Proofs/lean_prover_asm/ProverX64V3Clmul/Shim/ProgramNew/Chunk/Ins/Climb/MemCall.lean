@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Malloc
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Climb.Kit
 
@@ -71,7 +72,7 @@ theorem mem_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz �
     (hdst : reg st1.data .rdi = bq + BitVec.ofNat 64 od)
     (hsrc : reg st1.data .rsi = bs + BitVec.ofNat 64 os)
     (hn : (reg st1.data .rdx).toNat = n) (hn0 : 0 < n) (hod : od + n ≤ nq) (hos : os + n ≤ ns)
-    (hpc' : MemmovePre Sc st1.data → st1.data.df = false → Pc st1.data)
+    (hpc' : MemmovePre Sc st1.data → DataRule rt (CopyMem Sc st1.data) st1.data → Pc st1.data)
     {σc : List (Nat × Sym)} {p : Nat}
     (hok : callOk2 σc [] [] A B p Sy lim [(q, od, od + n)] [] = true)
     (hcov : (A.dirty ++ [(0, 0, fsz)]).all (covered σc [] A B) = true)
@@ -143,7 +144,17 @@ theorem mem_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz �
       rw [hdstN i hi] at hin
       rw [inRange_iff (by show (rspOf st1.data).toNat + 8 ≤ 2 ^ 64; omega), hr1] at hin
       exact hoff hq11 hq (od + i) (by omega) (frame_stack hpre hS (by omega) (by omega))
-  refine At2.call hA hm hpc hspec (hpc' hmp hdfσ) rfl (σ := σc) (res := []) (resM := []) (p := p)
+  have hrule : DataRule rt (CopyMem Sc st1.data) st1.data := by
+    refine .of_rt (by call_rule hdfσ) (rtPre_call hpre hSc hrtσ hk1 hrsp1) fun a ha ho => ?_
+    rw [hn, hdst] at ha
+    obtain ⟨i, hi, rfl⟩ : ∃ i < n, a = bq + BitVec.ofNat 64 od + BitVec.ofNat 64 i := ⟨_, ha, by
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
+    rw [hdstN i hi] at ho
+    obtain ⟨x, hx, hin⟩ := hheld hq11 hq (od + i) (by omega)
+    have hxl := (how x hx).2.1
+    obtain ⟨t, ht, he⟩ := Coll.off_of_inRange (hrtσ.2.1.1.2.2 x hxl).2.1 hin
+    exact hrtσ.2.1.1.1 x hxl t ht (he ▸ ho)
+  refine At2.call hA hm hpc hspec (hpc' hmp hrule) rfl (σ := σc) (res := []) (resM := []) (p := p)
     (lim := lim) (clim := [(q, od, od + n)]) (cp := []) (Rc := scratch st1.data Sc) hok ?_
   rintro st2 ⟨⟨⟨d, ⟨-, hby, hso, hsv⟩, hsc2⟩, hk2⟩, hdf2⟩
   let env := A.envAt r.k g st.data

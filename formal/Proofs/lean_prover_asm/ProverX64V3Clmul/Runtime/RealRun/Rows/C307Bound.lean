@@ -46,7 +46,6 @@ def rowC307Bound : Row :=
       .notChecked "ReallocSpec" "a contract over all states",
       .notChecked "le" "Sr is a stack size of the model: chosen by the row",
       dfK s_r "ReservePreFor.CallRule",
-      { rspK s_r "" 8 with name := "+ the calling rule's RSP ≡ 8 (mod 16), in CallRule's docstring, not yet its text" },
       rtPreK s_r "ReservePreFor.RtPre",
       rawVecK s_r "ReservePreFor.RawVecAt",
       rawVecLeK s_r "ReservePreFor.le",

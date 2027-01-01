@@ -155,11 +155,11 @@ theorem MergeFail.nodup [ObPin] (h : MergeFail c s t yp p n es' bl own xb σ tb 
     exact not_apart_self (h.live a (List.mem_append_right _ ha)).2 hab
 
 /-- **The drops' site.** -/
-theorem MergeFail.site [ObPin] (h : MergeFail c s t yp p n es' bl own xb σ tb d) {ob : BitVec 64}
+theorem MergeFail.site [ObPin] (h : MergeFail c s t yp p n es' bl own xb σ tb d) (hL : Layout c) {ob : BitVec 64}
     {obl : Nat → List Region} (hob : (ob, outBytes * segmentCount n c.threads) ∈ own)
     (hO : OutsHeld c yp own ob obl (segmentCount n c.threads) d) :
     DropSite c (segmentCount n c.threads) ob obl xb (bl ++ own ++ xb) σ tb d := by
-  exact .of_held h.sofar h.env (fun b hb ↦ by simp [hb]) hob hO
+  exact .of_held h.sofar hL.align h.env (fun b hb ↦ by simp [hb]) hob hO
     (fun b hb ↦ List.mem_append_right _ hb) (fun b hb ↦ h.not_own hb) fun q hq ⟨b, hb, hin⟩ ↦
       hq.elim (h.kitOff b hb q hin).1 (h.kitOff b hb q hin).2
 
@@ -175,7 +175,7 @@ theorem MergeFail.drop [ObPin] (hp : Placed code c.k) (hL : Layout c)
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ own' σ', own' ⊆ own ∧
       Fail c s t yp p n es' bl own' σ' tb st') st := by
   obtain ⟨ob, obl, hob, hO, hs, h24, h104, h16⟩ := h.outs
-  have hX := h.site hob hO
+  have hX := h.site hL hob hO
   obtain ⟨bs, σ1, hbs, D⟩ := hrun
   have hW : Below [] := fun _ h ↦ (List.not_mem_nil h).elim
   have hbX : ∀ b ∈ bs, b ∈ bl ++ own ++ xb := fun b hb ↦ hX.xSub b ((hbs b).mp hb)
@@ -342,7 +342,7 @@ theorem FailA.next [ObPin] (hp : Placed code c.k) (hL : Layout c)
       Fail c s t yp p n es' bl own' σ' tb st') st := by
   have hF := MergeFailed.toFail h
   have hb := h.env.base
-  have B := hF.sofar.toBase rfl hb.at'.2 hb.df (fun x hx ↦ List.mem_append_right _ hx) hF.nodup
+  have B := hF.sofar.toBase hL.align rfl hb.at'.2 hb.df (fun x hx ↦ List.mem_append_right _ hx) hF.nodup
   exact failA_run hp hL hfree hdrop hF B h.aEnd ⟨h.env.setup.1, h.env.setup.2.1⟩
     (B.droppingH (EW := Ends.NoX)) (fun x ↦ by rw [List.nil_append]) (fun _ _ ↦ List.not_mem_nil)
     hb.at'.1
@@ -356,7 +356,7 @@ theorem FailB.next [ObPin] (hp : Placed code c.k) (hL : Layout c)
       Fail c s t yp p n es' bl own' σ' tb st') st := by
   have hF := MergeFailed.toFail h.failed
   have hb := h.failed.env.base
-  have B := hF.sofar.toBase rfl hb.at'.2 hb.df (fun x hx ↦ List.mem_append_right _ hx) hF.nodup
+  have B := hF.sofar.toBase hL.align rfl hb.at'.2 hb.df (fun x hx ↦ List.mem_append_right _ hx) hF.nodup
   have hnd := List.nodup_append.mp hF.nodup
   refine free_step hp hfree B (B.droppingH (EW := Ends.NoX)) (fun x hx ↦ (List.not_mem_nil hx).elim)
     failB_meets hb.at'.1 (bs := bb) ?_ fun st1 σ1 hpc1 D1 ↦

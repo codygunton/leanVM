@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.PushLem
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: the drain's end's leaves
@@ -176,7 +178,7 @@ theorem drained_mret {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (
   have hkm : ∀ {σ' : RtState} {G : BitVec 64 → Prop} {m2 : MachineData}, RtPost E.rt r.c.S σ1 σ' G st1.data m2 → Kept st1.data.dmem m2.dmem := fun h ↦
     hF.kept (hrt ▸ (H0.rtPre P hb hr1).2.1) h.2.1 h.2.2.1 (G := fun _ ↦ False) (fun _ h ↦ h.elim) h.1.2
   refine callRt P (by rw [hrs]; rfl) hA hm hpc rfl hcall hspec
-    ⟨⟨hrt ▸ H0.rtPre P hb hr1, by rw [hrdi1]; exact r.cb_pos, hm.df.trans hdf⟩, hI.onStk hr1⟩ (fun m2 hq ↦ ?_) (by simpa using hcov)
+    ⟨⟨hrt ▸ H0.rtPre P hb hr1, by rw [hrdi1]; exact r.cb_pos, (.of_push P.align hr1 (hm.df.trans hdf))⟩, hI.onStk hr1⟩ (fun m2 hq ↦ ?_) (by simpa using hcov)
     W.hb_drainedC (by decide) rfl
     fun st2 hq ↦ ⟨fresh2_none (by simp [mretCut, mkCut, rs0]),
       fun q hq ↦ by simp [mretCut, mkCut] at hq, hmod, fun hp0 ↦ ?_⟩

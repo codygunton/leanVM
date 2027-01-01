@@ -406,7 +406,7 @@ theorem finish_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : Weaker r
   have hpre : FinishPre rt Sf lanes σ stB np up ups fp s1.data := by
     unfold FinishPre
     rw [hrdi, hrsi, builderRegions_cons (frameAt m0 480) (frameAt m0 1344), List.tail_cons]
-    exact ⟨rtPre_dispatch h hSf hrt1 hk1 hrsp, hdf, builderAt_copy hB1344 fun i hi => hcopy i hi,
+    exact ⟨rtPre_dispatch h hSf hrt1 hk1 hrsp, .of (rsp_call h hrsp) hdf, builderAt_copy hB1344 fun i hi => hcopy i hi,
       hframe (by decide), hframe (by decide),
       finish_regions (msg := msg) h hSf hrt1 hrsp hpw fun r hr => ⟨hpos' r hr, (hbr' r hr).1, (hbr' r hr).2.2.1⟩,
       fun r hr _ => (hbr' r hr).1, done, hfl⟩

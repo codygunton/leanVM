@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.Links.Find
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.Link.Slot
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `link` under a run (x86-64): the key found, or room made for it
@@ -112,7 +113,7 @@ theorem room_stage (hp : Placed code k) (W : Walks code jt cuts c.L) (G : c.Geo)
     have hdf1 : st1.data.df = false := hm1.df.trans B.df
     obtain ⟨hs1, H1⟩ := H.keepE G hk1 fun p hp ↦ hw1 p fun h ↦ hp (ret_wr G h)
     obtain ⟨hlab, hret⟩ := hpc1
-    have hpre := H1.tablePre G hrsp1 hdf1 hrdi1
+    have hpre := H1.tablePre G hrsp1 (.of (by rw [hrsp1]; exact G.al) hdf1) hrdi1
     rw [A.rt] at hpre
     have hrun := hreh σ ctrl _ _ (items_le32 (hpre.2.2.2.1)) st1.data ⟨⟨hpre, H1.tblIn A G hrsp1 hrdi1⟩, A.onStk hrsp1⟩
     rw [show st1 = ⟨st1.data, Kraken.label! linksRehashLabel⟩ from by rw [← hlab]]

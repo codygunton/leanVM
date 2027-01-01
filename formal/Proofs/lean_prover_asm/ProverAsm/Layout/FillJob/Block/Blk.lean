@@ -3,6 +3,7 @@ module
 public import ProverAsm.Layout.FillJob.Block.Shape
 public import ProverAsm.Layout.FillJob.Block.Ends
 public import ProverAsm.Layout.FillJob.Block.Tables
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The fills' block closures: the block and the facts every cut carries
@@ -69,7 +70,7 @@ def Rd [Kraken.Labels] (p : BitVec 64) : Prop :=
 def Wr (p : BitVec 64) : Prop := BlockStk B.S sh.frameSize B.m0 p
 
 /-- A step of the block: an instruction or a call of the runtime's, within `Rd` and `Wr`. -/
-abbrev tr [Host] : MachineState → (MachineState → Prop) → Prop := RunStepIn Host.exe B.rt (B.Rd sh) (B.Wr sh)
+abbrev tr [Host] : MachineState → (MachineState → Prop) → Prop := RunStepIn Host.exe B.rt.loose (B.Rd sh) (B.Wr sh)
 
 /-- **An instruction within `Rd` and `Wr` is a step of the block.** -/
 theorem lift [Host] (s : MachineState) (P : MachineState → Prop) (h : step1Acc (B.Rd sh) (B.Wr sh) Host.exe s P) :

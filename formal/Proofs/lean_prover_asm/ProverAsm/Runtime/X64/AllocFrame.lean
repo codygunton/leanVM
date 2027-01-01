@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.AllocCallee
 public import ProverAsm.Runtime.X64.AllocCut
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -119,7 +120,7 @@ theorem callee_stackOk (hst : StackOk m S) (hS : Sr + F ≤ S) (hd : rspOf d = r
 /-- **A call of the allocator from the frame's base.** -/
 theorem heapCall_frame {rt : Runtime} {st : MachineState} (hst : StackOk m S) (hS : rt.budget + F ≤ S)
     (hd : rspOf st.data = rspOf m - BitVec.ofNat 64 F) (hmap : ∀ q, scratchRet m S q → (st.data.dmem.get? q).isSome)
-    (hdf : st.data.df = false) : HeapCall rt S rt.budget m st :=
+    (hdf : CallRule st.data) : HeapCall rt S rt.budget m st :=
   ⟨Nat.le_refl _, callee_stackOk hst hS hd hmap, fun _ hq ↦ callee_ret hst hS hd hq, hdf⟩
 
 end

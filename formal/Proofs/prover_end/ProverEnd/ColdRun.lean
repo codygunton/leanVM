@@ -33,14 +33,16 @@ public section
 
 attribute [local instance high] instLabelsOfHost
 
-/-- **The end theorem from `ColdPremises` and `hrk`**, on each host. -/
+/-- **The end theorem from `ColdPremises` and `hrk`**, on each host.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem published_of_cold [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R M : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd : Nat}
+    (hrule : CallRule b.m0)
     {t : Option ProverX64V3Clmul.Hints.GPowHdr} (P : ColdPremises b x R M tb cell off Sw cd t)
     (hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : LeanVM.Semantics.Execution x.prog} (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨_, _, _, _, _, E⟩ := P.secs
-  exact prove_published_of_execute P.list P.more P.prove P.execution P.link E P.exec P.objects P.tables P.runtime P.df P.getenv hrk P.stack P.worker P.legal P.kept
+  exact prove_published_of_execute P.list P.more P.prove P.execution P.link E P.exec P.objects P.tables P.runtime P.df P.getenv hrk P.stack P.worker hrule P.legal P.kept
     P.valid P.rate hex
 
 attribute [local instance high] ProverAsm.Witness.ColdLib.host2
@@ -55,7 +57,7 @@ theorem cold_run {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw cd, ColdPremises b 
           (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩) := by
   obtain ⟨b, R, M, Sw, cd, P, -, -⟩ := cold_premises hs
   obtain ⟨ex, hex⟩ := P.halts
-  exact ⟨b, R, M, Sw, cd, P, fun hrk ↦ ⟨ex, hex, fun _ ↦ published_of_cold P hrk hex⟩⟩
+  exact ⟨b, R, M, Sw, cd, P, fun hrk ↦ ⟨ex, hex, fun _ ↦ published_of_cold ⟨P.legal.hyp.align, P.legal.hyp.df⟩ P hrk hex⟩⟩
 
 end
 

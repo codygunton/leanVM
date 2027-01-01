@@ -3,6 +3,8 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Arith.Main4
 public import ProverAsm.Bus.X64.LayoutTables.Arith.W10
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Memory
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `flushes_arith`: the tail
@@ -453,7 +455,7 @@ theorem c9_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 6
     have hfa : frameAreas 688 m0 [(40, 72)] = [(reg st1.data .rdi, 24 * vs.toList.length)] := by
       simp [frameAreas, hrdi1]
     rw [hfa] at hno hdisj
-    refine ⟨(frame_callee h hC hSr hrsp1 hk0 hrt).1, hdf, ?_, by rw [hl]; simp, fun i hi hi' => ?_, hlive, hno,
+    refine ⟨(frame_callee h hC hSr hrsp1 hk0 hrt).1, (by call_rule hdf), ?_, by rw [hl]; simp, fun i hi hi' => ?_, hlive, hno,
       hdisj⟩
     · rw [show reg st1.data .rsi = _ from hm.regs .rsi _ hr3]
       simp [Sym.eval]

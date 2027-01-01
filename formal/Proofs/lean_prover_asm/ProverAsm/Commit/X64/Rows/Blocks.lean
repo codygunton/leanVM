@@ -285,7 +285,7 @@ theorem fresh_new (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) {B : Cu
 
 /-- **A `malloc` of `z` bytes** from a leaf of a cut that writes no block, to a cut with the seven regions: a null
 result, or one more block. The blocks before it keep their bytes. -/
-theorem malloc_held (hC : Ctx 608 S [] σ0 m0) (hSr : Sr + 608 ≤ S) (hmal : MallocSpec rt Sr)
+theorem malloc_held (hC : Ctx 608 S [] σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8) (hSr : Sr + 608 ≤ S) (hmal : MallocSpec rt Sr)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std1 c = true) {M : Nat}
     (hstd : StdCut 608 M [1] [] σ0 S m0 c g) (hno : ∀ r, M ≤ r → (c.regions g)[r]? = none)
     (hdf : st.data.df = false) (hb : Blks rt σ0 m0 bs st.data)
@@ -311,7 +311,7 @@ theorem malloc_held (hC : Ctx 608 S [] σ0 m0) (hSr : Sr + 608 ≤ S) (hmal : Ma
     rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) hsp]
     exact (hstd.ptr 0).trans (BitVec.add_zero _)
   refine Eventually.mono (At2.call hA hm hpc (hmal σ1) ⟨callee_rtPre_rt hC hSr hrsp hk0 hrt1, by rw [hdi]; omega,
-    (df_leaf hm).trans hdf⟩ hi hok (P' := P') (H' := Hp σ0 m0)
+    .of_sub h16 hrsp (by decide) ((df_leaf hm).trans hdf)⟩ hi hok (P' := P') (H' := Hp σ0 m0)
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone) ?_)
     fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ2, hal2⟩, hdf2⟩

@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.PlaceValue.Facts
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `place_value` (x86-64): the entry
@@ -264,7 +266,7 @@ theorem entry_step (hE : c.E.Ok) (hbud : c.E.rt.budget ≤ c.S) (hp : Placed cod
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   refine Eventually.bindR (At2.callR hA hm hpc (hE.mallocFn hbud c.σ).spec
     ⟨⟨he.rtPre_call hrt1 hb hk1, by rw [hrdi']; simp only [Call.blk, Call.n]; omega,
-      hm.df.trans hdf⟩, fun q hq => he.pin.stk q (he.scratch_sub hb hq)⟩ rfl
+      (by call_rule hm.df.trans hdf)⟩, fun q hq => he.pin.stk q (he.scratch_sub hb hq)⟩ rfl
     (σ := []) (res := [(.rax, 30)]) (resM := []) (p := 12) (lim := lim0) (clim := []) (cp := [])
     (H' := noH) (P' := Pa c) (Rc := rtFoot c c.σ st1.data (fun _ ↦ False)) hok
     fun st2 ⟨⟨σ', hal⟩, hdf2⟩ => ?_) fun st2 h => hnext _ _ h

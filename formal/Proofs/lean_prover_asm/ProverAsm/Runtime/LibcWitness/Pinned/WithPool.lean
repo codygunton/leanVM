@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.LibcWitness.Pinned.Drain
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 import ProverAsm.Runtime.Mono
 
@@ -121,7 +122,7 @@ variable [Host] {k kc ks ko kd B : Nat} {N : Names}
 /-- The 14 contracts of the C library. -/
 theorem CContracts.withPool {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : CContracts rt S tb) :
     CContracts (pooled rt) S tb :=
-  ⟨h.memcpy, h.memmove, h.memset, h.bcmp, h.malloc.withPool, h.calloc.withPool, h.realloc.withPool, h.memalign.withPool,
+  ⟨h.memcpy.of_inv fun σ d hi ↦ ⟨σ, d, hi.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, h.memmove.of_inv fun σ d hi ↦ ⟨σ, d, hi.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, h.memset.of_inv fun σ d hi ↦ ⟨σ, d, hi.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, h.bcmp, h.malloc.withPool, h.calloc.withPool, h.realloc.withPool, h.memalign.withPool,
     h.free.withPool, h.futexWake, h.tls.withPool, h.plt, h.log10.of_inv fun σ _ hi ↦ ⟨σ, hi.1, fun _ hq ↦ hq⟩,
     h.cxa.withPool⟩
 

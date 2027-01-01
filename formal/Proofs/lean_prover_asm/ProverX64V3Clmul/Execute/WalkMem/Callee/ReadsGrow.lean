@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Execute.WalkMem.ReadLeaf
 public import ProverX64V3Clmul.Execute.WalkMem.RowChunkProof
 public import ProverX64V3Clmul.Execute.GrowLoop
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `RawVec<u32>::grow_one` on the unwritten reads, as a call on the `Mem` (x86-64)
@@ -49,7 +51,7 @@ theorem block4_pairwise {hv : VecHdr} {R : Region → Region → Prop} : (hv.blo
 /-- **`grow_one`'s precondition on the unwritten reads**, from a call on the `Mem`. -/
 theorem readsGrowPre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {ma : BitVec 64}
     {hm : MemHdrs} {x : Mem GPow} {tb : Option GPowHdr} {m : MachineData}
-    (P : MemCallPre0 rt S σ ma hm x tb m) (hdi : reg m .rdi = ma + 24#64) :
+    (P : MemCallPre0 rt S σ ma hm x tb m) (h16 : (rspOf m).toNat % 16 = 8) (hdi : reg m .rdi = ma + 24#64) :
     GrowOnePreFor 4 rt S σ hm.rd m := by
   have hnwM := P.noWrap
   have hsub : ∀ {p}, InRange (ma + 24#64) 16 p → InRange ma memBytes p := fun hp ↦
@@ -59,7 +61,7 @@ theorem readsGrowPre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {ma
   have hD := List.pairwise_cons.1 P.disj.2
   unfold GrowOnePreFor
   rw [hdi]
-  refine ⟨P.df, P.rt, ⟨P.full.reads.1.1, P.full.reads.1.2.1⟩, ?_, fun b hb ↦
+  refine ⟨.of h16 P.df, P.rt, ⟨P.full.reads.1.1, P.full.reads.1.2.1⟩, ?_, fun b hb ↦
     P.live b (mem_blocks_rd hb), Grow.disjoint_cons2
       (E3.sub_noWrap (o := 24) (n := 16) hnwM (by decide) (by decide)) P.stack_noWrap
       (fun b hb ↦ P.disj.1 b (hrd hb))
@@ -85,7 +87,7 @@ theorem readsGrowOne_spec (hg : GrowOneAbortFor u32GrowOneLabel 4 4 rt S) : Read
   intro σ hm x tb ma m ⟨P', hdi, hsz, hlt⟩
   have P := P'.pre0
   have hnwM := P.noWrap
-  refine (hg σ hm.rd m ⟨readsGrowPre P hdi, by unfold GrowFits; omega⟩).mono fun st hs ↦
+  refine (hg σ hm.rd m ⟨readsGrowPre P P'.align hdi, by unfold GrowFits; omega⟩).mono fun st hs ↦
     hs.imp_left fun ⟨h1, h2, hQ⟩ ↦ ⟨h1, h2, ?_⟩
   obtain ⟨σ', h', hrt, hhdr, hcapE, -, -, -, hcopy, hl, hmv, hno, -, -, hdf⟩ := hQ
   rw [hdi] at hrt hhdr hno

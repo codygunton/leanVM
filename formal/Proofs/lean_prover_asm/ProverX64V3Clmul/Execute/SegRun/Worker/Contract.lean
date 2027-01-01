@@ -20,6 +20,7 @@ public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.Shim.Spec
 public import ProverX64V3Clmul.Execute.WalkMem.KitDef
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The segment worker: its contract and its callees' (x86-64)
@@ -392,7 +393,7 @@ alone (`HoleKept`: its only calls are `free`'s, whose post states it, and its ow
 data memory). -/
 def OutDropSpec [Host] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (g : SegOut) bl, ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! ExecuteRunVec2.entryLabel)
-    (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (∃ x, OutAt m.dmem (reg m .rdi) x g) ∧
+    (fun m ↦ RtPre rt S σ m ∧ CallRule m ∧ (∃ x, OutAt m.dmem (reg m .rdi) x g) ∧
       K.Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64) g.1 g.2.1 g.2.2 bl ∧
       BlocksLive σ m.dmem bl ∧ Disjoint bl ∧ OutPlace σ m S bl)
     (fun m m' ↦ ∃ σ', RtPostRel rt S σ σ' (InRegions bl) (InRegions bl) m m' ∧ LiveSwap σ σ' bl [] ∧ m'.df = false ∧

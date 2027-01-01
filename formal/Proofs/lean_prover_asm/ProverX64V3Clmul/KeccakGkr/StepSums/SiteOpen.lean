@@ -204,8 +204,14 @@ theorem AtOpen.dispatchAt (h : AtOpen k rt S T tbs off cell σ lines p wp F y o)
     have := Quiet.Frag.of_placed hp 0 code.length
     rwa [List.drop_zero, List.take_length, Nat.add_zero] at this
   have hKS : ∀ q, ¬ (waitCtx p (view k S T p wp F σ.thr o.data)).Slot q := fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil
+  have hF16 : KO.F.toNat % 16 = 0 := by
+    have h1 : (rspOf (view k S T p wp F σ.thr o.data)).toNat % 16 = 8 := h.pre.2.1
+    have h2 := h.room
+    rw [hsp, show (F - 8#64).toNat = F.toNat - 8 from KeccakGkr.toNat_sub_of_le (S := 8) (by omega)] at h1
+    show F.toNat % 16 = 0
+    omega
   have hopen := Open.quietOpen_view (K := KO) (σ := σ) (slot := (waitCtx p (view k S T p wp F σ.thr o.data)).Slot) (priv := fun _ ↦ False) hfrag hK
-    open_check open_fixed h.pc hSat rfl rfl h.budget hal (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil)
+    open_check open_fixed h.pc hSat rfl rfl h.budget hal hF16 (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil)
     (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil⟩) h.shut
   have hKok : (waitCtx p (view k S T p wp F σ.thr o.data)).Ok := ⟨hpR, nofun, by
     show p.toNat + (poolExited + 8) ≤ 2 ^ 64

@@ -31,7 +31,8 @@ public section
 
 /-- **`prove_any_call_closed_on_loaded` with the places from the file**: `ProcessAt` is not a premise.
 Limit: the contract of the random keys (`RandomStateMasked`) is a premise. It excludes a refused request for random bytes; coverage of a real process is not established.
-`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process. -/
+`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_any_call_closed_on_block_libDf {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     {kt size top off : Nat}
     -- Checks on the layout and the file.
@@ -46,6 +47,7 @@ theorem prove_any_call_closed_on_block_libDf {spec : X64ElfSpec} {lay : X64ElfLa
       (_hld : BytesLoaded bs b.m0.dmem)
       -- The process and the call. `hMx`: the memory of an earlier call.
       (_hB : BlockAt blk size top) (_htb : tb = blk + BitVec.ofNat 64 kt)
+      (_hrule : CallRule b.m0)
       (_P : ProcessHeld proveImageAll execOnly b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
       -- The library's contracts and the stacks.
@@ -60,11 +62,12 @@ theorem prove_any_call_closed_on_block_libDf {spec : X64ElfSpec} {lay : X64ElfLa
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_any_call_closed_on_loaded_libDf hX hok
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb blk cell Sw M t hk hld hB htb P C hMx hRC hdk hge hS hSw hrk hv hrate
+  intro b x R tb blk cell Sw M t hk hld hB htb hrule P C hMx hRC hdk hge hS hSw hrk hv hrate
   subst htb
-  exact H hk hld (processAt_any hX hfst hoff hB hld P) C hMx hRC hdk hge hS hSw hrk hv hrate
+  exact H hk hld hrule (processAt_any hX hfst hoff hB hld P) C hMx hRC hdk hge hS hSw hrk hv hrate
 
-/-- `prove_any_call_closed_on_block_libDf`, on a host where every step keeps the direction flag. -/
+/-- `prove_any_call_closed_on_block_libDf`, on a host where every step keeps the direction flag.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_any_call_closed_on_block {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     {kt size top off : Nat}
     -- Checks on the layout and the file.
@@ -79,6 +82,7 @@ theorem prove_any_call_closed_on_block {spec : X64ElfSpec} {lay : X64ElfLayout} 
       (_hld : BytesLoaded bs b.m0.dmem)
       -- The process and the call. `hMx`: the memory of an earlier call.
       (_hB : BlockAt blk size top) (_htb : tb = blk + BitVec.ofNat 64 kt)
+      (_hrule : CallRule b.m0)
       (_P : ProcessHeld proveImageAll execOnly b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
       -- The library's contracts and the stacks.
@@ -93,8 +97,8 @@ theorem prove_any_call_closed_on_block {spec : X64ElfSpec} {lay : X64ElfLayout} 
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_any_call_closed_on_block_libDf hX hok hfst hoff
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb blk cell Sw M t hk hld hB htb P C hMx hRC hdk hge hS hSw hrk hv hrate
-  exact H hk hld hB htb P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hrate
+  intro b x R tb blk cell Sw M t hk hld hB htb hrule P C hMx hRC hdk hge hS hSw hrk hv hrate
+  exact H hk hld hB htb hrule P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hrate
 
 end
 

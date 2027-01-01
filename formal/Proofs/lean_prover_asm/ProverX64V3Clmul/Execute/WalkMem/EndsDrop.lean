@@ -62,6 +62,7 @@ variable [Host] {c : Ctx} {s : LS} {L : Nat} {me m : MachineData}
 /-- **What the exits need of the loop's state.** -/
 theorem On.base (h : On c s L me) : Ends.Base c.rt c.S frameBytes c.R s.σ s.blocks me where
   rsp := h.rsp
+  al := h.align
   df := h.df
   rt := h.rt
   frameLe := by decide

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.Loop
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverAsm.Commit.X64.Keep.Walks
 
@@ -371,8 +372,11 @@ theorem memcpy_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     frame_mapped h hS8 hk1
   have hfa : ∀ o, o < 2888 → (frameAt m0 o).toNat = (rspOf m0).toNat + o := fun o ho =>
     toNat_add_ofNat _ _ (by omega)
-  have hPc : MemcpyPre s1.data ∧ StackOk s1.data Sm ∧ s1.data.df = false := by
-    refine ⟨?_, hpreC.1, hdf⟩
+  have hPc : MemcpyPre s1.data ∧ StackOk s1.data Sm ∧ DataRule rt (CopyMem Sm s1.data) s1.data := by
+    refine ⟨?_, hpreC.1, .of_rt (.of (rsp_call h hrsp) hdf) hpreC fun q hq ho =>
+      (rtMem_trans hrt1 (hk1.mono fun _ => .inl) (.inl ho)).elim
+        (frame_not_rtMem h hS8 (hF.inFrag_slot (o := 480) (n := 328) (by decide) (by rw [hrdi, hrdx] at hq; exact hq)))
+        fun ⟨_, hr, _⟩ => absurd hr List.not_mem_nil⟩
     simp only [MemcpyPre, hrdi, hrsi, hrdx, show (BitVec.ofNat 64 328).toNat = 328 from rfl]
     refine ⟨LibcWitness.stackOk_zero hpreC.1, hframe (by decide), hframe (by decide),
       noWrap_slot h (by decide) (by decide), noWrap_slot h (by decide) (by decide), ?_, ?_⟩
@@ -640,10 +644,10 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
   have hrdi : reg s1.data .rdi = g 42 := hm.regs .rdi _ rdi
   have hk1 : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem s1.data.dmem :=
     hA.kept.off.trans_kept hk
-  have hPc : FreePre rt Sr σ (8 * winWords m0 (g 38).toNat) s1.data ∧ s1.data.df = false := by
+  have hPc : FreePre rt Sr σ (8 * winWords m0 (g 38).toNat) s1.data ∧ CallRule s1.data := by
     refine ⟨freePre_live (rtPre_dispatch h hSr hrt1 hk1 hrsp) (by
       show (reg s1.data .rdi, _) ∈ _; rw [hrdi]; exact hfb1.1) fun i hi hs => ?_,
-      hm.df.trans hdf⟩
+      .of (rsp_call h hrsp) (hm.df.trans hdf)⟩
     replace hs : scratchRet s1.data Sr (reg s1.data .rdi + BitVec.ofNat 64 i) := hs
     rw [hrdi] at hs
     have ho := callee_old h hSr hrsp hs

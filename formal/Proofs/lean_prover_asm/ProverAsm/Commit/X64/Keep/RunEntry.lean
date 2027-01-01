@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Keep.PubBound
 public import ProverAsm.Commit.X64.Keep.RunLink
 public import ProverAsm.Commit.X64.Keep.SegLoad
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!

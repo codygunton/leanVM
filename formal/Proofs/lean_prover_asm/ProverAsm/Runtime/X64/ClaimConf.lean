@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.X64.CallR
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A claim's steps as a step relation with its bytes
@@ -20,7 +21,7 @@ variable [Host] {rt : Runtime} {S : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- **A claim's steps** within `Rd` and `Wr` (`RunStepIn`). -/
 def Conf.claim (rt : Runtime) (Rd Wr : BitVec 64 → Prop) : Conf where
-  tr := RunStepIn Host.exe rt Rd Wr
+  tr := RunStepIn Host.exe rt.loose Rd Wr
   Rd := Rd
   Wr := Wr
   X _ _ _ := False
@@ -30,12 +31,12 @@ def Conf.claim (rt : Runtime) (Rd Wr : BitVec 64 → Prop) : Conf where
 /-- `memcpy` is one step of a claim. -/
 theorem memcpyR_claim (hS : rt.budget ≤ S) : MemcpyR (Conf.claim rt Rd Wr) S :=
   fun _ ⟨h1, h2, h3, h4, h5⟩ ↦ .step _ _
-    (.inr (.inl ⟨S, hS, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩)) fun _ h ↦ .done _ h
+    (.inr (.inl ⟨S, hS, rfl, h1, h2, .loose h3, h4, fun q hq ↦ h5 q (hq.imp_right ret_of_scratch), fun _ h ↦ h⟩)) fun _ h ↦ .done _ h
 
 /-- `memset` is one step of a claim. -/
 theorem memsetR_claim (hS : rt.budget ≤ S) : MemsetR (Conf.claim rt Rd Wr) S :=
   fun _ ⟨h1, h2, h3, h4, h5⟩ ↦ .step _ _
-    (.inr (.inr (.inr (.inl ⟨S, hS, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩)))) fun _ h ↦ .done _ h
+    (.inr (.inr (.inr (.inl ⟨S, hS, rfl, h1, h2, .loose h3, h4, fun q hq ↦ h5 q (hq.imp_right ret_of_scratch), fun _ h ↦ h⟩)))) fun _ h ↦ .done _ h
 
 end
 

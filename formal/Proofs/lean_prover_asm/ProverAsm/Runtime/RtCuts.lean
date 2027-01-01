@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.LocalJob
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The cuts at the C library's calls, for a `LocalJob`
@@ -299,7 +300,7 @@ theorem free_in {st : MachineState} {n : Nat} {Rd Wr : BitVec 64 → Prop}
     {post : (BitVec 64 → Prop) → MachineState → Prop} (hS : rt.budget ≤ S) (hpc : st.pc = Kraken.label! "free")
     (hw : w < T) (hg : GhostOk rt T γ d) (hk : Kept d st.data.dmem) (hs : SameOutside d st.data.dmem X)
     (hX : ∀ q, scratch st.data S q ∨ InRange (reg st.data .rdi) n q → X q) (ho : (reg st.data .rdi, n) ∈ γ.tok w)
-    (hp : reg st.data .rdi ≠ 0) (hpre : RtPre rt S γ.rt st.data) (hdf : st.data.df = false)
+    (hp : reg st.data .rdi ≠ 0) (hpre : RtPre rt S γ.rt st.data) (hdf : CallRule st.data)
     (hm : Mapped st.data.dmem (reg st.data .rdi) n) (hnw : NoWrap (reg st.data .rdi) n)
     (hoff : ∀ i < n, ¬ scratchRet st.data S (reg st.data .rdi + BitVec.ofNat 64 i))
     (hRW : ∀ q, scratchRet st.data S q ∨ InRange (reg st.data .rdi) n q → Rd q ∧ Wr q)

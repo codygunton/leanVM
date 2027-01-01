@@ -6,6 +6,7 @@ public import NativeRustcX64.KeccakF.Bytes
 public import ProverX64V3Clmul.Calib.Run
 public meta import ProverX64V3Clmul.Calib.Run
 public import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding2
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding2
 
 /-!
@@ -44,11 +45,11 @@ def savedRegs : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
 def handleError : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
 
 /-- The precondition, for the runtime `rt` with a stack budget `S` for `calloc` and its state `σ`:
-the runtime's precondition with 16 more bytes of stack, the direction flag clear, `out` data memory
+the runtime's precondition with 16 more bytes of stack, the calling rule, `out` data memory
 apart from the stack and from the runtime's memory, and `calloc`'s GOT slot. -/
 def PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let r := rspOf m; let out := reg m .rdi
-  RtPre rt (S + 16) σ m ∧ m.df = false ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
+  RtPre rt (S + 16) σ m ∧ CallRule m ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
     Apart out 24 (r - BitVec.ofNat 64 (S + 16)) (S + 24) ∧ GotAt m (S + 16) [(out, 24)] ["calloc"] ∧
     ∀ i < 24, ¬ σ.own (out + BitVec.ofNat 64 i)
 
@@ -229,7 +230,7 @@ theorem padding_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
   have ersi : reg st.data .rsi = 1#64 := by
     show st.data.regs.get64 .rsi = _
     rw [hm1.regs _ _ hrsi1]; rfl
-  refine call_then hpc (hcal σ) ⟨hpre, by rw [erdi, ersi]; decide, hdf1.trans hdf⟩ fun st' hpc' hrsp' ⟨hcp, _⟩ ↦ ?_
+  refine call_then hpc (hcal σ) ⟨hpre, by rw [erdi, ersi]; decide, hdf.sub ersp (by decide) (hdf1.trans hdf.df)⟩ fun st' hpc' hrsp' ⟨hcp, _⟩ ↦ ?_
   obtain ⟨σ', ⟨⟨hsv, -, -, hso, -⟩, -⟩, -⟩ := id hcp
   have ersp' : rspOf st'.data = rspOf m - 16#64 + 8#64 := by rw [hrsp', ersp]
   -- The frame above `calloc`'s return address is as the entry block left it.

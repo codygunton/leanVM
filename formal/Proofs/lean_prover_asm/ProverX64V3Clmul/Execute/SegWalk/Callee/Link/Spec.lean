@@ -51,7 +51,7 @@ theorem hash_stage (hp : Placed SegmentLink.code k)
   have O := B.on
   have hRF : rspOf (c.up st.data.dmem) = c.F + 64#64 := c.R_eq
   have hoL : h.L.o + 32 ≤ h.L.sz := by rw [ho, hsz]; decide
-  have G : (c.lctx h.L).Geo := SegOn.geo O hRF P.F_lt hsz hoL hpl
+  have G : (c.lctx h.L).Geo := SegOn.geo O hRF P.F_lt (by have hal : c.R.toNat % 16 = 8 := P.call.align; have := P.F_toNat; have := P.S_le; omega) hsz hoL hpl
   obtain ⟨g, mp, lvh, H, hg, hmp, hlv⟩ := SegOn.links O hRF hsz ho hpl
   have H' : LE E (c.lctx h.L) σ1 st.data.dmem h1.x.linkCtrl g mp lvh := SB.le A P B ho H hg hlv
   -- The registers of the probe.

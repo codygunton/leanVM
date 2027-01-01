@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.X64.BlockLanes.StepsLoop
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Witness.X64.BlockLanes.Walks
 
 /-!
@@ -115,7 +116,8 @@ theorem c618_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
     ⟨freePre_live (hx.rtPre hr hk1 hrtσ hown)
       (by rw [show st1.data.regs.get64 .rdi = _ from hrdi]; exact hmem) fun i hi h ↦
       (hx.blockByte hrt1 (b := (g 24, stateBytes)) (by simp) (inRange_add hi)).2
-        (hx.calleeRet hr (by rw [← hrdi]; exact h)), hm.df.trans hbuf.1.2.2⟩
+        (hx.calleeRet hr (by rw [← hrdi]; exact h)),
+      .of (by have := hx.fr_toNat; rw [hr, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega) (hm.df.trans hbuf.1.2.2)⟩
     rfl (σ := []) (res := []) (resM := []) (p := 7) (lim := L6') (clim := []) (cp := [])
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ InRange (g 24) stateBytes a ∨
       (st1.data.dmem.get? a).isNone) chk_618.2.2.2 fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono
@@ -166,7 +168,8 @@ theorem c624_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
     ⟨freePre_live (hx.rtPre hr hk1 hrtσ hown)
       (by rw [show st1.data.regs.get64 .rdi = _ from hrdi]; exact hmem) fun i hi h ↦
       (hx.blockByte hrt1 (b := (g 23, stateBytes)) (by simp) (inRange_add hi)).2
-        (hx.calleeRet hr (by rw [← hrdi]; exact h)), hm.df.trans hbuf.1.2.2⟩
+        (hx.calleeRet hr (by rw [← hrdi]; exact h)),
+      .of (by have := hx.fr_toNat; rw [hr, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega) (hm.df.trans hbuf.1.2.2)⟩
     rfl (σ := []) (res := []) (resM := []) (p := 7) (lim := L6') (clim := []) (cp := [])
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ InRange (g 23) stateBytes a ∨
       (st1.data.dmem.get? a).isNone) chk_624.2.2.2 fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono

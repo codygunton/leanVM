@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.SrcRows
 public import ProverX64V3Clmul.Ntt.GatheredRun.SrcLayers
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -49,7 +50,7 @@ abbrev Wr (X : SrcCx κ) : BitVec 64 → Prop := jWr X.D True X.y.W X.c X.m0 X.�
 
 /-- A run within the claim's footprint. -/
 abbrev Run [Host] (X : SrcCx κ) (P : MachineState → Prop) (st : MachineState) : Prop :=
-  Eventually (RunStepIn Host.exe X.D.rt X.Rd X.Wr) P st
+  Eventually (RunStepIn Host.exe X.D.rt.loose X.Rd X.Wr) P st
 
 /-- The scratch's address: after the stage. -/
 def scr (X : SrcCx κ) : BitVec 64 := X.line.1 + BitVec.ofNat 64 (8 * X.y.stageLen)
