@@ -16,7 +16,9 @@ function, and every step drains (`Arch.direct`), so its runs are those of the in
    said so, has a FAIR run in which the worker sleeps for ever after the new generation (`wrong_loses`); the
    pool's protocol (say so, check the generation, sleep on the word; the dispatcher bumps the generation, sets
    the word and wakes) never leaves a worker asleep once the dispatcher is done (`right_keeps`). The second
-   needs the futex's two promises: the comparison and the sleep are one step, and a wake wakes a sleeper.
+   needs the futex's two promises: the comparison and the sleep are one step, and a wake reaches a sleeper on the
+   queue or finds it off the queue, where it reads the word again. A wake can reach nobody
+   (`wake_reaches_nobody`), yet no waiter is lost when the word changed before the wake (`wake_not_lost`).
 4. A worker joins one dispatch twice (`double_join`).
 
 The machine `Tso.tso` buffers its plain stores (section 6):
@@ -446,6 +448,31 @@ theorem right_keeps {S : Sys Loc Mem E Unit} (h : Reach (toy rightProg rightWait
   cases e0; cases e1
   have := (hG.2.2.2.2.2.2.2.1 _ ha).2
   omega
+
+/-- **A wake can reach nobody** (DRAFT statement, not proved): in a fair run of the pool's protocol, the worker
+sleeps on the word when the dispatcher wakes it, and the wake finds it off the queue: the worker runs again at its
+wait (`12`), not woken. Linux has such runs (`kernel/futex/waitwake.c`, `__futex_wait`'s `goto retry`). -/
+theorem wake_reaches_nobody : ∃ r : Run (toy rightProg rightWait wakeAt2), r.Fair ∧
+    r.s 0 = start (0, 0) (10, 0) ∧ ∃ k, r.who k = 0 ∧
+      Step (toy rightProg rightWait wakeAt2) 0 (r.s k) (r.s (k + 1)) ∧
+      (r.s k).Asleep pk 1 ∧ ∃ t, (r.s (k + 1)).thr 1 = some t ∧ t.mode = .run := by
+  sorry
+
+/-- **No waiter is lost when the word changed before the wake** (DRAFT statement, not proved), on any machine: in a
+fair run, let thread `i` take a futex wake of the word at `a` at the moment `k`, while thread `j` is the only
+sleeper on it, having compared it with `v`. If from `k` on the word does not hold `v`, and `j` can step whenever it
+is not asleep, then `j` steps again at some later moment, not asleep before the step nor after it: it has left its
+wait. A `pthread_create` is no wake (`hsp`). -/
+theorem wake_not_lost {L M B G : Type} {A : Arch L M B G} (r : Run A) (hf : r.Fair) {i j k : Nat}
+    {a : BitVec 64} {v : Nat} {t tj : Thr L} (hwho : r.who k = i) (hs : Step A i (r.s k) (r.s (k + 1)))
+    (ht : (r.s k).thr i = some t) (hr : t.mode = .run) (hwk : A.wake t.st = some a) (hwt : A.wait t.st = none)
+    (hsp : ∀ tb g s g' s' o, A.spawn tb g s g' s' o → A.wake s.1 = none)
+    (hj : (r.s k).thr j = some tj) (hja : tj.mode = .asleep a) (hjv : A.wait tj.st = some (a, v))
+    (hone : ∀ j', (r.s k).Asleep a j' → j' = j) (hword : ∀ k', k ≤ k' → A.word (r.s k').mem a ≠ v)
+    (hen : ∀ k', k < k' → ∀ t', (r.s k').thr j = some t' → (∀ a', t'.mode ≠ .asleep a') → Enabled A j (r.s k')) :
+    ∃ k', k < k' ∧ r.who k' = j ∧ Step A j (r.s k') (r.s (k' + 1)) ∧ (∀ a', ¬ (r.s k').Asleep a' j) ∧
+      ∀ a', ¬ (r.s (k' + 1)).Asleep a' j := by
+  sorry
 
 /-! ## 4: a worker joins one dispatch twice -/
 
