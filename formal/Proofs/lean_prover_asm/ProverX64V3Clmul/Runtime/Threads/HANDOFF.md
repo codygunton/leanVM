@@ -653,7 +653,7 @@ ok; stand-ins `Mine` without `Rseq` and `DrainEnds` without `H` until a-between 
    `Woken`); `entry0`/`exited0` are on the sequential `m`, tied to the real view only by RSP/RDI (`site0_q`'s `hxm`).
    (b) `CallSince.late` + sweep: 84 files use `CallSince`, 87 `.kept`; only if (a) fails. Estimate sent to Main; wait
    for its go.
-3. **StartMid** from ThreadStart14 (a `StartAt` at each `StartPlace`).
+3. **StartMid** (ThreadStart14, a-thstart f58ad823ef): `Start.StartMid rt sp tb box tp dp p wp np num nl c st d := ∃ j, StartAt … j st d` (`st = view t.st d`, `d` the view, `c` the others' references); only `entry` exists, constructors grow with start_safe; `StartSafe` now starts from any `StartMid`. Replace the draft's opaque `StartMid` and `WorkerStartAt` by it.
 Then the row's check: `WorkerAt` at all openings of the records (no record stops at the opening store; buffers not
 visible; stops halt threads). Records on pfv-a `~/prover-fv/inputs/records/{keccak,recursion}/record.json`,
 `stops[].threads[]` (`rip`, `gpr`); the script used is `/tmp/tp16_stops.py` (nm-symbolized, libc offsets +0x28000).
