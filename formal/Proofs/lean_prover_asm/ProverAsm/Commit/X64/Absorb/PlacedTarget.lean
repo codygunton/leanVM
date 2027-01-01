@@ -19,9 +19,9 @@ runtime.
 The statement covers it: with its callees placed and the runtime's `Once`, `calloc`, `memset` and `memcpy` contracts,
 `AbsorbSpecTo` for four lanes; it says nothing of the Keep caller.
 
-1 January 2027: the contract names its stops. A run stops at the null answer of the `calloc` of the flags' closure
-(`ClaimNull (boxCalls kc)`), or on a block that `absorb` does not take (not `Whole`, or absorbed before, `Claimed`).
-Before, the text was `AbsorbSpec`, which allows any stop; it follows (`AbsorbSpecTo.spec`). -/
+The contract names its stops. A run stops at the null answer of the `calloc` of the flags' closure
+(`ClaimNull (boxCalls kc)`), or on a block that `absorb` does not take: one that is not `Whole`, or one that was absorbed
+before (`Claimed`), both by the state at the call. `AbsorbSpec`, which allows any stop, follows (`AbsorbSpecTo.spec`). -/
 def absorb_spec_stack [Host] : Prop :=
   ∀ (rt : Runtime) k ki kc kl kh kf km S0,
     Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k →

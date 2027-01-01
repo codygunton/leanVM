@@ -10,7 +10,7 @@ public import ProverAsm.Runtime.Bytes
 
 The block's checks: `n` a power of two, `first` a multiple of it, `first + n ≤ N` (`Block`, the add exact
 since `first ≤ N`). Then the flags: initialized (the `Once` word `0`, the flags `fp`), to `c13`; or not (the
-word `3`), and `OnceLock::initialize` (`OnceInitSpec`) makes `N >> log2 n` fresh clear flags, to `cO`. At
+word `3`), and `OnceLock::initialize` (`OnceInitPost`) makes `N >> log2 n` fresh clear flags, to `cO`. At
 both the builder's `OnceLock` holds the flags (`OnceAt`), since from the claim on its bytes are dirty.
 -/
 

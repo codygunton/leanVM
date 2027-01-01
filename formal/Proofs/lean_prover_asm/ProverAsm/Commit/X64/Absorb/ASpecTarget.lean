@@ -20,10 +20,10 @@ Scope: "Absorb with its leaf, Once and completion contracts. The real concurrent
 Covered: the statement is `absorb`'s contract (`AbsorbSpecTo`) from the contracts of `LeafHasher::hash`, `Once::call` (with
 `OnceLock::initialize`'s placed code), `complete`, `hash_many_from_state_uninit`, `calloc` and `memcpy`.
 
-1 January 2027: the contract names its stops. A run stops at the null answer of the `calloc` of the flags' closure
-(`ClaimNull (boxCalls kc)`), or on a block that `absorb` does not take (not `Whole`, or absorbed before, `Claimed`).
-Before, the text was `AbsorbSpec`, which allows any stop; it follows (`AbsorbSpecTo.spec`). `complete`'s contract, a
-premise, is now the one with no stop (`CompleteRuns`). -/
+The contract names its stops. A run stops at the null answer of the `calloc` of the flags' closure
+(`ClaimNull (boxCalls kc)`), or on a block that `absorb` does not take: one that is not `Whole`, or one that was absorbed
+before (`Claimed`), both by the state at the call. `AbsorbSpec`, which allows any stop, follows (`AbsorbSpecTo.spec`). `complete`'s
+contract, a premise, has no stop (`CompleteRuns`). -/
 def C503 [Host] : Prop :=
   ∀ {k : Nat} {rt : Runtime} {S lanes : Nat}, Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k →
     0 < lanes → lanes ≤ 512 → ∀ {ki kc So Sl Sh Sm Sc : Nat},

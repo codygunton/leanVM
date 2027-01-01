@@ -21,7 +21,7 @@ sink."
 Covered: the statement is a claim's loops, from directive 941 to 1516, under the claim's entry facts and the layer calls'
 contracts (`LoopCalls`).
 
-1 January 2027: the loops have no stop, so the premise on `D.stop` and the end `D.stop s` are gone. `loop_run` runs at
+The loops have no stop: the statement says nothing of `D.stop`. `loop_run` runs at
 `D.rt.loose`, the runtime with no fixed byte of the library, as a claim knows its own bytes only; `run_data` gives the
 fixed bytes back, which are in place at `st` and which the claim does not write. -/
 def C405 [Host] : Prop :=

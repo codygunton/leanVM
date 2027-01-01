@@ -73,7 +73,7 @@ theorem Go.call {n : Nat} {bs : List (BitVec 64 × Nat)} {st : MachineState} {G 
   exact h.monoR fun st1 h1 ↦ h1.imp_right fun ⟨hr, hc⟩ ↦ ⟨hr, hc.mono fun bs' st' h2 ↦ ⟨trivial, hG bs' st' h2⟩⟩
 
 /-- **A block task's calls**, from the first one's return: the second allocation, the block, the two frees. -/
-theorem blockTask_go (hstop : ∀ st, FailStop st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
+theorem blockTask_go (hstop : ∀ st, ClaimNull (runCalls k) st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
     (hlin : LinearSpecIn) {n : Nat} {bs : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c88 (P88 x bs) g st (rtRel x.Oth))
     (cont : ∀ g' st', At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g' st' (rtRel x.Oth) → g' 25 = g 25 → Go x tb stop n
@@ -93,7 +93,7 @@ theorem blockTask_go (hstop : ∀ st, FailStop st → stop st) (hp : Placed code
   exact cont g5 st5 hA5 (by rw [e5, e4, he3 25 (by decide), e2, e1])
 
 /-- **A task**, from the loop's head to its end: four calls below `written`, else none. -/
-theorem task_go (hstop : ∀ st, FailStop st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
+theorem task_go (hstop : ∀ st, ClaimNull (runCalls k) st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
     (hlin : LinearSpecIn) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st (rtRel x.Oth))
     (cont : ∀ g' st', At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g' st' (rtRel x.Oth) → g' 25 = g 25 → Go x tb stop n
@@ -120,7 +120,7 @@ theorem task_go (hstop : ∀ st, FailStop st → stop st) (hp : Placed code k) (
 def segs (x : Ctx) (t : Nat) : Nat := 4 * (min x.stop x.written - t)
 
 /-- **The claim's tasks**, from the loop's head to the return. -/
-theorem claim_go (hstop : ∀ st, FailStop st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
+theorem claim_go (hstop : ∀ st, ClaimNull (runCalls k) st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
     (hlin : LinearSpecIn) : ∀ n (g : Nat → BitVec 64) (st : MachineState),
       At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st (rtRel x.Oth) → x.stop - (g 25).toNat ≤ n →
       Go x tb stop (segs x (g 25).toNat) [] st
@@ -148,7 +148,7 @@ theorem claim_go (hstop : ∀ st, FailStop st → stop st) (hp : Placed code k) 
 /-- **`run`'s trampoline on a claim**, from its entry: the return with `RunPost`, no block held, or a failed
 allocation.
 -/
-theorem run_go (hstop : ∀ st, FailStop st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
+theorem run_go (hstop : ∀ st, ClaimNull (runCalls k) st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
     (hlin : LinearSpecIn) : Go x tb stop (segs x x.start) [] ⟨x.m0, Host.addrOf k⟩ :=
   AllocGo.run ((to_c10 hp hx).bindR fun _ ⟨_, hA1, r1⟩ ↦ (c10_step hp hx hA1).monoR fun st2 ⟨g2, hA2, e2, r2⟩ ↦
     .inr ⟨r1.trans r2, e2 ▸ claim_go hstop hp hx hls hlin _ g2 st2 hA2 le_rfl⟩)

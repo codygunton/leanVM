@@ -10,13 +10,15 @@ public import Bridge.ProverAsm.Statement.Build.X64
 /-!
 # The build's stage: its calls that may fail and its callees
 
-`buildStage cd ka` is the stage (`StageStop`) of `prove_execution`'s build, from directive 118 to 2656, at the
+`buildStage calls cd ka` is the stage (`StageStop`) of `prove_execution`'s build, from directive 118 to 2656, at the
 placement `cd` of `prove_execution` and `ka` of `__rust_alloc`:
 
 - its `malloc`s (`buildMallocs`), each before a `raw_vec::handle_error` (`VecExit`);
 - its `__rust_alloc` of the windows (915), which answers `0` when its own `malloc` or `posix_memalign` failed
   (`rustAllocStage`);
-- its callees with their own named ends (`buildCallees`), each `SubSite.none` (ends `False`) until its row gives them.
+- its callees with their own named ends (`buildCallees`), each `SubSite.none` (ends `False`) until its row gives them;
+- its one dispatch whose claims may fail, `witness::run`'s (`runDisp`), by the calls `calls`. The claims of the other dispatches
+  (`g_powers`', the pad tail's, the fills', the memory's) have no stop.
 
 The directive numbers are those of the pinned code; a walk of the build checks each call.
 -/
@@ -52,18 +54,8 @@ def sortSub : SubSite := SubSite.none ProverAsm.Contract.Sort.ipnsortLabel
 def blockLanesSub : SubSite :=
   SubSite.none "_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witness16block_lanes_into"
 
-/-- **The claims of a dispatch** (`drain`, at 271, 1107 and the later dispatches). With a pool (`T ≥ 2`) a claim runs
-on a worker, where a failed allocation aborts the process (`handle_alloc_error`, no unwinding): the end is not a state
-of the caller's run. Its ends are to be a thread-model end, as `PoolInitEnd.start`: a worker of the dispatch entered
-at `c` stands at its named failed call. That definition comes with the claims' rows (the workers' runs of the
-dispatch, lane B's thread model); until then the ends are `False`. On the caller's run (one thread) the claims are
-calls of the caller's thread, and the same end definition names their failed calls. -/
-def claimsSub : SubSite := SubSite.none drainLabel
-
-/-- **`build`'s serial loop over the jobs** (the closure called at 2008). No row gives its ends yet. -/
-def serialRunsSub : SubSite :=
-  SubSite.none
-    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witness3runs_0E0BG_"
+/-- **`witness::run`'s dispatch** (from 1856), on the pool or on the build's own thread, `calls` the allocations of its claims. -/
+def runDisp [Host] (calls : List LibSite) (cd : Nat) : DispSite := ⟨Host.addrOf (cd + 1856), calls⟩
 
 /-- **`build`'s serial closure** (2335). No row gives its ends yet. -/
 def serialBuildSub : SubSite :=
@@ -77,30 +69,35 @@ def paddingSubs : List SubSite :=
 /-- **The build's callees with their ends.** The tables' other `dyn` calls (`n_committed_columns` at 2067, the fills
 at 2112) have no stop of their own; they join the list when their rows give them ends. -/
 def buildCallees : List SubSite :=
-  [reserveSub, sortSub, blockLanesSub, claimsSub, serialRunsSub, serialBuildSub] ++ paddingSubs
+  [reserveSub, sortSub, blockLanesSub, serialBuildSub] ++ paddingSubs
 
 /-- **The build's stage** at `prove_execution`'s placement `cd` and `__rust_alloc`'s `ka`: its `malloc`s and its
-`__rust_alloc` (915, returning to 916), each before a `handle_error` (`VecExit`); its callees. After 1856 the
-build's own code reaches no failed allocation: its stops there are its callees'. -/
-def buildStage [Host] (cd ka : Nat) : Stage where
+`__rust_alloc` (915, returning to 916), each before a `handle_error` (`VecExit`); its callees; the dispatch of
+`witness::run`, whose claims can fail by `calls`. After 1856 the build's own code reaches no failed allocation: its
+stops there are its callees' and that dispatch's. -/
+def buildStage [Host] (calls : List LibSite) (cd ka : Nat) : Stage where
   libs := buildMallocs.map (fun d ↦ LibSite.c "malloc" (Host.addrOf (cd + (d + 1))) VecExit) ++
     [LibSite.through rustAllocLabel (Host.addrOf (cd + 916)) (rustAllocStage ka (Host.addrOf (cd + 916))) VecExit]
   subs := buildCallees
+  disps := [runDisp calls cd]
+
+/-- `witness::run`'s dispatch is one of the build's stage. -/
+theorem buildStage_run [Host] {calls : List LibSite} {cd ka : Nat} : runDisp calls cd ∈ (buildStage calls cd ka).disps := List.mem_cons_self
 
 /-- A `malloc` of the build is a call of its stage. -/
-theorem buildStage_malloc [Host] {cd ka d : Nat} (hd : d ∈ buildMallocs) :
-    LibSite.c "malloc" (Host.addrOf (cd + (d + 1))) VecExit ∈ (buildStage cd ka).libs :=
+theorem buildStage_malloc [Host] {calls : List LibSite} {cd ka d : Nat} (hd : d ∈ buildMallocs) :
+    LibSite.c "malloc" (Host.addrOf (cd + (d + 1))) VecExit ∈ (buildStage calls cd ka).libs :=
   List.mem_append_left _ (List.mem_map_of_mem hd)
 
 /-- A table's `padding` function is a callee of the build's stage. -/
-theorem buildStage_padding [Host] {cd ka : Nat} {v} (hv : v ∈ ProverAsm.Statement.Build.X64.tableVtables) :
-    SubSite.none v.padding ∈ (buildStage cd ka).subs :=
+theorem buildStage_padding [Host] {calls : List LibSite} {cd ka : Nat} {v} (hv : v ∈ ProverAsm.Statement.Build.X64.tableVtables) :
+    SubSite.none v.padding ∈ (buildStage calls cd ka).subs :=
   List.mem_append_right _ (List.mem_map.2 ⟨v, hv, rfl⟩)
 
 /-- `__rust_alloc` of the windows is a call of the build's stage. -/
-theorem buildStage_rustAlloc [Host] {cd ka : Nat} :
+theorem buildStage_rustAlloc [Host] {calls : List LibSite} {cd ka : Nat} :
     LibSite.through rustAllocLabel (Host.addrOf (cd + 916)) (rustAllocStage ka (Host.addrOf (cd + 916))) VecExit ∈
-      (buildStage cd ka).libs :=
+      (buildStage calls cd ka).libs :=
   List.mem_append_right _ List.mem_cons_self
 
 end
