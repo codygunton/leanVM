@@ -274,6 +274,8 @@ structure PassIn [Kraken.Labels] (E : PassEnv) (L : PassLay) (M : PassModel) (R 
   slotsApart : ∀ p, InRange L.slots (slotStride * M.T) p →
     ¬ PassRd E R WRd p ∧ ¬ InRange L.dst (dstBytes M) p
   dstApart : ∀ p, InRange L.dst (dstBytes M) p → ¬ PassRd E R WRd p
+  /-- The runtime's GOT slots, which a claim reads, are not in the slots or the table. -/
+  gotApart : ∀ p, InRange L.slots (slotStride * M.T) p ∨ InRange L.dst (dstBytes M) p → ¬ HeapGot p
   empty : ∀ i < M.T, wordOf d (slotAddr L i) 8 = emptyWord
 
 /-- The job: the closure at `entry` on the environment, `segments · tasks` tasks. -/
