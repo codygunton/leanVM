@@ -103,6 +103,8 @@ def entryK : List Premise := [
     (fun h _ ↦ letI : Host := h; s!"{ProverAsm.Contract.Bus.Balance.balancePools.map fun t ↦ (t.1, (addrOf t.1).toNat)}"),
   atStop "entry" "BalanceInputs.spansWrap" (fun s ↦ noWrapB (BitVec.ofNat 64 (wordVal s (s.reg .rsp + BitVec.ofNat 64 56) 8)) 96)
     (fun s ↦ s!"stackArg 7 = {wordVal s (s.reg .rsp + BitVec.ofNat 64 56) 8}") "stackArg m₀ 7: the word at RSP + 56",
+  atStop "entry" "BalanceInputs.ownersWrap" (fun s ↦ noWrapB (BitVec.ofNat 64 (wordVal s (s.reg .rsp + BitVec.ofNat 64 48) 8)) 72)
+    (fun s ↦ s!"stackArg 6 = {wordVal s (s.reg .rsp + BitVec.ofNat 64 48) 8}") "stackArg m₀ 6: the word at RSP + 48",
   { name := "BalanceInputs.apart", stops := ["entry"], check := fun c ↦ c.at "entry" fun s ↦ c.onHost fun h ↦ letI : Host := h
       let ps := balApartParts c.rcd s (buildStack s) (balancePreRs s)
       (verdictOf (ps.all (·.2)) (", ".intercalate ((ps.filter (!·.2)).map (·.1)) ++ "; " ++ balApartText c.rcd s (buildStack s) (balancePreRs s)),

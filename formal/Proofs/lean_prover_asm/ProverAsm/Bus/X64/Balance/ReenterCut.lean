@@ -103,15 +103,15 @@ variable [Host] {k : Nat} {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 
 omit [Host] in
 theorem toNat_word (x : BitVec 64) (i : Nat) : UInt8.ofNat (x.toNat / 256 ^ i) = Sym.byteOf x i := by rw [Sym.byteOf, Nat.pow_mul]
 
-/-- **The state at a cut of the body is at the walks' cut `C`**, whose regions are the start's and whose words are `baseW` and `W`. `hv`: the words of `W` that are no ghosts. -/
-theorem Body.at2 (hE : AtEntry c) (h : Body c σ' lines own 0 st.data) (hs : Sent c pv sp bytes σ' st.data) (hown : ∀ b ∈ psBlocks c pv, b ∈ own) (hS : fsz ≤ c.S) {C : Cut2} {W : List Write} (hW : framed W = true)
+/-- **The state at a cut of the body is at the walks' cut `C`**, whose regions are the start's and whose words are `baseW` and `W`; the runtime is counted as `σ1` (`Counts`). `hv`: the words of `W` that are no ghosts. -/
+theorem Body.at2 (hE : AtEntry c) (h : Body c σ' lines own 0 st.data) (hs : Sent c pv sp bytes σ' st.data) {R : List (BitVec 64 × Nat)} {σ1 : RtState} (hC : Counts (psBlocks c pv) R own σ' σ1) (hS : fsz ≤ c.S) {C : Cut2} {W : List Write} (hW : framed W = true)
     (hpc : st.pc = Host.addrOf (k + C.i)) (hrs : C.rs = rsF) (hlab : C.labels = labsF) (hregs : C.regs = [(.rsp, .ptr 0 8)]) (hwords : C.words = baseW ++ W) (hborn : C.born = []) (hal : C.aliases = [])
     (hvr : C.vregs = []) (hbd : ∀ q ∈ C.bounds, (q.1.eval (C.envAt k (cutG W (here c.m0 st.data)) st.data)).toNat < q.2)
     (hv : ∀ w ∈ W, (∀ j, w.v ≠ .var j) → ∀ i < 8, st.data.dmem.get? (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (w.off + i)) = some (Sym.byteOf (w.v.eval (C.envAt k (cutG W (here c.m0 st.data)) st.data)) i))
-    {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (cutG W (here c.m0 st.data)) st.data) :
-    At2 k (here c.m0 st.data) fsz (Quiet σ' c.S (sentArgs c.a pv sp bytes) (here c.m0 st.data)) (Hp σ' (here c.m0 st.data)) C P (cutG W (here c.m0 st.data)) st (rtRel σ'.own) := by
+    {rel : Option (BitVec 64 → Prop)} {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (cutG W (here c.m0 st.data)) st.data) :
+    At2 k (here c.m0 st.data) fsz (Quiet σ1 c.S (sentArgs c.a pv sp bytes) (here c.m0 st.data)) (Hp σ1 (here c.m0 st.data)) C P (cutG W (here c.m0 st.data)) st rel := by
   have H := hE.home
-  have hB := h.enter hE hs (.self hown h)
+  have hB := h.enter hE hs hC
   have h0 := start_at (k := k) (P := fun _ _ ↦ True) hB.toBalanceEntry hS trivial
   have hr1 := H.rsp
   have hlow := fun {j} (hj : j < 31) ↦ cutG_low hW (m1 := here c.m0 st.data) hj

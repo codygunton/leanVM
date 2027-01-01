@@ -322,7 +322,7 @@ def cJw (s : Nat) : Cut2 :=
     (.lit 56)), 7, 0)] [7] (ret := 5314)
 
 /-- **The side's end** (5314), the jobs freed. -/
-def cS (s : Nat) : Cut2 := { cD s with i := 5314, regs := [(.rsp, .ptr 0 8)], ret := 0 }
+def cEnd (s : Nat) : Cut2 := { cD s with i := 5314, regs := [(.rsp, .ptr 0 8)], ret := 0 }
 
 /-- The writes of a leaf from `cO s`: the frame below the pushes. -/
 def limO : List (Nat × Nat × Nat) := [(0, 0, 2416)]

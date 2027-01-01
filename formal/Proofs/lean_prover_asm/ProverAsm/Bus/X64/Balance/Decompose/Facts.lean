@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Bus.X64.Balance.Decompose.Boundary
 public import ProverAsm.Bus.X64.Balance.Decompose.Model
+public import ProverAsm.Bus.X64.Balance.CutState
+public import ProverAsm.Bus.X64.Balance.Quiet
 
 /-!
 # `prove_balance`'s decomposition: the sides loop's facts
@@ -18,7 +20,6 @@ still `BusForm::new`'s (Part C1's `SideOk`); and the cut's own facts `Q` on `(w,
 side `s` (`cBk s`): the blocks loop's facts (`BlkFacts`), its first `b` passes (`blocksRun`) in memory; `PH s b`, at
 the loop's head after block `b` (`cH s`), its first `b + 1`.
 
-`pdec_init`: Part C1's `PD` (the claims empty) gives `PDec 0` when the facts `X` of the part before give `DecNeed`.
 `PDec.same`: the facts hold in any state with the same memory and direction flag.
 -/
 
@@ -90,7 +91,7 @@ theorem FormIn.busFormAt {d : DataMem} {L : List (BitVec 64 × Nat)} {a : BitVec
 /-- **The jobs** `js` in the `Vec` at ghosts 82 (buffer), 83 (length), 84 (capacity): dangling (`8`) at capacity
 `0`, else the block `jobsW`. -/
 def JobsAt (d : DataMem) (g : Nat → BitVec 64) (js : List (Nat × Nat)) : Prop :=
-  (g 83).toNat = js.length ∧ js.length ≤ (g 84).toNat ∧ PairsAt d (g 82) js ∧ (g 84 = 0 → g 82 = BitVec.ofNat 64 8)
+  (g 83).toNat = js.length ∧ js.length ≤ (g 84).toNat ∧ (NoWrap (g 82) (16 * js.length) ∧ PairsAt d (g 82) js) ∧ (g 84 = 0 → g 82 = BitVec.ofNat 64 8)
 
 /-- **The jobs' block**, at a nonzero capacity: the blocks the blocks loop writes. -/
 def jobsW (g : Nat → BitVec 64) : List (BitVec 64 × Nat) := if g 84 = 0 then [] else [(g 82, 16 * (g 84).toNat)]
@@ -130,28 +131,54 @@ abbrev TrMod : Type := List E × E × List E → List ColumnClaim → Sponge × 
 /-- **The script's transcript**: no scalar observed or sent past it. -/
 abbrev noObs : TrMod := fun _ _ x => x
 
+/-- The first two words of a `Vec` at `p`: the capacity and the buffer `b`. -/
+def HdrAt (d : DataMem) (p : BitVec 64) (b : BitVec 64 × Nat) : Prop := UsizeAt d p b.2 ∧ UsizeAt d (off p 8) b.1.toNat
+
+/-- The blocks of the claims' points, at `pts`. -/
+def pointBlocks (pts : Nat → BitVec 64) (cs : List ColumnClaim) : List (BitVec 64 × Nat) :=
+  (List.range cs.length).flatMap fun i => CutState.vb 24 (pts i, (cs.getD i default).point.length)
+
+/-- **The blocks `L` are those of the three sides' forms and of the claims' points, each once**, and the headers in memory name
+them: each form's two `Vec`s, each claim's point, with their capacities. -/
+def Exact (d : DataMem) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (cs : List ColumnClaim) : Prop :=
+  ∃ (Fs : Nat → CutState.FormBufs) (pts : Nat → BitVec 64), L.Perm (CutState.formBlocks Fs 3 ++ pointBlocks pts cs) ∧
+    (∀ l < 3, (Fs l).buf = g (78 + l) ∧ ∀ t < 6, HdrAt d (off (g (78 + l)) (72 * t)) ((Fs l).coeffs t) ∧
+      HdrAt d (off (g (78 + l)) (72 * t + 24)) ((Fs l).prods t)) ∧
+    ∀ i < cs.length, HdrAt d (off (g 35) (56 * i)) (pts i, (cs.getD i default).point.length)
+
+/-- **What the pass keeps of the entry**: its data memory; its live blocks but the proof's; the hole; each new live block is in
+memory of the runtime or not in use at the entry, or in the entry's proof block. -/
+structure Since (a : BalanceArgs) (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop where
+  mem : KeptRel (rtRel (widen a σ0).own) m0.dmem d.dmem
+  live : ∀ b ∈ σ0.live, b ∉ a.ps.proofBlock → b ∈ σ.live
+  fresh : ProverAsm.Bus.X64.Balance.Fresh (widen a σ0) m0 σ d
+
+theorem Since.same {a : BalanceArgs} {σ0 σ : RtState} {m0 d d' : MachineData} (h : Since a σ0 m0 σ d) (hm : d'.dmem = d.dmem) :
+    Since a σ0 m0 σ d' := ⟨hm ▸ h.mem, h.live, fun p h1 h2 => by rw [hm]; exact h.fresh.1 p h1 h2, h.fresh.2⟩
+
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
 
 /-- **`PSideG`'s facts with the runtime at `σ`**: the transcript the script `R` leaves on the model's `(w, β, ζ)`,
 the `ProverState`'s sponge and bytes `O r cs` of the script's (`TrMod`, `noObs` for none); its claims
 within the claims' blocks `C g` and the blocks `L`; the blocks `W g` written, `C g` and `L` apart; the transcript's
-bytes none of `W g`'s, `C g`'s, `L`'s or the data's (`DecAvoid`), the data's none of `W g`'s or `C g`'s. The blocks
+bytes none of `W g`'s, `C g`'s, `L`'s or the data's (`DecAvoid`), the data's none of `W g`'s, `C g`'s or `L`'s; `L` is
+exactly the forms' and the points' blocks (`Exact`). The blocks
 handed out since the entry count the entry's proof block among their sources (`widen`), which a `send` may free. -/
 def PSideGIn (s : Nat) (R : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim))
     (C W : (Nat → BitVec 64) → List (BitVec 64 × Nat)) (O : TrMod)
     (Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop)
     (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  RtAt rt (widen a σ0) m0 σ d ∧ KeptRel (rtRel σ0.own) m0.dmem d.dmem ∧
+  RtAt rt (widen a σ0) m0 σ d ∧ Since a σ0 m0 σ d ∧
     ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a (widen a σ0) m0 w beta zeta σ g d ∧
-      DecLive (widen a σ0) m0 σ g d ∧ ∃ fs cs sp' bytes' L,
+      DecLive a (widen a σ0) m0 σ g d ∧ ∃ fs cs sp' bytes' L,
         transcriptRun (R (w, beta, zeta)) sp = some ((fs, cs), sp', bytes') ∧
         DecTranscript a S σ0 m0 (O (w, beta, zeta) cs (sp', bytes')).1 (bytes ++ (O (w, beta, zeta) cs (sp', bytes')).2)
           σ g d (fun p => InBlk (W g ++ C g ++ L) p ∨ DecAvoid a w zeta g p) ∧
-        WFree a w zeta g (W g ++ C g) ∧
+        WFree a w zeta g (W g ++ C g ++ L) ∧
         Blocks (widen a σ0) m0 σ d (W g ++ C g ++ L) ∧ ClaimsInP d.dmem (C g ++ L) L g cs ∧
           (∀ l < s, FormsIn d.dmem L (g (78 + l)) (fs.getD l #[])) ∧
-          (∀ l, s < l → l < 3 → SideOk d.dmem L (g (78 + l))) ∧ Q (w, beta, zeta) cs L g d
+          ((∀ l, s < l → l < 3 → SideOk d.dmem L (g (78 + l))) ∧ Exact d.dmem L g cs) ∧ Q (w, beta, zeta) cs L g d
 
 /-- **`PSide`'s facts with the runtime at `σ`**: the sides loop's first `s` passes run, the claims' block. -/
 def PSideIn (s : Nat) (W : (Nat → BitVec 64) → List (BitVec 64 × Nat))
@@ -205,45 +232,6 @@ end
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs}
 
-/-- **The stack below the pushes** was data memory at the entry and none of the runtime's. -/
-theorem below_entry (hrt : RtPre rt S σ0 m0) {p : BitVec 64} (hp : Below S m0 p) : ¬σ0.own p ∧ ¬Unm m0 p := by
-  obtain ⟨⟨hS0, -, hmap⟩, -, -, hscr, -, -⟩ := hrt
-  unfold Below InRange at hp
-  refine ⟨hscr p (by unfold scratchRet InRange; omega), fun hu => ?_⟩
-  have hm := hmap ((p - (rspOf m0 - BitVec.ofNat 64 S)).toNat) (by omega)
-  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hm
-  unfold Unm at hu
-  rw [Option.isNone_iff_eq_none.mp hu] at hm
-  cases hm
-
-/-- The runtime at `σ`, counted from the widened entry. -/
-theorem RtAt.widen {σ : RtState} {d : MachineData} (h : RtAt rt σ0 m0 σ d) : RtAt rt (widen a σ0) m0 σ d :=
-  ⟨h.1, h.2.1, fun p hp => (h.2.2 p hp).imp_left .inl⟩
-
-omit [Kraken.Labels] in
-/-- The blocks, counted from the widened entry. -/
-theorem _root_.ProverAsm.Bus.X64.Balance.Forms.Blocks.widen {σ : RtState} {d : MachineData}
-    {L : List (BitVec 64 × Nat)} (h : Blocks σ0 m0 σ d L) : Blocks (widen a σ0) m0 σ d L :=
-  ⟨h.1, fun x hx => ⟨(h.2 x hx).1, NewBlk.widen (fun _ => own_widen) (h.2 x hx).2.1, (h.2 x hx).2.2⟩⟩
-
-/-- **The sides loop's start**: Part C1's `PD`, the claims empty, gives `PDec 0`, when the facts `X` of the part
-before give `DecNeed`. -/
-theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem → DecNeed a S σ0 m0 σ g md)
-    (hrt0 : RtPre rt S σ0 m0) {g : Nat → BitVec 64} {d : MachineData} (h : PD rt S σ0 m0 a X g d) :
-    PDec rt S σ0 m0 a 0 g d := by
-  obtain ⟨hdf, hag, σ, Lc, Lo, ⟨hrt, hk0, hsn, hbl, hin⟩, hsd, hLc, h34, h35, h36⟩ := h
-  rw [hLc, List.nil_append] at hsn hbl
-  obtain ⟨w, beta, zeta, sp, bytes, hM, hS, hT, hL⟩ :=
-    decNeed_of_snap hX (fun _ hp => below_entry hrt0 hp) hsn
-  rw [← List.append_nil bytes] at hT
-  have hcw : claimsW g = [] := by simp only [claimsW, h34, ↓reduceIte]
-  refine ⟨hdf, hin, hag, σ, RtAt.widen hrt, hk0, w, beta, zeta, sp, bytes, hM, hS.widen fun _ => own_widen,
-    hL.widen fun _ => own_widen, [], [], sp, [], Lo, rfl,
-    hT.weaken fun _ hq => hq.elim (fun hb => .inr (by simpa [noW, hcw] using hb)) .inl,
-    by rw [noW, hcw]; exact wFree_nil, by rw [noW, hcw]; exact hbl.widen,
-    ⟨by rw [h36]; rfl, Nat.zero_le _, .inl rfl, fun i h => absurd h (Nat.not_lt_zero _), fun _ => h35⟩,
-    fun l hl => absurd hl (Nat.not_lt_zero _), fun l _ hl => hsd l hl, fun _ => hsd 0 (by decide)⟩
-
 /-- **The facts in a state with the same memory and direction flag**: `PSide` reads nothing else, when its own
 facts `Q` do not. -/
 theorem PSideG.same {s : Nat} {R : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim)}
@@ -258,17 +246,13 @@ theorem PSideG.same {s : Nat} {R : List E × E × List E → Script (List (Array
   obtain ⟨r0, z0, st0, df0, dm0⟩ := d
   simp only at hm hdf
   subst hm hdf
-  exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, h8, h9, hW, h10,
+  exact ⟨h1, h2, h3, σ, hrt, h4.same rfl, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, h8, h9, hW, h10,
     h11, h12, h13, hQ _ _ _ _ ⟨r0, z0, st0, df, dm⟩ _ rfl hq⟩
 
 /-- **The facts in a state with the same memory and direction flag**: `PDec` reads nothing else. -/
 theorem PDec.same {s : Nat} {g : Nat → BitVec 64} {d d' : MachineData} (h : PDec rt S σ0 m0 a s g d)
     (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PDec rt S σ0 m0 a s g d' := by
-  unfold PDec PSide at *
-  obtain ⟨r, z, st, df, dm⟩ := d'
-  simp only at hm hdf
-  subst hm hdf
-  exact h
+  exact PSideG.same (fun _ _ _ _ _ _ hd hq => by rw [hd]; exact hq) h hm hdf
 
 end
 
