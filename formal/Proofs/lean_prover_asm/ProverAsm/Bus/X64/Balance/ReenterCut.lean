@@ -111,7 +111,7 @@ theorem Body.at2 (hE : AtEntry c) (h : Body c σ' lines own 0 st.data) (hs : Sen
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (cutG W (here c.m0 st.data)) st.data) :
     At2 k (here c.m0 st.data) fsz (Quiet σ' c.S (sentArgs c.a pv sp bytes) (here c.m0 st.data)) (Hp σ' (here c.m0 st.data)) C P (cutG W (here c.m0 st.data)) st (rtRel σ'.own) := by
   have H := hE.home
-  have hB := h.enter hE hs hown
+  have hB := h.enter hE hs (.self hown h)
   have h0 := start_at (k := k) (P := fun _ _ ↦ True) hB.toBalanceEntry hS trivial
   have hr1 := H.rsp
   have hlow := fun {j} (hj : j < 31) ↦ cutG_low hW (m1 := here c.m0 st.data) hj

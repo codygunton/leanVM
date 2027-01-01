@@ -71,7 +71,7 @@ theorem c0_regions_g1 {d : MachineData} : (c0.envAt k (g1 m0) d).regions = start
 /-- **The start to `c46`**: from `BalanceInputs`, with `malloc`'s contract on `Sr` bytes of stack below the frame,
 the run is at a stop or at `c46`. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
-    (h : BalanceInputs rt S σ0 a m0) :
+    (h : BalanceInputs rt S σ0 a m0) (hi : rt.Inv σ0 m0.dmem) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0 a) g st (rtRel σ0.own)) ⟨m0, Host.addrOf
           (k + c0.i)⟩ := by
@@ -116,7 +116,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
     have hk1 : Kept (m0.dmem) st1.data.dmem := hm.kept_ro hA1.wf
     have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := Kept.toRel hk1
     have hrsp := call_rsp hA1 rfl hm hrspS
-    have hrt1 := rtAt_leaf h.toBalanceEntry hS hA1 rfl hm hw (rtAt_entry h.toBalanceEntry)
+    have hrt1 := rtAt_leaf h.toBalanceEntry hS hA1 rfl hm hw (rtAt_entry h.toBalanceEntry hi)
     have hPc := callee_rtPre h.toBalanceEntry hSr hrsp hk0 hrt1
     have hrdi : (reg st1.data .rdi).toNat = 256 := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdiS]

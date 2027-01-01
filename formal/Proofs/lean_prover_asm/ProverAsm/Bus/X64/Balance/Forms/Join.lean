@@ -216,9 +216,9 @@ theorem inW_bytes {d : MachineData} (hout : FW c d 1288 (reg c.m0 .rdi).toNat) (
 
 omit [Host] in
 /-- The facts of the start of the forms' part, at a state `d` with the data memory of the entry `m1`. -/
-theorem start_ps [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {a : BalanceArgs} {m1 d : MachineData} (hd : d.dmem = m1.dmem) (hdf : d.df = false) (hB : BalanceInputs rt S σ a m1) :
+theorem start_ps [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {a : BalanceArgs} {m1 d : MachineData} (hd : d.dmem = m1.dmem) (hdf : d.df = false) (hB : BalanceInputs rt S σ a m1) (hi : rt.Inv σ m1.dmem) :
     Forms.PS rt σ m1 a (since (cutG inW m1) σ d.dmem) (cutG inW m1) d := by
-  have h0 := rtAt_entry hB.toBalanceEntry
+  have h0 := rtAt_entry hB.toBalanceEntry hi
   have hrt : ProverAsm.Bus.X64.RtAt rt σ m1 σ d := ⟨hd ▸ h0.1, hd ▸ h0.2.1, h0.2.2⟩
   have hf : ProverAsm.Bus.X64.Balance.Fresh σ m1 σ d := ⟨fun _ _ hn ↦ by rw [hd]; exact hn, fun _ hb hn ↦ absurd hb hn⟩
   exact ⟨hdf, fun _ _ ↦ by rw [hd], cutG_args inW_framed, σ, hrt, ⟨fun _ _ ↦ rfl, rfl, rfl⟩, hf⟩
@@ -355,8 +355,8 @@ theorem forms_step {S0 Sw : Nat} {offS : Nat} {s0 : MachineState} (hB : BusCalls
   have hS2 : fsz ≤ c.S := by show 2464 ≤ c.S; omega
   obtain ⟨-, -, -, -, hset, -, hmal, -⟩ := hB.contracts.1
   have hown : ∀ b ∈ psBlocks c pv, b ∈ psBlocks c pv ++ F.blocks c.a ++ vb 24 z := fun b hb ↦ List.mem_append_left _ (List.mem_append_left _ hb)
-  have hin := h.body.enter hE h.sent hown
-  have hA := h.start hE hS2 (by rw [cS_i]; exact hpc) hown (start_ps rfl h.body.call.df hin)
+  have hin := h.body.enter hE h.sent (.self hown h.body)
+  have hA := h.start hE hS2 (by rw [cS_i]; exact hpc) hown (start_ps rfl h.body.call.df hin h.body.inv)
   have hra := rust_alloc hB
   refine (Forms.forms_run hp (hmal.up (Nat.le_add_right S0 16)) hra (hset.up (Nat.le_add_right S0 16)) (by show S0 + 16 + 2464 ≤ c.S; omega) (fun h0 q hq ↦ ?_) hin (leafJob_allocs hB.list) hr hA).mono fun st' h' ↦ h'.symm.imp (fun ⟨g, hD⟩ ↦ ?_) id
   · obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hq
