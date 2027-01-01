@@ -107,12 +107,6 @@ def psCallPreK (e k : String) (n : Nat) (ps : Stop → BitVec 64) (extra : Host 
     check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
       (verdictOf (psCallPreB c.rcd s n (ps s) (extra h s)) (argsText s), s!"S = {n}; {psCallText s (ps s)}; {s.σText c.rcd}") }
 
-/-- `InitPre S iv pi m`: the IV and the public input are the words `ivOf` and `piOf` read. -/
-def initPreK (e k : String) : Premise :=
-  { name := k, stops := [e]
-    check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
-      (verdictOf (initPreB s libStackW2) (argsText s), s!"S = {libStackW2}; iv: the four words at rbp + 184; pi: words 0, 1, 3, 4 at r9") }
-
 /-- The header the `RawVecInner` at RDI holds: its capacity and pointer. -/
 def rawVecHdr (s : Stop) : ProverAsm.Statement.TranscriptTier.VecHdr := hdrOf s (s.reg .rdi)
 

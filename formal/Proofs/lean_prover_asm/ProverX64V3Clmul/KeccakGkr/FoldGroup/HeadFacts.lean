@@ -176,6 +176,28 @@ theorem Match.reg_kept [Kraken.Labels] {env : Env} {S : SState} {m : MachineData
 section
 variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
 
+/-- **A slot's failed bounds check is `FoldStop`**: `len` below the slot's index, or `len - idx` at most `63`. -/
+theorem foldStop_of {env : Env} {a b : Sym} {cs : List K} {n start i : Nat} {slots : List Nat} (hi : i < slots.length)
+    (ha : a.eval env = BitVec.ofNat 64 cs.length) (hb : b.eval env = BitVec.ofNat 64 (slots.getD i 0 * n + start)) (hlen : cs.length < 2 ^ 64)
+    {st : MachineState} (hs : AtStop st)
+    (hc : (SBool.cmp .ult .W64 a b).eval env = true ∨ ((SBool.cmp .ult .W64 (.bin .sub .W64 a b) (.lit 63)).or
+      (SBool.cmp .eq .W64 (.bin .sub .W64 a b) (.lit 63))).eval env = true) : FoldStop cs n slots start st := by
+  refine ⟨hs, slots.getD i 0, by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi], Nat.lt_of_not_le fun hf ↦ ?_⟩
+  generalize slots.getD i 0 * n + start = idx at hb hf
+  have hsub : (BitVec.ofNat 64 cs.length - BitVec.ofNat 64 idx).toNat = cs.length - idx := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen,
+      Nat.mod_eq_of_lt (show idx < 2 ^ 64 by omega)]
+    omega
+  simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, BinOp.apply, ext_W64, ha, hb, Bool.or_eq_true, beq_iff_eq, BitVec.ult, decide_eq_true_eq,
+    hsub] at hc
+  rcases hc with hc | hc | hc
+  · rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen, Nat.mod_eq_of_lt (show idx < 2 ^ 64 by omega)] at hc
+    omega
+  · have hc : cs.length - idx < 63 := hc
+    omega
+  · have hc : cs.length - idx = 63 := hsub.symm.trans (congrArg BitVec.toNat hc)
+    omega
+
 /-- RSP's 16 bytes from `8` below as a walk's region `0`. -/
 @[expose] def stackS : SState := init [16] [(.rsp, .ptr 0 8)]
 

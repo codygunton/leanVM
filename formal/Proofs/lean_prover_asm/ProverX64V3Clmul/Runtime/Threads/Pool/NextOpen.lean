@@ -61,13 +61,15 @@ structure IdleView [Host] (rt : Runtime) (S T : Nat) (wp : BitVec 64) (tbs : Nat
   entry : ∀ q, InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q → d₀.get? q = o.data.dmem.get? q
 
 /-- **Some thread stands at a stop between `n` and `k`** (at `j` with `n ≤ j < k`): a stop entry or an end of the
-process of `DrainEnds` (`AbortStop`, `Spawn.StartRefused`, `PanicStop`: the safety clause's set). Where `Ends`' keep
-window after the end at `n` stops (`Design/Run.lean`), so `between_jobs` ends at the next opening or here. -/
+process of `DrainEnds` (`EndStop lib`, the one stop set, or `PanicStop lib`: the safety clause's set). Where `Ends`'
+keep window after the end at `n` stops (`Design/Run.lean`), so `between_jobs` ends at the next opening or here. The end
+theorem splits it: its `EndStop` part is an end of the process, as in `Ends`; its `PanicStop` part is excluded by the
+no-panic obligations of the jobs and of the plain code between two dispatches. -/
 def StopBefore [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
     {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
     (r : Run (arch lib Call Spawn)) (n k : Nat) : Prop :=
   ∃ j, n ≤ j ∧ j < k ∧
-    ¬ NoStop (fun st ↦ (AbortStop st ∨ ProverAsm.Runtime.Spawn.StartRefused st) ∨ PanicStop st) (r.s j)
+    ¬ NoStop (fun st ↦ EndStop lib st ∨ PanicStop lib st) (r.s j)
 
 end ProverAsm.Threads.Pool
 

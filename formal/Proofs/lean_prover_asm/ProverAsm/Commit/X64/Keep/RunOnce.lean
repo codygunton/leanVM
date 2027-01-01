@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Commit.MerkleProgressClosure0 (b3Offset)
 @[expose] public section
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss Sc : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim}
   {i : Nat} {m : MachineData} {M M' : DataMem} {γ γ' : Ghost} {s s' : DataMem × (Claim → RLoc)}
 
@@ -159,7 +159,7 @@ theorem run_seg2 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
       ClaimMove c.worker γ γ st.data.dmem s'.data.dmem (fun q ↦ scratchRet m Ss q ∨ InRange (lockWord m0) 4 q) →
       G (fun _ ↦ False) on' s') :
     Eventually (RunStepIn Host.exe rt' Rd (scratchRet m Ss))
-      (fun st₁ ↦ AtStop st₁ ∨
+      (fun st₁ ↦ Stp st₁ ∨
         SegEnd Host.exe (rt.at γ.rt) tb on Rd (scratchRet m Ss) oR oW held Sh st₁ G) st := by
   rcases h2 with hP | ⟨hJ, hidle, hon, v, hv, hv0, hA⟩
   · -- past the initializer

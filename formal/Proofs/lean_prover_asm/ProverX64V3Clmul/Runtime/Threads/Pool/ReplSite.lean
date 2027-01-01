@@ -11,7 +11,7 @@ What the pool line's lemmas ask of a site, discharged at `replicate`'s from its 
 
 - `libModel_mem`, `libModel_tls`, `libModel_errno`, `libModel_futex`, `libModel_apart`: the library's clauses that the
   pool's lemmas take (`FutexCalls`, `ErrnoCalls` at a free offset, `MemCalls`, `LibApart`), from the one bundle
-  `DrainEnds` assumes, `LibModel rt Call L.errnoOff`: a caller takes them at the layout's offset;
+  `DrainEnds` assumes, `LibModel rt Call lib L.errnoOff`: a caller takes them at the layout's offset;
 - `repl_wait_notLib`: `site0_q`'s `hIl`, no state of the wait (`Quiet.Inv` of `waitTable`, directives 109 to 127) at
   a place of the library: each directive the table names is an instruction of the placed code, or a directive of no
   bytes before one (`not_lib_chain`);
@@ -29,17 +29,17 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 Pr
 open ProverAsm.Threads.DrainWalk ProverAsm.Threads.Site
 
 section
-variable [Host] {G : Type} {rt : Runtime} {C : LibCalls G} {off : BitVec 64}
+variable [Host] {G : Type} {rt : Runtime} {C : LibCalls G} {lib : Int64 → Prop} {off : BitVec 64}
 
-theorem libModel_mem (h : LibModel rt C off) : MemCalls rt.loose C := let ⟨_, _, h⟩ := h; h.mem
+theorem libModel_mem (h : LibModel rt C lib off) : MemCalls rt.loose C := let ⟨_, _, h⟩ := h; h.mem
 
-theorem libModel_tls (h : LibModel rt C off) : TlsCalls rt C off := let ⟨_, _, h⟩ := h; h.tls
+theorem libModel_tls (h : LibModel rt C lib off) : TlsCalls rt C off := let ⟨_, _, h⟩ := h; h.tls
 
-theorem libModel_errno (h : LibModel rt C off) : ErrnoCalls rt C off := let ⟨_, _, h⟩ := h; h.errno
+theorem libModel_errno (h : LibModel rt C lib off) : ErrnoCalls rt C off := let ⟨_, _, h⟩ := h; h.errno
 
-theorem libModel_futex (h : LibModel rt C off) : FutexCalls rt C off := let ⟨_, _, h⟩ := h; h.futex
+theorem libModel_futex (h : LibModel rt C lib off) : FutexCalls rt C off := let ⟨_, _, h⟩ := h; h.futex
 
-theorem libModel_apart (h : LibModel rt C off) : LibApart := let ⟨_, _, h⟩ := h; h.libApart
+theorem libModel_apart (h : LibModel rt C lib off) : LibApart := let ⟨_, _, h⟩ := h; h.libApart
 
 omit [Host] in
 theorem isInstr_some {d : Option Directive} (h : Quiet.isInstr d = true) : ∃ i, d = some (.instr i) := by
