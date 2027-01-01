@@ -99,6 +99,68 @@ theorem conds_mem [Kraken.Labels] {env : Env} : ∀ {cs : List (SBool × Bool)},
       exact h.1
     · exact conds_mem h.2 hc
 
+/-! ## Ghosts and words -/
+
+section
+variable [Kraken.Labels] {env : Env} {σ : List (Nat × Sym)} {j : Nat}
+
+theorem gOf_some {s : Sym} (h : σ.lookup j = some s) : gOf σ env j = s.eval env := by unfold gOf sv; rw [h]; rfl
+
+theorem gOf_none (h : σ.lookup j = none) : gOf σ env j = env.vars j := by unfold gOf sv; rw [h]; rfl
+
+/-- A region's alignment, as a cut's bound says it. -/
+theorem align_eval {r e : Nat} (he : e < 64) (h : (env.base r).toNat % 2 ^ e = 0) :
+    ((alignFact r (2 ^ e)).1.eval env).toNat < (alignFact r (2 ^ e)).2 := by
+  have hp : 2 ^ e < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) he
+  show (BinOp.apply .and .W64 (env.base r + BitVec.ofInt 64 0) (BitVec.ofNat 64 (2 ^ e - 1))).toNat < 1
+  rw [and64, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, BitVec.toNat_and, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
+    Nat.and_two_pow_sub_one_eq_mod, h]
+  exact Nat.one_pos
+
+theorem ev_ptr {r o : Nat} : (Sym.ptr r (o : Int)).eval env = env.base r + BitVec.ofNat 64 o := by
+  show env.base r + BitVec.ofInt 64 (o : Int) = _
+  rw [BitVec.ofInt_natCast]
+
+/-- The words that memory holds, as `enter` takes them. -/
+theorem words_ok {d : DataMem} {ws : List Write} (h : ∀ w ∈ ws, w.n = 8 ∧ WordAt d (env.base w.r + BitVec.ofNat 64 w.off) 8 (w.v.eval env).toNat) :
+    ∀ w ∈ ws, ∀ i < w.n, d.get? (env.base w.r + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval env) i) := fun w hw i hi ↦ by
+  obtain ⟨h8, hW⟩ := h w hw
+  rw [← add_ofNat_add]
+  exact byte_of_word hW rfl (by omega)
+
+end
+
+/-- A word in memory is below `2^64`. -/
+theorem word_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : v < 2 ^ 64 := by
+  rw [← h.2]; exact wordOf_lt_pow d a 8
+
+/-- The stores of a leaf: word `s` of region `r` is `f s`, for `s < n`. -/
+@[expose] def storesOk (r n : Nat) (f : Nat → Sym) (S : SState) : Bool :=
+  (List.range n).all fun s ↦ (List.range 8).all fun o ↦ findWrite r (8 * s + o) S.mem == some (f s, o)
+
+theorem stores_get [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r n : Nat} {f : Nat → Sym} (h : storesOk r n f S = true)
+    {b : BitVec 64} {N : Nat} (hr : env.regions[r]? = some (b, N)) (hN : 8 * n ≤ N) {s o : Nat} (hs : s < n) (ho : o < 8) :
+    m.dmem.get? (b + BitVec.ofNat 64 (8 * s + o)) = some (byteOf ((f s).eval env) o) := by
+  have h1 := List.all_eq_true.mp (List.all_eq_true.mp h s (List.mem_range.mpr hs)) o (List.mem_range.mpr ho)
+  rw [hm.mem r b N hr _ (by omega), memByte, beq_iff_eq.mp h1]
+
+/-- **Bytes that a claim reads**, within a range of such. -/
+theorem rdReg_sub {x : Ctx} {b : BitVec 64} {N o n : Nat} (hN : NoWrap b N) (ho : o + n ≤ N) (hn : 0 < n) (h : ∀ q, InRange b N q → x.J.Reads q) :
+    RdReg x (b + BitVec.ofNat 64 o) n := by
+  have hN' := hN
+  unfold NoWrap at hN'
+  have e : (b + BitVec.ofNat 64 o).toNat = b.toNat + o ∨ b.toNat + o = 2 ^ 64 := by
+    rcases Nat.lt_or_ge (b.toNat + o) (2 ^ 64) with h | h
+    · left; rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+    · right; omega
+  refine ⟨by unfold NoWrap; omega, hn, fun i hi ↦ h _ ?_⟩
+  rw [add_ofNat_add, InRange, toNat_add_ofNat_sub b (by omega)]
+  omega
+
+theorem rdReg_of {x : Ctx} {b : BitVec 64} {n : Nat} (hN : NoWrap b n) (hn : 0 < n) (h : ∀ q, InRange b n q → x.J.Reads q) : RdReg x b n := by
+  have := rdReg_sub (o := 0) hN (by omega) hn h
+  rwa [BitVec.add_zero] at this
+
 /-! ## Mapped bytes -/
 
 theorem mapped_word {d : DataMem} {a q : BitVec 64} {v : Nat} (h : WordAt d a 8 v) (hq : InRange a 8 q) : (d.get? q).isSome := by
@@ -319,6 +381,25 @@ theorem BoundsCode.bounds (C : BoundsCode L code) (hp : Placed code k) (hl : ∀
         have e : (x.J.n ||| x.J.w) / 2 ^ 32 = 0 := e
         omega
     | _ => intro _ hk; cases hk
+
+/-! ## A walk by its check -/
+
+/-- A leaf whose check lets only cuts and returns pass is no call. -/
+theorem retOk_of {ok : Leaf → Bool} (hs : ∀ lf, ok lf = true → (∃ i, lf.stop = .at i) ∨ ∃ a, lf.stop = .ret a) {lf : Leaf} (h : ok lf = true)
+    (env : Env) (k : Nat) : lf.stop.RetOk env k := by
+  rcases hs lf h with ⟨i, e⟩ | ⟨i, e⟩ <;> rw [e] <;> trivial
+
+/-- **A walk from a cut, each leaf by its check.** -/
+theorem walkAt (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (h : Ok L.F x) (hC : ConOk x L G) {A : Cut2}
+    {rx : List (Nat × Nat)} {w : Option (Nat × Nat)} (hsA : Shape L rx w A) (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G dT a b Q) g st)
+    (hx : ∀ p ∈ rx, RdReg x (g p.1) p.2) (hw : ∀ p ∈ w, WrReg x (g p.1) p.2) {cuts : List Nat} {ok : Leaf → Bool}
+    (hrun : leafAt (run code (jumpTable code) cuts A.i A.S) ok = true)
+    (hs : ∀ lf, ok lf = true → (∃ i, lf.stop = .at i) ∨ ∃ a, lf.stop = .ret a) {R : MachineState → Prop}
+    (cont : ∀ lf st', ok lf = true → Match (A.envAt k g st.data) lf.S st'.data → CondsOk (A.envAt k g st.data) lf.conds →
+      lf.stop.Ok (A.envAt k g st.data) k st' → Eventually tr R st') : Eventually tr R st := by
+  obtain ⟨lv, hr, hlv⟩ := leafAt_spec hrun
+  exact walk hl hp h hC hsA hA hx hw hr (allOf_of fun lf hlf ↦ retOk_of hs (hlv lf hlf) _ _)
+    (allOf_of fun lf hlf st' ⟨hm, hc, hpc⟩ ↦ cont lf st' (hlv lf hlf) hm hc hpc)
 
 /-! ## The loop over the chunks -/
 
