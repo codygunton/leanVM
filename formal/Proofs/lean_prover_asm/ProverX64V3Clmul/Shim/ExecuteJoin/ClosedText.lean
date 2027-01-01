@@ -144,15 +144,20 @@ structure Proper (K : BitVec 64 → Prop) (σ : RtState) (a : Args) (m : Machine
 
 /-! ## The ends -/
 
-/-- **A request for memory at `st`**, of more than zero bytes, to the C library. -/
+/-- **A request for memory at `st`**, of more than zero bytes, to the C library. `posix_memalign` counts only with an alignment that it takes: for another one it refuses, however much memory there is. -/
 def AsksMemory (st : MachineState) : Prop :=
   (st.pc = Kraken.label! ("malloc" : Label) ∧ 0 < (reg st.data .rdi).toNat) ∨
   (st.pc = Kraken.label! ("realloc" : Label) ∧ 0 < (reg st.data .rsi).toNat) ∨
-  (st.pc = Kraken.label! ("calloc" : Label) ∧ 0 < (reg st.data .rdi).toNat ∧ 0 < (reg st.data .rsi).toNat)
+  (st.pc = Kraken.label! ("calloc" : Label) ∧ 0 < (reg st.data .rdi).toNat ∧ 0 < (reg st.data .rsi).toNat) ∨
+  (st.pc = Kraken.label! ("posix_memalign" : Label) ∧ (∃ k, 3 ≤ k ∧ (reg st.data .rsi).toNat = 2 ^ k) ∧ 0 < (reg st.data .rdx).toNat)
 
-/-- **Between its places `i` and `j` the execution `r` asked for memory and got none**: a request returned the null pointer. -/
+/-- **The request at `a` got no memory**, `b` its return: `posix_memalign` returns an error number in EAX, each other function the null pointer. -/
+def GotNone (a b : MachineState) : Prop :=
+  (a.pc ≠ Kraken.label! ("posix_memalign" : Label) ∧ reg b.data .rax = 0#64) ∨ (a.pc = Kraken.label! ("posix_memalign" : Label) ∧ (reg b.data .rax).setWidth 32 ≠ 0#32)
+
+/-- **Between its places `i` and `j` the execution `r` asked for memory and got none.** -/
 def NoMemory (r : Nat → MachineState) (i j : Nat) : Prop :=
-  ∃ a b, i ≤ a ∧ a < b ∧ b ≤ j ∧ AsksMemory (r a) ∧ BackFrom (r a).data (r b) ∧ reg (r b).data .rax = 0#64
+  ∃ a b, i ≤ a ∧ a < b ∧ b ≤ j ∧ AsksMemory (r a) ∧ BackFrom (r a).data (r b) ∧ GotNone (r a) (r b)
 
 /-- **The code is at the entry of one of Rust's handlers for a failed allocation**, which end the process. -/
 def AtHandler (st : MachineState) : Prop := AtAllocFailure st ∧ AbortStop st

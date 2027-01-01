@@ -25,7 +25,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverX64V3Clmul.Runti
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced)
 open ProverAsm.Runtime.Hrk (HrkCallsOn HrkCallsWith Seen LeafSite CallAt EntropyAt)
 open ProverAsm.Runtime.Spawn (Attrs PthreadKeys)
-open ProverAsm.Statement.Closed (End NoMemory AsksMemory AtHandler NotLeft Inside Stays Silent AskedAgain RandomRequest CountEnd anyAnswer)
+open ProverAsm.Statement.Closed (GotNone End NoMemory AsksMemory AtHandler NotLeft Inside Stays Silent AskedAgain RandomRequest CountEnd anyAnswer)
 open ProverX64V3Clmul.DispKit
 open ProverX64V3Clmul.Execute.ExecOnce
 
@@ -71,7 +71,7 @@ private theorem frame_mask : @Frame (H.mask N) c = @Frame H c := by
 
 private theorem noMemory_mask : @NoMemory (H.mask N) = @NoMemory H := by
   funext r i j
-  unfold NoMemory AsksMemory
+  unfold NoMemory AsksMemory GotNone
   rw [mask_inst]
 
 private theorem returned_unmask {d : MachineData} (h : @Returned (H.mask N) c d) : Returned c d := by
@@ -145,7 +145,8 @@ variable [Host] {a : Int64} {r u : Nat → MachineState} {φ : Nat → Nat} {c :
 private theorem _root_.ProverX64V3Clmul.DispKit.Halted.noMemory (h : Halted (· = a) r u φ) (hn : NoMemory u i j) : NoMemory r (φ i) (φ j) := by
   obtain ⟨p, q, h1, h2, h3, h4, h5, h6⟩ := hn
   have hlt := h.lt h2 h5
-  rw [h.at_] at h4 h6
+  rw [h.at_] at h4
+  rw [h.at_ p, h.at_ q] at h6
   rw [h.at_ p, h.at_ q] at h5
   exact ⟨φ p, φ q, h.mono h1, hlt, h.mono h3, h4, h5, h6⟩
 
