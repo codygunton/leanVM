@@ -64,7 +64,7 @@ def StartRegs (X : PCtx) (v32 : Nat) (regs : List (Reg64 × Sym)) : Prop :=
   regs = [] ∨ (regs = [(.rsi, .var 63)] ∧ reg X.d.m0 .rsi = BitVec.ofNat 64 v32)
 
 /-- At the entry: the kit's facts on the entry's machine. -/
-def PS [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def PS [Host] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X frP X.d.s fun _ ↦ True
 
 end

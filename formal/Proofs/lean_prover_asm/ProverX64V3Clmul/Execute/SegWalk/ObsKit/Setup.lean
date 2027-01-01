@@ -64,7 +64,7 @@ structure OGh (c : HCtx) (fs : List (Nat × Nat × Nat)) (g : Nat → BitVec 64)
 
 /-- At the entry: the kit's facts on the entry's machine, the frame ranges `fr` the handler
 writes. -/
-def PE [Kraken.Labels] (c : HCtx) (t : Nat) (fs : List (Nat × Nat × Nat)) (fr : List (Nat × Nat)) :
+def PE [Host] (c : HCtx) (t : Nat) (fs : List (Nat × Nat × Nat)) (fr : List (Nat × Nat)) :
     (Nat → BitVec 64) → MachineData → Prop :=
   PF (X c t fs) fr c.s fun _ ↦ True
 

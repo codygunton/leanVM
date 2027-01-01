@@ -88,7 +88,7 @@ def PK [Host] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) 
     Bufs m0 (g 38) (g 39) ∧ ClimbAt st first xs (g 23).toNat k (t + 1) d.dmem (g 39)
 
 /-- `PH` sees the ghosts up to `37`. -/
-theorem PH.of_eq [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {m0 : MachineData} {X Y : BitVec 64 →
+theorem PH.of_eq [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {m0 : MachineData} {X Y : BitVec 64 →
     Prop}
     {st : Builder} {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)}
     {done : Nat → Bool} {first : Nat} {xs : List K} {k : Nat} {g g' : Nat → BitVec 64} {d : MachineData}

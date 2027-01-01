@@ -265,7 +265,7 @@ theorem mallocB (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {A0 : Cut2} {w sz j
     ⟨σ'', ?_⟩⟩
   rw [hg35, hg 21 (by decide)]
   rcases hal.2 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
-  · exact .inl ⟨h0, RtNow.same hrt1 hk1 hal.1 hlive hal.2.2⟩
+  · exact .inl ⟨h0, RtNow.same hrt1 hk1 hal.1 hlive.1 hal.2.2⟩
   · exact .inr ⟨h0, RtNow.alloc he hrt1 hk1 hal.1 hH hlive hal.2.2⟩
 
 /-! ## `A`'s loops -/

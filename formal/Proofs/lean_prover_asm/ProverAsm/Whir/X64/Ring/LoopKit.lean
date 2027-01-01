@@ -28,14 +28,14 @@ theorem lw0_add (x y : E) : lw0 (x + y) = lw0 x ^^^ lw0 y := k_add _ _
 theorem lw1_add (x y : E) : lw1 (x + y) = lw1 x ^^^ lw1 y := k_add _ _
 theorem lw2_add (x y : E) : lw2 (x + y) = lw2 x ^^^ lw2 y := k_add _ _
 
-theorem gOf_var [Kraken.Labels] {σ : List (Nat × Sym)} (env : Env) {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) :
+theorem gOf_var [Host] {σ : List (Nat × Sym)} (env : Env) {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) :
     gOf σ env j = env.vars j := by
   unfold gOf
   rw [sv_keep h]
   rfl
 
 section
-variable [Kraken.Labels] [Host]
+variable [Host] [Host]
 
 /-- **An edge's aliases**: `B`'s are the tables' at their labels, and `al`'s. -/
 theorem alias_ok {B : Cut2} {al : List (Sym × Nat × Int)} (hB : B.aliases = tabAl ++ al)

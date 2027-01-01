@@ -38,7 +38,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The peeked run `j`**, read at `q440` (region 17, ghost 104). -/
-def Q440 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+def Q440 [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LF identityPairs eq m0 g ∧ 16 * index ≤ (g 102).toNat ∧ (g 102).toNat < (g 32).toNat ∧
     ∃ T, j < identityPairs.length ∧ g 104 = pairsP m0 + BitVec.ofNat 64 (16 * j) ∧

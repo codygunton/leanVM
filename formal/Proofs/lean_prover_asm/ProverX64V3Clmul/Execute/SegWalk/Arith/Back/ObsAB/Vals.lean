@@ -110,7 +110,7 @@ theorem sub_region {d : DataMem} {b : BitVec 64} {n o n' : Nat} (hm : Mapped d b
   refine ⟨hm.shift hle, hnw.shift hle hpos, ?_, ?_⟩ <;> unfold Apart at * <;> rw [e] <;> omega
 
 section
-variable [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr} {R : BitVec 64}
 

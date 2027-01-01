@@ -44,7 +44,7 @@ def climD (j : Nat) : List (Nat × Nat × Nat) := [(0, j, j + 32), (1, 0, 272)]
 
 /-- **After `bounded_dlog(out, x, nbits)`**: the machine `s'` unchanged; the tag (ghost `27`) `1`
 for `Some`, else `0`; the logarithm's lanes (ghosts `28`, `29`) for `Some`. -/
-def PDL [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (x : K)
+def PDL [Host] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (x : K)
     (nbits : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PF X fr s' (fun _ ↦ True) g m ∧
     (g 27).toNat = (if (ProverAsm.Model.Hints.boundedDlog x nbits).isSome then 1 else 0) ∧
@@ -89,7 +89,7 @@ theorem wordAt16 {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 16 v) :
   omega
 
 /-- `bounded_dlog`'s ghosts beside its results are the leaf's. -/
-theorem gC_dl [Kraken.Labels] {σ : List (Nat × Sym)} {E : Env} {d : MachineData} {i j : Nat}
+theorem gC_dl [Host] {σ : List (Nat × Sym)} {E : Env} {d : MachineData} {i j : Nat}
     (h27 : i ≠ 27) (h28 : i ≠ 28) (h29 : i ≠ 29) (hσ : σ.lookup i = none) :
     gC σ [] (resD j) E d i = E.vars i := by
   have e27 : (27 == i) = false := beq_false_of_ne fun h ↦ h27 h.symm

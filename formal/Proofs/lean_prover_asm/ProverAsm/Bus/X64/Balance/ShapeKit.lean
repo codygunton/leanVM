@@ -45,12 +45,12 @@ theorem ShapeQ.congr {g g' : Nat → BitVec 64} (he : ∀ i < 78, g' i = g i) (h
   exact h
 
 /-- **A cut of `check_bus_shape`**: the three layouts, their shapes, the cut's facts `E`. -/
-def PSh [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n : Nat)
+def PSh [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n : Nat)
     (E : (Nat → BitVec 64) → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PLy rt σ0 m0 a n 3 g d ∧ ShapeQ g ∧ E g
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {n l : Nat}
+variable [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {n l : Nat}
 
 /-- `PLy` reads only the data memory and the direction flag. -/
 theorem PLy.same {g : Nat → BitVec 64} {d d' : MachineData} (h : PLy rt σ0 m0 a n l g d) (hm : d'.dmem = d.dmem)
@@ -70,7 +70,7 @@ end
 /-! ## No writes -/
 
 /-- A leaf that writes nothing keeps the data memory. -/
-theorem dmem_same [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d) (hwf : env.WFRo)
+theorem dmem_same [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d) (hwf : env.WFRo)
     (hw : writesWithin S [] = true) : d.dmem = env.mem0 :=
   Std.ExtHashMap.ext_getElem? fun p => by
     rw [← Std.ExtHashMap.get?_eq_getElem?, ← Std.ExtHashMap.get?_eq_getElem?]
@@ -131,7 +131,7 @@ end
 
 /-- **A range a cut may place as a new read-only region**: data memory, not wrapping, apart from the frame and the
 result, none of its bytes outer memory. -/
-def SafeR [Kraken.Labels] (m0 d : MachineData) (Out : BitVec 64 → Prop) (b : BitVec 64) (n : Nat) : Prop :=
+def SafeR [Host] (m0 d : MachineData) (Out : BitVec 64 → Prop) (b : BitVec 64) (n : Nat) : Prop :=
   Mapped d.dmem b n ∧ NoWrap b n ∧ Apart b n (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) ∧
     Apart b n (reg m0 .rdi) 120 ∧ ∀ i < n, ¬Out (b + BitVec.ofNat 64 i)
 

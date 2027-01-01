@@ -80,7 +80,7 @@ def σN9C : List (Nat × Sym) := [(47, g2S), (37, .load 14 24 8), (46, .load 14 
 def resS (o b : Nat) : List (Nat × Nat × Nat) := (List.range' b 192).map fun y => (8, o + 8 * (y - b), y)
 
 /-- The input's runs from the second search on: their buffer (ghost 37) and count (46). -/
-structure Runs [Kraken.Labels] (inputs : Fin 3 → Vertical.Input) (i : Nat) (m0 : MachineData)
+structure Runs [Host] (inputs : Fin 3 → Vertical.Input) (i : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) : Prop where
   rb : g 37 = ibuf m0 (task inputs i).1
   rc : g 46 = BitVec.ofNat 64 (tOnes inputs i).length
@@ -100,7 +100,7 @@ structure Prw2 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3
 
 /-- After the first input group (`g2`): `Ph`, `2 g` (ghost 47), group `2 g` of the input staged at
 5632 (ghosts from 400), the runs. -/
-structure Pg2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pg2 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d, Runs inputs i m0 g where
   g47 : g 47 = BitVec.ofNat 64 (2 * (g 31).toNat)

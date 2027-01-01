@@ -24,17 +24,17 @@ set_option Elab.async false
 variable {Stp : MachineState → Prop}
 
 /-- The facts at `j1`: from `8` words, the first four sorted into the scratch's word `0`. -/
-def PJ1 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
+def PJ1 [Host] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   SF m0 xs e c g d ∧ 8 ≤ xs.length ∧ xs.length < 16 ∧ Piece m0 d 0 (keySort sizes (W xs 0 4))
 
 /-- The facts at `j2`: the presort done with `4` words. -/
-def PJ2 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
+def PJ2 [Host] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PP 4 m0 sizes xs e c g d ∧ 8 ≤ xs.length ∧ xs.length < 16
 
 /-- The facts at `t1`: below `8` words, ghosts 24 and 25 `v`'s and the scratch's words `n / 2`. -/
-def PT1 [Kraken.Labels] (m0 : MachineData) (xs : List Nat) (e c : BitVec 64) (g : Nat → BitVec 64)
+def PT1 [Host] (m0 : MachineData) (xs : List Nat) (e c : BitVec 64) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   SF m0 xs e c g d ∧ xs.length < 8 ∧
     g 24 = reg m0 .rdi + BitVec.ofNat 64 (8 * (xs.length / 2)) ∧
