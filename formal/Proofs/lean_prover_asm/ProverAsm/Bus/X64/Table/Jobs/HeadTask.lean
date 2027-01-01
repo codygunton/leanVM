@@ -16,7 +16,7 @@ open ProverX64V3Clmul.Bus.FoldAndMessageClosure0Closure1 (code)
 @[expose] public section
 
 def hdCh : List Reg64 := [.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r13, .r14]
-def hdL : List (Nat × Nat) := [(8, 56), (224, 288)]
+def hdL : List (Nat × Nat) := [(8, 24), (32, 56), (224, 288)]
 
 end
 
