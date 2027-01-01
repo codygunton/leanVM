@@ -1390,6 +1390,41 @@ not yet proved, but `repl_lockGen`):
 **Next:** `hmv` from the table (`gen_still` at each move); `hent0`/`hsite` before `s`; `OpenWindow`, `hc0`/`hm0`,
 `WordsOff`, `DispLay`; item 7's `hwk`, `hSo`/`hSw` after a-libmodel; 8; 10–12; POOL's setup.
 
+## Step 2, thirty-fourth part (worker `ThreadPool33`, branch `a-threads3`; every Threads module built, not `all`)
+
+**Done (`f3e1a1befa`): `hmv` from the footprint table; `honce` is gone.**
+- **`OpenPos r priv mc J m`** (`Pos0.lean`): its buffer clause is `OpenB` (the opening's stores to `exited` and the
+  entry word, `priv`, the return slot). `open_next` shows it: the walk's other writes (the generation, parker words)
+  are atomic accesses, a load writing nothing (`load_in`), a locked access draining the buffer (`direct_empty`).
+  `OpenPos` lost `T`, `wp`, `a`; `openPos_foot` still gives `OpenW` (`OpenB.openW`). `openB_gen`: `OpenB` is off the
+  generation, `priv` and the return slot apart from it.
+- **`site_feet` derives `GenSite.once`** at each horizon `M` (`hmvM`, then `genOnce_of`): from `a` on, a move that
+  moves the generation is thread 0's step in `[s, e)`. Every other move is within a footprint off it (`gen_still`):
+  a worker's `WorkerFoot` (frame: `gen_not_wframeL` from `ParkLayAt`; `Bo`: `hBog`; the words: `gen_not_word`;
+  `Dw`: `hDwF`), thread 0 out of `[s, e)` within `W0` (`Wo0`: `hW0g`; `Dw 0`: `hDwF`), thread 0's flush in `[s, e)`
+  by `hb0g` (its buffer off the generation), the generation none of the library's (`hlF`).
+- **Premises, all internal** (no trusted change). Gone: `honce`, `hlw0`, `hlw`, `hDw0`. New, with routes:
+  - `hpre`, `hca`, `hone`: `genOnce_of`'s, as the thirty-third part routes them (the previous window's `GenSite`;
+    the entry word closed at `a`; `OpenOnceGen` per site from `repl_lockGen` and the walk's shape);
+  - `hb0g` (in `hsiteQ`'s form): discharged by `site0_gen` (`Site0Run.lean`, from `site0_pos`) with `e := n 0`,
+    which asks `hWg` (`priv` and the return slot off the generation: as `site0_keep`'s `hWa`, `priv` empty at
+    `replicate`, the slot below the frame);
+  - `hlF` (the words and the generation none of the library's; gives the workers' `WordsOff`): `notOwn_of` with the
+    pool's bytes in a live block (`PoolThere.live`) in every state, `hAC`/`hok`/`hTh` as `site_feet` has them;
+  - `hDwF` (`drain`'s writes, for every drain, off the words and the generation): as `hDw0`'s route (`DispLay`'s
+    apartness, the pool off the claims' bytes);
+  - `hW0g` (`Wo0` off the generation out of `[s, e)`): by the choice of `Wo0` (the futex's and `OpenW` only in the
+    opening);
+  - `hBog` (`Bo` off the generation): `PoolBo`'s accesses are `AccIn` (apart from the pool) or in the stack.
+
+**Open in item 2 (`hsite`/`hent0` before `s`):** `OpenWindow` makes the run per window (the entry word closed
+before `a`), so "before `s`" is `[0, a)` (thread 0's code from the previous site's end: POOL's setup) and `[a, s)`.
+With `a` the landing of the counter's `0` (`ctr_window_start`) and `s ≥ a` (take `s := max (m₀ + 1) a`, `open_upto`
+from `open_start`), thread 0's steps in `[a, s)` are at most the stores to `exited` and the entry word (the tail is
+consecutive, and the `lock incq` waits for the buffer). Each is a `Store0`: memory unchanged, so `Entry0At` holds,
+and `PoolAt` by `opening_exited`/`opening_entry_of_win` with `CW`/`Win` carried by `cw_next`/`win_next` (they need
+`hwork`, inside `pool_feet_at`).
+
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
 - **`DrainEnds` strengthened** (trusted, plan owner approved, 26th read; `1cdd36f078` and the next commit;
