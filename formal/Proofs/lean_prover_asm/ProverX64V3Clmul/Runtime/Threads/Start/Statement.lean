@@ -527,11 +527,19 @@ def BoxOn (r : Run (arch lib Call Spawn)) (i : Nat) (F : BitVec 64 → Prop) (sp
     (∃ t, (r.s k).thr i = some t ∧ BoxLive sp t.st) → ∀ q, InRange box 24 q →
       ((r.s (k + 1)).view (arch lib Call Spawn) i).get? q = ((r.s k).view (arch lib Call Spawn) i).get? q
 
-/-- **No library state owns a byte of the box while it is live**, from `n` up to `M`. A premise of `StartSafe`,
-discharged at the pool's setup from `AllocCalls`: a live block is not the allocator's. -/
+/-- **No library state owns a byte of the box while it is live**, from `n` up to `M`: at a moment where thread `i`
+stands where its box is live (`BoxLive`), and at the moment just after a step of `i` from such a place other than
+`free`'s entry. A premise of `StartSafe`, discharged at the pool's setup from `AllocCalls`: a live block is not the
+allocator's, and only its holder's `free` hands it over. In the start the box is freed only by `thread_start`'s own
+call at directive 66 (`callq *free@GOTPCREL(%rip)`, RDI the box); that call's step from `free`'s entry is the one step
+excluded. A library call is one step of the model (`LibCallAt`), so no call inside another library function is a step
+of `i` at `free`'s entry, and the start's other `free` (directive 72) comes only after the call at 68 returns, which the
+pool's loop never does. -/
 def BoxNotLib (r : Run (arch lib Call Spawn)) (i : Nat) (sp box : BitVec 64) (n M : Nat) : Prop :=
-  ∀ k, n ≤ k → k ≤ M → (∃ t, (r.s k).thr i = some t ∧ BoxLive sp t.st) → ∀ q, InRange box 24 q →
-    ¬ Call.own (r.s k).lib q
+  ∀ k, n ≤ k → k ≤ M →
+    ((∃ t, (r.s k).thr i = some t ∧ BoxLive sp t.st) ∨
+      (n < k ∧ ∃ t, (r.s (k - 1)).thr i = some t ∧ BoxLive sp t.st ∧ t.st.pc ≠ Kraken.label! glibcAlloc.free)) →
+    ∀ q, InRange box 24 q → ¬ Call.own (r.s k).lib q
 
 /-- **Thread `i`'s start, entered at `n`, up to `M`**: it runs at `M` (`RunsAt`) and stands at a place of the start
 (`StartPlace`), or it came to an end of `StartEnd` at some `n'` up to `M`, its steps up to there having kept `F` and
