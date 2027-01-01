@@ -37,15 +37,35 @@ theorem eventually_stepAt_start {K W Rd Wr : BitVec 64 → Prop} {wl : List (Bit
 /-- **A frame segment is a run within `R`**: its steps read and write only the `n` bytes at `b`, which are in the
 thread's stack (`L.stack i`), none of `F`, listed in `wl`. The loop head's segments (`HAcc`, 128 bytes) and
 `thread_start`'s (`ThreadStart.TAcc`, 88 bytes) are such runs. -/
-theorem frame_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp : BitVec 64} {num : Nat} {b : BitVec 64} {n : Nat}
-    {wl : List (BitVec 64)} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
-    (hy : StartHyp Call Lg R (StartKept L i box dp p wp num) (StartWr L i box tp wp num))
+theorem frame_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b : BitVec 64}
+    {n : Nat} {wl : List (BitVec 64)} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hy : StartHyp Call Lg R (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
     (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
     {Q : MachineState → Prop} {s : MachineState}
     (h : Eventually (Sym.step1Acc (InRange b n) (InRange b n) Host.exe) Q s) :
     Eventually (StepAt lib Call Spawn tb F R Lg) Q s :=
   eventually_stepAt_start hlib hy (fun q hq ↦ .inl (hst q (hq.elim id id))) (fun q hq ↦ .inl (hst q hq)) hwl hF h
+
+/-- **A read-only run on kept bytes is a run within `R`**, for any `F`: it reads only bytes of `Rd`, which `R` keeps,
+and writes none (the box's reads, the vtable's). -/
+theorem ro_stepAt {K W Rd : BitVec 64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hy : StartHyp Call Lg R K W) (hK : ∀ q, Rd q → K q) {Q : MachineState → Prop} {s : MachineState}
+    (h : Eventually (Sym.step1Acc Rd (fun _ ↦ False) Host.exe) Q s) :
+    Eventually (StepAt lib Call Spawn tb F R Lg) Q s :=
+  eventually_stepAt_start (wl := []) hlib hy (fun q hq ↦ hq.elim (hK q) False.elim) (fun _ h ↦ h.elim)
+    (fun _ h ↦ h.elim) (fun _ _ h ↦ h) h
+
+/-- **An access of a word the thread alone writes and `R` keeps is a run within `R`** (a thread-local word): it
+reads and writes only the `n` bytes at `a`, kept (`K`), the thread's to write (`W`), none of `F`. -/
+theorem word_stepAt {K W : BitVec 64 → Prop} {a : BitVec 64} {n : Nat}
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hy : StartHyp Call Lg R K W)
+    (hK : ∀ q, InRange a n q → K q) (hW : ∀ q, InRange a n q → W q) (hF : ∀ q, F q → ¬ InRange a n q)
+    {Q : MachineState → Prop} {s : MachineState}
+    (h : Eventually (Sym.step1Acc (InRange a n) (InRange a n) Host.exe) Q s) :
+    Eventually (StepAt lib Call Spawn tb F R Lg) Q s :=
+  eventually_stepAt_start (wl := DrainWalk.bytesOf a n) hlib hy (fun q hq ↦ hK q (hq.elim id id)) hW
+    (fun _ h ↦ DrainWalk.mem_bytesOf h) hF h
 
 end
 
