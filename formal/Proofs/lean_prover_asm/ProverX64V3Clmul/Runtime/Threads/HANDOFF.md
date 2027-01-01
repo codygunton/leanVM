@@ -632,6 +632,32 @@ on Lucy):
 **Left:** `hwk` when `Start.once_mem`/`once_buf` land; `OffHyp`'s per-worker pieces (`StartOff` at `OffFs`,
 `RefusedOff`, `ParkPool`, `hrd`); the rest of the draft's list.
 
+**The row draft compiles** (`docs/ai/prover-fv/drafts/targets/C12PoolRow.lean` on Lucy, `run.py draft` on a-threads3:
+ok; stand-ins `Mine` without `Rseq` and `DrainEnds` without `H` until a-between lands). The plan owner's three gaps:
+1. **DispatchLate** (split): ONE pool lemma "PoolAt at `k` gives the sequential `PoolReady` and `WorkerIdsSet` on thread
+   0's real view" (the array/records under late starts, `RtAt` under the others' allocator calls, the workers' TLS
+   cells), plus, cross-lane, `CallSince.late` and restating the "array is equal" invariants (KnownFaults' table:
+   32 sites prove `DispatchAt` via `poolThere_of_since`/`CallSince.write`, equality of the array and `WORKER_ID`s;
+   replicate and grind use `Woken` already).
+2. **Re-basing at moment 0** (next, yours): `PT`'s history is only `back195`'s `∃ l ∈ [n₀, m)`, consumed only in
+   `gen_moves_between` for parkings after a join (`n₀ > 0`), so `PPos … 0 0` is a state fact; a worker at 195 at
+   moment 0 is `WPos.load`. Change: `OffFrom`'s `n = 0` case / `OffHyp.start` assume "before its start"; make it
+   `WorkerAt` at moment 0: before its start (`StartOff`), inside it (`StartMid`, the start line's; `StartSafe` from any
+   `StartMid`), on the parking path (`PPos … 0 0`, run by `ppos_run`), at a walked place (`wpos_upto`'s base). Files:
+   `Pool/Off.lean` (`OffHyp.start`, the zero cases of `worker_off`/`off_foot`, `start_buf`), `Pool/OffPool.lean`
+   (`offHyp_of`, `off_quiet`), `Pool/Position.lean` (`wpos_upto`).
+   For gap 1, the plan owner's cheap way first: (a) `DispatchAt.late` over the definition (DispatchAt at the sequential `o`, `o'`
+   with its registers and memory agreeing on `Mine` plus the pool's facts ⇒ DispatchAt at `o'`). Fields outside `Mine`:
+   `rtAt` (needs `σ'` with `Late σ σ'`; `PoolReady.late`, `Late.lean:168`), `there.start` (`StartReady`, check Late),
+   `opened` (QuietOpen at `o'`: first step + `others`; needs the generation equal, thread 0 its only writer, and
+   `Woken`); `entry0`/`exited0` are on the sequential `m`, tied to the real view only by RSP/RDI (`site0_q`'s `hxm`).
+   (b) `CallSince.late` + sweep: 84 files use `CallSince`, 87 `.kept`; only if (a) fails. Estimate sent to Main; wait
+   for its go.
+3. **StartMid** from ThreadStart14 (a `StartAt` at each `StartPlace`).
+Then the row's check: `WorkerAt` at all openings of the records (no record stops at the opening store; buffers not
+visible; stops halt threads). Records on pfv-a `~/prover-fv/inputs/records/{keccak,recursion}/record.json`,
+`stops[].threads[]` (`rip`, `gpr`); the script used is `/tmp/tp16_stops.py` (nm-symbolized, libc offsets +0x28000).
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):
