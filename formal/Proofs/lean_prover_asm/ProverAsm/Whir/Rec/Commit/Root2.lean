@@ -97,9 +97,9 @@ theorem Moves.codeword {N s w : Nat} {lane : Nat → Array K} {msg : List K} (h 
 end
 
 /-- Two words with one value have the same bytes. -/
-theorem moves_word {d d' : DataMem} {p p' : BitVec 64} {v : Nat} (h : WordAt d p 8 v) (h' : WordAt d' p' 8 v) : Moves d d' p p' 8 := fun i hi ↦ by
-  have e : (BitVec.ofNat 64 v).toNat = v := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (h.2 ▸ wordOf_lt d p)]
-  rw [known_word (by rw [e]; exact h') hi, known_word (by rw [e]; exact h) hi]
+theorem moves_word [Kraken.Labels] {m m' : MachineData} {p p' : BitVec 64} {v : Nat} (h : WordAt m.dmem p 8 v) (h' : WordAt m'.dmem p' 8 v) : Moves m.dmem m'.dmem p p' 8 := fun i hi ↦ by
+  have e : (BitVec.ofNat 64 v).toNat = v := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (h.2 ▸ wordOf_lt m.dmem p)]
+  rw [known_word (d := m') (v := BitVec.ofNat 64 v) (by rw [e]; exact h') hi, known_word (d := m) (v := BitVec.ofNat 64 v) (by rw [e]; exact h) hi]
 
 section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
@@ -168,11 +168,14 @@ theorem root_move (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Ar
   refine cont st2 (by simpa only [List.append_nil] using hM1.trans hM2) (hq.pc.trans hpc1.2) ((hq.saved.1 _ rfl).trans (rp .r15 rfl)) (join (n := 9) fun j hj ↦ ?_) (join (n := 6) fun j hj ↦ ?_) (join (n := 5) fun j hj ↦ ?_)
     (mv (70, 40, 2848) (by decide)) (mv (71, 224, 2856) (by decide)) (hr1.trans hr2)
   · have h : ∀ j < 9, (40 + j, 960 + 8 * j, 2688 + 8 * j) ∈ movesJ := by decide
-    exact mv _ (h j hj)
+    have := mv (40 + j, 960 + 8 * j, 2688 + 8 * j) (h j hj)
+    simpa only using this
   · have h : ∀ j < 6, (50 + j, 1504 + 8 * j, 2760 + 8 * j) ∈ movesJ := by decide
-    exact mv _ (h j hj)
+    have := mv (50 + j, 1504 + 8 * j, 2760 + 8 * j) (h j hj)
+    simpa only using this
   · have h : ∀ j < 5, (60 + j, 288 + 8 * j, 2808 + 8 * j) ∈ movesJ := by decide
-    exact mv _ (h j hj)
+    have := mv (60 + j, 288 + 8 * j, 2808 + 8 * j) (h j hj)
+    simpa only using this
 
 end
 

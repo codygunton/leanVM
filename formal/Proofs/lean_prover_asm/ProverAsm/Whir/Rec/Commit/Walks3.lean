@@ -54,7 +54,7 @@ def atJ3 : Cut2 where
   i := 2818
   rs := [(17, 7840), (30, 32)]
   regs := [(.rsp, .ptr 0 8), (.r15, .ptr 0 3144)]
-  words := [fw 2816 (.var 31), fw 2824 (.var 32), fw 7824 (.var 24)]
+  words := [fw 2816 (.var 31), fw 2824 (.var 32), fw 7824 (.var 24), ⟨1, 0, 8, .var 40⟩, ⟨1, 8, 8, .var 41⟩, ⟨1, 16, 8, .var 42⟩, ⟨1, 24, 8, .var 43⟩]
   aliases := [(lastNode, 1, 0)]
   ret := 2829
 
