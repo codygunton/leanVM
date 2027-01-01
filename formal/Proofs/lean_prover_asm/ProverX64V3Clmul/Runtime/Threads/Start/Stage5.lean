@@ -135,7 +135,7 @@ theorem adv_at86 (hsys : lib (Kraken.label! "syscall"))
     hpl (.inr rfl) hy pc hl common.dtors hnwD hal
   have hsp86 : StepP lib Call Spawn tb F (fun _ ↦ False) (StartRd L i box tp dp p wp np nl num) R Lg
       (StartPlace lib) Inv s _ :=
-    ⟨⟨hst.1, Lift.AtomAt.mono (fun _ h ↦ h) (fun q h ↦ .inr (.inl (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))))
+    ⟨⟨hst.1, Lift.AtomAt.mono (fun _ h ↦ h) (fun q h ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))))
         hst.2⟩,
       place_code (c := ProverX64V3Clmul.Runtime.ThreadStart.code) (by simp [startCodes]) hpl (by decide +kernel) pc,
       hI.code _ (by rw [pc]; exact ThreadStart.tsBox_of hpl (by decide) (by decide +kernel))⟩

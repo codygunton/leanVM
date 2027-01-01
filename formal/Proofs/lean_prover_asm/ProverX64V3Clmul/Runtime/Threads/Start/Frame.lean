@@ -307,6 +307,17 @@ theorem leaf_byte_kept {u : MachineData} {ret : BitVec 64} {S : SState} {st : Ma
   simp only [memByte, hw]
   rfl
 
+/-- **Frame bytes a leaf did not write** are the start's: the `m` bytes at `o`, none covered by a write of the
+leaf. -/
+theorem leaf_bytes_kept {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
+    (hs : Match (envF b n u ret) S st) {o m : Nat} (ho : o + m ≤ n)
+    (hw : ∀ i < m, findWrite 0 (o + i) S.mem = none) :
+    ∀ q, InRange (b + BitVec.ofNat 64 o) m q → st.dmem.get? q = u.dmem.get? q := by
+  intro q hq
+  obtain ⟨he, hlt⟩ := ProverAsm.Runtime.LibcWitness.eq_add_of_inRange hq
+  rw [he, BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact leaf_byte_kept hs (by omega) (hw _ hlt)
+
 omit [Host] in
 /-- **Bytes apart from a step's writes stay mapped.** -/
 theorem mapped_same {d d' : DataMem} {W : BitVec 64 → Prop} (hso : SameOutside d d' W) {a : BitVec 64} {m : Nat}

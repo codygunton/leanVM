@@ -85,7 +85,7 @@ theorem adv_at58 (hsys : lib (Kraken.label! "syscall"))
     h15 hf2 hnw8 common.handle.align
   have hsp60 : StepP lib Call Spawn (L.tls i).1 F (fun _ ↦ False) (StartRd L i box tp dp p wp np nl num) R Lg
       (StartPlace lib) Inv s2 _ :=
-    ⟨⟨hst60.1, Lift.AtomAt.mono (fun _ h ↦ h) (fun q h ↦ .inr (.inl (.inr (.inr (.inr (.inl h)))))) hst60.2⟩,
+    ⟨⟨hst60.1, Lift.AtomAt.mono (fun _ h ↦ h) (fun q h ↦ .inr (.inr (.inr (.inr (.inl h))))) hst60.2⟩,
       place_code (c := ProverX64V3Clmul.Runtime.ThreadStart.code) (by simp [startCodes]) hpl (by decide +kernel)
         hpc2, hI.code _ (by rw [hpc2]; exact ThreadStart.tsBox_of hpl (by decide) (by decide +kernel))⟩
   rcases rmw_upto hsys hsp r i n hlib hy hG hpl ThreadStart.code60 decStep60.1 hsp60 hpc2 (base0 h15) hnw8

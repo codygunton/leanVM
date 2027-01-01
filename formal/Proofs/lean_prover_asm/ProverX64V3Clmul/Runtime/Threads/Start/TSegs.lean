@@ -25,7 +25,7 @@ On the start's path (to the shim's call at 68):
   `DTORS` is `0`), `spec_run` (30 → 35, or 97 on `pthread_setspecific`'s failure), `name_run` (38 → 40, or 58 with
   no name), `copy_run` (41 → 49 or 53), `self_run` (50 → 53), `setn_run` (54 → 56), `named_run` (57 → 58),
   `drop_run` (61 → 62 or 66), `free_run` (64 → 66), `clos_run` (67 → 68);
-- `DTORS`' registration: `key2_run` (87 → 29 or 90), `lazy_run` (91 → 93), `spec2_run` (94 → 35 or 97).
+- `DTORS`' registration: `key2_run` (87 → 29 or 90), `lazy_run` (91 → 93), and `spec_run` again (94).
 -/
 
 namespace ProverAsm.Threads.Start.ThreadStart
@@ -198,22 +198,32 @@ theorem key_run {u : MachineState} (hu : TAt k fb 25 u) :
         hs.regs .rsi _ rfl⟩), trivial⟩
     (tsOkB hp) (by decide)
 
-/-- **After `pthread_setspecific`** (30, its result in EAX): a failure to 97, success to `CURRENT`'s store (35) with
-RAX `CURRENT`'s word in the block (R14) and R15 the handle's `Thread` (16 past its `ArcInner`). -/
-theorem spec_run {u : MachineState} (hu : TAt k fb 30 u) :
+/-- **After `pthread_setspecific`** (30, or 94 on `DTORS`' first registration, its result in EAX): a failure to 97,
+success to `CURRENT`'s store (35) with RAX `CURRENT`'s word in the block (R14) and R15 the handle's `Thread` (16 past
+its `ArcInner`). -/
+theorem spec_run {j : Nat} (hj : j = 30 ∨ j = 94) {u : MachineState} (hu : TAt k fb j u) :
     Eventually (TAccB fb) (fun st ↦ (TAt k fb 97 st ∧ (reg u.data .rax).setWidth 32 ≠ 0 ∧ st.data.df = u.data.df) ∨
       (TAt k fb 35 st ∧ (reg u.data .rax).setWidth 32 = 0 ∧ reg st.data .rbx = reg u.data .rbx ∧
         reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13 ∧
         reg st.data .r14 = reg u.data .r14 ∧ reg st.data .r15 = 16#64 + reg u.data .r15 ∧
-        reg st.data .rax = reg u.data .r14 + addrOf currentDtpoffLabel ∧ st.data.df = u.data.df)) u :=
-  fwalkOk (ret := 0) hp wSpec hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial, trivial⟩
-    ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
-        simpa [not_eval, zero32_eval] using hc.1, hs.df⟩),
-      fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
-        simpa [not_eval, zero32_eval] using hc.1, hs.regs .rbx _ rfl, hs.regs .r12 _ rfl, hs.regs .r13 _ rfl,
-        hs.regs .r14 _ rfl, (hs.regs .r15 _ rfl).trans (by simp [Sym.eval, BinOp.apply]),
-        (hs.regs .rax _ rfl).trans (by simp [Sym.eval, BinOp.apply]; rfl), hs.df⟩), trivial⟩
-    (tsOkB hp) (by decide)
+        reg st.data .rax = reg u.data .r14 + addrOf currentDtpoffLabel ∧ st.data.df = u.data.df)) u := by
+  rcases hj with rfl | rfl
+  · exact fwalkOk (ret := 0) hp wSpec hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial, trivial⟩
+      ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
+          simpa [not_eval, zero32_eval] using hc.1, hs.df⟩),
+        fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
+          simpa [not_eval, zero32_eval] using hc.1, hs.regs .rbx _ rfl, hs.regs .r12 _ rfl, hs.regs .r13 _ rfl,
+          hs.regs .r14 _ rfl, (hs.regs .r15 _ rfl).trans (by simp [Sym.eval, BinOp.apply]),
+          (hs.regs .rax _ rfl).trans (by simp [Sym.eval, BinOp.apply]; rfl), hs.df⟩), trivial⟩
+      (tsOkB hp) (by decide)
+  · exact fwalkOk (ret := 0) hp wSpec2 hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial, trivial⟩
+      ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
+          simpa [zero32_eval] using hc.1, hs.regs .rbx _ rfl, hs.regs .r12 _ rfl, hs.regs .r13 _ rfl,
+          hs.regs .r14 _ rfl, (hs.regs .r15 _ rfl).trans (by simp [Sym.eval, BinOp.apply]),
+          (hs.regs .rax _ rfl).trans (by simp [Sym.eval, BinOp.apply]; rfl), hs.df⟩),
+        fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
+          simpa [zero32_eval] using hc.1, hs.df⟩), trivial⟩
+      (tsOkB hp) (by decide)
 
 /-- **After the name's pointer** (38, in RSI): no name to 58, else to its length's load (40), RSI kept. -/
 theorem name_run {u : MachineState} (hu : TAt k fb 38 u) :
@@ -337,23 +347,6 @@ theorem lazy_run {u : MachineState} (hu : TAt k fb 91 u) :
   fwalkOk (ret := 0) hp wLazy hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial⟩
     ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, leaf_saved hs rfl rfl rfl rfl rfl,
       hs.regs .rdi _ rfl, hs.regs .rsi _ rfl⟩, trivial⟩
-    (tsOkB hp) (by decide)
-
-/-- **After the second `pthread_setspecific`** (94): success to `CURRENT`'s store (35), as `spec_run`; a failure
-to 97. -/
-theorem spec2_run {u : MachineState} (hu : TAt k fb 94 u) :
-    Eventually (TAccB fb) (fun st ↦ (TAt k fb 97 st ∧ (reg u.data .rax).setWidth 32 ≠ 0) ∨
-      (TAt k fb 35 st ∧ (reg u.data .rax).setWidth 32 = 0 ∧ reg st.data .rbx = reg u.data .rbx ∧
-        reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13 ∧
-        reg st.data .r14 = reg u.data .r14 ∧ reg st.data .r15 = 16#64 + reg u.data .r15 ∧
-        reg st.data .rax = reg u.data .r14 + addrOf currentDtpoffLabel)) u :=
-  fwalkOk (ret := 0) hp wSpec2 hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial, trivial⟩
-    ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inr ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
-        simpa [zero32_eval] using hc.1, hs.regs .rbx _ rfl, hs.regs .r12 _ rfl, hs.regs .r13 _ rfl,
-        hs.regs .r14 _ rfl, (hs.regs .r15 _ rfl).trans (by simp [Sym.eval, BinOp.apply]),
-        (hs.regs .rax _ rfl).trans (by simp [Sym.eval, BinOp.apply]; rfl)⟩),
-      fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, by
-        simpa [zero32_eval] using hc.1⟩), trivial⟩
     (tsOkB hp) (by decide)
 
 end

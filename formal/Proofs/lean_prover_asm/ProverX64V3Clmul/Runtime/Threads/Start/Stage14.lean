@@ -99,7 +99,7 @@ theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
   -- the `tls_index` at RDI: an image word, kept, off the frame
   have hcur : currentTlsIndexLabel ∈ threadTlsIndexes := by simp [threadTlsIndexes]
   have hidxR : ∀ q, InRange (reg s.data .rdi) 16 q → KO L i box tp dp p wp np nl num q := fun q hq ↦
-    ko_img (.inr (.inr (.inr (.inr ⟨_, hcur, by rw [rdi] at hq; exact hq⟩))))
+    ko_img (.inr (.inr (.inr (.inr (.inl ⟨_, hcur, by rw [rdi] at hq; exact hq⟩)))))
   have hi8 : ∀ x < 8, InRange (reg s.data .rdi) 16 (reg s.data .rdi + 8#64 + BitVec.ofNat 64 x) := fun x hx ↦
     in_sub (o := 8) (LibcWitness.inRange_ofNat hx (by decide)) (by decide) (by decide)
   -- the call instruction and the stub, to `__tls_get_addr`'s entry

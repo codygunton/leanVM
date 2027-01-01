@@ -25,14 +25,15 @@ variable [Kraken.Labels]
 /-- `StartImage`'s bytes are in the regions of `startImageR`. -/
 theorem startImage_mem {q : BitVec 64} (h : StartImage q) : ∃ r ∈ startImageR, InRange r.1 r.2 q := by
   unfold startImageR
-  rcases h with ⟨l, hl, hq⟩ | ⟨l, hl, hq⟩ | hq | hq | ⟨l, hl, hq⟩
-  · exact ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.2 ⟨l, hl, rfl⟩))),
-      hq⟩
-  · exact ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨l, hl, rfl⟩))),
-      hq⟩
-  · exact ⟨_, List.mem_append_left _ (List.mem_append_right _ (.head _)), hq⟩
-  · exact ⟨_, List.mem_append_left _ (List.mem_append_right _ (.tail _ (.head _))), hq⟩
-  · exact ⟨_, List.mem_append_right _ (List.mem_map.2 ⟨l, hl, rfl⟩), hq⟩
+  rcases h with ⟨l, hl, hq⟩ | ⟨l, hl, hq⟩ | hq | hq | ⟨l, hl, hq⟩ | hq
+  · exact ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_map.2 ⟨l, hl, rfl⟩)))), hq⟩
+  · exact ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+      (List.mem_map.2 ⟨l, hl, rfl⟩)))), hq⟩
+  · exact ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (.head _))), hq⟩
+  · exact ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (.tail _ (.head _)))), hq⟩
+  · exact ⟨_, List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨l, hl, rfl⟩)), hq⟩
+  · exact ⟨_, List.mem_append_right _ (.head _), hq⟩
 
 /-- **The row's box check gives `StartBoxApart`** at the stop. -/
 theorem boxApart_of {s : Stop} (h : boxApartB s = true) :

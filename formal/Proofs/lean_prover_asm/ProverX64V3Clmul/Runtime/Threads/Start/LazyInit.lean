@@ -43,6 +43,13 @@ def lDtors : SState := { init [16] [] [(dtorsLabel, 0)] with roRegions := [0] }
 /-- The cuts: the loads of `DTORS`, the calls, the `lock cmpxchgq`, the return. -/
 def lCuts : List Nat := [5, 8, 14, 17, 22, 30, 33, 42, 47, 55, 60]
 
+/-- At a direct call after the prologue: the frame and the 8 bytes below it (the return address's slot), RSP 8 into
+them and RBP 40. -/
+def lCall : SState := init [56] [(.rsp, .ptr 0 8), (.rbp, .ptr 0 40)]
+
+/-- At the return (42): the frame, RSP at the return address (40 into it). -/
+def lRetS : SState := init [48] [(.rsp, .ptr 0 40)]
+
 end
 
 set_option Elab.async false
@@ -55,6 +62,13 @@ sym_walk lMade2 := run LazyKeyLazyInit.code LazyKeyLazyInit.jumpTargets lCuts 18
 sym_walk lDel := run LazyKeyLazyInit.code LazyKeyLazyInit.jumpTargets lCuts 23 lFr
 sym_walk lSwap := run LazyKeyLazyInit.code LazyKeyLazyInit.jumpTargets lCuts 31 lFr
 sym_walk lDel2 := run LazyKeyLazyInit.code LazyKeyLazyInit.jumpTargets lCuts 34 lFr
+
+/-! The calls that end the start (47, 55: the messages on keys; 60: `key::unix::fail`) and the return (42). -/
+
+sym_walk lCall47 := run LazyKeyLazyInit.code LazyKeyLazyInit.jumpTargets [] 47 lCall
+sym_walk lCall55 := run LazyKeyLazyInit.code LazyKeyLazyInit.jumpTargets [] 55 lCall
+sym_walk lCall60 := run LazyKeyLazyInit.code LazyKeyLazyInit.jumpTargets [] 60 lCall
+sym_walk lRet42 := run LazyKeyLazyInit.code LazyKeyLazyInit.jumpTargets [] 42 lRetS
 
 /-! The loads of `DTORS`'s destructor, each one instruction. -/
 
