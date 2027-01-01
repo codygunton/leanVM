@@ -82,7 +82,7 @@ def c405 : Row where
     onJob "GrowOk.room" fun _ ↦ decide (claimBudget + 640 ≤ claimS),
     atClaim "GrowOk.cells" fun h _ s ↦ letI : Host := h; [("cellsGotB", fun _ ↦ cellsGotB s)],
     onJob "GrowOk.small" fun y ↦ decide (y.gp.g ≤ 18),
-    onJob "GrowOk.fits" fun y ↦ decide (y.need ≤ 2 ^ 61),
+    onJob "GrowOk.fits" fun y ↦ decide (y.need ≤ 2 ^ 58),
     onJob "LaneOk.ptr" fun y ↦ decide (y.msgPtr ≠ 0#64),
     onJob "LaneOk.eight" fun y ↦ decide (y.gp.numNtts % 8 = 0),
     onJob "LaneOk.pos" fun y ↦ decide (0 < y.gp.numNtts),

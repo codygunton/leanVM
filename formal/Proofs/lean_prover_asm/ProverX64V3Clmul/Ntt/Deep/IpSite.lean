@@ -367,7 +367,8 @@ structure IpAt [Host] {Loc : Type} (D : Disp) (x : IpArgs) (k ka kf kr N0 : Nat)
     (Bad : BitVec 64 → Prop) : Prop where
   entryOk : LocalJob.EntryOk D
   bar : BarFix D
-  stop : ∀ st, AtStop st → D.stop st
+  small : x.need < 2 ^ 55
+  null : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st
   code : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.DeepDeepPassClosure0.code k
   reserve : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka
   grow : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf
