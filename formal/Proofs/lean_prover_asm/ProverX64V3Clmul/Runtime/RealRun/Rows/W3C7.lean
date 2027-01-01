@@ -150,7 +150,9 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => st.pc = addrOf (k + 339) ∧ (fun m m' => rspOf m' = rspOf m ∧ KsAt m'.dmem (reg m' r13) (gPowers a.run.span).toList ∧ a.At proveBuildLoc m m'.dmem ∧ ∃ σ' lines, (DispatchRt rt σ σ' pool wp c …
+- Eventually (step1 exe) (fun st => st.pc = addrOf (k + 339) ∧ At339 I rt T pool wp cell tb sc line σ a n (fun m m' => a.At proveBuildLoc m m'.dmem) m st.data ∨ FailStop st ∨ ColdAt I rt σ tb sc.off line m ∧ ColdEndStop rt Si tb sc.off …
+
+Open in the proof (drafts/targets/FAULTFIX.md, C7.02 on the cold route): the proved form is `FirstPowersHeap` on the cold route (main's `first_powers_cold`, the draft's `firstPowersHeap_cold`), with `a.HeapAt` in the place of `a.At` at 339. The frame part of `a.At`, `LayoutAt m'.dmem (frameAt m 2432) a.layout`, is open: true by the pinned assembly (no store to 2432..2639 of the frame before 339), but main's cuts from 118 to 339 mark the whole frame dirty (`dirtyB`), and narrowing it for every cut on both routes is a separate walk job. The ready route and the start with `TOPOLOGY` not set are not proved either.
 -/
 
 def w3C702 : Row := Row.gid {
@@ -161,14 +163,15 @@ def w3C702 : Row := Row.gid {
   premises := [
     placedPremise "Placed" proveCode,
     codeAt (symOf proveCode) "build",
-    buildPartsPremise "At & liveIn" "build" ["ExecAt", "ProgAt", "BlocksAt", "LayoutAt", "liveIn"].contains,
-    keyed (dfAt "build" "") "df",
-    keyed (rspModAt "build" "" 16 0) "eq_hMod",
-    buildPartsPremise "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" "build" (· == "RtPre"),
-    .notChecked "RtPre.Inv" "a free predicate",
-    onPool "FragmentFrame" "build" true (fun h R s ↦ letI : Host := h; fragmentFrameB R s (buildStack s) 2888 (frameParts s) []) fun h R s ↦ letI : Host := h
+    buildPartsPremise "StartAt118.At & StartAt118.liveIn" "build" ["ExecAt", "ProgAt", "BlocksAt", "LayoutAt", "liveIn"].contains,
+    keyed (dfAt "build" "") "StartAt118.df",
+    keyed (rspModAt "build" "" 16 0) "StartAt118.eq_hMod",
+    buildPartsPremise "StartAt118.RtPre" "build" (· == "RtPre"),
+    onPool "StartAt118.FragmentFrame" "build" true (fun h R s ↦ letI : Host := h; fragmentFrameB R s (buildStack s) 2888 (frameParts s) []) fun h R s ↦ letI : Host := h
       [("SharedApart", sharedApartB R s (buildStack s) ((s.reg .rsp - 8#64, 2896) :: frameParts s) []), ("the scratches off the stack", offStackB s (buildStack s) (s.scratches.regions s.threadCount))],
-    buildPremise "Or" "build"] ++
+    buildPremise "StartAt118.Or" "build",
+    .notChecked "le" "free: Si, the stack of POOL's setup, chosen rt.budget + 8 (main's entry)",
+    W3C7R.stackK "le#2" "build" (W3C7R.budget + 8 + 8) "Si + 8, Si := rt.budget + 8"] ++
     W3C7R.buildCallsLoneK "BuildCalls" "build" ++ W3C7R.buildStackK "build" ++ W3C7R.stopFactsK "build" }
 
 /-!
