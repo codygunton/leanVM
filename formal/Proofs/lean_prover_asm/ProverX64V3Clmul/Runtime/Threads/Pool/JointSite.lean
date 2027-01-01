@@ -252,7 +252,7 @@ def RelyRest (Lm : DataMem → BitVec 64 → Prop) (x : MachineData) (J : BitVec
 /-- **`relyR` from `KC` kept** and the rest. -/
 theorem relyR_of_keeps {Lm : DataMem → BitVec 64 → Prop} {i n m wk' : Nat} {x : MachineData} {cell' : BitVec 64}
     {d₁ d₂ : DataMem} (hk : Lift.Keeps (KC r i n x job R W cell' S wk' m) d₁ d₂) (hrest : RelyRest Lm x J S d₁ d₂) :
-    relyR Lm x job J R cell' S d₁ d₂ :=
+    relyR x job J R cell' S d₁ d₂ :=
   ⟨fun q hq ↦ (hk q (.inl (hq.elim id id))).symm, hrest⟩
 
 /-- **`relyC v w` from `KC` kept** after the `lock xadd` that claimed the tasks from `v` to `v + b`, and the rest:
@@ -260,7 +260,7 @@ the `hkeepC` of `drain_safe`. -/
 theorem relyC_of_keeps {Lm : DataMem → BitVec 64 → Prop} {i n m wk' m₀ v b₀ w : Nat} {x : MachineData}
     {cell' : BitVec 64} {d₁ d₂ : DataMem} (hk : Lift.Keeps (KC r i n x job R W cell' S wk' m) d₁ d₂)
     (hrest : RelyRest Lm x J S d₁ d₂) (hn : n ≤ m₀) (hm : m₀ < m) (hx : XaddAt r i m₀ (ctrAt x) v b₀)
-    (hwb : w ≤ v + b₀) : relyC Lm x job J R W cell' S wk' v w d₁ d₂ :=
+    (hwb : w ≤ v + b₀) : relyC x job J R W cell' S wk' v w d₁ d₂ :=
   ⟨relyR_of_keeps hk hrest, fun q hq ↦
     (hk q (.inr ⟨m₀, v, b₀, w, hn, hm, hx, hwb, hq.elim id id⟩)).symm⟩
 

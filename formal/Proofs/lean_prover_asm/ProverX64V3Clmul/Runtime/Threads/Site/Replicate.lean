@@ -67,11 +67,12 @@ theorem repl_hyp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClos
     (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0)
     (hs : SiteLay x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc) wk T F)
     (fFr : ∀ q, F q → ¬ InRange (frame x) 88 q) (fCtr : ∀ q, F q → ¬ InRange (ctrAt x) 8 q) :
-    Hyp lib Call Spawn tb F k x (replJob env c) T (relyR Call.mem x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc))
-      (relyC Call.mem x (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cell (replStack Smc) wk)
+    Hyp lib Call Spawn tb F k x (replJob env c) T (relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc))
+      (relyC x (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cell (replStack Smc) wk)
       (siteW x (regionsW (taskReg c) (ntask c)) (replStack Smc) wk)
       (siteRd x (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc) wk)
-      (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) stop :=
+      (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) stop
+      (siteLg Call x (replJ env c) (replStack Smc)) :=
   site_hyp (repl_shape (repl_cell hs)) (repl_run hpr rt hbud env c B cell (repl_cell hs) stop) hC0 hA hlibM hsp hp
     hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr
 
@@ -92,22 +93,22 @@ theorem repl_drain_ends (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Replic
     (hsl : VtableSlotAt x.dmem (replJob env c).vtable vtableCall (replJob env c).entry)
     (hJ : SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc) x.dmem)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (hfair : r.Fair) (i n : Nat)
+    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x (replJ env c) (replStack Smc) (r.s k).lib) (hfair : r.Fair) (i n : Nat)
     (hkeep : ∀ m, n ≤ m → ¬ Lift.IS r i m → Lift.Quiet r i F n m →
-      relyR Call.mem x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc) ((r.s m).view (arch lib Call Spawn) i)
+      relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc) ((r.s m).view (arch lib Call Spawn) i)
         ((r.s (m + 1)).view (arch lib Call Spawn) i))
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → ¬ Lift.IS r i m →
       Lift.Quiet r i F n m →
-      relyC Call.mem x (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cell (replStack Smc) wk v w
+      relyC x (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cell (replStack Smc) wk v w
         ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
     (t : Thr MachineState) (ht : (r.s n).thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
-    (hat : Lift.At (relyR Call.mem x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) t
+    (hat : Lift.At (relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) t
       ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
     ∃ n', n ≤ n' ∧ Lift.Quiet r i F n n' ∧ ∃ t', (r.s n').thr i = some t' ∧ t'.mode = .run ∧
       EndsAt x (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) t'
         ((r.s n').view (arch lib Call Spawn) i) :=
   site_drain_ends (repl_shape (repl_cell hs)) (repl_run hpr rt hbud env c B cell (repl_cell hs) stop) hC0 hA hlibM
-    hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hf htop hjob hdf htn hta hsl hJ hsys hspL r hfair i n
+    hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hf htop hjob hdf htn hta hsl hJ hsys hspL r hg hfair i n
     hkeep hkeepC t ht htb hr hat
 
 /-- **`drain` at `replicate`'s site up to a moment, with `Atomic`** (`site_drain_safe`): the premises on the others
@@ -128,20 +129,20 @@ theorem repl_drain_safe (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Replic
     (hsl : VtableSlotAt x.dmem (replJob env c).vtable vtableCall (replJob env c).entry)
     (hJ : SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc) x.dmem)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (i n M : Nat) (hnM : n ≤ M)
-    (hkeep : Lift.KeepOn r i F (relyR Call.mem x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) n n M)
+    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x (replJ env c) (replStack Smc) (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
+    (hkeep : Lift.KeepOn r i F (relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) n n M)
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
       ¬ Lift.IS r i m → Lift.Quiet r i F n m →
-      relyC Call.mem x (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cell (replStack Smc) wk v w
+      relyC x (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cell (replStack Smc) wk v w
         ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
     (hnr : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b →
       Lift.NoReadOn r i F (siteW x (regionsW (taskReg c) (ntask c)) (replStack Smc) wk v w) n (m₀ + 1) M)
     (t : Thr MachineState) (ht : (r.s n).thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
-    (hat : Lift.At (relyR Call.mem x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) t
+    (hat : Lift.At (relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) t
       ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
     SafeAt r i n (F := F) x (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) M :=
   site_drain_safe (repl_shape (repl_cell hs)) (repl_run hpr rt hbud env c B cell (repl_cell hs) stop) hC0 hA hlibM
-    hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hf htop hjob hdf htn hta hsl hJ hsys hspL r i n M hnM
+    hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hf htop hjob hdf htn hta hsl hJ hsys hspL r hg i n M hnM
     hkeep hkeepC hnr t ht htb hr hat
 
 end

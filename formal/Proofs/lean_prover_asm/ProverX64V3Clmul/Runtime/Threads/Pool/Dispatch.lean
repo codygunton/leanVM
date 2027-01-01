@@ -50,7 +50,7 @@ structure SiteEntry (r : Run (arch lib Call Spawn)) (j n : Nat) (x : MachineData
   hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry
   hJ : SiteJ Inv J cell wk x S x.dmem
   thr : ∃ t, (r.s n).thr j = some t ∧ t.mode = .run ∧
-    Lift.At (relyR Call.mem x job J R cell S) t ((r.s n).view (arch lib Call Spawn) j) ⟨x, Kraken.label! drainLabel⟩
+    Lift.At (relyR x job J R cell S) t ((r.s n).view (arch lib Call Spawn) j) ⟨x, Kraken.label! drainLabel⟩
 
 /-- **One thread's `drain` up to `M`, its rely from `KC` kept**, `NoRd` and the rest of `relyR` (`RelyRest`) at
 each move from its entry up to `M` that is not its step (`site_drain_rd`). -/
@@ -68,7 +68,7 @@ theorem entry_rd (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc
         ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j) ∧
       NoRd r j n x W S wk m)
     (hrest : ∀ m, n ≤ m → m < M → ¬ IS r j m →
-      RelyRest Call.mem x J S ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) :
+      RelyRest x J S ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) :
     SafeRd r j n (F := F) x job (SiteJ Inv J cell wk x S) (siteW x W S wk) (siteRd x R W S wk) M := by
   obtain ⟨t, ht, hr, hat⟩ := E.thr
   exact site_drain_rd (tb := t.tb) sh hrun hC0 hA hlibM hsp hp hlib E.g hT hT4 hroom E.ha E.hsc E.hx E.hal E.hs
@@ -122,7 +122,7 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
     (E : ∀ j, D j → SiteEntry r j (n j) (X j) job Inv J R (cell j) S (wk j) T (F j))
     (hbuf : ∀ j, D j → BufIn r j (n j) (B j)) (ha : ∀ j, D j → a ≤ n j)
     (hrest : ∀ j m, KpD D n b j m → ¬ IS r j m →
-      RelyRest Call.mem (X j) J S ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j))
+      RelyRest (X j) J S ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j))
     (hrunK : ∀ j m, KpD D n b j m → ∃ t, (r.s m).thr j = some t ∧ t.mode = .run)
     (hC : ∀ j m, ¬ InD r D n X b j m → FootAt r j m (Wo j m) (Ro j m))
     (hCo : ∀ i j m, KpD D n b i m → ¬ InD r D n X b j m → j ≠ i →
