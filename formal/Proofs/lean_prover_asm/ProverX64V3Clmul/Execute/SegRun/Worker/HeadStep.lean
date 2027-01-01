@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.RunCut
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Kit
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The segment worker (x86-64): the head's step
@@ -260,9 +262,9 @@ theorem head_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On ρ
       rw [Nat.mod_eq_of_lt hnn64, Nat.mod_eq_of_lt (by decide : 8 < 2 ^ 64),
         Nat.mod_eq_of_lt (by omega)]
       omega
-    have hPc : RtPre c.rt c.S σ' st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ st1.data.df = false :=
+    have hPc : RtPre c.rt c.S σ' st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ CallRule st1.data :=
       ⟨he.ok.rtPre_call hmid1.rt hbase hmid1.kept.toRel, by rw [hrdi]; simp only [Call.blk]; omega,
-        hm.df.trans hdf⟩
+        (by call_rule hm.df.trans hdf)⟩
     set σ := σHead ++ σWords alloc1 wHead.S4 with hσ
     have hK : KeepsG σ = true := by rw [hσ, hW4]; rfl
     refine (At2.callR hA hm hpc (hρ.malloc σ') ⟨hPc, hρ.onStk he hbase⟩ rfl (σ := σ) (res := [(.rax, 40)]) (resM := [])

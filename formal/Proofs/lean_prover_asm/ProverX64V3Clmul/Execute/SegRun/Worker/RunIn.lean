@@ -169,10 +169,8 @@ theorem memcpy (hρ : On ρ c) : ρ.Fn c.S (Kraken.label! "memcpy")
     (fun m ↦ (MemcpyPre m ∧ StackOk m c.S ∧ DataRule c.rt (CopyMem c.S m) m) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → ρ.Rd m.dmem q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → ρ.Wr m.dmem q) (fun m m' ↦ UpToScratch c.S MemcpyPost m m' ∧ m'.df = false) := by
   have hb := hρ.budget
-  rw [hρ.rt] at hb
-  have h := hρ.ok.memcpy _ hb
-  rw [hρ.rt] at h
-  exact h
+  rw [hρ.rt] at hb ⊢
+  exact hρ.ok.memcpy _ hb
 
 end On
 

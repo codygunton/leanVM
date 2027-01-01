@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.RunCutW
 public import ProverAsm.Runtime.LibcWitness.Heap
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The segment worker (x86-64): `start(a)`'s cursors
@@ -450,9 +452,9 @@ theorem to_alloc2 (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) {A : Cut2} {w sz 
   have hrdi : (reg st1.data .rdi).toNat = c.blk := by
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi _ hrdiM, eval_n8 e39 hn60]
-  have hPc : RtPre c.rt c.S σ' st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ st1.data.df = false :=
+  have hPc : RtPre c.rt c.S σ' st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ CallRule st1.data :=
     ⟨he.ok.rtPre_call hmid1'.rt hbase hmid1'.kept.toRel, by rw [hrdi]; simp only [Call.blk]; omega,
-      hm.df.trans hdf⟩
+      (by call_rule hm.df.trans hdf)⟩
   set σ := σWords alloc2 S with hσ
   have hK : KeepsG σ = true := by rw [hσA]; rfl
   have hEb : E.base 9 = c.E.pr := by

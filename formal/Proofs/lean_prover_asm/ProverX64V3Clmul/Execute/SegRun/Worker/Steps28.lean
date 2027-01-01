@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Steps26
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The segment worker (x86-64): the counts (nodes 28, 29)
@@ -233,7 +235,7 @@ theorem cntS_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On ρ
     refine (At2.callR (P' := fun g2 d2 ↦ (∀ i < 32,
         d2.dmem.get? (c.seedsA + BitVec.ofNat 64 i) =
           st.data.dmem.get? (c.seedsA + BitVec.ofNat 64 i)) → PcC c g2 d2) hA hm hpc
-      (hρ.calloc σ') ⟨⟨hPc.1, by rw [hn]; omega, hPc.2⟩, hρ.onStk he hbase⟩ rfl (σ := σ) (res := [(.rax, 133)]) (resM := []) (p := 16) (lim := lim0)
+      (hρ.calloc σ') ⟨⟨hPc.1, by rw [hn]; omega, (by call_rule hPc.2)⟩, hρ.onStk he hbase⟩ rfl (σ := σ) (res := [(.rax, 133)]) (resM := []) (p := 16) (lim := lim0)
       (clim := []) (cp := []) (Rc := c.fr.rtFoot σ' st1.data (fun _ ↦ False)) hokC.1
       fun st2 ⟨hcp, hdf2⟩ ↦ ?_).monoR fun st2 hB ↦
         .inr ⟨29, _, At2.hdr hA hB rfl rfl (hdr_post (B := cntS) rfl)

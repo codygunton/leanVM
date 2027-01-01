@@ -138,8 +138,8 @@ theorem setupLibc_of (hdf : DfKept) {N : Names} {B S : Nat} {tb : BitVec 64} (hp
           obtain rfl : bs = [] := h.2.2.2
           rw [h5]
           exact ⟨Nat.zero_le _, Nat.le_refl _, fun _ ↦ rfl, fun i hi ↦ absurd hi (Nat.not_lt_zero i), rfl⟩)⟩, h6⟩
-      malloc := fun σ fd bs m h ↦ (C.malloc σ m ⟨h.1, h.2.1, (by call_rule h.2.2.1)⟩).mono fun _ ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ ⟨h1, h2, ⟨σ', h3, h.2.2.2⟩, h4⟩
-      realloc := fun σ n0 fd bs m h ↦ (C.realloc σ n0 m ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, (by call_rule h.2.2.2.2.2.2.1)⟩).mono fun _ ⟨h1, h2, ⟨σ', h3, h4⟩, h5⟩ ↦ ⟨h1, h2, ⟨σ', h3, h4, h.2.2.2.2.2.2.2⟩, h5⟩ }
+      malloc := fun σ fd bs m h ↦ (C.malloc σ m ⟨h.1, h.2.1, h.2.2.1⟩).mono fun _ ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ ⟨h1, h2, ⟨σ', h3, h.2.2.2⟩, h4⟩
+      realloc := fun σ n0 fd bs m h ↦ (C.realloc σ n0 m ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1⟩).mono fun _ ⟨h1, h2, ⟨σ', h3, h4⟩, h5⟩ ↦ ⟨h1, h2, ⟨σ', h3, h4, h.2.2.2.2.2.2.2⟩, h5⟩ }
     malloc := C.malloc
     realloc := C.realloc
     memalign := C.memalign
