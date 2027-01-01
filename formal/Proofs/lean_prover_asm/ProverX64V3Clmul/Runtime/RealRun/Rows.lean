@@ -74,6 +74,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.TableFill
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Blocked
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7R
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C8
 
 /-!
@@ -172,12 +173,6 @@ def rows : List Row := ([
   Rows.p0910,
   Rows.windowRow,
   Rows.w3C701StackLog,
-  Rows.w3C703,
-  Rows.w3C703Windows,
-  Rows.w3C704,
-  Rows.w3C705,
-  Rows.w3C706,
-  Rows.w3C707,
   Rows.w3C806,
   Rows.w3C806Mle,
   Rows.w3C807,
@@ -203,6 +198,12 @@ def rows : List Row := ([
   Rows.w3C702Inputs,
   Rows.w3C702,
   Rows.w3C709,
+  Rows.w3C703,
+  Rows.w3C703Windows,
+  Rows.w3C704,
+  Rows.w3C705,
+  Rows.w3C706,
+  Rows.w3C707,
   Rows.w3C801,
   Rows.w3C802,
   Rows.w3C804,
