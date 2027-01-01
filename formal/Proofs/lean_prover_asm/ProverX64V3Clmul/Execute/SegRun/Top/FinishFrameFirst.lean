@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 - `held`: the pool's site also has `PoolHeld`, where the call's writes stay off its reads (`ReadsOff`).
 
 The other premises are premises of the first text or parts of them. The first text has more, which are not needed: the source of what the call may write
-(`SeedDispatchEnv`), and the segments' results at `ob` (`RanSegs`, `JoinedSlots`).
+(`SeedDispatchEnv`), and the segments' results at `ob` (`RanSegs`, `JoinedSlots`). `LibDf` is in the place of the first text's `DfKept`, which is false for a C library that copies backwards.
 
 That the first text is false without `links` is known by review only, not by a proof: with a list of `2 ^ 60` links at the start, the next link asks the
 allocator for `2 ^ 63` bytes, and the run stops at the capacity overflow, which is no failed allocation. -/
@@ -32,7 +32,7 @@ theorem finishFrame_first_of_landed [Host] {fns : List (Kraken.Label × List Dir
     (c : SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState)
     (ob : BitVec 64) (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (z : StackParts)
     (h1 : RuntimeContracts c.rt libcStack workerStack tls cell off) (h2 : libcStack ≤ c.S)
-    (h3 : PinnedCalleePlacement fns mergeCode) (h4 : DfKept) (h5 : Placed SegmentsRun.code c.k)
+    (h3 : PinnedCalleePlacement fns mergeCode) (h4 : DispKit.LibDf c.rt libcStack tls off) (h5 : Placed SegmentsRun.code c.k)
     (h6 : ∀ q, c.KSreads q → c.K.reads q)
     (h7 : ∃ entry : SegRun.Top.Ctx, NoWrap entry.pl 48 ∧
       ExecOnce.SegRunPre entry.K entry.E entry.rt entry.S entry.σ0 entry.plan entry.prog entry.threads entry.x0 entry.es0 entry.bl0 entry.tb0 entry.m0 ∧

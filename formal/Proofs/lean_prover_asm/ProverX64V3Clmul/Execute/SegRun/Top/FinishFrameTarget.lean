@@ -32,13 +32,15 @@ capacity overflow, which is no refused allocation. With the two facts named unde
 
 **Weaker than the first text**: `LinksBy s` is a premise (`finish_at_join` has it at each dispatch of the run); and that the pool holds its place is there only where the call's writes stay off its reads (`ReadsOff`).
 
+**Changed**: `LibDf` asks only that `bcmp` and the two setups return with the direction flag clear. It is in the place of `DfKept`, that no step of the process sets the flag, which is false for a C library that copies backwards.
+
 **Stronger**: three premises on the start and on the joined workers are gone: the source of what the call may write, the segments' results at `ob`, and the joined slots. -/
 def finishFrame [Host] (fns : List (Kraken.Label × List Directive)) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (c : SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState)
     (ob : BitVec 64) (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (z : StackParts),
     -- the library, the stack, the placed code
     RuntimeContracts c.rt libcStack workerStack tls cell off → libcStack ≤ c.S →
-    PinnedCalleePlacement fns mergeCode → DfKept → NativeRustcX64.Placed SegmentsRun.code c.k →
+    PinnedCalleePlacement fns mergeCode → DispKit.LibDf c.rt libcStack tls off → NativeRustcX64.Placed SegmentsRun.code c.k →
     -- the call: `c` is the call as it started, or as it goes on after a dispatch that set the pool up
     (∀ q, c.KSreads q → c.K.reads q) →
     (∃ entry : SegRun.Top.Ctx, NoWrap entry.pl 48 ∧

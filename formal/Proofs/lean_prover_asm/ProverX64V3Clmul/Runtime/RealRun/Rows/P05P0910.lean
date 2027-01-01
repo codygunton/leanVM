@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.CallImage
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.HrkCalls
 public import ProverAsm.Model.Segments.EventsFit
 public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
@@ -29,6 +30,8 @@ its checks are not written, and `call` is never one.
 `LegalCall`, `ExecOnlyAt` and `hMx` have the checks of the image, the statics' first values and the caller's part (`callParts`), from which `CallImageOf.lean` proves them.
 
 **Not checked**: the contracts of the library; the runtime's invariant, a model choice; `Trace r`; `ReplayParts`, which `ProverEnd.replay_of_execute` proves of each run of the executor.
+
+**P.09/P.10 and the random bytes.** The row takes `HrkCallsOn r b.rt b.rt.budget e V` and `PathMaskAt b.m0.dmem` in the place of `RandomStateMasked`. `PathMaskAt` is checked at `call` (`pathMask_of`). `HrkCallsOn` is a contract over all states, so its keys stay `not checked`; the evidence is the `+` checks of `Rows/HrkCalls.lean`, one set for each call of `getrandom`, `syscall`, `read`, `open64` and `__errno_location` in the pinned code, on the real return of each.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -132,14 +135,20 @@ def p0910 : Row where
   id := "P.09/P.10:BuildEach"
   thm := "ProverAsm.Wave0.Build.BuildEach"
   work := ["P.09", "P.10"]
-  stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
-  premises := proveCallPremises "ProveLibraryDf" ++ [
+  stops := [{ id := "call", sym := some proveSym, directive := some 0 }] ++ hrkStops
+  premises := (proveCallPremises "ProveLibraryDf").filter (·.name != "RandomStateMasked") ++ [
+    .notChecked "HrkCallsOn.errno" "a contract over all states",
+    .notChecked "HrkCallsOn.getrandom" "a contract over all states: checked call by call on the run by the `+ HrkCallsOn.` premises",
+    .notChecked "HrkCallsOn.syscall" "a contract over all states: checked call by call on the run by the `+ HrkCallsOn.` premises",
+    .notChecked "HrkCallsOn.read" "a contract over all states: checked call by call on the run by the `+ HrkCallsOn.` premises",
+    .notChecked "HrkCallsOn.open64" "a contract over all states: checked call by call on the run by the `+ HrkCallsOn.` premises",
+    pathMaskPremise "call" "PathMaskAt",
     placedPremise "Placed#3" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code, codeAt "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute12execute_once" "call",
     placedPremise "Placed#4" ProverX64V3Clmul.Execute.SegmentsRun.code, codeAt "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments3run" "call",
     placedPremise "Placed#5" ProverX64V3Clmul.Execute.ExecuteMem.code, codeAt "_RINvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4walkNtB2_3MemEB6_" "call",
     onInput "Ok" fun _ D ↦ ProverAsm.Model.Segments.eventsFit D.x.adv,
     .notChecked "Trace" "a contract over all steps: the record has stops, not each step",
-    atHost "call" "eq_r" (fun h s ↦ letI : Host := h; (placeOf ProverX64V3Clmul.Prove.LeanvmProverProve.code).any (pcB s)) (fun _ s ↦ s!"pc {s.pc}") "r 0 := the state at the stop"]
+    atHost "call" "eq_r" (fun h s ↦ letI : Host := h; (placeOf ProverX64V3Clmul.Prove.LeanvmProverProve.code).any (pcB s)) (fun _ s ↦ s!"pc {s.pc}") "r 0 := the state at the stop"] ++ hrkPremises
 
 end
 

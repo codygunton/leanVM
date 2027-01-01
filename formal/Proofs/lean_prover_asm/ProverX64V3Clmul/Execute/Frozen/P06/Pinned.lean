@@ -22,8 +22,9 @@ open ProverX64V3Clmul.Execute.SegRun.Top
 
 public section
 
-/-- **The ingested functions of the pinned prover**, both lists. -/
-@[expose] def pinnedFns : List (String × Program) := proverFunctions ++ proverFunctionsMore
+/-- **The ingested functions of the pinned prover that the hosts of the examples have**, both lists but the functions of
+`proverFunctionsAside`. -/
+@[expose] def pinnedFns : List (String × Program) := proverFunctions ++ proverFunctionsMain
 
 /-- The body at place `j` of the directory at place `i`. -/
 private theorem body_at (i j : Nat) {F : List (String × Program)} {l : String} {B : Program} (hF : proverDirs[i]? = some F) (hB : F[j]? = some (l, B)) :

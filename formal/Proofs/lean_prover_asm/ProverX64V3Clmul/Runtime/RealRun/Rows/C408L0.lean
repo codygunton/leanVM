@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2L0
 public import Bridge.ProverX64V3Clmul.Code.Whir.WhirRecursiveProverWithPreparedBasis
 public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Rows
 public import Bridge.ProverAsm.Statement.Commit.X64
@@ -85,36 +86,18 @@ def rowC408L0 : Row :=
       .notChecked "le#2" "S is the row's choice: arithmetic on chosen values",
       dfK s_h "L0RowsHandoff.df",
       rspK s_h "L0RowsHandoff.eq_hMod" 0,
-      rtPreK s_h "L0RowsHandoff.RtPre" 8,
       noWrapK s_h "L0RowsHandoff.NoWrap" (fun s ↦ s.reg .rsp) 7768,
-      .notChecked "L0RowsHandoff.PoolReady" "needs poolReadyB (lane B is writing it)",
-      .notChecked "L0RowsHandoff.le" "logN is read from the packet (ProverDataAt): needs proverDataAtB, not written yet",
-      .notChecked "L0RowsHandoff.le#2" "open: 1 ≤ ρ",
-      .notChecked "L0RowsHandoff.le#3" "open: ρ ≤ 4",
-      .notChecked "L0RowsHandoff.le#4" "open: logN - 6 + ρ ≤ 63",
-      .notChecked "L0RowsHandoff.lt" "open: 0 < msg.length / 2 ^ (logN - 6)",
-      .notChecked "L0RowsHandoff.le#5" "open: msg.length / 2 ^ (logN - 6) ≤ rowWordsOf (msg.length / 2 ^ (logN - 6))",
-      .notChecked "L0RowsHandoff.length" "open: msg.length = msg.length / 2 ^ (logN - 6) * 2 ^ (logN - 6)",
       .notChecked "L0RowsHandoff.Ne" "open: qs ≠ []",
       .notChecked "L0RowsHandoff.forall" "open: ∀ q ∈ qs, q < 2 ^ (logN - 6 + ρ)",
       .notChecked "L0RowsHandoff.ProverDataAt" "open: ProverDataAt m.dmem (frameAt m 1504) b logN ρ msg",
-      .notChecked "L0RowsHandoff.L0RowsBacking" "open: L0RowsBacking m.dmem (frameAt m 1504) T (logN - 6 + ρ) ρ (rowWordsOf (",
       mappedOffK s_h "L0RowsHandoff.UsizeAt" 664 8,
       mappedOffK s_h "L0RowsHandoff.UsizeAt#2" 560 8,
       ksFrameK s_h "L0RowsHandoff.KsAt" 664 560,
       .notChecked "L0RowsHandoff.VecUsizesAt" "open: VecUsizesAt m.dmem (frameAt m 336) groupPtr (l0Positions logN ρ msg qs",
-      .notChecked "L0RowsHandoff.exists" "open: ∃ n, 8 * msg.length ≤ n ∧ (stackPtr, n) ∈ σ.live",
-      .notChecked "L0RowsHandoff.exists#2" "open: ∃ cap, UsizeAt m.dmem (frameAt m 336) cap ∧ (groupPtr, 8 * cap) ∈ σ.li",
-      .notChecked "L0RowsHandoff.forall#2" "open: ∀ blk ∈ dataBlocks b m.dmem (frameAt m 1504), blk ∈ σ.live",
       mappedOffK s_h "L0RowsHandoff.Mapped" 256 24,
       atHost s_h "L0RowsHandoff.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s ((libStackW2 + 8)) runLayersTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
       .notChecked "L0RowsHandoff.VtablesAt" "open: VtablesAt m.dmem rowsVtables",
-      .notChecked "L0RowsHandoff.RodataSafe" "needs rodataSafeB (lane B is writing it)",
-      .notChecked "L0RowsHandoff.Regions" "open: Regions σ m (S + 8) ([(frameAt m 256, 24), (frameAt m 1504, codewordBy",
-      .notChecked "L0RowsHandoff.ScratchPre" "needs scratchPreB (lane B is writing it)",
-      .notChecked "L0RowsHandoff.PanicFree" "open: PanicFree (S + 8) ([(frameAt m 256, 24), (frameAt m 1504, codewordByte",
-      .notChecked "L0RowsHandoff.SharedApart" "needs sharedApartB (lane B is writing it)",
-codeAt c_h s_h] }
+] ++ l0Premises s_h "L0RowsHandoff." ++ [codeAt c_h s_h] }
 
 end
 

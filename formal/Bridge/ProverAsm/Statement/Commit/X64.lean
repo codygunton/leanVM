@@ -266,7 +266,7 @@ when the `Once` word is not `0`, and `PoolReady` keeps it `0`; so no code reads 
 contract lists as data that no code writes (tables, vtables, `tls_index`es). They are off all that the pool's threads write, but may share bytes with what these only read (`ThreadRo`): the linker can make one
 index for the whole module, and nothing is lost, as nobody writes there. A region that the call writes may not. -/
 def SharedApart [Kraken.Labels] (σ : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64)
-    (sc : Scratches) (rs : List (BitVec 64 × Nat)) (m : MachineData) (ro : List (BitVec 64 × Nat) := []) : Prop :=
+    (sc : Scratches) (rs : List (BitVec 64 × Nat)) (m : MachineData) (ro : List (BitVec 64 × Nat)) : Prop :=
   (∀ q, PoolMem pool wp T m.dmem q →
       ¬ (InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
         InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q)) ∧
@@ -1327,7 +1327,7 @@ in no worker's scratch (a callee writes them, and the pool's next dispatch reads
 by byte, as a line of capacity `0` holds none and its pointer is not stated); the frame with the return slot is off every live heap block (`StackOffLive`: a block the fragment
 writes, such as a `Vec`'s buffer it appends to, does not alias the frame's slots). -/
 def FragmentFrame [Kraken.Labels] (σ : RtState) (pool wp cell : BitVec 64) (T : Nat) (sc : Scratches)
-    (S size : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) (ro : List (BitVec 64 × Nat) := []) : Prop :=
+    (S size : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) (ro : List (BitVec 64 × Nat)) : Prop :=
   let f := rspOf m - BitVec.ofNat 64 8
   8 ≤ (rspOf m).toNat ∧ NoWrap (rspOf m) size ∧ Mapped m.dmem (rspOf m) size ∧
     (∀ i < size + 8, ¬ σ.own (off f i) ∧ ¬ InRegions (sc.regions T) (off f i)) ∧

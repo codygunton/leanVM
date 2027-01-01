@@ -62,8 +62,8 @@ it is a section of `X`. -/
 theorem morePlaced_of_layout (hX : lay.structuralOkExt spec X = true)
     (h : ∀ f ∈ proverFunctionsMore, f ∈ spec.codeFns ∨ ∃ a szs, x64CodeFlatSec a f.2 szs ∈ X) :
     letI : Host := mkX64HostExt spec lay X hX
-    ∀ f ∈ proverFunctionsMore, ∃ k, Placed f.2 k :=
-  fun f hf ↦ (h f hf).elim (placed_of_mem hX) fun ⟨_, _, hs⟩ ↦ placed_of_section hX hs
+    ∀ f ∈ proverFunctionsMain, ∃ k, Placed f.2 k :=
+  fun f hf ↦ (h f (List.mem_append_left _ hf)).elim (placed_of_mem hX) fun ⟨_, _, hs⟩ ↦ placed_of_section hX hs
 
 end
 
