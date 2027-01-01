@@ -20,8 +20,9 @@ returns with the pool ready, or is at a `PoolSetupEnd`. One stop: the first arri
 `startLocals`) taken out of the runtime's memory; `tb` = the arriving thread's FS base; `T` = `Stop.threadCount`; `cell = tb + dtpoff(WORKER_ID)`; `off = dtpoff(SCRATCH)`;
 `line` = the buffer and capacity in the dispatcher's `SCRATCH` cell; `m` the stop's state.
 
-**Checked**: `PoolInitPre` but its clause `2 ≤ T → …` (holds vacuously on a one-thread run; with more threads it is `not checked` here), `ColdPool.topology`, `.worker`, `.cellAt`, `.cellNoWrap`, `.live`, `.got`.
-**Open**: `ColdPool.scratch`, `.cells`, `.prog`, `.starts`, `.keeps` and `PoolInitPre.forall#4` for `2 ≤ T`; the placed code is checked, `LoopPlaced` too.
+**Checked**: `PoolInitPre` but its clause `2 ≤ T → …` (holds vacuously on a one-thread run; with more threads it is `not checked` here), and every part of `ColdPool`: `.topology`, `.worker`, `.cellAt`, `.cellNoWrap`,
+`.scratch` and `.cells` (for one thread: `tlsScratchTB`, `cellsGotTB`), `.live`, `.got`, `.prog`, `.starts`, `.keeps`, each with its lemma in `ColdPoolOf.lean` (apart from this file, which must not import the setup's proofs).
+**Open**: `PoolInitPre.forall#4` for `2 ≤ T`; the placed code is checked, `LoopPlaced` too.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -58,6 +59,54 @@ def poolInitSepB [Kraken.Labels] (R : Rec) (s : Stop) (tl : List (BitVec 64 × N
 /-- The cell of `WORKER_ID` is data memory, not the runtime's, apart from the statics a worker's start writes. -/
 def poolCellB [Kraken.Labels] (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) (cell : BitVec 64) : Bool :=
   mappedAtB s cell 8 && offOwnTB R s tl (cell, 8) && regionsApartB [(cell, 8)] (startStatics.map fun l ↦ (addrOf l.1, l.2))
+
+/-- The buffer and the capacity in the dispatcher's `SCRATCH` cell (`line` of `ColdPool`). -/
+def poolLine [Kraken.Labels] (s : Stop) : BitVec 64 × Nat :=
+  let c := scratchCell s.tbOf scratchOff
+  (BitVec.ofNat 64 (wordVal s (c + 16#64) 8), wordVal s (c + 8#64) 8)
+
+/-- The dispatcher's `SCRATCH` cell. -/
+def poolCell [Kraken.Labels] (s : Stop) : BitVec 64 × Nat := (scratchCell s.tbOf scratchOff, scratchCellBytes)
+
+/-- The dispatcher's `WORKER_ID`. -/
+def poolWid [Kraken.Labels] (s : Stop) : BitVec 64 × Nat := (s.tbOf + addrOf workerIdDtpoffLabel, 8)
+
+/-- `ColdPool.scratch`: `TlsScratch σ 1 (fun _ ↦ tb) off (fun _ ↦ line) m.dmem`, for `σ = Stop.σT`. -/
+def tlsScratchTB [Kraken.Labels] (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) : Bool :=
+  let L := (s.σT R tl).live; let c := poolCell s; let l := poolLine s; let w := poolWid s
+  scratchAtB s c.1 l && (decide (l.2 = 0) || L.contains (lineBlock l)) && offOwnTB R s tl c && regionsApartB [c] [lineBlock l] &&
+    decide ((s.σT R tl).tls 0 = s.tbOf) && (mappedAtB s w.1 w.2 && offOwnTB R s tl w) && regionsApartB [w] [c] && regionsApartB [c, w] L
+
+/-- `ColdPool.cells`: `CellsGot 1 (fun _ ↦ tb) off`. -/
+def cellsGotTB [Kraken.Labels] (s : Stop) : Bool := regionsApartB [poolCell s, poolWid s] runtimeGotRanges
+
+/-- What a dispatch reads, `IN_TASK`, and what a start only reads. -/
+def poolReadRanges [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+  [(addrOf topologyLabel, topoBytes), (addrOf poolLabel, poolStaticBytes), poolWid s, panicRange, (s.tbOf + addrOf inTaskDtpoffLabel, 1)] ++ threadRoRanges
+
+/-- The program's bytes that `PoolProg` names. -/
+def poolProgRanges [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+  poolReadRanges s ++ startStatics.map fun l ↦ (addrOf l.1, l.2)
+
+/-- `ColdPool.prog`. -/
+def poolProgB [Kraken.Labels] (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) : Bool :=
+  (poolProgRanges s).all fun r ↦ mappedAtB s r.1 r.2 && offOwnTB R s tl r
+
+/-- `ColdPool.starts`. -/
+def poolStartsB [Kraken.Labels] (s : Stop) : Bool :=
+  startStatics.all fun l ↦ regionsApartB [(addrOf l.1, l.2)] (poolReadRanges s)
+
+/-- The regions that `ColdPool.keeps` names: `TOPOLOGY`, `WORKER_ID`, the scratch's cell and lines. -/
+def poolKeptRanges [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+  [(addrOf topologyLabel, topoBytes), poolWid s, poolCell s, lineBlock (poolLine s)]
+
+/-- What the setup writes: `POOL`, and with more threads the spawn's statics. -/
+def poolWrittenRanges [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+  (addrOf poolLabel, 16) :: if 2 ≤ s.threadCount then spawnStatics s.tbOf else []
+
+/-- `ColdPool.keeps`. -/
+def poolKeepsB [Kraken.Labels] (s : Stop) (S : Nat) : Bool :=
+  offStackB s S (poolKeptRanges s) && regionsApartB (poolKeptRanges s) (poolWrittenRanges s)
 
 end
 
@@ -118,7 +167,6 @@ def rowC1208 : Row where
   premises :=
     let e := poolSym
     let g := fun (s : Stop) ↦ s!"rt.budget = {poolB}, Sc = {poolSc}, tb = {s.tbOf.toNat}"
-    let open_ := fun (k : String) (what : String) ↦ Premise.notChecked k s!"needs {what}: OPEN"
     let one := fun (name : String) (f : ∀ [Host], Rec → Stop → Bool) (why : String) ↦
       ({ name, stops := [e], check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
           (verdictOf (f c.rcd s) why, g s) } : Premise)
@@ -186,13 +234,16 @@ def rowC1208 : Row where
      { name := "ColdPool.cellAt", stops := [e], check := fun c ↦ c.at e fun s ↦ (.holds, s!"cell = tb + dtpoff(WORKER_ID) by the choice; {g s}") },
      { name := "ColdPool.cellNoWrap", stops := [e]
        check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h; (verdictOf (noWrapB (s.tbOf + addrOf workerIdDtpoffLabel) 8) "", g s) },
-     open_ "ColdPool.scratch" "a TlsScratch check for one thread (`tlsScratchB` is for `Stop.threadCount`)",
-     open_ "ColdPool.cells" "a CellsGot check for one thread",
+     one "ColdPool.scratch" (fun R s ↦ tlsScratchTB R s (poolTl s.tbOf)) "TlsScratch of the dispatcher's scratch fails",
+     { name := "ColdPool.cells", stops := [e], check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
+         (verdictOf (cellsGotTB s) "the scratch cell or a thread word is on a GOT slot", g s) },
      one "ColdPool.live" (fun R s ↦ rtPreB R s poolB) "LiveApart is in RtPre",
      one "ColdPool.got" (fun R s ↦ rtPreB R s poolB) "GotSlots is in RtPre",
-     open_ "ColdPool.prog" "a check of `PoolProg` (DispatchStatics, ThreadRo, startStatics)",
-     open_ "ColdPool.starts" "a check of the statics a worker's start writes",
-     open_ "ColdPool.keeps" "a check that TOPOLOGY, WORKER_ID and the scratch are off the setup's stack and writes"]
+     one "ColdPool.prog" (fun R s ↦ poolProgB R s (poolTl s.tbOf)) "a byte of PoolProg is unmapped or the runtime's",
+     { name := "ColdPool.starts", stops := [e], check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
+         (verdictOf (poolStartsB s) "a static of a worker's start meets what a dispatch reads", g s) },
+     { name := "ColdPool.keeps", stops := [e], check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
+         (verdictOf (poolKeepsB s poolB) "TOPOLOGY, WORKER_ID or the scratch is on the setup's stack or writes", g s) }]
 
 end
 
