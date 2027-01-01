@@ -227,10 +227,12 @@ theorem ask_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.c
     simp only [show ¬ (64 : Nat) = 1 by decide, ite_false]
     omega
   refine (ReservePcsSeg.to_memalign (C := jConf D t c m0 γ) hka hkf hpc0 hS (by rw [e1, e2]; omega) hcap hR
-    (acc_of h h0 b.pre.2.2.2.2.1)).monoR fun s2 hs2 => hs2.imp (fun ⟨hs, hb⟩ => ⟨h.stop s2 hs, ?_⟩)
+    (acc_of h h0 b.pre.2.2.2.2.1)).monoR fun s2 hs2 => hs2.imp (fun ⟨hs, hb⟩ =>
+      have hf : 2 ^ 55 ≤ t.need := by
+        have : 2 ^ 57 ≤ 2 * t.need + 4 := Nat.le_trans hb htop
+        omega
+      ⟨h.stop hf s2 hs, hf⟩)
       fun ⟨nc, n1, _, n3, n4, nt, n5⟩ => ⟨reg s1.data, nc, ?_⟩
-  · have : 2 ^ 57 ≤ 2 * t.need + 4 := Nat.le_trans hb htop
-    omega
   have nt : nc.toNat ≤ 2 * t.need + 4 := Nat.le_trans nt htop
   rw [e1, e2] at n1
   -- the growth's code wrote below the frame

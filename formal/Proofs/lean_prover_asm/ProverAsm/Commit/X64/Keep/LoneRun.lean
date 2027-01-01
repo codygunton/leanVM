@@ -39,10 +39,10 @@ variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {n
   {m : MachineData}
 
 /-- **A cold call from the closure's entry to the cut after `Once::call`**, by the program's own steps with the call's
-contract in place of the call as one step. The cut has the facts of the allocation (`Grown`). It stops only if `Full`
-holds, as the initializer's closure does (`hcl`). `rt'` is a runtime with a stronger invariant, which the memory of the
+contract in place of the call as one step. The cut has the facts of the allocation (`Grown`). It stops only in `Full`,
+as the initializer's closure does (`hcl`). `rt'` is a runtime with a stronger invariant, which the memory of the
 entry has. -/
-theorem claim_cold_lone {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {kc ka ki Sc : Nat}
+theorem claim_cold_lone {Full : MachineState → Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {kc ka ki Sc : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hkc : Kraken.label! Sink.closureLabel = Host.addrOf kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
@@ -53,7 +53,7 @@ theorem claim_cold_lone {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt)
     (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8)
     (hpre : ∀ m1, Sink.Tail m m1 → AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m1)
     (hSc : OnceInit.initStack Sc + Absorb.fsz ≤ S) (hcold : ¬ OnceDone (word m.dmem (reg m .rdi)) m.dmem) :
-    Eventually (step1 Host.exe) (fun s ↦ (AtStop s ∧ Full) ∨
+    Eventually (step1 Host.exe) (fun s ↦ (AtStop s ∧ Full s) ∨
       (ClaimCut rt S Sc σ0 st np up ups fp done first xs ka ki m s ∧
         KeptCut (word m.dmem (reg m .rdi)) S σ0 m s.data.dmem ∧
         ∃ σ' b, Grown rt' σ0 σ' m s.data.dmem b ∧ merkleHeap (word m.dmem (reg m .rdi)) s.data.dmem = [b]))
@@ -137,9 +137,9 @@ section
 variable [Host] {rt : Runtime} {S Ss Sc Sx S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
-/-- **From boundary `0` to boundary `1` of a call alone**. A warm call makes no step, and a cold one stops only if
-`Full` holds. The invariant is that of a runtime `rt'` with a stronger invariant than the start's. -/
-theorem sinkAt0_lone {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {kc ka ki : Nat}
+/-- **From boundary `0` to boundary `1` of a call alone**. A warm call makes no step, and a cold one stops only in
+`Full`. The invariant is that of a runtime `rt'` with a stronger invariant than the start's. -/
+theorem sinkAt0_lone {Full : MachineState → Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {kc ka ki : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
@@ -156,7 +156,7 @@ theorem sinkAt0_lone {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {k
       (callRows cx m0 msg pin w i) σ m m.dmem) :
     Eventually (step1 Host.exe) (fun st₁ ↦ (SinkAt1 rt Ss Sc σ0 T sc 4 m0 msg pin cx a ka ki w c i m st₁
         (segTo cx σ0 T sc 4 m0 pin a w c i 0 s) ∧
-      ∃ σ', LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st₁.data.dmem) ∨ (AtStop st₁ ∧ Full))
+      ∃ σ', LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st₁.data.dmem) ∨ (AtStop st₁ ∧ Full st₁))
       ⟨m, (keepSink m0).entry⟩ := by
   by_cases ho : OnceDone (frameAt m0 1344) m.dmem
   · have e : segTo cx σ0 T sc 4 m0 pin a w c i 0 s = s :=

@@ -125,7 +125,7 @@ theorem c13_of_cO {m : MachineData} {Out : BitVec 64 → Prop} {H : (Nat → Bit
 variable {st' : Builder} {σ : RtState} {fl : BitVec 64 × Nat} {d : MachineData}
   {tr : MachineState → (MachineState → Prop) → Prop}
 
-/-- **From `initialize`'s return to the claim's `xchgb`**, or a panic, in the memory there, under any step relation that
+/-- **From `initialize`'s return to the claim's `xchgb`**, or a panic for a block that is not `Whole`, in the memory there, under any step relation that
 takes `absorb`'s own steps. `h` is `absorb`'s precondition in that memory, the runtime at `σ`, for a builder of the same
 shape that holds its flags `fl`. -/
 theorem tail_back (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
@@ -134,11 +134,11 @@ theorem tail_back (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBui
     (h : AbsorbPreW rt S lanes σ st' np up ups (some fl) done first xs { m1 with dmem := d.dmem })
     (hlift : Absorb.LiftL S { m1 with dmem := d.dmem } tr) :
     let m := { m1 with dmem := d.dmem }
-    Eventually tr (fun s ↦ AtStop s ∨ ∃ g, AtF ka m fsz σ S (Xa m st' np up ups (some fl)) Absorb.cX
+    Eventually tr (fun s ↦ (AtStop s ∧ ¬ Absorb.Whole st' first xs (some fl)) ∨ ∃ g, AtF ka m fsz σ S (Xa m st' np up ups (some fl)) Absorb.cX
       (PX rt S σ m (Xa m st' np up ups (some fl)) (Xn m st' np up ups) st' (some fl) done first xs) g s
       (rtRel σ.own)) ⟨d, Host.addrOf (ka + Absorb.cO.i)⟩ := by
   obtain ⟨g, hF⟩ := hO.to_cO hS hst h
-  exact (Absorb.claim_tailR hlift hpa h hS (.inl hF)).monoR fun _ h ↦ h.imp_left And.left
+  exact Absorb.claim_tailR hlift hpa h hS (.inl hF)
 
 /-- **From a load of `0` to the claim's `xchgb`** (`tail_back`), from `c13`. -/
 theorem tail_found (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
@@ -147,11 +147,11 @@ theorem tail_found (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBu
     (h : AbsorbPreW rt S lanes σ st' np up ups (some fl) done first xs { m1 with dmem := d.dmem })
     (hlift : Absorb.LiftL S { m1 with dmem := d.dmem } tr) :
     let m := { m1 with dmem := d.dmem }
-    Eventually tr (fun s ↦ AtStop s ∨ ∃ g, AtF ka m fsz σ S (Xa m st' np up ups (some fl)) Absorb.cX
+    Eventually tr (fun s ↦ (AtStop s ∧ ¬ Absorb.Whole st' first xs (some fl)) ∨ ∃ g, AtF ka m fsz σ S (Xa m st' np up ups (some fl)) Absorb.cX
       (PX rt S σ m (Xa m st' np up ups (some fl)) (Xn m st' np up ups) st' (some fl) done first xs) g s
       (rtRel σ.own)) ⟨d, Host.addrOf (ka + Absorb.c13.i)⟩ := by
   obtain ⟨g, hF⟩ := hO.to_cO hS hst h
-  exact (Absorb.claim_tailR hlift hpa h hS (.inr (c13_of_cO hF))).monoR fun _ h ↦ h.imp_left And.left
+  exact Absorb.claim_tailR hlift hpa h hS (.inr (c13_of_cO hF))
 
 end
 

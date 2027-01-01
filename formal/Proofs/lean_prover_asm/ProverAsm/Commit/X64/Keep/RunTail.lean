@@ -28,7 +28,7 @@ open ProverAsm.Commit.X64.Finish (AtF)
 @[expose] public section
 
 section
-variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim}
   {i : Nat} {m : MachineData} {γ : Ghost} {s : DataMem × (Claim → RLoc)}
 
@@ -87,7 +87,7 @@ theorem runPast_claim {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
         (flagsOf (frameAt m0 1344) st.data.dmem) (flagsDone (frameAt m0 1344) st.data.dmem)
         (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m1) ∧
       Eventually (step1Acc (callRd Ss { m with dmem := st.data.dmem }) (scratchRet m Ss) Host.exe)
-        (fun s' ↦ AtStop s' ∨
+        (fun s' ↦ Stp s' ∨
           (ClaimAt rt Ss γ.rt x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st.data.dmem)
               (flagsDone (frameAt m0 1344) st.data.dmem) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka
               { m with dmem := st.data.dmem } s' ∧
@@ -118,9 +118,12 @@ theorem runPast_claim {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
   obtain ⟨xl, xc, xn⟩ := repP_shape hR
   have hf : flagsOf (frameAt m0 1344) st.data.dmem =
       some (flagsPtr (frameAt m0 1344) st.data.dmem, flagsLen (frameAt m0 1344) st.data.dmem) := flagsOf_done honce
+  -- the block passes `absorb`'s checks, so there is no panic
+  have hwh := whole_of_fits hs.pre hs.stack hps hs.ctx hC.rep.1 hJ.fits hR
+  rw [hf] at hwh
   -- to the `xchgb`, writing only the stack
   have hrun : Eventually (step1Acc (callRd Ss { m with dmem := st.data.dmem }) (scratchRet m Ss) Host.exe)
-      (fun s' ↦ AtStop s' ∨ ClaimAt rt Ss γ.rt x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st.data.dmem)
+      (fun s' ↦ Stp s' ∨ ClaimAt rt Ss γ.rt x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st.data.dmem)
         (flagsDone (frameAt m0 1344) st.data.dmem) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka
         { m with dmem := st.data.dmem } s') st := by
     refine hback.thenR (fun _ _ h' ↦ Kraken.Effects.AllAcc.mono (fun q hq ↦ ?_) (fun _ h ↦ h.elim) h')
@@ -173,10 +176,10 @@ theorem runPast_claim {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
     rcases hpc with hpc | hpc
     · have hpc : pc = Host.addrOf (ka + Absorb.c13.i) := hpc
       subst hpc
-      exact (tail_found hpa hO hSs' hsh hA1 hLift).monoR fun _ h' ↦ h'.imp_right fun h' ↦ ⟨_, hT1, by rw [hf]; exact h'⟩
+      exact (tail_found hpa hO hSs' hsh hA1 hLift).monoR fun _ h' ↦ h'.imp (fun h ↦ absurd hwh h.2) fun h' ↦ ⟨_, hT1, by rw [hf]; exact h'⟩
     · have hpc : pc = Host.addrOf (ka + Absorb.cO.i) := hpc
       subst hpc
-      exact (tail_back hpa hO hSs' hsh hA1 hLift).monoR fun _ h' ↦ h'.imp_right fun h' ↦ ⟨_, hT1, by rw [hf]; exact h'⟩
+      exact (tail_back hpa hO hSs' hsh hA1 hLift).monoR fun _ h' ↦ h'.imp (fun h ↦ absurd hwh h.2) fun h' ↦ ⟨_, hT1, by rw [hf]; exact h'⟩
   have hret : retOf { m with dmem := st.data.dmem } = retOf m := by
     rw [retOf_eq_word, retOf_eq_word]
     exact congrArg Int64.ofBitVec hP.past.frame.ret
