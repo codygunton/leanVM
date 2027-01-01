@@ -208,7 +208,7 @@ theorem live_prod (hF : HostFacts G C) : LiveApart sProd (dT G C esP) := by
     unfold NoWrap at hw
     rw [BitVec.toNat_add, BitVec.toNat_ofNat] at hq
     have := (blk_place b hb).1
-    exact .inr (by dsimp only at hq ⊢; omega)
+    exact .inr (by omega)
   · rcases List.mem_append.mp hb with hb | hb
     · obtain ⟨p1, p2, p3, p4⟩ := blk_place b hb
       have hm := dT_mapped (G := G) (C := C) data_prod (A := b.1.toNat) (n := b.2) (by omega)
@@ -264,16 +264,26 @@ theorem ps_prod (hF : HostFacts G C) : PsPre sProd 0x20003000#64 argsP.ps (dT G 
       exact part h)
   have add : ∀ k j, 0x20003000#64 + BitVec.ofNat 64 k + BitVec.ofNat 64 j = 0x20003000#64 + BitVec.ofNat 64 (k + j) := fun k j => by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-  refine ⟨⟨⟨_, state_zero, fun i hi => ?_⟩, ⟨⟨word (by decide), ?_, ?_, Nat.le_refl _⟩, fun b hb => absurd hb List.not_mem_nil,
-    fun i hi => absurd hi (Nat.not_lt_zero i)⟩, ⟨word (by decide), ?_, ?_, Nat.le_refl _⟩, fun b hb => absurd hb List.not_mem_nil,
-    rfl, fun i hi => absurd hi (Nat.not_lt_zero i), ?_⟩, rfl, ((file_at hF data_prod).table _ rc_table).1⟩
-  · have := part (k := 0) (n := 240) (by decide) i hi
+  refine ⟨⟨⟨_, state_zero, ?_⟩, ⟨⟨?_, ?_, ?_, Nat.le_refl _⟩, ?_, ?_⟩, ⟨?_, ?_, ?_, Nat.le_refl _⟩, ?_, rfl, ?_, ?_⟩, rfl,
+    ((file_at hF data_prod).table _ rc_table).1⟩
+  · have := part (k := 0) (n := 240) (by decide)
     rwa [BitVec.add_zero] at this
-  · exact (add _ 8) ▸ word (by decide)
-  · exact (add _ 16) ▸ word (by decide)
-  · exact (add _ 8) ▸ word (by decide)
-  · exact (add _ 16) ▸ word (by decide)
-  · refine ⟨fun r hr => ?_, List.pairwise_singleton _ _⟩
+  · exact word (k := 240) (by decide)
+  · rw [add 240 8]
+    exact word (k := 248) (by decide)
+  · rw [add 240 16]
+    exact word (k := 256) (by decide)
+  · exact fun b hb => absurd hb List.not_mem_nil
+  · exact fun i hi => absurd hi (Nat.not_lt_zero i)
+  · exact word (k := 264) (by decide)
+  · rw [add 264 8]
+    exact word (k := 272) (by decide)
+  · rw [add 264 16]
+    exact word (k := 280) (by decide)
+  · exact fun b hb => absurd hb List.not_mem_nil
+  · exact fun i hi => absurd hi (Nat.not_lt_zero i)
+  · show ProverAsm.Statement.TranscriptTier.Disjoint [(0x20003000#64, 288)]
+    refine ⟨fun r hr => ?_, List.pairwise_singleton _ _⟩
     obtain rfl := List.mem_singleton.mp hr
     unfold NoWrap
     decide
@@ -284,15 +294,16 @@ theorem leaves_prod (t : Fin 3) : LeavesAt (dT G C esP) (off 0x20002000#64 (leav
       HoldsAt (dT G C esP) p (leaves2.values.flatMap E.toBytes) → NoWrap p 48 → p ≠ 0 → p.toNat % 8 = 0 →
       LeavesAt (dT G C esP) a (bufs2 p) leaves2 := fun h hv hw h0 h8 => by
     have empty : Bus.EsAt (dT G C esP) 8 [] := ⟨by unfold NoWrap; decide, fun i hi => absurd hi (Nat.not_lt_zero i)⟩
-    exact leavesAt_of h ⟨by decide, by decide, h0, h8⟩ (by decide) (by decide) (by decide) ⟨hw, hv⟩ empty empty
-      ⟨by unfold NoWrap; decide, fun i hi => absurd hi (Nat.not_lt_zero i)⟩
+    have no : Witness.BusEntry.HdrOk 0 8#64 0 := by decide
+    exact leavesAt_of h ⟨Nat.le_refl 2, show 2 < 2 ^ 63 by decide, h0, h8⟩ no no no ⟨hw, hv⟩ empty empty
+      ⟨show (8#64).toNat + 16 * 0 ≤ 2 ^ 64 by decide, fun i hi => absurd hi (Nat.not_lt_zero i)⟩
   obtain ⟨t, ht⟩ := t
   obtain rfl | rfl | rfl : t = 0 ∨ t = 1 ∨ t = 2 := by omega
-  · exact key (dT_holds data_prod _ (List.mem_of_getElem? (i := 0) rfl)) (dT_holds data_prod _ (List.mem_of_getElem? (i := 4) rfl))
+  · exact key (p := leafP 0) (dT_holds data_prod _ (List.mem_of_getElem? (i := 0) rfl)) (dT_holds data_prod _ (List.mem_of_getElem? (i := 4) rfl))
       (by unfold NoWrap; decide) (by decide) (by decide)
-  · exact key (dT_holds data_prod _ (List.mem_of_getElem? (i := 1) rfl)) (dT_holds data_prod _ (List.mem_of_getElem? (i := 5) rfl))
+  · exact key (p := leafP 1) (dT_holds data_prod _ (List.mem_of_getElem? (i := 1) rfl)) (dT_holds data_prod _ (List.mem_of_getElem? (i := 5) rfl))
       (by unfold NoWrap; decide) (by decide) (by decide)
-  · exact key (dT_holds data_prod _ (List.mem_of_getElem? (i := 2) rfl)) (dT_holds data_prod _ (List.mem_of_getElem? (i := 6) rfl))
+  · exact key (p := leafP 2) (dT_holds data_prod _ (List.mem_of_getElem? (i := 2) rfl)) (dT_holds data_prod _ (List.mem_of_getElem? (i := 6) rfl))
       (by unfold NoWrap; decide) (by decide) (by decide)
 
 /-- **`prove_products_with`'s precondition holds at `mProd`**, with two threads and `S` bytes of stack. -/

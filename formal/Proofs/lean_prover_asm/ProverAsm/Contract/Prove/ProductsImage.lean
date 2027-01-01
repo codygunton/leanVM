@@ -17,6 +17,7 @@ open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement (RodataSafe TlsIndexAt tlsIndexRegions vtableRegions dispatchVtables)
 open ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus.X64 (gkrVtables)
+open ProverAsm.Contract.Layout (PoolAtStart)
 
 @[expose] public section
 
