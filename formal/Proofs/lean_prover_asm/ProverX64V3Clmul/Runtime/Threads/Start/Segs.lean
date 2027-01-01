@@ -29,10 +29,6 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Pool
 
 @[expose] public section
 
-/-- **A place of the loop head on a worker's start**: a directive `j` of `HeadPath`, placed. -/
-abbrev HeadPc [Host] (pc : Int64) : Prop :=
-  ∃ k j, Placed Closure0Closure1Closure12.code k ∧ HeadPath j ∧ pc = Host.addrOf (k + j)
-
 /-- A step of the loop head that reads and writes only its frame, the 128 bytes at `fsp`, from a place of its head
 (`HeadPc`). -/
 abbrev HAcc [Host] (fsp : BitVec 64) (s : MachineState) (P : MachineState → Prop) : Prop :=
@@ -52,18 +48,6 @@ structure HAt [Host] (k : Nat) (fsp p : BitVec 64) (j : Nat) (st : MachineState)
 end
 
 public section
-
-set_option maxRecDepth 100000 in
-theorem loop_len : Closure0Closure1Closure12.code.length = 286 := by decide
-
-/-- **A directive that is no cut of a list holding `hOff` is on the start's path** (`HeadPath`). -/
-theorem headPath_of {cuts : List Nat} (hc : ∀ j ∈ hOff, j ∈ cuts) {j : Nat} (hj : j ∉ cuts)
-    (hl : j < Closure0Closure1Closure12.code.length) : HeadPath j := by
-  rw [loop_len] at hl
-  refine Classical.byContradiction fun h ↦ hj (hc j ?_)
-  simp only [HeadPath, not_or, not_and, Nat.not_le] at h
-  simp only [hOff, List.mem_append, List.mem_range'_1, List.mem_cons, List.not_mem_nil, or_false]
-  omega
 
 theorem headPath_hCuts {j : Nat} (hj : j ∉ hCuts) (hl : j < Closure0Closure1Closure12.code.length) : HeadPath j :=
   headPath_of (fun _ h ↦ List.mem_append_right _ h) hj hl

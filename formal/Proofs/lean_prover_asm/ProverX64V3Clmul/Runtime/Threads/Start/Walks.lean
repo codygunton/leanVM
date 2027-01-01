@@ -7,6 +7,7 @@ public import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure1Closure12
 public meta import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure1Closure12
 public import Bridge.ProverAsm.Statement.Runtime
 public meta import Bridge.ProverAsm.Statement.Runtime
+public import ProverX64V3Clmul.Runtime.Threads.Start.Places
 
 /-!
 # The walks of a worker's loop head, from its entry to the first generation load (threads, a thread's start)
@@ -70,6 +71,10 @@ def hOff : List Nat := List.range' 51 189 ++ [283, 284, 285]
 /-- The cuts. -/
 def hCuts : List Nat := [11, 12, 13, 24, 27, 31, 39, 41, 48, 49, 51, 240, 247, 252, 282] ++ hOff
 
+/-- **A place of the loop head on a worker's start**: a directive `j` of `HeadPath`, placed. -/
+abbrev HeadPc [Host] (pc : Int64) : Prop :=
+  ∃ k j, Placed Closure0Closure1Closure12.code k ∧ HeadPath j ∧ pc = Host.addrOf (k + j)
+
 /-- At a thread-local access: the `n` bytes at RAX plus the `@DTPOFF` operand `l` alone. -/
 def hTls (l : Label) (n : Nat) : SState := init [n] [] [] [] [(.bin .add .W64 (.reg .rax) (.label l), 0, 0)]
 
@@ -92,6 +97,32 @@ def cCuts : List Nat := [34, 242, 244, 250, 255] ++ hOff
 
 end
 
+public section
+
+set_option maxRecDepth 100000 in
+theorem loop_len : Closure0Closure1Closure12.code.length = 286 := by decide
+
+/-- **A directive that is no cut of a list holding `hOff` is on the start's path** (`HeadPath`). -/
+theorem headPath_of {cuts : List Nat} (hc : ∀ j ∈ hOff, j ∈ cuts) {j : Nat} (hj : j ∉ cuts)
+    (hl : j < Closure0Closure1Closure12.code.length) : HeadPath j := by
+  rw [loop_len] at hl
+  refine Classical.byContradiction fun h ↦ hj (hc j ?_)
+  simp only [HeadPath, not_or, not_and, Nat.not_le] at h
+  simp only [hOff, List.mem_append, List.mem_range'_1, List.mem_cons, List.not_mem_nil, or_false]
+  omega
+
+/-- A directive that is no cut of `hCuts` or of `j :: hOff` is on the start's path. -/
+theorem headPath_cons {i j : Nat} (hj : j ∉ i :: hOff) (hl : j < Closure0Closure1Closure12.code.length) :
+    HeadPath j :=
+  headPath_of (fun _ h ↦ List.mem_cons_of_mem _ h) hj hl
+
+/-- The loop head's places of a walk whose cuts are `i :: hOff` (the single accesses). -/
+theorem headPc_cons [Host] {k i : Nat} (hp : Placed Closure0Closure1Closure12.code k) :
+    ∀ j, j ∉ i :: hOff → j < Closure0Closure1Closure12.code.length → HeadPc (Host.addrOf (k + j)) :=
+  fun j hj hl ↦ ⟨k, j, hp, headPath_cons hj hl, rfl⟩
+
+end
+
 set_option Elab.async false
 
 sym_walk sHead := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets hCuts 0 hEntry
@@ -105,17 +136,18 @@ sym_walk sGot := run Closure0Closure1Closure12.code Closure0Closure1Closure12.ju
 
 /-! The accesses at the cuts, each one instruction. -/
 
-sym_walk tls12 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [13] 12
+sym_walk tls12 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets (13 :: hOff) 12
   (hTls ProverAsm.Runtime.workerIdDtpoffLabel 8)
-sym_walk tls13 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [14] 13
+sym_walk tls13 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets (14 :: hOff) 13
   (hTls ProverAsm.Runtime.inTaskDtpoffLabel 1)
-sym_walk tls24 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [25] 24
+sym_walk tls24 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets (25 :: hOff) 24
   (hTls ProverAsm.Runtime.currentDtpoffLabel 8)
 sym_walk inc27 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [28] 27 hInc
-sym_walk once31 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [32] 31 hOnceW
+sym_walk once31 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets (32 :: hOff) 31 hOnceW
 sym_walk dec39 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [40] 39 hDec
-sym_walk got48 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [49] 48 (hGot "syscall")
-sym_walk got49 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [50] 49
+sym_walk got48 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets (49 :: hOff) 48
+  (hGot "syscall")
+sym_walk got49 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets (50 :: hOff) 49
   (hGot "__errno_location")
 
 /-! The cold paths. -/
