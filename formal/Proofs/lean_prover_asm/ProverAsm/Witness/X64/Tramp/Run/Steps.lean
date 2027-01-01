@@ -10,7 +10,8 @@ public import ProverAsm.Witness.X64.Tramp.Run.Stops
   stack;
 - `Ok.limFrame`, `Ok.dirtyScratch`: the frame's region and the cuts' dirty ranges are on it;
 - `stop_leaf`: a leaf of a walk at a call after a failed allocation (`stopSites`), RSP the frame,
-  reaches `FailStop`.
+  reaches `FailStop`;
+- `null_of_run`: the claim's stop after one of its `calloc`s failed, the call named.
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Run
@@ -108,7 +109,7 @@ theorem stop_leaf (hp : Placed code k) (hx : Ok x) {Out : BitVec 64 → Prop}
     (hA : At2 k x.m0 48 Out H c P g st (rtRel x.Oth)) (hrs : c.rs = rs9) (h20 : g 20 = x.fr - 8#64) {S : SState}
     (hm : Match (c.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 4 8))
     {i : Nat} (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) {bs : List (BitVec 64 × Nat)} :
-    Eventually (x.tr bs) FailStop st' := by
+    Eventually (x.code bs) FailStop st' := by
   have hb : (c.envAt k g st.data).regions[4]? = some (g 20, 1320) := by
     show (c.regions g)[4]? = _
     rw [Cut.regions_get, hrs]; rfl
@@ -121,7 +122,7 @@ theorem stop_leaf (hp : Placed code k) (hx : Ok x) {Out : BitVec 64 → Prop}
   obtain ⟨d, pc⟩ := st'
   simp only at hpc hr
   subst hpc
-  refine Eventually.thenR allocRun (stop_at hp hi (fun j hj ↦ ?_) ?_ fun j hj ↦ ?_) fun _ h ↦ .done _ h
+  refine stop_at hp hi (fun j hj ↦ ?_) ?_ fun j hj ↦ ?_
   · rw [hr, BitVec.add_sub_cancel]
     exact hk _ (hA.wf.mapped 4 _ _ hb j (by omega))
   · rw [hr, BitVec.add_sub_cancel]
@@ -129,6 +130,20 @@ theorem stop_leaf (hp : Placed code k) (hx : Ok x) {Out : BitVec 64 → Prop}
   · rw [hr, BitVec.add_sub_cancel, h20]
     have hs := (hx.frameByte (show j < 1320 by omega)).2.1
     exact ⟨.inr (.inr (.inl hs)), .inr (.inl hs)⟩
+
+omit [Host] in
+/-- A test of an allocation's result: the ghost `j` is `0`. -/
+theorem zero_of_test [Kraken.Labels] {env : Env} {j : Nat}
+    (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = true) : env.vars j = 0 := by
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, Width.bits, BitVec.setWidth_eq, BitVec.and_self] at h
+  exact eq_of_beq h
+
+/-- **The claim's stop after one of its `calloc`s failed**: from a run of the code alone that starts at the call's return, with RAX `0`. -/
+theorem null_of_run {bs : List (BitVec 64 × Nat)} {i : Nat} (hi : i ∈ [88, 94]) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
+    {Q : MachineState → Prop} (h : Eventually (x.code bs) (fun st' ↦ (reg st.data .rax = 0 ∧ FailStop st') ∨ Q st') st) :
+    Eventually (x.tr bs) (fun st' ↦ ClaimNull (runCalls k) st' ∨ Q st') st :=
+  Eventually.of_imp allocRun ((eventually_reachesAcc h).monoR fun _ ⟨h, hr⟩ ↦
+    h.imp_left fun ⟨h0, hf⟩ ↦ ⟨_, List.mem_map_of_mem hi, st, hpc, h0, hr, hf⟩)
 
 end
 

@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7R
 /-!
 # C7 on a record: the layout and the build
 
-The rows of the drafts `C7.01.lean`, `C7.02.lean`, `C7.09.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C7.02:at339 and C7.03 to C7.07 are in `W3C7R.lean`, C7.01:stackLog (it imports `ProverEnd.Complete`) in `W3Blocked.lean`.
+The rows of the drafts `C7.01.lean`, `C7.02.lean` (C7.02 itself: its Target, `Layout/X64/Build/FirstPowersTarget.lean`), `C7.09.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C7.02:at339 and C7.03 to C7.07 are in `W3C7R.lean`, C7.01:stackLog (it imports `ProverEnd.Complete`) in `W3Blocked.lean`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -156,7 +156,7 @@ def w3C702Inputs : Row := Row.gid {
 /-!
 # C7.02
 
-`DeploymentDraft.C7_02.FirstPowers`. From the build's start (directive 118 of `prove_execution`) to the powers' table at 339. The premises are on the state at 118.
+`Deployment.C7.Target.FirstPowers` (`Layout/X64/Build/FirstPowersTarget.lean`, the text of `drafts/targets/C7.02.lean`). From the build's start (directive 118 of `prove_execution`) to the powers' table at 339. The premises are on the state at 118.
 
 The variables, and how each is read from the record:
 
@@ -179,17 +179,20 @@ What the theorem claims besides (not premises; the states are not checked):
 
 - Eventually (step1 exe) (fun st => st.pc = addrOf (k + 339) ∧ At339 I rt T pool wp cell tb sc line σ a n (fun m m' => a.At proveBuildLoc m m'.dmem) m st.data ∨ FailStop st ∨ ColdAt I rt σ tb sc.off line m ∧ ColdEndStop rt Si tb sc.off …
 
-Proved (the draft's `firstPowers`): the ready route from main's `first_powers_ready`, the cold route with `TOPOLOGY` set from main's `first_powers_cold_at`; the frame part of `a.At`, `LayoutAt m'.dmem (frameAt m 2432) a.layout`, from D1's cuts, which keep the layout's 208 bytes (`dirtyF`, `c339F`, `layout339`). Open: the start with `TOPOLOGY` not set (lane B's `TopologyInitEnd`).
+Proved (`FirstPowers_holds`): the ready route from main's `first_powers_ready`, the cold route with `TOPOLOGY` set from main's `first_powers_cold_at`; the frame part of `a.At`, `LayoutAt m'.dmem (frameAt m 2432) a.layout`, from D1's cuts, which keep the layout's 208 bytes (`dirtyF`, `c339F`, `layout339`). These two routes are all: every run has `TOPOLOGY` set at 118 (`Handoff.Entry.dispatch`, through `Handoff.entry_at118`), and the check `+ TOPOLOGY is set at 118` shows it on each record.
 -/
 
 def w3C702 : Row := Row.gid {
   id := "C7.02"
-  thm := "DeploymentDraft.C7_02.FirstPowers"
+  thm := "Deployment.C7.Target.FirstPowers"
   work := ["C7.02"]
   stops := [atD "build" proveCode 118]
   premises := [
     placedPremise "Placed" proveCode,
     codeAt (symOf proveCode) "build",
+    atHost "build" "+ TOPOLOGY is set at 118" (fun h s ↦ letI : Host := h; topologyAtB s)
+      (fun h s ↦ letI : Host := h; s!"TOPOLOGY's Once word {wordVal s (addrOf topologyLabel + 16#64) 4}, threads {s.threadCount}")
+      "TopologyAt threadCount (topologyAt_of): the Once word at TOPOLOGY + 16 is 0 and perf + eff ≥ 1; by theorem Handoff.Entry.dispatch (Handoff/Defs.lean), through Handoff.entry_at118 (Handoff/FromEntry.lean), on every path",
     buildPartsPremise "StartAt118.At & StartAt118.liveIn" "build" ["ExecAt", "ProgAt", "BlocksAt", "LayoutAt", "liveIn"].contains,
     keyed (dfAt "build" "") "StartAt118.df",
     keyed (rspModAt "build" "" 16 0) "StartAt118.eq_hMod",

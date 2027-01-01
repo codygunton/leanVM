@@ -176,7 +176,9 @@ def startEntryB [Host] (s : Stop) : List (String × Bool) :=
     ("syscall", slotBoundB s "syscall"), ("StartStack", startStackB s), ("StartTls", startTlsB s),
     ("StartHandle", startHandleB s), ("StartRecord", startRecordB s),
     ("count", mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8)),
-    ("workers", mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8), ("df", dfB s)]
+    ("workers", mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8),
+    ("DTORS", mappedAtB s (addrOf dtorsKeyLabel) 8),
+    ("gotNoWrap", threadSyms.all fun l ↦ decide ((gotAddr l).toNat + 8 ≤ 2 ^ 64)), ("df", dfB s)]
 
 /-- **`StartStackApart`'s regions** that the record fixes (the box, the closure's data, the workers' array, the
 record's words, the handle's `ArcInner`, the name's copied bytes, `DTORS`, the thread-local words), each apart from
@@ -318,7 +320,9 @@ def rowC12_09Start : Row where
       .notChecked "mode" "a statement on the model: the thread's mode",
       .notChecked "KeepOn" "a statement on the model: the other threads' moves over the run",
       .notChecked "le#2" "free: o (the other threads' references at n, at most x0)",
-      .notChecked "CountOn" "a statement on the model: the other threads' moves on the count, discharged at the pool's setup"] ++
+      .notChecked "CountOn" "a statement on the model: the other threads' moves on the count, discharged at the pool's setup",
+      .notChecked "BoxOn" "a statement on the model: the other threads' moves on the live box, discharged at the pool's setup",
+      .notChecked "BoxNotLib" "a statement on the model: the library's bytes while the box is live, discharged at the pool's setup"] ++
     startChecks "thread_start#1" "loop@51=<thread_start#1" ++
     (startChecks "thread_start#7" "loop@51=<thread_start#7").map fun p ↦
       { p with name := (if p.name.startsWith "+ " then p.name else "+ " ++ p.name) ++ " (the seventh worker)" }

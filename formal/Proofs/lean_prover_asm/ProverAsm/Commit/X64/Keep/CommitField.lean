@@ -10,7 +10,7 @@ import ProverX64V3Clmul.Field.Inv
 import ProverAsm.Heavy
 
 /-!
-# The field `commit` of the trusted `Commit.X64.Theorems`, with the premises that it misses
+# The trusted `CommitSpec`, with the premises that it misses
 
 `commit_field` holds for the placed code (`CodePlaced commitCode`) and `RuntimeContracts`, which has `drain`'s contract
 at each stack up to the workers' `Sw` and `Once::call`'s. The trusted `Contracts` has `drain`'s contract at `S0` only.

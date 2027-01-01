@@ -6,7 +6,7 @@ import ProverX64V3Clmul.Runtime.Threads.Start.Access
 /-!
 # The start's segments as steps within the rely (threads, a thread's start)
 
-A run of steps that read and write only bytes `X` that the rely keeps (`StartHyp.keep`, `X` in `StartKept`) and that
+A run of steps that read and write only bytes `X` that the rely keeps (`StartHyp.keep`, `X` in `StartKeptB`) and that
 the thread alone writes (`StartHyp.wr`, `X` in `StartWr`), none of `F`, is a run of `StepAt` steps
 (`eventually_stepAt_start`): the other threads' moves leave `X` as it is, so the thread's view agrees with its own
 memory there. The frame segments of the loop head (`Start/Segs.lean`) and of `thread_start` (`Start/TSegs.lean`) are
@@ -40,7 +40,7 @@ thread's stack (`L.stack i`), none of `F`, listed in `wl`. The loop head's segme
 `thread_start`'s (`ThreadStart.TAcc`, 88 bytes) are such runs. -/
 theorem frame_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b : BitVec 64}
     {n : Nat} {wl : List (BitVec 64)} (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
     (hD : ∀ q, InRange b n q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
     (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
@@ -51,12 +51,12 @@ theorem frame_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} 
 
 /-- **A frame segment that also reads kept bytes is a run within `R`**: its steps read the `n` bytes at `b` and the `m`
 bytes at `a`, and write only the frame, which is in the thread's stack, none of `F`, listed in `wl`; `R` keeps the `m`
-bytes (`StartKept`: a GOT slot of `StartImage`). The calls through the GOT (`Start/CallSites.lean`'s `got_call`). -/
+bytes (`StartKeptB`: a GOT slot of `StartImage`). The calls through the GOT (`Start/CallSites.lean`'s `got_call`). -/
 theorem frameRo_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b a : BitVec 64}
     {n m : Nat} {wl : List (BitVec 64)} (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
-    (hK : ∀ q, InRange a m q → StartKept L i box tp dp p wp np nl num q)
+    (hK : ∀ q, InRange a m q → StartKeptB L i box tp dp p wp np nl num q)
     (hD : ∀ q, InRange b n q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
     (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
     {Q : MachineState → Prop} {s : MachineState}
@@ -82,9 +82,9 @@ theorem eventually_stepA_start {K W Rd Wr W' : BitVec 64 → Prop} {wl : List (B
 theorem frameRo_stepA {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b a : BitVec 64}
     {n m : Nat} {wl : List (BitVec 64)} {W' : BitVec 64 → Prop}
     (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
-    (hK : ∀ q, InRange a m q → StartKept L i box tp dp p wp np nl num q)
+    (hK : ∀ q, InRange a m q → StartKeptB L i box tp dp p wp np nl num q)
     (hD : ∀ q, InRange b n q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
     (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
     {Q : MachineState → Prop} {s : MachineState}
@@ -133,8 +133,9 @@ theorem view_stepAt {K W Wr : BitVec 64 → Prop} {wl : List (BitVec 64)} (hy : 
     (stepS_of_step1Acc (h d hd))⟩
 
 /-- **`DTORS`' load is a step within `R`** (`thread_start` 24, 86), from whatever view: RDI the key's word in the end's
-memory (the view's; `StartHyp.mapped` keeps it mapped), the other registers and the direction flag kept, and the
-bytes of `K` as the thread's own memory held them. -/
+memory (the view's; `StartHyp.mapped` keeps it mapped), the other registers and the direction flag kept, the end's
+memory the view the step found (a memory `R` relates the thread's own to), and the bytes of `K` as the thread's own
+memory held them. -/
 theorem dtors_stepAt {K W : BitVec 64 → Prop} {k j : Nat} (hp : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
     (hj : j = 24 ∨ j = 86)
     (hy : StartHyp Call Lg R tp K W) {s : MachineState} (hpc : s.pc = Host.addrOf (k + j)) (hl : ¬ lib s.pc)
@@ -143,7 +144,8 @@ theorem dtors_stepAt {K W : BitVec 64 → Prop} {k j : Nat} (hp : Placed ProverX
       (st.pc = Host.addrOf (k + j + 1) ∧
         reg st.data .rdi = BitVec.ofNat 64 (wordOf st.data.dmem (addrOf dtorsKeyLabel) 8) ∧
         (∀ r, r ≠ .rdi → reg st.data r = reg s.data r) ∧ st.data.df = s.data.df ∧
-        Mapped st.data.dmem (addrOf dtorsKeyLabel) 8) ∧
+        Mapped st.data.dmem (addrOf dtorsKeyLabel) 8 ∧
+        ∃ d, R s.data.dmem d ∧ ∀ q, st.data.dmem.get? q = d.get? q) ∧
       ∀ q, K q → ¬ False → st.data.dmem.get? q = s.data.dmem.get? q :=
   view_stepAt (Wr := fun _ ↦ False) (wl := []) hy (fun _ h ↦ h.elim) (fun _ _ h ↦ h) hl fun d hd ↦ by
     have hfd : Mapped d (addrOf dtorsKeyLabel) 8 := fun i hi ↦
@@ -153,7 +155,7 @@ theorem dtors_stepAt {K W : BitVec 64 → Prop} {k j : Nat} (hp : Placed ProverX
     exact Kraken.Effects.AllAcc.post (fun st ⟨h1, h2, h3, h4, h5⟩ ↦
       have hso : SameOutside d st.data.dmem (fun _ ↦ False) := fun q _ ↦ h5 q
       ⟨⟨h1, h2.trans (by rw [wordOf_same hso (by decide) fun _ _ h ↦ h]; rfl), h3, h4,
-        mapped_same hso (by decide) (fun _ _ h ↦ h) hfd⟩, hso⟩) h
+        mapped_same hso (by decide) (fun _ _ h ↦ h) hfd, d, hd, h5⟩, hso⟩) h
 
 /-- **The count's `lock incq`/`lock decq` is a step within `R`** (`thread_start` 9, 60; R15 the handle `tp`), from
 whatever view `d`: the count in the end's memory is the leaf's `v` on `d` (the view the step found, related to the
@@ -170,7 +172,7 @@ theorem cnt_stepAt {K W : BitVec 64 → Prop} {k j : Nat} {v : Sym}
         ∃ d, R s.data.dmem d ∧
           WordAt st.data.dmem tp 8 (v.eval (envF tp 8 { s.data with dmem := d } 0)).toNat ∧
           Sym.FlagsOk (envF tp 8 { s.data with dmem := d } 0) (ThreadStart.tNext j ThreadStart.tCnt).flags
-            st.data.status) ∧
+            st.data.status ∧ SameOutside d st.data.dmem (InRange tp 8)) ∧
       ∀ q, K q → ¬ InRange tp 8 q → st.data.dmem.get? q = s.data.dmem.get? q :=
   view_stepAt (Wr := InRange tp 8) (wl := DrainWalk.bytesOf tp 8) hy (fun _ h ↦ DrainWalk.mem_bytesOf h) hF hl
     fun d hd ↦ by
@@ -178,7 +180,7 @@ theorem cnt_stepAt {K W : BitVec 64 → Prop} {k j : Nat} {v : Sym}
         hy.mapped _ _ hd _ (.inr (LibcWitness.inRange_ofNat hi (by decide))) (hf i hi)
       have h := ThreadStart.cnt_step (m := { s.data with dmem := d }) hp hj h15 hfd hnw
       rw [← hpc] at h
-      exact Kraken.Effects.AllAcc.post (fun st ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨⟨h1, h4, h5, d, hd, h2, h6⟩, h3⟩) h
+      exact Kraken.Effects.AllAcc.post (fun st ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨⟨h1, h4, h5, d, hd, h2, h6, h3⟩, h3⟩) h
 
 end
 
