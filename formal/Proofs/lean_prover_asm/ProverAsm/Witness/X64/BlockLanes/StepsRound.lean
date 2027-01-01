@@ -238,7 +238,7 @@ theorem Ok.roundEnd (hx : Ok x) {t : Bool} {g : Nat → BitVec 64} {st st' : Mac
           omega
         obtain ⟨o, ho, e⟩ := seg_in (x := x) (buf := g 22) hmq hl hw hz hi
         rw [e]
-        have ha := hx.blockApart hrt buf_mem (inRange_add ho)
+        have ha := hx.blockApart hrt buf_mem (Tramp.Run.inRange_add ho)
         rintro (h | h | h | h)
         · exact not_inRange_apart hsb hstW hbW ho h
         · exact not_inRange_apart hub huW hbW ho h
@@ -287,7 +287,7 @@ theorem Ok.roundIn (hx : Ok x) {t : Bool} {g : Nat → BitVec 64} {st : MachineS
     fun t ht ↦ hx.tableOff hA rfl (fun _ h ↦ h) hB
       (List.mem_append_left _ (List.mem_append_right _ ht)) hW, hbuf.1.2.2⟩
   · rw [hrsp]
-    exact hx.stackAt hA (hx.fabS hR (inRange_add (Nat.lt_of_lt_of_le hi (Nat.le_add_right _ _))))
+    exact hx.stackAt hA (hx.fabS hR (Tramp.Run.inRange_add (Nat.lt_of_lt_of_le hi (Nat.le_add_right _ _))))
   · rw [frameWord_of hA rfl hrsp h21 (o := 16) (v := .var 24) (List.mem_append_right _ (by
       unfold w460 w429 w62; simp))]
     show BitVec.ofNat 64 (g 24).toNat = _
@@ -378,8 +378,8 @@ theorem Ok.sroundOk (hx : Ok x) {b : BitVec 64} (hb : x.sl = some b) {g : Nat �
       Apart (rspOf st.data - BitVec.ofNat 64 (x.S' + 8)) (x.S' + 1256) a 102400 := fun h ↦ by
     rw [hrsp]
     exact apart_of_ne (by omega) (by decide) fun i hi j hj e ↦ h j hj (e ▸ hx.belowFr hi)
-  have stA := fun j (hj : j < 102400) ↦ hx.blockApart hrt st_mem (inRange_add (a := g 23) hj)
-  have uA := fun j (hj : j < 102400) ↦ hx.blockApart hrt u_mem (inRange_add (a := g 24) hj)
+  have stA := fun j (hj : j < 102400) ↦ hx.blockApart hrt st_mem (Tramp.Run.inRange_add (a := g 23) hj)
+  have uA := fun j (hj : j < 102400) ↦ hx.blockApart hrt u_mem (Tramp.Run.inRange_add (a := g 24) hj)
   exact {
     inp := hx.roundIn hA
     r12 := by rw [show reg st.data .r12 = g 39 from hA.m.regs .r12 (.var 39) rfl]; rfl
@@ -427,8 +427,8 @@ theorem Ok.sroundOk (hx : Ok x) {b : BitVec 64} (hb : x.sl = some b) {g : Nat �
       rcases ha with rfl | rfl | rfl | rfl
       · exact ⟨show 0 < 1248 by decide, fun j hj ↦ .inl (hx.frS hj)⟩
       · exact ⟨show 0 < 102400 by decide, fun j hj ↦ .inr (.inl (hDin j hj))⟩
-      · exact ⟨show 0 < 102400 by decide, fun j hj ↦ .inr (.inr ⟨_, st_mem, inRange_add hj⟩)⟩
-      · exact ⟨show 0 < 102400 by decide, fun j hj ↦ .inr (.inr ⟨_, u_mem, inRange_add hj⟩)⟩
+      · exact ⟨show 0 < 102400 by decide, fun j hj ↦ .inr (.inr ⟨_, st_mem, Tramp.Run.inRange_add hj⟩)⟩
+      · exact ⟨show 0 < 102400 by decide, fun j hj ↦ .inr (.inr ⟨_, u_mem, Tramp.Run.inRange_add hj⟩)⟩
     rc := by
       refine hx.tableOffS hA rfl (fun _ h ↦ h) hB (List.mem_append_right _ (List.mem_singleton_self _)) ?_
       have blk : ∀ {c : BitVec 64}, (c, stateBytes) ∈
@@ -508,7 +508,7 @@ theorem c460_stepS (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.
           b.toNat + (8 * (r * 12800 + j) + i) := by
         rw [BitVec.add_assoc, ← BitVec.ofNat_add, toNat_add_ofNat _ _ (by omega)]
       have hin : x.InSlot (b + BitVec.ofNat 64 (8 * (r * 12800 + j)) + BitVec.ofNat 64 i) :=
-        ⟨b, hb, by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact inRange_add (by omega)⟩
+        ⟨b, hb, by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact Tramp.Run.inRange_add (by omega)⟩
       have ho := hx.slotOff hin
       have no : ∀ {c : BitVec 64}, (c, stateBytes) ∈
           [(g 24, stateBytes), (g 23, stateBytes), (g 22, 8 * x.len)] →

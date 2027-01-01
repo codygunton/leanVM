@@ -12,7 +12,7 @@ public import ProverAsm.Contract.Prove.ReadyStateDef
 
 **The ghosts**, at the first call's return `s`:
 - `σ`: `Stop.σP` of `s.quiet`: the workers' stacks are the runtime's, since a worker that wakes up or goes to sleep writes its stack, and no text gives other room for it. The blocks of the workers' spawns are
-  the runtime's too (`spawnBlocks`). `σ.thr`: `recordsOf`;
+  the runtime's too (`spawnBlocks`). The second call's objects are the caller's, and not the runtime's (`laterOwn`). `σ.thr`: `recordsOf`;
 - `T`, `pool`, `wp`, `sc`: as `Pool.lean` reads them; `tb`: the thread's FS base; `off`: `SCRATCH`'s `@DTPOFF`;
 - `M`: the bytes of `heldRanges`: the pool's memory, the scratches, the threads' words and records, the dispatcher's own thread-locals, and `TABLES`' buffers;
 - `t`: `none` if `TABLE`'s `Once` word is `3`. If it is `0`, the header's blocks (`tableBlocks`).
@@ -21,7 +21,7 @@ public import ProverAsm.Contract.Prove.ReadyStateDef
 - `lateParts`: `Late` from `s` to the second entry `s2`, whose memory is taken with the caller's own stack as at `s`: `Between` has the caller's writes as a step of their own;
 - `callerParts`: that step, `CallerKeeps`.
 
-**Open**: no lemma says yet that these checks give `KeptState`, `PoolNames` and `Late`. Each part names the clause that it checks. If `TABLE` is built, its contents are not compared with the model's table.
+**The lemmas** are in `KeptOf.lean`: these checks give `KeptState`, `PoolNames` and `Late`. `KeptState` is for a stop where `TABLE` is not built: no check compares a built table with the model's.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun
@@ -69,7 +69,8 @@ def lateOwnRanges (rs : List (BitVec 64)) (s : Stop) : List (BitVec 64 × Nat) :
 def readyParts (rs : List (BitVec 64)) (R : Rec) (s : Stop) : Parts :=
   let T := s.threadCount; let L := s.liveBV.getD []; let a := (s.workers, workerBytes * T); let late := lateOf rs s
   [("TopologyAt", fun _ ↦ topologyAtB s), ("PoolPre", fun _ ↦ decide (2 ≤ T) && poolPreB R s),
-    ("PoolLive", fun _ ↦ L.contains (s.pool, poolBytes) && L.contains a && (othersOf s).all fun i ↦ let b := (rs.getD i 0, threadBytes); L.contains b && decide (b ≠ a) && decide (b.1.toNat % 8 = 0)),
+    ("PoolLive", fun _ ↦ L.contains (s.pool, poolBytes) && L.contains a && (othersOf s).all (fun i ↦ let b := (rs.getD i 0, threadBytes); L.contains b && decide (b ≠ a) && decide (b.1.toNat % 8 = 0)) &&
+      (List.range T).all fun i ↦ !s.started i || (L.contains (s.threadRec i, threadBytes) && decide ((s.threadRec i, threadBytes) ≠ a) && (i == 0 || s.threadRec i == rs.getD i 0))),
     ("WORKER_ID", fun _ ↦ wordAtB s s.workerIdCell 8 0 && noWrapB s.workerIdCell 8), ("TlsScratch", fun _ ↦ tlsScratchB R s), ("POOL", fun _ ↦ mappedAtB s (addrOf poolLabel) poolStaticBytes && noPanicB s),
     ("CellsGot", fun _ ↦ cellsGotB s), ("LateOff", fun _ ↦ regionsApartB late ([(s.pool, poolBytes), a] ++ dispatchRanges s ++ [panicRange])),
     ("IN_TASK, the threads, ThreadRo", fun _ ↦ regionsApartB late [(s.tbs 0 + addrOf inTaskDtpoffLabel, 1)] && (othersOf s).all (fun i ↦ decide (s.tbs i ≠ 0)) && regionsApartB threadRoRanges (poolRanges s ++ late)),
@@ -137,10 +138,9 @@ def keptParts (rs : List (BitVec 64)) (R : Rec) (s : Stop) : List (String × Par
     ("map", [("mapped", fun _ ↦ M.all fun r ↦ mappedAtB s r.1 r.2)]),
     ("image", [("mapped", fun _ ↦ (imageRanges s).all fun r ↦ mappedAtB s r.1 r.2), ("not the runtime's", fun _ ↦ (imageRanges s).all (offOwnB R s)), ("off the live blocks", fun _ ↦ regionsApartB (imageRanges s) live)]),
     ("hole", [("unmapped", fun _ ↦ fits s.dataRegions && holeB s)]),
-    ("file", (fileParts s proveImageAll).filter (·.1.startsWith "FileAt")), ("loader", (fileParts s proveImageAll).filter (·.1.startsWith "LoaderAt")),
-    ("execFile", (fileParts s execObjs).filter (·.1.startsWith "FileAt")),
-    ("table", [("place", fun _ ↦ mappedAtB s tableRange.1 tableRange.2 && noWrapB tableRange.1 tableRange.2 && offOwnB R s tableRange && gotApartB tableRange.1 tableRange.2),
-      ("the Once word is 3 or 0", fun _ ↦ tableColdB s || wordAtB s (addrOf dlogTableLabel + BitVec.ofNat 64 onceOff) 4 0), ("its blocks are live", fun _ ↦ (tableBlocks s).all fun b ↦ live.contains b)]),
+    ("file", (fileParts s proveImageAll).take 4), ("loader", (fileParts s proveImageAll).drop 4),
+    ("execFile", (fileParts s execObjs).take 4),
+    ("table", [("place", fun _ ↦ mappedAtB s tableRange.1 tableRange.2 && noWrapB tableRange.1 tableRange.2 && offOwnB R s tableRange && gotApartB tableRange.1 tableRange.2)]),
     ("tableApart", [("apart", fun _ ↦ regionsApartB M (tableRange :: tableBlocks s))]), ("keys", [("apart", fun _ ↦ regionsApartB M [(s.tbs 0 + addrOf keysDtpoffLabel, 24)])]),
     ("objects", [("off M", fun _ ↦ regionsApartB M ro), ("mapped", fun _ ↦ ro.all fun r ↦ mappedAtB s r.1 r.2), ("not the runtime's", fun _ ↦ ro.all (offOwnB R s)), ("off the live blocks", fun _ ↦ regionsApartB ro live)])]
 
@@ -156,15 +156,20 @@ def sameButB (R : Rec) (s s2 : Stop) (free : List (BitVec 64 × Nat)) : List (St
   [("the program's regions and the stack", fun _ ↦ s.dataRegions.all fun g ↦ let r := (BitVec.ofNat 64 g.base, g.size); own.contains r || sameOffB s s2 free r.1 r.2),
     ("the live blocks", fun _ ↦ live.all fun b ↦ sameOffB s s2 free b.1 b.2), ("the threads' variables", fun _ ↦ s.tlsRanges.all fun r ↦ sameOffB s s2 free r.1 r.2)]
 
-/-- **The fields of `Late`** from `s` to `s2`, the caller's own stack taken as at `s`. -/
-def lateParts (rs : List (BitVec 64)) (R : Rec) (s s2 : Stop) : List (String × Parts) :=
+/-- **The fields of `Late`** from `s` to `s2`, the caller's own stack taken as at `s`. `ob`: the later call's objects, which are the caller's and not the runtime's. -/
+def lateParts (rs : List (BitVec 64)) (ob : List (BitVec 64 × Nat)) (R : Rec) (s s2 : Stop) : List (String × Parts) :=
   let T := s.threadCount
   [("rt", [("LiveApart, GotSlots", fun _ ↦ rtPreB R s2 8)]), ("live", [("the same blocks", fun _ ↦ decide (s2.liveBV = s.liveBV))]),
     ("threads", [("tls", fun _ ↦ s2.threads.map (·.fsBase) == s.threads.map (·.fsBase)), ("thr: a live block each", fun _ ↦ (othersOf s).all fun i ↦ (s2.liveBV.getD []).contains (rs.getD i 0, threadBytes))]),
     ("own", [("regions", fun _ ↦ (s2.ownRanges R).all (runtimeOrFreshB R s)), ("the threads' variables", fun _ ↦ s.tlsRanges.all s2.tlsRanges.contains)]),
-    ("kept", [("the regions", fun _ ↦ s.dataRegions.all fun g ↦ let r := (BitVec.ofNat 64 g.base, g.size); (s.ownRanges R).contains r || mappedAtB s2 r.1 r.2)]),
-    ("same", sameButB R s s2 (callerRange s :: lateFreeRanges rs s)), ("hole", [("unmapped", fun _ ↦ fits s2.dataRegions && holeB s2)]),
-    ("woken", [("handles", fun _ ↦ (List.range T).all fun i ↦ i == 0 || (!s.started i || s2.started i) && (!s2.started i || s2.threadRec i == rs.getD i 0))]), ("ids", [("WorkerIdsSet", fun _ ↦ workerIdsSetB s2)])]
+    ("kept", [("the regions", fun _ ↦ s.dataRegions.all fun g ↦ let r := (BitVec.ofNat 64 g.base, g.size); (s.ownRanges R).contains r || mappedAtB s2 r.1 r.2),
+      ("the threads' variables", fun _ ↦ s2.tlsRanges.all fun r ↦ mappedAtB s2 r.1 r.2), ("the first stop's memory", fun _ ↦ mappedAtB s s.workers 1),
+      ("the caller's stack at the first stop", fun _ ↦ noWrapB (callerRange s).1 (callerRange s).2 && mappedAtB s (callerRange s).1 (callerRange s).2), ("the caller's stack at the second", fun _ ↦ mappedAtB s2 (callerRange s).1 (callerRange s).2), ("the caller's objects", fun _ ↦ ob.all fun r ↦ mappedAtB s2 r.1 r.2)]),
+    ("same", sameButB R s s2 (callerRange s :: lateFreeRanges rs s) ++ [("the caller's objects", fun _ ↦ ob.all fun r ↦ sameOffB s s2 (callerRange s :: lateFreeRanges rs s) r.1 r.2)]), ("hole", [("unmapped", fun _ ↦ fits s2.dataRegions && holeB s2)]),
+    ("woken", [("the same pool", fun _ ↦ decide (s2.threadCount = s.threadCount) && decide (s2.workers = s.workers)),
+      ("the array", fun _ ↦ mappedAtB s2 s.workers (workerBytes * T) && regionsApartB [callerRange s] ((s.workers, workerBytes * T) :: idRangesOf s ++ runtimeGotRanges)),
+      ("handles", fun _ ↦ decide (0 < s.workers.toNat) && (List.range T).all fun i ↦ i == 0 ||
+        ((!s.started i || s2.started i) && (!s2.started i || s2.threadRec i == rs.getD i 0) && (!s.started i || s.threadRec i == rs.getD i 0)))]), ("ids", [("WorkerIdsSet", fun _ ↦ workerIdsSetB s2)])]
 
 /-- How many bytes of `LateFree` changed from `s` to `s2`. -/
 def lateChanged (rs : List (BitVec 64)) (s s2 : Stop) : Nat :=
@@ -177,6 +182,21 @@ def keptByteRanges (rs : List (BitVec 64)) (s : Stop) : List (BitVec 64 × Nat) 
 
 /-- **The caller's step** (`CallerKeeps.quiet`, from the state after the late step): its stack is off the kept bytes. -/
 def callerParts (rs : List (BitVec 64)) (s : Stop) : Parts := [("the caller's stack is off the kept bytes", fun _ ↦ regionsApartB [callerRange s] (keptByteRanges rs s ++ execObjs.readOnly))]
+
+/-- **The call's objects**: they are the caller's, and not the runtime's. -/
+def laterOwn (s : Stop) (D : InputDec) : List (BitVec 64 × Nat) := D.regs ++ [(s.reg .rsi, 32), outBuf s]
+
+/-- **The parts of `CallerInput`**, at the entry of a later call: those of `inputParts`. The runtime's memory is that of `Stop.σP` without `laterOwn`, so the objects are not in it. -/
+def laterParts (R : Rec) (s : Stop) (D : InputDec) : Parts :=
+  let out := (s.reg .rsi, 32); let b := outBuf s; let stk := callStackRange s
+  [("InputAt", fun _ ↦ inputAtB s (s.reg .rdi) D),
+    ("OutputAt", fun _ ↦ decide (s.reg .rsi ≠ 0) && decide ((s.reg .rsi).toNat % 8 = 0) && noWrapB (s.reg .rsi) 32 && bytesB s (s.reg .rsi) (leBytes 8 b.1.toNat) &&
+      bytesB s (s.reg .rsi + 8#64) (leBytes 8 b.2) && mappedAtB s (s.reg .rsi) 32 && (decide (b.2 = 0) || (decide (b.1 ≠ 0) && mappedAtB s b.1 b.2 && noWrapB b.1 b.2))),
+    ("align", fun _ ↦ decide ((s.reg .rsp).toNat % 16 = 8)), ("df", fun _ ↦ dfB s), ("the stack", fun _ ↦ rtPreB R s (ProverX64V3Clmul.Shim.frameSize + callStack s)), ("the memory fits", fun _ ↦ fits s.dataRegions),
+    ("the areas are off the output, the buffer and the stack", fun _ ↦ regionsApartB D.regs [out, b, stk]),
+    ("the output is off the buffer and the stack", fun _ ↦ regionsApartB [out] [b, stk]),
+    ("the buffer is off the stack", fun _ ↦ regionsApartB [b] [stk]), ("cap ≠ 0", fun _ ↦ decide (b.2 ≠ 0)),
+    ("GotApart", fun _ ↦ regionsApartB (D.regs ++ [out, b]) runtimeGotRanges), ("StackOffLive", fun _ ↦ (s.liveBV.getD []).all fun l ↦ apartB l.1 l.2 stk.1 stk.2)]
 
 end
 

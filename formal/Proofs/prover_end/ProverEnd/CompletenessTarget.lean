@@ -12,7 +12,7 @@ import ProverAsm.Heavy
   `execute_with` is one that its segments make, and that the layout's `mu` is the stack's size.
 - **`ActualExecutionCompleteness`** (C11.12), **`actualExecutionCompleteness`**: a proof that Prove returns comes with a valid choice for the completeness experiment.
 
-The examples at the end: an input and a run that meet the premises of the first text; and a memory that meets those of the second, for each valid input of which the specification makes a proof.
+The examples at the end: an input and a run that meet the premises of `FixedBytesAtCoreReturn`; and a memory that meets those of `ActualExecutionCompleteness`, for each valid input of which the specification makes a proof.
 **Not shown**: an input of which the specification makes a proof. No theorem computes one.
 -/
 

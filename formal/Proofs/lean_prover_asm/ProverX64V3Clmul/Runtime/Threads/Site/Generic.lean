@@ -208,10 +208,10 @@ theorem rely_ok (g : Geo x) :
 
 end
 
-/-- **The internal premise `SeqOffLib`, for a job's claims** (`drafts/live/SEQ-OFF-LIB.diff.md`, until the one rebuild
-puts it in the Bridge's `RunStepIn`): the claims' `ClaimRunIn` with each instruction step off the C library's places
+/-- **The internal premise `SeqOffLib`, for a job's claims**, needed as long as the Bridge's `RunStepIn` does not
+say it: the claims' `ClaimRunIn` with each instruction step off the C library's places
 (`RunStepOff`). A claim reaches the library only by a call; the sequential proofs' walks never step at a place of the
-library, so the rebuilt `ClaimRunIn` is this. -/
+library. -/
 def SeqOffLib.Claims [Host] (lib : Int64 → Prop) (rt : Runtime) (S T : Nat) (job : Job) (cell : BitVec 64)
     (Inv : DataMem → Prop) (J : BitVec 64 → Prop) (eff : Claim → DataMem → DataMem) (W R : Claim → BitVec 64 → Prop)
     (stop : MachineState → Prop) : Prop :=

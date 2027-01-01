@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 # The relocated objects, the statics and the pinned tables are apart
 
 The old checker's `ImageSectionsApart` and `LinkedPlaces.apart` are about the places of objects of different labels: no byte of a relocated word, a plain part of a table that has words, a jump table or a static is in another label's object, nor in a pinned read-only table
-(two pinned tables may share bytes: the linker merges equal constants). Held `P02M` (`docs/ai/prover-fv/drafts/w1l-cuttables/held/src/ProverAsm/Held/P02OnMain.lean:564-580`):
+(two pinned tables may share bytes: the linker merges equal constants). Held `P02M`:
 
 - `ownPlaces`: the regions of the words (`proveImageAll`, `execOnly` and `targetImage` slots, `staticWords`), the plain parts of the tables that have words, `targetImage.parts`, `staticBytes`, the statics of `proveImageAll` and the jump tables, as `(label, offset, size)`.
 - `objsAt adr rs`: the regions with the number of the label and the start and end addresses, `none` if a label has no address.

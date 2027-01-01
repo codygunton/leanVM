@@ -7,9 +7,9 @@ import ProverX64V3Clmul.Mle.C1.Packed
 import ProverAsm.Heavy
 
 /-!
-# C1.02 (packed)'s fixed text against `c102_packed`
+# C1.02 (packed): the statement and the theorem that proves it
 
-`Deployment.C1.Target.C102Packed` is the fixed text of C1.02 (packed), under its file's imports and opens. It is
+`Deployment.C1.Target.C102Packed` is the statement of C1.02 (packed), written out. It is
 `Deployment.C1.C102Packed` by definition (`c102_packed_eq`), so `c102_packed` proves it.
 -/
 
@@ -36,10 +36,10 @@ def C102Packed [Host] : Prop :=
         ProverX64V3Clmul.Mle.EqEval.EAt s.data.dmem (O + BitVec.ofNat 64 (24 * i)) (old i + old i * rk)) st
 
 
-/-- The fixed text is the statement that `Deployment.C1.c102_packed` proves. -/
+/-- It is the statement that `Deployment.C1.c102_packed` proves. -/
 theorem c102_packed_eq [Host] : Deployment.C1.Target.C102Packed = Deployment.C1.C102Packed := rfl
 
-/-- **One turn of the four-lane loop**, in its fixed text. -/
+/-- **One turn of the four-lane loop** (C1.02, packed). -/
 theorem c102_packed [Host] : Deployment.C1.Target.C102Packed := Deployment.C1.c102_packed
 
 #guard_axioms c102_packed_eq

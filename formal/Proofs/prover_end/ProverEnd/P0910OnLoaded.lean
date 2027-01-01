@@ -5,10 +5,10 @@ import ProverEnd.BuildOnLoaded
 import ProverAsm.Heavy
 
 /-!
-# P.09 and P.10 in a process that loaded a checked file (form B)
+# P.09 and P.10 in a process that loaded a checked file
 
-`p09OnLoaded`, `p10OnLoaded`: `P09OnLoaded` and `P10OnLoaded` are the statement of `prove_build_on_loaded`. The premises left, the ends that
-the frozen texts have not and the three constants whose meaning changed are listed in `P0910OnLoadedStatement.lean`.
+`p09OnLoaded`, `p10OnLoaded`: `P09OnLoaded` and `P10OnLoaded` are the statement of `prove_build_on_loaded`. `P0910OnLoadedStatement.lean` lists
+the premises left and the ends beside the window and the packet.
 -/
 
 namespace ProverAsm.Wave0.Build
@@ -21,10 +21,10 @@ public section
 /-- `BuildOnLoaded`, by `prove_build_on_loaded_on`. -/
 theorem buildOnLoaded : BuildOnLoaded := fun hX hok hmask ↦ ProverEnd.prove_build_on_loaded_on hX hok hmask
 
-/-- **P.09, form B, in a process that loaded a checked file**: `P09OnLoaded`. -/
+/-- **P.09 in a process that loaded a checked file**: `P09OnLoaded`. -/
 theorem p09OnLoaded : P09OnLoaded := buildOnLoaded
 
-/-- **P.10, form B, in a process that loaded a checked file**: `P10OnLoaded`. -/
+/-- **P.10 in a process that loaded a checked file**: `P10OnLoaded`. -/
 theorem p10OnLoaded : P10OnLoaded := buildOnLoaded
 
 end

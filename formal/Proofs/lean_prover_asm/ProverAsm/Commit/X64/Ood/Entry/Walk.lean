@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Ood.Entry.Cut
 public import ProverAsm.Commit.X64.Ood.Sample
 public import Elf.X64.Sym.Cfg.Call2
+public import ProverAsm.Runtime.X64.Leg
 public meta import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -76,18 +77,18 @@ theorem start_cA (h8 : 8 ≤ (rspOf m).toNat) (hnw : NoWrap (rspOf m) 2888)
   · exact (hfix.regs .r13).symm
   · exact (hfix.regs .r14).symm
 
-/-- **From 3673 to `add_root`'s entry.** -/
-theorem call_at (hp : Placed code k) (h8 : 8 ≤ (rspOf m).toNat) (hnw : NoWrap (rspOf m) 2888)
+/-- **From 3673 to `add_root`'s entry, for any step relation `tr` of the walk.** -/
+theorem call_atW {tr : MachineState → (MachineState → Prop) → Prop} (hW : Walks tr code k [] [3677] cA) (h8 : 8 ≤ (rspOf m).toNat) (hnw : NoWrap (rspOf m) 2888)
     (hmap : Mapped m.dmem (Fragment.fragBase m) 2896) {R : MachineState → Prop}
     (cont : ∀ m2 : MachineData, rspOf m2 = Fragment.fragBase m → retOf m2 = Host.addrOf (k + 3677) →
       reg m2 .rdi = frameAt m 960 → reg m2 .rsi = frameAt m 2688 → reg m2 .rbp = reg m .rbp →
       reg m2 .r13 = reg m .r13 → reg m2 .r14 = reg m .r14 → m2.df = m.df → Kept m.dmem m2.dmem →
       SameOutside m.dmem m2.dmem (InRange (Fragment.fragBase m) 8) →
-      Eventually (step1 Host.exe) R
+      Eventually tr R
         ⟨m2, Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 3673)⟩ := by
+    Eventually tr R ⟨m, Host.addrOf (k + 3673)⟩ := by
   have hA := start_cA (k := k) h8 hnw hmap
-  refine At2.walk (cuts := [3677]) (jt := []) hp hA wA ⟨rfl, trivial⟩ ⟨fun s hs => ?_, trivial⟩
+  refine At2.walkW hW hA wA ⟨rfl, trivial⟩ ⟨fun s hs => ?_, trivial⟩
   have hm : Match (cA.envAt k (startG m) m) wA.S0 s.data := hs.1
   have hpc : s.pc = Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym := hs.2.2.1
   have hret : retOf s.data = Host.addrOf (k + 3677) := hs.2.2.2
@@ -112,6 +113,18 @@ theorem call_at (hp : Placed code k) (h8 : 8 ≤ (rspOf m).toNat) (hnw : NoWrap 
   simp only [Sym.eval] at this
   rw [hb0] at this
   exact this.trans (BitVec.add_zero _)
+
+/-- **From 3673 to `add_root`'s entry.** -/
+theorem call_at (hp : Placed code k) (h8 : 8 ≤ (rspOf m).toNat) (hnw : NoWrap (rspOf m) 2888)
+    (hmap : Mapped m.dmem (Fragment.fragBase m) 2896) {R : MachineState → Prop}
+    (cont : ∀ m2 : MachineData, rspOf m2 = Fragment.fragBase m → retOf m2 = Host.addrOf (k + 3677) →
+      reg m2 .rdi = frameAt m 960 → reg m2 .rsi = frameAt m 2688 → reg m2 .rbp = reg m .rbp →
+      reg m2 .r13 = reg m .r13 → reg m2 .r14 = reg m .r14 → m2.df = m.df → Kept m.dmem m2.dmem →
+      SameOutside m.dmem m2.dmem (InRange (Fragment.fragBase m) 8) →
+      Eventually (step1 Host.exe) R
+        ⟨m2, Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 3673)⟩ :=
+  call_atW (walks_exe hp) h8 hnw hmap cont
 
 end
 

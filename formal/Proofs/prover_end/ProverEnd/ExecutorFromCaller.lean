@@ -24,7 +24,7 @@ The places of the single functions are no premise: `ListPlaced` gives them, and 
 
 **Not said**: what `ExecutorAtProgram` does not say; that a warm run calls neither setup. `AllocAbort` speaks of addresses of labels: that no other stop entry has such an address is not proved and not a premise here.
 
-**A premise that the release build does not meet today.** `ListPlaced` is false for it: the theorems say nothing of it.
+**A premise that the release does not meet today.** `ListPlaced` is true of the linked test file of P.02 and false of the released library, which is another build (another allocator, compiler and link step). The theorems say nothing of the release.
 -/
 
 namespace ProverEnd
