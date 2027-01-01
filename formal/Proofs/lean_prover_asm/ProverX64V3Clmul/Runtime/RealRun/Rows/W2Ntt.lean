@@ -206,7 +206,7 @@ def transformEntry (e : String) (S : Nat := tfS) : List Premise :=
     .notChecked "Entry.sink" "free: c.j, c.J, c.H (the sink's job, its bytes and heap): SinkOff is InTaskOff, whose slot and inTask clauses speak of them",
     .notChecked "Entry.pre.pre.exists"
       "a contract over all states: the clause has SinkAdmissible, a contract on the sink's code with the free job c.j; its state clauses are the + line",
-    partsPremise "+ Entry.pre.pre.exists: the state clauses of TransformPre's ∃ ev tb (left out: SinkAdmissible, the sink's entry in its vtable slot, and the clauses on J and H)" e (fun h R s ↦ letI : Host := h; tfPreParts R s S)
+    Premise.onRecords <| partsPremise "+ Entry.pre.pre.exists: the state clauses of TransformPre's ∃ ev tb (left out: SinkAdmissible, the sink's entry in its vtable slot, and the clauses on J and H)" e (fun h R s ↦ letI : Host := h; tfPreParts R s S)
       s!"S = {S}; ev, tb: the table's buffers at rsi + 8 and rsi + 32" ]
 
 end

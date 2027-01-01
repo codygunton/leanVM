@@ -381,9 +381,10 @@ class current:
 def checked(folder, n, rows, only=None):
     with current(f'{folder}/{n}', n) as d: return lines(d, rows, only)
 
-def plan(names, info):
-    """The traces to check, each with its rows (`None`: all). Without names, a row with traces of its own is checked on these, and the others on the standard ones."""
-    if names: return [(n, None) for n in names]
+def plan(names, info, named):
+    """The traces to check, each with its rows (`None`: all). A row that is not named is not checked on a trace that it is not judged on. Without names, a row with traces of its own is checked on these, and the others on the standard ones."""
+    if names and named: return [(n, None) for n in names]
+    if names: return [(n, [r for r, x in info.items() if n in x['traces'] or not x['traces']]) for n in names]
     own = {r: x['traces'] for r, x in info.items() if x['traces']}; rest = [r for r in info if r not in own]
     return ([(n, rest if own else None) for n in STANDARD] if rest else []) + [(n, [r for r in own if n in own[r]]) for n in dict.fromkeys(n for ns in own.values() for n in ns)]
 
@@ -416,7 +417,7 @@ def origin():
 
 def check(names, rows, folder):
     t = now(); H_ = hashes(); commit, at = origin(); info = row_keys(rows); got = lambda n, only: absent(n, only, info) if only and n not in STANDARD and not os.path.exists(f'{folder}/{n}/record.json') else checked(folder, n, rows, only)
-    all_ = [l + [t, H_.get(l[0], ''), commit, at.get(l[0], '')] for n, only in plan(names, info) for l in got(n, only) if rows or not l[0].startswith('test:')]
+    all_ = [l + [t, H_.get(l[0], ''), commit, at.get(l[0], '')] for n, only in plan(names, info, bool(rows)) for l in got(n, only) if rows or not l[0].startswith('test:')]
     for l in all_: print('\t'.join(l[:6]))
     show = [l for l in all_ if not hidden(l[0])]; merge('results.tsv', show, 2)
     old = table('results.tsv'); keys = json.load(open(R + '/keys.json')) if os.path.exists(R + '/keys.json') else {}
