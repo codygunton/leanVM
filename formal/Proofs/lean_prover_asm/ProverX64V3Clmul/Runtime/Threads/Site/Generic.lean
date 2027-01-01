@@ -85,6 +85,11 @@ threads must not read these while thread `i` runs the claim (`Atomic`'s premise 
 def siteW (x : MachineData) (W : Claim → BitVec 64 → Prop) (S wk v w : Nat) (q : BitVec 64) : Prop :=
   W (clOf v w wk) q ∨ Own x S q
 
+/-- **What a claim reads**: `R`, the claim's bytes and the thread's own stack and frame. -/
+def siteRd (x : MachineData) (R : BitVec 64 → Prop) (W : Claim → BitVec 64 → Prop) (S wk v w : Nat)
+    (q : BitVec 64) : Prop :=
+  R q ∨ siteW x W S wk v w q
+
 /-- **What `drain` and its claims leave unchanged**: every byte but the job's (`J`), the thread's own stack and
 frame, and the counter. With `F := keepF`, `Quiet` says that thread `i`'s steps keep these bytes on its view and
 buffer no entry naming one: its first write of another byte is after `drain` returns. -/
@@ -244,7 +249,7 @@ theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T jo
     (g : Geo x) (hs : SiteLay x job J R cell S wk T F) {v w r : Nat} {st : MachineState}
     (hC : Calls k x job T v w r st) (hI : DrainWalk.Inv x job st.data.dmem) (hJ : SiteJ Inv J cell wk x S st.data.dmem) :
     Eventually (StepA lib Call Spawn tb (fun q ↦ F q ∨ ¬ siteW x W S wk v w q) (siteW x W S wk v w)
-      (relyC Call.mem x job J R W cell S wk v w))
+      (siteRd x R W S wk v w) (relyC Call.mem x job J R W cell S wk v w))
       (fun st' ↦ (Back x job st st' ∧ SiteJ Inv J cell wk x S st'.data.dmem) ∨ stop st') st := by
   obtain ⟨hco, hpre, hgs⟩ := claimPre g hs hC hI hJ
   have hrsp : rspOf st.data = frame x := hC.rsp
@@ -256,7 +261,8 @@ theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T jo
   have hWo : ∀ q, W (clOf v w wk) q ∨ scratchRet m S q → ¬ InRange (ctrAt x) 8 q := fun q hq hc ↦
     hq.elim (fun h ↦ (hs.ctr q hc).1 (hWJ q h)) fun h ↦ (hs.own q (own_ret hrsp h)).2.2.2.2 hc
   refine eventually_weaken _ _ _ _ ?post (Lift.eventually_rel
-    (fun _ _ h ↦ ⟨h.1, h.2.mono fun q hq ↦ hq.imp id (own_ret hrsp)⟩)
+    (fun _ _ h ↦ ⟨h.1, h.2.mono (fun q hq ↦ hq.imp id (own_ret hrsp))
+      fun q hq ↦ hq.imp id fun h ↦ h.imp id (own_ret hrsp)⟩)
     (eventually_runStepIn hC0 hA hlibM hlib hsp ?hAg ?hM ?hW ?hF hrun))
   case hM =>
     intro d₁ d₂ h q hq
@@ -310,7 +316,8 @@ theorem site_hyp (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T job 
     (ha : Apart (frame x) 88 (slotAt job) 8) (hsc : Apart (slotAt job) 8 (ctrAt x) 8)
     (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0) (hs : SiteLay x job J R cell S wk T F)
     (fFr : ∀ q, F q → ¬ InRange (frame x) 88 q) (fCtr : ∀ q, F q → ¬ InRange (ctrAt x) 8 q) :
-    Hyp lib Call Spawn tb F k x job T (relyR Call.mem x job J R cell S) (relyC Call.mem x job J R W cell S wk) (siteW x W S wk)
+    Hyp lib Call Spawn tb F k x job T (relyR Call.mem x job J R cell S) (relyC Call.mem x job J R W cell S wk)
+      (siteW x W S wk) (siteRd x R W S wk)
       (SiteJ Inv J cell wk x S) stop where
   hp := hp
   hlib := hlib
@@ -426,6 +433,37 @@ theorem site_drain_safe (sh : Shape T job Inv J R eff W)
     (hat : Lift.At (relyR Call.mem x job J R cell S) t ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
     SafeAt r i n (F := F) x (SiteJ Inv J cell wk x S) M :=
   drain_safe hsys hspL r i n
+    (site_hyp (tb := tb) sh hrun hC0 hA hlibM hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr)
+    hst hf htop hjob hdf htn hta hsl hJ hnM hkeep hkeepC hnr t ht htb hr hat
+
+/-- **`drain` at the site up to a moment, with what it writes and reads** (`drain_safe_rd`): as `site_drain_safe`,
+and thread `i`'s steps write only `WrAt` (with `siteW`) and read only `RdAt` (with `siteRd`: `R`, the claim's bytes,
+the thread's stack). -/
+theorem site_drain_rd (sh : Shape T job Inv J R eff W)
+    (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
+    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
+    (ha : Apart (frame x) 88 (slotAt job) 8) (hsc : Apart (slotAt job) 8 (ctrAt x) 8)
+    (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0) (hs : SiteLay x job J R cell S wk T F)
+    (fFr : ∀ q, F q → ¬ InRange (frame x) 88 q) (fCtr : ∀ q, F q → ¬ InRange (ctrAt x) 8 q)
+    (hst : ∀ s, stop s → AtStop s) (hf : Mapped x.dmem (frame x) 88) (htop : TopologyAt T x.dmem)
+    (hjob : JobAt (reg x .rdi) job x.dmem) (hdf : x.df = false)
+    (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
+    (hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry) (hJ : SiteJ Inv J cell wk x S x.dmem)
+    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+    (r : Run (arch lib Call Spawn)) (i n M : Nat) (hnM : n ≤ M)
+    (hkeep : Lift.KeepOn r i F (relyR Call.mem x job J R cell S) n n M)
+    (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
+      ¬ Lift.IS r i m → Lift.Quiet r i F n m → relyC Call.mem x job J R W cell S wk v w
+        ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
+    (hnr : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b →
+      Lift.NoReadOn r i F (siteW x W S wk v w) n (m₀ + 1) M)
+    (t : Thr MachineState) (ht : (r.s n).thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
+    (hat : Lift.At (relyR Call.mem x job J R cell S) t ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
+    SafeRd r i n (F := F) x job (SiteJ Inv J cell wk x S) (siteW x W S wk) (siteRd x R W S wk) M :=
+  drain_safe_rd hsys hspL r i n
     (site_hyp (tb := tb) sh hrun hC0 hA hlibM hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr)
     hst hf htop hjob hdf htn hta hsl hJ hnM hkeep hkeepC hnr t ht htb hr hat
 

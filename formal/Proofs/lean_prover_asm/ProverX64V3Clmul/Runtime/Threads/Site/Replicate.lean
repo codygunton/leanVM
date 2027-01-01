@@ -70,6 +70,7 @@ theorem repl_hyp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClos
     Hyp lib Call Spawn tb F k x (replJob env c) T (relyR Call.mem x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc))
       (relyC Call.mem x (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cell (replStack Smc) wk)
       (siteW x (regionsW (taskReg c) (ntask c)) (replStack Smc) wk)
+      (siteRd x (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc) wk)
       (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) stop :=
   site_hyp (repl_shape (repl_cell hs)) (repl_run hpr rt hbud env c B cell (repl_cell hs) stop) hC0 hA hlibM hsp hp
     hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr

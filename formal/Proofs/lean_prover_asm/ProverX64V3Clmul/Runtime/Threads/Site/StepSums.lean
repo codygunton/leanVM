@@ -76,7 +76,7 @@ theorem sums_hyp1 (hpc : NativeRustcX64.Placed ProverX64V3Clmul.KeccakGkr.OpenSt
     Hyp lib Call Spawn tb F k x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) T
       (relyR Call.mem x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (Bytes y) (RdG y) cell S)
       (relyC Call.mem x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (Bytes y) (RdG y) (regionsW y.reg y.tasks) cell S wk)
-      (siteW x (regionsW y.reg y.tasks) S wk)
+      (siteW x (regionsW y.reg y.tasks) S wk) (siteRd x (RdG y) (regionsW y.reg y.tasks) S wk)
       (SiteJ (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y) (Bytes y) cell wk x S) AtStop :=
   site_hyp (sums_shape y (sums_cell hs))
     (ProverX64V3Clmul.KeccakGkr.StepSums.claimRun1 hpc hFo rt hS y hK htr cell) hC0 hA hlibM hsp hp hlib g hT hT4
