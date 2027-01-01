@@ -530,6 +530,9 @@ blocks and `ok` (its contract does not say).
    `CutF`, `WAt` and `WPos.free`/`.load`/`.join`/`.into`/`.ret`. Carry them through `drain` with `wregs_drain` (the
    two words off `drain`'s footprint, which writes below `sp - 8`) and the paths not walked with `wregs_back`, and
    start them at `StartOff`. Then PoolJoins' `ParkAt` obligation at 69 is `parkAt_of` after `spin64`/`spin66`.
+   `ParkBack` then comes from PoolOff's `park_back_r13` (a-pooloff `2853b5671e`, not on main yet): from `ParkHyp`,
+   the thread at `n₀` running (from `WPos`) with its block `tb`, `ParkAt` there and `f.w64` its R13, `ParkBackAt` up
+   to every `m` with no stop on `[n₀, m]` and no way back on `(n₀, m]`.
 4. `OffBuf` and `hoff` from PoolOff's `off_foot` (not on main yet).
 5. The rest of the twelfth part's items 4 and 5 stand.
 
