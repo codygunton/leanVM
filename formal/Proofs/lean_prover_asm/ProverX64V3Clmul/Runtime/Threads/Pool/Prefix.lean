@@ -50,8 +50,10 @@ theorem prefix_step {s : MachineState} {mid : MachineState → Prop} (hs : StepA
       ((r.s (n + e)).thr i = some t ∧ At R t ((r.s (n + e)).view (arch lib Call Spawn) i) s ∧
           Quiet r i F n₀ (n + e)) ∨
         ∃ m, n ≤ m ∧ m < n + e ∧ Quiet r i F n₀ (m + 1) ∧ ∃ l m₁, (r.s (m + 1)).thr i = some { t with st := l } ∧
-          (r.s (m + 1)).view (arch lib Call Spawn) i = l.data.dmem ∧ mid ⟨m₁, l.pc⟩ ∧ R m₁.dmem l.data.dmem ∧
-          l.data = { m₁ with dmem := l.data.dmem } := by
+          (¬ lib s.pc → (r.s (m + 1)).view (arch lib Call Spawn) i = l.data.dmem) ∧ mid ⟨m₁, l.pc⟩ ∧
+          R m₁.dmem ((r.s (m + 1)).view (arch lib Call Spawn) i) ∧
+          { l.data with dmem := (r.s (m + 1)).view (arch lib Call Spawn) i } =
+            { m₁ with dmem := (r.s (m + 1)).view (arch lib Call Spawn) i } := by
   intro e
   induction e with
   | zero => exact fun n t _ hq ht _ _ hat _ ↦ .inl ⟨ht, hat, hq⟩
@@ -60,8 +62,8 @@ theorem prefix_step {s : MachineState} {mid : MachineState → Prop} (hs : StepA
     rcases ih n t hn hq ht htb hr hat (hk.mono (Nat.le_refl _) (by omega)) with ⟨hte, hate, hqe⟩ | ⟨m, h1, h2, rest⟩
     · by_cases hIS : IS r i (n + e)
       · obtain ⟨l, hl, hview, ⟨m₁, hm₁, hag₁, heq₁⟩, hkp, hbuf⟩ :=
-          (can_step_buf hsys hsp hte htb hr hate (hg _ (by omega)) hs).2 _ hIS.2
-        exact .inr ⟨n + e, by omega, by omega, hqe.next fun _ ↦ ⟨hview ▸ hkp, hbuf⟩, l, m₁, hl, hview, hm₁, hag₁, heq₁⟩
+          (can_step_buf hsys hsp hte htb hr hate (hg _ (by omega)) hs).2 _ hIS.2 (hg _ (by omega))
+        exact .inr ⟨n + e, by omega, by omega, hqe.next fun _ ↦ ⟨hkp, hbuf⟩, l, m₁, hl, hview, hm₁, hag₁, heq₁⟩
       · refine .inl ⟨(not_step_keeps r hIS).2 t hte hr, hate.move htr (hk _ (by omega) (by omega) hIS hqe), ?_⟩
         exact hqe.next fun h ↦ absurd h hIS
     · exact .inr ⟨m, h1, by omega, rest⟩
@@ -83,15 +85,10 @@ theorem prefix_run {Q : MachineState → Prop} {s : MachineState} (h : Eventuall
     intro M n t hn hnM hq ht htb hr hat hk
     have hk' : KeepOn r i F R n₀ n (n + (M - n)) := by rw [show n + (M - n) = M by omega]; exact hk
     rcases prefix_step hsys hsp r i htr n₀ hg hs (M - n) n t hn hq ht htb hr hat hk' with ⟨hte, hate, hqe⟩ |
-      ⟨m, h1, h2, hqm, l, m₁, hl, hview, hm₁, hag₁, heq₁⟩
+      ⟨m, h1, h2, hqm, l, m₁, hl, -, hm₁, hag₁, heq₁⟩
     · rw [show n + (M - n) = M by omega] at hte hate hqe
       exact ⟨M, hnM, Nat.le_refl _, hqe, t, s, hte, htb, hr, hate, .inr ⟨rfl, .step s mid hs hrest⟩⟩
-    · have hat' : At R { t with st := l } ((r.s (m + 1)).view (arch lib Call Spawn) i) ⟨m₁, l.pc⟩ := by
-        rw [hview]
-        refine ⟨?_, hag₁⟩
-        show (⟨{ l.data with dmem := l.data.dmem }, l.pc⟩ : MachineState) = ⟨{ m₁ with dmem := l.data.dmem }, l.pc⟩
-        rw [← heq₁]
-      obtain ⟨k, hk1, hk2, rest⟩ := ih _ hm₁ M (m + 1) _ (by omega) (by omega) hqm hl htb hr hat'
+    · obtain ⟨k, hk1, hk2, rest⟩ := ih _ hm₁ M (m + 1) _ (by omega) (by omega) hqm hl htb hr (at_end hag₁ heq₁)
         (hk.mono (by omega) (Nat.le_refl _))
       exact ⟨k, by omega, hk2, rest⟩
 

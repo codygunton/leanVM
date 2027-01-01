@@ -15,7 +15,7 @@ footprints only before `m`.
 - `noRead_feet`: `Atomic`'s premise `NoReadOn` from the others' read sets;
 - `foot_in_drain`: a thread in `drain` (`drain_safe_rd`'s `FootOn` and `RdOn`) is within `WrAt` and `RdAt`, its
   buffer holding what it held at the entry or what it wrote since;
-- `joint`: the induction over time. Threads `In` a phase whose footprint follows from their rely up to the move
+- `feet_upto`: the induction over time. Threads `In` a phase whose footprint follows from their rely up to the move
   (`hA`, `drain`), the others within their footprints at every move (`hC`), and each thread's rely kept by a move
   of another within its footprint (`hB`): then every rely holds at every move.
 -/
@@ -60,67 +60,69 @@ theorem noRead_feet {i : Nat} {F W : BitVec 64 → Prop} {n₀ a b : Nat}
   exact hd q hW (hf.rd ⟨rfl, hst⟩ t' ht' q hR)
 
 /-- **A thread in `drain` is within its footprint**: from `drain_safe_rd`'s `FootOn` and `RdOn` up to `M`, at each
-move `m` in `[n, M)` thread `j` writes only what its buffer held at the entry (`B`) or what `drain` may write at a
-step of it since (`WrAt`), and reads only `RdAt`. -/
+move `m` in `[n, M)` thread `j` writes only what its buffer held at the entry (`B`), what `drain` may write at its
+step at `m` (`WrAt`), or what it may have written at a step of it since, apart from the counter (`bufIn_foot`: the
+counter only by its `lock xadd`s, `hc`, which drain the buffer); and reads only `RdAt`. -/
 theorem foot_in_drain {j n M : Nat} {x : MachineData} {job : Job} {Wc Rdc : Nat → Nat → BitVec 64 → Prop}
-    {B : BitVec 64 → Prop} (h0 : BufIn r j n B) (hf : DrainWalk.FootOn r j n x Wc n M)
+    {B : BitVec 64 → Prop}
+    (hc : ∀ m' q, DrainWalk.WrAt r j n x Wc m' q → InRange (DrainWalk.ctrAt x) 8 q →
+      ∃ v b, DrainWalk.XaddAt r j m' (DrainWalk.ctrAt x) v b)
+    (h0 : BufIn r j n B) (hf : DrainWalk.FootOn r j n x Wc n M)
     (hrd : DrainWalk.RdOn r j n x job Rdc n M) {m : Nat} (h1 : n ≤ m) (h2 : m < M) :
-    FootAt r j m (fun q ↦ B q ∨ ∃ m', n ≤ m' ∧ m' ≤ m ∧ DrainWalk.WrAt r j n x Wc m' q)
+    FootAt r j m (fun q ↦ B q ∨ DrainWalk.WrAt r j n x Wc m q ∨
+        ∃ m', n ≤ m' ∧ m' < m ∧ DrainWalk.WrAt r j n x Wc m' q ∧ ¬ InRange (DrainWalk.ctrAt x) 8 q)
       (DrainWalk.RdAt r j n x job Rdc m) where
-  wr hIS := DrainWalk.quietAt_anti r j (fun q hq hw ↦ hq (.inr ⟨m, h1, Nat.le_refl _, hw⟩)) (hf m h1 h2 hIS)
+  wr hIS := DrainWalk.quietAt_anti r j (fun q hq hw ↦ hq (.inr (.inl hw))) (hf m h1 h2 hIS)
   rd hIS t ht q hq := hrd m h1 h2 hIS t ht q hq
   buf := by
-    have hb := bufIn_foot h0 (m - n) fun k k1 k2 hk ↦ hf k k1 (by omega) hk
+    have hb := bufIn_foot hc h0 (m - n) fun k k1 k2 hk ↦ hf k k1 (by omega) hk
     rw [show n + (m - n) = m by omega] at hb
-    exact hb.mono fun q h ↦ h.imp id fun ⟨m', h1', h2', h3⟩ ↦ ⟨m', h1', by omega, h3⟩
+    exact hb.mono fun q h ↦ h.imp id .inr
 
-/-- **The joint induction over time.** `In j m`: thread `j` is, at the move `m`, in a phase (`drain`) whose footprint
-`Wr j m`, `Rd j m` holds at every move before `M` of the phase given its rely `Rl j m` on the moves before `M` that
-are not its steps (`hA`); out of such phases a thread is within its footprint (`hC`); and a thread's rely at a move
-not its step holds when the mover, if another thread, is within its footprint (`hB`, which covers a flush of its
-own). Then every thread's rely holds at every move of its phase. -/
-theorem joint {In : Nat → Nat → Prop} {Wr Rd : Nat → Nat → BitVec 64 → Prop}
-    {Rl : Nat → Nat → DataMem → DataMem → Prop}
+/-- **The joint induction over time.** `Ft j m`: thread `j` is within its footprint at the move `m`. A fact `Gm M` of
+the moves before `M` (the counter not falling up to `M`) follows from every thread's footprint at every move before
+`M` (`hG`). `In j m`: thread `j` is, at `m`, in a phase (`drain`) whose footprint holds at every move before `M` of
+the phase given its rely `Rl j m` on the moves before `M` that are not its steps (`hA`); out of such phases a thread
+is within its footprint (`hC`); and a thread's rely at a move not its step holds when `G` holds there and the mover,
+if another thread, is within its footprint (`hB`, which covers a flush of its own). Then every thread is within its
+footprint at every move. -/
+theorem feet_upto {In Ft : Nat → Nat → Prop} {Rl : Nat → Nat → DataMem → DataMem → Prop} {Gm : Nat → Prop}
+    (hG : ∀ M, (∀ j m, m < M → Ft j m) → Gm M)
     (hA : ∀ j M, (∀ m, m < M → In j m → ¬ IS r j m →
         Rl j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
-      ∀ m, m < M → In j m → FootAt r j m (Wr j m) (Rd j m))
-    (hC : ∀ j m, ¬ In j m → FootAt r j m (Wr j m) (Rd j m))
-    (hB : ∀ i m, In i m → ¬ IS r i m →
-      (r.who m ≠ i → FootAt r (r.who m) m (Wr (r.who m) m) (Rd (r.who m) m)) →
+      ∀ m, m < M → In j m → Ft j m)
+    (hC : ∀ j m, ¬ In j m → Ft j m)
+    (hB : ∀ i m, Gm m → In i m → ¬ IS r i m → (r.who m ≠ i → Ft (r.who m) m) →
       Rl i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) :
-    ∀ M i m, m < M → In i m → ¬ IS r i m →
-      Rl i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) := by
+    ∀ M j m, m < M → Ft j m := by
   intro M
   induction M with
   | zero => intro _ _ h; omega
   | succ M ih =>
-    intro i m hm hin hn
+    have hGm : ∀ m, m ≤ M → Gm m := fun m hm ↦ hG m fun j m' h ↦ ih j m' (by omega)
+    -- a rely at a move up to `M` needs only the footprints before `M` and the mover's at `M`
+    have hR : ∀ i m, m ≤ M → In i m → ¬ IS r i m →
+        Rl i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) := by
+      intro i m hm hin hn
+      refine hB i m (hGm m hm) hin hn fun _ ↦ ?_
+      rcases Nat.lt_or_ge m M with h | h
+      · exact ih _ m h
+      obtain rfl : m = M := by omega
+      by_cases hj : In (r.who m) m
+      · refine hA (r.who m) (m + 1) (fun m' hm' hin' hn' ↦ ?_) m (Nat.lt_succ_self _) hj
+        refine hB _ m' (hGm m' (by omega)) hin' hn' fun hw ↦ ?_
+        rcases Nat.lt_or_ge m' m with h' | h'
+        · exact ih _ m' h'
+        · obtain rfl : m' = m := by omega
+          exact absurd rfl hw
+      · exact hC _ _ hj
+    intro j m hm
     rcases Nat.lt_or_ge m M with h | h
-    · exact ih i m h hin hn
+    · exact ih j m h
     obtain rfl : m = M := by omega
-    refine hB i m hin hn fun _ ↦ ?_
-    by_cases hj : In (r.who m) m
-    · refine hA (r.who m) (m + 1) (fun m' hm' hin' hn' ↦ ?_) m (Nat.lt_succ_self _) hj
-      rcases Nat.lt_or_ge m' m with h' | h'
-      · exact ih _ m' h' hin' hn'
-      · obtain rfl : m' = m := by omega
-        exact hB _ m' hin' hn' fun h ↦ absurd rfl h
-    · exact hC _ _ hj
-
-/-- **Every thread is within its footprint at every move**, under `joint`'s premises. -/
-theorem feet_all {In : Nat → Nat → Prop} {Wr Rd : Nat → Nat → BitVec 64 → Prop}
-    {Rl : Nat → Nat → DataMem → DataMem → Prop}
-    (hA : ∀ j M, (∀ m, m < M → In j m → ¬ IS r j m →
-        Rl j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
-      ∀ m, m < M → In j m → FootAt r j m (Wr j m) (Rd j m))
-    (hC : ∀ j m, ¬ In j m → FootAt r j m (Wr j m) (Rd j m))
-    (hB : ∀ i m, In i m → ¬ IS r i m →
-      (r.who m ≠ i → FootAt r (r.who m) m (Wr (r.who m) m) (Rd (r.who m) m)) →
-      Rl i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
-    (j m : Nat) : FootAt r j m (Wr j m) (Rd j m) := by
-  by_cases hj : In j m
-  · exact hA j (m + 1) (fun m' hm' hin hn ↦ joint hA hC hB (m + 1) j m' hm' hin hn) m (Nat.lt_succ_self _) hj
-  · exact hC j m hj
+    by_cases hj : In j m
+    · exact hA j (m + 1) (fun m' hm' hin hn ↦ hR j m' (by omega) hin hn) m (Nat.lt_succ_self _) hj
+    · exact hC j m hj
 
 end
 
