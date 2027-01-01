@@ -192,7 +192,7 @@ theorem foldWindowSpec {rt : Runtime} (hp : Placed code k) (hcpy : MemcpySpec rt
   rw [hl, Nat.add_zero]
   refine Eventually.bind (entry_step hp hI hS) fun st ⟨g, hA⟩ => ?_
   refine (Cfg.spec2 node (fun _ => NoH) (fact S n identity values r base m0) μ
-    (fun j g st hA => cut_step hp hI hcpy hdr hSm j g st hA) (j := 0) hA).mono fun _ h => .inl h
+    (fun j g st hA => cut_step hp hI hcpy hdr hSm j g st hA) (j := 0) hA)
 
 end
 

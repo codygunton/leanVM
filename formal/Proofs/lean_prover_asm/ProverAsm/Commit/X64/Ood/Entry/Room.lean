@@ -66,7 +66,7 @@ variable {R : Nat → Runtime} {Full : Prop} {S : Nat} {σ0 : RtState} {T : Nat}
   {m0 m1 : MachineData} {k : Nat}
 
 theorem grow_full {N : Nat} (hN : N < 2 ^ 63) {s : MachineState}
-    (hs : ProverAsm.Runtime.X64.ReserveFs.GrowStop Full N s) : Full ∧ AllocStop s := hs.2.resolve_right (by omega)
+    (hs : ProverAsm.Runtime.X64.ReserveFs.GrowStop Full N s) : Full ∧ AllocStop s := (hs.2.resolve_right (by omega)).imp_right .inr
 
 /-- `mle_eval_par` with room for its four blocks. -/
 theorem mle_room {km kt kr kp kf kd : Nat}

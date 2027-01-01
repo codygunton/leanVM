@@ -15,7 +15,7 @@ public import ProverAsm.Runtime.X64.CallRule
 - The frame from `fb m`: in the claim's stack (`fr_scratch`), apart from the job's bytes
   (`fr_apart`); an environment of the frame and read-only regions is well formed (`frame_wf`).
 - `prologue` (`wE`) to the task loop's head at the claim's start (`LoopAt`); `epilogue` (`wR`)
-  from `L20` (`EpiAt`); `to_stop`: a panic's block reaches its stop entry.
+  from `L20` (`EpiAt`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.NextLevelTramp
@@ -368,26 +368,6 @@ theorem epilogue (hp : Placed code k)
     refine (hm1.regs _ _ (Lsv j hj)).trans ?_
     exact load_ptr (by rw [tenv_base0]) (he.sv j hj)
   · rw [hd]; exact he.done.2 q hq
-
-/-- **A panic's block**: from it, RSP at the frame's `8`, the machine reaches its stop entry. -/
-theorem to_stop (hp : Placed code k) {j i : Nat} {l : Label} {S' : SState}
-    (hw : run code (jumpTable code) [] j nT.S = some [⟨[], S', .call l i⟩]) (hl : l ∈ stopEntries)
-    {fbv : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + j))
-    (hsp : rspOf st.data = fbv + BitVec.ofNat 64 8) (hmap : Mapped st.data.dmem fbv 12376)
-    (hnw : NoWrap fbv 12376) : Eventually (step1 Host.exe) AtStop st := by
-  let env := nT.env st.data [(fbv, 12376)] (fun _ ↦ 0) (Host.addrOf (k + i)).toBitVec
-  have hwf : env.WFRo := frame_wf (by intro r h0 hr; simp at hr; omega) hmap hnw (by simp)
-  have hm : Match env nT.S st.data := by
-    refine Tpl.match_of ⟨rfl, trivial⟩ (fun p hp ↦ ?_) (fun p hp ↦ by simp [nT] at hp)
-      (fun p hp ↦ by simp [nT] at hp) (fun p hp ↦ by simp [nT] at hp) (fun w hw ↦ by simp [nT] at hw)
-      (fun p hp ↦ by simp [nT] at hp)
-    simp only [nT, List.mem_singleton] at hp
-    subst hp
-    show rspOf st.data = fbv + BitVec.ofInt 64 ((8 : Nat) : Int)
-    rw [ofInt_lit _]
-    exact hsp
-  exact walk_then hp hw hwf ⟨rfl, trivial⟩ hpc hm
-    ⟨fun st' ⟨_, _, hpc'⟩ ↦ .done _ ⟨l, hl, hpc'.1⟩, trivial⟩
 
 end
 
