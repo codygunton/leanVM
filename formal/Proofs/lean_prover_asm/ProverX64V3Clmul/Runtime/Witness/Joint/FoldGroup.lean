@@ -137,17 +137,36 @@ theorem fold32_pre {ws : List E} {cs : List K} (hw : ws.length = 256) (hc : cs.l
     have h2 := hs.inside (q := p) (by unfold scratch at h; unfold scratchRet; exact Nat.lt_of_lt_of_le h (by omega))
     omega
 
+/-- The C library's fixed bytes are in place there, and off what the call writes. -/
+theorem fold32_data {ws : List E} {cs : List K} (hc : cs.length = 256) {S : Nat} (hS : S ≤ 65536) : (wrt 64).DataOk (FoldWr S 0x20030000#64 (mFold ws cs)) (mFold ws cs).dmem := by
+  have hs := mFold_stack ws cs hS
+  have hr := hs.rtPre (B := 64) factsS (data_fold ws hc) rfl
+  refine (DataRule.of_rt ⟨by rw [show rspOf (mFold ws cs) = 0x20100008#64 from rfl]; decide, rfl⟩ hr fun q hq ↦ ?_).2
+  rcases hq with ⟨h1, h2⟩ | h
+  · rw [show rspOf (mFold ws cs) = 0x20100008#64 from rfl, show (0x20100008#64).toNat = 0x20100008 from rfl] at h1 h2
+    by_cases h3 : q.toNat < 0x20100010
+    · refine hr.2.2.2.1 q ?_
+      unfold scratchRet InRange
+      rw [show rspOf (mFold ws cs) = 0x20100008#64 from rfl]
+      have e : (0x20100008#64 - BitVec.ofNat 64 S).toNat = 0x20100008 - S := by
+        rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat]; show S % 2 ^ 64 ≤ 0x20100008; omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; rfl
+      rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, e]; exact h1), e]
+      omega
+    · exact (area_off hs (A := 0x20100010) (n := 16) (by decide) (by decide) (by
+        unfold InRange; rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; show 0x20100010 ≤ q.toNat; omega)]; show q.toNat - 0x20100010 < 16; omega)).2
+  · exact (area_off hs (A := 0x20030000) (n := 1536) (by decide) (by decide) h).2
+
 end
 
-/-- **C9.10, the instance `32`, on the joint host**: its code is placed, `memset` meets its contract, the stacks fit, and a state with any weights and any committed words meets `FoldGroupPre`, with RSP 8 modulo 16 as at each
-entry; so the call returns with the fold or stops. -/
+/-- **C9.10, the instance `32`, on the joint host**: its code is placed, `memset` meets its contract, the stacks fit, and a state with any weights and any committed words meets `FoldGroupPre`, with the
+C library's fixed bytes in place; so the call returns with the fold or stops. -/
 theorem fold32_joint (ws : List E) (cs : List K) (hw : ws.length = 256) (hc : cs.length = 256) : ∃ (k : Nat) (m : MachineData),
     32 ∈ chunkCounts ∧ PlacedN 32 k ∧ frame 32 + 64 ≤ frame 64 + 64 ∧ MemsetSpec (wrt 64) 64 ∧
-    FoldGroupPre 32 (frame 64 + 64) ws cs 64 [0, 1, 2, 3] 0 0x20030000#64 m ∧ (rspOf m).toNat % 16 = 8 ∧
-    FoldGroupSpec 32 (frame 64 + 64) := by
+    FoldGroupPre 32 (frame 64 + 64) ws cs 64 [0, 1, 2, 3] 0 0x20030000#64 m ∧
+    (wrt 64).DataOk (FoldWr (frame 64 + 64) 0x20030000#64 m) m.dmem ∧ FoldGroupSpec (wrt 64) 32 (frame 64 + 64) := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨k, hk⟩ := placedS (f := Place.KeccakGkr1.fFoldGroup32) (Place.Lists.in_KeccakGkr1 (List.mem_of_getElem? (show Place.KeccakGkr1.fns[5]? = some Place.KeccakGkr1.fFoldGroup32 from rfl))) (by decide +kernel)
-  exact ⟨k, mFold ws cs, by decide, hk, by decide, cj.memset, fold32_pre hw hc (by decide), by rw [show rspOf (mFold ws cs) = 0x20100008#64 from rfl]; decide, foldGroupStatement32 k _ 64 (by decide) hk (by decide) cj.memset⟩
+  exact ⟨k, mFold ws cs, by decide, hk, by decide, cj.memset, fold32_pre hw hc (by decide), fold32_data hc (by decide), foldGroupStatement32 k _ 64 (by decide) hk (by decide) cj.memset⟩
 
 #guard_axioms fold32_joint
 

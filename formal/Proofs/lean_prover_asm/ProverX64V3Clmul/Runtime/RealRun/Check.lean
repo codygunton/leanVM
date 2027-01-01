@@ -207,7 +207,7 @@ public section
 theorem df_of {s : Stop} (h : dfB s = true) : s.data.df = false := by simpa [dfB, Stop.df_data] using h
 
 /-- `callRuleB` is the calling rule. -/
-theorem callRule_of {s : Stop} (h : callRuleB s = true) : CallRule s.data := by
+theorem callRule_of {s : Stop} (h : callRuleB s = true) : ProverAsm.Runtime.CallRule s.data := by
   rw [callRuleB, Bool.and_eq_true, decide_eq_true_eq] at h
   exact ⟨by rw [Stop.rsp_data]; exact h.1, df_of h.2⟩
 
