@@ -35,7 +35,8 @@ public section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
-/-- **`prove_any_call`, where the system may refuse random bytes to `start`**: or the request that failed, its return and the stop are on the list (`StartRefusedOn`). No premise is a contract of `start` or of the random keys. -/
+/-- **`prove_any_call`, where the system may refuse random bytes to `start`**: or the request that failed, its return and the stop are on the list (`StartRefusedOn`). No premise is a contract of `start` or of the random keys.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_any_call_refused {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno : BitVec 64}
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -50,6 +51,7 @@ theorem prove_any_call_refused {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno : BitV
     -- The 16 bytes of the constant `.LCPI1124_0` at the entry. A checked and loaded file has them (`pathMask_of_loaded`, `pathMask_of_check`). `hT0`: `TABLES` is not at address 0.
     (hmask : PathMaskAt b.m0.dmem)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
+    (_hrule : CallRule b.m0)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hrate : x.rho < 2 ^ 32) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, ProverX64V3Clmul.DispKit.Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
@@ -57,7 +59,8 @@ theorem prove_any_call_refused {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno : BitV
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
   exact prove_call_refused hl hm hp hcd hpl hks hke L E hlk hxo B.toDf hge h1 h2 h3 I hMx hv hrate hL hmask hT0 fun _ hx ↦ ⟨replayFactsOf hx, replayParts_of_execute hx _⟩
 
-/-- **`prove_any_call_closed`, where the system may refuse random bytes to `start`**: or the request that failed, its return and the stop are on the list (`StartRefusedOn`). No premise is a contract of `start` or of the random keys. -/
+/-- **`prove_any_call_closed`, where the system may refuse random bytes to `start`**: or the request that failed, its return and the stop are on the list (`StartRefusedOn`). No premise is a contract of `start` or of the random keys.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_any_call_closed_refused {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno : BitVec 64}
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -72,6 +75,7 @@ theorem prove_any_call_closed_refused {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno
     -- The 16 bytes of the constant `.LCPI1124_0` at the entry. A checked and loaded file has them (`pathMask_of_loaded`, `pathMask_of_check`). `hT0`: `TABLES` is not at address 0.
     (hmask : PathMaskAt b.m0.dmem)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
+    (_hrule : CallRule b.m0)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hrate : x.rho < 2 ^ 32) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, ProverX64V3Clmul.DispKit.Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧

@@ -47,7 +47,8 @@ public section
 variable [Host] {rt : Runtime} {T k : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {tb : BitVec 64} {off Sw cd : Nat}
   {H : BitVec 64 → Prop} {m : MachineData} {Block : Type} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {e : Nat → MachineState} {ex : Execution x.prog}
 
-/-- **Where each execution of a call of `cpu::prove` with the pool set up comes to**, for a caller that has the program in memory with the layout `shape`. `T`: the stack below the call. -/
+/-- **Where each execution of a call of `cpu::prove` with the pool set up comes to**, for a caller that has the program in memory with the layout `shape`. `T`: the stack below the call.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem warm_execution_from_program_on (shape : CallShape)
     -- The pool was set up before this call.
     (hpool : ¬ PoolUninit m.dmem)
@@ -60,6 +61,7 @@ theorem warm_execution_from_program_on (shape : CallShape)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (_hrule : CallRule m)
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall shape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `e` is one execution from `cpu::prove`'s entry.
@@ -71,7 +73,8 @@ theorem warm_execution_from_program_on (shape : CallShape)
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC (.of_contracts hdk hRC) hT hSw
   exact program_warm_trace hpool hfit hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv hρ ht h0 hex (replayFactsOf hex) (replayParts_of_execute hex _)
 
-/-- **The same for a program with function ranges and source lines.** -/
+/-- **The same for a program with function ranges and source lines.**
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem warm_execution_from_caller
     -- The pool was set up before this call.
     (hpool : ¬ PoolUninit m.dmem)
@@ -84,6 +87,7 @@ theorem warm_execution_from_caller
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (hrule : CallRule m)
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `e` is one execution from `cpu::prove`'s entry.
@@ -91,9 +95,10 @@ theorem warm_execution_from_caller
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     ∃ n, Met e (@ProgramWarmEnd callerShape _ Block (progCtx k rt T σ m) tb off cd H x program bl) n :=
-  warm_execution_from_program_on callerShape hpool hfit hl hm hk hcd L E hRC hdk hge hT hSw I hP hsp hv hρ ht h0 hex
+  warm_execution_from_program_on callerShape hpool hfit hl hm hk hcd L E hRC hdk hge hT hSw hrule I hP hsp hv hρ ht h0 hex
 
-/-- **Where each execution of a call of `cpu::prove` with `TOPOLOGY` set comes to**, for a caller that has the program in memory with the layout `shape`. `T`: the stack below the call. -/
+/-- **Where each execution of a call of `cpu::prove` with `TOPOLOGY` set comes to**, for a caller that has the program in memory with the layout `shape`. `T`: the stack below the call.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem set_execution_from_program_on (shape : CallShape)
     -- `TOPOLOGY` is set at the entry. Nothing is asked of `POOL`.
     (htopo : TopologySet m.dmem)
@@ -104,6 +109,7 @@ theorem set_execution_from_program_on (shape : CallShape)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (_hrule : CallRule m)
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall shape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `e` is one execution from `cpu::prove`'s entry.
@@ -115,7 +121,8 @@ theorem set_execution_from_program_on (shape : CallShape)
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC (.of_contracts hdk hRC) hT hSw
   exact program_run_set_trace htopo hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv hρ ht h0 hex (replayFactsOf hex) (replayParts_of_execute hex _)
 
-/-- **The same for a program with function ranges and source lines.** -/
+/-- **The same for a program with function ranges and source lines.**
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem set_execution_from_caller
     -- `TOPOLOGY` is set at the entry. Nothing is asked of `POOL`.
     (htopo : TopologySet m.dmem)
@@ -126,6 +133,7 @@ theorem set_execution_from_caller
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
+    (hrule : CallRule m)
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `e` is one execution from `cpu::prove`'s entry.
@@ -133,7 +141,7 @@ theorem set_execution_from_caller
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     ∃ n, Met e (@ProgramRunEnd callerShape _ true (fun _ ↦ False) (ProverX64V3Clmul.Execute.ExecOnce.PoolStops (progCtx k rt T σ m) tb off) Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n :=
-  set_execution_from_program_on callerShape htopo hl hm hk hcd L E hRC hdk hge hT hSw I hP hsp hv hρ ht h0 hex
+  set_execution_from_program_on callerShape htopo hl hm hk hcd L E hRC hdk hge hT hSw hrule I hP hsp hv hρ ht h0 hex
 
 end
 

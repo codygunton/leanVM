@@ -16,16 +16,19 @@ open ProverX64V3Clmul.Execute.ExecOnce (prove_build_on)
 
 public section
 
-/-- `BuildEach`, by `prove_build_on`. -/
+/-- `BuildEach`, by `prove_build_on`.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem buildEach [Host] : BuildEach :=
-  fun {_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _} hmd hl hm hp hcd hpl hks hke L E hlk hxo hT0 B hge h1 h2 h3 I hMx hv hρ hex Rp hparts
+  fun {_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _} hmd hl hm hp hcd hpl hks hke L E hlk hxo hT0 B hge h1 h2 h3 _ I hMx hv hρ hex Rp hparts
       {_} hr h0 {_ _} hL hmask ↦
     prove_build_on hmd hl hm hp hcd hpl hks hke L E hlk hxo hT0 B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hr h0 hL hmask
 
-/-- **P.09, form B**: `P09`. -/
+/-- **P.09, form B**: `P09`.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem p09 [Host] : P09 := buildEach
 
-/-- **P.10, form B**: `P10`. -/
+/-- **P.10, form B**: `P10`.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem p10 [Host] : P10 := buildEach
 
 end
