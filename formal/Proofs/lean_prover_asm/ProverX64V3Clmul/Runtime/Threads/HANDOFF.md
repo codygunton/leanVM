@@ -355,8 +355,19 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   threads' code reads, carried by `StartReady` and `WorkerImage`). That R12 is `startVtableLabel` is the box's
   (the start's premise, given at the spawn).
 
+- **The statement** (`Start/Statement.lean`, worker `ThreadStart5`, a definition; its proof open): `StartSafe rt L S0
+  Lg R F`, premises as `DrainEnds` (`ThreadsAt`, `ErrnoCalls`, `OwnApart (ThreadsOwn L)`); a thread at
+  `thread_start`'s entry at `n` with `StartBox` (handle, closure data with the empty hooks vector, vtable
+  `startVtableLabel`, pool, number), `FreshTls`, `ThreadImage` and the count `x0` on its view, the others keeping `R`
+  (`KeepOn`) is at `StartSafeAt` at `M`: `RunsAt`, or an end of `StartEnd` (`refused`, `alloc`, `ready` at directive
+  51 with RSP `sp - 376`, R14 `p`, R13 `0`, `WORKER_ID`, `IN_TASK`, `CURRENT`, the entry's handle and `Once` word, the
+  count `c + 2`, `c ≤ x0`, `DTORS ≠ 0`). TLS through `blockOf tb o` only.
+
 **Next:**
-- The calls at the cuts, by `TlsCalls`, `StartCalls`, `MemCalls` and `AllocCalls glibcAlloc`.
+- The calls at the cuts, by `TlsCalls`, `StartCalls`, `MemCalls` and `AllocCalls glibcAlloc`: `StepAt`'s library
+  clause drops its `own`-iff first (approved by Main; ThreadPool8 on a-threads3). `TlsCalls` now names its reads and
+  writes (3a28ab25ec, held trusted, lands after a-threads2). `drop_glue<[Box<dyn FnOnce()+Send>]>` (hooks 72) is to
+  be ingested by lane B.
 - `start_safe`: a `StepAt` variant whose library steps depend on `g` (keys live, through `Lg`). It fixes its own
   bytes as `DrainEnds` does (`ThreadsAt`, `ErrnoCalls`, `OwnApart`).
 - The real-run check (recursion: 8 threads).
