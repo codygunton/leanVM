@@ -1,4 +1,6 @@
 import ProverX64V3Clmul.Runtime.Threads.Start.Hyps
+import ProverX64V3Clmul.Runtime.Threads.Start.WalkPc
+import ProverX64V3Clmul.Runtime.Threads.Start.Count
 
 /-!
 # The start's run, piece by piece (threads, a thread's start)
@@ -65,6 +67,35 @@ theorem place_head {k j : Nat} (hp : Placed ProverX64V3Clmul.Pool.Closure0Closur
 theorem stepP_of {W Rd : BitVec 64 → Prop} {Ok : Int64 → Prop} {s : MachineState} {P : MachineState → Prop}
     (h : StepA lib Call Spawn tb F W Rd R Lg s P) (hok : Ok s.pc) : StepP lib Call Spawn tb F W Rd R Lg Ok s P :=
   ⟨h, hok⟩
+
+/-- No place of the C library is a directive of placed code of positive size. -/
+theorem not_lib_pc (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {code : List Directive} {k j : Nat}
+    (hp : Placed code k) (hj : j < code.length) (hz : 0 < Host.layout.size (k + j)) :
+    ¬ lib (Host.addrOf (k + j)) := fun hl ↦ by
+  have hk := Sym.Cfg.placed_infix hp (List.getElem?_eq_getElem hj)
+  obtain ⟨pre, h1, -⟩ := Host.directivesAtAddress_addrOf hk.cons.1 hz
+  have h2 := h1.symm.trans (hlib _ hl)
+  simp at h2
+
+/-- **A walk of kept bytes, each step from a directive of the code, is a run of the start's steps from places
+`Ok`** (`eventually_stepA_start` with `step1AccPc`): its steps read only `Rd` and write only `Wr`, which `R` keeps
+(`K`), `Wr` written by the thread alone (`W`), none of `F`; every directive of `code` placed at `k` that is not a
+cut is a place of `Ok` (`place_code` for the start's functions). -/
+theorem eventually_stepP_start {tp : BitVec 64} {K W Rd Wr W' : BitVec 64 → Prop} {wl : List (BitVec 64)}
+    {code : List Directive} {k : Nat} {cuts : List Nat} {Ok : Int64 → Prop}
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hy : StartHyp Call Lg R tp K W)
+    (hK : ∀ q, Rd q ∨ Wr q → K q) (hW : ∀ q, Wr q → W q) (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q)
+    (hp : Placed code k) (hok : ∀ j, j < code.length → j ∉ cuts → Ok (Host.addrOf (k + j)))
+    {Q : MachineState → Prop} {s : MachineState} (h : Eventually (step1AccPc Rd Wr code k cuts) Q s) :
+    Eventually (StepP lib Call Spawn tb F W' Rd R Lg Ok) Q s := by
+  induction h with
+  | done s hq => exact .done s hq
+  | step s mid hs _ ih =>
+    obtain ⟨hacc, j, hpc, hz, hjc, hjl⟩ := hs
+    have hl : ¬ lib s.pc := hpc ▸ not_lib_pc hlib hp hjl hz
+    exact .step s mid ⟨Lift.stepA_of_acc (fun d₁ d₂ hR q hq ↦ (hy.keep d₁ d₂ hR q (hK q hq)).symm)
+      (fun d₁ d₂ e₁ e₂ hR h₁ h₂ hag ↦ hy.wr Wr hW d₁ d₂ e₁ e₂ hR h₁ h₂ fun q hq ↦ (hag q (.inr hq)).symm)
+      hwl hF hl hacc, hpc ▸ hok j hjl hjc⟩ ih
 
 /-- A larger `W`, `Rd` and `Ok`, a smaller `F`. -/
 theorem StepP.mono {F₁ W W' Rd Rd' : BitVec 64 → Prop} {Ok Ok' : Int64 → Prop} {s : MachineState}
