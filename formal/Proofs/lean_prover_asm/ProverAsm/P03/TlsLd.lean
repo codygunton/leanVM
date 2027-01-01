@@ -69,6 +69,19 @@ theorem plt {lib : List (FlatSec Instr ConstExpr)} (hX : (layOf fs ts).structura
     (List.mem_append_right ((layOf fs ts).rawSections (specOf fs ts)) (List.mem_append_left lib hs))
   exact pltJmp_of_placed (k := k) hP
 
+/-- **The stub of `__tls_get_addr` is one step**, in each host of the certified layout: the stub is placed, and from a state at its label whose GOT slot holds `v`, one step reads only the slot's 8 bytes, writes
+nothing, and goes to `v` (`plt_step`). -/
+theorem plt_one_step {lib : List (FlatSec Instr ConstExpr)} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+    ∀ {m : MachineData} {v : Nat}, ProverAsm.Runtime.WordAt m.dmem (gotAddr "__tls_get_addr") 8 v →
+      step1Acc (fun q ↦ InRange (gotAddr "__tls_get_addr") 8 q) (fun _ ↦ False) Host.exe ⟨m, Kraken.label! "__tls_get_addr@PLT"⟩
+        fun st ↦ st = ⟨m, Int64.ofBitVec (BitVec.ofNat 64 v)⟩ := by
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+  have hs : Code.stubSec ∈ Xs := (List.mem_filter.mp (stub_only ▸ List.mem_singleton_self Code.stubSec)).1
+  obtain ⟨k, hP, -⟩ := X64ElfLayout.structuralOkExt_addrOf hX
+    (List.mem_append_right ((layOf fs ts).rawSections (specOf fs ts)) (List.mem_append_left lib hs))
+  exact fun hw ↦ plt_step (k := k) hP hw
+
 /-- **`TlsLdFacts` for the calling thread at the entry `m`.** `module` and `moduleWord` are of the ELF magic. Premises beside `P03C`: the model's library is at the bound
 addresses (`LibAt`), the model's memory is the process's (`ModelOf`, and no address more than it has mapped), and, of the runtime's state `σ`, where it has
 the thread's block, that it owns none of the image's slots and cells and has no live block over a slot. -/
