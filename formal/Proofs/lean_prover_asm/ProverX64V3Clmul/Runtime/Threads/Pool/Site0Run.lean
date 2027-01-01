@@ -540,11 +540,12 @@ theorem site0_q (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off : B
       fun q h ↦ hRw m h1 h2 q h
 
 include hsys hsp in
-/-- **`site_feet`'s `hsiteQ`: thread 0's steps in its phase `Q 0` keep the pool's invariant** (`site0_pos`: where it
-stands). In the opening a step of the walk (`keep0_open`: what it writes is `priv`, its return slot, the generation
-or a started worker's parker word, none of the pool's words: `hWa`, `hWk`), or the futex wake (its footprint: the
-call's stack and its `errno` word, none of the words: `hWl`); in the wait a step of the walk (`keep0_wait`: what its
-`drain` left apart from the words, `hE`). The words are none of the library's (`hlw`). -/
+/-- **`site_feet`'s `hsiteQ`: thread 0's steps in its phase `Q 0` keep the pool's invariant and change the entry word
+only to a closed one** (`Keep0At`; `site0_pos`: where it stands). In the opening a step of the walk (`keep0_open`:
+what it writes is `priv`, its return slot, the generation or a started worker's parker word, none of the pool's
+words: `hWa`, `hWk`), or the futex wake (its footprint: the call's stack and its `errno` word, none of the words:
+`hWl`); in the wait a step of the walk (`keep0_wait`: what its `drain` left apart from the words, `hE`). The words are
+none of the library's (`hlw`). -/
 theorem site0_keep (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off : BitVec 64}
     (hFx : FutexCalls rt Call off)
     (hsps : ∀ tb g st g' st' o, Spawn tb g st g' st' o → st.pc ≠ Kraken.label! "syscall") {Ss T : Nat}
@@ -597,8 +598,8 @@ theorem site0_keep (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off 
       ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
         FootAt r j' m' (WrS r (InD r D th n X AtStop b) (KpD D n b) th n X W S wk B Wo j' m')
           (RdS r (InD r D th n X AtStop b) th n X job R W S wk Ro j' m')) → Q 0 m → IS r 0 m →
-        PoolAt r (reg mc .rdi) Tp m → PoolAt r (reg mc .rdi) Tp (m + 1) := by
-  intro M hR m hmM hF hq hIS hinv
+        Keep0At r (reg mc .rdi) Tp m := by
+  intro M hR m hmM hF hq hIS
   rcases site0_pos hsys hsp hl hFx hsps hQo hQw hoff hD0 hth0 h0u hBc has hsn hne hs hQ0 hRq hnd hown hstk herr hnE
       hx hxm hret hend hslot hcnt hopen hIl hnout M hR m hmM hF hq with ⟨h1, h2, hpos⟩ | ⟨h1, h2, hpos, hpc⟩
   · by_cases hlt : ∃ t, (r.s m).thr 0 = some t ∧ lib t.st.pc
@@ -607,10 +608,10 @@ theorem site0_keep (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off 
         (Wo := fun q ↦ ∃ t, (r.s m).thr 0 = some t ∧
           libWr rt (fun _ ↦ InRange (t.tb + off) 4) (view t.st ((r.s m).view (arch lib Call Spawn) 0)).data q)
         (fun hn ↦ absurd hIS hn) (fun t ht q h ↦ ⟨t, ht, h⟩) fun _ _ _ _ ↦ trivial).1
-      exact keep0_foot hIS hf (fun q ⟨t, ht, hq⟩ ↦ hWl m t ht q hq) (hlw m) hinv
+      exact keep0_foot hIS hf (fun q ⟨t, ht, hq⟩ ↦ hWl m t ht q hq) (hlw m)
     · exact keep0_open hsys hsp hQo hpos (fun t ht ↦ ⟨hnd m h1 h2 t ht, fun hl ↦ hlt ⟨t, ht, hl⟩⟩) hIS (hlw m) hWa
-        (hWk m) hinv
-  · exact keep0_wait hsys hsp hQw hpos hE hpc hIS (hlw m) (hmapE m) hinv
+        (hWk m)
+  · exact keep0_wait hsys hsp hQw hpos hE hpc hIS (hlw m) (hmapE m)
 
 end
 

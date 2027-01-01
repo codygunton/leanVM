@@ -19,6 +19,20 @@ open ProverAsm.Threads.Lift (IS)
 open ProverX64V3Clmul.Ntt.ReplicateFn
 open ProverX64V3Clmul.Ntt.Replicate (Capture replStack)
 
+/-- A locked instruction on `(%r14)`, the pool's base with no displacement: the generation at `replicate`'s site. -/
+def lockGen : Directive → Bool
+  | .instr (.regular _ _ (.lock _ a)) => decide (a = { base := some (.reg .r14), idx := none, disp := .int64 0 })
+  | _ => false
+
+/-- **`replicate`'s row for `OpenOnceGen`**: of its 433 directives the only locked one on the generation is the
+opening's `lock incq (%r14)` at 96 (`openingTail`). The back edges into `[0, 96]` (284 to 82, 291 to 87) are the
+retry paths of the lock at 76, before the opening. The walk from the opening (95) to `drain`'s call (108) goes
+through the wake loop (238–259, back to 105), which has no locked instruction. This is a row on the code; that the
+walk takes the instruction at 96 once is the site's `OpenOnceGen`. -/
+theorem repl_lockGen : (List.range ProverX64V3Clmul.Ntt.SourceReplicate.code.length).filter
+    (fun i ↦ lockGen (ProverX64V3Clmul.Ntt.SourceReplicate.code[i]?.getD (.label ""))) = [96] := by
+  decide +kernel
+
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
@@ -76,11 +90,17 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hmapEm : ∀ m, Mapped (r.s m).mem (entryAt L.p) 8) (hmapXm : ∀ m, Mapped (r.s m).mem (exitedAt L.p) 8)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < L.T)
     (hT32 : L.T < 2 ^ 32)
-    (hgen : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M < b →
-      GenSite r L.p M) (h0P : PoolAt r L.p L.T 0)
+    (honce : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M < b →
+      ∀ s s', s < s' → s' < M → GenMoves r L.p s → GenMoves r L.p s' →
+        ∃ c, s < c ∧ c ≤ s' ∧ Closed (wordsAt (r.s c).mem L.p).entry)
+    (hgs : ¬ Closed (wordsAt (r.s 0).mem L.p).entry → (wordsAt (r.s 0).mem L.p).entry = 0)
+    (h0P : PoolAt r L.p L.T 0)
     (hsite : ∀ m, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex (m + 1) → m < b →
       ¬ Q 0 m → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) → (∀ m' ≤ m, PoolAt r L.p L.T m') →
       r.who m = 0 → Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r L.p L.T (m + 1))
+    (hent0 : ∀ m, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex (m + 1) → m < b →
+      ¬ Q 0 m → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) →
+      r.who m = 0 → Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → Entry0At r L.p m)
     (hlw0 : WordsOff r L.p 0)
     (hDw0 : ∀ u m q, th u = 0 →
       WrD r 0 (n u) (X u) (regionsW (taskReg cp) (ntask cp)) (replStack Smc) (wk u) (B u) m q → ¬ WordByte L.p q)
@@ -91,7 +111,7 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
             (replStack Smc) wk B Wo j' m')
           (RdS r (InD r D th n X AtStop b) th n X (replJob env cp) (replR env cp) (regionsW (taskReg cp) (ntask cp))
               (replStack Smc) wk Ro j' m')) → Q 0 m → IS r 0 m →
-        PoolAt r L.p L.T m → PoolAt r L.p L.T (m + 1))
+        Keep0At r L.p L.T m)
     -- the workers at `L`
     (hPF0 : ∀ j, 1 ≤ j → j < L.T →
       ParkFeet Call k r L rt j (num j) 0 (sp0 j) (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0))
@@ -233,7 +253,8 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
       Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) :=
   site_feet hNS hp hlibP hl201 hl205 hsys hsp hst0 hnw hC0 hLA hlibM hspM hpD hT0 hT4 htn hst (repl_room hw le_rfl)
     eDw eW0 eRt eR0
-    eEx eWo eRo h0 hnone hmapG hmapE hmapEm hmapXm hT hT32 hgen h0P hsite hlw0 hDw0 hsiteQ hPF0 hPS0 hlw mapF refused
+    eEx eWo eRo h0 hnone hmapG hmapE hmapEm hmapXm hT hT32 honce hgs h0P hsite hent0 hlw0 hDw0 hsiteQ hPF0 hPS0 hlw
+    mapF refused
     hb0e hpk hBo x0w
     xF hSt hthr hS hfK hRs hRw hrd hXR hap0 hPA hKb hDw h0S h0A h0C h0U hDS hDA hDC hDU hlib hD hmap hl hc0 hm0 hJs
     hDT hDs hnD hwin (fun u hD ↦ repl_shape (repl_cell (E u hD).hs)) (fun u hD ↦ hoff _ (repl_cell (E u hD).hs)) E hAC

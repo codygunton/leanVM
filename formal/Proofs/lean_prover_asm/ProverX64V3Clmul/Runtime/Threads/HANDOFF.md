@@ -1343,6 +1343,53 @@ since no such step changes the entry word but the close; `once` needs that no wo
 `OpenWindow`, `hc0`/`hm0` (`ctr_window_start`), `WordsOff`, `DispLay` (item 9); item 7's `hwk` and `hSo`/`hSw`
 (after a-libmodel lands); 8; 10–12; POOL's setup.
 
+## Step 2, thirty-third part (worker `ThreadPool32`, branch `a-threads3`; every Threads module built, not `all`)
+
+**Done:**
+- **`Keep0At r p T m`** (`Pool/Keep0.lean`): thread 0's step keeps `PoolAt` and changes the entry word only to a
+  closed one (`Entry0At`, with no invariant asked: `GenSite` is needed before the invariant is known). `keep0_grp`,
+  `keep0_quiet`, `keep0_foot`, `keep0_open`, `keep0_wait` and `site0_keep` now conclude it (no `hinv` argument).
+- **`GenSite.entry0` from the phases** (`site_feet`, `repl_site_feet`): `hgen` is gone. `GenSite` at each horizon is
+  built inside `site_feet` from `honce` (the `once` clause, still a premise), `hgs` (`start`) and `entry0`: in `Q` by
+  `hsiteQ` (now `Keep0At`), in thread 0's `drain` by `keep0_foot` with `hDw0`/`hlw0`, elsewhere by the new `hent0`
+  (asked, like `hsite`, only of thread 0's steps out of `Q` and of `drain`).
+- **`once`: `QuietOpen` does not give it.** Its `quiet` lets the opening's walk take the atomic access to the
+  generation any number of times. Main's ruling: an internal per-site premise, no trusted change.
+  `OpenOnceGen r p s e` (`SiteFeet.lean`): of thread 0's steps in `[s, e)` at most one moves the generation.
+  `genOnce_of` gives `honce` at a horizon `N` from the previous window's `GenSite r p a` (`hpre`), the entry word
+  closed at `a` (`hca`), the generation moving from `a` on only at thread 0's steps in `[s, e)` (`hmv`) and
+  `OpenOnceGen`. `word_still`/`gen_still`: a move within its mover's footprint apart from a word (the word none of
+  the library's) leaves it, so `hmv` is the table's footprints apart from the generation but thread 0's in `[s, e)`.
+- **`repl_lockGen`** (`ReplFeet.lean`, `decide +kernel`): of `replicate`'s 433 directives the only locked one on
+  `(%r14)` is the opening's `lock incq` at 96. Seen by `#eval` (not kernel-checked): the back edges into `[0, 96]`
+  (284 to 82, 291 to 87) are the lock-at-76 retry paths before the opening; the wake loop (238–259, back to 105) has
+  no locked instruction.
+
+**How each internal premise is to be discharged** (the plan owner's rule: at P.02's host or at the record; routes,
+not yet proved, but `repl_lockGen`):
+- `hDw0`, `hE`: `drain`'s writes (`WrD`/`WrE`, the job's `regionsW`, its stack, the counter, `B 0`) apart from the
+  pool's words: `DispLay`'s apartness with `PoolThere.apart`/`far` (the pool is `PoolMem`, off the claims' bytes).
+- `hlw0`, `hlw` (and `WordsOff` of the workers): `wordsOff_of_block`/`wordsOff_of_live`, the pool a live block
+  (`PoolThere.live`) in every state, each in order (`hok`).
+- `hWa`: `priv` is `fun _ ↦ False` at `replicate` (`FnDispatch`); the return slot is below the frame, the
+  generation at offset 0: `poolBytes` layout arithmetic (`gen_apart`-like, `bv_omega`).
+- `hWk`: a started worker's parker word is in the workers' array (`wp`), apart from the `Pool` (`PoolLive`).
+- `hWl`: the futex wake's stack is `drain`'s scratch stack and its `errno` word thread 0's TLS (`herr`), both off
+  `PoolMem` by `PoolThere.far`.
+- `hent0`, `hsite` before `s`: the opening's stores (`opening_off`, `opening_exited`, `opening_entry`) and the code
+  before them (setup, previous site): item 2, open.
+- `honce` via `genOnce_of`: `hpre` is the previous window's (the setup's at the first window, where the generation
+  does not move before the first opening); `hca` from the previous wait's close (`QuietOpen.shut` on the view, the
+  buffer with no entry on the entry word); `hmv` by `gen_still` with the generation off `WorkerFoot` (frame, `Bo`:
+  `PoolApart`-like layout; `Dw`: as `hDw0`) and off thread 0's `W0` outside its opening, and a generation-off-the-
+  library premise (as `WordsOff`); in the opening thread 0's `W0` holds the generation, so there a flush of thread
+  0 needs its buffer without an entry on the generation (the bump is a direct step, the walk's plain writes are
+  `priv` and the return slot); `OpenOnceGen` per site from its walk (`repl_lockGen` and the walk's shape).
+- `hgs`: the setup's start (entry word closed or `0` at moment 0).
+
+**Next:** `hmv` from the table (`gen_still` at each move); `hent0`/`hsite` before `s`; `OpenWindow`, `hc0`/`hm0`,
+`WordsOff`, `DispLay`; item 7's `hwk`, `hSo`/`hSw` after a-libmodel; 8; 10–12; POOL's setup.
+
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
 - **`DrainEnds` strengthened** (trusted, plan owner approved, 26th read; `1cdd36f078` and the next commit;
