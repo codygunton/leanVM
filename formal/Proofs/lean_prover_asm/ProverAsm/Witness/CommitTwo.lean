@@ -183,7 +183,7 @@ theorem word_commit {k : Nat} {v : UInt64}
 
 /-- **The frame** with all that the fragment writes. -/
 theorem frame_commit (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
-    FragmentFrame sT pE wE cellW 2 (scW C) S 2888 (rsC ++ partsC.map partOf ++ frC) (mC G C) := by
+    FragmentFrame sT pE wE cellW 2 (scW C) S 2888 (rsC ++ partsC.map partOf ++ frC) (mC G C) [] := by
   have hD := data_commit
   have hs : StackAt (mC G C) S 0x200F0000 0x20100000 := stack_commit hS
   have hf : rspOf (mC G C) - BitVec.ofNat 64 8 = 0x200FFFF8#64 := by
