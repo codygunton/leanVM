@@ -65,7 +65,7 @@ theorem tls_step (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr
   obtain rfl : pc = Kraken.label! ("__tls_get_addr" ++ "@PLT") := hpc
   refine (hplt m ((got_at h).1 _ (by simp [runtimeSyms])).1).bind fun st2 e ↦ ?_
   subst e
-  refine (htls σ' m ⟨h.rtPre H (by omega) hSr, by rw [hdi]; exact i1, by rw [hdi]; exact i2, h.rule H h16 (by omega)⟩).bind fun st' ⟨hpc', hsp, ⟨σ'', hpost, hl, hax, -⟩, hdf⟩ ↦ ?_
+  refine (htls σ' m ⟨h.rtPre H (by omega) hSr, by rw [hdi]; exact i1, by rw [hdi]; exact i2, h.rule H h16 (by omega)⟩).bind fun st' ⟨hpc', hsp, ⟨σ'', hpost, hl, hax, _⟩, hdf⟩ ↦ ?_
   obtain ⟨k1, k2, k3, k4⟩ := rt_quiet H hAr hSr hF h hpost hl hsp hdf
   refine cont st' σ'' hpc' ?_ k1 hpost.1.1 k2 k3 k4
   rw [hax, hdi, i3.2]
