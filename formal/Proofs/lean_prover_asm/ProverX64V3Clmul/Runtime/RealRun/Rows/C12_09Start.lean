@@ -176,7 +176,10 @@ def startStops (nth : Nat) : List StopReq :=
 def startEntryB [Host] (s : Stop) : List (String × Bool) :=
   [("StartBox", startBoxB s), ("StartBox.noWrap", decide ((boxOf s).toNat + 24 ≤ 2 ^ 64)),
     ("FreshTls", freshTlsB s), ("ThreadImage", threadImageB s),
-    ("startRtSyms", startRtSymsR.all (slotBoundB s)), ("StartStack", startStackB s), ("StartTls", startTlsB s),
+    ("startRtSyms", startRtSymsR.all (slotBoundB s)),
+    ("roMapped", (threadTlsIndexes.all fun l ↦ mappedAtB s (addrOf l) 16 && decide ((addrOf l).toNat + 16 ≤ 2 ^ 64)) &&
+      mappedAtB s (addrOf startVtableLabel) 32 && decide ((addrOf startVtableLabel).toNat + 32 ≤ 2 ^ 64)),
+    ("StartStack", startStackB s), ("StartTls", startTlsB s),
     ("StartHandle", startHandleB s), ("StartRecord", startRecordB s),
     ("count", mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8)),
     ("workers", mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8),
@@ -259,13 +262,19 @@ def startImageR [Kraken.Labels] : List (BitVec 64 × Nat) :=
     [(addrOf startVtableLabel, 32), (addrOf handleVtableLabel + 32#64, 8)] ++
     threadTlsIndexes.map (fun l ↦ (addrOf l, 16))
 
-/-- **`StartBoxApart`'s regions** that the record fixes: the box's 24 bytes apart from the closure's data, the
-workers' array, the name's copied bytes and the image's words (`startImageR`). -/
+/-- A region apart from the box's 24 bytes at `b`, neither wrapping. -/
+def boxApartR (b : BitVec 64) (r : BitVec 64 × Nat) : Bool :=
+  decide (r.1.toNat + r.2 ≤ 2 ^ 64) && (decide (r.1.toNat + r.2 ≤ b.toNat) || decide (b.toNat + 24 ≤ r.1.toNat))
+
+/-- The regions `StartBoxApart` keeps the box apart from: the closure's data, the workers' array, the name's copied
+bytes and the image's words (`startImageR`). -/
+def boxOthersR [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+  [(dpOf s, 56), (poolOf s + BitVec.ofNat 64 poolWorkers, 16), (npOf s, min (nlOf s - 1) 15)] ++ startImageR
+
+/-- **`StartBoxApart`'s regions** that the record fixes: the box's 24 bytes, not wrapping, apart from each of
+`boxOthersR`. It gives the premise (`boxApart_of`, `RealRun/C12_09StartOf.lean`). -/
 def boxApartB [Kraken.Labels] (s : Stop) : Bool :=
-  let b := (boxOf s).toNat
-  let apart : BitVec 64 × Nat → Bool := fun (a, n) ↦ a.toNat + n ≤ b || b + 24 ≤ a.toNat
-  ([(dpOf s, 56), (poolOf s + BitVec.ofNat 64 poolWorkers, 16), (npOf s, min (nlOf s - 1) 15)] ++ startImageR).all
-    apart
+  decide ((boxOf s).toNat + 24 ≤ 2 ^ 64) && (boxOthersR s).all (boxApartR (boxOf s))
 
 /-- **`StartWordsApart.reads`**: each stored region the record fixes apart from the box, the closure's data, the
 workers' array, the name's copied bytes and the image's words (`DTORS` among them). -/
@@ -288,8 +297,8 @@ def startChecks (e g : String) : List Premise :=
     { atHost e "StartCountApart" (fun h s ↦ letI : Host := h; countApartB s)
       (fun _ s ↦ s!"tp {(tpOf s).toNat}")
       "L free: the regions the record fixes, the image's words and L's blocks not checked" with proved := false },
-    { atHost e "StartBoxApart" (fun h s ↦ letI : Host := h; boxApartB s)
-      (fun _ s ↦ s!"box {(boxOf s).toNat}") "the regions the record fixes" with proved := false },
+    atHost e "StartBoxApart" (fun h s ↦ letI : Host := h; boxApartB s)
+      (fun _ s ↦ s!"box {(boxOf s).toNat}") "the regions the record fixes (boxApart_of)",
     { atHost e "StartWordsApart.cells" (fun h s ↦ letI : Host := h; wordsCellsB s)
       (fun _ s ↦ s!"tb {(startTb s).toNat}") "the image's cells at the worker's block (from ImageLink.cellsApart)" with proved := false },
     { atHost e "StartWordsApart.std" (fun h s ↦ letI : Host := h; wordsStdB s)

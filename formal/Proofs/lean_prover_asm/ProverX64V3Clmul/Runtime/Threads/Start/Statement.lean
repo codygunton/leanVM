@@ -400,16 +400,17 @@ def threadStartLabel : Label :=
 freed it at 66. This reads only `st`'s `pc` and RSP. It holds at `thread_start`'s entry, at `thread_start`'s directives
 up to 66 and from 83 to 97 (the id's store and the path that registers `DTORS`, between 20 and 35), at `lazy_init`'s
 directives, and at a
-place off the start's functions (`CodePc`: a library's entry or the `__tls_get_addr` stub) with RSP in the 160 bytes
-below `sp`. The start's calls of the library before the free enter at RSP `sp - 80` (from `thread_start`) or `sp - 128`
-(from `lazy_init`); those after it, at RSP `sp - 368` or lower (the spawn hooks, the loop head, `Once::call`). -/
+place off the start's functions (`CodePc`: a library's entry) or at the stub `__tls_get_addr@PLT` (one of the start's
+functions, `startCodes`), with RSP in the 160 bytes below `sp`. The start's calls of the library (and of the stub)
+before the free enter at RSP `sp - 80` (from `thread_start`) or `sp - 128` (from `lazy_init`); those after it, at RSP
+`sp - 368` or lower (the spawn hooks, the loop head, `Once::call`). -/
 def BoxLive [Host] (sp : BitVec 64) (st : MachineState) : Prop :=
   st.pc = Kraken.label! threadStartLabel ∨
     (∃ k j, Placed ProverX64V3Clmul.Runtime.ThreadStart.code k ∧ (j ≤ 66 ∨ (83 ≤ j ∧ j ≤ 97)) ∧
       st.pc = Host.addrOf (k + j)) ∨
     (∃ k j, Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code k ∧
       j < ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code.length ∧ st.pc = Host.addrOf (k + j)) ∨
-    (¬ CodePc st.pc ∧ InRange (sp - 160#64) 160 (rspOf st.data))
+    ((¬ CodePc st.pc ∨ st.pc = Kraken.label! "__tls_get_addr@PLT") ∧ InRange (sp - 160#64) 160 (rspOf st.data))
 
 /-- **What holds of the view at every place of a worker's start**: the image's words (`ThreadImage`, and the GOT
 slots of `startRtSyms`), the start's stack and thread-locals mapped (`StartStack`, `StartTls`), the handle
@@ -421,6 +422,8 @@ alignment fact gives it. -/
 structure StartCommon [Host] (rt : Runtime) (sp tb tp p wp np : BitVec 64) (nl : Nat) (d : DataMem) : Prop where
   image : ThreadImage d
   rtGot : ∀ l ∈ startRtSyms, WordAt d (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat
+  roMapped : (∀ l ∈ threadTlsIndexes, Mapped d (addrOf l) 16 ∧ NoWrap (addrOf l) 16) ∧
+    Mapped d (addrOf startVtableLabel) 32 ∧ NoWrap (addrOf startVtableLabel) 32
   stack : StartStack d rt sp
   tlsMap : StartTls d tb
   handle : StartHandle d tp np nl
