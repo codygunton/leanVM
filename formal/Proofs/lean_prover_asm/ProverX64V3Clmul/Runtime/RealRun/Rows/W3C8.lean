@@ -135,71 +135,21 @@ end Shared
 /-!
 # C8.01
 
-`DeploymentDraft.C8_01.BusCallInputs`. From directive 3748 of `prove_execution` to its call of `prove_balance`: `BalancePre` and `BalanceEntry` at the call are the conclusion. The premises are on the state at 3748.
-
-The variables, and how each is read from the record:
-
-- `rt : Runtime`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `S : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `T : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `pool : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `wp : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `cell : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `sc : Scratches`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `L : Layout`: a ghost: read from the record where a premise names its words, else chosen.
-- `t : PsArgs`: a ghost: read from the record where a premise names its words, else chosen.
-- `rows : Vector ℕ 6`: a ghost: read from the record where a premise names its words, else chosen.
-- `cols : List (List K)`: a ghost: read from the record where a premise names its words, else chosen.
-- `colBufs : List (BitVec 64)`: a ghost: read from the record where a premise names its words, else chosen.
-- `bc : BitVec 64`: a ghost: read from the record where a premise names its words, else chosen.
-- `stack : List K`: a ghost: read from the record where a premise names its words, else chosen.
-- `k : ℕ`: where the code is placed on the record's host (`placeOf`).
-- `σ : RtState`: `Stop.σ`, chosen from the stop's traced blocks.
-- `m : MachineData`: the state at the stop (the one that the checks read).
-
-What the theorem claims besides (not premises; the states are not checked):
-
-- Eventually (step1 exe) (fun st => st.pc = label! proveBalanceLabel ∧ (fun m m' => ∃ σ' lines b, b.L = L ∧ b.ps = t ∧ b.cols = cols ∧ b.colBufs = colBufs ∧ stackArg m' 4 = bc.toNat ∧ stackArg m' 8 = (ps m).toNat ∧ BalanceP …
+`ProverX64V3Clmul.Shim.ProveJoin.Rows.BusCallInputs`. From the entry of `prove_execution` to its call of `prove_balance`, on one execution: `BalanceCall` at the call is the conclusion. The premises are on the state at the entry. Only the places of the code are
+checked. The state at the call itself is checked by the row `C8.01:states`.
 -/
 
 def w3C801 : Row := Row.gid {
   id := "C8.01"
-  thm := "DeploymentDraft.C8_01.BusCallInputs"
-  draft := true
+  thm := "ProverX64V3Clmul.Shim.ProveJoin.Rows.BusCallInputs"
   work := ["C8.01"]
-  stops := [atD "site" proveCode 3748]
-  premises := [
-    placedPremise "Placed" proveCode,
-    codeAt (symOf proveCode) "site"] ++ W3C8R.busCallsK "site" ++ W3C7R.rtPreK "site" ++ [
-    keyed (dfAt "site" "") "df"] ++
-    W3C7R.imageReadK "ImageRead" "site" ProverAsm.Contract.Prove.EntryImage.layoutImage buildStack (fun s ↦ [(s.reg .rsp, 2888)]) "areas := the frame (rspOf m, 2888)" ++
-    W3C7R.imageReadK "ImageRead#2" "site" formatObjs buildStack (fun s ↦ [(s.reg .rsp, 2888)]) "formatImage = formatObjs; areas := the frame (rspOf m, 2888)" ++ [
-    .notChecked "buildLayout" "needs the ghosts' values (read by their At-checks): buildLayout bytecode logMemory rows.toList = some L",
-    .notChecked "KsAt.NoWrap" "needs ksAtB: NoWrap (stack m) (8 * stack.length)",
-    .notChecked "KsAt.BytesAt" "needs ksAtB: BytesAt m.dmem (stack m) (flatMap toBytes stack)",
-    .notChecked "LayoutAt.LBlocksVecAt" "needs layoutAtB: LBlocksVecAt m.dmem (frameAt m 1896) (layoutOf logBytecode logMemory rows).push",
-    .notChecked "LayoutAt.LBlocksVecAt#2" "needs layoutAtB: LBlocksVecAt m.dmem (off (frameAt m 1896) 24) (layoutOf logBytecode logMemory rows).pull",
-    .notChecked "LayoutAt.LBlocksVecAt#3" "needs layoutAtB: LBlocksVecAt m.dmem (off (frameAt m 1896) 48) (layoutOf logBytecode logMemory rows).count",
-    .notChecked "LayoutAt.exists" "needs layoutAtB: ∃ p, VecAt m.dmem (off (frameAt m 1896) 72) p (layoutOf logBytecode logMemory rows).placements.length ∧ ∀ (…",
-    .notChecked "LayoutAt.UsizeAt" "needs usizeAtB: UsizeAt m.dmem (off (frameAt m 1896) 96) (layoutOf logBytecode logMemory rows).shape.mu",
-    .notChecked "LayoutAt.UsizeAt#2" "needs usizeAtB: UsizeAt m.dmem (off (frameAt m 1896) 104) (layoutOf logBytecode logMemory rows).shape.nLanes",
-    .notChecked "LayoutAt.Words6At" "needs layoutAtB: Words6At m.dmem (off (frameAt m 1896) 112) (layoutOf logBytecode logMemory rows).taus",
-    .notChecked "LayoutAt.Words6At#2" "needs layoutAtB: Words6At m.dmem (off (frameAt m 1896) 160) (layoutOf logBytecode logMemory rows).rows",
-    .notChecked "stackLen" "needs a check of this clause: stackLen m = stack.length",
-    keyed (frameRangeAt "site" "" 2192 224) "Mapped",
-    .notChecked "PsPre.ProverStateAt" "needs proverStateAtB: ProverStateAt σ m.dmem (ps m) t.sponge t.proof t.openings t.heap",
-    .notChecked "PsPre.ground" "needs the ghosts' values (read by their At-checks): t.sponge.ground = none",
-    .notChecked "PsPre.RcAt" "needs rcAtB: RcAt m.dmem",
-    .notChecked "KsAt#2.NoWrap" "needs the ghosts' values (read by their At-checks): NoWrap bc (8 * length)",
-    .notChecked "KsAt#2.BytesAt" "needs ksAtB: BytesAt m.dmem bc (flatMap toBytes bytecode)",
-    .notChecked "length" "needs the ghosts' values (read by their At-checks): colBufs.length = cols.length",
-    .notChecked "forall" "needs ksAtB: ∀ c < cols.length, KsAt m.dmem (colBufs.getD c 0) (cols.getD c [])",
-    poolReadyPremise "PoolReady" "site"] }
+  stops := [atD "site" proveCode 0]
+  premises := W3C7R.fromExecutionK "site" }
 
 /-!
 # C8.02
 
-`DeploymentDraft.C8_02.LeavesAtProductsCall`. `prove_balance`'s entry (`BalancePre`, `BalanceEntry`) to its call of `prove_products_with`.
+`ProverAsm.Contract.Bus.Rows.LeavesAtProductsCall`. `prove_balance`'s entry (`BalancePre`, `BalanceEntry`) to its call of `prove_products_with`.
 
 The variables, and how each is read from the record:
 
@@ -223,13 +173,12 @@ What the theorem claims besides (not premises; the states are not checked):
 
 def w3C802 : Row := Row.gid {
   id := "C8.02"
-  thm := "DeploymentDraft.C8_02.LeavesAtProductsCall"
-  draft := true
+  thm := "ProverAsm.Contract.Bus.Rows.LeavesAtProductsCall"
   work := ["C8.02"]
   stops := [entryStop leafCode]
   premises := [
     placedPremise "Placed" leafCode,
-    codeAt (symOf leafCode) "entry"] ++ W3C8R.busCallsK "entry" ++ [
+    codeAt (symOf leafCode) "entry"] ++ W3C8R.busCallsLandedK "entry" ++ W3C8R.balanceCallK ++ W3C7R.beside ([
     keyed (dfAt "entry" "") "BalancePre.df",
     keyed (rspModAt "entry" "" 16 8) "BalancePre.eq_hMod",
     rtPreWholePremise "BalancePre.RtPre" "entry" 2048,
@@ -256,7 +205,7 @@ def w3C802 : Row := Row.gid {
     keyed (rspTopAt "entry" 72) "BalanceEntry.top",
     keyed (frameRangeAt "entry" "" 8 64) "BalanceEntry.args",
     .notChecked "BalanceEntry.ps" "needs proverStateAtB: PsPre σ (ofNat 64 (stackArg m 8)) a.ps m.dmem",
-    .notChecked "BalanceEntry.regions" "needs regionsB: Regions σ m Sb (preRs m a ++ [(rcAddr, rcSize)])"] ++ balanceShared }
+    .notChecked "BalanceEntry.regions" "needs regionsB: Regions σ m Sb (preRs m a ++ [(rcAddr, rcSize)])"] ++ balanceShared) }
 
 /-!
 # C8.04
