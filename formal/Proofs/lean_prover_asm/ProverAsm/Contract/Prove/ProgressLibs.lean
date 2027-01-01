@@ -11,8 +11,8 @@ import ProverAsm.Heavy
 # The library's contracts of the build, with no fact on the direction flag and none at the runtime's own budget
 
 `RuntimeContracts rt S Sw` has `rt.budget ≤ S`, and the walk's `LoneLib` is at the budget of its runtime. With
-`rt.withBudget S` for `rt`, the contracts at `S` are enough. `DfKept` is used for `bcmp` alone, and `MemSpecs` has
-`bcmp`'s contract with the flag.
+`rt.withBudget S` for `rt`, the contracts at `S` are enough. `MemSpecs` has `bcmp`'s contract with
+the flag.
 
 - `loneLib_of_memSpecs`: `LoneLib` at `rt.withBudget S`, from `RuntimeContracts` and `MemSpecs rt.budget`.
 - `contracts_at_budget`: `Contracts` at `rt.budget`, if `S ≤ rt.budget`.
@@ -76,7 +76,7 @@ theorem sizes_not_enough : ∃ B S Sw Sbuild Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm,
 
 variable [Host] {rt : Runtime} {S Sw off : Nat} {tb cell : BitVec 64}
 
-/-- **The library's functions for a claim that runs alone**, with no `DfKept`, at the runtime whose budget is the
+/-- **The library's functions for a claim that runs alone**, at the runtime whose budget is the
 contracts' own. -/
 theorem loneLib_of_memSpecs (h : RuntimeContracts rt S Sw tb cell off) (hm : MemSpecs rt rt.budget) :
     LoneLib (rt.withBudget S) tb := by
@@ -111,11 +111,11 @@ theorem fillsSpecOn_withBudget {Stp : MachineState → Prop} (h : FillsSpecOn rt
 
 /-- **The build's contracts at `rt.withBudget S`**, from those of the progress statement at `rt`. The sort's contract
 and the walk of the fills stay premises. -/
-theorem buildLibs_of_contracts (hrc : RuntimeContracts rt S Sw tb cell off) (hm : MemSpecs rt rt.budget)
-    (hal : RustAllocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hbl : BlockLanesIntoSpec rt Sb)
+theorem buildLibs_of_contracts {Stp : MachineState → Prop} (hrc : RuntimeContracts rt S Sw tb cell off) (hm : MemSpecs rt rt.budget)
+    (hal : RustAllocSpec rt S) (hres : ReserveS Stp rt S) (hbl : BlockLanesS Stp rt Sb)
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (hSr : S ≤ Sr) (hSb : Sb ≤ Sr) (hSd : S ≤ Sd) (hSw : Sd ≤ Sw)
-    (hsort : IpnsortHoleSpec rt Ss) (hfills : FillsRun AtStop (rt.withBudget S) Sbuild cd T pool wp cell tb sc) :
-    BuildLibs (rt.withBudget S) Sbuild Sr Ss Sd cd T pool wp cell tb sc := by
+    (hsort : SortS Stp rt Ss) (hfills : FillsRun Stp (rt.withBudget S) Sbuild cd T pool wp cell tb sc) :
+    BuildLibs Stp (rt.withBudget S) Sbuild Sr Ss Sd cd T pool wp cell tb sc := by
   subst htb hoff
   obtain ⟨-, -, -, -, hmal, -, -, -, hfree, -, htls, -⟩ := contracts_up hrc.1 hSr
   exact {
@@ -125,9 +125,9 @@ theorem buildLibs_of_contracts (hrc : RuntimeContracts rt S Sw tb cell off) (hm 
     lone := loneLib_of_memSpecs hrc hm
     alloc := rustAllocSpec_up hal hSr
     free := hfree
-    reserve := reserveSpecFor_up (by decide) hres hSr
+    reserve := hres.up hSr
     sort := hsort
-    blockLanes := blockLanesIntoSpec_up hbl hSb
+    blockLanes := hbl.up hSb
     fills := hfills }
 
 omit [Host] in

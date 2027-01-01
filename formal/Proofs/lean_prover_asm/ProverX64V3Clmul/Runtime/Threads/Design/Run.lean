@@ -1,8 +1,7 @@
 /-!
 # The threads of the prover's process: the run relation, with store buffers (DESIGN DRAFT)
 
-Not trusted, not used: no proof rests on this file until the coordinator and Cody have read
-`docs/ai/prover-fv/drafts/live/THREADS.md`. It states how a process of several threads steps, for any machine
+Not trusted: no proof of a row of the plan may rest on this file yet. It states how a process of several threads steps, for any machine
 whose one-thread step is given (`Arch`); `X64.lean` gives the x86-64 instance. The store buffers are IN the model:
 everything is proved over it, and nothing rests on a reduction to sequential consistency.
 

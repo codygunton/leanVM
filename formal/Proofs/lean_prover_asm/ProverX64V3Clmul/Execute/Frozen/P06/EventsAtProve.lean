@@ -145,9 +145,9 @@ theorem HeadMeets.goes (h : HeadMeets rt L tls c s st) (hRC : RuntimeContracts r
 /-- **The third clause gives its conclusion at this state**, where the segments all run. -/
 theorem JoinMeets.goes {s' : WalkState GPow} {gs : List SegOut} (h : JoinMeets rt L Sw tls cell off kl c s t yp p n st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off)
     (hrun : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs))) :
-    ∃ (es : List Emit) (ob : BitVec 64) (σ : RtState), Eventually (step1 Host.exe) (Joined s t yp p n es ob gs c) st ∨
+    ∃ (es : List Emit) (ob : BitVec 64) (σ : RtState), Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs c) st ∨
       Eventually (step1 Host.exe) (fun warm ↦ (AllocationAbort warm ∨ NamedSetupStop rt tls off kl StartRefused st warm) ∨
-        ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (Joined s t yp p n es ob gs (c.rebase σ1 pn)) warm) st := by
+        ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs (c.rebase σ1 pn)) warm) st := by
   obtain ⟨h1, h2, h3, ⟨kw, h4⟩, h5, h6, h7, h8, es, bl, own, σ, tb, ob, h9, h10⟩ := h
   have g := (p06_eventsFixed hRC hF hdk).2.2 c kw s t yp p n es bl own σ tb st ob s' gs h1 h2 h3 h4 h5 h6 h7 h8 h9 hrun
   rcases h10 with ⟨P, l, W⟩ | ⟨⟨I, line, Sd, W⟩, hC⟩

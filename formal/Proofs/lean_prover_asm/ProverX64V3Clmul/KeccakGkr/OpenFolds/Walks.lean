@@ -56,7 +56,6 @@ def s155 : SState := initRo [1] [216, 8] [(.rsp, .ptr 0 8)] [("free@GOTPCREL", 1
 /-- The task's place in the output. -/
 def outT : Sym := add64 (.load 0 80 8) (mulL (.reg .r15) 56)
 def s159 : SState := init [216, 56] [(.rsp, .ptr 0 8)] [] [] [(outT, 1, 0)]
-def sErr : SState := init [216] [(.rsp, .ptr 0 8)] [] [] [(.load 0 16 8, 0, 32)]
 
 end
 

@@ -28,6 +28,10 @@ structure TaskEnv.Model (v : TaskEnv) (sh : Shape) (committed : Array K) (point 
   cnt : v.cnt = 2 ^ sh.slotLog
   n : v.n = sh.n
   fit : 2 ^ sh.slotLog * sh.n < 2 ^ 64
+  cl : 2 ^ sh.slotLog * sh.n ≤ v.cl
+  hl : sh.n >>> 8 ≤ v.hl
+  f48 : v.f48 = 32
+  f40 : v.f40 = 768
   cb : ∀ i, v.cb i = ((committed.getD (i / 8) 0).lane >>> (8 * (i % 8)).toUInt64).toUInt8
   hb : ∀ i, v.hb i = ProverAsm.Mle.byteOf ((eqTable (point.drop 8)).getD (i / 24) 0) (i % 24)
   nibs : v.nibs = (ProverAsm.Mle.bitFoldNew (eqTable (point.take 8))).nibbles
@@ -35,6 +39,23 @@ structure TaskEnv.Model (v : TaskEnv) (sh : Shape) (committed : Array K) (point 
 end
 
 public section
+
+/-- **The model's environment fits the job's tasks**, `256` rows of one slot each. -/
+theorem TaskEnv.Model.fits {v : TaskEnv} {sh : Shape} {committed : Array K} {point : List E} (h : v.Model sh committed point) :
+    v.Fits (2 ^ sh.slotLog) ((sh.n >>> 8) * 2 ^ sh.slotLog) where
+  cnt := h.cnt
+  n48 := h.f48
+  n40 := h.f40
+  high t ht := by rw [h.cnt]; exact Nat.lt_of_lt_of_le ((Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).2 ht) h.hl
+  win t ht := by
+    have h1 : t / 2 ^ sh.slotLog < sh.n >>> 8 := (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).2 ht
+    have h2 : t % 2 ^ sh.slotLog < 2 ^ sh.slotLog := Nat.mod_lt _ (Nat.two_pow_pos _)
+    have h3 : sh.n >>> 8 * 256 ≤ sh.n := by rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_mul_le_self _ _
+    have h4 := Nat.mul_le_mul_right sh.n (Nat.succ_le_of_lt h2)
+    have h5 := h.cl
+    rw [Nat.succ_mul] at h4
+    rw [h.cnt, h.n]
+    omega
 
 /-! ## The sums -/
 

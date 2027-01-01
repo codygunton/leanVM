@@ -8,8 +8,8 @@ import ProverAsm.Heavy
 # Closure1 from the runtime's contracts, and its invariant with every slot empty (x86-64)
 
 - `closure1_placed`: Closure1's contract, from its placement and `Witness::layer`'s, on a witness
-  laid out as `WitLayer.WitAt` says, and the runtime's contracts (`Contracts`): `layer_spec`
-  discharges the closure's `LayerSpec`. `closure1_run_placed`: its run, with the bytes it writes.
+  laid out as `WitLayer.WitAt` says, and the runtime's contracts (`Contracts`): `layer_has`
+  discharges the closure's `LayerHas`. `closure1_run_placed`: its run, with the bytes it writes.
 - `SkipInv.congr`: with every slot empty, the job's invariant reads only the job's bytes.
 - `skipHeap_empty`: with every slot empty, the job holds no block.
 -/
@@ -18,7 +18,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Skip
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Model.KeccakGkr ProverAsm.Model.KeccakGkr.Clmul
-open ProverX64V3Clmul.KeccakGkr.WitLayer (WitV WitAt WitFp blocksOf layer_spec witFrame)
+open ProverX64V3Clmul.KeccakGkr.WitLayer (WitV WitAt WitFp blocksOf HasBlock layer_has witFrame)
 
 public section
 
@@ -29,28 +29,31 @@ theorem workerId_tlsld : workerId ++ "@TLSLD" = workerIdTlsIndexLabel := by deci
 variable [Host] {k kl : Nat} {rt : Runtime} {S S' : Nat} {tbs : Nat → BitVec 64} {off : Nat}
   {E : SkipEnv} {M : SkipModel} {vt : BitVec 64}
 
-/-- **Closure1's run from the runtime's contracts**, on a witness laid out as `V`. -/
+/-- **Closure1's run from the runtime's contracts**, on a witness laid out as `V` that has the tasks' blocks. -/
 theorem closure1_run_placed (hp : Placed SkipClmulSkipBlockClosure1.code k)
     (hl : Placed WitnessLayer.code kl) (hS : closure1Frame + S' ≤ S)
     (hC : Contracts rt S' (tbs 0) E.cell off) (h16 : 16 ≤ S')
     (htls : E.tlsIndex = addrOf workerIdTlsIndexLabel) (V : WitV) (hb : M.blocks = blocksOf V)
+    (hhas : ∀ s < (M.W.rounds M.step).length, ∀ g < M.W.written, HasBlock V ((M.W.rounds M.step).getD s 0) g)
     (Keep : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) :
-    Closure1Run rt S tbs off E M vt (WitAt E.wit V) (WitFp E.wit V) Keep Ready := by
+    Closure1Run (SkipStop k) rt S tbs off E M vt (WitAt E.wit V) (WitFp E.wit V) Keep Ready := by
   obtain ⟨-, hcell, hmc, -, hms, -, hmal, hca, -, hpm, -, -, htg, hplt, -⟩ := hC
-  refine closure1_run hp hS hmal hca hpm hms hmc htg hplt ?_ ?_ ?_ (witFrame E.wit V)
+  refine closure1_run hp hS hmal hca hpm hms hmc htg hplt ?_ ?_ (Has := HasBlock V) ?_ hhas (witFrame E.wit V)
     (Stage.stageSpec hp) Ready
   · rw [workerId_dtpoff]; exact hcell
   · rw [workerId_tlsld]; exact htls
-  · rw [hb]; exact layer_spec hl h16 E.wit V _
+  · rw [hb]; exact layer_has hl h16 E.wit V
 
-/-- **Closure1's contract from the runtime's contracts**, on a witness laid out as `V`. -/
+/-- **Closure1's contract from the runtime's contracts**, on a witness laid out as `V` that has the tasks' blocks: a claim stops only
+where one of its allocations failed. -/
 theorem closure1_placed (hp : Placed SkipClmulSkipBlockClosure1.code k)
     (hl : Placed WitnessLayer.code kl) (hS : closure1Frame + S' ≤ S)
     (hC : Contracts rt S' (tbs 0) E.cell off) (h16 : 16 ≤ S')
     (htls : E.tlsIndex = addrOf workerIdTlsIndexLabel) (V : WitV) (hb : M.blocks = blocksOf V)
+    (hhas : ∀ s < (M.W.rounds M.step).length, ∀ g < M.W.written, HasBlock V ((M.W.rounds M.step).getD s 0) g)
     (Keep : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) :
-    Closure1Contract rt S tbs off E M vt (WitAt E.wit V) (WitFp E.wit V) Keep Ready :=
-  closure1_effect (closure1_run_placed hp hl hS hC h16 htls V hb Keep Ready)
+    Closure1To (SkipStop k) rt S tbs off E M vt (WitAt E.wit V) (WitFp E.wit V) Keep Ready :=
+  closure1_effect (closure1_run_placed hp hl hS hC h16 htls V hb hhas Keep Ready)
 
 end
 
@@ -120,7 +123,9 @@ theorem SkipInv.congr (h : SkipInv E M WitInv WitFp Keep d) (he : SlotsEmpty E M
       groups := fun n hn ↦ hws _ 3 (h.groups n hn) (by omega) (by omega) fun _ ↦ .groups
       wit := hwf _ _ h.wit fun p hp ↦ hag p (.inl (.wit hp))
       consts := ?_
-      rowsFit := h.rowsFit
+      enough := h.enough
+      writtenLe := h.writtenLe
+      rowsIn := h.rowsIn
       mapped := fun p hp ↦ by rw [hag p (.inl hp)]; exact h.mapped p hp
       noWrap := h.noWrap
       slotsMapped := fun i hi ↦ ?_

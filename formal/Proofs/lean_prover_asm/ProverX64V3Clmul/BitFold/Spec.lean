@@ -10,14 +10,15 @@ import ProverAsm.Runtime.X64.CallRuleTac
 
 - `tabs_run`, `nibs_run`: the runs between the calls of `malloc`, by the steps of any `Conf` that has the function's bytes: from the first
   `malloc`'s return to the cut `tabDone`, and from the second's to the function's return.
-- `new_spec`: placed anywhere, with the runtime's `malloc`, `memset` and `memcpy` meeting their contracts, `BitFold::new` returns as `NewPost`
-  says or stops (`NewSpec`): the two runs, with the calls taken by their contract (`MalAt.run`).
+- `new_ends`: the run with its named stops. `new_spec`: placed anywhere, with the runtime's `malloc`, `memset` and `memcpy` meeting their contracts, `BitFold::new` returns as `NewPost`
+  says or stops (`NewSpec`), at a panic for a row of another length or where a `malloc` failed: the two runs, with the calls taken by their contract (`MalAt.run`).
 -/
 
 namespace ProverX64V3Clmul.BitFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Field.BitFoldNew (code)
+open LeanVM.Parameters (E)
 
 public section
 
@@ -26,14 +27,14 @@ variable [Host] {k : Nat} {c : Call} {K : X64.Conf} {B : BitVec 64 → Prop}
 /-- **From the first `malloc`'s return to the end of the tables.** -/
 theorem tabs_run (hp : Placed code k) (he : Entry c) (hI : InK K B c) (hset : X64.MemsetR K c.S) (hcpy : X64.MemcpyR K c.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) NoH alloc1 (Pa1 B c) g st (rtRel c.σ.own)) :
-    Eventually K.tr (fun st' ↦ AtStop st' ∨ ∃ g', At2 k c.m0 frameSize (Out c) NoH tabDone (Pd c) g' st' (rtRel c.σ.own)) st := by
+    Eventually K.tr (fun st' ↦ ClaimNull (nullCalls k) st' ∨ ∃ g', At2 k c.m0 frameSize (Out c) NoH tabDone (Pd c) g' st' (rtRel c.σ.own)) st := by
   refine loop (fun n st ↦ ∃ j g, j ≠ 0 ∧ j ≤ 5 ∧ n = μ c j g st.data ∧
       At2 k c.m0 frameSize (Out c) (heap c j) (node j) (fact B c j) g st (rtRel c.σ.own))
     (fun _ st ⟨j, g, h0, h5, hn, h⟩ ↦ ?_) ⟨1, g, by decide, by decide, rfl, hA⟩
   by_cases e : j = 5
   · subst e
     exact .done _ (.inl (.inr ⟨g, h⟩))
-  suffices hG : Goal K B k AtStop c j g st from Eventually.monoR hG fun st' h' ↦
+  suffices hG : Goal K B k (ClaimNull (nullCalls k)) c j g st from Eventually.monoR hG fun st' h' ↦
     h'.imp .inl fun ⟨j', g', ⟨h1, h2⟩, hA', hlt⟩ ↦ ⟨_, hn ▸ hlt, j', g', h1, h2.2 h5, rfl, hA'⟩
   obtain rfl | rfl | rfl | rfl : j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 := by omega
   · exact alloc1_step hp he hI hset h
@@ -44,7 +45,7 @@ theorem tabs_run (hp : Placed code k) (he : Entry c) (hI : InK K B c) (hset : X6
 /-- **From the second `malloc`'s return to the function's.** -/
 theorem nibs_run (hp : Placed code k) (he : Entry c) (hI : InK K B c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) NoH alloc2 (Pa2 B c) g st (rtRel c.σ.own)) :
-    Eventually K.tr (Q c) st := by
+    Eventually K.tr (fun st' ↦ Ret c st' ∨ ClaimNull (nullCalls k) st') st := by
   refine eventually_trans _ _ _ _ (alloc2_step hp he hI hA) fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨j, g1, ⟨-, h1⟩, hA1, -⟩
   · exact .done _ (.inr h1)
@@ -52,7 +53,7 @@ theorem nibs_run (hp : Placed code k) (he : Entry c) (hI : InK K B c)
   refine loop (fun n st ↦ ∃ j g, ¬ j ≤ 5 ∧ n = μ c j g st.data ∧
       At2 k c.m0 frameSize (Out c) (heap c j) (node j) (fact B c j) g st (rtRel c.σ.own))
     (fun _ st ⟨j, g, h6, hn, h⟩ ↦ ?_) ⟨j, g1, h6, rfl, hA1⟩
-  suffices hG : Goal K B k (Q c) c j g st from Eventually.monoR hG fun st' h' ↦
+  suffices hG : Goal K B k (fun st' ↦ Ret c st' ∨ ClaimNull (nullCalls k) st') c j g st from Eventually.monoR hG fun st' h' ↦
     h'.imp_right fun ⟨j', g', ⟨_, h2⟩, hA', hlt⟩ ↦ ⟨_, hn ▸ hlt, j', g', fun h ↦ h6 (h2.1 h), rfl, hA'⟩
   obtain rfl | ⟨i, rfl⟩ : j = 6 ∨ ∃ i, j = i + 7 := by
     rcases Nat.lt_or_ge j 7 with h | h
@@ -77,11 +78,12 @@ theorem MalAt.run (he : Entry c) (hr : c.real) (ht : ∀ σ bl, c.tie σ bl) (hm
   · exact .inl ⟨h0, RtNow.same hrt hk hal.1 hlive (ht _ _)⟩
   · exact .inr ⟨h0, RtNow.alloc he hrt hk hal.1 hH hlive (ht _ _)⟩
 
-/-- **`BitFold::new` meets its contract**, the runtime's `malloc`, `memset` and `memcpy` meeting
-theirs. -/
-theorem new_spec (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
-    (hset : MemsetSpec rt S) (hcpy : MemcpySpec rt S) : NewSpec rt S := by
-  intro σ ws m0 hpre
+/-- **`BitFold::new`'s run and its named stops**: a panic for a row that is not of one of the lengths `chunkCounts`, or one of the two `malloc`s that
+failed (`nullCalls`). -/
+theorem new_ends (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S) (hset : MemsetSpec rt S) (hcpy : MemcpySpec rt S) {σ : RtState}
+    {ws : List E} {m0 : MachineData} (hpre : NewPre rt S σ ws m0) : Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NewPost rt S σ ws m0 st.data) ∨
+      (AtStop st ∧ ¬ (ws.length = 8 * (ws.length / 8) ∧ ws.length / 8 ∈ chunkCounts)) ∨ ClaimNull (nullCalls k) st) ⟨m0, Kraken.label! newLabel⟩ := by
   let c : Call := ⟨True, fun _ _ ↦ True, rt, S, σ, ws, m0⟩
   have he : Entry c := Entry.of hpre
   have hinv0 : rt.Inv σ m0.dmem := hpre.1.2.1
@@ -106,16 +108,21 @@ theorem new_spec (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpe
   rw [hp.label (j := 0) (by rfl), Nat.add_zero]
   refine Eventually.bind (X64.Conf.fix_run (entry_call hp he hI (entry_at he trivial)) (.of_inv hinv0 fun _ h ↦ h.elim)) fun st1 ⟨h1, _⟩ ↦ ?_
   rcases h1 with h1 | ⟨hM, hB⟩
-  · exact .done _ (.inr h1)
+  · exact .done _ (.inr (.inl h1))
   refine Eventually.bind (hM.run he trivial (fun _ _ ↦ trivial) hmal) fun st2 h2 ↦ ?_
   obtain ⟨g2, hA2⟩ := hB _ st2 h2 (key h2).2
   refine Eventually.bind (X64.Conf.fix_run (tabs_run hp he hI hset.toCallR hcpy.toCallR hA2) (key h2).1) fun st3 ⟨h3, hd3⟩ ↦ ?_
   rcases h3 with h3 | ⟨g3, hA3⟩
-  · exact .done _ (.inr h3)
+  · exact .done _ (.inr (.inr h3))
   refine Eventually.bind (X64.Conf.fix_run (tabDone_call hp he hI hA3) hd3) fun st4 ⟨⟨σ', hM4, hB4⟩, _⟩ ↦ ?_
   refine Eventually.bind (hM4.run he trivial (fun _ _ ↦ trivial) hmal) fun st5 h5 ↦ ?_
   obtain ⟨g5, hA5⟩ := hB4 _ st5 h5 (key h5).2
-  exact (X64.Conf.fix_run (nibs_run hp he hI hA5) (key h5).1).monoR fun st h ↦ h.1.imp_left fun h ↦ h.post trivial
+  exact (X64.Conf.fix_run (nibs_run hp he hI hA5) (key h5).1).monoR fun st h ↦ h.1.imp (fun h ↦ h.post trivial) .inr
+
+/-- **`BitFold::new` meets its contract**, the runtime's `malloc`, `memset` and `memcpy` meeting theirs. -/
+theorem new_spec (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
+    (hset : MemsetSpec rt S) (hcpy : MemcpySpec rt S) : NewSpec rt S := fun _ _ _ hpre ↦
+  (new_ends hp hmal hset hcpy hpre).mono fun _ h ↦ h.imp_right fun h ↦ h.elim And.left fun h ↦ (h.alloc nullCalls_exits).atStop
 
 end
 

@@ -7,7 +7,7 @@ public import ProverAsm.Runtime.SlotJob
 /-!
 # C12.12: `g_powers`'s claims are safe on the machine
 
-`powersClaimsSafe_slots`: the target's `D.SlotsOk` fails for the slot `WORKER_ID`'s word, which its hypotheses allow.
+`powersClaimsSafe_slots`: `powersClaimsSafe`'s conclusion `D.SlotsOk` fails for the slot `WORKER_ID`'s word, which its hypotheses allow.
 
 `powersClaimsSafeAt_holds`: the trampoline's confined walk (`gPowers_run`) makes the job a `LocalJob`
 (`ClaimRunIn.localJob`), which is safe (`LocalJob.safe`). At the END the claims tile the tasks and each wrote its chunks'
@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Pool.GPowers
 
 public section
 
-/-- **The target's `D.SlotsOk` does not follow**: with `WORKER_ID`'s word at `cell` as a slot, it fails. -/
+/-- **`D.SlotsOk` does not follow from `powersClaimsSafe`'s hypotheses**: with `WORKER_ID`'s word at `cell` as a slot, it fails. -/
 theorem powersClaimsSafe_slots [Kraken.Labels] (rt : Runtime) (S T off : Nat) (tbs : Nat → BitVec 64) (job : Job)
     (cell : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) (stk : Nat → BitVec 64)
     (mem : DataMem) (priv : BitVec 64 → Prop) :
@@ -55,7 +55,7 @@ private theorem words_of_bytes {M : DataMem} {base : BitVec 64} {n : Nat} (hb : 
   · congr 1; omega
   · omega
 
-/-- **C12.12, recommended form: `g_powers`'s claims are safe on the machine**, and at the END the buffer holds the
+/-- **C12.12: `g_powers`'s claims are safe on the machine**, and at the END the buffer holds the
 words `gWord j`, in a live block, with the runtime in place. -/
 theorem powersClaimsSafeAt_holds [Host] (k : Nat) (rt : Runtime) (S T off n cap : Nat) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (tbs : Nat → BitVec 64) (m : MachineData)

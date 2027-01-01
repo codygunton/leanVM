@@ -494,7 +494,7 @@ theorem c501_premises : ∃ (k : Nat) (m : MachineData), Placed ProverX64V3Clmul
 example : ∃ k m, Eventually (step1 Host.exe) (fun s => AtStop s ∨ s.pc = Host.addrOf (k + 3267)) ⟨m, Host.addrOf (k + 2656)⟩ := by
   obtain ⟨k, m, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := c501_premises
   exact ⟨k, m, (Deployment.C5.Target.PreCommitPacket_holds _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ m k h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13
-    h14).mono fun _ h => h.imp_right And.left⟩
+    h14).mono fun _ h => h.imp AllocStop.atStop And.left⟩
 
 #guard_axioms c501_premises
 

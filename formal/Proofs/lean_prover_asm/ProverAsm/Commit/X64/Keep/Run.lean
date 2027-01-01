@@ -98,6 +98,66 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
+/-- **The windows' calls in their order**: `C w` at the call for the window `w`, from which the run comes to the call for the window `w - 1`, and after the
+window `1` to `E`; or it stops (`Stp`). -/
+def Visits (C : Nat → MachineState → Prop) (Stp E : MachineState → Prop) : Nat → MachineState → Prop
+  | 0, s => E s
+  | w + 1, s => C (w + 1) s ∧ Eventually (step1 Host.exe) (fun s' => Visits C Stp E w s' ∨ Stp s') s
+
+theorem Visits.run {C : Nat → MachineState → Prop} {Stp E : MachineState → Prop} : ∀ {n : Nat} {s : MachineState}, Visits C Stp E n s →
+    Eventually (step1 Host.exe) (fun s => E s ∨ Stp s) s
+  | 0, _, h => .done _ (.inl h)
+  | _ + 1, _, h => h.2.bind fun _ hs => hs.elim Visits.run fun hs => .done _ (.inr hs)
+
+/-- Each call's facts may use that the run from the first state comes to it. -/
+theorem Visits.map {C C' : Nat → MachineState → Prop} {Stp Stp' E : MachineState → Prop} (hC : ∀ w s, C w s → C' w s) (hS : ∀ s, Stp s → Stp' s) :
+    ∀ {n : Nat} {s : MachineState}, Visits C Stp E n s → Visits C' Stp' E n s
+  | 0, _, h => h
+  | _ + 1, _, h => ⟨hC _ _ h.1, h.2.mono fun _ hs => hs.imp (Visits.map hC hS) (hS _)⟩
+
+/-- **The windows with their calls**: from `cL` with `n` windows left, the run comes to the call for the window `n`, then `n - 1`, to `1`, and then to `E`, or to a
+stop `Stp`. `hend` is the run from the loop's exits, `cFr` (the plan keeps nothing) and `cC` (the window copied). `R i` is the runtime with `i` windows left,
+and `transform` takes it from `R (i + 1)` to `R i`, its premises at `rt`. Each invariant is weaker with fewer windows left. -/
+theorem windows_visits {Stp : MachineState → Prop} {R : Nat → Runtime} (hw : ∀ i, Weaker (R i) rt)
+    (hR : ∀ i, Weaker (R (i + 1)) (R i)) (hp : Placed code k) {Sr Sm Ss : Nat} (hSr : Sr + 8 ≤ S) (hSm : Sm + 8 ≤ S)
+    (hmc : ∀ i, MemcpySpec (R i) Sm)
+    {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel} (hJF : JFrame σ0 T sc m0 J)
+    (hJR : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (hJT : SinkFoot σ0 T sc m0 msg j J) (hJS : ∀ i, SinkStep (R i) Sr σ0 T pool wp cell sc m0 msg j H J) (n : Nat)
+    (htr : ∀ i < n, TransformRunIn Stp (R (i + 1)) rt (R i) S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (h : CommitPre (R n) S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    {E : MachineState → Prop} (hend : ∀ s, ((∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cFr (PFr (R 0) σ0 T pool wp cell sc m0 J) g' s
+          (relK σ0 T sc m0)) ∨
+        ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC
+          (PC (R 0) σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0)) → Eventually (step1 Host.exe) (fun s => E s ∨ Stp s) s) :
+    ∀ {g : Nat → BitVec 64} {st : MachineState}, (g 48).toNat = n →
+      At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL (R n) σ0 T pool wp cell sc m0 J) g st
+        (relK σ0 T sc m0) →
+      Eventually (step1 Host.exe) (Visits (fun w s => s.pc = Kraken.label! transformLabel ∧ retOf s.data = Host.addrOf (k + 3568) ∧
+        ∃ b buf ev tb σ lines, CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b w buf ev tb σ lines s.data) Stp E n) st := by
+  have h0 : ∀ n, Weaker (R n) (R 0) := fun n => by
+    induction n with
+    | zero => exact .rfl
+    | succ n hn => exact (hR n).trans hn
+  induction n with
+  | zero =>
+    intro g st hn hA
+    obtain ⟨-, -, -, -, -, -, -, -, h0, -⟩ := hA.p
+    omega
+  | succ n ih =>
+    intro g st hn hA
+    refine (cL_visit (hw _) (hR n) hp h hSr (htr n (Nat.lt_succ_self n)) hJF hJR hJT (hJS n) hA).mono
+      fun c ⟨hpc, hret, ⟨b, ev, tb, σ, lines, _, hc⟩, hrun⟩ => ⟨⟨hpc, hret, b, g 42, ev, tb, σ, lines, hn ▸ hc⟩, hrun.bind fun s hs => ?_⟩
+    rcases hs with ⟨g', hT, hg'⟩ | hs
+    · refine (cT_step hp (h.weak (hR n)) hSm (hmc n) hJF hT).bind fun s' hs' => ?_
+      rcases hs' with ⟨g'', hL, he⟩ | ⟨h48, g'', hr⟩ | ⟨h48, g'', hr⟩
+      · exact (ih (fun i hi => htr i (Nat.lt_succ_of_lt hi)) (h.weak (hR n)) (by rw [he]; omega) hL).mono fun _ => .inl
+      · obtain rfl : n = 0 := by omega
+        exact hend _ (.inl ⟨_, hr⟩)
+      · obtain rfl : n = 0 := by omega
+        exact hend _ (.inr ⟨_, hr⟩)
+    · exact .done _ (.inr hs)
+
 /-- **The windows**: from `cL` with `n` windows left to `cFr` (the plan keeps nothing) or `cC` (the window copied), or a
 stop of `transform` (`Stp`). `R i` is the runtime with `i` windows left, and `transform` takes it from `R (i + 1)` to
 `R i`, its premises at `rt`. Each invariant is weaker with fewer windows left. -/
@@ -117,25 +177,8 @@ theorem windows_runIn {Stp : MachineState → Prop} {R : Nat → Runtime} (hw : 
           (relK σ0 T sc m0)) ∨
         ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC
           (PC (R 0) σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0)) ∨ Stp s) st := by
-  induction n with
-  | zero =>
-    intro g st hn hA
-    obtain ⟨-, -, -, -, -, -, -, -, h0, -⟩ := hA.p
-    omega
-  | succ n ih =>
-    intro g st hn hA
-    have h0 : ∀ n, Weaker (R n) (R 0) := fun n => by
-      induction n with
-      | zero => exact .rfl
-      | succ n hn => exact (hR n).trans hn
-    refine (cL_stepIn (hw _) (hR n) hp h hSr (htr n (Nat.lt_succ_self n)) hJF hJR hJT (hJS n) hA).bind fun s hs => ?_
-    rcases hs with ⟨g', hT, hg'⟩ | hs
-    · refine (cT_step hp (h.weak (hR n)) hSm (hmc n) hJF hT).bind fun s' hs' => ?_
-      rcases hs' with ⟨g'', hL, he⟩ | ⟨g'', hr⟩ | ⟨g'', hr⟩
-      · exact ih (fun i hi => htr i (Nat.lt_succ_of_lt hi)) (h.weak (hR n)) (by rw [he]; omega) hL
-      · exact .done _ (.inl (.inl ⟨_, At2.weaken hr fun hp => PE.weak (h0 n) hp⟩))
-      · exact .done _ (.inl (.inr ⟨_, At2.weaken hr fun hp => PE.weak (h0 n) hp⟩))
-    · exact .done _ (.inr hs)
+  intro g st hn hA
+  exact (windows_visits hw hR hp hSr hSm hmc hJF hJR hJT hJS n htr h (fun s hs => .done s (.inl hs)) hn hA).bind fun _ h => h.run
 
 /-- `windows_runIn` at one runtime, with each stop. -/
 theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
@@ -301,6 +344,7 @@ theorem keep_to_call (hp : Placed code k) {rt1 rt2 : Runtime} {F : Prop} (hw : W
         fun _ ⟨h1, h2, _, _, _, _, _, _, _, hc, hi⟩ => .inl ⟨h1, h2, hQ _ _ _ _ _ _ _ _ hc, _, hi⟩)
     fun hs => .done _ (.inr hs)
 
+#guard_axioms windows_visits
 #guard_axioms windows_runIn
 #guard_axioms windows_run
 #guard_axioms keep_to_windows

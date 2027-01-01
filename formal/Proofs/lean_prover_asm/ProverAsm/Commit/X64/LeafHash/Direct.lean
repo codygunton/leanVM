@@ -151,13 +151,15 @@ theorem Pre.bufAt_sub [Kraken.Labels] (_hp : Pre c) {a : BitVec 64} {len : Nat}
   refine ⟨fun i hi => by rw [addr_add]; exact hm _ (by omega), by unfold NoWrap at *; omega,
     Apart.sub hap (by omega) (by omega)⟩
 
-/-- **The `Direct` arm's call**: `hash_many_from_state_uninit` on the rows in place, then the
-epilogue. -/
-theorem direct_call {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : Run rt c tr) (ht : c.tag ≠ 1)
+/-- **The `Direct` arm's call of `hash_many_from_state_uninit`**: its arguments, the memory there and its precondition. -/
+theorem direct_at {rt : Runtime} (hpre : Pre c) (hr : RunLib rt c tr) (ht : c.tag ≠ 1)
     (hA : At2 k c.m0 fsz c.Out NoH entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩) {st1 : MachineState}
-    (hm : Match (entry.envAt k (gE c) c.m0) wEntry.S0 st1.data)
-    (hpc : Stop.Ok (entry.envAt k (gE c) c.m0) k st1 (.call hashManySym 44)) :
-    Eventually tr (Done c) st1 := by
+    (hm : Match (entry.envAt k (gE c) c.m0) wEntry.S0 st1.data) :
+    (rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 fsz ∧ reg st1.data .rdi = c.rows ∧ reg st1.data .rsi = reg c.m0 .rdx ∧
+      reg st1.data .rdx = BitVec.ofNat 64 c.rb ∧ reg st1.data .rcx = c.h + 16#64 ∧ reg st1.data .r8 = c.out ∧
+      (reg st1.data .r9).toNat = 32 * c.count) ∧
+      (∀ p, ¬c.frame p → st1.data.dmem.get? p = c.m0.dmem.get? p) ∧
+      (∀ q, ProverAsm.Keccak.X64.hashManyWr c.S st1.data q → c.Wr q) ∧ HashManyPre rt c.S st1.data := by
   have hrows := hpre.direct ht
   obtain ⟨g17, g5, -, -⟩ := entry_ghosts c
   have g17' : gE c 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := g17
@@ -246,6 +248,22 @@ theorem direct_call {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : Run
     · show GotAt st1.data _ [(reg st1.data .r8, (reg st1.data .r9).toNat)] ["memcpy"]
       rw [hr8, hr9]
       exact hpre.gotAt_callee (fun p hp _ => hsame p hp) hrsp fun l hl => (hpre.slot hl).2.2.2
+  exact ⟨⟨hrsp, hrdi, hrsi, hrdx, hrcx, hr8, hr9⟩, hsame, hWr1, hpre1⟩
+
+/-- **The `Direct` arm's call**: `hash_many_from_state_uninit` on the rows in place, then the
+epilogue. -/
+theorem direct_call {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : Run rt c tr) (ht : c.tag ≠ 1)
+    (hA : At2 k c.m0 fsz c.Out NoH entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩) {st1 : MachineState}
+    (hm : Match (entry.envAt k (gE c) c.m0) wEntry.S0 st1.data)
+    (hpc : Stop.Ok (entry.envAt k (gE c) c.m0) k st1 (.call hashManySym 44)) :
+    Eventually tr (Done c) st1 := by
+  have hrows := hpre.direct ht
+  obtain ⟨hn, hfs, hle, hlt, hst, hfb⟩ := hpre.rsp
+  have hrbN : (BitVec.ofNat 64 c.rb).toNat = c.rb := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (wordOf_lt _ _ (by decide))]
+  obtain ⟨⟨hrsp, hrdi, hrsi, hrdx, hrcx, hr8, hr9⟩, hsame, hWr1, hpre1⟩ := direct_at hpre hr.toRunLib ht hA hm
+  have hbufS := hpre.bufAt_sub hpre.bufH (o := 16) (len' := 200) (by omega) (by omega)
+  rw [show c.h + BitVec.ofNat 64 16 = c.h + 16#64 from rfl] at hbufS
   -- The callee's accesses: its stack, the digests, the rows, the state, the tables, its GOT slot.
   have hh16 : (reg st1.data .rcx).toNat = c.h.toNat + 16 := by
     rw [hrcx]; exact toNat_add_ofNat _ 16 (by have := hpre.bufH.2.1; unfold NoWrap at this; omega)
@@ -297,12 +315,15 @@ theorem direct_call {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : Run
       Nat.mul_div_cancel_left _ (by decide)] at h
     exact h
 
-/-- **From the entry**: the `Direct` arm returns as `LeafHashSpec` says; the `Staged` arm, from the
+/-- **From the entry** to `G`: the `Direct` arm from its call, as `hD` says; the `Staged` arm, from the
 first `div` on, as `hS` says. -/
-theorem entry_spec {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : Run rt c tr)
+theorem entry_spec {rt : Runtime} {G : MachineState → Prop} (hp : Placed code k) (hpre : Pre c) (hr : RunLib rt c tr)
+    (hD : c.tag ≠ 1 → At2 k c.m0 fsz c.Out NoH entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩ →
+      ∀ st1 : MachineState, Match (entry.envAt k (gE c) c.m0) wEntry.S0 st1.data →
+      Stop.Ok (entry.envAt k (gE c) c.m0) k st1 (.call hashManySym 44) → Eventually tr G st1)
     (hS : c.tag = 1 → ∀ st1 : MachineState, Match (entry.envAt k (gE c) c.m0) wEntry.S3 st1.data →
-      st1.pc = Host.addrOf (k + 32) → Eventually tr (Done c) st1) :
-    Eventually tr (Done c) ⟨c.m0, Host.addrOf k⟩ := by
+      st1.pc = Host.addrOf (k + 32) → Eventually tr G st1) :
+    Eventually tr G ⟨c.m0, Host.addrOf k⟩ := by
   have hA : At2 k c.m0 fsz c.Out NoH entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩ :=
     at_entry hpre (fun p _ => rfl)
   obtain ⟨-, g5, -, -⟩ := entry_ghosts c
@@ -327,7 +348,7 @@ theorem entry_spec {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : Run 
     ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_,
       fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `Direct`.
-    refine direct_call hp hpre hr (fun h => ?_) hA hm hpc
+    refine hD (fun h => ?_) hA st1 hm hpc
     have := (htag _ (by simpa [CondsOk, AllOf, SBool.eval] using hc.1)).mp h
     simp at this
   · -- A zero `image`: ruled out.

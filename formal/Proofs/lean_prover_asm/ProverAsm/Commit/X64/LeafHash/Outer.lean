@@ -99,10 +99,18 @@ theorem Pre.out_toNat (hpre : Pre c) {a l : Nat} (h : a + l ≤ 32 * c.count) (h
   rw [hstN] at hap
   refine ⟨toNat_add_ofNat _ _ (by omega), hnw, by omega⟩
 
-/-- **The call of `hash_many_from_state_uninit`** on the tile's slots: the digests of its rows. -/
-theorem stepC {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) {t : Nat}
+/-- **At the call of `hash_many_from_state_uninit` on tile `t`**: its entry, where it returns, its arguments and its precondition. -/
+@[expose] def TileCall (rt : Runtime) (k : Nat) (c : Call) (t : Nat) (st : MachineState) : Prop :=
+  st.pc = Kraken.label! hashManySym ∧ retOf st.data = Host.addrOf (k + cutH.i) ∧ HashManyPre rt c.S st.data ∧
+    reg st.data .rdi = rspOf st.data + 208#64 ∧ reg st.data .rcx = c.h + BitVec.ofNat 64 24 ∧
+    reg st.data .r8 = c.out + BitVec.ofNat 64 (32 * (t * c.pt)) ∧ (reg st.data .r9).toNat = 32 * c.nr t ∧ 0 < c.nr t ∧ c.nr t ≤ c.count
+
+/-- **The tile's slots filled, the run reaches its call of `hash_many_from_state_uninit`** (`TileCall`); from there, with the callee's contract, the
+digests of the tile's rows. -/
+theorem stepC_call {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : RunLib rt c tr) {t : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutC (PF c t) g st) :
-    Eventually tr (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutH (PH c t) g' st') st := by
+    Eventually tr (fun st1 => TileCall rt k c t st1 ∧ (Run rt c tr →
+      Eventually tr (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutH (PH c t) g' st') st1)) st := by
   obtain ⟨hx, hmem⟩ := hA.p
   have hgl := hx.2.1
   have ht := hx.1
@@ -235,6 +243,7 @@ theorem stepC {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (h
       have := (hpre.slot hl).2.2.2
       unfold Apart at this ⊢
       rw [hoN]; omega
+  refine .done _ ⟨⟨hpc.1, hpc.2, hpre1, by rw [hrdi, hrsp], hrcx, hr8, hr9N, hnr1, by omega⟩, fun hr => ?_⟩
   -- The callee's accesses: its stack, the tile's digests, the tile, the state, the tables, its GOT
   -- slot.
   have hRd1 : ∀ q, ProverAsm.Keccak.X64.hashManyRd c.S st1.data q → c.Rd q := fun q h => by
@@ -337,6 +346,11 @@ theorem stepC {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (h
       rw [hstB] at h
       exact h
 
+/-- **The call of `hash_many_from_state_uninit`** on the tile's slots: the digests of its rows. -/
+theorem stepC {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) {t : Nat}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutC (PF c t) g st) :
+    Eventually tr (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutH (PH c t) g' st') st :=
+  (stepC_call hp hpre hs hr.toRunLib hA).bindR fun _ h => h.2 hr
 
 omit [Host] in
 /-- A tile's first rows' tails advanced by a tile. -/
@@ -445,44 +459,77 @@ theorem outer {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (h
     omega
   | succ n ih =>
     intro t g st hn hA
-    refine (stepL hp hpre hs hr hA).bindR fun st1 ⟨g1, h1⟩ => (stepX hp hpre hs hr h1).bindR
+    refine (stepL hp hpre hs hr.toRunLib hA).bindR fun st1 ⟨g1, h1⟩ => (stepX hp hpre hs hr.toRunLib h1).bindR
       fun st2 ⟨g2, h2⟩ => (stepC hp hpre hs hr h2).bindR fun st3 ⟨g3, h3⟩ =>
         (stepH hp hpre hs hr h3).bindR fun st4 h4 => ?_
     rcases h4 with h4 | ⟨g4, h4⟩
     · exact .done _ h4
     · exact ih (t + 1) g4 st4 (by omega) h4
 
+/-- **The `Staged` arm** from the entry's first `div` to the first tile's head, or to the return with no digests. -/
+theorem staged_head {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : RunLib rt c tr) {st1 : MachineState}
+    (hm : Match (entry.envAt k (gE c) c.m0) wEntry.S3 st1.data) (hpc : st1.pc = Host.addrOf (k + 32)) :
+    Eventually tr (fun st => (Done c st ∧ c.count = 0) ∨ ∃ g, At2 k c.m0 fsz c.Out NoH cutL (PL c 0) g st) st1 :=
+  (staged_div hp hpre hs hr hm hpc).bindR fun _ hA => (staged_memset hp hpre hs hr hA).bindR
+    fun _ ⟨_, h2⟩ => (staged_afterMemset hp hpre hs hr h2).bindR fun _ h3 => h3.elim (fun h => .done _ (.inl h))
+      fun ⟨_, h3⟩ => (staged_toL hp hpre hs hr h3).monoR fun _ h => .inr h
+
 /-- **The `Staged` arm**, from the entry's first `div`. -/
 theorem staged {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) {st1 : MachineState}
     (hm : Match (entry.envAt k (gE c) c.m0) wEntry.S3 st1.data)
     (hpc : st1.pc = Host.addrOf (k + 32)) : Eventually tr (Done c) st1 :=
-  (staged_div hp hpre hs hr hm hpc).bindR fun _ hA => (staged_memset hp hpre hs hr hA).bindR
-    fun _ ⟨_, h2⟩ => (staged_afterMemset hp hpre hs hr h2).bindR fun _ h3 => h3.elim (.done _)
-      fun ⟨_, h3⟩ => (staged_toL hp hpre hs hr h3).bindR fun st4 ⟨g4, h4⟩ =>
-        outer hp hpre hs hr _ 0 g4 st4 rfl h4
+  (staged_head hp hpre hs hr.toRunLib hm hpc).bindR fun st4 h => h.elim (fun h => .done _ h.1)
+    fun ⟨g4, h4⟩ => outer hp hpre hs hr _ 0 g4 st4 rfl h4
+
+/-- A hasher with the tag `1`, as `Stg` reads it. -/
+theorem Pre.stg (hpre : Pre c) (htag : c.tag = 1) : Stg c := by
+  obtain ⟨hrows, hrb, himg, himgLe, hT⟩ := hpre.staged htag
+  exact ⟨htag, hrows, hrb, himg, by simpa [stageTileBytes] using himgLe,
+    by simpa [stageTileBytes] using hT, hpre.rowsLt, hpre.outLt⟩
+
+/-- **The first call of `hash_many_from_state_uninit`**, by the hasher's tag: on the rows in place (`Direct`), or on the first tile (`Staged`). -/
+@[expose] def FirstCall (rt : Runtime) (k : Nat) (c : Call) (st : MachineState) : Prop :=
+  (c.tag ≠ 1 ∧ st.pc = Kraken.label! hashManySym ∧ retOf st.data = Host.addrOf (k + 44) ∧ HashManyPre rt c.S st.data ∧
+    reg st.data .rdi = c.rows ∧ reg st.data .rsi = reg c.m0 .rdx ∧ reg st.data .rdx = BitVec.ofNat 64 c.rb ∧
+    reg st.data .rcx = c.h + 16#64 ∧ reg st.data .r8 = c.out ∧ (reg st.data .r9).toNat = 32 * c.count) ∨
+  (c.tag = 1 ∧ TileCall rt k c 0 st)
+
+/-- **With digests to write, the run reaches its first call** (`FirstCall`), from the contracts of `memset` and `memcpy` alone. -/
+theorem leaf_hash_call {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : RunLib rt c tr) (h0 : 0 < c.count) :
+    Eventually tr (FirstCall rt k c) ⟨c.m0, Host.addrOf k⟩ := by
+  refine entry_spec hp hpre hr (fun ht hA st1 hm hpc => ?_) fun htag st1 hm hpc => ?_
+  · obtain ⟨⟨-, h1, h2, h3, h4, h5, h6⟩, -, -, h7⟩ := direct_at hpre hr ht hA hm
+    exact .done _ (.inl ⟨ht, hpc.1, hpc.2, h7, h1, h2, h3, h4, h5, h6⟩)
+  · have hs := hpre.stg htag
+    refine (staged_head hp hpre hs hr hm hpc).bindR fun _ h => h.elim (fun h => absurd h.2 (by omega)) fun ⟨_, h1⟩ =>
+      (stepL hp hpre hs hr h1).bindR fun _ ⟨_, h2⟩ => (stepX hp hpre hs hr h2).bindR fun _ ⟨_, h3⟩ =>
+        (stepC_call hp hpre hs hr h3).monoR fun _ h => .inr ⟨htag, h.1⟩
 
 /-- **`LeafHasher::hash`'s run** under any step relation the run goes under (`Run`). -/
 theorem leaf_hash_run {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : Run rt c tr) :
     Eventually tr (Done c) ⟨c.m0, Kraken.label! leafHashSym⟩ := by
   rw [show Kraken.label! leafHashSym = Host.addrOf k from (hp.label (j := 0) rfl).trans (by rw [Nat.add_zero])]
-  refine entry_spec hp hpre hr fun htag st1 hm hpc => staged hp hpre ?_ hr hm hpc
-  obtain ⟨hrows, hrb, himg, himgLe, hT⟩ := hpre.staged htag
-  exact ⟨htag, hrows, hrb, himg, by simpa [stageTileBytes] using himgLe,
-    by simpa [stageTileBytes] using hT, hpre.rowsLt, hpre.outLt⟩
+  exact entry_spec hp hpre hr.toRunLib (fun ht hA _ hm hpc => direct_call hp hpre hr ht hA hm hpc)
+    fun htag _ hm hpc => staged hp hpre (hpre.stg htag) hr hm hpc
+
+/-- The contracts of `memset` and `memcpy` make `step1` a relation the run goes under up to its calls of `hash_many_from_state_uninit`. -/
+theorem RunLib.ofLib {rt : Runtime} (hMS : MemsetSpec rt c.S) (hMC : MemcpySpec rt c.S) (hd : DataRule rt c.Wr c.m0) :
+    RunLib rt c (step1 Host.exe) :=
+  ⟨fun _ _ h => Kraken.Effects.AllAcc.all h,
+    fun m ⟨h1, h2, h3, _⟩ => hMC m ⟨h1, h2, h3⟩, fun m ⟨h1, h2, h3, _⟩ => hMS m ⟨h1, h2, h3⟩, hd⟩
 
 /-- The callees' contracts make `step1` a relation the run goes under. -/
 theorem Run.ofCallees {rt : Runtime} (hc : LeafHashCallees rt c.S) (hd : DataRule rt c.Wr c.m0) :
     Run rt c (step1 Host.exe) :=
   let ⟨hHM, hMS, hMC⟩ := hc
-  ⟨fun _ _ h => Kraken.Effects.AllAcc.all h, fun m h => hHM m h.1,
-    fun m ⟨h1, h2, h3, _⟩ => hMC m ⟨h1, h2, h3⟩, fun m ⟨h1, h2, h3, _⟩ => hMS m ⟨h1, h2, h3⟩, hd⟩
+  ⟨.ofLib hMS hMC hd, fun m h => hHM m h.1⟩
 
 /-- `hash_many_from_state_uninit`'s confined contract makes `step0In` within `c.Rd` and `c.Wr` a
 relation the run goes under, `memset` and `memcpy` one step each. -/
 theorem Run.ofIn (hHM : ProverAsm.Keccak.X64.HashManySpecIn c.S) (rt : Runtime) (hb : rt.budget ≤ c.S)
     (hd : DataRule rt c.Wr c.m0) : Run rt c (step0In Host.exe rt c.Rd c.Wr) :=
-  ⟨fun _ _ h => .inl (step1Acc_iff.mp h), hHM.specR hb, ProverAsm.Keccak.X64.memcpy_specR hb,
-    ProverAsm.Keccak.X64.memset_specR hb, hd⟩
+  ⟨⟨fun _ _ h => .inl (step1Acc_iff.mp h), ProverAsm.Keccak.X64.memcpy_specR hb,
+    ProverAsm.Keccak.X64.memset_specR hb, hd⟩, hHM.specR hb⟩
 
 end
 

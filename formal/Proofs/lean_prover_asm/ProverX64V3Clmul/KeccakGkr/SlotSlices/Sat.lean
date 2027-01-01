@@ -225,7 +225,7 @@ theorem slot_off {q : BitVec 64} (h : InRange (0x3000000#64) 128 q) : ¬ readE q
   have e : (0x3000000#64).toNat = 0x3000000 := rfl
   omega
 
-theorem env_model : (envE committed point).Model ⟨8, 25⟩ committed point := ⟨rfl, rfl, by decide, fun _ ↦ rfl, fun _ ↦ rfl, rfl⟩
+theorem env_model : (envE committed point).Model ⟨8, 25⟩ committed point := ⟨rfl, rfl, by decide, Nat.le_of_ble_eq_true rfl, Nat.le_of_ble_eq_true rfl, rfl, rfl, fun _ ↦ rfl, fun _ ↦ rfl, rfl⟩
 
 section
 attribute [local instance] hostE
@@ -329,8 +329,7 @@ theorem job_in (rt : Runtime) (m0 : MachineData) (k : Nat) {job : Job} (hd : job
     rw [Nat.div_eq_of_lt hi, Nat.mod_eq_of_lt hi]
     rfl
   pos := Nat.one_pos
-  small := by show 3072 * 1 < 2 ^ 64; decide
-  stops _ h := h
+  small := by show 1 < 3002399751580331; decide
 
 /-- **The premises of `slices_dispatch` on the job hold together**, for every runtime, committed array and point, on a host that has the code. -/
 theorem slices_premises_sat (rt : Runtime) (m0 : MachineData) : ∃ (h : Host) (k : Nat) (x : Ctx) (job : Job) (J : BitVec 64 → Prop) (e : DataMem) (v : TaskEnv),

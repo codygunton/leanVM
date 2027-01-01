@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Shim
 public import ProverAsm.Model.KeccakGkr.Clmul.LayerLink
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Runtime.X64.JobSpecTo
 public import ProverX64V3Clmul.KeccakGkr.Skip.Tables
 
 /-!
@@ -17,11 +18,11 @@ slot (`WORKER_ID`, `Chunks::get`), fills it on the worker's first claim with
 `SkipBlock::run` on the task's block (`Witness::layer`), then `add_mul` of every slot's sum into the
 totals. The model of one task is `skipTask` (`LayerLink.lean`), the one `mixedTotals` folds.
 
-The contract is a `JobSpec` (`Closure1Contract`):
+The contract is a `JobSpec` (`Closure1Contract`; `Closure1To` names its stops):
 
 - `SkipEnv` names the addresses the closure's pointer chain reaches; `EnvAt` says memory holds them
   and the model's inputs (`SkipModel`): the weights `ws`, the groups `gs`, the layer's rounds and
-  counts, and the witness's invariant for `Witness::layer` (`LayerSpec`).
+  counts, and the witness's invariant for `Witness::layer` (`LayerHas`).
 - A slot's state that outlives a claim is its weights' three vectors and its totals (`SlotVal`,
   read by `slotAbs`): `run` clears the sums and overwrites the packs, cofactors and factors before
   it reads them.
@@ -49,6 +50,19 @@ def layerLabel : Label := "_RNvMs1_NtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witne
 /-- Words in a block `Witness::layer` returns: `5 · 5 · 64` positions of eight words. -/
 abbrev blockWords : Nat := 12800
 
+/-- What a call of `Witness::layer` finds (`LayerSpec`). -/
+def LayerPre [Kraken.Labels] (S : Nat) (wit : BitVec 64) (WitInv : DataMem → Prop) (WitFp : BitVec 64 → Prop) (written : Nat) (m : MachineData) : Prop :=
+  StackOk m S ∧ reg m .rdi = wit ∧ (reg m .rdx).toNat < written ∧ WitInv m.dmem ∧
+    (∀ p, scratchRet m S p → ¬ WitFp p) ∧ m.df = false
+
+/-- What `Witness::layer` returns with (`LayerSpec`). -/
+def LayerPost [Kraken.Labels] (S : Nat) (WitFp : BitVec 64 → Prop) (blocks : ℕ → ℕ → ℕ → BitVec 64) (m m' : MachineData) : Prop :=
+  let b := reg m' .rax
+  (∀ i < blockWords, WordAt m'.dmem (b + BitVec.ofNat 64 (8 * i)) 8
+    (blocks (reg m .rsi).toNat (reg m .rdx).toNat i).toNat) ∧
+  NoWrap b (8 * blockWords) ∧ (∀ i < 8 * blockWords, WitFp (b + BitVec.ofNat 64 i)) ∧
+  NoEffectPost S m m' ∧ m'.df = false
+
 /-- **`Witness::layer`'s contract** (`witness.rs:497`), `layer(&self, round, g)` (RDI, RSI, RDX) on
 the witness at `wit`, from a memory in which the witness's invariant `WitInv` holds and a stack
 apart from its bytes `WitFp`: either a stop entry (`expect` on a missing block) or RAX points to
@@ -56,8 +70,13 @@ the `blockWords` words of block `g` of round `round`, `blocks round g`, inside `
 as it was but for the scratch stack; the callee-saved registers and the mapped bytes are kept. -/
 def LayerSpec [Host] (S : Nat) (wit : BitVec 64) (WitInv : DataMem → Prop)
     (WitFp : BitVec 64 → Prop) (written : Nat) (blocks : ℕ → ℕ → ℕ → BitVec 64) : Prop :=
-  SpecOrStop (Kraken.label! layerLabel)
-    (fun m ↦ StackOk m S ∧ reg m .rdi = wit ∧ (reg m .rdx).toNat < written ∧ WitInv m.dmem ∧
+  SpecOrStop (Kraken.label! layerLabel) (LayerPre S wit WitInv WitFp written) (LayerPost S WitFp blocks)
+
+/-- **`Witness::layer` on a block that the witness has** (`Has round g`): `LayerSpec` with no stop. -/
+def LayerHas [Host] (S : Nat) (wit : BitVec 64) (WitInv : DataMem → Prop)
+    (WitFp : BitVec 64 → Prop) (Has : ℕ → ℕ → Prop) (blocks : ℕ → ℕ → ℕ → BitVec 64) : Prop :=
+  Spec (Kraken.label! layerLabel)
+    (fun m ↦ StackOk m S ∧ reg m .rdi = wit ∧ Has (reg m .rsi).toNat (reg m .rdx).toNat ∧ WitInv m.dmem ∧
       (∀ p, scratchRet m S p → ¬ WitFp p) ∧ m.df = false)
     (fun m m' ↦ let b := reg m' .rax
       (∀ i < blockWords, WordAt m'.dmem (b + BitVec.ofNat 64 (8 * i)) 8
@@ -255,13 +274,13 @@ structure SkipInv [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (WitInv : DataMe
   groups : ∀ n < M.nGroups, WordsAt d (E.groups + BitVec.ofNat 64 (24 * n)) 3 (M.gs n)
   wit : WitInv d
   consts : SkipConstsAt d
-  /-- The tasks' rows fit the machine's words: `2 · row + 1`, `row = g + nb · segment` for
-  `g < written` and `segment < rounds.len()`, is below `2 ^ 64`, so the closure's 64-bit row and group
-  index are the model's (`skipTask`), and an index past `groups.len()` panics (the bounds check)
-  rather than wrapping. A size bound, not a bound on the groups: the dispatch site discharges it from
-  the witness's allocation, whose blocks those counts index, each live block below `2 ^ 63` bytes
-  (`LiveMapped`). -/
-  rowsFit : 2 * (M.W.written + M.W.shape.nBlocks * ((M.W.rounds M.step).length - 1)) + 1 < 2 ^ 64
+  /-- `SkipBlock::new` reads `1600` weights. -/
+  enough : 1600 ≤ M.ws.size
+  /-- The written blocks are among the layer's. -/
+  writtenLe : M.W.written ≤ M.W.shape.nBlocks
+  /-- Each segment has two groups for each block: the group indices `2 · row` and `2 · row + 1` of a task,
+  `row = g + nBlocks · segment`, are below `groups.len()`, so the closure's bounds checks pass. -/
+  rowsIn : 2 * (M.W.shape.nBlocks * (M.W.rounds M.step).length) ≤ M.nGroups
   mapped : ∀ p, SkipRd E M WitFp Keep p → (d.get? p).isSome
   noWrap : NoWrap E.env 16 ∧ NoWrap E.view 24 ∧ NoWrap E.run 24 ∧ NoWrap E.initS 16 ∧
     NoWrap E.fold 32 ∧ NoWrap E.writtenP 8 ∧ NoWrap E.nbP 8 ∧ NoWrap E.layer 32 ∧
@@ -359,6 +378,14 @@ def Closure1Contract [Host] (rt : Runtime) (S : Nat) (tbs : Nat → BitVec 64) (
     (SkipJ E M WitFp Keep) Ready (skipEff E M (SkipJ E M WitFp Keep))
     (SkipSame E M (SkipJ E M WitFp Keep)) (skipHeap E M)
 
+/-- **Closure1's contract with its stops in `Stp`.** -/
+def Closure1To [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+    (E : SkipEnv) (M : SkipModel) (vt : BitVec 64) (WitInv : DataMem → Prop)
+    (WitFp Keep : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) : Prop :=
+  JobSpecTo Stp rt S M.T tbs off (skipJob E M vt) E.cell (SkipInv E M WitInv WitFp Keep)
+    (SkipJ E M WitFp Keep) Ready (skipEff E M (SkipJ E M WitFp Keep))
+    (SkipSame E M (SkipJ E M WitFp Keep)) (skipHeap E M)
+
 /-- `parallel::WORKER_ID`'s thread-local value. -/
 def workerId : Label := "_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL"
 
@@ -366,25 +393,6 @@ def workerId : Label := "_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUS
 `24` bytes dropped by the 32-alignment (RSP is `8` modulo `16` at the entry), `32` more, `32768`
 bytes probed, `1088` more, and a call's return address. -/
 abbrev closure1Frame : Nat := 48 + 24 + 32 + 32768 + 1088 + 8
-
-/-- **What is to be proved of Closure1**: placed at `k`, with `S` bytes of stack for its frame and its callees' `S'`, the C library's contracts, the
-loader's `__tls_get_addr` on the dispatcher's block `tbs 0` with `WORKER_ID` at
-`E.cell = tbs 0 + WORKER_ID@DTPOFF`, called through its procedure linkage table entry (`PltJmp`),
-and `Witness::layer`'s contract on the witness `E.wit` whose invariant reads only `WitFp`, Closure1
-meets its contract. It calls `malloc`, `calloc`,
-`posix_memalign`, `memset` and `memcpy`; `free` only from its unwinding paths, which a panic's stop
-never reaches. -/
-def Closure1Statement [Host] (k : Nat) (rt : Runtime) (S S' : Nat) (tbs : Nat → BitVec 64)
-    (off : Nat) (E : SkipEnv) (M : SkipModel) (vt : BitVec 64) (WitInv : DataMem → Prop)
-    (WitFp Keep : BitVec 64 → Prop) : Prop :=
-  Placed SkipClmulSkipBlockClosure1.code k → closure1Frame + S' ≤ S →
-    MallocSpec rt S' → CallocSpec rt S' → PosixMemalignSpec rt S' →
-    MemsetSpec rt S' → MemcpySpec rt S' → TlsGetAddrSpec rt S' (tbs 0) →
-    PltJmp "__tls_get_addr" →
-    E.cell = tbs 0 + (Kraken.label! (workerId ++ "@DTPOFF")).toBitVec →
-    E.tlsIndex = (Kraken.label! (workerId ++ "@TLSLD")).toBitVec →
-    LayerSpec S' E.wit WitInv WitFp M.W.written M.blocks → WitFrame WitInv WitFp →
-    ∀ Ready, Closure1Contract rt S tbs off E M vt WitInv WitFp Keep Ready
 
 end
 

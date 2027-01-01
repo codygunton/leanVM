@@ -228,7 +228,8 @@ the entry's pushes. -/
 theorem claim_run (hp : Placed code k) {rt : Runtime} {S S' : Nat}
     (hms : MemsetSpec rt S') (hS : closure1Frame + S' ≤ S) {E : SkipEnv} {M : SkipModel}
     {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop}
-    (hlay : LayerSpec S' E.wit WitInv WitFp M.W.written M.blocks) (hwfr : WitFrame WitInv WitFp)
+    {Has : ℕ → ℕ → Prop} (hlay : LayerHas S' E.wit WitInv WitFp Has M.blocks)
+    (hhas : ∀ s < (M.W.rounds M.step).length, ∀ g < M.W.written, Has ((M.W.rounds M.step).getD s 0) g) (hwfr : WitFrame WitInv WitFp)
     (hstg : StageSpec k) {m : MachineData} {c : Claim} (hst : StackOk m S)
     (hal16 : (rspOf m).toNat % 16 = 8) (hcl : ClaimOf M.T M.tasks c)
     (hI : SkipInv E M WitInv WitFp Keep m.dmem)
@@ -250,7 +251,7 @@ theorem claim_run (hp : Placed code k) {rt : Runtime} {S S' : Nat}
     (hws : ∀ c < 3, ∀ j < 1600, WordAt st.data.dmem (pl.wb c + BitVec.ofNat 64 (8 * j)) 8
       ((mst.1.weights c).getD j 0).toNat)
     (htot : ∀ i < 65, TotAt st.data.dmem pl.buf i (mst.2 i)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg m r) ∧ st'.data.df = false ∧
       Frame rt σ σ (fun p ↦ scratchRet (belowPushes m d1) (S - 56) p ∨ InRange pl.box 30016 p ∨
@@ -339,7 +340,7 @@ theorem claim_run (hp : Placed code k) {rt : Runtime} {S S' : Nat}
     rw [hscS]
     have : (rspOf m - 48#64).toNat = (rspOf m).toNat - 48 := by bv_omega
     omega
-  refine (claim_tail (j := (rspOf m0).toNat - (F - 8#64).toNat) hp hms hlay hwfr hstg h0 hf
+  refine (claim_tail (j := (rspOf m0).toNat - (F - 8#64).toNat) hp hms hlay hhas hwfr hstg h0 hf
     hpc hrsp (by omega) (by omega) hfr hfrN hF32 hE hw
     (fun p hp ↦ let h := hTask p hp; ⟨h.1, fun h' ↦ h.2.1 (hsc0S h'), h.2.2⟩)
     (fun p h ↦ by
@@ -354,7 +355,7 @@ theorem claim_run (hp : Placed code k) {rt : Runtime} {S S' : Nat}
     (fun i hi ↦ (hblk _ (mem_blocks_box pl) _ (inRange_add (n := 30112) (by decide) hi)).2.2.2.2)
     (fun i hi ↦ (hblk _ (mem_blocks_buf pl) _ (inRange_add (n := 3640) (by decide) hi)).2.2.2.2)
     hstart hstopT (hstop.2 ▸ ProverX64V3Clmul.Pool.GPowers.wordOf_lt _ _ 8)
-    (fun t ht ↦ taskRow_fit (by unfold SkipModel.tasks at hstopT; omega) hI.rowsFit) rfl htot hrdi
+    (fun t ht ↦ taskRow_fit (by unfold SkipModel.tasks at hstopT; omega) hI.writtenLe hI.rowsIn) rfl htot hrdi
     hr12 hr13 hdf hstop (StackOk.mono hst (by omega)) hrbp hsv hret
     (fun p h ↦ by
       have hs := hpush p h

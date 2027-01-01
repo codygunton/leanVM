@@ -88,7 +88,7 @@ import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne2
 import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne7
 import ProverX64V3Clmul.Execute.SegRun.Top.FinDrops
 import ProverX64V3Clmul.Execute.ExecOnce.EnvSteps
-import ProverX64V3Clmul.Runtime.SetupStop
+import ProverX64V3Clmul.Runtime.SetupStopDef
 import ProverX64V3Clmul.Shim.CpuProveCuts
 import ProverX64V3Clmul.Shim.ProgramNew.Contract
 import ProverX64V3Clmul.Shim.ProveExec.RunRepr
@@ -107,7 +107,7 @@ import ProverX64V3Clmul.Shim.P08.FrozenDefs
 /-!
 # The publication of the execution: the fixed text (x86-64)
 
-**`Frozen.P08.P08ExecutionPublication`** is the fixed text of the publication, word for word, with each definition that it reads. The text of the append after a nonempty `finish`, `P08AppendCountFixup`, is on this tree without its premise `DfKept`, which its proof does not use, else in the same words, and it is proved
+**`Frozen.P08.P08ExecutionPublication`** is the fixed text of the publication, word for word, with each definition that it reads. The text of the append after a nonempty `finish`, `P08AppendCountFixup`, is on this tree without its premise `DfKept`, which its proof does not use, and for any stop set in the place of `AtStop`, else in the same words, and it is proved
 (`Wave0.p08AppendCountFixup`, `Deployment.P08.Target.p08AppendCountFixup_holds`): `append_holds` says it here.
 
 **Word for word**, but for these names, which this tree gives another meaning. The text here has the older meaning under the name on the right (`FrozenDefs.lean`):
@@ -146,7 +146,7 @@ open ProverX64V3Clmul.Pool.FinishCall
 open ProverAsm.Contract.Prove
 open ProverAsm.Contract.Prove.EntryImage (proveImage)
 
-/-- The text of the append after a nonempty `finish` is on this tree without the premise `DfKept`, else in the same words, and it holds. -/
+/-- The text of the append after a nonempty `finish` is on this tree without the premise `DfKept` and for any stop set in the place of `AtStop`, else in the same words, and it holds. -/
 theorem append_holds [Host] : Deployment.P08.Target.p08AppendCountFixup := Deployment.P08.Target.p08AppendCountFixup_holds
 
 abbrev Program := ProverAsm.Model.Shim.Program
@@ -332,7 +332,8 @@ def PublicationEnvLookup [Host] (rt : Runtime) (Sr tlsOff : Nat) : Prop :=
         ProverAsm.Runtime.WordAt d.dmem (addrOf envLockLabel) 4 0)
       (Execute.ExecOnce.EnvCallPost c σ')
 
-/-- The contracts of the library, of the setups and of `drain`. -/
+/-- The contracts of the library, of the setups and of `drain`.
+It is a record: its premise `DfKept` is false of a process with glibc, so the text says nothing of one, and nothing may be built on it. -/
 structure PublicationCalls [Host] (rt : Runtime) (Sr Sd Si : Nat) (tb : BitVec 64) (tlsOff : Nat) : Prop where
   df : DfKept
   malloc : MallocSpec rt Sr
@@ -392,7 +393,8 @@ def ProgramPowersPreserved [Kraken.Labels] (σ σ' : RtState) (d d' : DataMem) :
     (∀ i < 56, d'.get? (off (addrOf gPowTablesLabel) i) = d.get? (off (addrOf gPowTablesLabel) i)) ∧
     (∀ b ∈ gPowBlocks d, ∀ i < b.2, d'.get? (off b.1 i) = d.get? (off b.1 i))
 
-/-- **The publication of the execution, the fixed text.** From the call of `cpu::prove` on a program whose serial run halts: 23 with the run in memory, or a failed allocation or a stop inside a setup; from 23, if each read was written, 69 of `prove_execution` with the same run; and from 69, with the two contracts of `layout_of`, 118 with the build's inputs, 112 with the range error, or a stop. Each is the first arrival at the exits of its stretch (`Before`). -/
+/-- **The publication of the execution, the fixed text.** From the call of `cpu::prove` on a program whose serial run halts: 23 with the run in memory, or a failed allocation or a stop inside a setup; from 23, if each read was written, 69 of `prove_execution` with the same run; and from 69, with the two contracts of `layout_of`, 118 with the build's inputs, 112 with the range error, or a stop. Each is the first arrival at the exits of its stretch (`Before`).
+It is a record: its premise `DfKept` is false of a process with glibc, so the text says nothing of one, and nothing may be built on it. -/
 def P08ExecutionPublication [Host] : Prop :=
   ∀ (kp kx ko ke S Sr Sd Si Sl : Nat) (rt : Runtime) (σ : RtState) (tb : BitVec 64)
     (tlsOff : Nat) (x : Input) (program : Program)

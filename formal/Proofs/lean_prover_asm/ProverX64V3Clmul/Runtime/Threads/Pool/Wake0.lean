@@ -62,10 +62,10 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {r : Run (arch lib Call Spawn)}
   (hsys : lib (Kraken.label! "syscall"))
 
-/-- **The internal premise `SeqOffLib`, for a site's opening** (`drafts/live/SEQ-OFF-LIB.diff.md`, until the one
-rebuild puts `¬ lib st.pc` into `QuietOpen.quiet`'s instruction cases): at a place of the C library a state of the
+/-- **The internal premise `SeqOffLib`, for a site's opening**, needed as long as `QuietOpen.quiet`'s instruction
+cases do not say `¬ lib st.pc`: at a place of the C library a state of the
 opening's `J` is at `drain`'s call or at the futex wake, not at a step of the library's own code. With `QuietOpen` it
-is the rebuilt `quiet`. -/
+is `quiet` with `¬ lib st.pc`. -/
 def SeqOffLib.Open [Kraken.Labels] (lib : Int64 → Prop) (rt : Runtime) (S : Nat) (m : MachineData)
     (J : MachineState → Prop) (μ : MachineState → Nat) : Prop :=
   ∀ st, J st → lib st.pc →
