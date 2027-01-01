@@ -227,7 +227,9 @@ theorem hashManyPre_at (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first
         rw [hr8, hr9] at ha
         have hF := hyF a ha
         have := stack_facts hrt
-        exact frame_scratch_of hrt hS (by omega) (by omega))
+        have e : fsz = 16528 := rfl
+        rw [e] at hF hS
+        exact frame_scratch_of hrt hS (by rw [e]; omega) (by omega))
   refine ⟨hdr, stackOk_callee hrt hSh hk hrsp, fun t ht => tableAt_callee h hSh hk hrsp hmine (hBT t ht),
     by rw [hr9]; omega, by rw [hr9]; omega, by rw [hrsi, hr9, hrdx]; omega, by rw [hrdi, hrsi]; exact hbx,
     by rw [hrcx]; exact hZt.2, by rw [hr8, hr9]; exact hby, by rw [hr8, hr9, hrdi, hrsi]; exact hyx,

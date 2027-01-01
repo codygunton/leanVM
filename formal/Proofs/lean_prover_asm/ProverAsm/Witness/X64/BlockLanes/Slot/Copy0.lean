@@ -203,12 +203,14 @@ public structure Z1Done [Kraken.Labels] (S : Nat) (m d : MachineData) (F u D : B
 section
 variable [Host] {k : Nat}
 
+omit [Host] in
 /-- The fixed bytes stay in place where memory changed only in `W0`, for a callee that writes no more. -/
-theorem dataOk_sub {rt : Runtime} {W W0 : BitVec 64 → Prop} {d d1 : DataMem} (h : rt.DataOk W0 d) (hs : SameOutside d d1 W0) (hW : ∀ p, W p → W0 p) :
+public theorem dataOk_sub {rt : Runtime} {W W0 : BitVec 64 → Prop} {d d1 : DataMem} (h : rt.DataOk W0 d) (hs : SameOutside d d1 W0) (hW : ∀ p, W p → W0 p) :
     rt.DataOk W d1 := fun p b hp ↦ ⟨(hs p (h p b hp).2).trans (h p b hp).1, fun hw ↦ (h p b hp).2 (hW p hw)⟩
 
+omit [Host] in
 /-- A part of a range that starts `o` bytes above its base. -/
-theorem inRange_sub {D p : BitVec 64} {o n N : Nat} (h : InRange (D + BitVec.ofNat 64 o) n p) (ho : o + n ≤ N) (hN : N < 2 ^ 64) : InRange D N p := by
+public theorem inRange_sub {D p : BitVec 64} {o n N : Nat} (h : InRange (D + BitVec.ofNat 64 o) n p) (ho : o + n ≤ N) (hN : N < 2 ^ 64) : InRange D N p := by
   simp only [InRange, BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat] at h ⊢
   have := p.isLt
   have := D.isLt
