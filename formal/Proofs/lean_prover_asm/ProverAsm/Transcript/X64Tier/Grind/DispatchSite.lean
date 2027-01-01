@@ -6,6 +6,7 @@ public import ProverAsm.Transcript.X64Tier.Grind.DispatchOpen
 public import ProverAsm.Runtime.ThereOf
 public import ProverAsm.Runtime.OpenSite
 public import ProverAsm.Runtime.PoolCarry
+public import ProverAsm.Runtime.DispatchRt
 
 /-!
 # `grind`'s window dispatch: what the pool's one contract asks of the site's memory (x86-64)
@@ -204,7 +205,7 @@ theorem Pub.since (hM : Pub S (rspOf st.data) p wp T st.data.dmem d) (h : Dispat
     have h2 := h.hi
     have hfb : frameBytes = 672 := rfl
     exact hM.same q fun hn ↦ (DispCall.preW_cases h hn).elim (fun ⟨a, b⟩ ↦ hw.2.2 (inArea h.lo h2 a (by omega)))
-      (PoolReady.idMem_off h.ready h.rtAt.2.1 ⟨i, h0, hi, hq⟩)
+      (ProverAsm.Runtime.PoolReady.idMem_off h.ready h.rtAt.2.1 ⟨i, h0, hi, hq⟩)
 
 /-- **At the opening**, after the lock. -/
 theorem Pub.of_lock (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) {m : MachineData}
