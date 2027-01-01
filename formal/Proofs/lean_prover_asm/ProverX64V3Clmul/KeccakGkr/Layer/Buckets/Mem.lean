@@ -260,6 +260,34 @@ theorem Rg.num {a : BitVec 64} {n o s v : Nat} (h : Rg L S' C d0 a n) (hl : Live
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact h.fix hl (by omega)
 
+/-- A number that a fixed region holds, as at the start. -/
+theorem Rg.wo {a : BitVec 64} {n o s : Nat} (h : Rg L S' C d0 a n) (hl : Live L S' d0 d) (ho : o + s ≤ n) :
+    wordOf d (a + BitVec.ofNat 64 o) s = wordOf d0 (a + BitVec.ofNat 64 o) s :=
+  wordOf_congr fun j hj ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact h.fix hl (by omega)
+
+/-- A word that a fixed region holds. -/
+theorem Rg.wd {a : BitVec 64} {n o : Nat} (h : Rg L S' C d0 a n) (hl : Live L S' d0 d) (ho : o + 8 ≤ n) :
+    wordAt d (a + BitVec.ofNat 64 o) = wordAt d0 (a + BitVec.ofNat 64 o) := by
+  unfold wordAt
+  rw [wordOf_congr (d' := d0) fun j hj ↦ ?_]
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact h.fix hl (by omega)
+
+/-- A part of a fixed region. -/
+theorem Rg.sub {a : BitVec 64} {n o m : Nat} (h : Rg L S' C d0 a n) (hm : 0 < m) (ho : o + m ≤ n) : Rg L S' C d0 (a + BitVec.ofNat 64 o) m where
+  pos := hm
+  nw := by
+    have := h.nw
+    show _ + m ≤ _
+    unfold NoWrap at this
+    rw [w_toNat this (by omega)]
+    omega
+  rd i hi := by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact h.rd _ (by omega)
+
 /-! ## A walk's regions -/
 
 theorem Rk.Ok.wf (hg : Geo L S' C) (hl : Live L S' d0 d) {r : Rk} (h : r.Ok L S' C d0) :

@@ -142,7 +142,17 @@ theorem pos_regs : wPos.S0.reg .rsp = some (.ptr 0 0) ∧ wPos.S0.reg .rax = som
     writesWithin wPos.S0 [(0, 1048, 1088)] = true := by heavy_decide
 
 theorem emb_regs : (∀ S ∈ [wEmb.S1, wEmb.S2], S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rax = some (adS (.lit 16) (.reg .rax)) ∧ S.reg .rcx = some (adS (.lit 8) (.reg .rcx)) ∧
-    (∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], S.reg r = some (.reg r)) ∧ writesWithin S [(3, 0, 128)] = true) := by decide +kernel
+    (∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], S.reg r = some (.reg r)) ∧ writesWithin S [(3, 0, 128)] = true) ∧
+    wEmb.S2.reg .rdi = some (.ptr 0 1280) ∧ wEmb.S2.reg .rsi = some (.ptr 0 7648) ∧ wEmb.S2.reg .rdx = some (.lit 640) := by decide +kernel
+
+/-- The small walks of the loops' heads and ends. -/
+theorem sm_regs : (∀ r ∈ allRegs, r ≠ .rsp → r ≠ .rax → r ≠ .rsi → wTst.S1.reg r = some (.reg r)) ∧ wTst.S1.reg .rsp = some (.ptr 0 0) ∧
+    wTst.S1.reg .rax = some (.lit 0) ∧ wTst.S1.reg .rsi = some (.lit 0) ∧ wTst.S1.mem = [] ∧
+    (∀ r ∈ allRegs, r ≠ .rsp → wNxt.S0.reg r = some (.reg r)) ∧ wNxt.S0.reg .rsp = some (.ptr 0 0) ∧ wNxt.S0.mem = [] ∧
+    (∀ r ∈ allRegs, r ≠ .rsp → r ≠ .rax → wEnd.S0.reg r = some (.reg r)) ∧ wEnd.S0.reg .rsp = some (.ptr 0 0) ∧ wEnd.S0.reg .rax = some (.load 0 64 8) ∧ wEnd.S0.mem = [] ∧
+    (∀ r ∈ [Reg64.rbp, .r12, .r13, .r14], wRow.S0.reg r = some (.reg r)) ∧ wRow.S0.reg .rsp = some (.ptr 0 0) ∧ wRow.S0.reg .r15 = some (.lit 0) ∧
+    wRow.S0.reg .rbx = some (adS (.bin .shl .W64 (.reg .rax) (.lit 6)) (.bin .mul .W64 (.bin .shl .W64 (.reg .rax) (.lit 6)) (.lit 4))) ∧
+    loadSym wRow.S0.mem 0 64 8 = adS (.reg .rax) (.lit 1) ∧ writesWithin wRow.S0 [(0, 64, 72)] = true := by heavy_decide
 
 /-- The products' leaves that go on. -/
 @[expose] def prL : Nat → SState
