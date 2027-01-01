@@ -28,7 +28,8 @@ The variables, and how each is read from the record:
 - `ρ : ℕ`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
 - `b : DataBufs`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
 - `packet : BitVec 64`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
-- `msg : List K`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
+- `w : List K`: the committed witness, a ghost: for tag 2 (RDX's word) the message; else freed before the call, no value (`L0.lean`)
+- `msg : List K`: the message: RCX and R8; empty unless the tag is 2 (`pre.L0RowsMsg`)
 - `positions : List ℕ`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
 
 What the theorem claims; look for a premise that hides in it (an existence, a disjunction):
@@ -48,34 +49,12 @@ def rowC408Body : Row :=
   let s_r := c_r
   { id := "C4.08:body", thm := "ProverFV.Draft.C4.SelectedRowsBody", work := ["C4.08"]
     stops := [{ id := s_r, sym := some c_r }]
-    premises := [
+    premises := rowsCallsPremises s_r ++ [
       placedPremise "Placed" (ProverX64V3Clmul.Ntt.AdditiveNttF64Rows.code),
-      .notChecked "RuntimeContracts.Contracts.RuntimeFits" "open: RuntimeFits rt S0",
-      .notChecked "RuntimeContracts.Contracts.eq_cell" "open: cell = sc.tbs 0 + addrOf workerIdDtpoffLabel",
-      .notChecked "RuntimeContracts.Contracts.MemcpySpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.MemmoveSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.MemsetSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.BcmpSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.MallocSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.CallocSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.ReallocSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.PosixMemalignSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.FreeSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.FutexWakeSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.TlsGetAddrSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.PltJmp" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.Log10Spec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.CxaThreadAtexitSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.TopologyInitSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.PoolInitSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.DrainSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.Contracts.OnceCallSpec" "a contract over all states",
-      .notChecked "RuntimeContracts.forall" "a contract over all states",
-      .notChecked "RuntimeContracts.forall#2" "a contract over all states",
       .notChecked "le" "S is the row's choice: arithmetic on chosen values",
       .notChecked "RunLayersSpec" "a contract over all states",
       .notChecked "le#2" "S is the row's choice: arithmetic on chosen values",
-      .notChecked "pre.ProverDataAt.CodewordAt" "open: CodewordAt m.dmem packet (logN - 6 + ρ) ρ (rowWordsOf (msg.length / 2 ",
+      .notChecked "pre.ProverDataAt.CodewordAt" "open: CodewordAt m.dmem packet (logN - 6 + ρ) ρ (rowWordsOf (w.length / 2 ",
       .notChecked "pre.ProverDataAt.CutTreeAt" "open: CutTreeAt m.dmem (off packet 120) b.nodes (logN - 6 + ρ) (cutOf (logN ",
       atStop s_r "pre.reg" (fun _ ↦ true) fun _ ↦ "packet is chosen as rdx",
       atStop s_r "pre.reg#2" (fun s ↦ decide (s.reg .rsi = s.reg .rdx + 72#64)) fun s ↦ s!"rsi {s.reg .rsi}, rdx {s.reg .rdx}",
