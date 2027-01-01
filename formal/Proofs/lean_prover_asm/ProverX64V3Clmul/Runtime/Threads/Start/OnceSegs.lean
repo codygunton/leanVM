@@ -35,9 +35,10 @@ abbrev envO (fb w : BitVec 64) (u : MachineData) : Env := Env.ofMachine u [(fb, 
 /-- The bytes `Once::call`'s walks touch: its frame and the `Once` word. -/
 def OIn (fb w q : BitVec 64) : Prop := InRange fb 112 q ∨ InRange w 4 q
 
-/-- A step that reads and writes only `Once::call`'s frame and the `Once` word. -/
-abbrev OAcc [Host] (fb w : BitVec 64) : MachineState → (MachineState → Prop) → Prop :=
-  step1Acc (OIn fb w) (OIn fb w) Host.exe
+/-- A step that reads and writes only `Once::call`'s frame and the `Once` word, from a directive of the start's
+functions (`CodePc`). -/
+abbrev OAcc [Host] (fb w : BitVec 64) (s : MachineState) (P : MachineState → Prop) : Prop :=
+  step1Acc (OIn fb w) (OIn fb w) Host.exe s P ∧ CodePc s.pc
 
 /-- **A thread at `Once::call`'s entry** (placed at `k`): RSP the return address's slot, `fb + 104`; RDI the `Once`
 word `w`; the frame and the word mapped. -/
@@ -95,9 +96,10 @@ abbrev envC (cb a e vs h : BitVec 64) (u : MachineData) : Env :=
 /-- The bytes the closure touches: its regions. -/
 def CIn (cb a e vs h q : BitVec 64) : Prop := ∃ x ∈ cRegions cb a e vs h, InRange x.1 x.2 q
 
-/-- A step that reads and writes only the closure's regions. -/
-abbrev CAcc [Host] (cb a e vs h : BitVec 64) : MachineState → (MachineState → Prop) → Prop :=
-  step1Acc (CIn cb a e vs h) (CIn cb a e vs h) Host.exe
+/-- A step that reads and writes only the closure's regions, from a directive of the start's functions
+(`CodePc`). -/
+abbrev CAcc [Host] (cb a e vs h : BitVec 64) (s : MachineState) (P : MachineState → Prop) : Prop :=
+  step1Acc (CIn cb a e vs h) (CIn cb a e vs h) Host.exe s P ∧ CodePc s.pc
 
 end
 
@@ -122,7 +124,7 @@ theorem envO_in {u : MachineData} :
   | _ + 2, hb => simp at hb
 
 /-- **A walk on the frame and the `Once` word**, of `Once::call` placed at `k`, from its place `i` and a start state
-`S0` that the thread matches. -/
+`S0` that the thread matches; each step from a directive of `Once::call` (`CodePc`). -/
 theorem owalk {jt : List (Nat × Nat)} {cuts : List Nat} {i : Nat} {S0 : SState} {lv : List Leaf}
     (hp : Placed ProverX64V3Clmul.Isa.OnceCall.code k)
     (hwk : run ProverX64V3Clmul.Isa.OnceCall.code jt cuts i S0 = some lv) (hfn : NoWrap fb 112) (hwn : NoWrap w 4)
@@ -131,7 +133,8 @@ theorem owalk {jt : List (Nat × Nat)} {cuts : List Nat} {i : Nat} {S0 : SState}
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (envO fb w u.data) k) lv) {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envO fb w u.data) k st → Eventually (OAcc fb w) Q st) lv) :
     Eventually (OAcc fb w) Q u :=
-  walk_thenAcc hp hwk (envO_wf hf hfn hw hwn hap).toWFRo hret envO_in (fun r b n h _ ↦ envO_in r b n h) hpc hm cont
+  walkOk (C := fun _ ↦ True) hp hwk (envO_wf hf hfn hw hwn hap).toWFRo envO_in (fun r b n h _ ↦ envO_in r b n h) hpc
+    hm hret cont (fun _ _ ↦ trivial) (fun _ _ hj ↦ codePc_of hp (by simp [startCodes]) hj) trivial
 
 theorem oFr_match {u : MachineData} (h : rspOf u = fb) (hb : reg u .rbp = fb + 96#64) (hx : reg u .rbx = w) :
     Match (envO fb w u) oFr u :=
@@ -393,11 +396,12 @@ theorem cWalk_run (hp : Placed ProverX64V3Clmul.Runtime.ThreadCellInitClosure.co
       (known_ptr (r := 2) (r' := 3) (o := 0) (by show e + BitVec.ofNat 64 0 = e; rw [BitVec.add_zero]) rfl
         hev)).withKnownBytes
       (known_ptr (r := 2) (r' := 4) (o := 8) rfl rfl heh)
-  refine walk_thenAcc hp cWalk hwf.toWFRo ⟨trivial, trivial, trivial, trivial⟩ envC_in
-    (fun r b n hb _ ↦ envC_in r b n hb) hpc hm0
+  refine walkOk hp cWalk hwf.toWFRo envC_in (fun r b n hb _ ↦ envC_in r b n hb) hpc hm0
+    ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun _ ⟨_, hc, _⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ ?_, fun st ⟨hs, _, hq⟩ ↦ .done _ ⟨?_, ?_, ?_, ?_, ?_,
       hs.regs .rbx _ rfl, hs.regs .rbp _ rfl, hs.regs .r12 _ rfl, hs.regs .r13 _ rfl, hs.regs .r14 _ rfl,
       hs.regs .r15 _ rfl⟩, trivial⟩
+    (C := fun _ ↦ True) (fun _ _ ↦ trivial) (fun _ _ hj ↦ codePc_of hp (by simp [startCodes]) hj) trivial
   · simp [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, Bool.beq_eq_decide_eq, hb3]
       at hc
     exact (hvs hc).elim

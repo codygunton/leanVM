@@ -7,8 +7,8 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rseq
 # What an idle pool writes between two dispatches
 
 A text on one thread's steps is about a view of the run in which the other threads' late writes happen at the next dispatch. A record has them where they happened. `idleBytes` is the thread model's set of them
-(`IdleBytes`, `Runtime/Threads/Design/X64.lean`) for the workers alone, not thread 0: the pool's generation and `entry`, the workers' array, and each worker's parker word, stack and thread-local storage (which glibc puts into the mapping of its
-stack). It is the one set that a check may leave out for them (`Stop.offIdle`), and the answer is then no `holds`.
+(`IdleBytes`, `Runtime/Threads/Design/X64.lean`) for the workers alone, not thread 0: the pool's generation and `entry`, the workers' array, and each worker's thread record, stack and thread-local storage (which glibc puts into the mapping of its
+stack). `IdleOf.lean` has the lemma: each of these bytes is one of `IdleBytes` for the layout read from the stop. It is the one set that a check may leave out for them (`Stop.offIdle`), and the answer is then no `holds`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun
@@ -17,12 +17,11 @@ open NativeRustcX64 ProverAsm.Runtime
 
 @[expose] public section
 
-/-- `IdleBytes`, of the workers `1` to `T - 1`: address and length. -/
+/-- `IdleBytes` at the layout of the stop: address and length. The arriving thread is thread 0. -/
 def idleBytes [Kraken.Labels] (s : Stop) : List (Nat × Nat) :=
   if 2 ≤ s.threadCount then
     [(s.pool.toNat, 8), (s.pool.toNat + poolEntry, 8), (s.workers.toNat, workerBytes * s.threadCount)] ++
-      ((List.range s.threadCount).drop 1).map (fun i ↦ ((s.threadRec i).toNat + threadParker, 4)) ++
-      (s.threads.filter (·.tid != s.tid)).map fun t ↦ (t.stackLo, t.stackHi - t.stackLo)
+      ((List.range s.threadCount).filter (0 < ·)).flatMap fun i ↦ [((s.threadRec i).toNat, threadBytes), ((s.threads[i]?.map (·.stackLo)).getD 0, (s.threads[i]?.map fun t ↦ t.stackHi - t.stackLo).getD 0)]
   else []
 
 def inIdle (rs : List (Nat × Nat)) (p : Nat) : Bool := rs.any fun r ↦ decide (r.1 ≤ p) && decide (p < r.1 + r.2)

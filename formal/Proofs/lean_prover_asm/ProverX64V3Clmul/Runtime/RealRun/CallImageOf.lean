@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.BuildArgsOf
 public import ProverX64V3Clmul.Runtime.RealRun.CallImage
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveFirst
+public import ProverAsm.Contract.Prove.LayoutFormat
 import ProverAsm.Heavy
 
 /-!
@@ -10,7 +11,7 @@ import ProverAsm.Heavy
 
 `callCtx R s D rt k`: the context `b` at the stop, with the runtime's state `Stop.σC`. With the checks `callB` and the runtime's invariant, a model choice:
 
-- `callImg_eq`: `callImg` is `entryImage`;
+- `callImg_eq`: `callImg` is `entryImage`; `formatObjs_eq`: `formatObjs` is `formatImage`;
 - `loadedImage_of`, `processStart_of`, `proveInput_of`: the parts;
 - **`legalCall_of`**: `LegalCall`; **`execOnlyAt_of`**: `ExecOnlyAt`; **`firstOff_of`**: the memory `M` is off the executor's read-only objects;
 - `buildRunLink_of`, `execLink_of`, `layoutSecs_of`: the linked file. `placedList_of`: `ListPlaced`, `MorePlaced`.
@@ -37,6 +38,8 @@ theorem execObjs_eq : execObjs = execOnly := by
   rfl
 
 theorem callImg_eq : callImg = entryImage := congrArg proveImageAll.add execObjs_eq
+
+theorem formatObjs_eq : formatObjs = formatImage := rfl
 
 section
 variable [Kraken.Labels] {R : Rec} {s : Stop} {D : InputDec}

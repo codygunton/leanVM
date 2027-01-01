@@ -64,14 +64,18 @@ def buildStackK (stop : String) : List Premise := [
   stackK "BuildStack.site" stop (max budget (ProverAsm.Statement.Keccak.linearStack - 1328) + 2728 + 768)
     "max rt.budget (linearStack - 1328) + 3496"]
 
+/-- `cell = tb + addrOf workerIdDtpoffLabel`: it holds by the row's choice of the two, `tb := sc.tbs 0` and `cell := Stop.workerIdCell`, which is
+`tbs 0 + addrOf workerIdDtpoffLabel` by its definition (`Pool.lean`). -/
+def eqCellK (key : String) : Premise :=
+  { name := key, stops := [], check := fun _ ↦ (.holds, "holds by the row's choice of cell and tb: tb := sc.tbs 0, cell := Stop.workerIdCell = tbs 0 + addrOf workerIdDtpoffLabel") }
+
 /-- `BuildCalls rt Sw tb cell sc.off` (`Bundles.lean`) under the key `K`, at the stop `stop`: the prover's code placed (`ListPlaced`, `MorePlaced`: `proverFunctions`, `proverFunctionsMain`),
 `bcmp` and the setups clearing the flag (`LibDf`, a contract), the build's read-only data apart (`BuildRunLink`), `cell` the thread's `WORKER_ID`,
 `__cxa_thread_atexit_impl` linked (its label not `0`); the library's contracts are over all states; `RuntimeFits` and the workers' stack are on the
 model's stacks, which no run fixes. -/
 def buildCallsK (K stop : String) : List Premise := contractsOf s!"{K}.contracts" ++ [
   .notChecked s!"{K}.contracts.Contracts.RuntimeFits" "free: rt.budget, the C library's stack (RuntimeFits rt rt.budget)",
-  atHost stop s!"{K}.contracts.Contracts.eq_cell" (fun h s ↦ letI : Host := h; mappedAtB s (s.tbs 0 + addrOf workerIdDtpoffLabel) 8)
-    (fun h s ↦ letI : Host := h; s!"cell = {(s.tbs 0 + addrOf workerIdDtpoffLabel).toNat} is not mapped") "cell := the thread's WORKER_ID, by the program's DTPOFF",
+  eqCellK s!"{K}.contracts.Contracts.eq_cell",
   atHost stop s!"{K}.code" (fun h _ ↦ letI : Host := h; ProverAsm.Statement.X64.proverFunctions.all (fun F ↦ placedB F.2) && ProverAsm.Statement.X64.proverFunctionsMain.all fun F ↦ placedB F.2)
     (fun h _ ↦ letI : Host := h; s!"not placed: {((ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain).filter fun F ↦ !placedB F.2).map (·.1)}")
     s!"{ProverAsm.Statement.X64.proverFunctions.length} + {ProverAsm.Statement.X64.proverFunctionsMain.length} functions",
@@ -94,6 +98,37 @@ def buildCallsK (K stop : String) : List Premise := contractsOf s!"{K}.contracts
   .notChecked s!"{K}.lone.realloc" "a contract over all states",
   atHost stop s!"{K}.cxa" (fun h _ ↦ letI : Host := h; decide ((Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0))
     (fun _ _ ↦ "__cxa_thread_atexit_impl's label is 0") "the label of the record's host"]
+
+/-- `RtPre rt S σ m` at the stop `stop` by its parts, `S := buildStack`, `σ := Stop.σP`: all but the runtime's invariant `rt.Inv`, which is free. -/
+def rtPreK (stop : String) : List Premise := [
+  onPool "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" stop false
+    (fun h R s ↦ letI : Host := h; rtPreB R s (buildStack s)) fun _ _ s ↦ [(s!"rtPreB, rsp {s.reg .rsp}, S {buildStack s}", false)],
+  .notChecked "RtPre.Inv" "a free predicate"]
+
+/-- The parts of **`ImageRead I σ S areas m`** at the stop, each with its values when it fails: `LinkOk I` (`linkParts`, `linkOk_of`), `FileAt I`
+(`fileParts`, with `LoaderAt`: `fileLoader_of`), each object of `I.fixed` mapped, and each none of the chosen runtime's (`notOwnedB`), off the `S`
+bytes below RSP (`offStackRangeB`: not `scratchRet m S`) and off `areas`. -/
+def imageReadParts [Kraken.Labels] (R : Rec) (s : Stop) (I : ObjImage) (S : Nat) (areas : List (BitVec 64 × Nat)) : List (String × String × Bool) :=
+  let bad := fun (ps : List (String × (Unit → Bool))) ↦ ", ".intercalate ((ps.filter (!·.2 ())).map (·.1))
+  let unmapped := I.fixed.filter fun r ↦ !mappedAtB s r.1 r.2
+  let near := I.fixed.filter fun r ↦ !(notOwnedB R s r.1 r.2 && offStackRangeB s S r.1 r.2 && regionsApartB [r] areas)
+  [("link", bad (linkParts I), (linkParts I).all (·.2 ())), ("file", bad (fileParts s I), (fileParts s I).all (·.2 ())),
+   ("map", s!"not mapped: {unmapped.map fun r ↦ (r.1.toNat, r.2)}", unmapped.isEmpty),
+   ("off", s!"the runtime's, on the stack or in the areas: {near.map fun r ↦ (r.1.toNat, r.2)}", near.isEmpty)]
+
+/-- `ImageRead I σ S areas m` under the key `K` at the stop `stop`, one premise for each part (`K.link`, `K.file`, `K.map`, `K.off`). -/
+def imageReadK (K stop : String) (I : ObjImage) (S : Stop → Nat) (areas : Stop → List (BitVec 64 × Nat)) (what : String) : List Premise :=
+  ["link", "file", "map", "off"].map fun part ↦
+    { name := s!"{K}.{part}", stops := [stop], check := fun c ↦ c.at stop fun s ↦ c.onHost fun h ↦ letI : Host := h
+        match (imageReadParts c.rcd s I (S s) (areas s)).find? (·.1 == part) with
+        | some (_, v, b) => (verdictOf b v, s!"σ := the chosen σ, S := {S s}; {what}")
+        | none => (.fails s!"no part {part}", "") }
+
+/-- `ImageRead I σ S areas m` as one key `key` at the stop `stop`, all four parts. -/
+def imageReadAll (key stop : String) (I : ObjImage) (S : Stop → Nat) (areas : Stop → List (BitVec 64 × Nat)) (what : String) : Premise :=
+  { name := key, stops := [stop], check := fun c ↦ c.at stop fun s ↦ c.onHost fun h ↦ letI : Host := h
+      let ps := imageReadParts c.rcd s I (S s) (areas s)
+      (verdictOf (ps.all (·.2.2)) ("; ".intercalate ((ps.filter (!·.2.2)).map fun p ↦ s!"{p.1}: {p.2.1}")), s!"σ := the chosen σ, S := {S s}; {what}") }
 
 /-- `buildCallsK` as the premises tool keys `BuildCalls` now: the library on a lone claim's thread (`LoneLib`) is one contract, `K.lone`. -/
 def buildCallsLoneK (K stop : String) : List Premise :=

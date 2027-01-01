@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.TailAt267
 /-!
 # `Witness::prove` at directive 267
 
-`s0` is its entry, `s` the stop at 267 on the same thread, both as `Stop.quiet` (the other threads' stacks are the runtime's, `CutState.lean`), `s` with the kernel's writes taken back (`keepRseq`).
+`s0` is its entry, `s` the stop at 267 on the same thread, both as `Stop.quiet` (the other threads' stacks are the runtime's, `CutState.lean`), `s` as recorded; a premise that fails there only for the kernel's `rseq` bytes is answered as one of the masked stop (`offRseq`).
 
 - `cutGhost`: a ghost from 18 on, read at the cut's own places: the base of a label region, else the first register, else the first word that the cut says holds it, or it less a constant.
 - `runParts`: `RunAt`, the run's state from the entry on, for the blocks `bl` and the sponge `sp'`; the lines and the runtime's state are those of the record at `s`.
@@ -121,16 +121,19 @@ def out267 (R : Rec) (s0 : Stop) (S : Nat) : List (BitVec 64 × Nat) := (s0.reg 
 
 end
 
-/-- A premise of `At267` at the stops `e` (the entry) and `id`, for the view `f` of the two. `f` gives the parts' verdict and the names of those that fail. -/
+/-- A premise of `At267` at the stops `e` (the entry) and `id`; `f`: the parts that give it. The recorded stop is checked first; if only the kernel's `rseq` bytes make it fail, the answer says so (`Stop.offRseq`).
+No part at all is a failure: then the name of the field is wrong. -/
 def cut267Premise (key e id : String) (f : [Host] → Rec → Stop → Stop → Nat → PsView → Parts) : Premise :=
   { name := key, stops := [e, id], check := fun c ↦ c.at e fun s0 ↦ c.at id fun s ↦ c.onHost fun h ↦ letI : Host := h
-      let s0 := s0.quiet; let s := s.quiet.keepRseq s0; let S := buildStack s0 - proveFrame; let g := g267 s0 s
-      let t := s!"S = {S}; the ghosts from the cut's words: depth {g 30}, n_log {g 31}, segment {g 35} {g 36} {g 37}, point {g 38} {g 39}, instance {g 41}, weights {g 43}, eq {g 51} {g 52} {g 53}, block weights {g 54} {g 55}, \
-        segments {g 56}, committed weights {g 60} {g 61} {g 62}; {(s0.liveBV.getD []).length} and {(s.liveBV.getD []).length} live blocks; the other threads' stacks are the runtime's"
-      if decide (2 ≤ s0.threadCount) && !s0.startedB then (.notChecked "a worker has not started: its record is not known", t)
+      let s0 := s0.quiet; let S := buildStack s0 - proveFrame
+      if decide (2 ≤ s0.threadCount) && !s0.startedB then (.notChecked "a worker has not started: its record is not known", "")
       else match psOf s0 (s0.reg .rdx) with
-        | none => (.fails s!"no ProverState at {(s0.reg .rdx).toNat}", t)
-        | some v => let bad := (f c.rcd s0 s S v).filter fun p ↦ !p.2 (); (verdictOf bad.isEmpty s!"fail: {bad.map (·.1)}; {cutMatchWhy s c267 g}", t) }
+        | none => (.fails s!"no ProverState at {(s0.reg .rdx).toNat}", "")
+        | some v => s.quiet.offRseq s0 fun s ↦
+          let g := g267 s0 s; let parts := f c.rcd s0 s S v; let bad := parts.filter fun p ↦ !p.2 ()
+          (verdictOf (!parts.isEmpty && bad.isEmpty) s!"fail: {bad.map (·.1)} of {parts.length}; {cutMatchWhy s c267 g}",
+            s!"S = {S}; the ghosts from the cut's words: depth {g 30}, n_log {g 31}, segment {g 35} {g 36} {g 37}, point {g 38} {g 39}, instance {g 41}, weights {g 43}, eq {g 51} {g 52} {g 53}, block weights {g 54} {g 55}, \
+              segments {g 56}, committed weights {g 60} {g 61} {g 62}; {(s0.liveBV.getD []).length} and {(s.liveBV.getD []).length} live blocks; the other threads' stacks are the runtime's") }
 
 /-- The field `p` of `At2` at 267. -/
 def at267Premise (key e id p : String) : Premise :=
