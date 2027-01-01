@@ -38,6 +38,7 @@ def rowD9_07 : Row where
     placedP "Placed#2" ProverX64V3Clmul.Field.FieldPowers.code,
     contract "MallocSpec", contract "MemsetSpec", contract "MemmoveSpec", contract "FreeSpec",
     C9C11.rtPreN "entry" "pre.PolyEvalPre.rt" (frameBytes + powersFrame),
+    .notChecked "+ PolyEvalPre.rt: rt.Inv" "a free predicate: the invariant of the model's runtime, which `PolyEvalPre.rt` asks besides what is checked",
     C9C11.keyed (dfAt "entry" "") "pre.PolyEvalPre.df",
     C9C11.keyed (rspModAt "entry" "" 16 8) "pre.PolyEvalPre.rsp16",
     onStop "entry" "pre.PolyEvalPre.n" ["rdx"] fun s ↦ decide (regNat s "rdx" < 2 ^ 50),
