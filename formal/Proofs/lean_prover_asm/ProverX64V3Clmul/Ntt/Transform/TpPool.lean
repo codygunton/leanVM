@@ -255,24 +255,21 @@ theorem Call.Transposed.at425 {σ : RtState} {m : MachineData} {s st : MachineSt
 
 /-- **`transform`'s transpose on the pool's path, to the gathered passes' call**: from 305 through the dispatch, the
 wait (`Call.Transposed`, at `st`) and the locks' release to 438, before the call of `__tls_get_addr@PLT` runs, or past
-the passes (820). -/
-theorem Call.PoolT.to438 (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
-    (hkt : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0.code kt)
-    (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
-    (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hp : Pre c) (hit : c.ItOk it)
-    (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
-    (hsh : c.OffShared it) (hs : c.PubShared it) (hv : c.TpShared it) (hin : c.InlShared it) (ht : c.ScratchTls it)
-    (hc : c.CallerOff it) (hcp : c.CallerPool it) (hS : S + drainFrame + 624 ≤ c.S) (hroom : c.rt.budget + 304 ≤ S)
-    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {g : Nat → BitVec 64} {s : MachineState}
+the passes (820). The dispatch's run is a premise, with the stops `Stp`. -/
+theorem Call.PoolT.to438 {Stp : MachineState → Prop} (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
+    (hp : Pre c) (hit : c.ItOk it) (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q)
+    (hs : c.PubShared it) (hin : c.InlShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it)
+    (hS : S + drainFrame + 624 ≤ c.S)
+    {g : Nat → BitVec 64} {s : MachineState}
+    (run : Eventually (step1 Host.exe) (fun st => Stp st ∨ ∃ σ m, c.Transposed it k S σ s.data.dmem m st) s)
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c305 (c.PoolT Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun s' => AtStop s' ∨ ∃ (σ : RtState) (m : MachineData) (st st1 : MachineState),
+    Eventually (step1 Host.exe) (fun s' => Stp s' ∨ ∃ (σ : RtState) (m : MachineData) (st st1 : MachineState),
       c.Transposed it k S σ s.data.dmem m st ∧
       Released c.pool st.data.dmem st1.data.dmem ∧
       ((c.a.start < planDeepStart c.T c.a.N c.a.numNtts c.a.start ∧ c.LandsR k c.RtGone c438t (c.TiledAt it) s') ∨
         (planDeepStart c.T c.a.N c.a.numNtts c.a.start ≤ c.a.start ∧ c.LandsR k c.RtGone c820t (c.TiledAt it) s')) ∧
       Kept st1.data.dmem s'.data.dmem ∧ SameOutside st1.data.dmem s'.data.dmem (c.WD it)) s := by
-  refine (Call.PoolT.transposed hk hkt hkr hka hkf hp hSc hsh hs hv hin ht hS hroom hd hA).bind fun st h => ?_
+  refine run.bind fun st h => ?_
   rcases h with h | ⟨σ, m, h⟩
   · exact .done _ (.inl h)
   refine (h.at425 hk hp hit harg hs hin hc hcp hS hA).bind fun st1 ⟨h1, h2⟩ => ?_

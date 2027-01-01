@@ -17,6 +17,7 @@ namespace ProverAsm.Commit.X64.Rows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.RawVec
+open ProverX64V3Clmul.Runtime (AllocAbort ReserveStopFor)
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Term
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
 open ProverX64V3Clmul.Ntt.BuiltRows (BrArgs)
@@ -257,7 +258,7 @@ theorem deep_join {cap : Nat} {parts : List (Nat × Nat)} {g : Nat → BitVec 64
 
 /-- **`rows` of a codeword kept before its deep layers**, if its job runs: from the entry to a stop or the return. -/
 theorem before_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hres : ReserveSpecFor pcsReserveSym 48 8 true rt Sr) (hSr : Sr + 608 ≤ S)
+    (hres : ReserveStopFor AllocAbort pcsReserveSym 48 8 rt Sr) (hSr : Sr + 608 ≤ S)
     (hpre : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0) (hmore : RowsMore S σ0 T pool wp sc N n ps m0)
     (hW : Before rt S σ0 N start deep n lane ps xs w m0)
     (hjob : ∀ (cap : Nat) (parts : List (Nat × Nat)) (g : Nat → BitVec 64) (st1 : MachineState) (σ : RtState),
@@ -265,11 +266,11 @@ theorem before_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeS
       σ.live = [partB cap g, outB n ps.length g, (g 24, 8 * ps.length)] ++ σ0.live →
       Since rt S σ0 T pool wp cell sc m0 σ sc.lines [partB cap g, outB n ps.length g, (g 24, 8 * ps.length)]
         (InRange (reg m0 .rdi) 24) { m0 with dmem := st1.data.dmem } →
-      Eventually (step1 Host.exe) (fun st => AtStop st ∨
+      Eventually (step1 Host.exe) (fun st => AllocAbort st ∨
         JobDone k rt S σ T pool wp cell sc m0 (InRange (g 40) (8 * (n * ps.length)))
           (deepJob m0 N deep n ps xs w ev tb (g 40) (g 24) (g 41) parts) st1 st) st1) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AtStop st) ⟨m0, Host.addrOf k⟩ := by
+      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st) ⟨m0, Host.addrOf k⟩ := by
   have hS : 608 ≤ S := by omega
   have hN := hW.N_le
   refine (places_filled hp hmal hSr hW).bind fun s1 h1 => ?_

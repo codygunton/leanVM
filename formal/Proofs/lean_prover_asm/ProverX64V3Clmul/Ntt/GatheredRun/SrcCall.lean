@@ -77,7 +77,6 @@ structure SrcSite [Host] (D : Disp) {κ : SrcKind} (y : GJob κ) (N0 : Nat) : Pr
   tabs : ∀ t ∈ transformTables, NoWrap (addrOf t.1) t.2.length ∧ (addrOf t.1).toNat % tableAlign t.1 = 0
   tasks : D.job.tasks = y.gp.step
   room : D.rt.budget + N0 + 560 ≤ D.S
-  stop : ∀ st, AtStop st → D.stop st
   entry : ∀ q, InRange y.w y.winLen q → D.mem.get? q = D.m.dmem.get? q
 
 /-- **What a claim needs**: its site, and that it is a claim of the job. -/

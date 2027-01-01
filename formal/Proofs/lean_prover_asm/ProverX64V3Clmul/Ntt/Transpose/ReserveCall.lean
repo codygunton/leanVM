@@ -14,8 +14,8 @@ public import ProverAsm.Runtime.X64.CallRule
 /-!
 # `do_reserve_and_handle` of `pcs` on `Vec<Line>`, as one call
 
-`reserve_lines` is the contract that `transpose_lane_major`'s closure takes on the dispatcher's thread
-(`ReserveLinesSpec`), from the contracts of `posix_memalign`, `memcpy` and `free`. The runs between these calls are
+`reserve_linesTo` is the call with its stops named. `reserve_lines` is the contract that `transpose_lane_major`'s closure
+takes on the dispatcher's thread (`ReserveLinesSpec`). Both are from the contracts of `posix_memalign`, `memcpy` and `free`. The runs between these calls are
 `ReservePcsSeg`'s, the ones that a claim uses, here for the plain machine (`Conf.all`).
 
 `Way` is what holds from the entry to a point of the run: the runtime's state, and what may have changed since the
@@ -28,7 +28,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Runtime.X64
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Trace (apart_of_not_inRange)
-open ReservePcsSeg (Res Room Start Mid AtMemalign AtFree Copy Acc Span W8)
+open ReservePcsSeg (growCalls Res Room Start Mid AtMemalign AtFree Copy Acc Span W8)
 
 set_option Elab.async false
 
@@ -647,13 +647,15 @@ theorem regrow_call {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.St
     simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range]
     rw [show (resCall m0 h).ptr = h.ptr from rfl, hold _ (hB _ (inRange_self hi'))]
 
-/-- **`do_reserve_and_handle` of `pcs` on `Vec<Line>`**, on the dispatcher's thread: from the contracts of the library's
-functions with `Sa` bytes of stack. -/
-theorem reserve_lines {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+/-- **`do_reserve_and_handle` of `pcs` on `Vec<Line>`**, with the stops `Stp`: those of a refused `posix_memalign`
+(`ClaimNull (growCalls kf)`), and each stop if the layout can overflow, for more than `2 ^ 56` lines. -/
+theorem reserve_linesTo {Stp : MachineState → Prop} {k kf most : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
-    (hpm : PosixMemalignSpec rt Sa) (hcpy : MemcpySpec rt Sa) (hfree : FreeSpec rt Sa) (hS : Sa + 128 ≤ S) :
-    ReserveLinesSpec rt S := by
-  intro σ h m0 ⟨I, hsum⟩
+    (hpm : PosixMemalignSpec rt Sa) (hcpy : MemcpySpec rt Sa) (hfree : FreeSpec rt Sa) (hS : Sa + 128 ≤ S)
+    (hover : 2 ^ 57 ≤ 2 * most + 4 → ∀ st, AtStop st → Stp st) (hnull : ∀ st, ClaimNull (growCalls kf) st → Stp st)
+    (hmost : most < 2 ^ 64) : ReserveLinesTo Stp rt S most := by
+  intro σ h m0 ⟨I, hask, hhas⟩
+  have hsum : (reg m0 .rsi).toNat + (reg m0 .rdx).toNat < 2 ^ 64 := Nat.lt_of_le_of_lt hask hmost
   have h01 := I.2.1.1.2.1
   have hcap : h.cap.toNat < 2 ^ 57 := by
     by_cases hc : 0 < h.cap.toNat
@@ -680,10 +682,15 @@ theorem reserve_lines {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.
         have := frame_stack I hS (o := 128 + i) (by omega)
         rwa [← ProverAsm.Runtime.add_ofNat_add, show (BitVec.ofNat 64 128) = 128#64 from rfl, e128] at this)).1
   rw [show Kraken.label! pcsReserveSym = Host.addrOf (k + 0) from hk.label (by decide +kernel)]
-  refine Eventually.bindR (ReservePcsSeg.to_memalign_or (C := Conf.all) (x := resCall m0 h)
+  refine Eventually.bindR (ReservePcsSeg.to_memalign (C := Conf.all) (x := resCall m0 h)
     (st := ⟨m0, Host.addrOf (k + 0)⟩) hk hkf rfl hs hsum (Nat.lt_trans hcap (by decide)) hR (acc_all (res_al I))) fun s1 h1 => ?_
-  rcases h1 with h1 | ⟨nc, n1, n2, n3, n4, h1⟩
-  · exact .done _ (.inr h1.atStop)
+  rcases h1 with ⟨h1, hbig⟩ | ⟨nc, n1, n2, n3, n4, -, h1⟩
+  · -- the layout's overflow
+    refine .done _ (.inr (hover ?_ _ h1.atStop))
+    have hbig : 2 ^ 57 ≤ X64.Reserve.newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat 64 := hbig
+    unfold X64.Reserve.newCap at hbig
+    simp only [show ¬ (64 : Nat) = 1 by decide, ite_false] at hbig
+    omega
   have mid : ∀ {v s2}, Mid (resCall m0 h) k nc 64#64 v s1.data → Got rt S σ h m0 (64 * nc.toNat) s1.data s2 →
       Mid (resCall m0 h) k nc 64#64 v s2 := fun M G => M.move G.regs G.df fun o h1 h2 => G.high o (by omega) h2
   rcases h1 with ⟨hc, A⟩ | ⟨hc, A, hcw⟩
@@ -692,8 +699,8 @@ theorem reserve_lines {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.
     refine (memalign_call I hpm hS (by omega) A).bind fun s2 ⟨hpc, hsp, G⟩ => ?_
     obtain ⟨σ1, w2, hr⟩ := G.res
     rcases hr with hax | ⟨hax, q, htmp, N⟩
-    · exact Eventually.monoR (ReservePcsSeg.fail_new (C := Conf.all) (x := resCall m0 h) hk hkf hpc
-        hsp (mid A.mid G) hax (w2.room I hS) (acc_all (res_al I))) fun _ h => .inr h.atStop
+    · exact Eventually.monoR (ReservePcsSeg.null_new (C := Conf.all) (x := resCall m0 h) hk hkf hpc
+        hsp (mid A.mid G) hax (w2.room I hS) (acc_all (res_al I))) fun _ h => .inr (hnull _ h)
     have hq0 := (w2.live.2.2 (q, 64 * nc.toNat) (by rw [N.live]; exact List.mem_cons_self)).2.2.1
     have hblk : h.block lineBytes = [] := ite_eq_left hc
     refine Eventually.monoR (ReservePcsSeg.finish_new (C := Conf.all) (x := resCall m0 h) hk hkf hpc
@@ -711,15 +718,25 @@ theorem reserve_lines {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.
       rw [← ProverAsm.Runtime.add_ofNat_add] at this
       exact this
     rcases hr with hax | ⟨hax, q, htmp, N⟩
-    · exact Eventually.monoR (ReservePcsSeg.fail_old (C := Conf.all) (x := resCall m0 h) hk hkf hpc
-        hsp (mid A.mid G) hcap2 hax (w2.room I hS) (acc_all (res_al I))) fun _ h => .inr h.atStop
+    · exact Eventually.monoR (ReservePcsSeg.null_old (C := Conf.all) (x := resCall m0 h) hk hkf hpc
+        hsp (mid A.mid G) hcap2 hax (w2.room I hS) (acc_all (res_al I))) fun _ h => .inr (hnull _ h)
     exact (regrow_call hk hkf I hcpy hfree hS hpc hsp (mid A.mid G) hcap2 hc0 w2 G.old hax htmp N n1 n2 n3 n4).mono
       fun _ => .inl
 
-end
+/-- **`ReserveLinesSpec`**, from the same contracts. -/
+theorem reserve_lines {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
+    (hpm : PosixMemalignSpec rt Sa) (hcpy : MemcpySpec rt Sa) (hfree : FreeSpec rt Sa) (hS : Sa + 128 ≤ S) :
+    ReserveLinesSpec rt S := fun σ h m hm =>
+  reserve_linesTo (most := 2 ^ 64 - 1) hk hkf hpm hcpy hfree hS (fun _ _ h => h)
+    (fun _ h => (h.alloc (ReservePcsSeg.growCalls_exits (kf := kf))).atStop) (by decide) σ h m
+    ⟨hm.1, Nat.le_pred_of_lt hm.2, Nat.le_pred_of_lt h.cap.isLt⟩
 
 end
 
+end
+
+#guard_axioms reserve_linesTo
 #guard_axioms reserve_lines
 
 end ProverX64V3Clmul.Ntt.Transpose.ReserveCall

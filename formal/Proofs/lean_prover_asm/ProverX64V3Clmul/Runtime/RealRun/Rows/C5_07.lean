@@ -20,7 +20,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 @[expose] public section
 
 def rowC5_07 : Row :=
-  let a := proveAt 3267; let c := proveAt 3677 (some a.id)
+  let a := proveAt 3267; let c := { proveAt 3677 (some a.id) with id := "prove_execution@3677=" }
   let two := fun (name : String) (f : Stop → Stop → Bool) (t : Stop → Stop → String) ↦
     ({ name, stops := [a.id, c.id], check := fun r ↦ r.at a.id fun s ↦ r.at c.id fun u ↦ (verdictOf (f s u) (t s u), "") } : Premise)
   { id := "C5.07", thm := "Deployment.C5.Target.OodPacketAt3748", work := ["C5.07"], stops := [a, c]

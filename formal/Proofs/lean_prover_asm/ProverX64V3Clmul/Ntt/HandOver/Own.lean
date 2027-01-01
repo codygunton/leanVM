@@ -301,7 +301,7 @@ theorem to_sink (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (C : H
     (ht : t < x.held / 2 ^ x.lr) (hrc : reg st.data x.L.cR = BitVec.ofNat 64 t)
     (hrsp : reg st.data .rsp = x.F + 8#64) (hre : reg st.data x.L.eR = x.e)
     (hpc : st.pc = Host.addrOf (k + x.L.head)) :
-    Eventually tr (fun st' ↦ AtStop st' ∨ x.chunk ≠ 0 ∧ AtCall x k st.data st') st := by
+    Eventually tr (fun st' ↦ x.chunk = 0 ∧ AtStop st' ∨ x.chunk ≠ 0 ∧ AtCall x k st.data st') st := by
   have hm := x.match_headS (k := k) hn.lr hw hrsp hre
   obtain ⟨-, -, -, lc, ll, -⟩ := x.loads (k := k) hn.lr hw
   have hz := zeroC_eval (k := k) hn hw
@@ -312,6 +312,9 @@ theorem to_sink (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (C : H
     ⟨?_, ?_, ?_, trivial⟩
   · -- The chunk `0`: the panic.
     intro st1 ⟨hm1, hc1, hpc1⟩
+    have hc0 : x.chunk = 0 := by
+      have h1 : zeroC.eval (x.headEnv k st.data) = true := hc1.1
+      rw [hz] at h1; simpa using h1
     have hwf4 : (x.stEnv k st1.data).WF :=
       Env.wf_of ⟨⟨fun i hi ↦ hm1.kept_ro hwf _ (hfm i hi), by unfold NoWrap; omega⟩, trivial⟩
         (List.pairwise_singleton _ _)
@@ -335,7 +338,7 @@ theorem to_sink (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (C : H
       | call l i =>
         intro hpc' this
         simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at this
-        exact .done _ (.inl ⟨l, this.1, hpc'.1⟩)
+        exact .done _ (.inl ⟨hc0, l, this.1, hpc'.1⟩)
       | _ => intro _ this; cases this
   · -- The 32-bit division.
     intro ⟨m1, pc1⟩ ⟨hm1, hc1, hpc1⟩
