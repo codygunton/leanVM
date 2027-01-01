@@ -375,6 +375,29 @@ theorem count_keep {tp : BitVec 64} {o : Nat → Nat} {M : Nat} (hc : CountOn r 
         ⟨hF₂ _ (LibcWitness.inRange_ofNat hx (by decide)), hown _ _ (LibcWitness.inRange_ofNat hx (by decide))⟩
     · exact hk.2.2 hIS v ih'
 
+include hg in
+/-- **std's `DTORS` key, once set, stays set on the view** from `a` to `a + e`, as long as thread `i`'s steps keep
+its 8 bytes (`F₂`): the others keep a set key (`StartHyp.dtors`, through `KeepOn`), and thread `i`'s own steps leave
+the bytes, none of them the library's (`StartHyp.not_own_mapped`). -/
+theorem dtors_keep {tp : BitVec 64} {K W : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp K W) {M : Nat}
+    (hkeep : Lift.KeepOn r i F R n n M) {F₂ : BitVec 64 → Prop}
+    (hF₂ : ∀ q, InRange (addrOf dtorsKeyLabel) 8 q → F₂ q) {a : Nat} (hna : n ≤ a)
+    (h : ¬ WordAt ((r.s a).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) :
+    ∀ e, a + e ≤ M → Lift.Quiet r i F n (a + e) → Lift.Quiet r i F₂ a (a + e) →
+      ¬ WordAt ((r.s (a + e)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 := by
+  intro e
+  induction e with
+  | zero => exact fun _ _ _ ↦ h
+  | succ e ih =>
+    intro hM hq hq₂
+    have ih' := ih (by omega) (hq.mono (by omega)) (hq₂.mono (by omega))
+    rw [show a + (e + 1) = a + e + 1 by omega]
+    by_cases hIS : Lift.IS r i (a + e)
+    · exact fun hw ↦ ih' (DrainWalk.wordAt_tr hw fun x hx ↦ ((hq₂ (a + e) (by omega) (by omega) hIS).1 _
+        ⟨hF₂ _ (LibcWitness.inRange_ofNat hx (by decide)),
+          hy.not_own_mapped (hg _) (.inl (LibcWitness.inRange_ofNat hx (by decide)))⟩).symm)
+    · exact hy.dtors _ _ (hkeep (a + e) (by omega) (by omega) hIS (hq.mono (by omega))) ih'
+
 include hsys hsp hg in
 /-- **The count's `lock` step in the run, up to `M`** (`RmwStep` of `code` at `j`, the count's word at `a`, `rb` less
 `po`; `step_upto` with `rmw_mem` and `count_keep`): thread `i`, standing at the step at the fresh moment `m` with the

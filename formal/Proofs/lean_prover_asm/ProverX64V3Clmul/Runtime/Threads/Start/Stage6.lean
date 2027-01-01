@@ -88,7 +88,7 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
   have hu : ThreadStart.TAt k (sp - 80#64) 87 s := ⟨pc, rsp, rbp, hmf⟩
   rcases fr_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hstk hap hfr
       (eventually_keepOk (ThreadStart.key2_run hpl hnwf hu)) hp hmM count with
-    hrun | ⟨m1, s1, hm1, hm1M, ⟨hend1, hout1⟩, hp1, hc1⟩
+    hrun | ⟨m1, s1, hm1, hm1M, ⟨hend1, hout1⟩, hp1, hc1, hd1⟩
   · exact .inl hrun
   obtain ⟨j1, hT1⟩ : ∃ j, ThreadStart.TAt k (sp - 80#64) j s1 := hend1.elim (fun h ↦ ⟨_, h.1⟩) (fun h ↦ ⟨_, h.1⟩)
   -- the facts at `s1`: the frame's walk changed nothing off the frame
@@ -116,6 +116,8 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
       hooks1 (record_tr hoff1 record) hc1⟩)
   -- a key: it is live from the load on
   have hv0 : (reg s.data .rdi).toNat ≠ 0 := fun h ↦ hne (BitVec.eq_of_toNat_eq (by simpa using h))
+  -- `DTORS` is set on the view from the load on
+  have hd1' := hd1 fun h0 ↦ hv0 (key.2.symm.trans h0.2)
   have hkey : keyOf s1.data = (reg s.data .rdi).toNat % 2 ^ 32 := by
     unfold keyOf; rw [hrdi1, BitVec.toNat_setWidth]
   have hlv : ∀ k', m ≤ k' → K (r.s k').lib (keyOf s1.data) := fun k' hk ↦ by
@@ -150,6 +152,11 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
     have h := count_keep r i n hcnt (F₂ := fun q ↦ F q ∨ ¬ InRange (sp - 80#64) 88 q)
       (fun q hq ↦ .inr fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf)) hown hp1.1.1.1 2 hc1 (m2 - m1)
       (by omega)
+    rw [show m1 + (m2 - m1) = m2 by omega] at h
+    exact h hp2.1.1.2.1 hq2
+  have hd2 : ¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 := by
+    have h := dtors_keep r i n hg hy hkeep (F₂ := fun q ↦ F q ∨ ¬ InRange (sp - 80#64) 88 q)
+      (fun q hq ↦ .inr fun hf ↦ hap q (off_dtors hq) (hfr q hf)) hp1.1.1.1 hd1' (m2 - m1) (by omega)
     rw [show m1 + (m2 - m1) = m2 by omega] at h
     exact h hp2.1.1.2.1 hq2
   -- the site
@@ -231,6 +238,12 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
       (by omega)
     rw [show m2 + (m3 + 1 - m2) = m3 + 1 by omega] at h
     exact h hq3n hq3
+  have hd3 : ¬ WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 := by
+    have h := dtors_keep r i n hg hy hkeep (F₂ := F₂)
+      (fun q hq ↦ .inr ⟨fun hc ↦ hap _ (off_dtors hq) (callStk_reg common.stack hT29.rsp hc),
+        (dtors_apart hwa).2.1 _ hq⟩) hnm2 hd2 (m3 + 1 - m2) (by omega)
+    rw [show m2 + (m3 + 1 - m2) = m3 + 1 by omega] at h
+    exact h hq3n hq3
   have hD3 : Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 := fun j hj ↦ by
     have hq := inRange_ofNat (a := addrOf dtorsKeyLabel) hj (by decide)
     refine hmp3 _ (fun d d' hd h ↦ hy.mapped d d' hd _ (.inl hq) h)
@@ -252,7 +265,7 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
       wa_tr hooks.2 (by decide) fun q hq ↦
         hoff3 q (ko_tls (htls _ hh0 q (in_sub (o := 8) hq (by decide) (by decide))))
           (hXt _ hh0 q (in_sub (o := 8) hq (by decide) (by decide)))⟩
-    (record_trX hX hoff3 record) hc3
+    (record_trX hX hoff3 record) hc3 hd3
 
 end
 

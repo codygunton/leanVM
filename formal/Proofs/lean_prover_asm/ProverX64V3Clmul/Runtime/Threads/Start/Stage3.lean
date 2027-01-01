@@ -55,7 +55,7 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
     (common.tlsMap _ hc0).1 (common.tlsMap _ hc0).2
   rcases word_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hca (fun q h ↦ (hmemT _ hc0 q h).1)
       (fun q h ↦ .inr (.inl (htls _ hc0 q h))) (hwa.tls_dtors _ hc0) hb15 hp hmM count with
-    hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hzf1, hregs1, hdf1, hmem1⟩, hp1, hc1⟩
+    hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hzf1, hregs1, hdf1, hmem1⟩, hp1, hc1, -⟩
   · exact .inl hrun
   have hz1 : s1.data.status.zf = true := by rw [hzf1, tls.1.2]; rfl
   -- 16: to 18, `CURRENT` being `0`
@@ -64,7 +64,7 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
       by rw [hregs1]; exact rbp, fun j hj ↦ by rw [hmem1]; exact hmf j hj⟩
   rcases fr_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hstk hap hfr
       (eventually_keepOk (ThreadStart.cur_run hpl hnwf hu16)) hp1 hm1M hc1 with
-    hrun | ⟨m2, s2, hm2, hm2M, ⟨hend2, hso2⟩, hp2, hc2⟩
+    hrun | ⟨m2, s2, hm2, hm2M, ⟨hend2, hso2⟩, hp2, hc2, -⟩
   · exact .inl hrun
   rcases hend2 with ⟨-, hbad⟩ | ⟨hT2, -, hrbx2, -, -, hr142, hr152, hrax2, hdf2⟩
   · exact absurd hz1 (by rw [hbad]; decide)
@@ -80,7 +80,7 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
     (congrArg (· + addrOf ThreadStart.idDtpoffLabel) hrax2') hmapI (common.tlsMap _ hi0).2
   rcases word_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hca (fun q h ↦ (hmemT _ hi0 q h).1)
       (fun q h ↦ .inr (.inl (htls _ hi0 q h))) (hwa.tls_dtors _ hi0) hb18 hp2 hm2M hc2 with
-    hrun | ⟨m3, s3, hm3, hm3M, ⟨hpc3, hrdx3, hregs3, hdf3, hmem3⟩, hp3, hc3⟩
+    hrun | ⟨m3, s3, hm3, hm3M, ⟨hpc3, hrdx3, hregs3, hdf3, hmem3⟩, hp3, hc3, -⟩
   · exact .inl hrun
   have hrdx3' : reg s3.data .rdx = 0#64 := by
     rw [hrdx3]
@@ -94,7 +94,7 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
   have hb19 := ThreadStart.id19_run hpl (hpc3.trans (congrArg Host.addrOf (by omega)))
     (by rw [hregs3 .r15 (by decide), hr152, hregs1, r15]) hwords3 hnwW
   rcases ro_upto hsys hsp hlib hg hy hkeep hcnt hown (fun q h ↦ (ko_words h).1) hb19 hp3 hm3M hc3 with
-    hrun | ⟨m4, s4, hm4, hm4M, ⟨hpc4, -, hregs4, hdf4, hmem4⟩, hp4, hc4⟩
+    hrun | ⟨m4, s4, hm4, hm4M, ⟨hpc4, -, hregs4, hdf4, hmem4⟩, hp4, hc4, -⟩
   · exact .inl hrun
   -- 20: to 85, `ID` being `0`
   have hreg4 : ∀ g, g ≠ .rcx → g ≠ .rdx → reg s4.data g = reg s2.data g := fun g h1 h2 ↦
@@ -106,7 +106,7 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
   have hrdx4 : reg s4.data .rdx = 0#64 := (hregs4 .rdx (by decide)).trans hrdx3'
   rcases fr_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hstk hap hfr
       (eventually_keepOk (ThreadStart.id_run hpl hnwf hu20)) hp4 hm4M hc4 with
-    hrun | ⟨m5, s5, hm5, hm5M, ⟨hend5, hso5⟩, hp5, hc5⟩
+    hrun | ⟨m5, s5, hm5, hm5M, ⟨hend5, hso5⟩, hp5, hc5, -⟩
   · exact .inl hrun
   rcases hend5 with ⟨hT5, -, hsv5, hrax5, hdf5⟩ | ⟨-, hbad, -⟩ | ⟨-, ⟨hbad, -⟩, -⟩
   rotate_left

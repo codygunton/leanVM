@@ -16,7 +16,7 @@ namespace ProverAsm.Threads.Start
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 
 /-- The number of the start's stages: `StartAt`'s index is below it. -/
-def startStages : Nat := 9
+def startStages : Nat := 10
 
 theorem StartAt.lt [Host] {rt : Runtime} {sp tb box tp dp p wp np : BitVec 64} {num nl c j : Nat} {st : MachineState}
     {d : DataMem} (h : StartAt rt sp tb box tp dp p wp np num nl c j st d) : j < startStages := by
@@ -49,6 +49,13 @@ def Advance (r : Run (arch lib Call Spawn)) (i n : Nat) (tb : BitVec 64) (F Rd :
 
 variable {r : Run (arch lib Call Spawn)} {i n : Nat} {tb : BitVec 64} {rt : Runtime}
   {sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
+
+/-- **A position at an end of `StartEnd` is the start's end** (`EndBy`): the thread stands there with the view's
+memory, so an end that holds of the state with any memory holds of the thread's. -/
+theorem endBy_of {s : MachineState} {m₀ m : Nat} (hp : SPos r i n tb F Rd R s m) (hm : m₀ ≤ m) (hmM : m ≤ M)
+    (he : ∀ d, StartEnd lib sp tb p wp tp x0 num (view s d)) : EndBy r i n F sp tb p wp tp x0 num m₀ M := by
+  obtain ⟨⟨⟨-, hq, t, ht, -, hr, hat⟩, -, ha⟩, -⟩ := hp
+  exact ⟨m, hm, hmM, hq, ha, t, ht, hr, by rw [hat.1]; exact he _⟩
 
 /-- **Every stage advancing, the start runs or ends** (by the stages left, `startStages`). -/
 theorem stages_safe (hadv : ∀ j, Advance r i n tb F Rd R rt sp box tp dp p wp np x0 num nl o M j) :
