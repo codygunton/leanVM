@@ -72,7 +72,7 @@ def nib0 : Nat := 0x6c77415a362d1b00
 def nib1 : Nat := 0xc3d8eef59982b4af
 
 /-- The regions of a product: the element read, two constants. Its words, and the constants'. -/
-def mulW : List Write := [⟨1, 0, 8, va 3⟩, ⟨1, 8, 8, va 4⟩, ⟨1, 16, 8, va 5⟩]
+def mulW : List Write := [⟨1, 0, 8, va 3⟩, ⟨1, 8, 8, va 4⟩, ⟨1, 16, 8, va 5⟩, ⟨3, 0, 8, .lit nib0⟩, ⟨3, 8, 8, .lit nib1⟩]
 def mulL : List (Label × Nat) := [(l5, 2), (l6, 3)]
 
 /-- **The first product**, by `1`, at `i`: the elements' number in `n`, the output's base in `b`. -/
