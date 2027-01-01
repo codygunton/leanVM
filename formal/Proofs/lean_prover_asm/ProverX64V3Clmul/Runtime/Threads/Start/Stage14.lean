@@ -116,7 +116,9 @@ theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
     reg m' .rax = (L.tls i).1 + BitVec.ofNat 64 (wordOf s.data.dmem (reg s.data .rdi + 8#64) 8)
   have hy' := hy.mono_lg (Lg' := fun g ↦ Lg g ∧ True) fun _ h ↦ h.1
   rcases lcall_upto (Kx := fun _ ↦ True) (Wn := Wn) (Qp := Qp) hsys hsp hy hstk hap hwa hG hI hcnt hnr hown
-      hL.tlsLib hlf hT common.stack df common.dtors hce hp2 hm2M hc2 (fun _ _ ↦ trivial) (fun _ h ↦ .inr h)
+      hL.tlsLib hlf (tFrame common.stack).1 (tFrame common.stack).2.2 (Nat.le_refl _) (by decide) (e := 72)
+      (by decide) (by decide) hT.rsp (by rw [hT.rsp]; bv_omega) common.stack df common.dtors hce hp2 hm2M hc2
+      (fun _ _ ↦ trivial) (fun _ h ↦ .inr h)
       (fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩) (fun hsite ↦ by
         have hnot : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange (sp - 80#64) 88 q := fun q hq hf ↦
           hap q hq.2 (hfr q hf)

@@ -46,6 +46,10 @@ theorem boxInv_ok (hlib : LibOffProg lib) (hfree : lib (Kraken.label! glibcAlloc
     have hc := h.code
     obtain ⟨k, j, hp, -, hr, he⟩ := h
     exact ⟨.inr (.inl ⟨k, j, hp, hr, he⟩), fun e ↦ hlib.not_lib (CodePc.prog hc) (e ▸ hfree)⟩
+  lazy s h := by
+    have hc := h.code
+    obtain ⟨k, j, hp, hj, he⟩ := h
+    exact ⟨.inr (.inr (.inl ⟨k, j, hp, hj, he⟩)), fun e ↦ hlib.not_lib (CodePc.prog hc) (e ▸ hfree)⟩
   call _ hl hne hrsp := ⟨.inr (.inr (.inr ⟨.inl fun hc ↦ hlib.not_lib (CodePc.prog hc) hl, hrsp⟩)), hne⟩
   stub _ _ hstub hpc hrsp := ⟨.inr (.inr (.inr ⟨.inr hpc, hrsp⟩)), fun e ↦
     hlib.not_lib (hpc ▸ stub_prog hstub) (e ▸ hfree)⟩

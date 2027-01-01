@@ -259,12 +259,14 @@ def StartWr [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp wp : BitVec 64) (
     InRange (addrOf dtorsKeyLabel) 8 q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q
 
 /-- **The bytes thread `i`'s start reads**: those the others keep while the box is live (`StartKeptB`, the box being in
-`StartWr` too) and those it writes (`StartWr`: the
-handle's count and std's `DTORS` key, which the others may change, are read in one piece). Every step of the start
-reads within it (`ReadOn`), which tells the other threads which of their bytes the start may read. -/
+`StartWr` too), those it writes (`StartWr`: the
+handle's count and std's `DTORS` key, which the others may change, are read in one piece), and `DTORS`' destructor
+word at `DTORS + 8` (`lazy_init` passes it to `pthread_key_create`, 5 and 14; read, not kept: the proof needs no value
+of it). Every step of the start reads within it (`ReadOn`), which tells the other threads which of their bytes the
+start may read. -/
 def StartRd [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
     (q : BitVec 64) : Prop :=
-  StartKeptB L i box tp dp p wp np nl num q ∨ StartWr L i box tp wp num q
+  StartKeptB L i box tp dp p wp np nl num q ∨ StartWr L i box tp wp num q ∨ InRange (addrOf dtorsKeyLabel + 8#64) 8 q
 
 /-- **The start's bytes off its stack**: those of `StartKeptB` and `StartWr` that are not the stack's: its block of
 thread-local storage and its `errno` word, the box, the closure's data, the workers' array and the record's words,

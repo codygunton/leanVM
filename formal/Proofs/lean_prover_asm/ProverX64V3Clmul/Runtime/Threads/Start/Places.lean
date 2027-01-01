@@ -60,7 +60,18 @@ abbrev TsBox [Host] (pc : Int64) : Prop :=
   ∃ k j, Placed ProverX64V3Clmul.Runtime.ThreadStart.code k ∧ j < ProverX64V3Clmul.Runtime.ThreadStart.code.length ∧
     (j ≤ 66 ∨ (83 ≤ j ∧ j ≤ 97)) ∧ pc = Host.addrOf (k + j)
 
+/-- **A directive of `LazyKey::lazy_init`**, placed: `BoxLive`'s third case (`thread_start` calls it before the box's
+`free`). -/
+abbrev LzPc [Host] (pc : Int64) : Prop :=
+  ∃ k j, Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code k ∧
+    j < ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code.length ∧ pc = Host.addrOf (k + j)
+
 end
+
+/-- A directive of `lazy_init` is a directive of the start's functions. -/
+public theorem LzPc.code [Host] {pc : Int64} (h : LzPc pc) : CodePc pc :=
+  let ⟨k, j, hp, hj, he⟩ := h
+  ⟨_, by simp [startCodes], k, j, hp, hj, he⟩
 
 /-- A directive of `thread_start` before the box's `free` is a directive of the start's functions. -/
 public theorem TsBox.code [Host] {pc : Int64} (h : TsBox pc) : CodePc pc :=

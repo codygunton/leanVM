@@ -67,14 +67,21 @@ theorem factsOff_errno (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
 
 end
 
-/-- The call's stack at the site (RSP `sp - 72`) lies in the start's stack region. -/
-theorem callStk_reg {rt : Runtime} {sp : BitVec 64} {d : DataMem} (hs : StartStack d rt sp) {u : MachineData}
-    (hrsp : rspOf u = sp - 80#64 + 8#64) {q : BitVec 64} (h : callStk u rt.budget q) : StackReg rt sp q := by
+/-- The call's stack at a site `e` bytes below `sp` (`e + 8` within `startFrames`) lies in the start's stack region. -/
+theorem callStk_regE {rt : Runtime} {sp : BitVec 64} {d : DataMem} (hs : StartStack d rt sp) {u : MachineData}
+    {e : Nat} (he : e + 8 ≤ startFrames) (hrsp : rspOf u = sp - BitVec.ofNat 64 e) {q : BitVec 64}
+    (h : callStk u rt.budget q) : StackReg rt sp q := by
   have hnw := hs.noWrap
-  unfold NoWrap at hnw
-  unfold callStk at h
-  unfold StackReg InRange startDepth startFrames at *
+  have he' : e + 8 ≤ 2048 := he
+  unfold NoWrap startDepth startFrames at hnw
+  unfold callStk InRange at h
+  unfold StackReg InRange startDepth startFrames
   rw [hrsp] at h
   bv_omega
+
+/-- The call's stack at `thread_start`'s sites (RSP `sp - 72`) lies in the start's stack region. -/
+theorem callStk_reg {rt : Runtime} {sp : BitVec 64} {d : DataMem} (hs : StartStack d rt sp) {u : MachineData}
+    (hrsp : rspOf u = sp - 80#64 + 8#64) {q : BitVec 64} (h : callStk u rt.budget q) : StackReg rt sp q :=
+  callStk_regE hs (e := 72) (by decide) (by rw [hrsp]; bv_omega) h
 
 end ProverAsm.Threads.Start
