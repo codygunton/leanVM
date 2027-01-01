@@ -28,7 +28,7 @@ def RowsAt (L : Lay) (R : ℕ → Part) (n : Nat) (d : DataMem) : Prop := ∀ r 
 
 /-- The frame's words that the digits' loop reads. -/
 def digW (L : Lay) (fo oa sa : BitVec 64) : List (Nat × BitVec 64) :=
-  [(8, fo), (248, oa), (256, 1#64), (264, 1#64), (272, sa), (280, L.rows), (288, 24#64)]
+  [(8, fo), (248, oa), (256, 1#64), (264, 1#64), (272, sa), (280, L.rows), (288, 24#64), (672, L.rows)]
 
 /-- The ranges of the frame that the digits' loop writes, and the rows. -/
 def flDig : List (Nat × Nat) := (448, 456) :: (480, 488) :: (1280, 4352) :: (7648, 10720) :: flFold
@@ -58,7 +58,7 @@ section
 variable [Host] {L : Lay} {S' k : Nat} {C : Conf} {d0 : DataMem} {oa sa rb fo : BitVec 64} {ord st : ℕ → ℕ → ℕ}
 
 omit [Host] in
-theorem digW_avoids : avoids flDig ((digW L fo oa sa).map Prod.fst) = true := by show avoids flDig [8, 248, 256, 264, 272, 280, 288] = true; decide
+theorem digW_avoids : avoids flDig ((digW L fo oa sa).map Prod.fst) = true := by show avoids flDig [8, 248, 256, 264, 272, 280, 288, 672] = true; decide
 
 /-- **A digit's pointers** (`530 → 545`). -/
 theorem dig_head (B : Body L S' C k d0) {dg : Nat} {s0 : MachineState} (h0 : At L S' k d0 530 s0) (dh : DigH L oa sa rb dg s0.data) {P : MachineState → Prop}
@@ -105,9 +105,9 @@ theorem dig_sums (B : Body L S' C k d0) (G : Grp L S' C d0 oa sa ord st) {dg : N
   have hg := B.geo
   refine dig_head B h0 dh fun s1 h1 d1 di si dx c1 w1 w2 ↦ ?_
   have hw1 : Fw L ((448, L.rows + BitVec.ofNat 64 (1536 * dg)) :: (480, BitVec.ofNat 64 (dg + 1)) :: digW L fo oa sa) s1.data.dmem :=
-    .cons (.cons (hg.fw (fl := [(448, 456), (480, 488)]) (ol := []) hw c1 (by show avoids _ [8, 248, 256, 264, 272, 280, 288] = true; decide) (by decide) fun _ h ↦ (nomatch h)) w2) w1
+    .cons (.cons (hg.fw (fl := [(448, 456), (480, 488)]) (ol := []) hw c1 (by show avoids _ [8, 248, 256, 264, 272, 280, 288, 672] = true; decide) (by decide) fun _ h ↦ (nomatch h)) w2) w1
   refine B.memset wSet1 call_ok.2.1 h1 di si dx (by decide) (by decide) fun s2 h2 k2 c2 z2 ↦ ?_
-  have hw2 := hg.fw (fl := [(1280, 4352)]) (ol := []) hw1 c2 (by show avoids _ [448, 480, 8, 248, 256, 264, 272, 280, 288] = true; decide) (by decide) fun _ h ↦ (nomatch h)
+  have hw2 := hg.fw (fl := [(1280, 4352)]) (ol := []) hw1 c2 (by show avoids _ [448, 480, 8, 248, 256, 264, 272, 280, 288, 672] = true; decide) (by decide) fun _ h ↦ (nomatch h)
   have d2 : DigR L oa sa rb dg s2.data := ⟨(k2 _ rfl).trans d1.rbp, (k2 _ rfl).trans d1.r12, (k2 _ rfl).trans d1.r13, (k2 _ rfl).trans d1.r14, (k2 _ rfl).trans d1.rbx, (k2 _ rfl).trans d1.r15⟩
   refine B.sm wLo0 (fun lf hlf ↦ by obtain rfl := List.mem_singleton.1 hlf; exact ⟨_, rfl⟩) h2 fun lf hlf s3 hL ↦ ?_
   obtain rfl := List.mem_singleton.1 hlf
@@ -126,15 +126,15 @@ theorem dig_sums (B : Body L S' C k d0) (G : Grp L S' C d0 oa sa ord st) {dg : N
     ((hL.reg g3).trans (d2.r15.trans (by rw [Nat.mul_zero, Nat.add_zero]))) (hL.reg g4) (hL.reg g5) (fun w hw ↦ by rw [hL.vat g7 rfl hw, g8 w hw]; rfl) lo3 fun _ h ↦ (nomatch h)
   exact cont s4 h4 (d3.keep k4 rfl) (c13.join (c4.mono fun p hp ↦ ⟨p, by simp only [List.mem_cons, List.not_mem_nil, or_false] at hp; rcases hp with rfl | rfl <;> decide, rfl,
     Nat.le_refl _, Nat.le_refl _⟩))
-    (hg.fw (fl := [(1280, 4352), (7648, 10720)]) (ol := []) (hg.fw (fl := []) (ol := []) hw2 c3 (by show avoids _ [448, 480, 8, 248, 256, 264, 272, 280, 288] = true; decide) (by decide)
-      fun _ h ↦ (nomatch h)) c4 (by show avoids _ [448, 480, 8, 248, 256, 264, 272, 280, 288] = true; decide) (by decide) fun _ h ↦ (nomatch h)) lo4 hi4
+    (hg.fw (fl := [(1280, 4352), (7648, 10720)]) (ol := []) (hg.fw (fl := []) (ol := []) hw2 c3 (by show avoids _ [448, 480, 8, 248, 256, 264, 272, 280, 288, 672] = true; decide) (by decide)
+      fun _ h ↦ (nomatch h)) c4 (by show avoids _ [448, 480, 8, 248, 256, 264, 272, 280, 288, 672] = true; decide) (by decide) fun _ h ↦ (nomatch h)) lo4 hi4
 
 /-- **The folds** (`630 → 530`, `1327`): the digit's eight rows. -/
 theorem fold_step (B : Body L S' C k d0) {dg : Nat} (hd : dg < 24) {Pl : ℕ → Part} {s0 : MachineState} (h0 : At L S' k d0 630 s0) (dr : DigR L oa sa rb dg s0.data)
     (hw : Fw L ((448, L.rows + BitVec.ofNat 64 (1536 * dg)) :: (480, BitVec.ofNat 64 (dg + 1)) :: digW L fo oa sa) s0.data.dmem)
     (hlo : LowAt L (lowHighW Pl (ord dg) (st dg)).1 s0.data.dmem) (hhi : HiAt L (lowHighW Pl (ord dg) (st dg)).2 16 s0.data.dmem) (hR : RowsAt L (rowsOf ord st Pl) (8 * dg) s0.data.dmem)
     {P : MachineState → Prop}
-    (cont : ∀ s1, At L S' k d0 (if dg = 23 then 1327 else 530) s1 → (dg ≠ 23 → DigH L oa sa rb (dg + 1) s1.data) → (dg = 23 → reg s1.data .r13 = fo ∧ reg s1.data .rbp = rb) →
+    (cont : ∀ s1, At L S' k d0 (if dg = 23 then 1327 else 530) s1 → (dg ≠ 23 → DigH L oa sa rb (dg + 1) s1.data) → (dg = 23 → reg s1.data .r13 = fo ∧ reg s1.data .rbp = rb ∧ reg s1.data .rbx = 1#64) →
       Chg L S' limDig s0.data.dmem s1.data.dmem → RowsAt L (rowsOf ord st Pl) (8 * (dg + 1)) s1.data.dmem → Eventually C.tr P s1) : Eventually C.tr P s0 := by
   have hg := B.geo
   let rs : List Rk := [.pl 2 (1536 * dg) 1536]
@@ -211,11 +211,11 @@ theorem fold_step (B : Body L S' C k d0) {dg : Nat} (hd : dg < 24) {Pl : ℕ →
     have h23 : dg = 23 := by have := q1.symm.trans (condAt hL.conds (List.mem_cons_of_mem _ List.mem_cons_self)); simpa using this
     have kr := hL.kr g2
     exact cont s1 (by rw [ite_eq_left h23]; exact hL.at' rfl g2 h0.df h0.live hc limDig_ok) (fun h ↦ absurd h23 h)
-      (fun _ ↦ ⟨(hL.reg g8).trans (hf (8, fo) (by simp [digW])), (kr .rbp (by decide) rfl).trans dr.rbp⟩) hc hR'
+      (fun _ ↦ ⟨(hL.reg g8).trans (hf (8, fo) (by simp [digW])), (kr .rbp (by decide) rfl).trans dr.rbp, (hL.reg g7).trans (hf (256, 1#64) (by simp [digW]))⟩) hc hR'
 
 /-- **The digits** (`530 → 1327`). -/
 theorem dig_loop (B : Body L S' C k d0) (G : Grp L S' C d0 oa sa ord st) {Pl : ℕ → Part} {d1 : DataMem} (hP : PayAt L Pl d1) (hw : Fw L (digW L fo oa sa) d1) {P : MachineState → Prop}
-    (cont : ∀ s1, At L S' k d0 1327 s1 → reg s1.data .r13 = fo → reg s1.data .rbp = rb → Chg L S' limDig d1 s1.data.dmem → RowsAt L (rowsOf ord st Pl) 192 s1.data.dmem →
+    (cont : ∀ s1, At L S' k d0 1327 s1 → reg s1.data .r13 = fo → reg s1.data .rbp = rb → reg s1.data .rbx = 1#64 → Fw L (digW L fo oa sa) s1.data.dmem → Chg L S' limDig d1 s1.data.dmem → RowsAt L (rowsOf ord st Pl) 192 s1.data.dmem →
       Eventually C.tr P s1) :
     ∀ dg, dg < 24 → ∀ s, At L S' k d0 530 s → DigH L oa sa rb dg s.data → Chg L S' limDig d1 s.data.dmem → RowsAt L (rowsOf ord st Pl) (8 * dg) s.data.dmem → Eventually C.tr P s := by
   intro dg hd s h dh hc hR
@@ -231,7 +231,7 @@ theorem dig_loop (B : Body L S' C k d0) (G : Grp L S' C d0 oa sa ord st) {Pl : �
   have hc2 := (hc.join (c1.mono fun p hp ↦ ⟨p, List.mem_append_left _ hp, rfl, Nat.le_refl _, Nat.le_refl _⟩)).join c2
   by_cases h23 : dg = 23
   · subst h23
-    exact cont s2 h2 (e2 rfl).1 (e2 rfl).2 hc2 R2
+    exact cont s2 h2 (e2 rfl).1 (e2 rfl).2.1 (e2 rfl).2.2 (hg.fw hw hc2 digW_avoids (by decide) (by decide)) hc2 R2
   · rw [ite_eq_right h23] at h2
     exact dig_loop B G hP hw cont (dg + 1) (by omega) s2 h2 (n2 h23) hc2 R2
 termination_by dg => 24 - dg
@@ -328,7 +328,7 @@ theorem rows_head (B : Body L S' C k d0) {sl gr bk : BitVec 64} (Q : Ptr1 L S' C
     (hL.reg g7).trans m1, (hL.reg g3).trans (l4.trans (BitVec.add_zero _).symm), hL.reg g2, (hL.reg g4).trans l6, (hL.reg g5).trans l1⟩ hc ?_
   intro p hp
   simp only [digW, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact (hg.w (o := 8) hc (by decide) (by decide) (by decide)).trans w8
   · exact (hw 248 _ (by decide) (g8' (248, .load 3 8 8) (by simp))).trans l4
   · exact (hw 256 _ (by decide) (g8' (256, .load 1 40 8) (by simp))).trans l2
@@ -336,16 +336,17 @@ theorem rows_head (B : Body L S' C k d0) {sl gr bk : BitVec 64} (Q : Ptr1 L S' C
   · exact (hw 272 _ (by decide) (g8' (272, .load 3 32 8) (by simp))).trans l6
   · exact (hw 280 _ (by decide) (g8' (280, .load 1 32 8) (by simp))).trans l1
   · exact (hw 288 _ (by decide) (g8' (288, minS (minS (.load 3 40 8) (.load 3 16 8)) (.lit 24)) (by simp))).trans m3
+  · exact (hw 672 _ (by decide) (g8' (672, .load 1 32 8) (by simp))).trans l1
 
 /-- **The rows** (`493 → 1327`): the rows' block holds `rowsOf`'s rows. -/
 theorem rows_stage (B : Body L S' C k d0) (G : Grp L S' C d0 oa sa ord st) {sl gr bk : BitVec 64} (Q : Ptr1 L S' C d0 sl fo gr oa sa) {Pl : ℕ → Part} {s0 : MachineState}
     (h0 : At L S' k d0 493 s0) (pr : PayR L bk rb s0.data) (w8 : L.w s0.data.dmem 0 8 = fo) (w16 : L.w s0.data.dmem 0 16 = sl) (hP : PayAt L Pl s0.data.dmem) {P : MachineState → Prop}
-    (cont : ∀ s1, At L S' k d0 1327 s1 → reg s1.data .r13 = fo → reg s1.data .rbp = rb → Chg L S' limRows s0.data.dmem s1.data.dmem → RowsAt L (rowsOf ord st Pl) 192 s1.data.dmem →
+    (cont : ∀ s1, At L S' k d0 1327 s1 → reg s1.data .r13 = fo → reg s1.data .rbp = rb → reg s1.data .rbx = 1#64 → L.w s1.data.dmem 0 672 = L.rows → Chg L S' limRows s0.data.dmem s1.data.dmem → RowsAt L (rowsOf ord st Pl) 192 s1.data.dmem →
       Eventually C.tr P s1) : Eventually C.tr P s0 := by
   refine rows_head B Q h0 pr w8 w16 fun s1 h1 dh c1 w1 ↦ ?_
   have c1' : Chg L S' limRows s0.data.dmem s1.data.dmem := c1.mono fun p hp ↦ ⟨p, by simp only [frl, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hp; rcases hp with rfl | rfl <;> decide,
     rfl, Nat.le_refl _, Nat.le_refl _⟩
-  exact dig_loop B G (hP.keep B.geo c1 (by decide)) w1 (fun s2 h2 e1 e2 c2 R2 ↦ cont s2 h2 e1 e2
+  exact dig_loop B G (hP.keep B.geo c1 (by decide)) w1 (fun s2 h2 e1 e2 e3 w2 c2 R2 ↦ cont s2 h2 e1 e2 e3 (w2 (672, L.rows) (by simp [digW]))
     (c1'.join (c2.mono fun p hp ↦ ⟨p, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hp), rfl, Nat.le_refl _, Nat.le_refl _⟩)) R2) 0 (by decide) s1 h1 dh (fun _ _ _ ↦ rfl)
     fun _ h ↦ absurd h (Nat.not_lt_zero _)
 

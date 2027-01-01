@@ -127,7 +127,7 @@ theorem fold_sym : ∀ S ∈ [wFold.S0, wFold.S1], ∀ i < 4, ∀ w < 24, XorFor
 theorem head_regs : keepBut wHead.S2 [.rax, .rbx, .rcx, .rdx, .rsi, .r13, .r14] = true ∧ wHead.S2.reg .rax = some (.lit 0) ∧ wHead.S2.reg .rbx = some (.load 3 8 8) ∧
     wHead.S2.reg .rdx = some (.load 3 32 8) ∧ wHead.S2.reg .rsi = some (.load 1 32 8) ∧ wHead.S2.reg .r13 = some (.reg .r12) ∧
     wHead.S2.reg .r14 = some (minS (.load 1 40 8) (.reg .r14)) ∧
-    ([(248, .load 3 8 8), (256, .load 1 40 8), (264, .lit 1), (272, .load 3 32 8), (280, .load 1 32 8), (288, minS (minS (.load 3 40 8) (.load 3 16 8)) (.lit 24))] : List (Nat × Sym)).all
+    ([(248, .load 3 8 8), (256, .load 1 40 8), (264, .lit 1), (272, .load 3 32 8), (280, .load 1 32 8), (288, minS (minS (.load 3 40 8) (.load 3 16 8)) (.lit 24)), (672, .load 1 32 8)] : List (Nat × Sym)).all
       (fun p ↦ loadSym wHead.S2.mem 0 p.1 8 == p.2) = true ∧ writesWithin wHead.S2 [(0, 248, 296), (0, 672, 704)] = true := by heavy_decide
 
 theorem dig_regs : keepBut wDig.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .r15] = true ∧ wDig.S0.reg .rdx = some (.lit 3072) ∧ wDig.S0.reg .rsi = some (.lit 0) ∧
