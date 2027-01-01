@@ -25,7 +25,6 @@ public section
 variable {c : Call} [Host] {k : Nat}
 
 section
-variable [Kraken.Labels]
 
 /-- A cut's base regions in its environment. -/
 theorem env_base {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)

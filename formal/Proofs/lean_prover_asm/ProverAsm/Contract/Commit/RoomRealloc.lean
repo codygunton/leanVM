@@ -166,7 +166,7 @@ theorem ReallocTo.hold {n : Nat} (h : ReallocTo rt rt' Full S n) : ReallocTo (rt
     refine (h r n0 m ⟨hr, hb, h1, h2, h3, h4, h5⟩).mono fun _ ⟨a, b, ⟨σ', hA, hh⟩, c⟩ ↦
       ⟨a, b, ⟨σ'.hold H, ?_, hh⟩, c⟩
     rcases hA with ⟨e, hf, hA, hl⟩ | ⟨e, hA, hH, e1, e2, hl⟩
-    · exact .inl ⟨e, hf, RtPostRel.hold hA hF (fun _ _ h ↦ h) (hF.end_same hh hl), hold_live_eq hl⟩
+    · exact .inl ⟨e, hf, RtPostRel.hold hA hF (fun _ _ h ↦ h) (hF.end_same hh hl.1), hold_live_eq hl.1, hl.2⟩
     · have ho := hH.off hF hG hh
       have hq := hF.toHeld.not_hidden (b := (_, _)) ho
       refine .inr ⟨e, RtPostRel.hold hA hF hG

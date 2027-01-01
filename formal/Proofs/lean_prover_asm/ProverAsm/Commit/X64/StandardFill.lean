@@ -26,7 +26,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64
 def Filled (d : DataMem) (B : BitVec 64) (i : Nat) : Prop := ∀ j < i, W d (B + BitVec.ofNat 64 (8 * j)) (1#64 <<< j)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Along the basis**: `Core`, the block `B` at `8(%rsp)`, live, and the callee-saved registers. -/
 structure FillSt (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) (σ : RtState)

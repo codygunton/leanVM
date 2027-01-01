@@ -123,7 +123,7 @@ theorem allocA_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → Bi
       c.fr.Keeps d := fun hm => hA.kept.trans (hm.kept_ro hA.wf)
   refine At2.walkE hρ.ok hp hA (hρ.cut0 he allocA_rs allocA_labels (fun _ h => h) hA) wAllocA ⟨rfl, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (.inr (hρ.abort _ (handle_abort hm ok_stops.1 hpc
-        (let ⟨_, h⟩ := hP.rt; (h.resolve_right fun h => h.1 ((cond_nz hc.2.1).mpr rfl)).2.2))))),
+        (let ⟨_, h⟩ := hP.rt; (h.resolve_right fun h => h.1 ((cond_nz hc.1).mpr rfl)).2.2))))),
       fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   all_goals
     have hA0 : g 21 ≠ 0 := fun h0 => absurd ((cond_nz hc.2.1).mp h0) (by decide)
@@ -266,7 +266,7 @@ theorem mallocB (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {A0 : Cut2} {w sz j
     ⟨σ'', ?_⟩⟩
   rw [hg35, hg 21 (by decide)]
   rcases hal.2 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
-  · exact .inl ⟨h0, RtNow.same hrt1 hk1 hal.1 hlive.1 hal.2.2⟩
+  · exact .inl ⟨h0, RtNow.same hrt1 hk1 hal.1 hlive.1 hal.2.2, hlive.2⟩
   · exact .inr ⟨h0, RtNow.alloc he hrt1 hk1 hal.1 hH hlive hal.2.2⟩
 
 /-! ## `A`'s loops -/

@@ -142,8 +142,8 @@ theorem zero_of_test [Host] {env : Env} {j : Nat}
 theorem null_of_run {bs : List (BitVec 64 × Nat)} {i : Nat} (hi : i ∈ [88, 94]) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     {Q : MachineState → Prop} (h : Eventually (x.code bs) (fun st' ↦ (reg st.data .rax = 0 ∧ FailStop st') ∨ Q st') st) :
     Eventually (x.tr bs) (fun st' ↦ ClaimNull (runCalls k) st' ∨ Q st') st :=
-  Eventually.of_imp allocRun ((eventually_reachesAcc h).monoR fun _ ⟨h, hr⟩ ↦
-    h.imp_left fun ⟨h0, hf⟩ ↦ ⟨_, List.mem_map_of_mem hi, st, hpc, h0, hr, ⟨hf.1, hf.2.1⟩, hf.2.2⟩)
+  (eventually_reachesAcc h).thenR allocRun fun _ ⟨h, hr⟩ ↦ .done _ <|
+    h.imp_left fun ⟨h0, hf⟩ ↦ ⟨_, List.mem_map_of_mem hi, st, hpc, h0, hr, ⟨hf.1, hf.2.1, hf.2.2⟩, hf.2.2⟩
 
 end
 

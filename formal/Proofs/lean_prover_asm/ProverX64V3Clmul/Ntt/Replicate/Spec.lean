@@ -96,12 +96,12 @@ include h hp
 omit hp in
 /-- An environment of the frame alone is within `C`'s bytes. -/
 theorem In.frame {C : X64.Conf} (hC : R.In C) {d : MachineData} :
-    ∀ s P, step1Env (frameEnv R.m0 d replFrame []) Host.exe s P → C.tr s P :=
+    ∀ s P, step1Env (frameEnv R.m0 d replFrame []) Host.exe s P → Eventually C.tr P s :=
   hC.lift h rfl fun r p hp ↦ by simp [frameEnv, Env.ofMachine] at hp
 
 omit hp in
 /-- The entry's environment is within `C`'s bytes. -/
-theorem In.ent {C : X64.Conf} (hC : R.In C) : ∀ s P, step1Env R.entEnv Host.exe s P → C.tr s P := by
+theorem In.ent {C : X64.Conf} (hC : R.In C) : ∀ s P, step1Env R.entEnv Host.exe s P → Eventually C.tr P s := by
   refine hC.lift h rfl fun r p hp ↦ ?_
   have hlt : r + 1 < 4 := (List.getElem?_eq_some_iff.mp hp).1
   match r, hlt with

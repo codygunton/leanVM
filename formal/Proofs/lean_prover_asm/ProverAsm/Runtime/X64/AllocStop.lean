@@ -40,6 +40,9 @@ end
 
 public section
 
+/-- **From a null answer to its cause**: the two arms that the allocator's contracts and the facts at a cut after a call of it have, null with the cause last, or a block. -/
+theorem cause_of_null {p : BitVec 64} {A B why : Prop} (h : (p = 0 ∧ A ∧ why) ∨ (p ≠ 0 ∧ B)) (h0 : p = 0) : why := (h.resolve_right fun h ↦ h.1 h0).2.2
+
 theorem AllocStop.atStop [Host] {st : MachineState} (h : AllocStop st) : AtStop st := by
   rcases h.1 with h | ⟨h, -⟩
   · exact ⟨_, by simp [handleAllocErrorLabel, stopEntries], h⟩

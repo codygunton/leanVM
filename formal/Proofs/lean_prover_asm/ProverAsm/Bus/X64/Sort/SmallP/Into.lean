@@ -214,7 +214,7 @@ theorem fresh_od (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {g' : 
 /-! ## Leaves -/
 
 /-- A leaf's range in a region of the scratch is outer memory. -/
-theorem rest_sp (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Host] {E : Env} {r o n lo hi : Nat}
+theorem rest_sp (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {E : Env} {r o n lo hi : Nat}
     (hr : E.regions[r]? = some (el (sp m0) o, n)) (hhi : 24 * o + hi ≤ 1152) {a : BitVec 64}
     (h : InLim E [(r, lo, hi)] a) : Out S 40 m0 a := by
   obtain ⟨q, hq, b, n', hb, h1, h2⟩ := h
@@ -227,7 +227,7 @@ theorem rest_sp (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Host] {E : Env} {
   exact out_of_sp hpre hSt (by omega) (by omega)
 
 /-- A leaf's range in a region of the slice is the heap part. -/
-theorem rest_sl (hpre : Pre rt S σ xs m0) [Host] {E : Env} {r i n lo hi : Nat}
+theorem rest_sl (hpre : Pre rt S σ xs m0) {E : Env} {r i n lo hi : Nat}
     (hr : E.regions[r]? = some (el (reg m0 .rdi) i, n)) (hhi : 24 * i + hi ≤ 24 * xs.length) {a : BitVec 64}
     (h : InLim E [(r, lo, hi)] a) (g : Nat → BitVec 64) : Hs m0 24 xs.length g a := by
   obtain ⟨q, hq, b, n', hb, h1, h2⟩ := h

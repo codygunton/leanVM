@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.AllocStop
 public import ProverAsm.Runtime.X64.Fmt.InnerCode
 public meta import ProverAsm.Runtime.X64.Fmt.InnerCode
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FormatInner
@@ -664,8 +665,8 @@ private theorem stepM {tr : Steps} [TakesV tr]
     have hd := rsp_leaf hA.toAt2 rfl hm (by decide +kernel)
     have hrdi : reg st1.data .rdi = g 22 := hm.regs .rdi (.var 22) (by decide +kernel)
     -- after `malloc`: a null pointer stops
-    suffices h : Eventually tr (fun st2 ↦ (∃ g', AtI k m0 σ0 S cA (fun g d ↦ g 24 ≠ 0 →
-        WQ rt σ0 m0 M g d) g' st2) ∨ FStop M n st2) st1 by
+    suffices h : Eventually tr (fun st2 ↦ (∃ g', AtI k m0 σ0 S cA (fun g d ↦ (g 24 = 0 → Host.refuses) ∧ (g 24 ≠ 0 →
+        WQ rt σ0 m0 M g d)) g' st2) ∨ FStop M n st2) st1 by
       refine Eventually.bindR h fun st h ↦ ?_
       rcases h with ⟨g, hA⟩ | h
       swap
@@ -675,12 +676,15 @@ private theorem stepM {tr : Steps} [TakesV tr]
         have hc' : (!(cZero (.var 24)).eval (cA.envAt k g st.data)) = true := hc.1
         have h0 : g 24 ≠ 0#64 :=
           of_decide_eq_false (cZero_spec (x := .var 24) ((Bool.not_eq_true' _).mp hc')).symm
-        obtain ⟨h29, h22, σ, hb⟩ := hA.p h0
+        obtain ⟨h29, h22, σ, hb⟩ := hA.p.2 h0
         exact .done _ (.inl ⟨_, nextV (B := cW) hA hm hpc (σs := []) (lim := [(0, 0, 80)]) (by decide +kernel) rfl rfl
           (by decide +kernel) ⟨h29, h22, σ, hb.leaf hrt hF hA rfl rfl hm (W := []) (fun _ h ↦ by cases h)
             (lim := [(0, 0, 80)]) (by decide +kernel) rfl⟩⟩)
-      · intro st1 ⟨hm, _, hpc⟩
-        refine .done _ (.inr ⟨⟨_, by decide +kernel, hpc.1⟩, fun _ ↦ .inr ⟨hpc.1, ?_⟩⟩)
+      · intro st1 ⟨hm, hc, hpc⟩
+        have hc' : (!(cZero (.var 24)).eval (cA.envAt k g st.data)) = false := hc.1
+        have hz : (cZero (.var 24)).eval (cA.envAt k g st.data) = true := by simpa only [Bool.not_eq_false'] using hc'
+        have h0 : g 24 = 0#64 := of_decide_eq_true (cZero_spec (x := .var 24) hz).symm
+        refine .done _ (.inr ⟨⟨_, by decide +kernel, hpc.1⟩, fun _ ↦ ⟨.inr ⟨hpc.1, ?_⟩, hA.p.1 h0⟩⟩)
         rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 1) (by decide +kernel)]
         show BitVec.ofNat 64 1 ≠ 0#64
         decide
@@ -688,7 +692,7 @@ private theorem stepM {tr : Steps} [TakesV tr]
       ⟨⟨rtPre_callee hrt hS (Y := fun _ ↦ False) (fun _ h ↦ h.elim) hd hk1 hs1.rt, by rw [hrdi]; exact hpos, (hr0.sub hd (by decide) hs1.df)⟩,
         rfl, fun p hs ↦ hu.stk p (rtPre_callee_stack hrt hS hd hs).1, fun p hp ↦ hu.fr p (.inl hp)⟩ rfl (σs := [])
       (res := [(.rax, 24)]) (resM := []) (lim := [(0, 0, 80)]) (clim := []) (by decide +kernel) rfl rfl
-      (by decide +kernel) (P' := fun g d ↦ g 24 ≠ 0 → WQ rt σ0 m0 M g d) (fun d2 hq ↦ ?_) fun d2 hq ↦ ?_)
+      (by decide +kernel) (P' := fun g d ↦ (g 24 = 0 → Host.refuses) ∧ (g 24 ≠ 0 → WQ rt σ0 m0 M g d)) (fun d2 hq ↦ ?_) fun d2 hq ↦ ?_)
       fun st2 h ↦ h.imp_left fun h ↦ ⟨_, h⟩
     · obtain ⟨⟨σ1, hpost, -⟩, -⟩ := hq
       refine ⟨hpost.1.1, fun p hp ↦ hpost.1.2 p fun h ↦ hp (.inl (h.resolve_right id)),
@@ -699,7 +703,7 @@ private theorem stepM {tr : Steps} [TakesV tr]
       · exact h.elim
       · exact out_of_old (fun _ h ↦ h) (old_of_none hk1 h)
     · obtain ⟨⟨σ1, hpost, hcase, hhk⟩, hdf2⟩ := hq
-      intro h0
+      refine ⟨fun h0 ↦ ProverAsm.Runtime.cause_of_null hcase h0, fun h0 ↦ ?_⟩
       have h0' : reg d2 .rax ≠ 0 := h0
       rcases hcase with ⟨h, -⟩ | ⟨-, hH, -, hlv⟩
       · exact absurd h h0'

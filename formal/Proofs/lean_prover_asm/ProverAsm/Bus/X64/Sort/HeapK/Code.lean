@@ -113,14 +113,14 @@ structure Code (s : Shape) {α : Type} (At : DataMem → BitVec 64 → α → Pr
   helem : ∀ [Host] (E : Env) (x : Sym),
     (s.elemAt x).eval E = E.vars 5 + BitVec.ofNat 64 (s.sz * (x.eval E).toNat)
   /-- At `sf`, the right child `2 node + 2` as the code forms it from `2 node` (ghost 24). -/
-  hk2 : ∀ [Kraken.Labels] (E : Env), s.k2.eval E = BitVec.ofNat 64 2 + E.vars 24
+  hk2 : ∀ [Host] (E : Env), s.k2.eval E = BitVec.ofNat 64 2 + E.vars 24
   /-- At `sf2`, region 2's alias is the right child `2 node + 2` (ghost 25), `2 node` ghost 24. -/
-  hal2 : ∀ [Kraken.Labels] (E : Env) (n : Nat), E.vars 24 = BitVec.ofNat 64 (2 * n) →
+  hal2 : ∀ [Host] (E : Env) (n : Nat), E.vars 24 = BitVec.ofNat 64 (2 * n) →
     E.vars 25 = BitVec.ofNat 64 (2 * n + 2) →
     s.al2.1.eval E = (s.elemAt (.var 25)).eval E + BitVec.ofInt 64 s.al2.2
-  hlt : ∀ [Kraken.Labels] (E : Env) (x y : α) {b1 b2 : BitVec 64} {n1 n2 : Nat}, E.regions[1]? = some (b1, n1) →
+  hlt : ∀ [Host] (E : Env) (x y : α) {b1 b2 : BitVec 64} {n1 n2 : Nat}, E.regions[1]? = some (b1, n1) →
     E.regions[2]? = some (b2, n2) → At E.mem0 b1 x → At E.mem0 b2 y → ltC.eval E = decide (¬le y x)
-  hpick : ∀ [Kraken.Labels] (E : Env) (x y : α) {b1 b2 : BitVec 64} {n1 n2 : Nat}, E.regions[1]? = some (b1, n1) →
+  hpick : ∀ [Host] (E : Env) (x y : α) {b1 b2 : BitVec 64} {n1 n2 : Nat}, E.regions[1]? = some (b1, n1) →
     E.regions[2]? = some (b2, n2) → At E.mem0 b1 x → At E.mem0 b2 y →
     pickS.eval E = E.vars 23 + BitVec.ofNat 64 (if le y x then 0 else 1)
   /-- The entry: on to `top`. -/

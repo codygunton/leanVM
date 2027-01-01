@@ -79,7 +79,7 @@ theorem allocA_step (hE : c.E.Ok) (he : Entry c) (w : WalkSet c.cc.val) (hp : Pl
   have hP := hA.p
   have hin : (allocA c.cc.val).In (c.E.Rd st.data.dmem) (c.E.Wr st.data.dmem) g := by
     obtain ⟨σ0, h0⟩ := hP.rt
-    exact h0.elim (fun h0 => cut_in hE he hrs hlab rfl hA h0.2 (fun _ h => nomatch h) (by simp [allocA, mk, dirtyAll]))
+    exact h0.elim (fun h0 => cut_in hE he hrs hlab rfl hA h0.2.1 (fun _ h => nomatch h) (by simp [allocA, mk, dirtyAll]))
       fun h0 => cut_in hE he hrs hlab rfl hA h0.2 (fun _ h => nomatch h) (by simp [allocA, mk, dirtyAll])
   refine At2.walkE hE hp hA hin w.hA ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr (handle_alloc hE hpc (stop_rdi hm (alloc_stop c.cc).1 w.hA)
@@ -436,7 +436,7 @@ theorem allocB_step (hE : c.E.Ok) (he : Entry c) (w : WalkSet c.cc.val) (hp : Pl
   have hblk0 : 0 < c.blk := by simp only [Call.blk, Call.n]; omega
   have hin : (allocB c.cc.val).In (c.E.Rd st.data.dmem) (c.E.Wr st.data.dmem) g := by
     obtain ⟨σ0, h0⟩ := hP.rt
-    exact h0.elim (fun h0 => cut_in hE he hrs hlab rfl hA h0.2 (fun p hp => by obtain rfl := List.mem_singleton.mp hp; exact ⟨rfl, List.mem_singleton_self _⟩) (by simp [allocB, mk, dirtyAll]))
+    exact h0.elim (fun h0 => cut_in hE he hrs hlab rfl hA h0.2.1 (fun p hp => by obtain rfl := List.mem_singleton.mp hp; exact ⟨rfl, List.mem_singleton_self _⟩) (by simp [allocB, mk, dirtyAll]))
       fun h0 => cut_in hE he hrs hlab rfl hA h0.2 (fun p hp => by obtain rfl := List.mem_singleton.mp hp; exact ⟨rfl, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩) (by simp [allocB, mk, dirtyAll])
   refine At2.walkE hE hp hA hin w.hB ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr (handle_alloc hE hpc (stop_rdi hm (alloc_stop c.cc).2 w.hB)

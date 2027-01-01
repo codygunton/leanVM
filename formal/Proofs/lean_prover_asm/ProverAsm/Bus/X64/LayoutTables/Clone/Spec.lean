@@ -34,7 +34,7 @@ def node (j : Nat) : Cut2 :=
   else [il, ik, iq, ic, iv, ir2, iy].getD ((j - 51) % 7) il ((j - 51) / 7)
 
 /-- The facts at the cuts: a leaf's at height `0`, an internal node's at a positive height. -/
-def fact [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node)
+def fact [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node)
     (j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   if j = 0 then fun g d => h = 0 ∧ Pm rt σ0 m0 0 g d
   else if j = 1 then fun g d => h = 0 ∧ Pb rt σ0 m0 0 g d

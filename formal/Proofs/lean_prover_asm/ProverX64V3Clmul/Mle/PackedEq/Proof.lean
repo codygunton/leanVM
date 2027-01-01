@@ -263,7 +263,7 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {G : Label → Machin
         beq_iff_eq] at hc3
       exact hc3
     have hsp : reg st.data .rsp = F + 8#64 := hm3.regs _ _ allocErr
-    refine alloc_of_walk hp wErr rfl 8 (.inl errRdi.1) (by decide) hpc3 ?_ ?_
+    refine alloc_of_walk hp wErr rfl 8 (.inl errRdi.1) (by decide) (cause_of_null hal.2.1 hax0) hpc3 ?_ ?_
       fun st h ↦ .inr ⟨hax0, h⟩
     · rw [hsp, BitVec.add_sub_cancel]
       exact Mapped.of_kept (Mapped.sub hFmap2 le_rfl (by omega) (by omega)) (hm3.kept_ro hwf2)
@@ -1120,7 +1120,7 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {G : Label → Machin
       · exact hm.regs _ _ postErr.1
       · exact hm.regs _ _ postErr.2
     have hk : Kept m6.dmem st.data.dmem := by rcases hm with hm | hm <;> exact hm.kept_ro hwf6
-    refine alloc_of_walk hp wErr2 rfl 64 (.inl errRdi.2) (by decide) hpc ?_ ?_
+    refine alloc_of_walk hp wErr2 rfl 64 (.inl errRdi.2) (by decide) (hpost.1.resolve_left fun h ↦ hfullOf hz h.1).2.2.2 hpc ?_ ?_
       fun st h ↦ .inr ⟨hfullOf hz, h⟩
     · rw [hsp, BitVec.add_sub_cancel]
       exact Mapped.of_kept (Mapped.sub hFmap6 le_rfl (by omega) (by omega)) hk

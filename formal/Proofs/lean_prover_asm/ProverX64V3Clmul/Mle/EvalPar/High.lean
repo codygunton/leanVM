@@ -277,7 +277,7 @@ theorem high_spec (hp : Placed code k) {G : Label → MachineState → Prop} {St
     have hmap : Mapped st6.data.dmem (fb m0) 8 :=
       EqTabSer.Mapped.sub (fun i hi ↦ hk56 _ (hmid5.fb_mapped hb0 i hi)) le_rfl (by omega) (by omega)
     rw [← hr] at hmap
-    exact alloc_of_walk hp wStop58 rfl 8 (.inr ⟨.rdi, stopRdi1, hm6.regs _ _ stopRdi2⟩) (by decide) hpc6 hmap
+    exact alloc_of_walk hp wStop58 rfl 8 (.inr ⟨.rdi, stopRdi1, hm6.regs _ _ stopRdi2⟩) (by decide) (cause_of_null hal.2.1 hc6) hpc6 hmap
       (by rw [hr]; unfold NoWrap; omega) fun st h ↦ .inr ⟨hc6, h⟩
   obtain ⟨hm6, hc6, hpc6, hret6⟩ := h6
   obtain ⟨hrdi6, hrsi6, hrdx6, hrcx6, hrsp6, hmem6, hr14_6, hr15_6, hkeep6, -⟩ := highFacts

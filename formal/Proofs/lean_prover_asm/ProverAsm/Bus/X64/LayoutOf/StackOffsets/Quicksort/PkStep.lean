@@ -73,7 +73,7 @@ precedes the pivot (`pp > 0`), then whether four do (`pp ≥ 4`). -/
 
 /-- **The pivot's environment**: `cur` at ghost 22 below `2^64`, its length (ghost 23) at most the
 scratch's (ghost 2), the pivot `pp` (ghost 26) in it. -/
-def PE [Host] (E : Env) (n pp : Nat) : Prop :=
+def PE (E : Env) (n pp : Nat) : Prop :=
   (E.vars 22).toNat + 8 * n < 2 ^ 64 ∧ pp < n ∧ ppS.eval E = BitVec.ofNat 64 pp ∧
     E.vars 23 = BitVec.ofNat 64 n ∧ n ≤ (E.vars 2).toNat
 
@@ -104,7 +104,7 @@ def fourC : SBool := .not (.cmp .ult .W64 (.var 22) (add64 (.var 22) (.bin .mul 
   (Sym.ite (.not (.cmp .ult .W64 ppS (.lit 3))) (.bin .sub .W64 ppS (.lit 3)) (.lit 0)) (.lit 8))))
 
 section
-variable [Kraken.Labels] {E : Env} {n pp : Nat}
+variable {E : Env} {n pp : Nat}
 
 omit [Host] in
 /-- The scratch's bounds check (`n > k`) fails. -/
@@ -152,7 +152,7 @@ end
 /-- **The scan's ghosts at its start** (`σ'`'s, from the environment `E` at the ghosts `g`): the
 pivot's word, `sizes`, RDX at `cur`'s word `0`, RCX past the scratch's `n` words, no left word, the
 scan's end `pp`; the loop's ghosts kept. -/
-def StartG [Host] (cur sizes : List Nat) (sp : BitVec 64) (pp : Nat) (g : Nat → BitVec 64)
+def StartG (cur sizes : List Nat) (sp : BitVec 64) (pp : Nat) (g : Nat → BitVec 64)
     (E : Env) (g' : Nat → BitVec 64) : Prop :=
   g' 28 = BitVec.ofNat 64 (cur.getD pp 0) ∧ g' 43 = sp ∧ g' 44 = BitVec.ofNat 64 sizes.length ∧
     g' 30 = E.vars 22 ∧ g' 31 = (add64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8))).eval E ∧

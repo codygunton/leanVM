@@ -451,7 +451,7 @@ def Buf (m0 : MachineData) (n v a : Nat) (d : MachineData) : Prop :=
     BytesAt d.dmem (rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 (12 + a)) t ∧ dig v ++ t = dig n
 
 /-- What the cuts with a rest `v` know. -/
-structure NP [Kraken.Labels] (f : Fn) (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (p : BitVec 64)
+structure NP [Host] (f : Fn) (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (p : BitVec 64)
     (b0 : SBuf) (m0 : MachineData) (n v a : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   run : Run rt σ0 L p b0 m0 σ0 b0 d
   n20 : (g 20).toNat = n
@@ -461,11 +461,11 @@ structure NP [Kraken.Labels] (f : Fn) (rt : Runtime) (σ0 : RtState) (L : List (
   buf : Buf m0 n v a d
 
 /-- The pair's address in ghost `j`. -/
-def Pair [Kraken.Labels] (g : Nat → BitVec 64) (j i : Nat) : Prop :=
+def Pair [Host] (g : Nat → BitVec 64) (j i : Nat) : Prop :=
   g j = addrOf fmtDigitsLabel + BitVec.ofNat 64 (2 * i)
 
 /-- The number's text is written from the frame's byte `12 + a`, but for its first digits `ds`. -/
-structure TP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (p : BitVec 64) (b0 : SBuf)
+structure TP [Host] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (p : BitVec 64) (b0 : SBuf)
     (m0 : MachineData) (n a : Nat) (ds : List UInt8) (d : MachineData) : Prop where
   run : Run rt σ0 L p b0 m0 σ0 b0 d
   buf : ∃ t : List UInt8, t.length = 20 - a ∧

@@ -320,7 +320,7 @@ theorem rows_c (hp : Placed code k) {Stp : MachineState → Prop} {G : Label →
     ⟨fun st4 h ↦ ?_, fun st4 h ↦ ?_, fun st4 h ↦ ?_, trivial⟩
   · -- A null result: `handle_error`.
     obtain ⟨hm4, hc4, hpc4⟩ := h
-    exact alloc_stop_at hp hst160 wP309 rfl stops_rdi.1 hpc4
+    exact alloc_stop_at hp hst160 wP309 rfl stops_rdi.1 (cause_of_null hal3.2.1 (null_of_cond hc4.1)) hpc4
       ((hm4.regs _ _ hspC3').trans rfl) (fun i hi ↦ hm4.kept_ro hwf3 _ (hFm3 i hi))
       fun st h ↦ .inr ⟨null_of_cond hc4.1, h⟩
   rotate_left

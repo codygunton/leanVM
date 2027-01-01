@@ -59,7 +59,7 @@ theorem AtO.regrow (C : z.Ok) (hA : AtO z k nb wr A (fun _ ↦ (q, n0) :: rest) 
       simp only [List.find?_cons_of_pos, beq_self_eq_true]
     have hl := H.block (b := (q, n0)) List.mem_cons_self
     obtain ⟨hmap, -⟩ := H.apart.2.2 _ hl
-    rcases hres with ⟨h0, hpost, hlive⟩ | ⟨h0, hpost, hh, hal, hby, hlive⟩
+    rcases hres with ⟨h0, hpost, hlive, -⟩ | ⟨h0, hpost, hh, hal, hby, hlive⟩
     · refine ⟨none, σ2, [(q, n0)], [(q, n0)], ⟨?_, hpost.1.1, hdf, hhole, ⟨σ.live.erase (q, n0),
         List.perm_cons_erase hl, by rw [hlive]; exact List.perm_cons_erase hl⟩,
         fun b hb a ha ↦ .inr (.inr ⟨b, hb, ha⟩)⟩, .rfl, .rfl,

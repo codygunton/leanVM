@@ -36,7 +36,7 @@ def ex34 (t : Tab) (nb : BitVec 64) (b : Nat) : List (Nat × BitVec 64) :=
   [(24, BitVec.ofNat 64 t.mask), (48, nb + BitVec.ofNat 64 (24 * b)), (56, BitVec.ofNat 64 (b - 1)), (64, BitVec.ofNat 64 (capOf (b - 1)))]
 
 /-- **The state at `fallible_with_capacity`'s return.** -/
-structure At34 [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (m0 : MachineData) (nb : BitVec 64)
+structure At34 [Host] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (m0 : MachineData) (nb : BitVec 64)
     (b : Nat) (m : MachineData) : Prop where
   mid : Mid S N R W ctrl t m0 nb b (ex34 t nb b) (new b) m
   r12 : reg m .r12 = reg m0 .rdi
@@ -44,7 +44,7 @@ structure At34 [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : Bi
   r15 : reg m .r15 = BitVec.ofNat 64 t.mask
 
 /-- **The state before the loop**: the new table is empty. -/
-structure At45 [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (m0 : MachineData) (nb : BitVec 64)
+structure At45 [Host] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (m0 : MachineData) (nb : BitVec 64)
     (b : Nat) (m : MachineData) : Prop where
   mid : Mid S N R W ctrl t m0 nb b (exD t m0 b) (new b) m
   rdi : reg m .rdi = ctrl

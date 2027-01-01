@@ -316,7 +316,7 @@ def StopAt (sh : Shape) (B : Blk) (k d : Nat) : Prop :=
 theorem stopAt {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed code k) {d d' : Nat} {lv : List Leaf}
     (hw : run code jt [] d stopS = some lv) (hl : ∀ lf ∈ lv, ∃ l ∈ stopEntries, lf.stop = .call l d') :
     StopAt sh B k d := fun _ hpc h8 hmap hW =>
-  (stop_callAcc hp hw hl hpc h8 hmap (fun i hi => .inr (hW i hi)) hW).of_imp (B.lift sh)
+  (stop_callAcc hp hw hl hpc h8 hmap (fun i hi => .inr (hW i hi)) hW).thenR (B.lift sh) fun _ h => .done _ h
 
 /-- **A leaf at a stop call's cut**, RSP 8 into the frame region: the run is at a stop. -/
 theorem stop_leaf (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)

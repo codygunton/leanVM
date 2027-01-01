@@ -43,7 +43,7 @@ variable [Host] {k : Nat} {st : MachineState}
 theorem skip_allocExits : AllocExits (skipCalls k) := fun s hs st h hr ↦ by
   simp only [skipCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl | rfl | rfl | rfl
-  exacts [⟨.inr h, hr⟩, ⟨.inr h, hr⟩, ⟨.inr h, hr⟩, ⟨.inl h, hr⟩, ⟨.inr h, hr⟩]
+  exacts [FailStop.alloc h, FailStop.alloc h, FailStop.alloc h, ⟨.inl h, hr⟩, FailStop.alloc h]
 
 theorem skipStop_ok : StopsOk (SkipStop k) := claimNull_ok skip_allocExits
 

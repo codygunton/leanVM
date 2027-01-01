@@ -115,7 +115,6 @@ def AtPut (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
     WordAt m.dmem (c.R + 160#64) 8 hv.ptr.toNat ∧ reg m .rbx = c.sa ∧ RowP c m.dmem v
 
 section
-variable [Host]
 
 /-- **The prior words** (7823 to 7929, K9): `observe` of each cell, its two low limbs in the
 prior words' block, then `place_value`. -/

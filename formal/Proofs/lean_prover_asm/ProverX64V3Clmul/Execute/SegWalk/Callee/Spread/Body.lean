@@ -76,7 +76,6 @@ structure Elem (c : SCtx) (x : St) (th mh : VecHdr) (todo ps : List Nat) (i : Na
   r15 : i < ps.length → reg m .r15 = BitVec.ofNat 64 (4 * i)
   ile : i ≤ ps.length
 
-variable [Host]
 
 /-- The machine at the head with the machine `s` and the stack `todo`. -/
 def AtHead (c : SCtx) (k : Nat) (s : SegMem GPow) (todo : List Nat) (st : MachineState) : Prop :=

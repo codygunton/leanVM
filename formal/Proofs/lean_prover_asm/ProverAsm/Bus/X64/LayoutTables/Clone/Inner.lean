@@ -42,7 +42,7 @@ def Pim [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : 
     (g 29 ≠ 0 ∧ PC rt σ0 m0 h n (fun g => [(g 29, 640)]) g d)
 
 /-- At `ib`: the node's block. -/
-def Pib [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node) :
+def Pib [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => g 29 ≠ 0 ∧ PC rt σ0 m0 h n (fun g => [(g 29, 640)]) g d
 
@@ -277,8 +277,8 @@ theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
     · rw [Option.isNone_iff_eq_none.mp h] at hsome; cases hsome
   have hrt2 : RtOk rt σ0 m0 σ1 st2.data := RtOk.of_post_rt hk1 hpost hAl.2.2 hrt1
   rw [hrdi] at hAl
-  rcases hAl.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
-  · refine .inl ⟨by rw [g29]; exact h0, hdf2, hh, h28, h26, e0, σ1, c, he0, h27, hent, h25, ?_⟩
+  rcases hAl.2 with ⟨h0, hl, hr⟩ | ⟨h0, hH, -, hl⟩
+  · refine .inl ⟨by rw [g29]; exact h0, ⟨hdf2, hh, h28, h26, e0, σ1, c, he0, h27, hent, h25, ?_⟩, hr⟩
     have := built_call hB1 hrt2 hpost.keep hown1 hpost.frame hR (ns := []) (by rw [hl]; exact List.Perm.refl _)
       (fun b hb => by cases hb)
     simpa using this

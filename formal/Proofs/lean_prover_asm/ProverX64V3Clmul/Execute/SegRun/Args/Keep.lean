@@ -93,7 +93,6 @@ section
 variable [Kraken.Labels] (he : Entry c)
 include he
 
-omit [Host] in
 theorem args_noWrap : c.ha.ptr.toNat + argBytes * c.nArgs ≤ 2 ^ 64 := he.argsArea.2.1
 
 omit [Host] in

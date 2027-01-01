@@ -327,7 +327,7 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
       EqTabSer.Mapped.sub (fun i hi ↦ hk _ (hmid1.fb_mapped hpre i hi)) le_rfl (by omega)
         (by rw [hfb]; omega)
     rw [← hr] at hmap
-    exact alloc_of_walk hp wStop445 rfl 8 (.inl stopRdi.1) (by decide) hpc hmap
+    exact alloc_of_walk hp wStop445 rfl 8 (.inl stopRdi.1) (by decide) (cause_of_null hal.2.1 (null_of_cond hc0.1)) hpc hmap
       (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr ⟨null_of_cond hc0.1, h⟩
   · -- `low` handed out: `fill_eq_doubling(r, 10, low, 1024)`.
     obtain ⟨hm, hc, hpc, hret2⟩ := h2
@@ -590,7 +590,7 @@ theorem high_spec (hp : Placed code k) {G : Label → MachineState → Prop} (hm
         EqTabSer.Mapped.sub (fun i hi ↦ hk56 _ (hmid5.fb_mapped hpre i hi)) le_rfl (by omega)
           (by rw [hfb]; omega)
       rw [← hr] at hmap
-      exact alloc_of_walk hp wStop449 rfl 8 (.inl stopRdi.2) (by decide) hpc6 hmap
+      exact alloc_of_walk hp wStop449 rfl 8 (.inl stopRdi.2) (by decide) (cause_of_null hal.2.1 (null_of_cond hc0.1)) hpc6 hmap
         (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr ⟨null_of_cond hc0.1, h⟩
     · -- `high` handed out: the recursive `fill_eq_table(r + 240, n - 10, high, 2^(n - 10))`.
       obtain ⟨hm6, hc6, hpc6, hret6⟩ := h6

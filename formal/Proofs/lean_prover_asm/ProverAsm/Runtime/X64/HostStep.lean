@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Beside
 public import Elf.X64.Sym.Cfg.Step1
+import ProverAsm.Heavy
 
 /-!
 # Steps of the program and steps of the host (x86-64)
@@ -14,7 +15,7 @@ With the C library beside the program, a step of the host (`Host.step`) at a lib
 
 namespace NativeRustcX64
 
-open NativeRustcX64.Sym.Cfg
+open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 public section
 

@@ -314,10 +314,10 @@ theorem edgeM (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) {g : Nat �
       (fun h ↦ absurd h (Nat.lt_irrefl 0)) rfl e21 e29
   refine At2.walkE hC.toOk hp hA (cut_in (c := mC) hC hac hpre rfl (by decide) (by decide) hB (fun b n h ↦ by cases h)) wM ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hcs, hpc⟩ ↦ (stop_leaf hC hp hA rfl (fun i hi ↦ by rw [hB.f]; exact hac.frame hC hpre.1.1.1 hpre.1.1.2.1 (by omega))
-        hm wM_S0_rsp s177 hpc).monoR fun _ h ↦ .inl (.of_raw h.1 fun h0 ↦
+        hm wM_S0_rsp s177 hpc).monoR fun _ h ↦ .inl (.of_raw h.1 (fun h0 ↦
           let ⟨_, hv, hne⟩ := s177_rdi; hne ((h.2 _ hv).symm.trans h0))
           (hnull (by
-            have h := hcs.2.1
+            have h := hcs.1
             simpa only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] using h))),
       fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, trivial⟩
   all_goals

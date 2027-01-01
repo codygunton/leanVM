@@ -42,7 +42,7 @@ theorem copyW_of {S : SState} {r o : Nat} {src : Env → Nat × Nat} {v0 v1 : Sy
     (h0 : ∀ t < 8, findWrite r (o + t) S.mem = some (v0, t))
     (h1 : ∀ t < 8, findWrite r (o + 8 + t) S.mem = some (v1, t))
     (e0 : ∀ [Host] (E : Env), v0.eval E = E.load (src E).1 (src E).2 8)
-    (e1 : ∀ [Kraken.Labels] (E : Env), v1.eval E = E.load (src E).1 ((src E).2 + 8) 8) : CopyW S r o src := by
+    (e1 : ∀ [Host] (E : Env), v1.eval E = E.load (src E).1 ((src E).2 + 8) 8) : CopyW S r o src := by
   intro w hw
   match w, hw with
   | 0, _ => exact ⟨v0, h0, e0⟩

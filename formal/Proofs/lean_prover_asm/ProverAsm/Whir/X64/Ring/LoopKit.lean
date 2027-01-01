@@ -35,7 +35,7 @@ theorem gOf_var [Host] {σ : List (Nat × Sym)} (env : Env) {j : Nat} (h : ∀ q
   rfl
 
 section
-variable [Host] [Host]
+variable [Host]
 
 /-- **An edge's aliases**: `B`'s are the tables' at their labels, and `al`'s. -/
 theorem alias_ok {B : Cut2} {al : List (Sym × Nat × Int)} (hB : B.aliases = tabAl ++ al)

@@ -238,7 +238,7 @@ theorem entry_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hS : c.E.rt.b
     have I2 : SInv c { (⟨c.σ, c.h, c.s, c.tb⟩ : St) with σ := σ' } [] st2.data :=
       (I1.rt P (.inl hrsp1) (os := []) (ns := []) (rest := []) (slot := fun _ ↦ False)
         (List.Perm.refl _) (rtPost_gift hpost (fun q ↦ by simp [not_inRegions_nil]) fun q ↦ by simp [not_inRegions_nil])
-        (fun _ h ↦ h.elim) (fun b ↦ by rw [hl]; simp) (fun _ hb ↦ absurd hb List.not_mem_nil)
+        (fun _ h ↦ h.elim) (fun b ↦ by rw [hl.1]; simp) (fun _ hb ↦ absurd hb List.not_mem_nil)
         List.Pairwise.nil hhole hdf2).1
     let env2 := senv c.F c.sa c.vp st2.data [] [] (Host.addrOf (k + 278)).toBitVec
     have hm2 : Match env2 nullS st2.data :=

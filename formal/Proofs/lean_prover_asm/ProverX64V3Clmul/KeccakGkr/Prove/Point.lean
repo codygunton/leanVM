@@ -392,7 +392,7 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
     have hg40 : g' 40 = lenS.eval env := rfl
     have hg41 : g' 41 = (Sym.load 4 8 8).eval env := rfl
     have hlive2 : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by
-      rcases hres with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
+      rcases hres with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
       · exact hb
       · exact List.mem_cons_of_mem _ hb
     have hn : (reg st1.data .rdi).toNat = 24 * ptLen c := by

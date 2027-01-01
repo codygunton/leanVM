@@ -218,7 +218,7 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
       exact block_keep hpre hf hrsp1 hpost heqb.1 heqb.2 (fun _ _ h ↦ h)
         (inRange_add (by omega) (by simp at hnw; omega))
   have hlive2 : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by
-    rcases hal.2 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
+    rcases hal.2 with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   have hR2 := hR.call hpre hrsp1 (Frame.of_post hpost) (fun _ h ↦ h.elim) (fun b hb ↦ .inl (hlive2 b hb))

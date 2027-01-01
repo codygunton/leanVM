@@ -81,7 +81,7 @@ theorem allocB_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → Bi
   have hpos := hP.pos
   refine At2.walkE hρ.ok hp hA (hρ.cut0 he allocB_rs allocB_labels (fun _ h => h) hA) wAllocB ⟨rfl, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (.inr (hρ.abort _ (handle_abort hm ok_stops.2 hpc
-        (let ⟨_, h⟩ := hP.rt; (h.resolve_right fun h => h.1 ((cond_nz hc.2.1).mpr rfl)).2.2))))),
+        (let ⟨_, h⟩ := hP.rt; (h.resolve_right fun h => h.1 ((cond_nz hc.1).mpr rfl)).2.2))))),
       fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   all_goals
     have hB0 : g 35 ≠ 0 := fun h0 => absurd ((cond_nz hc.2.1).mp h0) (by decide)

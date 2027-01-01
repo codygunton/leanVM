@@ -121,7 +121,7 @@ theorem inLim_mono {env : Env} {l l' : List (Nat × Nat × Nat)} (h : ∀ q ∈ 
 
 omit [Host] in
 /-- A byte the run may hand out is outer memory or unmapped at the entry. -/
-theorem born_out [Kraken.Labels] {q : BitVec 64} (hq : c.σ.own q ∨ Unm c.m0 q ∨ oldLine c q) :
+theorem born_out [Host] {q : BitVec 64} (hq : c.σ.own q ∨ Unm c.m0 q ∨ oldLine c q) :
     Out c q ∨ Unm c.m0 q := by
   rcases hq with h | h | h
   · exact .inl (.inl h)

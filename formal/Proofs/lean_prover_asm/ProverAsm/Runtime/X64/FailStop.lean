@@ -32,9 +32,9 @@ variable [Host] {st : MachineState}
 
 theorem FailStop.alloc (h : FailStop st) : AllocStop st := ⟨.inr ⟨h.1, h.2.1⟩, h.2.2⟩
 
-/-- **The cause of a null answer**: what the allocator's contract says beside it. With `Host.refuses` as `why`, this is the first step from a call to its stop. -/
+/-- The cause of a null answer in the allocator's contract. -/
 theorem Allocated.cause {rt : Runtime} {S n : Nat} {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64} {al : BitVec 64 → Prop} {why : Prop}
-    (h : Allocated rt S σ σ' m m' p n al why) (h0 : p = 0) : why := (h.2.1.resolve_right fun h ↦ h.1 h0).2.2
+    (h : Allocated rt S σ σ' m m' p n al why) (h0 : p = 0) : why := cause_of_null h.2.1 h0
 
 /-- The same for an error of `posix_memalign`. -/
 theorem PosixMemalignPost.cause {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData} {why : Prop}

@@ -385,7 +385,7 @@ theorem m_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0) 
       [(1, 16 * j, 16 * j + 16), (1, 16 * (7 - j), 16 * (7 - j) + 16)] S0)
     (hsig : ∀ [Host] (E : Env), SigM M.lt σ' E)
     (hcp : UpW M.lt S0 (16 * j) ∧ DownW M.lt S0 (16 * (7 - j)))
-    (hal : ∀ [Kraken.Labels] (g : Nat → BitVec 64) (d d' : MachineData) (ret ret' : BitVec 64),
+    (hal : ∀ [Host] (g : Nat → BitVec 64) (d d' : MachineData) (ret ret' : BitVec 64),
       AlHyp (cm s j) ((cm s j).toCut.env g d ret) →
       AlIn (cm s (j + 1)) ((cm s (j + 1)).toCut.env (gOf σ' ((cm s j).toCut.env g d ret)) d' ret'))
     {g : Nat → BitVec 64} {st : MachineState}

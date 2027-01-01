@@ -79,8 +79,8 @@ theorem arM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
   have hedge := fun {pad : List (BitVec 64 × Nat)} (hF : GFacts rt σ0 m0 0 rAr0 pad g st.data)
       {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P g st'.data) =>
     g_edge (A := arM) (B := arM1) (p := 10) (by decide) rfl hA hF hbl hm hpc arM_edge arM_cov hbd hP
-  rcases hA.p with ⟨h0, hF⟩ | ⟨h0, h8, hF⟩
-  · exact hedge hF (P := GMal rt σ0 m0 0 rAr0 [] 48 624) (.inl ⟨h0, hleaf hF⟩)
+  rcases hA.p with ⟨h0, hF, hr⟩ | ⟨h0, h8, hF⟩
+  · exact hedge hF (P := GMal rt σ0 m0 0 rAr0 [] 48 624) (.inl ⟨h0, hleaf hF, hr⟩)
   · exact hedge hF (P := GMal rt σ0 m0 0 rAr0 [] 48 624) (.inr ⟨h0, h8, hleaf hF⟩)
 
 /-- **The null test**, from `arM1` to `arB`: a null block stops at `handle_alloc_error`; a block is region 10. -/

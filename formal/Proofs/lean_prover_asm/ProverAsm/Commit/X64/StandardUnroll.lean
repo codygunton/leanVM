@@ -110,7 +110,7 @@ theorem pools_words : ∀ q < 3, ∀ u < 4, ∀ p ∈ (pow4 (4 * q + u)).zipIdx,
 
 /-- **`b8 + q`'s environment**: well formed, and the state it starts from, with the block at `8(%rsp)` and, from
 `b9` on, in RCX. -/
-theorem unroll_match [Host] (c : Env0 rt S σ0 dim m0) {q : Nat} (hq : q < 3) {d : MachineData}
+theorem unroll_match (c : Env0 rt S σ0 dim m0) {q : Nat} (hq : q < 3) {d : MachineData}
     (hF : FillSt rt S σ0 dim m0 σ B d) (hdq : 16 * (q + 1) ≤ dim) (hrcx : q ≠ 0 → reg d .rcx = B) :
     (unrollEnv m0 d B q).WFRo ∧ Match (unrollEnv m0 d B q) (unrollS q) d := by
   have hnw := hF.blk.nowrap

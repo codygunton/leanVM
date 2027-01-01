@@ -131,9 +131,9 @@ theorem slots_spec (hp : Placed code k) {G : Label → MachineState → Prop} {S
       exact ⟨EqTabSer.Mapped.sub hmap le_rfl (by omega) (by omega), by unfold NoWrap; omega⟩
   -- A failed allocation: `handle_error`, the alignment `128` in RDI.
   have hfail : ∀ {C : Prop} {st' : MachineState}, st'.pc = Host.addrOf (k + 124) → reg st'.data .rsp - 8#64 = fb m0 →
-      Mapped st'.data.dmem (fb m0) 312 → reg st'.data .rdi = BitVec.ofNat 64 128 → C →
-      Eventually (step1 Host.exe) (fun s ↦ R s ∨ (C ∧ FailStop s)) st' := fun {C st'} hpc hr hmap h13 hf ↦ by
-    exact alloc_of_walk hp wStop124 rfl 128 (.inr ⟨.rdi, stopRdi3, h13⟩) (by decide) hpc (hbase hr hmap).1
+      Mapped st'.data.dmem (fb m0) 312 → reg st'.data .rdi = BitVec.ofNat 64 128 → Host.refuses → C →
+      Eventually (step1 Host.exe) (fun s ↦ R s ∨ (C ∧ FailStop s)) st' := fun {C st'} hpc hr hmap h13 href hf ↦ by
+    exact alloc_of_walk hp wStop124 rfl 128 (.inr ⟨.rdi, stopRdi3, h13⟩) (by decide) href hpc (hbase hr hmap).1
       (hbase hr hmap).2 fun st h ↦ .inr ⟨hf, h⟩
   -- The walk to `posix_memalign`: the frame, `TOPOLOGY`, `posix_memalign`'s GOT slot.
   have htopoS : ∀ i < 20, X.Shared linesc st.data.dmem (addrOf topologyLabel + BitVec.ofNat 64 i) :=
@@ -292,10 +292,10 @@ theorem slots_spec (hp : Placed code k) {G : Label → MachineState → Prop} {S
     · obtain ⟨hm3, -, hpc3⟩ := h3
       exact hfail hpc3 (hr8 hm3 slotsBFacts.1 rfl) (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
         ((hm3.regs _ _ stopRdi5).trans ((hrp.1.1 .r13 rfl).trans h13_1))
-        heax
+        hlive2.2 heax
     · obtain ⟨hm3, -, hpc3⟩ := h3
       exact hfail hpc3 (hr8 hm3 slotsBFacts.2.1 rfl) (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
-        ((hm3.regs _ _ stopRdi6).trans ((hrp.1.1 .r13 rfl).trans h13_1)) heax
+        ((hm3.regs _ _ stopRdi6).trans ((hrp.1.1 .r13 rfl).trans h13_1)) hlive2.2 heax
     · obtain ⟨-, hc, -⟩ := h3
       simp only [CondsOk, AllOf, and_true] at hc
       obtain ⟨-, c2⟩ := hc
