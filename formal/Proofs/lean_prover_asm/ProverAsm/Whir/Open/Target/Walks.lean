@@ -94,7 +94,8 @@ def t20 : Cut2 := { tmplG 2126 "memmove" [(.r14, .var 20), (.rax, .var 21), (.r1
   [(19, 64), (24, 8)] 2159 [1, 2, 3] [al 288] with vregs := [(.mm0, [.var 25, .var 26])] }
 
 /-- **2159**: the block's last 24 bytes go back. Region 2 is the table of the empty vectors' words. -/
-def t21 : Cut2 := { tmplG 2159 "realloc" [(.rbp, .ptr 2 0), (.rbx, .ptr 2 4656), (.r14, .lit 1), (.r15, .ptr 2 4656), (.r13, .lit 0)] [fw 136 (.lit 1), fw 104 (.ptr 2 0)] [(19, 4656), (20, 32)] 2267 [1, 2, 3] [alignFactAt 3 0 32] with
+def t21 : Cut2 := { tmplG 2159 "realloc" [(.rbp, .ptr 2 0), (.rbx, .ptr 2 4656), (.r14, .lit 1), (.r15, .ptr 2 4656), (.r13, .lit 0)] [fw 136 (.lit 1), fw 104 (.ptr 2 0)] [] 2267 [1, 2, 3] [alignFactAt 3 0 32] with
+  rs := [(17, 18072), (18, 8), (19, 4656), (20, 32)]
   labels := [(gotLabel "realloc", 1), (".LCPI648_2", 3)] }
 
 /-- **2267**: the new block in RAX. -/
@@ -110,10 +111,10 @@ sym_walk w7 := run code jt cuts t7.i t7.S
 sym_walk w8 := run code jt cuts t8.i t8.S
 sym_walk w14 := run code jt cuts t14.i t14.S
 sym_walk w15 := run code jt cuts t15.i t15.S
-sym_walk w16 := run code jt cuts t16.i t16.S
+sym_walk w16 := run code jt (1998 :: cuts) t16.i t16.S
 sym_walk w17 := run code jt cuts t17.i t17.S
 sym_walk w18 := run code jt cuts t18.i t18.S
-sym_walk w20 := run code jt cuts t20.i t20.S
+sym_walk w20 := run code jt (4461 :: cuts) t20.i t20.S
 sym_walk w21 := run code jt cuts t21.i t21.S
 sym_walk w22 := run code jt cuts t22.i t22.S
 

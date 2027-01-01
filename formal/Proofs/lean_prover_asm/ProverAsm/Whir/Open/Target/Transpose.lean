@@ -175,7 +175,7 @@ theorem Tr.walk (E : Env') (h : Tr' st.data) (hP : Places st.data.dmem (A.region
   exact (List.mem_cons.mp hp).elim (fun e ↦ e ▸ rsp_at h h0) fun hp ↦ mem_of_allOf hregs hp
 
 /-- **At a cut of the transposition**, slice `j`. -/
-def At (k i j : Nat) (P : MachineData → Prop) (st : MachineState) : Prop := st.pc = Host.addrOf (k + i) ∧ P st.data ∧ reg st.data .rax = BitVec.ofNat 64 (24 * j) ∧ reg st.data .rcx = BitVec.ofNat 64 j
+@[expose] def At (k i j : Nat) (P : MachineData → Prop) (st : MachineState) : Prop := st.pc = Host.addrOf (k + i) ∧ P st.data ∧ reg st.data .rax = BitVec.ofNat 64 (24 * j) ∧ reg st.data .rcx = BitVec.ofNat 64 j
 
 /-- The regions of a cut with one word of the transposition. -/
 theorem word_places (E : Env') (h : Tr' st.data) {c : Nat} (hc : c < 64) {z : Nat} (hz : z = 11872 ∨ z = 12384 ∨ z = 12896) {vs : List (BitVec 64)} (hr : A.regions (gh m0 vs) = [(fb m0, 16), (fb m0 + BitVec.ofNat 64 (z + 8 * c), 8)]) :

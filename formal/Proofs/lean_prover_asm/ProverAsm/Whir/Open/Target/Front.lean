@@ -42,6 +42,7 @@ structure Base (a : OpenArgs) (m0 : MachineData) (pt : BitVec 64 × Nat) (ct : N
   nodup : (kbOf a pt ct pw).Nodup
   point : EsAt d1 pt.1 a.point
   cap : a.point.length ≤ ct ∧ (ct ≠ 0 → pt.2 = 24 * ct)
+  buf : ct < 2 ^ 63 ∧ pt.1 ≠ 0 ∧ pt.1.toNat % 8 = 0
   powers : EsAt d1 pw (openPowers a)
   weights : EsAt d1 (slot m0 openFrame 13400) (coordinateWeights (ringDraw a).1)
 
@@ -282,8 +283,9 @@ theorem to_powers (E : Env') (h : AtBatch rt S σ T pool wp tb cell sc a m0 σ' 
     rw [← usize_word hcap, usize_word u]
     omega
   have hsb : sb ∈ batchOwn a sb pt ct := List.mem_cons_self
-  obtain ⟨⟨⟨c, u0, u8, u16, hlc, -⟩, hpe⟩, hct, hps⟩ := h.point
+  obtain ⟨⟨⟨c, u0, u8, u16, hlc, hbuf⟩, hpe⟩, hct, hps⟩ := h.point
   have hlct : a.point.length ≤ ct := by rwa [← usize_word hct, usize_word u0]
+  have hbct : ct < 2 ^ 63 ∧ pt.1 ≠ 0 ∧ pt.1.toNat % 8 = 0 := by rwa [← usize_word hct, usize_word u0]
   have hsz : 1560 ≤ sb.2 := by rw [h.states.2.2]; exact Nat.le_mul_of_pos_right 1560 (Nat.pos_of_ne_zero hcb)
   have hes := Eqs.ofOwn hosb (.inr ⟨sb, hsb, rfl, hsz⟩)
   have hw344 : OfrWord m0 344 (a.rest.length + 1) s3.data := ProverAsm.Bus.X64.wordAt_of_usizeAt hu
@@ -298,7 +300,7 @@ theorem to_powers (E : Env') (h : AtBatch rt S σ T pool wp tb cell sc a m0 σ' 
     have hl : (powers (batchDraw a).1 (a.rest.length + 1)).length = a.rest.length + 1 := powers_len a
     rw [e16, hl] at v16
     exact ProverAsm.Bus.X64.wordAt_of_usizeAt v16
-  refine cont s3 σ'' pw hpc3 ⟨hperm.nodup_iff.mpr (List.nodup_cons.mpr ⟨fun hx ↦ hpn (List.mem_cons_of_mem _ hx), (List.nodup_cons.mp hnd).2⟩), ?_, ⟨hlct, hps⟩, hv.2, hw3⟩
+  refine cont s3 σ'' pw hpc3 ⟨hperm.nodup_iff.mpr (List.nodup_cons.mpr ⟨fun hx ↦ hpn (List.mem_cons_of_mem _ hx), (List.nodup_cons.mp hnd).2⟩), ?_, ⟨hlct, hps⟩, hbct, hv.2, hw3⟩
     ⟨((h3.word hw360).word hw352).word hw344, fun b hb ↦ ?_, fun _ _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl⟩ ⟨List.mem_cons_of_mem _ hsb, fun hx ↦ ?_, ⟨h.states.2.2, hcb⟩, ?_, ?_, ?_⟩ hr3
   · refine (Eqs.ofOwn hosb ?_).es hpe
     by_cases h0 : ct = 0
