@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Whir.X64
 public import ProverAsm.Model.Whir.Recursive.Fold
 public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverAsm.Runtime.X64.AllocStop
 public import Bridge.ProverX64V3Clmul.Code.Whir.WhirRoundMsgLsb
 public import Bridge.ProverX64V3Clmul.Code.Whir.WhirFoldAndMsgLsb
 
@@ -55,7 +56,7 @@ def roundRo [Kraken.Labels] (vs : List (Label × Label)) : List (BitVec 64 × Na
 
 /-- **What a call of either finds**, with `S` bytes of stack, `ts` its tables, `vs` its vtable, and `rs` the caller's regions, of which the first is the result:
 
-- the calling rule, the runtime at `σ`, the pool of `T` threads set up with the workers' scratches `sc`;
+- the calling rule, the runtime at `σ`, the pool of `T` threads set up with the workers' scratches `sc`, so few that the code's sizes of the slots do not overflow;
 - the constants: the tables with their bytes, the vtable and the two `tls_index`es;
 - what is apart: the regions from each other, the stack, the runtime and its GOT slots, the scratches, the pool and what its threads read; the dispatcher's `IN_TASK` and the read-only data of the
   dispatch from all that the call may write. -/
@@ -63,6 +64,7 @@ structure Env [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
   rule : CallRule m
+  few : FewThreads T
   ready : PoolReady σ T pool wp cell sc m.dmem
   tables : TablesAt m S ts
   vtables : VtablesAt m.dmem vs

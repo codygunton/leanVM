@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Contract.Prove.Handoff.LateReturn
 public import ProverAsm.Contract.Prove.HoldSeg
-public import ProverAsm.Runtime.HoleOff
+public import ProverAsm.Runtime.X64.HoleOff
 
 /-!
 # The prover's runtimes leave the hole unmapped
@@ -13,7 +13,7 @@ So `HoleOff`, which the dispatches with slots ask for, holds of both (`holeOff_s
 
 namespace ProverAsm.Contract.Prove
 
-open NativeRustcX64 ProverAsm.Runtime
+open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Shim
 
 public section
 
@@ -33,7 +33,7 @@ theorem _root_.ProverAsm.Runtime.HoleOff.hold (h : HoleOff rt) : HoleOff (rt.hol
 
 theorem _root_.ProverAsm.Runtime.HoleOff.watch (h : HoleOff rt) (X : RtState → Prop) : HoleOff (rt.watch X) := fun σ d hi ↦ h σ d hi.1
 
-theorem _root_.ProverAsm.Runtime.HoleOff.track (h : HoleOff rt) (L : List HeapBlock) : HoleOff (rt.track L) := by
+theorem _root_.ProverAsm.Runtime.HoleOff.track (h : HoleOff rt) (L : List (BitVec 64 × Nat)) : HoleOff (rt.track L) := by
   rintro _ d ⟨r, rfl, hr⟩
   exact h r d hr
 
@@ -44,10 +44,10 @@ variable [Kraken.Labels] {rt : Runtime}
 
 /-- **`prove_execution`'s runtime.** -/
 theorem holeOff_segRt (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) : HoleOff (EntryImage.segRt rt Z σ0 m0) :=
-  (holeOff_hold_hole fun _ h ↦ .inr h).watch _
+  (holeOff_hold_hole (H := EntryImage.segSet Z σ0 m0) fun _ h ↦ Or.inr h).watch _
 
 /-- **The runtime of Prove's code after the call.** -/
-theorem holeOff_lentRt (Sh : Shared) (K P : BitVec 64 → Prop) (N : HeapBlock → Prop) (L : List HeapBlock) (d : DataMem) : HoleOff (lentRt rt Sh K P N L d) :=
+theorem holeOff_lentRt (Sh : Shared) (K P : BitVec 64 → Prop) (N : BitVec 64 × Nat → Prop) (L : List (BitVec 64 × Nat)) (d : DataMem) : HoleOff (lentRt rt Sh K P N L d) :=
   ((holeOff_hold_hole fun _ h ↦ h).watch _).track L
 
 end
