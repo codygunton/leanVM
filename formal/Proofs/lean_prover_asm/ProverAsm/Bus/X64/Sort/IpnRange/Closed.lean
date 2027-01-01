@@ -47,7 +47,7 @@ theorem ipnsort_closed (hp : SortPlaced) (hS : 112928 ≤ S) (rt : Runtime) :
 /-- **`ipnsort<Range<usize>>` returns, the slice sorted and the hole left alone.** -/
 theorem ipnsort_hole (hp : SortPlaced) (hS : 112928 ≤ S) (rt : Runtime) :
     SortHoleSpec ipnsortRangeLabel rt S PairAt 16 21 (List.Pairwise fun x y ↦ x.1 ≤ y.1) :=
-  sort_hole pairAt_mapped (ipnsort_closed hp hS) rt
+  sort_hole pairAt_mapped rt fun _ _ => ipnsort_closed hp hS _
 
 end
 
