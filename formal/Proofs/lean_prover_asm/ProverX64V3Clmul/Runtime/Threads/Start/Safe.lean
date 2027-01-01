@@ -16,11 +16,11 @@ namespace ProverAsm.Threads.Start
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 
 /-- The number of the start's stages: `StartAt`'s index is below it. -/
-def startStages : Nat := 1
+def startStages : Nat := 2
 
 theorem StartAt.lt [Host] {rt : Runtime} {sp tb box tp dp p wp np : BitVec 64} {num nl c j : Nat} {st : MachineState}
     {d : DataMem} (h : StartAt rt sp tb box tp dp p wp np num nl c j st d) : j < startStages := by
-  cases h; simp [startStages]
+  cases h <;> simp [startStages]
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}

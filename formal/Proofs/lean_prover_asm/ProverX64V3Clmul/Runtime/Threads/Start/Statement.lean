@@ -199,14 +199,23 @@ def StartRd [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitV
     (q : BitVec 64) : Prop :=
   StartKept L i box tp dp p wp np nl num q ∨ StartWr L i box tp wp num q
 
-/-- **The start's bytes off its stack are apart from its stack's region**: every byte of `StartKept` or `StartWr`
-outside the thread's stack `L.stack i` lies outside the `startDepth rt` bytes below `sp` and the return address
-(the box, the records and the handle are on the heap, in `.bss` or the image; the stack is `pthread`'s mapping), so
-the start's frames write none of them. Discharged at the pool's setup. -/
+/-- **The start's bytes off its stack**: those of `StartKept` and `StartWr` that are not the stack's: its block of
+thread-local storage and its `errno` word, the box, the closure's data, the workers' array and the record's words,
+the handle's `ArcInner` and name, the image's words and std's `DTORS` key. -/
+def StartOff [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
+    (q : BitVec 64) : Prop :=
+  InRange (L.tls i).1 (L.tls i).2 q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q ∨ InRange box 24 q ∨
+    InRange dp 56 q ∨ InRange (p + BitVec.ofNat 64 poolWorkers) 16 q ∨
+    InRange (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8 q ∨ InRange (onceAddr wp num) 4 q ∨
+    InRange tp 40 q ∨ InRange np (nameCopy nl) q ∨ StartImage q ∨ InRange (addrOf dtorsKeyLabel) 8 q
+
+/-- **The start's bytes off its stack are apart from its stack's region** (`StartOff`): each lies outside the
+`startDepth rt` bytes below `sp` and the return address (the box, the records and the handle are on the heap, in
+`.bss` or the image, the block of thread-local storage the loader's; the stack is `pthread`'s mapping), so the
+start's frames write none of them. Discharged at the pool's setup. -/
 def StartStackApart [Kraken.Labels] (L : PoolLayout) (i : Nat) (rt : Runtime) (sp box tp dp p wp np : BitVec 64)
     (nl num : Nat) : Prop :=
-  ∀ q, StartKept L i box tp dp p wp np nl num q ∨ StartWr L i box tp wp num q →
-    ¬ InRange (L.stack i).1 (L.stack i).2 q →
+  ∀ q, StartOff L i box tp dp p wp np nl num q →
     ¬ InRange (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) q
 
 /-- **What the start's proof asks of the rely `R`**: reflexive and transitive; it keeps the bytes `K`; it keeps
@@ -258,16 +267,29 @@ goes on from it. `sp` is RSP at `thread_start`'s entry, `tb` the thread's block 
 handle's strong count on `d` is the thread's own references plus `c`). One constructor for each place the start's
 proof passes through (`start_safe`'s invariant), its stage `j` growing along the start:
 
-Every stage has `StartCommon`; `entry` (stage `0`) is `thread_start`'s entry, RSP `sp`, RDI the box, DF clear (the
-ABI), with the box (`StartBox`), the thread-locals of a new thread (`FreshTls`), the worker's record as the pool made
-it (`StartRecord`) and the count `1 + c` (the box's reference). -/
+The kept bytes' facts are stated on the state's own memory `st.data.dmem` (the rely keeps them, so the view has them
+too; at a worker caught on its view, `st` is `view t.st d` and its memory is `d`), the count on the view `d`. Every
+stage has `StartCommon`; the stages so far:
+
+- `entry` (stage `0`): `thread_start`'s entry, RSP `sp`, RDI the box, DF clear (the ABI), with the box
+  (`StartBox`), the thread-locals of a new thread (`FreshTls`), the worker's record as the pool made it
+  (`StartRecord`) and the count `1 + c` (the box's reference);
+- `at8` (stage `1`): after `thread_start`'s prologue, at its directive 8 (the box's first load), its frame the 88
+  bytes at `sp - 80` (RSP 8 above it, RBP 72 above it), RDI still the box, DF clear, the rest as at `entry`. -/
 inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) :
     Nat → MachineState → DataMem → Prop
-  | entry {st : MachineState} {d : DataMem} (common : StartCommon rt sp tb tp p wp np nl d)
+  | entry {st : MachineState} {d : DataMem} (common : StartCommon rt sp tb tp p wp np nl st.data.dmem)
       (pc : st.pc = Kraken.label! threadStartLabel) (rsp : rspOf st.data = sp) (rdi : reg st.data .rdi = box)
-      (df : st.data.df = false) (boxW : StartBox d box tp dp p num) (tls : FreshTls d tb)
-      (record : StartRecord d p wp num) (count : WordAt d tp 8 (1 + c)) :
+      (df : st.data.df = false) (boxW : StartBox st.data.dmem box tp dp p num) (tls : FreshTls st.data.dmem tb)
+      (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (1 + c)) :
       StartAt rt sp tb box tp dp p wp np num nl c 0 st d
+  | at8 {st : MachineState} {d : DataMem} {k : Nat} (code : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
+      (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (k + 8))
+      (rsp : rspOf st.data = sp - 80#64 + 8#64) (rbp : reg st.data .rbp = sp - 80#64 + 72#64)
+      (rdi : reg st.data .rdi = box) (df : st.data.df = false) (boxW : StartBox st.data.dmem box tp dp p num)
+      (tls : FreshTls st.data.dmem tb) (record : StartRecord st.data.dmem p wp num)
+      (count : WordAt d tp 8 (1 + c)) :
+      StartAt rt sp tb box tp dp p wp np num nl c 1 st d
 
 /-- **A worker in its start, at one of its places** (`StartAt` of some stage). -/
 def StartMid [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) (st : MachineState)
