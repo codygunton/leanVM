@@ -153,7 +153,7 @@ theorem tls21_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (
     (hf : Mapped u.data.dmem a 9) (hnw : NoWrap a 9) :
     Eventually (AccPc (InRange a 9) (InRange a 9)) (fun st ↦ st.pc = Host.addrOf (k + 22) ∧
       WordAt st.data.dmem a 8 (reg u.data .r15).toNat ∧ (∀ r, reg st.data r = reg u.data r) ∧
-      st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange a 9)) u :=
+      st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange a 9) ∧ Mapped st.data.dmem a 9) u :=
   (w_oneOk hp tls21 hpc hf hnw (match_r14 h14) (codeOk hp) (by decide)).monoR
     fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc', by
       have h := word_sym_at hs (r := 0) (o := 0) (v := .reg .r15) rfl (by omega) (by decide)
@@ -162,15 +162,16 @@ theorem tls21_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (
       by_cases h' : r = .r14
       · subst h'; exact (hs.regs .r14 _ rfl).trans (base0 h14).symm
       · exact hs.regs r (.reg r) (by cases r <;> first | rfl | exact absurd rfl h'),
-    hs.df, hso⟩
+    hs.df, hso, leaf_mapped (by unfold NoWrap at hnw; omega) hf hs⟩
 
 /-- **`SPAWN_HOOKS`' registration** (92, the byte `0` at R14 plus 8): the state byte is `0`, every register kept, no
-other byte changed. -/
+other byte changed, the word's 8 bytes among them. -/
 theorem tls92_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (k + 92)) (h14 : reg u.data .r14 = a)
     (hf : Mapped u.data.dmem a 9) (hnw : NoWrap a 9) :
     Eventually (AccPc (InRange a 9) (InRange a 9)) (fun st ↦ st.pc = Host.addrOf (k + 93) ∧
       WordAt st.data.dmem (a + 8#64) 1 0 ∧ (∀ r, reg st.data r = reg u.data r) ∧
-      st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange a 9)) u :=
+      st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange a 9) ∧ Mapped st.data.dmem a 9 ∧
+      ∀ q, InRange a 8 q → st.data.dmem.get? q = u.data.dmem.get? q) u :=
   (w_oneOk hp tls92 hpc hf hnw (match_r14 h14) (codeOk hp) (by decide)).monoR
     fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc',
       word_val_at hs (r := 0) (o := 8) (m := 1) (v := .lit 0) rfl (by omega) (by decide) (by decide) rfl
@@ -179,7 +180,9 @@ theorem tls92_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (
       by_cases h' : r = .r14
       · subst h'; exact (hs.regs .r14 _ rfl).trans (base0 h14).symm
       · exact hs.regs r (.reg r) (by cases r <;> first | rfl | exact absurd rfl h'),
-    hs.df, hso⟩
+    hs.df, hso, leaf_mapped (by unfold NoWrap at hnw; omega) hf hs, fun q hq ↦
+      leaf_bytes_kept hs (o := 0) (m := 8) (by omega) (by decide) q
+        (by rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero])⟩
 
 end
 

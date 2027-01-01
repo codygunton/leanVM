@@ -113,6 +113,7 @@ sym_walk hkDropped := run Closure0Closure1Closure0.code Closure0Closure1Closure0
 sym_walk hkReg := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 93 hkFr
 sym_walk hkVec0 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 35 hkEmpty
 sym_walk hkEnd0 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 73 hkNoCap
+sym_walk hkRet85 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [] 85 hkEntry
 
 /-! The accesses at the cuts, each one instruction. -/
 
