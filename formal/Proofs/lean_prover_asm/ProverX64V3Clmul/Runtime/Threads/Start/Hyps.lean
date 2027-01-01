@@ -23,7 +23,9 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 /-- **The library's contracts that the start's calls use**, with the live blocks `B` and keys `K`: the trusted
 contract assumptions (`StartCalls`, `TlsCalls`, `MemCalls`, `AllocCalls` of `glibcAlloc` with `HostImage`, `LibApart`,
 `StartApart glibcAlloc`), the library in order in every state of `Lg` (`ok`), the entries the start calls at places of
-the library, `syscall` too, and `pthread_create` at none of the start's entries. -/
+the library, `syscall` too, and `pthread_create` at none of the start's entries. The `Spawn` premises are in the
+drain's forms (`Site/MemCall.lean`'s `hsp`, `Site/Generic.lean`'s `hspL`): `spawnLib` is `hspL`, `spawnMem` is
+`hsp`; `spawnOff` adds the start's own entries. -/
 structure StartLibs [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
     (Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop) (rt : Runtime)
     (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (Lg : G → Prop) : Prop where
@@ -40,9 +42,9 @@ structure StartLibs [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
   tlsLib : lib (Kraken.label! "__tls_get_addr@PLT")
   freeLib : lib (Kraken.label! glibcAlloc.free)
   spawnLib : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc
+  spawnMem : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc
   spawnOff : ∀ tb g st g' st' o, Spawn tb g st g' st' o →
-    ¬ StartPc st.pc ∧ ¬ MemPc st.pc ∧ st.pc ≠ Kraken.label! "__tls_get_addr@PLT" ∧
-      st.pc ≠ Kraken.label! glibcAlloc.free
+    ¬ StartPc st.pc ∧ st.pc ≠ Kraken.label! "__tls_get_addr@PLT" ∧ st.pc ≠ Kraken.label! glibcAlloc.free
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
