@@ -294,12 +294,15 @@ def libWr (rt : Runtime) (W : MachineData → BitVec 64 → Prop) (m : MachineDa
 /-- `__tls_get_addr` as one step of a thread whose block is at `tb`, the library's bytes `own`: its contract
 (`TlsGetAddrSpec`), cut to the result, with `rt.budget` bytes of stack: it returns RAX `tb` plus the offset in the
 `tls_index`, having changed only its stack below the return address and the library's bytes (glibc's slow path
-pushes, and may allocate the module's block). -/
+pushes, and may allocate the module's block), with the callee-saved registers kept, every byte of data memory but the
+library's still data memory, the hole still unmapped and the direction flag clear (as `LibCallAt`'s return, and
+the System V ABI's that `TlsGetAddrSpec` follows). -/
 def TlsCall [Kraken.Labels] (rt : Runtime) (own : BitVec 64 → Prop) (tb : BitVec 64) (st : MachineState)
     (P : MachineState → Prop) : Prop :=
   st.pc = Kraken.label! "__tls_get_addr@PLT" ∧
     ∀ st', RetOf (fun m m' ↦ reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧
-      SameOutside m.dmem m'.dmem fun q ↦ scratch m rt.budget q ∨ own q) st.data st' →
+      SameOutside m.dmem m'.dmem (fun q ↦ scratch m rt.budget q ∨ own q) ∧ SavedOff own m m' ∧ HoleKept m m' ∧
+      m'.df = false) st.data st' →
       P st'
 
 /-- **`__tls_get_addr` in the thread model** (trusted): at its entry a call by any thread is `TlsCall` on the thread's
