@@ -11,6 +11,8 @@ calls, up to the next opening. The other threads keep off thread 0's bytes (`Kee
 and thread 0 keeps off the idle pool's. `between_jobs` lifts thread 0's whole stretch, a run of `StepMine` steps on its
 view, to the real run, the rely following the blocks thread 0 holds along the run (`Held`).
 
+- `LibIn`: the library's states a step of the stretch is proved from: they own no byte of thread 0's, are in order,
+  and hold the blocks thread 0 holds live (`LiveHeld`, with `B` the live blocks of `LibContracts`);
 - `StepMine`, `RunsMine`: the obligation of a sequential proof of the stretch: each step reads only thread 0's bytes
   (`Mine`), writes no idle byte, and at a library call holds its post of the call's own end, with the blocks held
   after it (`heldStep`);
@@ -29,6 +31,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads
 section Stretch
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+  {B : G → BitVec 64 → Nat → Prop}
 
 open ProverAsm.Threads.Lift (StepAt At EndIn Keeps IS QuietAt Quiet)
 
@@ -38,32 +41,45 @@ def IdleW (L : PoolLayout) (q : BitVec 64) : Prop := IdleBytes L q ∨ L.statics
 /-- The library's state `g` owns no byte of `M`. -/
 def NoOwn (Call : LibCalls G) (M : BitVec 64 → Prop) (g : G) : Prop := ∀ q, M q → ¬ Call.own g q
 
-variable (lib Call Spawn) in
+/-- **The blocks `H` are live in the library's state `g`**, `B` being the library's live blocks (those of
+`LibContracts`, `AllocCalls`): what `free` and `realloc` ask of the block they take. -/
+def LiveHeld (B : G → BitVec 64 → Nat → Prop) (H : List (BitVec 64 × Nat)) (g : G) : Prop :=
+  ∀ p n, (p, n) ∈ H → B g p n
+
+/-- **The library's states a step of the stretch holding `H` is proved from**: they own no byte of thread 0's
+(`NoOwn`), are in order (`ok`, which every `LibCallAt` contract asks) and hold `H` live (`LiveHeld`). Each clause is
+one that a contract's precondition asks of the library's state and that the sequential side cannot know by itself. -/
+def LibIn (Call : LibCalls G) (B : G → BitVec 64 → Nat → Prop) (L : PoolLayout) (H : List (BitVec 64 × Nat))
+    (g : G) : Prop :=
+  NoOwn Call (Mine L H) g ∧ Call.ok g ∧ LiveHeld B H g
+
+variable (lib Call Spawn B) in
 /-- **Thread 0's step in the stretch, holding the blocks `H`** (the OBLIGATION of each sequential proof that the
 stretch lifts), to the ends `P` with the blocks held after it:
 
 - a step within the rely "agree on `Mine L H`" (`StepAt`): proved from EVERY view that agrees with its own memory on
   thread 0's bytes, so it READS NOTHING OUTSIDE `Mine L H` but through a library call's contract; it WRITES NO BYTE
   of `IdleW L` (the idle pool's, the statics its threads write) and buffers none; a library call it makes is by the
-  library's contracts, from every state of the library that owns no byte of `Mine L H`;
+  library's contracts, from every state of the library in `LibIn` (no byte of `Mine L H` its own, in order, `H`
+  live);
 - at a library call, its post holds of the CALL'S OWN END, with the blocks held after it (`heldStep`: an
   allocation's block joins, a freed one leaves), so the new block's bytes are as the real run has them. -/
 def StepMine (tb : BitVec 64) (L : PoolLayout) (H : List (BitVec 64 × Nat)) (s : MachineState)
     (P : MachineState → List (BitVec 64 × Nat) → Prop) : Prop :=
-  StepAt lib Call Spawn tb (IdleW L) (Keeps (Mine L H)) (NoOwn Call (Mine L H)) s (fun s' ↦ P s' H) ∧
-    (lib s.pc → ∀ g d, NoOwn Call (Mine L H) g → Keeps (Mine L H) s.data.dmem d → ∀ Q : G → MachineState → Prop,
+  StepAt lib Call Spawn tb (IdleW L) (Keeps (Mine L H)) (LibIn Call B L H) s (fun s' ↦ P s' H) ∧
+    (lib s.pc → ∀ g d, LibIn Call B L H g → Keeps (Mine L H) s.data.dmem d → ∀ Q : G → MachineState → Prop,
       (∀ g' st, (∀ q, IdleW L q → Call.own g q → Call.own g' q) →
         Keeps (fun q ↦ IdleW L q ∧ ¬ Call.own g q ∧ ¬ Call.own g' q) d st.data.dmem →
         P st (heldStep glibcAlloc s.pc s.data st.data H) → Q g' st) →
       Call.call tb g (view s d) Q)
 
-variable (lib Call Spawn) in
+variable (lib Call Spawn B) in
 /-- **Thread 0's run in the stretch** from `s` holding `H` to `Q`: steps of `StepMine`, each from where the last
 left it, with the blocks it left held. -/
 inductive RunsMine (tb : BitVec 64) (L : PoolLayout) (Q : MachineState → List (BitVec 64 × Nat) → Prop) :
     MachineState → List (BitVec 64 × Nat) → Prop
   | done {s H} : Q s H → RunsMine tb L Q s H
-  | step {s H P} : StepMine lib Call Spawn tb L H s P → (∀ s' H', P s' H' → RunsMine tb L Q s' H') →
+  | step {s H P} : StepMine lib Call Spawn B tb L H s P → (∀ s' H', P s' H' → RunsMine tb L Q s' H') →
       RunsMine tb L Q s H
 
 omit [Host] in
@@ -122,8 +138,8 @@ and the entries it added name none. -/
 theorem lib_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} {t : Thr MachineState} {s : MachineState} {tb : BitVec 64}
     {L : PoolLayout} {H : List (BitVec 64 × Nat)} {P : MachineState → List (BitVec 64 × Nat) → Prop}
     (ht : S.thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
-    (hat : At (Keeps (Mine L H)) t (S.view (arch lib Call Spawn) i) s) (hg : NoOwn Call (Mine L H) S.lib)
-    (hl : lib s.pc) (hs : StepMine lib Call Spawn tb L H s P) (hst : Step (arch lib Call Spawn) i S S') :
+    (hat : At (Keeps (Mine L H)) t (S.view (arch lib Call Spawn) i) s) (hg : LibIn Call B L H S.lib)
+    (hl : lib s.pc) (hs : StepMine lib Call Spawn B tb L H s P) (hst : Step (arch lib Call Spawn) i S S') :
     ∃ l, S'.thr i = some { t with st := l } ∧ P l (heldStep glibcAlloc s.pc s.data l.data H) ∧
       (∀ q, ¬ Call.own S'.lib q → (S'.view (arch lib Call Spawn) i).get? q = l.data.dmem.get? q) ∧
       Keeps (fun q ↦ IdleW L q ∧ ¬ Call.own S'.lib q) (S.view (arch lib Call Spawn) i)
@@ -247,7 +263,7 @@ theorem lib_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} {t : Thr Mach
     rw [hmem] at hv hag
     exact ((hsl _ _ hg hag).1 _ _ _ (hv ▸ hsp'.1)).elim
 
-variable (lib Call Spawn) in
+variable (lib Call Spawn B) in
 /-- **The stretch's premises** for the run `r` whose dispatch ended at the moment `n` with thread 0 holding the
 blocks `H`, the pool at `L`:
 
@@ -260,20 +276,23 @@ blocks `H`, the pool at `L`:
   (they are handed to `pthread_create`, which `heldStep` does not drop) — an OBLIGATION of that theorem;
 - `closed`: while thread 0 writes no idle byte, the pool does not open (only thread 0's store to `Pool::entry`
   opens it: the pool's invariant, `PoolAt`);
-- `own`: no state of the library in the stretch owns a byte of thread 0's (it owns no byte of a live block or of the
-  image, `AllocCalls`, nor of a thread's own, `OwnApart`). -/
+- `own`: every state of the library in the stretch is in `LibIn` for the blocks thread 0 holds then: it owns no byte
+  of thread 0's (it owns no byte of a live block or of the image, `AllocCalls`, nor of a thread's own, `OwnApart`),
+  it is in order (`ok` at the run's start, kept by each call, `LibCalls.ok_keep`), and the held blocks are live in it
+  (`LiveHeld` with `AllocCalls`' live blocks `B`: `malloc` makes its block live, `free` needs it live and removes it,
+  and no other thread frees thread 0's blocks). -/
 structure Between (r : Run (arch lib Call Spawn)) (L : PoolLayout) (H : List (BitVec 64 × Nat)) (n : Nat) : Prop where
   fair : r.Fair
   bufs : Pool.BufsOk (r.s 0)
   keep : ∀ k, n ≤ k → (∀ j, n ≤ j → j ≤ k → ¬ Opens L (r.s j)) → KeepMine lib Call Spawn L H r n k
   closed : ∀ k, n ≤ k → Quiet r 0 (IdleW L) n k → ¬ Opens L (r.s k)
-  own : ∀ k, n ≤ k → NoOwn Call (Mine L (Held lib Call Spawn r H n (k - n))) (r.s k).lib
+  own : ∀ k, n ≤ k → LibIn Call B L (Held lib Call Spawn r H n (k - n)) (r.s k).lib
 
 variable {r : Run (arch lib Call Spawn)} {L : PoolLayout} {H₀ : List (BitVec 64 × Nat)} {n : Nat}
 
 /-- **The rely in the stretch**: a move that is not thread 0's step keeps thread 0's bytes on its view, while thread
 0 has written no idle byte since `n`. -/
-theorem Between.rely (hB : Between lib Call Spawn r L H₀ n) {k : Nat} (hk : n ≤ k) (hq : Quiet r 0 (IdleW L) n k)
+theorem Between.rely (hB : Between lib Call Spawn B r L H₀ n) {k : Nat} (hk : n ≤ k) (hq : Quiet r 0 (IdleW L) n k)
     (hn : ¬ IS r 0 k) {t : Thr MachineState} (ht : (r.s k).thr 0 = some t) (hr : t.mode = .run) :
     Keeps (Mine L (Held lib Call Spawn r H₀ n (k - n))) ((r.s k).view (arch lib Call Spawn) 0)
       ((r.s (k + 1)).view (arch lib Call Spawn) 0) := by
@@ -284,16 +303,16 @@ theorem Between.rely (hB : Between lib Call Spawn r L H₀ n) {k : Nat} (hk : n 
     exact held_succ_not (by rw [show n + (k - n) = k by omega]; exact hn)
   have hown := hB.own (k + 1) (by omega)
   rw [hH] at hown
-  exact Pool.keep_other ht hr hn (fun hw hs q hq ↦ (hstep hw hs).1 q hq (hown q hq)) (fun _ ↦ hown)
+  exact Pool.keep_other ht hr hn (fun hw hs q hq ↦ (hstep hw hs).1 q hq (hown.1 q hq)) (fun _ ↦ hown.1)
     (fun hw e he y hy ↦ hbuf _ hw e he y hy) fun _ hfl ↦ Pool.self_keeps hB.bufs hfl
 
 /-- **One step of thread 0's stretch is taken in the run**: standing at `n'` at a step of `StepMine` holding what
 the run says it holds, thread 0 takes it at some `m`, writing no idle byte, and stands after it at an end of the
 step with the blocks the run says it holds then, its view agreeing with that end on thread 0's bytes. -/
 theorem mine_step (hsys : lib (Kraken.label! "syscall"))
-    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hB : Between lib Call Spawn r L H₀ n)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hB : Between lib Call Spawn B r L H₀ n)
     {tb : BitVec 64} {H : List (BitVec 64 × Nat)} {s : MachineState}
-    {P : MachineState → List (BitVec 64 × Nat) → Prop} (hs : StepMine lib Call Spawn tb L H s P)
+    {P : MachineState → List (BitVec 64 × Nat) → Prop} (hs : StepMine lib Call Spawn B tb L H s P)
     {n' : Nat} {t : Thr MachineState} (hn : n ≤ n') (hq : Quiet r 0 (IdleW L) n n') (ht : (r.s n').thr 0 = some t)
     (htb : t.tb = tb) (hr : t.mode = .run) (hH : Held lib Call Spawn r H₀ n (n' - n) = H)
     (hat : At (Keeps (Mine L H)) t ((r.s n').view (arch lib Call Spawn) 0) s) :
@@ -335,7 +354,7 @@ theorem mine_step (hsys : lib (Kraken.label! "syscall"))
       rw [show n' + (e + 1) - n = (n' + e - n) + 1 by omega,
         held_succ_not (by rw [show n + (n' + e - n) = n' + e by omega]; exact hnot), hHj]
   obtain ⟨htk, hatk, hqk, hHk⟩ := (show n' + (k - n') = k by omega) ▸ stay (k - n') (by omega)
-  have hgk : NoOwn Call (Mine L H) (r.s k).lib := hHk ▸ hB.own k (by omega)
+  have hgk : LibIn Call B L H (r.s k).lib := hHk ▸ hB.own k (by omega)
   have hen := (Lift.can_step_buf hsys hsp htk htb hr hatk hgk hs.1).1
   rcases hk.2 with hIS | ⟨hne, hbe⟩
   · have hpc : t.st.pc = s.pc := congrArg (·.pc) hatk.1
@@ -354,7 +373,7 @@ theorem mine_step (hsys : lib (Kraken.label! "syscall"))
       refine ⟨k, hk.1, hqk.next fun _ ↦ ⟨hkp, hbuf⟩, { t with st := l }, l, hl1, htb, hr, hHeld ▸ hP, rfl,
         fun q hq ↦ ?_⟩
       rw [hHeld] at hq
-      exact hpt q (hown q hq)
+      exact hpt q (hown.1 q hq)
     · have hHeld : Held lib Call Spawn r H₀ n (k + 1 - n) = H := by
         rw [show k + 1 - n = (k - n) + 1 by omega, held_succ_nolib htk' (hpc ▸ hl), hHk]
       have hown := hB.own (k + 1) (by omega)
@@ -367,9 +386,9 @@ theorem mine_step (hsys : lib (Kraken.label! "syscall"))
 
 /-- **Thread 0's whole stretch is taken in the run** (`mine_step`, step by step). -/
 theorem runs_mine (hsys : lib (Kraken.label! "syscall"))
-    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hB : Between lib Call Spawn r L H₀ n)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hB : Between lib Call Spawn B r L H₀ n)
     {tb : BitVec 64} {Q : MachineState → List (BitVec 64 × Nat) → Prop} {s : MachineState}
-    {H : List (BitVec 64 × Nat)} (h : RunsMine lib Call Spawn tb L Q s H) :
+    {H : List (BitVec 64 × Nat)} (h : RunsMine lib Call Spawn B tb L Q s H) :
     ∀ n' t, n ≤ n' → Quiet r 0 (IdleW L) n n' → (r.s n').thr 0 = some t → t.tb = tb → t.mode = .run →
       Held lib Call Spawn r H₀ n (n' - n) = H → At (Keeps (Mine L H)) t ((r.s n').view (arch lib Call Spawn) 0) s →
       ∃ k, n' ≤ k ∧ Quiet r 0 (IdleW L) n k ∧ ∃ t' s', (r.s k).thr 0 = some t' ∧ t'.tb = tb ∧ t'.mode = .run ∧
@@ -391,7 +410,8 @@ theorem runs_mine (hsys : lib (Kraken.label! "syscall"))
 The dispatch ended at the moment `n` of the run `r` with thread 0 holding the blocks `H` (the caller's list of the
 job's post), and the stretch's premises hold (`Between`: fairness; up to the next opening the other threads keep
 off thread 0's bytes, `DrainEnds`'s last clause; the pool opens only by thread 0's store; the library owns none of
-thread 0's bytes). Thread 0 stands at `n` where its sequential run starts (`hat`: its registers and place are
+thread 0's bytes, is in order, and holds thread 0's blocks live). Thread 0 stands at `n` where its sequential run
+starts (`hat`: its registers and place are
 `s`'s, its view agrees with `s`'s memory on its bytes), and that run, from `s` holding `H`, reaches `Q` by steps
 that read only thread 0's bytes and write no idle byte (`RunsMine`, the obligation of the sequential proofs).
 
@@ -402,6 +422,11 @@ so the next site starts from any such state: its precondition must hold of every
 `Mine`, and what it needs of the IDLE bytes (the workers' entries in place, the entry closed, the parkers' values)
 comes from the pool's invariant at the same moment (`between_jobs_idle`).
 
+The library's states are taken in `LibIn`, with the blocks thread 0 holds LIVE (`LiveHeld`). The first form took
+them only as owning no byte of thread 0's: then a `free` of a held block had no `StepMine` step, since `free`'s
+contract asks its block live in the library's state and a state with no live block owns no byte of thread 0's either
+(found by the positive example, `Threads/Example/BetweenRun.lean`).
+
 ONE theorem for the WHOLE stretch from the end of one dispatch to the opening of the next, with no cut inside: a
 sequential statement at a cut inside the stretch is a statement of the VIEW only, never of the real memory; only the
 theorem's end speaks of the real run.
@@ -411,10 +436,10 @@ records, the thread pointers, the `errno` offset) is fixed by a definition from 
 by the prover, and `L.statics` covers every static a late worker writes (`startStatics`); after the pool's setup the
 premise `keep` comes from the setup's theorem (`Between.keep`). -/
 theorem between_jobs (hsys : lib (Kraken.label! "syscall"))
-    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hB : Between lib Call Spawn r L H₀ n)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hB : Between lib Call Spawn B r L H₀ n)
     {t : Thr MachineState} (ht : (r.s n).thr 0 = some t) (hr : t.mode = .run) {s : MachineState}
     (hat : At (Keeps (Mine L H₀)) t ((r.s n).view (arch lib Call Spawn) 0) s)
-    {Q : MachineState → List (BitVec 64 × Nat) → Prop} (h : RunsMine lib Call Spawn t.tb L Q s H₀) :
+    {Q : MachineState → List (BitVec 64 × Nat) → Prop} (h : RunsMine lib Call Spawn B t.tb L Q s H₀) :
     ∃ k, n ≤ k ∧ (∀ j, n ≤ j → j ≤ k → ¬ Opens L (r.s j)) ∧ Quiet r 0 (IdleW L) n k ∧
       ∃ t' s', (r.s k).thr 0 = some t' ∧ t'.tb = t.tb ∧ t'.mode = .run ∧
         Q s' (Held lib Call Spawn r H₀ n (k - n)) ∧
@@ -427,12 +452,12 @@ theorem between_jobs (hsys : lib (Kraken.label! "syscall"))
 of the idle bytes (`Idle`: the workers' entries in place, `Pool::entry` closed, the parkers' values), which holds at
 every moment of the stretch before the next opening. -/
 theorem between_jobs_idle (hsys : lib (Kraken.label! "syscall"))
-    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hB : Between lib Call Spawn r L H₀ n)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hB : Between lib Call Spawn B r L H₀ n)
     {Idle : Sys MachineState DataMem Ent G → Prop}
     (hI : ∀ k, n ≤ k → (∀ j, n ≤ j → j ≤ k → ¬ Opens L (r.s j)) → Idle (r.s k))
     {t : Thr MachineState} (ht : (r.s n).thr 0 = some t) (hr : t.mode = .run) {s : MachineState}
     (hat : At (Keeps (Mine L H₀)) t ((r.s n).view (arch lib Call Spawn) 0) s)
-    {Q : MachineState → List (BitVec 64 × Nat) → Prop} (h : RunsMine lib Call Spawn t.tb L Q s H₀) :
+    {Q : MachineState → List (BitVec 64 × Nat) → Prop} (h : RunsMine lib Call Spawn B t.tb L Q s H₀) :
     ∃ k, n ≤ k ∧ Idle (r.s k) ∧ ∃ t' s', (r.s k).thr 0 = some t' ∧ t'.mode = .run ∧
       Q s' (Held lib Call Spawn r H₀ n (k - n)) ∧
       At (Keeps (Mine L (Held lib Call Spawn r H₀ n (k - n)))) t' ((r.s k).view (arch lib Call Spawn) 0) s' := by
@@ -446,6 +471,7 @@ end Stretch
 section Reject
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+  {B : G → BitVec 64 → Nat → Prop}
 
 open ProverAsm.Threads.Lift (StepAt At EndIn Keeps)
 
@@ -457,7 +483,7 @@ theorem not_stepMine_idle_read {k : Nat} (hp : Placed ProverX64V3Clmul.Pool.Clos
     {tb : BitVec 64} {L : PoolLayout} {H : List (BitVec 64 × Nat)} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + 63)) (hnl : ¬ lib s.pc) (hb : reg s.data .r14 = L.p)
     (hnw : NoWrap L.p poolBytes) (hmap : Mapped s.data.dmem (L.p + BitVec.ofNat 64 0) 8) :
-    ¬ StepMine lib Call Spawn tb L H s fun s' _ ↦
+    ¬ StepMine lib Call Spawn B tb L H s fun s' _ ↦
       reg s'.data .r12 = BitVec.ofNat 64 (wordOf s.data.dmem (L.p + BitVec.ofNat 64 0) 8) := by
   intro hs
   obtain ⟨-, hsa⟩ | ⟨hl, -⟩ := hs.1
