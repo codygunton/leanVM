@@ -16,6 +16,8 @@ public import ProverAsm.Commit.X64.Absorb.ASpec
 
 `Deployment.C5.Target.C503`. The entry of `MerkleBuilder::absorb`.
 
+**No end theorem uses this theorem today**: it is C2.07:absorb with the contracts of the callees as premises.
+
 The variables, and how each is read from the record:
 
 - `k : ℕ`: the directive where the code is placed on the record's host (`placeOf`)
