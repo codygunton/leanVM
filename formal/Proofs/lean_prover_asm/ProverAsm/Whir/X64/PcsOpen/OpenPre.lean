@@ -70,7 +70,7 @@ theorem shape_small {μ ρ : Nat} (h : Whir.Admissible μ ρ) : ∀ x ∈ Whir.l
 
 set_option maxHeartbeats 1000000 in
 /-- **The opening's precondition.** -/
-theorem open_pre (h0 : PcsEntry rt S σ0 T pool wp tb cell sc a m0) (hlow : Low m0.dmem) (hpt : 0 < a.point.length) (hS : 352 ≤ S) (hn : a.rest.length < 512) (H : OpenStart rt S σ0 a m0 g c ps p d) :
+theorem open_pre (h0 : PcsEntry rt S σ0 T pool wp tb cell sc a m0) (hlow : Low m0.dmem) (hpt : 0 < a.point.length) (hS : 352 ≤ S) (H : OpenStart rt S σ0 a m0 g c ps p d) :
     ∃ σ, Heap rt σ0 m0 (scratchRet m0 S) [a.oodBlock m0.dmem] (copyBlocks a g c (ps ++ [(p, oodPoint a)])) (copyText a g (ps ++ [(p, oodPoint a)])) σ d ∧ OpenPre rt (S - 352) σ T pool wp tb cell sc (openArgs a m0 g (ps ++ [(p, oodPoint a)])) d := by
   have hE := entryOf h0.pre
   have hst := stk hE

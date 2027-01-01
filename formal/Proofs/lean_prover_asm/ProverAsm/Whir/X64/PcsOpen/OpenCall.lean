@@ -45,6 +45,9 @@ structure OpenStart [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (a 
   rates : UsizeAt d.dmem (arg m0 104) c ∧ UsizeAt d.dmem (arg m0 112) (g 40).toNat ∧ UsizeAt d.dmem (arg m0 120) (Whir.ladderShape a.μ a.ρ).length
   folds : UsizeAt d.dmem (arg m0 128) c ∧ UsizeAt d.dmem (arg m0 136) (g 41).toNat ∧ UsizeAt d.dmem (arg m0 144) (Whir.ladderShape a.μ a.ρ).length
   queries : UsizeAt d.dmem (arg m0 152) (addrOf (slotOf a).1).toNat ∧ UsizeAt d.dmem (arg m0 160) (slotOf a).2.length
+  saved : UsizeAt d.dmem (arg m0 304) (reg m0 .rbx).toNat ∧ UsizeAt d.dmem (arg m0 312) (reg m0 .r12).toNat ∧ UsizeAt d.dmem (arg m0 320) (reg m0 .r13).toNat ∧ UsizeAt d.dmem (arg m0 328) (reg m0 .r14).toNat ∧
+    UsizeAt d.dmem (arg m0 336) (reg m0 .r15).toNat ∧ UsizeAt d.dmem (arg m0 344) (reg m0 .rbp).toNat
+  ret : ∀ i < 8, d.dmem.get? (rspOf m0 + BitVec.ofNat 64 i) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 i)
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : PcsOpenArgs} {m0 : MachineData} {k Sg : Nat} {Stp : MachineState → Prop}
@@ -108,7 +111,9 @@ theorem call_step266 (hp : NativeRustcX64.Placed code k) (hS2 : 352 ≤ S) (hE :
       ring := fr (o := 0) (v := .var 9) (by decide) (by decide +kernel) ((hA.fixed.regs .r9).trans vs) (BitVec.isLt _)
       rates := ⟨fr (o := 88) (v := .var 43) (by decide) (by decide +kernel) hC.lad.caps.1 (by omega), fr (o := 96) (v := .var 40) (by decide) (by decide +kernel) vs (BitVec.isLt _), fr (o := 104) (v := .var 42) (by decide) (by decide +kernel) hC.lad.len (by omega)⟩
       folds := ⟨fr (o := 112) (v := .var 44) (by decide) (by decide +kernel) hC.lad.caps.2 (by omega), fr (o := 120) (v := .var 41) (by decide) (by decide +kernel) vs (BitVec.isLt _), fr (o := 128) (v := .var 42) (by decide) (by decide +kernel) hC.lad.len (by omega)⟩
-      queries := ⟨fr (o := 136) (v := .var 23) (by decide) (by decide +kernel) (hC.lad.arr.trans vs) (BitVec.isLt _), fr (o := 144) (v := .var 24) (by decide) (by decide +kernel) hC.lad.cnt ?_⟩ }
+      queries := ⟨fr (o := 136) (v := .var 23) (by decide) (by decide +kernel) (hC.lad.arr.trans vs) (BitVec.isLt _), fr (o := 144) (v := .var 24) (by decide) (by decide +kernel) hC.lad.cnt ?_⟩
+      saved := ⟨fr (o := 288) (v := .var 1) (by decide) (by decide +kernel) ((hA.fixed.regs .rbx).trans vs) (BitVec.isLt _), fr (o := 296) (v := .var 12) (by decide) (by decide +kernel) ((hA.fixed.regs .r12).trans vs) (BitVec.isLt _), fr (o := 304) (v := .var 13) (by decide) (by decide +kernel) ((hA.fixed.regs .r13).trans vs) (BitVec.isLt _), fr (o := 312) (v := .var 14) (by decide) (by decide +kernel) ((hA.fixed.regs .r14).trans vs) (BitVec.isLt _), fr (o := 320) (v := .var 15) (by decide) (by decide +kernel) ((hA.fixed.regs .r15).trans vs) (BitVec.isLt _), fr (o := 328) (v := .var 7) (by decide) (by decide +kernel) ((hA.fixed.regs .rbp).trans vs) (BitVec.isLt _)⟩
+      ret := fun i hi => ?_ }
   · obtain ⟨⟨τ, h⟩, hdf, hpw⟩ := hH
     refine ⟨⟨τ, h.write (stOk hE (fun _ h => List.mem_singleton.mp h)) (hm.sameOutside_within (lim := [dF, (6, 0, 16)]) hA.wf (by decide +kernel)) (hm.kept_ro hA.wf) (fun q hq => .inl ?_) fun t ht => .inl ⟨ht, fun i hi hq => ?_⟩⟩, hm.df.trans hdf, hpw⟩
     · exact lim_st q hq
@@ -125,6 +130,31 @@ theorem call_step266 (hp : NativeRustcX64.Placed code k) (hS2 : 352 ≤ S) (hE :
     rwa [h', BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h
   · have : (Whir.ladderShape a.μ a.ρ).length = (slotOf a).2.length := slot_length hE.adm
     omega
+  · -- the return address is not written
+    have eq : (rspOf m0 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat + i := toNat_add_ofNat _ _ (by omega)
+    have hd : ∀ {lim : List (Nat × Nat × Nat)}, lim = [dF, (6, 0, 16)] → ¬ InLim (c266.envAt k g st.data) lim (rspOf m0 + BitVec.ofNat 64 i) := fun hl h => by
+      subst hl
+      obtain ⟨x, hx, b, n, hb, h1, h2⟩ := h
+      have e1 := rsp_sub hE hS
+      have e2 := rsp_sub hE hS2
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with rfl | rfl
+      · rw [r0] at hb
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+        simp only at h1 h2; omega
+      · rw [r6] at hb
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+        simp only at h1 h2; omega
+    have hm0 : (m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 i)).isSome := by
+      have := hE.rtPre.1.2.2 (S + i) (by omega)
+      rwa [show rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S + i) = rspOf m0 + BitVec.ofNat 64 i by rw [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel]] at this
+    refine ((hm.sameOutside_within (lim := [dF, (6, 0, 16)]) hA.wf (by decide +kernel)) _ (hd rfl)).trans (hA.frame _ ?_)
+    rintro (h1 | h1 | h1 | h1)
+    · exact hd rfl h1
+    · exact h1.elim
+    · refine h1 ⟨(rspOf m0 - BitVec.ofNat 64 336, 344), List.mem_cons_self, ?_⟩
+      rw [inRange_iff (by rw [rsp_sub hE hS]; omega), rsp_sub hE hS, eq]; omega
+    · rw [Option.isNone_iff_eq_none.mp h1] at hm0; cases hm0
 
 /-- **From the entry of `pcs::open` to its call of the opening**, or a refused allocation. -/
 theorem open_call {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hcpy : MemcpySpec rt Sg) (hfree : FreeSpec rt Sg) (hgrow : GrowOnce Stp rt Sg growLabel)
