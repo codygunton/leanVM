@@ -46,7 +46,7 @@ theorem mergeCode_sub : mergeCode ⊆ proverFunctions.map Prod.snd := by
 
 /-- **What the three examples share**: the code and the contracts on `host2`, for a runtime of 1312 bytes. -/
 theorem after_join : ∃ (_ : Host) (Sw ks : Nat) (tb : BitVec 64) (off : Nat), ListPlaced ∧ SegRunPlaced ∧ ExtraPlaced ∧ NativeRustcX64.Placed SegmentsRun.code ks ∧
-    RuntimeContracts (wrt 1312) 1312 Sw tb (tb + addrOf workerIdDtpoffLabel) off ∧ DfKept ∧ 7440 + SegRun.workerFrame ≤ Sw := by
+    RuntimeContracts (wrt 1312) 1312 Sw tb (tb + addrOf workerIdDtpoffLabel) off ∧ ProverX64V3Clmul.DispKit.LibDf (wrt 1312) 1312 tb off ∧ 7440 + SegRun.workerFrame ≤ Sw := by
   let _ : Host := ProverAsm.Witness.ColdLib.host2
   obtain ⟨_⟩ := ProverAsm.Witness.WarmProve.end_exists
   obtain ⟨kp, cd, Sw, P, -⟩ := call_premises shaped_shim
@@ -55,7 +55,7 @@ theorem after_join : ∃ (_ : Host) (Sw ks : Nat) (tb : BitVec 64) (off : Nat), 
 
 /-- **P.07 (`finishFrame`): the premises on the host hold together**, with 8000 bytes for `segments::run` (`c.S`). No pre-state is shown. -/
 theorem p07_finish_joint : ∃ (_ : Host) (Sw ks : Nat) (tb : BitVec 64) (off : Nat),
-    RuntimeContracts (wrt 1312) 1312 Sw tb (tb + addrOf workerIdDtpoffLabel) off ∧ 1312 ≤ 8000 ∧ PinnedCalleePlacement proverFunctions mergeCode ∧ DfKept ∧
+    RuntimeContracts (wrt 1312) 1312 Sw tb (tb + addrOf workerIdDtpoffLabel) off ∧ 1312 ≤ 8000 ∧ PinnedCalleePlacement proverFunctions mergeCode ∧ ProverX64V3Clmul.DispKit.LibDf (wrt 1312) 1312 tb off ∧
       NativeRustcX64.Placed SegmentsRun.code ks := by
   obtain ⟨_, Sw, ks, tb, off, hl, -, -, hs, hR, hd, -⟩ := after_join
   exact ⟨_, Sw, ks, tb, off, hR, by decide, ⟨mergeCode_sub, hl⟩, hd, hs⟩
@@ -64,7 +64,7 @@ theorem p07_finish_joint : ∃ (_ : Host) (Sw ks : Nat) (tb : BitVec 64) (off : 
 theorem p07_ends_joint : ∃ (_ : Host) (ks : Nat), MergeLib (wrt 1312) (8000 + WalkMem.walkFrame) ∧ NativeRustcX64.Placed SegmentsRun.code ks ∧
     DropGlue.GPow.GPowDropSpecH (wrt 1312) (8000 + WalkMem.walkFrame) := by
   obtain ⟨_, Sw, ks, tb, off, -, h, -, hs, hR, hd, -⟩ := after_join
-  exact ⟨_, ks, mergeLib_placed hR (by decide) h.merge (ProverX64V3Clmul.DispKit.LibDf.of_contracts hd hR).bcmp, hs,
+  exact ⟨_, ks, mergeLib_placed hR (by decide) h.merge hd.bcmp, hs,
     Serial.gpowDropH_of (h _ (by simp only [segRunCode, List.mem_append, List.mem_cons, true_or, or_true])) hR.1 (by decide)⟩
 
 /-- **P.08 (`p08AppendCountFixup`): the premises on the host hold together**, with 8000 bytes for `segments::run` (`c.S`) and 9536 for a claim (`P.Sd`). `tb` is the dispatcher's thread pointer
@@ -74,15 +74,15 @@ theorem p08_append_joint : ∃ (_ : Host) (rt : Runtime) (k kt kc ka kd ks kk ko
       NativeRustcX64.Placed FinishClosure2Closure0.code kc ∧ NativeRustcX64.Placed RowSetAppend.code ka ∧ NativeRustcX64.Placed TraceRowsClosure0.code kd ∧
       NativeRustcX64.Placed TraceRowsClosure03.code ks ∧ NativeRustcX64.Placed TraceRowsClosure02.code kk ∧ NativeRustcX64.Placed DropGlue.RunVec2.oCode ko ∧
       NativeRustcX64.Placed DropGlue.RowSet.rsCode kr ∧ NativeRustcX64.Placed DropGlue.Seg.sCode kg ∧
-      DfKept ∧ ClaimDrains rt Sd cell off ∧ 208 ≤ Sd ∧ rt.budget ≤ Sd ∧
+      ClaimDrains rt Sd cell off ∧ 208 ≤ Sd ∧ rt.budget ≤ Sd ∧
       ReserveSpecFor coreReserveSym 200 8 true rt z.Sr ∧ MemcpySpec rt z.Sm ∧ RustAllocSpec rt z.Sa ∧ GrowOneSpecFor eventGrowOneSym 32 8 rt z.Sap ∧ MallocSpec rt z.Sap ∧
       ReserveSpecFor coreReserveSym 24 8 true rt z.Sap ∧ TlsGetAddrSpec rt z.Sap tb ∧ PltJmp "__tls_get_addr" ∧ FreeSpec rt z.Sap ∧ FreeSpec rt Sf ∧ Sf + 80 ≤ z.Sap := by
-  obtain ⟨_, Sw, k, tb, off, -, h, hx, hs, hR, hd, hw⟩ := after_join
+  obtain ⟨_, Sw, k, tb, off, -, h, hx, hs, hR, -, hw⟩ := after_join
   obtain ⟨⟨_, f1⟩, ⟨_, f2⟩, ⟨_, f3⟩, ⟨_, f4⟩, ⟨_, f5⟩, ⟨_, f6⟩, ⟨_, f7⟩, ⟨_, f8⟩, ⟨_, f9⟩, ⟨_, f10⟩, ⟨_, f11⟩, ⟨_, f12⟩⟩ := h.finish hx
   have F : FinishCalls (wrt 1312) (8000 + WalkMem.walkFrame) (7440 + SegRun.workerFrame) tb (tb + addrOf workerIdDtpoffLabel) off :=
     .of_contracts hR (h.finish hx) h.merge.rustAlloc (by decide) hw (by decide) (by decide)
   refine ⟨_, wrt 1312, k, _, _, _, _, _, _, _, _, _, 7440 + SegRun.workerFrame, 7440 + SegRun.workerFrame, tb, _, off, ⟨10688, 10688, 10688, 10456, 10456⟩,
-    ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩, hs, f1, f2, f3, f4, f5, f6, f7, f8, f9, hd, F.drain.claims, F.h208, F.budget,
+    ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩, hs, f1, f2, f3, f4, f5, f6, f7, f8, f9, F.drain.claims, F.h208, F.budget,
     ProverAsm.Runtime.X64.Reserve.reserve_core_spec f11 f12 F.malloc F.realloc (by decide) (by decide) (by decide) (by decide), F.memcpy.up (by decide), F.alloc,
     fun σ v m hm ↦ (ProverX64V3Clmul.Runtime.event_alloc f10 f12 F.malloc F.realloc (by decide) σ v m hm).mono fun _ x ↦ x.imp_right ProverX64V3Clmul.Shim.atStop_of_atAllocFailure, F.malloc.up (by decide),
     ProverAsm.Runtime.X64.Reserve.reserve_core_spec f11 f12 F.malloc F.realloc (by decide) (by decide) (by decide) (by decide), F.tlsGet.up (by decide), F.plt, F.free.up (by decide), F.free,

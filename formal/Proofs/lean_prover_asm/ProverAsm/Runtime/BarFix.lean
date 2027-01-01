@@ -145,7 +145,8 @@ structure EntryOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
     (rs : List (BitVec 64 × Nat)) (vt : BitVec 64) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
   ready : PoolReady σ T pool wp cell sc m.dmem
-  shared : SharedApart σ S pool wp T cell sc rs m
+  -- ro = []: `rs` holds no read-only region (`ro` below: none is on what the threads' code only reads)
+  shared : SharedApart σ S pool wp T cell sc rs m []
   scr : ∀ q, InRegions (sc.regions T) q → ¬ scratchRet m S q
   given : ∀ q, InRegions rs q → ¬ scratchRet m S q ∧ GotApart q 1
   ro : 2 ≤ T → ∀ q, ThreadRo q → ¬ InRegions rs q
@@ -156,7 +157,7 @@ structure EntryOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
 theorem SharedApart.of_sub [Kraken.Labels] {σ : RtState} {S : Nat} {pool wp : BitVec 64} {T : Nat} {cell : BitVec 64} {sc : Scratches}
     {rs rs' : List (BitVec 64 × Nat)} {m : MachineData} {ro : List (BitVec 64 × Nat)} (h : SharedApart σ S pool wp T cell sc rs m ro) (hs : ∀ r ∈ rs', r ∈ rs)
     (hro : ∀ r ∈ rs', r ∉ ro) :
-    SharedApart σ S pool wp T cell sc rs' m := by
+    SharedApart σ S pool wp T cell sc rs' m [] := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   refine ⟨h1, h2, h3, fun q hq ↦ ?_, fun hT q hq ↦ ?_, h6⟩
   · obtain ⟨a, b, c, d⟩ := h4 q hq

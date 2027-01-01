@@ -451,7 +451,7 @@ theorem staticsT (hF : HostFacts G C) : NoWrap (addrOf topologyLabel) topoBytes 
   obtain ⟨-, h1, h2, -⟩ := sharedC (B := 0) (S := 0) hF (Nat.zero_le _)
   exact ⟨h1, h2⟩
 
-theorem sharedT (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x1000000) : SharedApart σL S pE wE 2 cellW (scW C) [] (mT G C) := by
+theorem sharedT (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x1000000) : SharedApart σL S pE wE 2 cellW (scW C) [] (mT G C) [] := by
   unfold SharedApart
   refine ⟨fun _ hq ↦ statT hF hT hq, (staticsT hF).1, (staticsT hF).2, fun _ hq ↦ workT hF hT hS hq, fun _ q hq ↦ ?_, startT hF hT⟩
   obtain ⟨h1, h2, h3, h4⟩ := roT hF hT hS hq
