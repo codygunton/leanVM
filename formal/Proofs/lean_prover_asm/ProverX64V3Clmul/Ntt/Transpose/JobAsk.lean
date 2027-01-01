@@ -385,7 +385,7 @@ theorem start_seg (hp : NativeRustcX64.Placed code k)
     to98.bindR fun s ⟨⟨g, h98⟩, hs⟩ => start_out hp h r b.lo hu rfl h98 (fun _ ho => .inl ho)
       fun l len {_} hIn h1 h2 hm hpc => (ask_run hka hkf h w b r hu hw rfl h98 hs hIn h1 h2 hm hpc).monoR
         fun _ hr => .inr (hr.imp_right fun ⟨sv, nc, a⟩ => ⟨len, sv, nc, a⟩)
-  refine Eventually.monoR (run_writes (rt := D.rt) run) fun s ⟨ho, hs⟩ => ?_
+  refine Eventually.monoR (run_writes (rt := D.rt.loose) run) fun s ⟨ho, hs⟩ => ?_
   rcases ho with ho | ho | ⟨len, sv, nc, a⟩
   · obtain ⟨hx1, hk⟩ := tile_next b h r hu hw ho hs
     exact .inr (.inl (seg_end h w b.stk hA0 hk hs (hN _ _ hx1) fun he => absurd he hn))

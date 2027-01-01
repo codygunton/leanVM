@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.RunData
 public import ProverX64V3Clmul.Ntt.Deep.IpPool
 public import ProverX64V3Clmul.Ntt.HandOver.Alone
 public import ProverAsm.Contract.Commit.SinkDrain
@@ -438,7 +439,9 @@ end
 theorem turns_stop (h : IpRun D x k ka kf kr N0 P Bad c m0) :
     Turns D x k ka kf P Bad B c m0 AtStop fun _ _ _ _ => True := by
   refine ⟨fun i e γ st hi hO A _ => ?_, fun i γ m1 A hE hF hC _ => ?_⟩
-  · refine (h.lib.quiet (ip_own (JobPlace.alone h.place) (alone_rep h.reads) h.site.alone h.co hi A.rep hO)).bindR
+  · refine (h.lib.quiet (run_data (ip_own (JobPlace.alone h.place) (alone_rep h.reads) h.site.alone h.co hi A.rep hO)
+      (.of_inv A.rep.1.1.1.1 fun q hq =>
+      (h.ok.ownFoot c m0 i e γ st (aloneS D) q h.co h.rsp A.rep hO hq).2.1))).bindR
       fun s hs => ?_
     rcases hs with hs | hs | hs
     · exact .done _ (.inl (h.stop s hs))
