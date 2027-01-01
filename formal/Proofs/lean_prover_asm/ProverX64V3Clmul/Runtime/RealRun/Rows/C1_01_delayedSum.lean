@@ -34,10 +34,13 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Commit.MleEvalPar
 
 @[expose] public section
 
-/-- A check on two stops: the entry `a` and a later one `b`, without the kernel's own writes between them (`Stop.keepRseq`). -/
+/-- How the later stops are recorded, for the answer. -/
+def still : String := "recorded with the other threads standing still from m1 on (alone)"
+
+/-- A check on two stops: the entry `a` and a later one `b`, where the kernel's own writes between them are no failure (`Stop.offRseq`). -/
 def at2 (name a b : String) (f : Host → Stop → Stop → Bool) (values : Host → Stop → Stop → String) : Premise :=
   { name, stops := [a, b], check := fun c ↦ c.at a fun s1 ↦ c.at b fun s ↦ c.onHost fun h ↦
-      let s := s.keepRseq s1; if f h s1 s then (.holds, "") else (.fails (values h s1 s), "") }
+      s.offRseq s1 fun s ↦ if f h s1 s then (.holds, still) else (.fails (values h s1 s), still) }
 
 /-- The registers of the loop, for the failure text. -/
 def rowRegs (s : Stop) : String :=
@@ -68,8 +71,8 @@ def rowC1_01_delayedSum : Row :=
         check := fun c ↦ c.at m1 fun s1 ↦ c.at fold fun s ↦ c.at next fun s' ↦ c.onHost fun h ↦ letI : Host := h
           let answer := fun (ss : List Stop) ↦ match placeOf code with
             | some k => match ss.find? fun s ↦ !(fits s1.dataRegions && atFoldB s1 s k) with
-              | some s => ((.fails (rowWhy s1 s k false), "") : Verdict × String)
-              | none => (.holds, s!"the rows {ss.map fun s ↦ (s.reg .rcx).toNat} of {(rowCtxOf s1).R}")
+              | some s => ((.fails (rowWhy s1 s k false), still) : Verdict × String)
+              | none => (.holds, s!"the rows {ss.map fun s ↦ (s.reg .rcx).toNat} of {(rowCtxOf s1).R}; {still}")
             | none => (.fails "not placed", "")
           s.offRseq s1 fun s ↦ if 2 ≤ (rowCtxOf s1).R then s'.offRseq s1 fun s' ↦ answer [s, s'] else answer [s] }] }
 
