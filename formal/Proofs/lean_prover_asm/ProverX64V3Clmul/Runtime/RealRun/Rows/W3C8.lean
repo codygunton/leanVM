@@ -7,7 +7,7 @@ public import Bridge.ProverAsm.Statement.Bus.X64
 /-!
 # Wave 3, C8 on a record: the bus balance, the products and the table sumcheck
 
-The rows of `drafts/targets/C8.01.lean` to `C8.10.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C8.06 and C8.07 (their drafts import `Balance.Decompose`, not on main) are in `W3Blocked.lean`.
+The rows of `drafts/targets/C8.01.lean` to `C8.10.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C8.06 and C8.07 are in `W3C8R.lean`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows

@@ -76,6 +76,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7R
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C8
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C8R
 
 /-!
 # The rows of the real-run check
@@ -198,6 +199,7 @@ def rows : List Row := ([
   Rows.w3C702Inputs,
   Rows.w3C702,
   Rows.w3C709,
+  Rows.w3C702At339,
   Rows.w3C703,
   Rows.w3C703Windows,
   Rows.w3C704,

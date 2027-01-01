@@ -1,11 +1,11 @@
 module
 
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7R
 
 /-!
 # Wave 3, C7 on a record: the layout and the build
 
-The rows of `drafts/targets/C7.01.lean`, `C7.02.lean`, `C7.09.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C7.03 to C7.07 are in `W3C7R.lean`, C7.01:stackLog (it imports `ProverEnd.Complete`) in `W3Blocked.lean`.
+The rows of `drafts/targets/C7.01.lean`, `C7.02.lean`, `C7.09.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C7.02:at339 and C7.03 to C7.07 are in `W3C7R.lean`, C7.01:stackLog (it imports `ProverEnd.Complete`) in `W3Blocked.lean`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -168,7 +168,8 @@ def w3C702 : Row := Row.gid {
     .notChecked "RtPre.Inv" "a free predicate",
     onPool "FragmentFrame" "build" true (fun h R s ↦ letI : Host := h; fragmentFrameB R s (buildStack s) 2888 (frameParts s) []) fun h R s ↦ letI : Host := h
       [("SharedApart", sharedApartB R s (buildStack s) ((s.reg .rsp - 8#64, 2896) :: frameParts s) []), ("the scratches off the stack", offStackB s (buildStack s) (s.scratches.regions s.threadCount))],
-    buildPremise "Or" "build"] }
+    buildPremise "Or" "build"] ++
+    W3C7R.buildCallsK "BuildCalls" "build" ++ [W3C7R.budgetK "le" "build"] }
 
 /-!
 # C7.09
