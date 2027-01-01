@@ -216,7 +216,7 @@ variable [Host] {k N : Nat} {m0 : MachineData} {cell : BitVec 64} {line : BitVec
 
 /-- **From 87 to the head of the first task**, for a claim that is not empty. -/
 theorem win_head (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hκ : κ ≠ .lanes) (hO : WinOk y)
-    (hg : y.need ≤ 2 ^ 61) (h0 : StackOk m0 N) (hN : 512 ≤ N)
+    (hg : y.need ≤ 2 ^ 58) (h0 : StackOk m0 N) (hN : 512 ≤ N)
     (hst : ∀ q, scratchRet m0 N q → (st.data.dmem.get? q).isSome)
     (hap : ∀ q, InRange cell scratchCellBytes q → ¬ scratchRet m0 N q) (hI : y.Inv st.data.dmem)
     (hpm : Mapped st.data.dmem y.pass 193) (hpn : NoWrap y.pass 193)

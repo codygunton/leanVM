@@ -41,7 +41,7 @@ end
 
 public section
 
-variable [Host] {k kg kr ka kf N0 : Nat} {c : Call} {S s : Nat} {inP : Bool} {it : BitVec 64} {σ : RtState}
+variable [Host] {Stp : MachineState → Prop} {k kg kr ka kf N0 : Nat} {c : Call} {S s : Nat} {inP : Bool} {it : BitVec 64} {σ : RtState}
   {ls : Nat → BitVec 64 × Nat} {R : BitVec 64 → Prop}
 
 /-- **A pass whose source is in the window, on the pool**, from directive 619 to the end of the wait. -/
@@ -49,20 +49,21 @@ theorem Call.wPool_gathered (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
     (hkg : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code kg)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hRL : RunLayersWide N0)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hok : StopsOk Stp)
+    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st) (hRL : RunLayersWide N0)
     (hp : Pre c) (hl : c.LayerOk s) (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it)
     (ht : c.ScratchTls it) (hps : c.PassShared it) (hS : S + drainFrame + 624 ≤ c.S) (hroom : c.rt.budget + 640 ≤ S)
-    (hN0 : c.rt.budget + N0 + 560 ≤ S) (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {g : Nat → BitVec 64}
+    (hN0 : c.rt.budget + N0 + 560 ≤ S) (hnl : c.a.numNtts ≤ 4096) (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.WPool it s inP) g st (rtRel R))
     (hL : c.LateP it σ ls st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ ev tb stream m, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
+    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ ev tb stream m, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
       (c.wjob s inP ev tb stream).Inv st.data.dmem ∧ PoolSite (winSite s) c it ls σ st.data ∧
       c.WGathered it k S s inP ev tb stream σ ls st.data.dmem m st') st := by
   have h := Call.wPool_site hp hsh hin hs hps ht hA hL
   obtain ⟨ev, tb, stream, hNt, hal, hI⟩ := Call.wInv hp hin hps (B := c619) rfl
     (fun w hw => List.mem_append_right _ (List.mem_append_left _ hw)) hA hA.p.1 hL
   refine (h.to_drain hk (winSite_ok s) hp hs hs.vt hS (by omega) hA.pc).bind fun o ⟨_, E⟩ => ?_
-  have hDA := E.dispatchAt hk (winSite_ok s) hp hs hs.vt hS h
+  have hDA := E.dispatchStop hok hk (winSite_ok s) hp hs hs.vt hS h
   have hout : Host.addrOf (k + (winSite s).ret + (winSite s).out) = Host.addrOf (k + 678) :=
     congrArg (fun i => Host.addrOf i) (Nat.add_assoc k 660 18)
   -- the window at `drain`'s entry
@@ -77,12 +78,12 @@ theorem Call.wPool_gathered (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
     obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, -, hrows, -⟩ := hp.pre
     rcases hrows with e | ⟨e, -⟩ <;> rw [e] <;> exact Nat.two_pow_pos _
   refine (dispatch_win (y := c.wjob s inP ev tb stream) hd hDA hkg hkr hka hkf hRL (hl.gp_ok hp) hg
-    (GJob.need_window SrcKind.Win.ne (hl.gp_ok hp) hheld hnw) hroom hnw
-    (fun i hi => (hwin _ (ProverAsm.Runtime.inRange_ofLt hi)).mapped) (fun _ h => h) fun stk mem P => ?_).mono
+    (GJob.need_window SrcKind.Win.ne hg hnl) hroom hnw
+    (fun i hi => (hwin _ (ProverAsm.Runtime.inRange_ofLt hi)).mapped) hnull fun stk mem P => ?_).mono
     fun st' h' => h'.imp_right fun ⟨h1, h2, h3, h4, h5⟩ =>
       ⟨ev, tb, stream, _, hNt, hI, h, h1.trans hout, h2, h3, ⟨o, E⟩, h4, h5,
         fun i hi => (hwin _ (ProverAsm.Runtime.inRange_ofLt hi)).mapped⟩
-  exact E.srcSite h hp hl hs hin ht hps (fun q hq => hL.same hp (ht.far hq)) hS hroom hN0 hNt hal hI
+  exact E.srcSite h hp hl hs hin ht hps (fun q hq => hL.same hp (ht.far hq)) hS hroom hN0 hnl hNt hal hI
     (fun q ⟨_, ho, _⟩ => absurd ho List.not_mem_nil) rfl (hDA.entry stk mem) (hDA.pool stk mem) P
 
 end

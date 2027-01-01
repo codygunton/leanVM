@@ -33,8 +33,8 @@ structure Exit [Kraken.Labels] (x : Ctx) (m : MachineData) : Prop where
   df : m.df = false
 
 /-- What task `t` leads to: a stop entry, the next task's head, or the loop's exit. -/
-def Out [Host] (x : Ctx) (k t : Nat) (st : MachineState) : Prop :=
-  AtStop st ∨ (st.pc = Host.addrOf (k + x.L.head) ∧ ∃ G σ, Head x G σ (t + 1) st.data) ∨
+def Out [Host] (Stp : MachineState → Prop) (x : Ctx) (k t : Nat) (st : MachineState) : Prop :=
+  Stp st ∨ (st.pc = Host.addrOf (k + x.L.head) ∧ ∃ G σ, Head x G σ (t + 1) st.data) ∨
     (st.pc = Host.addrOf (k + x.L.exit) ∧ Exit x st.data)
 
 end
@@ -133,7 +133,7 @@ end Ctx.Ok
 end
 
 public section
-variable [Host] {x : Ctx} {code : List Directive} {k : Nat}
+variable [Host] {Stp : MachineState → Prop} {x : Ctx} {code : List Directive} {k : Nat}
 
 /-- **After the sink's call**: back at `ret`, the walk to the next task's head or, after the last
 task, to the loop's exit. -/
@@ -153,7 +153,7 @@ theorem ret_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G G' : B
     (hsaved : SavedOff (RtMem σ 0 noLines mc.dmem) mc st2.data) (hdf2 : st2.data.df = false) (hhole : HoleKept mc st2.data)
     (hpc2 : st2.pc = retOf mc)
     (hrsp2 : rspOf st2.data = rspOf mc + 8#64) (hret : retOf mc = Host.addrOf (k + x.L.ret)) :
-    Eventually (step1 Host.exe) (Out x k t) st2 := by
+    Eventually (step1 Host.exe) (Out Stp x k t) st2 := by
   have hFn := h.frNw; have h8 := h.fsz8
   have hJ : ∀ p, x.J p → ¬ RtMem x.σ0 x.T x.lines x.m0.dmem p := fun p hp' ↦ h.j_rtMem hp'
   have acc2 := acc_call h.seq acc hpost hpre hrel hsaved.2
@@ -210,9 +210,9 @@ theorem ret_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G G' : B
 
 /-- **A task's call of the sink**, from the call through the vtable to the next task's head, the
 loop's exit or a stop entry. -/
-theorem call_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G : BitVec 64 → Prop}
+theorem call_step (h : x.Ok) (hsink : SinkSpecR Stp x.rt x.Ss x.s x.j x.J x.H) (C : HoCode code x.L) (hp : Placed code k) {G : BitVec 64 → Prop}
     {σ : RtState} {t : Nat} {d : MachineData} (hd : Head x G σ t d) (hR : x.ReadyE t) (hc0 : x.chunk ≠ 0)
-    {st : MachineState} (hst : AtCall x k d st) : Eventually (step1 Host.exe) (Out x k t) st := by
+    {st : MachineState} (hst : AtCall x k d st) : Eventually (step1 Host.exe) (Out Stp x k t) st := by
   have hstop := h.stop_le
   have hcount : t < x.held / 2 ^ x.lr := by have := hd.hi; omega
   have hlr := h.lr
@@ -286,7 +286,7 @@ theorem call_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G : Bit
   have hPre : x.j.Pre (x.first t) (x.rows (x.E t) t) mc.dmem := hpre _ _ (by rw [hxs]; exact hp0)
   have hoffH : ∀ b ∈ x.H mc.dmem, ∀ p, InRange b.1 b.2 p → ¬ scratchRet mc x.Ss p :=
     fun b hb p hin hsr ↦ acc.safe_not_heap (h.stkSafe _ (hstk p hsr)) b hb hin
-  have hpreS := h.sink σ x.lr (x.first t) (x.rows (x.E t) t) mc ⟨hrtpre,
+  have hpreS := hsink σ x.lr (x.first t) (x.rows (x.E t) t) mc ⟨hrtpre,
     erdi, by rw [ersi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold HoArgs.first; omega)],
     by rw [ercx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hch, hxl, hchunk, Nat.mul_comm],
     by rw [erdx, hxs]; exact hks,

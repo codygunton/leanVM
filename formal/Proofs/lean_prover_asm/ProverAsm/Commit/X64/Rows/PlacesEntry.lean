@@ -13,6 +13,7 @@ namespace ProverAsm.Commit.X64.Rows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Term
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
 open ProverX64V3Clmul.Ntt.GatheredRun (mul_ev add_ev sub_ev)
@@ -175,7 +176,7 @@ theorem pm_step (hp : Placed code k) (hW : Before rt S σ0 N start deep n lane p
     (hA0 : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) pm0
       (AllocdPost rt σ0 m0 [] [] ((20, off (rspOf m0) 8) :: fixB N deep n ps.length) 24 (8 * ps.length)) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Filled1 k rt S σ0 m0 N deep n ps st') st := by
+    Eventually (step1 Host.exe) (fun st' => AllocAbort st' ∨ Filled1 k rt S σ0 m0 N deep n ps st') st := by
   have hW1 := hW.toArmPre
   have hC := hW1.ctx hS
   have hsz := hW1.size
@@ -224,9 +225,11 @@ theorem pm_step (hp : Placed code k) (hW : Before rt S σ0 N start deep n lane p
       ∀ j < z, σ0.own (b + BitVec.ofNat 64 j) ∨ Unm m0 (b + BitVec.ofNat 64 j) :=
     fun r hr b z hb => (no8 rfl (by omega) hb).elim
   refine At2.walk hp hA (cuts := cutsP) (jt := jtP) wPm ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st1 ⟨_, _, hpc⟩ => ?_, fun st1 ⟨hm, ht, hpc⟩ => ?_, fun st1 ⟨hm, ht, hpc⟩ => ?_,
+  refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨hm, ht, hpc⟩ => ?_, fun st1 ⟨hm, ht, hpc⟩ => ?_,
     fun st1 ⟨hm, ht, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · exact .done _ (.inl (.of_raw hpc.1 (by
+      rw [show reg st1.data .rdi = 8#64 from hm.regs .rdi (.lit 8) rfl]
+      decide)))
   · have h16 : (!(SBool.cmp .ult .W64 (.var 21) (.lit 16)).eval (pm.envAt k g st.data)) = true := ht.1
     rw [ult_ev (n := 16) e21 rfl (by omega) (by decide), Bool.not_eq_true', decide_eq_false_iff_not] at h16
     have hok : edgeOk2 [(27, .bin .shl .W64 (.lit 18446744073709551615) (.var 26)), (28, .lit 0),
@@ -290,7 +293,7 @@ theorem pm_step (hp : Placed code k) (hW : Before rt S σ0 N start deep n lane p
 /-- **From the entry to the filled places.** -/
 theorem places_filled (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : Before rt S σ0 N start deep n lane ps xs w m0) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ Filled1 k rt S σ0 m0 N deep n ps st) ⟨m0, Host.addrOf k⟩ :=
+    Eventually (step1 Host.exe) (fun st => AllocAbort st ∨ Filled1 k rt S σ0 m0 N deep n ps st) ⟨m0, Host.addrOf k⟩ :=
   Eventually.bind (cap_step hp hmal hSr hW) fun _ ⟨_, h⟩ => pm_step hp hW (by omega) h
 
 end
