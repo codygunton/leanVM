@@ -56,7 +56,7 @@ theorem cold_1038_call {Gs : MachineState → Prop} [∀ m, StopOk Stp (onFoot a
   · have h2 : 2 ≤ n := h2
     refine (d1_cold_call hp hpT F hreads hl hc hup h2 hlt h8 hSi hd h40 hSd hbud hA).bind (fun _ ⟨_, _, _, h, _⟩ ↦ nomatch h) fun oc e ⟨c, b, r, ho, rt₀, σ1, p, wp, sc, m1, e1, e2, e3, K, W, e4, e5, g, hB⟩ ↦ ?_
     cases ho
-    exact (s2_run (Stp := Stp) hp W.buildPre hSr hSs hmal hal hfree hres hsort hB).mono fun _ hx ↦
+    exact (s2_run (Stp := Stp) hp W.buildPre hSr hSs hmal hal hfree hres hsort hB.wide339).mono fun _ hx ↦
       hx.imp_left fun hx ↦ .inr ⟨h2, c, b, r, rfl, rt₀, σ1, p, wp, sc, m1, e1, e2, e3, K, W, e4, e5, hx⟩
   · exact .none (.done _ (.inr hs))
 

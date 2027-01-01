@@ -68,6 +68,9 @@ def wFr : List Write :=
 /-- D1's and S2's dirty ranges: S1's, `IN_TASK`. -/
 def dirtyD : List (Nat × Nat × Nat) := dirtyB ++ [(4, 0, 1)]
 
+/-- D1's dirty ranges to `split_stack`'s start: `dirtyF` (the `Layout`'s bytes at `2432(%rsp)` kept), `IN_TASK`. -/
+def dirtyFD : List (Nat × Nat × Nat) := dirtyF ++ [(4, 0, 1)]
+
 /-- **`split_stack`'s start** (`.LBB325_51`, 339): RBP `2^61 - 1`, R13 and R15 `g_powers`' buffer, R14 the
 execution; `q`'s `malloc` returns to 534. -/
 def c339 : Cut2 where
@@ -81,6 +84,10 @@ def c339 : Cut2 where
   labels := labs1
   ro := roD
   ret := 534
+
+/-- **`c339` as D1 reaches it**: its dirty ranges `dirtyFD`, the `Layout`'s bytes at `2432(%rsp)` as at the start.
+`AtB.wide339` widens it to `c339`, where S2 begins. -/
+def c339F : Cut2 := { c339 with dirty := dirtyFD }
 
 /-! ## D1 -/
 
@@ -97,7 +104,7 @@ def cD : Cut2 where
   words := inW ++ w1 ++ wJ ++ wTask ++ wStatics
   bounds := boundsD
   aliases := aliasD
-  dirty := dirtyD
+  dirty := dirtyFD
   labels := labs1
   ro := roD
 
@@ -116,7 +123,7 @@ def cP : Cut2 where
   words := wFr ++ wStatics
   bounds := boundsD
   aliases := aliasD
-  dirty := dirtyD
+  dirty := dirtyFD
   labels := labs1
   ro := roD
 
