@@ -26,7 +26,7 @@ For each target, one host on which its premises hold at once:
 namespace ProverX64V3Clmul.Runtime.Witness.C12
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.LibcWitness ProverAsm.Runtime.Spawn
-open ProverAsm.Contract.Prove.EntryImage (ProveLibrary ProveLibraryDf)
+open ProverAsm.Contract.Prove.EntryImage (ProveLibraryDf ProveLibraryDf)
 
 attribute [local instance high] instLabelsOfHost
 
@@ -67,7 +67,7 @@ theorem zeroedWrapperRequestAt_outer : ∃ kw kr, Placed ProverX64V3Clmul.Keccak
 thread-local storage, `4096` for the descriptor, `64` for the alignment, and a trampoline of `4096` bytes. These five numbers are examples, not measurements. -/
 theorem claimedStackBudgetAt_example : ProveLibraryDf (wrt 64) 0x20000 51952 0 EntryProve.tbP WarmProve.cellW (PlaceCells.startOf cellsAt scratchDtpoffLabel) ∧
     51952 + 80 + 384 + 4096 + 8 + 4096 + 8192 + 4096 + 64 ≤ 2097152 :=
-  ⟨ProveLibrary.toDf ⟨stand_contracts (Nat.le_refl _) _, dfKeptS, by decide, by decide, by decide, by decide⟩, by decide⟩
+  ⟨⟨stand_contracts (Nat.le_refl _) _, .of_contracts dfKeptS (stand_contracts (Nat.le_refl _) 51952), by decide, by decide, by decide, by decide⟩, by decide⟩
 
 end Stand
 

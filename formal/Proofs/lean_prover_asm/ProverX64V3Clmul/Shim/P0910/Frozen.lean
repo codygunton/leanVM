@@ -53,7 +53,7 @@ import ProverAsm.Contract.Prove.TranscriptAnnounce
 import ProverAsm.Contract.Sort.Hole
 import ProverAsm.Runtime.DispatchRt
 import ProverX64V3Clmul.Runtime.HoleRt
-import ProverX64V3Clmul.Runtime.SetupStop
+import ProverX64V3Clmul.Runtime.SetupStopDef
 import ProverAsm.Contract.Prove.Handoff.PacketRun
 import ProverAsm.Contract.Prove.EntryRest
 import ProverX64V3Clmul.Execute.ExecOnce.WholeImageOf
@@ -71,7 +71,7 @@ the frozen base `eb503720c489`: `TraceAt` and `LinkOk` say less, `PoolPlaces` sa
 **The derivation.** Form B's end (`prove_build_each`) speaks of the states that one execution from Prove's call reaches; the frozen texts speak of every
 state at 118 with `Entry`. So they follow from form B's own run after 118, the one that `prove_build_each` uses once its execution is at 118
 (`BuildStart.retained`, which applies `packets_retained_all_ends`; here `packets_run`, the same run without the memory that the process keeps). That run
-asks at 118 what form B has there as conclusions and the frozen texts do not have: the clauses of `BuildRest`, the stacks of `ColdLibs`, the placed code
+asks at 118 what form B has there as conclusions and the frozen texts do not have: the clauses of `BuildRest`, the stacks of `ColdLibsDf`, the placed code
 `RunCode`, and for P.09 `ProgramPowersAt`. Each is a named field of `P09Gaps` and `P10Gaps`, with the frozen clause it stands for.
 
 - `p09_frozen_at`, **`p09_frozen`**: the frozen `P09` from `packets_run` and `P09Gaps`;
@@ -137,10 +137,11 @@ runtime budget used by `LoneLib`. The 136 bytes are the reserve/`finish_grow`
 frames, and 1408 covers the padding transpose's frame and call slot.
 `sort` is the proof-side `ipnsort_hole` supplier on the placed sort, not an
 external primitive. P.05 `P05HoleWait` supplies the same drain contract on the
-runtime extended with unmapped hole bytes, not on arbitrary runtimes. -/
+runtime extended with unmapped hole bytes, not on arbitrary runtimes.
+It is a record: its premise `DfKept` is false of a process with glibc, so the text says nothing of one, and nothing may be built on it. -/
 structure Calls [Host] (rt : Runtime) (S Sr Ss Sd Si : Nat) (tb : BitVec 64) (tlsOff : Nat) : Prop where
-  -- B: form B takes the library as `ProveLibrary` (`RuntimeContracts` at the budget, `DfKept`, the worker's stack) from Prove's call,
-  -- not these per-function contracts at 118. `frozen_libs` below builds the build's `ColdLibs` from these; what they lack is named there.
+  -- B: form B takes the library as `ProveLibraryDf` (`RuntimeContracts` at the budget, `LibDf`, the worker's stack) from Prove's call,
+  -- not these per-function contracts at 118. `frozen_libs` below builds the build's `ColdLibsDf` from these; what they lack is named there.
   libBudget : Sr = rt.budget
   reserveStack : Sr + 136 ≤ S
   sortStack : Ss + 8 ≤ S
@@ -149,7 +150,7 @@ structure Calls [Host] (rt : Runtime) (S Sr Ss Sd Si : Nat) (tb : BitVec 64) (tl
   paddingStack : max Sr ProverAsm.Statement.Keccak.linearStack + 1408 ≤ S
   drainBudget : rt.budget ≤ Sd + drainFrame
   drainMin : 40 ≤ Sd
-  -- B: the same premise (`ProveLibrary.df`). A process with this machine's glibc does not meet it.
+  -- B: form B asks only that `bcmp` and the two setups return with the flag clear (`ProveLibraryDf.df`). A process with glibc does not meet this clause.
   df : DfKept
   malloc : MallocSpec rt Sr
   calloc : CallocSpec rt Sr
@@ -240,7 +241,7 @@ def BuildReturn [Host] (prepared : Bool) : Prop :=
     Placed Prove.CpuProveExecution.code k → CodePlaced (windowCode ++ finishCode) →
     -- B: as in `P09`: no premise at 118; `Entry`, `BuildRest` and `ProgramPowersAt` are conclusions of form B's run from Prove's call.
     Entry rt S σ tb tlsOff x pi img steps hold a m → Calls rt S Sr Ss Sd Si tb tlsOff →
-    -- B: form B's stacks follow from two bounds in the library's budget (`proveLibrary_of_stacks`): the claim has
+    -- B: form B's stacks follow from two bounds in the library's budget (`proveLibraryDf_of_stacks`): the claim has
     -- `rt.budget + 51888` bytes, more than `FinishStacks.fillClaim` asks (`P10Gaps` names the difference).
     FinishStacks rt S Sr Sd Si S2 Sm → MemcpySpec rt Sm → (prepared = true → ProgramPowersAt σ m.dmem) →
     Placed Execute.TraceTraceTrace.code drop → Sr + 56 ≤ S →
@@ -292,7 +293,7 @@ def P10 [Host] : Prop := BuildReturn true
 
 open ProverAsm.Contract.Prove.Handoff (Entry WindowAt PacketAt AllocationStop ProgramPowersAt PowersKept shape stateBase stackBase
   PacketCuts packets_run BuildStopOf)
-open ProverAsm.Contract.Prove.EntryImage (BuildRest WideImage BuildLink ColdLibs imageList warmList callerObjs PoolStopIn proveImageAll)
+open ProverAsm.Contract.Prove.EntryImage (BuildRest WideImage BuildLink ColdLibsDf imageList warmList callerObjs PoolStopIn proveImageAll)
 open ProverAsm.Contract.Prove.PlacedCode (RunCode)
 
 /-- **What the run from 118 asks for P.09 that the frozen premises do not give.** Each field is one clause, with the frozen clause it stands for. -/
@@ -300,21 +301,21 @@ structure P09Gaps [Host] (rt : Runtime) (S Sr Sd Si k : Nat) (σ : RtState) (tb 
   /-- The placed code of the whole run (`RunCode`): frozen `Placed Prove.CpuProveExecution.code k` and `CodePlaced windowCode` name fewer functions
   (not the shim, `cpu::prove`, `execute_with`, the fills, the layout, the commitment, the drops). -/
   code : RunCode k
-  /-- `ColdLibs.si8`: `POOL`'s setup has 8 bytes of stack at least. Frozen `Calls.setupStack` bounds `Si` from above only. -/
+  /-- `ColdLibsDf.si8`: `POOL`'s setup has 8 bytes of stack at least. Frozen `Calls.setupStack` bounds `Si` from above only. -/
   setupMin : 8 ≤ Si
-  /-- `ColdLibs.budget`, `.claim`, `.linear`: a worker's stack `S2` for the claim's calls. Frozen: only in P.10's `FinishStacks` (`workerBudget`,
+  /-- `ColdLibsDf.budget`, `.claim`, `.linear`: a worker's stack `S2` for the claim's calls. Frozen: only in P.10's `FinishStacks` (`workerBudget`,
   `claim`, `linear`); P.09 has none. -/
   worker : ∃ S2, rt.budget ≤ S2 ∧ S2 + 2728 ≤ Sd ∧ ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328
-  /-- `ColdLibs.fillB`: the claim's stack for the fills. FROZEN.md goal 2: P.09's walk needs `rt.budget + 48 ≤ Sd`; the run from 118 bundles the
+  /-- `ColdLibsDf.fillB`: the claim's stack for the fills. FROZEN.md goal 2: P.09's walk needs `rt.budget + 48 ≤ Sd`; the run from 118 bundles the
   stacks of the whole build and asks this. Frozen `Calls.drainBudget` gives `rt.budget ≤ Sd + drainFrame` only. -/
   fillClaim : rt.budget + 51608 ≤ Sd
-  /-- `ColdLibs.fillS`: the same, for the KECCAK fill's worker. Frozen: `Calls.drainMin` gives `40 ≤ Sd` only. -/
+  /-- `ColdLibsDf.fillS`: the same, for the KECCAK fill's worker. Frozen: `Calls.drainMin` gives `40 ≤ Sd` only. -/
   fillWorker : 51888 ≤ Sd
-  /-- `ColdLibs.fillD`: frozen only in P.10's `FinishStacks.fillDrain`. -/
+  /-- `ColdLibsDf.fillD`: frozen only in P.10's `FinishStacks.fillDrain`. -/
   fillDrain : 72464 + Sd + drainFrame + 8 ≤ S
-  /-- `ColdLibs.fillL`: frozen only in P.10's `FinishStacks.fillLib`. -/
+  /-- `ColdLibsDf.fillL`: frozen only in P.10's `FinishStacks.fillLib`. -/
   fillLib : Sr + 72464 + 8 ≤ S
-  /-- `ColdLibs.fillI`: frozen only in P.10's `FinishStacks.fillInit`. -/
+  /-- `ColdLibsDf.fillI`: frozen only in P.10's `FinishStacks.fillInit`. -/
   fillInit : Si + 72464 + 8 ≤ S
   /-- `TABLES` is built (`COMPLETE`). FROZEN.md goal 11: P.10 has it (`prepared`), P.09 not. -/
   powers : ProgramPowersAt σ m.dmem
@@ -354,9 +355,9 @@ structure P10Gaps [Host] (rt : Runtime) (S Sd Si k : Nat) (σ : RtState) (tb : B
   code : RunCode k
   /-- As `P09Gaps.setupMin`. -/
   setupMin : 8 ≤ Si
-  /-- `ColdLibs.fillB`. FROZEN.md goal 1: frozen `FinishStacks.fillClaim` asks `rt.budget + 4312 ≤ Sd` only. -/
+  /-- `ColdLibsDf.fillB`. FROZEN.md goal 1: frozen `FinishStacks.fillClaim` asks `rt.budget + 4312 ≤ Sd` only. -/
   fillClaim : rt.budget + 51608 ≤ Sd
-  /-- `ColdLibs.fillS`. FROZEN.md goal 1: frozen `Calls.drainMin` gives `40 ≤ Sd` only. -/
+  /-- `ColdLibsDf.fillS`. FROZEN.md goal 1: frozen `Calls.drainMin` gives `40 ≤ Sd` only. -/
   fillWorker : 51888 ≤ Sd
   /-- As `P09Gaps.imageLink`. FROZEN.md goal 10. -/
   imageLink : ImageLink proveImageAll tb
@@ -405,7 +406,7 @@ theorem loader_all {m : MachineData} (h : LoaderAt proveImage tlsOff m) : Loader
 theorem libs_of_calls (C : Calls rt S Sr Ss Sd Si tb tlsOff) (hcpyM : MemcpySpec rt Sm) (h8 : 8 ≤ Si) (hcopyM : Sm + 488 ≤ S)
     (hb : rt.budget ≤ S2) (hc : S2 + 2728 ≤ Sd) (hl : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328)
     (fB : rt.budget + 51608 ≤ Sd) (fS : 51888 ≤ Sd) (fD : 72464 + Sd + drainFrame + 8 ≤ S) (fL : Sr + 72464 + 8 ≤ S)
-    (fI : Si + 72464 + 8 ≤ S) : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff := by
+    (fI : Si + 72464 + 8 ≤ S) : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff := by
   have e := C.libBudget
   subst e
   have mem : ProverAsm.Runtime.MemSpecs rt rt.budget := {
@@ -437,7 +438,7 @@ theorem libs_of_calls (C : Calls rt S Sr Ss Sd Si tb tlsOff) (hcpyM : MemcpySpec
     plt := C.tlsPlt
     drain := C.drain
     lone := lone
-    df := C.df
+    df := .of_spec C.df C.pool
     pool := C.pool
     si8 := h8
     si := C.setupStack
@@ -456,11 +457,6 @@ theorem libs_of_calls (C : Calls rt S Sr Ss Sd Si tb tlsOff) (hcpyM : MemcpySpec
 entry reach. -/
 theorem buildStop_of {st : MachineState} (h : BuildStopOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb tlsOff ⟨m, Host.addrOf (k + 118)⟩) rt k tb tlsOff m st) : BuildStop k m st :=
   h.imp_right fun ⟨h1, h2, _, _, hp⟩ ↦ let ⟨hs, m', r1, r2⟩ := PoolStopIn.run hp; ⟨h1, h2, hs, m', r1, r2⟩
-
-/-- The build's `ColdLibs` give `ColdLibsDf`: `POOL`'s setup returns with the flag clear, from `DfKept`. -/
-private theorem coldLibsDf_of {Sr Sd S2 Sm Si : Nat} (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff) :
-    ProverAsm.Contract.Prove.EntryImage.ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff :=
-  { B with df := ProverX64V3Clmul.DispKit.PoolInitEnds.of_spec B.df B.pool }
 
 /-- **The frozen P.09 at one entry**, from the run after 118 and the clauses that the frozen text does not give (`P09Gaps`). -/
 theorem p09_frozen_at (_hk : Placed Prove.CpuProveExecution.code k) (_hcodes : CodePlaced windowCode)
@@ -486,7 +482,7 @@ theorem p09_frozen_at (_hk : Placed Prove.CpuProveExecution.code k) (_hcodes : C
     tables := G.tables
     layout := G.layout
     threads := G.threads }
-  exact (packets_run G.code F (coldLibsDf_of B) G.powers R).mono fun _ h ↦ h.elim (fun h ↦ .inr (buildStop_of h)) fun ⟨hpc, σw, hw, _⟩ ↦ .inl ⟨hpc, σw, hw⟩
+  exact (packets_run G.code F B G.powers R).mono fun _ h ↦ h.elim (fun h ↦ .inr (buildStop_of h)) fun ⟨hpc, σw, hw, _⟩ ↦ .inl ⟨hpc, σw, hw⟩
 
 /-- **The frozen P.10 at one entry**, from the run after 118 and the clauses that the frozen text does not give (`P10Gaps`). -/
 theorem p10_frozen_at {drop : Nat} (_hk : Placed Prove.CpuProveExecution.code k) (_hcodes : CodePlaced (windowCode ++ finishCode))
@@ -510,7 +506,7 @@ theorem p10_frozen_at {drop : Nat} (_hk : Placed Prove.CpuProveExecution.code k)
     tables := G.tables
     layout := G.layout
     threads := G.threads }
-  exact packets_run G.code F (coldLibsDf_of B) hpow R
+  exact packets_run G.code F B hpow R
 
 end
 

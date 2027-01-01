@@ -33,7 +33,7 @@ December 2026.
 **The reason.** The text that was fixed first (`drafts/wave0/Build.lean:354` for `P09`, `:470` for `P10 := BuildReturn true`,
 ported word for word in `Shim/P0910/Frozen.lean`) starts at directive 118 of `prove_execution`, for every state with `Entry`. It can not be
 proved from its premises: the run from 118 needs, at 118, clauses that the fixed text does not give (`P09Gaps`, `P10Gaps`: the placed code of the
-whole run, the stacks of `ColdLibs`, the link, bytes and mapping of the whole image `proveImageAll` where `Entry` speaks of `proveImage`, the
+whole run, the stacks of `ColdLibsDf`, the link, bytes and mapping of the whole image `proveImageAll` where `Entry` speaks of `proveImage`, the
 clauses of `BuildRest`, `TABLES` built for P.09). `p09_frozen` and `p10_frozen` derive the fixed texts from the landed run with exactly these
 clauses as hypotheses.
 

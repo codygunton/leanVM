@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 /-!
 # `slot_slices`' task: from the columns to the vector
 
-`task_ok`: with the environment `v` (`TaskEnv.Ok`), task `t` adds `v.delta t` to its worker's vector (`TaskOk`), or the run stops.
+`task_ok`: with the environment `v` (`TaskEnv.Ok`), task `t` adds `v.delta t` to its worker's vector (`TaskOk`), and the run does not stop.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotSlices
@@ -25,9 +25,6 @@ sym_walk w186 := run code jt [190] 186 s186
 sym_walk w410 := run code jt [414] 410 frS
 sym_walk w437 := run code jt [594] 437 (gotS "memcpy@GOTPCREL")
 sym_walk w447 := run code jt [454] 447 s447
-sym_walk x573 := run code jt [] 573 frS
-sym_walk x579 := run code jt [] 579 frS
-sym_walk x594 := run code jt [] 594 frS
 
 public section
 
@@ -116,8 +113,8 @@ theorem Regs.stpH (hx : x.Ok) {st st' : MachineState} {rs : List (BitVec 64 × N
   · exact ⟨i, .inr ⟨h1, h2⟩, rfl⟩
 
 /-- **The buffers cleared, and the `BitFold` checked.** -/
-theorem task_zero (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.cenv x.R x.m0.dmem) {p : BitVec 64} (hb : Blk x p bs) {t : Nat} {a : Nat → UInt8}
-    {st : MachineState} (h : Core x k p a (t + 1) 169 st) (hi : Ix v t st) (hc : ColsAt x (v.inp t) 32 st.data.dmem) : Seg x bs (AtFold x k v p t a) st := by
+theorem task_zero (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.cenv x.R x.m0.dmem) {N : Nat} (hf : v.Fits x.slots N) {p : BitVec 64}
+    (hb : Blk x p bs) {t : Nat} {a : Nat → UInt8} {st : MachineState} (h : Core x k p a (t + 1) 169 st) (hi : Ix v t st) (hc : ColsAt x (v.inp t) 32 st.data.dmem) : Seg x bs (AtFold x k v p t a) st := by
   have hcs : ∀ r, csL.contains r = false → (Reg64.rsp :: [Reg64.rdx, .rsi, .rdi]).contains r = false ∧ calleeSaved r = true ∨ r = .rsp := by intro r; cases r <;> decide
   obtain ⟨hr, hm, hl⟩ := got_call hx h.mem h.rsp (bs := bs) (l := "memset") (by decide) (by decide) (l' := "memset@GOTPCREL") (by decide) (ret := (Host.addrOf (k + 174)).toBitVec)
   refine hr.walk hx hp w169 h.pc hm ⟨rfl, trivial⟩ ⟨fun s1 ⟨h1, _, h3⟩ ↦ ?_, trivial⟩
@@ -147,16 +144,22 @@ theorem task_zero (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.ce
     have k1 : s2.data.regs.get64 .rbp = (Sym.ptr 1 0).eval (x.env s2.data [(x.cenv, 48), (v.fp, 56), (gotAddr "memset", 8)] [1, 2, 3] (Host.addrOf (k + 186)).toBitVec) := by
       simp only [Sym.eval, b1, ptr0]; exact c2.rbp
     exact match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, trivial⟩ ⟨frame_known c2.rsp, k1, trivial⟩ ⟨rfl, trivial⟩ trivial ⟨a1, trivial⟩
-  have pan : ∀ {S : SState} {s : MachineState}, Match E S s.data → keepsR S [.rsp, .rax, .rsi, .rbp, .r13] = true → writesWithin S [(0, 48, 56)] = true →
-      S.reg .rsp = some (.ptr 0 8) → Stp [.rax, .rsi, .rbp, .r13] (BZ x) s2 s := fun {S s} h1 hK hW hs ↦ by
-    subst hE
-    exact (hr2.stp hx h1 hK (lim := [(0, 48, 56)]) hW rfl).fix_rsp ((h1.regs .rsp _ hs).trans c2.rsp.symm)
+  have L48 : E.load 2 48 8 = BitVec.ofNat 64 32 := by
+    subst hE; exact hf.n48 ▸ ld rfl (hv.word c2.mem (a := v.fp) (w := v.f48) (n := 56) (by simp [TaskEnv.ws]) (by simp [TaskEnv.objs]) (by decide))
+  have L40 : E.load 2 40 8 = BitVec.ofNat 64 768 := by
+    subst hE; exact hf.n40 ▸ ld rfl (hv.word c2.mem (a := v.fp) (w := v.f40) (n := 56) (by simp [TaskEnv.ws]) (by simp [TaskEnv.objs]) (by decide))
   have rn2 := t2.ran (bs := bs) hx z2
   refine Eventually.monoR (?_ : Seg x bs (AtFold x k v p t a) s2) fun s hs ↦ hs.imp_right fun hs ↦ ⟨rn2.trans hs.1, hs.2⟩
   refine hr2.walk hx hp w174 (ret := (Host.addrOf (k + 186)).toBitVec) c2.pc (hE ▸ hm2) ⟨trivial, trivial, rfl, trivial⟩ ?_
   rw [hE]
-  refine ⟨fun s ⟨h1, _, h3⟩ ↦ c2.panic hx hp (pan h1 (by decide +kernel) (by decide +kernel) (by decide +kernel)) rfl h3 x573 (by simp [stopEntries]),
-    fun s ⟨h1, _, h3⟩ ↦ c2.panic hx hp (pan h1 (by decide +kernel) (by decide +kernel) (by decide +kernel)) rfl h3 x579 (by simp [stopEntries]),
+  refine ⟨fun s ⟨_, c1, _⟩ ↦ by
+      have := c1.1
+      simp only [SBool.eval, Sym.eval, CmpOp.apply, L48] at this
+      exact absurd this (by decide),
+    fun s ⟨_, c1, _⟩ ↦ by
+      have := c1.1
+      simp only [SBool.eval, Sym.eval, CmpOp.apply, L40] at this
+      exact absurd this (by decide),
     fun s3 ⟨h1, _, h3⟩ ↦ ?_, trivial⟩
   have r13 : reg s3.data .r13 = v.nib := (h1.regs .r13 (.load 2 32 8) (by decide +kernel)).trans L2
   have rsi3 : reg s3.data .rsi = 0 := h1.regs .rsi (.lit 0) (by decide +kernel)
@@ -266,9 +269,9 @@ structure AtMul (x : Ctx) (k : Nat) (v : TaskEnv) (p : BitVec 64) (t : Nat) (a :
   rdi : reg st.data .rdi = 0
   sums : ∀ o < 1536, st.data.dmem.get? (x.B + BitVec.ofNat 64 (192 + o)) = some (sumB v.nibs (v.inp t) o)
 
-/-- **The sums copied**, and the slot's bound checked. -/
-theorem task_acc (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.cenv x.R x.m0.dmem) {p : BitVec 64} (hb : Blk x p bs) {t : Nat} (ht : t < 2 ^ 64) {a : Nat → UInt8}
-    {st : MachineState} (h : AtSums x k v p t a st) : Seg x bs (AtMul x k v p t a) st := by
+/-- **The sums copied**, past the check of the slot's bound. -/
+theorem task_acc (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.cenv x.R x.m0.dmem) {p : BitVec 64} (hb : Blk x p bs) {t : Nat} (ht : t < 2 ^ 64) (lt : t % v.cnt < x.slots)
+    {a : Nat → UInt8} {st : MachineState} (h : AtSums x k v p t a st) : Seg x bs (AtMul x k v p t a) st := by
   have hB := hx.fr_nw
   unfold NoWrap at hB
   have hs64 : t % v.cnt < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.mod_le _ _) ht
@@ -276,13 +279,12 @@ theorem task_acc (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.cen
   have L0 : (Sym.load 0 16 8).eval (x.env st.data [(gotAddr "memcpy", 8)] [1] (Host.addrOf (k + 447)).toBitVec) = BitVec.ofNat 64 x.slots := ld rfl h.core.slots
   have L1 : (Sym.load 0 32 8).eval (x.env st.data [(gotAddr "memcpy", 8)] [1] (Host.addrOf (k + 447)).toBitVec) = p := ldW rfl h.core.ptr
   have e12 : (Sym.reg .r12).eval (x.env st.data [(gotAddr "memcpy", 8)] [1] (Host.addrOf (k + 447)).toBitVec) = BitVec.ofNat 64 (t % v.cnt) := h.ix.2
-  refine hr.walk hx hp w437 h.core.pc hm ⟨trivial, rfl, trivial⟩ ⟨fun s1 ⟨h1, _, h3⟩ ↦ ?_, fun s1 ⟨h1, c1, h3⟩ ↦ ?_, trivial⟩
-  · exact h.core.panic hx hp ((hr.stp hx h1 (L := [.rsp]) (by decide +kernel) (lim := []) (by decide +kernel) rfl).fix_rsp ((h1.regs .rsp (.ptr 0 8) (by decide +kernel)).trans h.core.rsp.symm))
-      rfl h3 x594 (by simp [stopEntries])
-  have lt : t % v.cnt < x.slots := by
+  refine hr.walk hx hp w437 h.core.pc hm ⟨trivial, rfl, trivial⟩ ⟨fun s1 ⟨_, c1, _⟩ ↦ ?_, fun s1 ⟨h1, _, h3⟩ ↦ ?_, trivial⟩
+  · exfalso
     have := c1.1
-    simp only [SBool.eval, e12, L0, CmpOp.apply, low_W64, BitVec.ult_eq_decide, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hs64, Nat.mod_eq_of_lt hx.small] at this
-    simpa using this
+    simp only [SBool.eval, e12, L0, CmpOp.apply, low_W64, BitVec.ult_eq_decide, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hs64, Nat.mod_eq_of_lt hx.slots_lt] at this
+    simp at this
+    omega
   have r12 : reg s1.data .r12 = p + BitVec.ofNat 64 (3072 * (t % v.cnt)) := (h1.regs .r12 accS (by decide +kernel)).trans (by
     generalize x.env st.data [(gotAddr "memcpy", 8)] [1] (Host.addrOf (k + 447)).toBitVec = E at L1 e12
     have l1 : E.load 0 32 8 = p := L1
@@ -333,16 +335,18 @@ theorem task_acc (hx : x.Ok) (hp : Placed code k) {v : TaskEnv} (hv : v.Ok x.cen
       rw [e, (hx.fr_at (i := i) (by omega)).1] at e1
       omega
 
-/-- **Task `t` adds `v.delta t` to its worker's vector**, or the run stops. -/
-theorem task_ok (hx : x.Ok) (hp : Placed code k) (hstop : x.stop < 2 ^ 64) {v : TaskEnv} (hv : v.Ok x.cenv x.R x.m0.dmem) : TaskOk x k v.delta := by
+/-- **Task `t` adds `v.delta t` to its worker's vector.** -/
+theorem task_ok (hx : x.Ok) (hp : Placed code k) (hstop : x.stop < 2 ^ 64) {v : TaskEnv} (hv : v.Ok x.cenv x.R x.m0.dmem) {N : Nat}
+    (hf : v.Fits x.slots N) (hN : x.stop ≤ N) : TaskOk x k v.delta := by
   intro bs p t a st hb ht h
+  have h0 : 0 < v.cnt := hf.cnt ▸ hx.pos
   have ht64 : t < 2 ^ 64 := by omega
-  refine Seg.bind (task_div hx hp hv hb ht64 h) fun s1 ⟨c1, i1, _⟩ ↦ ?_
-  refine Seg.bind (task_slice hx hp hv hb c1 i1) fun s2 c2 ↦ ?_
+  refine Seg.bind (task_div hx hp hv h0 hb ht64 h) fun s1 ⟨c1, i1⟩ ↦ ?_
+  refine Seg.bind (task_slice hx hp hv hb c1 i1 (Nat.le_trans (Nat.add_le_add_right (Nat.mod_le _ _) _) (hf.win t (by omega)))) fun s2 c2 ↦ ?_
   refine Seg.bind (task_cols hx hp hv hb c2) fun s3 ⟨c3, i3, k3⟩ ↦ ?_
-  refine Seg.bind (task_zero hx hp hv hb c3 i3 k3) fun s4 c4 ↦ ?_
+  refine Seg.bind (task_zero hx hp hv hf hb c3 i3 k3) fun s4 c4 ↦ ?_
   refine Seg.bind (task_fold hx hp hv hb c4) fun s5 c5 ↦ ?_
-  refine Seg.bind (task_acc hx hp hv hb ht64 c5) fun s6 c6 ↦ ?_
+  refine Seg.bind (task_acc hx hp hv hb ht64 (hf.cnt ▸ Nat.mod_lt _ h0) c5) fun s6 c6 ↦ ?_
   -- The products.
   have hlt := c6.lt
   have hpn := hb.noWrap
@@ -360,7 +364,7 @@ theorem task_ok (hx : x.Ok) (hp : Placed code k) (hstop : x.stop < 2 ^ 64) {v : 
   have hha := hv.obj (v.ha, 24 * v.hl) (by simp [TaskEnv.objs])
   have hwin : t / v.cnt < v.hl → WinOk x bs s6.data.dmem (v.ha + BitVec.ofNat 64 (24 * (t / v.cnt)), 24) := fun hc ↦
     (hv.win hcore.mem (r := (v.ha, 24 * v.hl)) (by simp [TaskEnv.objs])).sub (by show 24 * (t / v.cnt) + 24 ≤ 24 * v.hl; omega) (by decide)
-  have h0 : MulIn x bs (sumB v.nibs (v.inp t)) v.hb (fun i ↦ a (3072 * (t % v.cnt) + i)) v.hv v.ha (p + BitVec.ofNat 64 (3072 * (t % v.cnt))) v.hl (t / v.cnt) s6 := {
+  have hM : MulIn x bs (sumB v.nibs (v.inp t)) v.hb (fun i ↦ a (3072 * (t % v.cnt) + i)) v.hv v.ha (p + BitVec.ofNat 64 (3072 * (t % v.cnt))) v.hl (t / v.cnt) s6 := {
     rsp := hcore.rsp
     fr := frW hx hcore.mem
     rax := c6.rax
@@ -386,8 +390,8 @@ theorem task_ok (hx : x.Ok) (hp : Placed code k) (hstop : x.stop < 2 ^ 64) {v : 
     off0 := fun i hi hq ↦ by rw [add_off] at hq; exact (hb.off _ (hin i hi)).2.2.2.1 (hx.fr_stk hq)
     off1 := offR hhv.2.1 hhv.2.2
     off2 := fun hc ↦ offR (hwin hc).noWrap fun i hi ↦ by rw [add_off]; exact hha.2.2 _ (by show _ < 24 * v.hl; omega) }
-  refine Eventually.monoR (mul_loop hx hp h0 hcore.pc c6.rcx c6.rdx c6.rdi) fun s7 h7 ↦ h7.imp_right fun m7 ↦ ?_
-  have hAn := h0.acc.noWrap
+  refine Eventually.monoR (mul_loop hp hM (hf.high t (by omega)) hcore.pc c6.rcx c6.rdx c6.rdi) fun s7 m7 ↦ .inr ?_
+  have hAn := hM.acc.noWrap
   have inA : ∀ q, InRange (p + BitVec.ofNat 64 (3072 * (t % v.cnt))) 3072 q → ∃ i < 3072, q = p + BitVec.ofNat 64 (3072 * (t % v.cnt) + i) := fun q hq ↦ by
     obtain ⟨u, hu, rfl⟩ := addr_of_range ((Sym.inRange_iff hAn).1 hq).1 ((Sym.inRange_iff hAn).1 hq).2
     exact ⟨u, hu, add_off _ _ _⟩

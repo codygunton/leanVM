@@ -230,7 +230,7 @@ theorem c557_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     (hA : At2 k x.m0 48 x.Out (Hh x) c557 (P557 x) g st (rtRel x.Oth)) :
     Eventually (x.tr (blks g)) (fun st' ↦ x.Ran (blks g) st st' ∧
       ((∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' (rtRel x.Oth) ∧ LowEq g g' ∧ rnd g' = 1) ∨
-        ∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.Oth) ∧ LowEq g g')) st := by
+        x.depth = 24 ∧ ∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.Oth) ∧ LowEq g g')) st := by
   obtain ⟨⟨⟨hB, ht, hbg, hcol, hdf⟩, h32, h38, hheld, h42⟩, hstu, hseg⟩ := hA.p
   have hB' := hB
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
@@ -254,7 +254,7 @@ theorem c557_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     have hW := hm.sameOutside_within hA.wf (lim := []) chk_557.1
     have hnone : ∀ a, ¬ InLim env [] a := fun a ⟨q, hq, _⟩ ↦ by cases hq
     have hk := hm.kept_ro hA.wf
-    refine .done _ ⟨⟨hW.mono fun a h ↦ (hnone a h).elim, hk⟩, .inr ⟨_, hA.next hm hpc (B := c26) (σ := []) (p := 9)
+    refine .done _ ⟨⟨hW.mono fun a h ↦ (hnone a h).elim, hk⟩, .inr ⟨h24, _, hA.next hm hpc (B := c26) (σ := []) (p := 9)
         (lim := []) chk_557.2.1
       (fresh2_none (by decide)) (baseAliases_ok rfl rfl (by show g 26 = g 21; rw [f26, f21]))
       (frameAlign_ok hx rfl rfl f20)

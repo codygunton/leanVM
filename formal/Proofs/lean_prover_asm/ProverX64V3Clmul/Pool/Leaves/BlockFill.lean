@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Pool.Leaves.BlockP
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `build_leaves`' trampoline: a block's `fill`
@@ -151,7 +152,7 @@ theorem block_blkAt {d : DataMem} (hr : x.y.ReadsAt d) {g : Nat → BitVec 64} {
   exact (R.group hr hgrp).2.2.2 j _
 
 /-- **A block's head**: `fill`, then `filled`, or a stop entry. -/
-theorem block_step (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S') {g : Nat → BitVec 64}
+theorem block_step (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH block (Pb x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH filled (Pf x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
@@ -207,7 +208,7 @@ theorem block_step (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
       (hd p hp).trans (hin1 p hp)), by rw [e_rsi, f29, toNat_ofNat_lt hz],
       by rw [e_rcx, f33, toNat_ofNat_lt (by omega), hout],
       by rw [e_rdx]; exact hst1.2.1, by rw [e_r9, toNat_ofNat_lt hclL],
-      ⟨fun r hr' ↦ ?_, List.pairwise_singleton _ _⟩, fun p hp ↦ ?_⟩
+      ⟨fun r hr' ↦ ?_, List.pairwise_singleton _ _⟩, fun p hp ↦ ?_, by call_rule (hm.df.trans hdf), fun c hc ↦ ?_⟩
     · simp only [List.mem_singleton] at hr'
       subst hr'
       rw [e_rdx]
@@ -220,15 +221,15 @@ theorem block_step (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
       rcases hown p h with h | h
       · exact ho.1 h
       · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hmp; cases hmp
+    · have h := hx.inv.2.2.2.2.2.2.1 c (List.mem_append_right _ hc)
+      exact ⟨R.rodata hr1 c (List.mem_append_right _ hc), h.1, h.2.1, h.2.2⟩
   refine (frameCall hA rfl rfl rfl (hx.blockMap hA rfl rfl hC') hm hpc
-      (Qc := fun m m' ↦ FillPost x.rt x.S' σ (blkOf x.y t j) (z0Of x.y t ci) (s1B x t ci j) x.y.cols m m' ∧
-        m'.df = m.df)
-      (fun m hPm ↦ ((hfs σ _ _ _ _ _ _ _ m hPm).dfKept hdk).mono fun st' ⟨h, hd⟩ ↦
-        h.imp (fun ⟨a, b, c⟩ ↦ ⟨a, b, c, hd⟩) id) hpre rfl
+      (Qc := FillPost x.rt x.S' σ (blkOf x.y t j) (z0Of x.y t ci) (s1B x t ci j) x.y.cols)
+      (fun m hPm ↦ hfs σ _ _ _ _ _ _ _ m hPm) hpre rfl
       (σ := []) (res := [(.rax, 40), (.rdx, 41)]) (p := 12) (clim := [(0, 15552, 64704)])
-      e_block_filled (by decide) rfl rfl fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono
+      e_block_filled (by decide) rfl rfl fun st2 hpost ↦ ?_).mono
     fun st2 h ↦ h.imp (fun h ↦ ⟨_, h, keep_gC (by simp) (by simp)⟩) id
-  obtain ⟨σ', hrp, hng, hlv, hrax, hrdx', hsl, hhk⟩ := hpost
+  obtain ⟨σ', hrp, hng, hlv, hrax, hrdx', hsl, hhk, hdf2⟩ := hpost
   have hso : SameOutside st1.data.dmem st2.data.dmem (StepW x 15552 (15552 + 24 * (s1B x t ci j).size)) :=
     hrp.2.2.2.1.mono fun a h ↦ hx.rtW hown hrs hk1 hfr (by rw [e_rdx] at h; exact h)
   let g2 := gC [] [(.rax, 40), (.rdx, 41)] [] env st2.data
@@ -255,7 +256,7 @@ theorem block_step (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
   show Pf x g2 st2.data
   unfold Pf
   rw [h22]
-  refine ⟨ci, j, ⟨hC2, hrt2, hdf2.trans (hm.df.trans hdf), hx.lvAt_stepW (by rw [hout]; omega) hst1.1 hso,
+  refine ⟨ci, j, ⟨hC2, hrt2, hdf2, hx.lvAt_stepW (by rw [hout]; omega) hst1.1 hso,
     ?_, ?_, ?_⟩, e40, e41⟩
   · rw [← e_rdx]; exact hsl
   · exact hx.slots_stepW (o := 3264) hst1.2.2.1 hso (by left; rw [size_s4B]; omega)
