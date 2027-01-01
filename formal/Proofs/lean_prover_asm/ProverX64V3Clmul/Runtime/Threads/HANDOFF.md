@@ -536,6 +536,43 @@ blocks and `ok` (its contract does not say).
 4. `OffBuf` and `hoff` from PoolOff's `off_foot` (not on main yet).
 5. The rest of the twelfth part's items 4 and 5 stand.
 
+## Step 2, fifteenth part (worker `ThreadPool14`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done:**
+- **`WRegs` through `WPos`; `ParkAt` at each parking** (`bf6789460e`): the walks' leaves show RBX, RBP, DF and the
+  frame words at `sp + 16`/`sp + 56` (`Pool/SegsR.lean`: `regsOk`, `keep64`/`set64` for the word at `sp + 64` in the
+  spin, by the kernel; `WRegs` and `W64` moved there). `CutF`, `JCut`, `DrainR` carry `WRegs`; `WPos` and `JPos` carry
+  it at every place (at 63 also `W64`); `drain` keeps it (`EndedT` now has DF clear; new `WorkerHyp.drainW`: `drain`'s
+  steps keep the two frame words); the join and the exit keep the frame (`join_frame`, `exit_frame`, `rw_locked`).
+  `OffFrom k r p sp cura q56 Bo i n` is `ParkAt`'s facts at the parking and the buffer there within the frame and
+  `Bo` (`offFrom_parkAt`). `WorkerHyp k r p sp cura q56 T i`: `off` takes `OffFrom … (fun _ ↦ True)`, its Back clause
+  gives `WRegs` (and `W64` at 66). `ParkBack k r p sp cura q56 T i` takes `ParkAt`'s facts at the parking.
+  `parkBack_of` (`Pool/WRegs.lean`, last commit) gives `ParkBack` from PoolOff's `park_back_r13` given `ParkHyp` at
+  each parking.
+- **`hnd`/`hout`** (`69946d7ed6`): `first_after` (the first moment from `s` of a property): `n 0` chosen as thread 0's
+  first arrival at `drain`'s entry is `hnd`; `b` chosen as its first arrival at `out` is `hnout`. `hout`'s library
+  part is the site's wait code: `hIl` (no state of `I` at a library place); `wait_upto'` replaces `wait_upto`.
+- **`site_hC` wired** (`5c0b326826`): `repl_worker_drain_disp` takes `h0C`, `hW` in place of `hC`; `workers_hC`
+  gives `hW` from `wpos_upto` and `worker_hC` for every worker below `T`.
+- **`hent`** (`0da87cc895`): `others_wait` (memory) and `hent_of_pool` (thread 0's view): from `PoolAt` at `m`,
+  the workers' `WStep`, thread 0 running with no entry on the pool's words (`wordEnts p (buf 0) = []`) and, open,
+  room for a join (`JoinsBounded` at `m`).
+
+**Left, in order:**
+1. `WorkerHyp.off` and `OffBuf` from PoolOff's `worker_off_park`/`worker_off_start`/`off_foot` (`Pool/Off.lean`):
+   the Back clause now also asks `WRegs` (from a parking `wregs_back`; from the start `StartOff` and the walk
+   51 → 55/195). Then `hoff` of `worker_hC`/`workers_hC`.
+2. `hwk` (`Woken`) from `Start.once_mem`/`Start.once_buf` (ThreadStart11, not on main yet).
+3. `site0_rely`'s remaining per-move premises, site and setup obligations: `hKo`, `hLo`, `hKw`, `hLw` (the mover's
+   writes and the library's bytes apart from `OpenKeep` and the slots: the footprints `WrS`/`Wo` and the layout),
+   `hSo`, `hSw` (`SomeOn` of the pool's bytes and the counts, as `hJs`), `hrun0`; for `hent_of_pool`: thread 0's
+   buffer off the pool's words in the wait (its `WrE`, apart from the words) and `hroom` (`JoinsBounded` at `m`, with
+   `PoolAt` up to `m` and no stop before); `hIl` and the choice of `n 0` and `b` (`first_after`) at each site.
+4. `WorkerHyp.drainW`: from the site's `drain` footprint (`drain_safe_foot`: it writes below the loop frame, the
+   counter and its claims' bytes).
+5. `workers_hC`'s per-worker window premises (`hWw`, `hRw`, `hdr`, `hret`, `hmX`, `hXW`, `hXR`, `hst`, `hnone`).
+6. The twelfth part's items 4 and 5 stand.
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):

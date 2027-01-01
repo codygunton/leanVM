@@ -72,6 +72,22 @@ theorem wregs_back {k : Nat} {r : Run (arch lib Call Spawn)} {f : PF} {i n₀ m 
   obtain ⟨t, ht, hr, hsp, h14, hbx, hbp, hdf, h13, h16, h56, h64, -⟩ := h.2 hb
   exact ⟨t, ht, hr, hsp, h14, ⟨hbx, hbp, hdf, h16, h56⟩, h13, h13 ▸ h64⟩
 
+/-- **PoolJoins' `ParkBack` from PoolOff's `park_back_r13`**: at each parking (69) where `ParkAt`'s facts hold
+(`WReg`, `WRegs`, `W64`: `OffFrom`'s second case), the worker runs and the parking path's premises hold (`ParkHyp`
+with the generation's bytes, the parking's data the loop's RSP, the pool, `cura`, `q56` and R13 there). -/
+theorem parkBack_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 : BitVec 64} {T i : Nat}
+    (hH : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → WReg k sp p 69 t₀.st →
+      WRegs sp cura q56 t₀.st ((r.s n₀).view (arch lib Call Spawn) i) →
+      W64 sp t₀.st ((r.s n₀).view (arch lib Call Spawn) i) → t₀.mode = .run ∧
+      ∃ rt cur wp off, ParkHyp Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off (InRange p 8)) :
+    ParkBack k r p sp cura q56 T i := by
+  intro n₀ t₀ ht hw hR h64 m hm _ hst hbk
+  obtain ⟨hr, rt, cur, wp, off, H⟩ := hH n₀ t₀ ht hw hR h64
+  have hb := park_back_r13 H ht hr rfl (parkAt_of hw hR h64) rfl m hm hst hbk
+  refine ⟨hb.1, fun hB ↦ ?_⟩
+  obtain ⟨t, ht', -, -, -, -, -, -, h13, -, -, -, h195⟩ := hb.2 hB
+  exact ⟨t, ht', h13, h195⟩
+
 end
 
 end ProverAsm.Threads.Pool
