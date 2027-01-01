@@ -74,17 +74,6 @@ public section
 
 /-! ## The data -/
 
-theorem ks_length (xs : List K) : (xs.flatMap K.toBytes).length = 8 * xs.length := by
-  simp [List.length_flatMap, length_kBytes, Nat.mul_comm]
-
-theorem ks_agree {d d' : DataMem} {a : BitVec 64} {xs : List K} (hr : ∀ p, InRange a (8 * xs.length) p → d'.get? p = d.get? p) (h : KsAt d a xs) :
-    KsAt d' a xs := by
-  have hN := h.1
-  simp only [NoWrap] at hN
-  refine ⟨h.1, fun i hi ↦ ?_⟩
-  have hl := ks_length xs
-  rw [hr _ (by rw [InRange, toNat_add_ofNat_sub a (by omega)]; omega)]; exact h.2 i hi
-
 theorem inducePacked_ok [Kraken.Labels] (A : InducePackedAt) (weights : List E) (high : Array K) (m lo : Nat) : (inducePackedJob A weights high m lo).Ok where
   size := show 0 < 192 by decide
   new _ _ _ _ _ _ _ _ := rfl

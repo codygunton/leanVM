@@ -86,17 +86,6 @@ theorem noWrap_sub {b : BitVec 64} {N o n : Nat} (hN : NoWrap b N) (h : o + n �
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.add_mod_mod]
   omega
 
-theorem ks_length (xs : List K) : (xs.flatMap K.toBytes).length = 8 * xs.length := by
-  simp [List.length_flatMap, length_kBytes, Nat.mul_comm]
-
-theorem ks_agree {d d' : DataMem} {a : BitVec 64} {xs : List K} (hr : ∀ p, InRange a (8 * xs.length) p → d'.get? p = d.get? p) (h : KsAt d a xs) :
-    KsAt d' a xs := by
-  have hN := h.1
-  simp only [NoWrap] at hN
-  refine ⟨h.1, fun i hi ↦ ?_⟩
-  have hl := ks_length xs
-  rw [hr _ (by rw [InRange, toNat_add_ofNat_sub a (by omega)]; omega)]; exact h.2 i hi
-
 theorem foldLanes_ok [Kraken.Labels] (A : FoldLanesAt) (es : List (E × List K)) (n : Nat) : (foldLanesJob A es n).Ok where
   size := show 0 < 24 by decide
   new _ _ _ _ _ _ _ _ := rfl
