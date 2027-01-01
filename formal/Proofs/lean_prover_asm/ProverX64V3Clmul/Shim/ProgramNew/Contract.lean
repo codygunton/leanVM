@@ -366,7 +366,7 @@ its jump table (`DropJtOk`), apart from them all; the hint map's table well form
 def CompiledDropPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (prog : List Op)
     (hints : List (Nat × List RHint)) (cbl : List HeapBlock) (m : MachineData) : Prop :=
   let cp := reg m .rdi
-  RtPre rt S σ m ∧ m.df = false ∧ cbs.length = 128 ∧ BytesAt m.dmem cp cbs ∧
+  RtPre rt S σ m ∧ CallRule m ∧ cbs.length = 128 ∧ BytesAt m.dmem cp cbs ∧
     cbl = compiledBlocks cbs (restrict m.dmem cbl) ∧ CompiledAt (restrict m.dmem cbl) cbs prog hints ∧
     cbl.Nodup ∧ (∀ b ∈ cbl, b ∈ σ.live) ∧ CallerObjs σ m S ((cp, 128) :: cbl) ∧
     TranscriptTier.Disjoint ((cp, 128) :: cbl) ∧ GotApart cp 128 ∧ DropJtOk σ m S ((cp, 128) :: cbl) ∧

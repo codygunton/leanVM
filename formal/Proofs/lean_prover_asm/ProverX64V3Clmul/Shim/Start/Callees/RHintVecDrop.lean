@@ -327,6 +327,7 @@ variable [Host] {k kh : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {a : Bit
   {m0 : MachineData}
 
 theorem vLoop_ok (hp : Placed code k) : (vLoop k).Ok vF where
+  al := by decide
   hC := b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
   hD := by
     show b3.IsInfixAt Host.prog (k + b2Offset + b2.length)
@@ -363,7 +364,7 @@ theorem vec_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
     fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 vq0_find vq0_written vq0_regs.1
   have T1 : Tail vF rt S σ bl m0 st1.data [] st1 :=
-    ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
+    ⟨P.rsp, hdf1.trans V.df.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
   obtain ⟨-, h14, hbx, h12, hr2⟩ := vq0_regs
   have e14 : st1.data.regs.get64 .r14 = a := by
     rw [hm1.regs _ _ h14]
@@ -515,6 +516,7 @@ variable [Host] {k kh : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {a : Bit
   {m0 : MachineData}
 
 theorem oLoop_ok (hp : Placed code k) : (oLoop k).Ok vF where
+  al := by decide
   hC := b3_in_code.trans hp.1 (List.cons_ne_nil _ _)
   hD := by
     show b4.IsInfixAt Host.prog (k + b3Offset + b3.length)
@@ -564,7 +566,7 @@ theorem opt_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
     obtain rfl := hnone hN
     have P := V.pushed hwf hm1 oq0_find oq0_written oq0_regs.1
     have T1 : Tail vF rt S σ [] m0 st1.data [] st1 :=
-      ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
+      ⟨P.rsp, hdf1.trans V.df.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
     exact ret_done V P T1 (rest := []) (b7_in_code.trans hp.1 (List.cons_ne_nil _ _))
       (oq7_exit ▸ oq7.run) (wf0 ⟨V.frm_mapped (T1.kept P), V.frm_noWrap⟩) (m_nV T1.rsp) oq7_facts.1
       oq7_facts.2.1 oq7_facts.2.2.1
@@ -578,7 +580,7 @@ theorem opt_run (hp : Placed code k) (hph : Placed ProverX64V3Clmul.Isa.IsaRHint
     hpc1 hm1 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
   have P := V.pushed hwf hm2 oq1_find oq1_written oq1_regs.1
   have T2 : Tail vF rt S σ bl m0 st2.data [] st2 :=
-    ⟨P.rsp, hdf2.trans (hdf1.trans V.df), ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
+    ⟨P.rsp, hdf2.trans (hdf1.trans V.df.df), ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
   obtain ⟨-, h15, hbx, h12, hr2⟩ := oq1_regs
   have e15 : st2.data.regs.get64 .r15 = BitVec.ofNat 64 (fieldOf m0.dmem a 0) := by
     rw [hm2.regs _ _ h15]; exact hld (f := 0) (by decide)

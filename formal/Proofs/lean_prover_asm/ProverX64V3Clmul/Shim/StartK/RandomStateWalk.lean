@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.StartK.RandomStateDef
 public import ProverX64V3Clmul.Shim.StartK.RandomKept
 public import ProverX64V3Clmul.Shim.Callees.Frame
@@ -122,7 +123,7 @@ def KOut [Kraken.Labels] (σ0 : RtState) (S : Nat) (tb : BitVec 64) (m0 : Machin
 /-- `RandomStateSpec`'s precondition. -/
 structure Pre [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64)
     (σ0 : RtState) (m0 : MachineData) : Prop where
-  df : m0.df = false
+  df : CallRule m0
   rt : RtPre rt S σ0 m0
   keys : KeysPre SM tb σ0 m0 S
 
@@ -163,7 +164,7 @@ is at a stop entry in a state of `Stp`. `Pm` tells whether the entry also has th
 (`PathMaskAt`): the cause of a stop needs them, the two addresses do not. -/
 def LeafSpecIn [Host] (Stp : MachineState → Prop) (Pm : Prop) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStopIn Stp (Kraken.label! ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.entryLabel)
-    (fun m ↦ (RtPre rt S σ m ∧ m.df = false ∧ RandomInit S σ m ∧ ∀ r ∈ hrkWrites, Mapped m.dmem r.1 r.2) ∧
+    (fun m ↦ (RtPre rt S σ m ∧ CallRule m ∧ RandomInit S σ m ∧ ∀ r ∈ hrkWrites, Mapped m.dmem r.1 r.2) ∧
       (Pm → ProverAsm.Runtime.Hrk.PathMaskAt m.dmem))
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (InRegions hrkWrites) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧
       HoleKept m m' ∧ RandomStatics m'.dmem) ∧ m'.df = false ∧ ProverAsm.Runtime.Hrk.OsStep m.dmem m'.dmem)
@@ -176,14 +177,14 @@ ends in `Stp`, any set of states. `Pm` tells whether the entry also has the imag
 (`PathMaskAt`): the cause of a stop needs them, the two addresses do not. -/
 def LeafSpecOr [Host] (Stp : MachineState → Prop) (Pm : Prop) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOr Stp (Kraken.label! ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.entryLabel)
-    (fun m ↦ (RtPre rt S σ m ∧ m.df = false ∧ RandomInit S σ m ∧ ∀ r ∈ hrkWrites, Mapped m.dmem r.1 r.2) ∧
+    (fun m ↦ (RtPre rt S σ m ∧ CallRule m ∧ RandomInit S σ m ∧ ∀ r ∈ hrkWrites, Mapped m.dmem r.1 r.2) ∧
       (Pm → ProverAsm.Runtime.Hrk.PathMaskAt m.dmem))
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (InRegions hrkWrites) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧
       HoleKept m m' ∧ RandomStatics m'.dmem) ∧ m'.df = false ∧ ProverAsm.Runtime.Hrk.OsStep m.dmem m'.dmem)
 
 /-- **`hashmap_random_keys` with what follows its return**, for the ends `Q`: from its entry the run comes to `Q`, if it does so from each return with `LeafSpecOr`'s postcondition. -/
 def LeafCont [Host] (Q : MachineState → Prop) (Pm : Prop) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ m, ((RtPre rt S σ m ∧ m.df = false ∧ RandomInit S σ m ∧ ∀ r ∈ hrkWrites, Mapped m.dmem r.1 r.2) ∧ (Pm → ProverAsm.Runtime.Hrk.PathMaskAt m.dmem)) →
+  ∀ σ m, ((RtPre rt S σ m ∧ CallRule m ∧ RandomInit S σ m ∧ ∀ r ∈ hrkWrites, Mapped m.dmem r.1 r.2) ∧ (Pm → ProverAsm.Runtime.Hrk.PathMaskAt m.dmem)) →
     (∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → ((∃ σ', RtPost rt S σ σ' (InRegions hrkWrites) m r.data ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧
       HoleKept m r.data ∧ RandomStatics r.data.dmem) ∧ r.data.df = false ∧ ProverAsm.Runtime.Hrk.OsStep m.dmem r.data.dmem) → Eventually (step1 Host.exe) Q r) →
       Eventually (step1 Host.exe) Q ⟨m, Kraken.label! ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.entryLabel⟩
@@ -494,7 +495,7 @@ theorem tlsPlt {Sr : Nat} (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls
     (σ : RtState) :
     Spec (Kraken.label! "__tls_get_addr@PLT")
       (fun m ↦ RtPre rt Sr σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
-        m.df = false)
+        CallRule m)
       (fun m m' ↦ (∃ σ', RtPost rt Sr σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
         reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m m') ∧
         m'.df = false) :=
@@ -555,7 +556,7 @@ theorem entry_step {k St : Nat} (hp : Placed code k) (htls : TlsGetAddrSpec rt S
     (At2.entry2 hwf (fun w hw ↦ by cases hw) (fun r b n hr i hi ↦ by
       obtain ⟨-, rfl, rfl⟩ := he r b n hr
       exact frame_not_out F hS (by rw [frame_toNat F hS hi]; omega)
-        (by rw [frame_toNat F hS hi]; omega)) F.df).toRel
+        (by rw [frame_toNat F hS hi]; omega)) F.df.df).toRel
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wEntry ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 16 := by
@@ -587,7 +588,7 @@ theorem entry_step {k St : Nat} (hp : Placed code k) (htls : TlsGetAddrSpec rt S
     exact (hso1 _ fun h ↦ KP.2.2.1 (8 + i) (by omega) (hW1 _ h).2.2.1).symm
   refine Eventually.mono (At2.call hA hm hpc (tlsPlt htls hplt σ0)
     ⟨hrt1, by rw [hrdi]; exact fun i hi ↦ hk0 _ (KP.1.1 i hi), by rw [hrdi]; exact KP.2.1,
-      hm.df.trans hA.p⟩ rfl (B := c1) (σ := []) (res := [(.rax, 20)]) (resM := []) (p := 1)
+      by call_rule hm.df.trans hA.p⟩ rfl (B := c1) (σ := []) (res := [(.rax, 20)]) (resM := []) (p := 1)
     (lim := [(0, 0, 16)]) (clim := []) (cp := [])
     (Rc := fun a ↦ σ0.own a ∨ scratch st1.data St a ∨ (fun _ ↦ False) a ∨
       (st1.data.dmem.get? a).isNone)
@@ -925,7 +926,7 @@ theorem cX_cont {k Sh : Nat} (hp : Placed code k) {Q : MachineState → Prop} {P
     obtain ⟨_, _⟩ := st1
     exact congrArg _ hpc.1
   rw [hs]
-  refine hhrk σ1' st1.data ⟨⟨rtpre_of_rtAt F.rt hSh hrsp hk1 hrt1, hdf1, hinit, fun r hr i hi ↦ by
+  refine hhrk σ1' st1.data ⟨⟨rtpre_of_rtAt F.rt hSh hrsp hk1 hrt1, by call_rule hdf1, hinit, fun r hr i hi ↦ by
       rw [hkp1 _ (.inl ⟨r, List.mem_cons_of_mem _ hr, inRange_lt hi⟩)]
       exact (F.keys.2.2.2.1 r (List.mem_cons_of_mem _ hr)).1 i hi⟩, fun h i hi ↦
       (hkp1 _ (.inr ⟨((Kraken.label! ".LCPI1124_0").toBitVec, 16), by simp [hrkReads, hrkImageReads],
@@ -1022,7 +1023,7 @@ entry in a state of `Stp`. -/
 @[expose] public def RandomStateSpecIn (Stp : MachineState → Prop) (Pm : Prop) (rt : Runtime) (S : Nat)
     (SM : BitVec 64 → Prop) (tb : BitVec 64) : Prop :=
   ∀ σ, SpecOrStopIn Stp (Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel)
-    (fun m ↦ (m.df = false ∧ RtPre rt S σ m ∧ KeysPre SM tb σ m S) ∧
+    (fun m ↦ (CallRule m ∧ RtPre rt S σ m ∧ KeysPre SM tb σ m S) ∧
       (Pm → ProverAsm.Runtime.Hrk.PathMaskAt m.dmem)) (fun m m' ↦ Post rt S SM tb σ m m' ∧ KeysSet tb m.dmem m'.dmem)
 
 /-- **`RandomStateSpec` with stops in `Stp`**: `RandomState::new` returns as `RandomStateSpec` says and
@@ -1031,14 +1032,14 @@ in `Stp`, any set of states. -/
 @[expose] public def RandomStateSpecTo (Stp : MachineState → Prop) (Pm : Prop) (rt : Runtime) (S : Nat)
     (SM : BitVec 64 → Prop) (tb : BitVec 64) : Prop :=
   ∀ σ, SpecOr Stp (Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel)
-    (fun m ↦ (m.df = false ∧ RtPre rt S σ m ∧ KeysPre SM tb σ m S) ∧
+    (fun m ↦ (CallRule m ∧ RtPre rt S σ m ∧ KeysPre SM tb σ m S) ∧
       (Pm → ProverAsm.Runtime.Hrk.PathMaskAt m.dmem)) (fun m m' ↦ Post rt S SM tb σ m m' ∧ KeysSet tb m.dmem m'.dmem)
 
 /-- **`RandomState::new`'s keys, where `hashmap_random_keys` is used with what follows its return**, for the ends `Q`: if the run comes to `Q` from each return with `RandomStateSpec`'s postcondition, it comes to `Q` from the call. -/
 public theorem randomState_cont {k : Nat} {rt : Runtime} {S St Sh : Nat} {SM : BitVec 64 → Prop}
     {tb : BitVec 64} {Q : MachineState → Prop} {Pm : Prop} (hp : Placed code k) (htls : TlsGetAddrSpec rt St tb)
     (hplt : PltJmp "__tls_get_addr") (hhrk : LeafCont Q Pm rt Sh) (hSt : St + 16 ≤ S)
-    (hSh : Sh + 16 ≤ S) {σ0 : RtState} {m0 : MachineData} (hpre : m0.df = false ∧ RtPre rt S σ0 m0 ∧ KeysPre SM tb σ0 m0 S) (hpm : Pm → ProverAsm.Runtime.Hrk.PathMaskAt m0.dmem)
+    (hSh : Sh + 16 ≤ S) {σ0 : RtState} {m0 : MachineData} (hpre : CallRule m0 ∧ RtPre rt S σ0 m0 ∧ KeysPre SM tb σ0 m0 S) (hpm : Pm → ProverAsm.Runtime.Hrk.PathMaskAt m0.dmem)
     (kR : ∀ r : MachineState, r.pc = retOf m0 → rspOf r.data = rspOf m0 + 8#64 → Post rt S SM tb σ0 m0 r.data ∧ KeysSet tb m0.dmem r.data.dmem → Eventually (step1 Host.exe) Q r) :
     Eventually (step1 Host.exe) Q ⟨m0, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ := by
   have F : Pre rt S SM tb σ0 m0 := ⟨hpre.1, hpre.2.1, hpre.2.2⟩

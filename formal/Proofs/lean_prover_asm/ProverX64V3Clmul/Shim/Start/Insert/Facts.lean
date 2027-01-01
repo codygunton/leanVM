@@ -38,7 +38,7 @@ variable [Kraken.Labels]
 
 /-- **The entry's facts**, `Pre` by name. -/
 structure Facts (c : Ctx) : Prop where
-  df : c.m0.df = false
+  df : CallRule c.m0
   stack : StackOk c.m0 c.S
   hS : frameSize ≤ c.S
   inv : c.rt.Inv c.σ c.m0.dmem

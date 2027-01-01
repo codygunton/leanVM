@@ -89,7 +89,7 @@ hold no model trace, and nothing is asked of the
 bytecode counts' buffer but its block. -/
 def DropCapPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let bs := traceBlocks m.dmem (reg m .rdi)
-  RtPre rt S σ m ∧ m.df = false ∧ CapOk m.dmem (reg m .rdi) ∧ Mapped m.dmem (reg m .rdi) 224 ∧ Regions σ m S ((reg m .rdi, 224) :: bs) ∧
+  RtPre rt S σ m ∧ CallRule m ∧ CapOk m.dmem (reg m .rdi) ∧ Mapped m.dmem (reg m .rdi) 224 ∧ Regions σ m S ((reg m .rdi, 224) :: bs) ∧
     ∀ b ∈ bs, b ∈ σ.live ∧ Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2
 
 /-- The size `l` gives the block at `p`, if any. -/
@@ -900,7 +900,7 @@ theorem walk_spec (hC : Facts C) (hp : Placed C.code k) (hfree : FreeSpec rt Sf)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 hfind hwr hrsp1
   have I0 : Inv B rt S σ m0 st1.data (runRows B m0.dmem (reg m0 .rdi) 0) st1 :=
-    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, ProverAsm.Runtime.HoleKept.refl _⟩,
+    ⟨⟨P.rsp, hdf1.trans V.df.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, ProverAsm.Runtime.HoleKept.refl _⟩,
       by rw [hm1.regs .rbx _ hrbx1]; exact BitVec.add_zero _, by rw [hm1.regs .rbp _ hrbp1]; rfl⟩
   simp only [PcOk] at hpc1
   rw [tz_eval e16 (hok.1 0 (by decide)).2, sl_len (by omega)] at hpc1
