@@ -5,7 +5,9 @@ public import ProverX64V3Clmul.Runtime.GrowOneAbort
 public import ProverX64V3Clmul.Execute.WalkMem.RowsFit
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Row.Push
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail.NewChunkCall
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `walk::<Mem>`'s `KECCAK` handler (x86-64): the `Krow` pushed into a new chunk
@@ -465,7 +467,7 @@ theorem push_newChunkK (hmal : MallocSpec c.rt c.S)
   -- `newChunkPushOk`'s call premises.
   obtain ⟨hpre, hNC⟩ := newChunkPushOk c.rt c.S c s L m st1.data 5 n e rfl rfl hon (by decide)
     hb.tab hn hmod hsl1 hce1 hrdi1'
-  refine call_leaf hpc1 (hmal s.σ) ⟨hpre.1, by rw [hrdi1', hsz]; decide, hpre.2⟩ fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
+  refine call_leaf hpc1 (hmal s.σ) ⟨hpre.1, by rw [hrdi1', hsz]; decide, (by call_rule hpre.2)⟩ fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   have hN : (reg st1.data .rdi).toNat = rowBytes.getD 5 0 * chunkRows := by
     rw [hrdi1', hsz]; decide
   rw [hN] at hal

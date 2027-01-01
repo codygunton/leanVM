@@ -264,7 +264,7 @@ theorem head_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On ρ
       omega
     have hPc : RtPre c.rt c.S σ' st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ CallRule st1.data :=
       ⟨he.ok.rtPre_call hmid1.rt hbase hmid1.kept.toRel, by rw [hrdi]; simp only [Call.blk]; omega,
-        (by call_rule hm.df.trans hdf)⟩
+        .of (by rw [hbase]; exact he.base_al) (hm.df.trans hdf)⟩
     set σ := σHead ++ σWords alloc1 wHead.S4 with hσ
     have hK : KeepsG σ = true := by rw [hσ, hW4]; rfl
     refine (At2.callR hA hm hpc (hρ.malloc σ') ⟨hPc, hρ.onStk he hbase⟩ rfl (σ := σ) (res := [(.rax, 40)]) (resM := [])

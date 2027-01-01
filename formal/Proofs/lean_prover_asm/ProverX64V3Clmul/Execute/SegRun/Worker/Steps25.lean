@@ -355,7 +355,7 @@ theorem postOwn_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On
     refine (At2.callR (P' := fun g2 d2 ↦ (∀ i < 32,
         d2.dmem.get? (c.seedsA + BitVec.ofNat 64 i) =
           st.data.dmem.get? (c.seedsA + BitVec.ofNat 64 i)) → PmS c g2 d2) hA hm hpc
-      (hρ.malloc σ') ⟨⟨hPc.1, by rw [hrdi]; omega, (by call_rule hPc.2)⟩, hρ.onStk he hbase⟩ rfl (σ := σ) (res := [(.rax, 121)]) (resM := []) (p := 16) (lim := lim0)
+      (hρ.malloc σ') ⟨⟨hPc.1, by rw [hrdi]; omega, .of (by rw [hbase]; exact he.base_al) hPc.2⟩, hρ.onStk he hbase⟩ rfl (σ := σ) (res := [(.rax, 121)]) (resM := []) (p := 16) (lim := lim0)
       (clim := []) (cp := []) (Rc := c.fr.rtFoot σ' st1.data (fun _ ↦ False)) hok'.1
       fun st2 ⟨⟨σ'', hal⟩, hdf2⟩ ↦ ?_).monoR fun st2 hB ↦
         At2.hdr hA hB rfl rfl hdr_postOwn (hdr_post (B := mallocS) rfl) fun j hj ↦ by
