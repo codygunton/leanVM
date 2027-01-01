@@ -376,6 +376,45 @@ theorem block_step (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P)
       (d5.mono (ch' := [.rax, .rdx, .rdi, .r14]) (L' := [(56, 216), (296, 872), (1384, 1544), (1832, 2024)]) (W' := fun _ ↦ False) (by simp [grpCh]) (fW_mono (by decide)) fun _ h ↦ h) j).mono (by simp)
       (fun q hq ↦ ⟨q, hq, Nat.le_refl _, Nat.le_refl _⟩) fun _ h ↦ h) (q4.did d5 hg hF f2 (by decide)) sA5 sB5 hi5
 
+/-- The bytes that a task writes: its blocks' halves, and the accumulators. -/
+@[expose] def Tk.WT (y : Tk) (q : BitVec 64) : Prop := InRange y.lo (192 * (y.nb * y.w)) q ∨ InRange y.hi (192 * (y.nb * y.w)) q ∨ InRange (off y.sl 32) 768 q
+
+/-- The blocks' terms of the two accumulators. -/
+@[expose] def Tk.tA (y : Tk) (fa fb ga gb : Nat → Nat → F192) (fr : Nat → F192) (fq : Nat → Nat → F192) (kk : Nat) : Nat → F192Unreduced :=
+  termA y.one (blkF fa ga fr y.w kk) (blkF fb gb fr y.w kk) y.m (fq kk)
+@[expose] def Tk.tB (y : Tk) (fa fb ga gb : Nat → Nat → F192) (fr : Nat → F192) (fq : Nat → Nat → F192) (kk : Nat) : Nat → F192Unreduced :=
+  termB (blkF fa ga fr y.w kk) (blkF fb gb fr y.w kk) y.m (fq kk)
+
+omit [Host] in
+theorem TkMem.sub [Kraken.Labels] (M : TkMem x y ga gb fr fq) {kk : Nat} (hk : kk < y.nb) (q : BitVec 64) (hq : y.W kk q) : y.WT q := by
+  have hw0 : 0 < y.w := by have := M.w; omega
+  have hkn : kk * y.w + y.w ≤ y.nb * y.w := by
+    have := Nat.mul_le_mul_right y.w (show kk + 1 ≤ y.nb by omega)
+    rwa [Nat.add_mul, Nat.one_mul] at this
+  exact hq.imp (in_sub M.oLo.1 (by omega) (by omega)) fun hq ↦ hq.imp_left (in_sub M.oHi.1 (by omega) (by omega))
+
+/-- **A task's blocks.** -/
+theorem block_loop (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (hpl : Placed code k) (M : TkMem x y ga gb fr fq) {R : MachineState → Prop} : ∀ q kk st, kk + q + 1 = y.nb →
+    BlkSt x k 835 y fa fb ga gb fr kk (accF uA (y.tA fa fb ga gb fr fq) kk) (accF uB (y.tB fa fb ga gb fr fq) kk) st →
+    (∀ st', Did x (Host.addrOf (k + 89)) blkCh blkL y.WT st st' →
+      BlkSt x k 89 y fa fb ga gb fr y.nb (accF uA (y.tA fa fb ga gb fr fq) y.nb) (accF uB (y.tB fa fb ga gb fr fq) y.nb) st' → Eventually tr R st') → Eventually tr R st := by
+  intro q
+  induction q with
+  | zero =>
+    intro kk st hq h cont
+    refine block_step hlift hpl M (by omega) h fun s d b ↦ ?_
+    simp only [show ¬ kk + 1 < y.nb by omega, ite_false] at d b
+    have b' : ∀ n, n = kk + 1 → BlkSt x k 89 y fa fb ga gb fr n (accF uA (y.tA fa fb ga gb fr fq) n) (accF uB (y.tB fa fb ga gb fr fq) n) s := by
+      rintro _ rfl
+      exact b
+    exact cont s (d.mono (fun _ h ↦ h) (fun q hq ↦ ⟨q, hq, Nat.le_refl _, Nat.le_refl _⟩) (M.sub (by omega))) (b' _ (by omega))
+  | succ q ih =>
+    intro kk st hq h cont
+    refine block_step hlift hpl M (by omega) h fun s d b ↦ ?_
+    simp only [show kk + 1 < y.nb by omega, ite_true] at d b
+    exact ih (kk + 1) s (by omega) b fun s2 d2 b2 ↦ cont s2 (((d.mono (fun _ h ↦ h) (fun q hq ↦ ⟨q, hq, Nat.le_refl _, Nat.le_refl _⟩) (M.sub (by omega))).trans d2
+      (W'' := y.WT) fun _ h ↦ h.elim id id).mono (by simp) (fun q hq ↦ ⟨q, hq, Nat.le_refl _, Nat.le_refl _⟩) fun _ h ↦ h) b2
+
 end
 
 end ProverAsm.Bus.X64.Table.Fold
