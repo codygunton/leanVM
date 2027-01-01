@@ -416,7 +416,7 @@ theorem pool_feet {r : Run (arch lib Call Spawn)} {k T : Nat} {p : BitVec 64} {H
     (hD : ∀ i m, St i → DtorsOnce r i m) (hmap : ∀ i m, St i → DtorsMapped r i m)
     -- `drain`, the exit, thread 0
     (hdr : ∀ j m, 1 ≤ j → j < T → Hz m → (∃ n t₀, n ≤ m ∧ (r.s n).thr j = some t₀ ∧
-      AtDrain k (sp j) p (view t₀.st ((r.s n).view (arch lib Call Spawn) j)) ∧
+      AtDrain k (sp j) p (view t₀.st ((r.s n).view (arch lib Call Spawn) j)) ∧ Arr r j n ∧
       ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r j (view t₀.st ((r.s n).view (arch lib Call Spawn) j)).data AtStop n') →
       In' j m)
     (hret : ∀ j m, 1 ≤ j → j < T → Hz m → FeetBelow r Hz T p sp Bo Dw W0 Ro R0 Ex m →

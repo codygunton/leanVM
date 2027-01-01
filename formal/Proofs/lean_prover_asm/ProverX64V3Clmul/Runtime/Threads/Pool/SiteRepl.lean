@@ -18,8 +18,8 @@ everything but the job's bytes, their own stacks and the counter (`site_drain_ke
 over time over all the dispatch's threads at once, as `PoolAt`'s.
 
 That induction is `site_feet` (`Pool/SiteFeet.lean`), at this site with `repl_shape` and `repl_run` for each
-thread's `WORKER_ID` cell. `repl_room`: its layout premise `tasks + 4096 (T + 2) ≤ 2^64` holds at this site, the tasks
-(`chunks · replicas`) at most the window's words, below `2^61`, for `T ≤ 2^48` threads.
+thread's `WORKER_ID` cell. `repl_room`: its layout premise `tasks + 4096 (T + 2) ≤ 2^64` holds at this site (`T` the
+dispatch's drains), the tasks (`chunks · replicas`) at most the window's words, below `2^61`, for `T ≤ 2^48`.
 -/
 
 namespace ProverAsm.Threads.Pool
@@ -93,7 +93,7 @@ theorem repl_worker_drain (hoff : ∀ cl, (∀ i < 8, ¬ InRange c.dst c.winByte
 
 omit [Host] in
 /-- **The counter's room at `replicate`'s site**: its tasks, `chunks · replicas`, are at most the window's words
-(`chunks ≤ msg_len`), and the window does not wrap, so they are below `2^61`; with at most `2^48` threads the
+(`chunks ≤ msg_len`), and the window does not wrap, so they are below `2^61`; with at most `2^48` drains (`T`) the
 counter has room for `T + 2` batches past them. -/
 theorem repl_room [Kraken.Labels] (hw : NoWrap c.dst c.winBytes) (hT : T ≤ 2 ^ 48) :
     (replJob env c).tasks + 4096 * (T + 2) ≤ 2 ^ 64 := by

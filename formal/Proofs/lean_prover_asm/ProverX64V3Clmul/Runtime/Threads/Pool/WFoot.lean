@@ -41,7 +41,7 @@ stop entry; or on a path not walked, since `n₀`, not back yet (`WPos.drain`, `
 def WLater (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv : BitVec 64) (Bo : BitVec 64 → Prop)
     (i m : Nat) : Prop :=
   (∃ n t₀, n ≤ m ∧ (r.s n).thr i = some t₀ ∧ AtDrain k sp p (view t₀.st ((r.s n).view (arch lib Call Spawn) i)) ∧
-    ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') ∨
+    Arr r i n ∧ ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') ∨
   (∃ t, (r.s m).thr i = some t ∧ t.mode = .run ∧ WReg k sp p 205 t.st ∧ RetFrom k r p sp i m) ∨
   (∃ n₀, n₀ ≤ m ∧ StopAt r i n₀) ∨
   (∃ n₀, n₀ ≤ m ∧ OffFrom k r p sp cura q56 cv Bo i n₀ ∧ ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m')
@@ -78,7 +78,7 @@ theorem wpos_foot {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
   | into t s mid ht hr hat hs _ hb _ _ =>
     exact .inl ((foot_seg hsys hsp ht hr hat hs hb (fun q h ↦ .inl h) fun q h ↦ .inl h).mono (fun _ h ↦ h)
       fun _ h ↦ .inl h)
-  | drain n t₀ hnm ht₀ _ hd _ _ _ hne _ _ _ => exact .inr (.inl ⟨n, t₀, hnm, ht₀, hd, hne⟩)
+  | drain n t₀ hnm ht₀ _ hd har _ _ _ hne _ _ _ => exact .inr (.inl ⟨n, t₀, hnm, ht₀, hd, har, hne⟩)
   | ret t ht hr hw _ _ _ hF => exact .inr (.inr (.inl ⟨t, ht, hr, hw, hF⟩))
   | stop n₀ hle hst => exact .inr (.inr (.inr (.inl ⟨n₀, hle, hst⟩)))
   | off n₀ hle hfrom hnb _ => exact .inr (.inr (.inr (.inr ⟨n₀, hle, hfrom, hnb⟩)))
@@ -88,23 +88,23 @@ variable {X : Nat → MachineData} {job : Job} {J R : BitVec 64 → Prop} {W : C
 
 include hsys hsp in
 /-- **A worker at its exit, back from `drain`, is within its footprint** (`site_feet`'s `hret` at `WPos.ret`):
-worker `i` of the dispatch entered `drain` at `n i` and it first ended at `e`; from `e` to `m` it takes no step and at
+worker `i` entered the dispatch's drain `u` at `n u` and it first ended at `e`; from `e` to `m` it takes no step and at
 `m` it stands at the exit (205). Its buffer at `e` naming only what `drain` left (`hb`: `WrE`, by `wrE_after` from
 its footprint at its last move in `drain`), it reads and writes only `exited` (within `Wo i m`), its buffer naming
 only `WrE`. -/
 theorem ret_foot {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hl205 : ¬ lib (Host.addrOf (k + 205))) {p sp : BitVec 64} (hnw : NoWrap p poolBytes)
     {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo : Nat → Nat → BitVec 64 → Prop}
-    {b i e m : Nat} (hDi : D i) (hne : n i ≤ e) (hem : e ≤ m) (hmb : m < b)
-    (hb : BufIn r i e (WrE r i (n i) (X i) W S (wk i) (B i) e))
+    {b i u e m : Nat} (hDu : D u) (hne : n u ≤ e) (hem : e ≤ m) (hmb : m < b)
+    (hb : BufIn r i e (WrE r i (n u) (X u) W S (wk u) (B u) e))
     (hstill : ∀ m', e ≤ m' → m' < m → ¬ IS r i m') {t : Thr MachineState} (ht : (r.s m).thr i = some t)
     (hr : t.mode = .run) (hw : WReg k sp p 205 t.st)
     (hmX : Mapped ((r.s m).view (arch lib Call Spawn) i) (exitedAt p) 8)
     (hXW : ∀ q, InRange (exitedAt p) 8 q → Wo i m q) :
-    FootAt r i m (fun q ↦ Wo i m q ∨ (KpD D n b i m ∧ WrE r i (n i) (X i) W S (wk i) (B i) m q))
+    FootAt r i m (fun q ↦ Wo i m q ∨ (KpD D n b u m ∧ WrE r i (n u) (X u) W S (wk u) (B u) m q))
       (InRange (exitedAt p) 8) :=
   foot_exit hsys hsp hp hl205 hnw ht hr hw hmX (bufIn_still hb m hem hstill)
-    (fun q h ↦ .inr ⟨⟨hDi, by omega, hmb⟩, h.mono hem⟩) fun q h ↦ .inl (hXW q h)
+    (fun q h ↦ .inr ⟨⟨hDu, by omega, hmb⟩, h.mono hem⟩) fun q h ↦ .inl (hXW q h)
 
 end
 

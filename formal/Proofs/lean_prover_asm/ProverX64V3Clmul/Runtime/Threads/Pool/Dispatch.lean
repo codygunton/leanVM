@@ -4,10 +4,11 @@ import ProverX64V3Clmul.Runtime.Threads.Pool.Position
 /-!
 # A dispatch's threads at a site, together (threads, step 2)
 
-A site whose claims are a confined walk (`Site/Generic.lean`), for `Pool/SiteFeet.lean`'s `site_feet`: the threads
-`D` of one dispatch, thread `j` entering `drain` at `n j` with its frame data `X j` (`SiteEntry`). Thread `j` is in
-`drain` at `m` (`InD`) from `n j` until it first stands where `drain` has ended (`Ended`, at its return or a stop
-entry), within the window `[a, b)`; it needs its rely from `n j` to `b` (`KpD`).
+A site whose claims are a confined walk (`Site/Generic.lean`), for `Pool/SiteFeet.lean`'s `site_feet`: the drains
+`D` of one dispatch, drain `u` entered by thread `th u` at `n u` with its frame data `X u` (`SiteEntry`). One thread
+may run several drains of a dispatch, one after another. Drain `u` runs at `m` (`InD`) from `n u` until its thread
+first stands where it has ended (`Ended`, at its return or a stop entry), within the window `[a, b)`; it needs its
+rely from `n u` to `b` (`KpD`).
 
 - `entry_rd`: one thread's `drain` up to `M` (`site_drain_rd`), its rely from `KC` kept, `NoRd` and `RelyRest`;
 - `rd_foot`: from that up to `m + 1`, a thread still in `drain` at `m` is within its footprint there;
@@ -94,18 +95,18 @@ theorem rd_foot {j n m : Nat} {x : MachineData} {wk : Nat} {F B : BitVec 64 → 
     · exact ⟨foot_in_drain hc h0 hft hrd hnm h, fun a b v b₁ v' b₂ h1 h2 h3 ↦ hxo a b v b₁ v' b₂ h1 h2 (by omega)⟩
     · exact absurd (ended_of ht' hr' hend) (hne n' h1 h)
 
-/-- Thread `j` of the dispatch `D` is in `drain` at `m`: from its entry `n j`, within the window, not yet where
-`drain` has ended. -/
-def InD (r : Run (arch lib Call Spawn)) (D : Nat → Prop) (n : Nat → Nat) (X : Nat → MachineData)
-    (Stp : MachineState → Prop) (b j m : Nat) : Prop :=
-  D j ∧ n j ≤ m ∧ m < b ∧ ∀ n', n j ≤ n' → n' ≤ m → ¬ Ended r j (X j) Stp n'
+/-- Drain `u` of the dispatch `D` runs at `m`: from its entry `n u`, within the window, its thread `th u` not yet
+where it has ended. -/
+def InD (r : Run (arch lib Call Spawn)) (D : Nat → Prop) (th n : Nat → Nat) (X : Nat → MachineData)
+    (Stp : MachineState → Prop) (b u m : Nat) : Prop :=
+  D u ∧ n u ≤ m ∧ m < b ∧ ∀ n', n u ≤ n' → n' ≤ m → ¬ Ended r (th u) (X u) Stp n'
 
-/-- Thread `j` of the dispatch `D` needs its rely at `m`: from its entry `n j`, within the window. -/
-def KpD (D : Nat → Prop) (n : Nat → Nat) (b j m : Nat) : Prop := D j ∧ n j ≤ m ∧ m < b
+/-- Drain `u` of the dispatch `D` needs its rely at `m`: from its entry `n u`, within the window. -/
+def KpD (D : Nat → Prop) (n : Nat → Nat) (b u m : Nat) : Prop := D u ∧ n u ≤ m ∧ m < b
 
 variable {X : Nat → MachineData} {cell : Nat → BitVec 64} {wk : Nat → Nat} {ctr : BitVec 64}
 
-/-- **The program's bytes of a dispatch**: the job's (`J`), the claims' (`W`), the counter's, and what each thread of
+/-- **The program's bytes of a dispatch**: the job's (`J`), the claims' (`W`), the counter's, and what each drain of
 the dispatch keeps (`KR`: `drain`'s bytes, what the claims read, its stack, its `WORKER_ID` cell, the GOT slots). The
 library owns none of them in any state of the run: each is a byte of a live block, of the image, or of a thread's own
 bytes (`hlive`; `ownOff_of`, `OwnApart`). -/

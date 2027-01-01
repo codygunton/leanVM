@@ -442,19 +442,19 @@ entry of `drain` by worker `i` from its loop, joined there, its buffer naming on
 A site gives it up to the next opening: past it a worker's `drain` runs another job. -/
 structure DrainHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura cv : BitVec 64) (T i N : Nat) : Prop where
   drain : ∀ n t, (r.s n).thr i = some t → t.mode = .run →
-    AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → JoinedH r p i n →
+    AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → Arr r i n → JoinedH r p i n →
     BufIn r i n (InRange (wframe sp) 80) → ∀ M, n ≤ M → M ≤ N → NoStopBefore r T M →
     (∀ m, m < M → PoolAt r p T m) →
     (∀ n', n ≤ n' → n' < M → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') →
     ∃ J, DrainWalk.SafeAt r i n (F := WordByte p) (view t.st ((r.s n).view (arch lib Call Spawn) i)).data J AtStop M
   drainW : ∀ n t, (r.s n).thr i = some t → t.mode = .run →
-    AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → JoinedH r p i n →
+    AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → Arr r i n → JoinedH r p i n →
     BufIn r i n (InRange (wframe sp) 80) → ∀ m, n ≤ m → m < N →
     (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') → IS r i m →
     ∀ q, FWordByte sp q →
       ((r.s (m + 1)).view (arch lib Call Spawn) i).get? q = ((r.s m).view (arch lib Call Spawn) i).get? q
   drainX : ∀ n t, (r.s n).thr i = some t → t.mode = .run →
-    AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → JoinedH r p i n →
+    AtDrain k sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)) → Arr r i n → JoinedH r p i n →
     BufIn r i n (InRange (wframe sp) 80) → ∀ m, n ≤ m → m < N →
     (∀ n', n ≤ n' → n' ≤ m → ¬ Ended r i (view t.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n') →
     IS r i m →

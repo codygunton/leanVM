@@ -90,8 +90,17 @@ pieces, within the horizon `m < b`, no worker at a stop entry before `b`: `hNS`)
 `pool_feet_at`'s; the site's are `site_rely_at`'s and `entry_rd`'s (the layout `hl`, the counter `hc0`, `hm0`,
 `hroom`, the entries `E`, thread 0's phase `Q`, `hAq`, `hBq`, the apartness `hCo`, `hCr`, `hB0`, `hBc`, `hCc`, the
 library `hAC` …), at `Wo`/`Ro` a worker's own footprint and reads (`WorkerOwn`, `RoW`) and thread 0's (`Wo0`, `Ro0`).
+The dispatch's threads are indexed by drain, not by thread: drain `u` is thread `th u`'s, entered at `n u` with
+`X u`. A worker may run two drains of one dispatch, one after the other: it reads the generation before the opening's
+bump lands, is delayed, and joins once the opening's `0` has landed on the entry word; after its exit it reads the
+new generation, unlike the one it last saw, and joins again while the entry word is still open. This is harmless in
+the real code: the job is written before the store that opens the entry word, the second drain reads the same job and
+claims only the tasks left on the shared counter, and each join is followed by one exit, so the wait's
+`exited = joins` counts both. So the apartness premises are between drains of different threads (`th i ≠ th j`).
 What a thread out of `drain` writes and reads comes from the table; left are:
-- `hent`: a worker at `drain`'s entry in the window is a thread of the dispatch entering there, with its data;
+- `hent`: a worker's arrival at `drain`'s entry in the window (`Arr`, its own step) is a drain of the dispatch, with
+  its data (the table holds each drain a thread runs at a move, so no premise says that a thread runs one at a
+  time);
 - `hmX`, `hXR`: `exited` mapped on a worker's view and among its reads (at its exit it came back from the dispatch's
   `drain`, `RetFrom`, `hent`);
 - `h0o`: thread 0, out of `drain` and `Q` before `b`, within `Wo0` and what its `drain` left, reading `Ro0`;
@@ -113,28 +122,30 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hT0 : 0 < L.T) (hT4 : 4 * L.T < 2 ^ 64) (htn : NoWrap (addrOf topologyLabel) topoBytes)
     {job : Job} {Inv : DataMem → Prop} {J R : BitVec 64 → Prop} {eff : Claim → DataMem → DataMem}
     {W : Claim → BitVec 64 → Prop} {S : Nat} {stop : MachineState → Prop} (hst : ∀ s, stop s → AtStop s)
-    (hroom : job.tasks + 4096 * (L.T + 2) ≤ 2 ^ 64)
+    -- the dispatch's drains lie in `U`, the counter has room for `|U| + 2` batches past the tasks
+    {U : Finset Nat} (hroom : job.tasks + 4096 * (U.card + 2) ≤ 2 ^ 64)
     -- the pool's pieces
     {sp0 : Nat → BitVec 64} {num : Nat → Nat} {Bo K : Nat → BitVec 64 → Prop}
     {Kb : Nat → Nat → BitVec 64 → Prop} {St : Nat → Prop}
-    -- the dispatch's threads
+    -- the dispatch's drains: drain `u` by thread `th u`, entered at `n u` with `X u`
     {X : Nat → MachineData} {cell : Nat → BitVec 64} {wk : Nat → Nat} {ctr : BitVec 64}
-    {D : Nat → Prop} {n : Nat → Nat} {F B : Nat → BitVec 64 → Prop}
+    {D : Nat → Prop} {th n : Nat → Nat} {F B : Nat → BitVec 64 → Prop}
     {Q : Nat → Nat → Prop} {Rq : Nat → Nat → DataMem → DataMem → Prop}
     -- the footprints: out of `drain`, thread 0's `Wo0`/`Ro0`, a worker's reads `RoW`; the table's and the site's
     {Wo0 Ro0 : Nat → BitVec 64 → Prop} {RoW : Nat → Nat → BitVec 64 → Prop}
     {Dw : Nat → Nat → BitVec 64 → Prop} {W0 : Nat → BitVec 64 → Prop} {Rt : Nat → Nat → BitVec 64 → Prop}
     {R0 : Nat → BitVec 64 → Prop} {Ex : Nat → Nat → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
-    (eDw : Dw = fun j m q ↦ (InD r D n X AtStop b j m ∧ WrD r j (n j) (X j) W S (wk j) (B j) m q) ∨
-      (KpD D n b j m ∧ WrE r j (n j) (X j) W S (wk j) (B j) m q))
+    (eDw : Dw = fun j m q ↦ ∃ u, th u = j ∧
+      ((InD r D th n X AtStop b u m ∧ WrD r j (n u) (X u) W S (wk u) (B u) m q) ∨
+        (KpD D n b u m ∧ WrE r j (n u) (X u) W S (wk u) (B u) m q)))
     (eW0 : W0 = fun m q ↦ Wo0 m q ∨ Dw 0 m q)
-    (eRt : Rt = fun j m q ↦
-      (InD r D n X AtStop b j m ∧ RdAt r j (n j) (X j) job (siteRd (X j) R W S (wk j)) m q) ∨ RoW j m q)
-    (eR0 : R0 = fun m q ↦
-      (InD r D n X AtStop b 0 m ∧ RdAt r 0 (n 0) (X 0) job (siteRd (X 0) R W S (wk 0)) m q) ∨ Ro0 m q)
-    (eEx : Ex = fun j m ↦ InD r D n X AtStop b j m →
-      FootAt r j m (WrD r j (n j) (X j) W S (wk j) (B j) m) (RdAt r j (n j) (X j) job (siteRd (X j) R W S (wk j)) m) ∧
-        XOn r j (X j) job (n j) (m + 1))
+    (eRt : Rt = fun j m q ↦ (∃ u, th u = j ∧ InD r D th n X AtStop b u m ∧
+      RdAt r j (n u) (X u) job (siteRd (X u) R W S (wk u)) m q) ∨ RoW j m q)
+    (eR0 : R0 = fun m q ↦ (∃ u, th u = 0 ∧ InD r D th n X AtStop b u m ∧
+      RdAt r 0 (n u) (X u) job (siteRd (X u) R W S (wk u)) m q) ∨ Ro0 m q)
+    (eEx : Ex = fun j m ↦ ∀ u, th u = j → InD r D th n X AtStop b u m →
+      FootAt r j m (WrD r j (n u) (X u) W S (wk u) (B u) m) (RdAt r j (n u) (X u) job (siteRd (X u) R W S (wk u)) m) ∧
+        XOn r j (X u) job (n u) (m + 1))
     (eWo : Wo = fun j m q ↦ (j = 0 ∧ Wo0 m q) ∨ (1 ≤ j ∧ j < L.T ∧ WorkerOwn L.p (sp0 j - 376#64) (Bo j) q))
     (eRo : Ro = fun j m q ↦ (j = 0 ∧ Ro0 m q) ∨ (1 ≤ j ∧ j < L.T ∧ RoW j m q))
     (h0 : BufsOk (r.s 0))
@@ -205,85 +216,96 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       ¬ Call.own (r.s (m + 1)).lib q)
     (hD : ∀ i m, St i → DtorsOnce r i m) (hmap : ∀ i m, St i → DtorsMapped r i m)
     -- the site: the layout, the counter, the entries
-    (hl : DispLay X job J R W cell S ctr) (hc0 : wordOf (r.s a).mem ctr 8 ≤ job.tasks)
+    (hl : DispLay th X job J R W cell S ctr) (hc0 : wordOf (r.s a).mem ctr 8 ≤ job.tasks)
     (hm0 : Mapped (r.s a).mem ctr 8) (hJs : ∀ m, a < m → m ≤ b → SomeOn r J m)
-    (hDT : ∀ j, D j → j < L.T)
-    (sh : ∀ j, D j → Shape L.T job Inv J R eff W)
-    (hrun : ∀ j, D j → SeqOffLib.Claims lib rt S L.T job (cell j) Inv J eff W (fun _ ↦ R) stop)
-    (E : ∀ j, D j → SiteEntry r j (n j) (X j) job Inv J R (cell j) S (wk j) L.T (F j))
+    (hDT : ∀ u, D u → th u < L.T) (hU : ∀ u, D u → u ∈ U)
+    (sh : ∀ u, D u → Shape L.T job Inv J R eff W)
+    (hrun : ∀ u, D u → SeqOffLib.Claims lib rt S L.T job (cell u) Inv J eff W (fun _ ↦ R) stop)
+    (E : ∀ u, D u → SiteEntry r (th u) (n u) (X u) job Inv J R (cell u) S (wk u) L.T (F u))
     {Bl : G → BitVec 64 → Nat → Prop} {Img Th : BitVec 64 → Prop}
     (hAC : ∀ g, Call.ok g → (∀ p n, Bl g p n → ∀ i < n, ¬ Call.own g (p + BitVec.ofNat 64 i)) ∧
       ∀ q, Img q → ¬ Call.own g q)
     (hok : ∀ k, Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
     (hlive : ∀ k q, DispB D X job J R W cell S ctr q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
-    (hbuf : ∀ j, D j → BufIn r j (n j) (B j)) (ha : ∀ j, D j → a ≤ n j)
-    (hrunK : ∀ j m, KpD D n b j m → ∃ t, (r.s m).thr j = some t ∧ t.mode = .run)
-    (hQ : ∀ j m, Q j m → ¬ InD r D n X AtStop b j m ∧ a ≤ m ∧ m < b)
+    (hbuf : ∀ u, D u → BufIn r (th u) (n u) (B u)) (ha : ∀ u, D u → a ≤ n u)
+    (hrunK : ∀ u m, KpD D n b u m → ∃ t, (r.s m).thr (th u) = some t ∧ t.mode = .run)
+    (hQ : ∀ j m, Q j m → (∀ u, th u = j → ¬ InD r D th n X AtStop b u m) ∧ a ≤ m ∧ m < b)
     (hAq : ∀ j M, (∀ m, m < M → Q j m → ¬ IS r j m →
         Rq j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
       ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
-        FootAt r j' m' (WrS r (InD r D n X AtStop b) (KpD D n b) n X W S wk B Wo j' m')
-          (RdS r (InD r D n X AtStop b) n X job R W S wk Ro j' m')) → Q j m →
-        FootAt r j m (fun q ↦ Wo j m q ∨ (KpD D n b j m ∧ WrE r j (n j) (X j) W S (wk j) (B j) m q)) (Ro j m))
+        FootAt r j' m' (WrS r (InD r D th n X AtStop b) (KpD D n b) th n X W S wk B Wo j' m')
+          (RdS r (InD r D th n X AtStop b) th n X job R W S wk Ro j' m')) → Q j m →
+        FootAt r j m (fun q ↦ Wo j m q ∨
+          ∃ u, th u = j ∧ KpD D n b u m ∧ WrE r j (n u) (X u) W S (wk u) (B u) m q) (Ro j m))
     (hBq : ∀ i m, Q i m → ¬ IS r i m →
-      (r.who m ≠ i → FootAt r (r.who m) m (WrS r (InD r D n X AtStop b) (KpD D n b) n X W S wk B Wo (r.who m) m)
-        (RdS r (InD r D n X AtStop b) n X job R W S wk Ro (r.who m) m)) →
+      (r.who m ≠ i → FootAt r (r.who m) m (WrS r (InD r D th n X AtStop b) (KpD D n b) th n X W S wk B Wo (r.who m) m)
+        (RdS r (InD r D th n X AtStop b) th n X job R W S wk Ro (r.who m) m)) →
       Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
-    (hCo : ∀ i j m, KpD D n b i m → ¬ InD r D n X AtStop b j m → j ≠ i →
-      ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ Wo j m q)
-    (hCr : ∀ i j m, KpD D n b i m → ¬ InD r D n X AtStop b j m → j ≠ i →
-      ∀ q, SW r i (n i) (X i) W S (wk i) m q → ¬ Ro j m q)
-    (hB0 : ∀ i j m, KpD D n b i m → KpD D n b j m → j ≠ i →
-      ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ B j q)
-    (hBc : ∀ j q, B j q → ¬ InRange ctr 8 q)
-    (hCc : ∀ j m, a ≤ m → m < b → ¬ InD r D n X AtStop b j m → ∀ q, InRange ctr 8 q → ¬ Wo j m q)
-    -- a worker's entry of `drain` in the window; `exited` at its exit; thread 0 out of `drain` and `Q`
+    (hCo : ∀ i j m, KpD D n b i m → (∀ u, th u = j → ¬ InD r D th n X AtStop b u m) → j ≠ th i →
+      ∀ q, KC r (th i) (n i) (X i) job R W (cell i) S (wk i) m q → ¬ Wo j m q)
+    (hCr : ∀ i j m, KpD D n b i m → (∀ u, th u = j → ¬ InD r D th n X AtStop b u m) → j ≠ th i →
+      ∀ q, SW r (th i) (n i) (X i) W S (wk i) m q → ¬ Ro j m q)
+    (hB0 : ∀ i j m, KpD D n b i m → KpD D n b j m → th j ≠ th i →
+      ∀ q, KC r (th i) (n i) (X i) job R W (cell i) S (wk i) m q → ¬ B j q)
+    (hBc : ∀ u q, B u q → ¬ InRange ctr 8 q)
+    (hCc : ∀ j m, a ≤ m → m < b → (∀ u, th u = j → ¬ InD r D th n X AtStop b u m) → ∀ q, InRange ctr 8 q →
+      ¬ Wo j m q)
+    -- a worker's arrival at `drain`'s entry in the window is a drain of the dispatch; `exited` at its exit; thread 0
+    -- out of `drain` and `Q`
     (hent : ∀ j n' t, 1 ≤ j → j < L.T → n' < b → (r.s n').thr j = some t →
-      AtDrain k (sp0 j - 376#64) L.p (view t.st ((r.s n').view (arch lib Call Spawn) j)) →
-      D j ∧ n j = n' ∧ X j = (view t.st ((r.s n').view (arch lib Call Spawn) j)).data)
+      AtDrain k (sp0 j - 376#64) L.p (view t.st ((r.s n').view (arch lib Call Spawn) j)) → Arr r j n' →
+      ∃ u, D u ∧ th u = j ∧ n u = n' ∧ X u = (view t.st ((r.s n').view (arch lib Call Spawn) j)).data)
     (hmX : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (exitedAt L.p) 8)
-    (h0o : ∀ m, m < b → ¬ InD r D n X AtStop b 0 m → ¬ Q 0 m →
-      FootAt r 0 m (fun q ↦ Wo0 m q ∨ (KpD D n b 0 m ∧ WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) m q)) (Ro0 m))
+    (h0o : ∀ m, m < b → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) → ¬ Q 0 m →
+      FootAt r 0 m (fun q ↦ Wo0 m q ∨
+        ∃ u, th u = 0 ∧ KpD D n b u m ∧ WrE r 0 (n u) (X u) W S (wk u) (B u) m q) (Ro0 m))
     -- a worker's `drain` keeps the pool's words (`F`) and its own (`WorkerWords`): entered at RSP `sp - 8`, its
     -- claims' stack in its stack, the counter and the claims' bytes off its words
-    (hFw : ∀ j, 1 ≤ j → j < L.T → D j → F j = WordByte L.p)
-    (hXsp : ∀ j, 1 ≤ j → j < L.T → D j → rspOf (X j) = (sp0 j - 376#64) - 8#64) (hS200 : S + 200 < 2 ^ 64)
-    (hOwnS : ∀ j, 1 ≤ j → j < L.T → D j → ∀ q, Own (X j) S q → InRange (L.stack j).1 (L.stack j).2 q)
+    (hFw : ∀ u, D u → 1 ≤ th u → th u < L.T → F u = WordByte L.p)
+    (hXsp : ∀ u, D u → 1 ≤ th u → th u < L.T → rspOf (X u) = (sp0 (th u) - 376#64) - 8#64)
+    (hS200 : S + 200 < 2 ^ 64)
+    (hOwnS : ∀ u, D u → 1 ≤ th u → th u < L.T → ∀ q, Own (X u) S q →
+      InRange (L.stack (th u)).1 (L.stack (th u)).2 q)
     (hcw : ∀ j, 1 ≤ j → j < L.T → ∀ q, InRange ctr 8 q → ¬ WorkerWords L j q)
     (hWw : ∀ j, 1 ≤ j → j < L.T → ∀ c q, W c q → ¬ WorkerWords L j q) :
     (∀ j m, FootAt r j m (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 j m)
       (PoolRd (· < b) L.T Rt R0 j m) ∧ Ex j m) ∧
     CtrUp r ctr a b ∧
-    (∀ j M, D j → n j ≤ M → M ≤ b →
-      SafeRd r j (n j) (F := F j) (X j) job (SiteJ Inv J (cell j) (wk j) (X j) S) AtStop (siteW (X j) W S (wk j))
-        (siteRd (X j) R W S (wk j)) M) ∧
+    (∀ u M, D u → n u ≤ M → M ≤ b →
+      SafeRd r (th u) (n u) (F := F u) (X u) job (SiteJ Inv J (cell u) (wk u) (X u) S) AtStop
+        (siteW (X u) W S (wk u)) (siteRd (X u) R W S (wk u)) M) ∧
     ∀ i m, Q i m → ¬ IS r i m →
       Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) := by
   -- the table's pieces, by their equations
-  have dwD : ∀ j m q, InD r D n X AtStop b j m → WrD r j (n j) (X j) W S (wk j) (B j) m q → Dw j m q := by
-    subst eDw; exact fun _ _ _ h1 h2 ↦ .inl ⟨h1, h2⟩
-  have dwE : ∀ j m q, KpD D n b j m → WrE r j (n j) (X j) W S (wk j) (B j) m q → Dw j m q := by
-    subst eDw; exact fun _ _ _ h1 h2 ↦ .inr ⟨h1, h2⟩
-  have rtD : ∀ j m q, InD r D n X AtStop b j m → RdAt r j (n j) (X j) job (siteRd (X j) R W S (wk j)) m q →
-      Rt j m q := by
-    subst eRt; exact fun _ _ _ h1 h2 ↦ .inl ⟨h1, h2⟩
-  have r0D : ∀ m q, InD r D n X AtStop b 0 m → RdAt r 0 (n 0) (X 0) job (siteRd (X 0) R W S (wk 0)) m q →
-      R0 m q := by
-    subst eR0; exact fun _ _ h1 h2 ↦ .inl ⟨h1, h2⟩
-  have exE : ∀ j m, Ex j m → InD r D n X AtStop b j m →
-      FootAt r j m (WrD r j (n j) (X j) W S (wk j) (B j) m) (RdAt r j (n j) (X j) job (siteRd (X j) R W S (wk j)) m) ∧
-        XOn r j (X j) job (n j) (m + 1) := by
+  have dwD : ∀ u j m q, th u = j → InD r D th n X AtStop b u m → WrD r j (n u) (X u) W S (wk u) (B u) m q →
+      Dw j m q := by
+    subst eDw; exact fun u _ _ _ hu h1 h2 ↦ ⟨u, hu, .inl ⟨h1, h2⟩⟩
+  have dwE : ∀ u j m q, th u = j → KpD D n b u m → WrE r j (n u) (X u) W S (wk u) (B u) m q → Dw j m q := by
+    subst eDw; exact fun u _ _ _ hu h1 h2 ↦ ⟨u, hu, .inr ⟨h1, h2⟩⟩
+  have rtD : ∀ u m q, InD r D th n X AtStop b u m →
+      RdAt r (th u) (n u) (X u) job (siteRd (X u) R W S (wk u)) m q → Rt (th u) m q := by
+    subst eRt; exact fun u _ _ h1 h2 ↦ .inl ⟨u, rfl, h1, h2⟩
+  have r0D : ∀ u m q, th u = 0 → InD r D th n X AtStop b u m →
+      RdAt r 0 (n u) (X u) job (siteRd (X u) R W S (wk u)) m q → R0 m q := by
+    subst eR0; exact fun u _ _ h0 h1 h2 ↦ .inl ⟨u, h0, h1, h2⟩
+  have exE : ∀ j m, Ex j m → ∀ u, th u = j → InD r D th n X AtStop b u m →
+      FootAt r j m (WrD r j (n u) (X u) W S (wk u) (B u) m) (RdAt r j (n u) (X u) job (siteRd (X u) R W S (wk u)) m) ∧
+        XOn r j (X u) job (n u) (m + 1) := by
     subst eEx; exact fun _ _ h ↦ h
-  have exI : ∀ j m, (InD r D n X AtStop b j m →
-      FootAt r j m (WrD r j (n j) (X j) W S (wk j) (B j) m) (RdAt r j (n j) (X j) job (siteRd (X j) R W S (wk j)) m) ∧
-        XOn r j (X j) job (n j) (m + 1)) → Ex j m := by
+  have exI : ∀ j m, (∀ u, th u = j → InD r D th n X AtStop b u m →
+      FootAt r j m (WrD r j (n u) (X u) W S (wk u) (B u) m) (RdAt r j (n u) (X u) job (siteRd (X u) R W S (wk u)) m) ∧
+        XOn r j (X u) job (n u) (m + 1)) → Ex j m := by
     subst eEx; exact fun _ _ h ↦ h
-  -- a thread of the dispatch writing within `Dw` is within the table
-  have hdw : ∀ j m q, m < b → D j → Dw j m q → PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 j m q := by
-    intro j m q _ hD h
+  -- what the dispatch's drains write is within the table
+  have hdw : ∀ j m q, m < b → Dw j m q → PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 j m q := by
+    intro j m q _ h
+    have hjT : j < L.T := by
+      subst eDw
+      obtain ⟨u, rfl, h | h⟩ := h
+      exacts [hDT u h.1.1, hDT u h.1.1]
     rcases Nat.eq_zero_or_pos j with rfl | hj
     · exact .inr (.inl ⟨rfl, by subst eW0; exact .inr h⟩)
-    · exact .inr (.inr ⟨hj, hDT j hD, .inr (.inr (.inr (.inr h)))⟩)
+    · exact .inr (.inr ⟨hj, hjT, .inr (.inr (.inr (.inr h)))⟩)
   -- the site's footprint out of `drain` (`Wo`, `Ro`) within the table
   have hwo : ∀ j m q, Wo j m q → PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 j m q := by
     subst eWo
@@ -297,45 +319,57 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     rintro j m q (⟨rfl, h⟩ | ⟨h1, h2, h⟩)
     · exact .inr (.inl ⟨rfl, by subst eR0; exact .inr h⟩)
     · exact .inr (.inr ⟨h1, h2, by subst eRt; exact .inr h⟩)
-  have hrt : ∀ j m q, InD r D n X AtStop b j m → RdAt r j (n j) (X j) job (siteRd (X j) R W S (wk j)) m q →
-      PoolRd (· < b) L.T Rt R0 j m q := by
-    intro j m q hin h
-    rcases Nat.eq_zero_or_pos j with rfl | hj
-    · exact .inr (.inl ⟨rfl, r0D m q hin h⟩)
-    · exact .inr (.inr ⟨hj, hDT j hin.1, rtD j m q hin h⟩)
+  have hrt : ∀ u j m q, th u = j → InD r D th n X AtStop b u m →
+      RdAt r j (n u) (X u) job (siteRd (X u) R W S (wk u)) m q → PoolRd (· < b) L.T Rt R0 j m q := by
+    intro u j m q hu hin h
+    subst hu
+    rcases Nat.eq_zero_or_pos (th u) with h0 | hj
+    · rw [h0] at h ⊢
+      exact .inr (.inl ⟨rfl, r0D u m q h0 hin h⟩)
+    · exact .inr (.inr ⟨hj, hDT u hin.1, rtD u m q hin h⟩)
   -- the table's footprint and `Ex` at a move of the window give the site's
   have hcv : ∀ j m, m < b →
       FootAt r j m (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 j m) (PoolRd (· < b) L.T Rt R0 j m) ∧
         Ex j m →
-      FootAt r j m (WrS r (InD r D n X AtStop b) (KpD D n b) n X W S wk B Wo j m)
-        (RdS r (InD r D n X AtStop b) n X job R W S wk Ro j m) := by
+      FootAt r j m (WrS r (InD r D th n X AtStop b) (KpD D n b) th n X W S wk B Wo j m)
+        (RdS r (InD r D th n X AtStop b) th n X job R W S wk Ro j m) := by
     intro j m hmb ⟨hf, hx⟩
-    by_cases hin : InD r D n X AtStop b j m
-    · exact (exE j m hx hin).1.mono (fun q h ↦ .inl ⟨hin, h⟩) fun q h ↦ .inl ⟨hin, h⟩
-    subst eDw eW0 eRt eR0 eWo eRo
-    refine hf.mono (fun q h ↦ .inr ⟨hin, ?_⟩) fun q h ↦ .inr ⟨hin, ?_⟩
-    · rcases h with hM | ⟨rfl, hw | ⟨hi, -⟩ | hd⟩ | ⟨h1, h2, hw⟩
+    by_cases hin : ∃ u, th u = j ∧ InD r D th n X AtStop b u m
+    · obtain ⟨u, hu, hin⟩ := hin
+      exact (exE j m hx u hu hin).1.mono (fun q h ↦ .inl ⟨u, hu, hin, h⟩) fun q h ↦ .inl ⟨u, hu, hin, h⟩
+    have hno : ∀ u, th u = j → ¬ InD r D th n X AtStop b u m := fun u hu h ↦ hin ⟨u, hu, h⟩
+    -- what the dispatch's drains write, out of any of them: what their buffers may still hold
+    have hdE : ∀ q, Dw j m q → ∃ u, th u = j ∧ KpD D n b u m ∧ WrE r j (n u) (X u) W S (wk u) (B u) m q := by
+      intro q h
+      subst eDw
+      obtain ⟨u, hu, ⟨hi, -⟩ | ⟨hk, hw⟩⟩ := h
+      · exact absurd hi (hno u hu)
+      · exact ⟨u, hu, hk, hw⟩
+    have hrE : ∀ q, (∃ u, th u = j ∧ InD r D th n X AtStop b u m ∧
+        RdAt r j (n u) (X u) job (siteRd (X u) R W S (wk u)) m q) → False := fun q ⟨u, hu, hi, _⟩ ↦ hno u hu hi
+    subst eW0 eRt eR0 eWo eRo
+    refine hf.mono (fun q h ↦ .inr ⟨hno, ?_⟩) fun q h ↦ .inr ⟨hno, ?_⟩
+    · rcases h with hM | ⟨rfl, hw | hd⟩ | ⟨h1, h2, hw⟩
       · exact absurd hmb hM
       · exact .inl (.inl ⟨rfl, hw⟩)
-      · exact absurd hi hin
-      · exact .inr hd
-      · rcases workerFoot_cases hw with ho | ⟨hi, -⟩ | hd
+      · exact .inr (hdE q hd)
+      · rcases workerFoot_cases hw with ho | hd
         · exact .inl (.inr ⟨h1, h2, ho⟩)
-        · exact absurd hi hin
-        · exact .inr hd
-    · rcases h with hM | ⟨rfl, ⟨hi, -⟩ | ho⟩ | ⟨h1, h2, ⟨hi, -⟩ | ho⟩
+        · exact .inr (hdE q hd)
+    · rcases h with hM | ⟨rfl, hi | ho⟩ | ⟨h1, h2, hi | ho⟩
       · exact absurd hmb hM
-      · exact absurd hi hin
+      · exact (hrE q hi).elim
       · exact .inl ⟨rfl, ho⟩
-      · exact absurd hi hin
+      · exact (hrE q hi).elim
       · exact .inr ⟨h1, h2, ho⟩
   -- the words a worker's `drain` keeps: off what `drain` writes, and the library's never
-  have hKd : ∀ j, 1 ≤ j → j < L.T → D j → ∀ q, FWordByte (sp0 j - 376#64) q ∨
-        XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
-      ¬ InRange (frame (X j)) 88 q ∧ ¬ InRange ctr 8 q ∧ ¬ Own (X j) S q ∧ ∀ c, ¬ W c q := fun j hj hjT hD q hq ↦
-    have hno := words_not_own (hPF0 j hj hjT).hY (hXsp j hj hjT hD) hS200 (hOwnS j hj hjT hD) hq
-    have hw := words_in (hPF0 j hj hjT) hq
-    ⟨fun hf ↦ hno (own_fr (hl.geo j) hf), fun hc ↦ hcw j hj hjT q hc hw, hno, fun c hc ↦ hWw j hj hjT c q hc hw⟩
+  have hKd : ∀ u, D u → 1 ≤ th u → th u < L.T → ∀ q, FWordByte (sp0 (th u) - 376#64) q ∨
+        XB (Start.blockOf (L.tls (th u)).1 (addrOf currentDtpoffLabel)) (L.record (th u) + 16#64) q →
+      ¬ InRange (frame (X u)) 88 q ∧ ¬ InRange ctr 8 q ∧ ¬ Own (X u) S q ∧ ∀ c, ¬ W c q := fun u hD hj hjT q hq ↦
+    have hno := words_not_own (hPF0 (th u) hj hjT).hY (hXsp u hD hj hjT) hS200 (hOwnS u hD hj hjT) hq
+    have hw := words_in (hPF0 (th u) hj hjT) hq
+    ⟨fun hf ↦ hno (own_fr (hl.geo u) hf), fun hc ↦ hcw (th u) hj hjT q hc hw, hno,
+      fun c hc ↦ hWw (th u) hj hjT c q hc hw⟩
   have hKl : ∀ j, 1 ≤ j → j < L.T → ∀ k q, FWordByte (sp0 j - 376#64) q ∨
         XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
       ¬ Call.own (r.s k).lib q := fun j hj hjT k q hq ↦ by
@@ -352,68 +386,74 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     · exact ownOff_of hAC (hok k) (.inl h)
     · exact ownOff_of hAC (hok k) (.inr h)
     · exact hTh _ q h
-  have hLg : ∀ j, D j → ∀ k, siteLg Call (X j) job J R (cell j) S (r.s k).lib := fun j hD k q hq ↦
-    hlo k q (hq.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inr (.inr ⟨j, hD, h⟩)))
-      fun h ↦ .inr (.inr (.inl (hl.ctrX j ▸ h))))
-  have hlb : ∀ i m, KpD D n b i m → r.who m ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q →
+  have hLg : ∀ u, D u → ∀ k, siteLg Call (X u) job J R (cell u) S (r.s k).lib := fun u hD k q hq ↦
+    hlo k q (hq.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inr (.inr ⟨u, hD, h⟩)))
+      fun h ↦ .inr (.inr (.inl (hl.ctrX u ▸ h))))
+  have hlb : ∀ i m, KpD D n b i m → r.who m ≠ th i → ∀ q, KC r (th i) (n i) (X i) job R W (cell i) S (wk i) m q →
       ¬ Call.own (r.s (m + 1)).lib q := fun i m hi _ q hq ↦
     hlo (m + 1) q (hq.elim (fun h ↦ .inr (.inr (.inr ⟨i, hi.1, h⟩)))
       fun ⟨_, _, _, _, _, _, _, _, h⟩ ↦ .inr (.inl ⟨_, h⟩))
   have hlc : ∀ m q, InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q := fun m q h ↦
     hlo (m + 1) q (.inr (.inr (.inl h)))
-  have hInKp : ∀ j m, InD r D n X AtStop b j m → KpD D n b j m := fun _ _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
-  have hKp : ∀ j m, KpD D n b j m → a ≤ n j ∧ n j ≤ m ∧ m < b := fun j _ h ↦ ⟨ha j h.1, h.2⟩
-  -- thread `i`'s rely in `drain` at a move, from the table's footprints below it and the mover's
+  have hInKp : ∀ u m, InD r D th n X AtStop b u m → KpD D n b u m := fun _ _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
+  have hKp : ∀ u m, KpD D n b u m → a ≤ n u ∧ n u ≤ m ∧ m < b := fun u _ h ↦ ⟨ha u h.1, h.2⟩
+  -- the `lock xadd`s of a thread in a drain, from `Ex`
+  have hxo : ∀ j m, Ex j m → ∀ u, th u = j → InD r D th n X AtStop b u m → XOn r j (X u) job (n u) (m + 1) :=
+    fun j m hx u hu hin ↦ (exE j m hx u hu hin).2
+  -- drain `i`'s rely at a move, from the table's footprints below it and the mover's
   have hRl : ∀ i m, (∀ j m', m' < m →
         FootAt r j m' (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 j m')
-          (PoolRd (· < b) L.T Rt R0 j m') ∧ Ex j m') → KpD D n b i m → ¬ IS r i m →
-      (r.who m ≠ i → FootAt r (r.who m) m (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 (r.who m) m)
+          (PoolRd (· < b) L.T Rt R0 j m') ∧ Ex j m') → KpD D n b i m → ¬ IS r (th i) m →
+      (r.who m ≠ th i → FootAt r (r.who m) m
+        (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 (r.who m) m)
         (PoolRd (· < b) L.T Rt R0 (r.who m) m) ∧ Ex (r.who m) m) →
-      Lift.Keeps (KC r i (n i) (X i) job R W (cell i) S (wk i) m)
-        ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) ∧
-      NoRd r i (n i) (X i) W S (wk i) m ∧
-      RelyRest (X i) J S ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) :=
+      Lift.Keeps (KC r (th i) (n i) (X i) job R W (cell i) S (wk i) m)
+        ((r.s m).view (arch lib Call Spawn) (th i)) ((r.s (m + 1)).view (arch lib Call Spawn) (th i)) ∧
+      NoRd r (th i) (n i) (X i) W S (wk i) m ∧
+      RelyRest (X i) J S ((r.s m).view (arch lib Call Spawn) (th i))
+        ((r.s (m + 1)).view (arch lib Call Spawn) (th i)) :=
     fun i m hg hi hn hf ↦
-    site_rely_at hl hc0 hm0 hroom hJs (fun j _ h ↦ hbuf j h.1) hInKp hKp (fun j _ h ↦ hDT j h.1) hrunK hCo hCr hB0
+    site_rely_at hl hc0 hm0 hroom hJs (fun u _ h ↦ hbuf u h.1) hInKp hKp (fun u _ h ↦ hU u h.1) hrunK hCo hCr hB0
       hBc hCc hlb hlc h0
-      (fun j m' _ h2 ↦ ⟨hcv j m' (by have := hi.2.2; omega) (hg j m' h2), fun hin ↦ (exE j m' (hg j m' h2).2 hin).2⟩)
-      hi hn fun hw ↦ ⟨hcv _ m hi.2.2 (hf hw), fun hin ↦ (exE _ m (hf hw).2 hin).2⟩
-  -- a thread's `drain` up to `M ≤ b`, its rely from the table's footprints below `M`
+      (fun j m' _ h2 ↦ ⟨hcv j m' (by have := hi.2.2; omega) (hg j m' h2), hxo j m' (hg j m' h2).2⟩)
+      hi hn fun hw ↦ ⟨hcv _ m hi.2.2 (hf hw), hxo _ m (hf hw).2⟩
+  -- a drain up to `M ≤ b`, its rely from the table's footprints below `M`
   have hsafe : ∀ M, M ≤ b → (∀ j m, m < M →
         FootAt r j m (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 j m)
-          (PoolRd (· < b) L.T Rt R0 j m) ∧ Ex j m) → ∀ j, D j → n j ≤ M →
-      SafeRd r j (n j) (F := F j) (X j) job (SiteJ Inv J (cell j) (wk j) (X j) S) AtStop (siteW (X j) W S (wk j))
-        (siteRd (X j) R W S (wk j)) M := fun M hMb hg j hD hnM ↦
-    have hR := fun m (h1 : n j ≤ m) (h2 : m < M) (hIS : ¬ IS r j m) ↦
-      hRl j m (fun j' m' h ↦ hg j' m' (by omega)) ⟨hD, h1, by omega⟩ hIS fun _ ↦ hg _ m h2
-    entry_rd hC0 hLA hlibM hspM hpD hlibP hT0 hT4 hroom' htn hst DrainWalk.noMem_atStop hsys hsp (sh j hD) (hrun j hD)
-      (E j hD) (hLg j hD) hnM (fun m h1 h2 hIS ↦ ⟨(hR m h1 h2 hIS).1, (hR m h1 h2 hIS).2.1⟩)
+          (PoolRd (· < b) L.T Rt R0 j m) ∧ Ex j m) → ∀ u, D u → n u ≤ M →
+      SafeRd r (th u) (n u) (F := F u) (X u) job (SiteJ Inv J (cell u) (wk u) (X u) S) AtStop
+        (siteW (X u) W S (wk u)) (siteRd (X u) R W S (wk u)) M := fun M hMb hg u hD hnM ↦
+    have hR := fun m (h1 : n u ≤ m) (h2 : m < M) (hIS : ¬ IS r (th u) m) ↦
+      hRl u m (fun j' m' h ↦ hg j' m' (by omega)) ⟨hD, h1, by omega⟩ hIS fun _ ↦ hg _ m h2
+    entry_rd hC0 hLA hlibM hspM hpD hlibP hT0 hT4 hroom' htn hst DrainWalk.noMem_atStop hsys hsp (sh u hD) (hrun u hD)
+      (E u hD) (hLg u hD) hnM (fun m h1 h2 hIS ↦ ⟨(hR m h1 h2 hIS).1, (hR m h1 h2 hIS).2.1⟩)
       (fun m h1 h2 hIS ↦ (hR m h1 h2 hIS).2.2)
-  -- a thread in `drain` at `m`, with its rely at the moves of `drain` before `M > m`, is within `drain`'s footprint
-  have hAd : ∀ j M, (∀ m, m < M → InD r D n X AtStop b j m → ¬ IS r j m →
-        Lift.Keeps (KC r j (n j) (X j) job R W (cell j) S (wk j) m)
-          ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j) ∧
-        NoRd r j (n j) (X j) W S (wk j) m ∧
-        RelyRest (X j) J S ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
-      ∀ m, m < M → InD r D n X AtStop b j m →
-        FootAt r j m (WrD r j (n j) (X j) W S (wk j) (B j) m)
-          (RdAt r j (n j) (X j) job (siteRd (X j) R W S (wk j)) m) ∧ XOn r j (X j) job (n j) (m + 1) := by
-    intro j M hk m hm hj
+  -- a drain running at `m`, with its rely at its moves before `M > m`, is within `drain`'s footprint
+  have hAd : ∀ u M, (∀ m, m < M → InD r D th n X AtStop b u m → ¬ IS r (th u) m →
+        Lift.Keeps (KC r (th u) (n u) (X u) job R W (cell u) S (wk u) m)
+          ((r.s m).view (arch lib Call Spawn) (th u)) ((r.s (m + 1)).view (arch lib Call Spawn) (th u)) ∧
+        NoRd r (th u) (n u) (X u) W S (wk u) m ∧
+        RelyRest (X u) J S ((r.s m).view (arch lib Call Spawn) (th u))
+          ((r.s (m + 1)).view (arch lib Call Spawn) (th u))) →
+      ∀ m, m < M → InD r D th n X AtStop b u m →
+        FootAt r (th u) m (WrD r (th u) (n u) (X u) W S (wk u) (B u) m)
+          (RdAt r (th u) (n u) (X u) job (siteRd (X u) R W S (wk u)) m) ∧ XOn r (th u) (X u) job (n u) (m + 1) := by
+    intro u M hk m hm hj
     obtain ⟨hD, hnm, hmb, hne⟩ := hj
-    have hin : ∀ m', n j ≤ m' → m' < m + 1 → InD r D n X AtStop b j m' := fun m' h1 h2 ↦
+    have hin : ∀ m', n u ≤ m' → m' < m + 1 → InD r D th n X AtStop b u m' := fun m' h1 h2 ↦
       ⟨hD, h1, by omega, fun n' h1' h2' ↦ hne n' h1' (by omega)⟩
     refine rd_foot (fun _ _ hw hq ↦ wrAt_ctr hl hw hq)
-      (entry_rd hC0 hLA hlibM hspM hpD hlibP hT0 hT4 hroom' htn hst DrainWalk.noMem_atStop hsys hsp (sh j hD)
-        (hrun j hD) (E j hD) (hLg j hD) (by omega)
+      (entry_rd hC0 hLA hlibM hspM hpD hlibP hT0 hT4 hroom' htn hst DrainWalk.noMem_atStop hsys hsp (sh u hD)
+        (hrun u hD) (E u hD) (hLg u hD) (by omega)
         (fun m' h1 h2 hIS ↦ ⟨(hk m' (by omega) (hin m' h1 h2) hIS).1, (hk m' (by omega) (hin m' h1 h2) hIS).2.1⟩)
-        (fun m' h1 h2 hIS ↦ (hk m' (by omega) (hin m' h1 h2) hIS).2.2)) hne (hbuf j hD) hnm
+        (fun m' h1 h2 hIS ↦ (hk m' (by omega) (hin m' h1 h2) hIS).2.2)) hne (hbuf u hD) hnm
   -- the table, one induction with the site's
   have hF := pool_feet_at (r := r) (k := k) (L := L) (rt := rt) (Hz := (· < b)) (sp0 := sp0) (num := num) (Bo := Bo)
     (K := K) (Kb := Kb) (Dw := Dw) (W0 := W0) (St := St) (Ro := Rt) (R0 := R0) (Ex := Ex) (box := box)
-    (In' := fun j m ↦ InD r D n X AtStop b j m ∨ Q j m)
-    (Rl' := fun i m d d' ↦ (InD r D n X AtStop b i m →
-      Lift.Keeps (KC r i (n i) (X i) job R W (cell i) S (wk i) m) d d' ∧ NoRd r i (n i) (X i) W S (wk i) m ∧
-        RelyRest (X i) J S d d') ∧ (Q i m → Rq i m d d'))
+    (In' := fun j m ↦ (∃ u, th u = j ∧ InD r D th n X AtStop b u m) ∨ Q j m)
+    (Rl' := fun i m d d' ↦ (∀ u, th u = i → InD r D th n X AtStop b u m →
+      Lift.Keeps (KC r i (n u) (X u) job R W (cell u) S (wk u) m) d d' ∧ NoRd r i (n u) (X u) W S (wk u) m ∧
+        RelyRest (X u) J S d d') ∧ (Q i m → Rq i m d d'))
     (hHz := fun m (hm : m < b) x hx ↦ hNS x (by omega)) (hHd := fun _ h ↦ Nat.lt_of_succ_lt h) (hp := hp) (hlibP := hlibP)
     (hl201 := hl201) (hl205 := hl205) (hsys := hsys) (hsp := hsp) (hst0 := hst0) (hnw := hnw) (h0 := h0)
     (hnone := hnone) (hmapG := hmapG) (hmapE := hmapE) (hmapEm := hmapEm) (hmapXm := hmapXm) (hT := hT)
@@ -429,71 +469,86 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       have hsf := fun M' (hM' : M' ≤ M) ↦ hsafe M' (by omega) fun j' m' h ↦ hg j' m' (by omega)
       -- `drain` keeps the loop frame's words and `CURRENT` and the count at each of its steps below `M`
       have hkeep : ∀ n' t, (r.s n').thr j = some t →
-          AtDrain k (sp0 j - 376#64) L.p (view t.st ((r.s n').view (arch lib Call Spawn) j)) →
+          AtDrain k (sp0 j - 376#64) L.p (view t.st ((r.s n').view (arch lib Call Spawn) j)) → Arr r j n' →
           ∀ m, n' ≤ m → m < M →
           (∀ n'', n' ≤ n'' → n'' ≤ m →
             ¬ Ended r j (view t.st ((r.s n').view (arch lib Call Spawn) j)).data AtStop n'') → IS r j m →
           Lift.Keeps (fun q ↦ FWordByte (sp0 j - 376#64) q ∨
               XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q)
             ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j) := by
-        intro n' t ht hat m h1 h2 hne hIS
-        obtain ⟨hD, rfl, hX⟩ := hent j n' t hj hjT (by omega) ht hat
+        intro n' t ht hat har m h1 h2 hne hIS
+        obtain ⟨u, hD, rfl, rfl, hX⟩ := hent j n' t hj hjT (by omega) ht hat har
         rw [← hX] at hne
-        exact keep_of_safeRd (hsf (m + 1) (by omega) j hD (by omega)) h1 hne hIS
-          (fun q hq ↦ have hk := hKd j hj hjT hD q hq
-            not_wrAt_of hk.1 (by rw [hl.ctrX j]; exact hk.2.1) (fun _ _ h ↦ h.elim (hk.2.2.2 _) hk.2.2.1) m)
-          (hKl j hj hjT (m + 1))
-      refine ⟨fun n' t ht _ hat _ _ M' h1 h2 _ _ _ ↦ ?_, fun n' t ht _ hat _ _ m h1 h2 hne hIS q hq ↦
-        hkeep n' t ht hat m h1 h2 hne hIS q (.inl hq), fun n' t ht _ hat _ _ m h1 h2 hne hIS q hq ↦
-        hkeep n' t ht hat m h1 h2 hne hIS q (.inr hq)⟩
-      obtain ⟨hD, rfl, hX⟩ := hent j n' t hj hjT (by omega) ht hat
+        exact keep_of_safeRd (hsf (m + 1) (by omega) u hD (by omega)) h1 hne hIS
+          (fun q hq ↦ have hk := hKd u hD hj hjT q hq
+            not_wrAt_of hk.1 (by rw [hl.ctrX u]; exact hk.2.1) (fun _ _ h ↦ h.elim (hk.2.2.2 _) hk.2.2.1) m)
+          (hKl (th u) hj hjT (m + 1))
+      refine ⟨fun n' t ht _ hat har _ _ M' h1 h2 _ _ _ ↦ ?_, fun n' t ht _ hat har _ _ m h1 h2 hne hIS q hq ↦
+        hkeep n' t ht hat har m h1 h2 hne hIS q (.inl hq), fun n' t ht _ hat har _ _ m h1 h2 hne hIS q hq ↦
+        hkeep n' t ht hat har m h1 h2 hne hIS q (.inr hq)⟩
+      obtain ⟨u, hD, rfl, rfl, hX⟩ := hent j n' t hj hjT (by omega) ht hat har
       rw [← hX]
-      have h := hsf M' h2 j hD h1
-      rw [hFw j hj hjT hD] at h
-      exact ⟨_, safe_of_foot r j (n j) (foot_of_rd r j (n j) h)⟩)
-    (hdr := fun j m hj hjT (hmb : m < b) ⟨n', t₀, hnm, ht₀, hat, hne⟩ ↦ by
-      obtain ⟨hD, rfl, hX⟩ := hent j n' t₀ hj hjT (by omega) ht₀ hat
+      have h := hsf M' h2 u hD h1
+      rw [hFw u hD hj hjT] at h
+      exact ⟨_, safe_of_foot r (th u) (n u) (foot_of_rd r (th u) (n u) h)⟩)
+    (hdr := fun j m hj hjT (hmb : m < b) ⟨n', t₀, hnm, ht₀, hat, har, hne⟩ ↦ by
+      obtain ⟨u, hD, hu, rfl, hX⟩ := hent j n' t₀ hj hjT (by omega) ht₀ hat har
       rw [← hX] at hne
-      exact .inl ⟨hD, hnm, hmb, hne⟩)
-    (hret := fun j m hj hjT (hmb : m < b) hg ⟨t, ht, hr, hw, n', e, t₀, hne, hem, ht₀, hat, hnE, hstill⟩ ↦ by
-      obtain ⟨hD, rfl, hX⟩ := hent j n' t₀ hj hjT (by omega) ht₀ hat
+      exact .inl ⟨u, hu, hD, hnm, hmb, fun n'' h1 h2 ↦ by rw [hu]; exact hne n'' h1 h2⟩)
+    (hret := fun j m hj hjT (hmb : m < b) hg ⟨t, ht, hr, hw, n', e, t₀, hne, hem, ht₀, hat, har, hnE, hstill⟩ ↦ by
+      obtain ⟨u, hD, rfl, rfl, hX⟩ := hent j n' t₀ hj hjT (by omega) ht₀ hat har
       rw [← hX] at hnE
-      -- its buffer at `e` names only what `drain` left: at its entry `B j`, after a move in `drain` by `wrE_after`
-      have hb : BufIn r j e (WrE r j (n j) (X j) W S (wk j) (B j) e) := by
+      -- its buffer at `e` names only what `drain` left: at its entry `B u`, after a move in `drain` by `wrE_after`
+      have hb : BufIn r (th u) e (WrE r (th u) (n u) (X u) W S (wk u) (B u) e) := by
         rcases Nat.eq_or_lt_of_le hne with h | h
-        · rw [← h]; exact (hbuf j hD).mono fun _ h ↦ .inl h
-        · have hin : InD r D n X AtStop b j (e - 1) :=
+        · rw [← h]; exact (hbuf u hD).mono fun _ h ↦ .inl h
+        · have hin : InD r D th n X AtStop b u (e - 1) :=
             ⟨hD, by omega, by omega, fun n' g1 g2 ↦ hnE n' g1 (by omega)⟩
-          have hb := wrE_after (exE j (e - 1) (hg j (e - 1) (by omega)).2 hin).1
-            (fun q hq ↦ by rw [hl.ctrX j]; exact hBc j q hq) (fun q hw hq ↦ wrAt_ctr hl hw hq) (by omega)
+          have hb := wrE_after (exE (th u) (e - 1) (hg (th u) (e - 1) (by omega)).2 u rfl hin).1
+            (fun q hq ↦ by rw [hl.ctrX u]; exact hBc u q hq) (fun q hw hq ↦ wrAt_ctr hl hw hq) (by omega)
           rwa [show e - 1 + 1 = e by omega] at hb
       exact (ret_foot hsys hsp hp hl205 hnw (Wo := fun _ _ q ↦ InRange (exitedAt L.p) 8 q) hD hne hem hmb hb hstill
-        ht hr hw (hmX j m hj hjT) fun _ h ↦ h).mono
-        (fun q h ↦ h.elim .inl fun h ↦ .inr (dwE j m q h.1 h.2)) fun q h ↦ by
-          subst eRt; exact .inr (hXR j m hj hjT hmb q h))
+        ht hr hw (hmX (th u) m hj hjT) fun _ h ↦ h).mono
+        (fun q h ↦ h.elim .inl fun h ↦ .inr (dwE u _ m q rfl h.1 h.2)) fun q h ↦ by
+          subst eRt; exact .inr (hXR (th u) m hj hjT hmb q h))
     (h0F := fun m (hmb : m < b) _ hn ↦
-      (h0o m hmb (fun h ↦ hn (.inl h)) fun h ↦ hn (.inr h)).mono
-        (fun q h ↦ by subst eW0; exact h.elim .inl fun h ↦ .inr (dwE 0 m q h.1 h.2))
+      (h0o m hmb (fun u hu h ↦ hn (.inl ⟨u, hu, h⟩)) fun h ↦ hn (.inr h)).mono
+        (fun q h ↦ by
+          subst eW0
+          rcases h with h | ⟨u, hu, hk, hw⟩
+          · exact .inl h
+          · exact .inr (dwE u 0 m q hu hk hw))
         fun q h ↦ by subst eR0; exact .inr h)
-    (hEo := fun j m hn ↦ exI j m fun h ↦ absurd (.inl h) hn)
+    (hEo := fun j m hn ↦ exI j m fun u hu h ↦ (hn (.inl ⟨u, hu, h⟩)).elim)
     (hA := fun j M hrely m hmM hg hin ↦ by
-      rcases hin with hin | hq
-      · have h := hAd j M (fun m' h1 h2 h3 ↦ (hrely m' h1 (.inl h2) h3).1 h2) m hmM hin
-        exact ⟨h.1.mono (fun q hw ↦ hdw j m q hin.2.2.1 hin.1 (dwD j m q hin hw)) fun q hr ↦ hrt j m q hin hr,
-          exI j m fun _ ↦ h⟩
+      -- each drain of thread `j` running at `m` is within `drain`'s footprint, from its rely below `M`
+      have hAj : ∀ u, th u = j → InD r D th n X AtStop b u m →
+          FootAt r j m (WrD r j (n u) (X u) W S (wk u) (B u) m)
+            (RdAt r j (n u) (X u) job (siteRd (X u) R W S (wk u)) m) ∧ XOn r j (X u) job (n u) (m + 1) := by
+        intro u hu hu'
+        subst hu
+        exact hAd u M (fun m' h1 h2 h3 ↦ (hrely m' h1 (.inl ⟨u, rfl, h2⟩) h3).1 u rfl h2) m hmM hu'
+      rcases hin with ⟨u, hu, hin⟩ | hq
+      · have h := hAj u hu hin
+        exact ⟨h.1.mono (fun q hw ↦ hdw j m q hin.2.2.1 (dwD u j m q hu hin hw)) fun q hr ↦ hrt u j m q hu hin hr,
+          exI j m hAj⟩
       · obtain ⟨hnq, -, hmb⟩ := hQ j m hq
         have h := hAq j M (fun m' h1 h2 h3 ↦ (hrely m' h1 (.inr h2) h3).2 h2) m hmM
           (fun j' m' _ h2 ↦ hcv j' m' (by omega) (hg j' m' h2)) hq
-        exact ⟨h.mono (fun q hw ↦ hw.elim (hwo j m q) fun h ↦ hdw j m q hmb h.1.1 (dwE j m q h.1 h.2))
-          (hro j m), exI j m fun h ↦ absurd h hnq⟩)
+        exact ⟨h.mono (fun q hw ↦ hw.elim (hwo j m q) fun ⟨u, hu, hk, hw⟩ ↦
+            hdw j m q hmb (dwE u j m q hu hk hw))
+          (hro j m), exI j m fun u hu h ↦ absurd h (hnq u hu)⟩)
     (hB := fun i m hg hin hn hmv ↦
-      ⟨fun hIn ↦ hRl i m hg (hInKp i m hIn) hn hmv, fun hq ↦
+      ⟨fun u hu hIn ↦ by
+        subst hu
+        exact hRl u m hg (hInKp u m hIn) hn hmv, fun hq ↦
         hBq i m hq hn fun hw ↦ hcv _ m (hQ i m hq).2.2 (hmv hw)⟩)
-  refine ⟨hF, ?_, fun j M hD h1 h2 ↦ hsafe M h2 (fun j' m _ ↦ hF j' m) j hD h1, fun i m hq hn ↦
+  refine ⟨hF, ?_, fun u M hD h1 h2 ↦ hsafe M h2 (fun j' m _ ↦ hF j' m) u hD h1, fun i m hq hn ↦
     hBq i m hq hn fun hw ↦ hcv _ m (hQ i m hq).2.2 (hF _ m)⟩
-  exact (ctrUp_feet (T := L.T) hl hc0 hm0 hroom (In := InD r D n X AtStop b) (n := n)
-    (fun j _ h ↦ ⟨hDT j h.1, h.2.1⟩) (fun m _ h2 ↦ hcv _ m h2 (hF _ m))
-    (fun m q h1 h2 hq hw ↦ wrS_ctr hl hBc hCc h1 h2 hq hw) (fun m _ _ hin ↦ (exE _ m (hF _ m).2 hin).2) hlc).1
+  exact (ctrUp_feet (U := U) hl hc0 hm0 hroom (In := InD r D th n X AtStop b) (n := n)
+    (fun u _ h ↦ ⟨hU u h.1, h.2.1⟩) (fun m _ h2 ↦ hcv _ m h2 (hF _ m))
+    (fun m q h1 h2 hq hw ↦ wrS_ctr hl hBc hCc h1 h2 hq hw)
+    (fun m u _ _ hu hin ↦ by rw [hu]; exact hxo _ m (hF _ m).2 u hu hin) hlc).1
 
 /-- **`site_feet`'s `hCo`, `hCr` and `hCc` from the layout**, at its `Wo`/`Ro`: thread 0's by `site0_apart`'s
 premises (what it writes lies in `Z`, what it reads in `Zr`), a worker's own footprint (`WorkerOwn`) apart from every

@@ -321,19 +321,19 @@ theorem WrE.mono {j n m m' : Nat} {x : MachineData} {W : Claim → BitVec 64 →
     WrE r j n x W S wk B m' q :=
   h.imp id fun ⟨k, h1, h2, h3, h4⟩ ↦ ⟨k, h1, by omega, h3, h4⟩
 
-variable {X : Nat → MachineData} {job : Job} {J R : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
-  {cell : Nat → BitVec 64} {S : Nat} {ctr : BitVec 64} {wk : Nat → Nat}
+variable {th : Nat → Nat} {X : Nat → MachineData} {job : Job} {J R : BitVec 64 → Prop}
+  {W : Claim → BitVec 64 → Prop} {cell : Nat → BitVec 64} {S : Nat} {ctr : BitVec 64} {wk : Nat → Nat}
 
 /-- **`site_feet`'s `hCo`, `hCr` and `hCc` for thread 0, from the layout**: what it writes at any move lies in
-`Z`, apart from the `KR` of every other thread of the dispatch, from every claim's bytes and from the counter; what it
-reads lies in `Zr`, apart from every claim's bytes and from the other threads' stacks (`Own`). -/
+`Z`, apart from the `KR` of every drain of another thread, from every claim's bytes and from the counter; what it
+reads lies in `Zr`, apart from every claim's bytes and from the other threads' drains' stacks (`Own`). -/
 theorem site0_apart {D : Nat → Prop} {n : Nat → Nat} {b : Nat} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
     {Z Zr : BitVec 64 → Prop} (hWZ : ∀ m q, Wo 0 m q → Z q) (hRZ : ∀ m q, Ro 0 m q → Zr q)
-    (hZK : ∀ i q, D i → i ≠ 0 → Z q → ¬ KR (X i) job R (cell i) S q) (hZW : ∀ c q, Z q → ¬ W c q)
+    (hZK : ∀ i q, D i → th i ≠ 0 → Z q → ¬ KR (X i) job R (cell i) S q) (hZW : ∀ c q, Z q → ¬ W c q)
     (hZc : ∀ q, Z q → ¬ InRange ctr 8 q) (hRW : ∀ c q, Zr q → ¬ W c q)
-    (hRO : ∀ i q, D i → i ≠ 0 → Zr q → ¬ Own (X i) S q) :
-    (∀ i m, KpD D n b i m → 0 ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ Wo 0 m q) ∧
-    (∀ i m, KpD D n b i m → 0 ≠ i → ∀ q, SW r i (n i) (X i) W S (wk i) m q → ¬ Ro 0 m q) ∧
+    (hRO : ∀ i q, D i → th i ≠ 0 → Zr q → ¬ Own (X i) S q) :
+    (∀ i m, KpD D n b i m → 0 ≠ th i → ∀ q, KC r (th i) (n i) (X i) job R W (cell i) S (wk i) m q → ¬ Wo 0 m q) ∧
+    (∀ i m, KpD D n b i m → 0 ≠ th i → ∀ q, SW r (th i) (n i) (X i) W S (wk i) m q → ¬ Ro 0 m q) ∧
     (∀ m q, InRange ctr 8 q → ¬ Wo 0 m q) := by
   refine ⟨fun i m hi h0i q hK hw ↦ ?_, ?_, fun m q hq hw ↦ hZc q (hWZ m q hw) hq⟩
   · exact kc_apart (P := Z) (fun q hq ↦ hZK i q hi.1 (Ne.symm h0i) hq) (fun c q hq ↦ hZW c q hq) q hK (hWZ m q hw)
@@ -353,8 +353,9 @@ wait, its buffer names only `WrE` (so, `WrE` apart from the pool's words, it has
 opening, the entry word in the wait: `hWo`, `hWw`) and reads within `Ro 0` (`OpenRd`, the futex's, its slots and
 the pool's counts: `hRo`, `hRk`, `hRw`); at the futex wake (`open_wake`) it writes the call's stack and its `errno`
 word (`hWk`), which are none of the pool's, the array's or the records' bytes, nor the library's (`hown`, `hstk`,
-`herr`). In the wait its buffer names what its `drain` left (`WrE`, from its footprint at the last move of `drain`). -/
-theorem site0_q (hl : DispLay X job J R W cell S ctr) {rt : Runtime} {off : BitVec 64} (hFx : FutexCalls rt Call off)
+`herr`). In the wait its buffer names what its `drain` left (`WrE`, from its footprint at the last move of `drain`).
+Thread 0's drain is the dispatch's drain `0` (`hth0`), its only one (`h0u`). -/
+theorem site0_q (hl : DispLay th X job J R W cell S ctr) {rt : Runtime} {off : BitVec 64} (hFx : FutexCalls rt Call off)
     (hsps : ∀ tb g st g' st' o, Spawn tb g st g' st' o → st.pc ≠ Kraken.label! "syscall") {Ss T : Nat}
     {wp : BitVec 64} {σ : RtState}
     {slot priv : BitVec 64 → Prop} {o : MachineState} {mc : MachineData} {Jo I : MachineState → Prop}
@@ -362,7 +363,7 @@ theorem site0_q (hl : DispLay X job J R W cell S ctr) {rt : Runtime} {off : BitV
     (hQw : QuietWait Host.exe (reg mc .rdi) slot mc Jo out I) (hoff : SeqOffLib.Open lib rt Ss mc Jo μ)
     {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
     {Q : Nat → Nat → Prop} {Rq : Nat → Nat → DataMem → DataMem → Prop} {a b s e₀ : Nat}
-    (hD0 : D 0) (hBc : ∀ q, B 0 q → ¬ InRange ctr 8 q) (has : a ≤ s) (hsn : s ≤ n 0) (hne : n 0 < e₀)
+    (hD0 : D 0) (hth0 : th 0 = 0) (h0u : ∀ u, D u → th u = 0 → u = 0) (hBc : ∀ q, B 0 q → ¬ InRange ctr 8 q) (has : a ≤ s) (hsn : s ≤ n 0) (hne : n 0 < e₀)
     (hs : OpenPos r T wp priv mc Jo a s)
     (hQ0 : ∀ m, Q 0 m ↔ (s ≤ m ∧ m < n 0) ∨ (e₀ ≤ m ∧ m < b))
     (hRq : ∀ m d d', Rq 0 m d d' → (∃ t, (r.s m).thr 0 = some t ∧ t.mode = .run) →
@@ -401,8 +402,8 @@ theorem site0_q (hl : DispLay X job J R W cell S ctr) {rt : Runtime} {off : BitV
     ∀ M, (∀ m, m < M → Q 0 m → ¬ IS r 0 m →
         Rq 0 m ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) →
       ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
-        FootAt r j' m' (WrS r (InD r D n X AtStop b) (KpD D n b) n X W S wk B Wo j' m')
-          (RdS r (InD r D n X AtStop b) n X job R W S wk Ro j' m')) → Q 0 m →
+        FootAt r j' m' (WrS r (InD r D th n X AtStop b) (KpD D n b) th n X W S wk B Wo j' m')
+          (RdS r (InD r D th n X AtStop b) th n X job R W S wk Ro j' m')) → Q 0 m →
         FootAt r 0 m (fun q ↦ Wo 0 m q ∨ (KpD D n b 0 m ∧ WrE r 0 (n 0) (X 0) W S (wk 0) (B 0) m q)) (Ro 0 m) := by
   intro M hR m hmM hF hq
   rcases (hQ0 m).1 hq with ⟨h1, h2⟩ | ⟨h1, h2⟩
@@ -424,10 +425,12 @@ theorem site0_q (hl : DispLay X job J R W cell S ctr) {rt : Runtime} {off : BitV
     · exact (openPos_foot hsys hsp hQo (by omega) hpos fun t ht ↦ ⟨hnd m h1 h2 t ht, fun hl ↦ hlt ⟨t, ht, hl⟩⟩).mono
         (fun q h ↦ .inl (hWo m h1 h2 q h)) fun q h ↦ hRo m h1 h2 q h
   · -- the wait: thread 0's buffer at `e₀` from its last move in `drain`
-    have hin : InD r D n X AtStop b 0 (e₀ - 1) := ⟨hD0, by omega, by omega, fun n' g1 g2 ↦ hnE n' g1 (by omega)⟩
+    have hin : InD r D th n X AtStop b 0 (e₀ - 1) :=
+      ⟨hD0, by omega, by omega, fun n' g1 g2 ↦ by rw [hth0]; exact hnE n' g1 (by omega)⟩
     have hfd : FootAt r 0 (e₀ - 1) (WrD r 0 (n 0) (X 0) W S (wk 0) (B 0) (e₀ - 1)) (fun _ ↦ True) :=
       (hF 0 (e₀ - 1) (by omega) (by omega)).mono
-        (fun q h ↦ h.elim (fun h ↦ h.2) fun h ↦ absurd hin h.1) fun _ _ ↦ trivial
+        (fun q h ↦ h.elim (fun ⟨u, hu, hu', h⟩ ↦ by obtain rfl := h0u u hu'.1 hu; exact h)
+          fun h ↦ absurd hin (h.1 0 hth0)) fun _ _ ↦ trivial
     have hb := wrE_after hfd (fun q hq ↦ by rw [hl.ctrX 0]; exact hBc q hq)
       (fun q hw hq ↦ wrAt_ctr hl hw hq) (by omega)
     rw [show e₀ - 1 + 1 = e₀ by omega] at hb
