@@ -10,8 +10,8 @@ public import ProverAsm.Runtime.X64.NullFrom
 `primitives::multilinear::mle_eval_par(table, point) -> F192` in the pinned `x86v3clmul` tier: RDI the
 result's 24 bytes, RSI and RDX the table (`F64`s), RCX and R8 the point (`F192`s). It panics unless the table
 has at most `2^|point|` words (and, on its parallel path, a whole number of rows), so a run may end at a stop
-entry (`SpecOrStop`). For sizes that meet the assertions (`ParFits`) and few threads the only stop is a failed
-allocation (`MleEvalParSpecAlloc`). Otherwise it returns the multilinear of the table zero-padded to `2^|point|` words
+entry. For sizes that meet the assertions (`ParFits`) and few threads the only stop is a failed
+allocation (`MleEvalParSpecAlloc`), and the call that failed is named (`MleEvalParSpecNamed`). Otherwise it returns the multilinear of the table zero-padded to `2^|point|` words
 at the point: `mleK`, as lane B's model `ProverAsm.Mle.mleEvalPar_eq` proves of the Rust's evaluation. On a large table
 it dispatches on the thread pool (`fill_eq_table`'s `eq` table, then `map_reduce` over the rows), so the call returns
 as code that dispatches (`DispatchPost`).
@@ -20,7 +20,7 @@ It is a callee of `pcs::ood::ood_sample` (`ProverAsm.Statement.Commit.X64.OodSpe
 (`oodTables`) and job vtables (`mleEvalVtables`, `fillEqVtables`) are the ones it and its callees read.
 
 On a table of exactly `2^|point|` words below `PAR_THRESHOLD` it jumps to `primitives::multilinear::mle_eval`
-(`MleEvalSpec`), which takes the same arguments and returns the same value. `mle_eval` panics unless the table has
+(`MleEvalSpecIn`), which takes the same arguments and returns the same value. `mle_eval` panics unless the table has
 `2^|point|` words. It evaluates the low `eq` table of at most `MLE_LOW_VARS = 10` coordinates (`packed_eq`, which
 calls `fill_eq_table`, code that dispatches, though below `2^16` entries it fills the table on the calling thread),
 and folds the rows (`fold_low_k`, inlined, or a row loop of `dot_base`, inlined, then `fold_ladder`). Its contract
@@ -134,17 +134,9 @@ def MleEvalPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell :
 
 end
 
-/-- **`mle_eval`'s contract**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its block of
-thread-local storage at `tb`, `SCRATCH` at its `@DTPOFF` `off`: from `MleEvalPre`, it returns as `mle_eval_par`
-does (`MleEvalParPost`: the table's multilinear at the point at the result, the table having `2^|point|` words,
-and the pool ready for the next dispatch), or panics. -/
-def MleEvalSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) :
-    Prop :=
-  ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
-    SpecOrStop (Kraken.label! mleEvalLabel) (MleEvalPre rt S σ T pool wp cell sc table point)
-      (MleEvalParPost rt S σ T pool wp cell sc table point)
-
-/-- **`mle_eval`'s contract with its stops named** in the stage `G`, for few threads and a whole table. -/
+/-- **`mle_eval`'s contract with its stops named** in the stage `G`, for few threads and a whole table, on a pool of `T` threads, the
+dispatcher's `WORKER_ID` at `cell`, its block of thread-local storage at `tb`, `SCRATCH` at its `@DTPOFF` `off`: from `MleEvalPre`, it returns as
+`mle_eval_par` does (`MleEvalParPost`: the table's multilinear at the point at the result, and the pool ready for the next dispatch). -/
 def MleEvalSpecNamed [Host] (G : Stage) (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
     SpecNamed G (FewThreads T ∧ table.length = 2 ^ point.length) (Kraken.label! mleEvalLabel)
@@ -162,14 +154,6 @@ def MleEvalSpecIn [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) 
 no longer than `2 ^ n`, whole rows of `2 ^ min n 10` words, and `n ≥ 3`. -/
 def ParFits (len n : Nat) : Prop := len ≤ 2 ^ n ∧ 3 ≤ n ∧ len % 2 ^ min n 10 = 0
 
-/-- **`mle_eval_par`'s contract**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its block of
-thread-local storage at `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
-def MleEvalParSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) :
-    Prop :=
-  ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
-    SpecOrStop (Kraken.label! mleEvalParLabel) (MleEvalParPre rt S σ T pool wp cell sc table point)
-      (MleEvalParPost rt S σ T pool wp cell sc table point)
-
 /-- **`mle_eval_par`'s contract with its stops named** in the stage `G`, for few threads and sizes that the assertions take (`ParFits`). -/
 def MleEvalParSpecNamed [Host] (G : Stage) (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
@@ -184,10 +168,6 @@ def MleEvalParSpecAlloc [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (o
     SpecOrAllocIf (FewThreads T ∧ ParFits table.length point.length) (Kraken.label! mleEvalParLabel)
       (MleEvalParPre rt S σ T pool wp cell sc table point)
       (MleEvalParPost rt S σ T pool wp cell sc table point)
-
-theorem MleEvalParSpecAlloc.spec [Host] {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat}
-    (h : MleEvalParSpecAlloc rt S cell tb off) : MleEvalParSpec rt S cell tb off :=
-  fun σ T pool wp sc table point h1 h2 ↦ (h σ T pool wp sc table point h1 h2).orStop
 
 /-- **`mle_eval_par`'s contract from the runtime `rt` to `rt'`**, on a pool of `T` threads, for a table of `len`
 words and a point of `n` coordinates: it returns as its contract says, or stops as `Stp` says. -/

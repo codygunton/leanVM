@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Mle.PackedEq (packed_eq_specIn)
 public section
 
 /-- **`mle_eval_par` from the runtime `rt0` to `rt`**, from the placed code of the functions it runs. The callees have
-the stacks of `mleEvalPar_spec_libc`. -/
+the stacks of `mleEvalPar_in_libc`. -/
 theorem mleEvalPar_room [Host] {km kt kr kp kf kd : Nat}
     (hpm : Placed ProverX64V3Clmul.Field.MultilinearMleEvalPar.code km)
     (hpt : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)

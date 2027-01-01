@@ -9,20 +9,19 @@ public import ProverX64V3Clmul.Mle.FoldLadder.Proof
 public import ProverAsm.Runtime.Mono
 
 /-!
-# `mle_eval_par`'s and `mle_eval`'s contracts from the runtime's (x86-64)
+# The evaluators' contracts from the runtime's (x86-64)
 
-`mleEvalPar_alloc_libc` and `mleEval_alloc_libc`: `MleEvalParSpecAlloc` and `MleEvalSpecAlloc`, and from them
-`mleEvalPar_spec_libc` and `mleEval_spec_libc` (`MleEvalParSpec`, `MleEvalSpec`), from the placed code
+`fillTab_in_libc`, `packedEq_in_libc`, `mleEval_in_libc` and `mleEvalPar_in_libc`: the four functions from the placed code
 of the functions they run and the runtime's contracts that those use, every callee's contract discharged: `mle_eval`
 (`mleEval_specIn`), `packed_eq` (`packed_eq_specIn`), `fill_eq_table` (`fill_specIn`) and `fold_ladder` (`fold_ladder_spec`).
-What stays a hypothesis:
+The stops are in `Stp`, and `FailNames` says so for a failed allocation of the lists `evalCalls` and `evalParCalls`. What stays a
+hypothesis:
 
 - the placements (the ELF's functions);
-- the contracts of `malloc`, `posix_memalign`, `free` and `__tls_get_addr` at the budget `S0`, and `drain`'s at
-  `claimStack S0`.
+- the contracts of `malloc` and `posix_memalign` (`AllocsVia`) at `calleeStack S0`, of `free` and `__tls_get_addr` at the budget `S0`,
+  and `drain`'s at `claimStack S0`.
 
-`mleEvalPar_spec_placed` takes them from the end statements' bundle (`RuntimeContracts rt S0 Sw tb cell off`), with
-`claimStack S0 ≤ Sw`: a worker's stack holds a claim of the rows' job.
+`mleEvalPar_alloc_libc` (`MleEvalParSpecAlloc`) tells a failed allocation from the other stops. `Named.lean` names the call that failed.
 
 The stacks, from the contracts' budget `S0`: the trampoline calls `__tls_get_addr` with `max S0 24` bytes, `152`
 below its claim's entry (`claimStack`); `drain` needs `drainFrame` more, and the other callees fit in that
@@ -175,7 +174,7 @@ theorem mleEvalPar_alloc_libc {km kt kr ke kp kl kf kd kj : Nat}
     hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit (.any (hmal.up h0c) (hpma.up h0c)) hfree htls hplt hdr hS (fun _ _ _ _ _ _ _ h ↦ h.alloc.to_if)
     (fun h _ hs ↦ .dead hs fun hc ↦ h hc.1) (fun h _ hs ↦ .dead hs fun hc ↦ h hc.2) σ pool wp sc table point htb hoff rfl rfl
 
-/-- **`fill_eq_table`'s contract**, from `fillTab_alloc_libc`. -/
+/-- **`fill_eq_table`'s contract**, from `fillTab_in_libc`. -/
 theorem fillTab_spec_libc {kf kd kj : Nat}
     (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
     (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)

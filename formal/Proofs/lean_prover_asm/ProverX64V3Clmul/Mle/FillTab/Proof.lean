@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Mle.FillTab.PoolJoin
 /-!
 # `fill_eq_table`'s contract from its parts (x86-64)
 
-`fill_spec`: by strong induction on `r`'s length, the entry (`head`), `low` (`low_spec`), `high` and
+`fill_specIn`: by strong induction on `r`'s length, the entry (`head`), `low` (`low_spec`), `high` and
 the recursive call (`high_spec`), the rows (`rows_spec`), `IN_TASK` (`task_spec`), and the inline
 path (`inline_path`) or the pool's path (`pool_path`), give `FillTabIn`.
 -/
