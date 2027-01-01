@@ -51,7 +51,7 @@ theorem buildColdSetup_tight : BuildColdSetupTight rt Si tb off := by
   have hpre := poolPre_of_cold hc hl hs setup_sub_prove ht hT
   refine (eventually_runsBy (R := Returned (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt Si off σ T m m' σ' p wp) ∧ m'.df = false) m)
     (Q := fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, PoolInitPost rt Si off σ T m st.data σ' p wp) ∨ PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st)
-    (fun _ h ↦ .inl ⟨h.1, h.2.1, h.2.2.1⟩) (hspec σ T m hpre)).mono fun st ⟨h, hr⟩ ↦ ?_
+    (fun _ h ↦ .inl ⟨h.1, h.2.1, h.2.2.1⟩) (poolInitSpec_iff.mp hspec σ T m hpre)).mono fun st ⟨h, hr⟩ ↦ ?_
   exact h.imp (fun ⟨h1, h3, σ', p, wp, hq⟩ ↦ ⟨h1, h3, σ', p, wp, .of_post hc hl hs setup_sub_prove h2 ht hq⟩) fun h ↦ ⟨h, hr⟩
 
 /-- **`P05BuildColdSetup` follows**: it forgets what the witness path excludes. -/

@@ -286,7 +286,8 @@ theorem poolT (hF : HostFacts G C) (hT : ThreadFacts C) : PoolReady σL 2 pE wE 
   have block : ∀ {q : BitVec 64}, (0x30000000 ≤ q.toNat ∧ q.toNat < 0x30000098) ∨ (0x10000390 ≤ q.toNat ∧ q.toNat < 0x10000428) → (dT G C).get? q = (dL G C).get? q :=
     fun h ↦ h.elim (fun h ↦ dT_block hF (by omega)) fun h ↦ dT_heap (by omega)
   have stat := WarmProve.dispatch_statics
-  refine PoolReady.of_agree (LaterCall.poolL hF hT) ⟨rfl, rfl⟩ (rtT (B := 0) hF).2.1 (fun q _ hm ↦ dT_some ?_) (fun q hq _ ↦ ?_) (fun _ h ↦ h) (fun _ h ↦ h) fun _ h ↦ .inl h
+  refine PoolReady.of_agree (LaterCall.poolL hF hT) ⟨rfl, rfl⟩ (rtT (B := 0) hF).2.1 (fun q _ hm ↦ dT_some ?_) (fun q hq _ ↦ ?_) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ .inl h)
+    fun q ⟨i, _, hi, hx⟩ ↦ block (word_at hT hi (.inl hx))
   · rw [LaterCall.dL_get] at hm
     by_contra hx
     rw [ite_eq_right hx] at hm

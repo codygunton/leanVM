@@ -310,7 +310,8 @@ theorem RunAt.grow (he : Entry c) (h : RunAt c lines bl sp σc d)
     fun i hi p hp ↦ prov_of_born (h.linesFrom i hi p hp),
     fun q hq ↦ ?_, hps', fun p hp ↦ h.src_prov (hsrc p hp),
     fun hT' ↦ ProverX64V3Clmul.KeccakGkr.SlotWeights.since_give (h.toRunT.since hT') hf0 (fun _ hq ↦ .inr hq)
-      (ProverX64V3Clmul.Runtime.PoolAt.array (h.disp.pool hT').pool).2 fun q hq ↦ hnS q (Disp.shared_of_workers hT' hq)⟩, hcap⟩
+      (ProverX64V3Clmul.Runtime.PoolAt.array (h.disp.pool hT').pool).2 (fun q hq ↦ hnS q (Disp.shared_of_workers hT' hq))
+      fun q hq ↦ hnS q (h.disp.shared_of_id hq)⟩, hcap⟩
   · -- the frame's writes
     rcases hp with hp | hp | hp
     · exact .inl hp

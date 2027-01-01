@@ -256,7 +256,9 @@ theorem me_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Co
         rcases hlimS q hq with h1 | h1
         · exact ho.2.1 (retSlot_scratchRet hstk hS8 hF.1 h1)
         · exact ho.2.2 ⟨_, List.mem_append_right _ h480F, h1⟩⟩)
-      fun l hl i hi hw => hF.gotApart l hl i hi (hinF _ hw)
+      (fun l hl i hi hw => hF.gotApart l hl i hi (hinF _ hw))
+      -- a worker's `WORKER_ID` is off the frame
+      fun q hq hw => Fragment.idMem_offFrag hF hq (hinF q hw)
   have hsame1 : ∀ q, (m0.dmem.get? q).isSome → ¬ DispatchMem S σ0 pool wp T sc m0 q → ¬ SlotW m0 q →
       st1.data.dmem.get? q = m0.dmem.get? q := fun q hmq hdm hsl =>
     (hs1 q fun hw => hsl (slotW_of_inLim hF.1 hnwF h0 (by decide +kernel) hw)).trans (by

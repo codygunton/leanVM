@@ -77,7 +77,11 @@ theorem PoolWayNew.of_release (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.
     unfold InRange poolWorkers at *
     bv_omega
   refine
-    { since := w.since.trans (CallSince.write hk anw fun q hq ↦ hs q (hq.elim wkOff arrOff))
+    { since := w.since.trans (CallSince.write hk anw (fun q hq ↦ hs q (hq.elim wkOff arrOff)) fun q ⟨i, h0, hi, hx⟩ ↦
+        -- a worker's `WORKER_ID` is late memory, off the pool
+        hs q fun hw ↦ by
+          rw [w.since.threads.1, (E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+          exact (E.ready.2.2.1 hT q (Or.inr ⟨i, h0, hi, hx⟩)).1 (inP hw))
       live := w.live
       new := w.new
       workers := w.workers.of_agree fun i hi ↦
@@ -85,7 +89,7 @@ theorem PoolWayNew.of_release (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.
       len := w.len.of_agree fun i hi ↦
         hs _ (wordOff (by unfold poolWorkersLen; omega) (by unfold poolWorkersLen; omega) i hi)
       stat := fun q hq ↦ (hs q fun hw ↦ ?_).trans (w.stat q hq)
-      ro := fun q hq ↦ (hs q fun hw ↦ ((E.ready.2.2.2 hT).2.2 q hq).1 (pm hw)).trans (w.ro q hq)
+      ro := fun q hq ↦ (hs q fun hw ↦ ((E.ready.2.2.2.1 hT).2.2 q hq).1 (pm hw)).trans (w.ro q hq)
       rt := RtAt.of_same w.rt hk hs own fun l hl i hi hq ↦ PP.got l hl i hi (pm hq)
       tls := fun i hi ↦ ?_ }
   · rcases hq with ⟨t, ht⟩ | hq | hq
@@ -382,7 +386,7 @@ theorem XHead.wayOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL mW
     intro q hq
     have h' := E.shared.2.2.2.2.1 hT q hq
     have hm := (E.shared.2.2.2.2.2 hT).1 q (.inr hq)
-    have rdy := (E.ready.2.2.2 hT).2.2 q hq
+    have rdy := (E.ready.2.2.2.1 hT).2.2 q hq
     have hn : ¬ Loose C.σ C.T C.lines C.regs m.dmem q := by
       rintro ((h5 | h5 | ⟨i, hi, h5⟩) | ⟨rg, hrg, hin⟩)
       · exact h'.2.1 h5
@@ -399,7 +403,8 @@ theorem XHead.wayOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL mW
     wordOf_congr fun j hj ↦ poolW (by unfold poolWorkers; omega) (by unfold poolWorkers; omega)
       (NativeRustcX64.Sym.Cfg.inRange_base_add hj)
   have ds : CallSince C.T C.p C.wp C.regs σ' C.lines md.dmem σ2 l2 dout :=
-    CallSince.dispatch hE.step hE.saved.2 hw fun i hi hs ↦ Woken.started hwk arrEq hi hs
+    CallSince.dispatch hE.step hE.saved.2 hw (fun i hi hs ↦ Woken.started hwk arrEq hi hs)
+      (w1.toPoolWay.dispatchIds hrdi hE.ids)
   exact
     { since := w1.since.trans ds
       live := fun b hb hnl hnr ↦ hlive2 b (w1.live b hb hnl hnr) hnl

@@ -63,7 +63,8 @@ def rtPrePremise (key id : String) (S : Nat) : Premise := onPool key id false (f
 def poolReadyPremise (key id : String) : Premise :=
   onPool key id true (fun h R s ↦ letI : Host := h; poolReadyB R s) fun h R s ↦ letI : Host := h
     [("TopologyAt", topologyAtB s), ("PoolAt", decide (s.threadCount < 2) || poolAtB s), ("PoolPre", decide (s.threadCount < 2) || poolPreB R s), ("PoolLive", decide (s.threadCount < 2) || poolLiveB R s),
-      ("WORKER_ID = 0", wordAtB s s.workerIdCell 8 0), ("TlsScratch", tlsScratchB R s), ("NoPanic", noPanicB s), ("CellsGot", cellsGotB s), ("LateOff", lateOffB R s)]
+      ("WORKER_ID = 0", wordAtB s s.workerIdCell 8 0), ("TlsScratch", tlsScratchB R s), ("NoPanic", noPanicB s), ("CellsGot", cellsGotB s), ("LateOff", lateOffB R s),
+      (s!"WorkerIdsSet ({s.workerIdsText})", workerIdsSetB s)]
 
 /-- Each region of the list with the check of it alone. -/
 def eachArea (f : BitVec 64 × Nat → Bool) (rs : List (BitVec 64 × Nat)) : List (String × Bool) := rs.map fun r ↦ (s!"the {r.2} bytes from {r.1}", f r)

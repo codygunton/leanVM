@@ -147,6 +147,7 @@ theorem std_callIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → 
       (ha.resolve_right fun h => h)),
     hdf2, hG, σ', hrt1.post hk1 hpost hng hkl hhk
       (call_notPool h hSr hrt1 hrsp fun a ha => slotW_frame (o := 1712) (n := 48) (by decide) ha)
+      (call_notId h hSr hrt1 hrsp fun a ha => slotW_frame (o := 1712) (n := 48) (by decide) ha)
       (new_of_fresh hnl), np, up, ups, ev, tb, hb2, ⟨⟨hntt, hc1, hc2⟩, fun r hr hn => ?_⟩, fun r hr hn ht => ?_⟩
   · -- the table's 48 bytes are the range `(0, 1720, 1768)` of the frame region
     have hnw : NoWrap (frameAt m0 1712) 48 :=

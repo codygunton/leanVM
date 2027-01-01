@@ -113,12 +113,12 @@ theorem plan_end (hM : PlanMem s.dmem e ls hp) {m : MachineData} (hwp : BitVec.o
     (h : LocalReal (dispOf rt Sd T sc.tbs sc.off (planJob e) cell σ l 0 m slot priv stop (fun _ ↦ 0) m.dmem) False (fun c ↦ e.Slots c.start c.stop)
       (PartsOf s.dmem e ls hp) γ d) :
     (∃ σ' l', JobEnd rt T wp sc Sd l σ (e.Slots 0 e.tasks) (fun _ d σ' l' ↦ PlanEnd s.dmem e ls hp T σ l d σ' l') m d σ' l') ∧
-      Woken T wp σ.thr m.dmem d := by
+      Woken T wp σ.thr m.dmem d ∧ (WorkerIdsSet T wp sc.tbs m.dmem → WorkerIdsSet T wp sc.tbs d) := by
   subst hwp
-  obtain ⟨⟨cs, gs, l', ht, hQ, hdis, hU, hst, hnew, hhole, hkept, -, hso⟩, hw⟩ := h
+  obtain ⟨⟨cs, gs, l', ht, hQ, hdis, hU, hst, hnew, hhole, hkept, -, hso⟩, hw, hid⟩ := h
   obtain ⟨hl1, hl2⟩ := hU id
   have hcof : ∀ c ∈ cs, ClaimOf T e.tasks c := fun c hc ↦ tiles_of ht c hc
-  refine ⟨⟨γ.rt, l', hst, hhole, hkept, fun q hq hn ↦ ?_, ?_⟩, hw⟩
+  refine ⟨⟨γ.rt, l', hst, hhole, hkept, fun q hq hn ↦ ?_, ?_⟩, hw, hid⟩
   · by_cases hs : ∃ w < T, InRange (scratchCell (sc.tbs w) sc.off) scratchCellBytes q
     · obtain ⟨w, hw, hs⟩ := hs
       exact hl2 w hw q hs

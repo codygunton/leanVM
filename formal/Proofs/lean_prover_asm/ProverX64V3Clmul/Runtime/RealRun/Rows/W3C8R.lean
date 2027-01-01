@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7R
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3BalKit
 
 /-!
 # Wave 3, C8.06 and C8.07 on a record: `prove_balance`'s sides loop and the bytecode's share
@@ -20,7 +21,8 @@ The variables, and how each is read from the record:
   2048 where a bound names it (`W3C7R.budget`); `Sw`, `Sm`: the workers' and the evaluator's stacks: free.
 - `T`, `pool`, `wp`, `sc`: the pool at `entry` (`Pool.lean`); `cell`: `sc.tbs 0 + addrOf workerIdDtpoffLabel`.
 - `k`: where the code is placed on the record's host (`placeOf`).
-- `σ`: `Stop.σ` at `entry`; `a`: a ghost, not read (no check builds `BalanceArgs`); `g`: the cut's ghosts, not recorded.
+- `σ`: `Stop.σ` at `entry`; `a`: `balanceArgsOf` (`W3BalKit.lean`): the layout, the columns and the inputs' bytes read at `entry`, `a.ps`
+  read at the eighth stack word (`psOf`); `g`: the cut's ghosts, not recorded.
 - `m₀`: the state at `entry`; `st`: the state at the cut's stop; `s`, `j`: the side and the job of the arrival (the first: `s = 0`, `j = 0`).
 
 What the theorems claim besides (not premises; the states are not checked): the head for side 3 with five claims, or `AllocStopIf (DecFits T a)`;
@@ -48,33 +50,70 @@ def busCallsK (stop : String) : List Premise := contractsOf "BusCalls.contracts"
       s!"not placed: {((ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain).filter fun F ↦ !placedB F.2).map (·.1)}")
     "the lists of P.10"]
 
-/-- `BalanceInputs rt S σ a m₀` and `BalancePool S σ T pool wp cell sc a m₀` at `entry`: the entry's registers and frame as C8.02's row checks
-`BalanceEntry`; what needs `a`'s values (no check builds `BalanceArgs`), the `ProverState` or the regions is open. -/
+/-- The `ProverState` at `prove_balance`'s entry: the eighth stack word. -/
+def balancePs (s : Stop) : BitVec 64 := BitVec.ofNat 64 (wordVal s (s.reg .rsp + BitVec.ofNat 64 64) 8)
+
+/-- `preRs m₀ a`, `a.ps` read at `balancePs` (`psOf`): the stack arguments, the result, the `ProverState` and its blocks. -/
+def balancePreRs (s : Stop) : List (BitVec 64 × Nat) :=
+  (s.reg .rsp + 8#64, 64) :: (s.reg .rdi, 120) :: (balancePs s, ProverAsm.Statement.TranscriptTier.psSize) :: psBlocks s (balancePs s)
+
+/-- `preRs m₀ a ++ [(rcAddr, rcSize)]`. -/
+def balanceRegions [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+  balancePreRs s ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
+
+/-- **`BalanceEntry rt S (s.σ R) a m₀`** by its parts, but `rt.Inv`, `S := buildStack`, `a.ps` read at `balancePs` (`psOf`). -/
+def balanceEntryParts [Kraken.Labels] (R : Rec) (s : Stop) : List (String × Bool) :=
+  let ps := balancePs s
+  [("df", dfB s), ("align", decide ((s.reg .rsp).toNat % 16 = 8)), ("rt", rtPreB R s (buildStack s)), ("result", mappedAtB s (s.reg .rdi) 120),
+   ("top", decide ((s.reg .rsp).toNat + 72 ≤ 2 ^ 64)), ("args", mappedAtB s (s.reg .rsp + 8#64) 64),
+   ("ps: ProverStateAt", proverStateAtB R s ps), ("ps: no grind's challenge", (fsOf s ps).ground.isNone), ("ps: RcAt", rcAtB s),
+   ("regions", regionsB R s (buildStack s) (balanceRegions s))]
+
+/-- A premise on `a := balanceArgsOf` at `entry`, by its parts. -/
+def balParts (key : String) (parts : Stop → List (String × Bool)) (ghosts : String) : Premise :=
+  { name := key, stops := ["entry"], check := fun c ↦ c.at "entry" fun s ↦
+      (verdictOf ((parts s).all (·.2)) (", ".intercalate ((parts s).filter (!·.2) |>.map (·.1))), ghosts ++ "; " ++ balText s) }
+
+/-- `BalanceInputs rt S σ a m₀` and `BalancePool S σ T pool wp cell sc a m₀` at `entry`, `a := balanceArgsOf`: `BalanceEntry` with the
+`ProverState` read at the eighth stack word, the inputs and the layout as `W3BalKit.lean` reads them, the tables, the pools' alignment, the
+scratches off the stack. -/
 def entryK : List Premise := [
-  keyed (dfAt "entry" "") "+ BalanceEntry.df",
-  keyed (rspModAt "entry" "" 16 8) "+ BalanceEntry.align",
-  onPool "+ BalanceEntry.rt" "entry" false (fun h R s ↦ letI : Host := h; rtPreB R s (buildStack s))
-    fun _ _ s ↦ [(s!"rtPreB, rsp {s.reg .rsp}, S {buildStack s}", false)],
-  keyed (mappedAt "entry" "" "rdi" 120) "+ BalanceEntry.result",
-  keyed (rspTopAt "entry" 72) "+ BalanceEntry.top",
-  keyed (frameRangeAt "entry" "" 8 64) "+ BalanceEntry.args",
-  .notChecked "BalanceInputs.toBalanceEntry" "needs proverStateAtB (ps: PsPre σ (ofNat 64 (stackArg m₀ 8)) a.ps m₀.dmem) and regionsB (regions: Regions σ m₀ S (preRs m₀ a ++ [(rcAddr, rcSize)])); df, align, rt, result, top, args: the + BalanceEntry lines",
-  .notChecked "BalanceInputs.inputsAt" "needs balanceInputsAtB: a.InputsAt m₀ m₀.dmem",
-  .notChecked "BalanceInputs.stable" "needs balanceInputsAtB: a.InputsAt from the inputs' bytes alone",
-  .notChecked "BalanceInputs.bounded" "needs a's layout (not read): LayoutBounded a.L",
-  .notChecked "BalanceInputs.len" "needs a's layout (not read): a.L.bytecode.length = 2 ^ a.L.logBytecode * 2 ^ busBits",
-  .notChecked "BalanceInputs.columns" "needs a's columns (not read): 5 ≤ a.cols.length",
-  .notChecked "BalanceInputs.built" "needs a's layout (not read): LayoutBuilt a.L a.cols.length",
-  .notChecked "BalanceInputs.tables" "needs tablesAtB: TablesAt m₀ S balanceRodata",
-  .notChecked "BalanceInputs.regionsRo" "needs regionsRoB: RegionsRo σ m₀ S (preRs m₀ a ++ balanceBlocks m₀ a) (tableRegions balanceRodata)",
-  .notChecked "BalanceInputs.pools" "needs the host's labels of balancePools: each 8-aligned",
+  onPool "BalanceInputs.toBalanceEntry" "entry" false (fun h R s ↦ letI : Host := h; (balanceEntryParts R s).all (·.2))
+    fun h R s ↦ letI : Host := h; (balanceEntryParts R s).map fun p ↦ (s!"{p.1} (ps {(balancePs s).toNat}, S {buildStack s})", p.2),
+  balParts "BalanceInputs.inputsAt" balInputsParts "a := balanceArgsOf: L, cols, colBufs read at entry (balLayout, balCols)",
+  balParts "BalanceInputs.stable" balInputsParts
+    "a.inputs := the bytes InputsAt reads (balInputs), so InputsAt on any d that agrees there is this check's; not proved by a lemma",
+  balParts "BalanceInputs.bounded" balBoundedParts "L := balLayout",
+  atStop "entry" "BalanceInputs.len" (fun s ↦ let n := argW s 5; decide (2 ^ LeanVM.Protocol.Verifier.busBits ≤ n) && n == 2 ^ Nat.log2 n)
+    (fun s ↦ s!"bytecode length {argW s 5}, logBytecode {balLogBc s}") "logBytecode := log2 (stackArg 5) - busBits; bytecode := the words at stackArg 4",
+  atStop "entry" "BalanceInputs.columns" (fun s ↦ decide (5 ≤ argW s 3)) (fun s ↦ s!"columns {argW s 3}") "cols := balCols, of length stackArg 3",
+  balParts "BalanceInputs.built" (fun s ↦ [("each block's table among the columns", balBuiltB s)])
+    "heights, rows := the first block of each table (balLayout_built: the first clause by them)",
+  atHost "entry" "BalanceInputs.tables" (fun h s ↦ letI : Host := h; tablesAtB s (buildStack s) ProverAsm.Statement.Bus.balanceRodata)
+    (fun _ s ↦ s!"S {buildStack s}") "S := buildStack",
+  { name := "BalanceInputs.regionsRo", stops := ["entry"], check := fun c ↦ c.at "entry" fun s ↦ c.onHost fun h ↦ letI : Host := h
+      let S := buildStack s; let rs := balancePreRs s ++ balBlockRanges s
+      let ts := ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata
+      let bad := (rs.filter fun r ↦ !regionsB c.rcd s S [r]).map fun r ↦ (r.1.toNat, r.2)
+      let badT := (ts.filter fun t ↦ !(regionsB c.rcd s S [t] && rs.all fun r ↦ apartB t.1 t.2 r.1 r.2)).map fun t ↦ (t.1.toNat, t.2)
+      (verdictOf (regionsRoAtB c.rcd s S rs ts)
+        s!"regions {rs.map fun r ↦ (r.1.toNat, r.2)}; alone failing {bad}; pairwise {regionsB c.rcd s S rs}; tables failing {badT}",
+        s!"S := buildStack {S}; balanceBlocks of balLayout's sides") },
+  atHost "entry" "BalanceInputs.pools" (fun h _ ↦ letI : Host := h; ProverAsm.Contract.Bus.Balance.balancePools.all fun t ↦ (addrOf t.1).toNat % 8 == 0)
+    (fun h _ ↦ letI : Host := h; s!"{ProverAsm.Contract.Bus.Balance.balancePools.map fun t ↦ (t.1, (addrOf t.1).toNat)}"),
   atStop "entry" "BalanceInputs.spansWrap" (fun s ↦ noWrapB (BitVec.ofNat 64 (wordVal s (s.reg .rsp + BitVec.ofNat 64 56) 8)) 96)
     (fun s ↦ s!"stackArg 7 = {wordVal s (s.reg .rsp + BitVec.ofNat 64 56) 8}") "stackArg m₀ 7: the word at RSP + 56",
-  .notChecked "BalanceInputs.apart" "needs a's inputs (not read): off the entry's regions, the runtime's, the stack; mapped",
+  { name := "BalanceInputs.apart", stops := ["entry"], check := fun c ↦ c.at "entry" fun s ↦ c.onHost fun h ↦ letI : Host := h
+      let ps := balApartParts c.rcd s (buildStack s) (balancePreRs s)
+      (verdictOf (ps.all (·.2)) (", ".intercalate ((ps.filter (!·.2)).map (·.1)) ++ "; " ++ balApartText c.rcd s (buildStack s) (balancePreRs s)),
+        "a.inputs := balInputs; S := buildStack") },
   poolReadyPremise "BalancePool.ready" "entry",
-  .notChecked "BalancePool.shared" "needs sharedApartB on preRs m₀ a (a's ProverState regions, not read)",
-  .notChecked "BalancePool.scratch" "needs scratchPreB on preRs m₀ a (a's ProverState regions, not read)",
-  .notChecked "BalancePool.offStack" "needs offStackB on the workers' scratches at the entry's S"]
+  onPool "BalancePool.shared" "entry" true (fun h R s ↦ letI : Host := h; fits s.dataRegions && sharedApartB R s (buildStack s) (balancePreRs s) [])
+    (fun h R s ↦ letI : Host := h; [("StartReady", startReadyB R s)] ++ eachArea (fun r ↦ sharedApartB R s (buildStack s) [r] []) (balancePreRs s)),
+  onPool "BalancePool.scratch" "entry" false (fun h _ s ↦ letI : Host := h; scratchPreB s (balancePreRs s))
+    fun h _ s ↦ letI : Host := h; eachArea (fun r ↦ scratchPreB s [r]) (balancePreRs s),
+  onPool "BalancePool.offStack" "entry" false (fun h _ s ↦ letI : Host := h; offStackB s (buildStack s) (s.scratches.regions s.threadCount))
+    fun h _ s ↦ letI : Host := h; eachArea (fun r ↦ offStackB s (buildStack s) [r]) (s.scratches.regions s.threadCount)]
 
 /-- A cut `At2 k m₀ fsz Out H A P g st` of `prove_balance` under the key `K` at the stop `stop`, at directive `d`: the place by the stop, the rest
 needs the cut's ghosts `g`, which the record does not have. -/

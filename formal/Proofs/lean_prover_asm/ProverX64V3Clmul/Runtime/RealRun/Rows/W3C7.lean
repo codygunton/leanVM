@@ -150,7 +150,9 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => st.pc = addrOf (k + 339) ∧ (fun m m' => rspOf m' = rspOf m ∧ KsAt m'.dmem (reg m' r13) (gPowers a.run.span).toList ∧ a.At proveBuildLoc m m'.dmem ∧ ∃ σ' lines, (DispatchRt rt σ σ' pool wp c …
+- Eventually (step1 exe) (fun st => st.pc = addrOf (k + 339) ∧ At339 I rt T pool wp cell tb sc line σ a n (fun m m' => a.At proveBuildLoc m m'.dmem) m st.data ∨ FailStop st ∨ ColdAt I rt σ tb sc.off line m ∧ ColdEndStop rt Si tb sc.off …
+
+Proved (the draft's `firstPowers`): the ready route from main's `first_powers_ready`, the cold route with `TOPOLOGY` set from main's `first_powers_cold_at`; the frame part of `a.At`, `LayoutAt m'.dmem (frameAt m 2432) a.layout`, from D1's cuts, which keep the layout's 208 bytes (`dirtyF`, `c339F`, `layout339`). Open: the start with `TOPOLOGY` not set (lane B's `TopologyInitEnd`).
 -/
 
 def w3C702 : Row := Row.gid {
@@ -161,14 +163,15 @@ def w3C702 : Row := Row.gid {
   premises := [
     placedPremise "Placed" proveCode,
     codeAt (symOf proveCode) "build",
-    buildPartsPremise "At & liveIn" "build" ["ExecAt", "ProgAt", "BlocksAt", "LayoutAt", "liveIn"].contains,
-    keyed (dfAt "build" "") "df",
-    keyed (rspModAt "build" "" 16 0) "eq_hMod",
-    buildPartsPremise "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" "build" (· == "RtPre"),
-    .notChecked "RtPre.Inv" "a free predicate",
-    onPool "FragmentFrame" "build" true (fun h R s ↦ letI : Host := h; fragmentFrameB R s (buildStack s) 2888 (frameParts s) []) fun h R s ↦ letI : Host := h
+    buildPartsPremise "StartAt118.At & StartAt118.liveIn" "build" ["ExecAt", "ProgAt", "BlocksAt", "LayoutAt", "liveIn"].contains,
+    keyed (dfAt "build" "") "StartAt118.df",
+    keyed (rspModAt "build" "" 16 0) "StartAt118.eq_hMod",
+    buildPartsPremise "StartAt118.RtPre" "build" (· == "RtPre"),
+    onPool "StartAt118.FragmentFrame" "build" true (fun h R s ↦ letI : Host := h; fragmentFrameB R s (buildStack s) 2888 (frameParts s) []) fun h R s ↦ letI : Host := h
       [("SharedApart", sharedApartB R s (buildStack s) ((s.reg .rsp - 8#64, 2896) :: frameParts s) []), ("the scratches off the stack", offStackB s (buildStack s) (s.scratches.regions s.threadCount))],
-    buildPremise "Or" "build"] ++
+    buildPremise "StartAt118.Or" "build",
+    .notChecked "le" "free: Si, the stack of POOL's setup, chosen rt.budget + 8 (main's entry)",
+    W3C7R.stackK "le#2" "build" (W3C7R.budget + 8 + 8) "Si + 8, Si := rt.budget + 8"] ++
     W3C7R.buildCallsLoneK "BuildCalls" "build" ++ W3C7R.buildStackK "build" ++ W3C7R.stopFactsK "build" }
 
 /-!

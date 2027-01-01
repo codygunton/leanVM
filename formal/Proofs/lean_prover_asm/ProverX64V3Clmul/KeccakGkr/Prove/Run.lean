@@ -546,7 +546,8 @@ theorem RunAt.call (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : RtStat
     h.disp.of_run hf (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun q hq ↦ (hG' q hq).2) (fun i hi hpos ↦ ?_) hnew,
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq, hps,
     fun hT ↦ since_give (h.since hT) hf (fun q hq ↦ .inl (hG' q hq).1) (ProverX64V3Clmul.Runtime.PoolAt.array (h.disp.pool hT).pool).2
-      fun q hq ↦ hsame q fun hc ↦ hnS q hc (Disp.shared_of_workers hT hq)⟩
+      (fun q hq ↦ hsame q fun hc ↦ hnS q hc (Disp.shared_of_workers hT hq))
+      fun q hq ↦ hsame q fun hc ↦ hnS q hc (h.disp.shared_of_id hq)⟩
   · have hb := (h.disp.tls i hi).2.1 hpos
     rcases hlive _ hb with h' | ⟨hne, hg⟩
     · exact h'

@@ -242,13 +242,9 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
     exact runClaims_get?_of (W := fun _ ↦ y.Slots) (fun c d q hq ↦ by
         rw [get?_mleEff, ite_eq_right_iff]; intro h; exact absurd (slot_in hok h.1.2.2 h.2) hq)
       (fun c hc ↦ hq (.inl (.inl hc))) _ _
-  -- The pool is untouched.
-  have hpag : ∀ (_ : 2 ≤ X.T) q, PoolMem X.p X.wp X.T dz q ∨ Statics q → st2.data.dmem.get? q = dz.get? q := fun hT q hq ↦ by
-    have hf : X.Fixed dz q := hq.elim (fun h ↦ .inl ⟨hT, h⟩) fun h ↦ .inr (.inr (.inl (.inl h)))
+  -- A fixed byte other than `IN_TASK` is untouched.
+  have hfix : ∀ q, X.Fixed dz q → q ≠ X.it → st2.data.dmem.get? q = dz.get? q := fun q hf hqi ↦ by
     have hs : X.Shared linesc dz q := Disp.shared_iff.mpr (.inl hf)
-    have hqi : q ≠ X.it := fun he' ↦ by
-      subst he'
-      exact hq.elim (hdisp.pool hT).itApart hdisp.pub.itStatics
     have hnf' : ¬ InRange (fb m0) 8 q := fun hin ↦
       (hmid.stack hb0 (hb0.fb_scratch (by unfold InRange at hin ⊢; omega))).2.2.1 hs
     rw [hso12 q fun h' ↦ ?_, hag1 q hqi hnf']
@@ -261,12 +257,22 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
       · exact (hdisp.own q hs).1 ho
       · exact KeccakGkr.not_isNone_of_isSome (hkd1 _ (hdisp.mapped q hs)) hn
       · exact hdisp.linesApart j hj' q hl hf
+  -- The pool is untouched.
+  have hpag : ∀ (_ : 2 ≤ X.T) q, PoolMem X.p X.wp X.T dz q ∨ Statics q → st2.data.dmem.get? q = dz.get? q := fun hT q hq ↦
+    hfix q (hq.elim (fun h ↦ .inl ⟨hT, h⟩) fun h ↦ .inr (.inr (.inl (.inl h)))) fun he' ↦ by
+      subst he'
+      exact hq.elim (hdisp.pool hT).itApart hdisp.pub.itStatics
+  -- So are the workers' `WORKER_ID`s.
+  have hid : ∀ q, IdMem X.T σc.tls q → st2.data.dmem.get? q = dz.get? q := fun q ⟨i, h0, hi, hx⟩ ↦ by
+    rw [(hdisp.tls i hi).2.2.2.2.1] at hx
+    exact hfix q (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl (.inl ⟨i, hi, .inr hx⟩))))))))) fun he' ↦
+      hdisp.itLate (by omega) (he' ▸ (Or.inr ⟨i, h0, hi, hx⟩ : X.Late q))
   have hpool : 2 ≤ X.T → PoolPre X.p X.wp X.T X.it X.cell σc st2.data.dmem := fun hT ↦
     (hdisp.pool hT).of_agree hT (d' := st2.data.dmem) (σ' := σc) (hpag hT) (hdisp.pool hT).own
   have hsi : 2 ≤ X.T → CallSince X.T X.p X.wp [] σc linesc dz σc linesc st2.data.dmem := fun hT ↦
-    .write_off (fun q hn hq ↦ hsv2.2 q (fun h ↦ hn (.inl (h.imp_right (·.imp_left (KeccakGkr.isNone_of_kept hkd1))))) (hkd1 q hq)) (PoolAt.array (hdisp.pool hT).pool).2 fun q hq ↦ hpag hT q (.inl
+    .write_off (fun q hn hq ↦ hsv2.2 q (fun h ↦ hn (.inl (h.imp_right (·.imp_left (KeccakGkr.isNone_of_kept hkd1))))) (hkd1 q hq)) (PoolAt.array (hdisp.pool hT).pool).2 (fun q hq ↦ hpag hT q (.inl
       (hq.elim (fun h ↦ ⟨hT, .inl (BarFix.sub h (show poolWorkers + 8 ≤ poolBytes by decide)
-        (show poolBytes ≤ 2 ^ 32 by decide))⟩) fun h ↦ ⟨hT, .inr (.inl h)⟩))
+        (show poolBytes ≤ 2 ^ 32 by decide))⟩) fun h ↦ ⟨hT, .inr (.inl h)⟩))) hid
   have hB : ∀ q, InRange (fb m0) 8 q → (scratch m0 S q ∧ q.toNat < (fb m0).toNat + 64) ∨
       X.PoolW dz q := fun q hq ↦ by
     refine .inl ⟨hb0.fb_scratch' (by unfold InRange at hq ⊢; omega), ?_⟩

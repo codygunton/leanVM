@@ -106,7 +106,7 @@ def nlOf (s : Stop) : Nat := wordVal s (tpOf s + 32#64) 8
 /-- **`StartHandle`'s facts**, with `np` and `nl` read from the handle. -/
 def startHandleB (s : Stop) : Bool :=
   let tp := tpOf s; let np := npOf s; let c := min (nlOf s - 1) 15
-  mappedAtB s tp 40 && decide (tp.toNat + 40 ≤ 2 ^ 64) && 1 ≤ nlOf s && mappedAtB s np c &&
+  mappedAtB s tp 40 && decide (tp.toNat + 40 ≤ 2 ^ 64) && tp.toNat % 8 == 0 && 1 ≤ nlOf s && mappedAtB s np c &&
     decide (np.toNat + c ≤ 2 ^ 64)
 
 /-- **`StartRecord`'s facts**: the workers' array longer than `num`, the record's `Once` word `3`, its handle word
@@ -181,9 +181,13 @@ def startChecks (e g : String) : List Premise :=
       "p wp num read from the closure and the pool",
     atStop e "lt" (fun s ↦ mappedAtB s (tpOf s) 8 && decide (wordVal s (tpOf s) 8 + 2 < 2 ^ 63))
       (fun s ↦ s!"count {wordVal s (tpOf s) 8}") "x0 + 1 = the word at tp",
-    atStop e "WordAt" (fun s ↦ mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8))
+    atHost e "eq_hMod" (fun h _ ↦ letI : Host := h; (addrOf dtorsKeyLabel).toNat % 8 == 0)
+      (fun h _ ↦ letI : Host := h; s!"DTORS {(addrOf dtorsKeyLabel).toNat}") "std's DTORS key",
+    atHost e "WordAt" (fun h s ↦ letI : Host := h; slotBoundB s "syscall")
+      (fun _ _ ↦ "syscall's GOT slot") "the slot holds syscall's address",
+    atStop e "WordAt#2" (fun s ↦ mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8))
       (fun s ↦ s!"tp {(tpOf s).toNat}") "x0 + 1 = the word at tp",
-    atStop e "WordAt#2" (fun s ↦ mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8)
+    atStop e "WordAt#3" (fun s ↦ mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8)
       (fun s ↦ s!"p {(poolOf s).toNat}") "wp = the word at p + 576",
     { name := "+ ready: StartEnd.ready at the first generation load", stops := [e, g]
       check := fun c ↦ c.at e fun s0 ↦ c.at g fun s ↦ c.onHost fun h ↦ letI : Host := h

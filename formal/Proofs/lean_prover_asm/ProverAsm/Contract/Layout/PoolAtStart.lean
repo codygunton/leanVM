@@ -122,7 +122,7 @@ theorem PoolAtStart.last (h : PoolAtStart cold σ T pool wp cell sc d) (hT : 2 �
     ¬ LateMem σ T sc.tbs (sc.tbs 0 + addrOf inTaskDtpoffLabel) ∧ (∀ i, 0 < i → i < T → σ.tls i ≠ 0) ∧
       ∀ q, ThreadRo q → ¬ PoolMem pool wp T d q ∧ ¬ LateMem σ T sc.tbs q := by
   cases cold with
-  | none => exact h.2.2.2 hT
+  | none => exact h.2.2.2.1 hT
   | some n => exact absurd (h.1 ▸ hT) (by decide)
 
 /-- A thread-local byte of a worker is data memory and none of the runtime's. -/

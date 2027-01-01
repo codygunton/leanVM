@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.Mono
 public import ProverAsm.Runtime.BarFix
+public import ProverAsm.Runtime.WorkerIds
 
 /-!
 # The pool at a dispatch and after it, from the entry of the call that dispatches
@@ -36,7 +37,6 @@ theorem inRange_ofLt {a : BitVec 64} {n i : Nat} (hi : i < n) : InRange a n (a +
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
 
-omit [Kraken.Labels] in
 /-- **The pool's memory later, in the entry's terms**: a worker that has started since has its parker word in its record. -/
 theorem poolMem_thr (hT2 : 2 ≤ T) (L : CallSince T pool wp rs σ0 sc.lines m.dmem σ lines d) {q : BitVec 64}
     (hq : PoolMem pool wp T d q) : PoolMem pool wp T m.dmem q ∨ ∃ i, 0 < i ∧ i < T ∧ InRange (σ0.thr i) threadBytes q := by
@@ -53,6 +53,25 @@ theorem poolMem_thr (hT2 : 2 ≤ T) (L : CallSince T pool wp rs σ0 sc.lines m.d
 theorem poolMem_since (hT2 : 2 ≤ T) (L : CallSince T pool wp rs σ0 sc.lines m.dmem σ lines d) {q : BitVec 64}
     (hq : PoolMem pool wp T d q) : PoolMem pool wp T m.dmem q ∨ StartMem σ0 T sc.tbs q :=
   (poolMem_thr hT2 L hq).imp_right fun ⟨i, h0, hi, h⟩ ↦ .inl ⟨i, h0, hi, .inl h⟩
+
+/-- **A call's own writes keep the workers' numbers**, from its entry `m`: what it writes is its stack, the runtime's memory, a GOT slot or
+one of its regions (`hw`), and `SharedApart` puts the workers' memory off all of these: each `WORKER_ID` word, and, with two threads or more,
+the workers' array, so no worker counts as started that had not. -/
+theorem WorkerIdsSet.of_writes {σ : RtState} {ro : List (BitVec 64 × Nat)} {d' : DataMem}
+    (hS : SharedApart σ S pool wp T cell sc rs m ro) (h : WorkerIdsSet T wp sc.tbs m.dmem)
+    (hw : ∀ q, d'.get? q ≠ m.dmem.get? q → scratchRet m S q ∨ σ.own q ∨ ¬ GotApart q 1 ∨ InRegions (sc.regions T ++ rs) q) :
+    WorkerIdsSet T wp sc.tbs d' := by
+  have keep : ∀ q, DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q → d'.get? q = m.dmem.get? q :=
+    fun q hq ↦ Classical.byContradiction fun hn ↦ by
+      obtain ⟨a, b, c, e⟩ := hS.2.2.2.1 q hq
+      rcases hw q hn with h | h | h | h
+      · exact a h
+      · exact b h
+      · exact h c
+      · exact e h
+  refine WorkerIdsSet.of_agree h (fun i h0 hi hs ↦ ?_) fun i _ hi _ q hq ↦ keep q (.inr (.inl ⟨i, hi, .inr hq⟩))
+  have hT : 2 ≤ T := by omega
+  exact hs.of_agree fun k hk ↦ (keep _ (.inl (.inl ⟨hT, .inr (.inl (onceAddr_in hi hk))⟩))).symm
 
 /-- **What the pool's bytes at the entry are later**, in the memory `d` with the runtime at `σ` and the workers' lines `lines`. -/
 structure SinceFacts (S : Nat) (σ0 σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (rs : List (BitVec 64 × Nat)) (m : MachineData)
@@ -152,6 +171,13 @@ theorem since_facts (hT2 : 2 ≤ T) (E : EntryOk rt S σ0 T pool wp cell sc rs v
         word (n := 32) (by decide) (fun q hq ↦ .inl (.inr (.inl hq))) hi2, word (n := 40) (by decide) (fun q hq ↦ .inl (.inr (.inr hq))) hi3,
         fun l hl ↦ word (n := 16) (by decide) (fun q hq ↦ .inr ⟨l, hl, hq⟩) (hi4 l hl)⟩
 
+/-- **The workers' numbers at a later memory of the call**, from the entry's (`PoolReady`) and `CallSince.ids`: the entry's runtime
+names the scratches' blocks (`TlsScratch`). -/
+theorem EntryOk.ids_since (E : EntryOk rt S σ0 T pool wp cell sc rs vt m) (L : CallSince T pool wp rs σ0 sc.lines m.dmem σ lines d) :
+    WorkerIdsSet T wp sc.tbs d :=
+  have e : ∀ i < T, σ0.tls i = sc.tbs i := fun i hi ↦ (E.ready.1.2.2.2.1 i hi).2.2.2.2.1
+  (L.ids (E.ready.2.2.2.2.congr_tbs fun i hi ↦ (e i hi).symm)).congr_tbs e
+
 open BarFix in
 /-- **The pool is there at a dispatch.** -/
 theorem poolThere_of_since (hT2 : 2 ≤ T) (E : EntryOk rt S σ0 T pool wp cell sc rs job.vtable m)
@@ -165,7 +191,7 @@ theorem poolThere_of_since (hT2 : 2 ≤ T) (E : EntryOk rt S σ0 T pool wp cell 
   obtain ⟨⟨_, _, ht0, ht8, ht16, -⟩, hpp, hcw, -, hcell, -, hlv, hstat, hnp⟩ := E.ready.1
   have PP := hpp hT2
   have hlo := E.ready.2.2.1
-  obtain ⟨-, hmade, hrow⟩ := E.ready.2.2.2 hT2
+  obtain ⟨-, hmade, hrow⟩ := E.ready.2.2.2.1 hT2
   have hrdi := A.rdi
   have shared : ∀ q, PoolBytes σ0 T pool wp cell sc.tbs m.dmem q ∧ (m.dmem.get? q).isSome → OffRt σ T sc.tbs sc.off lines q ∧ ¬ scratchRet md (S' + drainFrame) q :=
     fun q h ↦ have h' := F.shared q h.1 h.2; ⟨h'.1, fun hs ↦ h'.2.1 (A.sub q hs)⟩
@@ -177,6 +203,7 @@ theorem poolThere_of_since (hT2 : 2 ≤ T) (E : EntryOk rt S σ0 T pool wp cell 
     start := F.start hro
     made := fun i h0 hi ↦ by rw [L.threads.1]; exact hmade i h0 hi
     ids := fun w hw q hq ↦ ?_
+    vals := E.ids_since L
     far := ?_
     apart := ?_
     late := by rw [hrdi]; exact fun _ q hq ↦ hlo hT2 q (lateMem_same L.threads hq)
@@ -259,14 +286,15 @@ theorem poolReady_of_since (E : EntryOk rt S σ0 T pool wp cell sc rs vt m) (L :
   have hcw' : WordAt d cell 8 0 := hcw.of_agree fun i hi ↦ hstat _ (.inr (.inr (.inl (inRange_ofLt hi)))) (hcw.1 i hi)
   have hnp' : NoPanic d := WordAt.of_agree hnp fun i hi ↦ hstat _ (.inr (.inr (.inr (inRange_ofLt hi)))) (hnp.1 i hi)
   refine ⟨⟨⟨a, b, ?_, top (o := 8) (by decide) ht8, top (o := 16) (by decide) ht16, hT⟩, fun hT2 ↦ ?_, hcw', htls, hcell, hcnw,
-    fun hT2 ↦ (since_facts hT2 E (L hT2) hlive).live, fun i hi ↦ ?_, hnp'⟩, E.ready.2.1, fun hT2 q hq ↦ E.ready.2.2.1 hT2 q (lateMem_same hthr hq), fun hT2 ↦ ?_⟩
+    fun hT2 ↦ (since_facts hT2 E (L hT2) hlive).live, fun i hi ↦ ?_, hnp'⟩, E.ready.2.1, fun hT2 q hq ↦ E.ready.2.2.1 hT2 q (lateMem_same hthr hq), fun hT2 ↦ ?_,
+    if hT2 : 2 ≤ T then E.ids_since (L hT2) else fun i _ hi _ ↦ absurd hi (by omega)⟩
   · have h := top (o := 0) (n := 8) (by decide) (by rw [z]; exact ht0)
     rwa [z] at h
   · have PP := hpp hT2
     have L := L hT2
     have F := since_facts hT2 E L hlive
     have hlo := E.ready.2.2.1 hT2
-    obtain ⟨hit, -, -⟩ := E.ready.2.2.2 hT2
+    obtain ⟨hit, -, -⟩ := E.ready.2.2.2.1 hT2
     obtain ⟨hp0, hp8, -, hpnw, -, -, -, -, -, -, hanw, -, -⟩ := PP.pool
     have I := hidle hT2
     have old : ∀ q, PoolMem pool wp T d q → OffRt σ T sc.tbs sc.off lines q ∧ (d.get? q).isSome := fun q hq ↦
@@ -304,7 +332,7 @@ theorem poolReady_of_since (E : EntryOk rt S σ0 T pool wp cell sc rs vt m) (L :
   · have hq := inRange_ofLt (a := addrOf poolLabel) hi
     rw [hstat _ (.inr (.inl hq)) (hst i hi)]
     exact hst i hi
-  · obtain ⟨h1, h2, h3⟩ := E.ready.2.2.2 hT2
+  · obtain ⟨h1, h2, h3⟩ := E.ready.2.2.2.1 hT2
     have L := L hT2
     refine ⟨fun h ↦ h1 (lateMem_same hthr h), fun i h0 hi ↦ by rw [hthr.1]; exact h2 i h0 hi, fun q hq ↦ ⟨fun h ↦ ?_, fun h ↦ (h3 q hq).2 (lateMem_same hthr h)⟩⟩
     exact (poolMem_since hT2 L h).elim (h3 q hq).1 fun h ↦ (h3 q hq).2 (.inl h)

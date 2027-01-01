@@ -158,8 +158,9 @@ theorem new_callIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → 
     Fragment.inFrag_of_inLim h0 hF.noWrap (by decide) ha
   have hrt1 : RtK rt σ0 T pool wp cell sc m0 σ0 st1.data := (rtK_start h).frame hk hsame
     (HoleKept.of_sameOutside hsame fun a ha => inFrag_isSome h hS8 (hfr a ha)) (fun a ha =>
-    ⟨(hF.byte (hfr a ha)).1, fun l hl i hi he => hgot l hl i hi (he ▸ hfr a ha)⟩) fun a ha _ =>
-    not_poolReads h hS8 (rtK_start h) (.inr (.inr (slotW_of_inLim hF.1 hF.2.1 h0 (by decide) ha)))
+    ⟨(hF.byte (hfr a ha)).1, fun l hl i hi he => hgot l hl i hi (he ▸ hfr a ha)⟩) (fun a ha _ =>
+    not_poolReads h hS8 (rtK_start h) (.inr (.inr (slotW_of_inLim hF.1 hF.2.1 h0 (by decide) ha))))
+    fun a ha => not_idMem h hS8 (rtK_start h) (.inr (.inr (slotW_of_inLim hF.1 hF.2.1 h0 (by decide) ha)))
   have hregs := hm.regs
   -- the round constants, as at the start and off the callee's stack
   have hrcR := roK_rs (m0 := m0) (msg := msg) (r := (ProverAsm.Statement.TranscriptTier.rcAddr,
@@ -221,6 +222,7 @@ theorem new_callIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → 
       (ha.resolve_right fun h => h)),
     hdf2, ⟨fun j h1 h2 => ?_, ?_, ?_, ?_, ?_⟩, σ', hrt1.post hk1 hpost hng hkl hhk
       (call_notPool h hSr hrt1 hrsp fun a ha => slotW_frame (o := 1344) (n := 328) (by decide) (by rw [hrdi] at ha; exact ha))
+      (call_notId h hSr hrt1 hrsp fun a ha => slotW_frame (o := 1344) (n := 328) (by decide) (by rw [hrdi] at ha; exact ha))
       (new_of_fresh hnl), np, up, ups, hbuild,
     fun r hr hn => freshK_of_fresh h.2.2.2.1.2.2.1 hk1 (fun _ h => .inl h) (hfresh r hr hn) hn,
     (List.pairwise_cons.mp hpw).2, hal⟩

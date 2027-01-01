@@ -480,7 +480,8 @@ theorem cP_stepIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → P
     fun q hq => by simp [cM] at hq, fun q hq => by simp [cM] at hq,
     fun a ha => .inl (covered_all (gC_gok _ _ _ _ st2.data) hcov (ha.resolve_right fun h => h)),
     ⟨hdf2, hG.of_low fun j hj => look j (by omega), (look 34 (by omega)).trans v34, ?_, by rw [e38]; exact e43,
-    σ', hrt1.post hk1 hpost hng hkl hal.2 (call_notPool h hSr hrt1 hrsp fun a ha => ha.elim) (fun b hb hn p hp => by
+    σ', hrt1.post hk1 hpost hng hkl hal.2 (call_notPool h hSr hrt1 hrsp fun a ha => ha.elim)
+      (call_notId h hSr hrt1 hrsp fun a ha => ha.elim) (fun b hb hn p hp => by
       rcases hal with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩
       · rw [hl] at hb
         exact absurd hb hn

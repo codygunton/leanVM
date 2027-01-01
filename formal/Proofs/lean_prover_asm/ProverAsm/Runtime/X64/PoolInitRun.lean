@@ -26,8 +26,8 @@ public section
 theorem PoolInitPost.setUp [Kraken.Labels] {rt : Runtime} {S off T : Nat} {σ σ' : RtState} {tb p wp : BitVec 64} {m m' : MachineData}
     (htb : σ.tls 0 = tb) (h : PoolInitPost rt S off σ T m m' σ' p wp) : PoolSetUp rt S σ σ' T tb p wp off m m' := by
   subst htb
-  obtain ⟨hpost, hmain, -, hkeeps, hpool, halign, hclosed, -, hfresh, hlive, hworkers, ⟨-, hthreads⟩, -, hnew⟩ := h
-  exact ⟨hpost, hmain, hkeeps, hnew, hpool, halign, hclosed, hfresh, hlive, hworkers, hthreads⟩
+  obtain ⟨hpost, hmain, -, hkeeps, hpool, halign, hclosed, -, hfresh, hlive, hworkers, ⟨-, hthreads⟩, -, hnew, hids⟩ := h
+  exact ⟨hpost, hmain, hkeeps, hnew, hpool, halign, hclosed, hfresh, hlive, hworkers, hthreads, hids⟩
 
 /-- **The setup's run ends with the pool ready, or at one of the setup's named ends.** -/
 theorem pool_init_ready [Host] {rt : Runtime} {S off T : Nat} {σ : RtState} {tb cell : BitVec 64} {line : BitVec 64 × Nat} {m : MachineData}

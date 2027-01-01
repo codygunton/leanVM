@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.Fragment
 public import ProverAsm.Runtime.LibcWitness.Common
+public import ProverAsm.Runtime.WorkerIds
 public import Elf.X64.Sym.Cfg.Rt
 import Elf.X64.Sym.Cfg.RtPost
 
@@ -313,6 +314,22 @@ theorem poolReads_off {cell : BitVec 64} {rs ix : List (BitVec 64 × Nat)} {size
   · have hsc : InRegions (sc.regions T) q :=
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h⟩
     exact ⟨((hready.1.2.2.2.1 i hi).2.2.2.1 q h).1, fun hs => hF.stackScratch hs hsc, hsp q hsc⟩
+
+/-- **The workers' `WORKER_ID` words are off the fragment's memory**, from `SharedApart` (`WorkerMem`). -/
+theorem idMem_off {cell : BitVec 64} {rs ix : List (BitVec 64 × Nat)} {size : Nat}
+    (hF : FragmentFrame σ0 pool wp cell T sc S size rs m0 ix) {q : BitVec 64} (hq : IdMem T sc.tbs q) :
+    ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ InRegions rs q := by
+  obtain ⟨i, -, hi, h⟩ := hq
+  obtain ⟨hsr, ho, -, hin⟩ := hF.sharedApart.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr h⟩))
+  exact ⟨ho, hsr, fun ⟨r, hr, h⟩ => hin ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ hr), h⟩⟩
+
+/-- **The workers' `WORKER_ID` words are off the fragment's frame**, from `SharedApart` (`WorkerMem`). -/
+theorem idMem_offFrag {cell : BitVec 64} {rs ix : List (BitVec 64 × Nat)} {size : Nat}
+    (hF : FragmentFrame σ0 pool wp cell T sc S size rs m0 ix) {q : BitVec 64} (hq : IdMem T sc.tbs q) :
+    ¬ InFrag m0 size q := fun hf => by
+  obtain ⟨i, -, hi, h⟩ := hq
+  exact (hF.sharedApart.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr h⟩))).2.2.2
+    ⟨_, List.mem_append_right _ List.mem_cons_self, hf⟩
 
 omit [Kraken.Labels] in
 /-- The runtime's memory at the start is the outer memory of a fragment that does not dispatch. -/
