@@ -122,6 +122,7 @@ theorem ro_of (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage
   have h := hI.ro.1 r hr
   refine ⟨h.own q hq, fun hx ↦ (inRegions_append.mp hx).elim (h.scratch q hq) fun ⟨b, hb, hq'⟩ ↦ hoff r hr b hb q hq hq', h.shared q hq, fun e ↦ hI.ro.2 r hr (e ▸ hq)⟩
 
+omit [Kraken.Labels] in
 /-- `first_nonce`'s tables are among the callees'. -/
 theorem firstNonce_sub {t : Label × List UInt8} (ht : t ∈ Keccak.firstNonceTables) : t ∈ recTables ++ calleeTables :=
   List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ ht))

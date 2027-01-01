@@ -24,11 +24,13 @@ set_option linter.unusedSectionVars false
 
 @[expose] public section
 
-/-- The template has the frame, `F` bytes below the entry's RSP and `A` bytes of arguments, as its one region, and nothing but registers and words. -/
+/-- The template has the frame, `F` bytes below the entry's RSP and `A` bytes of arguments, as its one region, and nothing but registers, words and slots that an aligned move of 16 bytes
+uses. -/
 structure OneRegion (A : Cut2) (F n : Nat) : Prop where
   rs : A.rs = [(17, F + 16 + n)]
   vregs : A.vregs = []
-  bounds : A.bounds = []
+  mod : F % 16 = 8
+  bounds : ∃ os : List Nat, A.bounds = os.map (fun o ↦ alignFactAt 0 (o + 8) 16) ∧ ∀ o ∈ os, o % 16 = 0 ∧ o < F
   aliases : A.aliases = []
   labels : A.labels = []
   words : ∀ w ∈ A.words, w.r = 0 ∧ w.n = 8 ∧ 8 ≤ w.off
@@ -43,6 +45,12 @@ public section
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f f' F n : Nat} {k : Nat} {A : Cut2} {g : Nat → BitVec 64} {s0 st st' : MachineState}
+
+omit [Host] in
+theorem and_15 (x : BitVec 64) : (BinOp.apply .and .W64 x (BitVec.ofNat 64 15)).toNat = x.toNat % 16 := by
+  simp only [BinOp.apply]
+  simp [ext, low, Width.bits]
+  rw [show (15 : Nat) = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
 
 /-- The value of a pointer into the frame. -/
 theorem ptr_slot (hA : OneRegion A F n) (hg : g 17 = rspOf m0 - BitVec.ofNat 64 (F + 8)) {d : MachineData} (o : Nat) : (Sym.ptr 0 ((o + 8 : Nat) : Int)).eval (A.envAt k g d) = slot m0 F o := by
@@ -61,6 +69,23 @@ theorem ptr_slot (hA : OneRegion A F n) (hg : g 17 = rspOf m0 - BitVec.ofNat 64 
   simp only [BitVec.sub_eq_add_neg, BitVec.neg_add]
   ac_nf
   simp [← BitVec.sub_eq_add_neg]
+
+/-- A slot at a multiple of 16 is aligned. -/
+theorem slot_aligned (hA : OneRegion A F n) (hg : g 17 = rspOf m0 - BitVec.ofNat 64 (F + 8)) {d : MachineData} (h16 : (rspOf m0).toNat % 16 = 8) (hF : F ≤ (rspOf m0).toNat) {o : Nat} (ho : o % 16 = 0) (hoF : o < F) :
+    ((alignFactAt 0 (o + 8) 16).1.eval (A.envAt k g d)).toNat < 1 := by
+  have hmod := hA.mod
+  have hlt := (rspOf m0).isLt
+  show (BinOp.apply .and .W64 ((Sym.ptr 0 ((o + 8 : Nat) : Int)).eval (A.envAt k g d)) (BitVec.ofNat 64 15)).toNat < 1
+  rw [ptr_slot hA hg]
+  have e0 : (rspOf m0 - BitVec.ofNat 64 F).toNat = (rspOf m0).toNat - F := by
+    have e : (BitVec.ofNat 64 F).toNat = F := by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
+    rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [e]; exact hF), e]
+  have e : (slot m0 F o).toNat = (rspOf m0).toNat - F + o := by
+    unfold slot
+    rw [toNat_add_ofNat _ _ (by rw [e0]; omega), e0]
+  have h0 : (slot m0 F o).toNat % 16 = 0 := by omega
+  rw [and_15, h0]
+  decide
 
 theorem frame_base (hA : OneRegion A F n) (hg : g 17 = rspOf m0 - BitVec.ofNat 64 (F + 8)) : (A.regions g)[0]? = some (rspOf m0 - BitVec.ofNat 64 (F + 8), F + 16 + n) := by
   rw [Cut.regions_get, hA.rs, ← hg]
@@ -117,8 +142,11 @@ theorem frame_walk (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ'
     cases hp
   · rw [hA.vregs] at hp
     cases hp
-  · rw [hA.bounds] at hp
-    cases hp
+  · obtain ⟨os, h1, h2⟩ := hA.bounds
+    rw [h1] at hp
+    obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hp
+    have := H.rsp
+    exact slot_aligned hA hg H.align (by omega) (h2 o ho).1 (h2 o ho).2
 
 /-- **What a cut keeps at a leaf of such a walk.** -/
 theorem frame_leaf (h : CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ' lines' own st.data) (hF : 48 ≤ F) (hS : F + 8 ≤ S) (hA : OneRegion A F n) (hg : g 17 = rspOf m0 - BitVec.ofNat 64 (F + 8))
