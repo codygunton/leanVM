@@ -36,10 +36,10 @@ this dispatch's `drain` at `e` and took no step since (`hret`), `exited` in `Wo`
 worker is past a stop entry (`hst`); on a path not walked its footprint is PoolOff's (`hoff`). -/
 theorem worker_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hl201 : ¬ lib (Host.addrOf (k + 201)))
-    (hl205 : ¬ lib (Host.addrOf (k + 205))) {p sp : BitVec 64} (hnw : NoWrap p poolBytes) {T i : Nat}
-    (Wh : WorkerHyp k r p sp T i) {Bo : BitVec 64 → Prop}
+    (hl205 : ¬ lib (Host.addrOf (k + 205))) {p sp cura q56 : BitVec 64} (hnw : NoWrap p poolBytes) {T i : Nat}
+    (Wh : WorkerHyp k r p sp cura q56 T i) {Bo : BitVec 64 → Prop}
     {D : Nat → Prop} {n : Nat → Nat} {B : Nat → BitVec 64 → Prop} {Wo Ro : Nat → Nat → BitVec 64 → Prop}
-    {a b m : Nat} (hpos : WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp Bo i m) (hmb : m < b)
+    {a b m : Nat} (hpos : WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 Bo i m) (hmb : m < b)
     (hnin : ¬ InD r D n X b i m)
     (hF : ∀ j' m', a ≤ m' → m' < m →
       FootAt r j' m' (WrS r (InD r D n X b) (KpD D n b) n X W S wk B Wo j' m')
@@ -57,7 +57,7 @@ theorem worker_hC (hl : DispLay X job J R W cell S ctr) {k : Nat} (hp : Placed C
     (hmX : Mapped ((r.s m).view (arch lib Call Spawn) i) (exitedAt p) 8)
     (hXW : ∀ q, InRange (exitedAt p) 8 q → Wo i m q) (hXR : ∀ q, InRange (exitedAt p) 8 q → Ro i m q)
     (hst : ¬ ∃ n₀, n₀ ≤ m ∧ StopAt r i n₀)
-    (hoff : (∃ n₀, n₀ ≤ m ∧ OffFrom k r i n₀ ∧ ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
+    (hoff : (∃ n₀, n₀ ≤ m ∧ OffFrom k r p sp cura q56 Bo i n₀ ∧ ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r i m') →
       FootAt r i m (Wo i m) (Ro i m)) :
     FootAt r i m (fun q ↦ Wo i m q ∨ (KpD D n b i m ∧ WrE r i (n i) (X i) W S (wk i) (B i) m q)) (Ro i m) := by
   rcases wpos_foot hsys hsp hp hlib hl201 hnw Wh hpos with h | h | h | h | h
