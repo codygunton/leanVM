@@ -249,6 +249,14 @@ theorem ladder_range {μ ρ : Nat} (h : Whir.ladder μ ρ = some levels) : μ < 
     omega
   · cases h
 
+theorem ladder_lengths : ∀ μ < 31, ∀ ρ < 5, ((Whir.ladder μ ρ).getD []).length ≤ 64 := by decide +kernel
+
+/-- There are few levels. -/
+theorem ladder_length {μ ρ : Nat} (h : Whir.ladder μ ρ = some levels) : levels.length ≤ 64 := by
+  obtain ⟨hμ, -, hρ⟩ := ladder_range h
+  have := ladder_lengths μ hμ ρ hρ
+  rwa [h] at this
+
 /-- **A level after the first**: four folds, its rate and its queries in small ranges. -/
 theorem level_ok {μ ρ : Nat} (h : Whir.ladder μ ρ = some levels) (hl : 1 ≤ l) (hv : levels[l]? = some level) :
     level.fold = 4 ∧ 1 ≤ level.logInvRate ∧ level.logInvRate ≤ 24 ∧ 1 ≤ level.queries ∧ level.queries ≤ 1000 := by

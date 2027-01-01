@@ -235,7 +235,7 @@ theorem nodes_pos (N : Nat) (w : Word) : 0 < (cutNodes N (cutOf N) w).length := 
   split <;> omega
 
 /-- A buffer of a commitment: in a held block, at a multiple of 8, not empty. -/
-def BufOk (own : List (BitVec 64 × Nat)) (r : BitVec 64 × Nat) : Prop := (∃ n, r.2 ≤ n ∧ (r.1, n) ∈ own) ∧ r.1.toNat % 8 = 0 ∧ 0 < r.2
+@[expose] def BufOk (own : List (BitVec 64 × Nat)) (r : BitVec 64 × Nat) : Prop := (∃ n, r.2 ≤ n ∧ (r.1, n) ∈ own) ∧ r.1.toNat % 8 = 0 ∧ 0 < r.2
 
 theorem BufOk.of {own : List (BitVec 64 × Nat)} {p : BitVec 64} {n : Nat} (h : Held own p n) (ha : p.toNat % 8 = 0) (h0 : 0 < n) : BufOk own (p, n) := by
   rcases h with h | ⟨b, hb, rfl, hn⟩
