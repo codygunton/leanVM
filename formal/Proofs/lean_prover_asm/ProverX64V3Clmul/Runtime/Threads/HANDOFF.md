@@ -235,7 +235,7 @@ P.02's certificate is to prove it from the checked layout (`LibAddrs`). Every th
   - `Lift.run_step`: `run_lift`'s step, factored out.
 - **Library calls** (`Site/MemCall.lean`, `Site/Witness.lean`, with `MemCalls`/`TlsCalls` in `Design/X64.lean`):
   - `stepAt_mem`: a `MemCallIn` step is a `StepAt` step within a rely that gives `Ag Rd Wr`.
-  - `libCalls_exist`: a `LibCalls` with `MemCalls` and `TlsCalls` exists. Its `frame` and `agree` hold, and its reads at the TLS entry cover the `tls_index` word and the return slot.
+  - `libCalls_exist`: a `LibCalls` with `MemCalls` and `TlsCalls` exists. Its `frame` and `agree` hold.
   - `Atomic` also forbids other threads to read a library call's writes during its window.
 - **The bridge:** `eventually_runStepIn` (`Site/MemCall.lean`) turns a run under `RunStepIn` within `Rd`/`Wr` (the sequential claim proofs) into a run under `StepAt` within any rely giving `Ag Rd Wr` that survives equal writes in `Wr`. It covers `step1In` → `step1Acc` and `MemCallIn` → `stepAt_mem`.
 - **The site, `replicate`** (`Site/Replicate.lean`):
@@ -262,7 +262,7 @@ P.02's certificate is to prove it from the checked layout (`LibAddrs`). Every th
   - The scratch stack of a library call lies inside the caller's `Wr` (`memIn`), which is the thread's own stack at the site (`Own`).
 
 
-## A thread's start (lane A, C12.09; worktree `a-thstart`, workers `ThreadStart`, `ThreadStart2`, `ThreadStart3`)
+## A thread's start (lane A, C12.09; worktree `a-thstart`, workers `ThreadStart` to `ThreadStart4`)
 
 **The statement (approved in shape):** `start_safe` in `Threads/Start/*`, the safety form of `drain_safe`. Thread `i`
 starts at `thread_start`'s entry, and the others keep `workerHand`/`StartRely` on the run. Conclusion: still in its
@@ -280,7 +280,9 @@ handle `t` with `Once` word `0`, the count `c + 2` (`c ≤ x0`), `DTORS ≠ 0`. 
   `gives g g' e` (the guard over the bytes that leave the library).
 - `Design/X64.lean`, `LibCalls G`: `call/rd/wr` on `g`; `own g` (meaningless bytes); `ok`, `ok_keep`, `mono`; `frame`
   outside `wr ∪ own g ∪ own g'`; `agree`; `fenced` (main's fenced-streaming clause, kept). `MemCalls`, `TlsCalls`
-  (state unchanged), `OthersFenced`; `StartCalls` (atexit, five pthread calls); `AllocCalls` apart (free, malloc,
+  (state unchanged; `rd`/`wr` are `libRd`/`libWr` with the `tls_index`'s 16 bytes at RDI the named read, and `TlsCall`
+  lets the scratch below the return slot and the library's bytes change, as `TlsGetAddrSpec`), `OthersFenced`;
+  `StartCalls` (atexit, five pthread calls); `AllocCalls` apart (free, malloc,
   calloc, realloc, posix_memalign). `free`'s block is in `heapR`/`heapW` (it reads and writes it; without it its
   contract cannot meet `agree`, the witness found it). `LibOff`; `Reads`/`Atomic`/`Keep` on `own`.
 - `LibApart.lean`: `StartApart` = `startHeapAddrs` (the start's and the allocator's entries) `Nodup` and apart from the
@@ -308,25 +310,53 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
 (the pool's words read only), `sCur` 25→27/240, `sInc` 28→31/282, `sOnce` 32→247/39/48, `sDec` 40→41/48, `sDrop`
 42→48, `sGot` 50→51; cuts `[11, 12, 13, 24, 27, 31, 39, 41, 48, 49, 51, 240, 247, 252, 282]`, the frame 128 bytes.
 
-**To land (Main, after Cody's word; jemalloc stays):**
-1. `ErrnoCalls` DEFINED from the sequential `ErrnoLocationSpec` (`ProverAsm/Runtime/X64/Hrk/Contract.lean`: RAX `e`,
-   `NoEffectPost`, df clear; its `ErrnoOwned σ` dropped, `errno` being the thread's own here), with `e = tb + off`:
-   e.g. `ErrnoCallIn rt C off tb g st P := LibCallAt rt C "__errno_location" no no no (fun _ ↦ True)
-   (fun g' _ m' ↦ g' = g ∧ reg m' .rax = tb + off) g st P` and `ErrnoCalls rt C off` shaped as `StartCalls` (rd/wr
-   `libRd`/`libWr` with no footprint, the iff, `returns`); `DrainEnds` then takes `rt`. Replace the current
-   `ErrnoCall`/`ErrnoCalls` (RetOf-based, not from the spec).
-2. Its witness: a branch in `sCall`/`sRd`/`sWr` (after the heap branch, before `wCall`), frame/agree/ret by
-   `libCallAt_frame`/`libCallAt_agree`/`libCallAt_ret` (return `retWith st.data (tb + off) st.data.dmem`, `g`);
-   `__errno_location` added to `startHeapAddrs` (so `StartApart` covers it; tell lane B's certificate).
-3. `AllocEntries` (Main): a structure of the allocator's entry labels (malloc, calloc, realloc, posix_memalign, free),
-   the current pin's glibc names in one place; `AllocPc`, `HeapPc`, `heapR`, `heapW`, `AllocCallIn`, `AllocCalls` and
-   `StartApart`'s allocator part take it. `AllocPc` is also used by `Site/MemCall`'s `LibApart.alloc` (a-threads2's):
-   coordinate with `ThreadPool7`.
-4. `docs/ai/prover-fv/drafts/live/LIBSTATE-DELTA.diff`: ONLY the trusted change since b54eea535c
-   (`git diff b54eea535c -- Design/Run.lean Design/X64.lean LibApart.lean formal/LIMITATIONS.md`), for the plan owner.
-Then the single steps at 12, 13 (TLS stores), 24 (`CURRENT`), 27 and 39 (`lock`, as `Pool/Join.lean`), 31
-(`Once`), 48, 49 (GOT, as `Drain/Walks.lean`'s labels) and the `__tls_get_addr` call (11, `TlsCalls`); the cold
-paths; then `thread_start` (`ProverX64V3Clmul.Runtime.ThreadStart`) and `LazyKey::lazy_init`
-(`ProverX64V3Clmul.Runtime.LazyKeyLazyInit`) are on main (8d7d7e23a5), merged here; the call_once shim (240702) and
-the hooks closure (`Closure0Closure1Closure0`). Then `start_safe` (a `StepAt` variant whose library steps depend on
-`g`: keys live, through `Lg`), then the real-run check (recursion: 8 threads).
+**Landed state (worker `ThreadStart4`, 62d52ee149; waits for the plan owner's read of
+`docs/ai/prover-fv/drafts/live/LIBSTATE-DELTA.diff`, the trusted change since b54eea535c, and lane B's
+`P03Rec/Library.lean`, which must prove `StartApart glibcAlloc`):**
+- `ErrnoCalls rt C off` is defined from `ErrnoLocationSpec`: at `__errno_location` a call is `ErrnoCallIn`, one
+  `LibCallAt` step with no footprint of the caller's, RAX `tb + off`, the library's state unchanged, and it returns.
+  `DrainEnds` takes `rt`. A stronger post (memory unchanged outside the scratch stack) fails `agree`: the library's
+  own bytes may differ in the view. `LibCallAt`'s frame is `NoEffectPost` in the thread model.
+- `AllocEntries` (`LibApart.lean`; `glibcAlloc` the current pin's names, the only place they appear):
+  `AllocPc A`, `HeapPc A`, `heapR A`, `heapW A`, `AllocCallIn rt A`, `AllocCalls rt A`, `StartApart A`.
+  `LibApart` dropped its allocator clause (`StartApart A` has it), and with it `LibApart.alloc` (`Site/MemCall`, no
+  caller; ThreadPool7 told).
+- `startHeapAddrs A` holds `__errno_location`. `libCalls_all_exist hA (hS : StartApart A) rt off Th` gives
+  `ErrnoCalls` too.
+
+**Done of the start's code (each module built, no walk stuck):**
+- `Start/Walks.lean`: the single steps at the loop head's cuts (`tls12`, `tls13`, `tls24` at RAX plus the
+  `@DTPOFF`, an alias; `inc27`, `dec39`; `once31`; `got48`, `got49`). The cold paths: `cInit` 240→242,
+  `cInitRet` 243→244, `once244`, `cInitOnce` 245→250/34, `cOnceRet` 251→34, `cBack` 34→39/48, `cBounds` 252→255.
+  282 is `ud2`. `.LBB576_4` is directive 34, not 32.
+- `Start/ThreadStart.lean`: `thread_start` (directive = the asm's instruction and label count; frame 80 below the
+  return address, RBP 72 in the 88-byte region; `tFrA` adds the 16-byte alignment of 8 and 24 for `vmovaps`).
+  Walks between the cuts `tCuts`, and the single steps of the box (8, 36, 58, 59, 62), the handle's `ArcInner`
+  (9, 19, 37, 40, 60), the thread-locals (15, 18 with an alias; 35, 85 through RAX), `DTORS` (24, 86) and the
+  vtable's size word (69).
+- `Start/LazyInit.lean`: `LazyKey::lazy_init` (frame 40 below the return address): walks between `lCuts`, and
+  `DTORS+8`'s loads (5, 14) stepped alone.
+- `Start/LazyCas.lean`: `cas30`, `lazy_init`'s `lock cmpxchgq` on `DTORS` (30) from any memory, as `join201`.
+- `Start/Hooks.lean`: the `call_once` shim (240702: the closure's 56 bytes copied, then the hooks (23) and the pool's
+  loop (26), `ud2` after) and the spawn hooks `Closure0Closure1Closure0` (an `align` directive at 48, the `#APP`
+  markers no directives: the directive numbers are the dump's, not the asm's). Walks between `hkCuts`; the closure's
+  words and `SPAWN_HOOKS` (its state byte at `@DTPOFF+8` by an alias, its word through R14) stepped alone.
+- **The hooks' indirect calls (59, 63) are not reached** (worker `ThreadStart5`): the program installs no spawn hook
+  (no `add_spawn_hook` in the pinned file; the dispatcher's `SPAWN_HOOKS` is `0` at the setup, `StdUsable`), so each
+  worker's vector of hooks to run is `Vec::new()`. The loads of its capacity and length (32, 34) read `0`
+  (`hkVecData`; `data32_r12`, `data34_rax`), and the walks from 35 (`hkVec0`) and 73 (`hkEnd0`) skip the loop (49 to
+  64) and the buffer's `free` (76). `SpawnHooks::drop` takes the old hooks (it stores `0` through RDI), so from 24
+  (`hkDropped`, `hkTaken`) the old count's `lock decq` (27) and `drop_slow` (30) are not reached either. The closure's
+  data holding the zeroes is the start's premise, given at the spawn.
+- **`thread_start`'s call through the vtable from the image** (`Start/Call68.lean`, worker `ThreadStart5`):
+  `call68_run`: at 68, R12 `startVtableLabel` and its slot at `24` holding `startCallLabel` (the shim's entry,
+  `shim_label`), the call is one step to the shim, return address 69, RSP 8 lower, other registers kept, reading the
+  vtable and the frame, writing the frame. `call68_image` takes the slot from `ThreadImage` (the image's words that the
+  threads' code reads, carried by `StartReady` and `WorkerImage`). That R12 is `startVtableLabel` is the box's
+  (the start's premise, given at the spawn).
+
+**Next:**
+- The calls at the cuts, by `TlsCalls`, `StartCalls`, `MemCalls` and `AllocCalls glibcAlloc`.
+- `start_safe`: a `StepAt` variant whose library steps depend on `g` (keys live, through `Lg`). It fixes its own
+  bytes as `DrainEnds` does (`ThreadsAt`, `ErrnoCalls`, `OwnApart`).
+- The real-run check (recursion: 8 threads).
