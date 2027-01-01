@@ -715,6 +715,31 @@ theorem step177 {st : MachineState} (hu : PAt k f 177 st) (hr : CutRegs f cur wp
          show st'.data.dmem.get? _ = _; rw [this]; exact hr.2.2.1⟩)
     (accAt_cut hp hlib hnf ok177 (by decide +kernel) hu (by rw [hr.2.2.2]; simp) hA (by decide))
 
+/-- **The parker's `lock cmpxchgl`** (154): a step within equality on the view to 155, R12 the `Thread`, R13 its
+parker's state. -/
+theorem step154 {st : MachineState}
+    (hu : PAt k f 154 st) (hr : CutRegs f cur wp tb' off 154 st) (hA : AccOk f F st.data.dmem (cur + 40#64) 4) :
+    Lift.StepAt lib Call Spawn tb F (fun d₁ d₂ ↦ d₂ = d₁) Lg st
+      (fun st' ↦ PAt k f 155 st' ∧ reg st'.data .r12 = cur ∧ reg st'.data .r13 = cur + 40#64) := by
+  have hst : st = ⟨st.data, Host.addrOf (k + 154)⟩ := by rw [← hu.pc]
+  have h := cas154 (k := k) hp hr.2 hA.1 hA.2.1
+  rw [← hst] at h
+  have e0 : ∀ x : BitVec 64, x + BitVec.ofInt 64 0 = x := fun x ↦ by simp
+  refine stepAt_eq (wl := DrainWalk.bytesOf (cur + 40#64) 4) (fun _ hq ↦ DrainWalk.mem_bytesOf hq) hA.2.2.2
+    (fun hl ↦ by
+      obtain ⟨dd, hd, hz⟩ : ∃ d, [d].IsInfixAt Host.prog (k + 154) ∧ 0 < Host.layout.size (k + 154) :=
+        ⟨_, Sym.Cfg.placed_infix hp casPD_at, by
+          unfold Kraken.Layout.size; rw [(Sym.Cfg.placed_infix hp casPD_at).cons.1]; exact Host.layout.instrSize_pos _⟩
+      obtain ⟨pre, h1, -⟩ := Host.directivesAtAddress_addrOf hd.cons.1 hz
+      have h2 := h1.symm.trans (hlib _ (hu.pc ▸ hl))
+      simp at h2)
+    (Kraken.Effects.AllAcc.post (fun st' ⟨hs, hpc⟩ ↦ ?_) h)
+  rcases hs with hs | hs
+  · exact ⟨acc_pat (m := st.data) (pc := st.pc) hu.pk hu.rsp hs casPR_ok.1 hA.1 hA.2.1 hA.2.2.1 hnf hpc,
+      (hs.regs .r12 _ casPR_ok.2.2.1).trans hr.1, (hs.regs .r13 _ casPR_ok.2.2.2.2.1).trans (e0 _)⟩
+  · exact ⟨acc_pat (m := st.data) (pc := st.pc) hu.pk hu.rsp hs casPR_ok.2.1 hA.1 hA.2.1 hA.2.2.1 hnf hpc,
+      (hs.regs .r12 _ casPR_ok.2.2.2.1).trans hr.1, (hs.regs .r13 _ casPR_ok.2.2.2.2.2).trans (e0 _)⟩
+
 end Cuts
 
 /-! ## Each load cut's step -/

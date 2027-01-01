@@ -670,4 +670,57 @@ theorem load103 (hp : Placed Closure0Closure1Closure12.code k) (hb : reg m .r14 
 
 end
 
+/-! ## The parker's `lock cmpxchgl` (154) -/
+
+@[expose] public section
+
+/-- The parker's state's address, `(%r13)`. -/
+def casPAddr : AddrExpr := { base := some (.reg .r13), idx := none, disp := .int64 0 }
+
+/-- `lock cmpxchgl %ecx, (%r13)`, the parker's state taken from `NOTIFIED` (directive 154). -/
+def casPD : Directive := .instr (.regular .W64 .W32 (.lock (.cmpxchg (.low .rcx .W32)) casPAddr))
+
+/-- The states after it, if it succeeds and if not, and the condition. -/
+def casPR : SState × SState × SBool := (stepCmpxchg casPD (tAt .r13 4 0)).getD (init [], init [], .lit false)
+
+end
+
+public section
+
+theorem casPD_at : Closure0Closure1Closure12.code[154]? = some casPD := by decide +kernel
+
+theorem casPR_eq : stepCmpxchg casPD (tAt .r13 4 0) = some (casPR.1, casPR.2.1, casPR.2.2) := by decide +kernel
+
+theorem casPR_ok : accOk casPR.1 4 = true ∧ accOk casPR.2.1 4 = true ∧
+    casPR.1.reg .r12 = some (.reg .r12) ∧ casPR.2.1.reg .r12 = some (.reg .r12) ∧
+    casPR.1.reg .r13 = some (.ptr 0 0) ∧ casPR.2.1.reg .r13 = some (.ptr 0 0) := by decide +kernel
+
+variable [Host] {k : Nat}
+
+/-- **The parker's `lock cmpxchgl`** (154), from any memory in which the 4 bytes at `a` (R13) are data: it reads and
+writes them alone, to 155, one of the two forks describing the end. -/
+theorem cas154 (hp : Placed Closure0Closure1Closure12.code k) {m : MachineData} {a : BitVec 64}
+    (ha : reg m .r13 = a) (hmap : Mapped m.dmem a 4) (hnw : a.toNat + 4 ≤ 2 ^ 64) :
+    step1Acc (InRange a 4) (InRange a 4) Host.exe ⟨m, Host.addrOf (k + 154)⟩ fun st ↦
+      (Match (envA m a 4) casPR.1 st.data ∨ Match (envA m a 4) casPR.2.1 st.data) ∧
+        st.pc = Host.addrOf (k + 154 + 1) := by
+  have hwf := envA_wf hmap hnw
+  have hm : Match (envA m a 4) (tAt .r13 4 0) m :=
+    match_ofMachine ⟨rfl, trivial⟩ ⟨by
+      show reg m .r13 = a + BitVec.ofInt 64 (-((0 : Int))); rw [ha]; simp, trivial⟩ trivial trivial trivial
+  have hk := Sym.Cfg.placed_infix hp casPD_at
+  have hz : 0 < Host.layout.size (k + 154) := by
+    unfold Kraken.Layout.size
+    rw [hk.cons.1]
+    exact Host.layout.instrSize_pos _
+  refine Kraken.Effects.AllAcc.mono (fun _ h ↦ envA_in (by decide) h)
+    (fun _ ⟨r, b, n', hr, _, i, hi, hq⟩ ↦ envA_in (by decide) ⟨r, b, n', hr, i, hi, hq⟩)
+    ((DrainWalk.step1Acc_of_interp hk hz (ok_lockCmpxchgFork ⟨Host.addrOf (k + 154), Host.addrOf (k + 154 + 1)⟩
+      hwf.toWFRo hm casPR_eq)).post ?_)
+  rintro st ⟨⟨hs, -⟩ | ⟨hs, -⟩, hpc⟩
+  · exact ⟨.inl hs, hpc⟩
+  · exact ⟨.inr hs, hpc⟩
+
+end
+
 end ProverAsm.Threads.Pool
