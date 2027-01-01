@@ -375,7 +375,7 @@ theorem claim_sinkAt2 {ka : Nat} (hpa : NativeRustcX64.Placed ProverX64V3Clmul.C
   have hhi := h0.hi
   have hown : callRow cx m0 msg pin w i / 2 ^ cx.sh.b ∈ Ctx.claimBlocks (winTask cx pin w) c :=
     List.mem_map.mpr ⟨i, List.mem_range'_1.mpr ⟨hlo, by omega⟩, (callRow_task h hps hcx w i).symm⟩
-  refine step1_mono (Kraken.Effects.AllAcc.step1 hswap) fun s2 hs2 ↦ ?_
+  refine step1_mono (Kraken.Effects.AllAcc.all hswap) fun s2 hs2 ↦ ?_
   obtain ⟨hxs2, hrcx2, hone, hk, -⟩ := hs2
   have hclr : clearFlag (frameAt m0 1344) s2.data.dmem (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = sx.data.dmem :=
     clearFlag_undo hL hAx hk hclear
