@@ -300,6 +300,9 @@ The branch is `prover-fv/worker/a/a-threads2` (from a-thstart, with a-threads me
    `worker_off`: its premise `hpark` (`ParkAt`, `Pool/Park.lean`) at 69: RSP, R14, RBX (`syscall`), RBP
    (`__errno_location`), R13 = the word at `64(%rsp)`, the frame words `16`/`48`/`56(%rsp)`, carried through `WPos`
    (walks keep them; `drain` keeps the callee-saved by `EndedT`, the loop frame by `W.frame` and its footprint).
+   The same fact is owed to PoolJoins' `joinsBounded_of` (a-pooljoins `956ced7839`, `Pool/Joins.lean`): `∀ n₀` at
+   69, `(∀ m' ≤ n₀, PoolAt r p T m') → ParkAt … n₀`; its other premises are `T < 2^32`, `GenSite r p` (the sites'),
+   and `ParkBack` (PoolOff's `park_back_r13` with `ParkAt`).
 4. `JoinsBounded`: as in the eighth part; needs R12/R13 across `drain` (callee-saved, `EndedT`) and the parking path.
    The loop's shape (asm 233734-234067): R13 `0` before the first load (`xorl %r13d, %r13d`); every load of the
    generation is `movq (%r14), %r12; cmpq %r13, %r12`, and only `jne` reaches the entry word's load and the join
