@@ -1954,6 +1954,31 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     3. The 90 path (`lazy_init`, `lazy_run`, the call at 93 by `tcall_upto` with `tsSpec93`, `spec2_run`).
     4. The hooks (their TLS call at 13 by the same `tplt_upto`), the loop head (TLS at 11), `initialize`, `Once::call`,
        `start_safe`, `#print axioms`, `once_mem`, `once_buf`.
+- **Worker `ThreadStart22`** (all `Start/*`, `Pool/*`, `Drain/*`, `Site/*`, `Atom`, `Lift`, `Between*`, `Instance`,
+  `RealRun.IdleOf`, `Shim.C12.OnceWaitTarget`, the row and `RealRun.C12_09StartOf` built before the commit; `all` not
+  run):
+  - **Merged fork main 247bd4f156** (the joint landing; `fix-place-index` changed nothing) and pushed the local commits
+    with it.
+  - **The TLS call at 14 off `TlsCallRun`** (`Start/Stage14.lean`): `TlsCallRun` is gone. `adv_at14` is `tplt_upto`
+    (the call instruction and the stub as one run on the frame: `TlsCall.plt_stub`, carried by `frun_upto`) to
+    `__tls_get_addr`'s entry, then `lcall_upto` with `tls_at`/`tls_atom` (RAX from the `tls_index` kept off the frame).
+    New premises of `adv_at14`: `hlib`, `hL : StartLibs`, `hFW`, `hI`, `hstko`, `hEo` (as stage 6), and
+    `hstub : Placed tlsStubCode ks`, which `start_safe` takes as an internal premise (the certificate's
+    `plt_recorded`). `plt_tls` is replaced by `plt_stub` (the library's step is taken alone: it writes `errno`).
+  - `Stage9.lean`: `tgot_upto` = `got_callOk` by `frun_upto` (any run on the frame: count carried, `DTORS` set at the
+    start gives set at the end, as an implication since stage 2 has no `DTORS` fact); `tcall_upto` = `tgot_upto` then
+    `lcall_upto` (the library's step from the callee's entry; `Wn` in the stack or the `errno` word). The hooks' and the
+    loop head's TLS calls (13, 11) can use `plt_stub` and `lcall_upto`'s shape.
+  - `tls_at`'s `hF` is now "F off the call's stack" (was "off the thread's stack"), as `lib_at`'s.
+  - `InvOk.stub`: the placed stub with RSP in `[sp - 160, sp)` is a state of `Inv` (`boxInv_ok`: `BoxLive`'s last case,
+    not `free`'s by `stub_prog`). `Run.lean`: `stub_label`, `stub_prog`, `stub_place`.
+  - **The row**: `boxApartB` now also checks that neither the box nor the regions wrap (`boxApartR`, `boxOthersR`);
+    `RealRun/C12_09StartOf.lean` `boxApart_of` shows the check gives `StartBoxApart`, so the row's `StartBoxApart` is
+    `holds` (both workers).
+  - **Left, in order:** (2) `clos_run` (67 → 68) with `KeptIn.a`, `call68_run`, the shim; (3) the 90 path
+    (`lazy_init`, `lazy_run`, the call at 93 by `tcall_upto` with `tsSpec93`, `spec2_run`); (4) the hooks (TLS at 13:
+    `plt_stub` + `lcall_upto`-like for their frame), the loop head (TLS at 11), `initialize`, `Once::call`,
+    `start_safe` (premise `Placed tlsStubCode ks`), `#print axioms`, `once_mem`, `once_buf`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

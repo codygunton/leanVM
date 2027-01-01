@@ -72,12 +72,15 @@ structure Guard (r : Run (arch lib Call Spawn)) (i : Nat) (F : BitVec 64 → Pro
 
 variable (lib) in
 /-- **What the stages before the box's `free` ask of the guard's states `Inv`**: a state at one of `thread_start`'s
-directives before the free (`TsBox`), and one at an entry of the library other than `free`'s with RSP in the 160 bytes
-below `sp` (the calls of `thread_start` and `lazy_init` before the free), is a state of `Inv`. `BoxInv`, where the box
-is live and the thread is not at `free`'s entry, is one. -/
+directives before the free (`TsBox`), one at an entry of the library other than `free`'s with RSP in the 160 bytes
+below `sp` (the calls of `thread_start` and `lazy_init` before the free), and one at the placed stub
+`__tls_get_addr@PLT` with RSP there (the TLS calls before the free), is a state of `Inv`. `BoxInv`, where the box is
+live and the thread is not at `free`'s entry, is one. -/
 structure InvOk (sp : BitVec 64) (Inv : MachineState → Prop) : Prop where
   code : ∀ s, TsBox s.pc → Inv s
   call : ∀ s, lib s.pc → s.pc ≠ Kraken.label! glibcAlloc.free → InRange (sp - 160#64) 160 (rspOf s.data) → Inv s
+  stub : ∀ ks s, Placed tlsStubCode ks → s.pc = Kraken.label! "__tls_get_addr@PLT" →
+    InRange (sp - 160#64) 160 (rspOf s.data) → Inv s
 
 section
 variable {r : Run (arch lib Call Spawn)} {i : Nat} {Inv : MachineState → Prop} {n₀ a b : Nat}
@@ -141,6 +144,19 @@ theorem place_lib {pc : Int64} (h : lib pc) : StartPlace lib pc := .inl h
 theorem place_code {c : List Directive} (hc : c ∈ startCodes) {k j : Nat} (hp : Placed c k) (hj : j < c.length)
     {pc : Int64} (hpc : pc = Host.addrOf (k + j)) : StartPlace lib pc :=
   .inr (.inl ⟨c, hc, k, j, hp, hj, hpc⟩)
+
+/-- **The stub `__tls_get_addr@PLT`, placed at `ks`, stands at its label.** -/
+theorem stub_label {ks : Nat} (hstub : Placed tlsStubCode ks) :
+    Kraken.label! "__tls_get_addr@PLT" = Host.addrOf (ks + 0) :=
+  hstub.label (j := 0) (l := "__tls_get_addr@PLT") rfl
+
+/-- The placed stub is a place of the program. -/
+theorem stub_prog {ks : Nat} (hstub : Placed tlsStubCode ks) : ProgPc (Kraken.label! "__tls_get_addr@PLT") :=
+  ⟨_, ks, 0, hstub, by decide, stub_label hstub⟩
+
+/-- The placed stub is a place of the start (`startCodes`). -/
+theorem stub_place {ks : Nat} (hstub : Placed tlsStubCode ks) : StartPlace lib (Kraken.label! "__tls_get_addr@PLT") :=
+  place_code (by simp [startCodes]) hstub (by decide) (stub_label hstub)
 
 /-- A directive of the pool loop's head before the generation load is a place of the start. -/
 theorem place_head {k j : Nat} (hp : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code k) (hj : HeadPath j)

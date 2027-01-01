@@ -38,8 +38,8 @@ abbrev LgBox (Lg : G → Prop) (box : BitVec 64) (g : G) : Prop :=
   Lg g ∧ ∀ q, InRange box 24 q → ¬ Call.own g q
 
 /-- **`BoxInv` is a guard the stages before the free can use**: at `thread_start`'s directives before the free the box
-is live and no library place is there; at a library's entry other than `free`'s, RSP in the 160 bytes below `sp`, the
-box is live. -/
+is live and no library place is there; at a library's entry other than `free`'s, or at the placed stub
+`__tls_get_addr@PLT` (a place of the program, so not `free`'s), RSP in the 160 bytes below `sp`, the box is live. -/
 theorem boxInv_ok (hlib : LibOffProg lib) (hfree : lib (Kraken.label! glibcAlloc.free)) (sp : BitVec 64) :
     InvOk lib sp (BoxInv sp) where
   code s h := by
@@ -47,6 +47,8 @@ theorem boxInv_ok (hlib : LibOffProg lib) (hfree : lib (Kraken.label! glibcAlloc
     obtain ⟨k, j, hp, -, hr, he⟩ := h
     exact ⟨.inr (.inl ⟨k, j, hp, hr, he⟩), fun e ↦ hlib.not_lib (CodePc.prog hc) (e ▸ hfree)⟩
   call _ hl hne hrsp := ⟨.inr (.inr (.inr ⟨.inl fun hc ↦ hlib.not_lib (CodePc.prog hc) hl, hrsp⟩)), hne⟩
+  stub _ _ hstub hpc hrsp := ⟨.inr (.inr (.inr ⟨.inr hpc, hrsp⟩)), fun e ↦
+    hlib.not_lib (hpc ▸ stub_prog hstub) (e ▸ hfree)⟩
 
 /-- **The guard of the stages before the free, from `StartSafe`'s premises**: while thread `i` stands at a state of
 `BoxInv`, the others keep `R` (`KeepOn`) and the box (`BoxOn`), and the library's state, in `Lg`, owns no byte of the
