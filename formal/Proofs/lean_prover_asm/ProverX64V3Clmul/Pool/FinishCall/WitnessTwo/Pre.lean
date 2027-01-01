@@ -295,7 +295,8 @@ theorem cellEq : (0x10340#64 : BitVec 64) = tls 0 + addrOf workerIdDtpoffLabel :
 
 theorem ready (hL : 0 < L ∧ L ≤ 65) : ProverAsm.Statement.Commit.X64.PoolReady (sig L 0) 2 0x12000#64 0x12300#64 0x10340#64 (F L).sc (mem L 0) := by
   refine ⟨⟨topology, fun _ ↦ poolPre, by w_at, tlsScratch hL, cellEq, by unfold NoWrap; decide, fun _ ↦ poolLive,
-    fun i hi ↦ ?_, noPanic⟩, cellsGot, lateOff, fun _ ↦ ⟨fun h ↦ ?_, fun i h0 hi ↦ ?_, fun q hq ↦ ⟨fun h ↦ ?_, fun h ↦ ?_⟩⟩⟩
+    fun i hi ↦ ?_, noPanic⟩, cellsGot, lateOff, fun _ ↦ ⟨fun h ↦ ?_, fun i h0 hi ↦ ?_, fun q hq ↦ ⟨fun h ↦ ?_, fun h ↦ ?_⟩⟩,
+    fun i h0 hi _ ↦ ?_⟩
   · rw [a_pool]
     unfold poolStaticBytes at hi
     exact mapped (by bv_omega) (by bv_omega)
@@ -309,6 +310,11 @@ theorem ready (hL : 0 < L ∧ L ≤ 65) : ProverAsm.Statement.Commit.X64.PoolRea
     decide
   · have := ro_iff hq; have := pool_iff h; omega
   · have := ro_iff hq; have := late_iff (s := sig L 0) rfl h; omega
+  · -- worker `1`, started, holds its number
+    obtain rfl : i = 1 := by omega
+    show WordAt (mem L 0) (tls 1 + addrOf workerIdDtpoffLabel) 8 1
+    rw [a_wid]
+    w_at
 
 /-- The pool's words between two dispatches, at each stage. -/
 theorem idle : PoolIdle 0x12000#64 0x12300#64 2 (mem L s) :=

@@ -319,6 +319,15 @@ theorem DispAt.shared_of_id {X : Disp} {σ : RtState} {lines : Nat → BitVec 64
   rw [(h.tls i hi).2.2.2.2.1] at hq
   exact Disp.shared_of_thread hi (.inl hq)
 
+/-- **A worker's `WORKER_ID` is not `IN_TASK` and none of the pool's memory**: `IN_TASK` is not where a worker writes
+(`itLate`), and the pool's memory holds no worker's `WORKER_ID` (`ids`). -/
+theorem DispAt.id_off {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : DataMem} (h : DispAt X σ lines d)
+    {q : BitVec 64} (hq : IdMem X.T σ.tls q) : q ≠ X.it ∧ ¬ PoolMem X.p X.wp X.T d q := by
+  obtain ⟨i, h0, hi, hq⟩ := hq
+  rw [(h.tls i hi).2.2.2.2.1] at hq
+  have hl : X.Late q := Or.inr ⟨i, h0, hi, hq⟩
+  exact ⟨fun e ↦ h.itLate (by omega) (e ▸ hl), fun hp ↦ h.ids q (.inl hp) i hi hq⟩
+
 /-- `CallSince` across a run (a `Frame`) that keeps the shared bytes. -/
 theorem DispAt.since_frame {X : Disp} {rt : Runtime} {rs : List (BitVec 64 × Nat)} {σ σ' : RtState} {lines : Nat → BitVec 64 × Nat}
     {W G : BitVec 64 → Prop} {m m' : MachineData} (h : DispAt X σ lines m.dmem) (hT : 2 ≤ X.T) (hf : KeccakGkr.Frame rt σ σ' W G m m')
