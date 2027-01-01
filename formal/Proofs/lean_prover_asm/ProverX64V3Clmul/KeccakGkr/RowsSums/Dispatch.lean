@@ -218,15 +218,16 @@ theorem SiteBytes.jobOk [Kraken.Labels] {D : ProverAsm.Runtime.Disp} (h : SiteBy
     · exact ⟨.inr (.inr (slotV_slots hq)), h.fixed q (.inr (slotV_slots hq))⟩
     · exact ⟨.inr (.inl (hq.rows hn)), h.fixed q (.inl (hq.rows hn))⟩
 
-/-- **The dispatch of the rows and their sums, from its opening**: it stops, or the site is at `out` in a state of its own invariant, the wait over,
-memory as `DrainEnd` says; every row is the row closure's; and the slots' sums, as elements, add up to the model's. A slot that no claim filled is as
-before. -/
-theorem rows_dispatch (hd : DrainSpecMachine rt S cell off) (hrun : RowsRun rt S T tbs entry lc E src n vt cell) (hs : src.Local)
-    (hA : DispatchAt rt S T tbs off (rsJob E n vt entry) cell σ lines wp o m slot priv out J₀ I AtStop) (hinv : RsInv E src lc T n m.dmem)
+/-- **The dispatch of the rows and their sums, from its opening**, for any set of stops `Stp` of the site: it stops there, or the site is at `out`
+in a state of its own invariant, the wait over, memory as `DrainEnd` says; every row is the row closure's; and the slots' sums, as elements, add up
+to the model's. A slot that no claim filled is as before. -/
+theorem rows_dispatch {Stp : MachineState → Prop} (hd : DrainSpecMachine rt S cell off) (hrun : RowsRun rt S T tbs entry lc E src n vt cell Stp)
+    (hs : src.Local)
+    (hA : DispatchAt rt S T tbs off (rsJob E n vt entry) cell σ lines wp o m slot priv out J₀ I Stp) (hinv : RsInv E src lc T n m.dmem)
     (hn : 0 < E.rowsP.toNat) (hnw : ∀ w < T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8)
-    (hb : ∀ stk mem, SiteBytes E src lc T n (dispOf rt S T tbs off (rsJob E n vt entry) cell σ lines 0 m slot priv AtStop stk mem))
+    (hb : ∀ stk mem, SiteBytes E src lc T n (dispOf rt S T tbs off (rsJob E n vt entry) cell σ lines 0 m slot priv Stp stk mem))
     (he : ∀ w < T, ¬ slotFull m.dmem (slotAddr E w)) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (rsJob E n vt entry) 0 (rsEff E T src.row n) (LateFree σ wp T tbs) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧
       Woken T wp σ.thr m.dmem st.data.dmem ∧
