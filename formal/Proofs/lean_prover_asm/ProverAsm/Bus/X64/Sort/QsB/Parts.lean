@@ -123,7 +123,7 @@ theorem pivoted (hp : Placed code k) (hY : Z.Ok) (hF : QF Z) (he : 0 < e ∧ e �
 set_option maxHeartbeats 4000000 in
 /-- **The partition by keys below the pivot's** (97 to 251). -/
 theorem less_part (hp : Placed code k) (hb : Body rt S 96 Z R m) (hF : QF Z) (hcp : MemcpySpec rt Sc) (hS : Sc + 96 ≤ S) (h : PV Z K B p l e j P0) (hax : B.r .rax = P0) {st : MachineState} (hR : Rel Z B m st.data) (hpc : st.pc = Host.addrOf (k + 97))
-    (cont : ∀ U st' a, PR Z B U p l a (fun x ↦ decide ((K x).toNat < (K P0).toNat)) → U.r .r14 = BitVec.ofNat 64 a → (∀ r ∈ [Reg64.rsp, .rbx, .r12, .r13, .rbp], U.r r = B.r r) → Rel Z U m st'.data → st'.pc = Host.addrOf (k + 251) → Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+    (cont : ∀ U st' a, PR Z B U p l a (fun x ↦ decide ((K x).toNat < (K P0).toNat)) → U.r .r14 = BitVec.ofNat 64 a → U.r .rsi = BitVec.ofNat 64 (l - a) → (∀ r ∈ [Reg64.rsp, .rbx, .r12, .r13, .rbp], U.r r = B.r r) → Rel Z U m st'.data → st'.pc = Host.addrOf (k + 251) → Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hN := h.hN; have hNB := h.hNB; have l33 := h.l33; have ln := h.ln; have jl := h.jl
   have hY := hb.base.ok
   have hbs := hY.bs
@@ -188,9 +188,9 @@ theorem less_part (hp : Placed code k) (hb : Body rt S 96 Z R m) (hF : QF Z) (hc
       refine ⟨al, f1, f2, fun x i1 i2 i3 i4 ↦ ?_⟩
       rw [b.o x fun t ht ↦ by rw [Nat.add_assoc]; exact i3 _ (by omega), x3 x i2 (fun t ht ↦ by simp only [Loc.add]; exact (i3 _ (by omega)).symm) i1 (fun i hi e ↦ by subst e; have := i2.2.1; rw [hF.q] at this; omega) fun i hi e ↦ by subst e; have h9 := i2.1; have h10 := i2.2; rw [hF.h2] at h10; omega]
       rw [gM x i1, w.o x fun t _ ↦ i4 t]; exact cM x
-    refine BackLess.back hp hY ce hR4 (hpc4.trans hs3.2) fun U st5 b ur hR5 hpc5 ↦ ?_
-    refine cont U st5 (lp L l) (mk U b) ((ur .r14 (by simp [BackLess.keep])).trans ce.cnt) (fun r hr ↦ ?_) hR5 hpc5
-    rw [ur r (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hr; rcases hr with rfl | rfl | rfl | rfl | rfl <;> simp [BackLess.keep])]
+    refine BackLess.back hp hY ce hR4 (hpc4.trans hs3.2) fun U st5 b ur u6 hR5 hpc5 ↦ ?_
+    refine cont U st5 (lp L l) (mk U b) ((ur .r14 (by simp [BackLess.keep0])).trans ce.cnt) u6 (fun r hr ↦ ?_) hR5 hpc5
+    rw [ur r (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hr; rcases hr with rfl | rfl | rfl | rfl | rfl <;> simp [BackLess.keep0])]
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl
     · exact xsp.trans h.rsp.symm
