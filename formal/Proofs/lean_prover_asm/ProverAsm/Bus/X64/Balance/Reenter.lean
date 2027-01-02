@@ -350,6 +350,7 @@ theorem Body.enter (hE : AtEntry c) (h : Body c σ' lines own δ m) (hs : Sent c
       · exact hR2.2.2 t ht r (List.mem_append_right _ hr')⟩
     pools := hB.pools
     spansWrap := by rw [sA (by omega) (by omega)]; exact hB.spansWrap
+    ownersWrap := by rw [sA (by omega) (by omega)]; exact hB.ownersWrap
     apart := fun q hq ↦ by
       have hst := hE.steady_input hq
       obtain ⟨hr, -, hsc, hm⟩ := hB.apart q hq
