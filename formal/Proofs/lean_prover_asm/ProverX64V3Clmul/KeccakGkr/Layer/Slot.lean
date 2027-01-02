@@ -136,6 +136,25 @@ section
 variable [Host] {rt : Runtime} {S off : Nat} {tbs : Nat → BitVec 64} {job : Job} {cell wp : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop}
 
+omit [Host] in
+/-- **What a dispatch of claims on their workers' slots leaves**, where the claims leave the workers' scratches alone: the slots after a tiling of the tasks; a slot's blocks are live,
+lie in memory that the runtime could hand out at the dispatch's start, and are neither another slot's nor the workers' scratch lines. -/
+theorem _root_.ProverAsm.Runtime.SlotReal.outS [Kraken.Labels] {D : Disp} {A : Prop} {K : Slots} {W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {γ : Ghost} {M : DataMem}
+    (h : SlotReal D False A K W Q γ M) : ∃ cs, Tiles D.T D.first D.job.tasks cs ∧
+      (∀ w < D.T, K.I w (cs.filter (·.worker == w)) M ∧ ∀ b ∈ K.H w M, b ∈ γ.rt.live ∧ (∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.m.dmem q) ∧
+        (∀ w' < D.T, w' ≠ w → b ∉ K.H w' M) ∧ ∀ w' < D.T, b ∉ lineTok (D.lines w')) ∧ LocalReal D False W Q γ M := by
+  obtain ⟨cs, gs, h1, h2, h3, h4⟩ := h
+  refine ⟨cs, h1, ?_, h3.mono fun _ _ h ↦ h.1, h4⟩
+  obtain ⟨ks, gs', l, k1, k2, k3, k4, -⟩ := h3
+  obtain rfl := k1.eq_of_subset h1 fun c hc ↦ (k2 c hc).1.2.1
+  refine fun w hw ↦ ⟨(h2 w hw).1, fun b hb ↦ ?_⟩
+  obtain ⟨⟨c, hc, hcw, hbc⟩, b1, b2⟩ := (h2 w hw).2 b hb
+  rw [← (k2 c hc).1.2.2] at hbc
+  refine ⟨b1, b2, fun w' hw' hne hb' ↦ ?_, fun w' hw' hl ↦ ((k2 c hc).2 b hbc).2.1 w' hw' (by rw [(k4 id).1 w' hw']; exact hl)⟩
+  obtain ⟨⟨c', hc', hcw', hbc'⟩, -⟩ := (h2 w' hw').2 b hb'
+  rw [← (k2 c' hc').1.2.2] at hbc'
+  exact k3 c hc c' hc' (fun e ↦ hne (by rw [← hcw, ← hcw', e])) b hbc hbc'
+
 /-- **The dispatch of such a job**, from its opening to the end of the site's wait: a claim stops, or the site is at `out` in a state of `I`, the wait over. Then there are
 claims `cs` that tile the tasks; each has done its part; worker `w`'s slot is empty if it ran none of them and else holds the state after its own, in their order; and its
 blocks are live and lie in memory that the runtime could hand out at the dispatch's start. -/

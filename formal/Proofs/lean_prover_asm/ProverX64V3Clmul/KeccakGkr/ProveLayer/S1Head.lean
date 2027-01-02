@@ -69,7 +69,7 @@ def toHdC : To where
 
 /-- The words of the frame at `132`, by their offsets from the frame's base. -/
 def W132 (c : LCall) (P : Nat) (rounds eqb : BitVec 64) : List (Nat × BitVec 64) :=
-  [(11472, BitVec.ofNat 64 (2 ^ (P - 4))), (11480, eqb), (48, c.ca), (168, BitVec.ofNat 64 (P + 1)), (368, 12#64), (1072, BitVec.ofNat 64 (P - 4)), (1104, 2#64), (1112, rounds), (1120, 2#64), (1128, c.wit),
+  [(11472, BitVec.ofNat 64 (2 ^ (P - 4))), (11480, eqb), (11488, BitVec.ofNat 64 (2 ^ (P - 4))), (48, c.ca), (168, BitVec.ofNat 64 (P + 1)), (368, 12#64), (1072, BitVec.ofNat 64 (P - 4)), (1104, 2#64), (1112, rounds), (1120, 2#64), (1128, c.wit),
     (1888, c.pb.1 + 120#64), (400, c.wit), (608, c.ps), (1840, c.scr), (1408, BitVec.ofNat 64 (P + 4)), (1984, c.out)]
 
 /-- The rounds: `12 - d`, `24 - d`. -/
@@ -160,7 +160,7 @@ theorem hd51 (hp : Placed Row.layerCode k) {Sc : Nat} (heq : EqTableAbort c.rt S
       cases hi; cases hj
       have n1 := (H.run.block_reg he hr0).2.2.1
       have n2 := (H.run.claim_reg he).2.2.1
-      exact apart_of_off n2 n1 (by decide) (by decide) fun q hq hq' ↦ (H.run.block_off he hr0 hq').2.1 (clb_rs ⟨_, List.mem_cons_self .., hq⟩)
+      exact apart_of_off n2 n1 (by show 0 < 456; decide) (by show 0 < 16; decide) fun q hq hq' ↦ (he.prov_off ((H.run.blocks _ hr0).2.2 q hq')).2.2 (clb_rs ⟨_, List.mem_cons_self .., hq⟩)
     | 1, _, _, _ => exact absurd (by simp) hr
     | 0, j + 2, _, hj => cases hj
     | i + 2, _, hi, _ => cases hi
@@ -197,7 +197,7 @@ theorem hd51 (hp : Placed Row.layerCode k) {Sc : Nat} (heq : EqTableAbort c.rt S
     unfold InRange at hq ⊢
     bv_omega)
   have hw : NoWrap (c.pb.1 + 120#64) (24 * (c.cl.point.drop 5).length) := by unfold NoWrap; rw [e120, hx]; omega
-  have f3 : FWs c st3.data.dmem ((W132 c P rounds 0).drop 2) :=
+  have f3 : FWs c st3.data.dmem ((W132 c P rounds 0).drop 3) :=
     (W3.fws [(48, .ptr 2 0, c.ca), (168, .var 3, BitVec.ofNat 64 (P + 1)), (368, .lit 12, 12#64), (1072, ptN, BitVec.ofNat 64 (P - 4)), (1104, .lit 2, 2#64), (1112, .ptr 1 0, rounds), (1120, .lit 2, 2#64), (1128, .var 1, c.wit),
       (1888, ptS, c.pb.1 + 120#64)] (by simp [toHdC]) ⟨BitVec.add_zero _, rfl, rfl, hn, rfl, BitVec.add_zero _, rfl, rfl, rfl, trivial⟩).append (W3.fwKeep f)
   have hr1 : RoundsAt d st3.data.dmem rounds := by
@@ -208,18 +208,18 @@ theorem hd51 (hp : Placed Row.layerCode k) {Sc : Nat} (heq : EqTableAbort c.rt S
     refine ⟨?_, ?_⟩
     · rw [← e0, ← BitVec.add_zero rounds]; exact q0
     · rw [← e1]; exact q1
-  refine H3.eqTable heq hSc he W3.reach (i := 131) call131 (xs := c.cl.point.drop 5) (by rw [hx]; omega) (by rw [hx]; exact hSe) (o := 11472) (W3.reg (v := .ptr 0 11472) (by simp [toHdC]) (ev_ptr0 (rs := _) (ro := _) (ret := _) 11472))
+  refine H3.eqTable heq hSc he W3.reach (i := 131) call131 (xs := c.cl.point.drop 5) (by rw [hx]; omega) (by rw [hx]; exact hSe) (o := 11472) (W3.reg (v := .ptr 0 11472) (by simp [toHdC]) (by show c.l + BitVec.ofInt 64 ((11472 : Nat) : Int) = _; rw [BitVec.ofInt_natCast]))
     (by decide) (by decide) (a := c.pb.1 + 120#64) (W3.reg (v := ptS) (by simp [toHdC]) rfl) (by rw [hx]; exact W3.reg (v := ptN) (by simp [toHdC]) hn)
-    (H3.run.rs_area he H3.rsp H3.df (by rw [hx]; exact hSe) hw fun q hq ↦ clb_rs (hsub q hq)) (he.clb_frame (o := 11472) (m := 24) (by decide) (by decide) hsub) (fun i hi ↦ ?_) fun st4 σ4 l4 buf H4 K4 w0 w8 _ hE _ hb4 re4 ↦ .done _ (.inl ?_)
+    (H3.run.rs_area he H3.rsp H3.df (by rw [hx]; exact hSe) hw fun q hq ↦ clb_rs (hsub q hq)) ((he.clb_frame (o := 11472) (m := 24) (by decide) (by decide) hsub).imp_right fun h ↦ by omega) (fun i hi ↦ ?_) fun st4 σ4 l4 buf H4 K4 w0 w8 w16 hE _ hb4 re4 ↦ .done _ (.inl ?_)
   · have hi' : 5 + i < c.cl.point.length := by rw [List.length_drop] at hi; omega
     have := c3 (5 + i) hi'
     rw [List.getElem_drop]
     rwa [show c.pb.1 + 120#64 + BitVec.ofNat 64 (24 * i) = c.pb.1 + BitVec.ofNat 64 (24 * (5 + i)) from by
       rw [show (120#64 : BitVec 64) = BitVec.ofNat 64 120 from rfl, Prove.add_add_ofNat]; congr 2; omega]
-  · rw [hx] at H4 w0 hE
+  · rw [hx] at H4 w0 w16 hE
     have h2 : 2 ^ (P - 4) < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
     have tn : (BitVec.ofNat 64 (2 ^ (P - 4))).toNat = 2 ^ (P - 4) := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h2]
-    refine ⟨rounds, buf, l4, σ4, ⟨H4, .cons (by rw [tn]; exact w0) (.cons w8 (K4.fw f3)), (K4.regs .r15 rfl).trans (W3.reg (v := .var 2) (by simp [toHdC]) rfl), ⟨?_, ?_⟩, hE⟩⟩
+    refine ⟨rounds, buf, l4, σ4, ⟨H4, .cons (by rw [tn]; exact w0) (.cons w8 (.cons (by rw [tn]; exact w16) (K4.fw f3))), (K4.regs .r15 rfl).trans (W3.reg (v := .var 2) (by simp [toHdC]) rfl), ⟨?_, ?_⟩, hE⟩⟩
     · have := hb4.word (m := 16) (List.mem_singleton_self _) (o := 0) (n := 8) (by decide) (by rw [show rounds + BitVec.ofNat 64 0 = rounds from BitVec.add_zero _]; exact hr1.1)
       rwa [show rounds + BitVec.ofNat 64 0 = rounds from BitVec.add_zero _] at this
     · exact hb4.word (m := 16) (List.mem_singleton_self _) (o := 8) (n := 8) (by decide) hr1.2
