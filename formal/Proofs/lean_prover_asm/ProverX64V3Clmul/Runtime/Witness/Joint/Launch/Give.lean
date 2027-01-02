@@ -3,6 +3,7 @@ import ProverX64V3Clmul.Runtime.Witness.Joint.Grants
 import ProverX64V3Clmul.Execute.SegRun.Top.PoolStart
 import ProverX64V3Clmul.Execute.SegRun.Top.ColdMove
 import ProverAsm.Witness.FullHeap
+import ProverAsm.Contract.Prove.PoolStays
 import ProverAsm.Heavy
 
 /-!

@@ -137,7 +137,7 @@ theorem BuildPlace.to_buildEnd (claim : NoWrap (addrOf claimOnceVtableLabel) (vt
   rcases h with h | ⟨p, h⟩
   · exact ⟨j3, a1.trans (a2.trans a3), .inr (stop h)⟩
   obtain ⟨σ', T, pool, wp, sc, msg, p', len, he⟩ := RetainedCut.atBuildEnd h p F hrest (Nat.le_add_left _ _) claim hW
-  exact ⟨j3, a1.trans (a2.trans a3), .inl ⟨W, σ', T, pool, wp, sc, msg, p', len, _, he⟩⟩
+  exact ⟨j3, a1.trans (a2.trans a3), .inl ⟨W, σ', T, pool, wp, sc, msg, p', len, _, he.1⟩⟩
 
 /-! ## The commitment and `ood_sample` -/
 
