@@ -189,7 +189,7 @@ def FillStripsRun [Host] : Prop :=
         .c "malloc" (Host.addrOf (k + 342)) VecExit] st → stop st) →
       ClaimRunAlloc rt S T tbs ids ⟨A.env, vt, D.wins, Kraken.label! fillLabel⟩ cell
         (fun d ↦ FillInv A D d ∧ GotApart A.stage (24 * 2 ^ D.dim))
-        (fun q ↦ fillBytes A D q ∨ HeapGot q) (fillEff A D) (fillW A D) (RdGot fun _ ↦ fillRd A D) (fun c ↦ 2 + 4 * (c.stop - c.start)) stop
+        (fun q ↦ fillBytes A D q ∨ HeapGot q) (fillEff A D) (fillW A D) (fun _ ↦ fillRd A D) (fun c ↦ 2 + 4 * (c.stop - c.start)) stop
 
 end
 

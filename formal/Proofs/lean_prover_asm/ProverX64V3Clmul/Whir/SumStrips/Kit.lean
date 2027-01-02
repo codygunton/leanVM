@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Whir.ChunkWalk (noH toNat_ofNat_of toNat_off)
 @[expose] public section
 
 /-- What a claim reads outside its stack, on the thread whose storage is at `tb`. -/
-abbrev RS [Kraken.Labels] (A : SumAt) (D : SumData) (c : Claim) (ids : Prop) (tb : BitVec 64) : BitVec 64 → Prop := RdNum ids tb (RdGot (fun _ ↦ sumRd A D) c)
+abbrev RS [Kraken.Labels] (A : SumAt) (D : SumData) (_ : Claim) (ids : Prop) (tb : BitVec 64) : BitVec 64 → Prop := RdNum ids tb (sumRd A D)
 
 /-- **A step of a segment** that holds the blocks `bs`. -/
 abbrev Tr [Host] (rt : Runtime) (A : SumAt) (D : SumData) (c : Claim) (ids : Prop) (tb : BitVec 64) (m : MachineData) (S : Nat) (bs : List (BitVec 64 × Nat)) :
@@ -117,7 +117,7 @@ variable [Host] {rt : Runtime} {ids : Prop} {tb : BitVec 64} {k : Nat} {stop : M
 /-- The bytes of a segment's cuts are the claim's. -/
 theorem sub_rd {q : BitVec 64} (h : (CX A D c m S bs d).Rd q) : AllocRd S (RS A D c ids tb) (sumW A D c) m bs q := by
   rcases h with (h | ⟨l, hl, h⟩) | (h | h) | h
-  · exact .inl (.inl (.inl h))
+  · exact .inl (.inl h)
   · exact .inr (.inr (.inr (.inl ⟨l, (got_mem hl).1, (got_mem hl).2, h⟩)))
   · exact .inr (.inl h)
   · exact .inr (.inr (.inr (.inr h)))

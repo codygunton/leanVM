@@ -79,7 +79,7 @@ structure Clm [Kraken.Labels] (A : FillAt) (D : FillData) (c : Claim) (m : Machi
   rdx : reg m .rdx = BitVec.ofNat 64 c.stop
 
 /-- What the contract lets a claim read, on the thread whose storage is at `tb`. -/
-abbrev RS [Kraken.Labels] (A : FillAt) (D : FillData) (c : Claim) (ids : Prop) (tb : BitVec 64) : BitVec 64 → Prop := RdNum ids tb (RdGot (fun _ ↦ fillRd A D) c)
+abbrev RS [Kraken.Labels] (A : FillAt) (D : FillData) (_ : Claim) (ids : Prop) (tb : BitVec 64) : BitVec 64 → Prop := RdNum ids tb (fillRd A D)
 
 /-- **A segment's cut.** -/
 abbrev AT [Host] (A : FillAt) (D : FillData) (c : Claim) (m : MachineData) (S k : Nat) (b : Bool) (bs : List (BitVec 64 × Nat)) (d : DataMem) (B : Cut2)
@@ -256,7 +256,7 @@ theorem Clm.cl (h : Clm A D c m S) {ids : Prop} {tb : BitVec 64} (b : Bool) : Cl
     · exact T "memcpy" (by simp)
   rd := fun q hq ↦ by
     rcases hq with hq | ⟨l, hl, hq⟩
-    · exact .inl (.inl (.inl hq))
+    · exact .inl (.inl hq)
     · exact .inr ⟨l, (got_mem hl).1, (got_mem hl).2, hq⟩
 
 end

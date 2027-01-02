@@ -482,14 +482,14 @@ theorem left_of {F' : Nat} {e : MachineData} {σ2 : RtState} {l2 : Nat → BitVe
   · exact kept q (fun hx ↦ (h.back (rtL hx)).elim a1 a2) hm
 
 
-/-- **The dispatch of a job that ends as `End` says**, from the test of `POOL` to its end. -/
-theorem disp_to (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (hC : C.Ok) (hp : Placed C.code k) (Ro : SiteRo S σ T pool wp tb cell sc blocks ps m0 C.vt job.entry) (L : Lead m0 F tb m1 st.data)
+/-- **The dispatch of a job that ends as `End` says**, from the test of `POOL` to its end, or to a stop of its claims. -/
+theorem disp_ends {stop : MachineState → Prop} (hst : StopsOk stop) (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (hC : C.Ok) (hp : Placed C.code k) (Ro : SiteRo S σ T pool wp tb cell sc blocks ps m0 C.vt job.entry) (L : Lead m0 F tb m1 st.data)
     (hF48 : 48 ≤ F) (h16 : F % 16 = 8) (hS : Sd + drainFrame + 8 + F ≤ S) (hT : 2 ≤ T) (hN : C.N + 8 ≤ F) (hfw : ∀ x ∈ C.frW, x.1 + x.2 + 48 ≤ F)
     (hkn : ∀ x ∈ C.kn, reg st.data x.1 = BitVec.ofNat 64 x.2) (hbud : rt.budget ≤ Sd + drainFrame)
     (wr : ∀ q, Wr q → InRegions own q) {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
     (hJ : ∀ mE, CallKept rt S σ T pool wp tb cell sc 16 blocks ps m0 σ' lines' own mE →
-      JobTo C rt (S - 16) σ' T pool wp cell { sc with lines := lines' } mE (rspOf m0 - BitVec.ofNat 64 F) Sd lines' σ' job J R W End Wr (fun _ ↦ False) st.data) (hpc : st.pc = Host.addrOf (k + C.start)) :
-    Eventually (step1 Host.exe) (fun e ↦ e.pc = Host.addrOf (k + C.fin) ∧ (∀ p ∈ C.regs, reg e.data p.1 = p.2.val C.slots st.data (rspOf m0 - BitVec.ofNat 64 F) p.1) ∧
+      JobTo C rt (S - 16) σ' T pool wp cell { sc with lines := lines' } mE (rspOf m0 - BitVec.ofNat 64 F) Sd lines' σ' job J R W End Wr stop st.data) (hpc : st.pc = Host.addrOf (k + C.start)) :
+    Eventually (step1 Host.exe) (fun e ↦ stop e ∨ e.pc = Host.addrOf (k + C.fin) ∧ (∀ p ∈ C.regs, reg e.data p.1 = p.2.val C.slots st.data (rspOf m0 - BitVec.ofNat 64 F) p.1) ∧
       DispatchedTo rt S σ T pool wp tb cell sc blocks ps m0 own F n C J End (Hole Sd T σ' lines' (LateFree σ' wp T sc.tbs)) Wr st.data e.data) st := by
   have h1 := H.rsp
   have h2 := H.sub (n := F) (by omega)
@@ -498,8 +498,7 @@ theorem disp_to (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (hC : C.Ok) 
   obtain ⟨mE, he, hE⟩ := shifted H h hS48
   have P := lead_pt (Sd := Sd) H h Ro L hF48 h16 hS hT hN hkn he hE
   have hrsp : rspOf st.data = rspOf m0 - BitVec.ofNat 64 F := L.rsp.trans h.rsp
-  refine (site_to hC hp P hpc hrsp L.df hbud ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩ (hJ mE hE)).mono fun e hx ↦ ?_
-  obtain ⟨σ2, l2, E⟩ := hx.resolve_left id
+  refine (site_to hC hp P hpc hrsp L.df hbud hst (hJ mE hE)).mono fun e hx ↦ hx.imp_right fun ⟨σ2, l2, E⟩ ↦ ?_
   have D1 := lead_rt H h Ro L (by omega) hS48
   have hready : PoolReady σ' T pool wp cell { sc with lines := lines' } st.data.dmem := D1.2.2.1
   have hanw := (hready.1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.2.1
@@ -531,6 +530,17 @@ theorem disp_to (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (hC : C.Ok) 
     · exact a1 (.inr (.inr (.inl hx)))
     · exact a1 (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hx⟩)))))
 
+/-- **The dispatch of a job that ends as `End` says**, from the test of `POOL` to its end. -/
+theorem disp_to (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (hC : C.Ok) (hp : Placed C.code k) (Ro : SiteRo S σ T pool wp tb cell sc blocks ps m0 C.vt job.entry) (L : Lead m0 F tb m1 st.data)
+    (hF48 : 48 ≤ F) (h16 : F % 16 = 8) (hS : Sd + drainFrame + 8 + F ≤ S) (hT : 2 ≤ T) (hN : C.N + 8 ≤ F) (hfw : ∀ x ∈ C.frW, x.1 + x.2 + 48 ≤ F)
+    (hkn : ∀ x ∈ C.kn, reg st.data x.1 = BitVec.ofNat 64 x.2) (hbud : rt.budget ≤ Sd + drainFrame)
+    (wr : ∀ q, Wr q → InRegions own q) {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
+    (hJ : ∀ mE, CallKept rt S σ T pool wp tb cell sc 16 blocks ps m0 σ' lines' own mE →
+      JobTo C rt (S - 16) σ' T pool wp cell { sc with lines := lines' } mE (rspOf m0 - BitVec.ofNat 64 F) Sd lines' σ' job J R W End Wr (fun _ ↦ False) st.data) (hpc : st.pc = Host.addrOf (k + C.start)) :
+    Eventually (step1 Host.exe) (fun e ↦ e.pc = Host.addrOf (k + C.fin) ∧ (∀ p ∈ C.regs, reg e.data p.1 = p.2.val C.slots st.data (rspOf m0 - BitVec.ofNat 64 F) p.1) ∧
+      DispatchedTo rt S σ T pool wp tb cell sc blocks ps m0 own F n C J End (Hole Sd T σ' lines' (LateFree σ' wp T sc.tbs)) Wr st.data e.data) st :=
+  (disp_ends H h ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩ hAr hC hp Ro L hF48 h16 hS hT hN hfw hkn hbud wr hJ hpc).mono fun _ h ↦ h.resolve_left id
+
 /-- **The dispatch of a job of effects**, from the test of `POOL` to its end. -/
 theorem disp_step (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (hC : C.Ok) (hp : Placed C.code k) (Ro : SiteRo S σ T pool wp tb cell sc blocks ps m0 C.vt job.entry) (L : Lead m0 F tb m1 st.data)
     (hF48 : 48 ≤ F) (h16 : F % 16 = 8) (hS : Sd + drainFrame + 8 + F ≤ S) (hT : 2 ≤ T) (hN : C.N + 8 ≤ F) (hfw : ∀ x ∈ C.frW, x.1 + x.2 + 48 ≤ F)
@@ -547,6 +557,7 @@ theorem disp_step (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (hC : C.Ok
     obtain ⟨cs, ht, hs⟩ := D'.run
     exact ⟨cs, m'.dmem, ht, d1, fun q hq ↦ (d3 q hq).trans (hs q fun hx ↦ d2 q hq (hx.imp_right (Or.imp_right (Or.imp_right And.left))))⟩
 
+#guard_axioms disp_ends
 #guard_axioms disp_to
 #guard_axioms disp_step
 

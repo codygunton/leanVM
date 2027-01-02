@@ -180,7 +180,7 @@ def SumStripsRun [Host] : Prop :=
       (∀ st, ClaimNull [.c "malloc" (Host.addrOf (k + 28)) VecExit, .c "malloc" (Host.addrOf (k + 116)) VecExit] st → stop st) →
       ClaimRunAlloc rt S T tbs ids ⟨A.env, vt, 64, Kraken.label! sumLabel⟩ cell
         (fun d ↦ SumInv A D d ∧ GotApart A.kept (24 * D.keep))
-        (fun q ↦ sumBytes A D q ∨ HeapGot q) (sumEff A D) (sumW A D) (RdGot fun _ ↦ sumRd A D) (fun _ ↦ 4) stop
+        (fun q ↦ sumBytes A D q ∨ HeapGot q) (sumEff A D) (sumW A D) (fun _ ↦ sumRd A D) (fun _ ↦ 4) stop
 
 end
 

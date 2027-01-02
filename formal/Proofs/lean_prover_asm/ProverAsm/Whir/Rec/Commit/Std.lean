@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 # A level's next commitment: the call of `standard`
 
 - `frame_lent`: a range of the frame as an argument of a callee.
-- `standard_call`: the encode's tables are at `1504(%rsp)`, their two blocks are held.
+- `standard_at`: the twiddles' tables are at a place of the frame, their two blocks are held. `standard_call`: the encode's, at `1504(%rsp)`.
 -/
 
 namespace ProverAsm.Whir.Rec.Commit
@@ -118,20 +118,20 @@ theorem Mid.alloc (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Ar
     · exact .inl ⟨h1, List.not_mem_nil⟩
   · exact List.nodup_append.mpr ⟨hbs, own_nodup how h.kept.la, fun x hx y hy e ↦ (hb x hx).2 (e ▸ how.live y hy)⟩
 
-/-- **The call of `standard`.** -/
-theorem standard_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (H : Home rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0)
+/-- **A call of `standard`** with its result at `o(%rsp)`. -/
+theorem standard_at {o : Nat} (ho : o + 48 + 48 ≤ recFrame) (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (H : Home rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0)
     (hAr : Args σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 8) (R0 : RoAt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 readOnly)
     (hspec : ∀ σ dim, SpecOrAbort (Kraken.label! standardLabel) (StandardPre rt Sr σ dim) (StandardPost rt Sr σ dim)) (hSr : Sr + (recFrame + 8) ≤ S)
     (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 (recFrame + 8) σ' lines' own L st.data) (hpc : st.pc = Kraken.label! standardLabel) (hr : Reaches s0 st)
-    (hdi : reg st.data .rdi = fr m0 1504) {N : Nat} (hsi : (reg st.data .rsi).toNat = N) (h1 : 1 ≤ N) (hN : N ≤ 63) {R : MachineState → Prop} (stop : ∀ st', StageStop (recStage k) s0 st' → R st')
-    (cont : ∀ st' σ'' ev tb', Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ'' lines' ((ev, 8 * (nttEvals N).length) :: (tb', tableBytes * N) :: own) (L ++ [(1504, 1552)]) st'.data →
-      st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → NttAt st'.data.dmem (fr m0 1504) ev tb' N → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
+    (hdi : reg st.data .rdi = fr m0 o) {N : Nat} (hsi : (reg st.data .rsi).toNat = N) (h1 : 1 ≤ N) (hN : N ≤ 63) {R : MachineState → Prop} (stop : ∀ st', StageStop (recStage k) s0 st' → R st')
+    (cont : ∀ st' σ'' ev tb', Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ'' lines' ((ev, 8 * (nttEvals N).length) :: (tb', tableBytes * N) :: own) (L ++ [(o, o + 48)]) st'.data →
+      st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → NttAt st'.data.dmem (fr m0 o) ev tb' N → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hk := hM.kept
   have h8 : 8 ≤ recFrame + 8 := by omega
   have hS : 48 ≤ S := by have : 48 ≤ recFrame := by decide
                          omega
-  obtain ⟨f1, f2, f3⟩ := frame_lent H hk hSr (o := 1504) (n := 48) (by decide)
+  obtain ⟨f1, f2, f3⟩ := frame_lent H hk hSr (o := o) (n := 48) ho
   have R := R0.sub (ts' := tableRegions standardTables) fun r hr ↦ by
     obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨t, standard_tables t ht, rfl⟩))
@@ -153,7 +153,7 @@ theorem standard_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (H : H
   obtain ⟨σ'', ev, tb', hpost, hng, hdf, hkl, hfresh, hntt, hev, htb, -⟩ := hq
   rw [hdi] at hpost hntt
   have hlt := evals_lt h1 hN
-  refine cont st' σ'' ev tb' (hM.alloc H hAr hSr (o := 1504) (n := 48) (by decide) (fun q hq ↦ hq) hpost hng hsp' hdf hkl hfresh (bs := [(ev, _), (tb', _)]) ?_ ?_) hpc' hpost.1.1 hntt hr'
+  refine cont st' σ'' ev tb' (hM.alloc H hAr hSr (o := o) (n := 48) ho (fun q hq ↦ hq) hpost hng hsp' hdf hkl hfresh (bs := [(ev, _), (tb', _)]) ?_ ?_) hpc' hpost.1.1 hntt hr'
   · refine List.nodup_cons.mpr ⟨fun h ↦ ?_, List.nodup_singleton _⟩
     have := congrArg Prod.snd (List.mem_singleton.mp h)
     simp only at this
@@ -163,6 +163,17 @@ theorem standard_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (H : H
     · exact hev.2
     · obtain rfl := List.mem_singleton.mp hb
       exact htb.2
+
+/-- **The call of `standard`.** -/
+theorem standard_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (H : Home rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0)
+    (hAr : Args σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 8) (R0 : RoAt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 readOnly)
+    (hspec : ∀ σ dim, SpecOrAbort (Kraken.label! standardLabel) (StandardPre rt Sr σ dim) (StandardPost rt Sr σ dim)) (hSr : Sr + (recFrame + 8) ≤ S)
+    (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 (recFrame + 8) σ' lines' own L st.data) (hpc : st.pc = Kraken.label! standardLabel) (hr : Reaches s0 st)
+    (hdi : reg st.data .rdi = fr m0 1504) {N : Nat} (hsi : (reg st.data .rsi).toNat = N) (h1 : 1 ≤ N) (hN : N ≤ 63) {R : MachineState → Prop} (stop : ∀ st', StageStop (recStage k) s0 st' → R st')
+    (cont : ∀ st' σ'' ev tb', Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ'' lines' ((ev, 8 * (nttEvals N).length) :: (tb', tableBytes * N) :: own) (L ++ [(1504, 1552)]) st'.data →
+      st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → NttAt st'.data.dmem (fr m0 1504) ev tb' N → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
+  standard_at (by decide) hE H hAr R0 hspec hSr hM hpc hr hdi hsi h1 hN stop cont
 
 end
 
