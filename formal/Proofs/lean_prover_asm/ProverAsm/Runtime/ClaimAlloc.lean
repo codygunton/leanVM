@@ -164,7 +164,7 @@ def ClaimRunSlots [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (i
     (K : Slots) (R W : Claim → BitVec 64 → Prop) (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (N : Claim → Nat)
     (stop : MachineState → Prop) (e : DataMem) : Prop :=
   ∀ c, ClaimOf T job.tasks c → ∀ m ks, ClaimPre S job cell (fun _ ↦ True) J (fun _ _ ↦ True) c m → GotSeen m S →
-    (ids → NumSeen S J (tbs c.worker) c.worker m) → (∀ q, J q → (m.dmem.get? q).isSome) →
+    (ids → NumSeen S J (tbs c.worker) c.worker m) → (∀ q, J q → (m.dmem.get? q).isSome) → HoleUnmapped m.dmem →
     (∀ q, (R c q ∨ W c q) ∧ ¬ K.V c.worker q → m.dmem.get? q = e.get? q) → K.I c.worker ks m.dmem →
     HeldOk S (RdNum ids (tbs c.worker) (R c)) (W c) m (K.H c.worker m.dmem) →
     AllocGo rt S (tbs c.worker) (RdNum ids (tbs c.worker) (R c)) (K.Wr W m c) m (SlotMid K c.worker (K.H c.worker m.dmem)) stop
@@ -975,7 +975,7 @@ theorem ClaimRunSlots.slotJob (O : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W)
             exact ⟨LocalJob.wordAt_congr hn fun j hj ↦ h _ (.inl (.inr (.inl (num_loc _ ⟨hid, inRange_ofNat hj (by decide)⟩)))), h2,
               fun q h3 h4 ↦ O.cell q (num_loc q ⟨hid, h3⟩) (.inl ⟨_, hw, LocalJob.scratch_stk hstk h4⟩),
               fun q h3 h4 ↦ (hJ.job q h4).2.1 (.inr (.inl (num_loc q ⟨hid, h3⟩)))⟩)
-          (fun q hq ↦ (hpl q (hJ.job q hq).2.2.1 (hJ.job q hq).2.2.2.1).1)
+          (fun q hq ↦ (hpl q (hJ.job q hq).2.2.1 (hJ.job q hq).2.2.2.1).1) (fun p hp ↦ hhole p hp (hhu p hp))
           (fun q hq ↦ ((h q (.inr (hq.1.imp_right .inl))).trans (hout q hq)).trans (hJ.use c q hco hq.1).1)
           (hK.keep _ _ _ _ hks fun q hq ↦ h q (.inr (.inr (hq.imp_left (hK.sub c q hco)))))
           (by
@@ -1038,7 +1038,7 @@ theorem ClaimRunAlloc.localJob (O : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W
   suffices h : SlotJob D U False (Slots.none.placed D) (RdGot R) W _ (fun c ↦ N c + 1) _ by
     rw [e] at h
     exact h.toLocal
-  refine ClaimRunSlots.slotJob O hJ (fun c hco m ks hp hgs hns hJm ho _ _ ↦ ?_) ?_ hhu hids
+  refine ClaimRunSlots.slotJob O hJ (fun c hco m ks hp hgs hns hJm _ ho _ _ ↦ ?_) ?_ hhu hids
   · obtain ⟨p1, p2, p3, p4, p5, p6, p7, -, p9, p10⟩ := hp
     have ho' : ∀ q, R c q ∨ W c q → m.dmem.get? q = D.m.dmem.get? q := fun q hq ↦ ho q ⟨hq, id⟩
     rw [Slots.wr_none]

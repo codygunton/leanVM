@@ -61,6 +61,7 @@ def layoutOfImagePreP : Premise :=
 def w3C701 : Row := Row.gid {
   id := "C7.01"
   thm := "DeploymentDraft.C7_01.LayoutBody"
+  draft := true
   work := ["C7.01"]
   stops := [entryStop layoutOfCode]
   premises := [
@@ -104,6 +105,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C701Accepted : Row := Row.gid {
   id := "C7.01:accepted"
   thm := "DeploymentDraft.C7_01.AcceptedWitnessExists"
+  draft := true
   work := ["C7.01"]
   stops := [atD "layout" proveCode 69,
     afterD "build" proveCode 118 "layout"]
@@ -141,6 +143,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C702Inputs : Row := Row.gid {
   id := "C7.02:inputs"
   thm := "DeploymentDraft.C7_02.BuildInputs"
+  draft := true
   work := ["C7.02"]
   stops := [atD "layout" proveCode 69,
     afterD "build" proveCode 118 "layout"]
@@ -231,6 +234,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C709 : Row := Row.gid {
   id := "C7.09"
   thm := "DeploymentDraft.C7_09.ViewHandoff"
+  draft := true
   work := ["C7.09"]
   stops := [atD "site" proveCode 3748]
   premises := [

@@ -19,6 +19,7 @@ open NativeRustcX64 ProverX64V3Clmul.Runtime.RealRun.Rows.W3
 def w3C701StackLog : Row := Row.gid {
   id := "C7.01:stackLog"
   thm := "ProverFv.Drafts.C11Beyond.StackSizeAgrees"
+  draft := true
   work := ["C7.01"]
   stops := []
   premises := [

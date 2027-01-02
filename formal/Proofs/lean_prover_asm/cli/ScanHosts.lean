@@ -27,13 +27,15 @@ def machineTypes : List Name := [`Host, `NativeRustcArm.Host, `Kraken.Labels, `P
 def allowed : List Name := [`ProverAsm.Witness, `ProverAsm.Runtime.LibcWitness, `ProverAsm.Runtime.Witness, `ProverX64V3Clmul.Runtime.Witness, `ProverX64V3Clmul.Pool.FinishCall.WitnessTwo,
   `ProverX64V3Clmul.Mle.MleEval.Witness, `ProverX64V3Clmul.DropGlue.VecVec.Witness, `ProverX64V3Clmul.Ntt.Transpose.Witness, `ProverX64V3Clmul.KeccakGkr.SlotSlices.Sat, `ProverX64V3Clmul.KeccakGkr.OpenFolds.Sat,
   `ProverX64V3Clmul.KeccakGkr.OpenFolds2.Sat, `ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitSitesSat, `ProverAsm.Transcript.X64Tier.Grind.DispatchWitness,
-  `ProverEnd.ColdRun, `ProverEnd.ColdRunRefused, `ProverEnd.ProveEntry,
+  `ProverEnd.ColdRun, `ProverEnd.ColdRunRefused, `ProverEnd.ProveEntry, `ProverEnd.PacketCallHolds,
   -- examples that a premise is needed
   `ProverAsm.Runtime.X64.Spawn.MinStackAbsentCounter, `ProverAsm.Runtime.X64.Spawn.StackBudgetCounter,
   -- the conditions of a leaf read no label: each host has them where the machine with no label has
   `ProverAsm.Bus.X64.LayoutTables.Placed.S2, `ProverAsm.Bus.X64.LayoutTables.Placed.KC, `ProverAsm.Bus.X64.LayoutTables.VC.Spec,
   -- the premises of the end statement hold together, and entries that it refuses, on a model host
   `ProverX64V3Clmul.Shim.ExecuteJoin.Example, `ProverX64V3Clmul.Shim.ExecuteJoin.Wrong,
+  -- the premises of two jobs hold together, on a model machine
+  `ProverX64V3Clmul.Whir.Chunks.Example,
   -- the model runtime meets a premise
   `ProverAsm.Runtime.DrainWalk.ownFixed_witness]
 

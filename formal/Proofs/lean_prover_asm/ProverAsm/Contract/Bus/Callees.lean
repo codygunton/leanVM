@@ -7,6 +7,7 @@ public import ProverAsm.Contract.Bus.LayoutDrop
 public import ProverAsm.Contract.Bus.JumpTable
 public import ProverAsm.Model.Bus.Leaves.Fill
 public import ProverAsm.Model.Table.Kernel
+public import ProverX64V3Clmul.Shim.Spec
 
 /-!
 # The machine-code contracts of `layout_of` and the bus's small callees, on the models
@@ -192,29 +193,56 @@ def LayoutOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-! ## `leaf::accumulate_form` -/
 
-/-- `accumulate_form`'s entry state: the runtime at `σ`; the coordinate `c` at RDI, in the bytes `inputs`; `w` at
-RSI; `base` in RDX; the form `f` at RCX, its products' buffer of `cap` entries at `pp`, a live heap block. -/
+mutual
+/-- The height of the coordinate tree at `c`: a `Sum` one more than its highest child, any other `0`. `accumulate_form` recurses once a level. -/
+def coordHeight : ProverAsm.Model.Bus.Balance.Coord → Nat
+  | .sum cs => coordHeights cs + 1
+  | _ => 0
+
+/-- The highest of `cs`' heights, `0` for none. -/
+def coordHeights : List ProverAsm.Model.Bus.Balance.Coord → Nat
+  | [] => 0
+  | c :: cs => max (coordHeight c) (coordHeights cs)
+end
+
+/-- `accumulate_form`'s constant: `G_SPILL_256`'s first 16 bytes (`.LCPI386_0`), which its `mul_base`s read; the entry of `prove_balance`'s read-only
+data (`accumulateTable_mem`). -/
+def accumulateTable : Label × List UInt8 := (".LCPI386_0", reduceNibbles)
+
+theorem accumulateTable_mem : accumulateTable ∈ balanceRodata := by decide
+
+/-- The read-only data `accumulate_form` reads: its constant's 16 bytes and its jump table. -/
+def accumulateRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  [(addrOf accumulateTable.1, 16), jumpTableRegion accumulateFormJT accumulateFormArms]
+
+/-- `accumulate_form`'s entry state, with `S` bytes of stack for a coordinate of height `0` and `80` more for each level of a `Sum` (`accumulate_form`
+recurses on a `Sum`'s children: five pushes, 32 bytes of locals and the callee's return address a level; its caller bounds the coordinates' height): the
+calling rule; the runtime at `σ`; the coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI; `base` in RDX; the form `f` at RCX, its products' buffer
+of `cap` entries at `pp`, a live heap block; the read-only data `accumulateRodata` in place, none of the runtime's. -/
 def AccumulatePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord) (w : E)
     (base : Nat) (f : ProverAsm.Model.Bus.Balance.BusForm) (pp : BitVec 64) (cap : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ Balance.CoordAt m.dmem (reg m .rdi) c ∧
+  let S' := S + 80 * coordHeight c
+  CallRule m ∧ RtPre rt S' σ m ∧ Balance.CoordAt m.dmem (reg m .rdi) c ∧
     (∀ d, (∀ p, inputs p → d.get? p = m.dmem.get? p) → Balance.CoordAt d (reg m .rdi) c) ∧
     BytesAt m.dmem (reg m .rsi) w.toBytes ∧ (reg m .rdx).toNat = base ∧
     Balance.BusFormAt m.dmem (reg m .rcx) f ∧ UsizeAt m.dmem (off (reg m .rcx) 32) pp.toNat ∧
     UsizeAt m.dmem (off (reg m .rcx) 24) cap ∧ (cap = 0 ∨ (pp, 40 * cap) ∈ σ.live) ∧
-    Regions σ m S ([(reg m .rcx, 72), (reg m .rsi, 24), (pp, 40 * cap)] ++
-      [(BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8), 24 * f.coeffs.size)]) ∧
-    ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratch m S p ∧ ¬ InRange (reg m .rcx) 72 p ∧ ¬ InRange pp (40 * cap) p
+    Statement.TableDataAt m.dmem accumulateTable ∧ ProverX64V3Clmul.Shim.RelJtAt m.dmem accumulateFormJT accumulateFormArms ∧
+    Regions σ m S' ([(reg m .rcx, 72), (reg m .rsi, 24), (pp, 40 * cap)] ++
+      [(BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8), 24 * f.coeffs.size)] ++ accumulateRodata) ∧
+    ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratchRet m S' p ∧ ¬ InRange (reg m .rcx) 72 p ∧ ¬ InRange pp (40 * cap) p ∧
+      ¬ InRange (BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8)) (24 * f.coeffs.size) p
 
 /-- `accumulate_form`'s return: the form is the model's `accumulateForm`, its products' buffer kept or grown into a
-fresh one; every other live block kept. The runtime does not own the form's 72 bytes or its coefficients' buffer:
+fresh one; every other live block kept; the direction flag clear. The runtime does not own the form's 72 bytes or its coefficients' buffer:
 only the old products' buffer may be freed. -/
 def AccumulatePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord)
     (w : E)
     (base : Nat) (f : ProverAsm.Model.Bus.Balance.BusForm) (pp : BitVec 64) (cap : Nat) (m m' : MachineData) :
     Prop :=
-  ∃ σ', RtPost rt S σ σ' (fun p ↦ InRange (reg m .rcx) 72 p ∨ InRange pp (40 * cap) p ∨
-      InRange (BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8)) (24 * f.coeffs.size) p) m m' ∧
+  ∃ σ', RtPost rt (S + 80 * coordHeight c) σ σ' (fun p ↦ InRange (reg m .rcx) 72 p ∨ InRange pp (40 * cap) p ∨
+      InRange (BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8)) (24 * f.coeffs.size) p) m m' ∧ m'.df = false ∧
     (∀ b ∈ σ.live, b ≠ (pp, 40 * cap) → b ∈ σ'.live) ∧
     Statement.TranscriptTier.NotOwned σ' [(reg m .rcx, 72),
       (BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8), 24 * f.coeffs.size)] ∧
@@ -374,33 +402,50 @@ def SummandAt (d : DataMem) (a : BitVec 64) (s : ProverAsm.Model.Table.Summand) 
   (∃ p, VecAt d (off a 48) p s.used.length ∧ ∀ i (h : i < s.used.length), UsizeAt d (off p (8 * i)) s.used[i]) ∧
   BytesAt d (off a 72) s.constant.toBytes
 
-/-- `message_small`'s entry state: the runtime at `σ`; the result's 48 bytes at RDI;
-the summand `s` at RSI; its state, one `F192x8` a column of its width, at RDX, RCX; `eqr` at R8, R9; `half` and
-`at_one` on the stack. The summand, the state and `eqr` are in the bytes `inputs`, apart from the result. -/
+/-- `message_small`'s read-only table: `.LCPI357_0`, the reduction's nibble table twice (`G_SPILL_256`), which the code loads by 32 aligned bytes. -/
+def messageSmallTables : List (Label × List UInt8) := [(".LCPI357_0", reduceNibbles ++ reduceNibbles)]
+
+/-- The vtables of `message_small`'s three row closures (`|i| v[i]`, `|i| v[half + i]`, `|i| eqr[i]`), with the closures, which `array::try_from_fn`
+calls through the `call` slot: the last three of `tableVtables`. -/
+def messageSmallVtables : List (Label × Label) := tableVtables.drop 3
+
+/-- The read-only data that `message_small` and its closures read: the table and the vtables. -/
+def messageSmallRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  Statement.tableRegions messageSmallTables ++ Statement.vtableRegions (Statement.dispatchVtables messageSmallVtables)
+
+/-- `message_small`'s entry state, with `S` bytes of stack: the calling rule; the runtime at `σ`; the result's 48 bytes at RDI;
+the summand `s` at RSI; its state, one `F192x8` a column of its width, at RDX, RCX, not wrapping around; `eqr` at R8, R9; `half` and
+`at_one` on the stack. The summand, the state, `eqr`, the table and the vtables (`messageSmallRo`) are in the bytes `inputs`, off the stack, apart from
+the result and not the runtime's.
+
+`half ≤ 4` and `half ≤ |eqr|` are the bounds checks of the closures, which read `v[half + i]` of a row's eight scalars and `eqr[i]` for every `i < half`.
+Both callers pass the length of `eqr` as `half`: `1`, `2` or `4`. -/
 def MessageSmallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : ProverAsm.Model.Table.Summand)
     (state : ProverAsm.Model.Table.State) (eqr : List E) (half : Nat) (atOne : Bool)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   let inp := fun d ↦ SummandAt d (reg m .rsi) s ∧
     (∀ c < s.width, X8At d (off (reg m .rdx) (192 * c)) (state c)) ∧ EsAt d (reg m .r8) eqr
-  RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 48 ∧ inp m.dmem ∧
+  CallRule m ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 48 ∧ inp m.dmem ∧
     (∀ d, (∀ p, inputs p → d.get? p = m.dmem.get? p) → inp d) ∧
-    (reg m .rcx).toNat = s.width ∧ (reg m .r9).toNat = eqr.length ∧ stackArg m 1 = half ∧
-    stackArg m 2 % 256 = (if atOne then 1 else 0) ∧ Mapped m.dmem (off (rspOf m) 8) 16 ∧
-    Regions σ m S [(reg m .rdi, 48)] ∧
-    ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratch m S p ∧ ¬ InRange (reg m .rdi) 48 p
+    (reg m .rcx).toNat = s.width ∧ NoWrap (reg m .rdx) (192 * s.width) ∧ (reg m .r9).toNat = eqr.length ∧ stackArg m 1 = half ∧
+    half ≤ 4 ∧ half ≤ eqr.length ∧ stackArg m 2 % 256 = (if atOne then 1 else 0) ∧ Mapped m.dmem (off (rspOf m) 8) 16 ∧
+    (∀ t ∈ messageSmallTables, Statement.TableDataAt m.dmem t) ∧ VtablesAt m.dmem messageSmallVtables ∧
+    Regions σ m S [(reg m .rdi, 48)] ∧ (∀ p, InRegions messageSmallRo p → inputs p) ∧
+    ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange (reg m .rdi) 48 p
 
 /-- `message_small`'s return: the model's `messageSmall`, its two scalars at the result; memory changed only in the
-result, the runtime's memory and the stack; every live block kept; the runtime given nothing (`NoGift`). -/
+result, the runtime's memory and the stack; the live blocks as they were (its three buffers are freed); the runtime given nothing (`NoGift`); the hole left
+alone; the direction flag clear. -/
 def MessageSmallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : ProverAsm.Model.Table.Summand)
     (state : ProverAsm.Model.Table.State) (eqr : List E) (half : Nat) (atOne : Bool) (m m' : MachineData) :
     Prop :=
   let r := ProverAsm.Model.Table.messageSmall s state eqr.toArray half atOne
-  ∃ σ', RtPost rt S σ σ' (InRange (reg m .rdi) 48) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
-    EsAt m'.dmem (reg m .rdi) [r.1, r.2]
+  ∃ σ', RtPost rt S σ σ' (InRange (reg m .rdi) 48) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧
+    EsAt m'.dmem (reg m .rdi) [r.1, r.2] ∧ HoleKept m m' ∧ m'.df = false
 
-/-- **`message_small`'s contract**. -/
+/-- **`message_small`'s contract**: it returns, or stops where an allocation failed. -/
 def MessageSmallSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ s state eqr half atOne inputs, SpecOrStop (Kraken.label! messageSmallLabel)
+  ∀ σ s state eqr half atOne inputs, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! messageSmallLabel)
     (MessageSmallPre rt S σ s state eqr half atOne inputs) (MessageSmallPost rt S σ s state eqr half atOne)
 
 /-! ## `QuaternaryLayerState::leave_groups` -/

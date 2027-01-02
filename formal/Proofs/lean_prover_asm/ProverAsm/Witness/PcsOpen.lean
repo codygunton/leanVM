@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.WhirPre
+public import ProverAsm.Contract.Whir.PcsEntry
 public import ProverAsm.Heavy
 
 /-!
@@ -65,7 +66,7 @@ def mP : MachineData :=
     dmem := dm }
 
 theorem stackOkP : StackOk mP Sp :=
-  ⟨by decide, by decide, mapped_of (hold 20 (by decide) 1 (by decide)) (Sp + 8) (by decide)⟩
+  ⟨by decide, by decide, mapped_of (hold 20 (by decide) 1 (by decide)) (Sp + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
 
 /-! ## The read-only data of `pcs::open` -/
 
@@ -249,8 +250,27 @@ theorem pcsOpen_pre : PcsOpenPre rt Sp σ0 1 0x4000 0x5000 tbW 0x6000 scW pa mP 
   · exact regions_of mP Sp _ (by decide) (by decide) (by decide)
   · exact scratchPre _ (by decide +kernel)
 
+set_option maxHeartbeats 1000000 in
+/-- **The entry of the rows of `pcs::open` holds of a state.** -/
+theorem pcs_entry : PcsEntry rt Sp σ0 1 0x4000 0x5000 tbW 0x6000 scW pa mP where
+  pre := pcsOpen_pre
+  ro := by
+    rw [show mP.dmem = dm from rfl, oodBlock_eq]
+    exact regionsRo_of mP Sp _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  counts := by unfold Apart; decide +kernel
+  consts := ⟨jobTablesAt mP rfl (by decide), jumpsW⟩
+  tls := ⟨tlsIndexW _ (by decide), tlsIndexW _ (by decide)⟩
+  safe := ⟨rodataSafe_of _ (by decide +kernel) openRo_mapped, scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide⟩
+  once := ⟨claimOnceVtableAt_dm, ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸ mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide), noWrap_of (by decide),
+    by unfold scratchRet InRange; decide⟩⟩
+  links := ⟨by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
+
+/-- The stacks of the three entries are enough for the rows that start there. -/
+theorem entry_stacks : openNeed rt.budget ≤ S0 ∧ pcsNeed rt.budget ≤ Sp := by decide
+
 end ProverAsm.Witness.WhirPre
 
 end
 
 #guard_axioms ProverAsm.Witness.WhirPre.pcsOpen_pre
+#guard_axioms ProverAsm.Witness.WhirPre.pcs_entry

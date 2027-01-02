@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutOf.Tail.Kit
 public import ProverAsm.Bus.X64.LayoutOf.Tail.Values
 public import ProverAsm.Bus.X64.LayoutOf.Tail.CutsC
+public import ProverAsm.Runtime.X64.ReserveVerifier
 import ProverAsm.Heavy
 
 /-!
@@ -16,9 +17,11 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Bus.X64.LayoutOf.Tail
 
+open ProverAsm.Bus.X64.LayoutOf.Body (SpecTo FrameOk MallocAt CallocAt ownMallocs ownCallocs)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Witness.LayoutLayoutOf
 open ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage
+open ProverAsm.Statement.RawVec (ReservePostFor)
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutOf.Body (Blk blks Same inRegions_one inRegions_nil inRegions_append inRegions_perm
   live_apart)
@@ -28,7 +31,12 @@ set_option linter.unusedSectionVars false
 
 @[expose] public section
 
-/-- **The entry's facts**, `Sc` bytes of stack for the callees. -/
+/-- **The contract of the growth of a `Vec` of words**, its stops in `Stp`. -/
+def ResVTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ h, SpecTo Stp (Kraken.label! X64.ReserveVerifier.reserveSym)
+    (fun m ↦ X64.ReserveVerifier.ReservePre rt S 8 σ h m ∧ X64.ReserveVerifier.GrowFits 8 h m) (ReservePostFor 8 8 rt S σ h)
+
+/-- **The entry's facts**, `Sc` bytes of stack for the callees, and the contracts of the code's own allocations. -/
 structure TailEnv [Host] (Stp : MachineState → Prop) (rt : Runtime) (S Sc : Nat) (σ0 : RtState) (m0 : MachineData)
     (k : Nat) : Prop where
   hp : Placed code k
@@ -38,7 +46,8 @@ structure TailEnv [Host] (Stp : MachineState → Prop) (rt : Runtime) (S Sc : Na
   al : (rspOf m0).toNat % 16 = 8
   img : ImageRead layoutImage σ0 S [(reg m0 .rdi, 208), (reg m0 .rcx, 48)] m0
   fmt : ImageRead formatImage σ0 S [(reg m0 .rdi, 208), (reg m0 .rcx, 48)] m0
-  stop : ∀ st, AllocStop st → Stp st
+  mal : MallocAt Stp k rt Sc
+  cal : CallocAt Stp k rt Sc
 
 /-- The ghosts from `lo` to 89 are the same. -/
 def KG (lo : Nat) (g g' : Nat → BitVec 64) : Prop := ∀ j, lo ≤ j → j < 90 → g' j = g j

@@ -25,8 +25,8 @@ public section
 
 /-- **2009 to 2656 with no pool at 2009, and two threads or more.** `hcf`: the fills' contracts with no pool; `hfs`:
 with one. -/
-theorem Cx.Env.coldEnd9 [Host] {c : Cx} {Sr Sd S2 Sm kt kj kR kL kLin kc km Sf Sp : Nat}
-    (E : c.Env Sr Sd S2 Sm kt kj kR kL kLin kc km) (hSf : Sf + 8 ≤ c.S) (hSp : Sp + 8 ≤ c.S)
+theorem Cx.EnvOf.coldEnd9 [Host] {c : Cx} {Sr Sd S2 Sm kt kj kR kL kLin kc km Sf Sp : Nat}
+    (E : c.EnvBut 2656 Sr Sd S2 Sm kt kj kR kL kLin kc km) (hSf : Sf + 8 ≤ c.S) (hSp : Sp + 8 ≤ c.S)
     (hnc : NCommittedSpec) (hpad : PaddingKeptSpec c.rt Sp)
     (hcf : ProverAsm.Layout.TableFill.ColdFillsSpecS c.rt Sf c.Si c.cell c.tb c.off (Disp.PlAt c.tb c.off) c.Stp)
     (hfs : ProverAsm.Layout.TableFill.FillsSpecS c.rt Sf c.cell c.tb c.off) : c.ColdEnd9 := by
@@ -50,6 +50,14 @@ theorem Cx.Env.coldEnd9 [Host] {c : Cx} {Sr Sd S2 Sm kt kj kR kL kLin kc km Sf S
             fun ha ↦ absurd (congrArg BuildArgs.blocksBuf ha).symm E.held, W, K⟩⟩, h9⟩⟩
   · exact .done _ (.inl hx)
   · exact .done _ (.inl hx)
+
+/-- `Cx.EnvOf.coldEnd9` where the function is placed. -/
+theorem Cx.Env.coldEnd9 [Host] {c : Cx} {Sr Sd S2 Sm kt kj kR kL kLin kc km Sf Sp : Nat}
+    (E : c.Env Sr Sd S2 Sm kt kj kR kL kLin kc km) (hSf : Sf + 8 ≤ c.S) (hSp : Sp + 8 ≤ c.S)
+    (hnc : NCommittedSpec) (hpad : PaddingKeptSpec c.rt Sp)
+    (hcf : ProverAsm.Layout.TableFill.ColdFillsSpecS c.rt Sf c.Si c.cell c.tb c.off (Disp.PlAt c.tb c.off) c.Stp)
+    (hfs : ProverAsm.Layout.TableFill.FillsSpecS c.rt Sf c.cell c.tb c.off) : c.ColdEnd9 :=
+  (E.but 2656).coldEnd9 hSf hSp hnc hpad hcf hfs
 
 end
 

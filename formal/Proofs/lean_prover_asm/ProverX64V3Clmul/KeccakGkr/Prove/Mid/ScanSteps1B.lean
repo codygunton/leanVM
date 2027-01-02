@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanSteps1P
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanEnds
 import ProverAsm.Heavy
 
 /-!
@@ -24,19 +25,20 @@ open ProverAsm.Model.KeccakGkr (slotsUpto slotW)
 
 public section
 
-variable [Host] {k : Nat} {c : Call}
+variable [Host] {k : Nat} {c : Call} {Stp : MachineState → Prop}
 
-/-- **From `c507`**, phase `b`'s slot `s` of table `1`: the bounds check's panic, or the inner loop
-at offset `0`. -/
+/-- **From `c507`**, phase `b`'s slot `s` of table `1`: the bounds checks pass, to the inner loop at offset `0`. -/
 theorem c507_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c523 (P523 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧ tOf g' = 0) st := by
-  obtain ⟨r0, r1, wm2⟩ := w507_ok
+  have hP := hA.p
+  have hb := phase_eval (env := c507.envAt k g st.data) (t := 1) hP.sk (by decide) hP.lt rfl
+  obtain ⟨-, -, wm2⟩ := w507_ok
   refine At2.walk hp hA w507s ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inr (inner0B (B := c523) he (t := 1) (by decide) hA rfl rfl
+    ⟨fun st' ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans hb.1) (by decide),
+      fun st' ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans (hb.2 64 (by decide)).1) (by decide),
+      fun st' ⟨hm, _, hpc⟩ ↦ .done _ ((inner0B (B := c523) he (t := 1) (by decide) hA rfl rfl
         rfl rfl rfl hm hpc wm2 e507_523 e507_523_cov)), trivial⟩
 
 /-- **Table `1` without its last slot weighted, table `0` with a weighted slot: table `0`'s groups**
@@ -120,13 +122,14 @@ theorem c523_684 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
     (fun q hq ↦ by cases hq) fun _ _ _ ↦ hX⟩
 
 /-- Where phase `b`'s inner loop of table `1` leads. -/
-abbrev Next523 (c : Call) (k : Nat) (g : Nat → BitVec 64) (st' : MachineState) : Prop :=
-  Exit1 c k st' ∨
+abbrev Next523 (Stp : MachineState → Prop) (c : Call) (k : Nat) (g : Nat → BitVec 64) (st st' : MachineState) : Prop :=
+  Exit1 Stp c k st' ∨
     (∃ g', At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1) ∨
     (∃ g', At2 k c.m0 2008 (Out c) NoH c523 (P523 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧
       tOf g' = tOf g + 1) ∨
     (∃ g', At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g) ∨
-    (∃ g', At2 k c.m0 2008 (Out c) NoH c564 (P564 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g)
+    (∃ g', At2 k c.m0 2008 (Out c) NoH c564 (P564 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧
+      CallAnswered "realloc" st st' (g' 77))
 
 omit [Host] in
 theorem σslot_523 : σslot0 w523s.S4 = σslot := by
@@ -144,9 +147,9 @@ theorem σj_523 : σj w523s.S8 .rdx = σinner := by
 theorem c523_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : ReallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c523 (P523 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (Next523 c k g) st := by
+    Eventually (step1 Host.exe) (Next523 Stp c k g st) st := by
   have hP := hA.p
-  obtain ⟨wm0, rsp1, rsp3, rdi3, rcx3, rsi3, -, wm3, wm4, -, -, wm8, wm9⟩ := w523_ok
+  obtain ⟨wm0, -, rsp3, rdi3, rcx3, rsi3, -, wm3, wm4, -, -, wm8, wm9⟩ := w523_ok
   have hv : (c523.envAt k g st.data).vars = g := rfl
   have hd0 : TblDone c 0 g st.data := hP.prior 0 (by decide)
   set L := (slotsUpto (wM c 1) (sOf g)).length
@@ -179,7 +182,7 @@ theorem c523_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : Reallo
   -- `realloc`'s leaves
   have hgrow : ∀ {st1 : MachineState} {o : Nat}, o < 2 →
       Match (c523.envAt k g st.data) w523s.S3 st1.data →
-      Stop.Ok (c523.envAt k g st.data) k st1 (.callAt (.load 8 0 8) c564.i) →
+      Stop.Ok (c523.envAt k g st.data) k st1 (.callAt (.load 8 0 8) c564.i) → Reaches st st1 →
       (SBool.and (.not (.cmp .ult .W64 (Sym.ite (.cmp .eq .W64 (.bin .and .W64 (.var 106)
         (.var 106)) (.lit 0)) (.lit 1) (.bin .add .W64 (.var 106) (.var 106)))
         (.lit 1152921504606846975))) (.not (.cmp .eq .W64 (Sym.ite (.cmp .eq .W64
@@ -188,12 +191,12 @@ theorem c523_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : Reallo
         (c523.envAt k g st.data) = false →
       (SBool.not (.cmp .eq .W64 (.var 70) (.var 106))).eval (c523.envAt k g st.data) = false →
       (wTest o).eval (c523.envAt k g st.data) = false →
-      Eventually (step1 Host.exe) (Next523 c k g) st1 := fun ho hm hpc hb hf hw ↦
+      Eventually (step1 Host.exe) (Next523 Stp c k g st) st1 := fun ho hm hpc r hb hf hw ↦
     (realloc_stepB (B := c564) he hre (t := 1) (by decide) hA rfl rfl rfl (b := 105) (n := 70)
-      (cp := 106) (fun _ ↦ rfl) (fun _ ↦ rfl) (fun _ ↦ rfl) rfl rfl rfl hm hpc wm3 rsp3 rdi3 rsi3
+      (cp := 106) (fun _ ↦ rfl) (fun _ ↦ rfl) (fun _ ↦ rfl) rfl rfl rfl rfl rfl hm hpc wm3 rsp3 rdi3 rsi3
       rcx3 e523_564 e523_564_cov (var_eq_of_cond (not_eval_false hf))
       (cap_bound hcpv hcap4 (by omega) hb) (PBi.weighted he (by decide) hA rfl ho hw)).mono
-      fun _ ⟨g', h, hs⟩ ↦ .inr (.inr (.inr (.inr ⟨g', h, hs⟩)))
+      fun _ ⟨g', h, hs, ha⟩ ↦ .inr (.inr (.inr (.inr ⟨g', h, hs, ha.pre r⟩)))
   -- the pushes' leaves
   have hpush : ∀ {st' : MachineState} {S : SState} {o : Nat}, o < 2 →
       Match (c523.envAt k g st.data) S st'.data → st'.pc = Host.addrOf (k + c584.i) →
@@ -201,22 +204,22 @@ theorem c523_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : Reallo
       (c523.dirty ++ lim0).all (covered σpush1 [] c523 c584) = true →
       (SBool.not (.cmp .eq .W64 (.var 70) (.var 106))).eval (c523.envAt k g st.data) = true →
       (wTest o).eval (c523.envAt k g st.data) = false →
-      Eventually (step1 Host.exe) (Next523 c k g) st' := fun ho hm hpc hW hok hcv hr hw ↦
+      Eventually (step1 Host.exe) (Next523 Stp c k g st) st' := fun ho hm hpc hW hok hcv hr hw ↦
     .done _ (.inr (.inr (.inr (.inl (push_entryB (B := c584) he (t := 1) (by decide) hA rfl rfl rfl
       (b := 105) (n := 70) (cp := 106) (fun _ ↦ rfl) (fun _ ↦ rfl) (fun _ ↦ rfl) (by decide)
       (by decide) rfl rfl rfl rfl rfl hm hpc hW hok hcv (not_eval_true hr) ho hw)))))
-  refine At2.walk hp hA w523s ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial, trivial,
+  refine walkReach hp hA w523s ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial, trivial,
       trivial, trivial, trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, fun st' ⟨hm, hc, hpc⟩ r ↦ ?_,
+      fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, fun st' ⟨hm, hc, hpc⟩ r ↦ ?_,
+      fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, fun st' ⟨hm, hc, hpc⟩ r ↦ ?_,
+      fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, fun st' ⟨hm, hc, hpc⟩ r ↦ ?_,
+      fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, trivial⟩
   · -- the pair's first weight nonzero, room: the push
     exact hpush (o := 0) (by decide) hm hpc wm0 e523_584a e523_584a_cov hc.1 (not_eval_true hc.2.1)
-  · exact (stop_leaf hp hA rfl hm rsp1 (by decide) hpc).mono fun _ h ↦ .inl (.inl h)
+  · exact absurd (hc.1.symm.trans (full_cap (n := 70) (cp := 106) hP.sk (by decide) hP.lt rfl hP.vb.cnt hP.vb.cap4 (not_eval_false hc.2.1))) (by decide)
   · exact absurd (hc572 hc.1) (by decide)
-  · exact hgrow (o := 0) (by decide) hm hpc hc.2.1 hc.2.2.1 (not_eval_true hc.2.2.2.1)
+  · exact hgrow (o := 0) (by decide) hm hpc r hc.2.1 hc.2.2.1 (not_eval_true hc.2.2.2.1)
   · -- the next slot
     obtain ⟨g', hB, hs⟩ := slot_nextB (B := c507) he (t := 1) (by decide) hA rfl rfl rfl rfl rfl rfl
       (by decide) (by decide) (by decide) (.inr ⟨rfl, by decide, by decide⟩) hm hpc wm4
@@ -245,9 +248,9 @@ theorem c523_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : Reallo
     exact .done _ (.inr (.inr (.inl ⟨g', hB, h1, h2⟩)))
   · -- the pair's second weight nonzero, room: the push
     exact hpush (o := 1) (by decide) hm hpc wm9 e523_584b e523_584b_cov hc.1 hc.2.1
-  · exact (stop_leaf hp hA rfl hm rsp1 (by decide) hpc).mono fun _ h ↦ .inl (.inl h)
+  · exact absurd (hc.1.symm.trans (full_cap (n := 70) (cp := 106) hP.sk (by decide) hP.lt rfl hP.vb.cnt hP.vb.cap4 (not_eval_false hc.2.1))) (by decide)
   · exact absurd (hc572 hc.1) (by decide)
-  · exact hgrow (o := 1) (by decide) hm hpc hc.2.1 hc.2.2.1 hc.2.2.2.1
+  · exact hgrow (o := 1) (by decide) hm hpc r hc.2.1 hc.2.2.1 hc.2.2.2.1
 
 end
 

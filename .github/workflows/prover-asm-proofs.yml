@@ -190,6 +190,8 @@ jobs:
           Bridge/rustc_prover/build.sh
           git diff --exit-code -- Bridge/rustc_prover/SHA256SUMS
           Bridge/rustc_prover/ingest/wrappers.sh --check
+          python3 -I Bridge/rustc_prover/ingest/address-taken.py Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s
+          python3 -I Bridge/rustc_prover/ingest/address-taken-test.py Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s
           (cd Bridge && lake build ProverX64V3ClmulCode)
           Bridge/rustc_prover/ingest/faithful.sh --no-panic-skip
           python3 -I Proofs/lean_prover_asm/scripts/place-gen.py --check
