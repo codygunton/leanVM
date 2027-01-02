@@ -55,13 +55,10 @@ theorem idx_fixed [Kraken.Labels] : (addrOf (workerId ++ "@TLSLD"), 16) ∈ prov
 theorem of_add (c : OCall) (o i : Nat) : c.of o + BitVec.ofNat 64 i = c.of (o + i) := by
   rw [of_eq, of_eq, Prove.add_add_ofNat]; exact congrArg (c.l + BitVec.ofNat 64 ·) (by omega)
 
-/-- **Elements of a slice** as the claims' contract has them. -/
-theorem f192s_of {d : DataMem} {a : BitVec 64} {xs : List E} (h : EsAt d a xs) {n : Nat} {f : ℕ → F192} (hn : n ≤ xs.length) (hf : ∀ j < n, f j = lE (xs.getD j 0)) : F192sAt d a n f := by
+/-- **Elements of memory** as the claims' contract has them. -/
+theorem f192s_eat {d : DataMem} {a : BitVec 64} {n : Nat} {x : ℕ → E} (h : ∀ j < n, ProverX64V3Clmul.Mle.EqEval.EAt d (a + BitVec.ofNat 64 (24 * j)) (x j)) : F192sAt d a n fun j ↦ lE (x j) := by
   intro j hj i hi
-  obtain ⟨h1, h2, h3⟩ := ProverX64V3Clmul.Mle.MleEval.esAt_of_flatMap h.1 h.2 j (by omega)
-  have e : xs[j]'(by omega) = xs.getD j 0 := by simp [List.getD, List.getElem?_eq_getElem (show j < xs.length by omega)]
-  have hfj : f j = ProverAsm.Mle.F192.ofE (xs.getD j 0) := hf j hj
-  rw [e, ← hfj] at h1 h2 h3
+  obtain ⟨h1, h2, h3⟩ := h j hj
   rw [BitVec.ofNat_add, ← BitVec.add_assoc]
   unfold f192Byte
   by_cases h8 : i < 8
@@ -73,6 +70,14 @@ theorem f192s_of {d : DataMem} {a : BitVec 64} {xs : List E} (h : EsAt d a xs) {
   · have := h3.byte (i := i - 16) (by omega)
     rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, Prove.add_add_ofNat, show 16 + (i - 16) = i by omega] at this
     simp only [h8, h16, ite_false, show i % 8 = i - 16 by omega]; exact this
+
+/-- **Elements of a slice** as the claims' contract has them. -/
+theorem f192s_of {d : DataMem} {a : BitVec 64} {xs : List E} (h : EsAt d a xs) {n : Nat} {f : ℕ → F192} (hn : n ≤ xs.length) (hf : ∀ j < n, f j = lE (xs.getD j 0)) : F192sAt d a n f := by
+  intro j hj i hi
+  rw [hf j hj]
+  refine f192s_eat (n := n) (x := fun j ↦ xs.getD j 0) (fun j hj ↦ ?_) j hj i hi
+  have := ProverX64V3Clmul.Mle.MleEval.esAt_of_flatMap h.1 h.2 j (by omega)
+  rwa [show xs[j]'(by omega) = xs.getD j 0 by simp [List.getD, List.getElem?_eq_getElem (show j < xs.length by omega)]] at this
 
 section
 variable [Host] {K : DispKit.DispSite} {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl bs : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} {q : BitVec 64} {vt1 vt2 : Label}
