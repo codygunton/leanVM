@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Trace)
 open ProverEnd
 
-/-- **P.09 in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window with its claim. It is `Deployment.P09.Target.p09` with the code, the link and the image from two checks on a layout and a file (`structuralOkExt`,
+/-- **P.09 in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window. It is `Deployment.P09.Target.p09` with the code, the link and the image from two checks on a layout and a file (`structuralOkExt`,
 `proverFileOk`) and the loader's rule (`BytesLoaded`) in place of the placed code and `LegalCall`'s image.
 
 **Why it starts at the shim's entry.** The run from 118 needs facts that `Entry` does not give (`P09Gaps`: the whole run's code, the stacks, the whole
@@ -30,15 +30,13 @@ image `proveImageAll`, `BuildRest`). Here they and `Entry` are conclusions at 11
 state at 118 (see `Deployment.P09.Target.p09`).
 
 **Premises.** The checks on the layout and the file, `pathMaskFileOk` among them, and the loader's rule; that the real file passes the checks is not shown.
-`ProcessAt`, `CallRest`, `RuntimeContracts`, `LibDf`, `GetenvDbgProfSpec`, `HrkCallsOn`; the stacks
+`ProcessAt`, `CallRest`, `RuntimeContracts`, `LibDf`, `GetenvDbgProfSpec`, `HrkCallsOn`, `LibraryAnswers`, `PassesNoCut`; the stacks
 `max (budget + 128448) (2 * budget + 9936) ≤ b.S` and `budget + 51888 ≤ Sw`; and a valid input with rate 1 to 4 on which the statement's executor
 halts. No placed code, link or image is a premise: they follow from the checks.
 
 **The other ends.** `EarlyBack`, `LateBack`, `RunStop`, and `start` without random bytes (`StartRefusedAt`, `StartEndlessAt`, `StartBlockedAt`).
 
-**Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
-1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
-library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say.
+**First arrival**: each place at the next cut's address before the one that the theorem names is inside a dispatch of the pool (`InDispatch`). What this excludes, and its limits: `Deployment.P09.Target.p09`.
 
 **The caller** follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). `CallRest` has the same two facts; the premise is stated here so that a reader sees it. -/
 def p09OnLoaded : Prop :=
@@ -62,12 +60,14 @@ def p09OnLoaded : Prop :=
       -- The library's contracts and the stacks.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
+      -- The C library's answers. The setup of `POOL` and the stub of `__tls_get_addr` pass neither a cut nor `drain`'s entry. Of a dispatch nothing is asked but its contract.
+      (_hA : ProverX64V3Clmul.DispKit.LibraryAnswers b.rt b.rt.budget tb) (_hP : PassesNoCut cd b.rt tb off)
       -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
       -- `r` is one execution from the entry, which goes on as long as the machine can step.
       (_hr : Trace r) (_hbase : (r 0).data.fsBase = Host.tp) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
       -- The five functions for random bytes: what holds if a call returns. Not that it returns, nor that it succeeds.
-      {V : ProverAsm.Runtime.Hrk.Seen} {e : BitVec 64} (_hL : ProverAsm.Runtime.Hrk.HrkCallsOn r b.rt b.rt.budget e V), BuildOrStartEnd md C₀ b tb off cd M t x (replayFactsOf hex) V e r
+      {V : ProverAsm.Runtime.Hrk.Seen} {e : BitVec 64} (_hL : ProverAsm.Runtime.Hrk.HrkCallsOn r b.rt b.rt.budget e V), FirstOrStartEnd md C₀ b tb off cd Sw M t x (replayFactsOf hex) V e r
 
 theorem p09OnLoaded_eq : Deployment.P09.Target.p09OnLoaded = ProverAsm.Wave0.Build.P09OnLoaded := rfl
 
@@ -81,12 +81,10 @@ end Deployment.P09.Target
 namespace Deployment.P10.Target
 
 /-- **P.10 in a process that loaded a checked file**: from the window, the join at 2009 and the packet at 2656 and 2658, or a stop of the build
-after the cuts it passed and before the next one with its claim. It is P.09's (`Deployment.P09.Target.p09OnLoaded`); its premises and its
+after the cuts it passed. It is P.09's (`Deployment.P09.Target.p09OnLoaded`); its premises and its
 other ends are explained there.
 
-**Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
-1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
-library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say.
+**First arrival**: as in `p09OnLoaded`, for the cuts at 2009 and 2656.
 
 **The caller** follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). `CallRest` has the same two facts; the premise is stated here so that a reader sees it. -/
 def p10OnLoaded : Prop := Deployment.P09.Target.p09OnLoaded

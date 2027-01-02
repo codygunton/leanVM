@@ -30,21 +30,20 @@ public section
 section
 variable [H : Host] {F : List Directive} {k c : Nat}
 
-/-- **A placed function is placed but for its instruction `c` at the host with data at the address of `c`.** -/
-theorem placedBut_mask (hp : Placed F k) {i : Instr} (hi : F[c]? = some (.instr i)) {a : Int64} (ha : a = Host.addrOf (k + c)) : @PlacedBut (H.mask (AtBad (· = a))) c F k := by
-  subst ha
+/-- **A placed function is placed but for its instruction `c` at the host with data at `M`**, if of its instructions only `c` is in `M`. -/
+theorem placedBut_masked {M : Nat → Prop} [DecidablePred M] (hp : Placed F k) {i : Instr} (hi : F[c]? = some (.instr i)) (hM : M (k + c)) (hM' : ∀ j < F.length, j ≠ c → 0 < Host.layout.size (k + j) → ¬ M (k + j)) : @PlacedBut (H.mask M) c F k := by
   have hc : c < F.length := (List.getElem?_eq_some_iff.1 hi).1
   have get : ∀ j < F.length, Host.prog[k + j]? = F[j]? := fun j hj ↦ by rw [List.isInfixAt_iff_getElem?.1 hp.1 j hj, List.getElem?_eq_getElem hj]
   have hz : 0 < Host.layout.size (k + c) := instr_size_pos ((get c hc).trans hi)
   have hn : ∀ l, F[c]? ≠ some (.label l) := fun l h ↦ by rw [hi] at h; cases h
   refine .inr ⟨hn, dataOf (Host.layout.size (k + c)), nofun, List.isInfixAt_iff_getElem?.2 fun j hj ↦ ?_, fun j hj ↦ ?_⟩
   · rw [List.length_set] at hj
-    rw [show (H.mask (AtBad (· = Host.addrOf (k + c)))).prog[k + j]? = _ from maskProg_getElem? (k + j), get j hj, ← List.getElem?_eq_getElem, List.getElem?_eq_getElem hj, Option.map_some]
+    rw [show (H.mask M).prog[k + j]? = _ from maskProg_getElem? (k + j), get j hj, ← List.getElem?_eq_getElem, List.getElem?_eq_getElem hj, Option.map_some]
     unfold maskAt
     by_cases e : c = j
     · subst e
-      rw [List.getElem?_set_self hj, ite_eq_left ⟨rfl, hz⟩]
-    · rw [List.getElem?_set_ne e, List.getElem?_eq_getElem hj, ite_eq_right fun h ↦ e (Nat.add_left_cancel (addr_unique hz h.2 h.1.symm))]
+      rw [List.getElem?_set_self hj, ite_eq_left ⟨hM, hz⟩]
+    · rw [List.getElem?_set_ne e, List.getElem?_eq_getElem hj, ite_eq_right fun h ↦ hM' j hj (Ne.symm e) h.2 h.1]
   · rw [List.length_set] at hj
     rw [List.getElem_set]
     split
@@ -59,10 +58,17 @@ theorem placedBut_mask (hp : Placed F k) {i : Instr} (hi : F[c]? = some (.instr 
             rw [hd] at h2
             exact h2
         have h3 : Host.layout.size (k + j) = 0 := by simp [Kraken.Layout.size, (get j hj).trans ((List.getElem?_eq_getElem hj).trans (congrArg some hd))]
-        exact (h1.mask (M := AtBad (· = Host.addrOf (k + c))) fun i hi hz ↦ by
+        exact (h1.mask (M := M) fun i hi hz ↦ by
           obtain rfl : i = 0 := Nat.lt_one_iff.1 hi
           exact absurd hz (by rw [Nat.add_zero, h3]; exact Nat.lt_irrefl 0)).2 0 Nat.one_pos
       | _ => exact trivial
+
+/-- **It is so at the host with data at the address of `c`.** -/
+theorem placedBut_mask (hp : Placed F k) {i : Instr} (hi : F[c]? = some (.instr i)) {a : Int64} (ha : a = Host.addrOf (k + c)) : @PlacedBut (H.mask (AtBad (· = a))) c F k := by
+  subst ha
+  have hc : c < F.length := (List.getElem?_eq_some_iff.1 hi).1
+  have hz : 0 < Host.layout.size (k + c) := instr_size_pos (((List.isInfixAt_iff_getElem?.1 hp.1 c hc).trans (List.getElem?_eq_getElem hc).symm).trans hi)
+  exact placedBut_masked hp hi rfl fun j _ hj hz' h ↦ hj (Nat.add_left_cancel (addr_unique hz' hz h))
 
 /-- The same for the address of a label: the instruction after it is data. -/
 theorem placedBut_label (hp : Placed F k) {l : Label} (hl : F[c]? = some (.label l)) {i : Instr} (hi : F[c + 1]? = some (.instr i)) : @PlacedBut (H.mask (AtBad (· = Host.addrOf (k + c)))) (c + 1) F k := by

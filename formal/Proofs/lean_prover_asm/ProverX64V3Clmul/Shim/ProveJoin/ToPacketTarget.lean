@@ -274,7 +274,7 @@ theorem prove_to_buildEnd_each {R : BitVec 64 → Prop} {S Sc k ks ke : Nat} {t 
     (hmask : ProverAsm.Runtime.Hrk.PathMaskAt b.m0.dmem) :
     (∃ i σ T pool wp sc msg p len w, AtBuildEnd cd b.rt (execStack b + 8) σ T pool wp tb tlsOff sc msg x W p len w (r i)) ∨
       EarlierEnd md C₀ b tb tlsOff cd M t x V e r := by
-  rcases ProverAsm.Wave0.Build.buildEach (C₀ := C₀) hmd hl hm hp hcd hpl hks hke L.toBuildRunLink E hlk hxo hT0 B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hρ hex Rp hparts hr hbase h0 hL hmask with
+  rcases ProverX64V3Clmul.Execute.ExecOnce.prove_build_on (C₀ := C₀) hmd hl hm hp hcd hpl hks hke L.toBuildRunLink E hlk hxo hT0 B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hr hbase h0 hL hmask with
     (⟨i0, i1, σ, M', hold, a, -, h, -⟩ | ⟨-, ⟨i, h⟩ | ⟨i, program, m1, y, es, a1, a2, h⟩ | ⟨i, h, -⟩⟩) | ⟨-, i, h⟩
   · obtain ⟨i, hi, h' | ⟨σ', T, pool, wp, sc, msg, p, len, hb⟩⟩ := BuildStart.to_buildEnd h hr hbase hl hm hcd B L.claim hW
     · exact .inr (.build hi h.2.1 h')

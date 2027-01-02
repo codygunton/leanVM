@@ -15,7 +15,7 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 # P.05 and P.09/P.10 on a record: one call of Prove
 
 `pool_at_run_masked` (P.05, `Execute/ExecOnce/RowsMasked.lean`) and `BuildEach` (P.09 and P.10: the statement of
-`prove_build_each`, `Shim/P0910/BuildStatement.lean`) take the same premises at Prove's call; `BuildEach` adds the placements of
+`prove_build_first`, `Shim/P0910/BuildStatement.lean`) take the same premises at Prove's call; `BuildEach` adds the placements of
 `execute_once`, `segments::run` and `execute`'s memory walk, `md.Ok x.adv`, and the execution `r` itself.
 
 **One stop**: `call`, the first arrival at the entry of `leanvm_prover_prove`: the first call of the process. A later call has a pool, a `TABLE` and an `M` from the calls before it:
@@ -127,11 +127,7 @@ def p05 : Row where
   stops := { id := "call", sym := some proveSym, directive := some 0 } :: p05ConclusionStops
   premises := (proveCallPremises "B").map (Premise.renameTo callKeys) ++ p05ConclusionKeys
 
-/-- **P.09/P.10**, `BuildEach`.
-
-**Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
-1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
-library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
+/-- **P.09/P.10**, `BuildEach`. -/
 def p0910 : Row where
   id := "P.09/P.10:BuildEach"
   thm := "ProverAsm.Wave0.Build.BuildEach"
@@ -139,6 +135,8 @@ def p0910 : Row where
   stops := [{ id := "call", sym := some proveSym, directive := some 0 }] ++ hrkStops
   premises := (proveCallPremises "ProveLibraryDf").filter (·.name != "RandomStateMasked") ++ [
     atStop "call" "CallRule" callRuleB fun s ↦ s!"rsp {s.reg .rsp}, df {s.df}",
+    .notChecked "LibraryAnswers" "a contract over all states: what the C library's answers are",
+    .notChecked "PassesNoCut" "a contract over all states: the setup of the pool and a stub pass no cut of the build",
     .notChecked "HrkCallsOn.errno" "a contract over all states",
     .notChecked "HrkCallsOn.getrandom" "a contract over all states: checked call by call on the run by the `+ HrkCallsOn.` premises",
     .notChecked "HrkCallsOn.syscall" "a contract over all states: checked call by call on the run by the `+ HrkCallsOn.` premises",

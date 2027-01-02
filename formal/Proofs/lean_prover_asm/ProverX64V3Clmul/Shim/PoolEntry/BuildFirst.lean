@@ -32,7 +32,7 @@ namespace ProverX64V3Clmul.Shim.PoolEntry
 open NativeRustcX64 NativeRustcX64.Sym Wave0.Runtime Frozen.P05
 open ProverAsm.Statement ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove.Progress
-open ProverAsm.Contract.Prove.EntryImage (joinedAt_mask at2_mask pd_mask)
+open ProverAsm.Contract.Prove.EntryImage (SameLabels joinedAt_same at2_same pd_same)
 open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.T ProverAsm.Layout.TableFill
 open ProverX64V3Clmul.DispKit ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Prove (CpuProveExecution.code)
@@ -202,12 +202,14 @@ variable [H : Host] {n : Nat} {rt : Runtime} {S Sw Sbuild Sb Sm : Nat} {tb cell 
 private theorem x18_cut : @X18 (cutHost H n) = @X18 H := by
   funext x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12
   unfold X18
-  simp only [AtT, at2_mask, pd_mask]
+  have hs : SameLabels H (cutHost H n) := .mask
+  simp only [AtT, at2_same hs, pd_same hs]
 
 private theorem x20_cut : @X20 (cutHost H n) = @X20 H := by
   funext x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13
   unfold X20
-  simp only [joinedAt_mask]
+  have hs : SameLabels H (cutHost H n) := .mask
+  simp only [joinedAt_same hs]
 
 private theorem stopOk_cut : @StopOk (cutHost H n) = @StopOk H := by
   have hf : @FailStop (cutHost H n) = @FailStop H := by
