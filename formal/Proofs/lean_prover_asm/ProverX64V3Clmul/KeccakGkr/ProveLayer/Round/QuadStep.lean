@@ -26,7 +26,7 @@ open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.RowsSums
 open ProverX64V3Clmul.Runtime (wroteAt wroteAt_get)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 
 public section
 

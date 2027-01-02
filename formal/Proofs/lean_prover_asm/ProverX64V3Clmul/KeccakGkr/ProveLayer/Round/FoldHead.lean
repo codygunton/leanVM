@@ -19,7 +19,7 @@ open ProverAsm.Model.KeccakGkr.Stage (LayerState)
 open ProverAsm.Model.KeccakGkr.Callees (WRow TailStateW)
 open ProverAsm.Model.KeccakGkr.Layer (TailState)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover.KeccakGkr
-open Row (LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs)
 
 public section
 

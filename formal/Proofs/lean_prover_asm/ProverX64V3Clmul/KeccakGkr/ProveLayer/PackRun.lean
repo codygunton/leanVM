@@ -110,7 +110,7 @@ structure PkAt (k : Nat) (c : LCall) (lines : Nat → BitVec 64 × Nat) (bl : Li
   out : EsF st.data.dmem (c.l + BitVec.ofNat 64 11472) j (redE V q)
 
 /-- **One coefficient.** -/
-theorem pk_step (hp : Placed Row.layerCode k) (he : LEntry c) (Hs : LRun c lines bl sp' pf' pv σc s.data) (hb : (tot, 73728) ∈ bl) (A : Arr 8 s.data.dmem tot 9216 (uW V)) {q j : Nat} (hq : q < 32) (hj : j < 47) (r12 : reg s.data .r12 = tot + BitVec.ofNat 64 (2304 * q))
+theorem pk_step (hp : Placed Rows.layerCode k) (he : LEntry c) (Hs : LRun c lines bl sp' pf' pv σc s.data) (hb : (tot, 73728) ∈ bl) (A : Arr 8 s.data.dmem tot 9216 (uW V)) {q j : Nat} (hq : q < 32) (hj : j < 47) (r12 : reg s.data .r12 = tot + BitVec.ofNat 64 (2304 * q))
     (Q : PkAt k c lines bl sp' pf' pv σc V q s 897 j st) : Eventually (step1 Host.exe) (PkAt k c lines bl sp' pf' pv σc V q s (if j = 46 then 927 else 897) (j + 1)) st := by
   obtain ⟨H, K, rax, t4, O⟩ := Q
   have r12' := (K.regs .r12 (by simp [pcR])).trans r12
@@ -162,7 +162,7 @@ theorem pk_step (hp : Placed Row.layerCode k) (he : LEntry c) (Hs : LRun c lines
       · rw [show 11472 + 24 * i + 16 = 11488 + 24 * i by omega]; exact w2
 
 /-- **A pack's coefficients** in the frame, `893` to `927`. -/
-theorem pk_row (hp : Placed Row.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 893 s) (hb : (tot, 73728) ∈ bl) (A : Arr 8 s.data.dmem tot 9216 (uW V)) {q : Nat} (hq : q < 32) (r12 : reg s.data .r12 = tot + BitVec.ofNat 64 (2304 * q)) :
+theorem pk_row (hp : Placed Rows.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 893 s) (hb : (tot, 73728) ∈ bl) (A : Arr 8 s.data.dmem tot 9216 (uW V)) {q : Nat} (hq : q < 32) (r12 : reg s.data .r12 = tot + BitVec.ofNat 64 (2304 * q)) :
     Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc 927 st' ∧ Ke c pcR [(0, 16), (11472, 12600)] (fun _ ↦ False) (fun _ ↦ False) σc σc s st' ∧ EsF st'.data.dmem (c.l + BitVec.ofNat 64 11472) 47 (redE V q)) s := by
   have loop : ∀ m j, m + 1 + j = 47 → ∀ st, PkAt k c lines bl sp' pf' pv σc V q s 897 j st → Eventually (step1 Host.exe) (PkAt k c lines bl sp' pf' pv σc V q s 927 47) st := by
     intro m

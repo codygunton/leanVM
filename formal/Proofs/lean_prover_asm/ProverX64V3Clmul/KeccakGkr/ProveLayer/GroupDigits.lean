@@ -52,11 +52,11 @@ end
 
 public section
 
-sym_walk kdg0 := run Row.layerCode jumpTargets [385, 406] 385 (dgS 0)
-sym_walk kdg1 := run Row.layerCode jumpTargets [385, 406] 385 (dgS 1)
-sym_walk kdg2 := run Row.layerCode jumpTargets [385, 406] 385 (dgS 2)
+sym_walk kdg0 := run Rows.layerCode jumpTargets [385, 406] 385 (dgS 0)
+sym_walk kdg1 := run Rows.layerCode jumpTargets [385, 406] 385 (dgS 1)
+sym_walk kdg2 := run Rows.layerCode jumpTargets [385, 406] 385 (dgS 2)
 
-theorem okdg : ∀ q < 3, ∃ lv, run Row.layerCode jumpTargets [385, 406] 385 (dgS q) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toDg q 385 true q, toDg q 406 false 8].any (·.ok lf)) = true
+theorem okdg : ∀ q < 3, ∃ lv, run Rows.layerCode jumpTargets [385, 406] 385 (dgS q) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toDg q 385 true q, toDg q 406 false 8].any (·.ok lf)) = true
   | 0, _ => ⟨_, kdg0, by heavy_decide⟩
   | 1, _ => ⟨_, kdg1, by heavy_decide⟩
   | 2, _ => ⟨_, kdg2, by heavy_decide⟩
@@ -88,7 +88,7 @@ theorem LRun.claim_w [Kraken.Labels] (he : LEntry c) (N : Nums c P d₀) {m : Ma
   exact h2 i hi'
 
 /-- **The digits of a group**, two a turn. -/
-theorem digits_run (hp : Placed Row.layerCode k) (he : LEntry c) (N : Nums c P d₀) {d : Nat} (hd : d < 24) (hb : (g, 12800) ∈ bl) (r12 : reg s.data .r12 = BitVec.ofNat 64 (8 * (d % 8)))
+theorem digits_run (hp : Placed Rows.layerCode k) (he : LEntry c) (N : Nums c P d₀) {d : Nat} (hd : d < 24) (hb : (g, 12800) ∈ bl) (r12 : reg s.data .r12 = BitVec.ofNat 64 (8 * (d % 8)))
     (r13 : reg s.data .r13 = g) : ∀ m i, m + 1 + i = 800 → ∀ st, AtL k c lines bl sp' pf' pv σc 385 st → Ke c dgR [(0, 16), (11472, 11496)] (fun _ ↦ False) (InRange g 12800) σc σc s st → reg st.data .rax = BitVec.ofNat 64 (d / 8) →
       reg st.data .rcx = BitVec.ofNat 64 (2 * i + 1) → reg st.data .rdx = c.wb.1 + BitVec.ofNat 64 (48 * i + 40) → Arr 8 st.data.dmem g (2 * i) (digF c d) →
       Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc 406 st' ∧ Ke c dgR [(0, 16), (11472, 11496)] (fun _ ↦ False) (InRange g 12800) σc σc s st' ∧ reg st'.data .rax = 8#64 ∧ Arr 8 st'.data.dmem g 1600 (digF c d)) st := by

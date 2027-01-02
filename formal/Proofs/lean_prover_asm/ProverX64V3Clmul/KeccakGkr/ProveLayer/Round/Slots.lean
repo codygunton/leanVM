@@ -25,7 +25,7 @@ open ProverAsm.Contract.Prove.Cut (allocOf)
 open ToRound
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 
 set_option Elab.async false
 
@@ -66,7 +66,7 @@ end
 
 public section
 
-theorem slots_site : (7023, some "posix_memalign@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by heavy_decide
+theorem slots_site : (7023, some "posix_memalign@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by heavy_decide
 
 section
 variable [Host] {k S Sl g j : Nat} {rt : Runtime} {a : LayerArgs} {i : Nat} {m0 : MachineData} {lines : Nat → BitVec 64 × Nat} {P : Ptrs3} {h : Bool} {x : LayerState} {ch : E} {tw : TailStateW}

@@ -27,7 +27,7 @@ open ProverAsm.Model.KeccakGkr.Layer (TailState TailInv RoundData roundCoefficie
 open ProverAsm.Model.KeccakGkr.Clmul
 open ProverX64V3Clmul.KeccakGkr.Prove (drive drive_bind)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs)
 
 @[expose] public section
 

@@ -68,24 +68,24 @@ structure IndexConsts [Kraken.Labels] (X : BitVec 64 → Prop) (d : DataMem) : P
 
 def okIA (lf : Leaf) : Bool :=
   decide (lf.stop = .call "calloc" 2787) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
-    keepR [.r13] lf.S && decide (lf.S.reg .rdi = some (.lit 1944)) && decide (lf.S.reg .rsi = some (.lit 1)) &&
+    keepR [.rbp, .r13] lf.S && decide (lf.S.reg .rdi = some (.lit 1944)) && decide (lf.S.reg .rsi = some (.lit 1)) &&
     keepsBy 0 74480 [(0, 16)] lf.S.mem
 
 def okIB (lf : Leaf) : Bool :=
-  decide (lf.stop = .call hErr 10561) ||
+  decide (lf.stop = .call hErr 10561) && decide ((zC .rax, true) ∈ lf.conds) && decide (lf.S.reg .rdi = some (.lit 8)) ||
     (decide (lf.stop = .at 2790) && decide ((zC .rax, false) ∈ lf.conds) && decide (lf.S.mem = []) &&
-      decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.r13] lf.S && decide (lf.S.reg .rbx = some (.reg .rax)))
+      decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbp, .r13] lf.S && decide (lf.S.reg .rbx = some (.reg .rax)))
 
 def okIC (lf : Leaf) : Bool :=
   decide (lf.stop = .call "memcpy" 2852) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
-    keepR [.rbx, .r13] lf.S && decide (lf.S.reg .rdi = some (.ptr 0 11488)) && decide (lf.S.reg .rsi = some (.ptr 0 49872)) &&
+    keepR [.rbp, .rbx, .r13] lf.S && decide (lf.S.reg .rdi = some (.ptr 0 11488)) && decide (lf.S.reg .rsi = some (.ptr 0 49872)) &&
     decide (lf.S.reg .rdx = some (.lit 520)) &&
     (List.range 65).all (fun i ↦ wroteAt 0 (49872 + 8 * i) 8 (.lit (mixP i)) lf.S.mem) &&
     keepsBy 0 74480 [(0, 16), (49872, 50392)] lf.S.mem
 
 def okID (lf : Leaf) : Bool :=
   decide (lf.stop = .at 2863) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 16)) &&
-    keepR [.rbx, .r13] lf.S && decide (lf.S.reg .rdx = some (.load 0 5344 8)) &&
+    keepR [.rbp, .rbx, .r13] lf.S && decide (lf.S.reg .rdx = some (.load 0 5344 8)) &&
     decide (lf.S.reg .rsi = some (.bin .add .W64 (.bin .shl .W64 (.load 0 5344 8) (.lit 11))
       (.bin .mul .W64 (.bin .shl .W64 (.load 0 5344 8) (.lit 11)) (.lit 2)))) &&
     decide (lf.S.reg .r9 = some (.lit 0)) && wroteAt 0 48 8 (.bin .add .W64 (.load 0 5336 8) (.lit 16)) lf.S.mem &&
@@ -100,7 +100,7 @@ abbrev leaAdd : Kraken.X64.Operation .W64 :=
 def okLea : Bool := decide (ProverProveLayer.code[2790]? = some (.instr (.regular .W64 .W64 leaAt))) &&
   match stepOp leaAdd suD with
   | some (S, x) => decide (x = .fall) && decide (S.mem = []) && decide (S.reg .rsp = some (.ptr 0 16)) &&
-      keepR [.rbx, .r13] S && decide (S.reg .rax = some ixRax)
+      keepR [.rbp, .rbx, .r13] S && decide (S.reg .rax = some ixRax)
   | none => false
 
 end
@@ -175,7 +175,7 @@ theorem lea_step (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.ad
   refine (lea_any hp hi hstep hwf hm).mono fun st' ⟨hm1, hpc1⟩ ↦ ?_
   have hd := hm1.dmem_eq_ro hwf hme
   have kr := keepR_get hkr hm1 (m := d) fun _ ↦ rfl
-  refine ⟨hpc1.trans (congrArg Host.addrOf (Nat.add_assoc k 2790 1)), L.same (r' := 16) (hm1.regs .rsp _ hsp) (hm1.df.trans L.df) hd, hd, kr, fun env ↦ ?_⟩
+  refine ⟨hpc1.trans (congrArg Host.addrOf (Nat.add_assoc k 2790 1)), L.same (r' := 16) (hm1.regs .rsp _ hsp) (hm1.df.trans L.df) (kr .rbp (by simp)) hd, hd, fun r hr ↦ kr r (List.mem_cons_of_mem _ hr), fun env ↦ ?_⟩
   have h := hm1.regs .rax _ hax
   simp only [Sym.eval] at h ⊢
   exact h
@@ -204,13 +204,13 @@ theorem withWords_match {env : Env} {S : SState} {m : MachineData} {r : Nat} {ws
 abbrev ixDr : List (Nat × Nat) := [(0, 16), (48, 56), (80, 88), (11488, 12008), (12008, 12016), (49872, 50392)]
 
 /-- **From the tables to the evaluation loop** (`2784` to `2863`): the ternary points' buffer `Z`, the mixed points'
-indices at the frame's `11488`, the tables' address; or a stop. -/
+indices at the frame's `11488`, the tables' address; or the buffer's allocation is refused. -/
 theorem idx_run (hp : Placed code k) {Si Sm : Nat} (hSi : Si + 8 ≤ c.S) (hca : CallocSpec c.rt Si) (hSm : Sm + 8 ≤ c.S)
     (hmc : MemcpySpec c.rt Sm) {Ls : List (BitVec 64 × Nat)} {B Q : BitVec 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 2784)) (H0 : Hp c 16 X Ls dr m0 σ st.data) (hc : IndexConsts X st.data.dmem)
     (h5336 : WordAt st.data.dmem (c.base + BitVec.ofNat 64 5336) 8 B.toNat)
     (h5344 : WordAt st.data.dmem (c.base + BitVec.ofNat 64 5344) 8 56) (h13 : reg st.data .r13 = Q) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2863) ∧ ∃ Z σ',
+    Eventually (step1 Host.exe) (fun st' ↦ StageStop (layerStage k) st st' ∨ (st'.pc = Host.addrOf (k + 2863) ∧ ∃ Z σ',
       Hp c 16 X Ls ixDr st.data σ' st'.data ∧ σ'.live = (Z, 1944) :: σ.live ∧
       (∀ q, InRange Z 1944 q → ¬ XL X Ls q ∧ ¬ skipK.Stk c q ∧ ∀ x ∈ σ.live, ¬ InRange x.1 x.2 q) ∧ SameThreads σ σ' ∧
       (∀ i < 65, WordAt st'.data.dmem (c.base + BitVec.ofNat 64 (11488 + 8 * i)) 8 (mixP i)) ∧
@@ -218,7 +218,6 @@ theorem idx_run (hp : Placed code k) {Si Sm : Nat} (hSi : Si + 8 ≤ c.S) (hca :
       WordAt st'.data.dmem (c.base + BitVec.ofNat 64 80) 8 B.toNat ∧
       reg st'.data .r9 = BitVec.ofNat 64 0 ∧ reg st'.data .rdx = 56#64 ∧ reg st'.data .rsi = 344064#64 ∧
       reg st'.data .r13 = Q ∧ reg st'.data .rbx = Z)) st := by
-  have hstop : hErr ∈ stopEntries := by decide +kernel
   have H := H0.rebase
   have hcG : "calloc" ∈ runtimeSyms := by decide
   have hmG : "memcpy" ∈ runtimeSyms := by decide
@@ -230,7 +229,7 @@ theorem idx_run (hp : Placed code k) {Si Sm : Nat} (hSi : Si + 8 ≤ c.S) (hca :
     gS_match (rs := []) (ss := []) (ro := []) (known := [fr16]) (lb := []) (al := []) trivial rfl ⟨H.ls.rsp, trivial⟩ trivial
       trivial (H.ls.regGot hcG).2
   obtain ⟨lv, hw, hall⟩ := okIA_run
-  refine walk_cases hp hw hwfA (fun lf hlf ↦ ?_) hpc hmA fun lf hlf st1 h' ↦ ?_
+  refine andReach (walk_cases hp hw hwfA (fun lf hlf ↦ ?_) hpc hmA fun lf hlf st1 h' ↦ .done _ fun q1 ↦ ?_)
   · have := List.all_eq_true.mp hall lf hlf
     simp only [okIA, Bool.and_eq_true, decide_eq_true_eq] at this
     rw [this.1.1.1.1.1.1]; rfl
@@ -240,25 +239,29 @@ theorem idx_run (hp : Placed code k) {Si Sm : Nat} (hSi : Si + 8 ≤ c.S) (hca :
   obtain ⟨⟨⟨⟨⟨⟨hs1, hwi⟩, hsp⟩, hkr⟩, hdi⟩, hsi⟩, hko⟩ := hl
   rw [hs1] at hpc1
   have kr1 := keepR_get hkr hm1 (m := st.data) fun _ ↦ rfl
-  obtain ⟨H1, -⟩ := H.step hm1 hwfA rfl rfl rfl hwi hko (dr' := [(0, 16)]) (by simp) (fun _ h ↦ h) (r' := 8) hsp
-  refine H1.ls.calloc hSi hca hpc1.1 (n := 1944) (by
+  obtain ⟨H1, -⟩ := H.step hm1 hwfA rfl rfl rfl hwi hko (dr' := [(0, 16)]) (by simp) (fun _ h ↦ h) (r' := 8) hsp (keepR_rbp hkr)
+  refine andReach (H1.ls.calloc hSi hca hpc1.1 (n := 1944) (by
       rw [show reg st1.data .rdi = 1944#64 from hm1.regs .rdi _ hdi, show reg st1.data .rsi = 1#64 from hm1.regs .rsi _ hsi]
-      rfl) (by decide) fun st2 σ2 hpc2 hr2 L2 ht2 hres _ ↦ ?_
+      rfl) (by decide) fun st2 σ2 hpc2 hr2 L2 ht2 hres _ ↦ .done _ fun q2 ↦ ?_)
   -- `2787`: null stops
   obtain ⟨hmB, hwfB⟩ := suD_match L2 (Host.addrOf (k + 10561)).toBitVec
   obtain ⟨lv, hw, hall⟩ := okIB_run
-  refine walk_cases hp hw hwfB (fun lf hlf ↦ ?_) (hpc2.trans hpc1.2) hmB fun lf hlf st3 h' ↦ ?_
+  refine andReach (walk_cases hp hw hwfB (fun lf hlf ↦ ?_) (hpc2.trans hpc1.2) hmB fun lf hlf st3 h' ↦ .done _ fun q3 ↦ ?_)
   · have := List.all_eq_true.mp hall lf hlf
     simp only [okIB, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at this
     rcases this with h | h
-    · rw [h]; rfl
+    · rw [h.1.1]; rfl
     · rw [h.1.1.1.1.1]; trivial
   obtain ⟨hm3, hcs, hpc3⟩ := h'
   have hl := List.all_eq_true.mp hall lf hlf
   simp only [okIB, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hl
-  rcases hl with hs3 | ⟨⟨⟨⟨⟨hs3, hcz⟩, hme⟩, hsp3⟩, hkr3⟩, hbx⟩
+  rcases hl with ⟨⟨hs3, hc⟩, hdi3⟩ | ⟨⟨⟨⟨⟨hs3, hcz⟩, hme⟩, hsp3⟩, hkr3⟩, hbx⟩
   · rw [hs3] at hpc3
-    exact .done _ (.inl ⟨_, hstop, hpc3.1⟩)
+    have h1 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0) = true :=
+      mem_of_allOf hcs hc
+    have h0 : reg st2.data .rax = 0 := by rw [and64_self'] at h1; simpa [CmpOp.apply, NativeRustcX64.Sym.low] using h1
+    exact .done _ (.inl (layer_lib (i := 2786) (l := "calloc@GOTPCREL") (by decide) rfl q1 hpc1.1 hpc1.2 q2 hpc2 (L2.rsp.trans (by rw [H1.ls.rsp, BitVec.add_assoc]; rfl)) h0 q3
+      (.inl ⟨hpc3.1, by rw [show reg st3.data .rdi = 8#64 from hm3.regs .rdi _ hdi3]; decide⟩)))
   rw [hs3] at hpc3
   have hax : reg st2.data .rax ≠ 0 := fun h0 ↦ by
     have h1 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0) = false :=
@@ -267,7 +270,7 @@ theorem idx_run (hp : Placed code k) {Si Sm : Nat} (hSi : Si + 8 ≤ c.S) (hca :
     exact absurd h1 (by decide)
   obtain ⟨hlv, -, hZo⟩ := hres.resolve_left hax
   have kr3 := keepR_get hkr3 hm3 (m := st2.data) fun _ ↦ rfl
-  have L3 := L2.same (r' := 16) (hm3.regs .rsp _ hsp3) (hm3.df.trans L2.df) (hm3.dmem_eq_ro hwfB hme)
+  have L3 := L2.same (r' := 16) (hm3.regs .rsp _ hsp3) (hm3.df.trans L2.df) (kr3 .rbp (by simp)) (hm3.dmem_eq_ro hwfB hme)
   have h13' : reg st3.data .r13 = Q := (kr3 .r13 (by simp)).trans ((hr2 .r13 (by decide)).trans ((kr1 .r13 (by simp)).trans h13))
   -- `2790`
   refine Eventually.bind (lea_step hp hpc3 L3) fun st4 ⟨pc4, L4, hd4, kr4, hax4⟩ ↦ ?_
@@ -302,7 +305,7 @@ theorem idx_run (hp : Placed code k) {Si Sm : Nat} (hSi : Si + 8 ≤ c.S) (hca :
   rw [hs5] at hpc5
   have kr5 := keepR_get hkr5 hm5 (m := st4.data) fun _ ↦ rfl
   have L5 : LSt c 8 (XL X Ls) ixDr st.data σ2 st5.data :=
-    (L4.mono_dr (dr' := ixDr) (by simp)).walk hm5 hwfC rfl rfl rfl hwi5 hko5 (fun _ h ↦ h) (by simp) (r' := 8) hsp5
+    (L4.mono_dr (dr' := ixDr) (by simp)).walk hm5 hwfC rfl rfl rfl hwi5 hko5 (fun _ h ↦ h) (by simp) (r' := 8) hsp5 (keepR_rbp hkr5)
   have hdi5' : reg st5.data .rdi = c.base + BitVec.ofNat 64 11488 := (hm5.regs .rdi _ hdi5).trans
     (congrArg (c.base + ·) (show BitVec.ofInt 64 11488 = BitVec.ofNat 64 11488 by decide))
   have hsi5' : reg st5.data .rsi = c.base + BitVec.ofNat 64 49872 := (hm5.regs .rsi _ hsi5).trans
@@ -333,7 +336,7 @@ theorem idx_run (hp : Placed code k) {Si Sm : Nat} (hSi : Si + 8 ≤ c.S) (hca :
     (by rw [hdi5', hdx5']; exact L5.gotFrame (by decide)) fun st6 pc6 hrsp6 hr6 hdf6 hF6 hcp ↦ ?_
   rw [hdi5', hsi5', hdx5'] at hcp
   rw [hdi5', hdx5'] at hF6
-  have L6 := L5.call hSm (D := fun _ ↦ False) hF6 hrsp6 hdf6 (fun q hq ↦ by
+  have L6 := L5.call hSm (D := fun _ ↦ False) hF6 hrsp6 hdf6 (hr6 .rbp rfl) (fun q hq ↦ by
     rcases hq with hq | hq
     · exact .inl hq
     · obtain ⟨i, hi, rfl⟩ := Skip.eq_add_of_inRange hq
@@ -369,7 +372,7 @@ theorem idx_run (hp : Placed code k) {Si Sm : Nat} (hSi : Si + 8 ≤ c.S) (hca :
   have kr7 := keepR_get hkr7 hm7 (m := st6.data) fun _ ↦ rfl
   have L7r : LSt c 16 (XL X Ls) [(0, 16), (48, 56), (80, 88), (12008, 12016)] st6.data σ2 st7.data :=
     (L6.rebase.mono_dr (dr' := [(0, 16), (48, 56), (80, 88), (12008, 12016)]) (by simp)).walk hm7 hwfD rfl rfl rfl hwi7 hko7
-      (fun _ h ↦ h) (by simp) (r' := 16) hsp7
+      (fun _ h ↦ h) (by simp) (r' := 16) hsp7 (keepR_rbp hkr7)
   have L7 : LSt c 16 (XL X Ls) ixDr st.data σ2 st7.data := (L6.trans L7r).mono_dr (by simp)
   have hl44 : (LEnv st6.data c [] [] 0).load 0 5344 8 = 56#64 := eval_load64 (r := 0) (hup (by decide) (by decide) h5344)
   have hl36 : (LEnv st6.data c [] [] 0).load 0 5336 8 = B := eval_load64 (r := 0) (hup (by decide) (by decide) h5336)

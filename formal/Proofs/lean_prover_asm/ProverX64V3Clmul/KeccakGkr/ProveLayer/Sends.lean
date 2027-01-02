@@ -47,11 +47,11 @@ end
 
 public section
 
-sym_walk ksdA := run Row.layerCode jumpTargets [] 1093 sdA
-theorem oksdA : ∃ lv, run Row.layerCode jumpTargets [] 1093 sdA = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSdA].any (·.ok lf)) = true := ⟨_, ksdA, by heavy_decide⟩
+sym_walk ksdA := run Rows.layerCode jumpTargets [] 1093 sdA
+theorem oksdA : ∃ lv, run Rows.layerCode jumpTargets [] 1093 sdA = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSdA].any (·.ok lf)) = true := ⟨_, ksdA, by heavy_decide⟩
 
 theorem oksd : (List.range 47).all (fun i ↦ walkOk [] (1098 + 3 * i) sdS [] [toSd i]) = true := by decide +kernel
-theorem call1100 : (1100, some addScalarSym) ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
+theorem call1100 : (1100, some addScalarSym) ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 /-- An element at another place. -/
 theorem eAt_move {d d' : DataMem} {a a' : BitVec 64} {x : E} (h : EAt d a x) (e : ∀ t < 24, d'.get? (a' + BitVec.ofNat 64 t) = d.get? (a + BitVec.ofNat 64 t)) : EAt d' a' x := by
@@ -67,7 +67,7 @@ section
 variable [Host] {k S Sa : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' sp2 : Sponge} {pf' pf2 : List UInt8} {pv : VecHdr} {σc : RtState} {s st : MachineState}
 
 /-- **The rest of the elements are sent**, `xs`, from the `i`-th on. -/
-theorem sends_loop (hp : Placed Row.layerCode k) (hadd : AddScalarAt c.rt Sa) (hSi : Fits c (addScalarStack Sa)) (he : LEntry c) : ∀ (xs : List E) (i : Nat), i + xs.length = 47 → ∀ {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {st : MachineState},
+theorem sends_loop (hp : Placed Rows.layerCode k) (hadd : AddScalarAt c.rt Sa) (hSi : Fits c (addScalarStack Sa)) (he : LEntry c) : ∀ (xs : List E) (i : Nat), i + xs.length = 47 → ∀ {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {st : MachineState},
     AtL k c lines bl sp' pf' pv σc (1098 + 3 * i) st → sp'.ground = none → pf'.length + 24 * xs.length < 2 ^ 61 → drive (Script.sendList xs) sp' pf' = some ((), sp2, pf2) → reg st.data .r15 = c.ps → reg st.data .rbx = c.l + BitVec.ofNat 64 3816 →
       (∀ t (h : t < xs.length), EAt st.data.dmem (c.l + BitVec.ofNat 64 (3816 + 24 * (i + t))) xs[t]) →
       Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ pv' σ', AtL k c lines bl sp2 pf2 pv' σ' 1239 st' ∧ reg st'.data .r15 = c.ps ∧ reg st'.data .r14 = reg st.data .r14 ∧ BlSame bl st.data.dmem st'.data.dmem ∧
@@ -123,7 +123,7 @@ theorem sends_loop (hp : Placed Row.layerCode k) (hadd : AddScalarAt c.rt Sa) (h
     exact ih.mono fun st3 h ↦ h.elim (fun ⟨pv3, σ3, g1, g2, g3, g4, g5⟩ ↦ .inl ⟨pv3, σ3, g1, g2, g3.trans ((h2 .r14 rfl).trans (W1.sam rfl (by simp [toSd, same]))), B2.trans g4, fun j hj hj' ↦ (g5 j hj hj').trans (fr2 j hj hj')⟩) fun h ↦ .inr (reach_refused hre h)
 
 /-- **The product polynomial is sent.** -/
-theorem sends_run (hp : Placed Row.layerCode k) (L : Lib c S) (hadd : AddScalarAt c.rt Sa) (hSi : Fits c (addScalarStack Sa)) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 1093 st) (hg : sp'.ground = none) (hl : pf'.length + 1128 < 2 ^ 61)
+theorem sends_run (hp : Placed Rows.layerCode k) (L : Lib c S) (hadd : AddScalarAt c.rt Sa) (hSi : Fits c (addScalarStack Sa)) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 1093 st) (hg : sp'.ground = none) (hl : pf'.length + 1128 < 2 ^ 61)
     {f : Nat → E} (hf : EsF st.data.dmem (c.l + BitVec.ofNat 64 11472) 47 f) (hd : drive (Script.sendList ((List.range 47).map f)) sp' pf' = some ((), sp2, pf2)) (r15 : reg st.data .r15 = c.ps) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ pv' σ', AtL k c lines bl sp2 pf2 pv' σ' 1239 st' ∧ reg st'.data .r15 = c.ps ∧ reg st'.data .r14 = reg st.data .r14 ∧ BlSame bl st.data.dmem st'.data.dmem ∧ EsF st'.data.dmem (c.l + BitVec.ofNat 64 3816) 47 f ∧
       ∀ j < 74480, 16 ≤ j → (j < 3816 ∨ 4944 ≤ j) → st'.data.dmem.get? (c.l + BitVec.ofNat 64 j) = st.data.dmem.get? (c.l + BitVec.ofNat 64 j)) st := by

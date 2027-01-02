@@ -38,6 +38,7 @@ structure AtMid [Host] (k : Nat) (c : DispCtx) (X : BitVec 64 → Prop) (M : Ski
     st.data.dmem.get? (c.base + BitVec.ofNat 64 j) = d0.dmem.get? (c.base + BitVec.ofNat 64 j)
   hole : HoleKept d0 st.data
   r12 : reg st.data .r12 = reg d0 .r12
+  rbp : reg st.data .rbp = reg d0 .rbp
   r13 : reg st.data .r13 = p
   nodup : (mBlocks pl 0 c.X.T ++ [(p, 128 * c.X.T)]).Nodup
   slots : ∀ j < c.X.T, MSlot st.data.dmem (p + BitVec.ofNat 64 (128 * j)) (pl j) (tv j)
@@ -155,7 +156,7 @@ theorem mid_of_done (H : SkipStart c X M WitInv WitFp W R q G lg σ lines m0)
       have he : gotAddr l + BitVec.ofNat 64 i = x := by unfold InRange at hin; bv_omega
       exact hI2.stkGot l hl i hi (he ▸ hx)⟩
   have hls : LSt c 16 X [(0, 16)] st.data σ' st.data :=
-    ⟨hf, S.ls.off, D.rsp, D.df, hstk2, hI2.rt, fun x hx ↦ ⟨rfl, hXm x hx⟩, by simp, fun _ _ _ ↦ rfl, HoleKept.refl _⟩
+    ⟨hf, S.ls.off, D.rsp, D.df, rfl, hstk2, hI2.rt, fun x hx ↦ ⟨rfl, hXm x hx⟩, by simp, fun _ _ _ ↦ rfl, HoleKept.refl _⟩
   -- what differs on the two inline returns
   have key : ∃ (pl0 : Option Place) (tv0 : ℕ → ℕ → BitVec 64),
       (∀ j < c.X.T, MSlot st.data.dmem (p + BitVec.ofNat 64 (128 * j)) (if j = c.X.w0 then pl0 else none) tv0) ∧
@@ -271,11 +272,11 @@ theorem mid_of_done (H : SkipStart c X M WitInv WitFp W R q G lg σ lines m0)
     · rw [List.mem_singleton] at hb; subst hb
       exact ⟨k2 _ hpl1, fun x hx ↦ ⟨(S.off x hx).1, (S.off x hx).2.1⟩⟩
   refine ⟨fun j ↦ if j = c.X.w0 then pl0 else none, fun _ ↦ tv0,
-    { pc := D.pc, hp := ⟨⟨hf, ?_, D.rsp, D.df, hstk2, hI2.rt, ?_, by simp, fun _ _ _ ↦ rfl, HoleKept.refl _⟩, ?_, ?_⟩
+    { pc := D.pc, hp := ⟨⟨hf, ?_, D.rsp, D.df, rfl, hstk2, hI2.rt, ?_, by simp, fun _ _ _ ↦ rfl, HoleKept.refl _⟩, ?_, ?_⟩
       head := hI2
       same := fun x hx h1 h2 h3 ↦ D.same.2 x ?_
       frame := fun j hj ho ↦ D.same.2 _ ?_
-      hole := ?_, r12 := D.regs (.r12, .kept .r12) (by simp [skipK]), r13 := ?_, nodup := ?_, slots := k1, live := k2, newB := ?_, arr := E.arr
+      hole := ?_, r12 := D.regs (.r12, .kept .r12) (by simp [skipK]), rbp := D.regs (.rbp, .kept .rbp) (by simp [skipK]), r13 := ?_, nodup := ?_, slots := k1, live := k2, newB := ?_, arr := E.arr
       threads := E.step.2.2.2.2.2.2, total := ?_ }⟩
   · rw [hmb]
     rintro x (hx | ⟨b, hb, hx⟩)

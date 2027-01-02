@@ -26,11 +26,11 @@ namespace ProverX64V3Clmul.KeccakGkr.Skip
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
-open ProverX64V3Clmul.Pool (exec_at_ro pc_cond_false pc_cond_true slice)
+open ProverX64V3Clmul.Pool (pc_cond_false pc_cond_true slice)
 open ProverX64V3Clmul.Pool.GPowers (divS)
 
 public section
-variable [Host] {k : Nat}
+variable [Host] {C : Conf} {k : Nat}
 
 theorem label_48_eq (hp : Placed code k) :
     Kraken.Labels.label! ".LSkipClmulSkipBlockClosure1_48" = Host.addrOf (k + b47Offset) :=
@@ -109,8 +109,10 @@ theorem task_call (hp : Placed code k) {F fc slot wp nbp lay rnds wit box buf : 
     (hap : ∀ p, InRange (F - 8#64) 33896 p → ¬ InRange fc 32 p ∧ ¬ InRange wp 8 p ∧
       ¬ InRange slot 32 p ∧ ¬ InRange lay 32 p ∧ ¬ InRange nbp 8 p ∧
       ¬ InRange (rnds + BitVec.ofNat 64 (8 * (t / written))) 8 p)
-    (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (TaskCallOut k F wit box buf written nb t round st.data) st := by
+    (hdf : st.data.df = false) (hCF : ∀ p, InRange (F - 8#64) 33896 p → C.Rd p ∧ C.Wr p)
+    (hCr : ∀ p, InRange fc 32 p ∨ InRange wp 8 p ∨ InRange slot 32 p ∨ InRange lay 32 p ∨ InRange nbp 8 p ∨
+      InRange (rnds + BitVec.ofNat 64 (8 * (t / written))) 8 p → C.Rd p) :
+    Eventually C.tr (TaskCallOut k F wit box buf written nb t round st.data) st := by
   have hz : ∀ n : Nat, BitVec.ofInt 64 (n : Int) = BitVec.ofNat 64 n := fun n ↦ BitVec.ofInt_natCast 64 n
   have hw64 : written < 2 ^ 64 := hwr.2 ▸ ProverX64V3Clmul.Pool.GPowers.wordOf_lt _ _ 8
   have hl64 : len < 2 ^ 64 := hl16.2 ▸ ProverX64V3Clmul.Pool.GPowers.wordOf_lt _ _ 8
@@ -203,10 +205,17 @@ theorem task_call (hp : Placed code k) {F fc slot wp nbp lay rnds wit box buf : 
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hw64] at this
     simp at this
     omega
+  have hW : EnvIn C.Rd C.Wr env := envIn_regs ⟨⟨wr_all (fun p h ↦ (hCF p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hCF p h).2) (Nat.le_refl _) (by decide))⟩,
+    ⟨wr_all (fun p h ↦ hCr p (.inl h)) (Nat.le_refl _) (by decide), .inl (by simp [env])⟩,
+    ⟨wr_all (fun p h ↦ hCr p (.inr (.inl h))) (Nat.le_refl _) (by decide), .inl (by simp [env])⟩,
+    ⟨wr_all (fun p h ↦ hCr p (.inr (.inr (.inl h)))) (Nat.le_refl _) (by decide), .inl (by simp [env])⟩,
+    ⟨wr_all (fun p h ↦ hCr p (.inr (.inr (.inr (.inl h))))) (Nat.le_refl _) (by decide), .inl (by simp [env])⟩,
+    ⟨wr_all (fun p h ↦ hCr p (.inr (.inr (.inr (.inr (.inl h)))))) (Nat.le_refl _) (by decide), .inl (by simp [env])⟩,
+    ⟨wr_all (fun p h ↦ hCr p (.inr (.inr (.inr (.inr (.inr h)))))) (Nat.le_refl _) (by decide), .inl (by simp [env])⟩, trivial⟩
   -- `b44`: `written` is not zero.
   obtain ⟨hx44, -, -⟩ := t44_out
-  refine exec_at_ro (b44_in_code.trans hp.1 (by decide)) t44.run hwf
-    (fun _ h ↦ by rw [hx44] at h; cases h) hpc hm fun s1 hm1 hp1 ↦ ?_
+  refine exec_atC (b44_in_code.trans hp.1 (by decide)) t44.run hwf
+    (fun _ h ↦ by rw [hx44] at h; cases h) hW hpc hm fun s1 hm1 hp1 ↦ ?_
   rw [hx44] at hp1
   have hp1' := pc_cond_false hp1 (by
     simp only [SBool.eval, Sym.eval]
@@ -215,8 +224,8 @@ theorem task_call (hp : Placed code k) {F fc slot wp nbp lay rnds wit box buf : 
   rw [Nat.add_assoc, b44_next] at hp1'
   -- `b45`: the slot's words, `t` and `written` below `2 ^ 32` or not.
   obtain ⟨hx45, h46a, h46rax, h46rdx, h46rcx, h46b, h47a, h47rax, h47rdx, h47rcx, hdiv⟩ := t45_out
-  refine exec_at_ro (b45_in_code.trans hp.1 (by decide)) t45.run hwf
-    (fun _ h ↦ by rw [hx45] at h; cases h) hp1' hm1 fun s2 hm2 hp2 ↦ ?_
+  refine exec_atC (b45_in_code.trans hp.1 (by decide)) t45.run hwf
+    (fun _ h ↦ by rw [hx45] at h; cases h) hW hp1' hm1 fun s2 hm2 hp2 ↦ ?_
   rw [hx45] at hp2
   have hc45 : (SBool.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.reg .rdi) (.load 2 0 8))
       (.lit 32)) (.lit 0)).eval env = decide (t < 2 ^ 32 ∧ written < 2 ^ 32) := by
@@ -225,14 +234,14 @@ theorem task_call (hp : Placed code k) {F fc slot wp nbp lay rnds wit box buf : 
     exact ProverX64V3Clmul.Pool.FillEq.shr_or_eq_zero ht64 hw64
   suffices key : ∀ s : MachineState, s.pc = Host.addrOf (k + b48Offset) →
       Match env t46b.out s.data →
-      Eventually (step1 Host.exe) (TaskCallOut k F wit box buf written nb t round st.data) s by
+      Eventually C.tr (TaskCallOut k F wit box buf written nb t round st.data) s by
     by_cases h32 : t < 2 ^ 32 ∧ written < 2 ^ 32
     · -- The 32-bit `div` (`b47`).
       have hp2' := pc_cond_true hp2 (by rw [hc45]; exact decide_eq_true h32)
       rw [label_48_eq hp] at hp2'
       have hk47 := b47_in_code.trans hp.1 (by decide)
-      refine exec_at_ro (hk47.slice' 0 3 (by decide)) t47a.run hwf
-        (fun _ h ↦ by rw [h47a] at h; cases h) (by rw [hp2', Nat.add_zero]) hm2 fun s3 hm3 hp3 ↦ ?_
+      refine exec_atC (hk47.slice' 0 3 (by decide)) t47a.run hwf
+        (fun _ h ↦ by rw [h47a] at h; cases h) hW (by rw [hp2', Nat.add_zero]) hm2 fun s3 hm3 hp3 ↦ ?_
       rw [h47a] at hp3
       simp only [PcOk, show (slice b47 0 3).length = 3 by decide] at hp3
       obtain ⟨d3, pc3⟩ := s3
@@ -245,7 +254,7 @@ theorem task_call (hp : Placed code k) {F fc slot wp nbp lay rnds wit box buf : 
       rw [hl20] at hrcx3
       rw [hrdiE] at hrax3
       obtain ⟨hq, hrm⟩ := div32_eq h32.1 h32.2
-      refine Eventually.bind (step_div (Or.inl rfl) (r := .rcx) (i := 0) (j := 1)
+      refine Eventually.thenR C.lift (step_divAcc (Or.inl rfl) (r := .rcx) (i := 0) (j := 1)
         (by have h := hk47.slice' 3 1 (by decide)
             rwa [show slice b47 3 1 = [divDir .W32 .rcx] by decide +kernel] at h)
         hm3 (by rw [hrdx3]; rfl) (fun h ↦ by
@@ -262,8 +271,8 @@ theorem task_call (hp : Placed code k) {F fc slot wp nbp lay rnds wit box buf : 
       have hp2' := pc_cond_false hp2 (by rw [hc45]; exact decide_eq_false h32)
       rw [Nat.add_assoc, b45_next] at hp2'
       have hk46 := b46_in_code.trans hp.1 (by decide)
-      refine exec_at_ro (hk46.slice' 0 2 (by decide)) t46a.run hwf
-        (fun _ h ↦ by rw [h46a] at h; cases h) (by rw [hp2', Nat.add_zero]) hm2 fun s3 hm3 hp3 ↦ ?_
+      refine exec_atC (hk46.slice' 0 2 (by decide)) t46a.run hwf
+        (fun _ h ↦ by rw [h46a] at h; cases h) hW (by rw [hp2', Nat.add_zero]) hm2 fun s3 hm3 hp3 ↦ ?_
       rw [h46a] at hp3
       simp only [PcOk, show (slice b46 0 2).length = 2 by decide] at hp3
       obtain ⟨d3, pc3⟩ := s3
@@ -276,21 +285,21 @@ theorem task_call (hp : Placed code k) {F fc slot wp nbp lay rnds wit box buf : 
       rw [hl20] at hrcx3
       rw [hrdiE] at hrax3
       obtain ⟨hq, hrm⟩ := div64_eq ht64 hw64
-      refine Eventually.bind (step_div (Or.inr rfl) (r := .rcx) (i := 0) (j := 1)
+      refine Eventually.thenR C.lift (step_divAcc (Or.inr rfl) (r := .rcx) (i := 0) (j := 1)
         (by have h := hk46.slice' 2 1 (by decide)
             rwa [show slice b46 2 1 = [divDir .W64 .rcx] by decide +kernel] at h)
         hm3 (by rw [hrdx3]; rfl) (by rw [hrcx3, low_W64]; exact hwne)
         (by rw [hv0, hrax3, hrcx3, hq]) (by rw [hv1, hrax3, hrcx3, hrm])) fun s hs ↦ ?_
       obtain ⟨hps, hms⟩ := hs
-      refine exec_at_ro (hk46.slice' 3 1 (by decide)) t46b.run hwf
-        (fun _ h ↦ by rw [h46b] at h; cases h) (by rw [hps]) hms fun s4 hm4 hp4 ↦ ?_
+      refine exec_atC (hk46.slice' 3 1 (by decide)) t46b.run hwf
+        (fun _ h ↦ by rw [h46b] at h; cases h) hW (by rw [hps]) hms fun s4 hm4 hp4 ↦ ?_
       rw [h46b] at hp4
       exact key s4 (hp4.trans (label_50_eq hp)) hm4
   intro s hpc4 hm4
   -- `b48`: the segment below the rounds' count.
   obtain hx48 := t48_out
-  refine exec_at_ro (b48_in_code.trans hp.1 (by decide)) t48.run hwf
-    (fun _ h ↦ by rw [hx48] at h; cases h) hpc4 hm4 fun s5 hm5 hp5 ↦ ?_
+  refine exec_atC (b48_in_code.trans hp.1 (by decide)) t48.run hwf
+    (fun _ h ↦ by rw [hx48] at h; cases h) hW hpc4 hm4 fun s5 hm5 hp5 ↦ ?_
   rw [hx48] at hp5
   have hp5' := pc_cond_false hp5 (by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hv0, hl416, BitVec.ult,
@@ -300,7 +309,7 @@ theorem task_call (hp : Placed code k) {F fc slot wp nbp lay rnds wit box buf : 
   rw [Nat.add_assoc, b48_next] at hp5'
   -- `b49`: the row, the next task, the call.
   obtain ⟨hx49, hm49, hrdi49, hrsi49, hrdx49, hrsp49, hr1549, hr1249, hr1349, hk49⟩ := t49_out
-  refine exec_at_ro (b49_in_code.trans hp.1 (by decide)) t49.run hwf (fun _ _ ↦ rfl) hp5' hm5
+  refine exec_atC (b49_in_code.trans hp.1 (by decide)) t49.run hwf (fun _ _ ↦ rfl) hW hp5' hm5
     fun s6 hm6 hp6 ↦ ?_
   rw [hx49] at hp6
   obtain ⟨hpc6, hret6⟩ := hp6
@@ -381,10 +390,10 @@ after a run from `m0` with no gifts; the frame on
 words `blocks round (t % written)` inside `WitFp`, the sums zero, the invariant kept; RSP, R15 the
 box, RBX, RBP and R12 to R14 kept; the run's effect a `Frame` writing `m0`'s stack and the sums;
 the frame's bytes from `F` kept but for the words `task_call` writes and the block's. -/
-theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : MemsetSpec rt S')
+theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : MemsetC C rt S')
     {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop} {blocks : ℕ → ℕ → ℕ → BitVec 64}
     {F fc slot wp nbp lay rnds wit box buf : BitVec 64} {written nb len t round : Nat}
-    {Has : ℕ → ℕ → Prop} (hlay : LayerHas S' wit WitInv WitFp Has blocks) (hhas : Has round (t % written)) (hwfr : WitFrame WitInv WitFp)
+    {Has : ℕ → ℕ → Prop} (hlay : LayerHasW C S' wit WitInv WitFp Has blocks) (hhas : Has round (t % written)) (hwfr : WitFrame WitInv WitFp)
     {σ0 σ : RtState} {m0 : MachineData} {W : BitVec 64 → Prop} (h0 : RtPre rt S σ0 m0)
     {st : MachineState} (hf : Frame rt σ0 σ W (fun _ ↦ False) m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b44Offset)) (hrsp : rspOf st.data = F)
@@ -416,8 +425,11 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     (hbO : ∀ i < 16640, ¬ σ.own (box + BitVec.ofNat 64 i))
     (hbG : GotApart box 16640) (hbW : ∀ i < 16640, ¬ WitFp (box + BitVec.ofNat 64 i))
     (hwO : ∀ p, WitFp p → ¬ σ.own p ∧ (st.data.dmem.get? p).isSome)
-    (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ blk : BitVec 64,
+    (hdf : st.data.df = false) (hCm : ∀ p, scratchRet m0 S p → C.Rd p ∧ C.Wr p) (hCb : ∀ p, InRange box 30112 p → C.Rd p ∧ C.Wr p)
+    (hCw : ∀ p, WitFp p → C.Rd p) (hCG : ∀ p, InRange (gotAddr "memset") 8 p → C.Rd p)
+    (hCr : ∀ p, InRange fc 32 p ∨ InRange wp 8 p ∨ InRange slot 32 p ∨ InRange lay 32 p ∨ InRange nbp 8 p ∨
+      InRange (rnds + BitVec.ofNat 64 (8 * (t / written))) 8 p → C.Rd p) :
+    Eventually C.tr (fun st' ↦ ∃ blk : BitVec 64,
       st'.pc = Host.addrOf (k + b51Offset) ∧ rspOf st'.data = F ∧ reg st'.data .r15 = box ∧
       (∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14], reg st'.data r = reg st.data r) ∧
       st'.data.df = false ∧
@@ -456,7 +468,7 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   -- `b44` to `b49`.
   refine (task_call hp hpc hrsp (fun i hi ↦ hf.stk' h0 (hfr _
       (inRange_add (by decide) hi))) hfrN hr13 hr12 hrdi ht ht64 hfc0 hfc8 hfc16 hfcM hfcN hwr hwrN
-    hnb hnbN hl8 hl16 hl24 hlM hlN hrd hrdN hs0 hs16 hs24 hslM hslN hap hdf).bind
+    hnb hnbN hl8 hl16 hl24 hlM hlN hrd hrdN hs0 hs16 hs24 hslM hslN hap hdf (fun p h ↦ hCm p (hfr p h)) hCr).bindR
     fun s1 ⟨hpc1, hret1, hrsp1, hrdi1, hrsi1, hrdx1, hr151, hreg1, hdf1, hk1, hso1, hbuf1, hrow1,
       hnext1, hlen1⟩ ↦ ?_
   have hV1 : ∀ p, (InRange (F - 8#64) 8 p ∨ InRange (F + 16#64) 8 p ∨ InRange (F + 472#64) 24 p) →
@@ -483,7 +495,7 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   have hhas1 : Has (reg d1 .rsi).toNat (reg d1 .rdx).toNat := by
     rw [hrsi1, hrdx1, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr64, Nat.mod_eq_of_lt hg64]
     exact hhas
-  refine (hlay d1 ⟨hpre1.1, hrdi1, hhas1, hwit1, fun p h ↦ hwS p (hsb1 p h), hdf1⟩).bind
+  refine (hlay d1 ⟨hpre1.1, hrdi1, hhas1, hwit1, fun p h ↦ hwS p (hsb1 p h), hdf1⟩ (fun p h ↦ hCm p (hsb1 p h)) hCw).bindR
     fun s2 ⟨hpc2, hrsp2, hb2, hbN2, hbW2, ⟨hso2, hsv2⟩, hdf2⟩ ↦ ?_
   rw [hret1] at hpc2
   rw [hrsp1, BitVec.sub_add_cancel] at hrsp2
@@ -509,7 +521,9 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   have hwf3 : env3.WFRo := callEnv_wf hfM2 hfrN (hF02.2.2.2.2.2.1.1 _ hms_).1.1
     (hF02.2.2.2.2.2.1.1 _ hms_).2.1 hapG
   obtain ⟨hx50, hm50, hrdi50, hrsi50, hrdx50, hrsp50, hk50⟩ := t50_out
-  refine exec_at_ro (b50_in_code.trans hp.1 (by decide)) (hx50 ▸ t50.run) hwf3 (fun _ _ ↦ rfl)
+  refine exec_atC (b50_in_code.trans hp.1 (by decide)) (hx50 ▸ t50.run) hwf3 (fun _ _ ↦ rfl)
+    (envIn_regs ⟨⟨wr_all (fun p h ↦ (hCm p (hfr p h)).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hCm p (hfr p h)).2) (Nat.le_refl _) (by decide))⟩,
+      ⟨wr_all hCG (Nat.le_refl _) (by decide), .inl (by simp [env3, callEnv])⟩, trivial⟩)
     hpc2' (callS_match hrsp2 (hF02.2.2.2.2.2.1.1 _ hms_).1) fun s3 hm3 hpc3 ↦ ?_
   have hreg3 : ∀ {r : Reg64} {v : Sym}, t50.out.reg r = some v → reg s3.data r = v.eval env3 :=
     fun h ↦ hm3.regs _ _ h
@@ -553,7 +567,15 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     rw [scratchRet_iff (by rw [hrsp3]; omega) (by rw [hrsp3]; omega), hrsp3] at h
     rw [scratchRet_iff hS0 h0.1.2.1]
     omega
-  refine memset_call hms hpc3.1 hpre3 (.of_push (by omega) hrsp3 (hm3.df.trans hdf2))
+  have hsb3' : ∀ p, scratchRet s3.data S' p → scratchRet m0 S p := fun p h ↦ by
+    rw [scratchRet_iff (by rw [hrsp3]; omega) (by rw [hrsp3]; omega), hrsp3] at h
+    rw [scratchRet_iff hS0 h0.1.2.1]
+    omega
+  refine memset_callR hms hpc3.1 (fun p h ↦ by
+      rcases h with h | h
+      · rw [hrdi3, hrdx3] at h
+        exact hCb p (by unfold InRange at h ⊢; exact Nat.lt_of_lt_of_le h (by decide))
+      · exact hCm p (hsb3' p h)) hpre3 (.of_push (by omega) hrsp3 (hm3.df.trans hdf2))
     (by rw [hrdi3, hrdx3]; exact fun i hi ↦ hk03 _ (hbO i hi) (hbM i hi))
     (by rw [hrdi3, hrdx3]; exact hbN) (by rw [hrdx3]; decide)
     (by rw [hrdi3, hrdx3]; exact hbS3) (by rw [hrdi3, hrdx3]; exact hbO)

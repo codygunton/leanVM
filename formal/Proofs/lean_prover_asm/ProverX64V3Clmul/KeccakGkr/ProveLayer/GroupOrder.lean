@@ -33,7 +33,7 @@ set_option Elab.async false
 
 /-- A walk's check. -/
 def walkOk (cuts : List Nat) (i : Nat) (S : SState) (dead : List (SBool × Bool)) (Ts : List To) : Bool :=
-  match run Row.layerCode jumpTargets cuts i S with
+  match run Rows.layerCode jumpTargets cuts i S with
   | some lv => lv.all fun lf ↦ deadLf dead lf || Ts.any (·.ok lf)
   | none => false
 
@@ -75,23 +75,23 @@ end
 
 public section
 
-sym_walk kcp := run Row.layerCode jumpTargets [] 436 cpS
-sym_walk kcpT := run Row.layerCode jumpTargets [442] 439 cpT
+sym_walk kcp := run Rows.layerCode jumpTargets [] 436 cpS
+sym_walk kcpT := run Rows.layerCode jumpTargets [442] 439 cpT
 
-theorem okcp : ∃ lv, run Row.layerCode jumpTargets [] 436 cpS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCp].any (·.ok lf)) = true := ⟨_, kcp, by heavy_decide⟩
-theorem okcpT : ∃ lv, run Row.layerCode jumpTargets [442] 439 cpT = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCpT].any (·.ok lf)) = true := ⟨_, kcpT, by heavy_decide⟩
+theorem okcp : ∃ lv, run Rows.layerCode jumpTargets [] 436 cpS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCp].any (·.ok lf)) = true := ⟨_, kcp, by heavy_decide⟩
+theorem okcpT : ∃ lv, run Rows.layerCode jumpTargets [442] 439 cpT = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCpT].any (·.ok lf)) = true := ⟨_, kcpT, by heavy_decide⟩
 
 theorem okorA : (List.range 256).all (fun v ↦ walkOk [452, 9367, 9372] 442 (orS v 0) orDead [toOa v]) = true := by decide +kernel
 theorem okorB : (List.range 256).all (fun v ↦ walkOk [442, 465, 9367, 9372] 452 (orS v (-8)) orDead [toOb v 442 true, toOb v 465 false]) = true := by decide +kernel
 
 theorem walkOk.ex {cuts : List Nat} {i : Nat} {S : SState} {dead : List (SBool × Bool)} {Ts : List To} (h : walkOk cuts i S dead Ts = true) :
-    ∃ lv, run Row.layerCode jumpTargets cuts i S = some lv ∧ lv.all (fun lf ↦ deadLf dead lf || Ts.any (·.ok lf)) = true := by
+    ∃ lv, run Rows.layerCode jumpTargets cuts i S = some lv ∧ lv.all (fun lf ↦ deadLf dead lf || Ts.any (·.ok lf)) = true := by
   unfold walkOk at h
   split at h
   · next lv e => exact ⟨lv, e, h⟩
   · cases h
 
-theorem call438 : (438, some "memcpy@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
+theorem call438 : (438, some "memcpy@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 section
 variable [Host] {k S : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc σ' : RtState} {st st' s : MachineState} {g r ro : BitVec 64} {B : Region} {ds : Nat → Nat}
@@ -110,7 +110,7 @@ omit [Host] in
 theorem Ke.cover [Kraken.Labels] {rs : List Reg64} {dr dr' : List (Nat × Nat)} {G D : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} (h : Ke c rs dr G D σ0 σ1 s0 s1) (hl : (0, 16) ∈ dr')
     (hd : ∀ ab ∈ dr, ∃ ab' ∈ dr', ab'.1 ≤ ab.1 ∧ ab.2 ≤ ab'.2) : Ke c rs dr' G D σ0 σ1 s0 s1 :=
   ⟨h.regs, let L := h.lst
-    ⟨L.fr, L.off, L.rsp, L.df, L.stk, L.rt, L.keep, hl, fun j hj ho ↦ L.frame j hj fun ab hab hj' ↦ by
+    ⟨L.fr, L.off, L.rsp, L.df, L.rbp, L.stk, L.rt, L.keep, hl, fun j hj ho ↦ L.frame j hj fun ab hab hj' ↦ by
       obtain ⟨ab', h1, h2, h3⟩ := hd ab hab
       exact ho ab' h1 ⟨Nat.le_trans h2 hj'.1, Nat.lt_of_lt_of_le hj'.2 h3⟩, L.hole⟩⟩
 
@@ -150,7 +150,7 @@ theorem Went.kc {env : Env} {T : To} (W : Went k c lines bl sp' pf' pv σc env T
   ((W.ke hr h e).cover hl fun ab hab ↦ (List.mem_cons.mp hab).elim (fun h ↦ ⟨_, hl, h ▸ ⟨Nat.le_refl _, Nat.le_refl _⟩⟩) (hf ab)).mono (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) hD
 
 /-- **The copy of the starts.** -/
-theorem copy_run (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (Hs : AtL k c lines bl sp' pf' pv σc 436 s) (hb : B ∈ bl) (hr : Sub B r 514) (rsi : reg s.data .rsi = r) {f : Nat → Nat} (hA : Arr 2 s.data.dmem r 257 f) :
+theorem copy_run (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (Hs : AtL k c lines bl sp' pf' pv σc 436 s) (hb : B ∈ bl) (hr : Sub B r 514) (rsi : reg s.data .rsi = r) {f : Nat → Nat} (hA : Arr 2 s.data.dmem r 257 f) :
     Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc 442 st' ∧ Ke c orR [(0, 16), (11472, 11986)] (fun _ ↦ False) (fun _ ↦ False) σc σc s st' ∧ reg st'.data .rax = 12800#64 ∧ reg st'.data .rcx = 0#64 ∧
       Arr 2 st'.data.dmem (c.l + BitVec.ofNat 64 11472) 257 f) s := by
   have g := Hs.got he (f := "memcpy") (by decide)
@@ -222,7 +222,7 @@ theorem order_mem (he : LEntry c) {i : Nat} (H : AtL k c lines bl sp' pf' pv σc
       omega
 
 /-- **The positions**, two a turn. -/
-theorem order_run (hp : Placed Row.layerCode k) (he : LEntry c) (Hs : AtL k c lines bl sp' pf' pv σc 442 s) (hg : (g, 12800) ∈ bl) (hb : B ∈ bl) (hne : B ≠ (g, 12800)) (hr : Sub B ro 3200) (hds : ∀ p, ds p < 256)
+theorem order_run (hp : Placed Rows.layerCode k) (he : LEntry c) (Hs : AtL k c lines bl sp' pf' pv σc 442 s) (hg : (g, 12800) ∈ bl) (hb : B ∈ bl) (hne : B ≠ (g, 12800)) (hr : Sub B ro 3200) (hds : ∀ p, ds p < 256)
     (hD : Arr 8 s.data.dmem g 1600 ds) (r13 : reg s.data .r13 = g) (r14 : reg s.data .r14 = ro) :
     ∀ m i, m + 1 + i = 800 → ∀ st, AtL k c lines bl sp' pf' pv σc 442 st → Ke c orR [(0, 16), (11472, 11986)] (fun _ ↦ False) (InRange ro 3200) σc σc s st → reg st.data .rax = BitVec.ofNat 64 (12800 - 16 * i) →
       reg st.data .rcx = BitVec.ofNat 64 (2 * i) → Arr 2 st.data.dmem (c.l + BitVec.ofNat 64 11472) 257 (ordF ds (2 * i)).2 → Arr 2 st.data.dmem ro 1600 (ordF ds (2 * i)).1 →

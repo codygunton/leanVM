@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Mle.FillTab (stackFor)
 open ToRound
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 
 set_option Elab.async false
 
@@ -203,7 +203,7 @@ theorem ZLoop.done (L : Lib (a.call rt S m0) Sl) (hp : NativeRustcX64.Placed Pro
     (wordsSame S2 Z.sums fun j hj ↦ by rw [lf_add]; exact ⟨(11456, 12032), by simp, 11456 + j, by omega, by simp only; omega, rfl⟩) A2.pc).mono fun _ ⟨h1, h2⟩ ↦ ⟨h1, _, h2⟩
 
 omit [Host] in
-theorem eq_site : (6558, some Field.MultilinearEqTable.entryLabel) ∈ callsIn Row.layerCode 0 Row.layerCode.length := by heavy_decide
+theorem eq_site : (6558, some Field.MultilinearEqTable.entryLabel) ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by heavy_decide
 
 /-- **The sums' buffer is clear.** -/
 theorem MidCut.clear (L : Lib (a.call rt S m0) Sl) (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry (a.call rt S m0)) (M : MidCut rt S a d i m0 lines P h x base tw ts padsW pads sp pf pv σ st.data)

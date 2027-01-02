@@ -24,7 +24,8 @@ open ProverX64V3Clmul.DispKit hiding eq_add_of_inRange inRange_of_lt
 open ProverX64V3Clmul.KeccakGkr.Prove (scratchBlocks not_unm_of_isSome)
 open ProverX64V3Clmul.Trace (writesIn)
 open LeanVM.Parameters LeanVM.Protocol.Compile
-open Row (lf LayerArgs rbpSlots)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
+open ProverAsm.Contract.Bus.Rows (rbpSlots)
 
 @[expose] public section
 
