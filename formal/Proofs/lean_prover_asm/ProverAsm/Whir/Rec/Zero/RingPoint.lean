@@ -34,7 +34,7 @@ set_option linter.unusedSectionVars false
 def _root_.ProverAsm.Contract.Whir.RecArgs.win (a : RecArgs) (r : Ring) : Nat := min r.point.length a.B.terms.laneVars
 
 /-- **What the cuts share while the ring's entry is made**: the lanes at word 1168, the sizes of the lift, the entries' buffer `x`, the loop's words; the ring is at `rp`. `X` are the cut's other blocks. -/
-structure RingBase [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 : MachineData) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (pb : PsBufs) (sp : Sponge)
+structure RingBase [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 : MachineData) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (pb : PsBufs) (sp : Sponge)
     (threads : Nat) (r : Ring) (x rp : BitVec 64) (X : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   base : ZeroBase rt S σ T pool wp tb cell sc a m0 σ' lines pb sp (X ++ laneBlocks m0 1168 m) (lanesAfter keccakF1600 a threads 6).2 m
   more : ∀ w ∈ zeroWords2 a tb, FrWord m0 w.1 w.2 m
