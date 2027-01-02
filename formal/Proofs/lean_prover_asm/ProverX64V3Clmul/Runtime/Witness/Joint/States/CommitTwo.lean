@@ -38,6 +38,11 @@ set_option maxRecDepth 100000
 
 /-! ## The machines -/
 
+theorem rg {q : BitVec 64} (A n : Nat) (h : A + n ≤ 2 ^ 64) (h0 : A < 2 ^ 64) : InRange (BitVec.ofNat 64 A) n q ↔ A ≤ q.toNat ∧ q.toNat < A + n := by
+  have e : (BitVec.ofNat 64 A).toNat = A := by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt h0
+  have : InRange (BitVec.ofNat 64 A) n q ↔ (BitVec.ofNat 64 A).toNat ≤ q.toNat ∧ q.toNat < (BitVec.ofNat 64 A).toNat + n := NativeRustcX64.Sym.inRange_iff (by rw [e]; exact h)
+  rwa [e] at this
+
 /-- The bytes of the stack below RSP. -/
 abbrev sC : Nat := 0x200000
 
@@ -50,23 +55,31 @@ def mdC (d : DataMem) : MachineData := { regs := { rsp := 0x3FE490 }, dmem := d 
 /-- The machine for which `Grown.lean` says what a byte is: its stack is elsewhere. -/
 def mgC (d : DataMem) : MachineData := { regs := { rsp := 0x800008 }, dmem := d }
 
+theorem rspM (d : DataMem) : rspOf (mxC d) = 0x3FF008#64 := rfl
+
+/-- The lowest address of the stack. -/
+theorem lowM (d : DataMem) : rspOf (mxC d) - BitVec.ofNat 64 sC = BitVec.ofNat 64 0x1FF008 := by rw [rspM]; decide
+
 theorem xf_eq (d : DataMem) (o : Nat) : xf (mxC d) o = fA o := by
-  unfold fA
-  rw [BitVec.ofNat_add]
-  rfl
+  unfold fA xf
+  rw [BitVec.ofNat_add, rspM, show (0x3FF008#64 - 2936#64 : BitVec 64) = BitVec.ofNat 64 0x3FE490 by decide]
 
-theorem stk {d : DataMem} {q : BitVec 64} (h : scratchRet (mxC d) sC q) : 0x1FF008 ≤ q.toNat ∧ q.toNat < 0x3FF010 :=
-  ProverAsm.Runtime.LibcWitness.rgN (A := 0x1FF008) (n := 0x200008) h (by decide)
+theorem stk {d : DataMem} {q : BitVec 64} (h : scratchRet (mxC d) sC q) : 0x1FF008 ≤ q.toNat ∧ q.toNat < 0x3FF010 := by
+  unfold scratchRet at h
+  rw [lowM] at h
+  exact ProverAsm.Runtime.LibcWitness.rgN (A := 0x1FF008) (n := 0x200008) h (by decide)
 
-theorem scr_iff {d : DataMem} {q : BitVec 64} : scratch (mxC d) sC q ↔ 0x1FF008 ≤ q.toNat ∧ q.toNat < 0x3FF008 :=
-  NativeRustcX64.Sym.inRange_iff (a := 0x1FF008#64) (n := 0x200000) (by decide)
+theorem scr_iff {d : DataMem} {q : BitVec 64} : scratch (mxC d) sC q ↔ 0x1FF008 ≤ q.toNat ∧ q.toNat < 0x3FF008 := by
+  unfold scratch
+  rw [lowM]
+  exact rg 0x1FF008 0x200000 (by decide) (by decide)
 
 /-! ## The blocks -/
 
 theorem own_pos {b : BitVec 64 × Nat} (hb : b ∈ ownC) : 0 < b.2 := by
   rcases List.mem_append.1 hb with h | h
-  · obtain ⟨b, hb, rfl⟩ := List.mem_map.1 h
-    exact chain_at.2.2 _ (List.mem_map_of_mem hb)
+  · obtain ⟨c, hc, rfl⟩ := List.mem_map.1 h
+    exact chain_at.2.2 c.2.1 (List.mem_map_of_mem (f := fun b : ProverAsm.Witness.LayoutHeap.Blk ↦ b.2.1) hc)
   · exact (show ∀ b ∈ regsR, 0 < b.2 by decide +kernel) b h
 
 theorem nodup_of {l : List (BitVec 64 × Nat)} (h : LayOk l) (h0 : ∀ b ∈ l, 0 < b.2) : l.Nodup :=
@@ -147,7 +160,7 @@ theorem Proc.live {b : BitVec 64 × Nat} : b ∈ (held σ).live ↔ b ∈ ownC �
   rw [← own_eq]
   exact P.heap.live b
 
-omit P in
+omit [Host] [End] P in
 /-- A byte written after the entry is of the frame or of a held block. -/
 theorem rest_at {e : Ent} (he : e ∈ fw.map (fun p ↦ ((fA p.1, 8, w p.2) : Ent)) ++ ([(fA 960, 240, spB sp), (fA 1896, 208, (ProverAsm.Witness.LayoutHeap.layoutW hp0 L1).flatMap w), (fA 2392, 24, z.2.toBytes)] ++ heapE W z ps q)) :
     (0x3FE490 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x3FF008) ∨ (e.1, e.2.1) ∈ ownC := by
@@ -186,7 +199,7 @@ theorem Proc.ok {p : BitVec 64} (h : (0x100000 ≤ p.toNat ∧ p.toNat < 0x40000
   have A := P.now
   have o : Ok C 0x400000 σ (mgC (dmC d W z ps sp q)) p := by
     rcases h with h | ⟨b, hb, h⟩
-    · exact A.arg_ok (r := (0x100000#64, 0x300000)) ⟨by decide, .inl (by decide)⟩ ((NativeRustcX64.Sym.inRange_iff (a := 0x100000#64) (by decide)).2 (by rw [show (0x100000#64).toNat = 0x100000 from rfl]; omega))
+    · exact A.arg_ok (r := (0x100000#64, 0x300000)) ⟨by decide, .inl (by decide)⟩ ((rg 0x100000 0x300000 (by decide) (by decide)).2 (by omega))
     · exact A.arg_ok (r := b) ⟨own_pos hb, .inr (by rw [show blocksAt 0x10100750 sizesC = ownC from own_eq]; exact hb)⟩ h
   have hn : (0x100000 ≤ p.toNat ∧ p.toNat < 0x400000) ∨ (0x10100760 ≤ p.toNat ∧ p.toNat < 0x12000000) := h.imp id fun h ↦ (P.blk h).2
   refine ⟨o, fun e ↦ ?_, fun hx ↦ o.work (.inr ?_), fun i hi hx ↦ by have := WarmState.tls_at P.hT hi hx; omega, fun ⟨r, hr, hx⟩ ↦ by have := image_where P.hF (List.mem_append_left _ hr) hx; omega⟩
@@ -201,6 +214,7 @@ theorem Proc.ok {p : BitVec 64} (h : (0x100000 ≤ p.toNat ∧ p.toNat < 0x40000
 
 theorem Proc.gpt {i : Nat} (hi : i < 56) : (dmC d W z ps sp q).get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) = (dT G C).get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := by
   have := static_low P.hF two_statics.2.1 (ProverAsm.Runtime.inRange_add hi)
+  dsimp only at this
   exact P.now.same (.inr ⟨by omega, WarmState.free_own (by omega)⟩)
 
 theorem Proc.pows : gPowBlocks (dmC d W z ps sp q) = ProverAsm.Witness.LaterCall.bufs := (gPowBlocks_same fun _ hi ↦ P.gpt hi).trans (blocksT P.hF)
@@ -212,6 +226,7 @@ theorem Proc.tables : GPowTablesAt (held σ) (dmC d W z ps sp q) ∧ TablesBuilt
     exact P.now.same (.inr ⟨by omega, WarmState.bufs_own P.hF hp⟩)
   refine ⟨⟨fun i hi ho ↦ ?_, ProverX64V3Clmul.Shim.StartK.GPowTablesMem.mono h.2 fun b hb ↦ P.live.2 (.inr hb)⟩, (wordOf_congr fun i hi ↦ ?_).trans (tablesT P.hF).2⟩
   · have := static_low P.hF two_statics.2.1 (ProverAsm.Runtime.inRange_add hi)
+    dsimp only at this
     have := P.ownAt ho
     omega
   · rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, ProverAsm.Runtime.add_ofNat_add]
@@ -238,8 +253,8 @@ theorem Proc.pow_calm {p : BitVec 64} (h : PowByte (dmC d W z ps sp q) p) : ¬ (
       by_cases hl : s.1 = gPowTablesLabel
       · refine hne (Prod.ext hl ?_)
         exact (show ∀ s ∈ proveImageAll.statics, s.1 = gPowTablesLabel → s.2 = 56 by decide +kernel) s hs hl
-      · have := ProverAsm.Witness.ImageWindows.idxAddr_apart (WarmProve.static_labels hs) (WarmProve.static_labels two_statics.2.1) hl
-        dsimp only at a1
+      · have := ProverAsm.Witness.ImageWindows.idxAddr_apart (L := ProverAsm.Witness.ImageWindows.proveLabels) (ProverAsm.Witness.ImageWindows.static_labels hs) (ProverAsm.Witness.ImageWindows.static_labels two_statics.2.1) hl
+        dsimp only at a1 this
         omega
   · have := work_low P.hF P.hT hb
     omega
@@ -255,9 +270,13 @@ theorem Proc.late {p : BitVec 64} (h : LateMem (held σ) 2 (scW C).tbs p) : Late
 
 /-- **The frame.** -/
 theorem Proc.frame : FrameKept sC (mxC (dxC G C W)) (held σ) (mdC (dmC d W z ps sp q)) where
-  rule := by decide
-  stack := ⟨by decide, by decide, P.mapped (by decide)⟩
-  low := by decide
+  rule := by rw [rspM]; decide
+  stack := by
+    refine ⟨show sC ≤ (0x3FF008#64 : BitVec 64).toNat by decide, show (0x3FF008#64 : BitVec 64).toNat + 8 ≤ 2 ^ 64 by decide, ?_⟩
+    show Mapped (dmC d W z ps sp q) (rspOf (mxC (dxC G C W)) - BitVec.ofNat 64 sC) (sC + 8)
+    rw [lowM]
+    exact P.mapped (by decide)
+  low := by rw [rspM]; decide
   own p hp ho := by have := stk hp; have := P.ownAt ho; omega
   live b hb := by
     have hm : NoWrap b.1 b.2 ∧ ∀ i < b.2, ¬ (b.1 + BitVec.ofNat 64 i).toNat < 0x10000000 := by
@@ -271,8 +290,8 @@ theorem Proc.frame : FrameKept sC (mxC (dxC G C W)) (held σ) (mdC (dmC d W z ps
     have := hm.2 0 h0
     rw [show b.1 + BitVec.ofNat 64 0 = b.1 from BitVec.add_zero _] at this
     refine ⟨hm.1, .inr ?_⟩
-    show (0x1FF008#64).toNat + 0x200008 ≤ _
-    rw [show (0x1FF008#64).toNat = 0x1FF008 from rfl]
+    rw [lowM, show (BitVec.ofNat 64 0x1FF008).toNat = 0x1FF008 from rfl]
+    show 0x1FF008 + 0x200008 ≤ _
     omega
   got l hl i hi hx := by
     have := stk hx
@@ -333,13 +352,13 @@ theorem Proc.apart : ApartKept sC (mxC (dxC G C W)) (held σ) 2 pE wE tbP cellW 
       rw [← e] at this
       omega
 
-omit P in
+omit [Host] [End] P in
 /-- Each byte that the code may change is one of `ExecWrites`. -/
-theorem lines_none {i : Nat} {p : BitVec 64} : ¬ InRange (lineBlock ((scW C).lines i)).1 (lineBlock ((scW C).lines i)).2 p := WarmProve.no_line
+theorem lines_none {i : Nat} {p : BitVec 64} : ¬ InRange (lineBlock ((scW C).lines i)).1 (lineBlock ((scW C).lines i)).2 p := WarmProve.no_line (i := i)
 
 /-- **What the cut keeps of the call.** -/
 theorem Proc.kept : ExecKept ProverAsm.Witness.States.holeLib sC (held σL) none 2 pE wE tbP cellW (C scratchDtpoffLabel) (scW C) [] [] (mxC (dxC G C W)) (held σ) 2 pE wE (scW C) ownC 0 (mdC (dmC d W z ps sp q)) where
-  rsp := rfl
+  rsp := by rw [xf_eq, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]; unfold fA; rfl
   df := rfl
   saved r hr := by
     rw [xf_eq]
@@ -350,8 +369,8 @@ theorem Proc.kept : ExecKept ProverAsm.Witness.States.holeLib sC (held σL) none
     rw [h']
     exact wordAt P.inMem (h r hr)
   ret := ProverX64V3Clmul.Runtime.retOf_congr rfl fun i hi ↦ by
-    have := (NativeRustcX64.Sym.inRange_iff (a := 0x3FF008#64) (by decide)).1 (ProverAsm.Runtime.inRange_add hi)
-    rw [show (0x3FF008#64).toNat = 0x3FF008 from rfl] at this
+    have := (rg 0x3FF008 8 (by decide) (by decide)).1 (ProverAsm.Runtime.inRange_add hi)
+    show (dmC d W z ps sp q).get? (BitVec.ofNat 64 0x3FF008 + _) = (dxC G C W).get? (BitVec.ofNat 64 0x3FF008 + _)
     exact P.same (.inr this.1) (WarmState.free_own (.inl (by omega)))
   rt := have h := P.now.rt; ⟨h.2.1, h.2.2.1, h.2.2.2.2.1⟩
   live b hb _ _ _ := P.live.2 (.inr hb)
