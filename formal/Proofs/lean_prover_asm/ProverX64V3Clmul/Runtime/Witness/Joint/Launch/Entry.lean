@@ -230,6 +230,8 @@ structure EntryOf (c : SegRun.Top.Ctx) (P : PoolPlace) (l : Nat → BitVec 64 ×
   bytes : ∀ e ∈ newPuts ++ objPuts c, Has d e
   site : SiteFor (call2 c σ d) σ c.tb0 objB d P l
   clear : WordAt d (itOf c) 1 0
+  /-- No dispatch reads or writes the plan but by its job. -/
+  quiet : ∀ q, InRange pl 1872 q → Quiet (SegRun.Top.site (call2 c σ d) P σ l d) q
 
 theorem entry_of (R : Real c tls off Sw P l) : ∃ σ xb d, EntryOf c P l σ xb d := by
   obtain ⟨hb, hle, hi⟩ := R.heap
@@ -305,7 +307,10 @@ theorem entry_of (R : Real c tls off Sw P l) : ∃ σ xb d, EntryOf c P l σ xb 
       exact ⟨⟨by decide, by decide⟩, fun v hv ↦ by cases hv⟩
     old := R.old
     writes := fun q hq ↦ R.writes hq }
-  exact ⟨σ, xb, d, A, fun b hb ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hb), G.inv.frame ho, hbt, A.site S2, hcl⟩
+  refine ⟨σ, xb, d, A, fun b hb ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hb), G.inv.frame ho, hbt, A.site S2, hcl, fun q hq ↦ ?_⟩
+  have hb : (pl, 1872) ∈ xb := List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_cons_self ..))
+  have h := quiet_live S2.1.ctx S2.1.ready S2.1.image so2 (A.live hb) (S2.1.blks _ (List.mem_append_left _ hb)) hq
+  exact ⟨⟨h.1.m, h.1.off, h.1.stk, h.1.it, h.1.pool⟩, h.2⟩
 
 end
 

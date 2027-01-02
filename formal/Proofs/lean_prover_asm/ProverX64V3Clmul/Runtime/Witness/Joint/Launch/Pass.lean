@@ -155,6 +155,7 @@ structure PassOf (e : SegRun.Top.Ctx) (P : PoolPlace) (l : Nat → BitVec 64 × 
   site : SiteFor e σ e.tb0 (blV ++ (ownV ++ ex)) d P l
   clear : WordAt d (itOf e) 1 0
   env : RunEnv e σ e.tb0 d ∧ ArgsEnv e σ d
+  quiet : ∀ q, InRange pl 1872 q → Quiet (SegRun.Top.site e P σ l d) q
 
 /-! ## The run from the entry -/
 
@@ -243,6 +244,7 @@ theorem pass_of (R : Real c tls off Sw P l) (E : EntryOf c P l σ xb d) (k : Nat
     exact so0.apart.1 a hl 0 hp (G.from' a ha 0 hp)⟩)
   have s1 := (site0.step hL so0 st1 so1 hlv)
   have c1 := site0.clear so0 st1 hcl
+  have q1 := fun q hq ↦ site0.quiet so0 st1 (E.quiet q hq)
   have so1' := sofar_perm so1 hp
   have s1' := s1.perm hp
   generalize hex : blocksAt 0x12060800 exS = ex at *
@@ -250,11 +252,13 @@ theorem pass_of (R : Real c tls off Sw P l) (E : EntryOf c P l σ xb d) (k : Nat
   obtain ⟨so2, hbt, hso, hk⟩ := puts (lb := blP k ++ (ownP f ++ exP)) (lo := objP (call2 c σ d)) so1' hL hdisj (fun x hx ↦ hreg ▸ List.mem_map_of_mem hx) (hreg ▸ nd2) rfl
   have s2 := s1'.write hL so1' so2 (fun _ h ↦ .inr h) hso hk
   have c2 := s1'.clear so1' (.of_write (fun _ h ↦ .inr h) hso hk) c1
-  generalize putAll d1 (blP k ++ (ownP f ++ exP) ++ objP (call2 c σ d)) = d2 at so2 hbt hso hk s2 c2
+  have q2 := fun q hq ↦ s1'.quiet so1' (.of_write (fun _ h ↦ .inr h) hso hk) (q1 q hq)
+  generalize putAll d1 (blP k ++ (ownP f ++ exP) ++ objP (call2 c σ d)) = d2 at so2 hbt hso hk s2 c2 q2
   have hrsp : (call2 c σ d).S + segRunFrame ≤ (rspOf (call2 c σ d).m0).toNat := so2.rtPre.1.1
   obtain ⟨d3, so3, hfr, hW, hso3, hk3, hcarry⟩ := frame_write so2 hL (wf (fW (call2 c σ d)))
   have s3 := s2.write hL so2 so3 hW hso3 hk3
   have c3 := s2.clear so2 (.of_write hW hso3 hk3) c2
+  have q3 := fun q hq ↦ s2.quiet so2 (.of_write hW hso3 hk3) (q2 q hq)
   -- a byte that no write touches
   have out : ∀ q, ¬ σ.own q → ¬ InRegions (objRegions (call2 c σ d) ++ (blV ++ (ownV ++ ex))) q → ¬ InRange (call2 c σ d).R 2440 q → d3.get? q = d.get? q := fun q q1 q2 q3 ↦
     (hso3 q q3).trans ((hso q q2).trans (G.same q q1))
@@ -276,6 +280,7 @@ theorem pass_of (R : Real c tls off Sw P l) (E : EntryOf c P l σ xb d) (k : Nat
     ret := fun i hi ↦ ?_
     site := s3
     clear := c3
+    quiet := q3
     env := ⟨RunEnv.next so0 env1 so3 (so3.table _ htab).1 L.kit fun q hq ↦ ?_, (env2.swap fun q hq ↦ .inl (G.own q hq)).agree fun q hq ↦
       ro q (constRead_ro (.inr (.inr (.inr (.inr (.inr (.inr hq)))))))⟩ }⟩
   · have hin : InRange (call2 c σ d).R 2448 ((call2 c σ d).R + 2440#64 + BitVec.ofNat 64 i) := by unfold InRange; bv_omega

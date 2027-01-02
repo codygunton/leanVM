@@ -73,6 +73,10 @@ theorem SiteFor.clear {P : PoolPlace} {l : Nat → BitVec 64 × Nat} (A : SiteFo
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
   exact (H.needed A.1 so (.inl (.inr (.inl (ProverAsm.Runtime.BarFix.self _))))).1
 
+/-- A quiet byte stays quiet over such a step. -/
+theorem SiteFor.quiet {P : PoolPlace} {l : Nat → BitVec 64 × Nat} {q : BitVec 64} (A : SiteFor c σ tb lv d P l) (so : Sofar c σ lv tb d) (H : SiteStep c σ tb lv [] d σ' d') (h : Quiet (site c P σ l d) q) :
+    Quiet (site c P σ' l d') q := ⟨H.still A.1 so h.1 fun ⟨_, hr, _⟩ ↦ absurd hr List.not_mem_nil, h.2⟩
+
 /-- The own writes of the call. -/
 theorem SiteFor.write {P : PoolPlace} {l : Nat → BitVec 64 × Nat} (A : SiteFor c σ tb lv d P l) (hL : Layout c) (so : Sofar c σ lv tb d) (so' : Sofar c σ lv tb d') {W : BitVec 64 → Prop}
     (hW : ∀ p, W p → Wable c lv p) (hso : SameOutside d d' W) (hk : Kept d d') : SiteFor c σ tb lv d' P l :=
