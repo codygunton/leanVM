@@ -75,7 +75,7 @@ theorem clash [Host] {lib : Int64 → Prop} (hT : TextOk lib) {rt : Runtime} {S 
     {iv pi : LeanVM.Protocol.Digest256} {m : MachineData} (h : StartPre rt S σ iv pi m) (hS : Sr + 96 ≤ S)
     (hnl : ¬ Host.library.entry (Kraken.label! "malloc")) (hb : m.fsBase = Host.tp) (hmal : MallocSpec rt Sr) : False := by
   obtain ⟨hpre, hd, hc⟩ := call_of_frame (Sr := Sr) h.base.rtPre h.base.align h.init.df (by omega)
-  exact mallocSpec_empty hT hmal hnl σ _ hb hpre hd hc
+  exact mallocSpec_empty hT hmal hnl σ (callAt m) hb hpre hd hc
 
 /-- **The same with the thread model's library** (`LibModel`, as `Start.libModel_exists` gives it): its `TextOk`. -/
 theorem clash_libModel [Host] {G : Type} {rt : Runtime} {C : LibCalls G} {lib : Int64 → Prop} {off : BitVec 64}
