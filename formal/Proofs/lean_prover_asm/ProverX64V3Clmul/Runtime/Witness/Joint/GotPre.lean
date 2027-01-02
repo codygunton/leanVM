@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.P04
+import ProverX64V3Clmul.Runtime.Witness.Joint.LibBase
 import ProverX64V3Clmul.Shim.C12.GotCall
 
 /-!
@@ -32,7 +33,7 @@ def CallAt (l : Label) (P : MachineData → Prop) (Q : MachineData → MachineDa
   ∃ (k : Nat) (m a : MachineData), Host.prog[k]? = some (gotCall l) ∧ SlotBound m l ∧ StackOk m 8 ∧
     _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) ∧ P a ∧
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ Q a st.data)
-      ⟨m, Host.addrOf k⟩
+      ⟨m, Host.addrOf k⟩ ∧ LibBase m
 
 /-- The state before a call: the arguments in RDI, RSI and RDX. -/
 def mArg [End] (rdi rsi rdx : UInt64) : MachineData where
@@ -74,7 +75,7 @@ theorem call_at {l : Label} {P : MachineData → Prop} {Q : MachineData → Mach
   have h := got_call hspec hd hslot hs
   have ha : _root_.step1 Host.exe ⟨mArg rdi rsi rdx, Host.addrOf k⟩ (fun st ↦ st.data = callData (mArg rdi rsi rdx) (Host.addrOf (k + 1)).toBitVec) :=
     (got_enter hd hslot hs _).2 rfl
-  exact ⟨k, _, _, hd, hslot, hs, ha, hP k _ he, h.2 _ ha (hP k _ he)⟩
+  exact ⟨k, _, _, hd, hslot, hs, ha, hP k _ he, h.2 _ ha (hP k _ he), libBase_of no_data rfl⟩
 
 end
 
@@ -253,7 +254,28 @@ theorem log10_call : CallAt "log10" (fun a => StackOk a 64 ∧ CallRule a ∧ 0 
   have hP := And.intro hc.1 (And.intro hrl <| And.intro (show 0 < (callData mLog (Host.addrOf (k + 1)).toBitVec).zmms.zmm0.toNat % 2 ^ 64 by rw [hz, BitVec.toNat_one (by decide)]; decide)
     (And.intro (show (callData mLog (Host.addrOf (k + 1)).toBitVec).zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 by rw [hz, BitVec.toNat_one (by decide)]; decide)
       (show (wrt 64).DataOk _ _ from fun p b hp ↦ ⟨(hp _ _ hc.2.1).2, fun hw ↦ hc.2.2.2.1 p hw (hp _ _ hc.2.1).1⟩)))
-  exact ⟨k, _, _, hd, hslot, hs, ha, hP, (got_call cj.log10 hd hslot hs).2 _ ha hP⟩
+  exact ⟨k, _, _, hd, hslot, hs, ha, hP, (got_call cj.log10 hd hslot hs).2 _ ha hP, libBase_of no_data rfl⟩
+
+/-- The state at the tail call of the destructor registration: RSP `0x20100008` (the entry of a function), the handle's word in RDX. -/
+abbrev mCxa [End] : MachineData := mCall [] 0 0 (addrOf dsoHandleWordLabel)
+
+/-- **C12.17, `__cxa_thread_atexit_impl`**: all premises of `destructorTailReturn` at the tail call of a function, on the base state, and its conclusion. -/
+theorem cxa_call [End] : ∃ k, LibBase mCxa ∧ CxaThreadAtexitSpec (wrt 64) 64 ∧ CxaThreadAtexitLinked ∧
+    Host.prog[k]? = some (gotJmp "__cxa_thread_atexit_impl") ∧ SlotBound mCxa "__cxa_thread_atexit_impl" ∧ RtPre (wrt 64) 64 sT mCxa ∧
+    CallRule mCxa ∧ reg mCxa .rdx = addrOf dsoHandleWordLabel ∧
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf mCxa ∧ rspOf st.data = rspOf mCxa + 8#64 ∧
+      st.data.df = false ∧ (reg st.data .rax).setWidth 32 = 0#32 ∧ ∃ σ', RtPost (wrt 64) 64 sT σ' (fun _ ↦ False) mCxa st.data ∧
+        σ'.live = sT.live ∧ HoleKept mCxa st.data) ∨ DtorNoMemory mCxa st) ⟨mCxa, Host.addrOf k⟩ := by
+  obtain ⟨k, hk⟩ := site_cxa
+  have hs64 := mCall_stack (es := []) (rdi := 0) (rsi := 0) (rdx := addrOf dsoHandleWordLabel) (S := 64) (by decide)
+  have hr : RtPre (wrt 64) 64 sT mCxa := hs64.rtPre factsS no_data rfl
+  have hs : SlotBound mCxa "__cxa_thread_atexit_impl" := (hr.2.2.2.2.1.1 _ (by decide)).1
+  have hc : CallRule mCxa := ⟨mCall_rsp _ _ _ _, rfl⟩
+  have hd : reg mCxa .rdx = addrOf dsoHandleWordLabel := by
+    show (UInt64.ofBitVec (addrOf dsoHandleWordLabel)).toBitVec = _
+    rfl
+  exact ⟨k, libBase_of no_data rfl, cj.cxa, factsS.cxa, hk, hs, hr, hc, hd,
+    Deployment.C12.Target.destructorTailReturn_holds (wrt 64) 64 k sT mCxa cj.cxa factsS.cxa hk hs hr hc hd⟩
 
 #guard_axioms memcpy_call
 #guard_axioms memset_call
@@ -265,5 +287,6 @@ theorem log10_call : CallAt "log10" (fun a => StackOk a 64 ∧ CallRule a ∧ 0 
 #guard_axioms free_call
 #guard_axioms realloc_call
 #guard_axioms log10_call
+#guard_axioms cxa_call
 
 end ProverX64V3Clmul.Runtime.Witness.Joint
