@@ -25,10 +25,9 @@ theorem Home.enter (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hsp :
     (hk : Kept m0.dmem m.dmem) (hs : SameOutside m0.dmem m.dmem (scratch m0 S)) (hn : blocks.Nodup) : KeptAt rt S σ T pool wp tb cell sc f blocks W m0 σ sc.lines blocks m := by
   have h1 := H.rsp
   have sub : ∀ {q}, scratch m0 S q → scratchRet m0 S q := fun h ↦ H.stkR.mpr (by have := H.stk.mp h; omega)
-  have hrt : RtAt rt σ m0.dmem := ⟨H.rt.2.1, H.rt.2.2.1, H.rt.2.2.2.2.1⟩
   have pb : ∀ {q}, scratch m0 S q → ¬ PoolByte σ T pool wp cell sc m0 q := fun h hx ↦ (H.poolByte hx).1 (sub h)
   have hD : DispatchRt rt σ σ pool wp cell T sc blocks sc.lines m0 m0 := by
-    have h0 := (QuietStep.refl (T := T) (p := pool) (wp := wp) (cell := cell) (sc := sc) hrt).dispatchRt (m := m0) (m' := m0) H.ready
+    have h0 := (QuietStep.refl (T := T) (p := pool) (wp := wp) (cell := cell) (sc := sc) ⟨H.rt.2.1, H.rt.2.2.1, H.rt.2.2.2.2.1⟩).dispatchRt (m := m0) (m' := m0) H.ready
     exact ⟨h0.1, fun b hb h1 _ ↦ h0.2.1 b hb h1 List.not_mem_nil, h0.2.2.1, h0.2.2.2.1, fun i hi p hp ↦ .inl (.inr (.inr ⟨i, hi, hp⟩)), fun b hb hn ↦ absurd hb hn, fun p hp ↦ .inl hp, rfl, rfl⟩
   have hD' := hD.keep hk hs (fun q hq ↦ ⟨fun ho ↦ (H.stk_rt (sub hq)).2 (.inl ho), fun hx ↦ pb hq (hx.imp_right .inr |>.elim .inl .inr)⟩) (fun l hl i hi hx ↦ H.rt.2.2.2.2.2 l hl i hi (sub hx))
     fun q ⟨i, _, hi, hq⟩ hx ↦ pb hx (.inr (.inl (.inl ⟨i, hi, .inr hq⟩)))

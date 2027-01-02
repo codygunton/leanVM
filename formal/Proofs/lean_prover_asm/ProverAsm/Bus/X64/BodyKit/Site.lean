@@ -39,7 +39,7 @@ structure SiteHome [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp t
   thread : 2 ≤ T → ¬ ThreadRo (tb + addrOf inTaskDtpoffLabel)
   got : GotApart (tb + addrOf inTaskDtpoffLabel) 1
   gpc : NoWrap (addrOf globalPanicCountLabel) 8
-  vt : RoAt S σ T pool wp tb cell sc blocks rw m0 [(addrOf vt, vtableCall + 8)]
+  vtRo : RoAt S σ T pool wp tb cell sc blocks rw m0 [(addrOf vt, vtableCall + 8)]
   vtPool : OffPool σ T pool wp cell sc m0 [(addrOf vt, vtableCall + 8)]
 
 end
@@ -57,8 +57,13 @@ local notation "it" => tb + addrOf inTaskDtpoffLabel
 /-- The state `m` with RSP at the top of the local area: the entry of the site's function, for the pool's contract. -/
 @[expose] def topOf (m0 m : MachineData) : MachineData := { m with regs := m.regs.set64 .rsp (rspOf m0 - BitVec.ofNat 64 (depth m0 - LocalArea.bytes)) }
 
+omit [Kraken.Labels] in
+theorem top_rsp : rspOf (topOf m0 m) = rspOf m0 - BitVec.ofNat 64 (depth m0 - LocalArea.bytes) := by
+  show (m.regs.set64 .rsp _).get64 .rsp = _
+  exact get64_set64_self _ _ _
+
 theorem kept_top (h : Kept' (depth m0) blocks W m0 σ' lines' own m) : Kept' (depth m0 - LocalArea.bytes) blocks W m0 σ' lines' own (topOf m0 m) :=
-  { h with rsp := get64_set64_self _ _ _ }
+  { h with rsp := top_rsp }
 
 /-- The stack of the site. -/
 theorem top_stk (H : Home') (hS : Sd + drainFrame + 8 + depth m0 ≤ S) :
@@ -67,7 +72,7 @@ theorem top_stk (H : Home') (hS : Sd + drainFrame + 8 + depth m0 ≤ S) :
   have h3 := H.depth
   have hg : (gf m0 0).toNat = (rspOf m0).toNat - depth m0 := by rw [H.gf_nat (by omega), Nat.add_zero]
   have h2 : (rspOf (topOf m0 m)).toNat = (rspOf m0).toNat - (depth m0 - LocalArea.bytes) := by
-    rw [show rspOf (topOf m0 m) = _ from get64_set64_self _ _ _, H.sub (by omega)]
+    rw [top_rsp, H.sub (by omega)]
   have h4 : (rspOf (topOf m0 m) - BitVec.ofNat 64 (LocalArea.bytes + (Sd + drainFrame + 8))).toNat = (rspOf m0).toNat - depth m0 - (Sd + drainFrame + 8) := by
     rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), h2]
     omega
@@ -102,7 +107,7 @@ theorem _root_.ProverAsm.Contract.Prove.Cut.BodyKept.pt (V : SiteHome S σ T poo
   have nt : ∀ q, PoolBytes σ' T pool wp cell sc.tbs m.dmem q → s.dmem.get? q = m.dmem.get? q := fun q hq ↦ hs.same q fun e ↦ t4 (e ▸ hq)
   have hL : Lent S (LocalArea.bytes + (Sd + drainFrame + 8)) rw own m0 (topOf m0 m) [] := fun _ hx ↦ nomatch hx
   have hsub : ∀ q, InRange (addrOf C.vt + BitVec.ofNat 64 vtableCall) 8 q → InRegions [(addrOf C.vt, vtableCall + 8)] q := fun q hq ↦
-    ⟨_, List.mem_singleton.mpr rfl, BarFix.sub hq (Nat.le_refl _) (by decide)⟩
+    ⟨_, List.mem_singleton.mpr rfl, BarFix.sub hq (Nat.le_refl _) (by show vtableCall + 8 ≤ 2 ^ 32; decide)⟩
   have pin : ∀ q, InRange pool poolBytes q → PoolBytes σ' T pool wp cell sc.tbs m.dmem q := fun q hq ↦ .inl (.inl ⟨hT, .inl hq⟩)
   refine
     { two := hT
@@ -121,7 +126,7 @@ theorem _root_.ProverAsm.Contract.Prove.Cut.BodyKept.pt (V : SiteHome S σ T poo
       gpc := V.gpc
       kn := fun _ hx ↦ by rw [hkn] at hx; exact (nomatch hx) }
   · exact hL.sharedApart H hE (by omega) (by omega) hr (ts := []) fun _ ⟨_, hx, _⟩ ↦ (nomatch hx)
-  · obtain ⟨-, a2, a3, a4, -, a6⟩ := V.vt.now H hE (hsub q hq)
+  · obtain ⟨-, a2, a3, a4, -, a6⟩ := V.vtRo.now H hE (hsub q hq)
     refine ⟨a2, a3, fun hx ↦ a6 (stk_ret H (hE.callee_ret H (by omega) hr hx)), fun ⟨r, hr, hin⟩ ↦ a4 ⟨r, ?_, hin⟩⟩
     rwa [List.append_nil] at hr
   · rcases hq with hq | hq
@@ -135,12 +140,12 @@ theorem _root_.ProverAsm.Contract.Prove.Cut.BodyKept.pt (V : SiteHome S σ T poo
     rcases hq with hq | hq | hq | hq
     · exact t4 (.inl (.inr (hq.imp_right (.imp_right .inl))))
     · exact V.thread hT hq
-    · obtain ⟨-, -, -, h4⟩ := V.vt.free _ (hsub _ hq)
+    · obtain ⟨-, -, -, h4⟩ := V.vtRo.free _ (hsub _ hq)
       exact h4 rfl
     · exact t4 (.inl (.inr (.inr (.inr (.inr hq)))))
 
 /-- **A byte of the body's own memory** that a job's claims may use: above the frame's stack, and in no word that the site writes. -/
-theorem _root_.ProverAsm.Contract.Prove.Cut.BodyKept.mine_byte (hT : 2 ≤ T) (hS : Sd + drainFrame + 8 + depth m0 ≤ S) (hs : TaskStep it m s) (hq : Mine S rw own m0 q)
+theorem _root_.ProverAsm.Contract.Prove.Cut.BodyKept.mine_byte (hS : Sd + drainFrame + 8 + depth m0 ≤ S) (hs : TaskStep it m s) (hq : Mine S rw own m0 q)
     (h1 : ¬ ((gf m0 0).toNat - (Sd + drainFrame + 8) ≤ q.toNat ∧ q.toNat < (gf m0 0).toNat)) (h2 : ¬ FrW C (gf m0 0) q) :
     JobByte C σ' T pool wp cell { sc with lines := lines' } (topOf m0 m) (gf m0 0) Sd lines' σ' s q := by
   have h3 := H.depth
@@ -148,7 +153,7 @@ theorem _root_.ProverAsm.Contract.Prove.Cut.BodyKept.mine_byte (hT : 2 ≤ T) (h
   refine ⟨hs.kept q (h.mine_map H hq), fun hx ↦ a1 ?_, ⟨fun hx ↦ a2 (.inl hx), fun l hl i hi hx ↦ a3 l hl i hi ?_, fun i hi hx ↦ ?_⟩, h1, h2⟩
   · exact (h.shared_back hx).elim .inl fun hx ↦ .inr (.inl hx)
   · unfold InRange at hx
-    exact (BitVec.sub_eq_iff_eq_add.mp (BitVec.eq_of_toNat_eq (by omega : _ = (0#64).toNat))).trans (BitVec.zero_add _) |>.symm
+    exact (BitVec.sub_eq_iff_eq_add.mp (BitVec.eq_of_toNat_eq (by show _ = 0; omega))).trans (BitVec.zero_add _) |>.symm
   · exact hx.elim (fun hx ↦ a1 (.inr (.inr ⟨i, hi, hx⟩))) fun hx ↦ a2 (.inr (.inr ⟨i, hi, hx⟩))
 
 /-- **A byte of read-only data** that a job's claims may read. -/
@@ -164,7 +169,7 @@ theorem RoAt.job_byte {ts : List (BitVec 64 × Nat)} (R : RoAt S σ T pool wp tb
     refine hg t ht l hl i hi ?_
     have e : gotAddr l + BitVec.ofNat 64 i = q := by
       unfold InRange at hx
-      exact (BitVec.sub_eq_iff_eq_add.mp (BitVec.eq_of_toNat_eq (by omega : _ = (0#64).toNat))).trans (BitVec.zero_add _)
+      exact (BitVec.sub_eq_iff_eq_add.mp (BitVec.eq_of_toNat_eq (by show _ = 0; omega))).trans (BitVec.zero_add _)
     rwa [e]
   · exact hx.elim (fun hx ↦ cell_region (sc := { sc with lines := lines' }) hi hx) fun hx ↦ line_region (sc := { sc with lines := lines' }) hi hx
   · have hb := hN x hx
@@ -241,6 +246,7 @@ theorem _root_.ProverAsm.Contract.Prove.Cut.BodyKept.site (H : Home rt S σ T po
         · exact .inr ⟨hT, hx⟩
         · exact .inl ⟨hT, .inr (.inl (by
             have h4 := (hready.1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.2.1
+            have h6 : 0 < workerBytes := by decide
             have h5 : workerBytes * i + workerBytes ≤ workerBytes * T := by rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hi
             unfold NoWrap at h4
             have e : (wp + BitVec.ofNat 64 (workerBytes * i)).toNat = wp.toNat + workerBytes * i := toNat_add_ofNat _ _ (by omega)
@@ -258,7 +264,7 @@ theorem _root_.ProverAsm.Contract.Prove.Cut.BodyKept.site (H : Home rt S σ T po
   · have hx := frW_frame hC hx
     rw [hN] at hx
     have hr := H.room
-    rw [inRange_iff (by unfold NoWrap; omega), hg] at hx
+    rw [inRange_iff (by omega), hg] at hx
     refine .inl ⟨H.stk.mpr (by omega), fun hy ↦ ?_⟩
     have := (H.pushes (by omega)).mp hy
     omega
