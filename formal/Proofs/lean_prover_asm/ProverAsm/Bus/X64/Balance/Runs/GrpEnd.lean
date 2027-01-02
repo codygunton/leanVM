@@ -351,7 +351,7 @@ theorem filLib_of {S0 Sw offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS)
 theorem blockSorts_of {S0 Sw offS S : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hdrift : BlocksHoleSpec driftsortBlocksLabel c.rt S 21 201) : BlockSorts c.rt S where
   few ps key hn σ := by
     obtain ⟨_, hp⟩ := placed_at hB (d := 0) (i := 65) rfl rfl
-    have h := blocks_hole (l := insertionBlocksLabel) (S := S) (n0 := 2) (n1 := 201) (fun rt σ ps key _ ↦ ProverAsm.Bus.X64.Sort.InsBlocks.insertion_blocks_nostop (rt := rt) hp σ ps key) c.rt
+    have h := blocks_hole (l := insertionBlocksLabel) (S := S) (n0 := 2) (n1 := 201) c.rt (fun _ _ σ ps key _ ↦ ProverAsm.Bus.X64.Sort.InsBlocks.insertion_blocks_nostop hp σ ps key)
     exact fun m hm ↦ h σ ps key m ⟨hm.1, hn, hm.2⟩
   many ps key hn σ := fun m hm ↦ hdrift σ ps key m ⟨hm.1, hn, hm.2⟩
 

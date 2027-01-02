@@ -54,8 +54,8 @@ theorem ipnsort_few (hp : SortPlaced) (hS : 15296 ≤ S) (rt : Runtime) {xs : Li
   obtain ⟨_, h8⟩ := hp.sort8
   obtain ⟨_, hh⟩ := hp.heap
   obtain ⟨_, hm⟩ := hp.median
-  exact sort_holeX pairAt_mapped (X := fun _ _ => True) (fun _ _ h => h) (fun rt σ m hm' => ipnsort_at hi
-    (QsK.SsRng.quicksort_nostop hq hm hh h8 14 S (show 1408 + 24 + (40 + 864) + 864 * (14 + 1) ≤ S by omega)) (IpnKey.lim_le_few hx) m hm'.1) rt σ
+  exact sort_holeX pairAt_mapped (X := fun _ _ => True) (fun _ _ h => h) rt (fun _ _ σ m hm' => ipnsort_at hi
+    (QsK.SsRng.quicksort_nostop hq hm hh h8 14 S (show 1408 + 24 + (40 + 864) + 864 * (14 + 1) ≤ S by omega)) (IpnKey.lim_le_few hx) m hm'.1) σ
 
 /-- **`ipnsort<Range<usize>>` returns, the slice sorted and the hole left alone.** -/
 theorem ipnsort_hole (hp : SortPlaced) (hS : 112928 ≤ S) (rt : Runtime) :

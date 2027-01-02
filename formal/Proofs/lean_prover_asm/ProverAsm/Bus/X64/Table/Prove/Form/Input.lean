@@ -167,7 +167,7 @@ theorem Good.coef (G : Good X) (hk : KeptC X.c f σ' X.lines own m) {t : Nat} (h
 /-- **Product `t`**, at any state of the body. -/
 theorem Good.prod (G : Good X) (hk : KeptC X.c f σ' X.lines own m) {t : Nat} (ht : t < X.t.prods.length) :
     Seen X.c.S X.c.m0 m.dmem (off X.b.prods (40 * t), 40) ∧ ∀ j < 5, ProverAsm.Runtime.WordAt m.dmem (off X.b.prods (40 * t) + BitVec.ofNat 64 (8 * j)) 8 (edgeR X.t.prods[t] j).toNat := by
-  refine G.input (K := 5) (r := edgeR) hk (G.region (.tail _ (.head _))) (fun i hi j hj ↦ ?_) ht (by decide)
+  refine G.input (K := 5) (r := edgeR) hk (G.region (.tail _ (List.mem_append_left _ (List.mem_filter.mpr ⟨.head _, decide_eq_true (show 0 < 40 * X.t.prods.length by omega)⟩)))) (fun i hi j hj ↦ ?_) ht (by decide)
   obtain ⟨ha, hb, hc⟩ := G.at.2.1.2.2 i hi
   obtain ⟨h0, h1, h2⟩ := words_of_bytes hc
   rw [off, BitVec.add_assoc, ← BitVec.ofNat_add] at h1 h2

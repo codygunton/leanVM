@@ -49,7 +49,7 @@ theorem cut_step (hq : QuicksortS NoStop quicksortUsizeLabel rt S UsizeAt 8 (· 
   have h29 : ∀ g' : Nat → BitVec 64, (g' 29).toNat < 2 ^ 64 := fun g' => (g' 29).isLt
   match n, hA with
   | 0, hA | 1, hA | 2, hA =>
-    exact scan_cut_step (C := elem) (Cd := scanCode) hq hp hpre (Nat.zero_le S) (by decide) hA
+    exact scan_cut_step (C := elem) (Cd := scanCode) hq (fun E _ => ProverAsm.Bus.X64.Sort.IpnKey.lim_le E) hp hpre (Nat.zero_le S) (by decide) hA
   | 3, hA =>
     exact Eventually.mono (fin_step hp hpre hA) fun st' h =>
       h.imp id fun ⟨g', h⟩ => ⟨4, g', h, by show 2 ^ 64 + (2 ^ 64 - 1 - _) < 2 ^ 65; omega⟩

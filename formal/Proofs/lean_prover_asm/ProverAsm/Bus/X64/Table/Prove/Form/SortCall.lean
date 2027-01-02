@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Table.Prove.Form.UsedCols
 public import ProverAsm.Contract.Sort.Pcs
+public import ProverAsm.Contract.Sort.Hole
 import ProverAsm.Bus.X64.Kit
 import ProverAsm.Bus.X64.BodyKit.Ev
 import ProverAsm.Runtime.Fragment
@@ -34,8 +35,7 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 /-- **`ipnsort<usize>` returns with its slice sorted**, and leaves the hole alone. -/
-def UsizeSorts [Host] (rt : Runtime) (S : Nat) : Prop := ∀ σ xs, Spec (Kraken.label! ProverAsm.Contract.Sort.ipnsortUsizeLabel) (ProverAsm.Contract.Sort.SortPre rt S σ UsizeAt 8 21 xs) fun m m' ↦
-  ProverAsm.Contract.Sort.SortPost rt S σ UsizeAt 8 (List.Pairwise (· ≤ ·)) xs m m' ∧ HoleKept m m'
+abbrev UsizeSorts [Host] (rt : Runtime) (S : Nat) : Prop := ProverAsm.Contract.Sort.SortHoleSpec ProverAsm.Contract.Sort.ipnsortUsizeLabel rt S UsizeAt 8 21 (List.Pairwise (· ≤ ·))
 
 /-- **The `Vec` `u` has the numbers `M`**, the machine at directive `j`, with `E` of the other registers. R14 has the transcript's address, R15 the tables'. -/
 structure Lst [Host] (X : Ctx) (j : Nat) (E : MachineData → Prop) (u : VecHdr) (M : List Nat) (σ' : RtState) (v e gv : VecHdr) (rv : List VecHdr) (gs : List (Nat × Lin)) (st : MachineState) : Prop where
