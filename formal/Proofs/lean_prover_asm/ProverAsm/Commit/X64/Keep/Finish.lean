@@ -101,7 +101,7 @@ def PX (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec
     (X : Bool → Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   GhostN m0 g ∧ FlagOk T m0 g ∧ g 43 = BitVec.ofNat 64 (winWords m0 (g 38).toNat) ∧
-    ∃ deferred deep maxG, PlanG m0 (g 38).toNat g deferred deep maxG ∧
+    ∃ deferred deep maxG, PlanG T m0 (g 38).toNat g deferred deep maxG ∧
       ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
         NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb d ∧
         TreeK S σ0 σ T sc lines m0 msg g d ∧ TreeOff g (tableBlocks m0 ev tb) ∧ HoleKept m0 d ∧
@@ -123,7 +123,7 @@ def PXC (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVe
 /-- **After `finish`, the plan keeping nothing** (`cX2`). -/
 def PX2 (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (msg : List K) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PX rt S σ0 T pool wp cell sc m0 msg (fun _ _ _ _ _ => True) g d
+  PX rt S σ0 T pool wp cell sc m0 msg (fun _ _ _ _ _ => Rebuilds T m0) g d
 
 /-- What `finish`'s call from `d` may write but the tree's slot: no GOT slot's byte, and the runtime's memory,
 its stack, what was unmapped, or the builder's blocks `bs`. -/
@@ -738,7 +738,7 @@ theorem cC2_stepF {rt' : Runtime} {Stp : MachineState → Prop} (hw : Weaker rt 
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
       (fun g d => PX2 rt' S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g' s (relK σ0 T sc m0)) ∨ Stp s) st := by
   have hS8 : 8 ≤ S := by omega
-  obtain ⟨hdf, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hJ, hcopy⟩ := hA.p
+  obtain ⟨hdf, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hJ, hreb, hcopy⟩ := hA.p
   obtain ⟨-, -, -, rdi, rsi, rsp⟩ := wC_regs
   obtain ⟨-, ⟨hok, hwr, hcov⟩⟩ := wC_ok
   have hrs : cC2.rs[0]? = some (17, 2888 + 8) := rfl
@@ -758,7 +758,7 @@ theorem cC2_stepF {rt' : Runtime} {Stp : MachineState → Prop} (hw : Weaker rt 
   rw [look 38 (by decide) (by decide), look 42 (by decide) (by decide), look 43 (by decide) (by decide)]
   refine ⟨hG.of_low fun j hj => look j (by omega) (by omega),
     by show _ ∨ _; rw [look 38 (by decide) (by decide)]; exact hfl, v43, deferred, deep, maxG, ?_, σ', lines, ev, tb,
-    hD, hnl2, hT, hto, hho, trivial⟩
+    hD, hnl2, hT, hto, hho, hreb⟩
   unfold PlanG
   rw [look 52 (by decide) (by decide), look 53 (by decide) (by decide), look 54 (by decide) (by decide),
     look 55 (by decide) (by decide), look 56 (by decide) (by decide)]

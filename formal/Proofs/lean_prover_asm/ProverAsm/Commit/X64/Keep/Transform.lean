@@ -59,10 +59,11 @@ def keepArgs (m0 : MachineData) (msg : List K) (b w : Nat) (buf : BitVec 64) : T
   nLanes := nLanesOf m0
   sink := keepSink m0
 
-/-- **`transform`'s result** at `res` for the arguments `a` (`TransformPost`'s last clauses): the plan, the
-defer flag, and the window's words. -/
-def ResultAt (a : TransformArgs) (res : BitVec 64) (d : DataMem) : Prop :=
-  ∃ deferred : Bool, ∃ deep maxG, UsizeAt d res a.N ∧ UsizeAt d (off res 8) a.numNtts ∧
+/-- **`transform`'s result** at `res` for the arguments `a` and `T` threads (`TransformPost`'s last clauses, with the
+exact plan): the plan, the defer flag, and the window's words. -/
+def ResultAt (T : Nat) (a : TransformArgs) (res : BitVec 64) (d : DataMem) : Prop :=
+  ∃ deferred : Bool, ∃ deep maxG, (deep = planDeepStart T a.N a.numNtts a.start ∧ maxG = planFit (2 ^ 17) a.numNtts) ∧
+    UsizeAt d res a.N ∧ UsizeAt d (off res 8) a.numNtts ∧
     UsizeAt d (off res 16) a.start ∧ UsizeAt d (off res 24) deep ∧ UsizeAt d (off res 32) maxG ∧
     a.start ≤ deep ∧ deep ≤ a.N ∧ BytesAt d (off res 40) [if deferred = true then 1 else 0] ∧
     (deferred = true → 0 < deep ∧ deep < a.N) ∧ (a.windowRows < 2 ^ a.N → deferred = true) ∧
@@ -87,7 +88,7 @@ def PT (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
       FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧ OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
       ((g 42).toNat % 8 = 0 ∧ g 42 ≠ 0#64) ∧
       J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines d ∧
-      ResultAt (keepArgs m0 msg (g 38).toNat ((g 48).toNat + 1) (g 42)) (frameAt m0 480) d.dmem
+      ResultAt T (keepArgs m0 msg (g 38).toNat ((g 48).toNat + 1) (g 42)) (frameAt m0 480) d.dmem
 
 /-! ## What the bridge gives about the builder's state `J` -/
 

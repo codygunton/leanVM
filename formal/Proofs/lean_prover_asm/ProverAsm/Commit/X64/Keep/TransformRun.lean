@@ -54,7 +54,7 @@ theorem transform_from_call {Sr Ss lanes : Nat} (htr : TransformSpecOnce InHole 
   change pc = _ at hpc
   subst hpc
   exact (htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b w buf) _ _ _ htb hoff hsink hst hcomp hfr d
-    hpre).mono fun _ => Or.imp_left fun ⟨h1, h2, h3, h4⟩ =>
+    hpre).mono fun _ => Or.imp_left fun ⟨h1, h2, h3, h4, _⟩ =>
       ⟨h1, h2, b, w, buf, σ, lines, cx, pin, a, hb, hw0, hwb, hps, h3, h4⟩
 
 /-- **The commitment's run through its first call of `transform`**, for the placed code: from `commit_field`'s start to
