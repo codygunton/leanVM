@@ -81,7 +81,7 @@ variable [Host] {X : Ctx} {σ' : RtState} {st : MachineState} {u v e gv : VecHdr
 variable (G : Good X)
 include G
 
-theorem lin_lt : (linOf X.t.coeffs).length < 2 ^ 52 := (linOf_length X.t.coeffs).trans_lt G.sizes.2.2.1
+public theorem lin_lt : (linOf X.t.coeffs).length < 2 ^ 52 := (linOf_length X.t.coeffs).trans_lt G.sizes.2.2.1
 
 
 theorem CopA.to {j j' i' : Nat} {E E' : MachineData → Prop} {st' : MachineState} (C : CopA X j i E u σ' v e gv rv gs st) (hpc : st'.pc = Host.addrOf (X.k + j')) (hc : Copying X i' u v [] (linOf X.t.coeffs) σ' v e gv rv gs st') (h1 : reg st'.data .rax = u.ptr)
@@ -99,9 +99,9 @@ theorem copz_turn (C : CopA X 743 i (Ez v (linOf X.t.coeffs).length i) u σ' v e
     obtain ⟨c1, -⟩ := hl.2.1
     ev at r1 r2 r3 r4 r5 r6 c1
     rw [← BitVec.ofNat_add, num_eq (by omega) (by omega)] at c1
-  · exact .done _ (.inl (C.to G hl.2.2 C1 r1 r2 r3 r4 ⟨r5.trans (by word), r6.trans (by word), by omega, by omega⟩))
+  · exact .done _ (.inl (C.to G hl.2.2 C1.1 r1 r2 r3 r4 ⟨r5.trans (by word), r6.trans (by word), by omega, by omega⟩))
   · refine .done _ (.inr (C.to G hl.2.2 ?_ r1 r2 r3 r4 trivial))
-    rw [c1, Nat.add_comm]; exact C1
+    rw [c1, Nat.add_comm]; exact C1.1
 
 /-- **The last loop begins** (733), or all is copied. -/
 theorem copzs_turn (C : CopA X 733 i (Ezs (linOf X.t.coeffs).length i) u σ' v e gv rv gs st) : Eventually (step1 Host.exe) (fun st' ↦ CopA X 743 i (Ez v (linOf X.t.coeffs).length i) u σ' v e gv rv gs st' ∨ CopA X 756 (linOf X.t.coeffs).length (fun _ ↦ True) u σ' v e gv rv gs st') st := by
@@ -138,8 +138,8 @@ theorem cop1_turn (C : CopA X 726 i (E1 v (linOf X.t.coeffs).length i) u σ' v e
     obtain ⟨c1, -⟩ := hl.2.1
     ev at r1 r2 r3 r4 r5 r6 r7 r8 r9 c1
     rw [← BitVec.ofNat_add, num_eq (by omega) (by omega)] at c1
-  · exact .done _ (.inl (C.to G hl.2.2 C1 r1 r2 r3 r4 ⟨c, r5.trans (by word), r6, r9.trans (by word), r8, r7, by omega, by omega⟩))
-  · exact .done _ (.inr (C.to G hl.2.2 C1 r1 r2 r3 r4 ⟨c, r5.trans (by word), r6, by omega, by omega⟩))
+  · exact .done _ (.inl (C.to G hl.2.2 C1.1 r1 r2 r3 r4 ⟨c, r5.trans (by word), r6, r9.trans (by word), r8, r7, by omega, by omega⟩))
+  · exact .done _ (.inr (C.to G hl.2.2 C1.1 r1 r2 r3 r4 ⟨c, r5.trans (by word), r6, by omega, by omega⟩))
 
 /-- **The loop of 1 begins** (713), or is not taken. -/
 theorem cop1s_turn (C : CopA X 713 i (E1s (linOf X.t.coeffs).length i) u σ' v e gv rv gs st) : Eventually (step1 Host.exe) (fun st' ↦ CopA X 726 i (E1 v (linOf X.t.coeffs).length i) u σ' v e gv rv gs st' ∨ CopA X 733 i (Ezs (linOf X.t.coeffs).length i) u σ' v e gv rv gs st') st := by
@@ -177,8 +177,8 @@ theorem cop4_turn (C : CopA X 701 i (E4 v (linOf X.t.coeffs).length i) u σ' v e
     obtain ⟨c1, -⟩ := hl.2.1
     ev at r1 r2 r3 r4 r5 r6 r7 c1
     rw [← BitVec.ofNat_add, num_eq (by omega) (by omega)] at c1
-  · exact .done _ (.inl (C.to G hl.2.2 C1 r1 r2 r3 r4 ⟨r5.trans (by word), by assumption, r7.trans (by word), by omega, by omega⟩))
-  · exact .done _ (.inr (C.to G hl.2.2 C1 r1 r2 r3 r4 ⟨r6.trans (by word), by omega⟩))
+  · exact .done _ (.inl (C.to G hl.2.2 C1.1 r1 r2 r3 r4 ⟨r5.trans (by word), by assumption, r7.trans (by word), by omega, by omega⟩))
+  · exact .done _ (.inr (C.to G hl.2.2 C1.1 r1 r2 r3 r4 ⟨r6.trans (by word), by omega⟩))
 
 /-- **The loop of 4 begins** (689). -/
 theorem cop4s_turn (C : CopA X 689 i (E4s (linOf X.t.coeffs).length i) u σ' v e gv rv gs st) : Eventually (step1 Host.exe) (CopA X 701 i (E4 v (linOf X.t.coeffs).length i) u σ' v e gv rv gs) st := by
@@ -212,14 +212,14 @@ theorem cop16_turn (C : CopA X 654 i (E16 v (linOf X.t.coeffs).length i) u σ' v
   · obtain ⟨c1, -⟩ := hl.2.1
     ev at c1
     rw [← BitVec.ofNat_add, num_eq (by omega) (by omega)] at c1
-    exact .done _ (.inl (C.to G hl.2.2 C1 r1 r2 r3 r4 ⟨r5.trans (by word), r6, r7, r8.trans (by word), by omega, by omega⟩))
+    exact .done _ (.inl (C.to G hl.2.2 C1.1 r1 r2 r3 r4 ⟨r5.trans (by word), r6, r7, r8.trans (by word), by omega, by omega⟩))
   all_goals
     obtain ⟨c2, c1, -⟩ := hl.2.1
     have c2 := (ult32 (a := w) (b := 5) (by omega) (by decide)).symm.trans c2
     ev at c1 c2
     rw [← BitVec.ofNat_add, num_eq (by omega) (by omega)] at c1
-  · exact .done _ (.inr (.inr (C.to G hl.2.2 C1 r1 r2 r3 r4 ⟨r6.trans (by word), by omega⟩)))
-  · exact .done _ (.inr (.inl (C.to G hl.2.2 C1 r1 r2 r3 r4 ⟨r6.trans (by word), by omega, by omega⟩)))
+  · exact .done _ (.inr (.inr (C.to G hl.2.2 C1.1 r1 r2 r3 r4 ⟨r6.trans (by word), by omega⟩)))
+  · exact .done _ (.inr (.inl (C.to G hl.2.2 C1.1 r1 r2 r3 r4 ⟨r6.trans (by word), by omega, by omega⟩)))
 
 /-! ## The loops -/
 

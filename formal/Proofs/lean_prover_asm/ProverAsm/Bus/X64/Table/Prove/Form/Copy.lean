@@ -179,7 +179,7 @@ theorem copy_walk {R : MachineState → Prop} (G : Good X) (C : Copying X i u s 
     (hregs : AllOf (fun p : Reg64 × Sym ↦ reg st.data p.1 = p.2.eval (A.envAt X.k (gh X.c (pre ++ (List.range (2 * K)).map (srcV l i))) st.data)) rg)
     (hal : AllOf (fun p : Sym × Nat × Int ↦ p.1.eval (A.envAt X.k (gh X.c (pre ++ (List.range (2 * K)).map (srcV l i))) st.data) = (A.envAt X.k (gh X.c (pre ++ (List.range (2 * K)).map (srcV l i))) st.data).base p.2.1 + BitVec.ofInt 64 p.2.2) A.aliases)
     (cont : AllOf (fun lf ↦ (WinAt lf.S 8 [] (2, 0, 8 * K) && wordsAt A lf.S 2 ((List.range K).map fun j ↦ (8 * j, .var (40 + 2 * j))) && (match lf.stop with | .at _ => true | _ => false)) = true ∧
-      ∀ st1, lf.Holds (A.envAt X.k (gh X.c (pre ++ (List.range (2 * K)).map (srcV l i))) st.data) X.k st1 → Copying X (i + K) u s L0 l σ' v e gv rv gs st1 → Eventually (step1 Host.exe) R st1) lv) : Eventually (step1 Host.exe) R st := by
+      ∀ st1, lf.Holds (A.envAt X.k (gh X.c (pre ++ (List.range (2 * K)).map (srcV l i))) st.data) X.k st1 → Copying X (i + K) u s L0 l σ' v e gv rv gs st1 ∧ Stay X.c [] (grpBlocks v e gv rv ++ X.rest) st.data st1.data → Eventually (step1 Host.exe) R st1) lv) : Eventually (step1 Host.exe) R st := by
   have hk := C.parts.bld.kept G
   have hsl := C.src.le
   have hroom := C.room
@@ -220,6 +220,7 @@ theorem copy_walk {R : MachineState → Prop} (G : Good X) (C : Copying X i u s 
   refine ⟨8, [], depth X.c.m0, by omega, .inr ⟨2, 0, 8 * K, (u.ptr, 8 * u.cap.toNat), 8 * (L0.length + i), 8 * K, ok.1.1, uo, by rw [hrs]; rfl, by simp only; omega, le_rfl, fun st1 hl hr1 k1 s1 q1 ↦ hc st1 hl ?_⟩⟩
   have s2 := s1 _ parts_sub hnu
   have hw1 := leaf_words hl ok.1.2 (b := off u.ptr (8 * (L0.length + i))) (n := 8 * K) (by rw [hrs]; rfl)
+  refine ⟨?_, s2⟩
   refine ⟨C.parts.step G s2 k1 (fun _ h ↦ h) hr1 rfl rfl, C.sub, C.src.same fun b h ↦ s2.blocks.same (List.mem_append_left _ (C.sub b h)) le_rfl, C.room, ?_, hK⟩
   have hl1 : (L0 ++ (l.take i).map (·.1)).length = L0.length + i := by rw [List.length_append, List.length_map, List.length_take, Nat.min_eq_left C.le]
   have hl2 : (((l.drop i).take K).map (·.1)).length = K := by rw [List.length_map, List.length_take, List.length_drop]; omega
