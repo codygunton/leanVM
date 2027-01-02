@@ -109,16 +109,108 @@ theorem inMore {d d' : DataMem} (hd : ∀ p, InRegions inR p → d'.get? p = d.g
 theorem out_rs : ∀ r ∈ rsE, LowStack.Out sizesD r := fun r hr ↦ by
   obtain ⟨h0, h⟩ := rs_ok.1 r hr
   rcases h with h | rfl
-  · exact ⟨⟨h0, .inl (by omega)⟩, .inr h.1⟩
-  · refine ⟨⟨h0, .inr ?_⟩, .inr (by decide)⟩
+  · exact ⟨⟨r, ⟨h0, .inl (by omega)⟩, Nat.le_refl _, Nat.le_refl _⟩, h0, .inr h.1⟩
+  · refine ⟨⟨_, ⟨h0, .inr ?_⟩, Nat.le_refl _, Nat.le_refl _⟩, h0, .inr (by decide)⟩
     rw [show blocksAt 0x10100750 sizesD = ownD from ownD_eq]
     exact List.mem_append_left _ (List.mem_append_right _ (by simp [takenB]))
 
 theorem out_blk : ∀ r ∈ blkE, LowStack.Out sizesD r := fun r hr ↦ by
   obtain ⟨h0, h⟩ := blk_ok.1 r hr
-  refine ⟨⟨h0, .inr ?_⟩, .inr (by have := toB_at h; omega)⟩
+  refine ⟨⟨r, ⟨h0, .inr ?_⟩, Nat.le_refl _, Nat.le_refl _⟩, h0, .inr (by have := toB_at h; omega)⟩
   rw [show blocksAt 0x10100750 sizesD = ownD from ownD_eq]
   exact List.mem_append_left _ (List.mem_append_left _ h)
+
+/-! ## The words of the frame -/
+
+section
+variable {d : DataMem} {W : Witness} {z : List E × E} {ps : ProverState} {sp : Sponge} {q : List K}
+
+/-- The blocks that the frame names. -/
+def liveE (d : DataMem) : LiveBlocks := ⟨aSpans, aSlices, [(ownP 0, 1536), (ownP 1, 1536), (ownP 2, 1536)], colsB, layC d, L1⟩
+
+/-- **The words of the frame**, in each memory with the bytes, where the blocks are held. `others`: the blocks that are freed on their own. -/
+theorem live_at [Kraken.Labels] {own others : List (BitVec 64 × Nat)} {dx : DataMem} {M : MachineData} {a : BalanceArgs} (V : Vals W z ps sp q) (H : InMem d W z ps q) (F : InLive d W) (hM : M.dmem = d) (ha : a.cols = colsP W ∧ a.colBufs = bufsP W)
+    (hown : ∀ c ∈ ownD, c ∈ own) (ho : others.Nodup ∧ ∀ c ∈ others, c ∉ (liveE d).all 210) : LiveWords own others sInput W a (mxC dx) (liveE d) M := by
+  have h := V.honest
+  have ncol : a.cols.length = 210 := by rw [ha.1]; exact (colsP_ok h).1
+  have hk : W.rows.getD opKeccak 0 = 0 := by rw [rows_of h]; rfl
+  obtain ⟨l1, l2, l3, -⟩ := layoutMem h
+  have at' : ∀ {i : Nat} {e : Ent}, (liveF W)[i]? = some e → HoldsAt d e.1 e.2.2 := fun hi ↦ F _ (List.mem_of_getElem? hi)
+  have wd : ∀ {i o v : Nat}, (liveF W)[i]? = some (fA o, 8, w v) → v < 2 ^ 64 → WordAt d (fA o) 8 v := fun hi hv ↦ ProverAsm.Bus.X64.wordAt_of_usizeAt (ProverAsm.Witness.Commit.usizeAt_of (at' hi) hv)
+  have oh := at' (i := 3) (e := (fA 1264, 72, ownHdrD W)) rfl
+  subst hM
+  exact {
+    spans := by
+      rw [xf_eq]
+      exact ⟨wd (i := 0) (v := aSpans.toNat) rfl (by decide), spans_in (at' (i := 4) (e := (aSpans, 96, spanWs.flatMap w)) rfl)⟩
+    slices := by
+      rw [xf_eq, xf_eq, ncol, ha.1, ha.2]
+      exact ⟨wd (i := 1) (v := aSlices.toNat) rfl (by decide), wd (i := 2) rfl (by decide), cols_in V (at' (i := 5) (e := (aSlices, 3360, slicesD W)) rfl) (big H (e := (aQ, 409600, q.flatMap K.toBytes)) 0 rfl) fun _ hi ↦ col_at H h hi⟩
+    aligned := show aSlices.toNat % 8 = 0 by decide
+    owners := by
+      have inner : ∀ s < 3, vecFree M.dmem (fA (1264 + 24 * s)) = [ownP s] := fun s hs ↦ by
+        obtain ⟨⟨-, -, g1, -⟩, g0⟩ := own_vec h oh hs
+        rw [fo] at g0 g1
+        have k0 : fieldOf M.dmem (fA (1264 + 24 * s)) 0 = 64 := fieldOf_of_usizeAt (by rw [show off (fA (1264 + 24 * s)) (8 * 0) = fA (1264 + 24 * s) from BitVec.add_zero _]; exact g0)
+        have k1 : fieldOf M.dmem (fA (1264 + 24 * s)) 1 = (ownP s).toNat := fieldOf_of_usizeAt g1
+        unfold vecFree ptrOf
+        rw [k0, k1, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+        rfl
+      simp only [xf_eq]
+      show [ownP 0, ownP 1, ownP 2] = [0, 1, 2].flatMap fun s ↦ vecFree M.dmem (fA (1264 + 24 * s))
+      simp only [List.flatMap_cons, List.flatMap_nil, inner 0 (by decide), inner 1 (by decide), inner 2 (by decide)]
+      rfl
+    columns := by rw [xf_eq, xf_eq]; exact columns_at H h
+    virtual := fun i hi hp ↦ by
+      rw [ncol] at hi
+      rw [ha.2]
+      obtain ⟨h1, h2, e⟩ := virt_buf V hi hp
+      have hm : ∀ j < 63, (colP j, 0x40000) ∈ colsB := by decide +kernel
+      refine ⟨⟨0x40000, ?_⟩, fun j hj hp' he ↦ ?_⟩
+      · show ((bufsP W).getD i 0, 0x40000) ∈ colsB
+        rw [e]
+        exact hm _ (by omega)
+      · obtain ⟨h1', h2', e'⟩ := virt_buf V (i := j) (by omega) hp'
+        have he : (bufsP W).getD j 0 = (bufsP W).getD i 0 := he
+        rw [e, e'] at he
+        have := congrArg BitVec.toNat he
+        rw [colP_at (by omega), colP_at (by omega)] at this
+        omega
+    layout := by rw [xf_eq]; exact ⟨layout_at H, l1, l2, l3⟩
+    shape := by rw [xf_eq, xf_eq, xf_eq, hk]; exact ⟨wordAt H (by decide +kernel), wordAt H (by decide +kernel), wordAt H (by decide +kernel)⟩
+    input := fun p hp ↦ by
+      rw [xf_eq]
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl | rfl | rfl <;> exact wordAt H (by decide +kernel)
+    result := by rw [xf_eq]; exact wordAt H (v := 0x102000) (by decide +kernel)
+    held := by
+      rw [ncol]
+      have hall : (liveE M.dmem).all 210 = moreB ++ (colsB ++ layC M.dmem) := rfl
+      have hc : ∀ c ∈ colsB, c ∈ ownC := fun c h ↦ List.mem_append_right _ (cols_ok.2.2.1 c h).1
+      have old : ∀ c ∈ colsB ++ layC M.dmem, c ∈ ownC := fun c hx ↦ (List.mem_append.1 hx).elim (hc c) fun h ↦ (lay_mem_at H h).1
+      have new : ∀ c ∈ moreB, c ∉ ownC := fun c hx hy ↦ by have := moreB_ok.2.1 c hx; have := ownC_le c hy; omega
+      refine ⟨fun c hx ↦ hown c ?_, ?_, ho⟩
+      · rw [hall] at hx
+        exact (List.mem_append.1 hx).elim (List.mem_append_right _) fun h ↦ List.mem_append_left _ (old c h)
+      · rw [hall]
+        refine List.nodup_append'.2 ⟨moreB_ok.2.2, List.nodup_append'.2 ⟨cols_ok.1, (lay_perm H).nodup_iff.2 (nodup_of layB_apart fun b hb ↦ own_pos (List.mem_append_left _ hb)), fun c hx hy ↦ ?_⟩, fun c hx hy ↦ new c hx (old c hy)⟩
+        have := (cols_ok.2.2.1 c hx).2.1
+        have := (lay_mem_at H hy).2
+        omega }
+
+/-- The blocks that the opening takes are none of those that the frame names. -/
+theorem tak_off (H : InMem d W z ps q) : ∀ c ∈ takP, c ∉ (liveE d).all 210 := fun c hx hy ↦ by
+  have hx' := cols_ok.2.2.2 c hx
+  rcases List.mem_append.1 (show c ∈ moreB ++ (colsB ++ layC d) from hy) with hy | hy
+  · have := moreB_ok.2.1 c hy
+    have := ownC_le c (List.mem_append_right _ hx'.1)
+    omega
+  rcases List.mem_append.1 hy with hy | hy
+  · exact (cols_ok.2.2.1 c hy).2.2 hx
+  · have := (lay_mem_at H hy).2
+    omega
+
+end
 
 section
 variable [Host] [End] {G C : Label → Nat} {σ : RtState} {d : DataMem} {W : Witness} {z : List E × E} {ps : ProverState} {sp : Sponge} {q : List K} {ret S : Nat}
@@ -137,10 +229,11 @@ abbrev mE (d : DataMem) (W : Witness) (z : List E × E) (ps : ProverState) (sp :
 variable (P : Now G C σ d W z ps sp q ret)
 include P
 
-theorem Now.inMem : InMem (dmE d W z ps sp q ret) W z ps sp q := fun e he ↦ P.proc.now.holds (by
-  unfold restD
-  rw [← List.append_assoc]
-  exact List.mem_append_left _ he)
+theorem Now.inMem : InMem (dmE d W z ps sp q ret) W z ps q := fun _ he ↦ P.proc.now.holds ((List.mem_append.1 he).elim (List.mem_append_left _) fun h ↦ List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ h)))
+
+theorem Now.inTr : InTr (dmE d W z ps sp q ret) sp 248 aProof 248 := fun _ he ↦ P.proc.holds (List.mem_append_left _ (List.mem_append_left _ he))
+
+theorem Now.inLive : InLive (dmE d W z ps sp q ret) W := fun _ he ↦ P.proc.holds (List.mem_append_right _ (List.mem_cons_of_mem _ he))
 
 theorem Now.more {e : Ent} (i : Nat) (h : (moreE W ret)[i]? = some e) : HoldsAt (dmE d W z ps sp q ret) e.1 e.2.2 := P.proc.holds (List.mem_append_right _ (List.mem_of_getElem? h))
 
@@ -226,7 +319,7 @@ theorem fix_vt : ∀ r ∈ vtableRegions (dispatchVtables vtB), Fix r := fun r h
   exact ⟨Nat.succ_pos _, read_fixed (l := (v.1, vtableCall + 8)) (readsE v hv)⟩
 
 theorem Now.psPre : PsPre (held σ) (fA 960) (psC ps sp) (dmE d W z ps sp q ret) :=
-  ps_at P.inMem P.vals (P.proc.live.2 (.inl (List.mem_append_left _ (List.mem_append_right _ (by simp [takenB]))))) (P.proc.mapped (by decide)) (P.proc.now.file.table _ ProverAsm.Witness.TwoState.rc_table).1
+  ps_at P.inMem P.vals P.inTr (P.proc.live.2 (.inl (List.mem_append_left _ (List.mem_append_right _ (by simp [takenB]))))) (P.proc.mapped (by decide)) (P.proc.now.file.table _ ProverAsm.Witness.TwoState.rc_table).1
 
 theorem Now.pools (t : Label × List UInt8) (ht : t ∈ balancePools) : (addrOf t.1).toNat % 8 = 0 := by
   have hl : t.1 ∈ ProverAsm.Witness.ImageWindows.proveLabels := ProverAsm.Witness.TwoState.table_label (tablesB t (stackPools_mem t ht))
@@ -258,7 +351,7 @@ theorem Now.pre (hS : S ≤ 0x1FF480) : BalancePre ProverAsm.Witness.States.hole
     rcases List.mem_append.1 hr with hr | hr
     · exact (List.mem_append.1 hr).imp (out_rs r) fun h ↦ .inl (List.mem_singleton.1 h)
     · exact .inr (.inr ⟨fix_ro r hr, hr⟩)
-  have kind : ∀ r ∈ rsE ++ [itR] ++ roB, Kind sizesD r := fun r hr ↦ (kinds r hr).imp (·.1) (Or.imp_right (·.1))
+  have kind : ∀ r ∈ rsE ++ [itR] ++ roB, LowStack.Out sizesD r ∨ r = itR ∨ Fix r := fun r hr ↦ (kinds r hr).imp_right (Or.imp_right (·.1))
   have jump : ∀ {j : Label × List Label}, j ∈ proveImageAll.jumps → JumpTab (dmE d W z ps sp q ret) j.1 j.2.length fun i ↦ j.2.getD i "" := fun {j} hj i hi ↦ by
     obtain ⟨v, h1, h2⟩ := B.file.jump j hj i hi
     refine ⟨v, h1, ?_⟩
@@ -270,8 +363,8 @@ theorem Now.pre (hS : S ≤ 0x1FF480) : BalancePre ProverAsm.Witness.States.hole
   rw [P.argWord 8 (0x3FE490 + 960) (by decide) rfl (by decide)]
   refine ⟨rfl, show (0x3FE488#64).toNat % 16 = 8 by decide, L.rt, B.ready, P.proc.mapped (a := fA 480) (by decide), P.proc.mapped (a := fA 0) (by decide), P.inputsAt fun _ _ ↦ rfl, fun d' hd ↦ P.inputsAt hd, witness_bytecode_length h.witness,
     witness_bytecode_zero h.witness, ?_, P.psPre, ⟨L.tables fun t ht ↦ ⟨tablesB t ht, tablesPos t ht⟩, fun q ⟨r, hr, hq⟩ ⟨r', hr', hq'⟩ ↦ ?_⟩,
-    B.vtables fun v hv ↦ ⟨slotsB v hv, read_fixed (l := (v.1, vtableCall + 8)) (readsE v hv)⟩, ?_, B.scratch fun r hr ↦ .inl (out_rs r (sub r hr)).1, L.panic fun r hr ↦ kind r ?_, B.rodata fun r hr ↦ ?_, hro, B.rodata fun r hr ↦ .inl (fix_ro r hr).2,
-    B.scratch fun r hr ↦ kind r hr, L.regsOff, L.shared kinds, B.index oodIndex_mem.1, B.index oodIndex_mem.2, B.inTask, jump jumpsB.1, jump jumpsB.2, fun p hp ↦ ?_⟩
+    B.vtables fun v hv ↦ ⟨slotsB v hv, read_fixed (l := (v.1, vtableCall + 8)) (readsE v hv)⟩, ?_, L.scratch fun r hr ↦ .inl (out_rs r (sub r hr)), L.panic fun r hr ↦ kind r ?_, B.rodata fun r hr ↦ ?_, hro, B.rodata fun r hr ↦ .inl (fix_ro r hr).2,
+    L.scratch fun r hr ↦ kind r hr, L.regsOff, L.shared kinds, B.index oodIndex_mem.1, B.index oodIndex_mem.2, B.inTask, jump jumpsB.1, jump jumpsB.2, fun p hp ↦ ?_⟩
   · show 5 ≤ (colsP W).length
     rw [(colsP_ok h).1]
     decide
@@ -352,7 +445,7 @@ theorem Now.call (hS : S ≤ 0x1FF480) : BalanceCall ProverAsm.Witness.States.ho
     vtables := by
       rw [P.argWord 8 (0x3FE490 + 960) (by decide) rfl (by decide)]
       unfold VtablesOff
-      exact ⟨L.regionsRo' out_rs rs_ok.2 fix_vt, B.rodata fun r hr ↦ .inl (fix_vt r hr).2, B.scratch fun r hr ↦ .inr (.inr (fix_vt r hr))⟩
+      exact ⟨L.regionsRo' out_rs rs_ok.2 fix_vt, B.rodata fun r hr ↦ .inl (fix_vt r hr).2, L.scratch fun r hr ↦ .inr (.inr (fix_vt r hr))⟩
     threads := by unfold FewThreads; decide
     proof := by show ps.proof.length < 2 ^ 32; rw [P.vals.proof]; decide
     inputsOff := fun p hp ↦ have h := P.inByte hS hp; ⟨h.1.work, h.2.1⟩
@@ -382,92 +475,6 @@ theorem Now.views : Views ownD W aQ (argsE W ps sp) := by
     refine .inr ⟨(colP (i - 116), 0x40000), List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map.2 ⟨i - 116, List.mem_range.2 (by omega), rfl⟩))))), rfl, ?_⟩
     dsimp only
     omega
-
-/-- The blocks that the frame names. -/
-def liveE (d : DataMem) : LiveBlocks := ⟨aSpans, aSlices, [(ownP 0, 1536), (ownP 1, 1536), (ownP 2, 1536)], colsB, layC d, L1⟩
-
-/-- **The words of the frame.** -/
-theorem Now.live : LiveWords ownD (takenLater ownD (psC ps sp).heap ⟨aEv, aTb, aNodes⟩ aQ aZ (mxC (dxC G C W)) (mE d W z ps sp q ret)) sInput W (argsE W ps sp) (mxC (dxC G C W)) (liveE (dmE d W z ps sp q ret)) (mE d W z ps sp q ret) := by
-  have H := P.inMem
-  have V := P.vals
-  have h := V.honest
-  have ncol : (argsE W ps sp).cols.length = 210 := (colsP_ok h).1
-  have hk : W.rows.getD opKeccak 0 = 0 := by rw [rows_of h]; rfl
-  obtain ⟨l1, l2, l3, -⟩ := layoutMem h
-  have wd : ∀ {i o v : Nat}, (moreE W ret)[i]? = some (fA o, 8, w v) → v < 2 ^ 64 → WordAt (dmE d W z ps sp q ret) (fA o) 8 v := fun hi hv ↦ ProverAsm.Bus.X64.wordAt_of_usizeAt (ProverAsm.Witness.Commit.usizeAt_of (P.more _ hi) hv)
-  have oh := P.more 4 (e := (fA 1264, 72, ownHdrD W)) rfl
-  have I := P.inputsAt fun _ _ ↦ rfl
-  have eb : ∀ {i : Nat}, i < 210 → (bufsP W).getD i 0 = bufP W i := fun {i} hi ↦ by unfold bufsP; rw [List.getD_eq_getElem _ _ (by simpa using hi), List.getElem_map, List.getElem_range]
-  have virt : ∀ {i : Nat}, i < 210 → W.layout.placements.getD i none = none → 116 ≤ i ∧ i < 179 ∧ (bufsP W).getD i 0 = colP (i - 116) := fun {i} hi hp ↦ by
-    rcases buf_at V hi with ⟨p, hp', -⟩ | ⟨-, h1, h2, e⟩
-    · rw [hp] at hp'; cases hp'
-    · exact ⟨h1, h2, (eb hi).trans e⟩
-  exact {
-    spans := by
-      rw [xf_eq]
-      have := I.2.2.2.2.2.2.2.2.2.2.2
-      rw [P.argWord 7 aSpans.toNat (by decide) rfl (by decide)] at this
-      exact ⟨wd (i := 1) (v := aSpans.toNat) rfl (by decide), this⟩
-    slices := by
-      rw [xf_eq, xf_eq, ncol]
-      have := I.2.2.2.2.2.2.1
-      rw [P.argWord 2 aSlices.toNat (by decide) rfl (by decide)] at this
-      exact ⟨wd (i := 2) (v := aSlices.toNat) rfl (by decide), wd (i := 3) rfl (by decide), this⟩
-    aligned := show aSlices.toNat % 8 = 0 by decide
-    owners := by
-      have inner : ∀ s < 3, vecFree (dmE d W z ps sp q ret) (fA (1264 + 24 * s)) = [ownP s] := fun s hs ↦ by
-        obtain ⟨⟨-, -, g1, -⟩, g0⟩ := own_vec h oh hs
-        rw [fo] at g0 g1
-        have k0 : fieldOf (dmE d W z ps sp q ret) (fA (1264 + 24 * s)) 0 = 64 := fieldOf_of_usizeAt (by rw [show off (fA (1264 + 24 * s)) (8 * 0) = fA (1264 + 24 * s) from BitVec.add_zero _]; exact g0)
-        have k1 : fieldOf (dmE d W z ps sp q ret) (fA (1264 + 24 * s)) 1 = (ownP s).toNat := fieldOf_of_usizeAt g1
-        unfold vecFree ptrOf
-        rw [k0, k1, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-        rfl
-      simp only [xf_eq]
-      show [ownP 0, ownP 1, ownP 2] = [0, 1, 2].flatMap fun s ↦ vecFree (dmE d W z ps sp q ret) (fA (1264 + 24 * s))
-      simp only [List.flatMap_cons, List.flatMap_nil, inner 0 (by decide), inner 1 (by decide), inner 2 (by decide)]
-      rfl
-    columns := by rw [xf_eq, xf_eq]; exact columns_at H h
-    virtual := fun i hi hp ↦ by
-      rw [ncol] at hi
-      obtain ⟨h1, h2, e⟩ := virt hi hp
-      have hm : ∀ j < 63, (colP j, 0x40000) ∈ colsB := by decide +kernel
-      refine ⟨⟨0x40000, ?_⟩, fun j hj hp' he ↦ ?_⟩
-      · show ((bufsP W).getD i 0, 0x40000) ∈ colsB
-        rw [e]
-        exact hm _ (by omega)
-      · obtain ⟨h1', h2', e'⟩ := virt (i := j) (by omega) hp'
-        have he : (bufsP W).getD j 0 = (bufsP W).getD i 0 := he
-        rw [e, e'] at he
-        have := congrArg BitVec.toNat he
-        rw [colP_at (by omega), colP_at (by omega)] at this
-        omega
-    layout := by rw [xf_eq]; exact ⟨layout_at H, l1, l2, l3⟩
-    shape := by rw [xf_eq, xf_eq, xf_eq, hk]; exact ⟨wordAt H (by decide +kernel), wordAt H (by decide +kernel), wordAt H (by decide +kernel)⟩
-    input := fun p hp ↦ by
-      rw [xf_eq]
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl <;> exact wordAt H (by decide +kernel)
-    result := by rw [xf_eq]; exact wordAt H (v := 0x102000) (by decide +kernel)
-    held := by
-      rw [taken_at H rfl filterD, ncol]
-      have hall : (liveE (dmE d W z ps sp q ret)).all 210 = moreB ++ (colsB ++ layC (dmE d W z ps sp q ret)) := rfl
-      have hc : ∀ c ∈ colsB, c ∈ ownC := fun c h ↦ List.mem_append_right _ (cols_ok.2.2.1 c h).1
-      have old : ∀ c ∈ colsB ++ layC (dmE d W z ps sp q ret), c ∈ ownC := fun c hx ↦ (List.mem_append.1 hx).elim (hc c) fun h ↦ (lay_mem_at H h).1
-      have new : ∀ c ∈ moreB, c ∉ ownC := fun c hx hy ↦ by have := moreB_ok.2.1 c hx; have := ownC_le c hy; omega
-      rw [hall]
-      refine ⟨fun c hx ↦ (List.mem_append.1 hx).elim (List.mem_append_right _) fun h ↦ List.mem_append_left _ (old c h), List.nodup_append'.2 ⟨moreB_ok.2.2, List.nodup_append'.2 ⟨cols_ok.1,
-        (lay_perm H).nodup_iff.2 (nodup_of layB_apart fun b hb ↦ own_pos (List.mem_append_left _ hb)), fun c hx hy ↦ ?_⟩, fun c hx hy ↦ new c hx (old c hy)⟩, cols_ok.2.1, fun c hx hy ↦ ?_⟩
-      · have := (cols_ok.2.2.1 c hx).2.1
-        have := (lay_mem_at H hy).2
-        omega
-      · have hx' := cols_ok.2.2.2 c hx
-        rcases List.mem_append.1 hy with hy | hy
-        · exact new c hy (List.mem_append_right _ hx'.1)
-        rcases List.mem_append.1 hy with hy | hy
-        · exact (cols_ok.2.2.1 c hy).2.2 hx
-        · have := (lay_mem_at H hy).2
-          omega }
 
 end
 
@@ -500,7 +507,10 @@ theorem Now.busCall (cd : Nat) (P : Now G C σ d W z ps sp q (retW cd)) : BusCal
     exact List.mem_append_left _ (List.mem_append_right _ (by simp [takenB]))⟩
   result := by rw [xf_eq]; rfl
   commitment := commitment_at P.inMem P.vals (P.proc.mapped (by decide +kernel)) rfl fun b hb ↦ List.mem_append_left _ (List.mem_append_right _ (cols_ok.2.2.2 b hb).1)
-  live := ⟨_, P.live, rfl⟩
+  live := ⟨_, by
+    have h := live_at (others := takP) (dx := dxC G C W) (a := argsE W ps sp) (M := mE d W z ps sp q (retW cd)) P.vals P.inMem P.inLive rfl ⟨rfl, rfl⟩ (fun _ h ↦ h) ⟨cols_ok.2.1, tak_off P.inMem⟩
+    rw [← taken_at (sp := sp) (M := mE d W z ps sp q (retW cd)) (dx := dxC G C W) P.inMem rfl filterD] at h
+    exact h, rfl⟩
 
 end
 

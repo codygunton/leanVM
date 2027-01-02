@@ -95,10 +95,11 @@ abbrev piW (k : Nat) : Nat := (ProverAsm.Statement.publicInputWords sInput.input
 /-- The shape of the Keccak table. -/
 abbrev shK : ProverAsm.Model.Orch.Shape := ProverAsm.Model.Orch.shape 0
 
-/-- **The frame's words** that are numbers: the program, the public input, the bound of a size, the proof's `Vec`, the result, the stack's `Vec`, those of the virtual columns, the shape, the commitment, the saved registers. -/
+/-- **The frame's words** that are numbers and that no code changes up to the opening: the program, the public input, the bound of a size, the openings' `Vec`, the result, the stack's `Vec`, those of the virtual columns, the shape,
+the commitment, the saved registers. -/
 def fw : List (Nat × Nat) := [
   (224, 0x100000), (128, piW 3), (912, piW 0), (1336, piW 1), (904, piW 4), (920, 2 ^ 63 - 8),
-  (1200, 248), (1208, aProof.toNat), (1216, 248), (1224, 0), (1232, 8), (1240, 0), (1816, 0x102000),
+  (1224, 0), (1232, 8), (1240, 0), (1816, 0x102000),
   (1824, 51200), (1832, aQ.toNat), (1840, 51200), (1848, 36), (1856, aV0.toNat), (1864, 36), (1872, 27), (1880, aV1.toNat), (1888, 27),
   (2112, shK.nLog), (2120, shK.depth), (2128, 0),
   (2192, 0), (2200, 11), (2208, 56), (2216, 1), (2224, 1), (2232, 11), (2240, 114688), (2248, aCw.toNat), (2256, 114688),
@@ -130,24 +131,33 @@ def heapE (W : Witness) (z : List E × E) (ps : ProverState) (q : List K) : List
     (aCw, 917504, (cwQ q).flatMap K.toBytes), (aZ, 384, z.1.flatMap E.toBytes), (aProof, 248, ps.proof), (aV0, 864, vecsB W 36 116 0), (aV1, 648, vecsB W 27 152 36)] ++
     (List.range 63).map fun i ↦ (colP i, 0x40000, pad 0x40000 ((colL W (116 + i)).flatMap K.toBytes)))
 
+/-- **The transcript's words**: the sponge `sp`, and the proof's `Vec` at `p`, of `n` bytes, with the capacity `cap`. -/
+def trE (sp : Sponge) (cap : Nat) (p : BitVec 64) (n : Nat) : List Ent := [(fA 960, 240, spB sp), (fA 1200, 8, w cap), (fA 1208, 8, w p.toNat), (fA 1216, 8, w n)]
+
+/-- **The bytes that no code changes up to the opening.** -/
+def fixE (W : Witness) (z : List E × E) (ps : ProverState) (q : List K) : List Ent :=
+  fw.map (fun p ↦ (fA p.1, 8, w p.2)) ++ ([(fA 1896, 208, (layoutW hp0 L1).flatMap w), (fA 2392, 24, z.2.toBytes)] ++ heapE W z ps q)
+
 /-- **All bytes.** -/
-def esC (W : Witness) (z : List E × E) (ps : ProverState) (sp : Sponge) (q : List K) : List Ent :=
-  progE W ++ (fw.map (fun p ↦ (fA p.1, 8, w p.2)) ++ ([(fA 960, 240, spB sp), (fA 1896, 208, (layoutW hp0 L1).flatMap w), (fA 2392, 24, z.2.toBytes)] ++ heapE W z ps q))
+def esC (W : Witness) (z : List E × E) (ps : ProverState) (sp : Sponge) (q : List K) : List Ent := progE W ++ (trE sp 248 aProof 248 ++ fixE W z ps q)
+
+/-- The transcript's places. -/
+def trR : List (BitVec 64 × Nat) := [(fA 960, 240), (fA 1200, 8), (fA 1208, 8), (fA 1216, 8)]
 
 /-- Their places. -/
 def regsC : List (BitVec 64 × Nat) :=
-  [(0x100088#64, 16), (0x101000#64, 256)] ++ (fw.map (fun p ↦ (fA p.1, 8)) ++ ([(fA 960, 240), (fA 1896, 208), (fA 2392, 24)] ++ (layB.map toB ++ (takenB ++ (aV0, 864) :: (aV1, 648) :: (List.range 63).map fun i ↦ (colP i, 0x40000)))))
+  [(0x100088#64, 16), (0x101000#64, 256)] ++ (trR ++ (fw.map (fun p ↦ (fA p.1, 8)) ++ ([(fA 1896, 208), (fA 2392, 24)] ++ (layB.map toB ++ (takenB ++ (aV0, 864) :: (aV1, 648) :: (List.range 63).map fun i ↦ (colP i, 0x40000))))))
 
 section
 variable {W : Witness} {z : List E × E} {ps : ProverState} {sp : Sponge} {q : List K}
 
 theorem regs_eq : (esC W z ps sp q).map (fun e ↦ (e.1, e.2.1)) = regsC := by
-  unfold esC regsC progE heapE
+  unfold esC fixE trE regsC trR progE heapE
   simp only [List.map_append, List.map_map, List.map_cons, List.map_nil]
   rfl
 
 /-- The places off the `Layout`'s blocks: those before them, and those after. -/
-def regsL : List (BitVec 64 × Nat) := [(0x100088#64, 16), (0x101000#64, 256)] ++ (fw.map (fun p ↦ (fA p.1, 8)) ++ [(fA 960, 240), (fA 1896, 208), (fA 2392, 24)])
+def regsL : List (BitVec 64 × Nat) := [(0x100088#64, 16), (0x101000#64, 256)] ++ (trR ++ (fw.map (fun p ↦ (fA p.1, 8)) ++ [(fA 1896, 208), (fA 2392, 24)]))
 def regsR : List (BitVec 64 × Nat) := takenB ++ (aV0, 864) :: (aV1, 648) :: (List.range 63).map fun i ↦ (colP i, 0x40000)
 
 theorem regs_split : regsC = regsL ++ (layB.map toB ++ regsR) := by unfold regsC regsL regsR; simp only [List.append_assoc]
@@ -222,12 +232,15 @@ theorem colL_le (h : Honest W) (c : Nat) : (colL W c).length ≤ 2 ^ 15 := col_g
 
 theorem es_len (V : Vals W z ps sp q) : ∀ e ∈ esC W z ps sp q, e.2.2.length = e.2.1 := by
   intro e he
-  simp only [esC, progE, heapE, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at he
-  rcases he with (rfl | rfl) | ⟨p, -, rfl⟩ | (rfl | rfl | rfl) | ⟨b, hb, rfl⟩ | (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) | ⟨i, -, rfl⟩
+  simp only [esC, trE, fixE, progE, heapE, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at he
+  rcases he with (rfl | rfl) | (rfl | rfl | rfl | rfl) | ⟨p, -, rfl⟩ | (rfl | rfl) | ⟨b, hb, rfl⟩ | (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) | ⟨i, -, rfl⟩
   · exact length_ws _
   · exact (length_ks _).trans (by rw [V.honest.code_length])
-  · exact NativeRustc.length_wordBytes _
   · exact NativeProver.Transcript.length_stateBytes (spB_state V.holds.bound V.ground)
+  · exact NativeRustc.length_wordBytes _
+  · exact NativeRustc.length_wordBytes _
+  · exact NativeRustc.length_wordBytes _
+  · exact NativeRustc.length_wordBytes _
   · exact (length_ws _).trans (by rw [layoutW_length])
   · rfl
   · exact (length_ws _).trans ((layout_chain L1 hp0).at b hb).2.2.symm

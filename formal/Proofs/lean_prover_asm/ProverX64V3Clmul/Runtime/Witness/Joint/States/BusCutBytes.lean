@@ -89,10 +89,13 @@ def slicesD (W : Witness) : List UInt8 := chunks 210 fun i ↦ w (bufP W i).toNa
 def ownHdrD (W : Witness) : List UInt8 := chunks 3 fun s ↦ hdr 64 (ownP s) ((ownersOfLayout W.layout).getD s []).length
 def ownDataD (W : Witness) (s : Nat) : List UInt8 := pad 1536 (chunks ((ownersOfLayout W.layout).getD s []).length fun b ↦ optBytes (((ownersOfLayout W.layout).getD s []).getD b none))
 
-/-- **The bytes that the code adds.** -/
-def moreE (W : Witness) (ret : Nat) : List Ent := [
-  (0x3FE488#64, 72, (argsD W ret).flatMap w), (fA 96, 8, w aSpans.toNat), (fA 120, 8, w aSlices.toNat), (fA 144, 8, w 210), (fA 1264, 72, ownHdrD W),
+/-- **The words and the blocks that live to the end of the function.** -/
+def liveF (W : Witness) : List Ent := [
+  (fA 96, 8, w aSpans.toNat), (fA 120, 8, w aSlices.toNat), (fA 144, 8, w 210), (fA 1264, 72, ownHdrD W),
   (aSpans, 96, spanWs.flatMap w), (aSlices, 3360, slicesD W), (ownP 0, 1536, ownDataD W 0), (ownP 1, 1536, ownDataD W 1), (ownP 2, 1536, ownDataD W 2)]
+
+/-- **The bytes that the code adds.** -/
+def moreE (W : Witness) (ret : Nat) : List Ent := (0x3FE488#64, 72, (argsD W ret).flatMap w) :: liveF W
 
 /-- **All bytes written since the entry.** -/
 def restD (W : Witness) (z : List E × E) (ps : ProverState) (sp : Sponge) (q : List K) (ret : Nat) : List Ent := restC W z ps sp q ++ moreE W ret
@@ -121,7 +124,7 @@ theorem more_len (h : Honest W) : ∀ e ∈ moreE W ret, e.2.2.length = e.2.1 :=
   obtain ⟨-, o2, -⟩ := h.owners
   have od : ∀ s < 3, (ownDataD W s).length = 1536 := fun s hs ↦ pad_len (by rw [chunks_len (s := 24) _ fun i _ ↦ length_opt _]; have := o2 s hs; omega)
   intro e he
-  simp only [moreE, List.mem_cons, List.not_mem_nil, or_false] at he
+  simp only [moreE, liveF, List.mem_cons, List.not_mem_nil, or_false] at he
   rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact argsB_len
   · exact length_w _
@@ -187,7 +190,7 @@ theorem argsD_ok (V : Vals W z ps sp q) : Grown.Args sizesD (progE W ++ restD W 
 theorem partsD (V : Vals W z ps sp q) : Parts W sizesD ownD (restD W z ps sp q ret) where
   honest := V.honest
   args := argsD_ok V
-  blocks := ownD_eq
+  blocks b := by rw [show blocksAt 0x10100750 sizesD = ownD from ownD_eq]
   lay := ownD_lay
   at' r hr := by
     rcases List.mem_append.1 hr with h | h
@@ -206,6 +209,9 @@ theorem partsD (V : Vals W z ps sp q) : Parts W sizesD ownD (restD W z ps sp q r
   saved o ho := List.mem_append_left _ ((parts V).saved o ho)
 
 /-! ## What a memory with the bytes holds -/
+
+/-- **The words and the blocks that live to the end are in the memory `d`.** -/
+def InLive (d : DataMem) (W : Witness) : Prop := ∀ e ∈ liveF W, HoldsAt d e.1 e.2.2
 
 /-- A part of an array of words is in memory where the array is. -/
 theorem holds_part {a : BitVec 64} {l c : List K} {k : Nat} (h : HoldsAt d a (l.flatMap K.toBytes)) (hl : k + c.length ≤ l.length) (hc : ∀ j < c.length, l.getD (k + j) 0 = c.getD j 0) :
@@ -260,6 +266,18 @@ theorem col_in (V : Vals W z ps sp q) (hQ : HoldsAt d aQ (q.flatMap K.toBytes)) 
     refine ⟨?_, fun h0 ↦ by rw [h0] at ea; simp at ea; omega, by omega⟩
     have := hC (c - 116) (by omega)
     rwa [show 116 + (c - 116) = c by omega] at this
+
+/-- The same, from the bytes. -/
+theorem col_mem (V : Vals W z ps sp q) (H : InMem d W z ps q) {c : Nat} (hc : c < 210) : KsAt d (bufP W c) ((colsP W).getD c []) ∧ bufP W c ≠ 0 ∧ (bufP W c).toNat % 8 = 0 :=
+  col_in V (big H (e := (aQ, 409600, q.flatMap K.toBytes)) 0 rfl) (fun _ hi ↦ col_at H V.honest hi) hc
+
+theorem bufs_get {c : Nat} (hc : c < 210) : (bufsP W).getD c 0 = bufP W c := by unfold bufsP; rw [List.getD_eq_getElem _ _ (by simpa using hc), List.getElem_map, List.getElem_range]
+
+/-- A virtual column's buffer. -/
+theorem virt_buf (V : Vals W z ps sp q) {i : Nat} (hi : i < 210) (hp : W.layout.placements.getD i none = none) : 116 ≤ i ∧ i < 179 ∧ (bufsP W).getD i 0 = colP (i - 116) := by
+  rcases buf_at V hi with ⟨p, hp', -⟩ | ⟨-, h1, h2, e⟩
+  · rw [hp] at hp'; cases hp'
+  · exact ⟨h1, h2, (bufs_get hi).trans e⟩
 
 /-- **The columns' slices.** -/
 theorem cols_in (V : Vals W z ps sp q) (hS : HoldsAt d aSlices (slicesD W)) (hQ : HoldsAt d aQ (q.flatMap K.toBytes)) (hC : ∀ i < 63, KsAt d (colP i) (colL W (116 + i))) :

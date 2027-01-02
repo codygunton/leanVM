@@ -34,8 +34,7 @@ open XmssAsm.Witness (HoldsAt)
 set_option maxRecDepth 100000
 
 /-- The bytes that are written after the entry. -/
-def restC (W : Witness) (z : List E × E) (ps : ProverState) (sp : Sponge) (q : List K) : List Ent :=
-  fw.map (fun p ↦ (fA p.1, 8, w p.2)) ++ ([(fA 960, 240, spB sp), (fA 1896, 208, (ProverAsm.Witness.LayoutHeap.layoutW hp0 L1).flatMap w), (fA 2392, 24, z.2.toBytes)] ++ heapE W z ps q)
+def restC (W : Witness) (z : List E × E) (ps : ProverState) (sp : Sponge) (q : List K) : List Ent := trE sp 248 aProof 248 ++ fixE W z ps q
 
 /-! ## The blocks -/
 
@@ -64,7 +63,7 @@ section
 variable {d : DataMem} {W : Witness} {z : List E × E} {ps : ProverState} {sp : Sponge} {q : List K}
 
 /-- **The commitment**, in each memory with the bytes, where its blocks are held. -/
-theorem commitment_at {own : List (BitVec 64 × Nat)} {dx : DataMem} {M : MachineData} (H : InMem d W z ps sp q) (V : Vals W z ps sp q) (hp : Mapped d (fA 2192) 240) (hM : M.dmem = d) (t : ∀ b ∈ takP, b ∈ own) :
+theorem commitment_at {own : List (BitVec 64 × Nat)} {dx : DataMem} {M : MachineData} (H : InMem d W z ps q) (V : Vals W z ps sp q) (hp : Mapped d (fA 2192) 240) (hM : M.dmem = d) (t : ∀ b ∈ takP, b ∈ own) :
     CommitmentKept own 2 sInput W z (mxC dx) aQ q ⟨aEv, aTb, aNodes⟩ aZ M := by
   obtain ⟨hm, hl⟩ := mu_of V.honest
   unfold CommitmentKept
@@ -79,7 +78,7 @@ theorem commitment_at {own : List (BitVec 64 × Nat)} {dx : DataMem} {M : Machin
 /-- The transcript's arguments. -/
 abbrev psC (ps : ProverState) (sp : Sponge) : ProverAsm.Statement.Bus.X64.PsArgs := ⟨sp, ps.proof, [], ⟨⟨248, aProof⟩, ⟨0, 8⟩, []⟩⟩
 
-theorem taken_at {own : List (BitVec 64 × Nat)} {dx : DataMem} {M : MachineData} (H : InMem d W z ps sp q) (hM : M.dmem = d) (hf : (own.filter fun c ↦ c.1 = aQ ∨ c.1 = aZ) = [(aQ, 409600), (aZ, 384)]) :
+theorem taken_at {own : List (BitVec 64 × Nat)} {dx : DataMem} {M : MachineData} (H : InMem d W z ps q) (hM : M.dmem = d) (hf : (own.filter fun c ↦ c.1 = aQ ∨ c.1 = aZ) = [(aQ, 409600), (aZ, 384)]) :
     takenLater own (psC ps sp).heap ⟨aEv, aTb, aNodes⟩ aQ aZ (mxC dx) M = takP := by
   unfold takenLater
   rw [xf_eq, hM, data_blocks H, hf]
@@ -88,7 +87,7 @@ theorem taken_at {own : List (BitVec 64 × Nat)} {dx : DataMem} {M : MachineData
 /-- The blocks of the `Layout`, as its drop frees them. -/
 abbrev layC (d : DataMem) : List (BitVec 64 × Nat) := ProverAsm.Contract.Bus.LayoutDrop.layoutBlocks L1 d (fA 1896)
 
-theorem lay_mem_at (H : InMem d W z ps sp q) {b : BitVec 64 × Nat} (h : b ∈ layC d) : b ∈ ownC ∧ b.1.toNat < 0x1010e2d0 := by
+theorem lay_mem_at (H : InMem d W z ps q) {b : BitVec 64 × Nat} (h : b ∈ layC d) : b ∈ ownC ∧ b.1.toNat < 0x1010e2d0 := by
   have h := (lay_perm H).subset h
   have h1 := toB_at h
   have h2 := own_pos (List.mem_append_left regsR h)
@@ -105,28 +104,28 @@ omit [Host] [End] in
 /-- A byte written after the entry is of the frame or of a held block. -/
 theorem rest_at {e : Ent} (he : e ∈ restC W z ps sp q) :
     (0x3FE490 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x3FF008) ∨ (e.1, e.2.1) ∈ ownC := by
-  have h : (e.1, e.2.1) ∈ (fw.map (fun p ↦ (fA p.1, 8)) ++ [(fA 960, 240), (fA 1896, 208), (fA 2392, 24)]) ++ ownC := by
+  have h : (e.1, e.2.1) ∈ (trR ++ (fw.map (fun p ↦ (fA p.1, 8)) ++ [(fA 1896, 208), (fA 2392, 24)])) ++ ownC := by
     have := List.mem_map_of_mem (f := fun e : Ent ↦ (e.1, e.2.1)) he
-    unfold restC heapE at this
+    unfold restC trE fixE heapE at this
     simp only [List.map_append, List.map_map, List.map_cons, List.map_nil] at this
-    rw [List.append_assoc]
+    rw [List.append_assoc, List.append_assoc]
     exact this
   refine (List.mem_append.1 h).imp (fun h ↦ ?_) id
-  exact (show ∀ r ∈ fw.map (fun p ↦ (fA p.1, 8)) ++ [(fA 960, 240), (fA 1896, 208), (fA 2392, 24)], 0x3FE490 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x3FF008 by decide +kernel) _ h
+  exact (show ∀ r ∈ trR ++ (fw.map (fun p ↦ (fA p.1, 8)) ++ [(fA 1896, 208), (fA 2392, 24)]), 0x3FE490 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x3FF008 by decide +kernel) _ h
 
 omit [Host] [End] in
 /-- **The blocks and the bytes of the cut.** -/
 theorem parts (V : Vals W z ps sp q) : Parts W sizesC ownC (restC W z ps sp q) where
   honest := V.honest
   args := argsC V
-  blocks := own_eq
+  blocks b := by rw [show blocksAt 0x10100750 sizesC = ownC from own_eq]
   lay := own_lay
   at' r hr := by have := own_at hr; omega
   pos r hr := own_pos hr
   rest e he := (rest_at he).imp (fun h ↦ by omega) id
   saved o ho := by
     have h : ∀ o ∈ [2888, 2896, 2904, 2912, 2920, 2928], (o, 0) ∈ fw := by decide +kernel
-    exact List.mem_append_left _ (List.mem_map.2 ⟨_, h o ho, rfl⟩)
+    exact List.mem_append_right _ (List.mem_append_left _ (List.mem_map.2 ⟨_, h o ho, rfl⟩))
 
 /-- The memory at the cut. -/
 abbrev dmC (d : DataMem) (W : Witness) (z : List E × E) (ps : ProverState) (sp : Sponge) (q : List K) : DataMem := dmB d W (restC W z ps sp q)
@@ -142,7 +141,9 @@ structure Now (G C : Label → Nat) (σ : RtState) (d : DataMem) (W : Witness) (
 variable (P : Now G C σ d W z ps sp q)
 include P
 
-theorem Now.inMem : InMem (dmC d W z ps sp q) W z ps sp q := fun _ he ↦ P.proc.now.holds he
+theorem Now.inMem : InMem (dmC d W z ps sp q) W z ps q := fun _ he ↦ P.proc.now.holds ((List.mem_append.1 he).elim (List.mem_append_left _) fun h ↦ List.mem_append_right _ (List.mem_append_right _ h))
+
+theorem Now.inTr : InTr (dmC d W z ps sp q) sp 248 aProof 248 := fun _ he ↦ P.proc.now.holds (List.mem_append_right _ (List.mem_append_left _ he))
 
 theorem Now.kept : ExecKept ProverAsm.Witness.States.holeLib sC (held σL) none 2 pE wE tbP cellW (C scratchDtpoffLabel) (scW C) [] [] (mxC (dxC G C W)) (held σ) 2 pE wE (scW C) ownC 0 (mdC (dmC d W z ps sp q)) :=
   P.proc.kept (by unfold fA; rfl)
@@ -174,7 +175,7 @@ theorem Now.returned (cd : Nat) : CommitReturned cd sInput ProverAsm.Witness.Sta
     transcript := by
       refine ⟨V.holds, rfl, rfl, ?_, fun b hb ↦ ?_⟩
       · rw [xf_eq]
-        exact ps_at H V (P.proc.live.2 (.inl (t _ (by simp [takP])))) (P.proc.mapped (by decide)) (P.proc.now.file.table _ ProverAsm.Witness.TwoState.rc_table).1
+        exact ps_at H V P.inTr (P.proc.live.2 (.inl (t _ (by simp [takP])))) (P.proc.mapped (by decide)) (P.proc.now.file.table _ ProverAsm.Witness.TwoState.rc_table).1
       · obtain rfl := List.mem_singleton.1 (show b ∈ [(aProof, 248)] from hb)
         exact t _ (by simp [takP])
     commitment := P.commitment

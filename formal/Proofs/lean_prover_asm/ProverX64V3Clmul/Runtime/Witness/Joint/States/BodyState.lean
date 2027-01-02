@@ -95,7 +95,7 @@ def dmB (d : DataMem) (W : Witness) (es : List Ent) : DataMem := mem d (progE W 
 structure Parts (W : Witness) (sizes : List Nat) (own : List (BitVec 64 × Nat)) (es : List Ent) : Prop where
   honest : Honest W
   args : Grown.Args sizes (progE W ++ es)
-  blocks : blocksAt 0x10100750 sizes = own
+  blocks : ∀ b, b ∈ blocksAt 0x10100750 sizes ↔ b ∈ own
   lay : LayOk own
   at' : ∀ r ∈ own, 0x10100760 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x1c000000
   pos : ∀ r ∈ own, 0 < r.2
@@ -144,10 +144,10 @@ theorem Proc.blk {p : BitVec 64} (h : InRegions own p) : (σL.own p ∧ ¬ (held
   obtain ⟨b, hb, h⟩ := h
   have h1 := P.parts.at' _ hb
   have h2 := (NativeRustcX64.Sym.inRange_iff (by omega)).1 h
-  exact ⟨P.now.block_own (by rw [show blocksAt 0x10100750 sizes = own from P.parts.blocks]; exact hb) h, by omega, by omega⟩
+  exact ⟨P.now.block_own ((P.parts.blocks _).2 hb) h, by omega, by omega⟩
 
 theorem Proc.live {b : BitVec 64 × Nat} : b ∈ (held σ).live ↔ b ∈ own ∨ b ∈ σL.live := by
-  rw [← P.parts.blocks]
+  rw [← P.parts.blocks b]
   exact P.heap.live b
 
 /-- **Off the frame and the runtime's bytes the memory is the entry's.** -/
@@ -177,7 +177,7 @@ theorem Proc.ok {p : BitVec 64} (h : (0x100000 ≤ p.toNat ∧ p.toNat < 0x40000
   have o : Ok C 0x400000 σ (mgC (dmB d W es)) p := by
     rcases h with h | ⟨b, hb, h⟩
     · exact A.arg_ok (r := (0x100000#64, 0x300000)) ⟨by decide, .inl (by decide)⟩ ((rg 0x100000 0x300000 (by decide) (by decide)).2 (by omega))
-    · exact A.arg_ok (r := b) ⟨P.parts.pos _ hb, .inr (by rw [show blocksAt 0x10100750 sizes = own from P.parts.blocks]; exact hb)⟩ h
+    · exact A.arg_ok (r := b) ⟨P.parts.pos _ hb, .inr ((P.parts.blocks _).2 hb)⟩ h
   have hn : (0x100000 ≤ p.toNat ∧ p.toNat < 0x400000) ∨ (0x10100760 ≤ p.toNat ∧ p.toNat < 0x1c000000) := h.imp id fun h ↦ (P.blk h).2
   refine ⟨o, fun e ↦ ?_, fun hx ↦ o.work (.inr ?_), fun i hi hx ↦ by have := WarmState.tls_at P.hT hi hx; omega, fun ⟨r, hr, hx⟩ ↦ by have := image_where P.hF (List.mem_append_left _ hr) hx; omega⟩
   · have := ProverAsm.Witness.WriterStart.task_at P.hF ProverAsm.Witness.WriterStart.task_self

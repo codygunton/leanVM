@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 `Grown.lean` has the clauses for a machine whose stack is at `0x800008`, off all arguments. A callee of `prove_execution` has its stack below the body's frame, with the return address at `0x3FE488`, so the arguments are off that
 stack where they are in the frame, in the caller's objects below `0x1FF008` or in a heap block (`Out`).
 
-`At`: the machine `m` has the memory of a state of `Grown.lean`, and that RSP. `rt`, `regions`, `regionsRo`, `shared`, `panic`, `tables`, `regsOff` are the clauses for it. The other clauses of `Grown.lean` name no stack.
+`At`: the machine `m` has the memory of a state of `Grown.lean`, and that RSP. `rt`, `regionsRo`, `shared`, `panic`, `scratch`, `tables`, `regsOff` are the clauses for it. The other clauses of `Grown.lean` name no stack.
 -/
 
 namespace ProverAsm.Witness.LowStack
@@ -26,8 +26,9 @@ open ProverAsm.Witness.States (holeLib)
 /-- A byte that is not on the callee's stack. -/
 def Far (q : BitVec 64) : Prop := q.toNat < 0x1FF008 ∨ 0x3FE490 ≤ q.toNat
 
-/-- An argument off the callee's stack. -/
-def Out (ns : List Nat) (r : BitVec 64 × Nat) : Prop := Arg ns r ∧ (r.1.toNat + r.2 ≤ 0x1FF008 ∨ 0x3FE490 ≤ r.1.toNat)
+/-- A region of the arguments, off the callee's stack: a part of the caller's frames or of a held block. -/
+def Out (ns : List Nat) (r : BitVec 64 × Nat) : Prop :=
+  (∃ R, Arg ns R ∧ R.1.toNat ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ R.1.toNat + R.2) ∧ 0 < r.2 ∧ (r.1.toNat + r.2 ≤ 0x1FF008 ∨ 0x3FE490 ≤ r.1.toNat)
 
 /-- **The entry of a callee**: `m` has the memory of the state `M`, and its stack is below the body's frame. -/
 structure At [Host] [End] (G C : Label → Nat) (S : Nat) (σ : RtState) (d : DataMem) (ns : List Nat) (es : List Ent) (M m : MachineData) : Prop where
@@ -56,10 +57,35 @@ theorem At.offStack {a : BitVec 64} {n : Nat} (hw : NoWrap a n) (hp : 0 < n) (hq
   rw [h.rsp, show (0x3FE488#64 : BitVec 64) = BitVec.ofNat 64 0x3FE488 from rfl, ProverAsm.Witness.WriterStart.low_of (by omega) (by decide), ProverAsm.Witness.EntryLoaded.nat_ofNat (by omega)]
   omega
 
+theorem At.outWrap (hr : Out ns r) : NoWrap r.1 r.2 := by
+  obtain ⟨⟨R, hR, h1, h2⟩, -⟩ := hr
+  have := h.base.args.wrap hR
+  unfold NoWrap at *
+  omega
+
+/-- A byte of the region is one of its frame or block. -/
+theorem At.outByte (hr : Out ns r) (hq : InRange r.1 r.2 q) : ∃ R, Arg ns R ∧ InRange R.1 R.2 q := by
+  have h1 := (NativeRustcX64.Sym.inRange_iff (h.outWrap hr)).1 hq
+  obtain ⟨⟨R, hR, h2, h3⟩, -⟩ := hr
+  exact ⟨R, hR, (NativeRustcX64.Sym.inRange_iff (h.base.args.wrap hR)).2 (by omega)⟩
+
+theorem At.wrapOf (hr : Out ns r ∨ r = itR ∨ Fix r) : NoWrap r.1 r.2 ∧ 0 < r.2 := by
+  rcases hr with hr | hr
+  · exact ⟨h.outWrap hr, hr.2.1⟩
+  · exact h.base.wrap (.inr hr)
+
+/-- What the clauses need of a byte, for the machine of `Grown.lean`. -/
+theorem At.ok (hr : Out ns r ∨ r = itR ∨ Fix r) (hq : InRange r.1 r.2 q) : Ok C 0x400000 σ M q := by
+  rcases hr with hr | hr
+  · obtain ⟨R, hR, hq⟩ := h.outByte hr hq
+    exact h.base.arg_ok hR hq
+  · exact h.base.ok (.inr hr) hq
+
 /-- The regions that a contract names, off the callee's stack. -/
 theorem At.far (hr : Out ns r ∨ r = itR ∨ Fix r) (hq : InRange r.1 r.2 q) : Far q := by
-  rcases hr with ⟨hr, h1⟩ | rfl | hr
-  · have := (NativeRustcX64.Sym.inRange_iff (h.base.args.wrap hr)).1 hq
+  rcases hr with hr | rfl | hr
+  · have := (NativeRustcX64.Sym.inRange_iff (h.outWrap hr)).1 hq
+    have := hr.2.2
     unfold Far
     omega
   · have hq : InRange (tbP + addrOf inTaskDtpoffLabel) 1 q := by rw [WarmProve.tb_eq]; exact hq
@@ -69,13 +95,17 @@ theorem At.far (hr : Out ns r ∨ r = itR ∨ Fix r) (hq : InRange r.1 r.2 q) : 
     unfold Far
     omega
 
-omit h [End] [Host] in
-theorem kind_of [Host] [End] (hr : Out ns r ∨ r = itR ∨ Fix r) : Kind ns r := hr.imp_left (·.1)
-
-theorem At.off (hr : Out ns r ∨ r = itR ∨ Fix r) : OffStack m S r.1 r.2 := h.offStack (h.base.wrap (kind_of hr)).1 (h.base.wrap (kind_of hr)).2 fun _ ↦ h.far hr
+theorem At.off (hr : Out ns r ∨ r = itR ∨ Fix r) : OffStack m S r.1 r.2 := h.offStack (h.wrapOf hr).1 (h.wrapOf hr).2 fun _ ↦ h.far hr
 
 theorem At.reg (hr : Out ns r ∨ r = itR ∨ Fix r) : OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ (held σ).own (ProverAsm.Statement.Commit.off r.1 i)) ∧ GotApart r.1 r.2 :=
-  ⟨h.off hr, (h.base.reg (kind_of hr)).2⟩
+  ⟨h.off hr, fun _ hi ↦ (h.ok hr (ProverAsm.Runtime.inRange_add hi)).own, fun l hl i hi hx ↦ (h.ok hr hx).got l hl i hi (by unfold InRange; rw [BitVec.sub_self]; decide)⟩
+
+/-- An argument and what is no argument have no common byte. -/
+theorem At.outApart {r' : BitVec 64 × Nat} (hr : Out ns r) (hr' : r' = itR ∨ Fix r') : Apart r.1 r.2 r'.1 r'.2 := by
+  obtain ⟨⟨R, hR, h1, h2⟩, -⟩ := hr
+  have := h.base.arg_apart hR hr'
+  unfold Apart at *
+  omega
 
 theorem At.rt : RtPre holeLib S (held σ) m := by
   have hS := h.room
@@ -96,18 +126,14 @@ theorem At.rt : RtPre holeLib S (held σ) m := by
     rw [e, ProverAsm.Witness.EntryLoaded.nat_add (by omega)] at this
     omega
 
-theorem At.regions {rs ts : List (BitVec 64 × Nat)} (hr : ∀ r ∈ rs, Out ns r) (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (ht : ∀ t ∈ ts, Fix t)
-    (hpt : ts.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) : Regions (held σ) m S (rs ++ [itR] ++ ts) := by
-  refine ⟨fun r hx ↦ h.reg ?_, (h.base.regions (fun r hx ↦ (hr r hx).1) hp ht hpt).2⟩
-  rcases List.mem_append.1 hx with hx | hx
-  · exact (List.mem_append.1 hx).imp (hr r) fun hx ↦ .inl (List.mem_singleton.1 hx)
-  · exact .inr (.inr (ht r hx))
-
 theorem At.regionsRo {rs ts : List (BitVec 64 × Nat)} (hr : ∀ r ∈ rs, Out ns r) (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (ht : ∀ t ∈ ts, Fix t) :
     RegionsRo (held σ) m S (rs ++ [itR]) ts := by
-  refine ⟨?_, fun t hx ↦ h.reg (.inr (.inr (ht t hx))), (h.base.regionsRo (fun r hx ↦ (hr r hx).1) hp ht).2.2⟩
-  have := h.regions hr hp (ts := []) (fun _ hx ↦ absurd hx List.not_mem_nil) List.Pairwise.nil
-  rwa [List.append_nil] at this
+  refine ⟨⟨fun r hx ↦ h.reg ?_, List.pairwise_append.2 ⟨hp, List.pairwise_singleton _ _, fun r hx r' hx' ↦ h.outApart (hr r hx) (.inl (List.mem_singleton.1 hx'))⟩⟩, fun t hx ↦ h.reg (.inr (.inr (ht t hx))), fun t hx r hx' ↦ Or.symm ?_⟩
+  · exact (List.mem_append.1 hx).imp (hr r) fun hx ↦ .inl (List.mem_singleton.1 hx)
+  · rcases List.mem_append.1 hx' with hx' | hx'
+    · exact h.outApart (hr r hx') (.inr (ht t hx))
+    · obtain rfl := List.mem_singleton.1 hx'
+      exact h.base.task_apart (ht t hx)
 
 /-- The same without `IN_TASK`. -/
 theorem At.regionsRo' {rs ts : List (BitVec 64 × Nat)} (hr : ∀ r ∈ rs, Out ns r) (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (ht : ∀ t ∈ ts, Fix t) :
@@ -122,20 +148,41 @@ theorem At.workAt (hq : DispatchReads pE wE 2 cellW m.dmem q ∨ WorkerMem (held
   omega
 
 theorem At.shared {L ro : List (BitVec 64 × Nat)} (hL : ∀ r ∈ L, Out ns r ∨ r = itR ∨ (Fix r ∧ r ∈ ro)) : SharedApart (held σ) S pE wE 2 cellW (scW C) L m ro := by
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h.base.shared (L := L) (ro := ro) fun r hr ↦ (hL r hr).imp_left (·.1)
+  have k : ∀ r ∈ L, Out ns r ∨ r = itR ∨ Fix r := fun r hr ↦ (hL r hr).imp_right (·.imp_right (·.1))
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h.base.shared (L := []) (ro := []) fun r hr ↦ absurd hr List.not_mem_nil
   have hw : ∀ q, _ → Far q := fun q ↦ h.workAt (q := q)
   rw [h.dmem] at hw
   unfold SharedApart
   rw [h.dmem]
-  refine ⟨h1, h2, h3, fun q hq ↦ ⟨fun hx ↦ h.stackAt hx (hw q hq), (h4 q hq).2⟩, fun h2 q hq ↦ ⟨fun hx ↦ h.stackAt hx ?_, (h5 h2 q hq).2⟩, h6⟩
-  obtain ⟨r0, hr0, hx0⟩ := WarmProve.ro_fixed hq
-  have := image_where h.base.hF (List.mem_append_left _ hr0) hx0
-  unfold Far
-  omega
+  refine ⟨h1, h2, h3, fun q hq ↦ ?_, fun h2 q hq ↦ ?_, h6⟩
+  · obtain ⟨-, g2, g3, g4⟩ := h4 q hq
+    refine ⟨fun hx ↦ h.stackAt hx (hw q hq), g2, g3, fun ⟨r, hr, hx⟩ ↦ ?_⟩
+    rcases List.mem_append.1 hr with hr | hr
+    · exact g4 ⟨r, List.mem_append_left _ hr, hx⟩
+    · exact (h.ok (k r hr) hx).work hq
+  · obtain ⟨-, g2, g3, g4, -⟩ := h5 h2 q hq
+    obtain ⟨r0, hr0, hx0⟩ := WarmProve.ro_fixed hq
+    have h0 := image_where h.base.hF (List.mem_append_left _ hr0) hx0
+    refine ⟨fun hx ↦ h.stackAt hx (by unfold Far; omega), g2, g3, g4, fun r hr hx ↦ ?_⟩
+    rcases hL r hr with hr | rfl | hr
+    · obtain ⟨R, hR, hx⟩ := h.outByte hr hx
+      have := h.base.args.byte hR hx
+      omega
+    · have hx : InRange (tbP + addrOf inTaskDtpoffLabel) 1 q := by rw [WarmProve.tb_eq]; exact hx
+      have := WriterStart.task_at h.base.hF hx
+      omega
+    · exact hr.2
 
-theorem At.panic {L : List (BitVec 64 × Nat)} (hL : ∀ r ∈ L, Kind ns r) : PanicFree S (L ++ (scW C).regions 2) m := by
-  obtain ⟨h1, h2⟩ := h.base.panic hL
-  exact ⟨h.offStack h1.1 (by decide) fun q hq ↦ h.workAt (.inl (panicByte hq)), h2⟩
+theorem At.panic {L : List (BitVec 64 × Nat)} (hL : ∀ r ∈ L, Out ns r ∨ r = itR ∨ Fix r) : PanicFree S (L ++ (scW C).regions 2) m := by
+  obtain ⟨h1, h2⟩ := h.base.panic (L := []) fun r hr ↦ absurd hr List.not_mem_nil
+  refine ⟨h.offStack h1.1 (by decide) fun q hq ↦ h.workAt (.inl (panicByte hq)), fun q hq ⟨r, hr, hx⟩ ↦ ?_⟩
+  rcases List.mem_append.1 hr with hr | hr
+  · obtain ⟨r0, hr0, hq⟩ := hq
+    obtain rfl := List.mem_singleton.1 hr0
+    exact (h.ok (hL r hr) hx).work (.inl (panicByte hq))
+  · exact h2 q hq ⟨r, List.mem_append_right _ hr, hx⟩
+
+theorem At.scratch {L : List (BitVec 64 × Nat)} (hL : ∀ r ∈ L, Out ns r ∨ r = itR ∨ Fix r) : ScratchPre 2 (scW C) L := fun _ hq ⟨r, hr, hx⟩ ↦ (h.ok (hL r hr) hx).regs hq
 
 theorem At.regsOff : ∀ q, InRegions ((scW C).regions 2) q → ¬ scratchRet m S q := fun q hq hx ↦ h.stackAt hx (by
   have := regs_low h.base.hT hq

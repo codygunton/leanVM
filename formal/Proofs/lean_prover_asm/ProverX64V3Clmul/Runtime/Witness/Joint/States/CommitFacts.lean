@@ -28,8 +28,11 @@ open XmssAsm.Witness (HoldsAt)
 
 set_option maxRecDepth 100000
 
-/-- **The bytes are in the memory `d`.** -/
-def InMem (d : DataMem) (W : Witness) (z : List E × E) (ps : ProverState) (sp : Sponge) (q : List K) : Prop := ∀ e ∈ esC W z ps sp q, HoldsAt d e.1 e.2.2
+/-- **The program's bytes and those that no code changes up to the opening are in the memory `d`.** -/
+def InMem (d : DataMem) (W : Witness) (z : List E × E) (ps : ProverState) (q : List K) : Prop := ∀ e ∈ progE W ++ fixE W z ps q, HoldsAt d e.1 e.2.2
+
+/-- **The transcript's words are in the memory `d`.** -/
+def InTr (d : DataMem) (sp : Sponge) (cap : Nat) (p : BitVec 64) (n : Nat) : Prop := ∀ e ∈ trE sp cap p n, HoldsAt d e.1 e.2.2
 
 variable {d : DataMem} {W : Witness} {z : List E × E} {ps : ProverState} {sp : Sponge} {q : List K}
 
@@ -38,12 +41,12 @@ theorem fw_lt : ∀ p ∈ fw, p.2 < 2 ^ 64 := by decide +kernel
 theorem fo (a b : Nat) : off (fA a) b = fA (a + b) := by unfold fA off; rw [← BitVec.ofNat_add, Nat.add_assoc]
 
 section
-variable (H : InMem d W z ps sp q)
+variable (H : InMem d W z ps q)
 include H
 
 /-- A word of the frame. -/
 theorem word {o v : Nat} (h : (o, v) ∈ fw) : UsizeAt d (fA o) v :=
-  usizeAt_of (H (fA o, 8, w v) (by unfold esC; exact List.mem_append_right _ (List.mem_append_left _ (List.mem_map.2 ⟨_, h, rfl⟩)))) (fw_lt _ h)
+  usizeAt_of (H (fA o, 8, w v) (List.mem_append_right _ (List.mem_append_left _ (List.mem_map.2 ⟨_, h, rfl⟩)))) (fw_lt _ h)
 
 theorem wordAt {o v : Nat} (h : (o, v) ∈ fw) : WordAt d (fA o) 8 v := ProverAsm.Bus.X64.wordAt_of_usizeAt (word H h)
 
@@ -51,18 +54,14 @@ theorem wordAt {o v : Nat} (h : (o, v) ∈ fw) : WordAt d (fA o) 8 v := ProverAs
 theorem vec {o n : Nat} {p : BitVec 64} (h : (o, n) ∈ fw ∧ (o + 8, p.toNat) ∈ fw ∧ (o + 16, n) ∈ fw) (hp : n < 2 ^ 63 ∧ p ≠ 0 ∧ p.toNat % 8 = 0) : VecAt d (fA o) p n :=
   ⟨n, word H h.1, by rw [fo]; exact word H h.2.1, by rw [fo]; exact word H h.2.2, Nat.le_refl _, hp.1, hp.2.1, hp.2.2⟩
 
-theorem heap {e : Ent} (h : e ∈ heapE W z ps q) : HoldsAt d e.1 e.2.2 := H e (by
-  unfold esC
-  exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ h)))
+theorem heap {e : Ent} (h : e ∈ heapE W z ps q) : HoldsAt d e.1 e.2.2 := H e (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ h)))
 
 theorem big {e : Ent} (i : Nat) (h : [
     (aQ, 409600, q.flatMap K.toBytes), (aEv, 528, (nttEvals 11).flatMap K.toBytes), (aTb, 67584, (nttTables 11).flatMap K.toBytes), (aNodes, 131040, (cutNodes 11 0 (wordQ q)).flatMap KeccakHash.digestBytes),
     (aCw, 917504, (cwQ q).flatMap K.toBytes), (aZ, 384, z.1.flatMap E.toBytes), (aProof, 248, ps.proof), (aV0, 864, vecsB W 36 116 0), (aV1, 648, vecsB W 27 152 36)][i]? = some e) : HoldsAt d e.1 e.2.2 :=
   heap H (by unfold heapE; exact List.mem_append_right _ (List.mem_append_left _ (List.mem_of_getElem? h)))
 
-theorem other {e : Ent} (i : Nat) (h : [(fA 960, 240, spB sp), (fA 1896, 208, (layoutW hp0 L1).flatMap w), (fA 2392, 24, z.2.toBytes)][i]? = some e) : HoldsAt d e.1 e.2.2 := H e (by
-  unfold esC
-  exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ (List.mem_of_getElem? h))))
+theorem other {e : Ent} (i : Nat) (h : [(fA 1896, 208, (layoutW hp0 L1).flatMap w), (fA 2392, 24, z.2.toBytes)][i]? = some e) : HoldsAt d e.1 e.2.2 := H e (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ (List.mem_of_getElem? h))))
 
 /-! ## The commitment -/
 
@@ -104,7 +103,7 @@ theorem backing_at (V : Vals W z ps sp q) : Deployment.C4.Target.DataBacking d (
 theorem committed_at (V : Vals W z ps sp q) (hm : Mapped d (fA 2192) 240) : CommittedAt d (fA 2192) ⟨aEv, aTb, aNodes⟩ 16 1 q aZ z.1 z.2 := by
   unfold CommittedAt StackClaimAt ProverAsm.Statement.Whir.VecEAt ProverAsm.Statement.Whir.EsAt
   simp only [fo, Nat.reduceAdd, V.point]
-  exact ⟨hm, data_at H V, ⟨⟨vec H (by decide +kernel) (by decide), noWrap_of (by decide), big H (e := (aZ, 384, z.1.flatMap E.toBytes)) 5 rfl⟩, word H (by decide +kernel), other H (e := (fA 2392, 24, z.2.toBytes)) 2 rfl⟩,
+  exact ⟨hm, data_at H V, ⟨⟨vec H (by decide +kernel) (by decide), noWrap_of (by decide), big H (e := (aZ, 384, z.1.flatMap E.toBytes)) 5 rfl⟩, word H (by decide +kernel), other H (e := (fA 2392, 24, z.2.toBytes)) 1 rfl⟩,
     word H (by decide +kernel), word H (by decide +kernel)⟩
 
 /-- The blocks of the commitment. -/
@@ -118,29 +117,44 @@ theorem data_blocks : ProverAsm.Commit.X64.Keep.dataBlocks ⟨aEv, aTb, aNodes�
 
 /-! ## The transcript -/
 
-theorem ps_at {σ : RtState} [Kraken.Labels] (V : Vals W z ps sp q) (hl : (aProof, 248) ∈ σ.live) (hm : Mapped d aProof 248) (hr : ProverAsm.Statement.TranscriptTier.RcAt d) :
-    ProverAsm.Statement.Bus.X64.PsPre σ (fA 960) ⟨sp, ps.proof, [], ⟨⟨248, aProof⟩, ⟨0, 8⟩, []⟩⟩ d := by
+/-- **The transcript**, with the proof `pf` in the block at `p`. -/
+theorem ps_in {σ : RtState} [Kraken.Labels] {s' : Sponge} {pf : List UInt8} {cap p : BitVec 64} (T : InTr d s' cap.toNat p pf.length) (hp : HoldsAt d p pf) (hb : s'.pending.length ≤ rateScalars) (hg : s'.ground = none)
+    (hc : pf.length ≤ cap.toNat ∧ cap ≠ 0 ∧ 0x400000 ≤ p.toNat ∧ p.toNat + cap.toNat ≤ 2 ^ 63) (hl : (p, cap.toNat) ∈ σ.live) (hm : Mapped d p cap.toNat) (hr : ProverAsm.Statement.TranscriptTier.RcAt d) :
+    ProverAsm.Statement.Bus.X64.PsPre σ (fA 960) ⟨s', pf, [], ⟨⟨cap, p⟩, ⟨0, 8⟩, []⟩⟩ d := by
   have e : ∀ k, fA 960 + BitVec.ofNat 64 k = fA (960 + k) := fo 960
   have e1 : fA 1200 + 8#64 = fA 1208 := fo 1200 8
   have e2 : fA 1200 + 16#64 = fA 1216 := fo 1200 16
   have e3 : fA 1224 + 8#64 = fA 1232 := fo 1224 8
   have e4 : fA 1224 + 16#64 = fA 1240 := fo 1224 16
-  refine ⟨⟨⟨_, spB_state V.holds.bound V.ground, other H (e := (fA 960, 240, spB sp)) 0 rfl⟩, ⟨?_, ?_, big H (e := (aProof, 248, ps.proof)) 6 rfl⟩, ?_, fun b hb ↦ absurd hb List.not_mem_nil, rfl, fun i hi ↦ absurd hi (Nat.not_lt_zero i), ?_⟩, V.ground, hr⟩
+  have at' : ∀ {i : Nat} {o v : Nat}, (trE s' cap.toNat p pf.length)[i]? = some (fA o, 8, w v) → v < 2 ^ 64 → WordAt d (fA o) 8 v := fun hi hv ↦ ProverAsm.Bus.X64.wordAt_of_usizeAt (usizeAt_of (T _ (List.mem_of_getElem? hi)) hv)
+  have blk : ∀ b ∈ (⟨cap, p⟩ : ProverAsm.Statement.TranscriptTier.VecHdr).block 1, b = (p, cap.toNat) := fun b hb ↦ by
+    simpa [ProverAsm.Statement.TranscriptTier.VecHdr.block, show ¬ cap = 0#64 from hc.2.1] using hb
+  have f9 : (fA 960).toNat = 0x3FE850 := by decide
+  refine ⟨⟨⟨_, spB_state hb hg, T (fA 960, 240, spB s') List.mem_cons_self⟩, ⟨?_, ?_, hp⟩, ?_, fun b hb ↦ absurd hb List.not_mem_nil, rfl, fun i hi ↦ absurd hi (Nat.not_lt_zero i), ?_⟩, hg, hr⟩
   · rw [e]
     unfold ProverAsm.Statement.TranscriptTier.VecHdrAt
-    rw [show 960 + ProverAsm.Statement.TranscriptTier.proofOff = 1200 from rfl, e1, e2, V.proof]
-    exact ⟨wordAt H (v := 248) (by decide +kernel), wordAt H (v := aProof.toNat) (by decide +kernel), wordAt H (by decide +kernel), Nat.le_refl _⟩
+    rw [show 960 + ProverAsm.Statement.TranscriptTier.proofOff = 1200 from rfl, e1, e2]
+    exact ⟨at' (i := 1) rfl (by omega), at' (i := 2) rfl (by omega), at' (i := 3) (v := pf.length) rfl (by omega), hc.1⟩
   · intro b hb
-    obtain rfl := List.mem_singleton.1 (show b ∈ [(aProof, 248)] from hb)
-    exact ⟨hl, hm, noWrap_of (by decide)⟩
+    obtain rfl := blk b hb
+    exact ⟨hl, hm, noWrap_of (show p.toNat + cap.toNat ≤ 2 ^ 64 by omega)⟩
   · rw [e]
     unfold ProverAsm.Statement.TranscriptTier.VecHdrAt
     rw [show 960 + ProverAsm.Statement.TranscriptTier.openingsOff = 1224 from rfl, e3, e4]
     exact ⟨wordAt H (v := 0) (by decide +kernel), wordAt H (v := 8) (by decide +kernel), wordAt H (v := 0) (by decide +kernel), Nat.le_refl _⟩
-  · show ProverAsm.Statement.TranscriptTier.Disjoint [(fA 960, 288), (aProof, 248)]
-    refine ⟨fun r hr ↦ ?_, List.pairwise_pair.2 (by unfold Apart; decide +kernel)⟩
+  · have hB : (⟨⟨cap, p⟩, ⟨0, 8⟩, []⟩ : ProverAsm.Statement.TranscriptTier.PsHeap).blocks = [(p, cap.toNat)] := by
+      simp [ProverAsm.Statement.TranscriptTier.PsHeap.blocks, ProverAsm.Statement.TranscriptTier.VecHdr.block, show ¬ cap = 0#64 from hc.2.1]
+    rw [hB]
+    show ProverAsm.Statement.TranscriptTier.Disjoint [(fA 960, 288), (p, cap.toNat)]
+    refine ⟨fun r hr ↦ ?_, List.pairwise_pair.2 (.inl (by dsimp only; omega))⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl <;> exact noWrap_of (by decide +kernel)
+    rcases hr with rfl | rfl
+    · exact noWrap_of (by decide +kernel)
+    · exact noWrap_of (show p.toNat + cap.toNat ≤ 2 ^ 64 by omega)
+
+theorem ps_at {σ : RtState} [Kraken.Labels] (V : Vals W z ps sp q) (T : InTr d sp 248 aProof 248) (hl : (aProof, 248) ∈ σ.live) (hm : Mapped d aProof 248) (hr : ProverAsm.Statement.TranscriptTier.RcAt d) :
+    ProverAsm.Statement.Bus.X64.PsPre σ (fA 960) ⟨sp, ps.proof, [], ⟨⟨248, aProof⟩, ⟨0, 8⟩, []⟩⟩ d :=
+  ps_in H (by rw [V.proof]; exact T) (big H (e := (aProof, 248, ps.proof)) 6 rfl) V.holds.bound V.ground ⟨Nat.le_of_eq V.proof, by decide, by decide, by decide⟩ hl hm hr
 
 /-! ## The `Layout` -/
 
@@ -153,7 +167,7 @@ theorem lay_of (h1 : HoldsAt d (fA 1896) ((layoutW hp0 L1).flatMap w)) (h2 : Hol
   layout_perm (a := 0x3FE490 + 1896) h1 h2 small1.1 (by decide) small1.2
 
 theorem lay_holds : HoldsAt d (fA 1896) ((layoutW hp0 L1).flatMap w) ∧ Holds d layB :=
-  ⟨other H (e := (fA 1896, 208, (layoutW hp0 L1).flatMap w)) 1 rfl, fun b hb ↦ heap H (e := (BitVec.ofNat 64 b.1, b.2.1, b.2.2.flatMap w)) (by
+  ⟨other H (e := (fA 1896, 208, (layoutW hp0 L1).flatMap w)) 0 rfl, fun b hb ↦ heap H (e := (BitVec.ofNat 64 b.1, b.2.1, b.2.2.flatMap w)) (by
     unfold heapE
     exact List.mem_append_left _ (List.mem_map.2 ⟨b, hb, rfl⟩))⟩
 
@@ -251,8 +265,8 @@ theorem virt_at (hW : Honest W) : ∀ s ∈ ProverX64V3Clmul.Shim.ProveJoin.BusI
 /-! ## The bytecode -/
 
 theorem code_at (hW : Honest W) : UsizeAt d 0x100088#64 0x101000 ∧ UsizeAt d 0x100090#64 W.layout.bytecode.length ∧ KsAt d 0x101000#64 W.layout.bytecode := by
-  have h1 := H (0x100088#64, 16, [0x101000, 32].flatMap w) (by unfold esC progE; exact List.mem_append_left _ List.mem_cons_self)
-  have h2 := H (0x101000#64, 256, W.layout.bytecode.flatMap K.toBytes) (by unfold esC progE; exact List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  have h1 := H (0x100088#64, 16, [0x101000, 32].flatMap w) (List.mem_append_left _ List.mem_cons_self)
+  have h2 := H (0x101000#64, 256, W.layout.bytecode.flatMap K.toBytes) (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
   rw [hW.code_length]
   exact ⟨ProverAsm.Witness.LayoutBuild.usz_ws h1 0 _ (by decide) (by decide) rfl (by decide), ProverAsm.Witness.LayoutBuild.usz_ws h1 1 _ (by decide) (by decide) rfl (by decide),
     noWrap_of (by rw [hW.code_length]; decide), h2⟩
