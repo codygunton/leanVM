@@ -341,11 +341,11 @@ theorem entry_read (he : LEntry c) (H : HypS c x K d0 w row rp wp p gA) (hi : i 
       have ee : ∀ {e : Sym} {j : Nat}, (∀ E' : Env, (∀ j, (j < 70 ∨ 75 ≤ j) → E'.vars j = g j) → e.eval E' = e.eval E) → gOf σR E j = e.eval E → e.eval (c8317R.envAt k (gOf σR E) st.data) = gOf σR E j :=
         fun h h' ↦ (h _ vl).trans h'.symm
       rcases hq with rfl | rfl | rfl | rfl | rfl
-      · exact (ee (j := 70) (fun E' h ↦ by rw [h 53 (by decide), h 56 (by decide)]; rfl) rfl).trans (z _)
-      · exact (ee (j := 71) (fun E' h ↦ by rw [h 23 (by decide), h 56 (by decide)]; rfl) rfl).trans (z _)
-      · exact (ee (j := 72) (fun E' h ↦ by rw [h 23 (by decide), h 57 (by decide)]; rfl) rfl).trans (z _)
-      · exact (ee (j := 73) (fun E' h ↦ by rw [h 23 (by decide), h 58 (by decide)]; rfl) rfl).trans (z _)
-      · exact (ee (j := 74) (fun E' h ↦ by rw [h 60 (by decide), h 56 (by decide)]; rfl) rfl).trans (z _)) (fun q hq ↦ absurd hq List.not_mem_nil) trivial
+      · exact (ee (j := 70) (fun E' h ↦ by show E'.vars 53 + E'.vars 56 = g 53 + g 56; rw [h 53 (by decide), h 56 (by decide)]) rfl).trans (z _)
+      · exact (ee (j := 71) (fun E' h ↦ by show E'.vars 23 + E'.vars 56 = g 23 + g 56; rw [h 23 (by decide), h 56 (by decide)]) rfl).trans (z _)
+      · exact (ee (j := 72) (fun E' h ↦ by show E'.vars 23 + (E'.vars 57 + E'.vars 57 * BitVec.ofNat 64 2) * BitVec.ofNat 64 8 = g 23 + (g 57 + g 57 * BitVec.ofNat 64 2) * BitVec.ofNat 64 8; rw [h 23 (by decide), h 57 (by decide)]) rfl).trans (z _)
+      · exact (ee (j := 73) (fun E' h ↦ by show E'.vars 23 + (E'.vars 58 + E'.vars 58 * BitVec.ofNat 64 2) * BitVec.ofNat 64 8 = g 23 + (g 58 + g 58 * BitVec.ofNat 64 2) * BitVec.ofNat 64 8; rw [h 23 (by decide), h 58 (by decide)]) rfl).trans (z _)
+      · exact (ee (j := 74) (fun E' h ↦ by show E'.vars 60 + E'.vars 56 * BitVec.ofNat 64 4 = g 60 + g 56 * BitVec.ofNat 64 4; rw [h 60 (by decide), h 56 (by decide)]) rfl).trans (z _)) (fun q hq ↦ absurd hq List.not_mem_nil) trivial
   obtain ⟨g1, hA2, hg1⟩ := At2.learnAll (fun _ _ _ ↦ Iff.rfl) entW (hA1.facts (P' := fun _ _ ↦ True) trivial) kR.2 fun _ _ ↦ trivial
   have hA2 : TAt k c c8317W (fun _ _ ↦ True) g1 st := hA2
   have l1 : ∀ j, (j < 100 ∨ 112 ≤ j) → g1 j = gOf σR E j := fun j hj ↦ hg1 j fun w hw e ↦ by
