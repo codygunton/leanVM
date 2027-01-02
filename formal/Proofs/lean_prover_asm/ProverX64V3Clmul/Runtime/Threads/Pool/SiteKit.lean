@@ -218,7 +218,7 @@ def row (C : SiteCert) (code : List Directive) : SiteRow where
   ret := C.ret
   n := C.over
   offs := []
-  kn := []
+  kn := C.kn
   C := C.cert
   ps := []
   M := C.fuel
