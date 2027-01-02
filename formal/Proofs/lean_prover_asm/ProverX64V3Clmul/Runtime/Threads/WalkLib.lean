@@ -34,9 +34,19 @@ library (`lib`, the C library's mapped code, is apart from the program's segment
 def LibOffProg (lib : Int64 → Prop) : Prop :=
   ∀ (c : List Directive) (k j : Nat), Placed c k → j < c.length → ¬ lib (Host.addrOf (k + j))
 
+/-- **No instruction of placed code is at a place of the C library**: the library's own sections are placed code too,
+and hold a place of the library (an entry's label), so only the instructions are kept off (`LibOffProg` is false beside
+`lib (label! "syscall")`). It follows from the library's text (`Start.libOffInstr_of`, `TextOk.off`). -/
+def LibOffInstr (lib : Int64 → Prop) : Prop :=
+  ∀ (c : List Directive) (k j : Nat) (i : Instr), Placed c k → c[j]? = some (.instr i) → ¬ lib (Host.addrOf (k + j))
+
 theorem progPc_of {code : List Directive} {k j : Nat} (hp : Placed code k) (hj : j < code.length) :
     ProgPc (Host.addrOf (k + j)) :=
   ⟨code, k, j, hp, hj, rfl⟩
+
+/-- `LibOffProg` asks more than `LibOffInstr`. -/
+theorem LibOffProg.instr {lib : Int64 → Prop} (h : LibOffProg lib) : LibOffInstr lib :=
+  fun c k j _ hp hj ↦ h c k j hp (List.getElem?_eq_some_iff.mp hj).1
 
 theorem LibOffProg.not_lib {lib : Int64 → Prop} (h : LibOffProg lib) {pc : Int64} (hp : ProgPc pc) : ¬ lib pc := by
   obtain ⟨c, k, j, hc, hj, rfl⟩ := hp

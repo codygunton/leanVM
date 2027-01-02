@@ -93,7 +93,7 @@ def endP (e x key : String) (f : ∀ [Kraken.Labels], Rec → Stop → Stop → 
       if !bad.isEmpty then (.fails (", ".intercalate bad), g) else
       if small then (.holds, g) else (.notChecked s!"open: that the root, the kept codeword and the tree's nodes are the specification's (2^{rowsLog s} rows are not hashed here); the rest holds", g) }
 
-def commitEnd (e x key : String) (S : Nat) : Premise := endP e x key fun R s t ↦ endParts R s t S [] (commitResults s ++ commitFrame s) []
+def commitEnd (e x key : String) (S : Nat) : Premise := (endP e x key fun R s t ↦ endParts R s t S [] (commitResults s ++ commitFrame s) []).onRecords
 
 /-- `AtOodHeld`: the proof's block may have been freed and the whole frame written; the proof's new block is live. `OodPre`'s clauses are in `pre`. -/
 def atOodHeld (e x : String) (S : Nat) (pre : List Premise) : Premise :=
@@ -111,7 +111,7 @@ def atOodHeld (e x : String) (S : Nat) (pre : List Premise) : Premise :=
       | some r => match r.2.1 with
         | .fails w => (.fails s!"{r.1}: {w}", r.2.2)
         | _ => (r.2.1, r.2.2)
-      | none => p.check c }
+      | none => p.onRecords.check c }
 
 end
 

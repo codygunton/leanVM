@@ -124,6 +124,9 @@ jobs:
       - name: Write the claims' stack and the worker's chain from the pinned assembly (the proofs' default targets read them)
         if: inputs.targets == ''
         run: python3 -I formal/Proofs/lean_prover_asm/scripts/claim-stack-gen.py
+      - name: Write the list of the real-run rows (the proofs' default targets read it)
+        if: inputs.targets == ''
+        run: python3 -I formal/Proofs/lean_prover_asm/scripts/rows-gen.py
       # `place-gen.py` reads the image's lists. The scan reads what the three scripts wrote.
       - name: Write the host of the pinned functions (`ProverAsmWitnessPlace` reads it)
         if: inputs.targets == ''
@@ -187,12 +190,15 @@ jobs:
           Bridge/rustc_prover/build.sh
           git diff --exit-code -- Bridge/rustc_prover/SHA256SUMS
           Bridge/rustc_prover/ingest/wrappers.sh --check
+          python3 -I Bridge/rustc_prover/ingest/address-taken.py Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s
+          python3 -I Bridge/rustc_prover/ingest/address-taken-test.py Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s
           (cd Bridge && lake build ProverX64V3ClmulCode)
           Bridge/rustc_prover/ingest/faithful.sh --no-panic-skip
           python3 -I Proofs/lean_prover_asm/scripts/place-gen.py --check
           python3 -I Proofs/lean_prover_asm/scripts/image-gen.py --check
           python3 -I Proofs/lean_prover_asm/scripts/decoder-gen.py --check
           python3 -I Proofs/lean_prover_asm/scripts/claim-stack-gen.py --check
+          python3 -I Proofs/lean_prover_asm/scripts/rows-gen.py --check
       # The statement's lists of the pin's functions and tables, read again from the assembly by a parser that shares no
       # code with the ingestion: the kernel proves that both readers found the same (`ProverAsm/Inventory`). Its modules
       # are generated, so they are scanned for proof escapes here. The test changes an operand and a byte, and the

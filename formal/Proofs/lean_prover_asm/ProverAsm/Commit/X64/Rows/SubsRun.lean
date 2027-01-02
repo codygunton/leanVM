@@ -57,7 +57,7 @@ structure Rebuilt (rt : Runtime) (S : Nat) (σ0 : RtState) (N start deep maxG nl
   words : KsAt m0.dmem (reg m0 .rcx) msg
   lanes : ∀ t, lane t = laneMsg msg nl n (2 ^ (N - start)) t
   dim0 : 0 < N
-  fits : n * 2 ^ N ≤ 2 ^ 61
+  fits : n * 2 ^ N < 2 ^ 60
 
 /-- **With the plan on the frame**, and `i` numbers there. -/
 def CapS (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (N start deep maxG nl n : Nat) (ps : List Nat) (i : Nat)

@@ -259,7 +259,7 @@ theorem SegCall.posix {st st1 : MachineState} (h : SegCall D U W c m0 γ st.data
     (hfail : ∀ (σ' : RtState) (st' : MachineState), RtPost D.rt S γ.rt σ' (fun _ => False) st1.data st'.data →
       σ'.live = γ.rt.live → (reg st'.data .rax).setWidth 32 ≠ 0 → st'.pc = retOf st1.data →
       rspOf st'.data = rspOf st1.data + 8#64 → st'.data.df = false → B c m0 (i + 1) (γ.tok c.worker) st') :
-    RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st1
+    RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) D.stop st1
       (SegPost D U A W Q n B c m0 i γ st fun _ => False) :=
   have ⟨_, hk, he⟩ := hal
   (h.posixIn hU hA hi hS hcr hpc hk he rfl hsz hnw hout hoff hok hfail).call

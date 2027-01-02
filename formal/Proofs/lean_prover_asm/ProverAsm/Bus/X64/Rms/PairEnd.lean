@@ -15,7 +15,7 @@ pair (`h0`) or, the block's last pair done, the block's end (`e715`, `QE`).
 namespace ProverAsm.Bus.X64.Rms
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.Coarsen (add64 eq64)
@@ -29,7 +29,7 @@ set_option Elab.async false
 /-- **The block's end**: the accumulators the block's terms. -/
 def QE (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
     (m0 : MachineData) (p0 : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  RunInv R fullPairs index identity eq values m0 p0 g d ∧ BlkW eq p0 g ∧
+  RunInv R fullPairs index identity eq values m0 p0 g d ∧ BlkW 33 eq p0 g ∧
     AccInv Fh0 g (sumAt eq values p0 (g 33).toNat)
 
 end
@@ -69,6 +69,7 @@ end
 public section
 variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
   {values : Array E} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 /-- Where a pair's end goes. -/
 @[expose] def PairEnd (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
@@ -80,7 +81,7 @@ variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq
 theorem c474_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {p0 p : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 c474 (QB R fullPairs index identity eq values m0 p0 p Fc474) g st) :
-    Eventually (step1 Host.exe) (PairEnd (k := k) (S := S) R fullPairs index identity eq values m0 p0 p g) st := by
+    Eventually C.tr (PairEnd (k := k) (S := S) R fullPairs index identity eq values m0 p0 p g) st := by
   obtain ⟨hK, hsz, hlo, h20, h21, hF, hacc⟩ := hA.p.2
   have hp56 := pos_small hI hK
   have hl := pair_loads hI hS rfl hA hsz hlo h20 h21
@@ -97,7 +98,7 @@ theorem c474_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
     constructor
     · intro h; rw [h, BitVec.toNat_add]; simp; rw [hK.cur]; omega
     · intro h; apply BitVec.eq_of_toNat_eq; rw [h, BitVec.toNat_add, hK.cur]; simp; omega
-  refine At2.walk hp hA (cuts := [h0.i, 715]) (jt := jt) w9 ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [h0.i, 715]) (jt := jt) w9 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the next pair
     have c := hc.1
@@ -119,7 +120,7 @@ theorem c474_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
       rw [add64]
     refine .done _ ⟨_, .inl ⟨rstep (B := h0) hI hS hA rfl rfl (fun q hq => by simpa [c474, mkL, dirtyB] using hq)
       (List.mem_singleton_self _) rfl rfl rfl hm hpc edge9 (fresh2_none (by decide)) (fun q hq => by cases hq)
-      ⟨⟨hK.run.congr fun j hj => kv j (invG_allG j hj), hK.w.congr kv, ?_, by have := hK.le; omega, ?_, ?_, ?_⟩,
+      ⟨⟨hK.run.congr fun j hj => kv j (invG_allG j hj), hK.w.congr (by decide) kv, ?_, by have := hK.le; omega, ?_, ?_, ?_⟩,
         hsum σ facts9 new9⟩, kv 42 (by decide)⟩⟩
     · rw [g60, BitVec.toNat_add, hK.cur]; simp; omega
     · rw [kv 33 (by decide)]; omega
@@ -147,7 +148,7 @@ theorem c474_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
     have kv : ∀ j ∈ allG, gOf σ env j = g j := fun j hj => by rw [keeps_eval t474_715 hj]; rfl
     refine .done _ ⟨_, .inr ⟨rstep (B := e715) hI hS hA rfl rfl (fun q hq => by simpa [c474, mkL, dirtyB] using hq)
       (List.mem_singleton_self _) rfl rfl rfl hm hpc edge9e (fresh2_none (by decide)) (fun q hq => by cases hq)
-      ⟨hK.run.congr fun j hj => kv j (invG_allG j hj), hK.w.congr kv, ?_⟩, kv 42 (by decide),
+      ⟨hK.run.congr fun j hj => kv j (invG_allG j hj), hK.w.congr (by decide) kv, ?_⟩, kv 42 (by decide),
       by rw [kv 33 (by decide), h33]⟩⟩
     rw [kv 33 (by decide), h33]
     exact hsum σ facts9e new9e

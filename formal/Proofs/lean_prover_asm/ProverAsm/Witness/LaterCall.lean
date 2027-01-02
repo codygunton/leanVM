@@ -93,12 +93,12 @@ omit [Kraken.Labels] in
 theorem fitsL : Fits entryImage (idxAddr windowLabels) (fun _ ↦ 0x4000) := fits_of_eq FirstCall.entry_fits fun _ hl ↦ idx_entry (window_labels hl)
 
 theorem windowsL (hF : HostFacts G C) (hX : InWindows) :
-    Windows (labels entryImage) (entryImage.got ++ entryImage.weak) (idxAddr windowLabels) (fun _ ↦ 0x4000) G 160 648 := by
+    Windows (labels entryImage) (entryImage.got ++ entryImage.weak) (idxAddr windowLabels) (fun _ ↦ 0x4000) G 160 4744 := by
   have gs : ∀ {l}, l ∈ entryImage.got ++ entryImage.weak → l ∈ proveImageAll.got ++ proveImageAll.weak := fun h ↦
     (List.mem_append.1 h).elim (fun h ↦ List.mem_append_left _ ((List.append_nil proveImageAll.got) ▸ h))
       fun h ↦ List.mem_append_right _ ((List.append_nil proveImageAll.weak) ▸ h)
   have hn := few_windows
-  have W : Windows windowLabels (entryImage.got ++ entryImage.weak) (idxAddr windowLabels) (fun _ ↦ 0x4000) G 160 648 :=
+  have W : Windows windowLabels (entryImage.got ++ entryImage.weak) (idxAddr windowLabels) (fun _ ↦ 0x4000) G 160 4744 :=
     idxWindows (by omega) (by decide) hX
       (fun l hl ↦ hF.slot l ((List.mem_append.1 hl).elim (fun h ↦ List.mem_append_left _ (gs h)) (List.mem_append_right _)))
       fun a ha b hb ↦ (hF.slots a (List.mem_append_left _ (gs ha)) b (List.mem_append_right _ hb)).resolve_left fun he ↦ EntryProve.syms_got b hb (he ▸ gs ha)
@@ -1014,7 +1014,6 @@ theorem input0 (hF : HostFacts G C) (k : Nat) : ProveInput (b0 k G C) wInput arg
       exact ⟨Nat.not_lt_zero _, fun h ↦ by have := stk h; omega, EntryLoaded.not_own (by omega)⟩
     buf := fun _ hp ↦ absurd hp (Nat.not_lt_zero _)
     outWrap := show (0x28000300#64).toNat + 32 ≤ 2 ^ 64 by decide
-    empty := fun _ o _ ↦ .inr (show (0#64).toNat + 0 ≤ o.1.toNat from Nat.zero_le _)
     got := got_args hF rfl
     live := fun _ h ↦ nomatch h }
 
@@ -1080,7 +1079,6 @@ theorem inputL (hF : HostFacts G C) (k : Nat) : ProveInput (bL k G C) wInput inp
       exact ⟨Nat.not_lt_zero _, fun h ↦ by have := stack_atL h; omega, own (by omega)⟩
     buf := fun _ hp ↦ absurd hp (Nat.not_lt_zero _)
     outWrap := show (0x28000300#64).toNat + 32 ≤ 2 ^ 64 by decide
-    empty := fun _ o _ ↦ .inr (show (0#64).toNat + 0 ≤ o.1.toNat from Nat.zero_le _)
     got := fun p hp ↦ hp.elim (fun hp ↦ WarmProve.got_byte hF (by unfold inputR at hp; omega)) fun hp ↦ got_args hF (m := mL G C) rfl p (.inr hp)
     live := fun a ha ↦ by
       have hst : StackOk (bL k G C).m0 (ProverX64V3Clmul.Shim.frameSize + (bL k G C).S) := by
@@ -1276,7 +1274,7 @@ theorem own_targets : ((proveImageAll.jumps.filter fun j ↦ Nat.beq (labelKey j
 /-- The address of the GOT slot of `l`. -/
 def slotOf (l : Label) : Nat := startOf cellsAt (gotLabel l)
 
-theorem slots_in : ∀ l ∈ slotLabels, (gotLabel l, slotOf l) ∈ cellsAt ∧ 160 ≤ slotOf l ∧ slotOf l + 8 ≤ 648 := by decide +kernel
+theorem slots_in : ∀ l ∈ slotLabels, (gotLabel l, slotOf l) ∈ cellsAt ∧ 160 ≤ slotOf l ∧ slotOf l + 8 ≤ 4744 := by decide +kernel
 
 theorem locals_in : (∀ c ∈ proveImageAll.locals, (c.1, startOf cellsAt c.1) ∈ cellsAt ∧ startOf cellsAt c.1 + c.2 ≤ 160) ∧
     ∀ a ∈ proveImageAll.locals, ∀ b ∈ proveImageAll.locals, a ≠ b →

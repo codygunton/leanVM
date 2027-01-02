@@ -11,14 +11,14 @@ public import ProverAsm.Bus.X64.Products.Chunks.NextLevel.CopyRun
   epilogue; the chunk holds task `t`'s values (`ChunksView.Done.step`), the saved registers' and
   `stop`'s words kept.
 - `task_step`: from the task loop's head, the head (`head_call`), `products_into` (`pi_call`), the
-  copy (`copy1`, `copy_mid`, `copy_tail`) and `next_step`; or a stop entry.
+  copy (`copy1`, `copy_mid`, `copy_tail`) and `next_step`.
 -/
 
 namespace ProverAsm.Bus.X64.Products.NextLevelTramp
 
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Bus.NextLevelClosure0Closure0
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.ChunksArith (add1_apply)
 open ProverAsm.Witness.X64.Lanes (Tpl Tpl.match_of Tpl.wf_of)
@@ -37,18 +37,17 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
-  {lines : Nat → BitVec 64 × Nat} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
-  {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
+variable [Host] {C : WConf} {k : Nat} {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
+  {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData} [ChW C S y cl m]
 
 /-- **The copy's tail**: from `L19` with `h + B` bytes copied, the next task in R14 and `memcpy` of
 the bytes left: the chunk's `L` bytes copied, at directive `31`. -/
-theorem copy_tail (hp : Placed code k) (hmc : MemcpySpec rt Sm)
-    (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} (ht : t < cl.stop)
+theorem copy_tail (hp : Placed code k) (hmc : MemcpyW C rt Sm)
+    (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat} (hst : cl.start ≤ t) (ht : t < cl.stop)
     {d5 : DataMem} (hk5 : Kept m.dmem d5)
     (hd5 : ∀ q, ¬ scratch m S q → ¬ y.Dst q → d5.get? q = m.dmem.get? q) {st : MachineData}
     (hs : Stage m S y t (hof y t + bof y t) d5 st) (hax : reg st .rax = BitVec.ofNat 64 (bof y t)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 31) ∧ CopyEnd m S y t d5 st'.data)
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k + 31) ∧ CopyEnd m S y t d5 st'.data)
       ⟨st, Host.addrOf (k + 20)⟩ := by
   have N := hx.copyNums ht
   have := N.fN; have := N.rN; have := N.rS; have := N.hS; have := N.cf; have := N.L1; have := N.dN
@@ -93,7 +92,8 @@ theorem copy_tail (hp : Placed code k) (hmc : MemcpySpec rt Sm)
     · simp only [xT, List.mem_singleton] at hw
       subst hw
       exact got_known hgot hi
-  refine walk_then hp wX hwf ⟨rfl, trivial⟩ (by rw [offsets.2.2.1]) hm ⟨fun st1 hl ↦ ?_, trivial⟩
+  have hwW : env.WIn C.Wr := frame_wIn (by intro r h0 hr; simp [xT] at hr ⊢; omega) hx.fb_wr
+  refine walk_thenW hp wX hwf ⟨rfl, trivial⟩ hwW (by rw [offsets.2.2.1]) hm ⟨fun st1 hl ↦ ?_, trivial⟩
   obtain ⟨hm1, -, hpc1⟩ := hl
   obtain ⟨X1, X2, X3, X4, X5, X6, X7⟩ := wX_S0
   have r1 : ∀ {r : Reg64} {e : Sym}, wX.S0.reg r = some e → reg st1.data r = e.eval env :=
@@ -137,7 +137,7 @@ theorem copy_tail (hp : Placed code k) (hmc : MemcpySpec rt Sm)
       unfold Wc
       simp only at h1 h2
       omega
-  refine copy_call hmc hx ht (c := hof y t + bof y t) (n := tof y t) (by omega) hpc1 hk1 hsp1 hdi1
+  refine copy_call hmc hx hst ht (c := hof y t + bof y t) (n := tof y t) (by omega) hpc1 hk1 hsp1 hdi1
     hsi1 hdx1 (hm1.df.trans hs.df) (fun q h1 h2 ↦ (s01 q fun hw ↦ h1 (hx.wc_scratch hw)).trans (hso5 q h1 h2)) fun st2
       hpc2 hrsp2 c12 s12 k12 sv12 hdf2 ↦ .done _ ⟨hpc2, ?_⟩
   have c12' : Copied st.dmem st2.data.dmem (dOf y t + BitVec.ofNat 64 (hof y t + bof y t))
@@ -154,10 +154,10 @@ theorem copy_tail (hp : Placed code k) (hmc : MemcpySpec rt Sm)
 /-- **After the copy**: `sfence`, then the next task's head, or the epilogue after the claim's last
 task; task `t`'s values at its chunk. -/
 theorem next_step (hp : Placed code k)
-    (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} {st : MachineState}
+    (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat} {st : MachineState}
     (hl : LoopAt k S y (vals cur y) cl m t st) {d5 : DataMem} (hmid : Mid m S y t st.data.dmem d5)
     (hstage : EsAt d5 (sg m) (vals cur y t)) {d : MachineData} (he : CopyEnd m S y t d5 d) :
-    Eventually (step1 Host.exe) (fun st' ↦ Next k S y (vals cur y) cl m t st')
+    Eventually C.tr (fun st' ↦ Next k S y (vals cur y) cl m t st')
       ⟨d, Host.addrOf (k + 31)⟩ := by
   have hsame := hmid.1.trans he.so
   have hk : Kept st.data.dmem d.dmem := hmid.2.trans he.kept
@@ -204,7 +204,8 @@ theorem next_step (hp : Placed code k)
         st'.data.dmem = d.dmem := fun st' hm' ↦ by
     have hmem : st'.data.dmem = d.dmem := hm'.dmem_eq_ro hwf N0mem
     exact ⟨(hm'.regs _ _ N0sp).trans (ptr0_eval 8), hmem ▸ hsv, hmem ▸ hD, hm'.df.trans he.df, hmem⟩
-  refine walk_then hp wN_leaves hwf ⟨trivial, trivial, trivial⟩ rfl hm
+  have hwW : env.WIn C.Wr := frame_wIn (by intro r h0 hr; simp at hr; omega) hx.fb_wr
+  refine walk_thenW hp wN_leaves hwf ⟨trivial, trivial, trivial⟩ hwW rfl hm
     ⟨fun st' ⟨hm', hc, hpc'⟩ ↦ ?_, fun st' ⟨hm', hc, hpc'⟩ ↦ ?_, trivial⟩
   · -- the claim's last task: the epilogue
     have hc1 : (SBool.cmp .eq .W64 (.reg .r14) (.load 0 8 8)).eval env = true := hc.1
@@ -224,38 +225,33 @@ theorem next_step (hp : Placed code k)
     rw [offsets.1]
     exact hpc'
 
-/-- **A task**: from the task loop's head at task `t`, the next task's head or the epilogue, or a
-stop entry. -/
-theorem task_step (hp : Placed code k) (hpi : ProductsIntoSpec rt Spi) (hmc : MemcpySpec rt Sm)
-    (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} {st : MachineState}
+/-- **A task**: from the task loop's head at task `t`, the next task's head or the epilogue. -/
+theorem task_step (hp : Placed code k) (hpi : ProductsIntoW C rt Spi)
+    (hmc : MemcpyW C rt Sm)
+    (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat} {st : MachineState}
     (hl : LoopAt k S y (vals cur y) cl m t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Next k S y (vals cur y) cl m t st') st := by
+    Eventually C.tr (Next k S y (vals cur y) cl m t) st := by
+  have hst := hl.ht.1
   have ht := hl.ht.2
-  refine (head_call hp hx hl).bind fun st4 h4 ↦ ?_
-  rcases h4 with hs | hc
-  · exact .done _ (.inl hs)
-  refine (pi_call hpi hx hl hc).bind fun st5 h5 ↦ ?_
-  rcases h5 with hs | hr
-  · exact .done _ (.inl hs)
+  refine (head_call hp hx hl).bindR fun st4 hc ↦ ?_
+  refine (pi_call hpi hx hl hc).bindR fun st5 hr ↦ ?_
   have hk5 : Kept m.dmem st5.data.dmem := fun q hq ↦ hr.mid.2 q (hl.done.2 q hq)
   have hd5 : ∀ q, ¬ scratch m S q → ¬ y.Dst q → st5.data.dmem.get? q = m.dmem.get? q :=
     fun q h1 h2 ↦ (hr.mid.1 q fun hq ↦ hq.elim (fun hL ↦ h1 (hx.low_scratch hL))
       fun hc ↦ h2 (hx.chunk_dst hc)).trans (hl.done.get? (fits hx.len4) hx.inv.2.2.1 h1 h2)
-  refine (copy1 hp hmc hx ht hr hk5 hd5).bind fun st6 h6 ↦ ?_
-  rcases h6 with hs | ⟨hpc6, hs6⟩
-  · exact .done _ (.inl hs)
+  refine (copy1 hp hmc hx hst ht hr hk5 hd5).bindR fun st6 ⟨hpc6, hs6⟩ ↦ ?_
   obtain ⟨d6, pc6⟩ := st6
   simp only at hpc6
   subst hpc6
-  refine (copy_mid hp hx ht hk5 hs6).bind fun st7 ⟨hpc7, hs7, hax7⟩ ↦ ?_
+  refine (copy_mid hp hx hst ht hk5 hs6).bindR fun st7 ⟨hpc7, hs7, hax7⟩ ↦ ?_
   obtain ⟨d7, pc7⟩ := st7
   simp only at hpc7
   subst hpc7
-  refine (copy_tail hp hmc hx ht hk5 hd5 hs7 hax7).bind fun st8 ⟨hpc8, he8⟩ ↦ ?_
+  refine (copy_tail hp hmc hx hst ht hk5 hd5 hs7 hax7).bindR fun st8 ⟨hpc8, he8⟩ ↦ ?_
   obtain ⟨d8, pc8⟩ := st8
   simp only at hpc8
   subst hpc8
-  exact (next_step hp hx hl hr.mid hr.stage he8).mono fun _ h ↦ .inr h
+  exact next_step hp hx hl hr.mid hr.stage he8
 
 end
 

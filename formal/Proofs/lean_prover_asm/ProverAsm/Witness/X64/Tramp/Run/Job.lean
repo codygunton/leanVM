@@ -313,10 +313,10 @@ theorem RunEnv.ok (he : e.Ok S S') {rt : Runtime} (hbud : rt.budget + 1328 ≤ S
 theorem run_claim (hp : Placed code k) {kL kLin S'' : Nat} (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (he : e.Ok S (S'' + 1328)) {rt : Runtime} (hbud : rt.budget ≤ S'')
     (hgot : ∀ p, e.J p → GotApart p 1) {T : Nat} {tbs : Nat → BitVec 64} {ids : Prop} {vt cell : BitVec 64}
-    {stop : MachineState → Prop} (hstop : ∀ st, FailStop st → stop st) :
+    {stop : MachineState → Prop} (hstop : ∀ st, ClaimNull (runCalls k) st → stop st) :
     ClaimRunAlloc rt S T tbs ids (forEachJob runTrampoline e.data vt e.nBlocks) cell e.Inv e.J e.eff (blocksW (bufsRanges e.bufs))
       (fun _ ↦ e.Rd) e.calls stop := by
-  intro cl hcl m hpre hgs _
+  intro cl hcl m hpre hgs _ _
   have hx := RunEnv.ok (tb := tbs cl.worker) (ids := ids) he (Nat.add_le_add_right hbud 1328) hgot hcl hpre hgs
   have hentry : (forEachJob runTrampoline e.data vt e.nBlocks).entry = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hentry]
@@ -354,7 +354,7 @@ theorem run_dispatch (hp : Placed code k) {kL kLin S'' : Nat} (hpL : Placed Prov
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (he : e.Ok S (S'' + 1328)) {rt : Runtime} (hbud : rt.budget ≤ S'')
     {T off : Nat} {cell wp vt : BitVec 64} (hd : DrainSpecMachine rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64}
-    {J₀ I stop : MachineState → Prop} (hstop : ∀ st, FailStop st → stop st)
+    {J₀ I stop : MachineState → Prop} (hstop : ∀ st, ClaimNull (runCalls k) st → stop st)
     (hA : DispatchAt rt S T tbs off (forEachJob runTrampoline e.data vt e.nBlocks) cell σ lines wp o m slot priv out J₀ I stop)
     (hinv : e.Inv m.dmem) (hhu : HoleUnmapped m.dmem)
     (hcell : ∀ i < 8, ¬ InRange e.col (8 * (e.slots * e.n)) (cell + BitVec.ofNat 64 i) ∧ ¬ e.Rd (cell + BitVec.ofNat 64 i))

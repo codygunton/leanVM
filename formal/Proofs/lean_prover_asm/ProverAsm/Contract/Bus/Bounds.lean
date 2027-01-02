@@ -5,8 +5,8 @@ public import Bridge.ProverAsm.Statement.Bus.X64
 /-!
 # Byte counts of slices in live blocks
 
-A live heap block has fewer than `2 ^ 63` bytes (`LiveMapped`: glibc's allocators refuse a size above
-`PTRDIFF_MAX`), so a slice inside one does too (`lt_of_live`). `products_into`'s level, `cur`, is a slice of a
+A live heap block has fewer than `2 ^ 56` bytes (`LiveMapped`, an assumption on the system), so a slice inside one
+has fewer than `2 ^ 63` (`lt_of_live`). `products_into`'s level, `cur`, is a slice of a
 `Vec<F192>` its caller holds in a live block: `productsInto_len` gives `24 · |cur| < 2 ^ 63`, the bound
 `ProductsIntoPre` takes.
 -/

@@ -85,7 +85,7 @@ theorem RealSinkEntry_holds : RealSinkEntry := by
   have hopen := keepOpen_commit hP hR hSs h hS hI
   obtain ⟨⟨⟨hb, -⟩, -, hmc, -, hms, -, hmal, hcal, -, -, hfree, -⟩, -, -⟩ := hR
   obtain ⟨cx, hcx⟩ := exists_keepCtx h (by decide) (by decide : 4 ≤ 512)
-  refine (untied h0 ((keep_to_windows_named (Tr := SubSite.place transformLabel (ClaimNull [])) (kf := kf)
+  refine (untied h0 ((keep_to_windows_named (Tr := SubSite.place transformLabel (ClaimStop [])) (kf := kf)
     (J := fun pin => JInst σ T sc 4 m (keepModel cx σ T sc 4 m msg pin) pin) (CommitCode.of_placed hP) hp hkn hks hmc hms hmal hcal hfree hb hS0 h
     (sized_of_sizes hz h4) (jStart fun _ _ _ hps => keepModel_start h hS hcx hps)).bind fun s hs => hs.elim (fun ⟨pin, hpin, _, hL⟩ => ?_)
       fun hs => .done _ (.inr hs))).mono fun _ => Or.symm

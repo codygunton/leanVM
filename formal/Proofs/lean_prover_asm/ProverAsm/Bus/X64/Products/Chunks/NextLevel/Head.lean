@@ -8,8 +8,8 @@ public import ProverAsm.Runtime.X64.GotSlots
 
 - The level's slice (`esAt_slice`), its bytes the inputs' (`reads_in`: the level is read from them).
 - `head_call` (`wH`, the `div`, `wA` or `wB`): from the task loop's head at task `t`, `products_into`'s
-  entry on the slice `cur[2048 t, 2048 t + 4 n)` into the stage (`PiAt`), or a panic's stop entry
-  (the slice's bounds, which the hypotheses rule out but the code checks).
+  entry on the slice `cur[2048 t, 2048 t + 4 n)` into the stage (`PiAt`); the
+  slice's bounds, which the code checks, hold.
 - `pi_pre`: there, `ProductsIntoPre`; `pi_call`: its return (`PiRet`): the stage holding task `t`'s
   values, memory changed only in the claim's stack but `stop`'s and the saved registers' words.
 -/
@@ -18,12 +18,12 @@ namespace ProverAsm.Bus.X64.Products.NextLevelTramp
 
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Bus.NextLevelClosure0Closure0
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.ChunksArith
 open ProverAsm.Witness.X64.Lanes (Tpl Tpl.match_of Tpl.wf_of)
 open ProverAsm.Bus.X64.Products.FoldScalarTramp (JF apart_of_bytes word_J scratchRet_iff scratch_iff
-  load_word load_ptr bytes16 bytes24 test_ne_zero stop_or_ret inRange_add_nw ev_bin ev_un ev_reg ev_lit
+  load_word load_ptr bytes16 bytes24 test_ne_zero inRange_add_nw ev_bin ev_un ev_reg ev_lit
   ev_var ev_ite ev_cmp ev_not)
 open ProverX64V3Clmul.Calib (stackBelow_toNat)
 
@@ -162,12 +162,11 @@ theorem reads_in {inputs : BitVec 64 → Prop} {d : DataMem} {cp : BitVec 64} {c
 /-! ## The head -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
-  {lines : Nat → BitVec 64 × Nat} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
+variable [Kraken.Labels] {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
   {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
 
 /-- The head's numbers at task `t`. -/
-theorem Hyp.nums (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat}
+theorem Hyp.nums (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat}
     (ht : t < cl.stop) :
     0 < nOf y t ∧ nOf y t ≤ 512 ∧ 512 * t + nOf y t ≤ y.len ∧ (y.chunk t).1 = 512 * t ∧
       2048 * t + 4 * nOf y t ≤ cur.length ∧ t < (y.len + 511) / 512 := by
@@ -186,8 +185,7 @@ end
 variable [Host] {k : Nat}
 
 section
-variable {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
-  {lines : Nat → BitVec 64 × Nat} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
+variable {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
   {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
 
 omit [Host] in
@@ -204,17 +202,66 @@ theorem shl11_apply (t : Nat) (cp : BitVec 64) :
     Nat.shiftLeft_eq, Width.bits]
   omega
 
+omit [Host] in
+theorem shl11 (t : Nat) :
+    BinOp.apply .shl .W64 (BitVec.ofNat 64 t) (BitVec.ofNat 64 11) = BitVec.ofNat 64 (2048 * t) := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+  rw [show shiftCount .W64 (BitVec.ofNat 64 11) = 11 from rfl]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Width.bits]
+  omega
+
+omit [Host] in
+/-- A sum below `2 ^ 64` carries nothing. -/
+theorem addC_ofNat {a b : Nat} (h : a + b < 2 ^ 64) :
+    CmpOp.apply .addC .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = false := by
+  have ha : (BitVec.ofNat 64 a).toNat = a := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have hb : (BitVec.ofNat 64 b).toNat = b := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  simp only [CmpOp.apply, low_W64, bne_eq_false_iff_eq]
+  show ((BitVec.ofNat 64 a + BitVec.ofNat 64 b).toNat : Int) = (BitVec.ofNat 64 a).toNat + (BitVec.ofNat 64 b).toNat
+  rw [BitVec.toNat_add, ha, hb, Nat.mod_eq_of_lt h]
+  rfl
+
+/-- **The slice's three checks pass** at task `t` with `n ≤ 512` products, its slice within the level's `l`
+scalars. -/
+theorem checks_pass {env : Env} {n l t : Nat} (er : env.regs .r14 = BitVec.ofNat 64 t)
+    (en : nS.eval env = BitVec.ofNat 64 n) (el : (Sym.load 4 8 8).eval env = BitVec.ofNat 64 l) (hn : n ≤ 512)
+    (hl : 2048 * t + 4 * n ≤ l) (hl64 : l < 2 ^ 64) :
+    largeC.eval env ≠ true ∧ overC.eval env ≠ true ∧ pastC.eval env ≠ true := by
+  have e11 : t11S.eval env = BitVec.ofNat 64 (2048 * t) := by
+    simp only [t11S, ev_bin, ev_lit, ev_reg, er]
+    exact shl11 t
+  have e4 : x4S.eval env = BitVec.ofNat 64 (4 * n) := by
+    simp only [x4S, ev_bin, ev_lit, en]
+    rw [ChunksArith.mul_apply, Nat.mul_comm]
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [largeC, ev_not, ev_cmp, ev_lit, en]
+    rw [ult_ofNat (by omega) (by decide)]
+    simp only [ne_eq, Bool.not_eq_true', decide_eq_false_iff_not, not_not]
+    omega
+  · simp only [overC, ev_cmp, e11, e4]
+    rw [addC_ofNat (by omega)]
+    decide
+  · show (!CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (t11S.eval env) (x4S.eval env))
+      ((Sym.load 4 8 8).eval env) && !CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (t11S.eval env)
+        (x4S.eval env)) ((Sym.load 4 8 8).eval env)) ≠ true
+    rw [e11, e4, el, show BinOp.apply .add .W64 (BitVec.ofNat 64 (2048 * t)) (BitVec.ofNat 64 (4 * n)) =
+      BitVec.ofNat 64 (2048 * t + 4 * n) from (BitVec.ofNat_add ..).symm,
+      ult_ofNat (by omega) hl64, FoldScalarTramp.cmp_eq_ofNat (by omega) hl64]
+    simp only [ne_eq, Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, not_and, not_not]
+    omega
+
 /-- **The head**: from the task loop's head at task `t`, `products_into`'s entry on task `t`'s
-slice, or a panic's stop entry. -/
-theorem head_call (hp : Placed code k)
-    (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} {st : MachineState}
+slice. -/
+theorem head_call {C : WConf} [ChW C S y cl m] (hp : Placed code k)
+    (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat} {st : MachineState}
     (hl : LoopAt k S y (vals cur y) cl m t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ PiAt k m y cp t st.data.dmem st') st := by
+    Eventually C.tr (PiAt k m y cp t st.data.dmem) st := by
   obtain ⟨hn0, hn512, hnl, hc1, hcur, htk⟩ := hx.nums hl.ht.2
   have hfn := hx.fb_toNat
   have := hx.st.1; have := hx.st.2.1; have := hx.S12376
   have hW : ∀ w ∈ y.words, WordAt st.data.dmem w.1 8 w.2 := fun w hw ↦
-    hl.done.wordAt (fits hx.len4) hx.inv hw fun _ hi ↦ hx.word_off hw hi
+    hl.done.wordAt (fits hx.len4) hx.inv.2.2.1 (hx.inv.1 _ hw) fun _ hi ↦ hx.word_off hw hi
   have hJ : ∀ {x : BitVec 64} {v : Nat}, (x, v) ∈ y.words → ∀ i < 8, JF y inputs (x + BitVec.ofNat 64 i) :=
     fun hw _ hi ↦ word_J hw hi
   have hNW : ∀ {x : BitVec 64} {v : Nat}, (x, v) ∈ y.words → NoWrap x 8 := fun hw ↦ (hx.inv.1 _ hw).2.1
@@ -287,30 +334,32 @@ theorem head_call (hp : Placed code k)
     simp only [cntS, ev_cmp, ev_bin, ev_lit, ev_var, ev_ite, ev_reg, er, hv0, hv1]
     rw [cnt_apply (by decide) hlen64, ult_ofNat (by omega) (by omega)]
     exact decide_eq_true (by omega)
+  -- The slice's checks pass.
+  have hcur63 := hx.cur63
+  obtain ⟨hlarge, hover, hpast⟩ := checks_pass er en (load_word (x := off h 8) rfl (hW _ m7)) hn512 hcur
+    (by omega)
   -- A leaf after the `div`.
   have hbase0 : env.regions[0]? = some (fb m, 12376) := rfl
   have leaf : ∀ {bad : SBool × Bool} (lf : Leaf), bad.1.eval env ≠ bad.2 → ACase bad lf →
       ∀ st', lf.Holds env k st' →
-        Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ PiAt k m y cp t st.data.dmem st') st' := by
+        Eventually C.tr (PiAt k m y cp t st.data.dmem) st' := by
     intro bad lf hbad hcase st' ⟨hm', hcs, hpc'⟩
     have hk' : Kept st.data.dmem st'.data.dmem := hm'.kept_ro hwf
-    rcases hcase with ⟨hs | hs, hsp⟩ | hb | ⟨hS, hs⟩
-    · rw [hs] at hpc'
-      exact (to_stop hp wS23 stops.1 hpc' ((hm'.regs .rsp _ hsp).trans (by
-        show fb m + BitVec.ofInt 64 ((8 : Nat) : Int) = _; rw [ofInt_lit]))
-        (fun i hi ↦ hk' _ (hmapF i hi)) hx.fb_nw).mono fun _ h ↦ .inl h
-    · rw [hs] at hpc'
-      exact (to_stop hp wS21 stops.1 hpc' ((hm'.regs .rsp _ hsp).trans (by
-        show fb m + BitVec.ofInt 64 ((8 : Nat) : Int) = _; rw [ofInt_lit]))
-        (fun i hi ↦ hk' _ (hmapF i hi)) hx.fb_nw).mono fun _ h ↦ .inl h
-    · exact absurd (mem_of_allOf hcs hb) hbad
+    rcases hcase with ⟨b, hb, hbc⟩ | ⟨hS, hs⟩
+    · have hb' := mem_of_allOf hcs hbc
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+      rcases hb with rfl | rfl | rfl | rfl
+      · exact absurd hb' hbad
+      · exact absurd hb' hlarge
+      · exact absurd hb' hover
+      · exact absurd hb' hpast
     · rw [hS] at hm'
       rw [hs] at hpc'
       obtain ⟨Ldi, Lsi, Ldx, Lcx, L12, L13, Lsp, Lbx, L14, Lmem⟩ := wA_S6
-      refine .done _ (.inr ⟨hpc'.1, hpc'.2, ?_, (hm'.regs _ _ Ldi).trans ecur, ?_, ?_,
+      refine .done _ ⟨hpc'.1, hpc'.2, ?_, (hm'.regs _ _ Ldi).trans ecur, ?_, ?_,
         (hm'.regs _ _ Lcx).trans en, (hm'.regs _ _ L12).trans en, (hm'.regs _ _ L13).trans edst,
         (hm'.regs _ _ L14).trans er, (hm'.regs _ _ Lbx).trans ?_, fun q hq ↦ ?_, hk',
-        hm'.df.trans hl.df⟩)
+        hm'.df.trans hl.df⟩
       · refine (show reg st'.data .rsp = _ from hm'.regs _ _ Lsp).trans ?_
         exact BitVec.add_zero _
       · refine (hm'.regs _ _ Lsi).trans ?_
@@ -330,7 +379,8 @@ theorem head_call (hp : Placed code k)
         rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]
         omega
   have hk64 := hp.1
-  refine walk_then hp wH hwf ⟨trivial, trivial, trivial, trivial⟩ hl.pc hm
+  have hwW : env.WIn C.Wr := frame_wIn (by intro r h0 hr; simp [hT] at hr ⊢; omega) hx.fb_wr
+  refine walk_thenW hp wH hwf ⟨trivial, trivial, trivial, trivial⟩ hwW hl.pc hm
     ⟨fun st1 ⟨_, hcs, _⟩ ↦ ?_, fun st1 ⟨hm1, hcs, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hcs, hpc1⟩ ↦ ?_, trivial⟩
   · -- The width is not zero.
     have hc := hcs.1
@@ -352,11 +402,11 @@ theorem head_call (hp : Placed code k)
     rw [show lenS.eval env = _ from el] at hax
     rw [show wS.eval env = _ from ew] at hdi
     obtain ⟨hq, hrm⟩ := div32_apply (w := 512) hn32 (by decide)
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .rdi) (i := 0) (j := 1)
+    refine Eventually.bindR (step_divW (Or.inl rfl) (r := .rdi) (i := 0) (j := 1)
       (by have := hk64.slice' 71 1 (by rw [code_length]; decide); rwa [div32_at] at this) hm1
       (by rw [hm1.regs .rdx _ Ldx]; rfl) (by rw [hdi]; exact low_ne_zero32 (by decide) (by decide))
       (by rw [hax, hdi, hq]; rfl) (by rw [hax, hdi, hrm]; rfl)) fun s ⟨hps, hms⟩ ↦ ?_
-    refine walk_cases hp wB hwf (fun lf hlf ↦ ?_) hps hms fun lf hlf st2 hH ↦
+    refine walk_casesW hp wB hwf (fun lf hlf ↦ ?_) hwW hps hms fun lf hlf st2 hH ↦
       leaf lf (by show SBool.eval env cntC ≠ false; rw [show SBool.eval env cntC = true from hcnt]; decide) (wB_cases _ wB lf hlf) st2 hH
     have := wB_ret _ wB lf hlf
     revert this
@@ -372,11 +422,11 @@ theorem head_call (hp : Placed code k)
     rw [show lenS.eval env = _ from el] at hax
     rw [show wS.eval env = _ from ew] at hdi
     obtain ⟨hq, hrm⟩ := div64_apply (w := 512) hlen64 (by decide)
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .rdi) (i := 0) (j := 1)
+    refine Eventually.bindR (step_divW (Or.inr rfl) (r := .rdi) (i := 0) (j := 1)
       (by have := hk64.slice' 47 1 (by rw [code_length]; decide); rwa [div64_at] at this) hm1
       (by rw [hm1.regs .rdx _ Ldx]; rfl) (by rw [hdi]; exact low_ne_zero64 (by decide) (by decide))
       (by rw [hax, hdi, hq]; rfl) (by rw [hax, hdi, hrm]; rfl)) fun s ⟨hps, hms⟩ ↦ ?_
-    refine walk_cases hp wA hwf (fun lf hlf ↦ ?_) hps hms fun lf hlf st2 hH ↦
+    refine walk_casesW hp wA hwf (fun lf hlf ↦ ?_) hwW hps hms fun lf hlf st2 hH ↦
       leaf lf (by
         show SBool.eval env (.not cntC) ≠ true
         simp only [SBool.eval]; rw [show SBool.eval env cntC = true from hcnt]; decide) (wA_cases _ wA lf hlf) st2 hH

@@ -189,7 +189,8 @@ def RodataPre [Kraken.Labels] (S : Nat) (ts : List (Label × List UInt8)) (rs : 
 /-- The return of a call into code that dispatches and frees the blocks `taken`: the runtime's invariant holds for
 some `σ'` that keeps every other live block but the workers' scratches' lines, the live blocks are apart from the
 runtime's memory and from each other and mapped, the runtime's GOT slots hold its functions (`GotSlots`), the
-workers' scratches hold some lines (`TlsScratch`), the callee-saved registers and the mapped memory are kept, and
+workers' scratches hold some lines (`TlsScratch`), the callee-saved registers are kept, and the mapped memory but the
+runtime's, the workers' old lines and the blocks `taken` (`SavedOff`: `free` may unmap its pages), and
 memory changes only where code that dispatches may write (`DispatchMem`, the workers' scratches among it) and in
 `W`. -/
 def FreesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
@@ -197,7 +198,7 @@ def FreesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool 
   rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧
     (∀ b ∈ σ.live, b ∉ taken → b ∉ sc.blocks T → b ∈ σ'.live) ∧
     (∃ lines', TlsScratch σ' T sc.tbs sc.off lines' m'.dmem) ∧
-    Saved m m' ∧ Kept m.dmem m'.dmem ∧
+    SavedOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions taken p) m m' ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ W p)
 
 /-! ## `gkr::prove_products_with` -/
@@ -237,12 +238,17 @@ entry, which `drain` needs); the thread's `tls_index` at `inTaskTlsIndexLabel` (
 `IN_TASK` at `tb + addrOf inTaskDtpoffLabel` clear (`tb` the dispatcher's block of thread-local storage, `sc.tbs 0`),
 which the code reaches through
 `__tls_get_addr` after its allocations. The regions, the `tls_index`, `IN_TASK`'s byte and the round constants with them,
-are apart, off the stack, none of the runtime's; the workers' scratches are apart from them and off the stack. The pool's memory and the statics a dispatch reads are safe from the call's other
+are apart, off the stack, none of the runtime's; the workers' scratches are apart from them and no byte of them is on
+the stack or the return address (by byte: a line of capacity `0` holds none, and its pointer is not stated).
+The pool's memory and the statics a dispatch reads are safe from the call's other
 writes, the arguments and the constants among them (`SharedApart`, which also says the bytes of `TOPOLOGY` and `POOL`
 that a dispatch reads do not wrap around). What no code writes (the `tls_index`, the round constants and the constants,
 `ro`) may share bytes with what a worker's start only reads (`ThreadRo`), as in `OodPre`: the linker can make one
 `tls_index` for all the module's local-dynamic accesses, `IN_TASK`'s and `WORKER_ID`'s among them. A region the call
-writes may not.
+writes may not. What only the jobs read (`jobs`: the `tls_index` at `workerIdTlsIndexLabel`, through which four of the six
+trampolines read `WORKER_ID`, and the vtables, whose `call` slot `drain` reads after the call wrote its frame) is off the
+stack and the scratches, none of the runtime's or the pool's, apart from what the call writes, and none of what the
+pool's threads write (`WorkerMem`).
 When the push and pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
 def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m : MachineData) : Prop :=
@@ -250,6 +256,7 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
   let ro := ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ tableRegions productsRodata
+  let jobs := ProverAsm.Statement.tlsIndexRegions [addrOf workerIdTlsIndexLabel] ++ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) productsBytes ∧
     (∀ t : Fin 3, LeavesAt m.dmem (off (reg m .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t) ∧
       LeavesOf (a.P t) a.D (a.leaves t)) ∧
@@ -259,10 +266,13 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     PanicFree S (a.regions m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ busShared ++
       ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
-    Regions σ m S rs ∧ ScratchPre T sc rs ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
+    Regions σ m S rs ∧ ScratchPre T sc rs ∧ (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
     SharedApart σ S pool wp T cell sc (rs ++ tableRegions productsRodata) m ro ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
+    ProverAsm.Statement.TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧ RodataSafe σ pool wp T m.dmem jobs ∧
+    RegionsRo σ m S (a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) jobs ∧ ScratchPre T sc jobs ∧
+    ∀ q, WorkerMem σ wp T sc.tbs m.dmem q → ¬ InRegions jobs q
 
 /-- `prove_products_with`'s return: the transcript ran `gkrA` on the three trees (`productsA`), to the point and the
 values there, which the result holds, its point in a heap block it handed out (`Owned`, from the blocks it freed among
@@ -362,8 +372,9 @@ constants, the vtables (`drain` reads their `call` slot after the call wrote its
 `keccak_f` reads after the frame's writes) and the two `tls_index`es are off the stack, none of the runtime's and apart
 from them, but may share bytes
 with each other (`RegionsRo`: the linker merges equal constants and may make one `tls_index` for the module); the
-workers' scratches are apart from all of them and off the stack, which the dispatches need (`InlineDispatchPre`'s
-second clause). The pool's memory and the statics a dispatch reads are safe from the call's other writes, the
+workers' scratches are apart from all of them and no byte of them is on the stack or the return address, which the
+dispatches need (`InlineDispatchPre`'s second clause; by byte, as there, for a line of capacity `0`).
+The pool's memory and the statics a dispatch reads are safe from the call's other writes, the
 arguments and the constants among them (`SharedApart`, which also says the bytes of `TOPOLOGY` and `POOL` that a
 dispatch reads do not wrap around): without it `TOPOLOGY` or `POOL` could lie in the call's own frame, which the call
 overwrites before a dispatch reads them. What no code writes (`ro`) may share bytes with what a worker's start only
@@ -388,7 +399,7 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++ busShared ++
       ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
       vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables))) ∧
-    RegionsRo σ m S rw ro ∧ ScratchPre T sc (rw ++ ro) ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
+    RegionsRo σ m S rw ro ∧ ScratchPre T sc (rw ++ ro) ∧ (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
     SharedApart σ S pool wp T cell sc (rw ++ ro) m ro ∧
     ProverAsm.Statement.TlsIndexAt m.dmem (addrOf inTaskTlsIndexLabel) ∧
     ProverAsm.Statement.TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧

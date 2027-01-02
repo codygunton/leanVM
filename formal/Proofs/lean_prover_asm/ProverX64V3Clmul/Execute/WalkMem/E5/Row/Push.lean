@@ -30,15 +30,18 @@ open ProverAsm.Model.Trace (Emit rowCells esCnt esBc rowCounts rowCounts_length)
 
 variable [Host] {k : Nat} {c : Ctx} {s0 : LS} {L : Nat} {m0 : MachineData}
 
-/-- **Past `KECCAK`'s push**, at the back edge `5720`, the loop at `s` before it: the fixed locals
+/-- **Past `KECCAK`'s push**, at the directive `iE` (the back edge `5720`, or the jump to it), the loop at `s` before it: the fixed locals
 kept since the entry; the loop at `s'` with `s`'s `Mem`, Keccak states and hints, a step from the
 entry, the run's pc one more, the step `e` appended; EDI the pc, the step count's slot. -/
-def KPushPost (c : Ctx) (k : Nat) (s0 : LS) (L : Nat) (m0 : MachineData) (e : Emit) (s : LS)
+def KPushAt (iE : Nat) (c : Ctx) (k : Nat) (s0 : LS) (L : Nat) (m0 : MachineData) (e : Emit) (s : LS)
     (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 5720) ∧ KeepsSlots c m0 st.data ∧
+  st.pc = Host.addrOf (k + iE) ∧ KeepsSlots c m0 st.data ∧
     ∃ s' : LS, On c s' L st.data ∧ Step c s0 s' [] m0 st.data ∧ s'.mem = s.mem ∧
       s'.r = { s0.r with pc := s0.r.pc + 1 } ∧ s'.ks = s.ks ∧ s'.hk = s.hk ∧ s'.es = s0.es ++ [e] ∧
       reg st.data .rdi = BitVec.ofNat 64 s0.r.pc ∧ WordAt st.data.dmem (c.slot 1232) 8 s0.r.steps
+
+/-- **Past `KECCAK`'s push**, at the back edge. -/
+abbrev KPushPost (c : Ctx) (k : Nat) (s0 : LS) (L : Nat) (m0 : MachineData) (e : Emit) (s : LS) (st : MachineState) : Prop := KPushAt 5720 c k s0 L m0 e s st
 
 /-- **`KECCAK` at its push** (past the staging), entered at `m0` in `s0`: the loop at `s` (`On`), a
 step from `m0`, the fixed locals kept; the pc's `u32` at `20(%rsp)` and the step count at
@@ -72,13 +75,13 @@ theorem rows5 (c : Ctx) : c.rows + BitVec.ofNat 64 (32 * 5) = c.slot 1648 :=
 
 /-- **The push into the last chunk** (`6596`): the `Krow` table's `n` rows not a multiple of
 `CHUNK`, R14 its chunks' pointer, RBX their count, at `KPushRun`: the row of the step `e` pushed in
-place; the back edge (`KPushPost`). -/
-theorem push_inChunkK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emit}
+place (`KPushAt`). -/
+theorem push_inChunkK {iE : Nat} (hE : RowEnd iE) (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emit}
     {g : Nat → Nat} {s : LS} {m : MachineData} (hb : KPushRun c s0 L m0 e g s m) {n : Nat}
     (hn : RowsAt m.dmem (c.slot 1648) (tableHdr s0.rh 5) n) (hmod : n % chunkRows ≠ 0)
     (h14 : reg m .r14 = (tableHdr s0.rh 5).outer.ptr)
     (hbx : reg m .rbx = BitVec.ofNat 64 (tableHdr s0.rh 5).chunks.length) :
-    Eventually (step1 Host.exe) (fun st ↦ KPushPost c k s0 L m0 e s st ∨ AllocAbort st)
+    Eventually (step1 Host.exe) (fun st ↦ KPushAt iE c k s0 L m0 e s st ∨ AllocAbort st)
       ⟨m, Host.addrOf (k + 6596)⟩ := by
   have hon := hb.on
   have H := hon.held
@@ -142,7 +145,7 @@ theorem push_inChunkK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : 
   have hcnt8 : WordAt m.dmem (c.slot 1672) 8 n := by
     rw [show (1672 : Nat) = 1648 + 24 from rfl, c.slot_shift, ← hta]; exact hn24
   have hfpW : WordAt m.dmem (c.slot 92) 4 s0.r.fp := hr ▸ H.fp
-  refine krowWalk hpl hon (FrameAt.of_on hon) hon.df hk64 hn1 hr16 hnwH
+  refine krowWalk hE hpl hon (FrameAt.of_on hon) hon.df hk64 hn1 hr16 hnwH
     (E3.sub_mapped hliveO.2.1 hleO)
     (fun r hr' ↦ E3.sub_apart hliveO.2.2 hleO (by decide) (hfixB hOr r hr'))
     hnwR (E3.sub_mapped hliveC.2.1 hleC)

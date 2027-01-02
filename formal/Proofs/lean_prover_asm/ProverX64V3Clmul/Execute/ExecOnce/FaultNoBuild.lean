@@ -413,15 +413,15 @@ private theorem restart_mask {σ' : RtState} {L : List HeapBlock} {m1 m : Machin
 
 private theorem restarted_mask {PR : ProverAsm.Model.End.ProgramRepr} {σ' : RtState} {m1 m : MachineData} {L : List HeapBlock} {d : DataMem} (Z : Restarted PR b tb cell off x R M t σ' m1 m L d) :
     @Restarted (H.mask N) PR b tb cell off x R M t σ' m1 m L d := by
-  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12⟩ := Z
-  refine @Restarted.mk (H.mask N) _ _ _ _ _ _ _ _ _ _ _ _ _ _ (restart_mask a1) a2 ?_ ?_ (base_mask a5) ?_ ?_ ?_ ?_ ?_ a11 ?_
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13⟩ := Z
+  refine @Restarted.mk (H.mask N) _ _ _ _ _ _ _ _ _ _ _ _ _ _ (restart_mask a1) a2 ?_ ?_ (base_mask a5) ?_ ?_ ?_ ?_ ?_ a11 ?_ ?_
   all_goals rwa [mask_inst]
 
 /-- **What is known at the call of `cpu::prove` is known at each masked host.** -/
 private theorem known_mask {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {st : MachineState} (K : CallKnown b tb off x R M t σ program bl st)
     (hld : @ExecLoaded (H.mask N) (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (callMem tb M t st.data.dmem) p) σ st.data tb off) : @CallKnown (H.mask N) ProverAsm.Model.End.Repr.shimShape b tb off x R M t σ program bl st := by
-  obtain ⟨⟨a1, a2, a3, a4⟩, h2, -, h4, σ', m1, m, L, d, Z, z1, z2, z3, z4⟩ := K
-  refine ⟨@AtProve.mk ProverAsm.Model.End.Repr.shimShape (H.mask N) _ _ _ _ _ _ _ _ _ _ a1 ?_ ?_ ?_, ?_, ?_, ?_, σ', m1, m, L, d, (by rw [mask_inst]; exact restarted_mask Z), ?_, ?_, z3, frame_mask z4⟩
+  obtain ⟨⟨a1, a2, a3, a4⟩, h2, -, h4, σ', m1, m, L, d, Z, z1, z2, z3, z5, z4⟩ := K
+  refine ⟨@AtProve.mk ProverAsm.Model.End.Repr.shimShape (H.mask N) _ _ _ _ _ _ _ _ _ _ a1 ?_ ?_ ?_, ?_, ?_, ?_, σ', m1, m, L, d, (by rw [mask_inst]; exact restarted_mask Z), ?_, ?_, z3, ?_, frame_mask z4⟩
   all_goals rwa [mask_inst]
 
 end
@@ -439,7 +439,7 @@ section
 variable [Host] {t : Nat → MachineState} {M : Nat → Prop} {P : MachineState → Prop} {s : MachineState}
 
 /-- **An execution comes to what each run comes to, and before that it is at no masked address**, if no run steps from one. -/
-theorem off_along_trace (ht : Trace t) (h : Eventually (stepOff M) P s) : ∀ {i : Nat}, t i = s → ∃ n, i ≤ n ∧ P (t n) ∧ ∀ j, i ≤ j → j < n → ¬ ExitAt M (t j).pc := by
+public theorem off_along_trace (ht : Trace t) (h : Eventually (stepOff M) P s) : ∀ {i : Nat}, t i = s → ∃ n, i ≤ n ∧ P (t n) ∧ ∀ j, i ≤ j → j < n → ¬ ExitAt M (t j).pc := by
   induction h with
   | done s h => exact fun {i} hi ↦ ⟨i, Nat.le_refl _, hi ▸ h, fun j h1 h2 ↦ absurd h1 (Nat.not_le.2 h2)⟩
   | step s mid hs _ ih =>
@@ -481,7 +481,7 @@ theorem back_any {ke pc : Nat} {f : Exec.Fault} (W : WayPlaced b.k ke)
   obtain ⟨_, hkq⟩ := W.back 2 rfl
   have hp := W.prove
   have hs := publish_start K.1.pre K.1.shared K.2.1 hρ hpath
-  obtain ⟨A, -, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, hfr⟩ := K
+  obtain ⟨A, -, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, -, hfr⟩ := K
   have b1 := B.build
   have b2 := B.once
   have hlib := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S - 1024 by omega)
@@ -517,7 +517,7 @@ private theorem call_of_started_placed {So ke : Nat} (W : WayPlaced b.k ke) (hlk
   refine (started_to_ends (C := faultCallees (Block := Unit) ⟨0, .outOfMemory⟩) (G := fun PR' _ ↦ PR' = shimRepr) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart W.prove I.keys I.inputMapped
     (fun _ _ _ _ _ _ ↦ ⟨shimRepr, fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) _ hkd hkh hf (by omega), rfl, fun _ _ h ↦ h⟩) I.live hlib'.2.2.2.2.2.2.2.2.1
     hlib0.2.2.2.2.2.2.2.2.1 hr).mono fun st h ↦ ?_
-  rcases h with ⟨hpc, PR', σ, program, bl, rfl, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ | ⟨h1, -⟩
+  rcases h with ⟨hpc, PR', σ, program, bl, rfl, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, -⟩ | ⟨h1, -⟩
   · exact .inr ⟨hpc, σ, program, bl, ⟨a1, a2, a3, callerPlaces_of I.hyp.toEntryBase a6 a5⟩, a7, ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk W.exec.2.2, a9, a10⟩
   · exact .inl ⟨h1.1, h1.2.1⟩
 

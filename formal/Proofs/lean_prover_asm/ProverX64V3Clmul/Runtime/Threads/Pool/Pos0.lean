@@ -9,7 +9,7 @@ Thread 0's footprint in the window (`Pool/Site0.lean`) holds at each state of th
 from the opening to `drain`'s call and `QuietWait`'s `I` from `drain`'s return to the wait's end. Here is that thread 0
 stays in those states along the run: its own steps by the walks' posts (`own_step`: a `step1In` step, read on the
 thread's view, ends on its view after the step), the others' moves by the contracts' `others` clauses, given what
-the others do to its view (`OthersOpen`, `OthersWait`): that is thread 0's rely `Rq` at `site_keeps`.
+the others do to its view (`OthersOpen`, `OthersWait`): that is thread 0's rely `Rq` at `site_feet`.
 
 - `own_step`: a thread whose own state on its view steps within `Rd` and `Wr` (`step1In`, no place of the library)
   stands after its step, on its view, in a state of the step's post, and adds only entries on `Wr`;

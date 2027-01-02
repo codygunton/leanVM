@@ -235,7 +235,7 @@ theorem lib_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} {t : Thr Mach
     exact hk q ⟨hF.1, fun ho ↦ hF.2 (hmono q hF.1 ho), hF.2⟩
   | sleep ht' _ _ hw =>
     rw [ht] at ht'; cases ht'; rw [hwt] at hw; cases hw
-  | wake _ ht' _ _ hk =>
+  | wake _ _ ht' _ _ hk =>
     rw [ht] at ht'; cases ht'; rw [hwk] at hk; cases hk
   | spurious ht' hm =>
     rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
@@ -405,6 +405,29 @@ comes from the pool's invariant at the same moment (`between_jobs_idle`).
 ONE theorem for the WHOLE stretch from the end of one dispatch to the opening of the next, with no cut inside: a
 sequential statement at a cut inside the stretch is a statement of the VIEW only, never of the real memory; only the
 theorem's end speaks of the real run.
+
+Checked by script, not proved (`scripts/between-calls-scan.sh`, expected list beside it:
+`between-calls-expected.txt`): the steps `RunsMine` leaves out (`pthread_setspecific` and `pthread_key_delete`, with no
+`LiveKeys` clause in `LibIn`; the futex syscall and `pthread_create`, no `StepMine` step) are not taken in thread 0's
+code from a drain's return to the next opening, for these reasons:
+- `pthread_create`: the pin has no call of it there.
+- `pthread_setspecific` and `pthread_key_delete`: only in std's thread-local destructor fallback
+  (`thread_local::destructors::linux_like::register`, asm 401695 and 401797; `LazyKey::lazy_init`, asm 401909 and
+  401932), which `register` takes only when the weak `__cxa_thread_atexit_impl` is null (asm 401649). Dead when it is
+  linked: `CxaThreadAtexitLinked`, which the setup's theorem gives with two threads or more.
+- the futex syscall: only on std's slow paths.
+  - At each site, the contended paths of `Pool.dispatch` and `Pool.panic` (`Mutex::lock_contended` and the unlock's
+    wake). Dead under the pool invariant's K5 (`DispatchAlone`, HANDOFF and POOL-INV): thread 0 alone takes
+    `Pool.dispatch`, so its `lock cmpxchg` always succeeds and its unlock always reads 1. `Pool.panic` is taken
+    contended only on a worker's panic, which is excluded.
+  - `Once::call` in `OnceLock` initialisations (the `isa` table, `bounded_dlog`, the topology, the Merkle sink,
+    getrandom's file). Dead under K6 (`ClaimsCounted`, with the claim obligation `OnceClean`): from a site's `out` to
+    the next opening no worker is in a claim, so no shared `Once` is RUNNING and thread 0 never waits on one.
+  - The env `RwLock` and the stderr lock, both reached from `execute_once`, and the locks of the panic path (the hook
+    `RwLock`, the backtrace lock, poisoned guards, the wakes in landing pads). Contended only after a stop, and after
+    a stop nothing is said.
+The list also pins the indirect calls the scan does not resolve. A change of the pin that adds or removes a call
+fails the gate; the new list is reviewed against these groups.
 
 OBLIGATIONS of the end theorem, not of this one: the layout `L` (its statics, its thread-local and stack sizes, the
 records, the thread pointers, the `errno` offset) is fixed by a definition from the setup's real layout, never chosen

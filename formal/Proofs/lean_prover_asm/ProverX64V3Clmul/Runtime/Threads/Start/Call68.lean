@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.Threads.Start.ThreadStart
+public import ProverX64V3Clmul.Runtime.Threads.Start.Frame
 public import ProverAsm.Runtime.X64.PoolInit.Kit
 public import Elf.X64.Sym.WalkAcc
 public import ProverAsm.Runtime.ClaimIn
@@ -14,7 +15,8 @@ walk `call68` takes the slot to hold the shim's address (`tVtCall`, `withKnownBy
 the pool's vtable for a worker's closure is `startVtableLabel`, and its slot at `24` holds `startCallLabel`, the shim
 (`shim_label`): `ThreadImage`'s clause, a fact of the loaded image (`.data.rel.ro`, bound by the final link) that
 `StartReady` and `WorkerImage` carry. So the call is one step to the shim, with the return address 69 pushed
-(`call68_run`), reading the vtable's 32 bytes and the frame and writing only the frame.
+(`call68_run`), from a directive of `thread_start` (`CodePc`), reading the vtable's 32 bytes and the frame and writing
+only the frame, which stays mapped.
 -/
 
 namespace ProverAsm.Threads.Start.ThreadStart
@@ -37,18 +39,19 @@ abbrev envV (k : Nat) (m : MachineData) (vt : BitVec 64) : Env :=
 /-- **The call through the vtable, from the image** (`ThreadImage`'s slot): at directive 68, R12 the pool's vtable for a
 worker's closure, whose slot at `24` holds the shim, the call is one step that reads the vtable and the frame (the 88
 bytes 8 below RSP) and writes only the frame, and lands at the shim's entry with the return address 69 pushed, RSP 8
-lower, and every other register and the direction flag as they were. -/
+lower, every other register and the direction flag as they were, and the frame still mapped; the step stands at a
+directive of `thread_start` (`CodePc`). -/
 theorem call68_run (hp : Placed ThreadStart.code k) {u : MachineState} (hpc : u.pc = Host.addrOf (k + 68))
     (h12 : reg u.data .r12 = addrOf startVtableLabel)
     (hslot : WordAt u.data.dmem (addrOf startVtableLabel + 24#64) 8 (addrOf startCallLabel).toNat)
     (hvm : Mapped u.data.dmem (addrOf startVtableLabel) 32) (hvn : NoWrap (addrOf startVtableLabel) 32)
     (hfm : Mapped u.data.dmem (rspOf u.data - 8#64) 88) (hfn : NoWrap (rspOf u.data - 8#64) 88)
     (hfv : Apart (rspOf u.data - 8#64) 88 (addrOf startVtableLabel) 32) :
-    Eventually (step1Acc (fun q ↦ InRange (addrOf startVtableLabel) 32 q ∨ InRange (rspOf u.data - 8#64) 88 q)
-      (InRange (rspOf u.data - 8#64) 88) Host.exe)
+    Eventually (fun s P ↦ step1Acc (fun q ↦ InRange (addrOf startVtableLabel) 32 q ∨
+        InRange (rspOf u.data - 8#64) 88 q) (InRange (rspOf u.data - 8#64) 88) Host.exe s P ∧ CodePc s.pc)
       (fun st ↦ st.pc = Kraken.label! startCallLabel ∧ retOf st.data = Host.addrOf (k + 69) ∧
         rspOf st.data = rspOf u.data - 8#64 ∧ (∀ r, r ≠ .rsp → reg st.data r = reg u.data r) ∧
-        st.data.df = u.data.df) u := by
+        st.data.df = u.data.df ∧ Mapped st.data.dmem (rspOf u.data - 8#64) 88) u := by
   have hwf : (envV k u.data (addrOf startVtableLabel)).WFRo := Env.wf_of_ro ⟨⟨hvm, hvn⟩, ⟨hfm, hfn⟩, trivial⟩ fun r r' b b' n n' hro hne hb hb' ↦ by
     match r, r', hb, hb' with
     | 0, _, _, _ => exact absurd (List.mem_singleton_self 0) hro
@@ -68,8 +71,10 @@ theorem call68_run (hp : Placed ThreadStart.code k) {u : MachineState} (hpc : u.
   have hsp : call68.S0.reg .rsp = some (.ptr 1 0) := rfl
   have hrest : ∀ r, r ≠ .rsp → call68.S0.reg r = tVtCall.reg r := fun r hr ↦ by
     cases r <;> first | rfl | exact absurd rfl hr
-  refine walk_thenAcc hp call68 hwf ⟨rfl, trivial⟩ (fun r b n hb i hi ↦ ?_) (fun r b n hb _ i hi ↦ ?_) hpc hm
-    ⟨fun st ⟨hs, _, hq1, hq2⟩ ↦ .done _ ⟨hq1, hq2, ?_, fun r hr ↦ ?_, hs.df⟩, trivial⟩
+  refine walkOk (C := (· ∉ [69])) hp call68 hwf (fun r b n hb i hi ↦ ?_) (fun r b n hb _ i hi ↦ ?_) hpc hm
+    ⟨rfl, trivial⟩ ⟨fun st ⟨hs, _, hq1, hq2⟩ ↦ .done _ ⟨hq1, hq2, ?_, fun r hr ↦ ?_, hs.df,
+      fun j hj ↦ hs.kept_ro hwf _ (hfm j hj)⟩, trivial⟩ (fun _ h ↦ h)
+    (fun _ _ hl ↦ codePc_of hp (by simp [startCodes]) hl) (by decide)
   · match r, hb with
     | 0, hb => cases hb; exact .inl (inRange_ofNat hi (by decide))
     | 1, hb => cases hb; exact .inr (inRange_ofNat hi (by decide))
@@ -90,11 +95,11 @@ theorem call68_image (hp : Placed ThreadStart.code k) {u : MachineState} (hpc : 
     (hvm : Mapped u.data.dmem (addrOf startVtableLabel) 32) (hvn : NoWrap (addrOf startVtableLabel) 32)
     (hfm : Mapped u.data.dmem (rspOf u.data - 8#64) 88) (hfn : NoWrap (rspOf u.data - 8#64) 88)
     (hfv : Apart (rspOf u.data - 8#64) 88 (addrOf startVtableLabel) 32) :
-    Eventually (step1Acc (fun q ↦ InRange (addrOf startVtableLabel) 32 q ∨ InRange (rspOf u.data - 8#64) 88 q)
-      (InRange (rspOf u.data - 8#64) 88) Host.exe)
+    Eventually (fun s P ↦ step1Acc (fun q ↦ InRange (addrOf startVtableLabel) 32 q ∨
+        InRange (rspOf u.data - 8#64) 88 q) (InRange (rspOf u.data - 8#64) 88) Host.exe s P ∧ CodePc s.pc)
       (fun st ↦ st.pc = Kraken.label! startCallLabel ∧ retOf st.data = Host.addrOf (k + 69) ∧
         rspOf st.data = rspOf u.data - 8#64 ∧ (∀ r, r ≠ .rsp → reg st.data r = reg u.data r) ∧
-        st.data.df = u.data.df) u :=
+        st.data.df = u.data.df ∧ Mapped st.data.dmem (rspOf u.data - 8#64) 88) u :=
   call68_run hp hpc h12 hi.2.1 hvm hvn hfm hfn hfv
 
 end

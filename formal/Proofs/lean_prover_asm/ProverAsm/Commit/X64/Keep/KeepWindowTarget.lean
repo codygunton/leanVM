@@ -32,10 +32,10 @@ same window/sink instance and returns its updated builder, scratch and backing t
 (`ExactPlanAt`) and no write to the hole (`HoleKept`).
 `TransformPost` does not identify which threads ran the blocks.
 
-The only other end is a failed allocation (`AllocAbort`): the growth of a thread's scratch, or one of the sink's. The
-sink's premise (`SinkSpecTo AllocAbort`) is that it has no other end; `keepSink_named` gives it for the real sink. A claim
-on a worker also registers a thread-local's destructor. The C library's own end there (no memory for the record) joins
-this end with the rebuild of the runtime's contracts. -/
+One of the two other ends is a failed allocation (`AllocAbort`): the growth of a thread's scratch, or one of the sink's. The
+sink's premise (`SinkSpecTo AllocAbort`) is that it has this end only; `keepSink_named` gives it for the real sink. A claim
+on a worker also registers a thread-local's destructor: the other end is the C library's own there, with no memory for the
+record (`LibAbort`). -/
 def KeepWindowReturn [Host] : Prop :=
   ∀ (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
       (sc : Scratches) (msg : List K) (m0 m : MachineData) (k kt Sc St Sg Sm : Nat),
@@ -53,7 +53,7 @@ def KeepWindowReturn [Host] : Prop :=
       Sink.SinkSpecTo ProverX64V3Clmul.Runtime.AllocAbort rt Ss (keepSink m0) j (readJ m0 lanes pin) (readHeap lanes m0 pin) → j.Steps →
       j.Composes (readJ m0 lanes pin) (readHeap lanes m0 pin) →
       (∀ q, InRange buf (8 * winWords m0 b) q → ¬ j.Fresh q) →
-      Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.AllocAbort st ∨
+      Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.MemoryAbort st ∨
         st.pc = Host.addrOf (k + 3568) ∧ rspOf st.data = rspOf m + 8#64 ∧
         TransformPost rt Sr σ T pool wp cell { sc with lines := lines } args j (readHeap lanes m0 pin) m st.data ∧
         HoleKept m st.data ∧ ExactPlanAt T args (reg m .rdi) st.data.dmem) ⟨m, Kraken.label! transformLabel⟩
@@ -69,13 +69,13 @@ end
 
 public section
 
-/-- **The stops of `transform` are failed allocations**, for a sink with no other stop. -/
+/-- **The stops of `transform` are failed allocations and the C library's end**, for a sink with no other stop. -/
 theorem allocStops [Host] (h : ∃ kf, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) :
-    TransformStops ProverX64V3Clmul.Runtime.AllocAbort ProverX64V3Clmul.Runtime.AllocAbort where
-  ok := ⟨fun _ h => h.atStop, .inl fun _ h => h.2⟩
-  grow := h.imp fun _ h => ⟨h, fun _ h => (h.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim
+    TransformStops ProverX64V3Clmul.Runtime.MemoryAbort ProverX64V3Clmul.Runtime.AllocAbort where
+  ok := ⟨fun _ h => h.elim (·.atStop) fun h => ⟨"abort", List.mem_cons_self, h⟩, .inl fun _ h => h.elim (·.2) fun h => .inl ⟨_, by simp [abortEntries], h⟩⟩
+  grow := h.imp fun _ h => ⟨h, fun _ h => h.imp_left fun h => (h.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim
     .of_alloc fun h => .of_raw h.1 h.2⟩
-  sink _ h := h
+  sink _ h := .inl h
 
 theorem KeepWindowReturn_holds [Host] : KeepWindowReturn := by
   intro rt Sr Ss lanes σ0 T pool wp cell tb sc msg m0 m k kt Sc St Sg Sm _ htb H hret b w buf σ lines cx pin a _ _ _ _ _

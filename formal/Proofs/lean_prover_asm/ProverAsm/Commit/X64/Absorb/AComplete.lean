@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Absorb.AU
+public import ProverAsm.Commit.X64.Complete.Spec
 public import ProverAsm.Model.Merkle.Complete.Finish
 
 /-!
@@ -445,15 +446,15 @@ def IntoComplete [Host] (rt : Runtime) (Sc lanes : Nat) (K : MachineState → Pr
     ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 →
       CompletePost Sc lanes st np up ups fp level first n s.data s2.data → K s2
 
-/-- **`complete`'s contract runs the call**: from its entry to its continuation `K`, or a stop. -/
+/-- **`complete`'s contract runs the call**: from its entry to its continuation `K`. `complete` has no stop. -/
 theorem IntoComplete.run [Host] {rt : Runtime} {Sc lanes : Nat} {K : MachineState → Prop} {s : MachineState}
-    (hspec : CompleteSpec rt Sc lanes) (h : IntoComplete rt Sc lanes K s) :
-    Eventually (step1 Host.exe) (fun s' => K s' ∨ AtStop s') s := by
+    (hspec : Complete.CompleteRuns rt Sc lanes) (h : IntoComplete rt Sc lanes K s) :
+    Eventually (step1 Host.exe) K s := by
   obtain ⟨m, pc⟩ := s
   obtain ⟨hpc, st, np, up, ups, fp, level, first, n, hP, hK⟩ := h
   simp only at hpc
   subst hpc
-  exact (hspec st np up ups fp level first n m hP).mono fun s' h => h.imp (fun h => hK s' h.1 h.2.1 h.2.2) id
+  exact (hspec st np up ups fp level first n m hP).mono fun s' h => hK s' h.1 h.2.1 h.2.2
 
 end
 

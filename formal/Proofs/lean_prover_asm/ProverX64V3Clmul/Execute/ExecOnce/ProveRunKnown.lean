@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 - **`prove_run_pool`**: from a contract of the setup with the ends `E` for the calls that a possible run makes (`OrUnmet`). `RunOut` is stated with `OrUnmet E`, and the last part says that each stop of the run
   has its end in `E` itself;
 - **`prove_run_known`**: with `KnownEnd` for `E`, from the premises of `poolInitIn_known`. So a stop inside the setup is a failed allocation, a refused thread or an assertion on a thread's attributes, where
-  for each refusal a possible run from the entry to the stop makes the call and it returns an error, the used up thread ids with std's counter at its last value, or an end of a new thread's start (`W`).
+  for each refusal a possible run from the entry to the stop makes the call and it returns an error, the used up thread ids with std's counter at its last value, an end of a new thread's start (`W`), or no memory for a destructor's record.
 
 It is not said that this run made the call. For a given execution `poolInit_along` (`PoolTrace.lean`) says it, from the setup's own call on. An end inside `TOPOLOGY`'s setup can still be any of its contract (`TopologyInitEnd`), so any stop entry.
 

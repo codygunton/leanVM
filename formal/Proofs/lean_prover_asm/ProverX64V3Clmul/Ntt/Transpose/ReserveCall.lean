@@ -556,7 +556,7 @@ theorem regrow_call {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.St
         toNat_add_ofNat _ _ (by rw [hbe]; omega), hbe]
       omega
   have hcopy : Copy (Conf.fix rt) (resCall m0 h) Sa q s2.data.dmem := by
-    refine ⟨by show Sa ≤ (rspOf m0 - 128#64).toNat; omega, fun i hi => ?_, a4,
+    refine ⟨by show Sa ≤ (rspOf m0 - 128#64).toNat; omega, fun i hi => ?_, Nat.lt_trans a4 (by decide),
       fun i hi => b1 i (show i < 64 * nc.toNat from Nat.lt_of_lt_of_le hi (Nat.mul_le_mul_left _ n2)),
       (by show q.toNat + 64 * h.cap.toNat ≤ _; omega), a1, a2, ?_, ?_, ?_, fun a ha => ?_, fun _ _ => trivial,
       fun a ha b hb => absurd (hb _ _ w2.inv).1 ?_⟩
@@ -662,7 +662,7 @@ theorem reserve_linesTo {Stp : MachineState → Prop} {k kf most : Nat} (hk : Na
     · have := (I.2.1.2.2.1.2.2 _ (I.2.2.2.2.1 (h.ptr, 64 * h.cap.toNat)
         (by rw [show h.block lineBytes = _ from block_pos (c := h.cap) (q := h.ptr) hc]
             exact List.mem_singleton_self _)).1).2.2.2.1
-      have : 64 * h.cap.toNat < 2 ^ 63 := this
+      have : 64 * h.cap.toNat < 2 ^ 56 := this
       omega
     · omega
   obtain ⟨hrcx, hr8⟩ := I.2.2.2.2.2.1 rfl

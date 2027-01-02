@@ -135,14 +135,14 @@ theorem shl3_eval (x : BitVec 64) :
     BitVec.toNat_ofNat]
   omega
 
-/-- **From the entry to `eq_table`'s return**: past the slice check (else a stop), `eq_table`'s
+/-- **From the entry to `eq_table`'s return**: past the slice check (else a stop, where the sizes do not fit), `eq_table`'s
 contract at the call, then the cut after it. -/
 theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k)
-    (heq : EqCall rt S σ X lines D m0 sh c pp)
+    {Stp : MachineState → Prop} (heq : EqCall Stp rt S σ X lines D m0 sh c pp)
     {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 frameBytes (Out S σ D m0) NoH entryC (PE m0) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (¬ SwFits sh c first count ∧ AtStop st') ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH eC
         (EqF rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines))) st := by
   obtain ⟨hlab, hdf, hso0⟩ := hA.p
@@ -161,18 +161,6 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     show (((entryC.toCut.regions g)[2]?).map (·.1)).getD 0 = _
     rw [Cut.regions_get]
     exact hA.fixed.regs .rcx
-  refine At2.walk hp hA wEntry ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  · -- The slice check fails: `slice_index_fail`.
-    have hS : At2 k m0 frameBytes (Out S σ D m0) NoH sC (fun _ _ ↦ True)
-        (gOf [] (entryC.envAt k g st.data)) st' (rtRel (SwRel σ X lines)) :=
-      hA.toRel.nextF (B := sC) hm (by rw [hpc]; rfl) ok_entry_fail.1 (fresh2_none (Nat.le_of_eq rfl)) (fun q hq ↦ by cases hq)
-        (fun q hq ↦ by cases hq)
-        (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) ok_entry_fail.2 (h.elim id False.elim)))
-        trivial
-    exact At2.walk hp hS wS ⟨rfl, trivial⟩
-      ⟨fun st'' ⟨_, _, hpc'⟩ ↦ .done _ (.inl ⟨_, by simp [stopEntries], hpc'.1⟩), trivial⟩
-  -- The call of `eq_table`.
   have hcl := hpre.claim
   have hpl : (entryC.envAt k g st.data).load 2 16 8 = BitVec.ofNat 64 c.point.length :=
     ProverX64V3Clmul.Mle.EqEval.load_of_wordAt'
@@ -187,6 +175,25 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     have := hpre.pointA.2.1
     unfold NoWrap at this
     omega
+  refine At2.walk hp hA wEntry ⟨trivial, rfl, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- The slice check fails: `slice_index_fail`.
+    have hnf : ¬ SwFits sh c first count := fun ⟨h1, h2, _⟩ ↦ by
+      have hc1 : (SBool.cmp .ult .W64 (.load 2 16 8) pvS).eval (entryC.envAt k g st.data) = true := hc.1
+      simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, pvS, BinOp.apply, ext_W64, hvars, hpl,
+        h4, BitVec.ult, decide_eq_true_eq, BitVec.toNat_add, BitVec.toNat_ofNat, h64] at hc1
+      have hpv : sh.packVars = sh.nLog - 4 := rfl
+      rw [h64] at hnl hlenp
+      omega
+    have hS : At2 k m0 frameBytes (Out S σ D m0) NoH sC (fun _ _ ↦ True)
+        (gOf [] (entryC.envAt k g st.data)) st' (rtRel (SwRel σ X lines)) :=
+      hA.toRel.nextF (B := sC) hm (by rw [hpc]; rfl) ok_entry_fail.1 (fresh2_none (Nat.le_of_eq rfl)) (fun q hq ↦ by cases hq)
+        (fun q hq ↦ by cases hq)
+        (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) ok_entry_fail.2 (h.elim id False.elim)))
+        trivial
+    exact At2.walk hp hS wS ⟨rfl, trivial⟩
+      ⟨fun st'' ⟨_, _, hpc'⟩ ↦ .done _ (.inr (.inl ⟨hnf, _, by simp [stopEntries], hpc'.1⟩)), trivial⟩
+  -- The call of `eq_table`.
   have hc1 : (SBool.cmp .ult .W64 (.load 2 16 8) pvS).eval (entryC.envAt k g st.data) = false := hc.1
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, pvS, BinOp.apply, ext_W64, hvars, hpl,
     h4, BitVec.ult, decide_eq_false_iff_not, BitVec.toNat_add, BitVec.toNat_ofNat, h64] at hc1
@@ -261,9 +268,9 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     rw [← h17, inRange_num rfl (by rw [h17n]; unfold frameBytes at *; omega)]
     unfold frameBytes
     omega
-  refine Eventually.mono (At2.callS (Stp := AtStop) (hA.toRel (rel := rtRel (SwRel σ X lines))) hm hpc heq hPc rfl ok_entry.1
+  refine Eventually.mono (At2.callS (Stp := Stp) (hA.toRel (rel := rtRel (SwRel σ X lines))) hm hpc heq hPc rfl ok_entry.1
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data S a ∨ D a ∨ (st1.data.dmem.get? a).isNone)
-    fun st2 hq ↦ ?_) fun _ h ↦ h.elim (fun h ↦ .inr ⟨_, h⟩) .inl
+    fun st2 hq ↦ ?_) fun _ h ↦ h.elim (fun h ↦ .inr (.inr ⟨_, h⟩)) .inl
   obtain ⟨hsv, hdf2, -, σ', buf, hf2, hw0, hw8, hw16, hval, hbne, -, hlive, hown, hkeep, l', hdisp, hnew,
     hnb, harr⟩ := hq
   rw [hrdi1] at hw0 hw8 hw16 hf2
@@ -359,7 +366,7 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     · rcases hnew i hi p hp with h | h | h
       · exact .inl h
       · exact .inr (.inl (isNone_of_kept hk1 h))
-      · exact .inr (.inr h)
+      · exact .inr (.inr (hpre.dW p (.inr (.inr h))))
     · -- `buf`'s bytes are none of the shared ones.
       intro b hb p hp hs
       rw [List.mem_singleton] at hb

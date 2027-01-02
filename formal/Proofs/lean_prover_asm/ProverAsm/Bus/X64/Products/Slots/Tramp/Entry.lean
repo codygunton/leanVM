@@ -19,7 +19,7 @@ Also the blocks' placement (`blk_at`) and the writes a block's executor lists (`
 namespace ProverAsm.Bus.X64.Products.Tramp
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverAsm.Runtime
-open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus LeanVM.Parameters
+open ProverAsm.Runtime.X64 ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus LeanVM.Parameters
 
 public section
 
@@ -50,35 +50,29 @@ theorem findWrite_hit {r i o n j : Nat} {v : Sym} {ws : List Write} (h1 : o ≤ 
   · rename_i hc
     exact absurd ⟨rfl, h1, h2⟩ hc
 
-/-- A call site of a contract that may stop, as `Spec.apply`. -/
-theorem SpecOrStop.apply' [Host] {entry : Int64} {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} (h : SpecOrStop entry P Q) {s : MachineState}
-    (hpc : s.pc = entry) (hP : P s.data) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s.data ∧
-      rspOf st.data = rspOf s.data + 8#64 ∧ Q s.data st.data) ∨ AtStop st) s := by
-  obtain ⟨m, pc⟩ := s
-  subst hpc
-  exact h m hP
-
 section
 variable [Host] {tc : TrampCode} {k : Nat}
 
-/-- **The prologue and the call of `__tls_get_addr`**: from the entry, the six pushes and the
-call of `__tls_get_addr` on `WORKER_ID`'s `tls_index`, which returns to `b1` with RAX the thread's
-block `tb`, some runtime state `σ'` in memory. -/
-theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 64}
-    (htls : TlsGetAddrSpec rt S' tb) (hplt : PltJmp "__tls_get_addr") {y : SlotView}
-    {cell : BitVec 64} {tasks : Nat} {P : DataMem → Prop} {inputs W : BitVec 64 → Prop}
-    {σ : RtState} {c : Claim} {m : MachineData}
-    (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m) (hrt : RtAt rt σ m.dmem) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + tc.o 1) ∧
-      rspOf st.data = fb (3 * tc.m3) m + 8#64 ∧ reg st.data .rbx = reg m .rdx ∧
-      reg st.data .r15 = reg m .rsi ∧ reg st.data .r14 = y.data ∧ reg st.data .r12 = y.v ∧
-      reg st.data .rax = tb ∧ MemOk (3 * tc.m3) S σ m st.data.dmem ∧ HoleKept m st.data ∧
-      st.data.df = false ∧
-      ∃ σ', rt.Inv σ' st.data.dmem ∧ LiveApart σ' st.data.dmem ∧ GotSlots σ' st.data.dmem ∧
-        SameThreads σ σ' ∧ σ'.live = σ.live ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone)
-      ⟨m, Host.addrOf (k + tc.o 0)⟩ := by
+/-- **At the call of `__tls_get_addr`**, from the claim's entry `m`: RDI `WORKER_ID`'s `tls_index`, the view and the claim in the callee-saved registers,
+the saved registers in the frame, which alone is written. -/
+structure AtTls [Host] (tc : TrampCode) (k : Nat) (y : SlotView) (m : MachineData) (st : MachineState) : Prop where
+  pc : st.pc = Kraken.label! "__tls_get_addr@PLT"
+  ret : retOf st.data = Host.addrOf (k + tc.o 1)
+  rsp : rspOf st.data = fb (3 * tc.m3) m
+  rdi : reg st.data .rdi = addrOf tlsIndex
+  rbx : reg st.data .rbx = reg m .rdx
+  r15 : reg st.data .r15 = reg m .rsi
+  r14 : reg st.data .r14 = y.data
+  r12 : reg st.data .r12 = y.v
+  saves : Saves (3 * tc.m3) m st.data.dmem
+  so : ∀ p, ¬ InRange (fb (3 * tc.m3) m) (fr (3 * tc.m3)) p → st.data.dmem.get? p = m.dmem.get? p
+  kept : Kept m.dmem st.data.dmem
+  df : st.data.df = false
+
+/-- **The prologue**: from the entry, the six pushes, to the call of `__tls_get_addr`. -/
+theorem entry_call {C : WConf} (hp : Placed tc.code k) {S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat} {P : DataMem → Prop}
+    {inputs W O : BitVec 64 → Prop} {c : Claim} {m : MachineData} [FrW C S y c m] (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m) :
+    Eventually C.tr (AtTls tc k y m) ⟨m, Host.addrOf (k + tc.o 0)⟩ := by
   have hS := hx.hS
   have hr1 := hx.rsp_ge
   have hr2 := hx.rsp_lt
@@ -93,10 +87,10 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
   let ret0 := (Host.addrOf (k + tc.o 0 + (tc.b 0).length)).toBitVec
   let env : Env := { Env.ofMachine m [(fb (3 * tc.m3) m, fr (3 * tc.m3) + 8), (y.data, 16)] (fun _ ↦ 0) ret0 with
     roRegions := [1] }
-  have hdJ : ∀ i < 16, JS y cell inputs W (y.data + BitVec.ofNat 64 i) := fun i hi ↦ by
+  have hdJ : ∀ i < 16, JS y c.worker cell inputs W (y.data + BitVec.ofNat 64 i) := fun i hi ↦ by
     rcases Nat.lt_or_ge i 8 with h | h
     · exact word_JS (y := y) (v := y.v.toNat) (by simp [SlotView.words]) h
-    · have := word_JS (y := y) (cell := cell) (inputs := inputs) (W := W) (a := off y.data 8)
+    · have := word_JS (y := y) (w := c.worker) (cell := cell) (inputs := inputs) (W := W) (a := off y.data 8)
         (v := y.rc.toNat) (by simp [SlotView.words]) (i := i - 8) (by omega)
       rwa [off, BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (i - 8) = i by omega] at this
   have hdm : Mapped m.dmem y.data 16 := fun i hi ↦ hx.JS_mapped (hdJ i hi)
@@ -123,7 +117,7 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
     · show reg m .rdi = y.data + BitVec.ofInt 64 0
       rw [hx.rdi]
       exact (BitVec.add_zero _).symm
-  refine exec_then_ro (blk_at hp (i := 0) (by decide)) tc.r0 hwf (fun _ _ ↦ rfl) hm
+  refine exec_atW (st := ⟨m, _⟩) (blk_at hp (i := 0) (by decide)) tc.r0 hwf (fun _ _ ↦ rfl) (hx.env_wIn (by env_wr)) rfl hm
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hrbx, hrdi1, hrsp, hr12, hr14, hr15, -, hmem⟩ := tc.f0
   have hb0 : env.regions[0]? = some (fb (3 * tc.m3) m, fr (3 * tc.m3) + 8) := rfl
@@ -143,10 +137,6 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
       · rw [Sym.inRange_iff (by omega)]
         simp only at h1 h2
         omega
-  have hframe : ∀ p, InRange (fb (3 * tc.m3) m) (fr (3 * tc.m3)) p → scratch m S p := fun p h ↦ by
-    rw [Sym.inRange_iff (by have := hx.frame_noWrap; omega), hfb] at h
-    rw [scratch_iff hx.st]
-    omega
   -- The saved registers.
   have hsave : ∀ (o : Nat) (r : Reg64), o + 8 ≤ fr (3 * tc.m3) + 8 →
       (∀ i < 8, findWrite 0 (o + i) (tc.s 0).mem = some (.reg r, i)) →
@@ -172,6 +162,59 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
     · rw [findWrite_skip (by omega), findWrite_skip (by omega), findWrite_skip (by omega),
         findWrite_skip (by omega), findWrite_skip (by omega)]
       exact findWrite_hit (by omega) (by omega) (by omega)
+  refine .done _ ⟨hpc1.1, by rw [hpc1.2, Nat.add_assoc, tc.next 0 (by simp)], hrsp1, ?_, ?_, ?_, ?_, ?_, hsv1, hso1, hk1, hm1.df.trans hx.df⟩
+  · show st1.data.regs.get64 .rdi = _
+    rw [hm1.regs _ _ hrdi1]
+    rfl
+  · show st1.data.regs.get64 .rbx = _
+    rw [hm1.regs _ _ hrbx]
+    rfl
+  · show st1.data.regs.get64 .r15 = _
+    rw [hm1.regs _ _ hr15]
+    rfl
+  · show st1.data.regs.get64 .r14 = _
+    rw [hm1.regs _ _ hr14]
+    exact BitVec.add_zero _
+  · show st1.data.regs.get64 .r12 = _
+    rw [hm1.regs _ _ hr12]
+    simp only [Sym.eval]
+    rw [load_eq_wordOf]
+    exact ofNat_wordOf (by
+      rw [show env.base 1 + BitVec.ofNat 64 0 = y.data from BitVec.add_zero _]
+      exact hw0)
+
+/-- **The prologue and the call of `__tls_get_addr`**: from the entry, the six pushes and the
+call of `__tls_get_addr` on `WORKER_ID`'s `tls_index`, which returns to `b1` with RAX the thread's
+block `tb`, some runtime state `σ'` in memory. -/
+theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 64}
+    (htls : TlsGetAddrSpec rt S' tb) (hplt : PltJmp "__tls_get_addr") {y : SlotView}
+    {cell : BitVec 64} {tasks : Nat} {P : DataMem → Prop} {inputs W : BitVec 64 → Prop}
+    {σ : RtState} {c : Claim} {m : MachineData}
+    (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ.own c m) (hrt : RtAt rt σ m.dmem) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + tc.o 1) ∧
+      rspOf st.data = fb (3 * tc.m3) m + 8#64 ∧ reg st.data .rbx = reg m .rdx ∧
+      reg st.data .r15 = reg m .rsi ∧ reg st.data .r14 = y.data ∧ reg st.data .r12 = y.v ∧
+      reg st.data .rax = tb ∧ MemOk (3 * tc.m3) S σ.own m st.data.dmem ∧ HoleKept m st.data ∧
+      st.data.df = false ∧
+      ∃ σ', rt.Inv σ' st.data.dmem ∧ LiveApart σ' st.data.dmem ∧ GotSlots σ' st.data.dmem ∧
+        SameThreads σ σ' ∧ σ'.live = σ.live ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone)
+      ⟨m, Host.addrOf (k + tc.o 0)⟩ := by
+  have hS := hx.hS
+  have hr1 := hx.rsp_ge
+  have hr2 := hx.rsp_lt
+  have hfrS := hx.fr_le
+  have hfr48 : 64 ≤ fr (3 * tc.m3) := by unfold fr; omega
+  have hfb := hx.fb_toNat
+  have : FrW .seq S y c m := ⟨fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩
+  refine Eventually.bind (entry_call (C := .seq) hp hx) fun st1 h1 ↦ ?_
+  have hrsp1 := h1.rsp
+  have hk1 := h1.kept
+  have hso1 := h1.so
+  have hsv1 := h1.saves
+  have hframe : ∀ p, InRange (fb (3 * tc.m3) m) (fr (3 * tc.m3)) p → scratch m S p := fun p h ↦ by
+    rw [Sym.inRange_iff (by have := hx.frame_noWrap; omega), hfb] at h
+    rw [scratch_iff hx.st]
+    omega
   -- `__tls_get_addr`'s stack is the trampoline's.
   have hstk1 : StackOk st1.data S' := by
     refine ⟨by rw [hrsp1, hfb]; omega, by rw [hrsp1, hfb]; omega, fun i hi ↦ hk1 _ ?_⟩
@@ -193,26 +236,23 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
     rw [scratchRet_iff hx.st]
     omega
   have hpre : RtPre rt S' σ st1.data :=
-    ⟨hstk1, rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hso1 p fun h ↦ (hx.offRt p (.inr (hfrRet p h))).1 hp,
+    ⟨hstk1, rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hso1 p fun h ↦ hx.offRt p (.inr (hfrRet p h)) hp,
       ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk1,
-      fun p hp ↦ (hx.offRt p (.inr (hscr1 p hp))).1,
+      fun p hp ↦ hx.offRt p (.inr (hscr1 p hp)),
       ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 (fun p hp ↦ hso1 p hp)
-        fun l hl i hi h ↦ (hx.offRt _ (.inr (hfrRet _ h))).2 l hl i hi (by simp [InRange]),
-      fun l hl i hi h ↦ (hx.offRt _ (.inr (hscr1 _ h))).2 l hl i hi (by simp [InRange])⟩
-  have hrdi1' : reg st1.data .rdi = addrOf tlsIndex := by
-    show st1.data.regs.get64 .rdi = _
-    rw [hm1.regs _ _ hrdi1]
-    rfl
-  have htlsJ : ∀ i < 16, JS y cell inputs W (addrOf tlsIndex + BitVec.ofNat 64 i) := fun i hi ↦
+        fun l hl i hi h ↦ hx.offGot _ (.inr (hfrRet _ h)) l hl i hi (by simp [InRange]),
+      fun l hl i hi h ↦ hx.offGot _ (.inr (hscr1 _ h)) l hl i hi (by simp [InRange])⟩
+  have hrdi1' := h1.rdi
+  have htlsJ : ∀ i < 16, JS y c.worker cell inputs W (addrOf tlsIndex + BitVec.ofNat 64 i) := fun i hi ↦
     .inl (.inr (.inr (.inl (inRange_self_add hi (by decide)))))
   have htlsFr : ∀ i < 16, ¬ InRange (fb (3 * tc.m3) m) (fr (3 * tc.m3)) (addrOf tlsIndex + BitVec.ofNat 64 i) :=
     fun i hi h ↦ hx.frame_notJS (by
       rw [Sym.inRange_iff hx.frame_noWrap]
       rw [Sym.inRange_iff (by have := hx.frame_noWrap; omega)] at h
       omega) (htlsJ i hi)
-  have hdf1 : st1.data.df = false := hm1.df.trans hx.df
+  have hdf1 := h1.df
   have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ
-  refine call_then hpc1 hspec ⟨hpre, by rw [hrdi1']; exact fun i hi ↦ hk1 _ (hx.JS_mapped (htlsJ i hi)),
+  refine call_then (env := Env.ofMachine m [] (fun _ ↦ 0) 0) (next := Host.addrOf (k + tc.o 1)) ⟨h1.pc, h1.ret⟩ hspec ⟨hpre, by rw [hrdi1']; exact fun i hi ↦ hk1 _ (hx.JS_mapped (htlsJ i hi)),
     by rw [hrdi1']; exact hx.inv.2.2.2.2.1.2.1, .of (by rw [hrsp1, hfb]; have := hx.al; unfold fr at hfrS ⊢; omega)
       hdf1⟩
     fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hkl, hrax, hhole2⟩, hdf2⟩ ↦ ?_
@@ -234,7 +274,7 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
   have hframeKeep : ∀ o, 8 ≤ o → o < fr (3 * tc.m3) + 8 →
       st2.data.dmem.get? (fb (3 * tc.m3) m + BitVec.ofNat 64 o) = st1.data.dmem.get? (fb (3 * tc.m3) m + BitVec.ofNat 64 o) :=
     fun o h1 h2 ↦ hkeep2 _ (by rw [hx.fb_add_toNat h2]; omega)
-      (hx.offRt _ (.inr (by rw [scratchRet_iff hx.st, hx.fb_add_toNat h2]; omega))).1
+      (hx.offRt _ (.inr (by rw [scratchRet_iff hx.st, hx.fb_add_toNat h2]; omega)))
       (hk1 _ (hx.frame_mapped o h2))
   have hword2 : ∀ o v, 8 ≤ o → o + 8 ≤ fr (3 * tc.m3) + 8 → WordAt st1.data.dmem (fb (3 * tc.m3) m + BitVec.ofNat 64 o) 8 v →
       WordAt st2.data.dmem (fb (3 * tc.m3) m + BitVec.ofNat 64 o) 8 v := fun o v h1 h2 hw ↦
@@ -246,28 +286,12 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
   have htlsW : WordAt st1.data.dmem (addrOf tlsIndex + 8#64) 8 0 :=
     hx.inv.2.2.2.2.1.2.2.of_agree fun i hi ↦ hso1 _ fun h ↦ htlsFr (8 + i) (by omega) (by
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at h)
-  refine .done _ ⟨by rw [hpc2, Nat.add_assoc, tc.next 0 (by simp)], hrsp2', ?_, ?_, ?_, ?_, ?_,
+  refine .done _ ⟨hpc2, hrsp2', ?_, ?_, ?_, ?_, ?_,
     ⟨?_, ?_, ?_, ?_⟩, hhole, hdf2, σ', hinv', hlive', hgot', hthr, hkl, fun p hp ↦ ?_⟩
-  · rw [hreg .rbx rfl]
-    show st1.data.regs.get64 .rbx = _
-    rw [hm1.regs _ _ hrbx]
-    rfl
-  · rw [hreg .r15 rfl]
-    show st1.data.regs.get64 .r15 = _
-    rw [hm1.regs _ _ hr15]
-    rfl
-  · rw [hreg .r14 rfl]
-    show st1.data.regs.get64 .r14 = _
-    rw [hm1.regs _ _ hr14]
-    exact BitVec.add_zero _
-  · rw [hreg .r12 rfl]
-    show st1.data.regs.get64 .r12 = _
-    rw [hm1.regs _ _ hr12]
-    simp only [Sym.eval]
-    rw [load_eq_wordOf]
-    exact ofNat_wordOf (by
-      rw [show env.base 1 + BitVec.ofNat 64 0 = y.data from BitVec.add_zero _]
-      exact hw0)
+  · exact (hreg .rbx rfl).trans h1.rbx
+  · exact (hreg .r15 rfl).trans h1.r15
+  · exact (hreg .r14 rfl).trans h1.r14
+  · exact (hreg .r12 rfl).trans h1.r12
   · rw [hrax, hrdi1', htlsW.2]
     exact BitVec.add_zero _
   · intro p hns ho hs

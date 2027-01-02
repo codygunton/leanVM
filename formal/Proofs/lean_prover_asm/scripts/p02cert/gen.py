@@ -451,7 +451,7 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
         m.t.append('\n/-- **Each function of the layout is in the file** (`SecCode`: executable and not writable, no relocation, main\'s `matchX64Program` on each stretch between thread-local pairs). -/\n'
           +wrap(f'theorem code_fns {{f : File}} {{adr : Kraken.Label → Option Nat}} (hf : FileTab f S.C) (hk : ∀ l, adr l = lk (labelKey l)) : ∀ r ∈ fs, SecCode f adr (fnSec r) := by')
           +'\n  rw [fs_eq]\n  exact '+wrapt(p)+'\n\n#guard_axioms code_fns\n')
-        c.pairs(); c.stub(); c.controls(); c.end_mod(); c.tls_part(); c.p08_part(); c.lists_part(); c.fixed_part()
+        c.pairs(); c.stub(); c.controls(); c.end_mod(); c.tls_part(); c.p08_part(); c.lists_part(); c.static_places_part(); c.fixed_part()
         c.ngroups=len(groups)
     def controls(c):
         """Refusals: one changed byte of a function, of a pair, or one wrong address, and the layout's and the tables' own changes; each must be refused."""
@@ -1038,6 +1038,39 @@ theorem lists_placed_lib {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S
 #guard_axioms lists_placed
 #guard_axioms lists_placed_lib
 ''')
+    def static_places_part(c):
+        """`StaticsGot` and `WriterImage` on the file's host and on the one with the library."""
+        NS='ProverAsm.P02CertSrc.'
+        m=c.add(Mod(G+'StaticPlaces',[G+'Lists',NS+'StaticsOfFile','ProverAsm.Heavy'],'Cert','**two premises on static addresses, on the linked file\'s host**',' Wave.L '+NS.rstrip('.')+' ProverAsm.Transcript.X64Tier.Grind ProverAsm.Runtime.Eprint'))
+        m.t.append('''
+/-- **The writer\'s words and constant in the file.** -/
+theorem writer_ok : writerOk (fun l ↦ lk (labelKey l)) = true := by
+  decide +kernel
+
+/-- The same for the layout\'s addresses. -/
+theorem writer_address : writerOk (layoutAddr (specOf fs ts) (layOf fs ts) Xs) = true := by
+  rw [show layoutAddr (specOf fs ts) (layOf fs ts) Xs = fun l ↦ lk (labelKey l) from funext fun l ↦ Cert.address l]
+  exact writer_ok
+
+/-- **`StaticsGot` and `WriterImage` on the linked test file\'s host.** -/
+theorem static_places {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
+    StaticsGot ∧ WriterImage :=
+  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
+  ⟨(linked_file hb).staticsGot _, writerImage_of_test (layoutAddr_host (linked_file hb).layout.1) writer_address⟩
+
+/-- **The same with the C library at the loader\'s addresses.** -/
+theorem static_places_lib {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)}
+    (h : LibAddrs imports proveImageAll.weak E lib) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose
+    StaticsGot ∧ WriterImage :=
+  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose
+  ⟨(linked_file hb).staticsGot_lib _, writerImage_of_test (fun l a ha ↦ layoutAddr_host (library h).choose l a (keeps_address h l a ha)) writer_address⟩
+
+#guard_axioms writer_ok
+#guard_axioms static_places
+#guard_axioms static_places_lib
+''')
     def fixed_part(c):
         """`P02Fixed` for the pinned file, with its open clauses as hypotheses."""
         NS='ProverAsm.P02CertSrc.'
@@ -1066,7 +1099,7 @@ theorem _root_.Deployment.P02.Target.p02_holds {bs : ByteArray} (hb : bs = Prove
             m=c.add(Mod(G+f'CovP{g0//per}',[G+'Look',NS+'Coverage','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','the held tables reached by the tests, a piece',' Wave.L '+NS.rstrip('.')))
             for i in range(g0,min(pieces,g0+per)):
                 m.t.append(f'\ntheorem cov{i} : untiedW certTests ((heldTables.drop ({i} * {n})).take {n}) = [] := by\n  decide +kernel\n')
-        wl=next(e for e in c.L['T.slo'] if c.adr[e[0]]+int(e[1])==0x1a5178)[0]
+        own={e[0] for p in 'PE' for e in c.L[p+'.slo']}; wl=next(e[0] for e in c.L['T.slo'] if e[0] not in own)
         tb="_RNvNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hints12bounded_dlog5TABLE"
         nS,nT=0,0
         m=c.add(Mod(G+'Coverage',[G+f'CovP{k}' for k in range((pieces+per-1)//per)]+[G+'Look',G+'Code',NS+'Coverage',NS+'HasCode','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the coverage of the held tables by the tests**',' Wave.L '+NS.rstrip('.')))
@@ -1087,7 +1120,7 @@ theorem coverage : untiedNamed = notTied := by
 theorem code_covered : (fs.map fnSec).all hasCode = true := by
   decide +kernel
 
-/-- Control: the table of `WHIR_QUERIES` without the tests of `targetImage` has items that no test reaches. -/
+/-- Control: without the tests of `targetImage`, one of its tables has items that no test reaches. -/
 theorem cov_no_targets : 1 ≤ (untiedW (Tests.mk\' {{}} staticBytes staticWords) (heldTables.filter fun t ↦ t.1 == "{wl}")).length := by
   decide +kernel
 

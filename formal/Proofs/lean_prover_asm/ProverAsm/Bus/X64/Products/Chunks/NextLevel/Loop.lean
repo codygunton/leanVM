@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.Chunks.NextLevel.Walks
 public import ProverAsm.Witness.X64.Tramp.Stream
+public import ProverAsm.Runtime.X64.WriteConf
 public import ProverX64V3Clmul.Pool.Basic
 
 /-!
@@ -21,6 +22,7 @@ offset `c`, RAX the bound `B`; each iteration copies the 64 bytes at `Sv + c` to
 namespace ProverAsm.Bus.X64.Products.NextLevelTramp
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Bus.NextLevelClosure0Closure0
+open ProverAsm.Runtime.X64
 open ProverAsm.Witness.X64.Lanes (Tpl Tpl.match_of Tpl.wf_of align_bound)
 open ProverAsm.Witness.X64.Tramp (Copied ntLoop add_ofNat_add toNat_add_ofNat_of)
 
@@ -198,13 +200,14 @@ theorem l_cond (hB : B < 2 ^ 64) (hc : c + 64 ≤ B) :
 
 end
 
-variable [Host] {k : Nat}
+variable [Host] {C : WConf} {k : Nat}
 
 /-- **An iteration**: from the head at `c`, the chunk at `c` copied, then the head at `c + 64` or
 the exit. -/
 theorem l_iter (hp : Placed code k) {A Sv : BitVec 64} {B : Nat} (hl : LOk A Sv B) (c : Nat)
-    (d : MachineData) (hc : c + 64 ≤ B) (h : LHead A Sv B c d) :
-    Eventually (step1 Host.exe) (fun st ↦
+    (d : MachineData) (hc : c + 64 ≤ B) (h : LHead A Sv B c d)
+    (hW : ∀ i < B, C.Wr (A + BitVec.ofNat 64 i)) :
+    Eventually C.tr (fun st ↦
       Copied d.dmem st.data.dmem (A + BitVec.ofNat 64 c) (Sv + BitVec.ofNat 64 c) 64 ∧
       SameOutside d.dmem st.data.dmem (InRange (A + BitVec.ofNat 64 c) 64) ∧
       Kept d.dmem st.data.dmem ∧ LKeep d st.data ∧
@@ -222,7 +225,14 @@ theorem l_iter (hp : Placed code k) {A Sv : BitVec 64} {B : Nat} (hl : LOk A Sv 
   have h18 : label_18Offset = 123 := offsets.2.1
   have hw := wL_leaves
   rw [h18] at hw
-  refine walk_then hp hw hwf ⟨trivial, trivial, trivial⟩ rfl (l_match hl h)
+  have hwW : (lEnv d A Sv B c).WIn C.Wr := fun r b n hb hro i hi ↦ by
+    rcases r with _ | _ | r
+    · cases hb
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact hW _ (by omega)
+    · exact absurd (List.Mem.head _) hro
+    · cases hb
+  refine walk_thenW hp hw hwf ⟨trivial, trivial, trivial⟩ hwW rfl (l_match hl h)
     ⟨fun st ⟨hm, hc', hpc⟩ ↦ ?_, fun st ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · have hlt : c + 64 < B := by
       have := hc'.1
@@ -249,12 +259,12 @@ theorem l_iter (hp : Placed code k) {A Sv : BitVec 64} {B : Nat} (hl : LOk A Sv 
 /-- **The loop**: from its head at `0` with `B = 64·(n + 1)`, the exit (`L19`) with the `B` bytes
 at `A` those at `Sv`, memory written only there. -/
 theorem loop_spec (hp : Placed code k) {A Sv : BitVec 64} {B : Nat} (hl : LOk A Sv B)
-    (hB : 0 < B) {d : MachineData} (h : LHead A Sv B 0 d) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 20) ∧
+    (hB : 0 < B) {d : MachineData} (h : LHead A Sv B 0 d) (hW : ∀ i < B, C.Wr (A + BitVec.ofNat 64 i)) :
+    Eventually C.tr (fun st ↦ st.pc = Host.addrOf (k + 20) ∧
       Copied d.dmem st.data.dmem A Sv B ∧ SameOutside d.dmem st.data.dmem (InRange A B) ∧
       Kept d.dmem st.data.dmem ∧ LKeep d st.data) ⟨d, Host.addrOf (k + 123)⟩ := by
   have := ntLoop (head := Host.addrOf (k + 123)) (out := Host.addrOf (k + 20))
-    (LHead A Sv B) LKeep LKeep.trans hl.dstNoWrap hl.srcNoWrap hl.apart (l_iter hp hl)
+    (LHead A Sv B) LKeep LKeep.trans hl.dstNoWrap hl.srcNoWrap hl.apart (fun c d hc h ↦ l_iter hp hl c d hc h hW)
     (B / 64 - 1) (c := 0) (by have := hl.Bmod; omega) h
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, BitVec.add_zero, Nat.sub_zero] at this
   exact this

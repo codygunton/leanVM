@@ -164,13 +164,13 @@ theorem AbsorbPreW.lead (h : AbsorbPreW rt S lanes σ0 st np up ups fp done firs
   exact ⟨apre_rt h, ProverAsm.Runtime.CallRule.of h.2.2.1 (apre_df h), hK, hl.1, hN, hc, apre_pmap h, (apre_flags h).1, apre_leaf h, apre_first h,
     apre_firstN h, apre_len h, apre_lenB h, apre_regions h⟩
 
-/-- The nodes' buffer is a live heap block, below `2^63` bytes (`LiveMapped`). -/
+/-- The nodes' buffer is a live heap block, below `2^56` bytes (`LiveMapped`). -/
 theorem apre_nodes (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) : NodesBound st := by
   unfold NodesBound
   rcases Nat.eq_zero_or_pos (32 * ((2 * st.numLeaves) >>> st.cut - 1)) with h0 | hpos
   · rw [h0]; decide
-  · exact ((apre_rt h).2.2.1.2.2 _ (apre_live h (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1))
-      (by simp [builderRegions]) hpos)).2.2.2.1
+  · exact Nat.lt_trans ((apre_rt h).2.2.1.2.2 _ (apre_live h (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1))
+      (by simp [builderRegions]) hpos)).2.2.2.1 (by decide)
 
 /-- `apre_got` before the load of the `Once` word. -/
 theorem lead_got (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) :

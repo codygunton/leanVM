@@ -23,7 +23,7 @@ public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Twiddle
 /-!
 # C4.06: 
 
-`ProverFV.Draft.C4.DeepAndHandOver`. `transform`'s deep pass and hand-over: the call `c` at `transform`'s entry (the stop `entry`, `c.m0`) and its state at directive 842 (`mid`).
+`Deployment.C4.Target.DeepAndHandOver`. `transform`'s deep pass and hand-over: the call `c` at `transform`'s entry (the stop `entry`, `c.m0`) and its state at directive 842 (`mid`).
 
 The variables, and how each is read from the record:
 
@@ -46,9 +46,9 @@ The variables, and how each is read from the record:
 
 What the theorem claims; look for a premise that hides in it (an existence, a disjunction):
 
-- claim Eventually (step1 exe) (fun sel => c.MidEnd k c.inTask sel ∧ Eventually (step1 exe) (fun st => AtStop st ∨ c.Returned st ∧ ExactPlanAt c.T c.a (reg c.m0 rdi) st.data.dmem) sel) mid
+- claim Eventually (step1 exe) (fun sel => c.MidEnd k c.inTask sel ∧ Eventually (step1 exe) (fun st => AllocAbort st ∨ c.Returned st ∧ ExactPlanAt c.T c.a (reg c.m0 rdi) st.data.dmem) sel) mid
 
-`AtM` is the state at `mid`: no check yet. The entry's keys are checked as in C4.04 (`W2Ntt.lean`), `TransformPreOnce.CallerMem` and `DispatchOff` by `callerMemParts` and `dispatchOffParts`.
+`AtM` is the state at `mid`: no check yet. The entry's keys are checked as in C4.04 (`W2Ntt.lean`), `TransformPreOnceTo.CallerMem` and `DispatchOff` by `callerMemParts` and `dispatchOffParts`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -62,11 +62,11 @@ def rowC406 : Row :=
   let s_t := c_t
   let c_m := symOf (ProverX64V3Clmul.Ntt.AdditiveNttF64Transform.code)
   let s_m := s!"{c_m}@842"
-  { id := "C4.06", thm := "ProverFV.Draft.C4.DeepAndHandOver", work := ["C4.06"]
+  { id := "C4.06", thm := "Deployment.C4.Target.DeepAndHandOver", work := ["C4.06"]
     stops := [{ id := s_t, sym := some c_t }, { id := s_m, sym := some c_m, directive := some 842, after := some s_t, sameThread := true }]
     premises := [
       atStop s_t "exe" (fun _ ↦ true) (fun _ ↦ "") "chosen: c.exe := the host's executable",
-      atStop s_t "a" (fun _ ↦ true) (fun _ ↦ "") "chosen: c.a = keepArgs mCommit msg b w buf",
+      { partsPremise "a" s_t (fun h _ s ↦ letI : Host := h; keepParts s) "mCommit: a state with R8 - 240 as its RSP; b, w as in C4.07" with proved := false },
       atStop s_t "exists" (fun _ ↦ true) (fun _ ↦ "") "chosen: ∃ cx flags, c.j = readJobP cx σ0 c.T sc0 4 mCommit msg pin f",
       atStop s_t "J" (fun _ ↦ true) (fun _ ↦ "") "chosen: c.J = readJ mCommit 4 pin",
       atStop s_t "H" (fun _ ↦ true) (fun _ ↦ "") "chosen: c.H = readHeap 4 mCommit pin",
@@ -95,19 +95,19 @@ def rowC406 : Row :=
       .notChecked "Entry.pre.pre.forall" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
       .notChecked "Entry.pre.pre.forall#2" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
       .notChecked "Entry.pre.pre.forall#3" "free: c.j, a law over all memories (the job is free)",
-      .notChecked "TransformPreOnce.forall" "free: c.j, a law over all memories (the job is free)",
-      .notChecked "TransformPreOnce.forall#2" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
-      .notChecked "TransformPreOnce.forall#3" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
-      .notChecked "TransformPreOnce.forall#4" "free: c.j, a law over all memories (the job is free)",
-      .notChecked "TransformPreOnce.forall#5" "free: c.j, a law over all memories (the job is free)",
-      partsPremise "TransformPreOnce.DispatchOff" s_t (fun h R s ↦ letI : Host := h; dispatchOffParts R s tfS) s!"S = {tfS}",
-      .notChecked "TransformPreOnce.JobOff" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
-      .notChecked "TransformPreOnce.InTaskOff" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
-      .notChecked "TransformPreOnce.exists" "a contract over all states",
-      .notChecked "TransformPreOnce.SinkAdmissibleOnce" "a contract over all states",
-      partsPremise "TransformPreOnce.CallerMem" s_t (fun h R s ↦ letI : Host := h; callerMemParts R s tfS) s!"S = {tfS}",
-      .notChecked "SinkSpec" "a contract over all states",
-      atStop s_t "Steps" (fun _ ↦ true) (fun _ ↦ "") "chosen: c.j.Steps",
+      .notChecked "TransformPreOnceTo.forall" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "TransformPreOnceTo.forall#2" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
+      .notChecked "TransformPreOnceTo.forall#3" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
+      .notChecked "TransformPreOnceTo.forall#4" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "TransformPreOnceTo.forall#5" "free: c.j, a law over all memories (the job is free)",
+      partsPremise "TransformPreOnceTo.DispatchOff" s_t (fun h R s ↦ letI : Host := h; dispatchOffParts R s tfS) s!"S = {tfS}",
+      .notChecked "TransformPreOnceTo.JobOff" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
+      .notChecked "TransformPreOnceTo.InTaskOff" "free: c.j, c.J, c.H are readJobP, readJ, readHeap of the ghosts mCommit, pin, cx, flags, which the row does not choose",
+      .notChecked "TransformPreOnceTo.exists" "it has the sink's contract (SinkAdmissible) in it; its state clauses are the + line of TransformPre",
+      .notChecked "TransformPreOnceTo.SinkAdmissibleOnceTo" "a contract over all states (the sink's code between the threads, its stops AllocAbort)",
+      partsPremise "TransformPreOnceTo.CallerMem" s_t (fun h R s ↦ letI : Host := h; callerMemParts R s tfS) s!"S = {tfS}",
+      .notChecked "SinkSpecTo" "a contract over all states (the sink's call alone, its stops AllocAbort)",
+      .notChecked "Steps" "free: c.j, a law over all memories (the job is free)",
       .notChecked "Composes.refl" "free: c.j, a law over all memories (the job is free)",
       .notChecked "Composes.symm" "free: c.j, a law over all memories (the job is free)",
       .notChecked "Composes.writes" "free: c.j, a law over all memories (the job is free)",

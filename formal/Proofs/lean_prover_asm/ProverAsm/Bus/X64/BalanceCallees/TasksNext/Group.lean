@@ -134,7 +134,7 @@ theorem low16_ofNat {n : Nat} (h : n < 2 ^ 16) : (low .W16 (BitVec.ofNat 64 n)).
 theorem b_step (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 112 ≤ S)
     (hpre : TasksNextPre rt S σ shapes groups it m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ S 112 m0 []) NoH B (PB rt σ shapes groups it m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st := by
+    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ (AtStop s ∧ Bad shapes groups)) st := by
   obtain ⟨hdf, hrt, idx, hi, hit, hrest, h20, h21, h25⟩ := hA.p
   have hlen : groups.length = shapes.length := hit.2.2.2.2.2.2.2.2.2.1
   have hgi : idx < groups.length := hlen ▸ hi
@@ -176,7 +176,7 @@ theorem b_step (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS :
       R1.eval env1 = BitVec.ofNat 64 (rows - 1) → rows = taskRows n κ → n' + 1 = stepsOf κ rows → 0 < rows →
       (n' + 1) * rows < 2 ^ 64 → gOf σc env1 40 = BitVec.ofNat 64 (rows - 1) →
       gOf σc env1 41 = BitVec.ofNat 64 (n' + 1) →
-      Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
+      Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ (AtStop s ∧ Bad shapes groups)) st' := by
     intro Sy st' σc R K R1 rows n' hm hpc hok hcov u1 u2 w56 w64 w72 w80 w88 w96 hR hK hR1 hrows hn' h0 hlt g40 g41
     have hwl := edgeOk2_within hok
     obtain ⟨hit', hrest'⟩ := new_front hpre hS hreg rfl hA1.wf hm hwl hi hit hrest u1 u2 w56 w64 w72 w80 w88 w96
@@ -193,11 +193,19 @@ theorem b_step (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS :
   have small {b : Bool} (h : (SBool.cmp .ult .W64 kS (.lit 4)).eval env1 = b) (hb : b = false) : 4 ≤ κ := by
     rw [small_eval e4 hκ, hb] at h
     simpa using h
+  have badK {b : Bool} (h : (SBool.cmp .ult .W64 kS (.lit 4)).eval env1 = b) (hb : b = true) : Bad shapes groups := by
+    rw [small_eval e4 hκ, hb] at h
+    exact .inl ⟨_, List.getElem_mem hi, by rw [hκe]; simpa using h⟩
   refine At2.walk hp hA1 wB ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
+    ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact (panic_walk hp hA1.wf panics_free.1 wPE hpc hm).mono fun _ h => .inr ⟨_, by simp [stopEntries], h⟩
-  · exact (panic_walk hp hA1.wf panics_free.2.1 wPK hpc hm).mono fun _ h => .inr ⟨_, by simp [stopEntries], h⟩
+  · refine (panic_walk hp hA1.wf panics_free.1 wPE hpc hm).mono fun _ h => .inr ⟨⟨_, by simp [stopEntries], h⟩, ?_⟩
+    have h := hc.1
+    change (SBool.cmp .eq .W64 (.bin .and .W64 (.load 3 0 8) (.load 3 0 8)) (.lit 0)).eval env1 = true at h
+    simp only [SBool.eval, Sym.eval, e3, and64, eq_apply (b := 0) hn64 (by decide)] at h
+    refine .inr (List.mem_of_getElem? (i := idx) ?_)
+    rw [List.getElem?_eq_getElem hgi, List.length_eq_zero_iff.mp (hn.trans (by simpa using h))]
+  · exact (panic_walk hp hA1.wf panics_free.2.1 wPK hpc hm).mono fun _ h => .inr ⟨⟨_, by simp [stopEntries], h⟩, badK hc.1 rfl⟩
   · -- more than 16384 blocks: sixteen rows
     have h4 := small hc.2.1 rfl
     have hbig : 16384 < n := by
@@ -260,8 +268,8 @@ theorem b_step (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS :
       (by rw [hrax, hrbp, hlr, hlb]; exact hq) (by show g1 32 = _; rw [e32, hrax, hrbp, hlr, hlb])
       (by show g1 33 = _; rw [e33, hrax, hrbp, hrdx, hlr, hlb]; rfl)) fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hp wD hA1.wf ⟨trivial, trivial, trivial, trivial⟩ (by rw [hps]) hms
-      ⟨fun s'' ⟨hm', _, hpc'⟩ => ?_, fun s'' ⟨hm', hc', hpc'⟩ => ?_, fun s'' ⟨hm', hc', hpc'⟩ => ?_, trivial⟩
-    · exact (panic_walk hp hA1.wf panics_free.2.2 wPD hpc' hm').mono fun _ h => .inr ⟨_, by simp [stopEntries], h⟩
+      ⟨fun s'' ⟨hm', hc', hpc'⟩ => ?_, fun s'' ⟨hm', hc', hpc'⟩ => ?_, fun s'' ⟨hm', hc', hpc'⟩ => ?_, trivial⟩
+    · exact (panic_walk hp hA1.wf panics_free.2.2 wPD hpc' hm').mono fun _ h => .inr ⟨⟨_, by simp [stopEntries], h⟩, badK hc'.1 rfl⟩
     · have h4 := small hc'.2.1 rfl
       obtain ⟨hr, hr1⟩ := rows_eval e4 hκ h4 e32 (by omega) hbig
       obtain ⟨hs, hs1⟩ := steps_eval e4 hκ h4 e32 (by omega) hbig

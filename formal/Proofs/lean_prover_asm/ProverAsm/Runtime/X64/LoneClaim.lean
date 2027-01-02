@@ -101,34 +101,37 @@ theorem LoneLib.quiet (L : LoneLib rt tb) {P : MachineState → Prop}
     · exact (memCall_step1 L.mem h).bindR fun s1 hm => ih s1 hm.1
 
 /-- **The call that ends a segment** is a run of the library's code. -/
-theorem LoneLib.segEnd (L : LoneLib rt tb) {σ₀ : RtState} {G : (BitVec 64 → Prop) → MachineState → Prop}
+theorem LoneLib.segEnd {stop : MachineState → Prop} (L : LoneLib rt tb) {σ₀ : RtState} {G : (BitVec 64 → Prop) → MachineState → Prop}
     (h : FreeIn (rt.at σ₀) Rd Wr st G ∨ ReallocIn (rt.at σ₀) Rd Wr st G ∨
-      RtCallIn (rt.at σ₀) tb Rd Wr st (G fun _ => False)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ fr, G fr st') st := by
+      RtCallIn (rt.at σ₀) tb Rd Wr stop st (G fun _ => False)) :
+    Eventually (step1 Host.exe) (fun st' => (∃ fr, G fr st') ∨ stop st') st := by
   rcases h with ⟨S, σ, n, hb, hpc, hpre, hdf, -, hpost⟩ |
     ⟨S, σ, n0, hb, hpc, hpre, hl, hmp, hnw, hns, hpos, hdf, -, hpost⟩ |
     ⟨S, σ, hb, hpc, hpre, hmap, hnw, hdf, -, -, hpost⟩ | ⟨S, σ, hb, hpc, hpre, hdf, hdso, -, hpost⟩ |
     ⟨S, σ, hb, hpc, hpre, hdf, -, -, hpost⟩ | ⟨S, σ, hb, hpc, hpre, hpos, hdf, -, hpost⟩ |
     ⟨S, σ, hb, hpc, hpre, hpos, hdf, -, hpost⟩
   · have F : FreeSpec (rt.at σ₀) S := L.free.up hb.1
-    exact (call_at (F σ n) hpc ⟨hpre, hdf⟩).monoR fun st' h => ⟨_, hpost st' h⟩
+    exact (call_at (F σ n) hpc ⟨hpre, hdf⟩).monoR fun st' h => .inl ⟨_, hpost st' h⟩
   · have F : ReallocSpec (rt.at σ₀) S := L.realloc.up hb.1
-    exact (call_at (F σ n0) hpc ⟨hpre, hl, hmp, hnw, hns, hpos, hdf⟩).monoR fun st' h => ⟨_, hpost st' h⟩
+    exact (call_at (F σ n0) hpc ⟨hpre, hl, hmp, hnw, hns, hpos, hdf⟩).monoR fun st' h => .inl ⟨_, hpost st' h⟩
   · have F : TlsGetAddrSpec (rt.at σ₀) S tb := L.tls.up hb.1
     obtain ⟨m, pc⟩ := st
     change pc = _ at hpc
     subst hpc
     refine Eventually.bindR (L.plt m (hpre.2.2.2.2.1.1 _ (by simp [runtimeSyms])).1) fun s e => ?_
     subst e
-    exact (F σ m ⟨hpre, hmap, hnw, hdf⟩).monoR fun st' h => ⟨_, hpost st' h⟩
+    exact (F σ m ⟨hpre, hmap, hnw, hdf⟩).monoR fun st' h => .inl ⟨_, hpost st' h⟩
   · have F : CxaThreadAtexitSpec (rt.at σ₀) S := L.cxa.up hb.1
-    exact (call_at (F σ) hpc ⟨hpre, hdf, hdso⟩).monoR fun st' h => ⟨_, hpost st' h⟩
+    obtain ⟨m, pc⟩ := st
+    change pc = _ at hpc
+    subst hpc
+    exact (F σ m hpre hdf hdso).monoR fun st' h => h.imp (fun h => ⟨_, hpost.1 st' h⟩) fun h => hpost.2 st' h.1
   · have F : PosixMemalignSpec (rt.at σ₀) S := L.memalign.up hb.1
-    exact (call_at (F σ) hpc ⟨hpre, hdf⟩).monoR fun st' h => ⟨_, hpost st' h⟩
+    exact (call_at (F σ) hpc ⟨hpre, hdf⟩).monoR fun st' h => .inl ⟨_, hpost st' h⟩
   · have F : MallocSpec (rt.at σ₀) S := L.malloc.up hb.1
-    exact (call_at (F σ) hpc ⟨hpre, hpos, hdf⟩).monoR fun st' h => ⟨_, hpost st' h⟩
+    exact (call_at (F σ) hpc ⟨hpre, hpos, hdf⟩).monoR fun st' h => .inl ⟨_, hpost st' h⟩
   · have F : CallocSpec (rt.at σ₀) S := L.calloc.up hb.1
-    exact (call_at (F σ) hpc ⟨hpre, hpos, hdf⟩).monoR fun st' h => ⟨_, hpost st' h⟩
+    exact (call_at (F σ) hpc ⟨hpre, hpos, hdf⟩).monoR fun st' h => .inl ⟨_, hpost st' h⟩
 
 end
 
@@ -220,7 +223,7 @@ theorem LocalJob.lone_from {Stp : MachineState → Prop} (J : LocalJob D True A 
     · rcases hs with hs | hs | hs
       · exact .done _ (.inl (hstop s hs))
       · exact next _ s hs
-      · exact (L.segEnd hs).bindR fun s' ⟨fr, hs'⟩ => next fr s' hs'
+      · exact (L.segEnd hs).bindR fun s' hs' => hs'.elim (fun ⟨fr, hs'⟩ => next fr s' hs') fun hs' => .done _ (.inl (hstop s' hs'))
   | succ j ih =>
     intro i γ st hi hB h
     have next : ∀ fr s, SegPost D True A W Q n B c m0 i γ st fr s → Eventually (step1 Host.exe)
@@ -240,7 +243,7 @@ theorem LocalJob.lone_from {Stp : MachineState → Prop} (J : LocalJob D True A 
     · rcases hs with hs | hs | hs
       · exact .done _ (.inl (hstop s hs))
       · exact next _ s hs
-      · exact (L.segEnd hs).bindR fun s' ⟨fr, hs'⟩ => next fr s' hs'
+      · exact (L.segEnd hs).bindR fun s' hs' => hs'.elim (fun ⟨fr, hs'⟩ => next fr s' hs') fun hs' => .done _ (.inl (hstop s' hs'))
 
 /-- The ghost state with the other workers' lines. -/
 @[expose] def Ghost.up (γ : Ghost) (D : Disp) : Ghost :=

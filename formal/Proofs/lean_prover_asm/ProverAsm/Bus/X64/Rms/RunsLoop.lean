@@ -22,7 +22,7 @@ the runs from `j` past it, the window's message the totals `T` plus the open run
 namespace ProverAsm.Bus.X64.Rms
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (lab flag flag_lit Ahead ahead_init ahead_get pp_endsL)
@@ -53,13 +53,13 @@ structure LB (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : Spli
   bits : (g 41).toNat = eq.loBits
   mask : g 47 = BinOp.apply .shl .W64 (BitVec.ofNat 64 18446744073709551615) (g 41)
 
-/-- **The runs' iterator** at run `j`, its peek flag `pk`: nothing peeked, the cursor at run `j`;
+/-- **The runs' iterator** over the runs at `P`, at run `j`, its peek flag `pk`: nothing peeked, the cursor at run `j`;
 peeked, the cursor past run `j` and the peeked run `j`'s address, or none once the runs are done. -/
-def ItR (identity : List (Nat × Nat)) (m0 : MachineData) (cur : BitVec 64) (pk : Nat) (pkd : BitVec 64)
+def ItR (identity : List (Nat × Nat)) (P : BitVec 64) (cur : BitVec 64) (pk : Nat) (pkd : BitVec 64)
     (j : Nat) : Prop :=
-  j ≤ identity.length ∧ pk < 2 ∧ (pk = 0 → cur = pA m0 + BitVec.ofNat 64 (16 * j)) ∧
-    (pk = 1 → cur = pA m0 + BitVec.ofNat 64 (16 * min (j + 1) identity.length) ∧
-      pkd = if j < identity.length then pA m0 + BitVec.ofNat 64 (16 * j) else 0#64)
+  j ≤ identity.length ∧ pk < 2 ∧ (pk = 0 → cur = P + BitVec.ofNat 64 (16 * j)) ∧
+    (pk = 1 → cur = P + BitVec.ofNat 64 (16 * min (j + 1) identity.length) ∧
+      pkd = if j < identity.length then P + BitVec.ofNat 64 (16 * j) else 0#64)
 
 /-- The runs from `j`, each ending at or after `pos`. -/
 def PastJ (identity : List (Nat × Nat)) (pos j : Nat) : Prop := ∀ r ∈ identity.drop j, pos ≤ r.2
@@ -69,7 +69,7 @@ def PastJ (identity : List (Nat × Nat)) (pos j : Nat) : Prop := ∀ r ∈ ident
 def QR (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
     (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LB R fullPairs index identity eq m0 g ∧ (g 102).toNat < hi R fullPairs index ∧
-    ∃ T, ItR identity m0 (g 100) (flag (g 101) % 2) (g 103) j ∧ PastJ identity (g 102).toNat j ∧
+    ∃ T, ItR identity (pA m0) (g 100) (flag (g 101) % 2) (g 103) j ∧ PastJ identity (g 102).toNat j ∧
       rmsWindow R fullPairs identity eq values index =
         add4 T (openSum (hi R fullPairs index) (fR eq values) (g 102).toNat (identity.drop j)) ∧ QF T g d
 
@@ -103,6 +103,7 @@ theorem pastJ_skip {identity : List (Nat × Nat)} (hs : Sorted identity) (s : Na
 section
 variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
   {values : Array E} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 theorem w_hiN (hI : Inp S R fullPairs identity eq values index m0) :
     word m0.dmem (off (eA m0) 40) = BitVec.ofNat 64 eq.hi.size := by
@@ -137,11 +138,11 @@ theorem lbS_val {x : BitVec 64} {b : Nat} (hx : x = BitVec.ofNat 64 b) (hb : b <
 /-- **From the `SplitEq`'s words to the runs' head.** -/
 theorem n63_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtR k S m0 n63 (Q63 identity R fullPairs index m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually C.tr
       (fun st' => ∃ g' j, AtR k S m0 r103 (QR R fullPairs index identity eq values m0 j) g' st') st := by
   obtain ⟨g25, g26, hlh, g55, g30, g56, g57, g58⟩ := hA.p.2
   have hl := len_le hI
-  refine At2.walk hp hA (cuts := [r103.i]) (jt := jt) w63 ⟨trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [r103.i]) (jt := jt) w63 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hσ := σ_63_103
   have hok := e63_103

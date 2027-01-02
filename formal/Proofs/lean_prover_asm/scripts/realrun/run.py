@@ -3,6 +3,7 @@
 
 new-row CONSTANT --id ID [--work IDS] [--stop SYM]   writes the file of a row, with a line for each premise, and puts it in the list of rows
 complete [--rows A,B]     each premise of each row's theorem has exactly one check: else ERROR and exit status 1
+gate                      complete for the rows of landed theorems, on the compiled modules alone, without a record: each build before a landing runs it
 record [TRACE ...] [--own NAME | --shared]   runs the program for each trace (without a name: the three standard ones), with all stops that the rows ask for, in one run
 check [TRACE ...] [--own NAME]   evaluates the rows; a line for each premise, tab-separated: row, trace, premise, `holds` | `FAILS` | `not checked` | `not reached` | `not recorded`, reason or
                           values, ghosts, time; then a line for each row. Both go to RECORDS too: results.tsv and rows.tsv. Exit status 1 if a premise fails
@@ -13,7 +14,7 @@ depends CONSTANT ... [--roots FILE]   the statements that rest on these constant
                           reaches. The statements are the names in FILE, one in a line; without it the constants of all rows. Needs the compiled modules; about two minutes
 draft FILE ...            compiles a draft of a statement outside the repository, so that `new-row` and `complete` find its constants
 modules                   the modules that `complete` needs, as arguments of the build
-index                     writes RealRun/Rows.lean from the files in Rows/ (after a merge conflict in it: `git checkout --theirs` it, then `index`)
+index                     writes RealRun/Rows.lean, the list of the rows, from the files in Rows/ (`scripts/rows-gen.py`; git ignores it); each build and the commands that read rows do it too
 test                      the tool's own test: known false premises must fail, and the true ones hold
 
 --rows A,B: these rows alone (a row `test:...` is shown only if it is named). --own NAME: the records of RECORDS/w/NAME, of one worker, in the place of the shared ones, which only
@@ -35,6 +36,12 @@ def lean(*a, ok=(0,)):
     p = subprocess.run([EXE, *a], capture_output=True, text=True)
     if p.returncode not in ok: die(f'realrun {" ".join(a)}: exit {p.returncode}\n{p.stdout[-2000:]}{p.stderr[-2000:]}')
     return p.stdout
+
+def fresh():
+    """Writes the list of the rows, and refuses a program that is older than its sources: a build of the modules alone does not link it again."""
+    index()
+    p = subprocess.run([LAKE, 'build', '--no-build', 'realrun'], cwd=PKG, capture_output=True, text=True)
+    if p.returncode: die(f'{EXE} is not of these sources (lake build realrun)\n{p.stdout[-600:]}{p.stderr[-600:]}')
 
 # the premises of a constant
 
@@ -81,7 +88,14 @@ def lean_path():
     """The compiled modules of both packages, and the drafts."""
     return ':'.join(dict.fromkeys(':'.join(subprocess.run([LAKE, 'env', 'printenv', 'LEAN_PATH'], cwd=p, capture_output=True, text=True).stdout.strip() for p in (PKG, os.path.dirname(PKG) + '/prover_end')).split(':'))) + ':' + DRAFTS
 
-def premises(consts):
+def old_modules(mods, strict):
+    """Those of the modules that are not compiled, or from another text than the source has now."""
+    ok = lambda ms: not ms or subprocess.run([LAKE, 'build', '--no-build', *('+' + m for m in ms)], cwd=PKG, capture_output=True).returncode == 0
+    if ok(mods): return set()
+    if strict: die('a module of a theorem is not compiled from the text it has now: build lean_prover_asm first')
+    with concurrent.futures.ThreadPoolExecutor(12) as ex: return {m for m, good in zip(mods, ex.map(lambda m: ok([m]), mods)) if not good}
+
+def premises(consts, strict=False):
     """The answer of `cli/Premises.lean` for each constant; it needs the compiled module."""
     by = {}; o = {}
     for c in dict.fromkeys(consts):
@@ -93,6 +107,9 @@ def premises(consts):
             env=dict(os.environ, LEAN_PATH=path, PATH=os.path.expanduser('~/.elan/bin') + ':' + os.environ['PATH']))
         if p.returncode not in (0, 1) or 'error:' in p.stderr: die(f'cli/Premises.lean: {p.stdout[-1000:]}{p.stderr[-2000:]}')
         return [dict(json.loads(x), package=pkg) for x in p.stdout.splitlines() if x.startswith('{')]
+    old = old_modules(sorted({m for p, l in by.items() if p == PKG for _, ms in l for m in ms[:1] if not os.path.exists(f'{DRAFTS}/{m}.lean')}), strict)
+    for c, m in [(c, ms[0]) for p, l in by.items() if p == PKG for c, ms in l if ms[0] in old]: o[c] = dict(const=c, error=f'its module is not compiled here: build it first (+{m})')
+    by = {p: [x for x in l if x[0] not in o] for p, l in by.items()}
     jobs = []; path = lean_path()
     for pkg, l in by.items():   # a process for each module, for the import takes the time
         mods = {}
@@ -126,6 +143,11 @@ def compare(names, j):
     def down(k): return [y for x in kids.get(k, []) for y in [x, *down(x)]]
     for name, why in names:
         if name.startswith('+ '): continue
+        if name.endswith('*'):   # all premises below one part, not checked for one reason
+            if not why or not any(k.startswith(name[:-1]) for k in ps): err.append(f'no key, or no reason: {name}')
+            for k in ps:
+                if k.startswith(name[:-1]) and not kids.get(k): seen[k] = why
+            odd.append(f'{name}: {why}'); continue
         for k in name.split(' & '):
             if k not in ps: err.append(f'unknown key: {k}'); continue
             if k in seen: err.append(f'double: {k}')
@@ -142,10 +164,10 @@ def compare(names, j):
         if not p['parent'] or any(x in seen for x in down(p['parent'])): err.append(f'missing: {k}: {SHORT(p["text"])}')
     return err, odd
 
-def row_keys(rows):
+def row_keys(rows, out=None):
     o = {}
-    for l in lean('--keys', *rows).splitlines():
-        row, thm, work, stops, name, why, own = l.split('\t'); o.setdefault(row, dict(thm=thm, work=work, stops=int(stops), names=[], traces=own.split(',') if own else []))['names'].append((name, why))
+    for l in (lean('--keys', *rows) if out is None else out).splitlines():
+        row, thm, work, stops, name, why, own, draft = l.split('\t'); o.setdefault(row, dict(thm=thm, work=work, stops=int(stops), names=[], traces=own.split(',') if own else [], draft=bool(draft)))['names'].append((name, why))
     return o
 
 def judge(thm, names, j):
@@ -153,10 +175,28 @@ def judge(thm, names, j):
     err, odd = ([f'{thm}: {j["error"]}'], []) if 'error' in j else compare(names, j); n = sum(not o.split(': ', 1)[1].startswith(('free: ', 'a statement on the model')) for o in odd)
     return f'{len(err)} errors' if err else f'{n} plain ones not checked' if n else 'ok', err, odd
 
+def landed(x):
+    """The error of a row whose theorem and mark do not fit: see `Row.draft`."""
+    global DRAFTS
+    keep, DRAFTS = DRAFTS, '/nonexistent'; last = x['thm'].split('.')[-1]; ps = places(x['thm']); DRAFTS = keep
+    if x['draft']: return [f'{x["thm"]} is marked as a draft, but {ps[0][1]} has a {last}: name that one'] if ps else []
+    return [] if ps else [f'{x["thm"]}: no module of this tree has it, and the row is not marked as a draft']
+
+def gate():
+    """What `complete` finds for the rows of landed theorems, read from the compiled modules alone: for a build before a landing. It writes nothing but the list of the rows."""
+    global DRAFTS
+    index(); DRAFTS = '/nonexistent'; p = subprocess.run([LAKE, 'env', 'lean', '--run', 'cli/RealRun.lean', '--keys'], cwd=PKG, capture_output=True, text=True)
+    if p.returncode: die(f'cli/RealRun.lean: {p.stdout[-1000:]}{p.stderr[-2000:]}')
+    rs = {r: x for r, x in row_keys([], p.stdout).items() if not hidden(r)}; js = premises([x['thm'] for x in rs.values() if not x['draft']], True); bad = 0
+    for r, x in rs.items():
+        err = landed(x) or ([] if x['draft'] else judge(x['thm'], x['names'], js[x['thm']])[1]); bad += bool(err)
+        for e in err: print(f'error: row {r}: {e}')
+    print(f'{len(rs)} rows, {sum(x["draft"] for x in rs.values())} of drafts, {bad} with errors'); return bad > 0
+
 def complete(rows):
     rs = {r: x for r, x in row_keys(rows).items() if not hidden(r)}; js = premises([x['thm'] for x in rs.values()]); bad = 0; state = {}
     for r, x in rs.items():
-        j = js[x['thm']]; s, err, odd = judge(x['thm'], x['names'], j); bad += bool(err)
+        j = js[x['thm']]; s, err, odd = judge(x['thm'], x['names'], j); l = landed(x); err += l; s = f'{len(err)} errors' if l else s; bad += bool(err)
         if not re.search('is not compiled here|no source declares it', j.get('error', '')): state[r] = dict(state=s, **text(x['thm']))
         print(f'{r}: ' + (f'ok, {len(j["premises"])} keys of {x["thm"]}' if s == 'ok' else s))
         for e in err: print(f'  ERROR {e}')
@@ -263,38 +303,8 @@ end ProverX64V3Clmul.Runtime.RealRun.Rows
     open(path, 'w').write(text); index(); print(f'{path}: {len(o)} lines to fill, {len(j["premises"])} keys')
 
 def index():
-    l = []
-    for f in sorted(glob.glob(RR + '/Rows/*.lean')):
-        l += [(os.path.basename(f)[:-5], d if not many else '*' + d) for d, many in re.findall(r'^def ([^\s:]+) : (List )?Row\b', open(f).read(), re.M)]
-    l.sort(key=lambda x: x[0] != 'Host'); mods = dict.fromkeys(m for m, _ in l); nl = chr(10)
-    open(RR + '/Rows.lean', 'w').write(f"""module
-
-public import ProverX64V3Clmul.Runtime.RealRun.Load
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.Kit
-{nl.join('public import ProverX64V3Clmul.Runtime.RealRun.Rows.' + (m if re.fullmatch('[A-Za-z_][A-Za-z0-9_]*', m) else f'«{m}»') for m in mods)}
-
-/-!
-# The rows of the real-run check
-
-Written by `scripts/realrun/run.py index` from the files in `Rows/`: each `def NAME : Row` or `List Row`. A row with the local stop names of `Kit.lean` (`entry`, `site`, `callee`) gets the record's.
--/
-
-namespace ProverX64V3Clmul.Runtime.RealRun
-
-@[expose] public section
-
-/-- **The rows.** -/
-def rows : List Row := ([
-{(',' + nl).join('  Rows.' + d for _, d in l if d[0] != '*')}]{''.join(' ++' + nl + '  Rows.' + d[1:] for _, d in l if d[0] == '*')}).map Rows.Row.named
-
-/-- Each definition of rows, and its rows (`cli/CheckHash.lean`). -/
-def rowDefs : List (String × List Row) := [
-{(',' + nl).join(f'  ("ProverX64V3Clmul.Runtime.RealRun.Rows.{d.lstrip("*")}", ' + (f'Rows.{d[1:]}' if d[0] == '*' else f'[Rows.{d}]') + ')' for _, d in l)}]
-
-end
-
-end ProverX64V3Clmul.Runtime.RealRun
-""")
+    """Writes the list of the rows (`scripts/rows-gen.py`)."""
+    subprocess.run([sys.executable, '-I', PKG + '/scripts/rows-gen.py'], check=True, stdout=subprocess.DEVNULL)
 
 def draft(files):
     """`lean -o` for each file, in the order given and then what they need; nothing goes into the repository."""
@@ -371,9 +381,10 @@ class current:
 def checked(folder, n, rows, only=None):
     with current(f'{folder}/{n}', n) as d: return lines(d, rows, only)
 
-def plan(names, info):
-    """The traces to check, each with its rows (`None`: all). Without names, a row with traces of its own is checked on these, and the others on the standard ones."""
-    if names: return [(n, None) for n in names]
+def plan(names, info, named):
+    """The traces to check, each with its rows (`None`: all). A row that is not named is not checked on a trace that it is not judged on. Without names, a row with traces of its own is checked on these, and the others on the standard ones."""
+    if names and named: return [(n, None) for n in names]
+    if names: return [(n, [r for r, x in info.items() if n in x['traces'] or not x['traces']]) for n in names]
     own = {r: x['traces'] for r, x in info.items() if x['traces']}; rest = [r for r in info if r not in own]
     return ([(n, rest if own else None) for n in STANDARD] if rest else []) + [(n, [r for r in own if n in own[r]]) for n in dict.fromkeys(n for ns in own.values() for n in ns)]
 
@@ -406,7 +417,7 @@ def origin():
 
 def check(names, rows, folder):
     t = now(); H_ = hashes(); commit, at = origin(); info = row_keys(rows); got = lambda n, only: absent(n, only, info) if only and n not in STANDARD and not os.path.exists(f'{folder}/{n}/record.json') else checked(folder, n, rows, only)
-    all_ = [l + [t, H_.get(l[0], ''), commit, at.get(l[0], '')] for n, only in plan(names, info) for l in got(n, only) if rows or not l[0].startswith('test:')]
+    all_ = [l + [t, H_.get(l[0], ''), commit, at.get(l[0], '')] for n, only in plan(names, info, bool(rows)) for l in got(n, only) if rows or not l[0].startswith('test:')]
     for l in all_: print('\t'.join(l[:6]))
     show = [l for l in all_ if not hidden(l[0])]; merge('results.tsv', show, 2)
     old = table('results.tsv'); keys = json.load(open(R + '/keys.json')) if os.path.exists(R + '/keys.json') else {}
@@ -437,9 +448,10 @@ def test():
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('do', choices='new-row complete record check rows forget premises depends draft modules index test'.split()); ap.add_argument('names', nargs='*')
+    ap.add_argument('do', choices='new-row complete gate record check rows forget premises depends draft modules index test'.split()); ap.add_argument('names', nargs='*')
     for x in ('rows', 'own', 'id', 'work', 'stop'): ap.add_argument('--' + x)
     ap.add_argument('--roots'); ap.add_argument('--shared', action='store_true'); a = ap.parse_args(); rows = ['--rows', a.rows] if a.rows else []
+    if a.do in ('record', 'check', 'complete', 'test'): fresh()
     if a.do in ('record', 'check'):
         names = a.names or STANDARD; folder = f'{R}/w/{a.own}' if a.own else R
         if any(n not in T for n in names): die(f'the traces are {", ".join(T)}')
@@ -456,4 +468,4 @@ if __name__ == '__main__':
         sys.exit()
     if a.do == 'depends': sys.exit(depends(a.names or die('a constant'), a.roots))
     if a.do == 'modules': print(' '.join(sorted({'+' + places(x['thm'])[0][1] for r, x in row_keys(rows).items() if not hidden(r) and places(x['thm'])}))); sys.exit()
-    sys.exit(dict(complete=lambda: complete(rows), draft=lambda: draft(a.names), index=index, test=test, rows=again, forget=lambda: forget(a.names))[a.do]())
+    sys.exit(dict(complete=lambda: complete(rows), gate=gate, draft=lambda: draft(a.names), index=index, test=test, rows=again, forget=lambda: forget(a.names))[a.do]())

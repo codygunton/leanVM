@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.FoldWindow.Tail
 public import ProverAsm.Heavy
+public import ProverAsm.Bus.X64.Products.SpecsW
 public import ProverAsm.Runtime.X64.CallRule
 
 /-!
@@ -18,7 +19,7 @@ chain), above its copy's cuts (the loop's by its bytes left).
 namespace ProverAsm.Bus.X64.FoldWindow
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverX64V3Clmul.Bus.FoldScalarClosure2 (code)
 
@@ -79,13 +80,14 @@ theorem loopμ_lt (g : Nat → BitVec 64) (t : Nat) (ht : t ≤ 2 ^ 70) : K * (g
 section
 variable [Host] {k S Sm n : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat}
   {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdx, outN n)] m0)]
 
 /-- **Each cut's step.** -/
-theorem cut_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hcpy : MemcpySpec rt Sm)
+theorem cut_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hcpy : MemcpyW C rt Sm)
     (hdr : DataRule rt (Wt S n m0) m0)
     (hSm : Sm + 448 ≤ S) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 440 (Out S n m0) ((fun _ => NoH) j) (node j) (fact S n identity values r base m0 j) g st) :
-    Eventually (step1 Host.exe) (fun st' => Ret S n identity values r base m0 st' ∨ ∃ j' g',
+    Eventually C.tr (fun st' => Ret S n identity values r base m0 st' ∨ ∃ j' g',
       At2 k m0 440 (Out S n m0) ((fun _ => NoH) j') (node j') (fact S n identity values r base m0 j') g' st' ∧
         μ j' g' st'.data < μ j g st.data) st := by
   have hS : 448 ≤ S := by omega
@@ -93,72 +95,72 @@ theorem cut_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
     have := (g 33).isLt; unfold K; omega
   match j, hA with
   | 0, hA =>
-    refine (c0_step hp hI hS hA).mono fun st' ⟨g', h⟩ => .inr ?_
+    refine (c0_step hp hI hS hA).monoR fun st' ⟨g', h⟩ => .inr ?_
     rcases h with h | h | h
     · exact ⟨3, g', h, by simp only [μ]; omega⟩
     · exact ⟨2, g', h, by simp only [μ]; omega⟩
     · exact ⟨1, g', h, by have := (g' 30).isLt; simp only [μ]; omega⟩
   | 1, hA =>
-    refine (s3_step hp hI hS hA).mono fun st' ⟨g', h⟩ => .inr ?_
+    refine (s3_step hp hI hS hA).monoR fun st' ⟨g', h⟩ => .inr ?_
     rcases h with ⟨h, hlt⟩ | h
     · exact ⟨1, g', h, by simp only [μ]; omega⟩
     · exact ⟨2, g', h, by simp only [μ]; omega⟩
-  | 2, hA => exact (s4_step hp hI hS hA).mono fun st' ⟨g', h⟩ => .inr ⟨3, g', h, by simp only [μ]; omega⟩
+  | 2, hA => exact (s4_step hp hI hS hA).monoR fun st' ⟨g', h⟩ => .inr ⟨3, g', h, by simp only [μ]; omega⟩
   | 3, hA =>
-    refine (j5_step hp hI hS hA).mono fun st' h => h.imp id fun ⟨g', h⟩ => ⟨4, g', h, ?_⟩
+    refine (j5_step hp hI hS hA).monoR fun st' h => h.imp id fun ⟨g', h⟩ => ⟨4, g', h, ?_⟩
     have := loopμ_lt g' 0 (by decide)
     simp only [μ]; omega
   | 4, hA =>
-    refine (h7_step hp hI hS hA).mono fun st' ⟨g', h, h33⟩ => .inr ⟨5, g', h, ?_⟩
+    refine (h7_step hp hI hS hA).monoR fun st' ⟨g', h, h33⟩ => .inr ⟨5, g', h, ?_⟩
     simp only [μ, rowμ]; unfold K; omega
   | 5, hA =>
-    refine (h8_step hp hI hS hA).mono fun st' ⟨g', h, hk⟩ => .inr ?_
+    refine (h8_step hp hI hS hA).monoR fun st' ⟨g', h, hk⟩ => .inr ?_
     rcases h with h | h
     · exact ⟨6, g', h, by simp only [μ]; rw [rowμ_k3 hk]; unfold rowμ; omega⟩
     · exact ⟨8, g', h, by simp only [μ]; rw [rowμ_k3 hk]; unfold rowμ; omega⟩
   | 6, hA =>
-    refine (n22_step hp hI hS hA).mono fun st' ⟨g', h, hk⟩ => .inr ?_
+    refine (n22_step hp hI hS hA).monoR fun st' ⟨g', h, hk⟩ => .inr ?_
     rcases h with h | h
     · exact ⟨8, g', h, by simp only [μ]; rw [rowμ_k3 hk]; unfold rowμ; omega⟩
     · exact ⟨7, g', h, by simp only [μ]; rw [rowμ_k3 hk]; unfold rowμ; omega⟩
   | 7, hA =>
-    exact (pk_step hp hI hS hA).mono fun st' ⟨g', h, hk⟩ =>
+    exact (pk_step hp hI hS hA).monoR fun st' ⟨g', h, hk⟩ =>
       .inr ⟨8, g', h, by simp only [μ]; rw [rowμ_k3 hk]; unfold rowμ; omega⟩
   | 8, hA =>
-    refine (r18_step hp hI hS hA).mono fun st' ⟨g', h, hk⟩ => .inr ?_
+    refine (r18_step hp hI hS hA).monoR fun st' ⟨g', h, hk⟩ => .inr ?_
     rcases h with h | h
     · exact ⟨13, g', h, by simp only [μ]; rw [rowμ_k3 hk]; unfold rowμ; omega⟩
     · exact ⟨9, g', h, by simp only [μ]; rw [rowμ_k3 hk]; unfold rowμ; omega⟩
   | 9, hA =>
-    exact (rw_step hp hI hS hA).mono fun st' ⟨g', h, hk⟩ =>
+    exact (rw_step hp hI hS hA).monoR fun st' ⟨g', h, hk⟩ =>
       .inr ⟨10, g', h, by simp only [μ]; rw [rowμ_k3 hk]; unfold rowμ; omega⟩
   | 10, hA =>
-    exact (q1_step hp hI hS hA).mono fun st' ⟨g', h, hk⟩ =>
+    exact (q1_step hp hI hS hA).monoR fun st' ⟨g', h, hk⟩ =>
       .inr ⟨11, g', h, by simp only [μ]; rw [rowμ_k3 hk]; unfold rowμ; omega⟩
   | 11, hA =>
-    exact (q2_step hp hI hS hA).mono fun st' ⟨g', h, hk⟩ =>
+    exact (q2_step hp hI hS hA).monoR fun st' ⟨g', h, hk⟩ =>
       .inr ⟨12, g', h, by simp only [μ]; rw [rowμ_k3 hk]; unfold rowμ; omega⟩
   | 12, hA =>
-    exact (p2_step hp hI hS hA).mono fun st' ⟨g', h, hk⟩ =>
+    exact (p2_step hp hI hS hA).monoR fun st' ⟨g', h, hk⟩ =>
       .inr ⟨13, g', h, by simp only [μ]; rw [rowμ_k3 hk]; unfold rowμ; omega⟩
   | 13, hA =>
-    exact (st_step hp hI hS hA).mono fun st' ⟨g', h, hk⟩ =>
+    exact (st_step hp hI hS hA).monoR fun st' ⟨g', h, hk⟩ =>
       .inr ⟨14, g', h, by simp only [μ]; rw [rowμ_k3 hk]; unfold rowμ; omega⟩
   | 14, hA =>
     obtain ⟨-, k0, j, hq, -⟩ := hA.p
     have h8 : (g 45).toNat ≤ 8 := by have := hq.left; have := hq.sl.sz; omega
-    exact (st2_step hp hI hS hcpy hdr hSm hA).mono fun st' ⟨g', h, h33, h45⟩ =>
+    exact (st2_step hp hI hS hcpy hdr hSm hA).monoR fun st' ⟨g', h, h33, h45⟩ =>
       .inr ⟨15, g', h, by simp only [μ, rowμ]; rw [h33]; omega⟩
   | 15, hA =>
-    refine (c304_step hp hI hS hA).mono fun st' ⟨g', h, hk⟩ => .inr ?_
+    refine (c304_step hp hI hS hA).monoR fun st' ⟨g', h, hk⟩ => .inr ?_
     rcases h with h | h
     · exact ⟨5, g', h, by simp only [μ]; rw [rowμ_k3 hk]; unfold rowμ; omega⟩
     · exact ⟨16, g', h, by simp only [μ, rowμ]; rw [hk.1]; omega⟩
   | 16, hA =>
-    exact (c328_step hp hI hS hcpy hdr hSm hA).mono fun st' ⟨g', h, h33⟩ =>
+    exact (c328_step hp hI hS hcpy hdr hSm hA).monoR fun st' ⟨g', h, h33⟩ =>
       .inr ⟨17, g', h, by simp only [μ]; rw [h33]; omega⟩
   | 17, hA =>
-    refine (c348_step hp hI hS hA).mono fun st' ⟨g', h, h33⟩ => .inr ?_
+    refine (c348_step hp hI hS hA).monoR fun st' ⟨g', h, h33⟩ => .inr ?_
     rcases h with h | h
     · exact ⟨19, g', h, by simp only [μ]; rw [h33]; omega⟩
     · exact ⟨18, g', h, by simp only [μ]; rw [h33]; omega⟩
@@ -168,31 +170,36 @@ theorem cut_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values
     have hs4 := hq.qc.sl.four
     unfold Q108 at h108
     have h192 : (g 108).toNat ≤ 192 := by omega
-    refine (c360_step hp hI hS hA).mono fun st' ⟨g', h, h33⟩ => .inr ?_
+    refine (c360_step hp hI hS hA).monoR fun st' ⟨g', h, h33⟩ => .inr ?_
     rcases h with ⟨h, e108, e107⟩ | h
     · exact ⟨18, g', h, by simp only [μ]; rw [h33, e108, e107]; omega⟩
     · exact ⟨19, g', h, by simp only [μ]; rw [h33]; omega⟩
   | 19, hA =>
-    exact (c55_step hp hI hS hcpy hdr hSm hA).mono fun st' ⟨g', h, h33⟩ =>
+    exact (c55_step hp hI hS hcpy hdr hSm hA).monoR fun st' ⟨g', h, h33⟩ =>
       .inr ⟨20, g', h, by simp only [μ]; rw [h33]; omega⟩
   | j + 20, hA =>
     have hμ : μ (j + 20) g st.data = K * (g 33).toNat + 1 := by unfold μ; split <;> omega
-    exact (c65_step hp hI hS hA).mono fun st' h => h.imp id fun ⟨g', h, h33⟩ =>
+    exact (c65_step hp hI hS hA).monoR fun st' h => h.imp id fun ⟨g', h, h33⟩ =>
       ⟨4, g', h, by rw [hμ]; simp only [μ]; rw [h33]; omega⟩
 
 /-- **`fold_scalar`'s window meets `FoldWindowSpec`**, with `memcpy`'s contract for `Sm` bytes of
-stack and `Sm + 448` bytes for the window. -/
-theorem foldWindowSpec {rt : Runtime} (hp : Placed code k) (hcpy : MemcpySpec rt Sm) (hSm : Sm + 448 ≤ S) :
-    FoldWindowSpec rt S := by
-  intro identity values r base n inputs m0 hpre
+stack and `Sm + 448` bytes for the window, under every run that bounds its writes. -/
+theorem foldWindowSpecW {C : WConf} {rt : Runtime} (hp : Placed code k) (hcpy : MemcpyW C rt Sm) (hSm : Sm + 448 ≤ S) :
+    FoldWindowSpecW C rt S := by
+  intro identity values r base n inputs m0 ⟨hpre, hW⟩
+  have : WIn C (TaskW S [(reg m0 .rdx, outN n)] m0) := ⟨hW⟩
   have hI := pre_inp hpre
   have hdr : DataRule rt (Wt S n m0) m0 := hpre.2.2.2.2.2.2.2
   have hS : 448 ≤ S := by omega
   have hl : Kraken.label! foldWindowLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  refine Eventually.bind (entry_step hp hI hS) fun st ⟨g, hA⟩ => ?_
-  refine (Cfg.spec2 node (fun _ => NoH) (fact S n identity values r base m0) μ
-    (fun j g st hA => cut_step hp hI hcpy hdr hSm j g st hA) (j := 0) hA).mono fun _ h => .inl h
+  refine Eventually.bindR (entry_step hp hI hS) fun st ⟨g, hA⟩ => ?_
+  refine (Cfg.spec2R node (fun _ => NoH) (fact S n identity values r base m0) μ
+    (fun j g st hA => cut_step hp hI hcpy hdr hSm j g st hA) (j := 0) hA)
+
+/-- The sequential contract. -/
+theorem foldWindowSpec {rt : Runtime} (hp : Placed code k) (hcpy : MemcpySpec rt Sm) (hSm : Sm + 448 ≤ S) : FoldWindowSpec rt S :=
+  fun identity values r base n inputs => (foldWindowSpecW hp hcpy.toW hSm identity values r base n inputs).spec
 
 end
 

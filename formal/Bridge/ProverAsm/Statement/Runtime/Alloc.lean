@@ -60,9 +60,9 @@ def MallocAligned (n : Nat) (p : BitVec 64) : Prop :=
 
 /-- An allocation of `n` bytes from `m` to `m'`, with the result `p`, took the runtime from `σ` to
 `σ'`: either it failed (`p` is `0`, the caller gives nothing, the live blocks are unchanged), or `p`
-is a handed-out block of `n` bytes aligned to `align` that is now live, so `0 < n < 2 ^ 63` and the
-block ends strictly below `2 ^ 64` (`RtPost`'s `LiveMapped`: glibc fails on a size above
-`PTRDIFF_MAX`). Either way the hole is left alone (`HoleKept`). -/
+is a handed-out block of `n` bytes aligned to `align` that is now live, so `0 < n < 2 ^ 56` and the
+block ends strictly below `2 ^ 64` (`RtPost`'s `LiveMapped`: no x86-64
+process has a larger block, so the call fails). Either way the hole is left alone (`HoleKept`). -/
 def Allocated [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (m m' : MachineData)
     (p : BitVec 64) (n : Nat) (align : BitVec 64 → Prop) : Prop :=
   RtPost rt S σ σ' (fun _ ↦ False) m m' ∧

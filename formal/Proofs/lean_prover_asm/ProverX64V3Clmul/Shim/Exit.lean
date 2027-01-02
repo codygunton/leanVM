@@ -24,6 +24,7 @@ abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
 section Geo
 variable [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop}
+variable {O : BitVec 64 → Prop} [Ctx.OutOk c O]
 
 theorem EntryBase.rsp (he : EntryBase c x R) :
     frameSize + c.S ≤ (rspOf c.m0).toNat ∧ (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 :=
@@ -35,6 +36,32 @@ theorem Ctx.base_toNat (he : EntryBase c x R) :
   unfold Ctx.base
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
+
+/-- **The entry's objects apart**, the buffer if it has a byte, and none wrapping around. -/
+theorem objs_apart (he : EntryBase c x R) :
+    let st := c.base - BitVec.ofNat 64 c.S
+    let n := c.S + frameSize + 8
+    (Apart st n c.inp 192 ∧ Apart st n c.outp 32 ∧ Apart st n c.jt 20 ∧ (0 < c.cap → Apart st n c.buf c.cap) ∧
+      Apart c.inp 192 c.outp 32 ∧ Apart c.inp 192 c.jt 20 ∧ (0 < c.cap → Apart c.inp 192 c.buf c.cap) ∧
+      Apart c.outp 32 c.jt 20 ∧ (0 < c.cap → Apart c.outp 32 c.buf c.cap) ∧
+      (0 < c.cap → Apart c.jt 20 c.buf c.cap)) ∧
+    (NoWrap st n ∧ NoWrap c.inp 192 ∧ NoWrap c.outp 32 ∧ NoWrap c.jt 20 ∧ NoWrap c.buf c.cap) := by
+  have hp := List.pairwise_filter.mp he.apart
+  have hnw := he.noWrap
+  simp only [Ctx.objs, List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq] at hnw
+  unfold Ctx.objs at hp
+  obtain ⟨h1, hp⟩ := List.pairwise_cons.mp hp
+  obtain ⟨h2, hp⟩ := List.pairwise_cons.mp hp
+  obtain ⟨h3, hp⟩ := List.pairwise_cons.mp hp
+  obtain ⟨h4, -⟩ := List.pairwise_cons.mp hp
+  have p0 := decide_eq_true (Nat.succ_pos (c.S + frameSize + 7))
+  exact ⟨⟨h1 (c.inp, 192) (by simp) p0 rfl, h1 (c.outp, 32) (by simp) p0 rfl,
+    h1 (c.jt, 20) (by simp) p0 rfl, fun h ↦ h1 (c.buf, c.cap) (by simp) p0 (decide_eq_true h),
+    h2 (c.outp, 32) (by simp) rfl rfl, h2 (c.jt, 20) (by simp) rfl rfl,
+    fun h ↦ h2 (c.buf, c.cap) (by simp) rfl (decide_eq_true h),
+    h3 (c.jt, 20) (by simp) rfl rfl,
+    fun h ↦ h3 (c.buf, c.cap) (by simp) rfl (decide_eq_true h),
+    fun h ↦ h4 (c.buf, c.cap) (by simp) rfl (decide_eq_true h)⟩, hnw⟩
 
 /-- A byte of the frame is the entry's stack. -/
 theorem frame_stack (he : EntryBase c x R) {a : BitVec 64} (h : InRange c.base frameSize a) :
@@ -104,6 +131,7 @@ theorem natAt_of_bytes {d : DataMem} {a : BitVec 64} {v : Nat} (hv : v < 2 ^ 64)
 section
 variable [Host] {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)}
   {c : Ctx} {x : Input} {R : BitVec 64 → Prop}
+variable {O : BitVec 64 → Prop} [Ctx.OutOk c O]
 
 /-- A dirty byte of a cut past `start`: the frame or the output's `length` and `fault_pc`. -/
 theorem dirty0_final (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
@@ -139,7 +167,7 @@ def EntryReturn (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (st
 /-- **The output's words at a `ret` leaf** of a cut `A` past `start`: `L` and `F` (ghosts `66` and `67`), and the memory the cut's. -/
 theorem exit_wrote {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st (rtRel c.σ₀.own)) (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32))
+    (hA : At2 c.k c.m0 frameSize O NoH A P g st (rtRel c.σ₀.own)) (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32))
     (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState}
     (hm : Match (A.envAt c.k g st.data) S st'.data)
     (hwl : writesWithin S [] = true) {L F : Nat}
@@ -174,7 +202,7 @@ given the direction flag clear at the cut, and `EntryPost` from the output's wor
 (ghosts `66` and `67`) and the memory the cut's. -/
 theorem exit_with (he : EntryBase c x R) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st (rtRel c.σ₀.own)) (hA0 : A.rs[0]? = some (17, frameSize + 8))
+    (hA : At2 c.k c.m0 frameSize O NoH A P g st (rtRel c.σ₀.own)) (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState} {a : Sym}
     (hm : Match (A.envAt c.k g st.data) S st'.data) (hdf : st.data.df = false)
@@ -197,7 +225,7 @@ theorem exit_with (he : EntryBase c x R) {A : Cut2}
     · exact .inl h
     · exact .inr (.inl h)
   · exact hq.elim
-  · rcases hq with hq | hq | hq
+  · rcases Ctx.OutOk.le (c := c) hq with hq | hq | hq
     · exact .inr (.inr (.inl hq))
     · exact .inr (.inl (below_stack he hq))
     · exact .inl (.inr (by simpa using hq))
@@ -207,7 +235,7 @@ theorem exit_with (he : EntryBase c x R) {A : Cut2}
 and the buffer's bytes. -/
 theorem exit_final (he : EntryBase c x R) {r : Run} (hr : RunOk PR c x r) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st (rtRel c.σ₀.own)) (hA0 : A.rs[0]? = some (17, frameSize + 8))
+    (hA : At2 c.k c.m0 frameSize O NoH A P g st (rtRel c.σ₀.own)) (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState} {a : Sym}
     (hm : Match (A.envAt c.k g st.data) S st'.data) (hdf : st.data.df = false)

@@ -30,6 +30,7 @@ def limOk (A : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=
 
 section
 variable [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop}
+variable {O : BitVec 64 → Prop} [Ctx.OutOk c O]
 
 /-- A frame byte is steady. -/
 theorem steady_frame (he : EntryBase c x R) {i : Nat} (hi : i < frameSize + 8) :
@@ -62,10 +63,7 @@ theorem steady_buf (he : EntryBase c x R) {a : BitVec 64} (h : InRange c.buf c.c
     (hmap : (c.m0.dmem.get? a).isSome) : c.Steady a := by
   have hnw : NoWrap c.buf c.cap := he.noWrap (c.buf, c.cap) (by simp [Ctx.objs])
   obtain ⟨j, hj, rfl⟩ := inRange_exists hnw h
-  have hap : Apart (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) c.buf c.cap := by
-    have hp := he.apart
-    simp only [Ctx.objs] at hp
-    exact (List.pairwise_cons.mp hp).1 (c.buf, c.cap) (by simp)
+  have hap := (objs_apart he).1.2.2.2.1 (by omega)
   refine ⟨hmap, he.notOwn (c.buf, c.cap) (by simp [Ctx.objs]) j hj, fun hB ↦ ?_,
     fun l hl i hi heq ↦ he.gotApart (c.buf, c.cap) (by simp [Ctx.objs]) l hl i hi ?_⟩
   · have := he.rsp
@@ -112,7 +110,7 @@ theorem steady_lim (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs
 /-- **A leaf keeps the runtime**: writing steady bytes only, it keeps `Rt` and the data memory. -/
 theorem leaf_rt (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 c.k c.m0 frameSize c.Out H A P g st (rtRel c.σ₀.own))
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 c.k c.m0 frameSize O H A P g st (rtRel c.σ₀.own))
     {S : SState} {st1 : MachineState} (hm : Match (A.envAt c.k g st.data) S st1.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) (hlim : limOk A lim = true)
     {todo : List HeapBlock} {dh : DataMem} (hrt : Rt c todo dh st.data.dmem) :
@@ -164,7 +162,7 @@ ranges `clim` or the fresh blocks `G`. -/
 theorem callEff_rt_give (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out H A P g st (rtRel c.σ₀.own)) {σ σ' : RtState} {W G Gr : BitVec 64 → Prop}
+    (hA : At2 c.k c.m0 frameSize O H A P g st (rtRel c.σ₀.own)) {σ σ' : RtState} {W G Gr : BitVec 64 → Prop}
     {d1 d2 : MachineData} (hpost : RtPostGive c.rt c.S σ σ' W Gr d1 d2)
     (hown : ∀ a, σ.own a → c.Fresh a) (hk0 : KeptRel (rtRel c.σ₀.own) c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
     {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim (A.envAt c.k g st.data) clim a ∨ G a)
@@ -172,7 +170,7 @@ theorem callEff_rt_give (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = b
     (hborn : ∀ r b n, 6 ≤ r → (A.envAt c.k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       ¬ Rc c σ G d1 (b + BitVec.ofNat 64 i))
     {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
-    CallEff (A.envAt c.k g st.data) c.Out c.m0 B g' p clim (Rc c σ G d1) d1 d2 (rtRel c.σ₀.own) where
+    CallEff (A.envAt c.k g st.data) O c.m0 B g' p clim (Rc c σ G d1) d1 d2 (rtRel c.σ₀.own) where
   frame := hpost.2.2.2.1.mono fun a h ↦ by
     rcases h with h | h | h | h
     · exact .inr (.inl (.inl h))
@@ -184,12 +182,12 @@ theorem callEff_rt_give (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = b
       · exact .inr (.inl (.inr (.inr (.inl h))))
     · exact .inr (.inl (.inr (.inr (.inr h))))
   rc a h := by
-    have hf : ∀ a, c.Fresh a → c.Out a ∨ Unm c.m0 a := fun a h ↦ h.imp .inl id
+    have hf : ∀ a, c.Fresh a → O a ∨ Unm c.m0 a := fun a h ↦ h.imp Ctx.OutOk.own id
     rcases h with h | h | h | h
     · exact hf a (hown a h)
-    · exact .inl (.inr (.inl h))
+    · exact .inl (Ctx.OutOk.below h)
     · exact hf a (hG a h)
-    · exact (hk0.isNoneRt h).imp .inl id
+    · exact (hk0.isNoneRt h).imp Ctx.OutOk.own id
   apart r b n hr i hi := by
     by_cases h6 : r < 6
     · have hh := held_base he hrs hlab hA h6 hr hi
@@ -209,7 +207,7 @@ theorem callEff_rt_give (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = b
 theorem callEff_rt (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out H A P g st (rtRel c.σ₀.own)) {σ σ' : RtState} {W G : BitVec 64 → Prop}
+    (hA : At2 c.k c.m0 frameSize O H A P g st (rtRel c.σ₀.own)) {σ σ' : RtState} {W G : BitVec 64 → Prop}
     {d1 d2 : MachineData} (hpost : RtPost c.rt c.S σ σ' W d1 d2)
     (hown : ∀ a, σ.own a → c.Fresh a) (hk0 : KeptRel (rtRel c.σ₀.own) c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
     {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim (A.envAt c.k g st.data) clim a ∨ G a)
@@ -217,7 +215,7 @@ theorem callEff_rt (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs
     (hborn : ∀ r b n, 6 ≤ r → (A.envAt c.k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       ¬ Rc c σ G d1 (b + BitVec.ofNat 64 i))
     {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
-    CallEff (A.envAt c.k g st.data) c.Out c.m0 B g' p clim (Rc c σ G d1) d1 d2 (rtRel c.σ₀.own) :=
+    CallEff (A.envAt c.k g st.data) O c.m0 B g' p clim (Rc c σ G d1) d1 d2 (rtRel c.σ₀.own) :=
   callEff_rt_give he hrs hlab hA (hpost.give fun _ ↦ False) hown hk0 hrsp hW hG (fun _ h ↦ h.elim) hborn
 
 /-- **The runtime after a call** that gives back fresh blocks `G` and writes the call's steady
@@ -321,12 +319,10 @@ theorem lim_cases (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
 /-- The buffer's bytes are neither the frame's nor the output's. -/
 theorem buf_apart (he : EntryBase c x R) {a : BitVec 64} (h : InRange c.buf c.cap a) :
     ¬ InRange c.base (frameSize + 8) a ∧ ¬ InRange c.outp 32 a := by
-  have hp := he.apart
-  have hnw := he.noWrap
-  simp only [Ctx.objs, List.pairwise_cons, List.mem_cons, List.mem_nil_iff, or_false,
-    forall_eq_or_imp, forall_eq] at hp hnw
-  obtain ⟨⟨-, -, -, hSB⟩, ⟨-, -, -⟩, ⟨-, hOB⟩, -, -⟩ := hp
-  obtain ⟨-, -, hnO, -, hnB⟩ := hnw
+  obtain ⟨⟨-, -, -, hSB, -, -, -, -, hOB, -⟩, -, -, hnO, -, hnB⟩ := objs_apart he
+  have hc : 0 < c.cap := by unfold InRange at h; omega
+  replace hSB := hSB hc
+  replace hOB := hOB hc
   have := he.rsp
   have hbt := Ctx.base_toNat he
   have hs := stack_toNat he

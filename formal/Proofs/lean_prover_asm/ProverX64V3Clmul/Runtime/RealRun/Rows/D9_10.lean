@@ -11,7 +11,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.FoldGroupAt
 /-!
 # C9.10 draft on a record: `fold_group::<N>` at its entry, for `N` = 8, 16, 32, 64
 
-`ProverFv.Draft.C9.StepGroupLayouts` (draft `C9Kernels.lean`, text only): four statements, one for each instance; each says that if the instance is placed, `frame N + Sm ≤ S` and `memset` meets `MemsetSpec Sm`, then `fold_group::<N>` meets `FoldGroupSpec`. The row has a stop at the entry
+`Deployment.C9.Target.StepGroupLayouts`: four statements, one for each instance; each says that if the instance is placed, `frame N + Sm ≤ S` and `memset` meets `MemsetSpec Sm`, then `fold_group::<N>` meets `FoldGroupSpec`. The row has a stop at the entry
 of each instance, the first arrival, and checks what `FoldGroupPre N S ws cs n slots start out m` says of the registers, the stack and the arguments,
 and that each slot's 64 words are inside `committed` (`∀ s ∈ slots, s * n + start + 64 ≤ cs.length`).
 
@@ -49,12 +49,13 @@ def c910Premises (c e : String) (N : Nat) (code : List Directive) : List Premise
     placedP s!"{c}:PlacedN" code,
     { name := s!"{c}:le", check := fun _ ↦ (verdictOf (decide (frame N + foldSm ≤ foldS)) "", s!"S = {foldS}, Sm = {foldSm}") },
     .notChecked s!"{c}:MemsetSpec" "a contract of the C library over all states: no run decides it",
-    met (foldPremise s!"{c}:pre.FoldGroupPre" e N),
-    met (atStop e s!"{c}:slots" (foldInsideB · N) (fun s ↦ s!"slots {foldSlots s N}, n {(s.reg .rcx).toNat}, start {foldStart s N}, committed {(s.reg .rdx).toNat} words") "the same slots, n, start and cs as FoldGroupPre's")]
+    met (foldPremise s!"{c}:FoldGroupPre" e N),
+    met (atStop e s!"{c}:forall" (foldInsideB · N) (fun s ↦ s!"slots {foldSlots s N}, n {(s.reg .rcx).toNat}, start {foldStart s N}, committed {(s.reg .rdx).toNat} words") "the same slots, n, start and cs as FoldGroupPre's"),
+    .notChecked s!"{c}:DataOk" "free: rt.DataOk, the fixed bytes of the C library that the runtime's invariant names (rt is free)"]
 
 def rowD9_10 : Row where
   id := "C9.10d"
-  thm := "ProverFv.Draft.C9.StepGroupLayouts"
+  thm := "Deployment.C9.Target.StepGroupLayouts"
   work := ["C9.10d"]
   stops := [
     { id := "e8", sym := some (symOf ProverX64V3Clmul.KeccakGkr.FoldGroup8.code), directive := some 0 },

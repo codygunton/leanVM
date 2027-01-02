@@ -10,7 +10,8 @@ import ProverAsm.Heavy
 
 - `Cx.Env.first`: 118 to 1038 (`cold_1038`); `Cx.Env.first_call`: with the setup's call and return named.
 - `Cx.Env.oneArm`: with one thread the start itself is a start with a pool of one thread.
-- `Cx.Env.run`: the run, 118 to 2656.
+- `Cx.Env.run`: the run, 118 to 2656;
+- `Cx.EnvP.to2656`: 2009 to 2656, for stops that need not have every failed allocation.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -127,11 +128,37 @@ theorem StartKept.refl {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64} 
       · exact hq.image ⟨_, Obj.region (setupObj_in setup_sub_prove scratch_obj), hx⟩
       · exact hq.gone ⟨_, List.mem_singleton_self _, hx⟩⟩ }
 
-variable (E : c.Env Sr Sd S2 Sm kt kj kR kL kLin kc km) (H : c.Head Sr Ss)
+/-- **The window at 1856**, with no pool or with one that the build set up. -/
+theorem Cx.window_at (F : WarmStartAt (some c.n) c.rt c.S c.σ0 c.tb c.off c.prog c.img c.steps c.a 1 c.pool c.wp0 c.sc0 c.m0) (hl : ImageLink proveImage c.tb) (hi : ImageOffFrame c.S c.tb c.m0)
+    (hc : ColdAt proveImage c.rt c.σ0 c.tb c.off c.line c.m0) (hL : c.a.LanesHeld) {s : MachineState} (hs : c.Cold1856 s ∨ c.Warm1856 s) : c.Window s.data := by
+  rcases hs with ⟨g, hA⟩ | ⟨rt₀, σ1, T, p, wp, sc, a1, m1, g, St, hL', ht, hP, hpl, hA⟩
+  · exact .inl (cold_window hl hi hc F.buildPre hL F.eight hA)
+  · obtain ⟨σw, W⟩ := state_window St.pre hL' F.eight hP hpl hA
+    exact .inr ⟨rt₀, σ1, T, p, wp, sc, a1, m1, σw, St, hL', W⟩
+
+/-- **From 2009 to 2656** with two threads or more, with no pool at 2009 or with one: the build's result, or a stop. `hf`: the tables' fills for each place of the pool; `hpad`: the `padding` functions, with their stops in `c.Stp`. -/
+theorem Cx.EnvP.to2656 (E : c.EnvP (BuildCodeBut 2656 c.cd kt kj kR kL kLin kc km) Sr Sd S2 Sm) {Sf Sp : Nat} (hSf : Sf + 8 ≤ c.S) (hSp : Sp + 8 ≤ c.S) (hnc : NCommittedSpec) (hpad : S4.PaddingS c.Stp c.rt Sp)
+    (hcf : ProverAsm.Layout.TableFill.ColdFillsSpecS c.rt Sf c.Si c.cell c.tb c.off (Disp.PlAt c.tb c.off) c.Stp) (hfs : ProverAsm.Layout.TableFill.FillsSpecS c.rt Sf c.cell c.tb c.off)
+    (hf : ∀ T p wp sc, sc.off = c.off → FillsRunP c.Stp c.rt c.S c.cd T p wp c.cell c.tb sc) (hn : 2 ≤ c.n) {s e : MachineState}
+    (h : c.Cold2009 s e ∨ c.Warm2009 s e) : Eventually (step1 Host.exe) (fun st ↦ c.Stp st ∨ st.pc = Host.addrOf (c.cd + 2656) ∧ c.Ended s.data st.data) e := by
+  have := E.panicOk
+  have hcl := E.claim
+  have hbu := E.budget
+  have H : Eventually (step1 Host.exe) (c.Last s.data) e := h.elim (fun h ↦ E.coldEnd9 hSf hSp hnc hpad hcf hfs hn s e h) fun h ↦
+    Cx.movedEnd9 E.code.main E.code.counters E.code.memory E.drain (by omega) E.drainS E.sr E.sm E.free E.memcpy E.memcpyM E.memLen E.taus hf s e h
+  exact H.bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun h ↦ h.2.2.mono fun _ h ↦ .inr h
+
+/-- `Cx.EnvP.to2656` where each failed allocation is a stop. -/
+theorem Cx.EnvOf.to2656 (E : c.EnvBut 2656 Sr Sd S2 Sm kt kj kR kL kLin kc km) {Sf Sp : Nat} (I : c.Fills Sf Sp) (hf : ∀ T p wp sc, sc.off = c.off → FillsRun c.Stp c.rt c.S c.cd T p wp c.cell c.tb sc) (hn : 2 ≤ c.n) {s e : MachineState}
+    (h : c.Cold2009 s e ∨ c.Warm2009 s e) : Eventually (step1 Host.exe) (fun st ↦ c.Stp st ∨ st.pc = Host.addrOf (c.cd + 2656) ∧ c.Ended s.data st.data) e :=
+  E.toEnvP.to2656 I.sf I.sp I.columns (.of_fail E.fail I.padding) I.cold I.warm (fun T p wp sc ho ↦ (hf T p wp sc ho).named E.fail) hn h
+
+section
+variable (E : c.EnvBut 1856 Sr Sd S2 Sm kt kj kR kL kLin kc km) (H : c.Head Sr Ss)
 include E H
 
 /-- **118 to 1038.** -/
-theorem Cx.Env.first : Eventually (step1 Host.exe) c.First ⟨c.m0, Host.addrOf (c.cd + 118)⟩ := by
+theorem Cx.EnvOf.first : Eventually (step1 Host.exe) c.First ⟨c.m0, Host.addrOf (c.cd + 118)⟩ := by
   have hb := E.budget
   have hs := E.claim
   have : ∀ m, StopOk c.Stp (onFoot c.a m) := fun m ↦ E.stopOk (argFoot c.a m)
@@ -141,7 +168,7 @@ theorem Cx.Env.first : Eventually (step1 Host.exe) c.First ⟨c.m0, Host.addrOf 
     E.sr H.ss H.malloc H.tls H.plt H.alloc E.free H.reserve H.sort
 
 /-- **118 to 1038, with the setup's call and return named.** -/
-theorem Cx.Env.first_call : SetupNamed c.rt c.Si c.tb c.off c.n (Disp.PlAt c.tb c.off) c.Stp c.FirstBy ⟨c.m0, Host.addrOf (c.cd + 118)⟩ := by
+theorem Cx.EnvOf.first_call : SetupNamed c.rt c.Si c.tb c.off c.n (Disp.PlAt c.tb c.off) c.Stp c.FirstBy ⟨c.m0, Host.addrOf (c.cd + 118)⟩ := by
   have hb := E.budget
   have hs := E.claim
   have : ∀ m, StopOk c.Stp (onFoot c.a m) := fun m ↦ E.stopOk (argFoot c.a m)
@@ -149,6 +176,23 @@ theorem Cx.Env.first_call : SetupNamed c.rt c.Si c.tb c.off c.n (Disp.PlAt c.tb 
       E.drain
       (by omega) E.drainS (by omega)
     E.sr H.ss H.malloc H.tls H.plt H.alloc E.free H.reserve H.sort
+
+/-- **118 to 1856 with no pool at 118**: with no pool there, or with the one that D1 or D2 set up, or a stop. -/
+theorem Cx.EnvOf.to1856 : Eventually (step1 Host.exe) (fun s ↦ (c.Cold1856 s ∨ c.Warm1856 s) ∨ c.Stp s) ⟨c.m0, Host.addrOf (c.cd + 118)⟩ :=
+  E.front (E.first H)
+
+end
+
+variable (E : c.Env Sr Sd S2 Sm kt kj kR kL kLin kc km) (H : c.Head Sr Ss)
+include E H
+
+/-- `Cx.EnvOf.first` where the function is placed. -/
+theorem Cx.Env.first : Eventually (step1 Host.exe) c.First ⟨c.m0, Host.addrOf (c.cd + 118)⟩ :=
+  (E.but 1856).first H
+
+/-- `Cx.EnvOf.first_call` where the function is placed. -/
+theorem Cx.Env.first_call : SetupNamed c.rt c.Si c.tb c.off c.n (Disp.PlAt c.tb c.off) c.Stp c.FirstBy ⟨c.m0, Host.addrOf (c.cd + 118)⟩ :=
+  (E.but 1856).first_call H
 
 /-- **With one thread.** -/
 theorem Cx.Env.oneArm : c.OneArm := fun hn ↦ by
@@ -187,5 +231,6 @@ end
 
 #guard_axioms Cx.Env.run
 #guard_axioms Cx.Env.first_call
+#guard_axioms Cx.EnvOf.to1856
 
 end ProverAsm.Contract.Prove.EntryImage

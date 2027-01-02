@@ -22,14 +22,6 @@ open NativeRustcX64 NativeRustcX64.Sym
 
 @[expose] public section
 
-/-- **A claim's stop after one of `calls` failed**: from a state `r` at the call's return, with an answer in RAX that is a failure, the code
-runs to the call's exit `st`. The call is named by its function and its return address.
-
-**It does not say that the dispatch's run passed through `r`.** Other workers write between a claim's segments, and a call of the C library
-is a step of its contract there. So no run of the machine's code links the dispatch's opening to `r`. `PoolInitEnd.start` has the same limit. -/
-def ClaimNull [Host] (calls : List LibSite) (st : MachineState) : Prop :=
-  ∃ s ∈ calls, ∃ r, r.pc = s.ret ∧ s.fails (reg r.data .rax) ∧ Reaches r st ∧ s.exit st
-
 /-- **Each exit of `calls` is the stop of a failed allocation.** -/
 def AllocExits [Kraken.Labels] (calls : List LibSite) : Prop := ∀ s ∈ calls, ∀ st, s.exit st → AllocStop st
 
@@ -81,6 +73,13 @@ theorem eventually_reachesAcc {Rd Wr : BitVec 64 → Prop} {Q : MachineState →
   | step s mid hs _ ih =>
     exact .step _ (fun st ↦ mid st ∧ ∀ Q : MachineState → Prop, step1 Host.exe s Q → Q st) (allAcc_meet hs fun _ h1 h2 ↦ ⟨h1, h2⟩) fun st h ↦
       (ih st h.1).monoR fun _ h' ↦ ⟨h'.1, .step ⟨_, Kraken.Effects.AllAcc.all hs⟩ h.2 h'.2⟩
+
+/-- The stops of claims that may register a destructor are stop entries. -/
+theorem ClaimStop.atStop (hc : AllocExits calls) (h : ClaimStop calls st) : AtStop st := h.elim (fun h ↦ (h.alloc hc).atStop) fun h ↦ ⟨"abort", List.mem_cons_self, h⟩
+
+/-- **No claim's panic is a stop**, where the claims may register a destructor. -/
+theorem claimStop_ok (hc : AllocExits calls) : StopsOk (ClaimStop calls) :=
+  ⟨fun _ h ↦ h.atStop hc, .inl fun _ h ↦ h.elim (fun h ↦ (h.alloc hc).abortStop) fun h ↦ .inl ⟨_, by simp [abortEntries], h⟩⟩
 
 /-- **The stop after the failed call `s`**, from a run of the code alone that starts at the call's return. -/
 theorem ClaimNull.of_run {Rd Wr : BitVec 64 → Prop} {s : LibSite} (hs : s ∈ calls) (hpc : st.pc = s.ret) (h0 : s.fails (reg st.data .rax))

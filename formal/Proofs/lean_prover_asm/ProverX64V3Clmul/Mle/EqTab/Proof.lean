@@ -2,6 +2,8 @@ module
 
 import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.EqTab.Contract
+public import ProverX64V3Clmul.Mle.AllocWalk
+public import ProverX64V3Clmul.Mle.FillTab.Proof
 public import ProverX64V3Clmul.Mle.EqTab.Exec
 public import ProverX64V3Clmul.Mle.FillTab.Mid
 public import ProverX64V3Clmul.Mle.EqTabSer.Facts
@@ -31,7 +33,7 @@ open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt spillWord load_of_wordAt' ofNat_toNat_eq)
 open ProverX64V3Clmul.Mle.FillDbl (oneConst spill32 spill16 eAt_of_agree wordAt_of_find)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area FillTabPre FillTabPost FillTabSpec Born
-  inRange_self gotApart_byte)
+  gotApart_byte)
 open ProverX64V3Clmul.Mle.EqTabSer (toNat_sub_of toNat_add addr_eq Mapped.sub
   eq_add_of_inRange apart_of_out)
 open ProverX64V3Clmul.KeccakGkr (Frame Frame.trans Frame.mono Frame.of_post not_isNone_of_isSome
@@ -138,9 +140,11 @@ theorem nS_eval [Kraken.Labels] {env : Env} {n : Nat} (h : env.regs .rdx = BitVe
     (hn : n < 64) : nS.eval env = BitVec.ofNat 64 n :=
   ProverX64V3Clmul.Mle.EqTabSer.nS_eval h hn
 
-/-- **`eq_table` meets its contract**, or stops. -/
-theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : FillTabSpec rt Sc X) :
-    EqTableSpec rt Sc X := by
+/-- **`eq_table` meets its contract with the stops `Stp`**: those of `fill_eq_table` at its call, and the failure of its own `malloc` (`eqTabCalls`).
+Its check of `2^n`'s size passes, as `n < 59`. -/
+theorem eq_table_in {G : Label → MachineState → Prop} {Stp : MachineState → Prop} (hp : Placed code k)
+    (hmal : ∀ n, 0 < n → ProverAsm.Contract.Commit.Room.MallocVia rt rt (G "malloc") Stp Sc n) (hNam : FailNames G Stp (eqTabCalls k))
+    (hfill : ∀ r, FillTab.FillTabIn Stp rt Sc X r) : EqTableIn Stp rt Sc X := by
   intro S σ lines D r m0 hpre
   rw [hp.label entry_at, show entryOffset = 0 from rfl]
   obtain ⟨⟨hSR, hR8, hsmap⟩, hinv, hlive, hsown, hgot, hgoff⟩ := hpre.rt
@@ -210,13 +214,14 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
   refine walk_then hp wEntry hwf0 (by simp [AllOf, Stop.RetOk, env0]) rfl hm0
     ⟨fun st1 h ↦ ?_, fun st1 h ↦ ?_, trivial⟩
   rotate_left
-  · -- `n & 63 ≥ 59`: `capacity_overflow`.
-    obtain ⟨hm1, -, hpc1⟩ := h
-    have hsp : reg st1.data .rsp = F + 8#64 := hm1.regs _ _ entryCap
-    refine stop_of_walk hp wCap (by simp [stopEntries]) hpc1 ?_ ?_ fun st h ↦ .inr h
-    · rw [hsp, BitVec.add_sub_cancel]
-      exact Mapped.of_kept (Mapped.sub hFmap le_rfl (by omega) (by omega)) (hm1.kept_ro hwf0)
-    · rw [hsp, BitVec.add_sub_cancel]; unfold NoWrap; omega
+  · -- `n & 63 < 59`: no `capacity_overflow`.
+    exfalso
+    have hc : BitVec.ult (BitVec.ofNat 64 r.length) (BitVec.ofNat 64 59) = false := by
+      have h1 : (SBool.cmp .ult .W64 nS (.lit 59)).eval env0 = false := h.2.1.1
+      have h2 : nS.eval env0 = BitVec.ofNat 64 r.length := nS_eval hpre.rdx (by omega)
+      simpa only [SBool.eval, CmpOp.apply, low_W64, h2, Sym.eval] using h1
+    rw [BitVec.ult, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by norm_num)] at hc
+    exact of_decide_eq_false hc (by omega)
   -- `malloc(24 · 2^n)` from `m1`, RSP the frame's base.
   obtain ⟨hm1, hc1, hpc1⟩ := h
   obtain ⟨hmem1, hsp1, hdi1, hbx1, hbp1, h141, h151⟩ := entryMalloc
@@ -252,7 +257,13 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     exact Nat.mul_pos (by decide) (Nat.two_pow_pos _)
   have hpre1 : RtPre rt Sc σ m1 ∧ 0 < (reg m1 .rdi).toNat ∧ CallRule m1 :=
     ⟨RtPre.of_frame_below hpre.rt F01 hrsp1' (by omega) fun _ h ↦ h.elim, hpos1, (by call_rule hdf1)⟩
-  refine call_leaf hpc1 (hmal σ) hpre1 fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
+  refine Eventually.bind ((hmal _ hpos1 σ).apply hpc1.1 ⟨hpre1.1, rfl, hpre1.2.2⟩) fun st2 hr2 ↦ ?_
+  rcases hr2 with ⟨hpc2, hrsp2, ⟨⟨σ1, hal⟩, hG2⟩, hdf2⟩ | hr2
+  swap
+  · exact .done _ (.inr hr2)
+  refine alloc_then (C := reg st2.data .rax = 0) ?_ fun h0 s hr hs ↦
+    .inr (hNam.stop (e := Host.addrOf (k + 21)) (by simp [eqTabCalls]) (hpc2.trans hpc1.2) hpc1.2 (hG2 h0) hr hs)
+  replace hpc2 := hpc2.trans hpc1.2
   -- Back from `malloc` in `m2`.
   set m2 := st2.data with hm2def
   have F12 : Frame rt σ σ1 (scratch m1 Sc) (fun _ ↦ False) m1 m2 := Frame.of_post hal.1
@@ -288,9 +299,13 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
   refine walk_then hp wAlloc hwf2 (by simp [AllOf, Stop.RetOk, env2]) hpc2 hm2
     ⟨fun st h ↦ ?_, fun st3 h ↦ ?_, trivial⟩
   · -- `malloc` failed: `handle_error`.
-    obtain ⟨hm3, -, hpc3⟩ := h
+    obtain ⟨hm3, hc3, hpc3⟩ := h
+    have h0 : reg m2 .rax = 0 := by
+      have h1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval env2 = true := hc3.1
+      simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at h1
+      exact h1
     have hsp : reg st.data .rsp = F + 8#64 := hm3.regs _ _ allocErr
-    refine stop_of_walk hp wErr (by simp [stopEntries]) hpc3 ?_ ?_ fun st h ↦ .inr h
+    refine alloc_of_walk hp wErr rfl 8 (.inl errRdi) (by decide) hpc3 ?_ ?_ fun st h ↦ .inr ⟨h0, h⟩
     · rw [hsp, BitVec.add_sub_cancel]
       exact Mapped.of_kept (Mapped.sub hFmap2 le_rfl (by omega) (by omega)) (hm3.kept_ro hwf2)
     · rw [hsp, BitVec.add_sub_cancel]; unfold NoWrap; omega
@@ -438,7 +453,8 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
       have h0 := hpre.there hT
       exact h0.next (h0.entryOk hpre.rt hdisp0 hpre.stack (hdisp0.vtOk hpre.stack)) hT (hdisp0.since_frame hT F03 (fun _ h ↦ h.elim) hagS)
         hdisp3 (fun b hb _ _ ↦ by rw [hlive1]; exact List.mem_cons_of_mem _ hb) fun q hq ↦ hagS q (FillTab.Disp.shared_of_ro hT hq) }
-  refine call_leafS hpc3 (hfill S' σ1 lines r) hFP (fun st4 hpc4 hrsp4 hpost4 ↦ ?_)
+  refine alloc_done ?_
+  refine call_leafS hpc3 (hfill r S' σ1 lines) hFP (fun st4 hpc4 hrsp4 hpost4 ↦ ?_)
     fun st h ↦ .done _ (.inr h)
   -- Back from `fill_eq_table` in `m4`.
   set m4 := st4.data with hm4def
@@ -573,7 +589,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
   have F45 : Frame rt σ2 σ2 (InRange (reg m0 .rdi) 24) (fun _ ↦ False) m4 m5 :=
     frame_of_rtAt (rtAt_of_frame Ffill) k45 c45
       (fun q hq ↦ hown2 q (hout_q q hq).1 (hout_q q hq).2.1 (hout_q q hq).2.2.1)
-      fun l hl i hi hq ↦ (hout_q _ hq).2.2.2 l hl i hi (inRange_self _)
+      fun l hl i hi hq ↦ (hout_q _ hq).2.2.2 l hl i hi (FillTab.inRange_self _)
   -- The effect from the entry.
   have hW3 : ∀ q, X.W lines m3.dmem q → D q := fun q hq ↦
     hpre.dW q ((FillTab.Disp.W_congr harr3 q).mp hq)
@@ -612,7 +628,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     fun b hb hpos hne ↦ hlive2 b (by rw [hlive1]; exact List.mem_cons_of_mem _ hb) hpos hne
   -- The new lines.
   have hnl0 : ∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
-      σ.own p ∨ (m0.dmem.get? p).isNone ∨ D p := fun i hi p hp ↦ by
+      RtMem σ X.T lines m0.dmem p := fun i hi p hp ↦ by
     rcases hnl2 i hi p hp with h' | h' | ⟨j, hj, hl⟩
     · rcases F03.2.2.2.2.1 p h' with h'' | h'' | h''
       · exact .inl h''
@@ -622,7 +638,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
       · exact .inl h''
       · exact h''.elim
       · exact .inr (.inl h'')
-    · exact .inr (.inr (hpre.dW p (.inr (.inr ⟨j, hj, hl⟩))))
+    · exact .inr (.inr ⟨j, hj, hl⟩)
   have hnlB : ∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       ¬ InRange buf N p := fun i hi p hp hb ↦ by
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hb
@@ -680,8 +696,15 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
   · have := hword 16 .r13 (by omega) fun t ht ↦ (vecWrites_find t ht).2.2
     rwa [hr134, hpowN] at this
 
+
+/-- **`eq_table` meets its contract**, or stops. -/
+theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : FillTabSpec rt Sc X) : EqTableSpec rt Sc X :=
+  eq_table_in (G := fun _ _ ↦ True) (Stp := AtStop) hp (fun _ hn ↦ (ProverAsm.Contract.Commit.Room.mallocTo_of hmal hn).via)
+    (fun _ _ _ _ _ _ _ h ↦ h.atStop) fun r S σ lines ↦ hfill S σ lines r
+
 end
 
+#guard_axioms ProverX64V3Clmul.Mle.EqTab.eq_table_in
 #guard_axioms ProverX64V3Clmul.Mle.EqTab.eq_table_spec
 
 end ProverX64V3Clmul.Mle.EqTab

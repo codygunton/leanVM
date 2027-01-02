@@ -193,6 +193,21 @@ theorem FinCut.form {P : PoolPlace} {l : Nat → BitVec 64 × Nat} {d : DataMem}
     rw [(hT.2.2.2 i hi).1] at h1
     exact h1
 
+/-- **`finIn` with the cut's memory** (`FinCut`), for the same choices. -/
+theorem AtFin.finInCut (h : AtFin c s t yp p m es' bl own σ tb st)
+    (h0 : EntryHeld c) {P : PoolPlace} {l : Nat → BitVec 64 × Nat}
+    (S : AtSite c P σ l tb (bl ++ own) st.data.dmem) {z : StackParts} (hz : z.Fit (c.S + WalkMem.walkFrame) P.Sd) :
+    ∃ obl fx sb, ((finG c P σ l st.data.dmem obl fx z).FinPre c.rt ∧ (finG c P σ l st.data.dmem obl fx z).FixPre sb ∧
+      (finG c P σ l st.data.dmem obl fx z).CntPre c.ra ∧ (finG c P σ l st.data.dmem obl fx z).SrcPcs ∧
+      (finG c P σ l st.data.dmem obl fx z).FinEntry ∧ (finG c P σ l st.data.dmem obl fx z).OutsHeap obl ∧
+      (finG c P σ l st.data.dmem obl fx z).RowSetForm st.data.dmem ∧ PassOff (finG c P σ l st.data.dmem obl fx z) c.ra) ∧
+      ∃ rh Nr hk nk hc hl X N pcs n hd, FinCut c P σ l st.data.dmem bl own tb obl fx sb z rh Nr hk nk hc hl X N pcs n hd := by
+  obtain ⟨obl, fx, sb, rh, Nr, hk, nk, hc, hl, X, N, pcs, n, hd, K, al⟩ := h.finCut h0 S hz
+  have hF := K.finPre
+  obtain ⟨e, hx, hC⟩ := h.passPre h0 K.parts (F := finG c P σ l st.data.dmem obl fx z) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ ↦ rfl, rfl⟩ hF
+    K.passOff
+  exact ⟨obl, fx, sb, ⟨hF, hx, hC, h.srcPcs rfl rfl hF.stack hF.rows, e, K.outsHeap, K.form al, K.passOff⟩, rh, Nr, hk, nk, hc, hl, X, N, pcs, n, hd, K⟩
+
 /-- **All that `finish` asks, from `AtFin`**: the outputs' blocks `obl`, the fixups' counts `fx` and the bytes `sb` that the fixups read are chosen; the
 values are memory's (`finG`). `S` is the pool at the cut, `hz` the callees' stacks. -/
 theorem AtFin.finIn (h : AtFin c s t yp p m es' bl own σ tb st)
@@ -201,12 +216,9 @@ theorem AtFin.finIn (h : AtFin c s t yp p m es' bl own σ tb st)
     ∃ obl fx sb, (finG c P σ l st.data.dmem obl fx z).FinPre c.rt ∧ (finG c P σ l st.data.dmem obl fx z).FixPre sb ∧
       (finG c P σ l st.data.dmem obl fx z).CntPre c.ra ∧ (finG c P σ l st.data.dmem obl fx z).SrcPcs ∧
       (finG c P σ l st.data.dmem obl fx z).FinEntry ∧ (finG c P σ l st.data.dmem obl fx z).OutsHeap obl ∧
-      (finG c P σ l st.data.dmem obl fx z).RowSetForm st.data.dmem ∧ PassOff (finG c P σ l st.data.dmem obl fx z) c.ra := by
-  obtain ⟨obl, fx, sb, rh, Nr, hk, nk, hc, hl, X, N, pcs, n, hd, K, al⟩ := h.finCut h0 S hz
-  have hF := K.finPre
-  obtain ⟨e, hx, hC⟩ := h.passPre h0 K.parts (F := finG c P σ l st.data.dmem obl fx z) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ ↦ rfl, rfl⟩ hF
-    K.passOff
-  exact ⟨obl, fx, sb, hF, hx, hC, h.srcPcs rfl rfl hF.stack hF.rows, e, K.outsHeap, K.form al, K.passOff⟩
+      (finG c P σ l st.data.dmem obl fx z).RowSetForm st.data.dmem ∧ PassOff (finG c P σ l st.data.dmem obl fx z) c.ra :=
+  let ⟨obl, fx, sb, e, _⟩ := h.finInCut h0 S hz
+  ⟨obl, fx, sb, e⟩
 
 end
 

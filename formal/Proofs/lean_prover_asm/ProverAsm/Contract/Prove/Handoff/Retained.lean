@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Prove.PoolStays
 public import ProverAsm.Contract.Prove.LeftCommit
 public import ProverAsm.Contract.Prove.RetainedOf
 public import ProverAsm.Contract.Prove.WarmDrop
@@ -565,7 +566,7 @@ def RetainedCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 
     LendOff σb S T pool wp (tb + addrOf workerIdDtpoffLabel) sc w.q.toList freed stop.data ∧
     Regions σb stop.data S ((proveBuildLoc.trace m, 224) :: freed) ∧
     RetainedAt σ M m σb tb tlsOff T pool wp sc stop.data ∧
-    (∀ q, FixedByte q → stop.data.dmem.get? q = m.dmem.get? q) ∧ StaysAt S σ M tb (buildFreed a m) m σb T pool wp sc stop.data ∧
+    (∀ q, FixedByte q → stop.data.dmem.get? q = m.dmem.get? q) ∧ StaysAt S σ M tb (buildFreed a m) m σb T pool wp sc stop.data ∧ PoolFrom σ m.dmem σb T pool wp ∧
     Eventually (step1 Host.exe) (fun ret ↦
       ret.pc = Host.addrOf (k + 2658) ∧ ∃ σd, σd.live = freed.foldl List.erase σb.live ∧
         PacketAt rt S σd tb tlsOff x pi a hold [] m cut T pool wp sc w ret.data ∧
@@ -603,7 +604,7 @@ variable [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : B
 /-- The end's cut without the clauses on the memory that is kept. -/
 theorem RetainedCut.endCut {cut : MachineData} {stop : MachineState} (h : RetainedCut rt S k σ M tb tlsOff x pi hold a m cut stop) :
     EndCut rt S k tb tlsOff x pi hold a m cut stop := by
-  obtain ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, h3, h4, h5, -, h6, h7, h8, -, -, -, h9⟩ := h
+  obtain ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, h3, h4, h5, -, h6, h7, h8, -, -, -, -, h9⟩ := h
   exact ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, h3, h4, h5, h6, h7, h8, h9.mono
     fun _ ⟨p, σd, q1, q2, _, q3, q4, q5, q6, _⟩ ↦ .inr ⟨p, σd, q1, q2, q3, q4, q5, q6⟩⟩
 
@@ -613,7 +614,7 @@ theorem RetainedCutsOf.packets {Ep : MachineState → Prop} {cut : MachineState}
     hx.imp_right fun ⟨p, hx⟩ ↦ ⟨p, hx.endCut⟩⟩⟩
 
 /-- `RetainedCut` from the build's end and the ready state there. -/
-private theorem retained_of_build {rt₀ : Runtime} {σb : RtState} {cold : Option Nat} {T₀ T : Nat} {pool₀ wp₀ pool wp : BitVec 64}
+theorem retained_of_build {rt₀ : Runtime} {σb : RtState} {cold : Option Nat} {T₀ T : Nat} {pool₀ wp₀ pool wp : BitVec 64}
     {sc₀ sc : Scratches} {w : ProverAsm.Model.Witness.Columns.StackWitness} {cut : MachineData} {stop : MachineState}
     (K : RunCode k) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (hpow : ProgramPowersAt σ m.dmem)
@@ -623,7 +624,7 @@ private theorem retained_of_build {rt₀ : Runtime} {σb : RtState} {cold : Opti
     (t : TraceEnd S σb T pool wp (tb + addrOf workerIdDtpoffLabel) sc a w.q.toList (traceBlocks stop.data.dmem (frameAt stop.data 536)) m
       stop.data)
     (R : RetainedAt σ M m σb tb tlsOff T pool wp sc stop.data) (Y : StaysAt S σ M tb (buildFreed a m) m σb T pool wp sc stop.data)
-    (htb : sc.tbs 0 = tb) (hoff : sc.off = tlsOff) (hT : T < 2 ^ 64) (hle : 8 * frameWord cut 904 ≤ 2 ^ 63 - 8) :
+    (htb : sc.tbs 0 = tb) (hoff : sc.off = tlsOff) (hT : T < 2 ^ 64) (hle : 8 * frameWord cut 904 ≤ 2 ^ 63 - 8) (hpf : PoolFrom σ m.dmem σb T pool wp) :
     RetainedCut rt S k σ M tb tlsOff x pi hold a m cut stop := by
   obtain ⟨_, hdropc⟩ := K.dropTrace
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hcb, -⟩ := K.build
@@ -642,7 +643,7 @@ private theorem retained_of_build {rt₀ : Runtime} {σb : RtState} {cold : Opti
   refine ⟨σb, T, pool, wp, sc, chunk, w, h0, hbuild, ?_⟩
   dsimp only
   rw [e536]
-  refine ⟨t.at_, t.same.symm, P1, E.witness, P2, t.lend, t.regions, R, E.state.image.same, Y, ?_⟩
+  refine ⟨t.at_, t.same.symm, P1, E.witness, P2, t.lend, t.regions, R, E.state.image.same, Y, hpf, ?_⟩
   have hret := E.toReturnReady t W htb R Y hcb.main hdrop (by omega)
   obtain ⟨st, pc⟩ := stop
   obtain rfl : pc = _ := hpc
@@ -655,8 +656,8 @@ private theorem retained_of_build {rt₀ : Runtime} {σb : RtState} {cold : Opti
   rw [← e2, ← hfr] at b2
   exact b2
 
-/-- The run where a pool is there at 118, or none is needed. -/
-private theorem retained_warm {Ep : MachineState → Prop} (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
+/-- **What the build leaves from a start with a pool**: the window of `WindowAt` at 1856, and at 2656 `RetainedCut`. -/
+private theorem warm_ends (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
     (W : WarmStart rt S σ tb tlsOff x.prog img steps a T pool wp sc m) (hT : T < 2 ^ 64)
     (hs : ScratchPre T sc ((rspOf m - BitVec.ofNat 64 S, S + 2888) :: (buildReads proveBuildLoc m ++ a.taken ++
@@ -668,10 +669,10 @@ private theorem retained_warm {Ep : MachineState → Prop} (K : RunCode k) (F : 
       [(proveBuildLoc.program m + 184#64, 32), (pi, 48)])))
     (n6 : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), b ∉ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56))
     (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem) (hS : MemSafe proveImageAll σ M) :
-    Eventually (step1 Host.exe) (RetainedCutsOf Ep rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
+    (∀ {cut : MachineData}, (∃ σw, ProverAsm.Layout.X64.Build.Back.StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m cut) → (∃ σw, WindowAt rt S σ σw tb tlsOff a m cut) ∧ 8 * frameWord cut 904 ≤ 2 ^ 63 - 8) ∧
+    ∀ {cut : MachineData} {stop : MachineState}, 8 * frameWord cut 904 ≤ 2 ^ 63 - 8 → stop.pc = Host.addrOf (k + 2656) →
+      BuildPostTabs rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m stop.data → ProverAsm.Layout.X64.Build.Back.StackAt (ProverAsm.Layout.X64.Build.stackQ cut) stop.data → RetainedCut rt S k σ M tb tlsOff x pi hold a m cut stop := by
   have htb := W.tbs
-  obtain ⟨kt, kj, kR, kL, kn, kc, km, kr, kf, kb, kl, hcb, hcs⟩ := K.build
-  obtain ⟨ka, hka⟩ := K.alloc
   have hsub : ∀ {rs : List (BitVec 64 × Nat)},
       (∀ r ∈ rs, r ∈ hold ++ [(proveBuildLoc.program m + 184#64, 32), (pi, 48)]) →
       ∀ r ∈ rs, r ∈ (rspOf m - BitVec.ofNat 64 S, S + 2888) :: (buildReads proveBuildLoc m ++ a.taken ++
@@ -700,19 +701,70 @@ private theorem retained_warm {Ep : MachineState → Prop} (K : RunCode k) (F : 
     offPool := fun b hbm ↦ hb b (hsS b hbm) }
   have hkeep : Keeps σ T pool wp sc a hold m := ⟨fun b hbm ↦ F.owned b (List.mem_append_right _ hbm), F.holdOff,
     fun q hq hx ↦ hs q hq (inRegions_sub hx hsH), fun b hbm ↦ hb b (hsH b hbm)⟩
+  refine ⟨fun ⟨σw, hw⟩ ↦ ⟨⟨σw, window_of_state hw W.buildPre htb W.offEq hT F.rows.agrees.blocksSize⟩, hw.stackLe⟩, fun hle hpc hE hQ ↦ ?_⟩
+  obtain ⟨σb, lines, hB⟩ := BuildPostRtTabs.toEnd hE.1
+  obtain ⟨w, E, t⟩ := WarmStart.endAt W hB hE.2 hQ hseed (F.rate.1 ▸ F.rate.2) hkeep n6
+  have hpl : PoolReady σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem := W.ready
+  obtain ⟨_, -, -, -, -, -, hD, -⟩ := id hB
+  exact retained_of_build K B F hpow W hpc E t (W.retained hR hS hB hE.2) (W.stays hR hS hB) htb W.offEq hT hle
+    ⟨fun _ h ↦ topologyAt_unique hpl.1.1 h, fun _ ↦ ⟨hD.2.2.2.2.2.2.2, .of_ready hpl⟩⟩
+
+/-- The run where a pool is there at 118, or none is needed. -/
+private theorem retained_warm {Ep : MachineState → Prop} (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
+    (hpow : ProgramPowersAt σ m.dmem) {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
+    (W : WarmStart rt S σ tb tlsOff x.prog img steps a T pool wp sc m) (hT : T < 2 ^ 64)
+    (hs : ScratchPre T sc ((rspOf m - BitVec.ofNat 64 S, S + 2888) :: (buildReads proveBuildLoc m ++ a.taken ++
+      traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m) ++
+      hold ++ [(proveBuildLoc.program m + 184#64, 32), (pi, 48)])))
+    (hb : BlocksOffPool σ pool wp T sc.tbs m.dmem ((rspOf m - BitVec.ofNat 64 S, S + 2888) ::
+      (buildReads proveBuildLoc m ++ a.taken ++ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
+      layoutBlocks a.layout m.dmem (proveBuildLoc.layout m) ++ hold ++
+      [(proveBuildLoc.program m + 184#64, 32), (pi, 48)])))
+    (n6 : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), b ∉ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56))
+    (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem) (hS : MemSafe proveImageAll σ M) :
+    Eventually (step1 Host.exe) (RetainedCutsOf Ep rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
+  have htb := W.tbs
+  obtain ⟨kt, kj, kR, kL, kn, kc, km, kr, kf, kb, kl, hcb, hcs⟩ := K.build
+  obtain ⟨ka, hka⟩ := K.alloc
+  obtain ⟨hwin, hend⟩ := warm_ends K F B hpow W hT hs hb n6 hR hS
   refine (W.build (S2 := S2) (Sm := Sm) F.args.lanesHeld F.spanBound hcb.main hcb.gPowers hcb.padTail hka hcs hcb.run hcb.lanes
     hcb.counters hcb.memory K.fills B.pad B.malloc B.calloc B.realloc B.aligned B.free B.memset B.tls B.plt B.drain B.budget
     B.claim B.copyM B.linear (htb.symm ▸ B.lone) B.memcpy B.memcpyM B.mem B.fillB B.fillS B.fillD B.fillL).mono fun cut hx ↦ ?_
-  rcases hx with hx | ⟨hpc, ⟨σw, hw⟩, hx⟩
+  rcases hx with hx | ⟨hpc, hw, hx⟩
   · exact .inl (.inl hx.failure)
-  refine .inr ⟨hpc, σw, window_of_state hw W.buildPre htb W.offEq hT F.rows.agrees.blocksSize, hx.mono fun joined hx ↦ ?_⟩
+  obtain ⟨⟨σw, hw⟩, hle⟩ := hwin hw
+  refine .inr ⟨hpc, σw, hw, hx.mono fun joined hx ↦ ?_⟩
   refine hx.imp (fun hx ↦ .inl hx.failure) fun ⟨hpc, hks, hx⟩ ↦ ⟨hpc, hks, hx.bind fun mid hx ↦ ?_⟩
   rcases hx with hx | ⟨-, -, hx⟩
   · exact .done _ (.inl (.inl hx.failure))
-  refine hx.mono fun stop ⟨hpc, hE, hQ⟩ ↦ .inr ⟨hpc, ?_⟩
-  obtain ⟨σb, lines, hB⟩ := BuildPostRtTabs.toEnd hE.1
-  obtain ⟨w, E, t⟩ := WarmStart.endAt W hB hE.2 hQ hseed (F.rate.1 ▸ F.rate.2) hkeep n6
-  exact retained_of_build K B F hpow W hpc E t (W.retained hR hS hB hE.2) (W.stays hR hS hB) htb W.offEq hT hw.stackLe
+  exact hx.mono fun stop ⟨hpc, hE, hQ⟩ ↦ .inr ⟨hpc, hend hle hpc hE hQ⟩
+
+/-- **A start that does not set the pool up** has a pool at 118, or one thread: it is a `WarmStart`, and what the build leaves from there is as the next stage wants it. -/
+theorem warm_start_ends (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
+    (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem)
+    (hS : MemSafe proveImageAll σ M) (hu : ¬ (PoolUninit m.dmem ∧ ∃ T, 2 ≤ T ∧ TopologyAt T m.dmem)) :
+    ∃ T pool wp sc, WarmStart rt S σ tb tlsOff x.prog img steps a T pool wp sc m ∧
+      (∀ {cut : MachineData}, (∃ σw, ProverAsm.Layout.X64.Build.Back.StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m cut) → (∃ σw, WindowAt rt S σ σw tb tlsOff a m cut) ∧ 8 * frameWord cut 904 ≤ 2 ^ 63 - 8) ∧
+      ∀ {cut : MachineData} {stop : MachineState}, 8 * frameWord cut 904 ≤ 2 ^ 63 - 8 → stop.pc = Host.addrOf (k + 2656) →
+        BuildPostTabs rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m stop.data → ProverAsm.Layout.X64.Build.Back.StackAt (ProverAsm.Layout.X64.Build.stackQ cut) stop.data → RetainedCut rt S k σ M tb tlsOff x pi hold a m cut stop := by
+  have n1 := R.window.warm_reads F
+  have n2 := R.window.tables_reads F
+  have n3 := R.window.layout_taken F
+  have n6 := fun b hb ↦ fun h ↦ R.layout b hb (List.mem_append_right _ h)
+  have h8 : 8 ≤ S := by have := B.si; omega
+  rcases F.dispatch with ⟨T, line, hT, ht, hc, ho⟩ | ⟨T, pool, wp, sc, htb, hoff, hT, hready, hplaces, hplaced, hs, hb⟩
+  · obtain ⟨-, -, -, -, -, -, h1⟩ := id ht
+    obtain rfl : T = 1 := by
+      by_contra hne
+      exact hu ⟨hc.once, T, by omega, ht⟩
+    have W := (F.coldStart h8 hpow R.link ht hc ho n1 n2 n3 R.image).one F.link
+    exact ⟨_, _, _, _, W, warm_ends K F B hpow W hT (scratchPre_cold ho) blocksOffPool_one n6 hR hS⟩
+  · obtain ⟨h4, h5⟩ := R.window.pool F htb hoff hready (hb _ (List.mem_cons_of_mem _ (by
+      simp only [List.mem_append]
+      exact .inl (.inr F.programOwned))))
+    have W := (F.startAt (cold := none) h8 R.link hpow htb hoff hready hplaces
+      ⟨hplaced.1, hplaced.2.1, hplaced.2.2.1, hplaced.2.2.2⟩ hs hb n1 n2 n3 h4 h5 R.image)
+    exact ⟨_, _, _, _, W, warm_ends K F B hpow W hT hs hb n6 hR hS⟩
 
 /-- **The build's run and the trace's drop, with the memory that the process keeps**: `packets_run` for a start that does not set the pool up (`hu`), from the ready state at 118
 with the safe memory `M`. At 2656 and at 2658 the ready state holds `WarmMem` of the packet's pool, whose bytes were in `M`, or the runtime's, unmapped or in a live block
@@ -743,5 +795,6 @@ end
 
 #guard_axioms RetainedCutsOf.packets
 #guard_axioms packets_retained
+#guard_axioms warm_start_ends
 
 end ProverAsm.Contract.Prove.Handoff

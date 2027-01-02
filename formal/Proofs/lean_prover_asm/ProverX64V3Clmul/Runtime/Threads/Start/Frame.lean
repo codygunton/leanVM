@@ -5,6 +5,7 @@ public import Elf.X64.Sym.WalkAcc
 public import ProverAsm.Runtime.X64.Hrk.Kit
 public import ProverX64V3Clmul.Runtime.Threads.Start.Places
 public import ProverX64V3Clmul.Runtime.Threads.Start.WalkPc
+public import ProverAsm.Runtime.X64.GotSlots
 
 /-!
 # A walk on one frame (threads, a thread's start)
@@ -256,6 +257,70 @@ theorem leaf_word_kept {u : MachineData} {ret : BitVec 64} {S : SState} {st : Ma
     (hw : ∀ i < m, findWrite 0 (o + i) S.mem = none) :
     wordOf st.dmem (b + BitVec.ofNat 64 o) m = wordOf u.dmem (b + BitVec.ofNat 64 o) m :=
   word_kept_at hs rfl ho hw
+
+omit [Host] in
+private theorem wordOf_lt' (d : DataMem) (a : BitVec 64) : ∀ n, wordOf d a n < 256 ^ n
+  | 0 => by simp [wordOf]
+  | n + 1 => by
+    have ih := wordOf_lt' d a n
+    have hb : ((d.get? (a + BitVec.ofNat 64 n)).getD 0).toNat ≤ 255 :=
+      Nat.lt_succ_iff.mp (((d.get? (a + BitVec.ofNat 64 n)).getD 0).toNat_lt : _ < 256)
+    have e : wordOf d a (n + 1) = wordOf d a n + ((d.get? (a + BitVec.ofNat 64 n)).getD 0).toNat * 256 ^ n := by
+      simp only [wordOf, List.range_succ, List.map_append, List.sum_append, List.map_cons, List.map_nil,
+        List.sum_cons, List.sum_nil, Nat.add_zero]
+    rw [e, Nat.pow_succ]
+    have := Nat.mul_le_mul_right (256 ^ n) hb
+    omega
+
+omit [Host] in
+/-- A word of 8 bytes fits in 64 bits. -/
+theorem wordOf_lt8 (d : DataMem) (a : BitVec 64) : wordOf d a 8 < 2 ^ 64 := wordOf_lt' d a 8
+
+omit [Host] in
+/-- A word of 4 bytes fits in 32 bits. -/
+theorem wordOf_lt4 (d : DataMem) (a : BitVec 64) : wordOf d a 4 < 2 ^ 32 := wordOf_lt' d a 4
+
+/-- **A frame byte a leaf wrote as zero**: where the leaf's last write over the byte at `o` is of the value `0`, the
+byte there is `0`. -/
+theorem leaf_byte_zero {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
+    (hs : Match (envF b n u ret) S st) {o t : Nat} (ho : o < n) (hw : findWrite 0 o S.mem = some (.lit 0, t)) :
+    st.dmem.get? (b + BitVec.ofNat 64 o) = some 0 := by
+  rw [hs.mem 0 b n rfl o ho]
+  simp [memByte, hw, Sym.eval, byteOf]
+
+/-- **A frame byte a leaf copied from a frame word**: where the leaf's last write over the byte at `o` is byte `t` of
+the frame's word at `off` at the start, the byte there is the start's byte at `off + t`. -/
+theorem leaf_byte_load {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
+    (hs : Match (envF b n u ret) S st) (hf : Mapped u.dmem b n) {o off t : Nat} (ho : o < n) (hoff : off + 8 ≤ n)
+    (ht : t < 8) (hw : findWrite 0 o S.mem = some (.load 0 off 8, t)) :
+    st.dmem.get? (b + BitVec.ofNat 64 o) = u.dmem.get? (b + BitVec.ofNat 64 (off + t)) := by
+  rw [hs.mem 0 b n rfl o ho]
+  simp only [memByte, hw, load_frame hf hoff]
+  have hlt := wordOf_lt8 u.dmem (b + BitVec.ofNat 64 off)
+  have hW : WordAt u.dmem (b + BitVec.ofNat 64 off) 8 (wordOf u.dmem (b + BitVec.ofNat 64 off) 8) :=
+    ⟨fun i hi ↦ by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hf (off + i) (by omega), rfl⟩
+  rw [show b + BitVec.ofNat 64 (off + t) = b + BitVec.ofNat 64 off + BitVec.ofNat 64 t by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add], hW.get? ht, byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt,
+    Nat.pow_mul]
+
+/-- **A frame byte a leaf did not write** is the start's. -/
+theorem leaf_byte_kept {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
+    (hs : Match (envF b n u ret) S st) {o : Nat} (ho : o < n) (hw : findWrite 0 o S.mem = none) :
+    st.dmem.get? (b + BitVec.ofNat 64 o) = u.dmem.get? (b + BitVec.ofNat 64 o) := by
+  rw [hs.mem 0 b n rfl o ho]
+  simp only [memByte, hw]
+  rfl
+
+/-- **Frame bytes a leaf did not write** are the start's: the `m` bytes at `o`, none covered by a write of the
+leaf. -/
+theorem leaf_bytes_kept {u : MachineData} {ret : BitVec 64} {S : SState} {st : MachineData}
+    (hs : Match (envF b n u ret) S st) {o m : Nat} (ho : o + m ≤ n)
+    (hw : ∀ i < m, findWrite 0 (o + i) S.mem = none) :
+    ∀ q, InRange (b + BitVec.ofNat 64 o) m q → st.dmem.get? q = u.dmem.get? q := by
+  intro q hq
+  obtain ⟨he, hlt⟩ := ProverAsm.Runtime.LibcWitness.eq_add_of_inRange hq
+  rw [he, BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact leaf_byte_kept hs (by omega) (hw _ hlt)
 
 omit [Host] in
 /-- **Bytes apart from a step's writes stay mapped.** -/

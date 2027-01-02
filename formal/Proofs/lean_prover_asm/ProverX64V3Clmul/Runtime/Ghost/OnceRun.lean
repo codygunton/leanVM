@@ -63,7 +63,7 @@ structure OnceCell.Ok [Kraken.Labels] (O : OnceCell) (S : Nat) (R W : BitVec 64 
   word : ∀ q, InRange O.a 4 q → ¬ O.V q
   read : ∀ d d', (∀ q, O.V q ∨ InWords (O.H d) q → d'.get? q = d.get? q) → O.H d' = O.H d ∧ (O.I d → O.I d')
   blocks : ∀ d, O.I d → (O.H d).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
-    ∀ b ∈ O.H d, NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
+    ∀ b ∈ O.H d, NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
   apart : ∀ d, O.I d → ∀ q, InWords (O.H d) q → ¬ O.A q
 
 /-- **The ghost state `g` stands for the machine's state `st`** in the mode `md`: the claim holds the blocks `bs`. -/
@@ -243,7 +243,7 @@ claim then holds, the ghost memory has the machine's bytes where the claim may r
 theorem reghost {d : DataMem} {st' : MachineState} {bs' L' : List (BitVec 64 × Nat)} (hp : L'.Perm bs') (full : ∀ q, (d.get? q).isSome)
     (hole : ∀ q, GBase S R' W' X' m q → ¬ InHole q) (words : ∀ q, InWords bs' q → ¬ InHole q ∧ ¬ GBase S R' W' X' m q)
     (mapped : ∀ q, AllocRd S R' W' m bs' q → (st'.data.dmem.get? q).isSome) (dis : L'.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
-    (blk : ∀ b ∈ L', NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64) :
+    (blk : ∀ b ∈ L', NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64) :
     ∃ (d' : DataMem) (σ' : RtState), Sim S tb R' W' X' m ⟨{ st'.data with dmem := d' }, st'.pc⟩ st' bs' ∧ GInv S tb R' W' X' m σ' d' ∧ LiveApart σ' d' ∧
       σ'.live = L' ∧ (∀ q, AllocRd S R' W' m bs' q → d'.get? q = st'.data.dmem.get? q) ∧ (∀ q, InHole q → d'.get? q = some (markByte L' q)) ∧
       (∀ q, ¬ InHole q → ¬ AllocRd S R' W' m bs' q → d'.get? q = d.get? q) ∧ ∀ q, (d'.get? q).isSome := by

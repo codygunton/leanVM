@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.ProductsInto.Facts
+public import ProverAsm.Bus.X64.ProductsInto.In
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.ProductsInto.Cuts
@@ -9,7 +9,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProductsInto
 /-!
 # `gkr::products_into`: after the realignment
 
-`f_step`: the assertion `out.len() == current.len() / 4` (else `assert_failed`, `p17`); then the
+`f_step`: the assertion `out.len() == current.len() / 4`, which the precondition gives; then the
 vertical loop's head (`o`) when there are blocks, else the tail's head (`t`).
 -/
 
@@ -45,7 +45,7 @@ def noBlk : SBool := .cmp .eq .W64 (.bin .and .W64 blocksS blocksS) (.lit 0)
 def someDone : SBool := .not (.cmp .eq .W64 (.bin .and .W64 doneS doneS) (.lit 0))
 
 section
-variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData}
+variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData} {ρ : RunCfg}
 
 omit [Host] in
 theorem ofNat_shr (n j : Nat) (hn : n < 2 ^ 64) :
@@ -144,14 +144,12 @@ def σT : List (Nat × Sym) := [(25, blocksS), (27, .lit 0), (28, .var 3), (29, 
 /-- Where `f`'s walk goes. -/
 def FOut (k S : Nat) (cur : List E) (m0 : MachineData) (st : MachineState) : Prop :=
   (∃ g, At2 k m0 48 (Out S m0) (Hout cur m0) o (Po S cur m0) g st) ∨
-    (∃ g, At2 k m0 48 (Out S m0) (Hout cur m0) t (Pt S cur m0) g st) ∨
-    (∃ g, At2 k m0 48 (Out S m0) (Hout cur m0) p17 (fun _ _ => True) g st) ∨
-    (∃ g, At2 k m0 48 (Out S m0) (Hout cur m0) p18 (fun _ _ => True) g st)
+    (∃ g, At2 k m0 48 (Out S m0) (Hout cur m0) t (Pt S cur m0) g st)
 
 /-- **After the realignment.** -/
-theorem f_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
+theorem f_step (hE : ρ.Acc) (hI : PiIn ρ S cur m0) (hp : Placed code k) (hpre : ProductsIntoPre ρ.rt S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) f (Base S cur m0) g st) :
-    Eventually (step1 Host.exe) (FOut k S cur m0) st := by
+    Eventually ρ.tr (FOut k S cur m0) st := by
   have hB := hA.p
   obtain ⟨h4, h2, h3, h5, hl24⟩ := lens_of hpre hA.fixed
   have hlen : cur.length < 2 ^ 64 := by omega
@@ -160,17 +158,16 @@ theorem f_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S 
   let env := f.envAt k g st.data
   have e2 : env.vars 2 = BitVec.ofNat 64 (cur.length / 4) := h2
   have e4 : env.vars 4 = BitVec.ofNat 64 cur.length := h4
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wF
+  refine At2.walkA hE hp hA (base_in hE hpre hS hI hA hB (rs := []) rfl (by decide) (by decide) rfl rfl trivial)
+    (cuts := cuts) (jt := jumpTable code) wF
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
-    fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · -- `assert_failed`
-    exact .done _ (.inr (.inr (.inl ⟨_, hA.next (B := p17) hm hpc (σ := []) (p := 5) (lim := dirtyB)
-      (by decide +kernel) (fresh2_none (by decide))
-      (fun q hq => by simp only [p17, pnc, List.mem_singleton] at hq; subst hq; exact alias_ret rfl hB.ret _)
-      (fun q hq => by cases hq)
-      (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      trivial⟩)))
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
+    fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- `assert_failed`: impossible, the output has a quarter of the input's length
+    have c1 : (!CmpOp.apply .eq .W64 (env.vars 2) (BinOp.apply .shr .W64 (env.vars 4) (BitVec.ofNat 64 2))) =
+      true := hc.1
+    rw [bshr _ (by decide), e4, ofNat_shr _ _ hlen, e2, beq64] at c1
+    simp at c1
   · -- no blocks and some rows done: impossible
     have c1 : someDone.eval env = true := hc.2.1
     have c2 : noBlk.eval env = true := hc.2.2.1
@@ -184,18 +181,18 @@ theorem f_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S 
     rw [noBlk_eval hlen e2 e4] at c2
     simp only [decide_eq_true_eq, Bool.not_eq_true', decide_eq_false_iff_not] at c1 c2
     omega
-  · -- `panic_bounds_check`
-    exact .done _ (.inr (.inr (.inr ⟨_, hA.next (B := p18) hm hpc (σ := []) (p := 5) (lim := dirtyB)
-      (by decide +kernel) (fresh2_none (by decide))
-      (fun q hq => by simp only [p18, pnc, List.mem_singleton] at hq; subst hq; exact alias_ret rfl hB.ret _)
-      (fun q hq => by cases hq)
-      (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      trivial⟩)))
+  · -- `panic_bounds_check`: impossible, without blocks no row is done
+    have c1 : someDone.eval env = true := hc.2.2.1
+    have c2 : noBlk.eval env = true := hc.2.2.2.1
+    rw [someDone_eval e2 hlen] at c1
+    rw [noBlk_eval hlen e2 e4] at c2
+    simp only [decide_eq_true_eq, Bool.not_eq_true', decide_eq_false_iff_not] at c1 c2
+    omega
   · -- no blocks: the tail from row 0
     have c2 : noBlk.eval env = true := hc.2.1
     rw [noBlk_eval hlen e2 e4] at c2
     simp only [decide_eq_true_eq] at c2
-    refine .done _ (.inr (.inl ⟨_, hA.next (B := t) hm hpc (σ := σT) (p := 5) (lim := dirtyB)
+    refine .done _ (.inr ⟨_, hA.next (B := t) hm hpc (σ := σT) (p := 5) (lim := dirtyB)
       (by decide +kernel) (fresh2_none (by decide))
       (fun q hq => by
         simp only [t, List.mem_singleton] at hq; subst hq
@@ -203,7 +200,7 @@ theorem f_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S 
       (alignB_ok (c := t) (g := gOf σT env) rfl hB.loc h19 htal _)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨⟨mem_dirty hpre hS rfl hA hB hm (by decide +kernel), (hm.df).trans hB.df, hB.loc, hB.ret⟩,
-        ?_, ?_, ?_, ?_, ?_⟩⟩))
+        ?_, ?_, ?_, ?_, ?_⟩⟩)
     · show ((Sym.lit 0).eval env).toNat ≤ _; exact Nat.zero_le _
     · show (Sym.var 3).eval env = _ + BitVec.ofNat 64 (24 * ((Sym.lit 0).eval env).toNat)
       show g 3 = reg m0 .rdx + BitVec.ofNat 64 (24 * 0)

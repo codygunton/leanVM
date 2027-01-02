@@ -27,15 +27,39 @@ open LeanVM.Protocol.Verifier (busBits)
 def preRs (m0 : MachineData) (a : BalanceArgs) : List (BitVec 64 × Nat) :=
   (off (rspOf m0) 8, 64) :: (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))
 
+/-- **The runtime `rt` at a state that counts more bytes as the runtime's**: the invariant holds of a state with the same threads that owns no byte but those of `σ`. So an entry in the middle of a run may count the blocks that
+are held by then as the runtime's, as if they came from it later. -/
+def looseRt (rt : Runtime) : Runtime where
+  budget := rt.budget
+  current := rt.current
+  pre := rt.pre
+  Inv σ d := ∃ σ', rt.Inv σ' d ∧ (∀ p, σ'.own p → σ.own p) ∧ σ'.tls = σ.tls ∧ σ'.thr = σ.thr ∧ σ'.arg = σ.arg
+  inv_frame _ d d' h hd := let ⟨σ', h1, h2, h3⟩ := h; ⟨σ', rt.inv_frame σ' d d' h1 fun p hp ↦ hd p (h2 p hp), h2, h3⟩
+  inv_rec σ d h i hi ht := by
+    obtain ⟨σ', h1, h2, h3, h4, h5⟩ := h
+    have h := rt.inv_rec σ' d h1 i hi (by rw [h3]; exact ht)
+    unfold ThreadRec at h ⊢
+    rw [h3, h4, h5] at h
+    exact ⟨fun q hq ↦ h2 q (h.1 q hq), h.2.imp fun _ hv ↦ ⟨hv.1, hv.2.1, fun h0 ↦ ⟨fun q hq ↦ h2 q ((hv.2.2 h0).1 q hq), (hv.2.2 h0).2⟩⟩⟩
+  inv_tls σ1 σ2 d h h' i ht ht' := by
+    obtain ⟨σ1', h1, -, h3, h4, -⟩ := h
+    obtain ⟨σ2', g1, -, g3, g4, -⟩ := h'
+    rw [← h3, ← h4, ← g3, ← g4]
+    exact rt.inv_tls σ1' σ2' d h1 g1 i (by rw [h3]; exact ht) (by rw [g3]; exact ht')
+
+/-- The runtime's precondition, for the loose runtime. -/
+theorem loose_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData} (h : RtPre rt S σ m) : RtPre (looseRt rt) S σ m :=
+  ⟨h.1, ⟨σ, h.2.1, fun _ h ↦ h, rfl, rfl, rfl⟩, h.2.2⟩
+
 /-- **The entry of `prove_balance` as its cuts use it**, with `S` bytes of stack, the runtime at `σ`: the direction flag
-clear and RSP `8` modulo `16`; the runtime's precondition; the result and the stack arguments data memory; the
+clear and RSP `8` modulo `16`; the runtime's precondition (`looseRt`); the result and the stack arguments data memory; the
 `ProverState` at the eighth stack word and the round constants in place (`PsPre`); all these regions pairwise apart, off
 the stack, none of the runtime's and apart from the GOT slots. -/
 structure BalanceEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : BalanceArgs) (m : MachineData) :
     Prop where
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
-  rt : RtPre rt S σ m
+  rt : RtPre (looseRt rt) S σ m
   result : Mapped m.dmem (reg m .rdi) 120
   top : (rspOf m).toNat + 72 ≤ 2 ^ 64
   args : Mapped m.dmem (off (rspOf m) 8) 64
@@ -46,10 +70,10 @@ structure BalanceEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (
 /-- **What the code before the samples (0 to 437) also takes from the entry**, with nothing of the pool: the inputs in
 memory, in the bytes `inputs` that nothing else holds; the layout's sizes in bounds (`LayoutBounded`), its table blocks
 the verifier's (`LayoutBuilt`); the constants in place, off the stack, none of the runtime's and apart from the regions
-(`RegionsRo`); `stack_offsets`' pools at multiples of 8; the six spans do not wrap.
+(`RegionsRo`); `stack_offsets`' pools at multiples of 8; the six spans and the three owners' `Vec`s do not wrap.
 
-Open premise. Writer: the call of `prove_balance`. The new `BalancePre` (held) has each clause but the last, which it
-gets with the port of the code that reads the spans. -/
+Open premise. Writer: the call of `prove_balance`. The new `BalancePre` (held) has each clause but `spansWrap` and
+`ownersWrap`, which it gets with the port of the code that reads the spans and the owners. -/
 structure BalanceInputs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : BalanceArgs) (m : MachineData) :
     Prop extends BalanceEntry rt S σ a m where
   inputsAt : a.InputsAt m m.dmem
@@ -63,6 +87,7 @@ structure BalanceInputs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) 
     (ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata)
   pools : ∀ t ∈ balancePools, (addrOf t.1).toNat % 8 = 0
   spansWrap : NoWrap (BitVec.ofNat 64 (stackArg m 7)) 96
+  ownersWrap : NoWrap (BitVec.ofNat 64 (stackArg m 6)) 72
   apart : ∀ p, a.inputs p → ¬InRegions (preRs m a) p ∧ ¬σ.own p ∧ ¬scratchRet m S p ∧ (m.dmem.get? p).isSome
 
 /-- **The pool at `prove_balance`'s entry**: ready with the workers' scratches `sc`, and its memory and the statics a

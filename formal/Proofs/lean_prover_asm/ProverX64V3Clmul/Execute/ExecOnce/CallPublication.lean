@@ -131,13 +131,13 @@ theorem callees_exe [CallShape]
   have hS : execStack b = b.S - 3968 := rfl
   have K := runCode hl hm hke
   have D := LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (S := execStack b) (by omega) (by omega) (by omega) (by omega)
-  have hown : ∀ d r, CallOrStop AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d r) (LayoutBack b.rt (execStack b) d r) := fun _ r m hm ↦ (layoutOf_placed_alloc D) r _ _ _ m hm.1
+  obtain ⟨_, hlo⟩ := D.code.code
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
   obtain ⟨⟨_, hpl⟩, ⟨_, hps⟩, ⟨_, hkm⟩, hvar, hget⟩ := execFns_of_listPlaced hl hm
   have hlib := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S - 1024 by omega)
   have hs1 := publish_start A.pre A.shared hap hρ L.path
   obtain ⟨_, hkx⟩ := K.executeWith
-  exact ⟨fun _ hC ↦ executor_any hf hkx hpl hps hkm hvar hget c1 c2 c3 hs1 hld A.made hv B.contracts B.df hge h1 h2 h3 (by omega) s0 hN hser hC, hlib.1, hown⟩
+  exact ⟨fun _ hC ↦ executor_any hf hkx hpl hps hkm hvar hget c1 c2 c3 hs1 hld A.made hv B.contracts B.df hge h1 h2 h3 (by omega) s0 hN hser hC, hlib.1, fun _ r m hm ↦ ((layoutOf_placed_named D hlo) r _ _ _ m hm.1).mono fun _ h ↦ h.imp_right fun h ↦ ⟨_, hlo, h⟩⟩
 
 /-- **From a call of `cpu::prove` in one given execution to the published run and on, outside the calls.** -/
 theorem call_publication [CallShape]

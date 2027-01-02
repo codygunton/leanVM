@@ -519,6 +519,11 @@ lean_prover_asm() {
     fail "lean_prover_asm: the assembly the proofs read is not the pinned one (rustc_prover/build.sh)"
   step "lean_prover_asm: the ingestion wrappers of the pinned assembly (rustc_prover/ingest/wrappers.sh --check)"
   Bridge/rustc_prover/ingest/wrappers.sh --check || fail "lean_prover_asm: a wrapper is stale (rustc_prover wrappers.sh)"
+  step "lean_prover_asm: each function whose address the ingested code takes is ingested or listed (rustc_prover/ingest/address-taken.py)"
+  python3 -I Bridge/rustc_prover/ingest/address-taken.py Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s ||
+    fail "lean_prover_asm: a function that the pin calls by its address is not accounted for (address-taken.py)"
+  python3 -I Bridge/rustc_prover/ingest/address-taken-test.py Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s ||
+    fail "lean_prover_asm: address-taken.py accepts a change"
   step "lean_prover_asm: the image's lists from the pinned assembly (image-gen.py)"
   python3 -I Proofs/lean_prover_asm/scripts/image-gen.py || fail "lean_prover_asm: the pinned assembly (image-gen.py)"
   step "lean_prover_asm: the host of the pinned functions, written (scripts/place-gen.py)"
@@ -530,6 +535,8 @@ lean_prover_asm() {
   step "lean_prover_asm: the claims' stack and the worker's chain from the pinned assembly (claim-stack-gen.py)"
   python3 -I Proofs/lean_prover_asm/scripts/claim-stack-gen.py ||
     fail "lean_prover_asm: ProverAsm/Runtime/X64/Spawn/ClaimStackData.lean is not written (claim-stack-gen.py)"
+  step "lean_prover_asm: the list of the real-run rows (rows-gen.py)"
+  python3 -I Proofs/lean_prover_asm/scripts/rows-gen.py || fail "lean_prover_asm: RealRun/Rows.lean is not written (rows-gen.py)"
   rescan Proofs/lean_prover_asm
   cache_get Proofs/lean_prover_asm
   build Proofs/lean_prover_asm '(ProverAsm|NativeProver|NativeRustcProver)'
@@ -563,6 +570,8 @@ lean_prover_asm() {
   step "lean_prover_asm: the claims' stack and the worker's chain that were built are the script's (claim-stack-gen.py --check)"
   python3 -I Proofs/lean_prover_asm/scripts/claim-stack-gen.py --check ||
     fail "lean_prover_asm: a module that was built is not the script's (claim-stack-gen.py --check)"
+  step "lean_prover_asm: the list of the real-run rows has each row (rows-gen.py --check)"
+  python3 -I Proofs/lean_prover_asm/scripts/rows-gen.py --check || fail "lean_prover_asm: a real-run row is not in the list (rows-gen.py --check)"
   step "lean_prover_asm: Keccak-f's tables are the crates' (gen-rust-tables.py --check)"
   python3 -I Proofs/lean_prover_asm/scripts/gen-rust-tables.py --check ||
     fail "lean_prover_asm: RustTables.lean is stale (gen-rust-tables.py)"
@@ -585,11 +594,20 @@ lean_prover_asm() {
     Bridge/rustc_prover/ingest/rodata.sh --check > /dev/null ||
       fail "lean_prover_asm: a contract expected clean misses a table its closure reads, or a table's bytes or alignment differ from the assembly's (Bridge/rustc_prover/ingest/rodata.sh)"
   fi
-  # `build.sh` above wrote the pinned assembly, which the two scans read.
+  # `build.sh` above wrote the pinned assembly, which the five scans read.
   step "lean_prover_asm: the pin calls abort only from std's abort_internal (abort-scan.sh)"
   Proofs/lean_prover_asm/scripts/abort-scan.sh || fail "lean_prover_asm: the pin references abort elsewhere (abort-scan.sh)"
   step "lean_prover_asm: no instruction of the pin reaches a thread's rseq area (rseq-scan.sh)"
   Proofs/lean_prover_asm/scripts/rseq-scan.sh || fail "lean_prover_asm: the pin may reach the rseq area (rseq-scan.sh)"
+  step "lean_prover_asm: thread 0's calls between a drain and the next opening that between_jobs excludes are the expected list (between-calls-scan.sh)"
+  Proofs/lean_prover_asm/scripts/between-calls-scan.sh ||
+    fail "lean_prover_asm: the pin adds or removes a call between a drain and an opening; review it against between_jobs' docstring (between-calls-scan.sh)"
+  step "lean_prover_asm: the functions whose claims can register a thread-local's destructor are those of Cut.dtorFns (dtor-scan.sh)"
+  Proofs/lean_prover_asm/scripts/dtor-scan.sh ||
+    fail "lean_prover_asm: a function of the pin reaches __cxa_thread_atexit_impl and is not in Cut.dtorFns, or the reverse: its stage's ends are wrong (dtor-scan.sh)"
+  step "lean_prover_asm: the C library's functions the pin calls are the expected list, group A otherRows (lib-calls-scan.sh)"
+  Proofs/lean_prover_asm/scripts/lib-calls-scan.sh ||
+    fail "lean_prover_asm: the pin calls a C library function, or a syscall number, that the list does not group, or otherRows differs from group A; review it against Design/X64.lean (lib-calls-scan.sh)"
   step "lean_prover_asm: the gates fail on a real change (test-gates-mutation-transcript.sh, but its pin part)"
   Proofs/lean_prover_asm/run/test-gates-mutation-transcript.sh compare shared aligns place kat statement >&2 ||
     fail "lean_prover_asm: a gate accepts a mutant"

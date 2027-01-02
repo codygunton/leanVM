@@ -45,7 +45,7 @@ abbrev RustAllocIn (G : Stage) (k ka : Nat) : Prop :=
   LibSite.through rustAllocLabel (Host.addrOf (k + 916)) (rustAllocStage ka (Host.addrOf (k + 916))) VecExit ∈ G.libs
 
 /-- **The scan's leg with the first block's failed `malloc` named** (852, before `handle_error` at 7844). -/
-theorem aleg_named [StopOkC G Stp a] (hG : MallocsIn G k) (hp : Placed code k)
+theorem aleg_named [StopOkC G Stp a] (hG : MallocsIn G k) (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hW : ScanWalks) :
     ALeg Stp cold rt S σs T pool wp cell tb sc m0 a k := fun n {g} {st} hA => by
@@ -64,7 +64,7 @@ theorem aleg_named [StopOkC G Stp a] (hG : MallocsIn G k) (hp : Placed code k)
 
 /-- **The windows' leg with the failed `__rust_alloc` named** (915, before `handle_error` at 7839), and the failed
 call inside it. -/
-theorem wleg_named [StopOkC G Stp a] {ka : Nat} (hG : RustAllocIn G k ka) (hp : Placed code k)
+theorem wleg_named [StopOkC G Stp a] {ka : Nat} (hG : RustAllocIn G k ka) (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hal : RustAllocStageSpec rt Sr ka) :
     WLeg Stp cold rt S σs T pool wp cell tb sc m0 a k := fun {g} {st} hA => by
@@ -92,7 +92,7 @@ theorem wleg_named [StopOkC G Stp a] {ka : Nat} (hG : RustAllocIn G k ka) (hp : 
 /-- **`split_stack` from `c339` to `c1038`** (the pad tail's dispatch), or a stop of `Stp`, every failed allocation
 named (`StopOkC`): the `malloc`s of the allocations (533 to 823) and of the pairs' first block (852), the windows'
 `__rust_alloc` (915) with the failed call inside it; the callees' stops are `Stp`'s by `hres` and `hsort`. -/
-theorem s2_named [StopOkC G Stp a] {ka : Nat} (hG : MallocsIn G k) (hGr : RustAllocIn G k ka) (hp : Placed code k)
+theorem s2_named [StopOkC G Stp a] {ka : Nat} (hG : MallocsIn G k) (hGr : RustAllocIn G k ka) (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S)
     (hmal : MallocSpec rt Sr) (hal : RustAllocStageSpec rt Sr ka) (hfree : FreeSpec rt Sr)
@@ -108,7 +108,7 @@ theorem s2_named [StopOkC G Stp a] {ka : Nat} (hG : MallocsIn G k) (hGr : RustAl
 /-- **The build from its start (118) to `c1038`, or to `g_powers`' publication (230)**, or a stop of `Stp`, for a pool
 that is ready or not set up, every failed allocation named (`front_openC`, `s2_named`). The publication is reached only
 with two threads or more and more than `4096` words. -/
-theorem open_1038C [StopOkC G Stp a] {ka : Nat} (hG : MallocsIn G k) (hGr : RustAllocIn G k ka) (hp : Placed code k)
+theorem open_1038C [StopOkC G Stp a] {ka : Nat} (hG : MallocsIn G k) (hGr : RustAllocIn G k ka) (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S)
     (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
@@ -128,7 +128,7 @@ theorem open_1038C [StopOkC G Stp a] {ka : Nat} (hG : MallocsIn G k) (hGr : Rust
 /-- **The build from its start (directive 118) to `c1038`**, or a stop of `Stp`, every failed allocation named:
 `g_powers`' buffer (`front_runC`), `split_stack`'s (`s2_named`). -/
 theorem build_1038C [StopOkC G Stp a] {ka kt : Nat} (hG : MallocsIn G k) (hGr : RustAllocIn G k ka)
-    (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+    (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (h : BuildPreAt .none rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S)
     (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") {Sd : Nat}
     (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
@@ -141,10 +141,10 @@ theorem build_1038C [StopOkC G Stp a] {ka kt : Nat} (hG : MallocsIn G k) (hGr : 
     s2_named hG hGr hp h hSr hSs hmal hal hfree hres hsort hA.wide339
 
 /-- **`split_stack` from `c339` to `c1038`, every stop named for the build's stage**: a run from `c339` comes to
-`c1038`, or to a `StageStop` of `buildStage k ka` from `s0` with its cause (a failed `malloc` or `__rust_alloc` of the
+`c1038`, or to a `StageStop` of `buildStage calls k ka` from `s0` with its cause (a failed `malloc` or `__rust_alloc` of the
 build, or an end of a callee of the build's), or to a state that no run from `s0` reaches. `StopFacts` refutes the
 panics; the reserve's and the sort's contracts are with their own ends (`ReserveE`, `SortE`). -/
-theorem s2_stage (s0 : MachineState) (hf : StopFacts a) {ka : Nat} (hp : Placed code k)
+theorem s2_stage {calls : List LibSite} (s0 : MachineState) (hf : StopFacts a) {ka : Nat} (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S)
     (hmal : MallocSpec rt Sr) (hal : RustAllocStageSpec rt Sr ka) (hfree : FreeSpec rt Sr)
@@ -153,13 +153,13 @@ theorem s2_stage (s0 : MachineState) (hf : StopFacts a) {ka : Nat} (hp : Placed 
     (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun e => (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038
       (PEAt cold rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
-        StageStop (buildStage k ka) s0 e ∨ ¬ ProverX64V3Clmul.DispKit.Runs Host.exe s0 e) st :=
-  haveI := named_stopOkC (G := buildStage k ka) (a := a) s0 hf
-  s2_named (G := buildStage k ka) (ka := ka)
-    (Stp := fun e => StageStop (buildStage k ka) s0 e ∨ ¬ ProverX64V3Clmul.DispKit.Runs Host.exe s0 e)
+        StageStop (buildStage calls k ka) s0 e ∨ ¬ ProverX64V3Clmul.DispKit.Runs Host.exe s0 e) st :=
+  haveI := named_stopOkC (G := buildStage calls k ka) (a := a) s0 hf
+  s2_named (G := buildStage calls k ka) (ka := ka)
+    (Stp := fun e => StageStop (buildStage calls k ka) s0 e ∨ ¬ ProverX64V3Clmul.DispKit.Runs Host.exe s0 e)
     (fun _ hd => buildStage_malloc hd) buildStage_rustAlloc hp h hSr hSs hmal hal hfree
-    (ReserveS.of_sub (G := buildStage k ka) (a := a) reserveSub_mem hres)
-    (SortS.of_sub (G := buildStage k ka) (a := a) sortSub_mem hsort) hA
+    (ReserveS.of_sub (G := buildStage calls k ka) (a := a) reserveSub_mem hres)
+    (SortS.of_sub (G := buildStage calls k ka) (a := a) sortSub_mem hsort) hA
 
 end
 

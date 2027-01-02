@@ -56,7 +56,7 @@ sym_walk fP := run codeP ProverX64V3Clmul.Pool.TopologyPerfCores.jumpTargets [] 
   (wst [840, 8] [1] [(.rsp, .ptr 0 832)] [(gotLabel "malloc", 1)] [⟨1, 0, 8, .label "malloc"⟩])
 sym_walk fH := run codeP ProverX64V3Clmul.Pool.TopologyPerfCores.jumpTargets [] 10
   (wst [840] [] [(.rsp, .ptr 0 8), (.rax, .lit 0)])
-sym_walk fM := run lib0 [] [] 278 (wst [8, 8, 8] [0, 1, 2] [(.rsp, .ptr 0 0)] [] [⟨1, 0, 8, .lit 536870912⟩, ⟨2, 0, 8, .lit 0⟩] [(.lit 268435456, 1, 0), (.lit 268435464, 2, 0)])
+sym_walk fM := run lib0 [] [] 279 (wst [8, 8, 8] [0, 1, 2] [(.rsp, .ptr 0 0)] [] [⟨1, 0, 8, .lit 536870912⟩, ⟨2, 0, 8, .lit 0⟩] [(.lit 268435456, 1, 0), (.lit 268435464, 2, 0)])
 sym_walk fM2 := run lib0 [] [] (off 22) (wst [8, 8, 8] [0, 1, 2] [(.rsp, .ptr 0 0)] [] [⟨1, 0, 8, .lit 536870912⟩, ⟨2, 0, 8, .lit 0⟩] [(.lit 268435456, 1, 0), (.lit 268435464, 2, 0)])
 sym_walk fM3 := run lib0 [] [] (off 30) (wst [8, 8, 8] [0, 1, 2] [(.rsp, .ptr 0 0)] [] [⟨1, 0, 8, .lit 536870912⟩, ⟨2, 0, 8, .lit 0⟩] [(.lit 268435456, 1, 0), (.lit 268435464, 2, 0)])
 sym_walk fM4 := run lib0 [] [] (off 26) (wst [8, 8, 8] [0, 1, 2] [(.rsp, .ptr 0 0), (.r8, .lit 0)] [] [⟨1, 0, 8, .lit 536870912⟩, ⟨2, 0, 8, .lit 0⟩] [(.lit 268435456, 1, 0), (.lit 268435464, 2, 0)])
@@ -414,12 +414,12 @@ theorem mwalk {kl i : Nat} (hp : NativeRustcX64.Placed lib0 kl) (hf : Full m.dme
 structure Kp (m m' : MachineData) : Prop where
   mem : m'.dmem = m.dmem
   rsp : rspOf m' = rspOf m
-  r13 : m'.regs.get64 .r13 = m.regs.get64 .r13
-  rbp : m'.regs.get64 .rbp = m.regs.get64 .rbp
+  saved : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r
+  df : m'.df = m.df
 
-theorem Kp.next {S' : SState} {m2 : MachineData} (h : Kp m m1) (hm : Match (mEnv m1) S' m2) (hd : m2.dmem = m1.dmem) (h1 : S'.reg .rsp = some (.ptr 0 0)) (h2 : S'.reg .r13 = some (.reg .r13))
-    (h3 : S'.reg .rbp = some (.reg .rbp)) : Kp m m2 :=
-  ⟨hd.trans h.mem, ((hm.regs .rsp _ h1).trans (BitVec.add_zero _)).trans h.rsp, (hm.regs .r13 _ h2).trans h.r13, (hm.regs .rbp _ h3).trans h.rbp⟩
+theorem Kp.next {S' : SState} {m2 : MachineData} (h : Kp m m1) (hm : Match (mEnv m1) S' m2) (hd : m2.dmem = m1.dmem) (h1 : S'.reg .rsp = some (.ptr 0 0)) (h2 : ∀ r, calleeSaved r = true → S'.reg r = some (.reg r)) :
+    Kp m m2 :=
+  ⟨hd.trans h.mem, ((hm.regs .rsp _ h1).trans (BitVec.add_zero _)).trans h.rsp, fun r hr ↦ (hm.regs r _ (h2 r hr)).trans (h.saved r hr), hm.df.trans h.df⟩
 
 omit [Host] in
 theorem Kp.full (h : Kp m m1) (hf : Full m.dmem) : Full m1.dmem := by
@@ -432,17 +432,17 @@ theorem Kp.stack (h : Kp m m1) (hs : StackOk m 0) : StackOk m1 0 := by
   rw [h.mem, h.rsp]
   exact hs.2.2 i hi
 
-/-- **`malloc` with a full heap returns `0`**, and it writes nothing. -/
-theorem malloc_full {kl : Nat} (hp : NativeRustcX64.Placed lib0 kl) (hf : Full m.dmem) (hs : StackOk m 0) {Wr : BitVec 64 → Prop} {st : MachineState} (hpc : st.pc = Kraken.label! "malloc") (hd : st.data = m) :
+/-- **`malloc` with a full heap returns `0`**, and it writes nothing and keeps the callee-saved registers and the direction flag. -/
+theorem malloc_none {kl : Nat} (hp : NativeRustcX64.Placed lib0 kl) (hf : Full m.dmem) (hs : StackOk m 0) {Wr : BitVec 64 → Prop} {st : MachineState} (hpc : st.pc = Kraken.label! "malloc") (hd : st.data = m) :
     Eventually (OnlyW Wr) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ st'.data.dmem = m.dmem ∧ st'.data.regs.get64 .rax = 0#64 ∧
-      st'.data.regs.get64 .r13 = m.regs.get64 .r13 ∧ st'.data.regs.get64 .rbp = m.regs.get64 .rbp) st := by
-  have k0 : Kp m m := ⟨rfl, rfl, rfl, rfl⟩
-  refine mwalk hp hf hs fM trivial trivial rfl (hpc.trans (hp.label (j := 278) (by decide +kernel))) hd fun st1 hm1 hpc1 hd1 ↦ ?_
-  have k1 := k0.next hm1 hd1 rfl rfl rfl
+      (∀ r, calleeSaved r = true → st'.data.regs.get64 r = m.regs.get64 r) ∧ st'.data.df = m.df) st := by
+  have k0 : Kp m m := ⟨rfl, rfl, fun _ _ ↦ rfl, rfl⟩
+  refine mwalk hp hf hs fM trivial trivial rfl (hpc.trans (hp.label (j := 279) (by decide +kernel))) hd fun st1 hm1 hpc1 hd1 ↦ ?_
+  have k1 := k0.next hm1 hd1 rfl fun r h ↦ by cases r <;> first | rfl | cases h
   refine mwalk hp (k1.full hf) (k1.stack hs) fM2 trivial trivial rfl (Eq.trans hpc1 (hp.label (j := off 22) (by decide +kernel))) rfl fun st2 hm2 hpc2 hd2 ↦ ?_
-  have k2 := k1.next hm2 hd2 rfl rfl rfl
+  have k2 := k1.next hm2 hd2 rfl fun r h ↦ by cases r <;> first | rfl | cases h
   refine mwalk hp (k2.full hf) (k2.stack hs) fM3 trivial trivial rfl (Eq.trans hpc2 (hp.label (j := off 30) (by decide +kernel))) rfl fun st3 hm3 hpc3 hd3 ↦ ?_
-  have k3 := k2.next hm3 hd3 rfl rfl rfl
+  have k3 := k2.next hm3 hd3 rfl fun r h ↦ by cases r <;> first | rfl | cases h
   have r8 : st3.data.regs.get64 .r8 = 0#64 := (hm3.regs .r8 _ rfl).trans (hm2.regs .r8 (.lit 0) rfl)
   have ra : st3.data.regs.get64 .rax = 0#64 := hm3.regs .rax (.lit 0) rfl
   have s3 := k3.stack hs
@@ -452,10 +452,15 @@ theorem malloc_full {kl : Nat} (hp : NativeRustcX64.Placed lib0 kl) (hf : Full m
     omega)
   have hret : (Sym.load 0 0 8).eval (mEnv st3.data) = (retOf st3.data).toBitVec := load_reg (a := rspOf st3.data) (BitVec.add_zero _) (wordAt_ret hm)
   refine .done _ ⟨?_, (hm4.regs .rsp (.ptr 0 8) rfl).trans (congrArg (· + 8#64) k3.rsp), hd4.trans k3.mem, (hm4.regs .rax (.reg .rax) rfl).trans ra,
-    (hm4.regs .r13 (.reg .r13) rfl).trans k3.r13, (hm4.regs .rbp (.reg .rbp) rfl).trans k3.rbp⟩
+    fun r h ↦ (hm4.regs r (.reg r) (by cases r <;> first | rfl | cases h)).trans (k3.saved r h), hm4.df.trans k3.df⟩
   refine (show st4.pc = Int64.ofBitVec _ from hpc4).trans ?_
   rw [hret, Int64.ofBitVec_toBitVec]
   exact retOf_congr k3.rsp fun q _ ↦ by rw [k3.mem]
+
+theorem malloc_full {kl : Nat} (hp : NativeRustcX64.Placed lib0 kl) (hf : Full m.dmem) (hs : StackOk m 0) {Wr : BitVec 64 → Prop} {st : MachineState} (hpc : st.pc = Kraken.label! "malloc") (hd : st.data = m) :
+    Eventually (OnlyW Wr) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ st'.data.dmem = m.dmem ∧ st'.data.regs.get64 .rax = 0#64 ∧
+      st'.data.regs.get64 .r13 = m.regs.get64 .r13 ∧ st'.data.regs.get64 .rbp = m.regs.get64 .rbp) st :=
+  (malloc_none hp hf hs hpc hd).monoR fun _ ⟨h1, h2, h3, h4, h5, _⟩ ↦ ⟨h1, h2, h3, h4, h5 .r13 rfl, h5 .rbp rfl⟩
 
 /-- **`TOPOLOGY`'s setup with a full heap is at `raw_vec::handle_error`** at its first allocation, with its layout's alignment in RDI. Up to there each step writes only `WF`, and the 64 bytes below RSP are in it. -/
 theorem topology_full {B kp ko kl : Nat} (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k') (hpp : NativeRustcX64.Placed codeP kp)

@@ -42,11 +42,11 @@ public section
 
 variable [Host] {Sw off : Nat} {tb : BitVec 64}
 
-/-- **P.05's text**, with `rt.budget` bytes of stack, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more. -/
+/-- **P.05's text**, with `rt.budget` bytes of stack, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these seven ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not start (its thread-local key, or no memory for a destructor's record); the C library had no memory for a destructor's record of the calling thread; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more. -/
 theorem p05_fixed_library {rt : Runtime} {L : LibraryShape rt} (hl : ListPlaced) (C : LibraryContracts rt L Sw tb off) (ho : ScratchDtpoff off) :
     P05Setup rt rt.budget tb off ∧ P05Wait rt rt.budget Sw (tb + addrOf workerIdDtpoffLabel) off ∧ P05HoleWait rt rt.budget Sw (tb + addrOf workerIdDtpoffLabel) off ∧
-      Wave0.Runtime.P05ClaimLib rt tb (tb + addrOf workerIdDtpoffLabel) off ∧ Wave0.Runtime.P05Dispatch rt rt.budget tb (tb + addrOf workerIdDtpoffLabel) off ∧
-      (∀ Sbuild, P05BuildEntryFrozen rt Sbuild tb off) ∧ (∀ Si, rt.budget ≤ Si → P05BuildColdSetupFrozen rt Si tb off) ∧
+      Wave0.Runtime.P05ClaimLib rt tb (tb + addrOf workerIdDtpoffLabel) off ∧ P05DispatchFixed rt rt.budget tb (tb + addrOf workerIdDtpoffLabel) off ∧
+      (∀ Sbuild, P05BuildEntryFrozen rt Sbuild tb off) ∧ (∀ Si, rt.budget ≤ Si → ProverX64V3Clmul.Shim.PoolEntry.BuildColdSetupTight rt Si tb off) ∧
       P05FreshPlacementFrozen rt rt.budget tb off ∧ P05PreservePlacement rt (tb + addrOf workerIdDtpoffLabel) ∧
       P05JoinedReturnFixed rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off :=
   p05_fixed C.worker rfl ho (C.runtime hl)
@@ -84,7 +84,7 @@ public section
 
 variable [Host] {off Sw kl : Nat} {b : ProverX64V3Clmul.Shim.Ctx} {Lc : LibraryShape b.rt} {x : Input} {R M : BitVec 64 → Prop} {t : Option GPowHdr} {tb eno : BitVec 64} {V : Seen} {S Sc cd k ks ke : Nat} {ex : Execution x.prog} {r : Nat → MachineState}
 
-/-- **P.06, the seed of the run**, from the C library's contracts. `hC`: only for a process with no pool, and only for the names of the setups' ends. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
+/-- **P.06, the seed of the run**, from the C library's contracts. `hC`: only for a process with no pool, and only for the names of the setups' ends. If the setup of `POOL` does not return, the run is at one of these seven ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not start (its thread-local key, or no memory for a destructor's record); the C library had no memory for a destructor's record of the calling thread; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem seed_at_prove_library (Block : Type)
     -- The linked file and its image.
@@ -106,7 +106,7 @@ theorem seed_at_prove_library (Block : Type)
       ∃ n, (∃ p c seg w, OnceMeets b.rt b.rt.budget tb (tb + addrOf workerIdDtpoffLabel) off kl x p c seg w (r n)) ∨ BeforeOnce Block b tb off M x V eno r n :=
   Frozen.P06.seed_at_prove Block hl hm hp hcd hpl hks hke L hlk hxo hmask hT0 (C.prove hl hS) hge h1 h2 h3 hrule I hMx hv hρ hex hr h0 hL hC
 
-/-- **P.06, the events of the run**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
+/-- **P.06, the events of the run**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these seven ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not start (its thread-local key, or no memory for a destructor's record); the C library had no memory for a destructor's record of the calling thread; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem events_at_prove_library (Block : Type)
     -- An approved limit: each segment has room for its events.
@@ -184,7 +184,7 @@ public section
 variable [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {Lc : LibraryShape b.rt} {x : ProverAsm.Statement.Input} {R M : BitVec 64 → Prop} {tb : BitVec 64} {off Sw S Sc kp ke k ks kw cd : Nat}
   {t : Option GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
-/-- **P.05 at the prover's own calls**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
+/-- **P.05 at the prover's own calls**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these seven ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not start (its thread-local key, or no memory for a destructor's record); the C library had no memory for a destructor's record of the calling thread; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem p05_fixed_at_prove_library {V : Hrk.Seen} {eno : BitVec 64}
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
@@ -211,7 +211,7 @@ theorem p05_fixed_at_prove_library {V : Hrk.Seen} {eno : BitVec 64}
         ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k) :=
   p05_fixed_at_prove hf hl hm hp hke hkp L E hlk hxo (C.prove hl hS) hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep
 
-/-- **P.07, the bound on the links at each pass**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
+/-- **P.07, the bound on the links at each pass**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these seven ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not start (its thread-local key, or no memory for a destructor's record); the C library had no memory for a destructor's record of the calling thread; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_links_library
     -- The placed code.
@@ -237,7 +237,7 @@ theorem prove_links_library
           LinkedOn namedLeg false (WayStop b tb off) off (fun _ ↦ True) (⟨b.m0, Host.addrOf b.k⟩ :: l) n c c.x0 (D ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [h]))) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_links hl hm hp hcd hpl hks hke L E hlk hxo (C.prove hl hS) hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
-/-- **P.08, the published run and each return with an error**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
+/-- **P.08, the published run and each return with an error**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these seven ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not start (its thread-local key, or no memory for a destructor's record); the C library had no memory for a destructor's record of the calling thread; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem publication_ends_library {V : Hrk.Seen} {eno : BitVec 64}
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
@@ -260,7 +260,7 @@ theorem publication_ends_library {V : Hrk.Seen} {eno : BitVec 64}
     PublicationEnds r Block PagesOf (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolStartAt r b ke tb off x) x ∨ ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k :=
   publication_ends_run hf hl hm hp hke hkp L E hlk hxo (C.prove hl hS) hge h1 h2 h3 hrule I hMx hv hrate hr h0 hL hmask hT0 hrep
 
-/-- **P.05 to P.08 on one path of one execution**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
+/-- **P.05 to P.08 on one path of one execution**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these seven ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not start (its thread-local key, or no memory for a destructor's record); the C library had no memory for a destructor's record of the calling thread; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem prove_execution_path_library {V : Hrk.Seen} {eno : BitVec 64}
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
@@ -285,7 +285,7 @@ theorem prove_execution_path_library {V : Hrk.Seen} {eno : BitVec 64}
       (∀ i c σ program bl m, CallPlace r b tb off R M t x i c σ program bl m → ¬ x.RateOk) ∧ ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k :=
   prove_execution_path hf hl hm hp hke hkp hk hks hkw L E hlk hxo (C.prove hl hS) hge h1 h2 h3 hrule I hMx hv hrate hr h0 hL hmask hT0 hrep
 
-/-- **The build's cuts with the whole `Witness`**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
+/-- **The build's cuts with the whole `Witness`**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these seven ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not start (its thread-local key, or no memory for a destructor's record); the C library had no memory for a destructor's record of the calling thread; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_witness_library
     -- The placed code.

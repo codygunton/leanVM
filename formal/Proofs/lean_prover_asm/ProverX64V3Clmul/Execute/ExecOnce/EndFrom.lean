@@ -34,7 +34,7 @@ open ProverAsm.Model.Trace (Emit)
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced runCode)
 open NativeRustc.ElfWitness (Sizes FlatSec)
-open ProverX64V3Clmul.DispKit (Along Own OnTo69 OnTo118 Passed StopInCall along_seg callEnds_of CallOrStop Trace)
+open ProverX64V3Clmul.DispKit (Along Own OnTo69 OnTo118 Passed StopInCall along_seg callEnds_named Trace)
 open ProverAsm.Contract.Bus.Callees (layoutOfLabel)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 headPre_of headRepr_run)
 
@@ -104,7 +104,7 @@ theorem EndFrom.le [ProverAsm.Model.End.Repr.CallShape] {e : Nat} (h : EndFrom r
 
 /-- **A failed allocation in the call of `layout_of`** is one. -/
 theorem layoutStop_abort {d z : Nat} (h : LayoutStop r b.rt (execStack b) ke (r d).data d z) : AllocAbort (r z) :=
-  let ⟨_, _, _, h⟩ := h
+  let ⟨_, _, _, h, _⟩ := h
   h.2.1
 
 /-- **An end, with what the caller adds.** -/
@@ -153,12 +153,12 @@ theorem end_from_entry [ProverAsm.Model.End.Repr.CallShape] {mx : MachineData} {
   have hb : execStack b + hF.P + 8 = b.S - 1024 := by omega
   have K := runCode hl hm hke
   have D := LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (S := execStack b) (by omega) (by omega) (by omega) (by omega)
-  have hown : ∀ d g, CallOrStop AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d g) (LayoutBack b.rt (execStack b) d g) := fun _ g m hm ↦ (layoutOf_placed_alloc D) g _ _ _ m hm.1
+  obtain ⟨_, hlo⟩ := D.code.code
   have hlen : program.decoded.prog.length = 2 ^ program.decoded.prog.length.log2 := by rw [(prog_size hv A.made).2.1, Nat.log2_two_pow]
   have hpass : Passed r q (fun _ ↦ True) (step1 Host.exe) := fun i _ P h ↦ ⟨((hr i).resolve_right fun h' ↦ h'.1 ⟨_, h⟩).2 P h, trivial⟩
   have hrho : (reg m .r9).toNat = x.rho := A.pre.2.2.2.2.2.2.2.2.2.1
   have G := legSteps_place (Stp := fun _ ↦ False)
-    (B := fun d u ↦ ∃ n, StopInCall r AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d) (LayoutBack b.rt (execStack b) d) u n ∧ Along r (fun _ ↦ True) u n) hr hkp hke K.layout.code (hrho ▸ hρ) hpass
+    (B := fun d u ↦ ∃ n, (StopInCall r AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d) (LayoutBack b.rt (execStack b) d) u n ∧ LayoutNamedStop (r u).data (r n)) ∧ Along r (fun _ ↦ True) u n) hr hkp hke K.layout.code (hrho ▸ hρ) hpass
   rcases hrd with ⟨hne, hU, hfails⟩ | ⟨hread, ex, hx⟩
   · -- an unwritten read
     have hu : (serialExec (Block := Block) program y es).unconstrainedReads ≠ [] := fun h ↦ hne (Array.toList_eq_nil_iff.1 h)
@@ -180,7 +180,8 @@ theorem end_from_entry [ProverAsm.Model.End.Repr.CallShape] {mx : MachineData} {
   have A69 : EntryAt69 r Block kp ke b tb off x σ program bl m q d y es P ebl kbl σ1 H1 := ⟨hqd, hread, ⟨ex, hx⟩, hpc, H69, od.1⟩
   -- to 118, or to 112
   rcases along_seg (entry_to_start_leg (e := withPages (serialExec (Block := Block) program y es) P) (G.layoutStart (r d).data) (G.layoutEnd (r d).data) (G.layout (r d).data) hke L.path A hb (by omega) hmem hlen ha he hat E1 hn hu hA hkb hv L.build htab
-    fun g ↦ callEnds_of (E := AllocAbort) (P := LayoutEntry b.rt (execStack b) ke (r d).data) (Q := LayoutBack b.rt (execStack b) (r d).data) hpass (hown (r d).data g)) hqd (show r d = ⟨(r d).data, Host.addrOf (ke + 69)⟩ by rw [← hpc])
+    fun g ↦ callEnds_named (E := AllocAbort) (G := LayoutNamedStop) (P := LayoutEntry b.rt (execStack b) ke (r d).data) (Q := LayoutBack b.rt (execStack b) (r d).data) hpass (fun _ _ h ↦ h.abort)
+      fun m hm ↦ ((layoutOf_placed_named D hlo) g _ _ _ m hm.1).mono fun _ h ↦ h.imp_right fun h ↦ ⟨_, hlo, h⟩) hqd (show r d = ⟨(r d).data, Host.addrOf (ke + 69)⟩ by rw [← hpc])
     with ⟨w, hdw, o, ⟨hw, σB, a, hs118, hknown⟩ | ⟨hw, herr⟩ | h⟩ | ⟨u, hdu, o, w, hst, -⟩
   · obtain ⟨Rp, hparts⟩ := hrep ex hx
     obtain ⟨hrun, hspan⟩ := runsProg_of_serial (C := lateCallees (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩) hv A.made hser hx Rp hparts hPp rfl _ _ rfl
@@ -196,7 +197,7 @@ theorem end_from_entry [ProverAsm.Model.End.Repr.CallShape] {mx : MachineData} {
     obtain ⟨f, hzf, hf⟩ := (hafter _ hz).along_trace hr rfl
     exact .inl ⟨f, .large A69 hlarge ⟨hdw, hwz, hzf⟩ hq hw herr o.1 hz hf trivial⟩
   · exact h.elim
-  · exact .inr ⟨d, w, σ1, H1, A69, hdu.trans hst.1, ⟨u, hdu, o.1, hst⟩⟩
+  · exact .inr ⟨d, w, σ1, H1, A69, hdu.trans hst.1.1, ⟨u, hdu, o.1, hst⟩⟩
 
 end
 

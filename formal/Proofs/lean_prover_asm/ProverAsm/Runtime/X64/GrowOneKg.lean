@@ -5,6 +5,7 @@ public import ProverAsm.Runtime.X64.FinishGrowKg
 public meta import ProverAsm.Runtime.X64.GrowOneFrame
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne5
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne5
+public import ProverAsm.Runtime.X64.FailStop
 import ProverAsm.Heavy
 public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Runtime.X64.CallRule
@@ -20,8 +21,8 @@ import ProverAsm.Runtime.X64.CallRuleTac
 on success the `RawVecInner` takes the new capacity and block, on an error the run reaches
 `handle_error`, a stop. The cuts (`entry`, `post`) and the frame are `GrowOneFrame.lean`'s.
 
-`grow_one_spec`: `GrowOneSpecFor growOneSym 24 8` from `finish_grow`'s contract with 48 bytes less of
-stack.
+`grow_one_run`: the contract with its stop: at `handle_error`, with an alignment in RDI when the new block's layout is in bounds, which is a failed
+allocation (`FailStop`). `grow_one_spec`: `GrowOneSpecFor growOneSym 24 8`. Both from `finish_grow`'s contract with 48 bytes less of stack.
 -/
 
 namespace ProverAsm.Runtime.X64.GrowOneKg
@@ -68,10 +69,14 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ0 : RtState} {h : VecHdr} {m0 : MachineData}
 
+/-- `PostQ`, and the error of `finish_grow` has an alignment (ghost `22`) when the layout is in bounds. -/
+@[expose] def PostK (rt : Runtime) (σ0 : RtState) (S : Nat) (h : VecHdr) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PostQ rt σ0 S 24 h m0 g d ∧ (g 21 = 1#64 → 24 * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0)
+
 theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24) (hS : Sf + 48 ≤ S)
     (hpre : GrowOnePreFor 24 rt S σ0 h m0) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQ rt σ0 S 24 h m0) g' st' (rtRel (Reserve.RlsR σ0 24 h)))
+      ∃ g', At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostK rt σ0 S h m0) g' st' (rtRel (Reserve.RlsR σ0 24 h)))
       ⟨m0, Host.addrOf k⟩ := by
   have hS48 : 48 ≤ S := by omega
   have hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH entry (fun _ d => d.df = false) (g0R m0)
@@ -234,7 +239,15 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpe
     · have := hk1 _ he.1
       rw [Option.isNone_iff_eq_none.mp ha] at this
       cases this
-  · -- `PostQ`
+  · -- `PostQ`, and the error's alignment
+    refine ⟨?_, ?_⟩
+    rotate_left
+    · rw [hg21, hg22, hg20]
+      rcases hres with ⟨-, -, he, -⟩ | ⟨hw0, -⟩
+      · refine fun _ hf ↦ he ?_
+        show 24 * (reg st1.data .rcx).toNat + 8 ≤ 2 ^ 63
+        rw [hrcx1]; exact hf
+      · exact fun h1 ↦ absurd (hw0.symm.trans h1) (by decide)
     refine ⟨hdf2, by rw [hg20]; exact hncap, ?_⟩
     rw [hg21, hg22, hg20]
     rcases hres with ⟨hw, -⟩ | ⟨hw0, hb, hq, hal, hH, hby, hlv, hhk⟩
@@ -286,14 +299,14 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpe
         exact (stack_okG hpre (a := h.ptr + BitVec.ofNat 64 i) (by omega) (by omega)).2.2
           ⟨_, hmem, by unfold InRange; rw [add_ofNat_sub]; omega⟩
 
-/-- **After `finish_grow`**: its error stops at `handle_error`; else the `RawVecInner` takes the
+/-- **After `finish_grow`**: its error stops at `handle_error`, with an alignment in RDI when the layout is in bounds; else the `RawVecInner` takes the
 new capacity and block, and the function returns. -/
 theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : GrowOnePreFor 24 rt S σ0 h m0)
     (hS48 : 48 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQ rt σ0 S 24 h m0) g st (rtRel (Reserve.RlsR σ0 24 h))) :
+    (hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostK rt σ0 S h m0) g st (rtRel (Reserve.RlsR σ0 24 h))) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrowOnePostFor 24 8 rt S σ0 h m0 st'.data) ∨
-      AtStop st') st := by
+      (AtStop st' ∧ (24 * max (2 * h.cap.toNat) 4 + 8 ≤ 2 ^ 63 → FailStop st'))) st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp⟩ := pre_partsG hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hreg : (post.envAt k g st.data).regions = frameR m0 := cut_regionsR (c := post) rfl hA.fixed
@@ -301,9 +314,17 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : GrowOnePreFor 24 r
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
-    exact .done _ (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+    refine .done _ (.inr ⟨⟨_, by simp [stopEntries], hpc.1⟩, fun hf ↦ ⟨hpc.1, ?_⟩⟩)
+    rw [show reg st'.data .rdi = g 22 from hm.regs .rdi (.var 22) (by decide +kernel)]
+    refine hA.p.2 (hA.p.1.2.2.elim id fun ⟨h0, _⟩ ↦ ?_) (by rw [hA.p.1.2.1]; exact hf)
+    exfalso
+    have hc1 : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval (post.envAt k g st.data) = true := hc.1
+    have hv : (post.envAt k g st.data).vars 21 = 0#64 := h0
+    simp only [SBool.eval, Sym.eval, hv] at hc1
+    revert hc1
+    decide
   intro st' ⟨hm, hc, hpc⟩
-  obtain ⟨hdf, hn, htag⟩ := hA.p
+  obtain ⟨⟨hdf, hn, htag⟩, -⟩ := hA.p
   have hn4 : 4 ≤ (g 20).toNat := by rw [hn]; omega
   have h21 : g 21 ≠ 1#64 := fun h1 => by
     have hc1 : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval
@@ -402,14 +423,18 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : GrowOnePreFor 24 r
         · have := hx.1; unfold Unm at hb'; rw [Option.isNone_iff_eq_none.mp hb'] at this; cases this
         · exact hx.2.2 hb'
 
-/-- **`RawVec<Box<[Cell; PAGE]>>::grow_one` meets `GrowOneSpecFor`**, given `finish_grow`'s
-contract with 48 bytes less of stack. -/
-theorem grow_one_spec (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24) (hS : Sf + 48 ≤ S) :
-    GrowOneSpecFor growOneSym 24 8 rt S := by
-  intro σ0 h m0 hpre
+/-- **`RawVec<(usize, &[usize])>::grow_one` with its stop**, given `finish_grow`'s contract with 48 bytes less of stack: a layout out of bounds, or a
+failed allocation. -/
+theorem grow_one_run (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24) (hS : Sf + 48 ≤ S) (hpre : GrowOnePreFor 24 rt S σ0 h m0) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ GrowOnePostFor 24 8 rt S σ0 h m0 st.data) ∨
+      (AtStop st ∧ (24 * max (2 * h.cap.toNat) 4 + 8 ≤ 2 ^ 63 → FailStop st))) ⟨m0, Kraken.label! growOneSym⟩ := by
   rw [show Kraken.label! growOneSym = Host.addrOf k from hp.label (j := 0) rfl]
   exact Eventually.bind (entry_step hp hfg hS hpre) fun st ⟨g, hA⟩ =>
     post_step hp hpre (by omega) hA
+
+/-- **It meets `GrowOneSpecFor`**, given `finish_grow`'s contract with 48 bytes less of stack. -/
+theorem grow_one_spec (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24) (hS : Sf + 48 ≤ S) :
+    GrowOneSpecFor growOneSym 24 8 rt S := fun _ _ _ hpre ↦ (grow_one_run hp hfg hS hpre).mono fun _ h ↦ h.imp_right (·.1)
 
 end
 

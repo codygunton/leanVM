@@ -29,13 +29,13 @@ window/NTT input supplied at 3567, not a populated window. For the staged route 
 `Call.Late` (runtime, initialized tiles and returned scratch lines) via `TpEnd`, and specifies each
 row against `laneMsg` (leading zero lanes, then the message lanes in reverse order). The direct
 route reaches the first gathered-pass TLS cut without transposing; a partial window must take it.
-The only other end is a failed allocation (`AllocAbort`): the growth of a thread's scratch. A claim on a worker also
-registers a thread-local's destructor. The C library's own end there (no memory for the record) joins this end with the
-rebuild of the runtime's contracts. -/
+The only other ends are a failed allocation (`AllocAbort`), the growth of a thread's scratch, and the C library's own end
+(`LibAbort`): a claim on a worker also registers a thread-local's destructor, and the library may have no memory for the
+record. -/
 def FirstData [Host] : Prop :=
   ∀ (c : Call) (Ss k Sc St Sg Sr : Nat),
     c.exe = Host.exe → c.Parts Ss k Sc St Sg Sr → c.Entry c.inTask →
-    Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.AllocAbort st ∨
+    Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.MemoryAbort st ∨
       (ReadsLanes c.T c.a.N c.a.numNtts c.a.start ∧ ∃ g, c.AtTls k g st) ∨
       (¬ ReadsLanes c.T c.a.N c.a.numNtts c.a.start ∧ c.a.windowRows = 2 ^ c.a.N ∧
         c.TpEnd k c.inTask st ∧
@@ -49,7 +49,7 @@ public section
 
 theorem FirstData_holds [Host] : FirstData := fun _ _ _ _ _ _ _ _ H E =>
   H.firstData E rfl fun _ _ _ h =>
-    (h.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim .of_alloc fun h => .of_raw h.1 h.2
+    h.imp_left fun h => (h.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim .of_alloc fun h => .of_raw h.1 h.2
 
 end
 

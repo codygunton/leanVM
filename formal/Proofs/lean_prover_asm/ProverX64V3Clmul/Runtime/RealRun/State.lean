@@ -84,7 +84,7 @@ def liveDisjointB (L : List (BitVec 64 × Nat)) : Bool := chainB L
 /-- One block of `LiveMapped`, by the regions. -/
 def blockMappedB (rs : List Region) (b : BitVec 64 × Nat) : Bool :=
   rs.any (fun g ↦ decide (g.base ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ g.base + g.size)) &&
-    decide (b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
+    decide (b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
 
 /-- `LiveMapped` of the blocks `L` at the stop. -/
 def liveMappedB (s : Stop) (L : List (BitVec 64 × Nat)) : Bool :=

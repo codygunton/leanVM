@@ -12,7 +12,7 @@ labels carry the witness library's stand-ins, and `RuntimeContracts` holds there
 facts of the linked image that the target statements take besides it hold there too:
 
 - `statics_got`: `StaticsGot`, the statics of a dispatch off the runtime's GOT slots. The statics are in their windows
-  from `0x1000000`, the slots below `648`.
+  from `0x1000000`, the slots below `4744`.
 - `inTask_ro`: the dispatcher's `IN_TASK` byte, in the thread block at `0x30000000`, is none of the words only the
   threads' code reads (`ThreadRo`), which are below `0x5000000`.
 
@@ -71,7 +71,7 @@ private theorem static_low {s : Label × Nat} (hs : s ∈ proveImageAll.statics)
   omega
 
 /-- **`StaticsGot` holds on the host**: `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT` and the statics a worker's start
-writes are in their windows, the runtime's GOT slots below `648`. -/
+writes are in their windows, the runtime's GOT slots below `4744`. -/
 theorem statics_got : ProverAsm.Transcript.X64Tier.Grind.StaticsGot := by
   intro q hq l hl i hi hin
   have hq' : 0x1000000 ≤ q.toNat := by
@@ -81,7 +81,7 @@ theorem statics_got : ProverAsm.Transcript.X64Tier.Grind.StaticsGot := by
     · exact static_low (TwoState.busy_labels _ TwoState.dispatch_mem.2.2) (by decide) h
     · exact static_low (WarmProve.start_statics s hs) (WarmProve.static_at factsS (WarmProve.start_statics s hs)).2.2.2 h
   obtain ⟨e, -, h2⟩ := factsS.slot l (List.mem_append_right _ hl)
-  have hp : (gotAddr l + BitVec.ofNat 64 i).toNat < 648 := by
+  have hp : (gotAddr l + BitVec.ofNat 64 i).toNat < 4744 := by
     rw [e, EntryLoaded.nat_add (by omega)]
     omega
   have := congrArg BitVec.toNat (BarFix.one hin)

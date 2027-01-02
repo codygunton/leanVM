@@ -19,7 +19,7 @@ lanes (`wLp`) and reaches the inlined `keccak_f` (4237): `PushDone`, from which 
 (`RoundsPre`).
 
 - `lanesCap_of_held`: the `Vec<Lanes>`'s buffer, `200 · cap` bytes, is below `2^63`: when the
-  capacity is not `0` it is a live block, which the runtime keeps below `2^63` bytes
+  capacity is not `0` it is a live block, which the runtime keeps below `2^56` bytes
   (`LiveMapped`).
 - `On.lanesGrowPre`: `grow_one`'s precondition (`GrowOnePreFor 200`) at its call from the loop.
 - `push_at`: the push from its state (`LanesAt`) to 4237, the loop with the lanes pushed
@@ -42,14 +42,14 @@ variable [Host] {c : Ctx} {s : LS} {L : Nat}
 
 /-- **The `Vec<Lanes>`'s buffer is below `2^63` bytes**: when its capacity is not `0`, its block
 `(ptr, 200 · cap)` is one of the loop's blocks, live (`Held.live`), which the runtime keeps below
-`2^63` bytes (`LiveMapped`). -/
+`2^56` bytes (`LiveMapped`). -/
 theorem lanesCap_of_held {d d' : DataMem} (H : Held c s d) (hlm : LiveMapped s.σ d') :
     lanesBytes * s.hk.cap.toNat < 2 ^ 63 := by
   by_cases h0 : s.hk.cap = 0
   · simp [h0]
   · have hb : (s.hk.ptr, lanesBytes * s.hk.cap.toNat) ∈ s.blocks :=
       LS.mem_blocks.2.2.2.2 (by simp only [VecHdr.block, h0, ↓reduceIte, List.mem_singleton])
-    exact (hlm _ (H.live _ hb).1).2.2.2.1
+    exact Nat.lt_trans (hlm _ (H.live _ hb).1).2.2.2.1 (by decide)
 
 /-- **`grow_one<Lanes>`'s precondition from the loop**: from the loop's state `s` at `m0`, the
 handler spills frame bytes (`W0`, off what `Held` reads) and calls `grow_one` (RSP `R - 8`) on the
@@ -176,7 +176,7 @@ theorem push_at (hpl : Placed ExecuteMem.code k) {s : LS} {m : MachineData} (hon
   have hroom := hA.room
   have hL : lanesBytes = 200 := rfl
   have hle : lanesBytes * s.ks.size + 200 ≤ lanesBytes * hk'.cap.toNat := by rw [hL]; omega
-  have h63 : lanesBytes * hk'.cap.toNat < 2 ^ 63 := (hA.frame.2.2.1.2.2 _ hlive).2.2.2.1
+  have h63 : lanesBytes * hk'.cap.toNat < 2 ^ 63 := Nat.lt_trans (hA.frame.2.2.1.2.2 _ hlive).2.2.2.1 (by decide)
   set elA := hk'.ptr + BitVec.ofNat 64 (lanesBytes * s.ks.size) with helA
   have hmapE : Mapped st.data.dmem elA 200 := E3.sub_mapped hmapB hle
   have hnwE : NoWrap elA 200 := E3.sub_noWrap hnwB hle (by decide)
@@ -403,6 +403,26 @@ structure RoundsDone (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (offs : Li
   keep : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n →
     Rounds.lim0.all (fun q ↦ decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)) = true →
     WordAt m.dmem (c.slot o) n v → WordAt d.dmem (c.slot o) n v
+
+/-- **The rounds' frame writes keep the loop's state** (`PushDone`'s machine `m`): they are in `Rounds.lim0`, off what `Held` reads and the fixed locals. -/
+theorem PushDone.after {s0 : LS} {m0 : MachineData} {offs : List Nat} {fl : KeccakFlags}
+    {pb out : Nat} {lanes : KeccakState} {s : LS} {m : MachineData}
+    (hP : PushDone c s0 L m0 offs fl pb out lanes s m) {d : MachineData} (hrsp : rspOf d = rspOf m) (hdf : d.df = m.df) (hk : Kept m.dmem d.dmem)
+    (hs : SameOutside m.dmem d.dmem (Rounds.Wr (rspOf m - 8#64))) : On c s L d := by
+  have hon := hP.on
+  have hnw := hon.frame_noWrap
+  rw [hon.rsp] at hs hrsp
+  set env := c.env m [] [] 0 with henv
+  have hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hq0 : ∀ q ∈ Rounds.lim0, q.1 = 0 := by decide
+  -- The rounds' writes, as the leaf's ranges of region `0`.
+  have hW : ∀ p, Rounds.Wr (c.R - 8#64) p → limW env Rounds.lim0 p := by
+    rintro p ⟨q, hq, h1, h2⟩
+    exact ⟨q, hq, _, _, by rw [hq0 q hq]; exact hb0, h1, h2⟩
+  have hok := hon.spills_okS (ex := []) (ret := 0) rounds_slotFree
+  have hs' : SameOutside m.dmem d.dmem (limW env Rounds.lim0) := fun p hp ↦
+    hs p fun hw' ↦ hp (hW p hw')
+  exact hon.of_frame hrsp (hdf.trans hon.df) hk hs' hok
 
 /-- **After the inlined `keccak_f`** (4718, `RoundsPost` from `PushDone`'s machine `m`): the
 rounds wrote only their frame ranges (`Rounds.lim0`), off what `Held` reads and the fixed locals,

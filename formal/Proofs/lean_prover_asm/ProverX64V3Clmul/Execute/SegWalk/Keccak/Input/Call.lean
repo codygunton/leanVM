@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Input.Words
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Input.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Input.Flags
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Callees
+public import ProverX64V3Clmul.Runtime.Via
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), the input: `keccak_input` and its result
@@ -61,7 +62,11 @@ public section
 variable [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState}
   {s : SegMem GPow} {m : MachineData} {σ1 : RtState} {h1 : SegHdrs} {tb1 : Option GPowHdr}
 
-/-- **`keccak_input` and its result** (5683 to 10478, 5749 or 5746): from `ReadsDone` with the
+/-- **At the call of `keccak_input`** (5696): the memory `d` of the reads' end, RSI the flags. -/
+@[expose] def AtIn (k : Nat) (fl : KeccakFlags) (d : DataMem) (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 5696) ∧ st.data.dmem = d ∧ FlagsArg (reg st.data .rsi) fl
+
+/-- **`keccak_input` and its result** (5683 over the call at 5696 to 10478, 5749 or 5746): from `ReadsDone` with the
 step's witnesses (`StepAt`), `keccak_input`'s contract; the `Err`'s state with its cell index, or
 the `Ok`'s with the lanes at `528(%rsp)` and `848(%rsp)` and RBX `keccak_steps`' length; or a
 stop. -/
@@ -83,7 +88,7 @@ theorem input_call (hpl : KOn ρ k c la) (H : OpPre c) (P : LanesPre c la hk ks)
           WordAt st'.data.dmem (c.R + BitVec.ofNat 64 (848 + 8 * i)) 8 lanes[i].toNat) →
       WordAt st'.data.dmem (c.R + BitVec.ofNat 64 1792) 8 (keccakFill fl reads).lane.toNat →
       Eventually ρ.tr R st') :
-    Eventually ρ.tr R ⟨m, Host.addrOf (k + 5683)⟩ := by
+    Runtime.Via ρ.tr ρ.Stp (AtIn k fl m.dmem) R ⟨m, Host.addrOf (k + 5683)⟩ := by
   obtain ⟨hs0, -, hOn, hF, -, -, -, -⟩ := hS
   have hrsp : rspOf m = c.R := M.rsp
   obtain ⟨hS8, htop, e8⟩ := nums H
@@ -97,7 +102,21 @@ theorem input_call (hpl : KOn ρ k c la) (H : OpPre c) (P : LanesPre c la hk ks)
   have hwf : env.WFRo := wf_frame rfl hFM
   have hm0 : Match env cIn.S m := match_frame rfl rfl rfl rfl rfl rfl rfl hrsp
   obtain ⟨hww1, hrsp1, hrdi1, hrdx1, hrsi1, hr151⟩ := in_leaf
-  refine hpl.walk_then in_eq hwf (env_in fun b hb ↦ by rw [List.mem_singleton.1 hb]; exact hpl.frame _ le_rfl) ⟨rfl, trivial⟩ rfl hm0 ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
+  have hfe : FlagsArg (inFlagsS.eval env) fl := by
+    have hFK := M.flagsW
+    obtain ⟨hodd, hval⟩ := flagBytes hop.1
+    have hfw : opWord c 1 4 < 2 ^ 32 := by
+      have := ProverAsm.Runtime.wordOf_lt_pow c.m0.dmem (c.q + BitVec.ofNat 64 1) 4
+      exact Nat.lt_of_lt_of_eq this (by norm_num)
+    exact inFlags_arg_of (b1 := opWord c 4 4 / 2 ^ 8 % 256 ^ 1)
+      (b2 := opWord c 4 4 / 2 ^ 16 % 256 ^ 1)
+      (frame_load (X := cIn) rfl (o := 1312) hFK.w1312) hfw hodd hval
+      (frame_load (X := cIn) rfl (o := 1076) (wordAt_low (n := 1) (m := 3) hFK.w1076))
+      (Nat.mod_lt _ (by decide))
+      (frame_load (X := cIn) rfl (o := 1080) (wordAt_low (n := 1) (m := 3) hFK.w1080))
+      (Nat.mod_lt _ (by decide)) (frame_load (X := cIn) rfl (o := 1320) hFK.w1320)
+  refine Runtime.walk_via hpl.ok hpl.code in_cut.1 in_cut.2.1 hwf rfl (fun d ↦ env_in fun b hb ↦ by rw [List.mem_singleton.1 hb]; exact hpl.frame _ le_rfl) rfl hm0
+    (fun b hpcb hmb ↦ ⟨hpcb, Runtime.mem_same hmb hwf in_cut.2.2.1, by rw [show reg b.data .rsi = inFlagsS.eval env from hmb.regs .rsi _ in_cut.2.2.2]; exact hfe⟩) fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_
   have hk1 : Kept m.dmem st1.data.dmem := hm1.kept_ro hwf
   have hraw1 := hm1.sameOutside_within hwf hww1
   have hs1 : SameOutside m.dmem st1.data.dmem (FrOff c lIn) := hraw1.mono fun a ha ↦
@@ -130,18 +149,7 @@ theorem input_call (hpl : KOn ρ k c la) (H : OpPre c) (P : LanesPre c la hk ks)
   -- The flags argument.
   have hflags : FlagsArg (reg st1.data .rsi) fl := by
     rw [show reg st1.data .rsi = inFlagsS.eval env from hm1.regs .rsi _ hrsi1]
-    have hFK := M.flagsW
-    obtain ⟨hodd, hval⟩ := flagBytes hop.1
-    have hfw : opWord c 1 4 < 2 ^ 32 := by
-      have := ProverAsm.Runtime.wordOf_lt_pow c.m0.dmem (c.q + BitVec.ofNat 64 1) 4
-      exact Nat.lt_of_lt_of_eq this (by norm_num)
-    exact inFlags_arg_of (b1 := opWord c 4 4 / 2 ^ 8 % 256 ^ 1)
-      (b2 := opWord c 4 4 / 2 ^ 16 % 256 ^ 1)
-      (frame_load (X := cIn) rfl (o := 1312) hFK.w1312) hfw hodd hval
-      (frame_load (X := cIn) rfl (o := 1076) (wordAt_low (n := 1) (m := 3) hFK.w1076))
-      (Nat.mod_lt _ (by decide))
-      (frame_load (X := cIn) rfl (o := 1080) (wordAt_low (n := 1) (m := 3) hFK.w1080))
-      (Nat.mod_lt _ (by decide)) (frame_load (X := cIn) rfl (o := 1320) hFK.w1320)
+    exact hfe
   -- The reads' limbs, kept by the walk.
   have hlimbs : LimbsAt st1.data.dmem (reg st1.data .rdx) reads := by
     intro i hi

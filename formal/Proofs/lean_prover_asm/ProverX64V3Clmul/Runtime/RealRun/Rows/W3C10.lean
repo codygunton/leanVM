@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C10Kit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2L0
 public import ProverX64V3Clmul.Runtime.RealRun.Commit
 public import ProverX64V3Clmul.Runtime.RealRun.TopoImage
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 
 /-!
 # C10 on a record: the opening
@@ -338,6 +339,7 @@ def openP (key : String) : Premise :=
   | "OpenPre.le" => g fun s ↦ decide (1 ≤ oLanes s)
   | "OpenPre.le#2" => g fun s ↦ decide (oLanes s ≤ 64)
   | "OpenPre.WhirConfigAt" => g fun s ↦ configAtR s (s.reg .r8)
+  | "OpenPre.le#4" => g fun s ↦ decide (openCount s + 1 ≤ LeanVM.Protocol.Verifier.maxStackedClaims)
   | "OpenPre.stackArg" => chosen key "a.rest.length := stackArg 1 (a.rest: the claims at r9)"
   | "OpenPre.stackArg#2" => chosen key "a.ring := stackArg 2"
   | "OpenPre.StackClaimsAt" => atStop "entry" key (fun s ↦ stackClaimsAtR s (s.reg .r9) (openCount s)) (fun s ↦ claimsText s (s.reg .r9) (openCount s))
@@ -367,7 +369,10 @@ def openP (key : String) : Premise :=
   | "OpenPre.forall#6" => scratchStackPremise key "entry" 2048
   | "OpenPre.ClaimOnceVtableAt" => atHost "entry" key (fun h s ↦ letI : Host := h; claimOnceVtableAtB s)
       fun _ _ ↦ "claim vtable"
-  | "OpenPre.ScratchDtpoff" => chosen key "sc.off := scratchOff, SCRATCH's @DTPOFF in the record's image: ScratchDtpoff by its definition"
+  | "OpenPre.OnceErrnoSlot" => atHost "entry" key (fun h s ↦ letI : Host := h; onceErrnoB s 2048)
+      fun _ _ ↦ "__errno_location's GOT slot is not mapped, wraps or is on the stack"
+  | "OpenPre.ScratchDtpoff" => chosen key
+      "sc.off := scratchOff, the record image's SCRATCH@DTPOFF (the host's labels take it from the image's dtpoff list, Record.lean); the contract's off, F.scratchOff, is to be that value, which the end statement fixes from the image"
   | "OpenPre.CxaThreadAtexitLinked" => atHost "entry" key
       (fun h _ ↦ letI : Host := h; decide ((Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0))
       fun _ _ ↦ "__cxa_thread_atexit_impl is at 0"
@@ -432,6 +437,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1001 : Row := Row.gid {
   id := "C10.01"
   thm := "DeploymentTargets.C10.AssembleActualClaims"
+  draft := true
   work := ["C10.01"]
   stops := [entryStop pcsOpenCode]
   premises := [
@@ -492,6 +498,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1002 : Row := Row.gid {
   id := "C10.02"
   thm := "DeploymentTargets.C10.OpeningEntry"
+  draft := true
   work := ["C10.02"]
   stops := [atD "call" proveCode (callIdx proveCode pcsOpenSym 0)]
   premises := [
@@ -578,6 +585,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1003 : Row := Row.gid {
   id := "C10.03"
   thm := "DeploymentTargets.C10.PreparedRingSwitch"
+  draft := true
   work := ["C10.03"]
   stops := [atD "ring" openCode 86]
   premises := [
@@ -641,6 +649,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1004 : Row := Row.gid {
   id := "C10.04"
   thm := "DeploymentTargets.C10.BatchAndBasis"
+  draft := true
   work := ["C10.04"]
   stops := [entryStop openCode, atD "ring" openCode 86,
     afterD "batch" openCode 1627 "ring"]
@@ -699,6 +708,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1005 : Row := Row.gid {
   id := "C10.05"
   thm := "DeploymentTargets.C10.L0LaneFold"
+  draft := true
   work := ["C10.05"]
   stops := [atBlock "b122" 122]
   premises := [
@@ -766,6 +776,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1005Six : Row := Row.gid {
   id := "C10.05:L0SixRounds"
   thm := "DeploymentTargets.C10.L0SixRounds"
+  draft := true
   work := ["C10.05"]
   stops := [atBlock "b108" 108]
   premises := [
@@ -841,6 +852,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1006 : Row := Row.gid {
   id := "C10.06"
   thm := "DeploymentTargets.C10.DeeperFoldAndCommit"
+  draft := true
   work := ["C10.06"]
   stops := [entryStop foldLsbCode,
     atBlock "b343" 343]
@@ -915,6 +927,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1006Later : Row := Row.gid {
   id := "C10.06:later"
   thm := "DeploymentTargets.C10.DeeperFoldAndCommit"
+  draft := true
   work := ["C10.06"]
   stops := [entryStop foldLsbCode,
     atBlock "b339" 339]
@@ -978,6 +991,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1007 : Row := Row.gid {
   id := "C10.07"
   thm := "DeploymentTargets.C10.GrindAndQueryOrder"
+  draft := true
   work := ["C10.07"]
   stops := [atD "grind" recCode (callIdx recCode grindSym 0)]
   premises := [
@@ -1022,6 +1036,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1007Terminal : Row := Row.gid {
   id := "C10.07:terminal"
   thm := "DeploymentTargets.C10.GrindAndQueryOrder"
+  draft := true
   work := ["C10.07"]
   stops := [atD "grind" recCode (callIdx recCode grindSym 1)]
   premises := [
@@ -1062,6 +1077,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1008 : Row := Row.gid {
   id := "C10.08"
   thm := "DeploymentTargets.C10.AuthenticateL0"
+  draft := true
   work := ["C10.08"]
   stops := [atD "powers" recCode (callIdx recCode queryPowersSym 0 + 1)]
   premises := [
@@ -1115,6 +1131,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1009 : Row := Row.gid {
   id := "C10.09"
   thm := "DeploymentTargets.C10.AuthenticateDeeper"
+  draft := true
   work := ["C10.09"]
   stops := [atD "open" recCode (callIdx recCode ligeroOpenSym 0)]
   premises := [
@@ -1173,6 +1190,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1009Terminal : Row := Row.gid {
   id := "C10.09:terminal"
   thm := "DeploymentTargets.C10.AuthenticateDeeper"
+  draft := true
   work := ["C10.09"]
   stops := [atD "open" recCode (callIdx recCode ligeroOpenSym 1)]
   premises := [
@@ -1236,6 +1254,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1010 : Row := Row.gid {
   id := "C10.10"
   thm := "DeploymentTargets.C10.InduceAndRecurse"
+  draft := true
   work := ["C10.10"]
   stops := [atBlock "b712" 712]
   premises := [
@@ -1304,6 +1323,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1011 : Row := Row.gid {
   id := "C10.11"
   thm := "DeploymentTargets.C10.TerminalBehavior"
+  draft := true
   work := ["C10.11"]
   stops := [atBlock "b1292" 1292]
   premises := [
@@ -1361,6 +1381,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C1012 : Row := Row.gid {
   id := "C10.12"
   thm := "DeploymentTargets.C10.OpeningReturn"
+  draft := true
   work := ["C10.12"]
   stops := [entryStop openCode]
   premises := [
@@ -1410,8 +1431,10 @@ def w3C1012 : Row := Row.gid {
     openP "OpenPre.ScratchPre#2",
     openP "OpenPre.forall#6",
     openP "OpenPre.ClaimOnceVtableAt",
+    openP "OpenPre.OnceErrnoSlot",
     openP "OpenPre.ScratchDtpoff",
     openP "OpenPre.CxaThreadAtexitLinked",
+    openP "OpenPre.le#4",
     openDataPart] }
 
 end

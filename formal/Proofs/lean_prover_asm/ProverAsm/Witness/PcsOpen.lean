@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.WhirPre
+public import ProverAsm.Contract.Whir.PcsEntry
 public import ProverAsm.Heavy
 
 /-!
@@ -65,7 +66,7 @@ def mP : MachineData :=
     dmem := dm }
 
 theorem stackOkP : StackOk mP Sp :=
-  ⟨by decide, by decide, mapped_of (hold 20 (by decide) 1 (by decide)) (Sp + 8) (by decide)⟩
+  ⟨by decide, by decide, mapped_of (hold 20 (by decide) 1 (by decide)) (Sp + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
 
 /-! ## The read-only data of `pcs::open` -/
 
@@ -154,7 +155,7 @@ theorem arrayPre : QueryArrayPre σ0 1 0x4000 0x5000 tbW 0x6000 scW pa dm := by
 
 /-- The entries that hold the `Committed`, in order: the group and the index. -/
 def committedEnts : List (Nat × Nat) :=
-  (List.range 7).map (4, ·) ++ [(18, 8)] ++ (List.range 12).map (4, 7 + ·) ++ (List.range 7).map (18, ·)
+  (List.range 7).map (4, ·) ++ [(18, 8)] ++ [(18, 9)] ++ (List.range 12).map (4, 7 + ·) ++ (List.range 7).map (18, ·)
 
 /-- An entry's address and length. -/
 def entAt (q : Nat × Nat) : BitVec 64 × Nat := ((layGroups.getD q.1 []).getD q.2 (0, 0))
@@ -177,11 +178,12 @@ theorem committed_mapped : Mapped dm aData committedBytes := by
       (groups[q.1][q.2].1, groups[q.1][q.2].2.1) = entAt q := by
     intro q hq
     simp only [committedEnts, List.mem_append, List.mem_map, List.mem_range, List.mem_singleton] at hq
-    rcases hq with ((⟨i, hi, rfl⟩ | rfl) | ⟨i, hi, rfl⟩) | ⟨i, hi, rfl⟩
+    rcases hq with (((⟨i, hi, rfl⟩ | rfl) | rfl) | ⟨i, hi, rfl⟩) | ⟨i, hi, rfl⟩
     · exact ⟨show 4 < groups.length by decide, by change i < 19; omega, by interval_cases i <;> rfl⟩
     · exact ⟨by decide, by decide, rfl⟩
+    · exact ⟨by decide, by decide, rfl⟩
     · exact ⟨show 4 < groups.length by decide, by change 7 + i < 19; omega, by interval_cases i <;> rfl⟩
-    · exact ⟨show 18 < groups.length by decide, by change i < 9; omega, by interval_cases i <;> rfl⟩
+    · exact ⟨show 18 < groups.length by decide, by change i < 10; omega, by interval_cases i <;> rfl⟩
   exact mapped_follow (committedEnts.map entAt) aData (by decide +kernel) fun r hr ↦ by
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hr
     obtain ⟨hk, hi, he⟩ := h q hq
@@ -244,13 +246,32 @@ theorem pcsOpen_pre : PcsOpenPre rt Sp σ0 1 0x4000 0x5000 tbW 0x6000 scW pa mP 
     ⟨noWrap_of (by decide), rfl, fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩, fun _ h ↦ absurd h List.not_mem_nil,
     rfl, ringAt, by decide, by decide, by decide, rfl, by decide, fun _ h ↦ List.mem_append_left _ h, by decide,
     fun _ h ↦ h, by decide, ?_, ?_, sharedApart_w Sp mP rfl _ (by decide +kernel) (by decide +kernel)⟩
-  · exact fun p h h' ↦ scratchPre [(rspP - BitVec.ofNat 64 Sp, Sp + 8)] (by decide +kernel) p h
-      ⟨_, List.mem_singleton_self _, h'⟩
+  · exact scratchOffStack _ _ (by decide +kernel)
   · exact regions_of mP Sp _ (by decide) (by decide) (by decide)
   · exact scratchPre _ (by decide +kernel)
+
+set_option maxHeartbeats 1000000 in
+/-- **The entry of the rows of `pcs::open` holds of a state.** -/
+theorem pcs_entry : PcsEntry rt Sp σ0 1 0x4000 0x5000 tbW 0x6000 scW pa mP where
+  pre := pcsOpen_pre
+  ro := by
+    rw [show mP.dmem = dm from rfl, oodBlock_eq]
+    exact regionsRo_of mP Sp _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  counts := by unfold Apart; decide +kernel
+  consts := ⟨jobTablesAt mP rfl (by decide), jumpsW⟩
+  tls := ⟨tlsIndexW _ (by decide), tlsIndexW _ (by decide)⟩
+  safe := ⟨rodataSafe_of _ (by decide +kernel) openRo_mapped, scratchPre _ (by decide +kernel), scratchOffStack _ _ (by decide +kernel)⟩
+  once := ⟨claimOnceVtableAt_dm, ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸ mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide), noWrap_of (by decide),
+    by unfold scratchRet InRange; decide⟩⟩
+  links := ⟨by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
+  backing := dataBacking
+
+/-- The stacks of the three entries are enough for the rows that start there. -/
+theorem entry_stacks : openNeed rt.budget ≤ S0 ∧ pcsNeed rt.budget ≤ Sp := by decide
 
 end ProverAsm.Witness.WhirPre
 
 end
 
 #guard_axioms ProverAsm.Witness.WhirPre.pcsOpen_pre
+#guard_axioms ProverAsm.Witness.WhirPre.pcs_entry

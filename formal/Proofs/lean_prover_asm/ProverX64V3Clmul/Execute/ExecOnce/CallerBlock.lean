@@ -50,7 +50,7 @@ the range `c`, which is data memory (`hm`), as large as a block can be (`hs`), a
 theorem later_in_block (h : KeptState b.σ₀ tb off M t b.m0) (C : ProveInput b x R)
     (hobj : ∀ q, CallByte (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0 q → ¬ KeptByte b.σ₀ tb M t q)
     (hx : ∀ q, CallByte (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0 q → ¬ InRegions execOnly.readOnly q) (hR : ∀ q, R q ↔ InRange c.1 c.2 q)
-    (hm : Mapped b.m0.dmem c.1 c.2) (hs : c.1 ≠ 0 ∧ c.2 < 2 ^ 63 ∧ 0 < c.2 ∧ c.1.toNat + c.2 < 2 ^ 64) (hf : ∀ a ∈ b.σ₀.live, Apart c.1 c.2 a.1 a.2) :
+    (hm : Mapped b.m0.dmem c.1 c.2) (hs : c.1 ≠ 0 ∧ c.2 < 2 ^ 56 ∧ 0 < c.2 ∧ c.1.toNat + c.2 < 2 ^ 64) (hf : ∀ a ∈ b.σ₀.live, Apart c.1 c.2 a.1 a.2) :
     c ∈ (blockCall b c).σ₀.live ∧ (∀ q, R q → InRange c.1 c.2 q) ∧ KeptState (blockCall b c).σ₀ tb off M t (blockCall b c).m0 ∧ ProveInput (blockCall b c) x R ∧
       ∀ q, CallByte (ProverX64V3Clmul.Shim.frameSize + (blockCall b c).S) 1 R (blockCall b c).buf (blockCall b c).cap (blockCall b c).m0 q →
         ¬ KeptByte (blockCall b c).σ₀ tb M t q := by
@@ -124,7 +124,6 @@ theorem later_in_block (h : KeptState b.σ₀ tb off M t b.m0) (C : ProveInput b
       out := C.out
       buf := C.buf
       outWrap := C.outWrap
-      empty := C.empty
       got := C.got
       live := fun a ha ↦ by
         rcases List.mem_cons.1 ha with rfl | ha

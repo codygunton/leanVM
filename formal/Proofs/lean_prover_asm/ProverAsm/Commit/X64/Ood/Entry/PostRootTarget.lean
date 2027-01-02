@@ -21,8 +21,8 @@ open ProverAsm.Contract.Commit.MleEvalPar
 open ProverAsm.Statement.TranscriptTier (rootObserved)
 
 /-- **C5.06, from the commitment's end to the call of `mle_eval_par`.** `m0` is the state at the commitment's start (3267), `m1` the state at its end
-(3673). The run reaches 3677 or a stop entry. At 3677 the root is in the transcript (`AtOodHeld`), and from there the run reaches the entry of
-`mle_eval_par` or a stop entry.
+(3673). The run reaches 3677 or stops in `add_root`; if the proof has less than `2^61` bytes, that stop is a failed allocation (`AllocStopIf`). At 3677 the root is in the
+transcript (`AtOodHeld`), and from there the run reaches the entry of `mle_eval_par`, or an allocation failed (`AllocStop`).
 
 At that entry the arguments are the committed message at its address and the point that the transcript gives after the root. The message's length is not
 zero, at most `2 ^ log_n`, and a whole number of rows, so the callee's assertions hold for it. The point is in a block that is new since 3677, and the callee's precondition
@@ -39,9 +39,9 @@ def PostRootToMle [Host] : Prop :=
     CommitPre rt S σ T pool wp cell sc proveCommitLoc msg m0 → CommitSizes msg m0 →
     OodEntry S σ T pool wp cell sc msg sponge proof pv p m0 →
     CommitEnd rt S σ T pool wp cell sc msg m0 m1 → m1.df = false →
-    Eventually (step1 Host.exe) (fun pre => AtStop pre ∨ pre.pc = Host.addrOf (k + 3677) ∧
+    Eventually (step1 Host.exe) (fun pre => AllocStopIf (proof.length < 2 ^ 61) pre ∨ pre.pc = Host.addrOf (k + 3677) ∧
       ProverAsm.Commit.X64.Ood.Entry.AtOodHeld rt S σ T pool wp cell sc msg sponge proof pv m0 pre.data ∧
-      Eventually (step1 Host.exe) (fun st => AtStop st ∨
+      Eventually (step1 Host.exe) (fun st => AllocStop st ∨
         let point := (sampledN (rootObserved sponge (commitRoot m0 msg)) (proveCommitLoc.logN m0)).1
         st.pc = Kraken.label! mleEvalParLabel ∧ retOf st.data = Host.addrOf (k + 3690) ∧
         rspOf st.data = rspOf pre.data - 8#64 ∧
@@ -60,10 +60,10 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ : RtState} {T : Nat} {pool wp ce
   {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {m : MachineData} {k : Nat}
 
 /-- **From `ood_sample`'s start to the entry of `mle_eval_par`**: the arguments, the point's `Vec` in the frame and its block, new since the start, and
-the callee's precondition; or a stop. -/
+the callee's precondition; or a failed allocation. -/
 theorem sample_to_mle (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hsv : ProverAsm.Transcript.X64Tier.SampleVec.CallSpec rt Sr)
     (hSr : Sr + 8 ≤ S) (h : OodPre rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨
+    Eventually (step1 Host.exe) (fun st => AllocStop st ∨
       let point := (sampledN sponge (proveOodLoc.logN m)).1
       st.pc = Kraken.label! mleEvalParLabel ∧ retOf st.data = Host.addrOf (k + 3690) ∧ rspOf st.data = rspOf m - 8#64 ∧
       reg st.data .rdi = frameAt m 1344 ∧ reg st.data .rsi = proveOodLoc.stack m ∧
@@ -74,7 +74,7 @@ theorem sample_to_mle (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code
   have hA0 := start_at (k := k) (P := P0 m) (H := fun _ _ => False) h hS
     (fun _ hp => outO_not (S := S) (σ0 := σ) (pool := pool) (wp := wp) (T := T) (sc := sc) (buf := buf) (cap0 := cap0) hp) rfl
   refine c0_step hp hA0 fun st1 hm hpc hret =>
-    (sv_call .rfl h hSr ((hsv.toIn _).mono fun _ hs => hs.atStop) hA0 hm hpc hret).bind fun s hs => ?_
+    (sv_call .rfl h hSr (hsv.toIn _) hA0 hm hpc hret).bind fun s hs => ?_
   rcases hs with hA | hs
   swap
   · exact .done _ (.inl hs)
@@ -134,9 +134,9 @@ end
 theorem PostRootToMle_holds [Host] : PostRootToMle := by
   intro rt S Sx Sr σ T pool wp cell sc msg sponge proof pv p m0 m1 k _ hp _ hAR hSx hsv hSr h hsz e hq hdf
   refine (ood_entry_msgIn hp .rfl (hAR.toIn _ _) hSx h e hq hdf).mono fun pre hs => ?_
-  rcases hs with ⟨hpc, ⟨hat, hmsg⟩, -⟩ | hs
+  rcases hs with ⟨hpc, ⟨hat, hmsg, -⟩, -⟩ | hs
   swap
-  · exact .inl hs.1
+  · exact .inl hs
   refine .inr ⟨hpc, hat, ?_⟩
   obtain ⟨σ', lines, buf, cap, hpre, ha, -, hw, -⟩ := hat
   obtain ⟨d, pc⟩ := pre

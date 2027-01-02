@@ -150,7 +150,7 @@ theorem oodStartC (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
     OodStart S sT 2 pE wE cellW (scW C) (zs 1024) (mC G C) := by
   have e := ood_entry_two hF hT hS
   have hfa : (frameAt (mC G C) 8).toNat = 0x20100008 := (fr_nat (k := 8) (by decide))
-  refine ⟨e.tables, e.vtables, e.worker, e.safe, e.frame, e.regs, e.scratch, e.inTask, fun r hr => ?_, fun q hq => ?_⟩
+  refine ⟨e.tables, e.vtables, e.worker, e.safe, e.frame, e.regs, e.scratch, e.inTask, fun r hr => ?_, fun q hq => ?_, fun q hq ho => ?_⟩
   · obtain ⟨A, h1, h2⟩ := region_at hF (List.mem_append_left _ (lateRo_fixed (List.mem_append_left _ hr)))
     refine .inl ?_
     rw [hfa, h1, nat_ofNat (by omega)]
@@ -161,6 +161,11 @@ theorem oodStartC (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
     have hk : StackAt (mC G C) S 0x200F0000 0x20100000 := stack_commit hS
     have h2 := hk.inside hs
     have h3 := (WarmProve.fixed_off hF (slot_fixed claim_mem) hq).1
+    omega
+  · obtain ⟨e1, h1, h2⟩ := hF.slot "__errno_location" (by decide +kernel)
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Runtime.range_offset hq
+    have h3 := (ProverAsm.Witness.TwoState.own_at ho).1
+    rw [e1, nat_add (by omega)] at h3
     omega
 
 theorem preL (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) (h8 : 8 ≤ S) :
@@ -416,7 +421,7 @@ theorem at2656L (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) (h8
     exact (area_regs (lo := 0x200F0000) (R := 0x20100000) (rs := [(fr 536, 224)]) (by decide) (List.pairwise_singleton _ _)).regions hF (stackL hS)
   · rw [traceBlocksL]
     exact ⟨fun _ h => absurd h List.not_mem_nil, fun q h => absurd h (hno q), fun q h => absurd h (hno q), fun _ q h => absurd h (hno q),
-      fun q h => absurd h (hno q)⟩
+      fun q h => absurd h (hno q), fun q h => absurd h (hno q)⟩
   · rw [traceBlocksL]
     exact lateL hF hS
   · rw [show proveCommitLoc.msg (mL G C) = proveCommitLoc.msg (mC G C) from congrArg (BitVec.ofNat 64) (hw 1832 (by decide)), msg_commit]
@@ -494,7 +499,7 @@ theorem c501_premises : ∃ (k : Nat) (m : MachineData), Placed ProverX64V3Clmul
 example : ∃ k m, Eventually (step1 Host.exe) (fun s => AtStop s ∨ s.pc = Host.addrOf (k + 3267)) ⟨m, Host.addrOf (k + 2656)⟩ := by
   obtain ⟨k, m, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := c501_premises
   exact ⟨k, m, (Deployment.C5.Target.PreCommitPacket_holds _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ m k h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13
-    h14).mono fun _ h => h.imp_right And.left⟩
+    h14).mono fun _ h => h.imp AllocStop.atStop And.left⟩
 
 #guard_axioms c501_premises
 

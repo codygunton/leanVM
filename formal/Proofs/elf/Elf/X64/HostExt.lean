@@ -129,7 +129,7 @@ private theorem parts (hX : lay.structuralOkExt spec X = true) :
   exact ⟨h1, h2, h3, h4, h5, h6, nodup_of_labelKeys (allDistinct_sound h7)⟩
 
 /-- Each section has one size for each directive. -/
-private theorem dirSizes_ext (hX : lay.structuralOkExt spec X = true) :
+theorem dirSizes_ext (hX : lay.structuralOkExt spec X = true) :
     ∀ s ∈ lay.sortedSectionsExt spec X, s.dirSizes.length = s.prog.length := by
   intro s hs
   rcases List.mem_append.mp ((mem_sortByVaddr _ s).mp hs) with h | h

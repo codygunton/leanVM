@@ -310,12 +310,13 @@ def openVtables : List (Label × Label) :=
 (`openJobTables`), their jump tables (`openJumps`), the `tls_index`es of `IN_TASK`, `SCRATCH` (which
 `transform`'s and `rows`' jobs read) and `WORKER_ID` (which jobs' trampolines read), the `call_mut` slot of the
 vtable that `MerkleBuilder::absorb` hands to `Once::call` when the recursive prover's commitments first claim a block
-(`claimOnceSlot`), the vtables of the jobs that it and its callees publish (`drain` reads their `call` slot after the
-call wrote its frame), and `grind`'s closure vtable, as `pcsOpenRo` has them. -/
+(`claimOnceSlot`) and the GOT slot of `__errno_location`, which that `Once::call` loads, the vtables of the jobs that it
+and its callees publish (`drain` reads their `call` slot after the call wrote its frame), and `grind`'s closure vtable,
+as `pcsOpenRo` has them. -/
 def openRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
   tableRegions openJobTables ++ jumpRegions openJumps ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-    [ProverAsm.Statement.Commit.X64.claimOnceSlot] ++
+    [ProverAsm.Statement.Commit.X64.claimOnceSlot, (gotAddr "__errno_location", 8)] ++
     vtableRegions (dispatchVtables (openVtables ++ whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables)) ++
     [(addrOf TranscriptTier.grindVtableLabel, 48)]
 
@@ -407,13 +408,14 @@ def OpenArgs.taken (a : OpenArgs) (d : DataMem) : List (BitVec 64 × Nat) :=
 
 /-- The regions the call reads or writes, besides the heap blocks it takes: the `ProverState`, the
 stack's `Vec`, the `ProverData`, the `WhirConfig` and its three buffers, the claims and their
-points, the `RingSwitchOpen`, its claim, the claim's point and slices. -/
+points, the `RingSwitchOpen`, its claim, the claim's point and slices. A claim on a column of one row has an empty
+point: its buffer's address is not stated, as no state says where it is. -/
 def OpenArgs.regions (a : OpenArgs) : List (BitVec 64 × Nat) :=
   [(a.ps, proverStateBytes), (a.stackVec, 24), (a.data, proverDataBytes), (a.config, whirConfigBytes),
     (a.claims, stackClaimBytes * a.rest.length), (a.ring, ringOpenBytes), (a.ringBufs.claims, ringClaimBytes),
     (a.ringBufs.point, 24 * a.point.length), (a.ringBufs.slices, 24 * a.slices.length)] ++
     a.configBufs.regions a.levels.length ++
-    (List.zip a.claimPtrs a.rest).map fun pc ↦ (pc.1, 24 * (pointOf a.μ pc.2).lowPoint.length)
+    ((List.zip a.claimPtrs a.rest).map fun pc ↦ (pc.1, 24 * (pointOf a.μ pc.2).lowPoint.length)).filter (0 < ·.2)
 
 /-- `open_batch_mixed_whir_stacked`'s entry state, with `S` bytes of stack: the runtime at `σ`, the
 pool set up with the workers' scratches `sc`; RSP `8` mod `16` (the call's alignment), the direction
@@ -429,13 +431,16 @@ the stack, the scratches, the regions and the blocks (`SharedApart`, which the r
 needs). What the jobs read and no code writes (`openRo`: their constants at their labels, aligned, `TablesAt`; their
 jump tables, `JumpTab`; the `tls_index`es of `SCRATCH` and `WORKER_ID` with offset `0`, `TlsIndexAt`, and
 `IN_TASK`'s; the `call_mut` slot of the claim's `Once` vtable holding its closure, `ClaimOnceVtableAt`, as in
-`CommitPre`; the jobs' vtables and `grind`'s) is off the stack, none of the runtime's or the pool's, apart from the
+`CommitPre`; the GOT slot of `__errno_location`, which `Once::call` loads, `OnceErrnoSlot`, as `OncePre` asks it; the
+jobs' vtables and `grind`'s) is off the stack, none of the runtime's or the pool's, apart from the
 regions and the blocks and from the scratches, but may share bytes (`RegionsRo`: the linker merges equal constants and
-may make one `tls_index` for the module); the workers' scratches are off the stack, which the dispatches need.
+may make one `tls_index` for the module); no byte of the workers' scratches is on the stack or the return
+address, which the dispatches need (by byte, as `InlineDispatchPre` has it: a line of capacity `0` holds none, and its
+pointer is not stated).
 `SCRATCH`'s `@DTPOFF` is `sc.off` (`ScratchDtpoff`: `transform`'s jobs reach the scratch through `__tls_get_addr`
 and it), and `__cxa_thread_atexit_impl` is linked (`CxaThreadAtexitLinked`: a thread's first use of its `SCRATCH`
 registers the destructor through it, and else std's list of destructors, which no clause gives), as `TransformMore`
-has them. -/
+has them. The claims, the ring claim among them, are at most `maxStackedClaims`: the code panics with more. -/
 def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
@@ -463,16 +468,18 @@ def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     SharedApart σ S pool wp T cell sc (a.regions ++ a.owned ++ a.psBufs.blocks) m [] ∧
     TablesAt m S openJobTables ∧ (∀ j ∈ openJumps, JumpTab m.dmem j.1 j.2.length fun i ↦ j.2.getD i "") ∧
     TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
-    RodataSafe σ pool wp T m.dmem openRo ∧ ScratchPre T sc openRo ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
-    ProverAsm.Statement.Commit.X64.ClaimOnceVtableAt m.dmem ∧ ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked
+    RodataSafe σ pool wp T m.dmem openRo ∧ ScratchPre T sc openRo ∧ (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
+    ProverAsm.Statement.Commit.X64.ClaimOnceVtableAt m.dmem ∧ OnceErrnoSlot S m ∧ ScratchDtpoff sc.off ∧
+    CxaThreadAtexitLinked ∧ a.rest.length + 1 ≤ LeanVM.Protocol.Verifier.maxStackedClaims
 
 /-- `open_batch_mixed_whir_stacked`'s return: the `ProverState` at `ps` holds a state of some sponge
 and a proof and openings in live heap blocks, and, if the program accepts along the honest script
 (`Accepts`): if the specification's run writes the bytes `r`, the call returns `Ok` and
 `into_proof`'s bytes are those before the call with `r` inserted after the proof
 (`ProverAsm.Model.Transcript.proveFrom_intoProof`'s form); if a proof-of-work search finds no
-nonce, it returns `Err`. The callee-saved registers are kept and the direction flag clear; the runtime
-and the pool after it as `DispatchRt` states (its GOT slots holding its functions, the workers'
+nonce, it returns `Err`. The callee-saved registers are kept and the direction flag clear; the mapped memory is
+kept but the runtime's, the workers' old lines and the blocks that the call takes (`SavedOff`: `free` may unmap
+its pages); the runtime and the pool after it as `DispatchRt` states (its GOT slots holding its functions, the workers'
 scratches some lines, the pool ready for the next dispatch), the taken blocks and the `ProverState`'s
 old buffers the ones it may hand back; `IN_TASK` is clear; memory changes only in the `ProverState`,
 those blocks, `IN_TASK` and where code that dispatches may write (`DispatchMem`, the scratches with
@@ -481,7 +488,8 @@ def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     (sc : Scratches) (a : OpenArgs) (m m' : MachineData) : Prop :=
   ∃ σ' sponge' proof' openings' bufs',
     (∃ lines', DispatchRt rt σ σ' pool wp cell T sc (a.owned ++ a.psBufs.blocks) lines' m m') ∧
-    Saved m m' ∧ m'.df = false ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    SavedOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions (a.owned ++ a.psBufs.blocks) p) m m' ∧
+    m'.df = false ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     (∀ b ∈ bufs'.blocks, b ∈ σ'.live) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRegions ((a.ps, proverStateBytes) :: a.owned ++ a.psBufs.blocks) p) ∧
@@ -520,7 +528,7 @@ structure Frames where
 functions (`placed`) and under the runtime's contracts (the dispatcher's block of thread-local
 storage at `tb`, its `WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`), with the stack of
 `openStack F.calls` bytes. The parameters are free until the end theorem fixes them from the
-ingested code, as `Commit.X64.Theorems`'s. -/
+ingested code. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) : Prop where
   /-- `open_batch_mixed_whir_stacked` writes the specification's ring switch and opening. -/
   «open» : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →

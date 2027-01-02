@@ -16,6 +16,8 @@ public import ProverAsm.Commit.X64.Absorb.ASpec
 
 `Deployment.C5.Target.C503`. The entry of `MerkleBuilder::absorb`.
 
+**No end theorem uses this theorem today**: it is C2.07:absorb with the contracts of the callees as premises.
+
 The variables, and how each is read from the record:
 
 - `k : ℕ`: the directive where the code is placed on the record's host (`placeOf`)
@@ -78,29 +80,29 @@ def rowC5_03 : Row :=
       atStop s_f "le#4" (fun _ ↦ decide (hashManyStack c503Sm + ProverAsm.Commit.X64.Absorb.fsz ≤ c503S)) argsText s!"Sh = {c503Sm}, S = {c503S}",
       .notChecked "MemcpySpec" "a contract over all states",
       atStop s_f "le#5" (fun _ ↦ decide (c503Sm + ProverAsm.Commit.X64.Absorb.fsz ≤ c503S)) argsText s!"Sm = {c503Sm}, S = {c503S}",
-      .notChecked "CompleteSpec" "a contract over all states",
+      .notChecked "CompleteRuns" "a contract over all states",
       atStop s_f "le#6" (fun _ ↦ decide (c503Sc + ProverAsm.Commit.X64.Absorb.fsz ≤ c503S)) argsText s!"Sc = {c503Sc}, S = {c503S}",
-      rtPreK s_f "pre.AbsorbPre.RtPre" 0 c503S,
-      dfK s_f "pre.AbsorbPre.df",
-      atStop s_f "pre.AbsorbPre.eq_hMod" (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 8)) fun s ↦ s!"rsp {s.reg .rsp}",
-      builderAtK s_f "pre.AbsorbPre.BuilderAt" (·.reg .rdi),
-      atStop s_f "pre.AbsorbPre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rdi)) (builderBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
-      builderPK s_f "pre.AbsorbPre.FlagsAt" (·.reg .rdi) fun s v ↦ flagsAtB s v,
-      builderPK s_f "pre.AbsorbPre.LeafOk" (·.reg .rdi) fun _ v ↦ leafOkB v.st.leaves,
-      builderLiveK s_f "pre.AbsorbPre.forall" (·.reg .rdi),
-      atStop s_f "pre.AbsorbPre.toNat" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: first := (reg m rsi).toNat",
-      builderPK s_f "pre.AbsorbPre.le" (·.reg .rdi) fun s v ↦ decide ((s.reg .rsi).toNat ≤ v.st.numLeaves),
-      atStop s_f "pre.AbsorbPre.toNat#2" (fun _ ↦ true) argsText "chosen: xs := the RCX words at RDX",
-      atStop s_f "pre.AbsorbPre.KsAt" (fun s ↦ ksAtB s (s.reg .rdx) (ksOf s (s.reg .rdx) (s.reg .rcx).toNat)) argsText "xs: the RCX words at RDX",
-      atStop s_f "pre.AbsorbPre.lt" (fun s ↦ decide (8 * (s.reg .rcx).toNat < 2 ^ 63)) argsText,
-      atHost s_f "pre.AbsorbPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s c503S absorbTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
-      claimOnceK s_f "pre.AbsorbPre.ClaimOnceVtableAt",
-      regionsK s_f "pre.AbsorbPre.Regions" c503S (fun _ s ↦
+      rtPreK s_f "AbsorbPre.RtPre" 0 c503S,
+      dfK s_f "AbsorbPre.df",
+      atStop s_f "AbsorbPre.eq_hMod" (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 8)) fun s ↦ s!"rsp {s.reg .rsp}",
+      builderAtK s_f "AbsorbPre.BuilderAt" (·.reg .rdi),
+      atStop s_f "AbsorbPre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rdi)) (builderBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
+      builderPK s_f "AbsorbPre.FlagsAt" (·.reg .rdi) fun s v ↦ flagsAtB s v,
+      builderPK s_f "AbsorbPre.LeafOk" (·.reg .rdi) fun _ v ↦ leafOkB v.st.leaves,
+      builderLiveK s_f "AbsorbPre.forall" (·.reg .rdi),
+      atStop s_f "AbsorbPre.toNat" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: first := (reg m rsi).toNat",
+      builderPK s_f "AbsorbPre.le" (·.reg .rdi) fun s v ↦ decide ((s.reg .rsi).toNat ≤ v.st.numLeaves),
+      atStop s_f "AbsorbPre.toNat#2" (fun _ ↦ true) argsText "chosen: xs := the RCX words at RDX",
+      atStop s_f "AbsorbPre.KsAt" (fun s ↦ ksAtB s (s.reg .rdx) (ksOf s (s.reg .rdx) (s.reg .rcx).toNat)) argsText "xs: the RCX words at RDX",
+      atStop s_f "AbsorbPre.lt" (fun s ↦ decide (8 * (s.reg .rcx).toNat < 2 ^ 63)) argsText,
+      atHost s_f "AbsorbPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s c503S absorbTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
+      claimOnceK s_f "AbsorbPre.ClaimOnceVtableAt",
+      regionsK s_f "AbsorbPre.Regions" c503S (fun _ s ↦
         let v := bviewAt (·.reg .rdi) s
         (s.reg .rdx, 8 * (ksOf s (s.reg .rdx) (s.reg .rcx).toNat).length) :: builderRegions (s.reg .rdi) v.np v.up v.ups v.fp v.st
           ++ tableRegions absorbTables ++ [claimOnceSlot]),
-      onceErrnoK s_f "pre.AbsorbPre.OnceErrnoOk" (·.reg .rdi) 304 c503S,
-      errnoNotOwnedK s_f "pre.AbsorbPre.forall#2",
+      onceErrnoK s_f "AbsorbPre.OnceErrnoOk" (·.reg .rdi) 304 c503S,
+      errnoNotOwnedK s_f "AbsorbPre.forall#2",
 { codeAt (symOf (ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code)) s_f with name := "+ the code of placement 1 in memory" },
 { codeAt (symOf (ProverX64V3Clmul.Commit.MerkleProgressClosure0.code)) s_f with name := "+ the code of placement 2 in memory" },
 { codeAt (symOf (ProverX64V3Clmul.Commit.MerkleProgressClosure02.code)) s_f with name := "+ the code of placement 3 in memory" }] }

@@ -447,7 +447,7 @@ theorem turns_stop (h : IpRun Stp D x k ka kf kr N0 P Bad c m0) :
     rcases hs with hs | hs | hs
     · exact .done _ (.inl (h.stop s hs))
     · exact .done _ (.inr ⟨_, hs, fun _ _ => trivial⟩)
-    · exact (h.lib.segEnd hs).monoR fun s' ⟨fr, hs'⟩ => .inr ⟨fr, hs', fun _ _ => trivial⟩
+    · exact (h.lib.segEnd hs).monoR fun s' hs' => hs'.elim (fun ⟨fr, hs'⟩ => .inr ⟨fr, hs', fun _ _ => trivial⟩) fun hs' => .inl (h.stop s' hs')
   · refine (sinkSpecR_of_sinkSpec h.sink γ.rt P.k (P.first + i * 2 ^ P.k) (P.blk (P.first + i * 2 ^ P.k)) m1
       (A.called h hF.hi hC)).monoR fun st' hr => ?_
     rcases hr with ⟨hpc, hrsp, ⟨σ, hr1⟩, hr2⟩ | hr

@@ -35,7 +35,7 @@ import ProverAsm.Heavy
 - **`tableFillReturn_at`**, **`buildProgress_at`**: these two clauses with one more fact of the state: `Entry` at a call of a fill, `TausFit` at the build's entry. The other premises have names and are on the
   sizes and the code only.
 - `TraceAt.today`, `BuildPre.today`, `TableFillPre.today`, `ImageLink.today`, `LeftReady.frozen`: a frozen premise gives the premise that the proofs of today take.
-- `fillClaimIn_placed`: with 51,608 bytes of stack above the library's and `keccak_f` placed, the claims of each fill run confined, for a buffer of `bytecode_count` at any multiple of 4. So `h_fillClaims` asks
+- `fillClaimS_placed`: with 51,608 bytes of stack above the library's and `keccak_f` placed, the claims of each fill run confined, for a buffer of `bytecode_count` at any multiple of 4. So `h_fillClaims` asks
   nothing at the sizes of the prover.
 - `sortHole_placed`, `paddingKept_placed`: the conclusions of `h_sortHole` and `h_paddingKept` from the placed code, for the stacks that the code takes.
 - **`not_p05`**: the frozen `P05` is false if one call of a fill has the frozen precondition, a window over the caller's `IN_TASK` byte whose column has another byte than 0 there, and an execution that meets no stop.
@@ -149,8 +149,9 @@ theorem BuildPre.today {loc : BuildLoc} {a : BuildArgs} (h : BuildPre rt S σ T 
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10.today, fun d hd ↦ (h11 d hd).today, h12⟩
 
 theorem TableFillPre.today {kind : TableKind} {a : FillArgs} (h : TableFillPre rt S σ T p wp cell tb sc kind a m) : ProverAsm.Contract.Layout.TableFillPre rt S σ T p wp cell tb sc kind a m := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12.today, h13, fun d hd ↦ ⟨(h14 d hd).1.today, (h14 d hd).2⟩, h15⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12.today, h13, fun d hd ↦ ⟨(h14 d hd).1.today, (h14 d hd).2⟩, h15,
+    ⟨fun r hr ↦ h16.1 r ((List.filter_sublist.append_right _).subset hr), h16.2.sublist (List.filter_sublist.append_right _)⟩, h17⟩
 
 theorem FillInv.today {kind : TableKind} {y : FillEnv} {a : FillArgs} {bl : List (BitVec 64 × Nat)} (h : FillInv kind y a bl d) : ProverAsm.Contract.Layout.FillInv kind y a bl d :=
   let ⟨h1, h2, h3, h4⟩ := h
@@ -219,9 +220,9 @@ theorem freshPlacement : P05FreshPlacement rt S tb off := fun e σ σ' line T p 
 theorem FillClaimIn.of_today {kind : TableKind} (h : ProverAsm.Layout.TableFill.FillClaimIn rt Sd kind) : FillClaimIn rt Sd kind :=
   fun T y vt a bl cell c hc m ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9⟩ ↦ h T y vt a bl cell c hc m ⟨a1, a2, a3, a4, a5, a6, a7, a8.today, a9⟩
 
-/-- **The claims of each fill run confined**, from the placed code, if a claim has the stack that `KECCAK`'s takes. -/
-theorem fillClaimIn_placed (hb : BodiesPlaced FillBodies) (hk : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code k) (h1 : rt.budget + 51608 ≤ Sd) (h2 : 51888 ≤ Sd)
-    (kind : TableKind) : ProverAsm.Layout.TableFill.FillClaimIn rt Sd kind := by
+/-- **The claims of each fill run confined**, to any stops that `FillStop` allows, from the placed code, if a claim has the stack that `KECCAK`'s takes. -/
+theorem fillClaimS_placed (hb : BodiesPlaced FillBodies) (hk : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code k) (h1 : rt.budget + 51608 ≤ Sd) (h2 : 51888 ≤ Sd)
+    (kind : TableKind) : ProverAsm.Layout.TableFill.FillClaimS rt Sd kind := by
   obtain ⟨b1, b2, b3, b4, b5, b6, b7⟩ := fill_claims (B := rt.budget) (Sd := Sd) h1 h2
   obtain ⟨_, tS⟩ := hb ProverX64V3Clmul.Witness.Closure0Closure22.code (by simp [FillBodies])
   obtain ⟨_, tD⟩ := hb ProverX64V3Clmul.Witness.Closure0Closure23.code (by simp [FillBodies])
@@ -233,13 +234,13 @@ theorem fillClaimIn_placed (hb : BodiesPlaced FillBodies) (hk : ∃ k, NativeRus
   obtain ⟨_, pF⟩ := hb ProverX64V3Clmul.Field.Gf264Frobenius.code (by simp [FillBodies])
   obtain ⟨_, pK⟩ := hk
   cases kind with
-  | arith x => exact fun _ _ _ _ _ _ ↦ ProverAsm.Contract.Layout.FillTramp.Arith.arith_claim x inferInstance tA pC le_rfl b4
-  | set => exact fun _ _ _ _ _ _ ↦ ProverAsm.Contract.Layout.FillTramp.Set.set_claim inferInstance tS pC le_rfl b1
-  | deref => exact fun _ _ _ _ _ _ ↦ ProverAsm.Contract.Layout.FillTramp.Deref.deref_claim inferInstance tD pC le_rfl b2
-  | jump => exact fun _ _ _ _ _ _ ↦ ProverAsm.Contract.Layout.FillTramp.Jump.jump_claim inferInstance tJ pC pI pF le_rfl b3
-  | keccak => exact (ProverAsm.Layout.TableFill.keccak_claim tK pC pK b5 b6 b7).claim
+  | arith x => exact fun _ _ _ _ _ _ _ hst ↦ ProverAsm.Contract.Layout.FillTramp.Arith.arith_claim x hst tA pC le_rfl b4
+  | set => exact fun _ _ _ _ _ _ _ hst ↦ ProverAsm.Contract.Layout.FillTramp.Set.set_claim hst tS pC le_rfl b1
+  | deref => exact fun _ _ _ _ _ _ _ hst ↦ ProverAsm.Contract.Layout.FillTramp.Deref.deref_claim hst tD pC le_rfl b2
+  | jump => exact fun _ _ _ _ _ _ _ hst ↦ ProverAsm.Contract.Layout.FillTramp.Jump.jump_claim hst tJ pC pI pF le_rfl b3
+  | keccak => exact (ProverAsm.Layout.TableFill.keccak_claim tK pC pK b5 b6 b7)
 
-/-- The claims of today at each stack, from `fillClaimIn_placed` and, where a claim has less stack or `keccak_f` is not placed, from `h_fillClaims`. -/
+/-- The claims of today at each stack, from `fillClaimS_placed` and, where a claim has less stack or `keccak_f` is not placed, from `h_fillClaims`. -/
 theorem fillClaims_today (hb : BodiesPlaced FillBodies) (h1 : S ≤ Sd) (h2 : Sd ≤ Sw)
     (h_fillClaims : ∀ Sd kind, S ≤ Sd → Sd ≤ Sw → (Sd < rt.budget + 51608 ∨ Sd < 51888 ∨ ¬ ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code k) →
       FillClaimIn rt Sd kind → ProverAsm.Layout.TableFill.FillClaimIn rt Sd kind)
@@ -247,7 +248,7 @@ theorem fillClaims_today (hb : BodiesPlaced FillBodies) (h1 : S ≤ Sd) (h2 : Sd
   by_cases hc : Sd < rt.budget + 51608 ∨ Sd < 51888 ∨ ¬ ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code k
   · exact h_fillClaims Sd kind h1 h2 hc h
   · simp only [not_or, Nat.not_lt] at hc
-    exact fillClaimIn_placed hb (Classical.not_not.mp hc.2.2) hc.1 hc.2.1 kind
+    exact (fillClaimS_placed hb (Classical.not_not.mp hc.2.2) hc.1 hc.2.1 kind).claim
 
 /-! ## The sort and the padding, from the placed code -/
 
@@ -275,7 +276,7 @@ theorem tableFillReturn_at
     P05TableFillReturnAt rt S Sw Sf Sd cell tb off := by
   intro hb h h1 h2 h3 h4 hm v kind hk hD σ T p wp sc a ht hoff m ⟨_, hP, R, hE⟩
   have hD := fillClaims_today (fun c hc ↦ hb c (List.mem_append_right _ hc)) h1 h2 h_fillClaims hD
-  exact ProverX64V3Clmul.Shim.PoolEntry.fillReturn_of_clause (ProverX64V3Clmul.Shim.PoolEntry.fillClause_placed hb h h1 h2 h3 h4 hm hk hD.claimAt) σ T p wp sc { a with reads := R } hoff m ⟨hE, hP⟩
+  exact ProverX64V3Clmul.Shim.PoolEntry.fillReturn_of_clause (ProverX64V3Clmul.Shim.PoolEntry.fillClause_placed hb h h1 h2 h3 h4 hm hk hD.claimAt) σ T p wp sc { a with reads := R } hoff inferInstance ProverAsm.Layout.TableFill.stopsOk_atStop m ⟨hE, hP⟩
 
 /-- `FillGap` at the call gives the fact of `P05TableFillReturnAt`, with the bytes `a.reads`. -/
 theorem fillEntry_of_gap {σ : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {kind : TableKind} {a : FillArgs} {m : MachineData} (h : TableFillPre rt Sf σ T p wp cell tb sc kind a m)
@@ -287,7 +288,7 @@ open ProverAsm.Contract.Prove.Progress ProverAsm.Layout.X64.Build ProverAsm.Layo
 /-- **The pool over the build, at each entry with `TausFit`**, from six named premises:
 
 - `h_fillClaims`: the claims of a fill that run confined for a buffer of `bytecode_count` at a multiple of 8 do so at a multiple of 4. It is asked only where a claim has less stack than the claims of `KECCAK`
-  take, or where `keccak_f` is not placed: else `fillClaimIn_placed` proves it;
+  take, or where `keccak_f` is not placed: else `fillClaimS_placed` proves it;
 - `h_claimRoom`: if `S` is more than the least stack of the library, a worker's stack holds the frames of a claim above `S`;
 - `h_sortHole`, `h_paddingKept`: the sort and `Table::padding` leave the hole unmapped, and `Table::padding` keeps the other live blocks (`sortHole_placed`, `paddingKept_placed`);
 - `h_lanesCode`, `h_linearCode`: two functions that the build runs are placed. The frozen list `BuildBodies` does not name them. -/
@@ -359,7 +360,7 @@ theorem buildProgress_at
   have hC := contracts_up hrc.1 h1
   have hf : FillsRun AtStop (rt.withBudget S) Sbuild k T p wp cell tb sc :=
     S4.fills_run (Sr := Sr) (Sp := Sp) hpk hs.lib hSf hC.2.2.2.2.2.2.2.2.1 hNC hSp (h_paddingKept Sp hPad) (fillsSpecOn_withBudget hfs)
-  refine (build_run hc hs (buildLibs_of_contracts hrc hMem hRA hRes hBL htb hoff h1 h2 h3 h4 (h_sortHole Ss hSort) hf)
+  refine (build_run hc hs (buildLibs_of_contracts hrc hMem hRA (.of_spec hRes) (.of_spec hBL) htb hoff h1 h2 h3 h4 (.of_spec (h_sortHole Ss hSort)) hf)
     hC.2.2.2.2.2.2.2.2.2.2.2.1 hC.2.2.1 hC.1 hcpyM (buildPreAt_withBudget.2 hpre.held.1) hτ hpre.held.2).mono fun st hx ↦ ?_
   rcases hx with hx | ⟨hpc, hq⟩
   · exact .inr hx
@@ -421,5 +422,5 @@ end Frozen.P05
 #guard_axioms Frozen.P05.frozen_p05_of
 #guard_axioms Frozen.P05.tableFillReturn_at
 #guard_axioms Frozen.P05.buildProgress_at
-#guard_axioms Frozen.P05.fillClaimIn_placed
+#guard_axioms Frozen.P05.fillClaimS_placed
 #guard_axioms Frozen.P05.not_p05

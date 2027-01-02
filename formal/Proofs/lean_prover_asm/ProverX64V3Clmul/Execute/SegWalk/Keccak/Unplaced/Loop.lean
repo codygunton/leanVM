@@ -115,6 +115,21 @@ theorem written_le {flags : KeccakFlags} (h : flags.place = none) :
   simp only [KeccakFlagBits.written, h]
   split <;> decide
 
+/-- **The writes from the loop's head** before the first one: `written` iterations. -/
+theorem unplaced_loop (hI : IterOk ρ k c la hk ks) {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {lanes : KeccakState} {w : List Nat × UInt64}
+    {s : SegMem GPow} {base : Nat} (hpl : flags.place = none) (P : Pre c mo tail b8 cap out x flags la hk ks) (sd : Side c) (hfit : CountsFit 1 s) (hnb : s.seg.nbump + 13 < 2 ^ 8)
+    (hrm : Room ρ s 1 14) {st : MachineState} (hH : HeadAt k c la hk ks lanes flags w base s 0 st) :
+    Eventually ρ.tr (Goal ρ k c la hk ks lanes flags w base s) st := by
+  refine PutEach.loop (n := flags.written)
+    (fun j st ↦ j < flags.written ∧ HeadAt k c la hk ks lanes flags w base s j st)
+    (Q := Goal ρ k c la hk ks lanes flags w base s)
+    (fun j hj st ⟨_, hH⟩ ↦ (hI mo tail b8 cap out x flags lanes w s base hpl P sd hfit hnb hrm j
+      hj st hH).monoR fun st' h ↦ ?_)
+    (fun st ⟨h, _⟩ ↦ absurd h (Nat.lt_irrefl _)) ⟨(written_le hpl).1, hH⟩
+  rcases h with ⟨h1, h2⟩ | h
+  · exact .inl ⟨h1, h2⟩
+  · exact .inr h
+
 /-- **The unplaced write** (`UnplacedSpec`): the entry to the loop's head, then `written`
 iterations. -/
 theorem unplaced_of (hE : EntryOk ρ k c la hk ks) (hI : IterOk ρ k c la hk ks) :
@@ -124,18 +139,9 @@ theorem unplaced_of (hE : EntryOk ρ k c la hk ks) (hI : IterOk ρ k c la hk ks)
     cases h : flags.place with
     | none => rfl
     | some _ => rw [h] at hpl; cases hpl
-  obtain ⟨hw0, -⟩ := written_le hpl'
   refine (hE mo tail b8 cap out x flags lanes w s base m hpl' P B (hrm.mono (by decide) le_rfl)).bindR fun st hst ↦ ?_
   rcases hst with hH | hS
-  · refine PutEach.loop (n := flags.written)
-      (fun j st ↦ j < flags.written ∧ HeadAt k c la hk ks lanes flags w base s j st)
-      (Q := Goal ρ k c la hk ks lanes flags w base s)
-      (fun j hj st ⟨_, hH⟩ ↦ (hI mo tail b8 cap out x flags lanes w s base hpl' P sd B.fit B.nbump (hrm.mono (by decide) le_rfl) j
-        hj st hH).monoR fun st' h ↦ ?_)
-      (fun st ⟨h, _⟩ ↦ absurd h (Nat.lt_irrefl _)) ⟨hw0, hH⟩
-    rcases h with ⟨h1, h2⟩ | h
-    · exact .inl ⟨h1, h2⟩
-    · exact .inr h
+  · exact unplaced_loop hI hpl' P sd B.fit B.nbump (hrm.mono (by decide) le_rfl) hH
   · exact .done _ (.inr (.inr hS))
 
 end

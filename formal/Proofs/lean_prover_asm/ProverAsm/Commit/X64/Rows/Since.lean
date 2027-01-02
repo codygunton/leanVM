@@ -12,7 +12,7 @@ statement's
 dispatch may change), and the new live blocks: `bs`, and the lines of the scratches.
 
 - `Since.step`: across a stretch that may dispatch, and that may free blocks that were not live at the entry.
-- `Since.post`: at the return, `RowsPost`.
+- `Since.post`: at the return, `RowsPostOff`.
 -/
 
 namespace ProverAsm.Commit.X64.Rows
@@ -73,12 +73,12 @@ theorem Since.back (h : Since rt S σ0 T pool wp cell sc m0 σ ls bs W m) (hsp :
   · exact hrt (.inr (.inl hq))
 
 /-- **Freed blocks that are the runtime's own at the entry need no mention**: their bytes were the runtime's or unmapped
-then, and none was live. -/
+then, and none was live but for a scratch's line. -/
 theorem unfree {freed : List (BitVec 64 × Nat)} (h : DispatchRt rt σ0 σ pool wp cell T sc freed ls m0 m)
-    (hb : ∀ q, InRegions freed q → RtMem σ0 T sc.lines m0.dmem q) (hl : ∀ b ∈ freed, b ∉ σ0.live) :
+    (hb : ∀ q, InRegions freed q → RtMem σ0 T sc.lines m0.dmem q) (hl : ∀ b ∈ freed, b ∉ σ0.live ∨ b ∈ sc.blocks T) :
     DispatchRt rt σ0 σ pool wp cell T sc [] ls m0 m := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
-  refine ⟨h1, fun b hb0 hns _ => h2 b hb0 hns fun hf => hl b hf hb0, h3, h4,
+  refine ⟨h1, fun b hb0 hns _ => h2 b hb0 hns fun hf => (hl b hf).elim (fun h => h hb0) hns, h3, h4,
     fun i hi q hq => .inl ((h5 i hi q hq).elim id (hb q)),
     fun b hb1 hn q hq => .inl ((h6 b hb1 hn q hq).elim id (hb q)),
     fun q hq => ?_, h8⟩
@@ -99,7 +99,7 @@ theorem Since.step (h : Since rt S σ0 T pool wp cell sc m0 σ ls bs W m) (hrt :
     (hk : KeptOff (fun q => RtMem σ T ls m.dmem q ∨ InRegions freed q) m.dmem m'.dmem)
     (hs : SameOutside m.dmem m'.dmem (fun q => DispatchMem S σ pool wp T { sc with lines := ls } m q ∨
       InRegions freed q ∨ W' q))
-    (hb : ∀ q, InRegions freed q → RtMem σ0 T sc.lines m0.dmem q) (hl : ∀ b ∈ freed, b ∉ σ0.live)
+    (hb : ∀ q, InRegions freed q → RtMem σ0 T sc.lines m0.dmem q) (hl : ∀ b ∈ freed, b ∉ σ0.live ∨ b ∈ sc.blocks T)
     (hn : NewLiveIn σ0 σ' T sc.lines ls' bs') :
     Since rt S σ0 T pool wp cell sc m0 σ' ls' bs' (fun q => W q ∨ W' q) m' := by
   have hrtD : ∀ {q}, RtMem σ0 T sc.lines m0.dmem q → DispatchMem S σ0 pool wp T sc m0 q := fun {q} hq => by
@@ -122,19 +122,21 @@ theorem Since.post {N start n : Nat} {lane : Nat → Array K} {ps : List Nat} {o
     (hW : ∀ q, W q → InRange (reg m0 .rdi) 24 q ∨ InRange out (8 * (n * ps.length)) q)
     (hregs : ∀ r, calleeSaved r = true → m.regs.get64 r = m0.regs.get64 r) (hdf : m.df = false)
     (hsz : 8 * (n * ps.length) < 2 ^ 63) (h0 : out ≠ 0) (h8 : out.toNat % 8 = 0)
-    (hlive : (out, 8 * (n * ps.length)) ∈ σ.live) (hnew : (out, 8 * (n * ps.length)) ∉ σ0.live)
+    (hlive : (out, 8 * (n * ps.length)) ∈ σ.live) (hnew : (out, 8 * (n * ps.length)) ∉ σ0.live ∨
+      ∃ i < T, (out, 8 * (n * ps.length)) = lineBlock (sc.lines i))
+    (hline : ∀ i < T, (out, 8 * (n * ps.length)) ≠ lineBlock (ls i))
     (hbytes : ∀ i < 8 * (n * ps.length), RtMem σ0 T sc.lines m0.dmem (out + BitVec.ofNat 64 i) ∧
       ¬scratchRet m0 S (out + BitVec.ofNat 64 i))
     (hrows : KsAt m.dmem out (rowsOut N start n lane ps)) (w0 : UsizeAt m.dmem (reg m0 .rdi) (n * ps.length))
     (w8 : UsizeAt m.dmem (off (reg m0 .rdi) 8) out.toNat)
     (w16 : UsizeAt m.dmem (off (reg m0 .rdi) 16) (n * ps.length)) :
-    RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 m := by
+    RowsPostOff rt S σ0 T pool wp cell sc N start n lane ps m0 m := by
   have hlen : (rowsOut N start n lane ps).length = n * ps.length := length_rowsOut ps
   have hla := h.disp.1.2.1
-  refine ⟨σ, out, n * ps.length, ⟨ls, h.disp, ⟨hregs, h.kept⟩, hdf, fun q hq => ?_⟩,
+  refine ⟨σ, ls, out, n * ps.length, ⟨h.disp, ⟨hregs, h.kept⟩, hdf, fun q hq => ?_⟩,
     ⟨⟨n * ps.length, w0, w8, ?_, ?_, by omega, h0, h8⟩, hrows⟩, w0,
-    ⟨(hla.2.2 _ hlive).1, (hla.2.2 _ hlive).2.1, fun i hi => ⟨.inr (.inr (hbytes i hi).1), hla.1 _ hlive i hi,
-      (hbytes i hi).2⟩⟩, hlive, .inl hnew⟩
+    ⟨⟨(hla.2.2 _ hlive).1, (hla.2.2 _ hlive).2.1, fun i hi => ⟨.inr (.inr (hbytes i hi).1), hla.1 _ hlive i hi,
+      (hbytes i hi).2⟩⟩, hlive, hnew⟩, hline⟩
   · by_cases hin : InRange out (8 * (n * ps.length)) q
     · exact absurd (.inr (.inr hin)) hq
     refine h.same q fun hx => hq ?_

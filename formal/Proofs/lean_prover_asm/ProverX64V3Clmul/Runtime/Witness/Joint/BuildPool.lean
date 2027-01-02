@@ -124,7 +124,7 @@ theorem keptK : Kept (dO G C) (dK G C) := fun q hq ↦ by
 
 /-- A region of the image is among the GOT slots or in the windows, by address. -/
 theorem image_where (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed ++ proveImageAll.writable) (hq : InRange r.1 r.2 q) :
-    q.toNat < 648 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) := by
+    q.toNat < 4744 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) := by
   obtain ⟨A, e, h⟩ := region_at hF hr
   have key : ∀ l, ImageWindows.Inside (ImageWindows.idxAddr proveLabels) (fun _ ↦ 0x4000) l r → 0x1000000 ≤ q.toNat := fun l ⟨D, e', h1, h2⟩ ↦ by
     have hD : D % 2 ^ 64 = A % 2 ^ 64 := by
@@ -269,7 +269,7 @@ theorem inTaskK (hF : HostFacts G C) : WordAt (dK G C) (tbP + addrOf inTaskDtpof
     omega))
 
 /-- A byte below the heap or of the thread's block is none of the runtime's, in no block and in no object of the call. -/
-theorem off_runK (hS : S ≤ 0x40000) (h : q.toNat < 648 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ 0x30000000 ≤ q.toNat) :
+theorem off_runK (hS : S ≤ 0x40000) (h : q.toNat < 4744 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ 0x30000000 ≤ q.toNat) :
     OffRun σC (S + 2888) 0 (fun _ ↦ False) 0 0 (mE G C) q := by
   refine ⟨fun ho ↦ by have := ownK ho; omega, fun b hb hx ↦ by have := live_at hb hx; omega, ?_⟩
   rintro (hx | hx | hx | hx)
@@ -304,7 +304,7 @@ theorem callK (hF : HostFacts G C) (hS : S ≤ 0x40000) : CallImage proveImageAl
 /-- The bytes that the call holds. -/
 noncomputable abbrev holdOfK (G C : Label → Nat) : HoldSet := warmHold σC tbP 1 0 0 (scK C) (mE G C).dmem
 
-theorem fixed_where (hF : HostFacts G C) (h : InRegions proveImageAll.fixed q) : (q.toNat < 648 ∨ 0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∧ GotApart q 1 := by
+theorem fixed_where (hF : HostFacts G C) (h : InRegions proveImageAll.fixed q) : (q.toNat < 4744 ∨ 0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∧ GotApart q 1 := by
   obtain ⟨r, hr, hq⟩ := h
   exact ⟨image_where hF (List.mem_append_left _ hr) hq, got_one ((link_ok hF).got r (List.mem_append_left _ hr)) hq⟩
 
@@ -317,8 +317,8 @@ theorem tls_where (hF : HostFacts G C) {i : Nat} (h : TlsByte (scK C) i q) (hi :
   · omega
 
 /-- **A held byte** is a GOT slot's or from the image on, and none of the runtime's slots. -/
-theorem held_where (hF : HostFacts G C) (h : (holdOfK G C).F q) : (q.toNat < 648 ∨ 0x1000000 ≤ q.toNat) ∧ GotApart q 1 := by
-  have hi : 0x1000000 ≤ q.toNat → (q.toNat < 648 ∨ 0x1000000 ≤ q.toNat) ∧ GotApart q 1 := fun h ↦ ⟨.inr h, WarmProve.got_byte hF (by omega)⟩
+theorem held_where (hF : HostFacts G C) (h : (holdOfK G C).F q) : (q.toNat < 4744 ∨ 0x1000000 ≤ q.toNat) ∧ GotApart q 1 := by
+  have hi : 0x1000000 ≤ q.toNat → (q.toNat < 4744 ∨ 0x1000000 ≤ q.toNat) ∧ GotApart q 1 := fun h ↦ ⟨.inr h, WarmProve.got_byte hF (by omega)⟩
   rcases h with h | (h | ⟨r, hr, h⟩ | h | ⟨i, hi', h⟩) | ⟨b, hb, -, h⟩
   · have h : 2 ^ 62 ≤ q.toNat := h.1
     exact hi (by omega)
@@ -605,7 +605,7 @@ theorem build_runs : ∃ k, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code
     WordAt st.data.dmem (tbP + addrOf inTaskDtpoffLabel) 1 0 ∧ ∃ σ T p wp sc, Wave0.Runtime.PoolPlacement σ T p wp cellJ sc st.data.dmem) ∨ AtStop st) ⟨buildJ, Host.addrOf (k + 118)⟩ := by
   obtain ⟨_, _, k, h⟩ := build_together
   obtain ⟨T, p, wp, sc, hr⟩ := h.run fun _ ↦ p05_buildProgress_fixed
-  exact ⟨k, h.2.1, hr.mono fun _ h ↦ h.imp_left fun ⟨a1, σ', lines, _, a3, a4⟩ ↦ ⟨a1, a4, σ', T, p, wp, _, a3⟩⟩
+  exact ⟨k, h.2.1, hr.mono fun _ h ↦ h.imp (fun ⟨a1, σ', lines, _, a3, a4⟩ ↦ ⟨a1, a4, σ', T, p, wp, _, a3⟩) fun h ↦ h.elim (·.atStop) And.left⟩
 
 end
 

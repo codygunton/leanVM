@@ -13,7 +13,7 @@ On `ColdLib.host2` (`Joint/ExecuteOnce.lean`), with a pool of two threads, for t
 The outer premises of the two texts hold with them, so each clause gives its conclusion there (`OnceMeets.goes`, `WalkMeets.goes`).
 
 **What they do not show**: a run of the prover from its C entry that comes to these states. The start of the first execution is built too. The program has no witness and no hint, and the pool is set up,
-so the premise on a run with no pool (`SetupConditions`) asks nothing here.
+so the premise on a run with no pool (`SetupConditions`) asks nothing here; `NoPoolOnce.lean` has a state with no pool.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint
@@ -39,11 +39,11 @@ variable [Host] {k ks ke km Sw kp cd S0 T : Nat} {σ : RtState} {x : ProverAsm.S
 private theorem onceMeets_of (P : CallPremises shimShape (wrt 1312) S0 Sw kp cd σ x program bl tb off H m0 Lw) (E : ExecPremises k ks ke km Sw σ x program bl tb off S0 H m0 m1 y es)
     (hmc : ∀ S, MemcpySpec (wrt 1312) S) (hsp : (rspOf m0).toNat = 0x40000008) (hi : HeapInv σ m0.dmem Cells1216.bump0) (hT : TopologyAt T m0.dmem) (h3 : program.decoded.witness = [])
     (h4 : program.decoded.mainFrame = 0) :
-    ∃ (t : Nat → MachineState) (j : Nat) (c : ExecOnce.Call) (w : RunStart), Trace t ∧ (t 0).pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ¬ PoolUninit w.m0.dmem ∧
+    ∃ (t : Nat → MachineState) (j : Nat) (c : ExecOnce.Call) (w : RunStart), Trace t ∧ (t 0).pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ¬ PoolUninit w.m0.dmem ∧ TopologyAt T (t j).data.dmem ∧
       ∀ kl, OnceMeets ((wrt 1312).withBudget 1312) 1312 tb (tb + addrOf workerIdDtpoffLabel) off kl x program c true w (t j) := by
-  obtain ⟨t, j, ht, h0, h1, h2, -⟩ := ready_of P E hmc hsp hi hT
+  obtain ⟨t, j, ht, h0, h1, h2, -, -, hT'⟩ := ready_of P E hmc hsp hi hT
   have htb : σ.tls 0 = tb := h2.pool.elim fun _ h ↦ h.tls
-  refine ⟨t, j, callOf ((wrt 1312).withBudget 1312) (8000 + segRunFrame) σ program (t j).data, ⟨S0, bl, x.rho, σ, H, m0, H, bl⟩, ht, by rw [h0], P.warm, fun kl ↦
+  refine ⟨t, j, callOf ((wrt 1312).withBudget 1312) (8000 + segRunFrame) σ program (t j).data, ⟨S0, bl, x.rho, σ, H, m0, H, bl⟩, ht, by rw [h0], P.warm, hT', fun kl ↦
     { data := rfl
       runtime := rfl
       thread := htb
@@ -97,7 +97,7 @@ end
 theorem once_meets : ∃ (_ : Host) (rt : Runtime) (startStack L Sw off : Nat) (tls cell : BitVec 64),
     (RuntimeContracts rt L Sw tls cell off ∧ GetenvDbgProfSpec rt L ∧ SeedLinked pinnedFns ∧ ProverX64V3Clmul.DispKit.LibDf rt L tls off ∧ SeedStacks startStack L Sw) ∧
       ∃ (x : ProverAsm.Statement.Input) (p : ProverAsm.Model.Shim.Program) (t : Nat → MachineState) (j : Nat) (c : ExecOnce.Call) (w : RunStart), Trace t ∧
-        (t 0).pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ¬ PoolUninit w.m0.dmem ∧ ∀ kl, OnceMeets rt L tls cell off kl x p c true w (t j) := by
+        (t 0).pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ¬ PoolUninit w.m0.dmem ∧ TopologyAt 2 (t j).data.dmem ∧ ∀ kl, OnceMeets rt L tls cell off kl x p c true w (t j) := by
   let _ : Host := ProverAsm.Witness.ColdLib.host2
   obtain ⟨_⟩ := ProverAsm.Witness.WarmProve.end_exists
   obtain ⟨kp, cd, Sw, P, hT⟩ := call_premises shaped_shim

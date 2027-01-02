@@ -69,8 +69,8 @@ theorem spawnFns [Host] {rt : Runtime} {S S0 : Nat} (hP : SpawnPlaced) (hF : Fmt
     register := register_dtor_spec hr (hcxa.up (by omega))
     drop := HooksDrop.hooks_drop_spec (tr := step1 Host.exe) hd (by omega) }
 
-/-- **The contracts with any set `E` of stops that holds a failed allocation**: `AtStop`, or a list of named stops. The other two
-functions, `register` and `SpawnHooks::drop`, do not stop. -/
+/-- **The contracts with any set `E` of stops that holds a failed allocation**: `AtStop`, or a list of named stops. `SpawnHooks::drop` does
+not stop, and `register` ends in each set that has the ends of its call (`RegisterDtorSpec`). -/
 theorem SpawnFns.stops [Host] {rt : Runtime} {S : Nat} {E : MachineState → Prop} (h : SpawnFns rt S)
     (hE : ∀ st, AllocStop st → E st) :
     (∀ σ i a, Fmt.SpecOr (step1 Host.exe) E (Kraken.label! fmtInnerLabel) (NameFormatPre rt S σ i a)

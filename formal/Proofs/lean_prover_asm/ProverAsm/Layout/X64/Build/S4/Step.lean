@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.Fences
 public import ProverAsm.Layout.X64.Build.S4.Facts
 public import ProverAsm.Layout.X64.Build.S4.Walks
 
@@ -56,7 +57,7 @@ theorem tgtT_cut {k i : Nat} {tg : Tgt} (h : tgtT k i = some tg) : stopSites.con
   split at h <;> first | decide | cases h
 
 /-- **A walk of S4 from `A`.** -/
-theorem walk_step (hp : Placed code cd) (hA : AtT cd m0 A P g st) {n : Nat} {tgt : Nat → Option Tgt}
+theorem walk_step (hp : PlacedBut 2656 code cd) (hA : AtT cd m0 A P g st) {n : Nat} {tgt : Nat → Option Tgt}
     {rf : List (SBool × Bool) → Bool} {ed cl : Nat → Leaf → Bool}
     (hcut : ∀ {i tg}, tgt i = some tg → stopSites.contains i = false)
     (hw : walkT A cutsS4 limF true tgt (chkG n A tgt rf ed cl) A.i A.S = true) {R : MachineState → Prop}
@@ -64,9 +65,10 @@ theorem walk_step (hp : Placed code cd) (hA : AtT cd m0 A P g st) {n : Nat} {tgt
     (he : ∀ lf tg s, tgt tg.e.B.i = some tg → EdgeAt n A g st.data cd lf tg s → ed tg.e.B.i lf = true →
     Eventually (step1 Host.exe) R s)
     (hc : ∀ lf tg l s, tgt tg.e.B.i = some tg → CallAt n A g st.data cd lf tg l s → cl tg.e.B.i lf = true →
-    Eventually (step1 Host.exe) R s) :
+    Eventually (step1 Host.exe) R s)
+    (hi : A.i ∉ near2656 := by first | decide +kernel | exact of_decide_eq_true rfl) :
     Eventually (step1 Host.exe) R st := by
-  refine AtT.walk hp hA hw hA.pc hA.m fun lf hk hlf s hl ↦ ?_
+  refine AtT.walkB (hi := hi) hp hA hw hA.pc hA.m fun lf hk hlf s hl ↦ ?_
   unfold chkG at hk
   simp only [Bool.and_eq_true] at hk
   obtain ⟨ho, hk⟩ := hk

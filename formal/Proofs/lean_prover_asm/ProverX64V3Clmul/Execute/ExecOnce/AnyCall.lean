@@ -178,11 +178,10 @@ end
 
 public section
 
-/-- **A stack that is too large has no proof**: for a run of a valid input whose stack is more than `maxLogStack`, the statement's prover makes no proof, since it makes no witness. This is what
-`ProveOutcome` asks for with status 18. -/
-theorem StackTooLarge.proof_none {Block : Type} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}
+/-- **A stack that is too large has no witness**: for a run of a valid input whose stack is more than `maxLogStack`, the statement's prover makes no witness. -/
+theorem StackTooLarge.no_witness {Block : Type} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}
     {ex : Execution x.prog} (h : StackTooLarge Block program y es) (hv : ProverAsm.Statement.ValidInput x) (made : ProverX64V3Clmul.Shim.StartProgram x program) (hser : SerialRun x program m1 y es)
-    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) : x.proof = none := by
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) : witness? x.prog x.input ex = none := by
   -- the arguments that a build of this run would have
   let a : BuildArgs := {
     mem := imageOf (pagedMem y y.1.pages), pages := fun _ ↦ 0, pagesBuf := 0, pagesCap := 0, urBuf := 0, urCap := 0
@@ -209,15 +208,23 @@ theorem StackTooLarge.proof_none {Block : Type} {x : ProverAsm.Statement.Input} 
   rw [Rp.rows] at hL
   obtain ⟨L', hL', hlog⟩ := ProverAsm.Model.End.buildLayout_some x.prog hv.1 hr.memGe hr.memLe hsmall
   obtain rfl : L' = L := Option.some.inj (hL'.symm.trans hL)
-  have hp : x.proof = ProverAsm.Model.End.specProof x.prog x.input x.adv x.rho := by
-    unfold ProverAsm.Statement.Input.proof ProverAsm.Model.End.specProof
-    rw [show x.execution = .ok ex from hex, hex]
-  refine hp.trans (ProverAsm.Model.End.specProof_of_outOfRange (C := lateCallees (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) (program := program) (exec := serialExec program y es) hex
-    (fun W hW ↦ (ProverAsm.Model.End.witness?_isSome_iff_fits hv.1 Rp ?_).1 (by rw [hW]; rfl)) h)
+  refine Option.not_isSome_iff_eq_none.1 fun hs ↦ Nat.not_le.2 h ((ProverAsm.Model.End.witness?_isSome_iff_fits (C := lateCallees (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) (program := program)
+    (exec := serialExec program y es) hv.1 Rp ?_).1 hs)
   show (ProverAsm.Model.Layout.layoutOf program.decoded.prog.length.log2 (serialExec (Block := Block) program y es).mem.len.log2
     (Vector.ofFn fun i : Fin 6 ↦ (ProverX64V3Clmul.Shim.ProveExec.rowCounts (serialExec (Block := Block) program y es).trace).getD i.val 0)).shape.mu = _
   rw [e1, e2, e3]
   exact hmu.trans hlog
+
+/-- **A stack that is too large has no proof**: for a run of a valid input whose stack is more than `maxLogStack`, the statement's prover makes no proof, since it makes no witness. This is what
+`ProveOutcome` asks for with status 18. -/
+theorem StackTooLarge.proof_none {Block : Type} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}
+    {ex : Execution x.prog} (h : StackTooLarge Block program y es) (hv : ProverAsm.Statement.ValidInput x) (made : ProverX64V3Clmul.Shim.StartProgram x program) (hser : SerialRun x program m1 y es)
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) : x.proof = none := by
+  have hp : x.proof = ProverAsm.Model.End.specProof x.prog x.input x.adv x.rho := by
+    unfold ProverAsm.Statement.Input.proof ProverAsm.Model.End.specProof
+    rw [show x.execution = .ok ex from hex, hex]
+  exact hp.trans (ProverAsm.Model.End.specProof_of_outOfRange (C := lateCallees (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) (program := program) (exec := serialExec program y es) hex
+    (fun W hW ↦ nomatch (h.no_witness hv made hser hex Rp hparts).symm.trans hW) h)
 
 /-- **The status of a return that does not come from a run** (`noRun`), for a valid input: 4, or for a rate that is not taken 4 or 16. -/
 theorem noRun_status {Block : Type} {x : ProverAsm.Statement.Input} {outp buf : BitVec 64} {cap : Nat} {m : MachineData} (hv : ProverAsm.Statement.ValidInput x) (hrate : x.rho < 2 ^ 32)
@@ -306,7 +313,7 @@ theorem rate_of_known_pool {So : Nat} (hl : ListPlaced) (hm : MorePlaced) (hp : 
   obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
   obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
   obtain rfl := I.cellEq
-  rcases h with h | ⟨hpc, σ, program, bl, A, -, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, hfr⟩
+  rcases h with h | ⟨hpc, σ, program, bl, A, -, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, -, hfr⟩
   · exact .done _ (.inr h)
   obtain ⟨m, pc⟩ := st
   obtain rfl : pc = _ := hpc
@@ -481,6 +488,7 @@ end
 
 end ProverX64V3Clmul.Execute.ExecOnce
 
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.StackTooLarge.no_witness
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.StackTooLarge.proof_none
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.noRun_status
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.CallStatus.outcome

@@ -231,14 +231,14 @@ structure BasisLoc where
 /-- The point claim the opening receives, as the statement lays it out. -/
 def stackPointOf (c : PointClaim) : StackPoint := ⟨c.offset, c.lowPoint, c.value⟩
 
-/-- The regions `initial_basis` reads or writes. -/
+/-- The regions `initial_basis` reads or writes; of the claims' points those that are not empty, as in `OpenArgs.regions`. -/
 def BasisLoc.regions (loc : BasisLoc) (stack : List K) (ptrs : List (BitVec 64)) (claims : List PointClaim)
     (lambdas : List E) (wptr : BitVec 64) (weights : List RingWeight) (m : MachineData) :
     List (BitVec 64 × Nat) :=
   [(loc.stack m, 8 * stack.length), (loc.claims m, stackClaimBytes * claims.length),
     (loc.lambdas m, 24 * lambdas.length), (loc.ring m, ringOpenBytes), (loc.weights m, 24),
     (wptr, ringWeightBytes * weights.length), (loc.out m, basisBytes)] ++
-    (List.zip ptrs claims).map (fun pc ↦ (pc.1, 24 * pc.2.lowPoint.length))
+    ((List.zip ptrs claims).map fun pc ↦ (pc.1, 24 * pc.2.lowPoint.length)).filter (0 < ·.2)
 
 /-- `initial_basis`'s entry state, with `S` bytes of stack: a fragment's (`FragmentPre`); the stack's
 words; the point claims with as many scales; the `RingSwitchOpen`'s offset; the ring weights;
@@ -340,7 +340,7 @@ def RingPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
     Mapped m.dmem (loc.states m) 24 ∧ Mapped m.dmem (loc.weights m) coordinateWeightsBytes ∧
     (Regions σ m S (loc.regions b point sHat m) ∧
       ∀ r ∈ ringRodata, OffStack m S r.1 r.2 ∧ ∀ r' ∈ loc.regions b point sHat m, Apart r.1 r.2 r'.1 r'.2) ∧
-    FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.regions b point sHat m ++ ringRodata) m [] ∧
+    FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.regions b point sHat m ++ ringRodata) m ringRodata ∧
     RegionsApart [(rspOf m, loc.frameBytes)] (loc.args b point sHat m ++ ringRodata) ∧ loc.liveIn m ∧
     Mapped m.dmem tlsIndex 16 ∧ NoWrap tlsIndex 16 ∧ ∀ i < 16, ¬ σ.own (tlsIndex + BitVec.ofNat 64 i)
 
@@ -583,7 +583,7 @@ call's alignment), the direction flag clear; its read-only data at its labels (`
 write, and apart from the result it writes; the result's 24 bytes at RDI; the rows at RSI, RDX;
 `width > 0` in RCX, its double below `2^64` (the code computes `2 * width` in 64 bits for
 `rows.chunks(2 * width)`; the caller `fold` (`whir_lanes.rs`) discharges it, its slice `a` of at
-least `2 · n_terms` scalars being in a live block of fewer than `2^63` bytes: `LiveMapped`,
+least `2 · n_terms` scalars being in a live block of fewer than `2^56` bytes: `LiveMapped`,
 `Contract.Bus.Bounds.lt_of_live`); the challenge at R8. The regions are apart, off the stack, none of the
 runtime's. -/
 def FoldRowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (rows : List E) (width : Nat) (r : E)

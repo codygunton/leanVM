@@ -6,7 +6,7 @@ public import ProverAsm.Witness.OodTwo
 # The clauses on a call's regions, with two threads
 
 A call at `StackAt` has arguments `rs` whose bytes are `Calm` (none that a dispatch, a worker or the runtime uses),
-`IN_TASK`'s byte, and read-only objects `ts` of the image (some of `oodRo`). `ArgRegs.regions`, `args_shared`,
+`IN_TASK`'s byte, and read-only objects `ts` of the image (`Still`). `ArgRegs.regions`, `args_shared`,
 `args_panic`, `args_scratch` and `args_rodata` are the clauses of the contracts on these regions.
 -/
 
@@ -28,6 +28,12 @@ open ProverAsm.Commit.X64.Ood.Entry (oodRo)
 def Calm (q : BitVec 64) : Prop :=
   ¬ Busy q ∧ ¬ sT.own q ∧ 0x10000000 ≤ q.toNat ∧ q.toNat < 0x28000000
 
+/-- A region of the image that the program only reads: in the windows, and no byte of it is one that a dispatch or a worker
+uses. -/
+def Still (r : BitVec 64 × Nat) : Prop :=
+  0x1000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x5000000 ∧
+    ∀ q, InRange r.1 r.2 q → (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∧ ¬ Busy q
+
 /-- **A call's arguments**: calm bytes, off the stack from `lo` to the return address at `R`, pairwise apart. -/
 structure ArgRegs (rs : List (BitVec 64 × Nat)) (lo R : Nat) : Prop where
   calm : ∀ r ∈ rs, ∀ q, InRange r.1 r.2 q → Calm q
@@ -40,6 +46,10 @@ public section
 
 variable [Kraken.Labels] {G C : Label → Nat} {es : List Ent} {rs ts L : List (BitVec 64 × Nat)} {m : MachineData}
   {S lo R : Nat}
+
+/-- `ood_sample`'s read-only objects are of this kind. -/
+theorem still_ood (hF : HostFacts G C) : ∀ r ∈ oodRo, Still r := fun _ h =>
+  ⟨(ro_place hF h).1, (ro_place hF h).2, fun _ hq => ro_quiet hF h hq⟩
 
 theorem calm_area (hF : HostFacts G C) {q : BitVec 64} (h : Area q) : Calm q :=
   ⟨free_busy hF (.inl h), free_own hF (.inl h), Nat.le_trans (by decide) h.1, h.2⟩
@@ -72,7 +82,7 @@ theorem arg_regs (hF : HostFacts G C) (h : ∀ r ∈ rs, (0x20000000 ≤ r.1.toN
   apart := hp
 
 /-- **`RegionsRo`** for the arguments and `IN_TASK`'s byte, with the read-only regions `ts`. -/
-theorem ArgRegs.regions (hF : HostFacts G C) (hT : ThreadFacts C) (hr : ArgRegs rs lo R) (hts : ∀ t ∈ ts, t ∈ oodRo)
+theorem ArgRegs.regions (hF : HostFacts G C) (hT : ThreadFacts C) (hr : ArgRegs rs lo R) (hts : ∀ t ∈ ts, Still t)
     (hs : StackAt m S lo R) : RegionsRo sT m S (rs ++ [(itT, 1)]) ts := by
   have hi := it_at hT
   have h1 := hs.top
@@ -98,16 +108,16 @@ theorem ArgRegs.regions (hF : HostFacts G C) (hT : ThreadFacts C) (hr : ArgRegs 
   · obtain rfl := List.mem_singleton.mp h'
     have := (hr.place r h).2.1
     exact .inl (show r.1.toNat + r.2 ≤ itT.toNat by omega)
-  · have hp := ro_place hF (hts t ht)
-    refine ⟨hs.low_off hp.2, fun i h ho' => ?_, got_free hF fun q hq => ?_⟩
-    · have := (ro_quiet hF (hts t ht) (ProverAsm.Runtime.inRange_add h)).1
+  · have hp := (hts t ht).2.1
+    refine ⟨hs.low_off hp, fun i h ho' => ?_, got_free hF fun q hq => ?_⟩
+    · have := ((hts t ht).2.2 _ (ProverAsm.Runtime.inRange_add h)).1
       have := ho ho'
       unfold off at this
       omega
-    · have := (ro_quiet hF (hts t ht) hq).1
+    · have := ((hts t ht).2.2 _ hq).1
       omega
-  · have hp := ro_place hF (hts t ht)
-    refine .inl (Nat.le_trans hp.2 ?_)
+  · have hp := (hts t ht).2.1
+    refine .inl (Nat.le_trans hp ?_)
     rcases List.mem_append.mp h with h | h
     · have := (hr.place r h).1
       omega
@@ -116,20 +126,20 @@ theorem ArgRegs.regions (hF : HostFacts G C) (hT : ThreadFacts C) (hr : ArgRegs 
       omega
 
 /-- **`ScratchPre`** for calm regions, `IN_TASK`'s byte and read-only ones. -/
-theorem args_scratch (hF : HostFacts G C) (hT : ThreadFacts C)
-    (hL : ∀ r ∈ L, (∀ q, InRange r.1 r.2 q → Calm q) ∨ r = (itT, 1) ∨ r ∈ oodRo) : ScratchPre 2 (scW C) L :=
+theorem args_scratch (hT : ThreadFacts C) (hts : ∀ t ∈ ts, Still t)
+    (hL : ∀ r ∈ L, (∀ q, InRange r.1 r.2 q → Calm q) ∨ r = (itT, 1) ∨ r ∈ ts) : ScratchPre 2 (scW C) L :=
   fun q hq ⟨r, h, hin⟩ => by
   rcases hL r h with h | rfl | h
   · exact (h q hin).1 (scratch_busy hT hq)
   · obtain rfl : q = itT := byte_one hin
     exact it_scratch hT hq
-  · exact (ro_quiet hF h hin).2 (scratch_busy hT hq)
+  · exact ((hts r h).2.2 q hin).2 (scratch_busy hT hq)
 
 variable [End]
 
 /-- **`SharedApart`** for them. -/
 theorem args_shared (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) (hm : m.dmem = dT G C es)
-    (hL : ∀ r ∈ L, (∀ q, InRange r.1 r.2 q → Calm q) ∨ r = (itT, 1) ∨ r ∈ ts) (hts : ∀ t ∈ ts, t ∈ oodRo)
+    (hL : ∀ r ∈ L, (∀ q, InRange r.1 r.2 q → Calm q) ∨ r = (itT, 1) ∨ r ∈ ts) (hts : ∀ t ∈ ts, Still t)
     (hs : StackAt m S lo R) : SharedApart sT S pE wE 2 cellW (scW C) L m ts := by
   obtain ⟨s1, s2, s3, s4, s5, s6⟩ := FreeRegs.shared (rs := []) hF hT hD hm (fun _ h => absurd h List.not_mem_nil) hs
   refine ⟨s1, s2, s3, fun q hq => ?_, fun h2 q hq => ?_, s6⟩
@@ -143,7 +153,7 @@ theorem args_shared (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) (hm
     · exact (h q hin).1 hb
     · obtain rfl : q = itT := byte_one hin
       exact it_used hF hT hD hq
-    · exact (ro_quiet hF (hts r h) hin).2 hb
+    · exact ((hts r h).2.2 q hin).2 hb
   · obtain ⟨h1, h2, h3, h4, -⟩ := s5 h2 q hq
     obtain ⟨r0, hr0, hin0⟩ := ro_fixed hq
     have hlt := (fixed_off hF hr0 hin0).1
@@ -158,7 +168,7 @@ theorem args_shared (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) (hm
 
 /-- **`PanicFree`** for them, with the scratches. -/
 theorem args_panic (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) (hm : m.dmem = dT G C es)
-    (hL : ∀ r ∈ L, (∀ q, InRange r.1 r.2 q → Calm q) ∨ r = (itT, 1) ∨ r ∈ ts) (hts : ∀ t ∈ ts, t ∈ oodRo)
+    (hL : ∀ r ∈ L, (∀ q, InRange r.1 r.2 q → Calm q) ∨ r = (itT, 1) ∨ r ∈ ts) (hts : ∀ t ∈ ts, Still t)
     (hs : StackAt m S lo R) : PanicFree S (L ++ (scW C).regions 2) m := by
   refine ⟨(FreeRegs.panic (rs := []) hF hT (fun _ h => absurd h List.not_mem_nil) hs).1, fun q hq ⟨r, h, hin⟩ => ?_⟩
   obtain ⟨r0, hr0, hq⟩ := hq
@@ -167,12 +177,12 @@ theorem args_panic (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) (hm 
   exact List.mem_append.mpr (List.mem_append.mp h).symm
 
 /-- **`RodataSafe`** for read-only regions and the panic counter. -/
-theorem args_rodata (hF : HostFacts G C) (hD : Data es) (hm : m.dmem = dT G C es)
-    (hL : ∀ r ∈ L, r ∈ oodRo ∨ r = (TranscriptTier.panicCountAddr, 8)) : RodataSafe sT pE wE 2 m.dmem L := by
+theorem args_rodata (hF : HostFacts G C) (hD : Data es) (hm : m.dmem = dT G C es) (hts : ∀ t ∈ ts, Still t)
+    (hL : ∀ r ∈ L, r ∈ ts ∨ r = (TranscriptTier.panicCountAddr, 8)) : RodataSafe sT pE wE 2 m.dmem L := by
   rw [hm]
   refine rodata_safe hD fun r hr q hq => ?_
   rcases hL r hr with hr | rfl
-  · have := (ro_quiet hF hr hq).1
+  · have := ((hts r hr).2.2 q hq).1
     omega
   · have := panic_at hF hq
     omega

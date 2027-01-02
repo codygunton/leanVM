@@ -299,8 +299,8 @@ theorem HA : HeapInv σA dA 0x101000A0 :=
 
 theorem liveA : LiveApart σA dA := LiveApart.kept alloc3.1.apart kept3A
 
-/-- The runtime's GOT slots are below `648`. -/
-theorem slot_low {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : (gotAddr l + BitVec.ofNat 64 i).toNat < 648 := by
+/-- The runtime's GOT slots are below `4744`. -/
+theorem slot_low {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : (gotAddr l + BitVec.ofNat 64 i).toNat < 4744 := by
   obtain ⟨e, -, h2⟩ := factsS.slot l (List.mem_append_right _ hl)
   rw [e, EntryLoaded.nat_add (by omega)]
   omega
@@ -620,6 +620,13 @@ theorem absorb_pre : AbsorbPre (wrt 64) SA 4 σA stA q1 q2 [q3] none (fun _ ↦ 
 theorem absorb_pre' : AbsorbPre (wrt 64) (ProverAsm.Commit.X64.Absorb.absorbStack 64) 4 σA stA q1 q2 [q3] none
     (fun _ ↦ false) 0 [0] mA := SA_eq ▸ absorb_pre
 
+/-- **`absorb` takes the block of `mA`**: it is `Whole`, one row of one leaf, and it was not absorbed before. So
+`AbsorbSpecTo.takes` applies at `mA`, and the run from `mA` stops only in the named stops. -/
+theorem absorb_takes : ProverAsm.Commit.X64.Absorb.Whole stA 0 [0] none ∧
+    ¬ ProverAsm.Commit.X64.Absorb.Claimed stA 0 [0] (fun _ ↦ false) :=
+  ⟨⟨0, rfl, Nat.one_dvd _, Nat.le_refl _, Nat.le_refl _, fun _ h ↦ nomatch h⟩, fun ⟨_, _, h⟩ ↦ nomatch h⟩
+
 #guard_axioms absorb_pre'
+#guard_axioms absorb_takes
 
 end ProverX64V3Clmul.Runtime.Witness.Joint

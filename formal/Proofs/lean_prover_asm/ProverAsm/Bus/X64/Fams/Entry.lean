@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Fams.Cuts
 public import ProverAsm.Bus.X64.Products.Closure.KitTask
+public import ProverAsm.Bus.X64.Products.Closure.KitWrites
 public import ProverAsm.Bus.X64.Products.Facts
 
 /-!
@@ -45,7 +46,7 @@ theorem tbl_bytes : ∀ w ∈ tblW, ∀ i < 8,
   decide +kernel
 
 section
-variable [Host] {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
+variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 /-- The entry's ghosts. -/
@@ -76,7 +77,7 @@ theorem entry_regions {d : MachineData} :
   rfl
 
 /-- A region apart from the stack is apart from the frame and not outer memory. -/
-theorem apart_frame (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem apart_frame (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 48 ≤ S) {b : BitVec 64} {n : Nat} (hap : Apart b n (rspOf m0 - BitVec.ofNat 64 S) (S + 8))
     (hnw : NoWrap b n) :
     Apart b n (rspOf m0 - BitVec.ofNat 64 48) 56 ∧ ∀ j < n, ¬Out S m0 (b + BitVec.ofNat 64 j) := by
@@ -100,7 +101,7 @@ theorem apart_of_regionsApart {rs rs' : List (BitVec 64 × Nat)} (h : RegionsApa
 
 /-- Each constant: its bytes, data memory, not wrapping, apart from the stack and from each region
 the task writes, aligned. -/
-theorem const_facts (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem const_facts (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     {t : Label × List UInt8} (ht : t ∈ consts) :
     BytesAt m0.dmem (Kraken.label! t.1).toBitVec t.2 ∧ Mapped m0.dmem (Kraken.label! t.1).toBitVec t.2.length ∧
       NoWrap (Kraken.label! t.1).toBitVec t.2.length ∧
@@ -118,7 +119,7 @@ theorem const_facts (hpre : FamsPre S pairs rows identity values r identityPairs
 
 /-- `memcpy`'s GOT slot: data memory, not wrapping, apart from the stack and from each region the
 task writes. -/
-theorem got_facts (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) :
+theorem got_facts (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) :
     Mapped m0.dmem (gotAddr "memcpy") 8 ∧ NoWrap (gotAddr "memcpy") 8 ∧
       Apart (gotAddr "memcpy") 8 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
       ∀ q ∈ outs pairs rows identity values r identityPairs eq dst index m0, Apart (gotAddr "memcpy") 8 q.1 q.2 := by
@@ -127,12 +128,12 @@ theorem got_facts (hpre : FamsPre S pairs rows identity values r identityPairs e
   exact ⟨GotAt.mapped hg (by simp), hnw, hap, har⟩
 
 /-- The environment at the entry. -/
-theorem env_m0 (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) :
+theorem env_m0 (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) :
     FamsEnvAt inp m0.dmem (reg m0 .rsi) pairs rows identity values r identityPairs eq dst :=
   (TaskPre.env hpre.1)
 
 /-- The environment's block: not wrapping, data memory, within the bytes the task reads. -/
-theorem envblk_facts (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) :
+theorem envblk_facts (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) :
     NoWrap (reg m0 .rsi) 64 ∧ Mapped m0.dmem (reg m0 .rsi) 64 ∧ Within inp (reg m0 .rsi) 64 := by
   obtain ⟨a, b, c, v, x, ip, e, o, h0, h1, h2, h3, h4, h5, h6, h7, -, -, -, -, -, -, -, -, hnw, -, -, -,
     -, -, -, -, -, hw, -⟩ := env_m0 hpre
@@ -148,7 +149,7 @@ theorem envblk_facts (hpre : FamsPre S pairs rows identity values r identityPair
   | 7, _ => exact ⟨_, h7⟩
 
 /-- The result: not wrapping, data memory, apart from the stack. -/
-theorem res_facts (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) :
+theorem res_facts (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) :
     NoWrap (reg m0 .rdi) 96 ∧ Mapped m0.dmem (reg m0 .rdi) 96 ∧
       Apart (reg m0 .rdi) 96 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
   obtain ⟨hm, hnw, hap⟩ := hpre.1.2.2.2.2.2.2.1 _ (List.mem_cons_self ..)
@@ -161,7 +162,7 @@ abbrev roRegs (m0 : MachineData) : List (BitVec 64 × Nat) :=
 
 /-- Each read-only region of the entry: not wrapping, data memory, apart from the frame and the
 result, not outer memory. -/
-theorem ro_facts (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
+theorem ro_facts (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
     {b : BitVec 64} {n : Nat} (hx : (b, n) ∈ roRegs m0) :
     NoWrap b n ∧ Mapped m0.dmem b n ∧ Apart b n (rspOf m0 - BitVec.ofNat 64 48) 56 ∧
       Apart b n (reg m0 .rdi) 96 ∧ ∀ j < n, ¬Out S m0 (b + BitVec.ofNat 64 j) := by
@@ -190,7 +191,7 @@ theorem ro_facts (hpre : FamsPre S pairs rows identity values r identityPairs eq
     exact fin hnw hm hap (har _ hr0 hres.1 (show 0 < 96 by decide))
 
 /-- The frame: not wrapping, data memory, not outer memory, apart from the result. -/
-theorem frame_facts (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem frame_facts (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 48 ≤ S) :
     NoWrap (rspOf m0 - BitVec.ofNat 64 48) 56 ∧ Mapped m0.dmem (rspOf m0 - BitVec.ofNat 64 48) 56 ∧
       (∀ j < 56, ¬Out S m0 (rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 j)) ∧
@@ -215,7 +216,7 @@ theorem frame_facts (hpre : FamsPre S pairs rows identity values r identityPairs
     omega
 
 /-- **The entry's environment is well formed.** -/
-theorem entry_wf (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem entry_wf (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 48 ≤ S) : (entry.envAt k (g0 m0) m0).WFRo := by
   have hr := entry_regions (k := k) (m0 := m0) (d := m0)
   have hfr := frame_facts hpre hS
@@ -264,7 +265,7 @@ theorem entry_wf (hpre : FamsPre S pairs rows identity values r identityPairs eq
       omega
 
 /-- **At the entry.** -/
-theorem entry_at (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0)
+theorem entry_at (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 48 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} :
     At2 k m0 48 (Out S m0) H entry (fun _ d => d.df = false) (g0 m0) ⟨m0, Host.addrOf k⟩ := by
   have hg := hpre.1.2.2.2.2.1

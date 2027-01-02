@@ -25,9 +25,9 @@ namespace ProverAsm.Threads
 /-- **The C library's entries that the thread model tells apart are apart**: `memcpy`, `bcmp`, `memset`,
 `__tls_get_addr` and `syscall` pairwise, and `memmove`, which may share `memcpy`'s address, from the other four. -/
 def LibApart [Kraken.Labels] : Prop :=
-  [Kraken.label! "memcpy", Kraken.label! "bcmp", Kraken.label! "memset", Kraken.label! "__tls_get_addr@PLT",
+  [Kraken.label! "memcpy", Kraken.label! "bcmp", Kraken.label! "memset", Kraken.label! "__tls_get_addr",
     Kraken.label! "syscall"].Nodup ∧
-  Kraken.label! "memmove" ∉ [Kraken.label! "bcmp", Kraken.label! "memset", Kraken.label! "__tls_get_addr@PLT",
+  Kraken.label! "memmove" ∉ [Kraken.label! "bcmp", Kraken.label! "memset", Kraken.label! "__tls_get_addr",
     Kraken.label! "syscall"]
 
 open NativeRustcX64 in
@@ -57,7 +57,7 @@ functions, `__tls_get_addr` and `syscall`. -/
 def StartApart [Kraken.Labels] (A : AllocEntries) : Prop :=
   (startHeapAddrs A).Nodup ∧ ∀ a ∈ startHeapAddrs A,
     a ∉ [Kraken.label! "memcpy", Kraken.label! "memmove", Kraken.label! "memset", Kraken.label! "bcmp",
-      Kraken.label! "__tls_get_addr@PLT", Kraken.label! "syscall"]
+      Kraken.label! "__tls_get_addr", Kraken.label! "syscall"]
 
 end
 
