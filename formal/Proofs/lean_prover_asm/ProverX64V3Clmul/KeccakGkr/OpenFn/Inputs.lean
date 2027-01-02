@@ -128,6 +128,15 @@ structure At73 (k : Nat) (c : OCall) (lines : Nat → BitVec 64 × Nat) (inP : B
   r14 : reg st.data .r14 = 0
   vec : FWs c st.data.dmem [(104, 0), (112, 8), (120, 0)]
 
+omit [Host] in
+/-- **The sizes of the claim pass `slot_weights`' checks**: `1600` weights, and two segments of twelve rounds. -/
+theorem OEntry.swFits [Kraken.Labels] (he : OEntry c) : SlotWeights.SwFits c.shape c.cl 0 2 := by
+  have h1 := he.facts.point
+  refine ⟨Nat.le_add_left 4 c.P, by rw [h1]; exact Nat.le_succ c.P, ?_, he.facts.weights.ge, by decide⟩
+  show 2 ≤ 2 ^ (c.cl.point.drop c.P).length
+  rw [List.length_drop, h1, Nat.add_sub_cancel_left]
+  decide
+
 /-- **The inputs' weights are made.** -/
 theorem slotOne_run {S Sc : Nat} (hsw : SlotWeightsAbort c.rt S Sc c.X) (hSc : 160 ≤ Sc) (hE : frameSize + stackFor 1 Sc ≤ S) (hS : Fits c (S + frameBytes)) (hp : Placed code k) (he : OEntry c)
     (H : At38 k c st) : Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ lines inP σ, At73 k c lines inP σ st') st := by
@@ -159,7 +168,7 @@ theorem slotOne_run {S Sc : Nat} (hsw : SlotWeightsAbort c.rt S Sc c.X) (hSc : 1
   have hrg : ∀ r v, (r, v) ∈ toSw.regs → reg st2.data r = v.eval _ := fun r v h ↦ W.regs (r, v) h
   refine H2.run.slotWeights hsw hSc (by rw [hlen]; exact hE) he H2.rsp H2.df H2.pc hS (o := 672) (hrg .rdi (.ptr 0 672) (by simp [toSw])) (by decide) (by decide)
     ((hrg .rsi (.reg .r12) (by simp [toSw])).trans d12) (hrg .rdx (.lit 12) (by simp [toSw])) ((hrg .rcx (.reg .rcx) (by simp [toSw])).trans ((hr .rcx (by decide) (by decide)).trans H.rcx)) (first := 0) (count := 2)
-    (hrg .r8 (.lit 0) (by simp [toSw])) (hrg .r9 (.lit 2) (by simp [toSw])) (by decide) (by omega) (by rw [hlen]; decide)
+    (hrg .r8 (.lit 0) (by simp [toSw])) (hrg .r9 (.lit 2) (by simp [toSw])) he.swFits (by decide) (by omega) (by rw [hlen]; decide)
     (fun st' ha hr' ↦ .inr (.inl (stop_sub (mem_subs callSw (by decide +kernel)) (hre1.trans W.reach) H2.pc hr' ha)))
     fun st3 σ3 lines3 inP hpc3 hsv R3 L3 w0 w8 w16 hE3 hal hre3 ↦ ?_
   have hsh : ∀ q, LineB c c.lines q ∨ (c.X.W c.lines st2.data.dmem q ∨ False) → c.X.Shared c.lines st2.data.dmem q := fun q hq ↦ hq.elim (fun hq ↦ .inl (.inr (.inr hq))) fun hq ↦ .inl (hq.resolve_right id)

@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.KeccakGkr.Rows.Layer
 import ProverAsm.Model.KeccakGkr.Stage.OpenAt
+import ProverAsm.Runtime.X64.HoleOff
 import Bridge.ProverX64V3Clmul.Code.Field.BitFoldNew
 import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow2
 import ProverAsm.Model.KeccakGkr.Open.Lemmas
@@ -28,7 +29,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Rows
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
 open ProverAsm.Statement.TranscriptTier (ProverStateAt PsHeap psSize)
-open ProverAsm.Contract.Prove.EntryImage (LinkOk proveImageAll)
+open ProverAsm.Contract.Prove.EntryImage (LinkOk FixedByte proveImageAll)
 open ProverAsm.Contract.Prove.Cut ProverAsm.Model.KeccakGkr.Stage
 open ProverAsm.Contract.Bus.Rows (BusCalls BodyKept rbpSlots)
 open ProverX64V3Clmul.KeccakGkr.Prove (OpenKPre OpenKPost OpenImage OpenMoved openSym drive drive_bind)
@@ -89,6 +90,7 @@ end OpenCall
 /-- **The call's entry**: the landed precondition on the committed column, the linked file's read-only objects, and what the code needs besides. Each premise and who gives it:
 
 - `link`: the file's objects are where its link puts them, by which the constants are aligned. The call's `CallImage`;
+- `index`, `threads`: each `tls_index` of the file has the offset `0`, and no word of a thread is one that the program only reads, so the jobs' claims read the file as it is linked. The call's `CallImage`;
 - `column`: the column has the 64 slots, so no slice of it is out of range. `q_keccak`'s region in the stack, which `Witness::prove` passes on;
 - `point`, `weights`, `mu`: the claim's shape. The last layer (`next_shape`; `layerProve_shape` has the 16 instance weights);
 - `inst`, `eq`: the instance point has a coordinate for each variable of the steps, and the table is its equality table. The table claims (C9.12);
@@ -100,6 +102,8 @@ structure OpenEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 6
   pre : OpenKPre rt S a.σ a.X a.lines a.Rd a.shape a.col a.claim a.pb a.wb a.moved a.ca a.ea a.ia a.sponge a.proof a.openings a.heap m
   image : OpenImage a.σ a.X a.lines S a.pb a.wb a.moved a.ca a.ea a.ia a.heap m
   link : LinkOk proveImageAll
+  index : ∀ l ∈ proveImageAll.tls, ProverAsm.Runtime.WordAt m.dmem (addrOf l + 8#64) 8 0
+  threads : ∀ i < a.X.T, ∀ q, TlsByte ⟨a.X.tbs, off, a.lines⟩ i q → ¬FixedByte q
   column : a.col.size = 64 * 2 ^ a.rounds
   point : a.claim.point.length = packLog a.steps + 1
   weights : a.claim.weights.length = 1600
@@ -175,9 +179,9 @@ def SlotsHeld (own : List (BitVec 64 × Nat)) (m0 : MachineData) (n : Nat) (x : 
 
 /-! ## The rows -/
 
-/-- **A row of `open`**: from its entry, for each call, the run comes to `Cut`, or an allocation was refused. -/
+/-- **A row of `open`**: from its entry, for each call, the run comes to `Cut`, or an allocation was refused. No state of the library has data in the hole (`HoleOff`), as at the rows of `prove_layer`. -/
 def FromOpening [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off : Nat) (Cut : (S : Nat) → (a : OpenCall) → (m0 : MachineData) → MachineState → Prop) : Prop :=
-  BusCalls rt S0 Sw tb cell off → ∀ k, Placed openCode k → ∀ S a m0, openStack S0 ≤ S → rt.budget = S0 → OpenEntry rt S tb cell off a m0 →
+  BusCalls rt S0 Sw tb cell off → HoleOff rt → ∀ k, Placed openCode k → ∀ S a m0, openStack S0 ≤ S → rt.budget = S0 → OpenEntry rt S tb cell off a m0 →
     Eventually (step1 Host.exe) (fun st ↦ Cut S a m0 st ∨ OpenRefused k ⟨m0, Kraken.label! openSym⟩ st) ⟨m0, Kraken.label! openSym⟩
 
 /-- **C9.16, the rounds over the step** (`step_sumcheck`): from the entry of `open` to two cuts.

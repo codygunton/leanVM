@@ -188,11 +188,19 @@ theorem open_entry_of (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x10
       decide
     · have hb : ∀ b ∈ claimBlocks (qA, 6) (wA, 1600) ++ (movedA #[] ⟨#[], #[], #[]⟩).taken, b ∈ blocksA := by decide
       exact fun b h ↦ live b (hb b h)
+  have hd : ∀ q : BitVec 64, q.toNat < 0x5000000 → d.get? q = (dT G C esM).get? q := fun q hq ↦ s.same' q (fun ho ↦ by have := own_at ho; omega) fun ha ↦ by unfold Area at ha; omega
   let a : OpenCall := ⟨1, col, σ, XG C, (scW C).lines, InRange bA 262144, cl, inst, cwf, bwf, (qA, 6), (wA, 1600), movedA eq ai, cA, eA, iA, spongeZ, List.replicate 24 0, [], heapA⟩
-  refine ⟨a, mA d, rfl, rfl, rfl, rfl, rfl, rfl, ?_, Good.imageOff hF g hst hc, (loaded hF).link, ?_, ?_, hw, hmu, ?_, he.symm, ?_, ?_, g.there.ready, ?_, ⟨tb_eq.symm, rfl, rfl⟩, show (0x21000008#64).toNat + 32 ≤ 2 ^ 64 by decide, fun p hp ↦ ?_⟩
+  refine ⟨a, mA d, rfl, rfl, rfl, rfl, rfl, rfl, ?_, Good.imageOff hF g hst hc, (loaded hF).link, fun l hl ↦ ?_, LayerTwo.threads_off hF hT, ?_, ?_, hw, hmu, ?_, he.symm, ?_, ?_, g.there.ready, ?_, ⟨tb_eq.symm, rfl, rfl⟩, show (0x21000008#64).toNat + 32 ≤ 2 ^ 64 by decide, fun p hp ↦ ?_⟩
   · show OpenKPre _ _ _ _ _ _ ⟨packLog 1 + 4, 12⟩ _ _ _ _ _ _ _ _ _ _ _ _ _
     rw [hpk]
     exact pre
+  · have hw := (index_at hF data_mle hl).2.2
+    have e := part_at hF (tls_label hl) (o := 8) (n := 8) (by decide)
+    refine hw.of_agree fun i hi ↦ hd _ ?_
+    have h2 : (addrOf l + 8#64).toNat = ProverAsm.Witness.ImageWindows.idxAddr ProverAsm.Witness.ImageWindows.proveLabels l + 8 := e.1
+    have := e.2
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, h2]
+    omega
   · show col.size = 64 * 2 ^ (packLog 1 + 4)
     rw [hpk, hcol]
     rfl

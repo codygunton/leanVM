@@ -256,12 +256,12 @@ theorem shims_eq : (layerNodes.filter (·.shims ≠ [])).map (fun n ↦ n.shims.
 
 /-- **The stack that `prove_layer` needs** below its return address, `S0` for the library. -/
 def layerStack (S0 : Nat) : Nat := 108664 + S0
-/-- **The stack that `open` needs** below its return address, `S0` for the library. -/
-def openStack (S0 : Nat) : Nat := 8520 + S0
+/-- **The stack that `open` needs** below its return address, `S0` for the library: the table's `8520` bytes, and `32` more, as `drain`'s contract counts `128` bytes for its frame (`drainFrame`) and the table those that it uses. -/
+def openStack (S0 : Nat) : Nat := 8520 + 32 + S0
 
-/-- The two numbers are the tables', which count the return address too. -/
+/-- The two numbers are the tables', which count the return address too, `open`'s with its `32` bytes more. -/
 theorem stacks_eq (S0 : Nat) : (layerNodes.head?.map fun n ↦ (n.label, n.a + S0)) = some (ProverX64V3Clmul.KeccakGkr.ProverProveLayer.entryLabel, layerStack S0) ∧
-    (openNodes.head?.map fun n ↦ (n.label, n.a + S0)) = some (ProverX64V3Clmul.KeccakGkr.OpenOpen.entryLabel, openStack S0) := ⟨rfl, rfl⟩
+    (openNodes.head?.map fun n ↦ (n.label, n.a + 32 + S0)) = some (ProverX64V3Clmul.KeccakGkr.OpenOpen.entryLabel, openStack S0) := ⟨rfl, rfl⟩
 
 /-- A claim of each of their jobs fits the stack that `BusCalls` asks of a worker. -/
 theorem claims_fit : (layerNodes ++ openNodes).all (fun n ↦ n.shims.all fun h ↦ Nat.ble (max ((depthsOf layerNodes).getD h 0) ((depthsOf openNodes).getD h 0)) 51888) = true := by decide +kernel

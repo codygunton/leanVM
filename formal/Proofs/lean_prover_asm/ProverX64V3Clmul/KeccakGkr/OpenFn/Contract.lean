@@ -28,9 +28,9 @@ namespace ProverX64V3Clmul.KeccakGkr.OpenFn
 open NativeRustcX64 hiding rcAddr
 open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.TranscriptTier (PsHeap psSize Region InRegions)
-open ProverAsm.Statement.Commit.X64 (PoolReady Scratches)
+open ProverAsm.Statement.Commit.X64 (PoolReady Scratches TlsByte)
 open ProverAsm.Contract.Prove.Cut (allocsOf stageOf NamesAllocs)
-open ProverAsm.Contract.Prove.EntryImage (LinkOk proveImageAll)
+open ProverAsm.Contract.Prove.EntryImage (LinkOk FixedByte proveImageAll)
 open ProverAsm.Model.KeccakGkr.Stage (OpenInput InstanceAt)
 open ProverX64V3Clmul.KeccakGkr.Prove (OpenKPre OpenKPost OpenImage OpenMoved openSym claimBlocks)
 open ProverX64V3Clmul.Mle.FillTab (Disp)
@@ -112,6 +112,7 @@ end OCall
 /-- **What the code needs besides `OpenKPre` and `OpenImage`.** Each fact and who gives it:
 
 - `link`: the file's objects are where its link puts them, by which the constants are aligned. The call's image;
+- `index`, `threads`: each `tls_index` of the file has the offset `0`, and no word of a thread is one that the program only reads, so the jobs' claims read the file as it is linked. The call's image;
 - `steps`: at least `2^9` steps. The shape of the table;
 - `column`: the column has the `64` slots, so no slice of it is out of range;
 - `point`, `weights`, `mu`: the claim's shape. The last layer;
@@ -123,6 +124,8 @@ end OCall
 - `argsTop`, `args`: the three words of the arguments on the stack, below the end of the address space, which the code reads again after its dispatches, are in no memory that the call or a dispatch may write, and none of the linked file's or of its GOT. The caller's frame. -/
 structure OpenFacts [Kraken.Labels] (c : OCall) : Prop where
   link : LinkOk proveImageAll
+  index : ∀ l ∈ proveImageAll.tls, WordAt c.m0.dmem (addrOf l + 8#64) 8 0
+  threads : ∀ i < c.X.T, ∀ q, TlsByte c.sc i q → ¬FixedByte q
   steps : 5 ≤ c.P
   column : c.col.size = 64 * c.n
   point : c.cl.point.length = c.P + 1

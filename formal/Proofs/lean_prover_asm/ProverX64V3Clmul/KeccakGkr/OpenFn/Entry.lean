@@ -25,6 +25,11 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.Rows.OpenEntry.entry (h : OpenEntry rt
   image := h.image
   facts :=
     { link := h.link
+      index := h.index
+      threads := by
+        show ∀ i < a.X.T, ∀ q, ProverAsm.Statement.Commit.X64.TlsByte ⟨a.X.tbs, a.X.off, a.lines⟩ i q → _
+        rw [h.thread.2.2]
+        exact h.threads
       steps := (packLog_spec a.steps).1
       column := h.column
       point := h.point
@@ -40,7 +45,7 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.Rows.OpenEntry.entry (h : OpenEntry rt
         rw [h.eq]
         exact e
       proof := h.proof
-      room := (Nat.le_add_right 8520 S0).trans hS
+      room := (show 8520 ≤ 8520 + 32 + S0 by omega).trans hS
       ready := h.ready
       inTask := by rw [show (a.toCall rt S m).X.tbs 0 = tb from h.thread.1]; exact h.inTask
       argsTop := h.argsTop

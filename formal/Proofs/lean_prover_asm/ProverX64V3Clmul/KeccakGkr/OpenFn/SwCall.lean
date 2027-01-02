@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.SwCall
 /-!
 # `open` calls `slot_weights` (x86-64)
 
-- `SlotWeightsAbort`: `slot_weights`' contract, a refused allocation its one other end, and the hole left alone;
+- `SlotWeightsAbort`: `slot_weights`' contract, for sizes that its checks take, a refused allocation its one other end, and the hole left alone;
 - `ORun.slotWeights`, `AtCall.slotWeights`: a call of it on the call's claim, its `Vec` at a place of the frame: the run holds the new block, with the model's `slotWeights`.
 -/
 
@@ -35,7 +35,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 /-- `slot_weights`' contract with `S + 128` bytes of stack, a refused allocation its one other end. -/
 def SlotWeightsAbort [Host] (rt : Runtime) (S Sc : Nat) (X : Disp) : Prop :=
-  ∀ σ lines D sh cl pp wp first count, SpecOrAbort (Kraken.label! OpenSlotWeights.entryLabel) (SwPre rt S Sc σ X lines D sh cl pp wp first count)
+  ∀ σ lines D sh cl pp wp first count, SlotWeights.SwFits sh cl first count → SpecOrAbort (Kraken.label! OpenSlotWeights.entryLabel) (SwPre rt S Sc σ X lines D sh cl pp wp first count)
     (fun m m' ↦ SwPost rt S σ X lines D sh cl first count m m' ∧ HoleKept m m')
 
 end
@@ -74,7 +74,7 @@ variable [Host] {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region
 theorem ORun.slotWeights (hsw : SlotWeightsAbort c.rt S Sc c.X) (hSc : 160 ≤ Sc) (hE : frameSize + stackFor (c.cl.point.length - c.shape.packVars) Sc ≤ S) (he : OEntry c)
     (h : ORun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false) (hpc : st.pc = Kraken.label! OpenSlotWeights.entryLabel) (hS : Fits c (S + frameBytes)) {o : Nat}
     (hdi : reg st.data .rdi = c.l + BitVec.ofNat 64 o) (ho : 16 ≤ o) (ho' : o + 24 ≤ 840) (hsi : reg st.data .rsi = BitVec.ofNat 64 c.shape.nLog) (hdx : reg st.data .rdx = BitVec.ofNat 64 c.shape.depth)
-    (hcx : reg st.data .rcx = c.ca) {first count : Nat} (h8 : reg st.data .r8 = BitVec.ofNat 64 first) (h9 : reg st.data .r9 = BitVec.ofNat 64 count) (hfc : first + count < 2 ^ 40) (hlt : c.nv < 2 ^ 59)
+    (hcx : reg st.data .rcx = c.ca) {first count : Nat} (h8 : reg st.data .r8 = BitVec.ofNat 64 first) (h9 : reg st.data .r9 = BitVec.ofNat 64 count) (hfit : SlotWeights.SwFits c.shape c.cl first count) (hfc : first + count < 2 ^ 40) (hlt : c.nv < 2 ^ 59)
     (hpl : c.cl.point.length - c.shape.packVars < 59)
     (hab : ∀ st', AllocAbort st' → Reaches st st' → R st')
     (cont : ∀ st' σ' lines' buf, st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → ORun c lines' ((buf, 24 * (64 * 2 ^ c.shape.slotLog)) :: bl) sp' pf' pv σ' st'.data →
@@ -190,7 +190,7 @@ theorem ORun.slotWeights (hsw : SlotWeightsAbort c.rt S Sc c.X) (hSc : 160 ≤ S
     stackX := fun q hq ↦ h.stackX q (.inl (he.stk_ret (scratchRet_stk he.frameOk.1 hr hS' hq)))
     there := fun hT ↦ h.there he hT
     dW := fun _ hq ↦ hq }
-  have hrun := hsw σc lines _ c.shape c.cl c.pb.1 c.wb.1 first count st.data hpre'
+  have hrun := hsw σc lines _ c.shape c.cl c.pb.1 c.wb.1 first count hfit st.data hpre'
   rw [← hpc] at hrun
   refine (eventually_reaches (s := st) hrun).bind fun st' ⟨hs, hre⟩ ↦ ?_
   rcases hs with ⟨h1, h2, hpost, hhk⟩ | hab'
