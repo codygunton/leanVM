@@ -7,10 +7,10 @@ public meta import ProverX64V3Clmul.Whir.Project.Body.Cuts2
 # The closure of `Terms::project`: the cuts of a block's fold
 
 A ring without a pending fold folds the block. `c3644 i`: the bit transpose of eight words, `128` turns. `c3718`, `c3733` after the two `memset`s. `c3738 kk`: limb `kk` of the sums, in two halves:
-`c3750 j`, `c3857 j` the passes over the 128 columns, `c3807 kk`, `c3914 kk` the transposes of the accumulators into the frame. `c3958` the words are put together to elements; `c3991`, `c3997` after
+`c3750 kk`, `c3857 kk` the passes over the 128 columns, `c3807 kk`, `c3914 kk` the transposes of the accumulators into the frame. `c3958` the words are put together to elements; `c3991`, `c3997` after
 the two copies, to the frame and to the pending fold. The turns that write or read the frame are cuts of their own.
 
-Ghosts: `145` the block's words; `146` the limb's tables and `147` the limb's offset; `148`, `149` the column's tables; `150`–`181` the eight accumulators, four words each.
+Ghosts: `143`, `144` the column's offsets in the frame and in the tables; `145` the block's words; `146` the limb's tables; `148`, `149` the column's tables; `150`–`181` the eight accumulators, four words each.
 -/
 
 namespace ProverX64V3Clmul.Whir.Project.Body
@@ -42,13 +42,13 @@ def c3738 (kk : Nat) : Cut2 := cut 3738 [] [] [] (rL ++ [(.rax, .lit (512 * kk))
 def accV (f : Nat → Nat → Sym) : List (RegMm × List Sym) := [RegMm.mm7, .mm6, .mm5, .mm4, .mm3, .mm2, .mm1, .mm0].zipIdx.map fun p ↦ (p.1, (List.range 4).map (f p.2))
 def accG (i j : Nat) : Sym := .var (150 + 4 * i + j)
 
-def c3750 (j : Nat) : Cut2 := cut 3750 [(149, 512)] [] [] (rL ++ [(.rax, .var 147), (.rdx, .lit (64 * j)), (.rcx, .var 148)]) sg (nibV :: accV accG) [(.var 148, 33, 480)]
+def c3750 (kk : Nat) : Cut2 := cut 3750 [(149, 512)] [] [] (rL ++ [(.rax, .lit (512 * kk)), (.rdx, .var 143), (.rcx, .var 148)]) sg (nibV :: accV accG) [(.var 148, 33, 480)]
 def c3807 (kk : Nat) : Cut2 := cut 3807 [] [] [] (rL ++ [(.rax, .lit (512 * kk))]) sg (nibV :: accV accG)
-def c3857 (j : Nat) : Cut2 := cut 3857 [(149, 512)] [] [] (rL ++ [(.rax, .var 147), (.rdx, .ptr 0 (3776 + 64 * j)), (.rcx, .lit (1536 * j))]) sg (nibV :: accV accG)
-  [(.var 146, 33, 480 - 1536 * (j : Int))]
+def c3857 (kk : Nat) : Cut2 := cut 3857 [(149, 512)] [] [] (rL ++ [(.rax, .lit (512 * kk)), (.rdx, .bin .add .W64 (.ptr 0 3776) (.var 143)), (.rcx, .var 144)]) sg (nibV :: accV accG)
+  [(.bin .add .W64 (.var 146) (.var 144), 33, 480)]
 def c3914 (kk : Nat) : Cut2 := cut 3914 [] [] [] (rL ++ [(.rax, .lit (512 * kk))]) sg (nibV :: accV accG)
 
-def c3958 : Cut2 := cut 3958 [] [] [] rF sg (ret := 3991)
+def c3958 : Cut2 := cut 3958 [] [] [(73, 8)] rF sg [] [(.var 73, 33, 0)] (ret := 3991)
 def c3991 : Cut2 := cut 3991 [] [] [(73, 8)] (rF ++ [(.r14, .ptr 0 664), (.rbp, .label "memcpy")]) sg [] [(.var 73, 33, 0)] (ret := 3997)
 def c3997 : Cut2 := cut 3997 [] [] [] rF sg
 

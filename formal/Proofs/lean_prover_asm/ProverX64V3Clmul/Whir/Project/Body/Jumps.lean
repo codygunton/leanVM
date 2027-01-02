@@ -28,6 +28,9 @@ def jl : List (Nat × Nat) := [
 /-- `cutsS`, and the blocks of the panics, which no state comes to. -/
 def cutsW : List Nat := cutsS ++ [4040, 4707, 4719, 4773, 4777, 4781, 4791, 4818, 4826, 4869]
 
+/-- `cutsW`, and the cuts of a block's fold. -/
+def cutsY : List Nat := cutsW ++ [3738, 3750, 3807, 3857, 3914, 3958]
+
 end
 
 end ProverX64V3Clmul.Whir.Project.Body
