@@ -174,8 +174,8 @@ def layoutFacts (R : Rec) (P : TlsShape) (s : Stop) : List Fact :=
         | _, _ => none),
     ("curStart", fun _ ↦ curIn tb0),
     ("curEnd", fun _ ↦ curIn tbE),
-    ("ownRaw", fun _ ↦ ownBy fun a n ↦ notOwnedB R s a n || insideB a n (s.threadBlocks P)),
-    ("ownP", fun _ ↦ ownBy fun a n ↦ offOwnB R s (a, n) || insideB a n (s.threadBlocks P)),
+    ("ownRaw", fun _ ↦ ownBy fun a n ↦ (notOwnedB R s a n || insideB a n (s.threadBlocks P)) && regionsApartB [(a, n)] (s.tcbRegions P)),
+    ("ownP", fun _ ↦ ownBy fun a n ↦ (offOwnB R s (a, n) || insideB a n (s.threadBlocks P)) && regionsApartB [(a, n)] (s.tcbRegions P)),
     ("paStack", fun _ ↦ workerApart "stack" (fun i ↦ some (L.stack i)) fun i j ↦ i != j),
     ("paArr", fun _ ↦ workerApart "array word" (fun i ↦ if i == 0 then some (L.p + 576#64, 8) else none) fun _ _ ↦ true),
     ("paCnt", fun _ ↦ workerApart "handle count" (fun i ↦ if L.record i == 0 then none else some (L.record i, 8)) fun i j ↦ i != j),
@@ -267,7 +267,7 @@ def layoutOwnApart : Row where
   stops := []
   premises :=
     [ .notChecked "Th" "a free predicate" ] ++
-    layoutPremises "ownRaw" "OwnApart: stacks, blocks and errno words off the library's own: Stop.σ.own less the threads' blocks (Stop.threadBlocks: the program's TLS block and errno word)" ++
+    layoutPremises "ownRaw" "OwnApart: stacks, blocks and errno words off the library's own: Stop.σ.own less the threads' blocks (Stop.threadBlocks: the program's TLS block and errno word), plus the workers' struct pthread and the libraries' static TLS (Stop.tcbRegions)" ++
     layoutPremises "ownP" "OwnApart: the same off Stop.σP.own (the named thread-locals taken out too)" ++
     layoutPremises "apart" "the threads' stacks, blocks, errno words, records, the pool and the array are pairwise apart" ++
     layoutPremises "mapped" "the stacks, blocks, errno words and records are mapped" ++

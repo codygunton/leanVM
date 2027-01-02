@@ -42,6 +42,15 @@ def tlsOf (P : TlsShape) (t : Thread) : BitVec 64 × Nat := (thrPtr t - BitVec.o
 /-- **A thread's `errno` word.** -/
 def errnoOf (P : TlsShape) (t : Thread) : BitVec 64 × Nat := (thrPtr t - BitVec.ofNat 64 P.errnoBelow, 4)
 
+/-- **The library's own bytes that lie in a thread's mapping**: the libraries' static TLS below the program's block, `[tp - statics, tp - prog)` (`libgcc_s`'s and `libc`'s),
+less the thread's `errno` word (which is `libc`'s thread-local but the thread's in the model: `ErrnoCalls`), and, for a worker (its thread pointer is in its stack mapping), its `struct pthread`, `[tp, stackHi)`. Above the usable stack `[lo, tp - statics)`; the model's `Call.own` holds them
+(`SpawnOk`: the new thread's descriptor); `Stop.σ.own` leaves the workers' out with their stack mappings. -/
+def Stop.tcbRegions (P : TlsShape) (s : Stop) : List (BitVec 64 × Nat) :=
+  s.threads.flatMap fun t ↦
+    (thrPtr t - BitVec.ofNat 64 P.statics, P.statics - P.errnoBelow) ::
+    (thrPtr t - BitVec.ofNat 64 P.errnoBelow + 4#64, P.errnoBelow - 4 - P.prog) ::
+      (if t.stackLo ≤ t.fsBase ∧ t.fsBase < t.stackHi then [(thrPtr t, t.stackHi - t.fsBase)] else [])
+
 /-- **The threads' own blocks at the stop**: each thread's program block of thread-locals and `errno` word. -/
 def Stop.threadBlocks (P : TlsShape) (s : Stop) : List (BitVec 64 × Nat) :=
   s.threads.flatMap fun t ↦ [tlsOf P t, errnoOf P t]
