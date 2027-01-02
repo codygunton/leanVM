@@ -33,6 +33,7 @@ def halved (G : Nat → Nat) (j i : Nat) : Nat := if i < j then G i >>> 1 else G
 structure HalveAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (σ' : RtState)
     (lines : Nat → BitVec 64 × Nat) (own R : List (BitVec 64 × Nat)) (mA : MachineData) (sp : BitVec 64) (w : Nat) (v : Fin 2 → BitVec 64) (G : Nat → Nat) (j : Nat) (m : MachineData) : Prop where
   mid : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA [] ((ps, proverStateBytes) :: R) recFrame m
+  r10 : reg m .r10 = reg mA .r10
   nums : Has w (halved G j) sp m
   rbp : reg m .rbp = sp
   rax : reg m .rax = BitVec.ofNat 64 w
@@ -62,13 +63,13 @@ local notation "Go" => Eventually (step1 Host.exe)
 theorem halve_next {A : Cut2} {rest : List (BitVec 64)} (h : At' j st.data) (hc : j + c ≤ w) (h0 : 0 < c)
     (hA : Mid8At m0 [(sp + BitVec.ofNat 64 (8 * j), 8 * c)] A (mg m0 mA [(sp + BitVec.ofNat 64 (8 * j), 8 * c)] (sp :: BitVec.ofNat 64 w :: v 0 :: v 1 :: (sp + BitVec.ofNat 64 (8 * w)) :: rest) []))
     {lf : Leaf} (hl : lf.Holds (A.envAt k (mg m0 mA [(sp + BitVec.ofNat 64 (8 * j), 8 * c)] (sp :: BitVec.ofNat 64 w :: v 0 :: v 1 :: (sp + BitVec.ofNat 64 (8 * w)) :: rest) []) st.data) k st')
-    (hsp : lf.S.reg .rsp = some (.ptr 0 (8 : Nat))) (hw : writesWithin lf.S [(1, 0, 8 * c)] = true) (h14 : lf.S.reg .r14 = some (.reg .r14))
+    (hsp : lf.S.reg .rsp = some (.ptr 0 (8 : Nat))) (hw : writesWithin lf.S [(1, 0, 8 * c)] = true) (h14 : (lf.S.reg .r14, lf.S.reg .r10) = (some (.reg .r14), some (.reg .r10)))
     (hv : ∀ i < c, hasWord A lf.S 1 (8 * i) (.bin .shr .W64 (.load 1 (8 * i) 8) (.lit 1)) = true)
     (hg : lf.S.reg .rbp = some (.var 18) ∧ lf.S.reg .rax = some (.var 19) ∧ lf.S.reg .r15 = some (.var 20) ∧ lf.S.reg .rbx = some (.var 21) ∧ lf.S.reg .rcx = some (.var 22)) : At' (j + c) st'.data := by
   have hcap := C.cap
   obtain ⟨hE, hO⟩ := one_part H h.mid.kept C.mem (o := j) (c := c) (by omega) h0
-  obtain ⟨hm, hs⟩ := place_leaf H hAr h.mid hS hA hE hO C.sub C.mem C.off (r := 0) (o := j) (c := c) (lo := 0) (hi := 8 * c) rfl (by omega) (Nat.le_refl _) h0 hl hsp hw h14
-  refine ⟨hm, has_put (o := j) (c := c) h.nums (fun i hi hx ↦ hs i (by omega) (by omega)) (fun i hi ↦ ?_) fun i hi hx ↦ ?_, leaf_reg hl hg.1, leaf_reg hl hg.2.1, leaf_reg hl hg.2.2.1, leaf_reg hl hg.2.2.2.1, leaf_reg hl hg.2.2.2.2⟩
+  obtain ⟨hm, hs⟩ := place_leaf H hAr h.mid hS hA hE hO C.sub C.mem C.off (r := 0) (o := j) (c := c) (lo := 0) (hi := 8 * c) rfl (by omega) (Nat.le_refl _) h0 hl hsp hw (congrArg Prod.fst h14)
+  refine ⟨hm, (leaf_reg hl (congrArg Prod.snd h14)).trans h.r10, has_put (o := j) (c := c) h.nums (fun i hi hx ↦ hs i (by omega) (by omega)) (fun i hi ↦ ?_) fun i hi hx ↦ ?_, leaf_reg hl hg.1, leaf_reg hl hg.2.1, leaf_reg hl hg.2.2.1, leaf_reg hl hg.2.2.2.1, leaf_reg hl hg.2.2.2.2⟩
   · have h1 := (word8 hA hl (i := 0) (o := 8 * i) (hv i hi) rfl).2
     have h2 := h.nums (j + i) (by omega)
     have h3 := load_reg (A := A) (d := st.data) (ret := (Host.addrOf (k + A.ret)).toBitVec) (r := 1) (o := 8 * i) (sz := 8 * c) (b := sp + BitVec.ofNat 64 (8 * j)) (by rw [show A.regions _ = _ from hA]; rfl)
@@ -228,7 +229,7 @@ theorem halve_nodes (h0 : 0 < w) (w192 : FrWord m0 192 (0 - 8#64 - sp).toNat mA)
     ⟨trivial, trivial, trivial, trivial⟩ hr ⟨fun st' hl hr' ↦ ?_, fun st' hl hr' ↦ ?_, fun st' hl hr' ↦ ?_, trivial⟩
   all_goals
     obtain ⟨hm, hs⟩ := still_leaf H hAr h.mid hS hA extra_nil .nil C.sub C.mem hl rfl rfl
-    have h' : At' 0 _ := ⟨hm, h.nums.same fun i hi ↦ hs i (Nat.lt_of_lt_of_le hi C.cap), leaf_reg hl (v := .var 18) rfl, leaf_reg hl (v := .var 19) rfl, leaf_reg hl (v := .var 20) rfl, leaf_reg hl (v := .var 21) rfl, leaf_reg hl (v := .var 22) rfl⟩
+    have h' : At' 0 _ := ⟨hm, (leaf_reg hl (v := .reg .r10) rfl).trans h.r10, h.nums.same fun i hi ↦ hs i (Nat.lt_of_lt_of_le hi C.cap), leaf_reg hl (v := .var 18) rfl, leaf_reg hl (v := .var 19) rfl, leaf_reg hl (v := .var 20) rfl, leaf_reg hl (v := .var 21) rfl, leaf_reg hl (v := .var 22) rfl⟩
   · exact halve_ones H hAr hS hp C cont (w - 1) 0 st' (by omega) hl.2.2 h' ((leaf_reg hl (v := .var 18) rfl).trans (p0 sp)) hr'
   · have hc := isN q2 hl.2.1.1
     exact halve_sixteens H hAr hS hp C cont (w / 16 - 1) 0 st' (by omega) hl.2.2 h' ((leaf_reg hl rfl).trans dx) ((leaf_reg hl rfl).trans m16) ((leaf_reg hl rfl).trans (pw_eval (E := E) (sp := sp) rfl m16)) (leaf_reg hl (v := .lit 0) rfl) hr'

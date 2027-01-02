@@ -44,6 +44,7 @@ structure DropCx (own R : List (BitVec 64 × Nat)) (sp : BitVec 64) (cS n : Nat)
 structure DropAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (σ' : RtState)
     (lines : Nat → BitVec 64 × Nat) (own R : List (BitVec 64 × Nat)) (mA : MachineData) (sp : BitVec 64) (n : Nat) (v : Fin 2 → BitVec 64) (G : Nat → Nat) (m : MachineData) : Prop where
   mid : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA [] ((ps, proverStateBytes) :: R) recFrame m
+  r10 : reg m .r10 = reg mA .r10
   nums : Has n G sp m
   rbp : reg m .rbp = sp
   r8 : reg m .r8 = BitVec.ofNat 64 n
@@ -81,10 +82,10 @@ theorem sib_eval {E : Env} {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) (h40 
 /-- The registers that stay, at a leaf that writes nothing. -/
 theorem drop_next {A : Cut2} {es : List (BitVec 64 × Nat)} {rest ws : List (BitVec 64)} {lf : Leaf} (h : At' G st.data) (hE : Extra S m0 st.data es) (hO : InOwn own es)
     (hA : Mid8At m0 es A (mg m0 mA es (sp :: BitVec.ofNat 64 n :: v 0 :: v 1 :: rest) ws)) (hl : lf.Holds (A.envAt k (mg m0 mA es (sp :: BitVec.ofNat 64 n :: v 0 :: v 1 :: rest) ws) st.data) k st')
-    (hsp : lf.S.reg .rsp = some (.ptr 0 (8 : Nat))) (hw : writesWithin lf.S [] = true) (h14 : lf.S.reg .r14 = some (.reg .r14))
+    (hsp : lf.S.reg .rsp = some (.ptr 0 (8 : Nat))) (hw : writesWithin lf.S [] = true) (h14 : (lf.S.reg .r14, lf.S.reg .r10) = (some (.reg .r14), some (.reg .r10)))
     (hg : lf.S.reg .rbp = some (.var 18) ∧ lf.S.reg .r8 = some (.var 19) ∧ lf.S.reg .r15 = some (.var 20) ∧ lf.S.reg .rbx = some (.var 21)) : At' G st'.data := by
-  obtain ⟨hm, hs⟩ := still_leaf H hAr h.mid hS hA hE hO C.sub C.mem hl hsp hw h14
-  exact ⟨hm, h.nums.same fun i hi ↦ hs i (Nat.lt_of_lt_of_le hi C.cap), leaf_reg hl hg.1, leaf_reg hl hg.2.1, leaf_reg hl hg.2.2.1, leaf_reg hl hg.2.2.2⟩
+  obtain ⟨hm, hs⟩ := still_leaf H hAr h.mid hS hA hE hO C.sub C.mem hl hsp hw (congrArg Prod.fst h14)
+  exact ⟨hm, (leaf_reg hl (congrArg Prod.snd h14)).trans h.r10, h.nums.same fun i hi ↦ hs i (Nat.lt_of_lt_of_le hi C.cap), leaf_reg hl hg.1, leaf_reg hl hg.2.1, leaf_reg hl hg.2.2.1, leaf_reg hl hg.2.2.2⟩
 
 /-- The regions of a step that reads node `a`: the end of the nodes that are kept, and node `a`. -/
 @[expose] def _root_.ProverAsm.Whir.Rec.OpenFirst.dropEs (sp : BitVec 64) (w a : Nat) : List (BitVec 64 × Nat) := [(sp + BitVec.ofNat 64 (8 * (w - 1)), 8 * 2), (sp + BitVec.ofNat 64 (8 * a), 8 * 1)]
@@ -96,9 +97,9 @@ theorem drop_step {A : Cut2} {rest : List (BitVec 64)} (h : At' G st.data) (hD :
     (Extra S m0 st.data (dropEs sp w a) ∧ InOwn own (dropEs sp w a)) ∧
       (WordAt st.data.dmem (E.base 1 + BitVec.ofNat 64 0) 8 (BitVec.ofNat 64 (G (w - 1))).toNat ∧ WordAt st.data.dmem (E.base 2 + BitVec.ofNat 64 0) 8 (BitVec.ofNat 64 (F a)).toNat) ∧
       (SBool.cmp .ult .W64 (.bin .xor .W64 (.var 40) (.var 41)) (.lit 2)).eval E = decide (G (w - 1) >>> 1 = F a >>> 1) ∧
-      (∀ {lf : Leaf}, lf.Holds E k st' → lf.S.reg .rsp = some (.ptr 0 (8 : Nat)) → writesWithin lf.S [] = true → lf.S.reg .r14 = some (.reg .r14) →
+      (∀ {lf : Leaf}, lf.Holds E k st' → lf.S.reg .rsp = some (.ptr 0 (8 : Nat)) → writesWithin lf.S [] = true → (lf.S.reg .r14, lf.S.reg .r10) = (some (.reg .r14), some (.reg .r10)) →
         lf.S.reg .rbp = some (.var 18) ∧ lf.S.reg .r8 = some (.var 19) ∧ lf.S.reg .r15 = some (.var 20) ∧ lf.S.reg .rbx = some (.var 21) → G (w - 1) >>> 1 = F a >>> 1 → At' G st'.data ∧ Ded Key n F G w (a + 1)) ∧
-      (∀ {lf : Leaf}, lf.Holds E k st' → lf.S.reg .rsp = some (.ptr 0 (8 : Nat)) → writesWithin lf.S [(1, 8, 16)] = true → lf.S.reg .r14 = some (.reg .r14) → hasWord A lf.S 1 8 (.var 41) = true →
+      (∀ {lf : Leaf}, lf.Holds E k st' → lf.S.reg .rsp = some (.ptr 0 (8 : Nat)) → writesWithin lf.S [(1, 8, 16)] = true → (lf.S.reg .r14, lf.S.reg .r10) = (some (.reg .r14), some (.reg .r10)) → hasWord A lf.S 1 8 (.var 41) = true →
         lf.S.reg .rbp = some (.var 18) ∧ lf.S.reg .r8 = some (.var 19) ∧ lf.S.reg .r15 = some (.var 20) ∧ lf.S.reg .rbx = some (.var 21) → ¬ G (w - 1) >>> 1 = F a >>> 1 →
         At' (setAt G w (F a)) st'.data ∧ Ded Key n F (setAt G w (F a)) (w + 1) (a + 1)) := by
   intro E
@@ -111,8 +112,8 @@ theorem drop_step {A : Cut2} {rest : List (BitVec 64)} (h : At' G st.data) (hD :
   obtain ⟨w2, l2⟩ := num_word h.mid.kept C.mem C.cap h.nums (j := a) ha (o := a) (i := 0) rfl
   rw [hD.rest a (Nat.le_refl _)] at w2 l2
   refine ⟨⟨hE, hO⟩, ⟨by rw [b1]; exact w1, by rw [b2]; exact w2⟩, sib_eval l1 l2 rfl rfl, fun {lf} hl hsp hw h14 hg he ↦ ⟨drop_next H hAr hS hp C h hE hO hA hl hsp hw h14 hg, hD.skip ha he⟩, fun {lf} hl hsp hw h14 hx hg he ↦ ⟨?_, hD.push ha he⟩⟩
-  obtain ⟨hm, hs⟩ := place_leaf H hAr h.mid hS hA hE hO C.sub C.mem C.off (r := 0) (o := w - 1) (c := 2) (lo := 8) (hi := 16) rfl (by omega) (by decide) (by decide) hl hsp hw h14
-  refine ⟨hm, has_put (o := w) (c := 1) h.nums (fun i hi hx ↦ hs i (by omega) (by omega)) (fun j hj ↦ ?_) fun j hj hx ↦ put_ne _ _ (by omega), leaf_reg hl hg.1, leaf_reg hl hg.2.1, leaf_reg hl hg.2.2.1, leaf_reg hl hg.2.2.2⟩
+  obtain ⟨hm, hs⟩ := place_leaf H hAr h.mid hS hA hE hO C.sub C.mem C.off (r := 0) (o := w - 1) (c := 2) (lo := 8) (hi := 16) rfl (by omega) (by decide) (by decide) hl hsp hw (congrArg Prod.fst h14)
+  refine ⟨hm, (leaf_reg hl (congrArg Prod.snd h14)).trans h.r10, has_put (o := w) (c := 1) h.nums (fun i hi hx ↦ hs i (by omega) (by omega)) (fun j hj ↦ ?_) fun j hj hx ↦ put_ne _ _ (by omega), leaf_reg hl hg.1, leaf_reg hl hg.2.1, leaf_reg hl hg.2.2.1, leaf_reg hl hg.2.2.2⟩
   obtain rfl : j = 0 := by omega
   have := (word8 hA hl (i := 0) (o := 8) hx rfl).2
   rw [show NativeRustcX64.Sym.eval E (.var 41) = BitVec.ofNat 64 (F a) from rfl, toNat_of l2, HeapWalk.shift_add, show 8 * (w - 1) + 8 = 8 * (w + 0) by omega] at this
@@ -344,7 +345,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp t
 
 /-- **Of two siblings one is dropped.** `pv` and `tag` are the words 7824 and 72. -/
 theorem drop_sibs (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 8) (hS : recFrame + 8 ≤ S) (hp : Placed recCode k) (C : DropCx own R sp cS n) (hn : 0 < n)
-    (hM : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA [] ((ps, proverStateBytes) :: R) recFrame st.data) (hF : Has n F sp st.data) (w360 : FrWord m0 360 (8 * n) mA) (w7824 : FrWord m0 7824 pv.toNat mA)
+    (hM : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA [] ((ps, proverStateBytes) :: R) recFrame st.data) (hM10 : reg st.data .r10 = reg mA .r10) (hF : Has n F sp st.data) (w360 : FrWord m0 360 (8 * n) mA) (w7824 : FrWord m0 7824 pv.toNat mA)
     (w72 : FrWord m0 72 tag.toNat mA) (hpc : st.pc = Host.addrOf (k + 4137)) (hbp : reg st.data .rbp = sp) (h8 : reg st.data .r8 = BitVec.ofNat 64 n) (hr : Reaches s0 st)
     (cont : DropEnd (fun G m ↦ DropAt rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own R mA sp n ![pv, tag] G m) k n F sp s0 (Eventually (step1 Host.exe) Z)) : Eventually (step1 Host.exe) Z st := by
   have hfew := C.few; have hcap := C.cap
@@ -358,7 +359,7 @@ theorem drop_sibs (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Ar
   all_goals
     obtain ⟨hm, hs⟩ := still_leaf H hAr hM hS hA extra_nil .nil C.sub C.mem hl rfl rfl
     have h1 : DropAt rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own R mA sp n ![pv, tag] F _ :=
-      ⟨hm, hF.same fun i hi ↦ hs i (Nat.lt_of_lt_of_le hi C.cap), leaf_reg hl (v := .var 18) rfl, leaf_reg hl (v := .var 19) rfl, (leaf_reg hl (v := .var (1000 + 7824)) rfl).trans (g w7824), (leaf_reg hl (v := .var (1000 + 72)) rfl).trans (g w72)⟩
+      ⟨hm, (leaf_reg hl (v := .reg .r10) rfl).trans hM10, hF.same fun i hi ↦ hs i (Nat.lt_of_lt_of_le hi C.cap), leaf_reg hl (v := .var 18) rfl, leaf_reg hl (v := .var 19) rfl, (leaf_reg hl (v := .var (1000 + 7824)) rfl).trans (g w7824), (leaf_reg hl (v := .var (1000 + 72)) rfl).trans (g w72)⟩
   · have hc := isT q hl.2.1.1
     have hD : Ded (fun x ↦ x >>> 1) n F F 1 1 := .one hn
     rw [show Ded (fun x ↦ x >>> 1) n F F 1 1 = Ded (fun x ↦ x >>> 1) n F F 1 n by rw [hc]] at hD
