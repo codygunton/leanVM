@@ -29,9 +29,9 @@ private theorem no_link (i : Nat) : ¬ (noLink.ctrl i).toNat < 0x80 := by
 
 private theorem add_add (a : BitVec 64) (x y : Nat) : a + BitVec.ofNat 64 x + BitVec.ofNat 64 y = a + BitVec.ofNat 64 (x + y) := by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-/-- **The interpreter's memory** of two pages, with no link and no unwritten read. -/
-theorem mem_of {h : GPowHdr} {t : GPow} {used cnt : Nat} (hw : Has d (a, 768, wf (maW pt gr pr h t used cnt))) (hp : ∀ e ∈ pPuts pt pg cells, Has d e) (hb : ∀ e ∈ gPuts h t, Has d e)
-    (ht : t.Inv) (hs : ShortG t) (hc : h.cap ≠ 0) (hcap : t.strides.size ≤ h.cap.toNat) (h61 : h.cap.toNat < 2 ^ 60) (hcells : ∀ i, (cells i).count < 2 ^ 32)
+/-- **The interpreter's memory** of two pages with the cells `cells`, with no link and no unwritten read. -/
+theorem mem_of_cells {h : GPowHdr} {t : GPow} {used cnt : Nat} (hw : Has d (a, 768, wf (maW pt gr pr h t used cnt))) (hpt' : Has d (pt, 16, wf pg)) (hC : ∀ c < 131072, CellAt d (cellAddr pg c) (cells c))
+    (hb : ∀ e ∈ gPuts h t, Has d e) (ht : t.Inv) (hs : ShortG t) (hc : h.cap ≠ 0) (hcap : t.strides.size ≤ h.cap.toNat) (h61 : h.cap.toNat < 2 ^ 60)
     (hf : ∀ i, 131072 ≤ i → cells i = Cell.unwritten) (hu : used ≤ 131072) (hcnt : cnt < 2 ^ 32) (hpt : pt ≠ 0 ∧ pt.toNat % 8 = 0)
     (hg : BytesAt d gr (List.replicate 16 HashTable.ctrlEmpty)) (hal : gr.toNat % 16 = 0) :
     MemFullAt d a (mHdr pt gr pg h) ⟨cells, 2, used, cnt, fun _ ↦ [], #[], t⟩ := by
@@ -39,7 +39,6 @@ theorem mem_of {h : GPowHdr} {t : GPow} {used cnt : Nat} (hw : Has d (a, 768, wf
   have k1 := has_word hw 704 0 rfl (by decide) rfl
   have k2 := has_word hw 712 0 rfl (by decide) rfl
   have k3 := has_word hw 720 0 rfl (by decide) rfl
-  have hpt' : Has d (pt, 16, wf pg) := hp _ (List.mem_cons_self ..)
   have hv := has_vec hw 0 ⟨2, pt⟩ 2 rfl (by decide) rfl rfl rfl (Nat.le_refl 2)
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hv
   exact {
@@ -49,7 +48,7 @@ theorem mem_of {h : GPowHdr} {t : GPow} {used cnt : Nat} (hw : Has d (a, 768, wf
         len := hv.2.2.1
         le := hv.2.2.2
         ptr := fun i hi ↦ has_at hpt' i (by have hi : i < 2 := hi; omega)
-        cell := fun c hc ↦ cells_of hp hcells c hc }
+        cell := fun c hc ↦ hC c hc }
       links := {
         hdr := {
           ptr := k0
@@ -83,6 +82,14 @@ theorem mem_of {h : GPowHdr} {t : GPow} {used cnt : Nat} (hw : Has d (a, 768, wf
       show [] = _
       simp [ProverX64V3Clmul.Execute.linkBlocks, mHdr, noLink, HashTable.ctrlEmpty], fun i _ hf ↦ absurd hf (no_link i)⟩
     ptForm := hpt }
+
+/-- The same, from the pages' bytes. -/
+theorem mem_of {h : GPowHdr} {t : GPow} {used cnt : Nat} (hw : Has d (a, 768, wf (maW pt gr pr h t used cnt))) (hp : ∀ e ∈ pPuts pt pg cells, Has d e) (hb : ∀ e ∈ gPuts h t, Has d e)
+    (ht : t.Inv) (hs : ShortG t) (hc : h.cap ≠ 0) (hcap : t.strides.size ≤ h.cap.toNat) (h61 : h.cap.toNat < 2 ^ 60) (hcells : ∀ i, (cells i).count < 2 ^ 32)
+    (hf : ∀ i, 131072 ≤ i → cells i = Cell.unwritten) (hu : used ≤ 131072) (hcnt : cnt < 2 ^ 32) (hpt : pt ≠ 0 ∧ pt.toNat % 8 = 0)
+    (hg : BytesAt d gr (List.replicate 16 HashTable.ctrlEmpty)) (hal : gr.toNat % 16 = 0) :
+    MemFullAt d a (mHdr pt gr pg h) ⟨cells, 2, used, cnt, fun _ ↦ [], #[], t⟩ :=
+  mem_of_cells hw (hp _ (List.mem_cons_self ..)) (cells_of hp hcells) hb ht hs hc hcap h61 hf hu hcnt hpt hg hal
 
 /-- Its blocks. -/
 theorem mHdr_blocks {h : GPowHdr} {t : GPow} {used cnt : Nat} : (mHdr pt gr pg h).blocks ⟨cells, 2, used, cnt, fun _ ↦ [], #[], t⟩ = [(pt, 16), (pg 0, 2097152), (pg 1, 2097152)] ++ h.blocks t := by
